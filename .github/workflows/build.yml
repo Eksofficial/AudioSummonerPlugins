@@ -1,0 +1,45 @@
+name: Build QuickSolo71
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickSolo71-VST3-Windows
+          path: build/QuickSolo71_artefacts/Release/VST3
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (universal binary)
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Ad-hoc sign and zip
+        run: |
+          codesign --force --deep -s - build/QuickSolo71_artefacts/Release/VST3/QuickSolo71.vst3
+          ditto -c -k --keepParent build/QuickSolo71_artefacts/Release/VST3/QuickSolo71.vst3 QuickSolo71-VST3-macOS.zip
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickSolo71-VST3-macOS
+          path: QuickSolo71-VST3-macOS.zip
