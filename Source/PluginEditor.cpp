@@ -36,7 +36,7 @@ juce::Rectangle<float> QuickSolo71AudioProcessorEditor::clearBounds() const
 
 juce::Rectangle<float> QuickSolo71AudioProcessorEditor::modeBounds() const
 {
-    return { (float) getWidth() - margin - 260.0f, 4.0f, 260.0f, 22.0f };
+    return { (float) getWidth() - margin - 300.0f, 4.0f, 300.0f, 22.0f };
 }
 
 void QuickSolo71AudioProcessorEditor::paint (juce::Graphics& g)
@@ -51,9 +51,9 @@ void QuickSolo71AudioProcessorEditor::paint (juce::Graphics& g)
     g.drawText ("Quick Channel Solo", juce::Rectangle<float> (margin, 4.0f, 200.0f, 22.0f),
                 juce::Justification::centredLeft, false);
 
-    g.drawText (proc.isExclusiveMode() ? "Exclusive (Shift+click = add)  [click to change]"
-                                       : "Multi (Shift+click = exclusive)  [click to change]",
-                modeBounds(), juce::Justification::centredRight, false);
+    g.drawFittedText (proc.isExclusiveMode() ? "Mode: Exclusive (click to switch)"
+                                             : "Mode: Multi (click to switch)",
+                      modeBounds().toNearestInt(), juce::Justification::centredRight, 1, 0.7f);
 
     // Channel buttons
     for (int ch = 0; ch < QuickSolo71AudioProcessor::numCh; ++ch)
@@ -105,9 +105,12 @@ void QuickSolo71AudioProcessorEditor::paint (juce::Graphics& g)
 
     // Help text
     g.setColour (juce::Colour::fromFloatRGBA (0.60f, 0.60f, 0.65f, 1.0f));
-    g.drawText ("Keys 1-8 solo a channel, 0 or Space clears",
-                juce::Rectangle<float> (cb.getRight() + 14.0f, cb.getY(), 320.0f, cb.getHeight()),
-                juce::Justification::centredLeft, false);
+    const float helpX = cb.getRight() + 14.0f;
+    g.drawFittedText ("Keys 1-8 solo, 0 clears, Shift+click inverts mode",
+                      juce::Rectangle<float> (helpX, cb.getY(),
+                                              juce::jmax (60.0f, (float) getWidth() - helpX - margin),
+                                              cb.getHeight()).toNearestInt(),
+                      juce::Justification::centredLeft, 1, 0.7f);
 }
 
 void QuickSolo71AudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
