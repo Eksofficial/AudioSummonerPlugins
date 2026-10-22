@@ -20,8 +20,9 @@ namespace fab
 
     inline juce::Font sans (float height, bool bold = false)
     {
-        juce::Font f (juce::FontOptions (height));
-        return bold ? f.boldened() : f;
+        const juce::FontOptions opts (height);
+        const juce::Font f (opts);
+        return bold ? f.boldened() : f;"""
     }
 }
 
