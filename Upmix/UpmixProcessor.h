@@ -1,0 +1,114 @@
+#pragma once
+
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <array>
+#include <atomic>
+#include <vector>
+
+struct UpmixBiquad
+{
+    double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0;
+    double z1 = 0.0, z2 = 0.0;
+
+    inline double process (double x) noexcept
+    {
+        const double y = b0 * x + z1;
+        z1 = b1 * x - a1 * y + z2;
+        z2 = b2 * x - a2 * y;
+        return y;
+    }
+
+    void reset() noexcept { z1 = z2 = 0.0; }
+};
+
+class Upmix71AudioProcessor : public juce::AudioProcessor
+{
+public:
+    static constexpr int numOut    = 8;
+    static constexpr int delaySize = 32768;   // power of two
+    static constexpr int laSize    = 2048;    // power of two
+    static const char* channelNames[numOut];
+
+    Upmix71AudioProcessor();
+    ~Upmix71AudioProcessor() override = default;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return "Upmix71"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    // Used by the editor
+    float getMeterLevel (int ch) const { return meters[(size_t) ch].load(); }
+    float getGainReduction() const { return grHold.load(); }   // linear gain, 1 = none
+    bool anySoloActive() const;
+    bool isSoloed (int ch) const;
+    void soloPress (int ch, bool add);   // click = solo only this, add = toggle in a multi-solo
+    void clearSolos();
+
+    juce::AudioProcessorValueTreeState apvts;
+
+private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    void computeMuteTargets (float* targets) const;
+    void setSolo (int ch, bool on);
+
+    // Parameters (raw atomic pointers)
+    std::atomic<float>* pCenter  = nullptr;
+    std::atomic<float>* pSide    = nullptr;
+    std::atomic<float>* pRear    = nullptr;
+    std::atomic<float>* pLfe     = nullptr;
+    std::atomic<float>* pWidth   = nullptr;
+    std::atomic<float>* pFront   = nullptr;
+    std::atomic<float>* pCeiling = nullptr;
+    std::atomic<float>* pMaster  = nullptr;
+    std::atomic<float>* pMono    = nullptr;
+    std::array<std::atomic<float>*, numOut> pSolo {};   // one per output channel
+
+    // Smoothers
+    juce::SmoothedValue<float> smCenter, smSide, smRear, smLfe, smWidth, smFront, smMaster;
+    std::array<juce::SmoothedValue<float>, numOut> smMute;
+
+    // DSP state
+    double fs = 44100.0;
+
+    double corrCoeff = 0.0, surrCoeff = 0.0, relCoeff = 0.0;
+    double runLL = 0.0, runRR = 0.0, runLR = 0.0;
+
+    std::vector<float> sideBuf;
+    int wp = 0;
+    int dLs = 0, dRs = 0, dLb = 0, dRb = 0;
+
+    double lsLp = 0.0, rsLp = 0.0, lbLp = 0.0, rbLp = 0.0;
+    UpmixBiquad hpLs, hpRs, hpLb, hpRb;      // fixed surround high-pass
+    UpmixBiquad lfeA, lfeB;                  // fixed LR4 low-pass for the LFE
+
+    // Limiter
+    std::array<std::vector<float>, numOut> aud;
+    std::vector<double> gBuf, mBuf;
+    int laPos = 0, laSamples = 1, winLen = 2;
+    double mSum = 0.0, limGain = 1.0;
+
+    // Meters
+    std::array<std::atomic<float>, numOut> meters;
+    std::atomic<float> grHold { 1.0f };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Upmix71AudioProcessor)
+};
