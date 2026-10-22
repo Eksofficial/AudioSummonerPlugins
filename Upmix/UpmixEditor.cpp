@@ -1,0 +1,370 @@
+#include "UpmixEditor.h"
+
+namespace
+{
+    constexpr int kW = 860;
+    constexpr int kH = 490;
+
+    // Display and strip rectangles
+    const juce::Rectangle<float> displayRect (14.0f, 50.0f, 832.0f, 256.0f);
+    const juce::Rectangle<float> stripRect   (14.0f, 318.0f, 832.0f, 162.0f);
+
+    // Room geometry inside the display
+    constexpr float roomCx = (float) kW * 0.5f;
+    constexpr float roomCy = 178.0f;
+    constexpr float roomRx = 300.0f;
+    constexpr float roomRy = 88.0f;
+
+    constexpr float kStart = juce::MathConstants<float>::pi * 1.2f;
+    constexpr float kEnd   = juce::MathConstants<float>::pi * 2.8f;
+
+    // Output order: L R C LFE Lb Rb Ls Rs
+    const float speakerAngleDeg[8] = { -30.0f, 30.0f, 0.0f, 0.0f, -150.0f, 150.0f, -90.0f, 90.0f };
+
+    juce::Point<float> speakerPos (int ch)
+    {
+        if (ch == 3)   // LFE sits just right of the front center
+            return { roomCx + 92.0f, roomCy - 50.0f };
+
+        const float a = juce::degreesToRadians (speakerAngleDeg[ch]);
+        return { roomCx + roomRx * std::sin (a), roomCy - roomRy * std::cos (a) };
+    }
+
+    juce::Colour speakerColour (int ch)
+    {
+        if (ch <= 2) return fab::blue;     // L R C
+        if (ch == 3) return fab::violet;   // LFE
+        return fab::teal;                  // Lb Rb Ls Rs
+    }
+
+    float levelFraction (float linear)
+    {
+        const float db = juce::Decibels::gainToDecibels (linear, -60.0f);
+        return juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
+    }
+}
+
+Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor& p)
+    : AudioProcessorEditor (&p), proc (p),
+      kCenter  ("CENTER",    " %",  0, fab::blue),
+      kFront   ("FRONT L/R", " %",  0, fab::blue),
+      kSide    ("SIDE",      " %",  0, fab::teal),
+      kRear    ("REAR",      " %",  0, fab::teal),
+      kWidth   ("WIDTH",     " %",  0, fab::teal),
+      kLfe     ("LFE",       " %",  0, fab::violet),
+      kCeiling ("CEILING",   " dB", 1, fab::amber),
+      kMaster  ("MASTER",    " dB", 1, fab::amber),
+      sMono    ("MONO SOURCE", fab::blue)
+{
+    setSize (kW, kH);
+
+    addAndMakeVisible (kCenter);
+    addAndMakeVisible (kFront);
+    addAndMakeVisible (kSide);
+    addAndMakeVisible (kRear);
+    addAndMakeVisible (kWidth);
+    addAndMakeVisible (kLfe);
+    addAndMakeVisible (kCeiling);
+    addAndMakeVisible (kMaster);
+    addAndMakeVisible (sMono);
+
+    auto& s = proc.apvts;
+
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "center",  kCenter));
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "front",   kFront));
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "side",    kSide));
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "rear",    kRear));
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "width",   kWidth));
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "lfe",     kLfe));
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "ceiling", kCeiling));
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "master",  kMaster));
+
+    buttonAtts.push_back (std::make_unique<ButtonAtt> (s, "mono", sMono));
+
+    // Double-click a knob to return it to its default
+    kCenter.setDoubleClickReturnValue  (true, 60.0);
+    kFront.setDoubleClickReturnValue   (true, 100.0);
+    kSide.setDoubleClickReturnValue    (true, 45.0);
+    kRear.setDoubleClickReturnValue    (true, 30.0);
+    kWidth.setDoubleClickReturnValue   (true, 100.0);
+    kLfe.setDoubleClickReturnValue     (true, 40.0);
+    kCeiling.setDoubleClickReturnValue (true, -1.0);
+    kMaster.setDoubleClickReturnValue  (true, 0.0);
+
+    startTimerHz (30);
+}
+
+Upmix71AudioProcessorEditor::~Upmix71AudioProcessorEditor()
+{
+    stopTimer();
+}
+
+void Upmix71AudioProcessorEditor::resized()
+{
+    const int cell = 104;
+    const int x0   = 14;
+    const int y    = 354;
+    const int h    = 120;
+
+    FabKnob* knobs[8] = { &kCenter, &kFront, &kSide, &kRear, &kWidth, &kLfe, &kCeiling, &kMaster };
+    for (int i = 0; i < 8; ++i)
+        knobs[i]->setBounds (x0 + cell * i, y, cell, h);
+
+    sMono.setBounds (kW - 20 - 170, 8, 170, 24);
+}
+
+juce::Rectangle<float> Upmix71AudioProcessorEditor::clearSoloBounds() const
+{
+    return { displayRect.getRight() - 118.0f, displayRect.getY() + 10.0f, 104.0f, 24.0f };
+}
+
+int Upmix71AudioProcessorEditor::speakerAt (juce::Point<float> p) const
+{
+    for (int ch = 0; ch < Upmix71AudioProcessor::numOut; ++ch)
+    {
+        const auto c = speakerPos (ch);
+
+        if (ch == 3)
+        {
+            if (std::abs (p.x - c.x) <= 17.0f && std::abs (p.y - c.y) <= 17.0f)
+                return ch;
+        }
+        else if (p.getDistanceFrom (c) <= 20.0f)
+        {
+            return ch;
+        }
+    }
+
+    return -1;
+}
+
+void Upmix71AudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
+{
+    if (proc.anySoloActive() && clearSoloBounds().contains (e.position))
+    {
+        proc.clearSolos();
+        return;
+    }
+
+    const int ch = speakerAt (e.position);
+    if (ch >= 0)
+        proc.soloPress (ch, e.mods.isShiftDown());
+}
+
+void Upmix71AudioProcessorEditor::mouseMove (const juce::MouseEvent& e)
+{
+    const bool overClear = proc.anySoloActive() && clearSoloBounds().contains (e.position);
+    setMouseCursor ((overClear || speakerAt (e.position) >= 0) ? juce::MouseCursor::PointingHandCursor
+                                                                : juce::MouseCursor::NormalCursor);
+}
+
+void Upmix71AudioProcessorEditor::drawSpeaker (juce::Graphics& g, int ch, bool glowPass)
+{
+    const auto c   = speakerPos (ch);
+    const float lv = levelFraction (proc.getMeterLevel (ch));
+    const auto col = speakerColour (ch);
+
+    const bool anySolo = proc.anySoloActive();
+    const bool soloed  = proc.isSoloed (ch);
+    const bool dimmed  = anySolo && ! soloed;
+
+    if (glowPass)
+    {
+        if (lv > 0.05f)
+        {
+            g.setGradientFill (juce::ColourGradient (col.withAlpha (0.28f * lv), c.x, c.y,
+                                                     col.withAlpha (0.0f), c.x + 28.0f, c.y, true));
+            g.fillEllipse (c.x - 28.0f, c.y - 28.0f, 56.0f, 56.0f);
+        }
+        return;
+    }
+
+    // Level ring (a small 270-degree meter around the speaker)
+    juce::Path track;
+    track.addCentredArc (c.x, c.y, 23.0f, 23.0f, 0.0f, kStart, kEnd, true);
+    g.setColour (juce::Colour (0xff2c2e35));
+    g.strokePath (track, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved,
+                                               juce::PathStrokeType::rounded));
+
+    if (lv > 0.01f)
+    {
+        juce::Path ring;
+        ring.addCentredArc (c.x, c.y, 23.0f, 23.0f, 0.0f, kStart, kStart + lv * (kEnd - kStart), true);
+        g.setColour (dimmed ? col.interpolatedWith (juce::Colour (0xff1d1e22), 0.55f) : col);
+        g.strokePath (ring, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved,
+                                                  juce::PathStrokeType::rounded));
+    }
+
+    // Body
+    juce::Colour body    = juce::Colour (0xff26282e).interpolatedWith (col, 0.10f + 0.32f * lv);
+    juce::Colour outline = juce::Colour (0xff3a3d46).interpolatedWith (col, 0.55f * juce::jmax (lv, 0.15f));
+    if (dimmed)
+    {
+        body    = juce::Colour (0xff1f2024);
+        outline = juce::Colour (0xff2a2c32);
+    }
+
+    if (ch == 3)
+    {
+        const juce::Rectangle<float> r (c.x - 14.0f, c.y - 14.0f, 28.0f, 28.0f);
+        g.setColour (body);
+        g.fillRoundedRectangle (r, 7.0f);
+        g.setColour (outline);
+        g.drawRoundedRectangle (r.reduced (0.5f), 7.0f, 1.0f);
+    }
+    else
+    {
+        const juce::Rectangle<float> r (c.x - 15.0f, c.y - 15.0f, 30.0f, 30.0f);
+        g.setColour (body);
+        g.fillEllipse (r);
+        g.setColour (outline);
+        g.drawEllipse (r.reduced (0.5f), 1.0f);
+    }
+
+    if (soloed)
+    {
+        g.setColour (fab::solo);
+        g.drawEllipse (c.x - 19.0f, c.y - 19.0f, 38.0f, 38.0f, 2.0f);
+    }
+
+    // Label
+    const juce::String name (Upmix71AudioProcessor::channelNames[ch]);
+    g.setColour (soloed ? fab::solo : (dimmed ? juce::Colour (0xff5a5e68) : fab::text));
+    g.setFont (fab::sans (name.length() > 2 ? 9.0f : 10.0f, true));
+    g.drawText (name, juce::Rectangle<float> (c.x - 20.0f, c.y - 10.0f, 40.0f, 20.0f),
+                juce::Justification::centred, false);
+}
+
+void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
+{
+    g.fillAll (fab::bg);
+
+    // ---------- Top bar ----------
+    g.setColour (fab::bar);
+    g.fillRect (0, 0, kW, 40);
+    g.setColour (fab::border);
+    g.fillRect (0, 40, kW, 1);
+
+    juce::AttributedString title;
+    title.setJustification (juce::Justification::centredLeft);
+    title.append ("UPMIX ", fab::sans (15.0f, true), fab::text);
+    title.append ("7.1",    fab::sans (15.0f, true), fab::blue);
+    title.draw (g, juce::Rectangle<float> (20.0f, 0.0f, 120.0f, 40.0f));
+
+    g.setColour (fab::dim);
+    g.setFont (fab::sans (10.0f));
+    g.drawText ("stereo to 7.1 upmixer", juce::Rectangle<float> (122.0f, 0.0f, 200.0f, 40.0f),
+                juce::Justification::centredLeft, false);
+
+    // ---------- Sound field display ----------
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1d1e22), 0.0f, displayRect.getY(),
+                                             juce::Colour (0xff131417), 0.0f, displayRect.getBottom(), false));
+    g.fillRoundedRectangle (displayRect, 10.0f);
+    g.setColour (fab::border);
+    g.drawRoundedRectangle (displayRect.reduced (0.5f), 10.0f, 1.0f);
+
+    // Guide rings
+    g.setColour (juce::Colour (0xff2a2c32));
+    for (float sc : { 1.0f, 0.62f, 0.30f })
+        g.drawEllipse (roomCx - roomRx * sc, roomCy - roomRy * sc, roomRx * sc * 2.0f, roomRy * sc * 2.0f, 1.0f);
+
+    // Spokes from the listener to each speaker
+    g.setColour (juce::Colour (0xff25272d));
+    for (int ch = 0; ch < Upmix71AudioProcessor::numOut; ++ch)
+    {
+        const auto c = speakerPos (ch);
+        g.drawLine (roomCx, roomCy, c.x, c.y, 1.0f);
+    }
+
+    // Listener
+    g.setColour (juce::Colour (0xff2b2d34));
+    g.fillEllipse (roomCx - 9.0f, roomCy - 9.0f, 18.0f, 18.0f);
+    g.setColour (juce::Colour (0xff4a4e59));
+    g.drawEllipse (roomCx - 9.0f, roomCy - 9.0f, 18.0f, 18.0f, 1.0f);
+    juce::Path nose;
+    nose.addTriangle (roomCx, roomCy - 15.0f, roomCx - 4.0f, roomCy - 10.0f, roomCx + 4.0f, roomCy - 10.0f);
+    g.fillPath (nose);
+
+    // Display captions
+    g.setColour (fab::dim);
+    g.setFont (fab::sans (9.0f, true));
+    g.drawText ("SOUND FIELD", juce::Rectangle<float> (displayRect.getX() + 16.0f, displayRect.getY() + 8.0f, 200.0f, 16.0f),
+                juce::Justification::centredLeft, false);
+
+    g.setFont (fab::sans (9.0f));
+    g.drawText ("Click a speaker to solo it   //   Shift+click to add more",
+                juce::Rectangle<float> (displayRect.getX() + 16.0f, displayRect.getBottom() - 24.0f, 360.0f, 16.0f),
+                juce::Justification::centredLeft, false);
+
+    // Speakers: glow underneath first, then bodies
+    for (int ch = 0; ch < Upmix71AudioProcessor::numOut; ++ch)
+        drawSpeaker (g, ch, true);
+    for (int ch = 0; ch < Upmix71AudioProcessor::numOut; ++ch)
+        drawSpeaker (g, ch, false);
+
+    // Limiter readout
+    {
+        const float grDb   = juce::Decibels::gainToDecibels (proc.getGainReduction(), -60.0f);   // 0 or negative
+        const float grFrac = juce::jlimit (0.0f, 1.0f, -grDb / 12.0f);
+        const float gx     = displayRect.getRight() - 16.0f;
+        const float gy     = displayRect.getBottom() - 16.0f;
+
+        g.setColour (fab::amber);
+        g.setFont (fab::sans (10.0f, true));
+        g.drawText (juce::String (grDb, 1) + " dB", juce::Rectangle<float> (gx - 60.0f, gy - 8.0f, 60.0f, 16.0f),
+                    juce::Justification::centredRight, false);
+
+        const juce::Rectangle<float> barR (gx - 160.0f, gy - 4.0f, 90.0f, 8.0f);
+        g.setColour (juce::Colour (0xff24262b));
+        g.fillRoundedRectangle (barR, 4.0f);
+        if (grFrac > 0.001f)
+        {
+            g.setColour (fab::amber);
+            g.fillRoundedRectangle (barR.withWidth (juce::jmax (8.0f, barR.getWidth() * grFrac)), 4.0f);
+        }
+
+        g.setColour (fab::dim);
+        g.setFont (fab::sans (9.0f, true));
+        g.drawText ("LIMITER", juce::Rectangle<float> (gx - 230.0f, gy - 8.0f, 62.0f, 16.0f),
+                    juce::Justification::centredRight, false);
+    }
+
+    // Clear solo pill
+    if (proc.anySoloActive())
+    {
+        const auto r = clearSoloBounds();
+        g.setColour (fab::solo);
+        g.drawRoundedRectangle (r.reduced (0.5f), 12.0f, 1.0f);
+        g.setFont (fab::sans (9.0f, true));
+        g.drawText ("CLEAR SOLO", r, juce::Justification::centred, false);
+    }
+
+    // ---------- Bottom strip ----------
+    g.setColour (fab::strip);
+    g.fillRoundedRectangle (stripRect, 10.0f);
+    g.setColour (fab::border);
+    g.drawRoundedRectangle (stripRect.reduced (0.5f), 10.0f, 1.0f);
+
+    struct Section { const char* name; int start; int count; juce::Colour col; };
+    const Section sections[] = {
+        { "FRONT",    0, 2, fab::blue   },
+        { "SURROUND", 2, 3, fab::teal   },
+        { "BASS",     5, 1, fab::violet },
+        { "OUTPUT",   6, 2, fab::amber  }
+    };
+
+    const float cell = stripRect.getWidth() / 8.0f;
+    for (const auto& s : sections)
+    {
+        const float x0 = stripRect.getX() + cell * (float) s.start + 12.0f;
+        const float x1 = stripRect.getX() + cell * (float) (s.start + s.count) - 12.0f;
+
+        g.setColour (s.col.interpolatedWith (fab::dim, 0.35f));
+        g.setFont (fab::sans (9.0f, true));
+        g.drawText (s.name, juce::Rectangle<float> (x0, stripRect.getY() + 10.0f, x1 - x0, 16.0f),
+                    juce::Justification::centred, false);
+
+        g.setColour (s.col.interpolatedWith (fab::strip, 0.62f));
+        g.fillRect (x0, stripRect.getY() + 30.0f, x1 - x0, 1.0f);
+    }
+}
