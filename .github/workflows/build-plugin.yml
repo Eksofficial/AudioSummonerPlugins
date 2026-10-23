@@ -1,0 +1,50 @@
+# Reusable build recipe. It never runs by itself; the small
+# build-<plugin>.yml files call it and say which plugin to build.
+name: Build one plugin
+
+on:
+  workflow_call:
+    inputs:
+      plugin:
+        required: true
+        type: string
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build
+
+      - name: Build ${{ inputs.plugin }}
+        run: cmake --build build --config Release --target ${{ inputs.plugin }}_VST3 --parallel
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.plugin }}-VST3-Windows
+          path: build/${{ inputs.plugin }}_artefacts/Release/VST3
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (universal binary)
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+
+      - name: Build ${{ inputs.plugin }}
+        run: cmake --build build --config Release --target ${{ inputs.plugin }}_VST3 --parallel
+
+      - name: Ad-hoc sign and zip
+        run: |
+          codesign --force --deep -s - build/${{ inputs.plugin }}_artefacts/Release/VST3/${{ inputs.plugin }}.vst3
+          ditto -c -k --keepParent build/${{ inputs.plugin }}_artefacts/Release/VST3/${{ inputs.plugin }}.vst3 ${{ inputs.plugin }}-VST3-macOS.zip
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.plugin }}-VST3-macOS
+          path: ${{ inputs.plugin }}-VST3-macOS.zip
