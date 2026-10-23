@@ -144,7 +144,7 @@ bool QuickSolo71AudioProcessorEditor::keyPressed (const juce::KeyPress& key)
         return true;
     }
 
-    if (c == '0' || c == ' ')
+       if (c == '0')
     {
         proc.clearAllSolos();
         return true;
