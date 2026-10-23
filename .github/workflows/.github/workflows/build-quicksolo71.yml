@@ -1,0 +1,16 @@
+name: Build QuickSolo71
+
+on:
+  push:
+    paths:
+      - 'QuickSolo71/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/build-plugin.yml'
+      - '.github/workflows/build-quicksolo71.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: QuickSolo71
