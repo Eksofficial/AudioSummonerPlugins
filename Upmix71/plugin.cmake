@@ -1,0 +1,36 @@
+# Upmix71: 2-in / 8-out stereo to 7.1 upmixer
+
+juce_add_plugin(Upmix71
+    COMPANY_NAME "Personal"
+    PLUGIN_MANUFACTURER_CODE Pers
+    PLUGIN_CODE Up71
+    FORMATS VST3
+    PRODUCT_NAME "Upmix71"
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT FALSE
+    NEEDS_MIDI_OUTPUT FALSE
+    COPY_PLUGIN_AFTER_BUILD FALSE
+    VST3_CATEGORIES Fx Spatial
+)
+
+target_sources(Upmix71 PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/Source/UpmixProcessor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/UpmixProcessor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/UpmixEditor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/UpmixEditor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/FabUI.h
+)
+
+target_compile_definitions(Upmix71 PUBLIC
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0
+)
+
+target_link_libraries(Upmix71
+    PRIVATE
+        juce::juce_audio_utils
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+)
