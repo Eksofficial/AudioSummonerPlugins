@@ -51,9 +51,22 @@ const juce::String MatterizeAudioProcessor::getProgramName (int index)
     return juce::isPositiveAndBelow (index, mz::kNumPresets) ? juce::String (mz::kPresets[index].name) : juce::String();
 }
 
-void MatterizeAudioProcessor::prepareToPlay (double sampleRate, int)
+void MatterizeAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    dsp.prepare (sampleRate);
+    const int maxBlock = juce::jmax (1, samplesPerBlock);
+
+    oversampler = std::make_unique<juce::dsp::Oversampling<float>> (
+        2, osOrder, juce::dsp::Oversampling<float>::filterHalfBandFIREquiripple, true, true);
+    oversampler->initProcessing ((size_t) maxBlock);
+
+    const int osLatency = juce::roundToInt (oversampler->getLatencyInSamples());
+    core.prepare (sampleRate * (1 << osOrder), 1 << osOrder);
+    output.prepare (sampleRate, osLatency);
+    setLatencySamples (osLatency + output.getLookahead());
+
+    work.setSize (2, maxBlock);
+    dryCopy.setSize (2, maxBlock);
+
     displayRate.store (sampleRate);
     wetSmooth.reset (sampleRate, 0.015);
     wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
@@ -65,49 +78,92 @@ void MatterizeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
 
     const int numCh = buffer.getNumChannels();
     const int n     = buffer.getNumSamples();
-    if (numCh < 1 || n < 1)
+    if (numCh < 1 || n < 1 || oversampler == nullptr)
         return;
+
+    if (n > work.getNumSamples())
+    {
+        // Host sent a bigger block than announced: process it in pieces.
+        int done = 0;
+        while (done < n)
+        {
+            const int len = juce::jmin (work.getNumSamples(), n - done);
+            juce::AudioBuffer<float> part (buffer.getArrayOfWritePointers(), numCh, done, len);
+            juce::MidiBuffer none;
+            processBlock (part, none);
+            done += len;
+        }
+        return;
+    }
 
     float v[mz::kNumParams];
     for (int i = 0; i < mz::kNumParams; ++i)
         v[i] = raw[(size_t) i]->load();
 
-    dsp.setParams (v);
+    core.setParams (v);
+    output.setParams (v);
     wetSmooth.setTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
 
+    // Stereo working copy (mono input is duplicated)
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        const int src = juce::jmin (ch, numCh - 1);
+        work.copyFrom (ch, 0, buffer, src, 0, n);
+        dryCopy.copyFrom (ch, 0, buffer, src, 0, n);
+    }
+
+    // Oversampled core
+    juce::dsp::AudioBlock<float> block (work.getArrayOfWritePointers(), 2, (size_t) n);
+    auto up = oversampler->processSamplesUp (block);
+    float* ul = up.getChannelPointer (0);
+    float* ur = up.getChannelPointer (1);
+    const int un = (int) up.getNumSamples();
+
+    for (int i = 0; i < un; ++i)
+    {
+        double l = ul[i], r = ur[i];
+        core.process (l, r);
+        ul[i] = (float) l;
+        ur[i] = (float) r;
+    }
+
+    oversampler->processSamplesDown (block);
+
+    // Limiter, tame, dry/wet and bypass at the normal rate
     float* l = buffer.getWritePointer (0);
     float* r = numCh > 1 ? buffer.getWritePointer (1) : nullptr;
+    const float* wl = work.getReadPointer (0);
+    const float* wr = work.getReadPointer (1);
+    const float* dl = dryCopy.getReadPointer (0);
+    const float* dr = dryCopy.getReadPointer (1);
 
     int pos = ringPos.load (std::memory_order_relaxed);
 
     for (int i = 0; i < n; ++i)
     {
-        const double dryL = l[i];
-        const double dryR = r != nullptr ? (double) r[i] : dryL;
-
-        double wl = dryL, wr = dryR;
-        dsp.process (wl, wr);
+        double ol, orr, adl, adr;
+        output.process (wl[i], wr[i], dl[i], dr[i], ol, orr, adl, adr);
 
         const double w = wetSmooth.getNextValue();
-        const double ol = dryL + (wl - dryL) * w;
-        const double orr = dryR + (wr - dryR) * w;
+        const double fl = adl + (ol - adl) * w;
+        const double fr = adr + (orr - adr) * w;
 
-        l[i] = (float) ol;
-        if (r != nullptr)
-            r[i] = (float) orr;
+        l[i] = (float) fl;
+        if (r != nullptr) r[i] = (float) fr;
 
-        inRing[(size_t) (pos & (ringSize - 1))]  = (float) (0.5 * (dryL + dryR));
-        outRing[(size_t) (pos & (ringSize - 1))] = (float) (0.5 * (ol + orr));
+        inRing[(size_t) (pos & (ringSize - 1))]  = 0.5f * (dl[i] + dr[i]);
+        outRing[(size_t) (pos & (ringSize - 1))] = (float) (0.5 * (fl + fr));
         ++pos;
     }
 
     ringPos.store (pos, std::memory_order_release);
 
-    bandGain[0].store ((float) dsp.minGainLo);
-    bandGain[1].store ((float) dsp.minGainMid);
-    bandGain[2].store ((float) dsp.minGainHigh);
-    bandGain[3].store ((float) dsp.minGainLimiter);
-    dsp.resetMeters();
+    bandGain[0].store ((float) core.minGainLo);
+    bandGain[1].store ((float) core.minGainMid);
+    bandGain[2].store ((float) core.minGainHigh);
+    bandGain[3].store ((float) output.minGain);
+    core.resetMeters();
+    output.minGain = 1.0;
 }
 
 void MatterizeAudioProcessor::copyRecent (bool output, float* dest, int count) const

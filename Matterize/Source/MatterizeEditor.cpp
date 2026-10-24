@@ -387,7 +387,7 @@ MatterizeAudioProcessorEditor::MatterizeAudioProcessorEditor (MatterizeAudioProc
     addKnob (mz::pTail,       "TAIL",    mzui::teal,   L::dark, 50.0f);
     addKnob (mz::pCrunch,     "CRUNCH",  mzui::amber,  L::dark, 50.0f);
     addKnob (mz::pDrive,      "DRIVE",   mzui::amber,  L::dark, 50.0f);
-    addKnob (mz::pBody,       "BODY",    mzui::violet, L::dark, 50.0f);
+    addKnob (mz::pBody,       "BODY BOOM", mzui::violet, L::dark, 50.0f);
     addKnob (mz::pBodyFreq,   "FREQ",    mzui::violet, L::dark, 50.0f);
     addKnob (mz::pBodySweep,  "SWEEP",   mzui::violet, L::dark, 50.0f);
     addKnob (mz::pSub,        "SUB",     mzui::violet, L::dark, 50.0f);
@@ -420,6 +420,22 @@ MatterizeAudioProcessorEditor::~MatterizeAudioProcessorEditor()
 void MatterizeAudioProcessorEditor::timerCallback()
 {
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
+
+    // Show which knobs currently have no effect, and why
+    auto value = [this] (int i) { return proc.apvts.getRawParameterValue (mz::kParams[i].id)->load(); };
+    const bool matterOff = value (mz::pMatter) < 0.5f;
+    const bool squashOff = matterOff || value (mz::pSquash) < 0.5f;
+    const juce::String needSquash = matterOff ? "MATTER is 0" : "SQUASH is 0";
+
+    for (int i : { mz::pLowSq, mz::pMidSq, mz::pHighSq, mz::pAttack, mz::pRelease })
+        if (auto* k = knobFor[(size_t) i]) k->setInactive (squashOff, needSquash);
+
+    for (int i : { mz::pSquash, mz::pPunch, mz::pTail, mz::pCrunch, mz::pDrive, mz::pBody, mz::pSub })
+        if (auto* k = knobFor[(size_t) i]) k->setInactive (matterOff, "MATTER is 0");
+
+    const bool bodyOff = matterOff || value (mz::pBody) < 0.5f;
+    for (int i : { mz::pBodyFreq, mz::pBodySweep })
+        if (auto* k = knobFor[(size_t) i]) k->setInactive (bodyOff, matterOff ? "MATTER is 0" : "BODY is 0");
 }
 
 void MatterizeAudioProcessorEditor::resized()

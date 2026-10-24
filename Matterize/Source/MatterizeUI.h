@@ -86,6 +86,18 @@ public:
         setDoubleClickReturnValue (true, mz::kParams[paramIndex].def);
     }
 
+    // Dims the knob and shows why it has no effect right now.
+    void setInactive (bool shouldBeInactive, const juce::String& why = {})
+    {
+        if (shouldBeInactive != inactive || why != inactiveNote)
+        {
+            inactive = shouldBeInactive;
+            inactiveNote = why;
+            setAlpha (inactive ? 0.42f : 1.0f);
+            repaint();
+        }
+    }
+
     void paint (juce::Graphics& g) override
     {
         const bool light = look == Look::light;
@@ -155,7 +167,7 @@ public:
 
         g.setColour (light ? mzui::lightText : mzui::text);
         g.setFont (mzui::sans (light ? 12.0f : 11.0f, true));
-        g.drawText (mzui::formatValue (idx, getValue()),
+        g.drawText (inactive && inactiveNote.isNotEmpty() ? inactiveNote : mzui::formatValue (idx, getValue()),
                     juce::Rectangle<float> (0.0f, cy + R + 1.0f, w, 16.0f),
                     juce::Justification::centred, false);
     }
@@ -169,6 +181,8 @@ private:
     juce::Colour accent;
     Look look;
     float dia;
+    bool inactive = false;
+    juce::String inactiveNote;
 };
 
 //==============================================================================

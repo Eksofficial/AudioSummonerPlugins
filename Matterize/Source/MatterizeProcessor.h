@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_dsp/juce_dsp.h>
 #include <array>
 #include <atomic>
 #include "MatterizeDsp.h"
@@ -26,7 +27,7 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.2; }
+    double getTailLengthSeconds() const override { return 0.3; }
 
     // Presets are exposed to the host as programs, too.
     int getNumPrograms() override { return mz::kNumPresets; }
@@ -55,7 +56,12 @@ public:
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
-    mz::MatterizeDsp dsp;
+    static constexpr int osOrder = 2;          // 2^2 = 4x oversampling
+
+    mz::MatterizeCore core;
+    mz::MatterizeOutput output;
+    std::unique_ptr<juce::dsp::Oversampling<float>> oversampler;
+    juce::AudioBuffer<float> work, dryCopy;
     std::array<std::atomic<float>*, mz::kNumParams> raw {};
     juce::AudioParameterBool* bypassParam = nullptr;
     juce::SmoothedValue<float> wetSmooth;
