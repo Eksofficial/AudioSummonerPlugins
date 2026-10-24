@@ -1,0 +1,81 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_dsp/juce_dsp.h>
+#include <array>
+#include <memory>
+#include <vector>
+#include "MatterizeProcessor.h"
+#include "MatterizeUI.h"
+
+//==============================================================================
+// Live spectrum (input faint, output bright) with the three bands, their gain
+// reduction, and draggable crossover handles.
+class MzSpectrumView : public juce::Component, private juce::Timer
+{
+public:
+    explicit MzSpectrumView (MatterizeAudioProcessor& p);
+    ~MzSpectrumView() override { stopTimer(); }
+
+    void paint (juce::Graphics& g) override;
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
+
+private:
+    static constexpr int fftOrder = 11;
+    static constexpr int fftSize  = 1 << fftOrder;
+    static constexpr int maxCols  = 512;
+
+    void timerCallback() override;
+    void analyse (bool output, std::array<float, maxCols>& dest);
+
+    juce::Rectangle<float> plotArea() const;
+    float xForFreq (float f) const;
+    float freqForX (float x) const;
+    int   handleAt (float x) const;
+    juce::RangedAudioParameter* paramForHandle (int h) const;
+
+    MatterizeAudioProcessor& proc;
+    juce::dsp::FFT fft { fftOrder };
+    juce::dsp::WindowingFunction<float> window { (size_t) fftSize, juce::dsp::WindowingFunction<float>::hann, false };
+    std::array<float, 2 * fftSize> fftData {};
+    std::array<float, maxCols> inCols {}, outCols {};
+    std::array<float, 4> grShown {};
+    int numCols = 0;
+    int dragging = 0;
+};
+
+//==============================================================================
+class MatterizeAudioProcessorEditor : public juce::AudioProcessorEditor, private juce::Timer
+{
+public:
+    explicit MatterizeAudioProcessorEditor (MatterizeAudioProcessor&);
+    ~MatterizeAudioProcessorEditor() override;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+private:
+    void timerCallback() override;
+    MzKnob* addKnob (int paramIndex, const juce::String& label, juce::Colour accent,
+                     MzKnob::Look look, float dia);
+
+    MatterizeAudioProcessor& proc;
+    MzLookAndFeel lnf;
+
+    MzSpectrumView display;
+    MzPresetBar presetBar;
+    MzPowerButton bypassButton;
+    MzHSlider ceilingSlider { "CEILING", mz::pCeiling };
+
+    std::vector<std::unique_ptr<MzKnob>> knobs;
+    std::array<MzKnob*, mz::kNumParams> knobFor {};
+    std::vector<std::unique_ptr<juce::SliderParameterAttachment>> sliderAtts;
+    std::unique_ptr<juce::SliderParameterAttachment> ceilingAtt;
+    std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MatterizeAudioProcessorEditor)
+};
