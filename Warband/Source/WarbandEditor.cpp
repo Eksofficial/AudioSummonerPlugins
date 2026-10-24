@@ -1,0 +1,564 @@
+#include "WarbandEditor.h"
+
+namespace
+{
+    constexpr int kW = 900;
+    constexpr int kH = 560;
+
+    const juce::Rectangle<int> mapRect   (20, 64, 540, 432);
+    const juce::Rectangle<int> panelRect (578, 64, 302, 432);
+
+    constexpr float maxMetres = 330.0f;
+
+    juce::String metres (float m) { return juce::String (juce::roundToInt (m)) + " M"; }
+}
+
+//==============================================================================
+WtMap::WtMap (WarbandAudioProcessor& p) : proc (p)
+{
+    for (int i = 0; i < NV; ++i)
+        sway[(size_t) i] = rng.nextFloat() * juce::MathConstants<float>::twoPi;
+
+    for (auto& d : dust)
+        d.life = 0.0f;
+
+    setMouseCursor (juce::MouseCursor::UpDownLeftRightResizeCursor);
+    startTimerHz (30);
+}
+
+juce::Point<float> WtMap::listener() const
+{
+    return { getWidth() * 0.5f, getHeight() - 58.0f };
+}
+
+float WtMap::radiusFor (float m) const
+{
+    const float maxR = listener().y - 34.0f;
+    return maxR * std::sqrt (juce::jlimit (0.0f, maxMetres, m) / maxMetres);
+}
+
+juce::Point<float> WtMap::voicePos (const WarbandAudioProcessor::VoiceView& v) const
+{
+    const auto l = listener();
+    const float r = radiusFor (v.depthM);
+    const float spread = 235.0f * (0.6f + 0.4f * r / (l.y - 34.0f));
+    return { l.x + v.pan * spread, l.y - r };
+}
+
+float WtMap::envAgo (float ms, bool output) const
+{
+    const int count = proc.getEnvFrameCount();
+    const int back = juce::roundToInt (ms / 10.0f);
+    if (count <= 0 || back >= WarbandAudioProcessor::envFrames - 2 || back >= count)
+        return 0.0f;
+    const int f = count - 1 - back;
+    return output ? proc.getOutputEnv (f) : proc.getInputEnv (f);
+}
+
+void WtMap::timerCallback()
+{
+    time += 1.0 / 30.0;
+    haveView = proc.copyVoices (views) || haveView;
+
+    // Auto-ranging reference so the animation works at any input level
+    float inPeak = 0.0f, outPeak = 0.0f;
+    for (int k = 0; k < 300; k += 3)
+    {
+        inPeak  = juce::jmax (inPeak,  envAgo ((float) k * 10.0f, false));
+        outPeak = juce::jmax (outPeak, envAgo ((float) k * 10.0f, true));
+    }
+    inRef  = juce::jmax (0.02f, inPeak);
+    outRef = juce::jmax (0.02f, outPeak);
+    inNow  = juce::jlimit (0.0f, 1.0f, envAgo (0.0f, false) / inRef);
+    outNow = juce::jlimit (0.0f, 1.0f, envAgo (0.0f, true) / outRef);
+
+    const float wobble = proc.getParam (wb::pWobble);
+
+    for (int i = 0; i < NV; ++i)
+    {
+        const auto& v = views[(size_t) i];
+        if (v.gain < 0.01f)
+        {
+            act[(size_t) i] *= 0.8f;
+            continue;
+        }
+
+        // Each voice lights up when the input reaches it (its own reaction time)
+        const float e = juce::jlimit (0.0f, 1.0f, envAgo (v.delayMs, false) / inRef);
+        const float target = std::pow (e, 0.7f);
+        float& a = act[(size_t) i];
+        a += (target - a) * (target > a ? 0.6f : 0.18f);
+
+        auto p = voicePos (v);
+        p.x += std::sin ((float) time * (1.1f + 0.013f * (float) (i % 37)) + sway[(size_t) i]) * (0.6f + wobble * 0.08f);
+        p.y += std::cos ((float) time * (0.7f + 0.011f * (float) (i % 23)) + sway[(size_t) i]) * (0.4f + wobble * 0.04f);
+
+        if (! placed[(size_t) i]) { shown[(size_t) i] = p; placed[(size_t) i] = true; }
+        shown[(size_t) i] += (p - shown[(size_t) i]) * 0.18f;
+    }
+
+    // Murmur and swarm dust drifting around the army
+    const float mass   = proc.getParam (wb::pMass) / 100.0f;
+    const float murmur = juce::jmin (1.0f, proc.getParam (wb::pMurmur) / 100.0f + 0.6f * mass);
+    const float swarm  = juce::jmin (1.4f, proc.getParam (wb::pSwarm) / 100.0f + 0.9f * mass);
+    const int want = juce::jlimit (0, maxDust, (int) (110.0f * murmur + 50.0f * swarm));
+
+    for (int k = 0; k < maxDust; ++k)
+    {
+        auto& d = dust[(size_t) k];
+        if (d.life <= 0.0f)
+        {
+            if (k >= want || ! haveView) continue;
+            const int vi = rng.nextInt (NV);
+            if (views[(size_t) vi].gain < 0.01f) continue;
+            const auto p = shown[(size_t) vi];
+            d.x = p.x + (rng.nextFloat() - 0.5f) * 60.0f;
+            d.y = p.y + (rng.nextFloat() - 0.5f) * 40.0f;
+            d.vx = (rng.nextFloat() - 0.5f) * 0.6f;
+            d.vy = -0.1f - rng.nextFloat() * 0.35f;
+            d.life = 1.0f;
+            d.seed = rng.nextFloat();
+        }
+        d.x += d.vx;
+        d.y += d.vy;
+        d.life -= 0.006f + 0.004f * d.seed;
+        if (k >= want) d.life -= 0.05f;
+    }
+
+    // Echo: a wave from the hillside, lit by the input as it was one echo ago
+    const float echoAmt = proc.getParam (wb::pEcho) / 100.0f;
+    echoPulse = echoAmt * juce::jlimit (0.0f, 1.0f, envAgo (proc.getParam (wb::pEchoTime), false) / inRef);
+
+    repaint();
+}
+
+void WtMap::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat();
+    const auto l = listener();
+    const float maxR = l.y - 34.0f;
+
+    juce::Path clip;
+    clip.addRoundedRectangle (b, 10.0f);
+    g.saveState();
+    g.reduceClipRegion (clip);
+
+    // Leather ground and brass grid
+    g.setColour (wt::mapBg);
+    g.fillRect (b);
+    g.setColour (wt::brass.withAlpha (0.06f));
+    for (float x = 0.0f; x < b.getWidth(); x += 30.0f) g.fillRect (x, 0.0f, 1.0f, b.getHeight());
+    for (float y = 0.0f; y < b.getHeight(); y += 30.0f) g.fillRect (0.0f, y, b.getWidth(), 1.0f);
+
+    // Tree line (Forest Density)
+    const float forest = proc.getParam (wb::pForest) / 100.0f;
+    const int trees = (int) (forest * 46.0f);
+    juce::Random tr (99);
+    for (int i = 0; i < 46; ++i)
+    {
+        const float x = tr.nextFloat() * b.getWidth();
+        const float y = 6.0f + tr.nextFloat() * 30.0f + (std::abs (x - l.x) > 200.0f ? tr.nextFloat() * 70.0f : 0.0f);
+        const float s = 5.0f + tr.nextFloat() * 6.0f;
+        if (i >= trees) continue;
+        juce::Path t;
+        t.addTriangle (x - s, y + s * 1.8f, x + s, y + s * 1.8f, x, y);
+        g.setColour (juce::Colour (0xff4a5634).withAlpha (0.75f));
+        g.fillPath (t);
+    }
+
+    // Distance rings
+    const float ringsM[] = { 25.0f, 60.0f, 120.0f, 240.0f };
+    for (float m : ringsM)
+    {
+        const float r = radiusFor (m);
+        juce::Path arc;
+        arc.addCentredArc (l.x, l.y, r, r, 0.0f, -1.45f, 1.45f, true);
+        juce::Path dashed;
+        const float dashes[] = { 4.0f, 5.0f };
+        juce::PathStrokeType (1.0f).createDashedStroke (dashed, arc, dashes, 2);
+        g.setColour (wt::brass.withAlpha (0.24f - m / 2000.0f));
+        g.fillPath (dashed);
+        g.setColour (wt::dim);
+        g.setFont (wt::sans (9.0f, true));
+        g.drawText (metres (m), juce::Rectangle<float> (l.x + 6.0f, l.y - r - 13.0f, 50.0f, 11.0f), juce::Justification::centredLeft, false);
+    }
+
+    // Echo wave
+    if (echoPulse > 0.01f)
+    {
+        const float period = juce::jmax (0.1f, proc.getParam (wb::pEchoTime) / 1000.0f);
+        const float ph = (float) std::fmod (time / period, 1.0);
+        const float r = maxR + 20.0f - ph * (maxR * 0.7f);
+        juce::Path arc;
+        arc.addCentredArc (l.x, l.y, r, r, 0.0f, -0.9f, 0.9f, true);
+        g.setColour (wt::text.withAlpha (0.35f * echoPulse * (1.0f - ph)));
+        g.strokePath (arc, juce::PathStrokeType (1.5f));
+    }
+
+    // Army bounds (front and back rank) for haze, distance line and depth bracket
+    float frontY = 0.0f, backY = b.getHeight(), cxSum = 0.0f, cySum = 0.0f;
+    int count = 0, nArmy = 0, nGiant = 0, nUp = 0;
+    if (haveView)
+    {
+        for (int i = 0; i < NV; ++i)
+        {
+            const auto& v = views[(size_t) i];
+            if (v.gain < 0.5f) continue;
+            const float y = voicePos (v).y;
+            frontY = juce::jmax (frontY, y);
+            backY = juce::jmin (backY, y);
+            cxSum += shown[(size_t) i].x;
+            cySum += shown[(size_t) i].y;
+            ++count;
+            if (v.kind == 2) ++nGiant; else if (v.kind == 3) ++nUp; else ++nArmy;
+        }
+    }
+
+    // Reverb haze over the army
+    const float reverb = proc.getParam (wb::pReverb) / 100.0f;
+    if (count > 0 && reverb > 0.01f)
+    {
+        const juce::Point<float> c (cxSum / count, cySum / count);
+        const float a = (0.05f + 0.16f * outNow) * reverb;
+        g.setGradientFill (juce::ColourGradient (wt::brass.withAlpha (a), c.x, c.y,
+                                                 wt::brass.withAlpha (0.0f), c.x + 190.0f, c.y, true));
+        g.fillEllipse (juce::Rectangle<float> (380.0f, 230.0f).withCentre (c));
+    }
+
+    // Dust (Murmur / Swarm)
+    for (auto& d : dust)
+    {
+        if (d.life <= 0.0f) continue;
+        const float a = d.life * (0.12f + 0.5f * outNow) * (0.6f + 0.4f * d.seed);
+        g.setColour (wt::brass.withAlpha (juce::jlimit (0.0f, 1.0f, a)));
+        const float s = 1.5f + d.seed * 1.5f;
+        g.fillEllipse (d.x - s * 0.5f, d.y - s * 0.5f, s, s);
+    }
+
+    // Voices
+    if (haveView)
+    {
+        for (int i = 0; i < NV; ++i)
+        {
+            const auto& v = views[(size_t) i];
+            if (v.gain < 0.01f) continue;
+
+            const auto p = shown[(size_t) i];
+            const float a = act[(size_t) i];
+            const float far = juce::jlimit (0.0f, 1.0f, (l.y - p.y) / maxR);
+            const float base = v.gain * (0.35f + 0.65f * a) * (1.0f - 0.35f * far);
+
+            juce::Colour c = v.kind == 1 ? wt::steel : (v.kind == 2 ? wt::rust : (v.kind == 3 ? juce::Colour (0xfffff1c8) : wt::text));
+            float r = v.kind == 2 ? 6.0f : (v.kind == 1 ? 3.6f : (v.kind == 3 ? 2.2f : 3.0f));
+            r *= 1.0f - 0.3f * far;
+
+            if (a > 0.08f)
+            {
+                const float gr = r * (2.5f + 3.5f * a);
+                g.setGradientFill (juce::ColourGradient (wt::brass.withAlpha (0.45f * a * v.gain), p.x, p.y,
+                                                         wt::brass.withAlpha (0.0f), p.x + gr, p.y, true));
+                g.fillEllipse (p.x - gr, p.y - gr, gr * 2.0f, gr * 2.0f);
+            }
+
+            g.setColour (c.withAlpha (juce::jlimit (0.0f, 1.0f, base)));
+            if (v.kind == 2)
+                g.drawEllipse (p.x - r, p.y - r, r * 2.0f, r * 2.0f, 2.0f);
+            else
+                g.fillEllipse (p.x - r, p.y - r, r * 2.0f, r * 2.0f);
+        }
+    }
+
+    // Distance line and depth bracket
+    if (count > 0)
+    {
+        const float distM = proc.getParam (wb::pDistance);
+        g.setColour (wt::text.withAlpha (0.45f));
+        const float dash[] = { 4.0f, 4.0f };
+        g.drawDashedLine (juce::Line<float> (l.x, l.y - 14.0f, l.x, frontY + 8.0f), dash, 2, 1.0f);
+        g.setColour (wt::text);
+        g.setFont (wt::sans (9.5f, true));
+        g.drawText ("DISTANCE " + metres (distM), juce::Rectangle<float> (l.x + 8.0f, (l.y + frontY) * 0.5f - 6.0f, 120.0f, 12.0f),
+                    juce::Justification::centredLeft, false);
+
+        const float depthM = proc.getParam (wb::pDepth);
+        g.setColour (wt::brass);
+        g.fillRect (36.0f, backY, 1.0f, juce::jmax (2.0f, frontY - backY));
+        g.fillRect (30.0f, backY, 13.0f, 1.0f);
+        g.fillRect (30.0f, frontY, 13.0f, 1.0f);
+        g.saveState();
+        g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, 24.0f, (backY + frontY) * 0.5f));
+        g.setFont (wt::sans (9.0f, true));
+        g.drawText ("DEPTH " + metres (depthM), juce::Rectangle<float> (24.0f - 60.0f, (backY + frontY) * 0.5f - 6.0f, 120.0f, 12.0f),
+                    juce::Justification::centred, false);
+        g.restoreState();
+    }
+
+    // Listener (YOU), pulsing with the input
+    if (inNow > 0.02f)
+    {
+        const float pr = 14.0f + 22.0f * inNow;
+        g.setColour (wt::brass.withAlpha (0.45f * inNow));
+        g.drawEllipse (l.x - pr, l.y - pr + 6.0f, pr * 2.0f, pr * 2.0f, 1.2f);
+    }
+    juce::Path you;
+    you.addTriangle (l.x - 11.0f, l.y + 8.0f, l.x + 11.0f, l.y + 8.0f, l.x, l.y - 8.0f);
+    g.setColour (wt::brass);
+    g.fillPath (you);
+    g.setFont (wt::sans (9.5f, true));
+    g.drawText ("YOU", juce::Rectangle<float> (l.x - 30.0f, l.y + 12.0f, 60.0f, 12.0f), juce::Justification::centred, false);
+
+    // Legend and hint
+    {
+        const juce::Rectangle<float> leg (12.0f, 12.0f, 212.0f, 24.0f);
+        g.setColour (wt::bg.withAlpha (0.82f));
+        g.fillRoundedRectangle (leg, 6.0f);
+        g.setFont (wt::sans (10.0f));
+        float x = leg.getX() + 10.0f;
+        auto item = [&] (juce::Colour c, float r, bool ring, const juce::String& t)
+        {
+            g.setColour (c);
+            if (ring) g.drawEllipse (x, leg.getCentreY() - r, r * 2.0f, r * 2.0f, 1.6f);
+            else g.fillEllipse (x, leg.getCentreY() - r, r * 2.0f, r * 2.0f);
+            g.setColour (wt::dim);
+            g.drawText (t, juce::Rectangle<float> (x + r * 2.0f + 5.0f, leg.getY(), 50.0f, leg.getHeight()), juce::Justification::centredLeft, false);
+            x += r * 2.0f + 5.0f + juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t) + 12.0f;
+        };
+        item (wt::text, 3.0f, false, "Voice");
+        item (wt::steel, 3.5f, false, "Deep");
+        item (wt::rust, 4.5f, true, "Giant");
+        item (juce::Colour (0xfffff1c8), 2.2f, false, "High");
+
+        const juce::Rectangle<float> hint (b.getRight() - 214.0f, 12.0f, 202.0f, 24.0f);
+        g.setColour (wt::bg.withAlpha (0.82f));
+        g.fillRoundedRectangle (hint, 6.0f);
+        g.setColour (wt::dim);
+        g.drawText ("Drag: up/down distance, sideways width", hint, juce::Justification::centred, false);
+    }
+
+    g.restoreState();
+    g.setColour (wt::border);
+    g.drawRoundedRectangle (b.reduced (0.5f), 10.0f, 1.0f);
+}
+
+void WtMap::mouseDown (const juce::MouseEvent& e)
+{
+    dragStart = e.getPosition();
+    dragDist  = proc.getParam (wb::pDistance);
+    dragWidth = proc.getParam (wb::pWidth);
+    dragging  = true;
+    for (auto* id : { "distance", "width" })
+        if (auto* p = proc.apvts.getParameter (id)) p->beginChangeGesture();
+}
+
+void WtMap::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! dragging) return;
+    const float dy = (float) (dragStart.y - e.y);
+    const float dx = (float) (e.x - dragStart.x);
+
+    if (auto* p = proc.apvts.getParameter ("distance"))
+        p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (0.0f, 200.0f, dragDist + dy * 0.6f)));
+    if (auto* p = proc.apvts.getParameter ("width"))
+        p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (0.0f, 100.0f, dragWidth + dx * 0.3f)));
+}
+
+void WtMap::mouseUp (const juce::MouseEvent&)
+{
+    if (! dragging) return;
+    dragging = false;
+    for (auto* id : { "distance", "width" })
+        if (auto* p = proc.apvts.getParameter (id)) p->endChangeGesture();
+}
+
+void WtMap::mouseDoubleClick (const juce::MouseEvent&)
+{
+    for (auto* id : { "distance", "width" })
+        if (auto* p = proc.apvts.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->getDefaultValue());
+            p->endChangeGesture();
+        }
+}
+
+//==============================================================================
+WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor& p)
+    : AudioProcessorEditor (&p), proc (p), map (p)
+{
+    setLookAndFeel (&lnf);
+
+    addAndMakeVisible (map);
+    addAndMakeVisible (presetBar);
+    addAndMakeVisible (bypassButton);
+
+    bypassButton.setClickingTogglesState (true);
+    bypassAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("bypass"), bypassButton, nullptr);
+
+    const char* tabNames[4] = { "ARMY", "VOICES", "SPACE", "OUTPUT" };
+    for (int i = 0; i < 4; ++i)
+    {
+        tabs[(size_t) i] = std::make_unique<WtTextButton> (tabNames[i], true);
+        tabs[(size_t) i]->onClick = [this, i] { showTab (i); };
+        addAndMakeVisible (*tabs[(size_t) i]);
+        addChildComponent (pages[(size_t) i]);
+    }
+
+    auto row = [this] (int page, int paramIndex, const juce::String& label, int y)
+    {
+        auto r = std::make_unique<WtRow> (proc.apvts, paramIndex, label);
+        r->setBounds (0, y, panelRect.getWidth(), 22);
+        pages[(size_t) page].addAndMakeVisible (*r);
+        rows.push_back (std::move (r));
+    };
+
+    // ARMY
+    auto& army = pages[0];
+    army.addHeading ("THE HOST", 0);
+    row (0, wb::pSize, "Army Size", 24);
+    row (0, wb::pMass, "Mass", 52);
+    row (0, wb::pDistance, "Distance", 80);
+    row (0, wb::pDepth, "Depth of Ranks", 108);
+    row (0, wb::pWidth, "Width", 136);
+    army.addHeading ("TIMING", 170);
+    row (0, wb::pTiming, "Timing Spread", 194);
+    shapeGrid = std::make_unique<WtShapeGrid> (proc.apvts);
+    shapeGrid->setBounds (0, 222, panelRect.getWidth(), 52);
+    army.addAndMakeVisible (*shapeGrid);
+    chantToggle = std::make_unique<WtToggleRow> (proc.apvts, wb::kParams[wb::pChant].id, "Chant Timing");
+    chantToggle->setBounds (0, 282, panelRect.getWidth(), 22);
+    army.addAndMakeVisible (*chantToggle);
+    row (0, wb::pChantLock, "Chant Lock", 310);
+    row (0, wb::pChantGroups, "Chant Groups", 338);
+
+    // VOICES
+    pages[1].addHeading ("PERSONALITY", 0);
+    row (1, wb::pPitch, "Pitch Spread", 24);
+    row (1, wb::pTone, "Tone Variation", 52);
+    row (1, wb::pWobble, "Wobble", 80);
+    row (1, wb::pVoiceSize, "Voice Size", 108);
+    row (1, wb::pGrit, "Grit", 136);
+    pages[1].addHeading ("LAYERS", 170);
+    row (1, wb::pDeep, "Deep Voices", 194);
+    row (1, wb::pGiants, "Giants", 222);
+    row (1, wb::pOctUp, "Octave Up", 250);
+    pages[1].addHeading ("SWARM", 284);
+    row (1, wb::pSwarm, "Swarm", 308);
+    row (1, wb::pSwarmDepth, "Swarm Depth", 336);
+
+    // SPACE
+    pages[2].addHeading ("OUTDOOR SPACE", 0);
+    row (2, wb::pReverb, "Reverb", 24);
+    row (2, wb::pDecay, "Decay", 52);
+    row (2, wb::pForest, "Forest Density", 80);
+    row (2, wb::pAir, "Air Damping", 108);
+    pages[2].addHeading ("HILLSIDE ECHO", 142);
+    row (2, wb::pEcho, "Echo", 166);
+    row (2, wb::pEchoTime, "Echo Time", 194);
+    row (2, wb::pEchoFb, "Echo Feedback", 222);
+    pages[2].addHeading ("MASS", 256);
+    row (2, wb::pMurmur, "Murmur", 280);
+    row (2, wb::pMurmurLen, "Murmur Length", 308);
+    row (2, wb::pSmear, "Smear", 336);
+
+    // OUTPUT
+    pages[3].addHeading ("CROWD", 0);
+    row (3, wb::pSquash, "Crowd Squash", 24);
+    pages[3].addHeading ("OUTPUT", 58);
+    row (3, wb::pLevel, "Army Level", 82);
+    row (3, wb::pDry, "Dry", 110);
+    row (3, wb::pCeiling, "Ceiling", 138);
+    pages[3].addHeading ("PERSONALITIES", 172);
+    rerollButton.setBounds (0, 198, panelRect.getWidth(), 30);
+    rerollButton.onClick = [this] { proc.reroll(); };
+    pages[3].addAndMakeVisible (rerollButton);
+
+    presetBar.onSelect = [this] (int i)
+    {
+        proc.applyPreset (i);
+        presetBar.setState (i, false);
+    };
+    presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
+
+    showTab (0);
+    setSize (kW, kH);
+    startTimerHz (10);
+}
+
+WarbandAudioProcessorEditor::~WarbandAudioProcessorEditor()
+{
+    stopTimer();
+    setLookAndFeel (nullptr);
+}
+
+void WarbandAudioProcessorEditor::showTab (int index)
+{
+    currentTab = index;
+    for (int i = 0; i < 4; ++i)
+    {
+        tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
+        pages[(size_t) i].setVisible (i == index);
+    }
+}
+
+void WarbandAudioProcessorEditor::timerCallback()
+{
+    presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
+    if (shapeGrid != nullptr) shapeGrid->repaint();
+    repaint (0, kH - 52, kW, 52);
+}
+
+void WarbandAudioProcessorEditor::resized()
+{
+    map.setBounds (mapRect);
+    presetBar.setBounds (kW - 20 - 300, 18, 300, 30);
+    bypassButton.setBounds (kW - 20 - 300 - 92, 18, 80, 30);
+
+    const int tabW = panelRect.getWidth() / 4;
+    for (int i = 0; i < 4; ++i)
+        tabs[(size_t) i]->setBounds (panelRect.getX() + i * tabW, panelRect.getY(), tabW, 26);
+
+    for (auto& page : pages)
+        page.setBounds (panelRect.getX(), panelRect.getY() + 36, panelRect.getWidth(), panelRect.getHeight() - 36);
+}
+
+void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
+{
+    g.fillAll (wt::bg);
+
+    g.setColour (wt::brass);
+    g.setFont (wt::title (24.0f).withExtraKerningFactor (0.18f));
+    g.drawText ("WARBAND", 20, 14, 200, 36, juce::Justification::centredLeft, false);
+    g.setColour (wt::dim);
+    g.setFont (wt::sans (10.0f).withExtraKerningFactor (0.22f));
+    g.drawText ("ARMY VOICE MULTIPLIER", 178, 27, 220, 16, juce::Justification::centredLeft, false);
+
+    g.setColour (wt::border);
+    g.fillRect (panelRect.getX(), panelRect.getY() + 27, panelRect.getWidth(), 1);
+
+    // Footer
+    g.fillRect (20, kH - 50, kW - 40, 1);
+    g.setFont (wt::sans (11.0f));
+    auto item = [&g] (const juce::String& label, const juce::String& value, int x)
+    {
+        g.setColour (wt::dim);
+        g.drawText (label, x, kH - 40, 200, 22, juce::Justification::centredLeft, false);
+        const int lw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), label);
+        g.setColour (wt::text);
+        g.drawText (value, x + lw + 6, kH - 40, 120, 22, juce::Justification::centredLeft, false);
+    };
+    item ("DRY", wt::formatValue (wb::pDry, proc.getParam (wb::pDry)), 20);
+    item ("ARMY LEVEL", wt::formatValue (wb::pLevel, proc.getParam (wb::pLevel)), 110);
+    item ("CEILING", wt::formatValue (wb::pCeiling, proc.getParam (wb::pCeiling)), 250);
+
+    const int army  = juce::jmin ((int) std::lround (proc.getParam (wb::pSize)), 128);
+    const int giant = (int) std::ceil (proc.getParam (wb::pGiants) / 100.0f * 24.0f);
+    const int up    = (int) std::ceil (proc.getParam (wb::pOctUp) / 100.0f * 24.0f);
+    juce::String voices (army);
+    if (giant > 0) voices << " + " << giant << " giants";
+    if (up > 0)    voices << " + " << up << " high";
+    const int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), voices) + 1;
+    g.setColour (wt::brass);
+    g.drawText (voices, kW - 20 - vw, kH - 40, vw, 22, juce::Justification::centredRight, false);
+    g.setColour (wt::dim);
+    g.drawText ("VOICES", kW - 20 - vw - 66, kH - 40, 60, 22, juce::Justification::centredRight, false);
+}
