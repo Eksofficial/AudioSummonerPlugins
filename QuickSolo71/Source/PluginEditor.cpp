@@ -2,17 +2,21 @@
 
 namespace
 {
-    constexpr float margin = 10.0f;
-    constexpr float topY   = 28.0f;
-    constexpr float footH  = 46.0f;
+    constexpr float margin  = 10.0f;
+    constexpr float topY    = 32.0f;
+    constexpr float footH   = 46.0f;
+    constexpr int   switchW = 132;
 }
 
 QuickSolo71AudioProcessorEditor::QuickSolo71AudioProcessorEditor (QuickSolo71AudioProcessor& p)
     : AudioProcessorEditor (&p), proc (p)
 {
-    setSize (520, 220);
+    addAndMakeVisible (styleSwitch);
+    styleSwitch.setWantsKeyboardFocus (false);
+
+    setSize (520, 224);
     setResizable (true, true);
-    setResizeLimits (360, 170, 1400, 700);
+    setResizeLimits (400, 180, 1400, 700);
     setWantsKeyboardFocus (true);
     startTimerHz (30);
 }
@@ -20,6 +24,11 @@ QuickSolo71AudioProcessorEditor::QuickSolo71AudioProcessorEditor (QuickSolo71Aud
 QuickSolo71AudioProcessorEditor::~QuickSolo71AudioProcessorEditor()
 {
     stopTimer();
+}
+
+void QuickSolo71AudioProcessorEditor::resized()
+{
+    styleSwitch.setBounds (getWidth() - (int) margin - switchW, getHeight() - 35, switchW, 24);
 }
 
 juce::Rectangle<float> QuickSolo71AudioProcessorEditor::buttonBounds (int ch) const
@@ -31,15 +40,31 @@ juce::Rectangle<float> QuickSolo71AudioProcessorEditor::buttonBounds (int ch) co
 
 juce::Rectangle<float> QuickSolo71AudioProcessorEditor::clearBounds() const
 {
-    return { margin, (float) getHeight() - 36.0f, 90.0f, 26.0f };
+    return { margin + 3.0f, (float) getHeight() - 36.0f, 90.0f, 26.0f };
 }
 
 juce::Rectangle<float> QuickSolo71AudioProcessorEditor::modeBounds() const
 {
-    return { (float) getWidth() - margin - 300.0f, 4.0f, 300.0f, 22.0f };
+    return { (float) getWidth() - margin - 300.0f, 6.0f, 297.0f, 22.0f };
+}
+
+juce::Rectangle<float> QuickSolo71AudioProcessorEditor::helpBounds() const
+{
+    const auto cb = clearBounds();
+    const float x = cb.getRight() + 14.0f;
+    return { x, cb.getY(), juce::jmax (40.0f, (float) getWidth() - x - margin - (float) switchW - 12.0f), cb.getHeight() };
 }
 
 void QuickSolo71AudioProcessorEditor::paint (juce::Graphics& g)
+{
+    if (grimoire::on())
+        paintGrimoire (g);
+    else
+        paintClassic (g);
+}
+
+//==============================================================================
+void QuickSolo71AudioProcessorEditor::paintClassic (juce::Graphics& g)
 {
     g.fillAll (juce::Colour::fromFloatRGBA (0.09f, 0.09f, 0.11f, 1.0f));
 
@@ -48,7 +73,7 @@ void QuickSolo71AudioProcessorEditor::paint (juce::Graphics& g)
     // Title and mode text
     g.setColour (juce::Colour::fromFloatRGBA (0.85f, 0.85f, 0.90f, 1.0f));
     g.setFont (14.0f);
-    g.drawText ("Quick Channel Solo", juce::Rectangle<float> (margin, 4.0f, 200.0f, 22.0f),
+    g.drawText ("Quick Channel Solo", juce::Rectangle<float> (margin + 3.0f, 6.0f, 200.0f, 22.0f),
                 juce::Justification::centredLeft, false);
 
     g.drawFittedText (proc.isExclusiveMode() ? "Mode: Exclusive (click to switch)"
@@ -105,14 +130,83 @@ void QuickSolo71AudioProcessorEditor::paint (juce::Graphics& g)
 
     // Help text
     g.setColour (juce::Colour::fromFloatRGBA (0.60f, 0.60f, 0.65f, 1.0f));
-    const float helpX = cb.getRight() + 14.0f;
     g.drawFittedText ("Keys 1-8 solo, 0 clears, Shift+click inverts mode",
-                      juce::Rectangle<float> (helpX, cb.getY(),
-                                              juce::jmax (60.0f, (float) getWidth() - helpX - margin),
-                                              cb.getHeight()).toNearestInt(),
-                      juce::Justification::centredLeft, 1, 0.7f);
+                      helpBounds().toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
 }
 
+//==============================================================================
+void QuickSolo71AudioProcessorEditor::paintGrimoire (juce::Graphics& g)
+{
+    namespace gc = grimoire::col;
+    grimoire::background (g, getLocalBounds().toFloat());
+
+    const bool any = proc.anySoloActive();
+
+    grimoire::title (g, "Quick ", "Solo", juce::Rectangle<float> (margin + 3.0f, 4.0f, 200.0f, 26.0f), 20.0f);
+
+    g.setColour (gc::muted);
+    g.setFont (grimoire::italic (15.0f));
+    g.drawFittedText (proc.isExclusiveMode() ? "Exclusive: one channel at a time (click to switch)"
+                                             : "Multi: add channels freely (click to switch)",
+                      modeBounds().toNearestInt(), juce::Justification::centredRight, 1, 0.7f);
+
+    const char* roman[8] = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII" };
+
+    for (int ch = 0; ch < QuickSolo71AudioProcessor::numCh; ++ch)
+    {
+        const auto r = buttonBounds (ch);
+        const bool on = proc.isSoloed (ch);
+        const bool dimmed = any && ! on;
+
+        if (on)
+        {
+            g.setColour (gc::ember);
+            g.fillRoundedRectangle (r, 2.0f);
+        }
+        else
+        {
+            g.setColour (dimmed ? gc::bg : gc::bg2);
+            g.fillRoundedRectangle (r, 2.0f);
+            g.setColour (dimmed ? gc::lineSoft : gc::line);
+            g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
+        }
+
+        // Level strip: a thin ember line on the right
+        const juce::Rectangle<float> strip (r.getRight() - 9.0f, r.getY() + 8.0f, 3.0f, r.getHeight() - 16.0f);
+        g.setColour (on ? gc::ink.withAlpha (0.35f) : gc::lineSoft);
+        g.fillRect (strip);
+        const float db   = juce::Decibels::gainToDecibels (proc.getMeterLevel (ch), -60.0f);
+        const float frac = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
+        g.setColour (on ? gc::ink : (frac > 0.95f ? gc::emberHi : gc::ember));
+        g.fillRect (strip.withTop (strip.getBottom() - strip.getHeight() * frac));
+
+        const auto textArea = r.withTrimmedRight (10.0f);
+
+        // Roman numeral at the top, like the site's numbered list
+        g.setColour (on ? gc::ink : (dimmed ? gc::line : gc::ember));
+        g.setFont (grimoire::display (14.0f));
+        g.drawText (roman[ch], textArea.withHeight (24.0f).translated (0.0f, 4.0f), juce::Justification::centred, false);
+
+        g.setColour (on ? gc::ink : (dimmed ? gc::muted.withAlpha (0.5f) : gc::fg));
+        const juce::String name (QuickSolo71AudioProcessor::channelNames[ch]);
+        g.setFont (grimoire::display (name.length() > 2 ? 22.0f : 30.0f));
+        g.drawFittedText (name, textArea.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+
+        g.setColour (on ? gc::ink.withAlpha (0.75f) : gc::muted);
+        g.setFont (grimoire::italic (14.0f));
+        g.drawText ("key " + juce::String (ch + 1), textArea.withTrimmedTop (textArea.getHeight() - 26.0f),
+                    juce::Justification::centred, false);
+    }
+
+    grimoire::button (g, clearBounds(), "Clear (0)", any, false, 14.0f);
+
+    g.setColour (gc::muted);
+    g.setFont (grimoire::italic (15.0f));
+    g.drawFittedText ("Keys 1 to 8 solo, 0 clears, Shift+click inverts the mode",
+                      helpBounds().toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+}
+
+//==============================================================================
 void QuickSolo71AudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
@@ -144,7 +238,7 @@ bool QuickSolo71AudioProcessorEditor::keyPressed (const juce::KeyPress& key)
         return true;
     }
 
-       if (c == '0')
+    if (c == '0')
     {
         proc.clearAllSolos();
         return true;

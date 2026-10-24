@@ -5,34 +5,58 @@
 #include <cstring>
 #include <cmath>
 #include "MatterizeParams.h"
+#include "Grimoire.h"
 
-// Palette: soft light panel on the left (white knobs, pale-blue arcs), graphite
-// to deep-navy panel on the right. Muted, color-coded section accents.
+// Palette. Classic: soft light panel on the left (white knobs, pale-blue arcs)
+// and a graphite-to-navy panel on the right. Grimoire: the Audio Summoner
+// soot / bone / ember look. Switched at run time by mzui::applyStyle().
 namespace mzui
 {
-    inline const juce::Colour frame      { 0xff141518 };
-    inline const juce::Colour lightTop   { 0xffeceef2 };
-    inline const juce::Colour lightBot   { 0xffdde0e6 };
-    inline const juce::Colour lightText  { 0xff2b2f37 };
-    inline const juce::Colour lightDim   { 0xff7a808b };
-    inline const juce::Colour lightTrack { 0xffc9ced7 };
-    inline const juce::Colour navyTop    { 0xff1f2a3d };
-    inline const juce::Colour navyMid    { 0xff181c25 };
-    inline const juce::Colour navyBot    { 0xff131519 };
-    inline const juce::Colour border     { 0xff2c3341 };
-    inline const juce::Colour text       { 0xffd8dbe2 };
-    inline const juce::Colour dim        { 0xff8a909c };
-    inline const juce::Colour ice        { 0xff86b9ee };   // the pale blue from the reference
-    inline const juce::Colour blue       { 0xff6f9bd1 };
-    inline const juce::Colour teal       { 0xff5fb3a1 };
-    inline const juce::Colour violet     { 0xff9a88d0 };
-    inline const juce::Colour amber      { 0xffd29a4a };
+    inline juce::Colour frame, lightTop, lightBot, lightText, lightDim, lightTrack, lightAccent;
+    inline juce::Colour navyTop, navyMid, navyBot, border, text, dim, ice, blue, teal, violet, amber;
+    inline juce::Colour menuBg, menuHi, darkTrack, gripFill;
+
+    inline void applyStyle()
+    {
+        if (grimoire::on())
+        {
+            namespace gc = grimoire::col;
+            frame = gc::bg; lightTop = gc::bg2; lightBot = juce::Colour (0xff150e10); lightText = gc::fg;
+            lightDim = gc::muted; lightTrack = gc::lineSoft; lightAccent = gc::ember;
+            navyTop = juce::Colour (0xff221614); navyMid = gc::bg2; navyBot = gc::bg; border = gc::line;
+            text = gc::fg; dim = gc::muted; ice = gc::emberHi; blue = gc::ember; teal = gc::bone;
+            violet = juce::Colour (0xffc0503f); amber = juce::Colour (0xffe3a15a);
+            menuBg = gc::bg2; menuHi = juce::Colour (0xff3a2219); darkTrack = gc::lineSoft; gripFill = gc::bg;
+        }
+        else
+        {
+            frame = juce::Colour (0xff141518); lightTop = juce::Colour (0xffeceef2); lightBot = juce::Colour (0xffdde0e6);
+            lightText = juce::Colour (0xff2b2f37); lightDim = juce::Colour (0xff7a808b); lightTrack = juce::Colour (0xffc9ced7);
+            lightAccent = juce::Colour (0xff5b9be0);
+            navyTop = juce::Colour (0xff1f2a3d); navyMid = juce::Colour (0xff181c25); navyBot = juce::Colour (0xff131519);
+            border = juce::Colour (0xff2c3341); text = juce::Colour (0xffd8dbe2); dim = juce::Colour (0xff8a909c);
+            ice = juce::Colour (0xff86b9ee); blue = juce::Colour (0xff6f9bd1); teal = juce::Colour (0xff5fb3a1);
+            violet = juce::Colour (0xff9a88d0); amber = juce::Colour (0xffd29a4a);
+            menuBg = juce::Colour (0xff1f2229); menuHi = juce::Colour (0xff33425c); darkTrack = juce::Colour (0xff2e323c);
+            gripFill = juce::Colour (0xff1b1f27);
+        }
+    }
 
     inline juce::Font sans (float height, bool bold = false)
     {
+        if (grimoire::on())
+            return grimoire::body (height + 2.0f, bold);
         const juce::FontOptions opts (height);
         const juce::Font f (opts);
         return bold ? f.boldened() : f;
+    }
+
+    // Labels: bold sans in Classic, engraved small caps in Grimoire
+    inline juce::Font caps (float height)
+    {
+        if (grimoire::on())
+            return grimoire::display (height + 3.5f);
+        return sans (height, true);
     }
 
     inline juce::String formatValue (int idx, double v)
@@ -57,11 +81,13 @@ namespace mzui
 class MzLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
-    MzLookAndFeel()
+    MzLookAndFeel() { refresh(); }
+
+    void refresh()
     {
-        setColour (juce::PopupMenu::backgroundColourId, juce::Colour (0xff1f2229));
+        setColour (juce::PopupMenu::backgroundColourId, mzui::menuBg);
         setColour (juce::PopupMenu::textColourId, mzui::text);
-        setColour (juce::PopupMenu::highlightedBackgroundColourId, juce::Colour (0xff33425c));
+        setColour (juce::PopupMenu::highlightedBackgroundColourId, mzui::menuHi);
         setColour (juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
     }
 
@@ -75,9 +101,9 @@ class MzKnob : public juce::Slider
 public:
     enum class Look { dark, light };
 
-    MzKnob (const juce::String& labelText, int paramIndex, juce::Colour accentColour,
+    MzKnob (const juce::String& labelText, int paramIndex, const juce::Colour& accentColour,
             Look lookToUse, float diameter)
-        : label (labelText), idx (paramIndex), accent (accentColour), look (lookToUse), dia (diameter)
+        : label (labelText), idx (paramIndex), accentRef (&accentColour), look (lookToUse), dia (diameter)
     {
         setSliderStyle (juce::Slider::RotaryVerticalDrag);
         setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -100,7 +126,25 @@ public:
 
     void paint (juce::Graphics& g) override
     {
+        const juce::Colour accent = *accentRef;
         const bool light = look == Look::light;
+
+        if (grimoire::on())
+        {
+            const float w  = (float) getWidth();
+            const float R  = dia * 0.5f + 5.0f;
+            const float cy = 18.0f + R;
+            g.setColour (mzui::dim);
+            g.setFont (mzui::caps (10.0f));
+            g.drawText (label, juce::Rectangle<float> (0.0f, 0.0f, w, 14.0f), juce::Justification::centred, false);
+            grimoire::sigilKnob (g, { w * 0.5f, cy }, R - (light ? 6.0f : 3.0f),
+                                 (float) valueToProportionOfLength (getValue()), isMouseOverOrDragging(), light, accent);
+            g.setColour (mzui::text);
+            g.setFont (light ? grimoire::display (17.0f) : mzui::sans (11.0f, true));
+            g.drawText (inactive && inactiveNote.isNotEmpty() ? inactiveNote : mzui::formatValue (idx, getValue()),
+                        juce::Rectangle<float> (0.0f, cy + R + 1.0f, w, 18.0f), juce::Justification::centred, false);
+            return;
+        }
         const float w  = (float) getWidth();
         const float cx = w * 0.5f;
         const float R  = dia * 0.5f + 5.0f;
@@ -119,7 +163,7 @@ public:
 
         juce::Path track;
         track.addCentredArc (cx, cy, R, R, 0.0f, startA, endA, true);
-        g.setColour (light ? mzui::lightTrack : juce::Colour (0xff2e323c));
+        g.setColour (light ? mzui::lightTrack : mzui::darkTrack);
         g.strokePath (track, juce::PathStrokeType (stroke, juce::PathStrokeType::curved,
                                                    juce::PathStrokeType::rounded));
 
@@ -178,7 +222,7 @@ private:
 
     juce::String label;
     int idx;
-    juce::Colour accent;
+    const juce::Colour* accentRef;
     Look look;
     float dia;
     bool inactive = false;
@@ -203,7 +247,7 @@ public:
         const float w = (float) getWidth();
 
         g.setColour (mzui::lightDim);
-        g.setFont (mzui::sans (10.0f, true));
+        g.setFont (mzui::caps (10.0f));
         g.drawText (label, juce::Rectangle<float> (0.0f, 0.0f, w * 0.5f, 14.0f),
                     juce::Justification::centredLeft, false);
 
@@ -218,9 +262,22 @@ public:
         const float x  = (float) getPositionOfValue (getValue());
         const float y  = 30.0f;
 
+        if (grimoire::on())
+        {
+            g.setColour (mzui::lightTrack);
+            g.fillRect (x0, y - 0.5f, x1 - x0, 1.0f);
+            g.setColour (grimoire::col::ember);
+            g.fillRect (x0, y - 1.0f, x - x0, 2.0f);
+            juce::Path d;
+            d.addQuadrilateral (x, y - 8.0f, x + 6.0f, y, x, y + 8.0f, x - 6.0f, y);
+            g.setColour (isMouseOverOrDragging() ? grimoire::col::emberHi : grimoire::col::ember);
+            g.fillPath (d);
+            return;
+        }
+
         g.setColour (mzui::lightTrack);
         g.fillRoundedRectangle (x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
-        g.setColour (juce::Colour (0xff5b9be0));
+        g.setColour (mzui::lightAccent);
         g.fillRoundedRectangle (x0, y - 1.5f, x - x0, 3.0f, 1.5f);
 
         const auto thumb = juce::Rectangle<float> (16.0f, 16.0f).withCentre ({ x, y });
@@ -251,6 +308,11 @@ public:
     void paintButton (juce::Graphics& g, bool over, bool) override
     {
         const bool bypassed = getToggleState();
+        if (grimoire::on())
+        {
+            grimoire::button (g, getLocalBounds().toFloat().withWidth (110.0f), bypassed ? "Bypassed" : "Bypass", bypassed, over, 14.0f);
+            return;
+        }
         const auto col = bypassed ? mzui::amber : (over ? mzui::ice.brighter (0.2f) : mzui::ice);
         const auto b = getLocalBounds().toFloat();
         const auto icon = juce::Rectangle<float> (18.0f, 18.0f).withCentre ({ b.getX() + 14.0f, b.getCentreY() });
@@ -292,10 +354,12 @@ public:
         const auto b = getLocalBounds().toFloat().reduced (1.0f);
         const float arrowsW = 64.0f;
 
-        g.setColour (juce::Colour (0x22000000));
-        g.fillRoundedRectangle (b, 7.0f);
-        g.setColour (mzui::ice.withAlpha (0.85f));
-        g.drawRoundedRectangle (b, 7.0f, 1.2f);
+        const float rad = grimoire::on() ? 2.0f : 7.0f;
+        g.setColour (grimoire::on() ? grimoire::col::bg2 : juce::Colour (0x22000000));
+        g.fillRoundedRectangle (b, rad);
+        g.setColour (grimoire::on() ? grimoire::col::ember : mzui::ice.withAlpha (0.85f));
+        g.drawRoundedRectangle (b, rad, grimoire::on() ? 1.0f : 1.2f);
+        if (grimoire::on()) g.setColour (grimoire::col::line);
         g.drawLine (b.getRight() - arrowsW, b.getY(), b.getRight() - arrowsW, b.getBottom(), 1.2f);
         g.drawLine (b.getRight() - arrowsW * 0.5f, b.getY() + 7.0f, b.getRight() - arrowsW * 0.5f, b.getBottom() - 7.0f, 1.0f);
 
@@ -304,7 +368,7 @@ public:
             name << " *";
 
         g.setColour (mzui::text);
-        g.setFont (mzui::sans (13.0f, true));
+        g.setFont (grimoire::on() ? grimoire::display (16.0f) : mzui::sans (13.0f, true));
         g.drawText (name, juce::Rectangle<float> (b.getX() + 14.0f, b.getY(), b.getWidth() - arrowsW - 44.0f, b.getHeight()),
                     juce::Justification::centredLeft, true);
 

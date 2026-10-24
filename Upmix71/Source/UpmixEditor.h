@@ -6,7 +6,8 @@
 #include <vector>
 
 class Upmix71AudioProcessorEditor : public juce::AudioProcessorEditor,
-                                    private juce::Timer
+                                    private juce::Timer,
+                                    private grimoire::Listener
 {
 public:
     explicit Upmix71AudioProcessorEditor (Upmix71AudioProcessor&);
@@ -19,6 +20,7 @@ public:
 
 private:
     void timerCallback() override { repaint(); }
+    void styleChanged() override;
 
     int speakerAt (juce::Point<float> p) const;          // -1 if none
     juce::Rectangle<float> clearSoloBounds() const;
@@ -28,6 +30,8 @@ private:
 
     FabKnob kCenter, kFront, kSide, kRear, kWidth, kLfe, kCeiling, kMaster;
     FabSwitch sMono;
+    grimoire::StyleSwitch styleSwitch;
+    grimoire::ScopedListener styleListener { *this };
 
     using SliderAtt = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ButtonAtt = juce::AudioProcessorValueTreeState::ButtonAttachment;

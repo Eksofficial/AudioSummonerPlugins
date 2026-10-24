@@ -162,7 +162,7 @@ void WtMap::paint (juce::Graphics& g)
         if (i >= trees) continue;
         juce::Path t;
         t.addTriangle (x - s, y + s * 1.8f, x + s, y + s * 1.8f, x, y);
-        g.setColour (juce::Colour (0xff4a5634).withAlpha (0.75f));
+        g.setColour (wt::tree.withAlpha (0.75f));
         g.fillPath (t);
     }
 
@@ -248,7 +248,7 @@ void WtMap::paint (juce::Graphics& g)
             const float far = juce::jlimit (0.0f, 1.0f, (l.y - p.y) / maxR);
             const float base = v.gain * (0.35f + 0.65f * a) * (1.0f - 0.35f * far);
 
-            juce::Colour c = v.kind == 1 ? wt::steel : (v.kind == 2 ? wt::rust : (v.kind == 3 ? juce::Colour (0xfffff1c8) : wt::text));
+            juce::Colour c = v.kind == 1 ? wt::steel : (v.kind == 2 ? wt::rust : (v.kind == 3 ? wt::spark : wt::text));
             float r = v.kind == 2 ? 6.0f : (v.kind == 1 ? 3.6f : (v.kind == 3 ? 2.2f : 3.0f));
             r *= 1.0f - 0.3f * far;
 
@@ -293,6 +293,29 @@ void WtMap::paint (juce::Graphics& g)
         g.restoreState();
     }
 
+    // Grimoire: a summoning circle drawn around the listener
+    if (grimoire::on())
+    {
+        const float sr = 34.0f;
+        g.setColour (wt::text.withAlpha (0.18f));
+        g.drawEllipse (l.x - sr, l.y - sr, sr * 2.0f, sr * 2.0f, 1.0f);
+        for (int i = 0; i < 24; ++i)
+        {
+            const float a = (float) i / 24.0f * juce::MathConstants<float>::twoPi + (float) time * 0.06f;
+            const float r1 = sr + ((i % 2) ? 4.0f : 7.0f);
+            g.drawLine (l.x + sr * std::sin (a), l.y - sr * std::cos (a), l.x + r1 * std::sin (a), l.y - r1 * std::cos (a), 1.0f);
+        }
+        juce::Path pent;
+        for (int i = 0; i <= 5; ++i)
+        {
+            const float a = (float) ((i * 2) % 5) / 5.0f * juce::MathConstants<float>::twoPi - juce::MathConstants<float>::halfPi - (float) time * 0.04f;
+            const float x = l.x + std::cos (a) * sr * 0.85f, y = l.y + std::sin (a) * sr * 0.85f;
+            if (i == 0) pent.startNewSubPath (x, y); else pent.lineTo (x, y);
+        }
+        g.setColour (wt::brass.withAlpha (0.35f + 0.4f * inNow));
+        g.strokePath (pent, juce::PathStrokeType (1.0f));
+    }
+
     // Listener (YOU), pulsing with the input
     if (inNow > 0.02f)
     {
@@ -326,7 +349,7 @@ void WtMap::paint (juce::Graphics& g)
         item (wt::text, 3.0f, false, "Voice");
         item (wt::steel, 3.5f, false, "Deep");
         item (wt::rust, 4.5f, true, "Giant");
-        item (juce::Colour (0xfffff1c8), 2.2f, false, "High");
+        item (wt::spark, 2.2f, false, "High");
 
         const juce::Rectangle<float> hint (b.getRight() - 214.0f, 12.0f, 202.0f, 24.0f);
         g.setColour (wt::bg.withAlpha (0.82f));
@@ -385,7 +408,10 @@ void WtMap::mouseDoubleClick (const juce::MouseEvent&)
 WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor& p)
     : AudioProcessorEditor (&p), proc (p), map (p)
 {
+    wt::applyStyle();
+    lnf.refresh();
     setLookAndFeel (&lnf);
+    addAndMakeVisible (styleSwitch);
 
     addAndMakeVisible (map);
     addAndMakeVisible (presetBar);
@@ -511,6 +537,7 @@ void WarbandAudioProcessorEditor::resized()
 {
     map.setBounds (mapRect);
     presetBar.setBounds (kW - 20 - 300, 18, 300, 30);
+    styleSwitch.setBounds (430, kH - 41, 140, 24);
     bypassButton.setBounds (kW - 20 - 300 - 92, 18, 80, 30);
 
     const int tabW = panelRect.getWidth() / 4;
@@ -521,16 +548,38 @@ void WarbandAudioProcessorEditor::resized()
         page.setBounds (panelRect.getX(), panelRect.getY() + 36, panelRect.getWidth(), panelRect.getHeight() - 36);
 }
 
+void WarbandAudioProcessorEditor::styleChanged()
+{
+    wt::applyStyle();
+    lnf.refresh();
+    repaint();
+    for (auto* c : getChildren())
+        c->repaint();
+    for (auto& p : pages)
+        for (auto* c : p.getChildren())
+            c->repaint();
+}
+
 void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (wt::bg);
-
-    g.setColour (wt::brass);
-    g.setFont (wt::title (24.0f).withExtraKerningFactor (0.18f));
-    g.drawText ("WARBAND", 20, 14, 200, 36, juce::Justification::centredLeft, false);
-    g.setColour (wt::dim);
-    g.setFont (wt::sans (10.0f).withExtraKerningFactor (0.22f));
-    g.drawText ("ARMY VOICE MULTIPLIER", 178, 27, 220, 16, juce::Justification::centredLeft, false);
+    if (grimoire::on())
+    {
+        grimoire::background (g, getLocalBounds().toFloat());
+        grimoire::title (g, "War", "band", juce::Rectangle<float> (20.0f, 12.0f, 200.0f, 40.0f), 32.0f);
+        g.setColour (wt::dim);
+        g.setFont (grimoire::italic (16.0f));
+        g.drawText ("one voice, summoned into an army", 158, 22, 260, 24, juce::Justification::centredLeft, false);
+    }
+    else
+    {
+        g.fillAll (wt::bg);
+        g.setColour (wt::brass);
+        g.setFont (wt::title (24.0f).withExtraKerningFactor (0.18f));
+        g.drawText ("WARBAND", 20, 14, 200, 36, juce::Justification::centredLeft, false);
+        g.setColour (wt::dim);
+        g.setFont (wt::sans (10.0f).withExtraKerningFactor (0.22f));
+        g.drawText ("ARMY VOICE MULTIPLIER", 178, 27, 220, 16, juce::Justification::centredLeft, false);
+    }
 
     g.setColour (wt::border);
     g.fillRect (panelRect.getX(), panelRect.getY() + 27, panelRect.getWidth(), 1);

@@ -28,6 +28,7 @@ target_compile_definitions(QuickSolo71 PUBLIC
 
 target_link_libraries(QuickSolo71
     PRIVATE
+        AudioSummonerCommon
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags

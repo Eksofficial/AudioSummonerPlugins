@@ -75,7 +75,7 @@ private:
 };
 
 //==============================================================================
-class WarbandAudioProcessorEditor : public juce::AudioProcessorEditor, private juce::Timer
+class WarbandAudioProcessorEditor : public juce::AudioProcessorEditor, private juce::Timer, private grimoire::Listener
 {
 public:
     explicit WarbandAudioProcessorEditor (WarbandAudioProcessor&);
@@ -87,9 +87,12 @@ public:
 private:
     void timerCallback() override;
     void showTab (int index);
+    void styleChanged() override;
 
     WarbandAudioProcessor& proc;
     WtLookAndFeel lnf;
+    grimoire::StyleSwitch styleSwitch;
+    grimoire::ScopedListener styleListener { *this };
 
     WtMap map;
     WtPresetBar presetBar;

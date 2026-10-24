@@ -1,26 +1,36 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "Grimoire.h"
 
 class QuickSolo71AudioProcessorEditor : public juce::AudioProcessorEditor,
-                                        private juce::Timer
+                                        private juce::Timer,
+                                        private grimoire::Listener
 {
 public:
     explicit QuickSolo71AudioProcessorEditor (QuickSolo71AudioProcessor&);
     ~QuickSolo71AudioProcessorEditor() override;
 
     void paint (juce::Graphics&) override;
+    void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
     bool keyPressed (const juce::KeyPress&) override;
 
 private:
     void timerCallback() override { repaint(); }
+    void styleChanged() override { repaint(); }
+
+    void paintClassic (juce::Graphics&);
+    void paintGrimoire (juce::Graphics&);
 
     juce::Rectangle<float> buttonBounds (int ch) const;
     juce::Rectangle<float> clearBounds() const;
     juce::Rectangle<float> modeBounds() const;
+    juce::Rectangle<float> helpBounds() const;
 
     QuickSolo71AudioProcessor& proc;
+    grimoire::StyleSwitch styleSwitch;
+    grimoire::ScopedListener styleListener { *this };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (QuickSolo71AudioProcessorEditor)
 };

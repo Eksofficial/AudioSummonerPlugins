@@ -26,6 +26,11 @@ namespace
 
     void drawCaption (juce::Graphics& g, const juce::String& text, juce::Colour c, int x, int y, int w)
     {
+        if (grimoire::on())
+        {
+            grimoire::heading (g, text.toLowerCase(), (float) x, (float) y, (float) w, c);
+            return;
+        }
         g.setColour (c);
         g.fillEllipse ((float) x, (float) y + 4.0f, 5.0f, 5.0f);
 
@@ -267,7 +272,7 @@ void MzSpectrumView::paint (juce::Graphics& g)
         g.drawLine (x, plot.getY() - 4.0f, x, plot.getBottom(), 1.2f);
 
         const float gy = plot.getBottom() - 34.0f;
-        g.setColour (juce::Colour (0xff1b1f27));
+        g.setColour (mzui::gripFill);
         g.fillEllipse (x - 7.0f, gy - 7.0f, 14.0f, 14.0f);
         g.setColour (active ? mzui::ice : juce::Colours::white.withAlpha (0.75f));
         g.drawEllipse (x - 7.0f, gy - 7.0f, 14.0f, 14.0f, 1.4f);
@@ -338,7 +343,7 @@ void MzSpectrumView::mouseDoubleClick (const juce::MouseEvent& e)
 
 //==============================================================================
 MzKnob* MatterizeAudioProcessorEditor::addKnob (int paramIndex, const juce::String& label,
-                                                juce::Colour accent, MzKnob::Look look, float dia)
+                                                const juce::Colour& accent, MzKnob::Look look, float dia)
 {
     auto k = std::make_unique<MzKnob> (label, paramIndex, accent, look, dia);
     addAndMakeVisible (*k);
@@ -356,10 +361,13 @@ MzKnob* MatterizeAudioProcessorEditor::addKnob (int paramIndex, const juce::Stri
 MatterizeAudioProcessorEditor::MatterizeAudioProcessorEditor (MatterizeAudioProcessor& p)
     : AudioProcessorEditor (&p), proc (p), display (p)
 {
+    mzui::applyStyle();
+    lnf.refresh();
     setLookAndFeel (&lnf);
+    addAndMakeVisible (styleSwitch);
 
     using L = MzKnob::Look;
-    const auto paleBlue = juce::Colour (0xff5b9be0);
+    const juce::Colour& paleBlue = mzui::lightAccent;
 
     // Left panel
     addKnob (mz::pMatter, "MATTER", paleBlue, L::light, 88.0f);
@@ -452,6 +460,7 @@ void MatterizeAudioProcessorEditor::resized()
     // Right panel header
     bypassButton.setBounds (contentX, 24, 130, 32);
     presetBar.setBounds (contentX + contentW - 330, 24, 330, 32);
+    styleSwitch.setBounds (contentX + 136, 28, 140, 24);
 
     display.setBounds (contentX, 66, contentW, 196);
 
@@ -477,8 +486,23 @@ void MatterizeAudioProcessorEditor::resized()
         put (row2[i], contentX + i * cell2, 516, cell2, 100);
 }
 
+void MatterizeAudioProcessorEditor::styleChanged()
+{
+    mzui::applyStyle();
+    lnf.refresh();
+    repaint();
+    for (auto* c : getChildren())
+        c->repaint();
+}
+
 void MatterizeAudioProcessorEditor::paint (juce::Graphics& g)
 {
+    if (grimoire::on())
+    {
+        paintGrimoire (g);
+        return;
+    }
+
     g.fillAll (mzui::frame);
 
     // Left light panel
@@ -495,7 +519,7 @@ void MatterizeAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (mzui::lightText);
         g.fillRoundedRectangle (gx, gy, 22.0f, 3.5f, 1.7f);
         g.fillRoundedRectangle (gx + 3.0f, gy + 7.0f, 16.0f, 3.5f, 1.7f);
-        g.setColour (juce::Colour (0xff5b9be0));
+        g.setColour (mzui::lightAccent);
         g.fillRoundedRectangle (gx + 6.0f, gy + 14.0f, 10.0f, 3.5f, 1.7f);
 
         g.setColour (mzui::lightText);
@@ -520,6 +544,43 @@ void MatterizeAudioProcessorEditor::paint (juce::Graphics& g)
     }
 
     // Section captions
+    const int colW = contentW / 3;
+    drawCaption (g, "LOW BAND",  mzui::violet, contentX + 0 * colW, 272, colW - 10);
+    drawCaption (g, "MID BAND",  mzui::blue,   contentX + 1 * colW, 272, colW - 10);
+    drawCaption (g, "HIGH BAND", mzui::teal,   contentX + 2 * colW, 272, colW - 10);
+
+    const int cell1 = contentW / 7;
+    drawCaption (g, "COMPRESS",   mzui::blue,  contentX + 0 * cell1, 380, cell1 * 3 - 10);
+    drawCaption (g, "TRANSIENTS", mzui::teal,  contentX + 3 * cell1, 380, cell1 * 2 - 10);
+    drawCaption (g, "GRIT",       mzui::amber, contentX + 5 * cell1, 380, cell1 * 2);
+
+    const int cell2 = contentW / 6;
+    drawCaption (g, "LOW END", mzui::violet, contentX + 0 * cell2, 500, cell2 * 4 - 10);
+    drawCaption (g, "OUTPUT",  mzui::amber,  contentX + 4 * cell2, 500, cell2 * 2);
+}
+
+//==============================================================================
+void MatterizeAudioProcessorEditor::paintGrimoire (juce::Graphics& g)
+{
+    namespace gc = grimoire::col;
+    grimoire::background (g, getLocalBounds().toFloat());
+
+    // Left page: the codex cover
+    {
+        const auto r = leftPanel.toFloat();
+        grimoire::panel (g, r, 3.0f);
+        grimoire::star (g, r.getX() + 30.0f, r.getY() + 27.0f, 7.0f, gc::ember);
+        grimoire::title (g, "Matter", "ize", juce::Rectangle<float> (r.getX() + 46.0f, r.getY() + 10.0f, 190.0f, 34.0f), 28.0f);
+        g.setColour (gc::muted);
+        g.setFont (grimoire::italic (15.0f));
+        g.drawText ("punch, crunch and sub, summoned", juce::Rectangle<float> (r.getX() + 22.0f, r.getY() + 41.0f, 210.0f, 18.0f),
+                    juce::Justification::centredLeft, false);
+        grimoire::ornament (g, r.getX() + 20.0f, r.getRight() - 20.0f, r.getBottom() - 92.0f);
+    }
+
+    // Right page
+    grimoire::panel (g, rightPanel.toFloat(), 3.0f);
+
     const int colW = contentW / 3;
     drawCaption (g, "LOW BAND",  mzui::violet, contentX + 0 * colW, 272, colW - 10);
     drawCaption (g, "MID BAND",  mzui::blue,   contentX + 1 * colW, 272, colW - 10);

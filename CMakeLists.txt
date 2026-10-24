@@ -22,6 +22,9 @@ FetchContent_MakeAvailable(JUCE)
 # One line per plugin. To add a new plugin, create its folder with a
 # plugin.cmake file and add a matching line here.
 # ---------------------------------------------------------------------------
+# Shared Grimoire UI style (must come before the plugins)
+include(${CMAKE_CURRENT_SOURCE_DIR}/Common/common.cmake)
+
 include(${CMAKE_CURRENT_SOURCE_DIR}/QuickSolo71/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Upmix71/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Matterize/plugin.cmake)

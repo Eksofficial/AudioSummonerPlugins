@@ -4,6 +4,7 @@
 #include <functional>
 #include <cstring>
 #include "WarbandParams.h"
+#include "Grimoire.h"
 
 #if __has_include ("BinaryData.h")
  #include "BinaryData.h"
@@ -12,22 +13,38 @@
  #define WB_HAS_CINZEL 0
 #endif
 
-// War Table palette: dark leather, brass, parchment text.
+// Palette. Classic: the War Table (dark leather, brass, parchment text).
+// Grimoire: the Audio Summoner soot / bone / ember look. Switched at run
+// time by wt::applyStyle().
 namespace wt
 {
-    inline const juce::Colour bg       { 0xff15120e };
-    inline const juce::Colour panel    { 0xff1d1914 };
-    inline const juce::Colour mapBg    { 0xff241e15 };
-    inline const juce::Colour border   { 0xff3a3124 };
-    inline const juce::Colour line     { 0xff4a3f2e };
-    inline const juce::Colour text     { 0xffe6dcc6 };
-    inline const juce::Colour dim      { 0xff9b8f78 };
-    inline const juce::Colour brass    { 0xffc8a15a };
-    inline const juce::Colour steel    { 0xff8fa7b8 };
-    inline const juce::Colour rust     { 0xffc47a4a };
+    inline juce::Colour bg, panel, mapBg, border, line, text, dim, brass, steel, rust;
+    inline juce::Colour tree, spark, alert, menuBg, menuHi;
+
+    inline void applyStyle()
+    {
+        if (grimoire::on())
+        {
+            namespace gc = grimoire::col;
+            bg = gc::bg; panel = gc::bg2; mapBg = juce::Colour (0xff170f10); border = gc::line;
+            line = juce::Colour (0xff4a3832); text = gc::fg; dim = gc::muted; brass = gc::ember;
+            steel = gc::bone; rust = juce::Colour (0xffc0503f); tree = juce::Colour (0xff4a2e24);
+            spark = juce::Colour (0xfff7e3c0); alert = gc::emberHi; menuBg = gc::bg2; menuHi = juce::Colour (0xff3a2219);
+        }
+        else
+        {
+            bg = juce::Colour (0xff15120e); panel = juce::Colour (0xff1d1914); mapBg = juce::Colour (0xff241e15);
+            border = juce::Colour (0xff3a3124); line = juce::Colour (0xff4a3f2e); text = juce::Colour (0xffe6dcc6);
+            dim = juce::Colour (0xff9b8f78); brass = juce::Colour (0xffc8a15a); steel = juce::Colour (0xff8fa7b8);
+            rust = juce::Colour (0xffc47a4a); tree = juce::Colour (0xff4a5634); spark = juce::Colour (0xfffff1c8);
+            alert = juce::Colour (0xffd9773f); menuBg = juce::Colour (0xff1d1914); menuHi = juce::Colour (0xff4a3a22);
+        }
+    }
 
     inline juce::Font sans (float height, bool bold = false)
     {
+        if (grimoire::on())
+            return grimoire::body (height + 2.0f, bold);
         const juce::FontOptions opts (height);
         const juce::Font f (opts);
         return bold ? f.boldened() : f;
@@ -36,6 +53,8 @@ namespace wt
     // Cinzel (bundled, SIL Open Font License) for titles; falls back to a bold serif.
     inline juce::Font title (float height)
     {
+        if (grimoire::on())
+            return grimoire::display (height * 1.15f);
        #if WB_HAS_CINZEL
         static const juce::Typeface::Ptr face = juce::Typeface::createSystemTypefaceFor (BinaryData::CinzelBold_ttf,
                                                                                         (size_t) BinaryData::CinzelBold_ttfSize);
@@ -66,11 +85,13 @@ namespace wt
 class WtLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
-    WtLookAndFeel()
+    WtLookAndFeel() { refresh(); }
+
+    void refresh()
     {
-        setColour (juce::PopupMenu::backgroundColourId, juce::Colour (0xff1d1914));
+        setColour (juce::PopupMenu::backgroundColourId, wt::menuBg);
         setColour (juce::PopupMenu::textColourId, wt::text);
-        setColour (juce::PopupMenu::highlightedBackgroundColourId, juce::Colour (0xff4a3a22));
+        setColour (juce::PopupMenu::highlightedBackgroundColourId, wt::menuHi);
         setColour (juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
     }
 
@@ -342,9 +363,9 @@ public:
 
         g.setColour (down ? wt::brass.withAlpha (0.3f) : wt::panel);
         g.fillRoundedRectangle (b, 6.0f);
-        g.setColour (on ? juce::Colour (0xffd9773f) : (over ? wt::brass : wt::line));
+        g.setColour (on ? wt::alert : (over ? wt::brass : wt::line));
         g.drawRoundedRectangle (b, 6.0f, 1.0f);
-        g.setColour (on ? juce::Colour (0xffd9773f) : wt::brass);
+        g.setColour (on ? wt::alert : wt::brass);
         g.setFont (wt::sans (11.0f, true));
         g.drawText (getButtonText(), b, juce::Justification::centred, false);
     }

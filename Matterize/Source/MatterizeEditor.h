@@ -49,7 +49,7 @@ private:
 };
 
 //==============================================================================
-class MatterizeAudioProcessorEditor : public juce::AudioProcessorEditor, private juce::Timer
+class MatterizeAudioProcessorEditor : public juce::AudioProcessorEditor, private juce::Timer, private grimoire::Listener
 {
 public:
     explicit MatterizeAudioProcessorEditor (MatterizeAudioProcessor&);
@@ -60,11 +60,15 @@ public:
 
 private:
     void timerCallback() override;
-    MzKnob* addKnob (int paramIndex, const juce::String& label, juce::Colour accent,
+    void styleChanged() override;
+    void paintGrimoire (juce::Graphics&);
+    MzKnob* addKnob (int paramIndex, const juce::String& label, const juce::Colour& accent,
                      MzKnob::Look look, float dia);
 
     MatterizeAudioProcessor& proc;
     MzLookAndFeel lnf;
+    grimoire::StyleSwitch styleSwitch;
+    grimoire::ScopedListener styleListener { *this };
 
     MzSpectrumView display;
     MzPresetBar presetBar;

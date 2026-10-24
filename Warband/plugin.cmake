@@ -36,6 +36,7 @@ target_compile_definitions(Warband PUBLIC
 target_link_libraries(Warband
     PRIVATE
         WarbandData
+        AudioSummonerCommon
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags

@@ -2,26 +2,61 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <cmath>
+#include "Grimoire.h"
 
-// Graphite palette with muted, color-coded section accents.
+// Palette: graphite "Classic" or the Audio Summoner "Grimoire" style.
+// These are switched at run time by fab::applyStyle().
 namespace fab
 {
-    inline const juce::Colour bg     { 0xff18191c };
-    inline const juce::Colour bar    { 0xff202226 };
-    inline const juce::Colour strip  { 0xff1f2124 };
-    inline const juce::Colour border { 0xff30333a };
-    inline const juce::Colour text   { 0xffd5d8de };
-    inline const juce::Colour dim    { 0xff8b909b };
-    inline const juce::Colour blue   { 0xff6f9bd1 };
-    inline const juce::Colour teal   { 0xff5fb3a1 };
-    inline const juce::Colour violet { 0xff9a88d0 };
-    inline const juce::Colour amber  { 0xffd29a4a };
-    inline const juce::Colour solo   { 0xffe0992b };
+    inline juce::Colour bg, bar, strip, border, text, dim, blue, teal, violet, amber, solo;
+    inline juce::Colour track, capOuter, capInner, capEdge, pillOff;
+    inline juce::Colour displayTop, displayBot, faint, spoke, body, outline, dimBody, dimText;
+    inline juce::Colour listenerFill, listenerLine, barBg;
+
+    inline void applyStyle()
+    {
+        if (grimoire::on())
+        {
+            namespace gc = grimoire::col;
+            bg = gc::bg; bar = gc::bg2; strip = gc::bg2; border = gc::line; text = gc::fg; dim = gc::muted;
+            blue = gc::emberHi; teal = gc::bone; violet = juce::Colour (0xffc0503f); amber = gc::ember;
+            solo = juce::Colour (0xfff2d39a);
+            track = gc::lineSoft; capOuter = gc::bg2; capInner = gc::bg2; capEdge = gc::line; pillOff = gc::bg;
+            displayTop = gc::bg2; displayBot = gc::bg; faint = gc::line; spoke = gc::lineSoft;
+            body = juce::Colour (0xff1f1719); outline = juce::Colour (0xff4a3832);
+            dimBody = juce::Colour (0xff160f11); dimText = juce::Colour (0xff5a4b40);
+            listenerFill = juce::Colour (0xff2b1d1a); listenerLine = juce::Colour (0xff6b5547); barBg = juce::Colour (0xff241a1a);
+        }
+        else
+        {
+            bg = juce::Colour (0xff18191c); bar = juce::Colour (0xff202226); strip = juce::Colour (0xff1f2124);
+            border = juce::Colour (0xff30333a); text = juce::Colour (0xffd5d8de); dim = juce::Colour (0xff8b909b);
+            blue = juce::Colour (0xff6f9bd1); teal = juce::Colour (0xff5fb3a1); violet = juce::Colour (0xff9a88d0);
+            amber = juce::Colour (0xffd29a4a); solo = juce::Colour (0xffe0992b);
+            track = fab::pillOff; capOuter = fab::capOuter; capInner = fab::capInner;
+            capEdge = fab::capEdge; pillOff = fab::pillOff;
+            displayTop = juce::Colour (0xff1d1e22); displayBot = juce::Colour (0xff131417); faint = juce::Colour (0xff2a2c32);
+            spoke = juce::Colour (0xff25272d); body = juce::Colour (0xff26282e); outline = juce::Colour (0xff3a3d46);
+            dimBody = juce::Colour (0xff1f2024); dimText = juce::Colour (0xff5a5e68);
+            listenerFill = juce::Colour (0xff2b2d34); listenerLine = juce::Colour (0xff4a4e59); barBg = juce::Colour (0xff24262b);
+        }
+    }
 
     inline juce::Font sans (float height, bool bold = false)
     {
-        juce::Font f { juce::FontOptions (height) };
+        if (grimoire::on())
+            return grimoire::body (height + 2.0f, bold);
+        const juce::FontOptions opts (height);
+        const juce::Font f (opts);
         return bold ? f.boldened() : f;
+    }
+
+    // Small-caps labels: bold sans in Classic, engraved small caps in Grimoire
+    inline juce::Font caps (float height)
+    {
+        if (grimoire::on())
+            return grimoire::display (height + 4.0f);
+        return sans (height, true);
     }
 }
 
@@ -31,14 +66,9 @@ namespace fab
 class FabKnob : public juce::Slider
 {
 public:
-    FabKnob (const juce::String& labelText,
-             const juce::String& suffixText,
-             int decimalPlaces,
-             juce::Colour accentColour)
-        : label (labelText),
-          suffix (suffixText),
-          decimals (decimalPlaces),
-          accent (accentColour)
+    FabKnob (const juce::String& labelText, const juce::String& suffixText,
+             int decimalPlaces, const juce::Colour& accentColour)
+        : label (labelText), suffix (suffixText), decimals (decimalPlaces), accentRef (&accentColour)
     {
         setSliderStyle (juce::Slider::RotaryVerticalDrag);
         setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -48,97 +78,77 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        const float w  = static_cast<float> (getWidth());
+        const juce::Colour accent = *accentRef;
+        const float w  = (float) getWidth();
         const float cx = w * 0.5f;
         const float cy = 56.0f;
         const float R  = 36.0f;
 
         // Label
         g.setColour (fab::dim);
-        g.setFont (fab::sans (10.0f, true));
-        g.drawText (label,
-                    juce::Rectangle<float> (0.0f, 0.0f, w, 20.0f),
+        g.setFont (fab::caps (10.0f));
+        g.drawText (label, juce::Rectangle<float> (0.0f, 0.0f, w, 20.0f),
                     juce::Justification::centred, false);
 
-        const float pos = static_cast<float> (
-            valueToProportionOfLength (getValue()));
-
+        const float pos      = (float) valueToProportionOfLength (getValue());
         const float endAngle = startA + pos * (endA - startA);
-        const bool hot = isMouseOverOrDragging();
+        const bool hot       = isMouseOverOrDragging();
 
-        // Track
+        if (grimoire::on())
+        {
+            grimoire::sigilKnob (g, { cx, cy }, R - 4.0f, pos, hot, false, accent);
+            g.setColour (fab::text);
+            g.setFont (fab::sans (11.0f, true));
+            g.drawText (juce::String (getValue(), decimals) + suffix,
+                        juce::Rectangle<float> (0.0f, 98.0f, w, 20.0f), juce::Justification::centred, false);
+            return;
+        }
+
+        // Track and value arc
         juce::Path track;
         track.addCentredArc (cx, cy, R, R, 0.0f, startA, endA, true);
+        g.setColour (fab::track);
+        g.strokePath (track, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved,
+                                                   juce::PathStrokeType::rounded));
 
-        g.setColour (juce::Colour (0xff33353d));
-        g.strokePath (
-            track,
-            juce::PathStrokeType (
-                4.0f,
-                juce::PathStrokeType::curved,
-                juce::PathStrokeType::rounded));
-
-        // Value arc
         if (pos > 0.001f)
         {
             juce::Path val;
             val.addCentredArc (cx, cy, R, R, 0.0f, startA, endAngle, true);
-
             g.setColour (hot ? accent.brighter (0.25f) : accent);
-            g.strokePath (
-                val,
-                juce::PathStrokeType (
-                    4.0f,
-                    juce::PathStrokeType::curved,
-                    juce::PathStrokeType::rounded));
+            g.strokePath (val, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved,
+                                                     juce::PathStrokeType::rounded));
         }
 
         // Cap
         const juce::Point<float> c (cx, cy);
-
-        g.setColour (juce::Colour (0xff2a2c33));
-        g.fillEllipse (
-            juce::Rectangle<float> (56.0f, 56.0f).withCentre (c));
-
-        g.setColour (juce::Colour (0xff2f3239));
-        g.fillEllipse (
-            juce::Rectangle<float> (50.0f, 50.0f)
-                .withCentre (c.translated (0.0f, -1.0f)));
-
-        g.setColour (juce::Colour (0xff3b3e47));
-        g.drawEllipse (
-            juce::Rectangle<float> (56.0f, 56.0f).withCentre (c),
-            1.0f);
+        g.setColour (fab::capOuter);
+        g.fillEllipse (juce::Rectangle<float> (56.0f, 56.0f).withCentre (c));
+        g.setColour (fab::capInner);
+        g.fillEllipse (juce::Rectangle<float> (50.0f, 50.0f).withCentre (c.translated (0.0f, -1.0f)));
+        g.setColour (fab::capEdge);
+        g.drawEllipse (juce::Rectangle<float> (56.0f, 56.0f).withCentre (c), 1.0f);
 
         // Pointer
         g.setColour (fab::text);
-        g.drawLine (
-            cx + 10.0f * std::sin (endAngle),
-            cy - 10.0f * std::cos (endAngle),
-            cx + 22.0f * std::sin (endAngle),
-            cy - 22.0f * std::cos (endAngle),
-            2.0f);
+        g.drawLine (cx + 10.0f * std::sin (endAngle), cy - 10.0f * std::cos (endAngle),
+                    cx + 22.0f * std::sin (endAngle), cy - 22.0f * std::cos (endAngle), 2.0f);
 
         // Value readout
         g.setColour (fab::text);
         g.setFont (fab::sans (11.0f, true));
-        g.drawText (
-            juce::String (getValue(), decimals) + suffix,
-            juce::Rectangle<float> (0.0f, 98.0f, w, 20.0f),
-            juce::Justification::centred, false);
+        g.drawText (juce::String (getValue(), decimals) + suffix,
+                    juce::Rectangle<float> (0.0f, 98.0f, w, 20.0f),
+                    juce::Justification::centred, false);
     }
 
 private:
-    static constexpr float startA =
-        juce::MathConstants<float>::pi * 1.2f;
+    static constexpr float startA = juce::MathConstants<float>::pi * 1.2f;
+    static constexpr float endA   = juce::MathConstants<float>::pi * 2.8f;
 
-    static constexpr float endA =
-        juce::MathConstants<float>::pi * 2.8f;
-
-    juce::String label;
-    juce::String suffix;
+    juce::String label, suffix;
     int decimals;
-    juce::Colour accent;
+    const juce::Colour* accentRef;   // follows the style switch
 };
 
 //==============================================================================
@@ -146,63 +156,43 @@ private:
 class FabSwitch : public juce::Button
 {
 public:
-    FabSwitch (const juce::String& text,
-               juce::Colour accentColour)
-        : juce::Button (text),
-          accent (accentColour)
+    FabSwitch (const juce::String& text, const juce::Colour& accentColour)
+        : juce::Button (text), accentRef (&accentColour)
     {
         setButtonText (text);
         setClickingTogglesState (true);
     }
 
-    void paintButton (juce::Graphics& g,
-                      bool isMouseOver,
-                      bool) override
+    void paintButton (juce::Graphics& g, bool isMouseOver, bool) override
     {
+        const juce::Colour accent = *accentRef;
         const auto b = getLocalBounds().toFloat();
-
-        constexpr float pillW = 64.0f;
-        constexpr float pillH = 18.0f;
-
-        const juce::Rectangle<float> pill (
-            b.getRight() - pillW,
-            b.getCentreY() - pillH * 0.5f,
-            pillW,
-            pillH);
-
+        const float pillW = 64.0f, pillH = 18.0f;
+        const juce::Rectangle<float> pill (b.getRight() - pillW, b.getCentreY() - pillH * 0.5f, pillW, pillH);
         const bool on = getToggleState();
 
-        // Label
         g.setColour (fab::dim);
-        g.setFont (fab::sans (9.0f, true));
-        g.drawText (
-            getButtonText(),
-            b.withTrimmedRight (pillW + 12.0f),
-            juce::Justification::centredRight, false);
+        g.setFont (fab::caps (9.0f));
+        g.drawText (getButtonText(), b.withTrimmedRight (pillW + 12.0f),
+                    juce::Justification::centredRight, false);
 
-        // Pill background and outline
-        g.setColour (
-            on ? accent.withAlpha (0.30f)
-               : juce::Colour (0xff2c2e35));
+        if (grimoire::on())
+        {
+            grimoire::button (g, pill, on ? "On" : "Off", on, isMouseOver, 12.0f);
+            return;
+        }
 
+        g.setColour (on ? accent.withAlpha (0.30f) : fab::pillOff);
         g.fillRoundedRectangle (pill, pillH * 0.5f);
-
-        g.setColour (
-            on ? accent
-               : (isMouseOver ? fab::dim : fab::border));
-
+        g.setColour (on ? accent : (isMouseOver ? fab::dim : fab::border));
         g.drawRoundedRectangle (pill.reduced (0.5f), pillH * 0.5f, 1.0f);
 
-        // Toggle indicator
         const float kd = pillH - 6.0f;
-        const float kx = on
-            ? pill.getRight() - 3.0f - kd
-            : pill.getX() + 3.0f;
-
+        const float kx = on ? pill.getRight() - 3.0f - kd : pill.getX() + 3.0f;
         g.setColour (on ? accent : fab::dim);
         g.fillEllipse (kx, pill.getY() + 3.0f, kd, kd);
     }
 
 private:
-    juce::Colour accent;
+    const juce::Colour* accentRef;   // follows the style switch
 };

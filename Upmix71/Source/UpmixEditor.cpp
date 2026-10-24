@@ -56,6 +56,8 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
       kMaster  ("MASTER",    " dB", 1, fab::amber),
       sMono    ("MONO SOURCE", fab::blue)
 {
+    fab::applyStyle();
+    addAndMakeVisible (styleSwitch);
     setSize (kW, kH);
 
     addAndMakeVisible (kCenter);
@@ -99,6 +101,14 @@ Upmix71AudioProcessorEditor::~Upmix71AudioProcessorEditor()
     stopTimer();
 }
 
+void Upmix71AudioProcessorEditor::styleChanged()
+{
+    fab::applyStyle();
+    repaint();
+    for (auto* c : getChildren())
+        c->repaint();
+}
+
 void Upmix71AudioProcessorEditor::resized()
 {
     const int cell = 104;
@@ -111,6 +121,7 @@ void Upmix71AudioProcessorEditor::resized()
         knobs[i]->setBounds (x0 + cell * i, y, cell, h);
 
     sMono.setBounds (kW - 20 - 170, 8, 170, 24);
+    styleSwitch.setBounds (kW - 20 - 170 - 16 - 140, 8, 140, 24);
 }
 
 juce::Rectangle<float> Upmix71AudioProcessorEditor::clearSoloBounds() const
@@ -182,7 +193,7 @@ void Upmix71AudioProcessorEditor::drawSpeaker (juce::Graphics& g, int ch, bool g
     // Level ring (a small 270-degree meter around the speaker)
     juce::Path track;
     track.addCentredArc (c.x, c.y, 23.0f, 23.0f, 0.0f, kStart, kEnd, true);
-    g.setColour (juce::Colour (0xff2c2e35));
+    g.setColour (fab::track);
     g.strokePath (track, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved,
                                                juce::PathStrokeType::rounded));
 
@@ -190,18 +201,18 @@ void Upmix71AudioProcessorEditor::drawSpeaker (juce::Graphics& g, int ch, bool g
     {
         juce::Path ring;
         ring.addCentredArc (c.x, c.y, 23.0f, 23.0f, 0.0f, kStart, kStart + lv * (kEnd - kStart), true);
-        g.setColour (dimmed ? col.interpolatedWith (juce::Colour (0xff1d1e22), 0.55f) : col);
+        g.setColour (dimmed ? col.interpolatedWith (fab::displayTop, 0.55f) : col);
         g.strokePath (ring, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved,
                                                   juce::PathStrokeType::rounded));
     }
 
     // Body
-    juce::Colour body    = juce::Colour (0xff26282e).interpolatedWith (col, 0.10f + 0.32f * lv);
-    juce::Colour outline = juce::Colour (0xff3a3d46).interpolatedWith (col, 0.55f * juce::jmax (lv, 0.15f));
+    juce::Colour body    = fab::body.interpolatedWith (col, 0.10f + 0.32f * lv);
+    juce::Colour outline = fab::outline.interpolatedWith (col, 0.55f * juce::jmax (lv, 0.15f));
     if (dimmed)
     {
-        body    = juce::Colour (0xff1f2024);
-        outline = juce::Colour (0xff2a2c32);
+        body    = fab::dimBody;
+        outline = fab::faint;
     }
 
     if (ch == 3)
@@ -229,7 +240,7 @@ void Upmix71AudioProcessorEditor::drawSpeaker (juce::Graphics& g, int ch, bool g
 
     // Label
     const juce::String name (Upmix71AudioProcessor::channelNames[ch]);
-    g.setColour (soloed ? fab::solo : (dimmed ? juce::Colour (0xff5a5e68) : fab::text));
+    g.setColour (soloed ? fab::solo : (dimmed ? fab::dimText : fab::text));
     g.setFont (fab::sans (name.length() > 2 ? 9.0f : 10.0f, true));
     g.drawText (name, juce::Rectangle<float> (c.x - 20.0f, c.y - 10.0f, 40.0f, 20.0f),
                 juce::Justification::centred, false);
@@ -245,31 +256,69 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (fab::border);
     g.fillRect (0, 40, kW, 1);
 
-    juce::AttributedString title;
-    title.setJustification (juce::Justification::centredLeft);
-    title.append ("UPMIX ", fab::sans (15.0f, true), fab::text);
-    title.append ("7.1",    fab::sans (15.0f, true), fab::blue);
-    title.draw (g, juce::Rectangle<float> (20.0f, 0.0f, 120.0f, 40.0f));
+    if (grimoire::on())
+    {
+        grimoire::background (g, getLocalBounds().toFloat());
+        g.setColour (fab::bar.withAlpha (0.6f));
+        g.fillRect (0, 0, kW, 40);
+        g.setColour (fab::border);
+        g.fillRect (0, 40, kW, 1);
+        grimoire::title (g, "Upmix ", "7.1", juce::Rectangle<float> (20.0f, 2.0f, 160.0f, 38.0f), 22.0f);
+        g.setColour (fab::dim);
+        g.setFont (grimoire::italic (15.0f));
+        g.drawText ("stereo, summoned into 7.1", juce::Rectangle<float> (150.0f, 2.0f, 240.0f, 38.0f),
+                    juce::Justification::centredLeft, false);
+    }
+    else
+    {
+        juce::AttributedString title;
+        title.setJustification (juce::Justification::centredLeft);
+        title.append ("UPMIX ", fab::sans (15.0f, true), fab::text);
+        title.append ("7.1",    fab::sans (15.0f, true), fab::blue);
+        title.draw (g, juce::Rectangle<float> (20.0f, 0.0f, 120.0f, 40.0f));
 
-    g.setColour (fab::dim);
-    g.setFont (fab::sans (10.0f));
-    g.drawText ("stereo to 7.1 upmixer", juce::Rectangle<float> (122.0f, 0.0f, 200.0f, 40.0f),
-                juce::Justification::centredLeft, false);
+        g.setColour (fab::dim);
+        g.setFont (fab::sans (10.0f));
+        g.drawText ("stereo to 7.1 upmixer", juce::Rectangle<float> (122.0f, 0.0f, 200.0f, 40.0f),
+                    juce::Justification::centredLeft, false);
+    }
 
     // ---------- Sound field display ----------
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1d1e22), 0.0f, displayRect.getY(),
-                                             juce::Colour (0xff131417), 0.0f, displayRect.getBottom(), false));
+    g.setGradientFill (juce::ColourGradient (fab::displayTop, 0.0f, displayRect.getY(),
+                                             fab::displayBot, 0.0f, displayRect.getBottom(), false));
     g.fillRoundedRectangle (displayRect, 10.0f);
     g.setColour (fab::border);
     g.drawRoundedRectangle (displayRect.reduced (0.5f), 10.0f, 1.0f);
 
     // Guide rings
-    g.setColour (juce::Colour (0xff2a2c32));
+    g.setColour (fab::faint);
     for (float sc : { 1.0f, 0.62f, 0.30f })
         g.drawEllipse (roomCx - roomRx * sc, roomCy - roomRy * sc, roomRx * sc * 2.0f, roomRy * sc * 2.0f, 1.0f);
 
+    // Grimoire: the sound field becomes a summoning circle
+    if (grimoire::on())
+    {
+        g.setColour (grimoire::col::fg.withAlpha (0.16f));
+        for (int i = 0; i < 48; ++i)
+        {
+            const float a = (float) i / 48.0f * juce::MathConstants<float>::twoPi;
+            const float k = (i % 2) ? 1.03f : 1.06f;
+            g.drawLine (roomCx + roomRx * std::sin (a), roomCy - roomRy * std::cos (a),
+                        roomCx + roomRx * k * std::sin (a), roomCy - roomRy * k * std::cos (a), 1.0f);
+        }
+        juce::Path pent;
+        for (int i = 0; i <= 5; ++i)
+        {
+            const float a = (float) ((i * 2) % 5) / 5.0f * juce::MathConstants<float>::twoPi - juce::MathConstants<float>::halfPi;
+            const float x = roomCx + std::cos (a) * roomRx * 0.58f, y = roomCy + std::sin (a) * roomRy * 0.58f;
+            if (i == 0) pent.startNewSubPath (x, y); else pent.lineTo (x, y);
+        }
+        g.setColour (grimoire::col::ember.withAlpha (0.30f));
+        g.strokePath (pent, juce::PathStrokeType (1.0f));
+    }
+
     // Spokes from the listener to each speaker
-    g.setColour (juce::Colour (0xff25272d));
+    g.setColour (fab::spoke);
     for (int ch = 0; ch < Upmix71AudioProcessor::numOut; ++ch)
     {
         const auto c = speakerPos (ch);
@@ -277,9 +326,9 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
     }
 
     // Listener
-    g.setColour (juce::Colour (0xff2b2d34));
+    g.setColour (fab::listenerFill);
     g.fillEllipse (roomCx - 9.0f, roomCy - 9.0f, 18.0f, 18.0f);
-    g.setColour (juce::Colour (0xff4a4e59));
+    g.setColour (fab::listenerLine);
     g.drawEllipse (roomCx - 9.0f, roomCy - 9.0f, 18.0f, 18.0f, 1.0f);
     juce::Path nose;
     nose.addTriangle (roomCx, roomCy - 15.0f, roomCx - 4.0f, roomCy - 10.0f, roomCx + 4.0f, roomCy - 10.0f);
@@ -287,12 +336,14 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
 
     // Display captions
     g.setColour (fab::dim);
-    g.setFont (fab::sans (9.0f, true));
+    g.setFont (fab::caps (9.0f));
     g.drawText ("SOUND FIELD", juce::Rectangle<float> (displayRect.getX() + 16.0f, displayRect.getY() + 8.0f, 200.0f, 16.0f),
                 juce::Justification::centredLeft, false);
 
     g.setFont (fab::sans (9.0f));
-    g.drawText ("Click a speaker to solo it   //   Shift+click to add more",
+    if (grimoire::on()) g.setFont (grimoire::italic (14.0f));
+    g.drawText (grimoire::on() ? "Click a speaker to solo it, Shift+click to add more"
+                               : "Click a speaker to solo it   //   Shift+click to add more",
                 juce::Rectangle<float> (displayRect.getX() + 16.0f, displayRect.getBottom() - 24.0f, 360.0f, 16.0f),
                 juce::Justification::centredLeft, false);
 
@@ -310,12 +361,12 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
         const float gy     = displayRect.getBottom() - 16.0f;
 
         g.setColour (fab::amber);
-        g.setFont (fab::sans (10.0f, true));
+        g.setFont (fab::caps (10.0f));
         g.drawText (juce::String (grDb, 1) + " dB", juce::Rectangle<float> (gx - 60.0f, gy - 8.0f, 60.0f, 16.0f),
                     juce::Justification::centredRight, false);
 
         const juce::Rectangle<float> barR (gx - 160.0f, gy - 4.0f, 90.0f, 8.0f);
-        g.setColour (juce::Colour (0xff24262b));
+        g.setColour (fab::barBg);
         g.fillRoundedRectangle (barR, 4.0f);
         if (grFrac > 0.001f)
         {
@@ -324,7 +375,7 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
         }
 
         g.setColour (fab::dim);
-        g.setFont (fab::sans (9.0f, true));
+        g.setFont (fab::caps (9.0f));
         g.drawText ("LIMITER", juce::Rectangle<float> (gx - 230.0f, gy - 8.0f, 62.0f, 16.0f),
                     juce::Justification::centredRight, false);
     }
@@ -335,7 +386,7 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
         const auto r = clearSoloBounds();
         g.setColour (fab::solo);
         g.drawRoundedRectangle (r.reduced (0.5f), 12.0f, 1.0f);
-        g.setFont (fab::sans (9.0f, true));
+        g.setFont (fab::caps (9.0f));
         g.drawText ("CLEAR SOLO", r, juce::Justification::centred, false);
     }
 
@@ -360,7 +411,7 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
         const float x1 = stripRect.getX() + cell * (float) (s.start + s.count) - 12.0f;
 
         g.setColour (s.col.interpolatedWith (fab::dim, 0.35f));
-        g.setFont (fab::sans (9.0f, true));
+        g.setFont (fab::caps (9.0f));
         g.drawText (s.name, juce::Rectangle<float> (x0, stripRect.getY() + 10.0f, x1 - x0, 16.0f),
                     juce::Justification::centred, false);
 

@@ -29,6 +29,7 @@ target_compile_definitions(Upmix71 PUBLIC
 
 target_link_libraries(Upmix71
     PRIVATE
+        AudioSummonerCommon
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags

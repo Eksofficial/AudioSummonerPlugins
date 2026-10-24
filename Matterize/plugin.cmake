@@ -31,6 +31,7 @@ target_compile_definitions(Matterize PUBLIC
 
 target_link_libraries(Matterize
     PRIVATE
+        AudioSummonerCommon
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC
