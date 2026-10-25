@@ -313,6 +313,7 @@ WeathercallerEditor::WeathercallerEditor (WeathercallerProcessor& p)
     row (0, pSource);
 
     heading (1, "RAIN");
+    choices (1, pRainType, 3);
     row (1, pRain);
     row (1, pDrop);
     heading (1, "STORM");

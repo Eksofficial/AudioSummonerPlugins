@@ -127,6 +127,15 @@ namespace wb
             for (int c = 0; c < sk::MaxV; ++c)
                 for (int k = 0; k < 4; ++k)
                     dfV[(size_t) c][(size_t) k].init (dfLen[k + ((c & 1) ? 4 : 0)]);
+            for (int c = 0; c < NBIN; ++c)
+                for (int k = 0; k < 4; ++k)
+                    dfB[(size_t) c][(size_t) k].init (dfLen[k + ((c & 1) ? 4 : 0)]);
+            for (auto& o : binObj) o.prepare (sr);
+            rbC     = std::exp (-2.0 * pi * 150.0 / sr);
+            rbSC    = std::exp (-2.0 * pi * 70.0 / sr);
+            rbRel   = std::exp (-1.0 / (0.05 * sr));
+            rbSlowC = std::exp (-1.0 / (0.3 * sr));
+            rbGC    = std::exp (-2.0 * pi * 40.0 / sr);
             placeSpatial();
 
             limDelay = std::max (1, (int) std::round (0.0015 * sr));
@@ -161,10 +170,15 @@ namespace wb
             for (auto& ch : dfV) for (auto& a : ch) a.clear();
             for (int c = 0; c < sk::MaxV; ++c) { tlV[c] = fLpV[c] = fLp2V[c] = revLpV[c] = 0.0; }
             for (auto* arr : { &occPkV, &occShV, &occGrV }) for (auto& b : *arr) b.reset();
+            for (auto* arr : { &occPkB, &occShB, &occGrB }) for (auto& b : *arr) b.reset();
+            for (auto& ch : dfB) for (auto& a : ch) a.clear();
+            for (int c = 0; c < NBIN; ++c) { tlB[c] = fLpB[c] = fLp2B[c] = binSig[c] = 0.0; }
+            for (auto& o : binObj) o.reset();
+            lowSum = rbA = rbB = rbEnv = rbPrev = rbS1 = rbS2 = rbS3 = rbSlow = rbG1 = rbG2 = rbBrown = 0.0; rbFlip = 1.0;
 
             for (auto& v : voices)
             {
-                v.gain = v.phi = v.hpS = v.z1 = v.z2 = v.lp1 = v.lp2 = v.duck = 0.0;
+                v.gain = v.phi = v.hpS = v.z1 = v.z2 = v.lp1 = v.lp2 = v.lp3 = v.duck = 0.0;
                 v.outL = v.outR = v.phiInc = 0.0;
             }
 
@@ -328,6 +342,10 @@ namespace wb
             for (int c = 0; c < sk::MaxV; ++c)
             {
                 copyCoeffs (occPkV[(size_t) c], occPkL); copyCoeffs (occShV[(size_t) c], occShL); copyCoeffs (occGrV[(size_t) c], occGrL);
+            for (int c = 0; c < NBIN; ++c)
+            {
+                copyCoeffs (occPkB[(size_t) c], occPkL); copyCoeffs (occShB[(size_t) c], occShL); copyCoeffs (occGrB[(size_t) c], occGrL);
+            }
             }
 
             // Forest: trees absorb the top end and scatter more
@@ -335,10 +353,11 @@ namespace wb
             erK       = forestK * 2.6;
 
             limRelC  = std::exp (-1.0 / (0.080 * sr));
-            echoLpC  = std::exp (-2.0 * pi * (3600.0 - 1900.0 * airK - 800.0 * forestK) / sr);
+            const double farDark = 0.5 + 0.5 * std::exp (-distM / 120.0);   // a far army's echo and tail are darker too
+            echoLpC  = std::exp (-2.0 * pi * std::max (900.0, (3600.0 - 1900.0 * airK - 800.0 * forestK) * farDark) / sr);
             echoDiffG = 0.5 + 0.25 * forestK;
             revLpC   = std::exp (-2.0 * pi * (10000.0 - 7000.0 * airK) / sr);
-            rhpC     = std::exp (-2.0 * pi * 150.0 / sr);
+            rhpC     = std::exp (-2.0 * pi * 90.0 / sr);
             rlpC     = std::exp (-2.0 * pi * 7000.0 / sr);
             pdSamp   = std::max (1, std::min ((int) std::floor ((8.0 + std::min (distM, 200.0) * 0.16) * 0.001 * sr), ERB - 2));
             emDepth  = 0.0004 * sr;
@@ -349,7 +368,7 @@ namespace wb
             const double rt = revT * (1.0 - 0.25 * forestK);
             for (int i = 0; i < NF; ++i)
                 fdnG[i] = std::pow (10.0, -3.0 * (fdnLen[i] / sr) / std::max (rt, 0.1));
-            fdnDampC = std::exp (-2.0 * pi * (7500.0 - 4500.0 * airK - 1500.0 * forestK) / sr);
+            fdnDampC = std::exp (-2.0 * pi * std::max (1500.0, (7500.0 - 4500.0 * airK - 1500.0 * forestK) * farDark) / sr);
             fdnModDepth = 0.0007 * sr;
 
             rebuildVoices();
@@ -428,6 +447,12 @@ namespace wb
                 v.lp2 = lpc * v.lp2 + (1.0 - lpc) * v.lp1;
 
                 sv = sat (v.lp2 * v.drv) * v.drvC * vgn;
+                if (v.kind == 1 || v.kind == 2)
+                {
+                    v.lp3 = lpc * v.lp3 + (1.0 - lpc) * sv;   // no fizz from the grit above their muffled top
+                    sv = v.lp3;
+                    lowSum += sv * 0.5 * (v.outL + v.outR) * (v.kind == 2 ? 1.0 : 0.6);
+                }
                 busL += sv * v.outL;
                 busR += sv * v.outR;
             }
@@ -435,6 +460,7 @@ namespace wb
             const double normG = armyLin / std::pow (std::max (sumG, 1.0), 0.3);
             busL *= normG;
             busR *= normG;
+            lowSum *= normG;
 
             // ===== Distance: occlusion =====
             busL = occGrL.process (occShL.process (occPkL.process (busL)));
@@ -454,6 +480,13 @@ namespace wb
             tlR = tiltC * tlR + (1.0 - tiltC) * busR;
             busL = tlL * tiltLo + (busL - tlL) * tiltHi;
             busR = tlR * tiltLo + (busR - tlR) * tiltHi;
+
+            // ===== Giants' rumble: their low end, a sub octave and ground shake =====
+            {
+                const double r = rumble (lowSum * gC);
+                busL += r; busR += r;
+                lowSum = 0.0;
+            }
 
             // ===== Swarm: 24 detuned, wandering copies spread across the field =====
             swBuf[(size_t) sbp] = 0.5 * (busL + busR);
@@ -590,6 +623,7 @@ namespace wb
             inBuf[(size_t) wp] = 0.5 * (inL + inR);
             spatial.begin (bus);
             const int nv = bus.n;
+            const bool binMode = spatial.binaural();
             double sumG = 0.0;
 
             if (++ctlCnt >= 16) { ctlCnt = 0; controlUpdate(); }
@@ -637,21 +671,41 @@ namespace wb
                 v.lp1 = lpc * v.lp1 + (1.0 - lpc) * yq;
                 v.lp2 = lpc * v.lp2 + (1.0 - lpc) * v.lp1;
                 sv = sat (v.lp2 * v.drv) * v.drvC * vgn;
-                bus.add (sv * v.outG, v.panCur);
+                if (v.kind == 1 || v.kind == 2)
+                {
+                    v.lp3 = lpc * v.lp3 + (1.0 - lpc) * sv;
+                    sv = v.lp3;
+                    lowSum += sv * v.outG * (v.kind == 2 ? 1.0 : 0.6);
+                }
+                if (binMode)
+                {
+                    // binaural: each voice goes to the two nearest of NBIN ear-rendered positions
+                    binSig[v.binA] += sv * v.outG * v.wA;
+                    binSig[v.binB] += sv * v.outG * v.wB;
+                }
+                else bus.add (sv * v.outG, v.panCur);
             }
-            bus.scale (armyLin / std::pow (std::max (sumG, 1.0), 0.3));
+            const double armyG = armyLin / std::pow (std::max (sumG, 1.0), 0.3);
+            bus.scale (armyG);
+            lowSum *= armyG;
+            if (binMode) for (int k = 0; k < NBIN; ++k) binSig[k] *= armyG;
 
             // ===== Distance: occlusion =====
             for (int c = 0; c < nv; ++c)
                 bus.v[c] = occGrV[(size_t) c].process (occShV[(size_t) c].process (occPkV[(size_t) c].process (bus.v[c])));
+            if (binMode)
+                for (int k = 0; k < NBIN; ++k)
+                    binSig[k] = occGrB[(size_t) k].process (occShB[(size_t) k].process (occPkB[(size_t) k].process (binSig[k])));
 
             // ===== Crowd Squash (with makeup) =====
             double lvb = 0.0;
             for (int c = 0; c < nv; ++c) lvb = std::max (lvb, std::abs (bus.v[c]));
+            if (binMode) for (int k = 0; k < NBIN; ++k) lvb = std::max (lvb, std::abs (binSig[k]) * 1.4142);
             agcEnv = (lvb > agcEnv) ? (agA * agcEnv + (1.0 - agA) * lvb) : (agR * agcEnv + (1.0 - agR) * lvb);
             agcRef = agS * agcRef + (1.0 - agS) * lvb;
             double gC = std::pow (std::max (agcEnv, 0.00001) / std::max (agcRef, 0.00001), -crowdEff * 0.8);
-            bus.scale (std::max (std::min (gC, 2.5), 0.3) * makeupLin);
+            const double sqG = std::max (std::min (gC, 2.5), 0.3) * makeupLin;
+            bus.scale (sqG);
 
             // ===== Voice Size tilt =====
             for (int c = 0; c < nv; ++c)
@@ -659,9 +713,25 @@ namespace wb
                 tlV[c] = tiltC * tlV[c] + (1.0 - tiltC) * bus.v[c];
                 bus.v[c] = tlV[c] * tiltLo + (bus.v[c] - tlV[c]) * tiltHi;
             }
+            if (binMode)
+                for (int k = 0; k < NBIN; ++k)
+                {
+                    double x = binSig[k] * sqG;
+                    tlB[k] = tiltC * tlB[k] + (1.0 - tiltC) * x;
+                    binSig[k] = tlB[k] * tiltLo + (x - tlB[k]) * tiltHi;
+                }
+
+            // ===== Giants' rumble =====
+            {
+                const double r = rumble (lowSum * sqG);
+                if (binMode) { bus.earL += r; bus.earR += r; }
+                else bus.add (r, rumblePan);
+                lowSum = 0.0;
+            }
+            const double binMono = binMode ? binSum() * 1.4142 : 0.0;   // the army's mono, for the swarm
 
             // ===== Swarm =====
-            swBuf[(size_t) sbp] = 0.5 * bus.sum();
+            swBuf[(size_t) sbp] = 0.5 * (bus.sum() + binMono);
             if (swarmEff > 0.001)
             {
                 swD += (swDt - swD) * 0.002;
@@ -678,12 +748,21 @@ namespace wb
 
             // ===== Smear =====
             if (smearEff > 0.001)
+            {
                 for (int c = 0; c < nv; ++c)
                 {
                     double d = bus.v[c];
                     for (int k = 0; k < 4; ++k) d = dfV[(size_t) c][(size_t) k].process (d, 0.6);
                     bus.v[c] = bus.v[c] * (1.0 - smearEff) + d * smearEff;
                 }
+                if (binMode)
+                    for (int c = 0; c < NBIN; ++c)
+                    {
+                        double d = binSig[c];
+                        for (int k = 0; k < 4; ++k) d = dfB[(size_t) c][(size_t) k].process (d, 0.6);
+                        binSig[c] = binSig[c] * (1.0 - smearEff) + d * smearEff;
+                    }
+            }
 
             // ===== Forest absorption =====
             for (int c = 0; c < nv; ++c)
@@ -692,9 +771,22 @@ namespace wb
                 fLp2V[c] = forestLpC * fLp2V[c] + (1.0 - forestLpC) * fLpV[c];
                 bus.v[c] = bus.v[c] + (fLp2V[c] - bus.v[c]) * forestK;
             }
+            if (binMode)
+            {
+                for (int c = 0; c < NBIN; ++c)
+                {
+                    fLpB[c] = forestLpC * fLpB[c] + (1.0 - forestLpC) * binSig[c];
+                    fLp2B[c] = forestLpC * fLp2B[c] + (1.0 - forestLpC) * fLpB[c];
+                    binSig[c] = binSig[c] + (fLp2B[c] - binSig[c]) * forestK;
+                }
+                // the army, rendered at the ears from where each part of it stands
+                for (int c = 0; c < NBIN; ++c) { binObj[(size_t) c].process (binSig[c], 1.0, bus.earL, bus.earR); }
+            }
+            const double armyMono = binMode ? binSum() * 1.4142 : 0.0;
+            if (binMode) for (int c = 0; c < NBIN; ++c) binSig[c] = 0.0;
 
             // ===== Murmur =====
-            muBuf[(size_t) mbp] = 0.5 * bus.sum();
+            muBuf[(size_t) mbp] = 0.5 * (bus.sum() + armyMono);
             if (muEff > 0.001)
             {
                 double mL = 0.0, mR = 0.0;
@@ -725,7 +817,7 @@ namespace wb
             if (++mbp >= MB) mbp = 0;
 
             // ===== Outdoor space =====
-            const double busMono = 0.5 * bus.sum();
+            const double busMono = 0.5 * (bus.sum() + armyMono);
             const double rin = busMono * revSend;
             rhpS = rhpC * rhpS + (1.0 - rhpC) * rin;
             rlpS = rlpC * rlpS + (1.0 - rlpC) * (rin - rhpS);
@@ -816,7 +908,9 @@ namespace wb
             double gain = 0, phi = 0, lfoPh = 0, amPh = 0, hpS = 0, z1 = 0, z2 = 0, lp1 = 0, lp2 = 0, duck = 0;
             double panEff = 0, totD = 0;
             int kind = 0;
-            double outG = 0;
+            double outG = 0, lp3 = 0;
+            int binA = 0, binB = 0, binAT = 0, binBT = 0;
+            double wA = 0, wB = 0, wAT = 0, wBT = 0;
             sk::Pan panCur, panTgt;
         };
 
@@ -827,6 +921,7 @@ namespace wb
         void placeSpatial()
         {
             const double reach = (75.0 + 105.0 * wrap) * pi / 180.0;
+            spatial.place (rumblePan, 0.0, 0.0, 1.0, 1.0);
             for (int k = 0; k < NS; ++k)
             {
                 const double pan = (2.0 * ((k * 0.6180339887) - std::floor (k * 0.6180339887)) - 1.0) * 0.95;
@@ -1004,6 +1099,8 @@ namespace wb
                     v.outL = v.lvlC * fl * v.panLC * dk;
                     v.outR = v.lvlC * fl * v.panRC * dk;
                     if (nvSp > 2) { v.outG = v.lvlC * fl * dk; sk::approach (v.panCur, v.panTgt, 0.15, nvSp); }
+                    if (v.binA == v.binAT && v.binB == v.binBT) { v.wA += (v.wAT - v.wA) * 0.15; v.wB += (v.wBT - v.wB) * 0.15; }
+                    else { v.binA = v.binAT; v.binB = v.binBT; v.wA = v.wAT; v.wB = v.wBT; }
                     hiV = vc + 1;
                 }
                 else
@@ -1014,9 +1111,16 @@ namespace wb
                     v.panRC = v.panRT;
                     v.lpC   = v.lpT;
                     v.panCur = v.panTgt;
+                    v.binA = v.binAT; v.binB = v.binBT; v.wA = v.wAT; v.wB = v.wBT;
                 }
             }
             loopN = hiV;
+            if (spatial.binaural())
+            {
+                const double reach = (75.0 + 105.0 * wrap) * pi / 180.0;
+                const double d = std::max (0.3, distM + depthM * 0.5);
+                for (int k = 0; k < NBIN; ++k) binObj[(size_t) k].set (binAz (k, reach), 0.0, d);
+            }
         }
 
         void rebuildVoices()
@@ -1088,7 +1192,8 @@ namespace wb
                 v.delayT = std::min ((tMs * 0.001 + depthOff / 343.0) * sr, (double) BUF - 0.12 * sr - 8.0);
 
                 // Distance: level falls off and the top end is absorbed
-                const double att = std::pow (1.0 + totD / 25.0, -0.55);
+                // (giants and deep voices carry further: low sound travels)
+                const double att = std::pow (1.0 + totD / 25.0, (isG || isDeep) ? -0.42 : -0.55);
                 const double layK = isG ? (giantAmt * 0.95 * std::sqrt (std::max (nActive, 1) / (double) std::max (nGiant, 1)))
                                   : (isU ? (upAmt * 0.45 * std::sqrt (std::max (nActive, 1) / (double) std::max (nUp, 1))) : 1.0);
                 v.lvlT = att * std::pow (10.0, v.rLvl * 6.0 * toneVar / 20.0) * std::min (std::pow (tfac, 0.3), 1.0) * layK;
@@ -1097,13 +1202,22 @@ namespace wb
                 v.panRT = std::sin ((pan + 1.0) * pi * 0.25) * 1.41421356;
                 // surround / binaural: the battle line spreads round you with Surround Wrap
                 spatial.place (v.panTgt, pan * (75.0 + 105.0 * wrap) * pi / 180.0, 0.0, v.panLT, v.panRT);
+                {
+                    // binaural: between the two nearest ear-rendered positions
+                    const double f = std::max (0.0, std::min (1.0, (pan + 1.0) * 0.5)) * (NBIN - 1);
+                    const int a = std::min ((int) f, NBIN - 2);
+                    const double t = f - a;
+                    v.binAT = a; v.binBT = a + 1;
+                    v.wAT = std::cos (t * pi * 0.5); v.wBT = std::sin (t * pi * 0.5);
+                }
 
-                const double hpF = isU ? 350.0 : (60.0 + v.rHp * 110.0) * std::pow (tfac, 0.5);
+                const double hpF = isU ? 350.0 : (isG ? 22.0 + 14.0 * v.rHp
+                                                 : (isDeep ? 32.0 + 30.0 * v.rHp : (60.0 + v.rHp * 110.0) * std::pow (tfac, 0.5)));
                 v.hpC = std::exp (-2.0 * pi * hpF / sr);
 
                 // Timbre: a vowel-ish bump, or a big chest for the giants
                 double eqF, eqDb, q = 1.4;
-                if (isG)       { eqF = 130.0 + 40.0 * v.rEqF; eqDb = 6.0; q = 0.7; }
+                if (isG)       { eqF = 85.0 + 35.0 * v.rEqF; eqDb = 7.0; q = 0.7; }
                 else           { eqF = std::min (500.0 * std::pow (2.0, v.rEqF * 2.6) * szRatio * std::pow (tfac, 0.6), sr * 0.4);
                                  eqDb = v.rEqG * 9.0 * toneVar; }
                 const double A = std::pow (10.0, eqDb / 40.0);
@@ -1143,6 +1257,7 @@ namespace wb
                     v.panRC = v.panRT;
                     v.lpC = v.lpT;
                     v.panCur = v.panTgt;
+                    v.binA = v.binAT; v.binB = v.binBT; v.wA = v.wAT; v.wB = v.wBT;
                 }
                 snap = false;
             }
@@ -1187,6 +1302,46 @@ namespace wb
         sk::Bus bus, revBus;
         sk::Pan swPan[NS], erPan[12], bedL, bedR, echoPanL, echoPanR;
         std::array<Biquad, sk::MaxV> occPkV, occShV, occGrV;
+
+        // binaural: the army rendered at the ears from NBIN positions across its line
+        static constexpr int NBIN = 24;
+        std::array<sk::BinObj, NBIN> binObj;
+        std::array<Biquad, NBIN> occPkB, occShB, occGrB;
+        std::array<std::array<sk::Allpass, 4>, NBIN> dfB;
+        double binSig[NBIN] = {}, tlB[NBIN] = {}, fLpB[NBIN] = {}, fLp2B[NBIN] = {};
+        double binSum() const { double s = 0.0; for (int k = 0; k < NBIN; ++k) s += binSig[k]; return s; }
+        static double binAz (int k, double reach) { return -reach + 2.0 * reach * k / (NBIN - 1); }
+
+        // giants' rumble
+        sk::Pan rumblePan;
+        double lowSum = 0, rbA = 0, rbB = 0, rbEnv = 0, rbPrev = 0, rbFlip = 1, rbS1 = 0, rbS2 = 0, rbS3 = 0, rbSlow = 0;
+        double rbG1 = 0, rbG2 = 0, rbBrown = 0, rbC = 0, rbSC = 0, rbRel = 0, rbSlowC = 0, rbGC = 0;
+        uint32_t rbSeed = 0x2545F491u;
+
+        // The giants' and deep voices' low end, made to carry: their own
+        // 40-150 Hz again, a sub octave below them (an octave divider that
+        // follows their level), and a slow ground shake while they sound.
+        inline double rumble (double g)
+        {
+            if (giantAmt + deepAmt < 0.001) return 0.0;
+            rbA = rbC * rbA + (1.0 - rbC) * g;
+            rbB = rbC * rbB + (1.0 - rbC) * rbA;
+            const double lvl = std::abs (rbB);
+            rbEnv = lvl > rbEnv ? lvl : rbEnv * rbRel;
+            if (rbB > 0.0 && rbPrev <= 0.0) rbFlip = -rbFlip;
+            rbPrev = rbB;
+            const double sub = rbFlip * rbEnv;
+            rbS1 = rbSC * rbS1 + (1.0 - rbSC) * sub;
+            rbS2 = rbSC * rbS2 + (1.0 - rbSC) * rbS1;
+            rbS3 = rbSC * rbS3 + (1.0 - rbSC) * rbS2;
+            rbSlow = rbSlowC * rbSlow + (1.0 - rbSlowC) * rbEnv;
+            rbSeed ^= rbSeed << 13; rbSeed ^= rbSeed >> 17; rbSeed ^= rbSeed << 5;
+            rbBrown = 0.995 * rbBrown + ((rbSeed >> 8) * (1.0 / 8388608.0) - 1.0) * 0.06;
+            rbG1 = rbGC * rbG1 + (1.0 - rbGC) * rbBrown;
+            rbG2 = rbGC * rbG2 + (1.0 - rbGC) * rbG1;
+            const double carry = 1.0 + std::min (distM / 200.0, 0.75);   // the further, the more of it is low end
+            return (rbB * 0.45 + rbS3 * 0.2 + rbG2 * rbSlow * 2.5) * carry;
+        }
         std::array<std::array<sk::Allpass, 4>, sk::MaxV> dfV;
         double tlV[sk::MaxV] = {}, fLpV[sk::MaxV] = {}, fLp2V[sk::MaxV] = {}, revLpV[sk::MaxV] = {};
         double wrap = 0.3;

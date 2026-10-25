@@ -52,6 +52,7 @@ namespace sgc
             reverb.prepare (sr, 2.2, 4242u);
             limiter.prepare (sr);
             spatial.prepare (sr);
+            for (auto& o : objs) o.prepare (sr);
             makeBeds();
             fast.set (sr, 0.0005, 0.02);
             slow.set (sr, 0.05, 0.35);
@@ -148,6 +149,7 @@ namespace sgc
             reverb.set (1.8, v[pDecay], 7500.0 - 4500.0 * air, 1.0);
             const double occAmt = std::min (1.0, front / 300.0) * 0.8;
             for (auto& o : occ) o.set (sr, occAmt);
+            for (auto& o : occE) o.set (sr, occAmt);
             dirty = false;
         }
 
@@ -161,6 +163,7 @@ namespace sgc
             if (++ctl >= kCtl) { ctl = 0; control(); }
 
             spatial.begin (bus);
+            const bool bin = spatial.binaural();
             double rev = 0.0;
             for (auto& e : ev)
             {
@@ -179,7 +182,8 @@ namespace sgc
                     e.energy = 0.995 * e.energy + 0.005 * std::abs (rl);
                 }
                 e.energy = 0.995 * e.energy + 0.005 * std::abs (s);
-                bus.add (s, e.pan);
+                if (bin) objs[(size_t) (&e - &ev[0])].process (s, 1.0, bus.earL, bus.earR);   // straight to the ears
+                else bus.add (s, e.pan);
                 rev  += s * e.send;
             }
 
@@ -189,6 +193,11 @@ namespace sgc
             bus.add (rumbleLp2.process (brown2.process (rng.bip())) * rk, bedR);
 
             for (int i = 0; i < bus.n; ++i) bus.v[i] = occ[(size_t) i].process (bus.v[i]) * levelLin * kMakeup;
+            if (bin)
+            {
+                bus.earL = occE[0].process (bus.earL) * levelLin * kMakeup;
+                bus.earR = occE[1].process (bus.earR) * levelLin * kMakeup;
+            }
             rev *= levelLin * kMakeup * revAmt;
 
             double rl = 0.0, rr = 0.0, lines[8];
@@ -234,6 +243,7 @@ namespace sgc
             int type = 0, slot = 0;
             double pos = 0, rate = 1, end = 0, fade = 64, gain = 0, age = 0;
             double gL = 1, gR = 1, send = 0.3, x = 0, y = 0, energy = 0, dg = 1;
+            bool fresh = true;   // its binaural object starts clean
             sk::Pan pan, panRL, panRR;
             sk::Lp1 lpA, lpB, hp;
             std::array<sk::Resonator, 3> ring;
@@ -441,6 +451,12 @@ namespace sgc
             spatial.place (e.pan, az, 0.0, e.gL, e.gR);
             spatial.place (e.panRL, az - 0.5, 0.0, 0.5 + 0.5 * e.gL, 0.0);   // blast rumble: wide, leaning toward the blast
             spatial.place (e.panRR, az + 0.5, 0.0, 0.0, 0.5 + 0.5 * e.gR);
+            if (spatial.binaural())
+            {
+                auto& o = objs[(size_t) (&e - &ev[0])];
+                if (e.fresh) { o.reset(); e.fresh = false; }
+                o.set (std::atan2 (x * (0.3 + 0.7 * width), y), 0.0, r);
+            }
             e.dg = sk::distanceGain (r, 10.0, 0.75) * (1.0 - 0.2 * rear);
             const double lp = sk::airCutoff (r, 0.5 + 0.9 * air) * (1.0 - 0.4 * rear);
             e.lpA.c = e.lpB.c = sk::lpCoef (std::max (lp, 300.0), sr);
@@ -583,13 +599,13 @@ namespace sgc
                 e.on = false;
                 if (e.child)
                 {
-                    Pending q { true, 0, tImpact, e.x1, e.y1, 1.4 + 0.8 * rng.uni(), 0.9 };
+                    Pending q { true, 0, tImpact, e.x1, e.y1, 1.4 + 0.8 * rng.uni(), 0.5 };
                     spawn (q);
                 }
                 return 0.0;
             }
             const double env = std::min (1.0, u * 5.0) * std::min (1.0, (1.0 - u) * 12.0) * (0.3 + 0.7 * u * u);
-            const double s = e.bp.process (rng.bip()) * env * e.gain * e.dg * 2.2;
+            const double s = e.bp.process (rng.bip()) * env * e.gain * e.dg * 1.1;
             return e.lpB.process (e.lpA.process (s));
         }
 
@@ -732,6 +748,8 @@ namespace sgc
         sk::Lp1 revHp, rumbleLp, rumbleLp2;
         sk::Brown brown, brown2;
         std::array<sk::Occluder, sk::MaxV> occ;
+        std::array<sk::Occluder, 2> occE;
+        std::array<sk::BinObj, MAXE> objs;
         sk::Spatial spatial;
         sk::Bus bus;
         sk::Pan bedL, bedR;

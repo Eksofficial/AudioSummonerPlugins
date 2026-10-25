@@ -29,6 +29,14 @@ SiegeMap::SiegeMap (SiegecraftProcessor& p) : MapBase (p), typed (p)
 {
     lastType.fill (-1);
     setMouseCursor (juce::MouseCursor::UpDownLeftRightResizeCursor);
+    clearButton.onClick = [this] { typed.sendCommand (sgc::cmdClearArsenal); };
+    addAndMakeVisible (clearButton);
+}
+
+void SiegeMap::resized()
+{
+    // always there, at the end of the arsenal strip
+    clearButton.setBounds (getWidth() - 12 - 68, getHeight() - 46 + 7, 60, 22);
 }
 
 juce::Point<float> SiegeMap::listener() const { return { getWidth() * 0.5f, getHeight() - 92.0f }; }
@@ -207,7 +215,7 @@ void SiegeMap::paint (juce::Graphics& g)
         g.setColour (skc::bg.withAlpha (0.85f));
         g.fillRoundedRectangle (strip, 6.0f);
         int captured = 0, starters = 0;
-        const float tw = (strip.getWidth() - 96.0f) / (float) Dsp::SLOTS;
+        const float tw = (strip.getWidth() - 96.0f - 70.0f) / (float) Dsp::SLOTS;
         for (int s = 0; s < Dsp::SLOTS; ++s)
         {
             const int flag = view.slotFlag[(size_t) s];
@@ -242,6 +250,17 @@ void SiegeMap::paint (juce::Graphics& g)
         const bool listening = param (pListen) > 0.5f;
         g.drawText (view.recording > 0.5f ? "capturing..." : (listening ? juce::String (captured) + " yours, " + juce::String (starters) + " starter" : "capture off"),
                     juce::Rectangle<float> (strip.getX() + 10.0f, strip.getY() + 18.0f, 80.0f, 12.0f), juce::Justification::centredLeft, false);
+
+        // how to feed it: in full until it has some of your own hits, then a reminder
+        if (captured == 0)
+            infoBox (g, { 12.0f, 44.0f, b.getWidth() - 60.0f, 70.0f },
+                     "FEED IT HITS: play explosions, sword and shield clashes, gunshots, cannon fire, punches, "
+                     "metal and wood impacts, door slams, debris. Every hit you play is captured into the Arsenal "
+                     "below and becomes steel clashes, arrow impacts and slowed-down siege fire, never repeating. Then stop: the battle "
+                     "rages on its own. CLEAR empties the Arsenal; the starter hits come back from the Arsenal page.", false);
+        else if (listening)
+            infoBox (g, { 12.0f, 44.0f, b.getWidth() - 60.0f, 24.0f },
+                     "Keep feeding it: each new hit joins the Arsenal (16 slots, the oldest gets replaced).");
     }
 
     legend (g, { 12.0f, 12.0f }, { { skc::spark, 3.0f, false, "Steel" }, { skc::text, 1.5f, false, "Arrows" },
@@ -275,14 +294,11 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     knob (pDensity);
     knob (pSurge);
 
+    // (Intensity, Front Line, Density and Surge live on the big knobs only)
     heading (0, "THE FIELD");
-    row (0, pFront);
     row (0, pDepth);
     row (0, pWidth);
     heading (0, "TEMPO");
-    row (0, pIntensity);
-    row (0, pDensity);
-    row (0, pSurge);
     row (0, pVariation);
 
     heading (1, "WEAPONS");

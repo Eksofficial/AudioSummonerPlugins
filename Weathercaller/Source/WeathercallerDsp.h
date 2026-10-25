@@ -6,8 +6,13 @@
 //
 //   Wind     - body, gusts that arrive from the Gust Direction and sweep past,
 //              howl through gaps, leaves and grass, a tent's canvas flapping
-//   Rain     - individual drops (modal plips and ticks) plus a dense wash;
-//              what they land on depends on the shelter (leaves, canvas,
+//   Rain     - individual drops plus a dense wash, in five types:
+//                Classic     - modal plips and ticks
+//                Soft Patter - soft filtered ticks on earth and grass
+//                Downpour    - heavy drops (a dull thud and a splash) over a roar
+//                Puddles     - rain on water: tiny rising bubble "plinks"
+//                Drizzle     - very fine, dense, airy hiss with faint ticks
+//              what they land on also depends on the shelter (leaves, canvas,
 //              roof and windows, cave drips)
 //   Thunder  - strikes at the storm's distance and bearing. With Speed of
 //              Sound on, the thunder arrives after the true delay (3 s per km)
@@ -26,7 +31,7 @@ namespace wth
     class Dsp
     {
     public:
-        static constexpr int MAXD = 48, MAXT = 4, NROLL = 10, NFLASH = 6;
+        static constexpr int MAXD = 96, MAXT = 4, NROLL = 10, NFLASH = 6;
 
         struct View
         {
@@ -69,6 +74,8 @@ namespace wth
             thSh.setCents (-2400.0);
             washHp.c = washHp2.c = sk::lpCoef (400.0, sr);
             washLp.c = washLp2.c = sk::lpCoef (8000.0, sr);
+            roarL.c = roarR.c = sk::lpCoef (420.0, sr);
+            airL.c = airR.c = sk::lpCoef (2600.0, sr);
             rustleHp.c = sk::lpCoef (3000.0, sr);
             flapLp.c = sk::lpCoef (300.0, sr);
             grainHp.c = sk::lpCoef (300.0, sr);
@@ -119,6 +126,7 @@ namespace wth
             width     = v[pWidth] / 100.0;
             rain      = v[pRain] / 100.0;
             dropSize  = v[pDrop] / 100.0;
+            rainType  = std::max (0, std::min (4, (int) std::floor (v[pRainType] + 0.5f)));
             thunder   = v[pThunder] / 100.0;
             stormDist = v[pStormDist];
             bearing   = v[pStormBearing] * sk::pi / 180.0;
@@ -218,10 +226,21 @@ namespace wth
             // ---- rain wash ----
             if (rain > 0.001)
             {
-                const double k = std::pow (rain, 1.5) * 0.22;
-                double a = pinkL2.process (rng.bip()), b = pinkR2.process (rngR.bip());
-                a = washLp.process (a); a -= washHp.process (a);
-                b = washLp2.process (b); b -= washHp2.process (b);
+                static constexpr double washK[5] = { 0.22, 0.26, 0.30, 0.16, 0.30 };
+                const double k = std::pow (rain, 1.5) * washK[rainType];
+                const double pa = pinkL2.process (rng.bip()), pb = pinkR2.process (rngR.bip());
+                double a = washLp.process (pa); a -= washHp.process (a);
+                double b = washLp2.process (pb); b -= washHp2.process (b);
+                if (rainType == 2)        // downpour: a low roar under the hiss
+                {
+                    a += roarL.process (pa) * 0.8 * (0.5 + 0.5 * rain);
+                    b += roarR.process (pb) * 0.8 * (0.5 + 0.5 * rain);
+                }
+                else if (rainType == 4)   // drizzle: airy, only the top
+                {
+                    a -= airL.process (a); b -= airR.process (b);
+                    a *= 1.6; b *= 1.6;
+                }
                 oL += (a * (0.5 + 0.5 * width) + b * (0.5 - 0.5 * width)) * k;
                 oR += (b * (0.5 + 0.5 * width) + a * (0.5 - 0.5 * width)) * k;
                 if (! st) { ob.add (a * k, washL); ob.add (b * k, washR); }
@@ -240,6 +259,31 @@ namespace wth
                     y = inRing.read (d.at) * sk::hann01 (u) * d.amp;
                     y -= grainHp.process (y);
                     d.t += 1.0; d.at += 1.0 - d.rate;
+                }
+                else if (d.kind == 1)     // soft tick: a filtered puff of noise
+                {
+                    const double n = rngR.bip();
+                    y = (d.lp.process (n) - d.hp.process (n)) * d.env * d.amp;
+                    d.env *= d.dec;
+                    if (d.env < 1.0e-3) { d.on = false; continue; }
+                }
+                else if (d.kind == 2)     // heavy drop: dull thud plus a splash
+                {
+                    const double n = rngR.bip();
+                    y = (d.lp.process (n) * d.env * 3.0 + (n - d.hp.process (n)) * d.env2 * 0.6) * d.amp;
+                    d.env *= d.dec; d.env2 *= d.dec2;
+                    if (d.env < 1.0e-3 && d.env2 < 1.0e-3) { d.on = false; continue; }
+                }
+                else if (d.kind == 3)     // on water: a tiny bubble, rising a little
+                {
+                    d.ph += d.f / sr;
+                    if (d.ph >= 1.0) d.ph -= 1.0;
+                    d.f += (d.fEnd - d.f) * d.glide;
+                    d.att += (1.0 - d.att) * 0.2;
+                    y = sk::sin01 (d.ph) * d.env * d.att * d.amp;
+                    if (d.left > 0) { --d.left; y += rngR.bip() * d.amp * 0.15; }
+                    d.env *= d.dec;
+                    if (d.env < 1.0e-3) { d.on = false; continue; }
                 }
                 else
                 {
@@ -347,8 +391,10 @@ namespace wth
         struct Drop
         {
             bool on = false, grain = false, inside = false;
-            int wait = 0, left = 0;
+            int wait = 0, left = 0, kind = 0;
             sk::Resonator res;
+            sk::Lp1 lp, hp;
+            double env = 0, env2 = 0, dec = 0, dec2 = 0, ph = 0, f = 1000, fEnd = 1000, glide = 0, att = 0;
             double amp = 0, tick = 0, gL = 1, gR = 1, t = 0, len = 0, at = 0, rate = 0;
             sk::Pan pz;
         };
@@ -416,7 +462,8 @@ namespace wth
             for (auto& m : shownDrops) if (m.age < 99.0) m.age += dt;
             if (rain > 0.001)
             {
-                const double rate = rain * rain * 2200.0 + rain * 100.0;
+                static constexpr double rateK[5] = { 1.0, 1.4, 0.7, 0.45, 2.4 };
+                const double rate = (rain * rain * 2200.0 + rain * 100.0) * rateK[rainType];
                 const double expect = rate * dt;
                 int n = (int) expect + (rng.uni() < expect - std::floor (expect) ? 1 : 0);
                 for (int k = 0; k < n; ++k) spawnDrop (false);
@@ -457,9 +504,48 @@ namespace wth
                 d->amp = g * (0.3 + 0.7 * rng.uni()) * (0.5 + 0.5 * sz) * 2.0 / std::max (0.05, inEnv.v * 4.0);
                 d->amp = std::min (d->amp, 4.0);
             }
+            else if (! special && rainType > 0)
+            {
+                d->grain = false;
+                d->kind = rainType == 4 ? 1 : rainType;
+                const double u = rng.uni(), big = u * u * u;
+                if (d->kind == 1)
+                {
+                    // soft tick (Drizzle: smaller, brighter, fainter)
+                    const bool fine = rainType == 4;
+                    const double fc = fine ? 5000.0 + 6000.0 * rng.uni() : (1800.0 + 4500.0 * rng.uni()) * (1.3 - 0.6 * sz);
+                    d->lp.c = sk::lpCoef (fc, sr); d->lp.s = 0.0;
+                    d->hp.c = sk::lpCoef (fine ? 2500.0 : 500.0, sr); d->hp.s = 0.0;
+                    d->env = 1.0;
+                    d->dec = sk::timeCoef ((fine ? 0.0006 : 0.0012) + (fine ? 0.001 : 0.003) * rng.uni() * (0.5 + sz), sr);
+                    d->amp = (0.12 + 0.88 * big) * g * (0.4 + 0.6 * sz) * (fine ? 1.6 : 1.9);
+                }
+                else if (d->kind == 2)
+                {
+                    // heavy drop
+                    d->lp.c = sk::lpCoef (250.0 + 450.0 * rng.uni(), sr); d->lp.s = 0.0;
+                    d->hp.c = sk::lpCoef (1800.0 + 2000.0 * rng.uni(), sr); d->hp.s = 0.0;
+                    d->env = d->env2 = 1.0;
+                    d->dec = sk::timeCoef (0.012 + 0.025 * rng.uni() * (0.5 + sz), sr);
+                    d->dec2 = sk::timeCoef (0.008 + 0.03 * rng.uni(), sr);
+                    d->amp = (0.2 + 0.8 * big) * g * (0.5 + 0.7 * sz) * 0.55;
+                }
+                else
+                {
+                    // bubble on water (Minnaert): bigger drops ring lower
+                    d->f = 650.0 * std::pow (6.0, rng.uni()) * (1.35 - 0.6 * sz);
+                    d->fEnd = d->f * (1.1 + 0.3 * rng.uni());
+                    d->glide = 1.0 - std::exp (-1.0 / (0.005 * sr));
+                    d->ph = 0.0; d->att = 0.0; d->env = 1.0;
+                    d->dec = sk::timeCoef (0.006 + 0.018 * rng.uni(), sr);
+                    d->left = (int) (sr * 0.0005);
+                    d->amp = (0.15 + 0.85 * big) * g * (0.4 + 0.6 * sz) * 0.5;
+                }
+            }
             else
             {
                 d->grain = false;
+                d->kind = 0;
                 double f, dec, amp;
                 if (special && shelterIdx == 2) { f = 180.0 + 220.0 * rng.uni(); dec = 0.02 + 0.025 * rng.uni(); amp = 0.3; d->inside = true; }      // canvas
                 else if (special && shelterIdx == 5) { f = rng.chance (0.3) ? 3000.0 + 3000.0 * rng.uni() : 500.0 + 600.0 * rng.uni(); dec = 0.01; amp = 0.5; d->inside = true; } // roof / window
@@ -481,7 +567,7 @@ namespace wth
             Drop* d = nullptr;
             for (auto& q : drops) if (! q.on) { d = &q; break; }
             if (d == nullptr) return;
-            d->on = true; d->grain = false; d->inside = true; d->wait = 0;
+            d->on = true; d->grain = false; d->inside = true; d->wait = 0; d->kind = 0;
             d->res.set (sr, 900.0 + 1500.0 * rng.uni(), 0.04 + 0.04 * rng.uni(), 1.0);
             d->left = (int) (sr * 0.0008);
             d->amp = 0.5;
@@ -540,6 +626,8 @@ namespace wth
         sk::Pink pinkL, pinkR, pinkL2, pinkR2;
         sk::Brown brownL, brownR;
         sk::Biquad bodyBpL, bodyBpR, howl1, howl2;
+        sk::Lp1 roarL, roarR, airL, airR;
+        int rainType = 0;
         sk::Lp1 bodyLpL, bodyLpR, washHp, washHp2, washLp, washLp2, rustleHp, flapLp, grainHp, revHp;
         sk::Lp1 outLpA, outLpB, outLpA2, outLpB2;
         sk::Occluder occL, occR;

@@ -18,6 +18,7 @@ public:
     void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
+    void resized() override;
 
 private:
     static constexpr int MAXE = sgc::Dsp::MAXE;
@@ -33,6 +34,7 @@ private:
     std::array<juce::Point<float>, MAXE> shown {}, prev {};
     std::array<int, MAXE> lastType {};
     std::array<float, MAXE> flare {};
+    sk::ui::TextButton clearButton { "CLEAR" };
 };
 
 //==============================================================================
