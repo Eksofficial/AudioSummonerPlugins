@@ -8,6 +8,7 @@ on:
   push:
     paths:
       - 'Upmix71/**'
+      - 'Common/**'
       - 'CMakeLists.txt'
       - '.github/workflows/build-plugin.yml'
       - '.github/workflows/build-upmix71.yml'

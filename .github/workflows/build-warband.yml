@@ -8,6 +8,7 @@ on:
   push:
     paths:
       - 'Warband/**'
+      - 'Common/**'
       - 'CMakeLists.txt'
       - '.github/workflows/build-plugin.yml'
       - '.github/workflows/build-warband.yml'

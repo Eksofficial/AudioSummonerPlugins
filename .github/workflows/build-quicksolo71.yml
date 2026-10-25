@@ -8,6 +8,7 @@ on:
   push:
     paths:
       - 'QuickSolo71/**'
+      - 'Common/**'
       - 'CMakeLists.txt'
       - '.github/workflows/build-plugin.yml'
       - '.github/workflows/build-quicksolo71.yml'
