@@ -84,3 +84,23 @@ namespace wb
 
     inline constexpr int kNumPresets = (int) (sizeof (kPresets) / sizeof (kPresets[0]));
 }
+
+// Extra Warband controls outside the preset table (they are not part of presets):
+// how you listen and render. Indices follow the main table.
+namespace wb
+{
+    enum ExtraParamIndex { pHeadphones = kNumParams, pLfe, pLock, pWrap, kNumAllParams };
+
+    inline const ParamInfo kExtraParams[kNumAllParams - kNumParams] =
+    {
+        { "headphones", "Headphones (Binaural)", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
+        { "lfe", "LFE Send", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%", 0 },
+        { "lock", "Lock Randomness", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
+        { "wrap", "Surround Wrap", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%", 0 },
+    };
+
+    inline const ParamInfo& paramInfo (int index)
+    {
+        return index < kNumParams ? kParams[index] : kExtraParams[index - kNumParams];
+    }
+}

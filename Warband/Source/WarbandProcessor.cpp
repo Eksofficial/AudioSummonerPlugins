@@ -12,15 +12,17 @@ namespace
         if (id == "decay")    return 1.6f;
         return 0.0f;
     }
+
+    constexpr const char* presetExt = ".aspreset";
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout WarbandAudioProcessor::createParameterLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
-    for (int i = 0; i < wb::kNumParams; ++i)
+    for (int i = 0; i < wb::kNumAllParams; ++i)
     {
-        const auto& p = wb::kParams[i];
+        const auto& p = wb::paramInfo (i);
 
         if (p.kind == 1)
         {
@@ -55,21 +57,25 @@ WarbandAudioProcessor::WarbandAudioProcessor()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "Warband", createParameterLayout())
 {
-    for (int i = 0; i < wb::kNumParams; ++i)
-        raw[(size_t) i] = apvts.getRawParameterValue (wb::kParams[i].id);
+    for (int i = 0; i < wb::kNumAllParams; ++i)
+        raw[(size_t) i] = apvts.getRawParameterValue (wb::paramInfo (i).id);
 
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("bypass"));
 
     for (auto& e : inEnv)  e.store (0.0f);
     for (auto& e : outEnv) e.store (0.0f);
+    refreshUserPresets();
 }
 
 bool WarbandAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto& out = layouts.getMainOutputChannelSet();
     const auto& in  = layouts.getMainInputChannelSet();
-    return out == juce::AudioChannelSet::stereo()
-        && (in == juce::AudioChannelSet::stereo() || in == juce::AudioChannelSet::mono());
+    const bool outOk = out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::create5point1()
+                    || out == juce::AudioChannelSet::create7point1();
+    const bool inOk = in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo()
+                   || in == juce::AudioChannelSet::create5point1() || in == juce::AudioChannelSet::create7point1();
+    return outOk && inOk;
 }
 
 const juce::String WarbandAudioProcessor::getProgramName (int index)
@@ -81,11 +87,18 @@ void WarbandAudioProcessor::prepareToPlay (double sampleRate, int)
 {
     dsp.prepare (sampleRate);
     dsp.regenerate (currentSeed);
+
+    pristine = std::make_unique<wb::WarbandDsp>();
+    pristine->prepare (sampleRate);
+    pristine->regenerate (currentSeed);
+    wasPlaying = false;
+
     latency = dsp.getLatencySamples();
     setLatencySamples (latency);
 
-    dryDelay.assign ((size_t) (2 * (latency + 1)), 0.0f);
+    dryDelay.assign ((size_t) (sk::MaxOut * (latency + 1)), 0.0f);
     dryPos = 0;
+    updateLayout();
 
     wetSmooth.reset (sampleRate, 0.02);
     wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
@@ -94,9 +107,51 @@ void WarbandAudioProcessor::prepareToPlay (double sampleRate, int)
     hopPos = 0;
 }
 
+// Maps the host's channel layout onto the engine's channel order and decides
+// how a surround input is folded down for the engine.
+void WarbandAudioProcessor::updateLayout()
+{
+    const auto outSet = getChannelLayoutOfBus (false, 0);
+    const auto inSet  = getChannelLayoutOfBus (true, 0);
+    layoutOutCh = outSet.size();
+    layoutInCh  = getTotalNumInputChannels();
+    for (auto& k : outInternal) k = -1;
+    using CS = juce::AudioChannelSet;
+    const CS::ChannelType types[sk::MaxOut] = { CS::left, CS::right, CS::centre, CS::LFE,
+                                               outSet.size() >= 8 ? CS::leftSurroundSide : CS::leftSurround,
+                                               outSet.size() >= 8 ? CS::rightSurroundSide : CS::rightSurround,
+                                               CS::leftSurroundRear, CS::rightSurroundRear };
+    if (outSet.size() <= 2) { outInternal[0] = 0; outInternal[1] = 1; }
+    else
+        for (int k = 0; k < sk::MaxOut; ++k)
+            if (const int idx = outSet.getChannelIndexForType (types[k]); idx >= 0 && idx < sk::MaxOut) outInternal[idx] = k;
+
+    for (int c = 0; c < sk::MaxOut; ++c) inFoldL[c] = inFoldR[c] = 0.0;
+    if (inSet.size() <= 2) { inFoldL[0] = 1.0; inFoldR[1] = 1.0; }
+    else
+    {
+        auto fold = [&] (CS::ChannelType t, double l, double r)
+        {
+            if (const int idx = inSet.getChannelIndexForType (t); idx >= 0 && idx < sk::MaxOut) { inFoldL[idx] = l; inFoldR[idx] = r; }
+        };
+        fold (CS::left, 0.7, 0.0); fold (CS::right, 0.0, 0.7); fold (CS::centre, 0.5, 0.5);
+        fold (CS::leftSurround, 0.5, 0.0); fold (CS::rightSurround, 0.0, 0.5);
+        fold (CS::leftSurroundSide, 0.5, 0.0); fold (CS::rightSurroundSide, 0.0, 0.5);
+        fold (CS::leftSurroundRear, 0.4, 0.0); fold (CS::rightSurroundRear, 0.0, 0.4);
+    }
+}
+
 void WarbandAudioProcessor::reroll()
 {
     pendingSeed.store ((unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u);
+}
+
+// Back to the clean copy (no allocation: every buffer has the same size).
+void WarbandAudioProcessor::restartEngine()
+{
+    if (pristine == nullptr) return;
+    dsp = *pristine;
+    dsp.regenerate (currentSeed);
 }
 
 void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -114,6 +169,24 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         dsp.regenerate (s);
     }
 
+    // Lock Randomness: each time playback starts, start from exactly the same state.
+    const bool locked = raw[(size_t) wb::pLock]->load() > 0.5f;
+    bool playing = false;
+    if (auto* ph = getPlayHead())
+        if (const auto pos = ph->getPosition())
+            playing = pos->getIsPlaying();
+    if (locked && playing && ! wasPlaying) restartEngine();
+    wasPlaying = playing;
+
+    if (getTotalNumOutputChannels() != layoutOutCh || inCh != layoutInCh) updateLayout();
+    const int outCh = juce::jmin (layoutOutCh, buffer.getNumChannels(), sk::MaxOut);
+    sk::OutMode mode = sk::OutMode::stereo;
+    if (outCh >= 8) mode = sk::OutMode::surround71;
+    else if (outCh >= 6) mode = sk::OutMode::surround51;
+    else if (raw[(size_t) wb::pHeadphones]->load() > 0.5f) mode = sk::OutMode::binaural;
+    outputMode.store ((int) mode);
+    dsp.setOutput (mode, raw[(size_t) wb::pLfe]->load() / 100.0, raw[(size_t) wb::pWrap]->load() / 100.0);
+
     float v[wb::kNumParams];
     for (int i = 0; i < wb::kNumParams; ++i)
         v[i] = raw[(size_t) i]->load();
@@ -121,32 +194,41 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
 
     wetSmooth.setTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
 
-    float* l = buffer.getWritePointer (0);
-    float* r = buffer.getWritePointer (1);
+    float* ch[sk::MaxOut] = {};
+    for (int c = 0; c < juce::jmin (buffer.getNumChannels(), sk::MaxOut); ++c) ch[c] = buffer.getWritePointer (c);
     const int dn = latency + 1;
+    const int inUse = juce::jmin (inCh, sk::MaxOut);
 
     for (int i = 0; i < n; ++i)
     {
-        const float inL = l[i];
-        const float inR = inCh > 1 ? r[i] : inL;
+        float in[sk::MaxOut] = {};
+        for (int c = 0; c < inUse; ++c) in[c] = ch[c][i];
+        if (inUse == 1) in[1] = in[0];
 
-        double ol = inL, orr = inR;
-        dsp.process (ol, orr);
+        double inL = 0.0, inR = 0.0;
+        for (int c = 0; c < juce::jmax (2, inUse); ++c) { inL += in[c] * inFoldL[c]; inR += in[c] * inFoldR[c]; }
 
-        // bypass crossfade against the dry signal delayed to match
-        dryDelay[(size_t) (2 * dryPos)]     = inL;
-        dryDelay[(size_t) (2 * dryPos + 1)] = inR;
-        const int rd = (dryPos + 1) % dn;
-        const float dL = dryDelay[(size_t) (2 * rd)];
-        const float dR = dryDelay[(size_t) (2 * rd + 1)];
+        double out[sk::MaxOut];
+        dsp.process (inL, inR, out);
+
+        // bypass crossfade against the input on the same channel, delayed to match
+        const float w = wetSmooth.getNextValue();
+        float pkIn = 0.0f, pkOut = 0.0f;
+        for (int c = 0; c < outCh; ++c)
+        {
+            const float d = c < juce::jmax (2, inUse) ? in[c] : 0.0f;
+            dryDelay[(size_t) (sk::MaxOut * dryPos + c)] = d;
+            const float dd = dryDelay[(size_t) (sk::MaxOut * ((dryPos + 1) % dn) + c)];
+            const int k = outInternal[c];
+            const float wet = k >= 0 ? (float) out[k] : 0.0f;
+            ch[c][i] = dd + (wet - dd) * w;
+            pkIn = juce::jmax (pkIn, std::abs (d));
+            pkOut = juce::jmax (pkOut, std::abs (ch[c][i]));
+        }
         if (++dryPos >= dn) dryPos = 0;
 
-        const float w = wetSmooth.getNextValue();
-        l[i] = dL + ((float) ol - dL) * w;
-        r[i] = dR + ((float) orr - dR) * w;
-
-        hopIn  = juce::jmax (hopIn, std::abs (inL), std::abs (inR));
-        hopOut = juce::jmax (hopOut, std::abs (l[i]), std::abs (r[i]));
+        hopIn  = juce::jmax (hopIn, pkIn);
+        hopOut = juce::jmax (hopOut, pkOut);
         if (++hopPos >= hop)
         {
             const int f = envCount.load (std::memory_order_relaxed);
@@ -176,12 +258,21 @@ bool WarbandAudioProcessor::copyVoices (std::array<VoiceView, wb::WarbandDsp::NV
     return true;
 }
 
+//==============================================================================
+juce::String WarbandAudioProcessor::presetName (int index) const
+{
+    if (juce::isPositiveAndBelow (index, wb::kNumPresets)) return wb::kPresets[index].name;
+    if (isUserPreset (index)) return userNames[index - wb::kNumPresets];
+    return {};
+}
+
 void WarbandAudioProcessor::applyPreset (int index)
 {
-    if (! juce::isPositiveAndBelow (index, wb::kNumPresets))
+    if (! juce::isPositiveAndBelow (index, numPresets()))
         return;
 
-    const auto& preset = wb::kPresets[index];
+    const bool user = isUserPreset (index);
+    const float* values = user ? userValues[(size_t) (index - wb::kNumPresets)].data() : wb::kPresets[index].v;
 
     for (int i = 0; i < wb::kNumParams; ++i)
     {
@@ -189,30 +280,125 @@ void WarbandAudioProcessor::applyPreset (int index)
             continue;
 
         if (auto* p = apvts.getParameter (wb::kParams[i].id))
-            p->setValueNotifyingHost (p->convertTo0to1 (preset.v[i]));
+            p->setValueNotifyingHost (p->convertTo0to1 (values[i]));
     }
 
+    if (user)
+    {
+        // a user preset brings back its own voice personalities too
+        if (const auto sd = userSeeds[(size_t) (index - wb::kNumPresets)]; sd != 0u) pendingSeed.store (sd);
+        currentUserName = userNames[index - wb::kNumPresets];
+    }
+    else currentUserName.clear();
+
     currentPreset.store (index);
-    apvts.state.setProperty ("preset", index, nullptr);
+    apvts.state.setProperty ("preset", user ? -1 : index, nullptr);
+    apvts.state.setProperty ("userPreset", currentUserName, nullptr);
 }
 
 bool WarbandAudioProcessor::presetIsEdited() const
 {
     const int idx = currentPreset.load();
-    if (! juce::isPositiveAndBelow (idx, wb::kNumPresets))
+    if (! juce::isPositiveAndBelow (idx, numPresets()))
         return true;
 
+    const float* values = isUserPreset (idx) ? userValues[(size_t) (idx - wb::kNumPresets)].data() : wb::kPresets[idx].v;
     for (int i = 0; i < wb::kNumParams; ++i)
     {
         if (i == wb::pCeiling)
             continue;
         const float span = wb::kParams[i].hi - wb::kParams[i].lo;
-        if (std::abs (raw[(size_t) i]->load() - wb::kPresets[idx].v[i]) > span * 0.002f)
+        if (std::abs (raw[(size_t) i]->load() - values[i]) > span * 0.002f)
             return true;
     }
     return false;
 }
 
+juce::File WarbandAudioProcessor::userPresetFolder() const
+{
+    auto base = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
+   #if JUCE_MAC
+    base = base.getChildFile ("Application Support");
+   #endif
+    return base.getChildFile ("Audio Summoner").getChildFile ("Presets").getChildFile ("Warband");
+}
+
+void WarbandAudioProcessor::refreshUserPresets()
+{
+    juce::StringArray names;
+    std::vector<std::vector<float>> values;
+    std::vector<unsigned int> seeds;
+    auto files = userPresetFolder().findChildFiles (juce::File::findFiles, false, juce::String ("*") + presetExt);
+    std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
+               { return a.getFileNameWithoutExtension().compareIgnoreCase (b.getFileNameWithoutExtension()) < 0; });
+    for (auto& f : files)
+    {
+        auto xml = juce::XmlDocument::parse (f);
+        if (xml == nullptr || ! xml->hasTagName ("AudioSummonerPreset") || xml->getStringAttribute ("plugin") != "Warband")
+            continue;
+        std::vector<float> v ((size_t) wb::kNumParams);
+        for (int i = 0; i < wb::kNumParams; ++i) v[(size_t) i] = wb::kParams[i].def;
+        for (auto* e : xml->getChildWithTagNameIterator ("Param"))
+            for (int i = 0; i < wb::kNumParams; ++i)
+                if (e->getStringAttribute ("id") == wb::kParams[i].id)
+                    v[(size_t) i] = juce::jlimit (wb::kParams[i].lo, wb::kParams[i].hi, (float) e->getDoubleAttribute ("value"));
+        names.add (xml->getStringAttribute ("name", f.getFileNameWithoutExtension()));
+        values.push_back (std::move (v));
+        seeds.push_back ((unsigned int) xml->getStringAttribute ("seed", "0").getLargeIntValue());
+    }
+    userNames = names;
+    userValues = std::move (values);
+    userSeeds = std::move (seeds);
+
+    if (currentUserName.isNotEmpty())
+    {
+        const int u = userNames.indexOf (currentUserName);
+        currentPreset.store (u >= 0 ? wb::kNumPresets + u : -1);
+    }
+}
+
+bool WarbandAudioProcessor::saveUserPreset (const juce::String& name)
+{
+    const auto clean = name.trim();
+    const auto fileName = juce::File::createLegalFileName (clean);
+    if (clean.isEmpty() || fileName.isEmpty()) return false;
+    auto folder = userPresetFolder();
+    if (! folder.createDirectory()) return false;
+
+    juce::XmlElement xml ("AudioSummonerPreset");
+    xml.setAttribute ("plugin", "Warband");
+    xml.setAttribute ("name", clean);
+    xml.setAttribute ("version", 1);
+    xml.setAttribute ("seed", juce::String ((juce::int64) currentSeed));
+    for (int i = 0; i < wb::kNumParams; ++i)
+    {
+        auto* e = xml.createNewChildElement ("Param");
+        e->setAttribute ("id", wb::kParams[i].id);
+        e->setAttribute ("value", (double) raw[(size_t) i]->load());
+    }
+    if (! xml.writeTo (folder.getChildFile (fileName + presetExt))) return false;
+
+    currentUserName = clean;
+    refreshUserPresets();
+    apvts.state.setProperty ("preset", -1, nullptr);
+    apvts.state.setProperty ("userPreset", currentUserName, nullptr);
+    return true;
+}
+
+bool WarbandAudioProcessor::deleteUserPreset (int index)
+{
+    if (! isUserPreset (index)) return false;
+    const auto name = userNames[index - wb::kNumPresets];
+    bool ok = false;
+    for (auto& f : userPresetFolder().findChildFiles (juce::File::findFiles, false, juce::String ("*") + presetExt))
+        if (auto xml = juce::XmlDocument::parse (f); xml != nullptr && xml->getStringAttribute ("name", f.getFileNameWithoutExtension()) == name)
+            ok = f.deleteFile() || ok;
+    if (name == currentUserName) { currentUserName.clear(); currentPreset.store (-1); apvts.state.setProperty ("userPreset", "", nullptr); }
+    refreshUserPresets();
+    return ok;
+}
+
+//==============================================================================
 juce::AudioProcessorEditor* WarbandAudioProcessor::createEditor()
 {
     return new WarbandAudioProcessorEditor (*this);
@@ -220,7 +406,8 @@ juce::AudioProcessorEditor* WarbandAudioProcessor::createEditor()
 
 void WarbandAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    apvts.state.setProperty ("preset", currentPreset.load(), nullptr);
+    apvts.state.setProperty ("preset", isUserPreset (currentPreset.load()) ? -1 : currentPreset.load(), nullptr);
+    apvts.state.setProperty ("userPreset", currentUserName, nullptr);
     apvts.state.setProperty ("seed", (int) currentSeed, nullptr);
     auto state = apvts.copyState();
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
@@ -235,6 +422,8 @@ void WarbandAudioProcessor::setStateInformation (const void* data, int sizeInByt
     {
         apvts.replaceState (juce::ValueTree::fromXml (*xml));
         currentPreset.store ((int) apvts.state.getProperty ("preset", 0));
+        currentUserName = apvts.state.getProperty ("userPreset", "").toString();
+        if (currentUserName.isNotEmpty()) refreshUserPresets();
         const int s = (int) apvts.state.getProperty ("seed", 0);
         if (s != 0)
         {

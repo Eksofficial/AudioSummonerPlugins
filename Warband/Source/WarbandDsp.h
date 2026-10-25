@@ -9,8 +9,14 @@
 // Voice Size tilt, Swarm, Smear, forest absorption, Murmur (a low babble bed),
 // an outdoor space (tree scatter + a feedback-delay-network tail), a ping-pong
 // hillside echo, and a look-ahead limiter at the ceiling.
+//
+// Output: the stereo path below is the original Warband, untouched. For 5.1,
+// 7.1 and binaural a second path (processSpatial) runs the same chain on a
+// bus of virtual channels, with each voice placed at its own angle; Surround
+// Wrap sets how far the army reaches round the listener.
 
 #include "WarbandParams.h"
+#include "SummonerKit/SkSpatial.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -116,6 +122,13 @@ namespace wb
             eaLen[0] = clampLen (0.0191 * sr, DB * 2);
             eaLen[1] = clampLen (0.0277 * sr, DB * 2);
 
+            spatial.prepare (sr);
+            limiterN.prepare (sr);
+            for (int c = 0; c < sk::MaxV; ++c)
+                for (int k = 0; k < 4; ++k)
+                    dfV[(size_t) c][(size_t) k].init (dfLen[k + ((c & 1) ? 4 : 0)]);
+            placeSpatial();
+
             limDelay = std::max (1, (int) std::round (0.0015 * sr));
             limBuf.assign ((size_t) (2 * (limDelay + 1)), 0.0);
             limReq.assign ((size_t) (limDelay + 1), 1.0);
@@ -144,6 +157,10 @@ namespace wb
             fLpL = fLpR = fLp2L = fLp2R = 0.0;
             for (auto* b : { &occPkL, &occPkR, &occShL, &occShR, &occGrL, &occGrR }) b->reset();
             ctlCnt = 0; loopN = 0;
+            limiterN.reset();
+            for (auto& ch : dfV) for (auto& a : ch) a.clear();
+            for (int c = 0; c < sk::MaxV; ++c) { tlV[c] = fLpV[c] = fLp2V[c] = revLpV[c] = 0.0; }
+            for (auto* arr : { &occPkV, &occShV, &occGrV }) for (auto& b : *arr) b.reset();
 
             for (auto& v : voices)
             {
@@ -208,6 +225,20 @@ namespace wb
         }
 
         unsigned int getSeed() const { return seed; }
+
+        // Output format, LFE send and Surround Wrap (0..1: front line .. all around you).
+        void setOutput (sk::OutMode m, double lfe, double wrapAmount)
+        {
+            spatial.setLfe (lfe);
+            if (m != spatial.mode() || std::abs (wrapAmount - wrap) > 1.0e-6)
+            {
+                spatial.setMode (m);
+                wrap = wrapAmount;
+                placeSpatial();
+                dirty = true;
+            }
+        }
+        sk::OutMode outputMode() const { return spatial.mode(); }
 
         // v[] = plain parameter values in ParamIndex order. Call once per block.
         void setParams (const float* v)
@@ -294,6 +325,10 @@ namespace wb
             peaking (occPkL, 2600.0, 0.8, -8.0 * occ);   peaking (occPkR, 2600.0, 0.8, -8.0 * occ);
             highShelf (occShL, 3500.0, -10.0 * occ);     highShelf (occShR, 3500.0, -10.0 * occ);
             peaking (occGrL, 450.0, 1.0, -3.5 * occ);    peaking (occGrR, 450.0, 1.0, -3.5 * occ);
+            for (int c = 0; c < sk::MaxV; ++c)
+            {
+                copyCoeffs (occPkV[(size_t) c], occPkL); copyCoeffs (occShV[(size_t) c], occShL); copyCoeffs (occGrV[(size_t) c], occGrL);
+            }
 
             // Forest: trees absorb the top end and scatter more
             forestLpC = std::exp (-2.0 * pi * (16500.0 - 12500.0 * std::pow (forestK, 0.8)) / sr);
@@ -320,10 +355,17 @@ namespace wb
             rebuildVoices();
         }
 
-        // Processes one stereo sample in place.
-        inline void process (double& ioL, double& ioR)
+        // One sample: out has 8 channels (L R C LFE Ls Rs Lsr Rsr).
+        inline void process (double inL, double inR, double* out)
         {
-            const double inL = ioL, inR = ioR;
+            if (! spatial.stereo()) { processSpatial (inL, inR, out); return; }
+            for (int c = 2; c < sk::MaxOut; ++c) out[c] = 0.0;
+            processStereo (inL, inR, out[0], out[1]);
+        }
+
+        // The original stereo Warband.
+        inline void processStereo (double inL, double inR, double& ioL, double& ioR)
+        {
             inBuf[(size_t) wp] = 0.5 * (inL + inR);
 
             double busL = 0.0, busR = 0.0, sumG = 0.0;
@@ -542,6 +584,201 @@ namespace wb
             if (++wp >= BUF) wp = 0;
         }
 
+        // The same chain as processStereo, on a bus of virtual channels.
+        inline void processSpatial (double inL, double inR, double* out)
+        {
+            inBuf[(size_t) wp] = 0.5 * (inL + inR);
+            spatial.begin (bus);
+            const int nv = bus.n;
+            double sumG = 0.0;
+
+            if (++ctlCnt >= 16) { ctlCnt = 0; controlUpdate(); }
+
+            // ===== Voices =====
+            const int nLoop = std::max (std::max (loopN, nActive),
+                                        std::max (nGiant > 0 ? GB + nGiant : 0, nUp > 0 ? UB + nUp : 0));
+            for (int vi = 0; vi < nLoop; ++vi)
+            {
+                auto& v = voices[(size_t) vi];
+                const double tgt = (vi < GB) ? (vi < nActive ? 1.0 : 0.0)
+                                 : ((vi < UB) ? (vi - GB < nGiant ? 1.0 : 0.0) : (vi - UB < nUp ? 1.0 : 0.0));
+                v.gain += (tgt - v.gain) * 0.002;
+                const double vgn = v.gain;
+                if (vi < GB) sumG += vgn;
+                if (vgn <= 0.0005) continue;
+
+                double phi = v.phi + v.phiInc;
+                if (phi >= 1.0) phi -= 1.0;
+                if (phi < 0.0) phi += 1.0;
+                v.phi = phi;
+
+                const double vw = v.win;
+                const double s1 = readIn (v.delay + phi * vw);
+                double ph2 = phi + ((vi >= GB) ? 0.33333333 : 0.5);
+                if (ph2 >= 1.0) ph2 -= 1.0;
+                const double s2 = readIn (v.delay + ph2 * vw);
+                const double g1 = hann01 (phi);
+                double sv;
+                if (vi >= GB)
+                {
+                    double ph3 = phi + 0.66666667;
+                    if (ph3 >= 1.0) ph3 -= 1.0;
+                    const double s3 = readIn (v.delay + ph3 * vw);
+                    sv = (s1 * g1 + s2 * hann01 (ph2) + s3 * hann01 (ph3)) * 0.66666667;
+                }
+                else sv = s1 * g1 + s2 * (1.0 - g1);
+
+                v.hpS = v.hpC * v.hpS + (1.0 - v.hpC) * sv;
+                sv -= v.hpS;
+                const double yq = v.b0 * sv + v.z1;
+                v.z1 = v.b1 * sv - v.a1 * yq + v.z2;
+                v.z2 = v.b2 * sv - v.a2 * yq;
+                const double lpc = v.lpC;
+                v.lp1 = lpc * v.lp1 + (1.0 - lpc) * yq;
+                v.lp2 = lpc * v.lp2 + (1.0 - lpc) * v.lp1;
+                sv = sat (v.lp2 * v.drv) * v.drvC * vgn;
+                bus.add (sv * v.outG, v.panCur);
+            }
+            bus.scale (armyLin / std::pow (std::max (sumG, 1.0), 0.3));
+
+            // ===== Distance: occlusion =====
+            for (int c = 0; c < nv; ++c)
+                bus.v[c] = occGrV[(size_t) c].process (occShV[(size_t) c].process (occPkV[(size_t) c].process (bus.v[c])));
+
+            // ===== Crowd Squash (with makeup) =====
+            double lvb = 0.0;
+            for (int c = 0; c < nv; ++c) lvb = std::max (lvb, std::abs (bus.v[c]));
+            agcEnv = (lvb > agcEnv) ? (agA * agcEnv + (1.0 - agA) * lvb) : (agR * agcEnv + (1.0 - agR) * lvb);
+            agcRef = agS * agcRef + (1.0 - agS) * lvb;
+            double gC = std::pow (std::max (agcEnv, 0.00001) / std::max (agcRef, 0.00001), -crowdEff * 0.8);
+            bus.scale (std::max (std::min (gC, 2.5), 0.3) * makeupLin);
+
+            // ===== Voice Size tilt =====
+            for (int c = 0; c < nv; ++c)
+            {
+                tlV[c] = tiltC * tlV[c] + (1.0 - tiltC) * bus.v[c];
+                bus.v[c] = tlV[c] * tiltLo + (bus.v[c] - tlV[c]) * tiltHi;
+            }
+
+            // ===== Swarm =====
+            swBuf[(size_t) sbp] = 0.5 * bus.sum();
+            if (swarmEff > 0.001)
+            {
+                swD += (swDt - swD) * 0.002;
+                const double sg = swarmEff * 1.5 / std::sqrt ((double) NS);
+                for (int k = 0; k < NS; ++k)
+                {
+                    double p1 = swPh1[k] + swInc1[k]; if (p1 >= 1.0) p1 -= 1.0; swPh1[k] = p1;
+                    double p2 = swPh2[k] + swInc2[k]; if (p2 >= 1.0) p2 -= 1.0; swPh2[k] = p2;
+                    const double m = 0.5 + 0.35 * sin01 (p1) + 0.15 * sin01 (p2);
+                    bus.add (readRing (swBuf, SB, sbp, swBase[k] + swD * swDepK[k] * m) * sg, swPan[k]);
+                }
+            }
+            if (++sbp >= SB) sbp = 0;
+
+            // ===== Smear =====
+            if (smearEff > 0.001)
+                for (int c = 0; c < nv; ++c)
+                {
+                    double d = bus.v[c];
+                    for (int k = 0; k < 4; ++k) d = dfV[(size_t) c][(size_t) k].process (d, 0.6);
+                    bus.v[c] = bus.v[c] * (1.0 - smearEff) + d * smearEff;
+                }
+
+            // ===== Forest absorption =====
+            for (int c = 0; c < nv; ++c)
+            {
+                fLpV[c] = forestLpC * fLpV[c] + (1.0 - forestLpC) * bus.v[c];
+                fLp2V[c] = forestLpC * fLp2V[c] + (1.0 - forestLpC) * fLpV[c];
+                bus.v[c] = bus.v[c] + (fLp2V[c] - bus.v[c]) * forestK;
+            }
+
+            // ===== Murmur =====
+            muBuf[(size_t) mbp] = 0.5 * bus.sum();
+            if (muEff > 0.001)
+            {
+                double mL = 0.0, mR = 0.0;
+                const double span = muSpanS * sr;
+                for (int k = 0; k < NM; ++k)
+                {
+                    double ph = muPh[k] + muInc[k];
+                    if (ph >= 1.0) ph -= 1.0;
+                    muPh[k] = ph;
+                    const double d = 0.25 * sr + span * (0.5 * muOff[k] + 0.5 * (0.5 + 0.5 * sin01 (ph)));
+                    const double s = readRing (muBuf, MB, mbp, std::min (d, (double) MB - 4.0));
+                    mL += s * muGL[k];
+                    mR += s * muGR[k];
+                }
+                const double mono = 0.5 * (mL + mR);
+                muLp1 = muLpC * muLp1 + (1.0 - muLpC) * mono;
+                muLp2 = muLpC * muLp2 + (1.0 - muLpC) * muLp1;
+                muHp  = muHpC * muHp + (1.0 - muHpC) * muLp2;
+                const double band = muLp2 - muHp;
+                const double side = (mL - mR) * 0.5;
+                const double lvl = std::abs (band);
+                muEnv = (lvl > muEnv) ? (muEA * muEnv + (1.0 - muEA) * lvl) : (muER * muEnv + (1.0 - muER) * lvl);
+                const double gMu = std::max (std::min (0.45 * agcRef / std::max (muEnv, 0.00001), 3.0), 0.1);
+                const double sideLp = side * 0.25;
+                bus.add ((band + sideLp) * gMu * muEff * 0.7, bedL);
+                bus.add ((band - sideLp) * gMu * muEff * 0.7, bedR);
+            }
+            if (++mbp >= MB) mbp = 0;
+
+            // ===== Outdoor space =====
+            const double busMono = 0.5 * bus.sum();
+            const double rin = busMono * revSend;
+            rhpS = rhpC * rhpS + (1.0 - rhpC) * rin;
+            rlpS = rlpC * rlpS + (1.0 - rlpC) * (rin - rhpS);
+            erBuf[(size_t) erW] = rlpS;
+
+            spatial.begin (revBus);
+            for (int k = 0; k < 12; ++k)
+            {
+                int tp = erW - erDly[k];
+                if (tp < 0) tp += ERB;
+                revBus.add (erBuf[(size_t) tp] * erK, erPan[k]);
+            }
+            int pdp = erW - pdSamp;
+            if (pdp < 0) pdp += ERB;
+            double rtail = erBuf[(size_t) pdp];
+            if (++erW >= ERB) erW = 0;
+            for (int k = 0; k < 4; ++k)
+                rtail = allpass (diff[(size_t) k], diffPos[(size_t) k], diffLen[k], rtail, 0.6);
+            double revL, revR, lines[NF];
+            fdnProcess (rtail, revL, revR, lines);
+            spatial.reverb (revBus, lines, revL, revR);
+            for (int c = 0; c < nv; ++c)
+            {
+                revLpV[c] = revLpC * revLpV[c] + (1.0 - revLpC) * revBus.v[c];
+                revBus.v[c] = revLpV[c];
+            }
+
+            // ===== Echo: from the hillsides either side of the line =====
+            ephase += 0.31 / sr;
+            if (ephase >= 1.0) ephase -= 1.0;
+            const double em = sin01 (ephase) * emDepth;
+            const double yEL = readRing (echoL, EB, ewp, echoSamp + em);
+            const double yER = readRing (echoR, EB, ewp, echoSamp - em);
+            echoLpL = echoLpC * echoLpL + (1.0 - echoLpC) * yEL;
+            echoLpR = echoLpC * echoLpR + (1.0 - echoLpC) * yER;
+            echoL[(size_t) ewp] = allpass (ea[0], eaPos[0], eaLen[0], busMono + echoLpR * efbS, echoDiffG);
+            echoR[(size_t) ewp] = allpass (ea[1], eaPos[1], eaLen[1], echoLpL * efbS, echoDiffG);
+            if (++ewp >= EB) ewp = 0;
+            bus.add ((echoLpL + 0.35 * echoLpR) * echoAmt, echoPanL);
+            bus.add ((echoLpR + 0.35 * echoLpL) * echoAmt, echoPanR);
+
+            // ===== Mix and limit =====
+            bus.mix (revBus);
+            bus.dryL = inL * dryAmt;
+            bus.dryR = inR * dryAmt;
+            spatial.render (bus, out);
+            for (int c = 0; c < spatial.outputs(); ++c) outLevel = std::max (outLevel, std::abs (out[c]));
+            limiterN.setCeiling (ceilingLin);
+            limiterN.process (out, spatial.outputs());
+
+            if (++wp >= BUF) wp = 0;
+        }
+
         double outLevel = 0.0;
 
         void fillView (std::array<VoiceView, NV>& dest) const
@@ -579,9 +816,29 @@ namespace wb
             double gain = 0, phi = 0, lfoPh = 0, amPh = 0, hpS = 0, z1 = 0, z2 = 0, lp1 = 0, lp2 = 0, duck = 0;
             double panEff = 0, totD = 0;
             int kind = 0;
+            double outG = 0;
+            sk::Pan panCur, panTgt;
         };
 
         static int nextPow2 (int n) { int p = 1; while (p < n) p <<= 1; return p; }
+        static void copyCoeffs (Biquad& d, const Biquad& s) { d.b0 = s.b0; d.b1 = s.b1; d.b2 = s.b2; d.a1 = s.a1; d.a2 = s.a2; }
+
+        // Pans for everything that isn't a voice, for the current output format.
+        void placeSpatial()
+        {
+            const double reach = (75.0 + 105.0 * wrap) * pi / 180.0;
+            for (int k = 0; k < NS; ++k)
+            {
+                const double pan = (2.0 * ((k * 0.6180339887) - std::floor (k * 0.6180339887)) - 1.0) * 0.95;
+                spatial.place (swPan[k], pan * reach, 0.0, swGL[k], swGR[k]);
+            }
+            for (int k = 0; k < 12; ++k)   // tree scatter: reflections from all round, behind too
+                spatial.place (erPan[k], ((k % 2) ? 1.0 : -1.0) * (0.5 + 0.9 * (double) (k % 6) / 5.0 + (k >= 6 ? 1.2 : 0.0)), 0.0, erGL[k], erGR[k]);
+            spatial.bed (bedL, -1, 1.0, 0.0);
+            spatial.bed (bedR, 1, 0.0, 1.0);
+            spatial.place (echoPanL, -0.9, 0.0, 1.0, 0.0);
+            spatial.place (echoPanR, 0.9, 0.0, 0.0, 1.0);
+        }
         static int clampLen (double len, int cap) { return std::max (16, std::min ((int) std::floor (len), cap - 1)); }
         static double frac (double x) { return x - std::floor (x); }
 
@@ -656,7 +913,7 @@ namespace wb
 
         // 8-line feedback delay network with a Householder mix: dense and smooth,
         // with slowly moving delay lengths so nothing rings.
-        inline void fdnProcess (double in, double& outL, double& outR)
+        inline void fdnProcess (double in, double& outL, double& outR, double* lines = nullptr)
         {
             double o[NF];
             double sum = 0.0;
@@ -681,6 +938,7 @@ namespace wb
 
             outL = (o[0] - o[2] + o[4] - o[6] + 0.5 * (o[1] - o[7])) * 0.55;
             outR = (o[1] - o[3] + o[5] - o[7] + 0.5 * (o[2] - o[4])) * 0.55;
+            if (lines != nullptr) for (int i = 0; i < NF; ++i) lines[i] = o[i];
         }
 
         inline void limit (double inL, double inR, double& outL, double& outR)
@@ -707,6 +965,7 @@ namespace wb
 
         void controlUpdate()
         {
+            const int nvSp = spatial.channels();
             int hiV = 0;
             for (int vc = 0; vc < NV; ++vc)
             {
@@ -744,6 +1003,7 @@ namespace wb
                     const double dk = 1.0 - v.duck;
                     v.outL = v.lvlC * fl * v.panLC * dk;
                     v.outR = v.lvlC * fl * v.panRC * dk;
+                    if (nvSp > 2) { v.outG = v.lvlC * fl * dk; sk::approach (v.panCur, v.panTgt, 0.15, nvSp); }
                     hiV = vc + 1;
                 }
                 else
@@ -753,6 +1013,7 @@ namespace wb
                     v.panLC = v.panLT;
                     v.panRC = v.panRT;
                     v.lpC   = v.lpT;
+                    v.panCur = v.panTgt;
                 }
             }
             loopN = hiV;
@@ -834,6 +1095,8 @@ namespace wb
 
                 v.panLT = std::cos ((pan + 1.0) * pi * 0.25) * 1.41421356;
                 v.panRT = std::sin ((pan + 1.0) * pi * 0.25) * 1.41421356;
+                // surround / binaural: the battle line spreads round you with Surround Wrap
+                spatial.place (v.panTgt, pan * (75.0 + 105.0 * wrap) * pi / 180.0, 0.0, v.panLT, v.panRT);
 
                 const double hpF = isU ? 350.0 : (60.0 + v.rHp * 110.0) * std::pow (tfac, 0.5);
                 v.hpC = std::exp (-2.0 * pi * hpF / sr);
@@ -879,6 +1142,7 @@ namespace wb
                     v.panLC = v.panLT;
                     v.panRC = v.panRT;
                     v.lpC = v.lpT;
+                    v.panCur = v.panTgt;
                 }
                 snap = false;
             }
@@ -916,6 +1180,16 @@ namespace wb
         double bandJit[MaxBands] = {}, bandDepth[MaxBands] = {}, bandTime[MaxBands] = {}, bandOrder[MaxBands] = {};
 
         Biquad occPkL, occPkR, occShL, occShR, occGrL, occGrR;
+
+        // surround / binaural
+        sk::Spatial spatial;
+        sk::Limiter limiterN;
+        sk::Bus bus, revBus;
+        sk::Pan swPan[NS], erPan[12], bedL, bedR, echoPanL, echoPanR;
+        std::array<Biquad, sk::MaxV> occPkV, occShV, occGrV;
+        std::array<std::array<sk::Allpass, 4>, sk::MaxV> dfV;
+        double tlV[sk::MaxV] = {}, fLpV[sk::MaxV] = {}, fLp2V[sk::MaxV] = {}, revLpV[sk::MaxV] = {};
+        double wrap = 0.3;
 
         int nActive = 24, nGroups = 3, nGiant = 0, nUp = 0, tShape = 0, pdSamp = 1, nBands = 1;
         double distM = 30, depthM = 45, pitchSpread = 40, timeSpread = 90, toneVar = 0.7, wobble = 15, width = 0.85;

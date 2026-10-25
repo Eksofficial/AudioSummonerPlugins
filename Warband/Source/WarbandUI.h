@@ -4,6 +4,7 @@
 #include <functional>
 #include <cstring>
 #include "WarbandParams.h"
+#include "WarbandProcessor.h"
 #include "Grimoire.h"
 
 #if __has_include ("BinaryData.h")
@@ -67,7 +68,7 @@ namespace wt
 
     inline juce::String formatValue (int idx, double v)
     {
-        const auto& p = wb::kParams[idx];
+        const auto& p = wb::paramInfo (idx);
         if (p.kind == 1) return v > 0.5 ? "On" : "Off";
         if (p.kind == 2) return wb::kShapeNames[juce::jlimit (0, 5, (int) std::round (v))];
 
@@ -93,9 +94,25 @@ public:
         setColour (juce::PopupMenu::textColourId, wt::text);
         setColour (juce::PopupMenu::highlightedBackgroundColourId, wt::menuHi);
         setColour (juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
+        setColour (juce::PopupMenu::headerTextColourId, wt::brass);
+        // the save / delete preset dialogs
+        setColour (juce::AlertWindow::backgroundColourId, wt::panel);
+        setColour (juce::AlertWindow::textColourId, wt::text);
+        setColour (juce::AlertWindow::outlineColourId, wt::brass);
+        setColour (juce::TextEditor::backgroundColourId, wt::bg);
+        setColour (juce::TextEditor::textColourId, wt::text);
+        setColour (juce::TextEditor::outlineColourId, wt::border);
+        setColour (juce::TextEditor::focusedOutlineColourId, wt::brass);
+        setColour (juce::TextEditor::highlightColourId, wt::brass.withAlpha (0.35f));
+        setColour (juce::CaretComponent::caretColourId, wt::brass);
+        setColour (juce::TextButton::buttonColourId, wt::panel);
+        setColour (juce::TextButton::textColourOffId, wt::text);
     }
 
     juce::Font getPopupMenuFont() override { return wt::sans (13.0f); }
+    juce::Font getAlertWindowTitleFont() override { return wt::title (15.0f); }
+    juce::Font getAlertWindowMessageFont() override { return wt::sans (12.5f); }
+    juce::Font getAlertWindowFont() override { return wt::sans (12.5f); }
 
     void drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float sliderPos, float minPos, float,
                            juce::Slider::SliderStyle, juce::Slider& s) override
@@ -130,8 +147,8 @@ public:
         slider.onValueChange = [this] { repaint(); };
         addAndMakeVisible (slider);
 
-        attachment = std::make_unique<juce::SliderParameterAttachment> (*state.getParameter (wb::kParams[paramIndex].id), slider, nullptr);
-        slider.setDoubleClickReturnValue (true, wb::kParams[paramIndex].def);
+        attachment = std::make_unique<juce::SliderParameterAttachment> (*state.getParameter (wb::paramInfo (paramIndex).id), slider, nullptr);
+        slider.setDoubleClickReturnValue (true, wb::paramInfo (paramIndex).def);
     }
 
     void resized() override
@@ -317,10 +334,12 @@ private:
 };
 
 //==============================================================================
-// Preset selector: arrows and a name that opens a menu.
+// Preset selector: arrows and a name that opens a menu (factory presets, your
+// own presets, and save / delete).
 class WtPresetBar : public juce::Component
 {
 public:
+    explicit WtPresetBar (WarbandAudioProcessor& p) : proc (p) {}
     std::function<void (int)> onSelect;
 
     void setState (int newIndex, bool isEdited)
@@ -350,7 +369,7 @@ public:
         d.addTriangle (mid.getRight() - 18, mid.getCentreY() - 3, mid.getRight() - 8, mid.getCentreY() - 3, mid.getRight() - 13, mid.getCentreY() + 3);
         g.fillPath (l); g.fillPath (r); g.fillPath (d);
 
-        juce::String name = juce::isPositiveAndBelow (index, wb::kNumPresets) ? juce::String (wb::kPresets[index].name) : "Custom";
+        juce::String name = juce::isPositiveAndBelow (index, proc.numPresets()) ? proc.presetName (index) : juce::String ("Custom");
         if (edited) name << " *";
         g.setColour (wt::text);
         g.setFont (wt::title (13.0f));
@@ -359,27 +378,88 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        const int w = getWidth();
+        const int w = getWidth(), n = proc.numPresets();
         if (e.x < 34 || e.x > w - 34)
         {
             const int step = e.x < 34 ? -1 : 1;
-            if (onSelect) onSelect ((index + step + wb::kNumPresets) % wb::kNumPresets);
+            const int from = juce::isPositiveAndBelow (index, n) ? index : (step > 0 ? -1 : 0);
+            if (onSelect) onSelect ((from + step + n) % n);
             return;
         }
 
+        proc.refreshUserPresets();
+        const int total = proc.numPresets(), cur = proc.getPresetIndex();
         juce::PopupMenu menu;
+        menu.addSectionHeader ("Factory");
         for (int i = 0; i < wb::kNumPresets; ++i)
-            menu.addItem (i + 1, wb::kPresets[i].name, true, i == index);
+            menu.addItem (i + 1, proc.presetName (i), true, i == cur);
+        if (total > wb::kNumPresets)
+        {
+            menu.addSectionHeader ("Your presets");
+            for (int i = wb::kNumPresets; i < total; ++i) menu.addItem (i + 1, proc.presetName (i), true, i == cur);
+        }
+        menu.addSeparator();
+        menu.addItem (kSaveAs, "Save as new preset...");
+        if (proc.isUserPreset (cur))
+        {
+            menu.addItem (kSaveOver, "Save over \"" + proc.presetName (cur) + "\"");
+            menu.addItem (kDelete, "Delete \"" + proc.presetName (cur) + "\"...");
+        }
+        menu.addItem (kReveal, "Show presets folder");
 
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth() - 76),
                             [safe = juce::Component::SafePointer<WtPresetBar> (this)] (int result)
                             {
-                                if (safe != nullptr && result > 0 && safe->onSelect)
-                                    safe->onSelect (result - 1);
+                                if (safe != nullptr && result > 0) safe->menuChosen (result);
                             });
     }
 
 private:
+    enum { kSaveAs = 100001, kSaveOver, kDelete, kReveal };
+
+    void menuChosen (int result)
+    {
+        const int cur = proc.getPresetIndex();
+        if (result == kSaveAs) askName();
+        else if (result == kSaveOver) { proc.saveUserPreset (proc.presetName (cur)); repaint(); }
+        else if (result == kDelete) confirmDelete (cur);
+        else if (result == kReveal) { auto f = proc.userPresetFolder(); f.createDirectory(); f.startAsProcess(); }
+        else if (onSelect) onSelect (result - 1);
+    }
+
+    void askName()
+    {
+        auto* w = new juce::AlertWindow ("Save preset", "Name your preset. It will appear under \"Your presets\".", juce::MessageBoxIconType::NoIcon, this);
+        w->setLookAndFeel (&getLookAndFeel());
+        const int cur = proc.getPresetIndex();
+        w->addTextEditor ("name", proc.isUserPreset (cur) ? proc.presetName (cur) : "My " + proc.presetName (juce::jmax (0, cur)));
+        w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<WtPresetBar> (this), w] (int r)
+        {
+            if (safe == nullptr || r != 1) return;
+            const auto name = w->getTextEditorContents ("name").trim();
+            if (name.isEmpty()) return;
+            if (! safe->proc.saveUserPreset (name))
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Couldn't save",
+                                                        "The preset couldn't be written to " + safe->proc.userPresetFolder().getFullPathName());
+            safe->repaint();
+        }), true);
+    }
+
+    void confirmDelete (int cur)
+    {
+        auto* w = new juce::AlertWindow ("Delete preset", "Delete \"" + proc.presetName (cur) + "\"? This can't be undone.", juce::MessageBoxIconType::NoIcon, this);
+        w->setLookAndFeel (&getLookAndFeel());
+        w->addButton ("Delete", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<WtPresetBar> (this), cur] (int r)
+        {
+            if (safe != nullptr && r == 1) { safe->proc.deleteUserPreset (cur); safe->repaint(); }
+        }), true);
+    }
+
+    WarbandAudioProcessor& proc;
     int index = 0;
     bool edited = false;
 };

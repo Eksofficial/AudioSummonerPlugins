@@ -407,7 +407,7 @@ void WtMap::mouseDoubleClick (const juce::MouseEvent&)
 
 //==============================================================================
 WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor& p)
-    : AudioProcessorEditor (&p), proc (p), map (p)
+    : AudioProcessorEditor (&p), proc (p), map (p), presetBar (p)
 {
     wt::applyStyle();
     lnf.refresh();
@@ -504,6 +504,17 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     rerollButton.onClick = [this] { proc.reroll(); };
     pages[3].addAndMakeVisible (rerollButton);
 
+    // how you listen and render: surround, binaural, repeatable renders
+    pages[3].addHeading ("LISTENING & RENDERING", 260);
+    headphonesToggle = std::make_unique<WtToggleRow> (proc.apvts, "headphones", "Headphones (Binaural)");
+    headphonesToggle->setBounds (0, 282, panelRect.getWidth(), 22);
+    pages[3].addAndMakeVisible (*headphonesToggle);
+    lfeRow  = row (3, wb::pLfe, "LFE Send", 308);
+    wrapRow = row (3, wb::pWrap, "Surround Wrap", 334);
+    lockToggle = std::make_unique<WtToggleRow> (proc.apvts, "lock", "Lock Randomness (repeatable)");
+    lockToggle->setBounds (0, 360, panelRect.getWidth(), 22);
+    pages[3].addAndMakeVisible (*lockToggle);
+
     presetBar.onSelect = [this] (int i)
     {
         proc.applyPreset (i);
@@ -544,6 +555,16 @@ void WarbandAudioProcessorEditor::timerCallback()
     if (groupsRow != nullptr) groupsRow->setDimmed (! chant, "needs Chant");
     if (bandSpreadRow != nullptr) bandSpreadRow->setDimmed (proc.getParam (wb::pBands) < 1.5f, "needs 2+ bands");
 
+    const int mode = proc.getOutputMode();
+    if (lfeRow != nullptr)  lfeRow->setDimmed (mode < 2, "5.1 / 7.1 only");
+    if (wrapRow != nullptr) wrapRow->setDimmed (mode == 0, "surround / binaural");
+    if (headphonesToggle != nullptr)
+    {
+        headphonesToggle->setAlpha (mode >= 2 ? 0.4f : 1.0f);
+        headphonesToggle->setInterceptsMouseClicks (mode < 2, mode < 2);
+    }
+    repaint (badgeArea());
+
     repaint (0, footY - 6, kW, kH - footY + 6);
 }
 
@@ -561,6 +582,8 @@ void WarbandAudioProcessorEditor::resized()
     for (auto& page : pages)
         page.setBounds (panelRect.getX(), panelRect.getY() + 36, panelRect.getWidth(), panelRect.getHeight() - 36);
 }
+
+juce::Rectangle<int> WarbandAudioProcessorEditor::badgeArea() const { return { 404, 20, 78, 24 }; }
 
 void WarbandAudioProcessorEditor::styleChanged()
 {
@@ -593,6 +616,28 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (wt::dim);
         g.setFont (wt::sans (10.0f).withExtraKerningFactor (0.22f));
         g.drawText ("ARMY VOICE MULTIPLIER", 178, 27, 220, 16, juce::Justification::centredLeft, false);
+    }
+
+    // output format badge (and a padlock while Lock Randomness is on)
+    {
+        static const char* names[4] = { "STEREO", "BINAURAL", "5.1", "7.1" };
+        const auto badge = badgeArea().toFloat().reduced (2.0f);
+        g.setColour (wt::brass.withAlpha (0.15f));
+        g.fillRoundedRectangle (badge, 3.0f);
+        g.setColour (wt::brass);
+        g.drawRoundedRectangle (badge.reduced (0.5f), 3.0f, 1.0f);
+        const bool locked = proc.getParam (wb::pLock) > 0.5f;
+        g.setFont (wt::sans (9.5f, true));
+        g.drawText (names[juce::jlimit (0, 3, proc.getOutputMode())], badge.withTrimmedRight (locked ? 14.0f : 0.0f),
+                    juce::Justification::centred, false);
+        if (locked)
+        {
+            const float lx = badge.getRight() - 14.0f, ly = badge.getY() + 3.0f;
+            juce::Path shackle;
+            shackle.addCentredArc (lx + 4.0f, ly + 5.0f, 3.0f, 3.5f, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, true);
+            g.strokePath (shackle, juce::PathStrokeType (1.3f));
+            g.fillRoundedRectangle (lx, ly + 5.0f, 8.0f, 7.0f, 1.0f);
+        }
     }
 
     g.setColour (wt::border);

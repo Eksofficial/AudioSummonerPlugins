@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 #include <atomic>
+#include <memory>
 #include <vector>
 #include "WarbandDsp.h"
 #include "WarbandParams.h"
@@ -30,9 +31,10 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 8.0; }
 
+    // Host programs: the factory presets (their number never changes).
     int getNumPrograms() override { return wb::kNumPresets; }
-    int getCurrentProgram() override { return currentPreset.load(); }
-    void setCurrentProgram (int index) override { applyPreset (index); }
+    int getCurrentProgram() override { const int i = currentPreset.load(); return juce::isPositiveAndBelow (i, wb::kNumPresets) ? i : 0; }
+    void setCurrentProgram (int index) override { if (juce::isPositiveAndBelow (index, wb::kNumPresets)) applyPreset (index); }
     const juce::String getProgramName (int index) override;
     void changeProgramName (int, const juce::String&) override {}
 
@@ -41,12 +43,21 @@ public:
 
     juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
 
-    // ---- used by the editor ----
+    // ---- presets, factory then the user's own (used by the editor) ----
+    int  numPresets() const { return wb::kNumPresets + userNames.size(); }
+    bool isUserPreset (int index) const { return index >= wb::kNumPresets && index < numPresets(); }
+    juce::String presetName (int index) const;
     void applyPreset (int index);
     int  getPresetIndex() const { return currentPreset.load(); }
     bool presetIsEdited() const;
+    juce::File userPresetFolder() const;
+    void refreshUserPresets();
+    bool saveUserPreset (const juce::String& name);
+    bool deleteUserPreset (int index);
+
     void reroll();
     float getParam (int index) const { return raw[(size_t) index]->load(); }
+    int getOutputMode() const { return outputMode.load(); }   // sk::OutMode as int
 
     // Copies the latest per-voice snapshot (returns false if none yet).
     bool copyVoices (std::array<VoiceView, wb::WarbandDsp::NV>& dest) const;
@@ -60,15 +71,31 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    void updateLayout();
+    void restartEngine();
 
     wb::WarbandDsp dsp;
-    std::array<std::atomic<float>*, wb::kNumParams> raw {};
+    std::unique_ptr<wb::WarbandDsp> pristine;     // clean copy: Lock Randomness restarts from it
+    std::array<std::atomic<float>*, wb::kNumAllParams> raw {};
     juce::AudioParameterBool* bypassParam = nullptr;
     juce::SmoothedValue<float> wetSmooth;
 
     std::atomic<int> currentPreset { 0 };
     std::atomic<unsigned int> pendingSeed { 0 };
+    std::atomic<int> outputMode { 0 };
     unsigned int currentSeed = 20240917u;
+    bool wasPlaying = false;
+
+    // user presets (message thread)
+    juce::StringArray userNames;
+    std::vector<std::vector<float>> userValues;
+    std::vector<unsigned int> userSeeds;
+    juce::String currentUserName;
+
+    // channel layout
+    int outInternal[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
+    double inFoldL[sk::MaxOut] = { 1.0 }, inFoldR[sk::MaxOut] = { 0.0, 1.0 };
+    int layoutOutCh = 2, layoutInCh = 2;
 
     // bypass path: dry delayed by the limiter look-ahead
     std::vector<float> dryDelay;

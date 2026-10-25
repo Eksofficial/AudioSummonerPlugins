@@ -88,6 +88,7 @@ private:
     void timerCallback() override;
     void showTab (int index);
     void styleChanged() override;
+    juce::Rectangle<int> badgeArea() const;
 
     WarbandAudioProcessor& proc;
     WtLookAndFeel lnf;
@@ -108,6 +109,9 @@ private:
     WtRow* lockRow = nullptr;
     WtRow* groupsRow = nullptr;
     WtRow* bandSpreadRow = nullptr;
+    WtRow* lfeRow = nullptr;
+    WtRow* wrapRow = nullptr;
+    std::unique_ptr<WtToggleRow> headphonesToggle, lockToggle;
     std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;
     int currentTab = 0;
 
