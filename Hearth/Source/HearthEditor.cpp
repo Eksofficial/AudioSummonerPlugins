@@ -11,6 +11,8 @@ namespace
                            juce::Colour (0xff52422f), juce::Colour (0xffeee2cc), juce::Colour (0xffa3927a), juce::Colour (0xffe5a04e),
                            juce::Colour (0xffc7b48f), juce::Colour (0xffc8613c), juce::Colour (0xff5a4128), juce::Colour (0xfffff0c9),
                            juce::Colour (0xfff0b25c), juce::Colour (0xff1e1812), juce::Colour (0xff4f3920) };
+        // Grimoire: this plugin's own colour (ember belongs to Warband)
+        skc::grimoireAccent() = { juce::Colour (0xffe0a040), juce::Colour (0xfff5c26a), juce::Colour (0xffc7a57a), juce::Colour (0xff2b1d0e) };
     }
 }
 
@@ -308,7 +310,7 @@ void HearthMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pYou
 //==============================================================================
 HearthEditor::HearthEditor (HearthProcessor& p)
     : Editor (p, { "", "Hearth", "a few voices, summoned into a gathering",
-                   "HEARTH", "TAVERN, VILLAGE & CAMP AMBIENCE", { "SCENE", "CROWD", "SOUNDS", "OUTPUT" } }),
+                   "HEARTH", "TAVERN, VILLAGE & CAMP AMBIENCE", { "SCENE", "CROWD", "SOUNDS", "OUTPUT" }, sk::ui::Emblem::flame }),
       typed (p), map (p)
 {
     setMap (map);
@@ -356,7 +358,7 @@ HearthEditor::HearthEditor (HearthProcessor& p)
 
 void HearthEditor::tick()
 {
-    if (gateRow != nullptr) gateRow->setDimmed (proc.getParam (pLearn) < 0.5f, "learning off");
+    if (gateRow != nullptr) gateRow->setDimmed (proc.getParam (pLearn) < 0.5f || locked(), locked() ? "frozen (Lock)" : "learning off");
 }
 
 void HearthEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

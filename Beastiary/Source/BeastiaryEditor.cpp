@@ -13,6 +13,8 @@ namespace
                            juce::Colour (0xff434c36), juce::Colour (0xffe3e0cc), juce::Colour (0xff98977c), juce::Colour (0xffd0a640),
                            juce::Colour (0xff9fb08f), juce::Colour (0xffc0583a), juce::Colour (0xff36422a), juce::Colour (0xfffff0b0),
                            juce::Colour (0xffe0803a), juce::Colour (0xff191c15), juce::Colour (0xff3d4626) };
+        // Grimoire: this plugin's own colour (ember belongs to Warband)
+        skc::grimoireAccent() = { juce::Colour (0xff8dba4a), juce::Colour (0xffb4dc6e), juce::Colour (0xffc9c29a), juce::Colour (0xff18200f) };
     }
 }
 
@@ -245,7 +247,7 @@ void BeastMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pDist
 //==============================================================================
 BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     : Editor (p, { "Beast", "iary", "one growl, summoned into a pack",
-                   "BEASTIARY", "CREATURE PACK SUMMONER", { "PACK", "CREATURE", "SPACE", "OUTPUT" } }),
+                   "BEASTIARY", "CREATURE PACK SUMMONER", { "PACK", "CREATURE", "SPACE", "OUTPUT" }, sk::ui::Emblem::claw }),
       map (p)
 {
     setMap (map);

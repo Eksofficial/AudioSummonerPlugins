@@ -11,6 +11,8 @@ namespace
                            juce::Colour (0xff3f4852), juce::Colour (0xffdfe5ea), juce::Colour (0xff8d98a3), juce::Colour (0xff8fb7d9),
                            juce::Colour (0xffb9c3cc), juce::Colour (0xffc76e4f), juce::Colour (0xff2c3a2c), juce::Colour (0xfff2f6ff),
                            juce::Colour (0xffe6d36a), juce::Colour (0xff171b1f), juce::Colour (0xff2a3a4c) };
+        // Grimoire: this plugin's own colour (ember belongs to Warband)
+        skc::grimoireAccent() = { juce::Colour (0xff4c9be0), juce::Colour (0xff84bdf2), juce::Colour (0xffd6e2ee), juce::Colour (0xff0f1a28) };
     }
 }
 
@@ -291,7 +293,7 @@ void WeatherMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pGu
 //==============================================================================
 WeathercallerEditor::WeathercallerEditor (WeathercallerProcessor& p)
     : Editor (p, { "Weather", "caller", "wind and rain, summoned from nothing",
-                   "WEATHERCALLER", "WIND, RAIN & STORM", { "WIND", "STORM", "SHELTER", "OUTPUT" } }),
+                   "WEATHERCALLER", "WIND, RAIN & STORM", { "WIND", "STORM", "SHELTER", "OUTPUT" }, sk::ui::Emblem::bolt }),
       map (p)
 {
     setMap (map);

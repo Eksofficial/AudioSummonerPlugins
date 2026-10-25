@@ -11,6 +11,8 @@ namespace
                            juce::Colour (0xff463e57), juce::Colour (0xffe6e0f0), juce::Colour (0xff9a90ab), juce::Colour (0xffc9a2ff),
                            juce::Colour (0xffe0c27a), juce::Colour (0xffd0607a), juce::Colour (0xff2c2638), juce::Colour (0xfffbf3ff),
                            juce::Colour (0xffffb35c), juce::Colour (0xff19161f), juce::Colour (0xff3d2f58) };
+        // Grimoire: this plugin's own colour (ember belongs to Warband)
+        skc::grimoireAccent() = { juce::Colour (0xff9c6ce4), juce::Colour (0xffc09bff), juce::Colour (0xffd8b65a), juce::Colour (0xff1e1430) };
     }
 
     juce::String noteName (float f0)
@@ -248,7 +250,7 @@ void IncantCircle::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ p
 //==============================================================================
 IncantEditor::IncantEditor (IncantProcessor& p)
     : Editor (p, { "In", "cant", "one voice, summoned into a sorcerer",
-                   "INCANT", "SPELL AND VOICE DESIGNER", { "POWER", "LAYERS", "TAIL", "OUTPUT" } }),
+                   "INCANT", "SPELL AND VOICE DESIGNER", { "POWER", "LAYERS", "TAIL", "OUTPUT" }, sk::ui::Emblem::rune }),
       typed (p), circle (p)
 {
     setMap (circle);

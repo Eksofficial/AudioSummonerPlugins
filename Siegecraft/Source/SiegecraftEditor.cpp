@@ -13,6 +13,8 @@ namespace
                            juce::Colour (0xff474a4f), juce::Colour (0xffe2e0da), juce::Colour (0xff9a978f), juce::Colour (0xffd88a3a),
                            juce::Colour (0xffaab3bd), juce::Colour (0xffc9503a), juce::Colour (0xff3a3c30), juce::Colour (0xfffff4d8),
                            juce::Colour (0xffe9a04a), juce::Colour (0xff1a1b1d), juce::Colour (0xff45392a) };
+        // Grimoire: this plugin's own colour (ember belongs to Warband)
+        skc::grimoireAccent() = { juce::Colour (0xffc8343e), juce::Colour (0xffe8565c), juce::Colour (0xffa9b7c4), juce::Colour (0xff2a1214) };
     }
 }
 
@@ -263,7 +265,7 @@ void SiegeMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pFron
 //==============================================================================
 SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     : Editor (p, { "Siege", "craft", "a few blows, summoned into a battle",
-                   "SIEGECRAFT", "BATTLE BED GENERATOR", { "BATTLE", "ARMS", "ARSENAL", "OUTPUT" } }),
+                   "SIEGECRAFT", "BATTLE BED GENERATOR", { "BATTLE", "ARMS", "ARSENAL", "OUTPUT" }, sk::ui::Emblem::swords }),
       typed (p), map (p)
 {
     setMap (map);
@@ -315,7 +317,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
 
 void SiegecraftEditor::tick()
 {
-    if (sensRow != nullptr) sensRow->setDimmed (proc.getParam (pListen) < 0.5f, "capture off");
+    if (sensRow != nullptr) sensRow->setDimmed (proc.getParam (pListen) < 0.5f || locked(), locked() ? "frozen (Lock)" : "capture off");
 }
 
 void SiegecraftEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

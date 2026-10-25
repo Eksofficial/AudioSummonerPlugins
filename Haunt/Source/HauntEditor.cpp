@@ -14,6 +14,8 @@ namespace
                            juce::Colour (0xff3d444d), juce::Colour (0xffdde1e4), juce::Colour (0xff8a939c), juce::Colour (0xff9fc3b8),
                            juce::Colour (0xffb7c4cf), juce::Colour (0xffb0574a), juce::Colour (0xff2a3036), juce::Colour (0xfff4f1dc),
                            juce::Colour (0xffd8b56a), juce::Colour (0xff171a1e), juce::Colour (0xff2b3a3a) };
+        // Grimoire: this plugin's own colour (ember belongs to Warband)
+        skc::grimoireAccent() = { juce::Colour (0xff5bc4a8), juce::Colour (0xff8ee6cc), juce::Colour (0xffcfc8b0), juce::Colour (0xff0f201d) };
     }
 }
 
@@ -277,7 +279,7 @@ void HauntMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pSrcD
 //==============================================================================
 HauntEditor::HauntEditor (HauntProcessor& p)
     : Editor (p, { "", "Haunt", "one sound, summoned into a haunted place",
-                   "HAUNT", "EERIE LIVING SPACES", { "SPACE", "ECHOES", "PRESENCE", "OUTPUT" } }),
+                   "HAUNT", "EERIE LIVING SPACES", { "SPACE", "ECHOES", "PRESENCE", "OUTPUT" }, sk::ui::Emblem::ghost }),
       map (p)
 {
     setMap (map);

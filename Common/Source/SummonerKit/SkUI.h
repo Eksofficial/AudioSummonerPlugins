@@ -41,15 +41,28 @@ namespace skc
         return p;
     }
 
+    // Each plugin's own colour inside the Grimoire style. Ember stays Warband's:
+    // the six siblings each get their own accent, second colour and glow.
+    struct Accent { juce::Colour accent, accentHi, second, glow; };
+
+    inline Accent& grimoireAccent()
+    {
+        static Accent a { grimoire::col::ember, grimoire::col::emberHi, grimoire::col::bone, grimoire::col::glow };
+        return a;
+    }
+
     inline void applyStyle()
     {
         if (grimoire::on())
         {
             namespace gc = grimoire::col;
-            bg = gc::bg; panel = gc::bg2; mapBg = juce::Colour (0xff170f10); border = gc::line;
-            line = juce::Colour (0xff4a3832); text = gc::fg; dim = gc::muted; brass = gc::ember;
-            steel = gc::bone; rust = juce::Colour (0xffc0503f); tree = juce::Colour (0xff4a2e24);
-            spark = juce::Colour (0xfff7e3c0); alert = gc::emberHi; menuBg = gc::bg2; menuHi = juce::Colour (0xff3a2219);
+            const auto& a = grimoireAccent();
+            bg = gc::bg; panel = gc::bg2; border = gc::line;
+            mapBg = juce::Colour (0xff170f10).interpolatedWith (a.accent, 0.035f);
+            line = juce::Colour (0xff4a3832).interpolatedWith (a.accent, 0.12f); text = gc::fg; dim = gc::muted;
+            brass = a.accent; alert = a.accentHi; steel = a.second;
+            rust = juce::Colour (0xffc0503f); tree = juce::Colour (0xff4a2e24).interpolatedWith (a.accent, 0.15f);
+            spark = juce::Colour (0xfff7e3c0); menuBg = gc::bg2; menuHi = gc::bg2.interpolatedWith (a.accent, 0.3f);
         }
         else
         {
@@ -97,6 +110,106 @@ namespace skc
 
 namespace sk::ui
 {
+    //==========================================================================
+    // Each plugin's emblem, drawn beside its title (and usable as an icon).
+    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt };
+
+    inline void drawEmblem (juce::Graphics& g, Emblem e, juce::Rectangle<float> r, juce::Colour c)
+    {
+        const float x = r.getX(), y = r.getY(), w = r.getWidth(), h = r.getHeight();
+        auto P = [&] (float u, float v) { return juce::Point<float> (x + u * w, y + v * h); };
+        juce::Path p;
+        const juce::PathStrokeType stroke (w * 0.075f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+        g.setColour (c);
+        switch (e)
+        {
+            case Emblem::claw:      // three raking claw marks
+                for (int i = 0; i < 3; ++i)
+                {
+                    const float o = (float) i * 0.24f;
+                    juce::Path s;
+                    s.startNewSubPath (P (0.18f + o, 0.08f));
+                    s.quadraticTo (P (0.16f + o, 0.55f), P (0.34f + o, 0.92f));
+                    s.quadraticTo (P (0.26f + o, 0.5f), P (0.18f + o, 0.08f));
+                    s.closeSubPath();
+                    g.fillPath (s);
+                }
+                return;
+            case Emblem::swords:    // crossed swords
+                for (int k = 0; k < 2; ++k)
+                {
+                    const float m = k == 0 ? 1.0f : -1.0f;
+                    auto Q = [&] (float u, float v) { return P (0.5f + (u - 0.5f) * m, v); };
+                    juce::Path b;
+                    b.startNewSubPath (Q (0.12f, 0.08f)); b.lineTo (Q (0.20f, 0.06f)); b.lineTo (Q (0.80f, 0.70f));
+                    b.lineTo (Q (0.72f, 0.76f)); b.closeSubPath();
+                    g.fillPath (b);
+                    g.drawLine (juce::Line<float> (Q (0.60f, 0.82f), Q (0.86f, 0.56f)), w * 0.08f);   // guard
+                    g.drawLine (juce::Line<float> (Q (0.78f, 0.74f), Q (0.92f, 0.90f)), w * 0.09f);   // grip
+                }
+                return;
+            case Emblem::ghost:     // a hooded wisp with two hollow eyes
+            {
+                p.startNewSubPath (P (0.18f, 0.92f));
+                p.lineTo (P (0.18f, 0.45f));
+                p.cubicTo (P (0.18f, 0.05f), P (0.82f, 0.05f), P (0.82f, 0.45f));
+                p.lineTo (P (0.82f, 0.92f));
+                p.quadraticTo (P (0.73f, 0.78f), P (0.66f, 0.92f));
+                p.quadraticTo (P (0.58f, 0.78f), P (0.50f, 0.92f));
+                p.quadraticTo (P (0.42f, 0.78f), P (0.34f, 0.92f));
+                p.quadraticTo (P (0.26f, 0.78f), P (0.18f, 0.92f));
+                p.closeSubPath();
+                p.addEllipse (juce::Rectangle<float> (P (0.32f, 0.36f), P (0.44f, 0.52f)));
+                p.addEllipse (juce::Rectangle<float> (P (0.56f, 0.36f), P (0.68f, 0.52f)));
+                p.setUsingNonZeroWinding (false);
+                g.fillPath (p);
+                return;
+            }
+            case Emblem::rune:      // a spell rune: circle, inverted triangle, staff
+            {
+                p.addEllipse (r.reduced (w * 0.06f));
+                p.startNewSubPath (P (0.22f, 0.30f)); p.lineTo (P (0.78f, 0.30f)); p.lineTo (P (0.50f, 0.80f)); p.closeSubPath();
+                p.startNewSubPath (P (0.50f, 0.10f)); p.lineTo (P (0.50f, 0.90f));
+                g.strokePath (p, stroke);
+                return;
+            }
+            case Emblem::flame:     // a hearth flame
+            {
+                p.startNewSubPath (P (0.50f, 0.04f));
+                p.cubicTo (P (0.62f, 0.28f), P (0.86f, 0.40f), P (0.82f, 0.66f));
+                p.cubicTo (P (0.80f, 0.86f), P (0.64f, 0.96f), P (0.50f, 0.96f));
+                p.cubicTo (P (0.36f, 0.96f), P (0.20f, 0.86f), P (0.18f, 0.66f));
+                p.cubicTo (P (0.16f, 0.46f), P (0.32f, 0.38f), P (0.36f, 0.20f));
+                p.cubicTo (P (0.44f, 0.30f), P (0.42f, 0.42f), P (0.46f, 0.50f));
+                p.cubicTo (P (0.54f, 0.36f), P (0.48f, 0.20f), P (0.50f, 0.04f));
+                p.closeSubPath();
+                juce::Path inner;
+                inner.startNewSubPath (P (0.50f, 0.52f));
+                inner.cubicTo (P (0.62f, 0.66f), P (0.64f, 0.88f), P (0.50f, 0.90f));
+                inner.cubicTo (P (0.36f, 0.88f), P (0.38f, 0.66f), P (0.50f, 0.52f));
+                inner.closeSubPath();
+                g.fillPath (p);
+                g.setColour (c.darker (0.8f));
+                g.fillPath (inner);
+                return;
+            }
+            case Emblem::bolt:      // a lightning bolt under a cloud
+            {
+                p.addEllipse (juce::Rectangle<float> (P (0.10f, 0.14f), P (0.50f, 0.42f)));
+                p.addEllipse (juce::Rectangle<float> (P (0.32f, 0.04f), P (0.80f, 0.40f)));
+                p.addEllipse (juce::Rectangle<float> (P (0.56f, 0.16f), P (0.92f, 0.42f)));
+                g.fillPath (p);
+                juce::Path b;
+                b.startNewSubPath (P (0.52f, 0.40f)); b.lineTo (P (0.34f, 0.70f)); b.lineTo (P (0.50f, 0.70f));
+                b.lineTo (P (0.40f, 0.98f)); b.lineTo (P (0.70f, 0.58f)); b.lineTo (P (0.54f, 0.58f)); b.lineTo (P (0.64f, 0.40f));
+                b.closeSubPath();
+                g.fillPath (b);
+                return;
+            }
+            default: return;
+        }
+    }
+
     //==========================================================================
     class LookAndFeel : public juce::LookAndFeel_V4
     {
@@ -523,7 +636,17 @@ namespace sk::ui
             }
             if (grimoire::on() && ! on)
             {
-                grimoire::button (g, b, getButtonText(), down, over, 12.0f);
+                // Grimoire button, in this plugin's colour
+                if (down) { g.setColour (skc::alert); g.fillRoundedRectangle (b, 2.0f); g.setColour (skc::bg); }
+                else
+                {
+                    if (over) { g.setColour (skc::brass.withAlpha (0.18f)); g.fillRoundedRectangle (b, 2.0f); }
+                    g.setColour (skc::brass);
+                    g.drawRoundedRectangle (b, 2.0f, 1.0f);
+                    g.setColour (skc::text);
+                }
+                g.setFont (grimoire::display (12.0f));
+                g.drawFittedText (getButtonText(), b.toNearestInt(), juce::Justification::centred, 1, 0.8f);
                 return;
             }
             g.setColour (down ? skc::brass.withAlpha (0.3f) : skc::panel);
@@ -804,6 +927,7 @@ namespace sk::ui
         juce::String grimoireTitleA, grimoireTitleB, grimoireTagline;
         juce::String classicTitle, classicTagline;
         juce::StringArray tabs;   // up to 4
+        Emblem emblem = Emblem::none;
     };
 
     // The shared editor frame (Warband's layout, with a sigil-knob strip).
@@ -998,9 +1122,23 @@ namespace sk::ui
         {
             if (grimoire::on())
             {
-                grimoire::background (g, getLocalBounds().toFloat());
-                grimoire::title (g, spec.grimoireTitleA, spec.grimoireTitleB, juce::Rectangle<float> (20.0f, 12.0f, 260.0f, 40.0f), 32.0f);
-                const float tw = juce::GlyphArrangement::getStringWidth (grimoire::display (32.0f), spec.grimoireTitleA + spec.grimoireTitleB);
+                // the Grimoire background, with this plugin's glow
+                const auto r = getLocalBounds().toFloat();
+                g.setColour (grimoire::col::bg);
+                g.fillRect (r);
+                const auto glowC = skc::grimoireAccent().glow;
+                g.setGradientFill (juce::ColourGradient (glowC.withAlpha (0.95f), r.getCentreX(), r.getY() - r.getHeight() * 0.05f,
+                                                         glowC.withAlpha (0.0f), r.getCentreX() + r.getWidth() * 0.45f, r.getY() - r.getHeight() * 0.05f, true));
+                g.fillRect (r.withHeight (r.getHeight() * 0.55f));
+
+                const float tx = 20.0f + titleIndent();
+                drawEmblem (g, spec.emblem, { 20.0f, 15.0f, 30.0f, 30.0f }, skc::brass);
+                juce::AttributedString t;
+                t.setJustification (juce::Justification::centredLeft);
+                t.append (spec.grimoireTitleA, grimoire::display (32.0f), skc::text);
+                t.append (spec.grimoireTitleB, grimoire::display (32.0f), skc::brass);
+                t.draw (g, { tx, 12.0f, 260.0f, 40.0f });
+                const float tw = tx - 20.0f + juce::GlyphArrangement::getStringWidth (grimoire::display (32.0f), spec.grimoireTitleA + spec.grimoireTitleB);
                 g.setColour (skc::dim);
                 g.setFont (grimoire::italic (16.0f));
                 g.drawText (spec.grimoireTagline, (int) (20.0f + tw + 14.0f), 22, 300, 24, juce::Justification::centredLeft, false);
@@ -1008,11 +1146,13 @@ namespace sk::ui
             else
             {
                 g.fillAll (skc::bg);
+                drawEmblem (g, spec.emblem, { 20.0f, 17.0f, 26.0f, 26.0f }, skc::brass);
                 g.setColour (skc::brass);
                 const auto tf = skc::title (24.0f).withExtraKerningFactor (0.18f);
                 g.setFont (tf);
-                g.drawText (spec.classicTitle, 20, 14, 300, 36, juce::Justification::centredLeft, false);
-                const float tw = juce::GlyphArrangement::getStringWidth (tf, spec.classicTitle);
+                const int tx = 20 + (int) titleIndent();
+                g.drawText (spec.classicTitle, tx, 14, 300, 36, juce::Justification::centredLeft, false);
+                const float tw = (float) (tx - 20) + juce::GlyphArrangement::getStringWidth (tf, spec.classicTitle);
                 g.setColour (skc::dim);
                 g.setFont (skc::sans (10.0f).withExtraKerningFactor (0.22f));
                 g.drawText (spec.classicTagline, (int) (20.0f + tw + 14.0f), 27, 260, 16, juce::Justification::centredLeft, false);
@@ -1088,6 +1228,8 @@ namespace sk::ui
             grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 30.0f, (float) kW - 40.0f, 18.0f), skc::dim.withAlpha (0.8f),
                               juce::Justification::centred);
         }
+
+        float titleIndent() const { return spec.emblem == Emblem::none ? 0.0f : 40.0f; }
 
         EditorSpec spec;
         LookAndFeel lnf;
