@@ -3,16 +3,20 @@
 // Incant DSP: speak or chant, and it becomes a sorcerer's voice.
 //
 //   Pitch     - a YIN tracker follows the voice; the Resonance layer (two
-//               tuned combs at the voice's pitch and its octave) sings along
+//               tuned combs at the voice's pitch and its octave) sings along.
+//               A new note gets fresh combs that cross-fade in (no sliding,
+//               no glitching), and single-frame octave jumps are ignored.
 //   Octaves   - Warband's Giants / Octave Up layers, refined: -2, -1 oct,
 //               a fifth and +1 oct, each its own grain shifter
-//   Ghost     - a double just behind you: detuned, half whispered (noise
-//               vocoder), thrown wide
+//   Ghost     - two doubles around your head: detuned, half whispered (noise
+//               vocoder). Closeness brings them right up to your ears.
+//   Sync      - how tightly the other voices follow the original: 100 % is
+//               locked; lower lets each layer lag, drift in pitch and breathe
+//               on its own, like separate singers
 //   Shimmer   - Warband's FDN tail with a pitch shifter in its feedback, so
 //               the tail climbs (or falls) as it rings
 //   Power     - a charge that builds while you speak and drains in silence.
-//               It pushes the layers, the shimmer, drive, brightness, width
-//               and throws sparks.
+//               It pushes the layers, the shimmer, drive, brightness and width.
 //   Character - dark and demonic to bright and angelic
 
 #include "SkDsp.h"
@@ -25,7 +29,7 @@ namespace inc
     class Dsp
     {
     public:
-        static constexpr int NL = 4, HIST = 96, NS = 8, NVOC = 8;
+        static constexpr int NL = 4, HIST = 96, NVOC = 8;
 
         struct View
         {
@@ -33,7 +37,8 @@ namespace inc
             std::array<float, NL> layer {};
             std::array<float, HIST> pitchHist {};   // MIDI note numbers, 0 = unvoiced
             int histPos = 0;
-            std::array<float, NS> sparkAngle {}, sparkAge {};
+            std::array<float, 2> ghostAngle {};
+            float ghostClose = 0;
         };
 
         //======================================================================
@@ -44,6 +49,12 @@ namespace inc
             ghostRing.init ((int) (sr * 0.5));
             shimRing.init ((int) (sr * 0.25));
             for (auto& c : comb) c.init ((int) (sr / 25.0) + 8);
+            for (auto& o : objLayer) o.prepare (sr);
+            for (auto& o : objGhost) o.prepare (sr);
+            objRes.prepare (sr);
+            for (auto& d : layerDrift) d.set (sr, 2.5);
+            for (auto& d : layerDrift2) d.set (sr, 1.7);
+            ghostBass.c = ghostBass2.c = sk::lpCoef (240.0, sr);
             reverb.prepare (sr, 2.0, 2718u);
             limiter.prepare (sr);
             spatial.prepare (sr);
@@ -76,7 +87,7 @@ namespace inc
             ghostHp2.c = sk::lpCoef (250.0, sr);
             shimLp.c = sk::lpCoef (7500.0, sr);
             shimHp.c = sk::lpCoef (180.0, sr);
-            combLp[0].c = combLp[1].c = sk::lpCoef (5000.0, sr);
+            for (auto& l : combLp) l.c = sk::lpCoef (5000.0, sr);
             combHp.c = sk::lpCoef (120.0, sr);
             reset();
         }
@@ -89,7 +100,12 @@ namespace inc
             std::fill (det.begin(), det.end(), 0.0f);
             detPos = 0; decAcc = 0.0; decN = 0; hopCount = 0; ctl = 0;
             charge = 0.0; f0 = 0.0; period = sr / 110.0; voiced = false;
-            for (auto& s : sparks) { s.left = 0; s.age = 99.0; }
+            for (auto& o : objLayer) o.reset();
+            for (auto& o : objGhost) o.reset();
+            objRes.reset();
+            combGain = { 1.0, 0.0 }; combActive = 0; combPeriod = { sr / 110.0, sr / 110.0 };
+            noteCount = 0; pendF = 0.0;
+            layerLag = { 0.0, 0.0, 0.0, 0.0 };
             dirty = true;
         }
 
@@ -113,7 +129,6 @@ namespace inc
             power      = v[pPower] / 100.0;
             chargeT    = v[pChargeTime];
             releaseT   = v[pRelease];
-            sparkAmt   = v[pSparks] / 100.0;
             layerAmt   = { v[pAbyss] / 100.0, v[pDeep] / 100.0, v[pFifth] / 100.0, v[pHigh] / 100.0 };
             ghostAmt   = v[pGhost] / 100.0;
             ghostMs    = v[pGhostOffset];
@@ -126,6 +141,9 @@ namespace inc
             dryAmt     = v[pDry] / 100.0;
             wetAmt     = v[pWet] / 100.0;
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
+            sync       = v[pSync] / 100.0;
+            closeK     = v[pClose] / 100.0;
+            ghostDist  = 2.0 * std::pow (0.08, closeK);        // 2 m .. 16 cm from your head
 
             const double ic[4] = { 1200.0, 700.0, 1900.0, -1200.0 };
             shimSh.setCents (ic[std::max (0, std::min (3, interval))]);
@@ -137,6 +155,7 @@ namespace inc
             chForm[0].peaking (sr, c < 0 ? 420.0 : 3000.0, 1.0, std::abs (c) * 4.0);
             for (int i = 1; i < sk::MaxV; ++i) { chLow[(size_t) i] = chLow[0]; chForm[(size_t) i] = chForm[0]; }
             baseBright = c > 0 ? c * 6.0 : c * 4.0;
+            eDirty = true;
 
             const double pans[NL] = { 0.0, -0.35, 0.45, 0.6 };
             for (int k = 0; k < NL; ++k)
@@ -145,7 +164,7 @@ namespace inc
                 sk::panGains (pans[k] * width, L.gL, L.gR);
                 spatial.place (L.pz, pans[k] * width * sk::pi * 0.5, 0.0, L.gL, L.gR);
             }
-            // the ghost stands just behind you; the resonance sings from the centre
+            // the ghosts stand around you; the resonance sings from the centre
             const double ghk = ghostAmt * 1.2 * 0.7071;
             spatial.place (ghostPanA, -2.3, 0.0, ghk, 0.0);
             spatial.place (ghostPanB, 2.3, 0.0, 0.0, ghk);
@@ -158,7 +177,7 @@ namespace inc
         inline void process (double inL, double inR, double* out)
         {
             const double x = 0.5 * (inL + inR);
-            const bool st = spatial.stereo();
+            const bool st = spatial.stereo(), bin = spatial.binaural();
             spatial.begin (bus);
             inRing.push (x);
             analyse (x);
@@ -171,9 +190,11 @@ namespace inc
             {
                 auto& L = layers[(size_t) k];
                 if (layerAmt[(size_t) k] < 0.001) { L.level *= 0.999; continue; }
-                double s = L.lp.process (L.sh.process (inRing, 1.0)) * layerAmt[(size_t) k] * pm * (k == 0 ? 1.3 : 1.0);
+                layerLag[(size_t) k] += (lagTgt[(size_t) k] - layerLag[(size_t) k]) * 0.0004;
+                double s = L.lp.process (L.sh.process (inRing, 1.0 + layerLag[(size_t) k])) * layerAmt[(size_t) k] * pm * (k == 0 ? 1.3 : 1.0) * L.breath;
                 L.level = 0.999 * L.level + 0.001 * std::abs (s);
-                bus.add (s, L.pz);
+                if (bin) objLayer[(size_t) k].process (s, 1.0, bus.earL, bus.earR);
+                else bus.add (s, L.pz);
             }
 
             // ---- ghost double: detuned, half whispered, wide ----
@@ -191,11 +212,18 @@ namespace inc
                 double b = ghostAp[3].process (ghostAp[2].process (sR, 0.5), 0.5);
                 a = ghostLp.process (a); a -= ghostHp.process (a);
                 b = ghostLp2.process (b); b -= ghostHp2.process (b);
-                const double gw = 0.3 + 0.7 * width * (0.8 + 0.2 * pm);
+                // closeness: wider, warmer (proximity), and right at the ears in binaural
+                if (! bin) { a += ghostBass.process (a) * closeK; b += ghostBass2.process (b) * closeK; }   // (binaural objects do their own)
+                const double gw = std::min (1.0, (0.3 + 0.7 * width * (0.8 + 0.2 * pm)) * (1.0 - closeK) + closeK);
                 const double gL = (a * (0.5 + 0.5 * gw) + b * (0.5 - 0.5 * gw)) * ghostAmt * 1.2;
                 const double gR = (b * (0.5 + 0.5 * gw) + a * (0.5 - 0.5 * gw)) * ghostAmt * 1.2;
                 ghostLevel = 0.999 * ghostLevel + 0.001 * std::abs (gL + gR);
                 if (st) { bus.v[0] += gL; bus.v[1] += gR; }
+                else if (bin)
+                {
+                    objGhost[0].process (a, ghostAmt * 0.95, bus.earL, bus.earR);
+                    objGhost[1].process (b, ghostAmt * 0.95, bus.earL, bus.earR);
+                }
                 else { bus.add (a, ghostPanA); bus.add (b, ghostPanB); }
             }
 
@@ -203,33 +231,42 @@ namespace inc
             double res = 0.0;
             if (resAmt > 0.001)
             {
-                const double xin = x - combHp.process (x);
-                for (int k = 0; k < 2; ++k)
+                // two pairs of combs (pitch + octave): the active pair is fed,
+                // the other one rings out, and they cross-fade on a new note
+                const double xin = (x - combHp.process (x)) * resGate;
+                for (int set = 0; set < 2; ++set)
                 {
-                    const double d = std::max (2.0, (k == 0 ? period : period * 0.5) - 1.0);
-                    const double fb = combLp[(size_t) k].process (comb[(size_t) k].read (d));
-                    const double y = xin + fb * resFb;
-                    comb[(size_t) k].push (std::tanh (y));
-                    res += fb * (k == 0 ? 1.0 : 0.7);
+                    combGain[(size_t) set] += ((set == combActive ? 1.0 : 0.0) - combGain[(size_t) set]) * combFade;
+                    if (combGain[(size_t) set] < 1.0e-4 && set != combActive) continue;
+                    const double feed = set == combActive ? xin : 0.0;
+                    double part = 0.0;
+                    for (int k = 0; k < 2; ++k)
+                    {
+                        const int ci = set * 2 + k;
+                        const double d = std::max (2.0, (k == 0 ? combPeriod[(size_t) set] : combPeriod[(size_t) set] * 0.5) - 1.0);
+                        const double fb = combLp[(size_t) ci].process (comb[(size_t) ci].read (d));
+                        comb[(size_t) ci].push (std::tanh (feed + fb * resFb));
+                        part += fb * (k == 0 ? 1.0 : 0.7);
+                    }
+                    res += part * combGain[(size_t) set];
                 }
                 res *= (1.0 - resFb) * 2.2 * resAmt * pm;
                 resLevel = 0.999 * resLevel + 0.001 * std::abs (res);
             }
 
-            // ---- sparks ----
-            if (st) { bus.v[0] += res; bus.v[1] += res; } else bus.add (res, resPan);
-            spatial.begin (sparkBus);
-            for (auto& s : sparks)
-            {
-                if (s.left <= 0 && s.res.quiet()) continue;
-                double e = 0.0;
-                if (s.left > 0) { e = rng.bip() * s.amp; --s.left; }
-                const double y = s.res.process (e) + e * 0.3;
-                sparkBus.add (y, s.pz);
-            }
+            if (st) { bus.v[0] += res; bus.v[1] += res; }
+            else if (bin) objRes.process (res, 1.0, bus.earL, bus.earR);
+            else bus.add (res, resPan);
 
             // ---- character, power drive and brightness on the wet bus ----
-            bus.mix (sparkBus);
+            if (bin)
+            {
+                // the objects get the same character and drive as the speakers
+                double el = chBrightE[0].process (chFormE[0].process (chLowE[0].process (bus.earL)));
+                double er = chBrightE[1].process (chFormE[1].process (chLowE[1].process (bus.earR)));
+                if (drive > 1.001) { el = sk::sat (el * drive) / std::sqrt (drive); er = sk::sat (er * drive) / std::sqrt (drive); }
+                bus.earL = el; bus.earR = er;
+            }
             for (int i = 0; i < bus.n; ++i)
             {
                 double y = chBright[(size_t) i].process (chForm[(size_t) i].process (chLow[(size_t) i].process (bus.v[i])));
@@ -238,7 +275,7 @@ namespace inc
             }
 
             // ---- shimmer tail ----
-            const double send = (0.5 * (st ? bus.v[0] + bus.v[1] : bus.sum()) + x * 0.35) * (0.25 + 0.75 * shimAmt) * (0.6 + 0.4 * pm);
+            const double send = (0.5 * (st ? bus.v[0] + bus.v[1] : bus.sum() + (bus.earL + bus.earR) * 0.7071) + x * 0.35) * (0.25 + 0.75 * shimAmt) * (0.6 + 0.4 * pm);
             const double back = shimLp.process (shimSh.process (shimRing, 1.0));
             const double loop = std::tanh ((back - shimHp.process (back)) * shimAmt * 0.6 * (0.7 + 0.3 * pm));
             double rL = 0.0, rR = 0.0, lines[8];
@@ -251,7 +288,7 @@ namespace inc
             spatial.begin (tailBus);
             spatial.reverb (tailBus, lines, rL * rk, rR * rk);
             bus.mix (tailBus);
-            bus.scale (wetAmt);
+            bus.scaleAll (wetAmt);
             bus.dryL = inL * dryAmt;
             bus.dryR = inR * dryAmt;
             spatial.render (bus, out);
@@ -270,15 +307,15 @@ namespace inc
             for (int k = 0; k < NL; ++k) vw.layer[(size_t) k] = (float) std::min (1.0, layers[(size_t) k].level * 20.0);
             vw.pitchHist = hist;
             vw.histPos = histPos;
-            for (int k = 0; k < NS; ++k) { vw.sparkAngle[(size_t) k] = (float) sparks[(size_t) k].angle; vw.sparkAge[(size_t) k] = (float) sparks[(size_t) k].age; }
+            vw.ghostAngle = { (float) ghostAz[0], (float) ghostAz[1] };
+            vw.ghostClose = (float) closeK;
         }
 
     private:
         static constexpr int kCtl = 64, DW = 512, TMIN = 10, TMAX = 240, HOP = 256;
 
-        struct Layer { sk::Shifter sh; sk::Lp1 lp; double gL = 1, gR = 1, level = 0; sk::Pan pz; };
-        struct Ghost { sk::Shifter sh; double ph = 0; };
-        struct Spark { sk::Resonator res; int left = 0; double amp = 0, gL = 1, gR = 1, angle = 0, age = 99; sk::Pan pz; };
+        struct Layer { sk::Shifter sh; sk::Lp1 lp; double gL = 1, gR = 1, level = 0, breath = 1; sk::Pan pz; };
+        struct Ghost { sk::Shifter sh; double ph = 0, orbit = 0; };
 
         // YIN pitch tracking on a 12 kHz copy of the input.
         inline void analyse (double x)
@@ -325,6 +362,13 @@ namespace inc
             const double tau = best + (std::abs (den) > 1.0e-12 ? 0.5 * (a - c) / den : 0.0);
             const double f = srD / tau;
             if (f < 50.0 || f > 1100.0) { voiced = false; return; }
+            // a lone frame an octave away is almost always a tracking error
+            if (voiced && f0 > 0.0)
+            {
+                const double r = std::abs (std::log2 (f / f0));
+                if (std::abs (r - 1.0) < 0.08 && ++octaveMiss < 3) return;
+            }
+            octaveMiss = 0;
             voiced = true;
             f0 = f0 <= 0.0 ? f : f0 * std::pow (f / f0, 0.5);
         }
@@ -333,8 +377,25 @@ namespace inc
         {
             const double dt = kCtl / sr;
 
-            // glide the comb to the tracked pitch
-            if (voiced && f0 > 0.0) period += (sr / f0 - period) * 0.25;
+            // the resonance follows the tracked pitch: small moves glide, a new
+            // note (over ~1.5 semitones, held for a moment) gets fresh combs
+            combFade = 1.0 - std::exp (-1.0 / (0.035 * sr));
+            resGate += ((voiced ? 1.0 : 0.0) - resGate) * (voiced ? 0.3 : 0.05);
+            if (voiced && f0 > 0.0)
+            {
+                const double want = sr / f0;
+                auto& cur = combPeriod[(size_t) combActive];
+                const double semis = 12.0 * std::abs (std::log2 (want / cur));
+                if (semis < 1.5) { cur += (want - cur) * 0.08; noteCount = 0; }
+                else if (++noteCount >= 10)
+                {
+                    combActive = 1 - combActive;
+                    combPeriod[(size_t) combActive] = want;
+                    for (int k = 0; k < 2; ++k) comb[(size_t) (combActive * 2 + k)].clear();
+                    noteCount = 0;
+                }
+            }
+            period = combPeriod[(size_t) combActive];
 
             // power: charge while speaking, drain in silence
             const bool speaking = speakEnv.v > std::max (0.002, peakEnv.v * 0.12);
@@ -349,6 +410,7 @@ namespace inc
             {
                 chBright[0].highShelf (sr, 5000.0, bright);
                 for (int i = 1; i < sk::MaxV; ++i) chBright[(size_t) i] = chBright[0];
+                eDirty = true;
                 lastBright = bright;
                 brightDirty = false;
             }
@@ -359,24 +421,45 @@ namespace inc
                 auto& g = ghosts[(size_t) k];
                 g.ph += dt * (0.13 + 0.07 * k);
                 if (g.ph >= 1.0) g.ph -= 1.0;
-                g.sh.setCents ((k == 0 ? -1.0 : 1.0) * (6.0 + 10.0 * (0.5 + 0.5 * sk::sin01 (g.ph))));
+                g.sh.setCents ((k == 0 ? -1.0 : 1.0) * (6.0 + 10.0 * (0.5 + 0.5 * sk::sin01 (g.ph))) * (0.4 + 2.2 * (1.0 - sync)));
             }
 
-            // sparks crackle off as the power builds
-            for (auto& s : sparks) if (s.age < 99.0) s.age += dt;
-            if (sparkAmt > 0.001 && rng.chance (sparkAmt * 70.0 * pc * pc * dt))
-                for (auto& s : sparks)
-                    if (s.left <= 0 && s.res.quiet())
-                    {
-                        s.left = (int) (sr * (0.0008 + 0.003 * rng.uni()));
-                        s.amp = 0.08 + 0.25 * rng.uni();
-                        s.res.set (sr, 2800.0 + 5500.0 * rng.uni(), 0.004 + 0.016 * rng.uni(), 1.0);
-                        s.angle = rng.bip() * sk::pi;
-                        s.age = 0.0;
-                        sk::panGains (std::sin (s.angle) * width, s.gL, s.gR);
-                        spatial.place (s.pz, s.angle, 0.0, s.gL, s.gR);
-                        break;
-                    }
+            // sync: how loosely each layer follows you (its own lag, pitch drift
+            // and breathing). At 100 % they are locked to the original.
+            {
+                const double loose = 1.0 - sync;
+                const double lagMs[NL] = { 70.0, 38.0, 55.0, 26.0 };
+                const double driftC[NL] = { 22.0, 16.0, 14.0, 12.0 };
+                const double baseC[NL] = { -2400.0, -1200.0, 700.0, 1200.0 };
+                for (int k = 0; k < NL; ++k)
+                {
+                    const double d1 = layerDrift[(size_t) k].process (rng, kCtl), d2 = layerDrift2[(size_t) k].process (rng, kCtl);
+                    lagTgt[(size_t) k] = loose * lagMs[k] * (0.5 + d1) * 0.001 * sr;
+                    layers[(size_t) k].sh.setCents (baseC[k] + loose * driftC[k] * (d2 - 0.5) * 2.0);
+                    layers[(size_t) k].breath = 1.0 - loose * 0.45 * d1 * d1;
+                }
+            }
+
+            // the ghosts wander around your head (binaural), one each side
+            for (int k = 0; k < 2; ++k)
+            {
+                auto& gh = ghosts[(size_t) k];
+                gh.orbit += dt * (0.05 + 0.03 * k) * (0.4 + 0.6 * (1.0 - sync));
+                if (gh.orbit >= 1.0) gh.orbit -= 1.0;
+                ghostAz[(size_t) k] = (k == 0 ? -1.0 : 1.0) * (1.55 + 0.95 * sk::sin01 (gh.orbit));   // ear .. behind .. front
+            }
+            if (spatial.binaural())
+            {
+                for (int k = 0; k < 2; ++k) objGhost[(size_t) k].set (ghostAz[(size_t) k], 0.0, ghostDist);
+                const double pans[NL] = { 0.0, -0.35, 0.45, 0.6 };
+                for (int k = 0; k < NL; ++k) objLayer[(size_t) k].set (pans[k] * width * sk::pi * 0.5, 0.0, 1.6);
+                objRes.set (0.0, 0.0, 1.0);
+                if (eDirty)
+                {
+                    for (int e = 0; e < 2; ++e) { chLowE[(size_t) e] = chLow[0]; chFormE[(size_t) e] = chForm[0]; chBrightE[(size_t) e] = chBright[0]; }
+                    eDirty = false;
+                }
+            }
 
             // pitch history for the circle
             if (++histTick >= (int) (0.05 * sr / kCtl))
@@ -390,8 +473,21 @@ namespace inc
         double sr = 48000.0, srD = 12000.0;
         int dec = 4;
         sk::Ring inRing, ghostRing, shimRing;
-        std::array<sk::Ring, 2> comb;
-        std::array<sk::Lp1, 2> combLp;
+        std::array<sk::Ring, 4> comb;
+        std::array<sk::Lp1, 4> combLp;
+        std::array<double, 2> combGain { 1.0, 0.0 }, combPeriod { 436.0, 436.0 };
+        int combActive = 0, noteCount = 0, octaveMiss = 0;
+        double combFade = 0.0006, resGate = 0.0, pendF = 0.0;
+        std::array<sk::BinObj, NL> objLayer;
+        std::array<sk::BinObj, 2> objGhost;
+        sk::BinObj objRes;
+        std::array<sk::Drift, NL> layerDrift, layerDrift2;
+        std::array<double, NL> layerLag {}, lagTgt {};
+        std::array<double, 2> ghostAz { -1.6, 1.6 };
+        std::array<sk::Biquad, 2> chLowE, chFormE, chBrightE;
+        sk::Lp1 ghostBass, ghostBass2;
+        double sync = 0.8, closeK = 0.4, ghostDist = 0.73;
+        bool eDirty = true;
         sk::Lp1 combHp, ghostHp, ghostLp, ghostHp2, ghostLp2, shimLp, shimHp;
         sk::Fdn8 reverb;
         sk::Limiter limiter;
@@ -403,10 +499,9 @@ namespace inc
         std::array<sk::Allpass, 4> ghostAp;
         std::array<sk::Biquad, NVOC> anaBp, synBp;
         std::array<sk::Env, NVOC> vEnv;
-        std::array<Spark, NS> sparks {};
         std::array<sk::Biquad, sk::MaxV> chLow, chForm, chBright;
         sk::Spatial spatial;
-        sk::Bus bus, sparkBus, tailBus;
+        sk::Bus bus, tailBus;
         sk::Pan ghostPanA, ghostPanB, resPan;
         std::vector<float> det;
         std::vector<double> diff;
@@ -416,7 +511,7 @@ namespace inc
         double decAcc = 0.0;
         bool dirty = true, voiced = false, brightDirty = true;
 
-        double power = 0.5, chargeT = 2.5, releaseT = 1.5, sparkAmt = 0.3, ghostAmt = 0.35, ghostMs = 28, resAmt = 0.25, resFb = 0.9;
+        double power = 0.5, chargeT = 2.5, releaseT = 1.5, ghostAmt = 0.35, ghostMs = 28, resAmt = 0.25, resFb = 0.9;
         std::array<double, NL> layerAmt { 0.0, 0.4, 0.0, 0.15 };
         double shimAmt = 0.3, character = 0, width = 0.7, dryAmt = 0.85, wetAmt = 0.8, baseBright = 0, lastBright = -99;
         double charge = 0, powerMul = 1, drive = 1, f0 = 0, period = 400;

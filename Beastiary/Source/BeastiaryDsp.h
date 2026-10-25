@@ -51,6 +51,7 @@ namespace bst
             aspK = 1.0 - std::exp (-1.0 / (0.0012 * sr));
             for (auto& c : beasts)
             {
+                c.obj.prepare (sr);
                 c.env.set (sr, 0.002, 0.08);
                 c.gain = 0.0;
             }
@@ -163,6 +164,7 @@ namespace bst
 
             spatial.begin (bus);
             const int nv = bus.n;
+            const bool bin = spatial.binaural();
             double rev = 0.0, sumG = 0.0;
             const double bK = breath * 7.0, wK = wet * 5.5;
 
@@ -244,12 +246,13 @@ namespace bst
                 c.lvl += (c.tLvl - c.lvl) * 0.003;
                 sk::approach (c.cur, c.tgt, 0.003, nv);
                 v *= c.lvl * c.gain * (1.0 - c.duck);
-                bus.add (v, c.cur);
+                if (bin) c.obj.process (v, 1.0, bus.earL, bus.earR);   // straight to the ears, exactly where it is
+                else bus.add (v, c.cur);
                 rev  += v * c.send;
             }
 
             const double norm = levelLin / std::pow (std::max (sumG, 1.0), 0.35);
-            bus.scale (norm); rev *= norm;
+            bus.scaleAll (norm); rev *= norm;
 
             // Brood overhead cue (a lift around 8 kHz, a dip near 1 kHz)
             // (binaural gets its height from the virtual speakers above instead)
@@ -315,7 +318,8 @@ namespace bst
             double stDec1 = 0, stDecA = 0, stDecC = 0, stAmp = 0, thG = 0, crG = 0, stride = 0.5, big = 0;
             double lvl = 0, tLvl = 0, send = 0.3;
             sk::Pan cur { { 1.0, 1.0 } }, tgt { { 1.0, 1.0 } };
-            sk::Rng rng, lrng;   // lrng: layers only, so they never disturb the voices
+            sk::Rng rng, lrng;
+            sk::BinObj obj;   // lrng: layers only, so they never disturb the voices
         };
 
         void resetBeast (Beast& c)
@@ -323,6 +327,7 @@ namespace bst
             c.hp.s = c.lpA.s = c.lpB.s = c.wetLp.s = c.wThA.s = c.wThB.s = c.wWh.s = 0.0;
             for (auto* b : { &c.f1, &c.f2, &c.body, &c.pres, &c.breathBp, &c.wingBp, &c.brLo, &c.brUp, &c.crBp }) b->reset();
             c.wetRes.reset();
+            c.obj.reset();
             c.env.v = 0.0; c.aspEnv = 0.0; c.clickLeft = 0; c.duck = 0.0; c.jump = false;
             c.brEnv = c.brEnvT = c.brHi = c.brHiT = 0.0;
             c.wingCur = c.wingLvl = c.wD1 = c.wD2 = c.wL1 = c.wU1 = c.wU2 = 0.0;
@@ -542,6 +547,8 @@ namespace bst
                 c.tLvl = g;
                 const double pan = sk::clampd (c.x / r, -1.0, 1.0) * width;
                 spatial.placePan (c.tgt, std::atan2 (c.x, c.y), elevNow * sk::pi * 0.25, pan);
+                if (spatial.binaural())
+                    c.obj.set (std::atan2 (c.x * std::max (0.05, width), c.y), elevNow * sk::pi * 0.25, r);
                 const double lpF = sk::clampd (18000.0 * std::exp (-r * (0.6 + 0.8 * air) / 28.0), 220.0, 20000.0)
                                  * (1.0 - 0.45 * rear) * (1.0 - 0.25 * elevNow);
                 c.lpA.c = c.lpB.c = sk::lpCoef (std::max (lpF, 220.0), sr);

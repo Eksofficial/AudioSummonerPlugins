@@ -179,25 +179,16 @@ void IncantCircle::paint (juce::Graphics& g)
         }
     }
 
-    // sparks
-    if (haveView)
-        for (int k = 0; k < Dsp::NS; ++k)
+    // the two ghosts around your head: closer to the centre the closer they are
+    if (haveView && param (pGhost) > 0.5f)
+        for (int k = 0; k < 2; ++k)
         {
-            const float age = view.sparkAge[(size_t) k];
-            if (age > 0.35f) continue;
-            const float a = view.sparkAngle[(size_t) k];
-            juce::Path bolt;
-            juce::Random br ((juce::int64) (a * 1000.0f));
-            float rr = R + 6.0f;
-            bolt.startNewSubPath (c.x + std::sin (a) * rr, c.y - std::cos (a) * rr);
-            for (int s = 0; s < 5; ++s)
-            {
-                rr += 9.0f;
-                const float j = (br.nextFloat() - 0.5f) * 0.25f;
-                bolt.lineTo (c.x + std::sin (a + j) * rr, c.y - std::cos (a + j) * rr);
-            }
-            g.setColour (skc::spark.withAlpha (1.0f - age / 0.35f));
-            g.strokePath (bolt, juce::PathStrokeType (1.3f));
+            const float a = view.ghostAngle[(size_t) k];
+            const float rr = R * (0.95f - 0.55f * view.ghostClose);
+            const auto p = c + juce::Point<float> (std::sin (a) * rr, -std::cos (a) * rr);
+            glow (g, p, 12.0f + 16.0f * view.ghost, skc::steel, 0.12f + 0.4f * view.ghost);
+            g.setColour (skc::steel.withAlpha (0.35f + 0.5f * view.ghost));
+            g.fillEllipse (p.x - 3.5f, p.y - 3.5f, 7.0f, 7.0f);
         }
 
     // shimmer motes
@@ -260,11 +251,10 @@ IncantEditor::IncantEditor (IncantProcessor& p)
     knob (pGhost);
     knob (pShimmer);
 
+    // (Power, Octaves, Ghost and Shimmer live on the big knobs only)
     heading (0, "POWER");
-    row (0, pPower);
     row (0, pChargeTime);
     row (0, pRelease);
-    row (0, pSparks);
     heading (0, "CHARACTER");
     row (0, pCharacter, "Demon / Angel");
     row (0, pResonance);
@@ -272,15 +262,14 @@ IncantEditor::IncantEditor (IncantProcessor& p)
 
     heading (1, "OCTAVES");
     row (1, pAbyss);
-    row (1, pDeep);
     row (1, pFifth);
     row (1, pHigh);
+    row (1, pSync);
     heading (1, "GHOST");
-    row (1, pGhost);
     row (1, pGhostOffset);
+    row (1, pClose);
 
     heading (2, "SHIMMER");
-    row (2, pShimmer);
     choices (2, pInterval, 2);
     row (2, pTail);
 

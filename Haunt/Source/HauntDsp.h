@@ -74,6 +74,7 @@ namespace hnt
             revRing.init ((int) (sr * 6.0));
             wailRing.init ((int) (sr * 0.6));
             presItd.init ((int) (sr * 0.004));
+            for (auto* o : allObjs()) o->prepare (sr);
             for (int k = 0; k < 3; ++k) presDiff[(size_t) k].init ((int) (sr * (0.0131 + 0.0077 * k)));
             wailSh.setWindow (0.045 * sr);
             wailF1.bandpass (sr, 360.0, 3.0);
@@ -118,6 +119,7 @@ namespace hnt
         {
             erRing.clear(); echoRing.clear(); whRing.clear(); presRing.clear(); flutter.clear();
             revRing.clear(); wailRing.clear(); presItd.clear();
+            for (auto* o : allObjs()) o->reset();
             for (auto& a : presDiff) a.clear();
             reverb.reset(); limiter.reset();
             for (auto& d : drips) d.on = false;
@@ -244,6 +246,7 @@ namespace hnt
         inline void process (double inL, double inR, double* out)
         {
             const double x = 0.5 * (inL + inR);
+            const bool bin = spatial.binaural();
             inEnv.process (x);
             if (++ctl >= kCtl) { ctl = 0; control(); }
             const bool st = spatial.stereo();
@@ -311,10 +314,11 @@ namespace hnt
                 auto& w = whTaps[(size_t) k];
                 const double s = w.lp.process (whRing.read (w.curD)) * w.g;   // each fades in and out on its own
                 w.level = 0.9995 * w.level + 0.0005 * std::abs (s);
-                if (k == 2) whBus.add (s, wh2Pan);   // the one right behind you: wide and inside
+                if (bin) objWh[(size_t) k].process (s, k == 2 ? 0.8 : 1.0, whBus.earL, whBus.earR);   // close behind your head
+                else if (k == 2) whBus.add (s, wh2Pan);   // the one right behind you: wide and inside
                 else whBus.add (s, w.pz);
             }
-            whBus.scale (whAmt * 0.6);
+            whBus.scaleAll (whAmt * 0.6);
 
             // ---- drips ----
             spatial.begin (dripBus);
@@ -374,10 +378,11 @@ namespace hnt
                 sv = revLp.process (sv);
                 sv -= revHp.process (sv);
                 r.level = 0.999 * r.level + 0.001 * std::abs (sv);
-                revBus.add (sv, r.pz);
+                if (bin) objRev[(size_t) (&r - &revs[0])].process (sv, 1.0, revBus.earL, revBus.earR);
+                else revBus.add (sv, r.pz);
                 revMono += sv;
             }
-            revBus.scale (revAmt * 3.2);
+            revBus.scaleAll (revAmt * 3.2);
 
             const double fdnIn = erMono * 0.55 + erRing.read (preSamp) * 0.35 + ecSum * echoAmt * 0.35 + wh * whAmt * 0.3 + dripMono * 0.3
                                + wail * 0.45 + revMono * revAmt * 0.25;
@@ -393,7 +398,8 @@ namespace hnt
 
             // the wail, placed above and around
             spatial.begin (wailBus);
-            wailBus.add (wail * 0.4, wailPan);
+            if (bin) objWail.process (wail * 0.4, 1.0, wailBus.earL, wailBus.earR);
+            else wailBus.add (wail * 0.4, wailPan);
             wailLevel = 0.999 * wailLevel + 0.001 * std::abs (wail);
 
             // ---- the presence: a shadow of the room that moves around you ----
@@ -421,6 +427,7 @@ namespace hnt
                     presBus.v[0] += presItd.read (std::max (0.0, itd)) * presGL;
                     presBus.v[1] += presItd.read (std::max (0.0, -itd)) * presGR;
                 }
+                else if (bin) objPres.process (s, 1.0, presBus.earL, presBus.earR);
                 else presBus.add (s, presPan);
                 presBus.add (sub, subPan);
             }
@@ -436,13 +443,13 @@ namespace hnt
             room.mix (dripBus, 0.6);
             room.mix (wailBus);
             room.mix (revBus);
-            room.scale (roomK);
-            room.scale (1.4);
+            room.scaleAll (roomK * 1.4);
             if (st)
             {
                 room.v[0] = dsrc * srcGL * directK + room.v[0];
                 room.v[1] = dsrc * srcGR * directK + room.v[1];
             }
+            else if (bin) objSrc.process (dsrc * directK, 1.0, room.earL, room.earR);
             else room.add (dsrc * directK, srcPan);
 
             spatial.render (room, out);
@@ -677,6 +684,25 @@ namespace hnt
             wasLoud = loud;
             onsetAgo += dt;
 
+            // binaural: every placed thing is an object at the ears
+            if (spatial.binaural())
+            {
+                objSrc.set (srcAng, 0.0, srcDist);
+                objPres.set (presAngle, 0.0, presRadius());
+                for (int k = 0; k < NW; ++k)
+                {
+                    const auto& w = whTaps[(size_t) k];
+                    const double az = k == 2 ? sk::pi : (w.pan >= 0.0 ? 1.0 : -1.0) * (sk::pi - 0.7 + 0.3 * std::abs (w.pan));
+                    objWh[(size_t) k].set (az, 0.0, 0.35 + 0.25 * k);          // whispering right behind your head
+                }
+                for (int k = 0; k < NR; ++k)
+                {
+                    const auto& r = revs[(size_t) k];
+                    objRev[(size_t) k].set (std::atan2 (r.x, r.y), 0.0, std::hypot (r.x, r.y));
+                }
+                objWail.set (wailAngle, 0.6, wailR);
+            }
+
             // the wail drifts slowly around, high up
             wailAngle += dt * 0.12 * (wailMove.process (rng, kCtl) - 0.5) * 2.0;
             wailR = (5.0 + 6.0 * wailMove.v) * sizeK;
@@ -693,6 +719,13 @@ namespace hnt
         sk::Ring erRing, echoRing, whRing, presRing, flutter, revRing, wailRing, presItd;
         std::array<sk::Allpass, 3> presDiff;
         std::array<Rev, NR> revs {};
+        sk::BinObj objSrc, objPres, objWail;
+        std::array<sk::BinObj, NW> objWh;
+        std::array<sk::BinObj, NR> objRev;
+        std::array<sk::BinObj*, 3 + NW + NR> allObjs()
+        {
+            return { &objSrc, &objPres, &objWail, &objWh[0], &objWh[1], &objWh[2], &objRev[0], &objRev[1], &objRev[2] };
+        }
         sk::Shifter wailSh;
         sk::Biquad wailF1, wailF2, wailBr;
         sk::Lp1 wailLp, revLp, revHp, presHp;

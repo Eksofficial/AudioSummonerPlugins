@@ -6,7 +6,7 @@
 //==============================================================================
 // The circle: your pitch traced around it as you speak, a rune for every
 // layer glowing with its level, the outer ring filling as Power charges,
-// sparks flying off and the shimmer rising.
+// the two ghosts drifting around your head and the shimmer rising.
 class IncantCircle : public sk::ui::MapBase
 {
 public:

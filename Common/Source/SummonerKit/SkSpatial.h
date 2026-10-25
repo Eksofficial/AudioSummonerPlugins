@@ -10,10 +10,13 @@
 //   Stereo    2 channels, the original left/right gains
 //   5.1       L R C Ls Rs (+ LFE), pairwise panning around the ring
 //   7.1       L R C Lss Rss Lsr Rsr (+ LFE)
-//   Binaural  12 virtual speakers (8 around, 4 above) each rendered to the
-//             ears with a parametric head model: interaural time difference
-//             (Woodworth), head shadow, front/back colouring and a pinna cue
-//             for height. The cost is fixed however many sources there are.
+//   Binaural  Two paths. Main sources are rendered straight to the ears as
+//             objects (BinObj): their own exact time difference, a spherical
+//             head shadow (Brown & Duda), near-field level difference and
+//             proximity bass when they are close to your head, front/back
+//             and pinna colouring. Diffuse things (reverb, beds) go through
+//             12 virtual speakers (8 around, 4 above) with the same head
+//             model, so their cost is fixed however many there are.
 //
 // Output channel order used by engines: 0 L, 1 R, 2 C, 3 LFE, 4 Ls/Lss,
 // 5 Rs/Rss, 6 Lsr, 7 Rsr. The processor maps these onto the host's layout.
@@ -33,13 +36,15 @@ namespace sk
     {
         double v[MaxV] = {};
         double dryL = 0.0, dryR = 0.0;
+        double earL = 0.0, earR = 0.0;   // binaural objects, already at the ears
         int n = 2;
 
-        inline void clear() { for (int i = 0; i < n; ++i) v[i] = 0.0; dryL = dryR = 0.0; }
+        inline void clear() { for (int i = 0; i < n; ++i) v[i] = 0.0; dryL = dryR = 0.0; earL = earR = 0.0; }
         inline void add (double s, const Pan& p) { for (int i = 0; i < n; ++i) v[i] += s * p.g[i]; }
         inline double sum() const { double s = 0.0; for (int i = 0; i < n; ++i) s += v[i]; return s; }
         inline void scale (double k) { for (int i = 0; i < n; ++i) v[i] *= k; }
-        inline void mix (const Bus& o, double k = 1.0) { for (int i = 0; i < n; ++i) v[i] += o.v[i] * k; }
+        inline void mix (const Bus& o, double k = 1.0) { for (int i = 0; i < n; ++i) v[i] += o.v[i] * k; earL += o.earL * k; earR += o.earR * k; }
+        inline void scaleAll (double k) { scale (k); earL *= k; earR *= k; }
     };
 
     // Moves the gains of 'cur' toward 'tgt' (per-sample smoothing).
@@ -54,6 +59,101 @@ namespace sk
         while (a <= -pi) a += twoPi;
         return a;
     }
+
+    //==========================================================================
+    // Spherical head shadow (Brown & Duda 1998) for one ear, as a first-order
+    // filter. theta = angle between the source and the ear's axis (0 = facing
+    // it, pi = the far side). Facing: up to +6 dB of highs; far side: down
+    // to -20 dB of highs.
+    inline void headShadow (Biquad& f, double sr, double theta)
+    {
+        const double th = std::min (theta, 2.618);                           // 150 degrees
+        const double alpha = 1.05 + 0.95 * std::cos (th * 1.2);
+        const double beta = 2.0 * 343.0 / 0.0875, K = 2.0 * sr;
+        const double n = beta + K;
+        f.b0 = (beta + alpha * K) / n; f.b1 = (beta - alpha * K) / n; f.b2 = 0.0;
+        f.a1 = (beta - K) / n; f.a2 = 0.0;
+    }
+
+    //==========================================================================
+    // A point source rendered straight to the ears (binaural only). Call set()
+    // at control rate with where it is, process() for every sample, and add
+    // the result to Bus::earL / earR. Close to the head (under about a metre)
+    // it becomes intimate: the far ear drops away, the near ear gets warmer,
+    // and the time difference stays exact - the "voice right at your ear".
+    class BinObj
+    {
+    public:
+        void prepare (double sampleRate)
+        {
+            sr = sampleRate;
+            ring.init ((int) (0.003 * sr) + 8);
+            reset();
+        }
+
+        void reset()
+        {
+            ring.clear();
+            for (auto& f : hs) f.reset();
+            for (auto& f : fb) f.reset();
+            for (auto& f : pin) f.reset();
+            for (auto& l : bass) l.s = 0.0;
+            first = true;
+        }
+
+        // az: radians, 0 = front, + = right. el: radians up. dist: metres.
+        void set (double az, double el, double dist)
+        {
+            const double ce = std::cos (el);
+            const double lat = std::asin (clampd (std::sin (az) * ce, -1.0, 1.0));
+            const double d = clampd (dist, 0.1, 50.0);
+            const double nf = clampd ((1.0 - d) / 0.85, 0.0, 1.0);           // 0 beyond 1 m, 1 at the ear
+            const double itd = 0.0875 / 343.0 * (std::abs (lat) + std::sin (std::abs (lat))) * (1.0 + 0.25 * nf) * sr;
+            tdL = lat > 0.0 ? itd : 0.0;
+            tdR = lat < 0.0 ? itd : 0.0;
+            const double sl = std::abs (std::sin (lat));
+            const double near = 1.0 + 0.45 * nf * sl, far = 1.0 / (1.0 + 2.8 * nf * sl);
+            tgL = lat > 0.0 ? far : near;
+            tgR = lat < 0.0 ? far : near;
+            bassK = (std::pow (10.0, 6.0 * nf / 20.0) - 1.0);                 // proximity warmth, up to +6 dB
+
+            const bool moved = first || std::abs (az - lastAz) > 0.02 || std::abs (el - lastEl) > 0.02 || std::abs (nf - lastNf) > 0.02;
+            if (! moved) return;
+            lastAz = az; lastEl = el; lastNf = nf;
+            const double fbk = std::cos (az) * ce, front = std::max (0.0, fbk), rear = std::max (0.0, -fbk);
+            for (int e = 0; e < 2; ++e)
+            {
+                const double side = e == 0 ? -1.0 : 1.0;
+                headShadow (hs[(size_t) e], sr, std::acos (clampd (std::sin (az) * ce * side, -1.0, 1.0)));
+                fb[(size_t) e].highShelf (sr, 3800.0, 1.5 * front - 5.0 * rear);
+                if (el > 0.1) pin[(size_t) e].peaking (sr, 8000.0, 1.4, 4.0 * std::min (1.0, el / 0.6));
+                else          pin[(size_t) e].peaking (sr, 7200.0, 3.0, (-3.0 - 2.0 * front) * (1.0 - 0.5 * nf));
+                bass[(size_t) e].c = lpCoef (260.0, sr);
+            }
+            if (first) { dL = tdL; dR = tdR; gL = tgL; gR = tgR; first = false; }
+        }
+
+        inline void process (double x, double gain, double& outL, double& outR)
+        {
+            ring.push (x * gain);
+            dL += (tdL - dL) * 0.004; dR += (tdR - dR) * 0.004;
+            gL += (tgL - gL) * 0.004; gR += (tgR - gR) * 0.004;
+            double l = ring.read (dL), r = ring.read (dR);
+            l += bass[0].process (l) * bassK * (gL > gR ? 1.0 : 0.4);
+            r += bass[1].process (r) * bassK * (gR > gL ? 1.0 : 0.4);
+            outL += pin[0].process (fb[0].process (hs[0].process (l))) * gL;
+            outR += pin[1].process (fb[1].process (hs[1].process (r))) * gR;
+        }
+
+    private:
+        double sr = 48000.0;
+        Ring ring;
+        std::array<Biquad, 2> hs, fb, pin;
+        std::array<Lp1, 2> bass;
+        double tdL = 0, tdR = 0, dL = 0, dR = 0, tgL = 1, tgR = 1, gL = 1, gR = 1, bassK = 0;
+        double lastAz = 0, lastEl = 0, lastNf = 0;
+        bool first = true;
+    };
 
     //==========================================================================
     class Spatial
@@ -105,6 +205,7 @@ namespace sk
 
         OutMode mode() const { return outMode; }
         bool stereo() const { return outMode == OutMode::stereo; }
+        bool binaural() const { return outMode == OutMode::binaural; }
         int channels() const { return nv; }
         int outputs() const { return outMode == OutMode::surround51 ? 6 : (outMode == OutMode::surround71 ? 8 : 2); }
         double azimuth (int v) const { return vAz[v]; }
@@ -189,8 +290,8 @@ namespace sk
                     L += ear[(size_t) v][2].process (ear[(size_t) v][1].process (ear[(size_t) v][0].process (xl))) * gLe[v];
                     R += ear[(size_t) v][5].process (ear[(size_t) v][4].process (ear[(size_t) v][3].process (xr))) * gRe[v];
                 }
-                out[0] = L * 0.7071 + b.dryL;
-                out[1] = R * 0.7071 + b.dryR;
+                out[0] = L * 0.7071 + b.earL + b.dryL;
+                out[1] = R * 0.7071 + b.earR + b.dryR;
                 return;
             }
             for (int v = 0; v < nv; ++v) out[vOut[v]] += b.v[v];
@@ -255,12 +356,11 @@ namespace sk
                     const double side = e == 0 ? -1.0 : 1.0;
                     const double s = std::sin (lat) * side;   // > 0: this ear faces the source
                     auto* f = &ear[(size_t) v][(size_t) (e * 3)];
-                    if (s >= 0.0) f[0].highShelf (sr, 2000.0, 2.0 * s);
-                    else          f[0].highShelf (sr, 1500.0, -8.0 * -s);
+                    headShadow (f[0], sr, std::acos (clampd (std::sin (az) * std::cos (el) * side, -1.0, 1.0)));
                     f[1].highShelf (sr, 3800.0, 1.5 * front - 4.5 * rear);
                     if (el > 0.1) f[2].peaking (sr, 8000.0, 1.4, 4.0);
                     else          f[2].peaking (sr, 7200.0, 3.0, -4.0 - 2.0 * front);
-                    const double g = s >= 0.0 ? 1.0 : 1.0 - 0.2 * -s;
+                    const double g = s >= 0.0 ? 1.0 : 1.0 - 0.3 * -s;
                     if (e == 0) gLe[v] = g; else gRe[v] = g;
                 }
             }
