@@ -7,9 +7,13 @@
 //   Size    - pitch and formants move together (big beasts sound big)
 //   Throat  - chest/throat resonances, independent of pitch
 //   Hunger  - snarl (fast rough amplitude flutter), grit and a bite peak
-//   Breath  - air shaped by the creature's own loudness
-//   Wet     - saliva clicks and smacks triggered by the creature's loudness
-//   Wings   - wingbeats for flying broods
+//   Breath  - a breathy rasp riding the creature's own waveform, and real
+//             breathing (inhale / exhale through its throat) between calls
+//   Wet     - small saliva crackles inside the voice, on its own peaks
+//   Wings   - wingbeats: an air "whump" on the downstroke, leathery flutter,
+//             and a softer whoosh on the upstroke
+//   Feet    - footsteps while a creature moves; the thump, weight and stride
+//             follow that creature's own pitch (low voice = huge feet)
 // The pack physically moves around the listener (formations), and follows the
 // input: when you are loud they close in and move faster. Distance gives
 // level, air absorption, time of flight (so motion has real doppler) and a
@@ -31,7 +35,7 @@ namespace bst
         struct View
         {
             std::array<BeastView, NB> b {};
-            float excite = 0.0f, elev = 0.0f;
+            float excite = 0.0f, elev = 0.0f, dist = 12.0f;
             int formation = 0;
         };
 
@@ -44,6 +48,7 @@ namespace bst
             spatial.prepare (sr);
             inSlow.set (sr, 0.03, 0.45);
             revHp.c = sk::lpCoef (160.0, sr);
+            aspK = 1.0 - std::exp (-1.0 / (0.0012 * sr));
             for (auto& c : beasts)
             {
                 c.env.set (sr, 0.002, 0.08);
@@ -58,7 +63,7 @@ namespace bst
             reverb.reset();
             limiter.reset();
             for (auto& c : beasts) resetBeast (c);
-            ctl = 0; refPeak = 0.0; orbit = 0.0;
+            ctl = 0; refPeak = 0.0; ambRef = 0.0; orbit = 0.0; glideP = 1.0;
             snap = true; dirty = true;
             if (! traitsMade) regenerate (seed);
         }
@@ -94,6 +99,7 @@ namespace bst
                 c.roughPh = r.uni();
                 c.wingPh = r.uni();
                 c.rng.seed (seed * 31u + (uint32_t) i * 7919u + 1u);
+                c.lrng.seed (seed * 131u + (uint32_t) i * 104729u + 7u);
             }
             noise.seed (seed ^ 0xa5a5a5u);
             traitsMade = true;
@@ -118,10 +124,17 @@ namespace bst
             wings     = v[pWings] / 100.0;
             variety   = v[pVariety];
             wobble    = v[pWobble];
+            if (v[pReaction] != (float) reaction && ! snap) for (auto& c : beasts) c.jump = true;
             reaction  = v[pReaction];
             formation = (int) std::floor (v[pFormation] + 0.5f);
+            if (v[pDistance] != (float) distM || v[pDepth] != (float) depthM)
+            {
+                distFrom = distNow; depthFrom = depthNow; glideP = 0.0;
+            }
             distM     = v[pDistance];
             depthM    = v[pDepth];
+            glideS    = v[pGlide];
+            feet      = v[pFeet] / 100.0;
             prowl     = v[pProwl] / 100.0;
             follow    = v[pFollow] / 100.0;
             width     = v[pWidth] / 100.0;
@@ -151,7 +164,7 @@ namespace bst
             spatial.begin (bus);
             const int nv = bus.n;
             double rev = 0.0, sumG = 0.0;
-            const double bK = breath * 2.6, wK = wet * 3.0;
+            const double bK = breath * 7.0, wK = wet * 5.5;
 
             for (int i = 0; i < NB; ++i)
             {
@@ -166,6 +179,7 @@ namespace bst
                 s -= c.hp.process (s);
                 s = c.body.process (c.f2.process (c.f1.process (s)));
                 const double e = c.env.process (s);
+                c.aspEnv += (std::abs (s) - c.aspEnv) * aspK;
 
                 // Hunger: snarl flutter, grit and bite
                 c.roughPh += c.roughInc * (1.0 + 0.35 * c.rng.bip());
@@ -174,27 +188,57 @@ namespace bst
                 s = sk::sat (s * c.drv) * c.drvC;
                 s = c.pres.process (s);
 
-                // Breath: air that follows the creature's own loudness
                 const double n = c.rng.bip();
-                const double airN = c.breathBp.process (n) * e * bK;
-                const double hiss = (n - c.hissLp.process (n)) * e * bK * 0.22;
 
-                // Wet mouth clicks
-                double exc = 0.0;
-                if (c.clickLeft > 0) { exc = c.rng.bip() * c.clickAmp; --c.clickLeft; }
-                const double wetOut = c.wetRes.process (exc) * wK;
+                // Breath: a rasp riding the voice's own waveform (pulses with
+                // its pitch, so it sits inside the growl) ...
+                double v = s + c.breathBp.process (n) * c.aspEnv * bK;
 
-                // Wings
-                double wing = 0.0;
-                if (c.wingLvl > 0.0001)
+                // ... and breathing between calls, through the creature's throat
+                c.brEnv += (c.brEnvT - c.brEnv) * 0.01;
+                c.brHi  += (c.brHiT - c.brHi) * 0.01;
+                if (c.brEnv > 1.0e-6)
                 {
-                    c.wingPh += c.wingInc;
-                    if (c.wingPh >= 1.0) c.wingPh -= 1.0;
-                    const double f = std::max (0.0, sk::sin01 (c.wingPh));
-                    wing = c.wingBp.process (c.rng.bip()) * f * f * f * c.wingLvl;
+                    v += (c.brLo.process (n) * (1.0 - 0.5 * c.brHi) + c.brUp.process (n) * (0.45 + 0.55 * c.brHi)) * c.brEnv;
                 }
 
-                double v = s + airN + hiss + wetOut + wing;
+                // Wet mouth: tiny crackles on the voice's own peaks, through the mouth
+                if (c.clickLeft > 0)
+                {
+                    --c.clickLeft;
+                    v += c.wetLp.process (c.wetRes.process (c.lrng.bip() * c.clickAmp)) * c.aspEnv * wK;
+                }
+                else
+                    v += c.wetLp.process (c.wetRes.process (0.0)) * c.aspEnv * wK;
+
+                // Wings: downstroke whump + leathery flutter, softer upstroke whoosh
+                c.wingCur += (c.wingLvl - c.wingCur) * 0.002;
+                if (c.wingCur > 1.0e-6)
+                {
+                    c.wingPh += c.wingInc;
+                    if (c.wingPh >= 1.0) { c.wingPh -= 1.0; c.wD1 = c.wD2 = c.wL1 = 1.0; }
+                    else if (c.wingPh >= 0.5 && c.wingPh - c.wingInc < 0.5) { c.wU1 = c.wU2 = 1.0; }
+                    c.wD1 *= c.wDecD; c.wL1 *= c.wDecL; c.wD2 *= c.wDecA;
+                    c.wU1 *= c.wDecU; c.wU2 *= c.wDecA;
+                    const double down = c.wD1 - c.wD2, leather = std::max (0.0, c.wL1 - c.wD2), up = c.wU1 - c.wU2;
+                    c.flPh += c.flInc * (1.0 + 0.3 * n);
+                    if (c.flPh >= 1.0) c.flPh -= 1.0;
+                    const double fl = 0.5 + 0.5 * sk::sin01 (c.flPh);
+                    const double thump = c.wThB.process (c.wThA.process (n));
+                    v += (thump * down * 9.0 + c.wingBp.process (n) * leather * (0.25 + 0.75 * fl * fl) * 1.6
+                          + c.wWh.process (n) * up * 1.2) * c.wingCur;
+                }
+
+                // Footsteps: thump pitched by the creature's size, plus ground scuff
+                if (c.stE1 > 1.0e-5)
+                {
+                    c.stE1 *= c.stDec1; c.stCr *= c.stDecC; c.stE2 *= c.stDecA;
+                    c.stPh += c.stInc * (1.0 + 0.8 * c.stE1);
+                    if (c.stPh >= 1.0) c.stPh -= 1.0;
+                    v += (sk::sin01 (c.stPh) * (c.stE1 - c.stE2) * c.thG
+                          + c.crBp.process (n) * std::max (0.0, c.stCr - c.stE2) * c.crG) * c.stAmp;
+                }
+
                 v = c.lpB.process (c.lpA.process (v));
 
                 c.lvl += (c.tLvl - c.lvl) * 0.003;
@@ -236,6 +280,7 @@ namespace bst
                 b.elev = (float) elevNow;
             }
             vw.excite = (float) excite;
+            vw.dist = (float) distNow;
             vw.elev = (float) elevNow;
             vw.formation = formation;
         }
@@ -252,24 +297,36 @@ namespace bst
             // voice
             sk::Shifter sh;
             double delay = 0, delayStep = 0, duck = 0, gain = 0, baseCents = 0, lfoPh = 0, lfoInc = 0;
-            sk::Lp1 hp, hissLp, lpA, lpB;
-            sk::Biquad f1, f2, body, pres, breathBp, wingBp;
+            sk::Lp1 hp, lpA, lpB, wetLp, wThA, wThB, wWh;
+            sk::Biquad f1, f2, body, pres, breathBp, wingBp, brLo, brUp, crBp;
             sk::Env env;
             sk::Resonator wetRes;
+            double aspEnv = 0, vibDepth = 1;
+            bool jump = false;
             double roughPh = 0, roughInc = 0, hAm = 0, drv = 1, drvC = 1;
             double clickAmp = 0; int clickLeft = 0;
-            double wingPh = 0, wingInc = 0, wingLvl = 0;
+            // breathing
+            double brPh = 0, brInc = 0, brEnv = 0, brEnvT = 0, brHi = 0, brHiT = 0;
+            // wings
+            double wingPh = 0, wingInc = 0, wingLvl = 0, wingCur = 0, flPh = 0, flInc = 0;
+            double wD1 = 0, wD2 = 0, wL1 = 0, wU1 = 0, wU2 = 0, wDecD = 0, wDecL = 0, wDecU = 0, wDecA = 0;
+            // footsteps
+            double stAcc = 0, stCool = 0, stPh = 0, stInc = 0, stE1 = 0, stE2 = 0, stCr = 0;
+            double stDec1 = 0, stDecA = 0, stDecC = 0, stAmp = 0, thG = 0, crG = 0, stride = 0.5, big = 0;
             double lvl = 0, tLvl = 0, send = 0.3;
             sk::Pan cur { { 1.0, 1.0 } }, tgt { { 1.0, 1.0 } };
-            sk::Rng rng;
+            sk::Rng rng, lrng;   // lrng: layers only, so they never disturb the voices
         };
 
         void resetBeast (Beast& c)
         {
-            c.hp.s = c.hissLp.s = c.lpA.s = c.lpB.s = 0.0;
-            for (auto* b : { &c.f1, &c.f2, &c.body, &c.pres, &c.breathBp, &c.wingBp }) b->reset();
+            c.hp.s = c.lpA.s = c.lpB.s = c.wetLp.s = c.wThA.s = c.wThB.s = c.wWh.s = 0.0;
+            for (auto* b : { &c.f1, &c.f2, &c.body, &c.pres, &c.breathBp, &c.wingBp, &c.brLo, &c.brUp, &c.crBp }) b->reset();
             c.wetRes.reset();
-            c.env.v = 0.0; c.clickLeft = 0; c.duck = 0.0;
+            c.env.v = 0.0; c.aspEnv = 0.0; c.clickLeft = 0; c.duck = 0.0; c.jump = false;
+            c.brEnv = c.brEnvT = c.brHi = c.brHiT = 0.0;
+            c.wingCur = c.wingLvl = c.wD1 = c.wD2 = c.wL1 = c.wU1 = c.wU2 = 0.0;
+            c.stAcc = c.stCool = c.stE1 = c.stE2 = c.stCr = 0.0;
         }
 
         void rebuild()
@@ -297,14 +354,45 @@ namespace bst
                 c.hAm  = hunger * 0.85 * (0.6 + 0.4 * c.rGrit);
                 c.roughInc = (22.0 + 36.0 * c.rRough) * std::pow (2.0, c.baseCents / 1200.0 * 0.3) / sr;
 
-                c.breathBp.bandpass (sr, 1300.0 * fs * pf, 0.8);
-                c.hissLp.c = sk::lpCoef (4000.0, sr);
+                c.vibDepth = 0.7 + 0.6 * c.rWin;
+                c.big = big;
 
-                c.wingBp.bandpass (sr, sk::clampd (380.0 * pf, 90.0, 900.0), 1.1);
-                c.wingInc = sk::clampd (3.2 * pf, 0.7, 9.0) * (0.85 + 0.3 * c.rWing) / sr;
+                // breath: rasp in the voice, and breathing through the throat
+                c.breathBp.bandpass (sr, 1150.0 * fs * pf, 0.8);
+                c.brLo.bandpass (sr, sk::clampd (480.0 * fs * pf, 120.0, 1400.0), 1.6);
+                c.brUp.bandpass (sr, sk::clampd (1700.0 * fs * pf, 500.0, 5000.0), 1.8);
+                c.brInc = (0.26 + 0.6 * hunger) * std::pow (2.0, c.baseCents / 2400.0) * (0.8 + 0.4 * c.rSpeed) / sr;
+
+                // wet mouth: softened, through the mouth
+                c.wetLp.c = sk::lpCoef (3200.0 * std::sqrt (pf), sr);
+
+                // wings: bigger creatures beat slower and deeper
+                const double wRate = sk::clampd (3.0 * pf, 0.7, 9.0) * (0.85 + 0.3 * c.rWing);
+                c.wingInc = wRate / sr;
+                c.wThA.c = c.wThB.c = sk::lpCoef (sk::clampd (110.0 * pf, 45.0, 260.0), sr);
+                c.wingBp.bandpass (sr, sk::clampd (1300.0 * pf, 500.0, 3500.0), 0.9);
+                c.wWh.c = sk::lpCoef (sk::clampd (700.0 * pf, 250.0, 1600.0), sr);
+                c.wDecD = sk::timeCoef (0.32 / wRate, sr);
+                c.wDecL = sk::timeCoef (0.12 / wRate, sr);
+                c.wDecU = sk::timeCoef (0.22 / wRate, sr);
+                c.wDecA = sk::timeCoef (0.035 / wRate, sr);
+                c.flInc = (38.0 + 30.0 * c.rRough) * std::sqrt (pf) / sr;
+
+                // feet: the creature's own pitch decides how huge each step is
+                const double up = std::pow (2.0, c.baseCents / 1200.0);           // 0.25 (huge) .. 2 (tiny)
+                c.stride = sk::clampd (0.45 * std::pow (up, -0.9), 0.12, 2.2) * (0.85 + 0.3 * c.rSpeed);
+                c.stInc  = sk::clampd (72.0 * std::pow (up, 0.8), 24.0, 240.0) / sr;
+                const double stT = sk::clampd (0.045 * std::pow (up, -0.9), 0.012, 0.26);
+                c.stDec1 = sk::timeCoef (stT, sr);
+                c.stDecC = sk::timeCoef (0.012 + 0.35 * stT, sr);
+                c.stDecA = sk::timeCoef (0.0015 + 0.01 * big, sr);
+                c.crBp.bandpass (sr, sk::clampd (1000.0 * std::pow (up, 0.7), 220.0, 4500.0), 0.9);
+                c.thG = 0.55 + 0.9 * big;
+                c.crG = (0.9 + 1.2 * small) * 2.2;
             }
 
             const double elevT = formation == 4 ? 1.0 : 0.0;
+            if (snap) { distNow = distM; depthNow = depthM; glideP = 1.0; }
             if (snap) { elevNow = elevT; for (auto& c : beasts) { placeHome (c, (int) (&c - &beasts[0]), 0.0); c.x = c.tx; c.y = c.ty; } }
             updateOverhead();
             snap = false;
@@ -321,7 +409,7 @@ namespace bst
         // Where a creature wants to be for the current formation.
         void placeHome (Beast& c, int i, double e)
         {
-            const double R = std::max (1.0, (distM + depthM * c.rRad) * (1.0 - 0.5 * follow * std::min (e, 1.0)));
+            const double R = std::max (1.0, (distNow + depthNow * c.rRad) * (1.0 - 0.5 * follow * std::min (e, 1.0)));
             const double n = std::max (1, nActive);
             double th = 0.0, r = R;
             switch (formation)
@@ -354,6 +442,20 @@ namespace bst
 
             // input following: loudness relative to the recent peak
             refPeak = std::max (eIn, refPeak * std::exp (-dt / 3.0));
+            ambRef  = std::max (eIn, ambRef * std::exp (-dt / 6.0));   // breathing, wings and feet live on a little after you stop
+
+            // Distance / Pack Depth glide over Move Time; the pack moves with it
+            double scaleOld = 0.0, depthOld = 0.0;
+            bool gliding = false;
+            if (glideP < 1.0)
+            {
+                scaleOld = distNow; depthOld = depthNow;
+                glideP = glideS > 0.001 ? std::min (1.0, glideP + dt / glideS) : 1.0;
+                const double k = glideP * glideP * (3.0 - 2.0 * glideP);
+                distNow  = distFrom + (distM - distFrom) * k;
+                depthNow = depthFrom + (depthM - depthFrom) * k;
+                gliding = true;
+            }
             const double eNow = refPeak > 1.0e-4 ? eIn / refPeak : 0.0;
             excite += (eNow - excite) * (eNow > excite ? 0.25 : 0.05);
 
@@ -376,6 +478,12 @@ namespace bst
                 auto& c = beasts[(size_t) i];
                 if (c.gain < 0.0005 && i >= nActive) continue;
 
+                const double x0 = c.x, y0 = c.y;
+                if (gliding)
+                {
+                    const double r0 = std::max (0.5, scaleOld + depthOld * c.rRad), r1 = std::max (0.5, distNow + depthNow * c.rRad);
+                    c.x *= r1 / r0; c.y *= r1 / r0; c.wx *= r1 / r0; c.wy *= r1 / r0;
+                }
                 c.phase += dt * (0.05 + 0.6 * prowl) * c.rSpeed * spd;
                 c.wTimer -= dt;
                 placeHome (c, i, excite);
@@ -383,49 +491,87 @@ namespace bst
                 const double step = std::min (dd, vmax * c.rSpeed * dt);
                 if (dd > 1.0e-6) { c.x += dx / dd * step; c.y += dy / dd * step; }
 
+                // footsteps: one per stride while it moves, an odd shuffle while it waits
+                c.stCool -= dt;
+                if (feet > 0.001 && formation != 4 && i < nActive)
+                {
+                    const double moved = std::hypot (c.x - x0, c.y - y0);
+                    c.stAcc += std::min (moved, 0.5);
+                    const bool walk = c.stAcc >= c.stride;
+                    const bool shuffle = moved < 0.002 && c.lrng.chance (0.35 * dt);
+                    if ((walk || shuffle) && c.stCool <= 0.0)
+                    {
+                        c.stAcc = walk ? std::fmod (c.stAcc, c.stride) : c.stAcc;
+                        c.stCool = 0.11 + 0.1 * c.big;
+                        c.stE1 = c.stE2 = c.stCr = 1.0;
+                        c.stPh = 0.0;
+                        c.stAmp = feet * ambRef * (walk ? 1.0 : 0.45) * (0.65 + 0.7 * c.lrng.uni()) * (0.8 + 0.8 * c.big);
+                    }
+                    else if (walk) c.stAcc = std::min (c.stAcc, c.stride * 2.0);
+                }
+
                 const double r = std::max (0.7, std::hypot (c.x, c.y));
                 const double rear = sk::clampd (-c.y / r, 0.0, 1.0);
 
                 // time of flight + reaction (smooth: real doppler as they move)
+                // (time of flight follows smoothly with a gentle doppler; a big
+                //  jump, or a Reaction change, dips and jumps instead)
                 const double dT = (c.rTime * reaction * 0.001 + r / 343.0) * sr;
                 const double diff = dT - c.delay;
-                if (std::abs (diff) > 0.05 * sr)
+                if (c.jump || std::abs (diff) > 0.25 * sr)
                 {
                     c.duck = std::min (1.0, c.duck + 0.15);
                     c.delayStep = 0.0;
-                    if (c.duck >= 1.0) c.delay = dT;
+                    if (c.duck >= 1.0) { c.delay = dT; c.jump = false; }
                 }
                 else
                 {
                     c.duck = std::max (0.0, c.duck - 0.08);
-                    c.delayStep = sk::clampd (diff / kCtl, -0.08, 0.08);
+                    c.delayStep = sk::clampd (diff / kCtl, -0.03, 0.03);
                 }
 
-                // pitch with wobble and a little snarl jitter
+                // pitch with vibrato and a little snarl jitter
                 c.lfoPh += c.lfoInc * kCtl;
                 if (c.lfoPh >= 1.0) c.lfoPh -= 1.0;
-                c.sh.setCents (c.baseCents + wobble * sk::sin01 (c.lfoPh) + hunger * 18.0 * c.rng.bip());
+                c.sh.setCents (c.baseCents + wobble * c.vibDepth * sk::sin01 (c.lfoPh) + hunger * 18.0 * c.rng.bip());
 
-                // level, pan, air
-                const double g = sk::distanceGain (r, 10.0, 0.7) * std::pow (10.0, c.rLvl * 3.0 / 20.0) * (1.0 - 0.15 * rear);
+                // level, pan, air. Far away really is far: about -40 dB and
+                // muffled at the end of the range.
+                const double g = 1.61 * sk::distanceGain (r, 10.0, 1.0) * std::exp (-r / 50.0)
+                               * std::pow (10.0, c.rLvl * 3.0 / 20.0) * (1.0 - 0.15 * rear);
                 c.tLvl = g;
                 const double pan = sk::clampd (c.x / r, -1.0, 1.0) * width;
                 spatial.placePan (c.tgt, std::atan2 (c.x, c.y), elevNow * sk::pi * 0.25, pan);
-                const double lpF = sk::airCutoff (r, 0.6 + 0.8 * air) * (1.0 - 0.45 * rear) * (1.0 - 0.25 * elevNow);
-                c.lpA.c = c.lpB.c = sk::lpCoef (std::max (lpF, 350.0), sr);
+                const double lpF = sk::clampd (18000.0 * std::exp (-r * (0.6 + 0.8 * air) / 28.0), 220.0, 20000.0)
+                                 * (1.0 - 0.45 * rear) * (1.0 - 0.25 * elevNow);
+                c.lpA.c = c.lpB.c = sk::lpCoef (std::max (lpF, 220.0), sr);
                 c.send = 0.25 + 0.75 * std::min (r / 60.0, 1.0);
 
-                // wet clicks, triggered by the creature's loudness
+                // wet crackles: only while it is actually voicing, scaled by the
+                // voice itself (the crackle rides on aspEnv in the audio loop)
                 const double act = std::min (1.5, c.env.v / eRef);
-                if (wet > 0.001 && c.clickLeft <= 0 && c.rng.chance (wet * 45.0 * act * dt))
+                if (wet > 0.001 && c.clickLeft <= 0 && act > 0.2 && c.lrng.chance (wet * 70.0 * act * dt))
                 {
-                    c.clickLeft = (int) (sr * (0.0006 + 0.0025 * c.rng.uni()));
-                    c.clickAmp = c.env.v * (0.4 + 1.6 * c.rng.uni());
-                    c.wetRes.set (sr, 1400.0 + 4200.0 * c.rng.uni() * (0.6 + 0.4 * std::pow (2.0, c.baseCents / 2400.0)),
-                                  0.002 + 0.008 * c.rng.uni(), 1.0);
+                    c.clickLeft = (int) (sr * (0.0002 + 0.0007 * c.lrng.uni()));
+                    c.clickAmp = 0.5 + 1.0 * c.lrng.uni();
+                    c.wetRes.set (sr, (1600.0 + 2600.0 * c.lrng.uni()) * std::pow (2.0, c.baseCents / 2400.0),
+                                  0.0015 + 0.004 * c.lrng.uni(), 1.0);
                 }
 
-                c.wingLvl = wings * 0.9 * (0.35 + 0.65 * excite) * (formation == 4 ? 1.0 : 0.6);
+                // breathing between calls: inhale (brighter, shorter) then exhale
+                {
+                    c.brPh += c.brInc * kCtl;
+                    if (c.brPh >= 1.0) c.brPh -= 1.0;
+                    const double x = c.brPh;
+                    double env, hi;
+                    if (x < 0.38) { const double q = std::sin (sk::pi * x / 0.38); env = 0.55 * q * q; hi = 1.0; }
+                    else          { const double q = std::sin (sk::pi * (x - 0.38) / 0.62); env = q * q; hi = 0.0; }
+                    const double quiet = std::max (0.0, 1.0 - 1.4 * act);
+                    c.brEnvT = breath * ambRef * 3.5 * (0.8 + 0.5 * c.big) * env * quiet;
+                    c.brHiT = hi;
+                }
+
+                c.wingLvl = wings * ambRef * 2.8 * (0.6 + 0.4 * excite) * (formation == 4 ? 1.0 : 0.6);
             }
         }
 
@@ -446,8 +592,10 @@ namespace bst
         int ctl = 0, ovCount = 0;
 
         int nActive = 6, formation = 0;
-        double sizeSt = -5, throat = 0, hunger = 0.35, breath = 0.3, wet = 0.25, wings = 0, variety = 350, wobble = 14, reaction = 220;
+        double sizeSt = -5, throat = 0, hunger = 0.35, breath = 0.3, wet = 0.25, wings = 0, variety = 350, wobble = 25, reaction = 220;
         double distM = 12, depthM = 14, prowl = 0.35, follow = 0.5, width = 1.0, revAmt = 0.18, air = 0.5, levelLin = 1, dryAmt = 0;
-        double refPeak = 0.0, excite = 0.0, orbit = 0.0, elevNow = 0.0;
+        double refPeak = 0.0, ambRef = 0.0, excite = 0.0, orbit = 0.0, elevNow = 0.0;
+        double distNow = 12, depthNow = 14, distFrom = 12, depthFrom = 14, glideP = 1.0, glideS = 1.0, feet = 0.3;
+        double aspK = 0.02;
     };
 }

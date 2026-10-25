@@ -174,7 +174,7 @@ void BeastMap::paint (juce::Graphics& g)
     // follow pulse: the hunting ring tightens with your input
     if (haveView)
     {
-        const float distM = param (pDistance) * (1.0f - 0.5f * param (pFollow) / 100.0f * juce::jmin (pulse, 1.0f));
+        const float distM = view.dist * (1.0f - 0.5f * param (pFollow) / 100.0f * juce::jmin (pulse, 1.0f));
         const float r = maxR * std::sqrt (juce::jmin (distM, maxMetres) / maxMetres);
         g.setColour (skc::rust.withAlpha (0.10f + 0.35f * pulse));
         g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 1.0f + 2.0f * pulse);
@@ -257,10 +257,11 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     knob (pHunger);
     knob (pBreath);
 
+    // (Pack, Size, Hunger and Breath live on the big knobs only)
     heading (0, "THE PACK");
-    row (0, pPack);
     row (0, pDistance);
     row (0, pDepth);
+    row (0, pGlide);
     row (0, pWidth);
     heading (0, "MOVEMENT");
     choices (0, pFormation, 3);
@@ -269,15 +270,13 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     row (0, pReaction);
 
     heading (1, "VOICE");
-    row (1, pSize);
     row (1, pThroat);
     row (1, pVariety);
     row (1, pWobble);
     heading (1, "SAVAGERY");
-    row (1, pHunger);
-    row (1, pBreath);
     row (1, pWet);
     wingsRow = row (1, pWings);
+    feetRow = row (1, pFeet);
 
     heading (2, "LAIR");
     row (2, pReverb);
@@ -300,6 +299,8 @@ void BeastiaryEditor::tick()
 {
     if (wingsRow != nullptr)
         wingsRow->setLabel ((int) std::round (proc.getParam (pFormation)) == 4 ? "Wings (brood)" : "Wings");
+    if (feetRow != nullptr)
+        feetRow->setDimmed ((int) std::round (proc.getParam (pFormation)) == 4, "brood flies");
 }
 
 void BeastiaryEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

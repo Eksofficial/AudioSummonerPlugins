@@ -49,4 +49,5 @@ private:
 
     BeastMap map;
     sk::ui::Row* wingsRow = nullptr;
+    sk::ui::Row* feetRow = nullptr;
 };
