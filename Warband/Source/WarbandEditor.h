@@ -34,6 +34,15 @@ private:
     juce::Point<float> listener() const;
     juce::Point<float> voicePos (const WarbandAudioProcessor::VoiceView& v) const;
 
+    // The surround view, shown only while Surround Wrap is in use (5.1 / 7.1 /
+    // binaural with Wrap above 0): you at the centre, the army round you.
+    void paintFront (juce::Graphics& g);
+    void paintWrap (juce::Graphics& g);
+    void updateWrap();
+    juce::Point<float> wrapCentre() const;
+    float wrapRadius (float metres) const;
+    float wrapReach() const;   // radians either side of straight ahead
+
     WarbandAudioProcessor& proc;
     std::array<WarbandAudioProcessor::VoiceView, NV> views {};
     std::array<juce::Point<float>, NV> shown {};
@@ -41,6 +50,12 @@ private:
     std::array<bool, NV> placed {};
     std::array<Dust, maxDust> dust {};
     juce::Random rng { 4711 };
+
+    float morph = 0.0f;                       // 0 = the front view (as before), 1 = the wrap view
+    std::array<juce::Point<float>, NV> shownW {};
+    std::array<bool, NV> placedW {};
+    std::array<Dust, maxDust> dustW {};
+    juce::Random rngW { 1999 };
 
     double time = 0.0;
     float inRef = 0.05f, outRef = 0.05f, inNow = 0.0f, outNow = 0.0f, echoPulse = 0.0f;

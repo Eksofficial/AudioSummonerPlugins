@@ -130,10 +130,316 @@ void WtMap::timerCallback()
     const float echoAmt = proc.getParam (wb::pEcho) / 100.0f;
     echoPulse = echoAmt * juce::jlimit (0.0f, 1.0f, envAgo (proc.getParam (wb::pEchoTime), false) / inRef);
 
+    updateWrap();
     repaint();
 }
 
 void WtMap::paint (juce::Graphics& g)
+{
+    // Stereo, or Wrap at 0: exactly the front view. Otherwise the wrap view,
+    // dissolving between the two when it switches.
+    if (morph <= 0.001f) { paintFront (g); return; }
+    if (morph >= 0.999f) { paintWrap (g); return; }
+    g.beginTransparencyLayer (1.0f - morph);
+    paintFront (g);
+    g.endTransparencyLayer();
+    g.beginTransparencyLayer (morph);
+    paintWrap (g);
+    g.endTransparencyLayer();
+}
+
+//==============================================================================
+juce::Point<float> WtMap::wrapCentre() const { return { getWidth() * 0.5f, getHeight() * 0.5f + 10.0f }; }
+
+float WtMap::wrapRadius (float m) const
+{
+    const float maxR = juce::jmin (getWidth(), getHeight()) * 0.5f - 34.0f;
+    return 36.0f + (maxR - 36.0f) * std::sqrt (juce::jlimit (0.0f, maxMetres, m) / maxMetres);
+}
+
+float WtMap::wrapReach() const
+{
+    return (75.0f + 105.0f * proc.getParam (wb::pWrap) / 100.0f) * juce::MathConstants<float>::pi / 180.0f;
+}
+
+void WtMap::updateWrap()
+{
+    const bool wrapOn = proc.getOutputMode() != 0 && proc.getParam (wb::pWrap) > 0.5f;
+    const float target = wrapOn ? 1.0f : 0.0f;
+    morph += juce::jlimit (-0.1f, 0.1f, target - morph);
+    if (morph <= 0.001f && ! wrapOn) { placedW.fill (false); return; }
+
+    const auto c = wrapCentre();
+    const float reach = wrapReach();
+    const float wobble = proc.getParam (wb::pWobble);
+    for (int i = 0; i < NV; ++i)
+    {
+        const auto& v = views[(size_t) i];
+        if (v.gain < 0.01f) continue;
+        const float az = v.pan * reach;
+        const float r = wrapRadius (v.depthM);
+        auto p = c + juce::Point<float> (std::sin (az) * r, -std::cos (az) * r);
+        p.x += std::sin ((float) time * (1.1f + 0.013f * (float) (i % 37)) + sway[(size_t) i]) * (0.6f + wobble * 0.08f);
+        p.y += std::cos ((float) time * (0.7f + 0.011f * (float) (i % 23)) + sway[(size_t) i]) * (0.4f + wobble * 0.04f);
+        if (! placedW[(size_t) i]) { shownW[(size_t) i] = p; placedW[(size_t) i] = true; }
+        shownW[(size_t) i] += (p - shownW[(size_t) i]) * 0.18f;
+    }
+
+    // murmur and swarm dust, round the army
+    const float mass   = proc.getParam (wb::pMass) / 100.0f;
+    const float murmur = juce::jmin (1.0f, proc.getParam (wb::pMurmur) / 100.0f + 0.6f * mass);
+    const float swarm  = juce::jmin (1.4f, proc.getParam (wb::pSwarm) / 100.0f + 0.9f * mass);
+    const int want = juce::jlimit (0, maxDust, (int) (110.0f * murmur + 50.0f * swarm));
+    for (int k = 0; k < maxDust; ++k)
+    {
+        auto& d = dustW[(size_t) k];
+        if (d.life <= 0.0f)
+        {
+            if (k >= want || ! haveView) continue;
+            const int vi = rngW.nextInt (NV);
+            if (views[(size_t) vi].gain < 0.01f || ! placedW[(size_t) vi]) continue;
+            const auto p = shownW[(size_t) vi];
+            d.x = p.x + (rngW.nextFloat() - 0.5f) * 50.0f;
+            d.y = p.y + (rngW.nextFloat() - 0.5f) * 50.0f;
+            d.vx = (rngW.nextFloat() - 0.5f) * 0.6f;
+            d.vy = -0.1f - rngW.nextFloat() * 0.35f;
+            d.life = 1.0f;
+            d.seed = rngW.nextFloat();
+        }
+        d.x += d.vx;
+        d.y += d.vy;
+        d.life -= 0.006f + 0.004f * d.seed;
+        if (k >= want) d.life -= 0.05f;
+    }
+}
+
+void WtMap::paintWrap (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat();
+    const auto c = wrapCentre();
+    const float reach = wrapReach();
+    const float outerR = wrapRadius (maxMetres);
+
+    juce::Path clip;
+    clip.addRoundedRectangle (b, 10.0f);
+    g.saveState();
+    g.reduceClipRegion (clip);
+
+    // ground and grid
+    g.setColour (wt::mapBg);
+    g.fillRect (b);
+    g.setColour (wt::brass.withAlpha (0.06f));
+    for (float x = 0.0f; x < b.getWidth(); x += 30.0f) g.fillRect (x, 0.0f, 1.0f, b.getHeight());
+    for (float y = 0.0f; y < b.getHeight(); y += 30.0f) g.fillRect (0.0f, y, b.getWidth(), 1.0f);
+
+    // the forest all round the field
+    const float forest = proc.getParam (wb::pForest) / 100.0f;
+    const int trees = (int) (forest * 46.0f);
+    juce::Random tr (99);
+    for (int i = 0; i < 46; ++i)
+    {
+        const float a = tr.nextFloat() * juce::MathConstants<float>::twoPi;
+        const float rr = outerR + 8.0f + tr.nextFloat() * 40.0f;
+        const float x = c.x + std::sin (a) * rr * 1.25f, y = c.y - std::cos (a) * rr;
+        const float s = 5.0f + tr.nextFloat() * 6.0f;
+        if (i >= trees) continue;
+        juce::Path t;
+        t.addTriangle (x - s, y + s * 1.8f, x + s, y + s * 1.8f, x, y);
+        g.setColour (wt::tree.withAlpha (0.75f));
+        g.fillPath (t);
+    }
+
+    // how far the army wraps round you
+    if (reach < juce::MathConstants<float>::pi - 0.01f)
+    {
+        juce::Path wedge;
+        wedge.startNewSubPath (c);
+        wedge.addCentredArc (c.x, c.y, outerR, outerR, 0.0f, -reach, reach, false);
+        wedge.closeSubPath();
+        g.setColour (wt::brass.withAlpha (0.05f));
+        g.fillPath (wedge);
+        g.setColour (wt::brass.withAlpha (0.3f));
+        for (float a : { -reach, reach })
+            g.drawLine (c.x, c.y, c.x + std::sin (a) * outerR, c.y - std::cos (a) * outerR, 1.0f);
+    }
+    else
+    {
+        g.setColour (wt::brass.withAlpha (0.05f));
+        g.fillEllipse (c.x - outerR, c.y - outerR, outerR * 2.0f, outerR * 2.0f);
+    }
+    {
+        juce::Path arc;
+        arc.addCentredArc (c.x, c.y, outerR + 5.0f, outerR + 5.0f, 0.0f, -reach, reach, true);
+        g.setColour (wt::brass.withAlpha (0.6f));
+        g.strokePath (arc, juce::PathStrokeType (2.0f));
+    }
+
+    // distance rings, all the way round
+    const float ringsM[] = { 25.0f, 60.0f, 120.0f, 240.0f };
+    for (float m : ringsM)
+    {
+        const float r = wrapRadius (m);
+        juce::Path ring, dashed;
+        ring.addEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f);
+        const float dashes[] = { 4.0f, 5.0f };
+        juce::PathStrokeType (1.0f).createDashedStroke (dashed, ring, dashes, 2);
+        g.setColour (wt::brass.withAlpha (0.24f - m / 2000.0f));
+        g.fillPath (dashed);
+        g.setColour (wt::dim);
+        g.setFont (wt::sans (9.0f, true));
+        g.drawText (metres (m), juce::Rectangle<float> (c.x + r * 0.71f + 3.0f, c.y - r * 0.71f - 12.0f, 50.0f, 11.0f), juce::Justification::centredLeft, false);
+    }
+
+    // hillside echoes coming back from either side
+    if (echoPulse > 0.01f)
+    {
+        const float period = juce::jmax (0.1f, proc.getParam (wb::pEchoTime) / 1000.0f);
+        const float ph = (float) std::fmod (time / period, 1.0);
+        const float r = outerR + 20.0f - ph * (outerR * 0.7f);
+        for (float a : { -0.9f, 0.9f })
+        {
+            juce::Path arc;
+            arc.addCentredArc (c.x, c.y, r, r, 0.0f, a - 0.4f, a + 0.4f, true);
+            g.setColour (wt::text.withAlpha (0.35f * echoPulse * (1.0f - ph)));
+            g.strokePath (arc, juce::PathStrokeType (1.5f));
+        }
+    }
+
+    // reverb haze round the army
+    const float reverb = proc.getParam (wb::pReverb) / 100.0f;
+    if (haveView && reverb > 0.01f)
+    {
+        const float a = (0.05f + 0.16f * outNow) * reverb;
+        const float hr = wrapRadius (proc.getParam (wb::pDistance) + proc.getParam (wb::pDepth) * 0.5f) + 60.0f;
+        g.setGradientFill (juce::ColourGradient (wt::brass.withAlpha (0.0f), c.x, c.y, wt::brass.withAlpha (a), c.x + hr, c.y, true));
+        g.fillEllipse (c.x - hr, c.y - hr, hr * 2.0f, hr * 2.0f);
+    }
+
+    // dust (Murmur / Swarm)
+    for (auto& d : dustW)
+    {
+        if (d.life <= 0.0f) continue;
+        const float a = d.life * (0.12f + 0.5f * outNow) * (0.6f + 0.4f * d.seed);
+        g.setColour (wt::brass.withAlpha (juce::jlimit (0.0f, 1.0f, a)));
+        const float s = 1.5f + d.seed * 1.5f;
+        g.fillEllipse (d.x - s * 0.5f, d.y - s * 0.5f, s, s);
+    }
+
+    // the army
+    if (haveView)
+        for (int i = 0; i < NV; ++i)
+        {
+            const auto& v = views[(size_t) i];
+            if (v.gain < 0.01f || ! placedW[(size_t) i]) continue;
+            const auto p = shownW[(size_t) i];
+            const float a = act[(size_t) i];
+            const float far = juce::jlimit (0.0f, 1.0f, p.getDistanceFrom (c) / outerR);
+            const float base = v.gain * (0.35f + 0.65f * a) * (1.0f - 0.35f * far);
+            juce::Colour col = v.kind == 1 ? wt::steel : (v.kind == 2 ? wt::rust : (v.kind == 3 ? wt::spark : wt::text));
+            float r = v.kind == 2 ? 6.0f : (v.kind == 1 ? 3.6f : (v.kind == 3 ? 2.2f : 3.0f));
+            r *= 1.0f - 0.3f * far;
+            if (a > 0.08f)
+            {
+                const float gr = r * (2.5f + 3.5f * a);
+                g.setGradientFill (juce::ColourGradient (wt::brass.withAlpha (0.45f * a * v.gain), p.x, p.y,
+                                                         wt::brass.withAlpha (0.0f), p.x + gr, p.y, true));
+                g.fillEllipse (p.x - gr, p.y - gr, gr * 2.0f, gr * 2.0f);
+            }
+            g.setColour (col.withAlpha (juce::jlimit (0.0f, 1.0f, base)));
+            if (v.kind == 2) g.drawEllipse (p.x - r, p.y - r, r * 2.0f, r * 2.0f, 2.0f);
+            else g.fillEllipse (p.x - r, p.y - r, r * 2.0f, r * 2.0f);
+        }
+
+    // distance, straight ahead
+    {
+        const float distM = proc.getParam (wb::pDistance);
+        const float r = wrapRadius (distM);
+        g.setColour (wt::text.withAlpha (0.45f));
+        const float dash[] = { 4.0f, 4.0f };
+        g.drawDashedLine (juce::Line<float> (c.x, c.y - 30.0f, c.x, c.y - r), dash, 2, 1.0f);
+        g.setColour (wt::text);
+        g.setFont (wt::sans (9.5f, true));
+        g.drawText ("DISTANCE " + metres (distM), juce::Rectangle<float> (c.x + 8.0f, c.y - (30.0f + r) * 0.5f - 6.0f, 120.0f, 12.0f),
+                    juce::Justification::centredLeft, false);
+    }
+
+    // you, in the middle of it
+    const auto l = c;
+    if (grimoire::on())
+    {
+        const float sr = 34.0f;
+        g.setColour (wt::text.withAlpha (0.18f));
+        g.drawEllipse (l.x - sr, l.y - sr, sr * 2.0f, sr * 2.0f, 1.0f);
+        for (int i = 0; i < 24; ++i)
+        {
+            const float a = (float) i / 24.0f * juce::MathConstants<float>::twoPi + (float) time * 0.06f;
+            const float r1 = sr + ((i % 2) ? 4.0f : 7.0f);
+            g.drawLine (l.x + sr * std::sin (a), l.y - sr * std::cos (a), l.x + r1 * std::sin (a), l.y - r1 * std::cos (a), 1.0f);
+        }
+        juce::Path pent;
+        for (int i = 0; i <= 5; ++i)
+        {
+            const float a = (float) ((i * 2) % 5) / 5.0f * juce::MathConstants<float>::twoPi - juce::MathConstants<float>::halfPi - (float) time * 0.04f;
+            const float x = l.x + std::cos (a) * sr * 0.85f, y = l.y + std::sin (a) * sr * 0.85f;
+            if (i == 0) pent.startNewSubPath (x, y); else pent.lineTo (x, y);
+        }
+        g.setColour (wt::brass.withAlpha (0.35f + 0.4f * inNow));
+        g.strokePath (pent, juce::PathStrokeType (1.0f));
+    }
+    if (inNow > 0.02f)
+    {
+        const float pr = 14.0f + 22.0f * inNow;
+        g.setColour (wt::brass.withAlpha (0.45f * inNow));
+        g.drawEllipse (l.x - pr, l.y - pr, pr * 2.0f, pr * 2.0f, 1.2f);
+    }
+    juce::Path you;
+    you.addTriangle (l.x - 11.0f, l.y + 8.0f, l.x + 11.0f, l.y + 8.0f, l.x, l.y - 8.0f);
+    g.setColour (wt::brass);
+    g.fillPath (you);
+    g.setFont (wt::sans (9.5f, true));
+    g.drawText ("YOU", juce::Rectangle<float> (l.x - 30.0f, l.y + 12.0f, 60.0f, 12.0f), juce::Justification::centred, false);
+
+    // legend, wrap label and hint
+    {
+        const juce::Rectangle<float> leg (12.0f, 12.0f, 212.0f, 24.0f);
+        g.setColour (wt::bg.withAlpha (0.82f));
+        g.fillRoundedRectangle (leg, 6.0f);
+        g.setFont (wt::sans (10.0f));
+        float x = leg.getX() + 10.0f;
+        auto item = [&] (juce::Colour col, float r, bool ring, const juce::String& t)
+        {
+            g.setColour (col);
+            if (ring) g.drawEllipse (x, leg.getCentreY() - r, r * 2.0f, r * 2.0f, 1.6f);
+            else g.fillEllipse (x, leg.getCentreY() - r, r * 2.0f, r * 2.0f);
+            g.setColour (wt::dim);
+            g.drawText (t, juce::Rectangle<float> (x + r * 2.0f + 5.0f, leg.getY(), 50.0f, leg.getHeight()), juce::Justification::centredLeft, false);
+            x += r * 2.0f + 5.0f + juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t) + 12.0f;
+        };
+        item (wt::text, 3.0f, false, "Voice");
+        item (wt::steel, 3.5f, false, "Deep");
+        item (wt::rust, 4.5f, true, "Giant");
+        item (wt::spark, 2.2f, false, "High");
+
+        const juce::Rectangle<float> hint (b.getRight() - 214.0f, 12.0f, 202.0f, 24.0f);
+        g.setColour (wt::bg.withAlpha (0.82f));
+        g.fillRoundedRectangle (hint, 6.0f);
+        g.setColour (wt::dim);
+        g.drawText ("Drag: up/down distance, sideways width", hint, juce::Justification::centred, false);
+
+        const juce::Rectangle<float> wl (12.0f, b.getBottom() - 36.0f, 150.0f, 24.0f);
+        g.setColour (wt::bg.withAlpha (0.82f));
+        g.fillRoundedRectangle (wl, 6.0f);
+        g.setColour (wt::brass);
+        g.setFont (wt::sans (9.5f, true));
+        g.drawText ("SURROUND WRAP " + juce::String (juce::roundToInt (proc.getParam (wb::pWrap))) + " %", wl, juce::Justification::centred, false);
+    }
+
+    g.restoreState();
+    g.setColour (wt::border);
+    g.drawRoundedRectangle (b.reduced (0.5f), 10.0f, 1.0f);
+}
+
+void WtMap::paintFront (juce::Graphics& g)
 {
     const auto b = getLocalBounds().toFloat();
     const auto l = listener();
