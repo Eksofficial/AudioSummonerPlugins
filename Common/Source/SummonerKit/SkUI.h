@@ -258,6 +258,14 @@ namespace sk::ui
                 from = (float) s.getPositionOfValue (0.0);
             g.setColour (s.isMouseOverOrDragging() ? skc::brass.brighter (0.2f) : skc::brass);
             g.fillRoundedRectangle (juce::jmin (from, sliderPos), cy - 2.0f, std::abs (sliderPos - from), 4.0f, 2.0f);
+            // notch at the default value (double-click returns there)
+            if (s.isDoubleClickReturnEnabled())
+            {
+                const float dx = (float) s.getPositionOfValue (s.getDoubleClickReturnValue());
+                g.setColour (skc::dim.withAlpha (0.9f));
+                g.fillRect (juce::Rectangle<float> (dx - 0.75f, cy - 6.5f, 1.5f, 3.5f));
+                g.fillRect (juce::Rectangle<float> (dx - 0.75f, cy + 3.0f, 1.5f, 3.5f));
+            }
             g.setColour (skc::text);
             g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ sliderPos, cy }));
         }
