@@ -1,0 +1,20 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "LootDsp.h"
+
+struct LootTraits
+{
+    using Dsp  = lot::Dsp;
+    using View = lot::Dsp::View;
+    static constexpr int kNumParams = lot::kNumParams;
+    static constexpr bool hasMemory = true;   // your sound is saved with the session
+    static constexpr int kCeilingParam = lot::pCeiling;
+    static const sk::ParamInfo* params() { return lot::kParams; }
+    static const std::vector<sk::Preset>& presets() { return lot::presets(); }
+    static const char* name() { return "Loot"; }
+    static double tailSeconds() { return 10.0; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+};
+
+using LootProcessor = sk::SkProcessor<LootTraits>;

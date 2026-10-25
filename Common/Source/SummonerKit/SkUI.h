@@ -4,6 +4,12 @@
 // plugins. Same layout language (map on the left, tabbed slider pages on the
 // right, preset bar and bypass up top, footer readout), plus a strip of
 // Grimoire sigil knobs for each plugin's headline controls.
+//
+// Batch II plugins (Castbound, Leviathan, Loot) open in the "Codex" frame
+// instead (EditorSpec::frame = 1): pages on the left, the map on the right
+// with a row of faceted gem knobs under it, square gilt-cornered panels,
+// bookmark tabs, diamond slider thumbs and a "Book II" seal by the title.
+// The original plugins never set it, so they look exactly as before.
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <functional>
@@ -31,6 +37,9 @@ namespace skc
 
     inline juce::Colour bg, panel, mapBg, border, line, text, dim, brass, steel, rust;
     inline juce::Colour tree, spark, alert, menuBg, menuHi;
+
+    // Set by Batch II editors: the Codex frame (see the top of this file).
+    inline bool codex = false;
 
     inline Palette& classic()
     {
@@ -112,7 +121,7 @@ namespace sk::ui
 {
     //==========================================================================
     // Each plugin's emblem, drawn beside its title (and usable as an icon).
-    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt };
+    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem };
 
     inline void drawEmblem (juce::Graphics& g, Emblem e, juce::Rectangle<float> r, juce::Colour c)
     {
@@ -206,8 +215,145 @@ namespace sk::ui
                 g.fillPath (b);
                 return;
             }
+            case Emblem::dice:      // two tumbling dice
+            {
+                for (int k = 0; k < 2; ++k)
+                {
+                    const float ox = k == 0 ? 0.04f : 0.46f, oy = k == 0 ? 0.30f : 0.06f, s = 0.5f;
+                    const float rot = k == 0 ? -0.25f : 0.2f;
+                    juce::Path d;
+                    d.addRoundedRectangle (0.0f, 0.0f, s * w, s * h, w * 0.08f);
+                    const auto tr = juce::AffineTransform::rotation (rot, s * w * 0.5f, s * h * 0.5f).translated (x + ox * w, y + oy * h);
+                    g.strokePath (d, juce::PathStrokeType (w * 0.06f), tr);
+                    const int pips = k == 0 ? 3 : 2;
+                    for (int i = 0; i < pips; ++i)
+                    {
+                        const float u = pips == 3 ? 0.22f + 0.28f * (float) i : 0.3f + 0.4f * (float) i;
+                        juce::Point<float> c (u * s * w, u * s * h);
+                        c.applyTransform (tr);
+                        g.fillEllipse (c.x - w * 0.04f, c.y - w * 0.04f, w * 0.08f, w * 0.08f);
+                    }
+                }
+                return;
+            }
+            case Emblem::comet:     // a spell flying: an orb with a trailing tail
+            {
+                g.fillEllipse (juce::Rectangle<float> (P (0.56f, 0.10f), P (0.92f, 0.46f)));
+                juce::Path t;
+                t.startNewSubPath (P (0.60f, 0.16f));
+                t.quadraticTo (P (0.30f, 0.30f), P (0.06f, 0.94f));
+                t.quadraticTo (P (0.44f, 0.56f), P (0.86f, 0.42f));
+                t.closeSubPath();
+                g.setColour (c.withAlpha (0.55f));
+                g.fillPath (t);
+                g.setColour (c);
+                g.drawLine (juce::Line<float> (P (0.50f, 0.28f), P (0.16f, 0.66f)), w * 0.05f);
+                return;
+            }
+            case Emblem::tentacle:  // waves with a tentacle rising out of them
+            {
+                p.startNewSubPath (P (0.34f, 0.80f));
+                p.cubicTo (P (0.30f, 0.50f), P (0.62f, 0.44f), P (0.58f, 0.24f));
+                p.cubicTo (P (0.56f, 0.12f), P (0.44f, 0.10f), P (0.42f, 0.20f));
+                g.strokePath (p, juce::PathStrokeType (w * 0.11f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                for (int i = 0; i < 2; ++i)
+                {
+                    juce::Path wv;
+                    const float yy = 0.80f + 0.12f * (float) i;
+                    wv.startNewSubPath (P (0.04f, yy));
+                    for (int k = 0; k < 4; ++k)
+                        wv.quadraticTo (P (0.04f + 0.23f * (float) k + 0.115f, yy - 0.08f), P (0.04f + 0.23f * (float) (k + 1), yy));
+                    g.strokePath (wv, stroke);
+                }
+                return;
+            }
+            case Emblem::gem:       // a cut gem
+            {
+                p.startNewSubPath (P (0.24f, 0.14f)); p.lineTo (P (0.76f, 0.14f)); p.lineTo (P (0.96f, 0.38f));
+                p.lineTo (P (0.50f, 0.94f)); p.lineTo (P (0.04f, 0.38f)); p.closeSubPath();
+                g.fillPath (p);
+                g.setColour (c.darker (0.9f));
+                juce::Path f;
+                f.startNewSubPath (P (0.04f, 0.38f)); f.lineTo (P (0.96f, 0.38f));
+                f.startNewSubPath (P (0.24f, 0.14f)); f.lineTo (P (0.36f, 0.38f)); f.lineTo (P (0.50f, 0.14f)); f.lineTo (P (0.64f, 0.38f)); f.lineTo (P (0.76f, 0.14f));
+                f.startNewSubPath (P (0.36f, 0.38f)); f.lineTo (P (0.50f, 0.94f)); f.lineTo (P (0.64f, 0.38f));
+                g.strokePath (f, juce::PathStrokeType (w * 0.035f));
+                return;
+            }
             default: return;
         }
+    }
+
+    // Batch II gem knob: a faceted octagon inside a ring of pips that light up.
+    inline void gemKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot)
+    {
+        constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;
+        const float a = a0 + juce::jlimit (0.0f, 1.0f, pos) * (a1 - a0);
+        const int pips = 25;
+        for (int i = 0; i < pips; ++i)
+        {
+            const float t = (float) i / (float) (pips - 1);
+            const float pa = a0 + t * (a1 - a0);
+            const bool lit = t <= pos + 0.001f && pos > 0.001f;
+            const float pr = r + 6.0f, ps = (i % 6 == 0) ? 2.6f : 1.8f;
+            g.setColour (lit ? (hot ? skc::brass.brighter (0.3f) : skc::brass) : skc::border);
+            g.fillEllipse (c.x + pr * std::sin (pa) - ps * 0.5f, c.y - pr * std::cos (pa) - ps * 0.5f, ps, ps);
+        }
+        // the gem body
+        juce::Path oct;
+        const float br = r - 1.0f;
+        for (int i = 0; i < 8; ++i)
+        {
+            const float oa = juce::MathConstants<float>::twoPi * ((float) i + 0.5f) / 8.0f;
+            const float px = c.x + br * std::sin (oa), py = c.y - br * std::cos (oa);
+            if (i == 0) oct.startNewSubPath (px, py); else oct.lineTo (px, py);
+        }
+        oct.closeSubPath();
+        g.setGradientFill (juce::ColourGradient (skc::panel.brighter (0.35f), c.x - br, c.y - br, skc::bg, c.x + br, c.y + br, false));
+        g.fillPath (oct);
+        g.setColour (hot ? skc::brass : skc::line);
+        g.strokePath (oct, juce::PathStrokeType (1.2f));
+        // the table (inner facet) and spokes
+        juce::Path tab;
+        const float tr = br * 0.48f;
+        for (int i = 0; i < 8; ++i)
+        {
+            const float oa = juce::MathConstants<float>::twoPi * ((float) i + 0.5f) / 8.0f;
+            const float px = c.x + tr * std::sin (oa), py = c.y - tr * std::cos (oa);
+            if (i == 0) tab.startNewSubPath (px, py); else tab.lineTo (px, py);
+            g.setColour (skc::line.withAlpha (0.6f));
+            g.drawLine (px, py, c.x + br * std::sin (oa), c.y - br * std::cos (oa), 0.8f);
+        }
+        tab.closeSubPath();
+        g.setColour (skc::brass.withAlpha (0.08f + 0.22f * pos));
+        g.fillPath (tab);
+        g.setColour (skc::line);
+        g.strokePath (tab, juce::PathStrokeType (0.8f));
+        // pointer
+        g.setColour (skc::text);
+        g.drawLine (c.x + tr * 0.4f * std::sin (a), c.y - tr * 0.4f * std::cos (a),
+                    c.x + (br - 3.0f) * std::sin (a), c.y - (br - 3.0f) * std::cos (a), 2.0f);
+        g.setColour (skc::brass);
+        g.fillEllipse (c.x + (br - 3.0f) * std::sin (a) - 2.5f, c.y - (br - 3.0f) * std::cos (a) - 2.5f, 5.0f, 5.0f);
+    }
+
+    // Batch II gilt corners: small L-brackets at the four corners of a box.
+    inline void giltCorners (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c, float len = 12.0f, float th = 1.5f)
+    {
+        g.setColour (c);
+        const float x0 = r.getX(), y0 = r.getY(), x1 = r.getRight(), y1 = r.getBottom();
+        g.fillRect (x0, y0, len, th);           g.fillRect (x0, y0, th, len);
+        g.fillRect (x1 - len, y0, len, th);     g.fillRect (x1 - th, y0, th, len);
+        g.fillRect (x0, y1 - th, len, th);      g.fillRect (x0, y1 - len, th, len);
+        g.fillRect (x1 - len, y1 - th, len, th); g.fillRect (x1 - th, y1 - len, th, len);
+        auto diamond = [&] (float cx, float cy)
+        {
+            juce::Path d;
+            d.addQuadrilateral (cx, cy - 3.0f, cx + 3.0f, cy, cx, cy + 3.0f, cx - 3.0f, cy);
+            g.fillPath (d);
+        };
+        diamond (x0 + len + 5.0f, y0 + th * 0.5f); diamond (x1 - len - 5.0f, y0 + th * 0.5f);
+        diamond (x0 + len + 5.0f, y1 - th * 0.5f); diamond (x1 - len - 5.0f, y1 - th * 0.5f);
     }
 
     //==========================================================================
@@ -249,6 +395,33 @@ namespace sk::ui
                                juce::Slider::SliderStyle, juce::Slider& s) override
         {
             const float cy = (float) y + (float) h * 0.5f;
+            if (skc::codex)
+            {
+                // Batch II: a hairline track, a gilt fill and a diamond thumb
+                g.setColour (skc::border);
+                g.fillRect ((float) x, cy - 1.0f, (float) w, 2.0f);
+                const auto range = s.getRange();
+                float from = minPos;
+                if (range.getStart() < 0.0 && range.getEnd() > 0.0)
+                    from = (float) s.getPositionOfValue (0.0);
+                g.setColour (s.isMouseOverOrDragging() ? skc::brass.brighter (0.2f) : skc::brass);
+                g.fillRect (juce::jmin (from, sliderPos), cy - 1.5f, std::abs (sliderPos - from), 3.0f);
+                if (s.isDoubleClickReturnEnabled())
+                {
+                    const float dx = (float) s.getPositionOfValue (s.getDoubleClickReturnValue());
+                    g.setColour (skc::dim.withAlpha (0.9f));
+                    g.fillRect (juce::Rectangle<float> (dx - 0.5f, cy - 6.0f, 1.0f, 3.0f));
+                }
+                juce::Path d;
+                const float k = s.isMouseOverOrDragging() ? 7.0f : 6.0f;
+                d.addQuadrilateral (sliderPos, cy - k, sliderPos + k, cy, sliderPos, cy + k, sliderPos - k, cy);
+                g.setColour (skc::bg);
+                g.fillPath (d);
+                g.setColour (skc::brass);
+                g.strokePath (d, juce::PathStrokeType (1.5f));
+                g.fillEllipse (sliderPos - 1.5f, cy - 1.5f, 3.0f, 3.0f);
+                return;
+            }
             g.setColour (skc::border);
             g.fillRoundedRectangle ((float) x, cy - 2.0f, (float) w, 4.0f, 2.0f);
             // bipolar sliders fill from the centre
@@ -277,6 +450,12 @@ namespace sk::ui
             const auto c = juce::Rectangle<float> ((float) x, (float) y, (float) w, (float) h).getCentre();
             const float r = (float) juce::jmin (w, h) * 0.5f - 12.0f;
             const bool hot = s.isMouseOverOrDragging();
+
+            if (skc::codex)
+            {
+                gemKnob (g, c, r, pos, hot);
+                return;
+            }
 
             if (grimoire::on())
             {
@@ -439,10 +618,11 @@ namespace sk::ui
             {
                 const auto r = cell (i).toFloat().reduced (2.0f);
                 const bool on = i == sel;
+                const float rad = skc::codex ? 1.5f : 4.0f;
                 g.setColour (on ? skc::brass : skc::panel);
-                g.fillRoundedRectangle (r, 4.0f);
+                g.fillRoundedRectangle (r, rad);
                 g.setColour (on ? skc::brass : (i == hover ? skc::dim : skc::border));
-                g.drawRoundedRectangle (r, 4.0f, 1.0f);
+                g.drawRoundedRectangle (r, rad, 1.0f);
                 g.setColour (on ? skc::bg : skc::dim);
                 g.setFont (skc::sans (10.5f, on));
                 g.drawFittedText (proc.info (idx).choices[i], r.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, 0.75f);
@@ -634,6 +814,27 @@ namespace sk::ui
         {
             const auto b = getLocalBounds().toFloat().reduced (0.5f);
             const bool on = getToggleState();
+            if (tab && skc::codex)
+            {
+                // Batch II bookmark tabs
+                const auto t = b.reduced (1.5f, 0.0f);
+                if (on)
+                {
+                    juce::Path m;
+                    m.addRoundedRectangle (t.getX(), t.getY(), t.getWidth(), t.getHeight(), 3.0f, 3.0f, true, true, false, false);
+                    g.setColour (skc::brass);
+                    g.fillPath (m);
+                }
+                else
+                {
+                    g.setColour (over ? skc::brass.withAlpha (0.14f) : skc::panel);
+                    g.fillRoundedRectangle (t.withTrimmedTop (3.0f), 2.0f);
+                }
+                g.setColour (on ? skc::bg : (over ? skc::text : skc::dim));
+                g.setFont (grimoire::on() ? grimoire::display (12.5f) : skc::title (10.5f));
+                g.drawFittedText (getButtonText(), t.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                return;
+            }
             if (tab)
             {
                 g.setColour (on ? skc::brass : (over ? skc::text : skc::dim));
@@ -720,6 +921,24 @@ namespace sk::ui
         {
             for (auto& h : headings)
             {
+                if (skc::codex)
+                {
+                    // Batch II: a diamond, the heading, and a dotted rule
+                    const float y = (float) h.second + 8.0f;
+                    juce::Path d;
+                    d.addQuadrilateral (4.0f, y - 4.0f, 8.0f, y, 4.0f, y + 4.0f, 0.0f, y);
+                    g.setColour (skc::brass);
+                    g.fillPath (d);
+                    const auto f = grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f);
+                    g.setFont (f);
+                    g.setColour (skc::text);
+                    const juce::String t = grimoire::on() ? h.first.toLowerCase().substring (0, 1).toUpperCase() + h.first.toLowerCase().substring (1) : h.first;
+                    g.drawText (t, juce::Rectangle<float> (14.0f, y - 8.0f, (float) getWidth(), 16.0f), juce::Justification::centredLeft, false);
+                    const float x0 = 14.0f + juce::GlyphArrangement::getStringWidth (f, t) + 8.0f;
+                    g.setColour (skc::border);
+                    for (float x = x0; x < (float) getWidth(); x += 4.0f) g.fillRect (x, y, 1.5f, 1.0f);
+                    continue;
+                }
                 if (grimoire::on())
                 {
                     grimoire::heading (g, h.first.toLowerCase().substring (0, 1).toUpperCase() + h.first.toLowerCase().substring (1),
@@ -771,7 +990,7 @@ namespace sk::ui
         void beginClip (juce::Graphics& g)
         {
             juce::Path clip;
-            clip.addRoundedRectangle (getLocalBounds().toFloat(), 10.0f);
+            clip.addRoundedRectangle (getLocalBounds().toFloat(), skc::codex ? 3.0f : 10.0f);
             g.saveState();
             g.reduceClipRegion (clip);
             g.setColour (skc::mapBg);
@@ -781,6 +1000,16 @@ namespace sk::ui
         void endClip (juce::Graphics& g)
         {
             g.restoreState();
+            if (skc::codex)
+            {
+                const auto b = getLocalBounds().toFloat();
+                g.setColour (skc::border);
+                g.drawRoundedRectangle (b.reduced (0.5f), 3.0f, 1.0f);
+                g.setColour (skc::border.withAlpha (0.6f));
+                g.drawRect (b.reduced (4.5f), 1.0f);
+                giltCorners (g, b.reduced (1.0f), skc::brass, 14.0f, 1.6f);
+                return;
+            }
             g.setColour (skc::border);
             g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 10.0f, 1.0f);
         }
@@ -934,8 +1163,9 @@ namespace sk::ui
     {
         juce::String grimoireTitleA, grimoireTitleB, grimoireTagline;
         juce::String classicTitle, classicTagline;
-        juce::StringArray tabs;   // up to 4
+        juce::StringArray tabs;   // up to 5
         Emblem emblem = Emblem::none;
+        int frame = 0;            // 0 = war table (the original plugins), 1 = Batch II codex
     };
 
     // The shared editor frame (Warband's layout, with a sigil-knob strip).
@@ -946,10 +1176,15 @@ namespace sk::ui
         static inline const juce::Rectangle<int> mapRect   { 20, 64, 540, 472 };
         static inline const juce::Rectangle<int> panelRect { 578, 64, 302, 472 };
         static constexpr int knobH = 108, pagesY = 64 + knobH + 42, pagesH = 536 - pagesY;
+        // Batch II codex frame: pages on the left, the map on the right, gem knobs under the map
+        static inline const juce::Rectangle<int> cxPanel { 20, 64, 302, 472 };
+        static inline const juce::Rectangle<int> cxMap   { 340, 64, 540, 360 };
+        static inline const juce::Rectangle<int> cxKnobs { 340, 432, 540, 104 };
 
         Editor (SkProcessorBase& p, EditorSpec s)
             : juce::AudioProcessorEditor (&p), proc (p), spec (std::move (s)), presetBar (p)
         {
+            skc::codex = spec.frame == 1;
             skc::applyStyle();
             lnf.refresh();
             setLookAndFeel (&lnf);
@@ -959,7 +1194,7 @@ namespace sk::ui
             bypassButton.setClickingTogglesState (true);
             bypassAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.state->getParameter ("bypass"), bypassButton, nullptr);
 
-            numTabs = juce::jlimit (1, 4, spec.tabs.size());
+            numTabs = juce::jlimit (1, maxTabs, spec.tabs.size());
             for (int i = 0; i < numTabs; ++i)
             {
                 tabs[(size_t) i] = std::make_unique<TextButton> (spec.tabs[i], true);
@@ -1063,7 +1298,7 @@ namespace sk::ui
             c->setBounds (0, pg.cursor, panelRect.getWidth(), h);
             pg.addAndMakeVisible (*c);
             pg.cursor += advance;
-            jassert (pg.cursor <= pagesH + 4);
+            jassert (pg.cursor <= ((skc::codex || knobs.empty()) ? 440 : pagesH + 4));
             auto* raw = c.get();
             owned.push_back (std::unique_ptr<juce::Component> (c.release()));
             return raw;
@@ -1105,10 +1340,29 @@ namespace sk::ui
 
         void resized() override
         {
-            if (map != nullptr) map->setBounds (mapRect);
             presetBar.setBounds (kW - 20 - 300, 18, 300, 30);
             bypassButton.setBounds (kW - 20 - 300 - 92, 18, 80, 30);
             styleSwitch.setBounds (430, footY + 9, 140, 24);
+
+            if (skc::codex)
+            {
+                if (map != nullptr) map->setBounds (cxMap);
+                const int nk = (int) knobs.size();
+                if (nk > 0)
+                {
+                    const int kw = cxKnobs.getWidth() / nk;
+                    for (int i = 0; i < nk; ++i)
+                        knobs[(size_t) i]->setBounds (cxKnobs.getX() + i * kw, cxKnobs.getY(), kw, cxKnobs.getHeight());
+                }
+                const int tabW = cxPanel.getWidth() / numTabs;
+                for (int i = 0; i < numTabs; ++i)
+                    tabs[(size_t) i]->setBounds (cxPanel.getX() + i * tabW, cxPanel.getY(), tabW, 28);
+                for (auto& page : pages)
+                    page.setBounds (cxPanel.getX(), cxPanel.getY() + 40, cxPanel.getWidth(), cxPanel.getHeight() - 40);
+                return;
+            }
+
+            if (map != nullptr) map->setBounds (mapRect);
 
             const int nk = (int) knobs.size();
             if (nk > 0)
@@ -1126,9 +1380,104 @@ namespace sk::ui
                 page.setBounds (panelRect.getX(), tabsY + 36, panelRect.getWidth(), panelRect.getBottom() - tabsY - 36);
         }
 
+        void paintCodexChrome (juce::Graphics& g)
+        {
+            const auto r = getLocalBounds().toFloat();
+            if (grimoire::on())
+            {
+                g.setColour (grimoire::col::bg);
+                g.fillRect (r);
+                // the glow comes up from behind the map
+                const auto glowC = skc::grimoireAccent().glow;
+                g.setGradientFill (juce::ColourGradient (glowC.withAlpha (0.95f), (float) cxMap.getCentreX(), (float) cxMap.getCentreY(),
+                                                         glowC.withAlpha (0.0f), (float) cxMap.getCentreX() + 470.0f, (float) cxMap.getCentreY(), true));
+                g.fillRect (r);
+            }
+            else
+                g.fillAll (skc::bg);
+
+            // a gilt inner frame round the whole window
+            g.setColour (skc::border.withAlpha (0.7f));
+            g.drawRect (r.reduced (6.5f), 1.0f);
+            giltCorners (g, r.reduced (6.0f), skc::brass.withAlpha (0.8f), 18.0f, 1.5f);
+
+            // the seal: the emblem inside a double ring, "II" on its rim
+            const juce::Point<float> sc (42.0f, 33.0f);
+            g.setColour (skc::panel);
+            g.fillEllipse (sc.x - 21.0f, sc.y - 21.0f, 42.0f, 42.0f);
+            g.setColour (skc::brass);
+            g.drawEllipse (sc.x - 21.0f, sc.y - 21.0f, 42.0f, 42.0f, 1.4f);
+            g.setColour (skc::brass.withAlpha (0.5f));
+            g.drawEllipse (sc.x - 17.0f, sc.y - 17.0f, 34.0f, 34.0f, 0.8f);
+            drawEmblem (g, spec.emblem, { sc.x - 11.0f, sc.y - 11.0f, 22.0f, 22.0f }, skc::brass);
+
+            // title, with a "Book II" ribbon, and the tagline beneath
+            float tw = 0.0f;
+            if (grimoire::on())
+            {
+                juce::AttributedString t;
+                t.setJustification (juce::Justification::centredLeft);
+                t.append (spec.grimoireTitleA, grimoire::display (30.0f), skc::text);
+                t.append (spec.grimoireTitleB, grimoire::display (30.0f), skc::brass);
+                t.draw (g, { 74.0f, 4.0f, 300.0f, 36.0f });
+                tw = juce::GlyphArrangement::getStringWidth (grimoire::display (30.0f), spec.grimoireTitleA + spec.grimoireTitleB);
+                g.setColour (skc::dim);
+                g.setFont (grimoire::italic (14.0f));
+                g.drawText (spec.grimoireTagline, 75, 36, 380, 18, juce::Justification::centredLeft, false);
+            }
+            else
+            {
+                const auto tf = skc::title (21.0f).withExtraKerningFactor (0.16f);
+                g.setColour (skc::brass);
+                g.setFont (tf);
+                g.drawText (spec.classicTitle, 74, 6, 300, 30, juce::Justification::centredLeft, false);
+                tw = juce::GlyphArrangement::getStringWidth (tf, spec.classicTitle);
+                g.setColour (skc::dim);
+                g.setFont (skc::sans (9.5f).withExtraKerningFactor (0.22f));
+                g.drawText (spec.classicTagline, 75, 36, 380, 16, juce::Justification::centredLeft, false);
+            }
+            const juce::Rectangle<float> rib (74.0f + tw + 12.0f, 13.0f, 50.0f, 16.0f);
+            juce::Path rp;
+            rp.startNewSubPath (rib.getX(), rib.getY());
+            rp.lineTo (rib.getRight(), rib.getY());
+            rp.lineTo (rib.getRight() - 5.0f, rib.getCentreY());
+            rp.lineTo (rib.getRight(), rib.getBottom());
+            rp.lineTo (rib.getX(), rib.getBottom());
+            rp.closeSubPath();
+            g.setColour (skc::brass.withAlpha (0.2f));
+            g.fillPath (rp);
+            g.setColour (skc::brass);
+            g.strokePath (rp, juce::PathStrokeType (1.0f));
+            g.setFont (skc::sans (8.5f, true).withExtraKerningFactor (0.15f));
+            g.drawText ("BOOK II", rib.withTrimmedRight (5.0f), juce::Justification::centred, false);
+
+            // the gem-knob altar under the map
+            if (! knobs.empty())
+            {
+                const auto kr = cxKnobs.toFloat();
+                g.setColour (skc::panel);
+                g.fillRoundedRectangle (kr, 3.0f);
+                g.setColour (skc::border);
+                g.drawRoundedRectangle (kr.reduced (0.5f), 3.0f, 1.0f);
+                giltCorners (g, kr.reduced (1.0f), skc::brass.withAlpha (0.7f), 9.0f, 1.2f);
+                const int nk = (int) knobs.size();
+                g.setColour (skc::border);
+                for (int i = 1; i < nk; ++i)
+                {
+                    const float x = kr.getX() + kr.getWidth() * (float) i / (float) nk;
+                    for (float y = kr.getY() + 14.0f; y < kr.getBottom() - 14.0f; y += 4.0f) g.fillRect (x, y, 1.0f, 1.5f);
+                }
+            }
+            // a hairline under the bookmark tabs
+            g.setColour (skc::brass.withAlpha (0.6f));
+            g.fillRect (cxPanel.getX(), cxPanel.getY() + 28, cxPanel.getWidth(), 1);
+        }
+
         void paint (juce::Graphics& g) override
         {
-            if (grimoire::on())
+            if (skc::codex)
+                paintCodexChrome (g);
+            else if (grimoire::on())
             {
                 // the Grimoire background, with this plugin's glow
                 const auto r = getLocalBounds().toFloat();
@@ -1169,7 +1518,8 @@ namespace sk::ui
             // knob strip frame and tab rule
             const int nk = (int) knobs.size();
             const int tabsY = panelRect.getY() + (nk > 0 ? knobH + 8 : 0);
-            if (nk > 0)
+            if (skc::codex) {}
+            else if (nk > 0)
             {
                 const auto kr = juce::Rectangle<float> ((float) panelRect.getX(), (float) panelRect.getY(), (float) panelRect.getWidth(), (float) knobH);
                 if (grimoire::on()) grimoire::panel (g, kr, 3.0f);
@@ -1182,7 +1532,7 @@ namespace sk::ui
                 }
             }
             g.setColour (skc::border);
-            g.fillRect (panelRect.getX(), tabsY + 27, panelRect.getWidth(), 1);
+            if (! skc::codex) g.fillRect (panelRect.getX(), tabsY + 27, panelRect.getWidth(), 1);
 
             // footer
             g.fillRect (20, footY, kW - 40, 1);
@@ -1246,9 +1596,10 @@ namespace sk::ui
         PresetBar presetBar;
         TextButton bypassButton { "BYPASS" };
         juce::Component* map = nullptr;
+        static constexpr int maxTabs = 5;
         int numTabs = 1;
-        std::array<std::unique_ptr<TextButton>, 4> tabs;
-        std::array<Page, 4> pages;
+        std::array<std::unique_ptr<TextButton>, maxTabs> tabs;
+        std::array<Page, maxTabs> pages;
         std::vector<std::unique_ptr<Knob>> knobs;
         std::vector<std::unique_ptr<juce::Component>> owned;
         std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;

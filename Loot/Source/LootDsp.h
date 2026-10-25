@@ -1,0 +1,548 @@
+#pragma once
+
+// Loot DSP: any short sound becomes a pickup, gem, level-up or menu sound.
+//
+//   Kind      - the note pattern and the chime's timbre: Coin (the classic
+//               two-note bling), Gem (glassy), Level Up (a major arpeggio),
+//               Menu (one or two blips), Power-Up (a rising run), Heal (soft
+//               major-seventh), Unlock (metallic) or Error (falling tritone)
+//   Rarity    - how far the pattern goes and how big it gets: Common is a
+//               blip, Legendary runs the whole pattern, lands on a held
+//               chord, adds a thump and a wide shine
+//   Your Sound - your sound (memory slot 0, saved with the session) played
+//               on every note, pitched to it. Drop a file, or Arm and hit
+//               the input. With nothing loaded a small built-in "tink" is used.
+//   Chime, Sparkle, Shine (shimmer tail), Thump (sub) and 8-Bit (bit and
+//               sample-rate crush) layer on top.
+
+#include "SkDsp.h"
+#include "SkSpatial.h"
+#include "LootParams.h"
+#include <array>
+
+namespace lot
+{
+    class Dsp
+    {
+    public:
+        static constexpr int NV = 14, NS = 20, MAXN = 12, SLOTS = 1;
+        static constexpr double kMaxSeconds = 4.0;
+
+        struct View
+        {
+            bool active = false, armed = false, recording = false, usingStarter = true;
+            int kind = 0, rarity = 2, numNotes = 0, current = -1, playCount = 0, memVersion = 0;
+            bool chord = false;
+            std::array<float, MAXN> notes {};
+            float t = 0, step = 0.07f, sampleSeconds = 0, level = 0, sparkle = 0;
+        };
+
+        //======================================================================
+        // The note pattern for a kind and rarity (semitones above the root).
+        // Shared with the editor so the map always shows what will play.
+        static int pattern (int kind, int rarity, std::array<float, MAXN>& out, bool& chord)
+        {
+            static const int base[8][MAXN] =
+            {
+                { 0, 5, 12, 17, 24, 29, 36, 41, 48, 53, 60, 65 },          // Coin
+                { 0, 7, 12, 16, 19, 24, 28, 31, 36, 40, 43, 48 },          // Gem
+                { 0, 4, 7, 12, 16, 19, 24, 28, 31, 36, 40, 43 },           // Level Up
+                { 0, 7, 12, 19, 24, 31, 36, 43, 48, 55, 60, 67 },          // Menu
+                { 0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19 },              // Power-Up
+                { 0, 4, 7, 11, 14, 16, 19, 23, 26, 28, 31, 35 },           // Heal
+                { 0, 7, 12, 19, 24, 31, 36, 43, 48, 55, 60, 67 },          // Unlock
+                { 6, 0, -6, -12, -18, -24, -30, -36, -42, -48, -54, -60 }, // Error
+            };
+            static const int counts[8][5] =
+            {
+                { 2, 3, 4, 5, 6 }, { 2, 3, 4, 6, 7 }, { 3, 4, 5, 6, 8 }, { 1, 2, 2, 3, 4 },
+                { 4, 6, 8, 10, 12 }, { 2, 3, 4, 5, 6 }, { 2, 3, 4, 4, 5 }, { 2, 2, 3, 3, 4 },
+            };
+            kind = std::max (0, std::min (7, kind));
+            rarity = std::max (0, std::min (4, rarity));
+            const int n = counts[kind][rarity];
+            for (int i = 0; i < MAXN; ++i) out[(size_t) i] = (float) base[kind][i];
+            chord = rarity == 4 && kind != 3 && kind != 7;
+            return n;
+        }
+
+        //======================================================================
+        void prepare (double sampleRate)
+        {
+            sr = sampleRate;
+            cap = (int) (kMaxSeconds * sr);
+            mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
+            mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
+            makeStarter();
+            preRing.init ((int) (0.05 * sr) + 16);
+            shimRing.init ((int) (0.25 * sr));
+            reverb.prepare (sr, 1.8, 90210u);
+            limiter.prepare (sr);
+            spatial.prepare (sr);
+            fastEnv.set (sr, 0.0008, 0.03);
+            slowEnv.set (sr, 0.03, 0.35);
+            recEnv.set (sr, 0.002, 0.05);
+            shimSh.setWindow (0.06 * sr);
+            shimSh.setCents (1200.0);
+            shimHp.c = sk::lpCoef (300.0, sr);
+            subClick.highpass (sr, 1800.0, 0.7);
+            reset();
+        }
+
+        void reset()
+        {
+            preRing.clear(); shimRing.clear(); reverb.reset(); limiter.reset();
+            for (auto& v : voices) v.on = false;
+            for (auto& s : sparks) s.on = false;
+            playT = -1; armed = false; recording = false; holdoff = 0;
+            for (auto& h : hold) h = 0.0;
+            holdN = 0;
+            dirty = true;
+        }
+
+        int getLatencySamples() const { return limiter.latency(); }
+
+        void setOutput (sk::OutMode m, double lfe)
+        {
+            spatial.setLfe (lfe);
+            if (m != spatial.mode()) { spatial.setMode (m); dirty = true; }
+        }
+
+        void regenerate (unsigned int newSeed) { rng.seed (newSeed); }
+
+        void command (int c)
+        {
+            if (c == cmdPlay) startPlay();
+            else if (c == cmdArm) { armed = ! armed; recording = false; }
+            else if (c == cmdForget) { if (mMeta.size() >= 3) { mMeta[0] = mMeta[1] = mMeta[2] = 0.0f; ++memVersion; } }
+        }
+
+        // ---- your sound (saved with the session) ----
+        int memSlots() const { return SLOTS; }
+        int memSlotCap() const { return cap; }
+        std::vector<float>& memAudio() { return mAudio; }
+        std::vector<float>& memMeta() { return mMeta; }
+        void setCaptureAllowed (bool b) { captureAllowed = b; if (! b) recording = false; }
+        void memorySwapped()
+        {
+            if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
+            {
+                mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
+                mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
+            }
+            recording = false;
+            playT = -1;
+            ++memVersion;
+            updateSeedGain();
+        }
+
+        bool usingStarter() const { return mMeta.size() < 3 || mMeta[0] < 32.0f; }
+
+        //======================================================================
+        void setParams (const float* v)
+        {
+            bool changed = false;
+            for (int i = 0; i < kNumParams; ++i)
+                if (v[i] != last[(size_t) i]) { changed = true; last[(size_t) i] = v[i]; }
+            if (! changed && ! dirty) return;
+
+            kind      = std::max (0, std::min (7, (int) std::lround (v[pKind])));
+            rarity    = std::max (0, std::min (4, (int) std::lround (v[pRarity])));
+            rootRat   = std::pow (2.0, v[pRoot] / 12.0);
+            step      = v[pSpeed] * 0.001;
+            seedLv    = v[pSeed] / 100.0;
+            chimeLv   = v[pChime] / 100.0;
+            sparkleLv = v[pSparkle] / 100.0;
+            shineLv   = v[pShimmer] / 100.0;
+            subLv     = v[pSub] / 100.0;
+            retro     = v[pRetro] / 100.0;
+            inputTrig = v[pTrigger] > 0.5f;
+            width     = v[pWidth] / 100.0;
+            dryAmt    = v[pDry] / 100.0;
+            outGain   = sk::dbToLin (v[pOutput]);
+            limiter.setCeiling (sk::dbToLin (v[pCeiling]));
+            const double rk = rarity / 4.0;
+            reverb.set (1.0 + 0.6 * rk, 0.6 + 2.4 * rk + 1.5 * shineLv, 9000.0, 1.0);
+            spatial.place (centre, 0.0, 0.0, 0.7071, 0.7071);
+            holdN = 1 + (int) std::lround (7.0 * retro * retro);
+            bits = std::pow (2.0, 15.0 - 11.0 * retro);
+            updateSeedGain();
+            dirty = false;
+        }
+
+        //======================================================================
+        inline void process (double inL, double inR, double* out)
+        {
+            const double mono = 0.5 * (inL + inR);
+            preRing.push (mono);
+            const double fe = fastEnv.process (mono), se = slowEnv.process (mono);
+            if (holdoff > 0) --holdoff;
+            const bool onset = holdoff <= 0 && fe > 0.015 && fe > se * 2.0;
+            if (onset) holdoff = (int) (0.12 * sr);
+
+            // capture: Arm, then the next hit becomes your sound
+            if (recording) recordSample (mono, onset);
+            else if (armed && onset && captureAllowed) startRecording();
+            else if (inputTrig && onset && ! armed) startPlay();
+
+            spatial.begin (bus);
+            spatial.begin (tailBus);
+            double send = 0.0;
+
+            if (playT >= 0)
+            {
+                // fire the notes on schedule
+                while (nextNote < numNotes + (chord ? 1 : 0) && playT >= noteAt (nextNote))
+                {
+                    if (nextNote < numNotes) startNote (nextNote, false);
+                    else
+                        for (int k = std::max (0, numNotes - 4); k < numNotes; ++k) startNote (k, true);
+                    ++nextNote;
+                }
+
+                // sparkles while it plays
+                if (sparkleLv > 0.0 && playT < sparkleUntil && rng.chance (sparkleLv * (6.0 + 16.0 * rarity) / sr))
+                    spawnSpark (0.6);
+
+                for (auto& v : voices)
+                {
+                    if (! v.on) continue;
+                    const double s = voiceSample (v);
+                    bus.add (s, v.pan);
+                    send += s;
+                }
+                for (auto& sp : sparks)
+                {
+                    if (! sp.on) continue;
+                    const double t = (double) sp.n / sr;
+                    sp.ph += sp.f / sr;
+                    if (sp.ph >= 1.0) sp.ph -= 1.0;
+                    const double s = sk::sin01 (sp.ph) * std::exp (-t / sp.decay) * std::min (1.0, t * 4000.0) * sp.amp;
+                    bus.add (s, sp.pan);
+                    send += s * 1.5;
+                    if (++sp.n >= sp.len) sp.on = false;
+                }
+                // thump
+                if (subT >= 0)
+                {
+                    const double t = subT / sr;
+                    subPh += (38.0 + 50.0 * std::exp (-t * 18.0)) * rootRat / sr;
+                    if (subPh >= 1.0) subPh -= 1.0;
+                    const double s = (sk::sin01 (subPh) * std::exp (-t / 0.22) + subClick.process (t < 0.004 ? rng.bip() : 0.0) * 0.3) * subAmp;
+                    bus.add (s, centre);
+                    if (++subT > (long long) (1.2 * sr)) subT = -1;
+                }
+
+                // 8-bit: hold and quantise every channel
+                if (retro > 0.001)
+                {
+                    if (++holdCount >= holdN)
+                    {
+                        holdCount = 0;
+                        for (int i = 0; i < bus.n; ++i) hold[(size_t) i] = std::round (bus.v[i] * bits) / bits;
+                    }
+                    const double m = std::min (1.0, retro * 1.6);
+                    for (int i = 0; i < bus.n; ++i) bus.v[i] += (hold[(size_t) i] - bus.v[i]) * m;
+                }
+
+                // the shine
+                const double back = shimSh.process (shimRing, 1.0);
+                const double loop = std::tanh ((back - shimHp.process (back)) * shineLv * (0.25 + 0.15 * rarity));
+                double lines[8], rL = 0.0, rR = 0.0;
+                reverb.processMulti (send * (0.15 + 0.6 * shineLv) + loop, lines, rL, rR);
+                shimRing.push (0.5 * (rL + rR));
+                const double rk = 0.3 + 0.8 * shineLv;
+                for (auto& l : lines) l *= rk;
+                spatial.reverb (tailBus, lines, rL * rk, rR * rk);
+                tailLevel = 0.9995 * tailLevel + 0.0005 * std::abs (rL + rR);
+                level = 0.999 * level + 0.001 * std::abs (send);
+
+                ++playT;
+                if (playT > endT)
+                {
+                    fadeGain = 1.0 - (double) (playT - endT) / (0.4 * sr);
+                    if (fadeGain <= 0.0 || (tailLevel < 1.0e-6 && level < 1.0e-6)) finishPlay();
+                }
+            }
+
+            bus.mix (tailBus);
+            bus.scaleAll (outGain * (playT >= 0 ? fadeGain : 0.0));
+            bus.dryL = inL * dryAmt;
+            bus.dryR = inR * dryAmt;
+            spatial.render (bus, out);
+            limiter.process (out, spatial.outputs());
+        }
+
+        bool finished() const { return playT < 0; }
+        double playLengthSeconds() const { return (double) endT / sr + 0.4; }
+
+        void fillView (View& vw) const
+        {
+            vw.active = playT >= 0;
+            vw.armed = armed; vw.recording = recording; vw.usingStarter = usingStarter();
+            vw.kind = kind; vw.rarity = rarity;
+            vw.numNotes = pattern (kind, rarity, vw.notes, vw.chord);
+            vw.current = playT >= 0 ? nextNote - 1 : -1;
+            vw.playCount = playCount; vw.memVersion = memVersion;
+            vw.t = playT >= 0 ? (float) (playT / sr) : 0.0f;
+            vw.step = (float) step;
+            vw.sampleSeconds = (float) (seedLen() / sr);
+            vw.level = (float) std::min (1.0, level * 10.0);
+            int ns = 0;
+            for (const auto& s : sparks) ns += s.on ? 1 : 0;
+            vw.sparkle = (float) ns / NS;
+        }
+
+    private:
+        struct Voice
+        {
+            bool on = false, chordVoice = false;
+            int n = 0, len = 1;
+            double semi = 0, seedPos = 0, seedInc = 1, ph = 0, mph = 0, f = 880, amp = 1, att = 64;
+            sk::Pan pan;
+        };
+        struct Spark { bool on = false; int n = 0, len = 1; double ph = 0, f = 6000, decay = 0.05, amp = 0.1; sk::Pan pan; };
+
+        long long noteAt (int k) const
+        {
+            if (k < numNotes) return (long long) (k * step * sr);
+            return (long long) ((numNotes * step + step * 0.6) * sr);   // the closing chord
+        }
+
+        int seedLen() const { return usingStarter() ? (int) starter.size() : (int) mMeta[0]; }
+
+        inline double seedSmp (double pos) const
+        {
+            const float* d = usingStarter() ? starter.data() : mAudio.data();
+            const int n = seedLen();
+            if (pos < 0.0 || pos >= n - 1) return 0.0;
+            const int i = (int) pos;
+            const double fr = pos - i;
+            return d[i] + (d[i + 1] - d[i]) * fr;
+        }
+
+        void updateSeedGain()
+        {
+            const double pk = usingStarter() ? 0.8 : (mMeta.size() >= 3 ? (double) mMeta[1] : 0.0);
+            seedGain = pk > 1.0e-4 ? 0.6 / pk : 1.0;
+        }
+
+        void makeStarter()
+        {
+            const int n = (int) (0.3 * sr);
+            starter.assign ((size_t) n, 0.0f);
+            double ph = 0.0;
+            for (int i = 0; i < n; ++i)
+            {
+                const double t = i / sr;
+                ph += 1046.5 / sr;
+                const double s = sk::sin01 (ph) * 0.7 + sk::sin01 (ph * 2.76) * 0.25 * std::exp (-t * 30.0);
+                starter[(size_t) i] = (float) (s * std::min (1.0, t * 2000.0) * std::exp (-t * 14.0) * 0.8);
+            }
+        }
+
+        void startPlay()
+        {
+            if (playT >= 0) { reverb.reset(); shimRing.clear(); }
+            numNotes = pattern (kind, rarity, notes, chord);
+            playT = 0;
+            nextNote = 0;
+            fadeGain = 1.0;
+            ++playCount;
+            for (auto& v : voices) v.on = false;
+            const double last = (numNotes + (chord ? 1.0 : 0.0)) * step;
+            const double tail = chord ? 1.4 + 0.5 * rarity : step * 1.5 + 0.25;
+            sparkleUntil = (long long) ((last + tail * 0.7) * sr);
+            endT = (long long) ((last + tail + 0.4 + (0.6 + 2.4 * rarity / 4.0 + 1.5 * shineLv) * shineLv * 1.1) * sr);
+            const double subK[5] = { 0.15, 0.3, 0.5, 0.8, 1.0 };
+            subAmp = subLv * subK[rarity] * 0.9;
+            if (subAmp > 0.01 && kind != 3) { subT = 0; subPh = 0.0; } else subT = -1;
+            level = tailLevel = 0.0;
+        }
+
+        void finishPlay()
+        {
+            playT = -1;
+            reverb.reset(); shimRing.clear();
+            for (auto& v : voices) v.on = false;
+            for (auto& s : sparks) s.on = false;
+            subT = -1;
+        }
+
+        void startNote (int k, bool chordVoice)
+        {
+            Voice* v = nullptr;
+            for (auto& c : voices) if (! c.on) { v = &c; break; }
+            if (v == nullptr) v = &voices[(size_t) (k % NV)];
+            v->on = true;
+            v->chordVoice = chordVoice;
+            v->semi = notes[(size_t) k];
+            v->n = 0;
+            const double noteS = chordVoice ? 1.3 + 0.5 * rarity : step * (1.3 + 0.45 * rarity) + 0.07;
+            v->len = (int) (noteS * sr);
+            v->att = (kind == 5 ? 0.012 : 0.0015) * sr;
+            const double ratio = rootRat * std::pow (2.0, v->semi / 12.0);
+            v->seedInc = ratio;
+            v->seedPos = 0.0;
+            const double baseHz = kind == 7 ? 220.0 : (kind == 3 ? 1318.5 : 880.0);
+            v->f = baseHz * ratio;
+            while (v->f > 9000.0) v->f *= 0.5;
+            v->ph = v->mph = 0.0;
+            v->amp = chordVoice ? 0.55 : 1.0;
+            // the run climbs across the stereo field
+            const double pos = numNotes > 1 ? (double) k / (numNotes - 1) * 2.0 - 1.0 : 0.0;
+            const double pan = chordVoice ? pos * 0.6 * width : pos * 0.7 * width;
+            double gl, gr;
+            sk::panGains (pan, gl, gr);
+            spatial.place (v->pan, pan * 1.1, 0.0, gl, gr);
+            // a little burst of sparkle on each note
+            const int burst = (int) std::lround (sparkleLv * (1 + rarity) * (chordVoice ? 0.5 : 1.0));
+            for (int i = 0; i < burst; ++i) spawnSpark (1.0);
+        }
+
+        void spawnSpark (double ampK)
+        {
+            for (auto& s : sparks)
+            {
+                if (s.on) continue;
+                s.on = true; s.n = 0; s.ph = 0.0;
+                s.f = rng.range (4200.0, 11500.0);
+                s.decay = rng.range (0.02, 0.09) * (1.0 + 0.3 * rarity);
+                s.len = (int) (s.decay * 6.0 * sr);
+                s.amp = sparkleLv * rng.range (0.06, 0.15) * ampK;
+                const double pan = rng.bip() * std::min (1.0, width);
+                double gl, gr;
+                sk::panGains (pan, gl, gr);
+                spatial.place (s.pan, pan * 1.4, rng.range (0.0, 0.7), gl, gr);
+                return;
+            }
+        }
+
+        inline double voiceSample (Voice& v)
+        {
+            const double t = (double) v.n / sr;
+            const double u = (double) v.n / v.len;
+            double env = std::min (1.0, v.n / std::max (1.0, v.att));
+            env *= std::exp (-u * (v.chordVoice ? 3.5 : 4.5));
+            if (u > 0.85) env *= (1.0 - u) / 0.15;
+
+            // your sound, pitched to the note
+            double s = seedSmp (v.seedPos) * seedGain * seedLv * 0.8;
+            v.seedPos += v.seedInc;
+
+            // the chime, in this kind's timbre
+            if (chimeLv > 0.001)
+            {
+                double c = 0.0;
+                const double f = v.f * (kind == 4 ? 1.0 + 0.012 * sk::sin01 (t * 6.0) : 1.0);
+                v.ph += f / sr;
+                if (v.ph >= 1.0) v.ph -= 1.0;
+                const double p = v.ph;
+                switch (kind)
+                {
+                    case 0: case 4: case 7:   // square-ish: odd harmonics
+                        c = sk::sin01 (p) + sk::sin01 (p * 3.0) / 3.0 + sk::sin01 (p * 5.0) / 5.0 + sk::sin01 (p * 7.0) / 7.0;
+                        c *= kind == 7 ? 0.5 : 0.45;
+                        break;
+                    case 1: case 6:           // glassy / metallic FM
+                    {
+                        const double ratio = kind == 1 ? 2.76 : 3.5;
+                        v.mph += f * ratio / sr;
+                        if (v.mph >= 1.0) v.mph -= 1.0;
+                        const double index = (kind == 1 ? 0.25 : 0.45) * std::exp (-t * 6.0) + 0.05;
+                        c = sk::sin01 (p + index * sk::sin01 (v.mph)) * 0.6;
+                        break;
+                    }
+                    case 2:                   // brassy: a few harmonics, darker
+                        c = (sk::sin01 (p) + 0.5 * sk::sin01 (p * 2.0) + 0.33 * sk::sin01 (p * 3.0) + 0.2 * sk::sin01 (p * 4.0)) * 0.4;
+                        break;
+                    case 5:                   // soft
+                        c = (sk::sin01 (p) + 0.3 * sk::sin01 (p * 2.0)) * 0.5;
+                        break;
+                    default:                  // menu blip
+                        c = (sk::sin01 (p) + 0.15 * sk::sin01 (p * 2.0)) * 0.6;
+                        break;
+                }
+                s += c * chimeLv * 0.5;
+            }
+            if (++v.n >= v.len) v.on = false;
+            return s * env * v.amp * 1.15;
+        }
+
+        void startRecording()
+        {
+            recording = true;
+            recLen = 0;
+            recPeak = 0.0;
+            quiet = 0;
+            // a few milliseconds from before the hit, so its attack is kept
+            const int pre = (int) (0.008 * sr);
+            for (int i = pre - 1; i >= 0; --i) writeRec (preRing.readInt (i));
+        }
+
+        void writeRec (double x)
+        {
+            if (recLen >= cap) return;
+            mAudio[(size_t) recLen++] = (float) x;
+            recPeak = std::max (recPeak, std::abs (x));
+        }
+
+        void recordSample (double x, bool onset)
+        {
+            if (! captureAllowed) { recording = false; return; }
+            writeRec (x);
+            const double e = recEnv.process (x);
+            if (recLen > (int) (0.08 * sr) && e < recPeak * 0.004) ++quiet; else quiet = 0;
+            // a hit ends when it dies away, when the next hit starts, or after 1.5 s
+            const bool nextHit = onset && recLen > (int) (0.15 * sr);
+            if (recLen >= std::min (cap, (int) (1.5 * sr)) || quiet > (int) (0.15 * sr) || nextHit)
+            {
+                recording = false;
+                armed = false;
+                const int n = std::max (0, recLen - quiet);
+                for (int i = 0; i < 64 && i < n; ++i) mAudio[(size_t) (n - 1 - i)] *= (float) (i / 64.0);   // fade the end
+                mMeta[0] = (float) n;
+                mMeta[1] = (float) recPeak;
+                mMeta[2] = 1.0f;
+                ++memVersion;
+                updateSeedGain();
+                startPlay();   // play it straight back as loot
+            }
+        }
+
+        //======================================================================
+        double sr = 48000.0;
+        int cap = 192000;
+        std::vector<float> mAudio, mMeta, starter;
+        sk::Rng rng;
+        sk::Env fastEnv, slowEnv, recEnv;
+        sk::Ring preRing;
+        int holdoff = 0, recLen = 0, quiet = 0, memVersion = 0, playCount = 0;
+        double recPeak = 0.0;
+        bool armed = false, recording = false, captureAllowed = true, inputTrig = false, dirty = true, chord = false;
+        std::array<float, kNumParams> last {};
+
+        int kind = 0, rarity = 2, numNotes = 0, nextNote = 0;
+        double rootRat = 1, step = 0.07, seedLv = 0.7, chimeLv = 0.6, sparkleLv = 0.5, shineLv = 0.4, subLv = 0.35, retro = 0;
+        double width = 1, dryAmt = 1, outGain = 1, seedGain = 1, bits = 32768.0;
+        std::array<float, MAXN> notes {};
+
+        long long playT = -1, endT = 0, sparkleUntil = 0, subT = -1;
+        double fadeGain = 1, subPh = 0, subAmp = 0, level = 0, tailLevel = 0;
+        std::array<Voice, NV> voices {};
+        std::array<Spark, NS> sparks {};
+        sk::Biquad subClick;
+        sk::Pan centre;
+
+        std::array<double, sk::MaxV> hold {};
+        int holdN = 1, holdCount = 0;
+
+        sk::Ring shimRing;
+        sk::Shifter shimSh;
+        sk::Lp1 shimHp;
+        sk::Fdn8 reverb;
+        sk::Spatial spatial;
+        sk::Bus bus, tailBus;
+        sk::Limiter limiter;
+    };
+}

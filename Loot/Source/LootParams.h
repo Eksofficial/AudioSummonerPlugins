@@ -1,0 +1,63 @@
+#pragma once
+
+// Loot parameter table and presets.
+
+#include "SkParams.h"
+
+namespace lot
+{
+    enum ParamIndex
+    {
+        pKind, pRarity, pRoot, pSpeed,
+        pSeed, pChime, pSparkle, pShimmer, pSub, pRetro,
+        pTrigger, pWidth, pDry, pOutput, pCeiling,
+        kNumParams
+    };
+
+    enum Command { cmdPlay = 0, cmdArm, cmdForget };
+
+    inline const char* const kKinds[]    = { "Coin", "Gem", "Level Up", "Menu", "Power-Up", "Heal", "Unlock", "Error" };
+    inline const char* const kRarities[] = { "Common", "Uncommon", "Rare", "Epic", "Legendary" };
+    inline const char* const kTriggers[] = { "Play Button", "Input Hits" };
+
+    inline const sk::ParamInfo kParams[kNumParams] =
+    {
+        sk::choice ("kind",    "Kind",        kKinds, 0),
+        sk::choice ("rarity",  "Rarity",      kRarities, 2),
+        sk::cont   ("root",    "Root",        -12.0f, 12.0f, 1.0f, 0.0f, 0, "st"),
+        sk::cont   ("speed",   "Step",        20.0f, 220.0f, 1.0f, 70.0f, 0, "ms", 70.0f),
+        sk::cont   ("seed",    "Your Sound",  0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
+        sk::cont   ("chime",   "Chime",       0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont   ("sparkle", "Sparkle",     0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("shimmer", "Shine",       0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont   ("sub",     "Thump",       0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
+        sk::cont   ("retro",   "8-Bit",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("trigger", "Trigger",     kTriggers, 0),
+        sk::cont   ("width",   "Width",       0.0f, 150.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("dry",     "Dry Input",   0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("output",  "Loot Level",  -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("ceiling", "Ceiling",     -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+    };
+
+    inline const std::vector<sk::Preset>& presets()
+    {
+        static const std::vector<sk::Preset> p =
+        {
+            { "Init", {} },
+            { "Coin Pickup",       { { pKind, 0 }, { pRarity, 1 }, { pSpeed, 60 }, { pSparkle, 30 }, { pShimmer, 20 }, { pSub, 0 } } },
+            { "Coin Purse",        { { pKind, 0 }, { pRarity, 3 }, { pSpeed, 45 }, { pSparkle, 60 }, { pShimmer, 35 } } },
+            { "Rare Gem",          { { pKind, 1 }, { pRarity, 2 }, { pRoot, 2 }, { pSpeed, 80 }, { pSparkle, 70 }, { pShimmer, 55 } } },
+            { "Legendary Drop",    { { pKind, 1 }, { pRarity, 4 }, { pSpeed, 95 }, { pSparkle, 80 }, { pShimmer, 75 }, { pSub, 70 } } },
+            { "Level Up",          { { pKind, 2 }, { pRarity, 3 }, { pSpeed, 85 }, { pChime, 75 }, { pShimmer, 60 }, { pSub, 50 } } },
+            { "Menu Select",       { { pKind, 3 }, { pRarity, 0 }, { pSpeed, 40 }, { pSparkle, 0 }, { pShimmer, 10 }, { pSub, 0 }, { pChime, 50 } } },
+            { "Menu Confirm",      { { pKind, 3 }, { pRarity, 1 }, { pSpeed, 55 }, { pSparkle, 15 }, { pShimmer, 15 }, { pSub, 0 } } },
+            { "Power-Up",          { { pKind, 4 }, { pRarity, 3 }, { pSpeed, 38 }, { pChime, 70 }, { pRetro, 30 }, { pShimmer, 30 } } },
+            { "Healing Potion",    { { pKind, 5 }, { pRarity, 2 }, { pSpeed, 120 }, { pChime, 70 }, { pSparkle, 45 }, { pShimmer, 70 }, { pSub, 0 } } },
+            { "Chest Unlock",      { { pKind, 6 }, { pRarity, 3 }, { pSpeed, 90 }, { pSparkle, 65 }, { pShimmer, 60 }, { pSub, 55 } } },
+            { "Can't Do That",     { { pKind, 7 }, { pRarity, 1 }, { pSpeed, 90 }, { pSparkle, 0 }, { pShimmer, 5 }, { pSub, 0 }, { pRetro, 25 } } },
+            { "8-Bit Coin",        { { pKind, 0 }, { pRarity, 1 }, { pSpeed, 55 }, { pRetro, 85 }, { pSparkle, 0 }, { pShimmer, 0 }, { pSub, 0 }, { pSeed, 30 } } },
+            { "8-Bit Level Up",    { { pKind, 2 }, { pRarity, 3 }, { pSpeed, 60 }, { pRetro, 80 }, { pSparkle, 0 }, { pShimmer, 10 }, { pSub, 20 }, { pSeed, 35 } } },
+        };
+        return p;
+    }
+}

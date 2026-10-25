@@ -22,10 +22,14 @@
 // fillView (View&) const, command (int). With hasMemory it also needs memSlots(), memSlotCap(),
 // memAudio(), memMeta() (3 floats per slot: length, peak, flag),
 // memorySwapped(), setCaptureAllowed (bool).
+// Optional: setTransport (double bpm, double ppq, bool playing), called once
+// per block with the host's tempo and position (for tempo-synced engines).
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 #include <atomic>
+#include <type_traits>
+#include <utility>
 #include <vector>
 #include "SkParams.h"
 #include "SkSpatial.h"
@@ -93,6 +97,11 @@ namespace sk
         std::array<std::atomic<float>, envFrames> inEnv {}, outEnv {};
         std::atomic<int> envCount { 0 };
     };
+
+    // Does the engine want the host's tempo? (optional Dsp::setTransport)
+    template <class D, class = void> struct HasTransport : std::false_type {};
+    template <class D>
+    struct HasTransport<D, std::void_t<decltype (std::declval<D&>().setTransport (120.0, 0.0, false))>> : std::true_type {};
 
     //==========================================================================
     template <class T>
@@ -221,9 +230,16 @@ namespace sk
             // so the same passage renders the same way every time.
             const bool locked = raw[(size_t) (N + 2)]->load() > 0.5f;
             bool playing = false;
+            double bpm = 120.0, ppq = 0.0;
             if (auto* ph = getPlayHead())
                 if (const auto pos = ph->getPosition())
+                {
                     playing = pos->getIsPlaying();
+                    if (const auto b = pos->getBpm()) bpm = *b;
+                    if (const auto q = pos->getPpqPosition()) ppq = *q;
+                }
+            if constexpr (HasTransport<Dsp>::value)
+                dsp.setTransport (bpm, ppq, playing);
             if (locked && playing && ! wasPlaying) restartPending = true;
             wasPlaying = playing;
             if (restartPending && (! T::hasMemory || memLocked))
@@ -495,6 +511,41 @@ namespace sk
             refreshUserPresets();
             return ok;
         }
+
+        //======================================================================
+        // Captured / loaded audio, from the message thread (or a render thread).
+        // Packed layout as saved with the session: audio = the slots one after
+        // another; meta = [sample rate, slots, (length, peak, flag) per slot].
+
+        // Replaces the engine's memory (resampled to the engine's rate).
+        void loadMemory (std::vector<float> audio, std::vector<float> meta)
+        {
+            if constexpr (T::hasMemory)
+            {
+                if (meta.size() < 2) return;
+                if (! prepared)
+                {
+                    const juce::SpinLock::ScopedLockType lock (memoryLock);
+                    pendingPacked = std::make_unique<std::pair<std::vector<float>, std::vector<float>>> (std::move (audio), std::move (meta));
+                    return;
+                }
+                unpackTo (audio, meta, currentSr);
+            }
+            else
+            {
+                juce::ignoreUnused (audio, meta);
+            }
+        }
+
+        // A copy of the engine's memory at the engine's rate; false if there is none.
+        bool readMemory (std::vector<float>& audio, std::vector<float>& meta)
+        {
+            exportMemory (audio, meta, currentSr);
+            return ! meta.empty();
+        }
+
+        unsigned int currentSeed() const { return seed; }
+        double engineSampleRate() const { return currentSr; }
 
         void reroll() override { pendingSeed.store ((unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u); }
 

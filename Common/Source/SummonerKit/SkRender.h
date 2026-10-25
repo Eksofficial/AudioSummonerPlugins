@@ -1,0 +1,531 @@
+#pragma once
+
+// Batch II helpers for one-shot plugins (Castbound, Loot):
+//
+//   - loadPacked(): decode a dropped audio file into the engine's packed
+//     memory format (one slot), so it is resampled, used and saved with the
+//     session like captured audio
+//   - renderOneShot(): run a private copy of an engine offline (stereo) and
+//     collect the whole one-shot, start to finish
+//   - Renderer: does that on a background thread whenever something changes,
+//     writing a WAV into "Audio Summoner/Renders/<Plugin>"
+//   - DragChip: the "drag it into your DAW" handle (right-click to save a copy)
+//   - waveformPeaks(): a small thumbnail of the loaded sound
+
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+#include <atomic>
+#include <functional>
+#include <memory>
+#include <vector>
+#include "SkUI.h"
+
+namespace sk::render
+{
+    inline bool isAudioFile (const juce::String& path)
+    {
+        const auto ext = juce::File (path).getFileExtension().toLowerCase();
+        return ext == ".wav" || ext == ".aif" || ext == ".aiff" || ext == ".flac" || ext == ".ogg" || ext == ".mp3"
+            || ext == ".m4a" || ext == ".caf" || ext == ".wma";
+    }
+
+    // Decodes a file to mono (at most maxSeconds, leading silence trimmed) as
+    // packed memory for one slot: meta = [rate, 1, length, peak, 1].
+    inline bool loadPacked (const juce::File& file, double maxSeconds, std::vector<float>& audio, std::vector<float>& meta, juce::String& error)
+    {
+        juce::AudioFormatManager fm;
+        fm.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader (fm.createReaderFor (file));
+        if (reader == nullptr) { error = "That file isn't an audio format I can read."; return false; }
+        if (reader->sampleRate < 1000.0 || reader->lengthInSamples < 16) { error = "That file is empty."; return false; }
+
+        const int chans = (int) juce::jlimit (1u, 2u, reader->numChannels);
+        // read a little more than needed, so trimming the start still leaves maxSeconds
+        const auto want = (juce::int64) ((maxSeconds + 1.0) * reader->sampleRate);
+        const int n = (int) juce::jmin (reader->lengthInSamples, want);
+        juce::AudioBuffer<float> buf (chans, n);
+        reader->read (&buf, 0, n, 0, true, chans > 1);
+
+        std::vector<float> mono ((size_t) n);
+        float peak = 0.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            float s = 0.0f;
+            for (int c = 0; c < chans; ++c) s += buf.getSample (c, i);
+            mono[(size_t) i] = s / (float) chans;
+            peak = juce::jmax (peak, std::abs (mono[(size_t) i]));
+        }
+        if (peak < 1.0e-5f) { error = "That file is silent."; return false; }
+
+        int start = 0;
+        while (start < n - 1 && std::abs (mono[(size_t) start]) < peak * 0.003f) ++start;
+        start = juce::jmax (0, start - (int) (0.002 * reader->sampleRate));
+        const int len = juce::jmin (n - start, (int) (maxSeconds * reader->sampleRate));
+        audio.assign (mono.begin() + start, mono.begin() + start + len);
+        // a short fade at the end in case it was cut
+        const int fade = juce::jmin (len, (int) (0.005 * reader->sampleRate));
+        for (int i = 0; i < fade; ++i) audio[(size_t) (len - 1 - i)] *= (float) i / (float) fade;
+
+        meta = { (float) reader->sampleRate, 1.0f, (float) len, peak, 1.0f };
+        return true;
+    }
+
+    // A tiny min/max picture of the loaded sound.
+    inline std::vector<float> waveformPeaks (const std::vector<float>& audio, const std::vector<float>& meta, int bins)
+    {
+        std::vector<float> out ((size_t) bins, 0.0f);
+        if (meta.size() < 5) return out;
+        const int len = juce::jmin ((int) audio.size(), (int) meta[2]);
+        if (len <= 0) return out;
+        float pk = 1.0e-6f;
+        for (int b = 0; b < bins; ++b)
+        {
+            const int a = (int) ((juce::int64) b * len / bins), e = juce::jmax (a + 1, (int) ((juce::int64) (b + 1) * len / bins));
+            float m = 0.0f;
+            for (int i = a; i < e && i < len; ++i) m = juce::jmax (m, std::abs (audio[(size_t) i]));
+            out[(size_t) b] = m;
+            pk = juce::jmax (pk, m);
+        }
+        for (auto& v : out) v /= pk;
+        return out;
+    }
+
+    inline juce::File renderFolder (const juce::String& plugin)
+    {
+        auto base = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
+       #if JUCE_MAC
+        base = base.getChildFile ("Application Support");
+       #endif
+        return base.getChildFile ("Audio Summoner").getChildFile ("Renders").getChildFile (plugin);
+    }
+
+    inline bool writeWav (const juce::File& f, const std::vector<float>& L, const std::vector<float>& R, double sr)
+    {
+        f.getParentDirectory().createDirectory();
+        f.deleteFile();
+        std::unique_ptr<juce::OutputStream> os (f.createOutputStream().release());
+        if (os == nullptr) return false;
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (os.get(), sr, 2, 24, {}, 0));
+        if (w == nullptr) return false;
+        os.release();   // the writer owns the stream now
+        const float* chans[2] = { L.data(), R.data() };
+        return w->writeFromFloatArrays (chans, 2, (int) L.size());
+    }
+
+    //==========================================================================
+    // Runs a private copy of an engine offline and collects one whole shot.
+    // 'memAudio' / 'memMeta' are the packed memory (as readMemory gives it).
+    template <class Dsp>
+    bool renderOneShot (const std::vector<float>& params, unsigned int seed, double sr,
+                        const std::vector<float>& memAudio, const std::vector<float>& memMeta,
+                        int startCommand, double maxSeconds, const std::atomic<bool>& cancel,
+                        std::vector<float>& L, std::vector<float>& R)
+    {
+        auto d = std::make_unique<Dsp>();
+        d->prepare (sr);
+        d->regenerate (seed);
+        if (memMeta.size() >= 5 && memMeta[2] > 0.0f)
+        {
+            auto& a = d->memAudio();
+            auto& m = d->memMeta();
+            const int cap = d->memSlotCap();
+            const double ratio = memMeta[0] > 1000.0f ? memMeta[0] / sr : 1.0;
+            const int srcLen = juce::jmin ((int) memMeta[2], (int) memAudio.size());
+            const int len = juce::jmin (cap, (int) (srcLen / ratio));
+            for (int i = 0; i < len; ++i)
+            {
+                const double p = i * ratio;
+                const int i0 = (int) p;
+                const double fr = p - i0;
+                const float x0 = memAudio[(size_t) juce::jmin (i0, srcLen - 1)], x1 = memAudio[(size_t) juce::jmin (i0 + 1, srcLen - 1)];
+                a[(size_t) i] = (float) (x0 + (x1 - x0) * fr);
+            }
+            m[0] = (float) len; m[1] = memMeta[3]; m[2] = memMeta[4];
+            d->memorySwapped();
+        }
+        d->setOutput (sk::OutMode::stereo, 0.0);
+        d->setParams (params.data());
+        d->command (startCommand);
+
+        const int lat = d->getLatencySamples();
+        const int maxN = (int) (maxSeconds * sr);
+        L.clear(); R.clear();
+        L.reserve ((size_t) (sr * 6)); R.reserve ((size_t) (sr * 6));
+        for (int i = 0; i < maxN; ++i)
+        {
+            if ((i & 1023) == 0)
+            {
+                if (cancel.load()) return false;
+                d->setParams (params.data());
+            }
+            double o[8];
+            d->process (0.0, 0.0, o);
+            if (i >= lat) { L.push_back ((float) o[0]); R.push_back ((float) o[1]); }
+            if (i > lat + 64 && d->finished()) break;
+        }
+        // trim the silent end, then a short fade
+        size_t end = L.size();
+        while (end > 1 && std::abs (L[end - 1]) < 1.0e-4f && std::abs (R[end - 1]) < 1.0e-4f) --end;
+        end = juce::jmin (L.size(), end + (size_t) (0.02 * sr));
+        L.resize (end); R.resize (end);
+        const size_t fade = juce::jmin (end, (size_t) (0.01 * sr));
+        for (size_t i = 0; i < fade; ++i) { const float g = (float) i / (float) fade; L[end - 1 - i] *= g; R[end - 1 - i] *= g; }
+        return ! L.empty();
+    }
+
+    //==========================================================================
+    // Renders in the background whenever asked (the newest request wins).
+    class Renderer : private juce::Thread
+    {
+    public:
+        // runs on the render thread; fills 'out' with the file it wrote
+        using Job = std::function<bool (juce::File& out, const std::atomic<bool>& cancel)>;
+
+        Renderer() : juce::Thread ("Audio Summoner render") {}
+        ~Renderer() override { cancel.store (true); signalThreadShouldExit(); notify(); stopThread (5000); }
+
+        void request (Job j)
+        {
+            {
+                const juce::ScopedLock sl (lock);
+                pending = std::move (j);
+                hasPending.store (true);
+            }
+            cancel.store (true);   // drop a render that is out of date
+            if (! isThreadRunning()) startThread (juce::Thread::Priority::low);
+            notify();
+        }
+
+        bool busy() const { return working.load() || hasPending.load(); }
+        int doneCount() const { return done.load(); }
+        juce::File latest() const { const juce::ScopedLock sl (lock); return lastFile; }
+
+    private:
+        void run() override
+        {
+            while (! threadShouldExit())
+            {
+                Job j;
+                {
+                    const juce::ScopedLock sl (lock);
+                    j = std::move (pending);
+                    pending = nullptr;
+                    hasPending.store (false);
+                }
+                if (! j) { wait (-1); continue; }
+                cancel.store (false);
+                working.store (true);
+                juce::File f;
+                const bool ok = j (f, cancel);
+                working.store (false);
+                if (ok)
+                {
+                    const juce::ScopedLock sl (lock);
+                    lastFile = f;
+                    done.fetch_add (1);
+                }
+            }
+        }
+
+        juce::CriticalSection lock;
+        Job pending;
+        juce::File lastFile;
+        std::atomic<bool> hasPending { false }, working { false }, cancel { false };
+        std::atomic<int> done { 0 };
+    };
+
+    // Keeps the render folder small: the newest 'keep' files stay.
+    inline void pruneRenders (const juce::File& folder, int keep)
+    {
+        auto files = folder.findChildFiles (juce::File::findFiles, false, "*.wav");
+        if (files.size() <= keep) return;
+        std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
+                   { return a.getLastModificationTime() > b.getLastModificationTime(); });
+        for (int i = keep; i < files.size(); ++i) files.getReference (i).deleteFile();
+    }
+
+    //==========================================================================
+    // "Drag it to your DAW": a scroll you pick up and drop on a track.
+    class DragChip : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        std::function<juce::File()> file;        // the newest render (may not exist yet)
+        std::function<bool()> busy;
+        juce::String readyText = "DRAG TO DAW", busyText = "BINDING...";
+
+        DragChip()
+        {
+            setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+            setTooltip ("Drag this onto a track in your DAW. Right-click to save a copy.");
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            const auto b = getLocalBounds().toFloat().reduced (1.0f);
+            const bool isBusy = busy && busy();
+            const bool ready = file && file().existsAsFile();
+            g.setColour (skc::panel.withAlpha (0.95f));
+            g.fillRoundedRectangle (b, 3.0f);
+            g.setColour (dragging || isMouseOver() ? skc::alert : skc::brass);
+            g.drawRoundedRectangle (b, 3.0f, 1.2f);
+
+            // a rolled scroll
+            const float sx = b.getX() + 8.0f, sy = b.getCentreY() - 8.0f;
+            g.setColour (skc::spark.withAlpha (ready ? 0.9f : 0.4f));
+            g.fillRoundedRectangle (sx + 3.0f, sy + 2.0f, 12.0f, 12.0f, 1.5f);
+            g.setColour (skc::brass);
+            g.fillRoundedRectangle (sx, sy, 3.5f, 16.0f, 1.5f);
+            g.fillRoundedRectangle (sx + 14.5f, sy, 3.5f, 16.0f, 1.5f);
+            g.setColour (skc::bg.withAlpha (0.6f));
+            for (int i = 0; i < 3; ++i) g.fillRect (sx + 5.5f, sy + 5.0f + 2.5f * (float) i, 7.0f, 1.0f);
+
+            g.setColour (ready ? skc::text : skc::dim);
+            g.setFont (skc::sans (10.5f, true));
+            const juce::String t = isBusy && ! ready ? busyText : readyText;
+            g.drawFittedText (t, b.withTrimmedLeft (30.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+            if (isBusy && ready)
+            {
+                const float a = (float) (juce::Time::getMillisecondCounter() % 1000) / 1000.0f;
+                g.setColour (skc::brass.withAlpha (0.4f + 0.4f * std::sin (a * juce::MathConstants<float>::twoPi)));
+                g.fillEllipse (b.getRight() - 10.0f, b.getCentreY() - 2.5f, 5.0f, 5.0f);
+            }
+        }
+
+        void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { repaint(); }
+
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu()) showMenu();
+        }
+
+        void mouseDrag (const juce::MouseEvent& e) override
+        {
+            if (dragging || e.mods.isPopupMenu() || e.getDistanceFromDragStart() < 5 || ! file) return;
+            const auto f = file();
+            if (! f.existsAsFile()) return;
+            dragging = true;
+            repaint();
+            juce::DragAndDropContainer::performExternalDragDropOfFiles (juce::StringArray (f.getFullPathName()), false, this,
+                [safe = juce::Component::SafePointer<DragChip> (this)]
+                {
+                    if (safe != nullptr) { safe->dragging = false; safe->repaint(); }
+                });
+        }
+
+        void mouseUp (const juce::MouseEvent&) override { dragging = false; repaint(); }
+
+    private:
+        void showMenu()
+        {
+            juce::PopupMenu m;
+            const bool ok = file && file().existsAsFile();
+            m.addItem (1, "Save a copy as...", ok);
+            m.addItem (2, "Show renders folder", ok);
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+                [safe = juce::Component::SafePointer<DragChip> (this)] (int r)
+                {
+                    if (safe == nullptr || r == 0 || ! safe->file) return;
+                    const auto f = safe->file();
+                    if (r == 2) { f.revealToUser(); return; }
+                    safe->chooser = std::make_unique<juce::FileChooser> ("Save the render", juce::File::getSpecialLocation (juce::File::userDesktopDirectory)
+                                                                             .getChildFile (f.getFileName()), "*.wav");
+                    safe->chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
+                        [f] (const juce::FileChooser& fc)
+                        {
+                            const auto dest = fc.getResult();
+                            if (dest != juce::File()) f.copyFileTo (dest.withFileExtension ("wav"));
+                        });
+                });
+        }
+
+        bool dragging = false;
+        std::unique_ptr<juce::FileChooser> chooser;
+    };
+
+    //==========================================================================
+    // Everything a one-shot plugin's map needs around "your sound": loading a
+    // file (drop or browse), forgetting it, a thumbnail, and an always-fresh
+    // render to drag out. Call poll() from the map's timer.
+    template <class Proc, class Dsp>
+    class OneShot
+    {
+    public:
+        // tweak: adjusts the parameters for the render (e.g. no dry input)
+        OneShot (Proc& p, juce::String plugin, int playCommand, double maxSoundSeconds, std::function<void (std::vector<float>&)> tweak)
+            : proc (p), pluginName (std::move (plugin)), playCmd (playCommand), maxSeconds (maxSoundSeconds), tweakParams (std::move (tweak))
+        {
+            chip.file = [this] { return renderer.latest(); };
+            chip.busy = [this] { return renderer.busy() || dirty; };
+            refreshWave();
+        }
+
+        bool load (const juce::File& f, juce::String& error)
+        {
+            std::vector<float> a, m;
+            if (! loadPacked (f, maxSeconds, a, m, error)) return false;
+            proc.loadMemory (std::move (a), std::move (m));
+            proc.state->state.setProperty ("soundName", f.getFileNameWithoutExtension(), nullptr);
+            refreshWave();
+            dirty = true;
+            return true;
+        }
+
+        void forget()
+        {
+            proc.loadMemory ({}, { (float) proc.engineSampleRate(), 1.0f, 0.0f, 0.0f, 0.0f });
+            proc.state->state.setProperty ("soundName", "", nullptr);
+            refreshWave();
+            dirty = true;
+        }
+
+        void browse (std::function<void (const juce::String& error)> done)
+        {
+            chooser = std::make_unique<juce::FileChooser> ("Choose a sound", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a");
+            chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                [this, done] (const juce::FileChooser& fc)
+                {
+                    const auto f = fc.getResult();
+                    if (f == juce::File()) return;
+                    juce::String err;
+                    load (f, err);
+                    if (done) done (err);
+                });
+        }
+
+        bool hasSound() const { return hasOwn; }
+        juce::String soundName() const
+        {
+            const auto n = proc.state->state.getProperty ("soundName", "").toString();
+            return hasOwn ? (n.isNotEmpty() ? n : juce::String ("Your sound")) : juce::String();
+        }
+        double soundSeconds() const { return seconds; }
+        const std::vector<float>& wave() const { return peaks; }
+
+        // memVersion: the engine's counter (changes when it captures or swaps memory)
+        void poll (int memVersion)
+        {
+            if (memVersion != lastMem) { lastMem = memVersion; refreshWave(); dirty = true; }
+            const auto h = hash();
+            if (h != lastHash) { lastHash = h; dirty = true; quiet = 0; }
+            else ++quiet;
+            if (dirty && quiet > 10)   // a third of a second after the last change
+            {
+                dirty = false;
+                requestRender();
+            }
+            chip.repaint();
+        }
+
+        DragChip chip;
+        Renderer renderer;
+
+    private:
+        void refreshWave()
+        {
+            std::vector<float> a, m;
+            proc.readMemory (a, m);
+            hasOwn = m.size() >= 5 && m[2] > 0.0f;
+            seconds = hasOwn && m[0] > 0.0f ? m[2] / m[0] : 0.0;
+            peaks = hasOwn ? waveformPeaks (a, m, 96) : std::vector<float>();
+        }
+
+        juce::uint64 hash() const
+        {
+            juce::uint64 h = 1469598103934665603ull;
+            auto mixIn = [&h] (const void* data, size_t n)
+            {
+                auto* b = static_cast<const unsigned char*> (data);
+                for (size_t i = 0; i < n; ++i) { h ^= b[i]; h *= 1099511628211ull; }
+            };
+            for (int i = 0; i < proc.numParams(); ++i) { const float v = proc.getParam (i); mixIn (&v, sizeof v); }
+            const unsigned int sd = proc.currentSeed();
+            mixIn (&sd, sizeof sd);
+            const double r = proc.engineSampleRate();
+            mixIn (&r, sizeof r);
+            return h;
+        }
+
+        void requestRender()
+        {
+            std::vector<float> params ((size_t) proc.numParams());
+            for (int i = 0; i < proc.numParams(); ++i) params[(size_t) i] = proc.getParam (i);
+            if (tweakParams) tweakParams (params);
+            std::vector<float> a, m;
+            proc.readMemory (a, m);
+            const unsigned int sd = proc.currentSeed();
+            const double rate = proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0;
+            const int pi = proc.getPresetIndex();
+            juce::String label = juce::isPositiveAndBelow (pi, proc.numPresets()) && ! proc.presetIsEdited() ? proc.presetName (pi) : juce::String ("Custom");
+            if (hasOwn) label = soundName() + " - " + label;
+            const auto folder = renderFolder (pluginName);
+            const auto name = juce::File::createLegalFileName (pluginName + " - " + label + " - " + juce::Time::getCurrentTime().formatted ("%H%M%S")
+                                                               + "-" + juce::String (++renderCount));
+            const int cmd = playCmd;
+            renderer.request ([params, a, m, sd, rate, folder, name, cmd] (juce::File& out, const std::atomic<bool>& cancel)
+            {
+                std::vector<float> L, R;
+                if (! renderOneShot<Dsp> (params, sd, rate, a, m, cmd, 60.0, cancel, L, R)) return false;
+                out = folder.getChildFile (name + ".wav");
+                if (! writeWav (out, L, R, rate)) return false;
+                pruneRenders (folder, 24);
+                return true;
+            });
+        }
+
+        Proc& proc;
+        juce::String pluginName;
+        int playCmd;
+        double maxSeconds;
+        std::function<void (std::vector<float>&)> tweakParams;
+        std::unique_ptr<juce::FileChooser> chooser;
+        std::vector<float> peaks;
+        bool hasOwn = false, dirty = true;
+        double seconds = 0.0;
+        int lastMem = -1, quiet = 0, renderCount = 0;
+        juce::uint64 lastHash = 0;
+    };
+
+    //==========================================================================
+    // The sound card: the loaded sound's picture and name, or a hint.
+    inline void drawSoundCard (juce::Graphics& g, juce::Rectangle<float> r, const std::vector<float>& wave, const juce::String& name,
+                               double seconds, bool hasSound, bool hover, bool dropping, const juce::String& builtInName)
+    {
+        g.setColour (skc::bg.withAlpha (0.85f));
+        g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (dropping ? skc::alert : (hover ? skc::brass : skc::border));
+        g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, dropping ? 2.0f : 1.0f);
+
+        auto wr = r.reduced (8.0f, 6.0f).withTrimmedBottom (14.0f);
+        const float mid = wr.getCentreY();
+        if (hasSound && ! wave.empty())
+        {
+            const float bw = wr.getWidth() / (float) wave.size();
+            g.setColour (skc::brass.withAlpha (0.8f));
+            for (size_t i = 0; i < wave.size(); ++i)
+            {
+                const float h = juce::jmax (1.0f, wave[i] * wr.getHeight() * 0.5f);
+                g.fillRect (wr.getX() + (float) i * bw, mid - h, juce::jmax (1.0f, bw - 0.6f), h * 2.0f);
+            }
+        }
+        else
+        {
+            // the built-in sound: a little drawn spark
+            juce::Path p;
+            p.startNewSubPath (wr.getX(), mid);
+            for (float x = 0.0f; x < wr.getWidth(); x += 2.0f)
+            {
+                const float u = x / wr.getWidth();
+                p.lineTo (wr.getX() + x, mid + std::sin (x * 0.45f) * wr.getHeight() * 0.45f * std::exp (-u * 4.0f));
+            }
+            g.setColour (skc::dim.withAlpha (0.6f));
+            g.strokePath (p, juce::PathStrokeType (1.2f));
+        }
+        g.setFont (skc::sans (9.5f, true));
+        g.setColour (hasSound ? skc::text : skc::dim);
+        const juce::String label = dropping ? juce::String ("DROP TO BIND THIS SOUND")
+                                 : (hasSound ? name + "  (" + juce::String (seconds, 2) + " s)" : builtInName + "  -  drop a sound or click");
+        g.drawFittedText (label, r.reduced (8.0f, 3.0f).withTrimmedTop (r.getHeight() - 18.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+    }
+}

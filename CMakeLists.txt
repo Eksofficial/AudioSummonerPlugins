@@ -35,3 +35,8 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/Haunt/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Incant/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Hearth/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Weathercaller/plugin.cmake)
+# Batch II
+include(${CMAKE_CURRENT_SOURCE_DIR}/Gauntlet/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/Castbound/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/Leviathan/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/Loot/plugin.cmake)

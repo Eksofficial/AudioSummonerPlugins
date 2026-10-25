@@ -1,0 +1,20 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "LeviathanDsp.h"
+
+struct LeviathanTraits
+{
+    using Dsp  = lvt::Dsp;
+    using View = lvt::Dsp::View;
+    static constexpr int kNumParams = lvt::kNumParams;
+    static constexpr bool hasMemory = false;
+    static constexpr int kCeilingParam = lvt::pCeiling;
+    static const sk::ParamInfo* params() { return lvt::kParams; }
+    static const std::vector<sk::Preset>& presets() { return lvt::presets(); }
+    static const char* name() { return "Leviathan"; }
+    static double tailSeconds() { return 16.0; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+};
+
+using LeviathanProcessor = sk::SkProcessor<LeviathanTraits>;
