@@ -19,7 +19,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout QuickSolo71AudioProcessor::c
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "exclusive", 1 },
         "Exclusive Click Mode",
-        true));
+        false));   // default: click adds / removes channels (Shift+click = solo only that one)
 
     return layout;
 }

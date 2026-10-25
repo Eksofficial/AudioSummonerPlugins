@@ -19,7 +19,7 @@ public:
     void mouseMove (const juce::MouseEvent&) override;
 
 private:
-    void timerCallback() override { repaint(); }
+    void timerCallback() override;
     void styleChanged() override;
 
     int speakerAt (juce::Point<float> p) const;          // -1 if none
@@ -31,6 +31,7 @@ private:
     FabKnob kCenter, kFront, kSide, kRear, kWidth, kLfe, kCeiling, kMaster;
     FabSwitch sMono;
     grimoire::StyleSwitch styleSwitch;
+    FabPresetBar presetBar;
     grimoire::ScopedListener styleListener { *this };
 
     using SliderAtt = juce::AudioProcessorValueTreeState::SliderAttachment;

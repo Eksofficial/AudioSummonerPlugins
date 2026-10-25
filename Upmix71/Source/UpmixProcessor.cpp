@@ -3,6 +3,44 @@
 #include <cmath>
 #include <algorithm>
 
+const char* Upmix71AudioProcessor::presetNames[Upmix71AudioProcessor::numPresets] =
+    { "Passthrough (stereo)", "Gentle 7.1", "Wide Immersive", "Dialogue Center", "Mono Source Spread" };
+
+namespace
+{
+    // center, side, rear, lfe, width, front, ceiling, master, mono
+    const float presetValues[Upmix71AudioProcessor::numPresets][9] =
+    {
+        {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f,  0.0f,  0.0f, 0.0f },
+        { 50.0f, 40.0f, 25.0f, 30.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
+        { 35.0f, 85.0f, 65.0f, 35.0f, 140.0f,  90.0f, -1.0f,  0.0f, 0.0f },
+        { 90.0f, 30.0f, 15.0f, 20.0f,  90.0f,  85.0f, -1.0f,  0.0f, 0.0f },
+        { 70.0f, 70.0f, 55.0f, 40.0f, 100.0f,  80.0f, -1.0f, -1.0f, 1.0f },
+    };
+    const char* presetIds[9] = { "center", "side", "rear", "lfe", "width", "front", "ceiling", "master", "mono" };
+}
+
+void Upmix71AudioProcessor::applyPreset (int index)
+{
+    if (! juce::isPositiveAndBelow (index, numPresets))
+        return;
+    for (int i = 0; i < 9; ++i)
+        if (auto* p = apvts.getParameter (presetIds[i]))
+            p->setValueNotifyingHost (p->convertTo0to1 (presetValues[index][i]));
+    currentPreset.store (index);
+    apvts.state.setProperty ("preset", index, nullptr);
+}
+
+bool Upmix71AudioProcessor::presetIsEdited() const
+{
+    const int idx = currentPreset.load();
+    for (int i = 0; i < 9; ++i)
+        if (auto* v = apvts.getRawParameterValue (presetIds[i]))
+            if (std::abs (v->load() - presetValues[idx][i]) > 0.3f)
+                return true;
+    return false;
+}
+
 // Output order (WAV / FFmpeg 7.1): L R C LFE Lb Rb Ls Rs
 const char* Upmix71AudioProcessor::channelNames[Upmix71AudioProcessor::numOut] =
     { "L", "R", "C", "LFE", "Lb", "Rb", "Ls", "Rs" };
@@ -62,13 +100,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout Upmix71AudioProcessor::creat
             juce::ParameterID { id, 1 }, name, def));
     };
 
-    addFloat ("center",  "Center",         0.0f, 100.0f, 1.0f,  60.0f, "%");
-    addFloat ("side",    "Side Surround",  0.0f, 200.0f, 1.0f,  45.0f, "%");
-    addFloat ("rear",    "Rear Surround",  0.0f, 200.0f, 1.0f,  30.0f, "%");
-    addFloat ("lfe",     "LFE",            0.0f, 100.0f, 1.0f,  40.0f, "%");
+    addFloat ("center",  "Center",         0.0f, 100.0f, 1.0f,   0.0f, "%");
+    addFloat ("side",    "Side Surround",  0.0f, 200.0f, 1.0f,   0.0f, "%");
+    addFloat ("rear",    "Rear Surround",  0.0f, 200.0f, 1.0f,   0.0f, "%");
+    addFloat ("lfe",     "LFE",            0.0f, 100.0f, 1.0f,   0.0f, "%");
     addFloat ("width",   "Surround Width", 0.0f, 200.0f, 1.0f, 100.0f, "%");
     addFloat ("front",   "Front L/R",      0.0f, 200.0f, 1.0f, 100.0f, "%");
-    addFloat ("ceiling", "Ceiling",      -12.0f,   0.0f, 0.1f,  -1.0f, "dB");
+    addFloat ("ceiling", "Ceiling",      -12.0f,   0.0f, 0.1f,   0.0f, "dB");
     addFloat ("master",  "Master",       -24.0f,  12.0f, 0.1f,   0.0f, "dB");
 
     addBool ("mono",       "Mono Source", false);
@@ -192,7 +230,20 @@ void Upmix71AudioProcessor::prepareToPlay (double sampleRate, int)
     dRb = std::min ((int) std::floor ((rearDelayMs + leftRightOffsetMs) * 0.001 * fs), maxDelay);
 
     sideBuf.assign ((size_t) delaySize, 0.0f);
+    dirBufL.assign ((size_t) delaySize, 0.0f);
+    dirBufR.assign ((size_t) delaySize, 0.0f);
     wp = 0;
+
+    // Each surround gets its own pair of short allpasses, so the copies are decorrelated
+    const double apMs[4][2] = { { 3.1, 7.3 }, { 4.3, 8.9 }, { 5.3, 11.1 }, { 6.7, 12.7 } };
+    for (int k = 0; k < 4; ++k)
+        for (int j = 0; j < 2; ++j)
+        {
+            auto& a = deco[(size_t) k][(size_t) j];
+            a.buf.assign ((size_t) std::max (8, (int) (apMs[k][j] * 0.001 * fs)), 0.0f);
+            a.pos = 0;
+            a.g = 0.55f;
+        }
 
     lsLp = rsLp = lbLp = rbLp = 0.0;
 
@@ -255,7 +306,7 @@ void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     const int numSamples = buffer.getNumSamples();
     const int numIn      = getTotalNumInputChannels();
 
-    if (buffer.getNumChannels() < numOut || sideBuf.empty())
+    if (buffer.getNumChannels() < numOut || sideBuf.empty() || dirBufL.empty())
     {
         buffer.clear();
         return;
@@ -319,12 +370,25 @@ void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
 
         const double sGain = 1.0 - 0.5 * corr;
 
-        // Four delayed taps of the side signal
+        // Four delayed taps of the side (ambience) signal, plus a decorrelated
+        // copy of the matching front channel. The direct copy grows as the
+        // material gets more mono, so the surrounds still get signal even
+        // when there is no stereo / surround information at all.
         sideBuf[(size_t) wp] = (float) side;
-        const double lsRaw =  (double) sideBuf[(size_t) ((wp - dLs) & delayMask)];
-        const double rsRaw = -(double) sideBuf[(size_t) ((wp - dRs) & delayMask)];
-        const double lbRaw =  (double) sideBuf[(size_t) ((wp - dLb) & delayMask)];
-        const double rbRaw = -(double) sideBuf[(size_t) ((wp - dRb) & delayMask)];
+        dirBufL[(size_t) wp] = (float) inL;
+        dirBufR[(size_t) wp] = (float) inR;
+        const double direct = 0.35 + 0.45 * corr;
+        auto dirTap = [&] (const std::vector<float>& b, int d, int k)
+        {
+            float x = b[(size_t) ((wp - d) & delayMask)];
+            x = deco[(size_t) k][0].process (x);
+            x = deco[(size_t) k][1].process (x);
+            return (double) x * direct;
+        };
+        const double lsRaw =  (double) sideBuf[(size_t) ((wp - dLs) & delayMask)] + dirTap (dirBufL, dLs, 0);
+        const double rsRaw = -(double) sideBuf[(size_t) ((wp - dRs) & delayMask)] + dirTap (dirBufR, dRs, 1);
+        const double lbRaw =  (double) sideBuf[(size_t) ((wp - dLb) & delayMask)] + dirTap (dirBufL, dLb, 2);
+        const double rbRaw = -(double) sideBuf[(size_t) ((wp - dRb) & delayMask)] + dirTap (dirBufR, dRb, 3);
         wp = (wp + 1) & delayMask;
 
         // Bandwidth limit, then fixed high-pass
@@ -405,6 +469,7 @@ juce::AudioProcessorEditor* Upmix71AudioProcessor::createEditor()
 
 void Upmix71AudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
+    apvts.state.setProperty ("preset", currentPreset.load(), nullptr);
     auto state = apvts.copyState();
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
     copyXmlToBinary (*xml, destData);
@@ -415,7 +480,10 @@ void Upmix71AudioProcessor::setStateInformation (const void* data, int sizeInByt
     std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
 
     if (xml != nullptr && xml->hasTagName (apvts.state.getType()))
+    {
         apvts.replaceState (juce::ValueTree::fromXml (*xml));
+        currentPreset.store ((int) apvts.state.getProperty ("preset", 0));
+    }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

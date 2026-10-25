@@ -4,7 +4,7 @@ namespace
 {
     constexpr float margin  = 10.0f;
     constexpr float topY    = 32.0f;
-    constexpr float footH   = 46.0f;
+    constexpr float footH   = 64.0f;
     constexpr int   switchW = 132;
 }
 
@@ -14,9 +14,9 @@ QuickSolo71AudioProcessorEditor::QuickSolo71AudioProcessorEditor (QuickSolo71Aud
     addAndMakeVisible (styleSwitch);
     styleSwitch.setWantsKeyboardFocus (false);
 
-    setSize (520, 224);
+    setSize (540, 244);
     setResizable (true, true);
-    setResizeLimits (400, 180, 1400, 700);
+    setResizeLimits (420, 200, 1400, 700);
     setWantsKeyboardFocus (true);
     startTimerHz (30);
 }
@@ -28,7 +28,7 @@ QuickSolo71AudioProcessorEditor::~QuickSolo71AudioProcessorEditor()
 
 void QuickSolo71AudioProcessorEditor::resized()
 {
-    styleSwitch.setBounds (getWidth() - (int) margin - switchW, getHeight() - 35, switchW, 24);
+    styleSwitch.setBounds (getWidth() - (int) margin - switchW, getHeight() - 53, switchW, 24);
 }
 
 juce::Rectangle<float> QuickSolo71AudioProcessorEditor::buttonBounds (int ch) const
@@ -40,7 +40,7 @@ juce::Rectangle<float> QuickSolo71AudioProcessorEditor::buttonBounds (int ch) co
 
 juce::Rectangle<float> QuickSolo71AudioProcessorEditor::clearBounds() const
 {
-    return { margin + 3.0f, (float) getHeight() - 36.0f, 90.0f, 26.0f };
+    return { margin + 3.0f, (float) getHeight() - 54.0f, 90.0f, 26.0f };
 }
 
 juce::Rectangle<float> QuickSolo71AudioProcessorEditor::modeBounds() const
@@ -73,12 +73,15 @@ void QuickSolo71AudioProcessorEditor::paintClassic (juce::Graphics& g)
     // Title and mode text
     g.setColour (juce::Colour::fromFloatRGBA (0.85f, 0.85f, 0.90f, 1.0f));
     g.setFont (14.0f);
-    g.drawText ("Quick Channel Solo", juce::Rectangle<float> (margin + 3.0f, 6.0f, 200.0f, 22.0f),
+    g.drawText ("Quick Channel Solo 7.1", juce::Rectangle<float> (margin + 3.0f, 6.0f, 200.0f, 22.0f),
                 juce::Justification::centredLeft, false);
 
     g.drawFittedText (proc.isExclusiveMode() ? "Mode: Exclusive (click to switch)"
                                              : "Mode: Multi (click to switch)",
                       modeBounds().toNearestInt(), juce::Justification::centredRight, 1, 0.7f);
+
+    grimoire::credit (g, juce::Rectangle<float> (margin + 3.0f, (float) getHeight() - 20.0f, (float) getWidth() - 2.0f * margin - 6.0f, 14.0f),
+                      juce::Colour::fromFloatRGBA (0.45f, 0.45f, 0.50f, 1.0f));
 
     // Channel buttons
     for (int ch = 0; ch < QuickSolo71AudioProcessor::numCh; ++ch)
@@ -130,7 +133,8 @@ void QuickSolo71AudioProcessorEditor::paintClassic (juce::Graphics& g)
 
     // Help text
     g.setColour (juce::Colour::fromFloatRGBA (0.60f, 0.60f, 0.65f, 1.0f));
-    g.drawFittedText ("Keys 1-8 solo, 0 clears, Shift+click inverts mode",
+    g.drawFittedText (proc.isExclusiveMode() ? "Keys 1-8 solo, 0 clears, Shift+click adds"
+                                             : "Click adds or removes, Shift+click solos one, 0 clears",
                       helpBounds().toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
 }
 
@@ -142,7 +146,8 @@ void QuickSolo71AudioProcessorEditor::paintGrimoire (juce::Graphics& g)
 
     const bool any = proc.anySoloActive();
 
-    grimoire::title (g, "Quick ", "Solo", juce::Rectangle<float> (margin + 3.0f, 4.0f, 200.0f, 26.0f), 20.0f);
+    grimoire::title (g, "Quick ", "Solo 7.1", juce::Rectangle<float> (margin + 3.0f, 4.0f, 220.0f, 26.0f), 20.0f);
+    grimoire::credit (g, juce::Rectangle<float> (margin + 3.0f, (float) getHeight() - 21.0f, (float) getWidth() - 2.0f * margin - 6.0f, 16.0f), {});
 
     g.setColour (gc::muted);
     g.setFont (grimoire::italic (15.0f));
@@ -202,7 +207,8 @@ void QuickSolo71AudioProcessorEditor::paintGrimoire (juce::Graphics& g)
 
     g.setColour (gc::muted);
     g.setFont (grimoire::italic (15.0f));
-    g.drawFittedText ("Keys 1 to 8 solo, 0 clears, Shift+click inverts the mode",
+    g.drawFittedText (proc.isExclusiveMode() ? "Keys 1 to 8 solo, 0 clears, Shift+click adds"
+                                             : "Click adds or removes, Shift+click solos one, 0 clears",
                       helpBounds().toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
 }
 

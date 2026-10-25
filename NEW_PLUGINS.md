@@ -1,0 +1,72 @@
+# Six new Audio Summoner plugins
+
+Beastiary, Siegecraft, Haunt, Incant, Hearth and Weathercaller are VST3 effects
+built from Warband's code and laid out like Warband: a live map on the left, and
+tabbed slider pages on the right. Each one also has a row of four Grimoire sigil
+knobs for its main controls. They open in the Grimoire style until you pick a
+style, and the Classic | Grimoire switch is shared with the other plugins as before.
+
+Every plugin has presets, a bypass, a look-ahead limiter at the Ceiling, and a
+map you can drag (double-click resets).
+
+## Stereo, binaural, 5.1 and 7.1
+All six plugins support every output format. The host decides the format: put the plugin on a stereo, 5.1 or 7.1 track (or bus) and it adapts. The footer badge shows the current format.
+- **Stereo**: the original output. It's bit-for-bit identical to the stereo-only version, which was checked sample by sample on every preset.
+- **Binaural**: on a stereo output, switch on **Headphones (Binaural)** in the Output tab's *Listening* section. Sources are rendered through 12 virtual speakers (8 around you and 4 above you) with a head model: interaural time difference (up to about 0.67 ms at the side), head shadow, front/back colouring and a height cue. So "behind you" and "overhead" (Brood dragons, Haunt's presence, Siegecraft arrows flying past, rain on the tent roof) actually read as behind or above you on headphones. Use it for headphone listening, not for speakers.
+- **5.1 / 7.1**: every source is panned between the nearest pair of speakers at its true angle. Reverb tails spread over all the surround speakers, each with its own decorrelated signal. **LFE Send** feeds a low-passed (100 Hz) mix to the LFE channel. Sources keep the same loudness in every format.
+- **Input**: mono, stereo, 5.1 or 7.1. A surround input is folded down for the engines, and Dry and bypass pass the input straight through.
+- Headphones and LFE Send aren't part of presets, so changing preset never changes how you're listening.
+
+## Beastiary — one growl becomes a pack
+Warband's voice engine, with creature controls on top.
+- **Size**: moves pitch and formants together, from rat swarm (+12 st) to behemoth (−24 st). **Throat** changes the chest and throat resonances without changing pitch.
+- **Hunger**: snarl (fast rough flutter), grit and bite. **Breath**: air that follows each creature's loudness. **Wet Mouth**: saliva clicks and smacks. **Wings**: wingbeats for flying broods.
+- **Formation**: Circle, Stalk, Flank, Behind, Brood (overhead, with an elevation cue) or Scatter. The pack really moves, and distance gives level, air absorption and time of flight, so you hear true doppler.
+- **Follow Input**: when you're loud, the pack closes in and moves faster. The map shows each creature where the engine has it, and its eyes light up as it answers.
+- Map: drag up/down for distance, sideways for prowl.
+
+## Siegecraft — a few impacts become a battle bed
+- Hits fed into the input are detected and captured into a 16-slot **arsenal**. It starts with five synthesised starter hits, so it makes sound straight away. Captured hits are **saved with the session**.
+- A scheduler scatters them as **steel** flurries (re-pitched, cut short or left ringing with an optional metallic ring), **arrow** volleys that whoosh in and land around you (some fly past), **siege fire** (your hits slowed right down plus a rumble, heard after their time of flight), and a **distant clamor**.
+- **Intensity**, **Front Line**, **Density** and **Surge** (a slow random swell). The RNG never resets, so the battle never repeats exactly. NEW BATTLE reseeds it.
+- Map: the front line, sparks where blades meet, arrows streaking in, siege-fire flashes with the sound wave travelling toward you, the FURY gauge and the arsenal strip. Drag up/down for the front line, sideways for width.
+
+## Haunt — one sound inside an eerie, living space
+- **Space**: Crypt, Cathedral, Cave, Flooded Tunnel (tunnel flutter), Catacombs (clustered passages) or Abyss. Each sets the reflections, the size and the colour of Warband's FDN tail. **Unrest** makes the tail move and breathe.
+- **Echoes**: four answers from different walls. Each is re-pitched and re-coloured (**Drift**), and they feed back into each other, so each answer drifts further from the original.
+- **Whispers**: a noise-vocoded copy of the input that trails behind you at long delays.
+- **Presence**: a pitched-down, breathing shadow of the room's own sound that circles you and sometimes comes close (**Approach**). **Drips** fall somewhere in the dark.
+- Map: a floor plan for each space. Drag to place the sound. You can see the echo ripples, the whispers, the drips and the presence.
+
+## Incant — a spoken voice becomes a sorcerer's voice
+- **Octaves**: Abyss (−2 oct), Deep (−1 oct), Fifth and High (+1 oct), refined from Warband's Giants and Octave Up layers.
+- **Ghost**: a detuned, half-whispered double just behind you, thrown wide.
+- **Resonance**: a YIN pitch tracker tunes two combs to your voice and its octave, so they sing along with whatever pitch you use.
+- **Shimmer**: an FDN tail with a pitch shifter in its feedback (octave, fifth, twelfth or octave down).
+- **Power**: a charge that builds while you speak and drains in silence. It pushes the layers, shimmer, drive, brightness and width, and throws **Sparks**. **Character** goes from demonic to angelic.
+- Map: your pitch traced around a summoning circle, with a rune for each layer, the charge ring, sparks and rising shimmer. Drag up/down for power.
+
+## Hearth — a tavern, village or camp from a few seed sounds
+- **Voices**: the input is learned into a 16-second voice memory, and only while someone is actually speaking. Patrons sit at tables and take turns. Each phrase is a re-pitched (sometimes reversed) slice of that memory, so the talk is your voice made unintelligible and many. Learned voices are **saved with the session**.
+- **Murmur Bed**: Warband's Murmur engine running on the crowd.
+- **Fire**, **Cups & Clatter**, **Footsteps** (on wood, cobbles or dirt depending on the setting) and **Wildlife** (birds by day, crickets and owls by night) are all synthesised.
+- **Setting** (Tavern, Village or Camp), **Day / Night** and **Crowd Size**. The time of day also changes who is out.
+- Map: drag yourself anywhere in the scene, and every sound is heard from where you stand.
+
+## Weathercaller — wind, rain and storm
+- **Synth / Input**: wind made from synthesised noise or from your input. With Input, the input becomes the wind's breath, the raindrops are tiny grains of it and the thunder is it slowed right down.
+- **Wind** has gusts that arrive from the **Gust Direction** and sweep past you, a **Howl** through gaps, leaves and grass, and canvas flapping in the tent. **Rain** is made of individual drops plus a dense wash.
+- **Thunder** strikes at the **Storm Distance** and **Storm Bearing**. With **Speed of Sound** on, the thunder arrives after the true delay (about 3 s per km), and the map shows the flash and counts down to the thunder. Near strikes crack; far ones only roll. CALL LIGHTNING triggers a strike.
+- **Shelter**: Open Field, Forest, Tent, Cave Mouth, Deep Cave or Stone Hall. Warband's distance occlusion is applied to everything outside, and each shelter adds its own sounds (canvas drumming, cave drips, rain on the roof and windows) and its own reverb.
+- Map: drag around yourself to turn the gusts, or drag the storm cloud to move the storm.
+
+## Code layout
+- `Common/Source/SummonerKit/` holds the shared engine and editor frame:
+  - `SkDsp.h`: Warband's grain pitch shifter, FDN reverb, occlusion filters and limiter, plus noise, resonators and envelopes.
+  - `SkProcessor.h`: the processor template, including bypass, presets, state and the saving of captured audio.
+  - `SkUI.h`: the editor frame, sliders, knobs and map helpers.
+  - `SkSpatial.h`: the output formats. Engines mix into a bus of virtual channels; each source is placed by azimuth/elevation and carries its exact stereo gains.
+- Each plugin folder has `*Params.h` (parameters and presets), `*Dsp.h` (plain C++ engine), a two-line processor and `*Editor.cpp` (the map).
+- `Common/common.cmake` adds `summoner_add_plugin(...)`. Each new `plugin.cmake` calls it.
+- `Grimoire.h` gained one optional switch, `GRIMOIRE_DEFAULT_STYLE`. Existing plugins are unchanged.
+- CI: `.github/workflows/build-<name>.yml` for each plugin, the same as Warband's (Windows on push; macOS/Linux on demand).

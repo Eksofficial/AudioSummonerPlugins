@@ -139,6 +139,20 @@ public:
         slider.setBounds (labelW, 0, getWidth() - labelW - valueW - 6, getHeight());
     }
 
+    void setLabel (const juce::String& text) { if (text != label) { label = text; repaint(); } }
+
+    // Dims the row and shows why it has no effect right now.
+    void setDimmed (bool shouldDim, const juce::String& why = {})
+    {
+        if (shouldDim != dimmed || why != note)
+        {
+            dimmed = shouldDim;
+            note = why;
+            setAlpha (dimmed ? 0.4f : 1.0f);
+            repaint();
+        }
+    }
+
     void paint (juce::Graphics& g) override
     {
         g.setFont (wt::sans (11.5f));
@@ -147,8 +161,16 @@ public:
 
         g.setColour (wt::text);
         g.setFont (wt::sans (11.5f, true));
-        g.drawText (wt::formatValue (idx, slider.getValue()), getWidth() - valueW, 0, valueW, getHeight(),
-                    juce::Justification::centredRight, false);
+        if (dimmed && note.isNotEmpty())
+        {
+            g.setFont (wt::sans (10.5f));
+            g.drawFittedText (note, getWidth() - valueW - 20, 0, valueW + 20, getHeight(), juce::Justification::centredRight, 1, 0.7f);
+        }
+        else
+        {
+            g.drawText (wt::formatValue (idx, slider.getValue()), getWidth() - valueW, 0, valueW, getHeight(),
+                        juce::Justification::centredRight, false);
+        }
     }
 
     juce::Slider slider;
@@ -156,7 +178,8 @@ public:
 private:
     static constexpr int labelW = 96, valueW = 58;
     int idx;
-    juce::String label;
+    juce::String label, note;
+    bool dimmed = false;
     std::unique_ptr<juce::SliderParameterAttachment> attachment;
 };
 
@@ -218,6 +241,17 @@ public:
         return (int) std::round (state.getRawParameterValue (wb::kParams[wb::pShape].id)->load());
     }
 
+    void setNote (const juce::String& text)
+    {
+        if (text != note)
+        {
+            note = text;
+            setAlpha (note.isEmpty() ? 1.0f : 0.45f);
+            setInterceptsMouseClicks (note.isEmpty(), false);
+            repaint();
+        }
+    }
+
     void paint (juce::Graphics& g) override
     {
         const int sel = current();
@@ -232,6 +266,16 @@ public:
             g.setColour (on ? wt::bg : wt::dim);
             g.setFont (wt::sans (10.5f, on));
             g.drawText (wb::kShapeNames[i], r, juce::Justification::centred, false);
+        }
+
+        if (note.isNotEmpty())
+        {
+            const auto b = getLocalBounds().toFloat().reduced (30.0f, 13.0f);
+            g.setColour (wt::bg.withAlpha (0.92f));
+            g.fillRoundedRectangle (b, 4.0f);
+            g.setColour (wt::text);
+            g.setFont (wt::sans (11.0f, true));
+            g.drawFittedText (note, b.toNearestInt(), juce::Justification::centred, 1, 0.7f);
         }
     }
 
@@ -269,6 +313,7 @@ private:
 
     juce::AudioProcessorValueTreeState& state;
     int hover = -1;
+    juce::String note;
 };
 
 //==============================================================================

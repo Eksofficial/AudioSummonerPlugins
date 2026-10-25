@@ -14,3 +14,49 @@ juce_add_binary_data(AudioSummonerFonts
 add_library(AudioSummonerCommon INTERFACE)
 target_include_directories(AudioSummonerCommon INTERFACE ${CMAKE_CURRENT_LIST_DIR}/Source)
 target_link_libraries(AudioSummonerCommon INTERFACE AudioSummonerFonts)
+
+# ---------------------------------------------------------------------------
+# Summoner Kit: the shared engine and editor frame behind Beastiary,
+# Siegecraft, Haunt, Incant, Hearth and Weathercaller (built from Warband's
+# code). These plugins open in the Grimoire style until the user picks one.
+juce_add_binary_data(SummonerKitFonts
+    HEADER_NAME SkFonts.h
+    NAMESPACE SkFonts
+    SOURCES
+        ${CMAKE_CURRENT_LIST_DIR}/Fonts/CinzelBold.ttf
+)
+
+add_library(SummonerKit INTERFACE)
+target_include_directories(SummonerKit INTERFACE ${CMAKE_CURRENT_LIST_DIR}/Source/SummonerKit)
+target_link_libraries(SummonerKit INTERFACE AudioSummonerCommon SummonerKitFonts)
+target_compile_definitions(SummonerKit INTERFACE GRIMOIRE_DEFAULT_STYLE=1)
+
+# summoner_add_plugin(<Name> <4-char code> <VST3 category> <source files...>)
+function(summoner_add_plugin NAME CODE CATEGORY)
+    juce_add_plugin(${NAME}
+        COMPANY_NAME "Personal"
+        PLUGIN_MANUFACTURER_CODE Pers
+        PLUGIN_CODE ${CODE}
+        FORMATS VST3
+        PRODUCT_NAME "${NAME}"
+        IS_SYNTH FALSE
+        NEEDS_MIDI_INPUT FALSE
+        NEEDS_MIDI_OUTPUT FALSE
+        COPY_PLUGIN_AFTER_BUILD FALSE
+        VST3_CATEGORIES Fx "${CATEGORY}"
+    )
+    target_sources(${NAME} PRIVATE ${ARGN})
+    target_compile_definitions(${NAME} PUBLIC
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0
+    )
+    target_link_libraries(${NAME}
+        PRIVATE
+            SummonerKit
+            juce::juce_audio_utils
+        PUBLIC
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_lto_flags
+    )
+endfunction()

@@ -92,6 +92,7 @@ namespace mz
             // ---- Drive ----
             const double driveEff = v[pDrive] / 100.0 * macro;
             tDg       = 1.0 + 6.0 * driveEff;
+            tDriveMix = std::min (1.0, driveEff * 4.0);          // 0 = drive stage fully bypassed
             tBias     = std::min (0.12 * driveEff, 0.18);
             drLpC     = std::exp (-2.0 * kPi * 2500.0 / sr);     // highs are driven less
             dcC       = std::exp (-2.0 * kPi * 8.0 / sr);
@@ -117,6 +118,7 @@ namespace mz
             ceilingLin = dbToGain (v[pCeiling]);
             clipEff    = std::min (v[pClip] / 100.0, 1.5);
             clipGain   = 1.0 + 2.0 * clipEff;
+            tPostMix   = std::max (tDriveMix, std::max (std::min (1.0, clipEff * 4.0), std::min (1.0, crunchEff * 4.0)));
 
             // ---- Band split ----
             const double f1 = std::min ((double) v[pXover1], sr * 0.2);
@@ -129,6 +131,7 @@ namespace mz
             if (firstParams)
             {
                 dg = tDg; bias = tBias; body = tBody; sub = tSub; push = tPush;
+                driveMix = tDriveMix; postMix = tPostMix;
                 firstParams = false;
             }
         }
@@ -140,6 +143,8 @@ namespace mz
             body += (tBody - body) * smoothC;
             sub  += (tSub  - sub)  * smoothC;
             push += (tPush - push) * smoothC;
+            driveMix += (tDriveMix - driveMix) * smoothC;
+            postMix  += (tPostMix  - postMix)  * smoothC;
 
             const double inL = xl, inR = xr;
 
@@ -201,14 +206,19 @@ namespace mz
             sub2 = subRound * sub2 + (1.0 - subRound) * sub1;
             const double subOut = sub2 * sub * 1.4;
 
-            // ===== 5. Warm drive =====
+            // ===== 5. Warm drive (fully bypassed at Drive 0) =====
             double yL = lowL + mhL, yR = lowR + mhR;
-            drLpL = drLpC * drLpL + (1.0 - drLpC) * yL;
-            drLpR = drLpC * drLpR + (1.0 - drLpC) * yR;
-            yL = warm ((drLpL + (yL - drLpL) * 0.55) * dg) + (yL - drLpL) * 0.25;
-            yR = warm ((drLpR + (yR - drLpR) * 0.55) * dg) + (yR - drLpR) * 0.25;
-            dcL = dcC * dcL + (1.0 - dcC) * yL;  yL -= dcL;
-            dcR = dcC * dcR + (1.0 - dcC) * yR;  yR -= dcR;
+            if (driveMix > 1.0e-6)
+            {
+                drLpL = drLpC * drLpL + (1.0 - drLpC) * yL;
+                drLpR = drLpC * drLpR + (1.0 - drLpC) * yR;
+                double dL = warm ((drLpL + (yL - drLpL) * 0.55) * dg) + (yL - drLpL) * 0.25;
+                double dR = warm ((drLpR + (yR - drLpR) * 0.55) * dg) + (yR - drLpR) * 0.25;
+                dcL = dcC * dcL + (1.0 - dcC) * dL;  dL -= dcL;
+                dcR = dcC * dcR + (1.0 - dcC) * dR;  dR -= dcR;
+                yL += (dL - yL) * driveMix;
+                yR += (dR - yR) * driveMix;
+            }
 
             // ===== 6. Body: a sine boom that follows the input =====
             const double ab = std::abs (0.5 * (inL + inR));
@@ -251,10 +261,11 @@ namespace mz
                 yR = ceilingLin * roundClip (yR * clipGain / ceilingLin);
             }
 
+            // Gentle top-end smoothing, only when something is distorting
             postL = postC * postL + (1.0 - postC) * yL;
             postR = postC * postR + (1.0 - postC) * yR;
-            xl = postL;
-            xr = postR;
+            xl = yL + (postL - yL) * postMix;
+            xr = yR + (postR - yR) * postMix;
         }
 
     private:
@@ -339,6 +350,7 @@ namespace mz
 
         double tDg = 1, tBias = 0, tBody = 0, tSub = 0, tPush = 1;
         double dg = 1, bias = 0, body = 0, sub = 0, push = 1, smoothC = 0.01;
+        double tDriveMix = 0, tPostMix = 0, driveMix = 0, postMix = 0;
         double drLpC = 0, drLpL = 0, drLpR = 0, dcC = 0, dcL = 0, dcR = 0, postC = 0, postL = 0, postR = 0;
 
         double bodyHz = 60, bodySweep = 1.5, boomA = 0, boomR = 0, boomRefC = 0, boomEnv = 0, boomRef = 0, boomPhase = 0;

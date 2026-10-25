@@ -1,0 +1,1006 @@
+#pragma once
+
+// Summoner Kit UI: Warband's war-table editor generalised for the newer
+// plugins. Same layout language (map on the left, tabbed slider pages on the
+// right, preset bar and bypass up top, footer readout), plus a strip of
+// Grimoire sigil knobs for each plugin's headline controls.
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <functional>
+#include <cstring>
+#include "Grimoire.h"
+#include "SkParams.h"
+#include "SkProcessor.h"
+
+#if __has_include (<SkFonts.h>)
+ #include <SkFonts.h>
+ #define SK_HAS_CINZEL 1
+#else
+ #define SK_HAS_CINZEL 0
+#endif
+
+//==============================================================================
+// Palette. Classic is chosen per plugin; Grimoire is the shared soot / bone /
+// ember look. Switched at run time by skc::applyStyle().
+namespace skc
+{
+    struct Palette
+    {
+        juce::Colour bg, panel, mapBg, border, line, text, dim, brass, steel, rust, tree, spark, alert, menuBg, menuHi;
+    };
+
+    inline juce::Colour bg, panel, mapBg, border, line, text, dim, brass, steel, rust;
+    inline juce::Colour tree, spark, alert, menuBg, menuHi;
+
+    inline Palette& classic()
+    {
+        static Palette p { juce::Colour (0xff15120e), juce::Colour (0xff1d1914), juce::Colour (0xff241e15), juce::Colour (0xff3a3124),
+                           juce::Colour (0xff4a3f2e), juce::Colour (0xffe6dcc6), juce::Colour (0xff9b8f78), juce::Colour (0xffc8a15a),
+                           juce::Colour (0xff8fa7b8), juce::Colour (0xffc47a4a), juce::Colour (0xff4a5634), juce::Colour (0xfffff1c8),
+                           juce::Colour (0xffd9773f), juce::Colour (0xff1d1914), juce::Colour (0xff4a3a22) };
+        return p;
+    }
+
+    inline void applyStyle()
+    {
+        if (grimoire::on())
+        {
+            namespace gc = grimoire::col;
+            bg = gc::bg; panel = gc::bg2; mapBg = juce::Colour (0xff170f10); border = gc::line;
+            line = juce::Colour (0xff4a3832); text = gc::fg; dim = gc::muted; brass = gc::ember;
+            steel = gc::bone; rust = juce::Colour (0xffc0503f); tree = juce::Colour (0xff4a2e24);
+            spark = juce::Colour (0xfff7e3c0); alert = gc::emberHi; menuBg = gc::bg2; menuHi = juce::Colour (0xff3a2219);
+        }
+        else
+        {
+            const auto& p = classic();
+            bg = p.bg; panel = p.panel; mapBg = p.mapBg; border = p.border; line = p.line; text = p.text; dim = p.dim;
+            brass = p.brass; steel = p.steel; rust = p.rust; tree = p.tree; spark = p.spark; alert = p.alert;
+            menuBg = p.menuBg; menuHi = p.menuHi;
+        }
+    }
+
+    inline juce::Font sans (float height, bool bold = false)
+    {
+        if (grimoire::on())
+            return grimoire::body (height + 2.0f, bold);
+        const juce::Font f (juce::FontOptions { height });
+        return bold ? f.boldened() : f;
+    }
+
+    inline juce::Font title (float height)
+    {
+        if (grimoire::on())
+            return grimoire::display (height * 1.15f);
+       #if SK_HAS_CINZEL
+        static const juce::Typeface::Ptr face = juce::Typeface::createSystemTypefaceFor (SkFonts::CinzelBold_ttf,
+                                                                                        (size_t) SkFonts::CinzelBold_ttfSize);
+        if (face != nullptr)
+            return juce::Font (juce::FontOptions (face).withHeight (height));
+       #endif
+        return juce::Font (juce::FontOptions ("Georgia", height, juce::Font::bold));
+    }
+
+    inline juce::String formatValue (const sk::ParamInfo& p, double v)
+    {
+        if (p.kind == 1) return v > 0.5 ? "On" : "Off";
+        if (p.kind == 2) return p.choices[juce::jlimit (0, p.numChoices - 1, (int) std::round (v))];
+
+        juce::String s (v, p.decimals);
+        if (p.signedDisplay && v > 0.04) s = "+" + s;
+        if (p.unit[0] == 0) return s;
+        if (std::strcmp (p.unit, "cents") == 0) return s + " ct";
+        if (std::strcmp (p.unit, "deg") == 0) return s + juce::String (juce::CharPointer_UTF8 ("\xc2\xb0"));
+        return s + (p.unit[0] == '%' ? " %" : juce::String (" ") + p.unit);
+    }
+}
+
+namespace sk::ui
+{
+    //==========================================================================
+    class LookAndFeel : public juce::LookAndFeel_V4
+    {
+    public:
+        LookAndFeel() { refresh(); }
+
+        void refresh()
+        {
+            setColour (juce::PopupMenu::backgroundColourId, skc::menuBg);
+            setColour (juce::PopupMenu::textColourId, skc::text);
+            setColour (juce::PopupMenu::highlightedBackgroundColourId, skc::menuHi);
+            setColour (juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
+        }
+
+        juce::Font getPopupMenuFont() override { return skc::sans (13.0f); }
+
+        void drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float sliderPos, float minPos, float,
+                               juce::Slider::SliderStyle, juce::Slider& s) override
+        {
+            const float cy = (float) y + (float) h * 0.5f;
+            g.setColour (skc::border);
+            g.fillRoundedRectangle ((float) x, cy - 2.0f, (float) w, 4.0f, 2.0f);
+            // bipolar sliders fill from the centre
+            const auto range = s.getRange();
+            float from = minPos;
+            if (range.getStart() < 0.0 && range.getEnd() > 0.0)
+                from = (float) s.getPositionOfValue (0.0);
+            g.setColour (s.isMouseOverOrDragging() ? skc::brass.brighter (0.2f) : skc::brass);
+            g.fillRoundedRectangle (juce::jmin (from, sliderPos), cy - 2.0f, std::abs (sliderPos - from), 4.0f, 2.0f);
+            g.setColour (skc::text);
+            g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ sliderPos, cy }));
+        }
+
+        int getSliderThumbRadius (juce::Slider&) override { return 6; }
+
+        void drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float, float, juce::Slider& s) override
+        {
+            const auto c = juce::Rectangle<float> ((float) x, (float) y, (float) w, (float) h).getCentre();
+            const float r = (float) juce::jmin (w, h) * 0.5f - 12.0f;
+            const bool hot = s.isMouseOverOrDragging();
+
+            if (grimoire::on())
+            {
+                grimoire::sigilKnob (g, c, r, pos, hot, true, skc::brass);
+                return;
+            }
+
+            constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;
+            const float a = a0 + pos * (a1 - a0);
+            g.setColour (skc::panel);
+            g.fillEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f);
+            juce::Path track, val;
+            track.addCentredArc (c.x, c.y, r + 4.0f, r + 4.0f, 0.0f, a0, a1, true);
+            val.addCentredArc (c.x, c.y, r + 4.0f, r + 4.0f, 0.0f, a0, a, true);
+            g.setColour (skc::border);
+            g.strokePath (track, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour (hot ? skc::brass.brighter (0.2f) : skc::brass);
+            g.strokePath (val, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour (skc::line);
+            g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 1.0f);
+            g.setColour (skc::text);
+            g.drawLine (c.x + r * 0.25f * std::sin (a), c.y - r * 0.25f * std::cos (a),
+                        c.x + r * 0.85f * std::sin (a), c.y - r * 0.85f * std::cos (a), 2.0f);
+        }
+    };
+
+    //==========================================================================
+    // One labelled slider row: label, track, value (Warband's WtRow).
+    class Row : public juce::Component
+    {
+    public:
+        Row (SkProcessorBase& p, int paramIndex, const juce::String& labelText)
+            : info (p.info (paramIndex)), label (labelText.isEmpty() ? juce::String (info.name) : labelText)
+        {
+            slider.setSliderStyle (juce::Slider::LinearHorizontal);
+            slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+            slider.onValueChange = [this] { repaint(); };
+            addAndMakeVisible (slider);
+            attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), slider, nullptr);
+            slider.setDoubleClickReturnValue (true, info.def);
+        }
+
+        void resized() override { slider.setBounds (labelW, 0, getWidth() - labelW - valueW - 6, getHeight()); }
+        void setLabel (const juce::String& t) { if (t != label) { label = t; repaint(); } }
+
+        void setDimmed (bool shouldDim, const juce::String& why = {})
+        {
+            if (shouldDim != dimmed || why != note)
+            {
+                dimmed = shouldDim; note = why;
+                setAlpha (dimmed ? 0.4f : 1.0f);
+                repaint();
+            }
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            g.setFont (skc::sans (11.5f));
+            g.setColour (skc::dim);
+            g.drawText (label, 0, 0, labelW - 6, getHeight(), juce::Justification::centredLeft, true);
+            g.setColour (skc::text);
+            if (dimmed && note.isNotEmpty())
+            {
+                g.setFont (skc::sans (10.5f));
+                g.drawFittedText (note, getWidth() - valueW - 20, 0, valueW + 20, getHeight(), juce::Justification::centredRight, 1, 0.7f);
+            }
+            else
+            {
+                g.setFont (skc::sans (11.5f, true));
+                g.drawText (skc::formatValue (info, slider.getValue()), getWidth() - valueW, 0, valueW, getHeight(),
+                            juce::Justification::centredRight, false);
+            }
+        }
+
+        juce::Slider slider;
+
+    private:
+        static constexpr int labelW = 100, valueW = 58;
+        const ParamInfo& info;
+        juce::String label, note;
+        bool dimmed = false;
+        std::unique_ptr<juce::SliderParameterAttachment> attachment;
+    };
+
+    //==========================================================================
+    class ToggleRow : public juce::Component
+    {
+    public:
+        ToggleRow (SkProcessorBase& p, int paramIndex, const juce::String& labelText)
+            : label (labelText.isEmpty() ? juce::String (p.info (paramIndex).name) : labelText)
+        {
+            button.setClickingTogglesState (true);
+            addAndMakeVisible (button);
+            attachment = std::make_unique<juce::ButtonParameterAttachment> (*p.state->getParameter (p.info (paramIndex).id), button, nullptr);
+            button.onStateChange = [this] { repaint(); };
+        }
+
+        void resized() override { button.setBounds (getWidth() - 46, (getHeight() - 18) / 2, 46, 18); }
+
+        void paint (juce::Graphics& g) override
+        {
+            g.setFont (skc::sans (11.5f));
+            g.setColour (skc::dim);
+            g.drawText (label, 0, 0, getWidth() - 60, getHeight(), juce::Justification::centredLeft, true);
+        }
+
+    private:
+        struct Pill : public juce::Button
+        {
+            Pill() : juce::Button ("pill") {}
+            void paintButton (juce::Graphics& g, bool over, bool) override
+            {
+                const auto b = getLocalBounds().toFloat().reduced (0.5f);
+                const bool on = getToggleState();
+                g.setColour (on ? skc::brass.withAlpha (0.35f) : skc::panel);
+                g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
+                g.setColour (on ? skc::brass : (over ? skc::dim : skc::border));
+                g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
+                const float d = b.getHeight() - 6.0f;
+                g.setColour (on ? skc::brass : skc::dim);
+                g.fillEllipse (on ? b.getRight() - 3.0f - d : b.getX() + 3.0f, b.getY() + 3.0f, d, d);
+            }
+        };
+
+        juce::String label;
+        Pill button;
+        std::unique_ptr<juce::ButtonParameterAttachment> attachment;
+    };
+
+    //==========================================================================
+    // Buttons for a choice parameter (Warband's Timing Shape grid, generalised).
+    class ChoiceGrid : public juce::Component, private juce::AudioProcessorValueTreeState::Listener, private juce::AsyncUpdater
+    {
+    public:
+        ChoiceGrid (SkProcessorBase& p, int paramIndex, int columns)
+            : proc (p), idx (paramIndex), cols (juce::jmax (1, columns))
+        {
+            proc.state->addParameterListener (proc.info (idx).id, this);
+        }
+        ~ChoiceGrid() override { proc.state->removeParameterListener (proc.info (idx).id, this); }
+
+        int current() const { return (int) std::round (proc.getParam (idx)); }
+
+        void setNote (const juce::String& text)
+        {
+            if (text != note)
+            {
+                note = text;
+                setAlpha (note.isEmpty() ? 1.0f : 0.45f);
+                setInterceptsMouseClicks (note.isEmpty(), false);
+                repaint();
+            }
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            const int sel = current();
+            const int n = proc.info (idx).numChoices;
+            for (int i = 0; i < n; ++i)
+            {
+                const auto r = cell (i).toFloat().reduced (2.0f);
+                const bool on = i == sel;
+                g.setColour (on ? skc::brass : skc::panel);
+                g.fillRoundedRectangle (r, 4.0f);
+                g.setColour (on ? skc::brass : (i == hover ? skc::dim : skc::border));
+                g.drawRoundedRectangle (r, 4.0f, 1.0f);
+                g.setColour (on ? skc::bg : skc::dim);
+                g.setFont (skc::sans (10.5f, on));
+                g.drawFittedText (proc.info (idx).choices[i], r.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, 0.75f);
+            }
+            if (note.isNotEmpty())
+            {
+                const auto b = getLocalBounds().toFloat().reduced (20.0f, 8.0f);
+                g.setColour (skc::bg.withAlpha (0.92f));
+                g.fillRoundedRectangle (b, 4.0f);
+                g.setColour (skc::text);
+                g.setFont (skc::sans (11.0f, true));
+                g.drawFittedText (note, b.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+            }
+        }
+
+        void mouseMove (const juce::MouseEvent& e) override { setHover (indexAt (e.getPosition())); }
+        void mouseExit (const juce::MouseEvent&) override { setHover (-1); }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            const int i = indexAt (e.getPosition());
+            if (i >= 0) proc.setParamFromUi (idx, (float) i);
+            repaint();
+        }
+
+    private:
+        void parameterChanged (const juce::String&, float) override { triggerAsyncUpdate(); }
+        void handleAsyncUpdate() override { repaint(); }
+
+        int rows() const { return (proc.info (idx).numChoices + cols - 1) / cols; }
+        juce::Rectangle<int> cell (int i) const
+        {
+            const int w = getWidth() / cols, h = getHeight() / juce::jmax (1, rows());
+            return { (i % cols) * w, (i / cols) * h, w, h };
+        }
+        int indexAt (juce::Point<int> p) const
+        {
+            for (int i = 0; i < proc.info (idx).numChoices; ++i)
+                if (cell (i).contains (p)) return i;
+            return -1;
+        }
+        void setHover (int i) { if (i != hover) { hover = i; repaint(); } }
+
+        SkProcessorBase& proc;
+        int idx, cols, hover = -1;
+        juce::String note;
+    };
+
+    //==========================================================================
+    class PresetBar : public juce::Component
+    {
+    public:
+        explicit PresetBar (SkProcessorBase& p) : proc (p) {}
+        std::function<void (int)> onSelect;
+
+        void setState (int newIndex, bool isEdited)
+        {
+            if (newIndex != index || isEdited != edited) { index = newIndex; edited = isEdited; repaint(); }
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            const auto b = getLocalBounds().toFloat();
+            const auto left = b.withWidth (30.0f).reduced (0.5f);
+            const auto right = b.withTrimmedLeft (b.getWidth() - 30.0f).reduced (0.5f);
+            const auto mid = b.withTrimmedLeft (38.0f).withTrimmedRight (38.0f).reduced (0.5f);
+            for (auto r : { left, right, mid })
+            {
+                g.setColour (skc::panel);
+                g.fillRoundedRectangle (r, 6.0f);
+                g.setColour (skc::line);
+                g.drawRoundedRectangle (r, 6.0f, 1.0f);
+            }
+            g.setColour (skc::brass);
+            juce::Path l, r, d;
+            l.addTriangle (left.getCentreX() + 4, left.getCentreY() - 5, left.getCentreX() + 4, left.getCentreY() + 5, left.getCentreX() - 4, left.getCentreY());
+            r.addTriangle (right.getCentreX() - 4, right.getCentreY() - 5, right.getCentreX() - 4, right.getCentreY() + 5, right.getCentreX() + 4, right.getCentreY());
+            d.addTriangle (mid.getRight() - 18, mid.getCentreY() - 3, mid.getRight() - 8, mid.getCentreY() - 3, mid.getRight() - 13, mid.getCentreY() + 3);
+            g.fillPath (l); g.fillPath (r); g.fillPath (d);
+
+            juce::String name = juce::isPositiveAndBelow (index, proc.numPresets()) ? proc.presetName (index) : juce::String ("Custom");
+            if (edited) name << " *";
+            g.setColour (skc::text);
+            g.setFont (skc::title (13.0f));
+            g.drawText (name, mid.withTrimmedLeft (12.0f).withTrimmedRight (24.0f), juce::Justification::centredLeft, true);
+        }
+
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            const int w = getWidth(), n = proc.numPresets();
+            if (e.x < 34 || e.x > w - 34)
+            {
+                const int step = e.x < 34 ? -1 : 1;
+                if (onSelect) onSelect ((index + step + n) % n);
+                return;
+            }
+            juce::PopupMenu menu;
+            for (int i = 0; i < n; ++i)
+                menu.addItem (i + 1, proc.presetName (i), true, i == index);
+            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth() - 76),
+                                [safe = juce::Component::SafePointer<PresetBar> (this)] (int result)
+                                {
+                                    if (safe != nullptr && result > 0 && safe->onSelect) safe->onSelect (result - 1);
+                                });
+        }
+
+    private:
+        SkProcessorBase& proc;
+        int index = 0;
+        bool edited = false;
+    };
+
+    //==========================================================================
+    class TextButton : public juce::Button
+    {
+    public:
+        explicit TextButton (const juce::String& buttonText, bool isTab = false) : juce::Button (buttonText), tab (isTab) {}
+
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto b = getLocalBounds().toFloat().reduced (0.5f);
+            const bool on = getToggleState();
+            if (tab)
+            {
+                g.setColour (on ? skc::brass : (over ? skc::text : skc::dim));
+                g.setFont (skc::title (11.5f));
+                g.drawText (getButtonText(), b, juce::Justification::centred, false);
+                if (on) g.fillRect (b.getCentreX() - 14.0f, b.getBottom() - 2.0f, 28.0f, 2.0f);
+                return;
+            }
+            if (grimoire::on() && ! on)
+            {
+                grimoire::button (g, b, getButtonText(), down, over, 12.0f);
+                return;
+            }
+            g.setColour (down ? skc::brass.withAlpha (0.3f) : skc::panel);
+            g.fillRoundedRectangle (b, 6.0f);
+            g.setColour (on ? skc::alert : (over ? skc::brass : skc::line));
+            g.drawRoundedRectangle (b, 6.0f, 1.0f);
+            g.setColour (on ? skc::alert : skc::brass);
+            g.setFont (skc::sans (11.0f, true));
+            g.drawText (getButtonText(), b, juce::Justification::centred, false);
+        }
+
+    private:
+        bool tab;
+    };
+
+    //==========================================================================
+    // A big headline knob with its name and value under it.
+    class Knob : public juce::Component
+    {
+    public:
+        Knob (SkProcessorBase& p, int paramIndex, const juce::String& labelText)
+            : info (p.info (paramIndex)), label (labelText.isEmpty() ? juce::String (info.name) : labelText)
+        {
+            slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+            slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+            slider.setMouseDragSensitivity (220);
+            slider.onValueChange = [this] { repaint(); };
+            addAndMakeVisible (slider);
+            attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), slider, nullptr);
+            slider.setDoubleClickReturnValue (true, info.def);
+        }
+
+        void resized() override { slider.setBounds (getLocalBounds().withTrimmedTop (5).withHeight (getHeight() - 38).reduced (4, 0)); }
+
+        void paint (juce::Graphics& g) override
+        {
+            const auto b = getLocalBounds();
+            g.setColour (skc::text);
+            g.setFont (grimoire::on() ? grimoire::display (14.0f) : skc::title (10.5f));
+            g.drawFittedText (label, b.getX(), b.getBottom() - 32, b.getWidth(), 16, juce::Justification::centred, 1, 0.7f);
+            g.setColour (skc::brass);
+            g.setFont (skc::sans (10.5f, true));
+            g.drawText (skc::formatValue (info, slider.getValue()), b.getX(), b.getBottom() - 16, b.getWidth(), 14,
+                        juce::Justification::centred, false);
+        }
+
+        juce::Slider slider;
+
+    private:
+        const ParamInfo& info;
+        juce::String label;
+        std::unique_ptr<juce::SliderParameterAttachment> attachment;
+    };
+
+    //==========================================================================
+    class Page : public juce::Component
+    {
+    public:
+        void addHeading (const juce::String& text, int y) { headings.push_back ({ text, y }); }
+        int cursor = 0;
+
+        void paint (juce::Graphics& g) override
+        {
+            for (auto& h : headings)
+            {
+                if (grimoire::on())
+                {
+                    grimoire::heading (g, h.first.toLowerCase().substring (0, 1).toUpperCase() + h.first.toLowerCase().substring (1),
+                                       0.0f, (float) h.second, (float) getWidth(), skc::brass);
+                    continue;
+                }
+                g.setColour (skc::brass);
+                g.setFont (skc::title (11.0f));
+                g.drawText (h.first, 0, h.second, getWidth(), 16, juce::Justification::centredLeft, false);
+                g.setColour (skc::border);
+                g.fillRect (0, h.second + 17, getWidth(), 1);
+            }
+        }
+
+    private:
+        std::vector<std::pair<juce::String, int>> headings;
+    };
+
+    //==========================================================================
+    // Base for every map: ground, auto-ranging levels, the listener and boxes.
+    class MapBase : public juce::Component, protected juce::Timer
+    {
+    public:
+        explicit MapBase (SkProcessorBase& p) : proc (p) { startTimerHz (30); }
+        ~MapBase() override { stopTimer(); }
+
+    protected:
+        void timerCallback() override
+        {
+            time += 1.0 / 30.0;
+            float inPeak = 0.0f, outPeak = 0.0f;
+            for (int k = 0; k < 300; k += 3)
+            {
+                inPeak  = juce::jmax (inPeak,  proc.envAgo ((float) k * 10.0f, false));
+                outPeak = juce::jmax (outPeak, proc.envAgo ((float) k * 10.0f, true));
+            }
+            inRef  = juce::jmax (0.02f, inPeak);
+            outRef = juce::jmax (0.02f, outPeak);
+            inNow  = juce::jlimit (0.0f, 1.0f, proc.envAgo (0.0f, false) / inRef);
+            outNow = juce::jlimit (0.0f, 1.0f, proc.envAgo (0.0f, true) / outRef);
+            tick();
+            repaint();
+        }
+
+        virtual void tick() {}
+
+        float param (int i) const { return proc.getParam (i); }
+
+        void beginClip (juce::Graphics& g)
+        {
+            juce::Path clip;
+            clip.addRoundedRectangle (getLocalBounds().toFloat(), 10.0f);
+            g.saveState();
+            g.reduceClipRegion (clip);
+            g.setColour (skc::mapBg);
+            g.fillAll();
+        }
+
+        void endClip (juce::Graphics& g)
+        {
+            g.restoreState();
+            g.setColour (skc::border);
+            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 10.0f, 1.0f);
+        }
+
+        void grid (juce::Graphics& g, float step = 30.0f, float alpha = 0.06f)
+        {
+            const auto b = getLocalBounds().toFloat();
+            g.setColour (skc::brass.withAlpha (alpha));
+            for (float x = 0.0f; x < b.getWidth(); x += step) g.fillRect (x, 0.0f, 1.0f, b.getHeight());
+            for (float y = 0.0f; y < b.getHeight(); y += step) g.fillRect (0.0f, y, b.getWidth(), 1.0f);
+        }
+
+        void dashedRing (juce::Graphics& g, juce::Point<float> c, float r, float alpha, float a0 = -juce::MathConstants<float>::pi,
+                         float a1 = juce::MathConstants<float>::pi)
+        {
+            juce::Path arc, dashed;
+            arc.addCentredArc (c.x, c.y, r, r, 0.0f, a0, a1, true);
+            const float dashes[] = { 4.0f, 5.0f };
+            juce::PathStrokeType (1.0f).createDashedStroke (dashed, arc, dashes, 2);
+            g.setColour (skc::brass.withAlpha (alpha));
+            g.fillPath (dashed);
+        }
+
+        void ringLabel (juce::Graphics& g, juce::Point<float> at, const juce::String& t)
+        {
+            g.setColour (skc::dim);
+            g.setFont (skc::sans (9.0f, true));
+            g.drawText (t, juce::Rectangle<float> (at.x, at.y - 6.0f, 70.0f, 12.0f), juce::Justification::centredLeft, false);
+        }
+
+        // Warband's listener with the Grimoire summoning circle.
+        void drawListener (juce::Graphics& g, juce::Point<float> l, float facing = 0.0f, const juce::String& name = "YOU")
+        {
+            if (grimoire::on())
+            {
+                const float sr = 30.0f;
+                g.setColour (skc::text.withAlpha (0.18f));
+                g.drawEllipse (l.x - sr, l.y - sr, sr * 2.0f, sr * 2.0f, 1.0f);
+                for (int i = 0; i < 24; ++i)
+                {
+                    const float a = (float) i / 24.0f * juce::MathConstants<float>::twoPi + (float) time * 0.06f;
+                    const float r1 = sr + ((i % 2) ? 4.0f : 7.0f);
+                    g.drawLine (l.x + sr * std::sin (a), l.y - sr * std::cos (a), l.x + r1 * std::sin (a), l.y - r1 * std::cos (a), 1.0f);
+                }
+                juce::Path pent;
+                for (int i = 0; i <= 5; ++i)
+                {
+                    const float a = (float) ((i * 2) % 5) / 5.0f * juce::MathConstants<float>::twoPi - juce::MathConstants<float>::halfPi - (float) time * 0.04f;
+                    const float x = l.x + std::cos (a) * sr * 0.85f, y = l.y + std::sin (a) * sr * 0.85f;
+                    if (i == 0) pent.startNewSubPath (x, y); else pent.lineTo (x, y);
+                }
+                g.setColour (skc::brass.withAlpha (0.35f + 0.4f * inNow));
+                g.strokePath (pent, juce::PathStrokeType (1.0f));
+            }
+            if (inNow > 0.02f)
+            {
+                const float pr = 14.0f + 22.0f * inNow;
+                g.setColour (skc::brass.withAlpha (0.45f * inNow));
+                g.drawEllipse (l.x - pr, l.y - pr, pr * 2.0f, pr * 2.0f, 1.2f);
+            }
+            juce::Path you;
+            you.addTriangle (-10.0f, 8.0f, 10.0f, 8.0f, 0.0f, -9.0f);
+            g.setColour (skc::brass);
+            g.fillPath (you, juce::AffineTransform::rotation (facing).translated (l.x, l.y));
+            g.setFont (skc::sans (9.5f, true));
+            g.drawText (name, juce::Rectangle<float> (l.x - 40.0f, l.y + 12.0f, 80.0f, 12.0f), juce::Justification::centred, false);
+        }
+
+        // A dark box with text (hints) at the given rectangle.
+        void infoBox (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& text, bool centred = true)
+        {
+            g.setColour (skc::bg.withAlpha (0.82f));
+            g.fillRoundedRectangle (r, 6.0f);
+            g.setColour (skc::dim);
+            g.setFont (skc::sans (10.0f));
+            g.drawFittedText (text, r.toNearestInt().reduced (8, 0), centred ? juce::Justification::centred : juce::Justification::centredLeft, 2, 0.8f);
+        }
+
+        struct LegendItem { juce::Colour c; float r; bool ring; juce::String text; };
+
+        void legend (juce::Graphics& g, juce::Point<float> at, std::initializer_list<LegendItem> items)
+        {
+            g.setFont (skc::sans (10.0f));
+            float w = 10.0f;
+            for (auto& it : items) w += it.r * 2.0f + 5.0f + juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), it.text) + 12.0f;
+            const juce::Rectangle<float> leg (at.x, at.y, w, 24.0f);
+            g.setColour (skc::bg.withAlpha (0.82f));
+            g.fillRoundedRectangle (leg, 6.0f);
+            float x = leg.getX() + 10.0f;
+            for (auto& it : items)
+            {
+                g.setColour (it.c);
+                if (it.ring) g.drawEllipse (x, leg.getCentreY() - it.r, it.r * 2.0f, it.r * 2.0f, 1.6f);
+                else g.fillEllipse (x, leg.getCentreY() - it.r, it.r * 2.0f, it.r * 2.0f);
+                g.setColour (skc::dim);
+                const float tw = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), it.text);
+                g.drawText (it.text, juce::Rectangle<float> (x + it.r * 2.0f + 5.0f, leg.getY(), tw + 4.0f, leg.getHeight()), juce::Justification::centredLeft, false);
+                x += it.r * 2.0f + 5.0f + tw + 12.0f;
+            }
+        }
+
+        void glow (juce::Graphics& g, juce::Point<float> p, float radius, juce::Colour c, float alpha)
+        {
+            if (alpha <= 0.005f) return;
+            g.setGradientFill (juce::ColourGradient (c.withAlpha (juce::jlimit (0.0f, 1.0f, alpha)), p.x, p.y, c.withAlpha (0.0f), p.x + radius, p.y, true));
+            g.fillEllipse (p.x - radius, p.y - radius, radius * 2.0f, radius * 2.0f);
+        }
+
+        // Starts a drag gesture over two parameters (vertical, horizontal).
+        void dragBegin (int vParam, int hParam)
+        {
+            dragV = vParam; dragH = hParam;
+            dragV0 = vParam >= 0 ? param (vParam) : 0.0f;
+            dragH0 = hParam >= 0 ? param (hParam) : 0.0f;
+            for (int i : { dragV, dragH })
+                if (i >= 0) if (auto* p = proc.state->getParameter (proc.info (i).id)) p->beginChangeGesture();
+        }
+        void dragSet (int index, float plain)
+        {
+            if (index < 0) return;
+            const auto& in = proc.info (index);
+            if (auto* p = proc.state->getParameter (in.id)) p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (in.lo, in.hi, plain)));
+        }
+        void dragEnd()
+        {
+            for (int i : { dragV, dragH })
+                if (i >= 0) if (auto* p = proc.state->getParameter (proc.info (i).id)) p->endChangeGesture();
+            dragV = dragH = -1;
+        }
+        void resetParams (std::initializer_list<int> ids)
+        {
+            for (int i : ids)
+                if (auto* p = proc.state->getParameter (proc.info (i).id))
+                {
+                    p->beginChangeGesture();
+                    p->setValueNotifyingHost (p->getDefaultValue());
+                    p->endChangeGesture();
+                }
+        }
+
+        SkProcessorBase& proc;
+        double time = 0.0;
+        float inRef = 0.05f, outRef = 0.05f, inNow = 0.0f, outNow = 0.0f;
+        int dragV = -1, dragH = -1;
+        float dragV0 = 0.0f, dragH0 = 0.0f;
+        juce::Point<float> dragStart;
+    };
+
+    //==========================================================================
+    struct EditorSpec
+    {
+        juce::String grimoireTitleA, grimoireTitleB, grimoireTagline;
+        juce::String classicTitle, classicTagline;
+        juce::StringArray tabs;   // up to 4
+    };
+
+    // The shared editor frame (Warband's layout, with a sigil-knob strip).
+    class Editor : public juce::AudioProcessorEditor, private juce::Timer, private grimoire::Listener
+    {
+    public:
+        static constexpr int kW = 900, kH = 624, footY = 546;
+        static inline const juce::Rectangle<int> mapRect   { 20, 64, 540, 472 };
+        static inline const juce::Rectangle<int> panelRect { 578, 64, 302, 472 };
+        static constexpr int knobH = 108, pagesY = 64 + knobH + 42, pagesH = 536 - pagesY;
+
+        Editor (SkProcessorBase& p, EditorSpec s)
+            : juce::AudioProcessorEditor (&p), proc (p), spec (std::move (s)), presetBar (p)
+        {
+            skc::applyStyle();
+            lnf.refresh();
+            setLookAndFeel (&lnf);
+            addAndMakeVisible (styleSwitch);
+            addAndMakeVisible (presetBar);
+            addAndMakeVisible (bypassButton);
+            bypassButton.setClickingTogglesState (true);
+            bypassAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.state->getParameter ("bypass"), bypassButton, nullptr);
+
+            numTabs = juce::jlimit (1, 4, spec.tabs.size());
+            for (int i = 0; i < numTabs; ++i)
+            {
+                tabs[(size_t) i] = std::make_unique<TextButton> (spec.tabs[i], true);
+                tabs[(size_t) i]->onClick = [this, i] { showTab (i); };
+                addAndMakeVisible (*tabs[(size_t) i]);
+                addChildComponent (pages[(size_t) i]);
+            }
+
+            presetBar.onSelect = [this] (int i) { proc.applyPreset (i); presetBar.setState (i, false); };
+            presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
+        }
+
+        ~Editor() override
+        {
+            stopTimer();
+            setLookAndFeel (nullptr);
+        }
+
+        //======================================================================
+        // Building helpers for derived editors (call in the constructor).
+        void setMap (juce::Component& m) { map = &m; addAndMakeVisible (m); }
+
+        void heading (int page, const juce::String& text)
+        {
+            auto& pg = pages[(size_t) page];
+            if (pg.cursor > 0) pg.cursor += 6;
+            pg.addHeading (text, pg.cursor);
+            pg.cursor += 24;
+        }
+
+        Row* row (int page, int param, const juce::String& label = {})
+        {
+            auto r = std::make_unique<Row> (proc, param, label);
+            return place (page, std::move (r), 22, 26);
+        }
+
+        ToggleRow* toggle (int page, int param, const juce::String& label = {})
+        {
+            auto r = std::make_unique<ToggleRow> (proc, param, label);
+            return place (page, std::move (r), 22, 26);
+        }
+
+        ChoiceGrid* choices (int page, int param, int cols)
+        {
+            const int n = proc.info (param).numChoices;
+            const int h = 25 * ((n + cols - 1) / cols);
+            auto r = std::make_unique<ChoiceGrid> (proc, param, cols);
+            return place (page, std::move (r), h, h + 6);
+        }
+
+        TextButton* button (int page, const juce::String& text, std::function<void()> onClick)
+        {
+            auto r = std::make_unique<TextButton> (text);
+            r->onClick = std::move (onClick);
+            return place (page, std::move (r), 28, 34);
+        }
+
+        Knob* knob (int param, const juce::String& label = {})
+        {
+            auto k = std::make_unique<Knob> (proc, param, label);
+            addAndMakeVisible (*k);
+            knobs.push_back (std::move (k));
+            return knobs.back().get();
+        }
+
+        // The shared "Listening" controls: headphones (binaural) and the LFE send.
+        void outputSection (int page)
+        {
+            heading (page, "LISTENING");
+            headphonesRow = toggle (page, proc.headphonesParam(), "Headphones (Binaural)");
+            lfeRow = row (page, proc.lfeParam(), "LFE Send");
+        }
+
+        void finish()
+        {
+            showTab (0);
+            setSize (kW, kH);
+            startTimerHz (10);
+        }
+
+    protected:
+        // Per-plugin hooks
+        virtual void tick() {}
+        virtual void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
+        {
+            juce::ignoreUnused (labels, values, rightLabel, rightValue);
+        }
+
+        juce::String fmt (int param) const { return skc::formatValue (proc.info (param), proc.getParam (param)); }
+
+        SkProcessorBase& proc;
+
+    private:
+        template <class C>
+        C* place (int page, std::unique_ptr<C> c, int h, int advance)
+        {
+            auto& pg = pages[(size_t) page];
+            c->setBounds (0, pg.cursor, panelRect.getWidth(), h);
+            pg.addAndMakeVisible (*c);
+            pg.cursor += advance;
+            jassert (pg.cursor <= pagesH + 4);
+            auto* raw = c.get();
+            owned.push_back (std::unique_ptr<juce::Component> (c.release()));
+            return raw;
+        }
+
+        void showTab (int index)
+        {
+            for (int i = 0; i < numTabs; ++i)
+            {
+                tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
+                pages[(size_t) i].setVisible (i == index);
+            }
+        }
+
+        void timerCallback() override
+        {
+            presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
+            const int mode = proc.getOutputMode();
+            const bool surround = mode >= 2;
+            if (lfeRow != nullptr) lfeRow->setDimmed (! surround, "5.1 / 7.1 only");
+            if (headphonesRow != nullptr)
+            {
+                headphonesRow->setAlpha (surround ? 0.4f : 1.0f);
+                headphonesRow->setInterceptsMouseClicks (! surround, ! surround);
+            }
+            tick();
+            repaint (0, footY - 6, kW, kH - footY + 6);
+        }
+
+        void styleChanged() override
+        {
+            skc::applyStyle();
+            lnf.refresh();
+            repaint();
+            for (auto* c : getChildren()) c->repaint();
+            for (auto& p : pages)
+                for (auto* c : p.getChildren()) c->repaint();
+        }
+
+        void resized() override
+        {
+            if (map != nullptr) map->setBounds (mapRect);
+            presetBar.setBounds (kW - 20 - 300, 18, 300, 30);
+            bypassButton.setBounds (kW - 20 - 300 - 92, 18, 80, 30);
+            styleSwitch.setBounds (430, footY + 9, 140, 24);
+
+            const int nk = (int) knobs.size();
+            if (nk > 0)
+            {
+                const int kw = panelRect.getWidth() / nk;
+                for (int i = 0; i < nk; ++i)
+                    knobs[(size_t) i]->setBounds (panelRect.getX() + i * kw, panelRect.getY(), kw, knobH);
+            }
+
+            const int tabsY = panelRect.getY() + (nk > 0 ? knobH + 8 : 0);
+            const int tabW = panelRect.getWidth() / numTabs;
+            for (int i = 0; i < numTabs; ++i)
+                tabs[(size_t) i]->setBounds (panelRect.getX() + i * tabW, tabsY, tabW, 26);
+            for (auto& page : pages)
+                page.setBounds (panelRect.getX(), tabsY + 36, panelRect.getWidth(), panelRect.getBottom() - tabsY - 36);
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            if (grimoire::on())
+            {
+                grimoire::background (g, getLocalBounds().toFloat());
+                grimoire::title (g, spec.grimoireTitleA, spec.grimoireTitleB, juce::Rectangle<float> (20.0f, 12.0f, 260.0f, 40.0f), 32.0f);
+                const float tw = juce::GlyphArrangement::getStringWidth (grimoire::display (32.0f), spec.grimoireTitleA + spec.grimoireTitleB);
+                g.setColour (skc::dim);
+                g.setFont (grimoire::italic (16.0f));
+                g.drawText (spec.grimoireTagline, (int) (20.0f + tw + 14.0f), 22, 300, 24, juce::Justification::centredLeft, false);
+            }
+            else
+            {
+                g.fillAll (skc::bg);
+                g.setColour (skc::brass);
+                const auto tf = skc::title (24.0f).withExtraKerningFactor (0.18f);
+                g.setFont (tf);
+                g.drawText (spec.classicTitle, 20, 14, 300, 36, juce::Justification::centredLeft, false);
+                const float tw = juce::GlyphArrangement::getStringWidth (tf, spec.classicTitle);
+                g.setColour (skc::dim);
+                g.setFont (skc::sans (10.0f).withExtraKerningFactor (0.22f));
+                g.drawText (spec.classicTagline, (int) (20.0f + tw + 14.0f), 27, 260, 16, juce::Justification::centredLeft, false);
+            }
+
+            // knob strip frame and tab rule
+            const int nk = (int) knobs.size();
+            const int tabsY = panelRect.getY() + (nk > 0 ? knobH + 8 : 0);
+            if (nk > 0)
+            {
+                const auto kr = juce::Rectangle<float> ((float) panelRect.getX(), (float) panelRect.getY(), (float) panelRect.getWidth(), (float) knobH);
+                if (grimoire::on()) grimoire::panel (g, kr, 3.0f);
+                else
+                {
+                    g.setColour (skc::panel);
+                    g.fillRoundedRectangle (kr, 8.0f);
+                    g.setColour (skc::border);
+                    g.drawRoundedRectangle (kr.reduced (0.5f), 8.0f, 1.0f);
+                }
+            }
+            g.setColour (skc::border);
+            g.fillRect (panelRect.getX(), tabsY + 27, panelRect.getWidth(), 1);
+
+            // footer
+            g.fillRect (20, footY, kW - 40, 1);
+            g.setFont (skc::sans (11.0f));
+            juce::StringArray labels, values;
+            juce::String rl, rv;
+            footer (labels, values, rl, rv);
+            int x = 20;
+            for (int i = 0; i < labels.size() && x < 410; ++i)
+            {
+                g.setColour (skc::dim);
+                g.drawText (labels[i], x, footY + 10, 200, 22, juce::Justification::centredLeft, false);
+                const int lw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), labels[i]);
+                g.setColour (skc::text);
+                g.drawText (values[i], x + lw + 6, footY + 10, 120, 22, juce::Justification::centredLeft, false);
+                const int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), values[i]);
+                x += lw + 6 + vw + 18;
+            }
+            {
+                // the output format the host has given us
+                static const char* names[4] = { "STEREO", "BINAURAL", "5.1", "7.1" };
+                const juce::String fmtName = names[juce::jlimit (0, 3, proc.getOutputMode())];
+                const juce::Rectangle<float> badge (586.0f, (float) footY + 12.0f, 62.0f, 18.0f);
+                g.setColour (skc::brass.withAlpha (0.15f));
+                g.fillRoundedRectangle (badge, 3.0f);
+                g.setColour (skc::brass);
+                g.drawRoundedRectangle (badge.reduced (0.5f), 3.0f, 1.0f);
+                g.setFont (skc::sans (9.5f, true));
+                g.drawText (fmtName, badge, juce::Justification::centred, false);
+                g.setFont (skc::sans (11.0f));
+            }
+            if (rv.isNotEmpty())
+            {
+                const int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), rv) + 1;
+                g.setColour (skc::brass);
+                g.drawText (rv, kW - 20 - vw, footY + 10, vw, 22, juce::Justification::centredRight, false);
+                g.setColour (skc::dim);
+                g.drawText (rl, kW - 20 - vw - 126, footY + 10, 120, 22, juce::Justification::centredRight, false);
+            }
+
+            grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 30.0f, (float) kW - 40.0f, 18.0f), skc::dim.withAlpha (0.8f),
+                              juce::Justification::centred);
+        }
+
+        EditorSpec spec;
+        LookAndFeel lnf;
+        grimoire::StyleSwitch styleSwitch;
+        grimoire::ScopedListener styleListener { *this };
+        PresetBar presetBar;
+        TextButton bypassButton { "BYPASS" };
+        juce::Component* map = nullptr;
+        int numTabs = 1;
+        std::array<std::unique_ptr<TextButton>, 4> tabs;
+        std::array<Page, 4> pages;
+        std::vector<std::unique_ptr<Knob>> knobs;
+        std::vector<std::unique_ptr<juce::Component>> owned;
+        std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;
+        Row* lfeRow = nullptr;
+        ToggleRow* headphonesRow = nullptr;
+    };
+}

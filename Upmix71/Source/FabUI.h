@@ -2,6 +2,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <cmath>
+#include <functional>
 #include "Grimoire.h"
 
 // Palette: graphite "Classic" or the Audio Summoner "Grimoire" style.
@@ -195,4 +196,85 @@ public:
 
 private:
     const juce::Colour* accentRef;   // follows the style switch
+};
+
+//==============================================================================
+// Preset selector: arrows plus a name that opens a menu (both styles).
+class FabPresetBar : public juce::Component
+{
+public:
+    std::function<void (int)> onSelect;
+    juce::StringArray names;
+
+    void setState (int newIndex, bool isEdited)
+    {
+        if (newIndex != index || isEdited != edited) { index = newIndex; edited = isEdited; repaint(); }
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto b = getLocalBounds().toFloat().reduced (0.5f);
+        const bool grim = grimoire::on();
+        const float arrowsW = 56.0f;
+
+        if (grim)
+        {
+            g.setColour (grimoire::col::bg2);
+            g.fillRoundedRectangle (b, 2.0f);
+            g.setColour (grimoire::col::ember);
+            g.drawRoundedRectangle (b, 2.0f, 1.0f);
+        }
+        else
+        {
+            g.setColour (fab::pillOff);
+            g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
+            g.setColour (fab::border);
+            g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
+        }
+
+        g.setColour (grim ? grimoire::col::line : fab::border);
+        g.fillRect (b.getRight() - arrowsW, b.getY() + 4.0f, 1.0f, b.getHeight() - 8.0f);
+
+        const juce::Colour acc = grim ? grimoire::col::ember : fab::blue;
+        juce::Path l, r;
+        const float cy = b.getCentreY(), lx = b.getRight() - arrowsW * 0.72f, rx = b.getRight() - arrowsW * 0.28f;
+        l.addTriangle (lx + 4.0f, cy - 5.0f, lx + 4.0f, cy + 5.0f, lx - 4.0f, cy);
+        r.addTriangle (rx - 4.0f, cy - 5.0f, rx - 4.0f, cy + 5.0f, rx + 4.0f, cy);
+        g.setColour (acc);
+        g.fillPath (l);
+        g.fillPath (r);
+
+        juce::String name = names[index];
+        if (edited) name << " *";
+        g.setColour (fab::text);
+        g.setFont (grim ? grimoire::display (15.0f) : fab::sans (11.0f, true));
+        g.drawFittedText (name, b.withTrimmedLeft (14.0f).withTrimmedRight (arrowsW + 8.0f).toNearestInt(),
+                          juce::Justification::centredLeft, 1, 0.8f);
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        const int n = names.size();
+        if (n == 0) return;
+        const float arrowsW = 56.0f;
+        if ((float) e.x > (float) getWidth() - arrowsW)
+        {
+            const int step = (float) e.x < (float) getWidth() - arrowsW * 0.5f ? -1 : 1;
+            if (onSelect) onSelect ((index + step + n) % n);
+            return;
+        }
+        juce::PopupMenu m;
+        for (int i = 0; i < n; ++i)
+            m.addItem (i + 1, names[i], true, i == index);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+                         [safe = juce::Component::SafePointer<FabPresetBar> (this)] (int result)
+                         {
+                             if (safe != nullptr && result > 0 && safe->onSelect)
+                                 safe->onSelect (result - 1);
+                         });
+    }
+
+private:
+    int index = 0;
+    bool edited = false;
 };

@@ -3,7 +3,8 @@
 namespace
 {
     constexpr int kW = 900;
-    constexpr int kH = 560;
+    constexpr int kH = 584;
+    constexpr int footY = 506;
 
     const juce::Rectangle<int> mapRect   (20, 64, 540, 432);
     const juce::Rectangle<int> panelRect (578, 64, 302, 432);
@@ -429,32 +430,36 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
         addChildComponent (pages[(size_t) i]);
     }
 
-    auto row = [this] (int page, int paramIndex, const juce::String& label, int y)
+    auto row = [this] (int page, int paramIndex, const juce::String& label, int y) -> WtRow*
     {
         auto r = std::make_unique<WtRow> (proc.apvts, paramIndex, label);
         r->setBounds (0, y, panelRect.getWidth(), 22);
         pages[(size_t) page].addAndMakeVisible (*r);
+        auto* raw = r.get();
         rows.push_back (std::move (r));
+        return raw;
     };
 
     // ARMY
     auto& army = pages[0];
     army.addHeading ("THE HOST", 0);
-    row (0, wb::pSize, "Army Size", 24);
-    row (0, wb::pMass, "Mass", 52);
-    row (0, wb::pDistance, "Distance", 80);
-    row (0, wb::pDepth, "Depth of Ranks", 108);
-    row (0, wb::pWidth, "Width", 136);
-    army.addHeading ("TIMING", 170);
-    row (0, wb::pTiming, "Timing Spread", 194);
+    row (0, wb::pSize, "Army Size", 22);
+    row (0, wb::pMass, "Mass", 48);
+    row (0, wb::pDistance, "Distance", 74);
+    row (0, wb::pDepth, "Depth of Ranks", 100);
+    row (0, wb::pWidth, "Width", 126);
+    row (0, wb::pBands, "Bands", 152);
+    bandSpreadRow = row (0, wb::pBandSpread, "Band Spread", 178);
+    army.addHeading ("TIMING", 208);
+    timingRow = row (0, wb::pTiming, "Timing Spread", 230);
     shapeGrid = std::make_unique<WtShapeGrid> (proc.apvts);
-    shapeGrid->setBounds (0, 222, panelRect.getWidth(), 52);
+    shapeGrid->setBounds (0, 256, panelRect.getWidth(), 50);
     army.addAndMakeVisible (*shapeGrid);
     chantToggle = std::make_unique<WtToggleRow> (proc.apvts, wb::kParams[wb::pChant].id, "Chant Timing");
-    chantToggle->setBounds (0, 282, panelRect.getWidth(), 22);
+    chantToggle->setBounds (0, 312, panelRect.getWidth(), 22);
     army.addAndMakeVisible (*chantToggle);
-    row (0, wb::pChantLock, "Chant Lock", 310);
-    row (0, wb::pChantGroups, "Chant Groups", 338);
+    lockRow   = row (0, wb::pChantLock, "Chant Lock", 338);
+    groupsRow = row (0, wb::pChantGroups, "Chant Groups", 364);
 
     // VOICES
     pages[1].addHeading ("PERSONALITY", 0);
@@ -481,20 +486,21 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     row (2, wb::pEcho, "Echo", 166);
     row (2, wb::pEchoTime, "Echo Time", 194);
     row (2, wb::pEchoFb, "Echo Feedback", 222);
-    pages[2].addHeading ("MASS", 256);
+    pages[2].addHeading ("CROWD BED", 256);
     row (2, wb::pMurmur, "Murmur", 280);
-    row (2, wb::pMurmurLen, "Murmur Length", 308);
+    row (2, wb::pMurmurLen, "Murmur Spread", 308);
     row (2, wb::pSmear, "Smear", 336);
 
     // OUTPUT
-    pages[3].addHeading ("CROWD", 0);
-    row (3, wb::pSquash, "Crowd Squash", 24);
-    pages[3].addHeading ("OUTPUT", 58);
-    row (3, wb::pLevel, "Army Level", 82);
-    row (3, wb::pDry, "Dry", 110);
-    row (3, wb::pCeiling, "Ceiling", 138);
-    pages[3].addHeading ("PERSONALITIES", 172);
-    rerollButton.setBounds (0, 198, panelRect.getWidth(), 30);
+    pages[3].addHeading ("CROWD SQUASH", 0);
+    row (3, wb::pSquash, "Crowd Squash", 22);
+    row (3, wb::pMakeup, "Squash Makeup", 48);
+    pages[3].addHeading ("OUTPUT", 82);
+    row (3, wb::pLevel, "Army Level", 104);
+    row (3, wb::pDry, "Dry", 130);
+    row (3, wb::pCeiling, "Ceiling", 156);
+    pages[3].addHeading ("PERSONALITIES", 190);
+    rerollButton.setBounds (0, 214, panelRect.getWidth(), 30);
     rerollButton.onClick = [this] { proc.reroll(); };
     pages[3].addAndMakeVisible (rerollButton);
 
@@ -530,14 +536,22 @@ void WarbandAudioProcessorEditor::timerCallback()
 {
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     if (shapeGrid != nullptr) shapeGrid->repaint();
-    repaint (0, kH - 52, kW, 52);
+    // Show how Chant Timing and the other timing controls depend on each other
+    const bool chant = proc.getParam (wb::pChant) > 0.5f;
+    if (timingRow != nullptr) timingRow->setLabel (chant ? "Group Spacing" : "Timing Spread");
+    if (shapeGrid != nullptr) shapeGrid->setNote (chant ? "Chant Timing sets the order (groups)" : juce::String());
+    if (lockRow != nullptr)   lockRow->setDimmed (! chant, "needs Chant");
+    if (groupsRow != nullptr) groupsRow->setDimmed (! chant, "needs Chant");
+    if (bandSpreadRow != nullptr) bandSpreadRow->setDimmed (proc.getParam (wb::pBands) < 1.5f, "needs 2+ bands");
+
+    repaint (0, footY - 6, kW, kH - footY + 6);
 }
 
 void WarbandAudioProcessorEditor::resized()
 {
     map.setBounds (mapRect);
     presetBar.setBounds (kW - 20 - 300, 18, 300, 30);
-    styleSwitch.setBounds (430, kH - 41, 140, 24);
+    styleSwitch.setBounds (430, footY + 9, 140, 24);
     bypassButton.setBounds (kW - 20 - 300 - 92, 18, 80, 30);
 
     const int tabW = panelRect.getWidth() / 4;
@@ -585,15 +599,15 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     g.fillRect (panelRect.getX(), panelRect.getY() + 27, panelRect.getWidth(), 1);
 
     // Footer
-    g.fillRect (20, kH - 50, kW - 40, 1);
+    g.fillRect (20, footY, kW - 40, 1);
     g.setFont (wt::sans (11.0f));
     auto item = [&g] (const juce::String& label, const juce::String& value, int x)
     {
         g.setColour (wt::dim);
-        g.drawText (label, x, kH - 40, 200, 22, juce::Justification::centredLeft, false);
+        g.drawText (label, x, footY + 10, 200, 22, juce::Justification::centredLeft, false);
         const int lw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), label);
         g.setColour (wt::text);
-        g.drawText (value, x + lw + 6, kH - 40, 120, 22, juce::Justification::centredLeft, false);
+        g.drawText (value, x + lw + 6, footY + 10, 120, 22, juce::Justification::centredLeft, false);
     };
     item ("DRY", wt::formatValue (wb::pDry, proc.getParam (wb::pDry)), 20);
     item ("ARMY LEVEL", wt::formatValue (wb::pLevel, proc.getParam (wb::pLevel)), 110);
@@ -607,7 +621,10 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     if (up > 0)    voices << " + " << up << " high";
     const int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), voices) + 1;
     g.setColour (wt::brass);
-    g.drawText (voices, kW - 20 - vw, kH - 40, vw, 22, juce::Justification::centredRight, false);
+    g.drawText (voices, kW - 20 - vw, footY + 10, vw, 22, juce::Justification::centredRight, false);
     g.setColour (wt::dim);
-    g.drawText ("VOICES", kW - 20 - vw - 66, kH - 40, 60, 22, juce::Justification::centredRight, false);
+    g.drawText ("VOICES", kW - 20 - vw - 66, footY + 10, 60, 22, juce::Justification::centredRight, false);
+
+    grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 30.0f, (float) kW - 40.0f, 18.0f), wt::dim.withAlpha (0.8f),
+                      juce::Justification::centred);
 }

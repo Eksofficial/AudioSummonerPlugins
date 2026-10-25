@@ -1,0 +1,607 @@
+#pragma once
+
+// The Warband processor, generalised. A plugin supplies a Traits struct:
+//
+//   struct Traits
+//   {
+//       using Dsp  = ...;                 // plain C++ engine (see below)
+//       using View = ...;                 // snapshot the map draws from
+//       static constexpr int kNumParams = ...;
+//       static constexpr bool hasMemory = false;   // true: captured audio is saved with the session
+//       static constexpr int kCeilingParam = ...;  // left alone by presets (-1 = none)
+//       static const sk::ParamInfo* params();
+//       static const std::vector<sk::Preset>& presets();
+//       static const char* name();
+//       static double tailSeconds();
+//       static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+//   };
+//
+// Dsp needs: prepare (sr), reset(), regenerate (seed), setParams (const float*),
+// setOutput (OutMode, double lfe), process (double inL, double inR, double* out)
+// (out = 8 channels: L R C LFE Ls Rs Lsr Rsr), getLatencySamples(),
+// fillView (View&) const, command (int). With hasMemory it also needs memSlots(), memSlotCap(),
+// memAudio(), memMeta() (3 floats per slot: length, peak, flag),
+// memorySwapped(), setCaptureAllowed (bool).
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <array>
+#include <atomic>
+#include <vector>
+#include "SkParams.h"
+#include "SkSpatial.h"
+
+namespace sk
+{
+    //==========================================================================
+    // What the shared editor needs from any Summoner Kit processor.
+    class SkProcessorBase : public juce::AudioProcessor
+    {
+    public:
+        static constexpr int envFrames = 512;   // 10 ms frames, about 5 s of history
+
+        using juce::AudioProcessor::AudioProcessor;
+
+        juce::AudioProcessorValueTreeState* state = nullptr;
+
+        virtual const ParamInfo& info (int index) const = 0;
+        virtual int numParams() const = 0;
+        virtual float getParam (int index) const = 0;
+        virtual void setParamFromUi (int index, float plainValue) = 0;   // wraps a gesture
+
+        virtual int numPresets() const = 0;
+        virtual juce::String presetName (int index) const = 0;
+        virtual void applyPreset (int index) = 0;
+        virtual int getPresetIndex() const = 0;
+        virtual bool presetIsEdited() const = 0;
+
+        virtual void reroll() = 0;
+
+        // Shared output parameters (not part of presets): headphones (binaural) and LFE send.
+        virtual int headphonesParam() const = 0;
+        virtual int lfeParam() const = 0;
+        int getOutputMode() const { return outputMode.load(); }   // sk::OutMode as int
+
+        void sendCommand (int cmd) { pendingCmd.fetch_or (1 << cmd); }
+
+        int   getEnvFrameCount() const { return envCount.load (std::memory_order_acquire); }
+        float getInputEnv (int frame) const  { return inEnv[(size_t) (frame & (envFrames - 1))].load (std::memory_order_relaxed); }
+        float getOutputEnv (int frame) const { return outEnv[(size_t) (frame & (envFrames - 1))].load (std::memory_order_relaxed); }
+
+        // Envelope 'ms' milliseconds ago, 0 if unknown.
+        float envAgo (float ms, bool output) const
+        {
+            const int count = getEnvFrameCount();
+            const int back = juce::roundToInt (ms / 10.0f);
+            if (count <= 0 || back < 0 || back >= envFrames - 2 || back >= count) return 0.0f;
+            const int f = count - 1 - back;
+            return output ? getOutputEnv (f) : getInputEnv (f);
+        }
+
+    protected:
+        std::atomic<int> outputMode { 0 };
+        std::atomic<int> pendingCmd { 0 };
+        std::array<std::atomic<float>, envFrames> inEnv {}, outEnv {};
+        std::atomic<int> envCount { 0 };
+    };
+
+    //==========================================================================
+    template <class T>
+    class SkProcessor : public SkProcessorBase
+    {
+    public:
+        using Dsp  = typename T::Dsp;
+        using View = typename T::View;
+        static constexpr int N = T::kNumParams;
+
+        SkProcessor()
+            : SkProcessorBase (BusesProperties()
+                                   .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
+                                   .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+              apvts (*this, nullptr, juce::Identifier (juce::String (T::name()).removeCharacters (" ")), createLayout())
+        {
+            state = &apvts;
+            for (int i = 0; i < N + 2; ++i)
+                raw[(size_t) i] = apvts.getRawParameterValue (info (i).id);
+            bypassParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("bypass"));
+            for (auto& e : inEnv)  e.store (0.0f);
+            for (auto& e : outEnv) e.store (0.0f);
+            seed = (unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u;
+        }
+
+        //======================================================================
+        void prepareToPlay (double sampleRate, int) override
+        {
+            std::vector<float> keepAudio, keepMeta;
+            if constexpr (T::hasMemory)
+            {
+                // keep what was captured across a sample-rate / buffer change
+                if (prepared) exportMemory (keepAudio, keepMeta, currentSr);
+            }
+
+            currentSr = sampleRate;
+            dsp.prepare (sampleRate);
+            dsp.regenerate (seed);
+            prepared = true;
+
+            if constexpr (T::hasMemory)
+            {
+                std::unique_ptr<std::pair<std::vector<float>, std::vector<float>>> p;
+                {
+                    const juce::SpinLock::ScopedLockType lock (memoryLock);
+                    p = std::move (pendingPacked);
+                }
+                if (p != nullptr)                unpackTo (p->first, p->second, sampleRate);
+                else if (! keepMeta.empty())     unpackTo (keepAudio, keepMeta, sampleRate);
+
+                const juce::SpinLock::ScopedLockType lock (memoryLock);
+                if (stagedReady.exchange (false))
+                {
+                    std::swap (dsp.memAudio(), stagedAudio);
+                    std::swap (dsp.memMeta(), stagedMeta);
+                    dsp.memorySwapped();
+                }
+            }
+
+            latency = dsp.getLatencySamples();
+            setLatencySamples (latency);
+            dryDelay.assign ((size_t) (sk::MaxOut * (latency + 1)), 0.0f);
+            updateLayout();
+            dryPos = 0;
+            wetSmooth.reset (sampleRate, 0.02);
+            wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
+            hop = juce::jmax (1, (int) (sampleRate / 100.0));
+            hopPos = 0;
+        }
+
+        void releaseResources() override {}
+
+        bool isBusesLayoutSupported (const BusesLayout& layouts) const override
+        {
+            const auto& out = layouts.getMainOutputChannelSet();
+            const auto& in  = layouts.getMainInputChannelSet();
+            const bool outOk = out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::create5point1()
+                            || out == juce::AudioChannelSet::create7point1();
+            const bool inOk = in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo()
+                           || in == juce::AudioChannelSet::create5point1() || in == juce::AudioChannelSet::create7point1();
+            return outOk && inOk;
+        }
+
+        void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+        {
+            juce::ScopedNoDenormals noDenormals;
+            const int n = buffer.getNumSamples();
+            const int inCh = getTotalNumInputChannels();
+            if (n < 1 || buffer.getNumChannels() < 2 || ! prepared)
+                return;
+
+            if (const auto s = pendingSeed.exchange (0u); s != 0u)
+            {
+                seed = s;
+                dsp.regenerate (s);
+            }
+
+            if (const int cmds = pendingCmd.exchange (0); cmds != 0)
+                for (int c = 0; c < 31; ++c)
+                    if (cmds & (1 << c)) dsp.command (c);
+
+            float v[N];
+            for (int i = 0; i < N; ++i) v[i] = raw[(size_t) i]->load();
+            dsp.setParams (v);
+            wetSmooth.setTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
+
+            bool memLocked = false;
+            if constexpr (T::hasMemory)
+            {
+                memLocked = memoryLock.tryEnter();
+                if (memLocked && stagedReady.exchange (false))
+                {
+                    std::swap (dsp.memAudio(), stagedAudio);
+                    std::swap (dsp.memMeta(), stagedMeta);
+                    dsp.memorySwapped();
+                }
+                dsp.setCaptureAllowed (memLocked);
+            }
+
+            if (getTotalNumOutputChannels() != layoutOutCh || inCh != layoutInCh) updateLayout();
+            const int outCh = juce::jmin (layoutOutCh, buffer.getNumChannels());
+            sk::OutMode mode = sk::OutMode::stereo;
+            if (outCh >= 8) mode = sk::OutMode::surround71;
+            else if (outCh >= 6) mode = sk::OutMode::surround51;
+            else if (raw[(size_t) (N)]->load() > 0.5f) mode = sk::OutMode::binaural;
+            outputMode.store ((int) mode);
+            dsp.setOutput (mode, raw[(size_t) (N + 1)]->load() / 100.0);
+
+            float* ch[sk::MaxOut] = {};
+            for (int c = 0; c < juce::jmin (buffer.getNumChannels(), sk::MaxOut); ++c) ch[c] = buffer.getWritePointer (c);
+            const int dn = latency + 1;
+            const int inUse = juce::jmin (inCh, sk::MaxOut);
+
+            for (int i = 0; i < n; ++i)
+            {
+                float in[sk::MaxOut] = {};
+                for (int c = 0; c < inUse; ++c) in[c] = ch[c][i];
+                if (inUse == 1) in[1] = in[0];
+
+                // what the engine hears: the input folded to left/right
+                double inL = 0.0, inR = 0.0;
+                for (int c = 0; c < juce::jmax (2, inUse); ++c) { inL += in[c] * inFoldL[c]; inR += in[c] * inFoldR[c]; }
+
+                double out[sk::MaxOut];
+                dsp.process (inL, inR, out);
+
+                const float w = wetSmooth.getNextValue();
+                float pkIn = 0.0f, pkOut = 0.0f;
+                for (int c = 0; c < outCh; ++c)
+                {
+                    // bypass: the input on the same channel, delayed to match
+                    const int src = c < juce::jmax (2, inUse) ? c : -1;
+                    const float d = src >= 0 ? in[src] : 0.0f;
+                    dryDelay[(size_t) (sk::MaxOut * dryPos + c)] = d;
+                    const float dd = dryDelay[(size_t) (sk::MaxOut * ((dryPos + 1) % dn) + c)];
+                    const int k = outInternal[c];
+                    const float wet = k >= 0 ? (float) out[k] : 0.0f;
+                    ch[c][i] = dd + (wet - dd) * w;
+                    pkIn = juce::jmax (pkIn, std::abs (d));
+                    pkOut = juce::jmax (pkOut, std::abs (ch[c][i]));
+                }
+                if (++dryPos >= dn) dryPos = 0;
+
+                hopIn  = juce::jmax (hopIn, pkIn);
+                hopOut = juce::jmax (hopOut, pkOut);
+                if (++hopPos >= hop)
+                {
+                    const int f = envCount.load (std::memory_order_relaxed);
+                    inEnv[(size_t) (f & (envFrames - 1))].store (hopIn, std::memory_order_relaxed);
+                    outEnv[(size_t) (f & (envFrames - 1))].store (hopOut, std::memory_order_relaxed);
+                    envCount.store (f + 1, std::memory_order_release);
+                    hopPos = 0;
+                    hopIn = hopOut = 0.0f;
+                }
+            }
+
+            if (memLocked) memoryLock.exit();
+
+            if (const juce::SpinLock::ScopedTryLockType lock (viewLock); lock.isLocked())
+            {
+                dsp.fillView (view);
+                viewValid = true;
+            }
+        }
+
+        bool copyView (View& dest) const
+        {
+            const juce::SpinLock::ScopedLockType lock (viewLock);
+            if (! viewValid) return false;
+            dest = view;
+            return true;
+        }
+
+        //======================================================================
+        juce::AudioProcessorEditor* createEditor() override { return T::createEditor (*this); }
+        bool hasEditor() const override { return true; }
+        const juce::String getName() const override { return T::name(); }
+        bool acceptsMidi() const override { return false; }
+        bool producesMidi() const override { return false; }
+        bool isMidiEffect() const override { return false; }
+        double getTailLengthSeconds() const override { return T::tailSeconds(); }
+
+        int getNumPrograms() override { return numPresets(); }
+        int getCurrentProgram() override { return currentPreset.load(); }
+        void setCurrentProgram (int index) override { applyPreset (index); }
+        const juce::String getProgramName (int index) override { return presetName (index); }
+        void changeProgramName (int, const juce::String&) override {}
+        juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
+
+        //======================================================================
+        const ParamInfo& info (int index) const override
+        {
+            static const ParamInfo extras[2] = { sk::toggle ("headphones", "Headphones (Binaural)", false),
+                                                 sk::cont ("lfe", "LFE Send", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%") };
+            return index < N ? T::params()[index] : extras[juce::jlimit (0, 1, index - N)];
+        }
+        int headphonesParam() const override { return N; }
+        int lfeParam() const override { return N + 1; }
+        int numParams() const override { return N; }
+        float getParam (int index) const override { return raw[(size_t) index]->load(); }
+
+        void setParamFromUi (int index, float plain) override
+        {
+            if (auto* p = apvts.getParameter (info (index).id))
+            {
+                p->beginChangeGesture();
+                p->setValueNotifyingHost (p->convertTo0to1 (plain));
+                p->endChangeGesture();
+            }
+        }
+
+        int numPresets() const override { return (int) T::presets().size(); }
+        juce::String presetName (int index) const override
+        {
+            return juce::isPositiveAndBelow (index, numPresets()) ? juce::String (T::presets()[(size_t) index].name) : juce::String();
+        }
+
+        void applyPreset (int index) override
+        {
+            if (! juce::isPositiveAndBelow (index, numPresets())) return;
+            const auto v = presetValues (T::presets()[(size_t) index], T::params(), N);
+            for (int i = 0; i < N; ++i)
+            {
+                if (i == T::kCeilingParam) continue;
+                if (auto* p = apvts.getParameter (T::params()[i].id))
+                    p->setValueNotifyingHost (p->convertTo0to1 (v[(size_t) i]));
+            }
+            currentPreset.store (index);
+            apvts.state.setProperty ("preset", index, nullptr);
+        }
+
+        int getPresetIndex() const override { return currentPreset.load(); }
+
+        bool presetIsEdited() const override
+        {
+            const int idx = currentPreset.load();
+            if (! juce::isPositiveAndBelow (idx, numPresets())) return true;
+            const auto v = presetValues (T::presets()[(size_t) idx], T::params(), N);
+            for (int i = 0; i < N; ++i)
+            {
+                if (i == T::kCeilingParam) continue;
+                const float span = T::params()[i].hi - T::params()[i].lo;
+                if (std::abs (raw[(size_t) i]->load() - v[(size_t) i]) > span * 0.002f) return true;
+            }
+            return false;
+        }
+
+        void reroll() override { pendingSeed.store ((unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u); }
+
+        //======================================================================
+        void getStateInformation (juce::MemoryBlock& destData) override
+        {
+            apvts.state.setProperty ("preset", currentPreset.load(), nullptr);
+            apvts.state.setProperty ("seed", (int) seed, nullptr);
+            auto st = apvts.copyState();
+
+            if constexpr (T::hasMemory)
+            {
+                std::vector<float> audio, meta;
+                exportMemory (audio, meta, currentSr);
+                if (! meta.empty())
+                {
+                    juce::MemoryOutputStream out;
+                    out.writeInt (1);                       // format version
+                    out.writeInt ((int) meta.size());
+                    for (float m : meta) out.writeFloat (m);
+                    out.writeInt ((int) audio.size());
+                    for (float a : audio) out.writeShort ((short) juce::jlimit (-32767, 32767, juce::roundToInt (a * 32767.0f)));
+                    st.setProperty ("memory", juce::var (out.getMemoryBlock()), nullptr);
+                }
+            }
+
+            std::unique_ptr<juce::XmlElement> xml (st.createXml());
+            copyXmlToBinary (*xml, destData);
+        }
+
+        void setStateInformation (const void* data, int sizeInBytes) override
+        {
+            std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
+            if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return;
+
+            auto tree = juce::ValueTree::fromXml (*xml);
+            const juce::var mem = tree.getProperty ("memory");
+            tree.removeProperty ("memory", nullptr);
+            apvts.replaceState (tree);
+            currentPreset.store ((int) apvts.state.getProperty ("preset", 0));
+            if (const int s = (int) apvts.state.getProperty ("seed", 0); s != 0)
+            {
+                seed = (unsigned int) s;
+                pendingSeed.store ((unsigned int) s);
+            }
+
+            if constexpr (T::hasMemory)
+            {
+                if (auto* mb = mem.getBinaryData())
+                    importMemory (*mb);
+            }
+        }
+
+        juce::AudioProcessorValueTreeState apvts;
+
+    private:
+        static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
+        {
+            juce::AudioProcessorValueTreeState::ParameterLayout layout;
+            for (int i = 0; i < N; ++i)
+            {
+                const auto& p = T::params()[i];
+                if (p.kind == 1)
+                    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { p.id, 1 }, p.name, p.def > 0.5f));
+                else if (p.kind == 2)
+                {
+                    juce::StringArray names;
+                    for (int c = 0; c < p.numChoices; ++c) names.add (p.choices[c]);
+                    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { p.id, 1 }, p.name, names, (int) p.def));
+                }
+                else
+                {
+                    juce::NormalisableRange<float> range (p.lo, p.hi, p.step >= 1.0f ? 1.0f : 0.01f);
+                    if (p.skewCentre > p.lo && p.skewCentre < p.hi) range.setSkewForCentre (p.skewCentre);
+                    layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { p.id, 1 }, p.name, range, p.def,
+                                                                             juce::AudioParameterFloatAttributes().withLabel (p.unit)));
+                }
+            }
+            layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "bypass", 1 }, "Bypass", false));
+            layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "headphones", 1 }, "Headphones (Binaural)", false));
+            layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "lfe", 1 }, "LFE Send",
+                                                                     juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), 30.0f,
+                                                                     juce::AudioParameterFloatAttributes().withLabel ("%")));
+            return layout;
+        }
+
+        // Captured audio as compact slots. Meta: [sr, slots, (length, peak, flag) * slots].
+        void exportMemory (std::vector<float>& audio, std::vector<float>& meta, double sr)
+        {
+            if constexpr (T::hasMemory)
+            {
+                audio.clear(); meta.clear();
+                const juce::SpinLock::ScopedLockType lock (memoryLock);
+                if (pendingPacked != nullptr) { audio = pendingPacked->first; meta = pendingPacked->second; return; }
+                if (! prepared) return;
+                const int slots = dsp.memSlots(), cap = dsp.memSlotCap();
+                const auto& a = dsp.memAudio();
+                const auto& m = dsp.memMeta();
+                if ((int) m.size() < slots * 3 || (int) a.size() < slots * cap) return;
+                meta.push_back ((float) sr);
+                meta.push_back ((float) slots);
+                for (int s = 0; s < slots; ++s)
+                {
+                    const int len = juce::jlimit (0, cap, (int) m[(size_t) (s * 3)]);
+                    meta.push_back ((float) len);
+                    meta.push_back (m[(size_t) (s * 3 + 1)]);
+                    meta.push_back (m[(size_t) (s * 3 + 2)]);
+                    audio.insert (audio.end(), a.begin() + (long) s * cap, a.begin() + (long) s * cap + len);
+                }
+            }
+            else
+            {
+                juce::ignoreUnused (audio, meta, sr);
+            }
+        }
+
+        void importMemory (const juce::MemoryBlock& mb)
+        {
+            if constexpr (T::hasMemory)
+            {
+                juce::MemoryInputStream in (mb, false);
+                if (in.readInt() != 1) return;
+                const int nm = in.readInt();
+                if (nm < 2 || nm > 100000) return;
+                std::vector<float> meta ((size_t) nm);
+                for (auto& m : meta) m = in.readFloat();
+                const int na = in.readInt();
+                if (na < 0 || na > 100000000) return;
+                std::vector<float> audio ((size_t) na);
+                for (auto& a : audio) a = (float) in.readShort() / 32767.0f;
+
+                if (! prepared)
+                {
+                    // the engine isn't ready yet: keep it packed until prepareToPlay
+                    const juce::SpinLock::ScopedLockType lock (memoryLock);
+                    pendingPacked = std::make_unique<std::pair<std::vector<float>, std::vector<float>>> (std::move (audio), std::move (meta));
+                    return;
+                }
+                unpackTo (audio, meta, currentSr);
+            }
+            else
+            {
+                juce::ignoreUnused (mb);
+            }
+        }
+
+        // Lays packed slots out the way the engine wants them (resampling if needed) and stages them.
+        void unpackTo (const std::vector<float>& audio, const std::vector<float>& meta, double dstSr)
+        {
+            if constexpr (T::hasMemory)
+            {
+                const int slots = dsp.memSlots(), cap = dsp.memSlotCap();
+                const double srcSr = meta[0] > 1000.0f ? meta[0] : 48000.0;
+                const double ratio = srcSr / dstSr;
+                const int inSlots = juce::jmin ((int) meta[1], (int) (meta.size() - 2) / 3);
+
+                std::vector<float> a ((size_t) slots * (size_t) cap, 0.0f), m ((size_t) slots * 3, 0.0f);
+                size_t off = 0;
+                for (int s = 0; s < inSlots; ++s)
+                {
+                    const int len = (int) meta[(size_t) (2 + s * 3)];
+                    if (s < slots && off + (size_t) len <= audio.size())
+                    {
+                        const int outLen = juce::jmin (cap, (int) (len / ratio));
+                        for (int i = 0; i < outLen; ++i)
+                        {
+                            const double sp = i * ratio;
+                            const int i0 = (int) sp;
+                            const double fr = sp - i0;
+                            const float x0 = audio[off + (size_t) juce::jmin (i0, len - 1)];
+                            const float x1 = audio[off + (size_t) juce::jmin (i0 + 1, len - 1)];
+                            a[(size_t) s * (size_t) cap + (size_t) i] = (float) (x0 + (x1 - x0) * fr);
+                        }
+                        m[(size_t) (s * 3)]     = (float) outLen;
+                        m[(size_t) (s * 3 + 1)] = meta[(size_t) (3 + s * 3)];
+                        m[(size_t) (s * 3 + 2)] = meta[(size_t) (4 + s * 3)];
+                    }
+                    off += (size_t) juce::jmax (0, len);
+                }
+
+                const juce::SpinLock::ScopedLockType lock (memoryLock);
+                stagedAudio = std::move (a);
+                stagedMeta = std::move (m);
+                stagedReady.store (true);
+            }
+            else
+            {
+                juce::ignoreUnused (audio, meta, dstSr);
+            }
+        }
+
+    private:
+        // Maps the host's channel layout onto the engine's channel order, and
+        // decides how a surround input is folded down for the engine.
+        void updateLayout()
+        {
+            const auto outSet = getChannelLayoutOfBus (false, 0);
+            const auto inSet  = getChannelLayoutOfBus (true, 0);
+            layoutOutCh = outSet.size();
+            layoutInCh  = getTotalNumInputChannels();
+            for (auto& k : outInternal) k = -1;
+            using CS = juce::AudioChannelSet;
+            const CS::ChannelType types[sk::MaxOut] = { CS::left, CS::right, CS::centre, CS::LFE,
+                                                       outSet.size() >= 8 ? CS::leftSurroundSide : CS::leftSurround,
+                                                       outSet.size() >= 8 ? CS::rightSurroundSide : CS::rightSurround,
+                                                       CS::leftSurroundRear, CS::rightSurroundRear };
+            if (outSet.size() <= 2) { outInternal[0] = 0; outInternal[1] = 1; }
+            else
+                for (int k = 0; k < sk::MaxOut; ++k)
+                    if (const int idx = outSet.getChannelIndexForType (types[k]); idx >= 0 && idx < sk::MaxOut) outInternal[idx] = k;
+
+            for (int c = 0; c < sk::MaxOut; ++c) inFoldL[c] = inFoldR[c] = 0.0;
+            if (inSet.size() <= 2) { inFoldL[0] = 1.0; inFoldR[1] = 1.0; }
+            else
+            {
+                auto fold = [&] (CS::ChannelType t, double l, double r)
+                {
+                    if (const int idx = inSet.getChannelIndexForType (t); idx >= 0 && idx < sk::MaxOut) { inFoldL[idx] = l; inFoldR[idx] = r; }
+                };
+                fold (CS::left, 0.7, 0.0); fold (CS::right, 0.0, 0.7); fold (CS::centre, 0.5, 0.5);
+                fold (CS::leftSurround, 0.5, 0.0); fold (CS::rightSurround, 0.0, 0.5);
+                fold (CS::leftSurroundSide, 0.5, 0.0); fold (CS::rightSurroundSide, 0.0, 0.5);
+                fold (CS::leftSurroundRear, 0.4, 0.0); fold (CS::rightSurroundRear, 0.0, 0.4);
+            }
+        }
+
+        Dsp dsp;
+        std::array<std::atomic<float>*, N + 2> raw {};
+        int outInternal[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
+        double inFoldL[sk::MaxOut] = { 1.0 }, inFoldR[sk::MaxOut] = { 0.0, 1.0 };
+        int layoutOutCh = 2, layoutInCh = 2;
+        juce::AudioParameterBool* bypassParam = nullptr;
+        juce::SmoothedValue<float> wetSmooth;
+        std::atomic<int> currentPreset { 0 };
+        std::atomic<unsigned int> pendingSeed { 0 };
+        unsigned int seed = 20240917u;
+        bool prepared = false;
+        double currentSr = 48000.0;
+
+        std::vector<float> dryDelay;
+        int dryPos = 0, latency = 0;
+
+        mutable juce::SpinLock viewLock;
+        View view {};
+        bool viewValid = false;
+        int hop = 480, hopPos = 0;
+        float hopIn = 0.0f, hopOut = 0.0f;
+
+        juce::SpinLock memoryLock;
+        std::vector<float> stagedAudio, stagedMeta;
+        std::atomic<bool> stagedReady { false };
+        std::unique_ptr<std::pair<std::vector<float>, std::vector<float>>> pendingPacked;
+
+        JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SkProcessor)
+    };
+}

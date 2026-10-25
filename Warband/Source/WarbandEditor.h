@@ -104,6 +104,10 @@ private:
     std::vector<std::unique_ptr<WtRow>> rows;
     std::unique_ptr<WtToggleRow> chantToggle;
     std::unique_ptr<WtShapeGrid> shapeGrid;
+    WtRow* timingRow = nullptr;
+    WtRow* lockRow = nullptr;
+    WtRow* groupsRow = nullptr;
+    WtRow* bandSpreadRow = nullptr;
     std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;
     int currentTab = 0;
 

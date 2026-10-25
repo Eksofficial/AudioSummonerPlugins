@@ -1,0 +1,51 @@
+#pragma once
+
+#include "SiegecraftProcessor.h"
+#include "SkUI.h"
+
+//==============================================================================
+// The battlefield seen from your position: the front line ahead, steel
+// sparking where blades meet, arrows streaking in, siege fire flashing on the
+// horizon with its sound wave rolling toward you, and the captured arsenal
+// along the bottom.
+class SiegeMap : public sk::ui::MapBase
+{
+public:
+    explicit SiegeMap (SiegecraftProcessor& p);
+
+    void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
+
+private:
+    static constexpr int MAXE = sgc::Dsp::MAXE;
+
+    void tick() override;
+    juce::Point<float> listener() const;
+    juce::Point<float> toScreen (float xm, float ym) const;
+    float radiusFor (float m) const;
+
+    SiegecraftProcessor& typed;
+    sgc::Dsp::View view {};
+    bool haveView = false;
+    std::array<juce::Point<float>, MAXE> shown {}, prev {};
+    std::array<int, MAXE> lastType {};
+    std::array<float, MAXE> flare {};
+};
+
+//==============================================================================
+class SiegecraftEditor : public sk::ui::Editor
+{
+public:
+    explicit SiegecraftEditor (SiegecraftProcessor& p);
+
+private:
+    void tick() override;
+    void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+
+    SiegecraftProcessor& typed;
+    SiegeMap map;
+    sk::ui::Row* sensRow = nullptr;
+};

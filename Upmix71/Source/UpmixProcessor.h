@@ -46,10 +46,19 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
 
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    static constexpr int numPresets = 5;
+    static const char* presetNames[numPresets];
+
+    int getNumPrograms() override { return numPresets; }
+    int getCurrentProgram() override { return currentPreset.load(); }
+    void setCurrentProgram (int index) override { applyPreset (index); }
+    const juce::String getProgramName (int index) override
+    {
+        return juce::isPositiveAndBelow (index, numPresets) ? juce::String (presetNames[index]) : juce::String();
+    }
+    void applyPreset (int index);
+    int  getPresetIndex() const { return currentPreset.load(); }
+    bool presetIsEdited() const;
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
@@ -81,6 +90,27 @@ private:
     std::atomic<float>* pMaster  = nullptr;
     std::atomic<float>* pMono    = nullptr;
     std::array<std::atomic<float>*, numOut> pSolo {};   // one per output channel
+    std::atomic<int> currentPreset { 0 };
+
+    // Direct (decorrelated) feed to the surrounds, so they work on mono material too
+    std::vector<float> dirBufL, dirBufR;
+    struct Allpass
+    {
+        std::vector<float> buf;
+        int pos = 0;
+        float g = 0.5f;
+
+        float process (float x)
+        {
+            const float bo = buf[(size_t) pos];
+            const float v = x - g * bo;
+            buf[(size_t) pos] = v;
+            if (++pos >= (int) buf.size())
+                pos = 0;
+            return bo + g * v;
+        }
+    };
+    std::array<std::array<Allpass, 2>, 4> deco;   // Ls, Rs, Lb, Rb
 
     // Smoothers
     juce::SmoothedValue<float> smCenter, smSide, smRear, smLfe, smWidth, smFront, smMaster;

@@ -3,7 +3,7 @@
 namespace
 {
     constexpr int kW = 860;
-    constexpr int kH = 490;
+    constexpr int kH = 508;
 
     // Display and strip rectangles
     const juce::Rectangle<float> displayRect (14.0f, 50.0f, 832.0f, 256.0f);
@@ -58,6 +58,11 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
 {
     fab::applyStyle();
     addAndMakeVisible (styleSwitch);
+    addAndMakeVisible (presetBar);
+    for (int i = 0; i < Upmix71AudioProcessor::numPresets; ++i)
+        presetBar.names.add (Upmix71AudioProcessor::presetNames[i]);
+    presetBar.onSelect = [this] (int i) { proc.applyPreset (i); presetBar.setState (i, false); };
+    presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     setSize (kW, kH);
 
     addAndMakeVisible (kCenter);
@@ -84,13 +89,13 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
     buttonAtts.push_back (std::make_unique<ButtonAtt> (s, "mono", sMono));
 
     // Double-click a knob to return it to its default
-    kCenter.setDoubleClickReturnValue  (true, 60.0);
+    kCenter.setDoubleClickReturnValue  (true, 0.0);
     kFront.setDoubleClickReturnValue   (true, 100.0);
-    kSide.setDoubleClickReturnValue    (true, 45.0);
-    kRear.setDoubleClickReturnValue    (true, 30.0);
+    kSide.setDoubleClickReturnValue    (true, 0.0);
+    kRear.setDoubleClickReturnValue    (true, 0.0);
     kWidth.setDoubleClickReturnValue   (true, 100.0);
-    kLfe.setDoubleClickReturnValue     (true, 40.0);
-    kCeiling.setDoubleClickReturnValue (true, -1.0);
+    kLfe.setDoubleClickReturnValue     (true, 0.0);
+    kCeiling.setDoubleClickReturnValue (true, 0.0);
     kMaster.setDoubleClickReturnValue  (true, 0.0);
 
     startTimerHz (30);
@@ -99,6 +104,12 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
 Upmix71AudioProcessorEditor::~Upmix71AudioProcessorEditor()
 {
     stopTimer();
+}
+
+void Upmix71AudioProcessorEditor::timerCallback()
+{
+    presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
+    repaint();
 }
 
 void Upmix71AudioProcessorEditor::styleChanged()
@@ -122,6 +133,7 @@ void Upmix71AudioProcessorEditor::resized()
 
     sMono.setBounds (kW - 20 - 170, 8, 170, 24);
     styleSwitch.setBounds (kW - 20 - 170 - 16 - 140, 8, 140, 24);
+    presetBar.setBounds (160, 7, 330, 26);
 }
 
 juce::Rectangle<float> Upmix71AudioProcessorEditor::clearSoloBounds() const
@@ -159,7 +171,7 @@ void Upmix71AudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
 
     const int ch = speakerAt (e.position);
     if (ch >= 0)
-        proc.soloPress (ch, e.mods.isShiftDown());
+        proc.soloPress (ch, ! e.mods.isShiftDown());   // click toggles, Shift+click solos only this one
 }
 
 void Upmix71AudioProcessorEditor::mouseMove (const juce::MouseEvent& e)
@@ -264,10 +276,7 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (fab::border);
         g.fillRect (0, 40, kW, 1);
         grimoire::title (g, "Upmix ", "7.1", juce::Rectangle<float> (20.0f, 2.0f, 160.0f, 38.0f), 22.0f);
-        g.setColour (fab::dim);
-        g.setFont (grimoire::italic (15.0f));
-        g.drawText ("stereo, summoned into 7.1", juce::Rectangle<float> (150.0f, 2.0f, 240.0f, 38.0f),
-                    juce::Justification::centredLeft, false);
+
     }
     else
     {
@@ -277,10 +286,7 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
         title.append ("7.1",    fab::sans (15.0f, true), fab::blue);
         title.draw (g, juce::Rectangle<float> (20.0f, 0.0f, 120.0f, 40.0f));
 
-        g.setColour (fab::dim);
-        g.setFont (fab::sans (10.0f));
-        g.drawText ("stereo to 7.1 upmixer", juce::Rectangle<float> (122.0f, 0.0f, 200.0f, 40.0f),
-                    juce::Justification::centredLeft, false);
+
     }
 
     // ---------- Sound field display ----------
@@ -342,8 +348,8 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setFont (fab::sans (9.0f));
     if (grimoire::on()) g.setFont (grimoire::italic (14.0f));
-    g.drawText (grimoire::on() ? "Click a speaker to solo it, Shift+click to add more"
-                               : "Click a speaker to solo it   //   Shift+click to add more",
+    g.drawText (grimoire::on() ? "Click speakers to solo or unsolo them, Shift+click to solo only one"
+                               : "Click speakers to solo / unsolo   //   Shift+click solos only one",
                 juce::Rectangle<float> (displayRect.getX() + 16.0f, displayRect.getBottom() - 24.0f, 360.0f, 16.0f),
                 juce::Justification::centredLeft, false);
 
@@ -418,4 +424,7 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (s.col.interpolatedWith (fab::strip, 0.62f));
         g.fillRect (x0, stripRect.getY() + 30.0f, x1 - x0, 1.0f);
     }
+
+    grimoire::credit (g, juce::Rectangle<float> (stripRect.getX() + 4.0f, stripRect.getBottom() + 5.0f, stripRect.getWidth() - 8.0f, 16.0f),
+                      fab::dim.withAlpha (0.8f));
 }

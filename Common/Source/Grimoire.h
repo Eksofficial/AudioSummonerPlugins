@@ -15,6 +15,12 @@
 #include <cmath>
 #include <functional>
 
+// Plugins may set GRIMOIRE_DEFAULT_STYLE=1 to open in Grimoire when the user
+// has not picked a style yet (an explicit choice is always respected).
+#ifndef GRIMOIRE_DEFAULT_STYLE
+ #define GRIMOIRE_DEFAULT_STYLE 0
+#endif
+
 #if __has_include (<GrimoireFonts.h>)
  #include <GrimoireFonts.h>
  #define GRIMOIRE_HAS_FONTS 1
@@ -62,7 +68,7 @@ namespace grimoire
         static Style s = []
         {
             juce::PropertiesFile f (settingsOptions());
-            return f.getIntValue ("uiStyle", 0) == 1 ? Style::grimoire : Style::classic;
+            return f.getIntValue ("uiStyle", GRIMOIRE_DEFAULT_STYLE) == 1 ? Style::grimoire : Style::classic;
         }();
         return s;
     }
@@ -313,6 +319,24 @@ namespace grimoire
         if (emberPart.isNotEmpty())
             s.append (emberPart, display (height), col::ember);
         s.draw (g, r);
+    }
+
+    // The maker's credit line shown in every plugin.
+    inline void credit (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour classicColour,
+                        juce::Justification just = juce::Justification::centredRight)
+    {
+        const juce::String text = "Made by Audio Summoner, with the help of AI";
+        if (on())
+        {
+            g.setColour (col::muted.withAlpha (0.85f));
+            g.setFont (italic (13.0f));
+        }
+        else
+        {
+            g.setColour (classicColour);
+            g.setFont (juce::Font (juce::FontOptions (10.0f)));
+        }
+        g.drawFittedText (text, r.toNearestInt(), just, 1, 0.8f);
     }
 
     //==========================================================================

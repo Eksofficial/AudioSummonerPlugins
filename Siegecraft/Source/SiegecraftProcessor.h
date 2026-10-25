@@ -1,0 +1,20 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "SiegecraftDsp.h"
+
+struct SiegecraftTraits
+{
+    using Dsp  = sgc::Dsp;
+    using View = sgc::Dsp::View;
+    static constexpr int kNumParams = sgc::kNumParams;
+    static constexpr bool hasMemory = true;   // the captured arsenal is saved with the session
+    static constexpr int kCeilingParam = sgc::pCeiling;
+    static const sk::ParamInfo* params() { return sgc::kParams; }
+    static const std::vector<sk::Preset>& presets() { return sgc::presets(); }
+    static const char* name() { return "Siegecraft"; }
+    static double tailSeconds() { return 10.0; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+};
+
+using SiegecraftProcessor = sk::SkProcessor<SiegecraftTraits>;
