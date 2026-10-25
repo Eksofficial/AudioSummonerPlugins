@@ -17,6 +17,20 @@ All six plugins support every output format. The host decides the format: put th
 - **Input**: mono, stereo, 5.1 or 7.1. A surround input is folded down for the engines, and Dry and bypass pass the input straight through.
 - Headphones and LFE Send aren't part of presets, so changing preset never changes how you're listening.
 
+## Your own presets
+Click the preset name and choose **Save as new preset...**. Your presets appear under *Your presets* in the same menu, after the factory ones, and the arrows step through both. **Save over** and **Delete** appear when one of your presets is loaded, and **Show presets folder** opens the folder. Presets are small `.aspreset` files you can copy between computers:
+- Windows: `%APPDATA%\Audio Summoner\Presets\<Plugin>`
+- macOS: `~/Library/Application Support/Audio Summoner/Presets/<Plugin>`
+
+A user preset also stores the plugin's random seed, so loading it brings back the same creature personalities and random choices. Like factory presets, it leaves Ceiling alone. Sessions remember which user preset was loaded.
+
+## Lock Randomness (repeatable renders)
+In the Output tab, under *Listening & rendering*. With it on, the plugin restarts from exactly the same state every time playback starts, so the same passage renders identically every time. Each play, bounce or re-print matches the last, sample for sample. (This was checked in a host for all six plugins.) Notes:
+- It's "same start point, same result": starting playback from a different place gives a different (but again repeatable) result from there.
+- While locked, Siegecraft stops capturing new hits and Hearth stops learning new voices, so the material can't change between renders. Feed them first, then lock.
+- **Reroll / Reseed** picks a new sequence, which then repeats in turn. The seed is saved with the session.
+- A padlock shows in the footer while it's on.
+
 ## Beastiary — one growl becomes a pack
 Warband's voice engine, with creature controls on top.
 - **Size**: moves pitch and formants together, from rat swarm (+12 st) to behemoth (−24 st). **Throat** changes the chest and throat resonances without changing pitch.

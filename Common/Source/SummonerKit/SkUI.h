@@ -109,9 +109,28 @@ namespace sk::ui
             setColour (juce::PopupMenu::textColourId, skc::text);
             setColour (juce::PopupMenu::highlightedBackgroundColourId, skc::menuHi);
             setColour (juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
+            setColour (juce::PopupMenu::headerTextColourId, skc::brass);
+            // the save / delete dialogs
+            setColour (juce::AlertWindow::backgroundColourId, skc::panel);
+            setColour (juce::AlertWindow::textColourId, skc::text);
+            setColour (juce::AlertWindow::outlineColourId, skc::brass);
+            setColour (juce::TextEditor::backgroundColourId, skc::bg);
+            setColour (juce::TextEditor::textColourId, skc::text);
+            setColour (juce::TextEditor::outlineColourId, skc::border);
+            setColour (juce::TextEditor::focusedOutlineColourId, skc::brass);
+            setColour (juce::TextEditor::highlightColourId, skc::brass.withAlpha (0.35f));
+            setColour (juce::CaretComponent::caretColourId, skc::brass);
+            setColour (juce::TextButton::buttonColourId, skc::panel);
+            setColour (juce::TextButton::buttonOnColourId, skc::brass);
+            setColour (juce::TextButton::textColourOffId, skc::text);
+            setColour (juce::TextButton::textColourOnId, skc::bg);
+            setColour (juce::ComboBox::outlineColourId, skc::brass);
         }
 
         juce::Font getPopupMenuFont() override { return skc::sans (13.0f); }
+        juce::Font getAlertWindowTitleFont() override { return skc::title (15.0f); }
+        juce::Font getAlertWindowMessageFont() override { return skc::sans (12.5f); }
+        juce::Font getAlertWindowFont() override { return skc::sans (12.5f); }
 
         void drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float sliderPos, float minPos, float,
                                juce::Slider::SliderStyle, juce::Slider& s) override
@@ -395,20 +414,90 @@ namespace sk::ui
             if (e.x < 34 || e.x > w - 34)
             {
                 const int step = e.x < 34 ? -1 : 1;
-                if (onSelect) onSelect ((index + step + n) % n);
+                const int from = juce::isPositiveAndBelow (index, n) ? index : (step > 0 ? -1 : 0);
+                if (onSelect && n > 0) onSelect ((from + step + n) % n);
                 return;
             }
+
+            proc.refreshUserPresets();   // pick up presets added or removed outside the plugin
+            const int f = proc.numFactoryPresets(), total = proc.numPresets();
+            const int cur = proc.getPresetIndex();
+            const bool onUser = proc.isUserPreset (cur);
+
             juce::PopupMenu menu;
-            for (int i = 0; i < n; ++i)
-                menu.addItem (i + 1, proc.presetName (i), true, i == index);
+            menu.addSectionHeader ("Factory");
+            for (int i = 0; i < f; ++i) menu.addItem (i + 1, proc.presetName (i), true, i == cur);
+            if (total > f)
+            {
+                menu.addSectionHeader ("Your presets");
+                for (int i = f; i < total; ++i) menu.addItem (i + 1, proc.presetName (i), true, i == cur);
+            }
+            menu.addSeparator();
+            menu.addItem (kSaveAs, "Save as new preset...");
+            if (onUser)
+            {
+                menu.addItem (kSaveOver, "Save over \"" + proc.presetName (cur) + "\"");
+                menu.addItem (kDelete, "Delete \"" + proc.presetName (cur) + "\"...");
+            }
+            menu.addItem (kReveal, "Show presets folder");
+
             menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth() - 76),
                                 [safe = juce::Component::SafePointer<PresetBar> (this)] (int result)
                                 {
-                                    if (safe != nullptr && result > 0 && safe->onSelect) safe->onSelect (result - 1);
+                                    if (safe != nullptr && result > 0) safe->menuChosen (result);
                                 });
         }
 
     private:
+        enum { kSaveAs = 100001, kSaveOver, kDelete, kReveal };
+
+        void menuChosen (int result)
+        {
+            const int cur = proc.getPresetIndex();
+            if (result == kSaveAs) askName();
+            else if (result == kSaveOver) { proc.saveUserPreset (proc.presetName (cur)); repaint(); }
+            else if (result == kDelete) confirmDelete (cur);
+            else if (result == kReveal)
+            {
+                auto folder = proc.userPresetFolder();
+                folder.createDirectory();
+                folder.startAsProcess();
+            }
+            else if (onSelect) onSelect (result - 1);
+        }
+
+        void askName()
+        {
+            auto* w = new juce::AlertWindow ("Save preset", "Name your preset. It will appear under \"Your presets\".", juce::MessageBoxIconType::NoIcon, this);
+            w->setLookAndFeel (&getLookAndFeel());
+            const auto suggestion = proc.isUserPreset (proc.getPresetIndex()) ? proc.presetName (proc.getPresetIndex()) : juce::String ("My ") + proc.presetName (juce::jmax (0, proc.getPresetIndex()));
+            w->addTextEditor ("name", suggestion);
+            w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+            w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+            w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<PresetBar> (this), w] (int r)
+            {
+                if (safe == nullptr || r != 1) return;
+                const auto name = w->getTextEditorContents ("name").trim();
+                if (name.isEmpty()) return;
+                if (! safe->proc.saveUserPreset (name))
+                    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Couldn't save",
+                                                            "The preset couldn't be written to " + safe->proc.userPresetFolder().getFullPathName());
+                safe->repaint();
+            }), true);
+        }
+
+        void confirmDelete (int cur)
+        {
+            auto* w = new juce::AlertWindow ("Delete preset", "Delete \"" + proc.presetName (cur) + "\"? This can't be undone.", juce::MessageBoxIconType::NoIcon, this);
+            w->setLookAndFeel (&getLookAndFeel());
+            w->addButton ("Delete", 1, juce::KeyPress (juce::KeyPress::returnKey));
+            w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+            w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<PresetBar> (this), cur] (int r)
+            {
+                if (safe != nullptr && r == 1) { safe->proc.deleteUserPreset (cur); safe->repaint(); }
+            }), true);
+        }
+
         SkProcessorBase& proc;
         int index = 0;
         bool edited = false;
@@ -807,10 +896,13 @@ namespace sk::ui
         // The shared "Listening" controls: headphones (binaural) and the LFE send.
         void outputSection (int page)
         {
-            heading (page, "LISTENING");
+            heading (page, "LISTENING & RENDERING");
             headphonesRow = toggle (page, proc.headphonesParam(), "Headphones (Binaural)");
             lfeRow = row (page, proc.lfeParam(), "LFE Send");
+            toggle (page, proc.lockParam(), "Lock Randomness (repeatable)");
         }
+
+        bool locked() const { return proc.getParam (proc.lockParam()) > 0.5f; }
 
         void finish()
         {
@@ -972,6 +1064,16 @@ namespace sk::ui
                 g.drawRoundedRectangle (badge.reduced (0.5f), 3.0f, 1.0f);
                 g.setFont (skc::sans (9.5f, true));
                 g.drawText (fmtName, badge, juce::Justification::centred, false);
+                if (locked())
+                {
+                    // a small padlock: renders repeat exactly
+                    const float lx = badge.getRight() + 10.0f, ly = badge.getY() + 3.0f;
+                    juce::Path shackle;
+                    shackle.addCentredArc (lx + 4.0f, ly + 5.0f, 3.0f, 3.5f, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, true);
+                    g.strokePath (shackle, juce::PathStrokeType (1.3f));
+                    g.fillRoundedRectangle (lx, ly + 5.0f, 8.0f, 7.0f, 1.0f);
+                    g.drawText ("LOCKED", juce::Rectangle<float> (lx + 12.0f, badge.getY(), 50.0f, badge.getHeight()), juce::Justification::centredLeft, false);
+                }
                 g.setFont (skc::sans (11.0f));
             }
             if (rv.isNotEmpty())

@@ -48,17 +48,27 @@ namespace sk
         virtual float getParam (int index) const = 0;
         virtual void setParamFromUi (int index, float plainValue) = 0;   // wraps a gesture
 
+        // Presets as the editor sees them: the factory presets, then the user's own.
         virtual int numPresets() const = 0;
+        virtual int numFactoryPresets() const = 0;
         virtual juce::String presetName (int index) const = 0;
+        virtual bool isUserPreset (int index) const = 0;
         virtual void applyPreset (int index) = 0;
         virtual int getPresetIndex() const = 0;
         virtual bool presetIsEdited() const = 0;
+
+        // User presets: files in the plugin's preset folder (message thread only).
+        virtual juce::File userPresetFolder() const = 0;
+        virtual void refreshUserPresets() = 0;
+        virtual bool saveUserPreset (const juce::String& name) = 0;
+        virtual bool deleteUserPreset (int index) = 0;
 
         virtual void reroll() = 0;
 
         // Shared output parameters (not part of presets): headphones (binaural) and LFE send.
         virtual int headphonesParam() const = 0;
         virtual int lfeParam() const = 0;
+        virtual int lockParam() const = 0;   // Lock Randomness: repeatable renders
         int getOutputMode() const { return outputMode.load(); }   // sk::OutMode as int
 
         void sendCommand (int cmd) { pendingCmd.fetch_or (1 << cmd); }
@@ -100,8 +110,9 @@ namespace sk
               apvts (*this, nullptr, juce::Identifier (juce::String (T::name()).removeCharacters (" ")), createLayout())
         {
             state = &apvts;
-            for (int i = 0; i < N + 2; ++i)
+            for (int i = 0; i < N + 3; ++i)
                 raw[(size_t) i] = apvts.getRawParameterValue (info (i).id);
+            refreshUserPresets();
             bypassParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("bypass"));
             for (auto& e : inEnv)  e.store (0.0f);
             for (auto& e : outEnv) e.store (0.0f);
@@ -122,6 +133,20 @@ namespace sk
             dsp.prepare (sampleRate);
             dsp.regenerate (seed);
             prepared = true;
+
+            // a clean copy of the engine: Lock Randomness restarts from it on every play
+            pristine = std::make_unique<Dsp>();
+            pristine->prepare (sampleRate);
+            pristine->regenerate (seed);
+            if constexpr (T::hasMemory)
+            {
+                std::vector<float>().swap (pristine->memAudio());   // captured audio is never copied
+                std::vector<float>().swap (pristine->memMeta());
+                memHoldA.clear(); memHoldA.shrink_to_fit();
+                memHoldM.clear(); memHoldM.shrink_to_fit();
+            }
+            wasPlaying = false;
+            restartPending = false;
 
             if constexpr (T::hasMemory)
             {
@@ -174,10 +199,37 @@ namespace sk
             if (n < 1 || buffer.getNumChannels() < 2 || ! prepared)
                 return;
 
+            bool memLocked = false;
+            if constexpr (T::hasMemory)
+            {
+                memLocked = memoryLock.tryEnter();
+                if (memLocked && stagedReady.exchange (false))
+                {
+                    std::swap (dsp.memAudio(), stagedAudio);
+                    std::swap (dsp.memMeta(), stagedMeta);
+                    dsp.memorySwapped();
+                }
+            }
+
             if (const auto s = pendingSeed.exchange (0u); s != 0u)
             {
                 seed = s;
                 dsp.regenerate (s);
+            }
+
+            // Lock Randomness: every time playback starts, start from exactly the same state,
+            // so the same passage renders the same way every time.
+            const bool locked = raw[(size_t) (N + 2)]->load() > 0.5f;
+            bool playing = false;
+            if (auto* ph = getPlayHead())
+                if (const auto pos = ph->getPosition())
+                    playing = pos->getIsPlaying();
+            if (locked && playing && ! wasPlaying) restartPending = true;
+            wasPlaying = playing;
+            if (restartPending && (! T::hasMemory || memLocked))
+            {
+                restartEngine();
+                restartPending = false;
             }
 
             if (const int cmds = pendingCmd.exchange (0); cmds != 0)
@@ -189,18 +241,8 @@ namespace sk
             dsp.setParams (v);
             wetSmooth.setTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
 
-            bool memLocked = false;
             if constexpr (T::hasMemory)
-            {
-                memLocked = memoryLock.tryEnter();
-                if (memLocked && stagedReady.exchange (false))
-                {
-                    std::swap (dsp.memAudio(), stagedAudio);
-                    std::swap (dsp.memMeta(), stagedMeta);
-                    dsp.memorySwapped();
-                }
-                dsp.setCaptureAllowed (memLocked);
-            }
+                dsp.setCaptureAllowed (memLocked && ! locked);   // locked: the captured material stays as it is
 
             if (getTotalNumOutputChannels() != layoutOutCh || inCh != layoutInCh) updateLayout();
             const int outCh = juce::jmin (layoutOutCh, buffer.getNumChannels());
@@ -285,22 +327,25 @@ namespace sk
         bool isMidiEffect() const override { return false; }
         double getTailLengthSeconds() const override { return T::tailSeconds(); }
 
-        int getNumPrograms() override { return numPresets(); }
-        int getCurrentProgram() override { return currentPreset.load(); }
-        void setCurrentProgram (int index) override { applyPreset (index); }
-        const juce::String getProgramName (int index) override { return presetName (index); }
+        // Host programs are the factory presets only (their number never changes).
+        int getNumPrograms() override { return numFactoryPresets(); }
+        int getCurrentProgram() override { const int i = currentPreset.load(); return juce::isPositiveAndBelow (i, numFactoryPresets()) ? i : 0; }
+        void setCurrentProgram (int index) override { if (juce::isPositiveAndBelow (index, numFactoryPresets())) applyPreset (index); }
+        const juce::String getProgramName (int index) override { return juce::isPositiveAndBelow (index, numFactoryPresets()) ? presetName (index) : juce::String(); }
         void changeProgramName (int, const juce::String&) override {}
         juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam; }
 
         //======================================================================
         const ParamInfo& info (int index) const override
         {
-            static const ParamInfo extras[2] = { sk::toggle ("headphones", "Headphones (Binaural)", false),
-                                                 sk::cont ("lfe", "LFE Send", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%") };
-            return index < N ? T::params()[index] : extras[juce::jlimit (0, 1, index - N)];
+            static const ParamInfo extras[3] = { sk::toggle ("headphones", "Headphones (Binaural)", false),
+                                                 sk::cont ("lfe", "LFE Send", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+                                                 sk::toggle ("lock", "Lock Randomness", false) };
+            return index < N ? T::params()[index] : extras[juce::jlimit (0, 2, index - N)];
         }
         int headphonesParam() const override { return N; }
         int lfeParam() const override { return N + 1; }
+        int lockParam() const override { return N + 2; }
         int numParams() const override { return N; }
         float getParam (int index) const override { return raw[(size_t) index]->load(); }
 
@@ -314,24 +359,39 @@ namespace sk
             }
         }
 
-        int numPresets() const override { return (int) T::presets().size(); }
+        int numFactoryPresets() const override { return (int) T::presets().size(); }
+        int numPresets() const override { return numFactoryPresets() + userNames.size(); }
+        bool isUserPreset (int index) const override { return index >= numFactoryPresets() && index < numPresets(); }
+
         juce::String presetName (int index) const override
         {
-            return juce::isPositiveAndBelow (index, numPresets()) ? juce::String (T::presets()[(size_t) index].name) : juce::String();
+            if (juce::isPositiveAndBelow (index, numFactoryPresets())) return T::presets()[(size_t) index].name;
+            if (isUserPreset (index)) return userNames[index - numFactoryPresets()];
+            return {};
         }
 
         void applyPreset (int index) override
         {
             if (! juce::isPositiveAndBelow (index, numPresets())) return;
-            const auto v = presetValues (T::presets()[(size_t) index], T::params(), N);
+            const bool user = isUserPreset (index);
+            const auto v = user ? userValues[(size_t) (index - numFactoryPresets())] : presetValues (T::presets()[(size_t) index], T::params(), N);
             for (int i = 0; i < N; ++i)
             {
                 if (i == T::kCeilingParam) continue;
                 if (auto* p = apvts.getParameter (T::params()[i].id))
                     p->setValueNotifyingHost (p->convertTo0to1 (v[(size_t) i]));
             }
+            if (user)
+            {
+                // a user preset brings back its own personalities / random sequence too
+                const auto sd = userSeeds[(size_t) (index - numFactoryPresets())];
+                if (sd != 0u) pendingSeed.store (sd);
+                currentUserName = userNames[index - numFactoryPresets()];
+            }
+            else currentUserName.clear();
             currentPreset.store (index);
-            apvts.state.setProperty ("preset", index, nullptr);
+            apvts.state.setProperty ("preset", user ? -1 : index, nullptr);
+            apvts.state.setProperty ("userPreset", currentUserName, nullptr);
         }
 
         int getPresetIndex() const override { return currentPreset.load(); }
@@ -340,7 +400,7 @@ namespace sk
         {
             const int idx = currentPreset.load();
             if (! juce::isPositiveAndBelow (idx, numPresets())) return true;
-            const auto v = presetValues (T::presets()[(size_t) idx], T::params(), N);
+            const auto v = isUserPreset (idx) ? userValues[(size_t) (idx - numFactoryPresets())] : presetValues (T::presets()[(size_t) idx], T::params(), N);
             for (int i = 0; i < N; ++i)
             {
                 if (i == T::kCeilingParam) continue;
@@ -350,12 +410,99 @@ namespace sk
             return false;
         }
 
+        //======================================================================
+        juce::File userPresetFolder() const override
+        {
+            auto base = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
+           #if JUCE_MAC
+            base = base.getChildFile ("Application Support");
+           #endif
+            return base.getChildFile ("Audio Summoner").getChildFile ("Presets").getChildFile (T::name());
+        }
+
+        void refreshUserPresets() override
+        {
+            juce::StringArray names;
+            std::vector<std::vector<float>> values;
+            std::vector<unsigned int> seeds;
+            auto files = userPresetFolder().findChildFiles (juce::File::findFiles, false, "*" + juce::String (presetExt));
+            std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
+                       { return a.getFileNameWithoutExtension().compareIgnoreCase (b.getFileNameWithoutExtension()) < 0; });
+            for (auto& f : files)
+            {
+                auto xml = juce::XmlDocument::parse (f);
+                if (xml == nullptr || ! xml->hasTagName ("AudioSummonerPreset")) continue;
+                if (xml->getStringAttribute ("plugin") != T::name()) continue;
+                std::vector<float> v ((size_t) N);
+                for (int i = 0; i < N; ++i) v[(size_t) i] = T::params()[i].def;
+                for (auto* e : xml->getChildWithTagNameIterator ("Param"))
+                    for (int i = 0; i < N; ++i)
+                        if (e->getStringAttribute ("id") == T::params()[i].id)
+                            v[(size_t) i] = juce::jlimit (T::params()[i].lo, T::params()[i].hi, (float) e->getDoubleAttribute ("value"));
+                names.add (xml->getStringAttribute ("name", f.getFileNameWithoutExtension()));
+                values.push_back (std::move (v));
+                seeds.push_back ((unsigned int) xml->getStringAttribute ("seed", "0").getLargeIntValue());
+            }
+            userNames = names;
+            userValues = std::move (values);
+            userSeeds = std::move (seeds);
+
+            // keep pointing at the current user preset if it still exists
+            if (currentUserName.isNotEmpty())
+            {
+                const int u = userNames.indexOf (currentUserName);
+                currentPreset.store (u >= 0 ? numFactoryPresets() + u : -1);
+            }
+        }
+
+        bool saveUserPreset (const juce::String& name) override
+        {
+            const auto clean = name.trim();
+            const auto fileName = juce::File::createLegalFileName (clean);
+            if (clean.isEmpty() || fileName.isEmpty()) return false;
+            auto folder = userPresetFolder();
+            if (! folder.createDirectory()) return false;
+
+            juce::XmlElement xml ("AudioSummonerPreset");
+            xml.setAttribute ("plugin", T::name());
+            xml.setAttribute ("name", clean);
+            xml.setAttribute ("version", 1);
+            xml.setAttribute ("seed", juce::String ((juce::int64) seed));
+            for (int i = 0; i < N; ++i)
+            {
+                auto* e = xml.createNewChildElement ("Param");
+                e->setAttribute ("id", T::params()[i].id);
+                e->setAttribute ("value", (double) raw[(size_t) i]->load());
+            }
+            if (! xml.writeTo (folder.getChildFile (fileName + presetExt))) return false;
+
+            currentUserName = clean;
+            refreshUserPresets();
+            apvts.state.setProperty ("preset", -1, nullptr);
+            apvts.state.setProperty ("userPreset", currentUserName, nullptr);
+            return true;
+        }
+
+        bool deleteUserPreset (int index) override
+        {
+            if (! isUserPreset (index)) return false;
+            const auto name = userNames[index - numFactoryPresets()];
+            bool ok = false;
+            for (auto& f : userPresetFolder().findChildFiles (juce::File::findFiles, false, "*" + juce::String (presetExt)))
+                if (auto xml = juce::XmlDocument::parse (f); xml != nullptr && xml->getStringAttribute ("name", f.getFileNameWithoutExtension()) == name)
+                    ok = f.deleteFile() || ok;
+            if (name == currentUserName) { currentUserName.clear(); currentPreset.store (-1); apvts.state.setProperty ("userPreset", "", nullptr); }
+            refreshUserPresets();
+            return ok;
+        }
+
         void reroll() override { pendingSeed.store ((unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u); }
 
         //======================================================================
         void getStateInformation (juce::MemoryBlock& destData) override
         {
-            apvts.state.setProperty ("preset", currentPreset.load(), nullptr);
+            apvts.state.setProperty ("preset", isUserPreset (currentPreset.load()) ? -1 : currentPreset.load(), nullptr);
+            apvts.state.setProperty ("userPreset", currentUserName, nullptr);
             apvts.state.setProperty ("seed", (int) seed, nullptr);
             auto st = apvts.copyState();
 
@@ -389,6 +536,8 @@ namespace sk
             tree.removeProperty ("memory", nullptr);
             apvts.replaceState (tree);
             currentPreset.store ((int) apvts.state.getProperty ("preset", 0));
+            currentUserName = apvts.state.getProperty ("userPreset", "").toString();
+            if (currentUserName.isNotEmpty()) refreshUserPresets();
             if (const int s = (int) apvts.state.getProperty ("seed", 0); s != 0)
             {
                 seed = (unsigned int) s;
@@ -429,6 +578,7 @@ namespace sk
             }
             layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "bypass", 1 }, "Bypass", false));
             layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "headphones", 1 }, "Headphones (Binaural)", false));
+            layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "lock", 1 }, "Lock Randomness", false));
             layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "lfe", 1 }, "LFE Send",
                                                                      juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), 30.0f,
                                                                      juce::AudioParameterFloatAttributes().withLabel ("%")));
@@ -575,8 +725,38 @@ namespace sk
             }
         }
 
+        // Back to the clean copy, keeping the captured audio (no allocation: the
+        // engine's buffers are all the same size as the copy's).
+        void restartEngine()
+        {
+            if (pristine == nullptr) return;
+            if constexpr (T::hasMemory)
+            {
+                (void) dsp.memMeta();
+                std::swap (dsp.memAudio(), memHoldA);
+                std::swap (dsp.memMeta(), memHoldM);
+            }
+            dsp = *pristine;
+            if constexpr (T::hasMemory)
+            {
+                std::swap (dsp.memAudio(), memHoldA);
+                std::swap (dsp.memMeta(), memHoldM);
+                dsp.memorySwapped();
+            }
+            dsp.regenerate (seed);
+        }
+
+        static constexpr const char* presetExt = ".aspreset";
+
         Dsp dsp;
-        std::array<std::atomic<float>*, N + 2> raw {};
+        std::unique_ptr<Dsp> pristine;
+        std::vector<float> memHoldA, memHoldM;
+        bool wasPlaying = false, restartPending = false;
+        juce::StringArray userNames;
+        std::vector<std::vector<float>> userValues;
+        std::vector<unsigned int> userSeeds;
+        juce::String currentUserName;
+        std::array<std::atomic<float>*, N + 3> raw {};
         int outInternal[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
         double inFoldL[sk::MaxOut] = { 1.0 }, inFoldR[sk::MaxOut] = { 0.0, 1.0 };
         int layoutOutCh = 2, layoutInCh = 2;
