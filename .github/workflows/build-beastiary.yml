@@ -1,0 +1,32 @@
+name: Build Beastiary
+
+# Everyday pushes build Windows only.
+# To also build macOS and/or Linux: Actions tab > "Build Beastiary" > Run workflow,
+# then tick the boxes you want.
+
+on:
+  push:
+    paths:
+      - 'Beastiary/**'
+      - 'Common/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/build-plugin.yml'
+      - '.github/workflows/build-warband.yml'
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Beastiary
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
