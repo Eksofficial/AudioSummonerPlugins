@@ -11,11 +11,16 @@
 //   Echoes    - four answers that come back from different walls, each
 //               slightly re-pitched and re-coloured, feeding back into each
 //               other so every answer drifts further from the original
-//   Whispers  - a noise-vocoded (whispered) copy of the input, trailing
-//               behind the listener at long delays
-//   Presence  - a slow shadow of the room's own sound that moves around
-//               the listener, closer and further, pitched down and breathing
-//   Drips     - water dripping somewhere in the dark
+//   Whispers  - a soft, smeared, noise-vocoded (whispered) copy of the input,
+//               trailing behind the listener and fading in and out
+//   Presence  - a dark, pitched-down shadow of what you play that follows you
+//               around: it lives on your input (loudness and pitch), circles
+//               the listener, and comes closer and faster when you are loud
+//   Reverse   - backwards ghosts of your phrases (and the room's answer to
+//               them) swelling up out of the dark and cutting off
+//   Wail      - a high, wavering "oooo" an octave above your sound, drifting
+//               somewhere above the room
+//   Drips     - water dripping somewhere in the dark: a tick and a short plink
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
@@ -27,7 +32,7 @@ namespace hnt
     class Dsp
     {
     public:
-        static constexpr int NE = 4, NW = 3, NV = 10, NER = 16, ND = 6;
+        static constexpr int NE = 4, NW = 3, NV = 10, NER = 16, ND = 6, NR = 3;
 
         struct View
         {
@@ -37,6 +42,8 @@ namespace hnt
             std::array<float, NE> echoPan {}, echoTime {}, echoCents {}, echoLevel {};
             std::array<float, NW> whisperLevel {}, whisperPan {};
             std::array<float, ND> dripX {}, dripY {}, dripAge {};
+            std::array<float, NR> revX {}, revY {}, revLevel {};
+            float wailX = 0, wailY = 10, wailLevel = 0;
             float tail = 0, unrest = 0;
         };
 
@@ -63,14 +70,28 @@ namespace hnt
             erRing.init ((int) (sr * 1.0));
             echoRing.init ((int) (sr * 5.6));
             whRing.init ((int) (sr * 7.6));
-            presRing.init ((int) (sr * 0.3));
+            presRing.init ((int) (sr * 0.6));
+            revRing.init ((int) (sr * 6.0));
+            wailRing.init ((int) (sr * 0.6));
+            presItd.init ((int) (sr * 0.004));
+            for (int k = 0; k < 3; ++k) presDiff[(size_t) k].init ((int) (sr * (0.0131 + 0.0077 * k)));
+            wailSh.setWindow (0.045 * sr);
+            wailF1.bandpass (sr, 360.0, 3.0);
+            wailF2.bandpass (sr, 780.0, 4.0);
+            wailLp.c = sk::lpCoef (1500.0, sr);
+            wailBr.bandpass (sr, 900.0, 1.2);
+            wailDrift.set (sr, 3.0); wailMove.set (sr, 11.0);
+            revLp.c = sk::lpCoef (3200.0, sr);
+            revHp.c = sk::lpCoef (180.0, sr);
+            inEnv.set (sr, 0.01, 0.35);
+            presHp.c = sk::lpCoef (110.0, sr);
             flutter.init ((int) (sr * 0.05));
             reverb.prepare (sr, 5.0, 31337u);
             limiter.prepare (sr);
             spatial.prepare (sr);
             for (auto& e : echoes) e.sh.setWindow (0.06 * sr);
             presSh.setWindow (0.07 * sr);
-            presSh.setCents (-700.0);
+            presSh.setCents (-1200.0);
             dripRng.seed (77u);
             presDrift.set (sr, 9.0);
             presSpin.set (sr, 13.0);
@@ -80,21 +101,28 @@ namespace hnt
             // vocoder bands, log spaced 300 Hz .. 7 kHz
             for (int b = 0; b < NV; ++b)
             {
-                const double f = 300.0 * std::pow (7000.0 / 300.0, b / (double) (NV - 1));
+                const double f = 260.0 * std::pow (5200.0 / 260.0, b / (double) (NV - 1));
                 anaBp[(size_t) b].bandpass (sr, f, 4.0);
-                synBp[(size_t) b].bandpass (sr, f, 4.0);
-                vEnv[(size_t) b].set (sr, 0.003, 0.03);
+                synBp[(size_t) b].bandpass (sr, f, 3.0);
+                // tilt: soft highs, no hard "sss"
+                vGain[(size_t) b] = f > 2200.0 ? std::pow (2200.0 / f, 1.3) : 1.0;
+                vEnv[(size_t) b].set (sr, 0.012, 0.22);   // slow and smeared: breathed, not spat
             }
             whHp.c = sk::lpCoef (300.0, sr);
-            for (auto& w : whTaps) { w.lp.c = sk::lpCoef (5000.0, sr); w.drift.set (sr, 5.0); }
+            for (auto& w : whTaps) { w.lp.c = sk::lpCoef (3200.0, sr); w.drift.set (sr, 5.0); w.swell.set (sr, 2.5); }
+            whAir.set (sr, 0.6);
             reset();
         }
 
         void reset()
         {
             erRing.clear(); echoRing.clear(); whRing.clear(); presRing.clear(); flutter.clear();
+            revRing.clear(); wailRing.clear(); presItd.clear();
+            for (auto& a : presDiff) a.clear();
             reverb.reset(); limiter.reset();
             for (auto& d : drips) d.on = false;
+            for (auto& r : revs) r.on = false;
+            inEnv.v = 0.0; refPeak = 0.0; excite = 0.0; revCool = 0.0; wasLoud = false;
             for (auto& e : echoes) { e.lp.s = 0; e.hp.s = 0; e.level = 0; }
             ctl = 0; dirty = true;
         }
@@ -109,6 +137,7 @@ namespace hnt
                 spatial.setMode (m);
                 dirty = true;
                 for (auto& d : drips) d.on = false;
+                for (auto& r : revs) r.on = false;
                 for (auto& b : tailLow) b.reset();
                 for (auto& b : tailHi) b.reset();
             }
@@ -136,7 +165,7 @@ namespace hnt
             spaceIdx = newSpace;
             const auto& S = space (spaceIdx);
             sizeK    = v[pSize] / 100.0;
-            decayK   = v[pDecay] / 100.0;
+            decayS   = v[pDecay] / 1000.0;
             dark     = v[pDarkness] / 100.0;
             unrest   = v[pUnrest] / 100.0;
             echoAmt  = v[pEchoes] / 100.0;
@@ -153,11 +182,14 @@ namespace hnt
             srcAng   = v[pSrcAngle] * sk::pi / 180.0;
             directK  = v[pDirect] / 100.0;
             roomK    = v[pRoom] / 100.0;
+            revAmt   = v[pReverse] / 100.0;
+            wailAmt  = v[pWail] / 100.0;
+            presCents = v[pPresPitch] * 100.0;
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
             // the space
             const double damp = S.dampHz * (1.0 - 0.65 * dark);
-            reverb.set (S.size * sizeK, S.rt * decayK * (0.7 + 0.3 * sizeK), damp, S.mod * (1.0 + 6.0 * unrest));
+            reverb.set (S.size * sizeK, decayS, damp, S.mod * (1.0 + 6.0 * unrest));
             reverb.setDiffusion (S.diffusion);
             {
                 sk::Biquad lo, hi;
@@ -174,7 +206,9 @@ namespace hnt
 
             // the source
             const double rear = std::max (0.0, -std::cos (srcAng));
-            srcGain = sk::distanceGain (srcDist, 3.0, 0.7) * (1.0 - 0.15 * rear);
+            // closer is louder, always: the direct sound falls fast with distance
+            // and the room send falls slowly, so the total only ever goes down
+            srcGain = 1.4 / (1.0 + srcDist / 2.0) * (1.0 - 0.15 * rear);
             sk::panGains (std::sin (srcAng) * 0.9, srcGL, srcGR);
             spatial.place (srcPan, srcAng, 0.0, srcGL, srcGR);
             spatial.place (flutterPan, 0.0, 0.0, 0.5, -0.3);
@@ -183,7 +217,7 @@ namespace hnt
             for (int i = 0; i < sk::MaxV; ++i) subPan.g[i] = subL.g[i] + subR.g[i];
             if (spatial.stereo()) { subPan.g[0] = 1.0; subPan.g[1] = 1.0; }
             srcLp.c = sk::lpCoef (std::max (1500.0, sk::airCutoff (srcDist * 6.0, 1.0) * (1.0 - 0.45 * rear)), sr);
-            srcSend = 0.35 + 0.65 * std::min (srcDist / 15.0, 1.0);
+            srcSend = 0.55 * std::pow (1.0 + srcDist / 8.0, -0.7);
             preSamp = std::max (1.0, S.preMs * sizeK * (1.0 - 0.5 * std::min (srcDist / 20.0, 1.0)) * 0.001 * sr);
 
             // echoes: from four walls at different times
@@ -202,6 +236,7 @@ namespace hnt
             }
             whTapRatio = { 1.0, 1.37, 1.83 };
             presBp2.bandpass (sr, 700.0 * (1.0 - 0.4 * dark), 0.7);
+            wailLp.c = sk::lpCoef (1500.0 * (1.0 - 0.35 * dark), sr);
             dirty = false;
         }
 
@@ -209,6 +244,7 @@ namespace hnt
         inline void process (double inL, double inR, double* out)
         {
             const double x = 0.5 * (inL + inR);
+            inEnv.process (x);
             if (++ctl >= kCtl) { ctl = 0; control(); }
             const bool st = spatial.stereo();
 
@@ -258,12 +294,14 @@ namespace hnt
             double wh = 0.0;
             if (whAmt > 0.001)
             {
+                // breathy noise: its own slow flutter, like air through teeth
+                const double air = 0.55 + 0.9 * whAirNow;
                 for (int b = 0; b < NV; ++b)
                 {
                     const double env = vEnv[(size_t) b].process (anaBp[(size_t) b].process (x));
-                    wh += synBp[(size_t) b].process (whRng.bip()) * env;
+                    wh += synBp[(size_t) b].process (whRng.bip()) * env * vGain[(size_t) b];
                 }
-                wh *= 9.0;
+                wh *= 10.0 * air;
                 wh -= whHp.process (wh);
             }
             whRing.push (wh);
@@ -271,12 +309,12 @@ namespace hnt
             for (int k = 0; k < NW; ++k)
             {
                 auto& w = whTaps[(size_t) k];
-                const double s = w.lp.process (whRing.read (w.curD));
+                const double s = w.lp.process (whRing.read (w.curD)) * w.g;   // each fades in and out on its own
                 w.level = 0.9995 * w.level + 0.0005 * std::abs (s);
                 if (k == 2) whBus.add (s, wh2Pan);   // the one right behind you: wide and inside
                 else whBus.add (s, w.pz);
             }
-            whBus.scale (whAmt);
+            whBus.scale (whAmt * 0.6);
 
             // ---- drips ----
             spatial.begin (dripBus);
@@ -284,18 +322,65 @@ namespace hnt
             for (auto& d : drips)
             {
                 if (! d.on) continue;
-                d.ph += d.f / sr;
-                d.f *= d.glide;
-                d.amp *= d.dec;
-                const double s = std::sin (sk::twoPi * d.ph) * d.amp;
+                // the drop hitting: a tiny tick ...
+                double s = 0.0;
+                if (d.tick > 0.0) { s += (dripRng.bip() - d.tickLp.process (dripRng.bip())) * d.tick; d.tick *= d.tickDec; if (d.tick < 1.0e-4) d.tick = 0.0; }
+                // ... then the bubble: a short plink, rising only a little
+                if (d.wait > 0) --d.wait;
+                else
+                {
+                    d.ph += d.f / sr;
+                    if (d.ph >= 1.0) d.ph -= 1.0;
+                    d.f += (d.fEnd - d.f) * d.glide;
+                    d.amp *= d.dec;
+                    d.att += (1.0 - d.att) * 0.25;
+                    s += sk::sin01 (d.ph) * d.amp * d.att;
+                }
+                s = d.lp.process (s);
                 dripMono += s;
                 dripBus.add (s, d.pz);
-                if (d.amp < 1.0e-4) d.on = false;
+                if (d.amp < 1.0e-4 && d.tick == 0.0) d.on = false;
             }
 
             // ---- the tail ----
             double tL = 0.0, tR = 0.0, lines[8];
-            const double fdnIn = erMono * 0.55 + erRing.read (preSamp) * 0.35 + ecSum * echoAmt * 0.35 + wh * whAmt * 0.15 + dripMono * 0.7;
+            // ---- the wail: an octave above you, wavering, through an "oooo" ----
+            wailRing.push (x);
+            double wail = 0.0;
+            if (wailAmt > 0.001)
+            {
+                double w = wailSh.process (wailRing, 0.22 * sr);
+                w = wailF1.process (w) * 1.6 + wailF2.process (w);
+                w = wailLp.process (w) * 2.2;
+                w += wailBr.process (whRng.bip()) * std::abs (w) * 0.9;   // breath in it
+                wail = w * wailAmt;
+            }
+
+            // ---- reverse ghosts: your phrases (and the room's answer) backwards ----
+            revRing.push (x * 0.7 + tailMonoPrev * 0.9);
+            spatial.begin (revBus);
+            double revMono = 0.0;
+            for (auto& r : revs)
+            {
+                if (! r.on) continue;
+                if (r.wait > 0) { --r.wait; continue; }
+                r.d += 2.0;
+                const double u = r.t / r.len;
+                r.t += 1.0;
+                if (u >= 1.0 || r.d >= (double) revRing.size - 4.0) { r.on = false; continue; }
+                double env = std::pow (u / 0.9, 2.6);                  // swells up ...
+                if (u > 0.9) env = std::max (0.0, 1.0 - (u - 0.9) / 0.1); // ... and is gone
+                double sv = revRing.read (r.d) * env * r.amp;
+                sv = revLp.process (sv);
+                sv -= revHp.process (sv);
+                r.level = 0.999 * r.level + 0.001 * std::abs (sv);
+                revBus.add (sv, r.pz);
+                revMono += sv;
+            }
+            revBus.scale (revAmt * 3.2);
+
+            const double fdnIn = erMono * 0.55 + erRing.read (preSamp) * 0.35 + ecSum * echoAmt * 0.35 + wh * whAmt * 0.3 + dripMono * 0.3
+                               + wail * 0.45 + revMono * revAmt * 0.25;
             reverb.processMulti (fdnIn, lines, tL, tR);
             spatial.begin (tailBus);
             spatial.reverb (tailBus, lines, tL, tR);
@@ -304,21 +389,39 @@ namespace hnt
                 tailBus.v[i] = tailHi[(size_t) i].process (tailLow[(size_t) i].process (tailBus.v[i])) * (breathe * duck[i]);
             const double tailSum = tailBus.sum();
             tailLevel = 0.9995 * tailLevel + 0.0005 * std::abs (tailSum);
+            tailMonoPrev = 0.5 * (tL + tR);
+
+            // the wail, placed above and around
+            spatial.begin (wailBus);
+            wailBus.add (wail * 0.4, wailPan);
+            wailLevel = 0.999 * wailLevel + 0.001 * std::abs (wail);
 
             // ---- the presence: a shadow of the room that moves around you ----
             spatial.begin (presBus);
-            const double tailMono = st ? 0.5 * tailSum : 0.5 * (tL + tR) * breathe;   // same shadow source in every layout
-            presRing.push (presBp2.process (presBp1.process (tailMono + ecSum * 0.3)));
+            // it lives on what you play: your sound, a moment late, pitched
+            // down (so it follows your pitch), darkened and smeared
+            presRing.push (x + ecSum * 0.15);
             if (presAmt > 0.001)
             {
-                double s = presSh.process (presRing, 1.0) * presGain;
-                s = presLp.process (s);
+                double s = presSh.process (presRing, 0.16 * sr);
+                s -= presHp.process (s);
+                for (int k = 0; k < 3; ++k) s = presDiff[(size_t) k].process (s, 0.55);
+                s = presLp.process (s) * presGain * 0.9;
                 presPh += 0.18 / sr;
                 if (presPh >= 1.0) presPh -= 1.0;
                 const double br = sk::sin01 (presPh);
-                s *= 0.45 + 0.55 * br * br;
-                const double sub = subLp.process (brown.process (rng.bip())) * presAmt * presProx * presProx * 0.5;
-                presBus.add (s, presPan);
+                s *= 0.55 + 0.45 * br * br;
+                // a low rumble under it, only while you are making sound
+                const double sub = subLp.process (brown.process (rng.bip())) * presAmt * presProx * presProx * 0.12 * std::min (1.0, excite);
+                if (st)
+                {
+                    // stereo: level and a little time difference between the ears
+                    presItd.push (s);
+                    const double itd = presItdNow * 0.00065 * sr;
+                    presBus.v[0] += presItd.read (std::max (0.0, itd)) * presGL;
+                    presBus.v[1] += presItd.read (std::max (0.0, -itd)) * presGR;
+                }
+                else presBus.add (s, presPan);
                 presBus.add (sub, subPan);
             }
             presLevel = 0.999 * presLevel + 0.001 * std::abs (presBus.sum());
@@ -331,6 +434,8 @@ namespace hnt
             room.mix (whBus);
             room.mix (presBus);
             room.mix (dripBus, 0.6);
+            room.mix (wailBus);
+            room.mix (revBus);
             room.scale (roomK);
             room.scale (1.4);
             if (st)
@@ -374,6 +479,15 @@ namespace hnt
                 vw.dripX[(size_t) k] = (float) d.x; vw.dripY[(size_t) k] = (float) d.y;
                 vw.dripAge[(size_t) k] = (float) d.age;
             }
+            for (int k = 0; k < NR; ++k)
+            {
+                const auto& r = revs[(size_t) k];
+                vw.revX[(size_t) k] = (float) r.x; vw.revY[(size_t) k] = (float) r.y;
+                vw.revLevel[(size_t) k] = r.on && r.wait <= 0 ? (float) std::min (1.0, r.level * 30.0 * revAmt) : 0.0f;
+            }
+            vw.wailX = (float) (wailR * std::sin (wailAngle));
+            vw.wailY = (float) (wailR * std::cos (wailAngle));
+            vw.wailLevel = (float) std::min (1.0, wailLevel * 25.0);
             vw.tail = (float) std::min (1.0, tailLevel * 12.0);
             vw.unrest = (float) unrest;
         }
@@ -389,8 +503,15 @@ namespace hnt
             double lfoPh = 0, lfoInc = 0, lfo2Ph = 0, lfo2Inc = 0, gL = 1, gR = 1, level = 0;
             sk::Pan pz;
         };
-        struct Whisper { sk::Lp1 lp; sk::Drift drift; double curD = 48000, gL = 1, gR = 1, pan = 0, level = 0; sk::Pan pz; };
-        struct Drip { bool on = false; double ph = 0, f = 1000, glide = 1, amp = 0, dec = 0.999, gL = 1, gR = 1, x = 0, y = 0, age = 99; sk::Pan pz; };
+        struct Whisper { sk::Lp1 lp; sk::Drift drift, swell; double curD = 48000, gL = 1, gR = 1, pan = 0, level = 0, g = 1; sk::Pan pz; };
+        struct Drip
+        {
+            bool on = false; int wait = 0;
+            double ph = 0, f = 1000, fEnd = 1000, glide = 0, amp = 0, dec = 0.999, att = 0, tick = 0, tickDec = 0.9;
+            double gL = 1, gR = 1, x = 0, y = 0, age = 99;
+            sk::Lp1 lp, tickLp; sk::Pan pz;
+        };
+        struct Rev { bool on = false; int wait = 0; double d = 0, t = 0, len = 1, amp = 1, level = 0, x = 0, y = 0; sk::Pan pz; };
 
         void buildReflections (const Space& S)
         {
@@ -453,27 +574,37 @@ namespace hnt
             }
 
             // whispers trail behind, wandering a little
+            whAirNow = whAir.process (whRng, kCtl);
             const double wPans[NW] = { -0.75, 0.75, 0.0 };
             for (int k = 0; k < NW; ++k)
             {
                 auto& w = whTaps[(size_t) k];
                 const double d = (whDelay * whTapRatio[(size_t) k] + 0.08 * (w.drift.process (rng, kCtl) - 0.5)) * sr;
                 w.curD += (d - w.curD) * 0.01;
+                const double sw = w.swell.process (rng, kCtl);
+                w.g = 0.25 + 1.1 * sw * sw;
                 w.pan = sk::clampd (wPans[k] + 0.2 * (w.drift.v - 0.5), -1.0, 1.0);
                 sk::panGains (w.pan, w.gL, w.gR);
                 spatial.place (w.pz, (w.pan >= 0.0 ? 1.0 : -1.0) * (sk::pi - 0.7 + 0.3 * std::abs (w.pan)), 0.0, w.gL, w.gR);   // trailing behind
             }
 
-            // the presence wanders around you, sometimes closer
+            // following the input: loudness against the recent peak
+            refPeak = std::max (inEnv.v, refPeak * std::exp (-dt / 3.0));
+            const double eNow = refPeak > 1.0e-4 ? inEnv.v / refPeak : 0.0;
+            excite += (eNow - excite) * (eNow > excite ? 0.2 : 0.02);
+
+            // the presence wanders around you; your sound draws it in and makes it restless
             const double spin = (presSpin.process (rng, kCtl) - 0.5) * 2.0;
-            presAngle += dt * (0.02 + 0.6 * presSpd) * (spin >= 0.0 ? 0.4 + spin : -0.4 + spin);
+            presAngle += dt * (0.02 + 0.6 * presSpd) * (1.0 + 1.5 * excite) * (spin >= 0.0 ? 0.4 + spin : -0.4 + spin);
             if (presAngle > sk::pi) presAngle -= sk::twoPi;
             if (presAngle < -sk::pi) presAngle += sk::twoPi;
             const double near = presDrift.process (rng, kCtl);
-            presProx += (sk::clampd (near * (0.25 + 0.75 * approach), 0.0, 1.0) - presProx) * 0.002;
+            presProx += (sk::clampd ((near * 0.7 + 0.6 * excite) * (0.25 + 0.75 * approach), 0.0, 1.0) - presProx) * 0.003;
             const double rear = std::max (0.0, -std::cos (presAngle));
-            presGain = presAmt * (0.15 + 0.85 * presProx * presProx) * 1.6;
-            sk::panGains (std::sin (presAngle) * 0.95, presGL, presGR);
+            presGain = presAmt * (0.25 + 0.75 * presProx * presProx) * 1.6;
+            presItdNow = std::sin (presAngle);
+            sk::panGains (presItdNow, presGL, presGR);
+            presSh.setCents (presCents + 25.0 * (unrestNow - 0.5) * (0.3 + unrest));
             spatial.place (presPan, presAngle, 0.0, presGL, presGR);
             presLp.c = sk::lpCoef ((1200.0 + 2800.0 * presProx) * (1.0 - 0.5 * rear), sr);
             const double side = std::sin (presAngle);
@@ -496,11 +627,19 @@ namespace hnt
                     {
                         d.on = true;
                         d.ph = 0.0;
-                        d.f = 900.0 + 1700.0 * dripRng.uni();
-                        d.glide = std::pow (1.6 + 0.6 * dripRng.uni(), 1.0 / (0.025 * sr));
-                        d.amp = 0.2 + 0.45 * dripRng.uni();
-                        d.dec = sk::timeCoef (0.025 + 0.035 * dripRng.uni(), sr);
+                        const bool pool = spaceIdx == 3 && dripRng.chance (0.6);           // into water: deeper "plop"
+                        d.f = (pool ? 420.0 + 500.0 * dripRng.uni() : 900.0 + 1300.0 * dripRng.uni());
+                        d.fEnd = d.f * (1.08 + 0.18 * dripRng.uni());
+                        d.glide = 1.0 - std::exp (-1.0 / (0.006 * sr));
+                        d.amp = (0.16 + 0.32 * dripRng.uni()) * (pool ? 1.3 : 1.0);
+                        d.dec = sk::timeCoef (0.012 + 0.025 * dripRng.uni(), sr);
+                        d.att = 0.0;
+                        d.wait = (int) (sr * (0.0015 + 0.003 * dripRng.uni()));
+                        d.tick = 0.1 + 0.16 * dripRng.uni();
+                        d.tickDec = sk::timeCoef (0.0007, sr);
+                        d.tickLp.c = sk::lpCoef (2500.0, sr);
                         const double a = dripRng.bip() * sk::pi, dist = (3.0 + 15.0 * dripRng.uni()) * sizeK;
+                        d.lp.c = sk::lpCoef (sk::clampd (9000.0 / (1.0 + dist / 6.0) * (1.0 - 0.4 * dark), 1200.0, 9000.0), sr);
                         d.x = dist * std::sin (a); d.y = dist * std::cos (a);
                         d.age = 0.0;
                         sk::panGains (std::sin (a), d.gL, d.gR);
@@ -508,10 +647,64 @@ namespace hnt
                         d.amp *= sk::distanceGain (dist, 4.0, 0.6);
                         break;
                     }
+
+            // reverse ghosts: after a phrase, it comes back backwards
+            revCool -= dt;
+            const bool loud = excite > 0.55;
+            if (loud && ! wasLoud) onsetAgo = 0.0;
+            if (! loud && wasLoud && onsetAgo > 0.12 && revAmt > 0.001 && revCool <= 0.0 && rng.chance (0.45 + 0.55 * revAmt))
+                for (auto& r : revs)
+                    if (! r.on)
+                    {
+                        // the phrase that just ended (plus its room) plays backwards,
+                        // starting a moment later and ending where the phrase began
+                        const double len = std::min (3.0, std::max (0.5, onsetAgo + 0.4 + 0.6 * rng.uni())) * sr;
+                        r.on = true;
+                        r.wait = (int) ((0.25 + 1.1 * rng.uni()) * sr);
+                        r.len = len;
+                        r.t = 0.0;
+                        r.d = r.wait;                       // read head starts at "now" when it begins ...
+                        r.amp = 0.8 + 0.4 * rng.uni();
+                        r.level = 0.0;
+                        const double a = (rng.chance (0.6) ? sk::pi : 0.0) + rng.bip() * 1.3;   // mostly from behind
+                        const double dist = (2.0 + 6.0 * rng.uni()) * sizeK;
+                        r.x = dist * std::sin (a); r.y = dist * std::cos (a);
+                        double gl, gr; sk::panGains (std::sin (a), gl, gr);
+                        spatial.place (r.pz, a, 0.0, gl, gr);
+                        revCool = 0.6;
+                        break;
+                    }
+            wasLoud = loud;
+            onsetAgo += dt;
+
+            // the wail drifts slowly around, high up
+            wailAngle += dt * 0.12 * (wailMove.process (rng, kCtl) - 0.5) * 2.0;
+            wailR = (5.0 + 6.0 * wailMove.v) * sizeK;
+            {
+                double gl, gr; sk::panGains (std::sin (wailAngle) * 0.8, gl, gr);
+                spatial.place (wailPan, wailAngle, 0.6, gl, gr);
+            }
+            wailVib += dt * 5.2; if (wailVib > 1.0) wailVib -= std::floor (wailVib);
+            const double swoop = (wailDrift.process (rng, kCtl) - 0.5) * 2.0;
+            wailSh.setCents (1200.0 + 160.0 * swoop + 28.0 * sk::sin01 (wailVib) + unrest * 40.0 * (unrestNow - 0.5));
         }
 
         double sr = 48000.0;
-        sk::Ring erRing, echoRing, whRing, presRing, flutter;
+        sk::Ring erRing, echoRing, whRing, presRing, flutter, revRing, wailRing, presItd;
+        std::array<sk::Allpass, 3> presDiff;
+        std::array<Rev, NR> revs {};
+        sk::Shifter wailSh;
+        sk::Biquad wailF1, wailF2, wailBr;
+        sk::Lp1 wailLp, revLp, revHp, presHp;
+        sk::Drift wailDrift, wailMove, whAir;
+        sk::Env inEnv;
+        sk::Bus wailBus, revBus;
+        sk::Pan wailPan;
+        std::array<double, NV> vGain {};
+        double revAmt = 0.3, wailAmt = 0.2, presCents = -1200.0, decayS = 1.5;
+        double refPeak = 0, excite = 0, revCool = 0, onsetAgo = 0, tailMonoPrev = 0, whAirNow = 0.5;
+        double wailAngle = 0.6, wailR = 8.0, wailVib = 0, wailLevel = 0, presItdNow = 0;
+        bool wasLoud = false;
         sk::Fdn8 reverb;
         sk::Limiter limiter;
         sk::Spatial spatial;
@@ -537,7 +730,7 @@ namespace hnt
         bool dirty = true;
         int ctl = 0, spaceIdx = -1, flutterLen = 0;
 
-        double sizeK = 1, decayK = 1, dark = 0.4, unrest = 0.35, echoAmt = 0.35, echoT = 0.9, drift = 0.45, echoFb = 0.4;
+        double sizeK = 1, dark = 0.4, unrest = 0.35, echoAmt = 0.35, echoT = 0.9, drift = 0.45, echoFb = 0.4;
         double whAmt = 0.25, whDelay = 1.2, presAmt = 0.35, presSpd = 0.25, approach = 0.5, dripK = 1, srcDist = 4, srcAng = 0;
         double directK = 0.7, roomK = 0.7, flutterFb = 0, srcGain = 1, srcGL = 1, srcGR = 1, srcSend = 0.5, preSamp = 300;
         double presAngle = 2.0, presProx = 0.3, presGain = 0, presGL = 1, presGR = 1, presPh = 0, presLevel = 0;

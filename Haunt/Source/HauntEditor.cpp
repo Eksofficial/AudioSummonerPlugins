@@ -240,6 +240,55 @@ void HauntMap::paint (juce::Graphics& g)
         g.fillEllipse (p.x + 2.0f, p.y - 2.0f, 3.0f, 2.2f);
     }
 
+    // reverse ghosts: a phrase coming back backwards, a wisp gathering itself
+    if (haveView)
+        for (int i = 0; i < Dsp::NR; ++i)
+        {
+            const float lvl = view.revLevel[(size_t) i];
+            if (lvl < 0.01f) continue;
+            const auto p = toScreen (view.revX[(size_t) i], view.revY[(size_t) i]);
+            glow (g, p, 10.0f + 26.0f * lvl, skc::steel, 0.15f + 0.45f * lvl);
+            juce::Path spiral;
+            for (int s = 0; s <= 24; ++s)
+            {
+                const float u = (float) s / 24.0f;
+                const float a = u * 9.0f - (float) time * 2.5f;
+                const float rr = (1.0f - u) * (8.0f + 18.0f * lvl);
+                const auto q = p + juce::Point<float> (std::sin (a) * rr, std::cos (a) * rr * 0.7f);
+                if (s == 0) spiral.startNewSubPath (q); else spiral.lineTo (q);
+            }
+            g.setColour (skc::steel.withAlpha (0.25f + 0.6f * lvl));
+            g.strokePath (spiral, juce::PathStrokeType (1.2f));
+        }
+
+    // the wail: a pale shape drifting high above the room
+    if (haveView && param (pWail) > 0.5f)
+    {
+        const auto p = toScreen (view.wailX, view.wailY) + juce::Point<float> (0.0f, std::sin ((float) time * 0.9f) * 4.0f);
+        const float lvl = view.wailLevel;
+        glow (g, p, 14.0f + 26.0f * lvl, skc::text, 0.08f + 0.3f * lvl);
+        juce::Path ghost;
+        const float w = 9.0f, h = 15.0f;
+        ghost.startNewSubPath (p.x - w, p.y + h * 0.6f);
+        ghost.lineTo (p.x - w, p.y - h * 0.2f);
+        ghost.quadraticTo (p.x - w, p.y - h, p.x, p.y - h);
+        ghost.quadraticTo (p.x + w, p.y - h, p.x + w, p.y - h * 0.2f);
+        ghost.lineTo (p.x + w, p.y + h * 0.6f);
+        for (int k = 0; k < 4; ++k)   // ragged hem
+        {
+            const float x0 = p.x + w - (float) (k + 1) * (2.0f * w / 4.0f);
+            const float wob = std::sin ((float) time * 3.0f + (float) k) * 2.0f;
+            ghost.quadraticTo (x0 + w / 4.0f, p.y + h * 0.3f + wob, x0, p.y + h * 0.6f + wob);
+        }
+        ghost.closeSubPath();
+        g.setColour (skc::text.withAlpha (0.12f + 0.5f * lvl));
+        g.fillPath (ghost);
+        g.setColour (skc::mapBg.withAlpha (0.8f));
+        g.fillEllipse (p.x - 4.5f, p.y - 8.0f, 2.6f, 4.0f);
+        g.fillEllipse (p.x + 1.9f, p.y - 8.0f, 2.6f, 4.0f);
+        g.fillEllipse (p.x - 2.0f, p.y - 1.0f + 2.0f * lvl, 4.0f, 3.0f + 5.0f * lvl);   // the open mouth
+    }
+
     // the source you placed
     {
         const auto s = toScreen (view.srcX, view.srcY);
@@ -257,7 +306,8 @@ void HauntMap::paint (juce::Graphics& g)
     drawListener (g, c);
 
     legend (g, { 12.0f, 12.0f }, { { skc::brass, 3.0f, false, kSpaces[juce::jlimit (0, 5, view.space)] },
-                                   { skc::text, 2.0f, false, "Whispers" }, { skc::rust, 3.0f, false, "Presence" } });
+                                   { skc::text, 2.0f, false, "Whispers" }, { skc::rust, 3.0f, false, "Presence" },
+                                   { skc::steel, 2.5f, false, "Reverse" } });
     infoBox (g, { b.getRight() - 200.0f, 12.0f, 188.0f, 24.0f }, "Drag to place the sound");
     endClip (g);
 }
@@ -294,25 +344,26 @@ HauntEditor::HauntEditor (HauntProcessor& p)
     row (0, pSize);
     row (0, pDecay);
     row (0, pDarkness);
-    row (0, pUnrest);
     row (0, pDrips);
     heading (0, "THE SOUND");
     row (0, pSrcDist);
     row (0, pSrcAngle);
 
+    // (Echoes, Whispers, Presence and Unrest live on the big knobs only)
     heading (1, "ANSWERS");
-    row (1, pEchoes);
     row (1, pEchoTime);
     row (1, pDrift);
     row (1, pEchoFb);
     heading (1, "WHISPERS");
-    row (1, pWhispers);
     row (1, pWhisperDelay);
 
     heading (2, "THE PRESENCE");
-    row (2, pPresence);
     row (2, pPresenceSpeed);
     row (2, pApproach);
+    row (2, pPresPitch);
+    heading (2, "GHOSTS");
+    row (2, pReverse);
+    row (2, pWail);
 
     heading (3, "MIX");
     row (3, pDirect);
