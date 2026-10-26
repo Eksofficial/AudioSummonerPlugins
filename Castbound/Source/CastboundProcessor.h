@@ -15,6 +15,7 @@ struct CastboundTraits
     static const char* name() { return "Castbound"; }
     static double tailSeconds() { return 20.0; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return cbd::help (i); }
 };
 
 using CastboundProcessor = sk::SkProcessor<CastboundTraits>;

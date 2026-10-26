@@ -15,6 +15,7 @@ struct GauntletTraits
     static const char* name() { return "Gauntlet"; }
     static double tailSeconds() { return 8.0; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return gnt::help (i); }
 };
 
 using GauntletProcessor = sk::SkProcessor<GauntletTraits>;

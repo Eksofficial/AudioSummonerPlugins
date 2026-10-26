@@ -74,4 +74,33 @@ namespace cbd
         };
         return p;
     }
+
+    // One line of help per parameter (hover tooltips).
+    inline const char* help (int p)
+    {
+        switch (p)
+        {
+            case pElement: return "Colours every stage: Arcane, Fire, Frost, Shadow, Storm or Holy.";
+            case pPitch: return "Transposes your sound in every stage.";
+            case pPower: return "Drive, density and weight of the whole spell.";
+            case pCharge: return "Level of the gathering cloud and riser.";
+            case pChargeTime: return "How long the spell charges before it's cast.";
+            case pCast: return "Level of your sound as it's released.";
+            case pFlight: return "Level of the projectile trail.";
+            case pFlightTime: return "How long the spell flies before it lands.";
+            case pImpact: return "Level of the impact.";
+            case pImpactSize: return "Lower, longer and heavier impacts.";
+            case pAura: return "Level of the shimmer tail and the element's lingering texture.";
+            case pAuraTime: return "How long the aura rings out.";
+            case pDirection: return "Outgoing: you cast it. Incoming: it flies at you and hits.";
+            case pDistance: return "How far away the target is.";
+            case pAngle: return "Where the target is around you (0 = in front).";
+            case pCurve: return "How much the flight path bends.";
+            case pTrigger: return "Cast with the button only, or on every hit of the input.";
+            case pDry: return "Level of the track's own sound.";
+            case pOutput: return "Level of the spell.";
+            case pCeiling: return "Maximum output level (look-ahead limiter).";
+            default: return "";
+        }
+    }
 }

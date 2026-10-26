@@ -15,6 +15,7 @@ struct LootTraits
     static const char* name() { return "Loot"; }
     static double tailSeconds() { return 10.0; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return lot::help (i); }
 };
 
 using LootProcessor = sk::SkProcessor<LootTraits>;

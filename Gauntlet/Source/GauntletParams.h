@@ -119,4 +119,60 @@ namespace gnt
         };
         return p;
     }
+
+    // One line of help per parameter (hover tooltips).
+    inline const char* help (int p)
+    {
+        switch (p)
+        {
+            case pSlot1: return "The first game in the chain.";
+            case pSlot2: return "The second game in the chain.";
+            case pSlot3: return "The third game in the chain.";
+            case pSlot4: return "The fourth game in the chain.";
+            case pRcMode: return "Pinball: one endless ball, locked to the tempo. Drop: every input hit drops a ball that replays that moment on each bounce.";
+            case pRcSync: return "Lock the ball's bounces to the host tempo.";
+            case pRcRate: return "How fast the ball bounces when not synced.";
+            case pRcDiv: return "The note value one bounce step lasts when synced.";
+            case pRcPattern: return "How often it hits the side walls compared with the top and bottom: polyrhythms.";
+            case pRcEcho: return "How far back each grain reaches. In Drop mode, the time to the first bounce.";
+            case pRcGrain: return "How long each echo grain lasts.";
+            case pRcFeedback: return "How much of the echoes go back into the delay.";
+            case pRcBounce: return "How much height a dropped ball keeps on each bounce.";
+            case pRcGravity: return "Pulls the pinball down so its path curves and the rhythm loosens.";
+            case pRcBumper: return "A round bumper in the middle that knocks the ball off course.";
+            case pRcTone: return "Darker or brighter echoes.";
+            case pRcMix: return "How much Ricochet you hear.";
+            case pFsAuto: return "The game plays itself: casts, strikes and reels. Off: click the map to cast and strike.";
+            case pFsType: return "The filter the hook drives: low-pass, band-pass or high-pass.";
+            case pFsCast: return "How deep the hook sinks: deeper is darker.";
+            case pFsReel: return "How fast you reel in. Faster lands fish sooner but strains the line.";
+            case pFsBite: return "How often a fish bites.";
+            case pFsFight: return "How hard the fish pulls the cutoff around.";
+            case pFsRes: return "The filter's resonance; line tension adds more.";
+            case pFsBob: return "How much the bobber rides the waves while waiting.";
+            case pFsMix: return "How much Fishing you hear.";
+            case pCdHeat: return "Drive into the brew.";
+            case pCdEmber: return "Warm, tube-like saturation.";
+            case pCdBone: return "Hard, fuzzy clipping.";
+            case pCdFrost: return "A glassy wavefolder.";
+            case pCdVenom: return "Rectified buzz an octave up.";
+            case pCdMoss: return "Soft tape saturation with a little wow.";
+            case pCdStir: return "Rotates which ingredient dominates over time.";
+            case pCdBoil: return "Feedback and popping bubbles when it runs hot.";
+            case pCdDissolve: return "How long a dropped dose lasts.";
+            case pCdTone: return "Darker or brighter brew.";
+            case pCdMix: return "How much Cauldron you hear.";
+            case pDcDice: return "1 die: slice length. 2: adds the effect. 3: adds how long it holds.";
+            case pDcEvery: return "How often the dice roll.";
+            case pDcLuck: return "The chance a roll does something.";
+            case pDcHold: return "How long a repeat lasts when the third die isn't used.";
+            case pDcSmooth: return "Fade length at each repeat's edges.";
+            case pDcMix: return "How much Dice Tower you hear.";
+            case pWidth: return "Stereo width of the whole chain.";
+            case pMix: return "Dry input against the whole chain.";
+            case pOutput: return "Output level.";
+            case pCeiling: return "Maximum output level (look-ahead limiter).";
+            default: return "";
+        }
+    }
 }

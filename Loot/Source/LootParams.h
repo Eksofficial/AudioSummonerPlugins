@@ -60,4 +60,28 @@ namespace lot
         };
         return p;
     }
+
+    // One line of help per parameter (hover tooltips).
+    inline const char* help (int p)
+    {
+        switch (p)
+        {
+            case pKind: return "The note pattern and chime: coin, gem, level up, menu, power-up, heal, unlock or error.";
+            case pRarity: return "Common is a blip; Legendary climbs further, lands on a chord and adds a thump.";
+            case pRoot: return "Transposes the whole thing.";
+            case pSpeed: return "Time between notes.";
+            case pSeed: return "Level of your sound on each note.";
+            case pChime: return "Level of the synthesised chime.";
+            case pSparkle: return "High glittering pings.";
+            case pShimmer: return "A shimmering tail.";
+            case pSub: return "A low thump under bigger loot.";
+            case pRetro: return "Bit and sample-rate crush for an 8-bit sound.";
+            case pTrigger: return "Play with the button only, or on every hit of the input.";
+            case pWidth: return "How wide the notes spread.";
+            case pDry: return "Level of the track's own sound.";
+            case pOutput: return "Level of the loot.";
+            case pCeiling: return "Maximum output level (look-ahead limiter).";
+            default: return "";
+        }
+    }
 }

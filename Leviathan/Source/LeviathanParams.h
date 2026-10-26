@@ -72,4 +72,35 @@ namespace lvt
         };
         return p;
     }
+
+    // One line of help per parameter (hover tooltips).
+    inline const char* help (int p)
+    {
+        switch (p)
+        {
+            case pSubmerge: return "Above the water to fully below it. Automate it for dives.";
+            case pDepth: return "How deep you are: deeper is darker and more muffled.";
+            case pMuffle: return "How much the water dulls the sound.";
+            case pPressure: return "A slow squeeze of level and tone, like pressure on your ears.";
+            case pWobble: return "Watery wobble from light bending through the water.";
+            case pSpace: return "The place: open ocean, kelp forest, trench, sunken ship or ice cave.";
+            case pTail: return "Length of the underwater reverb.";
+            case pSpaceSounds: return "Level of the place's own sounds.";
+            case pBubbles: return "How many bubbles drift around you.";
+            case pBubbleSize: return "Bigger bubbles are lower in pitch.";
+            case pBreath: return "The input breathes out streams of bubbles.";
+            case pSonar: return "Level of the sonar pings.";
+            case pSonarRate: return "Time between pings.";
+            case pSonarRange: return "How far away the echo comes back from.";
+            case pCreature: return "Whale Song, the Leviathan, Dolphins or a Ship passing overhead.";
+            case pCreatureLevel: return "How loud the creature is.";
+            case pCreatureDist: return "How far away the creature is.";
+            case pCreatureFeed: return "The whale or the Leviathan sings with your own sound, pitched down.";
+            case pCurrent: return "How fast things drift around you.";
+            case pWidth: return "Stereo width of the water.";
+            case pDry: return "The plain input, as if above the water.";
+            case pCeiling: return "Maximum output level (look-ahead limiter).";
+            default: return "";
+        }
+    }
 }

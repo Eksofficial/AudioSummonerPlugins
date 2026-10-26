@@ -15,6 +15,7 @@ struct LeviathanTraits
     static const char* name() { return "Leviathan"; }
     static double tailSeconds() { return 16.0; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return lvt::help (i); }
 };
 
 using LeviathanProcessor = sk::SkProcessor<LeviathanTraits>;
