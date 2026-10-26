@@ -34,8 +34,8 @@ target_compile_definitions(SummonerKit INTERFACE GRIMOIRE_DEFAULT_STYLE=1)
 # summoner_add_plugin(<Name> <4-char code> <VST3 category> <source files...>)
 function(summoner_add_plugin NAME CODE CATEGORY)
     juce_add_plugin(${NAME}
-        COMPANY_NAME "Personal"
-        PLUGIN_MANUFACTURER_CODE Pers
+        COMPANY_NAME "Audio Summoner"
+        PLUGIN_MANUFACTURER_CODE Asmn
         PLUGIN_CODE ${CODE}
         FORMATS VST3
         PRODUCT_NAME "${NAME}"

@@ -200,11 +200,14 @@ private:
 
 //==============================================================================
 // Preset selector: arrows plus a name that opens a menu (both styles).
-class FabPresetBar : public juce::Component
+class FabPresetBar : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     std::function<void (int)> onSelect;
     juce::StringArray names;
+    std::function<void (juce::PopupMenu&)> addExtraItems;   // user presets etc.
+    std::function<void (int)> onExtra;                       // results >= 1000
+    juce::String overrideName;                               // shown instead (a user preset)
 
     void setState (int newIndex, bool isEdited)
     {
@@ -244,8 +247,8 @@ public:
         g.fillPath (l);
         g.fillPath (r);
 
-        juce::String name = names[index];
-        if (edited) name << " *";
+        juce::String name = overrideName.isNotEmpty() ? overrideName : names[index];
+        if (edited && overrideName.isEmpty()) name << " *";
         g.setColour (fab::text);
         g.setFont (grim ? grimoire::display (15.0f) : fab::sans (11.0f, true));
         g.drawFittedText (name, b.withTrimmedLeft (14.0f).withTrimmedRight (arrowsW + 8.0f).toNearestInt(),
@@ -264,13 +267,16 @@ public:
             return;
         }
         juce::PopupMenu m;
+        m.addSectionHeader ("FACTORY PRESETS");
         for (int i = 0; i < n; ++i)
-            m.addItem (i + 1, names[i], true, i == index);
+            m.addItem (i + 1, names[i], true, i == index && overrideName.isEmpty());
+        if (addExtraItems) addExtraItems (m);
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                          [safe = juce::Component::SafePointer<FabPresetBar> (this)] (int result)
                          {
-                             if (safe != nullptr && result > 0 && safe->onSelect)
-                                 safe->onSelect (result - 1);
+                             if (safe == nullptr || result <= 0) return;
+                             if (result >= 1000) { if (safe->onExtra) safe->onExtra (result); return; }
+                             if (safe->onSelect) safe->onSelect (result - 1);
                          });
     }
 

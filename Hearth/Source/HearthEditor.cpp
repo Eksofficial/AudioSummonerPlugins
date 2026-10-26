@@ -19,7 +19,7 @@ namespace
 juce::AudioProcessorEditor* HearthTraits::createEditor (sk::SkProcessorBase& p)
 {
     hearthPalette();
-    return new HearthEditor (static_cast<HearthProcessor&> (p));
+    return sk::ui::makeEditor<HearthEditor> (static_cast<HearthProcessor&> (p));
 }
 
 //==============================================================================

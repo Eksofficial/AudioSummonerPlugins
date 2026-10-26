@@ -49,10 +49,13 @@ private:
 };
 
 //==============================================================================
-class MatterizeAudioProcessorEditor : public juce::AudioProcessorEditor, private juce::Timer, private grimoire::Listener
+class MatterizeAudioProcessorEditor : public juce::Component, private juce::Timer, private grimoire::Listener
 {
 public:
+    static constexpr int designW = 940, designH = 660;
+
     explicit MatterizeAudioProcessorEditor (MatterizeAudioProcessor&);
+    bool keyPressed (const juce::KeyPress& k) override { return undo.key (k); }
     ~MatterizeAudioProcessorEditor() override;
 
     void paint (juce::Graphics&) override;
@@ -80,6 +83,12 @@ private:
     std::vector<std::unique_ptr<juce::SliderParameterAttachment>> sliderAtts;
     std::unique_ptr<juce::SliderParameterAttachment> ceilingAtt;
     std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;
+
+    sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; }, [] { return juce::Colour (0x22000000); } };
+    sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; }, [] { return juce::Colour (0x22000000); } };
+    sk::extra::StoreLink storeLink { [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; } };
+    sk::extra::UndoTracker undo;
+    juce::TooltipWindow tooltips { this, 650 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MatterizeAudioProcessorEditor)
 };

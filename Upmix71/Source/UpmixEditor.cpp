@@ -3,7 +3,7 @@
 namespace
 {
     constexpr int kW = 860;
-    constexpr int kH = 508;
+    constexpr int kH = Upmix71AudioProcessorEditor::designH;   // (a footer row below the strip)
 
     // Display and strip rectangles
     const juce::Rectangle<float> displayRect (14.0f, 50.0f, 832.0f, 256.0f);
@@ -45,7 +45,7 @@ namespace
 }
 
 Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor& p)
-    : AudioProcessorEditor (&p), proc (p),
+    : proc (p),
       kCenter  ("CENTER",    " %",  0, fab::blue),
       kFront   ("FRONT L/R", " %",  0, fab::blue),
       kSide    ("SIDE",      " %",  0, fab::teal),
@@ -54,14 +54,43 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
       kLfe     ("LFE",       " %",  0, fab::violet),
       kCeiling ("CEILING",   " dB", 1, fab::amber),
       kMaster  ("MASTER",    " dB", 1, fab::amber),
-      sMono    ("MONO SOURCE", fab::blue)
+      sMono    ("MONO SOURCE", fab::blue),
+      sPreview ("HEADPHONE PREVIEW", fab::teal),
+      undo (*this, p.editorState, p.presetParams())
 {
+    // Undo / Redo, licence, store link, hover help
+    undoButton.onClick = [this] { undo.step (true); };
+    redoButton.onClick = [this] { undo.step (false); };
+    undoButton.setTooltip ("Undo (Ctrl/Cmd + Z)");
+    redoButton.setTooltip ("Redo (Ctrl/Cmd + Shift + Z)");
+    undo.ignore (&undoButton); undo.ignore (&redoButton);
+    addAndMakeVisible (undoButton);
+    addAndMakeVisible (redoButton);
+    addChildComponent (storeLink);   // (visible once the store link is set)
+    licenseButton.onClick = [this]
+    {
+        sk::lic::showDialog (*this, "Upmix71", [this] (const juce::String& k) { return proc.activateLicense (k); },
+                             [this] { licenseButton.setVisible (false); });
+    };
+    licenseButton.setTooltip ("This copy isn't activated: every 45 seconds the sound dips briefly. Click to enter your key.");
+    proc.recheckLicense();
+    addChildComponent (licenseButton);
+    licenseButton.setVisible (! proc.licensed.load());
+    addAndMakeVisible (sPreview);
+    setWantsKeyboardFocus (true);
     fab::applyStyle();
     addAndMakeVisible (styleSwitch);
     addAndMakeVisible (presetBar);
     for (int i = 0; i < Upmix71AudioProcessor::numPresets; ++i)
         presetBar.names.add (Upmix71AudioProcessor::presetNames[i]);
     presetBar.onSelect = [this] (int i) { proc.applyPreset (i); presetBar.setState (i, false); };
+    presetBar.addExtraItems = [this] (juce::PopupMenu& m) { sk::extra::addUserPresetItems (m, proc.userPresets, proc.editorState.userPreset, 1000); };
+    presetBar.onExtra = [this] (int r)
+    {
+        sk::extra::handleMenu (r, 1000, *this, proc.userPresets, proc.presetParams(), proc.editorState.userPreset,
+                               [this] { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); });
+    };
+    presetBar.overrideName = proc.editorState.userPreset;
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     setSize (kW, kH);
 
@@ -87,6 +116,14 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
     sliderAtts.push_back (std::make_unique<SliderAtt> (s, "master",  kMaster));
 
     buttonAtts.push_back (std::make_unique<ButtonAtt> (s, "mono", sMono));
+    buttonAtts.push_back (std::make_unique<ButtonAtt> (s, "preview", sPreview));
+
+    const std::pair<juce::Component*, const char*> helps[] = {
+        { &kCenter, "center" }, { &kFront, "front" }, { &kSide, "side" }, { &kRear, "rear" }, { &kWidth, "width" },
+        { &kLfe, "lfe" }, { &kCeiling, "ceiling" }, { &kMaster, "master" }, { &sMono, "mono" }, { &sPreview, "preview" } };
+    for (auto& h : helps)
+        if (auto* tc = dynamic_cast<juce::SettableTooltipClient*> (h.first)) tc->setTooltip (proc.paramHelp (h.second));
+    presetBar.setTooltip ("Click for the list (and your own presets); the arrows step through.");
 
     // Double-click a knob to return it to its default
     kCenter.setDoubleClickReturnValue  (true, 0.0);
@@ -109,6 +146,13 @@ Upmix71AudioProcessorEditor::~Upmix71AudioProcessorEditor()
 void Upmix71AudioProcessorEditor::timerCallback()
 {
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
+    if (presetBar.overrideName != proc.editorState.userPreset) { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); }
+    undo.tick();
+    undoButton.setEnabled (undo.canUndo());
+    redoButton.setEnabled (undo.canRedo());
+    const bool stereoOut = proc.outputChannels() == 2;
+    sPreview.setEnabled (! stereoOut);
+    sPreview.setAlpha (stereoOut ? 0.5f : 1.0f);
     repaint();
 }
 
@@ -133,7 +177,12 @@ void Upmix71AudioProcessorEditor::resized()
 
     sMono.setBounds (kW - 20 - 170, 8, 170, 24);
     styleSwitch.setBounds (kW - 20 - 170 - 16 - 140, 8, 140, 24);
-    presetBar.setBounds (160, 7, 330, 26);
+    presetBar.setBounds (160, 7, 270, 26);
+    undoButton.setBounds (438, 7, 28, 26);
+    redoButton.setBounds (470, 7, 28, 26);
+    sPreview.setBounds ((int) displayRect.getRight() - 118 - 8 - 200, (int) displayRect.getY() + 10, 200, 24);
+    licenseButton.setBounds (14, kH - 30, 190, 22);
+    storeLink.setBounds (kW - 14 - 240, kH - 30, 240, 22);
 }
 
 juce::Rectangle<float> Upmix71AudioProcessorEditor::clearSoloBounds() const

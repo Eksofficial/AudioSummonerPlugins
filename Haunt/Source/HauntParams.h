@@ -71,7 +71,49 @@ namespace hnt
                                        { pSrcAngle, 170 }, { pDirect, 45 } } },
             { "Restless Dead",       { { pSpace, 0 }, { pDecay, 1500 }, { pReverse, 70 }, { pWail, 50 }, { pUnrest, 100 }, { pEchoes, 70 }, { pEchoTime, 0.6f }, { pDrift, 100 }, { pEchoFb, 70 }, { pWhispers, 60 },
                                        { pWhisperDelay, 1.5f }, { pPresence, 60 }, { pPresenceSpeed, 50 } } },
+            { "Banshee's Lament", { { pSpace, 2 }, { pDecay, 4200 }, { pDarkness, 35 }, { pUnrest, 50 }, { pEchoes, 25 }, { pWhispers, 15 }, { pPresence, 20 }, { pWail, 90 }, { pReverse, 20 }, { pSrcDist, 6 } } },
+            { "Backwards Prayer", { { pSpace, 1 }, { pSize, 110 }, { pDecay, 6500 }, { pEchoes, 20 }, { pWhispers, 25 }, { pPresence, 15 }, { pReverse, 95 }, { pWail, 15 }, { pSrcDist, 10 }, { pRoom, 100 }, { pDirect, 85 } } },
+            { "Drowned Choir", { { pSpace, 3 }, { pDecay, 3600 }, { pDarkness, 55 }, { pUnrest, 60 }, { pEchoes, 45 }, { pEchoTime, 0.6f }, { pDrift, 60 }, { pWhispers, 20 }, { pPresence, 30 }, { pWail, 70 }, { pDrips, 150 }, { pPresPitch, -12 } } },
+            { "Ossuary", { { pSpace, 4 }, { pSize, 80 }, { pDecay, 2100 }, { pDarkness, 60 }, { pEchoes, 40 }, { pEchoTime, 0.5f }, { pDrift, 50 }, { pWhispers, 85 }, { pWhisperDelay, 0.6f }, { pPresence, 35 }, { pReverse, 35 }, { pSrcDist, 3 } } },
+            { "Poltergeist", { { pSpace, 0 }, { pSize, 95 }, { pDecay, 1600 }, { pUnrest, 100 }, { pEchoes, 55 }, { pEchoTime, 0.35f }, { pDrift, 90 }, { pEchoFb, 60 }, { pWhispers, 40 }, { pPresence, 80 }, { pPresenceSpeed, 90 }, { pApproach, 100 }, { pReverse, 50 } } },
+            { "Voice From the Well", { { pSpace, 3 }, { pSize, 70 }, { pDecay, 2600 }, { pDarkness, 70 }, { pEchoes, 60 }, { pEchoTime, 0.25f }, { pEchoFb, 70 }, { pDrift, 20 }, { pWhispers, 10 }, { pPresence, 15 }, { pSrcDist, 18 }, { pSrcAngle, 180 }, { pDirect, 60 }, { pRoom, 90 }, { pDrips, 120 } } },
+            { "Empty Cathedral Night", { { pSpace, 1 }, { pSize, 150 }, { pDecay, 9500 }, { pDarkness, 40 }, { pUnrest, 20 }, { pEchoes, 25 }, { pEchoTime, 1.9f }, { pDrift, 20 }, { pWhispers, 10 }, { pPresence, 15 }, { pReverse, 15 }, { pWail, 10 }, { pSrcDist, 8 }, { pRoom, 100 }, { pDirect, 80 } } },
+            { "The Thing Behind You", { { pSpace, 0 }, { pSize, 75 }, { pDecay, 1400 }, { pDarkness, 55 }, { pEchoes, 10 }, { pWhispers, 50 }, { pWhisperDelay, 0.4f }, { pPresence, 100 }, { pPresenceSpeed, 10 }, { pApproach, 100 }, { pPresPitch, -19 }, { pSrcDist, 2 } } },
+            { "Endless Descent", { { pSpace, 5 }, { pSize, 180 }, { pDecay, 18000 }, { pDarkness, 75 }, { pUnrest, 80 }, { pEchoes, 55 }, { pEchoTime, 2.4f }, { pDrift, 95 }, { pEchoFb, 70 }, { pWhispers, 30 }, { pWhisperDelay, 3.5f }, { pPresence, 60 }, { pReverse, 70 }, { pWail, 35 }, { pPresPitch, -24 }, { pRoom, 90 } } },
+            { "Haunted Nursery", { { pSpace, 0 }, { pSize, 60 }, { pDecay, 1200 }, { pDarkness, 20 }, { pUnrest, 45 }, { pEchoes, 30 }, { pEchoTime, 0.45f }, { pDrift, 70 }, { pWhispers, 60 }, { pWhisperDelay, 0.9f }, { pPresence, 25 }, { pReverse, 40 }, { pWail, 50 }, { pPresPitch, -5 }, { pSrcDist, 4 } } },
         };
         return p;
+    }
+
+    // One line of help per parameter (hover tooltips).
+    inline const char* help (int p)
+    {
+        switch (p)
+        {
+            case pSpace: return "The kind of place: crypt, cathedral, cave, flooded tunnel, catacombs or abyss.";
+            case pSize: return "Scales the place: reflection spacing and pre-delay.";
+            case pDecay: return "Length of the reverb tail, in milliseconds.";
+            case pDarkness: return "Dulls the room: fewer highs, more low weight.";
+            case pUnrest: return "Makes the tail drift and breathe, and the echoes waver.";
+            case pEchoes: return "Level of the four echoes answering from the walls.";
+            case pEchoTime: return "Base time before the echoes answer; each wall uses a different multiple.";
+            case pDrift: return "How far each echo is re-pitched away from the original.";
+            case pEchoFb: return "How much the echoes feed each other, drifting further each time.";
+            case pWhispers: return "Level of a soft whispered copy of your sound, behind you.";
+            case pWhisperDelay: return "How long after your sound the whispers come.";
+            case pPresence: return "Level of the dark, pitched-down shadow of your sound that circles you.";
+            case pPresenceSpeed: return "How fast the presence moves around you.";
+            case pApproach: return "How close the presence dares to come.";
+            case pDrips: return "How often water drips somewhere in the dark.";
+            case pSrcDist: return "How far your sound is. Closer is louder and drier.";
+            case pSrcAngle: return "Where your sound is around you (0 = in front).";
+            case pDirect: return "Level of your placed sound.";
+            case pRoom: return "Level of everything the place adds: reverb, echoes, whispers, presence, ghosts, drips.";
+            case pCeiling: return "Maximum output level (look-ahead limiter).";
+            case pReverse: return "Your phrases come back backwards, swelling out of the dark.";
+            case pWail: return "A wavering \"oooo\" an octave above your sound, high above the room.";
+            case pPresPitch: return "How far below your sound the presence sings.";
+            default: return "";
+        }
     }
 }

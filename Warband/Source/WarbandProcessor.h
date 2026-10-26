@@ -1,5 +1,6 @@
 #pragma once
 
+#include "SummonerKit/SkLicense.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 #include <atomic>
@@ -69,7 +70,22 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
+    // Licensing (offline keys): unlicensed copies dip briefly every 45 seconds.
+    std::atomic<bool> licensed { false };
+    juce::String activateLicense (const juce::String& key)
+    {
+        const auto err = sk::lic::activate (key, sk::lic::warband);
+        if (err.isEmpty()) licensed.store (true);
+        return err;
+    }
+    void recheckLicense() { licensed.store (sk::lic::isLicensed (sk::lic::warband)); }
+
+    float uiScale = 1.0f;                       // the editor's size, remembered with the project
+    std::vector<std::vector<float>> undoStack, redoStack;   // Undo / Redo of what you do in the editor
+    std::vector<float> undoSnap;
+
 private:
+    sk::lic::Nag nag;
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     void updateLayout();
     void restartEngine();

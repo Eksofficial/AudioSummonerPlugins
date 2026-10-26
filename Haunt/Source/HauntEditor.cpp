@@ -22,7 +22,7 @@ namespace
 juce::AudioProcessorEditor* HauntTraits::createEditor (sk::SkProcessorBase& p)
 {
     hauntPalette();
-    return new HauntEditor (static_cast<HauntProcessor&> (p));
+    return sk::ui::makeEditor<HauntEditor> (static_cast<HauntProcessor&> (p));
 }
 
 //==============================================================================

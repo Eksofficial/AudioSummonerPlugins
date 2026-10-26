@@ -80,7 +80,50 @@ namespace bst
             { "Behemoth",            { { pPack, 1 }, { pSize, -20 }, { pThroat, -8 }, { pHunger, 80 }, { pBreath, 75 }, { pWet, 35 }, { pVariety, 0 },
                                        { pReaction, 0 }, { pFormation, 1 }, { pDistance, 18 }, { pDepth, 0 }, { pProwl, 8 }, { pFollow, 40 }, { pReverb, 30 },
                                        { pDecay, 3.0f }, { pLevel, 4.0f }, { pFeet, 70 } } },
+            { "Wargs at the Gate", { { pPack, 8 }, { pSize, -6 }, { pThroat, -3 }, { pHunger, 75 }, { pBreath, 55 }, { pWet, 35 }, { pVariety, 250 }, { pFormation, 2 }, { pDistance, 10 }, { pDepth, 8 }, { pProwl, 50 }, { pFollow, 70 }, { pReverb, 22 }, { pFeet, 55 } } },
+            { "Swamp Trolls", { { pPack, 3 }, { pSize, -14 }, { pThroat, -7 }, { pHunger, 55 }, { pBreath, 70 }, { pWet, 70 }, { pVariety, 300 }, { pWobble, 20 }, { pFormation, 1 }, { pDistance, 14 }, { pDepth, 10 }, { pProwl, 20 }, { pReverb, 30 }, { pDecay, 2 }, { pAir, 65 }, { pFeet, 75 } } },
+            { "Spider Nest", { { pPack, 24 }, { pSize, 10 }, { pThroat, 7 }, { pHunger, 30 }, { pBreath, 5 }, { pWet, 80 }, { pVariety, 900 }, { pWobble, 35 }, { pReaction, 900 }, { pFormation, 5 }, { pDistance, 3 }, { pDepth, 6 }, { pProwl, 95 }, { pReverb, 12 }, { pFeet, 85 } } },
+            { "Griffin Pair", { { pPack, 2 }, { pSize, -4 }, { pThroat, 2 }, { pHunger, 45 }, { pBreath, 35 }, { pWet, 10 }, { pWings, 85 }, { pVariety, 200 }, { pFormation, 4 }, { pDistance, 20 }, { pDepth, 10 }, { pProwl, 70 }, { pReverb, 25 }, { pDecay, 2.4f }, { pFeet, 0 }, { pLevel, 5 } } },
+            { "Cave Bear Wakes", { { pPack, 1 }, { pSize, -11 }, { pThroat, -5 }, { pHunger, 40 }, { pBreath, 85 }, { pWet, 30 }, { pVariety, 0 }, { pReaction, 0 }, { pFormation, 1 }, { pDistance, 5 }, { pDepth, 0 }, { pProwl, 10 }, { pFollow, 60 }, { pReverb, 40 }, { pDecay, 1.6f }, { pFeet, 80 } } },
+            { "Jackals in the Dunes", { { pPack, 10 }, { pSize, 4 }, { pThroat, 3 }, { pHunger, 50 }, { pBreath, 25 }, { pWet, 20 }, { pVariety, 650 }, { pWobble, 30 }, { pReaction, 700 }, { pFormation, 0 }, { pDistance, 35 }, { pDepth, 30 }, { pProwl, 75 }, { pFollow, 20 }, { pReverb, 8 }, { pAir, 70 }, { pFeet, 35 }, { pLevel, 8 } } },
+            { "Lizardfolk Ambush", { { pPack, 6 }, { pSize, -2 }, { pThroat, -2 }, { pHunger, 70 }, { pBreath, 60 }, { pWet, 55 }, { pVariety, 350 }, { pWobble, 10 }, { pFormation, 2 }, { pDistance, 7 }, { pDepth, 6 }, { pProwl, 60 }, { pFollow, 80 }, { pReverb, 15 }, { pFeet, 60 } } },
+            { "Phantom Hounds", { { pPack, 5 }, { pSize, -5 }, { pHunger, 35 }, { pBreath, 40 }, { pWet, 0 }, { pVariety, 300 }, { pWobble, 45 }, { pReaction, 1300 }, { pFormation, 3 }, { pDistance, 30 }, { pDepth, 25 }, { pProwl, 35 }, { pFollow, 15 }, { pReverb, 60 }, { pDecay, 5 }, { pAir, 80 }, { pLevel, 11 }, { pFeet, 0 } } },
+            { "Hatchling Dragons", { { pPack, 6 }, { pSize, 5 }, { pThroat, -2 }, { pHunger, 40 }, { pBreath, 45 }, { pWet, 25 }, { pWings, 60 }, { pVariety, 500 }, { pWobble, 25 }, { pFormation, 4 }, { pDistance, 6 }, { pDepth, 6 }, { pProwl, 85 }, { pReverb, 20 }, { pFeet, 0 } } },
+            { "Ogre Tramp", { { pPack, 2 }, { pSize, -18 }, { pThroat, -9 }, { pHunger, 60 }, { pBreath, 65 }, { pWet, 40 }, { pVariety, 150 }, { pFormation, 1 }, { pDistance, 16 }, { pDepth, 4 }, { pProwl, 30 }, { pFollow, 50 }, { pReverb, 25 }, { pDecay, 2 }, { pLevel, 3 }, { pFeet, 90 } } },
         };
         return p;
+    }
+
+    // One line of help per parameter (hover tooltips).
+    inline const char* help (int p)
+    {
+        switch (p)
+        {
+            case pPack: return "How many creatures are in the pack (1 to 32).";
+            case pSize: return "Pitch and body of every creature together: down for huge beasts, up for small ones.";
+            case pThroat: return "Throat resonance, independent of pitch: down is a bigger chest, up is a narrower snout.";
+            case pHunger: return "Aggression: snarl flutter, grit and a biting presence peak.";
+            case pBreath: return "A breathy rasp inside each call, plus real breathing between calls.";
+            case pWet: return "Small saliva crackles riding on the peaks of each voice.";
+            case pWings: return "Wingbeats: a whump of air, leathery flutter and an upstroke whoosh. Strongest in Brood.";
+            case pVariety: return "How different the creatures are in size from one another.";
+            case pWobble: return "Pitch vibrato on every creature, each at its own rate.";
+            case pReaction: return "How long the creatures take to answer you; each has its own delay.";
+            case pFormation: return "How the pack arranges itself around you: circling, stalking ahead, flanking, behind, flying overhead or scattered.";
+            case pDistance: return "How far the pack is. Far away is much quieter and duller.";
+            case pDepth: return "How spread out the pack is in distance, from a tight group to a long line.";
+            case pProwl: return "How restlessly the creatures move around.";
+            case pFollow: return "How much your loudness draws them in and speeds them up.";
+            case pWidth: return "How wide the pack spreads left and right.";
+            case pReverb: return "Amount of the lair reverb.";
+            case pDecay: return "Length of the lair reverb.";
+            case pAir: return "How much distance dulls the highs (air absorption).";
+            case pLevel: return "Level of the pack.";
+            case pDry: return "Your original sound mixed in.";
+            case pCeiling: return "Maximum output level (look-ahead limiter).";
+            case pGlide: return "How long Distance and Pack Depth take to reach a new value; the pack moves with them.";
+            case pFeet: return "Footsteps while creatures move: low voices get huge, slow steps, high voices a light patter.";
+            default: return "";
+        }
     }
 }

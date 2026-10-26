@@ -1,8 +1,8 @@
 # Matterize: stereo punch / crunch / sub designer (VST3)
 
 juce_add_plugin(Matterize
-    COMPANY_NAME "Personal"
-    PLUGIN_MANUFACTURER_CODE Pers
+    COMPANY_NAME "Audio Summoner"
+    PLUGIN_MANUFACTURER_CODE Asmn
     PLUGIN_CODE Mtrz
     FORMATS VST3
     PRODUCT_NAME "Matterize"

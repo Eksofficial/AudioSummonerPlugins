@@ -46,6 +46,7 @@ public:
     float getMeterLevel (int ch) const { return meters[(size_t) ch].load(); }
 
     juce::AudioProcessorValueTreeState apvts;
+    int uiW = 540, uiH = 244;   // the window size, remembered with the project
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();

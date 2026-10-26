@@ -19,7 +19,7 @@ namespace
 juce::AudioProcessorEditor* WeathercallerTraits::createEditor (sk::SkProcessorBase& p)
 {
     weatherPalette();
-    return new WeathercallerEditor (static_cast<WeathercallerProcessor&> (p));
+    return sk::ui::makeEditor<WeathercallerEditor> (static_cast<WeathercallerProcessor&> (p));
 }
 
 //==============================================================================
@@ -303,8 +303,8 @@ WeathercallerEditor::WeathercallerEditor (WeathercallerProcessor& p)
     knob (pThunder);
     knob (pStormDist, "Distance");
 
+    // (Wind, Rain, Thunder and Storm Distance live on the big knobs only)
     heading (0, "WIND");
-    row (0, pWind);
     row (0, pGust);
     row (0, pGustDir);
     row (0, pHowl);
@@ -314,11 +314,8 @@ WeathercallerEditor::WeathercallerEditor (WeathercallerProcessor& p)
 
     heading (1, "RAIN");
     choices (1, pRainType, 3);
-    row (1, pRain);
     row (1, pDrop);
     heading (1, "STORM");
-    row (1, pThunder);
-    row (1, pStormDist);
     row (1, pStormBearing);
     toggle (1, pTrueDelay, "Speed of Sound (true delay)");
     button (1, "CALL LIGHTNING", [this] { proc.sendCommand (cmdStrike); });

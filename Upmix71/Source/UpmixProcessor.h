@@ -4,6 +4,9 @@
 #include <array>
 #include <atomic>
 #include <vector>
+#include "SummonerKit/SkExtras.h"
+#include "SummonerKit/SkLicense.h"
+#include "SummonerKit/SkSpatial.h"
 
 struct UpmixBiquad
 {
@@ -46,7 +49,7 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
 
-    static constexpr int numPresets = 5;
+    static constexpr int numPresets = 15;
     static const char* presetNames[numPresets];
 
     int getNumPrograms() override { return numPresets; }
@@ -74,7 +77,28 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
+    // window size, Undo / Redo and user presets
+    sk::extra::EditorState editorState;
+    sk::extra::UserPresets userPresets { "Upmix71" };
+    sk::extra::ParamSet presetParams() { return { apvts, { "center", "side", "rear", "lfe", "width", "front", "ceiling", "master", "mono" } }; }
+    juce::String paramHelp (const juce::String& id) const;
+
+    // licensing (offline keys)
+    std::atomic<bool> licensed { false };
+    juce::String activateLicense (const juce::String& key)
+    {
+        const auto err = sk::lic::activate (key, sk::lic::upmix);
+        if (err.isEmpty()) licensed.store (true);
+        return err;
+    }
+    void recheckLicense() { licensed.store (sk::lic::isLicensed (sk::lic::upmix)); }
+    int outputChannels() const { return outChannels.load(); }
+
 private:
+    sk::lic::Nag nag;
+    std::atomic<int> outChannels { 8 };
+    std::atomic<float>* pPreview = nullptr;
+    std::array<sk::BinObj, numOut> binObj;   // headphone preview: the 7.1 speakers at your ears
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     void computeMuteTargets (float* targets) const;
     void setSolo (int ch, bool on);

@@ -11,6 +11,7 @@
 // bookmark tabs, diamond slider thumbs and a "Book II" seal by the title.
 // The original plugins never set it, so they look exactly as before.
 
+#include "SkLicenseUI.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <functional>
 #include <cstring>
@@ -384,6 +385,9 @@ namespace sk::ui
             setColour (juce::TextButton::textColourOffId, skc::text);
             setColour (juce::TextButton::textColourOnId, skc::bg);
             setColour (juce::ComboBox::outlineColourId, skc::brass);
+            setColour (juce::TooltipWindow::backgroundColourId, skc::menuBg);
+            setColour (juce::TooltipWindow::textColourId, skc::text);
+            setColour (juce::TooltipWindow::outlineColourId, skc::brass.withAlpha (0.6f));
         }
 
         juce::Font getPopupMenuFont() override { return skc::sans (13.0f); }
@@ -484,12 +488,14 @@ namespace sk::ui
 
     //==========================================================================
     // One labelled slider row: label, track, value (Warband's WtRow).
-    class Row : public juce::Component
+    class Row : public juce::Component, public juce::SettableTooltipClient
     {
     public:
         Row (SkProcessorBase& p, int paramIndex, const juce::String& labelText)
             : info (p.info (paramIndex)), label (labelText.isEmpty() ? juce::String (info.name) : labelText)
         {
+            setTooltip (p.paramHelp (paramIndex));
+            slider.setTooltip (getTooltip());
             slider.setSliderStyle (juce::Slider::LinearHorizontal);
             slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
             slider.onValueChange = [this] { repaint(); };
@@ -541,12 +547,14 @@ namespace sk::ui
     };
 
     //==========================================================================
-    class ToggleRow : public juce::Component
+    class ToggleRow : public juce::Component, public juce::SettableTooltipClient
     {
     public:
         ToggleRow (SkProcessorBase& p, int paramIndex, const juce::String& labelText)
             : label (labelText.isEmpty() ? juce::String (p.info (paramIndex).name) : labelText)
         {
+            setTooltip (p.paramHelp (paramIndex));
+            button.setTooltip (getTooltip());
             button.setClickingTogglesState (true);
             addAndMakeVisible (button);
             attachment = std::make_unique<juce::ButtonParameterAttachment> (*p.state->getParameter (p.info (paramIndex).id), button, nullptr);
@@ -587,12 +595,14 @@ namespace sk::ui
 
     //==========================================================================
     // Buttons for a choice parameter (Warband's Timing Shape grid, generalised).
-    class ChoiceGrid : public juce::Component, private juce::AudioProcessorValueTreeState::Listener, private juce::AsyncUpdater
+    class ChoiceGrid : public juce::Component, public juce::SettableTooltipClient,
+                       private juce::AudioProcessorValueTreeState::Listener, private juce::AsyncUpdater
     {
     public:
         ChoiceGrid (SkProcessorBase& p, int paramIndex, int columns)
             : proc (p), idx (paramIndex), cols (juce::jmax (1, columns))
         {
+            setTooltip (p.paramHelp (paramIndex));
             proc.state->addParameterListener (proc.info (idx).id, this);
         }
         ~ChoiceGrid() override { proc.state->removeParameterListener (proc.info (idx).id, this); }
@@ -873,12 +883,14 @@ namespace sk::ui
 
     //==========================================================================
     // A big headline knob with its name and value under it.
-    class Knob : public juce::Component
+    class Knob : public juce::Component, public juce::SettableTooltipClient
     {
     public:
         Knob (SkProcessorBase& p, int paramIndex, const juce::String& labelText)
             : info (p.info (paramIndex)), label (labelText.isEmpty() ? juce::String (info.name) : labelText)
         {
+            setTooltip (p.paramHelp (paramIndex));
+            slider.setTooltip (getTooltip());
             slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
             slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
             slider.setMouseDragSensitivity (220);
@@ -1169,7 +1181,47 @@ namespace sk::ui
     };
 
     // The shared editor frame (Warband's layout, with a sigil-knob strip).
-    class Editor : public juce::AudioProcessorEditor, private juce::Timer, private grimoire::Listener
+    // Small curved-arrow button (Undo / Redo).
+    class ArrowButton : public juce::Button
+    {
+    public:
+        ArrowButton (bool redoArrow) : juce::Button (redoArrow ? "Redo" : "Undo"), redo (redoArrow) {}
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto b = getLocalBounds().toFloat().reduced (0.5f);
+            if (grimoire::on())
+            {
+                if (over || down) { g.setColour (skc::brass.withAlpha (down ? 0.3f : 0.15f)); g.fillRoundedRectangle (b, 2.0f); }
+                g.setColour (skc::brass.withAlpha (isEnabled() ? 1.0f : 0.35f));
+                g.drawRoundedRectangle (b, 2.0f, 1.0f);
+            }
+            else
+            {
+                g.setColour (over ? skc::panel.brighter (0.1f) : skc::panel);
+                g.fillRoundedRectangle (b, 5.0f);
+                g.setColour (skc::border);
+                g.drawRoundedRectangle (b, 5.0f, 1.0f);
+            }
+            const auto c = b.getCentre();
+            const float d = redo ? -1.0f : 1.0f;   // mirror for Redo
+            auto P = [&] (float x, float y) { return juce::Point<float> (c.x + d * x, c.y + y); };
+            juce::Path arc;
+            arc.startNewSubPath (P (-4.0f, -3.5f));
+            arc.lineTo (P (1.5f, -3.5f));
+            arc.quadraticTo (P (7.0f, -3.5f), P (7.0f, 1.5f));
+            arc.quadraticTo (P (7.0f, 6.5f), P (1.5f, 6.5f));
+            arc.lineTo (P (-3.0f, 6.5f));
+            juce::Path head;
+            head.addTriangle (P (-8.5f, -3.5f), P (-3.5f, -8.0f), P (-3.5f, 1.0f));
+            g.setColour ((grimoire::on() ? skc::brass : skc::text).withAlpha (isEnabled() ? 1.0f : 0.3f));
+            g.strokePath (arc, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.fillPath (head);
+        }
+    private:
+        bool redo;
+    };
+
+    class Editor : public juce::Component, private juce::Timer, private grimoire::Listener
     {
     public:
         static constexpr int kW = 900, kH = 624, footY = 546;
@@ -1182,9 +1234,27 @@ namespace sk::ui
         static inline const juce::Rectangle<int> cxKnobs { 340, 432, 540, 104 };
 
         Editor (SkProcessorBase& p, EditorSpec s)
-            : juce::AudioProcessorEditor (&p), proc (p), spec (std::move (s)), presetBar (p)
+            : proc (p), spec (std::move (s)), presetBar (p)
         {
             skc::codex = spec.frame == 1;
+            licenseButton.onClick = [this]
+            {
+                sk::lic::showDialog (*this, juce::String (proc.getName()),
+                                     [this] (const juce::String& k) { return proc.activateLicense (k); },
+                                     [this] { licenseButton.setVisible (false); });
+            };
+            licenseButton.setTooltip ("This copy isn't activated: every 45 seconds the sound dips briefly. Click to enter your key.");
+            proc.recheckLicense();
+            addChildComponent (licenseButton);
+            licenseButton.setVisible (! proc.licensed.load());
+            undoButton.onClick = [this] { stepUndo (true); };
+            redoButton.onClick = [this] { stepUndo (false); };
+            undoButton.setTooltip ("Undo (Ctrl/Cmd + Z)");
+            redoButton.setTooltip ("Redo (Ctrl/Cmd + Shift + Z)");
+            addAndMakeVisible (undoButton);
+            addAndMakeVisible (redoButton);
+            setWantsKeyboardFocus (true);
+            addMouseListener (this, true);   // to know when you touched something (for Undo)
             skc::applyStyle();
             lnf.refresh();
             setLookAndFeel (&lnf);
@@ -1313,8 +1383,68 @@ namespace sk::ui
             }
         }
 
+        // ---- Undo / Redo: parameter snapshots, taken when a gesture in here ends ----
+        std::vector<float> snapshot() const
+        {
+            std::vector<float> v ((size_t) proc.numParams() + 3);
+            for (int i = 0; i < (int) v.size(); ++i) v[(size_t) i] = proc.getParam (i);
+            return v;
+        }
+
+        void trackUndo()
+        {
+            auto cur = snapshot();
+            auto& snap = proc.undoSnap;
+            if (snap.size() != cur.size()) snap = cur;
+            if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) return;   // mid-gesture
+            if (juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0) { touchTicks = 30; return; }
+            if (cur != snap)
+            {
+                if (touchTicks > 0)
+                {
+                    proc.undoStack.push_back (snap);
+                    if (proc.undoStack.size() > 100) proc.undoStack.erase (proc.undoStack.begin());
+                    proc.redoStack.clear();
+                }
+                snap = cur;   // (automation and host changes fold in silently)
+            }
+            if (touchTicks > 0) --touchTicks;
+            undoButton.setEnabled (! proc.undoStack.empty());
+            redoButton.setEnabled (! proc.redoStack.empty());
+        }
+
+        void stepUndo (bool back)
+        {
+            auto& from = back ? proc.undoStack : proc.redoStack;
+            auto& to = back ? proc.redoStack : proc.undoStack;
+            if (from.empty()) return;
+            const auto target = from.back();
+            from.pop_back();
+            to.push_back (snapshot());
+            for (int i = 0; i < (int) target.size(); ++i)
+                if (target[(size_t) i] != proc.getParam (i)) proc.setParamFromUi (i, target[(size_t) i]);
+            proc.undoSnap = snapshot();
+            touchTicks = 0;
+            undoButton.setEnabled (! proc.undoStack.empty());
+            redoButton.setEnabled (! proc.redoStack.empty());
+        }
+
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.eventComponent != &undoButton && e.eventComponent != &redoButton) touchTicks = 30;
+        }
+
+        bool keyPressed (const juce::KeyPress& k) override
+        {
+            const auto m = k.getModifiers();
+            if (m.isCommandDown() && (k.getKeyCode() == 'Z' || k.getKeyCode() == 'z')) { stepUndo (! m.isShiftDown()); return true; }
+            if (m.isCommandDown() && (k.getKeyCode() == 'Y' || k.getKeyCode() == 'y')) { stepUndo (false); return true; }
+            return false;
+        }
+
         void timerCallback() override
         {
+            trackUndo();
             presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
             const int mode = proc.getOutputMode();
             const bool surround = mode >= 2;
@@ -1340,8 +1470,11 @@ namespace sk::ui
 
         void resized() override
         {
-            presetBar.setBounds (kW - 20 - 300, 18, 300, 30);
-            bypassButton.setBounds (kW - 20 - 300 - 92, 18, 80, 30);
+            presetBar.setBounds (kW - 20 - 270, 18, 270, 30);
+            bypassButton.setBounds (kW - 20 - 270 - 92, 18, 80, 30);
+            redoButton.setBounds (bypassButton.getX() - 8 - 30, 18, 30, 30);
+            licenseButton.setBounds (20, kH - 33, 200, 22);
+            undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
             styleSwitch.setBounds (430, footY + 9, 140, 24);
 
             if (skc::codex)
@@ -1595,6 +1728,10 @@ namespace sk::ui
         grimoire::ScopedListener styleListener { *this };
         PresetBar presetBar;
         TextButton bypassButton { "BYPASS" };
+        ArrowButton undoButton { false }, redoButton { true };
+        TextButton licenseButton { "UNLICENSED - ENTER KEY" };
+        juce::TooltipWindow tooltips { this, 650 };
+        int touchTicks = 0;
         juce::Component* map = nullptr;
         static constexpr int maxTabs = 5;
         int numTabs = 1;
@@ -1606,4 +1743,46 @@ namespace sk::ui
         Row* lfeRow = nullptr;
         ToggleRow* headphonesRow = nullptr;
     };
+
+    //==========================================================================
+    // The plugin window: holds the editor at its design size and scales it to
+    // whatever size you drag the window to (fixed shape; 70 % .. 250 %). The
+    // size is remembered with the project.
+    class ScaledEditor : public juce::AudioProcessorEditor
+    {
+    public:
+        ScaledEditor (SkProcessorBase& p, std::unique_ptr<juce::Component> c, int designW, int designH)
+            : juce::AudioProcessorEditor (&p), proc (p), content (std::move (c)), dw (designW), dh (designH)
+        {
+            const float sc = juce::jlimit (0.7f, 2.5f, p.uiScale);   // (read before any resize below overwrites it)
+            content->setBounds (0, 0, dw, dh);
+            addAndMakeVisible (*content);
+            setResizable (true, true);
+            setResizeLimits ((int) (dw * 0.7f), (int) (dh * 0.7f), (int) (dw * 2.5f), (int) (dh * 2.5f));
+            if (auto* cons = getConstrainer()) cons->setFixedAspectRatio ((double) dw / (double) dh);
+            setSize (juce::roundToInt (dw * sc), juce::roundToInt (dh * sc));
+            ready = true;
+        }
+
+        void resized() override
+        {
+            const float sc = (float) getWidth() / (float) dw;
+            content->setTransform (juce::AffineTransform::scale (sc));
+            if (ready) proc.uiScale = sc;
+        }
+
+        juce::Component& inner() { return *content; }
+
+    private:
+        SkProcessorBase& proc;
+        std::unique_ptr<juce::Component> content;
+        int dw, dh;
+        bool ready = false;
+    };
+
+    template <class E, class P>
+    juce::AudioProcessorEditor* makeEditor (P& p)
+    {
+        return new ScaledEditor (p, std::make_unique<E> (p), Editor::kW, Editor::kH);
+    }
 }

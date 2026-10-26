@@ -61,6 +61,7 @@ WarbandAudioProcessor::WarbandAudioProcessor()
         raw[(size_t) i] = apvts.getRawParameterValue (wb::paramInfo (i).id);
 
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("bypass"));
+    licensed.store (sk::lic::isLicensed (sk::lic::warband));
 
     for (auto& e : inEnv)  e.store (0.0f);
     for (auto& e : outEnv) e.store (0.0f);
@@ -87,6 +88,7 @@ void WarbandAudioProcessor::prepareToPlay (double sampleRate, int)
 {
     dsp.prepare (sampleRate);
     dsp.regenerate (currentSeed);
+    nag.prepare (sampleRate);
 
     pristine = std::make_unique<wb::WarbandDsp>();
     pristine->prepare (sampleRate);
@@ -198,6 +200,7 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     for (int c = 0; c < juce::jmin (buffer.getNumChannels(), sk::MaxOut); ++c) ch[c] = buffer.getWritePointer (c);
     const int dn = latency + 1;
     const int inUse = juce::jmin (inCh, sk::MaxOut);
+    const bool isLicensedNow = licensed.load (std::memory_order_relaxed);
 
     for (int i = 0; i < n; ++i)
     {
@@ -213,6 +216,7 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
 
         // bypass crossfade against the input on the same channel, delayed to match
         const float w = wetSmooth.getNextValue();
+        const float ng = nag.next (isLicensedNow);
         float pkIn = 0.0f, pkOut = 0.0f;
         for (int c = 0; c < outCh; ++c)
         {
@@ -220,7 +224,7 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
             dryDelay[(size_t) (sk::MaxOut * dryPos + c)] = d;
             const float dd = dryDelay[(size_t) (sk::MaxOut * ((dryPos + 1) % dn) + c)];
             const int k = outInternal[c];
-            const float wet = k >= 0 ? (float) out[k] : 0.0f;
+            const float wet = k >= 0 ? (float) out[k] * ng : 0.0f;
             ch[c][i] = dd + (wet - dd) * w;
             pkIn = juce::jmax (pkIn, std::abs (d));
             pkOut = juce::jmax (pkOut, std::abs (ch[c][i]));
@@ -401,7 +405,7 @@ bool WarbandAudioProcessor::deleteUserPreset (int index)
 //==============================================================================
 juce::AudioProcessorEditor* WarbandAudioProcessor::createEditor()
 {
-    return new WarbandAudioProcessorEditor (*this);
+    return new WarbandScaledEditor (*this);
 }
 
 void WarbandAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
@@ -410,6 +414,7 @@ void WarbandAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     apvts.state.setProperty ("userPreset", currentUserName, nullptr);
     apvts.state.setProperty ("seed", (int) currentSeed, nullptr);
     auto state = apvts.copyState();
+    state.setProperty ("uiScale", uiScale, nullptr);
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
     copyXmlToBinary (*xml, destData);
 }
@@ -420,7 +425,11 @@ void WarbandAudioProcessor::setStateInformation (const void* data, int sizeInByt
 
     if (xml != nullptr && xml->hasTagName (apvts.state.getType()))
     {
-        apvts.replaceState (juce::ValueTree::fromXml (*xml));
+        auto tree = juce::ValueTree::fromXml (*xml);
+        uiScale = juce::jlimit (0.7f, 2.5f, (float) (double) tree.getProperty ("uiScale", 1.0));
+        tree.removeProperty ("uiScale", nullptr);
+        apvts.replaceState (tree);
+        undoStack.clear(); redoStack.clear(); undoSnap.clear();
         currentPreset.store ((int) apvts.state.getProperty ("preset", 0));
         currentUserName = apvts.state.getProperty ("userPreset", "").toString();
         if (currentUserName.isNotEmpty()) refreshUserPresets();

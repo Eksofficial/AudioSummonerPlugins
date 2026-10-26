@@ -181,6 +181,8 @@ juce::AudioProcessorEditor* QuickSolo71AudioProcessor::createEditor()
 void QuickSolo71AudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
+    state.setProperty ("uiW", uiW, nullptr);
+    state.setProperty ("uiH", uiH, nullptr);
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
     copyXmlToBinary (*xml, destData);
 }
@@ -190,7 +192,14 @@ void QuickSolo71AudioProcessor::setStateInformation (const void* data, int sizeI
     std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
 
     if (xml != nullptr && xml->hasTagName (apvts.state.getType()))
-        apvts.replaceState (juce::ValueTree::fromXml (*xml));
+    {
+        auto tree = juce::ValueTree::fromXml (*xml);
+        uiW = juce::jlimit (420, 1400, (int) tree.getProperty ("uiW", 540));
+        uiH = juce::jlimit (200, 700, (int) tree.getProperty ("uiH", 244));
+        tree.removeProperty ("uiW", nullptr);
+        tree.removeProperty ("uiH", nullptr);
+        apvts.replaceState (tree);
+    }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "SummonerKit/SkExtras.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include <array>
@@ -52,6 +53,45 @@ public:
     float getBandGain (int band) const { return bandGain[(size_t) band].load(); }   // 0 lo, 1 mid, 2 hi, 3 limiter
 
     juce::AudioProcessorValueTreeState apvts;
+
+    // window size, Undo / Redo and user presets
+    sk::extra::EditorState editorState;
+    sk::extra::UserPresets userPresets { "Matterize" };
+    sk::extra::ParamSet presetParams()
+    {
+        sk::extra::ParamSet ps { apvts, {} };
+        for (int i = 0; i < mz::kNumParams; ++i) ps.ids.add (mz::kParams[i].id);
+        return ps;
+    }
+    static juce::String paramHelp (const juce::String& id)
+    {
+        if (id == "matter") return "Overall amount of Matterize: how much weight, glue and impact it adds.";
+        if (id == "squash") return "3-band compression that glues and thickens the sound.";
+        if (id == "attack") return "How fast the squash grabs each hit.";
+        if (id == "release") return "How fast the squash lets go.";
+        if (id == "punch") return "Boosts the start of each hit.";
+        if (id == "tail") return "Shortens what rings on after each hit.";
+        if (id == "crunch") return "Bit and sample-rate crush on the mids and highs, smoothed so it stays round.";
+        if (id == "drive") return "Warm, tube-style saturation, harder on the lows and mids than the top.";
+        if (id == "body") return "A tuned sine boom under each hit, following its level.";
+        if (id == "bodyFreq") return "Pitch of the body boom.";
+        if (id == "bodySweep") return "How far the boom drops in pitch as the hit decays, in octaves.";
+        if (id == "sub") return "Octave-down weight from the low band.";
+        if (id == "push") return "Drives the final stage harder into the ceiling: louder and denser.";
+        if (id == "ceiling") return "Maximum output level (look-ahead limiter, no hard clipping).";
+        if (id == "mix") return "Blend of the dry and processed sound.";
+        if (id == "lowSq") return "How hard the squash works on the low band.";
+        if (id == "midSq") return "How hard the squash works on the mid band.";
+        if (id == "highSq") return "How hard the squash works on the high band.";
+        if (id == "lowLvl") return "Level of the low band.";
+        if (id == "midLvl") return "Level of the mid band.";
+        if (id == "highLvl") return "Level of the high band.";
+        if (id == "xover1") return "Where the low and mid bands split.";
+        if (id == "xover2") return "Where the mid and high bands split.";
+        if (id == "clip") return "Round soft clipping for extra loudness and edge.";
+        if (id == "tame") return "Softens harsh highs above this frequency (off at the top of the range).";
+        return {};
+    }
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();

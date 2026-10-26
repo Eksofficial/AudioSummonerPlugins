@@ -2,6 +2,7 @@
 
 #include "PluginProcessor.h"
 #include "Grimoire.h"
+#include "SummonerKit/SkExtras.h"
 
 class QuickSolo71AudioProcessorEditor : public juce::AudioProcessorEditor,
                                         private juce::Timer,
@@ -31,6 +32,8 @@ private:
     QuickSolo71AudioProcessor& proc;
     grimoire::StyleSwitch styleSwitch;
     grimoire::ScopedListener styleListener { *this };
+    sk::extra::StoreLink storeLink { [] { return grimoire::on() ? grimoire::col::ember : juce::Colour (0xff7fb2ff); } };
+    bool ready = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (QuickSolo71AudioProcessorEditor)
 };

@@ -14,9 +14,12 @@ QuickSolo71AudioProcessorEditor::QuickSolo71AudioProcessorEditor (QuickSolo71Aud
     addAndMakeVisible (styleSwitch);
     styleSwitch.setWantsKeyboardFocus (false);
 
-    setSize (540, 244);
+    addChildComponent (storeLink);
+    storeLink.setVisible (juce::String (sk::extra::storeUrl()).isNotEmpty());
     setResizable (true, true);
     setResizeLimits (420, 200, 1400, 700);
+    setSize (p.uiW, p.uiH);
+    ready = true;
     setWantsKeyboardFocus (true);
     startTimerHz (30);
 }
@@ -29,6 +32,8 @@ QuickSolo71AudioProcessorEditor::~QuickSolo71AudioProcessorEditor()
 void QuickSolo71AudioProcessorEditor::resized()
 {
     styleSwitch.setBounds (getWidth() - (int) margin - switchW, getHeight() - 53, switchW, 24);
+    storeLink.setBounds ((int) margin + 3, getHeight() - 21, 220, 16);
+    if (ready) { proc.uiW = getWidth(); proc.uiH = getHeight(); }
 }
 
 juce::Rectangle<float> QuickSolo71AudioProcessorEditor::buttonBounds (int ch) const

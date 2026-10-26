@@ -713,8 +713,25 @@ void WtMap::mouseDoubleClick (const juce::MouseEvent&)
 
 //==============================================================================
 WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor& p)
-    : AudioProcessorEditor (&p), proc (p), map (p), presetBar (p)
+    : proc (p), map (p), presetBar (p)
 {
+    licenseButton.onClick = [this]
+    {
+        sk::lic::showDialog (*this, "Warband", [this] (const juce::String& k) { return proc.activateLicense (k); },
+                             [this] { licenseButton.setVisible (false); });
+    };
+    licenseButton.setTooltip ("This copy isn't activated: every 45 seconds the sound dips briefly. Click to enter your key.");
+    proc.recheckLicense();
+    addChildComponent (licenseButton);
+    licenseButton.setVisible (! proc.licensed.load());
+    undoButton.onClick = [this] { stepUndo (true); };
+    redoButton.onClick = [this] { stepUndo (false); };
+    undoButton.setTooltip ("Undo (Ctrl/Cmd + Z)");
+    redoButton.setTooltip ("Redo (Ctrl/Cmd + Shift + Z)");
+    addAndMakeVisible (undoButton);
+    addAndMakeVisible (redoButton);
+    setWantsKeyboardFocus (true);
+    addMouseListener (this, true);   // to know when you touched something (for Undo)
     wt::applyStyle();
     lnf.refresh();
     setLookAndFeel (&lnf);
@@ -851,6 +868,7 @@ void WarbandAudioProcessorEditor::showTab (int index)
 
 void WarbandAudioProcessorEditor::timerCallback()
 {
+    trackUndo();
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     if (shapeGrid != nullptr) shapeGrid->repaint();
     // Show how Chant Timing and the other timing controls depend on each other
@@ -877,9 +895,12 @@ void WarbandAudioProcessorEditor::timerCallback()
 void WarbandAudioProcessorEditor::resized()
 {
     map.setBounds (mapRect);
-    presetBar.setBounds (kW - 20 - 300, 18, 300, 30);
+    presetBar.setBounds (kW - 20 - 270, 18, 270, 30);
     styleSwitch.setBounds (430, footY + 9, 140, 24);
-    bypassButton.setBounds (kW - 20 - 300 - 92, 18, 80, 30);
+    bypassButton.setBounds (kW - 20 - 270 - 92, 18, 80, 30);
+    redoButton.setBounds (bypassButton.getX() - 8 - 30, 18, 30, 30);
+    undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
+    licenseButton.setBounds (20, kH - 33, 200, 22);
 
     const int tabW = panelRect.getWidth() / 4;
     for (int i = 0; i < 4; ++i)
@@ -889,7 +910,95 @@ void WarbandAudioProcessorEditor::resized()
         page.setBounds (panelRect.getX(), panelRect.getY() + 36, panelRect.getWidth(), panelRect.getHeight() - 36);
 }
 
-juce::Rectangle<int> WarbandAudioProcessorEditor::badgeArea() const { return { 404, 20, 78, 24 }; }
+juce::Rectangle<int> WarbandAudioProcessorEditor::badgeArea() const { return { 358, 20, 78, 24 }; }
+
+//==============================================================================
+// Undo / Redo: parameter snapshots, taken when a gesture in the editor ends
+// (host automation folds in silently and is never undone).
+std::vector<float> WarbandAudioProcessorEditor::snapshot() const
+{
+    std::vector<float> v ((size_t) wb::kNumAllParams);
+    for (int i = 0; i < wb::kNumAllParams; ++i) v[(size_t) i] = proc.getParam (i);
+    return v;
+}
+
+void WarbandAudioProcessorEditor::trackUndo()
+{
+    auto cur = snapshot();
+    auto& snap = proc.undoSnap;
+    if (snap.size() != cur.size()) snap = cur;
+    if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) return;
+    if (juce::ModalComponentManager::getInstance()->getNumModalComponents() > 0) { touchTicks = 30; return; }
+    if (cur != snap)
+    {
+        if (touchTicks > 0)
+        {
+            proc.undoStack.push_back (snap);
+            if (proc.undoStack.size() > 100) proc.undoStack.erase (proc.undoStack.begin());
+            proc.redoStack.clear();
+        }
+        snap = cur;
+    }
+    if (touchTicks > 0) --touchTicks;
+    undoButton.setEnabled (! proc.undoStack.empty());
+    redoButton.setEnabled (! proc.redoStack.empty());
+}
+
+void WarbandAudioProcessorEditor::stepUndo (bool back)
+{
+    auto& from = back ? proc.undoStack : proc.redoStack;
+    auto& to = back ? proc.redoStack : proc.undoStack;
+    if (from.empty()) return;
+    const auto target = from.back();
+    from.pop_back();
+    to.push_back (snapshot());
+    for (int i = 0; i < (int) target.size(); ++i)
+        if (target[(size_t) i] != proc.getParam (i))
+            if (auto* p = proc.apvts.getParameter (wb::paramInfo (i).id))
+            {
+                p->beginChangeGesture();
+                p->setValueNotifyingHost (p->convertTo0to1 (target[(size_t) i]));
+                p->endChangeGesture();
+            }
+    proc.undoSnap = snapshot();
+    touchTicks = 0;
+    undoButton.setEnabled (! proc.undoStack.empty());
+    redoButton.setEnabled (! proc.redoStack.empty());
+}
+
+void WarbandAudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.eventComponent != &undoButton && e.eventComponent != &redoButton) touchTicks = 30;
+}
+
+bool WarbandAudioProcessorEditor::keyPressed (const juce::KeyPress& k)
+{
+    const auto m = k.getModifiers();
+    if (m.isCommandDown() && (k.getKeyCode() == 'Z' || k.getKeyCode() == 'z')) { stepUndo (! m.isShiftDown()); return true; }
+    if (m.isCommandDown() && (k.getKeyCode() == 'Y' || k.getKeyCode() == 'y')) { stepUndo (false); return true; }
+    return false;
+}
+
+//==============================================================================
+WarbandScaledEditor::WarbandScaledEditor (WarbandAudioProcessor& p)
+    : juce::AudioProcessorEditor (&p), proc (p), content (p)
+{
+    const float sc = juce::jlimit (0.7f, 2.5f, p.uiScale);
+    content.setBounds (0, 0, kW, kH);
+    addAndMakeVisible (content);
+    setResizable (true, true);
+    setResizeLimits ((int) (kW * 0.7f), (int) (kH * 0.7f), (int) (kW * 2.5f), (int) (kH * 2.5f));
+    if (auto* cons = getConstrainer()) cons->setFixedAspectRatio ((double) kW / (double) kH);
+    setSize (juce::roundToInt (kW * sc), juce::roundToInt (kH * sc));
+    ready = true;
+}
+
+void WarbandScaledEditor::resized()
+{
+    const float sc = (float) getWidth() / (float) kW;
+    content.setTransform (juce::AffineTransform::scale (sc));
+    if (ready) proc.uiScale = sc;
+}
 
 void WarbandAudioProcessorEditor::styleChanged()
 {

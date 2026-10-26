@@ -2,16 +2,38 @@
 
 #include "UpmixProcessor.h"
 #include "FabUI.h"
+#include "SummonerKit/SkLicenseUI.h"
 #include <memory>
 #include <vector>
 
-class Upmix71AudioProcessorEditor : public juce::AudioProcessorEditor,
+// A plain text button in the Upmix style (licence).
+class FabTextButton : public juce::Button
+{
+public:
+    explicit FabTextButton (const juce::String& t) : juce::Button (t) {}
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        const auto b = getLocalBounds().toFloat().reduced (0.5f);
+        const auto acc = grimoire::on() ? grimoire::col::ember : fab::blue;
+        g.setColour (down ? acc.withAlpha (0.3f) : (over ? acc.withAlpha (0.12f) : juce::Colours::transparentBlack));
+        g.fillRoundedRectangle (b, 4.0f);
+        g.setColour (acc);
+        g.drawRoundedRectangle (b, 4.0f, 1.0f);
+        g.setFont (fab::sans (10.5f, true));
+        g.drawText (getButtonText(), b, juce::Justification::centred, false);
+    }
+};
+
+class Upmix71AudioProcessorEditor : public juce::Component,
                                     private juce::Timer,
                                     private grimoire::Listener
 {
 public:
+    static constexpr int designW = 860, designH = 536;
+
     explicit Upmix71AudioProcessorEditor (Upmix71AudioProcessor&);
     ~Upmix71AudioProcessorEditor() override;
+    bool keyPressed (const juce::KeyPress& k) override { return undo.key (k); }
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -29,7 +51,13 @@ private:
     Upmix71AudioProcessor& proc;
 
     FabKnob kCenter, kFront, kSide, kRear, kWidth, kLfe, kCeiling, kMaster;
-    FabSwitch sMono;
+    FabSwitch sMono, sPreview;
+    FabTextButton licenseButton { "UNLICENSED - ENTER KEY" };
+    sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
+    sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
+    sk::extra::StoreLink storeLink { [] { return grimoire::on() ? grimoire::col::ember : fab::blue; } };
+    sk::extra::UndoTracker undo;
+    juce::TooltipWindow tooltips { this, 650 };
     grimoire::StyleSwitch styleSwitch;
     FabPresetBar presetBar;
     grimoire::ScopedListener styleListener { *this };

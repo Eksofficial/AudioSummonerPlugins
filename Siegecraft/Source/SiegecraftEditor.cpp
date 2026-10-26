@@ -21,7 +21,7 @@ namespace
 juce::AudioProcessorEditor* SiegecraftTraits::createEditor (sk::SkProcessorBase& p)
 {
     siegePalette();
-    return new SiegecraftEditor (static_cast<SiegecraftProcessor&> (p));
+    return sk::ui::makeEditor<SiegecraftEditor> (static_cast<SiegecraftProcessor&> (p));
 }
 
 //==============================================================================

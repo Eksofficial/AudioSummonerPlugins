@@ -359,8 +359,18 @@ MzKnob* MatterizeAudioProcessorEditor::addKnob (int paramIndex, const juce::Stri
 }
 
 MatterizeAudioProcessorEditor::MatterizeAudioProcessorEditor (MatterizeAudioProcessor& p)
-    : AudioProcessorEditor (&p), proc (p), display (p)
+    : proc (p), display (p), undo (*this, p.editorState, p.presetParams())
 {
+    undoButton.onClick = [this] { undo.step (true); };
+    redoButton.onClick = [this] { undo.step (false); };
+    undoButton.setTooltip ("Undo (Ctrl/Cmd + Z)");
+    redoButton.setTooltip ("Redo (Ctrl/Cmd + Shift + Z)");
+    undo.ignore (&undoButton); undo.ignore (&redoButton);
+    addAndMakeVisible (undoButton);
+    addAndMakeVisible (redoButton);
+    addChildComponent (storeLink);
+    storeLink.setVisible (juce::String (sk::extra::storeUrl()).isNotEmpty());
+    setWantsKeyboardFocus (true);
     mzui::applyStyle();
     lnf.refresh();
     setLookAndFeel (&lnf);
@@ -414,6 +424,17 @@ MatterizeAudioProcessorEditor::MatterizeAudioProcessorEditor (MatterizeAudioProc
         presetBar.setState (i, false);
     };
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
+    presetBar.addExtraItems = [this] (juce::PopupMenu& m) { sk::extra::addUserPresetItems (m, proc.userPresets, proc.editorState.userPreset, 1000); };
+    presetBar.onExtra = [this] (int r)
+    {
+        sk::extra::handleMenu (r, 1000, *this, proc.userPresets, proc.presetParams(), proc.editorState.userPreset,
+                               [this] { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); });
+    };
+    presetBar.overrideName = proc.editorState.userPreset;
+    presetBar.setTooltip ("Click for the list (and your own presets); the arrows step through.");
+    for (int i = 0; i < mz::kNumParams; ++i)
+        if (auto* k = knobFor[(size_t) i]) k->setTooltip (MatterizeAudioProcessor::paramHelp (mz::kParams[i].id));
+    ceilingSlider.setTooltip (MatterizeAudioProcessor::paramHelp ("ceiling"));
 
     setSize (kW, kH);   // last: resized() needs every knob to exist
     startTimerHz (10);
@@ -428,6 +449,10 @@ MatterizeAudioProcessorEditor::~MatterizeAudioProcessorEditor()
 void MatterizeAudioProcessorEditor::timerCallback()
 {
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
+    if (presetBar.overrideName != proc.editorState.userPreset) { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); }
+    undo.tick();
+    undoButton.setEnabled (undo.canUndo());
+    redoButton.setEnabled (undo.canRedo());
 
     // Show which knobs currently have no effect, and why
     auto value = [this] (int i) { return proc.apvts.getRawParameterValue (mz::kParams[i].id)->load(); };
@@ -459,7 +484,10 @@ void MatterizeAudioProcessorEditor::resized()
 
     // Right panel header
     bypassButton.setBounds (contentX, 24, 130, 32);
-    presetBar.setBounds (contentX + contentW - 330, 24, 330, 32);
+    presetBar.setBounds (contentX + contentW - 262, 24, 262, 32);
+    redoButton.setBounds (contentX + contentW - 262 - 6 - 30, 26, 30, 28);
+    undoButton.setBounds (contentX + contentW - 262 - 6 - 30 - 4 - 30, 26, 30, 28);
+    storeLink.setBounds (kW - 16 - 240, kH - 26, 240, 18);
     styleSwitch.setBounds (contentX + 136, 28, 140, 24);
 
     display.setBounds (contentX, 66, contentW, 196);

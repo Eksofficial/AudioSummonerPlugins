@@ -1,0 +1,3 @@
+# never commit license secrets or generated key lists
+*PRIVATE*
+keys_*.txt

@@ -91,6 +91,9 @@ public:
     void refresh()
     {
         setColour (juce::PopupMenu::backgroundColourId, wt::menuBg);
+        setColour (juce::TooltipWindow::backgroundColourId, wt::menuBg);
+        setColour (juce::TooltipWindow::textColourId, wt::text);
+        setColour (juce::TooltipWindow::outlineColourId, wt::brass.withAlpha (0.6f));
         setColour (juce::PopupMenu::textColourId, wt::text);
         setColour (juce::PopupMenu::highlightedBackgroundColourId, wt::menuHi);
         setColour (juce::PopupMenu::highlightedTextColourId, juce::Colours::white);
@@ -136,12 +139,14 @@ public:
 
 //==============================================================================
 // One labelled slider row: label, brass track, value.
-class WtRow : public juce::Component
+class WtRow : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     WtRow (juce::AudioProcessorValueTreeState& state, int paramIndex, const juce::String& labelText)
         : idx (paramIndex), label (labelText)
     {
+        setTooltip (wb::help (paramIndex));
+        slider.setTooltip (getTooltip());
         slider.setSliderStyle (juce::Slider::LinearHorizontal);
         slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         slider.onValueChange = [this] { repaint(); };
@@ -202,12 +207,13 @@ private:
 
 //==============================================================================
 // Label plus a small pill switch (Chant Timing).
-class WtToggleRow : public juce::Component
+class WtToggleRow : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     WtToggleRow (juce::AudioProcessorValueTreeState& state, const char* paramId, const juce::String& labelText)
         : label (labelText)
     {
+        if (const int pi = wb::indexOf (paramId); pi >= 0) { setTooltip (wb::help (pi)); button.setTooltip (getTooltip()); }
         button.setClickingTogglesState (true);
         addAndMakeVisible (button);
         attachment = std::make_unique<juce::ButtonParameterAttachment> (*state.getParameter (paramId), button, nullptr);
@@ -248,10 +254,10 @@ private:
 
 //==============================================================================
 // Six buttons for Timing Shape.
-class WtShapeGrid : public juce::Component
+class WtShapeGrid : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    explicit WtShapeGrid (juce::AudioProcessorValueTreeState& s) : state (s) {}
+    explicit WtShapeGrid (juce::AudioProcessorValueTreeState& s) : state (s) { setTooltip (wb::help (wb::pShape)); }
 
     int current() const
     {
@@ -466,6 +472,37 @@ private:
 
 //==============================================================================
 // Small flat text button (tabs, Reroll, Bypass).
+// Small curved-arrow button (Undo / Redo).
+class WtArrowButton : public juce::Button
+{
+public:
+    explicit WtArrowButton (bool redoArrow) : juce::Button (redoArrow ? "Redo" : "Undo"), redo (redoArrow) {}
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        const auto b = getLocalBounds().toFloat().reduced (0.5f);
+        g.setColour (down ? wt::brass.withAlpha (0.3f) : (over ? wt::panel.brighter (0.1f) : wt::panel));
+        g.fillRoundedRectangle (b, 6.0f);
+        g.setColour (over ? wt::brass : wt::line);
+        g.drawRoundedRectangle (b, 6.0f, 1.0f);
+        const auto c = b.getCentre();
+        const float d = redo ? -1.0f : 1.0f;
+        auto P = [&] (float x, float y) { return juce::Point<float> (c.x + d * x, c.y + y); };
+        juce::Path arc;
+        arc.startNewSubPath (P (-4.0f, -3.5f));
+        arc.lineTo (P (1.5f, -3.5f));
+        arc.quadraticTo (P (7.0f, -3.5f), P (7.0f, 1.5f));
+        arc.quadraticTo (P (7.0f, 6.5f), P (1.5f, 6.5f));
+        arc.lineTo (P (-3.0f, 6.5f));
+        juce::Path head;
+        head.addTriangle (P (-8.5f, -3.5f), P (-3.5f, -8.0f), P (-3.5f, 1.0f));
+        g.setColour (wt::brass.withAlpha (isEnabled() ? 1.0f : 0.3f));
+        g.strokePath (arc, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.fillPath (head);
+    }
+private:
+    bool redo;
+};
+
 class WtTextButton : public juce::Button
 {
 public:

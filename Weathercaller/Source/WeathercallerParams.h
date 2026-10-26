@@ -61,7 +61,44 @@ namespace wth
             { "Sculpted Squall",    { { pSource, 100 }, { pWind, 70 }, { pGust, 70 }, { pHowl, 20 }, { pRain, 60 }, { pThunder, 40 }, { pStormDist, 3 } } },
             { "Misty Drizzle",      { { pRainType, 4 }, { pWind, 20 }, { pGust, 25 }, { pHowl, 0 }, { pRain, 55 }, { pDrop, 20 }, { pThunder, 0 } } },
             { "Puddles in the Yard", { { pRainType, 3 }, { pWind, 10 }, { pGust, 15 }, { pHowl, 0 }, { pRain, 45 }, { pDrop, 55 }, { pThunder, 10 }, { pStormDist, 8 } } },
+            { "Summer Shower", { { pRainType, 1 }, { pWind, 20 }, { pGust, 30 }, { pHowl, 0 }, { pRain, 55 }, { pDrop, 60 }, { pThunder, 15 }, { pStormDist, 7 } } },
+            { "Monsoon", { { pRainType, 2 }, { pWind, 55 }, { pGust, 50 }, { pHowl, 15 }, { pRain, 100 }, { pDrop, 85 }, { pThunder, 50 }, { pStormDist, 2.5f }, { pWidth, 100 } } },
+            { "Blizzard Wind", { { pWind, 95 }, { pGust, 85 }, { pHowl, 75 }, { pRain, 0 }, { pThunder, 0 }, { pGustDir, 150 }, { pWidth, 100 } } },
+            { "Distant Rumbles", { { pWind, 15 }, { pGust, 25 }, { pHowl, 0 }, { pRain, 10 }, { pRainType, 4 }, { pThunder, 45 }, { pStormDist, 15 }, { pStormBearing, -110 }, { pLevel, 10 } } },
+            { "Rain on the Lake", { { pRainType, 3 }, { pWind, 12 }, { pGust, 20 }, { pHowl, 0 }, { pRain, 60 }, { pDrop, 45 }, { pThunder, 10 }, { pStormDist, 9 } } },
+            { "Inn Window, Stormy Night", { { pShelter, 5 }, { pRainType, 0 }, { pWind, 65 }, { pGust, 70 }, { pHowl, 50 }, { pRain, 75 }, { pThunder, 55 }, { pStormDist, 3 }, { pSpace, 55 }, { pLevel, 6 } } },
+            { "Forest Drizzle", { { pShelter, 1 }, { pRainType, 4 }, { pWind, 25 }, { pGust, 30 }, { pHowl, 0 }, { pRain, 45 }, { pDrop, 25 }, { pThunder, 0 }, { pLevel, 8 } } },
+            { "Hurricane", { { pRainType, 2 }, { pWind, 100 }, { pGust, 100 }, { pHowl, 60 }, { pRain, 90 }, { pDrop, 80 }, { pThunder, 60 }, { pStormDist, 1.5f }, { pWidth, 100 }, { pLevel, -2 } } },
+            { "Calm After the Storm", { { pRainType, 4 }, { pWind, 10 }, { pGust, 15 }, { pHowl, 0 }, { pRain, 20 }, { pDrop, 20 }, { pThunder, 25 }, { pStormDist, 12 }, { pStormBearing, 140 }, { pLevel, 10 } } },
+            { "Mountain Pass Gale", { { pWind, 85 }, { pGust, 75 }, { pHowl, 90 }, { pRain, 20 }, { pRainType, 1 }, { pDrop, 30 }, { pThunder, 10 }, { pStormDist, 10 }, { pGustDir, -100 } } },
         };
         return p;
+    }
+
+    // One line of help per parameter (hover tooltips).
+    inline const char* help (int p)
+    {
+        switch (p)
+        {
+            case pSource: return "Synthesised weather, or weather sculpted from your input (it becomes the wind, the drops and the thunder).";
+            case pWind: return "Strength of the wind.";
+            case pGust: return "How gusty the wind is.";
+            case pGustDir: return "The direction gusts arrive from and sweep past.";
+            case pHowl: return "Whistling and howling through gaps.";
+            case pWidth: return "How wide the wind and rain spread.";
+            case pRain: return "How hard it rains.";
+            case pDrop: return "Size of the raindrops.";
+            case pThunder: return "How often thunder strikes, and how hard.";
+            case pStormDist: return "How far away the storm is. Near strikes crack; far ones only roll.";
+            case pStormBearing: return "Where the storm is around you.";
+            case pTrueDelay: return "Thunder arrives after its real delay (3 seconds per kilometre).";
+            case pShelter: return "Where you are: open field, forest, tent, cave mouth, deep cave or stone hall.";
+            case pSpace: return "Amount of the shelter's own reverb.";
+            case pDry: return "Your original sound mixed in.";
+            case pLevel: return "Level of the weather.";
+            case pCeiling: return "Maximum output level (look-ahead limiter).";
+            case pRainType: return "The rain itself: classic plips, soft patter, heavy downpour, puddles or fine drizzle.";
+            default: return "";
+        }
     }
 }

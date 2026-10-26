@@ -33,11 +33,15 @@
 #include <vector>
 #include "SkParams.h"
 #include "SkSpatial.h"
+#include "SkLicense.h"
 
 namespace sk
 {
     //==========================================================================
     // What the shared editor needs from any Summoner Kit processor.
+    template <class T, class = void> struct hasHelp : std::false_type {};
+    template <class T> struct hasHelp<T, std::void_t<decltype (T::help (0))>> : std::true_type {};
+
     class SkProcessorBase : public juce::AudioProcessor
     {
     public:
@@ -46,6 +50,21 @@ namespace sk
         using juce::AudioProcessor::AudioProcessor;
 
         juce::AudioProcessorValueTreeState* state = nullptr;
+        float uiScale = 1.0f;                     // the editor's size, remembered with the project
+
+        // Licensing (offline keys): unlicensed copies work, with a short dip in
+        // the output every 45 seconds.
+        std::atomic<bool> licensed { false };
+        virtual juce::String activateLicense (const juce::String& key) = 0;   // "" = activated
+        virtual void recheckLicense() = 0;
+
+        // Undo / Redo of what you do in the editor (not host automation): snapshots
+        // of every parameter, taken when a mouse gesture in the editor ends.
+        std::vector<std::vector<float>> undoStack, redoStack;
+        std::vector<float> undoSnap;
+
+        // One line of help for the hover tooltip of each parameter.
+        virtual juce::String paramHelp (int index) const { juce::ignoreUnused (index); return {}; }
 
         virtual const ParamInfo& info (int index) const = 0;
         virtual int numParams() const = 0;
@@ -103,6 +122,17 @@ namespace sk
     template <class D>
     struct HasTransport<D, std::void_t<decltype (std::declval<D&>().setTransport (120.0, 0.0, false))>> : std::true_type {};
 
+    // Is the plugin a licensed product? (optional Traits::product; without one
+    // the plugin is free: no key, no dips, no "enter key" button)
+    template <class X, class = void> struct HasProduct : std::false_type {};
+    template <class X> struct HasProduct<X, std::void_t<decltype (X::product)>> : std::true_type {};
+
+    template <class X> bool licensedFor()
+    {
+        if constexpr (HasProduct<X>::value) return sk::lic::isLicensed (X::product);
+        else return true;
+    }
+
     //==========================================================================
     template <class T>
     class SkProcessor : public SkProcessorBase
@@ -118,6 +148,7 @@ namespace sk
                                    .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
               apvts (*this, nullptr, juce::Identifier (juce::String (T::name()).removeCharacters (" ")), createLayout())
         {
+            licensed.store (licensedFor<T>());
             state = &apvts;
             for (int i = 0; i < N + 3; ++i)
                 raw[(size_t) i] = apvts.getRawParameterValue (info (i).id);
@@ -131,6 +162,7 @@ namespace sk
         //======================================================================
         void prepareToPlay (double sampleRate, int) override
         {
+            nag.prepare (sampleRate);
             std::vector<float> keepAudio, keepMeta;
             if constexpr (T::hasMemory)
             {
@@ -273,6 +305,7 @@ namespace sk
             for (int c = 0; c < juce::jmin (buffer.getNumChannels(), sk::MaxOut); ++c) ch[c] = buffer.getWritePointer (c);
             const int dn = latency + 1;
             const int inUse = juce::jmin (inCh, sk::MaxOut);
+            const bool isLicensedNow = licensed.load (std::memory_order_relaxed);
 
             for (int i = 0; i < n; ++i)
             {
@@ -288,6 +321,7 @@ namespace sk
                 dsp.process (inL, inR, out);
 
                 const float w = wetSmooth.getNextValue();
+                const float ng = nag.next (isLicensedNow);
                 float pkIn = 0.0f, pkOut = 0.0f;
                 for (int c = 0; c < outCh; ++c)
                 {
@@ -297,7 +331,7 @@ namespace sk
                     dryDelay[(size_t) (sk::MaxOut * dryPos + c)] = d;
                     const float dd = dryDelay[(size_t) (sk::MaxOut * ((dryPos + 1) % dn) + c)];
                     const int k = outInternal[c];
-                    const float wet = k >= 0 ? (float) out[k] : 0.0f;
+                    const float wet = k >= 0 ? (float) out[k] * ng : 0.0f;
                     ch[c][i] = dd + (wet - dd) * w;
                     pkIn = juce::jmax (pkIn, std::abs (d));
                     pkOut = juce::jmax (pkOut, std::abs (ch[c][i]));
@@ -358,6 +392,24 @@ namespace sk
                                                  sk::cont ("lfe", "LFE Send", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
                                                  sk::toggle ("lock", "Lock Randomness", false) };
             return index < N ? T::params()[index] : extras[juce::jlimit (0, 2, index - N)];
+        }
+        juce::String activateLicense (const juce::String& key) override
+        {
+            juce::String err;
+            if constexpr (HasProduct<T>::value) err = sk::lic::activate (key, T::product);
+            else juce::ignoreUnused (key);
+            if (err.isEmpty()) licensed.store (true);
+            return err;
+        }
+        void recheckLicense() override { licensed.store (licensedFor<T>()); }
+
+        juce::String paramHelp (int index) const override
+        {
+            if (index == N)     return "Render for headphones: sources are placed around your head (binaural). Stereo outputs only.";
+            if (index == N + 1) return "How much of the low end goes to the LFE (sub) channel in 5.1 and 7.1.";
+            if (index == N + 2) return "Lock the randomness: every playback from the same point renders exactly the same.";
+            if constexpr (hasHelp<T>::value) return juce::String (T::help (index));
+            return {};
         }
         int headphonesParam() const override { return N; }
         int lfeParam() const override { return N + 1; }
@@ -556,6 +608,7 @@ namespace sk
             apvts.state.setProperty ("userPreset", currentUserName, nullptr);
             apvts.state.setProperty ("seed", (int) seed, nullptr);
             auto st = apvts.copyState();
+            st.setProperty ("uiScale", uiScale, nullptr);
 
             if constexpr (T::hasMemory)
             {
@@ -585,7 +638,10 @@ namespace sk
             auto tree = juce::ValueTree::fromXml (*xml);
             const juce::var mem = tree.getProperty ("memory");
             tree.removeProperty ("memory", nullptr);
+            uiScale = juce::jlimit (0.7f, 2.5f, (float) (double) tree.getProperty ("uiScale", 1.0));
+            tree.removeProperty ("uiScale", nullptr);
             apvts.replaceState (tree);
+            undoStack.clear(); redoStack.clear(); undoSnap.clear();
             currentPreset.store ((int) apvts.state.getProperty ("preset", 0));
             currentUserName = apvts.state.getProperty ("userPreset", "").toString();
             if (currentUserName.isNotEmpty()) refreshUserPresets();
@@ -605,6 +661,7 @@ namespace sk
         juce::AudioProcessorValueTreeState apvts;
 
     private:
+        sk::lic::Nag nag;
         static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         {
             juce::AudioProcessorValueTreeState::ParameterLayout layout;

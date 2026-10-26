@@ -334,10 +334,13 @@ public:
 
 //==============================================================================
 // Outlined preset selector: name and drop-down on the left, prev / next on the right.
-class MzPresetBar : public juce::Component
+class MzPresetBar : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     std::function<void (int)> onSelect;
+    std::function<void (juce::PopupMenu&)> addExtraItems;   // user presets etc.
+    std::function<void (int)> onExtra;                       // results >= 1000
+    juce::String overrideName;                               // shown instead (a user preset)
 
     void setState (int newIndex, bool isEdited)
     {
@@ -363,8 +366,9 @@ public:
         g.drawLine (b.getRight() - arrowsW, b.getY(), b.getRight() - arrowsW, b.getBottom(), 1.2f);
         g.drawLine (b.getRight() - arrowsW * 0.5f, b.getY() + 7.0f, b.getRight() - arrowsW * 0.5f, b.getBottom() - 7.0f, 1.0f);
 
-        juce::String name = juce::isPositiveAndBelow (index, mz::kNumPresets) ? juce::String (mz::kPresets[index].name) : "Custom";
-        if (edited)
+        juce::String name = overrideName.isNotEmpty() ? overrideName
+                          : (juce::isPositiveAndBelow (index, mz::kNumPresets) ? juce::String (mz::kPresets[index].name) : "Custom");
+        if (edited && overrideName.isEmpty())
             name << " *";
 
         g.setColour (mzui::text);
@@ -401,14 +405,17 @@ public:
         }
 
         juce::PopupMenu menu;
+        menu.addSectionHeader ("FACTORY PRESETS");
         for (int i = 0; i < mz::kNumPresets; ++i)
-            menu.addItem (i + 1, mz::kPresets[i].name, true, i == index);
+            menu.addItem (i + 1, mz::kPresets[i].name, true, i == index && overrideName.isEmpty());
+        if (addExtraItems) addExtraItems (menu);
 
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()),
                             [safe = juce::Component::SafePointer<MzPresetBar> (this)] (int result)
                             {
-                                if (safe != nullptr && result > 0 && safe->onSelect)
-                                    safe->onSelect (result - 1);
+                                if (safe == nullptr || result <= 0) return;
+                                if (result >= 1000) { if (safe->onExtra) safe->onExtra (result); return; }
+                                if (safe->onSelect) safe->onSelect (result - 1);
                             });
     }
 

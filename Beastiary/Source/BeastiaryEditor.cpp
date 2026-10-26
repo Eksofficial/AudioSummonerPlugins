@@ -21,7 +21,7 @@ namespace
 juce::AudioProcessorEditor* BeastiaryTraits::createEditor (sk::SkProcessorBase& p)
 {
     beastiaryPalette();
-    return new BeastiaryEditor (static_cast<BeastiaryProcessor&> (p));
+    return sk::ui::makeEditor<BeastiaryEditor> (static_cast<BeastiaryProcessor&> (p));
 }
 
 //==============================================================================

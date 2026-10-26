@@ -6,6 +6,7 @@
 #include <vector>
 #include "WarbandProcessor.h"
 #include "WarbandUI.h"
+#include "SummonerKit/SkLicenseUI.h"
 
 //==============================================================================
 // The animated war table: the army seen from above, reacting to the settings
@@ -90,7 +91,7 @@ private:
 };
 
 //==============================================================================
-class WarbandAudioProcessorEditor : public juce::AudioProcessorEditor, private juce::Timer, private grimoire::Listener
+class WarbandAudioProcessorEditor : public juce::Component, private juce::Timer, private grimoire::Listener
 {
 public:
     explicit WarbandAudioProcessorEditor (WarbandAudioProcessor&);
@@ -98,8 +99,13 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    bool keyPressed (const juce::KeyPress& k) override;
 
 private:
+    std::vector<float> snapshot() const;
+    void trackUndo();
+    void stepUndo (bool back);
     void timerCallback() override;
     void showTab (int index);
     void styleChanged() override;
@@ -114,6 +120,10 @@ private:
     WtPresetBar presetBar;
     WtTextButton bypassButton { "BYPASS" };
     WtTextButton rerollButton { "REROLL VOICES" };
+    WtArrowButton undoButton { false }, redoButton { true };
+    WtTextButton licenseButton { "UNLICENSED - ENTER KEY" };
+    juce::TooltipWindow tooltips { this, 650 };
+    int touchTicks = 0;
 
     std::array<std::unique_ptr<WtTextButton>, 4> tabs;
     std::array<WtPage, 4> pages;
@@ -131,4 +141,19 @@ private:
     int currentTab = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WarbandAudioProcessorEditor)
+};
+
+//==============================================================================
+// The plugin window: holds the editor at its design size and scales it to
+// whatever size you drag the window to (fixed shape, 70 % .. 250 %).
+class WarbandScaledEditor : public juce::AudioProcessorEditor
+{
+public:
+    explicit WarbandScaledEditor (WarbandAudioProcessor& p);
+    void resized() override;
+
+private:
+    WarbandAudioProcessor& proc;
+    WarbandAudioProcessorEditor content;
+    bool ready = false;
 };

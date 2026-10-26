@@ -71,7 +71,47 @@ namespace inc
                                      { pTail, 12.0f }, { pCharacter, 60 }, { pWidth, 100 }, { pDry, 60 } } },
             { "Subtle Enchantment", { { pPower, 20 }, { pDeep, 20 }, { pHigh, 10 }, { pGhost, 20 }, { pResonance, 10 }, { pShimmer, 20 }, { pTail, 3.0f },
                                      { pDry, 100 }, { pWet, 50 } } },
+            { "Necromancer", { { pPower, 65 }, { pAbyss, 40 }, { pDeep, 50 }, { pHigh, 0 }, { pGhost, 60 }, { pGhostOffset, 40 }, { pResonance, 30 }, { pShimmer, 15 }, { pInterval, 3 }, { pCharacter, -80 }, { pDry, 65 }, { pSync, 60 }, { pClose, 60 } } },
+            { "Elven Oracle", { { pPower, 35 }, { pDeep, 10 }, { pFifth, 40 }, { pHigh, 45 }, { pGhost, 35 }, { pResonance, 20 }, { pShimmer, 70 }, { pInterval, 1 }, { pTail, 8 }, { pCharacter, 70 }, { pWidth, 95 }, { pSync, 75 }, { pClose, 20 } } },
+            { "Shadow Whisper", { { pPower, 20 }, { pDeep, 15 }, { pHigh, 0 }, { pGhost, 100 }, { pGhostOffset, 25 }, { pResonance, 0 }, { pShimmer, 20 }, { pTail, 4 }, { pCharacter, -20 }, { pDry, 70 }, { pWet, 90 }, { pSync, 40 }, { pClose, 100 } } },
+            { "Golem Voice", { { pPower, 70 }, { pAbyss, 55 }, { pDeep, 70 }, { pHigh, 0 }, { pGhost, 10 }, { pResonance, 60 }, { pResRing, 80 }, { pShimmer, 5 }, { pInterval, 3 }, { pCharacter, -60 }, { pDry, 40 }, { pSync, 95 }, { pClose, 10 } } },
+            { "Fallen Angel", { { pPower, 55 }, { pAbyss, 25 }, { pDeep, 35 }, { pFifth, 20 }, { pHigh, 45 }, { pGhost, 45 }, { pResonance, 25 }, { pShimmer, 60 }, { pInterval, 3 }, { pTail, 9 }, { pCharacter, 0 }, { pWidth, 100 }, { pSync, 55 }, { pClose, 40 } } },
+            { "Witch Coven", { { pPower, 45 }, { pDeep, 30 }, { pFifth, 35 }, { pHigh, 50 }, { pGhost, 75 }, { pGhostOffset, 35 }, { pResonance, 20 }, { pShimmer, 30 }, { pCharacter, -30 }, { pWidth, 100 }, { pSync, 20 }, { pClose, 70 } } },
+            { "Dragon Speech", { { pPower, 90 }, { pChargeTime, 1.5f }, { pAbyss, 70 }, { pDeep, 60 }, { pHigh, 0 }, { pGhost, 15 }, { pResonance, 45 }, { pResRing, 70 }, { pShimmer, 10 }, { pInterval, 3 }, { pCharacter, -100 }, { pDry, 55 }, { pSync, 85 }, { pClose, 15 } } },
+            { "Temple Monks", { { pPower, 40 }, { pAbyss, 20 }, { pDeep, 65 }, { pFifth, 45 }, { pHigh, 0 }, { pGhost, 30 }, { pResonance, 70 }, { pResRing, 90 }, { pShimmer, 35 }, { pInterval, 1 }, { pTail, 7 }, { pCharacter, -15 }, { pSync, 70 }, { pClose, 10 } } },
+            { "Inner Voices", { { pPower, 25 }, { pDeep, 20 }, { pFifth, 10 }, { pHigh, 20 }, { pGhost, 100 }, { pGhostOffset, 55 }, { pResonance, 0 }, { pShimmer, 15 }, { pTail, 3 }, { pCharacter, 10 }, { pDry, 80 }, { pWet, 100 }, { pSync, 25 }, { pClose, 100 } } },
+            { "Thunder God", { { pPower, 100 }, { pChargeTime, 3 }, { pRelease, 4 }, { pAbyss, 50 }, { pDeep, 60 }, { pFifth, 25 }, { pHigh, 30 }, { pGhost, 25 }, { pResonance, 35 }, { pShimmer, 55 }, { pInterval, 2 }, { pTail, 10 }, { pCharacter, 20 }, { pWidth, 100 }, { pSync, 80 } } },
         };
         return p;
+    }
+
+    // One line of help per parameter (hover tooltips).
+    inline const char* help (int p)
+    {
+        switch (p)
+        {
+            case pPower: return "How much the charge pushes everything: layers, drive, brightness, width and shimmer.";
+            case pChargeTime: return "How long you must keep speaking for the power to build up fully.";
+            case pRelease: return "How long the power takes to drain in silence.";
+            case pAbyss: return "A layer two octaves below your voice.";
+            case pDeep: return "A layer one octave below your voice.";
+            case pFifth: return "A layer a fifth above your voice.";
+            case pHigh: return "A layer one octave above your voice.";
+            case pGhost: return "Two detuned, half-whispered doubles around your head.";
+            case pGhostOffset: return "How far behind you the ghosts speak, in milliseconds.";
+            case pResonance: return "Resonators tuned to the pitch you sing or speak, ringing along with you.";
+            case pResRing: return "How long the resonance rings.";
+            case pShimmer: return "A reverb tail that climbs (or falls) in pitch as it rings.";
+            case pInterval: return "The pitch step of the shimmer.";
+            case pTail: return "Length of the shimmer tail.";
+            case pCharacter: return "Dark and demonic to the left, bright and angelic to the right.";
+            case pWidth: return "How wide the layers spread.";
+            case pDry: return "Your original voice.";
+            case pWet: return "The sorcery: layers, ghosts, resonance and shimmer.";
+            case pCeiling: return "Maximum output level (look-ahead limiter).";
+            case pSync: return "How tightly the layers follow your voice. Lower: each lags, drifts and breathes on its own.";
+            case pClose: return "How close the ghosts are to your head; very close on headphones in binaural.";
+            default: return "";
+        }
     }
 }

@@ -5,8 +5,8 @@ juce_add_binary_data(WarbandData SOURCES
 )
 
 juce_add_plugin(Warband
-    COMPANY_NAME "Personal"
-    PLUGIN_MANUFACTURER_CODE Pers
+    COMPANY_NAME "Audio Summoner"
+    PLUGIN_MANUFACTURER_CODE Asmn
     PLUGIN_CODE Wrbd
     FORMATS VST3
     PRODUCT_NAME "Warband"

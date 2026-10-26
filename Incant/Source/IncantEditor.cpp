@@ -27,7 +27,7 @@ namespace
 juce::AudioProcessorEditor* IncantTraits::createEditor (sk::SkProcessorBase& p)
 {
     incantPalette();
-    return new IncantEditor (static_cast<IncantProcessor&> (p));
+    return sk::ui::makeEditor<IncantEditor> (static_cast<IncantProcessor&> (p));
 }
 
 //==============================================================================

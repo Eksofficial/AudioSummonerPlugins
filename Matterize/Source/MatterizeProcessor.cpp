@@ -188,6 +188,7 @@ void MatterizeAudioProcessor::applyPreset (int index)
 
     currentPreset.store (index);
     apvts.state.setProperty ("preset", index, nullptr);
+    editorState.userPreset.clear();
 }
 
 bool MatterizeAudioProcessor::presetIsEdited() const
@@ -208,13 +209,15 @@ bool MatterizeAudioProcessor::presetIsEdited() const
 
 juce::AudioProcessorEditor* MatterizeAudioProcessor::createEditor()
 {
-    return new MatterizeAudioProcessorEditor (*this);
+    return new sk::extra::ScaledWindow (*this, std::make_unique<MatterizeAudioProcessorEditor> (*this),
+                                        MatterizeAudioProcessorEditor::designW, MatterizeAudioProcessorEditor::designH, editorState.uiScale);
 }
 
 void MatterizeAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     apvts.state.setProperty ("preset", currentPreset.load(), nullptr);
     auto state = apvts.copyState();
+    editorState.save (state);
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
     copyXmlToBinary (*xml, destData);
 }
@@ -225,7 +228,9 @@ void MatterizeAudioProcessor::setStateInformation (const void* data, int sizeInB
 
     if (xml != nullptr && xml->hasTagName (apvts.state.getType()))
     {
-        apvts.replaceState (juce::ValueTree::fromXml (*xml));
+        auto tree = juce::ValueTree::fromXml (*xml);
+        editorState.load (tree);
+        apvts.replaceState (tree);
         currentPreset.store ((int) apvts.state.getProperty ("preset", 0));
     }
 }

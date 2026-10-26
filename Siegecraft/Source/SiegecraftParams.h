@@ -66,7 +66,46 @@ namespace sgc
                                       { pBlasts, 55 }, { pClamor, 80 }, { pRing, 40 }, { pVariation, 100 }, { pSurge, 50 }, { pReverb, 35 }, { pDecay, 3.0f } } },
             { "Siege Engines Only", { { pIntensity, 65 }, { pFront, 160 }, { pDensity, 30 }, { pDepth, 80 }, { pSteel, 0 }, { pArrows, 0 }, { pBlasts, 100 },
                                       { pClamor, 30 }, { pSurge, 60 }, { pReverb, 50 }, { pDecay, 4.5f } } },
+            { "Skirmish at Dawn", { { pIntensity, 40 }, { pFront, 70 }, { pDensity, 35 }, { pDepth, 40 }, { pSteel, 75 }, { pArrows, 30 }, { pBlasts, 0 }, { pClamor, 20 }, { pRing, 40 }, { pSurge, 60 }, { pReverb, 30 }, { pDecay, 2.6f }, { pAir, 70 } } },
+            { "Gate Battering", { { pIntensity, 80 }, { pFront, 30 }, { pDensity, 60 }, { pDepth, 25 }, { pWidth, 60 }, { pSteel, 60 }, { pArrows, 55 }, { pBlasts, 40 }, { pClamor, 60 }, { pRing, 30 }, { pSurge, 30 }, { pReverb, 40 }, { pDecay, 3 } } },
+            { "Trebuchet Barrage", { { pIntensity, 70 }, { pFront, 250 }, { pDensity, 40 }, { pDepth, 120 }, { pSteel, 0 }, { pArrows, 10 }, { pBlasts, 100 }, { pClamor, 50 }, { pSurge, 55 }, { pReverb, 50 }, { pDecay, 4 }, { pAir, 85 }, { pLevel, 5 } } },
+            { "Tournament Melee", { { pIntensity, 55 }, { pFront, 12 }, { pDensity, 40 }, { pDepth, 8 }, { pWidth, 55 }, { pSteel, 100 }, { pArrows, 0 }, { pBlasts, 0 }, { pClamor, 30 }, { pRing, 75 }, { pVariation, 55 }, { pSurge, 35 }, { pReverb, 18 } } },
+            { "Ambush in the Forest", { { pIntensity, 65 }, { pFront, 20 }, { pDensity, 55 }, { pDepth, 50 }, { pWidth, 100 }, { pSteel, 80 }, { pArrows, 60 }, { pBlasts, 0 }, { pClamor, 20 }, { pRing, 35 }, { pVariation, 85 }, { pSurge, 75 }, { pReverb, 25 }, { pAir, 80 } } },
+            { "Last Stand", { { pIntensity, 100 }, { pFront, 10 }, { pDensity, 95 }, { pDepth, 40 }, { pWidth, 100 }, { pSteel, 100 }, { pArrows, 50 }, { pBlasts, 25 }, { pClamor, 75 }, { pRing, 50 }, { pVariation, 90 }, { pSurge, 25 }, { pReverb, 30 } } },
+            { "Boarding the Ship", { { pIntensity, 75 }, { pFront, 8 }, { pDensity, 65 }, { pDepth, 15 }, { pWidth, 70 }, { pSteel, 90 }, { pArrows, 35 }, { pBlasts, 15 }, { pClamor, 40 }, { pRing, 60 }, { pVariation, 70 }, { pSurge, 50 }, { pReverb, 12 }, { pDecay, 1 } } },
+            { "Raid on the Village", { { pIntensity, 60 }, { pFront, 40 }, { pDensity, 45 }, { pDepth, 80 }, { pWidth, 100 }, { pSteel, 55 }, { pArrows, 40 }, { pBlasts, 30 }, { pClamor, 55 }, { pRing, 25 }, { pVariation, 95 }, { pSurge, 85 }, { pReverb, 25 } } },
+            { "War in the Far Hills", { { pIntensity, 55 }, { pFront, 300 }, { pDensity, 60 }, { pDepth, 150 }, { pWidth, 100 }, { pSteel, 50 }, { pArrows, 30 }, { pBlasts, 60 }, { pClamor, 90 }, { pRing, 20 }, { pSurge, 65 }, { pReverb, 55 }, { pDecay, 5 }, { pAir, 95 }, { pLevel, 8 } } },
+            { "Arena Gladiators", { { pIntensity, 70 }, { pFront, 18 }, { pDensity, 30 }, { pDepth, 5 }, { pWidth, 45 }, { pSteel, 100 }, { pArrows, 0 }, { pBlasts, 0 }, { pClamor, 65 }, { pRing, 55 }, { pVariation, 60 }, { pSurge, 40 }, { pReverb, 45 }, { pDecay, 2.8f } } },
         };
         return p;
+    }
+
+    // One line of help per parameter (hover tooltips).
+    inline const char* help (int p)
+    {
+        switch (p)
+        {
+            case pIntensity: return "How fierce the battle is: rate, loudness and how close the fighting comes.";
+            case pFront: return "How far away the front line is.";
+            case pDensity: return "How many things happen at once.";
+            case pDepth: return "How deep the battlefield is behind the front line.";
+            case pWidth: return "How wide the battle spreads.";
+            case pSteel: return "Amount of blade and shield clashes at the front line.";
+            case pArrows: return "Arrow volleys whooshing in and landing around you.";
+            case pBlasts: return "Siege fire far away: your hits slowed right down plus rumble, after their time of flight.";
+            case pClamor: return "A distant wash and rumble of the battle beyond.";
+            case pRing: return "Metallic ring on the steel clashes.";
+            case pVariation: return "How much each hit is re-pitched, cut and changed so nothing repeats.";
+            case pSurge: return "Slow random swells of the battle.";
+            case pListen: return "Capture hits from your input into the Arsenal.";
+            case pSensitivity: return "How easily an input hit is captured.";
+            case pReverb: return "Amount of battlefield reverb.";
+            case pDecay: return "Length of the battlefield reverb.";
+            case pAir: return "How much distance dulls the highs.";
+            case pLevel: return "Level of the battle.";
+            case pDry: return "Your original sound mixed in.";
+            case pCeiling: return "Maximum output level (look-ahead limiter).";
+            default: return "";
+        }
     }
 }
