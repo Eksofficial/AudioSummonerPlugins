@@ -67,6 +67,10 @@ namespace wth
             reverb.prepare (sr, 2.2, 9090u);
             limiter.prepare (sr);
             spatial.prepare (sr);
+            for (auto& o : objDrop) o.prepare (sr);
+            for (auto& o : objThA) o.prepare (sr);
+            for (auto& o : objThB) o.prepare (sr);
+            for (auto* o : { &objWindA, &objWindB, &objHowlO, &objHowlI }) o->prepare (sr);
             turb.set (sr, 0.4);
             inEnv.set (sr, 0.01, 0.4);
             smearEnv.set (sr, 0.02, 0.4);
@@ -141,6 +145,9 @@ namespace wth
             occL.set (sr, S.occ); occR.set (sr, S.occ);
             outLpA.c = outLpB.c = outLpA2.c = outLpB2.c = sk::lpCoef (S.lpHz, sr);
             for (auto& o : occV) o.set (sr, S.occ);
+            for (auto& o : occE) o.set (sr, S.occ);
+            for (auto& l : lpEA) l.c = outLpA.c;
+            for (auto& l : lpEB) l.c = outLpA.c;
             for (auto& l : lpVA) l.c = outLpA.c;
             for (auto& l : lpVB) l.c = outLpA.c;
             // wide beds: the rain wash falls from above in binaural
@@ -156,7 +163,7 @@ namespace wth
         inline void process (double inL, double inR, double* out)
         {
             const double x = 0.5 * (inL + inR);
-            const bool st = spatial.stereo();
+            const bool st = spatial.stereo(), bin = spatial.binaural();
             if (! st) { spatial.begin (ob); spatial.begin (ib); }
             inRing.push (x);
             inEnv.process (x);
@@ -188,7 +195,13 @@ namespace wth
                 const double amp = std::pow (speed, 1.5) * 1.6 * S.windK;
                 double wL = (0.65 * bL + 0.35 * bR) * amp * windGL;
                 double wR = (0.65 * bR + 0.35 * bL) * amp * windGR;
-                if (! st) { ob.add ((0.65 * bL + 0.35 * bR) * amp, windPanA); ob.add ((0.65 * bR + 0.35 * bL) * amp, windPanB); }
+                if (bin)
+                {
+                    // the gust, at your ears from where it comes
+                    objWindA.process ((0.65 * bL + 0.35 * bR) * amp, windGL * 0.7071, ob.earL, ob.earR);
+                    objWindB.process ((0.65 * bR + 0.35 * bL) * amp, windGR * 0.7071, ob.earL, ob.earR);
+                }
+                else if (! st) { ob.add ((0.65 * bL + 0.35 * bR) * amp, windPanA); ob.add ((0.65 * bR + 0.35 * bL) * amp, windPanB); }
 
                 // howl: resonant gaps singing in the strong gusts
                 const double hk = howl * speed * speed * (shelterIdx == 5 ? 1.6 : 1.0) * (shelterIdx == 4 ? 0.3 : 1.0);
@@ -199,7 +212,13 @@ namespace wth
                     const double inside = shelterIdx == 5 ? 0.8 : (shelterIdx == 3 ? 0.4 : (shelterIdx == 2 ? 0.3 : 0.0));
                     wL += h * windGL * (1.0 - inside); wR += h * windGR * (1.0 - inside);
                     inL_ += h * windGL * inside * 0.5; inR_ += h * windGR * inside * 0.5;
-                    if (! st) { ob.add (h * (1.0 - inside), howlPan); ib.add (h * inside * 0.5, howlPan); }
+                    if (bin)
+                    {
+                        const double hg = std::sqrt (windGL * windGL + windGR * windGR) * 0.7071;
+                        objHowlO.process (h * (1.0 - inside), hg, ob.earL, ob.earR);
+                        objHowlI.process (h * inside * 0.5, hg, ib.earL, ib.earR);
+                    }
+                    else if (! st) { ob.add (h * (1.0 - inside), howlPan); ib.add (h * inside * 0.5, howlPan); }
                 }
 
                 // leaves and grass
@@ -291,7 +310,12 @@ namespace wth
                     y = d.res.process (e) + e * d.tick;
                     if (d.left <= 0 && d.res.quiet()) { d.on = false; continue; }
                 }
-                if (d.inside) { inL_ += y * d.gL; inR_ += y * d.gR; if (! st) ib.add (y, d.pz); }
+                if (bin)
+                {
+                    auto& o = objDrop[(size_t) (&d - &drops[0])];
+                    if (d.inside) o.process (y, 1.0, ib.earL, ib.earR); else o.process (y, 1.0, ob.earL, ob.earR);
+                }
+                else if (d.inside) { inL_ += y * d.gL; inR_ += y * d.gR; if (! st) ib.add (y, d.pz); }
                 else { oL += y * d.gL; oR += y * d.gR; if (! st) ob.add (y, d.pz); }
             }
 
@@ -323,7 +347,13 @@ namespace wth
                 }
                 tl += (a * t.gL) * t.amp;
                 tr += (b * t.gR) * t.amp;
-                if (! st) { ob.add (a * t.amp, t.pzA); ob.add (b * t.amp, t.pzB); }
+                if (bin)
+                {
+                    const auto ti = (size_t) (&t - &thunders[0]);
+                    objThA[ti].process (a * t.amp, t.gL * 0.7071, ob.earL, ob.earR);
+                    objThB[ti].process (b * t.amp, t.gR * 0.7071, ob.earL, ob.earR);
+                }
+                else if (! st) { ob.add (a * t.amp, t.pzA); ob.add (b * t.amp, t.pzB); }
                 t.level = 0.999 * t.level + 0.001 * std::abs (a);
             }
             oL += tl; oR += tr;
@@ -333,13 +363,18 @@ namespace wth
                 // ---- shelter, surround / binaural: occlusion on every channel ----
                 for (int i = 0; i < ob.n; ++i)
                     ob.v[i] = lpVB[(size_t) i].process (lpVA[(size_t) i].process (occV[(size_t) i].process (ob.v[i]))) * S.outGain;
+                if (bin)
+                {
+                    ob.earL = lpEB[0].process (lpEA[0].process (occE[0].process (ob.earL))) * S.outGain;
+                    ob.earR = lpEB[1].process (lpEA[1].process (occE[1].process (ob.earR))) * S.outGain;
+                }
                 ob.mix (ib);
                 inL_ = inR_ = 0.0;
                 double rl = 0.0, rr = 0.0, lines[8];
-                const double rin = 0.5 * ob.sum() * S.send * spaceK * 2.0;
+                const double rin = 0.5 * (ob.sum() + (ob.earL + ob.earR) * 0.7071) * S.send * spaceK * 2.0;
                 reverb.processMulti (rin - revHp.process (rin), lines, rl, rr);
                 spatial.reverb (ob, lines, rl, rr);
-                ob.scale (levelLin);
+                ob.scaleAll (levelLin);
                 ob.dryL = inL * dryAmt;
                 ob.dryR = inR * dryAmt;
                 spatial.render (ob, out);
@@ -449,6 +484,11 @@ namespace wth
                 spatial.place (windPanA, az - 0.6, 0.0, windGL, 0.0);
                 spatial.place (windPanB, az + 0.6, 0.0, 0.0, windGR);
                 spatial.place (howlPan, az, 0.15, windGL, windGR);
+                if (spatial.binaural())
+                {
+                    objWindA.set (az - 0.6, 0.0, 6.0); objWindB.set (az + 0.6, 0.0, 6.0);
+                    objHowlO.set (az, 0.15, 4.0); objHowlI.set (az, 0.15, 2.0);
+                }
                 spatial.bed (rustleL, -1, 0.6 + 0.4 * windGL, 0.0);
                 spatial.bed (rustleR, 1, 0.0, 0.6 + 0.4 * windGR);
             }
@@ -557,6 +597,12 @@ namespace wth
                 d->tick = shelterIdx == 1 ? 0.6 : 0.25;
             }
             spatial.place (d->pz, a, d->inside ? 0.7 : 0.0, d->gL, d->gR);   // canvas and roof drops land above you
+            if (spatial.binaural())
+            {
+                auto& o = objDrop[(size_t) (d - &drops[0])];
+                o.reset();
+                o.set (a, d->inside ? 0.7 : 0.0, dist);
+            }
             // remember a few for the map
             auto& m = shownDrops[(size_t) (dropMark++ % 12)];
             if (m.age > 0.4) { m.x = std::sin (a) * dist; m.y = std::cos (a) * dist; m.age = 0.0; }
@@ -575,6 +621,12 @@ namespace wth
             const double pp = rng.bip() * 0.8;
             sk::panGains (pp, d->gL, d->gR);
             spatial.place (d->pz, pp * sk::pi, 0.3, d->gL, d->gR);
+            if (spatial.binaural())
+            {
+                auto& o = objDrop[(size_t) (d - &drops[0])];
+                o.reset();
+                o.set (pp * sk::pi, 0.3, 1.5);
+            }
         }
 
         void strike (bool forced)
@@ -612,6 +664,13 @@ namespace wth
             sk::panGains (sk::clampd (std::sin (brg) * 0.8 * width + jit, -1.0, 1.0), t->gL, t->gR);
             spatial.place (t->pzA, brg + jit - 0.25, 0.3, t->gL, 0.0);   // rolling across the sky
             spatial.place (t->pzB, brg + jit + 0.25, 0.3, 0.0, t->gR);
+            if (spatial.binaural())
+            {
+                const auto ti = (size_t) (t - &thunders[0]);
+                objThA[ti].reset(); objThB[ti].reset();
+                objThA[ti].set (brg + jit - 0.25, 0.3, D * 1000.0);
+                objThB[ti].set (brg + jit + 0.25, 0.3, D * 1000.0);
+            }
             t->level = 0.0;
         }
 
@@ -635,6 +694,12 @@ namespace wth
         sk::Bus ob, ib;
         sk::Pan windPanA, windPanB, howlPan, rustleL, rustleR, washL, washR, flapL, flapR;
         std::array<sk::Occluder, sk::MaxV> occV;
+        // binaural: drops, gusts, howl and thunder rendered at the ears
+        std::array<sk::BinObj, MAXD> objDrop;
+        std::array<sk::BinObj, MAXT> objThA, objThB;
+        sk::BinObj objWindA, objWindB, objHowlO, objHowlI;
+        std::array<sk::Occluder, 2> occE;
+        std::array<sk::Lp1, 2> lpEA, lpEB;
         std::array<sk::Lp1, sk::MaxV> lpVA, lpVB;
         sk::Rng rng, rngR;
         std::array<Drop, MAXD> drops {};

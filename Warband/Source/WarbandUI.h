@@ -130,6 +130,15 @@ public:
         g.setColour (s.isMouseOverOrDragging() ? wt::brass.brighter (0.2f) : wt::brass);
         g.fillRoundedRectangle (x0, cy - 2.0f, juce::jmax (0.0f, sliderPos - x0), 4.0f, 2.0f);
 
+        // notch at the default value (double-click returns there)
+        if (s.isDoubleClickReturnEnabled())
+        {
+            const float dx = (float) s.getPositionOfValue (s.getDoubleClickReturnValue());
+            g.setColour (wt::dim.withAlpha (0.9f));
+            g.fillRect (juce::Rectangle<float> (dx - 0.75f, cy - 6.5f, 1.5f, 3.5f));
+            g.fillRect (juce::Rectangle<float> (dx - 0.75f, cy + 3.0f, 1.5f, 3.5f));
+        }
+
         g.setColour (wt::text);
         g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ sliderPos, cy }));
     }
