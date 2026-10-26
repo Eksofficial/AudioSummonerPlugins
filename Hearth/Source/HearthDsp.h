@@ -77,6 +77,11 @@ namespace hth
             reverb.prepare (sr, 1.8, 6060u);
             limiter.prepare (sr);
             spatial.prepare (sr);
+            for (auto& o : objT) o.prepare (sr);
+            for (auto& o : objCup) o.prepare (sr);
+            for (auto& o : objStep) o.prepare (sr);
+            for (auto& o : objCrit) o.prepare (sr);
+            objFire.prepare (sr);
             makeBeds();
             gateEnv.set (sr, 0.005, 0.08);
             flicker.set (sr, 0.35);
@@ -212,7 +217,7 @@ namespace hth
         inline void process (double inL, double inR, double* out)
         {
             const double x = 0.5 * (inL + inR);
-            const bool st = spatial.stereo();
+            const bool st = spatial.stereo(), bin = spatial.binaural();
             learnVoice (x);
             if (++ctl >= kCtl) { ctl = 0; control(); }
 
@@ -246,13 +251,14 @@ namespace hth
                     if (t.laugh) { t.amPh += 5.5 / sr; if (t.amPh >= 1.0) t.amPh -= 1.0; const double a = sk::sin01 (t.amPh); g *= 0.4 + 0.6 * a * a; }
                     s *= g;
                     t.level = 0.995 * t.level + 0.005 * std::abs (s);
-                    crowdBus.add (s, t.pz);
+                    if (bin) objT[(size_t) (&t - &talkers[0])].process (s, 1.0, crowdBus.earL, crowdBus.earR);
+                    else crowdBus.add (s, t.pz);
                 }
             }
             const double cn = murmur * 1.6 / std::pow (std::max (1.0, (double) speaking), 0.3);
-            crowdBus.scale (cn);
+            crowdBus.scaleAll (cn);
             bus.mix (crowdBus);
-            const double crowdSum = st ? crowdBus.v[0] + crowdBus.v[1] : crowdBus.sum();
+            const double crowdSum = st ? crowdBus.v[0] + crowdBus.v[1] : crowdBus.sum() + crowdBus.earL + crowdBus.earR;
             rev += crowdSum * 0.5;
 
             // ---- Warband's Murmur: a low babble through the crowd's recent sound ----
@@ -302,7 +308,7 @@ namespace hth
                 fs += roarLp.process (brownFire.process (rng.bip())) * (0.4 + 0.6 * fl) * std::pow (fire, 1.5) * 0.18;
                 fs *= fireGain * 1.6;
                 fireLevel = 0.999 * fireLevel + 0.001 * std::abs (fs);
-                bus.add (fs, firePan);
+                if (bin) objFire.process (fs, 1.0, bus.earL, bus.earR); else bus.add (fs, firePan);
                 rev += fs * 0.4;
             }
 
@@ -314,7 +320,8 @@ namespace hth
                 if (c.left > 0) { e = rng.bip() * c.amp; --c.left; }
                 const double s = (c.r[0].process (e) + c.r[1].process (e) * 0.7 + c.r[2].process (e) * 0.5) * c.gain;
                 if (c.left <= 0 && c.r[0].quiet() && c.r[1].quiet() && c.r[2].quiet()) c.on = false;
-                bus.add (s, c.pz); rev += s * 0.6;
+                if (bin) objCup[(size_t) (&c - &cups[0])].process (s, 1.0, bus.earL, bus.earR); else bus.add (s, c.pz);
+                rev += s * 0.6;
             }
 
             // ---- footsteps ----
@@ -326,7 +333,8 @@ namespace hth
                 if (s.left > 0) --s.left;
                 if (s.env < 1.0e-4 && s.thump.quiet()) s.on = false;
                 y *= s.gain;
-                bus.add (y, s.pz); rev += y * 0.5;
+                if (bin) objStep[(size_t) (&s - &steps[0])].process (y, 1.0, bus.earL, bus.earR); else bus.add (y, s.pz);
+                rev += y * 0.5;
             }
 
             // ---- wildlife ----
@@ -366,15 +374,17 @@ namespace hth
                     y = sk::sin01 (c.ph) * env * c.amp;
                     if (c.t > 1.6) c.on = false;
                 }
-                wildBus.add (y, c.pz);
+                if (bin) objCrit[(size_t) (&c - &crits[0])].process (y, 1.0, wildBus.earL, wildBus.earR);
+                else wildBus.add (y, c.pz);
             }
             if (scene (setting).indoors)
             {
                 if (st) { wildBus.v[0] = outsideLp.process (wildBus.v[0]) * 0.35; wildBus.v[1] = outsideLp2.process (wildBus.v[1]) * 0.35; }
                 else for (int i = 0; i < wildBus.n; ++i) wildBus.v[i] = outsideLpV[(size_t) i].process (wildBus.v[i]) * 0.35;
+                if (bin) { wildBus.earL = outsideLp.process (wildBus.earL) * 0.35; wildBus.earR = outsideLp2.process (wildBus.earR) * 0.35; }
             }
             bus.mix (wildBus);
-            rev += (st ? wildBus.v[0] + wildBus.v[1] : wildBus.sum()) * 0.3;
+            rev += (st ? wildBus.v[0] + wildBus.v[1] : wildBus.sum() + wildBus.earL + wildBus.earR) * 0.3;
 
             // ---- the place ----
             double rl = 0.0, rr = 0.0, lines[8];
@@ -384,7 +394,7 @@ namespace hth
             const double slap = scene (setting).slap;
             if (slap > 0.0)
             {
-                slapRing.push (0.5 * (st ? bus.v[0] + bus.v[1] : bus.sum()));
+                slapRing.push (0.5 * (st ? bus.v[0] + bus.v[1] : bus.sum() + bus.earL + bus.earR));
                 const double sa = slapRing.readInt (slapA) * slap * roomK, sb = slapRing.readInt (slapB) * slap * roomK;
                 if (st) { rl += sa; rr += sb; }
                 else { tailBus.add (sa * 0.8, slapPanA); tailBus.add (sb * 0.8, slapPanB); }   // the house fronts either side
@@ -393,7 +403,7 @@ namespace hth
             for (auto& l : lines) l *= 0.8;
             spatial.reverb (tailBus, lines, rl * 0.8, rr * 0.8);
             bus.mix (tailBus);
-            bus.scale (levelLin);
+            bus.scaleAll (levelLin);
             bus.dryL = inL * dryAmt;
             bus.dryR = inR * dryAmt;
             spatial.render (bus, out);
@@ -469,7 +479,7 @@ namespace hth
         }
 
         // Positions are in scene units (-1..1). Gains/pans relative to you.
-        void hear (double sx, double sy, double& gL, double& gR, double& gain, double ref, double& lpHz, sk::Pan& pz)
+        void hear (double sx, double sy, double& gL, double& gR, double& gain, double ref, double& lpHz, sk::Pan& pz, sk::BinObj* ob = nullptr, bool fresh = false)
         {
             const double half = scene (setting).half;
             const double dx = (sx - youX) * half, dy = (sy - youY) * half;
@@ -479,6 +489,11 @@ namespace hth
             gain = sk::distanceGain (d, ref, 0.85) * (1.0 - 0.15 * rear);
             lpHz = sk::airCutoff (d * 3.0, 1.0) * (1.0 - 0.4 * rear);
             spatial.place (pz, std::atan2 (dx, dy), 0.0, gL, gR);
+            if (ob != nullptr && spatial.binaural())
+            {
+                if (fresh) ob->reset();
+                ob->set (std::atan2 (dx, dy), 0.0, d);
+            }
         }
 
         void placeTalkers()
@@ -493,14 +508,14 @@ namespace hth
                 t.x = S.tabX[t.table] + std::sin (a) * seat * (1.0 + 0.3 * (i / S.tables % 2));
                 t.y = S.tabY[t.table] + std::cos (a) * seat * (1.0 + 0.3 * (i / S.tables % 2));
                 double lp;
-                hear (t.x, t.y, t.gL, t.gR, t.gain, 3.0, lp, t.pz);
+                hear (t.x, t.y, t.gL, t.gR, t.gain, 3.0, lp, t.pz, &objT[(size_t) i]);
                 t.gain *= t.voice;
                 t.lp.c = sk::lpCoef (std::min (lp, 4200.0), sr);
                 if (i >= activeTalkers) t.on = false;
             }
             const auto& Sx = S;
             double lp;
-            hear (Sx.fireX, Sx.fireY, fireGL, fireGR, fireGain, 3.0, lp, firePan);
+            hear (Sx.fireX, Sx.fireY, fireGL, fireGR, fireGain, 3.0, lp, firePan, &objFire);
             placeDirty = false;
         }
 
@@ -637,7 +652,7 @@ namespace hth
             c->left = (int) (sr * 0.001);
             c->amp = (type == 2 ? 0.8 : 0.5) * (0.5 + 0.5 * rng.uni());
             double lp;
-            hear (x, y, c->gL, c->gR, c->gain, 3.0, lp, c->pz);
+            hear (x, y, c->gL, c->gR, c->gain, 3.0, lp, c->pz, &objCup[(size_t) (c - &cups[0])], true);
             c->gain *= cupsK * 2.0;
             c->x = x; c->y = y; c->age = 0.0;
             c->on = true;
@@ -654,7 +669,7 @@ namespace hth
             else                { s->f.lowpass (sr, 1200.0, 0.7); s->dec = sk::timeCoef (0.025, sr); s->thump.set (sr, 70.0, 0.03, 0.4); s->env = 0.3; }
             s->left = (int) (0.004 * sr);
             double lp;
-            hear (x, y, s->gL, s->gR, s->gain, 3.0, lp, s->pz);
+            hear (x, y, s->gL, s->gR, s->gain, 3.0, lp, s->pz, &objStep[(size_t) (s - &steps[0])], true);
             s->gain *= stepsK * (0.7 + 0.3 * rng.uni()) * 2.0;
             s->on = true;
         }
@@ -674,7 +689,7 @@ namespace hth
             else if (type == 1) { c->f = 2500.0 + 2500.0 * rng.uni(); c->pulses = 3 + rng.below (6); c->sweep = 0.2 + 0.5 * rng.uni(); c->amp = 0.05; }
             else { c->f = 360.0 + 40.0 * rng.uni(); c->amp = 0.08; }
             double g, lp;
-            hear (c->x, c->y, c->gL, c->gR, g, 5.0, lp, c->pz);
+            hear (c->x, c->y, c->gL, c->gR, g, 5.0, lp, c->pz, &objCrit[(size_t) (c - &crits[0])], true);
             c->amp *= g * wild * 4.0;
             c->age = 0.0;
             c->on = true;
@@ -690,6 +705,12 @@ namespace hth
         sk::Bus bus, crowdBus, wildBus, tailBus;
         sk::Pan bedL, bedR, slapPanA, slapPanB;
         sk::Pan firePan { { 1.0, 1.0 } };   // same start as the old fire gains
+        // per-ear objects for the binaural mode (beds, babble and room stay on the virtual speakers)
+        std::array<sk::BinObj, NT> objT;
+        std::array<sk::BinObj, NCUP> objCup;
+        std::array<sk::BinObj, NSTEP> objStep;
+        std::array<sk::BinObj, NCRIT> objCrit;
+        sk::BinObj objFire;
         std::array<sk::Lp1, sk::MaxV> outsideLpV;
 
         void makeBeds()

@@ -336,15 +336,12 @@ LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
     knob (pBubbles);
     knob (pCreatureLevel, "Creature");
 
+    // (Submerge, Depth, Muffle and Bubbles live on the big knobs only)
     heading (0, "WATER");
-    row (0, pSubmerge);
-    row (0, pDepth);
-    row (0, pMuffle);
     row (0, pPressure);
     row (0, pWobble);
     heading (0, "BUBBLES");
-    row (0, pBubbles);
-    row (0, pBubbleSize, "Size");
+    row (0, pBubbleSize, "Bubble Size");
     toggle (0, pBreath);
     button (0, "BUBBLE BURST", [this] { typed.sendCommand (cmdBubbleBurst); });
 

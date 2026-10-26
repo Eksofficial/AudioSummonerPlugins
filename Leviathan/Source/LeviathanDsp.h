@@ -54,6 +54,8 @@ namespace lvt
             reverb.prepare (sr, 2.6, 4242u);
             limiter.prepare (sr);
             spatial.prepare (sr);
+            objL.prepare (sr); objR.prepare (sr);
+            objL.set (-0.52, 0.0, 2.0); objR.set (0.52, 0.0, 2.0);   // binaural: the stereo pair, at your ears
             objCreature.prepare (sr);
             fastEnv.set (sr, 0.002, 0.05);
             slowEnv.set (sr, 0.04, 0.4);
@@ -266,8 +268,16 @@ namespace lvt
             spatial.reverb (tailBus, lines, rL * rk, rR * rk);
 
             // the input sits front left / right
-            bus.add (wet[0], panL);
-            bus.add (wet[1], panR);
+            if (spatial.binaural())
+            {
+                objL.process (wet[0], 0.6, bus.earL, bus.earR);
+                objR.process (wet[1], 0.6, bus.earL, bus.earR);
+            }
+            else
+            {
+                bus.add (wet[0], panL);
+                bus.add (wet[1], panR);
+            }
             bus.mix (tailBus);
 
             // Submerge: above the water (the plain input) .. below it (all of this)
@@ -575,6 +585,7 @@ namespace lvt
         double cDelay = 0, cDelayTgt = 0, cGain = 0, cAz = 0.8, cAzBase = 0.8, cDist = 120, cEl = 0, shipPhase = 0;
         sk::Lp1 cAir;
         sk::Pan cPan, cPanTgt, panL, panR, panSonar, panSpace;
+        sk::BinObj objL, objR;
         sk::BinObj objCreature;
         long long callT = -1;
         double callLen = 3, nextCall = 2, whaleBase = 200, wPh = 0, wPh2 = 0, callLevel = 0, clickKick = 0;

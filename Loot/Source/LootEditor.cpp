@@ -354,20 +354,15 @@ LootEditor::LootEditor (LootProcessor& p)
 
     heading (0, "KIND");
     choices (0, pKind, 4);
-    heading (0, "RARITY");
-    choices (0, pRarity, 3);
+    // (Rarity, Speed, Chime, Sparkle and Shine live on the big knobs only)
     heading (0, "TUNING");
     row (0, pRoot);
-    row (0, pSpeed);
     heading (0, "TRIGGER");
     choices (0, pTrigger, 2);
     button (0, "PLAY", [this] { typed.sendCommand (cmdPlay); });
 
     heading (1, "LAYERS");
     row (1, pSeed);
-    row (1, pChime);
-    row (1, pSparkle);
-    row (1, pShimmer);
     row (1, pSub);
     row (1, pRetro);
     heading (1, "YOUR SOUND");

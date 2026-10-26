@@ -14,6 +14,7 @@ struct HearthTraits
     static const sk::ParamInfo* params() { return hth::kParams; }
     static const std::vector<sk::Preset>& presets() { return hth::presets(); }
     static const char* name() { return "Hearth"; }
+    static const char* help (int i) { return hth::help (i); }
     static double tailSeconds() { return 4.0; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
 };

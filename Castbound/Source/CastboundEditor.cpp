@@ -353,8 +353,7 @@ CastboundEditor::CastboundEditor (CastboundProcessor& p)
     heading (0, "ELEMENT");
     choices (0, pElement, 3);
     heading (0, "YOUR SOUND");
-    row (0, pPitch);
-    row (0, pPower);
+    row (0, pPitch);   // (Power lives on its big knob only)
     button (0, "LOAD SOUND...", [this] { map.browse(); });
     button (0, "USE THE BUILT-IN SPARK", [this] { map.forget(); });
     heading (0, "CASTING");

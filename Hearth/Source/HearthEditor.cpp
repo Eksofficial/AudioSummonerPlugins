@@ -322,15 +322,13 @@ HearthEditor::HearthEditor (HearthProcessor& p)
 
     heading (0, "SETTING");
     choices (0, pSetting, 3);
-    row (0, pDayNight);
+    // (Crowd, Day/Night, Murmur and Fire live on the big knobs only)
     row (0, pRoom);
     heading (0, "WHERE YOU STAND");
     row (0, pYouX);
     row (0, pYouY);
 
     heading (1, "PATRONS");
-    row (1, pCrowd);
-    row (1, pMurmur);
     row (1, pChatter);
     row (1, pBabble);
     heading (1, "LEARNING VOICES");
@@ -339,7 +337,6 @@ HearthEditor::HearthEditor (HearthProcessor& p)
     button (1, "FORGET VOICES", [this] { proc.sendCommand (cmdForget); });
 
     heading (2, "THE HEARTH");
-    row (2, pFire);
     row (2, pCups);
     row (2, pSteps);
     row (2, pWildlife);

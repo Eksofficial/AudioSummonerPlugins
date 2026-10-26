@@ -73,6 +73,8 @@ namespace gnt
             for (auto& p : pop) p.reset();
             limiter.prepare (sr);
             spatial.prepare (sr);
+            objL.prepare (sr); objR.prepare (sr);
+            objL.set (-0.52, 0.0, 2.0); objR.set (0.52, 0.0, 2.0);   // binaural: the stereo pair, at your ears
             fastEnv.set (sr, 0.0008, 0.03);
             slowEnv.set (sr, 0.03, 0.35);
             cdInEnv.set (sr, 0.05, 0.4);
@@ -271,8 +273,16 @@ namespace gnt
             l *= outGain; r *= outGain;
 
             spatial.begin (bus);
-            bus.add (l, panL);
-            bus.add (r, panR);
+            if (spatial.binaural())
+            {
+                objL.process (l, 0.6, bus.earL, bus.earR);
+                objR.process (r, 0.6, bus.earL, bus.earR);
+            }
+            else
+            {
+                bus.add (l, panL);
+                bus.add (r, panR);
+            }
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
         }
@@ -862,6 +872,7 @@ namespace gnt
         sk::Spatial spatial;
         sk::Bus bus;
         sk::Pan panL, panR;
+        sk::BinObj objL, objR;
         sk::Limiter limiter;
 
         // Ricochet
