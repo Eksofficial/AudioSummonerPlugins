@@ -21,7 +21,7 @@ namespace
 juce::AudioProcessorEditor* LeviathanTraits::createEditor (sk::SkProcessorBase& p)
 {
     leviathanPalette();
-    return new LeviathanEditor (static_cast<LeviathanProcessor&> (p));
+    return sk::ui::makeEditor<LeviathanEditor> (static_cast<LeviathanProcessor&> (p));
 }
 
 //==============================================================================

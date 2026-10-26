@@ -26,7 +26,7 @@ namespace
 juce::AudioProcessorEditor* LootTraits::createEditor (sk::SkProcessorBase& p)
 {
     lootPalette();
-    return new LootEditor (static_cast<LootProcessor&> (p));
+    return sk::ui::makeEditor<LootEditor> (static_cast<LootProcessor&> (p));
 }
 
 //==============================================================================

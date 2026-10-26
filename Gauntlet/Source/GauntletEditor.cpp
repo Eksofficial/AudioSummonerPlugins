@@ -36,7 +36,7 @@ namespace
 juce::AudioProcessorEditor* GauntletTraits::createEditor (sk::SkProcessorBase& p)
 {
     gauntletPalette();
-    return new GauntletEditor (static_cast<GauntletProcessor&> (p));
+    return sk::ui::makeEditor<GauntletEditor> (static_cast<GauntletProcessor&> (p));
 }
 
 //==============================================================================

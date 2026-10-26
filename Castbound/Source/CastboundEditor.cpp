@@ -28,7 +28,7 @@ namespace
 juce::AudioProcessorEditor* CastboundTraits::createEditor (sk::SkProcessorBase& p)
 {
     castPalette();
-    return new CastboundEditor (static_cast<CastboundProcessor&> (p));
+    return sk::ui::makeEditor<CastboundEditor> (static_cast<CastboundProcessor&> (p));
 }
 
 //==============================================================================
