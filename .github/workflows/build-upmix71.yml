@@ -1,17 +1,10 @@
 name: Build Upmix71
 
-# Everyday pushes build Windows only.
-# To also build macOS and/or Linux: Actions tab > "Build Upmix71" > Run workflow,
-# then tick the boxes you want.
+# Builds only when you ask: Actions tab > "Build Upmix71" > Run workflow.
+# Windows always builds; tick the boxes to also build macOS and/or Linux.
+# (To build several plugins at once, use "Build several plugins".)
 
 on:
-  push:
-    paths:
-      - 'Upmix71/**'
-      - 'Common/**'
-      - 'CMakeLists.txt'
-      - '.github/workflows/build-plugin.yml'
-      - '.github/workflows/build-upmix71.yml'
   workflow_dispatch:
     inputs:
       mac:

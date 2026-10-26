@@ -1,17 +1,10 @@
 name: Build Gauntlet
 
-# Everyday pushes build Windows only.
-# To also build macOS and/or Linux: Actions tab > "Build Gauntlet" > Run workflow,
-# then tick the boxes you want.
+# Builds only when you ask: Actions tab > "Build Gauntlet" > Run workflow.
+# Windows always builds; tick the boxes to also build macOS and/or Linux.
+# (To build several plugins at once, use "Build several plugins".)
 
 on:
-  push:
-    paths:
-      - 'Gauntlet/**'
-      - 'Common/**'
-      - 'CMakeLists.txt'
-      - '.github/workflows/build-plugin.yml'
-      - '.github/workflows/build-gauntlet.yml'
   workflow_dispatch:
     inputs:
       mac:
