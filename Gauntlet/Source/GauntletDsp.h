@@ -1,73 +1,119 @@
 #pragma once
 
-// Gauntlet DSP: a chain of four effects, each one a small game. The game's
-// state is the modulation source, so you play the effect rather than turning
-// its knobs. Everything runs on the audio thread from the seeded RNG, so Lock
-// Randomness renders the same "run" every time.
+// Gauntlet DSP: a chain of four effects, each one a small game you play in the
+// editor. The games run in the editor and send what happens here as events
+// (SkProcessorBase::postEvent); nothing plays by itself. When nobody plays, a
+// game rests and lets the sound through.
 //
-//   Ricochet    - a ball bounces around a box. Each wall it hits fires a grain
-//                 of delayed audio, panned to where it hit (floor darker,
-//                 ceiling brighter). Pinball: one endless ball, its x and y
-//                 bounce rates set by the Bounce Pattern (polyrhythms that lock
-//                 to the host tempo). Drop: every input hit drops a ball that
-//                 carries that moment and replays it on each bounce, faster and
-//                 quieter, like a real bouncing ball.
+//   Ricochet    - bat a wisp around with a paddle and break the runes. Every
+//                 bounce fires a grain of delayed audio from where it hit, on
+//                 the tempo grid (top brighter, paddle warmer, a rune an octave
+//                 up). Miss the wisp and the echoes stop until you serve again.
 //   Fishing     - a resonant filter. The hook's depth is the cutoff. Cast, wait
-//                 (the bobber bobs), a fish bites, then it fights: tugs and line
-//                 tension pull the cutoff and push the resonance until you land
-//                 it (the filter opens) or the line snaps.
-//   Cauldron    - saturation brewed from five ingredients (Ember tube, Bone
-//                 fuzz, Frost fold, Venom octave, Moss tape). Stirring rotates
-//                 which one dominates; dropping a dose adds a burst that
-//                 dissolves; boiling over adds feedback and popping bubbles.
-//   Dice Tower  - on the beat the dice roll. With luck, they choose a repeat:
-//                 slice length, effect (repeat, reverse, half or double speed,
-//                 fading stutter) and how long it holds.
+//                 for a bite, strike, then reel against the fish: line tension
+//                 adds resonance and the fish tugs on the tempo grid until you
+//                 land it (the filter rings open) or the line snaps.
+//   Cauldron    - saturation brewed from what you drop in the pot (Ember tube,
+//                 Bone fuzz, Frost fold, Venom octave, Moss tape). Stirring
+//                 heats it; run it hot and it boils over. It all cools off.
+//   Dice Tower  - roll three dice; on the next beat they become a stutter:
+//                 slice length, effect and how long it holds. Pairs reverse,
+//                 straights ratchet up, three of a kind stop the tape.
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "GauntletParams.h"
 #include <array>
+#include <algorithm>
+#include <limits>
 
 namespace gnt
 {
+    // What a roll of three dice does (shared by the engine and the editor).
+    struct DicePlan
+    {
+        enum Kind { repeat = 0, reverse, halfSpeed, doubleSpeed, fading, tapeStop, ratchet };
+        enum Combo { none = 0, pair, straight, triple };
+        int kind = repeat, combo = none;
+        double sliceBeats = 0.25, holdBeats = 1.0;
+
+        static DicePlan from (int a, int b, int c)
+        {
+            DicePlan p;
+            a = std::max (1, std::min (6, a)); b = std::max (1, std::min (6, b)); c = std::max (1, std::min (6, c));
+            const double slices[6] = { 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 };
+            const int fx[6] = { repeat, repeat, halfSpeed, doubleSpeed, fading, reverse };
+            const double holds[6] = { 0.5, 1.0, 1.0, 2.0, 2.0, 4.0 };
+            p.sliceBeats = slices[a - 1];
+            p.kind = fx[b - 1];
+            p.holdBeats = std::max (p.sliceBeats, holds[c - 1]);
+
+            int s[3] = { a, b, c };
+            std::sort (s, s + 3);
+            if (s[0] == s[2])
+            {
+                p.combo = triple; p.kind = tapeStop;
+                p.holdBeats = s[0] == 6 ? 4.0 : 2.0;
+                p.sliceBeats = p.holdBeats;
+            }
+            else if (s[1] == s[0] + 1 && s[2] == s[1] + 1)
+            {
+                p.combo = straight; p.kind = ratchet;
+                p.holdBeats = 2.0; p.sliceBeats = 0.25;
+            }
+            else if (s[0] == s[1] || s[1] == s[2])
+            {
+                p.combo = pair; p.kind = reverse;
+                p.holdBeats = std::max (p.holdBeats, 1.0);
+            }
+            return p;
+        }
+
+        static const char* kindName (int k)
+        {
+            static const char* n[7] = { "Repeat", "Reverse", "Half Speed", "Double Speed", "Fading Stutter", "Tape Stop", "Ratchet" };
+            return n[std::max (0, std::min (6, k))];
+        }
+        static const char* comboName (int c)
+        {
+            static const char* n[4] = { "", "Pair!", "Straight!", "Three of a kind!" };
+            return n[std::max (0, std::min (3, c))];
+        }
+    };
+
     class Dsp
     {
     public:
-        static constexpr int NB = 6, NV = 16, NHIT = 12;
+        static constexpr int NV = 24, NPEND = 32;
 
         struct View
         {
             std::array<int, 4> slots {};
             std::array<float, 4> slotLevel {};
+            float bpm = 120, beat = 0;
             // Ricochet
-            std::array<float, NB * 2> ball {};
-            std::array<float, NB> ballE {};
-            std::array<float, NHIT * 3> hits {};     // x, y, age (s)
-            std::array<float, 4> wallFlash {};       // left, right, top, bottom
-            float bumperR = 0, bumperFlash = 0;
-            int rcMode = 0, pattern = 0;
+            float echoSec = 0.375f;
+            int echoesOn = 0;
             // Fishing
-            int fsState = 0, caught = 0, lost = 0;
-            float depth = 0, castDepth = 0.7f, tension = 0, cutoff = 1000, stateTime = 0, fishDepth = 0, bite = 0;
-            bool fsAuto = true;
+            float cutoff = 18000, tug = 0, q = 0.7f;
+            int tugCount = 0;
             // Cauldron
-            std::array<float, 5> weights {}, doses {};
-            float boil = 0, heat = 0, stirPhase = 0, drive = 0;
+            std::array<float, 5> pot {};
+            float heat = 0, boil = 0, drive = 0;
             int pops = 0;
             // Dice Tower
-            std::array<int, 3> dice { 1, 1, 1 };
-            int numDice = 3, rollCount = 0, effect = 0;
-            bool active = false, lucky = false;
-            float sliceBeats = 0.25f, holdBeats = 1, progress = 0, beat = 0, every = 1, bpm = 120;
+            bool armed = false, active = false;
+            float progress = 0, untilStart = 0;
+            int kind = 0, combo = 0, rollCount = 0;
+            float sliceBeats = 0.25f, holdBeats = 1;
         };
 
         //======================================================================
         void prepare (double sampleRate)
         {
             sr = sampleRate;
-            rcL.init ((int) (sr * 4.2)); rcR.init ((int) (sr * 4.2));
-            dcRingL.init ((int) (sr * 6.0)); dcRingR.init ((int) (sr * 6.0));
+            rcL.init ((int) (sr * 4.6)); rcR.init ((int) (sr * 4.6));
+            dcRingL.init ((int) (sr * 9.0)); dcRingR.init ((int) (sr * 9.0));
             for (auto& c : boilComb) c.init ((int) (sr * 0.012) + 8);
             for (auto& w : wow) w.init ((int) (sr * 0.01) + 8);
             for (auto& p : pop) p.reset();
@@ -75,13 +121,8 @@ namespace gnt
             spatial.prepare (sr);
             objL.prepare (sr); objR.prepare (sr);
             objL.set (-0.52, 0.0, 2.0); objR.set (0.52, 0.0, 2.0);   // binaural: the stereo pair, at your ears
-            fastEnv.set (sr, 0.0008, 0.03);
-            slowEnv.set (sr, 0.03, 0.35);
             cdInEnv.set (sr, 0.05, 0.4);
             cdOutEnv.set (sr, 0.05, 0.4);
-            fishDrift.set (sr, 0.35);
-            fishDrift2.set (sr, 1.3);
-            chop.set (sr, 0.8);
             reset();
         }
 
@@ -91,15 +132,14 @@ namespace gnt
             for (auto& c : boilComb) c.clear();
             for (auto& w : wow) w.clear();
             limiter.reset();
-            for (auto& b : balls) b = Ball {};
             for (auto& v : voices) v.on = false;
-            for (auto& h : hitList) h = Hit {};
-            fsState = fsReeled; fsTimer = 0; depth = 0; tension = 0; caught = lost = 0; snapTimer = 0;
+            for (auto& p : pend) p.on = false;
             svfL = svfR = Svf {};
             cutoffLog = std::log (18000.0);
-            doses.fill (0.0);
-            dcActive = false; rollCount = 0;
-            beat = 0.0; lastRollIdx = -1; ctl = 0; fbL = fbR = 0;
+            fsTarget = fsDepthSm = fsTension = fsTensionSm = 0.0; fsState = fsIdle; fsAct = 0.0; tug = ring = 0.0;
+            pot.fill (0.0); wNow.fill (0.0); heat = 0.0; cdAct = 0.0;
+            dcActive = dcArmed = false;
+            ctl = 0; fbL = fbR = 0;
             dirty = true;
         }
 
@@ -112,43 +152,73 @@ namespace gnt
         }
 
         void regenerate (unsigned int newSeed) { rng.seed (newSeed); }
+        void command (int) {}
 
         void setTransport (double newBpm, double ppq, bool playing)
         {
             bpm = sk::clampd (newBpm, 20.0, 400.0);
-            if (playing)
-            {
-                const bool jump = ! hostPlaying || std::abs (ppq - beat) > 0.02;
-                beat = ppq;
-                if (jump)
-                {
-                    // starting (or looping) exactly on a roll point rolls there too
-                    const double e = std::max (0.125, every);
-                    const long long idx = (long long) std::floor (beat / e + 1e-9);
-                    lastRollIdx = (beat / e - (double) idx) < 0.02 ? idx - 1 : idx;
-                }
-            }
+            if (playing) beat = ppq;
             hostPlaying = playing;
         }
 
-        void command (int c)
+        //======================================================================
+        // What happened in the games (audio thread, at the start of a block).
+        void event (int type, float a, float b, float c)
         {
-            if (c == cmdDropBall) dropBall (rng.range (0.2, 0.8));
-            else if (c == cmdNudge)
+            switch (type)
             {
-                auto& b = balls[0];
-                b.vx *= rng.range (0.85, 1.2); b.vy *= rng.range (0.85, 1.2);
-                if (rng.chance (0.5)) b.vx = -b.vx;
-                nudged = true;
+                case evRcHit:
+                {
+                    const double q = quantBeats();
+                    long long at = samples;
+                    if (q > 0.0)
+                    {
+                        const double next = std::ceil (beat / q - 1e-6) * q;
+                        at += (long long) std::max (0.0, (next - beat) * 60.0 / bpm * sr);
+                    }
+                    for (auto& p : pend)
+                        if (! p.on) { p = { true, at, (double) a, (int) b, (double) c }; nextDue = std::min (nextDue, at); break; }
+                    break;
+                }
+                case evFsLine:
+                    fsTarget = sk::clampd (a, 0.0, 1.0);
+                    fsTension = sk::clampd (b, 0.0, 1.0);
+                    fsState = (int) c;
+                    fsHeard = timeS;
+                    break;
+                case evFsLanded:
+                    ring = 0.6 + 0.4 * sk::clampd (a, 0.0, 1.0);
+                    fsHeard = timeS;
+                    break;
+                case evCdAdd:
+                {
+                    const int i = std::max (0, std::min (4, (int) a));
+                    pot[(size_t) i] = std::min (1.6, pot[(size_t) i] + (double) b);
+                    pops += 4;
+                    break;
+                }
+                case evCdStir:
+                    stirSpeed = sk::clampd (a, 0.0, 1.0);
+                    stirHeard = timeS;
+                    break;
+                case evCdEmpty:
+                    pot.fill (0.0); heat = 0.0;
+                    break;
+                case evDcRoll:
+                {
+                    plan = DicePlan::from ((int) a, (int) b, (int) c);
+                    const double e = landsBeats();
+                    const double next = std::ceil (beat / e - 1e-6) * e;
+                    dcStartAt = samples + (long long) std::max (0.0, (next - beat) * 60.0 / bpm * sr);
+                    dcArmed = true;
+                    ++rollCount;
+                    break;
+                }
+                case evDcCancel:
+                    dcArmed = false; dcActive = false;
+                    break;
+                default: break;
             }
-            else if (c == cmdFishAction) fishAction();
-            else if (c >= cmdIngredient0 && c <= cmdIngredient4)
-            {
-                auto& d = doses[(size_t) (c - cmdIngredient0)];
-                d = std::min (1.5, d + 0.6);
-                pops += 3;
-            }
-            else if (c == cmdRoll) manualRoll = true;
         }
 
         //======================================================================
@@ -165,43 +235,32 @@ namespace gnt
             {
                 int gm = (int) std::lround (v[pSlot1 + s]);
                 if (gm < 0 || gm >= numGames) gm = gameOff;
+                slotGame[(size_t) s] = gm;
                 if (gm != gameOff && used[gm]) gm = gameOff;
                 used[gm] = true;
                 chain[(size_t) s] = gm;
-                slotGame[(size_t) s] = (int) std::lround (v[pSlot1 + s]);
             }
 
-            rcMode    = (int) std::lround (v[pRcMode]);
-            rcSync    = v[pRcSync] > 0.5f;
-            rcRate    = v[pRcRate];
-            rcDiv     = (int) std::lround (v[pRcDiv]);
-            rcPattern = (int) std::lround (v[pRcPattern]);
-            rcEcho    = v[pRcEcho] * 0.001;
-            rcGrain   = v[pRcGrain] * 0.001;
-            rcFb      = v[pRcFeedback] / 100.0;
-            rcBounce  = v[pRcBounce] / 100.0;
-            rcGravity = v[pRcGravity] / 100.0;
-            rcBumper  = v[pRcBumper] / 100.0;
-            rcTone    = v[pRcTone] / 100.0;
+            rcSync  = v[pRcSync] > 0.5f;
+            rcDiv   = (int) std::lround (v[pRcDiv]);
+            rcEcho  = v[pRcEcho] * 0.001;
+            rcQuant = (int) std::lround (v[pRcQuant]);
+            rcGrain = v[pRcGrain] * 0.001;
+            rcFb    = v[pRcFeedback] / 100.0;
+            rcTone  = v[pRcTone] / 100.0;
             mixGains (v[pRcMix] / 100.0, rcDry, rcWet);
 
-            fsAuto  = v[pFsAuto] > 0.5f;
-            fsType  = (int) std::lround (v[pFsType]);
-            fsCast  = v[pFsCast] / 100.0;
-            fsReel  = v[pFsReel] / 100.0;
-            fsBite  = v[pFsBite];
-            fsFight = v[pFsFight] / 100.0;
-            fsRes   = v[pFsRes] / 100.0;
-            fsBob   = v[pFsBob] / 100.0;
-            crossfade (v[pFsMix] / 100.0, fsDry, fsWet);
+            fsType   = (int) std::lround (v[pFsType]);
+            fsRange  = v[pFsDepth] / 100.0;
+            fsRes    = v[pFsRes] / 100.0;
+            fsStrength = v[pFsFight] / 100.0;
+            fsGroove = (int) std::lround (v[pFsGroove]);
+            fsMix    = v[pFsMix] / 100.0;
 
-            cdHeat = v[pCdHeat] / 100.0;
-            for (int i = 0; i < 5; ++i) cdIng[(size_t) i] = v[pCdEmber + i] / 100.0;
-            cdStir = v[pCdStir] / 100.0;
+            cdBase = v[pCdHeat] / 100.0;
             cdBoil = v[pCdBoil] / 100.0;
-            cdDissolve = v[pCdDissolve];
-            crossfade (v[pCdMix] / 100.0, cdDry, cdWet);
-            cdPre = sk::dbToLin (cdHeat * 30.0);
+            cdCool = v[pCdCool];
+            cdMix  = v[pCdMix] / 100.0;
             {
                 const double t = v[pCdTone] / 100.0;
                 for (int c = 0; c < 2; ++c)
@@ -211,13 +270,10 @@ namespace gnt
                 }
             }
 
-            dcDice   = std::max (1, std::min (3, (int) std::lround (v[pDcDice])));
             {
-                const double ev[5] = { 0.5, 1.0, 2.0, 4.0, 8.0 };
-                every = ev[std::max (0, std::min (4, (int) std::lround (v[pDcEvery])))];
+                const double ev[4] = { 0.5, 1.0, 2.0, 4.0 };
+                lands = ev[std::max (0, std::min (3, (int) std::lround (v[pDcLands])))];
             }
-            dcLuck   = v[pDcLuck] / 100.0;
-            dcHold   = v[pDcHold] / 100.0;
             dcSmooth = std::max (8.0, v[pDcSmooth] * 0.001 * sr);
             crossfade (v[pDcMix] / 100.0, dcDry, dcWet);
 
@@ -236,18 +292,11 @@ namespace gnt
         inline void process (double inL, double inR, double* out)
         {
             // the shared clock: host beats while playing, free-running otherwise
-            const double beatInc = bpm / 60.0 / sr;
-            beat += beatInc;
+            beat += bpm / 60.0 / sr;
             timeS += 1.0 / sr;
+            ++samples;
 
-            const double mono = 0.5 * (inL + inR);
-            const double fe = fastEnv.process (mono), se = slowEnv.process (mono);
-            if (holdoff > 0) --holdoff;
-            bool onset = false;
-            if (holdoff <= 0 && fe > 0.015 && fe > se * 2.0) { onset = true; holdoff = (int) (0.09 * sr); }
-
-            if (++ctl >= kCtl) { ctl = 0; control (onset); }
-            else if (onset) pendingOnset = true;
+            if (++ctl >= kCtl) { ctl = 0; control(); }
 
             double l = inL, r = inR;
             for (int s = 0; s < 4; ++s)
@@ -289,56 +338,41 @@ namespace gnt
 
         void fillView (View& vw) const
         {
-            for (int s = 0; s < 4; ++s) { vw.slots[(size_t) s] = slotGame[(size_t) s]; vw.slotLevel[(size_t) s] = (float) std::min (1.0, slotLvl[(size_t) s] * 6.0); }
-            for (int i = 0; i < NB; ++i)
+            for (int s = 0; s < 4; ++s)
             {
-                const auto& b = balls[(size_t) i];
-                vw.ball[(size_t) (i * 2)] = (float) b.x;
-                vw.ball[(size_t) (i * 2 + 1)] = (float) b.y;
-                vw.ballE[(size_t) i] = b.alive ? (float) b.energy : 0.0f;
+                vw.slots[(size_t) s] = slotGame[(size_t) s];
+                vw.slotLevel[(size_t) s] = (float) std::min (1.0, slotLvl[(size_t) s] * 6.0);
             }
-            for (int i = 0; i < NHIT; ++i)
-            {
-                const auto& h = hitList[(size_t) i];
-                vw.hits[(size_t) (i * 3)] = (float) h.x;
-                vw.hits[(size_t) (i * 3 + 1)] = (float) h.y;
-                vw.hits[(size_t) (i * 3 + 2)] = h.t < 0 ? 99.0f : (float) (timeS - h.t);
-            }
-            for (int w = 0; w < 4; ++w) vw.wallFlash[(size_t) w] = (float) wallFlash[(size_t) w];
-            vw.bumperR = (float) bumperRadius();
-            vw.bumperFlash = (float) bumperFlash;
-            vw.rcMode = rcMode; vw.pattern = rcPattern;
+            vw.bpm = (float) bpm; vw.beat = (float) beat;
 
-            vw.fsState = fsState; vw.caught = caught; vw.lost = lost;
-            vw.depth = (float) depth; vw.castDepth = (float) fsCast; vw.tension = (float) tension;
-            vw.cutoff = (float) std::exp (cutoffLog); vw.stateTime = (float) fsTimer; vw.fishDepth = (float) fishDepthShown;
-            vw.bite = (float) biteShake; vw.fsAuto = fsAuto;
+            vw.echoSec = (float) echoSeconds();
+            int on = 0;
+            for (const auto& v : voices) if (v.on) ++on;
+            vw.echoesOn = on;
 
-            for (int i = 0; i < 5; ++i) { vw.weights[(size_t) i] = (float) wNow[(size_t) i]; vw.doses[(size_t) i] = (float) doses[(size_t) i]; }
-            vw.boil = (float) boilLevel; vw.heat = (float) cdHeat; vw.stirPhase = (float) stirPhase; vw.pops = popCount;
+            vw.cutoff = (float) std::exp (cutoffLog); vw.tug = (float) tug; vw.q = (float) qNow; vw.tugCount = tugCount;
+
+            for (int i = 0; i < 5; ++i) vw.pot[(size_t) i] = (float) pot[(size_t) i];
+            vw.heat = (float) std::min (1.0, heat); vw.boil = (float) boilLevel; vw.pops = popCount;
             vw.drive = (float) std::min (1.0, cdDriveShown);
 
-            vw.dice = diceFaces; vw.numDice = dcDice; vw.rollCount = rollCount; vw.effect = dcEffect;
-            vw.active = dcActive; vw.lucky = lastLucky;
-            vw.sliceBeats = (float) sliceBeats; vw.holdBeats = (float) holdBeats;
+            vw.armed = dcArmed; vw.active = dcActive; vw.kind = plan.kind; vw.combo = plan.combo; vw.rollCount = rollCount;
             vw.progress = dcActive ? (float) sk::clampd ((double) dcPos / std::max (1.0, holdLen), 0.0, 1.0) : 0.0f;
-            vw.beat = (float) beat; vw.every = (float) every; vw.bpm = (float) bpm;
+            vw.untilStart = dcArmed ? (float) ((double) (dcStartAt - samples) / sr * bpm / 60.0) : 0.0f;
+            vw.sliceBeats = (float) plan.sliceBeats; vw.holdBeats = (float) plan.holdBeats;
         }
 
     private:
         static constexpr int kCtl = 16;
 
-        enum FishState { fsReeled = 0, fsCasting, fsWaiting, fsBiting, fsFighting, fsLanded, fsSnapped };
-
-        struct Ball { double x = 0.3, y = 0.2, vx = 0.5, vy = 0.3, energy = 1.0; double born = 0; bool alive = false; int hitsLeft = 0; };
         struct Voice
         {
-            bool on = false;
+            bool on = false, octave = false;
             double delay = 0, gain = 0, gl = 1, gr = 1;
             int pos = 0, len = 1, att = 1;
             sk::Lp1 lpL, lpR, hpL, hpR;
         };
-        struct Hit { double x = 0, y = 0, t = -1; };
+        struct Pending { bool on = false; long long at = 0; double x = 0.5; int surface = 0; double energy = 1.0; };
 
         struct Svf
         {
@@ -365,180 +399,72 @@ namespace gnt
             dry = std::min (1.0, 2.0 * (1.0 - m));
             wet = std::min (1.0, 2.0 * m);
         }
-        // in-line effects: a plain crossfade
         static void crossfade (double m, double& dry, double& wet) { dry = 1.0 - m; wet = m; }
 
-        //======================================================================
-        // Control rate: game physics and state machines.
-        void control (bool onset)
+        double quantBeats() const { const double q[4] = { 0.0, 0.5, 0.25, 0.125 }; return q[std::max (0, std::min (3, rcQuant))]; }
+        double landsBeats() const { return lands; }
+        double echoSeconds() const
         {
-            onset = onset || pendingOnset;
-            pendingOnset = false;
+            const double d[7] = { 2.0, 1.0, 1.5, 0.5, 0.75, 1.0 / 3.0, 0.25 };
+            const double s = rcSync ? d[std::max (0, std::min (6, rcDiv))] * 60.0 / bpm : rcEcho;
+            return sk::clampd (s, 0.005, 4.3);
+        }
+
+        //======================================================================
+        // Control rate
+        void control()
+        {
             const double dt = kCtl / sr;
-            if (usesGame (gameRicochet)) ricochetControl (dt, onset);
             if (usesGame (gameFishing))  fishingControl (dt);
             if (usesGame (gameCauldron)) cauldronControl (dt);
-            if (usesGame (gameDice))     diceControl();
-            const double fade = std::exp (-dt / 0.12);
-            for (auto& w : wallFlash) w *= fade;
-            bumperFlash *= fade;
         }
 
         bool usesGame (int gm) const { for (int g : chain) if (g == gm) return true; return false; }
 
         //======================================================================
         // Ricochet
-        double divisionBeats() const
+        void fireGrain (double x, int surface, double gain)
         {
-            const double d[6] = { 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 };
-            return d[std::max (0, std::min (5, rcDiv))];
-        }
-        void patternMN (int& m, int& n) const
-        {
-            const int pm[7][2] = { { 1, 1 }, { 1, 2 }, { 2, 1 }, { 2, 3 }, { 3, 2 }, { 1, 3 }, { 3, 4 } };
-            const int p = std::max (0, std::min (6, rcPattern));
-            m = pm[p][0]; n = pm[p][1];
-        }
-        double bumperRadius() const { return rcBumper > 0.005 ? 0.05 + 0.22 * rcBumper : 0.0; }
-
-        // position on a 0..1 bounce from a running coordinate (triangle wave)
-        static double tri (double t) { const double f = t - std::floor (t); return ((long long) std::floor (t)) % 2 == 0 ? f : 1.0 - f; }
-
-        void dropBall (double x)
-        {
-            int k = -1;
-            double oldest = 1e30;
-            for (int i = 0; i < NB; ++i)
-            {
-                if (! balls[(size_t) i].alive) { k = i; break; }
-                if (balls[(size_t) i].born < oldest) { oldest = balls[(size_t) i].born; k = i; }
-            }
-            auto& b = balls[(size_t) k];
-            b.alive = true; b.x = x; b.y = 0.0; b.vx = rng.range (-0.18, 0.18); b.vy = 0.0; b.energy = 1.0;
-            b.born = timeS; b.hitsLeft = 40;
-        }
-
-        void ricochetControl (double dt, bool onset)
-        {
-            int m, n;
-            patternMN (m, n);
-            const double bumpR = bumperRadius();
-
-            if (rcMode == 0)
-            {
-                // Pinball: one endless ball
-                auto& b = balls[0];
-                for (int i = 1; i < NB; ++i) balls[(size_t) i].alive = false;
-                const double periodS = rcSync ? divisionBeats() * 60.0 / bpm : 1.0 / std::max (0.05, rcRate);
-                const bool analytic = rcGravity < 0.005 && bumpR <= 0.0 && ! nudged;
-                if (analytic)
-                {
-                    // locked to the clock: x walls every m pulses, y walls every n pulses
-                    const double pulses = rcSync ? beat / divisionBeats() : timeS / periodS;
-                    const double tx = pulses / m + 0.5, ty = pulses / n + 0.5;
-                    const long long ix = (long long) std::floor (tx), iy = (long long) std::floor (ty);
-                    if (b.alive && ix != lastIx) hit (ix % 2 == 0 ? 0 : 1, tri (tx), tri (ty), 1.0, rcEcho);
-                    if (b.alive && iy != lastIy) hit (iy % 2 == 0 ? 2 : 3, tri (tx), tri (ty), 1.0, rcEcho);
-                    lastIx = ix; lastIy = iy;
-                    const double px = b.x, py = b.y;
-                    b.x = tri (tx); b.y = tri (ty);
-                    b.vx = (b.x - px) / dt; b.vy = (b.y - py) / dt;
-                    b.alive = true; b.energy = 1.0;
-                    return;
-                }
-                if (! b.alive) { b.alive = true; b.x = 0.3; b.y = 0.4; }
-                const double sx = 1.0 / (m * periodS), sy = 1.0 / (n * periodS);
-                if (std::abs (b.vx) < 1e-6) b.vx = sx;
-                if (std::abs (b.vy) < 1e-6) b.vy = sy;
-                // keep its speed near the pattern's speed (gravity bends, bumpers deflect)
-                const double target = std::hypot (sx, sy), cur = std::hypot (b.vx, b.vy);
-                if (cur > 1e-9) { const double k = 1.0 + (target / cur - 1.0) * 0.02; b.vx *= k; b.vy *= k; }
-                b.vy += rcGravity * 6.0 * target * dt;
-                moveBall (b, dt, bumpR, 1.0, false);
-                b.energy = 1.0;
-                return;
-            }
-
-            // Drop: input hits drop balls that replay that moment on every bounce
-            nudged = false;
-            if (onset) dropBall (rng.range (0.2, 0.8));
-            const double fall = std::max (0.03, rcEcho);
-            const double G = 2.0 / (fall * fall);   // the first bounce lands one Echo Time after the drop
-            for (auto& b : balls)
-            {
-                if (! b.alive) continue;
-                b.vy += G * dt;
-                moveBall (b, dt, bumpR, rcBounce, true);
-                if (b.energy < 0.03 || timeS - b.born > 3.9 || b.hitsLeft <= 0) b.alive = false;
-            }
-        }
-
-        void moveBall (Ball& b, double dt, double bumpR, double restitution, bool carriesMoment)
-        {
-            b.x += b.vx * dt; b.y += b.vy * dt;
-            auto delayFor = [&] { return carriesMoment ? timeS - b.born : rcEcho; };
-            if (b.x < 0.0) { b.x = -b.x; b.vx = std::abs (b.vx); hit (0, b.x, b.y, b.energy * (carriesMoment ? 0.6 : 1.0), delayFor()); }
-            if (b.x > 1.0) { b.x = 2.0 - b.x; b.vx = -std::abs (b.vx); hit (1, b.x, b.y, b.energy * (carriesMoment ? 0.6 : 1.0), delayFor()); }
-            if (b.y < 0.0) { b.y = -b.y; b.vy = std::abs (b.vy); hit (2, b.x, b.y, b.energy, delayFor()); }
-            if (b.y > 1.0)
-            {
-                b.y = 2.0 - b.y;
-                const double e = b.energy;
-                b.vy = -std::abs (b.vy) * restitution;
-                if (carriesMoment) { b.energy *= restitution; --b.hitsLeft; }
-                hit (3, b.x, b.y, e, delayFor());
-                if (carriesMoment && std::abs (b.vy) < 0.05) b.alive = false;
-            }
-            if (bumpR > 0.0)
-            {
-                const double dx = b.x - 0.5, dy = b.y - 0.5, d = std::hypot (dx, dy);
-                if (d < bumpR && d > 1e-6)
-                {
-                    const double nx = dx / d, ny = dy / d, dot = b.vx * nx + b.vy * ny;
-                    if (dot < 0.0) { b.vx -= 2.0 * dot * nx; b.vy -= 2.0 * dot * ny; }
-                    b.x = 0.5 + nx * bumpR; b.y = 0.5 + ny * bumpR;
-                    hit (4, b.x, b.y, b.energy * 0.85, delayFor());
-                }
-            }
-        }
-
-        // A wall was hit: fire a grain of the delayed signal from there.
-        void hit (int wall, double x, double y, double gain, double delayS)
-        {
-            if (wall < 4) wallFlash[(size_t) wall] = 1.0; else bumperFlash = 1.0;
-            hitList[(size_t) hitPos] = { x, y, timeS };
-            hitPos = (hitPos + 1) % NHIT;
-
-            int k = 0;
-            int oldestPos = -1;
+            int k = 0, oldestPos = -1;
             for (int i = 0; i < NV; ++i)
             {
-                if (! voices[(size_t) i].on) { k = i; oldestPos = -1; break; }
+                if (! voices[(size_t) i].on) { k = i; break; }
                 if (voices[(size_t) i].pos > oldestPos) { oldestPos = voices[(size_t) i].pos; k = i; }
             }
             auto& v = voices[(size_t) k];
             v.on = true;
             v.pos = 0;
-            v.len = std::max (64, (int) (rcGrain * sr));
+            v.octave = surface == 3;
+            v.delay = sk::clampd (echoSeconds() * sr, 2.0, rcL.size - 4.0);
+            v.len = std::max (64, (int) (rcGrain * sr * (v.octave ? 1.3 : 1.0)));
+            if (v.octave) v.len = std::min (v.len, (int) (rcL.size - v.delay - 8.0));
             v.att = std::max (16, std::min (v.len / 4, (int) (0.004 * sr)));
-            v.delay = sk::clampd (delayS * sr, 1.0, rcL.size - 4.0);
-            v.gain = gain;
-            const double pan = (x - 0.5) * 1.8;
-            sk::panGains (pan, v.gl, v.gr);
-            // the wall colours the grain: floor darker, ceiling brighter
+            v.gain = sk::clampd (gain, 0.0, 1.0) * (v.octave ? 0.9 : 1.0);
+            sk::panGains ((x - 0.5) * 1.8, v.gl, v.gr);
+            // the surface colours the grain: top brighter, paddle warmer, a rune bright and an octave up
             const double tone = std::pow (2.0, rcTone * 2.0);
-            double lpHz = 9000.0, hpHz = 90.0;
-            if (wall == 3) { lpHz = 2600.0; hpHz = 60.0; }
-            else if (wall == 2) { lpHz = 15000.0; hpHz = 450.0; }
-            else if (wall == 4) { lpHz = 5200.0; hpHz = 260.0; }
-            v.lpL.c = v.lpR.c = sk::lpCoef (lpHz * tone, sr);
+            double lpHz = 9000.0, hpHz = 110.0;
+            if (surface == 0)      { lpHz = 15000.0; hpHz = 380.0; }
+            else if (surface == 2) { lpHz = 3200.0;  hpHz = 60.0; }
+            else if (surface == 3) { lpHz = 16000.0; hpHz = 250.0; }
+            v.lpL.c = v.lpR.c = sk::lpCoef (std::min (lpHz * tone, sr * 0.45), sr);
             v.hpL.c = v.hpR.c = sk::lpCoef (hpHz * tone, sr);
             v.lpL.s = v.lpR.s = v.hpL.s = v.hpR.s = 0.0;
-            (void) y;
         }
 
         inline void ricochet (double& l, double& r)
         {
+            if (samples >= nextDue)
+            {
+                nextDue = std::numeric_limits<long long>::max();
+                for (auto& p : pend)
+                {
+                    if (! p.on) continue;
+                    if (p.at <= samples) { fireGrain (p.x, p.surface, p.energy); p.on = false; }
+                    else nextDue = std::min (nextDue, p.at);
+                }
+            }
+
             // the delay line hears the input plus the echoes fed back
             rcL.push (l + std::tanh (fbL * rcFb));
             rcR.push (r + std::tanh (fbR * rcFb));
@@ -548,10 +474,11 @@ namespace gnt
                 if (! v.on) continue;
                 const double u = (double) v.pos;
                 const double a = std::min (1.0, u / v.att);
-                const double rel = std::max (1.0, (v.len - v.att) * 1.0);
+                const double rel = std::max (1.0, (double) (v.len - v.att));
                 const double rr = std::max (0.0, 1.0 - (u - v.att) / rel);
                 const double env = a * (u < v.att ? 1.0 : rr * rr) * v.gain;
-                double sl = rcL.read (v.delay), sr2 = rcR.read (v.delay);
+                const double ago = v.octave ? v.delay + (double) v.len - u : v.delay;   // a rune reads twice as fast: an octave up
+                double sl = rcL.read (ago), sr2 = rcR.read (ago);
                 sl = v.lpL.process (sl); sl -= v.hpL.process (sl);
                 sr2 = v.lpR.process (sr2); sr2 -= v.hpR.process (sr2);
                 const double mono = 0.5 * (sl + sr2);
@@ -566,158 +493,115 @@ namespace gnt
 
         //======================================================================
         // Fishing
-        void fishAction()
-        {
-            if (fsState == fsReeled) { fsState = fsCasting; fsTimer = 0; }
-            else if (fsState == fsBiting) hook();
-            else if (fsState == fsWaiting && ! fsAuto) { fsState = fsReeled; fsTimer = 0; }   // reel in early
-        }
-
-        void hook()
-        {
-            fsState = fsFighting; fsTimer = 0;
-            fishStrength = (0.3 + 0.7 * fsFight) * rng.range (0.6, 1.4);
-            snapTimer = 0;
-        }
-
         void fishingControl (double dt)
         {
-            fsTimer += dt;
-            const double castTarget = fsCast;
-            double want = depth;
-            biteShake *= 0.9;
-            switch (fsState)
-            {
-                case fsReeled:
-                    want = 0.0;
-                    tension *= 0.9;
-                    if (fsAuto && fsTimer > 0.9) { fsState = fsCasting; fsTimer = 0; }
-                    break;
-                case fsCasting:
-                {
-                    const double u = std::min (1.0, fsTimer / 0.5);
-                    want = castTarget * (1.0 - (1.0 - u) * (1.0 - u));
-                    depth = want;
-                    if (u >= 1.0) { fsState = fsWaiting; fsTimer = 0; waitPhase = 0; }
-                    break;
-                }
-                case fsWaiting:
-                {
-                    waitPhase += dt * 0.35;
-                    const double c = chop.process (rng, kCtl) - 0.5;
-                    want = castTarget + fsBob * (0.06 * sk::sin01 (waitPhase) + 0.05 * c);
-                    depth = want;
-                    tension *= 0.95;
-                    if (rng.chance (fsBite / 60.0 * dt)) { fsState = fsBiting; fsTimer = 0; strikeAt = rng.range (0.15, 0.5); }
-                    break;
-                }
-                case fsBiting:
-                {
-                    // nibbles: the bobber is jerked under
-                    biteShake = 1.0;
-                    want = castTarget + 0.1 * (0.5 + 0.5 * fsFight) * std::abs (sk::sin01 (fsTimer * 7.0)) + 0.03 * fsBob;
-                    depth = want;
-                    if (fsAuto && fsTimer > strikeAt) hook();
-                    else if (fsTimer > (fsAuto ? 0.7 : 1.0)) { fsState = fsWaiting; fsTimer = 0; }   // missed it
-                    break;
-                }
-                case fsFighting:
-                {
-                    const double d1 = fishDrift.process (rng, kCtl), d2 = fishDrift2.process (rng, kCtl);
-                    double pull = fishStrength * (0.35 + 0.65 * d1);
-                    if (rng.chance (dt * (3.0 + 5.0 * fsFight))) jerk = rng.range (0.4, 1.0) * fishStrength;
-                    jerk *= 0.85;
-                    pull += jerk;
-                    const double reel = 0.1 + 0.9 * fsReel;
-                    depth += (pull * 0.18 * (0.7 + 0.6 * d2) - reel * 0.5) * dt;
-                    depth = sk::clampd (depth, 0.0, 1.15);
-                    const double tgtT = sk::clampd (pull * (0.45 + 0.75 * fsReel) + 0.08, 0.0, 1.2);
-                    tension += (tgtT - tension) * 0.25;
-                    if (tension > 0.93) snapTimer += dt; else snapTimer = std::max (0.0, snapTimer - dt * 0.5);
-                    want = depth;
-                    if (snapTimer > 0.35) { fsState = fsSnapped; fsTimer = 0; ++lost; }
-                    else if (depth <= 0.015) { fsState = fsLanded; fsTimer = 0; ++caught; }
-                    break;
-                }
-                case fsLanded:
-                    want = 0.0;
-                    tension *= 0.92;
-                    if (fsTimer > 1.3) { fsState = fsReeled; fsTimer = 0; }
-                    break;
-                case fsSnapped:
-                    want = 0.0;
-                    tension *= 0.7;
-                    if (fsTimer > 1.0) { fsState = fsReeled; fsTimer = 0; }
-                    break;
-                default: break;
-            }
-            if (fsState == fsReeled || fsState == fsLanded || fsState == fsSnapped)
-                depth += (want - depth) * (fsState == fsSnapped ? 0.2 : 0.06);
-            fishDepthShown = fsState == fsFighting ? depth + 0.06 : (fsState == fsBiting ? depth + 0.05 : fishDepthShown + (castTarget + 0.2 - fishDepthShown) * 0.01);
+            // nobody fishing (or the editor is closed): the line comes in
+            if (timeS - fsHeard > 0.5) { fsTarget = 0.0; fsTension = 0.0; fsState = fsIdle; }
 
-            // the cutoff follows the hook
-            const double u = sk::clampd (depth, 0.0, 1.15) / 1.15;
-            double f;
-            if (fsType == 2) f = 30.0 * std::pow (6000.0 / 30.0, u);
-            else if (fsType == 1) f = 9000.0 * std::pow (180.0 / 9000.0, u);
-            else f = 18000.0 * std::pow (140.0 / 18000.0, u);
-            cutoffLog += (std::log (f) - cutoffLog) * 0.35;
-            const double landedRing = fsState == fsLanded ? std::max (0.0, 1.0 - fsTimer / 0.6) : 0.0;
-            const double q = 0.65 + fsRes * fsRes * 9.0 + tension * 7.0 * (0.4 + 0.6 * fsRes) + landedRing * 6.0;
-            svfL.set (sr, std::exp (cutoffLog), q);
-            svfR.set (sr, std::exp (cutoffLog), q);
+            const double kS = 1.0 - std::exp (-dt / 0.03);
+            fsDepthSm += (fsTarget - fsDepthSm) * kS;
+            fsTensionSm += (fsTension - fsTensionSm) * kS;
+
+            // the fish tugs on the tempo grid while you fight it
+            const double tugDecay = std::exp (-dt / 0.13);
+            tug *= tugDecay;
+            if (fsState == fsFight)
+            {
+                const double gv[4] = { 0.0, 1.0, 0.5, 0.25 };
+                const double g = gv[std::max (0, std::min (3, fsGroove))];
+                if (g > 0.0)
+                {
+                    const long long idx = (long long) std::floor (beat / g);
+                    if (idx != lastTugIdx)
+                    {
+                        lastTugIdx = idx;
+                        if (rng.chance (0.25 + 0.3 * fsStrength)) { tug = 1.0; ++tugCount; }
+                    }
+                }
+                else if (rng.chance (dt * (2.0 + 4.0 * fsStrength))) { tug = 1.0; ++tugCount; }
+            }
+            ring *= std::exp (-dt / 0.45);
+
+            // the cutoff follows the hook (and the tugs pull it deeper)
+            const double d = sk::clampd (fsDepthSm + tug * 0.16 * (0.4 + 0.6 * fsStrength), 0.0, 1.0);
+            const double f = fishCutoff (fsType, fsRange, d);
+            cutoffLog += (std::log (f) - cutoffLog) * (1.0 - std::exp (-dt / 0.02));
+
+            // in the water the filter comes in; reeled in, it is out of the way
+            const double wantAct = (fsDepthSm > 0.01 || fsState == fsFight || ring > 0.05) ? 1.0 : 0.0;
+            fsAct += (wantAct - fsAct) * (1.0 - std::exp (-dt / 0.08));
+
+            const double resAmt = fsRes * fsRes * 8.0 * std::min (1.0, fsDepthSm * 5.0 + ring);
+            qNow = 0.707 + resAmt + fsTensionSm * 6.0 * (0.35 + 0.65 * fsRes) + ring * 7.0;
+            svfL.set (sr, std::exp (cutoffLog), qNow);
+            svfR.set (sr, std::exp (cutoffLog), qNow);
         }
 
         inline void fishing (double& l, double& r)
         {
+            if (fsAct < 1e-4) return;
             double lp, bp, hp, yl, yr;
             svfL.process (std::tanh (l * 0.9) / 0.9, lp, bp, hp);
             yl = fsType == 0 ? lp : (fsType == 1 ? bp * svfL.k : hp);
             svfR.process (std::tanh (r * 0.9) / 0.9, lp, bp, hp);
             yr = fsType == 0 ? lp : (fsType == 1 ? bp * svfR.k : hp);
-            l = l * fsDry + yl * fsWet;
-            r = r * fsDry + yr * fsWet;
+            const double w = fsAct * fsMix;
+            l += (yl - l) * w;
+            r += (yr - r) * w;
         }
 
         //======================================================================
         // Cauldron
         void cauldronControl (double dt)
         {
-            stirPhase += dt * (0.05 + 0.6 * cdStir);
-            if (stirPhase >= 1.0) stirPhase -= 1.0;
-            const double dk = std::exp (-dt / std::max (0.05, cdDissolve));
+            const double cool = std::exp (-dt / std::max (0.5, cdCool));
             double sum = 0.0;
+            const double kW = 1.0 - std::exp (-dt / 0.06);
             for (int i = 0; i < 5; ++i)
             {
-                doses[(size_t) i] *= dk;
-                const double rot = 1.0 + cdStir * 0.95 * std::cos (sk::twoPi * (stirPhase - i / 5.0));
-                const double w = std::max (0.0, (cdIng[(size_t) i] + doses[(size_t) i]) * rot);
-                wNow[(size_t) i] = w;
-                sum += w;
+                pot[(size_t) i] *= cool;
+                if (pot[(size_t) i] < 1e-4) pot[(size_t) i] = 0.0;
+                wNow[(size_t) i] += (pot[(size_t) i] - wNow[(size_t) i]) * kW;
+                sum += wNow[(size_t) i];
             }
             wSum = sum;
+            if (timeS - stirHeard < 0.15) heat = std::min (1.2, heat + stirSpeed * dt * 0.45);
+            heat *= std::exp (-dt / std::max (0.5, cdCool * 0.6));
+            if (heat < 1e-7) heat = 0.0;
+
+            const double fire = std::min (1.2, cdBase * 0.6 + heat);
+            driveDb += ((cdBase * 16.0 + heat * 26.0 + std::min (1.0, sum) * 6.0) - driveDb) * kW;
+            cdPre = sk::dbToLin (driveDb);
+
+            const double wantAct = (sum > 0.01 || cdBase > 0.004 || heat > 0.01) ? 1.0 : 0.0;
+            cdAct += (wantAct - cdAct) * (1.0 - std::exp (-dt / 0.15));
+
             const double lvl = cdInEnv.v;
-            boilLevel += ((cdHeat * cdBoil * std::min (1.0, lvl * 8.0)) - boilLevel) * 0.05;
-            // bubbles: pops get more frequent as it boils
-            if (rng.chance (dt * (0.5 + 40.0 * boilLevel) * (cdBoil > 0.01 ? 1.0 : 0.0)))
+            boilLevel += ((std::max (0.0, fire - 0.55) / 0.65 * cdBoil * std::min (1.0, lvl * 8.0 + 0.3)) - boilLevel) * 0.04;
+            stirPhase += dt * (0.08 + 1.2 * (timeS - stirHeard < 0.15 ? stirSpeed : 0.0));
+            if (stirPhase >= 1.0) stirPhase -= 1.0;
+
+            // bubbles: pops get more frequent as it boils (and when you drop things in)
+            if (pops > 0 || rng.chance (dt * 40.0 * boilLevel))
             {
-                auto& p = pop[(size_t) (popNext++ % pop.size())];
-                const double hz = rng.range (180.0, 900.0) * (1.0 + cdHeat);
-                p.set (sr, hz, rng.range (0.02, 0.07), 1.0);
-                // an impulse sized so the pop peaks at about 'amp'
-                const double amp = rng.range (0.3, 1.0) * boilLevel * 0.25;
-                popKick[(size_t) ((popNext - 1) % pop.size())] = amp * std::sin (sk::twoPi * hz / sr) / std::max (1.0e-6, p.g);
+                const bool dropped = pops > 0;
+                if (pops > 0) --pops;
+                auto& p = pop[(size_t) (popNext % pop.size())];
+                const double hz = rng.range (180.0, 900.0) * (1.0 + heat);
+                p.set (sr, hz, rng.range (0.02, 0.06), 1.0);
+                const double amp = rng.range (0.3, 1.0) * (dropped ? 0.05 : boilLevel * 0.22) * cdMix;
+                popKick[(size_t) (popNext % pop.size())] = amp * std::sin (sk::twoPi * hz / sr) / std::max (1.0e-6, p.g);
+                ++popNext;
                 ++popCount;
             }
-            if (pops > 0) { --pops; ++popCount; }
-            combDelay = (4.0 + 5.0 * sk::sin01 (stirPhase * 3.0) * 0.5 + 2.5) * 0.001 * sr;
-            wowPhase += dt * (0.6 + 0.25 * cdStir);
+            combDelay = (4.0 + 2.5 * sk::sin01 (stirPhase * 3.0) + 2.5) * 0.001 * sr;
+            wowPhase += dt * 0.7;
             if (wowPhase >= 1.0) wowPhase -= 1.0;
         }
 
         static inline double shapeEmber (double x) { return std::tanh (x + 0.3) - 0.29131261; }
         static inline double shapeBone (double x)  { return sk::clampd (x * 3.0, -1.0, 1.0) * 0.85 + 0.15 * std::tanh (x * 6.0); }
-        static inline double shapeFrost (double x) { return sk::sin01 (x * 0.32) ; }
+        static inline double shapeFrost (double x) { return sk::sin01 (x * 0.32); }
         static inline double shapeVenom (double x) { return std::tanh (0.75 * std::abs (x) * 1.6 + 0.45 * x) - 0.12; }
         static inline double shapeMoss (double x)  { return x / (1.0 + std::abs (x)); }
 
@@ -725,32 +609,32 @@ namespace gnt
         {
             const double inMono = 0.5 * (l + r);
             const double inRms = cdInEnv.process (inMono);
-            double y[2] = { l, r };
-            if (wSum < 1e-4 && cdBoil < 0.001)
+            if (cdAct < 1e-4)
             {
                 cdOutEnv.process (inMono);
+                cdDriveShown *= 0.999;
                 return;
             }
+            double y[2] = { l, r };
             const double inv = wSum > 1e-4 ? 1.0 / wSum : 0.0;
             const double mossW = wSum > 1e-4 ? wNow[4] * inv : 0.0;
-            const double fb = cdBoil * cdHeat * 0.75;
+            const double fb = boilLevel * 0.7;
             for (int c = 0; c < 2; ++c)
             {
                 double x = y[c] * cdPre;
                 x += boilComb[(size_t) c].read (combDelay) * fb;
-                double s = 0.0;
-                if (wSum > 1e-4)
+                double s;
+                if (wSum > 1e-3)
                 {
-                    s = (wNow[0] * shapeEmber (x) + wNow[1] * shapeBone (x) + wNow[2] * shapeFrost (x)
-                       + wNow[3] * shapeVenom (x) + wNow[4] * shapeMoss (x)) * inv;
+                    const double plain = std::max (0.0, 1.0 - wSum * 4.0);   // a nearly empty pot is still mostly plain heat
+                    s = ((wNow[0] * shapeEmber (x) + wNow[1] * shapeBone (x) + wNow[2] * shapeFrost (x)
+                         + wNow[3] * shapeVenom (x) + wNow[4] * shapeMoss (x)) * inv) * (1.0 - plain) + std::tanh (x) * plain;
                 }
                 else s = std::tanh (x);
                 boilComb[(size_t) c].push (std::tanh (s));
-                // DC block
                 const double d = s - dcX[(size_t) c] + 0.995 * dcY[(size_t) c];
                 dcX[(size_t) c] = s; dcY[(size_t) c] = d;
                 s = d;
-                // Moss: tape wow and a softened top
                 if (mossW > 0.01)
                 {
                     wow[(size_t) c].push (s);
@@ -759,96 +643,95 @@ namespace gnt
                     tapeLp[(size_t) c].c = sk::lpCoef (14000.0 - 8000.0 * mossW, sr);
                     s = tapeLp[(size_t) c].process (s);
                 }
-                s = cdHigh[(size_t) c].process (cdLow[(size_t) c].process (s));
-                y[c] = s;
+                y[c] = cdHigh[(size_t) c].process (cdLow[(size_t) c].process (s));
             }
-            // bubbles popping
             double pp = 0.0;
             for (size_t i = 0; i < pop.size(); ++i)
             {
                 pp += pop[i].process (popKick[i]);
                 popKick[i] = 0.0;
             }
-            y[0] += pp; y[1] += pp;
 
             // keep the level near the input's
             const double outRms = cdOutEnv.process (0.5 * (y[0] + y[1]));
-            const double want = sk::clampd (inRms / std::max (1e-5, outRms), 0.2, 1.5);
+            const double want = sk::clampd (inRms / std::max (1e-5, outRms), 0.15, 1.5);
             cdMakeup += (want - cdMakeup) * 0.0005;
             cdDriveShown = 0.999 * cdDriveShown + 0.001 * std::min (1.0, std::abs (inMono) * cdPre * 2.0);
-            l = l * cdDry + y[0] * cdMakeup * cdWet;
-            r = r * cdDry + y[1] * cdMakeup * cdWet;
+            const double w = cdAct * cdMix;
+            l += (y[0] * cdMakeup - l) * w + pp;
+            r += (y[1] * cdMakeup - r) * w + pp;
         }
 
         //======================================================================
         // Dice Tower
-        void diceControl()
+        void startRoll()
         {
-            const long long idx = (long long) std::floor (beat / every + 1e-9);
-            bool roll = false;
-            if (idx != lastRollIdx)
-            {
-                if (lastRollIdx >= 0 || idx >= 0) roll = idx > lastRollIdx;
-                lastRollIdx = idx;
-            }
-            if (manualRoll) { roll = true; manualRoll = false; }
-            if (! roll) return;
-
-            ++rollCount;
-            for (int d = 0; d < 3; ++d) diceFaces[(size_t) d] = 1 + rng.below (6);
-            lastLucky = rng.chance (dcLuck);
-            if (! lastLucky) return;
-
-            const double sliceTable[6] = { 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 };
-            sliceBeats = sliceTable[diceFaces[0] - 1];
-            dcEffect = 0;
-            if (dcDice >= 2)
-            {
-                const int fx[6] = { 0, 0, 1, 2, 3, 4 };   // repeat, repeat, reverse, down, up, fade
-                dcEffect = fx[diceFaces[1] - 1];
-            }
-            if (dcDice >= 3)
-            {
-                const double hb[6] = { 0.5, 1.0, 1.0, 2.0, 2.0, 4.0 };
-                holdBeats = std::min (hb[diceFaces[2] - 1], every * 2.0);
-            }
-            else holdBeats = std::max (sliceBeats, every * (0.25 + 0.75 * dcHold));
-
             const double spb = 60.0 / bpm * sr;
-            sliceLen = std::max (64.0, std::min (sliceBeats * spb, dcRingL.size * 0.4));
-            holdLen = std::max (sliceLen, holdBeats * spb);
-            dcStart = writeCount;
+            sliceLen = std::max (64.0, std::min (plan.sliceBeats * spb, dcRingL.size * 0.4));
+            holdLen = std::max (sliceLen, plan.holdBeats * spb);
+            if (plan.kind == DicePlan::tapeStop) { sliceLen = holdLen; readHead = 0.0; }
+            if (plan.kind == DicePlan::ratchet) sliceLen = std::max (64.0, std::min (0.25 * spb, dcRingL.size * 0.4));
             dcPos = 0;
             dcActive = true;
+            dcArmed = false;
         }
 
         inline void dice (double& l, double& r)
         {
             dcRingL.push (l); dcRingR.push (r);
-            ++writeCount;
+            if (dcArmed && samples >= dcStartAt) startRoll();
+
             double target = 0.0, wl = l, wr = r;
             if (dcActive)
             {
-                const double k = std::fmod ((double) dcPos, sliceLen);
-                const int rep = (int) (dcPos / sliceLen);
-                double off;   // position inside the captured slice (0 = its start)
-                switch (dcEffect)
+                // Most effects repeat the audio from the moment the roll lands (the
+                // first pass is live). Reverse and double speed need the whole slice
+                // up front, so they play the slice just before it.
+                const double pos = (double) dcPos;
+                double g = 1.0, ago = 0.0;
+                if (plan.kind == DicePlan::tapeStop)
                 {
-                    case 1: off = sliceLen - 1.0 - k; break;                        // reverse
-                    case 2: off = k * 0.5; break;                                   // half speed
-                    case 3: off = std::fmod (k * 2.0, sliceLen); break;             // double speed
-                    default: off = k; break;                                        // repeat / fade
+                    const double p = pos / holdLen;
+                    readHead += std::pow (std::max (0.0, 1.0 - p), 1.6);
+                    ago = pos - readHead;
+                    g = std::min (1.0, (1.0 - p) * 8.0);
                 }
-                // the slice is the audio just before the roll
-                const double ago = (double) (writeCount - dcStart) + sliceLen - off - 1.0;
-                const double rd = sk::clampd (ago, 0.0, dcRingL.size - 2.0);
-                double gl = dcRingL.read (rd), gr = dcRingR.read (rd);
-                // short fades at each repetition's edges
-                double edge = std::min (1.0, std::min (k, sliceLen - 1.0 - k) / dcSmooth);
-                if (dcEffect == 3) edge = std::min (edge, std::min (std::fmod (k * 2.0, sliceLen), sliceLen - std::fmod (k * 2.0, sliceLen)) / dcSmooth);
-                double g = std::max (0.0, edge);
-                if (dcEffect == 4) g *= std::pow (0.72, rep);
-                wl = gl * g; wr = gr * g;
+                else
+                {
+                    double slice = sliceLen, k;
+                    if (plan.kind == DicePlan::ratchet)
+                    {
+                        // halve the slice every half beat: 1/4, 1/8, 1/16, 1/32
+                        const double seg = holdLen / 4.0;
+                        const int si = std::min (3, (int) (pos / seg));
+                        slice = std::max (32.0, sliceLen / (double) (1 << si));
+                        k = std::fmod (pos - si * seg, slice);
+                    }
+                    else k = std::fmod (pos, slice);
+                    const int rep = (int) (pos / slice);
+                    const bool before = plan.kind == DicePlan::reverse || plan.kind == DicePlan::doubleSpeed;
+                    double off;
+                    switch (plan.kind)
+                    {
+                        case DicePlan::reverse:     off = slice - 1.0 - k; break;
+                        case DicePlan::halfSpeed:   off = k * 0.5; break;
+                        case DicePlan::doubleSpeed: off = std::fmod (k * 2.0, slice); break;
+                        default:                    off = k; break;
+                    }
+                    ago = before ? pos + slice - off : pos - off;
+                    double edge = std::min (1.0, std::min (k, slice - 1.0 - k) / dcSmooth);
+                    if (plan.kind == DicePlan::doubleSpeed)
+                    {
+                        const double k2 = std::fmod (k * 2.0, slice);
+                        edge = std::min (edge, std::min (k2, slice - k2) / dcSmooth);
+                    }
+                    if (! before && rep == 0 && plan.kind != DicePlan::halfSpeed) edge = 1.0;   // the first pass is the live sound
+                    g = std::max (0.0, edge);
+                    if (plan.kind == DicePlan::fading) g *= std::pow (0.72, rep);
+                }
+                ago = sk::clampd (ago, 0.0, dcRingL.size - 2.0);
+                if (ago < 1.0 && ago != std::floor (ago)) ago = 1.0;   // never interpolate into the sample not yet written
+                wl = dcRingL.read (ago) * g; wr = dcRingR.read (ago) * g;
                 target = 1.0;
                 if (++dcPos >= (long long) holdLen) dcActive = false;
             }
@@ -859,13 +742,12 @@ namespace gnt
         }
 
         //======================================================================
-        double sr = 48000.0, bpm = 120.0, beat = 0.0, timeS = 0.0, every = 1.0;
-        bool hostPlaying = false;
+        double sr = 48000.0, bpm = 120.0, beat = 0.0, timeS = 0.0;
+        long long samples = 0;
+        bool hostPlaying = false, dirty = true;
         sk::Rng rng;
-        sk::Env fastEnv, slowEnv;
-        int holdoff = 0, ctl = 0;
-        bool pendingOnset = false, dirty = true, manualRoll = false, nudged = false;
-        std::array<int, 4> chain { gameDice, gameCauldron, gameFishing, gameRicochet }, slotGame { gameDice, gameCauldron, gameFishing, gameRicochet };
+        int ctl = 0;
+        std::array<int, 4> chain { gameFishing, gameCauldron, gameDice, gameRicochet }, slotGame { gameFishing, gameCauldron, gameDice, gameRicochet };
         std::array<double, 4> slotLvl {};
         std::array<float, kNumParams> last {};
         double width = 1.0, mainMix = 1.0, outGain = 1.0;
@@ -877,28 +759,23 @@ namespace gnt
 
         // Ricochet
         sk::Ring rcL, rcR;
-        std::array<Ball, NB> balls {};
         std::array<Voice, NV> voices {};
-        std::array<Hit, NHIT> hitList {};
-        std::array<double, 4> wallFlash {};
-        double bumperFlash = 0.0;
-        int hitPos = 0, rcMode = 0, rcDiv = 1, rcPattern = 3;
-        long long lastIx = 0, lastIy = 0;
+        std::array<Pending, NPEND> pend {};
+        long long nextDue = 0;
+        int rcDiv = 4, rcQuant = 2;
         bool rcSync = true;
-        double rcRate = 4, rcEcho = 0.375, rcGrain = 0.18, rcFb = 0.35, rcBounce = 0.78, rcGravity = 0, rcBumper = 0, rcTone = 0;
-        double rcDry = 1, rcWet = 1, fbL = 0, fbR = 0;
+        double rcEcho = 0.375, rcGrain = 0.22, rcFb = 0.4, rcTone = 0, rcDry = 1, rcWet = 1, fbL = 0, fbR = 0;
 
         // Fishing
         Svf svfL, svfR;
-        sk::Drift fishDrift, fishDrift2, chop;
-        int fsState = fsReeled, fsType = 0, caught = 0, lost = 0;
-        bool fsAuto = true;
-        double fsTimer = 0, depth = 0, tension = 0, snapTimer = 0, fishStrength = 0.5, jerk = 0, strikeAt = 0.3, waitPhase = 0;
-        double fsCast = 0.7, fsReel = 0.45, fsBite = 10, fsFight = 0.55, fsRes = 0.35, fsBob = 0.4, fsDry = 0, fsWet = 1;
-        double cutoffLog = 9.8, fishDepthShown = 0.8, biteShake = 0;
+        int fsType = 0, fsGroove = 2, fsState = fsIdle, tugCount = 0;
+        long long lastTugIdx = -1;
+        double fsRange = 0.75, fsRes = 0.4, fsStrength = 0.5, fsMix = 1.0;
+        double fsTarget = 0, fsDepthSm = 0, fsTension = 0, fsTensionSm = 0, fsHeard = -10.0, fsAct = 0;
+        double tug = 0, ring = 0, qNow = 0.707, cutoffLog = 9.85;
 
         // Cauldron
-        std::array<double, 5> cdIng { 0.6, 0, 0, 0, 0.25 }, doses {}, wNow {};
+        std::array<double, 5> pot {}, wNow {};
         std::array<sk::Ring, 2> boilComb, wow;
         std::array<sk::Lp1, 2> tapeLp;
         std::array<sk::Biquad, 2> cdLow, cdHigh;
@@ -906,17 +783,17 @@ namespace gnt
         std::array<double, 6> popKick {};
         std::array<double, 2> dcX {}, dcY {};
         sk::Env cdInEnv, cdOutEnv;
-        double cdHeat = 0.4, cdStir = 0.15, cdBoil = 0.2, cdDissolve = 2, cdPre = 1, cdDry = 0, cdWet = 1, cdMakeup = 1;
-        double wSum = 0.85, stirPhase = 0, boilLevel = 0, combDelay = 300, wowPhase = 0, cdDriveShown = 0;
+        double cdBase = 0, cdBoil = 0.4, cdCool = 12, cdMix = 1, cdPre = 1, cdMakeup = 1, cdAct = 0, driveDb = 0;
+        double heat = 0, stirSpeed = 0, stirHeard = -10.0, wSum = 0, stirPhase = 0, boilLevel = 0, combDelay = 300, wowPhase = 0, cdDriveShown = 0;
         int pops = 0, popCount = 0, popNext = 0;
 
         // Dice Tower
         sk::Ring dcRingL, dcRingR;
-        std::array<int, 3> diceFaces { 1, 1, 1 };
-        int dcDice = 3, dcEffect = 0, rollCount = 0;
-        bool dcActive = false, lastLucky = false;
-        long long lastRollIdx = -1, writeCount = 0, dcStart = 0, dcPos = 0;
-        double dcLuck = 0.35, dcHold = 0.5, dcSmooth = 144, dcDry = 0, dcWet = 1, dcXf = 0;
-        double sliceBeats = 0.25, holdBeats = 1, sliceLen = 12000, holdLen = 48000;
+        DicePlan plan;
+        int rollCount = 0;
+        bool dcActive = false, dcArmed = false;
+        long long dcPos = 0, dcStartAt = 0;
+        double lands = 1.0, dcSmooth = 144, dcDry = 0, dcWet = 1, dcXf = 0;
+        double sliceLen = 12000, holdLen = 48000, readHead = 0;
     };
 }

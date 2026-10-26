@@ -8,7 +8,9 @@
 //   - renderOneShot(): run a private copy of an engine offline (stereo) and
 //     collect the whole one-shot, start to finish
 //   - Renderer: does that on a background thread whenever something changes,
-//     writing a WAV into "Audio Summoner/Renders/<Plugin>"
+//     writing a WAV into "Audio Summoner/Renders/<Plugin>". Only a few are
+//     kept while the plugin is open, and when its window closes every render
+//     you didn't drag into your DAW is deleted.
 //   - DragChip: the "drag it into your DAW" handle (right-click to save a copy)
 //   - waveformPeaks(): a small thumbnail of the loaded sound
 
@@ -183,7 +185,8 @@ namespace sk::render
         using Job = std::function<bool (juce::File& out, const std::atomic<bool>& cancel)>;
 
         Renderer() : juce::Thread ("Audio Summoner render") {}
-        ~Renderer() override { cancel.store (true); signalThreadShouldExit(); notify(); stopThread (5000); }
+        ~Renderer() override { stop(); }
+        void stop() { cancel.store (true); signalThreadShouldExit(); notify(); stopThread (5000); }
 
         void request (Job j)
         {
@@ -252,6 +255,7 @@ namespace sk::render
     public:
         std::function<juce::File()> file;        // the newest render (may not exist yet)
         std::function<bool()> busy;
+        std::function<void (const juce::File&)> onDragged;   // a render went to the DAW: keep it
         juce::String readyText = "DRAG TO DAW", busyText = "BINDING...";
 
         DragChip()
@@ -307,6 +311,7 @@ namespace sk::render
             if (! f.existsAsFile()) return;
             dragging = true;
             repaint();
+            if (onDragged) onDragged (f);
             juce::DragAndDropContainer::performExternalDragDropOfFiles (juce::StringArray (f.getFullPathName()), false, this,
                 [safe = juce::Component::SafePointer<DragChip> (this)]
                 {
@@ -337,6 +342,7 @@ namespace sk::render
                             const auto dest = fc.getResult();
                             if (dest != juce::File()) f.copyFileTo (dest.withFileExtension ("wav"));
                         });
+                    if (safe->onDragged) safe->onDragged (f);
                 });
         }
 
@@ -358,13 +364,59 @@ namespace sk::render
         {
             chip.file = [this] { return renderer.latest(); };
             chip.busy = [this] { return renderer.busy() || dirty; };
+            chip.onDragged = [this] (const juce::File& f) { const juce::ScopedLock sl (session->lock); session->kept.addIfNotAlreadyThere (f.getFullPathName()); };
             refreshWave();
+        }
+
+        // The window is closing: every render this session made that never went
+        // to the DAW is deleted, so they don't pile up on the disk.
+        ~OneShot()
+        {
+            renderer.stop();
+            const juce::ScopedLock sl (session->lock);
+            for (auto& path : session->written)
+                if (! session->kept.contains (path)) juce::File (path).deleteFile();
+        }
+
+        // ---- the extra sound slots (slot 0 is "your sound", the others are layers) ----
+        bool loadSlot (const juce::File& f, int slot, juce::String& error)
+        {
+            std::vector<float> fa, fm;
+            if (! loadPacked (f, maxSeconds, fa, fm, error)) return false;
+            setSlot (slot, fa, fm.size() >= 4 ? (double) fm[0] : 48000.0, fm.size() >= 4 ? fm[3] : 1.0f);
+            proc.state->state.setProperty ("soundName" + juce::String (slot), f.getFileNameWithoutExtension(), nullptr);
+            dirty = true;
+            return true;
+        }
+
+        void forgetSlot (int slot)
+        {
+            setSlot (slot, {}, 48000.0, 0.0f);
+            proc.state->state.setProperty ("soundName" + juce::String (slot), "", nullptr);
+            dirty = true;
+        }
+
+        juce::String slotName (int slot) const { return proc.state->state.getProperty ("soundName" + juce::String (slot), "").toString(); }
+
+        void browseSlot (int slot, std::function<void (const juce::String& error)> done)
+        {
+            chooser = std::make_unique<juce::FileChooser> ("Choose a sound", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a");
+            chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                [this, slot, done] (const juce::FileChooser& fc)
+                {
+                    const auto f = fc.getResult();
+                    if (f == juce::File()) return;
+                    juce::String err;
+                    loadSlot (f, slot, err);
+                    if (done) done (err);
+                });
         }
 
         bool load (const juce::File& f, juce::String& error)
         {
             std::vector<float> a, m;
             if (! loadPacked (f, maxSeconds, a, m, error)) return false;
+            if (proc.numMemorySlots() > 1) { setSlot (0, a, m[0], m[3]); proc.state->state.setProperty ("soundName", f.getFileNameWithoutExtension(), nullptr); refreshWave(); dirty = true; return true; }
             proc.loadMemory (std::move (a), std::move (m));
             proc.state->state.setProperty ("soundName", f.getFileNameWithoutExtension(), nullptr);
             refreshWave();
@@ -374,6 +426,7 @@ namespace sk::render
 
         void forget()
         {
+            if (proc.numMemorySlots() > 1) { setSlot (0, {}, 48000.0, 0.0f); proc.state->state.setProperty ("soundName", "", nullptr); refreshWave(); dirty = true; return; }
             proc.loadMemory ({}, { (float) proc.engineSampleRate(), 1.0f, 0.0f, 0.0f, 0.0f });
             proc.state->state.setProperty ("soundName", "", nullptr);
             refreshWave();
@@ -422,6 +475,54 @@ namespace sk::render
         Renderer renderer;
 
     private:
+        struct Session { juce::CriticalSection lock; juce::StringArray written, kept; };
+
+        // Replace one slot of the engine's memory, keeping the others.
+        void setSlot (int slot, const std::vector<float>& audio, double audioRate, float peak)
+        {
+            std::vector<float> a, m;
+            proc.readMemory (a, m);
+            const double rate = m.size() >= 2 && m[0] > 1000.0f ? (double) m[0] : (proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0);
+            if (m.size() < 2) m = { (float) rate, 0.0f };
+            const int slots = std::max ({ (int) m[1], slot + 1, proc.numMemorySlots() });
+            std::vector<std::vector<float>> parts ((size_t) slots);
+            std::vector<std::array<float, 3>> metas ((size_t) slots, { 0.0f, 0.0f, 0.0f });
+            size_t off = 0;
+            for (int s = 0; s < (int) m[1] && (size_t) (2 + s * 3 + 2) < m.size(); ++s)
+            {
+                const int len = (int) m[(size_t) (2 + s * 3)];
+                if (off + (size_t) len > a.size()) break;
+                parts[(size_t) s].assign (a.begin() + (long) off, a.begin() + (long) off + len);
+                metas[(size_t) s] = { (float) len, m[(size_t) (3 + s * 3)], m[(size_t) (4 + s * 3)] };
+                off += (size_t) len;
+            }
+            // the new sound, at the memory's rate
+            std::vector<float> rs;
+            if (! audio.empty())
+            {
+                const double ratio = audioRate / rate;
+                const int outLen = (int) (audio.size() / ratio);
+                rs.resize ((size_t) std::max (0, outLen));
+                for (int i = 0; i < outLen; ++i)
+                {
+                    const double sp = i * ratio;
+                    const int i0 = (int) sp;
+                    const double fr = sp - i0;
+                    const float x0 = audio[(size_t) std::min (i0, (int) audio.size() - 1)], x1 = audio[(size_t) std::min (i0 + 1, (int) audio.size() - 1)];
+                    rs[(size_t) i] = (float) (x0 + (x1 - x0) * fr);
+                }
+            }
+            parts[(size_t) slot] = rs;
+            metas[(size_t) slot] = { (float) rs.size(), rs.empty() ? 0.0f : peak, rs.empty() ? 0.0f : 1.0f };
+            std::vector<float> na, nm { (float) rate, (float) slots };
+            for (int s = 0; s < slots; ++s)
+            {
+                nm.insert (nm.end(), metas[(size_t) s].begin(), metas[(size_t) s].end());
+                na.insert (na.end(), parts[(size_t) s].begin(), parts[(size_t) s].end());
+            }
+            proc.loadMemory (std::move (na), std::move (nm));
+        }
+
         void refreshWave()
         {
             std::vector<float> a, m;
@@ -463,13 +564,22 @@ namespace sk::render
             const auto name = juce::File::createLegalFileName (pluginName + " - " + label + " - " + juce::Time::getCurrentTime().formatted ("%H%M%S")
                                                                + "-" + juce::String (++renderCount));
             const int cmd = playCmd;
-            renderer.request ([params, a, m, sd, rate, folder, name, cmd] (juce::File& out, const std::atomic<bool>& cancel)
+            auto sess = session;
+            renderer.request ([params, a, m, sd, rate, folder, name, cmd, sess] (juce::File& out, const std::atomic<bool>& cancel)
             {
                 std::vector<float> L, R;
                 if (! renderOneShot<Dsp> (params, sd, rate, a, m, cmd, 60.0, cancel, L, R)) return false;
                 out = folder.getChildFile (name + ".wav");
                 if (! writeWav (out, L, R, rate)) return false;
-                pruneRenders (folder, 24);
+                const juce::ScopedLock sl (sess->lock);
+                sess->written.add (out.getFullPathName());
+                // while open, keep only the newest few renders that never went to the DAW
+                while (sess->written.size() > 4)
+                {
+                    const auto old = sess->written[0];
+                    if (! sess->kept.contains (old)) juce::File (old).deleteFile();
+                    sess->written.remove (0);
+                }
                 return true;
             });
         }
@@ -485,6 +595,7 @@ namespace sk::render
         double seconds = 0.0;
         int lastMem = -1, quiet = 0, renderCount = 0;
         juce::uint64 lastHash = 0;
+        std::shared_ptr<Session> session = std::make_shared<Session>();
     };
 
     //==========================================================================

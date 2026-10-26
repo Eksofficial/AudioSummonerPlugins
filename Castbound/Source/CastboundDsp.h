@@ -4,7 +4,7 @@
 //
 //   Charge     - a cloud of grains of your sound gathers around you, rising in
 //                pitch and density and closing in on the cast direction, over
-//                a riser in the element's colour
+//                a riser made of your sound scrubbed fast through a rising band
 //   Cast       - your sound, forward and whole, with a release whoosh
 //   Projectile - a granular trail of your sound flies along the path to the
 //                target (or from the target to you, Incoming). It is a real
@@ -13,8 +13,10 @@
 //   Impact     - your sound slowed down and driven, a body thump, a crack and
 //                the element's debris, heard from where it lands
 //   Aura       - a shimmer tail (the element sets its interval) and the
-//                element's lingering texture: crackle, ice tinkles, zaps, a
-//                choir or a sub rumble
+//                element's lingering texture, cut from your sound: crackle
+//                (tiny bursts), ice (glints high up), storm (reversed falling
+//                zaps), holy (a slow chord of it) or shadow (deep and dark).
+//                So every sound you load makes a different spell.
 //
 // Your sound lives in memory slot 0 (saved with the session). With nothing
 // loaded a built-in "spark" is used, so it makes a spell straight away.
@@ -205,10 +207,14 @@ namespace cbd
                         cl += s;
                     }
                     // riser: noise through a band-pass climbing with the charge
-                    const double n = rng.bip();
+                    // the riser: your sound, scrubbed fast and climbing, through a rising band
+                    riserPos += 1.0 + 2.5 * u;
+                    if (--riserJump <= 0) { riserJump = (int) (rng.range (0.01, 0.03) * sr); riserPos = rng.range (0.0, 0.85) * std::max (1, len() - 2); }
+                    const double n = smp (riserPos) * normGain() * 2.5;
                     const double rz = riserBp.process (n) * u * u * 0.6 * lvCharge * (0.5 + 0.5 * power);
                     riserLevel = rz;
-                    moverIn += rz + extras (u * u * 0.35 * lvCharge, false);
+                    moverIn += rz;
+                    texMover += u * u * 0.35 * lvCharge;
                     send += cl * 0.3;
                     stageLvl[0] = 0.999f * stageLvl[0] + 0.001f * (float) std::abs (cl + rz);
                 }
@@ -246,7 +252,8 @@ namespace cbd
                     const double fade = std::min (1.0, std::min (u * 12.0, (1.0 - u) * 30.0 + 0.15));
                     const double wh = trailBp.process (rng.bip()) * (0.15 + 0.5 * speedNow) * 0.5;
                     s = (s * 0.9 + wh) * lvFlight * fade * p;
-                    moverIn += s + extras (0.25 * lvFlight * fade, false);
+                    moverIn += s;
+                    texMover += 0.25 * lvFlight * fade;
                     stageLvl[2] = 0.999f * stageLvl[2] + 0.001f * (float) std::abs (s);
                 }
 
@@ -267,9 +274,11 @@ namespace cbd
                     // crack
                     const double crack = ti < 0.06 ? crackHp.process (rng.bip()) * std::exp (-ti * 70.0) * (0.6 + 0.4 * power) : 0.0;
                     double imp = (s + body * 0.9 + crack) * lvImpact * p;
-                    imp += extras (lvImpact * std::exp (-ti * 3.0) * 0.8, true);
                     moverIn += imp;
                     send += imp * 0.6;
+                    const double ta = lvImpact * std::exp (-ti * 3.0) * 0.8;
+                    texMover += ta; texSend += ta * 0.6;
+                    texBurst = ti < 0.5;
                     stageLvl[3] = 0.999f * stageLvl[3] + 0.001f * (float) std::abs (imp);
                 }
 
@@ -277,10 +286,19 @@ namespace cbd
                 if (ti >= 0.0 && lvAura > 0.001)
                 {
                     const double env = std::exp (-ti / std::max (0.1, tAura * 0.45)) * std::min (1.0, ti * 20.0);
-                    const double a = extras (lvAura * env, false) * 0.9;
-                    moverIn += a;
-                    send += a * 0.8;
-                    stageLvl[4] = 0.999f * stageLvl[4] + 0.001f * (float) std::abs (a);
+                    const double aa = lvAura * env * 0.9;
+                    texMover += aa; texSend += aa * 0.8;
+                    stageLvl[4] = 0.999f * stageLvl[4] + 0.001f * (float) std::abs (lastTex * aa);
+                }
+
+                // ---- the element's texture, cut from your sound ----
+                {
+                    const double tex = texture (texBurst);
+                    lastTex = tex;
+                    moverIn += tex * texMover;
+                    send += tex * texSend;
+                    texMover = texSend = 0.0;
+                    texBurst = false;
                 }
 
                 // ---- the moving source: time of flight, distance, air ----
@@ -539,61 +557,62 @@ namespace cbd
             }
         }
 
-        // The element's texture (mono): crackle, ice tinkles, zaps, choir, rumble.
-        double extras (double amt, bool burst)
+        // A level for your sound so quiet and loud files behave alike.
+        double normGain() const
         {
-            if (amt < 1.0e-4) return 0.0;
+            const double pk = usingStarter() ? 0.8 : (mMeta.size() >= 2 ? (double) mMeta[1] : 0.0);
+            return pk > 1.0e-4 ? 0.7 / pk : 1.0;
+        }
+
+        // The element's texture (mono), made of grains of your sound: crackle
+        // (tiny bursts), ice (glints high up), storm (reversed, falling zaps),
+        // holy (a slow chord of it) and shadow (deep and dark).
+        double texture (bool burst)
+        {
             const auto& e = el();
-            double s = 0.0;
-            if (e.crackle > 0.0)
+            const int n = std::max (2, len() - 2);
+            auto spawn = [&] (double inc, double seconds, double gain, int shape, double sweep)
             {
-                const double rate = (burst ? 140.0 : 50.0) * e.crackle;
-                if (rng.chance (rate / sr)) crackKick = rng.range (0.3, 1.0);
-                s += crackBp.process (crackKick) * 6.0 * e.crackle;
-                crackKick *= 0.2;
-            }
+                for (auto& g : tex)
+                {
+                    if (g.on) continue;
+                    g.on = true; g.n = 0;
+                    g.len = std::max (32, (int) (seconds * sr));
+                    g.inc = inc; g.sweep = sweep; g.gain = gain; g.shape = shape;
+                    const double span = g.len * std::abs (inc);
+                    g.pos = rng.range (0.0, std::max (1.0, (double) n - span - 2.0));
+                    if (inc < 0.0) g.pos += span;
+                    return;
+                }
+            };
+            if (e.crackle > 0.0 && rng.chance ((burst ? 140.0 : 50.0) * e.crackle / sr))
+                spawn (rng.range (0.8, 1.6), rng.range (0.004, 0.014), rng.range (0.5, 1.0) * e.crackle * 2.0, 1, 1.0);
             if (e.tinkle > 0.0 && rng.chance ((burst ? 40.0 : 12.0) * e.tinkle / sr))
+                spawn (std::pow (2.0, rng.range (2.0, 3.2)), rng.range (0.04, 0.14), 0.7 * e.tinkle, 1, 1.0);
+            if (e.zap > 0.0 && rng.chance ((burst ? 18.0 : 6.0) * e.zap / sr))
+                spawn (-rng.range (2.0, 4.5), rng.range (0.03, 0.08), 0.9 * e.zap, 0, 0.99985);
+            if (e.choir > 0.0 && rng.chance (22.0 * e.choir / sr))
             {
-                auto& r = tinkle[(size_t) (tinkleNext++ % tinkle.size())];
-                const double hz = rng.range (2800.0, 9500.0);
-                r.set (sr, hz, rng.range (0.08, 0.35), 1.0);
-                tinkleKick[(size_t) ((tinkleNext - 1) % tinkle.size())] = rng.range (0.15, 0.4) * std::sin (sk::twoPi * hz / sr) / std::max (1e-6, r.g);
-            }
-            if (e.tinkle > 0.0)
-                for (size_t i = 0; i < tinkle.size(); ++i) { s += tinkle[i].process (tinkleKick[i]) * e.tinkle; tinkleKick[i] = 0.0; }
-            if (e.zap > 0.0)
-            {
-                if (zapT < 0 && rng.chance ((burst ? 18.0 : 6.0) * e.zap / sr)) { zapT = 0; zapLen = (int) (rng.range (0.02, 0.07) * sr); }
-                if (zapT >= 0)
-                {
-                    const double u = (double) zapT / zapLen;
-                    zapPh += (3200.0 * std::exp (-u * 3.0) + 120.0) / sr;
-                    const double nz = rng.bip();
-                    const double z = (sk::sin01 (zapPh) > 0.0 ? 1.0 : -1.0) * 0.3 + (nz - zapHp.process (nz)) * 0.7;
-                    s += z * (1.0 - u) * 0.5 * e.zap;
-                    if (++zapT >= zapLen) zapT = -1;
-                }
-            }
-            if (e.choir > 0.0)
-            {
-                const double base = 220.0 * pitchRat * (element == 3 ? 0.5 : 1.0);
                 const double ratios[4] = { 1.0, 1.5, 2.0, 2.5198 };
-                double c = 0.0;
-                for (int k = 0; k < 4; ++k)
-                {
-                    choirPh[(size_t) k] += base * ratios[k] * (1.0 + 0.003 * sk::sin01 (choirPh[(size_t) k] * 0.001 + k)) / sr;
-                    if (choirPh[(size_t) k] >= 1.0) choirPh[(size_t) k] -= 1.0;
-                    c += sk::sin01 (choirPh[(size_t) k]) + 0.3 * sk::sin01 (choirPh[(size_t) k] * 3.0);
-                }
-                s += choirLp.process (c) * 0.12 * e.choir;
+                spawn (pitchRat * ratios[rng.below (4)] * (element == 3 ? 0.5 : 1.0), rng.range (0.18, 0.4), 0.45 * e.choir, 0, 1.0);
             }
-            if (e.rumble > 0.0)
+            if (e.rumble > 0.0 && rng.chance (18.0 * e.rumble / sr))
+                spawn (rng.range (0.25, 0.5), rng.range (0.2, 0.5), 0.8 * e.rumble, 2, 1.0);
+
+            double s = 0.0, low = 0.0;
+            const double ng = normGain();
+            for (auto& g : tex)
             {
-                rumblePh += 42.0 * pitchRat / sr;
-                if (rumblePh >= 1.0) rumblePh -= 1.0;
-                s += (rumbleLp.process (brown.process (rng.bip())) * 0.25 + sk::sin01 (rumblePh) * 0.15) * e.rumble;
+                if (! g.on) continue;
+                const double u = (double) g.n / g.len;
+                const double w = g.shape == 1 ? std::min (1.0, g.n / 24.0) * std::exp (-u * 5.0) : sk::hann01 (u);
+                const double v = smp (g.pos) * w * g.gain * ng;
+                if (g.shape == 2) low += v; else s += v;
+                g.pos += g.inc;
+                g.inc *= g.sweep;
+                if (++g.n >= g.len || g.pos < 0.0 || g.pos >= n) g.on = false;
             }
-            return s * amt;
+            return s + rumbleLp.process (low) * 2.0;
         }
 
         //======================================================================
@@ -625,7 +644,12 @@ namespace cbd
         sk::Pan panNow, panTgt;
         sk::BinObj objMover;
 
-        // element textures
+        // element textures (grains of your sound)
+        struct TexGrain { bool on = false; double pos = 0, inc = 1, sweep = 1, gain = 0; int n = 0, len = 1, shape = 0; };
+        std::array<TexGrain, 24> tex {};
+        double texMover = 0, texSend = 0, lastTex = 0, riserPos = 0;
+        int riserJump = 0;
+        bool texBurst = false;
         double crackKick = 0;
         sk::Biquad crackBp;
         std::array<sk::Resonator, 8> tinkle;

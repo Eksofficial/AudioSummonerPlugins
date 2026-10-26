@@ -298,6 +298,14 @@ void LootMap::browse()
 
 void LootMap::forget() { shot.forget(); repaint(); }
 
+void LootMap::browseSlot (int slot)
+{
+    shot.browseSlot (slot, [safe = juce::Component::SafePointer<LootMap> (this)] (const juce::String& err)
+    {
+        if (safe != nullptr && err.isNotEmpty()) safe->showError (err);
+    });
+}
+
 bool LootMap::isInterestedInFileDrag (const juce::StringArray& files)
 {
     for (auto& f : files) if (sk::render::isAudioFile (f)) return true;
@@ -369,6 +377,12 @@ LootEditor::LootEditor (LootProcessor& p)
     button (1, "LOAD SOUND...", [this] { map.browse(); });
     button (1, "ARM: NEXT INPUT HIT", [this] { typed.sendCommand (cmdArm); });
     button (1, "USE THE BUILT-IN TINK", [this] { map.forget(); });
+    heading (1, "YOUR OWN LAYERS");
+    layerButtons[1] = button (1, "CHIME", [this] { layerMenu (1); });
+    layerButtons[2] = button (1, "SPARKLE", [this] { layerMenu (2); });
+    layerButtons[3] = button (1, "SHINE", [this] { layerMenu (3); });
+    for (int i = 1; i <= 3; ++i)
+        layerButtons[(size_t) i]->setTooltip ("Load your own sound for this layer, or go back to the built-in one.");
 
     heading (2, "OUTPUT");
     row (2, pWidth);
@@ -379,6 +393,32 @@ LootEditor::LootEditor (LootProcessor& p)
     button (2, "RESEED", [this] { typed.reroll(); });
 
     finish();
+}
+
+void LootEditor::layerMenu (int slot)
+{
+    static const char* names[4] = { "", "chime", "sparkle", "shine" };
+    juce::PopupMenu m;
+    m.addItem (1, "Load a sound...");
+    m.addItem (2, juce::String ("Use the built-in ") + names[slot], map.slotName (slot).isNotEmpty());
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (layerButtons[(size_t) slot]),
+                     [safe = juce::Component::SafePointer<LootEditor> (this), slot] (int r)
+                     {
+                         if (safe == nullptr) return;
+                         if (r == 1) safe->map.browseSlot (slot);
+                         if (r == 2) safe->map.forgetSlot (slot);
+                     });
+}
+
+void LootEditor::tick()
+{
+    static const char* names[4] = { "", "CHIME", "SPARKLE", "SHINE" };
+    for (int i = 1; i <= 3; ++i)
+    {
+        const auto n = map.slotName (i);
+        const juce::String t = juce::String (names[i]) + ": " + (n.isNotEmpty() ? n.toUpperCase().substring (0, 22) : juce::String ("BUILT-IN"));
+        if (layerButtons[(size_t) i]->getButtonText() != t) layerButtons[(size_t) i]->setButtonText (t);
+    }
 }
 
 void LootEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

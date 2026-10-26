@@ -10,10 +10,15 @@
 //               blip, Legendary runs the whole pattern, lands on a held
 //               chord, adds a thump and a wide shine
 //   Your Sound - your sound (memory slot 0, saved with the session) played
-//               on every note, pitched to it. Drop a file, or Arm and hit
-//               the input. With nothing loaded a small built-in "tink" is used.
+//               on every note, pitched to it (folded into an octave so it
+//               keeps its character) and allowed to ring. Drop a file, or Arm
+//               and hit the input. With nothing loaded a small built-in
+//               "tink" is used.
 //   Chime, Sparkle, Shine (shimmer tail), Thump (sub) and 8-Bit (bit and
-//               sample-rate crush) layer on top.
+//               sample-rate crush) layer on top. Chime, Sparkle and Shine can
+//               each be your own sound too (memory slots 1, 2 and 3): the
+//               chime then plays it on every note, sparkles are tiny high
+//               flecks of it, and the shine rings it out after the last note.
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
@@ -25,8 +30,8 @@ namespace lot
     class Dsp
     {
     public:
-        static constexpr int NV = 14, NS = 20, MAXN = 12, SLOTS = 1;
-        static constexpr double kMaxSeconds = 4.0;
+        static constexpr int NV = 14, NS = 20, MAXN = 12, SLOTS = 4;
+        static constexpr double kMaxSeconds = 3.0;
 
         struct View
         {
@@ -35,6 +40,7 @@ namespace lot
             bool chord = false;
             std::array<float, MAXN> notes {};
             float t = 0, step = 0.07f, sampleSeconds = 0, level = 0, sparkle = 0;
+            std::array<bool, 4> slotLoaded {};
         };
 
         //======================================================================
@@ -217,7 +223,9 @@ namespace lot
                     const double t = (double) sp.n / sr;
                     sp.ph += sp.f / sr;
                     if (sp.ph >= 1.0) sp.ph -= 1.0;
-                    const double s = sk::sin01 (sp.ph) * std::exp (-t / sp.decay) * std::min (1.0, t * 4000.0) * sp.amp;
+                    const double tone = slotLen (2) > 0 ? slotSmp (2, sp.pos) * slotGain (2) : sk::sin01 (sp.ph);
+                    sp.pos += sp.inc;
+                    const double s = tone * std::exp (-t / sp.decay) * std::min (1.0, t * 4000.0) * sp.amp;
                     bus.add (s, sp.pan);
                     send += s * 1.5;
                     if (++sp.n >= sp.len) sp.on = false;
@@ -243,6 +251,16 @@ namespace lot
                     }
                     const double m = std::min (1.0, retro * 1.6);
                     for (int i = 0; i < bus.n; ++i) bus.v[i] += (hold[(size_t) i] - bus.v[i]) * m;
+                }
+
+                // your own shine sound rings out after the last note, into the shimmer
+                if (shineT >= 0)
+                {
+                    const double sh = slotSmp (3, shinePos) * slotGain (3) * shineLv * 0.9;
+                    shinePos += rootRat;
+                    bus.add (sh, centre);
+                    send += sh * 1.6;
+                    if (++shineT > (long long) slotLen (3)) shineT = -1;
                 }
 
                 // the shine
@@ -291,17 +309,18 @@ namespace lot
             int ns = 0;
             for (const auto& s : sparks) ns += s.on ? 1 : 0;
             vw.sparkle = (float) ns / NS;
+            vw.slotLoaded = { ! usingStarter(), slotLen (1) > 0, slotLen (2) > 0, slotLen (3) > 0 };
         }
 
     private:
         struct Voice
         {
             bool on = false, chordVoice = false;
-            int n = 0, len = 1;
-            double semi = 0, seedPos = 0, seedInc = 1, ph = 0, mph = 0, f = 880, amp = 1, att = 64;
+            int n = 0, len = 1, chimeLen = 1, seedLen = 0;
+            double semi = 0, seedPos = 0, seedInc = 1, ph = 0, mph = 0, f = 880, amp = 1, att = 64, chimePos = 0, chimeInc = 1;
             sk::Pan pan;
         };
-        struct Spark { bool on = false; int n = 0, len = 1; double ph = 0, f = 6000, decay = 0.05, amp = 0.1; sk::Pan pan; };
+        struct Spark { bool on = false; int n = 0, len = 1; double ph = 0, f = 6000, decay = 0.05, amp = 0.1, pos = 0, inc = 2; sk::Pan pan; };
 
         long long noteAt (int k) const
         {
@@ -310,6 +329,21 @@ namespace lot
         }
 
         int seedLen() const { return usingStarter() ? (int) starter.size() : (int) mMeta[0]; }
+
+        // the other layers' own sounds (slots 1..3); 0 = not loaded
+        int slotLen (int s) const { return (int) mMeta.size() >= (s + 1) * 3 && mMeta[(size_t) (s * 3)] >= 32.0f ? (int) mMeta[(size_t) (s * 3)] : 0; }
+        double slotGain (int s) const { const double pk = mMeta.size() >= (size_t) ((s + 1) * 3) ? (double) mMeta[(size_t) (s * 3 + 1)] : 0.0; return pk > 1.0e-4 ? 0.6 / pk : 1.0; }
+        inline double slotSmp (int s, double pos) const
+        {
+            const int n = slotLen (s);
+            if (n == 0 || pos < 0.0 || pos >= n - 1) return 0.0;
+            const float* d = mAudio.data() + (size_t) s * (size_t) cap;
+            const int i = (int) pos;
+            const double fr = pos - i;
+            return d[i] + (d[i + 1] - d[i]) * fr;
+        }
+        // a note's pitch folded into one octave (so your sound keeps its character)
+        static double folded (double semi) { return semi - 12.0 * std::floor (semi / 12.0); }
 
         inline double seedSmp (double pos) const
         {
@@ -354,6 +388,9 @@ namespace lot
             const double tail = chord ? 1.4 + 0.5 * rarity : step * 1.5 + 0.25;
             sparkleUntil = (long long) ((last + tail * 0.7) * sr);
             endT = (long long) ((last + tail + 0.4 + (0.6 + 2.4 * rarity / 4.0 + 1.5 * shineLv) * shineLv * 1.1) * sr);
+            if (! usingStarter()) endT = std::max (endT, (long long) ((last + std::min (1.2, seedLen() / sr)) * sr));
+            if (slotLen (3) > 0) endT = std::max (endT, (long long) ((last + slotLen (3) / sr / rootRat + 0.5) * sr));
+            shineT = -1;
             const double subK[5] = { 0.15, 0.3, 0.5, 0.8, 1.0 };
             subAmp = subLv * subK[rarity] * 0.9;
             if (subAmp > 0.01 && kind != 3) { subT = 0; subPh = 0.0; } else subT = -1;
@@ -380,10 +417,17 @@ namespace lot
             v->n = 0;
             const double noteS = chordVoice ? 1.3 + 0.5 * rarity : step * (1.3 + 0.45 * rarity) + 0.07;
             v->len = (int) (noteS * sr);
+            v->chimeLen = v->len;
             v->att = (kind == 5 ? 0.012 : 0.0015) * sr;
             const double ratio = rootRat * std::pow (2.0, v->semi / 12.0);
-            v->seedInc = ratio;
+            const double fold = rootRat * std::pow (2.0, folded (v->semi) / 12.0);
+            v->seedInc = usingStarter() ? ratio : fold;
             v->seedPos = 0.0;
+            v->chimeInc = fold * (kind == 7 ? 0.5 : 1.0);
+            v->chimePos = 0.0;
+            // your own sound may ring on past the note (up to 1.2 s)
+            v->seedLen = usingStarter() ? 0 : (int) std::min (1.2 * sr, seedLen() / std::max (0.25, v->seedInc));
+            if (k == numNotes - 1 && ! chordVoice && slotLen (3) > 0) { shineT = 0; shinePos = 0.0; }
             const double baseHz = kind == 7 ? 220.0 : (kind == 3 ? 1318.5 : 880.0);
             v->f = baseHz * ratio;
             while (v->f > 9000.0) v->f *= 0.5;
@@ -410,6 +454,13 @@ namespace lot
                 s.decay = rng.range (0.02, 0.09) * (1.0 + 0.3 * rarity);
                 s.len = (int) (s.decay * 6.0 * sr);
                 s.amp = sparkleLv * rng.range (0.06, 0.15) * ampK;
+                if (slotLen (2) > 0)
+                {
+                    // a tiny high fleck of your sparkle sound
+                    s.inc = std::pow (2.0, rng.range (0.5, 2.0));
+                    s.pos = rng.range (0.0, std::max (1.0, slotLen (2) - s.len * s.inc - 2.0));
+                    s.amp *= 2.5;
+                }
                 const double pan = rng.bip() * std::min (1.0, width);
                 double gl, gr;
                 sk::panGains (pan, gl, gr);
@@ -421,17 +472,36 @@ namespace lot
         inline double voiceSample (Voice& v)
         {
             const double t = (double) v.n / sr;
-            const double u = (double) v.n / v.len;
-            double env = std::min (1.0, v.n / std::max (1.0, v.att));
-            env *= std::exp (-u * (v.chordVoice ? 3.5 : 4.5));
-            if (u > 0.85) env *= (1.0 - u) / 0.15;
+            const double u = (double) v.n / v.chimeLen;
+            double env = 0.0;
+            if (v.n < v.chimeLen)
+            {
+                env = std::min (1.0, v.n / std::max (1.0, v.att));
+                env *= std::exp (-u * (v.chordVoice ? 3.5 : 4.5));
+                if (u > 0.85) env *= (1.0 - u) / 0.15;
+            }
 
-            // your sound, pitched to the note
-            double s = seedSmp (v.seedPos) * seedGain * seedLv * 0.8;
+            // your sound, pitched to the note: the starter tink follows the chime's
+            // envelope; your own sound rings out on its own
+            double s;
+            if (v.seedLen > 0)
+            {
+                const double su = (double) v.n / v.seedLen;
+                const double senv = v.n < v.seedLen ? std::min (1.0, v.n / 48.0) * (su > 0.8 ? (1.0 - su) / 0.2 : 1.0) * std::exp (-su * 1.2) : 0.0;
+                s = seedSmp (v.seedPos) * seedGain * seedLv * 1.1 * senv * v.amp;
+            }
+            else s = seedSmp (v.seedPos) * seedGain * seedLv * 0.8 * env * v.amp;
             v.seedPos += v.seedInc;
+            double layered = 0.0;
 
-            // the chime, in this kind's timbre
-            if (chimeLv > 0.001)
+            // the chime: your own chime sound, pitched to the note
+            if (chimeLv > 0.001 && slotLen (1) > 0)
+            {
+                layered += slotSmp (1, v.chimePos) * slotGain (1) * chimeLv * 0.8;
+                v.chimePos += v.chimeInc;
+            }
+            // or the built-in chime, in this kind's timbre
+            else if (chimeLv > 0.001)
             {
                 double c = 0.0;
                 const double f = v.f * (kind == 4 ? 1.0 + 0.012 * sk::sin01 (t * 6.0) : 1.0);
@@ -463,10 +533,10 @@ namespace lot
                         c = (sk::sin01 (p) + 0.15 * sk::sin01 (p * 2.0)) * 0.6;
                         break;
                 }
-                s += c * chimeLv * 0.5;
+                layered += c * chimeLv * 0.5;
             }
-            if (++v.n >= v.len) v.on = false;
-            return s * env * v.amp * 1.15;
+            if (++v.n >= std::max (v.len, v.seedLen)) v.on = false;
+            return s * 1.15 + layered * env * v.amp * 1.15;
         }
 
         void startRecording()
@@ -527,7 +597,8 @@ namespace lot
         double width = 1, dryAmt = 1, outGain = 1, seedGain = 1, bits = 32768.0;
         std::array<float, MAXN> notes {};
 
-        long long playT = -1, endT = 0, sparkleUntil = 0, subT = -1;
+        long long playT = -1, endT = 0, sparkleUntil = 0, subT = -1, shineT = -1;
+        double shinePos = 0.0;
         double fadeGain = 1, subPh = 0, subAmp = 0, level = 0, tailLevel = 0;
         std::array<Voice, NV> voices {};
         std::array<Spark, NS> sparks {};

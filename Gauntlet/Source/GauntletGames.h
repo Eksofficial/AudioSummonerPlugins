@@ -1,0 +1,739 @@
+#pragma once
+
+// Gauntlet's four rituals. Each is one simple thing you do with the mouse,
+// drawn in thin lines like Warband's map:
+//
+//   Wisp Circle   (delay)       click inside the circle to cast a wisp; every
+//                               time it strikes the ring it echoes
+//   Drowned Well  (filter)      lower the lantern into the dark (depth is the
+//                               cutoff); when something bites, bind it and haul
+//                               it up, letting go when it pulls
+//   Brazier       (saturation)  offer sigils to the fire (each is a flavour of
+//                               drive) and stoke it by circling the bowl
+//   Bone Casting  (stutter)     cast three bones on the altar; on the next beat
+//                               they become a stutter; keep bones and cast again
+
+#include "GauntletGameKit.h"
+
+namespace gk
+{
+    //==========================================================================
+    class WispCircle : public Game
+    {
+    public:
+        explicit WispCircle (Host& h) : Game (h) {}
+
+        juce::String title() const override { return "The Wisp Circle"; }
+        juce::String status() const override { return "Echoes " + juce::String (echoes); }
+        juce::String hint() const override { return casts < 3 ? "Click inside the circle to cast a wisp" : juce::String(); }
+
+        void update (float dt) override
+        {
+            tickCommon (dt);
+            const float speed = 200.0f + 300.0f * host.param (gnt::pRcSpeed) / 100.0f;
+            for (auto& w : wisps)
+            {
+                if (! w.on) continue;
+                const int steps = std::max (1, (int) std::ceil (speed * dt / 4.0f));
+                for (int k = 0; k < steps && w.on; ++k)
+                {
+                    w.p += w.d * (speed * dt / (float) steps);
+                    const P r = w.p - C;
+                    const float dist = r.getDistanceFromOrigin();
+                    if (dist > Rad - 3.0f)
+                    {
+                        const P n = r / dist;
+                        w.d -= n * (2.0f * (w.d.x * n.x + w.d.y * n.y));
+                        w.p = C + n * (Rad - 3.0f);
+                        strike (w, n);
+                    }
+                }
+                for (int k = (int) w.trail.size() - 1; k > 0; --k) w.trail[(size_t) k] = w.trail[(size_t) (k - 1)];
+                w.trail[0] = w.p;
+            }
+            for (auto& r : runeGlow) r = approach (r, 0.0f, 3.0f, dt);
+            for (auto& m : marks) m.age += dt;
+            marks.erase (std::remove_if (marks.begin(), marks.end(), [] (const Mark& m) { return m.age > m.delay + 0.6f; }), marks.end());
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            // the circle, its inner ring and the four runes
+            softGlow (g, C, Rad * 1.2f, skc::brass, 0.05f);
+            g.setColour (skc::brass.withAlpha (0.8f));
+            g.drawEllipse (C.x - Rad, C.y - Rad, Rad * 2.0f, Rad * 2.0f, 1.5f);
+            dashedCircle (g, C, Rad - 12.0f, skc::brass.withAlpha (0.3f));
+            dashedCircle (g, C, 26.0f, skc::brass.withAlpha (0.25f), 2.0f, 4.0f);
+            for (int k = 0; k < 24; ++k)
+            {
+                const float a = (float) k * twoPi / 24.0f;
+                const float r0 = Rad + 3.0f, r1 = Rad + (k % 6 == 0 ? 10.0f : 6.0f);
+                g.setColour (skc::brass.withAlpha (0.45f));
+                g.drawLine (C.x + std::cos (a) * r0, C.y + std::sin (a) * r0, C.x + std::cos (a) * r1, C.y + std::sin (a) * r1, 1.0f);
+            }
+            for (int k = 0; k < 4; ++k)
+            {
+                const float a = runeAngle (k);
+                const P rp (C.x + std::cos (a) * (Rad + 22.0f), C.y + std::sin (a) * (Rad + 22.0f));
+                softGlow (g, rp, 18.0f, skc::rust, runeGlow[(size_t) k] * 0.6f);
+                sigil (g, k, rp, 14.0f, skc::brass.withAlpha (0.6f).interpolatedWith (skc::rust.brighter (0.3f), runeGlow[(size_t) k]));
+            }
+            // where the echoes come back
+            for (const auto& m : marks)
+            {
+                const float a = m.age - m.delay;
+                if (a < 0.0f) { g.setColour (skc::dim.withAlpha (0.35f)); g.fillRect (m.p.x - 1.0f, m.p.y - 1.0f, 2.0f, 2.0f); continue; }
+                const float u = 1.0f - a / 0.6f, r = 3.0f + a * 30.0f;
+                g.setColour ((m.rune ? skc::rust.brighter (0.3f) : skc::brass).withAlpha (0.6f * u));
+                g.drawEllipse (m.p.x - r, m.p.y - r, r * 2.0f, r * 2.0f, 1.0f);
+            }
+            // the wisps
+            for (const auto& w : wisps)
+            {
+                if (! w.on) continue;
+                for (size_t k = 1; k < w.trail.size(); ++k)
+                {
+                    g.setColour (skc::spark.withAlpha (0.35f * w.energy * (1.0f - (float) k / (float) w.trail.size())));
+                    g.drawLine (juce::Line<float> (w.trail[k - 1], w.trail[k]), 1.5f);
+                }
+                softGlow (g, w.p, 12.0f, skc::spark, 0.5f * w.energy);
+                g.setColour (skc::spark.withAlpha (0.4f + 0.6f * w.energy));
+                g.fillEllipse (w.p.x - 2.5f, w.p.y - 2.5f, 5.0f, 5.0f);
+            }
+            fx.paint (g);
+            paintWhisper (g);
+        }
+
+        void down (P p, const juce::ModifierKeys& m) override
+        {
+            if (m.isPopupMenu()) { for (auto& w : wisps) w.on = false; return; }
+            if (p.getDistanceFrom (C) > Rad) return;
+            P d = p - C;
+            if (d.getDistanceFromOrigin() < 4.0f) d = { rnd.nextFloat() - 0.5f, -1.0f };
+            d /= d.getDistanceFromOrigin();
+            for (auto& w : wisps)
+                if (! w.on) { w.on = true; w.p = C; w.d = d; w.energy = 1.0f; w.trail.fill (C); ++casts; fx.ripple (C, skc::spark, 18.0f); return; }
+        }
+        void action() override { down (C + P (rnd.nextFloat() - 0.5f, -1.0f) * 20.0f, {}); }
+        void rest() override { for (auto& w : wisps) w.on = false; }
+
+    private:
+        struct Wisp { bool on = false; P p, d; float energy = 1; std::array<P, 8> trail {}; };
+        struct Mark { P p; float age = 0, delay = 0.3f; bool rune = false; };
+        const P C { 260.0f, 160.0f };
+        static constexpr float Rad = 118.0f;
+
+        static float runeAngle (int k) { return -pi * 0.5f + (float) k * pi * 0.5f; }
+
+        void strike (Wisp& w, P n)
+        {
+            // which part of the ring: the top is bright, the bottom warm, a rune an octave up
+            const float a = std::atan2 (n.y, n.x);
+            int surface = n.y < -0.5f ? 0 : (n.y > 0.5f ? 2 : 1);
+            bool rune = false;
+            for (int k = 0; k < 4; ++k)
+            {
+                float d = std::abs (a - runeAngle (k));
+                if (d > pi) d = twoPi - d;
+                if (d < 0.16f) { surface = 3; rune = true; runeGlow[(size_t) k] = 1.0f; }
+            }
+            host.send (gnt::evRcHit, clamp01 ((w.p.x - (C.x - Rad)) / (2.0f * Rad)), (float) surface, w.energy);
+            ++echoes;
+            if (marks.size() < 60) marks.push_back ({ w.p, 0.0f, host.haveView ? host.view.echoSec : 0.375f, rune });
+            fx.burst (w.p, rune ? 8 : 3, rune ? skc::rust.brighter (0.3f) : skc::spark, 60.0f, 0.4f);
+            w.energy *= 0.8f;
+            if (w.energy < 0.12f) { w.on = false; fx.burst (w.p, 6, skc::dim, 30.0f, 0.5f); }
+            if (rune && rnd.nextFloat() < 0.3f) { static const char* words[] = { "It answers.", "Again.", "Louder.", "It hears you." }; whisper (words[rnd.nextInt (4)]); }
+        }
+
+        std::array<Wisp, 5> wisps {};
+        std::array<float, 4> runeGlow {};
+        std::vector<Mark> marks;
+        int echoes = 0, casts = 0;
+    };
+
+    //==========================================================================
+    class DrownedWell : public Game
+    {
+    public:
+        explicit DrownedWell (Host& h) : Game (h) {}
+
+        juce::String title() const override { return "The Drowned Well"; }
+        juce::String status() const override { return "Bound " + juce::String (bound) + "  -  Lost " + juce::String (lost); }
+        juce::String hint() const override
+        {
+            switch (state)
+            {
+                case idle:    return "Hold and drag down to lower the lantern into the dark";
+                case waiting: return mouseIsDown ? juce::String() : "Deeper is darker. Wait for it, or drag to move the lantern";
+                case bite:    return "It bites. Click!";
+                case fight:   return "Hold to haul it up. Let go when it pulls";
+                default:      return {};
+            }
+        }
+
+        void update (float dt) override
+        {
+            tickCommon (dt);
+            stateT += dt;
+            const float strength = host.param (gnt::pFsFight) / 100.0f;
+            eyesA = approach (eyesA, (state == bite || state == fight) ? 1.0f : 0.0f, 8.0f, dt);
+
+            switch (state)
+            {
+                case idle:
+                    depth = approach (depth, 0.0f, 5.0f, dt);
+                    break;
+                case waiting:
+                    if (mouseIsDown) depth = approach (depth, target, 10.0f, dt);
+                    biteIn -= dt * (0.4f + 1.2f * depth);
+                    if (biteIn <= 0.0f && depth > 0.08f)
+                    {
+                        state = bite; stateT = 0.0f;
+                        eyeX = 260.0f + (rnd.nextBool() ? -1.0f : 1.0f) * rnd.nextFloat() * 30.0f;
+                        fx.ripple (lantern(), skc::rust, 30.0f);
+                    }
+                    // shapes in the dark: eyes that open and close far down
+                    if (depth > 0.45f && rnd.nextFloat() < dt * 0.15f) { ghostEyes = 1.0f; ghostX = rnd.nextBool() ? 214.0f : 306.0f; ghostY = yFor (depth + 0.1f + rnd.nextFloat() * 0.2f); }
+                    break;
+                case bite:
+                    if (stateT > 0.95f - 0.45f * strength) { whisper ("It slipped away."); toWaiting(); }
+                    break;
+                case fight:
+                    updateFight (dt, strength);
+                    break;
+                case won:
+                case broke:
+                    depth = approach (depth, 0.0f, 3.0f, dt);
+                    if (stateT > 1.4f) { state = idle; stateT = 0.0f; }
+                    break;
+                default: break;
+            }
+            ghostEyes = approach (ghostEyes, 0.0f, 0.8f, dt);
+            const float d = state == idle || state == won || state == broke ? 0.0f : depth;
+            host.send (gnt::evFsLine, d, state == fight ? clamp01 (tension) : 0.0f, (float) engineState());
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            // the shaft: two walls, a rim, the dark below
+            const float x0 = 210.0f, x1 = 310.0f;
+            g.setGradientFill (juce::ColourGradient (skc::bg.withAlpha (0.0f), 0.0f, 40.0f, juce::Colours::black.withAlpha (0.65f), 0.0f, H, false));
+            g.fillRect (R (x0, 40.0f, x1 - x0, H - 40.0f));
+            g.setColour (skc::brass.withAlpha (0.7f));
+            g.drawLine (x0, 40.0f, x0, H, 1.5f);
+            g.drawLine (x1, 40.0f, x1, H, 1.5f);
+            g.drawEllipse (x0 - 6.0f, 32.0f, x1 - x0 + 12.0f, 16.0f, 1.5f);
+            for (int k = 0; k < 14; ++k)
+            {
+                const float y = 60.0f + (float) k * 18.0f;
+                g.setColour (skc::brass.withAlpha (0.12f));
+                g.drawLine (x0, y, x0 + 8.0f, y + 6.0f, 1.0f);
+                g.drawLine (x1, y + 9.0f, x1 - 8.0f, y + 15.0f, 1.0f);
+            }
+            // the depth is the cutoff: what each depth sounds like
+            const int type = (int) std::lround (host.param (gnt::pFsType));
+            const double range = host.param (gnt::pFsDepth) / 100.0;
+            g.setFont (bodyFont (11.0f));
+            for (int k = 0; k <= 4; ++k)
+            {
+                const float dd = (float) k / 4.0f, y = yFor (dd);
+                const double hz = gnt::fishCutoff (type, range, dd);
+                g.setColour (skc::dim.withAlpha (0.6f));
+                g.drawLine (x1 + 6.0f, y, x1 + 14.0f, y, 1.0f);
+                g.drawText (hz >= 1000.0 ? juce::String (hz / 1000.0, hz >= 10000.0 ? 0 : 1) + " kHz" : juce::String (juce::roundToInt (hz)) + " Hz",
+                            R (x1 + 18.0f, y - 7.0f, 70.0f, 14.0f), juce::Justification::centredLeft, false);
+            }
+            // ghost eyes far down
+            if (ghostEyes > 0.02f) eyes (g, { ghostX, ghostY }, 0.5f * ghostEyes);
+            // the line and the lantern
+            const P l = lantern();
+            g.setColour (skc::text.withAlpha (0.5f).interpolatedWith (skc::rust, state == fight ? clamp01 ((tension - 0.6f) / 0.4f) : 0.0f));
+            g.drawLine (260.0f, 24.0f, l.x, l.y - 6.0f, state == fight ? 1.0f + tension : 1.0f);
+            softGlow (g, l, 40.0f, juce::Colour (0xffffc46b), 0.25f);
+            g.setColour (skc::brass);
+            g.drawRect (R (l.x - 4.0f, l.y - 6.0f, 8.0f, 11.0f), 1.2f);
+            g.setColour (juce::Colour (0xffffd08a));
+            g.fillRect (R (l.x - 2.0f, l.y - 4.0f, 4.0f, 7.0f));
+            // what took the bait
+            if (eyesA > 0.02f) eyes (g, { eyeX + (state == fight ? 10.0f * std::sin (t * 7.0f) : 0.0f), l.y + 22.0f }, eyesA);
+            // the HUD
+            if (state == fight)
+            {
+                meter (g, R (20.0f, 14.0f, 150.0f, 22.0f), "The line", tension, tension > 0.9f ? skc::rust : skc::brass);
+                meter (g, R (W - 170.0f, 14.0f, 150.0f, 22.0f), "Its strength", stamina, skc::rust.withAlpha (0.8f));
+            }
+            fx.paint (g);
+            paintWhisper (g);
+        }
+
+        void down (P p, const juce::ModifierKeys& m) override
+        {
+            if (m.isPopupMenu()) { if (state == waiting || state == bite) { state = idle; stateT = 0.0f; } return; }
+            if (state == bite) { hook(); return; }
+            if (state == idle) { state = waiting; stateT = 0.0f; biteIn = 2.0f + rnd.nextFloat() * 3.0f; }
+            if (state == waiting) target = juce::jlimit (0.04f, 1.0f, (p.y - 60.0f) / 230.0f);
+        }
+        void drag (P p) override { if (state == waiting) target = juce::jlimit (0.04f, 1.0f, (p.y - 60.0f) / 230.0f); }
+        void action() override { if (state == bite) hook(); }
+        void rest() override { state = idle; stateT = 0.0f; host.send (gnt::evFsLine, 0.0f, 0.0f, 0.0f); }
+        juce::MouseCursor cursorAt (P) const override { return juce::MouseCursor::UpDownResizeCursor; }
+
+    private:
+        enum State { idle = 0, waiting, bite, fight, won, broke };
+
+        float yFor (float d) const { return 60.0f + juce::jlimit (0.0f, 1.2f, d) * 230.0f; }
+        P lantern() const { return { 260.0f + 2.0f * std::sin (t * 0.9f), yFor (depth) }; }
+
+        int engineState() const
+        {
+            switch (state) { case waiting: return gnt::fsWaiting; case bite: return gnt::fsBite; case fight: return gnt::fsFight;
+                             case won: return gnt::fsLanded; case broke: return gnt::fsSnapped; default: return gnt::fsIdle; }
+        }
+
+        void toWaiting() { state = waiting; stateT = 0.0f; biteIn = 2.0f + rnd.nextFloat() * 4.0f; }
+
+        static void eyes (juce::Graphics& g, P c, float a)
+        {
+            for (int s = -1; s <= 1; s += 2)
+            {
+                const P e (c.x + (float) s * 7.0f, c.y);
+                softGlow (g, e, 10.0f, skc::rust, 0.5f * a);
+                g.setColour (skc::rust.brighter (0.3f).withAlpha (a));
+                g.fillEllipse (e.x - 3.0f, e.y - 1.2f, 6.0f, 2.4f);
+            }
+        }
+
+        void hook()
+        {
+            state = fight; stateT = 0.0f;
+            depth = std::min (1.0f, std::max (depth, 0.55f));
+            tension = 0.45f; overT = slackT = 0.0f; stamina = 1.0f;
+            lastTug = host.view.tugCount;
+            whisper ("It is hooked.");
+        }
+
+        void updateFight (float dt, float strength)
+        {
+            const bool holding = mouseIsDown;
+            const float tugEnv = host.haveView ? host.view.tug : 0.0f;
+            if (host.haveView && host.view.tugCount != lastTug)
+            {
+                lastTug = host.view.tugCount;
+                if (holding) { tension += 0.32f * (0.6f + strength) * (0.5f + 0.5f * stamina); stamina = std::max (0.0f, stamina - 0.03f); }
+                else stamina = std::max (0.0f, stamina - 0.11f);
+                depth += 0.035f * (0.5f + strength) * (0.3f + 0.7f * stamina);
+                fx.ripple (lantern().translated (0.0f, 20.0f), skc::rust, 20.0f, 0.4f);
+            }
+            const float reelK = 0.6f + 0.9f * (1.0f - stamina);
+            if (holding)
+            {
+                depth -= 0.21f * reelK * (1.0f - 0.7f * tugEnv) * dt;
+                const float tgt = 0.3f + 0.25f * strength * (0.4f + 0.6f * stamina) + 0.75f * tugEnv * (0.4f + 0.6f * stamina);
+                tension = approach (tension, tgt, 3.0f, dt);
+            }
+            else
+            {
+                depth += (0.03f + 0.05f * strength) * (0.3f + 0.7f * stamina) * dt;
+                tension -= 0.85f * dt;
+            }
+            tension = juce::jlimit (0.0f, 1.3f, tension);
+            depth = juce::jlimit (0.0f, 1.0f, depth);
+            if (tension >= 1.0f) overT += dt; else overT = std::max (0.0f, overT - dt * 1.5f);
+            if (tension < 0.1f) slackT += dt; else if (tension > 0.16f) slackT = 0.0f;
+
+            if (overT > 0.32f) { ++lost; whisper ("It broke free."); state = broke; stateT = 0.0f; }
+            else if (slackT > 2.5f) { ++lost; whisper ("It slipped away."); toWaiting(); }
+            else if (depth <= 0.015f)
+            {
+                ++bound;
+                host.send (gnt::evFsLanded, 0.8f);
+                static const char* words[] = { "Bound.", "It is yours.", "Another one.", "It will not forget." };
+                whisper (words[rnd.nextInt (4)]);
+                fx.burst ({ 260.0f, 50.0f }, 20, skc::rust.brighter (0.3f), 90.0f, 0.9f);
+                state = won; stateT = 0.0f;
+            }
+        }
+
+        State state = idle;
+        float stateT = 0, depth = 0, target = 0.5f, biteIn = 3, eyesA = 0, eyeX = 260, tension = 0, overT = 0, slackT = 0, stamina = 1;
+        float ghostEyes = 0, ghostX = 214, ghostY = 200;
+        int lastTug = 0, bound = 0, lost = 0;
+    };
+
+    //==========================================================================
+    class Brazier : public Game
+    {
+    public:
+        explicit Brazier (Host& h) : Game (h) {}
+
+        juce::String title() const override { return "The Brazier"; }
+        float whisperY() const override { return 6.0f; }
+        juce::String status() const override
+        {
+            static const char* band[4] = { "Cold", "Warm", "Hot", "It hungers" };
+            return band[heatBand()];
+        }
+        juce::String hint() const override
+        {
+            if (offerings < 2) return "Click a sigil to offer it to the fire";
+            if (stokes < 1) return "Hold and circle the bowl to stoke it. Right-click it to smother the fire";
+            return {};
+        }
+
+        void update (float dt) override
+        {
+            tickCommon (dt);
+            for (auto& s : glowS) s = approach (s, 0.0f, 3.0f, dt);
+            if (stoking)
+            {
+                stirVel = approach (stirVel, 0.0f, 3.0f, dt);
+                host.send (gnt::evCdStir, clamp01 (stirVel / 650.0f));
+            }
+            for (auto& f : flying) f.u += dt / 0.4f;
+            for (auto& f : flying)
+                if (f.u >= 1.0f && ! f.done) { f.done = true; host.send (gnt::evCdAdd, (float) f.i, 0.35f); fx.burst ({ C.x, C.y - 10.0f }, 10, colour (f.i), 70.0f); }
+            flying.erase (std::remove_if (flying.begin(), flying.end(), [] (const Fly& f) { return f.done; }), flying.end());
+            const int band = heatBand();
+            if (band == 3 && lastBand != 3) { static const char* w[] = { "It hungers.", "More.", "Feed it.", "It is never enough." }; whisper (w[rnd.nextInt (4)]); }
+            lastBand = band;
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            const float heat = host.haveView ? host.view.heat : 0.0f;
+            // the pentagram the sigils sit on
+            P pts[5];
+            for (int i = 0; i < 5; ++i) pts[i] = sigilPos (i);
+            g.setColour (skc::brass.withAlpha (0.15f));
+            for (int i = 0; i < 5; ++i) g.drawLine (juce::Line<float> (pts[i], pts[(i + 2) % 5]), 1.0f);
+            dashedCircle (g, C, SR, skc::brass.withAlpha (0.25f));
+            // the heat, as an arc round the bowl
+            {
+                juce::Path bg, fg;
+                const float a0 = -pi * 0.8f, a1 = pi * 0.8f;
+                bg.addCentredArc (C.x, C.y, 74.0f, 74.0f, 0.0f, a0, a1, true);
+                fg.addCentredArc (C.x, C.y, 74.0f, 74.0f, 0.0f, a0, a0 + (a1 - a0) * clamp01 (heat), true);
+                g.setColour (skc::border);
+                g.strokePath (bg, juce::PathStrokeType (3.0f));
+                g.setColour (heatBand() == 3 ? skc::rust.brighter (0.2f) : skc::brass);
+                g.strokePath (fg, juce::PathStrokeType (3.0f));
+            }
+            // the bowl and its legs
+            const juce::Colour fire = flameColour();
+            softGlow (g, { C.x, C.y - 10.0f }, 70.0f + 40.0f * heat, fire, 0.1f + 0.3f * heat);
+            juce::Path bowl;
+            bowl.addCentredArc (C.x, C.y, 44.0f, 30.0f, 0.0f, pi * 0.5f, pi * 1.5f, true);
+            g.setColour (skc::brass.withAlpha (0.85f));
+            g.strokePath (bowl, juce::PathStrokeType (1.6f));
+            g.drawLine (C.x - 44.0f, C.y, C.x + 44.0f, C.y, 1.6f);
+            g.drawLine (C.x - 22.0f, C.y + 26.0f, C.x - 30.0f, C.y + 48.0f, 1.2f);
+            g.drawLine (C.x + 22.0f, C.y + 26.0f, C.x + 30.0f, C.y + 48.0f, 1.2f);
+            g.drawLine (C.x, C.y + 30.0f, C.x, C.y + 50.0f, 1.2f);
+            // the flames: thin tongues, taller with heat
+            float sum = 0.0f;
+            if (host.haveView) for (auto v : host.view.pot) sum += v;
+            const int n = 5 + juce::roundToInt (heat * 6.0f);
+            for (int k = 0; k < n; ++k)
+            {
+                const float x = C.x - 34.0f + 68.0f * ((float) k + 0.5f) / (float) n;
+                const float hgt = (8.0f + 50.0f * heat + 14.0f * std::min (1.0f, sum)) * (0.6f + 0.4f * std::sin (t * (7.0f + (float) k) + (float) k * 1.7f));
+                juce::Path f;
+                f.startNewSubPath (x, C.y - 1.0f);
+                f.quadraticTo (x + 6.0f * std::sin (t * 3.0f + (float) k), C.y - hgt * 0.6f, x + 3.0f * std::sin (t * 5.0f + (float) k), C.y - hgt);
+                g.setColour (fire.withAlpha (0.8f));
+                g.strokePath (f, juce::PathStrokeType (1.3f));
+            }
+            // the sigils
+            static const char* names[5] = { "Ember", "Bone", "Frost", "Venom", "Moss" };
+            for (int i = 0; i < 5; ++i)
+            {
+                const P p = sigilPos (i);
+                const float amt = host.haveView ? clamp01 (host.view.pot[(size_t) i] / 1.2f) : 0.0f;
+                const bool hover = p.getDistanceFrom (mouse) < 22.0f;
+                softGlow (g, p, 30.0f, colour (i), 0.15f * amt + 0.5f * glowS[(size_t) i]);
+                g.setColour (skc::panel);
+                g.fillEllipse (p.x - 19.0f, p.y - 19.0f, 38.0f, 38.0f);
+                g.setColour (hover ? skc::text : skc::brass.withAlpha (0.7f));
+                g.drawEllipse (p.x - 19.0f, p.y - 19.0f, 38.0f, 38.0f, 1.2f);
+                if (amt > 0.01f)
+                {
+                    juce::Path arc;
+                    arc.addCentredArc (p.x, p.y, 23.0f, 23.0f, 0.0f, 0.0f, twoPi * amt, true);
+                    g.setColour (colour (i));
+                    g.strokePath (arc, juce::PathStrokeType (2.0f));
+                }
+                sigil (g, i, p, 20.0f, colour (i).interpolatedWith (skc::text, 0.3f));
+                g.setColour (skc::dim);
+                g.setFont (titleFont (12.0f));
+                g.drawText (names[i], R (p.x - 40.0f, p.y + 22.0f, 80.0f, 14.0f), juce::Justification::centred, false);
+            }
+            for (const auto& f : flying)
+            {
+                const P a = sigilPos (f.i), b (C.x, C.y - 10.0f);
+                const float u = easeOut (f.u);
+                const P p (a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u);
+                softGlow (g, p, 10.0f, colour (f.i), 0.7f);
+                g.setColour (colour (f.i));
+                g.fillRect (p.x - 2.0f, p.y - 2.0f, 4.0f, 4.0f);
+            }
+            fx.paint (g);
+            paintWhisper (g);
+        }
+
+        void down (P p, const juce::ModifierKeys& m) override
+        {
+            if (m.isPopupMenu())
+            {
+                if (p.getDistanceFrom (C) < 60.0f) { host.send (gnt::evCdEmpty); fx.burst (C, 20, skc::dim, 80.0f); whisper ("Smothered."); }
+                return;
+            }
+            for (int i = 0; i < 5; ++i)
+                if (sigilPos (i).getDistanceFrom (p) < 22.0f)
+                {
+                    flying.push_back ({ i, 0.0f, false });
+                    glowS[(size_t) i] = 1.0f;
+                    ++offerings;
+                    return;
+                }
+            if (p.getDistanceFrom (C) < 90.0f) { stoking = true; lastP = p; lastT = t; ++stokes; }
+        }
+        void drag (P p) override
+        {
+            if (! stoking) return;
+            const float dt = std::max (1.0f / 240.0f, t - lastT);
+            stirVel = approach (stirVel, p.getDistanceFrom (lastP) / dt, 10.0f, dt);
+            lastP = p; lastT = t;
+        }
+        void up (P) override { stoking = false; }
+        void rest() override { stoking = false; }
+
+    private:
+        struct Fly { int i; float u; bool done; };
+        const P C { 260.0f, 168.0f };
+        static constexpr float SR = 122.0f;
+
+        P sigilPos (int i) const { const float a = -pi * 0.5f + (float) i * twoPi / 5.0f; return { C.x + std::cos (a) * SR, C.y + std::sin (a) * SR * 0.92f }; }
+
+        static juce::Colour colour (int i)
+        {
+            static const juce::uint32 c[5] = { 0xffd9622e, 0xffc9b48a, 0xff8fb8c9, 0xff8fa64a, 0xff5f7a46 };
+            return juce::Colour (c[juce::jlimit (0, 4, i)]);
+        }
+
+        juce::Colour flameColour() const
+        {
+            float sum = 0.0f, r = 0.0f, gg = 0.0f, b = 0.0f;
+            if (host.haveView)
+                for (int i = 0; i < 5; ++i)
+                {
+                    const float w = host.view.pot[(size_t) i];
+                    const auto c = colour (i);
+                    r += c.getFloatRed() * w; gg += c.getFloatGreen() * w; b += c.getFloatBlue() * w; sum += w;
+                }
+            const juce::Colour base (0xffd98a3e);
+            if (sum < 0.02f) return base;
+            return base.interpolatedWith (juce::Colour::fromFloatRGBA (r / sum, gg / sum, b / sum, 1.0f), std::min (1.0f, sum));
+        }
+
+        int heatBand() const
+        {
+            const float h = host.haveView ? host.view.heat : 0.0f;
+            return h < 0.22f ? 0 : (h < 0.5f ? 1 : (h < 0.78f ? 2 : 3));
+        }
+
+        std::array<float, 5> glowS {};
+        std::vector<Fly> flying;
+        bool stoking = false;
+        float stirVel = 0, lastT = 0;
+        P lastP;
+        int offerings = 0, stokes = 0, lastBand = 0;
+    };
+
+    //==========================================================================
+    class BoneCasting : public Game
+    {
+    public:
+        explicit BoneCasting (Host& h) : Game (h)
+        {
+            for (int i = 0; i < 3; ++i) { bones[(size_t) i].p = bones[(size_t) i].to = { C.x - 40.0f + 40.0f * (float) i, C.y + 20.0f }; bones[(size_t) i].face = 1 + i * 2; }
+        }
+
+        juce::String title() const override { return "Bone Casting"; }
+        juce::String status() const override { return "Casts " + juce::String (casts); }
+        juce::String hint() const override
+        {
+            if (anyFlying()) return {};
+            if (std::all_of (bones.begin(), bones.end(), [] (const Bone& b) { return b.kept; })) return "Release a bone to cast again";
+            return casts == 0 ? "Click the altar to cast the bones" : (casts < 4 ? "Click a bone to keep it, then cast the rest again" : juce::String());
+        }
+
+        void update (float dt) override
+        {
+            tickCommon (dt);
+            for (auto& b : bones)
+            {
+                if (b.u >= 1.0f) continue;
+                if (b.delay > 0.0f) { b.delay -= dt; continue; }
+                b.u = std::min (1.0f, b.u + dt / 0.6f);
+                const float e = easeOut (b.u);
+                b.p = { b.from.x + (b.to.x - b.from.x) * e, b.from.y + (b.to.y - b.from.y) * e - std::sin (b.u * pi) * 40.0f };
+                b.ang = b.spin * (1.0f - e);
+                if (b.u < 0.8f && rnd.nextFloat() < dt * 18.0f) b.face = 1 + rnd.nextInt (6);
+                if (b.u >= 1.0f) { b.face = b.finalFace; fx.burst (b.p, 4, skc::dim, 30.0f, 0.4f); }
+            }
+            if (pending && ! anyFlying())
+            {
+                pending = false;
+                host.send (gnt::evDcRoll, (float) bones[0].face, (float) bones[1].face, (float) bones[2].face);
+                plan = gnt::DicePlan::from (bones[0].face, bones[1].face, bones[2].face);
+                haveResult = true;
+                if (plan.combo == gnt::DicePlan::triple) whisper ("The bones agree.");
+                else if (plan.combo == gnt::DicePlan::straight) whisper ("A path opens.");
+                else if (plan.combo == gnt::DicePlan::pair) whisper ("Twice.");
+            }
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            // the altar
+            g.setColour (skc::brass.withAlpha (0.75f));
+            g.drawEllipse (C.x - Rad, C.y - Rad * 0.62f, Rad * 2.0f, Rad * 1.24f, 1.5f);
+            g.setColour (skc::brass.withAlpha (0.25f));
+            g.drawEllipse (C.x - Rad + 12.0f, C.y - Rad * 0.62f + 8.0f, Rad * 2.0f - 24.0f, Rad * 1.24f - 16.0f, 1.0f);
+            for (int k = 0; k < 12; ++k)
+            {
+                const float a = (float) k * twoPi / 12.0f;
+                const P p (C.x + std::cos (a) * (Rad + 10.0f), C.y + std::sin (a) * (Rad * 0.62f + 8.0f));
+                g.setColour (skc::brass.withAlpha (0.35f));
+                g.fillRect (p.x - 1.0f, p.y - 1.0f, 2.0f, 2.0f);
+            }
+            // the beat: four marks above the altar, and where the cast will land
+            if (host.haveView)
+            {
+                const auto& v = host.view;
+                const int cur = ((int) std::floor (v.beat) % 4 + 4) % 4;
+                const float frac = v.beat - std::floor (v.beat);
+                const int target = v.armed ? ((int) std::floor (v.beat + v.untilStart + 0.001f) % 4 + 4) % 4 : -1;
+                for (int k = 0; k < 4; ++k)
+                {
+                    const P p (C.x - 45.0f + 30.0f * (float) k, 22.0f);
+                    juce::Path d;
+                    d.addQuadrilateral (p.x, p.y - 6.0f, p.x + 6.0f, p.y, p.x, p.y + 6.0f, p.x - 6.0f, p.y);
+                    const bool lit = k == cur;
+                    g.setColour (k == target ? skc::rust.brighter (0.3f) : skc::brass.withAlpha (lit ? 0.4f + 0.6f * (1.0f - frac) : 0.25f));
+                    if (lit || k == target) g.fillPath (d); else g.strokePath (d, juce::PathStrokeType (1.0f));
+                }
+            }
+            for (int i = 0; i < 3; ++i) paintBone (g, i);
+            // the reading
+            if (haveResult && ! anyFlying())
+            {
+                const bool active = host.haveView && host.view.active;
+                auto beats = [] (double x)
+                {
+                    if (std::abs (x - 1.0 / 3.0) < 0.01) return juce::String ("1/3 beat");
+                    if (std::abs (x - 1.0 / 6.0) < 0.01) return juce::String ("1/6 beat");
+                    if (x < 1.0) return "1/" + juce::String (juce::roundToInt (1.0 / x)) + " beat";
+                    return juce::String (x, x == std::floor (x) ? 0 : 1) + (x == 1.0 ? " beat" : " beats");
+                };
+                juce::String txt = gnt::DicePlan::kindName (plan.kind);
+                if (plan.kind == gnt::DicePlan::tapeStop || plan.kind == gnt::DicePlan::ratchet) txt << "  -  " << beats (plan.holdBeats);
+                else txt << "  -  " << beats (plan.sliceBeats) << "  -  hold " << beats (plan.holdBeats);
+                g.setColour (active ? skc::rust.brighter (0.3f) : skc::text);
+                g.setFont (titleFont (16.0f));
+                g.drawText (txt, R (0.0f, H - 58.0f, W, 20.0f), juce::Justification::centred, false);
+                if (active)
+                {
+                    g.setColour (skc::rust);
+                    g.fillRect (R (W * 0.5f - 80.0f, H - 36.0f, 160.0f * host.view.progress, 2.0f));
+                }
+            }
+            fx.paint (g);
+            paintWhisper (g);
+        }
+
+        void down (P p, const juce::ModifierKeys&) override
+        {
+            if (anyFlying()) return;
+            for (auto& b : bones)
+                if (b.p.getDistanceFrom (p) < 16.0f) { b.kept = ! b.kept; fx.ripple (b.p, b.kept ? skc::brass : skc::dim, 20.0f, 0.5f); return; }
+            if (inAltar (p)) cast();
+        }
+        void action() override { cast(); }
+        juce::MouseCursor cursorAt (P p) const override { return inAltar (p) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor; }
+
+    private:
+        struct Bone { P p, from, to; float u = 1, delay = 0, ang = 0, spin = 0; int face = 1, finalFace = 1; bool kept = false; };
+        const P C { 260.0f, 160.0f };
+        static constexpr float Rad = 150.0f;
+
+        bool inAltar (P p) const { const float dx = (p.x - C.x) / Rad, dy = (p.y - C.y) / (Rad * 0.62f); return dx * dx + dy * dy < 1.0f; }
+        bool anyFlying() const { return std::any_of (bones.begin(), bones.end(), [] (const Bone& b) { return b.u < 1.0f; }); }
+
+        void cast()
+        {
+            if (anyFlying()) return;
+            int k = 0;
+            for (auto& b : bones)
+            {
+                if (b.kept) continue;
+                b.from = { C.x + (rnd.nextFloat() - 0.5f) * 40.0f, H + 20.0f };
+                for (int tries = 0; tries < 20; ++tries)
+                {
+                    const float a = rnd.nextFloat() * twoPi, r = std::sqrt (rnd.nextFloat()) * 0.75f;
+                    b.to = { C.x + std::cos (a) * Rad * r, C.y + std::sin (a) * Rad * 0.62f * r };
+                    bool clash = false;
+                    for (const auto& o : bones) if (&o != &b && (o.kept || &o < &b) && o.to.getDistanceFrom (b.to) < 40.0f) clash = true;
+                    if (! clash) break;
+                }
+                b.u = 0.0f; b.delay = 0.08f * (float) k;
+                b.spin = (rnd.nextFloat() - 0.5f) * 12.0f;
+                b.finalFace = 1 + rnd.nextInt (6);
+                ++k;
+            }
+            if (k == 0) { whisper ("Release one."); return; }
+            ++casts;
+            pending = true;
+            haveResult = false;
+            host.send (gnt::evDcCancel);
+        }
+
+        void paintBone (juce::Graphics& g, int i) const
+        {
+            const auto& b = bones[(size_t) i];
+            const float s = 24.0f;
+            const auto tr = juce::AffineTransform::rotation (b.ang).translated (b.p);
+            juce::Path body;
+            body.addRoundedRectangle (-s * 0.5f, -s * 0.5f, s, s, 3.0f);
+            g.setColour (skc::panel);
+            g.fillPath (body, tr);
+            g.setColour (b.kept ? skc::rust.brighter (0.3f) : skc::text.withAlpha (0.85f));
+            g.strokePath (body, juce::PathStrokeType (b.kept ? 1.6f : 1.1f), tr);
+            static const float pip[7][6][2] = {
+                {}, { { 0, 0 } }, { { -1, -1 }, { 1, 1 } }, { { -1, -1 }, { 0, 0 }, { 1, 1 } },
+                { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }, { { -1, -1 }, { 1, -1 }, { 0, 0 }, { -1, 1 }, { 1, 1 } },
+                { { -1, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 1, 1 } } };
+            const int f = juce::jlimit (1, 6, b.face);
+            g.setColour (skc::text);
+            for (int k = 0; k < f; ++k)
+            {
+                P q (pip[f][k][0] * s * 0.25f, pip[f][k][1] * s * 0.25f);
+                q.applyTransform (tr);
+                g.fillRect (q.x - 1.5f, q.y - 1.5f, 3.0f, 3.0f);
+            }
+            if (b.u >= 1.0f)
+            {
+                static const char* role[3] = { "slice", "effect", "hold" };
+                g.setColour (b.kept ? skc::rust.brighter (0.2f) : skc::dim);
+                g.setFont (italicFont (12.0f));
+                g.drawText (b.kept ? juce::String ("kept") : juce::String (role[i]), R (b.p.x - 30.0f, b.p.y + 14.0f, 60.0f, 14.0f), juce::Justification::centred, false);
+            }
+        }
+
+        std::array<Bone, 3> bones {};
+        gnt::DicePlan plan;
+        int casts = 0;
+        bool pending = false, haveResult = false;
+    };
+}

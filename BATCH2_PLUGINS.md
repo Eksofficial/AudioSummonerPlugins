@@ -4,43 +4,45 @@ Four more VST3 effects on the Summoner Kit, with the same presets, user presets,
 bypass, Ceiling limiter, Lock Randomness and stereo / binaural / 5.1 / 7.1 output
 as the first six.
 
-Castbound, Leviathan and Loot open in the new **Codex** frame so Batch II stands
-apart: pages on the left, the map on the right with a row of faceted gem knobs
-under it, gilt-cornered panels, bookmark tabs, diamond slider thumbs and a
-"Book II" seal by the title. Both Classic and Grimoire styles work in it.
-Gauntlet keeps the original frame and turns its map into an arcade.
+All four open in the **Codex** frame so Batch II stands apart: pages on the
+left, the map on the right, gilt-cornered panels, bookmark tabs, diamond
+slider thumbs and a "Book II" seal by the title. Both Classic and Grimoire
+styles work in it.
 
-## Gauntlet - four effects, four games
-A chain of four slots. Each slot holds a game, and the game's state is the
-modulation, so you play the effect instead of turning its knobs. Click a cabinet
-in the chain to watch that game; click its arrow to swap the game.
-- **Ricochet (delay)**: a ball bounces in a box and every wall it hits fires a
-  grain of delayed audio from there (floor darker, ceiling brighter). *Pinball*
-  locks the bounces to the host tempo with a Bounce Pattern (1:1, 2:3, 3:4... so
-  you get polyrhythms); Gravity and the Bumper add chaos. *Drop*: every input hit
-  drops a ball that replays that moment on each bounce, faster and quieter.
-- **Fishing (filter)**: the hook's depth is the cutoff. It casts, the bobber bobs,
-  a fish bites and fights: tugs and line tension push the cutoff and resonance
-  until you land it (the filter opens) or the line snaps. Auto Fish plays itself;
-  turn it off and click to cast and strike.
-- **Alchemy Cauldron (saturation)**: five ingredients (Ember tube, Bone fuzz,
-  Frost fold, Venom octave, Moss tape). Stir rotates which one dominates; click a
-  jar to drop a dose that dissolves; Boil Over adds feedback and popping bubbles.
-  Drag the pot: up/down heat, sideways stir.
-- **Dice Tower (stutter)**: on the beat the dice roll. With luck they pick the
-  slice length, the effect (repeat, reverse, half speed, double speed, fading
-  stutter) and how long it holds.
+## Gauntlet - four rites, four effects
+A chain of four slots, each holding a small ritual you play with the mouse.
+Nothing plays by itself: a rite nobody is playing rests and lets the sound
+through. Click a slot in the chain to play it (its settings open on the left);
+click its arrow to change it. Drawn in thin lines like Warband's map.
+- **The Wisp Circle (delay)**: click inside the circle to cast a wisp. Every
+  strike on the ring is an echo, on the beat grid: the top brighter, the
+  bottom warmer, a rune an octave up. The mark where it struck pulses when
+  its echo plays.
+- **The Drowned Well (filter)**: hold and drag down to lower the lantern; the
+  depth is the cutoff (each depth is labelled in Hz). When something bites,
+  click, then hold to haul it up and let go when it pulls (it pulls on the
+  beat; letting it pull tires it). Line tension is the resonance.
+- **The Brazier (saturation)**: click a sigil to offer it to the fire (Ember
+  tube, Bone fuzz, Frost fold, Venom octave, Moss tape); hold and circle the
+  bowl to stoke it (heat is drive). Too hot and it hungers: feedback and
+  crackle. Right-click the bowl to smother it. It all cools off.
+- **Bone Casting (stutter)**: click the altar to cast three bones; on the next
+  beat they become a stutter (slice, effect, hold). Pairs reverse, runs
+  ratchet, three alike stop the tape. Click a bone to keep it and cast the rest.
 
 ## Castbound - one sound becomes a whole spell
 Drop a sound on the map (or click the sound card), press **CAST**, then drag the
 scroll (**DRAG SPELL TO DAW**) onto a track: it is the finished spell as a WAV.
 Right-click the scroll to save a copy instead. The render refreshes by itself a
 moment after you change anything.
-- Five stages: **Charge** (grains of your sound gather round you, rising),
+- Every layer is made from your sound, so each sound makes a different spell.
+- Five stages: **Charge** (grains of your sound gather round you, rising, over
+  a riser of your sound scrubbed through a rising band),
   **Cast** (your sound, whole), **Projectile** (a granular trail that really
   flies: distance, air and time of flight, so the doppler is true), **Impact**
   (slowed, driven, a body thump and a crack) and **Aura** (a shimmer tail and the
-  element's texture).
+  element's texture, cut from your sound: crackle, ice glints, reversed zaps,
+  a slow chord of it, or a deep rumble).
 - **Element**: Arcane, Fire, Frost, Shadow, Storm or Holy colour every stage.
 - **Outgoing** or **Incoming** (it flies at you and hits). Drag on the field to
   move the target. **Trigger: Input Hits** casts on every hit of the track.
@@ -48,24 +50,33 @@ moment after you change anything.
 
 ## Leviathan - one sound below the surface
 The input under water (depth darkens and muffles it, a pressure pump squeezes,
-refraction wobbles it) inside a living sea: Minnaert bubbles (the input can
-breathe them), sonar pings and their echoes, and a creature: Whale Song, the
-Leviathan (it answers you), Dolphins or a Ship passing overhead. Creatures arrive
-after their time of flight through water. **Creature Uses Input** voices the
-whale or the Leviathan with your own sound. Five spaces, each with its own tail
-and sounds. **Submerge** is automatable for dives; crossing the surface splashes.
-Drag the map up/down to dive, sideways to move the creature.
+refraction wobbles it), where something lives. Everything down here is made of
+your sound: with no input the sea is still. Your sound breathes bubbles, rings
+the sonar and the place (the abyss, kelp clicks, the trench, a groaning hull,
+cracking ice), and voices the creature: the **Drowned Choir** (your sound as a
+slow, wrong chord), the **Leviathan** (two and three octaves down, growling),
+**Whispers** (your sound backwards, circling you) or the **Deep One** (a vast
+groan far below). **Creature Answers** makes it repeat you a moment later.
+Creatures arrive after their time of flight through water. **Submerge** is
+automatable for dives; crossing the surface splashes. Drag the map up/down to
+dive, sideways to move the creature.
 
 ## Loot - any short sound becomes loot
 Coin, Gem, Level Up, Menu, Power-Up, Heal, Unlock or Error, at a **Rarity** from
 Common to Legendary (more notes, a closing chord, a thump and a wide shine). Your
-sound plays on every note, pitched to it, with Chime, Sparkle, Shine, Thump and
-8-Bit layers. Drop a file, or **ARM INPUT** and the next hit becomes your sound.
+sound plays on every note, pitched to it (kept within an octave so it sounds
+like itself) and left to ring, with Chime, Sparkle, Shine, Thump and 8-Bit
+layers. Drop a file, or **ARM INPUT** and the next hit becomes your sound.
+Chime, Sparkle and Shine can each be your own sound too (LAYERS page): the
+chime plays it on every note, sparkles are tiny high flecks of it, and the
+shine rings it out after the last note.
 Click the card or **PLAY**; drag **DRAG LOOT TO DAW** out like Castbound.
 
 ## Renders
 Drag-out renders go to `Audio Summoner/Renders/<Plugin>` next to the presets
-folder (the newest 24 are kept).
+folder. Only the newest few are kept while the window is open, and when it
+closes every render you didn't drag into your DAW (or save a copy of) is
+deleted. Dragged ones are kept, because many DAWs play the file from there.
 
 ## Code
 - `Common/Source/SummonerKit/SkRender.h` (new): loading dropped files into the

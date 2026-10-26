@@ -924,6 +924,21 @@ namespace sk::ui
     };
 
     //==========================================================================
+    // A few lines of help text on a page (how to play, what a section does).
+    class Note : public juce::Component
+    {
+    public:
+        explicit Note (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (skc::dim);
+            g.setFont (grimoire::on() ? grimoire::italic (12.5f) : skc::sans (10.5f));
+            g.drawFittedText (text, getLocalBounds().withTrimmedLeft (4), juce::Justification::topLeft, 12, 1.0f);
+        }
+    private:
+        juce::String text;
+    };
+
     class Page : public juce::Component
     {
     public:
@@ -1321,6 +1336,13 @@ namespace sk::ui
             return place (page, std::move (r), h, h + 6);
         }
 
+        Note* note (int page, const juce::String& text, int lines)
+        {
+            auto r = std::make_unique<Note> (text);
+            const int h = lines * 15 + 2;
+            return place (page, std::move (r), h, h + 4);
+        }
+
         TextButton* button (int page, const juce::String& text, std::function<void()> onClick)
         {
             auto r = std::make_unique<TextButton> (text);
@@ -1346,6 +1368,9 @@ namespace sk::ui
         }
 
         bool locked() const { return proc.getParam (proc.lockParam()) > 0.5f; }
+
+        // Show one of the pages (e.g. the settings of the game you're playing).
+        void selectTab (int index) { if (juce::isPositiveAndBelow (index, numTabs)) showTab (index); }
 
         void finish()
         {

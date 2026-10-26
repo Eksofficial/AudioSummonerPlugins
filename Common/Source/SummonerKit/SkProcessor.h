@@ -96,6 +96,17 @@ namespace sk
 
         void sendCommand (int cmd) { pendingCmd.fetch_or (1 << cmd); }
 
+        // Events from the editor with a few values each (games, live controls).
+        // Message thread in, audio thread out, in order (optional Dsp::event).
+        struct UiEvent { int type = 0; float a = 0, b = 0, c = 0; };
+        bool postEvent (int type, float a = 0.0f, float b = 0.0f, float c = 0.0f)
+        {
+            const auto w = evFifo.write (1);
+            if (w.blockSize1 > 0) { evBuf[(size_t) w.startIndex1] = { type, a, b, c }; return true; }
+            if (w.blockSize2 > 0) { evBuf[(size_t) w.startIndex2] = { type, a, b, c }; return true; }
+            return false;
+        }
+
         int   getEnvFrameCount() const { return envCount.load (std::memory_order_acquire); }
         float getInputEnv (int frame) const  { return inEnv[(size_t) (frame & (envFrames - 1))].load (std::memory_order_relaxed); }
         float getOutputEnv (int frame) const { return outEnv[(size_t) (frame & (envFrames - 1))].load (std::memory_order_relaxed); }
@@ -113,6 +124,8 @@ namespace sk
     protected:
         std::atomic<int> outputMode { 0 };
         std::atomic<int> pendingCmd { 0 };
+        juce::AbstractFifo evFifo { 512 };
+        std::array<UiEvent, 512> evBuf {};
         std::array<std::atomic<float>, envFrames> inEnv {}, outEnv {};
         std::atomic<int> envCount { 0 };
     };
@@ -121,6 +134,11 @@ namespace sk
     template <class D, class = void> struct HasTransport : std::false_type {};
     template <class D>
     struct HasTransport<D, std::void_t<decltype (std::declval<D&>().setTransport (120.0, 0.0, false))>> : std::true_type {};
+
+    // Does the engine take editor events? (optional Dsp::event)
+    template <class D, class = void> struct HasEvent : std::false_type {};
+    template <class D>
+    struct HasEvent<D, std::void_t<decltype (std::declval<D&>().event (0, 0.0f, 0.0f, 0.0f))>> : std::true_type {};
 
     // Is the plugin a licensed product? (optional Traits::product; without one
     // the plugin is free: no key, no dips, no "enter key" button)
@@ -283,6 +301,17 @@ namespace sk
             if (const int cmds = pendingCmd.exchange (0); cmds != 0)
                 for (int c = 0; c < 31; ++c)
                     if (cmds & (1 << c)) dsp.command (c);
+
+            if constexpr (HasEvent<Dsp>::value)
+            {
+                const int n = evFifo.getNumReady();
+                if (n > 0)
+                {
+                    const auto r = evFifo.read (n);
+                    for (int i = 0; i < r.blockSize1; ++i) { const auto& e = evBuf[(size_t) (r.startIndex1 + i)]; dsp.event (e.type, e.a, e.b, e.c); }
+                    for (int i = 0; i < r.blockSize2; ++i) { const auto& e = evBuf[(size_t) (r.startIndex2 + i)]; dsp.event (e.type, e.a, e.b, e.c); }
+                }
+            }
 
             float v[N];
             for (int i = 0; i < N; ++i) v[i] = raw[(size_t) i]->load();
@@ -594,6 +623,12 @@ namespace sk
         {
             exportMemory (audio, meta, currentSr);
             return ! meta.empty();
+        }
+
+        int numMemorySlots() const
+        {
+            if constexpr (T::hasMemory) return dsp.memSlots();
+            else return 0;
         }
 
         unsigned int currentSeed() const { return seed; }

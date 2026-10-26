@@ -1,6 +1,7 @@
 #pragma once
 
-// Leviathan DSP: puts the input below the surface, inside a living sea.
+// Leviathan DSP: puts the input below the surface, where something lives.
+// Everything down here is made of your sound: with no input the sea is still.
 //
 //   Water      - depth darkens and muffles (a falling low-pass, a water-body
 //                resonance, the highs gone), Pressure Pump slowly squeezes
@@ -8,19 +9,20 @@
 //                Refraction wobbles it through two drifting short delays.
 //                Submerge crossfades from above the water to below; crossing
 //                the surface makes a splash of bubbles.
-//   Bubbles    - each one a Minnaert bubble (a short rising sine whose pitch
-//                is set by its size). With Input Breathes Bubbles, the input
-//                exhales streams of them, rising above your head.
-//   Sonar      - a ping, and its echoes back from the range you set
-//                (sound travels at 1480 m/s in water).
-//   Creatures  - Whale Song, the Leviathan (vast and low, it answers you),
-//                Dolphins (click trains and whistles) or a Ship passing
-//                overhead (propeller and cavitation). Far away they arrive
-//                after their time of flight. Creature Uses Input voices the
-//                whale or the Leviathan with your own sound, pitched down.
-//   Space      - the tail and the place's own sounds: open ocean, kelp
-//                (rustle, shrimp snaps), the trench (rumble), a sunken ship
-//                (hull groans, creaks) or an ice cave (cracks, ringing).
+//   Bubbles    - Minnaert bubbles (a short rising sine whose pitch is set by
+//                its size), breathed out by the input.
+//   Sonar      - your sound rings a sonar ping, and its echoes come back from
+//                the range you set (sound travels at 1480 m/s in water).
+//   Creatures  - all of them voiced by your sound: the Drowned Choir (it
+//                sings your sound back as a slow, wrong chord), the Leviathan
+//                (two and three octaves down, growling), Whispers (your sound
+//                backwards, breathy, circling you) or the Deep One (a vast
+//                groan far below). Creature Answers: it repeats you a moment
+//                later instead of shadowing you. Far away they arrive after
+//                their time of flight.
+//   Space      - the tail and the place, rung by your sound: the abyss (a
+//                dark wash), kelp (clicks), the trench (rumble), a sunken
+//                ship (the hull groans) or an ice cave (cracks that ring).
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
@@ -49,7 +51,8 @@ namespace lvt
             sr = sampleRate;
             for (auto& w : wob) w.init ((int) (0.03 * sr) + 8);
             creatureRing.init ((int) (0.5 * sr) + 64);
-            inRing.init ((int) (1.0 * sr));
+            inRing.init ((int) (4.0 * sr));
+            presEnv.set (sr, 0.05, 2.5);
             sonarRing.init ((int) (1.0 * sr) + 64);
             reverb.prepare (sr, 2.6, 4242u);
             limiter.prepare (sr);
@@ -66,8 +69,12 @@ namespace lvt
             whaleDrift.set (sr, 0.9);
             groanDrift.set (sr, 1.6);
             for (auto& s : creatureSh) s.setWindow (0.09 * sr);
+            for (auto& s : spaceSh) s.setWindow (0.12 * sr);
+            whisperHp.highpass (sr, 1800.0, 0.7);
+            choirLp.c = sk::lpCoef (3200.0, sr);
+            pingBp.bandpass (sr, 1450.0, 40.0);
             growlLp.c = sk::lpCoef (30.0, sr);
-            washLp.c = sk::lpCoef (240.0, sr);
+            washLp.c = sk::lpCoef (700.0, sr);
             trenchLp.c = sk::lpCoef (90.0, sr);
             growlBp.bandpass (sr, 90.0, 1.2);
             clickHp.bandpass (sr, 4200.0, 2.0);
@@ -168,10 +175,11 @@ namespace lvt
 
             const double mono = 0.5 * (inL + inR);
             inRing.push (mono);
+            presence = std::min (1.0, presEnv.process (mono) * 10.0);   // is anything there? (swells and fades with your sound)
             const double fe = fastEnv.process (mono), se = slowEnv.process (mono);
             breathLevel = breathEnv.process (mono);
             if (holdoff > 0) --holdoff;
-            if (holdoff <= 0 && fe > 0.02 && fe > se * 2.2) { onsetFlag = true; holdoff = (int) (0.2 * sr); }
+            if (holdoff <= 0 && fe > 0.02 && fe > se * 2.2) { onsetFlag = true; iceHit = true; holdoff = (int) (0.2 * sr); }
 
             spatial.begin (bus);
             spatial.begin (tailBus);
@@ -224,15 +232,13 @@ namespace lvt
             double ping = 0.0;
             if (pingT >= 0)
             {
+                // your sound rings the sonar (a narrow, ringing band)
                 const double t = pingT / sr;
-                if (t < 0.09)
-                {
-                    pingPh += (1450.0 + 120.0 * t / 0.09) / sr;
-                    if (pingPh >= 1.0) pingPh -= 1.0;
-                    ping = sk::sin01 (pingPh) * std::min (1.0, t * 800.0) * std::exp (-t * 18.0) * 0.5 * sonar;
-                }
+                const double gate = t < 0.12 ? std::min (1.0, t * 400.0) * (1.0 - t / 0.12) : 0.0;
+                ping = pingBp.process (mono * gate * 6.0) * sonar;
                 if (++pingT > (long long) (2.5 * sr)) pingT = -1;
             }
+            else pingBp.process (0.0);
             sonarRing.push (ping);
             double echo = 0.0;
             {
@@ -353,7 +359,7 @@ namespace lvt
             for (int c = 0; c < 2; ++c) { lpA[(size_t) c].lowpass (sr, cut, 0.6); lpB[(size_t) c].lowpass (sr, cut * 1.4, 0.7); }
 
             // bubbles: ambient, breathed by the input, or a splash through the surface
-            const double ambientRate = bubbles * bubbles * 30.0 + (bubbles > 0.0 ? 0.5 : 0.0);
+            const double ambientRate = (bubbles * bubbles * 30.0 + (bubbles > 0.0 ? 0.5 : 0.0)) * presence;
             if (rng.chance (ambientRate * dt)) spawnBubble (bubbleSize, 0.05 + 0.08 * bubbles, rng.bip(), rng.range (0.0, 0.9));
             if (breath && bubbles > 0.0)
             {
@@ -371,7 +377,7 @@ namespace lvt
 
             // sonar
             sincePing += kCtl;
-            if (pingNow || (sonar > 0.001 && sincePing > sonarEvery * sr))
+            if (pingNow || (sonar > 0.001 && sincePing > sonarEvery * sr && presence > 0.03))
             {
                 pingT = 0; pingPh = 0.0; sincePing = 0; ++pings;
                 pingNow = false;
@@ -383,19 +389,7 @@ namespace lvt
             cAzBase += dt * (0.01 + 0.08 * currentAmt) * (cur - 0.3);
             cAz = sk::wrapPi (cAzBase + 0.6 * sk::sin01 (cAzBase * 0.37));
             cDist = creatureD * (0.8 + 0.4 * cur);
-            cEl = 0.0;
-            if (creature == 4)
-            {
-                // a ship crossing overhead, again and again
-                shipPhase += dt / (10.0 + 30.0 * (1.0 - currentAmt));
-                if (shipPhase >= 1.0) shipPhase -= 1.0;
-                const double u = shipPhase * 2.0 - 1.0;                // -1 .. 1
-                const double along = u * 6.0 * std::max (20.0, creatureD);
-                const double up = std::max (2.0, depthM);
-                cDist = std::sqrt (along * along + up * up);
-                cAz = along < 0.0 ? -1.4 : 1.4;
-                cEl = std::atan2 (up, std::abs (along));
-            }
+            cEl = creature == 4 ? -0.9 : 0.0;   // the Deep One is far below you
             const double horiz = cDist * std::cos (cEl);
             cDelayTgt = sk::clampd (cDist / 1480.0 * sr, 0.0, creatureRing.size - 8.0);
             cGain = creatureLv * std::pow (1.0 + cDist / 40.0, -0.7) * 4.0;
@@ -405,119 +399,121 @@ namespace lvt
             spatial.place (cPanTgt, cAz, cEl, gl, gr);
             if (spatial.binaural()) objCreature.set (cAz, cEl, std::max (1.0, horiz));
 
-            // when does it call?
+            // when does it call? Only when you've made a sound
             if (callT < 0)
             {
                 nextCall -= dt;
-                const bool answer = creature == 2 && onsetFlag && rng.chance (0.5);
-                if (callNow || nextCall <= 0.0 || answer)
+                const bool answer = onsetFlag && rng.chance (creature == 2 ? 0.6 : 0.4);
+                if ((callNow || answer || (nextCall <= 0.0 && presence > 0.15)) && presence > 0.02)
                 {
                     callT = 0;
-                    callLen = creature == 3 ? rng.range (0.6, 2.0) : (creature == 2 ? rng.range (2.5, 5.0) : rng.range (1.5, 4.0));
-                    nextCall = rng.range (2.0, 9.0) * (creature == 3 ? 0.5 : 1.0);
-                    whaleBase = rng.range (90.0, 420.0);
+                    callLen = creature == 3 ? rng.range (1.0, 2.5) : (creature == 2 ? rng.range (2.5, 5.0) : rng.range (2.0, 4.5));
+                    nextCall = rng.range (2.0, 7.0);
                     callNow = false;
                 }
             }
             onsetFlag = false;
-            if (creature == 4) callT = 0;   // the ship never stops
             spatial.place (panSpace, sk::wrapPi (cAzBase * 1.7 + 2.0), 0.0, 0.6, 0.6);
         }
 
-        // The creature's voice (mono, before distance).
+        // The creature's voice (mono, before distance), made of your sound.
         double creatureVoice()
         {
             if (creature == 0 || creatureLv <= 0.0) return 0.0;
-            if (creature == 4) return shipVoice();
             if (callT < 0) return 0.0;
             const double t = callT / sr;
             if (t > callLen) { callT = -1; return 0.0; }
             ++callT;
             const double env = std::sin (sk::pi * std::min (1.0, t / callLen));
             const double sm = env * env;
+            // Creature Answers: it sings what you played a moment ago
+            const double back = feed ? 1.6 * sr : 0.0;
+            const double drift = (whaleDrift.process (rng) - 0.5);
 
-            if (feed && (creature == 1 || creature == 2))
+            switch (creature)
             {
-                // your own sound, pitched down and drawn out
-                const double semis = creature == 2 ? -24.0 : -12.0;
-                const double glide = (whaleDrift.process (rng) - 0.5) * 6.0;
-                creatureSh[0].setCents ((semis + glide) * 100.0);
-                creatureSh[1].setCents ((semis - 12.0 + glide) * 100.0);
-                double s = creatureSh[0].process (inRing, 1.0);
-                if (creature == 2) s += creatureSh[1].process (inRing, 1.0) * 0.8;
-                return s * sm * 2.2;
+                case 1:   // the Drowned Choir: your sound as a slow, wrong chord
+                {
+                    creatureSh[0].setCents (-1200.0 + drift * 60.0);
+                    creatureSh[1].setCents (-500.0 - drift * 45.0);
+                    creatureSh[2].setCents (600.0 + drift * 80.0);   // a tritone above: it never resolves
+                    double s = 0.0;
+                    for (int k = 0; k < 3; ++k) s += creatureSh[(size_t) k].process (inRing, 1.0 + back);
+                    return choirLp.process (s) * sm * 1.6;
+                }
+                case 2:   // the Leviathan: two and three octaves down, growling
+                {
+                    creatureSh[0].setCents (-2400.0 + drift * 150.0);
+                    creatureSh[1].setCents (-3600.0 + drift * 150.0);
+                    double s = creatureSh[0].process (inRing, 1.0 + back) + creatureSh[1].process (inRing, 1.0 + back) * 0.8;
+                    const double rough = 1.0 + 0.6 * growlLp.process (rng.bip());
+                    s = std::tanh (s * 3.0 * rough) * 0.6;
+                    return s * sm * 2.0;
+                }
+                case 3:   // Whispers: your sound backwards, breathy, circling you
+                {
+                    if (--whisperNext <= 0)
+                    {
+                        whisperNext = (int) (rng.range (0.04, 0.12) * sr);
+                        for (auto& w : whisper)
+                            if (! w.on) { w.on = true; w.n = 0; w.len = (int) (rng.range (0.08, 0.22) * sr); w.from = back + rng.range (0.05, 1.2) * sr; break; }
+                    }
+                    double s = 0.0;
+                    for (auto& w : whisper)
+                    {
+                        if (! w.on) continue;
+                        const double u = (double) w.n / w.len;
+                        s += inRing.read (std::min (inRing.size - 4.0, w.from + (double) w.n)) * sk::hann01 (u);   // read backwards in time
+                        if (++w.n >= w.len) w.on = false;
+                    }
+                    return whisperHp.process (s) * sm * 2.4;
+                }
+                default:  // the Deep One: a vast groan far below, swelling with your sound
+                {
+                    creatureSh[0].setCents (-3600.0 + drift * 300.0);
+                    double s = creatureSh[0].process (inRing, 1.0 + back);
+                    if (++groanTick2 >= 256)
+                    {
+                        groanTick2 = 0;
+                        growlBp.bandpass (sr, 40.0 + 60.0 * groanDrift.process (rng), 6.0);
+                    }
+                    s = growlBp.process (std::tanh (s * 4.0)) * 1.6 + s * 0.6;
+                    return s * sm * (0.4 + 0.6 * presence) * 2.2;
+                }
             }
-
-            if (creature == 1)
-            {
-                // whale song: a gliding moan with a formant and a soft second voice
-                const double d = whaleDrift.process (rng);
-                const double f = whaleBase * std::pow (2.0, (d - 0.5) * 1.6 + 0.4 * std::sin (t * 1.3));
-                wPh += f / sr; wPh2 += f * 1.502 / sr;
-                if (wPh >= 1.0) wPh -= 1.0;
-                if (wPh2 >= 1.0) wPh2 -= 1.0;
-                const double s = sk::sin01 (wPh + 0.2 * sk::sin01 (wPh2)) + 0.25 * sk::sin01 (wPh2);
-                return s * sm * 0.35;
-            }
-            if (creature == 2)
-            {
-                // the Leviathan: a vast, slow growl
-                const double f = 28.0 + 10.0 * std::sin (t * 0.7);
-                wPh += f / sr; wPh2 += f * 2.0 / sr;
-                if (wPh >= 1.0) wPh -= 1.0;
-                if (wPh2 >= 1.0) wPh2 -= 1.0;
-                const double rough = 1.0 + 0.5 * growlLp.process (rng.bip());
-                const double s = (sk::sin01 (wPh) * 0.8 + sk::sin01 (wPh2) * 0.35) * rough + growlBp.process (rng.bip()) * 0.6;
-                return s * sm * 0.6;
-            }
-            // dolphins: click trains and whistles
-            double s = 0.0;
-            if (rng.chance ((60.0 + 140.0 * env) / sr)) clickKick = rng.range (0.4, 1.0);
-            s += clickHp.process (clickKick) * 1.2;
-            clickKick = 0.0;
-            const double wf = 6500.0 + 3500.0 * std::sin (t * 4.0 + whaleBase * 0.01);
-            wPh += wf / sr;
-            if (wPh >= 1.0) wPh -= 1.0;
-            s += sk::sin01 (wPh) * sm * 0.12;
-            return s * 0.6;
         }
 
-        double shipVoice()
-        {
-            // propeller: noise chopped at the blade rate, a hull hum, cavitation fizz
-            bladePh += 11.0 / sr;
-            if (bladePh >= 1.0) bladePh -= 1.0;
-            humPh += 52.0 / sr;
-            if (humPh >= 1.0) humPh -= 1.0;
-            const double chopEnv = 0.45 + 0.55 * std::pow (std::max (0.0, sk::sin01 (bladePh)), 2.0);
-            const double nz = shipBp.process (rng.bip()) * chopEnv;
-            const double hum = sk::sin01 (humPh) * 0.5 + sk::sin01 (humPh * 2.0) * 0.25;
-            const double fizz = rng.chance (0.002) ? rng.bip() : 0.0;
-            return (nz * 1.4 + hum * 0.6 + fizzHp.process (fizz) * 0.4) * 0.5;
-        }
-
-        // The place's own sounds (mono).
+        // The place, rung by your sound (mono).
         double spaceVoice()
         {
             if (spaceAmt <= 0.0) return 0.0;
+            const double in = inRing.read (0.0);
             double s = 0.0;
             switch (space)
             {
-                case 0:   // open ocean: a slow wash
-                    s = washLp.process (rng.bip()) * (0.4 + 0.6 * current.v) * 0.6;
+                case 0:   // the abyss: your sound an octave down, smeared dark
+                    spaceSh[0].setCents (-1200.0);
+                    s = washLp.process (spaceSh[0].process (inRing, 1.0)) * 1.6;
                     break;
-                case 1:   // kelp: rustle and shrimp snaps
+                case 1:   // kelp: little clicks cut from your sound
                 {
-                    s = rustleBp.process (rng.bip()) * (0.15 + 0.3 * groanDrift.process (rng)) * 0.5;
-                    if (rng.chance (25.0 / sr)) snapKick = rng.range (0.3, 1.0);
-                    s += snapHp.process (snapKick) * 0.8;
-                    snapKick = 0.0;
+                    if (presence > 0.02 && rng.chance (30.0 * presence / sr))
+                        for (auto& w : clicks)
+                            if (! w.on) { w.on = true; w.n = 0; w.len = (int) (rng.range (0.004, 0.012) * sr); w.from = rng.range (0.01, 2.0) * sr; break; }
+                    for (auto& w : clicks)
+                    {
+                        if (! w.on) continue;
+                        s += snapHp.process (inRing.read (w.from - w.n)) * std::exp (-(double) w.n / (0.002 * sr));
+                        if (++w.n >= w.len) w.on = false;
+                    }
+                    s *= 3.0;
                     break;
                 }
-                case 2:   // the trench: a deep rumble
-                    s = trenchLp.process (brown.process (rng.bip())) * 0.5;
+                case 2:   // the trench: your sound two octaves down, a rumble
+                    spaceSh[0].setCents (-2400.0);
+                    s = trenchLp.process (spaceSh[0].process (inRing, 1.0)) * 2.4;
                     break;
-                case 3:   // sunken ship: hull groans and creaks
+                case 3:   // sunken ship: your sound makes the hull groan
                 {
                     const double g = groanDrift.process (rng);
                     if (++groanTick >= 256)
@@ -525,32 +521,27 @@ namespace lvt
                         groanTick = 0;
                         groanBp.bandpass (sr, 70.0 + 260.0 * g, 18.0);
                     }
-                    s = groanBp.process (rng.bip()) * (0.6 + 1.6 * g * g) * 0.9;
-                    if (rng.chance (2.0 / sr))
-                    {
-                        auto& r = creak[(size_t) (creakNext++ % creak.size())];
-                        const double hz = rng.range (400.0, 1600.0);
-                        r.set (sr, hz, rng.range (0.08, 0.25), 1.0);
-                        creakKick[(size_t) ((creakNext - 1) % creak.size())] = rng.range (0.1, 0.3) * std::sin (sk::twoPi * hz / sr) / std::max (1e-6, r.g);
-                    }
+                    s = groanBp.process (in) * (1.0 + 2.0 * g * g) * 1.4;
                     break;
                 }
-                case 4:   // ice: cracks that ring
+                case 4:   // ice: each hit cracks the ice and it rings
                 {
-                    if (rng.chance (1.5 / sr))
+                    if (iceHit)
                     {
                         auto& r = creak[(size_t) (creakNext++ % creak.size())];
                         const double hz = rng.range (900.0, 3600.0);
                         r.set (sr, hz, rng.range (0.4, 1.4), 1.0);
                         creakKick[(size_t) ((creakNext - 1) % creak.size())] = rng.range (0.1, 0.25) * std::sin (sk::twoPi * hz / sr) / std::max (1e-6, r.g);
                     }
-                    s = washLp.process (rng.bip()) * 0.15;
+                    spaceSh[0].setCents (1200.0);
+                    s = spaceSh[0].process (inRing, 1.0) * 0.25;
                     break;
                 }
                 default: break;
             }
+            iceHit = false;
             for (size_t i = 0; i < creak.size(); ++i) { s += creak[i].process (creakKick[i]); creakKick[i] = 0.0; }
-            return s * spaceAmt * 2.0;
+            return s * spaceAmt;
         }
 
         //======================================================================
@@ -581,7 +572,16 @@ namespace lvt
         sk::Lp1 sonarLp;
 
         sk::Ring creatureRing, inRing;
-        std::array<sk::Shifter, 2> creatureSh;
+        std::array<sk::Shifter, 3> creatureSh;
+        std::array<sk::Shifter, 1> spaceSh;
+        struct Snip { bool on = false; int n = 0, len = 1; double from = 0; };
+        std::array<Snip, 8> whisper {}, clicks {};
+        int whisperNext = 0, groanTick2 = 0;
+        bool iceHit = false;
+        double presence = 0.0;
+        sk::Env presEnv;
+        sk::Biquad whisperHp, pingBp;
+        sk::Lp1 choirLp;
         double cDelay = 0, cDelayTgt = 0, cGain = 0, cAz = 0.8, cAzBase = 0.8, cDist = 120, cEl = 0, shipPhase = 0;
         sk::Lp1 cAir;
         sk::Pan cPan, cPanTgt, panL, panR, panSonar, panSpace;

@@ -27,6 +27,10 @@ public:
     void browse();
     void forget();
     juce::String soundLabel() const;
+    // the layers' own sounds: 1 chime, 2 sparkle, 3 shine
+    void browseSlot (int slot);
+    void forgetSlot (int slot) { shot.forgetSlot (slot); repaint(); }
+    juce::String slotName (int slot) const { return shot.slotName (slot); }
 
 private:
     void tick() override;
@@ -58,6 +62,9 @@ public:
 
 private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+    void tick() override;
+    void layerMenu (int slot);
     LootProcessor& typed;
     LootMap map;
+    std::array<sk::ui::TextButton*, 4> layerButtons {};
 };

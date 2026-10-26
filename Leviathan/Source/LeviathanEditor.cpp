@@ -118,11 +118,21 @@ void LeviMap::drawCreature (juce::Graphics& g, int kind, juce::Point<float> p, f
     juce::Path body;
     switch (kind)
     {
-        case 1:   // whale
-            body.addEllipse (-40.0f, -12.0f, 80.0f, 24.0f);
-            body.addTriangle (36.0f, 0.0f, 58.0f, -14.0f, 58.0f, 14.0f);
-            body.addTriangle (-6.0f, 8.0f, 6.0f, 8.0f, 2.0f, 22.0f);
-            g.fillPath (body, t);
+        case 1:   // the Drowned Choir: pale hollow faces, mouths open
+            for (int k = 0; k < 3; ++k)
+            {
+                const float ox = (float) (k - 1) * 26.0f, oy = 6.0f * std::sin ((float) time * 0.6f + (float) k * 2.0f) - (k == 1 ? 6.0f : 0.0f);
+                const juce::Point<float> c0 = juce::Point<float> (ox, oy).transformedBy (t);
+                g.setColour (c);
+                g.drawEllipse (c0.x - 9.0f * s, c0.y - 12.0f * s, 18.0f * s, 24.0f * s, 1.3f);
+                g.setColour (skc::bg);
+                g.fillEllipse (c0.x - 5.0f * s, c0.y - 5.0f * s, 3.5f * s, 3.0f * s);
+                g.fillEllipse (c0.x + 1.5f * s, c0.y - 5.0f * s, 3.5f * s, 3.0f * s);
+                const float m = 3.0f + 5.0f * call;
+                g.fillEllipse (c0.x - 2.5f * s, c0.y + 2.0f * s, 5.0f * s, m * s);
+                g.setColour (c.withAlpha (0.3f));
+                g.drawLine (c0.x, c0.y + 12.0f * s, c0.x + 4.0f * std::sin ((float) time + (float) k), c0.y + 34.0f * s, 1.0f);
+            }
             break;
         case 2:   // the Leviathan: a long serpent with a glowing eye
         {
@@ -141,29 +151,46 @@ void LeviMap::drawCreature (juce::Graphics& g, int kind, juce::Point<float> p, f
             g.fillEllipse (eye.x - 2.5f, eye.y - 2.5f, 5.0f, 5.0f);
             break;
         }
-        case 3:   // dolphins
-            for (int k = 0; k < 3; ++k)
+        case 3:   // Whispers: smoke curls that circle you
+            for (int k = 0; k < 4; ++k)
             {
-                juce::Path d;
-                const float ox = (float) k * 30.0f - 30.0f, oy = 10.0f * std::sin ((float) time * 2.0f + (float) k);
-                d.addEllipse (ox - 14.0f, oy - 4.0f, 28.0f, 8.0f);
-                d.addTriangle (ox + 12.0f, oy, ox + 20.0f, oy - 6.0f, ox + 20.0f, oy + 6.0f);
-                d.addTriangle (ox - 2.0f, oy - 3.0f, ox + 4.0f, oy - 3.0f, ox + 2.0f, oy - 10.0f);
-                g.fillPath (d, t);
+                juce::Path w;
+                const float a0 = (float) time * 0.7f + (float) k * 1.57f;
+                for (int i = 0; i <= 16; ++i)
+                {
+                    const float u = (float) i / 16.0f;
+                    const float rr = 8.0f + 26.0f * u;
+                    const juce::Point<float> q (std::cos (a0 + u * 4.0f) * rr, std::sin (a0 + u * 4.0f) * rr * 0.5f);
+                    if (i == 0) w.startNewSubPath (q); else w.lineTo (q);
+                }
+                g.setColour (c.withAlpha (0.25f + 0.5f * call));
+                g.strokePath (w, juce::PathStrokeType (1.2f), t);
             }
             break;
-        case 4:   // a ship's hull, from below
+        case 4:   // the Deep One: one vast eye, and reaching arms
         {
-            juce::Path h;
-            h.startNewSubPath (-70.0f, 0.0f); h.lineTo (70.0f, 0.0f); h.lineTo (55.0f, 14.0f); h.lineTo (-60.0f, 14.0f); h.closeSubPath();
-            g.fillPath (h, juce::AffineTransform::scale (facing, 1.0f).translated (p));
-            // propeller wash
             for (int k = 0; k < 6; ++k)
             {
-                const float ph = std::fmod ((float) time * 1.5f + (float) k / 6.0f, 1.0f);
-                g.setColour (skc::spark.withAlpha (0.4f * (1.0f - ph)));
-                g.fillEllipse (p.x - facing * (66.0f + ph * 60.0f) - 3.0f, p.y + 12.0f + ph * 6.0f, 5.0f + ph * 6.0f, 4.0f);
+                juce::Path arm;
+                const float base = -0.8f + (float) k * 0.32f;
+                arm.startNewSubPath (0.0f, 0.0f);
+                for (int i = 1; i <= 10; ++i)
+                {
+                    const float u = (float) i / 10.0f;
+                    arm.lineTo (std::sin (base) * 70.0f * u + 8.0f * std::sin (u * 6.0f + (float) time * 0.8f + (float) k),
+                                -std::cos (base) * 60.0f * u * -1.0f);
+                }
+                g.setColour (c.withAlpha (0.5f));
+                g.strokePath (arm, juce::PathStrokeType (3.0f * (1.0f - 0.0f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded), juce::AffineTransform::scale (s, s).translated (p));
             }
+            const float er = 16.0f * s;
+            g.setColour (skc::bg);
+            g.fillEllipse (p.x - er * 1.5f, p.y - er, er * 3.0f, er * 2.0f);
+            g.setColour (c);
+            g.drawEllipse (p.x - er * 1.5f, p.y - er, er * 3.0f, er * 2.0f, 1.5f);
+            glow (g, p, er * 2.0f, skc::alert, 0.3f + 0.6f * call);
+            g.setColour (skc::alert);
+            g.fillEllipse (p.x - er * 0.25f, p.y - er * 0.85f, er * 0.5f, er * 1.7f);
             break;
         }
         default: break;
@@ -257,13 +284,13 @@ void LeviMap::paint (juce::Graphics& g)
         const float d = view.creatureDist;
         const float hx = std::sin (view.creatureAz) * (b.getWidth() * 0.5f - 60.0f) * juce::jlimit (0.15f, 1.0f, std::log1p (d) / std::log1p (500.0f) * 1.25f);
         float y = youY;
-        if (view.creature == 4) y = sy + 4.0f;
+        if (view.creature == 4) y = floorY() - 46.0f;
         else if (view.creature == 2) y = juce::jmin (floorY() - 30.0f, youY + 60.0f + 20.0f * std::sin ((float) time * 0.2f));
         else if (view.creature == 3) y = juce::jmax (sy + 30.0f, youY - 40.0f);
         else y = youY + 30.0f * std::cos (view.creatureAz);
         const float scale = juce::jlimit (0.35f, 1.4f, 60.0f / (d + 20.0f) + 0.35f);
         const float facing = std::cos (view.creatureAz * 0.5f + (float) time * 0.01f) > 0.0f ? -1.0f : 1.0f;
-        drawCreature (g, view.creature, { cx + hx, y }, scale, view.creatureCall, view.creature == 4 ? (hx < 0.0f ? 1.0f : -1.0f) : facing);
+        drawCreature (g, view.creature, { cx + hx, y }, scale, view.creatureCall, facing);
     }
 
     // bubbles rising from you
