@@ -7,6 +7,7 @@
 #include "WarbandProcessor.h"
 #include "WarbandUI.h"
 #include "SummonerKit/SkLicenseUI.h"
+#include "SummonerKit/SkHelp.h"
 
 //==============================================================================
 // The animated war table: the army seen from above, reacting to the settings
@@ -122,7 +123,8 @@ private:
     WtTextButton rerollButton { "REROLL VOICES" };
     WtArrowButton undoButton { false }, redoButton { true };
     WtTextButton licenseButton { "UNLICENSED - ENTER KEY" };
-    juce::TooltipWindow tooltips { this, 650 };
+    sk::help::Button helpButton;
+    sk::help::TooltipWindow tooltips { this, 650 };
     int touchTicks = 0;
 
     std::array<std::unique_ptr<WtTextButton>, 4> tabs;

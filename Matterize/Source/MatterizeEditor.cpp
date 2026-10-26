@@ -414,6 +414,11 @@ MatterizeAudioProcessorEditor::MatterizeAudioProcessorEditor (MatterizeAudioProc
 
     addAndMakeVisible (display);
     addAndMakeVisible (presetBar);
+    helpButton.accent = [] { return mzui::ice; };
+    helpButton.ink    = [] { return mzui::text; };
+    helpButton.edge   = [] { return mzui::border; };
+    helpButton.fill   = [] { return mzui::navyMid; };
+    addAndMakeVisible (helpButton);
     addAndMakeVisible (bypassButton);
 
     bypassAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("bypass"), bypassButton, nullptr);
@@ -483,12 +488,13 @@ void MatterizeAudioProcessorEditor::resized()
     ceilingSlider.setBounds (leftPanel.getX() + 30, 560, leftPanel.getWidth() - 60, 44);
 
     // Right panel header
-    bypassButton.setBounds (contentX, 24, 130, 32);
+    bypassButton.setBounds (contentX, 24, 112, 32);
     presetBar.setBounds (contentX + contentW - 262, 24, 262, 32);
-    redoButton.setBounds (contentX + contentW - 262 - 6 - 30, 26, 30, 28);
-    undoButton.setBounds (contentX + contentW - 262 - 6 - 30 - 4 - 30, 26, 30, 28);
+    helpButton.setBounds (presetBar.getX() - 4 - 26, 27, 26, 26);
+    redoButton.setBounds (helpButton.getX() - 6 - 28, 26, 28, 28);
+    undoButton.setBounds (redoButton.getX() - 4 - 28, 26, 28, 28);
     storeLink.setBounds (kW - 16 - 240, kH - 26, 240, 18);
-    styleSwitch.setBounds (contentX + 136, 28, 140, 24);
+    styleSwitch.setBounds (contentX + 118, 28, 140, 24);
 
     display.setBounds (contentX, 66, contentW, 196);
 

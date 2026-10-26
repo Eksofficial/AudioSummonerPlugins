@@ -12,6 +12,7 @@
 // The original plugins never set it, so they look exactly as before.
 
 #include "SkLicenseUI.h"
+#include "SkHelp.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <functional>
 #include <cstring>
@@ -1260,6 +1261,11 @@ namespace sk::ui
             setLookAndFeel (&lnf);
             addAndMakeVisible (styleSwitch);
             addAndMakeVisible (presetBar);
+            helpButton.accent = [] { return skc::brass; };
+            helpButton.ink    = [] { return skc::text; };
+            helpButton.edge   = [] { return skc::line; };
+            helpButton.fill   = [] { return skc::panel; };
+            addAndMakeVisible (helpButton);
             addAndMakeVisible (bypassButton);
             bypassButton.setClickingTogglesState (true);
             bypassAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.state->getParameter ("bypass"), bypassButton, nullptr);
@@ -1471,7 +1477,8 @@ namespace sk::ui
         void resized() override
         {
             presetBar.setBounds (kW - 20 - 270, 18, 270, 30);
-            bypassButton.setBounds (kW - 20 - 270 - 92, 18, 80, 30);
+            helpButton.setBounds (kW - 20 - 270 - 4 - 26, 20, 26, 26);
+            bypassButton.setBounds (helpButton.getX() - 6 - 66, 18, 66, 30);
             redoButton.setBounds (bypassButton.getX() - 8 - 30, 18, 30, 30);
             licenseButton.setBounds (20, kH - 33, 200, 22);
             undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
@@ -1730,7 +1737,8 @@ namespace sk::ui
         TextButton bypassButton { "BYPASS" };
         ArrowButton undoButton { false }, redoButton { true };
         TextButton licenseButton { "UNLICENSED - ENTER KEY" };
-        juce::TooltipWindow tooltips { this, 650 };
+        sk::help::Button helpButton;
+        sk::help::TooltipWindow tooltips { this, 650 };
         int touchTicks = 0;
         juce::Component* map = nullptr;
         static constexpr int maxTabs = 5;

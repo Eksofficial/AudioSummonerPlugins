@@ -3,6 +3,7 @@
 #include "UpmixProcessor.h"
 #include "FabUI.h"
 #include "SummonerKit/SkLicenseUI.h"
+#include "SummonerKit/SkHelp.h"
 #include <memory>
 #include <vector>
 
@@ -57,7 +58,8 @@ private:
     sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
     sk::extra::StoreLink storeLink { [] { return grimoire::on() ? grimoire::col::ember : fab::blue; } };
     sk::extra::UndoTracker undo;
-    juce::TooltipWindow tooltips { this, 650 };
+    sk::help::Button helpButton;
+    sk::help::TooltipWindow tooltips { this, 650 };
     grimoire::StyleSwitch styleSwitch;
     FabPresetBar presetBar;
     grimoire::ScopedListener styleListener { *this };

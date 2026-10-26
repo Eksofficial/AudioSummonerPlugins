@@ -7,6 +7,7 @@
 #include <vector>
 #include "MatterizeProcessor.h"
 #include "MatterizeUI.h"
+#include "SummonerKit/SkHelp.h"
 
 //==============================================================================
 // Live spectrum (input faint, output bright) with the three bands, their gain
@@ -88,7 +89,8 @@ private:
     sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; }, [] { return juce::Colour (0x22000000); } };
     sk::extra::StoreLink storeLink { [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; } };
     sk::extra::UndoTracker undo;
-    juce::TooltipWindow tooltips { this, 650 };
+    sk::help::Button helpButton;
+    sk::help::TooltipWindow tooltips { this, 650 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MatterizeAudioProcessorEditor)
 };

@@ -739,6 +739,11 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
 
     addAndMakeVisible (map);
     addAndMakeVisible (presetBar);
+    helpButton.accent = [] { return wt::brass; };
+    helpButton.ink    = [] { return wt::text; };
+    helpButton.edge   = [] { return wt::line; };
+    helpButton.fill   = [] { return wt::panel; };
+    addAndMakeVisible (helpButton);
     addAndMakeVisible (bypassButton);
 
     bypassButton.setClickingTogglesState (true);
@@ -897,7 +902,8 @@ void WarbandAudioProcessorEditor::resized()
     map.setBounds (mapRect);
     presetBar.setBounds (kW - 20 - 270, 18, 270, 30);
     styleSwitch.setBounds (430, footY + 9, 140, 24);
-    bypassButton.setBounds (kW - 20 - 270 - 92, 18, 80, 30);
+    helpButton.setBounds (kW - 20 - 270 - 4 - 26, 20, 26, 26);
+    bypassButton.setBounds (helpButton.getX() - 6 - 66, 18, 66, 30);
     redoButton.setBounds (bypassButton.getX() - 8 - 30, 18, 30, 30);
     undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
     licenseButton.setBounds (20, kH - 33, 200, 22);
@@ -910,7 +916,7 @@ void WarbandAudioProcessorEditor::resized()
         page.setBounds (panelRect.getX(), panelRect.getY() + 36, panelRect.getWidth(), panelRect.getHeight() - 36);
 }
 
-juce::Rectangle<int> WarbandAudioProcessorEditor::badgeArea() const { return { 358, 20, 78, 24 }; }
+juce::Rectangle<int> WarbandAudioProcessorEditor::badgeArea() const { return { 350, 20, 78, 24 }; }
 
 //==============================================================================
 // Undo / Redo: parameter snapshots, taken when a gesture in the editor ends

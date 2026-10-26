@@ -81,6 +81,11 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
     fab::applyStyle();
     addAndMakeVisible (styleSwitch);
     addAndMakeVisible (presetBar);
+    helpButton.accent = [] { return fab::blue; };
+    helpButton.ink    = [] { return fab::text; };
+    helpButton.edge   = [] { return fab::border; };
+    helpButton.fill   = [] { return fab::bar; };
+    addAndMakeVisible (helpButton);
     for (int i = 0; i < Upmix71AudioProcessor::numPresets; ++i)
         presetBar.names.add (Upmix71AudioProcessor::presetNames[i]);
     presetBar.onSelect = [this] (int i) { proc.applyPreset (i); presetBar.setState (i, false); };
@@ -177,7 +182,8 @@ void Upmix71AudioProcessorEditor::resized()
 
     sMono.setBounds (kW - 20 - 170, 8, 170, 24);
     styleSwitch.setBounds (kW - 20 - 170 - 16 - 140, 8, 140, 24);
-    presetBar.setBounds (160, 7, 270, 26);
+    presetBar.setBounds (160, 7, 244, 26);
+    helpButton.setBounds (408, 8, 24, 24);
     undoButton.setBounds (438, 7, 28, 26);
     redoButton.setBounds (470, 7, 28, 26);
     sPreview.setBounds ((int) displayRect.getRight() - 118 - 8 - 200, (int) displayRect.getY() + 10, 200, 24);
