@@ -19,6 +19,12 @@
 //   Dice Tower  - roll three dice; on the next beat they become a stutter:
 //                 slice length, effect and how long it holds. Pairs reverse,
 //                 straights ratchet up, three of a kind stop the tape.
+//   ???         - the Hungering Rune (secret). Every offering bites the sound
+//                 on the beat (a short chop that sinks in pitch); climbing its
+//                 tiers feeds it drive and a growl an octave down; falling
+//                 behind lets it eat the sound (dark, sagging, further away),
+//                 and when it devours, all of it collapses into a drone made of
+//                 your sound before it sleeps.
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
@@ -114,6 +120,11 @@ namespace gnt
             sr = sampleRate;
             rcL.init ((int) (sr * 4.6)); rcR.init ((int) (sr * 4.6));
             dcRingL.init ((int) (sr * 9.0)); dcRingR.init ((int) (sr * 9.0));
+            rnL.init ((int) (sr * 4.0)); rnR.init ((int) (sr * 4.0));
+            for (auto& w : rnWow) w.init ((int) (sr * 0.03) + 8);
+            for (auto& sh : rnGrowl) sh.setWindow (0.08 * sr);
+            for (auto& sh : rnDrone) { sh.setWindow (0.15 * sr); sh.setCents (-2400.0); }
+            for (auto& sh : rnGrowl) sh.setCents (-1200.0);
             for (auto& c : boilComb) c.init ((int) (sr * 0.012) + 8);
             for (auto& w : wow) w.init ((int) (sr * 0.01) + 8);
             for (auto& p : pop) p.reset();
@@ -139,6 +150,9 @@ namespace gnt
             fsTarget = fsDepthSm = fsTension = fsTensionSm = 0.0; fsState = fsIdle; fsAct = 0.0; tug = ring = 0.0;
             pot.fill (0.0); wNow.fill (0.0); heat = 0.0; cdAct = 0.0;
             dcActive = dcArmed = false;
+            rnL.clear(); rnR.clear(); for (auto& w : rnWow) w.clear();
+            for (auto& b : rnBites) b.on = false;
+            rnAct = rnHungerSm = rnTierSm = 0.0; rnDevour = -1;
             ctl = 0; fbL = fbR = 0;
             dirty = true;
         }
@@ -217,6 +231,35 @@ namespace gnt
                 case evDcCancel:
                     dcArmed = false; dcActive = false;
                     break;
+                case evRnBite:
+                {
+                    const double q[4] = { 0.125, 0.25, 0.5, 1.0 };
+                    const double len = q[std::max (0, std::min (3, rnBiteIdx))];
+                    const double grid = std::min (0.25, len);
+                    const double next = std::ceil (beat / grid - 1e-6) * grid;
+                    for (auto& b : rnBites)
+                        if (! b.on)
+                        {
+                            b = {};
+                            b.on = true;
+                            b.at = samples + (long long) std::max (0.0, (next - beat) * 60.0 / bpm * sr);
+                            b.len = std::max (256, (int) (len * 60.0 / bpm * sr));
+                            b.n = -1;
+                            break;
+                        }
+                    rnHeard = timeS;
+                    break;
+                }
+                case evRnState:
+                    rnHunger = sk::clampd (a, 0.0, 1.0);
+                    rnTier = sk::clampd (b / 6.0, 0.0, 1.0);
+                    rnAwake = c > 0.5f;
+                    rnHeard = timeS;
+                    break;
+                case evRnDevour:
+                    rnDevour = 0;
+                    rnHeard = timeS;
+                    break;
                 default: break;
             }
         }
@@ -276,6 +319,9 @@ namespace gnt
             }
             dcSmooth = std::max (8.0, v[pDcSmooth] * 0.001 * sr);
             crossfade (v[pDcMix] / 100.0, dcDry, dcWet);
+            rnBiteIdx = (int) std::lround (v[pRnBite]);
+            rnEat = v[pRnEat] / 100.0;
+            rnMix = v[pRnMix] / 100.0;
 
             width   = v[pWidth] / 100.0;
             mainMix = v[pMix] / 100.0;
@@ -308,6 +354,7 @@ namespace gnt
                     case gameFishing:  fishing (l, r);  break;
                     case gameCauldron: cauldron (l, r); break;
                     case gameDice:     dice (l, r);     break;
+                    case gameRune:     rune (l, r);     break;
                     default: break;
                 }
                 const double a = std::abs (l) + std::abs (r);
@@ -417,6 +464,7 @@ namespace gnt
             const double dt = kCtl / sr;
             if (usesGame (gameFishing))  fishingControl (dt);
             if (usesGame (gameCauldron)) cauldronControl (dt);
+            if (usesGame (gameRune))     runeControl (dt);
         }
 
         bool usesGame (int gm) const { for (int g : chain) if (g == gm) return true; return false; }
@@ -742,6 +790,86 @@ namespace gnt
         }
 
         //======================================================================
+        // ??? (the Hungering Rune)
+        void runeControl (double dt)
+        {
+            const bool alive = (rnAwake && timeS - rnHeard < 0.5) || rnDevour >= 0;
+            rnAct += ((alive ? 1.0 : 0.0) - rnAct) * (1.0 - std::exp (-dt / (alive ? 0.05 : 0.6)));
+            const double k = 1.0 - std::exp (-dt / 0.08);
+            rnHungerSm += ((alive ? rnHunger : 0.0) - rnHungerSm) * k;
+            rnTierSm += ((alive ? rnTier : 0.0) - rnTierSm) * k;
+            // it eats the sound: the dark closes in
+            const double eat = rnHungerSm * rnEat;
+            const double cut = 18000.0 * std::pow (260.0 / 18000.0, eat);
+            rnLpC = sk::lpCoef (cut, sr);
+            rnWowPh += dt * (0.4 + 1.6 * eat);
+            if (rnWowPh >= 1.0) rnWowPh -= 1.0;
+            rnDroneLpC = sk::lpCoef (220.0, sr);
+        }
+
+        inline void rune (double& l, double& r)
+        {
+            rnL.push (l); rnR.push (r);
+            bool anyBite = false;
+            for (auto& b : rnBites) if (b.on) { anyBite = true; break; }
+            if (rnAct < 1e-4 && ! anyBite && rnDevour < 0) return;
+
+            const double dry[2] = { l, r };
+            double y[2] = { l, r };
+            // fed: drive and a growl of your sound an octave down
+            const double g = 1.0 + 4.0 * rnTierSm;
+            for (int c = 0; c < 2; ++c)
+            {
+                const double growl = rnGrowl[(size_t) c].process (c == 0 ? rnL : rnR, 1.0) * rnTierSm * 0.9;
+                y[c] = std::tanh ((y[c] + growl) * g) / (0.6 + 0.4 * g);
+            }
+            // bites: a chop of the sound from the moment it lands, sinking in pitch
+            double duck = 0.0, bl = 0.0, br = 0.0;
+            for (auto& b : rnBites)
+            {
+                if (! b.on) continue;
+                if (b.n < 0) { if (samples < b.at) continue; b.n = 0; b.head = 0.0; }
+                const double u = (double) b.n / b.len;
+                b.head += 1.0 - 0.45 * u * u;   // it swallows: the pitch sinks
+                const double ago = std::max (1.0, (double) b.n - b.head);
+                const double env = std::min (1.0, b.n / 64.0) * (u > 0.75 ? (1.0 - u) / 0.25 : 1.0);
+                bl += rnL.read (ago) * env * 1.2;
+                br += rnR.read (ago) * env * 1.2;
+                duck = std::max (duck, env);
+                if (++b.n >= b.len) b.on = false;
+            }
+            y[0] = y[0] * (1.0 - 0.8 * duck) + std::tanh (bl * g) / (0.6 + 0.4 * g);
+            y[1] = y[1] * (1.0 - 0.8 * duck) + std::tanh (br * g) / (0.6 + 0.4 * g);
+            // hunger: dark, sagging, further away
+            const double eat = rnHungerSm * rnEat;
+            for (int c = 0; c < 2; ++c)
+            {
+                rnWow[(size_t) c].push (y[c]);
+                if (eat > 0.002)
+                    y[c] = rnWow[(size_t) c].read ((3.0 + 9.0 * eat * (0.5 + 0.5 * sk::sin01 (rnWowPh + c * 0.13))) * 0.001 * sr);
+                rnLp1[(size_t) c].c = rnLpC; rnLp2[(size_t) c].c = rnLpC;
+                y[c] = rnLp2[(size_t) c].process (rnLp1[(size_t) c].process (y[c])) * (1.0 - 0.45 * eat);
+            }
+            // devoured: everything falls into a drone of your sound, then it sleeps
+            if (rnDevour >= 0)
+            {
+                const double t = rnDevour / sr;
+                const double dv = t < 0.25 ? t / 0.25 : (t < 1.8 ? 1.0 : std::max (0.0, 1.0 - (t - 1.8) / 1.2));
+                for (int c = 0; c < 2; ++c)
+                {
+                    double d = rnDrone[(size_t) c].process (c == 0 ? rnL : rnR, 1.0);
+                    rnDroneLp[(size_t) c].c = rnDroneLpC;
+                    d = std::tanh (rnDroneLp[(size_t) c].process (d) * 3.0);
+                    y[c] = y[c] * (1.0 - dv) + d * dv * 0.8;
+                }
+                if (++rnDevour > (long long) (3.0 * sr)) rnDevour = -1;
+            }
+            const double w = rnMix * std::max (rnAct, anyBite ? 1.0 : 0.0);
+            l = dry[0] + (y[0] - dry[0]) * w;
+            r = dry[1] + (y[1] - dry[1]) * w;
+        }
+
+        //======================================================================
         double sr = 48000.0, bpm = 120.0, beat = 0.0, timeS = 0.0;
         long long samples = 0;
         bool hostPlaying = false, dirty = true;
@@ -795,5 +923,18 @@ namespace gnt
         long long dcPos = 0, dcStartAt = 0;
         double lands = 1.0, dcSmooth = 144, dcDry = 0, dcWet = 1, dcXf = 0;
         double sliceLen = 12000, holdLen = 48000, readHead = 0;
+
+        // ??? (the Hungering Rune)
+        struct Bite { bool on = false; long long at = 0; int n = -1, len = 1; double head = 0; };
+        sk::Ring rnL, rnR;
+        std::array<sk::Ring, 2> rnWow;
+        std::array<sk::Shifter, 2> rnGrowl, rnDrone;
+        std::array<sk::Lp1, 2> rnLp1, rnLp2, rnDroneLp;
+        std::array<Bite, 8> rnBites {};
+        int rnBiteIdx = 1;
+        bool rnAwake = false;
+        long long rnDevour = -1;
+        double rnHunger = 0, rnTier = 0, rnHungerSm = 0, rnTierSm = 0, rnAct = 0, rnHeard = -10.0, rnEat = 0.6, rnMix = 1.0;
+        double rnLpC = 0.0, rnDroneLpC = 0.97, rnWowPh = 0;
     };
 }

@@ -53,6 +53,20 @@ namespace
                 g.fillRect (c.x + s * 0.24f, c.y - s * 0.08f, 2.5f, 2.5f);
                 break;
             }
+            case gameRune:       // the rune: a star in a ring
+            {
+                g.setColour (skc::rust.brighter (0.2f));
+                g.drawEllipse (c.x - s * 0.45f, c.y - s * 0.45f, s * 0.9f, s * 0.9f, 1.2f);
+                juce::Path star;
+                for (int k = 0; k <= 7; ++k)
+                {
+                    const float a = (float) (k * 3 % 7) * twoPi / 7.0f - pi * 0.5f;
+                    const juce::Point<float> q (c.x + std::cos (a) * s * 0.36f, c.y + std::sin (a) * s * 0.36f);
+                    if (k == 0) star.startNewSubPath (q); else star.lineTo (q);
+                }
+                g.strokePath (star, juce::PathStrokeType (1.0f));
+                break;
+            }
             default:
                 g.setColour (skc::dim.withAlpha (0.5f));
                 g.drawLine (c.x - s * 0.3f, c.y, c.x + s * 0.3f, c.y, 1.0f);
@@ -75,6 +89,7 @@ GauntletMap::GauntletMap (GauntletProcessor& p)
     well    = std::make_unique<gk::DrownedWell> (host);
     brazier = std::make_unique<gk::Brazier> (host);
     bones   = std::make_unique<gk::BoneCasting> (host);
+    rune    = std::make_unique<gk::HungeringRune> (host);
     for (int s = 0; s < 4; ++s)
         if ((int) std::lround (param (pSlot1 + s)) != gameOff) { focus = s; break; }
     setWantsKeyboardFocus (true);
@@ -97,6 +112,7 @@ gk::Game* GauntletMap::game() const
         case gameFishing:  return well.get();
         case gameCauldron: return brazier.get();
         case gameDice:     return bones.get();
+        case gameRune:     return rune.get();
         default:           return nullptr;
     }
 }
@@ -130,6 +146,7 @@ void GauntletMap::tick()
         if (lastGame == gameFishing) well->rest();
         if (lastGame == gameCauldron) brazier->rest();
         if (lastGame == gameDice) bones->rest();
+        if (lastGame == gameRune) rune->rest();
         lastGame = gm;
         if (onGameShown) onGameShown (gm);
     }
@@ -334,7 +351,7 @@ void GauntletTray::paint (juce::Graphics& g)
         gameIcon (g, on ? gm : gameOff, { body.getCentreX(), body.getY() + 30.0f }, 30.0f, foc ? time : 0.0f);
         g.setColour (on ? skc::text : skc::dim.withAlpha (0.7f));
         g.setFont (gk::titleFont (13.5f));
-        g.drawFittedText (dup ? juce::String ("(") + kGames[gm] + ")" : juce::String (kGames[gm]),
+        g.drawFittedText (dup ? "(" + gnt::gameName (gm) + ")" : gnt::gameName (gm),
                           body.reduced (4.0f, 0.0f).withTrimmedTop (46.0f).withHeight (16.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
         // its level
         const auto meter = juce::Rectangle<float> (body.getX() + 10.0f, body.getBottom() - 9.0f, body.getWidth() - 20.0f, 3.0f);
@@ -353,7 +370,9 @@ void GauntletTray::pickGame (int slot)
     juce::PopupMenu m;
     m.addSectionHeader ("Slot " + juce::String (slot + 1));
     const int cur = (int) std::lround (proc.getParam (pSlot1 + slot));
-    for (int i = 0; i < numGames; ++i) m.addItem (i + 1, kGames[i], true, i == cur);
+    for (int i = 0; i < numGames; ++i)
+        if (i != gameRune || gnt::runeUnlocked() || cur == gameRune)
+            m.addItem (i + 1, i == gameRune ? juce::String ("The Hungering Rune") : juce::String (kGames[i]), true, i == cur);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (slotBox (slot).toNearestInt())),
                      [safe = juce::Component::SafePointer<GauntletTray> (this), slot] (int r)
                      {
@@ -446,17 +465,51 @@ GauntletEditor::GauntletEditor (GauntletProcessor& p)
     toggle (4, typed.headphonesParam(), "Headphones (Binaural)");
     row (4, typed.lfeParam(), "LFE Send");
     heading (4, "THE CHAIN");
-    note (4, "Sound runs through the four slots, left to right. Click a slot to play its ritual; its settings open here. "
-             "Click the arrow to change it. A ritual nobody plays rests and lets the sound through.", 5);
+    note (4, "Sound runs through the four slots, left to right. Click a slot to play its ritual; its settings open "
+             "here. A ritual nobody plays rests and lets the sound through.", 4);
+    runeRows.push_back (note (4, "The Hungering Rune", 1));
+    runeRows.push_back (row (4, pRnDemand, "Its Hunger"));
+    runeRows.push_back (choices (4, pRnBite, 4));
+    runeRows.push_back (row (4, pRnEat, "Devour"));
+    runeRows.push_back (row (4, pRnMix, "Mix"));
+    showRuneSettings (gnt::runeUnlocked());
+
+    // the seal by the title: six quick clicks wake something
+    addAndMakeVisible (seal);
+    seal.setBounds (21, 12, 42, 42);
+    seal.onClick = [this]
+    {
+        const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        sealClicks.push_back (now);
+        sealClicks.erase (std::remove_if (sealClicks.begin(), sealClicks.end(), [now] (double c) { return now - c > 2.0; }), sealClicks.end());
+        if (sealClicks.size() >= 6 && ! gnt::runeUnlocked())
+        {
+            gnt::unlockRune();
+            sealClicks.clear();
+            showRuneSettings (true);
+            map.runeWakes();
+        }
+    };
 
     // the settings follow the ritual you're playing
     map.onGameShown = [this] (int gm)
     {
-        const int tab = gm == gameFishing ? 0 : gm == gameCauldron ? 1 : gm == gameDice ? 2 : gm == gameRicochet ? 3 : 4;
+        const int tab = gm == gameFishing ? 0 : gm == gameCauldron ? 1 : gm == gameDice ? 2 : gm == gameRicochet ? 3 : 4;   // the rune's live on OUT
         selectTab (tab);
     };
 
     finish();
+}
+
+void GauntletEditor::showRuneSettings (bool show)
+{
+    for (auto* c : runeRows) c->setVisible (show);
+}
+
+void GauntletEditor::tick()
+{
+    // unlocked in another window (or another Gauntlet)
+    if (gnt::runeUnlocked() && ! runeRows.empty() && ! runeRows.front()->isVisible()) showRuneSettings (true);
 }
 
 void GauntletEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
@@ -464,7 +517,7 @@ void GauntletEditor::footer (juce::StringArray& labels, juce::StringArray& value
     Dsp::View v;
     const bool have = typed.copyView (v);
     labels.add ("TEMPO");  values.add (have ? juce::String (juce::roundToInt (v.bpm)) + " BPM" : "-");
-    labels.add ("RITE"); values.add (kGames[map.focusedGame()]);
+    labels.add ("RITE"); values.add (gnt::gameName (map.focusedGame()));
     rightLabel = "SLOT";
     rightValue = juce::String (map.focusedSlot() + 1);
 }

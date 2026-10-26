@@ -5,6 +5,20 @@
 #include "GauntletGames.h"
 
 //==============================================================================
+// Is the secret rite unlocked on this computer?
+namespace gnt
+{
+    inline juce::PropertiesFile& gauntletSettings()
+    {
+        static juce::PropertiesFile f (grimoire::settingsOptions());
+        return f;
+    }
+    inline bool runeUnlocked() { return gauntletSettings().getIntValue ("gauntletRune", 0) == 1; }
+    inline void unlockRune() { gauntletSettings().setValue ("gauntletRune", 1); gauntletSettings().saveIfNeeded(); }
+    inline juce::String gameName (int gm) { return gm == gameRune ? juce::String (runeUnlocked() ? "Hungering Rune" : "???") : juce::String (kGames[gm]); }
+}
+
+//==============================================================================
 // The ritual in the focused slot, big and playable.
 class GauntletMap : public sk::ui::MapBase
 {
@@ -24,6 +38,7 @@ public:
     int focusedGame() const;
     void setFocus (int slot);
     juce::String scoreLine() const;
+    void runeWakes() { if (auto* g = game()) g->whisper ("It wakes."); }
     gk::Game* currentGame() const { return game(); }
     std::function<void (int game)> onGameShown;   // the editor shows that game's settings
 
@@ -42,6 +57,7 @@ private:
     std::unique_ptr<gk::DrownedWell> well;
     std::unique_ptr<gk::Brazier> brazier;
     std::unique_ptr<gk::BoneCasting> bones;
+    std::unique_ptr<gk::HungeringRune> rune;
     int focus = 0, lastGame = -1;
     double lastMs = 0.0;
     float hintAlpha = 1.0f;
@@ -79,6 +95,17 @@ public:
     explicit GauntletEditor (GauntletProcessor& p);
 
 private:
+    // click the seal six times quickly...
+    struct Seal : public juce::Component
+    {
+        std::function<void()> onClick;
+        void mouseDown (const juce::MouseEvent&) override { if (onClick) onClick(); }
+    };
+    void tick() override;
+    void showRuneSettings (bool show);
+    Seal seal;
+    std::vector<double> sealClicks;
+    std::vector<juce::Component*> runeRows;
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
     GauntletProcessor& typed;
     GauntletMap map;

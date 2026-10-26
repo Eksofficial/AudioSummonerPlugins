@@ -736,4 +736,227 @@ namespace gk
         int casts = 0;
         bool pending = false, haveResult = false;
     };
+
+    //==========================================================================
+    // ??? : the Hungering Rune (a secret). Feed it faster and faster. Every
+    // offering bites the sound; fall behind and it eats it.
+    class HungeringRune : public Game
+    {
+    public:
+        explicit HungeringRune (Host& h) : Game (h) {}
+
+        juce::String title() const override { return "The Hungering Rune"; }
+        juce::String status() const override { return best > 0 ? "Deepest " + juce::String (best) : juce::String(); }
+
+        void update (float dt) override
+        {
+            tickCommon (dt);
+            pulse *= std::exp (-dt * 9.0f);
+            shake *= std::exp (-dt * 9.0f);
+            for (auto& r : rings) { r.r += dt * 120.0f; r.a -= dt * 1.6f; }
+            rings.erase (std::remove_if (rings.begin(), rings.end(), [] (const Ring& r) { return r.a <= 0.0f; }), rings.end());
+            spin += dt * (0.15f + 0.08f * demand) * (state == awake ? 1.0f : 0.2f);
+
+            if (state == awake)
+            {
+                at += dt;
+                const float k = 0.5f + host.param (gnt::pRnDemand) / 100.0f;
+                demand = std::min (16.0f, 1.5f + at * 0.11f * k + std::pow (at / 30.0f, 2.0f) * k);
+                const float rr = rate();
+                const float grace = at < 2.5f ? 0.0f : 1.0f;
+                if (rr < demand) dread += (demand - rr) * dt * 9.0f * grace;
+                else dread -= dt * (rr - demand + 1.0f) * 7.0f;
+                dread = std::max (0.0f, dread);
+                if (t - lastHit > 0.6f && combo > 0) combo = 0;
+                if (at > nextWhisper)
+                {
+                    static const char* w[] = { "Faster.", "It is not enough.", "MORE.", "Do not stop.", "Feed it.", "It sees you.", "FASTER.", "You cannot rest." };
+                    whisper (w[rnd.nextInt (8)]);
+                    nextWhisper = at + 4.0f + rnd.nextFloat() * 4.0f;
+                }
+                if (dread >= 100.0f) devour();
+            }
+            else if (state == dormant)
+            {
+                dormantT -= dt;
+                dread = 100.0f * clamp01 (dormantT / 3.0f);
+                if (dormantT <= 0.0f) state = asleep;
+            }
+            host.send (gnt::evRnState, clamp01 (dread / 100.0f), (float) tier(), state == awake ? 1.0f : 0.0f);
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            const float heat = state == awake ? std::min (1.0f, demand / 14.0f) : 0.0f;
+            const float live = state == awake ? 1.0f : (state == dormant ? 0.3f + 0.7f * clamp01 (dormantT / 3.0f) : 0.25f);
+            const juce::Colour col = skc::brass.interpolatedWith (skc::rust.brighter (0.2f), heat).withMultipliedAlpha (live);
+            const P sh ((rnd.nextFloat() - 0.5f) * shake, (rnd.nextFloat() - 0.5f) * shake);
+            const P c = C + sh;
+            const float rad = Rad * (1.0f + 0.06f * pulse);
+
+            softGlow (g, c, rad * 2.4f, col, (0.12f + 0.3f * pulse + 0.2f * heat) * live);
+            dashedCircle (g, c, Rad * 1.25f, col.withMultipliedAlpha (0.35f), 3.0f, 6.0f);
+            g.setColour (col);
+            g.drawEllipse (c.x - rad, c.y - rad, rad * 2.0f, rad * 2.0f, 1.6f);
+            g.setColour (col.withMultipliedAlpha (0.5f));
+            g.drawEllipse (c.x - rad * 0.82f, c.y - rad * 0.82f, rad * 1.64f, rad * 1.64f, 1.0f);
+            // the rune: a seven-pointed star, turning
+            juce::Path star;
+            for (int k = 0; k <= 7; ++k)
+            {
+                const float a = spin + (float) (k * 3 % 7) * twoPi / 7.0f - pi * 0.5f;
+                const P q (c.x + std::cos (a) * rad * 0.78f, c.y + std::sin (a) * rad * 0.78f);
+                if (k == 0) star.startNewSubPath (q); else star.lineTo (q);
+            }
+            g.setColour (col.withMultipliedAlpha (0.85f));
+            g.strokePath (star, juce::PathStrokeType (1.3f));
+            // its eye
+            const float er = rad * (0.16f + 0.06f * pulse);
+            g.setColour (skc::bg);
+            g.fillEllipse (c.x - er * 1.6f, c.y - er, er * 3.2f, er * 2.0f);
+            g.setColour (col);
+            g.drawEllipse (c.x - er * 1.6f, c.y - er, er * 3.2f, er * 2.0f, 1.2f);
+            const float open = state == awake ? 1.0f : (state == dormant ? 0.15f : 0.05f);
+            g.fillEllipse (c.x - er * 0.25f, c.y - er * 0.85f * open, er * 0.5f, er * 1.7f * open);
+            for (const auto& r : rings)
+            {
+                g.setColour (col.withMultipliedAlpha (r.a * 0.8f));
+                g.drawEllipse (c.x - r.r, c.y - r.r, r.r * 2.0f, r.r * 2.0f, 1.0f);
+            }
+            fx.paint (g);
+
+            // the HUD, carved into the corners
+            g.setColour (skc::dim);
+            g.setFont (bodyFont (10.5f));
+            g.drawText ("OFFERING", R (16.0f, 10.0f, 150.0f, 12.0f), juce::Justification::centredLeft, false);
+            g.drawText ("MULTIPLIER", R (W - 166.0f, 10.0f, 150.0f, 12.0f), juce::Justification::centredRight, false);
+            g.setColour (skc::text);
+            g.setFont (titleFont (28.0f));
+            g.drawText (juce::String (score), R (16.0f, 22.0f, 200.0f, 32.0f), juce::Justification::centredLeft, false);
+            g.setColour (col.withAlpha (1.0f));
+            g.drawText (juce::String::charToString (0xd7) + juce::String (mult()), R (W - 216.0f, 22.0f, 200.0f, 32.0f), juce::Justification::centredRight, false);
+            if (combo > 1)
+            {
+                g.setColour (skc::text.withAlpha (0.8f));
+                g.setFont (italicFont (15.0f));
+                g.drawText (juce::String (combo) + " chained", R (16.0f, 54.0f, 200.0f, 18.0f), juce::Justification::centredLeft, false);
+            }
+            const R bar (W * 0.5f - 150.0f, H - 34.0f, 300.0f, 6.0f);
+            g.setColour (skc::dim);
+            g.setFont (bodyFont (10.5f));
+            g.drawText ("ITS HUNGER", bar.translated (0.0f, -16.0f).withHeight (12.0f), juce::Justification::centred, false);
+            g.setColour (skc::bg);
+            g.fillRect (bar);
+            g.setColour (skc::border);
+            g.drawRect (bar, 1.0f);
+            g.setColour (skc::rust);
+            g.fillRect (bar.reduced (1.0f).withWidth ((bar.getWidth() - 2.0f) * clamp01 (dread / 100.0f)));
+            if (state == awake)
+            {
+                g.setColour (skc::dim);
+                g.drawText ("YOU " + juce::String (rate(), 1) + " / s     IT DEMANDS " + juce::String (demand, 1) + " / s",
+                            bar.translated (0.0f, 10.0f).withHeight (12.0f).expanded (60.0f, 0.0f), juce::Justification::centred, false);
+            }
+            else
+            {
+                // the veil
+                g.setColour (skc::bg.withAlpha (0.55f));
+                g.fillRect (R (0.0f, 0.0f, W, H - 54.0f));
+                g.setColour (skc::text);
+                g.setFont (titleFont (30.0f));
+                g.drawText (state == dormant ? juce::String ("It goes dormant") : title(), R (0.0f, 96.0f, W, 36.0f), juce::Justification::centred, false);
+                g.setFont (italicFont (16.0f));
+                g.setColour (skc::text.withAlpha (0.85f));
+                const juce::String msg = lastScore < 0 ? "It sleeps in the dark. Touch it, and it will wake. Once awake, it will demand more."
+                                                       : "You fell behind at " + juce::String (lastDemand, 1) + " offerings a second. It will wait.";
+                g.drawFittedText (msg, R (60.0f, 136.0f, W - 120.0f, 40.0f).toNearestInt(), juce::Justification::centred, 2, 1.0f);
+                if (state == asleep)
+                {
+                    g.setColour (skc::dim);
+                    g.setFont (bodyFont (11.0f));
+                    g.drawText ("TOUCH THE RUNE TO WAKE IT  -  SPACE WORKS TOO", R (0.0f, 184.0f, W, 14.0f), juce::Justification::centred, false);
+                }
+            }
+            paintWhisper (g);
+        }
+
+        float whisperY() const override { return 66.0f; }
+
+        void down (P p, const juce::ModifierKeys& m) override
+        {
+            if (m.isPopupMenu()) return;
+            if (state == asleep) { if (p.getDistanceFrom (C) < Rad * 1.25f) wake(); return; }
+            if (state != awake) return;
+            if (p.getDistanceFrom (C) > Rad * 1.25f) { combo = 0; return; }
+            hit();
+        }
+        void action() override { if (state == asleep) wake(); else if (state == awake) hit(); }
+        void rest() override { if (state == awake) { state = asleep; dread = 0.0f; } host.send (gnt::evRnState, 0.0f, 0.0f, 0.0f); }
+        juce::MouseCursor cursorAt (P) const override { return juce::MouseCursor::CrosshairCursor; }
+
+    private:
+        enum State { asleep = 0, awake, dormant };
+        struct Ring { float r = 0, a = 1; };
+        const P C { 260.0f, 150.0f };
+        static constexpr float Rad = 64.0f;
+
+        int tier() const
+        {
+            static const int edges[7] = { 0, 10, 25, 50, 100, 200, 400 };
+            int k = 0;
+            for (int i = 0; i < 7; ++i) if (combo >= edges[i]) k = i;
+            return k;
+        }
+        int mult() const { static const int m[7] = { 1, 2, 3, 5, 8, 12, 20 }; return m[tier()]; }
+
+        float rate()
+        {
+            clicks.erase (std::remove_if (clicks.begin(), clicks.end(), [this] (float c) { return t - c > 1.5f; }), clicks.end());
+            return (float) clicks.size() / 1.5f;
+        }
+
+        void wake()
+        {
+            state = awake; at = 0.0f; score = 0; combo = 0; dread = 0.0f; demand = 1.5f; clicks.clear(); nextWhisper = 6.0f;
+            whisper ("It wakes.");
+            pulse = 1.0f;
+            rings.push_back ({ Rad, 1.0f });
+        }
+
+        void hit()
+        {
+            const int before = tier();
+            combo = (t - lastHit < 0.6f) ? combo + 1 : 1;
+            lastHit = t;
+            clicks.push_back (t);
+            score += juce::roundToInt ((float) mult() * (1.0f + demand * 0.5f));
+            pulse = 1.0f;
+            shake = std::min (10.0f, 2.0f + demand * 0.5f);
+            rings.push_back ({ Rad * 0.6f, 1.0f });
+            const auto col = skc::brass.interpolatedWith (skc::rust.brighter (0.2f), std::min (1.0f, demand / 14.0f));
+            for (int i = 0; i < 6 + mult(); ++i)
+            {
+                const float a = rnd.nextFloat() * twoPi;
+                fx.burst ({ C.x + std::cos (a) * Rad * 0.5f, C.y + std::sin (a) * Rad * 0.5f }, 1, col, 80.0f + 40.0f * (float) mult() * 0.3f, 0.7f);
+            }
+            host.send (gnt::evRnBite, (float) tier());
+            if (tier() > before) whisper (juce::String::charToString (0xd7) + juce::String (mult()));
+        }
+
+        void devour()
+        {
+            host.send (gnt::evRnDevour);
+            lastScore = score; lastDemand = demand;
+            best = std::max (best, score);
+            state = dormant; dormantT = 3.0f; combo = 0; dread = 100.0f;
+            whisper ("It devours.");
+            fx.burst (C, 40, skc::rust, 140.0f, 1.2f);
+        }
+
+        State state = asleep;
+        float at = 0, demand = 1.5f, dread = 0, lastHit = -9, pulse = 0, shake = 0, spin = 0, dormantT = 0, nextWhisper = 6, lastDemand = 0;
+        int score = 0, combo = 0, best = 0, lastScore = -1;
+        std::vector<float> clicks;
+        std::vector<Ring> rings;
+    };
 }

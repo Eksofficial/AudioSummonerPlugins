@@ -29,6 +29,7 @@ click its arrow to change it. Drawn in thin lines like Warband's map.
 - **Bone Casting (stutter)**: click the altar to cast three bones; on the next
   beat they become a stutter (slice, effect, hold). Pairs reverse, runs
   ratchet, three alike stop the tape. Click a bone to keep it and cast the rest.
+- **???** There is a fifth rite. It is not listed anywhere until it wakes.
 
 ## Castbound - one sound becomes a whole spell
 Drop a sound on the map (or click the sound card), press **CAST**, then drag the

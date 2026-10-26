@@ -22,12 +22,14 @@ namespace gnt
         pCdHeat, pCdBoil, pCdCool, pCdTone, pCdMix,
         // Dice Tower (stutter): roll, keep, roll again
         pDcLands, pDcSmooth, pDcMix,
+        // ??? (the Hungering Rune)
+        pRnDemand, pRnBite, pRnEat, pRnMix,
         // Output
         pWidth, pMix, pOutput, pCeiling,
         kNumParams
     };
 
-    enum Game { gameOff = 0, gameRicochet, gameFishing, gameCauldron, gameDice, numGames };
+    enum Game { gameOff = 0, gameRicochet, gameFishing, gameCauldron, gameDice, gameRune, numGames };
 
     // Editor -> engine events (SkProcessorBase::postEvent)
     enum Event
@@ -39,12 +41,16 @@ namespace gnt
         evCdStir,        // a = stirring speed (0..1)
         evCdEmpty,
         evDcRoll,        // a, b, c = the three faces
-        evDcCancel
+        evDcCancel,
+        evRnBite,        // a = multiplier tier (0..6)
+        evRnState,       // a = its hunger (0..1), b = tier (0..6), c = 1 awake / 0 asleep
+        evRnDevour       // it fell behind: it eats the sound
     };
 
     enum FishState { fsIdle = 0, fsCasting, fsWaiting, fsBite, fsFight, fsLanded, fsSnapped };
 
-    inline const char* const kGames[]    = { "Off", "Wisp Circle", "Drowned Well", "Brazier", "Bone Casting" };
+    inline const char* const kGames[]    = { "Off", "Wisp Circle", "Drowned Well", "Brazier", "Bone Casting", "???" };
+    inline const char* const kBites[]    = { "1/32", "1/16", "1/8", "1/4" };
     inline const char* const kDivs[]     = { "1/2", "1/4", "1/4 D", "1/8", "1/8 D", "1/8 T", "1/16" };
     inline const char* const kQuant[]    = { "Free", "1/8", "1/16", "1/32" };
     inline const char* const kFsTypes[]  = { "Low-pass", "Band-pass", "High-pass" };
@@ -95,6 +101,11 @@ namespace gnt
         sk::choice ("dcLands",    "Lands On",          kLands, 1),
         sk::cont   ("dcSmooth",   "Smoothing",         0.5f, 20.0f, 0.1f, 3.0f, 1, "ms", 4.0f),
         sk::cont   ("dcMix",      "Dice Mix",          0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+
+        sk::cont   ("rnDemand",   "??? Hunger",        0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::choice ("rnBite",     "??? Bite",          kBites, 1),
+        sk::cont   ("rnEat",      "??? Devour",        0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont   ("rnMix",      "??? Mix",           0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
 
         sk::cont   ("width",      "Width",             0.0f, 150.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("mix",        "Dry/Wet",           0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
@@ -162,6 +173,10 @@ namespace gnt
             case pDcLands: return "A cast takes effect at the next one of these.";
             case pDcSmooth: return "Fade length at each repeat's edges.";
             case pDcMix: return "How much Bone Casting you hear.";
+            case pRnDemand: return "How fast its hunger grows.";
+            case pRnBite: return "How long each bite is (every click bites the sound, on the beat).";
+            case pRnEat: return "How hard it eats the sound when you fall behind.";
+            case pRnMix: return "How much of it you hear.";
             case pWidth: return "Stereo width of the whole chain.";
             case pMix: return "Dry input against the whole chain.";
             case pOutput: return "Output level.";
