@@ -77,10 +77,12 @@ namespace wth
             thSh.setWindow (0.09 * sr);
             thSh.setCents (-2400.0);
             washHp.c = washHp2.c = sk::lpCoef (400.0, sr);
-            washLp.c = washLp2.c = sk::lpCoef (8000.0, sr);
+            washLp.c = washLp2.c = sk::lpCoef (6500.0, sr);
+            rustleLp.c = rustleLp2.c = sk::lpCoef (5200.0, sr);
+            washDrift.set (sr, 0.8);
             roarL.c = roarR.c = sk::lpCoef (420.0, sr);
             airL.c = airR.c = sk::lpCoef (2600.0, sr);
-            rustleHp.c = sk::lpCoef (3000.0, sr);
+            rustleHp.c = sk::lpCoef (1500.0, sr);
             flapLp.c = sk::lpCoef (300.0, sr);
             grainHp.c = sk::lpCoef (300.0, sr);
             revHp.c = sk::lpCoef (120.0, sr);
@@ -224,8 +226,11 @@ namespace wth
                 // leaves and grass
                 if (S.rustle > 0.0)
                 {
+                    // a rustle that swells and settles with the wind (band-limited, never a hiss)
                     const double n = rng.bip();
-                    const double r = (n - rustleHp.process (n)) * (rng.uni() < 0.04 + 0.4 * speed * speed ? 1.0 : 0.15) * speed * speed * S.rustle * 0.12;
+                    rustleEnv += (rustleTgt - rustleEnv) * 0.0015;
+                    double r = rustleLp.process (n - rustleHp.process (n));
+                    r = rustleLp2.process (r) * rustleEnv * speed * speed * S.rustle * 0.16;
                     wL += r * (0.6 + 0.4 * windGL); wR += r * (0.6 + 0.4 * windGR);
                     if (! st) { ob.add (r, rustleL); ob.add (r, rustleR); }
                 }
@@ -246,7 +251,7 @@ namespace wth
             if (rain > 0.001)
             {
                 static constexpr double washK[5] = { 0.22, 0.26, 0.30, 0.16, 0.30 };
-                const double k = std::pow (rain, 1.5) * washK[rainType];
+                const double k = std::pow (rain, 1.5) * washK[rainType] * washMod * 0.8;
                 const double pa = pinkL2.process (rng.bip()), pb = pinkR2.process (rngR.bip());
                 double a = washLp.process (pa); a -= washHp.process (a);
                 double b = washLp2.process (pb); b -= washHp2.process (b);
@@ -258,7 +263,7 @@ namespace wth
                 else if (rainType == 4)   // drizzle: airy, only the top
                 {
                     a -= airL.process (a); b -= airR.process (b);
-                    a *= 1.6; b *= 1.6;
+                    a *= 1.05; b *= 1.05;
                 }
                 oL += (a * (0.5 + 0.5 * width) + b * (0.5 - 0.5 * width)) * k;
                 oR += (b * (0.5 + 0.5 * width) + a * (0.5 - 0.5 * width)) * k;
@@ -321,7 +326,7 @@ namespace wth
 
             // ---- thunder ----
             double tl = 0.0, tr = 0.0;
-            const double thEx = source > 0.001 ? thSh.process (inRing, 1.0) * 6.0 * source : 0.0;
+            const double thEx = source > 0.001 ? thSh.process (inRing, 1.0) * 3.0 * source : 0.0;
             for (auto& t : thunders)
             {
                 if (! t.on) continue;
@@ -335,15 +340,26 @@ namespace wth
                     env += t.rAmp[k] * (u < t.rAtt[k] ? u / t.rAtt[k] : std::exp (-(u - t.rAtt[k]) / t.rDec[k]));
                 }
                 if (t.t > t.dur) { t.on = false; continue; }
-                const double nL = brownL.process (rng.bip()) * (1.0 - source) + thEx;
-                const double nR = brownR.process (rngR.bip()) * (1.0 - source) + thEx;
+                // one rumble with a little width (the two sides mostly the same sound)
+                const double nA = brownL.process (rng.bip()), nB = brownR.process (rngR.bip());
+                const double nL = (nA * 0.88 + nB * 0.12) * (1.0 - source) + thEx;
+                const double nR = (nA * 0.7 + nB * 0.3) * (1.0 - source) + thEx;
+                if (++t.panTick >= 256)
+                {
+                    // it rolls slowly across the sky instead of jumping
+                    t.panTick = 0;
+                    const double u = std::min (1.0, t.t / std::max (0.5, t.dur * 0.6));
+                    sk::panGains (sk::clampd (t.pan0 + (t.pan1 - t.pan0) * u, -1.0, 1.0), t.gL, t.gR);
+                }
                 double a = t.lpB_L.process (t.lpA_L.process (nL)) * env;
                 double b = t.lpB_R.process (t.lpA_R.process (nR)) * env;
                 if (t.t < t.crackLen)
                 {
-                    const double c = rng.bip() * t.crack * (1.0 - t.t / t.crackLen);
-                    const double hc = c - t.crackHp.process (c);
-                    a += hc; b += hc * 0.8;
+                    // the crack: a band of noise that snaps and fades (not a white burst)
+                    const double u = t.t / t.crackLen;
+                    const double c = rng.bip() * t.crack * std::exp (-u * 5.0) * std::min (1.0, t.t * 2000.0);
+                    const double hc = t.crackLp.process (c - t.crackHp.process (c));
+                    a += hc; b += hc * 0.92;
                 }
                 tl += (a * t.gL) * t.amp;
                 tr += (b * t.gR) * t.amp;
@@ -356,7 +372,8 @@ namespace wth
                 else if (! st) { ob.add (a * t.amp, t.pzA); ob.add (b * t.amp, t.pzB); }
                 t.level = 0.999 * t.level + 0.001 * std::abs (a);
             }
-            oL += tl; oR += tr;
+            // rounded, so big strikes boom instead of slamming the limiter
+            oL += std::tanh (tl * 0.7) / 0.7; oR += std::tanh (tr * 0.7) / 0.7;
 
             if (! st)
             {
@@ -437,9 +454,10 @@ namespace wth
         {
             bool on = false;
             int wait = 0, nRolls = 0;
-            double t = 0, dur = 0, amp = 0, gL = 1, gR = 1, crack = 0, crackLen = 0, level = 0;
+            double t = 0, dur = 0, amp = 0, gL = 1, gR = 1, crack = 0, crackLen = 0, level = 0, pan0 = 0, pan1 = 0;
+            int panTick = 0;
             double rStart[NROLL] = {}, rAtt[NROLL] = {}, rDec[NROLL] = {}, rAmp[NROLL] = {};
-            sk::Lp1 lpA_L, lpB_L, lpA_R, lpB_R, crackHp;
+            sk::Lp1 lpA_L, lpB_L, lpA_R, lpB_R, crackHp, crackLp;
             sk::Pan pzA, pzB;
         };
         struct Flash { double age = 99.0, bearing = 0, dist = 4; };
@@ -494,7 +512,10 @@ namespace wth
             }
             const double rear = std::max (0.0, -std::cos (gustDir));
             bodyBpL.bandpass (sr, 250.0 + 700.0 * speed, 0.6); bodyBpR = bodyBpL;
-            bodyLpL.c = bodyLpR.c = sk::lpCoef ((500.0 + 3500.0 * speed) * (1.0 - 0.35 * rear), sr);
+            bodyLpL.c = bodyLpR.c = sk::lpCoef ((450.0 + 2000.0 * speed) * (1.0 - 0.35 * rear), sr);
+            // leaves: little rushes come and go with the gusts
+            rustleTgt = rng.chance (dt * (2.0 + 10.0 * speed)) ? 0.4 + 0.6 * rng.uni() * (0.5 + gustEnv) : rustleTgt * std::exp (-dt * 2.5);
+            washMod = 0.72 + 0.28 * washDrift.process (rng, kCtl);
             howl1.bandpass (sr, 420.0 + 900.0 * speed + 40.0 * (tb - 0.5), 28.0);
             howl2.bandpass (sr, (420.0 + 900.0 * speed) * 1.51, 30.0);
 
@@ -655,21 +676,24 @@ namespace wth
             }
             const double cut = 120.0 + 2800.0 / (1.0 + D * 1.2);
             t->lpA_L.c = t->lpB_L.c = t->lpA_R.c = t->lpB_R.c = sk::lpCoef (cut, sr);
-            t->crack = D < 2.0 ? (2.0 - D) * 0.35 : 0.0;
-            t->crackLen = 0.04 + 0.08 * rng.uni();
-            t->crackHp.c = sk::lpCoef (1500.0, sr);
-            t->amp = std::pow (1.0 + D, -0.7) * (forced ? 1.0 : 0.6 + 0.4 * rng.uni()) * 2.2 * (0.5 + 0.5 * std::max (thunder, forced ? 0.6 : 0.0));
-            const double spread = D < 1.0 ? 0.5 : 0.2;
-            const double jit = rng.bip() * spread;
-            sk::panGains (sk::clampd (std::sin (brg) * 0.8 * width + jit, -1.0, 1.0), t->gL, t->gR);
-            spatial.place (t->pzA, brg + jit - 0.25, 0.3, t->gL, 0.0);   // rolling across the sky
-            spatial.place (t->pzB, brg + jit + 0.25, 0.3, 0.0, t->gR);
+            t->crack = D < 2.0 ? (2.0 - D) * 0.22 : 0.0;
+            t->crackLen = 0.06 + 0.1 * rng.uni();
+            t->crackHp.c = sk::lpCoef (1200.0, sr);
+            t->crackLp.c = sk::lpCoef (6000.0, sr);
+            t->amp = std::pow (1.0 + D, -0.7) * (forced ? 1.0 : 0.6 + 0.4 * rng.uni()) * 1.3 * (0.5 + 0.5 * std::max (thunder, forced ? 0.6 : 0.0));
+            const double jit = rng.bip() * 0.06;
+            const double centre = std::sin (brg) * 0.8 * width + jit;
+            const double roll = (rng.chance (0.5) ? 1.0 : -1.0) * (0.08 + 0.12 * std::min (1.0, D));
+            t->pan0 = centre - roll * 0.5; t->pan1 = centre + roll * 0.5; t->panTick = 0;
+            sk::panGains (sk::clampd (t->pan0, -1.0, 1.0), t->gL, t->gR);
+            spatial.place (t->pzA, brg + jit - 0.12, 0.3, t->gL, 0.0);   // a little width across the sky
+            spatial.place (t->pzB, brg + jit + 0.12, 0.3, 0.0, t->gR);
             if (spatial.binaural())
             {
                 const auto ti = (size_t) (t - &thunders[0]);
                 objThA[ti].reset(); objThB[ti].reset();
-                objThA[ti].set (brg + jit - 0.25, 0.3, D * 1000.0);
-                objThB[ti].set (brg + jit + 0.25, 0.3, D * 1000.0);
+                objThA[ti].set (brg + jit - 0.12, 0.3, D * 1000.0);
+                objThB[ti].set (brg + jit + 0.12, 0.3, D * 1000.0);
             }
             t->level = 0.0;
         }
@@ -687,7 +711,9 @@ namespace wth
         sk::Biquad bodyBpL, bodyBpR, howl1, howl2;
         sk::Lp1 roarL, roarR, airL, airR;
         int rainType = 0;
-        sk::Lp1 bodyLpL, bodyLpR, washHp, washHp2, washLp, washLp2, rustleHp, flapLp, grainHp, revHp;
+        sk::Lp1 bodyLpL, bodyLpR, washHp, washHp2, washLp, washLp2, rustleHp, flapLp, grainHp, revHp, rustleLp, rustleLp2;
+        sk::Drift washDrift;
+        double rustleEnv = 0.0, rustleTgt = 0.0, washMod = 1.0;
         sk::Lp1 outLpA, outLpB, outLpA2, outLpB2;
         sk::Occluder occL, occR;
         sk::Spatial spatial;

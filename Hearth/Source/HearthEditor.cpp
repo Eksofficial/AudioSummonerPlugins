@@ -340,6 +340,10 @@ HearthEditor::HearthEditor (HearthProcessor& p)
     row (2, pCups);
     row (2, pSteps);
     row (2, pWildlife);
+    heading (2, "THE FIRE");
+    choices (2, pFireType, 3);
+    fireButton = button (2, "FIRE SOUND: BUILT-IN", [this] { fireMenu(); });
+    fireButton->setTooltip ("Load your own fire sound: the crackles and the roar's texture are cut from it.");
     heading (2, "FORTUNE");
     button (2, "NEW FACES (RESEED)", [this] { proc.reroll(); });
 
@@ -350,6 +354,10 @@ HearthEditor::HearthEditor (HearthProcessor& p)
 
     outputSection (3);
 
+    {
+        const auto name = proc.state->state.getProperty ("fireSound", "").toString();
+        if (name.isNotEmpty()) fireButton->setButtonText ("FIRE SOUND: " + name.toUpperCase().substring (0, 20));
+    }
     finish();
 }
 
@@ -365,4 +373,42 @@ void HearthEditor::footer (juce::StringArray& labels, juce::StringArray& values,
     labels.add ("CEILING"); values.add (fmt (pCeiling));
     rightLabel = "THE SCENE";
     rightValue = fmt (pSetting);
+}
+
+void HearthEditor::fireMenu()
+{
+    juce::PopupMenu m;
+    const auto name = proc.state->state.getProperty ("fireSound", "").toString();
+    m.addItem (1, "Load a fire sound...");
+    m.addItem (2, "Use the built-in fire", name.isNotEmpty());
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (fireButton),
+        [safe = juce::Component::SafePointer<HearthEditor> (this)] (int r)
+        {
+            if (safe == nullptr) return;
+            auto& ed = *safe;
+            auto& hp = static_cast<HearthProcessor&> (ed.proc);
+            if (r == 2)
+            {
+                sk::render::setMemorySlot (hp, 1, {}, 48000.0, 0.0f);
+                ed.proc.state->state.setProperty ("fireSound", "", nullptr);
+                ed.fireButton->setButtonText ("FIRE SOUND: BUILT-IN");
+                return;
+            }
+            if (r != 1) return;
+            ed.chooser = std::make_unique<juce::FileChooser> ("Choose a fire sound", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a");
+            ed.chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                [safe] (const juce::FileChooser& fc)
+                {
+                    if (safe == nullptr) return;
+                    const auto f = fc.getResult();
+                    if (f == juce::File()) return;
+                    juce::String err;
+                    if (sk::render::loadFileToSlot (static_cast<HearthProcessor&> (safe->proc), f, 1, 12.0, err))
+                    {
+                        safe->proc.state->state.setProperty ("fireSound", f.getFileNameWithoutExtension(), nullptr);
+                        safe->fireButton->setButtonText ("FIRE SOUND: " + f.getFileNameWithoutExtension().toUpperCase().substring (0, 20));
+                    }
+                    else juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Hearth", err);
+                });
+        });
 }

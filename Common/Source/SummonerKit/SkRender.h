@@ -351,6 +351,66 @@ namespace sk::render
     };
 
     //==========================================================================
+    // Replace one slot of an engine's memory, keeping the others (any number of
+    // slots; audio is resampled to the memory's rate).
+    template <class Proc>
+    void setMemorySlot (Proc& proc, int slot, const std::vector<float>& audio, double audioRate, float peak)
+    {
+        std::vector<float> a, m;
+        proc.readMemory (a, m);
+        const double rate = m.size() >= 2 && m[0] > 1000.0f ? (double) m[0] : (proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0);
+        if (m.size() < 2) m = { (float) rate, 0.0f };
+        const int slots = std::max ({ (int) m[1], slot + 1, proc.numMemorySlots() });
+        std::vector<std::vector<float>> parts ((size_t) slots);
+        std::vector<std::array<float, 3>> metas ((size_t) slots, { 0.0f, 0.0f, 0.0f });
+        size_t off = 0;
+        for (int s = 0; s < (int) m[1] && (size_t) (2 + s * 3 + 2) < m.size(); ++s)
+        {
+            const int len = (int) m[(size_t) (2 + s * 3)];
+            if (off + (size_t) len > a.size()) break;
+            parts[(size_t) s].assign (a.begin() + (long) off, a.begin() + (long) off + len);
+            metas[(size_t) s] = { (float) len, m[(size_t) (3 + s * 3)], m[(size_t) (4 + s * 3)] };
+            off += (size_t) len;
+        }
+        // the new sound, at the memory's rate
+        std::vector<float> rs;
+        if (! audio.empty())
+        {
+            const double ratio = audioRate / rate;
+            const int outLen = (int) (audio.size() / ratio);
+            rs.resize ((size_t) std::max (0, outLen));
+            for (int i = 0; i < outLen; ++i)
+            {
+                const double sp = i * ratio;
+                const int i0 = (int) sp;
+                const double fr = sp - i0;
+                const float x0 = audio[(size_t) std::min (i0, (int) audio.size() - 1)], x1 = audio[(size_t) std::min (i0 + 1, (int) audio.size() - 1)];
+                rs[(size_t) i] = (float) (x0 + (x1 - x0) * fr);
+            }
+        }
+        parts[(size_t) slot] = rs;
+        metas[(size_t) slot] = { (float) rs.size(), rs.empty() ? 0.0f : peak, rs.empty() ? 0.0f : 1.0f };
+        std::vector<float> na, nm { (float) rate, (float) slots };
+        for (int s = 0; s < slots; ++s)
+        {
+            nm.insert (nm.end(), metas[(size_t) s].begin(), metas[(size_t) s].end());
+            na.insert (na.end(), parts[(size_t) s].begin(), parts[(size_t) s].end());
+        }
+        proc.loadMemory (std::move (na), std::move (nm));
+    }
+
+
+    // Load a file into one memory slot (false + error if it can't be read).
+    template <class Proc>
+    bool loadFileToSlot (Proc& proc, const juce::File& f, int slot, double maxSeconds, juce::String& error)
+    {
+        std::vector<float> fa, fm;
+        if (! loadPacked (f, maxSeconds, fa, fm, error)) return false;
+        setMemorySlot (proc, slot, fa, fm.size() >= 4 ? (double) fm[0] : 48000.0, fm.size() >= 4 ? fm[3] : 1.0f);
+        return true;
+    }
+
+    //==========================================================================
     // Everything a one-shot plugin's map needs around "your sound": loading a
     // file (drop or browse), forgetting it, a thumbnail, and an always-fresh
     // render to drag out. Call poll() from the map's timer.
@@ -477,51 +537,7 @@ namespace sk::render
     private:
         struct Session { juce::CriticalSection lock; juce::StringArray written, kept; };
 
-        // Replace one slot of the engine's memory, keeping the others.
-        void setSlot (int slot, const std::vector<float>& audio, double audioRate, float peak)
-        {
-            std::vector<float> a, m;
-            proc.readMemory (a, m);
-            const double rate = m.size() >= 2 && m[0] > 1000.0f ? (double) m[0] : (proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0);
-            if (m.size() < 2) m = { (float) rate, 0.0f };
-            const int slots = std::max ({ (int) m[1], slot + 1, proc.numMemorySlots() });
-            std::vector<std::vector<float>> parts ((size_t) slots);
-            std::vector<std::array<float, 3>> metas ((size_t) slots, { 0.0f, 0.0f, 0.0f });
-            size_t off = 0;
-            for (int s = 0; s < (int) m[1] && (size_t) (2 + s * 3 + 2) < m.size(); ++s)
-            {
-                const int len = (int) m[(size_t) (2 + s * 3)];
-                if (off + (size_t) len > a.size()) break;
-                parts[(size_t) s].assign (a.begin() + (long) off, a.begin() + (long) off + len);
-                metas[(size_t) s] = { (float) len, m[(size_t) (3 + s * 3)], m[(size_t) (4 + s * 3)] };
-                off += (size_t) len;
-            }
-            // the new sound, at the memory's rate
-            std::vector<float> rs;
-            if (! audio.empty())
-            {
-                const double ratio = audioRate / rate;
-                const int outLen = (int) (audio.size() / ratio);
-                rs.resize ((size_t) std::max (0, outLen));
-                for (int i = 0; i < outLen; ++i)
-                {
-                    const double sp = i * ratio;
-                    const int i0 = (int) sp;
-                    const double fr = sp - i0;
-                    const float x0 = audio[(size_t) std::min (i0, (int) audio.size() - 1)], x1 = audio[(size_t) std::min (i0 + 1, (int) audio.size() - 1)];
-                    rs[(size_t) i] = (float) (x0 + (x1 - x0) * fr);
-                }
-            }
-            parts[(size_t) slot] = rs;
-            metas[(size_t) slot] = { (float) rs.size(), rs.empty() ? 0.0f : peak, rs.empty() ? 0.0f : 1.0f };
-            std::vector<float> na, nm { (float) rate, (float) slots };
-            for (int s = 0; s < slots; ++s)
-            {
-                nm.insert (nm.end(), metas[(size_t) s].begin(), metas[(size_t) s].end());
-                na.insert (na.end(), parts[(size_t) s].begin(), parts[(size_t) s].end());
-            }
-            proc.loadMemory (std::move (na), std::move (nm));
-        }
+        void setSlot (int slot, const std::vector<float>& audio, double audioRate, float peak) { setMemorySlot (proc, slot, audio, audioRate, peak); }
 
         void refreshWave()
         {

@@ -64,6 +64,7 @@ Warband's voice engine, with creature controls on top.
 - **Voices**: the input is learned into a 16-second voice memory, and only while someone is actually speaking. Patrons sit at tables and take turns. Each phrase is a re-pitched (sometimes reversed) slice of that memory, so the talk is your voice made unintelligible and many. Learned voices are **saved with the session**.
 - **Murmur Bed**: Warband's Murmur engine running on the crowd.
 - **Fire**, **Cups & Clatter**, **Footsteps** (on wood, cobbles or dirt depending on the setting) and **Wildlife** (birds by day, crickets and owls by night) are all synthesised.
+- **Fire Type**: Hearth, Campfire (big slow pops, hissing steam), Torches (fluttering, whooshing), Bonfire (a roar, collapsing logs, bursts of sparks) or Brazier (iron pings). **FIRE SOUND** loads your own fire recording: its grains become the crackles and a bed under the roar, so it's never the same generated fire.
 - **Setting** (Tavern, Village or Camp), **Day / Night** and **Crowd Size**. The time of day also changes who is out.
 - Map: drag yourself anywhere in the scene, and every sound is heard from where you stand.
 

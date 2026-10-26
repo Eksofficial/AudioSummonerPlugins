@@ -9,7 +9,10 @@
 //               the talk is your voice made unintelligible and many.
 //   Murmur    - Warband's Murmur engine on top: a low, continuous babble
 //               of wandering taps through the crowd's own recent sound.
-//   Fire      - synthesised crackle, hiss and roar, at the hearth.
+//   Fire      - five kinds (Hearth, Campfire, Torches, Bonfire, Brazier), each
+//               with its own crackle, roar and events. Load a fire sound
+//               (memory slot 1) and the crackles and the roar's texture are
+//               cut from it instead of synthesised.
 //   Cups      - tankards, glasses, plates and table knocks (modal), toasts.
 //   Steps     - people walking between door, tables, bar and fire, on wood,
 //               cobbles or dirt.
@@ -69,8 +72,8 @@ namespace hth
         {
             sr = sampleRate;
             cap = (int) (16.0 * sr);
-            mAudio.assign ((size_t) cap, 0.0f);
-            mMeta.assign (3, 0.0f);
+            mAudio.assign ((size_t) (2 * cap), 0.0f);
+            mMeta.assign (6, 0.0f);
             memLen = 0; memPos = 0;
             crowdRing.init ((int) (sr * 5.0));
             slapRing.init ((int) (sr * 0.12));
@@ -91,6 +94,8 @@ namespace hth
             crowdEnv.set (sr, 0.05, 1.5);
             hissBp.bandpass (sr, 6000.0, 0.7);
             roarLp.c = sk::lpCoef (250.0, sr);
+            texLp.c = sk::lpCoef (1400.0, sr);
+            whooshLp.c = sk::lpCoef (700.0, sr);
             crackHp.c = sk::lpCoef (1500.0, sr);
             outsideLp.c = outsideLp2.c = sk::lpCoef (1500.0, sr);
             revHp.c = sk::lpCoef (150.0, sr);
@@ -113,6 +118,7 @@ namespace hth
             for (auto& s : steps) s.on = false;
             for (auto& c : crits) { c.on = false; c.age = 99.0; }
             for (auto& c : cracks) c.left = 0;
+            for (auto& g : fgrain) g.on = false;
             gateHold = 0; ctl = 0;
             dirty = true;
         }
@@ -161,14 +167,18 @@ namespace hth
         }
 
         // ---- the learned voices (saved with the session) ----
-        int memSlots() const { return 1; }
+        int memSlots() const { return 2; }   // 0: the learned voices, 1: your fire sound
         int memSlotCap() const { return cap; }
         std::vector<float>& memAudio() { return mAudio; }
         std::vector<float>& memMeta() { setMetaFromState(); return mMeta; }
         void setCaptureAllowed (bool b) { captureAllowed = b; }
         void memorySwapped()
         {
-            if ((int) mAudio.size() < cap || mMeta.size() < 3) { memLen = 0; memPos = 0; return; }
+            if ((int) mAudio.size() < 2 * cap || mMeta.size() < 6)
+            {
+                mAudio.resize ((size_t) (2 * cap), 0.0f);
+                mMeta.resize (6, 0.0f);
+            }
             memLen = std::max (0, std::min (cap, (int) mMeta[0]));
             memPos = memLen % cap;
             for (auto& t : talkers) t.on = false;
@@ -189,6 +199,7 @@ namespace hth
             chatter  = v[pChatter] / 100.0;
             babble   = v[pBabble] / 100.0;
             fire     = v[pFire] / 100.0;
+            fireType = std::max (0, std::min (4, (int) std::lround (v[pFireType])));
             cupsK    = v[pCups] / 100.0;
             stepsK   = v[pSteps] / 100.0;
             wild     = v[pWildlife] / 100.0;
@@ -198,6 +209,7 @@ namespace hth
             learn    = v[pLearn] > 0.5f;
             gateLin  = sk::dbToLin (v[pGate]);
             levelLin = sk::dbToLin (v[pLevel]);
+            roarC = sk::lpCoef (fireKind (fireType).roarHz, sr);
             dryAmt   = v[pDry] / 100.0;
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
@@ -294,19 +306,7 @@ namespace hth
             // ---- fire ----
             if (fire > 0.001)
             {
-                double fs = 0.0;
-                for (auto& c : cracks)
-                {
-                    if (c.left <= 0) continue;
-                    --c.left;
-                    c.env *= c.dec;
-                    fs += rng.bip() * c.env;
-                }
-                fs -= crackHp.process (fs);
-                const double fl = flickerNow;
-                fs += hissBp.process (rng.bip()) * (0.015 + 0.03 * fl) * fire;
-                fs += roarLp.process (brownFire.process (rng.bip())) * (0.4 + 0.6 * fl) * std::pow (fire, 1.5) * 0.18;
-                fs *= fireGain * 1.6;
+                const double fs = fireSample() * fireGain * 1.6;
                 fireLevel = 0.999 * fireLevel + 0.001 * std::abs (fs);
                 if (bin) objFire.process (fs, 1.0, bus.earL, bus.earR); else bus.add (fs, firePan);
                 rev += fs * 0.4;
@@ -465,6 +465,149 @@ namespace hth
             mMeta[0] = (float) memLen; mMeta[1] = 1.0f; mMeta[2] = 1.0f;
         }
 
+        //======================================================================
+        // The fire
+        struct FireKind { double crackRate, crackAmp, crackLenMs, roar, roarHz, hiss, flutter; };
+        static const FireKind& fireKind (int i)
+        {
+            static const FireKind k[5] = {
+                //  rate  amp   len ms  roar  roarHz hiss   flutter
+                {  25.0, 1.0,  1.2,   0.18, 250.0, 0.025, 0.0 },   // Hearth: steady crackle, low roar
+                {   8.0, 1.8,  2.5,   0.10, 300.0, 0.015, 0.0 },   // Campfire: sparse, bigger pops
+                {   5.0, 0.5,  0.8,   0.14, 420.0, 0.035, 1.0 },   // Torches: flutter and whooshes
+                {  55.0, 1.3,  1.6,   0.36, 180.0, 0.03,  0.0 },   // Bonfire: roar, dense crackle
+                {   6.0, 0.6,  0.6,   0.07, 320.0, 0.03,  0.0 },   // Brazier: ticks as the iron heats
+            };
+            return k[std::max (0, std::min (4, i))];
+        }
+
+        int fireLen() const { return mMeta.size() >= 6 && mMeta[3] >= 64.0f ? std::min (cap, (int) mMeta[3]) : 0; }
+        double fireNorm() const { const double pk = mMeta.size() >= 6 ? (double) mMeta[4] : 0.0; return pk > 1.0e-4 ? 0.7 / pk : 1.0; }
+        inline double fireSmp (double pos) const
+        {
+            const int n = fireLen();
+            if (n == 0 || pos < 0.0 || pos >= n - 1) return 0.0;
+            const float* d = mAudio.data() + (size_t) cap;
+            const int i = (int) pos;
+            const double f = pos - i;
+            return d[i] + (d[i + 1] - d[i]) * f;
+        }
+
+        void spawnFireGrain (double lenS, double amp, double ratio, int shape)
+        {
+            for (auto& g : fgrain)
+                if (! g.on)
+                {
+                    const int n = fireLen();
+                    g.on = true; g.n = 0; g.len = std::max (24, (int) (lenS * sr)); g.amp = amp; g.inc = ratio; g.shape = shape;
+                    g.pos = rng.range (0.0, std::max (1.0, n - g.len * ratio - 2.0));
+                    return;
+                }
+        }
+
+        void spawnCrack (double amp, double lenMs)
+        {
+            if (fireLen() > 0) { spawnFireGrain (lenMs * 0.001 * rng.range (3.0, 12.0), amp * 1.4, rng.range (0.8, 1.5), 1); return; }
+            for (auto& c : cracks)
+                if (c.left <= 0)
+                {
+                    const double u = rng.uni();
+                    c.env = (0.05 + 0.6 * u * u * u) * 1.5 * amp;
+                    c.left = (int) (sr * (0.0002 + 0.002 * rng.uni()) * lenMs);
+                    c.dec = sk::timeCoef ((0.0003 + 0.0025 * rng.uni()) * lenMs, sr);
+                    break;
+                }
+        }
+
+        void fireControl (double dt)
+        {
+            const auto& K = fireKind (fireType);
+            if (rng.chance (fire * (K.crackRate * (0.2 + 0.8 * fire)) * dt)) spawnCrack (K.crackAmp, K.crackLenMs);
+            // your fire's texture under the crackle: long soft grains of it
+            if (fireLen() > 0 && rng.chance ((6.0 + 10.0 * fire) * dt))
+                spawnFireGrain (rng.range (0.08, 0.25), 0.35 * K.roar / 0.18, rng.range (0.6, 1.0), 0);
+            switch (fireType)
+            {
+                case 1:   // campfire: a pocket of sap hisses now and then
+                    if (steamT <= 0.0 && rng.chance (dt * 0.12 * fire)) steamT = rng.range (0.6, 1.8), steamLen = steamT;
+                    break;
+                case 2:   // torches: the wind licks the flames
+                    if (whooshT <= 0.0 && rng.chance (dt * 0.25)) whooshT = rng.range (0.3, 0.9), whooshLen = whooshT;
+                    break;
+                case 3:   // bonfire: logs collapse, sparks shower
+                    if (rng.chance (dt * 0.06 * fire))
+                    {
+                        logThump.set (sr, rng.range (55.0, 110.0), rng.range (0.25, 0.6), 1.0);
+                        logKick = 0.5 * std::sin (sk::twoPi * 80.0 / sr) / std::max (1.0e-6, logThump.g);
+                        sparkBurst = 12 + rng.below (14);
+                    }
+                    if (sparkBurst > 0 && rng.chance (dt * 60.0)) { --sparkBurst; spawnCrack (0.5, 0.4); }
+                    break;
+                case 4:   // brazier: the iron ticks as it heats
+                    if (rng.chance (dt * (0.8 + 3.0 * fire)))
+                    {
+                        auto& r = ping[(size_t) (pingNext % ping.size())];
+                        const double hz = rng.range (2200.0, 5200.0);
+                        r.set (sr, hz, rng.range (0.03, 0.12), 1.0);
+                        pingKick[(size_t) (pingNext % ping.size())] = rng.range (0.05, 0.18) * std::sin (sk::twoPi * hz / sr) / std::max (1.0e-6, r.g);
+                        ++pingNext;
+                    }
+                    break;
+                default: break;
+            }
+            if (steamT > 0.0) steamT -= dt;
+            if (whooshT > 0.0) whooshT -= dt;
+        }
+
+        inline double fireSample()
+        {
+            const auto& K = fireKind (fireType);
+            double fs = 0.0;
+            for (auto& c : cracks)
+            {
+                if (c.left <= 0) continue;
+                --c.left;
+                c.env *= c.dec;
+                fs += rng.bip() * c.env;
+            }
+            fs -= crackHp.process (fs);
+            // grains of your fire sound
+            const double fn = fireNorm();
+            double tex = 0.0;
+            for (auto& g : fgrain)
+            {
+                if (! g.on) continue;
+                const double u = (double) g.n / g.len;
+                const double w = g.shape == 1 ? std::min (1.0, g.n / 12.0) * std::exp (-u * 4.0) : sk::hann01 (u);
+                const double v = fireSmp (g.pos) * w * g.amp * fn;
+                if (g.shape == 1) fs += v; else tex += v;
+                g.pos += g.inc;
+                if (++g.n >= g.len) g.on = false;
+            }
+            const double fl = flickerNow;
+            double flut = 1.0;
+            if (K.flutter > 0.0)
+            {
+                flutPh += (8.0 + 6.0 * fl) / sr;
+                if (flutPh >= 1.0) flutPh -= 1.0;
+                flut = 0.65 + 0.35 * sk::sin01 (flutPh) * (0.6 + 0.4 * fl);
+            }
+            double hissK = K.hiss;
+            if (steamT > 0.0) hissK += 0.08 * std::sin (sk::pi * (1.0 - steamT / steamLen));
+            fs += hissBp.process (rng.bip()) * (0.6 * hissK + hissK * fl) * fire;
+            roarLp.c = roarC;
+            const double roar = roarLp.process (brownFire.process (rng.bip())) * (fireLen() > 0 ? 0.45 : 1.0);
+            fs += (roar + texLp.process (tex) * 1.3) * (0.4 + 0.6 * fl) * std::pow (fire, 1.5) * K.roar * flut;
+            if (whooshT > 0.0)
+            {
+                const double w = std::sin (sk::pi * (1.0 - whooshT / whooshLen));
+                fs += whooshLp.process (rng.bip()) * w * w * 0.25 * fire;
+            }
+            if (fireType == 3) { fs += logThump.process (logKick) * fire; logKick = 0.0; }
+            for (size_t i = 0; i < ping.size(); ++i) { fs += ping[i].process (pingKick[i]) * fire; pingKick[i] = 0.0; }
+            return fs;
+        }
+
         // Learn voices from the input, but only while someone is speaking.
         inline void learnVoice (double x)
         {
@@ -549,17 +692,8 @@ namespace hth
                 }
             }
 
-            // ---- fire crackles ----
-            if (fire > 0.001 && rng.chance (fire * (4.0 + 25.0 * fire) * dt))
-                for (auto& c : cracks)
-                    if (c.left <= 0)
-                    {
-                        const double u = rng.uni();
-                        c.env = (0.05 + 0.6 * u * u * u) * 1.5;
-                        c.left = (int) (sr * (0.0002 + 0.002 * rng.uni()));
-                        c.dec = sk::timeCoef (0.0003 + 0.0025 * rng.uni(), sr);
-                        break;
-                    }
+            // ---- fire events ----
+            if (fire > 0.001) fireControl (dt);
 
             // ---- cups ----
             for (auto& c : cups) if (c.age < 99.0) c.age += dt;
@@ -734,6 +868,14 @@ namespace hth
         std::array<Step, NSTEP> steps {};
         std::array<Crit, NCRIT> crits {};
         std::array<Crack, NCRACK> cracks {};
+        struct FireGrain { bool on = false; double pos = 0, inc = 1, amp = 0; int n = 0, len = 1, shape = 0; };
+        std::array<FireGrain, 24> fgrain {};
+        std::array<sk::Resonator, 6> ping;
+        std::array<double, 6> pingKick {};
+        sk::Resonator logThump;
+        sk::Lp1 texLp, whooshLp;
+        int fireType = 0, pingNext = 0, sparkBurst = 0;
+        double steamT = 0, steamLen = 1, whooshT = 0, whooshLen = 1, flutPh = 0, logKick = 0, roarC = 0.97;
         std::array<float, kNumParams> last {};
         double muPh[NM] = {}, muInc[NM] = {}, muOff[NM] = {}, muGL[NM] = {}, muGR[NM] = {};
         double muLpC = 0, muHpC = 0, muLp1 = 0, muLp2 = 0, muHp = 0;

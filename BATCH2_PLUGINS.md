@@ -1,10 +1,10 @@
-# Batch II: Gauntlet, Castbound, Leviathan and Loot
+# Batch II: Gauntlet, Castbound, Leviathan, Loot, Lich, Reliquary and Portal
 
-Four more VST3 effects on the Summoner Kit, with the same presets, user presets,
+Seven more VST3 effects on the Summoner Kit, with the same presets, user presets,
 bypass, Ceiling limiter, Lock Randomness and stereo / binaural / 5.1 / 7.1 output
 as the first six.
 
-All four open in the **Codex** frame so Batch II stands apart: pages on the
+All seven open in the **Codex** frame so Batch II stands apart: pages on the
 left, the map on the right, gilt-cornered panels, bookmark tabs, diamond
 slider thumbs and a "Book II" seal by the title. Both Classic and Grimoire
 styles work in it.
@@ -73,6 +73,38 @@ chime plays it on every note, sparkles are tiny high flecks of it, and the
 shine rings it out after the last note.
 Click the card or **PLAY**; drag **DRAG LOOT TO DAW** out like Castbound.
 
+## Lich - your voice, undead
+Pick a **Creature** (Ghoul, Wraith, Lich, Banshee, Revenant, Demon): each has its
+own throat, growl, breath, voices of the dead and decay. **Pitch** moves the voice
+and its throat together; **Throat** moves only the throat (down = bigger). The
+**Ribcage** is a hollow chest it rings in. **Rasp** is growl and grit, **Whisper**
+a breathy vocoded double arriving a moment later from the sides, **The Dead**
+four detuned echoes of you around the room. **Rot** is tape wow and flutter,
+dropouts, lost bits and a darkening voice; **Rot Over Time** lets it creep in
+while you play (RESTORE brings it back). The skull's jaw moves with you; drag
+up/down for pitch, sideways for rot. Works in stereo, binaural and 5.1/7.1.
+
+## Reliquary - your sound strikes an old relic
+Drop a sound (or use the built-in mallet) and it strikes a **Relic**: a bell, a
+bone flute, a war horn, a music box, a temple gong, a harp of tendons or iron
+chimes, each a bank of tuned resonances with its own way of being played
+(struck, blown or buzzed). Choose the **Note**, then one note, a **Chord** or an
+**Arpeggio**. **Age** cracks it (out of tune, beating), rusts it (dull, gritty)
+and loses tines; the **Place** is a shrine, a crypt or a field. Click the relic
+or **RING**, or let the track ring it: on every hit, or fed straight in so it
+rings in sympathy. Drag **DRAG RELIC TO DAW** out like Castbound.
+
+## Portal - move a sound through our world, and out of it
+A 3D panner: direction, height, distance, air, time of flight (true doppler)
+and a little room, rendered for stereo, binaural or 5.1/7.1. A **Portal** stands
+where you drag it; the closer the sound gets to its middle (or the farther it
+goes through it) the deeper it is in the other **Realm**: Void, Drowned,
+Ethereal, Burning or Mirror (backwards shards, and its side of the room flips).
+**Drag** places the sound yourself (automatable), **Path** moves it on a circle,
+figure eight, through the portal and back, or wandering (free or tempo synced),
+**Teleport** pulls it into the portal, keeps it there for **Time Inside**, then
+throws it back out (on the button or on every input hit).
+
 ## Renders
 Drag-out renders go to `Audio Summoner/Renders/<Plugin>` next to the presets
 folder. Only the newest few are kept while the window is open, and when it
@@ -87,4 +119,4 @@ deleted. Dragged ones are kept, because many DAWs play the file from there.
   The original plugins don't set it and look the same as before.
 - `SkProcessor.h`: `loadMemory` / `readMemory`, and an optional
   `Dsp::setTransport (bpm, ppq, playing)` for tempo-synced engines (Gauntlet).
-- CI: `.github/workflows/build-gauntlet.yml`, `-castbound`, `-leviathan`, `-loot`.
+- CI: `.github/workflows/build-gauntlet.yml`, `-castbound`, `-leviathan`, `-loot`, `-lich`, `-reliquary`, `-portal`.

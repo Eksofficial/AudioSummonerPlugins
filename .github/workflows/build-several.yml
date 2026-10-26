@@ -63,6 +63,18 @@ on:
         description: 'Loot'
         type: boolean
         default: false
+      lich:
+        description: 'Lich'
+        type: boolean
+        default: false
+      reliquary:
+        description: 'Reliquary'
+        type: boolean
+        default: false
+      portal:
+        description: 'Portal'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -182,5 +194,29 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Loot
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  lich:
+    if: ${{ inputs.lich }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Lich
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  reliquary:
+    if: ${{ inputs.reliquary }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Reliquary
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  portal:
+    if: ${{ inputs.portal }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Portal
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

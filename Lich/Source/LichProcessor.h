@@ -1,0 +1,21 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "LichDsp.h"
+
+struct LichTraits
+{
+    using Dsp  = lch::Dsp;
+    using View = lch::Dsp::View;
+    static constexpr int kNumParams = lch::kNumParams;
+    static constexpr bool hasMemory = false;
+    static constexpr int kCeilingParam = lch::pCeiling;
+    static const sk::ParamInfo* params() { return lch::kParams; }
+    static const std::vector<sk::Preset>& presets() { return lch::presets(); }
+    static const char* name() { return "Lich"; }
+    static double tailSeconds() { return 6.0; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return lch::help (i); }
+};
+
+using LichProcessor = sk::SkProcessor<LichTraits>;

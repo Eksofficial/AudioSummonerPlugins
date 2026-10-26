@@ -2,6 +2,7 @@
 
 #include "HearthProcessor.h"
 #include "SkUI.h"
+#include "SkRender.h"
 
 //==============================================================================
 // The scene from above: tables and patrons (glowing as they talk), the fire,
@@ -43,4 +44,7 @@ private:
     HearthProcessor& typed;
     HearthMap map;
     sk::ui::Row* gateRow = nullptr;
+    sk::ui::TextButton* fireButton = nullptr;
+    std::unique_ptr<juce::FileChooser> chooser;
+    void fireMenu();
 };

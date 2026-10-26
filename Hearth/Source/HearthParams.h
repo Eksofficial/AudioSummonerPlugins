@@ -13,12 +13,14 @@ namespace hth
         pYouX, pYouY, pRoom,
         pLearn, pGate,
         pLevel, pDry, pCeiling,
+        pFireType,
         kNumParams
     };
 
     enum Command { cmdForget = 0 };
 
     inline const char* const kSettings[] = { "Tavern", "Village", "Camp" };
+    inline const char* const kFireTypes[] = { "Hearth", "Campfire", "Torches", "Bonfire", "Brazier" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -40,6 +42,7 @@ namespace hth
         sk::cont ("level",    "Level",        -24.0f,  12.0f, 0.1f,   0.0f, 1, "dB"),
         sk::cont ("dry",      "Dry",            0.0f, 100.0f, 1.0f,   0.0f, 0, "%"),
         sk::cont ("ceiling",  "Ceiling",      -12.0f,   0.0f, 0.1f,  -1.0f, 1, "dB"),
+        sk::choice ("fireType", "Fire Type", kFireTypes, 0),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -100,7 +103,8 @@ namespace hth
             case pMurmur:   return "Loudness of the individual voices around you, made from the audio you feed in.";
             case pChatter:  return "How lively people are: how often they talk, laugh and interrupt each other.";
             case pBabble:   return "A soft, distant murmur bed underneath the voices, built from what the crowd just said.";
-            case pFire:     return "The hearth or campfire: crackles, hiss and a low roar from its spot in the scene.";
+            case pFire:     return "The fire: crackles, hiss and roar from its spot in the scene. Load your own fire sound on the HEARTH page.";
+            case pFireType: return "What kind of fire: a hearth, a campfire (sparse pops, hissing wood), torches (flutter and wind), a bonfire (roar, collapsing logs, sparks) or an iron brazier (ticks as it heats).";
             case pCups:     return "Tankards, glasses, plates and knocks on wood around the tables.";
             case pSteps:    return "People walking about. The floor type follows the setting.";
             case pWildlife: return "Crickets, birds and owls at the edges of the scene. Heard muffled when you are indoors.";

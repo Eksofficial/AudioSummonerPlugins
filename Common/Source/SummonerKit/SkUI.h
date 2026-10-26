@@ -5,7 +5,7 @@
 // right, preset bar and bypass up top, footer readout), plus a strip of
 // Grimoire sigil knobs for each plugin's headline controls.
 //
-// Batch II plugins (Castbound, Leviathan, Loot) open in the "Codex" frame
+// Batch II plugins (Castbound, Leviathan, Loot, Lich, Reliquary, Portal) open in the "Codex" frame
 // instead (EditorSpec::frame = 1): pages on the left, the map on the right
 // with a row of faceted gem knobs under it, square gilt-cornered panels,
 // bookmark tabs, diamond slider thumbs and a "Book II" seal by the title.
@@ -123,7 +123,7 @@ namespace sk::ui
 {
     //==========================================================================
     // Each plugin's emblem, drawn beside its title (and usable as an icon).
-    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem };
+    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem, skull, bell, portal };
 
     inline void drawEmblem (juce::Graphics& g, Emblem e, juce::Rectangle<float> r, juce::Colour c)
     {
@@ -280,6 +280,47 @@ namespace sk::ui
                 f.startNewSubPath (P (0.24f, 0.14f)); f.lineTo (P (0.36f, 0.38f)); f.lineTo (P (0.50f, 0.14f)); f.lineTo (P (0.64f, 0.38f)); f.lineTo (P (0.76f, 0.14f));
                 f.startNewSubPath (P (0.36f, 0.38f)); f.lineTo (P (0.50f, 0.94f)); f.lineTo (P (0.64f, 0.38f));
                 g.strokePath (f, juce::PathStrokeType (w * 0.035f));
+                return;
+            }
+            case Emblem::skull:     // a skull with hollow eyes
+            {
+                p.startNewSubPath (P (0.30f, 0.92f));
+                p.lineTo (P (0.30f, 0.74f));
+                p.cubicTo (P (0.08f, 0.66f), P (0.08f, 0.10f), P (0.50f, 0.08f));
+                p.cubicTo (P (0.92f, 0.10f), P (0.92f, 0.66f), P (0.70f, 0.74f));
+                p.lineTo (P (0.70f, 0.92f));
+                p.closeSubPath();
+                p.addEllipse (juce::Rectangle<float> (P (0.24f, 0.36f), P (0.44f, 0.56f)));
+                p.addEllipse (juce::Rectangle<float> (P (0.56f, 0.36f), P (0.76f, 0.56f)));
+                juce::Path n; n.startNewSubPath (P (0.50f, 0.60f)); n.lineTo (P (0.44f, 0.70f)); n.lineTo (P (0.56f, 0.70f)); n.closeSubPath();
+                p.addPath (n);
+                for (float u : { 0.40f, 0.50f, 0.60f }) p.addRectangle (juce::Rectangle<float> (P (u - 0.012f, 0.80f), P (u + 0.012f, 0.92f)));
+                p.setUsingNonZeroWinding (false);
+                g.fillPath (p);
+                return;
+            }
+            case Emblem::bell:      // a temple bell
+            {
+                p.startNewSubPath (P (0.12f, 0.80f));
+                p.cubicTo (P (0.26f, 0.70f), P (0.24f, 0.18f), P (0.50f, 0.16f));
+                p.cubicTo (P (0.76f, 0.18f), P (0.74f, 0.70f), P (0.88f, 0.80f));
+                p.closeSubPath();
+                g.fillPath (p);
+                g.fillEllipse (juce::Rectangle<float> (P (0.42f, 0.80f), P (0.58f, 0.94f)));
+                g.drawLine (juce::Line<float> (P (0.50f, 0.04f), P (0.50f, 0.16f)), w * 0.08f);
+                return;
+            }
+            case Emblem::portal:    // a swirling gate
+            {
+                g.drawEllipse (juce::Rectangle<float> (P (0.10f, 0.06f), P (0.90f, 0.94f)), w * 0.075f);
+                juce::Path s;
+                for (int i = 0; i <= 40; ++i)
+                {
+                    const float t = (float) i / 40.0f, a = t * 9.0f, rr = 0.34f * (1.0f - t);
+                    const auto q = P (0.5f + rr * std::cos (a), 0.5f + rr * 1.1f * std::sin (a));
+                    if (i == 0) s.startNewSubPath (q); else s.lineTo (q);
+                }
+                g.strokePath (s, stroke);
                 return;
             }
             default: return;
