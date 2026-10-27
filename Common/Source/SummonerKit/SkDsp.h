@@ -466,4 +466,52 @@ namespace sk
     {
         return clampd (18000.0 * std::exp (-std::max (0.0, metres) * damping / 70.0), 400.0, 20000.0);
     }
+
+    //==========================================================================
+    // Windowed-sinc resampling for loaded / saved sounds (not for real time).
+    // ratio = source rate / destination rate. Going down in rate, the kernel is
+    // widened so everything above the new Nyquist is filtered out (no
+    // aliasing); going up, the original highs are kept intact. 16 zero
+    // crossings each side, Blackman window, read from a fine table.
+    inline void resampleSinc (const float* src, int srcLen, double ratio, float* dst, int dstLen)
+    {
+        if (dstLen <= 0) return;
+        if (srcLen <= 0) { std::fill (dst, dst + dstLen, 0.0f); return; }
+        if (std::abs (ratio - 1.0) < 1.0e-9)
+        {
+            for (int i = 0; i < dstLen; ++i) dst[i] = i < srcLen ? src[i] : 0.0f;
+            return;
+        }
+        constexpr int zeros = 16, res = 512;
+        static const std::vector<float> table = []
+        {
+            std::vector<float> t ((size_t) (zeros * res + 2), 0.0f);
+            for (int i = 0; i <= zeros * res; ++i)
+            {
+                const double u = (double) i / res;                       // in zero crossings
+                const double sinc = i == 0 ? 1.0 : std::sin (pi * u) / (pi * u);
+                const double w = 0.42 + 0.5 * std::cos (pi * u / zeros) + 0.08 * std::cos (twoPi * u / zeros);
+                t[(size_t) i] = (float) (sinc * w);
+            }
+            return t;
+        }();
+        const double fc = std::min (1.0, 1.0 / ratio) * 0.97;           // a little under Nyquist
+        const double half = zeros / fc;                                  // kernel half-width in source samples
+        for (int i = 0; i < dstLen; ++i)
+        {
+            const double t = i * ratio;
+            const int k0 = std::max (0, (int) std::ceil (t - half));
+            const int k1 = std::min (srcLen - 1, (int) std::floor (t + half));
+            double acc = 0.0;
+            for (int k = k0; k <= k1; ++k)
+            {
+                const double u = std::abs (t - k) * fc * res;
+                const int j = (int) u;
+                if (j >= zeros * res) continue;
+                const double fr = u - j;
+                acc += src[k] * (table[(size_t) j] + (table[(size_t) j + 1] - table[(size_t) j]) * fr);
+            }
+            dst[i] = (float) (acc * fc);
+        }
+    }
 }

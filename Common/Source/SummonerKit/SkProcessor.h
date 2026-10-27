@@ -235,6 +235,7 @@ namespace sk
             wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
             hop = juce::jmax (1, (int) (sampleRate / 100.0));
             hopPos = 0;
+            viewDue = 0;
         }
 
         void releaseResources() override {}
@@ -382,11 +383,15 @@ namespace sk
 
             if (memLocked) memoryLock.exit();
 
-            if (const juce::SpinLock::ScopedTryLockType lock (viewLock); lock.isLocked())
-            {
-                dsp.fillView (view);
-                viewValid = true;
-            }
+            // the map's snapshot, at most 120 times a second (it redraws at 30)
+            viewDue -= n;
+            if (viewDue <= 0)
+                if (const juce::SpinLock::ScopedTryLockType lock (viewLock); lock.isLocked())
+                {
+                    dsp.fillView (view);
+                    viewValid = true;
+                    viewDue = juce::jmax (1, (int) (currentSr / 120.0));
+                }
         }
 
         bool copyView (View& dest) const
@@ -476,7 +481,14 @@ namespace sk
             {
                 if (i == T::kCeilingParam) continue;
                 if (auto* p = apvts.getParameter (T::params()[i].id))
-                    p->setValueNotifyingHost (p->convertTo0to1 (v[(size_t) i]));
+                {
+                    const float nv = p->convertTo0to1 (v[(size_t) i]);
+                    if (std::abs (p->getValue() - nv) < 1.0e-7f) continue;
+                    // wrapped in a gesture, so hosts record it in automation and undo
+                    p->beginChangeGesture();
+                    p->setValueNotifyingHost (nv);
+                    p->endChangeGesture();
+                }
             }
             if (user)
             {
@@ -497,7 +509,13 @@ namespace sk
         {
             const int idx = currentPreset.load();
             if (! juce::isPositiveAndBelow (idx, numPresets())) return true;
-            const auto v = isUserPreset (idx) ? userValues[(size_t) (idx - numFactoryPresets())] : presetValues (T::presets()[(size_t) idx], T::params(), N);
+            if (idx != editedCacheIndex || editedCacheGen != userPresetGen)   // (built once per preset, not on every check)
+            {
+                editedCache = isUserPreset (idx) ? userValues[(size_t) (idx - numFactoryPresets())] : presetValues (T::presets()[(size_t) idx], T::params(), N);
+                editedCacheIndex = idx;
+                editedCacheGen = userPresetGen;
+            }
+            const auto& v = editedCache;
             for (int i = 0; i < N; ++i)
             {
                 if (i == T::kCeilingParam) continue;
@@ -543,6 +561,7 @@ namespace sk
             userNames = names;
             userValues = std::move (values);
             userSeeds = std::move (seeds);
+            ++userPresetGen;
 
             // keep pointing at the current user preset if it still exists
             if (currentUserName.isNotEmpty())
@@ -806,15 +825,7 @@ namespace sk
                     if (s < slots && off + (size_t) len <= audio.size())
                     {
                         const int outLen = juce::jmin (cap, (int) (len / ratio));
-                        for (int i = 0; i < outLen; ++i)
-                        {
-                            const double sp = i * ratio;
-                            const int i0 = (int) sp;
-                            const double fr = sp - i0;
-                            const float x0 = audio[off + (size_t) juce::jmin (i0, len - 1)];
-                            const float x1 = audio[off + (size_t) juce::jmin (i0 + 1, len - 1)];
-                            a[(size_t) s * (size_t) cap + (size_t) i] = (float) (x0 + (x1 - x0) * fr);
-                        }
+                        sk::resampleSinc (audio.data() + off, len, ratio, a.data() + (size_t) s * (size_t) cap, outLen);
                         m[(size_t) (s * 3)]     = (float) outLen;
                         m[(size_t) (s * 3 + 1)] = meta[(size_t) (3 + s * 3)];
                         m[(size_t) (s * 3 + 2)] = meta[(size_t) (4 + s * 3)];
@@ -899,6 +910,9 @@ namespace sk
         std::vector<std::vector<float>> userValues;
         std::vector<unsigned int> userSeeds;
         juce::String currentUserName;
+        int userPresetGen = 0;
+        mutable std::vector<float> editedCache;
+        mutable int editedCacheIndex = -1, editedCacheGen = -1;
         std::array<std::atomic<float>*, N + 3> raw {};
         int outInternal[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
         double inFoldL[sk::MaxOut] = { 1.0 }, inFoldR[sk::MaxOut] = { 0.0, 1.0 };
@@ -917,6 +931,7 @@ namespace sk
         mutable juce::SpinLock viewLock;
         View view {};
         bool viewValid = false;
+        int viewDue = 0;
         int hop = 480, hopPos = 0;
         float hopIn = 0.0f, hopOut = 0.0f;
 

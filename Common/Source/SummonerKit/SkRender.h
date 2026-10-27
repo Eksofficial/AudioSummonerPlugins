@@ -135,14 +135,7 @@ namespace sk::render
             const double ratio = memMeta[0] > 1000.0f ? memMeta[0] / sr : 1.0;
             const int srcLen = juce::jmin ((int) memMeta[2], (int) memAudio.size());
             const int len = juce::jmin (cap, (int) (srcLen / ratio));
-            for (int i = 0; i < len; ++i)
-            {
-                const double p = i * ratio;
-                const int i0 = (int) p;
-                const double fr = p - i0;
-                const float x0 = memAudio[(size_t) juce::jmin (i0, srcLen - 1)], x1 = memAudio[(size_t) juce::jmin (i0 + 1, srcLen - 1)];
-                a[(size_t) i] = (float) (x0 + (x1 - x0) * fr);
-            }
+            sk::resampleSinc (memAudio.data(), srcLen, ratio, a.data(), len);
             m[0] = (float) len; m[1] = memMeta[3]; m[2] = memMeta[4];
             d->memorySwapped();
         }
@@ -379,14 +372,7 @@ namespace sk::render
             const double ratio = audioRate / rate;
             const int outLen = (int) (audio.size() / ratio);
             rs.resize ((size_t) std::max (0, outLen));
-            for (int i = 0; i < outLen; ++i)
-            {
-                const double sp = i * ratio;
-                const int i0 = (int) sp;
-                const double fr = sp - i0;
-                const float x0 = audio[(size_t) std::min (i0, (int) audio.size() - 1)], x1 = audio[(size_t) std::min (i0 + 1, (int) audio.size() - 1)];
-                rs[(size_t) i] = (float) (x0 + (x1 - x0) * fr);
-            }
+            sk::resampleSinc (audio.data(), (int) audio.size(), ratio, rs.data(), outLen);
         }
         parts[(size_t) slot] = rs;
         metas[(size_t) slot] = { (float) rs.size(), rs.empty() ? 0.0f : peak, rs.empty() ? 0.0f : 1.0f };
