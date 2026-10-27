@@ -613,7 +613,11 @@ namespace sk::cantrip
             addAndMakeVisible (helpButton);
             gearButton.setTooltip ("Output, ceiling and listening settings");
             helpButton.setTooltip ("What this cantrip does");
-            gearButton.onClick = [this] { drawer.setVisible (! drawer.isVisible()); about.setVisible (false); };
+            gearButton.onClick = [this]
+            {
+                drawer.setVisible (! drawer.isVisible()); about.setVisible (false);
+                if (drawer.isVisible() && ! drawer.pages.isEmpty()) drawer.toFront (false);   // a paged drawer covers the rows under the scene too
+            };
             helpButton.onClick = [this] { about.setVisible (! about.isVisible()); drawer.setVisible (false); };
             addChildComponent (drawer);
             addChildComponent (about);
@@ -660,6 +664,12 @@ namespace sk::cantrip
         void placeUnder (juce::Component& c) { addAndMakeVisible (c); underComp = &c; resized(); }
         Bar* setting (int param, const juce::String& label = {}) { return drawer.add (proc, param, label); }
         void settingButton (const juce::String& text, std::function<void()> fn) { drawer.addButton (text, std::move (fn)); }
+        // any component as a row in the drawer
+        void settingRow (juce::Component& c) { drawer.addRow (c); }
+        // Opt-in: when there are more settings than fit, start a named page;
+        // the drawer then shows tabs instead of "SETTINGS", and each page's
+        // buttons sit under its rows. Cantrips that never call it look the same.
+        void settingPage (const juce::String& name) { drawer.addPage (name); }
         void outputSettings()
         {
             setting (proc.headphonesParam(), "Headphones");
@@ -766,34 +776,89 @@ namespace sk::cantrip
                 items.push_back (std::make_unique<Bar> (p, param, label));
                 items.back()->labelW = 150;
                 addAndMakeVisible (*items.back());
+                rowComps.push_back (items.back().get());
+                rowPage.push_back (currentPage());
                 resized();
                 return items.back().get();
+            }
+            void addRow (juce::Component& c)
+            {
+                addAndMakeVisible (c);
+                rowComps.push_back (&c);
+                rowPage.push_back (currentPage());
+                resized();
             }
             void addButton (const juce::String& text, std::function<void()> fn)
             {
                 buttons.push_back (std::make_unique<BigButton> (text));
                 buttons.back()->onClick = std::move (fn);
                 addAndMakeVisible (*buttons.back());
+                buttonPage.push_back (currentPage());
                 resized();
             }
-            void repaintBars() { for (auto& b : items) b->repaint(); }
+            void addPage (const juce::String& name) { pages.add (name); resized(); }
+            int currentPage() const { return juce::jmax (0, pages.size() - 1); }
+
+            void repaintBars() { for (auto* b : rowComps) b->repaint(); }
             void paint (juce::Graphics& g) override
             {
                 const auto& P = pal();
                 g.fillAll (P.panel.withAlpha (0.96f));
-                drawText (g, "SETTINGS", 14, 12, 2, P.gold);
+                if (pages.isEmpty()) { drawText (g, "SETTINGS", 14, 12, 2, P.gold); return; }
+                int x = 14;
+                for (int i = 0; i < pages.size(); ++i)
+                {
+                    const auto t = pages[i].toUpperCase();
+                    const int w = textWidth (t, 2);
+                    drawText (g, t, x, 12, 2, i == shown ? P.gold : P.dim);
+                    if (i == shown) { g.setColour (P.gold); g.fillRect (x, 29, w, 2); }
+                    x += w + 18;
+                }
+            }
+            void mouseDown (const juce::MouseEvent& e) override
+            {
+                if (pages.isEmpty() || e.y > 32) return;
+                int x = 14;
+                for (int i = 0; i < pages.size(); ++i)
+                {
+                    const int w = textWidth (pages[i].toUpperCase(), 2);
+                    if (e.x >= x - 6 && e.x < x + w + 6) { shown = i; resized(); repaint(); return; }
+                    x += w + 18;
+                }
             }
             void resized() override
             {
                 close.setBounds (getWidth() - 34, 8, 26, 26);
+                if (pages.isEmpty())
+                {
+                    int y = 40;
+                    for (auto* b : rowComps) { b->setBounds (14, y, getWidth() - 28, 22); y += 25; }
+                    int x = getWidth() - 34 - 8;
+                    for (auto& b : buttons) { x -= 110; b->setBounds (x, 6, 104, 28); x -= 6; }
+                    return;
+                }
                 int y = 40;
-                for (auto& b : items) { b->setBounds (14, y, getWidth() - 28, 22); y += 25; }
-                int x = getWidth() - 34 - 8;
-                for (auto& b : buttons) { x -= 110; b->setBounds (x, 6, 104, 28); x -= 6; }
+                for (size_t i = 0; i < rowComps.size(); ++i)
+                {
+                    const bool on = rowPage[i] == shown;
+                    rowComps[i]->setVisible (on);
+                    if (on) { rowComps[i]->setBounds (14, y, getWidth() - 28, 22); y += 25; }
+                }
+                int x = 14;
+                for (size_t i = 0; i < buttons.size(); ++i)
+                {
+                    const bool on = buttonPage[i] == shown;
+                    buttons[i]->setVisible (on);
+                    if (on) { buttons[i]->setBounds (x, y + 6, 130, 28); x += 136; }
+                }
             }
             IconButton close { "Close", 'X' };
             std::vector<std::unique_ptr<Bar>> items;
+            std::vector<juce::Component*> rowComps;
+            std::vector<int> rowPage, buttonPage;
             std::vector<std::unique_ptr<BigButton>> buttons;
+            juce::StringArray pages;
+            int shown = 0;
         };
 
         struct About : public juce::Component

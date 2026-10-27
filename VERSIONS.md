@@ -37,9 +37,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Weathercaller | 1.1.0 | Bonecrawl | 1.1.0 |
 | | | ItsComing | 1.1.0 |
 | | | GoblinGate | 1.0.0 |
+| | | Bramble | 1.0.0 |
 
 ## Changelog
 Newest first.
+
+### Bramble 1.0.0 (2026-10-27, pushed; built locally on Linux, not auditioned yet)
+- New cantrip: bush foley made of tiny leaf contacts, creaks, snaps and
+  wind. Sway (seamless loops), Brush Through, Impact; six bush types;
+  optional leaf recording as the grain source; variations rendered in the
+  background and dragged out together; a visible Seed.
+- Kit: cantrip settings drawers can have tabbed pages (`settingPage`) and
+  custom rows (`settingRow`), and there is a leaf emblem. Both are opt-in, so
+  no other plugin changes.
 
 ### Goblin Gate 1.0.0 (2026-10-27, pushed; not built or auditioned yet)
 - New free cantrip: record a sound from the track (stereo, up to 30 s) or

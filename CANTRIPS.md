@@ -95,6 +95,52 @@ your pieces a rarity (stronger sound, stronger you). **Battle Sounds** (in the
 drawer) sets the level of the fight. The run (level, gold, depth, bag) is
 saved with the project; NEW RUN in the drawer starts over.
 
+## Bramble - bush foley made of thousands of tiny leaf contacts
+A sound generator for games and film: the bush makes the sound, your track
+only matters as a trigger. Every leaf contact is a very short click through
+its own little resonance (its pitch and brightness), scattered in time, many
+faint and a few clear ones. That's how real foliage sounds, and it is never
+filtered noise. Dry leaves crackle, grass blades swish, pine needles tick,
+reed stems knock.
+
+- **Bush**: Shrub, Hedge, Tall Grass, Dry Bramble, Pine Bush, Reeds. Each sets
+  its own leaf size, stiffness, wood and density; **Amount** (sparse to
+  dense), **Leaf Size** (crisp to floppy) and **Dryness** (green to autumn)
+  fine-tune from there.
+- **Creak**: branches bending, stick-slip pulses through woody resonances that
+  stretch up as the branch is bent. **Snap**: twigs breaking, a sharp crack and
+  torn fibres; high values let a big branch go now and then (lower, longer, a
+  thump and a shower of leaves).
+- **Mode**:
+  - **Sway**: the bush in the wind. **Wind** sets how hard it gusts; the bush is
+    a spring, so the leaves follow the gusts and the sway's speed, and creaks
+    come at the ends of big bends. **Air** is the wind's own sound. GUST
+    blows a strong one now.
+  - **Brush Through**: a character pushes through (entry, strides, exit,
+    leaves springing back). **Speed** and **Force**. With **Trigger: Input
+    Hits** every hit on the track (a footstep track) is a step into the bush;
+    **Sensitivity** sets how quiet a hit can be.
+  - **Impact**: a **Small Rustle**, a **Thrown Object** (falls through the
+    branches to the ground) or a **Body Fall**.
+  The wind only blows in Sway: Brush Through and Impact are clean one-shots.
+- **Your leaves**: drop a short leaf recording on the window (or LOAD LEAVES in
+  the drawer). Its grains replace the synthesised contacts (**Recording** sets
+  how many), for the most realistic result. It is saved with the session.
+- **Export** (under the button): every variation renders by itself in the
+  background a moment after you change anything. Drag them all into your DAW
+  at once; right-click to save them into a folder. Sway gives seamless loops of
+  **Loop Length** seconds; the other modes give one-shots. **Variations** (1
+  to 10) renders that many, variation N with seed + N - 1, and each file is
+  named with its seed. The same **Seed** and settings always give the same
+  sound, so any variation can be made again.
+- Screen: a pixel bush swaying, leaves fluttering off on gusts, a little
+  character pushing through, things landing in it (legs up after a body fall).
+  Click the bush to rustle it. Automate the **Rustle** switch to set it off at
+  the same spot every time.
+- Drawer pages: BUSH, MOTION, EXPORT, OUTPUT.
+- Can't be auditioned by me: tell me what's off ("too clicky", "too wet") and I
+  tune from your notes.
+
 ## It's Coming - a crawl through the labyrinth, with something hunting you
 (Shown as IT'S COMING; the plugin and its files are named ItsComing.)
 
