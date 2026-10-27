@@ -1,6 +1,9 @@
 # QuickSolo71: 8-in / 8-out channel solo utility
 
+summoner_version(QuickSolo71 QuickSolo71_VERSION)
+
 juce_add_plugin(QuickSolo71
+    VERSION "${QuickSolo71_VERSION}"
     COMPANY_NAME "Audio Summoner"
     PLUGIN_MANUFACTURER_CODE Asmn
     PLUGIN_CODE Qs71

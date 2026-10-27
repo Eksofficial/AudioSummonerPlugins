@@ -1,6 +1,9 @@
 # Matterize: stereo punch / crunch / sub designer (VST3)
 
+summoner_version(Matterize Matterize_VERSION)
+
 juce_add_plugin(Matterize
+    VERSION "${Matterize_VERSION}"
     COMPANY_NAME "Audio Summoner"
     PLUGIN_MANUFACTURER_CODE Asmn
     PLUGIN_CODE Mtrz

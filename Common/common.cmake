@@ -31,9 +31,28 @@ target_include_directories(SummonerKit INTERFACE ${CMAKE_CURRENT_LIST_DIR}/Sourc
 target_link_libraries(SummonerKit INTERFACE AudioSummonerCommon SummonerKitFonts)
 target_compile_definitions(SummonerKit INTERFACE GRIMOIRE_DEFAULT_STYLE=1)
 
+# summoner_version(<Name> <out var>): the plugin's version from <Name>/VERSION
+# (one line, e.g. 1.0.0). Every plugin has one; see VERSIONS.md.
+function(summoner_version NAME OUT)
+    set(_version_file "${CMAKE_SOURCE_DIR}/${NAME}/VERSION")
+    if(NOT EXISTS "${_version_file}")
+        message(FATAL_ERROR "${NAME}: missing ${NAME}/VERSION (see VERSIONS.md)")
+    endif()
+    file(STRINGS "${_version_file}" _version LIMIT_COUNT 1)
+    string(STRIP "${_version}" _version)
+    if(NOT _version MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+        message(FATAL_ERROR "${NAME}/VERSION must look like 1.2.3, not '${_version}'")
+    endif()
+    message(STATUS "${NAME} v${_version}")
+    set(${OUT} "${_version}" PARENT_SCOPE)
+endfunction()
+
 # summoner_add_plugin(<Name> <4-char code> <VST3 category> <source files...>)
 function(summoner_add_plugin NAME CODE CATEGORY)
+    summoner_version(${NAME} _version)
+
     juce_add_plugin(${NAME}
+        VERSION "${_version}"
         COMPANY_NAME "Audio Summoner"
         PLUGIN_MANUFACTURER_CODE Asmn
         PLUGIN_CODE ${CODE}

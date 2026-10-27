@@ -1,6 +1,9 @@
 # Upmix71: 2-in / 8-out stereo to 7.1 upmixer
 
+summoner_version(Upmix71 Upmix71_VERSION)
+
 juce_add_plugin(Upmix71
+    VERSION "${Upmix71_VERSION}"
     COMPANY_NAME "Audio Summoner"
     PLUGIN_MANUFACTURER_CODE Asmn
     PLUGIN_CODE Up71

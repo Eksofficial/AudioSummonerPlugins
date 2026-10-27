@@ -4,7 +4,10 @@ juce_add_binary_data(WarbandData SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Resources/Cinzel-Bold.ttf
 )
 
+summoner_version(Warband Warband_VERSION)
+
 juce_add_plugin(Warband
+    VERSION "${Warband_VERSION}"
     COMPANY_NAME "Audio Summoner"
     PLUGIN_MANUFACTURER_CODE Asmn
     PLUGIN_CODE Wrbd
