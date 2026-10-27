@@ -100,7 +100,9 @@ namespace wb
 // how you listen and render. Indices follow the main table.
 namespace wb
 {
-    enum ExtraParamIndex { pHeadphones = kNumParams, pLfe, pLock, pWrap, kNumAllParams };
+    enum ExtraParamIndex { pHeadphones = kNumParams, pLfe, pLock, pWrap,
+                           pPreLow, pPreMid, pPreHigh, pPostLow, pPostMid, pPostHigh, pTame, pScatter,
+                           kNumAllParams };
 
     inline const ParamInfo kExtraParams[kNumAllParams - kNumParams] =
     {
@@ -108,6 +110,14 @@ namespace wb
         { "lfe", "LFE Send", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%", 0 },
         { "lock", "Lock Randomness", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
         { "wrap", "Surround Wrap", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%", 0 },
+        { "preLow", "Pre EQ Low", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "preMid", "Pre EQ Mid", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "preHigh", "Pre EQ High", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "postLow", "Post EQ Low", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "postMid", "Post EQ Mid", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "postHigh", "Post EQ High", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "tame", "Tame", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%", 0 },
+        { "scatter", "Voice Scatter", 0.0f, 30.0f, 0.1f, 6.0f, 1, "ms", 0 },
     };
 
     inline const ParamInfo& paramInfo (int index)
@@ -161,6 +171,14 @@ namespace wb
             case pLfe: return "How much of the low end goes to the LFE (sub) channel in 5.1 and 7.1.";
             case pLock: return "Lock the randomness: every playback from the same point renders exactly the same.";
             case pWrap: return "In surround and binaural, how far the army wraps around you.";
+            case pPreLow: return "EQ on what the army hears (your input), lows (shelf at 220 Hz). Cutting here gives every voice less boom.";
+            case pPreMid: return "EQ on what the army hears, mids (around 1 kHz).";
+            case pPreHigh: return "EQ on what the army hears, highs (shelf at 4.5 kHz). Cutting here tames sibilance in every voice.";
+            case pPostLow: return "EQ on the army itself (not your dry sound), lows (shelf at 220 Hz).";
+            case pPostMid: return "EQ on the army itself, mids (around 1 kHz).";
+            case pPostHigh: return "EQ on the army itself, highs (shelf at 4.5 kHz).";
+            case pTame: return "Keeps the mids up front: when the lows pile up (mud) or the highs get sharp, they are held back, only while they do. 0: off.";
+            case pScatter: return "Gives each voice its own few milliseconds of delay, so voices singing together don't phase or comb.";
             default: return "";
         }
     }

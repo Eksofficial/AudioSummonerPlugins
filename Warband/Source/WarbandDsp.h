@@ -138,6 +138,12 @@ namespace wb
             rbGC    = std::exp (-2.0 * pi * 40.0 / sr);
             placeSpatial();
 
+            for (auto& pc : post8) { pc.bandLo.lowpass (sr, 250.0, 0.7071); pc.bandHi.highpass (sr, 4000.0, 0.7071); }
+            detLo.lowpass (sr, 250.0, 0.7071); detHi.highpass (sr, 4000.0, 0.7071);
+            tameEnvK = 1.0 - std::exp (-1.0 / (0.06 * sr));
+            tameDown = 1.0 - std::exp (-1.0 / (0.03 * sr));
+            tameUp = 1.0 - std::exp (-1.0 / (0.3 * sr));
+            toneDirty = true;
             limDelay = std::max (1, (int) std::round (0.0015 * sr));
             limBuf.assign ((size_t) (2 * (limDelay + 1)), 0.0);
             limReq.assign ((size_t) (limDelay + 1), 1.0);
@@ -167,6 +173,9 @@ namespace wb
             for (auto* b : { &occPkL, &occPkR, &occShL, &occShR, &occGrL, &occGrR }) b->reset();
             ctlCnt = 0; loopN = 0;
             limiterN.reset();
+            for (auto* b : { &preLo, &preMid, &preHi, &detLo, &detHi }) b->reset();
+            for (auto& pc : post8) for (auto* b : { &pc.lo, &pc.mid, &pc.hi, &pc.bandLo, &pc.bandHi }) b->reset();
+            eLo = eMid = eHi = 0.0; gLo = gHi = 1.0;
             for (auto& ch : dfV) for (auto& a : ch) a.clear();
             for (int c = 0; c < sk::MaxV; ++c) { tlV[c] = fLpV[c] = fLp2V[c] = revLpV[c] = 0.0; }
             for (auto* arr : { &occPkV, &occShV, &occGrV }) for (auto& b : *arr) b.reset();
@@ -253,6 +262,32 @@ namespace wb
             }
         }
         sk::OutMode outputMode() const { return spatial.mode(); }
+
+        // Tone (outside the presets): a 3-band EQ before the army (what it hears)
+        // and after it (the army, not your dry sound), Tame (keeps the lows and
+        // highs from piling up over the mids) and Voice Scatter (each voice a
+        // few ms apart, so unison voices don't phase).
+        void setTone (const float* pre, const float* post, double tameAmount, double scatterMs)
+        {
+            bool eqChanged = false;
+            for (int k = 0; k < 3; ++k)
+                if (pre[k] != preDb[(size_t) k] || post[k] != postDb[(size_t) k]) { eqChanged = true; preDb[(size_t) k] = pre[k]; postDb[(size_t) k] = post[k]; }
+            if (eqChanged || toneDirty)
+            {
+                preLo.lowShelf (sr, 220.0, preDb[0]);  preMid.peaking (sr, 1000.0, 0.7, preDb[1]);  preHi.highShelf (sr, 4500.0, preDb[2]);
+                sk::Biquad lo, mid, hi;
+                lo.lowShelf (sr, 220.0, postDb[0]);    mid.peaking (sr, 1000.0, 0.7, postDb[1]);   hi.highShelf (sr, 4500.0, postDb[2]);
+                for (auto& pc : post8) { copyBq (pc.lo, lo); copyBq (pc.mid, mid); copyBq (pc.hi, hi); }
+                preOn = preDb[0] != 0.0f || preDb[1] != 0.0f || preDb[2] != 0.0f;
+                postOn = postDb[0] != 0.0f || postDb[1] != 0.0f || postDb[2] != 0.0f;
+                toneDirty = false;
+            }
+            tame = tameAmount;
+            // at 100%: lows no louder than the mids, highs 8 dB under them; at 0: off
+            allowLow = std::pow (10.0, (6.0 - 6.0 * tame) / 20.0);
+            allowHigh = std::pow (10.0, (-8.0 * tame) / 20.0);
+            if (std::abs (scatterMs - scatter) > 1.0e-6) { scatter = scatterMs; dirty = true; }
+        }
 
         // v[] = plain parameter values in ParamIndex order. Call once per block.
         void setParams (const float* v)
@@ -385,7 +420,7 @@ namespace wb
         // The original stereo Warband.
         inline void processStereo (double inL, double inR, double& ioL, double& ioR)
         {
-            inBuf[(size_t) wp] = 0.5 * (inL + inR);
+            inBuf[(size_t) wp] = preEq (0.5 * (inL + inR));
 
             double busL = 0.0, busR = 0.0, sumG = 0.0;
 
@@ -608,8 +643,10 @@ namespace wb
             const double echoOutR = (echoLpR + 0.35 * echoLpL) * echoAmt;
 
             // ===== Mix and limit =====
-            const double outL = inL * dryAmt + busL + revL + echoOutL;
-            const double outR = inR * dryAmt + busR + revR + echoOutR;
+            double wet[2] = { busL + revL + echoOutL, busR + revR + echoOutR };
+            postChain (wet, 2, -1);
+            const double outL = softClip (inL * dryAmt + wet[0]);
+            const double outR = softClip (inR * dryAmt + wet[1]);
 
             outLevel = std::max (outLevel, std::max (std::abs (outL), std::abs (outR)));
             limit (outL, outR, ioL, ioR);
@@ -620,7 +657,7 @@ namespace wb
         // The same chain as processStereo, on a bus of virtual channels.
         inline void processSpatial (double inL, double inR, double* out)
         {
-            inBuf[(size_t) wp] = 0.5 * (inL + inR);
+            inBuf[(size_t) wp] = preEq (0.5 * (inL + inR));
             spatial.begin (bus);
             const int nv = bus.n;
             const bool binMode = spatial.binaural();
@@ -861,10 +898,13 @@ namespace wb
 
             // ===== Mix and limit =====
             bus.mix (revBus);
-            bus.dryL = inL * dryAmt;
-            bus.dryR = inR * dryAmt;
+            bus.dryL = bus.dryR = 0.0;   // the dry sound goes around the tone chain
             spatial.render (bus, out);
-            for (int c = 0; c < spatial.outputs(); ++c) outLevel = std::max (outLevel, std::abs (out[c]));
+            const int no = spatial.outputs();
+            postChain (out, no, no >= 6 ? 3 : -1);
+            out[0] += inL * dryAmt;
+            out[1] += inR * dryAmt;
+            for (int c = 0; c < no; ++c) { out[c] = softClip (out[c]); outLevel = std::max (outLevel, std::abs (out[c])); }
             limiterN.setCeiling (ceilingLin);
             limiterN.process (out, spatial.outputs());
 
@@ -915,6 +955,66 @@ namespace wb
         };
 
         static int nextPow2 (int n) { int p = 1; while (p < n) p <<= 1; return p; }
+
+        // ---- tone chain ----
+        struct PostCh { sk::Biquad lo, mid, hi, bandLo, bandHi; };
+        static void copyBq (sk::Biquad& d, const sk::Biquad& s) { d.b0 = s.b0; d.b1 = s.b1; d.b2 = s.b2; d.a1 = s.a1; d.a2 = s.a2; }
+
+        inline double preEq (double x)
+        {
+            return preOn ? preHi.process (preMid.process (preLo.process (x))) : x;
+        }
+
+        // The army after the voices: post EQ, then Tame (the lows and highs are
+        // held under the mids when they pile up), then headroom. skip: a channel
+        // left alone (the LFE).
+        inline void postChain (double* ch, int n, int skip)
+        {
+            double mono = 0.0;
+            int cnt = 0;
+            for (int c = 0; c < n; ++c)
+            {
+                if (c == skip) continue;
+                auto& pc = post8[(size_t) c];
+                if (postOn) ch[c] = pc.hi.process (pc.mid.process (pc.lo.process (ch[c])));
+                mono += ch[c]; ++cnt;
+            }
+            if (tame > 0.001)
+            {
+                mono /= std::max (1, cnt);
+                const double l = detLo.process (mono), h = detHi.process (mono), m = mono - l - h;
+                eLo += (l * l - eLo) * tameEnvK; eMid += (m * m - eMid) * tameEnvK; eHi += (h * h - eHi) * tameEnvK;
+                double tl = 1.0, th = 1.0;
+                if (eMid > 1.0e-9)
+                {
+                    const double rl = std::sqrt (eLo / eMid), rh = std::sqrt (eHi / eMid);
+                    if (rl > allowLow) tl = std::max (0.18, std::pow (allowLow / rl, std::min (1.0, 0.4 + tame)));
+                    if (rh > allowHigh) th = std::max (0.18, std::pow (allowHigh / rh, std::min (1.0, 0.4 + tame)));
+                }
+                gLo += (tl - gLo) * (tl < gLo ? tameDown : tameUp);
+                gHi += (th - gHi) * (th < gHi ? tameDown : tameUp);
+            }
+            else { gLo = gHi = 1.0; }
+            for (int c = 0; c < n; ++c)
+            {
+                if (c == skip) { ch[c] *= kHeadroom; continue; }
+                auto& pc = post8[(size_t) c];
+                const double lo = pc.bandLo.process (ch[c]), hi = pc.bandHi.process (ch[c]);
+                ch[c] = (ch[c] + (gLo - 1.0) * lo + (gHi - 1.0) * hi) * kHeadroom;
+            }
+        }
+
+        // Peaks ease into the ceiling instead of hitting it (the limiter after
+        // it only catches what's left).
+        inline double softClip (double x) const
+        {
+            const double c = ceilingLin, k = 0.7 * c, a = std::abs (x);
+            if (a <= k) return x;
+            const double y = k + (c - k) * std::tanh ((a - k) / (c - k));
+            return x < 0.0 ? -y : y;
+        }
+
+        static constexpr double kHeadroom = 0.63;   // about -4 dB: the army had too little headroom
         static void copyCoeffs (Biquad& d, const Biquad& s) { d.b0 = s.b0; d.b1 = s.b1; d.b2 = s.b2; d.a1 = s.a1; d.a2 = s.a2; }
 
         // Pans for everything that isn't a voice, for the current output format.
@@ -1189,6 +1289,8 @@ namespace wb
                     tMs = std::max (0.0, ru) * timeSpread;
                 }
                 tMs += bandT[band] * bs * 260.0;   // dispersed bands answer at different moments
+                // Voice Scatter: each voice its own few ms, so unison voices don't comb
+                tMs += frac (v.rLfo * 7.77 + v.rAm * 3.33 + vi * 0.6180339887) * scatter;
                 v.delayT = std::min ((tMs * 0.001 + depthOff / 343.0) * sr, (double) BUF - 0.12 * sr - 8.0);
 
                 // Distance: level falls off and the top end is absorbed
@@ -1295,6 +1397,14 @@ namespace wb
         double bandJit[MaxBands] = {}, bandDepth[MaxBands] = {}, bandTime[MaxBands] = {}, bandOrder[MaxBands] = {};
 
         Biquad occPkL, occPkR, occShL, occShR, occGrL, occGrR;
+
+        // tone chain
+        sk::Biquad preLo, preMid, preHi, detLo, detHi;
+        std::array<PostCh, sk::MaxOut> post8;
+        std::array<float, 3> preDb {}, postDb {};
+        bool preOn = false, postOn = false, toneDirty = true;
+        double tame = 0.6, allowLow = 1.0, allowHigh = 0.5, scatter = 6.0;
+        double eLo = 0, eMid = 0, eHi = 0, gLo = 1, gHi = 1, tameEnvK = 0.001, tameDown = 0.001, tameUp = 0.0001;
 
         // surround / binaural
         sk::Spatial spatial;

@@ -188,6 +188,11 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     else if (raw[(size_t) wb::pHeadphones]->load() > 0.5f) mode = sk::OutMode::binaural;
     outputMode.store ((int) mode);
     dsp.setOutput (mode, raw[(size_t) wb::pLfe]->load() / 100.0, raw[(size_t) wb::pWrap]->load() / 100.0);
+    {
+        const float pre[3]  = { raw[(size_t) wb::pPreLow]->load(),  raw[(size_t) wb::pPreMid]->load(),  raw[(size_t) wb::pPreHigh]->load() };
+        const float post[3] = { raw[(size_t) wb::pPostLow]->load(), raw[(size_t) wb::pPostMid]->load(), raw[(size_t) wb::pPostHigh]->load() };
+        dsp.setTone (pre, post, raw[(size_t) wb::pTame]->load() / 100.0, raw[(size_t) wb::pScatter]->load());
+    }
 
     float v[wb::kNumParams];
     for (int i = 0; i < wb::kNumParams; ++i)

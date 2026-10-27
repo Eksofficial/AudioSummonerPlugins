@@ -127,8 +127,8 @@ private:
     sk::help::TooltipWindow tooltips { this, 650 };
     int touchTicks = 0;
 
-    std::array<std::unique_ptr<WtTextButton>, 4> tabs;
-    std::array<WtPage, 4> pages;
+    std::array<std::unique_ptr<WtTextButton>, 5> tabs;
+    std::array<WtPage, 5> pages;
     std::vector<std::unique_ptr<WtRow>> rows;
     std::unique_ptr<WtToggleRow> chantToggle;
     std::unique_ptr<WtShapeGrid> shapeGrid;

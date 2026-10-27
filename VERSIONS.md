@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.0.0 | Gauntlet | 1.1.0 |
 | Upmix71 | 1.1.0 | Castbound | 1.1.0 |
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
-| Warband | 1.1.0 | Loot | 1.0.0 |
+| Warband | 1.2.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.0 | Lich | 1.1.0 |
 | Siegecraft | 1.1.0 | Reliquary | 1.1.0 |
 | Haunt | 1.1.0 | Portal | 1.1.0 |
@@ -39,6 +39,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Warband 1.2.0 (2026-10-27, pushed; not built or auditioned yet)
+- **Tame** (new TONE page): when the lows or the highs pile up against the
+  mids they're pulled back dynamically, so the mids always stay in front
+  (a little build-up is still allowed; it never gets muddy or harsh).
+- 3-band **Pre EQ** (into the army) and **Post EQ** (on the army).
+- **Voice Scatter**: every voice starts up to 30 ms apart, so the stacked
+  voices phase much less.
+- About 4-8 dB quieter overall with more headroom and a softer clipper:
+  no preset reaches the ceiling any more (worst peak -1.9 dB, was clipping).
 
 ### It's Coming 1.1.0 (2026-10-27, pushed; not built or auditioned yet)
 - A first-person crawl: a sword, skeletons that get tougher every wave (bone

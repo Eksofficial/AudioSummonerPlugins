@@ -749,8 +749,8 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     bypassButton.setClickingTogglesState (true);
     bypassAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("bypass"), bypassButton, nullptr);
 
-    const char* tabNames[4] = { "ARMY", "VOICES", "SPACE", "OUTPUT" };
-    for (int i = 0; i < 4; ++i)
+    const char* tabNames[5] = { "ARMY", "VOICES", "SPACE", "OUTPUT", "TONE" };
+    for (int i = 0; i < 5; ++i)
     {
         tabs[(size_t) i] = std::make_unique<WtTextButton> (tabNames[i], true);
         tabs[(size_t) i]->onClick = [this, i] { showTab (i); };
@@ -843,6 +843,20 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     lockToggle->setBounds (0, 360, panelRect.getWidth(), 22);
     pages[3].addAndMakeVisible (*lockToggle);
 
+    // TONE: the EQs, Tame and Voice Scatter (not part of the presets)
+    pages[4].addHeading ("KEEP THE MIDS UP FRONT", 0);
+    row (4, wb::pTame, "Tame", 24);
+    pages[4].addHeading ("PRE EQ (WHAT THE ARMY HEARS)", 58);
+    row (4, wb::pPreLow, "Low", 82);
+    row (4, wb::pPreMid, "Mid", 108);
+    row (4, wb::pPreHigh, "High", 134);
+    pages[4].addHeading ("POST EQ (THE ARMY)", 168);
+    row (4, wb::pPostLow, "Low", 192);
+    row (4, wb::pPostMid, "Mid", 218);
+    row (4, wb::pPostHigh, "High", 244);
+    pages[4].addHeading ("PHASING", 278);
+    row (4, wb::pScatter, "Voice Scatter", 302);
+
     presetBar.onSelect = [this] (int i)
     {
         proc.applyPreset (i);
@@ -864,7 +878,7 @@ WarbandAudioProcessorEditor::~WarbandAudioProcessorEditor()
 void WarbandAudioProcessorEditor::showTab (int index)
 {
     currentTab = index;
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
     {
         tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
         pages[(size_t) i].setVisible (i == index);
@@ -908,8 +922,8 @@ void WarbandAudioProcessorEditor::resized()
     undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
     licenseButton.setBounds (20, kH - 33, 200, 22);
 
-    const int tabW = panelRect.getWidth() / 4;
-    for (int i = 0; i < 4; ++i)
+    const int tabW = panelRect.getWidth() / 5;
+    for (int i = 0; i < 5; ++i)
         tabs[(size_t) i]->setBounds (panelRect.getX() + i * tabW, panelRect.getY(), tabW, 26);
 
     for (auto& page : pages)
