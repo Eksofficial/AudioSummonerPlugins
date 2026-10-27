@@ -293,17 +293,51 @@ void LeviMap::paint (juce::Graphics& g)
         drawCreature (g, view.creature, { cx + hx, y }, scale, view.creatureCall, facing);
     }
 
-    // bubbles rising from you
+    // whales singing far off: long dark shapes at the edge of the light
     if (haveView)
-        for (int k = 0; k < Dsp::NVB; ++k)
+        for (int k = 0; k < Dsp::NWH; ++k)
         {
-            const float s = view.bubbles[(size_t) (k * 3 + 2)];
-            if (s < 0.0f) continue;
-            const float x = cx + view.bubbles[(size_t) (k * 3)] * 110.0f;
-            const float y = youY - 14.0f - view.bubbles[(size_t) (k * 3 + 1)] * (youY - sy) * 0.6f;
-            const float r = 2.0f + 6.0f * s;
-            g.setColour (skc::spark.withAlpha (0.55f));
-            g.drawEllipse (x - r, y - r, r * 2.0f, r * 2.0f, 1.0f);
+            const float lv = view.whaleLevel[(size_t) k];
+            if (lv <= 0.01f) continue;
+            const float wx = cx + std::sin (view.whaleAz[(size_t) k]) * (b.getWidth() * 0.5f - 50.0f);
+            const float wy = juce::jmin (floorY() - 40.0f, youY + 50.0f + 18.0f * (float) k) + 6.0f * std::sin ((float) time * 0.3f + (float) k);
+            const float dir = std::sin (view.whaleAz[(size_t) k]) > 0.0f ? -1.0f : 1.0f;
+            juce::Path w;
+            w.addEllipse (wx - 34.0f, wy - 7.0f, 68.0f, 14.0f);
+            w.startNewSubPath (wx - dir * 32.0f, wy);
+            w.lineTo (wx - dir * 48.0f, wy - 9.0f + 3.0f * std::sin ((float) time * 1.3f));
+            w.lineTo (wx - dir * 46.0f, wy + 1.0f);
+            w.lineTo (wx - dir * 48.0f, wy + 9.0f + 3.0f * std::sin ((float) time * 1.3f));
+            w.closeSubPath();
+            g.setColour (skc::spark.withAlpha (0.12f + 0.35f * lv));
+            g.strokePath (w, juce::PathStrokeType (1.2f));
+            for (int r = 1; r <= 2; ++r)   // its song, rippling out
+            {
+                const float rr = 20.0f + std::fmod ((float) time * 24.0f + (float) r * 30.0f, 60.0f);
+                g.setColour (skc::spark.withAlpha (0.25f * lv * (1.0f - rr / 80.0f)));
+                g.drawEllipse (wx - rr, wy - rr * 0.4f, rr * 2.0f, rr * 0.8f, 1.0f);
+            }
+        }
+
+    // the siren: a pale light drifting above you
+    if (haveView && view.sirenLevel > 0.01f)
+    {
+        const juce::Point<float> sp (cx + std::sin (view.sirenAz) * 150.0f, juce::jmax (sy + 24.0f, youY - 70.0f) + 5.0f * std::sin ((float) time * 0.8f));
+        glow (g, sp, 26.0f, juce::Colour (0xffcfe8ff), 0.15f + 0.4f * view.sirenLevel);
+        g.setColour (juce::Colour (0xffeaf6ff).withAlpha (0.4f + 0.5f * view.sirenLevel));
+        g.fillEllipse (sp.x - 2.5f, sp.y - 2.5f, 5.0f, 5.0f);
+    }
+
+    // the undertow: currents swirling around you
+    if (haveView && view.undertow > 0.01f)
+        for (int k = 0; k < 3; ++k)
+        {
+            const float r = 34.0f + 16.0f * (float) k;
+            juce::Path arc;
+            const float a0 = view.swirl + (float) k * 2.1f;
+            arc.addCentredArc (you.x, you.y, r, r * 0.55f, 0.0f, a0, a0 + 1.6f, true);
+            g.setColour (skc::spark.withAlpha (0.35f * view.undertow * (1.0f - 0.25f * (float) k)));
+            g.strokePath (arc, juce::PathStrokeType (1.0f));
         }
 
     drawListener (g, you, 0.0f, sub < 0.5f ? "ABOVE" : "YOU");
@@ -360,13 +394,17 @@ LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
     knob (pSubmerge);
     knob (pDepth);
     knob (pMuffle);
-    knob (pSpaceSounds, "Space");
+    knob (pWhale, "Whales");
     knob (pCreatureLevel, "Creature");
 
-    // (Submerge, Depth, Muffle and Space Sounds live on the big knobs only)
+    // (Submerge, Depth, Muffle and Whale Song live on the big knobs only)
     heading (0, "WATER");
     row (0, pPressure);
     row (0, pWobble);
+    heading (0, "VOICES OF THE DEEP");
+    row (0, pUndertow);
+    row (0, pSiren);
+    button (0, "CALL A WHALE", [this] { typed.sendCommand (cmdWhale); });
 
     heading (1, "CREATURE");
     choices (1, pCreature, 3);
@@ -384,6 +422,7 @@ LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
     heading (2, "SPACE");
     choices (2, pSpace, 3);
     row (2, pTail);
+    row (2, pSpaceSounds);
 
     heading (3, "OUTPUT");
     row (3, pWidth);

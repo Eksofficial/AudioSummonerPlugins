@@ -34,7 +34,8 @@ In the Output tab, under *Listening & rendering*. With it on, the plugin restart
 ## Beastiary — one growl becomes a pack
 Warband's voice engine, with creature controls on top.
 - **Size**: moves pitch and formants together, from rat swarm (+12 st) to behemoth (−24 st). **Throat** changes the chest and throat resonances without changing pitch.
-- **Hunger**: snarl (fast rough flutter), grit and bite. **Breath**: air that follows each creature's loudness. **Wet Mouth**: saliva clicks and smacks. **Wings**: wingbeats for flying broods.
+- **Hunger**: snarl (fast rough flutter), grit and bite. **Breath**: air that follows each creature's loudness. **Wet Mouth**: wet clicks and smacks, more the louder each creature calls.
+- **Gutter**: a growl an octave below each creature, made of its own voice (a false-cord death growl that follows your words). **Howl Back**: when you stop, each creature holds your last note and howls it back after its own reaction time, gliding down at its own pitch. **Harmony**: creature sizes Random, or locked to Octaves, Fifths, a Minor chord or Dissonant intervals, so the pack sings as a choir of beasts.
 - **Formation**: Circle, Stalk, Flank, Behind, Brood (overhead, with an elevation cue) or Scatter. The pack really moves, and distance gives level, air absorption and time of flight, so you hear true doppler.
 - **Follow Input**: when you're loud, the pack closes in and moves faster. The map shows each creature where the engine has it, and its eyes light up as it answers.
 - Map: drag up/down for distance, sideways for prowl.

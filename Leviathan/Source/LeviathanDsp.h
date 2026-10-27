@@ -8,6 +8,13 @@
 //                the level and tone like your ears under pressure, and
 //                Refraction wobbles it through two drifting short delays.
 //                Submerge crossfades from above the water to below.
+//   Whale Song - whales sing your sound back from far away: stretched to a
+//                quarter speed, an octave down, rising and falling in long
+//                arcs, deep in the tail; another answers from the other side.
+//   Undertow   - the current drags the sound under water: its pitch sags as it
+//                pulls, and the whole image swirls slowly around you.
+//   Siren      - a ghostly lure an octave above you (two shimmering voices),
+//                drifting around you, mostly in the tail.
 //   Sonar      - your sound rings a sonar ping, and its echoes come back from
 //                the range you set (sound travels at 1480 m/s in water).
 //   Creatures  - all of them voiced by your sound: the Drowned Choir (it
@@ -31,7 +38,7 @@ namespace lvt
     class Dsp
     {
     public:
-        static constexpr int NBUB = 28, NVB = 16;
+        static constexpr int NWH = 2;
 
         struct View
         {
@@ -39,7 +46,8 @@ namespace lvt
             float creatureAz = 0, creatureDist = 100, creatureEl = 0;
             int creature = 1, space = 0, pings = 0;
             float sincePing = 99, sonarRange = 150;
-            std::array<float, NVB * 3> bubbles {};   // x (-1..1), rise (0..1), size (0..1); size < 0 = none
+            std::array<float, NWH> whaleAz {}, whaleLevel {};
+            float sirenAz = 0, sirenLevel = 0, swirl = 0, undertow = 0;
         };
 
         //======================================================================
@@ -48,7 +56,13 @@ namespace lvt
             sr = sampleRate;
             for (auto& w : wob) w.init ((int) (0.03 * sr) + 8);
             creatureRing.init ((int) (0.5 * sr) + 64);
-            inRing.init ((int) (4.0 * sr));
+            inRing.init ((int) (8.0 * sr));
+            for (auto& w : whales) { w.sh.setWindow (0.14 * sr); w.bp.bandpass (sr, 520.0, 0.7); w.on = false; }
+            for (auto& r : utRing) r.init ((int) (0.2 * sr));
+            for (auto& u : utSh) u.setWindow (0.07 * sr);
+            for (auto& sh : sirenSh) sh.setWindow (0.05 * sr);
+            sirenHp.highpass (sr, 650.0, 0.7);
+            sirenDrift.set (sr, 2.5); utDrift.set (sr, 2.0);
             presEnv.set (sr, 0.05, 2.5);
             sonarRing.init ((int) (1.0 * sr) + 64);
             reverb.prepare (sr, 2.6, 4242u);
@@ -88,7 +102,9 @@ namespace lvt
             for (auto& w : wob) w.clear();
             creatureRing.clear(); inRing.clear(); sonarRing.clear();
             reverb.reset(); limiter.reset(); objCreature.reset();
-            for (auto& b : bub) b.on = false;
+            for (auto& w : whales) w.on = false;
+            for (auto& r : utRing) r.clear();
+            whaleNext = 3.0; swirlPh = 0.0;
             for (auto& f : lpA) f.reset();
             for (auto& f : lpB) f.reset();
             for (auto& f : body) f.reset();
@@ -110,7 +126,7 @@ namespace lvt
 
         void command (int c)
         {
-            if (c == cmdBubbleBurst) burst = 22;
+            if (c == cmdWhale) whaleNow = true;
             else if (c == cmdPing) pingNow = true;
             else if (c == cmdCall) callNow = true;
         }
@@ -131,9 +147,9 @@ namespace lvt
             space      = std::max (0, std::min (4, (int) std::lround (v[pSpace])));
             tailS      = v[pTail];
             spaceAmt   = v[pSpaceSounds] / 100.0;
-            bubbles    = v[pBubbles] / 100.0;
-            bubbleSize = v[pBubbleSize] / 100.0;
-            breath     = v[pBreath] > 0.5f;
+            whaleAmt   = v[pWhale] / 100.0;
+            undertow   = v[pUndertow] / 100.0;
+            siren      = v[pSiren] / 100.0;
             sonar      = v[pSonar] / 100.0;
             sonarEvery = v[pSonarRate];
             sonarRange = v[pSonarRange];
@@ -207,23 +223,53 @@ namespace lvt
                 wet[0] = m + sd; wet[1] = m - sd;
             }
 
+            // ---- undertow: the pitch sags as the current drags, and it swirls ----
+            if (undertow > 0.001)
+            {
+                for (int c = 0; c < 2; ++c)
+                {
+                    utRing[(size_t) c].push (wet[c]);
+                    const double dragged = utSh[(size_t) c].process (utRing[(size_t) c], 0.0);
+                    wet[c] += (dragged - wet[c]) * std::min (1.0, undertow * 1.3);
+                }
+                const double cs = std::cos (swirlAng), sn = std::sin (swirlAng);
+                const double a = wet[0], b = wet[1];
+                const double sw = undertow;   // the swirl turns the stereo picture around you
+                wet[0] = a * (1.0 - sw) + (a * cs - b * sn) * sw;
+                wet[1] = b * (1.0 - sw) + (a * sn + b * cs) * sw;
+            }
+
             double send = 0.5 * (wet[0] + wet[1]) * 0.7;
 
-            // ---- bubbles ----
-            double bubSum = 0.0;
-            for (auto& b : bub)
+            // ---- whales, far away ----
+            for (auto& w : whales)
             {
-                if (! b.on) continue;
-                const double t = (double) b.n / sr;
-                b.ph += b.f0 * (1.0 + b.rise * t) / sr;
-                if (b.ph >= 1.0) b.ph -= 1.0;
-                const double env = std::exp (-t / b.decay) * std::min (1.0, t * 3000.0);
-                const double s = sk::sin01 (b.ph) * env * b.amp;
-                bus.add (s, b.pan);
-                bubSum += s;
-                if (++b.n >= b.len) b.on = false;
+                if (! w.on) continue;
+                if (w.wait > 0) { --w.wait; continue; }
+                const double u = (double) w.n / w.len;
+                const double e = std::pow (std::sin (sk::pi * std::min (1.0, u)), 1.5);
+                w.delay += 1.0 - w.stretch;                       // reads your sound at a quarter speed
+                const double rd = std::min (w.delay, (double) inRing.size - 0.2 * sr);
+                double y = w.bp.process (w.sh.process (inRing, rd));
+                y = w.air.process (y) * e * w.gain;
+                bus.add (y * 0.5, w.pan);
+                send += y * 1.6;
+                w.lvl = std::max (w.lvl * 0.9995, std::abs (y));
+                if (++w.n >= w.len) w.on = false;
             }
-            send += bubSum * 0.4;
+
+            // ---- the siren: an octave above, shimmering, drifting ----
+            if (siren > 0.001)
+            {
+                const double d = 0.12 * sr;
+                double y = sirenSh[0].process (inRing, d) + sirenSh[1].process (inRing, d + 0.013 * sr) * 0.8;
+                y = sirenHp.process (y) * (0.6 + 0.4 * sk::sin01 (sirenShimmer));
+                sirenShimmer += (0.25 + 0.2 * sirenNow) / sr; if (sirenShimmer >= 1.0) sirenShimmer -= 1.0;
+                y *= siren * 0.9;
+                bus.add (y * 0.45, panSiren);
+                send += y * 1.4;
+                sirenLvl = std::max (sirenLvl * 0.9995, std::abs (y));
+            }
 
             // ---- sonar ----
             double ping = 0.0;
@@ -302,45 +348,43 @@ namespace lvt
             vw.creatureAz = (float) cAz; vw.creatureDist = (float) cDist; vw.creatureEl = (float) cEl;
             vw.creature = creature; vw.space = space; vw.pings = pings;
             vw.sincePing = (float) (sincePing / sr); vw.sonarRange = (float) sonarRange;
-            int k = 0;
-            for (const auto& b : bub)
+            for (int i = 0; i < NWH; ++i)
             {
-                if (k >= NVB) break;
-                if (! b.on) continue;
-                vw.bubbles[(size_t) (k * 3)] = (float) b.x;
-                vw.bubbles[(size_t) (k * 3 + 1)] = (float) std::min (1.0, (double) b.n / std::max (1, b.len));
-                vw.bubbles[(size_t) (k * 3 + 2)] = (float) b.size;
-                ++k;
+                vw.whaleAz[(size_t) i] = (float) whales[(size_t) i].az;
+                vw.whaleLevel[(size_t) i] = whales[(size_t) i].on ? (float) std::min (1.0, whales[(size_t) i].lvl * 12.0 + 0.15) : 0.0f;
             }
-            for (; k < NVB; ++k) vw.bubbles[(size_t) (k * 3 + 2)] = -1.0f;
+            vw.sirenAz = (float) sirenAz; vw.sirenLevel = (float) std::min (1.0, sirenLvl * 10.0 + (siren > 0.001 ? 0.1 : 0.0));
+            vw.swirl = (float) swirlAng; vw.undertow = (float) undertow;
         }
 
     private:
         static constexpr int kCtl = 32;
 
-        struct Bubble { bool on = false; double ph = 0, f0 = 600, rise = 0.3, decay = 0.03, amp = 0.1, x = 0, size = 0.5; int n = 0, len = 1; sk::Pan pan; };
-
-        void spawnBubble (double sizeBias, double ampK, double x, double el)
+        struct Whale
         {
-            for (auto& b : bub)
-            {
-                if (b.on) continue;
-                // radius 0.5 .. 8 mm; Minnaert: f = 3.26 / r (Hz, r in metres)
-                const double u = sk::clampd (sizeBias + rng.bip() * 0.25, 0.0, 1.0);
-                const double r = 0.0005 * std::pow (16.0, u);
-                b.f0 = sk::clampd (3.26 / r, 300.0, 7000.0);
-                b.rise = rng.range (0.6, 2.4);
-                b.decay = 0.012 + 0.06 * u;
-                b.len = (int) (b.decay * 6.0 * sr) + 32;
-                b.amp = ampK * (0.4 + 0.6 * rng.uni()) * (0.6 + 0.6 * u) * 2.5;
-                b.ph = 0.0; b.n = 0; b.x = x; b.size = u;
-                const double az = x * 1.3;
-                double gl, gr;
-                sk::panGains (x * 0.9, gl, gr);
-                spatial.place (b.pan, az, el, gl, gr);
-                b.on = true;
-                return;
-            }
+            bool on = false;
+            int wait = 0, n = 0, len = 1;
+            double delay = 0, stretch = 0.25, gain = 1, az = 0, lvl = 0, c0 = -1200, arc = 300, fall = 200;
+            sk::Shifter sh; sk::Biquad bp; sk::Lp1 air; sk::Pan pan;
+        };
+
+        void startWhale (Whale& w, double waitS, double az)
+        {
+            w.on = true; w.n = 0; w.wait = (int) (waitS * sr);
+            w.len = (int) (rng.range (2.5, 5.0) * sr);
+            w.stretch = rng.range (0.2, 0.32);
+            w.delay = rng.range (0.15, 0.6) * sr + w.wait;   // what you just played
+            w.c0 = rng.chance (0.5) ? -1200.0 : -700.0;
+            w.arc = rng.range (200.0, 600.0); w.fall = rng.range (100.0, 500.0);
+            w.az = az;
+            const double dist = rng.range (150.0, 450.0);
+            w.gain = whaleAmt * 3.0 * std::pow (1.0 + dist / 60.0, -0.5);
+            w.air.c = sk::lpCoef (sk::clampd (6000.0 * std::exp (-dist / 300.0), 700.0, 6000.0), sr);
+            w.bp.bandpass (sr, rng.range (380.0, 800.0), 0.7);
+            double gl, gr;
+            sk::panGains (std::sin (az) * 0.9, gl, gr);
+            spatial.place (w.pan, az, -0.1, gl, gr);
+            w.lvl = 0.0;
         }
 
         // Control rate: drifts, events, the creature's path.
@@ -355,10 +399,45 @@ namespace lvt
             const double cut = baseCut * (1.0 - pressure * 0.35 * pumpNow) * (1.0 + 0.2 * wobble * (wobNow[0] - 0.5));
             for (int c = 0; c < 2; ++c) { lpA[(size_t) c].lowpass (sr, cut, 0.6); lpB[(size_t) c].lowpass (sr, cut * 1.4, 0.7); }
 
-            // Bubbles are switched off (their parameters stay so old sessions
-            // still load); the slot is kept for what replaces them.
-            burst = 0;
             lastSub = submerge;
+
+            // whales: when you've made a sound, now and then one sings it back; another answers
+            whaleNext -= dt;
+            if ((whaleNow || (whaleAmt > 0.001 && whaleNext <= 0.0 && presence > 0.08)) && ! whales[0].on && presence > 0.01)
+            {
+                const double az = rng.range (-2.6, 2.6);
+                startWhale (whales[0], 0.0, az);
+                if (rng.chance (0.7)) startWhale (whales[1], rng.range (1.2, 3.0), sk::wrapPi (az + sk::pi * rng.range (0.6, 1.0)));
+                whaleNext = rng.range (6.0, 14.0) / (0.4 + whaleAmt);
+                whaleNow = false;
+            }
+            for (auto& w : whales)
+                if (w.on && w.wait <= 0)
+                {
+                    const double u = (double) w.n / w.len;
+                    w.sh.setCents (w.c0 + w.arc * std::sin (sk::pi * u) - w.fall * u + 40.0 * (whaleDrift.process (rng, kCtl) - 0.5));
+                }
+
+            // the undertow: how hard the current drags, and the swirl
+            if (undertow > 0.001)
+            {
+                const double drag = utDrift.process (rng, kCtl);
+                const double cents = -undertow * (40.0 + 220.0 * drag * drag);
+                utSh[0].setCents (cents); utSh[1].setCents (cents * 1.04 - 6.0);
+                swirlAng = sk::wrapPi (swirlAng + dt * (0.15 + 0.6 * drag) * undertow * (0.5 + currentAmt));
+            }
+
+            // the siren drifts round you
+            if (siren > 0.001)
+            {
+                sirenNow = sirenDrift.process (rng, kCtl);
+                sirenSh[0].setCents (1200.0 + 14.0 * (sirenNow - 0.5));
+                sirenSh[1].setCents (1200.0 - 9.0 + 10.0 * (0.5 - sirenNow));
+                sirenAz = sk::wrapPi (sirenAz + dt * 0.12 * (sirenNow - 0.35));
+                double gl, gr;
+                sk::panGains (std::sin (sirenAz) * 0.8, gl, gr);
+                spatial.place (panSiren, sirenAz, 0.35, gl, gr);
+            }
 
             // sonar
             sincePing += kCtl;
@@ -534,11 +613,11 @@ namespace lvt
         sk::Rng rng;
         int ctl = 0, holdoff = 0;
         std::array<float, kNumParams> last {};
-        bool dirty = true, breath = true, feed = false, onsetFlag = false, pingNow = false, callNow = false;
+        bool dirty = true, feed = false, onsetFlag = false, pingNow = false, callNow = false, whaleNow = false;
         double submerge = 1, submergeNow = -1, lastSub = -1, depthM = 20, muffle = 0.6, pressure = 0.3, wobble = 0.35, tailS = 3, spaceAmt = 0.4;
-        double bubbles = 0.35, bubbleSize = 0.45, sonar = 0, sonarEvery = 4, sonarRange = 150, creatureLv = 0.4, creatureD = 120;
+        double whaleAmt = 0.3, undertow = 0, siren = 0, whaleNext = 3, swirlAng = 0, swirlPh = 0, sirenAz = 0.6, sirenNow = 0.5, sirenShimmer = 0, sirenLvl = 0, sonar = 0, sonarEvery = 4, sonarRange = 150, creatureLv = 0.4, creatureD = 120;
         double currentAmt = 0.3, width = 0.8, dryAmt = 0, baseCut = 1000;
-        int space = 0, creature = 1, burst = 0, pings = 0;
+        int space = 0, creature = 1, pings = 0;
 
         sk::Env fastEnv, slowEnv, breathEnv;
         double breathLevel = 0.0;
@@ -549,7 +628,12 @@ namespace lvt
         sk::Drift current, pumpDrift, whaleDrift, groanDrift;
         double pumpPh = 0, pumpNow = 0;
 
-        std::array<Bubble, NBUB> bub {};
+        std::array<Whale, NWH> whales {};
+        std::array<sk::Ring, 2> utRing;
+        std::array<sk::Shifter, 2> utSh, sirenSh;
+        sk::Biquad sirenHp;
+        sk::Drift sirenDrift, utDrift;
+        sk::Pan panSiren;
 
         long long pingT = -1, sincePing = 0;
         double pingPh = 0;

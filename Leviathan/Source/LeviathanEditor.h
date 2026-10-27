@@ -5,7 +5,7 @@
 
 //==============================================================================
 // The sea in cross-section: the surface (or the ice), you at your depth,
-// bubbles rising from you, sonar rings, the creature where it swims, and the
+// whales far off, the siren, the undertow swirling round you, sonar rings, the creature where it swims, and the
 // place's own floor. Drag up and down to dive, sideways to bring the creature
 // nearer or send it away.
 class LeviMap : public sk::ui::MapBase

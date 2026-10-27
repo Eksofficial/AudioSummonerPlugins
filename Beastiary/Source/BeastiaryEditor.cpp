@@ -272,11 +272,12 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     heading (1, "VOICE");
     row (1, pThroat);
     row (1, pVariety);
+    choices (1, pHarmony, 3);
     row (1, pWobble);
     heading (1, "SAVAGERY");
     row (1, pWet);
-    wingsRow = row (1, pWings);
-    feetRow = row (1, pFeet);
+    row (1, pGutter);
+    row (1, pHowl);
 
     heading (2, "LAIR");
     row (2, pReverb);
@@ -297,10 +298,7 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
 
 void BeastiaryEditor::tick()
 {
-    if (wingsRow != nullptr)
-        wingsRow->setLabel ((int) std::round (proc.getParam (pFormation)) == 4 ? "Wings (brood)" : "Wings");
-    if (feetRow != nullptr)
-        feetRow->setDimmed ((int) std::round (proc.getParam (pFormation)) == 4, "brood flies");
+
 }
 
 void BeastiaryEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

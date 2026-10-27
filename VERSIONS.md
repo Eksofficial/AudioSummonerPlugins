@@ -25,11 +25,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.0.0 | Gauntlet | 1.0.0 |
+| QuickSolo71 | 1.0.0 | Gauntlet | 1.1.0 |
 | Upmix71 | 1.1.0 | Castbound | 1.1.0 |
-| Matterize | 1.0.0 | Leviathan | 1.1.0 |
+| Matterize | 1.0.0 | Leviathan | 1.2.0 |
 | Warband | 1.1.0 | Loot | 1.0.0 |
-| Beastiary | 1.1.0 | Lich | 1.1.0 |
+| Beastiary | 1.2.0 | Lich | 1.1.0 |
 | Siegecraft | 1.1.0 | Reliquary | 1.1.0 |
 | Haunt | 1.1.0 | Portal | 1.1.0 |
 | Incant | 1.1.0 | Gnomicide | 1.1.0 |
@@ -39,6 +39,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Beastiary 1.2.0, Leviathan 1.2.0, Gauntlet 1.1.0 (2026-10-27, pushed; not built or auditioned yet)
+- **Beastiary**: Wings and Footsteps are gone. Wet Mouth is back to the earlier
+  clicks and smacks (triggered by each creature's loudness). New **Gutter**
+  (octave-down false-cord growl from each voice), **Howl Back** (when you stop,
+  they howl your last note back, gliding down) and **Harmony** (Random,
+  Octaves, Fifths, Minor, Dissonant). Every preset updated; two new ones
+  (Choir of Wolves, Death Growl Legion).
+- **Leviathan**: in the bubbles' place, **Whale Song** (big knob, CALL A WHALE),
+  **Undertow** and **Siren**, drawn on the map; presets updated, three new ones.
+- **Gauntlet**: Wisp Circle up to 12 wisps, 64 echo grains, grains up to 2 s.
+  Bone Casting **Keep Playing** (right-click the altar stops it). The Drowned
+  Well is a Stardew-style fishing game, and the creature now drives the filter.
+  Three new presets.
 
 ### 1.1.0 (2026-10-27, pushed; not built or auditioned yet)
 - **Lich**: Whisper (the BREATH page) removed. New VOICES page: Sub (-1 or -2

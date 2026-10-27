@@ -421,8 +421,8 @@ GauntletEditor::GauntletEditor (GauntletProcessor& p)
     choices (0, pFsGroove, 4);
     row (0, pFsMix, "Mix");
     heading (0, "THE RITE");
-    note (0, "Hold and drag down to lower the lantern: the deeper, the darker. When something bites, click. "
-             "Hold to haul it up and let go when it pulls (it pulls on the beat). The line's tension is the resonance.", 5);
+    note (0, "Hold to charge the cast, let go: the deeper, the darker. At the \"!\", click. Then keep the creature in your "
+             "light (hold to lift, let go to sink): its height is the cutoff, and it darts on the beat.", 5);
 
     heading (1, "THE BRAZIER");
     row (1, pCdHeat);
@@ -436,6 +436,7 @@ GauntletEditor::GauntletEditor (GauntletProcessor& p)
 
     heading (2, "BONE CASTING");
     choices (2, pDcLands, 4);
+    toggle (2, pDcLoop, "Keep Playing (right-click stops)");
     row (2, pDcSmooth);
     row (2, pDcMix, "Mix");
     heading (2, "THE RITE");

@@ -48,6 +48,4 @@ private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
 
     BeastMap map;
-    sk::ui::Row* wingsRow = nullptr;
-    sk::ui::Row* feetRow = nullptr;
 };

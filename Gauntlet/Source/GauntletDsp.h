@@ -9,10 +9,11 @@
 //                 bounce fires a grain of delayed audio from where it hit, on
 //                 the tempo grid (top brighter, paddle warmer, a rune an octave
 //                 up). Miss the wisp and the echoes stop until you serve again.
-//   Fishing     - a resonant filter. The hook's depth is the cutoff. Cast, wait
-//                 for a bite, strike, then reel against the fish: line tension
-//                 adds resonance and the fish tugs on the tempo grid until you
-//                 land it (the filter rings open) or the line snaps.
+//   Fishing     - a resonant filter. The cast's depth is the cutoff; in the
+//                 fight the creature's height is (it darts on the tempo grid,
+//                 the tugs here). Tension (how close it is to bound, or a
+//                 squeal when it escapes the light) adds resonance; binding it
+//                 rings the filter open.
 //   Cauldron    - saturation brewed from what you drop in the pot (Ember tube,
 //                 Bone fuzz, Frost fold, Venom octave, Moss tape). Stirring
 //                 heats it; run it hot and it boils over. It all cools off.
@@ -90,7 +91,7 @@ namespace gnt
     class Dsp
     {
     public:
-        static constexpr int NV = 24, NPEND = 32;
+        static constexpr int NV = 64, NPEND = 96;
 
         struct View
         {
@@ -318,6 +319,7 @@ namespace gnt
                 lands = ev[std::max (0, std::min (3, (int) std::lround (v[pDcLands])))];
             }
             dcSmooth = std::max (8.0, v[pDcSmooth] * 0.001 * sr);
+            dcLoop = v[pDcLoop] > 0.5f;
             crossfade (v[pDcMix] / 100.0, dcDry, dcWet);
             rnBiteIdx = (int) std::lround (v[pRnBite]);
             rnEat = v[pRnEat] / 100.0;
@@ -781,7 +783,11 @@ namespace gnt
                 if (ago < 1.0 && ago != std::floor (ago)) ago = 1.0;   // never interpolate into the sample not yet written
                 wl = dcRingL.read (ago) * g; wr = dcRingR.read (ago) * g;
                 target = 1.0;
-                if (++dcPos >= (long long) holdLen) dcActive = false;
+                if (++dcPos >= (long long) holdLen)
+                {
+                    if (dcLoop) dcPos = 0;   // Keep Playing: again, with a fresh slice
+                    else dcActive = false;
+                }
             }
             dcXf += (target - dcXf) * (1.0 / dcSmooth);
             const double ol = l + (wl - l) * dcXf, orr = r + (wr - r) * dcXf;
@@ -922,6 +928,7 @@ namespace gnt
         bool dcActive = false, dcArmed = false;
         long long dcPos = 0, dcStartAt = 0;
         double lands = 1.0, dcSmooth = 144, dcDry = 0, dcWet = 1, dcXf = 0;
+        bool dcLoop = false;
         double sliceLen = 12000, holdLen = 48000, readHead = 0;
 
         // ??? (the Hungering Rune)

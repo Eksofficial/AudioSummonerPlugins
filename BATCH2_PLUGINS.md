@@ -14,21 +14,29 @@ A chain of four slots, each holding a small ritual you play with the mouse.
 Nothing plays by itself: a rite nobody is playing rests and lets the sound
 through. Click a slot in the chain to play it (its settings open on the left);
 click its arrow to change it. Drawn in thin lines like Warband's map.
-- **The Wisp Circle (delay)**: click inside the circle to cast a wisp. Every
-  strike on the ring is an echo, on the beat grid: the top brighter, the
-  bottom warmer, a rune an octave up. The mark where it struck pulses when
-  its echo plays.
-- **The Drowned Well (filter)**: hold and drag down to lower the lantern; the
-  depth is the cutoff (each depth is labelled in Hz). When something bites,
-  click, then hold to haul it up and let go when it pulls (it pulls on the
-  beat; letting it pull tires it). Line tension is the resonance.
+- **The Wisp Circle (delay)**: click inside the circle to cast a wisp (up to
+  12 at once). Every strike on the ring is an echo, on the beat grid: the top
+  brighter, the bottom warmer, a rune an octave up. The mark where it struck
+  pulses when its echo plays. Grains last up to 2 s, and up to 64 play at once.
+- **The Drowned Well (filter)**, fishing like Stardew Valley: hold to charge
+  the cast and let go (power is depth, and depth is the cutoff). When the "!"
+  shows, click. Then the creature fights in a column beside the well: hold to
+  lift your light, let go to let it sink, and keep the creature inside it to
+  fill the binding meter (losing it drains the meter). In the fight the
+  creature IS the filter: its height is the cutoff, and it darts on the beat
+  (Tug Groove), so the sound jumps with it. The line's resonance builds as you
+  bind it and squeals when it escapes your light; binding it rings the filter
+  open. Deeper casts and Fish Strength hook wilder things (from a pale eel to
+  the well's own heart) with a smaller light. Space casts quickly.
 - **The Brazier (saturation)**: click a sigil to offer it to the fire (Ember
   tube, Bone fuzz, Frost fold, Venom octave, Moss tape); hold and circle the
   bowl to stoke it (heat is drive). Too hot and it hungers: feedback and
   crackle. Right-click the bowl to smother it. It all cools off.
 - **Bone Casting (stutter)**: click the altar to cast three bones; on the next
   beat they become a stutter (slice, effect, hold). Pairs reverse, runs
-  ratchet, three alike stop the tape. Click a bone to keep it and cast the rest.
+  ratchet, three alike stop the tape. Click a bone to keep it and cast the
+  rest. **Keep Playing** (its settings) keeps the stutter going, a fresh slice
+  every hold, until you cast again or right-click the altar.
 - **???** There is a fifth rite. It is not listed anywhere until it wakes.
 
 ## Castbound - one sound becomes a whole spell
@@ -62,8 +70,13 @@ the **Leviathan** (two and three octaves down, growling), **Whispers** (your
 sound backwards, circling you) or the **Deep One** (a vast groan far below).
 **Creature Answers** makes it repeat you a moment later. Creatures arrive after
 their time of flight through water. **Submerge** is automatable for dives. Drag
-the map up/down to dive, sideways to move the creature. (The bubbles are off
-since 1.1.0; their parameters remain so old sessions load.)
+the map up/down to dive, sideways to move the creature.
+The voices of the deep (1.2.0, in place of the bubbles): **Whale Song** (whales
+sing your sound back from far away, stretched slow, an octave down, rising and
+falling, and another answers from the other side; CALL A WHALE), **Undertow**
+(the current drags your sound: its pitch sags as it pulls and the whole sound
+swirls around you) and **Siren** (a ghostly lure an octave above you,
+shimmering and drifting around you).
 
 ## Loot - any short sound becomes loot
 Coin, Gem, Level Up, Menu, Power-Up, Heal, Unlock or Error, at a **Rarity** from

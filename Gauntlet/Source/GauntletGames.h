@@ -5,9 +5,11 @@
 //
 //   Wisp Circle   (delay)       click inside the circle to cast a wisp; every
 //                               time it strikes the ring it echoes
-//   Drowned Well  (filter)      lower the lantern into the dark (depth is the
-//                               cutoff); when something bites, bind it and haul
-//                               it up, letting go when it pulls
+//   Drowned Well  (filter)      cast the lantern into the dark (depth is the
+//                               cutoff); when something bites, keep it in your
+//                               light (hold to lift, let go to sink) until it
+//                               is bound. In the fight the creature IS the
+//                               filter: its height is the cutoff
 //   Brazier       (saturation)  offer sigils to the fire (each is a flavour of
 //                               drive) and stoke it by circling the bowl
 //   Bone Casting  (stutter)     cast three bones on the altar; on the next beat
@@ -146,7 +148,7 @@ namespace gk
             if (rune && rnd.nextFloat() < 0.3f) { static const char* words[] = { "It answers.", "Again.", "Louder.", "It hears you." }; whisper (words[rnd.nextInt (4)]); }
         }
 
-        std::array<Wisp, 5> wisps {};
+        std::array<Wisp, 12> wisps {};
         std::array<float, 4> runeGlow {};
         std::vector<Mark> marks;
         int echoes = 0, casts = 0;
@@ -164,10 +166,11 @@ namespace gk
         {
             switch (state)
             {
-                case idle:    return "Hold and drag down to lower the lantern into the dark";
-                case waiting: return mouseIsDown ? juce::String() : "Deeper is darker. Wait for it, or drag to move the lantern";
-                case bite:    return "It bites. Click!";
-                case fight:   return "Hold to haul it up. Let go when it pulls";
+                case idle:    return "Hold to charge the cast, let go to drop the lantern (deeper is darker)";
+                case casting: return "Let go!";
+                case waiting: return "Wait for it... (right-click reels in)";
+                case bite:    return "!  Click!";
+                case fight:   return "Hold to lift the light, let go to let it sink. Keep the creature in the light";
                 default:      return {};
             }
         }
@@ -178,29 +181,32 @@ namespace gk
             stateT += dt;
             const float strength = host.param (gnt::pFsFight) / 100.0f;
             eyesA = approach (eyesA, (state == bite || state == fight) ? 1.0f : 0.0f, 8.0f, dt);
+            float sendDepth = depth, tension = 0.0f;
 
             switch (state)
             {
                 case idle:
                     depth = approach (depth, 0.0f, 5.0f, dt);
                     break;
+                case casting:
+                    power = 0.5f - 0.5f * std::cos (stateT * 2.6f);   // swings up and down while you hold
+                    depth = approach (depth, 0.0f, 5.0f, dt);
+                    if (! mouseIsDown) release();
+                    break;
                 case waiting:
-                    if (mouseIsDown) depth = approach (depth, target, 10.0f, dt);
-                    biteIn -= dt * (0.4f + 1.2f * depth);
-                    if (biteIn <= 0.0f && depth > 0.08f)
-                    {
-                        state = bite; stateT = 0.0f;
-                        eyeX = 260.0f + (rnd.nextBool() ? -1.0f : 1.0f) * rnd.nextFloat() * 30.0f;
-                        fx.ripple (lantern(), skc::rust, 30.0f);
-                    }
-                    // shapes in the dark: eyes that open and close far down
+                    depth = approach (depth, castDepth, 4.0f, dt);
+                    biteIn -= dt * (0.5f + 1.0f * depth);
+                    if (biteIn <= 0.0f) { state = bite; stateT = 0.0f; eyeX = 260.0f + (rnd.nextBool() ? -1.0f : 1.0f) * rnd.nextFloat() * 30.0f; fx.ripple (lantern(), skc::rust, 30.0f); }
                     if (depth > 0.45f && rnd.nextFloat() < dt * 0.15f) { ghostEyes = 1.0f; ghostX = rnd.nextBool() ? 214.0f : 306.0f; ghostY = yFor (depth + 0.1f + rnd.nextFloat() * 0.2f); }
                     break;
                 case bite:
-                    if (stateT > 0.95f - 0.45f * strength) { whisper ("It slipped away."); toWaiting(); }
+                    depth += std::sin (stateT * 40.0f) * 0.002f;   // the line twitches
+                    if (stateT > 1.0f - 0.4f * strength) { whisper ("It slipped away."); toWaiting(); }
                     break;
                 case fight:
                     updateFight (dt, strength);
+                    sendDepth = fishDepth();                         // the creature is the filter now
+                    tension = inZone ? 0.25f + 0.55f * catchMeter : 0.95f;   // closer to binding it, the more the line sings; lost, it squeals
                     break;
                 case won:
                 case broke:
@@ -210,8 +216,8 @@ namespace gk
                 default: break;
             }
             ghostEyes = approach (ghostEyes, 0.0f, 0.8f, dt);
-            const float d = state == idle || state == won || state == broke ? 0.0f : depth;
-            host.send (gnt::evFsLine, d, state == fight ? clamp01 (tension) : 0.0f, (float) engineState());
+            const bool still = state == idle || state == won || state == broke || state == casting;
+            host.send (gnt::evFsLine, still ? 0.0f : clamp01 (sendDepth), tension, (float) engineState());
         }
 
         void paint (juce::Graphics& g) override
@@ -231,7 +237,7 @@ namespace gk
                 g.drawLine (x0, y, x0 + 8.0f, y + 6.0f, 1.0f);
                 g.drawLine (x1, y + 9.0f, x1 - 8.0f, y + 15.0f, 1.0f);
             }
-            // the depth is the cutoff: what each depth sounds like
+            // what each depth sounds like (on the left, so the fight has room on the right)
             const int type = (int) std::lround (host.param (gnt::pFsType));
             const double range = host.param (gnt::pFsDepth) / 100.0;
             g.setFont (bodyFont (11.0f));
@@ -240,55 +246,101 @@ namespace gk
                 const float dd = (float) k / 4.0f, y = yFor (dd);
                 const double hz = gnt::fishCutoff (type, range, dd);
                 g.setColour (skc::dim.withAlpha (0.6f));
-                g.drawLine (x1 + 6.0f, y, x1 + 14.0f, y, 1.0f);
+                g.drawLine (x0 - 14.0f, y, x0 - 6.0f, y, 1.0f);
                 g.drawText (hz >= 1000.0 ? juce::String (hz / 1000.0, hz >= 10000.0 ? 0 : 1) + " kHz" : juce::String (juce::roundToInt (hz)) + " Hz",
-                            R (x1 + 18.0f, y - 7.0f, 70.0f, 14.0f), juce::Justification::centredLeft, false);
+                            R (x0 - 90.0f, y - 7.0f, 72.0f, 14.0f), juce::Justification::centredRight, false);
             }
-            // ghost eyes far down
             if (ghostEyes > 0.02f) eyes (g, { ghostX, ghostY }, 0.5f * ghostEyes);
-            // the line and the lantern
+
+            // the line and the lantern (in the fight it follows the creature)
             const P l = lantern();
-            g.setColour (skc::text.withAlpha (0.5f).interpolatedWith (skc::rust, state == fight ? clamp01 ((tension - 0.6f) / 0.4f) : 0.0f));
-            g.drawLine (260.0f, 24.0f, l.x, l.y - 6.0f, state == fight ? 1.0f + tension : 1.0f);
+            g.setColour (skc::text.withAlpha (0.5f).interpolatedWith (skc::rust, state == fight && ! inZone ? 0.8f : 0.0f));
+            g.drawLine (260.0f, 24.0f, l.x, l.y - 6.0f, state == fight ? 1.5f : 1.0f);
             softGlow (g, l, 40.0f, juce::Colour (0xffffc46b), 0.25f);
             g.setColour (skc::brass);
             g.drawRect (R (l.x - 4.0f, l.y - 6.0f, 8.0f, 11.0f), 1.2f);
             g.setColour (juce::Colour (0xffffd08a));
             g.fillRect (R (l.x - 2.0f, l.y - 4.0f, 4.0f, 7.0f));
-            // what took the bait
-            if (eyesA > 0.02f) eyes (g, { eyeX + (state == fight ? 10.0f * std::sin (t * 7.0f) : 0.0f), l.y + 22.0f }, eyesA);
-            // the HUD
+            if (eyesA > 0.02f && state != fight) eyes (g, { eyeX, l.y + 22.0f }, eyesA);
+            if (state == bite)
+            {
+                g.setColour (skc::rust.brighter (0.4f));
+                g.setFont (titleFont (30.0f));
+                g.drawText ("!", R (l.x - 20.0f, l.y - 60.0f, 40.0f, 40.0f), juce::Justification::centred, false);
+            }
+
+            // casting: the power bar
+            if (state == casting)
+            {
+                const R bar (330.0f, 70.0f, 14.0f, 200.0f);
+                g.setColour (skc::panel); g.fillRect (bar);
+                g.setColour (skc::brass.withAlpha (0.7f)); g.drawRect (bar, 1.0f);
+                const float h = bar.getHeight() * power;
+                g.setColour (skc::rust.interpolatedWith (skc::spark, power));
+                g.fillRect (R (bar.getX() + 2.0f, bar.getBottom() - h, bar.getWidth() - 4.0f, h));
+                g.setColour (skc::dim); g.setFont (bodyFont (11.0f));
+                g.drawText ("deeper", R (bar.getRight() + 6.0f, bar.getY(), 60.0f, 14.0f), juce::Justification::centredLeft, false);
+            }
+
+            // the fight: the creature in its column, your light, the binding
             if (state == fight)
             {
-                meter (g, R (20.0f, 14.0f, 150.0f, 22.0f), "The line", tension, tension > 0.9f ? skc::rust : skc::brass);
-                meter (g, R (W - 170.0f, 14.0f, 150.0f, 22.0f), "Its strength", stamina, skc::rust.withAlpha (0.8f));
+                const R col = column();
+                g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRect (col);
+                g.setColour (skc::brass.withAlpha (0.8f)); g.drawRect (col, 1.5f);
+                const float zy = col.getY() + zoneTop * col.getHeight(), zh = zoneSize * col.getHeight();
+                g.setColour ((inZone ? juce::Colour (0xffffd08a) : skc::brass).withAlpha (inZone ? 0.35f : 0.18f));
+                g.fillRect (R (col.getX() + 2.0f, zy, col.getWidth() - 4.0f, zh));
+                g.setColour (juce::Colour (0xffffd08a).withAlpha (0.8f));
+                g.drawRect (R (col.getX() + 2.0f, zy, col.getWidth() - 4.0f, zh), 1.0f);
+                const P fp (col.getCentreX() + 2.0f * std::sin (t * 9.0f), col.getY() + fishY * col.getHeight());
+                softGlow (g, fp, 16.0f, skc::rust, 0.5f);
+                eyes (g, fp, 1.0f);
+                // the binding meter
+                const R m (col.getRight() + 8.0f, col.getY(), 8.0f, col.getHeight());
+                g.setColour (skc::panel); g.fillRect (m);
+                g.setColour (skc::brass.withAlpha (0.6f)); g.drawRect (m, 1.0f);
+                const float mh = m.getHeight() * catchMeter;
+                g.setColour (catchMeter > 0.66f ? juce::Colour (0xff8fd06a) : (catchMeter > 0.33f ? skc::brass : skc::rust));
+                g.fillRect (R (m.getX() + 1.5f, m.getBottom() - mh, m.getWidth() - 3.0f, mh));
+                g.setColour (skc::dim); g.setFont (bodyFont (11.0f));
+                g.drawText (fishName, R (col.getX() - 20.0f, col.getBottom() + 4.0f, 120.0f, 14.0f), juce::Justification::centredLeft, false);
             }
             fx.paint (g);
             paintWhisper (g);
         }
 
-        void down (P p, const juce::ModifierKeys& m) override
+        void down (P, const juce::ModifierKeys& m) override
         {
-            if (m.isPopupMenu()) { if (state == waiting || state == bite) { state = idle; stateT = 0.0f; } return; }
+            if (m.isPopupMenu()) { if (state == waiting || state == bite || state == casting) { state = idle; stateT = 0.0f; } return; }
             if (state == bite) { hook(); return; }
-            if (state == idle) { state = waiting; stateT = 0.0f; biteIn = 2.0f + rnd.nextFloat() * 3.0f; }
-            if (state == waiting) target = juce::jlimit (0.04f, 1.0f, (p.y - 60.0f) / 230.0f);
+            if (state == idle) { state = casting; stateT = 0.0f; power = 0.0f; }
         }
-        void drag (P p) override { if (state == waiting) target = juce::jlimit (0.04f, 1.0f, (p.y - 60.0f) / 230.0f); }
-        void action() override { if (state == bite) hook(); }
+        void action() override { if (state == bite) hook(); else if (state == idle) { power = 0.25f + 0.6f * rnd.nextFloat(); release(); } }   // space: a quick cast
         void rest() override { state = idle; stateT = 0.0f; host.send (gnt::evFsLine, 0.0f, 0.0f, 0.0f); }
-        juce::MouseCursor cursorAt (P) const override { return juce::MouseCursor::UpDownResizeCursor; }
+        juce::MouseCursor cursorAt (P) const override { return juce::MouseCursor::PointingHandCursor; }
 
     private:
-        enum State { idle = 0, waiting, bite, fight, won, broke };
+        enum State { idle = 0, casting, waiting, bite, fight, won, broke };
 
         float yFor (float d) const { return 60.0f + juce::jlimit (0.0f, 1.2f, d) * 230.0f; }
-        P lantern() const { return { 260.0f + 2.0f * std::sin (t * 0.9f), yFor (depth) }; }
+        R column() const { return { 350.0f, 50.0f, 34.0f, 240.0f }; }
+        // in the fight the creature's height in its column is the depth (top = surface = open)
+        float fishDepth() const { return juce::jlimit (0.0f, 1.0f, fishY); }
+        P lantern() const { return { 260.0f + 2.0f * std::sin (t * 0.9f), yFor (state == fight ? fishDepth() : depth) }; }
 
         int engineState() const
         {
             switch (state) { case waiting: return gnt::fsWaiting; case bite: return gnt::fsBite; case fight: return gnt::fsFight;
                              case won: return gnt::fsLanded; case broke: return gnt::fsSnapped; default: return gnt::fsIdle; }
+        }
+
+        void release()
+        {
+            castDepth = 0.06f + 0.94f * power;
+            state = waiting; stateT = 0.0f;
+            biteIn = 1.5f + rnd.nextFloat() * 3.5f;
+            fx.ripple ({ 260.0f, yFor (castDepth) }, skc::spark, 26.0f);
         }
 
         void toWaiting() { state = waiting; stateT = 0.0f; biteIn = 2.0f + rnd.nextFloat() * 4.0f; }
@@ -307,56 +359,67 @@ namespace gk
         void hook()
         {
             state = fight; stateT = 0.0f;
-            depth = std::min (1.0f, std::max (depth, 0.55f));
-            tension = 0.45f; overT = slackT = 0.0f; stamina = 1.0f;
-            lastTug = host.view.tugCount;
-            whisper ("It is hooked.");
+            const float strength = host.param (gnt::pFsFight) / 100.0f;
+            // deeper waters hold bigger, wilder things
+            difficulty = juce::jlimit (0.05f, 1.0f, 0.25f * strength + 0.55f * strength * depth + 0.35f * depth);
+            static const char* names[] = { "a pale eel", "a lantern carp", "a bone pike", "a drowned maw", "the well's own heart" };
+            fishName = names[juce::jlimit (0, 4, (int) (difficulty * 4.99f))];
+            fishY = juce::jlimit (0.1f, 0.9f, depth); fishTarget = fishY; fishV = 0.0f;
+            zoneSize = 0.36f - 0.16f * difficulty;
+            zoneTop = juce::jlimit (0.0f, 1.0f - zoneSize, fishY - zoneSize * 0.5f); zoneV = 0.0f;
+            catchMeter = 0.3f;
+            lastTug = host.haveView ? host.view.tugCount : 0;
+            whisper ("Something heavy: " + fishName + ".");
         }
 
-        void updateFight (float dt, float strength)
+        void updateFight (float dt, float)
         {
-            const bool holding = mouseIsDown;
-            const float tugEnv = host.haveView ? host.view.tug : 0.0f;
-            if (host.haveView && host.view.tugCount != lastTug)
+            // the creature: it picks somewhere to go, and darts on the beat (the engine's tugs)
+            const bool tugged = host.haveView && host.view.tugCount != lastTug;
+            if (host.haveView) lastTug = host.view.tugCount;
+            nextMove -= dt;
+            if (tugged || nextMove <= 0.0f)
             {
-                lastTug = host.view.tugCount;
-                if (holding) { tension += 0.32f * (0.6f + strength) * (0.5f + 0.5f * stamina); stamina = std::max (0.0f, stamina - 0.03f); }
-                else stamina = std::max (0.0f, stamina - 0.11f);
-                depth += 0.035f * (0.5f + strength) * (0.3f + 0.7f * stamina);
-                fx.ripple (lantern().translated (0.0f, 20.0f), skc::rust, 20.0f, 0.4f);
+                const float reach = 0.15f + 0.6f * difficulty;
+                fishTarget = juce::jlimit (0.03f, 0.97f, fishY + (rnd.nextFloat() * 2.0f - 1.0f) * reach);
+                if (tugged) { fishV += (fishTarget - fishY) * (4.0f + 10.0f * difficulty); fx.ripple (lantern(), skc::rust, 16.0f, 0.3f); }
+                nextMove = 0.3f + rnd.nextFloat() * (1.6f - difficulty);
             }
-            const float reelK = 0.6f + 0.9f * (1.0f - stamina);
-            if (holding)
-            {
-                depth -= 0.21f * reelK * (1.0f - 0.7f * tugEnv) * dt;
-                const float tgt = 0.3f + 0.25f * strength * (0.4f + 0.6f * stamina) + 0.75f * tugEnv * (0.4f + 0.6f * stamina);
-                tension = approach (tension, tgt, 3.0f, dt);
-            }
-            else
-            {
-                depth += (0.03f + 0.05f * strength) * (0.3f + 0.7f * stamina) * dt;
-                tension -= 0.85f * dt;
-            }
-            tension = juce::jlimit (0.0f, 1.3f, tension);
-            depth = juce::jlimit (0.0f, 1.0f, depth);
-            if (tension >= 1.0f) overT += dt; else overT = std::max (0.0f, overT - dt * 1.5f);
-            if (tension < 0.1f) slackT += dt; else if (tension > 0.16f) slackT = 0.0f;
+            const float pull = 6.0f + 18.0f * difficulty;
+            fishV += (fishTarget - fishY) * pull * dt;
+            fishV *= std::exp (-dt * (5.0f - 2.0f * difficulty));
+            fishY = juce::jlimit (0.0f, 1.0f, fishY + fishV * dt);
 
-            if (overT > 0.32f) { ++lost; whisper ("It broke free."); state = broke; stateT = 0.0f; }
-            else if (slackT > 2.5f) { ++lost; whisper ("It slipped away."); toWaiting(); }
-            else if (depth <= 0.015f)
+            // your light: lifts while you hold, sinks when you let go, bounces off the bottom
+            zoneV += (mouseIsDown ? -2.6f : 2.2f) * dt;
+            zoneV *= std::exp (-dt * 1.2f);
+            zoneTop += zoneV * dt;
+            if (zoneTop < 0.0f) { zoneTop = 0.0f; zoneV = 0.0f; }
+            if (zoneTop > 1.0f - zoneSize) { zoneTop = 1.0f - zoneSize; zoneV = -std::abs (zoneV) * 0.35f; }
+
+            inZone = fishY >= zoneTop && fishY <= zoneTop + zoneSize;
+            catchMeter += (inZone ? 0.32f - 0.1f * difficulty : -(0.2f + 0.12f * difficulty)) * dt;
+            if (catchMeter >= 1.0f)
             {
                 ++bound;
-                host.send (gnt::evFsLanded, 0.8f);
-                static const char* words[] = { "Bound.", "It is yours.", "Another one.", "It will not forget." };
-                whisper (words[rnd.nextInt (4)]);
+                host.send (gnt::evFsLanded, 0.5f + 0.5f * difficulty);
+                whisper ("Bound: " + fishName + ".");
                 fx.burst ({ 260.0f, 50.0f }, 20, skc::rust.brighter (0.3f), 90.0f, 0.9f);
-                state = won; stateT = 0.0f;
+                state = won; stateT = 0.0f; depth = fishDepth();
+            }
+            else if (catchMeter <= 0.0f)
+            {
+                ++lost;
+                whisper ("It went back into the dark.");
+                state = broke; stateT = 0.0f; depth = fishDepth();
             }
         }
 
         State state = idle;
-        float stateT = 0, depth = 0, target = 0.5f, biteIn = 3, eyesA = 0, eyeX = 260, tension = 0, overT = 0, slackT = 0, stamina = 1;
+        float stateT = 0, depth = 0, castDepth = 0.5f, power = 0, biteIn = 3, eyesA = 0, eyeX = 260;
+        float fishY = 0.5f, fishTarget = 0.5f, fishV = 0, nextMove = 0, zoneTop = 0.3f, zoneSize = 0.3f, zoneV = 0, catchMeter = 0.3f, difficulty = 0.5f;
+        bool inZone = false;
+        juce::String fishName;
         float ghostEyes = 0, ghostX = 214, ghostY = 200;
         int lastTug = 0, bound = 0, lost = 0;
     };
@@ -653,8 +716,9 @@ namespace gk
             paintWhisper (g);
         }
 
-        void down (P p, const juce::ModifierKeys&) override
+        void down (P p, const juce::ModifierKeys& m) override
         {
+            if (m.isPopupMenu()) { host.send (gnt::evDcCancel); haveResult = false; whisper ("The bones go quiet."); return; }   // stop it (Keep Playing)
             if (anyFlying()) return;
             for (auto& b : bones)
                 if (b.p.getDistanceFrom (p) < 16.0f) { b.kept = ! b.kept; fx.ripple (b.p, b.kept ? skc::brass : skc::dim, 20.0f, 0.5f); return; }

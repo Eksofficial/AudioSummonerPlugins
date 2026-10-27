@@ -9,11 +9,14 @@
 //   Hunger  - snarl (fast rough amplitude flutter), grit and a bite peak
 //   Breath  - a breathy rasp riding the creature's own waveform, and real
 //             breathing (inhale / exhale through its throat) between calls
-//   Wet     - small saliva crackles inside the voice, on its own peaks
-//   Wings   - wingbeats: an air "whump" on the downstroke, leathery flutter,
-//             and a softer whoosh on the upstroke
-//   Feet    - footsteps while a creature moves; the thump, weight and stride
-//             follow that creature's own pitch (low voice = huge feet)
+//   Wet     - wet clicks and smacks of the mouth, more the louder it calls
+//   Gutter  - a growl an octave below each creature, made from its own voice
+//             (an octave divider gating the voice: a false-cord death growl)
+//   Howl    - Howl Back: when you stop, each creature freezes your last note
+//             and howls it back, after its own reaction, gliding down at its
+//             own pitch
+//   Harmony - creature sizes locked to octaves, fifths, a minor chord or
+//             dissonant intervals instead of random
 // The pack physically moves around the listener (formations), and follows the
 // input: when you are loud they close in and move faster. Distance gives
 // level, air absorption, time of flight (so motion has real doppler) and a
@@ -42,7 +45,7 @@ namespace bst
         void prepare (double sampleRate)
         {
             sr = sampleRate;
-            inRing.init ((int) (sr * 3.3));
+            inRing.init ((int) (sr * 8.0));
             reverb.prepare (sr, 2.0, 777u);
             limiter.prepare (sr);
             spatial.prepare (sr);
@@ -53,6 +56,7 @@ namespace bst
             {
                 c.obj.prepare (sr);
                 c.env.set (sr, 0.002, 0.08);
+                c.hsh.setWindow (0.06 * sr);
                 c.gain = 0.0;
             }
             reset();
@@ -64,7 +68,7 @@ namespace bst
             reverb.reset();
             limiter.reset();
             for (auto& c : beasts) resetBeast (c);
-            ctl = 0; refPeak = 0.0; ambRef = 0.0; orbit = 0.0; glideP = 1.0;
+            ctl = 0; refPeak = 0.0; ambRef = 0.0; orbit = 0.0; glideP = 1.0; talking = false; talkT = 0.0;
             snap = true; dirty = true;
             if (! traitsMade) regenerate (seed);
         }
@@ -98,7 +102,7 @@ namespace bst
                 c.phase  = r.uni() * sk::twoPi;
                 c.lfoPh  = r.uni();
                 c.roughPh = r.uni();
-                c.wingPh = r.uni();
+                c.rHowl = r.uni();
                 c.rng.seed (seed * 31u + (uint32_t) i * 7919u + 1u);
                 c.lrng.seed (seed * 131u + (uint32_t) i * 104729u + 7u);
             }
@@ -122,7 +126,9 @@ namespace bst
             hunger    = v[pHunger] / 100.0;
             breath    = v[pBreath] / 100.0;
             wet       = v[pWet] / 100.0;
-            wings     = v[pWings] / 100.0;
+            gutter    = v[pGutter] / 100.0;
+            howl      = v[pHowl] / 100.0;
+            harmony   = std::max (0, std::min (4, (int) std::lround (v[pHarmony])));
             variety   = v[pVariety];
             wobble    = v[pWobble];
             if (v[pReaction] != (float) reaction && ! snap) for (auto& c : beasts) c.jump = true;
@@ -135,7 +141,6 @@ namespace bst
             distM     = v[pDistance];
             depthM    = v[pDepth];
             glideS    = v[pGlide];
-            feet      = v[pFeet] / 100.0;
             prowl     = v[pProwl] / 100.0;
             follow    = v[pFollow] / 100.0;
             width     = v[pWidth] / 100.0;
@@ -154,6 +159,8 @@ namespace bst
         {
             const double in = 0.5 * (inL + inR);
             inRing.push (in);
+            ++sampleCount;
+            if (std::abs (in) > 0.3 * refPeak && refPeak > 1.0e-3) lastVoiced = sampleCount;   // for Howl Back: the last moment you were loud
             const double eIn = inSlow.process (in);
 
             if (++ctl >= kCtl)
@@ -166,7 +173,7 @@ namespace bst
             const int nv = bus.n;
             const bool bin = spatial.binaural();
             double rev = 0.0, sumG = 0.0;
-            const double bK = breath * 7.0, wK = wet * 5.5;
+            const double bK = breath * 7.0, wK = wet * 3.0;
 
             for (int i = 0; i < NB; ++i)
             {
@@ -178,10 +185,34 @@ namespace bst
 
                 c.delay += c.delayStep;
                 double s = c.sh.process (inRing, std::max (1.0, c.delay));
+                // Howl Back: your last note, frozen and howled (the read point stays put in time)
+                if (c.hLeft > 0)
+                {
+                    if (c.hWait > 0) --c.hWait;
+                    else
+                    {
+                        const double u = 1.0 - (double) c.hLeft / c.hLen;
+                        const double e = std::min (1.0, u * 7.0) * std::pow (1.0 - u, 0.7);
+                        c.hDelay += 1.0;
+                        s += c.hsh.process (inRing, std::min (c.hDelay, (double) inRing.size - 0.1 * sr)) * e * c.hAmp;
+                        --c.hLeft;
+                    }
+                }
                 s -= c.hp.process (s);
                 s = c.body.process (c.f2.process (c.f1.process (s)));
                 const double e = c.env.process (s);
                 c.aspEnv += (std::abs (s) - c.aspEnv) * aspK;
+
+                // Gutter: an octave below, from the voice itself (a divider gating it)
+                if (gutter > 0.001)
+                {
+                    const double lo = c.gLp.process (s);
+                    if (lo > c.gHys && c.gLast <= c.gHys) c.gFlip = -c.gFlip;
+                    c.gLast = lo;
+                    c.gHys = 0.02 * e;
+                    const double sub = c.gSub.process (c.gFlip * e * 1.6);
+                    s += (s * (0.5 + 0.5 * c.gFlip) * 0.9 + sub) * gutter * 0.8 - s * gutter * 0.35;
+                }
 
                 // Hunger: snarl flutter, grit and bite
                 c.roughPh += c.roughInc * (1.0 + 0.35 * c.rng.bip());
@@ -204,41 +235,11 @@ namespace bst
                     v += (c.brLo.process (n) * (1.0 - 0.5 * c.brHi) + c.brUp.process (n) * (0.45 + 0.55 * c.brHi)) * c.brEnv;
                 }
 
-                // Wet mouth: tiny crackles on the voice's own peaks, through the mouth
-                if (c.clickLeft > 0)
+                // Wet mouth: clicks and smacks, more the louder it calls
                 {
-                    --c.clickLeft;
-                    v += c.wetLp.process (c.wetRes.process (c.lrng.bip() * c.clickAmp)) * c.aspEnv * wK;
-                }
-                else
-                    v += c.wetLp.process (c.wetRes.process (0.0)) * c.aspEnv * wK;
-
-                // Wings: downstroke whump + leathery flutter, softer upstroke whoosh
-                c.wingCur += (c.wingLvl - c.wingCur) * 0.002;
-                if (c.wingCur > 1.0e-6)
-                {
-                    c.wingPh += c.wingInc;
-                    if (c.wingPh >= 1.0) { c.wingPh -= 1.0; c.wD1 = c.wD2 = c.wL1 = 1.0; }
-                    else if (c.wingPh >= 0.5 && c.wingPh - c.wingInc < 0.5) { c.wU1 = c.wU2 = 1.0; }
-                    c.wD1 *= c.wDecD; c.wL1 *= c.wDecL; c.wD2 *= c.wDecA;
-                    c.wU1 *= c.wDecU; c.wU2 *= c.wDecA;
-                    const double down = c.wD1 - c.wD2, leather = std::max (0.0, c.wL1 - c.wD2), up = c.wU1 - c.wU2;
-                    c.flPh += c.flInc * (1.0 + 0.3 * n);
-                    if (c.flPh >= 1.0) c.flPh -= 1.0;
-                    const double fl = 0.5 + 0.5 * sk::sin01 (c.flPh);
-                    const double thump = c.wThB.process (c.wThA.process (n));
-                    v += (thump * down * 9.0 + c.wingBp.process (n) * leather * (0.25 + 0.75 * fl * fl) * 1.6
-                          + c.wWh.process (n) * up * 1.2) * c.wingCur;
-                }
-
-                // Footsteps: thump pitched by the creature's size, plus ground scuff
-                if (c.stE1 > 1.0e-5)
-                {
-                    c.stE1 *= c.stDec1; c.stCr *= c.stDecC; c.stE2 *= c.stDecA;
-                    c.stPh += c.stInc * (1.0 + 0.8 * c.stE1);
-                    if (c.stPh >= 1.0) c.stPh -= 1.0;
-                    v += (sk::sin01 (c.stPh) * (c.stE1 - c.stE2) * c.thG
-                          + c.crBp.process (n) * std::max (0.0, c.stCr - c.stE2) * c.crG) * c.stAmp;
+                    double exc = 0.0;
+                    if (c.clickLeft > 0) { exc = c.lrng.bip() * c.clickAmp; --c.clickLeft; }
+                    v += c.wetRes.process (exc) * wK;
                 }
 
                 v = c.lpB.process (c.lpA.process (v));
@@ -294,14 +295,14 @@ namespace bst
         struct Beast
         {
             // traits
-            double rPitch = 0, rTime = 0, rRad = 0, rAng = 0, rSpeed = 1, rRough = 0, rForm = 0, rGrit = 0, rWin = 0, rWing = 0, rLvl = 0;
+            double rPitch = 0, rTime = 0, rRad = 0, rAng = 0, rSpeed = 1, rRough = 0, rForm = 0, rGrit = 0, rWin = 0, rWing = 0, rLvl = 0, rHowl = 0;
             // motion
             double x = 0, y = 10, tx = 0, ty = 10, phase = 0, wTimer = 0, wx = 0, wy = 10;
             // voice
             sk::Shifter sh;
             double delay = 0, delayStep = 0, duck = 0, gain = 0, baseCents = 0, lfoPh = 0, lfoInc = 0;
-            sk::Lp1 hp, lpA, lpB, wetLp, wThA, wThB, wWh;
-            sk::Biquad f1, f2, body, pres, breathBp, wingBp, brLo, brUp, crBp;
+            sk::Lp1 hp, lpA, lpB, gLp, gSub;
+            sk::Biquad f1, f2, body, pres, breathBp, brLo, brUp;
             sk::Env env;
             sk::Resonator wetRes;
             double aspEnv = 0, vibDepth = 1;
@@ -310,12 +311,13 @@ namespace bst
             double clickAmp = 0; int clickLeft = 0;
             // breathing
             double brPh = 0, brInc = 0, brEnv = 0, brEnvT = 0, brHi = 0, brHiT = 0;
-            // wings
-            double wingPh = 0, wingInc = 0, wingLvl = 0, wingCur = 0, flPh = 0, flInc = 0;
-            double wD1 = 0, wD2 = 0, wL1 = 0, wU1 = 0, wU2 = 0, wDecD = 0, wDecL = 0, wDecU = 0, wDecA = 0;
-            // footsteps
-            double stAcc = 0, stCool = 0, stPh = 0, stInc = 0, stE1 = 0, stE2 = 0, stCr = 0;
-            double stDec1 = 0, stDecA = 0, stDecC = 0, stAmp = 0, thG = 0, crG = 0, stride = 0.5, big = 0;
+            // gutter
+            double gFlip = 1.0, gLast = 0.0, gHys = 0.0;
+            // howl back
+            sk::Shifter hsh;
+            int hWait = 0, hLeft = 0, hLen = 1;
+            double hDelay = 0, hAmp = 0, hCents = 0, hGlide = 0;
+            double big = 0;
             double lvl = 0, tLvl = 0, send = 0.3;
             sk::Pan cur { { 1.0, 1.0 } }, tgt { { 1.0, 1.0 } };
             sk::Rng rng, lrng;
@@ -324,14 +326,13 @@ namespace bst
 
         void resetBeast (Beast& c)
         {
-            c.hp.s = c.lpA.s = c.lpB.s = c.wetLp.s = c.wThA.s = c.wThB.s = c.wWh.s = 0.0;
-            for (auto* b : { &c.f1, &c.f2, &c.body, &c.pres, &c.breathBp, &c.wingBp, &c.brLo, &c.brUp, &c.crBp }) b->reset();
+            c.hp.s = c.lpA.s = c.lpB.s = c.gLp.s = c.gSub.s = 0.0;
+            for (auto* b : { &c.f1, &c.f2, &c.body, &c.pres, &c.breathBp, &c.brLo, &c.brUp }) b->reset();
             c.wetRes.reset();
             c.obj.reset();
             c.env.v = 0.0; c.aspEnv = 0.0; c.clickLeft = 0; c.duck = 0.0; c.jump = false;
             c.brEnv = c.brEnvT = c.brHi = c.brHiT = 0.0;
-            c.wingCur = c.wingLvl = c.wD1 = c.wD2 = c.wL1 = c.wU1 = c.wU2 = 0.0;
-            c.stAcc = c.stCool = c.stE1 = c.stE2 = c.stCr = 0.0;
+            c.gFlip = 1.0; c.gLast = c.gHys = 0.0; c.hLeft = 0; c.hWait = 0;
         }
 
         void rebuild()
@@ -339,7 +340,7 @@ namespace bst
             for (int i = 0; i < NB; ++i)
             {
                 auto& c = beasts[(size_t) i];
-                c.baseCents = sizeSt * 100.0 + c.rPitch * variety;
+                c.baseCents = sizeSt * 100.0 + harmonyCents (i, c);
                 const double big = sk::clampd (-c.baseCents / 2400.0, 0.0, 1.0);
                 const double small = sk::clampd (c.baseCents / 1200.0, 0.0, 1.0);
                 c.sh.setWindow (sr * (0.042 + 0.045 * big - 0.012 * small) * (0.85 + 0.3 * c.rWin));
@@ -368,32 +369,10 @@ namespace bst
                 c.brUp.bandpass (sr, sk::clampd (1700.0 * fs * pf, 500.0, 5000.0), 1.8);
                 c.brInc = (0.26 + 0.6 * hunger) * std::pow (2.0, c.baseCents / 2400.0) * (0.8 + 0.4 * c.rSpeed) / sr;
 
-                // wet mouth: softened, through the mouth
-                c.wetLp.c = sk::lpCoef (3200.0 * std::sqrt (pf), sr);
-
-                // wings: bigger creatures beat slower and deeper
-                const double wRate = sk::clampd (3.0 * pf, 0.7, 9.0) * (0.85 + 0.3 * c.rWing);
-                c.wingInc = wRate / sr;
-                c.wThA.c = c.wThB.c = sk::lpCoef (sk::clampd (110.0 * pf, 45.0, 260.0), sr);
-                c.wingBp.bandpass (sr, sk::clampd (1300.0 * pf, 500.0, 3500.0), 0.9);
-                c.wWh.c = sk::lpCoef (sk::clampd (700.0 * pf, 250.0, 1600.0), sr);
-                c.wDecD = sk::timeCoef (0.32 / wRate, sr);
-                c.wDecL = sk::timeCoef (0.12 / wRate, sr);
-                c.wDecU = sk::timeCoef (0.22 / wRate, sr);
-                c.wDecA = sk::timeCoef (0.035 / wRate, sr);
-                c.flInc = (38.0 + 30.0 * c.rRough) * std::sqrt (pf) / sr;
-
-                // feet: the creature's own pitch decides how huge each step is
-                const double up = std::pow (2.0, c.baseCents / 1200.0);           // 0.25 (huge) .. 2 (tiny)
-                c.stride = sk::clampd (0.45 * std::pow (up, -0.9), 0.12, 2.2) * (0.85 + 0.3 * c.rSpeed);
-                c.stInc  = sk::clampd (72.0 * std::pow (up, 0.8), 24.0, 240.0) / sr;
-                const double stT = sk::clampd (0.045 * std::pow (up, -0.9), 0.012, 0.26);
-                c.stDec1 = sk::timeCoef (stT, sr);
-                c.stDecC = sk::timeCoef (0.012 + 0.35 * stT, sr);
-                c.stDecA = sk::timeCoef (0.0015 + 0.01 * big, sr);
-                c.crBp.bandpass (sr, sk::clampd (1000.0 * std::pow (up, 0.7), 220.0, 4500.0), 0.9);
-                c.thG = 0.55 + 0.9 * big;
-                c.crG = (0.9 + 1.2 * small) * 2.2;
+                // gutter: the divider listens below the throat; the sub is soft
+                c.gLp.c = sk::lpCoef (sk::clampd (500.0 * pf, 120.0, 1400.0), sr);
+                c.gSub.c = sk::lpCoef (sk::clampd (260.0 * pf, 60.0, 700.0), sr);
+                c.big = big;
             }
 
             const double elevT = formation == 4 ? 1.0 : 0.0;
@@ -401,6 +380,37 @@ namespace bst
             if (snap) { elevNow = elevT; for (auto& c : beasts) { placeHome (c, (int) (&c - &beasts[0]), 0.0); c.x = c.tx; c.y = c.ty; } }
             updateOverhead();
             snap = false;
+        }
+
+        // Harmony: where each creature sits relative to Size (cents)
+        double harmonyCents (int i, const Beast& c) const
+        {
+            static const int sets[5][7] = { { 0 }, { 0, -12, 12, -24, 0, -12, 12 }, { 0, 7, -5, 12, -12, 19, 7 },
+                                            { 0, 3, 7, -5, -9, 12, -12 }, { 0, 1, 6, -6, 11, -11, 13 } };
+            static const int n[5] = { 1, 7, 7, 7, 7 };
+            if (harmony == 0) return c.rPitch * variety;
+            // locked to the chord, with a little of the variety as detune
+            return sets[harmony][i % n[harmony]] * 100.0 + c.rPitch * std::min (variety, 300.0) * 0.08;
+        }
+
+        // Each creature freezes the end of your call and howls it back.
+        void startHowls()
+        {
+            for (int i = 0; i < nActive; ++i)
+            {
+                auto& c = beasts[(size_t) i];
+                if (c.lrng.uni() > 0.35 + 0.65 * howl) continue;   // not all of them answer
+                const double wait = c.rTime * reaction * 0.001 + 0.12 + 0.5 * c.rHowl;
+                const double len = 1.0 + 1.6 * c.lrng.uni() + 0.8 * c.big;
+                c.hWait = (int) (wait * sr);
+                c.hLen = c.hLeft = (int) (len * sr);
+                // the end of your call: just before the last moment you were loud
+                c.hDelay = (double) (sampleCount - lastVoiced) + 0.12 * sr + c.hWait + c.delay;
+                c.hCents = c.baseCents + (c.lrng.uni() < 0.3 ? 1200.0 : 0.0) * (c.big < 0.3 ? 1.0 : 0.0);
+                c.hGlide = -(250.0 + 500.0 * c.lrng.uni()) / len;
+                c.hsh.setCents (c.hCents);
+                c.hAmp = howl * 2.0 * (0.7 + 0.5 * c.lrng.uni());
+            }
         }
 
         void updateOverhead()
@@ -447,7 +457,7 @@ namespace bst
 
             // input following: loudness relative to the recent peak
             refPeak = std::max (eIn, refPeak * std::exp (-dt / 3.0));
-            ambRef  = std::max (eIn, ambRef * std::exp (-dt / 6.0));   // breathing, wings and feet live on a little after you stop
+            ambRef  = std::max (eIn, ambRef * std::exp (-dt / 6.0));   // breathing lives on a little after you stop
 
             // Distance / Pack Depth glide over Move Time; the pack moves with it
             double scaleOld = 0.0, depthOld = 0.0;
@@ -496,25 +506,6 @@ namespace bst
                 const double step = std::min (dd, vmax * c.rSpeed * dt);
                 if (dd > 1.0e-6) { c.x += dx / dd * step; c.y += dy / dd * step; }
 
-                // footsteps: one per stride while it moves, an odd shuffle while it waits
-                c.stCool -= dt;
-                if (feet > 0.001 && formation != 4 && i < nActive)
-                {
-                    const double moved = std::hypot (c.x - x0, c.y - y0);
-                    c.stAcc += std::min (moved, 0.5);
-                    const bool walk = c.stAcc >= c.stride;
-                    const bool shuffle = moved < 0.002 && c.lrng.chance (0.35 * dt);
-                    if ((walk || shuffle) && c.stCool <= 0.0)
-                    {
-                        c.stAcc = walk ? std::fmod (c.stAcc, c.stride) : c.stAcc;
-                        c.stCool = 0.11 + 0.1 * c.big;
-                        c.stE1 = c.stE2 = c.stCr = 1.0;
-                        c.stPh = 0.0;
-                        c.stAmp = feet * ambRef * (walk ? 1.0 : 0.45) * (0.65 + 0.7 * c.lrng.uni()) * (0.8 + 0.8 * c.big);
-                    }
-                    else if (walk) c.stAcc = std::min (c.stAcc, c.stride * 2.0);
-                }
-
                 const double r = std::max (0.7, std::hypot (c.x, c.y));
                 const double rear = sk::clampd (-c.y / r, 0.0, 1.0);
 
@@ -554,15 +545,21 @@ namespace bst
                 c.lpA.c = c.lpB.c = sk::lpCoef (std::max (lpF, 220.0), sr);
                 c.send = 0.25 + 0.75 * std::min (r / 60.0, 1.0);
 
-                // wet crackles: only while it is actually voicing, scaled by the
-                // voice itself (the crackle rides on aspEnv in the audio loop)
+                // wet clicks and smacks, triggered by the creature's loudness
                 const double act = std::min (1.5, c.env.v / eRef);
-                if (wet > 0.001 && c.clickLeft <= 0 && act > 0.2 && c.lrng.chance (wet * 70.0 * act * dt))
+                if (wet > 0.001 && c.clickLeft <= 0 && c.lrng.chance (wet * 45.0 * act * dt))
                 {
-                    c.clickLeft = (int) (sr * (0.0002 + 0.0007 * c.lrng.uni()));
-                    c.clickAmp = 0.5 + 1.0 * c.lrng.uni();
-                    c.wetRes.set (sr, (1600.0 + 2600.0 * c.lrng.uni()) * std::pow (2.0, c.baseCents / 2400.0),
-                                  0.0015 + 0.004 * c.lrng.uni(), 1.0);
+                    c.clickLeft = (int) (sr * (0.0006 + 0.0025 * c.lrng.uni()));
+                    c.clickAmp = c.env.v * (0.4 + 1.6 * c.lrng.uni());
+                    c.wetRes.set (sr, 1400.0 + 4200.0 * c.lrng.uni() * (0.6 + 0.4 * std::pow (2.0, c.baseCents / 2400.0)),
+                                  0.002 + 0.008 * c.lrng.uni(), 1.0);
+                }
+
+                // the howl glides down while it holds the note
+                if (c.hLeft > 0 && c.hWait <= 0)
+                {
+                    c.hCents += c.hGlide * dt;
+                    c.hsh.setCents (c.hCents + wobble * 1.5 * sk::sin01 (c.lfoPh));
                 }
 
                 // breathing between calls: inhale (brighter, shorter) then exhale
@@ -578,7 +575,15 @@ namespace bst
                     c.brHiT = hi;
                 }
 
-                c.wingLvl = wings * ambRef * 2.8 * (0.6 + 0.4 * excite) * (formation == 4 ? 1.0 : 0.6);
+            }
+
+            // Howl Back: you were calling and you stopped: they answer with your last note
+            sinceLoud += dt;
+            if (refPeak > 1.0e-3 && eIn > refPeak * 0.35) { if (! talking) talkT = 0.0; talking = true; talkT += dt; sinceLoud = 0.0; }
+            else if (talking && eIn < refPeak * 0.08)
+            {
+                talking = false;
+                if (howl > 0.001 && talkT > 0.25) startHowls();
             }
         }
 
@@ -599,10 +604,14 @@ namespace bst
         int ctl = 0, ovCount = 0;
 
         int nActive = 6, formation = 0;
-        double sizeSt = -5, throat = 0, hunger = 0.35, breath = 0.3, wet = 0.25, wings = 0, variety = 350, wobble = 25, reaction = 220;
+        double sizeSt = -5, throat = 0, hunger = 0.35, breath = 0.3, wet = 0.25, gutter = 0.2, howl = 0.3, variety = 350, wobble = 25, reaction = 220;
+        int harmony = 0;
+        bool talking = false;
+        double talkT = 0.0, sinceLoud = 0.0;
+        long long sampleCount = 0, lastVoiced = 0;
         double distM = 12, depthM = 14, prowl = 0.35, follow = 0.5, width = 1.0, revAmt = 0.18, air = 0.5, levelLin = 1, dryAmt = 0;
         double refPeak = 0.0, ambRef = 0.0, excite = 0.0, orbit = 0.0, elevNow = 0.0;
-        double distNow = 12, depthNow = 14, distFrom = 12, depthFrom = 14, glideP = 1.0, glideS = 1.0, feet = 0.3;
+        double distNow = 12, depthNow = 14, distFrom = 12, depthFrom = 14, glideP = 1.0, glideS = 1.0;
         double aspK = 0.02;
     };
 }

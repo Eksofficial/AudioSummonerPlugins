@@ -26,6 +26,7 @@ namespace gnt
         pRnDemand, pRnBite, pRnEat, pRnMix,
         // Output
         pWidth, pMix, pOutput, pCeiling,
+        pDcLoop,
         kNumParams
     };
 
@@ -79,7 +80,7 @@ namespace gnt
         sk::choice ("rcDiv",      "Echo Note",         kDivs, 4),
         sk::cont   ("rcEcho",     "Echo Time",         20.0f, 2000.0f, 1.0f, 375.0f, 0, "ms", 400.0f),
         sk::choice ("rcQuant",    "Bounce Grid",       kQuant, 2),
-        sk::cont   ("rcGrain",    "Grain Length",      20.0f, 800.0f, 1.0f, 220.0f, 0, "ms", 180.0f),
+        sk::cont   ("rcGrain",    "Grain Length",      20.0f, 2000.0f, 1.0f, 220.0f, 0, "ms", 220.0f),
         sk::cont   ("rcFeedback", "Ricochet Feedback", 0.0f, 95.0f, 1.0f, 40.0f, 0, "%"),
         sk::cont   ("rcSpeed",    "Ball Speed",        0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
         sk::cont   ("rcTone",     "Ricochet Tone",     -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
@@ -111,6 +112,7 @@ namespace gnt
         sk::cont   ("mix",        "Dry/Wet",           0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",     "Output",            -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",    "Ceiling",           -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::toggle ("dcLoop",     "Keep Playing",      false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -136,6 +138,11 @@ namespace gnt
             { "Bone Reading",      { { pSlot1, gameDice }, { pSlot2, gameOff }, { pSlot3, gameOff }, { pSlot4, gameOff }, { pDcLands, 1 } } },
             { "Ill Omens",       { { pSlot1, gameDice }, { pSlot2, gameCauldron }, { pSlot3, gameOff }, { pSlot4, gameOff },
                                     { pDcLands, 0 }, { pDcSmooth, 1.5f }, { pCdHeat, 25 } } },
+            { "Endless Stutter",  { { pSlot1, gameDice }, { pSlot2, gameOff }, { pSlot3, gameOff }, { pSlot4, gameOff }, { pDcLands, 1 }, { pDcLoop, 1 } } },
+            { "Swarm of Wisps",   { { pSlot1, gameRicochet }, { pSlot2, gameOff }, { pSlot3, gameOff }, { pSlot4, gameOff },
+                                    { pRcDiv, 5 }, { pRcQuant, 3 }, { pRcSpeed, 70 }, { pRcGrain, 90 }, { pRcFeedback, 30 }, { pRcMix, 50 } } },
+            { "Long Grains",      { { pSlot1, gameRicochet }, { pSlot2, gameOff }, { pSlot3, gameOff }, { pSlot4, gameOff },
+                                    { pRcDiv, 1 }, { pRcQuant, 1 }, { pRcSpeed, 20 }, { pRcGrain, 1600 }, { pRcFeedback, 25 }, { pRcTone, -20 }, { pRcMix, 55 } } },
             { "Full Gauntlet",    { { pRcFeedback, 45 }, { pRcMix, 45 }, { pFsRes, 50 }, { pCdHeat, 10 }, { pCdBoil, 50 } } },
         };
         return p;
@@ -161,9 +168,9 @@ namespace gnt
             case pRcMix: return "How much of the Wisp Circle you hear.";
             case pFsType: return "The filter the hook drives: low-pass, band-pass or high-pass.";
             case pFsDepth: return "How dark it gets at the bottom of the well.";
-            case pFsRes: return "The filter's resonance; line tension adds more.";
-            case pFsFight: return "How hard what you hook pulls: its pulls move the filter and it is harder to bind.";
-            case pFsGroove: return "It pulls on this note value of the tempo, so the filter wobbles in time.";
+            case pFsRes: return "The filter's resonance. In the fight it builds as you bind the creature, and squeals when it escapes your light.";
+            case pFsFight: return "How wild what you hook is: it darts further and faster (dragging the filter with it) and your light is smaller. Deeper casts hook wilder things too.";
+            case pFsGroove: return "The creature darts on this note value of the tempo, so the filter jumps in time.";
             case pFsMix: return "How much of the Well you hear.";
             case pCdHeat: return "Heat the fire keeps even when nobody stokes it: a little drive all the time.";
             case pCdBoil: return "When the fire runs too hot it hungers: feedback and crackle.";
@@ -173,6 +180,7 @@ namespace gnt
             case pDcLands: return "A cast takes effect at the next one of these.";
             case pDcSmooth: return "Fade length at each repeat's edges.";
             case pDcMix: return "How much Bone Casting you hear.";
+            case pDcLoop: return "Off: a cast plays for its hold, then stops. On: it keeps playing, taking a fresh slice every hold, until you cast again or right-click the altar.";
             case pRnDemand: return "How fast its hunger grows.";
             case pRnBite: return "How long each bite is (every click bites the sound, on the beat).";
             case pRnEat: return "How hard it eats the sound when you fall behind.";
