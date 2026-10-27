@@ -21,11 +21,12 @@ public:
 private:
     void tick() override;
     void drawSkull (juce::Graphics& g, juce::Point<float> c, float s, int creature);
+    void drawCircle (juce::Graphics& g, juce::Point<float> c, float r);
 
     LichProcessor& typed;
     lch::Dsp::View view {};
     bool haveView = false;
-    float jaw = 0.0f, eyes = 0.0f;
+    float jaw = 0.0f, eyes = 0.0f, circleAngle = 0.0f;
 };
 
 //==============================================================================

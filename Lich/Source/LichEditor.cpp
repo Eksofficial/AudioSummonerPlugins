@@ -32,162 +32,157 @@ void LichMap::tick()
 {
     haveView = typed.copyView (view) || haveView;
     jaw += (view.jaw - jaw) * 0.5f;
+    circleAngle += (0.002f + 0.02f * view.dead * (0.3f + view.level)) * 1.0f;
     eyes += ((0.25f + 0.75f * juce::jmin (1.0f, view.level * 1.5f)) * (0.4f + 0.6f * view.rasp) - eyes) * 0.3f;
 }
 
 void LichMap::drawSkull (juce::Graphics& g, juce::Point<float> c, float s, int creature)
 {
     auto P = [&] (float x, float y) { return juce::Point<float> (c.x + x * s, c.y + y * s); };
-    const auto ink = skc::text.withAlpha (0.85f);
-    const juce::PathStrokeType line (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+    auto poly = [&] (std::initializer_list<juce::Point<float>> pts, bool close = true)
+    {
+        juce::Path p;
+        bool firstPt = true;
+        for (auto q : pts) { if (firstPt) p.startNewSubPath (P (q.x, q.y)); else p.lineTo (P (q.x, q.y)); firstPt = false; }
+        if (close) p.closeSubPath();
+        return p;
+    };
+    const auto ink = skc::text.withAlpha (0.88f);
+    const juce::PathStrokeType line (1.6f, juce::PathStrokeType::mitered, juce::PathStrokeType::square);
+    const juce::PathStrokeType thin (1.0f, juce::PathStrokeType::mitered, juce::PathStrokeType::square);
     const auto soul = skc::brass;
+    const auto stone = skc::bg.brighter (0.08f);
     const float rot = view.rotNow;
+    using F = juce::Point<float>;
 
-    // ---- behind the skull: hood (Wraith) or hair (Banshee) ----
+    // ---- behind the skull: a hood (Wraith) or long hair (Banshee) ----
     if (creature == 1)
     {
-        juce::Path hood;
-        hood.startNewSubPath (P (-1.25f, 1.25f));
-        hood.cubicTo (P (-1.35f, -0.4f), P (-0.9f, -1.45f), P (0.0f, -1.5f));
-        hood.cubicTo (P (0.9f, -1.45f), P (1.35f, -0.4f), P (1.25f, 1.25f));
-        g.setColour (ink.withAlpha (0.5f));
+        auto hood = poly ({ F (-1.3f, 1.5f), F (-1.35f, -0.2f), F (-0.85f, -1.3f), F (0.0f, -1.55f), F (0.85f, -1.3f), F (1.35f, -0.2f), F (1.3f, 1.5f) }, false);
+        g.setColour (ink.withAlpha (0.55f));
         g.strokePath (hood, line);
-        for (int i = 0; i < 5; ++i)   // tattered hem
+        for (int i = 0; i < 5; ++i)
         {
-            const float x = -1.2f + 0.6f * (float) i;
-            g.drawLine (juce::Line<float> (P (x, 1.25f), P (x + 0.3f, 1.4f + 0.06f * std::sin ((float) time * 2.0f + (float) i))), 1.2f);
+            const float x = -1.25f + 0.62f * (float) i;
+            g.drawLine (juce::Line<float> (P (x, 1.5f), P (x + 0.3f, 1.66f + 0.06f * std::sin ((float) time * 2.0f + (float) i))), 1.2f);
         }
     }
     if (creature == 3)
     {
         g.setColour (ink.withAlpha (0.4f));
-        for (int i = 0; i < 9; ++i)
+        for (int i = 0; i < 10; ++i)
         {
-            const float side = i < 4 ? -1.0f : 1.0f, k = (float) (i % 5);
-            juce::Path h;
-            h.startNewSubPath (P (side * (0.35f + 0.12f * k), -0.75f));
-            const float sway = 0.12f * std::sin ((float) time * 1.3f + (float) i);
-            h.cubicTo (P (side * (0.95f + 0.1f * k), -0.4f), P (side * (0.8f + 0.15f * k) + sway, 0.6f), P (side * (1.0f + 0.12f * k) + sway * 2.0f, 1.5f));
-            g.strokePath (h, juce::PathStrokeType (1.0f));
+            const float side = i < 5 ? -1.0f : 1.0f, k = (float) (i % 5);
+            const float sway = 0.1f * std::sin ((float) time * 1.3f + (float) i);
+            auto h = poly ({ F (side * (0.5f + 0.1f * k), -0.9f), F (side * (1.0f + 0.1f * k), -0.3f), F (side * (0.9f + 0.12f * k) + sway, 0.7f),
+                             F (side * (1.05f + 0.1f * k) + sway * 2.0f, 1.6f) }, false);
+            g.strokePath (h, thin);
         }
     }
 
-    // ---- the cranium ----
-    juce::Path skull;
-    skull.startNewSubPath (P (-0.42f, 0.62f));
-    skull.cubicTo (P (-0.55f, 0.45f), P (-0.62f, 0.32f), P (-0.66f, 0.18f));
-    skull.cubicTo (P (-1.02f, 0.05f), P (-1.02f, -1.0f), P (0.0f, -1.02f));
-    skull.cubicTo (P (1.02f, -1.0f), P (1.02f, 0.05f), P (0.66f, 0.18f));
-    skull.cubicTo (P (0.62f, 0.32f), P (0.55f, 0.45f), P (0.42f, 0.62f));
-    skull.closeSubPath();
-    g.setColour (skc::bg.withAlpha (0.9f));
+    // ---- the carved skull ----
+    auto skull = poly ({ F (-0.69f, -1.03f), F (0.69f, -1.03f), F (1.0f, -0.52f), F (0.93f, 0.21f), F (0.62f, 0.48f), F (0.52f, 0.83f),
+                         F (-0.52f, 0.83f), F (-0.62f, 0.48f), F (-0.93f, 0.21f), F (-1.0f, -0.52f) });
+    g.setColour (stone);
     g.fillPath (skull);
     g.setColour (ink);
     g.strokePath (skull, line);
+    // the facets of the cranium and cheeks
+    g.setColour (ink.withAlpha (0.45f));
+    g.strokePath (poly ({ F (-0.69f, -1.03f), F (0.0f, -0.72f), F (0.69f, -1.03f) }, false), thin);
+    g.strokePath (poly ({ F (-1.0f, -0.52f), F (0.0f, -0.72f), F (1.0f, -0.52f) }, false), thin);
+    g.strokePath (poly ({ F (-0.93f, 0.21f), F (-0.45f, 0.3f), F (-0.62f, 0.48f) }, false), thin);
+    g.strokePath (poly ({ F (0.93f, 0.21f), F (0.45f, 0.3f), F (0.62f, 0.48f) }, false), thin);
+    g.strokePath (poly ({ F (0.0f, -0.72f), F (0.0f, -0.38f) }, false), thin);
 
-    // brow and cheekbones
-    juce::Path brow;
-    brow.startNewSubPath (P (-0.62f, -0.12f)); brow.quadraticTo (P (-0.32f, -0.3f), P (-0.06f, -0.12f));
-    brow.startNewSubPath (P (0.62f, -0.12f));  brow.quadraticTo (P (0.32f, -0.3f), P (0.06f, -0.12f));
-    brow.startNewSubPath (P (-0.68f, 0.2f));   brow.quadraticTo (P (-0.5f, 0.3f), P (-0.3f, 0.26f));
-    brow.startNewSubPath (P (0.68f, 0.2f));    brow.quadraticTo (P (0.5f, 0.3f), P (0.3f, 0.26f));
-    g.setColour (ink.withAlpha (0.6f));
-    g.strokePath (brow, juce::PathStrokeType (1.2f));
-
-    // eye sockets, with the soul fire in them
+    // ---- evil eyes: slanted sockets under a hard brow, slit pupils burning ----
     for (float side : { -1.0f, 1.0f })
     {
-        const auto e = P (side * 0.33f, 0.04f);
-        juce::Path sock;
-        sock.addEllipse (e.x - 0.2f * s, e.y - 0.16f * s, 0.4f * s, 0.32f * s);
-        g.setColour (juce::Colours::black.withAlpha (0.85f));
+        auto sock = poly ({ F (side * 0.78f, -0.26f), F (side * 0.1f, 0.02f), F (side * 0.16f, 0.17f), F (side * 0.66f, 0.12f) });
+        g.setColour (juce::Colours::black.withAlpha (0.92f));
         g.fillPath (sock);
         g.setColour (ink);
-        g.strokePath (sock, juce::PathStrokeType (1.4f));
-        glow (g, e, 0.32f * s * (0.6f + eyes), soul, 0.15f + 0.6f * eyes);
-        g.setColour (soul.brighter (0.4f).withAlpha (0.4f + 0.6f * eyes));
-        const float pr = 0.035f * s * (1.0f + eyes);
-        g.fillEllipse (e.x - pr, e.y - pr, pr * 2.0f, pr * 2.0f);
+        g.strokePath (sock, thin);
+        // the brow ridge, angled down to the middle
+        g.strokePath (poly ({ F (side * 0.9f, -0.4f), F (side * 0.06f, -0.08f) }, false), juce::PathStrokeType (2.6f));
+        const auto e = P (side * 0.4f, 0.03f);
+        glow (g, e, 0.42f * s * (0.5f + eyes), soul, 0.2f + 0.65f * eyes);
+        auto slit = poly ({ F (side * 0.52f, -0.06f), F (side * 0.24f, 0.07f), F (side * 0.3f, 0.1f), F (side * 0.55f, 0.0f) });
+        g.setColour (soul.brighter (0.3f + 0.5f * eyes).withAlpha (0.55f + 0.45f * eyes));
+        g.fillPath (slit);
     }
 
     // nose
-    juce::Path nose;
-    nose.startNewSubPath (P (0.0f, 0.2f)); nose.lineTo (P (-0.09f, 0.38f)); nose.lineTo (P (0.0f, 0.34f)); nose.lineTo (P (0.09f, 0.38f)); nose.closeSubPath();
-    g.setColour (juce::Colours::black.withAlpha (0.8f)); g.fillPath (nose);
-    g.setColour (ink); g.strokePath (nose, juce::PathStrokeType (1.2f));
+    auto nose = poly ({ F (0.0f, 0.26f), F (-0.14f, 0.52f), F (0.14f, 0.52f) });
+    g.setColour (juce::Colours::black.withAlpha (0.85f)); g.fillPath (nose);
+    g.setColour (ink); g.strokePath (nose, thin);
 
-    // upper teeth
+    // upper teeth, with two fangs
     g.setColour (ink);
-    for (int i = 0; i < 6; ++i)
+    g.drawLine (juce::Line<float> (P (-0.45f, 0.59f), P (0.45f, 0.59f)), 1.4f);
+    for (float x : { -0.31f, -0.16f, 0.0f, 0.16f, 0.31f })
+        g.drawLine (juce::Line<float> (P (x, 0.59f), P (x, 0.81f)), 1.2f);
+    for (float side : { -1.0f, 1.0f })
     {
-        const float x = -0.3f + 0.12f * (float) i;
-        g.drawRect (juce::Rectangle<float> (P (x, 0.5f), P (x + 0.1f, 0.62f)), 1.0f);
+        auto fang = poly ({ F (side * 0.31f, 0.81f), F (side * 0.24f, 0.81f), F (side * 0.275f, 0.98f) });
+        g.setColour (stone); g.fillPath (fang);
+        g.setColour (ink); g.strokePath (fang, thin);
     }
 
     // ---- the jaw (it speaks with you) ----
-    const float open = 0.32f * jaw;
-    juce::Path j;
-    j.startNewSubPath (P (-0.5f, 0.42f + open * 0.4f));
-    j.quadraticTo (P (-0.52f, 0.9f + open), P (0.0f, 0.95f + open));
-    j.quadraticTo (P (0.52f, 0.9f + open), P (0.5f, 0.42f + open * 0.4f));
-    g.strokePath (j, line);
-    for (int i = 0; i < 6; ++i)
-    {
-        const float x = -0.3f + 0.12f * (float) i;
-        g.drawRect (juce::Rectangle<float> (P (x, 0.66f + open), P (x + 0.1f, 0.76f + open)), 1.0f);
-    }
-    if (jaw > 0.05f) glow (g, P (0.0f, 0.68f + open * 0.5f), 0.4f * s * jaw, soul, 0.25f * jaw);
+    const float open = 0.34f * jaw;
+    if (jaw > 0.05f) glow (g, P (0.0f, 0.9f + open * 0.5f), 0.45f * s * jaw, soul, 0.3f * jaw);
+    auto j = poly ({ F (-0.52f, 0.9f + open), F (0.52f, 0.9f + open), F (0.38f, 1.24f + open), F (-0.38f, 1.24f + open) });
+    g.setColour (stone); g.fillPath (j);
+    g.setColour (ink); g.strokePath (j, line);
+    for (float x : { -0.24f, 0.0f, 0.24f })
+        g.drawLine (juce::Line<float> (P (x, 0.9f + open), P (x, 1.06f + open)), 1.2f);
 
-    // ---- what's on top: crown, horns, stitches, bandage ----
-    g.setColour (ink);
+    // ---- what's on top: the crown, horns, stitches, an iron band ----
     if (creature == 2)   // the crown of the lich
     {
-        juce::Path crown;
-        crown.startNewSubPath (P (-0.62f, -0.62f));
-        const float pts[] = { -0.62f, -0.4f, -0.2f, 0.0f, 0.2f, 0.4f, 0.62f };
-        for (int i = 0; i < 7; ++i)
-            crown.lineTo (P (pts[i], (i % 2 == 0 ? -0.62f : -1.12f) - (i == 3 ? 0.18f : 0.0f) - (i % 2 == 0 ? 0.0f : 0.0f)));
-        crown.lineTo (P (0.62f, -0.5f)); crown.lineTo (P (-0.62f, -0.5f)); crown.closeSubPath();
+        auto crown = poly ({ F (-0.78f, -0.88f), F (-0.86f, -1.38f), F (-0.55f, -1.12f), F (-0.36f, -1.5f), F (-0.18f, -1.16f), F (0.0f, -1.72f),
+                             F (0.18f, -1.16f), F (0.36f, -1.5f), F (0.55f, -1.12f), F (0.86f, -1.38f), F (0.78f, -0.88f) });
         g.setColour (skc::bg); g.fillPath (crown);
-        g.setColour (skc::brass.withAlpha (0.9f)); g.strokePath (crown, line);
-        glow (g, P (0.0f, -0.56f), 0.1f * s, soul, 0.5f);
-        g.fillEllipse (juce::Rectangle<float> (P (-0.04f, -0.6f), P (0.04f, -0.52f)));
+        g.setColour (soul.withAlpha (0.9f)); g.strokePath (crown, line);
+        g.strokePath (poly ({ F (-0.8f, -1.0f), F (0.8f, -1.0f) }, false), thin);
+        // a soul gem in the centre spike, and two small ones
+        auto gem = poly ({ F (0.0f, -1.3f), F (-0.07f, -1.17f), F (0.0f, -1.04f), F (0.07f, -1.17f) });
+        glow (g, P (0.0f, -1.17f), 0.25f * s * (0.6f + eyes), soul, 0.3f + 0.5f * eyes);
+        g.setColour (soul.brighter (0.4f)); g.fillPath (gem);
+        for (float x : { -0.42f, 0.42f }) g.fillEllipse (juce::Rectangle<float> (P (x - 0.035f, -0.97f), P (x + 0.035f, -0.9f)));
     }
     else if (creature == 5)   // horns
     {
         for (float side : { -1.0f, 1.0f })
         {
-            juce::Path h;
-            h.startNewSubPath (P (side * 0.45f, -0.72f));
-            h.cubicTo (P (side * 0.9f, -0.95f), P (side * 1.15f, -1.2f), P (side * 0.95f, -1.62f));
-            h.cubicTo (P (side * 0.98f, -1.25f), P (side * 0.75f, -1.0f), P (side * 0.62f, -0.88f));
+            auto h = poly ({ F (side * 0.55f, -0.98f), F (side * 0.95f, -1.18f), F (side * 1.12f, -1.5f), F (side * 1.0f, -1.85f),
+                             F (side * 0.92f, -1.48f), F (side * 0.72f, -1.24f), F (side * 0.42f, -1.03f) });
             g.setColour (skc::bg); g.fillPath (h);
             g.setColour (ink); g.strokePath (h, line);
         }
     }
-    else if (creature == 0)   // ghoul: stitches, and it drools
+    else if (creature == 0)   // ghoul: stitched along the facet, and it drools
     {
-        g.drawLine (juce::Line<float> (P (-0.1f, -0.98f), P (0.05f, -0.4f)), 1.2f);
+        g.drawLine (juce::Line<float> (P (-0.35f, -0.88f), P (0.0f, -0.42f)), 1.2f);
         for (int i = 0; i < 5; ++i)
         {
-            const auto a = P (-0.1f + 0.03f * (float) i, -0.9f + 0.12f * (float) i);
-            g.drawLine (a.x - 0.05f * s, a.y, a.x + 0.05f * s, a.y, 1.0f);
+            const auto a = P (-0.32f + 0.075f * (float) i, -0.84f + 0.095f * (float) i);
+            g.drawLine (a.x - 0.05f * s, a.y - 0.04f * s, a.x + 0.05f * s, a.y + 0.04f * s, 1.0f);
         }
         const float drip = std::fmod ((float) time * 0.35f, 1.0f);
         g.setColour (soul.withAlpha (0.6f * (1.0f - drip)));
-        g.fillEllipse (juce::Rectangle<float> (P (0.18f, 0.96f + open + drip * 0.5f), P (0.24f, 1.04f + open + drip * 0.5f)));
+        g.fillEllipse (juce::Rectangle<float> (P (0.2f, 1.24f + open + drip * 0.4f), P (0.26f, 1.32f + open + drip * 0.4f)));
     }
     else if (creature == 4)   // revenant: an iron band nailed round the skull
     {
-        juce::Path band;
-        band.startNewSubPath (P (-0.88f, -0.42f)); band.quadraticTo (P (0.0f, -0.62f), P (0.88f, -0.42f));
-        band.lineTo (P (0.85f, -0.3f)); band.quadraticTo (P (0.0f, -0.5f), P (-0.85f, -0.3f)); band.closeSubPath();
+        auto band = poly ({ F (-0.97f, -0.62f), F (0.97f, -0.62f), F (0.99f, -0.46f), F (-0.99f, -0.46f) });
         g.setColour (skc::rust.withAlpha (0.35f)); g.fillPath (band);
-        g.setColour (ink); g.strokePath (band, juce::PathStrokeType (1.2f));
-        for (float x : { -0.6f, -0.2f, 0.2f, 0.6f }) g.fillEllipse (juce::Rectangle<float> (P (x - 0.03f, -0.47f), P (x + 0.03f, -0.41f)));
+        g.setColour (ink); g.strokePath (band, thin);
+        for (float x : { -0.7f, -0.25f, 0.25f, 0.7f }) g.fillRect (juce::Rectangle<float> (P (x - 0.03f, -0.57f), P (x + 0.03f, -0.51f)));
     }
 
-    // ---- rot: cracks across the bone ----
+    // ---- rot: cracks across the stone ----
     if (rot > 0.02f)
     {
         juce::Random r (99);
@@ -196,15 +191,56 @@ void LichMap::drawSkull (juce::Graphics& g, juce::Point<float> c, float s, int c
         for (int i = 0; i < n; ++i)
         {
             juce::Path cr;
-            float x = r.nextFloat() * 1.2f - 0.6f, y = r.nextFloat() * 0.9f - 0.95f;
+            float x = r.nextFloat() * 1.2f - 0.6f, y = r.nextFloat() * 0.7f - 0.95f;
             cr.startNewSubPath (P (x, y));
             for (int k = 0; k < 4; ++k)
             {
-                x += (r.nextFloat() - 0.5f) * 0.22f; y += 0.06f + r.nextFloat() * 0.12f;
+                x += (r.nextFloat() - 0.5f) * 0.22f; y += 0.06f + r.nextFloat() * 0.1f;
                 cr.lineTo (P (x, y));
             }
-            g.strokePath (cr, juce::PathStrokeType (1.0f));
+            g.strokePath (cr, thin);
         }
+    }
+}
+
+// The ritual circle the skull sits in: it turns slowly with the dead, and rot chips it away.
+void LichMap::drawCircle (juce::Graphics& g, juce::Point<float> c, float r)
+{
+    const auto soul = skc::brass;
+    const float spin = circleAngle;
+    const float rot = view.rotNow;
+    juce::Random chips (31);
+    const int segs = 72;
+    for (int ring = 0; ring < 2; ++ring)
+    {
+        const float rr = ring == 0 ? r : r * 0.88f;
+        g.setColour (ring == 0 ? soul.withAlpha (0.55f) : skc::text.withAlpha (0.3f));
+        for (int i = 0; i < segs; ++i)
+        {
+            if (chips.nextFloat() < rot * 0.45f) continue;   // chipped away
+            const float a0 = spin * (ring == 0 ? 1.0f : -0.6f) + juce::MathConstants<float>::twoPi * (float) i / (float) segs;
+            const float a1 = a0 + juce::MathConstants<float>::twoPi / (float) segs;
+            g.drawLine (c.x + std::cos (a0) * rr, c.y + std::sin (a0) * rr, c.x + std::cos (a1) * rr, c.y + std::sin (a1) * rr, ring == 0 ? 1.3f : 0.8f);
+        }
+    }
+    // tick marks and runes between the two rings
+    g.setColour (soul.withAlpha (0.8f));
+    for (int i = 0; i < 8; ++i)
+    {
+        const float a = spin + juce::MathConstants<float>::twoPi * (float) i / 8.0f;
+        auto at = [&] (float rr, float da) { return juce::Point<float> (c.x + std::cos (a + da) * rr, c.y + std::sin (a + da) * rr); };
+        g.drawLine (juce::Line<float> (at (r * 0.88f, 0.0f), at (r, 0.0f)), 1.2f);
+        // a small rune halfway to the next tick
+        const float m = 0.39f, rm = r * 0.94f, h = r * 0.045f;
+        juce::Path rune;
+        switch (i % 4)
+        {
+            case 0: rune.startNewSubPath (at (rm - h, m)); rune.lineTo (at (rm + h, m)); rune.startNewSubPath (at (rm, m - 0.04f)); rune.lineTo (at (rm + h, m)); break;
+            case 1: rune.startNewSubPath (at (rm - h, m - 0.04f)); rune.lineTo (at (rm + h, m)); rune.lineTo (at (rm - h, m + 0.04f)); break;
+            case 2: rune.startNewSubPath (at (rm - h, m)); rune.lineTo (at (rm + h, m)); rune.startNewSubPath (at (rm, m - 0.035f)); rune.lineTo (at (rm, m + 0.035f)); break;
+            default: rune.startNewSubPath (at (rm + h, m - 0.035f)); rune.lineTo (at (rm - h, m)); rune.lineTo (at (rm + h, m + 0.035f)); break;
+        }
+        g.strokePath (rune, juce::PathStrokeType (1.1f));
     }
 }
 
@@ -213,26 +249,12 @@ void LichMap::paint (juce::Graphics& g)
     beginClip (g);
     const auto b = getLocalBounds().toFloat();
     const int creature = juce::jlimit (0, 5, (int) std::lround (param (pCreature)));
-    const auto c = juce::Point<float> (b.getCentreX(), b.getCentreY() - 8.0f);
-    const float s = 92.0f * std::pow (2.0f, -param (pThroat) / 48.0f);
+    const auto c = juce::Point<float> (b.getCentreX(), b.getCentreY() + 14.0f);
+    const float s = 74.0f * std::pow (2.0f, -param (pThroat) / 48.0f);
     const auto soul = skc::brass;
 
-    // the crypt arch behind
+    drawCircle (g, c, s * 1.5f);
     {
-        juce::Path arch;
-        arch.startNewSubPath (c.x - 210.0f, b.getBottom());
-        arch.lineTo (c.x - 210.0f, c.y - 40.0f);
-        arch.quadraticTo (c.x - 210.0f, c.y - 175.0f, c.x, c.y - 178.0f);
-        arch.quadraticTo (c.x + 210.0f, c.y - 175.0f, c.x + 210.0f, c.y - 40.0f);
-        arch.lineTo (c.x + 210.0f, b.getBottom());
-        g.setColour (skc::line.withAlpha (0.5f));
-        g.strokePath (arch, juce::PathStrokeType (1.2f));
-        for (int i = 0; i < 9; ++i)   // stone joints
-        {
-            const float y = c.y - 20.0f + (float) i * 26.0f;
-            g.drawLine (c.x - 222.0f, y, c.x - 198.0f, y, 1.0f);
-            g.drawLine (c.x + 198.0f, y, c.x + 222.0f, y, 1.0f);
-        }
         // candles
         for (float side : { -1.0f, 1.0f })
         {
@@ -256,7 +278,7 @@ void LichMap::paint (juce::Graphics& g)
         const float present = juce::jlimit (0.0f, 1.0f, view.dead * 1.2f) * (0.35f + 0.65f * view.deadLevel[(size_t) i]);
         if (present < 0.02f) continue;
         const float a = -2.6f + 1.73f * (float) i + 0.15f * std::sin ((float) time * 0.4f + (float) i);
-        const juce::Point<float> p (c.x + std::cos (a) * 175.0f, c.y + std::sin (a) * 95.0f + 6.0f * std::sin ((float) time * 1.1f + (float) i * 2.0f));
+        const juce::Point<float> p (c.x + std::cos (a) * 205.0f, c.y + std::sin (a) * 118.0f + 6.0f * std::sin ((float) time * 1.1f + (float) i * 2.0f));
         juce::Path w;
         w.startNewSubPath (p.x - 12.0f, p.y + 22.0f);
         w.lineTo (p.x - 12.0f, p.y);
