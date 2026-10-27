@@ -80,6 +80,44 @@ void LichMap::drawSkull (juce::Graphics& g, juce::Point<float> c, float s, int c
         }
     }
 
+    if (creature == 8)   // goblin: long pointed ears
+    {
+        for (float side : { -1.0f, 1.0f })
+        {
+            const float tw = 0.05f * std::sin ((float) time * 1.7f + side);
+            auto ear = poly ({ F (side * 0.92f, -0.55f), F (side * 1.95f, -1.05f + tw), F (side * 0.98f, -0.05f) });
+            g.setColour (stone); g.fillPath (ear);
+            g.setColour (ink); g.strokePath (ear, line);
+            g.setColour (ink.withAlpha (0.45f));
+            g.strokePath (poly ({ F (side * 1.05f, -0.42f), F (side * 1.6f, -0.86f + tw), F (side * 1.05f, -0.2f) }, false), thin);
+        }
+    }
+    else if (creature == 9)   // insectoid: antennae
+    {
+        g.setColour (ink.withAlpha (0.8f));
+        for (float side : { -1.0f, 1.0f })
+        {
+            const float tw = 0.12f * std::sin ((float) time * 3.1f + side * 1.3f);
+            juce::Path a;
+            a.startNewSubPath (P (side * 0.25f, -0.98f));
+            a.quadraticTo (P (side * 0.55f, -1.9f), P (side * (1.15f + tw), -2.05f + tw * 0.5f));
+            g.strokePath (a, line);
+            g.fillEllipse (juce::Rectangle<float> (P (side * (1.15f + tw) - 0.06f, -2.11f + tw * 0.5f), P (side * (1.15f + tw) + 0.06f, -1.99f + tw * 0.5f)));
+        }
+    }
+    else if (creature == 6)   // dragon: horns swept back
+    {
+        for (float side : { -1.0f, 1.0f })
+        {
+            auto h = poly ({ F (side * 0.62f, -0.95f), F (side * 1.25f, -1.2f), F (side * 1.85f, -1.75f), F (side * 1.28f, -1.38f), F (side * 0.78f, -1.12f) });
+            g.setColour (skc::bg); g.fillPath (h);
+            g.setColour (ink); g.strokePath (h, line);
+            auto h2 = poly ({ F (side * 0.95f, -0.6f), F (side * 1.55f, -0.75f), F (side * 1.95f, -1.15f), F (side * 1.45f, -0.95f), F (side * 1.0f, -0.78f) });
+            g.setColour (skc::bg); g.fillPath (h2);
+            g.setColour (ink.withAlpha (0.7f)); g.strokePath (h2, thin);
+        }
+    }
+
     // ---- the carved skull ----
     auto skull = poly ({ F (-0.69f, -1.03f), F (0.69f, -1.03f), F (1.0f, -0.52f), F (0.93f, 0.21f), F (0.62f, 0.48f), F (0.52f, 0.83f),
                          F (-0.52f, 0.83f), F (-0.62f, 0.48f), F (-0.93f, 0.21f), F (-1.0f, -0.52f) });
@@ -182,6 +220,86 @@ void LichMap::drawSkull (juce::Graphics& g, juce::Point<float> c, float s, int c
         for (float x : { -0.7f, -0.25f, 0.25f, 0.7f }) g.fillRect (juce::Rectangle<float> (P (x - 0.03f, -0.57f), P (x + 0.03f, -0.51f)));
     }
 
+    else if (creature == 6)   // dragon: a ridge of spikes, smoke from the nose
+    {
+        for (int i = 0; i < 5; ++i)
+        {
+            const float x = -0.4f + 0.2f * (float) i;
+            auto sp = poly ({ F (x - 0.08f, -1.02f), F (x, -1.25f - 0.07f * (2 - std::abs (i - 2))), F (x + 0.08f, -1.02f) });
+            g.setColour (skc::bg); g.fillPath (sp);
+            g.setColour (ink); g.strokePath (sp, thin);
+        }
+        if (view.level > 0.05f)
+            for (int i = 0; i < 4; ++i)
+            {
+                const float ph = std::fmod ((float) time * 0.6f + 0.25f * (float) i, 1.0f);
+                g.setColour (skc::text.withAlpha (0.25f * (1.0f - ph) * juce::jmin (1.0f, view.level * 2.0f)));
+                const auto q = P ((i % 2 == 0 ? -0.1f : 0.1f) * (1.0f + 3.0f * ph), 0.45f - 0.9f * ph);
+                g.fillEllipse (q.x - 3.0f - 6.0f * ph, q.y - 3.0f - 6.0f * ph, 6.0f + 12.0f * ph, 6.0f + 12.0f * ph);
+            }
+    }
+    else if (creature == 7)   // orc / troll: tusks up from the jaw, a heavy brow
+    {
+        for (float side : { -1.0f, 1.0f })
+        {
+            auto t = poly ({ F (side * 0.4f, 0.98f + open), F (side * 0.5f, 0.42f + open * 0.3f), F (side * 0.28f, 0.94f + open) });
+            g.setColour (skc::steel.withAlpha (0.9f).interpolatedWith (stone, 0.5f)); g.fillPath (t);
+            g.setColour (ink); g.strokePath (t, thin);
+        }
+        g.strokePath (poly ({ F (-0.92f, -0.46f), F (0.0f, -0.2f), F (0.92f, -0.46f) }, false), juce::PathStrokeType (3.4f));
+    }
+    else if (creature == 9)   // insectoid: mandibles, and many little eyes
+    {
+        for (float side : { -1.0f, 1.0f })
+        {
+            const float clack = 0.08f * jaw;
+            auto m = poly ({ F (side * 0.42f, 1.05f + open), F (side * (0.62f + clack), 1.32f + open), F (side * (0.18f - clack), 1.55f + open), F (side * (0.4f + clack), 1.3f + open) });
+            g.setColour (stone); g.fillPath (m);
+            g.setColour (ink); g.strokePath (m, thin);
+        }
+        for (int i = 0; i < 6; ++i)
+        {
+            const auto e = P (-0.42f + 0.168f * (float) i, -0.55f + 0.05f * std::abs ((float) i - 2.5f));
+            glow (g, e, 0.1f * s * (0.5f + eyes), soul, 0.2f + 0.5f * eyes);
+            g.setColour (soul.brighter (0.3f).withAlpha (0.5f + 0.5f * eyes));
+            g.fillEllipse (e.x - 0.035f * s, e.y - 0.035f * s, 0.07f * s, 0.07f * s);
+        }
+    }
+    else if (creature == 10)   // eldritch: a third eye, tentacles where the jaw ends
+    {
+        const auto e = P (0.0f, -0.55f);
+        glow (g, e, 0.3f * s * (0.5f + eyes), soul, 0.3f + 0.6f * eyes);
+        auto eye = poly ({ F (-0.17f, -0.55f), F (0.0f, -0.66f), F (0.17f, -0.55f), F (0.0f, -0.44f) });
+        g.setColour (juce::Colours::black); g.fillPath (eye);
+        g.setColour (soul.brighter (0.4f)); g.strokePath (eye, thin);
+        g.fillEllipse (e.x - 0.035f * s, e.y - 0.07f * s, 0.07f * s, 0.14f * s);
+        g.setColour (ink.withAlpha (0.75f));
+        for (int i = 0; i < 6; ++i)
+        {
+            const float x = -0.34f + 0.136f * (float) i;
+            const float sw = 0.14f * std::sin ((float) time * 1.6f + (float) i * 1.1f);
+            juce::Path t;
+            t.startNewSubPath (P (x, 1.18f + open));
+            t.cubicTo (P (x + sw, 1.45f + open), P (x - sw, 1.65f + open), P (x + sw * 1.5f, 1.9f + open + 0.05f * (float) (i % 3)));
+            g.strokePath (t, juce::PathStrokeType (2.0f - 0.15f * (float) (i % 3), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+    }
+    else if (creature == 11)   // construct: a riveted plate and a speaker grille
+    {
+        auto plate = poly ({ F (-0.62f, -0.98f), F (0.62f, -0.98f), F (0.62f, -0.62f), F (-0.62f, -0.62f) });
+        g.setColour (skc::steel.withAlpha (0.25f)); g.fillPath (plate);
+        g.setColour (ink); g.strokePath (plate, thin);
+        for (float x : { -0.55f, 0.55f }) for (float y : { -0.92f, -0.68f })
+            g.fillEllipse (juce::Rectangle<float> (P (x - 0.03f, y - 0.03f), P (x + 0.03f, y + 0.03f)));
+        for (int i = 0; i < 4; ++i)
+        {
+            const float y = 0.95f + open + 0.07f * (float) i;
+            g.drawLine (juce::Line<float> (P (-0.28f, y), P (0.28f, y)), 1.0f);
+        }
+        g.drawLine (juce::Line<float> (P (0.0f, -0.98f), P (0.0f, -1.35f)), 1.4f);
+        glow (g, P (0.0f, -1.38f), 0.12f * s, soul, 0.3f + 0.6f * (std::fmod ((float) time, 1.0f) < 0.5f ? 1.0f : 0.2f));
+    }
+
     // ---- rot: cracks across the stone ----
     if (rot > 0.02f)
     {
@@ -248,8 +366,11 @@ void LichMap::paint (juce::Graphics& g)
 {
     beginClip (g);
     const auto b = getLocalBounds().toFloat();
-    const int creature = juce::jlimit (0, 5, (int) std::lround (param (pCreature)));
-    const auto c = juce::Point<float> (b.getCentreX(), b.getCentreY() + 14.0f);
+    const int creature = juce::jlimit (0, kNumCreatures - 1, (int) std::lround (param (pCreature)));
+    // possession shakes it
+    juce::Random shake ((juce::int64) (time * 60.0));
+    const float sh = 6.0f * view.possessed;
+    const auto c = juce::Point<float> (b.getCentreX() + sh * (shake.nextFloat() - 0.5f), b.getCentreY() + 14.0f + sh * (shake.nextFloat() - 0.5f));
     const float s = 74.0f * std::pow (2.0f, -param (pThroat) / 48.0f);
     const auto soul = skc::brass;
 
@@ -308,7 +429,22 @@ void LichMap::paint (juce::Graphics& g)
         }
     }
 
+    if (view.secondCreature >= 0 && param (pSecondLevel) > 0.5f)
+    {
+        g.beginTransparencyLayer (0.12f + 0.3f * view.second);
+        drawSkull (g, { c.x - s * 0.55f, c.y - s * 0.42f }, s * 0.8f, view.secondCreature);
+        g.endTransparencyLayer();
+    }
+
     drawSkull (g, c, s, creature);
+
+    if (view.whisper > 0.0f)
+    {
+        // the whisper closing in, just before the words
+        const float r = s * (2.6f - 1.4f * view.whisper);
+        g.setColour (skc::text.withAlpha (0.35f * view.whisper));
+        g.drawEllipse (c.x - r, c.y - r * 0.8f, r * 2.0f, r * 1.6f, 1.0f);
+    }
 
     // the drag cursor: pitch up/down, rot sideways
     {
@@ -321,6 +457,14 @@ void LichMap::paint (juce::Graphics& g)
     g.setFont (skc::sans (9.0f, true));
     g.drawText (juce::String (kCreatures[creature]).toUpperCase(), juce::Rectangle<float> (b.getRight() - 160.0f, b.getBottom() - 22.0f, 148.0f, 12.0f),
                 juce::Justification::centredRight, false);
+    {
+        juce::String st;
+        if (view.gated) st = "GATED";
+        else if (view.f0 > 0.0f) st = juce::String ((int) std::lround (view.f0)) + " Hz";
+        if (view.possessed > 0.3f) st = "POSSESSED";
+        if (st.isNotEmpty())
+            g.drawText (st, juce::Rectangle<float> (b.getRight() - 160.0f, b.getBottom() - 36.0f, 148.0f, 12.0f), juce::Justification::centredRight, false);
+    }
     if (view.rotNow > 0.01f)
         g.drawText ("ROT " + juce::String ((int) std::lround (view.rotNow * 100.0f)) + " %", juce::Rectangle<float> (12.0f, b.getBottom() - 22.0f, 150.0f, 12.0f),
                     juce::Justification::centredLeft, false);
@@ -346,14 +490,14 @@ void LichMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pPitch
 //==============================================================================
 LichEditor::LichEditor (LichProcessor& p)
     : Editor (p, { "Li", "ch", "your voice, undead",
-                   "LICH", "UNDEAD VOICE", { "CREATURE", "VOICES", "SPELLS", "ROT", "OUTPUT" }, sk::ui::Emblem::skull, 1 }),
+                   "LICH", "UNDEAD VOICE", { "CREATURE", "VOICES", "SPELLS", "BEYOND", "OUTPUT" }, sk::ui::Emblem::skull, 1 }),
       typed (p), map (p)
 {
     setMap (map);
 
     knob (pPitch);
     knob (pThroat);
-    knob (pRasp);
+    knob (pGrowl);
     knob (pDoubles);
     knob (pDead, "Dead");
 
@@ -362,6 +506,9 @@ LichEditor::LichEditor (LichProcessor& p)
     heading (0, "THROAT");
     row (0, pRibcage);
     row (0, pRasp);
+    heading (0, "GROWL");
+    row (0, pGrowl, "Amount");
+    choices (0, pGrowlType, 3);
     note (0, "Pitch moves the voice and its throat together. Throat moves only the throat: down for bigger, up for smaller.", 3);
 
     heading (1, "SUB");
@@ -392,12 +539,23 @@ LichEditor::LichEditor (LichProcessor& p)
     row (2, pEchoTime, "Time");
     row (2, pEchoFb, "Repeats");
 
+    heading (3, "SECOND VOICE");
+    choices (3, pSecond, 4);
+    row (3, pSecondPitch, "Pitch");
+    row (3, pSecondLevel, "Level");
+    heading (3, "PRE-WHISPER (adds 0.4 s latency)");
+    row (3, pPreWhisper, "Amount");
+    heading (3, "POSSESSION");
+    row (3, pPossess, "Amount");
     heading (3, "ROT");
     row (3, pRot);
     choices (3, pDecay, 3);
     button (3, "RESTORE", [this] { typed.sendCommand (cmdRestore); });
-    note (3, "With Rot Over Time on, the voice slowly decays while you play, up to the Rot you set.", 2);
 
+    heading (4, "CLEAN INPUT");
+    row (4, pGate);
+    row (4, pDeEss);
+    toggle (4, pAutoLevel);
     heading (4, "OUTPUT");
     row (4, pWidth, "Spread");
     row (4, pMix);

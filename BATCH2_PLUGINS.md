@@ -90,25 +90,40 @@ shine rings it out after the last note.
 Click the card or **PLAY**; drag **DRAG LOOT TO DAW** out like Castbound.
 
 ## Lich - your voice, undead
-Pick a **Creature** (Ghoul, Wraith, Lich, Banshee, Revenant, Demon): each has its
-own throat, growl, voices of the dead and decay. **Pitch** moves the voice and
-its throat together; **Throat** moves only the throat (down = bigger). The
-**Ribcage** is a hollow chest it rings in, **Rasp** is growl and grit, **The
-Dead** four detuned echoes of you around the room. **Rot** is tape wow and
-flutter, dropouts, lost bits and a darkening voice; **Rot Over Time** lets it
-creep in while you play (RESTORE brings it back). The skull's jaw moves with
-you; drag up/down for pitch, sideways for rot. Works in stereo, binaural and
-5.1/7.1.
-- **VOICES**: **Sub** (one or two octaves down, following your pitch),
-  **Doubles** (1 to 8 copies of the creature, each late, detuned and placed
-  on its own; **Looseness** from a tight double-track to a ragged crowd; you
-  see them as ghost skulls), **Harmony** (a second creature voice at -Octave,
-  -Fifth, Tritone, Minor 3rd, Fifth or Octave) and **Spirit** (an airy ghost
-  an octave up).
-- **SPELLS**: **Chorus** (wide and slow, with its rate), **Tremble** (vibrato
-  for any creature, with its rate), **Hex** (ring modulation, from a buzzing
-  rattle to cold metal) and **Grave Echo** (time and repeats, darkening).
+Pick a **Creature**: Ghoul, Wraith, Lich, Banshee, Revenant, Demon, Dragon,
+Orc/Troll, Goblin, Insectoid (a buzzing voice), Eldritch (many mouths) or
+Construct (a dead monotone, tuned to your pitch). Each has its own throat,
+growl, voices of the dead and decay. Your pitch is tracked, so shifts stay
+clean and the sub, the Death Growl and the Construct follow it. **Pitch**
+moves the voice and its throat together; **Throat** moves the voice's own
+shape (a 20-band formant shifter: down = bigger, without sounding slowed
+down). The **Ribcage** is a hollow chest it rings in, **Rasp** is grit, **The
+Dead** four detuned echoes of you around the room. The skull's jaw moves with
+you, each creature has its own skull; drag up/down for pitch, sideways for
+rot. Works in stereo, binaural and 5.1/7.1. 31 presets (Undead, Demonic,
+Beast, Eldritch, Machine).
+- **CREATURE**: creature, Ribcage, Rasp, and **Growl** (Vocal Fry, Death
+  Growl, Roar, Gargle, Hiss).
+- **VOICES**: **Sub** (one or two octaves down; synthesised from your
+  tracked pitch while you sing), **Doubles** (1 to 8 copies, **Looseness**
+  from a tight double-track to a ragged crowd; drawn as ghost skulls),
+  **Harmony** (-Octave, -Fifth, Tritone, Minor 3rd, Fifth, Octave) and
+  **Spirit** (an airy ghost an octave up).
+- **SPELLS**: **Chorus**, **Tremble**, **Hex** (ring modulation) and **Grave
+  Echo**.
+- **BEYOND**: **Second Voice** (another creature under the first, with its
+  own pitch and level; drawn as a second skull), **Pre-Whisper** (your words
+  reversed and whispered, swelling in just before you say them; while it's on
+  the plugin reports 0.4 s more latency and the DAW compensates),
+  **Possession** (pitch jumps, octave drops and stutters, more and wilder
+  with the amount; the skull shakes) and **Rot** (tape wow and flutter,
+  dropouts, lost bits; **Rot Over Time** lets it creep in, RESTORE brings it
+  back).
+- **OUTPUT**: **Clean Input** (Gate, De-Ess, **Auto Level**, which keeps the
+  creature about as loud as you whatever the settings), then the output.
 - 1.1.0 removed Whisper (the breathy double) and its BREATH page.
+- Kit: an engine can now change its latency while it runs (optional
+  `Dsp::maxLatencySamples()`); the host is told on the message thread.
 
 ## Reliquary - your sound strikes an old relic
 Drop a sound (or use the built-in mallet), or **ARM INPUT** and play something

@@ -24,6 +24,9 @@
 // memorySwapped(), setCaptureAllowed (bool).
 // Optional: setTransport (double bpm, double ppq, bool playing), called once
 // per block with the host's tempo and position (for tempo-synced engines).
+// Optional: maxLatencySamples(): the engine's latency may change at run time
+// (getLatencySamples() is checked every block, never above this); the host
+// is told on the message thread.
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
@@ -145,6 +148,11 @@ namespace sk
     template <class X, class = void> struct HasProduct : std::false_type {};
     template <class X> struct HasProduct<X, std::void_t<decltype (X::product)>> : std::true_type {};
 
+    // Can the engine's latency change while it runs? (optional Dsp::maxLatencySamples)
+    template <class D, class = void> struct HasMaxLatency : std::false_type {};
+    template <class D>
+    struct HasMaxLatency<D, std::void_t<decltype (std::declval<const D&>().maxLatencySamples())>> : std::true_type {};
+
     template <class X> bool licensedFor()
     {
         if constexpr (HasProduct<X>::value) return sk::lic::isLicensed (X::product);
@@ -228,7 +236,9 @@ namespace sk
 
             latency = dsp.getLatencySamples();
             setLatencySamples (latency);
-            dryDelay.assign ((size_t) (sk::MaxOut * (latency + 1)), 0.0f);
+            int maxLat = latency;
+            if constexpr (HasMaxLatency<Dsp>::value) maxLat = juce::jmax (latency, dsp.maxLatencySamples());
+            dryDelay.assign ((size_t) (sk::MaxOut * (maxLat + 1)), 0.0f);
             updateLayout();
             dryPos = 0;
             wetSmooth.reset (sampleRate, 0.02);
@@ -317,6 +327,18 @@ namespace sk
             float v[N];
             for (int i = 0; i < N; ++i) v[i] = raw[(size_t) i]->load();
             dsp.setParams (v);
+            if constexpr (HasMaxLatency<Dsp>::value)
+            {
+                const int nl = juce::jlimit (0, juce::jmax (0, (int) dryDelay.size() / sk::MaxOut - 1), dsp.getLatencySamples());
+                if (nl != latency)
+                {
+                    // the bypass path follows at once; the host hears about it on the message thread
+                    latency = nl;
+                    std::fill (dryDelay.begin(), dryDelay.end(), 0.0f);
+                    dryPos = 0;
+                    latencyNotifier.triggerAsyncUpdate();
+                }
+            }
             wetSmooth.setTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
 
             if constexpr (T::hasMemory)
@@ -927,6 +949,14 @@ namespace sk
 
         std::vector<float> dryDelay;
         int dryPos = 0, latency = 0;
+
+        struct LatencyNotifier : juce::AsyncUpdater
+        {
+            explicit LatencyNotifier (SkProcessor& o) : owner (o) {}
+            void handleAsyncUpdate() override { owner.setLatencySamples (owner.latency); }
+            SkProcessor& owner;
+        };
+        LatencyNotifier latencyNotifier { *this };
 
         mutable juce::SpinLock viewLock;
         View view {};

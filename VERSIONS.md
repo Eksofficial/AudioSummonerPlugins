@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.1.0 | Castbound | 1.1.0 |
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
 | Warband | 1.2.0 | Loot | 1.0.0 |
-| Beastiary | 1.2.0 | Lich | 1.1.0 |
+| Beastiary | 1.2.0 | Lich | 1.2.0 |
 | Siegecraft | 1.1.0 | Reliquary | 1.1.0 |
 | Haunt | 1.1.0 | Portal | 1.1.0 |
 | Incant | 1.1.0 | Gnomicide | 1.1.0 |
@@ -39,6 +39,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Lich 1.2.0 (2026-10-27, pushed; not built or auditioned yet)
+- **Pitch tracking**: the shifters' grains follow your pitch (cleaner
+  shifts), the Sub is synthesised from it while you sing.
+- **Throat** now moves the voice's own formants (a 20-band shifter), not only
+  the creature's resonances.
+- **Growl** with five types: Vocal Fry, Death Growl, Roar, Gargle, Hiss.
+- **Clean Input**: Gate, De-Ess, Auto Level (on by default: every preset
+  comes out within about 2 dB of your level).
+- Six new creatures: Dragon, Orc/Troll, Goblin, Insectoid, Eldritch,
+  Construct (monotone), each with its own skull.
+- **Second Voice**, **Pre-Whisper** (adds 0.4 s of latency while it's on) and
+  **Possession** on a new BEYOND page (Rot moved there).
+- 31 presets in five families; the old ones are among them, renamed.
+- Kit: runtime latency changes (`Dsp::maxLatencySamples()`); no other plugin
+  uses it, so nothing else changes.
 
 ### Warband 1.2.0 (2026-10-27, pushed; not built or auditioned yet)
 - **Tame** (new TONE page): when the lows or the highs pile up against the
