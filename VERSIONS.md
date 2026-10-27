@@ -35,10 +35,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Incant | 1.1.0 | Gnomicide | 1.1.0 |
 | Hearth | 1.1.0 | Mimic | 1.1.0 |
 | Weathercaller | 1.1.0 | Bonecrawl | 1.1.0 |
-| | | ItsComing | 1.0.0 |
+| | | ItsComing | 1.1.0 |
 
 ## Changelog
 Newest first.
+
+### It's Coming 1.1.0 (2026-10-27, pushed; not built or auditioned yet)
+- A first-person crawl: a sword, skeletons that get tougher every wave (bone
+  knights from depth 4), and it gains on you while you're slow or get hit;
+  every kill pushes it back. Caught: the slam, then you wake at depth 1.
+  HIDE kept (skeletons lose you, it may pass) with a breath meter.
+- New **Hunt** choice "The Crawl" (default) ahead of the automatic hunts;
+  new **Fight** level; fight sounds cut from your track. Three new presets.
 
 ### Beastiary 1.2.0, Leviathan 1.2.0, Gauntlet 1.1.0 (2026-10-27, pushed; not built or auditioned yet)
 - **Beastiary**: Wings and Footsteps are gone. Wet Mouth is back to the earlier
