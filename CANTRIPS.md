@@ -53,3 +53,24 @@ effect on your track. **Effect** sets how much you hear.
 - Affixes (shared with Bonecrawl, `SkAffix.h`): Echo, Reverb, Pitch Up, Pitch
   Down, Crush, Drive, Muffle, Shimmer, Chorus, Tremolo, Stutter, Reverse,
   Drown, Wide, Ring.
+
+## Bonecrawl - a little dungeon crawl where your gear is the effect
+Click to walk, click a monster to fight it (standing still, you fight back on
+your own), right-click for a whirlwind (the blue orb shows when it's ready).
+Skeletons and demons come with your track: louder parts send more of them,
+and hits send skeletons. Kill enough and the stairs open at the back; take
+them down. Each floor is harder, every fifth has a boss (the Pit Lord), elites
+(gold name) drop better loot. Dying costs a quarter of your gold and a floor.
+
+Your five pieces of gear are the effect on your track, one affix each:
+weapons drive, crush, ring or stutter; rings echo, reverse, tremble or
+chorus; amulets reverberate, shimmer or drown; boots widen, pitch up or
+chorus; helms muffle, pitch down or crush. Rarer gear sounds stronger and
+makes you stronger (damage, armour, speed). Loot goes in your bag: click it to
+equip (the old piece is sold), right-click to sell. Right-click a piece of gear
+to reroll it for gold. Potions drop from monsters; the POTION button heals half.
+
+Your sound only changes when you equip something, and the gear is stored as
+parameters. **Rest at camp** pauses the fight; **Battle Sounds** (in the
+drawer) sets the level of the fight. The run (level, gold, depth, bag) is
+saved with the project; NEW RUN in the drawer starts over.

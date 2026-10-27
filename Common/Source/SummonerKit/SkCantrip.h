@@ -176,6 +176,20 @@ namespace sk::cantrip
         return sp;
     }
 
+
+    // A sprite into a Graphics context, 'scale' screen pixels per sprite pixel.
+    inline void drawSprite (juce::Graphics& g, const Sprite& s, int x, int y, int scale)
+    {
+        for (int j = 0; j < s.h; ++j)
+            for (int i = 0; i < s.w; ++i)
+            {
+                const uint32_t c = s.px[(size_t) (j * s.w + i)];
+                if (c == 0u) continue;
+                g.setColour (juce::Colour (c));
+                g.fillRect (x + i * scale, y + j * scale, scale, scale);
+            }
+    }
+
     class Pix
     {
     public:
@@ -210,7 +224,16 @@ namespace sk::cantrip
                 for (int i = 0; i < s.w; ++i)
                 {
                     const uint32_t c = s.px[(size_t) (j * s.w + (flip ? s.w - 1 - i : i))];
-                    if (c != 0u) set (x + i, y + j, tint != 0u ? tint : c);
+                    if (c != 0u) set (x + i, y + j, tint != 0u ? juce::Colour (c).interpolatedWith (juce::Colour (tint), 0.6f).getARGB() : c);
+                }
+        }
+        void spriteScaled (const Sprite& s, int x, int y, int k, bool flip = false, uint32_t tint = 0u)
+        {
+            for (int j = 0; j < s.h; ++j)
+                for (int i = 0; i < s.w; ++i)
+                {
+                    const uint32_t c = s.px[(size_t) (j * s.w + (flip ? s.w - 1 - i : i))];
+                    if (c != 0u) rect (x + i * k, y + j * k, k, k, tint != 0u ? juce::Colour (c).interpolatedWith (juce::Colour (tint), 0.6f).getARGB() : c);
                 }
         }
         // squashed vertically (0..1 of its height, from the feet up)

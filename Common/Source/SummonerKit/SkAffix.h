@@ -64,10 +64,10 @@ namespace sk::affix
         }
 
         // types / amounts: four slots (0..1 amounts). bpm for the synced ones.
-        void set (const int* types, const float* amounts, double bpm)
+        void set (const int* types, const float* amounts, double bpm, int count = 4)
         {
             amt.fill (0.0);
-            for (int i = 0; i < 4; ++i)
+            for (int i = 0; i < count; ++i)
                 if (types[i] > none && types[i] < kNumTypes) amt[(size_t) types[i]] = std::max (amt[(size_t) types[i]], (double) amounts[i]);
             beat = 60.0 / std::max (40.0, std::min (240.0, bpm)) * sr;
 
