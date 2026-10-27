@@ -482,7 +482,7 @@ namespace sk
             for (int i = 0; i < dstLen; ++i) dst[i] = i < srcLen ? src[i] : 0.0f;
             return;
         }
-        constexpr int zeros = 16, res = 512;
+        static constexpr int zeros = 16, res = 512;   // static: MSVC won't let the lambda below use plain locals uncaptured
         static const std::vector<float> table = []
         {
             std::vector<float> t ((size_t) (zeros * res + 2), 0.0f);
