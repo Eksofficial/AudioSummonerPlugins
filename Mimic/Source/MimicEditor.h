@@ -49,12 +49,13 @@ private:
 };
 
 //==============================================================================
-// Your stash: kept items. Click to wear one, right-click to throw it away,
-// "+" keeps the item you're wearing.
+// Your stash: kept items. Click one to stack it (its effect adds to what you
+// wear), right-click for Wear / Solo / Throw away. "+" keeps what you wear.
 class StashRow : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    explicit StashRow (MimicEditor& e) : owner (e) { setTooltip ("Your stash. Click an item to wear it, right-click to throw it away. + keeps what you're wearing."); }
+    explicit StashRow (MimicEditor& e) : owner (e) {}
+    void mouseMove (const juce::MouseEvent& e) override;
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
     static constexpr int kVisible = 6;
@@ -72,7 +73,13 @@ public:
     sk::affix::Item current() const;
     void wear (const sk::affix::Item& it);
     std::vector<sk::affix::Item> stash;
+    std::vector<bool> stacked;   // per stash item: its effect adds to what you wear
+    int solo = -2;               // -2 none, -1 the worn item alone, 0.. one stash item alone
     void saveStash();
+    void applyStack();           // the stack (and solo) into the parameters
+    void toggleStack (int i);
+    void setSolo (int i);
+    void removeFromStash (int i);
     void keepCurrent();
     void revealNow();
     void hitMimic();

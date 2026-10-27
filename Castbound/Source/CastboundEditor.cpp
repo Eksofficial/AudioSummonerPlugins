@@ -38,6 +38,9 @@ CastMap::CastMap (CastboundProcessor& p)
 {
     castButton.onClick = [this] { typed.sendCommand (cmdCast); };
     addAndMakeVisible (castButton);
+    armButton.onClick = [this] { typed.sendCommand (cmdArm); };
+    armButton.setTooltip ("Arm, then play something on the track: it is recorded as your sound and cast. Click again to cancel.");
+    addAndMakeVisible (armButton);
     shot.chip.readyText = "DRAG SPELL TO DAW";
     shot.chip.busyText = "BINDING SPELL...";
     addAndMakeVisible (shot.chip);
@@ -46,6 +49,7 @@ CastMap::CastMap (CastboundProcessor& p)
 void CastMap::resized()
 {
     castButton.setBounds (getWidth() - 12 - 96, 12, 96, 30);
+    armButton.setBounds (getWidth() - 12 - 96, 48, 96, 24);
     shot.chip.setBounds (getWidth() - 12 - 96 - 8 - 160, 12, 160, 30);
 }
 
@@ -68,6 +72,9 @@ void CastMap::tick()
 {
     haveView = typed.copyView (view) || haveView;
     shot.poll (view.memVersion);
+    if (haveView) shot.pollCaptures (view.captures);
+    armButton.setToggleState (view.armed || view.recording, juce::dontSendNotification);
+    armButton.setButtonText (view.recording ? "RECORDING" : (view.armed ? "ARMED..." : "ARM INPUT"));
     errorAge += 1.0f / 30.0f;
 
     // the orb's trail
@@ -205,6 +212,21 @@ void CastMap::paint (juce::Graphics& g)
         g.setColour (cardHover ? skc::text : skc::dim);
         g.drawLine (x.getX(), x.getY(), x.getRight(), x.getBottom(), 1.3f);
         g.drawLine (x.getRight(), x.getY(), x.getX(), x.getBottom(), 1.3f);
+    }
+    if (view.armed || view.recording)
+    {
+        const float a = 0.5f + 0.5f * std::sin ((float) time * 6.0f);
+        const auto cr = cardRect();
+        g.setColour (skc::rust.withAlpha (0.4f + 0.6f * a));
+        g.fillEllipse (cr.getRight() + 8.0f, cr.getY() + 6.0f, 10.0f, 10.0f);
+        g.setFont (skc::sans (9.5f, true));
+        g.drawText (view.recording ? "RECORDING" : "PLAY SOMETHING", juce::Rectangle<float> (cr.getRight() + 22.0f, cr.getY() + 4.0f, 120.0f, 14.0f),
+                    juce::Justification::centredLeft, false);
+        if (view.recording)
+        {
+            g.setColour (skc::rust.withAlpha (0.8f));
+            g.fillRect (cr.getX(), cr.getBottom() + 2.0f, cr.getWidth() * view.recProgress, 2.0f);
+        }
     }
 
     // the timeline: charge, cast, flight, impact, aura
@@ -355,6 +377,7 @@ CastboundEditor::CastboundEditor (CastboundProcessor& p)
     heading (0, "YOUR SOUND");
     row (0, pPitch);   // (Power lives on its big knob only)
     button (0, "LOAD SOUND...", [this] { map.browse(); });
+    button (0, "ARM: RECORD FROM THE TRACK", [this] { typed.sendCommand (cmdArm); });
     button (0, "USE THE BUILT-IN SPARK", [this] { map.forget(); });
     heading (0, "CASTING");
     choices (0, pTrigger, 2);

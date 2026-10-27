@@ -287,9 +287,15 @@ void StashRow::paint (juce::Graphics& g)
         if (i < (int) owner.stash.size() && i < kVisible)
         {
             const auto& it = owner.stash[(size_t) i];
-            g.setColour (af::rarityColour (it.rarity));
-            g.drawRect (r, af::encode (it) == cur ? 2 : 1);
-            sk::cantrip::drawText (g, juce::String (af::kRarities[it.rarity]).substring (0, 1), r.getX() + 7, r.getY() + 4, 2, af::rarityColour (it.rarity), false);
+            const auto rc = af::rarityColour (it.rarity);
+            const bool on = i < (int) owner.stacked.size() && owner.stacked[(size_t) i];
+            const bool heard = owner.solo == -2 ? on : owner.solo == i;
+            if (heard) { g.setColour (rc.withAlpha (0.35f)); g.fillRect (r.reduced (1)); }
+            g.setColour (owner.solo >= -1 && owner.solo != i ? rc.withAlpha (0.35f) : rc);
+            g.drawRect (r, af::encode (it) == cur || heard ? 2 : 1);
+            sk::cantrip::drawText (g, juce::String (af::kRarities[it.rarity]).substring (0, 1), r.getX() + 7, r.getY() + 4, 2, rc, false);
+            if (owner.solo == i) sk::cantrip::drawText (g, "S", r.getRight() - 6, r.getY() + 1, 1, P.gold, false);
+            else if (on) { g.setColour (P.gold); g.fillRect (r.getRight() - 5, r.getY() + 2, 3, 3); }
         }
         else if (i == juce::jmin ((int) owner.stash.size(), kVisible))
         {
@@ -299,20 +305,55 @@ void StashRow::paint (juce::Graphics& g)
         }
         else { g.setColour (P.edge); g.drawRect (r, 1); }
     }
+    if (owner.solo >= -1)
+        sk::cantrip::drawText (g, owner.solo == -1 ? "SOLO: WORN" : "SOLO", 70 + (kVisible + 1) * 27 + 4, 4, 2, P.gold, false);
+}
+
+void StashRow::mouseMove (const juce::MouseEvent& e)
+{
+    const int i = (e.x - 70) / 27;
+    if (e.x >= 70 && i >= 0 && i < (int) owner.stash.size() && i < kVisible)
+    {
+        const auto& it = owner.stash[(size_t) i];
+        juce::String s = af::itemName (it) + "\n";
+        for (int k = 0; k < 4; ++k)
+            if (it.type[(size_t) k] > 0) s << af::kTypeNames[it.type[(size_t) k]] << " " << juce::roundToInt (it.amount[(size_t) k] * 100.0f) << "%   ";
+        s << "\nClick: stack it on what you wear (or take it off).  Right-click: wear, solo or throw away.";
+        setTooltip (s);
+    }
+    else if (e.x < 70) setTooltip ("Click to solo what you're wearing (click again to hear everything).");
+    else setTooltip ("+ keeps what you're wearing in the stash.");
 }
 
 void StashRow::mouseDown (const juce::MouseEvent& e)
 {
+    if (e.x < 70) { owner.setSolo (owner.solo == -1 ? -2 : -1); repaint(); return; }   // "STASH" label: solo the worn item
     const int i = (e.x - 70) / 27;
-    if (e.x < 70 || i < 0 || i > kVisible) return;
+    if (i < 0 || i > kVisible) return;
     if (i < (int) owner.stash.size() && i < kVisible)
     {
         if (e.mods.isPopupMenu())
         {
-            owner.stash.erase (owner.stash.begin() + i);
-            owner.saveStash();
+            juce::PopupMenu m;
+            const bool on = i < (int) owner.stacked.size() && owner.stacked[(size_t) i];
+            m.addItem (1, on ? "Take it off the stack" : "Stack it (add its effect)");
+            m.addItem (2, owner.solo == i ? "Stop soloing" : "Solo (hear only this item)");
+            m.addItem (3, "Wear it");
+            m.addSeparator();
+            m.addItem (4, "Throw it away");
+            m.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<StashRow> (this), i] (int r)
+            {
+                if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->owner.stash.size())) return;
+                auto& o = safe->owner;
+                if (r == 1) o.toggleStack (i);
+                else if (r == 2) o.setSolo (o.solo == i ? -2 : i);
+                else if (r == 3) o.wear (o.stash[(size_t) i]);
+                else if (r == 4) o.removeFromStash (i);
+                safe->repaint();
+            });
+            return;
         }
-        else owner.wear (owner.stash[(size_t) i]);
+        owner.toggleStack (i);
     }
     else if (i == juce::jmin ((int) owner.stash.size(), kVisible)) owner.keepCurrent();
     repaint();
@@ -331,8 +372,9 @@ MimicEditor::MimicEditor (MimicProcessor& p)
                    "Open chests for items, and every item is an effect on your track. Rarer items carry more and stronger affixes. "
                    "Wooden chests lean warm, Iron crushed and metallic, Gilded shiny (better odds), Cursed dark and strange - big rewards, "
                    "but watch out for mimics: click them until they give up, and they drop something good. "
-                   "Keep items in your stash (+), click one to wear it again. The pity meter guarantees an Epic within 20 chests. "
-                   "What you wear is saved with your project and can be automated." }),
+                   "Keep items in your stash (+). Click a stash item to stack it: its effect adds to what you wear, so effects pile up. "
+                   "Right-click it to wear it, solo it or throw it away; click STASH to solo what you wear. The pity meter guarantees an Epic "
+                   "within 20 chests. What you wear and stack is saved with your project and can be automated." }),
       typed (p), vault (p, *this)
 {
     setScene (vault);
@@ -350,6 +392,10 @@ MimicEditor::MimicEditor (MimicProcessor& p)
     af::Item it;
     for (auto& tok : juce::StringArray::fromTokens (proc.state->state.getProperty ("stash", "").toString(), ";", ""))
         if (af::decode (tok, it)) stash.push_back (it);
+    const auto on = proc.state->state.getProperty ("stashOn", "").toString();
+    stacked.assign (stash.size(), false);
+    for (int i = 0; i < (int) stash.size() && i < on.length(); ++i) stacked[(size_t) i] = on[i] == '1';
+    solo = juce::jlimit (-2, (int) stash.size() - 1, (int) proc.state->state.getProperty ("solo", -2));
 }
 
 MimicEditor::~MimicEditor()
@@ -390,6 +436,57 @@ void MimicEditor::saveStash()
     juce::StringArray s;
     for (auto& it : stash) s.add (af::encode (it));
     proc.state->state.setProperty ("stash", s.joinIntoString (";"), nullptr);
+    juce::String on;
+    stacked.resize (stash.size(), false);
+    for (bool b : stacked) on << (b ? "1" : "0");
+    proc.state->state.setProperty ("stashOn", on, nullptr);
+    proc.state->state.setProperty ("solo", solo, nullptr);
+}
+
+// The stacked items (or the soloed one) become the Stack parameters; the worn
+// item is heard unless a stash item is soloed.
+void MimicEditor::applyStack()
+{
+    std::array<float, af::kNumTypes> a {};
+    for (int i = 0; i < (int) stash.size(); ++i)
+    {
+        const bool use = solo == -2 ? (i < (int) stacked.size() && stacked[(size_t) i]) : solo == i;
+        if (! use) continue;
+        const auto& it = stash[(size_t) i];
+        for (int k = 0; k < 4; ++k)
+        {
+            const int t = it.type[(size_t) k];
+            if (t > 0) a[(size_t) t] = 1.0f - (1.0f - a[(size_t) t]) * (1.0f - it.amount[(size_t) k]);
+        }
+    }
+    for (int t = 1; t < af::kNumTypes; ++t) typed.setParamFromUi (pStack1 + t - 1, std::round (a[(size_t) t] * 100.0f));
+    typed.setParamFromUi (pWornOn, solo == -2 || solo == -1 ? 1.0f : 0.0f);
+    saveStash();
+}
+
+void MimicEditor::toggleStack (int i)
+{
+    if (! juce::isPositiveAndBelow (i, (int) stash.size())) return;
+    stacked.resize (stash.size(), false);
+    stacked[(size_t) i] = ! stacked[(size_t) i];
+    if (solo >= 0) solo = -2;   // stacking ends a solo
+    applyStack();
+}
+
+void MimicEditor::setSolo (int i)
+{
+    solo = juce::jlimit (-2, (int) stash.size() - 1, i);
+    applyStack();
+}
+
+void MimicEditor::removeFromStash (int i)
+{
+    if (! juce::isPositiveAndBelow (i, (int) stash.size())) return;
+    stash.erase (stash.begin() + i);
+    stacked.resize (stash.size() + 1, false);
+    stacked.erase (stacked.begin() + i);
+    if (solo == i) solo = -2; else if (solo > i) --solo;
+    applyStack();
 }
 
 void MimicEditor::keepCurrent()
@@ -397,8 +494,15 @@ void MimicEditor::keepCurrent()
     const auto c = current();
     for (auto& it : stash) if (af::encode (it) == af::encode (c)) return;
     stash.insert (stash.begin(), c);
-    if ((int) stash.size() > StashRow::kVisible) stash.resize ((size_t) StashRow::kVisible);
-    saveStash();
+    stacked.insert (stacked.begin(), false);
+    if (solo >= 0) ++solo;
+    if ((int) stash.size() > StashRow::kVisible)
+    {
+        stash.resize ((size_t) StashRow::kVisible);
+        stacked.resize ((size_t) StashRow::kVisible);
+        if (solo >= StashRow::kVisible) solo = -2;
+    }
+    applyStack();
 }
 
 int MimicEditor::pity() const { return (int) proc.state->state.getProperty ("pity", 0); }

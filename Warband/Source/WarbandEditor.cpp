@@ -720,7 +720,7 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
         sk::lic::showDialog (*this, "Warband", [this] (const juce::String& k) { return proc.activateLicense (k); },
                              [this] { licenseButton.setVisible (false); });
     };
-    licenseButton.setTooltip ("This copy isn't activated: every 45 seconds the sound dips briefly. Click to enter your key.");
+    licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
     proc.recheckLicense();
     addChildComponent (licenseButton);
     licenseButton.setVisible (! proc.licensed.load());

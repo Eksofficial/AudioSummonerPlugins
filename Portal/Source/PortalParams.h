@@ -63,6 +63,22 @@ namespace prt
             { "Teleport on Hits",      { { pMode, 2 }, { pRealm, 2 }, { pHold, 0.4f }, { pTrigger, 1 } } },
             { "Bar-Synced Orbit",      { { pMode, 1 }, { pPath, 0 }, { pSync, 2 }, { pRadius, 4 }, { pPortalX, 0 }, { pPortalY, 4 }, { pPortalSize, 1.5f } } },
             { "Far and High",          { { pMode, 0 }, { pX, 6 }, { pY, 15 }, { pHeight, 40 }, { pRoom, 50 } } },
+            // our world
+            { "Whisper in Your Ear",   { { pMode, 0 }, { pX, -0.8f }, { pY, 0.3f }, { pHeight, 5 }, { pRoom, 5 }, { pPortalX, 14 }, { pPortalY, -14 }, { pPortalSize, 0.5f } } },
+            { "Behind You",            { { pMode, 0 }, { pX, 1.5f }, { pY, -3 }, { pRoom, 20 }, { pPortalX, 14 }, { pPortalY, 14 }, { pPortalSize, 0.5f } } },
+            { "Fly-By",                { { pMode, 1 }, { pPath, 1 }, { pRadius, 14 }, { pRate, 3 }, { pDoppler, 1 }, { pRoom, 15 }, { pPortalX, 14 }, { pPortalY, -14 }, { pPortalSize, 0.5f } } },
+            { "Slow Orbit Overhead",   { { pMode, 1 }, { pPath, 0 }, { pRadius, 3 }, { pRate, 24 }, { pHeight, 50 }, { pPortalX, 14 }, { pPortalY, 14 }, { pPortalSize, 0.5f } } },
+            { "Lost in the Woods",     { { pMode, 1 }, { pPath, 3 }, { pRadius, 8 }, { pRate, 30 }, { pRoom, 45 }, { pPortalX, 14 }, { pPortalY, 14 }, { pPortalSize, 0.5f } } },
+            // the realms
+            { "Ghost Passing Through", { { pMode, 1 }, { pPath, 2 }, { pRealm, 2 }, { pRadius, 6 }, { pRate, 7 }, { pPortalX, 0 }, { pPortalY, 3 }, { pPortalSize, 2 }, { pWarp, 70 } } },
+            { "Swallowed by the Void", { { pMode, 0 }, { pRealm, 0 }, { pX, 0 }, { pY, 8 }, { pPortalX, 0 }, { pPortalY, 8 }, { pPortalSize, 5 }, { pWarp, 100 } } },
+            { "Fire Gate",             { { pMode, 0 }, { pRealm, 3 }, { pX, 2 }, { pY, 5 }, { pPortalX, 2 }, { pPortalY, 5 }, { pPortalSize, 3 }, { pWarp, 90 }, { pRoom, 15 } } },
+            { "Burning Orbit",         { { pMode, 1 }, { pPath, 0 }, { pRealm, 3 }, { pRadius, 5 }, { pRate, 9 }, { pPortalX, 0 }, { pPortalY, 5 }, { pPortalSize, 3 }, { pWarp, 85 } } },
+            { "Hell Beckons",          { { pMode, 2 }, { pRealm, 3 }, { pHold, 2.5f }, { pPortalX, 0 }, { pPortalY, 6 }, { pPortalSize, 3 }, { pWarp, 100 } } },
+            { "Under the Lake",        { { pMode, 1 }, { pPath, 2 }, { pRealm, 1 }, { pRadius, 5 }, { pRate, 16 }, { pPortalX, 0 }, { pPortalY, -4 }, { pPortalSize, 3.5f }, { pHeight, -20 } } },
+            { "Heaven's Door",         { { pMode, 2 }, { pRealm, 2 }, { pHold, 3 }, { pPortalX, 0 }, { pPortalY, 7 }, { pPortalSize, 4 }, { pHeight, 45 }, { pWarp, 100 } } },
+            { "Mirror Stutter",        { { pMode, 2 }, { pRealm, 4 }, { pHold, 0.25f }, { pTrigger, 1 }, { pPortalSize, 2 }, { pWarp, 90 } } },
+            { "Synced Gate Run",       { { pMode, 1 }, { pPath, 2 }, { pRealm, 0 }, { pSync, 3 }, { pRadius, 7 }, { pPortalX, 0 }, { pPortalY, 0 }, { pPortalSize, 2.5f } } },
         };
         return p;
     }

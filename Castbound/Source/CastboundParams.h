@@ -15,7 +15,7 @@ namespace cbd
         kNumParams
     };
 
-    enum Command { cmdCast = 0, cmdStop };
+    enum Command { cmdCast = 0, cmdStop, cmdArm };
 
     inline const char* const kElements[]   = { "Arcane", "Fire", "Frost", "Shadow", "Storm", "Holy" };
     inline const char* const kDirections[] = { "Outgoing", "Incoming" };

@@ -18,11 +18,14 @@
 //                zaps), holy (a slow chord of it) or shadow (deep and dark).
 //                So every sound you load makes a different spell.
 //
-// Your sound lives in memory slot 0 (saved with the session). With nothing
-// loaded a built-in "spark" is used, so it makes a spell straight away.
+// Your sound lives in memory slot 0 (saved with the session): drop a file, or
+// ARM INPUT and the next thing you play on the track becomes your sound (and
+// is cast). With nothing loaded a built-in "spark" is used, so it makes a
+// spell straight away.
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkCapture.h"
 #include "CastboundParams.h"
 #include <array>
 
@@ -42,6 +45,9 @@ namespace cbd
             float srcX = 0, srcY = 1, level = 0;
             std::array<float, 5> stageLevel {};
             float sampleSeconds = 0;
+            bool armed = false, recording = false;
+            int captures = 0;
+            float recProgress = 0;
         };
 
         //======================================================================
@@ -69,6 +75,7 @@ namespace cbd
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             makeStarter();
+            capture.prepare (sr, 6.0);
             moverRing.init ((int) (0.4 * sr) + 64);
             shimRing.init ((int) (0.25 * sr));
             reverb.prepare (sr, 2.2, 31337u);
@@ -93,6 +100,7 @@ namespace cbd
             for (auto& g : cloud) g.on = false;
             for (auto& g : trail) g.on = false;
             castT = -1; holdoff = 0; ctl = 0; delayNow = 0.0;
+            capture.reset();
             for (auto& r : tinkle) r.reset();
             dirty = true;
         }
@@ -111,6 +119,7 @@ namespace cbd
         {
             if (c == cmdCast) startCast();
             else if (c == cmdStop) castT = -1;
+            else if (c == cmdArm) capture.toggle();
         }
 
         // ---- your sound (saved with the session) ----
@@ -118,7 +127,7 @@ namespace cbd
         int memSlotCap() const { return cap; }
         std::vector<float>& memAudio() { return mAudio; }
         std::vector<float>& memMeta() { return mMeta; }
-        void setCaptureAllowed (bool) {}
+        void setCaptureAllowed (bool b) { captureAllowed = b; }
         void memorySwapped()
         {
             if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
@@ -173,7 +182,14 @@ namespace cbd
         inline void process (double inL, double inR, double* out)
         {
             const double mono = 0.5 * (inL + inR);
-            if (inputTrig)
+            // ARM INPUT: the next thing you play becomes your sound, and is cast
+            if ((capture.armed || capture.recording)
+                && capture.process (mono, captureAllowed, mAudio.data(), mMeta.data(), cap))
+            {
+                ++memVersion;
+                startCast();
+            }
+            else if (inputTrig && ! capture.armed && ! capture.recording)
             {
                 const double fe = fastEnv.process (mono), se = slowEnv.process (mono);
                 if (holdoff > 0) --holdoff;
@@ -359,6 +375,8 @@ namespace cbd
             vw.usingStarter = usingStarter();
             vw.castCount = castCount;
             vw.memVersion = memVersion;
+            vw.armed = capture.armed; vw.recording = capture.recording;
+            vw.captures = capture.captures; vw.recProgress = capture.progress();
             vw.element = element;
             vw.t = castT >= 0 ? (float) (castT / sr) : 0.0f;
             vw.tc = (float) (castT >= 0 ? tc : (lvCharge > 0.001 ? tCharge : 0.0));
@@ -625,7 +643,8 @@ namespace cbd
         long long castT = -1, endT = 0;
         double tc = 1.2, tf = 0.8;
         std::array<float, kNumParams> last {};
-        bool dirty = true, incoming = false, inputTrig = false;
+        bool dirty = true, incoming = false, inputTrig = false, captureAllowed = true;
+        sk::Capture capture;
 
         double pitchRat = 1, power = 0.6, lvCharge = 0.7, tCharge = 1.2, lvCast = 0.8, lvFlight = 0.7, tFlight = 0.8;
         double lvImpact = 0.9, size = 0.6, lvAura = 0.55, tAura = 2.5, distance = 18, angle = 20, curve = 0.3;

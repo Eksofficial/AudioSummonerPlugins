@@ -502,6 +502,19 @@ namespace sk::render
         double soundSeconds() const { return seconds; }
         const std::vector<float>& wave() const { return peaks; }
 
+        // The engine recorded a new sound from the input (ARM INPUT): name it.
+        // captures: the engine's capture counter (the first value seen is only noted).
+        void pollCaptures (int captures)
+        {
+            if (lastCaptures >= 0 && captures != lastCaptures)
+            {
+                proc.state->state.setProperty ("soundName", "Recorded from input", nullptr);
+                refreshWave();
+                dirty = true;
+            }
+            lastCaptures = captures;
+        }
+
         // memVersion: the engine's counter (changes when it captures or swaps memory)
         void poll (int memVersion)
         {
@@ -521,6 +534,7 @@ namespace sk::render
         Renderer renderer;
 
     private:
+        int lastCaptures = -1;
         struct Session { juce::CriticalSection lock; juce::StringArray written, kept; };
 
         void setSlot (int slot, const std::vector<float>& audio, double audioRate, float peak) { setMemorySlot (proc, slot, audio, audioRate, peak); }

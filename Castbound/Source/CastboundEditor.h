@@ -45,7 +45,7 @@ private:
     cbd::Dsp::View view {};
     bool haveView = false;
     sk::render::OneShot<CastboundProcessor, cbd::Dsp> shot;
-    sk::ui::TextButton castButton { "CAST" };
+    sk::ui::TextButton castButton { "CAST" }, armButton { "ARM INPUT" };
     bool dropping = false, cardHover = false, draggingTarget = false;
     juce::String error;
     float errorAge = 9.0f;

@@ -10,9 +10,15 @@
 //               Each gnome has its own voice and place; small hordes talk in
 //               phrases, big ones become a crowd. Mood sets how they talk:
 //               Curious (slow, questions), Mischief (giggles), Panic (fast,
-//               squeaky) or Fury (lower, shouting).
-//   React     - a loud hit scatters them: a beat late they all shriek, run
-//               outward, go silent... and someone says "ow".
+//               squeaky), Fury (lower, shouting) or Joy (giggles and cheers).
+//   Mimic     - the gnomes say what your track says: each one takes your
+//               last phrase and plays it back in pieces, tiny and very high.
+//   Moods     - with Moods Change on, the mood follows what happens: peaks
+//               make them panic, a smash makes a big mob furious (a small one
+//               panics), clicking a gnome makes them happy, a long silence
+//               makes them curious; then they settle back to their temper.
+//   React     - only a peak of your track scares them: a beat late they all
+//               shriek, run outward, go silent... and someone says "ow".
 //   SMASH     - a squeak, the hit (hammer, boot, cart, anvil or catapult), the
 //               shards, the gasps, and last of all the hat lands with its
 //               little bell. Sometimes the gnome survives and complains.
@@ -32,7 +38,7 @@ namespace gnm
         struct View
         {
             float level = 0, chatter = 0, inLevel = 0;
-            int scatters = 0, smashes = 0, hit = 0, mood = 1, horde = 40, survivors = 0;
+            int scatters = 0, smashes = 0, hit = 0, mood = 1, horde = 40, survivors = 0, happies = 0, happyGnome = -1;
             float sinceScatter = 99, sinceSmash = 99, quiet = 0;
             std::array<float, NSPK> speaking {};
         };
@@ -58,8 +64,9 @@ namespace gnm
             for (auto& v : syl) v.on = false;
             for (auto& r : res) { r.r.reset(); r.live = 0; }
             for (auto& n : noise) n.on = false;
-            for (auto& s : spk) { s.wait = 0; s.left = 0; }
+            for (auto& s : spk) { s.wait = 0; s.left = 0; s.cursor = -1.0; }
             smashT = -1; holdoff = 0; ctl = 0; quietT = 0; duck = 1.0; owT = -1; lastSmashParam = false;
+            moodNow = mood; moodHold = 0.0; afterMood = -1; silentFor = 0.0; inCount = 0;
             for (auto& l : lp) l.s = 0.0;
             dirty = true;
         }
@@ -80,6 +87,23 @@ namespace gnm
             else if (c == cmdScatter) scatter (1.0, 0.03);
         }
 
+        // From the garden: a click on a gnome makes it (and them) happy.
+        void event (int type, float a, float, float)
+        {
+            if (type != evHappy) return;
+            const int g = std::max (0, std::min (horde - 1, (int) a));
+            const int spkI = g < NSPK ? g : -1;
+            say (g, kGiggle, rng.range (0.3, 0.5), 1.2, 1.15, spkI, 0.6);
+            const int n = std::min (4, 1 + horde / 10);
+            for (int k = 0; k < n; ++k)
+            {
+                const int o = rng.below (horde);
+                say (o, rng.chance (0.5) ? kGiggle : kCheer, rng.range (0.15, 0.3), 0.6, 1.2, -1, 1.0);
+            }
+            setMood (4, 4.0 + 2.0 * rng.uni(), -1);
+            ++happies; happyGnome = g;
+        }
+
         //======================================================================
         void setParams (const float* v)
         {
@@ -93,11 +117,17 @@ namespace gnm
             if (! changed && ! dirty) return;
 
             horde    = std::max (1, (int) std::lround (v[pHorde]));
-            mood     = std::max (0, std::min (3, (int) std::lround (v[pMood])));
+            const int newMood = std::max (0, std::min (4, (int) std::lround (v[pMood])));
+            if (newMood != mood || moodHold <= 0.0) moodNow = newMood;
+            mood     = newMood;
+            mimic    = v[pMimic] / 100.0;
+            swing    = v[pMoodSwing] > 0.5f;
+            if (! swing) { moodNow = mood; moodHold = 0.0; afterMood = -1; }
             squeak   = v[pSqueak] / 100.0;
             chatter  = v[pChatter] / 100.0;
             babble   = v[pBabble] / 100.0;
             react    = v[pReact] / 100.0;
+            peakThr  = sk::dbToLin (-1.0 - 8.0 * react);
             dist     = v[pDistance] / 100.0;
             hit      = std::max (0, std::min (4, (int) std::lround (v[pHit])));
             smashLv  = v[pSmashLevel] / 100.0;
@@ -105,7 +135,7 @@ namespace gnm
             outGain  = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
-            baseSt = 5.0 + 12.0 * squeak + md().pitch;
+            baseSt = 5.0 + 12.0 * squeak;
             distGain = 1.0 / (1.0 + 2.5 * dist);
             for (auto& l : lp) l.c = sk::lpCoef (13000.0 * std::pow (0.2, dist), sr);
             reverb.set (0.9 + 0.8 * dist, 0.8 + 0.8 * dist, 6500.0, 0.5);
@@ -117,13 +147,15 @@ namespace gnm
         {
             const double x = 0.5 * (inL + inR);
             inRing.push (x);
+            ++inCount;
             const double f = fastEnv.process (x), s = slowEnv.process (x);
             inLvl = lvlEnv.process (x);
             if (holdoff > 0) --holdoff;
-            if (react > 0.01 && holdoff == 0 && f > 0.04 && f > s * 2.3)
+            // only a peak scares them (React sets how high it must be)
+            if (react > 0.01 && holdoff == 0 && f > peakThr && f > s * 1.3)
             {
-                scatter (react, std::min (1.0, f * 4.0));
-                holdoff = (int) (0.7 * sr);
+                scatter (react, std::min (1.0, f));
+                holdoff = (int) (0.9 * sr);
             }
 
             if (--ctl <= 0) { ctl = kCtl; control(); }
@@ -163,7 +195,9 @@ namespace gnm
                     if (v.kind == kGasp) b = rng.bip() * 0.8;   // breathy
                 }
                 double y = a * (1.0 - v.mixB) + b * v.mixB * 0.35;
-                y = v.f1.process (y) * 1.6 + v.f2.process (y) * 1.2 + y * 0.15;
+                // through a tiny vowel, or (Mimic) left as your words, just very high
+                const double vowel = v.f1.process (y) * 1.6 + v.f2.process (y) * 1.2 + y * 0.15;
+                y = vowel * (1.0 - v.plain) + (a * (1.0 - v.mixB) * 0.9 + vowel * 0.25) * v.plain;
                 if (v.drive > 0.0) y = std::tanh (y * (1.0 + v.drive)) / (1.0 + 0.3 * v.drive);
                 y *= e * v.gain;
                 bus.add (y, v.pan);
@@ -223,7 +257,8 @@ namespace gnm
             vw.level = (float) std::min (1.0, lvl);
             vw.chatter = (float) std::min (1.0, chatNow * 3.0);
             vw.inLevel = (float) std::min (1.0, inLvl * 10.0);
-            vw.scatters = scatters; vw.smashes = smashes; vw.hit = smashHit; vw.mood = mood; vw.horde = horde;
+            vw.scatters = scatters; vw.smashes = smashes; vw.hit = smashHit; vw.mood = moodNow; vw.horde = horde;
+            vw.happies = happies; vw.happyGnome = happyGnome;
             vw.survivors = survivors;
             vw.sinceScatter = (float) (sinceScatter / sr);
             vw.sinceSmash = (float) (sinceSmash / sr);
@@ -237,26 +272,52 @@ namespace gnm
 
         struct Mood
         {
-            double sylLo, sylHi, gapLo, gapHi, pauseLo, pauseHi, jitter, giggle, shriek, drive, pitch, loud, question, density;
+            double sylLo, sylHi, gapLo, gapHi, pauseLo, pauseHi, jitter, giggle, shriek, drive, pitch, loud, question, density, cheer;
         };
         const Mood& md() const
         {
-            static const Mood m[4] =
+            static const Mood m[5] =
             {
-                //  syllable s      gap s         pause s       jitter ct giggle shriek drive pitch loud question density
-                { 0.11, 0.18,   0.03, 0.08,   0.6, 1.6,   90.0,  0.02, 0.00, 0.0,  0.0, 0.9, 0.7, 0.8 },   // Curious
-                { 0.07, 0.13,   0.02, 0.06,   0.3, 0.9,  140.0,  0.35, 0.02, 0.0,  1.0, 1.0, 0.2, 1.0 },   // Mischief
-                { 0.05, 0.09,   0.01, 0.03,  0.05, 0.25, 320.0,  0.02, 0.22, 0.0,  3.0, 1.1, 0.0, 1.8 },   // Panic
-                { 0.09, 0.16,   0.02, 0.05,  0.15, 0.5,  110.0,  0.04, 0.05, 2.5, -3.0, 1.3, 0.0, 1.3 },   // Fury
+                //  syllable s      gap s         pause s       jitter ct giggle shriek drive pitch loud question density cheer
+                { 0.11, 0.18,   0.03, 0.08,   0.6, 1.6,   90.0,  0.02, 0.00, 0.0,  0.0, 0.9, 0.7, 0.8, 0.00 },   // Curious
+                { 0.07, 0.13,   0.02, 0.06,   0.3, 0.9,  140.0,  0.35, 0.02, 0.0,  1.0, 1.0, 0.2, 1.0, 0.00 },   // Mischief
+                { 0.05, 0.09,   0.01, 0.03,  0.05, 0.25, 320.0,  0.02, 0.22, 0.0,  3.0, 1.1, 0.0, 1.8, 0.00 },   // Panic
+                { 0.09, 0.16,   0.02, 0.05,  0.15, 0.5,  110.0,  0.04, 0.05, 2.5, -3.0, 1.3, 0.0, 1.3, 0.00 },   // Fury
+                { 0.07, 0.12,   0.02, 0.05,  0.25, 0.7,  160.0,  0.45, 0.00, 0.0,  2.0, 1.05, 0.35, 1.1, 0.15 },  // Joy
             };
-            return m[mood];
+            return m[moodNow];
+        }
+
+        // A mood for a while (seconds), then 'after' (or their temper).
+        void setMood (int m, double holdS, int after)
+        {
+            if (! swing) return;
+            moodNow = m; moodHold = holdS; afterMood = after;
+        }
+
+        void updateMood (double dt)
+        {
+            if (! swing) { moodNow = mood; return; }
+            // a long silence makes them curious (until something happens)
+            silentFor = inLvl < 0.002 ? silentFor + dt : 0.0;
+            if (moodHold > 0.0)
+            {
+                moodHold -= dt;
+                if (moodHold <= 0.0)
+                {
+                    if (afterMood >= 0) { moodNow = afterMood; moodHold = 4.0; afterMood = -1; }
+                    else moodNow = mood;
+                }
+            }
+            else if (silentFor > 6.0 && mood != 0) moodNow = 0;
+            else moodNow = mood;
         }
 
         struct Syl
         {
             bool on = false;
             int n = 0, len = 1, kind = 0, spk = -1, pulses = 4;
-            double delay = 0, rate = 1, rateEnd = 1, norm = 1, gain = 1, mixB = 0, ph = 0, f0 = 400, drive = 0, selfDrive = 0;
+            double delay = 0, rate = 1, rateEnd = 1, norm = 1, gain = 1, mixB = 0, ph = 0, f0 = 400, drive = 0, selfDrive = 0, plain = 0;
             sk::Biquad f1, f2;
             sk::Pan pan;
         };
@@ -268,7 +329,7 @@ namespace gnm
             double att = 0, dec = 0.05, amp = 1, am = 0, amDepth = 0, sweepT = 0, f0 = 1000, f1 = 1000, f2 = 1000, q = 1, wet = 0.3;
             sk::Biquad bp; sk::Lp1 lp2; sk::Pan pan;
         };
-        struct Speaker { double wait = 0; int left = 0; };
+        struct Speaker { double wait = 0, cursor = -1.0; int left = 0; };   // cursor: where in your track its phrase is (Mimic)
 
         // a stable voice and place for each gnome
         double gnomeAz (int g) const { sk::Rng r; r.seed ((unsigned) g * 2654435761u + seed); return r.range (-1.0, 1.0); }
@@ -293,7 +354,9 @@ namespace gnm
         {
             auto* v = freeVoice();
             const auto& M = md();
-            double st = baseSt + gnomeSt (g) + rng.bip() * M.jitter / 100.0;
+            // Mimic: talking gnomes say your words, much higher
+            const bool words = mimic > 0.001 && (kind == kTalk || kind == kGiggle) && slowPeak > 0.004;
+            double st = baseSt + M.pitch + gnomeSt (g) + rng.bip() * M.jitter / 100.0 + (words ? 6.0 * mimic : 0.0);
             if (kind == kShriek) st += 5.0;
             if (kind == kOw) st -= 1.5;
             if (kind == kGasp) st += 1.0;
@@ -306,6 +369,22 @@ namespace gnm
             v->pulses = 3 + rng.below (4);
             const double need = v->len * (std::max (v->rate, v->rateEnd) - 1.0) + 4.0;
             v->delay = std::min ((double) inRing.size - 8.0, need + rng.uni() * std::max (0.0, std::min (1.2 * sr, inRing.size - need - 8.0)));
+            v->plain = 0.0;
+            if (words)
+            {
+                // a speaker carries on through your phrase; others take a recent piece of it
+                double pos = (double) inCount - rng.range (0.05, 0.6) * sr;
+                if (speaker >= 0)
+                {
+                    auto& s = spk[(size_t) speaker];
+                    if (s.cursor < 0.0 || (double) inCount - s.cursor > 2.0 * sr) s.cursor = (double) inCount - rng.range (0.4, 1.0) * sr;
+                    pos = s.cursor;
+                    s.cursor += v->len * 0.5 * (v->rate + v->rateEnd);
+                }
+                const double d = (double) inCount - pos;
+                v->delay = sk::clampd (std::max (d, need), need, (double) inRing.size - 8.0);
+                v->plain = mimic;
+            }
             v->norm = 1.0 / std::max (0.02, slowPeak * 3.0);
             v->mixB = kind == kGasp ? 1.0 : babble;
             v->f0 = 210.0 * std::pow (2.0, (st - 3.0) / 12.0);
@@ -336,6 +415,7 @@ namespace gnm
             if (quietT > 0.0) { quietT -= dt; duck += (0.05 - duck) * 0.2; }
             else duck += (1.0 - duck) * dt / 1.5;
             if (owT > 0.0) { owT -= dt; if (owT <= 0.0) say (rng.below (horde), kOw, 0.35, 1.3, 0.75, -1, 0.4); }
+            updateMood (dt);
 
             if (chatter < 0.001) return;
             const double drive = (0.35 + 1.6 * std::min (1.0, inLvl * 25.0)) * duck;
@@ -350,12 +430,14 @@ namespace gnm
                 if (s.left <= 0)
                 {
                     s.left = 2 + rng.below (5);
+                    s.cursor = -1.0;   // a new phrase picks up your latest words
                     s.wait = rng.range (M.pauseLo, M.pauseHi) * (horde <= 2 ? 1.0 : 1.0 + 0.15 * nspk);
                     continue;
                 }
                 const double len = rng.range (M.sylLo, M.sylHi);
                 --s.left;
-                if (rng.chance (M.giggle)) say (i, kGiggle, len * 3.0, 0.9, 0.8, i);
+                if (s.left == 0 && rng.chance (M.cheer)) say (i, kCheer, len * 2.0, 0.9, 1.25, i);
+                else if (rng.chance (M.giggle)) say (i, kGiggle, len * 3.0, 0.9, 0.8, i);
                 else if (rng.chance (M.shriek)) say (i, kShriek, len * 1.2, 1.0, 1.25, i);
                 else
                 {
@@ -380,6 +462,7 @@ namespace gnm
             if (smashT >= 0 && smashT < (int) (2.0 * sr)) return;
             pendingScream = (int) (rng.range (0.08, 0.22) * sr);
             screamAmt = amount * (0.5 + 0.5 * strength);
+            setMood (2, 3.0 + 2.0 * rng.uni(), 0);   // panic, then a wary curiosity
             ++scatters;
             sinceScatter = 0;
         }
@@ -398,6 +481,8 @@ namespace gnm
         {
             smashT = 0;
             smashHit = hit;
+            // a big mob gets furious; a small one panics; then they wonder what happened
+            setMood (horde >= 30 || mood == 3 ? 3 : 2, 6.0, 0);
             ++smashes;
             sinceSmash = 0;
             victim = rng.below (std::max (1, std::min (horde, NSPK)));
@@ -433,7 +518,7 @@ namespace gnm
                 for (int k = 0; k < n; ++k)
                 {
                     const int g = rng.below (horde);
-                    if (mood == 3) say (g, kCheer, rng.range (0.18, 0.3), 0.9, 1.25, -1, 1.2);
+                    if (moodNow == 3) say (g, kCheer, rng.range (0.18, 0.3), 0.9, 1.25, -1, 1.2);
                     else say (g, kGasp, rng.range (0.25, 0.4), 0.8, 0.85, -1, 1.2);
                 }
                 quietT = 1.6;
@@ -530,6 +615,10 @@ namespace gnm
         bool dirty = true, lastSmashParam = false;
         int ctl = 0, holdoff = 0, horde = 40, mood = 1, hit = 0;
         double squeak = 0.6, chatter = 0.7, babble = 0.35, react = 0.6, dist = 0.3, smashLv = 0.8, dryAmt = 1, outGain = 1;
+        double mimic = 0.6, moodHold = 0, silentFor = 0, peakThr = 0.5;
+        int moodNow = 1, afterMood = -1, happies = 0, happyGnome = -1;
+        bool swing = true;
+        long long inCount = 0;
         double baseSt = 12, distGain = 1;
 
         sk::Ring inRing;

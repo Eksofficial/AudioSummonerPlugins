@@ -52,8 +52,8 @@ namespace sk
         juce::AudioProcessorValueTreeState* state = nullptr;
         float uiScale = 1.0f;                     // the editor's size, remembered with the project
 
-        // Licensing (offline keys): unlicensed copies work, with a short dip in
-        // the output every 45 seconds.
+        // Licensing (offline keys): unlicensed copies work, but go silent for
+        // 5 seconds every 50 seconds.
         std::atomic<bool> licensed { false };
         virtual juce::String activateLicense (const juce::String& key) = 0;   // "" = activated
         virtual void recheckLicense() = 0;

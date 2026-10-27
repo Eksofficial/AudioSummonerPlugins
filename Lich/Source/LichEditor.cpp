@@ -293,20 +293,19 @@ void LichMap::paint (juce::Graphics& g)
         g.fillEllipse (p.x + 2.0f, p.y - 4.0f, 3.0f, 4.0f);
     }
 
-    // the whisper: breath curling from the mouth
-    if (view.whisper > 0.01f)
+    // the doubles: faint copies of the skull, each a little to the side
+    if (view.doubles > 0.01f)
     {
-        g.setColour (skc::text.withAlpha (0.35f * view.whisper * (0.3f + 0.7f * jaw)));
-        for (float side : { -1.0f, 1.0f })
-            for (int k = 0; k < 3; ++k)
-            {
-                juce::Path br;
-                const float t = std::fmod ((float) time * 0.5f + (float) k * 0.33f, 1.0f);
-                const auto m = juce::Point<float> (c.x + side * 0.4f * s, c.y + 0.75f * s);
-                br.startNewSubPath (m);
-                br.cubicTo (m.x + side * 30.0f * t, m.y - 10.0f, m.x + side * 60.0f * t, m.y + 14.0f, m.x + side * 100.0f * t, m.y - 6.0f * t);
-                g.strokePath (br, juce::PathStrokeType (1.0f));
-            }
+        const int n = juce::jlimit (1, 8, view.doubleCount);
+        for (int k = 0; k < n; ++k)
+        {
+            const float side = (k % 2 == 0 ? -1.0f : 1.0f) * (float) (k / 2 + 1);
+            const float dx = side * s * 0.32f + 4.0f * std::sin ((float) time * 0.7f + (float) k);
+            const float dy = -std::abs (side) * s * 0.06f + 3.0f * std::cos ((float) time * 0.5f + (float) k * 1.7f);
+            g.beginTransparencyLayer (juce::jlimit (0.0f, 0.3f, 0.06f + 0.22f * view.doubles) / (1.0f + 0.25f * std::abs (side)));
+            drawSkull (g, { c.x + dx, c.y + dy }, s * (0.92f - 0.03f * std::abs (side)), creature);
+            g.endTransparencyLayer();
+        }
     }
 
     drawSkull (g, c, s, creature);
@@ -347,7 +346,7 @@ void LichMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pPitch
 //==============================================================================
 LichEditor::LichEditor (LichProcessor& p)
     : Editor (p, { "Li", "ch", "your voice, undead",
-                   "LICH", "UNDEAD VOICE", { "CREATURE", "BREATH", "ROT", "OUTPUT" }, sk::ui::Emblem::skull, 1 }),
+                   "LICH", "UNDEAD VOICE", { "CREATURE", "VOICES", "SPELLS", "ROT", "OUTPUT" }, sk::ui::Emblem::skull, 1 }),
       typed (p), map (p)
 {
     setMap (map);
@@ -355,31 +354,57 @@ LichEditor::LichEditor (LichProcessor& p)
     knob (pPitch);
     knob (pThroat);
     knob (pRasp);
+    knob (pDoubles);
     knob (pDead, "Dead");
-    knob (pRot);
 
     heading (0, "CREATURE");
     choices (0, pCreature, 3);
     heading (0, "THROAT");
     row (0, pRibcage);
+    row (0, pRasp);
     note (0, "Pitch moves the voice and its throat together. Throat moves only the throat: down for bigger, up for smaller.", 3);
 
-    heading (1, "BREATH");
-    row (1, pWhisper);
-    heading (1, "THE DEAD");
-    row (1, pWidth, "Spread");
+    heading (1, "SUB");
+    row (1, pSub, "Level");
+    choices (1, pSubOct, 2);
+    heading (1, "DOUBLES");
+    row (1, pDoubles, "Level");
+    row (1, pDoubleCount, "Count");
+    row (1, pLoose);
+    heading (1, "HARMONY");
+    row (1, pHarmony, "Level");
+    choices (1, pInterval, 3);
+    heading (1, "SPIRIT & THE DEAD");
+    row (1, pSpirit);
+    row (1, pDead);
 
-    heading (2, "ROT");
-    choices (2, pDecay, 3);
-    button (2, "RESTORE", [this] { typed.sendCommand (cmdRestore); });
-    note (2, "With Rot Over Time on, the voice slowly decays while you play, up to the Rot you set.", 2);
+    heading (2, "CHORUS");
+    row (2, pChorus, "Level");
+    row (2, pChorusRate, "Rate");
+    heading (2, "TREMBLE");
+    row (2, pTremble, "Depth");
+    row (2, pTrembleRate, "Rate");
+    heading (2, "HEX");
+    row (2, pHex, "Level");
+    row (2, pHexFreq, "Tone");
+    heading (2, "GRAVE ECHO");
+    row (2, pEcho, "Level");
+    row (2, pEchoTime, "Time");
+    row (2, pEchoFb, "Repeats");
 
-    heading (3, "OUTPUT");
-    row (3, pMix);
-    row (3, pOutput);
-    row (3, pCeiling);
-    outputSection (3);
-    button (3, "RESEED", [this] { typed.reroll(); });
+    heading (3, "ROT");
+    row (3, pRot);
+    choices (3, pDecay, 3);
+    button (3, "RESTORE", [this] { typed.sendCommand (cmdRestore); });
+    note (3, "With Rot Over Time on, the voice slowly decays while you play, up to the Rot you set.", 2);
+
+    heading (4, "OUTPUT");
+    row (4, pWidth, "Spread");
+    row (4, pMix);
+    row (4, pOutput);
+    row (4, pCeiling);
+    outputSection (4);
+    button (4, "RESEED", [this] { typed.reroll(); });
 
     finish();
 }

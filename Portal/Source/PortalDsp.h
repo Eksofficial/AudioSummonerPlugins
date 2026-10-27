@@ -13,7 +13,10 @@
 //                 Void      - dark, sunk a fourth down, swallowed by a vast tail
 //                 Drowned   - muffled, wobbling, under water
 //                 Ethereal  - an octave of shimmer and a bright, endless tail
-//                 Burning   - driven, crackling, heat-haze wobble
+//                 Burning   - a fire made of your sound: it shimmers in the
+//                             heat haze, saturates warm and flickers like a
+//                             flame, over a low roar that follows it, with
+//                             crackles, wood pops and a soft hiss
 //                 Mirror    - played backwards in shards, metallic, and its
 //                             side of the room is flipped
 //   Modes     - Drag (you place it; automatable), Path (it moves by itself,
@@ -64,6 +67,11 @@ namespace prt
             etherHp.highpass (sr, 450.0, 0.7);
             burnBp.bandpass (sr, 1100.0, 0.6);
             burnHp.highpass (sr, 3500.0, 0.7);
+            roarLp.lowpass (sr, 260.0, 0.8);
+            roarBp.bandpass (sr, 700.0, 0.7);
+            hissHp.highpass (sr, 5500.0, 0.7);
+            fireEnv.set (sr, 0.01, 0.4);
+            flickDrift.set (sr, 0.09);
             combLp.c = sk::lpCoef (5000.0, sr);
             roomVerb.set (1.1, 1.0, 6500.0, 0.4);
             reset();
@@ -73,7 +81,9 @@ namespace prt
         {
             flight.clear(); sideRing.clear(); realmRing.clear(); wobRing.clear(); combRing.clear();
             roomVerb.reset(); realmVerb.reset(); limiter.reset(); obj.reset();
-            for (auto* f : { &voidLp1, &voidLp2, &drownLp, &drownBp, &etherHp, &burnBp, &burnHp, &shelfF }) f->reset();
+            for (auto* f : { &voidLp1, &voidLp2, &drownLp, &drownBp, &etherHp, &burnBp, &burnHp, &shelfF, &roarLp, &roarBp, &hissHp }) f->reset();
+            for (auto& p : pops) { p.r.reset(); p.left = 0; }
+            brown = 0.0; fireEnv.v = 0.0; popWait = 0;
             tpState = 0; tpT = 0; holdoff = 0; ctl = 0; first = true;
             dirty = true;
         }
@@ -238,15 +248,34 @@ namespace prt
                     const double up = etherSh.process (realmRing, 0.0);
                     return etherHp.process (x) * 0.6 + up * 0.7;
                 }
-                case 3:   // burning: driven, heat haze, crackle
+                case 3:   // burning: your sound as fire
                 {
+                    const double heat = fireEnv.process (x);                 // the fire only burns while you play
+                    const double flick = 0.55 + 0.45 * flickNow;             // a flame's slow flicker
+                    // your sound in the heat haze, saturated warm (a little uneven, like a flame)
                     hazePh += (5.5 + 2.0 * hazeNow) / sr; if (hazePh >= 1.0) hazePh -= 1.0;
                     wobRing.push (x);
                     const double h = wobRing.read (0.0012 * sr * (1.0 + 0.6 * sk::sin01 (hazePh)) + 2.0);
-                    const double d = std::tanh (burnBp.process (h) * 5.0) * 0.5 + h * 0.3;
-                    double c = 0.0;
-                    if (crackT > 0) { c = burnHp.process (rng.bip()) * crackA * std::exp (-(double) (crackLen - crackT) / (0.002 * sr)); --crackT; }
-                    return d + c;
+                    const double b = burnBp.process (h);
+                    const double sat = std::tanh ((b + 0.15 * b * b) * 4.0) * 0.45 + std::tanh (h * 1.6) * 0.45;
+                    const double voice = sat * (0.75 + 0.25 * flick);
+                    // the roar under it: low, breathing with your level
+                    const double n = rng.bip();
+                    brown = 0.985 * brown + n * 0.12;
+                    const double roar = (roarLp.process (brown) * 1.6 + roarBp.process (n) * 0.25) * heat * flick * 1.8;
+                    // crackles and pops: small resonant clicks of wood, sometimes in bursts
+                    double cr = 0.0;
+                    for (auto& p : pops)
+                    {
+                        if (p.left <= 0) continue;
+                        cr += p.r.process (p.kick) * p.amp;
+                        p.kick = 0.0;
+                        --p.left;
+                    }
+                    if (crackT > 0) { cr += burnHp.process (rng.bip()) * crackA * std::exp (-(double) (crackLen - crackT) / (0.0015 * sr)); --crackT; }
+                    // and a soft hiss of the flames
+                    const double hiss = hissHp.process (rng.bip()) * heat * flick * 0.35;
+                    return voice + roar + cr * std::min (1.0, heat * 12.0 + 0.1) + hiss;
                 }
                 default:  // mirror: backwards in shards, through a metal comb
                 {
@@ -362,10 +391,24 @@ namespace prt
             }
             wTgt = w * warpAmt;
             spreadNow += (spread * warpAmt - spreadNow) * 0.2;
-            if (realm == 3 && wNow > 0.05 && crackT <= 0 && rng.chance (dt * 18.0 * wNow * std::min (1.0, lvl * 20.0 + 0.2)))
+            if (realm == 3) flickNow = flickDrift.process (rng, kCtl) * 0.7 + 0.3 * rng.uni();
+            if (realm == 3 && wNow > 0.05)
             {
-                crackLen = crackT = (int) (0.006 * sr);
-                crackA = rng.range (0.1, 0.4);
+                const double heat = std::min (1.0, fireEnv.v * 15.0);
+                // sharp crackles of hiss
+                if (crackT <= 0 && rng.chance (dt * 30.0 * wNow * heat))
+                {
+                    crackLen = crackT = (int) (rng.range (0.002, 0.007) * sr);
+                    crackA = rng.range (0.08, 0.35);
+                }
+                // wood pops, alone or in little bursts
+                if (popWait > 0) popWait -= kCtl;
+                else if (rng.chance (dt * (6.0 + 22.0 * heat) * wNow * heat))
+                {
+                    const int burst = rng.chance (0.3) ? 2 + rng.below (4) : 1;
+                    for (int k = 0; k < burst; ++k) pop (rng.range (900.0, 5200.0), rng.range (0.003, 0.016), rng.range (0.06, 0.32) * (k == 0 ? 1.0 : 0.6));
+                    popWait = (int) (rng.range (0.01, 0.05) * sr);
+                }
             }
 
             // ---- render it from where it is ----
@@ -412,6 +455,24 @@ namespace prt
         sk::Shifter voidSh, etherSh;
         sk::Biquad voidLp1, voidLp2, drownLp, drownBp, etherHp, burnBp, burnHp, shelfF;
         double wobPh = 0, hazePh = 0, hazeNow = 0, mirPh = 0, crackA = 0;
+        // the fire
+        struct Pop { sk::Resonator r; double kick = 0, amp = 0; int left = 0; };
+        std::array<Pop, 8> pops;
+        sk::Biquad roarLp, roarBp, hissHp;
+        sk::Env fireEnv;
+        sk::Drift flickDrift;
+        double brown = 0, flickNow = 0.5;
+        int popWait = 0;
+        void pop (double hz, double decay, double amp)
+        {
+            Pop* p = &pops[0];
+            for (auto& q : pops) if (q.left <= 0) { p = &q; break; }
+            p->r.reset();
+            p->r.set (sr, hz, decay, 1.0);
+            p->kick = std::sin (sk::twoPi * std::min (hz, sr * 0.45) / sr) / std::max (1.0e-9, p->r.g);
+            p->amp = amp;
+            p->left = (int) (decay * 2.5 * sr) + 32;
+        }
         int crackT = 0, crackLen = 1;
 
         sk::Pan panNow, panTgt, bedL, bedR;

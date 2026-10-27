@@ -12,17 +12,18 @@ namespace rlq
         pRing, pBright, pStrike,
         pAge, pPlace, pSpace,
         pTrigger, pDry, pOutput, pCeiling,
+        pThrough,
         kNumParams
     };
 
-    enum Command { cmdRing = 0, cmdStop };
+    enum Command { cmdRing = 0, cmdStop, cmdArm };
 
     inline const char* const kRelics[]   = { "Bell", "Bone Flute", "War Horn", "Music Box", "Temple Gong", "Tendon Harp", "Iron Chime" };
     inline const char* const kNotes[]    = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     inline const char* const kPlays[]    = { "Note", "Chord", "Arpeggio" };
     inline const char* const kChords[]   = { "Minor", "Major", "Sus", "Diminished", "Fifths", "Dread" };
     inline const char* const kPlaces[]   = { "Shrine", "Crypt", "Field" };
-    inline const char* const kTriggers[] = { "Ring Button", "Input Hits", "Input Rings It" };
+    inline const char* const kTriggers[] = { "Ring Button", "Input Hits", "Input Through Relic" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -42,6 +43,7 @@ namespace rlq
         sk::cont   ("dry",     "Dry Input",    0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",  "Relic Level",  -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling", "Ceiling",      -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::cont   ("through", "Through",      0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -60,7 +62,11 @@ namespace rlq
             { "Relic Found",        { { pRelic, 3 }, { pNote, 0 }, { pOctave, 5 }, { pPlay, 2 }, { pChord, 1 }, { pArpRate, 0.07f }, { pAge, 0 }, { pSpace, 50 } } },
             { "Dread Chord",        { { pRelic, 0 }, { pNote, 1 }, { pOctave, 3 }, { pPlay, 1 }, { pChord, 5 }, { pRing, 220 }, { pAge, 35 }, { pPlace, 1 }, { pSpace, 65 } } },
             { "Drums Ring the Bell", { { pRelic, 0 }, { pNote, 9 }, { pOctave, 3 }, { pTrigger, 1 }, { pRing, 120 } } },
-            { "Sympathetic Gong",   { { pRelic, 4 }, { pNote, 7 }, { pOctave, 2 }, { pTrigger, 2 }, { pPlay, 1 }, { pChord, 4 }, { pStrike, 0 }, { pRing, 200 } } },
+            { "Sympathetic Gong",   { { pRelic, 4 }, { pNote, 7 }, { pOctave, 2 }, { pTrigger, 2 }, { pPlay, 1 }, { pChord, 4 }, { pStrike, 0 }, { pRing, 200 }, { pThrough, 70 } } },
+            { "Voice in the Bell",  { { pRelic, 0 }, { pNote, 9 }, { pOctave, 3 }, { pTrigger, 2 }, { pPlay, 1 }, { pChord, 0 }, { pStrike, 0 }, { pRing, 90 }, { pBright, 70 }, { pSpace, 45 } } },
+            { "Harp Strings Hum",   { { pRelic, 5 }, { pNote, 2 }, { pOctave, 3 }, { pTrigger, 2 }, { pPlay, 1 }, { pChord, 4 }, { pStrike, 0 }, { pRing, 140 }, { pThrough, 85 } } },
+            { "Iron Throat",        { { pRelic, 6 }, { pNote, 4 }, { pOctave, 3 }, { pTrigger, 2 }, { pPlay, 0 }, { pStrike, 0 }, { pRing, 60 }, { pAge, 40 }, { pPlace, 1 }, { pSpace, 55 } } },
+            { "Horn of the Dead",   { { pRelic, 2 }, { pNote, 0 }, { pOctave, 2 }, { pTrigger, 2 }, { pPlay, 1 }, { pChord, 5 }, { pStrike, 0 }, { pRing, 120 }, { pAge, 30 }, { pPlace, 1 } } },
         };
         return p;
     }
@@ -81,8 +87,9 @@ namespace rlq
             case pAge: return "Cracks (it beats and goes out of tune), rust (dull and noisy) and missing tines.";
             case pPlace: return "Where it rings: a shrine, a crypt or an open field.";
             case pSpace: return "How much of the place you hear.";
-            case pTrigger: return "Ring Button: rings when you press Ring. Input Hits: every hit of the track rings it. Input Rings It: the track itself sets the relic ringing.";
+            case pTrigger: return "Ring Button: rings when you press Ring. Input Hits: every hit of the track rings it. Input Through Relic: the track itself goes through the relic and comes out as it.";
             case pDry: return "Level of the track's own sound.";
+            case pThrough: return "Input Through Relic: how much of the track goes through the relic instead of past it (100%: you only hear it through the relic).";
             case pOutput: return "Level of the relic.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
             default: return "";

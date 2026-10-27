@@ -247,14 +247,20 @@ void Dungeon::killEnemy (Enemy& e)
     typed.postEvent (evDie, (float) e.kind, pan (e.x));
     const float m = mult();
     gainXp ((int) ((e.kind == 2 ? 80.0f : e.kind == 1 ? 10.0f : 4.0f) * m * (e.elite ? 3.0f : 1.0f)));
-    if (rnd.nextFloat() < 0.6f || e.elite || e.kind == 2) drops.push_back ({ 0, e.x + 4.0f, e.y + 12.0f, 0.0f, (int) ((2 + rnd.nextInt (5)) * m * (e.elite ? 3 : 1)) });
-    if (rnd.nextFloat() < 0.08f) drops.push_back ({ 1, e.x + 8.0f, e.y + 14.0f, 0.0f, 0 });
+    if (rnd.nextFloat() < 0.85f || e.elite || e.kind == 2) drops.push_back ({ 0, e.x + 4.0f, e.y + 12.0f, 0.0f, (int) ((3 + rnd.nextInt (6)) * m * (e.elite ? 3 : 1)) });
+    if (rnd.nextFloat() < (e.kind == 1 ? 0.25f : 0.14f)) drops.push_back ({ 1, e.x + 8.0f, e.y + 14.0f, 0.0f, 0 });
     if (e.kind == 2)
     {
         bossDone = true;
-        for (int k = 0; k < 3; ++k) { Drop d { 2, e.x + k * 10.0f, e.y + 20.0f, 0.0f, 0 }; d.gear = rollGear (3); drops.push_back (d); }
+        for (int k = 0; k < 4; ++k) { Drop d { 2, e.x + k * 10.0f, e.y + 20.0f, 0.0f, 0 }; d.gear = rollGear (3); drops.push_back (d); }
+        drops.push_back ({ 1, e.x + 20.0f, e.y + 28.0f, 0.0f, 0 });
     }
-    else if (e.elite || rnd.nextFloat() < 0.18f) { Drop d { 2, e.x + 2.0f, e.y + 10.0f, 0.0f, 0 }; d.gear = rollGear (e.elite ? 2 : 0); drops.push_back (d); }
+    else if (e.elite || rnd.nextFloat() < (e.kind == 1 ? 0.5f : 0.32f))
+    {
+        Drop d { 2, e.x + 2.0f, e.y + 10.0f, 0.0f, 0 };
+        d.gear = rollGear (e.elite ? 2 : (e.kind == 1 ? 1 : 0));
+        drops.push_back (d);
+    }
 }
 
 void Dungeon::gainXp (int n)
@@ -313,7 +319,7 @@ void Dungeon::update (float dt)
     swingT = juce::jmax (0.0f, swingT - dt);
     whirlT = juce::jmax (0.0f, whirlT - dt);
     hurtT = juce::jmax (0.0f, hurtT - dt);
-    if (resting()) { hp = juce::jmin ((float) maxHp(), hp + maxHp() * 0.06f * dt); lastOnsets = view.onsets; return; }
+    if (resting()) { hp = juce::jmin ((float) maxHp(), hp + maxHp() * 0.25f * dt); lastOnsets = view.onsets; return; }
     if (diedT > 0.0f) return;
 
     atkCd -= dt; whirlCd -= dt;
@@ -507,11 +513,40 @@ void Dungeon::render (sk::cantrip::Pix& px)
         }
     if (resting())
     {
-        px.blendRect (0, 0, W, H, juce::Colour (0xff050302), 0.45f);
-        const int cx = 112, cy = 80, f = (int) (t * 10.0f) % 3;
+        px.blendRect (0, 0, W, H, juce::Colour (0xff050302), 0.55f);
+        // the fire
+        const int cx = 112, cy = 112, f = (int) (t * 10.0f) % 3;
         px.rect (cx - 8, cy + 6, 16, 3, rgb (0x5a3a22));
         px.rect (cx - 4, cy - 2 - f, 8, 8 + f, rgb (0xe8601e)); px.rect (cx - 2, cy - f, 4, 6 + f, rgb (0xffd04a)); px.rect (cx - 1, cy + 2, 2, 3, rgb (0xfff2a8));
-        px.text ("RESTING AT CAMP", W / 2 - 45, 52, rgb (0xfff4c0));
+        px.text ("CAMP", W / 2 - 12, 38, rgb (0xfff4c0));
+        // the merchant's potions, the gambler's chest, the anvil
+        static const char* names[3] = { "POTION", "GAMBLE", "UPGRADE" };
+        const int prices[3] = { potionPrice(), gamblePrice(), -1 };
+        for (int i = 0; i < 3; ++i)
+        {
+            const auto r = stall (i);
+            const int x = (int) r.getX(), y = (int) r.getY(), w = (int) r.getWidth(), h = (int) r.getHeight();
+            px.rect (x, y, w, h, rgb (0x2a1e16));
+            px.rect (x, y, w, 1, rgb (0xc9a25a)); px.rect (x, y + h - 1, w, 1, rgb (0x6a5232));
+            px.rect (x, y, 1, h, rgb (0x6a5232)); px.rect (x + w - 1, y, 1, h, rgb (0x6a5232));
+            const int ix = x + w / 2, iy = y + 16;
+            if (i == 0) { px.sprite (potion, ix - 6, iy - 6); px.sprite (potion, ix + 1, iy - 6); }
+            else if (i == 1)
+            {
+                px.rect (ix - 8, iy - 4, 16, 9, rgb (0x7a5232)); px.rect (ix - 8, iy - 6, 16, 3, rgb (0xa8743e));
+                px.rect (ix - 1, iy - 3, 2, 3, rgb (0xe8b84a));
+                if ((int) (t * 3.0f) % 2) px.set (ix + 6, iy - 8, rgb (0xfff4c0));
+            }
+            else
+            {
+                px.rect (ix - 9, iy - 4, 18, 3, rgb (0x8a929c)); px.rect (ix - 5, iy - 1, 10, 2, rgb (0x5a626c)); px.rect (ix - 3, iy + 1, 6, 4, rgb (0x5a626c));
+                px.rect (ix - 7, iy + 5, 14, 2, rgb (0x3a4048));
+            }
+            px.text (names[i], x + (w - (int) std::strlen (names[i]) * 6) / 2, y + 27, rgb (0xfff4c0));
+            const juce::String price = prices[i] >= 0 ? juce::String (prices[i]) + "G" : juce::String ("PICK");
+            px.text (price, x + (w - price.length() * 6) / 2, y + 35, gold >= prices[i] ? rgb (0xe8b84a) : rgb (0x8a6a5a));
+        }
+        px.text ("CLICK A STALL - THE FIRE HEALS YOU", W / 2 - 99, 22, rgb (0xd8c8b0));
     }
     if (diedT > 0.0f)
     {
@@ -523,7 +558,8 @@ void Dungeon::render (sk::cantrip::Pix& px)
 
 void Dungeon::sceneDown (juce::Point<float> p, const juce::MouseEvent& e)
 {
-    if (resting() || diedT > 0.0f) return;
+    if (diedT > 0.0f) return;
+    if (resting()) { campClick (p); return; }
     if (e.mods.isPopupMenu())
     {
         if (whirlCd > 0.0f) return;
@@ -542,7 +578,83 @@ void Dungeon::sceneDown (juce::Point<float> p, const juce::MouseEvent& e)
 
 void Dungeon::sceneMove (juce::Point<float> p)
 {
+    if (resting())
+    {
+        bool over = false;
+        for (int i = 0; i < 3; ++i) over = over || stall (i).contains (p);
+        setMouseCursor (over ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+        return;
+    }
     setMouseCursor (enemyAt (p) >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::CrosshairCursor);
+}
+
+bool Dungeon::canCamp() const
+{
+    for (auto& e : enemies) if (e.dead < 0.0f) return false;
+    return diedT <= 0.0f;
+}
+
+void Dungeon::toggleCamp()
+{
+    if (camping) { camping = false; spawnT = 2.0f; say (80.0f, 60.0f, "BACK TO THE FIGHT", rgb (0xfff4c0)); return; }
+    if (! canCamp()) { say (hx - 30.0f, hy - 18.0f, "MONSTERS NEARBY!", rgb (0xff5a4a)); return; }
+    camping = true;
+    target = -1;
+}
+
+void Dungeon::campClick (juce::Point<float> p)
+{
+    if (stall (0).contains (p))
+    {
+        if (potions >= 5) { say (40.0f, 50.0f, "YOU CARRY 5 ALREADY", rgb (0xd8c8b0)); return; }
+        if (gold < potionPrice()) { say (40.0f, 50.0f, "NOT ENOUGH GOLD", rgb (0xff5a4a)); return; }
+        gold -= potionPrice(); ++potions;
+        typed.postEvent (bcr::evCoin, 0.0f, pan (p.x));
+        say (p.x - 6.0f, p.y - 10.0f, "+1 POTION", rgb (0xff8a7a));
+    }
+    else if (stall (1).contains (p))
+    {
+        if (hasBag) { say (90.0f, 50.0f, "YOUR BAG IS FULL", rgb (0xd8c8b0)); return; }
+        if (gold < gamblePrice()) { say (90.0f, 50.0f, "NOT ENOUGH GOLD", rgb (0xff5a4a)); return; }
+        gold -= gamblePrice();
+        bag = rollGear (rnd.nextFloat() < 0.35f ? 2 : 1);
+        hasBag = true;
+        typed.postEvent (bcr::evLoot, (float) bag.rarity, pan (p.x));
+        say (p.x - 20.0f, p.y - 10.0f, juce::String (kRarityNames[bag.rarity]).toUpperCase(), col (af::rarityColour (bag.rarity)));
+    }
+    else if (stall (2).contains (p)) upgradeMenu();
+    owner.saveRun();
+}
+
+// The anvil: raise one equipped piece a rarity (and its strength with it).
+void Dungeon::upgradeMenu()
+{
+    juce::PopupMenu m;
+    bool any = false;
+    for (int s = 0; s < kSlots; ++s)
+    {
+        const auto g = owner.equipped (s);
+        if (g.type <= 0 || g.rarity >= 5) continue;
+        const int cost = upgradePrice (g.rarity);
+        m.addItem (s + 1, juce::String (kSlotNames[s]) + ": " + bcr::gearName (g) + " -> " + kRarityNames[g.rarity + 1] + " (" + juce::String (cost) + " gold)", gold >= cost);
+        any = true;
+    }
+    if (! any) { say (150.0f, 50.0f, "NOTHING TO UPGRADE", rgb (0xd8c8b0)); return; }
+    m.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<Dungeon> (this)] (int r)
+    {
+        if (safe == nullptr || r <= 0) return;
+        auto g = safe->owner.equipped (r - 1);
+        const int cost = safe->upgradePrice (g.rarity);
+        if (g.type <= 0 || g.rarity >= 5 || safe->gold < cost) return;
+        static const float lo[6] = { 0.15f, 0.2f, 0.3f, 0.4f, 0.55f, 0.7f }, hi[6] = { 0.35f, 0.45f, 0.6f, 0.75f, 0.9f, 1.0f };
+        safe->gold -= cost;
+        ++g.rarity;
+        g.amount = juce::jlimit (lo[g.rarity], hi[g.rarity], juce::jmax (g.amount, lo[g.rarity] + (hi[g.rarity] - lo[g.rarity]) * 0.5f));
+        safe->owner.equip (g);
+        safe->typed.postEvent (bcr::evLevel, 0.0f, 0.0f);
+        safe->say (150.0f, 50.0f, "UPGRADED!", rgb (0xffd04a));
+        safe->owner.saveRun();
+    });
 }
 
 //==============================================================================
@@ -656,8 +768,9 @@ BonecrawlEditor::BonecrawlEditor (BonecrawlProcessor& p)
                    "Click to walk, click a monster to fight it, right-click for a whirlwind. Monsters come with your track: louder parts send more, "
                    "and hits send skeletons. Clear a floor and take the stairs down; every fifth floor has a boss. Loot goes in your bag - click it to "
                    "equip. Your five pieces of gear ARE the effect on your track: weapons drive and crush, rings echo, amulets reverberate, boots "
-                   "widen, helms muffle. Rarer gear sounds stronger and makes you stronger. Rest at camp to stop the fight; your sound only changes "
-                   "when you equip something. The run is saved with your project." }),
+                   "widen, helms muffle. Rarer gear sounds stronger and makes you stronger. When no monster is in the room you can rest at camp: "
+                   "the fire heals you, the merchant sells potions, the chest gambles for gear and the anvil upgrades a piece. Your sound only "
+                   "changes when you equip something. The run is saved with your project." }),
       typed (p), dungeon (p, *this)
 {
     setScene (dungeon);
@@ -667,7 +780,7 @@ BonecrawlEditor::BonecrawlEditor (BonecrawlProcessor& p)
     row (status);
     row (gearRow);
     row (goldRow);
-    restButton = &button ("REST AT CAMP", [this] { typed.setParamFromUi (pRest, typed.getParam (pRest) > 0.5f ? 0.0f : 1.0f); });
+    restButton = &button ("REST AT CAMP", [this] { dungeon.toggleCamp(); typed.setParamFromUi (pRest, dungeon.camping ? 1.0f : 0.0f); });
     placeUnder (potionButton);
     setting (pMix);
     setting (pBattle);
@@ -747,7 +860,9 @@ void BonecrawlEditor::reroll (int slot)
 void BonecrawlEditor::tick()
 {
     if (++saveTicks >= 50) { saveTicks = 0; saveRun(); }
-    if (restButton != nullptr) restButton->setButtonText (typed.getParam (pRest) > 0.5f ? "BACK TO THE FIGHT" : "REST AT CAMP");
+    if (restButton != nullptr)
+        restButton->setButtonText (dungeon.camping ? "BACK TO THE FIGHT" : (dungeon.canCamp() ? "REST AT CAMP" : "CAMP: CLEAR THE ROOM"));
+    if ((typed.getParam (pRest) > 0.5f) != dungeon.camping) typed.setParamFromUi (pRest, dungeon.camping ? 1.0f : 0.0f);
 }
 
 void BonecrawlEditor::footer (juce::String& left, juce::String& right)

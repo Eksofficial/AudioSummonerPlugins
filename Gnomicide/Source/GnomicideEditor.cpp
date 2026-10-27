@@ -123,8 +123,6 @@ void GnomeGarden::buildGarden()
                 else if (ch == 'W') put (pt.x + i, pt.y + j, rgb (0xefe4d0));
             }
     }
-    // the boot's little mound
-    for (int y = 0; y < 5; ++y) for (int x = -12 + y; x < 12 - y; ++x) put (196 + x, 30 - y, rgb (y == 4 ? 0x8a6a40 : 0x6a4a28));
 }
 
 void GnomeGarden::resetGnomes (int n)
@@ -175,15 +173,26 @@ void GnomeGarden::update (float dt)
     haveView = typed.copyView (view) || haveView;
     const int horde = juce::jlimit (1, 24, (int) std::lround (param (pHorde)));
     if (horde != shownHorde) { resetGnomes (horde); shownHorde = horde; victim = -1; }
-    const int mood = juce::jlimit (0, 3, (int) std::lround (param (pMood)));
-    static const float speeds[4] = { 7.0f, 11.0f, 24.0f, 13.0f };
+    const int mood = haveView ? juce::jlimit (0, 4, view.mood) : juce::jlimit (0, 4, (int) std::lround (param (pMood)));
+    static const float speeds[5] = { 7.0f, 11.0f, 24.0f, 13.0f, 14.0f };
 
-    if (lastScatters < 0) { lastScatters = view.scatters; lastSmashes = view.smashes; lastSurvivors = view.survivors; }
+    if (lastScatters < 0) { lastScatters = view.scatters; lastSmashes = view.smashes; lastSurvivors = view.survivors; lastHappies = view.happies; }
+    if (view.happies != lastHappies)
+    {
+        lastHappies = view.happies;
+        if (juce::isPositiveAndBelow (view.happyGnome, (int) gnomes.size()))
+        {
+            auto& h = gnomes[(size_t) view.happyGnome];
+            h.happy = 1.6f; h.fear = 0.0f;
+            for (auto& o : gnomes)   // the ones nearby cheer with it
+                if (o.alive && &o != &h && std::hypot (o.x - h.x, o.y - h.y) < 40.0f) o.cheer = juce::jmax (o.cheer, 1.0f);
+        }
+    }
     if (view.scatters != lastScatters)
     {
         lastScatters = view.scatters;
         scatterAge = 0.0f;
-        if (! draggingBoot && fearFrom.x <= 0.0f) fearFrom = { 112.0f, 70.0f };
+        if (fearFrom.x <= 0.0f) fearFrom = { 112.0f, 70.0f };
     }
     scatterAge += dt;
     // (the engine shrieks a beat late, so do the gnomes)
@@ -260,8 +269,9 @@ void GnomeGarden::update (float dt)
         g.talk = i < gnm::Dsp::NSPK ? view.speaking[(size_t) i] : (rnd.nextFloat() < view.chatter * 0.05f ? 0.6f : g.talk * 0.9f);
         g.gasp = juce::jmax (0.0f, g.gasp - dt);
         g.cheer = juce::jmax (0.0f, g.cheer - dt);
+        g.happy = juce::jmax (0.0f, g.happy - dt);
         if (! g.alive) continue;
-        g.bob += dt * (g.fear > 0.0f ? 18.0f : 8.0f);
+        g.bob += dt * (g.fear > 0.0f ? 18.0f : (g.happy > 0.0f || mood == 4 ? 12.0f : 8.0f));
         if (g.fear > 0.0f)
         {
             g.fear -= dt;
@@ -270,7 +280,7 @@ void GnomeGarden::update (float dt)
             const float d = juce::jmax (1.0f, std::hypot (dx, dy));
             g.vx = dx / d * 48.0f; g.vy = dy / d * 34.0f;
         }
-        else if (hush || i == victim && smashAge < 99.0f) { g.vx = g.vy = 0.0f; }
+        else if (hush || (i == victim && smashAge < 99.0f) || g.happy > 0.6f) { g.vx = g.vy = 0.0f; }
         else
         {
             g.wait -= dt;
@@ -283,7 +293,7 @@ void GnomeGarden::update (float dt)
                 {
                     g.tx = juce::jlimit (6.0f, 206.0f, g.x + (rnd.nextFloat() - 0.5f) * 80.0f);
                     g.ty = juce::jlimit (20.0f, 104.0f, g.y + (rnd.nextFloat() - 0.5f) * 40.0f);
-                    g.wait = rnd.nextFloat() * (mood == 2 ? 0.4f : 2.0f);
+                    g.wait = rnd.nextFloat() * (mood == 2 ? 0.4f : (mood == 4 ? 1.0f : 2.0f));
                 }
             }
             else { g.vx = dx / d * sp; g.vy = dy / d * sp; }
@@ -298,7 +308,7 @@ void GnomeGarden::render (sk::cantrip::Pix& px)
 {
     for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) px.set (x, y, garden[(size_t) (y * W + x)]);
-    const int mood = juce::jlimit (0, 3, (int) std::lround (param (pMood)));
+    const int mood = haveView ? juce::jlimit (0, 4, view.mood) : juce::jlimit (0, 4, (int) std::lround (param (pMood)));
 
     // gnomes, back to front
     std::vector<int> order;
@@ -309,14 +319,23 @@ void GnomeGarden::render (sk::cantrip::Pix& px)
         const auto& g = gnomes[(size_t) i];
         if (! g.alive) continue;
         const int x = (int) g.x, moving = (std::abs (g.vx) + std::abs (g.vy)) > 0.5f ? 1 : 0;
-        const int hop = moving ? (int) std::abs (std::sin (g.bob) * 2.0f) : 0;
+        const int hop = g.happy > 0.0f ? (int) std::abs (std::sin (g.bob * 1.5f) * 4.0f)
+                                        : (moving || mood == 4 ? (int) std::abs (std::sin (g.bob) * 2.0f) : 0);
         const int y = (int) g.y - hop;
         px.blendRect (x + 2, (int) g.y + 16, 9, 2, juce::Colour (0xff142808), 0.4f);
-        const int pose = g.fear > 0.0f || g.cheer > 0.0f ? 1 : (g.gasp > 0.0f ? 2 : 0);
+        const int pose = g.fear > 0.0f || g.cheer > 0.0f || g.happy > 0.0f ? 1 : (g.gasp > 0.0f ? 2 : 0);
         if (g.flat) px.spriteSquash (gnomeSpr[(size_t) g.body][0], x, (int) g.y, 0.5f, g.vx < 0.0f);
         else px.sprite (gnomeSpr[(size_t) g.body][(size_t) pose], x, y, g.vx < 0.0f);
         // talk bubbles, fright marks
-        if (g.fear > 0.0f || (g.gasp > 1.2f && mood != 3)) px.text ("!", x + 3, y - 9, rgb (0xffffff), rgb (0x1a0e0a));
+        if (g.happy > 0.0f)   // a little heart
+        {
+            const int hx = x + 3, hy = y - 8 - (int) ((1.6f - g.happy) * 4.0f);
+            const uint32_t hc = rgb (0xff5a7a);
+            px.set (hx, hy, hc); px.set (hx + 1, hy, hc); px.set (hx + 3, hy, hc); px.set (hx + 4, hy, hc);
+            for (int k = 0; k < 5; ++k) px.set (hx + k, hy + 1, hc);
+            px.set (hx + 1, hy + 2, hc); px.set (hx + 2, hy + 2, hc); px.set (hx + 3, hy + 2, hc); px.set (hx + 2, hy + 3, hc);
+        }
+        else if (g.fear > 0.0f || (g.gasp > 1.2f && mood != 3)) px.text ("!", x + 3, y - 9, rgb (0xffffff), rgb (0x1a0e0a));
         else if (g.talk > 0.3f && ! g.flat)
         {
             px.rect (x + 8, y - 6, 7, 5, rgb (0xf6f1e6));
@@ -382,50 +401,28 @@ void GnomeGarden::render (sk::cantrip::Pix& px)
         else { px.set ((int) b.x, (int) b.y, b.c); px.set ((int) b.x + 1, (int) b.y, b.c); }
     }
 
-    // the boot (drag it into the horde)
-    px.sprite (bootSpr, (int) bootX - 8, (int) bootY - 6);
-    if (! draggingBoot && smashAge > 3.0f && scatterAge > 3.0f && (int) (time * 2.0) % 6 == 0)
-        px.text ("DRAG", 184, 33, rgb (0xfff4c0));
 }
 
-void GnomeGarden::sceneDown (juce::Point<float> p, const juce::MouseEvent&)
+void GnomeGarden::sceneDown (juce::Point<float> p, const juce::MouseEvent& e)
 {
-    if (std::hypot (p.x - bootX, p.y - bootY) < 11.0f) { draggingBoot = true; return; }
     const int g = gnomeAt (p);
-    if (g >= 0) { wantVictim = g; typed.sendCommand (cmdSmash); }
-}
-
-void GnomeGarden::sceneDrag (juce::Point<float> p, const juce::MouseEvent&)
-{
-    if (! draggingBoot) return;
-    bootX = juce::jlimit (8.0f, (float) W - 8.0f, p.x);
-    bootY = juce::jlimit (6.0f, (float) H - 6.0f, p.y);
-}
-
-void GnomeGarden::sceneUp (juce::Point<float> p, const juce::MouseEvent&)
-{
-    if (! draggingBoot) return;
-    draggingBoot = false;
-    bool near = false;
-    for (auto& g : gnomes) if (g.alive && std::hypot (p.x - (g.x + 5.0f), p.y - (g.y + 8.0f)) < 30.0f) near = true;
-    if (near) { fearFrom = p; typed.sendCommand (cmdScatter); }
-    bootX = 196.0f; bootY = 14.0f;
+    if (g < 0) return;
+    if (e.mods.isPopupMenu()) { wantVictim = g; typed.sendCommand (cmdSmash); }   // right-click: smash that one
+    else typed.postEvent (gnm::evHappy, (float) g);                                // click: make it happy
 }
 
 void GnomeGarden::sceneMove (juce::Point<float> p)
 {
-    const bool overBoot = std::hypot (p.x - bootX, p.y - bootY) < 11.0f;
-    setMouseCursor (overBoot ? juce::MouseCursor::DraggingHandCursor
-                             : (gnomeAt (p) >= 0 ? juce::MouseCursor::CrosshairCursor : juce::MouseCursor::NormalCursor));
+    setMouseCursor (gnomeAt (p) >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
 }
 
 //==============================================================================
 GnomicideEditor::GnomicideEditor (GnomicideProcessor& p)
     : Editor (p, { "Gnomicide", sk::ui::Emblem::hat,
-                   "A horde of tiny gnomes made of your sound. They chatter along with your track (Babble turns drums and music into gnome talk), "
-                   "scatter screaming at loud hits, and go quiet after. Click a gnome, or press SMASH, to drop something on one: the squeak, the hit, "
-                   "the shards, the gasps, and the hat landing last. Drag the boot into the crowd to scare them. Automate the Smash switch to smash "
-                   "at the same spot every time." }),
+                   "A horde of tiny gnomes made of your sound. They chatter along with your track and say your words back, tiny and very high "
+                   "(Mimic; Babble turns drums and music into gnome talk). Only peaks scare them: they scatter screaming, then go quiet. Their mood "
+                   "follows what happens (Moods Change). Click a gnome to make it happy. Press SMASH, or right-click a gnome, to drop something on one: "
+                   "the squeak, the hit, the shards, the gasps, and the hat landing last. Automate the Smash switch to smash at the same spot every time." }),
       typed (p), garden (p)
 {
     setScene (garden);
@@ -435,7 +432,9 @@ GnomicideEditor::GnomicideEditor (GnomicideProcessor& p)
     button ("SMASH", [this] { typed.sendCommand (cmdSmash); });
     underButton (pHit);
     setting (pChatter);
+    setting (pMimic);
     setting (pBabble);
+    setting (pMoodSwing);
     setting (pReact);
     setting (pDistance);
     setting (pSmashLevel);
@@ -450,5 +449,9 @@ void GnomicideEditor::footer (juce::String& left, juce::String& right)
 {
     Editor::footer (left, right);
     Dsp::View v;
-    if (typed.copyView (v) && v.smashes > 0) right = juce::String (v.smashes) + " smashed  -  " + right;
+    if (typed.copyView (v))
+    {
+        right = juce::String ("Mood: ") + gnm::kMoods[juce::jlimit (0, 4, v.mood)];
+        if (v.smashes > 0) right = juce::String (v.smashes) + " smashed  -  " + right;
+    }
 }

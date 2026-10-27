@@ -18,23 +18,56 @@ bumps every plugin it changes the sound or behaviour of.
 
 Short form in conversation: v1.0 = 1.0.0.
 
+Until the first public release, removing or renaming a parameter bumps MINOR
+(nothing has shipped yet that it could break); after it, it's MAJOR.
+
 ## Current versions
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.0.0 | Gauntlet | 1.0.0 |
-| Upmix71 | 1.0.0 | Castbound | 1.0.0 |
-| Matterize | 1.0.0 | Leviathan | 1.0.0 |
-| Warband | 1.0.0 | Loot | 1.0.0 |
-| Beastiary | 1.0.0 | Lich | 1.0.0 |
-| Siegecraft | 1.0.0 | Reliquary | 1.0.0 |
-| Haunt | 1.0.0 | Portal | 1.0.0 |
-| Incant | 1.0.0 | Gnomicide | 1.0.0 |
-| Hearth | 1.0.0 | Mimic | 1.0.0 |
-| Weathercaller | 1.0.0 | Bonecrawl | 1.0.0 |
+| Upmix71 | 1.1.0 | Castbound | 1.1.0 |
+| Matterize | 1.0.0 | Leviathan | 1.1.0 |
+| Warband | 1.1.0 | Loot | 1.0.0 |
+| Beastiary | 1.1.0 | Lich | 1.1.0 |
+| Siegecraft | 1.1.0 | Reliquary | 1.1.0 |
+| Haunt | 1.1.0 | Portal | 1.1.0 |
+| Incant | 1.1.0 | Gnomicide | 1.1.0 |
+| Hearth | 1.1.0 | Mimic | 1.1.0 |
+| Weathercaller | 1.1.0 | Bonecrawl | 1.1.0 |
 | | | ItsComing | 1.0.0 |
 
 ## Changelog
-Newest first. Every plugin starts at:
+Newest first.
+
+### 1.1.0 (2026-10-27, pushed; not built or auditioned yet)
+- **Lich**: Whisper (the BREATH page) removed. New VOICES page: Sub (-1 or -2
+  octaves), Doubles (1-8, Looseness), Harmony (six intervals), Spirit. New
+  SPELLS page: Chorus, Tremble, Hex (ring mod), Grave Echo. Doubles is a big
+  knob (Rot moved to its page). Six new presets ("Whisper at the Door" is gone);
+  the old ones use the new effects.
+- **Castbound**: ARM INPUT records the next thing you play as your sound and casts it.
+- **Reliquary**: ARM INPUT. "Input Rings It" is now **Input Through Relic**:
+  the track goes through the relic's resonances (level-matched, never more
+  than 6 dB over the track, shorter rings) and the new **Through** control
+  takes the plain track away. Four new presets for it.
+- **Gnomicide**: moods follow what happens (Moods Change), a Joy mood, click a
+  gnome to make it happy (right-click smashes it), the boot drag is gone,
+  **Mimic** makes them say your words very high, only peaks scare them.
+- **Bonecrawl**: much more loot. Camp only when the room is clear, and it does
+  things now: fast healing, a potion merchant, a gear gamble, an upgrade anvil.
+- **Mimic**: stash items stack (their affixes add up on what you wear) and can
+  be soloed; 16 new parameters hold the stack.
+- **Portal**: Burning is a real fire made of your sound (roar, crackles, wood
+  pops, hiss, flicker; out in silence). 14 new presets.
+- **Haunt**: Drips default to 0 and are off in every preset.
+- **Leviathan**: bubbles switched off (their controls are gone; the parameters
+  stay hidden so sessions load). Space Sounds took the big knob.
+- **Warband, Upmix71, Beastiary, Haunt, Hearth, Incant, Siegecraft,
+  Weathercaller** (the licensed ones): an unactivated copy now goes silent
+  for 5 seconds every 50 seconds (was a half-second dip every 45 s).
+
+### 1.0.0
+Every plugin starts at:
 
 - **1.0.0** (2026-10-27): first versioned build, Windows. Not yet auditioned in a DAW.

@@ -49,7 +49,7 @@ Warband's voice engine, with creature controls on top.
 - **Space**: Crypt, Cathedral, Cave, Flooded Tunnel (tunnel flutter), Catacombs (clustered passages) or Abyss. Each sets the reflections, the size and the colour of Warband's FDN tail. **Unrest** makes the tail move and breathe.
 - **Echoes**: four answers from different walls. Each is re-pitched and re-coloured (**Drift**), and they feed back into each other, so each answer drifts further from the original.
 - **Whispers**: a noise-vocoded copy of the input that trails behind you at long delays.
-- **Presence**: a pitched-down, breathing shadow of the room's own sound that circles you and sometimes comes close (**Approach**). **Drips** fall somewhere in the dark.
+- **Presence**: a pitched-down, breathing shadow of the room's own sound that circles you and sometimes comes close (**Approach**). **Drips** fall somewhere in the dark (off in every preset; turn them up yourself).
 - Map: a floor plan for each space. Drag to place the sound. You can see the echo ripples, the whispers, the drips and the presence.
 
 ## Incant — a spoken voice becomes a sorcerer's voice

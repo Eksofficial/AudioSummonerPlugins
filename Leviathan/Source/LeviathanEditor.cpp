@@ -360,17 +360,13 @@ LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
     knob (pSubmerge);
     knob (pDepth);
     knob (pMuffle);
-    knob (pBubbles);
+    knob (pSpaceSounds, "Space");
     knob (pCreatureLevel, "Creature");
 
-    // (Submerge, Depth, Muffle and Bubbles live on the big knobs only)
+    // (Submerge, Depth, Muffle and Space Sounds live on the big knobs only)
     heading (0, "WATER");
     row (0, pPressure);
     row (0, pWobble);
-    heading (0, "BUBBLES");
-    row (0, pBubbleSize, "Bubble Size");
-    toggle (0, pBreath);
-    button (0, "BUBBLE BURST", [this] { typed.sendCommand (cmdBubbleBurst); });
 
     heading (1, "CREATURE");
     choices (1, pCreature, 3);
@@ -388,7 +384,6 @@ LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
     heading (2, "SPACE");
     choices (2, pSpace, 3);
     row (2, pTail);
-    row (2, pSpaceSounds);
 
     heading (3, "OUTPUT");
     row (3, pWidth);

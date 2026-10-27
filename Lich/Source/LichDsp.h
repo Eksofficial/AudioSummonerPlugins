@@ -6,12 +6,16 @@
 //              creature's own resonances on their own, so it can be huge but
 //              high, or small but low. The Ribcage is a hollow chest (two short
 //              resonant combs) the voice rings inside.
-//   Breath   - Rasp is growl and grit (drive, a slow growl flutter and a
-//              sub-octave for the big ones). Whisper is a breathy double: the
-//              voice re-made from noise (a six-band vocoder), arriving a moment
-//              later from the sides.
+//   Rasp     - growl and grit (drive, a slow growl flutter and a sub-octave
+//              for the big ones).
+//   Voices   - Sub (one or two octaves down, following you), Doubles (up to
+//              eight copies of the creature, each late, detuned and placed on
+//              its own, loose or tight), Harmony (a second creature voice at
+//              an interval) and Spirit (an airy ghost an octave up).
 //   The Dead - four detuned echoes of you, each at its own delay and place,
 //              drifting, in a cold room.
+//   Spells   - Chorus (wide, slow), Tremble (vibrato for any creature), Hex
+//              (ring modulation) and Grave Echo (darkening repeats).
 //   Rot      - tape wow and flutter, dropouts, lost bits and a falling lowpass.
 //              Rot Over Time lets it creep in by itself while you play.
 
@@ -25,11 +29,12 @@ namespace lch
     class Dsp
     {
     public:
-        static constexpr int NDEAD = 4, NBAND = 6;
+        static constexpr int NDEAD = 4, NDBL = 8;
 
         struct View
         {
-            float level = 0, jaw = 0, rasp = 0, whisper = 0, dead = 0, rotNow = 0;
+            float level = 0, jaw = 0, rasp = 0, doubles = 0, dead = 0, rotNow = 0, spirit = 0, hex = 0;
+            int doubleCount = 0;
             int creature = 2;
             std::array<float, NDEAD> deadLevel {};
             int dropouts = 0;
@@ -47,6 +52,16 @@ namespace lch
             subSh.setWindow (0.06 * sr);
             for (auto& s : deadSh) s.setWindow (0.07 * sr);
             for (auto& d : deadDrift) d.set (sr, 1.7);
+            sub2Sh.setWindow (0.07 * sr);
+            harmSh.setWindow (0.05 * sr);
+            spiritSh.setWindow (0.03 * sr);
+            fxRing.init ((int) (0.12 * sr));
+            echoRing.init ((int) (1.3 * sr));
+            for (auto& d : dblDrift) d.set (sr, 1.1);
+            subLpA.lowpass (sr, 180.0, 0.7); subLpB.lowpass (sr, 180.0, 0.7);
+            spiritHp.highpass (sr, 900.0, 0.7);
+            echoLp.c = sk::lpCoef (3200.0, sr);
+            echoHp.c = sk::lpCoef (120.0, sr);
             growlDrift.set (sr, 0.4);
             wowDrift.set (sr, 2.0);
             reverb.prepare (sr, 2.4, 6661u);
@@ -55,13 +70,6 @@ namespace lch
             spatial.prepare (sr);
             env.set (sr, 0.004, 0.12);
             jawEnv.set (sr, 0.01, 0.08);
-            const double bf[NBAND] = { 320.0, 640.0, 1250.0, 2400.0, 4200.0, 7200.0 };
-            for (int b = 0; b < NBAND; ++b)
-            {
-                vocIn[(size_t) b].bandpass (sr, bf[b], 2.2);
-                vocNoise[(size_t) b].bandpass (sr, bf[b], 2.2);
-                vocEnv[(size_t) b].set (sr, 0.004, 0.05);
-            }
             for (auto& l : deadTone) l.c = sk::lpCoef (4500.0, sr);
             for (auto& l : rotLp) l.c = sk::lpCoef (16000.0, sr);
             reset();
@@ -74,8 +82,9 @@ namespace lch
             for (auto& r : tape) r.clear();
             reverb.reset(); limiter.reset();
             for (auto& f : formant) f.reset();
-            for (auto& f : vocIn) f.reset();
-            for (auto& f : vocNoise) f.reset();
+            fxRing.clear(); echoRing.clear();
+            for (auto* f : { &subLpA, &subLpB, &spiritHp }) f->reset();
+            echoLp.s = echoHp.s = 0.0;
             dropT = 0; dropGain = 1.0; dropTgt = 1.0; holdL = holdR = 0.0; holdN = 0;
             ctl = 0;
             dirty = true;
@@ -107,7 +116,6 @@ namespace lch
             throat   = v[pThroat];
             ribAmt   = v[pRibcage] / 100.0;
             rasp     = std::min (1.0, v[pRasp] / 100.0 + c.raspBias * (v[pRasp] > 0.5f ? 1.0 : 0.0));
-            whisper  = v[pWhisper] / 100.0;
             dead     = v[pDead] / 100.0;
             rotKnob  = v[pRot] / 100.0;
             decay    = std::max (0, std::min (2, (int) std::lround (v[pDecay])));
@@ -115,10 +123,32 @@ namespace lch
             mix      = v[pMix] / 100.0;
             outGain  = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
+            subAmt   = v[pSub] / 100.0;
+            subOct   = v[pSubOct] > 0.5f ? 2 : 1;
+            dblAmt   = v[pDoubles] / 100.0;
+            dblCount = std::max (1, std::min (NDBL, (int) std::lround (v[pDoubleCount])));
+            loose    = v[pLoose] / 100.0;
+            harmAmt  = v[pHarmony] / 100.0;
+            interval = std::max (0, std::min (5, (int) std::lround (v[pInterval])));
+            spirit   = v[pSpirit] / 100.0;
+            chorus   = v[pChorus] / 100.0;
+            chorusHz = v[pChorusRate];
+            tremble  = v[pTremble] / 100.0;
+            trembleHz = v[pTrembleRate];
+            hex      = v[pHex] / 100.0;
+            hexHz    = v[pHexFreq];
+            echoAmt  = v[pEcho] / 100.0;
+            echoD    = std::min (1.25 * sr, v[pEchoTime] * 0.001 * sr);
+            echoFb   = v[pEchoFb] / 100.0;
 
             mainSh.setCents (pitchSt * 100.0);
             pitchW = sk::clampd (std::abs (pitchSt) / 0.5, 0.0, 1.0);
             subSh.setCents (pitchSt * 100.0 - 1200.0);
+            sub2Sh.setCents (pitchSt * 100.0 - 1200.0 * subOct);
+            harmSh.setCents (pitchSt * 100.0 + kIntervalCents[interval]);
+            spiritSh.setCents (pitchSt * 100.0 + 1200.0);
+            for (int i = 0; i < NDBL; ++i)
+                dblBase[(size_t) i] = (0.012 + (0.006 + 0.05 * loose) * (0.35 + 0.65 * ((i * 0.618034) - std::floor (i * 0.618034)))) * sr;
 
             // the throat: the creature's resonances, moved by Throat (not by pitch)
             const double k = std::pow (2.0, throat / 12.0);
@@ -138,7 +168,6 @@ namespace lch
                                       + (i == 3 ? c.deadOct * 100.0 : 0.0);
                 deadDelay[(size_t) i] = (0.025 + 0.03 * i + c.deadLag * i) * sr;
             }
-            whisperD = c.whisperMs * 0.001 * sr;
             reverb.set (1.6, 2.2 + 1.5 * dead, 3800.0, 0.8);
             dirty = false;
         }
@@ -155,11 +184,12 @@ namespace lch
             const auto& c = cr();
             // ---- throat ----
             double v = pitchW > 0.0 ? x * (1.0 - pitchW) + mainSh.process (inRing, 0.0) * pitchW : x;
-            if (c.vib > 0.0)   // banshee/wraith wail: a trembling pitch
+            if (c.vib > 0.0 || tremble > 0.001)   // the wailers tremble, and Tremble makes anyone tremble
             {
                 voiceRing.push (v);
                 v = vibSample();
             }
+            if (harmAmt > 0.001) v += harmSh.process (inRing, 0.0) * harmAmt * 0.8;
             v = hp.process (v);
             for (auto& f : formant) v = f.process (v);
             v = tiltHi.process (tiltLo.process (v));
@@ -191,21 +221,50 @@ namespace lch
             }
             v = lp.process (v);
 
-            // ---- whisper (vocoded noise, a moment later, from the sides) ----
-            double wL = 0.0, wR = 0.0;
-            if (whisper > 0.001)
+            // ---- hex: ring modulation ----
+            if (hex > 0.001)
             {
-                double s = 0.0;
-                const double n = rng.bip();
-                for (int b = 0; b < NBAND; ++b)
-                {
-                    const double e = vocEnv[(size_t) b].process (vocIn[(size_t) b].process (x));
-                    s += vocNoise[(size_t) b].process (n) * e * (b >= 3 ? 9.0 : 5.0);
-                }
-                whisperRingPush (s);
-                const double a = whisperRead (whisperD), b2 = whisperRead (whisperD * 1.37 + 0.011 * sr);
-                wL = (a * (0.5 + 0.5 * width) + b2 * (0.5 - 0.5 * width)) * whisper * 1.6;
-                wR = (b2 * (0.5 + 0.5 * width) + a * (0.5 - 0.5 * width)) * whisper * 1.6;
+                hexPh += hexHz / sr;
+                if (hexPh >= 1.0) hexPh -= 1.0;
+                v = v * (1.0 - hex) + v * sk::sin01 (hexPh) * hex * 1.4;
+            }
+
+            // ---- sub and spirit (from your pitch, below and above) ----
+            if (subAmt > 0.001)
+            {
+                const double sb = subLpB.process (subLpA.process (sub2Sh.process (inRing, 0.0)));
+                v += std::tanh (sb * 3.0) * subAmt * 0.75;
+            }
+            if (spirit > 0.001)
+                v += spiritHp.process (spiritSh.process (inRing, 0.0)) * spirit * (0.9 + 0.25 * rng.bip());
+
+            // the voice so far feeds the chorus, the doubles and the echo
+            fxRing.push (v);
+            double wL = 0.0, wR = 0.0;
+
+            // ---- chorus: two slowly moving taps, one each side ----
+            if (chorus > 0.001)
+            {
+                chPh += chorusHz / sr;
+                if (chPh >= 1.0) chPh -= 1.0;
+                const double depth = 0.0035 * sr, base = 0.011 * sr;
+                const double a = fxRing.read (base + depth * (0.5 + 0.5 * sk::sin01 (chPh)));
+                const double b2 = fxRing.read (base + depth * (0.5 + 0.5 * sk::sin01 (chPh + 0.5)));
+                wL += a * chorus * 0.8;
+                wR += b2 * chorus * 0.8;
+                v *= 1.0 - 0.3 * chorus;
+            }
+
+            // ---- echo (the creature, darkening as it repeats) ----
+            double echoOut = 0.0;
+            if (echoAmt > 0.001 || echoTail > 1.0e-5)
+            {
+                const double e = echoRing.read (echoD);
+                double fbk = echoLp.process (e);
+                fbk -= echoHp.process (fbk);
+                echoRing.push (sk::clampd (v * echoAmt + fbk * echoFb, -3.0, 3.0));
+                echoOut = e;
+                echoTail = std::max (echoTail * 0.99995, std::abs (e));
             }
 
             // ---- the dead ----
@@ -224,14 +283,27 @@ namespace lch
                 }
             }
 
-            // ---- the main voice, centred; the whisper at the sides ----
-            bus.add (v, centre);
-            bus.add (wL, sideL);
-            bus.add (wR, sideR);
+            // ---- doubles: the creature many times, each late, detuned and placed ----
+            double dblSum = 0.0;
+            if (dblAmt > 0.001)
+            {
+                const double g = dblAmt * 0.75 / std::sqrt ((double) dblCount);
+                for (int i = 0; i < dblCount; ++i)
+                {
+                    const double d = fxRing.read (dblBase[(size_t) i] + dblMod[(size_t) i]) * g;
+                    bus.add (d, dblPan[(size_t) i]);
+                    dblSum += d;
+                }
+            }
 
-            // the cold room (fed by the dead and the whisper)
+            // ---- the main voice, centred; the chorus and echo at the sides ----
+            bus.add (v, centre);
+            bus.add (wL + echoOut * 0.6, sideL);
+            bus.add (wR + echoOut * 0.6, sideR);
+
+            // the cold room (fed by the dead, the doubles and the echoes)
             double o[8], rl, rr;
-            reverb.processMulti (deadSum * 0.6 + (wL + wR) * 0.3 + v * 0.05 * dead, o, rl, rr);
+            reverb.processMulti (deadSum * 0.6 + dblSum * 0.15 + echoOut * 0.25 + v * 0.05 * dead, o, rl, rr);
             spatial.reverb (bus, o, rl * 0.5, rr * 0.5);
 
             // ---- rot (on everything wet) ----
@@ -251,7 +323,10 @@ namespace lch
             vw.level = (float) std::min (1.0, outLvl * 2.0);
             vw.jaw = (float) std::min (1.0, jawNow * 6.0);
             vw.rasp = (float) rasp;
-            vw.whisper = (float) whisper;
+            vw.doubles = (float) dblAmt;
+            vw.doubleCount = dblCount;
+            vw.spirit = (float) spirit;
+            vw.hex = (float) hex;
             vw.dead = (float) dead;
             vw.rotNow = (float) rotNow;
             vw.creature = creature;
@@ -304,12 +379,22 @@ namespace lch
                 spatial.placePan (deadPan[(size_t) i], az, 0.15, pan);
                 deadGain[(size_t) i] = 0.8 + 0.2 * dr;
             }
+            for (int i = 0; i < NDBL; ++i)
+            {
+                const double dr = dblDrift[(size_t) i].process (rng, kCtl);
+                // a slowly moving delay is a slowly moving pitch: loose doubles wander more
+                dblMod[(size_t) i] = dr * (0.0008 + 0.006 * loose) * sr;
+                const double base = dblCount > 1 ? (double) i / (dblCount - 1) * 2.0 - 1.0 : 0.0;
+                const double pan = sk::clampd ((base * 0.9 + (dr - 0.5) * 0.2 * loose) * width, -1.0, 1.0);
+                spatial.placePan (dblPan[(size_t) i], pan * (0.5 + 2.4 * width), 0.05, pan);
+            }
             spatial.placePan (centre, 0.0, 0.0, 0.0);
             spatial.placePan (sideL, -1.4 * width - 0.2, 0.1, -0.85 * width);
             spatial.placePan (sideR, 1.4 * width + 0.2, 0.1, 0.85 * width);
 
             // vibrato phase for the wailers
-            vibPhInc = c.vibHz / sr;
+            vibPhInc = (tremble > 0.001 ? (c.vibHz > 0.0 ? 0.5 * (c.vibHz + trembleHz) : trembleHz) : c.vibHz) / sr;
+            vibDepth = c.vib + tremble * 45.0;
 
             // rot: dropouts, wow
             wowNow = wowDrift.process (rng, kCtl);
@@ -330,15 +415,8 @@ namespace lch
         {
             vibPh += vibPhInc;
             if (vibPh >= 1.0) vibPh -= 1.0;
-            const double d = (1.0 + sk::sin01 (vibPh)) * cr().vib * 0.0006 * sr * 0.05 + 2.0;
+            const double d = (1.0 + sk::sin01 (vibPh)) * vibDepth * 0.0006 * sr * 0.05 + 2.0;
             return voiceRing.read (d);
-        }
-
-        void whisperRingPush (double s) { wRing[(size_t) wPos] = (float) s; wPos = (wPos + 1) % kWRing; }
-        double whisperRead (double d) const
-        {
-            const int di = std::min (kWRing - 2, std::max (0, (int) d));
-            return wRing[(size_t) ((wPos - 1 - di + 2 * kWRing) % kWRing)];
         }
 
         // Rot on the whole wet bus: wow and flutter, darkening, lost bits, dropouts.
@@ -374,7 +452,10 @@ namespace lch
         std::array<float, kNumParams> last {};
         bool dirty = true;
 
-        double pitchSt = -5, throat = -3, ribAmt = 0.35, rasp = 0.3, whisper = 0.25, dead = 0.3, rotKnob = 0.15;
+        double pitchSt = -5, throat = -3, ribAmt = 0.35, rasp = 0.3, dead = 0.3, rotKnob = 0.15;
+        double subAmt = 0, dblAmt = 0, loose = 0.4, harmAmt = 0, spirit = 0, chorus = 0, chorusHz = 0.6, tremble = 0, trembleHz = 5;
+        double hex = 0, hexHz = 90, echoAmt = 0, echoD = 18000, echoFb = 0.4, echoTail = 0, vibDepth = 0, hexPh = 0, chPh = 0;
+        int subOct = 1, dblCount = 4, interval = 1;
         double width = 0.7, mix = 1, outGain = 1, pitchW = 1;
         double rotRamp = 1.0, rotNow = 0.0;
 
@@ -390,12 +471,14 @@ namespace lch
         sk::Drift growlDrift;
         double vibPh = 0, vibPhInc = 0;
 
-        std::array<sk::Biquad, NBAND> vocIn, vocNoise;
-        std::array<sk::Env, NBAND> vocEnv;
-        static constexpr int kWRing = 16384;
-        std::array<float, kWRing> wRing {};
-        int wPos = 0;
-        double whisperD = 2400;
+        // voices and spells
+        sk::Shifter sub2Sh, harmSh, spiritSh;
+        sk::Biquad subLpA, subLpB, spiritHp;
+        sk::Ring fxRing, echoRing;
+        sk::Lp1 echoLp, echoHp;
+        std::array<sk::Drift, NDBL> dblDrift;
+        std::array<double, NDBL> dblBase {}, dblMod {};
+        std::array<sk::Pan, NDBL> dblPan {};
 
         std::array<sk::Shifter, NDEAD> deadSh;
         std::array<sk::Drift, NDEAD> deadDrift;

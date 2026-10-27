@@ -70,7 +70,7 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
-    // Licensing (offline keys): unlicensed copies dip briefly every 45 seconds.
+    // Licensing (offline keys): unlicensed copies go silent for 5 s every 50 s.
     std::atomic<bool> licensed { false };
     juce::String activateLicense (const juce::String& key)
     {

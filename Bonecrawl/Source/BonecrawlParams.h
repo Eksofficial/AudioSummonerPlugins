@@ -93,7 +93,7 @@ namespace bcr
         switch (p)
         {
             case pMix: return "How much of your gear's effect you hear.";
-            case pRest: return "Rest at camp: the fight pauses. Your gear (and so your sound) only changes when you equip something.";
+            case pRest: return "On while you rest at camp (set by the game; camp is only possible when no monster is in the room).";
             case pBattle: return "Level of the fight sounds (swings, hits, loot) while you play. 0: silent dungeon.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";

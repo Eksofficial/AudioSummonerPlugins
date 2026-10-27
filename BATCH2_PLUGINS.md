@@ -32,10 +32,11 @@ click its arrow to change it. Drawn in thin lines like Warband's map.
 - **???** There is a fifth rite. It is not listed anywhere until it wakes.
 
 ## Castbound - one sound becomes a whole spell
-Drop a sound on the map (or click the sound card), press **CAST**, then drag the
-scroll (**DRAG SPELL TO DAW**) onto a track: it is the finished spell as a WAV.
-Right-click the scroll to save a copy instead. The render refreshes by itself a
-moment after you change anything.
+Drop a sound on the map (or click the sound card), or press **ARM INPUT** and
+play something on the track: it is recorded as your sound and cast. Press
+**CAST**, then drag the scroll (**DRAG SPELL TO DAW**) onto a track: it is the
+finished spell as a WAV. Right-click the scroll to save a copy instead. The
+render refreshes by itself a moment after you change anything.
 - Every layer is made from your sound, so each sound makes a different spell.
 - Five stages: **Charge** (grains of your sound gather round you, rising, over
   a riser of your sound scrubbed through a rising band),
@@ -48,19 +49,21 @@ moment after you change anything.
 - **Outgoing** or **Incoming** (it flies at you and hits). Drag on the field to
   move the target. **Trigger: Input Hits** casts on every hit of the track.
 - Your sound is saved with the session. With none loaded a built-in spark is used.
+- ARM INPUT records from the first sound after you arm it until you go quiet
+  (up to 6 s). With Lock Randomness on, nothing is recorded.
 
 ## Leviathan - one sound below the surface
 The input under water (depth darkens and muffles it, a pressure pump squeezes,
 refraction wobbles it), where something lives. Everything down here is made of
-your sound: with no input the sea is still. Your sound breathes bubbles, rings
-the sonar and the place (the abyss, kelp clicks, the trench, a groaning hull,
-cracking ice), and voices the creature: the **Drowned Choir** (your sound as a
-slow, wrong chord), the **Leviathan** (two and three octaves down, growling),
-**Whispers** (your sound backwards, circling you) or the **Deep One** (a vast
-groan far below). **Creature Answers** makes it repeat you a moment later.
-Creatures arrive after their time of flight through water. **Submerge** is
-automatable for dives; crossing the surface splashes. Drag the map up/down to
-dive, sideways to move the creature.
+your sound: with no input the sea is still. Your sound rings the sonar and the
+place (the abyss, kelp clicks, the trench, a groaning hull, cracking ice), and
+voices the creature: the **Drowned Choir** (your sound as a slow, wrong chord),
+the **Leviathan** (two and three octaves down, growling), **Whispers** (your
+sound backwards, circling you) or the **Deep One** (a vast groan far below).
+**Creature Answers** makes it repeat you a moment later. Creatures arrive after
+their time of flight through water. **Submerge** is automatable for dives. Drag
+the map up/down to dive, sideways to move the creature. (The bubbles are off
+since 1.1.0; their parameters remain so old sessions load.)
 
 ## Loot - any short sound becomes loot
 Coin, Gem, Level Up, Menu, Power-Up, Heal, Unlock or Error, at a **Rarity** from
@@ -75,24 +78,39 @@ Click the card or **PLAY**; drag **DRAG LOOT TO DAW** out like Castbound.
 
 ## Lich - your voice, undead
 Pick a **Creature** (Ghoul, Wraith, Lich, Banshee, Revenant, Demon): each has its
-own throat, growl, breath, voices of the dead and decay. **Pitch** moves the voice
-and its throat together; **Throat** moves only the throat (down = bigger). The
-**Ribcage** is a hollow chest it rings in. **Rasp** is growl and grit, **Whisper**
-a breathy vocoded double arriving a moment later from the sides, **The Dead**
-four detuned echoes of you around the room. **Rot** is tape wow and flutter,
-dropouts, lost bits and a darkening voice; **Rot Over Time** lets it creep in
-while you play (RESTORE brings it back). The skull's jaw moves with you; drag
-up/down for pitch, sideways for rot. Works in stereo, binaural and 5.1/7.1.
+own throat, growl, voices of the dead and decay. **Pitch** moves the voice and
+its throat together; **Throat** moves only the throat (down = bigger). The
+**Ribcage** is a hollow chest it rings in, **Rasp** is growl and grit, **The
+Dead** four detuned echoes of you around the room. **Rot** is tape wow and
+flutter, dropouts, lost bits and a darkening voice; **Rot Over Time** lets it
+creep in while you play (RESTORE brings it back). The skull's jaw moves with
+you; drag up/down for pitch, sideways for rot. Works in stereo, binaural and
+5.1/7.1.
+- **VOICES**: **Sub** (one or two octaves down, following your pitch),
+  **Doubles** (1 to 8 copies of the creature, each late, detuned and placed
+  on its own; **Looseness** from a tight double-track to a ragged crowd; you
+  see them as ghost skulls), **Harmony** (a second creature voice at -Octave,
+  -Fifth, Tritone, Minor 3rd, Fifth or Octave) and **Spirit** (an airy ghost
+  an octave up).
+- **SPELLS**: **Chorus** (wide and slow, with its rate), **Tremble** (vibrato
+  for any creature, with its rate), **Hex** (ring modulation, from a buzzing
+  rattle to cold metal) and **Grave Echo** (time and repeats, darkening).
+- 1.1.0 removed Whisper (the breathy double) and its BREATH page.
 
 ## Reliquary - your sound strikes an old relic
-Drop a sound (or use the built-in mallet) and it strikes a **Relic**: a bell, a
-bone flute, a war horn, a music box, a temple gong, a harp of tendons or iron
+Drop a sound (or use the built-in mallet), or **ARM INPUT** and play something
+on the track: it becomes your sound and strikes a **Relic**: a bell, a bone
+flute, a war horn, a music box, a temple gong, a harp of tendons or iron
 chimes, each a bank of tuned resonances with its own way of being played
 (struck, blown or buzzed). Choose the **Note**, then one note, a **Chord** or an
 **Arpeggio**. **Age** cracks it (out of tune, beating), rusts it (dull, gritty)
 and loses tines; the **Place** is a shrine, a crypt or a field. Click the relic
-or **RING**, or let the track ring it: on every hit, or fed straight in so it
-rings in sympathy. Drag **DRAG RELIC TO DAW** out like Castbound.
+or **RING**, or let the track ring it: on every hit, or **Input Through Relic**,
+where the track itself goes through the relic's resonances and comes out as
+the relic. Its level is matched to the track (and never more than 6 dB over
+it), and **Through** sets how much of the track goes through the relic instead
+of past it (100%: you only hear it as the relic). Drag **DRAG RELIC TO DAW**
+out like Castbound.
 
 ## Portal - move a sound through our world, and out of it
 A 3D panner: direction, height, distance, air, time of flight (true doppler)
@@ -100,6 +118,9 @@ and a little room, rendered for stereo, binaural or 5.1/7.1. A **Portal** stands
 where you drag it; the closer the sound gets to its middle (or the farther it
 goes through it) the deeper it is in the other **Realm**: Void, Drowned,
 Ethereal, Burning or Mirror (backwards shards, and its side of the room flips).
+Burning is a fire made of your sound: it shimmers in the heat haze, saturates
+and flickers like a flame over a low roar that follows it, with crackles, wood
+pops and a soft hiss; it goes out when you stop.
 **Drag** places the sound yourself (automatable), **Path** moves it on a circle,
 figure eight, through the portal and back, or wandering (free or tempo synced),
 **Teleport** pulls it into the portal, keeps it there for **Time Inside**, then
@@ -117,6 +138,8 @@ deleted. Dragged ones are kept, because many DAWs play the file from there.
   and the sound card.
 - `SkUI.h`: the Codex frame (`EditorSpec::frame = 1`), new emblems, up to 5 tabs.
   The original plugins don't set it and look the same as before.
+- `SkCapture.h` (new): ARM INPUT for the one-shot plugins (Castbound,
+  Reliquary): records the next thing played into memory slot 0.
 - `SkProcessor.h`: `loadMemory` / `readMemory`, and an optional
   `Dsp::setTransport (bpm, ppq, playing)` for tempo-synced engines (Gauntlet).
 - CI: `.github/workflows/build-gauntlet.yml`, `-castbound`, `-leviathan`, `-loot`, `-lich`, `-reliquary`, `-portal`.

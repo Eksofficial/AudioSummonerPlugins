@@ -39,7 +39,7 @@ private:
     rlq::Dsp::View view {};
     bool haveView = false;
     sk::render::OneShot<ReliquaryProcessor, rlq::Dsp> shot;
-    sk::ui::TextButton ringButton { "RING" };
+    sk::ui::TextButton ringButton { "RING" }, armButton { "ARM INPUT" };
     bool dropping = false, cardHover = false, relicHover = false;
     juce::String error;
     float errorAge = 9.0f;

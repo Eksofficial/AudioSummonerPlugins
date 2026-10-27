@@ -2,7 +2,9 @@
 
 // Mimic parameter table and presets. The item you're wearing is stored as
 // parameters (rarity, where it came from, its name seed and four affixes), so
-// a project always sounds the same and the item can be automated.
+// a project always sounds the same and the item can be automated. Items
+// stacked from the stash add their affixes on top: their combined amount per
+// affix is stored too (Stack: Echo ... Stack: Ring), set by the stash.
 
 #include "SkParams.h"
 #include "SkAffix.h"
@@ -14,6 +16,8 @@ namespace mmc
         pChest, pRarity, pItemChest, pSeed,
         pT1, pA1, pT2, pA2, pT3, pA3, pT4, pA4,
         pMix, pFanfare, pOutput, pCeiling,
+        pWornOn,
+        pStack1, pStackLast = pStack1 + 14,   // one per affix type (Echo .. Ring)
         kNumParams
     };
 
@@ -40,7 +44,24 @@ namespace mmc
         sk::cont   ("fanfare",   "Fanfare",     0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::cont   ("output",    "Output",      -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",   "Ceiling",     -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::toggle ("wornOn",    "Worn Item On", true),
+        sk::cont   ("stEcho",    "Stack: Echo",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("stReverb",  "Stack: Reverb",     0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("stPitchUp", "Stack: Pitch Up",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("stPitchDn", "Stack: Pitch Down", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("stCrush",   "Stack: Crush",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("stDrive",   "Stack: Drive",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("stMuffle",  "Stack: Muffle",     0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("stShimmer", "Stack: Shimmer",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("stChorus",  "Stack: Chorus",     0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("stTremolo", "Stack: Tremolo",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("stStutter", "Stack: Stutter",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("stReverse", "Stack: Reverse",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("stDrown",   "Stack: Drown",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("stWide",    "Stack: Wide",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("stRing",    "Stack: Ring",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
+    static_assert (pStackLast == kNumParams - 1 && pStackLast - pStack1 + 1 == sk::affix::kNumTypes - 1, "one stack amount per affix type");
 
     inline const std::vector<sk::Preset>& presets()
     {
@@ -68,7 +89,9 @@ namespace mmc
             case pFanfare: return "Level of the chest-opening fanfare.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
-            default: return (p >= pT1 && p <= pA4) ? "One of the item's affixes: what it does to your sound, and how strongly." : "";
+            case pWornOn: return "Whether the item you're wearing is heard (off while you solo a stash item).";
+            default:
+                if (p >= pStack1 && p <= pStackLast) return "The items stacked from your stash: how much of this affix they add on top of what you wear."; return (p >= pT1 && p <= pA4) ? "One of the item's affixes: what it does to your sound, and how strongly." : "";
         }
     }
 }

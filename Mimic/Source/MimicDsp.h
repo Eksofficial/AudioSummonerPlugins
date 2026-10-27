@@ -78,14 +78,21 @@ namespace mmc
             for (int i = 0; i < kNumParams; ++i)
                 if (v[i] != last[(size_t) i]) { changed = true; last[(size_t) i] = v[i]; }
             if (! changed && ! dirty) return;
-            int types[4];
-            float amts[4];
-            for (int i = 0; i < 4; ++i)
-            {
-                types[i] = std::max (0, std::min (sk::affix::kNumTypes - 1, (int) std::lround (v[pT1 + i * 2])));
-                amts[i] = v[pA1 + i * 2] / 100.0f;
-            }
-            chain.set (types, amts, bpm);
+            // the worn item and the stack from the stash, combined per affix
+            // (two of the same add up, but never past full strength)
+            constexpr int NT = sk::affix::kNumTypes - 1;
+            int types[NT];
+            float amts[NT];
+            for (int t = 0; t < NT; ++t) { types[t] = t + 1; amts[t] = v[pStack1 + t] / 100.0f; }
+            if (v[pWornOn] > 0.5f)
+                for (int i = 0; i < 4; ++i)
+                {
+                    const int t = std::max (0, std::min (sk::affix::kNumTypes - 1, (int) std::lround (v[pT1 + i * 2])));
+                    if (t <= 0) continue;
+                    const float a = v[pA1 + i * 2] / 100.0f;
+                    amts[t - 1] = 1.0f - (1.0f - amts[t - 1]) * (1.0f - a);
+                }
+            chain.set (types, amts, bpm, NT);
             mix = v[pMix] / 100.0;
             fanfareLv = v[pFanfare] / 100.0;
             outGain = sk::dbToLin (v[pOutput]);

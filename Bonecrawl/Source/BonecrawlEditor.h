@@ -31,6 +31,15 @@ public:
     int maxHp() const { return 52 + level * 8; }
     int xpNeed() const { return (int) (20.0 * std::pow ((double) level, 1.4)); }
     void drinkPotion();
+
+    // Camp: only when no monster is alive in the room. Heal fast, buy potions,
+    // gamble for gear, upgrade a piece at the anvil.
+    bool camping = false;
+    bool canCamp() const;
+    void toggleCamp();
+    int potionPrice() const { return 20 + 5 * floor; }
+    int gamblePrice() const { return 50 + 15 * floor; }
+    int upgradePrice (int rarity) const { return 60 * (rarity + 1) * juce::jmax (1, floor / 2); }
     void load (const juce::String& s);
     juce::String save() const;
 
@@ -64,7 +73,10 @@ private:
     float pan (float x) const { return juce::jlimit (-1.0f, 1.0f, (x - 112.0f) / 112.0f); }
     void say (float x, float y, const juce::String& s, uint32_t c) { texts.push_back ({ x, y, 1.0f, s, c }); }
     int enemyAt (juce::Point<float> p) const;
-    bool resting() const { return param (bcr::pRest) > 0.5f; }
+    bool resting() const { return camping; }
+    void campClick (juce::Point<float> p);
+    void upgradeMenu();
+    static juce::Rectangle<float> stall (int i) { return { 22.0f + (float) i * 64.0f, 58.0f, 52.0f, 44.0f }; }   // 0 potions, 1 chest, 2 anvil (camp)
 
     BonecrawlProcessor& typed;
     BonecrawlEditor& owner;

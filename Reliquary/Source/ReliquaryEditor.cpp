@@ -36,6 +36,9 @@ RelicMap::RelicMap (ReliquaryProcessor& p)
 {
     ringButton.onClick = [this] { typed.sendCommand (cmdRing); };
     addAndMakeVisible (ringButton);
+    armButton.onClick = [this] { typed.sendCommand (cmdArm); };
+    armButton.setTooltip ("Arm, then play something on the track: it is recorded as your sound and strikes the relic. Click again to cancel.");
+    addAndMakeVisible (armButton);
     shot.chip.readyText = "DRAG RELIC TO DAW";
     shot.chip.busyText = "CASTING THE RELIC...";
     addAndMakeVisible (shot.chip);
@@ -44,6 +47,7 @@ RelicMap::RelicMap (ReliquaryProcessor& p)
 void RelicMap::resized()
 {
     ringButton.setBounds (getWidth() - 12 - 96, 12, 96, 30);
+    armButton.setBounds (getWidth() - 12 - 96, 48, 96, 24);
     shot.chip.setBounds (getWidth() - 12 - 96 - 8 - 160, 12, 160, 30);
 }
 
@@ -53,6 +57,9 @@ void RelicMap::tick()
 {
     haveView = typed.copyView (view) || haveView;
     shot.poll (view.memVersion);
+    if (haveView) shot.pollCaptures (view.captures);
+    armButton.setToggleState (view.armed || view.recording, juce::dontSendNotification);
+    armButton.setButtonText (view.recording ? "RECORDING" : (view.armed ? "ARMED..." : "ARM INPUT"));
     errorAge += 1.0f / 30.0f;
     for (int k = 0; k < Dsp::NB; ++k) shown[(size_t) k] += (view.level[(size_t) k] - shown[(size_t) k]) * 0.4f;
 }
@@ -254,6 +261,21 @@ void RelicMap::paint (juce::Graphics& g)
         g.drawLine (x.getX(), x.getY(), x.getRight(), x.getBottom(), 1.3f);
         g.drawLine (x.getRight(), x.getY(), x.getX(), x.getBottom(), 1.3f);
     }
+    if (view.armed || view.recording)
+    {
+        const float a = 0.5f + 0.5f * std::sin ((float) time * 6.0f);
+        const auto cr = cardRect();
+        g.setColour (skc::rust.withAlpha (0.4f + 0.6f * a));
+        g.fillEllipse (cr.getRight() + 8.0f, cr.getY() + 6.0f, 10.0f, 10.0f);
+        g.setFont (skc::sans (9.5f, true));
+        g.drawText (view.recording ? "RECORDING" : "PLAY SOMETHING", juce::Rectangle<float> (cr.getRight() + 22.0f, cr.getY() + 4.0f, 120.0f, 14.0f),
+                    juce::Justification::centredLeft, false);
+        if (view.recording)
+        {
+            g.setColour (skc::rust.withAlpha (0.8f));
+            g.fillRect (cr.getX(), cr.getBottom() + 2.0f, cr.getWidth() * view.recProgress, 2.0f);
+        }
+    }
 
     g.setColour (skc::dim);
     g.setFont (skc::sans (9.0f, true));
@@ -341,9 +363,11 @@ ReliquaryEditor::ReliquaryEditor (ReliquaryProcessor& p)
     choices (0, pRelic, 2);
     heading (0, "YOUR SOUND");
     button (0, "LOAD SOUND...", [this] { map.browse(); });
+    button (0, "ARM: RECORD FROM THE TRACK", [this] { typed.sendCommand (cmdArm); });
     button (0, "USE THE BUILT-IN MALLET", [this] { map.forget(); });
     heading (0, "RINGING");
     choices (0, pTrigger, 1);
+    row (0, pThrough);
     button (0, "RING", [this] { typed.sendCommand (cmdRing); });
 
     heading (1, "NOTE");

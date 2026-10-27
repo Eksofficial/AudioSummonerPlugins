@@ -13,12 +13,16 @@
 // grit in the strike) and loses tines (partials go missing). Then the place:
 // a shrine, a crypt or an open field.
 //
-// Your sound lives in memory slot 0 (saved with the session). With nothing
+// Your sound lives in memory slot 0 (saved with the session): drop a file, or
+// ARM INPUT and the next thing you play on the track becomes it. With nothing
 // loaded a built-in mallet is used. The input can ring it too: on every hit,
-// or by feeding the relic directly so it rings in sympathy.
+// or by going through the relic (Input Through Relic: the track excites the
+// resonances directly, its level matched, and Through takes the plain track
+// away so you only hear it as the relic).
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkCapture.h"
 #include "ReliquaryParams.h"
 #include <array>
 
@@ -37,6 +41,9 @@ namespace rlq
             std::array<float, NB> level {};
             std::array<float, NB> hz {};
             float age = 0;
+            bool armed = false, recording = false;
+            int captures = 0;
+            float recProgress = 0;
         };
 
         //======================================================================
@@ -47,6 +54,10 @@ namespace rlq
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             makeStarter();
+            capture.prepare (sr, kMaxSeconds);
+            msK = 1.0 - std::exp (-1.0 / (2.0 * sr));
+            pkIn.set (sr, 0.002, 0.25);
+            pkOut.set (sr, 0.0005, 0.25);
             reverb.prepare (sr, 2.6, 2718u);
             reverb.setDiffusion (0.65);
             echo.init ((int) (0.6 * sr));
@@ -64,6 +75,7 @@ namespace rlq
             reverb.reset(); limiter.reset(); echo.clear();
             for (auto& b : bank) { for (auto& r : b.res) r.reset(); b.on = false; b.pos = 0; b.lvl = 0; }
             holdoff = 0; ctl = 0; ringing = false; silentFor = 0;
+            capture.reset(); thruGain = 20.0; msIn = msOut = 0.0; lim = 1.0; pkIn.v = pkOut.v = 0.0;
             dirty = true;
         }
 
@@ -81,6 +93,7 @@ namespace rlq
         {
             if (c == cmdRing) strike (1.0);
             else if (c == cmdStop) { for (auto& b : bank) { for (auto& r : b.res) r.reset(); b.on = false; } ringing = false; }
+            else if (c == cmdArm) capture.toggle();
         }
 
         // ---- your sound (saved with the session) ----
@@ -88,7 +101,7 @@ namespace rlq
         int memSlotCap() const { return cap; }
         std::vector<float>& memAudio() { return mAudio; }
         std::vector<float>& memMeta() { return mMeta; }
-        void setCaptureAllowed (bool) {}
+        void setCaptureAllowed (bool b) { captureAllowed = b; }
         void memorySwapped()
         {
             if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
@@ -123,6 +136,7 @@ namespace rlq
             space   = v[pSpace] / 100.0;
             trigger = std::max (0, std::min (2, (int) std::lround (v[pTrigger])));
             dryAmt  = v[pDry] / 100.0;
+            through = v[pThrough] / 100.0;
             outGain = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
@@ -152,20 +166,31 @@ namespace rlq
             const double mono = 0.5 * (inL + inR);
             if (--ctl <= 0) { ctl = kCtl; control(); }
 
+            // ARM INPUT: the next thing you play becomes your sound, and rings it
+            const bool capturing = capture.armed || capture.recording;
+            if (capturing && capture.process (mono, captureAllowed, mAudio.data(), mMeta.data(), cap))
+            {
+                ++memVersion;
+                for (auto& b : bank) b.on = false;
+                strike (1.0);
+            }
+
             // the input can ring it
             const double f = fastEnv.process (mono), s = slowEnv.process (mono);
             if (holdoff > 0) --holdoff;
-            if (trigger == 1 && holdoff == 0 && f > 0.02 && f > s * 2.2)
+            if (trigger == 1 && ! capturing && holdoff == 0 && f > 0.02 && f > s * 2.2)
             {
                 strike (std::min (1.0, f * 3.0));
                 holdoff = (int) (0.12 * sr);
             }
-            const double live = trigger == 2 ? (mono - (dcS = dcIn.c * dcS + (1.0 - dcIn.c) * mono)) : 0.0;
+            // ... or go through it: the track drives the resonances, its level matched
+            const double live = trigger == 2 ? (mono - (dcS = dcIn.c * dcS + (1.0 - dcIn.c) * mono)) * through : 0.0;
             if (trigger == 2 && std::abs (live) > 1.0e-4) ringing = true;
 
             const auto& R = rel();
             spatial.begin (bus);
             double total = 0.0, dryShot = 0.0;
+            std::array<double, NB> ys {};
             for (int k = 0; k < nBanks; ++k)
             {
                 auto& b = bank[(size_t) k];
@@ -207,7 +232,7 @@ namespace rlq
                     }
                 }
                 double y = 0.0;
-                const double inSym = live * 0.5;
+                const double inSym = live * thruGain;
                 for (int i = 0; i < b.np; ++i)
                 {
                     const double in = ex * b.kick[(size_t) i] + inSym * b.symKick[(size_t) i];
@@ -221,10 +246,30 @@ namespace rlq
                 }
                 y = std::tanh (y * 0.8) * 1.25;
                 b.lvl = std::max (b.lvl * 0.9996, std::abs (y));
-                bus.add (y * 0.5, b.pan);
+                ys[(size_t) k] = y;
                 total += y;
             }
+            // through the relic: never more than 6 dB over the track at any moment
+            // (a partial your sound sweeps across can ring up hugely)
+            if (trigger == 2)
+            {
+                const double pi = pkIn.process (live), po = pkOut.process (total * 0.5);
+                const double want = po > std::max (2.0 * pi, 1.0e-5) ? std::max (2.0 * pi, 1.0e-5) / po : 1.0;
+                lim += (want - lim) * (want < lim ? 0.02 : 0.0004);
+            }
+            else lim = 1.0;
+            for (int k = 0; k < nBanks; ++k) bus.add (ys[(size_t) k] * 0.5 * lim, bank[(size_t) k].pan);
             if (strikeLv > 0.001) bus.add (dryShot * strikeLv * 0.7, centre);
+
+            // keep the relic as loud (in power) as the track going into it (slowly, in dB)
+            if (trigger == 2)
+            {
+                const double heard = total * 0.5 * lim;   // what you hear (each bank goes out at half, then the safety limit)
+                msIn += (live * live - msIn) * msK;
+                msOut += (heard * heard - msOut) * msK;
+                if (msIn > 1.0e-7 && msOut > 1.0e-14)
+                    thruGain = sk::clampd (thruGain * std::exp (sk::clampd (0.5 * std::log (msIn / msOut), -1.0, 1.0) * 0.00005), 0.05, 4000.0);
+            }
 
             // the place
             double o[8], rl, rr;
@@ -242,8 +287,9 @@ namespace rlq
 
             outEnv = std::max (outEnv * 0.9998, std::abs (total) + std::abs (rl) + std::abs (rr));
             bus.scaleAll (outGain);
-            bus.dryL = inL * dryAmt;
-            bus.dryR = inR * dryAmt;
+            const double dryK = dryAmt * (trigger == 2 ? 1.0 - through : 1.0);
+            bus.dryL = inL * dryK;
+            bus.dryR = inR * dryK;
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
         }
@@ -262,6 +308,8 @@ namespace rlq
             vw.relic = relic;
             vw.strikes = strikes;
             vw.memVersion = memVersion;
+            vw.armed = capture.armed; vw.recording = capture.recording;
+            vw.captures = capture.captures; vw.recProgress = capture.progress();
             vw.banks = nBanks;
             vw.age = (float) age;
             for (int k = 0; k < NB; ++k)
@@ -341,7 +389,7 @@ namespace rlq
                     const double hz = b.hz * R.ratio[i] * crack;
                     const bool missing = i >= 2 && ar.uni() < age * 0.45;
                     const double rust = 1.0 / (1.0 + age * 1.6 * (double) i / R.n);
-                    const double dec = R.decay[i] * ringK * rust;
+                    const double dec = R.decay[i] * ringK * rust * (trigger == 2 ? 0.35 : 1.0);   // through: a body, not a gong
                     double gn = R.gain[i] * std::pow (R.ratio[i], (bright - 0.6) * 0.9);
                     if (missing || hz > sr * 0.45) gn = 0.0;
                     auto& r = b.res[(size_t) i];
@@ -429,7 +477,10 @@ namespace rlq
         sk::Rng rng;
         unsigned int seed = 1;
         std::array<float, kNumParams> last {};
-        bool dirty = true, ringing = false;
+        bool dirty = true, ringing = false, captureAllowed = true;
+        double through = 1.0, thruGain = 20.0, msIn = 0.0, msOut = 0.0, msK = 0.0001, lim = 1.0;
+        sk::Env pkIn, pkOut;
+        sk::Capture capture;
         int ctl = 0, holdoff = 0, memVersion = 0, strikes = 0, silentFor = 0;
 
         int relic = 0, note = 9, octave = 3, play = 0, chord = 0, place = 0, trigger = 0, nBanks = 1;

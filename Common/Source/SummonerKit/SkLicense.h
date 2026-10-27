@@ -319,22 +319,23 @@ namespace sk::lic
     }
 
     //==========================================================================
-    // What an unlicensed copy does: it works fully, but every 45 seconds the
-    // output dips to silence for about half a second.
+    // What an unlicensed copy does: it works fully, but every 50 seconds the
+    // output goes silent for 5 seconds (45 s of sound, then 5 s of silence).
     class Nag
     {
     public:
+        static constexpr double period = 50.0, start = 45.0, fade = 0.05, mute = 5.0;
+
         void prepare (double sampleRate) { sr = sampleRate; pos = 0; }
         inline float next (bool licensed)
         {
             if (licensed) return 1.0f;
-            const double t = (double) (pos++ % (int64_t) (45.0 * sr)) / sr;
-            const double start = 30.0, fade = 0.02, hold = 0.45;   // first dip 30 s in
-            if (t < start || t > start + 2 * fade + hold) return 1.0f;
-            const double u = t - start;
-            if (u < fade) return (float) (1.0 - u / fade);
-            if (u < fade + hold) return 0.0f;
-            return (float) ((u - fade - hold) / fade);
+            const double t = (double) (pos++ % (int64_t) (period * sr)) / sr;
+            if (t < start) return 1.0f;
+            const double u = t - start;                       // 0 .. 5 s
+            if (u < fade) return (float) (1.0 - u / fade);    // fade out
+            if (u < mute - fade) return 0.0f;                 // silent
+            return (float) ((u - (mute - fade)) / fade);      // fade back in
         }
     private:
         double sr = 48000.0;

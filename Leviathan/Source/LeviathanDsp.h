@@ -7,10 +7,7 @@
 //                resonance, the highs gone), Pressure Pump slowly squeezes
 //                the level and tone like your ears under pressure, and
 //                Refraction wobbles it through two drifting short delays.
-//                Submerge crossfades from above the water to below; crossing
-//                the surface makes a splash of bubbles.
-//   Bubbles    - Minnaert bubbles (a short rising sine whose pitch is set by
-//                its size), breathed out by the input.
+//                Submerge crossfades from above the water to below.
 //   Sonar      - your sound rings a sonar ping, and its echoes come back from
 //                the range you set (sound travels at 1480 m/s in water).
 //   Creatures  - all of them voiced by your sound: the Drowned Choir (it
@@ -358,22 +355,10 @@ namespace lvt
             const double cut = baseCut * (1.0 - pressure * 0.35 * pumpNow) * (1.0 + 0.2 * wobble * (wobNow[0] - 0.5));
             for (int c = 0; c < 2; ++c) { lpA[(size_t) c].lowpass (sr, cut, 0.6); lpB[(size_t) c].lowpass (sr, cut * 1.4, 0.7); }
 
-            // bubbles: ambient, breathed by the input, or a splash through the surface
-            const double ambientRate = (bubbles * bubbles * 30.0 + (bubbles > 0.0 ? 0.5 : 0.0)) * presence;
-            if (rng.chance (ambientRate * dt)) spawnBubble (bubbleSize, 0.05 + 0.08 * bubbles, rng.bip(), rng.range (0.0, 0.9));
-            if (breath && bubbles > 0.0)
-            {
-                const double br = std::min (1.0, breathLevel * 12.0);
-                if (rng.chance (br * (8.0 + 70.0 * bubbles) * dt))
-                    spawnBubble (bubbleSize * 0.8 + 0.1, 0.06 + 0.12 * bubbles * br, rng.range (-0.25, 0.25), rng.range (0.4, 1.0));
-            }
-            if ((lastSub < 0.5) != (submerge < 0.5) && lastSub >= 0.0) burst = 26;
+            // Bubbles are switched off (their parameters stay so old sessions
+            // still load); the slot is kept for what replaces them.
+            burst = 0;
             lastSub = submerge;
-            if (burst > 0)
-            {
-                for (int i = 0; i < 3 && burst > 0; ++i, --burst)
-                    spawnBubble (rng.range (0.2, 0.9), 0.16, rng.bip(), rng.range (0.0, 1.0));
-            }
 
             // sonar
             sincePing += kCtl;
