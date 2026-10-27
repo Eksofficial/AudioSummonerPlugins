@@ -616,7 +616,9 @@ namespace sk::cantrip
             gearButton.onClick = [this]
             {
                 drawer.setVisible (! drawer.isVisible()); about.setVisible (false);
-                if (drawer.isVisible() && ! drawer.pages.isEmpty()) drawer.toFront (false);   // a paged drawer covers the rows under the scene too
+                // a drawer taller than the scene (paged, or more than 8 rows) covers the rows under it too,
+                // so its lower settings are on top and can be reached
+                if (drawer.isVisible() && (! drawer.pages.isEmpty() || drawer.rowComps.size() > 8)) drawer.toFront (false);
             };
             helpButton.onClick = [this] { about.setVisible (! about.isVisible()); drawer.setVisible (false); };
             addChildComponent (drawer);

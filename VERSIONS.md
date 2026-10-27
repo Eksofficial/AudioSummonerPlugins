@@ -32,15 +32,36 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Beastiary | 1.2.0 | Lich | 1.2.0 |
 | Siegecraft | 1.1.0 | Reliquary | 1.1.0 |
 | Haunt | 1.1.0 | Portal | 1.1.0 |
-| Incant | 1.1.0 | Gnomicide | 1.1.0 |
-| Hearth | 1.1.0 | Mimic | 1.1.0 |
-| Weathercaller | 1.1.0 | Bonecrawl | 1.1.0 |
-| | | ItsComing | 1.1.0 |
-| | | GoblinGate | 1.0.0 |
+| Incant | 1.1.0 | Gnomicide | 1.1.1 |
+| Hearth | 1.1.0 | Mimic | 1.1.1 |
+| Weathercaller | 1.1.0 | Bonecrawl | 1.1.1 |
+| | | ItsComing | 1.1.1 |
+| | | GoblinGate | 1.0.1 |
 | | | Bramble | 1.0.0 |
 
 ## Changelog
 Newest first.
+
+### Cantrip fixes: Gnomicide 1.1.1, Mimic 1.1.1, Bonecrawl 1.1.1, It's Coming 1.1.1, Goblin Gate 1.0.1 (2026-10-27, pushed; not built or auditioned yet)
+Found by a sanitizer fuzz of every cantrip (engine, state and editor) and a read-through.
+- **Settings drawer** (kit): a drawer with more than 8 rows now opens in front of
+  the controls under the scene; before, its last rows were hidden behind them
+  and couldn't be reached (It's Coming: LFE Send and Lock Randomness).
+- **Gnomicide**: its 13 settings get two drawer pages (Gnomes, Output); Ceiling,
+  Headphones, LFE Send and Lock Randomness were unreachable. The Cart smash
+  now rolls in and hits when the cart reaches the gnome (sound and picture
+  agree, wherever the gnome stands). A gnome that stops talking closes its
+  mouth. React's help says 0% means nothing scares them.
+- **Mimic**: a mimic is decided before the item, so it never swallows the
+  pity-guaranteed Epic (the 20th chest is never a mimic), and a mimic that
+  wins no longer leaves an item that got equipped when the window closed.
+  Beating a mimic for an Epic or better resets the pity too.
+- **Mimic, Bonecrawl**: the Reverse affix played garbled audio below about
+  55 BPM (its buffer was shorter than the two beats it reads back).
+- **Bonecrawl**: the hero no longer switches to another monster when the dead
+  are cleared away; a damaged saved run can't crash it; "Battle" label fits.
+- **Goblin Gate**: the scroll never offers an out-of-date file while a new
+  speed is still rendering; "Silence Stop" label fits.
 
 ### Bramble 1.0.0 (2026-10-27, pushed; built locally on Linux, not auditioned yet)
 - New cantrip: bush foley made of tiny leaf contacts, creaks, snaps and

@@ -407,6 +407,7 @@ namespace gnm
             const double dt = kCtl / sr;
             const auto& M = md();
             sinceScatter += kCtl; sinceSmash += kCtl;
+            for (auto& l : spkLevel) l *= 0.97;   // (a gnome that has stopped talking closes its mouth)
             if (pendingScream > 0) { pendingScream -= kCtl; if (pendingScream <= 0) scream(); }
             slowPeak = std::max (slowPeak * std::pow (0.5, dt / 2.0), std::abs (inRing.readInt (0)));
             slowPeak = std::max (slowPeak, inLvl * 1.4);
@@ -487,9 +488,10 @@ namespace gnm
             sinceSmash = 0;
             victim = rng.below (std::max (1, std::min (horde, NSPK)));
             victimPan = gnomeAz (victim) * 0.5;
-            impactAt = (int) ((smashHit == 4 ? 0.6 : 0.07) * sr);
+            impactAt = (int) ((smashHit == 4 ? 0.6 : (smashHit == 2 ? 0.25 : 0.07)) * sr);   // (the cart rolls in first)
             say (victim, kShriek, smashHit == 4 ? 0.5 : 0.09, 1.3, smashHit == 4 ? 0.7 : 1.2, -1, 0.5);   // (a catapulted gnome screams all the way)
             if (smashHit == 4) noiseAt (0.0, 0.15, 0.35, 0.6, 400.0, 2200.0, 500.0, 2.0, 0.55, victimPan, 0.3, 0.0, 0.0);   // the whoosh
+            if (smashHit == 2) noiseAt (0.0, 0.12, 0.2, 0.3, 240.0, 260.0, 260.0, 0.8, smashLv * distGain * 0.55, victimPan - 0.5, 0.3, 9.0, 0.6);   // the cart rolling in
             nextTink = 0.0;
         }
 

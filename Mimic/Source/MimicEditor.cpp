@@ -534,10 +534,20 @@ void MimicEditor::open()
     if (vault.state() == Vault::State::shaking || vault.state() == Vault::State::mimic) return;
     const int chest = juce::roundToInt (typed.getParam (pChest));
     const int p = pity() + 1;
-    pending = af::roll (rnd, chest, p >= 20);
-    havePending = true;
-    setPity (pending.rarity >= 3 ? 0 : p);
-    pendingMimic = rnd.nextFloat() < (chest == 3 ? 0.15f : 0.06f);
+    const bool guaranteed = p >= 20;
+    // a mimic first (never on the guaranteed chest): then there is no item until you beat it
+    pendingMimic = ! guaranteed && rnd.nextFloat() < (chest == 3 ? 0.15f : 0.06f);
+    if (pendingMimic)
+    {
+        havePending = false;
+        setPity (p);
+    }
+    else
+    {
+        pending = af::roll (rnd, chest, guaranteed);
+        havePending = true;
+        setPity (pending.rarity >= 3 ? 0 : p);
+    }
     static const float anticipation[6] = { 0.7f, 0.8f, 1.0f, 1.3f, 1.7f, 2.2f };
     const float dur = pendingMimic ? 1.0f : anticipation[pending.rarity];
     typed.postEvent (evShake, dur);
@@ -573,6 +583,7 @@ void MimicEditor::hitMimic()
     const int chest = juce::roundToInt (typed.getParam (pChest));
     pending = af::roll (rnd, chest, false);
     if (pending.rarity < 2) { pending = af::roll (rnd, 2, false); pending.chest = chest; pending.rarity = juce::jmax (2, pending.rarity); }
+    if (pending.rarity >= 3) setPity (0);
     havePending = true;
     vault.startShake (pending.rarity, 0.6f, false);
 }

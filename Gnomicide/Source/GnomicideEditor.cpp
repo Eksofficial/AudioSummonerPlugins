@@ -370,8 +370,10 @@ void GnomeGarden::render (sk::cantrip::Pix& px)
             case 3: fall (anvilSpr, 0.07f); break;
             case 2:
             {
-                const float k = juce::jlimit (0.0f, 1.0f, a / 0.9f);
-                px.sprite (cartSpr, (int) (-24.0f + (W + 30.0f) * k), gy + 4);
+                // it rolls in from the left and reaches the gnome on the hit, wherever the gnome stands
+                const float speed = (W + 30.0f) / 0.9f;
+                const int cx = (int) (gx + 5 - cartSpr.w / 2 + speed * (a - 0.25f));
+                if (cx < W) px.sprite (cartSpr, cx, gy + 4);
                 break;
             }
             default:   // catapulted: up and away, then a puff far off
@@ -431,6 +433,8 @@ GnomicideEditor::GnomicideEditor (GnomicideProcessor& p)
     bar (pSqueak);
     button ("SMASH", [this] { typed.sendCommand (cmdSmash); });
     underButton (pHit);
+    // (13 settings don't fit one drawer: two pages)
+    settingPage ("Gnomes");
     setting (pChatter);
     setting (pMimic);
     setting (pBabble);
@@ -438,6 +442,7 @@ GnomicideEditor::GnomicideEditor (GnomicideProcessor& p)
     setting (pReact);
     setting (pDistance);
     setting (pSmashLevel);
+    settingPage ("Output");
     setting (pDry);
     setting (pOutput);
     setting (pCeiling);

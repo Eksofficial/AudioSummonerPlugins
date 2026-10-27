@@ -69,7 +69,7 @@ namespace gnm
             case pSqueak: return "How small they are: higher, thinner, tinier voices.";
             case pChatter: return "How loud the gnomes are.";
             case pBabble: return "Your sound chopped into gnome talk, or gnome babble shaped by your sound (best for drums and music).";
-            case pReact: return "How easily your track scares them. Only peaks frighten them (around -1 dB at 0%, -9 dB at 100%): they scatter, screaming.";
+            case pReact: return "How easily your track scares them. Only peaks frighten them (around -1 dB at 1%, -9 dB at 100%; at 0% nothing scares them): they scatter, screaming.";
             case pDistance: return "Gnomes at your feet, or far across the garden.";
             case pHit: return "What SMASH drops on a gnome.";
             case pSmash: return "Automate this to SMASH at a set point in your song (it smashes when it turns on).";

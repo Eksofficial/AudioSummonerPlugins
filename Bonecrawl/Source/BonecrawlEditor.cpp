@@ -78,13 +78,16 @@ void Dungeon::load (const juce::String& s)
     juce::StringArray t;
     t.addTokens (s, ",", "");
     if (t.size() < 7) return;
-    level = juce::jmax (1, t[0].getIntValue()); xp = t[1].getIntValue(); gold = t[2].getIntValue();
-    floor = juce::jmax (1, t[3].getIntValue()); potions = t[4].getIntValue(); kills = t[5].getIntValue(); best = juce::jmax (1, t[6].getIntValue());
+    level = juce::jlimit (1, 999, t[0].getIntValue()); xp = juce::jmax (0, t[1].getIntValue()); gold = juce::jmax (0, t[2].getIntValue());
+    floor = juce::jlimit (1, 9999, t[3].getIntValue()); potions = juce::jlimit (0, 5, t[4].getIntValue()); kills = juce::jmax (0, t[5].getIntValue());
+    best = juce::jlimit (1, 9999, t[6].getIntValue());
     hp = (float) maxHp();
     if (t.size() >= 12 && t[7].getIntValue() > 0)
     {
         hasBag = true;
-        bag.slot = t[8].getIntValue(); bag.type = t[9].getIntValue(); bag.rarity = t[10].getIntValue(); bag.amount = t[11].getFloatValue();
+        bag.slot = juce::jlimit (0, kSlots - 1, t[8].getIntValue()); bag.type = juce::jlimit (0, af::kNumTypes - 1, t[9].getIntValue());
+        bag.rarity = juce::jlimit (0, 5, t[10].getIntValue()); bag.amount = juce::jlimit (0.0f, 1.0f, t[11].getFloatValue());
+        if (bag.type <= 0) hasBag = false;
     }
     newFloor();
 }
@@ -379,6 +382,14 @@ void Dungeon::update (float dt)
                 if (hp <= 0.0f) { heroDies(); return; }
             }
         }
+    }
+    // clear away the long dead, keeping the target on the same monster
+    if (target >= 0)
+    {
+        int shift = 0;
+        for (int i = 0; i < (int) enemies.size(); ++i)
+            if (enemies[(size_t) i].dead > 2.5f) { if (i < target) ++shift; else if (i == target) { target = -1; break; } }
+        if (target >= 0) target -= shift;
     }
     enemies.erase (std::remove_if (enemies.begin(), enemies.end(), [] (const Enemy& e) { return e.dead > 2.5f; }), enemies.end());
     if (target >= (int) enemies.size()) target = -1;
@@ -783,7 +794,7 @@ BonecrawlEditor::BonecrawlEditor (BonecrawlProcessor& p)
     restButton = &button ("REST AT CAMP", [this] { dungeon.toggleCamp(); typed.setParamFromUi (pRest, dungeon.camping ? 1.0f : 0.0f); });
     placeUnder (potionButton);
     setting (pMix);
-    setting (pBattle);
+    setting (pBattle, "Battle");
     setting (pOutput);
     setting (pCeiling);
     outputSettings();

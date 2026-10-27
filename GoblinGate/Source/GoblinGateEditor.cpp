@@ -382,7 +382,7 @@ GoblinGateEditor::GoblinGateEditor (GoblinGateProcessor& p)
     placeUnder (chip);
     setting (pRampTime);
     setting (pStumble);
-    setting (pSilence);
+    setting (pSilence, "Silence Stop");
     setting (pLevel);
     setting (pDry);
     setting (pCeiling);
@@ -396,7 +396,7 @@ GoblinGateEditor::GoblinGateEditor (GoblinGateProcessor& p)
         if (! loadFile (f, err)) gate.say (err.toUpperCase().substring (0, 36), 3.5f);
     };
     chip.hasSound = [this] { return gate.view.hasSound; };
-    chip.file = [this] { return gate.view.hasSound ? renderer.latest() : juce::File(); };
+    chip.file = [this] { return gate.view.hasSound && ! dirty && ! renderer.busy() ? renderer.latest() : juce::File(); };   // only the current version
     chip.busy = [this] { return renderer.busy() || dirty; };
     chip.onDragged = [this] (const juce::File& f) { const juce::ScopedLock sl (session->lock); session->kept.addIfNotAlreadyThere (f.getFullPathName()); };
     refreshPeaks();

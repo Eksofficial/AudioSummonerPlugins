@@ -37,7 +37,7 @@ namespace sk::affix
             for (auto& r : echoRing) r.init ((int) (2.2 * sr));
             for (auto& r : pitchRing) r.init ((int) (0.2 * sr));
             for (auto& r : chorusRing) r.init ((int) (0.05 * sr));
-            for (auto& r : revRing) r.init ((int) (2.2 * sr));
+            for (auto& r : revRing) r.init ((int) (3.3 * sr));   // two beats at 40 BPM (the slowest the chain follows), plus room
             for (auto& r : drownRing) r.init ((int) (0.02 * sr));
             wideRing.init ((int) (0.03 * sr));
             for (auto& s : pitchSh) s.setWindow (0.05 * sr);
