@@ -74,3 +74,26 @@ Your sound only changes when you equip something, and the gear is stored as
 parameters. **Rest at camp** pauses the fight; **Battle Sounds** (in the
 drawer) sets the level of the fight. The run (level, gold, depth, bag) is
 saved with the project; NEW RUN in the drawer starts over.
+
+## It's Coming - your track deep in a labyrinth, and something hunting you
+(Shown as IT'S COMING; the plugin and its files are named ItsComing.)
+
+Your track plays as if far away in stone halls (**Dark**, and the **Maze**:
+Cellar, Catacomb or Abyss). Something hunts you, made of your own sound: its
+breath (your track pitched far down, breathing), its footsteps (thuds cut from
+your track, almost in time with your song but slightly off) and, when it's
+close, whispers at your ear (your track backwards). It comes in waves -
+closer, then away again - so you never know. **Dread** sets how hungry it is.
+
+Your heartbeat leads: you hear it before you see it. As it closes in your
+track hollows out (tunnel vision), sags in pitch, ducks, and your ears ring.
+If it catches you (rare, never on a fixed timer): your track is sucked
+backwards into a slam made of your own sound, then silence. **Scare** sets how
+likely and how loud that is; at 0 you keep the dread and it never catches you.
+**HIDE** holds your breath: everything goes quiet and it may pass you by.
+
+In the drawer: **Stalking** (Free, or one hunt every 4 / 8 / 16 / 32 bars, so a
+render always does the same thing), **Scare Now** (automate it to be caught at
+a set point), and the levels of it, your heart and the labyrinth.
+The scene is first person: you walk the maze in your small light, your heart
+beats in the corner, and when it's ahead of you, you see its eyes.

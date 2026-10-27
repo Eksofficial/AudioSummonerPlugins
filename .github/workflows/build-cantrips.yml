@@ -19,6 +19,10 @@ on:
         description: 'Bonecrawl'
         type: boolean
         default: false
+      itscoming:
+        description: "It's Coming"
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -50,5 +54,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Bonecrawl
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  itscoming:
+    if: ${{ inputs.itscoming }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: ItsComing
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
