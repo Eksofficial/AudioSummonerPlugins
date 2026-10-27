@@ -123,3 +123,34 @@ runs out (the blue bar): then you gasp, and it gains.
 keep the dread and it never catches you. For renders that always do the same
 thing, set **Hunt** to Free or one hunt every 4 / 8 / 16 / 32 bars: then it
 hunts by itself in waves as before, and **Scare Now** can be automated.
+
+## Goblin Gate - tape-pitch any sound, then drag it back out
+(Shown as GOBLIN GATE; the plugin and its files are named GoblinGate.)
+
+A quick way to pitch things down (or up) like tape: speed and pitch move
+together, with no pitch-shifter artifacts. **ARM INPUT** and play your track:
+the next sound is recorded in stereo (up to 30 s; it stops after **Stop After
+Silence**, at 30 s, or when you press it again). Or drop a file on the gate
+(kept exactly as it is, so it lines up again in your DAW), or LOAD FILE in
+the drawer.
+
+The **wheel** is the speed, -36 to +36 st (three octaves either way; -12 =
+half speed). Drag it (whole semitones; Shift for fine), scroll over the
+scene, or use the **Speed** bar. As you crank it the portcullis rises, more
+goblins pour out and run faster; nearly shut, they crawl under one at a
+time. **Click the gate** to listen. The scroll under the button is always the
+current version: **drag it into your DAW** (right-click to save a copy).
+
+- **Wow** (Wow & Flutter): a worn tape's wobble. 0 = perfectly clean.
+- **Ramp**: Tape Start (spins up), Tape Stop (slows to a halt exactly at the
+  end), or both; **Ramp Time** in the drawer.
+- **Stumbles**: the tape catches (short drags, and dropouts higher up).
+  **Click a goblin** to trip it (+8%), **right-click** one to steady it (-8%).
+- Drawer: Ramp Time, Stumbles, Stop After Silence, Level, Track (your track
+  passing through), Ceiling, listening settings, LOAD FILE and FORGET.
+
+The playback reads the tape through a band-limited windowed-sinc
+interpolator (widened when it plays faster, so nothing aliases); offline
+tests put its error below -114 dB at every speed. The audition and the
+dragged file run the same code with the same seed, so they match sample for
+sample. Free (no licence).

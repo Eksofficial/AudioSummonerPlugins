@@ -23,6 +23,10 @@ on:
         description: "It's Coming"
         type: boolean
         default: false
+      goblingate:
+        description: 'Goblin Gate'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -62,5 +66,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: ItsComing
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  goblingate:
+    if: ${{ inputs.goblingate }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: GoblinGate
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

@@ -1,0 +1,25 @@
+name: Build Goblin Gate
+
+# Builds only when you ask: Actions tab > "Build Goblin Gate" > Run workflow.
+# Windows always builds; tick the boxes to also build macOS and/or Linux.
+# (To build several plugins at once, use "Build several plugins".)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: GoblinGate
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}

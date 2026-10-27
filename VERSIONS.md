@@ -36,9 +36,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Hearth | 1.1.0 | Mimic | 1.1.0 |
 | Weathercaller | 1.1.0 | Bonecrawl | 1.1.0 |
 | | | ItsComing | 1.1.0 |
+| | | GoblinGate | 1.0.0 |
 
 ## Changelog
 Newest first.
+
+### Goblin Gate 1.0.0 (2026-10-27, pushed; not built or auditioned yet)
+- New free cantrip: record a sound from the track (stereo, up to 30 s) or
+  drop a file, set the tape speed with the wheel (+/-36 st, pitch and time
+  together), listen, and drag the result into your DAW. Wow & Flutter, Tape
+  Start / Stop ramps, and Stumbles (click a goblin to trip it). 17 presets.
+- Kit: a gate emblem for the seal (nothing else changes).
 
 ### Lich 1.2.0 (2026-10-27, pushed; not built or auditioned yet)
 - **Pitch tracking**: the shifters' grains follow your pitch (cleaner

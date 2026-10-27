@@ -123,7 +123,7 @@ namespace sk::ui
 {
     //==========================================================================
     // Each plugin's emblem, drawn beside its title (and usable as an icon).
-    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem, skull, bell, portal, hat, chest, sword, eye };
+    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem, skull, bell, portal, hat, chest, sword, eye, gate };
 
     inline void drawEmblem (juce::Graphics& g, Emblem e, juce::Rectangle<float> r, juce::Colour c)
     {
@@ -359,6 +359,18 @@ namespace sk::ui
                 g.setColour (c.darker (0.9f));
                 g.fillEllipse (juce::Rectangle<float> (P (0.24f, 0.43f), P (0.32f, 0.55f)));
                 g.fillEllipse (juce::Rectangle<float> (P (0.68f, 0.43f), P (0.76f, 0.55f)));
+                return;
+            }
+            case Emblem::gate:      // a portcullis under an arch
+            {
+                p.startNewSubPath (P (0.12f, 0.95f)); p.lineTo (P (0.12f, 0.42f)); p.quadraticTo (P (0.5f, -0.02f), P (0.88f, 0.42f)); p.lineTo (P (0.88f, 0.95f));
+                g.strokePath (p, stroke);
+                for (float u : { 0.3f, 0.5f, 0.7f })
+                    g.drawLine (juce::Line<float> (P (u, 0.22f), P (u, 0.78f)), w * 0.06f);
+                for (float v : { 0.42f, 0.62f })
+                    g.drawLine (juce::Line<float> (P (0.16f, v), P (0.84f, v)), w * 0.05f);
+                for (float u : { 0.3f, 0.5f, 0.7f })
+                    g.fillRect (juce::Rectangle<float> (P (u - 0.03f, 0.78f), P (u + 0.03f, 0.86f)));
                 return;
             }
             default: return;

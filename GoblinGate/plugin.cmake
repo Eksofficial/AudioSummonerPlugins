@@ -1,0 +1,10 @@
+# Goblin Gate: capture a sound, crank the gate, drag it back out tape-pitched (Cantrip, VST3)
+
+summoner_add_plugin(GoblinGate Gbgt Fx
+    ${CMAKE_CURRENT_LIST_DIR}/Source/GoblinGateProcessor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/GoblinGateProcessor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/GoblinGateEditor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/GoblinGateEditor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/GoblinGateDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/GoblinGateParams.h
+)
