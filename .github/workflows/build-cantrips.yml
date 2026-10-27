@@ -11,6 +11,10 @@ on:
         description: 'Gnomicide'
         type: boolean
         default: false
+      mimic:
+        description: 'Mimic'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -26,5 +30,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Gnomicide
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  mimic:
+    if: ${{ inputs.mimic }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Mimic
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

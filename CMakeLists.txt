@@ -46,3 +46,4 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/Portal/plugin.cmake)
 
 # Cantrips (the small ones)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Gnomicide/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/Mimic/plugin.cmake)

@@ -123,7 +123,7 @@ namespace sk::ui
 {
     //==========================================================================
     // Each plugin's emblem, drawn beside its title (and usable as an icon).
-    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem, skull, bell, portal, hat };
+    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem, skull, bell, portal, hat, chest, sword, eye };
 
     inline void drawEmblem (juce::Graphics& g, Emblem e, juce::Rectangle<float> r, juce::Colour c)
     {
@@ -331,6 +331,34 @@ namespace sk::ui
                 p.closeSubPath();
                 g.fillPath (p);
                 g.fillRoundedRectangle (juce::Rectangle<float> (P (0.04f, 0.78f), P (0.96f, 0.94f)), w * 0.04f);
+                return;
+            }
+            case Emblem::chest:     // a treasure chest
+            {
+                g.fillRect (juce::Rectangle<float> (P (0.08f, 0.44f), P (0.92f, 0.90f)));
+                p.startNewSubPath (P (0.08f, 0.40f)); p.quadraticTo (P (0.5f, 0.0f), P (0.92f, 0.40f)); p.closeSubPath();
+                g.fillPath (p);
+                g.setColour (c.darker (0.9f));
+                g.fillRect (juce::Rectangle<float> (P (0.42f, 0.38f), P (0.58f, 0.62f)));
+                g.drawLine (juce::Line<float> (P (0.08f, 0.44f), P (0.92f, 0.44f)), w * 0.05f);
+                return;
+            }
+            case Emblem::sword:     // a sword, point up
+            {
+                p.startNewSubPath (P (0.5f, 0.02f)); p.lineTo (P (0.6f, 0.16f)); p.lineTo (P (0.58f, 0.66f)); p.lineTo (P (0.42f, 0.66f)); p.lineTo (P (0.4f, 0.16f)); p.closeSubPath();
+                g.fillPath (p);
+                g.fillRect (juce::Rectangle<float> (P (0.22f, 0.66f), P (0.78f, 0.74f)));
+                g.fillRect (juce::Rectangle<float> (P (0.45f, 0.74f), P (0.55f, 0.92f)));
+                g.fillEllipse (juce::Rectangle<float> (P (0.42f, 0.90f), P (0.58f, 1.0f)));
+                return;
+            }
+            case Emblem::eye:       // two eyes in the dark
+            {
+                g.fillEllipse (juce::Rectangle<float> (P (0.14f, 0.40f), P (0.42f, 0.58f)));
+                g.fillEllipse (juce::Rectangle<float> (P (0.58f, 0.40f), P (0.86f, 0.58f)));
+                g.setColour (c.darker (0.9f));
+                g.fillEllipse (juce::Rectangle<float> (P (0.24f, 0.43f), P (0.32f, 0.55f)));
+                g.fillEllipse (juce::Rectangle<float> (P (0.68f, 0.43f), P (0.76f, 0.55f)));
                 return;
             }
             default: return;

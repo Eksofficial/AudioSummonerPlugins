@@ -612,6 +612,7 @@ namespace sk::cantrip
         {
             bars.push_back (std::make_unique<Bar> (proc, param, label));
             addAndMakeVisible (*bars.back());
+            rows.push_back (bars.back().get());
             resized();
             return bars.back().get();
         }
@@ -631,6 +632,9 @@ namespace sk::cantrip
             resized();
             return under.get();
         }
+        // any component as a row under the scene, or under the big button
+        void row (juce::Component& c) { addAndMakeVisible (c); rows.push_back (&c); resized(); }
+        void placeUnder (juce::Component& c) { addAndMakeVisible (c); underComp = &c; resized(); }
         Bar* setting (int param, const juce::String& label = {}) { return drawer.add (proc, param, label); }
         void settingButton (const juce::String& text, std::function<void()> fn) { drawer.addButton (text, std::move (fn)); }
         void outputSettings()
@@ -649,9 +653,10 @@ namespace sk::cantrip
             drawer.setBounds (sceneRect.withBottom (kH - 30));   // (over the scene and the controls)
             about.setBounds (sceneRect);
             const int top = sceneRect.getBottom() + 10;
-            for (size_t i = 0; i < bars.size(); ++i) bars[i]->setBounds (16, top + (int) i * 24, 262, 22);
+            for (size_t i = 0; i < rows.size(); ++i) rows[i]->setBounds (16, top + (int) i * 24, 262, 22);
             big.setBounds (294, top, 170, 40);
             if (under != nullptr) under->setBounds (294, top + 48, 170, 22);
+            if (underComp != nullptr) underComp->setBounds (294, top + 48, 170, 22);
         }
 
         void paint (juce::Graphics& g) override
@@ -722,8 +727,9 @@ namespace sk::cantrip
         {
             tick();
             presets.repaint();
-            for (auto& b : bars) b->repaint();
+            for (auto* b : rows) b->repaint();
             if (under != nullptr) under->repaint();
+            if (underComp != nullptr) underComp->repaint();
             if (drawer.isVisible()) drawer.repaintBars();
             repaint (0, kH - 28, kW, 28);
         }
@@ -789,6 +795,8 @@ namespace sk::cantrip
         juce::TooltipWindow tips;
         Scene* scene = nullptr;
         std::vector<std::unique_ptr<Bar>> bars;
+        std::vector<juce::Component*> rows;
+        juce::Component* underComp = nullptr;
         BigButton big { "" };
         std::unique_ptr<Bar> under;
         Drawer drawer;

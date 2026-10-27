@@ -1,0 +1,10 @@
+# Mimic: open chests, and every item is an effect on your track (Cantrip, VST3)
+
+summoner_add_plugin(Mimic Mimc Fx
+    ${CMAKE_CURRENT_LIST_DIR}/Source/MimicProcessor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/MimicProcessor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/MimicEditor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/MimicEditor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/MimicDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/MimicParams.h
+)

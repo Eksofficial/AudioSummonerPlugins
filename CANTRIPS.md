@@ -29,3 +29,27 @@ or catapult. A squeak, the hit, the shards, the gasps (a furious mob cheers),
 and last of all the hat lands with its little bell. Sometimes the gnome
 survives and limps off. Automate the **Smash** switch to smash at the same spot
 every time. Drag the boot into the crowd to scare them.
+
+## Mimic - open chests; every item is an effect on your track
+Pick a **Chest** and press **OPEN**. It trembles (longer for rarer items, and
+the light leaking out flickers through the rarities before it settles), then
+bursts open: beams in the item's colour, the item rising, a fanfare of bells
+(more notes, a closing chord, a thump, a shine of your own track and a rain of
+coins the rarer it is). The item is worn at once: its affixes become the
+effect on your track. **Effect** sets how much you hear.
+
+- Rarity: Common, Uncommon, Rare, Epic, Legendary, Mythic - more affixes and
+  stronger amounts the rarer it is, but every roll is kept mixable.
+- Chests: Wooden (warm echoes, filters, tremolo), Iron (crushed, metallic,
+  stuttering), Gilded (shimmer, space, chorus; better odds), Cursed (reversed,
+  drowned, pitched down; big rewards, more mimics).
+- Mimics: sometimes the chest bites, and your track gets chewed. Click it until
+  it gives up - it drops a Rare or better.
+- Stash: + keeps what you're wearing, click an item to wear it again,
+  right-click to throw it away. The pity meter guarantees an Epic within 20
+  chests, and the footer counts the affix / rarity combinations you've found.
+- The item is stored as parameters (rarity, its affixes and amounts), so a
+  project always sounds the same, and it can be automated.
+- Affixes (shared with Bonecrawl, `SkAffix.h`): Echo, Reverb, Pitch Up, Pitch
+  Down, Crush, Drive, Muffle, Shimmer, Chorus, Tremolo, Stutter, Reverse,
+  Drown, Wide, Ring.
