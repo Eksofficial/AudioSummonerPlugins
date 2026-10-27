@@ -43,3 +43,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/Loot/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Lich/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Reliquary/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Portal/plugin.cmake)
+
+# Cantrips (the small ones)
+include(${CMAKE_CURRENT_SOURCE_DIR}/Gnomicide/plugin.cmake)

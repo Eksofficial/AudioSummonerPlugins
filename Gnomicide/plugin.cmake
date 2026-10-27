@@ -1,0 +1,10 @@
+# Gnomicide: a horde of tiny gnomes made of your sound (Cantrip, VST3)
+
+summoner_add_plugin(Gnomicide Gnmc Fx
+    ${CMAKE_CURRENT_LIST_DIR}/Source/GnomicideProcessor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/GnomicideProcessor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/GnomicideEditor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/GnomicideEditor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/GnomicideDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/GnomicideParams.h
+)

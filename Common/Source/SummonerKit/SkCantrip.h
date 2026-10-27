@@ -1,0 +1,843 @@
+#pragma once
+
+// Cantrips: the small Audio Summoner plugins. A compact window (480 x 420)
+// with the seal, "AUDIO SUMMONER" above the title and a gold CANTRIP ribbon,
+// a pixel-art scene (drawn at 224 x 126 and shown at whole-pixel scales),
+// a few pixel-font controls, one big button and a settings drawer.
+// The engine side is the same Summoner Kit processor as the big plugins.
+
+#include "SkUI.h"
+#include <map>
+
+namespace sk::cantrip
+{
+    //==========================================================================
+    struct Palette
+    {
+        juce::Colour panel { 0xff1b140d }, edge { 0xff5a4527 }, gold { 0xffd9a441 }, ink { 0xfff3e7cc }, dim { 0xffa8977a },
+                     well { 0xff0f0b07 }, btn { 0xffb8402c }, btnInk { 0xfffff3dc };
+    };
+    inline Palette& pal() { static Palette p; return p; }
+
+    inline juce::Font cinzel (float height)
+    {
+       #if SK_HAS_CINZEL
+        static const juce::Typeface::Ptr face = juce::Typeface::createSystemTypefaceFor (SkFonts::CinzelBold_ttf, (size_t) SkFonts::CinzelBold_ttfSize);
+        if (face != nullptr) return juce::Font (juce::FontOptions (face).withHeight (height));
+       #endif
+        return juce::Font (juce::FontOptions ("Georgia", height, juce::Font::bold));
+    }
+
+    //==========================================================================
+    // A 5 x 7 pixel font (capitals, digits and a little punctuation; '#' is a
+    // diamond, '<' and '>' are small arrows).
+    inline const std::array<uint8_t, 7>* glyph (char ch)
+    {
+        static const std::map<char, std::array<uint8_t, 7>> table = []
+        {
+            std::map<char, std::array<uint8_t, 7>> t;
+            auto add = [&t] (char c, std::initializer_list<const char*> rows)
+            {
+                std::array<uint8_t, 7> g {};
+                int i = 0;
+                for (auto* r : rows) { uint8_t v = 0; for (int k = 0; k < 5; ++k) v = (uint8_t) ((v << 1) | (r[k] == '1' ? 1 : 0)); g[(size_t) i++] = v; }
+                t[c] = g;
+            };
+            add ('A', { "01110","10001","10001","11111","10001","10001","10001" });
+            add ('B', { "11110","10001","10001","11110","10001","10001","11110" });
+            add ('C', { "01110","10001","10000","10000","10000","10001","01110" });
+            add ('D', { "11110","10001","10001","10001","10001","10001","11110" });
+            add ('E', { "11111","10000","10000","11110","10000","10000","11111" });
+            add ('F', { "11111","10000","10000","11110","10000","10000","10000" });
+            add ('G', { "01110","10001","10000","10111","10001","10001","01111" });
+            add ('H', { "10001","10001","10001","11111","10001","10001","10001" });
+            add ('I', { "01110","00100","00100","00100","00100","00100","01110" });
+            add ('J', { "00111","00010","00010","00010","00010","10010","01100" });
+            add ('K', { "10001","10010","10100","11000","10100","10010","10001" });
+            add ('L', { "10000","10000","10000","10000","10000","10000","11111" });
+            add ('M', { "10001","11011","10101","10101","10001","10001","10001" });
+            add ('N', { "10001","10001","11001","10101","10011","10001","10001" });
+            add ('O', { "01110","10001","10001","10001","10001","10001","01110" });
+            add ('P', { "11110","10001","10001","11110","10000","10000","10000" });
+            add ('Q', { "01110","10001","10001","10001","10101","10010","01101" });
+            add ('R', { "11110","10001","10001","11110","10100","10010","10001" });
+            add ('S', { "01111","10000","10000","01110","00001","00001","11110" });
+            add ('T', { "11111","00100","00100","00100","00100","00100","00100" });
+            add ('U', { "10001","10001","10001","10001","10001","10001","01110" });
+            add ('V', { "10001","10001","10001","10001","10001","01010","00100" });
+            add ('W', { "10001","10001","10001","10101","10101","10101","01010" });
+            add ('X', { "10001","10001","01010","00100","01010","10001","10001" });
+            add ('Y', { "10001","10001","01010","00100","00100","00100","00100" });
+            add ('Z', { "11111","00001","00010","00100","01000","10000","11111" });
+            add ('0', { "01110","10001","10011","10101","11001","10001","01110" });
+            add ('1', { "00100","01100","00100","00100","00100","00100","01110" });
+            add ('2', { "01110","10001","00001","00010","00100","01000","11111" });
+            add ('3', { "11110","00001","00001","01110","00001","00001","11110" });
+            add ('4', { "00010","00110","01010","10010","11111","00010","00010" });
+            add ('5', { "11111","10000","11110","00001","00001","10001","01110" });
+            add ('6', { "00110","01000","10000","11110","10001","10001","01110" });
+            add ('7', { "11111","00001","00010","00100","01000","01000","01000" });
+            add ('8', { "01110","10001","10001","01110","10001","10001","01110" });
+            add ('9', { "01110","10001","10001","01111","00001","00010","01100" });
+            add ('.', { "00000","00000","00000","00000","00000","01100","01100" });
+            add (',', { "00000","00000","00000","00000","01100","00100","01000" });
+            add (':', { "00000","01100","01100","00000","01100","01100","00000" });
+            add ('!', { "00100","00100","00100","00100","00100","00000","00100" });
+            add ('?', { "01110","10001","00001","00010","00100","00000","00100" });
+            add ('-', { "00000","00000","00000","11111","00000","00000","00000" });
+            add ('+', { "00000","00100","00100","11111","00100","00100","00000" });
+            add ('%', { "11000","11001","00010","00100","01000","10011","00011" });
+            add ('/', { "00001","00010","00010","00100","01000","01000","10000" });
+            add ('\'', { "00100","00100","01000","00000","00000","00000","00000" });
+            add ('(', { "00010","00100","01000","01000","01000","00100","00010" });
+            add (')', { "01000","00100","00010","00010","00010","00100","01000" });
+            add ('<', { "00010","00110","01110","11110","01110","00110","00010" });
+            add ('>', { "01000","01100","01110","01111","01110","01100","01000" });
+            add ('*', { "00000","10101","01110","11111","01110","10101","00000" });
+            add ('=', { "00000","00000","11111","00000","11111","00000","00000" });
+            add ('#', { "00000","00100","01110","11111","01110","00100","00000" });
+            add ('&', { "01100","10010","10100","01000","10101","10010","01101" });
+            add (' ', { "00000","00000","00000","00000","00000","00000","00000" });
+            return t;
+        }();
+        const char c = (ch >= 'a' && ch <= 'z') ? (char) (ch - 32) : ch;
+        auto it = table.find (c);
+        return it == table.end() ? nullptr : &it->second;
+    }
+
+    inline int textWidth (const juce::String& s, int scale) { return s.length() * 6 * scale - scale; }
+
+    // Pixel text into a Graphics context, at 'scale' screen pixels per font pixel.
+    inline int drawText (juce::Graphics& g, const juce::String& s, int x, int y, int scale, juce::Colour c, bool shadow = true)
+    {
+        auto pass = [&] (int ox, int oy, juce::Colour col)
+        {
+            g.setColour (col);
+            int cx = x;
+            for (auto ch : s)
+            {
+                if (auto* gl = glyph ((char) ch))
+                    for (int r = 0; r < 7; ++r)
+                        for (int k = 0; k < 5; ++k)
+                            if ((*gl)[(size_t) r] & (1 << (4 - k))) g.fillRect (cx + k * scale + ox, y + r * scale + oy, scale, scale);
+                cx += 6 * scale;
+            }
+        };
+        if (shadow) pass (scale / 2 + (scale > 1 ? 0 : 1), scale / 2 + (scale > 1 ? 0 : 1), juce::Colours::black.withAlpha (0.6f));
+        pass (0, 0, c);
+        return textWidth (s, scale);
+    }
+
+    //==========================================================================
+    // Writable pixels of a scene image, plus sprites with a 1-pixel outline.
+    inline uint32_t argb (juce::Colour c) { return c.getARGB(); }
+    inline uint32_t rgb (uint32_t hex) { return 0xff000000u | hex; }
+
+    struct Sprite
+    {
+        int w = 0, h = 0;
+        std::vector<uint32_t> px;   // 0 = transparent
+    };
+
+    // rows: one string per row; pal: colour per character ('.' = nothing).
+    inline Sprite makeSprite (std::initializer_list<const char*> rows, const std::map<char, uint32_t>& colours, uint32_t outline = 0xff1a100a)
+    {
+        std::vector<std::string> r;
+        for (auto* s : rows) r.emplace_back (s);
+        int w = 0;
+        for (auto& s : r) w = std::max (w, (int) s.size());
+        const int h = (int) r.size();
+        Sprite sp;
+        sp.w = w + 2; sp.h = h + 2;
+        sp.px.assign ((size_t) (sp.w * sp.h), 0u);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < (int) r[(size_t) y].size(); ++x)
+            {
+                auto it = colours.find (r[(size_t) y][(size_t) x]);
+                if (it != colours.end()) sp.px[(size_t) ((y + 1) * sp.w + x + 1)] = it->second;
+            }
+        if (outline != 0u)
+        {
+            auto copy = sp.px;
+            for (int y = 0; y < sp.h; ++y)
+                for (int x = 0; x < sp.w; ++x)
+                {
+                    if (copy[(size_t) (y * sp.w + x)] != 0u) continue;
+                    bool near = false;
+                    const int d[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+                    for (auto& o : d)
+                    {
+                        const int xx = x + o[0], yy = y + o[1];
+                        if (xx >= 0 && yy >= 0 && xx < sp.w && yy < sp.h && copy[(size_t) (yy * sp.w + xx)] != 0u) near = true;
+                    }
+                    if (near) sp.px[(size_t) (y * sp.w + x)] = outline;
+                }
+        }
+        return sp;
+    }
+
+    class Pix
+    {
+    public:
+        Pix (juce::Image& img) : data (img, juce::Image::BitmapData::readWrite), w (img.getWidth()), h (img.getHeight()) {}
+        int width() const { return w; }
+        int height() const { return h; }
+
+        inline void set (int x, int y, uint32_t c)
+        {
+            if ((unsigned) x >= (unsigned) w || (unsigned) y >= (unsigned) h) return;
+            data.setPixelColour (x, y, juce::Colour (c));
+        }
+        inline juce::Colour get (int x, int y) const
+        {
+            if ((unsigned) x >= (unsigned) w || (unsigned) y >= (unsigned) h) return {};
+            return data.getPixelColour (x, y);
+        }
+        // a translucent colour over what's there
+        inline void blend (int x, int y, juce::Colour c, float a)
+        {
+            if ((unsigned) x >= (unsigned) w || (unsigned) y >= (unsigned) h || a <= 0.0f) return;
+            const auto o = data.getPixelColour (x, y);
+            data.setPixelColour (x, y, o.interpolatedWith (c, juce::jlimit (0.0f, 1.0f, a)).withAlpha (1.0f));
+        }
+        void rect (int x, int y, int rw, int rh, uint32_t c) { for (int j = 0; j < rh; ++j) for (int i = 0; i < rw; ++i) set (x + i, y + j, c); }
+        void blendRect (int x, int y, int rw, int rh, juce::Colour c, float a) { for (int j = 0; j < rh; ++j) for (int i = 0; i < rw; ++i) blend (x + i, y + j, c, a); }
+        void fill (uint32_t c) { rect (0, 0, w, h, c); }
+
+        void sprite (const Sprite& s, int x, int y, bool flip = false, uint32_t tint = 0u)
+        {
+            for (int j = 0; j < s.h; ++j)
+                for (int i = 0; i < s.w; ++i)
+                {
+                    const uint32_t c = s.px[(size_t) (j * s.w + (flip ? s.w - 1 - i : i))];
+                    if (c != 0u) set (x + i, y + j, tint != 0u ? tint : c);
+                }
+        }
+        // squashed vertically (0..1 of its height, from the feet up)
+        void spriteSquash (const Sprite& s, int x, int y, float k, bool flip = false)
+        {
+            const int nh = std::max (1, (int) std::lround (s.h * k));
+            for (int j = 0; j < nh; ++j)
+            {
+                const int sj = std::min (s.h - 1, (int) (j / k));
+                for (int i = 0; i < s.w; ++i)
+                {
+                    const uint32_t c = s.px[(size_t) (sj * s.w + (flip ? s.w - 1 - i : i))];
+                    if (c != 0u) set (x + i, y + (s.h - nh) + j, c);
+                }
+            }
+        }
+        void text (const juce::String& s, int x, int y, uint32_t c, uint32_t shadow = 0xff000000u)
+        {
+            for (int pass = shadow != 0u ? 0 : 1; pass < 2; ++pass)
+            {
+                int cx = x + (pass == 0 ? 1 : 0);
+                for (auto ch : s)
+                {
+                    if (auto* gl = glyph ((char) ch))
+                        for (int r = 0; r < 7; ++r)
+                            for (int k = 0; k < 5; ++k)
+                                if ((*gl)[(size_t) r] & (1 << (4 - k))) set (cx + k, y + r + (pass == 0 ? 1 : 0), pass == 0 ? shadow : c);
+                    cx += 6;
+                }
+            }
+        }
+        // darkens toward black by 'a' (0..1)
+        inline void shade (int x, int y, float a)
+        {
+            if ((unsigned) x >= (unsigned) w || (unsigned) y >= (unsigned) h || a <= 0.0f) return;
+            const auto o = data.getPixelColour (x, y);
+            const float k = 1.0f - juce::jlimit (0.0f, 1.0f, a);
+            data.setPixelColour (x, y, juce::Colour::fromFloatRGBA (o.getFloatRed() * k, o.getFloatGreen() * k, o.getFloatBlue() * k, 1.0f));
+        }
+
+    private:
+        juce::Image::BitmapData data;
+        int w, h;
+    };
+
+    //==========================================================================
+    // The pixel scene. Derived classes update() their state and render() into
+    // the pixels; mouse positions arrive in scene pixels.
+    class Scene : public juce::Component, private juce::Timer
+    {
+    public:
+        static constexpr int W = 224, H = 126;
+        explicit Scene (SkProcessorBase& p) : proc (p), image (juce::Image::RGB, W, H, true)
+        {
+            setOpaque (true);
+            startTimerHz (30);
+        }
+        ~Scene() override { stopTimer(); }
+
+        void paint (juce::Graphics& g) override
+        {
+            g.setImageResamplingQuality (juce::Graphics::lowResamplingQuality);
+            g.drawImage (image, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
+        }
+
+        void mouseDown (const juce::MouseEvent& e) override { sceneDown (toScene (e.position), e); }
+        void mouseDrag (const juce::MouseEvent& e) override { sceneDrag (toScene (e.position), e); }
+        void mouseUp (const juce::MouseEvent& e) override { sceneUp (toScene (e.position), e); }
+        void mouseMove (const juce::MouseEvent& e) override { sceneMove (toScene (e.position)); }
+
+    protected:
+        virtual void update (float dt) = 0;
+        virtual void render (Pix& px) = 0;
+        virtual void sceneDown (juce::Point<float>, const juce::MouseEvent&) {}
+        virtual void sceneDrag (juce::Point<float>, const juce::MouseEvent&) {}
+        virtual void sceneUp (juce::Point<float>, const juce::MouseEvent&) {}
+        virtual void sceneMove (juce::Point<float>) {}
+
+        float param (int i) const { return proc.getParam (i); }
+        SkProcessorBase& proc;
+        double time = 0.0;
+
+    private:
+        juce::Point<float> toScene (juce::Point<float> p) const
+        {
+            return { p.x * (float) W / (float) juce::jmax (1, getWidth()), p.y * (float) H / (float) juce::jmax (1, getHeight()) };
+        }
+        void timerCallback() override
+        {
+            const float dt = 1.0f / 30.0f;
+            time += dt;
+            update (dt);
+            {
+                Pix px (image);
+                render (px);
+            }
+            repaint();
+        }
+        juce::Image image;
+    };
+
+    //==========================================================================
+    // A parameter as a pixel bar (continuous), "< value >" (choice) or [x] (toggle).
+    class Bar : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        Bar (SkProcessorBase& p, int param, juce::String label) : proc (p), index (param), name (std::move (label))
+        {
+            setTooltip (proc.paramHelp (index));
+            if (name.isEmpty()) name = proc.info (index).name;
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            const auto& P = pal();
+            const auto& in = proc.info (index);
+            const float v = proc.getParam (index);
+            drawText (g, name.toUpperCase(), 0, 4, 2, hover ? P.ink : P.dim);
+            const int bx = labelW, bw = getWidth() - labelW;
+            if (in.kind == 2)
+            {
+                const auto s = juce::String ("<  ") + skc::formatValue (in, v).toUpperCase() + "  >";
+                drawText (g, s, bx, 4, 2, P.ink);
+            }
+            else if (in.kind == 1)
+            {
+                g.setColour (P.well); g.fillRect (bx, 3, 16, 16);
+                g.setColour (P.edge); g.drawRect (bx, 3, 16, 16, 2);
+                if (v > 0.5f) { g.setColour (P.gold); g.fillRect (bx + 5, 8, 6, 6); }
+            }
+            else
+            {
+                const int barW = bw - 52;
+                auto* prm = proc.state->getParameter (in.id);
+                const float n = prm != nullptr ? prm->getValue() : 0.0f;
+                g.setColour (P.well); g.fillRect (bx, 6, barW, 10);
+                g.setColour (P.edge); g.drawRect (bx - 2, 4, barW + 4, 14, 2);
+                const int fw = (int) std::lround ((barW) * n);
+                g.setColour (P.gold); g.fillRect (bx, 6, fw, 10);
+                g.setColour (P.gold.brighter (0.5f)); g.fillRect (bx, 6, fw, 2);
+                // notches every 8 px, like a gauge
+                g.setColour (P.well.withAlpha (0.6f));
+                for (int x = bx + 8; x < bx + fw; x += 8) g.fillRect (x, 6, 2, 10);
+                auto val = skc::formatValue (in, v).toUpperCase().removeCharacters (" ");
+                if (val.length() > 7) val = val.substring (0, 7);
+                drawText (g, val, getWidth() - textWidth (val, 2), 4, 2, P.ink);
+            }
+        }
+
+        void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { hover = false; repaint(); }
+
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            const auto& in = proc.info (index);
+            auto* prm = proc.state->getParameter (in.id);
+            if (prm == nullptr) return;
+            if (in.kind == 2)
+            {
+                const int n = in.numChoices;
+                const int cur = (int) std::lround (proc.getParam (index));
+                const int step = e.x < labelW + (getWidth() - labelW) / 2 ? -1 : 1;
+                proc.setParamFromUi (index, (float) ((cur + step + n) % n));
+                repaint();
+                return;
+            }
+            if (in.kind == 1) { proc.setParamFromUi (index, proc.getParam (index) > 0.5f ? 0.0f : 1.0f); repaint(); return; }
+            prm->beginChangeGesture();
+            dragging = true;
+            mouseDrag (e);
+        }
+        void mouseDrag (const juce::MouseEvent& e) override
+        {
+            if (! dragging) return;
+            auto* prm = proc.state->getParameter (proc.info (index).id);
+            const int barW = getWidth() - labelW - 52;
+            prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (float) (e.x - labelW) / (float) juce::jmax (1, barW)));
+            repaint();
+        }
+        void mouseUp (const juce::MouseEvent&) override
+        {
+            if (! dragging) return;
+            dragging = false;
+            if (auto* prm = proc.state->getParameter (proc.info (index).id)) prm->endChangeGesture();
+        }
+        void mouseDoubleClick (const juce::MouseEvent&) override
+        {
+            if (proc.info (index).kind != 0) return;
+            if (auto* prm = proc.state->getParameter (proc.info (index).id))
+            {
+                prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->getDefaultValue()); prm->endChangeGesture();
+            }
+        }
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override
+        {
+            if (proc.info (index).kind != 0) return;
+            if (auto* prm = proc.state->getParameter (proc.info (index).id))
+            {
+                prm->beginChangeGesture();
+                prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, prm->getValue() + w.deltaY * 0.05f));
+                prm->endChangeGesture();
+            }
+        }
+
+        int labelW = 96;
+
+    private:
+        SkProcessorBase& proc;
+        int index;
+        juce::String name;
+        bool hover = false, dragging = false;
+    };
+
+    //==========================================================================
+    class BigButton : public juce::Button
+    {
+    public:
+        explicit BigButton (const juce::String& t) : juce::Button (t) {}
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto& P = pal();
+            auto r = getLocalBounds();
+            g.setColour (P.edge); g.fillRect (r);
+            r.reduce (2, 2);
+            g.setColour (down ? P.btn.darker (0.3f) : (over ? P.btn.brighter (0.15f) : P.btn));
+            g.fillRect (r);
+            g.setColour (juce::Colours::white.withAlpha (down ? 0.05f : 0.18f)); g.fillRect (r.getX(), r.getY(), r.getWidth(), 2);
+            g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRect (r.getX(), r.getBottom() - 3, r.getWidth(), 3);
+            g.setColour (P.btnInk);
+            g.setFont (cinzel (getHeight() < 34 ? 13.0f : 17.0f));
+            g.drawText (getButtonText(), r.translated (0, down ? 1 : 0), juce::Justification::centred, false);
+        }
+    };
+
+    // A small square pixel button (settings, help, close).
+    class IconButton : public juce::Button
+    {
+    public:
+        IconButton (const juce::String& t, char g) : juce::Button (t), ch (g) {}
+        void paintButton (juce::Graphics& g, bool over, bool) override
+        {
+            const auto& P = pal();
+            g.setColour (P.edge); g.drawRect (getLocalBounds(), 2);
+            drawText (g, juce::String::charToString (ch), getWidth() / 2 - 5, getHeight() / 2 - 7, 2, over ? P.ink : P.dim, false);
+        }
+    private:
+        char ch;
+    };
+
+    //==========================================================================
+    // Presets in the header: "< NAME >"; click the name for the full menu.
+    class PresetChip : public juce::Component
+    {
+    public:
+        explicit PresetChip (SkProcessorBase& p) : proc (p) {}
+
+        void paint (juce::Graphics& g) override
+        {
+            const auto& P = pal();
+            g.setColour (P.well); g.fillRect (getLocalBounds());
+            g.setColour (P.edge); g.drawRect (getLocalBounds(), 2);
+            drawText (g, "<", 6, getHeight() / 2 - 7, 2, P.dim, false);
+            drawText (g, ">", getWidth() - 16, getHeight() / 2 - 7, 2, P.dim, false);
+            const int idx = proc.getPresetIndex();
+            juce::String name = juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom");
+            if (proc.presetIsEdited()) name += "*";
+            name = name.toUpperCase();
+            const int maxChars = (getWidth() - 44) / 12;
+            if (name.length() > maxChars) name = name.substring (0, maxChars - 1) + ".";
+            drawText (g, name, (getWidth() - textWidth (name, 2)) / 2, getHeight() / 2 - 7, 2, P.ink, false);
+        }
+
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            const int n = proc.numPresets();
+            if (e.x < 22 || e.x > getWidth() - 22)
+            {
+                const int cur = proc.getPresetIndex(), step = e.x < 22 ? -1 : 1;
+                const int from = juce::isPositiveAndBelow (cur, n) ? cur : (step > 0 ? -1 : 0);
+                if (n > 0) proc.applyPreset ((from + step + n) % n);
+                repaint();
+                return;
+            }
+            proc.refreshUserPresets();
+            const int f = proc.numFactoryPresets(), total = proc.numPresets(), cur = proc.getPresetIndex();
+            juce::PopupMenu m;
+            m.addSectionHeader ("Presets");
+            for (int i = 0; i < f; ++i) m.addItem (i + 1, proc.presetName (i), true, i == cur);
+            if (total > f)
+            {
+                m.addSectionHeader ("Your presets");
+                for (int i = f; i < total; ++i) m.addItem (i + 1, proc.presetName (i), true, i == cur);
+            }
+            m.addSeparator();
+            m.addItem (kSave, "Save as new preset...");
+            if (proc.isUserPreset (cur)) m.addItem (kDelete, "Delete \"" + proc.presetName (cur) + "\"");
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+                             [safe = juce::Component::SafePointer<PresetChip> (this)] (int r) { if (safe != nullptr) safe->chosen (r); });
+        }
+
+    private:
+        enum { kSave = 100001, kDelete };
+        void chosen (int r)
+        {
+            if (r <= 0) return;
+            if (r == kSave)
+            {
+                auto* w = new juce::AlertWindow ("Save preset", "Name your preset.", juce::MessageBoxIconType::NoIcon, this);
+                w->addTextEditor ("name", "My " + proc.presetName (juce::jmax (0, proc.getPresetIndex())));
+                w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+                w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+                w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<PresetChip> (this), w] (int res)
+                {
+                    if (safe == nullptr || res != 1) return;
+                    const auto name = w->getTextEditorContents ("name").trim();
+                    if (name.isNotEmpty()) safe->proc.saveUserPreset (name);
+                    safe->repaint();
+                }), true);
+                return;
+            }
+            if (r == kDelete) { proc.deleteUserPreset (proc.getPresetIndex()); repaint(); return; }
+            proc.applyPreset (r - 1);
+            repaint();
+        }
+        SkProcessorBase& proc;
+    };
+
+    //==========================================================================
+    // Dark popup menus and dialogs to match.
+    class LookAndFeel : public juce::LookAndFeel_V4
+    {
+    public:
+        LookAndFeel() { refresh(); }
+        void refresh()
+        {
+            const auto& P = pal();
+            setColour (juce::PopupMenu::backgroundColourId, P.panel);
+            setColour (juce::PopupMenu::textColourId, P.ink);
+            setColour (juce::PopupMenu::headerTextColourId, P.gold);
+            setColour (juce::PopupMenu::highlightedBackgroundColourId, P.edge);
+            setColour (juce::PopupMenu::highlightedTextColourId, P.ink);
+            setColour (juce::AlertWindow::backgroundColourId, P.panel);
+            setColour (juce::AlertWindow::textColourId, P.ink);
+            setColour (juce::AlertWindow::outlineColourId, P.gold);
+            setColour (juce::TextEditor::backgroundColourId, P.well);
+            setColour (juce::TextEditor::textColourId, P.ink);
+            setColour (juce::TextEditor::outlineColourId, P.edge);
+            setColour (juce::TextButton::buttonColourId, P.well);
+            setColour (juce::TextButton::textColourOffId, P.ink);
+            setColour (juce::TooltipWindow::backgroundColourId, P.well);
+            setColour (juce::TooltipWindow::textColourId, P.ink);
+            setColour (juce::TooltipWindow::outlineColourId, P.gold);
+        }
+    };
+
+    //==========================================================================
+    struct Spec
+    {
+        juce::String title;
+        sk::ui::Emblem emblem = sk::ui::Emblem::none;
+        juce::String about;   // shown when you press "?"
+    };
+
+    // The whole Cantrip window.
+    class Editor : public juce::Component, private juce::Timer
+    {
+    public:
+        static constexpr int kW = 480, kH = 420;
+        static inline const juce::Rectangle<int> sceneRect { 16, 52, Scene::W * 2, Scene::H * 2 };
+
+        Editor (SkProcessorBase& p, Spec s) : proc (p), spec (std::move (s)), presets (p), tips (this, 600)
+        {
+            setLookAndFeel (&lnf);
+            tips.setLookAndFeel (&lnf);
+            addAndMakeVisible (presets);
+            addAndMakeVisible (gearButton);
+            addAndMakeVisible (helpButton);
+            gearButton.setTooltip ("Output, ceiling and listening settings");
+            helpButton.setTooltip ("What this cantrip does");
+            gearButton.onClick = [this] { drawer.setVisible (! drawer.isVisible()); about.setVisible (false); };
+            helpButton.onClick = [this] { about.setVisible (! about.isVisible()); drawer.setVisible (false); };
+            addChildComponent (drawer);
+            addChildComponent (about);
+            about.text = spec.about;
+            drawer.close.onClick = [this] { drawer.setVisible (false); };
+            setSize (kW, kH);
+            startTimerHz (10);
+        }
+        ~Editor() override
+        {
+            stopTimer();
+            tips.setLookAndFeel (nullptr);
+            setLookAndFeel (nullptr);
+        }
+
+        // ---- building (call in the constructor) ----
+        void setScene (Scene& s) { scene = &s; addAndMakeVisible (s); s.toBack(); resized(); }
+        Bar* bar (int param, const juce::String& label = {})
+        {
+            bars.push_back (std::make_unique<Bar> (proc, param, label));
+            addAndMakeVisible (*bars.back());
+            resized();
+            return bars.back().get();
+        }
+        BigButton& button (const juce::String& text, std::function<void()> onClick)
+        {
+            big.setButtonText (text);
+            big.onClick = std::move (onClick);
+            addAndMakeVisible (big);
+            resized();
+            return big;
+        }
+        Bar* underButton (int param)
+        {
+            under = std::make_unique<Bar> (proc, param, " ");
+            under->labelW = 0;
+            addAndMakeVisible (*under);
+            resized();
+            return under.get();
+        }
+        Bar* setting (int param, const juce::String& label = {}) { return drawer.add (proc, param, label); }
+        void settingButton (const juce::String& text, std::function<void()> fn) { drawer.addButton (text, std::move (fn)); }
+        void outputSettings()
+        {
+            setting (proc.headphonesParam(), "Headphones");
+            setting (proc.lfeParam(), "LFE send");
+            setting (proc.lockParam(), "Lock random");
+        }
+
+        void resized() override
+        {
+            presets.setBounds (kW - 16 - 66 - 168, 12, 168, 28);
+            gearButton.setBounds (kW - 16 - 62, 12, 28, 28);
+            helpButton.setBounds (kW - 16 - 28, 12, 28, 28);
+            if (scene != nullptr) scene->setBounds (sceneRect);
+            drawer.setBounds (sceneRect.withBottom (kH - 30));   // (over the scene and the controls)
+            about.setBounds (sceneRect);
+            const int top = sceneRect.getBottom() + 10;
+            for (size_t i = 0; i < bars.size(); ++i) bars[i]->setBounds (16, top + (int) i * 24, 262, 22);
+            big.setBounds (294, top, 170, 40);
+            if (under != nullptr) under->setBounds (294, top + 48, 170, 22);
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            const auto& P = pal();
+            g.fillAll (P.panel);
+            g.setColour (P.edge);
+            g.drawRect (getLocalBounds(), 1);
+            // gilt corners
+            g.setColour (P.gold);
+            const int c = 16;
+            g.fillRect (0, 0, c, 2); g.fillRect (0, 0, 2, c);
+            g.fillRect (kW - c, 0, c, 2); g.fillRect (kW - 2, 0, 2, c);
+            g.fillRect (0, kH - 2, c, 2); g.fillRect (0, kH - c, 2, c);
+            g.fillRect (kW - c, kH - 2, c, 2); g.fillRect (kW - 2, kH - c, 2, c);
+
+            // the seal
+            const juce::Rectangle<float> seal (16.0f, 9.0f, 34.0f, 34.0f);
+            g.setColour (P.gold);
+            g.drawEllipse (seal.reduced (1.0f), 1.6f);
+            g.drawEllipse (seal.reduced (4.5f), 1.0f);
+            sk::ui::drawEmblem (g, spec.emblem, seal.reduced (9.0f), P.gold);
+            // eyebrow, title, ribbon
+            g.setColour (P.dim);
+            g.setFont (cinzel (10.5f));
+            g.drawText ("A U D I O   S U M M O N E R", 58, 10, 200, 12, juce::Justification::centredLeft, false);
+            g.setColour (P.ink);
+            g.setFont (cinzel (19.0f));
+            g.drawText (spec.title.toUpperCase(), 58, 22, 220, 22, juce::Justification::centredLeft, false);
+            const float tw = juce::GlyphArrangement::getStringWidth (cinzel (19.0f), spec.title.toUpperCase());
+            juce::Path rib;
+            const float rx = 58.0f + tw + 10.0f, ry = 26.0f, rw = 70.0f, rh = 16.0f;
+            rib.startNewSubPath (rx, ry); rib.lineTo (rx + rw, ry); rib.lineTo (rx + rw - 6.0f, ry + rh * 0.5f); rib.lineTo (rx + rw, ry + rh);
+            rib.lineTo (rx, ry + rh); rib.closeSubPath();
+            g.setColour (P.gold); g.fillPath (rib);
+            g.setColour (P.panel); g.setFont (cinzel (10.5f));
+            g.drawText ("CANTRIP", juce::Rectangle<float> (rx, ry, rw - 6.0f, rh), juce::Justification::centred, false);
+
+            // scene border
+            g.setColour (P.edge);
+            g.drawRect (sceneRect.expanded (2), 2);
+
+            // footer
+            const int fy = kH - 26;
+            g.setColour (P.edge); g.fillRect (16, fy, kW - 32, 1);
+            juce::String left, right;
+            footer (left, right);
+            g.setColour (P.dim);
+            g.setFont (cinzel (10.5f));
+            g.drawText (juce::String (juce::CharPointer_UTF8 ("\xe2\x97\x86  ")) + left.toUpperCase(), 16, fy + 5, 300, 16, juce::Justification::centredLeft, false);
+            g.drawText (right.toUpperCase() + juce::String (juce::CharPointer_UTF8 ("  \xe2\x97\x86")), kW - 216, fy + 5, 200, 16, juce::Justification::centredRight, false);
+        }
+
+    protected:
+        virtual void tick() {}
+        virtual void footer (juce::String& left, juce::String& right)
+        {
+            const int idx = proc.getPresetIndex();
+            left = "Preset: " + (juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom"));
+            static const char* modes[4] = { "Stereo", "Binaural", "5.1", "7.1" };
+            right = modes[juce::jlimit (0, 3, proc.getOutputMode())];
+        }
+        juce::String fmt (int param) const { return skc::formatValue (proc.info (param), proc.getParam (param)); }
+        SkProcessorBase& proc;
+
+    private:
+        void timerCallback() override
+        {
+            tick();
+            presets.repaint();
+            for (auto& b : bars) b->repaint();
+            if (under != nullptr) under->repaint();
+            if (drawer.isVisible()) drawer.repaintBars();
+            repaint (0, kH - 28, kW, 28);
+        }
+
+        // The settings drawer (over the scene).
+        struct Drawer : public juce::Component
+        {
+            Drawer() { addAndMakeVisible (close); }
+            Bar* add (SkProcessorBase& p, int param, const juce::String& label)
+            {
+                items.push_back (std::make_unique<Bar> (p, param, label));
+                items.back()->labelW = 150;
+                addAndMakeVisible (*items.back());
+                resized();
+                return items.back().get();
+            }
+            void addButton (const juce::String& text, std::function<void()> fn)
+            {
+                buttons.push_back (std::make_unique<BigButton> (text));
+                buttons.back()->onClick = std::move (fn);
+                addAndMakeVisible (*buttons.back());
+                resized();
+            }
+            void repaintBars() { for (auto& b : items) b->repaint(); }
+            void paint (juce::Graphics& g) override
+            {
+                const auto& P = pal();
+                g.fillAll (P.panel.withAlpha (0.96f));
+                drawText (g, "SETTINGS", 14, 12, 2, P.gold);
+            }
+            void resized() override
+            {
+                close.setBounds (getWidth() - 34, 8, 26, 26);
+                int y = 40;
+                for (auto& b : items) { b->setBounds (14, y, getWidth() - 28, 22); y += 25; }
+                int x = getWidth() - 34 - 8;
+                for (auto& b : buttons) { x -= 110; b->setBounds (x, 6, 104, 28); x -= 6; }
+            }
+            IconButton close { "Close", 'X' };
+            std::vector<std::unique_ptr<Bar>> items;
+            std::vector<std::unique_ptr<BigButton>> buttons;
+        };
+
+        struct About : public juce::Component
+        {
+            void paint (juce::Graphics& g) override
+            {
+                const auto& P = pal();
+                g.fillAll (P.panel.withAlpha (0.96f));
+                drawText (g, "ABOUT THIS CANTRIP", 14, 12, 2, P.gold);
+                g.setColour (P.ink);
+                g.setFont (grimoire::body (15.0f));
+                g.drawFittedText (text, getLocalBounds().reduced (14).withTrimmedTop (26), juce::Justification::topLeft, 12);
+            }
+            void mouseDown (const juce::MouseEvent&) override { setVisible (false); }
+            juce::String text;
+        };
+
+        Spec spec;
+        LookAndFeel lnf;
+        PresetChip presets;
+        IconButton gearButton { "Settings", '*' }, helpButton { "Help", '?' };
+        juce::TooltipWindow tips;
+        Scene* scene = nullptr;
+        std::vector<std::unique_ptr<Bar>> bars;
+        BigButton big { "" };
+        std::unique_ptr<Bar> under;
+        Drawer drawer;
+        About about;
+    };
+
+    //==========================================================================
+    // The window: scales in half steps (1x, 1.5x, 2x...) so the pixel art stays crisp.
+    class Window : public juce::AudioProcessorEditor
+    {
+    public:
+        Window (SkProcessorBase& p, std::unique_ptr<juce::Component> c)
+            : juce::AudioProcessorEditor (&p), proc (p), content (std::move (c))
+        {
+            const float sc = snap (p.uiScale < 0.99f ? 1.0f : p.uiScale);
+            content->setBounds (0, 0, Editor::kW, Editor::kH);
+            addAndMakeVisible (*content);
+            setResizable (true, false);
+            setConstrainer (&cons);
+            cons.setSizeLimits (Editor::kW, Editor::kH, Editor::kW * 3, Editor::kH * 3);
+            cons.setFixedAspectRatio ((double) Editor::kW / (double) Editor::kH);
+            setSize (juce::roundToInt (Editor::kW * sc), juce::roundToInt (Editor::kH * sc));
+            ready = true;
+        }
+        void resized() override
+        {
+            const float sc = (float) getWidth() / (float) Editor::kW;
+            content->setTransform (juce::AffineTransform::scale (sc));
+            if (ready) proc.uiScale = sc;
+        }
+
+    private:
+        static float snap (float s) { return juce::jlimit (1.0f, 3.0f, std::round (s * 2.0f) / 2.0f); }
+        struct Snapper : public juce::ComponentBoundsConstrainer
+        {
+            void checkBounds (juce::Rectangle<int>& b, const juce::Rectangle<int>& prev, const juce::Rectangle<int>& limits,
+                              bool top, bool left, bool bottom, bool right) override
+            {
+                juce::ComponentBoundsConstrainer::checkBounds (b, prev, limits, top, left, bottom, right);
+                const float sc = snap ((float) b.getWidth() / (float) Editor::kW);
+                b.setSize (juce::roundToInt (Editor::kW * sc), juce::roundToInt (Editor::kH * sc));
+            }
+        };
+        SkProcessorBase& proc;
+        std::unique_ptr<juce::Component> content;
+        Snapper cons;
+        bool ready = false;
+    };
+
+    template <class E, class P>
+    juce::AudioProcessorEditor* makeEditor (P& p) { return new Window (p, std::make_unique<E> (p)); }
+}

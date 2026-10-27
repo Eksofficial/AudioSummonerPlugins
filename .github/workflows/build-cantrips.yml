@@ -1,0 +1,30 @@
+name: Build Cantrips
+
+# The small plugins. Builds only when you ask: Actions tab > "Build Cantrips" >
+# Run workflow, tick the cantrips you want (Windows always builds), and
+# optionally macOS / Linux. Each ticked cantrip is its own job with its own download.
+
+on:
+  workflow_dispatch:
+    inputs:
+      gnomicide:
+        description: 'Gnomicide'
+        type: boolean
+        default: false
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  gnomicide:
+    if: ${{ inputs.gnomicide }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Gnomicide
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}

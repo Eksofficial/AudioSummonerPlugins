@@ -123,7 +123,7 @@ namespace sk::ui
 {
     //==========================================================================
     // Each plugin's emblem, drawn beside its title (and usable as an icon).
-    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem, skull, bell, portal };
+    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem, skull, bell, portal, hat };
 
     inline void drawEmblem (juce::Graphics& g, Emblem e, juce::Rectangle<float> r, juce::Colour c)
     {
@@ -321,6 +321,16 @@ namespace sk::ui
                     if (i == 0) s.startNewSubPath (q); else s.lineTo (q);
                 }
                 g.strokePath (s, stroke);
+                return;
+            }
+            case Emblem::hat:       // a gnome's pointed hat
+            {
+                p.startNewSubPath (P (0.14f, 0.82f));
+                p.quadraticTo (P (0.40f, 0.50f), P (0.56f, 0.06f));
+                p.quadraticTo (P (0.72f, 0.40f), P (0.86f, 0.82f));
+                p.closeSubPath();
+                g.fillPath (p);
+                g.fillRoundedRectangle (juce::Rectangle<float> (P (0.04f, 0.78f), P (0.96f, 0.94f)), w * 0.04f);
                 return;
             }
             default: return;
