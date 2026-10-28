@@ -1158,7 +1158,9 @@ RunPanel::RunPanel (DescentProcessor& p, DescentGame& g) : proc (p), game (g)
         w->addTextEditor ("name", game.run.started ? juce::String ("Act ") + roman (game.run.act + 1) + " build" : juce::String ("My build"));
         w->addButton ("Bind", 1, juce::KeyPress (juce::KeyPress::returnKey));
         w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<RunPanel> (this), w] (int res)
+        // made outside the callback: MSVC can't use `this` in a nested lambda's init-capture inside a constructor
+        juce::Component::SafePointer<RunPanel> safe (this);
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int res)
         {
             if (safe == nullptr || res != 1) return;
             const auto name = w->getTextEditorContents ("name").trim();

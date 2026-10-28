@@ -38,10 +38,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.0.1 |
 | | | Bramble | 1.0.0 |
-| Descent | 1.0.0 | | |
+| Descent | 1.0.1 | | |
 
 ## Changelog
 Newest first.
+
+### Descent 1.0.1 (2026-10-28, pushed; not built or auditioned yet)
+- Fix: the Windows build failed in Bind the Build's name dialog (MSVC
+  rejected `this` in a nested lambda capture inside the Run panel's
+  constructor). No change to sound or behaviour.
 
 ### Descent 1.0.0 (2026-10-27, pushed; not built or auditioned yet)
 - New: the big brother of Batch III. A roguelite where you are a cultist
