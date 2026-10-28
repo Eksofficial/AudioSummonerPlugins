@@ -38,10 +38,26 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.0.1 |
 | | | Bramble | 1.0.0 |
-| Descent | 1.0.1 | | |
+| Descent | 1.1.0 | | |
 
 ## Changelog
 Newest first.
+
+### Descent 1.1.0 (2026-10-28, pushed; not built or auditioned yet)
+- New look for the Pit: pixel art lit like a diorama (in the style of HD-2D
+  games), instead of the cartoon drawings. Hand-made sprites for the cultist,
+  all 24 enemies (each its own now; before, four shapes were shared), the
+  Black Market's demon, the altar and the map's rooms; a pixel room for each
+  act (catacombs with skull niches and torches, a drowned temple with
+  pillars, weed, cold braziers and light from above, a hall of heroes with
+  tall windows, banners and a red carpet), with depth of field, flickering
+  light, light pools, shadows, embers and dust, a vignette and a grade.
+  Struck figures flash white and lunge; the beat is a ring of light on the
+  floor; bosses and the frenzy glow.
+- Windows, cards, buttons, gauges and the map's rooms restyled: deep blue
+  glass in a thin gilt frame, text with a shadow, outlined damage numbers.
+- The kit frame and the left pages are unchanged. No change to the sound,
+  the game or saved runs.
 
 ### Warband 1.3.0 (2026-10-28, pushed; not built or auditioned yet)
 - Back to 1.1's loudness: the -4 dB headroom gain and the soft clipper

@@ -44,235 +44,102 @@ namespace
         }
     }
 
-    //==========================================================================
-    // The figures
-    void drawCultist (juce::Graphics& g, juce::Point<float> c, float s, float t, float frenzy)
-    {
-        const float bob = std::sin (t * 2.2f) * 2.0f * s;
-        // candle glow
-        g.setColour (juce::Colour (0xffffa040).withAlpha (0.10f + 0.04f * std::sin (t * 7.0f)));
-        g.fillEllipse (c.x + 18.0f * s - 40.0f * s, c.y - 30.0f * s - 40.0f * s, 80.0f * s, 80.0f * s);
-        if (frenzy > 0.0f)
-        {
-            g.setColour (juce::Colour (0xffe0443a).withAlpha (0.25f * frenzy));
-            g.fillEllipse (c.x - 50.0f * s, c.y - 90.0f * s, 100.0f * s, 120.0f * s);
-        }
-        // shadow
-        g.setColour (juce::Colours::black.withAlpha (0.45f));
-        g.fillEllipse (c.x - 26.0f * s, c.y + 26.0f * s, 52.0f * s, 8.0f * s);
-        // the robe
-        juce::Path robe;
-        robe.startNewSubPath (c.x - 24.0f * s, c.y + 30.0f * s);
-        robe.quadraticTo (c.x - 20.0f * s, c.y - 20.0f * s + bob, c.x - 12.0f * s, c.y - 44.0f * s + bob);
-        robe.lineTo (c.x + 12.0f * s, c.y - 44.0f * s + bob);
-        robe.quadraticTo (c.x + 20.0f * s, c.y - 20.0f * s + bob, c.x + 24.0f * s, c.y + 30.0f * s);
-        robe.closeSubPath();
-        g.setColour (juce::Colour (0xff5a1418));
-        g.fillPath (robe);
-        g.setColour (juce::Colour (0xff3a0a0e));
-        g.strokePath (robe, juce::PathStrokeType (1.5f * s));
-        // a sigil on the chest
-        g.setColour (skc::brass.withAlpha (0.8f));
-        juce::Path sig;
-        sig.addStar ({ c.x, c.y - 8.0f * s + bob }, 5, 3.0f * s, 7.0f * s, 0.0f);
-        g.strokePath (sig, juce::PathStrokeType (1.0f * s));
-        // the hood
-        juce::Path hood;
-        hood.startNewSubPath (c.x - 15.0f * s, c.y - 40.0f * s + bob);
-        hood.quadraticTo (c.x - 16.0f * s, c.y - 66.0f * s + bob, c.x, c.y - 74.0f * s + bob);
-        hood.quadraticTo (c.x + 16.0f * s, c.y - 66.0f * s + bob, c.x + 15.0f * s, c.y - 40.0f * s + bob);
-        hood.closeSubPath();
-        g.setColour (juce::Colour (0xff6e1a20));
-        g.fillPath (hood);
-        g.setColour (juce::Colour (0xff120606));
-        g.fillEllipse (c.x - 9.0f * s, c.y - 62.0f * s + bob, 18.0f * s, 18.0f * s);
-        // eyes
-        g.setColour (juce::Colour (0xffff5a3a).withAlpha (0.8f + 0.2f * std::sin (t * 3.0f)));
-        g.fillEllipse (c.x - 6.0f * s, c.y - 56.0f * s + bob, 4.0f * s, 3.0f * s);
-        g.fillEllipse (c.x + 2.0f * s, c.y - 56.0f * s + bob, 4.0f * s, 3.0f * s);
-        // the ritual dagger in one hand, a candle in the other
-        g.setColour (juce::Colour (0xffd8d0c0));
-        g.drawLine (c.x - 26.0f * s, c.y - 10.0f * s + bob, c.x - 34.0f * s, c.y - 30.0f * s + bob, 2.0f * s);
-        g.setColour (juce::Colour (0xffe8dcc0));
-        g.fillRect (c.x + 20.0f * s, c.y - 26.0f * s + bob, 4.0f * s, 12.0f * s);
-        g.setColour (juce::Colour (0xffffb040).withAlpha (0.9f));
-        g.fillEllipse (c.x + 19.5f * s, c.y - 33.0f * s + bob + std::sin (t * 9.0f) * 0.6f * s, 5.0f * s, 7.0f * s);
-    }
+    // The look of the Pit: the room and its figures are pixels (DescentPixels.h);
+    // on top of it, windows of deep blue glass in a thin gilt frame, and text
+    // with a shadow so it reads over the light.
+    const juce::Colour kInk (0xfff4ecd8), kInkDim (0xffaeb0c6), kGilt (0xffe2c07a);
 
-    void drawEnemy (juce::Graphics& g, int id, juce::Point<float> c, float s, float t, float hurt)
+    void window (juce::Graphics& g, juce::Rectangle<float> r, float alpha = 0.94f, bool hot = false, juce::Colour edge = kGilt, bool gems = true)
     {
-        const auto& e = kEnemies[juce::jlimit (0, kNumEnemies - 1, id)];
-        const float shake = hurt > 0.0f ? std::sin (t * 60.0f) * 3.0f * hurt : 0.0f;
-        c.x += shake;
-        const float bob = std::sin (t * 1.7f + 1.0f) * 2.0f * s;
-        g.setColour (juce::Colours::black.withAlpha (0.45f));
-        g.fillEllipse (c.x - 30.0f * s, c.y + 28.0f * s, 60.0f * s, 9.0f * s);
-        auto tint = [hurt] (juce::Colour col) { return hurt > 0.0f ? col.interpolatedWith (juce::Colours::white, 0.6f * hurt) : col; };
-
-        if (e.tier == 2)   // a boss: a dark aura
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2a3354).withAlpha (alpha), r.getX(), r.getY(),
+                                                 juce::Colour (0xff0b0f21).withAlpha (alpha), r.getX(), r.getBottom(), false));
+        g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.045f * alpha));                       // a sheen on the glass
+        g.fillRoundedRectangle (r.reduced (3.0f).withHeight (juce::jmax (0.0f, r.getHeight() * 0.38f - 3.0f)), 2.0f);
+        if (hot) { g.setColour (edge.withAlpha (0.12f)); g.fillRoundedRectangle (r.reduced (2.0f), 2.0f); }
+        g.setColour (juce::Colours::black.withAlpha (0.65f * alpha));
+        g.drawRoundedRectangle (r.expanded (0.5f), 3.5f, 1.0f);
+        g.setColour (edge.withAlpha ((hot ? 1.0f : 0.78f) * alpha));
+        g.drawRoundedRectangle (r.reduced (1.5f), 2.5f, hot ? 1.6f : 1.0f);
+        g.setColour (edge.withAlpha (0.22f * alpha));
+        g.drawRoundedRectangle (r.reduced (3.5f), 2.0f, 0.8f);
+        if (! gems || r.getWidth() < 24.0f || r.getHeight() < 16.0f) return;
+        for (auto p : { r.getTopLeft(), r.getTopRight(), r.getBottomLeft(), r.getBottomRight() })
         {
-            g.setColour (juce::Colour (0xffe0443a).withAlpha (0.12f + 0.05f * std::sin (t * 2.0f)));
-            g.fillEllipse (c.x - 60.0f * s, c.y - 100.0f * s, 120.0f * s, 140.0f * s);
-        }
-        switch (e.kind)
-        {
-            case kGoblin:
-            {
-                const auto skin = tint (juce::Colour (0xff5aa040));
-                g.setColour (tint (juce::Colour (0xff6a4a2a)));
-                g.fillRoundedRectangle (c.x - 16.0f * s, c.y - 20.0f * s + bob, 32.0f * s, 48.0f * s, 6.0f * s);
-                juce::Path ears;
-                ears.addTriangle (c.x - 16.0f * s, c.y - 46.0f * s + bob, c.x - 40.0f * s, c.y - 58.0f * s + bob, c.x - 14.0f * s, c.y - 36.0f * s + bob);
-                ears.addTriangle (c.x + 16.0f * s, c.y - 46.0f * s + bob, c.x + 40.0f * s, c.y - 58.0f * s + bob, c.x + 14.0f * s, c.y - 36.0f * s + bob);
-                g.setColour (skin); g.fillPath (ears);
-                g.fillEllipse (c.x - 18.0f * s, c.y - 60.0f * s + bob, 36.0f * s, 38.0f * s);
-                g.setColour (juce::Colour (0xffffe040));
-                g.fillEllipse (c.x - 10.0f * s, c.y - 48.0f * s + bob, 7.0f * s, 6.0f * s);
-                g.fillEllipse (c.x + 3.0f * s, c.y - 48.0f * s + bob, 7.0f * s, 6.0f * s);
-                g.setColour (juce::Colour (0xff2a1408));
-                g.drawLine (c.x - 8.0f * s, c.y - 32.0f * s + bob, c.x + 8.0f * s, c.y - 32.0f * s + bob, 2.0f * s);
-                g.setColour (juce::Colour (0xffd8d0c0));
-                g.drawLine (c.x + 18.0f * s, c.y - 6.0f * s + bob, c.x + 30.0f * s, c.y - 24.0f * s + bob, 2.5f * s);
-                if (e.tier == 2)   // the Goblin King's crown
-                {
-                    juce::Path cr;
-                    cr.startNewSubPath (c.x - 14.0f * s, c.y - 58.0f * s + bob);
-                    cr.lineTo (c.x - 14.0f * s, c.y - 72.0f * s + bob); cr.lineTo (c.x - 7.0f * s, c.y - 64.0f * s + bob);
-                    cr.lineTo (c.x, c.y - 76.0f * s + bob); cr.lineTo (c.x + 7.0f * s, c.y - 64.0f * s + bob);
-                    cr.lineTo (c.x + 14.0f * s, c.y - 72.0f * s + bob); cr.lineTo (c.x + 14.0f * s, c.y - 58.0f * s + bob); cr.closeSubPath();
-                    g.setColour (juce::Colour (0xffe8c040)); g.fillPath (cr);
-                }
-                break;
-            }
-            case kSkeleton:
-            {
-                const auto bone = tint (juce::Colour (0xffe8e0cc));
-                g.setColour (bone);
-                for (int k = 0; k < 4; ++k) g.fillRoundedRectangle (c.x - 14.0f * s, c.y - 14.0f * s + (float) k * 9.0f * s + bob, 28.0f * s, 3.5f * s, 1.5f * s);
-                g.fillRect (c.x - 1.5f * s, c.y - 20.0f * s + bob, 3.0f * s, 44.0f * s);
-                g.drawLine (c.x - 6.0f * s, c.y + 24.0f * s, c.x - 10.0f * s, c.y + 30.0f * s, 3.0f * s);
-                g.drawLine (c.x + 6.0f * s, c.y + 24.0f * s, c.x + 10.0f * s, c.y + 30.0f * s, 3.0f * s);
-                g.fillEllipse (c.x - 16.0f * s, c.y - 56.0f * s + bob, 32.0f * s, 30.0f * s);
-                g.fillRoundedRectangle (c.x - 10.0f * s, c.y - 30.0f * s + bob, 20.0f * s, 9.0f * s, 2.0f * s);
-                g.setColour (juce::Colour (0xff120a0a));
-                g.fillEllipse (c.x - 10.0f * s, c.y - 46.0f * s + bob, 8.0f * s, 9.0f * s);
-                g.fillEllipse (c.x + 2.0f * s, c.y - 46.0f * s + bob, 8.0f * s, 9.0f * s);
-                g.setColour (juce::Colour (0xff6ad0ff).withAlpha (0.8f));
-                g.fillEllipse (c.x - 8.0f * s, c.y - 43.0f * s + bob, 3.0f * s, 3.0f * s);
-                g.fillEllipse (c.x + 4.0f * s, c.y - 43.0f * s + bob, 3.0f * s, 3.0f * s);
-                g.setColour (bone.darker (0.3f));
-                if (e.special == spArmored) { g.fillRoundedRectangle (c.x - 18.0f * s, c.y - 18.0f * s + bob, 36.0f * s, 30.0f * s, 4.0f * s); }
-                g.setColour (tint (juce::Colour (0xff9a8a6a)));
-                g.drawLine (c.x + 18.0f * s, c.y + 10.0f * s + bob, c.x + 30.0f * s, c.y - 30.0f * s + bob, 2.5f * s);
-                break;
-            }
-            case kBeast:
-            {
-                const auto fur = tint (juce::Colour (0xff6a5a4a));
-                g.setColour (fur);
-                g.fillEllipse (c.x - 30.0f * s, c.y - 30.0f * s + bob, 60.0f * s, 58.0f * s);
-                g.fillEllipse (c.x - 20.0f * s, c.y - 52.0f * s + bob, 40.0f * s, 32.0f * s);
-                g.setColour (juce::Colour (0xffff4a3a));
-                g.fillEllipse (c.x - 12.0f * s, c.y - 42.0f * s + bob, 7.0f * s, 6.0f * s);
-                g.fillEllipse (c.x + 5.0f * s, c.y - 42.0f * s + bob, 7.0f * s, 6.0f * s);
-                g.setColour (juce::Colour (0xfff0e8d0));
-                for (int k = 0; k < 4; ++k)
-                {
-                    juce::Path tooth;
-                    const float x = c.x - 10.0f * s + (float) k * 6.0f * s;
-                    tooth.addTriangle (x, c.y - 30.0f * s + bob, x + 5.0f * s, c.y - 30.0f * s + bob, x + 2.5f * s, c.y - 22.0f * s + bob);
-                    g.fillPath (tooth);
-                }
-                break;
-            }
-            default:   // a hero: armour, a shield with the sun, a raised sword, a halo
-            {
-                const auto steel = tint (juce::Colour (0xffb8c0c8));
-                g.setColour (juce::Colour (0xfff0d878).withAlpha (0.85f));
-                g.drawEllipse (c.x - 14.0f * s, c.y - 80.0f * s + bob, 28.0f * s, 8.0f * s, 2.0f * s);
-                g.setColour (tint (juce::Colour (0xff3a5a9a)));
-                juce::Path cape;
-                cape.addTriangle (c.x - 20.0f * s, c.y - 30.0f * s + bob, c.x + 20.0f * s, c.y - 30.0f * s + bob, c.x, c.y + 30.0f * s);
-                g.fillPath (cape);
-                g.setColour (steel);
-                g.fillRoundedRectangle (c.x - 16.0f * s, c.y - 32.0f * s + bob, 32.0f * s, 46.0f * s, 5.0f * s);
-                g.fillRect (c.x - 12.0f * s, c.y + 14.0f * s, 8.0f * s, 16.0f * s);
-                g.fillRect (c.x + 4.0f * s, c.y + 14.0f * s, 8.0f * s, 16.0f * s);
-                g.fillRoundedRectangle (c.x - 13.0f * s, c.y - 64.0f * s + bob, 26.0f * s, 30.0f * s, 8.0f * s);
-                g.setColour (juce::Colour (0xff1a1a24));
-                g.fillRect (c.x - 9.0f * s, c.y - 52.0f * s + bob, 18.0f * s, 3.5f * s);
-                // shield
-                g.setColour (tint (juce::Colour (0xffe8e0d0)));
-                juce::Path sh;
-                sh.startNewSubPath (c.x - 34.0f * s, c.y - 26.0f * s + bob);
-                sh.lineTo (c.x - 14.0f * s, c.y - 26.0f * s + bob);
-                sh.quadraticTo (c.x - 14.0f * s, c.y + 4.0f * s + bob, c.x - 24.0f * s, c.y + 12.0f * s + bob);
-                sh.quadraticTo (c.x - 34.0f * s, c.y + 4.0f * s + bob, c.x - 34.0f * s, c.y - 26.0f * s + bob);
-                g.fillPath (sh);
-                g.setColour (juce::Colour (0xffe0b030));
-                g.fillEllipse (c.x - 28.0f * s, c.y - 16.0f * s + bob, 8.0f * s, 8.0f * s);
-                // sword raised
-                g.setColour (juce::Colour (0xffe8f0ff));
-                g.drawLine (c.x + 20.0f * s, c.y - 10.0f * s + bob, c.x + 30.0f * s, c.y - 62.0f * s + bob, 3.0f * s);
-                g.setColour (juce::Colour (0xffc8a040));
-                g.drawLine (c.x + 14.0f * s, c.y - 16.0f * s + bob, c.x + 27.0f * s, c.y - 13.0f * s + bob, 3.0f * s);
-                if (e.tier == 2)   // the Chosen One / the Inquisitor glow with holy light
-                {
-                    g.setColour (juce::Colour (0xfffff0b0).withAlpha (0.15f + 0.08f * std::sin (t * 3.0f)));
-                    g.fillEllipse (c.x - 46.0f * s, c.y - 96.0f * s + bob, 92.0f * s, 60.0f * s);
-                }
-                break;
-            }
+            const juce::Point<float> c (p.x + (p.x < r.getCentreX() ? 2.0f : -2.0f), p.y + (p.y < r.getCentreY() ? 2.0f : -2.0f));
+            juce::Path d;
+            d.addQuadrilateral (c.x, c.y - 2.8f, c.x + 2.8f, c.y, c.x, c.y + 2.8f, c.x - 2.8f, c.y);
+            g.setColour (edge.brighter (0.35f).withAlpha (alpha));
+            g.fillPath (d);
         }
     }
 
-    // Map icons
-    void roomIcon (juce::Graphics& g, int type, juce::Point<float> c, float r, juce::Colour col)
+    void say (juce::Graphics& g, const juce::String& s, juce::Rectangle<float> r, juce::Justification j, juce::Colour c, int lines = 1)
     {
-        g.setColour (col);
-        switch (type)
-        {
-            case roomFight:
-                g.drawLine (c.x - r * 0.5f, c.y - r * 0.5f, c.x + r * 0.5f, c.y + r * 0.5f, 1.8f);
-                g.drawLine (c.x + r * 0.5f, c.y - r * 0.5f, c.x - r * 0.5f, c.y + r * 0.5f, 1.8f);
-                break;
-            case roomElite:
-                g.fillEllipse (c.x - r * 0.45f, c.y - r * 0.55f, r * 0.9f, r * 0.8f);
-                g.fillRect (c.x - r * 0.25f, c.y + r * 0.15f, r * 0.5f, r * 0.3f);
-                g.setColour (skc::mapBg);
-                g.fillEllipse (c.x - r * 0.3f, c.y - r * 0.3f, r * 0.22f, r * 0.22f);
-                g.fillEllipse (c.x + r * 0.08f, c.y - r * 0.3f, r * 0.22f, r * 0.22f);
-                break;
-            case roomEvent:
-                g.setFont (skc::sans (r * 1.3f, true));
-                g.drawText ("?", juce::Rectangle<float> (c.x - r, c.y - r, 2.0f * r, 2.0f * r), juce::Justification::centred, false);
-                break;
-            case roomMarket:
-                g.fillEllipse (c.x - r * 0.45f, c.y - r * 0.3f, r * 0.9f, r * 0.8f);
-                g.fillRect (c.x - r * 0.15f, c.y - r * 0.55f, r * 0.3f, r * 0.3f);
-                break;
-            case roomAltar:
-            {
-                g.fillRect (c.x - r * 0.5f, c.y + r * 0.1f, r, r * 0.35f);
-                juce::Path f;
-                f.startNewSubPath (c.x, c.y - r * 0.6f);
-                f.quadraticTo (c.x + r * 0.35f, c.y - r * 0.1f, c.x, c.y + r * 0.05f);
-                f.quadraticTo (c.x - r * 0.35f, c.y - r * 0.1f, c.x, c.y - r * 0.6f);
-                g.fillPath (f);
-                break;
-            }
-            default:   // the boss
-            {
-                juce::Path cr;
-                cr.startNewSubPath (c.x - r * 0.6f, c.y + r * 0.35f);
-                cr.lineTo (c.x - r * 0.6f, c.y - r * 0.35f); cr.lineTo (c.x - r * 0.3f, c.y); cr.lineTo (c.x, c.y - r * 0.55f);
-                cr.lineTo (c.x + r * 0.3f, c.y); cr.lineTo (c.x + r * 0.6f, c.y - r * 0.35f); cr.lineTo (c.x + r * 0.6f, c.y + r * 0.35f);
-                cr.closeSubPath();
-                g.fillPath (cr);
-                break;
-            }
-        }
+        g.setColour (juce::Colours::black.withAlpha (0.75f * c.getFloatAlpha()));
+        if (lines > 1) g.drawFittedText (s, r.translated (1.0f, 1.0f).toNearestInt(), j, lines, 0.85f);
+        else g.drawText (s, r.translated (1.0f, 1.0f), j, false);
+        g.setColour (c);
+        if (lines > 1) g.drawFittedText (s, r.toNearestInt(), j, lines, 0.85f);
+        else g.drawText (s, r, j, false);
     }
+
+    // big numbers in battle: an outline all round
+    void outlined (juce::Graphics& g, const juce::String& s, juce::Rectangle<float> r, juce::Colour c)
+    {
+        g.setColour (juce::Colour (0xff120a10).withAlpha (c.getFloatAlpha()));
+        using P = juce::Point<float>;
+        for (auto d : { P (-1.5f, 0.0f), P (1.5f, 0.0f), P (0.0f, -1.5f), P (0.0f, 1.5f), P (1.2f, 1.2f), P (-1.2f, 1.2f), P (1.2f, -1.2f), P (-1.2f, -1.2f) })
+            g.drawText (s, r + d, juce::Justification::centred, false);
+        g.setColour (c);
+        g.drawText (s, r, juce::Justification::centred, false);
+    }
+
+    // a gauge in a gilt frame
+    void gauge (juce::Graphics& g, juce::Rectangle<float> r, float frac, juce::Colour a, juce::Colour b)
+    {
+        g.setColour (juce::Colour (0xff070910).withAlpha (0.9f));
+        g.fillRoundedRectangle (r, 2.0f);
+        const auto fill = r.reduced (1.5f).withWidth ((r.getWidth() - 3.0f) * juce::jlimit (0.0f, 1.0f, frac));
+        if (fill.getWidth() > 0.0f)
+        {
+            g.setGradientFill (juce::ColourGradient (a, fill.getX(), fill.getY(), b, fill.getX(), fill.getBottom(), false));
+            g.fillRoundedRectangle (fill, 1.5f);
+            g.setColour (juce::Colours::white.withAlpha (0.25f));
+            g.fillRect (fill.withHeight (1.0f).translated (0.0f, 1.0f));
+        }
+        g.setColour (kGilt.withAlpha (0.8f));
+        g.drawRoundedRectangle (r, 2.0f, 1.0f);
+    }
+
+    // a sprite as a picture (for the map and the windows), cached
+    const juce::Image& spriteImage (int id)
+    {
+        static std::array<juce::Image, px::kNumSprites> cache;
+        auto& img = cache[(size_t) juce::jlimit (0, px::kNumSprites - 1, id)];
+        if (img.isNull())
+        {
+            const auto& s = px::sprite (id);
+            img = juce::Image (juce::Image::ARGB, s.w, s.h, true, juce::SoftwareImageType());
+            juce::Image::BitmapData bd (img, juce::Image::BitmapData::writeOnly);
+            for (int y = 0; y < s.h; ++y)
+                for (int x = 0; x < s.w; ++x)
+                    if (const auto c = s.px[(size_t) (y * s.w + x)]; c != 0)
+                        bd.setPixelColour (x, y, juce::Colour (c));
+        }
+        return img;
+    }
+
+    void drawSprite (juce::Graphics& g, int id, juce::Point<float> centre, int scale, float alpha = 1.0f)
+    {
+        const auto& img = spriteImage (id);
+        const int w = img.getWidth() * scale, h = img.getHeight() * scale;
+        g.setImageResamplingQuality (juce::Graphics::lowResamplingQuality);
+        g.setOpacity (alpha);
+        g.drawImage (img, juce::roundToInt (centre.x - (float) w * 0.5f), juce::roundToInt (centre.y - (float) h * 0.5f), w, h, 0, 0, img.getWidth(), img.getHeight());
+        g.setOpacity (1.0f);
+    }
+
     const char* const kRoomNames[] = { "fight", "elite", "event", "Black Market", "altar", "boss" };
 
     juce::File userFolder()
@@ -481,13 +348,14 @@ void DescentPit::tick()
 void DescentPit::button (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& text, std::function<void()> act, bool enabled, bool primary)
 {
     const bool over = enabled && r.contains (mouse);
-    g.setColour (primary ? skc::brass.withAlpha (over ? 0.35f : 0.22f) : skc::panel.withAlpha (0.92f));
-    g.fillRoundedRectangle (r, 3.0f);
-    g.setColour (enabled ? (over ? skc::alert : skc::brass) : skc::line);
-    g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
-    g.setColour (enabled ? skc::text : skc::dim.withAlpha (0.6f));
+    window (g, r, enabled ? 0.95f : 0.6f, over, primary ? kGilt.brighter (0.25f) : kGilt.withMultipliedSaturation (0.5f), r.getHeight() > 26.0f);
+    if (primary && enabled)
+    {
+        g.setColour (kGilt.withAlpha (over ? 0.16f : 0.08f));
+        g.fillRoundedRectangle (r.reduced (2.0f), 2.0f);
+    }
     g.setFont (skc::sans (11.5f, true));
-    g.drawFittedText (text, r.reduced (6.0f, 2.0f).toNearestInt(), juce::Justification::centred, 2, 0.8f);
+    say (g, text, r.reduced (6.0f, 2.0f), juce::Justification::centred, enabled ? kInk : kInkDim.withAlpha (0.55f), 2);
     if (enabled) hots.push_back ({ r, std::move (act), {} });
 }
 
@@ -495,49 +363,51 @@ void DescentPit::riteCard (juce::Graphics& g, juce::Rectangle<float> r, const Ri
 {
     const bool over = enabled && r.contains (mouse);
     const int fam = familyOf (rite.module);
-    g.setColour (skc::panel.withAlpha (0.96f));
-    g.fillRoundedRectangle (r, 4.0f);
-    g.setColour (familyColour (fam).withAlpha (0.85f));
-    g.fillRoundedRectangle (r.withHeight (5.0f), 2.0f);
-    g.setColour (over ? skc::alert : rarityColour (rite.rarity).withAlpha (enabled ? 0.9f : 0.4f));
-    g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, over ? 2.0f : 1.2f);
-    auto in = r.reduced (8.0f, 9.0f);
-    g.setColour (skc::text);
+    window (g, over ? r.translated (0.0f, -3.0f) : r, enabled ? 0.95f : 0.62f, over, over ? kGilt.brighter (0.3f) : rarityColour (rite.rarity).interpolatedWith (kGilt, 0.45f));
+    if (over) r = r.translated (0.0f, -3.0f);
+    auto in = r.reduced (9.0f, 9.0f);
+    // the family's gem
+    {
+        const auto c = juce::Point<float> (r.getRight() - 13.0f, r.getY() + 13.0f);
+        juce::Path d; d.addQuadrilateral (c.x, c.y - 5.0f, c.x + 5.0f, c.y, c.x, c.y + 5.0f, c.x - 5.0f, c.y);
+        g.setColour (familyColour (fam)); g.fillPath (d);
+        g.setColour (juce::Colours::white.withAlpha (0.5f)); g.fillEllipse (c.x - 2.0f, c.y - 3.0f, 2.0f, 2.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.6f)); g.strokePath (d, juce::PathStrokeType (1.0f));
+    }
+    const float a = enabled ? 1.0f : 0.55f;
     g.setFont (skc::sans (13.0f, true));
-    g.drawFittedText (kModuleNames[rite.module], in.removeFromTop (34.0f).toNearestInt(), juce::Justification::topLeft, 2, 0.85f);
+    say (g, kModuleNames[rite.module], in.removeFromTop (34.0f).withTrimmedRight (12.0f), juce::Justification::topLeft, kInk.withAlpha (a), 2);
     g.setFont (skc::sans (10.5f, true));
-    g.setColour (rarityColour (rite.rarity));
-    g.drawText (juce::String (rite.module >= kFirstCurse ? "Blessing" : kRarityNames[rite.rarity]) + "  ·  " + kFamilyNames[fam], in.removeFromTop (16.0f), juce::Justification::left, false);
-    g.setColour (skc::dim);
+    say (g, juce::String (rite.module >= kFirstCurse ? "Blessing" : kRarityNames[rite.rarity]) + "  ·  " + kFamilyNames[fam], in.removeFromTop (16.0f),
+         juce::Justification::left, rarityColour (rite.rarity).brighter (0.2f).withAlpha (a));
+    g.setColour (kGilt.withAlpha (0.3f * a));
+    g.fillRect (in.removeFromTop (5.0f).withHeight (1.0f).translated (0.0f, 2.0f));
     g.setFont (skc::sans (10.5f));
-    g.drawFittedText (moduleBlurb (rite.module), in.removeFromTop (30.0f).toNearestInt(), juce::Justification::topLeft, 2, 0.85f);
-    g.setColour (familyColour (fam));
-    g.drawText (statLine (rite.module), in.removeFromTop (16.0f), juce::Justification::left, false);
+    say (g, moduleBlurb (rite.module), in.removeFromTop (30.0f), juce::Justification::topLeft, kInkDim.withAlpha (a), 2);
+    say (g, statLine (rite.module), in.removeFromTop (16.0f), juce::Justification::left, familyColour (fam).brighter (0.25f).withAlpha (a));
     if (footer.isNotEmpty())
     {
-        g.setColour (skc::brass);
         g.setFont (skc::sans (10.5f, true));
-        g.drawFittedText (footer, in.removeFromBottom (28.0f).toNearestInt(), juce::Justification::bottomLeft, 2, 0.85f);
+        say (g, footer, in.removeFromBottom (28.0f), juce::Justification::bottomLeft, kGilt.withAlpha (a), 2);
     }
     if (enabled) hots.push_back ({ r, std::move (act), [this, rite] { game.audition (&rite); } });
 }
 
 void DescentPit::relicCard (juce::Graphics& g, juce::Rectangle<float> r, int relic, const juce::String& footer, std::function<void()> act, bool enabled)
 {
-    const bool over = enabled && r.contains (mouse);
-    g.setColour (skc::panel.withAlpha (0.96f));
-    g.fillRoundedRectangle (r, 4.0f);
-    g.setColour (over ? skc::alert : skc::brass.withAlpha (enabled ? 0.9f : 0.4f));
-    g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, over ? 2.0f : 1.2f);
-    auto in = r.reduced (8.0f, 8.0f);
-    g.setColour (skc::brass);
-    g.setFont (skc::sans (13.0f, true));
-    g.drawFittedText (relic >= 0 ? kRelics[relic].name : "Sold out", in.removeFromTop (20.0f).toNearestInt(), juce::Justification::topLeft, 1, 0.85f);
-    g.setColour (skc::dim);
+    const bool over = enabled && relic >= 0 && r.contains (mouse);
+    if (over) r = r.translated (0.0f, -3.0f);
+    window (g, r, enabled ? 0.95f : 0.62f, over, kGilt.brighter (over ? 0.3f : 0.0f));
+    const float a = enabled ? 1.0f : 0.55f;
+    auto in = r.reduced (9.0f, 9.0f);
+    g.setFont (skc::title (12.5f));
+    say (g, relic >= 0 ? kRelics[relic].name : "Sold out", in.removeFromTop (20.0f), juce::Justification::topLeft, kGilt.withAlpha (a));
+    g.setColour (kGilt.withAlpha (0.3f * a));
+    g.fillRect (in.removeFromTop (5.0f).withHeight (1.0f).translated (0.0f, 1.0f));
     g.setFont (skc::sans (10.5f));
-    if (relic >= 0) g.drawFittedText (kRelics[relic].text, in.removeFromTop (60.0f).toNearestInt(), juce::Justification::topLeft, 4, 0.85f);
-    if (relic >= 0 && relic <= rCandle) { g.setColour (skc::steel); g.drawText ("changes the sound", in.removeFromTop (14.0f), juce::Justification::left, false); }
-    if (footer.isNotEmpty()) { g.setColour (skc::text); g.setFont (skc::sans (10.5f, true)); g.drawText (footer, in.removeFromBottom (16.0f), juce::Justification::bottomLeft, false); }
+    if (relic >= 0) say (g, kRelics[relic].text, in.removeFromTop (58.0f), juce::Justification::topLeft, kInkDim.withAlpha (a), 4);
+    if (relic >= 0 && relic <= rCandle) say (g, "changes the sound", in.removeFromTop (14.0f), juce::Justification::left, juce::Colour (0xff8fc8ff).withAlpha (a));
+    if (footer.isNotEmpty()) { g.setFont (skc::sans (10.5f, true)); say (g, footer, in.removeFromBottom (16.0f), juce::Justification::bottomLeft, kInk.withAlpha (a)); }
     if (enabled && relic >= 0) hots.push_back ({ r, std::move (act), {} });
 }
 
@@ -545,44 +415,127 @@ void DescentPit::message (juce::Graphics& g, juce::Rectangle<float> r)
 {
     const auto& m = game.run.message;
     if (m.empty()) return;
-    g.setColour (skc::dim);
     g.setFont (skc::sans (11.0f));
-    g.drawFittedText (juce::String (m), r.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    say (g, juce::String (m), r, juce::Justification::centredLeft, kInkDim);
+}
+
+void DescentPit::title (juce::Graphics& g, const juce::String& text, float y, float size, juce::Colour c)
+{
+    g.setFont (skc::title (size));
+    // a soft halo behind the words, then the words
+    g.setColour (juce::Colours::black.withAlpha (0.45f));
+    using P = juce::Point<float>;
+    for (auto d : { P (0.0f, 2.0f), P (2.0f, 0.0f), P (-2.0f, 0.0f), P (0.0f, -1.0f) })
+        g.drawText (text, juce::Rectangle<float> (0.0f, y, (float) getWidth(), size * 1.4f) + d, juce::Justification::centred, false);
+    g.setColour (c);
+    g.drawText (text, juce::Rectangle<float> (0.0f, y, (float) getWidth(), size * 1.4f), juce::Justification::centred, false);
+}
+
+void DescentPit::subtitle (juce::Graphics& g, const juce::String& text, float y)
+{
+    g.setFont (skc::sans (11.0f));
+    say (g, text, { 0.0f, y, (float) getWidth(), 16.0f }, juce::Justification::centred, kInkDim);
+}
+
+//------------------------------------------------------------------------------
+// The room behind every screen
+void DescentPit::drawStage (juce::Graphics& g)
+{
+    auto& run = game.run;
+    px::Scene s;
+    std::vector<px::Actor> actors;
+    s.act = run.started ? juce::jlimit (0, 2, run.act) : 0;
+    s.seed = 11u + (uint32_t) s.act * 7u;
+    const int screen = run.sandbox ? -1 : (run.started ? run.screen : -2);
+    auto menu = [&s] (float dim) { s.kind = px::scnMenu; s.dim = dim; s.blurAll = true; };
+
+    switch (screen)
+    {
+        case scFight:
+        {
+            if (run.enemy < 0) break;
+            const auto& e = kEnemies[run.enemy];
+            s.kind = px::scnFight;
+            s.beat = pulse;   // the fight keeps time even when the song is stopped
+            const float lungeYou = std::sin (hitFlash * juce::MathConstants<float>::pi) * 16.0f;
+            const float lungeThem = std::sin (hurtFlash * juce::MathConstants<float>::pi) * 16.0f;
+            px::Actor you;
+            you.sprite = px::sprCultist; you.x = 130.0f + lungeYou; you.y = 252.0f; you.red = hurtFlash;
+            if (run.frenzy > 0) { you.aura = (float) run.frenzy / 4.0f; you.auraCol = { 1.0f, 0.18f, 0.12f }; }
+            actors.push_back (you);
+            px::Actor them;
+            them.sprite = px::sprEnemy0 + run.enemy;
+            them.x = 400.0f - lungeThem + std::sin ((float) time * 60.0f) * 3.0f * hitFlash;
+            them.y = 252.0f; them.flash = hitFlash * 0.85f; them.phase = 0.37f;
+            if (e.tier > 0)
+            {
+                them.aura = e.tier == 2 ? 1.0f : 0.45f;
+                them.auraCol = e.kind == kHero ? px::Rgb { 1.0f, 0.86f, 0.5f } : px::Rgb { 1.0f, 0.2f, 0.15f };
+            }
+            actors.push_back (them);
+            break;
+        }
+        case scAltar:
+        {
+            s.kind = px::scnAltar; s.horizon = 132.0f; s.focusY = 172.0f;
+            px::Actor a; a.sprite = px::sprAltar; a.x = 270.0f; a.y = 172.0f;
+            actors.push_back (a);
+            break;
+        }
+        case scMap: s.kind = px::scnMap; s.dim = 0.35f; s.blurAll = true; break;
+        case scMarket:
+        {
+            menu (0.42f);
+            px::Actor m; m.sprite = px::sprMerchant; m.x = 62.0f; m.y = 332.0f; m.phase = 0.2f;
+            actors.push_back (m);
+            break;
+        }
+        case scDead:    menu (0.4f); s.redGrade = 1.0f; break;
+        case scVictory: menu (0.25f); s.act = 2; s.seed = 25u; s.goldGrade = 1.0f; break;
+        case scEvent:   menu (0.45f); break;
+        case -2:        // the start: the cultist at the top of the stairs
+        {
+            s.kind = px::scnStart; s.focusY = 268.0f; s.dim = 0.1f;
+            px::Actor c; c.sprite = px::sprCultist; c.x = 270.0f; c.y = 268.0f;
+            actors.push_back (c);
+            break;
+        }
+        default:        menu (0.5f); break;
+    }
+
+    const int w = getWidth(), h = getHeight();
+    if (w <= 0 || h <= 0) return;
+    if (stageImg.getWidth() != w || stageImg.getHeight() != h)
+        stageImg = juce::Image (juce::Image::ARGB, w, h, false, juce::SoftwareImageType());
+    {
+        juce::Image::BitmapData bd (stageImg, juce::Image::BitmapData::writeOnly);
+        jassert (bd.pixelStride == 4);
+        stage.render (s, std::move (actors), time, w, h, reinterpret_cast<uint32_t*> (bd.data), bd.lineStride / 4);
+    }
+    g.setImageResamplingQuality (juce::Graphics::lowResamplingQuality);
+    g.drawImageAt (stageImg, 0, 0);
 }
 
 //------------------------------------------------------------------------------
 void DescentPit::drawHeader (juce::Graphics& g)
 {
     const auto& run = game.run;
-    g.setColour (skc::bg.withAlpha (0.7f));
-    g.fillRect (0, 0, getWidth(), 30);
-    g.setColour (skc::line);
-    g.fillRect (0, 30, getWidth(), 1);
+    window (g, { 4.0f, 3.0f, (float) getWidth() - 8.0f, 25.0f }, 0.9f, false, kGilt, false);
     g.setFont (skc::title (12.0f));
-    g.setColour (skc::brass);
-    g.drawText (juce::String ("ACT ") + roman (run.act + 1) + "  ·  " + juce::String (kActNames[run.act]).toUpperCase(), 12, 6, 260, 18, juce::Justification::centredLeft, false);
-    // blood
-    const juce::Rectangle<float> bar (300.0f, 10.0f, 120.0f, 10.0f);
-    g.setColour (skc::bg); g.fillRect (bar);
-    g.setColour (juce::Colour (0xffb02a2a));
-    g.fillRect (bar.withWidth (bar.getWidth() * juce::jlimit (0.0f, 1.0f, (float) run.hp / (float) juce::jmax (1, run.maxHp))));
-    g.setColour (skc::line); g.drawRect (bar, 1.0f);
-    g.setColour (skc::text); g.setFont (skc::sans (10.5f, true));
-    g.drawText (juce::String (run.hp) + " / " + juce::String (run.maxHp) + " BLOOD", bar.withY (bar.getY() - 1.0f), juce::Justification::centred, false);
-    g.setColour (skc::spark);
-    g.drawText (juce::String (run.souls) + " SOULS", 430, 6, 100, 18, juce::Justification::centredRight, false);
+    say (g, juce::String ("ACT ") + roman (run.act + 1) + "  ·  " + juce::String (kActNames[run.act]).toUpperCase(), { 14.0f, 6.0f, 270.0f, 18.0f },
+         juce::Justification::centredLeft, kGilt);
+    const juce::Rectangle<float> bar (300.0f, 10.0f, 120.0f, 11.0f);
+    gauge (g, bar, (float) run.hp / (float) juce::jmax (1, run.maxHp), juce::Colour (0xffe8503c), juce::Colour (0xff8a1418));
+    g.setFont (skc::sans (10.0f, true));
+    say (g, juce::String (run.hp) + " / " + juce::String (run.maxHp) + " BLOOD", bar.withY (bar.getY() - 0.5f), juce::Justification::centred, kInk);
+    g.setFont (skc::sans (10.5f, true));
+    say (g, juce::String (run.souls) + " SOULS", { 430.0f, 6.0f, (float) getWidth() - 444.0f, 18.0f }, juce::Justification::centredRight, juce::Colour (0xff9fe0ff));
 }
 
 void DescentPit::drawMap (juce::Graphics& g)
 {
     const auto& run = game.run;
     auto nodePos = [this] (int f, const Node& n) { return juce::Point<float> (40.0f + n.x * ((float) getWidth() - 80.0f), 52.0f + (float) f * 37.0f); };
-    // going down: it gets darker
-    for (int f = 0; f < 8; ++f)
-    {
-        g.setColour (juce::Colours::black.withAlpha (0.04f * (float) f));
-        g.fillRect (0.0f, 34.0f + (float) f * 37.0f, (float) getWidth(), 37.0f);
-    }
     // the paths
     for (int f = 0; f + 1 < (int) run.map.size(); ++f)
         for (int k = 0; k < (int) run.map[(size_t) f].size(); ++k)
@@ -591,15 +544,20 @@ void DescentPit::drawMap (juce::Graphics& g)
                 const auto a = nodePos (f, run.map[(size_t) f][(size_t) k]), b = nodePos (f + 1, run.map[(size_t) f + 1][(size_t) l]);
                 const bool taken = f + 1 < (int) run.path.size() && run.path[(size_t) f] == k && run.path[(size_t) f + 1] == l;
                 juce::Path p; p.startNewSubPath (a); p.lineTo (b);
-                if (taken) { g.setColour (skc::brass); g.strokePath (p, juce::PathStrokeType (2.2f)); }
+                if (taken)
+                {
+                    g.setColour (kGilt.withAlpha (0.25f)); g.strokePath (p, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                    g.setColour (kGilt); g.strokePath (p, juce::PathStrokeType (2.0f));
+                }
                 else
                 {
-                    juce::Path d; const float dash[] = { 3.0f, 4.0f };
-                    juce::PathStrokeType (1.0f).createDashedStroke (d, p, dash, 2);
-                    g.setColour (skc::line); g.fillPath (d);
+                    juce::Path d; const float dash[] = { 2.0f, 5.0f };
+                    juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded).createDashedStroke (d, p, dash, 2);
+                    g.setColour (kInkDim.withAlpha (0.45f)); g.fillPath (d);
                 }
             }
     // the rooms
+    juce::String hoverName; juce::Point<float> hoverAt;
     for (int f = 0; f < (int) run.map.size(); ++f)
         for (int k = 0; k < (int) run.map[(size_t) f].size(); ++k)
         {
@@ -608,32 +566,38 @@ void DescentPit::drawMap (juce::Graphics& g)
             const bool can = run.canGo (f, k);
             const bool here = f == run.floor && k == run.at;
             const bool visited = f < (int) run.path.size() && run.path[(size_t) f] == k;
-            const float r = n.type == roomBoss ? 15.0f : 11.0f;
+            const float r = n.type == roomBoss ? 17.0f : 14.0f;
+            const auto box = juce::Rectangle<float> (c.x - r, c.y - r, 2.0f * r, 2.0f * r);
             if (can)
             {
-                g.setColour (skc::alert.withAlpha (0.18f + 0.12f * std::sin ((float) time * 5.0f)));
-                g.fillEllipse (c.x - r - 5.0f, c.y - r - 5.0f, 2.0f * (r + 5.0f), 2.0f * (r + 5.0f));
+                const float p = 0.5f + 0.5f * std::sin ((float) time * 4.0f);
+                g.setColour (kGilt.withAlpha (0.10f + 0.14f * p));
+                g.fillEllipse (box.expanded (5.0f + 2.0f * p));
             }
-            g.setColour (visited ? skc::brass.withAlpha (0.35f) : skc::bg);
-            g.fillEllipse (c.x - r, c.y - r, 2.0f * r, 2.0f * r);
-            g.setColour (here ? skc::alert : (can ? skc::text : (visited ? skc::brass : skc::line)));
-            g.drawEllipse (c.x - r, c.y - r, 2.0f * r, 2.0f * r, here || can ? 2.0f : 1.2f);
-            const auto ic = n.type == roomElite || n.type == roomBoss ? juce::Colour (0xffe0443a) : (n.type == roomMarket ? skc::brass : (can ? skc::text : skc::dim));
-            roomIcon (g, n.type, c, r * 0.95f, ic);
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2a3354), c.x, box.getY(), juce::Colour (0xff0b0f21), c.x, box.getBottom(), false));
+            g.fillEllipse (box);
+            g.setColour (juce::Colours::black.withAlpha (0.7f)); g.drawEllipse (box.expanded (0.5f), 1.0f);
+            g.setColour (here ? juce::Colour (0xffff7a5a) : (can ? kGilt.brighter (0.3f) : (visited ? kGilt : kGilt.withAlpha (0.35f))));
+            g.drawEllipse (box.reduced (1.0f), here || can ? 1.8f : 1.0f);
+            drawSprite (g, px::sprIconFight + n.type, c, 2, can || here ? 1.0f : (visited ? 0.75f : 0.4f));
             if (can)
             {
-                const auto rr = juce::Rectangle<float> (c.x - r - 4.0f, c.y - r - 4.0f, 2.0f * r + 8.0f, 2.0f * r + 8.0f);
+                const auto rr = box.expanded (4.0f);
                 hots.push_back ({ rr, [this, f, k] { game.run.go (f, k, game.meta); game.changed(); }, {} });
-                if (rr.contains (mouse))
-                {
-                    g.setColour (skc::text); g.setFont (skc::sans (11.0f, true));
-                    g.drawText (juce::String (kRoomNames[n.type]).toUpperCase(), juce::Rectangle<float> (c.x + r + 6.0f, c.y - 8.0f, 120.0f, 16.0f), juce::Justification::centredLeft, false);
-                }
+                if (rr.contains (mouse)) { hoverName = juce::String (kRoomNames[n.type]).toUpperCase(); hoverAt = c + juce::Point<float> (r + 6.0f, -10.0f); }
             }
         }
-    g.setColour (skc::dim);
+    if (hoverName.isNotEmpty())
+    {
+        g.setFont (skc::sans (11.0f, true));
+        const float tw = (float) juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), hoverName) + 18.0f;
+        auto r = juce::Rectangle<float> (hoverAt.x, hoverAt.y, tw, 20.0f);
+        if (r.getRight() > (float) getWidth() - 4.0f) r.setX (hoverAt.x - tw - 2.0f * 20.0f);
+        window (g, r, 0.95f, false, kGilt, false);
+        say (g, hoverName, r, juce::Justification::centred, kInk);
+    }
     g.setFont (skc::sans (10.0f));
-    g.drawText ("you go down: pick a lit room", juce::Rectangle<float> ((float) getWidth() - 180.0f, 36.0f, 170.0f, 14.0f), juce::Justification::centredRight, false);
+    say (g, "you go down: pick a lit room", { (float) getWidth() - 180.0f, 34.0f, 170.0f, 14.0f }, juce::Justification::centredRight, kInkDim);
     message (g, { 12.0f, (float) getHeight() - 22.0f, (float) getWidth() - 24.0f, 18.0f });
 }
 
@@ -642,91 +606,79 @@ void DescentPit::drawFight (juce::Graphics& g)
     auto& run = game.run;
     if (run.enemy < 0) return;
     const auto& e = kEnemies[run.enemy];
-    const float t = (float) time;
-    // the floor of the room
-    g.setColour (skc::tree.withAlpha (0.6f));
-    g.fillRect (0.0f, 250.0f, (float) getWidth(), 40.0f);
-    g.setColour (skc::line);
-    g.fillRect (0.0f, 250.0f, (float) getWidth(), 1.0f);
     if (blessFlash > 0.0f) { g.setColour (juce::Colour (0xfffff4c0).withAlpha (0.25f * blessFlash)); g.fillAll(); }
     if (sacrificeFlash > 0.0f) { g.setColour (juce::Colour (0xffb02020).withAlpha (0.25f * sacrificeFlash)); g.fillAll(); }
 
-    // the beat
-    const float pr = 10.0f + 18.0f * (1.0f - pulse);
-    g.setColour (skc::brass.withAlpha (0.10f + 0.25f * (1.0f - pulse)));
-    g.drawEllipse (270.0f - pr, 170.0f - pr, 2.0f * pr, 2.0f * pr, 1.5f);
-
-    drawCultist (g, { 120.0f, 220.0f }, 1.0f, t, (float) run.frenzy / 4.0f);
-    const float es = e.tier == 2 ? 1.35f : (e.tier == 1 ? 1.15f : 1.0f);
-    drawEnemy (g, run.enemy, { 400.0f, 218.0f }, es, t, hitFlash);
-    if (hurtFlash > 0.0f) { g.setColour (juce::Colour (0xffff2020).withAlpha (0.18f * hurtFlash)); g.fillRect (60.0f, 120.0f, 120.0f, 130.0f); }
-
     // the enemy: name, health, what it will do
-    const juce::Rectangle<float> eb (320.0f, 40.0f, 200.0f, 10.0f);
-    g.setColour (e.tier == 2 ? juce::Colour (0xffe0443a) : (e.tier == 1 ? skc::brass : skc::text));
+    const auto ew = juce::Rectangle<float> (312.0f, 36.0f, (float) getWidth() - 320.0f, 84.0f);
+    window (g, ew, 0.9f, false, e.tier == 2 ? juce::Colour (0xffe0604a) : kGilt);
+    auto in = ew.reduced (10.0f, 7.0f);
     g.setFont (skc::title (12.0f));
-    g.drawText (juce::String (e.name).toUpperCase(), eb.translated (0.0f, -15.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
-    g.setColour (skc::bg); g.fillRect (eb);
-    g.setColour (juce::Colour (0xffc04030));
-    g.fillRect (eb.withWidth (eb.getWidth() * juce::jlimit (0.0f, 1.0f, (float) run.enemyHp / (float) juce::jmax (1, run.enemyMaxHp))));
-    g.setColour (skc::line); g.drawRect (eb, 1.0f);
-    g.setColour (skc::text); g.setFont (skc::sans (10.0f, true));
-    g.drawText (juce::String (juce::jmax (0, run.enemyHp)) + " / " + juce::String (run.enemyMaxHp), eb.withY (eb.getY() - 1.0f), juce::Justification::centred, false);
+    say (g, juce::String (e.name).toUpperCase(), in.removeFromTop (15.0f), juce::Justification::centredLeft,
+         e.tier == 2 ? juce::Colour (0xffff8a6a) : (e.tier == 1 ? kGilt : kInk));
+    const auto hb = in.removeFromTop (11.0f).withTrimmedTop (1.0f);
+    gauge (g, hb, (float) run.enemyHp / (float) juce::jmax (1, run.enemyMaxHp), juce::Colour (0xffe8503c), juce::Colour (0xff8a1418));
+    g.setFont (skc::sans (9.5f, true));
+    say (g, juce::String (juce::jmax (0, run.enemyHp)) + " / " + juce::String (run.enemyMaxHp), hb.translated (0.0f, -0.5f), juce::Justification::centred, kInk);
     g.setFont (skc::sans (10.5f));
     const int wait = run.beatsToAttack();
     const bool surge = e.special == spSurge && run.attacks % 4 == 3;
-    g.setColour (surge ? juce::Colour (0xffff5a3a) : skc::dim);
-    g.drawText ((surge ? juce::String ("SURGE for ") : juce::String ("strikes for ")) + juce::String (run.enemyDamageNext())
-                + (wait == 0 ? juce::String (" this beat") : " in " + juce::String (wait + 1) + " beats"), eb.translated (0.0f, 13.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
-    g.setColour (skc::dim);
-    g.drawText (juce::String ("weak to ") + kFamilyNames[e.weak] + "  ·  resists " + kFamilyNames[e.resist], eb.translated (0.0f, 27.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
-    g.drawText (e.line, eb.translated (0.0f, 41.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
+    say (g, (surge ? juce::String ("SURGE for ") : juce::String ("strikes for ")) + juce::String (run.enemyDamageNext())
+            + (wait == 0 ? juce::String (" this beat") : " in " + juce::String (wait + 1) + " beats"),
+         in.removeFromTop (15.0f).withTrimmedTop (2.0f), juce::Justification::centredLeft, surge ? juce::Colour (0xffff6a4a) : kInk);
+    say (g, juce::String ("weak to ") + kFamilyNames[e.weak] + "  ·  resists " + kFamilyNames[e.resist], in.removeFromTop (13.0f), juce::Justification::centredLeft, kInkDim);
+    say (g, e.line, in.removeFromTop (13.0f), juce::Justification::centredLeft, kInkDim.withAlpha (0.8f));
 
     // you
     const auto st = run.statsFor (e.kind, e.weak, e.resist);
-    g.setColour (skc::text); g.setFont (skc::title (12.0f));
-    g.drawText ("THE CULTIST", 20, 24, 200, 14, juce::Justification::centredLeft, false);
+    const auto yw = juce::Rectangle<float> (8.0f, 36.0f, 150.0f, 40.0f);
+    window (g, yw, 0.9f);
+    g.setFont (skc::title (12.0f));
+    say (g, "THE CULTIST", { 18.0f, 41.0f, 140.0f, 15.0f }, juce::Justification::centredLeft, kInk);
     g.setFont (skc::sans (10.5f, true));
-    g.setColour (juce::Colour (0xff7ab0ff));
-    g.drawText ("WARD " + juce::String (run.ward), 20, 40, 120, 14, juce::Justification::centredLeft, false);
+    say (g, "WARD " + juce::String (run.ward), { 18.0f, 56.0f, 140.0f, 14.0f }, juce::Justification::centredLeft, juce::Colour (0xff8fc0ff));
     if (! game.view.playing)
     {
-        g.setColour (skc::dim); g.setFont (skc::sans (10.0f));
-        g.drawText ("the song is stopped: keeping time at " + juce::String (juce::roundToInt (game.view.bpm)) + " BPM", 20, 56, 260, 14, juce::Justification::centredLeft, false);
+        g.setFont (skc::sans (10.0f));
+        say (g, "the song is stopped: keeping time at " + juce::String (juce::roundToInt (game.view.bpm)) + " BPM", { 12.0f, 80.0f, 280.0f, 14.0f },
+             juce::Justification::centredLeft, kInkDim);
     }
 
     // floating numbers
     for (const auto& f : floaters)
     {
-        g.setColour (f.c.withAlpha (juce::jlimit (0.0f, 1.0f, 1.4f - f.age)));
-        g.setFont (skc::sans (f.text.length() > 4 ? 13.0f : 18.0f, true));
-        g.drawText (f.text, juce::Rectangle<float> (f.x - 80.0f, f.y - 10.0f, 160.0f, 22.0f), juce::Justification::centred, false);
+        g.setFont (skc::sans (f.text.length() > 4 ? 13.0f : 19.0f, true));
+        const float a = juce::jlimit (0.0f, 1.0f, 1.4f - f.age);
+        const float pop = 1.0f + 0.25f * juce::jmax (0.0f, 1.0f - f.age * 6.0f);
+        outlined (g, f.text, juce::Rectangle<float> (f.x - 80.0f * pop, f.y - 11.0f, 160.0f * pop, 24.0f), f.c.withAlpha (a));
     }
 
     // the bar: your strength and SACRIFICE
-    g.setColour (skc::bg.withAlpha (0.8f));
-    g.fillRect (0.0f, 292.0f, (float) getWidth(), (float) getHeight() - 292.0f);
-    g.setColour (skc::text); g.setFont (skc::sans (11.0f, true));
-    g.drawText ("POWER " + juce::String (juce::roundToInt (st.power)) + "   WARD +" + juce::String (juce::roundToInt (st.guard * 0.5)) + "/beat   TEMPO "
-                + juce::String (juce::roundToInt (st.tempo)) + "   CLARITY " + juce::String (juce::roundToInt (st.clarity)), 12, 298, 340, 16, juce::Justification::centredLeft, false);
-    g.setColour (skc::dim); g.setFont (skc::sans (10.0f));
-    g.drawText ("your chain fights on the beat of your song", 12, 316, 340, 14, juce::Justification::centredLeft, false);
+    const auto bw = juce::Rectangle<float> (6.0f, 288.0f, (float) getWidth() - 12.0f, 60.0f);
+    window (g, bw, 0.92f);
+    g.setFont (skc::sans (11.0f, true));
+    say (g, "POWER " + juce::String (juce::roundToInt (st.power)) + "   WARD +" + juce::String (juce::roundToInt (st.guard * 0.5)) + "/beat   TEMPO "
+            + juce::String (juce::roundToInt (st.tempo)) + "   CLARITY " + juce::String (juce::roundToInt (st.clarity)),
+         { 16.0f, 296.0f, 340.0f, 16.0f }, juce::Justification::centredLeft, kInk);
+    g.setFont (skc::sans (10.0f));
+    say (g, "your chain fights on the beat of your song", { 16.0f, 314.0f, 340.0f, 14.0f }, juce::Justification::centredLeft, kInkDim);
     for (int k = 0; k < 8; ++k)
     {
-        g.setColour (k < run.charge ? juce::Colour (0xffc02a2a) : skc::line);
-        g.fillEllipse (370.0f + (float) k * 10.0f, 300.0f, 7.0f, 7.0f);
+        const auto pr = juce::Rectangle<float> (370.0f + (float) k * 10.0f, 296.0f, 7.0f, 7.0f);
+        juce::Path d; d.addQuadrilateral (pr.getCentreX(), pr.getY(), pr.getRight(), pr.getCentreY(), pr.getCentreX(), pr.getBottom(), pr.getX(), pr.getCentreY());
+        g.setColour (k < run.charge ? juce::Colour (0xffe8403a) : juce::Colour (0xff2a2f48));
+        g.fillPath (d);
+        g.setColour (kGilt.withAlpha (k < run.charge ? 0.9f : 0.4f)); g.strokePath (d, juce::PathStrokeType (0.8f));
     }
-    button (g, { 362.0f, 312.0f, 166.0f, 30.0f }, run.frenzy > 0 ? "FRENZY (" + juce::String (run.frenzy) + ")" : "SACRIFICE (" + juce::String (juce::jmax (4, run.maxHp / 10)) + " BLOOD)",
+    button (g, { 362.0f, 310.0f, 162.0f, 30.0f }, run.frenzy > 0 ? "FRENZY (" + juce::String (run.frenzy) + ")" : "SACRIFICE (" + juce::String (juce::jmax (4, run.maxHp / 10)) + " BLOOD)",
             [this] { game.run.sacrifice(); game.changed(); }, run.sacrificeReady() && run.hp > juce::jmax (4, run.maxHp / 10), true);
 }
 
 void DescentPit::drawReward (juce::Graphics& g)
 {
     auto& run = game.run;
-    g.setColour (skc::brass); g.setFont (skc::title (13.0f));
-    g.drawText ("THE FALLEN LEAVE RITES BEHIND", 0, 40, getWidth(), 18, juce::Justification::centred, false);
-    g.setColour (skc::dim); g.setFont (skc::sans (11.0f));
-    g.drawText ("hover a rite to hear it on your track, click to take it", 0, 58, getWidth(), 16, juce::Justification::centred, false);
+    title (g, "THE FALLEN LEAVE RITES BEHIND", 38.0f, 13.0f, kGilt);
+    subtitle (g, "hover a rite to hear it on your track, click to take it", 58.0f);
     const int n = (int) run.offers.size();
     const float gap = 10.0f, w = ((float) getWidth() - 40.0f - gap * (float) (n - 1)) / (float) juce::jmax (1, n);
     for (int i = 0; i < n; ++i)
@@ -744,11 +696,8 @@ void DescentPit::drawReward (juce::Graphics& g)
 void DescentPit::drawReplace (juce::Graphics& g, bool pick)
 {
     auto& run = game.run;
-    g.setColour (skc::brass); g.setFont (skc::title (13.0f));
-    g.drawText (pick ? "EMPOWER WHICH RITE?" : "YOUR CHAIN IS FULL", 0, 40, getWidth(), 18, juce::Justification::centred, false);
-    g.setColour (skc::dim); g.setFont (skc::sans (11.0f));
-    g.drawText (pick ? "it grows one level (III at most)" : juce::String ("give one up for ") + kModuleNames[run.pending.module] + " (blessings can only be purged)",
-                0, 58, getWidth(), 16, juce::Justification::centred, false);
+    title (g, pick ? "EMPOWER WHICH RITE?" : "YOUR CHAIN IS FULL", 38.0f, 13.0f, kGilt);
+    subtitle (g, pick ? juce::String ("it grows one level (III at most)") : juce::String ("give one up for ") + kModuleNames[run.pending.module] + " (blessings can only be purged)", 58.0f);
     const float w = ((float) getWidth() - 40.0f - 5.0f * 6.0f) / 6.0f;
     for (int i = 0; i < (int) run.chain.size(); ++i)
     {
@@ -771,17 +720,19 @@ void DescentPit::drawReplace (juce::Graphics& g, bool pick)
 void DescentPit::drawMarket (juce::Graphics& g)
 {
     auto& run = game.run;
-    g.setColour (skc::brass); g.setFont (skc::title (13.0f));
-    g.drawText ("THE BLACK MARKET", 0, 38, getWidth(), 18, juce::Justification::centred, false);
-    g.setColour (skc::dim); g.setFont (skc::sans (11.0f));
-    g.drawText ("a demon spreads its wares on a slab: hover a rite to hear it", 0, 56, getWidth(), 16, juce::Justification::centred, false);
+    title (g, "THE BLACK MARKET", 36.0f, 13.0f, kGilt);
+    subtitle (g, "a demon spreads its wares on a slab: hover a rite to hear it", 56.0f);
     const float w = 118.0f;
     for (int i = 0; i < (int) run.offers.size(); ++i)
     {
         const auto& o = run.offers[(size_t) i];
-        const bool sold = o.module == mEmpty;
         const juce::Rectangle<float> r (20.0f + (float) i * (w + 8.0f), 80.0f, w, 170.0f);
-        if (sold) { g.setColour (skc::line); g.drawRoundedRectangle (r, 4.0f, 1.0f); g.setColour (skc::dim); g.drawText ("sold", r, juce::Justification::centred, false); continue; }
+        if (o.module == mEmpty)
+        {
+            window (g, r, 0.45f, false, kGilt.withAlpha (0.5f));
+            g.setFont (skc::sans (11.0f)); say (g, "sold", r, juce::Justification::centred, kInkDim);
+            continue;
+        }
         riteCard (g, r, o, juce::String (run.prices[(size_t) i]) + " souls", [this, i] { game.run.buyRite (i); game.changed(); }, run.souls >= run.prices[(size_t) i]);
     }
     relicCard (g, { 398.0f, 80.0f, 122.0f, 124.0f }, run.marketRelic, juce::String (run.relicPrice()) + " souls", [this] { game.run.buyRelic(); game.changed(); },
@@ -791,18 +742,19 @@ void DescentPit::drawMarket (juce::Graphics& g)
     button (g, { 398.0f, 240.0f, 122.0f, 26.0f }, "EMPOWER A RITE (" + juce::String (run.empowerPrice()) + ")", [this] { game.run.buyEmpower(); game.changed(); },
             ! run.marketEmpowerUsed && run.souls >= run.empowerPrice());
     button (g, { (float) getWidth() / 2.0f - 70.0f, 272.0f, 140.0f, 28.0f }, "LEAVE", [this] { game.run.leaveMarket(); game.changed(); });
-    message (g, { 12.0f, (float) getHeight() - 22.0f, (float) getWidth() - 24.0f, 18.0f });
+    message (g, { 110.0f, (float) getHeight() - 22.0f, (float) getWidth() - 122.0f, 18.0f });
 }
 
 void DescentPit::drawEvent (juce::Graphics& g)
 {
     auto& run = game.run;
     const auto& ev = Run::eventText (run.eventId);
-    g.setColour (skc::brass); g.setFont (skc::title (15.0f));
-    g.drawText (juce::String (ev.title).toUpperCase(), 0, 54, getWidth(), 22, juce::Justification::centred, false);
-    g.setColour (skc::text); g.setFont (skc::sans (13.0f));
-    g.drawFittedText (ev.text, juce::Rectangle<int> (60, 86, getWidth() - 120, 44), juce::Justification::centred, 3);
-    float y = 146.0f;
+    const auto box = juce::Rectangle<float> (40.0f, 44.0f, (float) getWidth() - 80.0f, 92.0f);
+    window (g, box, 0.92f);
+    title (g, juce::String (ev.title).toUpperCase(), 52.0f, 15.0f, kGilt);
+    g.setFont (skc::sans (13.0f));
+    say (g, ev.text, { 60.0f, 80.0f, (float) getWidth() - 120.0f, 50.0f }, juce::Justification::centred, kInk, 3);
+    float y = 150.0f;
     for (int c = 0; c < 3; ++c)
     {
         if (ev.choice[c][0] == 0) continue;
@@ -814,28 +766,16 @@ void DescentPit::drawEvent (juce::Graphics& g)
 void DescentPit::drawAltar (juce::Graphics& g)
 {
     auto& run = game.run;
-    g.setColour (skc::brass); g.setFont (skc::title (15.0f));
-    g.drawText ("A BLACK ALTAR", 0, 54, getWidth(), 22, juce::Justification::centred, false);
-    g.setColour (skc::dim); g.setFont (skc::sans (12.0f));
-    g.drawText ("candles that never go out. Choose one gift.", 0, 80, getWidth(), 18, juce::Justification::centred, false);
-    // the altar
-    g.setColour (skc::tree); g.fillRect (230.0f, 120.0f, 80.0f, 30.0f);
-    g.setColour (skc::line); g.drawRect (230.0f, 120.0f, 80.0f, 30.0f, 1.0f);
-    for (int k = 0; k < 3; ++k)
-    {
-        const float x = 242.0f + (float) k * 24.0f;
-        g.setColour (juce::Colour (0xffe8dcc0)); g.fillRect (x, 104.0f, 5.0f, 16.0f);
-        g.setColour (juce::Colour (0xffffb040).withAlpha (0.9f)); g.fillEllipse (x - 0.5f, 96.0f + std::sin ((float) time * 8.0f + (float) k) * 0.8f, 6.0f, 8.0f);
-    }
-    button (g, { 120.0f, 176.0f, 145.0f, 44.0f }, "BLOOD OFFERING\n+" + juce::String (juce::jmax (1, run.maxHp * 3 / 10)) + " blood", [this] { game.run.altarHeal(); game.changed(); }, true, true);
-    button (g, { 275.0f, 176.0f, 145.0f, 44.0f }, "EMPOWER A RITE\none level stronger", [this] { game.run.altarEmpower(); game.changed(); }, true, true);
+    title (g, "A BLACK ALTAR", 50.0f, 15.0f, kGilt);
+    subtitle (g, "candles that never go out. Choose one gift.", 76.0f);
+    button (g, { 120.0f, 186.0f, 145.0f, 44.0f }, "BLOOD OFFERING\n+" + juce::String (juce::jmax (1, run.maxHp * 3 / 10)) + " blood", [this] { game.run.altarHeal(); game.changed(); }, true, true);
+    button (g, { 275.0f, 186.0f, 145.0f, 44.0f }, "EMPOWER A RITE\none level stronger", [this] { game.run.altarEmpower(); game.changed(); }, true, true);
 }
 
 void DescentPit::drawRelicChoice (juce::Graphics& g)
 {
     auto& run = game.run;
-    g.setColour (skc::brass); g.setFont (skc::title (14.0f));
-    g.drawText ("THE BOSS FALLS. CLAIM A RELIC", 0, 46, getWidth(), 20, juce::Justification::centred, false);
+    title (g, "THE BOSS FALLS. CLAIM A RELIC", 44.0f, 14.0f, kGilt);
     const int n = (int) run.relicOffers.size();
     const float w = 150.0f, gap = 12.0f, x0 = ((float) getWidth() - (float) n * w - (float) (n - 1) * gap) / 2.0f;
     for (int i = 0; i < n; ++i)
@@ -847,43 +787,42 @@ void DescentPit::drawRelicChoice (juce::Graphics& g)
 void DescentPit::drawEnd (juce::Graphics& g, bool won)
 {
     auto& run = game.run;
-    g.setColour (won ? skc::brass : juce::Colour (0xffe0443a));
-    g.setFont (skc::title (22.0f));
-    g.drawText (won ? "THE SURFACE IS YOURS" : "YOUR BLOOD RUNS OUT", 0, 60, getWidth(), 30, juce::Justification::centred, false);
-    g.setColour (skc::text); g.setFont (skc::sans (12.5f));
-    g.drawText (juce::String (run.message), 0, 98, getWidth(), 18, juce::Justification::centred, false);
-    g.drawText ("floors cleared " + juce::String (run.floorsCleared) + "  ·  elites " + juce::String (run.elitesKilled) + "  ·  bosses " + juce::String (run.bossesKilled),
-                0, 124, getWidth(), 18, juce::Justification::centred, false);
-    g.setColour (skc::spark);
-    g.drawText ("+" + juce::String (run.insightGained) + " insight  (" + juce::String (game.meta.insight) + " in all)", 0, 146, getWidth(), 18, juce::Justification::centred, false);
-    g.setColour (skc::dim); g.setFont (skc::sans (11.0f));
-    g.drawText ("the chain stays on your track: BIND THE BUILD (Run page) keeps it as a preset", 0, 168, getWidth(), 16, juce::Justification::centred, false);
-    button (g, { 150.0f, 200.0f, 115.0f, 30.0f }, "NEW RUN", [this] { game.newRun (false); }, true, true);
-    button (g, { 275.0f, 200.0f, 115.0f, 30.0f }, "DAILY DESCENT", [this] { game.newRun (true); });
+    title (g, won ? "THE SURFACE IS YOURS" : "YOUR BLOOD RUNS OUT", 54.0f, 22.0f, won ? kGilt.brighter (0.2f) : juce::Colour (0xffff6a5a));
+    const auto box = juce::Rectangle<float> (70.0f, 94.0f, (float) getWidth() - 140.0f, 94.0f);
+    window (g, box, 0.92f);
+    g.setFont (skc::sans (12.5f));
+    say (g, juce::String (run.message), { 0.0f, 102.0f, (float) getWidth(), 18.0f }, juce::Justification::centred, kInk);
+    say (g, "floors cleared " + juce::String (run.floorsCleared) + "  ·  elites " + juce::String (run.elitesKilled) + "  ·  bosses " + juce::String (run.bossesKilled),
+         { 0.0f, 124.0f, (float) getWidth(), 18.0f }, juce::Justification::centred, kInk);
+    say (g, "+" + juce::String (run.insightGained) + " insight  (" + juce::String (game.meta.insight) + " in all)", { 0.0f, 146.0f, (float) getWidth(), 18.0f },
+         juce::Justification::centred, juce::Colour (0xff9fe0ff));
+    g.setFont (skc::sans (10.5f));
+    say (g, "the chain stays on your track: BIND THE BUILD (Run page) keeps it as a preset", { 0.0f, 166.0f, (float) getWidth(), 16.0f }, juce::Justification::centred, kInkDim);
+    button (g, { 150.0f, 202.0f, 115.0f, 30.0f }, "NEW RUN", [this] { game.newRun (false); }, true, true);
+    button (g, { 275.0f, 202.0f, 115.0f, 30.0f }, "DAILY DESCENT", [this] { game.newRun (true); });
 }
 
 void DescentPit::drawStart (juce::Graphics& g)
 {
-    g.setColour (skc::brass); g.setFont (skc::title (28.0f));
-    g.drawText ("DESCENT", 0, 64, getWidth(), 36, juce::Justification::centred, false);
-    g.setColour (skc::text); g.setFont (skc::sans (13.0f));
-    g.drawFittedText ("You are a cultist going down. Every rite you take is an effect on your track, and the way you fight. "
-                      "Goblins and skeletons first; then the heroes come for you.", juce::Rectangle<int> (60, 108, getWidth() - 120, 48), juce::Justification::centred, 3);
-    drawCultist (g, { 270.0f, 250.0f }, 0.8f, (float) time, 0.0f);
-    button (g, { 140.0f, 280.0f, 125.0f, 30.0f }, "BEGIN THE DESCENT", [this] { game.newRun (false); }, true, true);
-    button (g, { 275.0f, 280.0f, 125.0f, 30.0f }, "DAILY DESCENT", [this] { game.newRun (true); });
-    g.setColour (skc::dim); g.setFont (skc::sans (10.5f));
-    g.drawText (juce::String ("difficulty: ") + kDifficulties[game.difficulty] + "  ·  or build freely in Sandbox (Run page)", 0, 318, getWidth(), 16, juce::Justification::centred, false);
+    title (g, "DESCENT", 50.0f, 34.0f, kGilt.brighter (0.15f));
+    g.setFont (skc::sans (13.0f));
+    say (g, "You are a cultist going down. Every rite you take is an effect on your track, and the way you fight. "
+            "Goblins and skeletons first; then the heroes come for you.", { 60.0f, 104.0f, (float) getWidth() - 120.0f, 52.0f }, juce::Justification::centred, kInk, 3);
+    button (g, { 140.0f, 282.0f, 125.0f, 30.0f }, "BEGIN THE DESCENT", [this] { game.newRun (false); }, true, true);
+    button (g, { 275.0f, 282.0f, 125.0f, 30.0f }, "DAILY DESCENT", [this] { game.newRun (true); });
+    g.setFont (skc::sans (10.5f));
+    say (g, juce::String ("difficulty: ") + kDifficulties[game.difficulty] + "  ·  or build freely in Sandbox (Run page)", { 0.0f, 320.0f, (float) getWidth(), 16.0f },
+         juce::Justification::centred, kInkDim);
 }
 
 void DescentPit::drawSandbox (juce::Graphics& g)
 {
-    g.setColour (skc::brass); g.setFont (skc::title (16.0f));
-    g.drawText ("SANDBOX", 0, 70, getWidth(), 24, juce::Justification::centred, false);
-    g.setColour (skc::text); g.setFont (skc::sans (12.5f));
+    title (g, "SANDBOX", 66.0f, 16.0f, kGilt);
     const auto note = game.outsideNote.isNotEmpty() ? game.outsideNote
                     : juce::String ("Build freely on the CHAIN page: click a slot to choose a rite, drag its bar for the amount. Your run waits.");
-    g.drawFittedText (note, juce::Rectangle<int> (60, 104, getWidth() - 120, 60), juce::Justification::centred, 4);
+    window (g, { 50.0f, 96.0f, (float) getWidth() - 100.0f, 76.0f }, 0.92f);
+    g.setFont (skc::sans (12.5f));
+    say (g, note, { 66.0f, 104.0f, (float) getWidth() - 132.0f, 60.0f }, juce::Justification::centred, kInk, 4);
     if (game.run.started && game.run.screen != scDead && game.run.screen != scVictory)
         button (g, { (float) getWidth() / 2.0f - 70.0f, 190.0f, 140.0f, 30.0f }, "RESUME RUN", [this] { game.setSandbox (false); }, true, true);
     else
@@ -895,6 +834,7 @@ void DescentPit::paint (juce::Graphics& g)
 {
     hots.clear();
     beginClip (g);
+    drawStage (g);
     auto& run = game.run;
     if (run.sandbox) drawSandbox (g);
     else if (! run.started) drawStart (g);

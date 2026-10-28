@@ -2,6 +2,7 @@
 
 #include "DescentProcessor.h"
 #include "DescentGame.h"
+#include "DescentPixels.h"
 #include "SkUI.h"
 #include <functional>
 
@@ -43,7 +44,9 @@ private:
 
 //==============================================================================
 // The Pit: the map going down, the fights, the rewards, the market, altars,
-// events, and the end of a run. Drawn here; buttons are hit-tested.
+// events, and the end of a run. The room and its figures are pixel art lit like
+// a diorama (DescentPixels.h); the windows and text are drawn on top of it.
+// Buttons are hit-tested.
 class DescentPit : public sk::ui::MapBase
 {
 public:
@@ -64,6 +67,9 @@ private:
     void riteCard (juce::Graphics& g, juce::Rectangle<float> r, const dsc::game::Rite& rite, const juce::String& footer, std::function<void()> act, bool enabled = true);
     void relicCard (juce::Graphics& g, juce::Rectangle<float> r, int relic, const juce::String& footer, std::function<void()> act, bool enabled = true);
 
+    void drawStage (juce::Graphics& g);   // the room and its figures, in pixels
+    void title (juce::Graphics& g, const juce::String& text, float y, float size, juce::Colour c);
+    void subtitle (juce::Graphics& g, const juce::String& text, float y);
     void drawHeader (juce::Graphics& g);
     void drawMap (juce::Graphics& g);
     void drawFight (juce::Graphics& g);
@@ -86,6 +92,8 @@ private:
     int hoverCard = -1, lastScreen = -1;
     float hurtFlash = 0.0f, hitFlash = 0.0f, pulse = 0.0f, sacrificeFlash = 0.0f, blessFlash = 0.0f;
     juce::Random rnd;
+    dsc::px::Stage stage;
+    juce::Image stageImg;
 };
 
 //==============================================================================

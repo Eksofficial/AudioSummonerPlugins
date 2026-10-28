@@ -23,6 +23,16 @@ a boss on the last floor.
 - Act III, **The Hall of Heroes**: Knight, Ranger, Cleric, Bard, Barbarian;
   elites Champion and Archmage; boss **The Chosen One**.
 
+**The look** (1.1). The Pit is drawn like a pixel diorama: hand-made pixel
+sprites for the cultist, every enemy (each of the 24 has its own), the
+merchant and the altar, standing in pixel rooms (one for each act) lit like a
+3D scene: the far wall and far floor out of focus, torches and braziers that
+glow and flicker, light pools on the floor, soft shadows, embers, dust and
+light shafts, a vignette and a colour grade. Windows, cards and buttons are
+deep blue glass in a thin gilt frame. The room is plain C++
+(`DescentPixels.h`, sprites in `DescentSprites.h`) and can be rendered
+offline; a frame costs about 2 ms.
+
 **Fights** play on the beat of your song (and keep time on their own at the
 last tempo when the song is stopped). Every beat you strike; every family of
 rites gives you something:
