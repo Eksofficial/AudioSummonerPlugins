@@ -645,8 +645,8 @@ namespace wb
             // ===== Mix and limit =====
             double wet[2] = { busL + revL + echoOutL, busR + revR + echoOutR };
             postChain (wet, 2, -1);
-            const double outL = softClip (inL * dryAmt + wet[0]);
-            const double outR = softClip (inR * dryAmt + wet[1]);
+            const double outL = inL * dryAmt + wet[0];
+            const double outR = inR * dryAmt + wet[1];
 
             outLevel = std::max (outLevel, std::max (std::abs (outL), std::abs (outR)));
             limit (outL, outR, ioL, ioR);
@@ -904,7 +904,7 @@ namespace wb
             postChain (out, no, no >= 6 ? 3 : -1);
             out[0] += inL * dryAmt;
             out[1] += inR * dryAmt;
-            for (int c = 0; c < no; ++c) { out[c] = softClip (out[c]); outLevel = std::max (outLevel, std::abs (out[c])); }
+            for (int c = 0; c < no; ++c) outLevel = std::max (outLevel, std::abs (out[c]));
             limiterN.setCeiling (ceilingLin);
             limiterN.process (out, spatial.outputs());
 
@@ -966,7 +966,7 @@ namespace wb
         }
 
         // The army after the voices: post EQ, then Tame (the lows and highs are
-        // held under the mids when they pile up), then headroom. skip: a channel
+        // held under the mids when they pile up). skip: a channel
         // left alone (the LFE).
         inline void postChain (double* ch, int n, int skip)
         {
@@ -997,24 +997,13 @@ namespace wb
             else { gLo = gHi = 1.0; }
             for (int c = 0; c < n; ++c)
             {
-                if (c == skip) { ch[c] *= kHeadroom; continue; }
+                if (c == skip) continue;
                 auto& pc = post8[(size_t) c];
                 const double lo = pc.bandLo.process (ch[c]), hi = pc.bandHi.process (ch[c]);
-                ch[c] = (ch[c] + (gLo - 1.0) * lo + (gHi - 1.0) * hi) * kHeadroom;
+                ch[c] += (gLo - 1.0) * lo + (gHi - 1.0) * hi;
             }
         }
 
-        // Peaks ease into the ceiling instead of hitting it (the limiter after
-        // it only catches what's left).
-        inline double softClip (double x) const
-        {
-            const double c = ceilingLin, k = 0.7 * c, a = std::abs (x);
-            if (a <= k) return x;
-            const double y = k + (c - k) * std::tanh ((a - k) / (c - k));
-            return x < 0.0 ? -y : y;
-        }
-
-        static constexpr double kHeadroom = 0.63;   // about -4 dB: the army had too little headroom
         static void copyCoeffs (Biquad& d, const Biquad& s) { d.b0 = s.b0; d.b1 = s.b1; d.b2 = s.b2; d.a1 = s.a1; d.a2 = s.a2; }
 
         // Pans for everything that isn't a voice, for the current output format.

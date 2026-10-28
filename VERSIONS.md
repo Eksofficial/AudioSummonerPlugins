@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.0.0 | Gauntlet | 1.1.0 |
 | Upmix71 | 1.1.0 | Castbound | 1.1.0 |
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
-| Warband | 1.2.0 | Loot | 1.0.0 |
+| Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.0 | Lich | 1.2.0 |
 | Siegecraft | 1.1.0 | Reliquary | 1.1.0 |
 | Haunt | 1.1.0 | Portal | 1.1.0 |
@@ -42,6 +42,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Warband 1.3.0 (2026-10-28, pushed; not built or auditioned yet)
+- Back to 1.1's loudness: the -4 dB headroom gain and the soft clipper
+  from 1.2.0 are gone (the look-ahead limiter still holds the Ceiling).
+  Tame, the Pre/Post EQ and Voice Scatter stay. Offline, with Tame off
+  every preset is within 1 dB of 1.1; with Tame at its default 60% the
+  bass-heavy presets (Thousand Strong, War Cry Charge, Giants, Ogre and
+  Orc Horde, Titans Awaken) sit 3-6 dB under 1.1, because Tame is
+  holding their lows back.
 
 ### Descent 1.0.1 (2026-10-28, pushed; not built or auditioned yet)
 - Fix: the Windows build failed in Bind the Build's name dialog (MSVC
