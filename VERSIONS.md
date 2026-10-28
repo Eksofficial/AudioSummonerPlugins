@@ -38,9 +38,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.0.1 |
 | | | Bramble | 1.0.0 |
+| Descent | 1.0.0 | | |
 
 ## Changelog
 Newest first.
+
+### Descent 1.0.0 (2026-10-27, pushed; not built or auditioned yet)
+- New: the big brother of Batch III. A roguelite where you are a cultist
+  going down through three acts (goblins and skeletons, then the heroes);
+  the rites you take are the effect chain on your track. 33 rites, 5
+  blessings (curses), 20 relics (7 change the sound), 24 enemies, the
+  Black Market, altars, events, SACRIFICE, insight and unlocks, a daily
+  descent, three difficulties, Sandbox, and Bind the Build. Balance tuned
+  by simulating thousands of runs; the engine tested offline.
+- Kit: the Codex ribbon can say "BOOK III" (`EditorSpec::book`), editors
+  can put their own panels on a page (`custom`), and there is a stairs
+  emblem. All opt-in: no other plugin changes.
 
 ### Cantrip fixes: Gnomicide 1.1.1, Mimic 1.1.1, Bonecrawl 1.1.1, It's Coming 1.1.1, Goblin Gate 1.0.1 (2026-10-27, pushed; not built or auditioned yet)
 Found by a sanitizer fuzz of every cantrip (engine, state and editor) and a read-through.

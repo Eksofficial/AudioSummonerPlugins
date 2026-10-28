@@ -123,7 +123,7 @@ namespace sk::ui
 {
     //==========================================================================
     // Each plugin's emblem, drawn beside its title (and usable as an icon).
-    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem, skull, bell, portal, hat, chest, sword, eye, gate, leaf };
+    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem, skull, bell, portal, hat, chest, sword, eye, gate, leaf, stairs };
 
     inline void drawEmblem (juce::Graphics& g, Emblem e, juce::Rectangle<float> r, juce::Colour c)
     {
@@ -371,6 +371,16 @@ namespace sk::ui
                     g.drawLine (juce::Line<float> (P (0.16f, v), P (0.84f, v)), w * 0.05f);
                 for (float u : { 0.3f, 0.5f, 0.7f })
                     g.fillRect (juce::Rectangle<float> (P (u - 0.03f, 0.78f), P (u + 0.03f, 0.86f)));
+                return;
+            }
+            case Emblem::stairs:    // steps going down into the dark
+            {
+                g.drawRect (juce::Rectangle<float> (P (0.08f, 0.08f), P (0.92f, 0.92f)), w * 0.06f);
+                for (int i = 0; i < 4; ++i)
+                {
+                    const float u = 0.14f + 0.18f * (float) i;
+                    g.fillRect (juce::Rectangle<float> (P (u, 0.22f + 0.17f * (float) i), P (0.86f, 0.30f + 0.17f * (float) i)));
+                }
                 return;
             }
             case Emblem::leaf:      // a leaf on its twig
@@ -1304,6 +1314,7 @@ namespace sk::ui
         juce::StringArray tabs;   // up to 5
         Emblem emblem = Emblem::none;
         int frame = 0;            // 0 = war table (the original plugins), 1 = Batch II codex
+        juce::String book = "BOOK II";   // the codex ribbon (Batch III: "BOOK III")
     };
 
     // The shared editor frame (Warband's layout, with a sigil-knob strip).
@@ -1452,6 +1463,10 @@ namespace sk::ui
             const int h = lines * 15 + 2;
             return place (page, std::move (r), h, h + 4);
         }
+
+        // any component of the plugin's own on a page (owned by the editor)
+        template <class C>
+        C* custom (int page, std::unique_ptr<C> c, int h) { return place (page, std::move (c), h, h + 4); }
 
         TextButton* button (int page, const juce::String& text, std::function<void()> onClick)
         {
@@ -1711,7 +1726,7 @@ namespace sk::ui
                 g.setFont (skc::sans (9.5f).withExtraKerningFactor (0.22f));
                 g.drawText (spec.classicTagline, 75, 36, 380, 16, juce::Justification::centredLeft, false);
             }
-            const juce::Rectangle<float> rib (74.0f + tw + 12.0f, 13.0f, 50.0f, 16.0f);
+            const juce::Rectangle<float> rib (74.0f + tw + 12.0f, 13.0f, 50.0f + 6.0f * (float) juce::jmax (0, spec.book.length() - 7), 16.0f);
             juce::Path rp;
             rp.startNewSubPath (rib.getX(), rib.getY());
             rp.lineTo (rib.getRight(), rib.getY());
@@ -1724,7 +1739,7 @@ namespace sk::ui
             g.setColour (skc::brass);
             g.strokePath (rp, juce::PathStrokeType (1.0f));
             g.setFont (skc::sans (8.5f, true).withExtraKerningFactor (0.15f));
-            g.drawText ("BOOK II", rib.withTrimmedRight (5.0f), juce::Justification::centred, false);
+            g.drawText (spec.book, rib.withTrimmedRight (5.0f), juce::Justification::centred, false);
 
             // the gem-knob altar under the map
             if (! knobs.empty())
