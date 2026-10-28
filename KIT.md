@@ -1,0 +1,61 @@
+# The Summoner Kit in one page
+
+`Common/Source/SummonerKit` (header-only). A plugin is a Traits struct, a
+plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
+
+## Files
+| File | What it is |
+|---|---|
+| `SkParams.h` | `ParamInfo` (`cont`, `toggle`, `choice`), `Preset` (only the values it changes). |
+| `SkProcessor.h` | `SkProcessor<T>`: parameters, presets and user presets, bypass, latency, Lock Randomness, undo, licensing nag, state saving, events and commands to the engine, the engine's View for the UI, memory slots. |
+| `SkDsp.h` | DSP blocks: `Rng`, `Biquad`, `Lp1`, `Env`, `Ring`, `Allpass`, `Shifter` (grain pitch), `Resonator`, `Pink`, `Brown`, `Drift`, `Fdn8` (reverb), `Occluder`, `Limiter`, `resampleSinc`. |
+| `SkSpatial.h` | Output: stereo, binaural, 5.1, 7.1. Engines mix into a `Bus` with `Pan`s from `Spatial::place / placePan / bed / reverb`, then `render` (L R C LFE Ls Rs Lsr Rsr). `BinObj` for near-field sources. |
+| `SkUI.h` | Big-plugin editor: `skc` colours and fonts, Classic / Grimoire styles, `Editor` (frame 0 = war table, 1 = Codex with `book` ribbon), `MapBase`, `Row`, `ToggleRow`, `ChoiceGrid`, `Knob`, `TextButton`, `custom()` panels, `Emblem`s, `makeEditor`. |
+| `SkCantrip.h` | Cantrip editor (480 x 420, half-step scaling): `Scene` (224 x 126 pixel scene), `Pix`, `makeSprite`, 5 x 7 pixel font, `Bar`, `BigButton`, drawer (`setting`, `settingButton`, opt-in `settingPage`/`settingRow`), `makeEditor`. |
+| `SkRender.h` | One-shot renders and drag-out: `loadPacked`, `renderOneShot`, `Renderer` (background thread), `DragChip`, `OneShot`, `setMemorySlot`, `loadFileToSlot`, render folder cleanup. |
+| `SkCapture.h` | ARM INPUT: record the next sound into memory slot 0. |
+| `SkAffix.h` / `SkAffixItems.h` | Loot effects chain (Mimic, Bonecrawl) and item rolling/naming. |
+| `SkExtras.h`, `SkHelp.h` | Shared extras; the `?` help overlay. |
+| `SkLicense.h` / `SkLicenseUI.h` | Offline Ed25519 keys (public key only), products, the key dialog. |
+| `../Grimoire.h` | The Grimoire style (fonts, colours). |
+
+## Traits (in `<Plugin>Processor.h`)
+`Dsp`, `View`, `kNumParams`, `hasMemory`, `kCeilingParam` (presets leave it
+alone, -1 none), `params()`, `presets()`, `name()`, `tailSeconds()`,
+`createEditor()`, optional `help(i)`, optional `product` (licensed; omit = free).
+
+## Dsp contract (plain C++, no JUCE)
+`prepare(sr)`, `reset()`, `regenerate(seed)`, `setParams(const float*)`
+(called every block: cache and skip if unchanged), `setOutput(OutMode, lfe)`,
+`process(inL, inR, double* out8)`, `getLatencySamples()`, `fillView(View&)`,
+`command(int)`. Optional: `event(type,a,b,c)` (UI events), `setTransport
+(bpm, ppq, playing)`, `maxLatencySamples()`, `finished()` (one-shot renders).
+With `hasMemory`: `memSlots()`, `memSlotCap()`, `memAudio()`, `memMeta()` (3
+floats per slot: length, peak, flag), `memorySwapped()`, `setCaptureAllowed()`.
+
+The processor also adds `bypass`, `headphones`, `lfe`, `lock` after the
+plugin's own parameters (`headphonesParam()`, `lfeParam()`, `lockParam()`).
+Engines must not allocate in `process` (a Lock Randomness restart copies the
+engine).
+
+## UI conventions
+- Big plugins: map left (or right in Codex), tabbed pages, gem/sigil knobs;
+  `outputSection(page)` for listening settings; `footer()` for the status line.
+- Cantrips: three main rows, one big button, everything else in the drawer;
+  `?` text in the `Spec`.
+- Everything that shapes the sound is a saved, automatable parameter, so
+  renders match what you heard. Game state (runs, stashes) is saved in the
+  state tree (`proc.state->state.setProperty`).
+- Palettes are set in `createEditor` (`skc::classic()`, `grimoireAccent()`,
+  or `sk::cantrip::pal()`).
+
+## Plugins by type
+- Kit, war-table frame: Beastiary, Siegecraft, Haunt, Incant, Hearth,
+  Weathercaller (Batch I; licensed).
+- Kit, Codex frame: Gauntlet, Castbound, Leviathan, Loot, Lich, Reliquary,
+  Portal (Batch II, "BOOK II"); Descent (Batch III, "BOOK III").
+- Kit, cantrips: Gnomicide, Mimic, Bonecrawl, It's Coming, Goblin Gate,
+  Bramble.
+- Memory (captured/loaded audio): Bramble, Castbound, Goblin Gate, Hearth,
+  Loot, Reliquary, Siegecraft.
+- Own code (pre-kit): Warband, Upmix71, Matterize, QuickSolo71.

@@ -1,0 +1,50 @@
+# Audio Summoner plugins
+
+JUCE 8.0.6 VST3 effects (C++17), most built on the Summoner Kit in
+`Common/Source/SummonerKit`. Read `KIT.md` for how the kit fits together
+before opening its headers; open only the parts a task needs.
+
+## Rules (always)
+- Push to `main`. Never trigger GitHub builds: every workflow is
+  `workflow_dispatch` only, and new ones must stay that way.
+- When I ask for ideas, give them before writing any code, and wait.
+- Commit messages end with the Claude co-author lines.
+- Never commit license keys or signing secrets (`tools/keygen.py` makes them;
+  `.gitignore` covers `*PRIVATE*` and `keys_*.txt`). The public key in
+  `SkLicense.h` is fine.
+- Any change to a plugin bumps its `<Plugin>/VERSION` and adds a line to
+  `VERSIONS.md` in the same commit (rules at the top of that file). A kit
+  change bumps every plugin whose sound or behaviour it changes.
+- Kit changes are opt-in: existing plugins must look and sound the same.
+
+## How we work (to save usage)
+- No local JUCE/VST3 builds, screenshots or headless UI runs unless I ask.
+- Test engines offline: each `*Dsp.h` is plain C++ (no JUCE), so compile a
+  small test with `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I <Plugin>/Source`
+  and render every mode and preset: check for NaN, levels, CPU, and that
+  seeds repeat. A quick `-fsyntax-only` check of UI code is fine if JUCE is
+  already present.
+- Read only the files and line ranges a task needs; don't re-read files
+  already seen in the conversation.
+- Nothing has been auditioned in a DAW yet: I tune from listening notes.
+- Keep answers short; list only what I need to act on.
+
+## Open items
+- Bonecrawl and It's Coming may become paid (they'd need license products;
+  never commit keys).
+- Nothing has been auditioned in a DAW yet.
+- Warband polish pass offered (parameter smoothing, click-free bypass and
+  preset switches first); not started. Keep Warband's current art.
+
+## Where things are
+- `NEW_PLUGINS.md` (Batch I: Beastiary, Siegecraft, Haunt, Incant, Hearth,
+  Weathercaller), `BATCH2_PLUGINS.md`, `BATCH3_PLUGINS.md` (Descent),
+  `CANTRIPS.md` (the small ones), `VERSIONS.md` (versions and changelog).
+- Each plugin: `<Plugin>/plugin.cmake`, `VERSION`, `Source/` with
+  `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`
+  (traits), `*Editor.h/.cpp` (UI). Add a plugin: its folder, a line in
+  `CMakeLists.txt`, a manual workflow (`build-<name>.yml` or an input in
+  `build-cantrips.yml`), a `VERSIONS.md` row, its doc section.
+- Warband, Upmix71, Matterize and QuickSolo71 predate the kit and have their
+  own code (Warband's `WarbandUI.h`, `WarbandDsp.h`).
+- `tools/keygen.py`: license key generator (never run it with real secrets here).
