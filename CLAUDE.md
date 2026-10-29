@@ -32,7 +32,6 @@ before opening its headers; open only the parts a task needs.
 ## Open items
 - Bonecrawl and It's Coming may become paid (they'd need license products;
   never commit keys).
-- Nothing has been auditioned in a DAW yet.
 - Warband polish pass offered (parameter smoothing, click-free bypass and
   preset switches first); not started. Keep Warband's current art.
 
