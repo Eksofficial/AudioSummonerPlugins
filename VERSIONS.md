@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.0 | Lich | 1.3.0 |
-| Siegecraft | 1.2.0 | Forge | 1.0.0 |
+| Siegecraft | 1.2.0 | Forge | 1.0.1 |
 | Haunt | 1.1.0 | Portal | 1.1.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
 | Hearth | 1.1.0 | Mimic | 1.2.0 |
@@ -44,6 +44,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Forge 1.0.1 (2026-10-30, pushed; not built or auditioned yet)
+- Fixed compilation errors: disabled memory capture (`hasMemory = false`), used explicit float values in factory presets, and updated editor footer to query `typed.getParam`.
 
 ### Forge 1.0.0 (2026-10-30, pushed; not built or auditioned yet)
 - Initial release: Industrial Transmuter, replacing Reliquary in the Batch II / Codex slot.
