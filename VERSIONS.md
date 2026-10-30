@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.0 | Lich | 1.3.0 |
-| Siegecraft | 1.2.0 | Reliquary | 1.1.0 |
+| Siegecraft | 1.2.0 | Forge | 1.0.0 |
 | Haunt | 1.1.0 | Portal | 1.1.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
 | Hearth | 1.1.0 | Mimic | 1.2.0 |
@@ -44,6 +44,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Forge 1.0.0 (2026-10-30, pushed; not built or auditioned yet)
+- Initial release: Industrial Transmuter, replacing Reliquary in the Batch II / Codex slot.
+- Three integrated engines in one plugin (switched via tabs):
+  1. IRONCLAD: Mechanical industrial textures (gears, steam hisses, hydraulic clunks, heavy saturation).
+  2. MYCELIUM: Biological organic growth (spore clouds, wet squelches, filtered decay).
+  3. CRUCIBLE: Alchemical state-shifting (melt/pitch shifting, material modes: Lead, Mercury, Gold, Vitriol).
+- UI: Molten amber palette in the Codex frame with dedicated parameter pages and an animated industrial map.
 
 ### SubBurrow 1.0.0 (2026-10-30, pushed; not built or auditioned yet)
 - Initial release: Teckel's Excavator, a Cantrip-style sub-frequency ground rumble and dirt texture generator.

@@ -41,7 +41,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/Castbound/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Leviathan/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Loot/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Lich/plugin.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/Reliquary/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/Forge/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Portal/plugin.cmake)
 
 # Batch III
