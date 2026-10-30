@@ -42,6 +42,7 @@ public:
     int upgradePrice (int rarity) const { return 60 * (rarity + 1) * juce::jmax (1, floor / 2); }
     void load (const juce::String& s);
     juce::String save() const;
+    void say (float x, float y, const juce::String& s, uint32_t c) { texts.push_back ({ x, y, 1.0f, s, c }); }
 
 private:
     void update (float dt) override;
@@ -71,7 +72,6 @@ private:
     float speed() const;
     float mult() const { return (float) std::pow (1.18, floor - 1); }
     float pan (float x) const { return juce::jlimit (-1.0f, 1.0f, (x - 112.0f) / 112.0f); }
-    void say (float x, float y, const juce::String& s, uint32_t c) { texts.push_back ({ x, y, 1.0f, s, c }); }
     int enemyAt (juce::Point<float> p) const;
     bool resting() const { return camping; }
     void campClick (juce::Point<float> p);
