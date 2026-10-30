@@ -123,7 +123,7 @@ ForgeEditor::ForgeEditor (ForgeProcessor& p)
 void ForgeEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
     labels.add ("ENGINE");
-    values.add (param (pMode) < 0.5f ? "Ironclad" : (param (pMode) < 1.5f ? "Mycelium" : "Crucible"));
+    values.add (typed.getParam (pMode) < 0.5f ? "Ironclad" : (typed.getParam (pMode) < 1.5f ? "Mycelium" : "Crucible"));
     rightLabel = "STATUS";
     rightValue = "READY";
 }

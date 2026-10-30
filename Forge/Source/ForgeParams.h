@@ -64,9 +64,9 @@ namespace frg
     static const std::vector<sk::Preset>& presets()
     {
         static const std::vector<sk::Preset> p = {
-            { "Steam Engine", { { pMode, 0 }, { pOil, 45 }, { pHeat, 35 }, { pPressure, 60 }, { pClunks, 40 }, { pMix, 100 } } },
-            { "Deep Spores",  { { pMode, 1 }, { pSpores, 60 }, { pGrowth, 70 }, { pDecay, 20 }, { pParasite, 50 }, { pMix, 80 } } },
-            { "Mercury Bath", { { pMode, 2 }, { pMaterial, 1 }, { pMelt, -12 }, { pShift, 80 }, { pCorrode, 15 }, { pMix, 90 } } }
+            { "Steam Engine", { { pMode, 0.0f }, { pOil, 45.0f }, { pHeat, 35.0f }, { pPressure, 60.0f }, { pClunks, 40.0f }, { pMix, 100.0f } } },
+            { "Deep Spores",  { { pMode, 1.0f }, { pSpores, 60.0f }, { pGrowth, 70.0f }, { pDecay, 20.0f }, { pParasite, 50.0f }, { pMix, 80.0f } } },
+            { "Mercury Bath", { { pMode, 2.0f }, { pMaterial, 1.0f }, { pMelt, -12.0f }, { pShift, 80.0f }, { pCorrode, 15.0f }, { pMix, 90.0f } } }
         };
         return p;
     }

@@ -10,7 +10,7 @@ namespace frg
         using Dsp  = frg::Dsp;
         using View = frg::Dsp::View;
         static constexpr int kNumParams = frg::kNumParams;
-        static constexpr bool hasMemory = true;
+        static constexpr bool hasMemory = false;
         static constexpr int kCeilingParam = frg::pCeiling;
         static const sk::ParamInfo* params() { return frg::specs; }
         static const std::vector<sk::Preset>& presets() { return frg::presets(); }
