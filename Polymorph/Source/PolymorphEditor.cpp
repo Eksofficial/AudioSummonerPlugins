@@ -73,10 +73,10 @@ PolymorphPasture::PolymorphPasture (PolymorphProcessor& p) : Scene (p), typed (p
 void PolymorphPasture::update (float dt)
 {
     typed.copyView (view);
-    while ((int) critters.size() < kMaxAnimals)
+    while ((int) critters.size() < Dsp::kMaxAnimals)
         critters.push_back ({ (float) (40 + rnd.nextInt (160)), (float) (40 + rnd.nextInt (60)), rnd.nextFloat() * 0.4f - 0.2f, rnd.nextFloat() * 0.2f - 0.1f, rnd.nextFloat() * 10.0f, 0, rnd.nextBool(), 0 });
 
-    for (int i = 0; i < kMaxAnimals; ++i)
+    for (int i = 0; i < Dsp::kMaxAnimals; ++i)
     {
         auto& c = critters[(size_t) i];
         c.type = view.species[(size_t) i];

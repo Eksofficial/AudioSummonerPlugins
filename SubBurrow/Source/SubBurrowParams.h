@@ -24,17 +24,17 @@ namespace sbr
 
     inline const sk::ParamInfo specs[] =
     {
-        sk::cont ("sub",        "Sub",          -24,   12,   0.1f,  0,    1, "dB"),
-        sk::cont ("dirt",       "Dirt",           0,  100,   1,    30,    0, "%"),
-        sk::cont ("grit",       "Grit",           0,  100,   1,    20,    0, "%"),
-        sk::cont ("rumble",     "Rumble",        30,  250,   1,    80,    0, "Hz", 0.5f),
-        sk::cont ("density",    "Density",        0,  100,   1,    50,    0, "%"),
-        sk::cont ("formant",    "Formant",      -12,   12,   0.1f,  0,    1, "st"),
-        sk::cont ("sens",       "Sens",           0,  100,   1,    50,    0, "%"),
+        sk::cont ("sub",        "Sub",          -24.0f,  12.0f,   0.1f,  0.0f,    1, "dB"),
+        sk::cont ("dirt",       "Dirt",           0.0f, 100.0f,   1.0f, 30.0f,    0, "%"),
+        sk::cont ("grit",       "Grit",           0.0f, 100.0f,   1.0f, 20.0f,    0, "%"),
+        sk::cont ("rumble",     "Rumble",       30.0f, 250.0f,   1.0f, 80.0f,    0, "Hz", 0.5f),
+        sk::cont ("density",    "Density",        0.0f, 100.0f,   1.0f, 50.0f,    0, "%"),
+        sk::cont ("formant",    "Formant",     -12.0f,  12.0f,   0.1f,  0.0f,    1, "st"),
+        sk::cont ("sens",       "Sens",           0.0f, 100.0f,   1.0f, 50.0f,    0, "%"),
         sk::toggle ("bark",     "Bark",         false),
-        sk::cont ("output",     "Output",       -24,   12,   0.1f,  0,    1, "dB"),
-        sk::cont ("ceiling",    "Ceiling",      -24,    0,   0.1f,  0,    1, "dB"),
-        sk::cont ("dry",        "Dry",            0,  100,   1,     0,    0, "%")
+        sk::cont ("output",     "Output",      -24.0f,  12.0f,   0.1f,  0.0f,    1, "dB"),
+        sk::cont ("ceiling",    "Ceiling",     -24.0f,   0.0f,   0.1f,  0.0f,    1, "dB"),
+        sk::cont ("dry",        "Dry",            0.0f, 100.0f,   1.0f,  0.0f,    0, "%")
     };
 
     static const std::vector<sk::Preset>& presets()

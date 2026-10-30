@@ -34,11 +34,11 @@ namespace poly
         static const std::vector<sk::Preset> p =
         {
             { "Apprentice Pasture", {} },
-            { "Swamp of Bullfrogs", { { pMenagerie, 20 }, { pVocalize, 90 }, { pMutate, 20 } } },
-            { "Frantic Henhouse",   { { pMenagerie, 25 }, { pVocalize, 85 }, { pMutate, 70 } } },
-            { "Sluggish Snail Trail", { { pMenagerie, 6 }, { pVocalize, 50 }, { pMutate, 10 } } },
-            { "Dragon Aviary",      { { pMenagerie, 8 }, { pVocalize, 95 }, { pMutate, 80 } } },
-            { "Rubber Paddock",     { { pSqueakMode, 1 }, { pVocalize, 100 } } }
+            { "Swamp of Bullfrogs", { { pMenagerie, 20.0f }, { pVocalize, 90.0f }, { pMutate, 20.0f } } },
+            { "Frantic Henhouse",   { { pMenagerie, 25.0f }, { pVocalize, 85.0f }, { pMutate, 70.0f } } },
+            { "Sluggish Snail Trail", { { pMenagerie, 6.0f }, { pVocalize, 50.0f }, { pMutate, 10.0f } } },
+            { "Dragon Aviary",      { { pMenagerie, 8.0f }, { pVocalize, 95.0f }, { pMutate, 80.0f } } },
+            { "Rubber Paddock",     { { pSqueakMode, 1.0f }, { pVocalize, 100.0f } } }
         };
         return p;
     }
