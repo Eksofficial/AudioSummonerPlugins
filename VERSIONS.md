@@ -34,7 +34,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Haunt | 1.1.0 | Portal | 1.1.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
 | Hearth | 1.1.0 | Mimic | 1.2.0 |
-| Weathercaller | 1.1.0 | Bonecrawl | 1.2.0 |
+| Weathercaller | 1.2.0 | Bonecrawl | 1.2.0 |
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.1.0 |
 | | | Bramble | 1.0.0 |
@@ -43,6 +43,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Weathercaller 1.2.0 (2026-10-30, pushed; not built or auditioned yet)
+- Sound fidelity overhaul (Items 1–4):
+  1. Multi-layer spectral wind: blended brown noise pressure rumbles with pink noise and sweeping formant bandpass filters.
+  2. Material-specific rain drops: tuned shelter-specific physical resonators for forest leaves, taut tent canvas drums, stone hall slaps, and cave mineral drips.
+  3. Dynamic shelter acoustics: refined shelter FDN room sizes, RT60 decay tails, and frequency absorption.
+  4. Distance-aware thunder propagation: enhanced frequency-dependent air absorption and ground reflection modeling for realistic near cracks and distant rolling sub-bass booms.
 
 ### Siegecraft 1.2.0 (2026-10-30, pushed; not built or auditioned yet)
 - Realistic synthesizer overhaul: upgraded starter hits (`makeStarters`) with multi-layered synthesis featuring inharmonic metal partials for sword clangs, sub-bass body thumps and wooden bandpass sweeps for shields and axe chops, dense micro-grain ring clusters for chainmail clanks, and cinematic sub-bass pitch-drops with high-pressure air bursts for siege explosions.

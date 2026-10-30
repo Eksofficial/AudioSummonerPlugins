@@ -47,12 +47,12 @@ namespace wth
         {
             static const Shelter s[6] =
             {
-                { 0.00, 20000.0, 1.00, 1.00, 0.4, 1.2, 1.0, 0.15, 0.0 },   // open field
-                { 0.25, 12000.0, 0.85, 0.60, 1.0, 1.1, 0.9, 0.20, 0.0 },   // forest
-                { 0.90,  3000.0, 0.60, 0.55, 0.0, 0.5, 0.3, 0.10, 0.0 },   // tent
-                { 0.55,  5000.0, 0.60, 0.60, 0.0, 1.5, 2.5, 0.50, 1.5 },   // cave mouth
-                { 1.30,   700.0, 0.35, 0.15, 0.0, 2.0, 4.0, 0.80, 3.0 },   // deep cave
-                { 1.00,  2200.0, 0.45, 0.30, 0.0, 1.2, 1.8, 0.60, 0.0 },   // stone hall
+                { 0.00, 20000.0, 1.00, 1.00, 0.4, 1.2, 1.2, 0.15, 0.0 },   // open field
+                { 0.25, 12000.0, 0.85, 0.60, 1.0, 1.4, 1.6, 0.20, 0.0 },   // forest
+                { 0.90,  3000.0, 0.60, 0.55, 0.0, 0.8, 0.6, 0.10, 0.0 },   // tent
+                { 0.55,  5000.0, 0.60, 0.60, 0.0, 1.8, 3.2, 0.50, 1.5 },   // cave mouth
+                { 1.30,   700.0, 0.35, 0.15, 0.0, 2.5, 5.5, 0.80, 3.0 },   // deep cave
+                { 1.00,  2200.0, 0.45, 0.30, 0.0, 1.5, 2.4, 0.60, 0.0 },   // stone hall
             };
             return s[std::max (0, std::min (5, i))];
         }
@@ -189,7 +189,8 @@ namespace wth
             double oL = 0.0, oR = 0.0;
             if (wind > 0.001)
             {
-                const double nL = pinkL.process (rng.bip()), nR = pinkR.process (rngR.bip());
+                const double nL = pinkL.process (rng.bip()) * 0.7 + brownL.process (rng.bip()) * 0.5;
+                const double nR = pinkR.process (rngR.bip()) * 0.7 + brownR.process (rngR.bip()) * 0.5;
                 const double eL = nL * (1.0 - source) + sculpt * source;
                 const double eR = nR * (1.0 - source) + sculpt * source * 0.8 + nR * source * 0.2;
                 const double bL = bodyLpL.process (bodyBpL.process (eL));
@@ -608,10 +609,11 @@ namespace wth
                 d->grain = false;
                 d->kind = 0;
                 double f, dec, amp;
-                if (special && shelterIdx == 2) { f = 180.0 + 220.0 * rng.uni(); dec = 0.02 + 0.025 * rng.uni(); amp = 0.3; d->inside = true; }      // canvas
-                else if (special && shelterIdx == 5) { f = rng.chance (0.3) ? 3000.0 + 3000.0 * rng.uni() : 500.0 + 600.0 * rng.uni(); dec = 0.01; amp = 0.5; d->inside = true; } // roof / window
-                else if (special && shelterIdx == 1) { f = 800.0 + 700.0 * rng.uni(); dec = 0.015; amp = 0.8; }                                     // leaf drips
-                else { f = (1500.0 + 4500.0 * rng.uni()) * (1.4 - 0.8 * sz); dec = 0.002 + 0.008 * rng.uni(); const double u = rng.uni(); amp = 0.15 + 0.85 * u * u * u; }
+                if (special && shelterIdx == 2) { f = 140.0 + 180.0 * rng.uni(); dec = 0.03 + 0.02 * rng.uni(); amp = 0.35; d->inside = true; }      // tent canvas drum
+                else if (special && shelterIdx == 5) { f = 2400.0 + 3600.0 * rng.uni(); dec = 0.006; amp = 0.55; d->inside = true; } // stone hall slap
+                else if (special && shelterIdx == 1) { f = 600.0 + 800.0 * rng.uni(); dec = 0.012; amp = 0.85; }                                     // forest leaves
+                else if (shelterIdx == 3 || shelterIdx == 4) { f = 800.0 + 1200.0 * rng.uni(); dec = 0.045; amp = 0.65; d->inside = true; }          // cave mineral drip
+                else { f = (1200.0 + 4800.0 * rng.uni()) * (1.4 - 0.8 * sz); dec = 0.002 + 0.008 * rng.uni(); const double u = rng.uni(); amp = 0.15 + 0.85 * u * u * u; }
                 d->res.set (sr, f, dec, 1.0);
                 d->left = (int) (sr * 0.0006);
                 d->amp = amp * g * (0.3 + 0.7 * sz) * 2.5;
@@ -674,9 +676,9 @@ namespace wth
                 t->rDec[k] = 0.3 + 1.2 * rng.uni() * (0.6 + 0.4 * std::min (D, 3.0));
                 t->rAmp[k] = (k == 0 ? 1.0 : 0.35 + 0.65 * rng.uni());
             }
-            const double cut = 120.0 + 2800.0 / (1.0 + D * 1.2);
+            const double cut = 70.0 + 3200.0 / (1.0 + D * 1.8);
             t->lpA_L.c = t->lpB_L.c = t->lpA_R.c = t->lpB_R.c = sk::lpCoef (cut, sr);
-            t->crack = D < 2.0 ? (2.0 - D) * 0.22 : 0.0;
+            t->crack = D < 2.5 ? (2.5 - D) * 0.26 : 0.0;
             t->crackLen = 0.06 + 0.1 * rng.uni();
             t->crackHp.c = sk::lpCoef (1200.0, sr);
             t->crackLp.c = sk::lpCoef (6000.0, sr);
