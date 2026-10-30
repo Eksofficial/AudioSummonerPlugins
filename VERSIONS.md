@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.0 | Lich | 1.3.0 |
-| Siegecraft | 1.1.0 | Reliquary | 1.1.0 |
+| Siegecraft | 1.2.0 | Reliquary | 1.1.0 |
 | Haunt | 1.1.0 | Portal | 1.1.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
 | Hearth | 1.1.0 | Mimic | 1.2.0 |
@@ -43,6 +43,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Siegecraft 1.2.0 (2026-10-30, pushed; not built or auditioned yet)
+- Realistic synthesizer overhaul: upgraded starter hits (`makeStarters`) with multi-layered synthesis featuring inharmonic metal partials for sword clangs, sub-bass body thumps and wooden bandpass sweeps for shields and axe chops, dense micro-grain ring clusters for chainmail clanks, and cinematic sub-bass pitch-drops with high-pressure air bursts for siege explosions.
 
 ### Polymorph 1.1.0 (2026-10-30, pushed; not built or auditioned yet)
 - Engine fix: updated spatial bus placement and limiter integration to match Summoner Kit SkSpatial and SkDsp APIs, ensuring clean compilation and robust multi-channel output rendering.

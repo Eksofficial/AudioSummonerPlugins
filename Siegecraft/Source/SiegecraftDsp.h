@@ -675,62 +675,77 @@ namespace sgc
             int s = 0;
             auto nextFree = [&] { while (s < SLOTS && meta (s, 0) > 1.0f && meta (s, 2) < 1.5f) ++s; return s < SLOTS ? s++ : -1; };
 
-            if (int k = nextFree(); k >= 0)   // sword clang
+            if (int k = nextFree(); k >= 0)   // cinematic sword clang
             {
-                const int len = (int) (1.2 * sr); float* d = slotPtr (k);
-                const double fr[5] = { 520, 1310, 2470, 3830, 5240 }, dc[5] = { 0.9, 0.6, 0.4, 0.25, 0.15 }, am[5] = { 1, 0.7, 0.5, 0.35, 0.25 };
+                const int len = (int) (1.3 * sr); float* d = slotPtr (k);
+                const double fr[8] = { 440, 1150, 2280, 3720, 5100, 6850, 8400, 10200 };
+                const double dc[8] = { 1.1, 0.75, 0.45, 0.3, 0.2, 0.12, 0.08, 0.05 };
+                const double am[8] = { 1.0, 0.85, 0.65, 0.5, 0.4, 0.28, 0.18, 0.1 };
+                sk::Biquad metalHp; metalHp.highpass (sr, 800.0, 1.4);
                 for (int i = 0; i < len; ++i)
                 {
                     const double t = i / sr;
-                    double x = r.bip() * std::exp (-t / 0.004) * 0.8;
-                    for (int p = 0; p < 5; ++p) x += am[p] * partial (fr[p], dc[p], t);
+                    double x = r.bip() * std::exp (-t / 0.003) * 1.2; // initial steel friction transient
+                    for (int p = 0; p < 8; ++p) x += am[p] * partial (fr[p] * (1.0 + 0.02 * std::sin(t * 40.0)), dc[p], t);
+                    x = metalHp.process (x);
                     d[i] = (float) x;
                 }
                 finish (k, len);
             }
-            if (int k = nextFree(); k >= 0)   // shield thud
-            {
-                const int len = (int) (0.5 * sr); float* d = slotPtr (k);
-                sk::Lp1 lp; lp.c = sk::lpCoef (1200.0, sr);
-                for (int i = 0; i < len; ++i)
-                {
-                    const double t = i / sr;
-                    d[i] = (float) (partial (95.0, 0.12, t) + 0.7 * partial (172.0, 0.08, t) + lp.process (r.bip()) * std::exp (-t / 0.05) * 1.5);
-                }
-                finish (k, len);
-            }
-            if (int k = nextFree(); k >= 0)   // mail clank
+            if (int k = nextFree(); k >= 0)   // heavy shield thud & hide impact
             {
                 const int len = (int) (0.6 * sr); float* d = slotPtr (k);
+                sk::Lp1 lp; lp.c = sk::lpCoef (900.0, sr);
+                sk::Biquad bp; bp.bandpass (sr, 350.0, 1.8);
                 for (int i = 0; i < len; ++i)
                 {
                     const double t = i / sr;
-                    d[i] = (float) (partial (1850.0, 0.25, t) + 0.8 * partial (2930.0, 0.18, t) + 0.6 * partial (4310.0, 0.12, t)
-                                    + r.bip() * std::exp (-t / 0.008) * 0.9);
+                    double sub = std::sin (sk::twoPi * 55.0 * t) * std::exp (-t / 0.18) * 1.5; // heavy sub-bass thud
+                    double impact = bp.process (r.bip()) * std::exp (-t / 0.04) * 2.2;
+                    double wood = partial (140.0, 0.09, t) * 0.8 + lp.process (r.bip()) * std::exp (-t / 0.08);
+                    d[i] = (float) (sub + impact + wood);
                 }
                 finish (k, len);
             }
-            if (int k = nextFree(); k >= 0)   // axe chop
+            if (int k = nextFree(); k >= 0)   // chainmail clank
             {
-                const int len = (int) (0.4 * sr); float* d = slotPtr (k);
-                sk::Biquad bp; bp.bandpass (sr, 700.0, 1.2);
+                const int len = (int) (0.7 * sr); float* d = slotPtr (k);
+                const double ringFr[6] = { 2100, 3150, 4200, 5300, 6400, 7800 };
                 for (int i = 0; i < len; ++i)
                 {
                     const double t = i / sr;
-                    d[i] = (float) (bp.process (r.bip()) * std::exp (-t / 0.06) * 3.0 + partial (300.0, 0.05, t));
+                    double ringSum = 0;
+                    for (int rf = 0; rf < 6; ++rf)
+                        ringSum += std::sin (sk::twoPi * ringFr[rf] * (1.0 + 0.005 * r.bip()) * t) * std::exp (-t / (0.08 + rf * 0.02));
+                    d[i] = (float) (ringSum * 0.35 + r.bip() * std::exp (-t / 0.006) * 0.8);
                 }
                 finish (k, len);
             }
-            if (int k = nextFree(); k >= 0)   // boom
+            if (int k = nextFree(); k >= 0)   // heavy axe chop & wood split
             {
-                const int len = (int) (1.4 * sr); float* d = slotPtr (k);
-                sk::Brown br; sk::Lp1 lp; lp.c = sk::lpCoef (900.0, sr);
-                double ph = 0.0;
+                const int len = (int) (0.5 * sr); float* d = slotPtr (k);
+                sk::Biquad bp; bp.bandpass (sr, 850.0, 1.5);
+                sk::Lp1 lp; lp.c = sk::lpCoef (400.0, sr);
                 for (int i = 0; i < len; ++i)
                 {
                     const double t = i / sr;
-                    ph += (40.0 + 50.0 * std::exp (-t / 0.15)) / sr;
-                    d[i] = (float) (lp.process (br.process (r.bip())) * std::exp (-t / 0.45) * 2.0 + std::sin (sk::twoPi * ph) * std::exp (-t / 0.5));
+                    double blade = bp.process (r.bip()) * std::exp (-t / 0.04) * 2.8;
+                    double body = partial (220.0, 0.06, t) * 1.1 + lp.process (r.bip()) * std::exp (-t / 0.07);
+                    d[i] = (float) (blade + body);
+                }
+                finish (k, len);
+            }
+            if (int k = nextFree(); k >= 0)   // cinematic siege explosion / boom
+            {
+                const int len = (int) (1.6 * sr); float* d = slotPtr (k);
+                sk::Brown br; sk::Lp1 lp; lp.c = sk::lpCoef (600.0, sr);
+                for (int i = 0; i < len; ++i)
+                {
+                    const double t = i / sr;
+                    double subPitch = 32.0 + 45.0 * std::exp (-t / 0.12);
+                    double sub = std::sin (sk::twoPi * subPitch * t) * std::exp (-t / 0.55) * 2.2;
+                    double crunch = lp.process (br.process (r.bip())) * std::exp (-t / 0.35) * 2.5;
+                    d[i] = (float) (sub + crunch);
                 }
                 finish (k, len);
             }
