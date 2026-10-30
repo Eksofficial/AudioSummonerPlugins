@@ -58,20 +58,29 @@ namespace sbr
 
         void setParams (const float* p)
         {
-            subGain = sk::dbToLin (p[pSub]);
-            rumbleLp[0].c = rumbleLp[1].c = sk::lpCoef (p[pRumbleFreq], sr);
-            dirtMix = p[pDirt] * 0.01f;
-            density = p[pDirtDensity] * 0.01f;
-            grit = p[pGrit] * 0.01f;
+            targetSubGain = sk::dbToLin (p[pSub]);
+            targetRumbleFreq = p[pRumbleFreq];
+            targetDirtMix = p[pDirt] * 0.01f;
+            targetDensity = p[pDirtDensity] * 0.01f;
+            targetGrit = p[pGrit] * 0.01f;
             formantShift = std::pow (2.0, p[pFormant] / 12.0);
             sens = p[pBarkSens] * 0.01f;
-            dry = p[pDry] * 0.01f;
-            outGain = sk::dbToLin (p[pOutput]);
+            targetDry = p[pDry] * 0.01f;
+            targetOutGain = sk::dbToLin (p[pOutput]);
             limiter.setCeiling (sk::dbToLin (p[pCeiling]));
         }
 
         void process (double inL, double inR, double* out8)
         {
+            subGain += (targetSubGain - subGain) * 0.02;
+            rumbleFreq += (targetRumbleFreq - rumbleFreq) * 0.02;
+            dirtMix += (targetDirtMix - dirtMix) * 0.02;
+            density += (targetDensity - density) * 0.02;
+            grit += (targetGrit - grit) * 0.02;
+            dry += (targetDry - dry) * 0.02;
+            outGain += (targetOutGain - outGain) * 0.02;
+
+            rumbleLp[0].c = rumbleLp[1].c = sk::lpCoef (rumbleFreq, sr);
             const double in = 0.5 * (inL + inR);
             const double e = env.process (in);
             
@@ -133,7 +142,8 @@ namespace sbr
 
     private:
         double sr = 44100.0;
-        double subGain = 1.0, dirtMix = 0.3, density = 0.5, grit = 0.2, dry = 0.0, outGain = 1.0;
+        double subGain = 1.0, dirtMix = 0.3, density = 0.5, grit = 0.2, dry = 0.0, outGain = 1.0, rumbleFreq = 80.0;
+        double targetSubGain = 1.0, targetDirtMix = 0.3, targetDensity = 0.5, targetGrit = 0.2, targetDry = 0.0, targetOutGain = 1.0, targetRumbleFreq = 80.0;
         double formantShift = 1.0, sens = 0.5, barkEnv = 0.0;
         bool triggered = false;
 

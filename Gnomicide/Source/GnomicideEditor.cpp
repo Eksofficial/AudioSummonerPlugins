@@ -430,6 +430,19 @@ void GnomeGarden::render (sk::cantrip::Pix& px)
 
 void GnomeGarden::sceneDown (juce::Point<float> p, const juce::MouseEvent& e)
 {
+    for (auto m : { juce::Point<float> (17.0f, 107.0f), juce::Point<float> (209.0f, 63.0f), juce::Point<float> (123.0f, 115.0f) })
+    {
+        if (std::hypot (p.x - m.x, p.y - m.y) < 10.0f)
+        {
+            for (int k = 0; k < 15; ++k)
+            {
+                bits.push_back ({ m.x, m.y, (rnd.nextFloat() - 0.5f) * 25.0f, -5.0f - rnd.nextFloat() * 25.0f, 0.8f, rgb (rnd.nextBool() ? 0x4ade80 : 0xa855f7) });
+            }
+            typed.sendCommand (cmdScatter);
+            return;
+        }
+    }
+
     const int g = gnomeAt (p);
     if (g < 0) return;
     if (e.mods.isPopupMenu()) { wantVictim = g; typed.sendCommand (cmdSmash); }   // right-click: smash that one
@@ -438,7 +451,12 @@ void GnomeGarden::sceneDown (juce::Point<float> p, const juce::MouseEvent& e)
 
 void GnomeGarden::sceneMove (juce::Point<float> p)
 {
-    setMouseCursor (gnomeAt (p) >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    bool overMushroom = false;
+    for (auto m : { juce::Point<float> (17.0f, 107.0f), juce::Point<float> (209.0f, 63.0f), juce::Point<float> (123.0f, 115.0f) })
+    {
+        if (std::hypot (p.x - m.x, p.y - m.y) < 10.0f) { overMushroom = true; break; }
+    }
+    setMouseCursor ((overMushroom || gnomeAt (p) >= 0) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
 }
 
 //==============================================================================

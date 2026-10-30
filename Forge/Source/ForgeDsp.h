@@ -62,35 +62,44 @@ namespace frg
         void setParams (const float* p)
         {
             mode = (int) p[pMode];
+            targetOil = p[pOil] * 0.01f;
+            targetHeat = p[pHeat] * 0.01f;
+            targetPressure = p[pPressure] * 0.01f;
+            targetClunks = p[pClunks] * 0.01f;
             
-            // Ironclad
-            oil = p[pOil] * 0.01f;
-            heat = p[pHeat] * 0.01f;
-            pressure = p[pPressure] * 0.01f;
-            clunks = p[pClunks] * 0.01f;
-            oilLp[0].c = oilLp[1].c = sk::lpCoef (20000.0 * std::pow (0.1, oil), sr);
+            targetSpores = p[pSpores] * 0.01f;
+            targetGrowth = p[pGrowth] * 0.01f;
+            targetDecay = p[pDecay] * 0.01f;
+            targetParasite = p[pParasite] * 0.01f;
             
-            // Mycelium
-            spores = p[pSpores] * 0.01f;
-            growth = p[pGrowth] * 0.01f;
-            decay = p[pDecay] * 0.01f;
-            parasite = p[pParasite] * 0.01f;
-            myceliumLp[0].c = myceliumLp[1].c = sk::lpCoef (20000.0 * std::pow (0.05, decay), sr);
-            
-            // Crucible
             material = (int) p[pMaterial];
             melt = p[pMelt];
-            shift = p[pShift] * 0.01f;
-            corrode = p[pCorrode] * 0.01f;
+            targetShift = p[pShift] * 0.01f;
+            targetCorrode = p[pCorrode] * 0.01f;
             meltSh[0].setCents (melt * 100.0); meltSh[1].setCents (melt * 100.0 + 10.0);
             
-            mix = p[pMix] * 0.01f;
-            outGain = sk::dbToLin (p[pOutput]);
+            targetMix = p[pMix] * 0.01f;
+            targetOutGain = sk::dbToLin (p[pOutput]);
             limiter.setCeiling (sk::dbToLin (p[pCeiling]));
         }
 
         void process (double inL, double inR, double* out8)
         {
+            oil += (targetOil - oil) * 0.02;
+            heat += (targetHeat - heat) * 0.02;
+            pressure += (targetPressure - pressure) * 0.02;
+            clunks += (targetClunks - clunks) * 0.02;
+            spores += (targetSpores - spores) * 0.02;
+            growth += (targetGrowth - growth) * 0.02;
+            decay += (targetDecay - decay) * 0.02;
+            parasite += (targetParasite - parasite) * 0.02;
+            shift += (targetShift - shift) * 0.02;
+            corrode += (targetCorrode - corrode) * 0.02;
+            mix += (targetMix - mix) * 0.02;
+            outGain += (targetOutGain - outGain) * 0.02;
+
+            oilLp[0].c = oilLp[1].c = sk::lpCoef (20000.0 * std::pow (0.1, oil), sr);
+            myceliumLp[0].c = myceliumLp[1].c = sk::lpCoef (20000.0 * std::pow (0.05, decay), sr);
             ringL.push (inL); ringR.push (inR);
             const double in = 0.5 * (inL + inR);
             const double e = env.process (in);
@@ -199,7 +208,10 @@ namespace frg
         float oil = 0.4f, heat = 0.3f, pressure = 0.5f, clunks = 0.2f;
         float spores = 0.25f, growth = 0.4f, decay = 0.3f, parasite = 0.2f;
         float melt = 0, shift = 0.5f, corrode = 0.1f, mix = 1.0f;
-        double outGain = 1.0, clunkEnv = 0.0;
+        float targetOil = 0.4f, targetHeat = 0.3f, targetPressure = 0.5f, targetClunks = 0.2f;
+        float targetSpores = 0.25f, targetGrowth = 0.4f, targetDecay = 0.3f, targetParasite = 0.2f;
+        float targetShift = 0.5f, targetCorrode = 0.1f, targetMix = 1.0f;
+        double outGain = 1.0, targetOutGain = 1.0, clunkEnv = 0.0;
         bool triggered = false;
         long long samples = 0;
 

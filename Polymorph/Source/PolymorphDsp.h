@@ -101,16 +101,21 @@ namespace poly
         void setParams (const float* p)
         {
             menagerie = (int) p[pMenagerie];
-            vocalize = p[pVocalize] * 0.01f;
-            mutate = p[pMutate] * 0.01f;
-            dry = p[pDry] * 0.01f;
+            targetVocalize = p[pVocalize] * 0.01f;
+            targetMutate = p[pMutate] * 0.01f;
+            targetDry = p[pDry] * 0.01f;
             squeak = p[pSqueakMode] > 0.5f;
-            outGain = sk::dbToLin (p[pOutput]);
+            targetOutGain = sk::dbToLin (p[pOutput]);
             limiter.setCeiling (sk::dbToLin (p[pCeiling]));
         }
 
         void process (double inL, double inR, double* out8)
         {
+            vocalize += (targetVocalize - vocalize) * 0.02;
+            mutate += (targetMutate - mutate) * 0.02;
+            dry += (targetDry - dry) * 0.02;
+            outGain += (targetOutGain - outGain) * 0.02;
+
             ring[0].push (inL); ring[1].push (inR);
             const double in = 0.5 * (inL + inR);
             
@@ -226,8 +231,9 @@ namespace poly
         double sr = 44100.0;
         int menagerie = 12;
         float vocalize = 0.65f, mutate = 0.45f, dry = 1.0f;
+        float targetVocalize = 0.65f, targetMutate = 0.45f, targetDry = 1.0f;
         bool squeak = false;
-        double outGain = 1.0;
+        double outGain = 1.0, targetOutGain = 1.0;
         int backfireHits = 0, zapCount = 0;
 
         sk::Rng rng;
