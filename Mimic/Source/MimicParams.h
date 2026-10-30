@@ -65,17 +65,7 @@ namespace mmc
 
     inline const std::vector<sk::Preset>& presets()
     {
-        using namespace sk::affix;
-        static const std::vector<sk::Preset> p =
-        {
-            { "Echoing Spoon",              {} },
-            { "Ring of the Long Hall",      { { pRarity, 2 }, { pItemChest, 2 }, { pSeed, 2 }, { pT1, wide }, { pA1, 45 }, { pT2, echo }, { pA2, 50 } } },
-            { "Radiant Chalice",            { { pRarity, 3 }, { pItemChest, 2 }, { pSeed, 0 }, { pT1, shimmer }, { pA1, 60 }, { pT2, chorus }, { pA2, 45 }, { pT3, wide }, { pA3, 50 } } },
-            { "Broken Lantern of Static",   { { pRarity, 2 }, { pItemChest, 1 }, { pSeed, 3 }, { pT1, crush }, { pA1, 50 }, { pT2, crush }, { pA2, 40 }, { pT3, stutter }, { pA3, 35 } } },
-            { "Cursed Sunken Skull",        { { pRarity, 4 }, { pItemChest, 3 }, { pSeed, 0 }, { pT1, pitchDown }, { pA1, 80 }, { pT2, drown }, { pA2, 70 }, { pT3, reverse }, { pA3, 60 }, { pT4, reverb }, { pA4, 75 } } },
-            { "Crown of the Drowned King",  { { pRarity, 5 }, { pItemChest, 3 }, { pSeed, 1 }, { pT1, drown }, { pA1, 90 }, { pT2, reverb }, { pA2, 85 }, { pT3, pitchDown }, { pA3, 75 }, { pT4, chorus }, { pA4, 80 } } },
-            { "Trembling Mug",              { { pRarity, 1 }, { pItemChest, 0 }, { pSeed, 1 }, { pT1, tremolo }, { pA1, 40 }, { pT2, drive }, { pA2, 35 } } },
-        };
+        static const std::vector<sk::Preset> p = {};
         return p;
     }
 

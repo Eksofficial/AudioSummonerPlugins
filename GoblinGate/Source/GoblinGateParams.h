@@ -9,7 +9,7 @@ namespace ggt
     enum ParamIndex
     {
         pSpeed, pWow, pRamp,
-        pRampTime, pStumble, pSilence, pLevel, pDry, pCeiling,
+        pRampTime, pStumble, pSilence, pLevel, pDry, pCeiling, pLoop,
         kNumParams
     };
 
@@ -28,6 +28,7 @@ namespace ggt
         sk::cont   ("level",    "Level",          -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("dry",      "Track",          0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("ceiling",  "Ceiling",        -12.0f, 0.0f, 0.1f, -0.3f, 1, "dB"),
+        sk::toggle ("loop",     "Loop",           false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -68,6 +69,7 @@ namespace ggt
             case pLevel: return "Level of the sound (also in the dragged file).";
             case pDry: return "Your track passing through, under the sound when you listen.";
             case pCeiling: return "Maximum output level (look-ahead limiter, also in the dragged file).";
+            case pLoop: return "When turned on, the tape loops continuously instead of stopping at the end.";
             default: return "";
         }
     }

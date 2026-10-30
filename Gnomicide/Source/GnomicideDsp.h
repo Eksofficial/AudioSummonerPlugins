@@ -66,7 +66,7 @@ namespace gnm
             for (auto& n : noise) n.on = false;
             for (auto& s : spk) { s.wait = 0; s.left = 0; s.cursor = -1.0; }
             smashT = -1; holdoff = 0; ctl = 0; quietT = 0; duck = 1.0; owT = -1; lastSmashParam = false;
-            moodNow = mood; moodHold = 0.0; afterMood = -1; silentFor = 0.0; inCount = 0;
+            moodNow = 1; moodHold = 0.0; afterMood = -1; silentFor = 0.0; inCount = 0; anger = 0.0;
             for (auto& l : lp) l.s = 0.0;
             dirty = true;
         }
@@ -100,6 +100,7 @@ namespace gnm
                 const int o = rng.below (horde);
                 say (o, rng.chance (0.5) ? kGiggle : kCheer, rng.range (0.15, 0.3), 0.6, 1.2, -1, 1.0);
             }
+            anger = std::max (0.0, anger - 3.0);
             setMood (4, 4.0 + 2.0 * rng.uni(), -1);
             ++happies; happyGnome = g;
         }
@@ -151,11 +152,11 @@ namespace gnm
             const double f = fastEnv.process (x), s = slowEnv.process (x);
             inLvl = lvlEnv.process (x);
             if (holdoff > 0) --holdoff;
-            // only a peak scares them (React sets how high it must be)
-            if (react > 0.01 && holdoff == 0 && f > peakThr && f > s * 1.3)
+            // only a sharp sudden peak scares them (React sets threshold)
+            if (react > 0.01 && holdoff == 0 && f > peakThr * 1.15 && f > s * 2.2)
             {
                 scatter (react, std::min (1.0, f));
-                holdoff = (int) (0.9 * sr);
+                holdoff = (int) (1.2 * sr);
             }
 
             if (--ctl <= 0) { ctl = kCtl; control(); }
@@ -297,20 +298,41 @@ namespace gnm
 
         void updateMood (double dt)
         {
-            if (! swing) { moodNow = mood; return; }
-            // a long silence makes them curious (until something happens)
+            // Autonomous mood simulation
             silentFor = inLvl < 0.002 ? silentFor + dt : 0.0;
+
+            // Agitation / anger builds up from sustained loud music or repeated attacks
+            if (inLvl > 0.035) anger = std::min (10.0, anger + dt * 2.2);
+            else anger = std::max (0.0, anger - dt * 0.8);
+
             if (moodHold > 0.0)
             {
                 moodHold -= dt;
                 if (moodHold <= 0.0)
                 {
                     if (afterMood >= 0) { moodNow = afterMood; moodHold = 4.0; afterMood = -1; }
-                    else moodNow = mood;
+                    else if (anger > 2.5) { moodNow = 3; moodHold = 5.0; } // stay furious while agitated
+                    else if (silentFor > 5.0) moodNow = 0;
+                    else moodNow = 1;
                 }
             }
-            else if (silentFor > 6.0 && mood != 0) moodNow = 0;
-            else moodNow = mood;
+            else
+            {
+                if (anger > 2.6)
+                {
+                    // Aggressive audio makes them furious
+                    moodNow = 3;
+                    moodHold = 4.0 + 2.0 * rng.uni();
+                }
+                else if (silentFor > 5.0)
+                {
+                    moodNow = 0; // Curious in silence
+                }
+                else
+                {
+                    moodNow = 1; // Mischief by default
+                }
+            }
         }
 
         struct Syl
@@ -463,7 +485,8 @@ namespace gnm
             if (smashT >= 0 && smashT < (int) (2.0 * sr)) return;
             pendingScream = (int) (rng.range (0.08, 0.22) * sr);
             screamAmt = amount * (0.5 + 0.5 * strength);
-            setMood (2, 3.0 + 2.0 * rng.uni(), 0);   // panic, then a wary curiosity
+            anger += 1.2; // agitation builds
+            setMood (2, 2.0 + 1.2 * rng.uni(), anger > 2.5 ? 3 : 0);   // short panic, then fury if agitated
             ++scatters;
             sinceScatter = 0;
         }
@@ -482,8 +505,9 @@ namespace gnm
         {
             smashT = 0;
             smashHit = hit;
-            // a big mob gets furious; a small one panics; then they wonder what happened
-            setMood (horde >= 30 || mood == 3 ? 3 : 2, 6.0, 0);
+            anger += 3.5;
+            // a mob gets furious quickly now (even 8 gnomes, or if already agitated)
+            setMood (horde >= 8 || anger > 2.0 ? 3 : 2, 7.5, anger > 2.0 ? 3 : 0);
             ++smashes;
             sinceSmash = 0;
             victim = rng.below (std::max (1, std::min (horde, NSPK)));
@@ -617,7 +641,7 @@ namespace gnm
         bool dirty = true, lastSmashParam = false;
         int ctl = 0, holdoff = 0, horde = 40, mood = 1, hit = 0;
         double squeak = 0.6, chatter = 0.7, babble = 0.35, react = 0.6, dist = 0.3, smashLv = 0.8, dryAmt = 1, outGain = 1;
-        double mimic = 0.6, moodHold = 0, silentFor = 0, peakThr = 0.5;
+        double mimic = 0.6, moodHold = 0, silentFor = 0, peakThr = 0.5, anger = 0.0;
         int moodNow = 1, afterMood = -1, happies = 0, happyGnome = -1;
         bool swing = true;
         long long inCount = 0;

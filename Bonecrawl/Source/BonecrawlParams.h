@@ -17,7 +17,7 @@ namespace bcr
         pAmuletT, pAmuletA, pAmuletR,
         pBootsT, pBootsA, pBootsR,
         pHelmT, pHelmA, pHelmR,
-        pMix, pRest, pBattle, pOutput, pCeiling,
+        pMix, pRest, pBattle, pMuteSfx, pOutput, pCeiling,
         kNumParams
     };
     constexpr int kSlots = 5;
@@ -58,6 +58,7 @@ namespace bcr
         sk::cont   ("mix",        "Effect",        0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::toggle ("rest",       "Rest at Camp",  false),
         sk::cont   ("battle",     "Battle Sounds", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::toggle ("muteSfx",    "Mute Combat SFX", false),
         sk::cont   ("output",     "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",    "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
     };
@@ -95,6 +96,7 @@ namespace bcr
             case pMix: return "How much of your gear's effect you hear.";
             case pRest: return "On while you rest at camp (set by the game; camp is only possible when no monster is in the room).";
             case pBattle: return "Level of the fight sounds (swings, hits, loot) while you play. 0: silent dungeon.";
+            case pMuteSfx: return "Mutes all combat sound effects so you only hear the item effect chain on your track.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
             default: return "";

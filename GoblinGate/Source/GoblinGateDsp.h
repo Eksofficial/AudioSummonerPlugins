@@ -60,6 +60,7 @@ namespace ggt
     {
         double ratio = 0.5, wow = 0.0, rampS = 0.8, stumble = 0.0, level = 1.0;
         int ramp = 0;
+        bool loop = false;
 
         static TapeSettings from (const float* v)
         {
@@ -70,6 +71,7 @@ namespace ggt
             s.rampS = std::max (0.05, (double) v[pRampTime]);
             s.stumble = v[pStumble] / 100.0;
             s.level = sk::dbToLin (v[pLevel]);
+            s.loop = v[pLoop] > 0.5f;
             return s;
         }
     };
@@ -138,7 +140,7 @@ namespace ggt
                 const double k = std::min (1.0, t / (set.rampS * sr));
                 rt *= k * k * (3.0 - 2.0 * k);
             }
-            if ((set.ramp & 2) != 0)   // tape stop: decelerate evenly so it halts exactly at the end
+            if (! set.loop && (set.ramp & 2) != 0)   // tape stop: decelerate evenly so it halts exactly at the end
             {
                 const double rem = len - pos;
                 const double stopLen = set.ratio * set.rampS * sr * 0.5;
@@ -153,18 +155,39 @@ namespace ggt
             const double reach = SincTable::Z / c;
             const int i0 = (int) std::floor (pos - reach) + 1, i1 = (int) std::floor (pos + reach);
             double yl = 0.0, yr = 0.0;
-            for (int i = std::max (0, i0); i <= std::min (len - 1, i1); ++i)
+            if (set.loop && len > 0)
             {
-                const double w = K.at ((i - pos) * c);
-                yl += L[i] * w;
-                yr += R[i] * w;
+                for (int i = i0; i <= i1; ++i)
+                {
+                    const double w = K.at ((i - pos) * c);
+                    int idx = i % len;
+                    if (idx < 0) idx += len;
+                    yl += L[idx] * w;
+                    yr += R[idx] * w;
+                }
+            }
+            else
+            {
+                for (int i = std::max (0, i0); i <= std::min (len - 1, i1); ++i)
+                {
+                    const double w = K.at ((i - pos) * c);
+                    yl += L[i] * w;
+                    yr += R[i] * w;
+                }
             }
             outL = yl * c * gain;
             outR = yr * c * gain;
 
             pos += rt;
             ++t;
-            if (pos >= len + 2.0) done = true;
+            if (set.loop && len > 0)
+            {
+                while (pos >= len) pos -= len;
+            }
+            else
+            {
+                if (pos >= len + 2.0) done = true;
+            }
             return true;
         }
 
@@ -205,15 +228,17 @@ namespace ggt
         const float* r = lenR == lenL && (int) memAudio.size() >= lenL * 2 ? memAudio.data() + lenL : l;
         const double rate = memMeta[0] > 1000.0f ? memMeta[0] : sr;   // play at the memory's rate
 
+        const TapeSettings s = TapeSettings::from (params.data());
         TapeVoice v;
-        v.start (l, r, lenL, rate, TapeSettings::from (params.data()), seed);
+        v.start (l, r, lenL, rate, s, seed);
         sk::Limiter lim;
         lim.prepare (rate);
         lim.setCeiling (sk::dbToLin (params[(size_t) pCeiling]));
         const int lat = lim.latency();
         const long long maxN = (long long) (600.0 * rate);
+        const long long loopN = s.loop ? (long long) std::ceil (lenL / std::max (0.01, s.ratio)) : maxN;
         outL.clear(); outR.clear();
-        outL.reserve ((size_t) std::min<long long> (maxN, (long long) (lenL / std::max (0.125, TapeSettings::from (params.data()).ratio)) + 1024));
+        outL.reserve ((size_t) std::min<long long> (s.loop ? loopN + 1024 : maxN, (long long) (lenL / std::max (0.125, s.ratio)) + 1024));
         outR.reserve (outL.capacity());
         long long n = 0;
         int tail = lat;
@@ -222,6 +247,7 @@ namespace ggt
             if ((n & 4095) == 0 && cancel.load()) return false;
             double o[2] = { 0.0, 0.0 };
             const bool more = v.next (o[0], o[1]);
+            if (s.loop && n >= loopN + lat) break;
             if (! more && tail-- <= 0) break;
             lim.process (o, 2);
             if (n >= lat) { outL.push_back ((float) o[0]); outR.push_back ((float) o[1]); }

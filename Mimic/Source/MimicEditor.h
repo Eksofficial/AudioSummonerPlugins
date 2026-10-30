@@ -83,6 +83,7 @@ public:
     void keepCurrent();
     void revealNow();
     void hitMimic();
+    void resetAll();
     MimicProcessor& typed;
 
 private:

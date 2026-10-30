@@ -333,30 +333,88 @@ void Dungeon::update (float dt)
     if (canSpawn && view.onsets != lastOnsets && rnd.nextFloat() < 0.35f) spawn (true);
     lastOnsets = view.onsets;
 
-    // the hero (standing still, he fights back on his own)
-    if (target < 0 && std::hypot (tx - hx, ty - hy) < 1.0f)
-        for (int i = 0; i < (int) enemies.size(); ++i)
-            if (enemies[(size_t) i].dead < 0.0f && std::hypot (enemies[(size_t) i].x - hx, enemies[(size_t) i].y - hy) < 16.0f) { target = i; break; }
-    if (juce::isPositiveAndBelow (target, (int) enemies.size()) && enemies[(size_t) target].dead < 0.0f)
+    // ---- Diablo 2 Auto-battler Hero AI ----
+    // 1. Auto-potion belt: when under 38% HP and carrying potions
+    if (hp < maxHp() * 0.38f && potions > 0)
+        drinkPotion();
+
+    // 2. Auto-Whirlwind: when 3+ monsters surround hero
+    if (whirlCd <= 0.0f)
     {
-        const auto& e = enemies[(size_t) target];
+        int nearbyCount = 0;
+        for (const auto& en : enemies)
+            if (en.dead < 0.0f && std::hypot (en.x + 7.0f - (hx + 8.0f), en.y + 9.0f - (hy + 10.0f)) < 30.0f)
+                ++nearbyCount;
+        if (nearbyCount >= 3)
+        {
+            whirlCd = 5.0f;
+            whirlT = 0.5f;
+            typed.postEvent (evWhirl, 0.0f, 0.0f);
+            for (auto& en : enemies)
+                if (en.dead < 0.0f && std::hypot (en.x + 7.0f - (hx + 8.0f), en.y + 9.0f - (hy + 10.0f)) < (en.kind == 2 ? 38.0f : 28.0f))
+                    hitEnemy (en, damage() * 1.5f, false);
+        }
+    }
+
+    // 3. Target acquisition: lock on nearest alive enemy
+    if (target < 0 || target >= (int) enemies.size() || enemies[(size_t) target].dead >= 0.0f)
+    {
+        float minD = 9999.0f;
+        int bestEnemy = -1;
+        for (int i = 0; i < (int) enemies.size(); ++i)
+        {
+            if (enemies[(size_t) i].dead < 0.0f)
+            {
+                const float d = std::hypot (enemies[(size_t) i].x - hx, enemies[(size_t) i].y - hy);
+                if (d < minD) { minD = d; bestEnemy = i; }
+            }
+        }
+        target = bestEnemy;
+    }
+
+    if (target >= 0 && target < (int) enemies.size() && enemies[(size_t) target].dead < 0.0f)
+    {
+        auto& e = enemies[(size_t) target];
         const float sz = e.kind == 2 ? 2.0f : 1.0f;
-        tx = e.x + 7.0f * sz - 8.0f; ty = e.y + 9.0f * sz - 10.0f;
-        if (std::hypot (tx - hx, ty - hy) < 12.0f * sz)
+        tx = e.x + 7.0f * sz - 8.0f;
+        ty = e.y + 9.0f * sz - 10.0f;
+        if (std::hypot (tx - hx, ty - hy) < 14.0f * sz)
         {
             tx = hx; ty = hy;
             if (atkCd <= 0.0f)
             {
-                atkCd = 0.55f;
+                atkCd = 0.45f;
                 swingT = 0.18f;
                 facingLeft = e.x < hx;
                 typed.postEvent (evSwing, 0.0f, pan (hx));
-                const bool crit = rnd.nextFloat() < 0.12f;
-                hitEnemy (enemies[(size_t) target], damage() * (crit ? 2.0f : 1.0f) * (0.85f + 0.3f * rnd.nextFloat()), crit);
+                const bool crit = rnd.nextFloat() < 0.15f;
+                hitEnemy (e, damage() * (crit ? 2.0f : 1.0f) * (0.85f + 0.3f * rnd.nextFloat()), crit);
             }
         }
     }
-    else target = -1;
+    else
+    {
+        target = -1;
+        // When floor is clear, march to stairs or pick up drops
+        if (stairsOpen)
+        {
+            tx = 104.0f; ty = 24.0f;
+        }
+        else if (! drops.empty())
+        {
+            float minDropD = 9999.0f;
+            float bdx = hx, bdy = hy;
+            for (const auto& dr : drops)
+            {
+                if (dr.t >= 0.0f)
+                {
+                    const float d = std::hypot (dr.x - hx, dr.y - hy);
+                    if (d < minDropD) { minDropD = d; bdx = dr.x - 8.0f; bdy = dr.y - 12.0f; }
+                }
+            }
+            if (minDropD < 9990.0f) { tx = bdx; ty = bdy; }
+        }
+    }
     const float dx = tx - hx, dy = ty - hy, d = std::hypot (dx, dy);
     if (d > 1.0f) { const float s = juce::jmin (d, speed() * dt); hx += dx / d * s; hy += dy / d * s; facingLeft = dx < 0.0f; }
     hx = juce::jlimit (12.0f, 196.0f, hx); hy = juce::jlimit (22.0f, 104.0f, hy);
@@ -498,21 +556,28 @@ void Dungeon::render (sk::cantrip::Pix& px)
         px.rect (sx - 1, 11 - f, 3, 4 + f, rgb (0xe8601e)); px.rect (sx, 12 - f, 1, 3 + f, rgb (0xffd04a)); px.set (sx, 14, rgb (0xfff2a8));
     }
 
-    // health orb and whirlwind orb
-    auto orb = [&] (int cx, int cy, float fill, uint32_t c1, uint32_t c2)
+    // Diablo 2 style Life and Mana globes with gothic claws and fluid reflection
+    auto orb = [&] (int cx, int cy, float fill, uint32_t c1, uint32_t c2, const juce::String& lbl)
     {
-        for (int y = -9; y <= 9; ++y)
-            for (int x = -9; x <= 9; ++x)
+        for (int y = -11; y <= 11; ++y)
+            for (int x = -11; x <= 11; ++x)
             {
-                if (x * x + y * y > 81) continue;
-                const bool lit = y > 9 - 18.0f * fill;
-                px.set (cx + x, cy + y, lit ? (x < -3 ? c1 : c2) : rgb (0x0c0806));
+                if (x * x + y * y > 121) continue;
+                const float wave = 0.6f * std::sin (x * 0.5f + t * 4.0f);
+                const bool lit = y > 11 - 22.0f * fill + wave;
+                px.set (cx + x, cy + y, lit ? (x < -2 ? c1 : c2) : rgb (0x0e0907));
             }
-        for (int a = 0; a < 40; ++a) px.set (cx + (int) std::lround (std::cos (a * 0.157f) * 10.0f), cy + (int) std::lround (std::sin (a * 0.157f) * 10.0f), rgb (0xc9a25a));
-        px.rect (cx - 6, cy - 6, 2, 2, rgb (0xffffff));
+        // Gothic golden filigree prongs & rim
+        for (int a = 0; a < 48; ++a) px.set (cx + (int) std::lround (std::cos (a * 0.131f) * 12.0f), cy + (int) std::lround (std::sin (a * 0.131f) * 12.0f), rgb (0xd9a441));
+        px.rect (cx - 8, cy + 10, 16, 2, rgb (0x8a6428));
+        px.rect (cx - 4, cy + 12, 8, 2, rgb (0x5a3e18));
+        // Glass specular arc
+        px.rect (cx - 7, cy - 7, 3, 2, rgb (0xffffff));
+        px.rect (cx - 5, cy - 5, 2, 2, rgb (0xffeedd));
+        if (lbl.isNotEmpty()) px.text (lbl, cx - (lbl.length() * 6) / 2, cy - 3, rgb (0xffffff));
     };
-    orb (12, H - 12, juce::jlimit (0.0f, 1.0f, hp / (float) maxHp()), rgb (0xe83a2a), rgb (0xa81a14));
-    orb (W - 12, H - 12, juce::jlimit (0.0f, 1.0f, 1.0f - whirlCd / 6.0f), rgb (0x4a7aff), rgb (0x1a3aa8));
+    orb (14, H - 14, juce::jlimit (0.0f, 1.0f, hp / (float) maxHp()), rgb (0xe83a2a), rgb (0x8a120c), juce::String ((int) hp));
+    orb (W - 14, H - 14, juce::jlimit (0.0f, 1.0f, 1.0f - whirlCd / 5.0f), rgb (0x3a7aff), rgb (0x122e8a), whirlCd <= 0.0f ? "WW" : "");
     px.text ("DEPTH " + juce::String (floor), 16, 34, rgb (0xc9a25a));
     // the boss's health
     for (auto& e : enemies)
@@ -794,10 +859,12 @@ BonecrawlEditor::BonecrawlEditor (BonecrawlProcessor& p)
     restButton = &button ("REST AT CAMP", [this] { dungeon.toggleCamp(); typed.setParamFromUi (pRest, dungeon.camping ? 1.0f : 0.0f); });
     placeUnder (potionButton);
     setting (pMix);
-    setting (pBattle, "Battle");
+    setting (pBattle, "Battle Sounds");
+    setting (pMuteSfx, "Mute Combat SFX");
     setting (pOutput);
     setting (pCeiling);
     outputSettings();
+    settingButton ("RESTORE RUN PROGRESS", [this] { restoreRun(); });
     settingButton ("NEW RUN", [this]
     {
         dungeon.level = 1; dungeon.xp = 0; dungeon.gold = 0; dungeon.floor = 1; dungeon.potions = 2; dungeon.kills = 0; dungeon.hasBag = false;
@@ -810,7 +877,46 @@ BonecrawlEditor::BonecrawlEditor (BonecrawlProcessor& p)
 
 BonecrawlEditor::~BonecrawlEditor() { saveRun(); }
 
-void BonecrawlEditor::saveRun() { proc.state->state.setProperty ("run", dungeon.save(), nullptr); }
+void BonecrawlEditor::saveRun()
+{
+    proc.state->state.setProperty ("run", dungeon.save(), nullptr);
+    snapshotActiveRun();
+}
+
+void BonecrawlEditor::snapshotActiveRun()
+{
+    proc.state->state.setProperty ("actRun", dungeon.save(), nullptr);
+    for (int s = 0; s < kSlots; ++s)
+    {
+        const auto g = equipped (s);
+        proc.state->state.setProperty ("actGearT_" + juce::String (s), g.type, nullptr);
+        proc.state->state.setProperty ("actGearA_" + juce::String (s), g.amount, nullptr);
+        proc.state->state.setProperty ("actGearR_" + juce::String (s), g.rarity, nullptr);
+    }
+}
+
+void BonecrawlEditor::restoreRun()
+{
+    const auto r = proc.state->state.getProperty ("actRun", "").toString();
+    if (r.isNotEmpty())
+        dungeon.load (r);
+    for (int s = 0; s < kSlots; ++s)
+    {
+        const int t = (int) proc.state->state.getProperty ("actGearT_" + juce::String (s), -1);
+        if (t >= 0)
+        {
+            Gear g;
+            g.slot = s;
+            g.type = t;
+            g.amount = (float) proc.state->state.getProperty ("actGearA_" + juce::String (s), 0.0f);
+            g.rarity = (int) proc.state->state.getProperty ("actGearR_" + juce::String (s), 0);
+            equip (g);
+        }
+    }
+    proc.state->state.setProperty ("run", dungeon.save(), nullptr);
+    dungeon.say (60.0f, 40.0f, "RUN PROGRESS RESTORED", rgb (0xffd04a));
+    repaint();
+}
 
 bcr::Gear BonecrawlEditor::equipped (int slot) const
 {

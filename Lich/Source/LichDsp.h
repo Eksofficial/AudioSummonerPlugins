@@ -310,6 +310,9 @@ namespace lch
             spiritHp.highpass (sr, 900.0, 0.7);
             deEssHp.highpass (sr, 4500.0, 0.7);
             breathBp.bandpass (sr, 1800.0, 0.8);
+            growlLp.lowpass (sr, 4200.0, 0.7);
+            whisperLp.lowpass (sr, 3800.0, 0.7);
+            whisperHp.highpass (sr, 800.0, 0.7);
             echoLp.c = sk::lpCoef (3200.0, sr);
             echoHp.c = sk::lpCoef (120.0, sr);
             growlDrift.set (sr, 0.4);
@@ -344,7 +347,7 @@ namespace lch
             for (auto& f : formant) f.reset();
             for (auto& f : secFormant) f.reset();
             fxRing.clear(); echoRing.clear(); stutRing.clear(); combRing.clear();
-            for (auto* f : { &subLpA, &subLpB, &spiritHp, &deEssHp, &breathBp, &gargleBp }) f->reset();
+            for (auto* f : { &subLpA, &subLpB, &spiritHp, &deEssHp, &breathBp, &gargleBp, &growlLp, &whisperLp, &whisperHp }) f->reset();
             echoLp.s = echoHp.s = 0.0;
             tracker.reset(); bank.reset(); hissW.reset(); preW.reset();
             dropT = 0; dropGain = 1.0; dropTgt = 1.0; holdN = 0;
@@ -429,9 +432,9 @@ namespace lch
             // the creature's resonances, moved by Throat (the voice's own shape moves in the bank)
             const double k = std::pow (2.0, throat / 12.0);
             for (int i = 0; i < 3; ++i)
-                formant[(size_t) i].peaking (sr, c.f[i] * k, 2.2 + i * 0.6, c.g[i]);
-            tiltLo.lowShelf (sr, 250.0, -throat * 0.3 + c.tilt * -0.5);
-            tiltHi.highShelf (sr, 3200.0, throat * 0.35 + c.tilt);
+                formant[(size_t) i].peaking (sr, c.f[i] * k, 3.2 + i * 0.8, c.g[i]);
+            tiltLo.lowShelf (sr, 250.0, -throat * 0.35 + c.tilt * -0.9);
+            tiltHi.highShelf (sr, 3200.0, throat * 0.4 + c.tilt * 1.4);
             hp.highpass (sr, c.hp, 0.7);
             lp.lowpass (sr, c.lp, 0.7);
             for (int i = 0; i < 2; ++i) ribD[(size_t) i] = c.rib[i] * 0.001 * sr * std::pow (2.0, -throat / 24.0);
@@ -443,7 +446,7 @@ namespace lch
             {
                 const auto& s = table()[second];
                 for (int i = 0; i < 3; ++i)
-                    secFormant[(size_t) i].peaking (sr, s.f[i] * k, 2.2 + i * 0.6, s.g[i]);
+                    secFormant[(size_t) i].peaking (sr, s.f[i] * k, 3.2 + i * 0.8, s.g[i]);
                 secHp.highpass (sr, s.hp, 0.7);
                 secLp.lowpass (sr, s.lp, 0.7);
             }
@@ -765,19 +768,19 @@ namespace lch
         {
             static const Creature t[kNumCreatures] =
             {
-                //  formants Hz             gains dB      tilt  ribcage ms     growl  rasp+ sub   spread oct    lag     lp       hp     vib   vibHz rot+   buzz  buzzHz mouths mono  crush
-                { { 350, 900, 2200 },   { 6, 4, 3 },  -2.0, { 4.1, 6.3 },   62.0, 0.20, 0.0, 18.0,  0.0, 0.004,  7000.0,  60.0,  0.0, 0.0, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Ghoul
-                { { 500, 1500, 3200 },  { 3, 5, 6 },   3.0, { 2.3, 3.7 },    0.0, 0.00, 0.0, 30.0, 12.0, 0.012, 12000.0, 180.0, 15.0, 4.0, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Wraith
-                { { 300, 1100, 2600 },  { 5, 3, 4 },  -1.0, { 5.2, 7.9 },   38.0, 0.10, 0.3, 22.0,-12.0, 0.020,  9000.0,  50.0,  0.0, 0.0, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Lich
-                { { 900, 2400, 4200 },  { 6, 8, 7 },   4.0, { 1.7, 2.9 },    0.0, 0.05, 0.0, 45.0, 12.0, 0.010, 14000.0, 250.0, 38.0, 5.5, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Banshee
-                { { 450, 1300, 2800 },  { 4, 4, 3 },   0.0, { 3.3, 5.1 },   50.0, 0.15, 0.0, 12.0,  0.0, 0.006,  6000.0, 120.0,  0.0, 0.0, 0.25,  0.0,   0.0, 0.0,   0.0, 0.0 },  // Revenant
-                { { 220, 700, 2000 },   { 8, 4, 2 },  -4.0, { 6.5, 9.4 },   42.0, 0.25, 0.7, 15.0,-12.0, 0.015,  8000.0,  35.0,  0.0, 0.0, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Demon
-                { { 250, 650, 1800 },   { 9, 5, 3 },  -3.0, { 7.5, 11.2 },  28.0, 0.20, 0.6, 14.0,-12.0, 0.020,  7500.0,  30.0,  0.0, 0.0, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Dragon
-                { { 320, 800, 2100 },   { 7, 5, 3 },  -2.0, { 5.8, 8.6 },   48.0, 0.25, 0.4, 16.0,  0.0, 0.008,  8000.0,  45.0,  0.0, 0.0, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Orc / Troll
-                { { 700, 1700, 3600 },  { 5, 9, 6 },   3.0, { 1.9, 3.1 },   70.0, 0.15, 0.0, 20.0, 12.0, 0.006, 13000.0, 200.0, 10.0, 8.0, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Goblin
-                { { 1200, 2800, 5200 }, { 6, 8, 6 },   2.0, { 1.2, 1.9 },    0.0, 0.10, 0.2, 35.0,  0.0, 0.003, 12000.0, 180.0,  0.0, 0.0, 0.0,   0.55, 165.0, 0.0,  0.0, 0.0 },  // Insectoid
-                { { 280, 950, 2500 },   { 7, 3, 5 },  -1.0, { 8.8, 13.3 },  33.0, 0.10, 0.4, 40.0,-12.0, 0.025,  9000.0,  40.0,  8.0, 1.3, 0.0,   0.0,   0.0, 0.8,   0.0, 0.0 },  // Eldritch
-                { { 800, 1800, 3000 },  { 7, 6, 6 },   1.0, { 3.0, 4.5 },    0.0, 0.05, 0.0,  4.0,  0.0, 0.004,  8500.0,  90.0,  0.0, 0.0, 0.0,   0.0,   0.0, 0.0, 110.0, 0.5 },  // Construct
+                //  formants Hz             gains dB        tilt  ribcage ms      growl  rasp+ sub   spread oct    lag     lp       hp     vib   vibHz rot+   buzz  buzzHz mouths mono  crush
+                { { 380, 1100, 2400 },  { 13, 10, 8 },  -3.0, { 3.8, 5.8 },    55.0, 0.35, 0.2, 18.0,  0.0, 0.004,  6800.0,  70.0,  0.0, 0.0, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Ghoul
+                { { 600, 1800, 3800 },  { 8, 14, 15 },   7.0, { 1.8, 3.0 },     0.0, 0.00, 0.0, 38.0, 12.0, 0.012, 13000.0, 220.0, 22.0, 4.5, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Wraith
+                { { 260, 920, 2200 },   { 15, 9, 11 },  -4.0, { 7.2, 11.5 },   40.0, 0.18, 0.65, 24.0,-12.0, 0.024,  8500.0,  40.0,  0.0, 0.0, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Lich
+                { { 1100, 2900, 4800 }, { 14, 18, 16 },  8.0, { 1.4, 2.2 },     0.0, 0.08, 0.0, 50.0, 12.0, 0.010, 15000.0, 320.0, 42.0, 6.5, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Banshee
+                { { 420, 1200, 2600 },  { 11, 10, 7 },  -1.0, { 4.5, 6.8 },    48.0, 0.30, 0.2, 14.0,  0.0, 0.006,  5500.0, 100.0,  0.0, 0.0, 0.40,  0.0,   0.0, 0.0,   0.0, 0.0 },  // Revenant
+                { { 180, 580, 1600 },   { 17, 12, 8 },  -8.0, { 8.5, 12.8 },   46.0, 0.45, 0.95, 20.0,-12.0, 0.018,  7500.0,  30.0,  0.0, 0.0, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Demon
+                { { 160, 520, 1400 },   { 18, 14, 9 },  -9.0, { 10.5, 15.6 },  32.0, 0.35, 0.85, 16.0,-12.0, 0.025,  7000.0,  25.0,  0.0, 0.0, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Dragon
+                { { 320, 780, 1900 },   { 14, 11, 7 },  -4.0, { 6.2, 9.4 },    52.0, 0.40, 0.5, 16.0,  0.0, 0.008,  7500.0,  45.0,  0.0, 0.0, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Orc / Troll
+                { { 850, 2100, 4100 },  { 12, 17, 14 },  6.0, { 1.5, 2.5 },    68.0, 0.28, 0.0, 22.0, 12.0, 0.006, 13500.0, 240.0, 14.0, 8.5, 0.0,   0.0,   0.0, 0.0,   0.0, 0.0 },  // Goblin
+                { { 1300, 3100, 5600 }, { 14, 16, 15 },  4.0, { 1.1, 1.8 },     0.0, 0.18, 0.2, 38.0,  0.0, 0.003, 12500.0, 200.0,  0.0, 0.0, 0.0,   0.75, 185.0, 0.0,  0.0, 0.0 },  // Insectoid
+                { { 240, 880, 2300 },   { 15, 8, 12 },  -3.0, { 9.5, 14.2 },   35.0, 0.22, 0.6, 45.0,-12.0, 0.028,  8500.0,  35.0, 12.0, 1.5, 0.0,   0.0,   0.0, 1.0,   0.0, 0.0 },  // Eldritch
+                { { 750, 1650, 2800 },  { 14, 12, 13 },  2.0, { 3.2, 4.8 },     0.0, 0.10, 0.0,  6.0,  0.0, 0.004,  8000.0,  90.0,  0.0, 0.0, 0.0,   0.0,   0.0, 0.0, 110.0, 0.75 }, // Construct
             };
             return t;
         }
@@ -932,47 +935,48 @@ namespace lch
             const double f0o = tracker.voiced ? tracker.f0 * std::pow (2.0, (pitchSt * 100.0 + possCents) / 1200.0) : 90.0;
             switch (growlType)
             {
-                case 0:   // vocal fry: a creaking pulse train
+                case 0:   // vocal fry: a pitch-tracked rhythmic glottal creak (no white noise)
                 {
-                    if ((fryT -= 1.0) <= 0.0)
-                    {
-                        fryT = sr / rng.range (32.0, 68.0);
-                        fryE = 0.7 + 0.3 * rng.uni();
-                    }
-                    fryE *= fryDecay;
-                    const double y = std::tanh (v * (1.0 + 4.0 * g)) / std::sqrt (1.0 + 4.0 * g);
-                    return v + (y * (0.12 + 2.1 * fryE) - v) * g;
+                    const double fryFreq = tracker.voiced ? sk::clampd (f0o * 0.45, 28.0, 68.0) : 44.0;
+                    frySubPh += fryFreq / sr;
+                    if (frySubPh >= 1.0) frySubPh -= 1.0;
+                    const double pulse = std::exp (-22.0 * frySubPh);
+                    double y = v * (0.25 + 1.8 * pulse);
+                    y = std::tanh (y * (1.0 + 3.0 * g));
+                    return v + (y - v) * g;
                 }
-                case 1:   // death growl: false cords rattling at half your pitch, an octave below, driven
+                case 1:   // death growl: false cords subharmonic rattle an octave down with warm throat drive
                 {
                     growlSubPh += 0.5 * f0o / sr;
                     if (growlSubPh >= 1.0) { growlSubPh -= 1.0; rattle = 0.75 + 0.5 * rng.uni(); }
                     const double m = 0.5 + 0.5 * sk::sin01 (growlSubPh);
-                    double y = v * (0.25 + 1.5 * m * m * rattle);
-                    y += growlSh.process (inRing, 0.0) * 0.55;
-                    const double drive = 1.0 + 16.0 * g;
-                    y = std::tanh (y * drive) / std::sqrt (drive) * 1.4;
-                    return v + (y - v) * g;
+                    double y = v * (0.35 + 1.4 * m * m * rattle);
+                    y += growlSh.process (inRing, 0.0) * 0.6;
+                    double driven = std::tanh (y * (1.0 + 7.5 * g));
+                    driven = growlLp.process (driven);
+                    return v + (driven * 1.3 - v) * g;
                 }
-                case 2:   // roar: driven hard, with breath, and a rough flutter
+                case 2:   // roar: deep chest drive and cavernous guttural swell without noise injection
                 {
-                    const double drive = 1.0 + 22.0 * g;
-                    double y = std::tanh (v * drive) / std::sqrt (drive) * 1.5;
-                    y *= 1.0 - 0.35 * g * roarAmNow;
-                    y += breathBp.process (rng.bip()) * vl * 1.8;
-                    return v + (y - v) * g;
+                    const double drive = 1.0 + 9.0 * g;
+                    double lowV = subLpA.process (v);
+                    double y = std::tanh ((v + lowV * 1.3) * drive) / std::sqrt (drive);
+                    y *= 1.0 - 0.25 * g * roarAmNow;
+                    y = growlLp.process (y);
+                    return v + (y * 1.35 - v) * g;
                 }
-                case 3:   // gargle: bubbling, wet
+                case 3:   // gargle: bubbling, wet undead throat
                 {
-                    double y = v * (1.0 - 0.85 * gargleNow * g + 0.25);
+                    double y = v * (1.0 - 0.7 * gargleNow * g + 0.3);
                     y = gargleBp.process (y);
-                    y = std::tanh (y * 2.0) * 0.8;
+                    y = std::tanh (y * 2.4);
                     return v + (y - v) * g;
                 }
-                default:  // hiss: the voice as breath
+                default:  // hiss: spectral phantom whisper bandpassed away from harsh high frequencies
                 {
-                    const double y = hissW.process (v, rng.bip());
-                    return v + (y - v) * g;
+                    double y = hissW.process (v, rng.bip());
+                    y = whisperLp.process (whisperHp.process (y));
+                    return v + (y * 1.4 - v) * g;
                 }
             }
         }
@@ -1066,10 +1070,10 @@ namespace lch
         double bankBlend = 1, bankX = 0, voicedS = 0, monoC = 0, subHz = 60, subPh = 0;
 
         // growl
-        double growl = 0, fryT = 0, fryE = 0, fryDecay = 0.995, growlSubPh = 0, rattle = 1, roarAmNow = 0;
+        double growl = 0, fryT = 0, fryE = 0, fryDecay = 0.995, frySubPh = 0, growlSubPh = 0, rattle = 1, roarAmNow = 0;
         double gargleNow = 0.5, gargleTgt = 0.5;
         int growlType = 1, gargleT = 0;
-        sk::Biquad breathBp, gargleBp;
+        sk::Biquad breathBp, gargleBp, growlLp, whisperLp, whisperHp;
         Whisperer hissW;
 
         // second voice, creature tricks

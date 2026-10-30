@@ -1,0 +1,10 @@
+{
+  "name": "audio-summoner-plugins",
+  "version": "1.0.0",
+  "private": true,
+  "description": "JUCE C++ VST3 Plugins built on Summoner Kit",
+  "scripts": {
+    "dev": "python3 -m http.server 3000 --bind 0.0.0.0",
+    "build": "cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release --parallel"
+  }
+}

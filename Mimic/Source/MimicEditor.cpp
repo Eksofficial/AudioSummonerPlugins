@@ -378,16 +378,16 @@ MimicEditor::MimicEditor (MimicProcessor& p)
       typed (p), vault (p, *this)
 {
     setScene (vault);
-    bar (pChest);
-    bar (pMix);
+    bar (pMix, "Effect");
+    bar (pFanfare, "Fanfare");
     row (stashRow);
     button ("OPEN", [this] { open(); });
     pityLabel.ed = this;
     placeUnder (pityLabel);
-    setting (pFanfare);
     setting (pOutput);
     setting (pCeiling);
     outputSettings();
+    settingButton ("RESET", [this] { resetAll(); });
 
     af::Item it;
     for (auto& tok : juce::StringArray::fromTokens (proc.state->state.getProperty ("stash", "").toString(), ";", ""))
@@ -494,7 +494,7 @@ void MimicEditor::keepCurrent()
     const auto c = current();
     for (auto& it : stash) if (af::encode (it) == af::encode (c)) return;
     stash.insert (stash.begin(), c);
-    stacked.insert (stacked.begin(), false);
+    stacked.insert (stacked.begin(), true);
     if (solo >= 0) ++solo;
     if ((int) stash.size() > StashRow::kVisible)
     {
@@ -532,7 +532,9 @@ void MimicEditor::markFound (const af::Item& it)
 void MimicEditor::open()
 {
     if (vault.state() == Vault::State::shaking || vault.state() == Vault::State::mimic) return;
-    const int chest = juce::roundToInt (typed.getParam (pChest));
+    const float roll = rnd.nextFloat();
+    const int chest = roll < 0.40f ? 0 : (roll < 0.70f ? 1 : (roll < 0.90f ? 2 : 3));
+    typed.setParamFromUi (pChest, (float) chest);
     const int p = pity() + 1;
     const bool guaranteed = p >= 20;
     // a mimic first (never on the guaranteed chest): then there is no item until you beat it
@@ -566,10 +568,35 @@ void MimicEditor::revealNow()
     }
     if (! havePending) return;
     havePending = false;
+    const auto prev = current();
+    if (prev.rarity > 0 || prev.type[0] > 0)
+        keepCurrent();
     wear (pending);
     markFound (pending);
     typed.postEvent (evReveal, (float) pending.rarity);
     vault.showItem (pending);
+}
+
+void MimicEditor::resetAll()
+{
+    stash.clear();
+    stacked.clear();
+    solo = -2;
+    setPity (0);
+    proc.state->state.setProperty ("found", "", nullptr);
+    proc.state->state.setProperty ("stash", "", nullptr);
+    proc.state->state.setProperty ("stashOn", "", nullptr);
+    proc.state->state.setProperty ("solo", -2, nullptr);
+    af::Item starter;
+    starter.rarity = 0;
+    starter.chest = 0;
+    starter.seed = 0;
+    starter.type[0] = af::echo;
+    starter.amount[0] = 0.25f;
+    wear (starter);
+    applyStack();
+    vault.mimicLeaves();
+    repaint();
 }
 
 void MimicEditor::hitMimic()

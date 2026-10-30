@@ -150,6 +150,21 @@ void LichMap::drawSkull (juce::Graphics& g, juce::Point<float> c, float s, int c
         g.fillPath (slit);
     }
 
+    // weeping spectral tears down cheekbones
+    if (view.level > 0.04f || eyes > 0.2f)
+    {
+        const float tA = juce::jlimit (0.2f, 0.85f, view.level * 2.5f + eyes * 0.4f);
+        for (float side : { -1.0f, 1.0f })
+        {
+            juce::Path tear;
+            tear.startNewSubPath (P (side * 0.40f, 0.16f));
+            tear.quadraticTo (P (side * 0.46f, 0.45f), P (side * 0.36f, 0.76f));
+            g.setColour (soul.withAlpha (tA));
+            g.strokePath (tear, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            glow (g, P (side * 0.36f, 0.76f), 0.16f * s * eyes, soul, 0.45f * tA);
+        }
+    }
+
     // nose
     auto nose = poly ({ F (0.0f, 0.26f), F (-0.14f, 0.52f), F (0.14f, 0.52f) });
     g.setColour (juce::Colours::black.withAlpha (0.85f)); g.fillPath (nose);
@@ -177,18 +192,53 @@ void LichMap::drawSkull (juce::Graphics& g, juce::Point<float> c, float s, int c
         g.drawLine (juce::Line<float> (P (x, 0.9f + open), P (x, 1.06f + open)), 1.2f);
 
     // ---- what's on top: the crown, horns, stitches, an iron band ----
-    if (creature == 2)   // the crown of the lich
+    if (creature == 2)   // The Demilich Crown
     {
-        auto crown = poly ({ F (-0.78f, -0.88f), F (-0.86f, -1.38f), F (-0.55f, -1.12f), F (-0.36f, -1.5f), F (-0.18f, -1.16f), F (0.0f, -1.72f),
-                             F (0.18f, -1.16f), F (0.36f, -1.5f), F (0.55f, -1.12f), F (0.86f, -1.38f), F (0.78f, -0.88f) });
-        g.setColour (skc::bg); g.fillPath (crown);
-        g.setColour (soul.withAlpha (0.9f)); g.strokePath (crown, line);
-        g.strokePath (poly ({ F (-0.8f, -1.0f), F (0.8f, -1.0f) }, false), thin);
-        // a soul gem in the centre spike, and two small ones
-        auto gem = poly ({ F (0.0f, -1.3f), F (-0.07f, -1.17f), F (0.0f, -1.04f), F (0.07f, -1.17f) });
-        glow (g, P (0.0f, -1.17f), 0.25f * s * (0.6f + eyes), soul, 0.3f + 0.5f * eyes);
-        g.setColour (soul.brighter (0.4f)); g.fillPath (gem);
-        for (float x : { -0.42f, 0.42f }) g.fillEllipse (juce::Rectangle<float> (P (x - 0.035f, -0.97f), P (x + 0.035f, -0.9f)));
+        // 1. Heavy obsidian & bone coronet: 5 towering jagged prongs
+        auto crown = poly ({ F (-0.84f, -0.88f), F (-0.95f, -1.55f), F (-0.65f, -1.20f), F (-0.42f, -1.90f),
+                             F (-0.18f, -1.35f), F (0.0f, -2.25f),
+                             F (0.18f, -1.35f),  F (0.42f, -1.90f), F (0.65f, -1.20f), F (0.95f, -1.55f), F (0.84f, -0.88f) });
+        g.setColour (juce::Colour (0xff0c1014)); g.fillPath (crown);
+        g.setColour (soul.withAlpha (0.95f)); g.strokePath (crown, line);
+
+        // Circlet band and runic etching
+        g.strokePath (poly ({ F (-0.84f, -0.98f), F (0.84f, -0.98f) }, false), thin);
+        g.strokePath (poly ({ F (-0.80f, -1.10f), F (0.80f, -1.10f) }, false), thin);
+        for (float rx : { -0.6f, -0.3f, 0.0f, 0.3f, 0.6f })
+            g.drawLine (juce::Line<float> (P (rx, -1.10f), P (rx, -0.98f)), 1.0f);
+
+        // 2. Three Faceted Soul Gems: center diamond + two temple gems
+        const auto soulColor = juce::Colour (0xff20e8a8);
+        const float gemPulse = 0.55f + 0.45f * jaw + 0.35f * eyes;
+
+        // Center Soul Diamond
+        auto cGem = poly ({ F (0.0f, -1.82f), F (-0.11f, -1.55f), F (0.0f, -1.28f), F (0.11f, -1.55f) });
+        glow (g, P (0.0f, -1.55f), 0.35f * s * gemPulse, soulColor, 0.4f + 0.55f * gemPulse);
+        g.setColour (soulColor.brighter (0.4f)); g.fillPath (cGem);
+        g.setColour (juce::Colours::white.withAlpha (0.85f));
+        g.strokePath (cGem, thin);
+        g.drawLine (juce::Line<float> (P (0.0f, -1.82f), P (0.0f, -1.28f)), 0.8f);
+        g.drawLine (juce::Line<float> (P (-0.11f, -1.55f), P (0.11f, -1.55f)), 0.8f);
+
+        // Left and Right Temple Soul Gems
+        for (float side : { -1.0f, 1.0f })
+        {
+            auto sGem = poly ({ F (side * 0.42f, -1.48f), F (side * 0.34f, -1.30f), F (side * 0.42f, -1.12f), F (side * 0.50f, -1.30f) });
+            glow (g, P (side * 0.42f, -1.30f), 0.22f * s * gemPulse, soulColor, 0.3f + 0.4f * gemPulse);
+            g.setColour (soulColor.brighter (0.3f)); g.fillPath (sGem);
+            g.setColour (juce::Colours::white.withAlpha (0.75f)); g.strokePath (sGem, thin);
+        }
+
+        // 3. Orbiting Soul Wisps circling the crown
+        for (int w = 0; w < 3; ++w)
+        {
+            const float wAngle = (float) time * 2.2f + (float) w * 2.0944f;
+            const float wx = std::cos (wAngle) * 0.96f;
+            const float wy = -1.52f + std::sin (wAngle) * 0.32f;
+            glow (g, P (wx, wy), 0.18f * s, soulColor, 0.55f + 0.25f * std::sin (wAngle * 2.0f));
+            g.setColour (juce::Colours::white);
+            g.fillEllipse (juce::Rectangle<float> (P (wx - 0.03f, wy - 0.03f), P (wx + 0.03f, wy + 0.03f)));
+        }
     }
     else if (creature == 5)   // horns
     {

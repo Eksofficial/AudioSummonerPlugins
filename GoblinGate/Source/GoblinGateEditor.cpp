@@ -262,12 +262,13 @@ void GateScene::render (sk::cantrip::Pix& px)
         const float ratio = std::pow (2.0f, st / 12.0f);
         const juce::String sp = "X" + juce::String (ratio, ratio < 1.0f ? 3 : 2) + "  " + (st >= 0.0f ? "+" : "") + juce::String (st, 2) + " ST";
         px.text (sp, 4, 4, rgb (0xd9a441));
+        if (param (pLoop) > 0.5f) px.text ("[LOOP]", W - 42, 4, rgb (0xd9a441));
         juce::String line;
         if (msgT > 0.0f) line = msg;
         else if (view.recording) line = "RECORDING " + juce::String (view.recProgress * Dsp::kMaxSeconds, 1) + " S";
         else if (view.armed) line = "ARMED: PLAY YOUR TRACK";
         else if (! view.hasSound) line = "ARM INPUT OR DROP A SOUND";
-        else if (view.playing) line = "LISTENING... CLICK TO STOP";
+        else if (view.playing) line = (param (pLoop) > 0.5f ? "LOOPING... CLICK TO STOP" : "LISTENING... CLICK TO STOP");
         else line = "CLICK THE GATE TO LISTEN";
         px.text (line, 4, 13, rgb (0xf0ead2));
     }
@@ -380,6 +381,7 @@ GoblinGateEditor::GoblinGateEditor (GoblinGateProcessor& p)
     bar (pRamp);
     armButton = &button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
     placeUnder (chip);
+    setting (pLoop);
     setting (pRampTime);
     setting (pStumble);
     setting (pSilence, "Silence Stop");

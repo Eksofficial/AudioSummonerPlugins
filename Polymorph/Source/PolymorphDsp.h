@@ -6,6 +6,7 @@
 #include "SkSpatial.h"
 #include "PolymorphParams.h"
 #include <array>
+#include <cmath>
 
 namespace poly
 {
@@ -26,6 +27,8 @@ namespace poly
             reverb.setDiffusion (0.6);
             limiter.prepare (sr);
             spatial.prepare (sr);
+            spatial.place (panL, -0.52, 0.0, 1.0, 0.0);
+            spatial.place (panR, 0.52, 0.0, 0.0, 1.0);
             reset();
         }
 
@@ -37,9 +40,10 @@ namespace poly
             for (auto& f : formants) f.reset();
         }
 
-        void setOutput (sk::Spatial::OutMode mode, bool lfe)
+        void setOutput (sk::OutMode mode, double lfe)
         {
-            spatial.setOutput (mode, lfe);
+            spatial.setLfe (lfe);
+            if (mode != spatial.mode()) spatial.setMode (mode);
         }
 
         void regenerate (uint32_t seed)
@@ -55,9 +59,9 @@ namespace poly
             }
         }
 
-        void event (int ev, int a = 0, int b = 0, int c = 0)
+        void event (int ev, float a = 0.0f, float b = 0.0f, float c = 0.0f)
         {
-            juce::ignoreUnused (b, c);
+            juce::ignoreUnused (a, b, c);
             if (ev == evZap)
             {
                 zapCount++;
@@ -71,7 +75,7 @@ namespace poly
             mutate = p[pMutate] * 0.01f;
             dry = p[pDry] * 0.01f;
             outGain = sk::dbToLin (p[pOutput]);
-            limiter.setCeiling (p[pCeiling]);
+            limiter.setCeiling (sk::dbToLin (p[pCeiling]));
 
             if (p[pBackfire] > 0.5f && !lastBackfire)
                 command (cmdBackfire);
@@ -102,19 +106,18 @@ namespace poly
             double mixL = inL * dry + wetL * vocalize;
             double mixR = inR * dry + wetR * vocalize;
 
-            spatial.bus.clear();
-            spatial.place (0, mixL, -0.4, 0.3);
-            spatial.place (1, mixR, 0.4, 0.3);
-            spatial.render (out8);
+            spatial.begin (bus);
+            bus.add (mixL, panL);
+            bus.add (mixR, panR);
+            bus.scaleAll (outGain);
+            spatial.render (bus, out8);
 
-            for (int ch = 0; ch < 8; ++ch)
-                out8[ch] *= outGain;
-            limiter.process (out8, spatial.numChannels());
+            limiter.process (out8, spatial.outputs());
         }
 
-        int getLatencySamples() const { return limiter.latencySamples(); }
+        int getLatencySamples() const { return limiter.latency(); }
 
-        void fillView (View& v)
+        void fillView (View& v) const
         {
             v.menagerie = menagerie;
             v.vocalize = vocalize * 100.0f;
@@ -135,6 +138,8 @@ namespace poly
         sk::Fdn8 reverb;
         sk::Limiter limiter;
         sk::Spatial spatial;
+        sk::Bus bus;
+        sk::Pan panL, panR;
         std::array<sk::Biquad, 2> formants;
     };
 }

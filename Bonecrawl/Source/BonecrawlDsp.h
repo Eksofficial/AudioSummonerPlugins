@@ -110,7 +110,7 @@ namespace bcr
             }
             chain.set (types, amts, bpm, kSlots);
             mix = v[pMix] / 100.0;
-            battle = v[pBattle] / 100.0;
+            battle = (v[pMuteSfx] > 0.5f ? 0.0 : v[pBattle] / 100.0);
             outGain = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             dirty = false;

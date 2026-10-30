@@ -75,7 +75,7 @@ PolymorphPasture::PolymorphPasture (PolymorphProcessor& p) : Scene (p), typed (p
 void PolymorphPasture::update (float dt)
 {
     juce::ignoreUnused (dt);
-    typed.fillView (view);
+    typed.copyView (view);
 
     while ((int) critters.size() < view.menagerie)
         critters.push_back ({ (float) (40 + rnd.nextInt (160)), (float) (35 + rnd.nextInt (70)),
@@ -101,21 +101,21 @@ void PolymorphPasture::render (sk::cantrip::Pix& px)
     px.fill (rgb (0x172818));
     // Fence line
     for (int x = 0; x < 224; x += 28)
-        px.box (x, 26, 3, 10, rgb (0x452b1f));
-    px.box (0, 30, 224, 2, rgb (0x5c3a2a));
+        px.rect (x, 26, 3, 10, rgb (0x452b1f));
+    px.rect (0, 30, 224, 2, rgb (0x5c3a2a));
 
     // Wizard at left
-    px.sprite (12, 60, wizardSpr);
+    px.sprite (wizardSpr, 12, 60);
 
     // Wand glow
-    px.box (24, 62, 3, 3, rgb (0xe879f9));
+    px.rect (24, 62, 3, 3, rgb (0xe879f9));
 
     // Critters
     for (const auto& c : critters)
     {
         int yOff = (int) (std::sin (c.bob) * 1.5f);
         if (c.type >= 0 && c.type < 6)
-            px.sprite ((int) c.x, (int) c.y + yOff, critterSpr[(size_t) c.type]);
+            px.sprite (critterSpr[(size_t) c.type], (int) c.x, (int) c.y + yOff);
     }
 }
 
@@ -129,7 +129,7 @@ void PolymorphPasture::sceneDown (juce::Point<float> p, const juce::MouseEvent& 
         {
             critters[i].type = (critters[i].type + 1 + rnd.nextInt (5)) % 6;
             critters[i].poof = 1.0f;
-            typed.sendEvent (evZap, (int) i);
+            typed.postEvent (evZap, (float) i);
             break;
         }
     }
@@ -137,16 +137,19 @@ void PolymorphPasture::sceneDown (juce::Point<float> p, const juce::MouseEvent& 
 
 //==============================================================================
 PolymorphEditor::PolymorphEditor (PolymorphProcessor& p)
-    : Editor (p, sk::cantrip::Spec { "POLYMORPH", "WAND BACKFIRE", "A magical zoo where your track turns into animals." }),
+    : Editor (p, sk::cantrip::Spec { "POLYMORPH", sk::ui::Emblem::hat, "A magical zoo where your track turns into animals." }),
       typed (p), pasture (p)
 {
-    setScene (&pasture);
+    setScene (pasture);
 }
 
 void PolymorphEditor::footer (juce::String& left, juce::String& right)
 {
+    Editor::footer (left, right);
     poly::Dsp::View v;
-    typed.fillView (v);
-    left = "Menagerie: " + juce::String (v.menagerie) + " animals";
-    right = "Zaps: " + juce::String (v.zaps) + " | Backfires: " + juce::String (v.backfires);
+    if (typed.copyView (v))
+    {
+        left = "Menagerie: " + juce::String (v.menagerie) + " animals";
+        right = "Zaps: " + juce::String (v.zaps) + " | Backfires: " + juce::String (v.backfires);
+    }
 }

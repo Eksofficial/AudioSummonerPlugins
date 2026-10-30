@@ -29,20 +29,52 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.1.0 | Castbound | 1.1.0 |
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
-| Beastiary | 1.2.0 | Lich | 1.2.0 |
+| Beastiary | 1.2.0 | Lich | 1.3.0 |
 | Siegecraft | 1.1.0 | Reliquary | 1.1.0 |
 | Haunt | 1.1.0 | Portal | 1.1.0 |
-| Incant | 1.1.0 | Gnomicide | 1.1.1 |
-| Hearth | 1.1.0 | Mimic | 1.1.1 |
-| Weathercaller | 1.1.0 | Bonecrawl | 1.1.1 |
+| Incant | 1.1.0 | Gnomicide | 1.2.0 |
+| Hearth | 1.1.0 | Mimic | 1.2.0 |
+| Weathercaller | 1.1.0 | Bonecrawl | 1.2.0 |
 | | | ItsComing | 1.1.1 |
-| | | GoblinGate | 1.0.1 |
+| | | GoblinGate | 1.1.0 |
 | | | Bramble | 1.0.0 |
-| | | Polymorph | 1.0.0 |
+| | | Polymorph | 1.1.0 |
 | Descent | 1.1.0 | | |
 
 ## Changelog
 Newest first.
+
+### Polymorph 1.1.0 (2026-10-30, pushed; not built or auditioned yet)
+- Engine fix: updated spatial bus placement and limiter integration to match Summoner Kit SkSpatial and SkDsp APIs, ensuring clean compilation and robust multi-channel output rendering.
+
+### Bonecrawl 1.2.0 (2026-10-30, pushed; not built or auditioned yet)
+- Auto-battler engine: hero autonomously acquires and advances on the nearest target, performs auto-attacks in melee range, executes auto-Whirlwind when swarmed by 3 or more monsters, drinks belt potions automatically when critically wounded (<38% HP), and marches to the stairs once a depth is cleared.
+- Visuals: Diablo 2 gothic Life and Mana/Whirlwind globes with claw brackets, specular glass highlights, animated fluid level, and numeric readouts.
+- Sound effects mute: added `Mute Combat SFX` parameter and drawer toggle to silence combat Foley/groans while keeping the full 5-slot item audio chain processing on track.
+- Run progress preservation: active run state and equipped gear are continuously snapshotted; users can switch between factory presets to audition gear sounds and click `RESTORE RUN PROGRESS` to return to their ongoing dungeon run without losing character level, depth, gold, or inventory.
+
+### Mimic 1.2.0 (2026-10-30, pushed; not built or auditioned yet)
+- Pure luck-based RNG: presets removed completely. Every chest opening rolls a random chest type (Wooden, Iron, Gilded, Cursed) on pull, removing manual chest selection from the main face.
+- Auto-stacking: replaced items automatically migrate into the stash and auto-stack their affix modifiers, allowing effects to accumulate dynamically.
+- Solo support: individual items can be soloed from the stash at any time.
+- Reset button: added drawer `RESET` button to wipe stash, pity counter, and restore initial equipment state.
+
+### GoblinGate 1.1.0 (2026-10-30, pushed; not built or auditioned yet)
+- Continuous tape loop: added `Loop` parameter and drawer toggle. In loop mode, audio wraparound is circularly interpolated using windowed sinc with zero boundary click or artifact, and single-cycle export is maintained for drag-and-drop.
+- Visuals: scene displays `[LOOP]` badge and status feedback when looping is enabled.
+
+### Lich 1.3.0 (2026-10-30, pushed; not built or auditioned yet)
+- Visuals: The Demilich Crown. Replaced the simple skull crown with a towering 5-pronged obsidian and bone coronet, three faceted soul gems (a large pulsing central soul diamond and two temple gems glowing with vocal amplitude), 3 real-time orbiting soul wisps, and luminous spectral tears weeping down the cheekbones on vocal peaks.
+- Growl overhaul: Reworked the growl engine to eliminate harsh white noise. Vocal Fry now uses a pitch-tracked glottal creak; Death Growl drives false-cord subharmonics through a warm 4.2 kHz lowpass; Roar replaces white noise bursts with cavernous chest saturation; Gargle bubbles with resonant undead throat liquid; and Hiss is bandpassed to retain speech intelligibility without TV static noise.
+- Creature timbre: Pronounced formant boost (+11 to +18 dB with sharper Q), expanded shelf tilts, and deepened ribcage/chest reflections so every creature selection immediately transforms vocal anatomy with distinct character.
+- Presets: Overhauled preset collection with punchier, evocative creature combinations showcasing the new growl engine and creature timbres.
+
+### Gnomicide 1.2.0 (2026-10-30, pushed; not built or auditioned yet)
+- Autonomous real-time mood engine: gnomes evolve their mood naturally based on sustained playback loudness, silence, petting, and smashes without requiring manual user forcing.
+- Mood tuning: Panic threshold raised to prevent frivolous scattering on standard transients; anger builds smoothly from loud music and attacks.
+- Horde display fix: Removed 24-gnome clamp so the horde slider reflects actual gnome counts on screen up to 150+.
+- Respawn improvement: Smashed and flattened gnomes re-emerge naturally from garden borders with dust puff animations rather than abruptly snapping into place.
+- Interface: Promoted React to the main face bar and displayed live gnome count alongside real-time mood in the footer.
 
 ### Descent 1.1.0 (2026-10-28, pushed; not built or auditioned yet)
 - New look for the Pit: pixel art lit like a diorama (in the style of HD-2D

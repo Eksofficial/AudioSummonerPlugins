@@ -135,6 +135,8 @@ public:
     void sellBag();
     void reroll (int slot);
     void saveRun();
+    void snapshotActiveRun();
+    void restoreRun();
     BonecrawlProcessor& typed;
     Dungeon dungeon;
 

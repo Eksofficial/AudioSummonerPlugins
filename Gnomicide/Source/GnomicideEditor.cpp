@@ -127,13 +127,14 @@ void GnomeGarden::buildGarden()
 
 void GnomeGarden::resetGnomes (int n)
 {
+    const size_t oldSize = gnomes.size();
     gnomes.resize ((size_t) n);
-    juce::Random r (42);
-    for (int i = 0; i < n; ++i)
+    juce::Random r ((int) (42 + oldSize));
+    for (size_t i = oldSize; i < (size_t) n; ++i)
     {
-        auto& g = gnomes[(size_t) i];
+        auto& g = gnomes[i];
         g.x = 10.0f + r.nextFloat() * 190.0f; g.y = 24.0f + r.nextFloat() * 88.0f;
-        g.tx = g.x; g.ty = g.y; g.body = i % 5; g.bob = r.nextFloat() * 6.0f; g.wait = r.nextFloat() * 2.0f;
+        g.tx = g.x; g.ty = g.y; g.body = (int) (i % 5); g.bob = r.nextFloat() * 6.0f; g.wait = r.nextFloat() * 2.0f;
         g.alive = true; g.flat = false;
     }
 }
@@ -171,7 +172,7 @@ void GnomeGarden::beginSmash (int v)
 void GnomeGarden::update (float dt)
 {
     haveView = typed.copyView (view) || haveView;
-    const int horde = juce::jlimit (1, 24, (int) std::lround (param (pHorde)));
+    const int horde = juce::jlimit (1, 150, (int) std::lround (param (pHorde)));
     if (horde != shownHorde) { resetGnomes (horde); shownHorde = horde; victim = -1; }
     const int mood = haveView ? juce::jlimit (0, 4, view.mood) : juce::jlimit (0, 4, (int) std::lround (param (pMood)));
     static const float speeds[5] = { 7.0f, 11.0f, 24.0f, 13.0f, 14.0f };
@@ -239,9 +240,21 @@ void GnomeGarden::update (float dt)
             for (auto& o : gnomes)
                 if (o.alive && &o != &g) { if (mood == 3) o.cheer = 1.6f; else o.gasp = 1.8f; }
         }
-        if (smashAge > 3.2f)
+        if (smashAge > 2.8f)
         {
-            if (! g.alive) { g.alive = true; g.flat = false; g.x = rnd.nextBool() ? -12.0f : 228.0f; g.y = 24.0f + rnd.nextFloat() * 88.0f; g.tx = 30.0f + rnd.nextFloat() * 160.0f; g.ty = g.y; }
+            if (! g.alive)
+            {
+                g.alive = true;
+                g.flat = false;
+                g.x = rnd.nextBool() ? -10.0f : 226.0f;
+                g.y = 24.0f + rnd.nextFloat() * 88.0f;
+                g.tx = 25.0f + rnd.nextFloat() * 170.0f;
+                g.ty = g.y;
+                g.wait = 0.0f;
+                g.bob = rnd.nextFloat() * 6.0f;
+                for (int k = 0; k < 6; ++k)
+                    bits.push_back ({ g.x + 5.0f, g.y + 12.0f, (rnd.nextFloat() - 0.5f) * 20.0f, -15.0f - rnd.nextFloat() * 25.0f, 0.7f, rgb (0x7a5a34) });
+            }
             smashAge = 99.0f;
         }
     }
@@ -300,7 +313,17 @@ void GnomeGarden::update (float dt)
         }
         g.x += g.vx * dt; g.y += g.vy * dt;
         if (! g.flat) { g.x = juce::jlimit (-4.0f, 214.0f, g.x); g.y = juce::jlimit (18.0f, 106.0f, g.y); }
-        else if (g.x < -16.0f || g.x > 236.0f) { g.flat = false; g.x = juce::jlimit (6.0f, 206.0f, g.x); g.tx = g.x; }
+        else if (g.x < -16.0f || g.x > 236.0f)
+        {
+            g.flat = false;
+            g.x = rnd.nextBool() ? -8.0f : 224.0f;
+            g.y = 24.0f + rnd.nextFloat() * 84.0f;
+            g.tx = 25.0f + rnd.nextFloat() * 170.0f;
+            g.ty = g.y;
+            g.wait = 0.2f;
+            for (int k = 0; k < 4; ++k)
+                bits.push_back ({ g.x + 5.0f, g.y + 12.0f, (rnd.nextFloat() - 0.5f) * 15.0f, -10.0f - rnd.nextFloat() * 20.0f, 0.5f, rgb (0x7a5a34) });
+        }
     }
 }
 
@@ -423,13 +446,13 @@ GnomicideEditor::GnomicideEditor (GnomicideProcessor& p)
     : Editor (p, { "Gnomicide", sk::ui::Emblem::hat,
                    "A horde of tiny gnomes made of your sound. They chatter along with your track and say your words back, tiny and very high "
                    "(Mimic; Babble turns drums and music into gnome talk). Only peaks scare them: they scatter screaming, then go quiet. Their mood "
-                   "follows what happens (Moods Change). Click a gnome to make it happy. Press SMASH, or right-click a gnome, to drop something on one: "
+                   "follows what happens autonomously in real time. Click a gnome to make it happy. Press SMASH, or right-click a gnome, to drop something on one: "
                    "the squeak, the hit, the shards, the gasps, and the hat landing last. Automate the Smash switch to smash at the same spot every time." }),
       typed (p), garden (p)
 {
     setScene (garden);
     bar (pHorde);
-    bar (pMood);
+    bar (pReact);
     bar (pSqueak);
     button ("SMASH", [this] { typed.sendCommand (cmdSmash); });
     underButton (pHit);
@@ -439,7 +462,6 @@ GnomicideEditor::GnomicideEditor (GnomicideProcessor& p)
     setting (pMimic);
     setting (pBabble);
     setting (pMoodSwing);
-    setting (pReact);
     setting (pDistance);
     setting (pSmashLevel);
     settingPage ("Output");
@@ -456,6 +478,7 @@ void GnomicideEditor::footer (juce::String& left, juce::String& right)
     Dsp::View v;
     if (typed.copyView (v))
     {
+        left = juce::String (v.horde) + (v.horde == 1 ? " gnome" : " gnomes");
         right = juce::String ("Mood: ") + gnm::kMoods[juce::jlimit (0, 4, v.mood)];
         if (v.smashes > 0) right = juce::String (v.smashes) + " smashed  -  " + right;
     }
