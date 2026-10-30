@@ -39,10 +39,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | GoblinGate | 1.1.0 |
 | | | Bramble | 1.0.0 |
 | | | Polymorph | 1.1.0 |
+| | | SubBurrow | 1.0.0 |
 | Descent | 1.1.0 | | |
 
 ## Changelog
 Newest first.
+
+### SubBurrow 1.0.0 (2026-10-30, pushed; not built or auditioned yet)
+- Initial release: Teckel's Excavator, a Cantrip-style sub-frequency ground rumble and dirt texture generator.
+- Engine: multi-layer sub-frequency low-pass (Sub), transient-triggered pink noise dirt clusters (Dirt), and dual-resonant chest formants (Bark).
+- UI: Pixel-art Dachshund digging scene with face-mounted Sub/Dirt/Grit controls and manual BARK trigger.
 
 ### Weathercaller 1.2.0 (2026-10-30, pushed; not built or auditioned yet)
 - Sound fidelity overhaul (Items 1–4):
