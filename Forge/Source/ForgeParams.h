@@ -39,26 +39,26 @@ namespace frg
         sk::choice ("mode",     "Mode",     { "Ironclad", "Mycelium", "Crucible" }, 0),
         
         // Ironclad
-        sk::cont ("oil",        "Oil",      0,  100,  1,    40,  0, "%"),
-        sk::cont ("heat",       "Heat",     0,  100,  1,    30,  0, "%"),
-        sk::cont ("pressure",   "Pressure", 0,  100,  1,    50,  0, "%"),
-        sk::cont ("clunks",     "Clunks",   0,  100,  1,    20,  0, "%"),
+        sk::cont ("oil",        "Oil",      0.0f,  100.0f,  1.0f,    40.0f,  0, "%"),
+        sk::cont ("heat",       "Heat",     0.0f,  100.0f,  1.0f,    30.0f,  0, "%"),
+        sk::cont ("pressure",   "Pressure", 0.0f,  100.0f,  1.0f,    50.0f,  0, "%"),
+        sk::cont ("clunks",     "Clunks",   0.0f,  100.0f,  1.0f,    20.0f,  0, "%"),
         
         // Mycelium
-        sk::cont ("spores",     "Spores",   0,  100,  1,    25,  0, "%"),
-        sk::cont ("growth",     "Growth",   0,  100,  1,    40,  0, "%"),
-        sk::cont ("decay",      "Decay",    0,  100,  1,    30,  0, "%"),
-        sk::cont ("parasite",   "Parasite", 0,  100,  1,    20,  0, "%"),
+        sk::cont ("spores",     "Spores",   0.0f,  100.0f,  1.0f,    25.0f,  0, "%"),
+        sk::cont ("growth",     "Growth",   0.0f,  100.0f,  1.0f,    40.0f,  0, "%"),
+        sk::cont ("decay",      "Decay",    0.0f,  100.0f,  1.0f,    30.0f,  0, "%"),
+        sk::cont ("parasite",   "Parasite", 0.0f,  100.0f,  1.0f,    20.0f,  0, "%"),
         
         // Crucible
         sk::choice ("material", "Material", { "Lead", "Mercury", "Gold", "Vitriol" }, 0),
-        sk::cont ("melt",       "Melt",     -24, 24,  0.1f, 0,   1, "st"),
-        sk::cont ("shift",      "Shift",    0,  100,  1,    50,  0, "%"),
-        sk::cont ("corrode",    "Corrode",  0,  100,  1,    10,  0, "%"),
+        sk::cont ("melt",       "Melt",     -24.0f, 24.0f,  0.1f, 0.0f,   1, "st"),
+        sk::cont ("shift",      "Shift",    0.0f,  100.0f,  1.0f,    50.0f,  0, "%"),
+        sk::cont ("corrode",    "Corrode",  0.0f,  100.0f,  1.0f,    10.0f,  0, "%"),
         
-        sk::cont ("mix",        "Mix",      0,  100,  1,   100,  0, "%"),
-        sk::cont ("output",     "Output",   -24, 12,  0.1f, 0,   1, "dB"),
-        sk::cont ("ceiling",    "Ceiling",  -24, 0,   0.1f, 0,   1, "dB")
+        sk::cont ("mix",        "Mix",      0.0f,  100.0f,  1.0f,   100.0f,  0, "%"),
+        sk::cont ("output",     "Output",   -24.0f, 12.0f,  0.1f, 0.0f,   1, "dB"),
+        sk::cont ("ceiling",    "Ceiling",  -12.0f, 0.0f,   0.1f, -0.3f,  1, "dB")
     };
 
     static const std::vector<sk::Preset>& presets()
