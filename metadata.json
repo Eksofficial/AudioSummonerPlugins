@@ -1,0 +1,8 @@
+{
+  "name": "Audio Summoner Studio",
+  "description": "The Grimoire & Summoner Kit fantasy audio plugin suite: interactive DSP sound designers, modular FX rack, cantrips, pixel games, and real-time Web Audio engines.",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

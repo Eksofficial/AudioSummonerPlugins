@@ -38,6 +38,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.0.1 |
 | | | Bramble | 1.0.0 |
+| | | Polymorph | 1.0.0 |
 | Descent | 1.1.0 | | |
 
 ## Changelog

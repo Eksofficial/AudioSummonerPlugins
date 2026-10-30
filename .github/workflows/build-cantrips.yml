@@ -31,6 +31,10 @@ on:
         description: 'Bramble'
         type: boolean
         default: false
+      polymorph:
+        description: 'Polymorph'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -86,5 +90,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Bramble
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  polymorph:
+    if: ${{ inputs.polymorph }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Polymorph
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

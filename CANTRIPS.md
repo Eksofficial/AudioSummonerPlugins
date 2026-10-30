@@ -200,3 +200,28 @@ interpolator (widened when it plays faster, so nothing aliases); offline
 tests put its error below -114 dB at every speed. The audition and the
 dragged file run the same code with the same seed, so they match sample for
 sample. Free (no licence).
+
+## Polymorph - a magical zoo where your track gets turned into animals
+(Shown as POLYMORPH; the plugin and its files are named Polymorph.)
+
+A flock of sounds in the apprentice's glade. One flick of the wand, and your
+track gets shaped by the vocal formants, bleats, squawks, and tape-sludges of
+the creatures currently grazing in the paddock.
+
+- **Menagerie** (2 to 30 creatures), **Vocalize** (how intensely the animal
+  vocal formants sculpt your sound, 0 to 100%), and **Mutate** (wildness and
+  detune spread of the morphs).
+- **The Animals**:
+  - **Sheep**: Jittery 6.5 Hz bleating tremolo and throat vowel.
+  - **Frog**: Deep bubbling resonant 24 dB lowpass squelch and sub-thump.
+  - **Chicken**: Frantic rhythmic micro-stutter grain chop and squawk pitch.
+  - **Snail**: Sludge varispeed tape drag (-18 st) with viscous damping.
+  - **Pig**: Guttural tube saturation with snorting envelope filter dips.
+  - **Baby Drake**: Crystalline shimmer octave (+12 st) and flame overtones.
+- **Click an animal** to aim your wand and **ZAP** it! *POOF!* A cloud of purple
+  smoke and feathers erupts as it polymorphs into a random new species, updating
+  your track's acoustic profile.
+- **WAND BACKFIRE**: The apprentice sneezes, the wand misfires in a wild disco
+  spiral, and every creature transforms simultaneously with an audio pitch sweep.
+- Drawer: Rubber Squeak Mode, Ceiling, listening settings. Free (no licence).
+
