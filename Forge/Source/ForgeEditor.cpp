@@ -31,6 +31,8 @@ void ForgeMap::tick()
 
 void ForgeMap::paint (juce::Graphics& g)
 {
+    beginClip (g);
+    grid (g, 30.0f, 0.05f);
     const auto r = getLocalBounds().toFloat();
     const auto center = r.getCentre();
     
@@ -41,7 +43,7 @@ void ForgeMap::paint (juce::Graphics& g)
     if (view.mode == 0) // Ironclad (Machine)
     {
         // Draw spinning gears
-        g.setColour (skc::brass.withAlpha (0.4f));
+        g.setColour (skc::brass.withAlpha (0.5f));
         for (int i = 0; i < 3; ++i)
         {
             float s = 40.0f + i * 30.0f;
@@ -49,30 +51,31 @@ void ForgeMap::paint (juce::Graphics& g)
             juce::Path p;
             p.addRectangle (-s, -5, s * 2, 10);
             p.addRectangle (-5, -s, 10, s * 2);
-            g.strokePath (p, juce::PathStrokeType (2.0f), juce::AffineTransform::rotation (rot).translated (center.x + i * 40 - 40, center.y));
+            g.strokePath (p, juce::PathStrokeType (2.0f), juce::AffineTransform::rotation (rot).translated (center.x + (i - 1) * 60.0f, center.y));
         }
     }
     else if (view.mode == 1) // Mycelium (Organic)
     {
         // Draw growing mycelium threads
-        g.setColour (skc::brass.withAlpha (0.3f));
+        g.setColour (skc::brass.withAlpha (0.4f));
         for (int i = 0; i < 8; ++i)
         {
             float a = i * (sk::pi * 0.25f) + std::sin (phase * 0.5f) * 0.2f;
-            g.drawLine (center.x, center.y, center.x + std::cos (a) * 80, center.y + std::sin (a) * 80, 1.5f);
+            g.drawLine (center.x, center.y, center.x + std::cos (a) * 90, center.y + std::sin (a) * 90, 1.5f);
         }
     }
     else // Crucible (Alchemical)
     {
         // Draw bubbling liquid
-        g.setColour (skc::spark.withAlpha (0.2f));
-        for (int i = 0; i < 10; ++i)
+        g.setColour (skc::spark.withAlpha (0.3f));
+        for (int i = 0; i < 12; ++i)
         {
-            float x = center.x + std::sin (phase + i) * 60;
-            float y = center.y + std::cos (phase * 0.7f + i * 0.5f) * 40;
-            g.drawEllipse (x - 5, y - 5, 10, 10, 1.0f);
+            float x = center.x + std::sin (phase + i) * 70;
+            float y = center.y + std::cos (phase * 0.7f + i * 0.5f) * 50;
+            g.drawEllipse (x - 6, y - 6, 12, 12, 1.2f);
         }
     }
+    endClip (g);
 }
 
 //==============================================================================
@@ -80,33 +83,49 @@ ForgeEditor::ForgeEditor (ForgeProcessor& p)
     : Editor (p, { "THE", "FORGE", "INDUSTRIAL TRANSMUTER", "FORGE", "INDUSTRIAL TRANSMUTER", { "IRONCLAD", "MYCELIUM", "CRUCIBLE", "OUTPUT" }, sk::ui::Emblem::flame, 1 }), 
       typed (p), forgeMap (p)
 {
-    // Setup pages (tabs)
+    setMap (forgeMap);
+
+    knob (pMode, "MODE");
+    knob (pOil, "OIL");
+    knob (pSpores, "SPORES");
+    knob (pMaterial, "MATERIAL");
+    knob (pMix, "MIX");
+
     heading (0, "MECHANICAL ENGINE");
-    row (0, pOil, "OIL");
-    row (0, pHeat, "HEAT");
-    row (0, pPressure, "PRESSURE");
-    row (0, pClunks, "CLUNKS");
+    row (0, pMode, "Engine Mode");
+    row (0, pOil, "Oil Viscosity");
+    row (0, pHeat, "Industrial Heat");
+    row (0, pPressure, "Pressure");
+    row (0, pClunks, "Clunks");
     
     heading (1, "BIOLOGICAL GROWTH");
-    row (1, pSpores, "SPORES");
-    row (1, pGrowth, "GROWTH");
-    row (1, pDecay, "DECAY");
-    row (1, pParasite, "PARASITE");
+    row (1, pSpores, "Spores");
+    row (1, pGrowth, "Growth");
+    row (1, pDecay, "Decay");
+    row (1, pParasite, "Parasite");
     
     heading (2, "ALCHEMICAL STATE");
     choices (2, pMaterial, 2);
-    row (2, pMelt, "MELT");
-    row (2, pShift, "SHIFT");
-    row (2, pCorrode, "CORRODE");
+    row (2, pMelt, "Melt Pitch");
+    row (2, pShift, "Shift");
+    row (2, pCorrode, "Corrode");
     
+    heading (3, "MASTER FORGE");
+    row (3, pMix, "Mix");
+    row (3, pOutput, "Output Level");
+    row (3, pCeiling, "Ceiling");
     outputSection (3);
-    row (3, pMix, "MIX");
-    row (3, pOutput, "LEVEL");
-    row (3, pCeiling, "CEILING");
-    
-    // Map on the right
-    setMap (forgeMap);
+    button (3, "RESEED", [this] { typed.reroll(); });
+
     finish();
+}
+
+void ForgeEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
+{
+    labels.add ("ENGINE");
+    values.add (param (pMode) < 0.5f ? "Ironclad" : (param (pMode) < 1.5f ? "Mycelium" : "Crucible"));
+    rightLabel = "STATUS";
+    rightValue = "READY";
 }
 
 juce::AudioProcessorEditor* Traits::createEditor (sk::SkProcessorBase& p)

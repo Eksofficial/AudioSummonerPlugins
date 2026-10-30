@@ -28,6 +28,7 @@ namespace frg
         ~ForgeEditor() override = default;
 
     private:
+        void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
         ForgeProcessor& typed;
         ForgeMap forgeMap;
     };
