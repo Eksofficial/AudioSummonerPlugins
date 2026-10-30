@@ -34,40 +34,43 @@ namespace frg
         kNumParams
     };
 
-    inline const sk::Param specs[] =
+    inline const sk::ParamInfo specs[] =
     {
-        { "Mode",       "",       0,     2,   0,   1   }, // 0: Ironclad, 1: Mycelium, 2: Crucible
+        sk::choice ("mode",     "Mode",     { "Ironclad", "Mycelium", "Crucible" }, 0),
         
         // Ironclad
-        { "Oil",        "%",      0,   100,  40,   1   },
-        { "Heat",       "%",      0,   100,  30,   1   },
-        { "Pressure",   "%",      0,   100,  50,   1   },
-        { "Clunks",     "%",      0,   100,  20,   1   },
+        sk::cont ("oil",        "Oil",      0,  100,  1,    40,  0, "%"),
+        sk::cont ("heat",       "Heat",     0,  100,  1,    30,  0, "%"),
+        sk::cont ("pressure",   "Pressure", 0,  100,  1,    50,  0, "%"),
+        sk::cont ("clunks",     "Clunks",   0,  100,  1,    20,  0, "%"),
         
         // Mycelium
-        { "Spores",     "%",      0,   100,  25,   1   },
-        { "Growth",     "%",      0,   100,  40,   1   },
-        { "Decay",      "%",      0,   100,  30,   1   },
-        { "Parasite",   "%",      0,   100,  20,   1   },
+        sk::cont ("spores",     "Spores",   0,  100,  1,    25,  0, "%"),
+        sk::cont ("growth",     "Growth",   0,  100,  1,    40,  0, "%"),
+        sk::cont ("decay",      "Decay",    0,  100,  1,    30,  0, "%"),
+        sk::cont ("parasite",   "Parasite", 0,  100,  1,    20,  0, "%"),
         
         // Crucible
-        { "Material",   "",       0,     3,   0,   1   }, // 0: Lead, 1: Mercury, 2: Gold, 3: Vitriol
-        { "Melt",       "st",   -24,    24,   0,   0.1 },
-        { "Shift",      "%",      0,   100,  50,   1   },
-        { "Corrode",    "%",      0,   100,  10,   1   },
+        sk::choice ("material", "Material", { "Lead", "Mercury", "Gold", "Vitriol" }, 0),
+        sk::cont ("melt",       "Melt",     -24, 24,  0.1f, 0,   1, "st"),
+        sk::cont ("shift",      "Shift",    0,  100,  1,    50,  0, "%"),
+        sk::cont ("corrode",    "Corrode",  0,  100,  1,    10,  0, "%"),
         
-        { "Mix",        "%",      0,   100, 100,   1   },
-        { "Output",     "dB",   -24,    12,   0,   0.1 },
-        { "Ceiling",    "dB",   -24,     0,   0,   0.1 }
+        sk::cont ("mix",        "Mix",      0,  100,  1,   100,  0, "%"),
+        sk::cont ("output",     "Output",   -24, 12,  0.1f, 0,   1, "dB"),
+        sk::cont ("ceiling",    "Ceiling",  -24, 0,   0.1f, 0,   1, "dB")
     };
 
-    static const std::pair<ParamIndex, float> presets[][10] =
+    static const std::vector<sk::Preset>& presets()
     {
-        { { pMode, 0 }, { pOil, 45 }, { pHeat, 35 }, { pPressure, 60 }, { pClunks, 40 }, { pMix, 100 }, { (ParamIndex)-1, 0 } }, // Steam Engine
-        { { pMode, 1 }, { pSpores, 60 }, { pGrowth, 70 }, { pDecay, 20 }, { pParasite, 50 }, { pMix, 80 }, { (ParamIndex)-1, 0 } }, // Deep Spores
-        { { pMode, 2 }, { pMaterial, 1 }, { pMelt, -12 }, { pShift, 80 }, { pCorrode, 15 }, { pMix, 90 }, { (ParamIndex)-1, 0 } }  // Mercury Bath
-    };
+        static const std::vector<sk::Preset> p = {
+            { "Steam Engine", { { pMode, 0 }, { pOil, 45 }, { pHeat, 35 }, { pPressure, 60 }, { pClunks, 40 }, { pMix, 100 } } },
+            { "Deep Spores",  { { pMode, 1 }, { pSpores, 60 }, { pGrowth, 70 }, { pDecay, 20 }, { pParasite, 50 }, { pMix, 80 } } },
+            { "Mercury Bath", { { pMode, 2 }, { pMaterial, 1 }, { pMelt, -12 }, { pShift, 80 }, { pCorrode, 15 }, { pMix, 90 } } }
+        };
+        return p;
+    }
 
-    static const char* presetNames[] = { "Steam Engine", "Deep Spores", "Mercury Bath" };
-    static const int numPresets = 3;
+    static const char* name() { return "Forge"; }
+    static double tailSeconds() { return 2.0; }
 }

@@ -23,6 +23,8 @@ namespace sbr
             rumbleLp[0].c = rumbleLp[1].c = sk::lpCoef (80.0, sr);
             limiter.prepare (sr);
             spatial.prepare (sr);
+            spatial.place (panL, -0.4, 0.0, 1.0, 0.0);
+            spatial.place (panR, 0.4, 0.0, 0.0, 1.0);
             
             // Chest resonators: two low formants for the "bark"
             chest[0].set (sr, 140.0, 0.05, 1.0);
@@ -111,8 +113,8 @@ namespace sbr
             double mixR = inR * dry + wetR * (1.0 - dry);
 
             spatial.begin (bus);
-            bus.add (mixL, -0.4);
-            bus.add (mixR, 0.4);
+            bus.add (mixL, panL);
+            bus.add (mixR, panR);
             bus.scaleAll (outGain);
             spatial.render (bus, out8);
 
@@ -142,5 +144,6 @@ namespace sbr
         sk::Limiter limiter;
         sk::Spatial spatial;
         sk::Bus bus;
+        sk::Pan panL, panR;
     };
 }

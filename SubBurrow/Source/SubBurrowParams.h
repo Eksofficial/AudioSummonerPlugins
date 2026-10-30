@@ -22,30 +22,33 @@ namespace sbr
         kNumParams
     };
 
-    inline const sk::Param specs[] =
+    inline const sk::ParamInfo specs[] =
     {
-        { "Sub",        "dB",   -24,   12,   0,   0.1 },
-        { "Dirt",       "%",      0,  100,  30,   1   },
-        { "Grit",       "%",      0,  100,  20,   1   },
-        { "Rumble",     "Hz",    30,  250,  80,   1   },
-        { "Density",    "%",      0,  100,  50,   1   },
-        { "Formant",    "st",   -12,   12,   0,   0.1 },
-        { "Sens",       "%",      0,  100,  50,   1   },
-        { "Bark",       "",       0,    1,   0,   1   },
-        { "Output",     "dB",   -24,   12,   0,   0.1 },
-        { "Ceiling",    "dB",   -24,    0,   0,   0.1 },
-        { "Dry",        "%",      0,  100,   0,   1   }
+        sk::cont ("sub",        "Sub",          -24,   12,   0.1f,  0,    1, "dB"),
+        sk::cont ("dirt",       "Dirt",           0,  100,   1,    30,    0, "%"),
+        sk::cont ("grit",       "Grit",           0,  100,   1,    20,    0, "%"),
+        sk::cont ("rumble",     "Rumble",        30,  250,   1,    80,    0, "Hz", 0.5f),
+        sk::cont ("density",    "Density",        0,  100,   1,    50,    0, "%"),
+        sk::cont ("formant",    "Formant",      -12,   12,   0.1f,  0,    1, "st"),
+        sk::cont ("sens",       "Sens",           0,  100,   1,    50,    0, "%"),
+        sk::toggle ("bark",     "Bark",         false),
+        sk::cont ("output",     "Output",       -24,   12,   0.1f,  0,    1, "dB"),
+        sk::cont ("ceiling",    "Ceiling",      -24,    0,   0.1f,  0,    1, "dB"),
+        sk::cont ("dry",        "Dry",            0,  100,   1,     0,    0, "%")
     };
 
-    static const std::pair<ParamIndex, float> presets[][8] =
+    static const std::vector<sk::Preset>& presets()
     {
-        { { pSub, 0 }, { pDirt, 25 }, { pGrit, 15 }, { pRumbleFreq, 80 }, { pFormant, 0 }, { pBarkSens, 50 }, { pDry, 0 }, { (ParamIndex)-1, 0 } }, // Deep Dig
-        { { pSub, -6 }, { pDirt, 60 }, { pGrit, 40 }, { pRumbleFreq, 120 }, { pFormant, 4 }, { pBarkSens, 70 }, { pDry, 20 }, { (ParamIndex)-1, 0 } }, // Gravel Pit
-        { { pSub, 6 }, { pDirt, 10 }, { pGrit, 80 }, { pRumbleFreq, 60 }, { pFormant, -8 }, { pBarkSens, 30 }, { pDry, 0 }, { (ParamIndex)-1, 0 } }  // Hellhound
-    };
+        static const std::vector<sk::Preset> p = {
+            { "Deep Dig",   { { pSub, 0 }, { pDirt, 25 }, { pGrit, 15 }, { pRumbleFreq, 80 }, { pFormant, 0 }, { pBarkSens, 50 }, { pDry, 0 } } },
+            { "Gravel Pit", { { pSub, -6 }, { pDirt, 60 }, { pGrit, 40 }, { pRumbleFreq, 120 }, { pFormant, 4 }, { pBarkSens, 70 }, { pDry, 20 } } },
+            { "Hellhound",  { { pSub, 6 }, { pDirt, 10 }, { pGrit, 80 }, { pRumbleFreq, 60 }, { pFormant, -8 }, { pBarkSens, 30 }, { pDry, 0 } } }
+        };
+        return p;
+    }
 
-    static const char* presetNames[] = { "Deep Dig", "Gravel Pit", "Hellhound" };
-    static const int numPresets = 3;
+    static const char* name() { return "SubBurrow"; }
+    static double tailSeconds() { return 1.0; }
 
     enum { cmdBark = 1 };
 }

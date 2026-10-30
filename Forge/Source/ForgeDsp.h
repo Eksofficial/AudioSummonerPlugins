@@ -28,10 +28,8 @@ namespace frg
             clunk[0].set (sr, 120.0, 0.08, 1.0);
             clunk[1].set (sr, 240.0, 0.06, 1.0);
             
-            // Mycelium components
-            sporeSh[0].setWindow (0.08 * sr); sporeSh[1].setWindow (0.08 * sr);
-            sporeSh[0].setCents (1200.0); sporeSh[1].setCents (1212.0);
-            myceliumLp[0].c = myceliumLp[1].c = sk::lpCoef (2000.0, sr);
+            spatial.place (panL, -0.4, 0.0, 1.0, 0.0);
+            spatial.place (panR, 0.4, 0.0, 0.0, 1.0);
             
             // Crucible components
             meltSh[0].setWindow (0.12 * sr); meltSh[1].setWindow (0.12 * sr);
@@ -175,8 +173,8 @@ namespace frg
             samples++;
 
             spatial.begin (bus);
-            bus.add (mixL, -0.4);
-            bus.add (mixR, 0.4);
+            bus.add (mixL, panL);
+            bus.add (mixR, panR);
             bus.scaleAll (outGain);
             spatial.render (bus, out8);
 
@@ -206,6 +204,9 @@ namespace frg
         sk::Limiter limiter;
         sk::Spatial spatial;
         sk::Bus bus;
+        
+        // Path objects
+        sk::Pan panL, panR;
         
         // Path objects
         sk::Lp1 oilLp[2];

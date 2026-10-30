@@ -52,10 +52,10 @@ engine).
 ## Plugins by type
 - Kit, war-table frame: Beastiary, Siegecraft, Haunt, Incant, Hearth,
   Weathercaller (Batch I; licensed).
-- Kit, Codex frame: Gauntlet, Castbound, Leviathan, Loot, Lich, Reliquary,
+- Kit, Codex frame: Gauntlet, Castbound, Leviathan, Loot, Lich, Forge,
   Portal (Batch II, "BOOK II"); Descent (Batch III, "BOOK III").
 - Kit, cantrips: Gnomicide, Mimic, Bonecrawl, It's Coming, Goblin Gate,
   Bramble.
-- Memory (captured/loaded audio): Bramble, Castbound, Goblin Gate, Hearth,
-  Loot, Reliquary, Siegecraft.
+- Memory (captured/loaded audio): Bramble, Castbound, Forge, Goblin Gate,
+  Hearth, Loot, Siegecraft.
 - Own code (pre-kit): Warband, Upmix71, Matterize, QuickSolo71.

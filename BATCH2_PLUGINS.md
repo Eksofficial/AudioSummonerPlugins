@@ -1,4 +1,4 @@
-# Batch II: Gauntlet, Castbound, Leviathan, Loot, Lich, Reliquary and Portal
+# Batch II: Gauntlet, Castbound, Leviathan, Loot, Lich, Forge and Portal
 
 Seven more VST3 effects on the Summoner Kit, with the same presets, user presets,
 bypass, Ceiling limiter, Lock Randomness and stereo / binaural / 5.1 / 7.1 output
@@ -169,7 +169,7 @@ deleted. Dragged ones are kept, because many DAWs play the file from there.
 - `SkUI.h`: the Codex frame (`EditorSpec::frame = 1`), new emblems, up to 5 tabs.
   The original plugins don't set it and look the same as before.
 - `SkCapture.h` (new): ARM INPUT for the one-shot plugins (Castbound,
-  Reliquary): records the next thing played into memory slot 0.
+  Forge): records the next thing played into memory slot 0.
 - `SkProcessor.h`: `loadMemory` / `readMemory`, and an optional
   `Dsp::setTransport (bpm, ppq, playing)` for tempo-synced engines (Gauntlet).
-- CI: `.github/workflows/build-gauntlet.yml`, `-castbound`, `-leviathan`, `-loot`, `-lich`, `-reliquary`, `-portal`.
+- CI: `.github/workflows/build-gauntlet.yml`, `-castbound`, `-leviathan`, `-loot`, `-lich`, `-forge`, `-portal`.

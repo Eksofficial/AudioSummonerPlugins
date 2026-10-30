@@ -5,7 +5,7 @@
 // right, preset bar and bypass up top, footer readout), plus a strip of
 // Grimoire sigil knobs for each plugin's headline controls.
 //
-// Batch II plugins (Castbound, Leviathan, Loot, Lich, Reliquary, Portal) open in the "Codex" frame
+// Batch II plugins (Castbound, Leviathan, Loot, Lich, Forge, Portal) open in the "Codex" frame
 // instead (EditorSpec::frame = 1): pages on the left, the map on the right
 // with a row of faceted gem knobs under it, square gilt-cornered panels,
 // bookmark tabs, diamond slider thumbs and a "Book II" seal by the title.

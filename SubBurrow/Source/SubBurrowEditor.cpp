@@ -7,15 +7,11 @@ using namespace sbr;
 class TeckelScene : public sk::cantrip::Scene
 {
 public:
-    TeckelScene (SubBurrowProcessor& p) : typed (p) 
-    {
-        // Load teckel sprites here (placeholders for now)
-        // teckel.load (BinaryData::teckel_png, BinaryData::teckel_pngSize);
-    }
+    explicit TeckelScene (SubBurrowProcessor& p) : sk::cantrip::Scene (p), typed (p) {}
 
     void update (float dt) override
     {
-        view = typed.view();
+        haveView = typed.fillView (view);
         
         // Teckel dig animation based on dirt level
         if (view.barkTriggered > 0.1f) digPhase += dt * 10.0f;
@@ -32,10 +28,10 @@ public:
         for (int y = 60; y < 126; ++y)
         {
             uint32_t c = (y > 90) ? 0xff1a100d : 0xff231511;
-            px.line (0, y, 224, y, c);
+            px.rect (0, y, 224, 1, c);
         }
 
-        // Draw teckel (placeholder rectangle)
+        // Draw teckel (placeholder rectangles)
         int tx = 80, ty = 80;
         px.rect (tx, ty, 60, 24, 0xff8b4513); // Body
         px.rect (tx - 10, ty + 4, 15, 12, 0xff8b4513); // Head
@@ -47,19 +43,20 @@ public:
             {
                 int px_x = tx + 50 + (int)(std::sin(digPhase * 20.0f + i) * 10.0f);
                 int px_y = ty + 10 + (int)(std::cos(digPhase * 20.0f + i) * 5.0f);
-                px.pixel (px_x, px_y, 0xff5c4033);
+                px.set (px_x, px_y, 0xff5c4033);
             }
         }
         
         // Bark visual
         if (view.barkTriggered > 0.5f)
         {
-            px.text (tx - 20, ty - 10, "BARK!", 0xffffd04a);
+            px.text ("BARK!", tx - 20, ty - 10, 0xffffd04a);
         }
     }
 
     SubBurrowProcessor& typed;
-    Dsp::View view;
+    sbr::Dsp::View view;
+    bool haveView = false;
     float digPhase = 0;
 };
 
@@ -67,30 +64,32 @@ public:
 class SubBurrowEditor : public sk::cantrip::Editor
 {
 public:
-    explicit SubBurrowEditor (SubBurrowProcessor& p) : sk::cantrip::Editor (p), typed (p), scene (p)
+    explicit SubBurrowEditor (SubBurrowProcessor& p) 
+        : sk::cantrip::Editor (p, { "SUB-BURROW", sk::ui::Emblem::none, "Teckel's Excavator, a sub-frequency ground rumble generator." }),
+          typed (p), scene (p)
     {
-        setup (scene);
+        setScene (scene);
         
         // Face knobs
-        addKnob (pSub, "SUB");
-        addKnob (pDirt, "DIRT");
-        addKnob (pGrit, "GRIT");
+        bar (pSub, "SUB");
+        bar (pDirt, "DIRT");
+        bar (pGrit, "GRIT");
         
         // Action button
-        addButton ("BARK", [this] { typed.postCommand (cmdBark); });
+        button ("BARK", [this] { typed.sendCommand (cmdBark); });
         
         // Drawer parameters
-        addDrawerKnob (pRumbleFreq, "Rumble");
-        addDrawerKnob (pDirtDensity, "Density");
-        addDrawerKnob (pFormant, "Formant");
-        addDrawerKnob (pBarkSens, "Sens");
+        setting (pRumbleFreq, "Rumble");
+        setting (pDirtDensity, "Density");
+        setting (pFormant, "Formant");
+        setting (pBarkSens, "Sens");
+        outputSettings();
     }
 
     void tick() override {}
     
     void footer (juce::String& left, juce::String& right) override
     {
-        auto v = typed.view();
         left = "EXCAVATING...";
         right = "SUB: " + juce::String (typed.getParam (pSub), 1) + " dB";
     }
@@ -100,4 +99,7 @@ private:
     TeckelScene scene;
 };
 
-juce::AudioProcessorEditor* SubBurrowProcessor::createEditor() { return new SubBurrowEditor (*this); }
+juce::AudioProcessorEditor* Traits::createEditor (sk::SkProcessorBase& p)
+{
+    return sk::cantrip::makeEditor<SubBurrowEditor> (static_cast<SubBurrowProcessor&> (p));
+}

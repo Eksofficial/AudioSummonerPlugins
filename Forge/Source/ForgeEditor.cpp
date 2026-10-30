@@ -77,49 +77,40 @@ void ForgeMap::render (juce::Graphics& g)
 
 //==============================================================================
 ForgeEditor::ForgeEditor (ForgeProcessor& p) 
-    : Codex (p, "THE FORGE", "INDUSTRIAL TRANSMUTER"), typed (p), forgeMap (p)
+    : Codex (p, { "THE", "FORGE", "INDUSTRIAL TRANSMUTER", "FORGE", "INDUSTRIAL TRANSMUTER", { "IRONCLAD", "MYCELIUM", "CRUCIBLE", "OUTPUT" }, sk::ui::Emblem::flame, 1 }), 
+      typed (p), forgeMap (p)
 {
     // Setup pages (tabs)
-    auto& pMachine = addPage ("IRONCLAD", "MECHANICAL ENGINE");
-    pMachine.addKnob (pOil, "OIL");
-    pMachine.addKnob (pHeat, "HEAT");
-    pMachine.addKnob (pPressure, "PRESSURE");
-    pMachine.addKnob (pClunks, "CLUNKS");
+    heading (0, "MECHANICAL ENGINE");
+    row (0, pOil, "OIL");
+    row (0, pHeat, "HEAT");
+    row (0, pPressure, "PRESSURE");
+    row (0, pClunks, "CLUNKS");
     
-    auto& pOrganic = addPage ("MYCELIUM", "BIOLOGICAL GROWTH");
-    pOrganic.addKnob (pSpores, "SPORES");
-    pOrganic.addKnob (pGrowth, "GROWTH");
-    pOrganic.addKnob (pDecay, "DECAY");
-    pOrganic.addKnob (pParasite, "PARASITE");
+    heading (1, "BIOLOGICAL GROWTH");
+    row (1, pSpores, "SPORES");
+    row (1, pGrowth, "GROWTH");
+    row (1, pDecay, "DECAY");
+    row (1, pParasite, "PARASITE");
     
-    auto& pAlchemy = addPage ("CRUCIBLE", "ALCHEMICAL STATE");
-    pAlchemy.addKnob (pMaterial, "MATERIAL");
-    pAlchemy.addKnob (pMelt, "MELT");
-    pAlchemy.addKnob (pShift, "SHIFT");
-    pAlchemy.addKnob (pCorrode, "CORRODE");
+    heading (2, "ALCHEMICAL STATE");
+    choices (2, pMaterial, 2);
+    row (2, pMelt, "MELT");
+    row (2, pShift, "SHIFT");
+    row (2, pCorrode, "CORRODE");
     
-    // Global controls in the footer/output
-    auto& pOut = addPage ("OUTPUT", "MASTER FORGE");
-    pOut.addKnob (pMix, "MIX");
-    pOut.addKnob (pOutput, "LEVEL");
-    pOut.addKnob (pCeiling, "CEILING");
+    outputSection (3);
+    row (3, pMix, "MIX");
+    row (3, pOutput, "LEVEL");
+    row (3, pCeiling, "CEILING");
     
     // Map on the right
     setMap (forgeMap);
-    
-    // Link page switching to pMode parameter
-    onPageChange = [this] (int page) {
-        if (page < 3) typed.setParam (pMode, (float) page);
-    };
-    
-    // Force initial page
-    setPage ((int) typed.getParam (pMode));
+    finish();
 }
 
-juce::AudioProcessorEditor* frg::Traits::createEditor (sk::SkProcessorBase& p)
+juce::AudioProcessorEditor* Traits::createEditor (sk::SkProcessorBase& p)
 {
     forgePalette();
     return sk::ui::makeEditor<ForgeEditor> (static_cast<ForgeProcessor&> (p));
 }
-
-juce::AudioProcessorEditor* ForgeProcessor::createEditor() { return frg::Traits::createEditor (*this); }

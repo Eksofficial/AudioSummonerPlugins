@@ -7,21 +7,26 @@ namespace frg
 {
     struct Traits
     {
+        using Dsp  = frg::Dsp;
+        using View = frg::Dsp::View;
         static constexpr int kNumParams = frg::kNumParams;
-        static constexpr const sk::Param* kParams = frg::specs;
-        using Dsp = frg::Dsp;
+        static constexpr bool hasMemory = true;
+        static constexpr int kCeilingParam = frg::pCeiling;
+        static const sk::ParamInfo* params() { return frg::specs; }
+        static const std::vector<sk::Preset>& presets() { return frg::presets(); }
+        static const char* name() { return frg::name(); }
+        static double tailSeconds() { return frg::tailSeconds(); }
         static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase& p);
     };
 }
 
-class ForgeProcessor : public sk::Processor<frg::Dsp>
+class ForgeProcessor : public sk::SkProcessor<frg::Traits>
 {
 public:
-    ForgeProcessor() : sk::Processor<frg::Dsp> (frg::specs, frg::kNumParams, frg::presets, frg::numPresets, frg::presetNames) {}
+    ForgeProcessor() = default;
     ~ForgeProcessor() override = default;
 
-    const juce::String getName() const override { return "Forge"; }
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createEditor() override { return frg::Traits::createEditor (*this); }
 
 private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ForgeProcessor)

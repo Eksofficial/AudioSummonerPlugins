@@ -234,10 +234,6 @@ Found by a sanitizer fuzz of every cantrip (engine, state and editor) and a read
   knob (Rot moved to its page). Six new presets ("Whisper at the Door" is gone);
   the old ones use the new effects.
 - **Castbound**: ARM INPUT records the next thing you play as your sound and casts it.
-- **Reliquary**: ARM INPUT. "Input Rings It" is now **Input Through Relic**:
-  the track goes through the relic's resonances (level-matched, never more
-  than 6 dB over the track, shorter rings) and the new **Through** control
-  takes the plain track away. Four new presets for it.
 - **Gnomicide**: moods follow what happens (Moods Change), a Joy mood, click a
   gnome to make it happy (right-click smashes it), the boot drag is gone,
   **Mimic** makes them say your words very high, only peaks scare them.
