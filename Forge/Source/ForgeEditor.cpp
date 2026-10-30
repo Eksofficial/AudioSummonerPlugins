@@ -60,7 +60,7 @@ void ForgeMap::paint (juce::Graphics& g)
         g.setColour (skc::brass.withAlpha (0.4f));
         for (int i = 0; i < 8; ++i)
         {
-            float a = i * (sk::pi * 0.25f) + std::sin (phase * 0.5f) * 0.2f;
+            float a = i * (juce::MathConstants<float>::pi * 0.25f) + std::sin (phase * 0.5f) * 0.2f;
             g.drawLine (center.x, center.y, center.x + std::cos (a) * 90, center.y + std::sin (a) * 90, 1.5f);
         }
     }

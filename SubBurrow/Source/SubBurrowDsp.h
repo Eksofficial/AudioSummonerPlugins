@@ -128,6 +128,7 @@ namespace sbr
             v.subLvl = (float) subGain;
             v.dirtLevel = (float) dirtMix;
             v.barkTriggered = (float) barkEnv;
+            v.depth = 1;
         }
 
     private:

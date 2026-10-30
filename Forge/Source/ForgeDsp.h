@@ -24,7 +24,7 @@ namespace frg
             spatial.prepare (sr);
             
             // Forge components
-            ringL.init (sr * 0.2); ringR.init (sr * 0.2);
+            ringL.init ((int)(sr * 0.2)); ringR.init ((int)(sr * 0.2));
             
             // Ironclad components
             oilLp[0].c = oilLp[1].c = sk::lpCoef (1000.0, sr);
