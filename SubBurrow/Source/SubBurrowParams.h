@@ -40,9 +40,9 @@ namespace sbr
     static const std::vector<sk::Preset>& presets()
     {
         static const std::vector<sk::Preset> p = {
-            { "Deep Dig",   { { pSub, 0 }, { pDirt, 25 }, { pGrit, 15 }, { pRumbleFreq, 80 }, { pFormant, 0 }, { pBarkSens, 50 }, { pDry, 0 } } },
-            { "Gravel Pit", { { pSub, -6 }, { pDirt, 60 }, { pGrit, 40 }, { pRumbleFreq, 120 }, { pFormant, 4 }, { pBarkSens, 70 }, { pDry, 20 } } },
-            { "Hellhound",  { { pSub, 6 }, { pDirt, 10 }, { pGrit, 80 }, { pRumbleFreq, 60 }, { pFormant, -8 }, { pBarkSens, 30 }, { pDry, 0 } } }
+            { "Deep Dig",   { { pSub, 0.0f }, { pDirt, 25.0f }, { pGrit, 15.0f }, { pRumbleFreq, 80.0f }, { pFormant, 0.0f }, { pBarkSens, 50.0f }, { pDry, 0.0f } } },
+            { "Gravel Pit", { { pSub, -6.0f }, { pDirt, 60.0f }, { pGrit, 40.0f }, { pRumbleFreq, 120.0f }, { pFormant, 4.0f }, { pBarkSens, 70.0f }, { pDry, 20.0f } } },
+            { "Hellhound",  { { pSub, 6.0f }, { pDirt, 10.0f }, { pGrit, 80.0f }, { pRumbleFreq, 60.0f }, { pFormant, -8.0f }, { pBarkSens, 30.0f }, { pDry, 0.0f } } }
         };
         return p;
     }

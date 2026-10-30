@@ -23,6 +23,9 @@ namespace frg
             limiter.prepare (sr);
             spatial.prepare (sr);
             
+            // Forge components
+            ringL.init (sr * 0.2); ringR.init (sr * 0.2);
+            
             // Ironclad components
             oilLp[0].c = oilLp[1].c = sk::lpCoef (1000.0, sr);
             clunk[0].set (sr, 120.0, 0.08, 1.0);
@@ -88,6 +91,7 @@ namespace frg
 
         void process (double inL, double inR, double* out8)
         {
+            ringL.push (inL); ringR.push (inR);
             const double in = 0.5 * (inL + inR);
             const double e = env.process (in);
             double wetL = inL, wetR = inR;
@@ -121,8 +125,8 @@ namespace frg
             else if (mode == 1) // Mycelium
             {
                 // Spores (Shimmer)
-                double sl = sporeSh[0].process (inL, 1.0) * spores;
-                double sr2 = sporeSh[1].process (inR, 1.0) * spores;
+                double sl = sporeSh[0].process (ringL, 0.01 * sr) * spores;
+                double sr2 = sporeSh[1].process (ringR, 0.01 * sr) * spores;
                 wetL += sl; wetR += sr2;
                 
                 // Parasite (Reactive rustle)
@@ -139,8 +143,8 @@ namespace frg
             else // Crucible
             {
                 // Melt (Pitch Shifting)
-                double ml = meltSh[0].process (inL, 1.0);
-                double mr = meltSh[1].process (inR, 1.0);
+                double ml = meltSh[0].process (ringL, 0.02 * sr);
+                double mr = meltSh[1].process (ringR, 0.02 * sr);
                 wetL = ml * shift + inL * (1.0 - shift);
                 wetR = mr * shift + inR * (1.0 - shift);
                 
@@ -204,6 +208,7 @@ namespace frg
         sk::Limiter limiter;
         sk::Spatial spatial;
         sk::Bus bus;
+        sk::Ring ringL, ringR;
         
         // Path objects
         sk::Pan panL, panR;

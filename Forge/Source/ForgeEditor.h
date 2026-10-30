@@ -11,8 +11,8 @@ namespace frg
         explicit ForgeMap (ForgeProcessor& p);
         ~ForgeMap() override = default;
 
-        void render (juce::Graphics& g) override;
-        void update (float dt) override;
+        void paint (juce::Graphics& g) override;
+        void tick() override;
 
     private:
         ForgeProcessor& typed;
@@ -21,7 +21,7 @@ namespace frg
         float phase = 0;
     };
 
-    class ForgeEditor : public sk::ui::Codex
+    class ForgeEditor : public sk::ui::Editor
     {
     public:
         explicit ForgeEditor (ForgeProcessor& p);

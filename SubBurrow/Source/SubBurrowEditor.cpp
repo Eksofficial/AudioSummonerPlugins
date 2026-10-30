@@ -11,7 +11,7 @@ public:
 
     void update (float dt) override
     {
-        haveView = typed.fillView (view);
+        haveView = typed.copyView (view);
         
         // Teckel dig animation based on dirt level
         if (view.barkTriggered > 0.1f) digPhase += dt * 10.0f;

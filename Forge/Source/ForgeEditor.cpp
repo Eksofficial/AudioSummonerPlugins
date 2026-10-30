@@ -23,19 +23,19 @@ ForgeMap::ForgeMap (ForgeProcessor& p) : MapBase (p), typed (p)
     startTimerHz (60);
 }
 
-void ForgeMap::update (float dt)
+void ForgeMap::tick()
 {
-    haveView = typed.fillView (view);
-    phase += dt;
+    haveView = typed.copyView (view);
+    phase += 1.0f / 60.0f;
 }
 
-void ForgeMap::render (juce::Graphics& g)
+void ForgeMap::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat();
     const auto center = r.getCentre();
     
     // Background: Molten floor
-    g.setColour (skc::dark.darker (0.5f));
+    g.setColour (skc::bg.darker (0.5f));
     g.fillAll();
     
     if (view.mode == 0) // Ironclad (Machine)
@@ -55,17 +55,17 @@ void ForgeMap::render (juce::Graphics& g)
     else if (view.mode == 1) // Mycelium (Organic)
     {
         // Draw growing mycelium threads
-        g.setColour (skc::accent.withAlpha (0.3f));
+        g.setColour (skc::brass.withAlpha (0.3f));
         for (int i = 0; i < 8; ++i)
         {
-            float a = i * (pi * 0.25f) + std::sin (phase * 0.5f) * 0.2f;
+            float a = i * (sk::pi * 0.25f) + std::sin (phase * 0.5f) * 0.2f;
             g.drawLine (center.x, center.y, center.x + std::cos (a) * 80, center.y + std::sin (a) * 80, 1.5f);
         }
     }
     else // Crucible (Alchemical)
     {
         // Draw bubbling liquid
-        g.setColour (skc::bright.withAlpha (0.2f));
+        g.setColour (skc::spark.withAlpha (0.2f));
         for (int i = 0; i < 10; ++i)
         {
             float x = center.x + std::sin (phase + i) * 60;
@@ -77,7 +77,7 @@ void ForgeMap::render (juce::Graphics& g)
 
 //==============================================================================
 ForgeEditor::ForgeEditor (ForgeProcessor& p) 
-    : Codex (p, { "THE", "FORGE", "INDUSTRIAL TRANSMUTER", "FORGE", "INDUSTRIAL TRANSMUTER", { "IRONCLAD", "MYCELIUM", "CRUCIBLE", "OUTPUT" }, sk::ui::Emblem::flame, 1 }), 
+    : Editor (p, { "THE", "FORGE", "INDUSTRIAL TRANSMUTER", "FORGE", "INDUSTRIAL TRANSMUTER", { "IRONCLAD", "MYCELIUM", "CRUCIBLE", "OUTPUT" }, sk::ui::Emblem::flame, 1 }), 
       typed (p), forgeMap (p)
 {
     // Setup pages (tabs)

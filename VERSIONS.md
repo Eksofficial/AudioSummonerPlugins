@@ -38,7 +38,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.1.0 |
 | | | Bramble | 1.0.0 |
-| | | Polymorph | 1.1.0 |
+| | | Polymorph | 1.2.0 |
 | | | SubBurrow | 1.0.0 |
 | Descent | 1.1.0 | | |
 
@@ -68,8 +68,20 @@ Newest first.
 ### Siegecraft 1.2.0 (2026-10-30, pushed; not built or auditioned yet)
 - Realistic synthesizer overhaul: upgraded starter hits (`makeStarters`) with multi-layered synthesis featuring inharmonic metal partials for sword clangs, sub-bass body thumps and wooden bandpass sweeps for shields and axe chops, dense micro-grain ring clusters for chainmail clanks, and cinematic sub-bass pitch-drops with high-pressure air bursts for siege explosions.
 
-### Polymorph 1.1.0 (2026-10-30, pushed; not built or auditioned yet)
-- Engine fix: updated spatial bus placement and limiter integration to match Summoner Kit SkSpatial and SkDsp APIs, ensuring clean compilation and robust multi-channel output rendering.
+### Polymorph 1.2.0 (2026-10-30, pushed; not built or auditioned yet)
+- Engine Overhaul: Replaced the basic tremolo with a high-impact "flock" engine managing up to 30 creatures.
+- Species-specific DSP logic:
+  - Sheep: Bleating tremolo (6.5 Hz) and resonant throat vowel.
+  - Frog: Deep 24dB lowpass squelch and sub-frequency ground thump.
+  - Chicken: Frantic micro-stutter grain chop and squawk pitch shift.
+  - Snail: Viscous tape sludge drag (-18 st) and heavy damping.
+  - Pig: Guttural tube saturation and snorting envelope peaking filter.
+  - Baby Drake: Crystalline shimmering octave shift and high-frequency flame sizzle.
+- UI Overhaul: Replaced the plain pasture with a lush magical glade featuring procedurally generated flowers, magical motes, and a wizard with a glowing wand.
+- Interactive ZAP: Cloud of purple smoke and feathers eruptions when clicking creatures to polymorph them.
+- New controls: Added face-mounted bars for Menagerie (flock size), Vocalize (species filter mix), and Mutate (randomization spread).
+- Wand Backfire: New Big Button that simultaneously transforms the entire flock with an audio pitch sweep.
+- Drawer: Added Rubber Squeak Mode (high-pitched saturation) and standard output/ceiling settings.
 
 ### Bonecrawl 1.2.0 (2026-10-30, pushed; not built or auditioned yet)
 - Auto-battler engine: hero autonomously acquires and advances on the nearest target, performs auto-attacks in melee range, executes auto-Whirlwind when swarmed by 3 or more monsters, drinks belt potions automatically when critically wounded (<38% HP), and marches to the stairs once a depth is cleared.
