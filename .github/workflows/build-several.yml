@@ -67,8 +67,8 @@ on:
         description: 'Lich'
         type: boolean
         default: false
-      reliquary:
-        description: 'Reliquary'
+      forge:
+        description: 'Forge'
         type: boolean
         default: false
       portal:
@@ -205,11 +205,11 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  reliquary:
-    if: ${{ inputs.reliquary }}
+  forge:
+    if: ${{ inputs.forge }}
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: Reliquary
+      plugin: Forge
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

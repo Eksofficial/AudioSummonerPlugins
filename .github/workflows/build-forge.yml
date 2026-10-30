@@ -1,6 +1,6 @@
-name: Build Reliquary
+name: Build Forge
 
-# Builds only when you ask: Actions tab > "Build Reliquary" > Run workflow.
+# Builds only when you ask: Actions tab > "Build Forge" > Run workflow.
 # Windows always builds; tick the boxes to also build macOS and/or Linux.
 # (To build several plugins at once, use "Build several plugins".)
 
@@ -20,6 +20,6 @@ jobs:
   build:
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: Reliquary
+      plugin: Forge
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

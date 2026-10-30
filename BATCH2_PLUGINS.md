@@ -125,20 +125,22 @@ Beast, Eldritch, Machine).
 - Kit: an engine can now change its latency while it runs (optional
   `Dsp::maxLatencySamples()`); the host is told on the message thread.
 
-## Reliquary - your sound strikes an old relic
-Drop a sound (or use the built-in mallet), or **ARM INPUT** and play something
-on the track: it becomes your sound and strikes a **Relic**: a bell, a bone
-flute, a war horn, a music box, a temple gong, a harp of tendons or iron
-chimes, each a bank of tuned resonances with its own way of being played
-(struck, blown or buzzed). Choose the **Note**, then one note, a **Chord** or an
-**Arpeggio**. **Age** cracks it (out of tune, beating), rusts it (dull, gritty)
-and loses tines; the **Place** is a shrine, a crypt or a field. Click the relic
-or **RING**, or let the track ring it: on every hit, or **Input Through Relic**,
-where the track itself goes through the relic's resonances and comes out as
-the relic. Its level is matched to the track (and never more than 6 dB over
-it), and **Through** sets how much of the track goes through the relic instead
-of past it (100%: you only hear it as the relic). Drag **DRAG RELIC TO DAW**
-out like Castbound.
+## Forge - your sound powers a massive industrial machine
+A multi-engine transmuter in three modes, switched via tabs on the left.
+- **IRONCLAD (Machine)**: Your audio vibrates through heavy steel plates. Filtered
+  "Oil" sets the viscosity; "Heat" adds industrial drive. Transients trigger
+  hydraulic "Clunks" and gear-grinding "Pressure".
+- **MYCELIUM (Organic)**: A biological fungal engine. Your sound becomes a dense
+  cloud of "Spores". "Growth" expands transients into wet squelches, while
+  "Decay" muffles the tone into earth-bound textures. The "Parasite" feeds on
+  your input to add reactive rustles.
+- **CRUCIBLE (Alchemical)**: A state-shifter that "melts" your sound into materials.
+  Pick a **Material**: Lead (heavy/dark), Mercury (fluid/wobbling), Gold (rich
+  harmonics) or Vitriol (corrosive crush). "Melt" warps the pitch, and "Shift"
+  sets how much of the alchemical state you hear.
+The map shows gears, fungal growth or bubbling liquid depending on the mode.
+Each engine has its own dedicated page of sliders.
+Drag **DRAG FORGE TO DAW** out like Castbound.
 
 ## Portal - move a sound through our world, and out of it
 A 3D panner: direction, height, distance, air, time of flight (true doppler)
