@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SkDsp.h"
+#include "SkParams.h"
 #include <array>
 #include <utility>
 
@@ -34,9 +35,12 @@ namespace frg
         kNumParams
     };
 
-    inline const sk::ParamInfo specs[] =
+    inline const char* const kModes[] = { "Ironclad", "Mycelium", "Crucible" };
+    inline const char* const kMaterials[] = { "Lead", "Mercury", "Gold", "Vitriol" };
+
+    inline const sk::ParamInfo specs[kNumParams] =
     {
-        sk::choice ("mode",     "Mode",     { "Ironclad", "Mycelium", "Crucible" }, 0),
+        sk::choice ("mode",     "Mode",     kModes, 0),
         
         // Ironclad
         sk::cont ("oil",        "Oil",      0.0f,  100.0f,  1.0f,    40.0f,  0, "%"),
@@ -51,7 +55,7 @@ namespace frg
         sk::cont ("parasite",   "Parasite", 0.0f,  100.0f,  1.0f,    20.0f,  0, "%"),
         
         // Crucible
-        sk::choice ("material", "Material", { "Lead", "Mercury", "Gold", "Vitriol" }, 0),
+        sk::choice ("material", "Material", kMaterials, 0),
         sk::cont ("melt",       "Melt",     -24.0f, 24.0f,  0.1f, 0.0f,   1, "st"),
         sk::cont ("shift",      "Shift",    0.0f,  100.0f,  1.0f,    50.0f,  0, "%"),
         sk::cont ("corrode",    "Corrode",  0.0f,  100.0f,  1.0f,    10.0f,  0, "%"),
@@ -61,7 +65,7 @@ namespace frg
         sk::cont ("ceiling",    "Ceiling",  -12.0f, 0.0f,   0.1f, -0.3f,  1, "dB")
     };
 
-    static const std::vector<sk::Preset>& presets()
+    inline const std::vector<sk::Preset>& presets()
     {
         static const std::vector<sk::Preset> p = {
             // Ironclad
@@ -83,6 +87,30 @@ namespace frg
         return p;
     }
 
-    static const char* name() { return "Forge"; }
-    static double tailSeconds() { return 2.0; }
+    inline const char* name() { return "Forge"; }
+    inline double tailSeconds() { return 2.0; }
+
+    inline const char* help (int index)
+    {
+        switch (index)
+        {
+            case pMode:     return "Engine mode: Ironclad (hydraulic/mechanical), Mycelium (organic growth), or Crucible (alchemical transmutation).";
+            case pOil:      return "Low-pass damping that simulates thick mechanical lubricating oil.";
+            case pHeat:     return "Industrial drive and thermal saturation.";
+            case pPressure: return "Steam pressure and mechanical gear turbulence.";
+            case pClunks:   return "Hydraulic hammer clunks triggered on transients.";
+            case pSpores:   return "Granular shimmering spore particles.";
+            case pGrowth:   return "Stereo expansion and biological decay.";
+            case pDecay:    return "Earthy organic high-frequency muffle.";
+            case pParasite: return "Dynamic crackle and reactive parasitic rustling.";
+            case pMaterial: return "Crucible alloy: Lead (crushed), Mercury (drifting), Gold (warm tape), or Vitriol (acid bitcrush).";
+            case pMelt:     return "Transmutation pitch shift in semitones.";
+            case pShift:    return "Alchemical pitch-shifted wet blend.";
+            case pCorrode:  return "Acid corrosive quantization / bit reduction.";
+            case pMix:      return "Balance between dry input and processed transmutations.";
+            case pOutput:   return "Master output level.";
+            case pCeiling:  return "Look-ahead limiter ceiling.";
+            default:        return "";
+        }
+    }
 }

@@ -128,7 +128,7 @@ void ForgeEditor::footer (juce::StringArray& labels, juce::StringArray& values, 
     rightValue = "READY";
 }
 
-juce::AudioProcessorEditor* Traits::createEditor (sk::SkProcessorBase& p)
+juce::AudioProcessorEditor* ForgeTraits::createEditor (sk::SkProcessorBase& p)
 {
     forgePalette();
     return sk::ui::makeEditor<ForgeEditor> (static_cast<ForgeProcessor&> (p));

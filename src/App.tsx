@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
-  Shield, Wand2, Flame, Skull, Dog, Sparkles, Sliders, Play, Square, RefreshCw, 
+  Shield, Wand2, Flame, Skull, Sparkles, Sliders, Play, Square, RefreshCw, 
   Settings2, Disc, Layers, Volume2, Cpu, Award, BookOpen, Radio, Zap
 } from 'lucide-react';
 
@@ -17,7 +17,6 @@ interface PluginInfo {
 
 const PLUGINS: PluginInfo[] = [
   { id: 'forge', name: 'Forge', type: 'Industrial Transmuter', category: 'Batch II', version: '1.0.0', description: '3-Engine Industrial Transmuter (Ironclad, Mycelium, Crucible) with 5 gem knobs and tabbed pages.', color: 'from-amber-600 to-orange-700', icon: <Flame className="w-5 h-5" /> },
-  { id: 'subburrow', name: 'Sub-Burrow', type: 'Sub-Frequency Excavator', category: 'Cantrips', version: '1.2.0', description: 'Teckel Excavator sub-frequency ground rumble generator with dynamic dirt kicking and barking resonator.', color: 'from-yellow-700 to-amber-900', icon: <Dog className="w-5 h-5" /> },
   { id: 'polymorph', name: 'Polymorph', type: 'Wild Morphic Glade', category: 'Cantrips', version: '1.2.0', description: '30-Animal Morphic engine with species-specific formants, grain stutters, and magical glade zap particles.', color: 'from-emerald-600 to-teal-800', icon: <Sparkles className="w-5 h-5" /> },
   { id: 'goblingate', name: 'Goblin Gate', type: 'Trench Delay Gate', category: 'Core Suite', version: '1.1.0', description: 'Trench delay gate with marching pixel goblins, rotating gear wheels, and explosive feedback.', color: 'from-lime-700 to-green-900', icon: <Shield className="w-5 h-5" /> },
   { id: 'gnomicide', name: 'Gnomicide', type: 'Mushroom Decay Saturation', category: 'Core Suite', version: '1.1.0', description: 'Mushroom patch saturation and spore distortion with gnomish garden sprites and toxic decay.', color: 'from-purple-700 to-fuchsia-900', icon: <Skull className="w-5 h-5" /> },
@@ -43,10 +42,6 @@ export default function App() {
     engine: 0, // 0: Ironclad, 1: Mycelium, 2: Crucible
     flux: 45,
     crucibleHeat: 60,
-    // Sub-Burrow specific
-    subGain: 80,
-    dirt: 40,
-    barkSens: 50,
     // Polymorph specific
     species: 2, // 0: Frog, 1: Owl, 2: Badger, 3: Drake
     morphRate: 65,
@@ -78,8 +73,8 @@ export default function App() {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         
-        osc.type = selectedPlugin === 'subburrow' ? 'sawtooth' : 'sine';
-        osc.frequency.setValueAtTime(selectedPlugin === 'subburrow' ? 55 : params.frequency, ctx.currentTime);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(params.frequency, ctx.currentTime);
         
         gain.gain.setValueAtTime(0.15, ctx.currentTime);
         
@@ -256,17 +251,6 @@ export default function App() {
                   </div>
                 )}
 
-                {selectedPlugin === 'subburrow' && (
-                  <div className="flex flex-col items-center space-y-3 py-6">
-                    <div className="w-32 h-20 rounded-xl bg-amber-900/40 border border-amber-700/50 flex flex-col items-center justify-center relative overflow-hidden">
-                      <div className="absolute bottom-2 w-16 h-4 bg-amber-600 rounded-full animate-pulse" />
-                      <Dog className="w-10 h-10 text-amber-200" />
-                    </div>
-                    <span className="text-xs font-mono text-amber-300">TECKEL EXCAVATOR ACTIVE</span>
-                    <span className="text-[10px] text-zinc-500">Dirt Level: {params.dirt}% | Sub Gain: +{params.subGain}dB</span>
-                  </div>
-                )}
-
                 {selectedPlugin === 'polymorph' && (
                   <div className="flex flex-col items-center space-y-3 py-6">
                     <div className="w-24 h-24 rounded-full bg-emerald-900/50 border border-emerald-600/50 flex items-center justify-center shadow-xl shadow-emerald-900/40">
@@ -277,7 +261,7 @@ export default function App() {
                   </div>
                 )}
 
-                {selectedPlugin !== 'forge' && selectedPlugin !== 'subburrow' && selectedPlugin !== 'polymorph' && (
+                {selectedPlugin !== 'forge' && selectedPlugin !== 'polymorph' && (
                   <div className="flex flex-col items-center space-y-3 py-6">
                     <div className="w-20 h-20 rounded-2xl bg-zinc-900 border border-zinc-700 flex items-center justify-center shadow-lg">
                       {activePlugin.icon}

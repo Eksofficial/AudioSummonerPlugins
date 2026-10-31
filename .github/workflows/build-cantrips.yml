@@ -35,10 +35,6 @@ on:
         description: 'Polymorph'
         type: boolean
         default: false
-      subburrow:
-        description: 'SubBurrow'
-        type: boolean
-        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -102,13 +98,5 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Polymorph
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  subburrow:
-    if: ${{ inputs.subburrow }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: SubBurrow
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

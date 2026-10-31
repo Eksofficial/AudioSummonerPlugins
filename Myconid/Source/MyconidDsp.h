@@ -32,6 +32,20 @@
 
 namespace myc
 {
+    // 1-pole high-pass filter: y = x - s, s = c*s + (1-c)*x with c = lpCoef(hz, sr)
+    struct Hp1
+    {
+        double c = 0.0, s = 0.0;
+        inline double process (double x)
+        {
+            s = c * s + (1.0 - c) * x;
+            return x - s;
+        }
+        void reset() { s = 0.0; }
+    };
+
+    inline double hpCoef (double hz, double sr) { return sk::lpCoef (hz, sr); }
+
     class Dsp
     {
     public:
@@ -75,12 +89,12 @@ namespace myc
                 nodeRing[(size_t) i].init ((int) (sr * 1.5));
 
             shimmerRing.init ((int) (sr * 1.5));
-            shimmerShifter.init (0.04 * sr);
+            shimmerShifter.setWindow (0.04 * sr);
             shimmerShifter.setCents (1200.0); // 1 octave up
 
             for (int i = 0; i < 2; ++i)
             {
-                halluShifter[(size_t) i].init (0.045 * sr);
+                halluShifter[(size_t) i].setWindow (0.045 * sr);
                 halluRing[(size_t) i].init ((int) (sr * 0.5));
             }
 
@@ -91,8 +105,16 @@ namespace myc
             for (int i = 0; i < kNumNodes; ++i)
                 nodePrimeBase[(size_t) i] = kNodePrimes[i];
 
+            spatial.prepare (sr);
+            reverb.prepare (sr, 2.5, 99991u);
             reverb.set (1.5, 3.2, 5000.0, 0.7);
             limiter.prepare (sr);
+
+            envIn.set (sr, 0.005, 0.15);
+            envTransient.set (sr, 0.001, 0.06);
+            envCap.set (sr, 0.002, 0.25);
+            envMeld.set (sr, 0.01, 0.3);
+
             reset();
         }
 
@@ -106,21 +128,24 @@ namespace myc
             for (auto& r : nodeRing) r.clear();
             for (auto& r : halluRing) r.clear();
 
-            for (auto& f : nodeLp) f.c = 0.2;
-            for (auto& f : nodeHp) f.c = 0.02;
+            for (auto& f : nodeLp) { f.c = 0.2; f.s = 0.0; }
+            for (auto& f : nodeHp) { f.c = 0.02; f.s = 0.0; }
 
             capBp.reset();
-            mossLp.reset();
-            shimmerLp.c = 0.3;
-            shimmerHp.c = 0.02;
-            rotLp.c = 0.4;
-            meldLp.c = 0.08;
-            taintLp.c = 0.25;
+            mossLp.c = 0.2; mossLp.s = 0.0;
+            shimmerLp.c = 0.3; shimmerLp.s = 0.0;
+            shimmerHp.c = 0.02; shimmerHp.s = 0.0;
+            rotLp.c = 0.4; rotLp.s = 0.0;
+            meldLp.c = 0.08; meldLp.s = 0.0;
+            taintLp.c = 0.25; taintLp.s = 0.0;
 
-            envIn.reset (0.005, 0.15);
-            envTransient.reset (0.001, 0.06);
-            envCap.reset (0.002, 0.25);
-            envMeld.reset (0.01, 0.3);
+            reverb.reset();
+            limiter.reset();
+
+            envIn.v = 0.0;
+            envTransient.v = 0.0;
+            envCap.v = 0.0;
+            envMeld.v = 0.0;
 
             pitchTrackerReset();
             sproutActive = false;
@@ -130,7 +155,7 @@ namespace myc
 
             ctl = 0;
             outLvl = 0.0;
-            capPulseNow = 0.0;
+            capPulseNow = 0.0f;
             sporeBurst = 0.0;
             meldPh = 0.0;
             phantasmPh = 0.0;
@@ -141,11 +166,19 @@ namespace myc
             dirty = true;
         }
 
-        void setMode (sk::OutMode mode, int channels)
+        int getLatencySamples() const { return limiter.latency(); }
+
+        void setOutput (sk::OutMode m, double lfe)
         {
-            spatial.setMode (mode, channels);
-            bus.n = spatial.virtualChannels();
+            spatial.setLfe (lfe);
+            if (m != spatial.mode())
+            {
+                spatial.setMode (m);
+                dirty = true;
+            }
         }
+
+        void regenerate (unsigned int newSeed) { rng.seed (newSeed); }
 
         void setTransport (double hostBpm, double hostPpq, bool hostPlaying)
         {
@@ -353,7 +386,7 @@ namespace myc
                     double nodeOut = nodeRing[(size_t) i].read (nodeDelaySamples);
 
                     nodeOut = nodeLp[(size_t) i].process (nodeOut);
-                    nodeOut -= nodeHp[(size_t) i].process (nodeOut);
+                    nodeOut = nodeHp[(size_t) i].process (nodeOut);
 
                     const int nextNode = (i + 1) % activeNodes;
                     const double inputToNode = (i % 2 == 0 ? halluL : halluR) * 0.6 + (sproutSignal * 0.4);
@@ -594,7 +627,7 @@ namespace myc
                 spatial.placePan (nodePan[(size_t) i], rotAngle, 0.1, panVal);
 
                 nodeLp[(size_t) i].c = sk::lpCoef (sk::clampd (8000.0 - 4500.0 * (rotAmt * 0.01), 1200.0, 12000.0), sr);
-                nodeHp[(size_t) i].c = sk::hpCoef (35.0, sr);
+                nodeHp[(size_t) i].c = hpCoef (35.0, sr);
             }
 
             spatial.placePan (center, 0.0, 0.0, 0.0);
@@ -602,7 +635,7 @@ namespace myc
             spatial.placePan (sideR,  sk::pi * 0.4 * widthAmt, 0.05,  0.9 * widthAmt);
 
             shimmerLp.c = sk::lpCoef (sk::clampd (9000.0 + 3000.0 * (bloomAmt * 0.01), 4000.0, 14000.0), sr);
-            shimmerHp.c = sk::hpCoef (400.0, sr);
+            shimmerHp.c = hpCoef (400.0, sr);
 
             dirty = false;
         }
@@ -629,14 +662,14 @@ namespace myc
         std::array<sk::Ring, kNumNodes> nodeRing;
         std::array<double, kNumNodes> nodePrimeBase {};
         std::array<sk::Lp1, kNumNodes> nodeLp;
-        std::array<sk::Hp1, kNumNodes> nodeHp;
+        std::array<Hp1, kNumNodes> nodeHp;
         std::array<sk::Pan, kNumNodes> nodePan;
         std::array<float, kNumNodes> nodeActivityNow {};
 
         // Shimmer
         sk::Shifter shimmerShifter;
         sk::Lp1 shimmerLp;
-        sk::Hp1 shimmerHp;
+        Hp1 shimmerHp;
         double shimmerFb = 0.0;
 
         // Hallucination
@@ -645,8 +678,8 @@ namespace myc
 
         // Envelopes & filters
         sk::Env envIn, envTransient, envCap, envMeld;
-        sk::Biquad capBp, mossLp;
-        sk::Lp1 rotLp, meldLp, taintLp;
+        sk::Biquad capBp;
+        sk::Lp1 rotLp, meldLp, taintLp, mossLp;
 
         // Sprout
         bool sproutActive = false;
@@ -686,5 +719,6 @@ namespace myc
         sk::Bus bus;
         sk::Fdn8 reverb;
         sk::Limiter limiter;
+        sk::Rng rng;
     };
 }

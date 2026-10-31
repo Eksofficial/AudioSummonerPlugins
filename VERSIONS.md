@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.0 | Lich | 1.3.0 |
-| Siegecraft | 1.2.0 | Forge | 1.1.0 |
+| Siegecraft | 1.2.0 | Forge | 1.1.1 |
 | Haunt | 1.1.0 | Portal | 1.1.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
 | Hearth | 1.1.0 | Mimic | 1.4.0 |
@@ -39,11 +39,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | GoblinGate | 1.1.0 |
 | | | Bramble | 1.0.0 |
 | | | Polymorph | 1.3.0 |
-| | | SubBurrow | 1.1.0 |
-| Descent | 1.1.0 | Myconid | 1.1.0 |
+| Descent | 1.1.0 | Myconid | 1.1.1 |
 
 ## Changelog
 Newest first.
+
+### SubBurrow (2026-10-31, pushed; not built or auditioned yet)
+- **SubBurrow**: Removed plugin, source files, and build targets as requested.
+
+### Myconid 1.1.1 (2026-10-31, pushed; not built or auditioned yet)
+- **Myconid 1.1.1**: Fixed MSVC compilation errors on CI: defined `myc::Hp1` 1-pole high-pass filter and `hpCoef` helper for mycelial node delay DC blocking and bioluminescent shimmer filtering, corrected `mossLp` type to `sk::Lp1`, updated `sk::Shifter` calls from `init` to `setWindow`, corrected `sk::Env` initialization and reset state, added required `getLatencySamples()`, `setOutput()`, and `regenerate()` trait methods for `sk::SkProcessor`, and ensured `spatial.prepare` and `reverb.prepare` initialization.
+
+### Forge 1.1.1 (2026-10-31, pushed; not built or auditioned yet)
+- **Forge 1.1.1**: Fixed DAW scanning failure where `kModes` and `kMaterials` choice string arrays were defined as temporary initializers rather than static string storage, which caused dangling string pointer dereferences in `AudioProcessorValueTreeState::createLayout` when the DAW scanned the plugin. Standardized processor architecture to `sk::SkProcessor<ForgeTraits>`, set VST3 category to `Distortion`, and added parameter tooltip help strings.
 
 ### Bonecrawl 1.4.0, Mimic 1.4.0 (2026-10-31, pushed; not built or auditioned yet)
 - **Bonecrawl 1.4.0**: Complete Diablo I & II visual redesign: dark catacomb flagstone tileset with iron grates and ancient ritual stains, battle-scarred dark-iron plate hero with two-handed broadsword and downward cleave, glowing-eyed undead horrors with rusted scimitars, horned pit fiends with dripping iron cleavers, persistent floor blood splattering on hits and kills, and visceral gore piles.

@@ -225,23 +225,4 @@ the creatures currently grazing in the paddock.
   spiral, and every creature transforms simultaneously with an audio pitch sweep.
 - Drawer: Rubber Squeak Mode, Ceiling, listening settings. Free (no licence).
 
-## SubBurrow - Teckel's Excavator, a sub-frequency ground rumble generator
-(Shown as SUB-BURROW; the plugin and its files are named SubBurrow.)
-
-A low-slung industrial digging tool. Your track triggers heavy ground rumbles, 
-dirt-scratch textures, and the guttural chest barks of a mechanical Teckel 
-(Dachshund) excavator.
-
-- **SUB** (-24 to +12 dB): The weight of the ground. A multi-layer sub-frequency 
-  low-pass path that adds massive foundation to your sound.
-- **DIRT** (0 to 100%): The grit of the dig. Transient-triggered pink noise 
-  clusters that simulate earth being kicked up by the excavator's paws.
-- **GRIT** (0 to 100%): Mechanical wear. A wavefolding and saturation stage that 
-  turns the industrial process into aggressive, fuzzy crunch.
-- **BARK**: A manual override (and automatable trigger) for the Teckel's 
-  chest-resonant formant growl.
-- Screen: A pixel-art Teckel digging through earthy layers, kicking up dirt 
-  particles that react to the **DIRT** level, and flashing "BARK!" bubbles.
-- Drawer: Rumble Cutoff, Dirt Density, Bark Sensitivity, Formant Shift. Free (no licence).
-
 
