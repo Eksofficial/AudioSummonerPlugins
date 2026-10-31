@@ -76,6 +76,14 @@ namespace bcr
                                   { pHelmT, pitchDown }, { pHelmA, 40 }, { pHelmR, 2 } } },
             { "Drowned Depths", { { pWeaponT, crush }, { pWeaponA, 35 }, { pWeaponR, 2 }, { pAmuletT, drown }, { pAmuletA, 80 }, { pAmuletR, 4 },
                                   { pHelmT, muffle }, { pHelmA, 50 }, { pHelmR, 3 } } },
+            { "Silent Dungeon Crawl", { { pWeaponT, drive }, { pWeaponA, 50 }, { pRingT, chorus }, { pRingA, 45 }, { pBootsT, wide }, { pBootsA, 80 },
+                                        { pMuteSfx, 1.0f }, { pBattle, 0.0f }, { pMix, 90.0f } } },
+            { "Berzerker's Frenzy",   { { pWeaponT, stutter }, { pWeaponA, 75 }, { pWeaponR, 4 }, { pBootsT, pitchUp }, { pBootsA, 40 }, { pBootsR, 3 },
+                                        { pHelmT, pitchDown }, { pHelmA, 60 }, { pHelmR, 3 }, { pMix, 95.0f } } },
+            { "Astral Paladin",       { { pAmuletT, shimmer }, { pAmuletA, 90 }, { pAmuletR, 5 }, { pRingT, tremolo }, { pRingA, 50 }, { pRingR, 3 },
+                                        { pBootsT, wide }, { pBootsA, 75 }, { pHelmT, muffle }, { pHelmA, 20 }, { pMix, 85.0f } } },
+            { "Shadow Assassin",      { { pRingT, reverse }, { pRingA, 65 }, { pRingR, 3 }, { pWeaponT, crush }, { pWeaponA, 45 }, { pWeaponR, 2 },
+                                        { pAmuletT, drown }, { pAmuletA, 60 }, { pHelmT, pitchDown }, { pHelmA, 30 }, { pMix, 100.0f } } },
         };
         return p;
     }

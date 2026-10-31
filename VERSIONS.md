@@ -25,25 +25,51 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.0.0 | Gauntlet | 1.1.0 |
+| QuickSolo71 | 1.0.0 | Gauntlet | 1.2.0 |
 | Upmix71 | 1.1.0 | Castbound | 1.1.0 |
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.0 | Lich | 1.3.0 |
-| Siegecraft | 1.2.0 | Forge | 1.0.1 |
+| Siegecraft | 1.2.0 | Forge | 1.1.0 |
 | Haunt | 1.1.0 | Portal | 1.1.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
-| Hearth | 1.1.0 | Mimic | 1.2.0 |
-| Weathercaller | 1.2.0 | Bonecrawl | 1.2.0 |
+| Hearth | 1.1.0 | Mimic | 1.4.0 |
+| Weathercaller | 1.2.0 | Bonecrawl | 1.4.0 |
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.1.0 |
 | | | Bramble | 1.0.0 |
-| | | Polymorph | 1.2.0 |
-| | | SubBurrow | 1.0.0 |
-| Descent | 1.1.0 | | |
+| | | Polymorph | 1.3.0 |
+| | | SubBurrow | 1.1.0 |
+| Descent | 1.1.0 | Myconid | 1.1.0 |
 
 ## Changelog
 Newest first.
+
+### Bonecrawl 1.4.0, Mimic 1.4.0 (2026-10-31, pushed; not built or auditioned yet)
+- **Bonecrawl 1.4.0**: Complete Diablo I & II visual redesign: dark catacomb flagstone tileset with iron grates and ancient ritual stains, battle-scarred dark-iron plate hero with two-handed broadsword and downward cleave, glowing-eyed undead horrors with rusted scimitars, horned pit fiends with dripping iron cleavers, persistent floor blood splattering on hits and kills, and visceral gore piles.
+- **Mimic 1.4.0**: Removed all factory presets as requested so the plugin is driven purely by chance and stash drops.
+
+### Preset Refresh (2026-10-31, pushed; not built or auditioned yet)
+- **Forge 1.1.0**: Expanded presets from 3 to 12, adding coverage for Ironclad hydraulic clunks/boiler heat, Mycelium parasitic bloom/rhizome, and all Crucible materials (Lead, Gold, Vitriol).
+- **SubBurrow 1.1.0**: Expanded presets from 3 to 8, exercising dirt density, deep rumble frequencies, excavator claw formant shifts, and dry signal blending.
+- **Gauntlet 1.2.0**: Added 3 new presets exercising the secret fifth rite `gameRune` (The Hungering Rune: `The Hungering Maw`, `Void Devourer`, and `The Complete Rite`).
+- **Mimic 1.3.0**: Added initial suite of 6 factory presets for Wooden, Iron, Gilded, and Cursed chest builds.
+- **Bonecrawl 1.3.0**: Expanded presets from 4 to 8, taking advantage of `pMuteSfx` and diverse high-rarity affix loadouts.
+- **Polymorph 1.3.0**: Expanded presets from 6 to 10, exercising `pSqueakMode`, `pDry` vocal doubling, and full menagerie spreads.
+
+### Myconid 1.1.0 (2026-10-31, pushed; not built or auditioned yet)
+- Added Circle Dance tempo sync: locks spore bursts, cap breathing, and hyphae pulses to host DAW rhythmic subdivisions (1/4, 1/8, Dotted 1/8, 1/16, 1/8 Triplet).
+- Added Zuggtmoy's Taint corruption mode: dials in asymmetrical demonic wavefolding, chaotic sub-octave ring modulation, and tape stumbles; dynamically morphs the cavern map palette from tranquil cyan to toxic neon spore-magenta and bile-yellow with twitching tendrils on the Sovereign.
+- Added Fairy Ring 360-degree spatial orbital vortex: sweeps hyphae reflections and drifting spore clouds in a smooth continuous 360-degree orbital rotation around the listener in stereo, binaural, and surround.
+- Added animated concentric fairy ring on the cavern floor pulsing with beat phase and vortex rotation.
+
+### Myconid 1.0.0 (2026-10-31, pushed; not built or auditioned yet)
+- Initial release: The Fungal Spore Network, a full-fledged VST3 effect on the Summoner Kit.
+- Four Spore Castes: Rapport (telepathic hyphae cross-talk), Pacifying (velvet transient softener & moss damping), Hallucinogen (micro-pitch phantasm flutter), and Animating (transient-triggered ghost grain loops).
+- Melding: Pitch-tracked subterranean sub-harmonic drone layer.
+- Rot & Bloom: Organic decomposition warmth/saturation and bioluminescent crystal shimmer.
+- Visuals: Atmospheric Underdark cavern map with the Myconid Sovereign, animated luminous hyphae cords carrying signal light pulses, satellite fungal colonies (puffballs, shelf fungi, spindle toadstools), and a drifting 72-particle bioluminescent spore system with interactive spore puffs on clicks.
+- Full stereo, binaural, 5.1, and 7.1 spatial positioning.
 
 ### Forge 1.0.1 (2026-10-30, pushed; not built or auditioned yet)
 - Fixed compilation errors: disabled memory capture (`hasMemory = false`), used explicit float values in factory presets, and updated editor footer to query `typed.getParam`.

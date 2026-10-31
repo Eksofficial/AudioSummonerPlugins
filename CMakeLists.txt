@@ -46,6 +46,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/Portal/plugin.cmake)
 
 # Batch III
 include(${CMAKE_CURRENT_SOURCE_DIR}/Descent/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/Myconid/plugin.cmake)
 
 # Cantrips (the small ones)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Gnomicide/plugin.cmake)

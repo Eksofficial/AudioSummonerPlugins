@@ -144,6 +144,12 @@ namespace gnt
             { "Long Grains",      { { pSlot1, gameRicochet }, { pSlot2, gameOff }, { pSlot3, gameOff }, { pSlot4, gameOff },
                                     { pRcDiv, 1 }, { pRcQuant, 1 }, { pRcSpeed, 20 }, { pRcGrain, 1600 }, { pRcFeedback, 25 }, { pRcTone, -20 }, { pRcMix, 55 } } },
             { "Full Gauntlet",    { { pRcFeedback, 45 }, { pRcMix, 45 }, { pFsRes, 50 }, { pCdHeat, 10 }, { pCdBoil, 50 } } },
+            { "The Hungering Maw", { { pSlot1, gameRune }, { pSlot2, gameCauldron }, { pSlot3, gameOff }, { pSlot4, gameOff },
+                                    { pRnDemand, 60 }, { pRnBite, 1 }, { pRnMix, 70 }, { pCdHeat, 25 }, { pCdBoil, 40 } } },
+            { "Void Devourer",    { { pSlot1, gameRune }, { pSlot2, gameOff }, { pSlot3, gameOff }, { pSlot4, gameOff },
+                                    { pRnDemand, 85 }, { pRnBite, 0 }, { pRnEat, 1 }, { pRnMix, 85 } } },
+            { "The Complete Rite", { { pSlot1, gameRicochet }, { pSlot2, gameFishing }, { pSlot3, gameCauldron }, { pSlot4, gameRune },
+                                    { pRcDiv, 3 }, { pRcMix, 35 }, { pFsDepth, 60 }, { pFsRes, 40 }, { pCdHeat, 15 }, { pRnDemand, 50 }, { pRnMix, 40 } } },
         };
         return p;
     }

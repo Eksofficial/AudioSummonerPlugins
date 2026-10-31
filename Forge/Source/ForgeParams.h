@@ -64,9 +64,21 @@ namespace frg
     static const std::vector<sk::Preset>& presets()
     {
         static const std::vector<sk::Preset> p = {
-            { "Steam Engine", { { pMode, 0.0f }, { pOil, 45.0f }, { pHeat, 35.0f }, { pPressure, 60.0f }, { pClunks, 40.0f }, { pMix, 100.0f } } },
-            { "Deep Spores",  { { pMode, 1.0f }, { pSpores, 60.0f }, { pGrowth, 70.0f }, { pDecay, 20.0f }, { pParasite, 50.0f }, { pMix, 80.0f } } },
-            { "Mercury Bath", { { pMode, 2.0f }, { pMaterial, 1.0f }, { pMelt, -12.0f }, { pShift, 80.0f }, { pCorrode, 15.0f }, { pMix, 90.0f } } }
+            // Ironclad
+            { "Steam Engine",          { { pMode, 0.0f }, { pOil, 45.0f }, { pHeat, 35.0f }, { pPressure, 60.0f }, { pClunks, 40.0f }, { pMix, 100.0f } } },
+            { "Hydraulic Press",        { { pMode, 0.0f }, { pOil, 65.0f }, { pHeat, 55.0f }, { pPressure, 90.0f }, { pClunks, 80.0f }, { pMix, 100.0f } } },
+            { "Clockwork Foundry",     { { pMode, 0.0f }, { pOil, 20.0f }, { pHeat, 25.0f }, { pPressure, 40.0f }, { pClunks, 70.0f }, { pMix, 90.0f } } },
+            { "Boiler Room",           { { pMode, 0.0f }, { pOil, 80.0f }, { pHeat, 85.0f }, { pPressure, 75.0f }, { pClunks, 30.0f }, { pMix, 95.0f } } },
+            // Mycelium
+            { "Deep Spores",           { { pMode, 1.0f }, { pSpores, 60.0f }, { pGrowth, 70.0f }, { pDecay, 20.0f }, { pParasite, 50.0f }, { pMix, 80.0f } } },
+            { "Parasitic Bloom",       { { pMode, 1.0f }, { pSpores, 80.0f }, { pGrowth, 45.0f }, { pDecay, 35.0f }, { pParasite, 85.0f }, { pMix, 85.0f } } },
+            { "Fungal Decomposition",   { { pMode, 1.0f }, { pSpores, 20.0f }, { pGrowth, 30.0f }, { pDecay, 85.0f }, { pParasite, 15.0f }, { pMix, 100.0f } } },
+            { "Subterranean Rhizome",   { { pMode, 1.0f }, { pSpores, 45.0f }, { pGrowth, 90.0f }, { pDecay, 40.0f }, { pParasite, 40.0f }, { pMix, 90.0f } } },
+            // Crucible
+            { "Crucible: Lead Weight", { { pMode, 2.0f }, { pMaterial, 0.0f }, { pMelt, -24.0f }, { pShift, 25.0f }, { pCorrode, 40.0f }, { pMix, 100.0f } } },
+            { "Crucible: Mercury Bath",{ { pMode, 2.0f }, { pMaterial, 1.0f }, { pMelt, -12.0f }, { pShift, 80.0f }, { pCorrode, 15.0f }, { pMix, 90.0f } } },
+            { "Crucible: Molten Gold", { { pMode, 2.0f }, { pMaterial, 2.0f }, { pMelt, 12.0f },  { pShift, 70.0f }, { pCorrode, 5.0f },  { pMix, 85.0f } } },
+            { "Crucible: Vitriol Acid",{ { pMode, 2.0f }, { pMaterial, 3.0f }, { pMelt, -5.0f },  { pShift, 40.0f }, { pCorrode, 85.0f }, { pMix, 95.0f } } }
         };
         return p;
     }

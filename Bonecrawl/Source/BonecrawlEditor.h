@@ -64,6 +64,7 @@ private:
     void spawn (bool fromOnset);
     void hitEnemy (Enemy& e, float dmg, bool crit);
     void killEnemy (Enemy& e);
+    void splatterBlood (float x, float y, int count, float spread, uint32_t col = 0);
     void gainXp (int n);
     void heroDies();
     bcr::Gear rollGear (int minRarity);

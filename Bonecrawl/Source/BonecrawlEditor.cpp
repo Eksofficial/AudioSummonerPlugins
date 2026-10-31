@@ -46,26 +46,116 @@ juce::AudioProcessorEditor* BonecrawlTraits::createEditor (sk::SkProcessorBase& 
 Dungeon::Dungeon (BonecrawlProcessor& p, BonecrawlEditor& e) : Scene (p), typed (p), owner (e)
 {
     using sk::cantrip::makeSprite;
-    const std::map<char, uint32_t> kc { { 'P', rgb (0xd83a2a) }, { 'p', rgb (0x9a201a) }, { 'H', rgb (0xeef2f6) }, { 'h', rgb (0xb8c2cc) }, { 's', rgb (0x7a828c) },
-                                        { 'v', rgb (0x1a1a24) }, { 'g', rgb (0xe8b84a) }, { 'C', rgb (0x7a1a1a) }, { 'A', rgb (0x7f9fcf) }, { 'a', rgb (0x4f6f9f) },
-                                        { 'd', rgb (0x344c74) }, { 'b', rgb (0x6a4a2a) }, { 'n', rgb (0xcdbfa8) }, { 'l', rgb (0x3a3a4a) }, { 'L', rgb (0x55556a) },
-                                        { 'k', rgb (0x4a2e1a) }, { 'S', rgb (0xe6edf4) }, { 'x', rgb (0x9aa6b2) }, { 'G', rgb (0xe8b84a) } };
-    knight = makeSprite ({ ".......PP.......", "......PPpp......", ".....HHHHhp.....", ".....HHhhhs...S.", ".....vvvvvv...Sx", ".....hvvgvs...Sx",
-                           ".....hhhhhs...Sx", "......sssss...Sx", "...CAAAAaaddC.Sx", "..CAAgggggaddCSx", "..CAAaggaaaddCSx", "..CAAaggaaaddCSx",
-                           "..nAAaaaaaaddGGG", "..nCbbbgbbbbCnb.", "...CAAaaaaddC.b.", "...CllL..lLlC...", "....llL..lLl....", "....llL..lLl....", "...kkkk.kkkk...." }, kc);
-    knightSwing = makeSprite ({ ".......PP.............", "......PPpp............", ".....HHHHhp...........", ".....HHhhhs...........", ".....vvvvvv...........",
-                                ".....hvvgvs...........", ".....hhhhhs...........", "......sssss...........", "...CAAAAaaddC.........", "..CAAgggggaddC........",
-                                "..CAAaggaaaddCnGSSSSSS", "..CAAaggaaaddC.Gxxxxx.", "..nAAaaaaaaddC........", "..nCbbbgbbbbC.........", "...CAAaaaaddC.........",
-                                "...CllL..lLlC.........", "....llL..lLl..........", "....llL..lLl..........", "...kkkk.kkkk.........." }, kc);
-    skel = makeSprite ({ "....WWWW.....", "...WWWWWW....", "...WrWWrW....", "...WWWWWW....", "....WeeW.....", ".s...WW......", ".s.WWWWWWW...", ".sW...WW..W..",
-                         ".sW.WWWWW.W..", ".nW...WW..W..", "..W.WWWW.W...", ".....WW......", "....WWWW.....", "....W..W.....", "....W..W.....", "....W..W.....", "...WW..WW...." },
-                       { { 'W', rgb (0xe6dcc4) }, { 'r', rgb (0xff3a2a) }, { 'e', rgb (0x2a1e16) }, { 's', rgb (0x8a7a6a) }, { 'n', rgb (0x6a4a2a) } });
-    demon = makeSprite ({ "...h........h.....", "...hh......hh.....", "....hRRRRRRh......", "M...RLyRRyLR...M..", "MM..RLRRRRRR..MM..", "MMM.RfwffwfR.MMM..",
-                          "MMMMRRRRRRRRMMMM..", "MMM.LRRRRRRDR.MMM.", "MM.RLRRRRRRDDR.MM.", "M..RLRRDDRRDDR..M.", "..cRLRRRRRRDDRc...", "..c.LRRRRRRDD.c...",
-                          "....DDR..RDD......", "....DD....DD......", "...kkk....kkk....." },
-                        { { 'h', rgb (0xe8dcc0) }, { 'R', rgb (0xb8281e) }, { 'L', rgb (0xe04a32) }, { 'D', rgb (0x6a1410) }, { 'y', rgb (0xffe24a) },
-                          { 'f', rgb (0x2a0606) }, { 'w', rgb (0xfff4e0) }, { 'M', rgb (0x3a0a14) }, { 'c', rgb (0xf0e0c0) }, { 'k', rgb (0x2a1410) } });
-    bones = makeSprite ({ "..WWW.WWWW.", ".WWeWWWeWW.", "WWWWWWWWWWW" }, { { 'W', rgb (0xd8cdb4) }, { 'e', rgb (0x2a1e16) } });
+    const std::map<char, uint32_t> kc {
+        { 'H', rgb (0x9aa8ba) }, { 'h', rgb (0x647080) }, { 'v', rgb (0x4a0e0e) }, { 'r', rgb (0x9e1a1a) },
+        { 'M', rgb (0x546270) }, { 'm', rgb (0x36404c) }, { 'd', rgb (0x1e242c) }, { 'k', rgb (0x121418) },
+        { 'C', rgb (0x841616) }, { 'c', rgb (0x4a0c0c) }, { 'S', rgb (0xeef4ff) }, { 's', rgb (0xa8b8cc) },
+        { 'w', rgb (0x5a6878) }, { 'B', rgb (0x8a1010) }, { 'b', rgb (0xcc2020) }, { 'g', rgb (0xb88e36) },
+        { 'l', rgb (0x2c1f18) }
+    };
+    knight = makeSprite ({
+        ".......hhhh.....",
+        "......hHHHHh....",
+        ".....hHHddHHh...",
+        ".....hdvrvvdh.S.",
+        ".....mddkkddm.Sb",
+        ".....MmddddmM.Ss",
+        "....mCCmmmmCCmSs",
+        "...mCCCkddkCCCBS",
+        "..mCCCCkddkCCCCB",
+        "..mCCmmkggkmmCCw",
+        "..mC..mkkkkm..Cl",
+        "..mC..mkkkkm..Cl",
+        "...C..mddddm..g.",
+        "......mddddm....",
+        "......mmmmmm....",
+        "......dd..dd....",
+        "......dd..dd....",
+        ".....mmm..mmm...",
+        ".....kkk..kkk..."
+    }, kc);
+    knightSwing = makeSprite ({
+        ".......hhhh...........",
+        "......hHHHHh..........",
+        ".....hHHddHHh.........",
+        ".....hdvrvvdh.........",
+        ".....mddkkddm.........",
+        ".....MmddddmM.........",
+        "....mCCmmmmCCm........",
+        "...mCCCkddkCCCB.......",
+        "..mCCCCkddkCCCCB......",
+        "..mCCmmkggkmmCCb.SSSSS",
+        "..mC..mkkkkm..ClSbbbbb",
+        "..mC..mkkkkm..ClSsbBbb",
+        "...C..mddddm..g.Sssbb.",
+        "......mddddm....Sssw..",
+        "......mmmmmm.....ww...",
+        "......dd..dd..........",
+        "......dd..dd..........",
+        ".....mmm..mmm.........",
+        ".....kkk..kkk........."
+    }, kc);
+    const std::map<char, uint32_t> sc {
+        { 'W', rgb (0xdad0b4) }, { 'w', rgb (0x968a74) }, { 'e', rgb (0x120c0a) }, { 'R', rgb (0xff2020) },
+        { 'r', rgb (0xaa1414) }, { 'I', rgb (0x7e726a) }, { 'i', rgb (0x4e443c) }, { 'B', rgb (0x881212) },
+        { 'b', rgb (0xcc2222) }, { 't', rgb (0x3a3228) }, { 'k', rgb (0x1c1612) }
+    };
+    skel = makeSprite ({
+        "....wwWWww....",
+        "...wWWWWWWw...",
+        "...wWeRReWw...",
+        "...wWWWWWWw...",
+        "....wweeww....",
+        ".I...wWWw.....",
+        ".Ib.wWWWWw....",
+        ".IbWWwttwWW.I.",
+        ".IbwWwttwWWbI.",
+        "..bwWttttWwbI.",
+        "..i.wwttww.bI.",
+        "....wW..Ww....",
+        "....wW..Ww....",
+        "....ww..ww....",
+        "...wWW..WWw...",
+        "...www..www...",
+        "..wwkk..kkww.."
+    }, sc);
+    const std::map<char, uint32_t> dc {
+        { 'H', rgb (0xe6d4b8) }, { 'h', rgb (0x544034) }, { 'R', rgb (0xa81c14) }, { 'r', rgb (0xdc2e24) },
+        { 'D', rgb (0x4c0a0a) }, { 'Y', rgb (0xffe630) }, { 'y', rgb (0xff7a14) }, { 'C', rgb (0x5c5a62) },
+        { 'c', rgb (0x8a1414) }, { 'B', rgb (0xcc2020) }, { 'f', rgb (0x1c0606) }, { 'k', rgb (0x1c1012) }
+    };
+    demon = makeSprite ({
+        "...hh........hh...",
+        "..hHHh......hHHh..",
+        "...hHhRRRRRRhHh...",
+        "C...hRYDRRDYRh...C",
+        "Cc..RrrrrrrrrR..cC",
+        "Ccb.RrfDffDfrR.bcC",
+        ".CcbRRrDrrDrRRbcC.",
+        "..cbRRRRRRRRRRbc..",
+        "...DRRRRRRRRRRD...",
+        "...DDDRRRRRRDDD...",
+        "....DDRRRRRRDD....",
+        "....DDDk..kDDD....",
+        "....DDDk..kDDD....",
+        "....kDDk..kDDk....",
+        "...kkkk....kkkk...",
+        "...DDDD....DDDD..."
+    }, dc);
+    const std::map<char, uint32_t> bc {
+        { 'W', rgb (0xdcd2bc) }, { 'w', rgb (0x8e8270) }, { 'e', rgb (0x180c0c) },
+        { 'B', rgb (0x460808) }, { 'b', rgb (0x7e1212) }, { 'r', rgb (0xbb1c1c) }
+    };
+    bones = makeSprite ({
+        "....bbbbbbbb....",
+        "..bbbWWbbbbbb...",
+        ".bbwWWeWwbWWbbb.",
+        "bbwWWWeWwWwwWbbb",
+        "bbbbwWwwbWwwWbbb",
+        ".bbbbbbbbbbbbbbb",
+        "..bbBrbbbbBrbbb.",
+        "...BBBBBBBBBBB.."
+    }, bc);
     coin = makeSprite ({ ".GG.", "GgGG", "GGGg", ".GG." }, { { 'G', rgb (0xe8b84a) }, { 'g', rgb (0xfff6c0) } });
     potion = makeSprite ({ ".cc.", ".ww.", "wRRw", "RrRR", "RRRR", ".RR." }, { { 'c', rgb (0x8a5a32) }, { 'w', rgb (0xcfd8e0) }, { 'R', rgb (0xe83a2a) }, { 'r', rgb (0xff9a8a) } });
     bagSpr = makeSprite ({ "..bb..", ".bBBb.", "bBBBBb", "bBBBBb", ".bbbb." }, { { 'b', rgb (0x6a4a2a) }, { 'B', rgb (0x9a6e44) } });
@@ -109,70 +199,191 @@ void Dungeon::newFloor()
     buildRoom();
 }
 
+void Dungeon::splatterBlood (float cx, float cy, int count, float spread, uint32_t col)
+{
+    const uint32_t bloodTones[4] = { rgb (0x3a0606), rgb (0x5c0c0c), rgb (0x8c1414), rgb (0xbe1c1c) };
+    for (int k = 0; k < count; ++k)
+    {
+        const float ang = rnd.nextFloat() * 6.283185f;
+        const float dist = std::pow (rnd.nextFloat(), 1.6f) * spread;
+        const int px0 = (int) std::lround (cx + std::cos (ang) * dist);
+        const int py0 = (int) std::lround (cy + std::sin (ang) * dist * 0.72f);
+        if (px0 >= 4 && px0 < W - 4 && py0 >= 31 && py0 < H - 2)
+        {
+            const size_t idx = (size_t) (py0 * W + px0);
+            const uint32_t bCol = col != 0 ? col : bloodTones[rnd.nextInt (4)];
+            const juce::Colour bg (room[idx]);
+            room[idx] = bg.interpolatedWith (juce::Colour (bCol), 0.78f).getARGB();
+            if (rnd.nextFloat() < 0.35f && px0 + 1 < W - 4)
+            {
+                const size_t idx2 = (size_t) (py0 * W + px0 + 1);
+                room[idx2] = juce::Colour (room[idx2]).interpolatedWith (juce::Colour (bloodTones[0]), 0.65f).getARGB();
+            }
+        }
+    }
+}
+
 void Dungeon::buildRoom()
 {
     room.assign ((size_t) (W * H), 0u);
     sconceLight.assign ((size_t) (W * H), 0.0f);
     juce::Random r (floor * 977 + 13);
     auto put = [this] (int x, int y, uint32_t c) { if (x >= 0 && y >= 0 && x < W && y < H) room[(size_t) (y * W + x)] = c; };
-    // tint per depth band: brown stone, grey crypt, red hell
+
+    // Dark Diablo Catacombs palette per band:
+    // 0: Cathedral Crypts (cold weathered dark slate & ash)
+    // 1: The Catacombs (decaying mossy tombstone, iron grates, and aged bones)
+    // 2: The Depths of Hell (obsidian basalt, charred ash, and glowing volcanic fissures)
     const int band = ((floor - 1) / 5) % 3;
-    const uint32_t stone[3][5] = { { 0x4e443a, 0x564a3e, 0x5c5044, 0x4a4036, 0x52483c }, { 0x44464c, 0x4c4e54, 0x52545a, 0x404248, 0x484a50 },
-                                   { 0x4c3632, 0x563c36, 0x5c423a, 0x48302c, 0x503834 } };
-    const uint32_t brick[3][3] = { { 0x5a4a3c, 0x64523f, 0x6e5c48 }, { 0x50525a, 0x5a5c64, 0x64666e }, { 0x5e3a32, 0x68423a, 0x724a40 } };
-    for (int y = 0; y < 8; ++y) for (int x = 0; x < W; ++x) put (x, y, y < 2 ? rgb (0x14100c) : (r.nextBool() ? rgb (0x3a2e26) : rgb (0x33281f)));
+    const uint32_t stone[3][5] = {
+        { 0x1f2329, 0x272c33, 0x1a1e24, 0x2e353d, 0x16191f },
+        { 0x22262a, 0x1c2024, 0x2a2f35, 0x181a1e, 0x252a30 },
+        { 0x261918, 0x331c1a, 0x1c1212, 0x3d201c, 0x180f0f }
+    };
+    const uint32_t brick[3][3] = {
+        { 0x181a20, 0x22262e, 0x2c323c },
+        { 0x1c1e22, 0x24282c, 0x2e3438 },
+        { 0x1e1212, 0x2c1818, 0x3a2020 }
+    };
+
+    // Upper dark void / gothic vaulted roof
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < W; ++x)
+            put (x, y, y < 3 ? rgb (0x07080a) : (r.nextBool() ? rgb (0x101317) : rgb (0x0b0d10)));
+
+    // Weathered catacomb masonry wall with deep mortar grooves
     for (int y = 8; y < 30; ++y)
+    {
         for (int x = 0; x < W; ++x)
         {
-            const int row = (y - 8) / 4, off = (row % 2) * 5;
-            const bool jy = (y - 8) % 4 == 0, jx = (x + off) % 10 == 0;
+            const int row = (y - 8) / 4, off = (row % 2) * 6;
+            const bool jy = (y - 8) % 4 == 0, jx = (x + off) % 12 == 0;
             const float n = r.nextFloat();
-            uint32_t c = jy || jx ? rgb (0x1c1612) : rgb (brick[band][n < 0.25f ? 0 : n < 0.85f ? 1 : 2]);
-            if (! jy && (x + off) % 10 == 1) c = rgb (brick[band][2] + 0x0c0a08);
-            if (y > 26) c = n < 0.5f ? rgb (0x3a2e24) : rgb (0x33281f);
+            uint32_t c = jy || jx ? rgb (0x0a0c0e) : rgb (brick[band][n < 0.3f ? 0 : n < 0.85f ? 1 : 2]);
+            if (! jy && (x + off) % 12 == 1) c = rgb (brick[band][2] + 0x08080a);
+            if (y > 26) c = n < 0.5f ? rgb (0x14161a) : rgb (0x0e1012);
             put (x, y, c);
         }
-    for (int k = 0; k < 30; ++k) { const int x = r.nextInt (W), y = 9 + r.nextInt (16); put (x, y, rgb (r.nextBool() ? 0x3e5a2a : 0x4f6e32)); put (x + 1, y + 1, rgb (0x3e5a2a)); }
-    for (int x = 0; x < W; ++x) put (x, 30, rgb (0x120e0a));
+    }
+    // Moss and necrotic grime seep down wall seams
+    for (int k = 0; k < 25; ++k)
+    {
+        const int x = r.nextInt (W), y = 9 + r.nextInt (15);
+        const uint32_t gr = band == 2 ? rgb (0x4a1810) : rgb (r.nextBool() ? 0x24321c : 0x1c2816);
+        put (x, y, gr); put (x + 1, y + 1, gr);
+    }
+    for (int x = 0; x < W; ++x) put (x, 30, rgb (0x08090a));
+
+    // Flagstone catacomb floor slabs
     int y0 = 31;
     while (y0 < H)
     {
         int x0 = 0;
-        const int h = 6 + r.nextInt (4);
+        const int h = 7 + r.nextInt (5);
         while (x0 < W)
         {
-            const int w = 8 + r.nextInt (10);
+            const int w = 9 + r.nextInt (11);
             const uint32_t base = rgb (stone[band][r.nextInt (5)]);
-            for (int y = y0; y < y0 + h; ++y) for (int x = x0; x < x0 + w; ++x) put (x, y, base);
-            for (int x = x0; x < x0 + w; ++x) { put (x, y0, juce::Colour (base).brighter (0.12f).getARGB()); put (x, y0 + h - 1, juce::Colour (base).darker (0.5f).getARGB()); }
-            for (int y = y0; y < y0 + h; ++y) { put (x0, y, juce::Colour (base).brighter (0.08f).getARGB()); put (x0 + w - 1, y, juce::Colour (base).darker (0.45f).getARGB()); }
+            for (int y = y0; y < y0 + h; ++y)
+                for (int x = x0; x < x0 + w; ++x)
+                    put (x, y, base);
+            // Chiseled slab bevels
+            for (int x = x0; x < x0 + w; ++x)
+            {
+                put (x, y0, juce::Colour (base).brighter (0.16f).getARGB());
+                put (x, y0 + h - 1, juce::Colour (base).darker (0.6f).getARGB());
+            }
+            for (int y = y0; y < y0 + h; ++y)
+            {
+                put (x0, y, juce::Colour (base).brighter (0.10f).getARGB());
+                put (x0 + w - 1, y, juce::Colour (base).darker (0.55f).getARGB());
+            }
             x0 += w;
         }
         y0 += h;
     }
-    for (int k = 0; k < 4; ++k) { const int x = 20 + r.nextInt (180), y = 40 + r.nextInt (80); for (int i = 0; i < 4; ++i) put (x + i, y + (i % 2), rgb (0x2a1a14)); }
-    if (r.nextBool()) { const int x = 30 + r.nextInt (160), y = 60 + r.nextInt (50); for (int j = 0; j < 4; ++j) for (int i = 0; i < 8; ++i) if (r.nextFloat() < 0.7f) put (x + i, y + j, rgb (0x5a1210)); }
-    for (int k = 0; k < 3; ++k) { const int x = 20 + r.nextInt (180), y = 40 + r.nextInt (80); for (int i = 0; i < 6; ++i) put (x + i, y, rgb (0xe6dcc4)); put (x, y - 1, rgb (0xe6dcc4)); put (x + 5, y + 1, rgb (0xe6dcc4)); }
-    // pillars
+
+    // Hairline stone cracks and fissures
+    for (int k = 0; k < 8; ++k)
+    {
+        int cx = 15 + r.nextInt (190), cy = 36 + r.nextInt (80);
+        for (int i = 0; i < 6; ++i)
+        {
+            put (cx, cy, band == 2 ? rgb (0x5e1610) : rgb (0x0c0e12));
+            cx += (r.nextInt (3) - 1); cy += (r.nextBool() ? 1 : 0);
+        }
+    }
+
+    // Iron torture / drainage floor grates flush with catacomb floor
+    for (int g = 0; g < 2; ++g)
+    {
+        const int gx = 36 + g * 128 + r.nextInt (16), gy = 56 + r.nextInt (44);
+        for (int y = 0; y < 7; ++y)
+            for (int x = 0; x < 12; ++x)
+            {
+                const bool bar = (x % 3 == 0) || (y == 0 || y == 6);
+                put (gx + x, gy + y, bar ? rgb (0x4a4c52) : rgb (0x08090a));
+            }
+    }
+
+    // Ancient dried blood pools and ritual stains baked into stone
+    for (int k = 0; k < 4; ++k)
+    {
+        const int bx = 25 + r.nextInt (170), by = 45 + r.nextInt (65);
+        const int rad = 3 + r.nextInt (4);
+        for (int dy = -rad; dy <= rad; ++dy)
+            for (int dx = -rad; dx <= rad; ++dx)
+                if (dx * dx + dy * dy * 1.8f <= (float) (rad * rad) + r.nextFloat() * 2.0f)
+                {
+                    const size_t idx = (size_t) ((by + dy) * W + (bx + dx));
+                    if (by + dy >= 32 && by + dy < H && bx + dx >= 0 && bx + dx < W)
+                        room[idx] = juce::Colour (room[idx]).interpolatedWith (juce::Colour (rgb (0x480a0a)), 0.65f).getARGB();
+                }
+    }
+
+    // Decaying bone fragments and shattered skulls in corners
+    for (int k = 0; k < 5; ++k)
+    {
+        const int x = 16 + r.nextInt (190), y = 35 + r.nextInt (85);
+        for (int i = 0; i < 4; ++i) put (x + i, y, rgb (0xbfb69e));
+        put (x + 1, y - 1, rgb (0xbfb69e)); put (x + 2, y - 1, rgb (0x120c0a));
+    }
+
+    // Heavy Gothic carved pillars on left and right
     for (int px0 : { 2, 212 })
     {
         for (int y = 4; y < H; ++y)
             for (int x = 0; x < 10; ++x)
-                put (px0 + x, y, y % 9 == 0 ? rgb (0x2a221c) : (x < 2 ? rgb (0x7a6852) : x > 7 ? rgb (0x3e3228) : rgb (0x5e4e40)));
-        for (int x = -1; x < 11; ++x) { put (px0 + x, 3, rgb (0x7a6852)); put (px0 + x, 4, rgb (0x7a6852)); }
+            {
+                const bool rib = (x == 2 || x == 7);
+                const uint32_t col = y % 12 == 0 ? rgb (0x14161a) : rib ? rgb (0x444a54) : (x < 3 ? rgb (0x363c44) : x > 6 ? rgb (0x1a1e22) : rgb (0x282e36));
+                put (px0 + x, y, col);
+            }
+        // Corinthian / Gothic column capitals
+        for (int x = -1; x < 11; ++x)
+        {
+            put (px0 + x, 3, rgb (0x48505c));
+            put (px0 + x, 4, rgb (0x363c44));
+        }
     }
-    // the door at the back (the stairs appear in it)
-    for (int y = 12; y < 31; ++y) for (int x = 102; x < 122; ++x) put (x, y, rgb (0x0a0806));
-    for (int y = 10; y < 31; ++y) { put (101, y, rgb (0x7a6852)); put (122, y, rgb (0x7a6852)); }
-    for (int x = 101; x < 123; ++x) put (x, 10, rgb (0x7a6852));
-    // sconces and their light
-    for (int sx : { 50, 174 })
+
+    // Gothic pointed archway at back leading down into deeper dark
+    for (int y = 10; y < 31; ++y)
+        for (int x = 102; x < 122; ++x)
+            put (x, y, rgb (0x040406));
+    for (int y = 9; y < 31; ++y) { put (101, y, rgb (0x4a525e)); put (122, y, rgb (0x303640)); }
+    for (int x = 101; x < 123; ++x) put (x, 9, rgb (0x4a525e));
+
+    // Heavy iron sconces dripping black tallow with warm torchlight halo
+    for (int sx : { 48, 176 })
     {
-        put (sx - 2, 17, rgb (0x1a120e)); put (sx + 2, 17, rgb (0x1a120e)); put (sx - 1, 16, rgb (0x5a4632)); put (sx, 16, rgb (0x5a4632)); put (sx + 1, 16, rgb (0x5a4632));
+        put (sx - 2, 17, rgb (0x0e0e12)); put (sx + 2, 17, rgb (0x0e0e12));
+        put (sx - 1, 16, rgb (0x3c3e44)); put (sx, 16, rgb (0x545860)); put (sx + 1, 16, rgb (0x3c3e44));
+        put (sx, 17, rgb (0x222428)); put (sx, 18, rgb (0x121418));
         for (int y = 0; y < H; ++y)
             for (int x = 0; x < W; ++x)
             {
-                const float d = std::hypot ((float) (x - sx), (float) (y - 14) * 1.2f) / 46.0f;
+                const float d = std::hypot ((float) (x - sx), (float) (y - 14) * 1.25f) / 52.0f;
                 sconceLight[(size_t) (y * W + x)] = juce::jmax (sconceLight[(size_t) (y * W + x)], 1.0f - d);
             }
     }
@@ -240,6 +451,7 @@ void Dungeon::hitEnemy (Enemy& e, float dmg, bool crit)
     e.flash = 0.12f;
     typed.postEvent (evHit, crit ? 1.0f : 0.0f, pan (e.x));
     say (e.x + 4.0f, e.y - 4.0f, juce::String ((int) dmg), crit ? rgb (0xffd04a) : rgb (0xfff4e0));
+    splatterBlood (e.x + (e.kind == 2 ? 14.0f : 7.0f), e.y + (e.kind == 2 ? 22.0f : 12.0f), crit ? 8 : 4, crit ? 12.0f : 7.0f);
     if (e.hp <= 0.0f) killEnemy (e);
 }
 
@@ -248,6 +460,9 @@ void Dungeon::killEnemy (Enemy& e)
     e.dead = 0.0f;
     ++kills; ++floorKills;
     typed.postEvent (evDie, (float) e.kind, pan (e.x));
+    splatterBlood (e.x + (e.kind == 2 ? 14.0f : 7.0f), e.y + (e.kind == 2 ? 22.0f : 12.0f),
+                   e.kind == 2 ? 55 : (e.elite ? 28 : 16),
+                   e.kind == 2 ? 28.0f : (e.elite ? 16.0f : 10.0f));
     const float m = mult();
     gainXp ((int) ((e.kind == 2 ? 80.0f : e.kind == 1 ? 10.0f : 4.0f) * m * (e.elite ? 3.0f : 1.0f)));
     if (rnd.nextFloat() < 0.85f || e.elite || e.kind == 2) drops.push_back ({ 0, e.x + 4.0f, e.y + 12.0f, 0.0f, (int) ((3 + rnd.nextInt (6)) * m * (e.elite ? 3 : 1)) });
@@ -282,6 +497,7 @@ void Dungeon::gainXp (int n)
 void Dungeon::heroDies()
 {
     diedT = 2.5f;
+    splatterBlood (hx + 8.0f, hy + 14.0f, 40, 20.0f, rgb (0x8b0000));
     gold = (int) (gold * 0.75f);
     floor = juce::jmax (1, floor - 1);
     hp = (float) maxHp();
@@ -513,23 +729,39 @@ void Dungeon::render (sk::cantrip::Pix& px)
             const auto& s = swingT > 0.0f ? knightSwing : knight;
             px.sprite (s, (int) hx - (facingLeft && swingT > 0.0f ? 6 : 0), (int) hy, facingLeft, hurtT > 0.0f ? rgb (0xff8a7a) : 0u);
             if (whirlT > 0.0f)
-                for (int k = 0; k < 16; ++k)
+            {
+                for (int k = 0; k < 20; ++k)
                 {
-                    const float a = k * 0.39f + t * 20.0f;
-                    px.set ((int) (hx + 8 + std::cos (a) * 18.0f), (int) (hy + 12 + std::sin (a) * 9.0f), rgb (0xe6edf4));
+                    const float a = k * 0.314f + t * 24.0f;
+                    px.set ((int) (hx + 8 + std::cos (a) * 19.0f), (int) (hy + 12 + std::sin (a) * 10.0f), k % 2 ? rgb (0xeef4ff) : rgb (0xcc2020));
+                    px.set ((int) (hx + 8 + std::cos (a) * 14.0f), (int) (hy + 12 + std::sin (a) * 7.0f), rgb (0x881010));
                 }
+            }
             continue;
         }
         const auto& e = enemies[(size_t) o.idx];
         const int ex = (int) e.x, ey = (int) e.y;
-        if (e.dead >= 0.0f) { if (e.kind != 1) px.sprite (bones, ex, ey + (e.kind == 2 ? 26 : 13)); continue; }
+        if (e.dead >= 0.0f)
+        {
+            if (e.kind == 2)
+                px.spriteScaled (bones, ex - 6, ey + 20, 2, false, rgb (0x600a0a));
+            else if (e.kind == 1)
+                px.sprite (bones, ex, ey + 11, false, rgb (0x801010));
+            else
+                px.sprite (bones, ex, ey + 11);
+            continue;
+        }
         const uint32_t tint = e.flash > 0.0f ? rgb (0xffffff) : 0u;
         const bool left = e.x > hx;
-        if (e.kind == 0) { px.blendRect (ex + 2, ey + 17, 10, 2, juce::Colours::black, 0.35f); px.sprite (skel, ex, ey + (int) std::sin (t * 8.0f + ex) , left, tint); }
-        else if (e.kind == 1) { px.blendRect (ex + 4, ey + 15, 12, 2, juce::Colours::black, 0.35f); px.sprite (demon, ex, ey + (int) (std::sin (t * 5.0f + ex) * 1.5f), left, tint); }
-        else { px.blendRect (ex + 6, ey + 30, 26, 3, juce::Colours::black, 0.4f); px.spriteScaled (demon, ex, ey, 2, left, tint); }
+        if (e.kind == 0) { px.blendRect (ex + 2, ey + 17, 10, 2, juce::Colours::black, 0.4f); px.sprite (skel, ex, ey + (int) std::sin (t * 8.0f + ex), left, tint); }
+        else if (e.kind == 1) { px.blendRect (ex + 4, ey + 15, 12, 2, juce::Colours::black, 0.45f); px.sprite (demon, ex, ey + (int) (std::sin (t * 5.0f + ex) * 1.5f), left, tint); }
+        else { px.blendRect (ex + 6, ey + 30, 26, 3, juce::Colours::black, 0.55f); px.spriteScaled (demon, ex, ey, 2, left, tint); }
         if (e.elite) px.text ("ELITE", ex - 2, ey - 9, rgb (0xe8b84a));
-        if (e.hp < e.maxHp && e.kind != 2) { px.rect (ex, ey - 2, 12, 1, rgb (0x3a1010)); px.rect (ex, ey - 2, (int) (12 * e.hp / e.maxHp), 1, rgb (0xe83a2a)); }
+        if (e.hp < e.maxHp && e.kind != 2)
+        {
+            px.rect (ex, ey - 3, 14, 2, rgb (0x1e0808));
+            px.rect (ex, ey - 3, (int) (14 * e.hp / e.maxHp), 2, rgb (0xd8241e));
+        }
     }
 
     // embers drifting from demons
@@ -545,15 +777,21 @@ void Dungeon::render (sk::cantrip::Pix& px)
         for (int x = 0; x < W; ++x)
         {
             const float dh = std::hypot ((float) x - (hx + 8.0f), ((float) y - (hy + 12.0f)) * 1.25f) / 72.0f;
-            float L = juce::jmax (1.0f - dh, sconceLight[(size_t) (y * W + x)] * (0.9f + 0.1f * std::sin (t * 9.0f + (x > 112 ? 1.0f : 0.0f))));
+            float L = juce::jmax (1.0f - dh, sconceLight[(size_t) (y * W + x)] * (0.88f + 0.12f * std::sin (t * 9.0f + (x > 112 ? 1.0f : 0.0f))));
             for (auto& d : drops) if (d.kind == 2) L = juce::jmax (L, 0.6f - std::hypot ((float) x - d.x, (float) y - d.y) / 22.0f);
-            const float a = juce::jlimit (0.0f, 0.8f, 0.8f - L * 1.25f);
+            const float edgeDist = std::hypot ((float) (x - W / 2) / (W * 0.52f), (float) (y - H / 2) / (H * 0.52f));
+            const float vignette = juce::jlimit (0.0f, 0.4f, (edgeDist - 0.72f) * 0.75f);
+            const float a = juce::jlimit (0.0f, 0.88f, 0.82f - L * 1.22f + vignette);
             if (a > 0.02f) px.shade (x, y, a);
         }
-    for (int sx : { 50, 174 })   // the flames over the darkness
+    for (int sx : { 48, 176 })   // the flames over the darkness
     {
         const int f = (int) (t * 12.0f + sx) % 3;
-        px.rect (sx - 1, 11 - f, 3, 4 + f, rgb (0xe8601e)); px.rect (sx, 12 - f, 1, 3 + f, rgb (0xffd04a)); px.set (sx, 14, rgb (0xfff2a8));
+        px.rect (sx - 1, 11 - f, 3, 4 + f, rgb (0xd84014));
+        px.rect (sx, 12 - f, 1, 3 + f, rgb (0xff8a24));
+        px.set (sx, 14, rgb (0xffea78));
+        const int emberY = 10 - (int) std::fmod (t * 16.0f + sx, 12.0f);
+        px.set (sx + (int) std::sin (t * 8.0f) * 2, emberY, rgb (0xff9e24));
     }
 
     // Diablo 2 style Life and Mana globes with gothic claws and fluid reflection

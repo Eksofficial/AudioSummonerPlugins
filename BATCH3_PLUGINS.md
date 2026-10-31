@@ -110,3 +110,38 @@ about one run in ten; a person who reads the weaknesses should do better).
 - Kit: `EditorSpec::book` ("BOOK III"), `Editor::custom()` for a plugin's own
   panels on a page, `Emblem::stairs`.
 - CI: `.github/workflows/build-descent.yml` (manual only).
+
+## Myconid - the fungal spore network
+(Shown as MYCONID; the plugin and its files are named Myconid.)
+
+A living subterranean mycelial network that digests your audio into spore clouds,
+communal Underdark drones, and glowing bioluminescence. It opens in the Grimoire /
+Classic frame with a large cavern map on the left and tabbed controls on the right.
+
+- **The Four Spore Castes**:
+  - **Rapport**: Acoustic telepathy across channels. Incoming audio travels along
+    interconnected mycelial threads (*hyphae*), bleeding thoughts, reflections, and
+    resonant cavity overtones into a rich hive-mind smear.
+  - **Pacifying**: Velvet transient melter and thick cavern moss damping that
+    dissolves harsh transients into soft, pillowy decays.
+  - **Hallucinogen**: Multi-voice micro-pitch flutter and undulating phantasm phase
+    drift creating an intoxicating spatial widening.
+  - **Animating**: Fungal resurrection engine that captures audio peaks and sprouts
+    them into decaying rhythmic reverse and pitch-shifted ghost echoes.
+- **The Melding**: A pitch-tracked subterranean sub-harmonic drone that grounds
+  your track with sacred Underdark warmth.
+- **Circle Dance (Tempo Sync)**: Locks spore bursts and cavern respiration directly
+  to host DAW tempo subdivisions (1/4, 1/8, Dotted 1/8, 1/16, 1/8 Triplet).
+- **Zuggtmoy's Taint**: Infuses demonic corruption: chaotic wavefolding, sub-octave
+  ring modulation, and tape stumbles; the visual map shifts to neon spore-magenta
+  and bile-yellow with twitching fungal tendrils on the Sovereign.
+- **Fairy Ring 360-Degree Vortex**: Sweeps the hyphae reflections and drifting spore
+  clouds in a continuous 360-degree orbital rotation around the listener in stereo,
+  binaural, 5.1, and 7.1.
+- **The Map**: Top-down Underdark cavern showing the majestic Myconid Sovereign,
+  the glowing concentric fairy ring pulsing with DAW tempo, pulsing hyphae cords
+  carrying audio light pulses, satellite fungal colonies (puffballs, shelf fungi,
+  spindle toadstools), and drifting bioluminescent spores.
+  Drag up/down for Spores, sideways for Rapport; click to trigger a spore puff!
+- **Sigil Knobs**: **Spores** (cloud density), **Melding** (harmonic drone),
+  **Rot** (decomposition warmth and mould flutter), and **Bloom** (bioluminescent shimmer).

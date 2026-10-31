@@ -38,7 +38,11 @@ namespace poly
             { "Frantic Henhouse",   { { pMenagerie, 25.0f }, { pVocalize, 85.0f }, { pMutate, 70.0f } } },
             { "Sluggish Snail Trail", { { pMenagerie, 6.0f }, { pVocalize, 50.0f }, { pMutate, 10.0f } } },
             { "Dragon Aviary",      { { pMenagerie, 8.0f }, { pVocalize, 95.0f }, { pMutate, 80.0f } } },
-            { "Rubber Paddock",     { { pSqueakMode, 1.0f }, { pVocalize, 100.0f } } }
+            { "Rubber Paddock",     { { pSqueakMode, 1.0f }, { pVocalize, 100.0f } } },
+            { "Barnyard Chorus",    { { pMenagerie, 28.0f }, { pVocalize, 70.0f }, { pMutate, 35.0f }, { pDry, 20.0f } } },
+            { "Pigsty Guttural",    { { pMenagerie, 10.0f }, { pVocalize, 80.0f }, { pMutate, 15.0f }, { pOutput, 2.0f } } },
+            { "Rubber Henhouse",    { { pSqueakMode, 1.0f }, { pMenagerie, 22.0f }, { pVocalize, 90.0f }, { pMutate, 75.0f } } },
+            { "Subtle Animal Voice",{ { pMenagerie, 5.0f }, { pVocalize, 35.0f }, { pMutate, 15.0f }, { pDry, 60.0f } } }
         };
         return p;
     }
