@@ -38,11 +38,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.1.0 |
 | | | Bramble | 1.0.0 |
-| | | Polymorph | 1.3.1 |
+| | | Polymorph | 1.4.0 |
 | Descent | 1.1.0 | Myconid | 1.1.2 |
 
 ## Changelog
 Newest first.
+
+### Polymorph 1.4.0 (2026-10-31, pushed; not built or auditioned yet)
+- New look for the paddock, closer to Gnomicide: a dusk glade with a twinkling sky, moon, the apprentice's tower, a fence, a moonlit pond, glowing toadstools, a breathing fairy ring and fireflies.
+- Bigger, animated creatures (two frames each, blinking, shadows, drawn back to front), each moving its own way: sheep graze, frogs hop, hens peck, snails crawl and leave a trail, pigs kick up dust, drakes hover and spit embers.
+- They sing along with your track: notes rise from loud creatures and now and then one says its word (BAA, RIBBIT, BOK, OINK, RAWR; SQK in Rubber Squeak, where they also squash and stretch). Mutate adds restless sparkles.
+- Zapping: the apprentice raises his staff, a bolt strikes, and the animal changes inside a puff of smoke (with feathers). WAND BACKFIRE flashes the screen, turns the flock one by one, and turns the apprentice into a chicken in a wizard's hat for a moment.
+- A targeting ring shows which animal you'll zap; click the wizard or the pond for a little extra.
+- Fix: Menagerie is rounded instead of truncated, so 12 means 12 creatures (it could give 11).
 
 ### Myconid 1.1.2, Polymorph 1.3.1 (2026-10-31, pushed; not built or auditioned yet)
 - **Myconid 1.1.2**: Limiter ceiling now converted from dB (`sk::dbToLin`); the raw -1 dB default made the limiter invert and normalise the output, and output NaN/inf on silence. Added the missing `command(int)` the kit requires (the plugin didn't compile). Plugin code set to `Myco` explicitly (JUCE was already truncating `Myconid` to it, so the plugin ID is unchanged).

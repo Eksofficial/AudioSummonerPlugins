@@ -100,7 +100,7 @@ namespace poly
 
         void setParams (const float* p)
         {
-            menagerie = (int) p[pMenagerie];
+            menagerie = (int) std::lround (p[pMenagerie]);
             targetVocalize = p[pVocalize] * 0.01f;
             targetMutate = p[pMutate] * 0.01f;
             targetDry = p[pDry] * 0.01f;
