@@ -38,11 +38,21 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.1.0 |
 | | | Bramble | 1.0.0 |
-| | | Polymorph | 1.4.0 |
+| | | Polymorph | 1.5.0 |
 | Descent | 1.1.0 | Myconid | 1.1.2 |
 
 ## Changelog
 Newest first.
+
+### Polymorph 1.5.0 (2026-10-31, pushed; not built or auditioned yet)
+- The paddock is a game that plays your track now:
+  - Loud hits make animals call, with a bubble: a hen stutters the hit, a frog drops it an octave, a pig growls, a drake swooshes up, a sheep bleats, a snail dives.
+  - Zapping an animal gives it a two-bar solo (tempo-synced) in a moonbeam while the rest duck.
+  - Drag animals to mix them: left/right pans, the front is louder, the pond puts a voice underwater, the fairy ring plays it backwards. Positions are not saved with the project yet.
+  - Herd bonus: when one species holds the paddock, its effect hits much harder (banner and glow).
+  - The golden unicorn wanders through now and then; catch it for eight bars of octave-up shimmer.
+  - WAND BACKFIRE: tape stop, a scramble of chunks and a squawk, then most of the flock lands as one species (an instant herd).
+- Sound fixes: each voice's filters and pitch shifters now run separately for left and right (they shared state, which skewed pitch and filtering), and the Rubber Squeak filter no longer fights the frog's. Filters update at control rate: worst-case CPU went from about 23% to 17% in the offline test.
 
 ### Polymorph 1.4.0 (2026-10-31, pushed; not built or auditioned yet)
 - New look for the paddock, closer to Gnomicide: a dusk glade with a twinkling sky, moon, the apprentice's tower, a fence, a moonlit pond, glowing toadstools, a breathing fairy ring and fireflies.

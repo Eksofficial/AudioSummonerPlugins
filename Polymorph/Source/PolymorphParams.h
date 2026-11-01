@@ -15,7 +15,32 @@ namespace poly
     };
 
     enum Command { cmdBackfire = 0 };
-    enum Event { evZap = 0 };   // a = index, b = new species
+    enum Event
+    {
+        evZap = 0,      // a = animal index
+        evMove = 1,     // a = animal index, b/c = new home in scene pixels
+        evGolden = 2    // the golden unicorn was caught
+    };
+
+    // The paddock in scene pixels (224 x 126), shared by the editor and the engine:
+    // where an animal stands sets its pan and loudness, the pond and the fairy ring change its voice.
+    namespace field
+    {
+        constexpr float xMin = 36.0f, xMax = 214.0f, yMin = 54.0f, yMax = 120.0f;
+        constexpr float pondX = 190.0f, pondY = 110.0f, pondRx = 25.0f, pondRy = 9.0f;
+        constexpr float ringX = 72.0f, ringY = 112.0f, ringRx = 13.0f, ringRy = 5.0f;
+
+        inline bool inPond (float x, float y, float pad = 0.0f)
+        {
+            const float dx = (x - pondX) / (pondRx + pad), dy = (y - pondY) / (pondRy + pad * 0.5f);
+            return dx * dx + dy * dy < 1.0f;
+        }
+        inline bool inRing (float x, float y, float pad = 0.0f)
+        {
+            const float dx = (x - ringX) / (ringRx + pad), dy = (y - ringY) / (ringRy + pad * 0.5f);
+            return dx * dx + dy * dy < 1.0f;
+        }
+    }
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -55,7 +80,7 @@ namespace poly
             case pVocalize:  return "Vocalize: how intensely the animals' vocal formants, bleats, and squawks sculpt your audio.";
             case pMutate:    return "Mutate: how wild the pitch shifts and formant detuning are when creatures are zapped.";
             case pSqueakMode: return "Rubber Squeak Mode: turns every creature into a high-pitched rubber version of itself.";
-            default: return "Polymorph: zap animals in the apprentice glade to transform their formants and rhythm.";
+            default: return "Polymorph: zap animals to make them solo, drag them around to mix them (left/right pans, front is louder), drop them in the pond (underwater) or the fairy ring (backwards), and catch the golden unicorn.";
         }
     }
 }
