@@ -1,3 +1,7 @@
 # never commit license secrets or generated key lists
 *PRIVATE*
 keys_*.txt
+
+# web studio
+node_modules/
+dist/

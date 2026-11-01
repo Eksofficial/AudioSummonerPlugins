@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   gemini:
-    if: contains(github.event.comment.body, '@gemini-cli')
+    if: contains(github.event.comment.body, '@gemini-cli') && github.event.comment.author_association == 'OWNER'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code

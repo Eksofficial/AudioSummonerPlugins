@@ -89,7 +89,7 @@ namespace poly
 
         void event (int ev, float a = 0.0f, float b = 0.0f, float c = 0.0f)
         {
-            juce::ignoreUnused (b, c);
+            (void) b; (void) c;
             if (ev == evZap)
             {
                 zapCount++;

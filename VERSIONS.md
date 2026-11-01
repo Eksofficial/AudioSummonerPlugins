@@ -38,11 +38,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.1.0 |
 | | | Bramble | 1.0.0 |
-| | | Polymorph | 1.3.0 |
-| Descent | 1.1.0 | Myconid | 1.1.1 |
+| | | Polymorph | 1.3.1 |
+| Descent | 1.1.0 | Myconid | 1.1.2 |
 
 ## Changelog
 Newest first.
+
+### Myconid 1.1.2, Polymorph 1.3.1 (2026-10-31, pushed; not built or auditioned yet)
+- **Myconid 1.1.2**: Limiter ceiling now converted from dB (`sk::dbToLin`); the raw -1 dB default made the limiter invert and normalise the output, and output NaN/inf on silence. Added the missing `command(int)` the kit requires (the plugin didn't compile). Plugin code set to `Myco` explicitly (JUCE was already truncating `Myconid` to it, so the plugin ID is unchanged).
+- **Polymorph 1.3.1**: DSP no longer uses `juce::ignoreUnused`, so `PolymorphDsp.h` is plain C++ again and builds in the offline harness. No sound change.
 
 ### SubBurrow (2026-10-31, pushed; not built or auditioned yet)
 - **SubBurrow**: Removed plugin, source files, and build targets as requested.

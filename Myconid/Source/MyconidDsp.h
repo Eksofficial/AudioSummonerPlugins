@@ -168,6 +168,8 @@ namespace myc
 
         int getLatencySamples() const { return limiter.latency(); }
 
+        void command (int) {}
+
         void setOutput (sk::OutMode m, double lfe)
         {
             spatial.setLfe (lfe);
@@ -613,7 +615,7 @@ namespace myc
             widthAmt        = params[pWidth] * 0.01;
             mixAmt          = params[pMix] * 0.01;
             outGain         = sk::dbToLin (params[pOutput]);
-            limiter.setCeiling (params[pCeiling]);
+            limiter.setCeiling (sk::dbToLin (params[pCeiling]));
 
             // Spatial positioning with Fairy Ring Vortex orbital rotation
             const int activeNodes = std::max (3, std::min (kNumNodes, (int) std::round (numNodesParam)));
