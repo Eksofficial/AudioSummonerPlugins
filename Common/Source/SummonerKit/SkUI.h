@@ -123,7 +123,7 @@ namespace sk::ui
 {
     //==========================================================================
     // Each plugin's emblem, drawn beside its title (and usable as an icon).
-    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem, skull, bell, portal, hat, chest, sword, eye, gate, leaf, stairs };
+    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem, skull, bell, portal, hat, chest, sword, eye, gate, leaf, stairs, banner };
 
     inline void drawEmblem (juce::Graphics& g, Emblem e, juce::Rectangle<float> r, juce::Colour c)
     {
@@ -371,6 +371,20 @@ namespace sk::ui
                     g.drawLine (juce::Line<float> (P (0.16f, v), P (0.84f, v)), w * 0.05f);
                 for (float u : { 0.3f, 0.5f, 0.7f })
                     g.fillRect (juce::Rectangle<float> (P (u - 0.03f, 0.78f), P (u + 0.03f, 0.86f)));
+                return;
+            }
+            case Emblem::banner:    // a war banner on its pole (Legion)
+            {
+                g.fillRect (juce::Rectangle<float> (P (0.20f, 0.06f), P (0.27f, 0.98f)));
+                g.fillEllipse (juce::Rectangle<float> (P (0.17f, 0.0f), P (0.30f, 0.10f)));
+                p.startNewSubPath (P (0.27f, 0.12f));
+                p.quadraticTo (P (0.55f, 0.06f), P (0.88f, 0.14f));
+                p.lineTo (P (0.88f, 0.56f));
+                p.lineTo (P (0.70f, 0.46f));
+                p.lineTo (P (0.52f, 0.60f));
+                p.quadraticTo (P (0.40f, 0.52f), P (0.27f, 0.56f));
+                p.closeSubPath();
+                g.fillPath (p);
                 return;
             }
             case Emblem::stairs:    // steps going down into the dark

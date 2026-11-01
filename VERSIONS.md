@@ -40,9 +40,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.0.0 |
 | | | Polymorph | 1.5.0 |
 | Descent | 1.1.0 | Myconid | 1.1.2 |
+| Legion | 1.0.0 | | |
 
 ## Changelog
 Newest first.
+
+### Legion 1.0.0 (2026-11-01, pushed; not built or auditioned yet)
+- New plugin, Warband's partner: one sound (a step, a scrape, a hit, a call) becomes up to 32 copies standing around you, in stereo, binaural, 5.1 or 7.1. Free (no licence key).
+- Big knobs: Ranks, Chaos (timing, a slow doppler drift, level, tone per copy), Spread (point, to neighbouring speakers, to a velvet-noise wash at 200%), Stagger.
+- Eight formations (Phalanx, Wedge, Flank, Encircle, Ring, Column, Skirmish, Testudo) around up to three banners, with Wheel, a Charge from Distance to Halt At (true doppler) and Pace.
+- Drill: Weight (transpose), six Stagger Orders, Stagger Time, Sync to Tempo with a Division. Gear: Mail and Plate ring on every hit of every copy, from its own place.
+- Field: Air, Wind, six Grounds with Ground Bounce, Reverb, and Cliffs that echo from the opposite side. Output: Level, Dry, Ceiling, an LFE fed once by a Linkwitz-Riley low-pass (80/120 Hz) of the input.
+- A FOLD-DOWN reading in the footer and a Listen Folded button to check the stereo fold-down. 20 presets.
+- War-table frame like Warband: the field shows the speakers, banners you drag to aim, and shields that light as each copy answers.
+- Kit: adds an opt-in `Emblem::banner` to `SkUI.h`; no other plugin changes.
 
 ### Beastiary 1.2.1, Lich 1.3.1, Mimic 1.4.1 (2026-11-01, pushed; not built or auditioned yet)
 - Compiler warning cleanup, no sound or behaviour change: removed unused `x0`/`y0` in Beastiary's engine, dropped Lich's unused `vl` argument from `growlSample`, and split Mimic's one-line `if`/`return` help text so the indentation matches what it does.
