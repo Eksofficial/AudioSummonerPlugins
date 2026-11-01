@@ -145,3 +145,100 @@ Classic frame with a large cavern map on the left and tabbed controls on the rig
   Drag up/down for Spores, sideways for Rapport; click to trigger a spore puff!
 - **Sigil Knobs**: **Spores** (cloud density), **Melding** (harmonic drone),
   **Rot** (decomposition warmth and mould flutter), and **Bloom** (bioluminescent shimmer).
+
+## Legion - one sound becomes a legion around you
+(Planned: design only, no code yet.)
+
+A placement and decorrelation tool for any short or sustained sound: a
+footstep, a sword scrape, a shield hit, a creature call. Legion spawns up to 32
+**entities** from the input and stands each one at its own place around you.
+The entities don't drift in pitch the way Warband's voices do: they are
+copies of your sound, each made distinct by its own delay, tiny timing and
+pitch offsets and its own decorrelation filter. So 32 footsteps sound like
+32 feet, not a chorus. (For voices, use Warband or Beastiary.)
+It opens in the **Codex** frame (pages on the left, the field on the right,
+"BOOK III" seal) with the usual presets, user presets, bypass, Ceiling limiter,
+Lock Randomness and stereo / binaural / 5.1 / 7.1 output.
+
+- **Entities** (1 to 32): how many copies stand on the field. Adding or
+  removing one fades it in or out, so automation never clicks.
+- **Chaos** (0 to 100%): how different each entity is: time offset (up to
+  40 ms), pitch offset (up to 15 cents), level and tone. 0% is a tight drill
+  line; 100% is a rabble. Each entity's offsets come from the seed, so
+  **Reroll** gives a new legion and Lock Randomness repeats it exactly.
+- **Formation**: where the entities stand.
+  - **Phalanx**: a line across the front (L / C / R).
+  - **Flank**: two wings to the sides (L / R / Lss / Rss).
+  - **Encircle**: behind and to the sides (Lss / Rss / Lsr / Rsr).
+  - **Ring**: evenly around you.
+  - **Swarm**: anywhere, with a slow random wander (Wander sets how far).
+  - **Column**: a marching file that passes from one side to the other
+    (Direction and Pace), each entity at its own distance along the file.
+- **Distance** (1 to 100 m) and **Depth of Ranks** (0 to 50 m): how far the
+  front rank is, and how far back the rest go. Distance sets each entity's
+  level (falling as 1/r, held flat inside 1 m so close entities never jump),
+  its time of flight, and its air absorption.
+- **Air** (0 to 100%): how much the air dulls far entities, from none to
+  heavy (at 100%, an entity 100 m away is rolled off above about 2 kHz).
+- **Spread** (0 to 200%): how big each entity is.
+  - 0%: every entity is a point at its own angle.
+  - 100%: each entity spills into the speakers on either side of it.
+  - 200%: each entity goes through its own velvet-noise decorrelator into
+    every speaker, so the legion becomes a wash around the room. The
+    decorrelators are short (under 30 ms), so hits stay sharp.
+- **Stagger** (0 to 100%) and **Stagger Mode** (Random, Front to Back,
+  Left to Right, Ripple): spreads the entities' hits in time, so one stomp
+  becomes a rank stamping down the line, or a ripple around you.
+  **Sync** locks Stagger to the host tempo (1/16 to 1/2).
+- **LFE Send** (kit): the kit's LFE path, fed by a 4th-order Linkwitz-Riley
+  low-pass (80 or 120 Hz) of the input before it's spawned, so the low end
+  arrives once, tight, and isn't smeared by the entities.
+- **Dry** and **Mix**, **Level**, **Ceiling** as in the other plugins.
+
+### The field (the map)
+Seen from above: you in the middle as a sigil, the seven speakers as runes on
+the ring, and each entity as a small banner, brighter as it sounds.
+- Drag the field up/down for Distance, sideways to turn the whole formation
+  around you.
+- Drag a single banner to move that entity (its place is saved with the
+  session). Double-click it to send it back to the formation.
+- Drag a box around banners to move a group. Right-click a group to make
+  it a **squad**: squads keep their own places when you change Formation.
+- Spread shows as each banner's glow widening; Air as far banners fading.
+
+### Fold-down check
+A **FOLD** gauge in the footer shows how much of the legion survives when the
+7.1 output is folded down to stereo (summed power after the fold-down,
+against before it). Green is safe; amber means low Chaos and Spread are
+letting copies comb. **Listen Folded** plays the stereo fold-down for
+checking, and is not saved in presets.
+
+### Presets (first pass)
+Drill Line, Marching Column, Ambush Ring, Flanking Cavalry, Shield Wall,
+Distant Host, Rabble, Swarm of Feet, Hall of Echoes, One Giant.
+
+### Code
+- `Legion/Source/LegionDsp.h`: plain C++ engine. Entities are a fixed pool
+  of 32 (no allocation in `process`), each with a fractional delay read from
+  one shared input ring, a pitch offset (the kit's `Shifter`, only when
+  Chaos needs it), an `Lp1` for air, and a velvet-noise decorrelator.
+  Placement uses `sk::Spatial::place` with each entity's azimuth and
+  distance, and `sk::approach` to smooth its gains per sample. No separate
+  VBAP code: the kit already pans between the nearest pair of speakers in
+  5.1 and 7.1, and handles stereo and binaural.
+- `Legion/Source/LegionParams.h`: parameters, presets and `?` help.
+- `Legion/Source/LegionProcessor.h`: `LegionTraits` and
+  `sk::SkProcessor<LegionTraits>`. Mono, stereo or surround input is folded
+  to mono by the processor as in the other plugins. Optional
+  `setTransport` for Sync.
+- `Legion/Source/LegionEditor.*`: Codex frame (`frame = 1`, `book =
+  "BOOK III"`), the field as a `MapBase`, banner drag and squads stored in
+  the state tree.
+- Kit: no changes needed. A shared velvet-noise decorrelator could move
+  into `SkDsp.h` later if other plugins want it (opt-in, so nothing else
+  changes).
+- Offline tests: every Formation and preset in stereo, binaural, 5.1 and
+  7.1: NaN, levels, CPU at 32 entities, seeds repeat, and the fold-down
+  power ratio at Chaos 0 / Spread 0 (the worst case).
+- CI: `.github/workflows/build-legion.yml` (manual only), a `VERSIONS.md`
+  row at 1.0.0, a line in `CMakeLists.txt`.
