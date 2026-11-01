@@ -493,7 +493,6 @@ namespace bst
                 auto& c = beasts[(size_t) i];
                 if (c.gain < 0.0005 && i >= nActive) continue;
 
-                const double x0 = c.x, y0 = c.y;
                 if (gliding)
                 {
                     const double r0 = std::max (0.5, scaleOld + depthOld * c.rRad), r1 = std::max (0.5, distNow + depthNow * c.rRad);

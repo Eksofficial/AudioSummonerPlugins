@@ -556,7 +556,7 @@ namespace lch
 
             // ---- growl ----
             const double vl = voiceEnv.process (v);
-            if (growl > 0.001) v = growlSample (v, vl);
+            if (growl > 0.001) v = growlSample (v);
 
             // ---- the creature's own tricks ----
             if (c.buzz > 0.0)
@@ -929,7 +929,7 @@ namespace lch
             possCents += (possTgt - possCents) * 0.4;
         }
 
-        inline double growlSample (double v, double vl)
+        inline double growlSample (double v)
         {
             const double g = growl;
             const double f0o = tracker.voiced ? tracker.f0 * std::pow (2.0, (pitchSt * 100.0 + possCents) / 1200.0) : 90.0;

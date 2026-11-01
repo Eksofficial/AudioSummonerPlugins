@@ -81,7 +81,9 @@ namespace mmc
             case pCeiling: return "Maximum output level (look-ahead limiter).";
             case pWornOn: return "Whether the item you're wearing is heard (off while you solo a stash item).";
             default:
-                if (p >= pStack1 && p <= pStackLast) return "The items stacked from your stash: how much of this affix they add on top of what you wear."; return (p >= pT1 && p <= pA4) ? "One of the item's affixes: what it does to your sound, and how strongly." : "";
+                if (p >= pStack1 && p <= pStackLast)
+                    return "The items stacked from your stash: how much of this affix they add on top of what you wear.";
+                return (p >= pT1 && p <= pA4) ? "One of the item's affixes: what it does to your sound, and how strongly." : "";
         }
     }
 }

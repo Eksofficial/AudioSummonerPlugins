@@ -29,11 +29,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.1.0 | Castbound | 1.1.0 |
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
-| Beastiary | 1.2.0 | Lich | 1.3.0 |
+| Beastiary | 1.2.1 | Lich | 1.3.1 |
 | Siegecraft | 1.2.0 | Forge | 1.1.1 |
 | Haunt | 1.1.0 | Portal | 1.1.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
-| Hearth | 1.1.0 | Mimic | 1.4.0 |
+| Hearth | 1.1.0 | Mimic | 1.4.1 |
 | Weathercaller | 1.2.0 | Bonecrawl | 1.4.0 |
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.1.0 |
@@ -43,6 +43,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Beastiary 1.2.1, Lich 1.3.1, Mimic 1.4.1 (2026-11-01, pushed; not built or auditioned yet)
+- Compiler warning cleanup, no sound or behaviour change: removed unused `x0`/`y0` in Beastiary's engine, dropped Lich's unused `vl` argument from `growlSample`, and split Mimic's one-line `if`/`return` help text so the indentation matches what it does.
+- Removed the Gemini assistant workflow (`gemini.yml`); every workflow is manual-only again.
 
 ### Polymorph 1.5.0 (2026-10-31, pushed; not built or auditioned yet)
 - The paddock is a game that plays your track now:
