@@ -31,12 +31,13 @@ target_include_directories(SummonerKit INTERFACE ${CMAKE_CURRENT_LIST_DIR}/Sourc
 target_link_libraries(SummonerKit INTERFACE AudioSummonerCommon SummonerKitFonts)
 target_compile_definitions(SummonerKit INTERFACE GRIMOIRE_DEFAULT_STYLE=1)
 
-# summoner_version(<Name> <out var>): the plugin's version from <Name>/VERSION
+# summoner_version(<Name> <out var>): the plugin's version from plugins/<group>/<Name>/VERSION
 # (one line, e.g. 1.0.0). Every plugin has one; see VERSIONS.md.
 function(summoner_version NAME OUT)
-    set(_version_file "${CMAKE_SOURCE_DIR}/${NAME}/VERSION")
-    if(NOT EXISTS "${_version_file}")
-        message(FATAL_ERROR "${NAME}: missing ${NAME}/VERSION (see VERSIONS.md)")
+    file(GLOB _version_files "${CMAKE_SOURCE_DIR}/plugins/*/${NAME}/VERSION")
+    list(GET _version_files 0 _version_file)
+    if(NOT _version_files)
+        message(FATAL_ERROR "${NAME}: missing plugins/<group>/${NAME}/VERSION (see VERSIONS.md)")
     endif()
     file(STRINGS "${_version_file}" _version LIMIT_COUNT 1)
     string(STRIP "${_version}" _version)

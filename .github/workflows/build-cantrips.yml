@@ -1,8 +1,8 @@
 name: Build Cantrips
 
-# The small plugins. Builds only when you ask: Actions tab > "Build Cantrips" >
-# Run workflow, tick the cantrips you want (Windows always builds), and
-# optionally macOS / Linux. Each ticked cantrip is its own job with its own download.
+# The cantrips (the small ones). Builds only when you ask: Actions tab > "Build Cantrips" >
+# Run workflow, tick the plugins you want (Windows always builds), and
+# optionally macOS / Linux. Each ticked plugin is its own job with its own download.
 
 on:
   workflow_dispatch:
@@ -37,18 +37,6 @@ on:
         default: false
       sirlongbody:
         description: 'Sir Longbody'
-        type: boolean
-        default: false
-      corruption:
-        description: 'Corruption'
-        type: boolean
-        default: false
-      congregation:
-        description: 'Congregation'
-        type: boolean
-        default: false
-      ono:
-        description: 'ONO'
         type: boolean
         default: false
       mac:
@@ -122,29 +110,5 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: SirLongbody
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  corruption:
-    if: ${{ inputs.corruption }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Corruption
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  congregation:
-    if: ${{ inputs.congregation }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Congregation
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  ono:
-    if: ${{ inputs.ono }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Ono
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

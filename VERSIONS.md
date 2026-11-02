@@ -1,6 +1,6 @@
 # Versions
 
-Every plugin has its own version, in `<Plugin>/VERSION` (one line, `MAJOR.MINOR.PATCH`).
+Every plugin has its own version, in `plugins/<group>/<Plugin>/VERSION` (one line, `MAJOR.MINOR.PATCH`).
 CMake stamps it into the plugin (DAWs and Windows file properties show it), and
 the build downloads are named `<Plugin>-v<version>-VST3-<OS>`. A missing or
 malformed VERSION file stops the build.
@@ -89,7 +89,7 @@ Engine rebuild (step 1 of the Lich rework; UI and game features come next). Offl
 - **Whale Song rebuilt**: the whale is the last phrase drawn out tape-style (3 s or more) with its pitch gliding up and down, no longer three octaves down and band-passed to nothing. Louder; another whale answers.
 - **Encounter** (new page): Lurking (as before), Stalking (it closes in while you play, drifts off in silence) or **World Serpent** (a cycle of Encounter Length: dormant, stirring, rising, surfacing with a roar, coiling, sinking). **Coil**: it circles you, its body trailing round you later and darker. **Surge**: at the surface the water snaps open, the mix ducks, the tail blooms, the roar is louder. The map shows the stage and the surfacing; SUMMON starts a cycle.
 - Presets: 9 new (Call and Response, Jormungandr Stirs, The Eye Opens, Coil Closing, World Serpent Surfaces, Black Lake Boat, Sleeping Giant, Choir of the Drowned, Ragnarok Tide), the old creature presets are louder and answer; "Whispers Below" now has the Whispers creature (it had the Deep One). New params only on old sessions: they open with Answer Often, Lurking, Coil 0.
-- Offline test: `Leviathan/tests/t_lvt.cpp`.
+- Offline test: `plugins/batch2/Leviathan/tests/t_lvt.cpp`.
 
 ### Corruption 1.0.0, Congregation 1.0.0 (2026-11-02, pushed; not built or auditioned yet)
 - **Cantrips II ("Rites")**: two new free plugins in a new vector frame, `SkRite.h`: a ritual circle, sigil dials standing on its ring, no pixels, smooth scaling. Palette and look are set per plugin with `sk::rite::pal()`.
@@ -102,7 +102,7 @@ Engine rebuild (step 1 of the Lich rework; UI and game features come next). Offl
 - **Presets now change the creatures.** New **Flock** parameter (drawer): Pasture (a balanced mix), Bullfrogs, Henhouse, Woolly, Snail Trail, Pigsty, Dragons (about three in four of one species, so the herd bonus is on), or Random. A fixed flock is the same creatures in the same places for any seed, so presets repeat. Choosing a flock (or a preset) lays it out; a zap or Backfire changes creatures until a flock is chosen again. Every preset sets one; two new presets (Woolly Choir, Random Zoo). Old sessions open on Pasture (they were random before).
 - **Stronger and more distinct voices**: sheep bleat deeper and nasal, hens stutter (bok-bok gate) with a squawk formant and higher pitch, snails go two octaves down with a wet low resonance, pigs get a lot more drive and a bigger snort filter, drakes sizzle more; every voice is level-matched so no species is the quiet one. Vocalize defaults to 80 (was 65), and the presets are clearer.
 - **Legend strip** along the top: the six species in their colour with what each does (WAVER, SUB, CHOP, DRAG, GRIT, SHINE), dimmed when not in the paddock. Each creature has a coloured **aura** that grows when it calls and glows brightest in the herd.
-- Help texts and the ? panel rewritten to say what each creature does. Offline tests: `Polymorph/tests/t_presets.cpp`.
+- Help texts and the ? panel rewritten to say what each creature does. Offline tests: `plugins/cantrips/Polymorph/tests/t_presets.cpp`.
 
 ### Siegecraft 1.4.0, Legion 1.1.0 (2026-11-02, pushed; not built or auditioned yet)
 Movement and realism pass: "the panning isn't realistic, there is not enough feeling of movement". New parameters only (old sessions still open); sound changes, so MINOR.
@@ -173,7 +173,7 @@ Concept pass: both plugins reorganised around one clear idea. Parameters were re
   the sound itself, exactly (it used to run the whole vocoder, about -45 dB off);
   a long render needs less memory (the pitch grains hand over their buffers);
   stereo image, loudness, clicks at the joins and a 60-sound fuzz are tested
-  (`SirLongbody/tests/`, also under the address and undefined-behaviour
+  (`plugins/cantrips/SirLongbody/tests/`, also under the address and undefined-behaviour
   sanitizers).
 - Kit: a dog emblem for the seal (nothing else changes).
 

@@ -1,0 +1,66 @@
+name: Build Standalones
+
+# The standalone plugins (QuickSolo71, Upmix71, Matterize, Warband). Builds only when you ask: Actions tab > "Build Standalones" >
+# Run workflow, tick the plugins you want (Windows always builds), and
+# optionally macOS / Linux. Each ticked plugin is its own job with its own download.
+
+on:
+  workflow_dispatch:
+    inputs:
+      quicksolo71:
+        description: 'QuickSolo71'
+        type: boolean
+        default: false
+      upmix71:
+        description: 'Upmix71'
+        type: boolean
+        default: false
+      matterize:
+        description: 'Matterize'
+        type: boolean
+        default: false
+      warband:
+        description: 'Warband'
+        type: boolean
+        default: false
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  quicksolo71:
+    if: ${{ inputs.quicksolo71 }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: QuickSolo71
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  upmix71:
+    if: ${{ inputs.upmix71 }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Upmix71
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  matterize:
+    if: ${{ inputs.matterize }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Matterize
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  warband:
+    if: ${{ inputs.warband }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Warband
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}

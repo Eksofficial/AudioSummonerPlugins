@@ -1,0 +1,54 @@
+name: Build Cantrips II
+
+# Cantrips II (Rites). Builds only when you ask: Actions tab > "Build Cantrips II" >
+# Run workflow, tick the plugins you want (Windows always builds), and
+# optionally macOS / Linux. Each ticked plugin is its own job with its own download.
+
+on:
+  workflow_dispatch:
+    inputs:
+      corruption:
+        description: 'Corruption'
+        type: boolean
+        default: false
+      congregation:
+        description: 'Congregation'
+        type: boolean
+        default: false
+      ono:
+        description: 'ONO'
+        type: boolean
+        default: false
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  corruption:
+    if: ${{ inputs.corruption }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Corruption
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  congregation:
+    if: ${{ inputs.congregation }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Congregation
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  ono:
+    if: ${{ inputs.ono }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Ono
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}

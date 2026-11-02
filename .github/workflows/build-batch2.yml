@@ -1,0 +1,90 @@
+name: Build Batch II
+
+# Batch II. Builds only when you ask: Actions tab > "Build Batch II" >
+# Run workflow, tick the plugins you want (Windows always builds), and
+# optionally macOS / Linux. Each ticked plugin is its own job with its own download.
+
+on:
+  workflow_dispatch:
+    inputs:
+      gauntlet:
+        description: 'Gauntlet'
+        type: boolean
+        default: false
+      castbound:
+        description: 'Castbound'
+        type: boolean
+        default: false
+      leviathan:
+        description: 'Leviathan'
+        type: boolean
+        default: false
+      loot:
+        description: 'Loot'
+        type: boolean
+        default: false
+      lich:
+        description: 'Lich'
+        type: boolean
+        default: false
+      portal:
+        description: 'Portal'
+        type: boolean
+        default: false
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  gauntlet:
+    if: ${{ inputs.gauntlet }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Gauntlet
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  castbound:
+    if: ${{ inputs.castbound }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Castbound
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  leviathan:
+    if: ${{ inputs.leviathan }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Leviathan
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  loot:
+    if: ${{ inputs.loot }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Loot
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  lich:
+    if: ${{ inputs.lich }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Lich
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  portal:
+    if: ${{ inputs.portal }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Portal
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}

@@ -1,7 +1,7 @@
 # Audio Summoner plugins
 
 JUCE 8.0.6 VST3 effects (C++17), most built on the Summoner Kit in
-`Common/Source/SummonerKit`. Read `KIT.md` for how the kit fits together
+`Common/Source/SummonerKit`. Read `docs/KIT.md` for how the kit fits together
 before opening its headers; open only the parts a task needs.
 
 ## Rules (always)
@@ -12,7 +12,7 @@ before opening its headers; open only the parts a task needs.
 - Never commit license keys or signing secrets (`tools/keygen.py` makes them;
   `.gitignore` covers `*PRIVATE*` and `keys_*.txt`). The public key in
   `SkLicense.h` is fine.
-- Any change to a plugin bumps its `<Plugin>/VERSION` and adds a line to
+- Any change to a plugin bumps its `plugins/<group>/<Plugin>/VERSION` and adds a line to
   `VERSIONS.md` in the same commit (rules at the top of that file). A kit
   change bumps every plugin whose sound or behaviour it changes.
 - Kit changes are opt-in: existing plugins must look and sound the same.
@@ -36,14 +36,17 @@ before opening its headers; open only the parts a task needs.
   preset switches first); not started. Keep Warband's current art.
 
 ## Where things are
-- `NEW_PLUGINS.md` (Batch I: Beastiary, Siegecraft, Haunt, Incant, Hearth,
-  Weathercaller), `BATCH2_PLUGINS.md`, `BATCH3_PLUGINS.md` (Descent, Legion),
-  `CANTRIPS.md` (the small ones, and Cantrips II: Corruption, Congregation, ONO), `VERSIONS.md` (versions and changelog).
-- Each plugin: `<Plugin>/plugin.cmake`, `VERSION`, `Source/` with
+- Docs in `docs/`: `NEW_PLUGINS.md` (Batch I: Beastiary, Siegecraft, Haunt,
+  Incant, Hearth, Weathercaller), `BATCH2_PLUGINS.md`, `BATCH3_PLUGINS.md`
+  (Descent, Legion), `CANTRIPS.md` (the small ones, and Cantrips II:
+  Corruption, Congregation, ONO), `KIT.md`. `VERSIONS.md` (versions and
+  changelog) stays at root. The React studio app lives in `web/`.
+- Plugins live in `plugins/<group>/<Plugin>/`; groups: `standalones`,
+  `batch1`, `batch2`, `batch3`, `cantrips`, `cantrips2`.
+- Each plugin: `plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`
   (traits), `*Editor.h/.cpp` (UI). Add a plugin: its folder, a line in
-  `CMakeLists.txt`, a manual workflow (`build-<name>.yml` or an input in
-  `build-cantrips.yml`), a `VERSIONS.md` row, its doc section.
+  `CMakeLists.txt`, an input in its group's `.github/workflows/build-<group>.yml`, a `VERSIONS.md` row, its doc section.
 - Warband, Upmix71, Matterize and QuickSolo71 predate the kit and have their
   own code (Warband's `WarbandUI.h`, `WarbandDsp.h`).
 - `tools/keygen.py`: license key generator (never run it with real secrets here).

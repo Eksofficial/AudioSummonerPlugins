@@ -2,7 +2,7 @@
 # build-<plugin>.yml files call it and say which plugin to build.
 # Windows always builds. macOS and Linux build only when asked.
 # Downloads are named <Plugin>-v<version>-VST3-<OS>, the version coming from
-# <Plugin>/VERSION (see VERSIONS.md).
+# plugins/<group>/<Plugin>/VERSION (see VERSIONS.md).
 name: Build one plugin
 
 on:
@@ -28,7 +28,7 @@ jobs:
 
       - name: Read version
         shell: bash
-        run: echo "VERSION=$(tr -d '[:space:]' < ${{ inputs.plugin }}/VERSION)" >> "$GITHUB_ENV"
+        run: echo "VERSION=$(tr -d '[:space:]' < plugins/*/${{ inputs.plugin }}/VERSION)" >> "$GITHUB_ENV"
 
       - name: Configure
         run: cmake -B build
@@ -50,7 +50,7 @@ jobs:
 
       - name: Read version
         shell: bash
-        run: echo "VERSION=$(tr -d '[:space:]' < ${{ inputs.plugin }}/VERSION)" >> "$GITHUB_ENV"
+        run: echo "VERSION=$(tr -d '[:space:]' < plugins/*/${{ inputs.plugin }}/VERSION)" >> "$GITHUB_ENV"
 
       - name: Configure (universal binary)
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
@@ -77,7 +77,7 @@ jobs:
 
       - name: Read version
         shell: bash
-        run: echo "VERSION=$(tr -d '[:space:]' < ${{ inputs.plugin }}/VERSION)" >> "$GITHUB_ENV"
+        run: echo "VERSION=$(tr -d '[:space:]' < plugins/*/${{ inputs.plugin }}/VERSION)" >> "$GITHUB_ENV"
 
       - name: Install JUCE system libraries
         run: |

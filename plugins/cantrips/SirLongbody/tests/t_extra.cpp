@@ -1,6 +1,6 @@
 // More offline tests for the Sir Longbody stretch library: the exact 1x copy, the stereo
 // image, clicks, loudness, and a rough fuzz of the time map. Build with the sanitizers on:
-// g++ -std=c++17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -I Common/Source -I Common/Source/SummonerKit -I SirLongbody/Source SirLongbody/tests/t_extra.cpp
+// g++ -std=c++17 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -I Common/Source -I Common/Source/SummonerKit -I plugins/cantrips/SirLongbody/Source plugins/cantrips/SirLongbody/tests/t_extra.cpp
 #include "SirLongbodyStretch.h"
 #include <cstdio>
 using namespace slb;
