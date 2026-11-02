@@ -13,6 +13,14 @@ namespace
         switch (u) { case uWall: return skc::spark; case uArchers: return skc::text; case uCavalry: return skc::brass; default: return skc::rust; }
     }
 
+    // where you are on your route, in metres from where you start (x to the right, y ahead)
+    juce::Point<float> routePoint (int route, float reach, float u)
+    {
+        if (route == 0) return { 0.0f, reach * u };
+        const float side = route == 1 ? -1.0f : 1.0f, a = u * juce::MathConstants<float>::halfPi;
+        return { side * 0.7f * reach * (1.0f - std::cos (a)), reach * std::sin (a) };
+    }
+
     void siegePalette()
     {
         // Classic: iron, smoke and torchlight
@@ -32,6 +40,8 @@ juce::AudioProcessorEditor* SiegecraftTraits::createEditor (sk::SkProcessorBase&
 }
 
 //==============================================================================
+juce::Point<float> SiegeMap::youPos() const { return haveView ? toScreen (view.lx, view.ly) : listener(); }
+
 SiegeMap::SiegeMap (SiegecraftProcessor& p) : MapBase (p), typed (p)
 {
     lastType.fill (-1);
@@ -83,7 +93,8 @@ void SiegeMap::paint (juce::Graphics& g)
 {
     beginClip (g);
     grid (g);
-    const auto l = listener();
+    const auto l = listener();               // where the route starts
+    const auto you = youPos();               // where you are now
     const auto b = getLocalBounds().toFloat();
 
     // distance rings
@@ -97,6 +108,23 @@ void SiegeMap::paint (juce::Graphics& g)
         g.setColour (skc::brass.withAlpha (0.2f - m / 3000.0f));
         g.fillPath (dashed);
         ringLabel (g, { l.x + std::sin (1.3f) * r * 1.15f + 4.0f, l.y - std::cos (1.3f) * r - 6.0f }, juce::String (juce::roundToInt (m)) + " M");
+    }
+
+    // your route through the battlefield
+    {
+        const int route = juce::jlimit (0, 2, (int) std::lround (param (pRoute)));
+        const float reach = param (pReach);
+        juce::Path rp, dashed;
+        for (int i = 0; i <= 40; ++i)
+        {
+            const auto q = routePoint (route, reach, (float) i / 40.0f);
+            const auto s = toScreen (q.x, q.y);
+            if (i == 0) rp.startNewSubPath (s); else rp.lineTo (s);
+        }
+        const float dashes[] = { 3.0f, 5.0f };
+        juce::PathStrokeType (1.4f).createDashedStroke (dashed, rp, dashes, 2);
+        g.setColour (skc::brass.withAlpha (0.45f));
+        g.fillPath (dashed);
     }
 
     // the four regiments: each stands where you put it, its arc showing how far it spreads
@@ -124,6 +152,18 @@ void SiegeMap::paint (juce::Graphics& g)
         g.drawEllipse (p.x - 9.0f, p.y - 9.0f, 18.0f, 18.0f, 1.6f);
         g.setFont (skc::sans (10.0f, true));
         g.drawText (juce::String::charToString ((juce::juce_wchar) kUnitInitial[u]), juce::Rectangle<float> (p.x - 9.0f, p.y - 9.0f, 18.0f, 18.0f), juce::Justification::centred, false);
+        // the tide: the regiment's front is pushed toward you or pulled away from you
+        const float tideS = haveView ? juce::jlimit (0.3f, 1.8f, 1.0f - 0.6f * view.tide) : 1.0f;
+        if (lv > 0.0f && std::abs (tideS - 1.0f) > 0.04f)
+        {
+            const float ly0 = haveView ? view.ly : 0.0f, lx0 = haveView ? view.lx : 0.0f;
+            const auto gp = toScreen (lx0 + (d * std::sin (bear) - lx0) * tideS, ly0 + (d * std::cos (bear) - ly0) * tideS);
+            g.setColour (c.withAlpha (0.35f));
+            g.drawLine (p.x, p.y, gp.x, gp.y, 1.0f);
+            glow (g, gp, 9.0f, c, 0.45f);
+            g.setColour (c.withAlpha (0.9f));
+            g.fillEllipse (gp.x - 3.0f, gp.y - 3.0f, 6.0f, 6.0f);
+        }
         g.setColour (skc::text.withAlpha (a));
         g.setFont (skc::sans (9.0f, true));
         g.drawText (juce::String (kUnitNames[u]) + (lv > 0.0f ? " " + juce::String (juce::roundToInt (d)) + " M" : " (off)"),
@@ -140,12 +180,12 @@ void SiegeMap::paint (juce::Graphics& g)
             glow (g, p, 18.0f + 30.0f * (1.0f - a), skc::brass, 0.7f * a);
             g.setColour (skc::spark.withAlpha (a));
             g.fillEllipse (p.x - 3.0f, p.y - 3.0f, 6.0f, 6.0f);
-            const float dist = std::hypot (f.x, f.y);
+            const float dist = std::hypot (f.x - view.lx, f.y - view.ly);
             const float travelled = f.age * 343.0f;
             if (travelled < dist + 20.0f)
             {
                 const float frac = juce::jlimit (0.0f, 1.0f, travelled / juce::jmax (dist, 1.0f));
-                const float pr = frac * p.getDistanceFrom (l);
+                const float pr = frac * p.getDistanceFrom (you);
                 g.setColour (skc::brass.withAlpha (0.45f * (1.0f - 0.6f * frac)));
                 g.drawEllipse (p.x - pr, p.y - pr, pr * 2.0f, pr * 2.0f, 1.2f);
             }
@@ -183,6 +223,21 @@ void SiegeMap::paint (juce::Graphics& g)
                     g.drawLine (p.x - dir.x * 5.0f, p.y - dir.y * 5.0f, p.x, p.y, 1.6f);
                     break;
                 }
+                case Dsp::tShell:
+                {
+                    const auto d = shown[(size_t) i] - prev[(size_t) i];
+                    const float len = d.getDistanceFromOrigin();
+                    const auto dir = len > 0.01f ? d / len : juce::Point<float> (0.0f, 1.0f);
+                    glow (g, p, 8.0f + 6.0f * en, skc::rust, 0.35f);
+                    g.setColour (skc::rust.withAlpha (0.35f));
+                    g.drawLine (p.x - dir.x * 22.0f, p.y - dir.y * 22.0f, p.x, p.y, 2.0f);
+                    g.setColour (skc::spark.withAlpha (0.9f));
+                    g.fillEllipse (p.x - 2.5f, p.y - 2.5f, 5.0f, 5.0f);
+                    break;
+                }
+                case Dsp::tThunder:
+                    glow (g, p, 16.0f + 18.0f * en, skc::brass, 0.12f + 0.3f * en);
+                    break;
                 case Dsp::tHoof:
                     glow (g, p, 5.0f + 8.0f * (en + fl), skc::brass, 0.2f + 0.4f * fl);
                     g.setColour (skc::brass.withAlpha (0.4f + 0.6f * juce::jmax (en, fl)));
@@ -202,7 +257,7 @@ void SiegeMap::paint (juce::Graphics& g)
             }
         }
 
-    drawListener (g, l);
+    drawListener (g, you, haveView ? view.heading : 0.0f);
 
     // surge gauge
     {
@@ -217,6 +272,10 @@ void SiegeMap::paint (juce::Graphics& g)
         g.setColour (skc::dim);
         g.setFont (skc::sans (8.5f, true));
         g.drawText ("FURY", juce::Rectangle<float> (gauge.getX() - 12.0f, gauge.getY() - 16.0f, 32.0f, 12.0f), juce::Justification::centred, false);
+        const float tideV = haveView ? view.tide : 0.0f;
+        g.setColour (tideV > 0.05f ? skc::spark : (tideV < -0.05f ? skc::steel : skc::dim));
+        g.drawText ("TIDE " + juce::String (tideV > 0.0f ? "+" : "") + juce::String (juce::roundToInt (tideV * 100.0f)),
+                    juce::Rectangle<float> (gauge.getX() - 22.0f, gauge.getBottom() + 4.0f, 52.0f, 12.0f), juce::Justification::centred, false);
     }
 
     // the arsenal
@@ -267,7 +326,7 @@ void SiegeMap::paint (juce::Graphics& g)
                      "FEED IT HITS: play explosions, sword and shield clashes, gunshots, cannon fire, punches, "
                      "metal and wood impacts, door slams, debris. Every hit you play is captured into the Arsenal "
                      "below and becomes the regiments' steel clashes, arrow impacts, hoofbeats and slowed-down siege fire, never repeating. "
-                     "Then stop: the battle rages on its own. Drag the regiments on the map to place them. "
+                     "Then stop: the battle rages on its own. Drag the regiments on the map to place them, and drag YOU along the dotted route to walk through it. "
                      "CLEAR empties the Arsenal; the starter hits come back from the Arsenal page.", false);
         else if (listening)
             infoBox (g, { 12.0f, 44.0f, b.getWidth() - 60.0f, 24.0f },
@@ -276,7 +335,7 @@ void SiegeMap::paint (juce::Graphics& g)
 
     legend (g, { 12.0f, 12.0f }, { { skc::spark, 3.0f, false, "Steel" }, { skc::text, 1.5f, false, "Arrows" },
                                    { skc::brass, 3.0f, false, "Hooves" }, { skc::rust, 4.0f, false, "Siege fire" }, { skc::dim, 1.5f, false, "Clamor" } });
-    infoBox (g, { b.getRight() - 250.0f, 12.0f, 210.0f, 24.0f }, "Drag a regiment to place it (double-click: reset)");
+    infoBox (g, { b.getRight() - 250.0f, 12.0f, 210.0f, 24.0f }, "Drag a regiment, or YOU along the route (double-click: reset)");
 
     endClip (g);
 }
@@ -297,13 +356,35 @@ int SiegeMap::unitAt (juce::Point<float> pos) const
 
 void SiegeMap::mouseDown (const juce::MouseEvent& e)
 {
-    active = unitAt (e.position);
-    dragBegin (unitDist (active), unitBear (active));
+    if (param (pWalk) < 0.5f && e.position.getDistanceFrom (youPos()) < 24.0f)
+    {
+        active = -2;   // you: slide along your route
+        dragBegin (pJourney, -1);
+    }
+    else
+    {
+        active = unitAt (e.position);
+        dragBegin (unitDist (active), unitBear (active));
+    }
     mouseDrag (e);
 }
 
 void SiegeMap::mouseDrag (const juce::MouseEvent& e)
 {
+    if (active == -2)
+    {
+        const int route = juce::jlimit (0, 2, (int) std::lround (param (pRoute)));
+        const float reach = param (pReach);
+        float bu = 0.0f, bd = 1.0e9f;
+        for (int i = 0; i <= 100; ++i)
+        {
+            const auto q = routePoint (route, reach, (float) i / 100.0f);
+            const float d = toScreen (q.x, q.y).getDistanceFrom (e.position);
+            if (d < bd) { bd = d; bu = (float) i / 100.0f; }
+        }
+        dragSet (pJourney, bu * 100.0f);
+        return;
+    }
     if (active < 0) return;
     const auto l = listener();
     const float x = (e.position.x - l.x) / 1.15f, y = l.y - e.position.y;
@@ -314,27 +395,35 @@ void SiegeMap::mouseDrag (const juce::MouseEvent& e)
 }
 
 void SiegeMap::mouseUp (const juce::MouseEvent&) { dragEnd(); active = -1; }
-void SiegeMap::mouseDoubleClick (const juce::MouseEvent& e) { const int u = unitAt (e.position); resetParams ({ unitDist (u), unitBear (u) }); }
+
+void SiegeMap::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (e.position.getDistanceFrom (youPos()) < 24.0f) { resetParams ({ pJourney }); return; }
+    const int u = unitAt (e.position);
+    resetParams ({ unitDist (u), unitBear (u) });
+}
 
 //==============================================================================
 SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
-    : Editor (p, { "Siege", "craft", "four regiments, summoned into a battle",
-                   "SIEGECRAFT", "BATTLE GENERATOR", { "BATTLE", "PLACES", "ARSENAL", "OUTPUT" }, sk::ui::Emblem::swords }),
+    : Editor (p, { "Siege", "craft", "a battle you walk through",
+                   "SIEGECRAFT", "BATTLE GENERATOR", { "BATTLE", "PLACES", "MARCH", "ARSENAL", "OUTPUT" }, sk::ui::Emblem::swords }),
       typed (p), map (p)
 {
     setMap (map);
 
-    // (Fury, Swell, Spread and Reverb live on the big knobs only)
+    // (Fury, Journey, Tide and Spread live on the big knobs only)
     knob (pFury);
-    knob (pSwell);
+    knob (pJourney);
+    knob (pTide);
     knob (pSpread);
-    knob (pReverb);
 
     heading (0, "REGIMENTS (0 = ABSENT)");
     row (0, pWall);
     row (0, pArchers);
     row (0, pCavalry);
     row (0, pSiege);
+    heading (0, "THE FIGHT");
+    row (0, pSwell);
     note (0, "Drag a regiment on the map to place it. Fury is how fierce all of them are; Swell lets it rise and fall by itself; Spread is how far each one spreads out.", 4);
 
     for (int u = 0; u < kUnits; ++u)
@@ -344,35 +433,48 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
         row (1, unitBear (u));
     }
 
-    heading (2, "CAPTURE");
-    toggle (2, pListen, "Capture Hits From Input");
-    sensRow = row (2, pSensitivity);
-    button (2, "CLEAR ARSENAL", [this] { proc.sendCommand (cmdClearArsenal); });
-    button (2, "RESTORE STARTER HITS", [this] { proc.sendCommand (cmdStarterHits); });
-    heading (2, "FORTUNE");
-    button (2, "NEW BATTLE (RESEED)", [this] { proc.reroll(); });
+    heading (2, "JOURNEY: YOU WALK THE BATTLE");
+    choices (2, pRoute, 3);
+    row (2, pReach);
+    row (2, pWalk);
+    journeyRow = row (2, pJourney);
+    heading (2, "TIDE: THE FRONT MOVES");
+    row (2, pTide);
+    row (2, pEbb);
+    note (2, "The regiments stay where they are and you walk past them: drag YOU along the dotted route, automate Journey, or set a Walk Time. Tide pushes the whole battle toward you (+) or away (-); Ebb lets it surge and fall back by itself.", 5);
 
-    heading (3, "SPACE");
-    row (3, pDecay);
-    heading (3, "OUTPUT");
-    row (3, pLevel);
-    row (3, pDry);
-    row (3, pCeiling);
+    heading (3, "CAPTURE");
+    toggle (3, pListen, "Capture Hits From Input");
+    sensRow = row (3, pSensitivity);
+    button (3, "CLEAR ARSENAL", [this] { proc.sendCommand (cmdClearArsenal); });
+    button (3, "RESTORE STARTER HITS", [this] { proc.sendCommand (cmdStarterHits); });
+    heading (3, "FORTUNE");
+    button (3, "NEW BATTLE (RESEED)", [this] { proc.reroll(); });
 
-    outputSection (3);
+    heading (4, "SPACE");
+    row (4, pReverb);
+    row (4, pDecay);
+    heading (4, "OUTPUT");
+    row (4, pLevel);
+    row (4, pDry);
+    row (4, pCeiling);
+
+    outputSection (4);
 
     finish();
 }
 
 void SiegecraftEditor::tick()
 {
+    if (journeyRow != nullptr) journeyRow->setDimmed (proc.getParam (pWalk) >= 0.5f, "walking by itself");
     if (sensRow != nullptr) sensRow->setDimmed (proc.getParam (pListen) < 0.5f || locked(), locked() ? "frozen (Lock)" : "capture off");
 }
 
 void SiegecraftEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
     labels.add ("FURY");      values.add (fmt (pFury));
-    labels.add ("SPREAD");    values.add (fmt (pSpread));
+    labels.add ("JOURNEY");   values.add (fmt (pJourney));
+    labels.add ("TIDE");      values.add (fmt (pTide));
     labels.add ("CEILING");   values.add (fmt (pCeiling));
     sgc::Dsp::View v;
     int n = 0;

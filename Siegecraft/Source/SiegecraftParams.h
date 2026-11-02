@@ -9,6 +9,7 @@ namespace sgc
     enum ParamIndex
     {
         pFury, pSwell, pSpread,
+        pJourney, pRoute, pReach, pWalk, pTide, pEbb,
         pWall, pWallDist, pWallBear,
         pArchers, pArchDist, pArchBear,
         pCavalry, pCavDist, pCavBear,
@@ -19,6 +20,10 @@ namespace sgc
     };
 
     enum Command { cmdClearArsenal = 0, cmdStarterHits = 1 };
+
+    // Journey: you walk a route through the battlefield. Advance: straight ahead
+    // through the lines. Flank: an arc round the side, looking at the fight.
+    inline const char* const kRoutes[] = { "Advance", "Flank Left", "Flank Right" };
 
     // the four regiments, in parameter order
     enum Unit { uWall = 0, uArchers = 1, uCavalry = 2, uSiege = 3, kUnits = 4 };
@@ -31,6 +36,12 @@ namespace sgc
         sk::cont ("fury",        "Fury",             0.0f, 100.0f, 1.0f,  55.0f, 0, "%"),
         sk::cont ("swell",       "Swell",            0.0f, 100.0f, 1.0f,  45.0f, 0, "%"),
         sk::cont ("spread",      "Spread",           0.0f, 100.0f, 1.0f,  40.0f, 0, "%"),
+        sk::cont ("journey",     "Journey",          0.0f, 100.0f, 1.0f,   0.0f, 0, "%"),
+        sk::choice ("route",     "Route",            kRoutes, 0),
+        sk::cont ("reach",       "Route Length",    20.0f, 300.0f, 1.0f, 150.0f, 0, "m", 120.0f),
+        sk::cont ("walk",        "Walk Time",        0.0f, 120.0f, 1.0f,   0.0f, 0, "s"),
+        sk::cont ("tide",        "Tide",          -100.0f, 100.0f, 1.0f,   0.0f, 0, "%"),
+        sk::cont ("ebb",         "Ebb and Flow",     0.0f, 100.0f, 1.0f,  35.0f, 0, "%"),
         sk::cont ("wall",        "Shield Wall",      0.0f, 100.0f, 1.0f,  80.0f, 0, "%"),
         sk::cont ("wallDist",    "Wall Distance",    5.0f, 300.0f, 1.0f,  60.0f, 0, "m", 60.0f),
         sk::cont ("wallBear",    "Wall Bearing",  -180.0f, 180.0f, 1.0f,   0.0f, 0, "deg"),
@@ -88,6 +99,15 @@ namespace sgc
                                       { pSiege, 30 }, { pReverb, 25 } } },
             { "War in the Far Hills", { { pFury, 55 }, { pSpread, 100 }, { pWall, 50 }, { pWallDist, 300 }, { pArchers, 30 }, { pArchDist, 300 }, { pCavalry, 25 },
                                       { pCavDist, 260 }, { pSiege, 60 }, { pSiegeDist, 300 }, { pReverb, 55 }, { pDecay, 5 }, { pLevel, 8 } } },
+            { "March Through the Lines", { { pFury, 70 }, { pSpread, 55 }, { pWalk, 50 }, { pReach, 170 }, { pEbb, 40 }, { pWall, 90 }, { pWallDist, 90 }, { pArchers, 40 },
+                                      { pArchDist, 170 }, { pCavalry, 30 }, { pCavDist, 110 }, { pCavBear, 25 }, { pSiege, 45 }, { pSiegeDist, 230 }, { pSiegeBear, -20 }, { pReverb, 30 } } },
+            { "Flanking the Wall",  { { pFury, 65 }, { pSpread, 40 }, { pRoute, 1 }, { pWalk, 40 }, { pReach, 140 }, { pWall, 100 }, { pWallDist, 80 }, { pWallBear, 15 },
+                                      { pArchers, 30 }, { pArchDist, 150 }, { pCavalry, 0 }, { pSiege, 15 }, { pReverb, 25 } } },
+            { "The Tide Turns",     { { pFury, 75 }, { pSwell, 70 }, { pSpread, 60 }, { pEbb, 90 }, { pWall, 90 }, { pWallDist, 70 }, { pArchers, 45 }, { pCavalry, 25 }, { pSiege, 35 }, { pReverb, 30 } } },
+            { "Besieged",           { { pFury, 80 }, { pTide, 45 }, { pEbb, 20 }, { pSpread, 40 }, { pWall, 60 }, { pWallDist, 40 }, { pArchers, 65 }, { pArchDist, 110 },
+                                      { pCavalry, 0 }, { pSiege, 90 }, { pSiegeDist, 190 }, { pReverb, 40 }, { pDecay, 3.2f } } },
+            { "Rout",               { { pFury, 70 }, { pTide, -55 }, { pEbb, 30 }, { pSpread, 70 }, { pWall, 40 }, { pWallDist, 60 }, { pArchers, 20 }, { pCavalry, 85 },
+                                      { pCavDist, 80 }, { pCavBear, 0 }, { pSiege, 10 }, { pReverb, 30 } } },
             { "Arena Gladiators",   { { pFury, 70 }, { pSpread, 15 }, { pWall, 100 }, { pWallDist, 18 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 45 }, { pDecay, 2.8f } } },
         };
         return p;
@@ -101,6 +121,12 @@ namespace sgc
             case pFury: return "How fierce the whole battle is: how fast every regiment acts, how loud, how close the fighting comes.";
             case pSwell: return "Slow random swells of the battle: how much Fury rises and falls on its own.";
             case pSpread: return "How far each regiment spreads out around its place on the map.";
+            case pJourney: return "Where you stand on your route through the battlefield: 0 at the start, 100 at the end. The regiments stay put and you walk past them. Automate it, or use Walk Time.";
+            case pRoute: return "Advance: straight ahead through the lines. Flank: an arc round the side, looking at the fight.";
+            case pReach: return "How long the route is.";
+            case pWalk: return "Walk the route by itself, there and back, in this many seconds each way. 0 = you place yourself with Journey.";
+            case pTide: return "Pushes the whole battle toward you (+) or away from you (-). Automate it.";
+            case pEbb: return "How much the front surges and falls back on its own, slowly.";
             case pWall: return "Shield Wall: blade and shield clashes. 0 = absent.";
             case pWallDist: return "How far away the Shield Wall is (drag it on the map).";
             case pWallBear: return "Which way the Shield Wall is: 0 ahead, negative left, positive right.";

@@ -16,6 +16,9 @@
 //              100..200% sends it through per-speaker velvet-noise
 //              decorrelators into a wash around the room.
 //   Charge   - the legion walks from Distance to Halt At (true doppler).
+//   Walk     - YOU walk a route through the legion (Journey), the whole legion
+//              surges closer and falls back (Tide, Ebb) and every copy walks
+//              about its own patch (Milling), so panning and doppler are alive.
 //   Gear     - every hit of every copy rings its own chainmail and plate,
 //              from its own place (input transients, read at each copy's delay).
 //   Ground   - what they stand on: colour, and a reflection off the ground.
@@ -48,6 +51,8 @@ namespace lgn
             float bannerAz[NBan] {};     // radians, including Wheel
             float dist = 15.0f, depth = 10.0f, charge = 0.0f, spread = 0.0f, wind = 0.0f, cliffs = 0.0f, onset = 0.0f;
             float foldDb = 0.0f;
+            float bannerDist[NBan] {};   // how far each banner is from where you are now
+            float lx = 0, ly = 0, heading = 0, tide = 0;   // you on your route, and the tide
             bool foldValid = false, foldListen = false;
             int banners = 1, formation = 0, ranks = 12, mode = 0;
         };
@@ -56,6 +61,7 @@ namespace lgn
         void prepare (double sampleRate)
         {
             sr = sampleRate;
+            ebbDrift.set (sr, 13.0);
             inRing.init ((int) (sr * 4.5));
             onRing.init ((int) (sr * 4.5));
             lfeRing.init ((int) (sr * 4.5));
@@ -114,6 +120,7 @@ namespace lgn
             orbit = 0.0; colPos = 0.0; chargeNow = 0.0; refPeak = 0.0;
             foldP = foldR = 0.0; shiftMix = 0.0; lfeDelay = 0.0; lfeStep = 0.0;
             cliffD = -1.0; cliffMix = 0.0;
+            lx = ly = lh = 0.0; walkT = 0.0;
             snapAll = true; dirty = true;
             if (! traitsMade) regenerate (seed);
         }
@@ -154,7 +161,10 @@ namespace lgn
                 e.gust = 0.0; e.gustT = 0.0; e.gustTimer = r.uni();
                 e.skTimer = r.uni() * 2.0;
                 e.skA = e.rSkA * 0.5; e.skR = e.rSkR;
+                e.gW1 = 0.25 + 0.45 * r.uni(); e.gW2 = 0.25 + 0.45 * r.uni();
+                e.gPh1 = r.uni() * sk::twoPi; e.gPh2 = r.uni() * sk::twoPi;
             }
+            gRng.seed (seed * 977u + 5u);
             traitsMade = true;
             dirty = true;
         }
@@ -191,6 +201,13 @@ namespace lgn
             chargeS   = std::max (0.5, (double) v[pChargeTime]);
             haltM     = v[pHalt];
             pace      = v[pPace] / 100.0;
+            journeyP  = v[pJourney] / 100.0;
+            route     = std::max (0, std::min (2, (int) std::lround (v[pRoute])));
+            reach     = v[pReach];
+            walkS     = v[pWalk];
+            tide      = v[pTide] / 100.0;
+            ebb       = v[pEbb] / 100.0;
+            milling   = v[pMilling] / 100.0;
             weight    = v[pWeight];
             staggerMode = std::max (0, std::min (5, (int) std::lround (v[pStaggerMode])));
             staggerS  = v[pStaggerTime] / 1000.0;
@@ -422,7 +439,8 @@ namespace lgn
                 o.act = (float) std::min (1.0, e.env.v / std::max (refPeak * 0.6, 1.0e-4));
                 o.banner = e.banner;
             }
-            for (int b = 0; b < NBan; ++b) vw.bannerAz[b] = (float) (bearing[b] + orbit);
+            for (int b = 0; b < NBan; ++b) { vw.bannerAz[b] = (float) bRelAz[b]; vw.bannerDist[b] = (float) bRelD[b]; }
+            vw.lx = (float) lx; vw.ly = (float) ly; vw.heading = (float) lh; vw.tide = (float) tideNow;
             vw.dist = (float) distEff;
             vw.depth = (float) depthNow;
             vw.charge = (float) chargeNow;
@@ -473,6 +491,7 @@ namespace lgn
             double x = 0, y = 10, tx = 0, ty = 10, az = 0, r = 10;
             double keyFb = 0, keyLr = 0, keyRip = 0;
             double skA = 0, skR = 0.5, skTimer = 0;
+            double gW1 = 0.4, gW2 = 0.5, gPh1 = 0, gPh2 = 0;   // its own slow walk about its patch
             int banner = 0;
             bool fresh = true;
             // timing
@@ -668,6 +687,31 @@ namespace lgn
             const double ease = chargeNow * chargeNow * (3.0 - 2.0 * chargeNow);
             distEff = distNow + (haltM - distNow) * ease;
 
+            // the tide: the whole legion is pushed toward you or pulled away, and surges and falls back by itself
+            tideNow = sk::clampd (tide + ebb * 1.6 * (ebbDrift.process (gRng, kCtl) - 0.5), -1.0, 1.0);
+            distEff *= sk::clampd (1.0 - 0.6 * tideNow, 0.3, 1.8);
+
+            // you, on your route through the legion (it stays where it is)
+            {
+                double u = journeyP;
+                if (walkS > 0.5) { walkT += dt; u = 0.5 - 0.5 * std::cos (sk::pi * walkT / walkS); }   // there and back, easing at the ends
+                double tx = 0.0, ty = 0.0, hT = 0.0;
+                if (route == 0) ty = reach * u;
+                else
+                {
+                    const double side = route == 1 ? -1.0 : 1.0, a = u * sk::pi * 0.5;
+                    tx = side * 0.7 * reach * (1.0 - std::cos (a));
+                    ty = reach * std::sin (a);
+                    double cx = 0.0, cy = 0.0;
+                    for (int b = 0; b < nBanners; ++b) { cx += distEff * std::sin (bearing[b] + orbit); cy += distEff * std::cos (bearing[b] + orbit); }
+                    cx /= nBanners; cy /= nBanners;
+                    hT = std::hypot (cx - tx, cy - ty) > 4.0 ? std::atan2 (cx - tx, cy - ty) : lh;   // look at the legion
+                }
+                const double dh = sk::wrapPi (hT - lh);
+                lx += (tx - lx) * 0.25; ly += (ty - ly) * 0.25;
+                lh += dh * 0.05;
+            }
+
             orbit = sk::wrapPi (orbit + wheel * dt);
             colPos += pace * 3.5 * dt;
             if (colPos > 1.0e6) colPos -= 1.0e6;
@@ -680,6 +724,14 @@ namespace lgn
             double minDelay = 1.0e9, peak = 0.0;
             const int nv = spatial.channels();
             const bool bin = spatial.binaural();
+
+            for (int b = 0; b < NBan; ++b)   // where each banner is, seen from where you are
+            {
+                const double th = bearing[b] + orbit, dx = distEff * std::sin (th) - lx, dy = distEff * std::cos (th) - ly;
+                const double rx = dx * std::cos (lh) - dy * std::sin (lh), ry = dx * std::sin (lh) + dy * std::cos (lh);
+                bRelAz[b] = std::atan2 (rx, ry); bRelD[b] = std::hypot (rx, ry);
+            }
+            const double gaitAmp = milling * (0.8 + 0.5 * std::sqrt (std::max (1.0, distEff)));
 
             const double s1 = std::min (spread, 1.0), s2 = sk::clampd (spread - 1.0, 0.0, 1.0);
             const double pointAmt = std::cos (s2 * sk::pi * 0.5), diffAmt = std::sin (s2 * sk::pi * 0.5);
@@ -702,11 +754,27 @@ namespace lgn
                 X += chaos * e.rJx * (1.2 + 0.04 * distEff);
                 Y += chaos * e.rJy * (0.8 + 0.08 * depthNow);
 
+                // Milling: each copy walks its own slow meander about its place
+                if (gaitAmp > 0.0)
+                {
+                    e.gPh1 += e.gW1 * dt; e.gPh2 += e.gW2 * dt;
+                    X += gaitAmp * std::sin (e.gPh1);
+                    Y += gaitAmp * 0.8 * std::sin (e.gPh2);
+                }
+
+                // Journey: where it is from where YOU are, facing the way you face
+                {
+                    const double dx = X - lx, dy = Y - ly;
+                    X = dx * std::cos (lh) - dy * std::sin (lh);
+                    Y = dx * std::sin (lh) + dy * std::cos (lh);
+                }
+
                 const bool snap = e.fresh || snapAll || e.gain < 1.0e-4;
                 if (snap) { e.x = X; e.y = Y; }
                 else { e.x += (X - e.x) * kMove; e.y += (Y - e.y) * kMove; }
                 e.r = sk::clampd (std::hypot (e.x, e.y), 0.3, 400.0);
                 e.az = std::atan2 (e.x, e.y);
+                const double rear = bin ? 0.0 : std::max (0.0, -std::cos (e.az));   // behind you: duller and a little quieter (the head and ears shade it)
 
                 // time: flight plus offsets (Chaos and Stagger)
                 const double flight = e.r / 343.0 * sr;
@@ -744,11 +812,11 @@ namespace lgn
                 e.gust += (e.gustT - e.gust) * (dt / 0.6);
                 const double farW = sk::clampd (e.r / 30.0, 0.2, 1.0) * wind;
                 const double dg = 8.0 / std::max (e.r, 1.0);
-                e.lvlT = dg * sk::dbToLin (chaos * 4.0 * e.rLvl) * (1.0 + 0.45 * farW * e.gust) * edge;
+                e.lvlT = dg * sk::dbToLin (chaos * 4.0 * e.rLvl) * (1.0 + 0.45 * farW * e.gust) * edge * (1.0 - 0.15 * rear);
                 e.gTgt = active ? 1.0 : 0.0;
                 if (snap) e.lvl = e.lvlT;
 
-                const double cut = sk::clampd (sk::airCutoff (e.r, air * 2.0) * std::pow (2.0, 0.9 * farW * e.gust), 300.0, 20000.0);
+                const double cut = sk::clampd (sk::airCutoff (e.r, air * 2.0) * std::pow (2.0, 0.9 * farW * e.gust) * (1.0 - 0.4 * rear), 300.0, 20000.0);
                 e.lpA.c = e.lpB.c = sk::lpCoef (cut, sr);
                 e.send = 0.12 + 0.55 * sk::clampd (e.r / 80.0, 0.0, 1.0);
 
@@ -831,6 +899,8 @@ namespace lgn
         double mailAmt = 0.0, plateAmt = 0.0, bounce = 0.5, groundRefl = 0.45, air = 0.5, wind = 0.0;
         double revAmt = 0.15, cliffs = 0.0, cliffM = 120.0, levelLin = 1.0, dryAmt = 0.0, lfeSend = 0.0, xover = 0.0;
         double bpmNow = 120.0;
+        double journeyP = 0.0, reach = 40.0, walkS = 0.0, tide = 0.0, ebb = 0.25, milling = 0.3;
+        int route = 0;
 
         // state
         int ctl = 0, refr = 0, onsetHold = 0;
@@ -838,6 +908,10 @@ namespace lgn
         double refPeak = 0.0, foldP = 0.0, foldR = 0.0, foldK = 0.0, shiftMix = 0.0, xfStep = 0.001;
         double lfeDelay = 0.0, lfeStep = 0.0, cliffD = -1.0, cliffDT = 1000.0, cliffMix = 0.0;
         double edge = 1.0, locX = 0.0, locY = 0.0;
+        double lx = 0.0, ly = 0.0, lh = 0.0, walkT = 0.0, tideNow = 0.0;
+        double bRelAz[NBan] {}, bRelD[NBan] {};
+        sk::Rng gRng;
+        sk::Drift ebbDrift;
         bool foldListen = false;
 
         std::array<Entity, NE> ents {};

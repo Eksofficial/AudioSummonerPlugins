@@ -70,7 +70,7 @@ juce::Point<float> LegionMap::toScreen (float xm, float ym) const
 juce::Point<float> LegionMap::bannerPoint (int b) const
 {
     const float az = haveView ? view.bannerAz[b] : param (pBearing1 + b) * pi / 180.0f;
-    const float d = juce::jmax (1.5f, haveView ? view.dist : param (pDistance));
+    const float d = juce::jmax (1.5f, haveView ? view.bannerDist[b] : param (pDistance));   // as seen from where you are now
     return toScreen (d * std::sin (az), d * std::cos (az));
 }
 
@@ -324,14 +324,28 @@ void LegionMap::paint (juce::Graphics& g)
     const int ranks = haveView ? view.ranks : juce::roundToInt (param (pRanks));
     legend (g, { 12.0f, 12.0f }, { { skc::rust, 3.5f, false, juce::String (ranks) + " strong, " + juce::String (kFormations[f]).toLowerCase() },
                                    { skc::spark, 2.0f, false, "Lit shields answer" } });
-    infoBox (g, { (float) getWidth() - 236.0f, 12.0f, 224.0f, 38.0f },
-             "Drag a banner to aim it\nDrag the field: distance, wheel all");
+    infoBox (g, { (float) getWidth() - 256.0f, 12.0f, 244.0f, 52.0f },
+             "Drag a banner to aim it\nDrag the field: distance, wheel all\n(walk away from the start and the field is fixed)");
 
     if (haveView && view.foldListen)
         infoBox (g, { c.x - 110.0f, (float) getHeight() - 36.0f, 220.0f, 24.0f }, "LISTENING TO THE FOLD-DOWN");
 
     if (! haveView || proc.getEnvFrameCount() == 0)
         infoBox (g, { c.x - 140.0f, c.y + 52.0f, 280.0f, 24.0f }, "Feed it a shout, a step or a drum hit");
+
+    // Walk: where you are on your route, and the tide
+    if (haveView)
+    {
+        const bool away = std::abs (view.lx) + std::abs (view.ly) > 0.5f;
+        const bool tided = std::abs (view.tide) > 0.04f;
+        if (away || tided)
+        {
+            const juce::String t = (away ? "WALKED " + juce::String (juce::roundToInt (std::hypot (view.lx, view.ly))) + " M" : juce::String())
+                                 + (away && tided ? "   " : "")
+                                 + (tided ? "TIDE " + juce::String (view.tide > 0.0f ? "+" : "") + juce::String (juce::roundToInt (view.tide * 100.0f)) : juce::String());
+            infoBox (g, { c.x - 100.0f, (float) getHeight() - 64.0f, 200.0f, 22.0f }, t);
+        }
+    }
 
     endClip (g);
 }
@@ -354,6 +368,8 @@ void LegionMap::gestureEnd()
 void LegionMap::mouseDown (const juce::MouseEvent& e)
 {
     dragStart = e.position;
+    dragLocked = haveView && std::abs (view.lx) + std::abs (view.ly) > 1.5f;   // the field is seen from where you walked to: no dragging
+    if (dragLocked) return;
     dragBanner = bannerAt (e.position);
     dist0 = param (pDistance);
     for (int b = 0; b < NBan; ++b) bearing0[(size_t) b] = param (pBearing1 + b);
@@ -363,6 +379,7 @@ void LegionMap::mouseDown (const juce::MouseEvent& e)
 
 void LegionMap::mouseDrag (const juce::MouseEvent& e)
 {
+    if (dragLocked) return;
     auto wrap = [] (float d) { while (d > 180.0f) d -= 360.0f; while (d < -180.0f) d += 360.0f; return d; };
 
     if (dragBanner >= 0)
@@ -384,10 +401,11 @@ void LegionMap::mouseDrag (const juce::MouseEvent& e)
     for (int b = 0; b < NBan; ++b) dragSet (pBearing1 + b, std::round (wrap (bearing0[(size_t) b] + rot)));
 }
 
-void LegionMap::mouseUp (const juce::MouseEvent&) { gestureEnd(); dragBanner = -1; }
+void LegionMap::mouseUp (const juce::MouseEvent&) { if (! dragLocked) gestureEnd(); dragLocked = false; dragBanner = -1; }
 
 void LegionMap::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (haveView && std::abs (view.lx) + std::abs (view.ly) > 1.5f) return;
     const int b = bannerAt (e.position);
     if (b >= 0) resetParams ({ pBearing1 + b });
     else        resetParams ({ pDistance, pBearing1, pBearing2, pBearing3 });
@@ -396,7 +414,7 @@ void LegionMap::mouseDoubleClick (const juce::MouseEvent& e)
 //==============================================================================
 LegionEditor::LegionEditor (LegionProcessor& p)
     : Editor (p, { "Leg", "ion", "one sound, summoned into a legion",
-                   "LEGION", "SPATIAL ENTITY SPAWNER", { "LEGION", "MARCH", "DRILL", "FIELD", "OUTPUT" }, sk::ui::Emblem::banner }),
+                   "LEGION", "SPATIAL ENTITY SPAWNER", { "LEGION", "MARCH", "DRILL", "FIELD", "WALK", "OUTPUT" }, sk::ui::Emblem::banner }),
       map (p)
 {
     setMap (map);
@@ -451,13 +469,24 @@ LegionEditor::LegionEditor (LegionProcessor& p)
     row (3, pCliffs);
     row (3, pCliffDist);
 
-    heading (4, "OUTPUT");
-    row (4, pLevel);
-    row (4, pDry);
-    row (4, pCeiling);
-    choices (4, pCrossover, 2);
-    button (4, "REROLL LEGION", [this] { proc.reroll(); });
-    listenButton = button (4, "LISTEN FOLDED", [this]
+    heading (4, "JOURNEY: YOU WALK THE LEGION");
+    choices (4, pRoute, 3);
+    row (4, pReach);
+    row (4, pWalk);
+    journeyRow = row (4, pJourney);
+    heading (4, "TIDE: THE LEGION MOVES");
+    row (4, pTide);
+    row (4, pEbb);
+    heading (4, "MILLING");
+    row (4, pMilling);
+
+    heading (5, "OUTPUT");
+    row (5, pLevel);
+    row (5, pDry);
+    row (5, pCeiling);
+    choices (5, pCrossover, 2);
+    button (5, "REROLL LEGION", [this] { proc.reroll(); });
+    listenButton = button (5, "LISTEN FOLDED", [this]
     {
         wantFold = ! wantFold;
         listenButton->setToggleState (wantFold, juce::dontSendNotification);
@@ -465,13 +494,14 @@ LegionEditor::LegionEditor (LegionProcessor& p)
     });
     listenButton->setTooltip ("Hear the surround mix folded down to stereo, to check nothing cancels.");
 
-    outputSection (4);
+    outputSection (5);
 
     finish();
 }
 
 void LegionEditor::tick()
 {
+    if (journeyRow != nullptr) journeyRow->setDimmed (proc.getParam (pWalk) >= 0.5f, "walking by itself");
     // Lock Randomness restarts from a clean engine, which forgets Listen Folded: re-send it
     if (map.hasView() && map.current().foldListen != wantFold)
         proc.sendCommand (wantFold ? 0 : 1);
@@ -481,6 +511,7 @@ void LegionEditor::footer (juce::StringArray& labels, juce::StringArray& values,
 {
     labels.add ("CHAOS");    values.add (fmt (pChaos));
     labels.add ("SPREAD");   values.add (fmt (pSpread));
+    labels.add ("JOURNEY");  values.add (fmt (pJourney));
     labels.add ("CEILING");  values.add (fmt (pCeiling));
 
     // fold-down: 0 dB = fully decorrelated, a few dB up = panned copies adding,

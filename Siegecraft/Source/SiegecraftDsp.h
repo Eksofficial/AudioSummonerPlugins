@@ -14,6 +14,10 @@
 //                 sweeps across the field and closes in
 //   Siege       - siege fire at its place: your hits slowed right down plus a
 //                 synthetic rumble, heard after their time of flight
+// Every sound is a thing in the world: it has a place (and often a velocity),
+// arrives after its time of flight, bends in pitch with its real doppler and
+// is panned live as you and it move. YOU walk a route through the fixed
+// battlefield (Journey), and the whole front surges and ebbs (Tide).
 // Fury (with Swell, a slow random drift) drives every regiment's rate and
 // loudness. Behind them a distant, filtered wash follows Fury. Distance
 // gives level, air absorption and Warband's occlusion.
@@ -28,8 +32,8 @@ namespace sgc
     class Dsp
     {
     public:
-        static constexpr int SLOTS = 16, MAXE = 48, MAXQ = 96, NWASH = 6, NFLASH = 8;
-        enum Type { tSteel = 0, tArrow = 1, tImpact = 2, tBlast = 3, tWash = 4, tHoof = 5 };
+        static constexpr int SLOTS = 16, MAXE = 48, MAXQ = 160, NWASH = 6, NFLASH = 8;
+        enum Type { tSteel = 0, tArrow = 1, tImpact = 2, tBlast = 3, tWash = 4, tHoof = 5, tShell = 6, tThunder = 7 };
 
         struct EventView { float x = 0, y = 0, energy = 0; int type = -1; };
         struct FlashView { float x = 0, y = 0, age = 99.0f; };
@@ -41,6 +45,7 @@ namespace sgc
             std::array<int, SLOTS> slotFlag {};
             float surge = 0, intensityNow = 0, recording = 0;
             std::array<float, kUnits> pulse {};   // 1 when a regiment has just acted
+            float lx = 0, ly = 0, heading = 0, tide = 0;   // where you are on your route, and the tide
         };
 
         //======================================================================
@@ -59,6 +64,7 @@ namespace sgc
             fast.set (sr, 0.0005, 0.02);
             slow.set (sr, 0.05, 0.35);
             surgeDrift.set (sr, 7.0);
+            ebbDrift.set (sr, 13.0);
             revHp.c = sk::lpCoef (120.0, sr);
             rumbleLp.c = rumbleLp2.c = sk::lpCoef (140.0, sr);
             makeStarters();
@@ -74,6 +80,7 @@ namespace sgc
             for (auto& q : queue) q.on = false;
             for (auto& f : flashes) f.age = 99.0;
             recording = false; refractory = 0; ctl = 0; cavBusy = 0.0; pulse.fill (0.0);
+            lx = ly = lh = 0.0; walkT = 0.0; tideNow = tide;
             dirty = true;
         }
 
@@ -132,7 +139,13 @@ namespace sgc
             intensity = v[pFury] / 100.0;
             surgeAmt  = v[pSwell] / 100.0;
             spread    = v[pSpread] / 100.0;
-            double sx = 0.0, sy = 0.0, sw = 0.0, dsum = 0.0;
+            journeyP = v[pJourney] / 100.0;
+            route    = std::max (0, std::min (2, (int) std::lround (v[pRoute])));
+            reach    = v[pReach];
+            walkS    = v[pWalk];
+            tide     = v[pTide] / 100.0;
+            ebb      = v[pEbb] / 100.0;
+            double sx = 0.0, sy = 0.0, sw = 0.0, dsum = 0.0, cxs = 0.0, cys = 0.0;
             farR = 60.0;
             for (int u = 0; u < kUnits; ++u)
             {
@@ -142,10 +155,12 @@ namespace sgc
                 const double l = lvl[(size_t) u];
                 sx += l * std::sin (bear[(size_t) u]); sy += l * std::cos (bear[(size_t) u]);
                 sw += l; dsum += l * dist[(size_t) u];
+                cxs += l * dist[(size_t) u] * std::sin (bear[(size_t) u]); cys += l * dist[(size_t) u] * std::cos (bear[(size_t) u]);
                 if (l > 0.0) farR = std::max (farR, dist[(size_t) u]);
             }
             meanBear = sw > 0.0 ? std::atan2 (sx, sy) : 0.0;
             meanDist = sw > 0.0 ? dsum / sw : 60.0;
+            centX = sw > 0.0 ? cxs / sw : 0.0; centY = sw > 0.0 ? cys / sw : 60.0;
             clamor    = 0.55 * intensity;
             listen    = v[pListen] > 0.5f;
             sens      = v[pSensitivity] / 100.0;
@@ -176,21 +191,24 @@ namespace sgc
             {
                 if (! e.on) continue;
                 double s = 0.0;
-                if (e.type == tArrow) s = renderArrow (e);
+                if (e.type == tArrow || e.type == tShell) s = renderPath (e);
                 else s = renderSlot (e);
-                if (e.type == tBlast && e.on)
+                sk::approach (e.panNow, e.pan, 0.004, bus.n);   // moving sounds glide, they never jump
+                if ((e.type == tBlast || e.type == tThunder) && e.on)
                 {
                     // wide, decorrelated rumble leaning toward the blast
                     double rl = 0.0, rr = 0.0;
                     renderRumble (e, rl, rr);
-                    bus.add (rl, e.panRL);
-                    bus.add (rr, e.panRR);
+                    sk::approach (e.rlNow, e.panRL, 0.004, bus.n);
+                    sk::approach (e.rrNow, e.panRR, 0.004, bus.n);
+                    bus.add (rl, e.rlNow);
+                    bus.add (rr, e.rrNow);
                     rev  += (rl + rr) * 0.5 * e.send;
                     e.energy = 0.995 * e.energy + 0.005 * std::abs (rl);
                 }
                 e.energy = 0.995 * e.energy + 0.005 * std::abs (s);
                 if (bin) objs[(size_t) (&e - &ev[0])].process (s, 1.0, bus.earL, bus.earR);   // straight to the ears
-                else bus.add (s, e.pan);
+                else bus.add (s, e.panNow);
                 rev  += s * e.send;
             }
 
@@ -239,6 +257,7 @@ namespace sgc
             vw.intensityNow = (float) iNow;
             vw.recording = recording ? 1.0f : 0.0f;
             for (int u = 0; u < kUnits; ++u) vw.pulse[(size_t) u] = (float) pulse[(size_t) u];
+            vw.lx = (float) lx; vw.ly = (float) ly; vw.heading = (float) lh; vw.tide = (float) tideNow;
         }
 
     private:
@@ -258,11 +277,15 @@ namespace sgc
             double ringAmt = 0; int tail = 0;
             // arrow
             double t = 0, dur = 0.4, fc = 3000, x0 = 0, y0 = 0, x1 = 0, y1 = 0; sk::Biquad bp; bool child = false;
+            // in the world: where it is now, how it moves, how far it is, its doppler
+            double wz = 0, vx = 0, vy = 0, r = 1, prevR = -1, baseRate = 1, dop = 1, dgS = 1, rHold = 0, apex = 0;
+            bool placed = false, flashed = false;
+            sk::Pan panNow, rlNow, rrNow;   // what is heard (glides toward pan / panRL / panRR)
             // blast rumble
             double rEnv = 0, rAtt = 0, rDec = 0, rLevel = 0; bool rRising = true; sk::Lp1 rLp, rLp2; sk::Brown rBrown, rBrown2;
         };
 
-        struct Pending { bool on = false; int count = 0, type = 0; double x = 0, y = 0, rateMul = 1, gainMul = 1; };
+        struct Pending { bool on = false; int count = 0, type = 0; double x = 0, y = 0, rateMul = 1, gainMul = 1, x1 = 0, y1 = 0, vx = 0, vy = 0, dur = 0; };
         struct Flash { double x = 0, y = 0, age = 99.0; };
 
         float meta (int s, int k) const { return mMeta[(size_t) (s * 3 + k)]; }
@@ -348,6 +371,7 @@ namespace sgc
             iNow = sk::clampd (intensity * (1.0 - 0.8 * surgeAmt + 1.6 * surgeAmt * surge), 0.0, 1.4);
 
             for (auto& f : flashes) f.age += dt;
+            journeyAndTide (dt);
 
             for (auto& x : pulse) x *= std::exp (-dt * 3.0);
             cavBusy = std::max (0.0, cavBusy - dt);
@@ -378,24 +402,78 @@ namespace sgc
             }
 
             for (auto& e : ev)
-                if (e.on)
+            {
+                if (! e.on) continue;
+                e.age += dt;
+                if (e.type == tArrow || e.type == tShell) updatePath (e);
+                else if (e.vx != 0.0 || e.vy != 0.0 || lMoved)
                 {
-                    e.age += dt;
-                    if (e.type == tArrow) updateArrow (e);
+                    e.x += e.vx * dt; e.y += e.vy * dt;
+                    moveTo (e, e.x, e.y, e.wz);
                 }
+            }
         }
 
-        void enqueue (int type, double delayS, double x, double y, double rateMul = 1.0, double gainMul = 1.0)
+        // ---- you, on your route; the tide of the whole battle ----
+        void journeyAndTide (double dt)
+        {
+            double u = journeyP;
+            if (walkS > 0.5) { walkT += dt; u = 0.5 - 0.5 * std::cos (sk::pi * walkT / walkS); }   // there and back, easing at the ends
+            double tx = 0.0, ty = 0.0, hT = 0.0;
+            if (route == 0) { ty = reach * u; }
+            else
+            {
+                const double side = route == 1 ? -1.0 : 1.0, a = u * sk::pi * 0.5;
+                tx = side * 0.7 * reach * (1.0 - std::cos (a));
+                ty = reach * std::sin (a);
+                const double dx = centX - tx, dy = centY - ty;
+                hT = std::hypot (dx, dy) > 8.0 ? std::atan2 (dx, dy) : lh;   // look at the fight
+            }
+            double dh = hT - lh;
+            while (dh > sk::pi) dh -= sk::twoPi;
+            while (dh < -sk::pi) dh += sk::twoPi;
+            const double ox = lx, oy = ly, oh = lh;
+            lx += (tx - lx) * 0.25; ly += (ty - ly) * 0.25;
+            lh += dh * 0.05;
+            lMoved = std::abs (lx - ox) + std::abs (ly - oy) + std::abs (lh - oh) > 1.0e-6;
+
+            // the front: pushed by Tide, and surging and falling back by itself
+            const double ed = ebbDrift.process (rng, kCtl);
+            tideNow = sk::clampd (tide + ebb * 1.6 * (ed - 0.5), -1.0, 1.0);
+        }
+
+        // a point in the world pushed toward or away from you by the tide
+        void tidePoint (double& x, double& y) const
+        {
+            const double s = sk::clampd (1.0 - 0.6 * tideNow, 0.3, 1.8);
+            x = lx + (x - lx) * s; y = ly + (y - ly) * s;
+        }
+
+        double rangeTo (double x, double y) const { return std::hypot (x - lx, y - ly); }
+
+        void addFlash (double x, double y)
+        {
+            for (auto& f : flashes)
+                if (f.age > 3.0) { f = { x, y, 0.0 }; break; }
+        }
+
+        // Everything that happens somewhere is heard after the sound has travelled there.
+        void enqueue (int type, double delayS, double x, double y, double rateMul = 1.0, double gainMul = 1.0,
+                      double vx = 0.0, double vy = 0.0, bool tof = true, double x1 = 0.0, double y1 = 0.0, double dur = 0.0)
         {
             for (auto& q : queue)
                 if (! q.on)
                 {
-                    q = { true, (int) (delayS * sr), type, x, y, rateMul, gainMul };
+                    q = Pending {};
+                    q.on = true; q.type = type; q.x = x; q.y = y; q.rateMul = rateMul; q.gainMul = gainMul;
+                    q.vx = vx; q.vy = vy; q.x1 = x1; q.y1 = y1; q.dur = dur;
+                    q.count = (int) ((delayS + (tof ? rangeTo (x, y) / 343.0 : 0.0)) * sr);
                     return;
                 }
         }
 
-        // a point around a regiment's place: spread widens the angle and the depth
+        // a point around a regiment's place (in the world), pushed by the tide:
+        // spread widens the angle and the depth
         void unitPoint (int u, double& x, double& y, double radialMul = 1.0)
         {
             double r = dist[(size_t) u] * radialMul * (1.0 + rng.bip() * (0.05 + 0.4 * spread));
@@ -403,6 +481,14 @@ namespace sgc
             const double th = bear[(size_t) u] + rng.bip() * (0.12 + 1.1 * spread);
             x = r * std::sin (th);
             y = r * std::cos (th);
+            tidePoint (x, y);
+        }
+
+        // a point near YOU, wherever you are on your route (angle from where you face)
+        void nearYou (double r, double th, double& x, double& y) const
+        {
+            x = lx + r * std::sin (th + lh);
+            y = ly + r * std::cos (th + lh);
         }
 
         void frontPoint (double& x, double& y, bool allowMelee)   // the Shield Wall (the odd one breaks through)
@@ -410,8 +496,8 @@ namespace sgc
             unitPoint (uWall, x, y);
             if (allowMelee && rng.chance (0.08 * iNow))
             {
-                const double r = 4.0 + 8.0 * rng.uni(), th = std::atan2 (x, y);
-                x = r * std::sin (th); y = r * std::cos (th);
+                const double th = std::atan2 (x - lx, y - ly) - lh;
+                nearYou (4.0 + 8.0 * rng.uni(), th, x, y);
             }
         }
 
@@ -434,48 +520,67 @@ namespace sgc
             for (int k = 0; k < n; ++k) scheduleArrow (0.15 + rng.uni() * (0.2 + 0.9 * variation));
         }
 
-        void scheduleArrow (double delayS) { enqueue (tArrow, delayS, 0.0, 0.0); }
+        // each arrow leaves from the archers' ranks; it is heard once its sound has reached you
+        void scheduleArrow (double delayS)
+        {
+            double x, y;
+            unitPoint (uArchers, x, y, 1.0 + 0.2 * rng.uni());
+            enqueue (tArrow, delayS, x, y);
+        }
 
-        // a charge: a gallop that sweeps across the field and closes in
+        // a charge: a gallop that sweeps across the field and closes in, with thunder under it
         void scheduleCharge()
         {
             const double side = rng.chance (0.5) ? 1.0 : -1.0;
             const double sweep = 0.25 + 0.9 * spread;
             const double th0 = bear[uCavalry] - side * sweep, th1 = bear[uCavalry] + side * sweep;
             const double r0 = std::max (6.0, dist[uCavalry]);
-            const int beats = 10 + rng.below (8 + (int) (10.0 * iNow));
+            const int beats = std::min (28, 10 + rng.below (8 + (int) (10.0 * iNow)));
             const double stride = 0.17 + 0.07 * rng.uni();
             const double lead = 0.4 + 0.5 * lvl[uCavalry];
+            std::array<double, 28> px {}, py {}, pt {};
             double t = 0.0;
             for (int k = 0; k < beats; ++k)
             {
                 const double u = beats > 1 ? (double) k / (beats - 1) : 0.0;
                 const double th = th0 + (th1 - th0) * u;
                 const double r = std::max (4.0, r0 * (1.0 - 0.3 * u) * (1.0 + rng.bip() * 0.05));
-                const int riders = 1 + rng.below (1 + (int) (2.0 * lvl[uCavalry] + 0.5));
-                for (int h = 0; h < riders; ++h)
-                    enqueue (tHoof, t + h * 0.025 * rng.uni(), r * std::sin (th) + rng.bip() * 4.0, r * std::cos (th) + rng.bip() * 4.0,
-                             0.55 + 0.25 * rng.uni(), lead * (0.5 + 0.5 * rng.uni()) * (0.7 + 0.5 * u));
-                if (k % 3 == 2 && rng.chance (0.6))
-                    enqueue (tSteel, t + 0.05, r * std::sin (th), r * std::cos (th), 1.0, 0.25 + 0.2 * rng.uni());
+                px[(size_t) k] = r * std::sin (th); py[(size_t) k] = r * std::cos (th);
+                tidePoint (px[(size_t) k], py[(size_t) k]);
+                pt[(size_t) k] = t;
                 t += stride * (0.9 + 0.2 * rng.uni());
             }
-            cavBusy = t + 0.5;
+            for (int k = 0; k < beats; ++k)
+            {
+                const int k1 = std::min (beats - 1, k + 1), k0 = k1 == k ? std::max (0, k - 1) : k;   // the way it is going
+                const double dtk = std::max (0.05, pt[(size_t) k1] - pt[(size_t) k0]);
+                const double vx = (px[(size_t) k1] - px[(size_t) k0]) / dtk, vy = (py[(size_t) k1] - py[(size_t) k0]) / dtk;
+                const double u = beats > 1 ? (double) k / (beats - 1) : 0.0;
+                const int riders = 1 + rng.below (1 + (int) (2.0 * lvl[uCavalry] + 0.5));
+                for (int h = 0; h < riders; ++h)
+                    enqueue (tHoof, pt[(size_t) k] + h * 0.025 * rng.uni(), px[(size_t) k] + rng.bip() * 4.0, py[(size_t) k] + rng.bip() * 4.0,
+                             0.55 + 0.25 * rng.uni(), lead * (0.5 + 0.5 * rng.uni()) * (0.7 + 0.5 * u), vx, vy);
+                if (k % 3 == 2 && rng.chance (0.6))
+                    enqueue (tSteel, pt[(size_t) k] + 0.05, px[(size_t) k], py[(size_t) k], 1.0, 0.25 + 0.2 * rng.uni(), vx, vy);
+            }
+            // the thunder of it, carried along the sweep
+            const double tot = pt[(size_t) (beats - 1)];
+            enqueue (tThunder, 0.0, px[0], py[0], 1.0, lvl[uCavalry], (px[(size_t) (beats - 1)] - px[0]) / std::max (0.3, tot),
+                     (py[(size_t) (beats - 1)] - py[0]) / std::max (0.3, tot), true, 0.0, 0.0, tot);
+            cavBusy = tot + 0.5;
         }
 
+        // siege fire: it leaves the engines (a thump, heard after its time of flight), the shell
+        // tumbles overhead, and lands among the lines (or, now and then, near you)
         void scheduleBlast()
         {
-            double x, y;
-            unitPoint (uSiege, x, y, 1.0);
-            const double r = std::hypot (x, y);
-            for (auto& f : flashes)
-                if (f.age > 3.0) { f = { x, y, 0.0 }; break; }
-            const double flight = r / 343.0;
-            enqueue (tBlast, flight, x, y);
-            // debris and stones falling after
-            const int nd = 2 + rng.below (4);
-            for (int k = 0; k < nd; ++k)
-                enqueue (tImpact, flight + 0.5 + 2.0 * rng.uni(), x + rng.bip() * 12.0, y + rng.bip() * 12.0, 1.4 + 0.6 * rng.uni(), 0.25);
+            double sx, sy, px, py;
+            unitPoint (uSiege, sx, sy, 1.0);
+            if (lvl[uWall] > 0.0 && rng.chance (0.7)) unitPoint (uWall, px, py, 1.0);
+            else nearYou (25.0 + 65.0 * rng.uni(), rng.bip() * 1.4, px, py);
+            addFlash (sx, sy);
+            enqueue (tBlast, rangeTo (sx, sy) / 343.0, sx, sy, 1.0, 1.0, 0.0, 0.0, false);
+            enqueue (tShell, 0.05, sx, sy, 1.0, 1.0, 0.0, 0.0, true, px, py);
         }
 
         Ev* freeEvent()
@@ -489,27 +594,47 @@ namespace sgc
             return best;
         }
 
-        void place (Ev& e, double x, double y)
+        // Put a sound in the WORLD; what you hear is where it is from where YOU are,
+        // facing the way you face (so walking past a regiment swings it around you).
+        void place (Ev& e, double wx, double wy, double wz = 0.0)
         {
-            e.x = x; e.y = y;
-            const double r = std::max (1.0, std::hypot (x, y));
-            const double rear = sk::clampd (-y / r, 0.0, 1.0);
-            const double pan = sk::clampd (x / r, -1.0, 1.0) * (0.3 + 0.7 * width);
+            e.x = wx; e.y = wy; e.wz = wz;
+            const double dx = wx - lx, dy = wy - ly;
+            const double x = dx * std::cos (lh) - dy * std::sin (lh);      // to your right
+            const double y = dx * std::sin (lh) + dy * std::cos (lh);      // ahead of you
+            const double ground = std::max (1.0, std::hypot (x, y));
+            const double r = std::max (1.0, std::sqrt (x * x + y * y + wz * wz));
+            e.r = r;
+            const double rear = sk::clampd (-y / ground, 0.0, 1.0);
+            const double pan = sk::clampd (x / ground, -1.0, 1.0) * (0.3 + 0.7 * width);
             sk::panGains (pan, e.gL, e.gR);
-            const double az = std::atan2 (x, y);
-            spatial.place (e.pan, az, 0.0, e.gL, e.gR);
-            spatial.place (e.panRL, az - 0.5, 0.0, 0.5 + 0.5 * e.gL, 0.0);   // blast rumble: wide, leaning toward the blast
-            spatial.place (e.panRR, az + 0.5, 0.0, 0.0, 0.5 + 0.5 * e.gR);
+            const double az = std::atan2 (x, y), el = std::atan2 (wz, ground);
+            spatial.place (e.pan, az, el, e.gL, e.gR);
+            spatial.place (e.panRL, az - 0.5, el, 0.5 + 0.5 * e.gL, 0.0);   // blast rumble: wide, leaning toward the blast
+            spatial.place (e.panRR, az + 0.5, el, 0.0, 0.5 + 0.5 * e.gR);
             if (spatial.binaural())
             {
                 auto& o = objs[(size_t) (&e - &ev[0])];
                 if (e.fresh) { o.reset(); e.fresh = false; }
-                o.set (std::atan2 (x * (0.3 + 0.7 * width), y), 0.0, r);
+                o.set (std::atan2 (x * (0.3 + 0.7 * width), y), el, r);
             }
             e.dg = sk::distanceGain (r, 10.0, 0.75) * (1.0 - 0.2 * rear);
             const double lp = sk::airCutoff (r, 0.5 + 0.9 * air) * (1.0 - 0.4 * rear);
             e.lpA.c = e.lpB.c = sk::lpCoef (std::max (lp, 300.0), sr);
             e.send = 0.15 + 0.85 * std::min (r / 160.0, 1.0);
+            if (! e.placed) { e.placed = true; e.panNow = e.pan; e.rlNow = e.panRL; e.rrNow = e.panRR; e.prevR = r; e.dgS = e.dg; }
+        }
+
+        // Move a sound and let its pitch follow how fast it is closing on (or leaving) you: true doppler.
+        void moveTo (Ev& e, double x, double y, double z)
+        {
+            const bool had = e.placed;
+            const double rOld = e.r;
+            place (e, x, y, z);
+            if (! had) return;
+            const double vr = (e.r - rOld) / (kCtl / sr);
+            e.dop += (sk::clampd (343.0 / (343.0 + vr), 0.8, 1.25) - e.dop) * 0.35;
+            if (e.type != tArrow && e.type != tShell && e.type != tBlast && e.type != tThunder) e.rate = e.baseRate * e.dop;
         }
 
         void startSlot (Ev& e, int slot, double rate, double maxLenS)
@@ -520,8 +645,8 @@ namespace sgc
             const double playLen = std::min (len, maxLenS * sr * rate);
             e.end = e.pos + playLen;
             e.fade = std::min (playLen * 0.3, 0.012 * sr * rate);
-            e.rate = rate;
-            e.gain = e.dg / std::max ((double) meta (slot, 1), 0.05);
+            e.rate = e.baseRate = rate;
+            e.gain = 1.0 / std::max ((double) meta (slot, 1), 0.05);   // (distance is applied as it plays, so a moving sound gets louder and quieter)
             e.hp.s = 0.0; e.hp.c = 0.0;
             e.ringAmt = 0.0; e.tail = 0;
             e.energy = 0.0; e.age = 0.0;
@@ -529,14 +654,16 @@ namespace sgc
 
         void spawn (const Pending& q)
         {
-            if (q.type == tArrow) { spawnArrow(); return; }
+            if (q.type == tArrow) { spawnArrow (q); return; }
+            if (q.type == tShell) { spawnShell (q); return; }
             const int slot = pickSlot();
-            if (slot < 0 && q.type != tBlast) return;
+            if (slot < 0 && q.type != tBlast && q.type != tThunder) return;
             Ev* e = freeEvent();
             if (e == nullptr) return;
             *e = Ev {};
             e->on = true;
             e->type = q.type;
+            e->vx = q.vx; e->vy = q.vy;
             double x = q.x, y = q.y;
             if (q.type == tSteel && x == 0.0 && y == 0.0) frontPoint (x, y, true);
             place (*e, x, y);
@@ -588,6 +715,17 @@ namespace sgc
                 e->rLp.c = e->rLp2.c = sk::lpCoef (70.0 + 80.0 * rng.uni(), sr);
                 e->send = std::max (e->send, 0.7);
             }
+            else if (q.type == tThunder)   // a charge's thunder: swells, holds while it lasts, rolls away
+            {
+                e->pos = e->end = 0.0;
+                e->rLevel = std::min (0.5, 0.9 * std::sqrt (e->dg)) * (0.4 + 0.6 * q.gainMul) * 0.5;
+                e->rAtt = 1.0 - sk::timeCoef (0.6, sr);
+                e->rDec = sk::timeCoef (1.0 + 0.8 * rng.uni(), sr);
+                e->rHold = q.dur;
+                e->rEnv = 0.0; e->rRising = true;
+                e->rLp.c = e->rLp2.c = sk::lpCoef (90.0 + 80.0 * rng.uni(), sr);
+                e->send = std::max (e->send, 0.5);
+            }
         }
 
         void spawnWash()
@@ -602,7 +740,9 @@ namespace sgc
             e->type = tWash;
             const double r = farR * 0.9 + 30.0 + 100.0 * rng.uni();
             const double th = meanBear + rng.bip() * (0.4 + 1.0 * spread);
-            place (*e, r * std::sin (th), r * std::cos (th));
+            double wx = r * std::sin (th), wy = r * std::cos (th);
+            tidePoint (wx, wy);
+            place (*e, wx, wy);
             startSlot (*e, slot, 0.6 + 0.5 * rng.uni(), 0.15 + 0.45 * rng.uni());
             // start somewhere inside the slice
             const double len = e->end - e->pos;
@@ -613,53 +753,97 @@ namespace sgc
             e->fade = std::min ((e->end - e->pos) * 0.4, 0.05 * sr);
         }
 
-        void spawnArrow()
+        // an arrow: it leaves the ranks, climbs and falls on a real arc, and its whistle bends
+        // with its real speed toward or away from you; some fly past behind you
+        void spawnArrow (const Pending& q)
         {
             Ev* e = freeEvent();
             if (e == nullptr) return;
             *e = Ev {};
             e->on = true;
             e->type = tArrow;
-            // from the enemy archers far behind their line...
-            unitPoint (uArchers, e->x0, e->y0, 1.0 + 0.2 * rng.uni());
-            // ...to somewhere around you (some fly past behind)
+            e->x0 = q.x; e->y0 = q.y;
             double r1, th1;
             if (rng.chance (0.3)) { r1 = 10.0 + 30.0 * rng.uni(); th1 = (rng.chance (0.5) ? 1.0 : -1.0) * (2.6 + 0.5 * rng.uni()); }
             else { r1 = 2.0 + std::max (3.0, std::min (dist[uArchers], 120.0) * 0.5) * rng.uni(); th1 = rng.bip() * 2.6; }
-            e->x1 = r1 * std::sin (th1); e->y1 = r1 * std::cos (th1);
-            e->dur = 0.35 + 0.45 * rng.uni();
+            nearYou (r1, th1, e->x1, e->y1);
+            const double len = std::hypot (e->x1 - e->x0, e->y1 - e->y0);
+            e->dur = sk::clampd (len / (55.0 + 35.0 * rng.uni()) + (r1 - rangeTo (e->x0, e->y0)) / 343.0, 0.45, 3.4);
+            e->apex = len * 0.18 * (0.6 + 0.8 * rng.uni());
             e->t = 0.0;
             e->fc = 2200.0 + 2800.0 * rng.uni();
             e->child = rng.chance (0.85);
             e->gain = 0.55 + 0.45 * rng.uni();
-            updateArrow (*e);
+            e->x = e->x0; e->y = e->y0;
+            updatePath (*e);
         }
 
-        void updateArrow (Ev& e)
+        // a siege shell: a low tumbling rush that arcs high over the field and falls, its pitch sinking as it comes down
+        void spawnShell (const Pending& q)
+        {
+            Ev* e = freeEvent();
+            if (e == nullptr) return;
+            *e = Ev {};
+            e->on = true;
+            e->type = tShell;
+            e->x0 = q.x; e->y0 = q.y; e->x1 = q.x1; e->y1 = q.y1;
+            const double len = std::hypot (e->x1 - e->x0, e->y1 - e->y0);
+            e->dur = sk::clampd (len / (45.0 + 25.0 * rng.uni()) + 0.8 + (rangeTo (e->x1, e->y1) - rangeTo (e->x0, e->y0)) / 343.0, 1.4, 5.5);
+            e->apex = 0.25 * len + 15.0;
+            e->t = 0.0;
+            e->gain = 0.8;
+            e->x = e->x0; e->y = e->y0;
+            updatePath (*e);
+        }
+
+        void updatePath (Ev& e)
         {
             const double u = sk::clampd (e.t / e.dur, 0.0, 1.0);
-            const double x = e.x0 + (e.x1 - e.x0) * u, y = e.y0 + (e.y1 - e.y0) * u;
-            place (e, x, y);
-            const double dopp = 1.0 + 0.18 * (1.0 - 2.0 * u);
-            e.bp.bandpass (sr, e.fc * dopp, 2.2);
+            moveTo (e, e.x0 + (e.x1 - e.x0) * u, e.y0 + (e.y1 - e.y0) * u, e.apex * 4.0 * u * (1.0 - u));
+            const double fc = e.type == tShell ? 700.0 - 420.0 * u : e.fc;
+            e.bp.bandpass (sr, fc * e.dop, e.type == tShell ? 1.0 : 2.2);
+            if (e.type == tShell && ! e.flashed && e.t >= e.dur - rangeTo (e.x1, e.y1) / 343.0) { e.flashed = true; addFlash (e.x1, e.y1); }
         }
 
-        inline double renderArrow (Ev& e)
+        void finishPath (double x1, double y1, int type, bool child)
+        {
+            if (type == tArrow)
+            {
+                if (child)
+                {
+                    Pending q { true, 0, tImpact, x1, y1, 1.4 + 0.8 * rng.uni(), 0.5 };
+                    spawn (q);
+                }
+                return;
+            }
+            Pending b {};   // the shell lands
+            b.on = true; b.type = tBlast; b.x = x1; b.y = y1;
+            spawn (b);
+            const int nd = 2 + rng.below (4);
+            for (int k = 0; k < nd; ++k)
+                enqueue (tImpact, 0.4 + 2.0 * rng.uni(), x1 + rng.bip() * 12.0, y1 + rng.bip() * 12.0, 1.4 + 0.6 * rng.uni(), 0.25, 0.0, 0.0, false);
+        }
+
+        inline double renderPath (Ev& e)
         {
             e.t += 1.0 / sr;
             const double u = e.t / e.dur;
             if (u >= 1.0)
             {
                 e.on = false;
-                if (e.child)
-                {
-                    Pending q { true, 0, tImpact, e.x1, e.y1, 1.4 + 0.8 * rng.uni(), 0.5 };
-                    spawn (q);
-                }
+                finishPath (e.x1, e.y1, e.type, e.child);
                 return 0.0;
             }
-            const double env = std::min (1.0, u * 5.0) * std::min (1.0, (1.0 - u) * 12.0) * (0.3 + 0.7 * u * u);
-            const double s = e.bp.process (rng.bip()) * env * e.gain * e.dg * 1.1;
+            e.dgS += (e.dg - e.dgS) * 0.01;
+            if (e.type == tArrow)
+            {
+                const double env = std::min (1.0, u * 5.0) * std::min (1.0, (1.0 - u) * 12.0) * (0.3 + 0.7 * u * u);
+                const double s = e.bp.process (rng.bip()) * env * e.gain * e.dgS * 1.1;
+                return e.lpB.process (e.lpA.process (s));
+            }
+            const double env = std::min (1.0, u * 6.0) * (0.15 + 0.85 * u * u);
+            const double n = e.rBrown.process (rng.bip());
+            const double s = e.bp.process (n * 4.0 + rng.bip() * 0.3) * env * e.gain * e.dgS * 1.8;
             return e.lpB.process (e.lpA.process (s));
         }
 
@@ -676,10 +860,11 @@ namespace sgc
                 const double x = a[(size_t) i0] * (1.0 - fr) + a[(size_t) i1] * fr;
                 const double fi = std::min (1.0, (e.pos - start + 1.0) / (0.0008 * sr));
                 const double fo = std::min (1.0, (e.end - e.pos) / std::max (1.0, e.fade));
-                s = x * e.gain * fi * fo;
+                e.dgS += (e.dg - e.dgS) * 0.01;
+                s = x * e.gain * e.dgS * fi * fo;
                 e.pos += e.rate;
             }
-            else if (e.type != tBlast && e.tail <= 0)
+            else if (e.type != tBlast && e.type != tThunder && e.tail <= 0)
             {
                 e.on = false;
                 return 0.0;
@@ -700,7 +885,7 @@ namespace sgc
         inline void renderRumble (Ev& e, double& l, double& r)
         {
             if (e.rRising) { e.rEnv += (1.0 - e.rEnv) * e.rAtt; if (e.rEnv > 0.98) e.rRising = false; }
-            else e.rEnv *= e.rDec;
+            else if (e.age >= e.rHold) e.rEnv *= e.rDec;
             if (! e.rRising && e.rEnv < 2.0e-3 && e.pos >= e.end) { e.on = false; l = r = 0.0; return; }
             const double g = e.rEnv * e.rLevel * 1.2;
             l = e.rLp.process (e.rBrown.process (rng.bip())) * g;
@@ -836,7 +1021,13 @@ namespace sgc
         double intensity = 0.55, spread = 0.4, surgeAmt = 0.45;
         double width = 0.85, ringAmt = 0.4, variation = 0.6, air = 0.6;   // fixed
         std::array<double, kUnits> lvl {}, dist {}, bear {}, pulse {};
-        double meanBear = 0.0, meanDist = 60.0, farR = 60.0, cavBusy = 0.0;
+        double meanBear = 0.0, meanDist = 60.0, farR = 60.0, cavBusy = 0.0, centX = 0.0, centY = 60.0;
+        // you on your route, and the tide
+        double journeyP = 0.0, reach = 150.0, walkS = 0.0, tide = 0.0, ebb = 0.35, tideNow = 0.0, walkT = 0.0;
+        double lx = 0.0, ly = 0.0, lh = 0.0;
+        int route = 0;
+        bool lMoved = false;
+        sk::Drift ebbDrift;
         double clamor = 0.3, sens = 0.5, revAmt = 0.25;
         double levelLin = 1.0, dryAmt = 0.0, surge = 0.5, iNow = 0.5;
     };

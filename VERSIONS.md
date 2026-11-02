@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.0.0 | Leviathan | 1.3.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.1 | Lich | 1.5.0 |
-| Siegecraft | 1.3.0 | | |
+| Siegecraft | 1.4.0 | | |
 | Haunt | 1.1.0 | Portal | 1.2.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
 | Hearth | 1.1.0 | Mimic | 1.5.1 |
@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.0.0 |
 | | | Polymorph | 1.7.0 |
 | Descent | 1.1.0 | SirLongbody | 1.2.0 |
-| Legion | 1.0.0 | Corruption | 1.0.0 |
+| Legion | 1.1.0 | Corruption | 1.0.0 |
 | | | Congregation | 1.0.0 |
 
 ## Changelog
@@ -93,6 +93,15 @@ Engine rebuild (step 1 of the Lich rework; UI and game features come next). Offl
 - **Stronger and more distinct voices**: sheep bleat deeper and nasal, hens stutter (bok-bok gate) with a squawk formant and higher pitch, snails go two octaves down with a wet low resonance, pigs get a lot more drive and a bigger snort filter, drakes sizzle more; every voice is level-matched so no species is the quiet one. Vocalize defaults to 80 (was 65), and the presets are clearer.
 - **Legend strip** along the top: the six species in their colour with what each does (WAVER, SUB, CHOP, DRAG, GRIT, SHINE), dimmed when not in the paddock. Each creature has a coloured **aura** that grows when it calls and glows brightest in the herd.
 - Help texts and the ? panel rewritten to say what each creature does. Offline tests: `Polymorph/tests/t_presets.cpp`.
+
+### Siegecraft 1.4.0, Legion 1.1.0 (2026-11-02, pushed; not built or auditioned yet)
+Movement and realism pass: "the panning isn't realistic, there is not enough feeling of movement". New parameters only (old sessions still open); sound changes, so MINOR.
+- **Siegecraft: everything travels.** Every sound is a thing in the world: it is heard after its own time of flight, it is panned live as you and it move (panning glides, never jumps), and its pitch follows its real speed toward or away from you (true doppler). Arrows now fly a long physical arc (climbing over you, with elevation) and whistle with real doppler; the **siege fire** is now a launch thump, a **shell** that tumbles overhead with its pitch sinking, and a landing among the lines (or near you); the **cavalry charge** has doppler on every hoof and a swell of **thunder** carried along the sweep. Distance is applied as each sound plays, so a moving sound gets louder and quieter.
+- **Siegecraft: Journey.** You walk a route through the fixed battlefield: **Journey** (0 - 100 %, automatable, or drag YOU along the dotted route on the map), **Route** (Advance, Flank Left, Flank Right), **Route Length**, **Walk Time** (walk it there and back by itself). The regiments stay put; you pass them with real parallax and doppler. Regiment Distance and Bearing are measured from where the route starts.
+- **Siegecraft: Tide.** **Tide** pushes the whole battle toward you (+) or away (-) (automatable) and **Ebb and Flow** lets the front surge and fall back by itself. The map shows each regiment's pushed front. New MARCH tab; the big knobs are now Fury, Journey, Tide and Spread (Swell is a row). 5 new presets.
+- **Legion: Journey, Tide, Milling.** The same **Journey** (Route, Route Length, Walk Time) and **Tide** / **Ebb and Flow**: you walk past a legion that stays where it is, or the whole legion surges closer and falls back. **Milling**: every copy walks its own slow meander about its place, so nothing stands still (gentle doppler and a drifting pan). New WALK tab. 5 new presets (the drilled presets keep Milling at 5 %).
+- **Legion: the rear is shaded.** In stereo and surround (not binaural, which has its own head model) copies behind you are duller and a little quieter, so front and back read.
+- Banners on the Legion map are drawn as seen from where you are; the field can't be dragged once you have walked away from the start.
 
 ### Siegecraft 1.3.0, Portal 1.2.0 (2026-11-02, pushed; not built or auditioned yet)
 Concept pass: both plugins reorganised around one clear idea. Parameters were removed or renamed (pre-release, so MINOR); old sessions and presets do not carry over.

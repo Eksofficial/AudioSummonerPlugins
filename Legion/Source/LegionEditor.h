@@ -48,6 +48,7 @@ private:
     float pulse = 0.0f;
 
     int dragBanner = -1;                // -1 = dragging the field
+    bool dragLocked = false;            // you have walked away from the start: the field can't be dragged
     std::array<float, NBan> bearing0 {};
     float dist0 = 15.0f;
     std::vector<int> gestureIds;
@@ -65,5 +66,6 @@ private:
 
     LegionMap map;
     sk::ui::TextButton* listenButton = nullptr;
+    sk::ui::Row* journeyRow = nullptr;
     bool wantFold = false;
 };

@@ -14,6 +14,8 @@ namespace lgn
         pBanners, pBearing1, pBearing2, pBearing3, pWheel,
         // march
         pCharge, pChargeTime, pHalt, pPace,
+        // walk: you move through the legion, the legion surges, everyone walks about
+        pJourney, pRoute, pReach, pWalk, pTide, pEbb, pMilling,
         // drill
         pWeight, pStaggerMode, pStaggerTime, pSync, pDivision,
         // gear and ground
@@ -25,6 +27,7 @@ namespace lgn
         kNumParams
     };
 
+    inline const char* const kRoutes[]       = { "Advance", "Flank Left", "Flank Right" };
     inline const char* const kFormations[]   = { "Phalanx", "Wedge", "Flank", "Encircle", "Ring", "Column", "Skirmish", "Testudo" };
     inline const char* const kStaggerModes[] = { "Random", "Front to Back", "Back to Front", "Left to Right", "Ripple", "Volley" };
     inline const char* const kDivisions[]    = { "1/32", "1/16", "1/8", "1/4", "1/2" };
@@ -52,6 +55,13 @@ namespace lgn
         sk::cont (  "chargeTime", "Charge Time",      0.5f,   30.0f, 0.1f,    6.0f, 1, "s", 6.0f),
         sk::cont (  "halt",       "Halt At",          1.0f,  120.0f, 0.5f,    3.0f, 1, "m", 20.0f),
         sk::cont (  "pace",       "Pace",             0.0f,  100.0f, 1.0f,   40.0f, 0, "%"),
+        sk::cont (  "journey",    "Journey",          0.0f,  100.0f, 1.0f,    0.0f, 0, "%"),
+        sk::choice ("route",      "Route",            kRoutes, 0),
+        sk::cont (  "reach",      "Route Length",     5.0f,  200.0f, 1.0f,   40.0f, 0, "m", 40.0f),
+        sk::cont (  "walk",       "Walk Time",        0.0f,  120.0f, 1.0f,    0.0f, 0, "s"),
+        sk::cont (  "tide",       "Tide",          -100.0f,  100.0f, 1.0f,    0.0f, 0, "%"),
+        sk::cont (  "ebb",        "Ebb and Flow",     0.0f,  100.0f, 1.0f,   25.0f, 0, "%"),
+        sk::cont (  "milling",    "Milling",          0.0f,  100.0f, 1.0f,   30.0f, 0, "%"),
         sk::cont (  "weight",     "Weight",         -12.0f,   12.0f, 0.1f,    0.0f, 1, "st"),
         sk::choice ("staggerMode","Stagger Order",    kStaggerModes, 0),
         sk::cont (  "staggerTime","Stagger Time",    10.0f, 1000.0f, 1.0f,  250.0f, 0, "ms", 200.0f),
@@ -78,7 +88,7 @@ namespace lgn
         static const std::vector<sk::Preset> p =
         {
             { "Init", {} },
-            { "Drill Line",        { { pRanks, 16 }, { pChaos, 8 }, { pSpread, 20 }, { pFormation, 0 }, { pDistance, 12 }, { pDepth, 4 },
+            { "Drill Line",        { { pMilling, 5 }, { pRanks, 16 }, { pChaos, 8 }, { pSpread, 20 }, { pFormation, 0 }, { pDistance, 12 }, { pDepth, 4 },
                                      { pFrontage, 80 }, { pGround, 0 }, { pBounce, 60 }, { pReverb, 18 }, { pMail, 15 } } },
             { "Marching Column",   { { pRanks, 24 }, { pChaos, 20 }, { pSpread, 30 }, { pFormation, 5 }, { pDistance, 9 }, { pDepth, 40 },
                                      { pPace, 45 }, { pStagger, 30 }, { pStaggerMode, 5 }, { pMail, 25 }, { pGround, 1 }, { pReverb, 15 } } },
@@ -86,7 +96,7 @@ namespace lgn
                                      { pWheel, 6 }, { pStagger, 40 }, { pStaggerMode, 4 }, { pStaggerTime, 400 }, { pGround, 2 }, { pReverb, 20 } } },
             { "Flanking Cavalry",  { { pRanks, 14 }, { pChaos, 40 }, { pSpread, 40 }, { pFormation, 2 }, { pDistance, 25 }, { pDepth, 14 },
                                      { pCharge, 1 }, { pChargeTime, 5 }, { pHalt, 6 }, { pGround, 1 }, { pBounce, 40 }, { pPlate, 20 }, { pReverb, 15 } } },
-            { "Shield Wall",       { { pRanks, 18 }, { pChaos, 12 }, { pSpread, 25 }, { pFormation, 7 }, { pDistance, 7 }, { pDepth, 3 },
+            { "Shield Wall",       { { pMilling, 5 }, { pRanks, 18 }, { pChaos, 12 }, { pSpread, 25 }, { pFormation, 7 }, { pDistance, 7 }, { pDepth, 3 },
                                      { pPlate, 55 }, { pMail, 20 }, { pWeight, -2 }, { pGround, 0 }, { pReverb, 22 }, { pDecay, 1.2f } } },
             { "Distant Host",      { { pRanks, 32 }, { pChaos, 60 }, { pSpread, 140 }, { pFormation, 0 }, { pDistance, 90 }, { pDepth, 50 },
                                      { pFrontage, 150 }, { pAir, 70 }, { pWind, 40 }, { pReverb, 45 }, { pDecay, 3.5f }, { pCliffs, 30 }, { pLevel, 12 } } },
@@ -96,13 +106,13 @@ namespace lgn
                                      { pPace, 75 }, { pStagger, 70 }, { pStaggerTime, 300 }, { pGround, 2 }, { pReverb, 8 } } },
             { "Hall of Echoes",    { { pRanks, 10 }, { pChaos, 30 }, { pSpread, 160 }, { pFormation, 4 }, { pDistance, 18 }, { pDepth, 8 },
                                      { pReverb, 60 }, { pDecay, 4.5f }, { pCliffs, 45 }, { pCliffDist, 60 }, { pGround, 0 }, { pBounce, 80 } } },
-            { "One Giant",         { { pRanks, 3 }, { pChaos, 10 }, { pSpread, 120 }, { pFormation, 7 }, { pDistance, 14 }, { pDepth, 1 },
+            { "One Giant",         { { pMilling, 5 }, { pRanks, 3 }, { pChaos, 10 }, { pSpread, 120 }, { pFormation, 7 }, { pDistance, 14 }, { pDepth, 1 },
                                      { pWeight, -9 }, { pGround, 1 }, { pBounce, 70 }, { pReverb, 30 }, { pDecay, 2.4f }, { pLevel, 3 } } },
             { "Three Banners",     { { pRanks, 24 }, { pChaos, 35 }, { pSpread, 45 }, { pFormation, 0 }, { pBanners, 3 }, { pBearing1, 0 },
                                      { pBearing2, -120 }, { pBearing3, 120 }, { pDistance, 20 }, { pDepth, 8 }, { pFrontage, 40 }, { pReverb, 20 } } },
             { "Charge of the Host",{ { pRanks, 28 }, { pChaos, 50 }, { pSpread, 50 }, { pFormation, 1 }, { pDistance, 100 }, { pDepth, 25 },
                                      { pCharge, 1 }, { pChargeTime, 12 }, { pHalt, 5 }, { pMail, 30 }, { pPlate, 25 }, { pAir, 60 }, { pReverb, 25 }, { pLevel, 4 } } },
-            { "Volley Drums",      { { pRanks, 12 }, { pChaos, 15 }, { pSpread, 35 }, { pFormation, 0 }, { pDistance, 16 }, { pDepth, 10 },
+            { "Volley Drums",      { { pMilling, 5 }, { pRanks, 12 }, { pChaos, 15 }, { pSpread, 35 }, { pFormation, 0 }, { pDistance, 16 }, { pDepth, 10 },
                                      { pStagger, 100 }, { pStaggerMode, 1 }, { pSync, 1 }, { pDivision, 1 }, { pReverb, 25 }, { pDecay, 2.0f } } },
             { "Valley Watch",      { { pRanks, 16 }, { pChaos, 40 }, { pSpread, 70 }, { pFormation, 3 }, { pDistance, 45 }, { pDepth, 20 },
                                      { pCliffs, 70 }, { pCliffDist, 220 }, { pWind, 55 }, { pAir, 60 }, { pReverb, 20 }, { pLevel, 4 } } },
@@ -114,6 +124,16 @@ namespace lgn
                                      { pPace, 40 }, { pGround, 3 }, { pBounce, 75 }, { pMail, 20 }, { pReverb, 18 } } },
             { "Surrounded",        { { pRanks, 32 }, { pChaos, 55 }, { pSpread, 200 }, { pFormation, 4 }, { pDistance, 12 }, { pDepth, 20 },
                                      { pWheel, -4 }, { pStagger, 35 }, { pReverb, 30 }, { pDecay, 2.5f } } },
+            { "Walk the Ranks",    { { pRanks, 24 }, { pChaos, 35 }, { pSpread, 35 }, { pFormation, 0 }, { pDistance, 14 }, { pDepth, 18 }, { pFrontage, 100 },
+                                     { pWalk, 30 }, { pReach, 30 }, { pMilling, 40 }, { pGround, 1 }, { pMail, 15 }, { pReverb, 18 } } },
+            { "Through the Camp",  { { pRanks, 22 }, { pChaos, 55 }, { pSpread, 60 }, { pFormation, 6 }, { pDistance, 20 }, { pDepth, 25 }, { pRoute, 1 },
+                                     { pWalk, 40 }, { pReach, 45 }, { pPace, 45 }, { pMilling, 55 }, { pGround, 2 }, { pReverb, 15 } } },
+            { "Ebbing Host",       { { pRanks, 28 }, { pChaos, 50 }, { pSpread, 80 }, { pFormation, 0 }, { pDistance, 60 }, { pDepth, 30 }, { pEbb, 90 },
+                                     { pAir, 60 }, { pReverb, 30 }, { pDecay, 2.6f }, { pLevel, 4 } } },
+            { "Closing In",        { { pRanks, 20 }, { pChaos, 40 }, { pSpread, 45 }, { pFormation, 1 }, { pDistance, 55 }, { pDepth, 20 }, { pTide, 65 }, { pEbb, 20 },
+                                     { pMail, 20 }, { pReverb, 20 } } },
+            { "Passing Column",    { { pRanks, 24 }, { pChaos, 25 }, { pSpread, 30 }, { pFormation, 5 }, { pDistance, 8 }, { pDepth, 36 }, { pPace, 55 },
+                                     { pRoute, 2 }, { pWalk, 25 }, { pReach, 20 }, { pMilling, 25 }, { pGround, 1 }, { pMail, 20 }, { pReverb, 12 } } },
             { "Retreat",           { { pRanks, 20 }, { pChaos, 45 }, { pSpread, 50 }, { pFormation, 0 }, { pDistance, 6 }, { pDepth, 10 },
                                      { pCharge, 1 }, { pChargeTime, 10 }, { pHalt, 90 }, { pAir, 60 }, { pReverb, 25 } } },
         };
@@ -144,6 +164,13 @@ namespace lgn
             case pChargeTime: return "How long the charge (or the walk back) takes.";
             case pHalt: return "Where the charge stops.";
             case pPace: return "How fast a Column marches past and how restlessly Skirmishers roam.";
+            case pJourney: return "Where you stand on your route through the legion: 0 at the start, 100 at the end. The legion stays put and you walk past it. Automate it, or use Walk Time.";
+            case pRoute: return "Advance: straight ahead through the ranks. Flank: an arc round the side, looking at the legion.";
+            case pReach: return "How long the route is.";
+            case pWalk: return "Walk the route by itself, there and back, in this many seconds each way. 0 = you place yourself with Journey.";
+            case pTide: return "Pushes the whole legion toward you (+) or away from you (-). Automate it.";
+            case pEbb: return "How much the legion surges closer and falls back on its own, slowly.";
+            case pMilling: return "Every copy walks about its own patch, so nothing stands still: gentle doppler and a slow drift in the panning.";
             case pWeight: return "Transposes every copy: down for giants and heavy armour, up for small and light.";
             case pStaggerMode: return "Who hits first: at random, front rank first, back rank first, left to right, a ripple around you, or two alternating volleys.";
             case pStaggerTime: return "The longest stagger between the first and last copy.";

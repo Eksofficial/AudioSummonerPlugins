@@ -179,6 +179,20 @@ presets, bypass, undo, Ceiling limiter, Lock Randomness and stereo / binaural /
   **Cliff Distance** (20 to 400 m): an echo of every copy off cliffs behind
   you, coming back from the opposite side.
 
+### WALK tab
+- **Journey** (0 to 100%), **Route** (Advance, Flank Left, Flank Right), **Route
+  Length** and **Walk Time**: you walk a route through the legion, which stays
+  where it is. Automate Journey, or set a Walk Time to walk it there and back by
+  itself. Every copy keeps its true time of flight and doppler as you pass it.
+- **Tide** (-100 to 100%) pushes the whole legion toward you or away from you;
+  **Ebb and Flow** lets it surge closer and fall back by itself.
+- **Milling**: every copy walks its own slow meander about its place, so nothing
+  stands still (gentle doppler, a drifting pan).
+- In stereo and surround, copies behind you are duller and a little quieter
+  (binaural has its own head model). On the map the banners are drawn as seen
+  from where you are; once you have walked away from the start, the field can't
+  be dragged.
+
 ### OUTPUT tab
 - **Legion Level**, **Dry**, **Ceiling**, **LFE Crossover** (80 or 120 Hz).
   The kit's LFE Send is fed by a 4th-order Linkwitz-Riley low-pass of the

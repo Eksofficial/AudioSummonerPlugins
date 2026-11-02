@@ -22,6 +22,7 @@ public:
 
 private:
     int unitAt (juce::Point<float> pos) const;
+    juce::Point<float> youPos() const;
     int active = -1;
     static constexpr int MAXE = sgc::Dsp::MAXE;
 
@@ -52,4 +53,5 @@ private:
     SiegecraftProcessor& typed;
     SiegeMap map;
     sk::ui::Row* sensRow = nullptr;
+    sk::ui::Row* journeyRow = nullptr;
 };
