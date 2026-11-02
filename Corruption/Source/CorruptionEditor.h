@@ -24,7 +24,6 @@ public:
     std::function<void (const juce::File&)> onFile;
     cor::Dsp::View view {};
     bool haveView = false;
-    juce::String hint;     // a line under the eclipse
 
 private:
     void update (float dt) override;

@@ -234,13 +234,6 @@ void CorruptionStage::draw (juce::Graphics& g)
     g.setColour (P.accent);
     g.setFont (cinzel (10.5f).withExtraKerningFactor (0.3f));
     g.drawText (juce::String (kStageNames[stageNow]).toUpperCase(), juce::Rectangle<float> (c.x - 80.0f, c.y + 100.0f, 160.0f, 14.0f), juce::Justification::centred, false);
-    if (hint.isNotEmpty())
-    {
-        g.setColour (P.dim);
-        g.setFont (mono (9.5f));
-        g.drawText (hint, juce::Rectangle<float> (c.x - 120.0f, c.y + 116.0f, 240.0f, 12.0f), juce::Justification::centred, false);
-    }
-
     if (dropping)
     {
         g.setColour (P.accent.withAlpha (0.18f));
@@ -498,12 +491,11 @@ void CorruptionEditor::tick()
         }
     }
     if (msgTicks > 0) --msgTicks;
-    stage.hint = set.hasSound() ? juce::String() : (v.armed || v.recording ? "waiting for a sound" : "drop a sound here, or arm input");
 }
 
 void CorruptionEditor::status (juce::String& s)
 {
     if (msgTicks > 0 && msg.isNotEmpty()) { s = msg; return; }
-    if (! set.hasSound()) { s = "No sound yet   .   it still corrupts the track live"; return; }
+    if (! set.hasSound()) { s = (stage.view.recording ? juce::String ("Recording...") : (stage.view.armed ? juce::String ("Armed: play something on the track") : juce::String ("Drop a sound on the eclipse, or arm input"))) + "   .   it still corrupts the track live"; return; }
     s = "Sound: " + set.soundName() + "  (" + juce::String (set.seconds(), 2) + " s)   .   " + (set.busy() ? "binding the stages..." : "stages ready");
 }

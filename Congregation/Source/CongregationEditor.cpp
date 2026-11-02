@@ -78,7 +78,6 @@ void CongregationStage::draw (juce::Graphics& g)
     const auto& P = pal();
     const auto c = centre();
     const float t = (float) time;
-    const float fervour = param (pFervour) * 0.01f;
     const int n = haveView ? juce::jlimit (1, Dsp::kMax, view.members) : juce::jlimit (1, Dsp::kMax, juce::roundToInt (param (pFaithful)));
 
     // the distance rings
@@ -153,24 +152,6 @@ void CongregationStage::draw (juce::Graphics& g)
         tri.addTriangle (c.x, c.y - 5.0f, c.x - 4.5f, c.y + 3.0f, c.x + 4.5f, c.y + 3.0f);
         g.setColour (P.accent.withAlpha (0.9f));
         g.strokePath (tri, juce::PathStrokeType (1.0f));
-    }
-
-    // the key and the mood, under the middle
-    {
-        const int key = juce::jlimit (0, 11, juce::roundToInt (param (pKey)));
-        const int scale = juce::jlimit (0, 4, juce::roundToInt (param (pScale)));
-        g.setColour (P.ink);
-        g.setFont (cinzel (15.0f).withExtraKerningFactor (0.15f));
-        g.drawText (juce::String (kKeys[key]) + "  .  " + juce::String (kScales[scale]).toUpperCase(), juce::Rectangle<float> (c.x - 120.0f, c.y + 172.0f - 30.0f, 240.0f, 20.0f), juce::Justification::centred, false);
-        g.setColour (P.accent);
-        g.setFont (cinzel (10.0f).withExtraKerningFactor (0.3f));
-        g.drawText (fervour < 0.25f ? "WHISPERING" : (fervour < 0.6f ? "MURMURING" : "CHANTING"), juce::Rectangle<float> (c.x - 120.0f, c.y + 172.0f - 11.0f, 240.0f, 14.0f), juce::Justification::centred, false);
-        if (hint.isNotEmpty())
-        {
-            g.setColour (P.dim);
-            g.setFont (mono (9.5f));
-            g.drawText (hint, juce::Rectangle<float> (c.x - 130.0f, c.y + 172.0f + 4.0f, 260.0f, 12.0f), juce::Justification::centred, false);
-        }
     }
 }
 
@@ -332,14 +313,16 @@ void CongregationEditor::tick()
     }
     if (loop.doneCount() != lastDone) { lastDone = loop.doneCount(); msg = "Loop bound: drag it out"; msgTicks = 40; }
     if (msgTicks > 0) --msgTicks;
-    stage.hint = loop.busy() ? "binding a loop" : juce::String();
 }
 
 void CongregationEditor::status (juce::String& s)
 {
     if (msgTicks > 0 && msg.isNotEmpty()) { s = msg; return; }
+    const int key = juce::jlimit (0, 11, (int) std::lround (typed.getParam (pKey)));
+    const int scale = juce::jlimit (0, 4, (int) std::lround (typed.getParam (pScale)));
+    const float f = typed.getParam (pFervour) * 0.01f;
     const auto list = loop.files();
-    s = juce::String ((int) std::lround (typed.getParam (pFaithful))) + " faithful   .   "
-        + kLoops[juce::jlimit (0, 3, (int) std::lround (typed.getParam (pLoop)))] + " loop   .   "
-        + (list.empty() ? "press bind loop to render one" : "loop ready");
+    s = juce::String (kKeys[key]) + " " + kScales[scale] + "   .   " + (f < 0.25f ? "whispering" : (f < 0.6f ? "murmuring" : "chanting")) + "   .   "
+        + juce::String ((int) std::lround (typed.getParam (pFaithful))) + " faithful   .   " + kLoops[juce::jlimit (0, 3, (int) std::lround (typed.getParam (pLoop)))] + " loop"
+        + (list.empty() ? "" : "   .   ready");
 }

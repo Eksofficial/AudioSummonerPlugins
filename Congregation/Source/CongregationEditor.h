@@ -19,7 +19,6 @@ public:
 
     cng::Dsp::View view {};
     bool haveView = false;
-    juce::String hint;     // a line under the middle
 
 private:
     void update (float dt) override;
