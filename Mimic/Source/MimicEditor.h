@@ -65,7 +65,7 @@ private:
     MimicEditor& owner;
     int dragFrom = -1, dragTo = -1;   // drag a stash item to reorder
     bool dragged = false;
-    int slotAt (int x) const { return juce::jlimit (0, juce::jmax (0, juce::jmin ((int) owner.stash.size(), kVisible) - 1), (x - 70) / 27); }
+    int slotAt (int x) const;
 };
 
 //==============================================================================

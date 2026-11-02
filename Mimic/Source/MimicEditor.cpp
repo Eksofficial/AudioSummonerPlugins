@@ -365,6 +365,11 @@ void StashRow::mouseDown (const juce::MouseEvent& e)
     repaint();
 }
 
+int StashRow::slotAt (int x) const
+{
+    return juce::jlimit (0, juce::jmax (0, juce::jmin ((int) owner.stash.size(), kVisible) - 1), (x - 70) / 27);
+}
+
 void StashRow::mouseDrag (const juce::MouseEvent& e)
 {
     if (dragFrom < 0) return;

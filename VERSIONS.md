@@ -33,7 +33,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Siegecraft | 1.3.0 | | |
 | Haunt | 1.1.0 | Portal | 1.2.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
-| Hearth | 1.1.0 | Mimic | 1.5.0 |
+| Hearth | 1.1.0 | Mimic | 1.5.1 |
 | Weathercaller | 1.2.0 | Bonecrawl | 1.4.0 |
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.1.0 |
@@ -158,6 +158,9 @@ Concept pass: both plugins reorganised around one clear idea. Parameters were re
 - A FOLD-DOWN reading in the footer and a Listen Folded button to check the stereo fold-down. 20 presets.
 - War-table frame like Warband: the field shows the speakers, banners you drag to aim, and shields that light as each copy answers.
 - Kit: adds an opt-in `Emblem::banner` to `SkUI.h`; no other plugin changes.
+
+### Mimic 1.5.1 (2026-11-02, pushed; not built or auditioned yet)
+- Build fix: the stash row's drag helper moved out of the header (it used `MimicEditor` before it was defined).
 
 ### Mimic 1.5.0 (2026-11-02, pushed; not built or auditioned yet)
 - Opens with nothing equipped (no more Echo spoon); RESET does the same. Existing projects keep their saved item.
