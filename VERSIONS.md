@@ -34,7 +34,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Haunt | 1.1.0 | Portal | 1.2.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
 | Hearth | 1.1.0 | Mimic | 1.5.1 |
-| Weathercaller | 1.2.0 | Bonecrawl | 1.4.0 |
+| Weathercaller | 1.2.0 | Bonecrawl | 1.5.0 |
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.1.0 |
 | | | Bramble | 1.0.0 |
@@ -46,6 +46,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Bonecrawl 1.5.0 (2026-11-02, pushed; not built or auditioned yet)
+- **Bonecrawl 1.5.0**: New look and automatic play. The room is seen at an angle and lit only by torches, candles and fire, with drifting smoke and a soft glow. Painted figures (not pixels): a hooded cultist, skeletons, hunched fiends and a winged Pit Lord. The cultist fights on their own: fire bolts at range, a ring of fire that leaves the ground burning when crowded, stepping back when hurt, a potion when low, picking up loot and taking the stairs. The stairs sit behind a gate that rises when the floor is cleared. Life and fire orbs, names and health over elites and the boss, item names on the floor. Camp has a fire, a merchant, a chest and an anvil to click. The sound, gear, parameters and saved runs are unchanged. The game (`BonecrawlGame.h`) and the painter (`BonecrawlArt.h`) are plain C++ and were tested offline: every band, boss floors, camp and death, with no NaNs, repeatable with a fixed seed, about 8 ms a frame.
 
 ### Siegecraft 1.5.0, Legion 1.2.0 (2026-11-02, pushed; not built or auditioned yet)
 "Quite boring": both were spatially right but had nothing human in them and no shape over time. New parameters only (old sessions open; Siegecraft's open with Battle Flow on Waves and the host at its defaults), sound changes, so MINOR.

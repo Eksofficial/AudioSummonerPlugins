@@ -69,15 +69,22 @@ effect on your track. **Effect** sets how much you hear.
   Drown, Wide, Ring.
 
 ## Bonecrawl - a little dungeon crawl where your gear is the effect
-Click to walk, click a monster to fight it (standing still, you fight back on
-your own), right-click for a whirlwind (the blue orb shows when it's ready).
-Skeletons and demons come with your track: louder parts send more of them,
-and hits send skeletons. Kill enough and the stairs open at the back; take
-them down. Each floor is harder, every fifth has a boss (the Pit Lord), elites
-(gold name) drop better loot. Monsters drop often: coins from most, potions
-now and then, gear from about a third of skeletons and half the demons (better
-from demons and elites, four pieces from a boss). Dying costs a quarter of
-your gold and a floor.
+A hooded cultist fights on their own in a torch-lit crypt seen at an angle:
+fire bolts at range, a ring of fire that leaves the ground burning when
+monsters crowd in, a step back when hurt, a potion when low. They pick up loot
+and take the stairs on their own. Skeletons and fiends come with your track:
+louder parts send more of them, and hits send skeletons. Kill enough and the
+gate on the stairs rises. Each floor is harder, every fifth has a boss (the Pit
+Lord), elites (gold name) drop better loot. Monsters drop often: coins from
+most, potions now and then, gear from about a third of skeletons and half the
+fiends (better from fiends and elites, four pieces from a boss). Dying costs a
+quarter of your gold and a floor. The look changes every five floors (crypt,
+mossy catacombs, burning depths).
+
+The game (`BonecrawlGame.h`) and the painter (`BonecrawlArt.h`) are plain C++
+with no JUCE, so they can be run and rendered offline. The painter keeps each
+pixel's height so torches and fire can light the room, and it gives the editor
+the text (numbers, names, banners) to draw on top.
 
 Your five pieces of gear are the effect on your track, one affix each:
 weapons drive, crush, ring or stutter; rings echo, reverse, tremble or

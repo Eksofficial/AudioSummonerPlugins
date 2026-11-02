@@ -7,4 +7,6 @@ summoner_add_plugin(Bonecrawl Bncr Fx
     ${CMAKE_CURRENT_LIST_DIR}/Source/BonecrawlEditor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/BonecrawlDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/BonecrawlParams.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/BonecrawlGame.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/BonecrawlArt.h
 )
