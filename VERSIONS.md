@@ -44,12 +44,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Congregation | 1.0.0 |
 | | | Ono | 1.0.0 |
 | | | Grindstone | 1.0.0 |
-| | | Tongues | 1.0.0 |
+| | | Tongues | 1.0.1 |
 | | | Ouroboros | 1.0.0 |
 | | | Farcall | 1.0.1 |
 
 ## Changelog
 Newest first.
+
+### Tongues 1.0.1 (2026-11-02, pushed; not built or auditioned yet)
+- Fix: the editor header used `wantsAudio` without including `SkRiteSound.h` (first CI build failed).
 
 ### Farcall 1.0.1 (2026-11-02, pushed; not built or auditioned yet)
 - Fix: the first CI build failed on `juce::jmax` with a brace list in the editor; now a three-argument call. Other plugins from the last commit have not been built yet.

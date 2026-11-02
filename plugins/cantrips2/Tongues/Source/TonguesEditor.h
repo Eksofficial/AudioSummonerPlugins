@@ -4,6 +4,7 @@
 #include "TonguesVoice.h"
 #include "SkRite.h"
 #include "SkRender.h"
+#include "SkRiteSound.h"
 #include <array>
 #include <vector>
 
