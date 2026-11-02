@@ -42,9 +42,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Descent | 1.1.0 | SirLongbody | 1.2.0 |
 | Legion | 1.1.0 | Corruption | 1.0.0 |
 | | | Congregation | 1.0.0 |
+| | | Ono | 1.0.0 |
 
 ## Changelog
 Newest first.
+
+### ONO 1.0.0 (2026-11-02, pushed; not built or auditioned yet)
+- **New free plugin (Cantrip II, Rites frame)**: creature roars, grunts, snarls and breath for games, a different take on what Lich was for. Pick one of 10 creatures (Undead, Troll, Goblin, Orc, Ogre, Demon, Wraith, Beast, Dragon, Gargoyle) and one of 6 sounds (Spawn, Hit, Death, Attack Light, Attack Strong, Idle) and it renders 1 to 8 takes, each a different length and pitch, as mono 24-bit WAVs to drag out. Click a take to hear it; SUMMON renders a fresh batch.
+- **Two sources**: Auto Voice (the engine writes the performance from the sound type: pitch, effort, loudness and vowel keyframes with wander) or Your Performance (ARM INPUT or drop a file: your own grunt is analysed and re-spoken, keeping your timing; take lengths are 0.7 to 1.35 of yours).
+- **Engine** (new, `OnoVoice.h`, plain C++): WORLD-style source-filter resynthesis. YIN pitch tracking with octave repair, LPC spectral envelope, voicing; the creature re-speaks it with its own pitch contour, a warped envelope (formants scale with throat length, no slowed-down sound), minimum-phase glottal pulses placed pitch-synchronously with fractional timing, jitter, shimmer, period doubling (roar biphonation), vocal fry, growl flutter, chest resonance, nasal colour, noise shaped by the same envelope, and a second lower voice with its own throat for big creatures; tanh saturation scaled by Rasp. No fixed-rate vibrato, nothing bit-crushed.
+- Dials: Size, Pitch, Pitch Spread, Length, Rasp, Body; drawer: Takes, Breath, Variation, Output, Ceiling. 16 presets.
+- Window: the ten creatures stand on the ring (the chosen one fills the middle, its eye opens and its fur flickers with the sound), a wavy ring shows the live output, six sound chips, eight take cards with waveforms, a spinning arc while it renders.
+- Offline tests: all 60 creature/sound pairs, both sources, 8 takes: no NaN, same seed repeats, 0.1 to 2 s to render a batch; tracker exact on clean tones from 70 to 400 Hz. The editor could not be compiled here (no JUCE): the first CI build is its first compile.
 
 ### Lich 1.5.0 (2026-11-02, pushed; not built or auditioned yet)
 Game features and a new look (step 2 of the Lich rework). Engine tested offline (no NaN in 64 preset renders, both inputs; everything maxed 10 % of a core; with the new settings at their defaults every older preset renders bit-identical to 1.4.0). The editor could not be compiled here (no JUCE in this environment): the first CI build is its first compile.

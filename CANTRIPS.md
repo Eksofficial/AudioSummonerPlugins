@@ -299,3 +299,22 @@ puts them (near in a tight ring, far out in the dark), each with a candle that f
 - It plays live on the track (your sound passes through; Dry in the settings), in stereo, binaural, 5.1 and 7.1.
   **BIND LOOP** renders a **seamless loop** (8, 16, 32 or 64 s, set in the settings; the end is faded into the start) to
   drag out. **REROLL** gives a different congregation; Lock Randomness keeps one.
+
+## ONO - creature voices for games: pick who and what, get the takes
+(Shown as ONO; 1.0.0; free.) Ten **creatures** stand on the ring (Undead, Troll, Goblin, Orc, Ogre, Demon, Wraith, Beast,
+Dragon, Gargoyle); under the circle are six **sounds**: Spawn, Hit, Death, Attack Light, Attack Strong, Idle. Choose both
+and a moment later there are up to eight **takes** (cards inside the circle), each a different length and pitch. Click one to
+hear it; drag them all out of the chip as mono 24-bit WAVs. **SUMMON** renders a fresh batch.
+- **Source** (top left of the circle): **Auto Voice** writes the performance itself (a drawn gesture per sound: pitch, effort,
+  loudness, vowel, with natural wander). **Your Voice**: ARM INPUT and grunt (or drop a file on the circle) and the creature
+  re-speaks your performance, keeping your timing and intonation (a little flatter); take lengths are 0.7 to 1.35 times yours.
+- **Dials**: **Size** (a longer throat and a lower voice), **Pitch**, **Pitch Spread** (how far apart the takes are),
+  **Length**, **Rasp** (grit: jitter, doubled periods, saturation), **Body** (chest resonance and the second, lower voice
+  under big creatures). **Drawer**: **Takes**, **Breath**, **Variation**, Output, Ceiling.
+- **How it sounds real**: it is not a pitch shifter. The voice is analysed (pitch, spectral envelope, voicing) and re-spoken
+  through a new throat: formants move with throat length, pitch is its own contour with jitter and shimmer, roars double their
+  period, low voices fry, big ones get a second voice an octave down in a bigger throat, and breath is noise shaped by the same
+  envelope. No fixed vibrato, no bit-crushing.
+- Takes are kept in the session (memory slots) and rendered again whenever a setting changes. Changing the creature, the sound
+  or the source plays the first take when it is ready.
+

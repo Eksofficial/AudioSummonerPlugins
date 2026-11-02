@@ -1,0 +1,21 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "OnoDsp.h"
+
+struct OnoTraits
+{
+    using Dsp  = ono::Dsp;
+    using View = ono::Dsp::View;
+    static constexpr int kNumParams = ono::kNumParams;
+    static constexpr bool hasMemory = true;   // your performance and the takes are saved with the session
+    static constexpr int kCeilingParam = ono::pCeiling;
+    static const sk::ParamInfo* params() { return ono::kParams; }
+    static const std::vector<sk::Preset>& presets() { return ono::presets(); }
+    static const char* name() { return "ONO"; }
+    static double tailSeconds() { return 0.5; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return ono::help (i); }
+};
+
+using OnoProcessor = sk::SkProcessor<OnoTraits>;

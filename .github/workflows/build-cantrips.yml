@@ -47,6 +47,10 @@ on:
         description: 'Congregation'
         type: boolean
         default: false
+      ono:
+        description: 'ONO'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -134,5 +138,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Congregation
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  ono:
+    if: ${{ inputs.ono }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Ono
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

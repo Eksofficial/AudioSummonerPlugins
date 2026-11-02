@@ -57,7 +57,7 @@ engine).
   Portal (Batch II, "BOOK II"); Descent (Batch III, "BOOK III").
 - Kit, cantrips: Gnomicide, Mimic, Bonecrawl, It's Coming, Goblin Gate,
   Bramble, Polymorph, Sir Longbody.
-- Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation.
-- Memory (captured/loaded audio): Bramble, Castbound, Corruption, Goblin Gate,
+- Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation, ONO.
+- Memory (captured/loaded audio): Bramble, Castbound, Corruption, Goblin Gate, ONO,
   Hearth, Loot, Siegecraft.
 - Own code (pre-kit): Warband, Upmix71, Matterize, QuickSolo71.
