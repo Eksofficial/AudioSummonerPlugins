@@ -67,5 +67,6 @@ private:
     LegionMap map;
     sk::ui::TextButton* listenButton = nullptr;
     sk::ui::Row* journeyRow = nullptr;
+    sk::ui::Row* cadenceRow = nullptr;
     bool wantFold = false;
 };

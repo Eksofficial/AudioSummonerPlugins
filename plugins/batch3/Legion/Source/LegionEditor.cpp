@@ -330,8 +330,26 @@ void LegionMap::paint (juce::Graphics& g)
     if (haveView && view.foldListen)
         infoBox (g, { c.x - 110.0f, (float) getHeight() - 36.0f, 220.0f, 24.0f }, "LISTENING TO THE FOLD-DOWN");
 
-    if (! haveView || proc.getEnvFrameCount() == 0)
+    if (! haveView || (proc.getEnvFrameCount() == 0 && ! view.marching))
         infoBox (g, { c.x - 140.0f, c.y + 52.0f, 280.0f, 24.0f }, "Feed it a shout, a step or a drum hit");
+
+    // Keep Marching: the footfall, and the battle cry ringing out from the ranks
+    if (haveView && view.cry > 0.02f)
+    {
+        const float r = toRadius (view.dist) * (1.0f + 0.25f * (1.0f - view.cry));
+        g.setColour (skc::spark.withAlpha (0.5f * view.cry));
+        g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 1.0f + 3.0f * view.cry);
+        const int voice = juce::jlimit (0, 4, juce::roundToInt (param (pCryVoice)));
+        g.setFont (skc::sans (11.0f + 6.0f * view.cry, true));
+        g.drawText (juce::String (kCryVoices[voice]).toUpperCase(), juce::Rectangle<float> (c.x - 60.0f, c.y - r - 22.0f, 120.0f, 18.0f), juce::Justification::centred, false);
+    }
+    if (haveView && view.marching)
+    {
+        const juce::String t = juce::String ("MARCHING ON ") + (view.ownStep ? "YOUR STEP" : "THE BOOT");
+        infoBox (g, { c.x - 100.0f, 12.0f, 200.0f, 22.0f }, t);
+        g.setColour (skc::brass.withAlpha (0.25f + 0.75f * view.step));
+        g.fillEllipse (c.x + 86.0f, 19.0f, 8.0f, 8.0f);
+    }
 
     // Walk: where you are on your route, and the tide
     if (haveView)
@@ -436,19 +454,22 @@ LegionEditor::LegionEditor (LegionProcessor& p)
     choices (0, pFormation, 4);
     row (0, pBanners);
 
-    heading (1, "BANNERS");
-    row (1, pBearing1);
-    row (1, pBearing2);
-    row (1, pBearing3);
-    row (1, pWheel);
+    // (the banners' bearings are dragged on the field; they stay automatable)
     heading (1, "MARCH");
+    row (1, pWheel);
     toggle (1, pCharge);
     row (1, pChargeTime);
     row (1, pHalt);
     row (1, pPace);
+    heading (1, "KEEP MARCHING AND BATTLE CRY");
+    choices (1, pMarch, 6);
+    cadenceRow = row (1, pCadence);
+    row (1, pCry);
+    choices (1, pCryVoice, 5);
 
     heading (2, "DRILL");
     row (2, pWeight);
+    row (2, pAnswer);
     choices (2, pStaggerMode, 2);
     row (2, pStaggerTime);
     toggle (2, pSync);
@@ -502,6 +523,8 @@ LegionEditor::LegionEditor (LegionProcessor& p)
 void LegionEditor::tick()
 {
     if (journeyRow != nullptr) journeyRow->setDimmed (proc.getParam (pWalk) >= 0.5f, "walking by itself");
+    if (cadenceRow != nullptr)
+        cadenceRow->setDimmed (proc.getParam (pMarch) < 0.5f || proc.getParam (pSync) > 0.5f, proc.getParam (pMarch) < 0.5f ? "not marching" : "host tempo");
     // Lock Randomness restarts from a clean engine, which forgets Listen Folded: re-send it
     if (map.hasView() && map.current().foldListen != wantFold)
         proc.sendCommand (wantFold ? 0 : 1);

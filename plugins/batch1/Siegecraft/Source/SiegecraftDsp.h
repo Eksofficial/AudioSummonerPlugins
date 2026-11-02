@@ -21,9 +21,19 @@
 // Fury (with Swell, a slow random drift) drives every regiment's rate and
 // loudness. Behind them a distant, filtered wash follows Fury. Distance
 // gives level, air absorption and Warband's occlusion.
+//
+// The host (1.5): the armies have voices (sk::Shout: grunts in the clashes,
+// war cries, death screams, archers' commands, riders roaring, the wounded
+// moaning), a roar of the whole army (formant-filtered noise from where the
+// fighting is), war drums (enemy drummers by their lines, yours behind you)
+// and war horns (call to arms, advance, charge, recall). Forged Steel
+// synthesises blade-on-blade, blade-on-shield and axe-on-shield hits, each
+// one different. Battle Flow "Waves" gives the battle an arc of Wave Length:
+// muster, clash, melee, falter, lull.
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkShout.h"
 #include "SiegecraftParams.h"
 #include <array>
 
@@ -32,8 +42,8 @@ namespace sgc
     class Dsp
     {
     public:
-        static constexpr int SLOTS = 16, MAXE = 48, MAXQ = 160, NWASH = 6, NFLASH = 8;
-        enum Type { tSteel = 0, tArrow = 1, tImpact = 2, tBlast = 3, tWash = 4, tHoof = 5, tShell = 6, tThunder = 7 };
+        static constexpr int SLOTS = 16, MAXE = 80, MAXQ = 256, NWASH = 6, NFLASH = 8;
+        enum Type { tSteel = 0, tArrow = 1, tImpact = 2, tBlast = 3, tWash = 4, tHoof = 5, tShell = 6, tThunder = 7, tVoice = 8, tDrum = 9, tHorn = 10 };
 
         struct EventView { float x = 0, y = 0, energy = 0; int type = -1; };
         struct FlashView { float x = 0, y = 0, age = 99.0f; };
@@ -46,6 +56,8 @@ namespace sgc
             float surge = 0, intensityNow = 0, recording = 0;
             std::array<float, kUnits> pulse {};   // 1 when a regiment has just acted
             float lx = 0, ly = 0, heading = 0, tide = 0;   // where you are on your route, and the tide
+            int flow = 1, phase = phMelee;                  // Battle Flow and where the wave is
+            float phaseU = 0, drum = 0, horn = 0, roar = 0; // how far through the wave; drum, horn and roar activity
         };
 
         //======================================================================
@@ -67,6 +79,8 @@ namespace sgc
             ebbDrift.set (sr, 13.0);
             revHp.c = sk::lpCoef (120.0, sr);
             rumbleLp.c = rumbleLp2.c = sk::lpCoef (140.0, sr);
+            roarDrift.set (sr, 0.45);
+            roarDrift2.set (sr, 1.7);
             makeStarters();
             reset();
         }
@@ -81,6 +95,11 @@ namespace sgc
             for (auto& f : flashes) f.age = 99.0;
             recording = false; refractory = 0; ctl = 0; cavBusy = 0.0; pulse.fill (0.0);
             lx = ly = lh = 0.0; walkT = 0.0; tideNow = tide;
+            phaseU = kWaveStart; phaseNow = phaseOf (phaseU); phaseFury = furyOf (phaseU); prevPhase = -1;   // a new battle opens with the call to arms
+            drumT = 0.0; drumStep = 0; drumPulse = hornPulse = 0.0; hornTimer = 8.0; roarBoost = 0.0; roarG = 0.0;
+            for (auto& f : roarF) f.reset();
+            for (auto& f : roarF2) f.reset();
+            roarHum.reset(); roarHum2.reset(); roarLpA.s = roarLpB.s = 0.0;
             dirty = true;
         }
 
@@ -97,6 +116,7 @@ namespace sgc
             }
         }
         void regenerate (unsigned int newSeed) { rng.seed (newSeed); }
+        void setTransport (double bpm, double, bool) { if (bpm > 1.0) hostBpm = bpm; }
 
         void command (int c)
         {
@@ -145,6 +165,14 @@ namespace sgc
             walkS    = v[pWalk];
             tide     = v[pTide] / 100.0;
             ebb      = v[pEbb] / 100.0;
+            waves    = v[pFlow] > 0.5f;
+            waveLen  = std::max (10.0, (double) v[pWaveLen]);
+            cries    = v[pCries] / 100.0;
+            roarAmt  = v[pRoar] / 100.0;
+            drums    = v[pDrums] / 100.0;
+            horns    = v[pHorns] / 100.0;
+            drumSync = v[pDrumSync] > 0.5f;
+            forge    = v[pForge] / 100.0;
             double sx = 0.0, sy = 0.0, sw = 0.0, dsum = 0.0, cxs = 0.0, cys = 0.0;
             farR = 60.0;
             for (int u = 0; u < kUnits; ++u)
@@ -192,6 +220,10 @@ namespace sgc
                 if (! e.on) continue;
                 double s = 0.0;
                 if (e.type == tArrow || e.type == tShell) s = renderPath (e);
+                else if (e.type == tVoice) s = renderVoice (e);
+                else if (e.type == tDrum) s = renderDrum (e);
+                else if (e.type == tHorn) s = renderHorn (e);
+                else if (e.forged) s = renderForged (e);
                 else s = renderSlot (e);
                 sk::approach (e.panNow, e.pan, 0.004, bus.n);   // moving sounds glide, they never jump
                 if ((e.type == tBlast || e.type == tThunder) && e.on)
@@ -216,6 +248,19 @@ namespace sgc
             const double rk = clamor * 0.03 * (0.3 + iNow);
             bus.add (rumbleLp.process (brown.process (rng.bip())) * rk, bedL);
             bus.add (rumbleLp2.process (brown2.process (rng.bip())) * rk, bedR);
+
+            // the roar of the army: thousands of voices are a noise with a voice's formants
+            roarG += (roarGT - roarG) * 0.0008;
+            if (roarG > 1.0e-5)
+            {
+                const double n1 = rng.bip(), n2 = rng.bip();
+                double a = roarF[0].process (n1) + 0.75 * roarF[1].process (n1) + 0.4 * roarF[2].process (n1) + 0.9 * roarHum.process (n1);
+                double c = roarF2[0].process (n2) + 0.75 * roarF2[1].process (n2) + 0.4 * roarF2[2].process (n2) + 0.9 * roarHum2.process (n2);
+                a = roarLpA.process (a) * roarG; c = roarLpB.process (c) * roarG;
+                bus.add (a, roarPanL);
+                bus.add (c, roarPanR);
+                rev += (a + c) * 0.5 * roarSend;
+            }
 
             for (int i = 0; i < bus.n; ++i) bus.v[i] = occ[(size_t) i].process (bus.v[i]) * levelLin * kMakeup;
             if (bin)
@@ -258,6 +303,8 @@ namespace sgc
             vw.recording = recording ? 1.0f : 0.0f;
             for (int u = 0; u < kUnits; ++u) vw.pulse[(size_t) u] = (float) pulse[(size_t) u];
             vw.lx = (float) lx; vw.ly = (float) ly; vw.heading = (float) lh; vw.tide = (float) tideNow;
+            vw.flow = waves ? 1 : 0; vw.phase = phaseNow; vw.phaseU = (float) phaseU;
+            vw.drum = (float) drumPulse; vw.horn = (float) hornPulse; vw.roar = (float) std::min (1.0, roarGT * 8.0);
         }
 
     private:
@@ -273,7 +320,7 @@ namespace sgc
             bool fresh = true;   // its binaural object starts clean
             sk::Pan pan, panRL, panRR;
             sk::Lp1 lpA, lpB, hp;
-            std::array<sk::Resonator, 3> ring;
+            std::array<sk::Resonator, 4> ring;
             double ringAmt = 0; int tail = 0;
             // arrow
             double t = 0, dur = 0.4, fc = 3000, x0 = 0, y0 = 0, x1 = 0, y1 = 0; sk::Biquad bp; bool child = false;
@@ -283,9 +330,16 @@ namespace sgc
             sk::Pan panNow, rlNow, rrNow;   // what is heard (glides toward pan / panRL / panRR)
             // blast rumble
             double rEnv = 0, rAtt = 0, rDec = 0, rLevel = 0; bool rRising = true; sk::Lp1 rLp, rLp2; sk::Brown rBrown, rBrown2;
+            // the host: a voice, a drum, a horn, forged steel
+            sk::Shout sh;
+            bool forged = false, big = true, fifth = false;
+            double f0 = 100, inc = 0, ph2 = 0, ph3 = 0, vib = 0, exTau = 0.001, exNorm = 1, scrape = 0, scrapeTau = 0.1, bright = 1;
+            std::array<double, 4> mg {};
+            int kc = 0;
+            sk::Biquad hornLp;
         };
 
-        struct Pending { bool on = false; int count = 0, type = 0; double x = 0, y = 0, rateMul = 1, gainMul = 1, x1 = 0, y1 = 0, vx = 0, vy = 0, dur = 0; };
+        struct Pending { bool on = false; int count = 0, type = 0; double x = 0, y = 0, rateMul = 1, gainMul = 1, x1 = 0, y1 = 0, vx = 0, vy = 0, dur = 0; int kind = 0; };
         struct Flash { double x = 0, y = 0, age = 99.0; };
 
         float meta (int s, int k) const { return mMeta[(size_t) (s * 3 + k)]; }
@@ -368,7 +422,9 @@ namespace sgc
         {
             const double dt = kCtl / sr;
             surge = surgeDrift.process (rng, kCtl);
-            iNow = sk::clampd (intensity * (1.0 - 0.8 * surgeAmt + 1.6 * surgeAmt * surge), 0.0, 1.4);
+            battleArc (dt);
+            const double sw = waves ? 0.5 * surgeAmt : surgeAmt;   // in Waves the arc does most of the rising and falling
+            iNow = sk::clampd (intensity * phaseFury * (1.0 - 0.8 * sw + 1.6 * sw * surge), 0.0, 1.4);
 
             for (auto& f : flashes) f.age += dt;
             journeyAndTide (dt);
@@ -385,6 +441,8 @@ namespace sgc
                 if (cav > 0.0 && cavBusy <= 0.0 && rng.chance ((0.03 + 0.22 * cav) * (0.3 + iNow) * dt)) { scheduleCharge(); pulse[uCavalry] = 1.0; }
                 if (siege > 0.0 && rng.chance ((0.05 + 0.6 * std::pow (iNow, 1.5)) * siege * 0.8 * dt)) { scheduleBlast(); pulse[uSiege] = 1.0; }
             }
+
+            hostControl (dt);
 
             // keep the distant wash going
             if (clamor > 0.001)
@@ -458,8 +516,8 @@ namespace sgc
         }
 
         // Everything that happens somewhere is heard after the sound has travelled there.
-        void enqueue (int type, double delayS, double x, double y, double rateMul = 1.0, double gainMul = 1.0,
-                      double vx = 0.0, double vy = 0.0, bool tof = true, double x1 = 0.0, double y1 = 0.0, double dur = 0.0)
+        Pending* enqueue (int type, double delayS, double x, double y, double rateMul = 1.0, double gainMul = 1.0,
+                          double vx = 0.0, double vy = 0.0, bool tof = true, double x1 = 0.0, double y1 = 0.0, double dur = 0.0)
         {
             for (auto& q : queue)
                 if (! q.on)
@@ -468,8 +526,16 @@ namespace sgc
                     q.on = true; q.type = type; q.x = x; q.y = y; q.rateMul = rateMul; q.gainMul = gainMul;
                     q.vx = vx; q.vy = vy; q.x1 = x1; q.y1 = y1; q.dur = dur;
                     q.count = (int) ((delayS + (tof ? rangeTo (x, y) / 343.0 : 0.0)) * sr);
-                    return;
+                    return &q;
                 }
+            return nullptr;
+        }
+
+        // a soldier's voice, heard after its time of flight
+        void voiceAt (int kind, double delayS, double x, double y, double gain, double vx = 0.0, double vy = 0.0)
+        {
+            if (cries <= 0.0) return;
+            if (auto* q = enqueue (tVoice, delayS, x, y, 1.0, gain * cries, vx, vy)) q->kind = kind;
         }
 
         // a point around a regiment's place (in the world), pushed by the tide:
@@ -510,14 +576,24 @@ namespace sgc
             for (int k = 0; k < n; ++k)
             {
                 enqueue (tSteel, t, x + rng.bip() * 1.5, y + rng.bip() * 1.5, 1.0, k == 0 ? 1.0 : 0.6 + 0.4 * rng.uni());
+                if (rng.chance (0.45)) voiceAt (sk::Shout::Grunt, t + 0.01 + 0.03 * rng.uni(), x + rng.bip() * 1.5, y + rng.bip() * 1.5, 0.55 + 0.45 * rng.uni());
                 t += 0.09 + 0.26 * rng.uni() * (0.5 + variation);
             }
+            if (rng.chance (0.14 * iNow)) voiceAt (sk::Shout::Scream, t + 0.1 + 0.4 * rng.uni(), x, y, 0.75 + 0.25 * rng.uni());   // someone falls
         }
 
         void scheduleVolley()
         {
+            double lead = 0.0;
+            if (cries > 0.0)   // the order to loose, then the volley
+            {
+                double x, y;
+                unitPoint (uArchers, x, y);
+                voiceAt (sk::Shout::Command, 0.0, x, y, 1.0);
+                lead = 0.8;
+            }
             const int n = 2 + rng.below (4 + (int) (24.0 * iNow * lvl[uArchers]));
-            for (int k = 0; k < n; ++k) scheduleArrow (0.15 + rng.uni() * (0.2 + 0.9 * variation));
+            for (int k = 0; k < n; ++k) scheduleArrow (lead + 0.15 + rng.uni() * (0.2 + 0.9 * variation));
         }
 
         // each arrow leaves from the archers' ranks; it is heard once its sound has reached you
@@ -562,6 +638,13 @@ namespace sgc
                              0.55 + 0.25 * rng.uni(), lead * (0.5 + 0.5 * rng.uni()) * (0.7 + 0.5 * u), vx, vy);
                 if (k % 3 == 2 && rng.chance (0.6))
                     enqueue (tSteel, pt[(size_t) k] + 0.05, px[(size_t) k], py[(size_t) k], 1.0, 0.25 + 0.2 * rng.uni(), vx, vy);
+                if (k > 1 && k % 4 == 1 && rng.chance (0.75))   // the riders roar as they come
+                    voiceAt (rng.chance (0.8) ? sk::Shout::Roar : sk::Shout::Howl, pt[(size_t) k], px[(size_t) k] + rng.bip() * 4.0, py[(size_t) k] + rng.bip() * 4.0,
+                             0.6 + 0.4 * rng.uni(), vx, vy);
+            }
+            {
+                const double d[1] = { 1.5 + 0.6 * rng.uni() };
+                hornCall (px[0], py[0], 92.0 + 14.0 * rng.uni(), d, 1, 0.0, 0.9);   // sound the charge
             }
             // the thunder of it, carried along the sweep
             const double tot = pt[(size_t) (beats - 1)];
@@ -656,8 +739,11 @@ namespace sgc
         {
             if (q.type == tArrow) { spawnArrow (q); return; }
             if (q.type == tShell) { spawnShell (q); return; }
-            const int slot = pickSlot();
-            if (slot < 0 && q.type != tBlast && q.type != tThunder) return;
+            const bool synth = q.type == tVoice || q.type == tDrum || q.type == tHorn;
+            const int slot = synth ? -1 : pickSlot();
+            bool forged = false;
+            if (q.type == tSteel) forged = slot < 0 || rng.chance (hasCaptured() ? forge : 0.5 + 0.5 * forge);
+            if (slot < 0 && ! synth && ! forged && q.type != tBlast && q.type != tThunder) return;
             Ev* e = freeEvent();
             if (e == nullptr) return;
             *e = Ev {};
@@ -669,7 +755,37 @@ namespace sgc
             place (*e, x, y);
 
             const double v = variation;
-            if (q.type == tSteel)
+            if (q.type == tSteel && forged)
+            {
+                forgeSteel (*e, q.gainMul);
+            }
+            else if (q.type == tVoice)
+            {
+                e->sh.start (sr, rng, q.kind, 0.85 + 0.35 * rng.uni(), q.gainMul * kVoiceGain);
+                e->energy = 0.0; e->age = 0.0;
+                e->send = std::max (e->send, 0.3);
+            }
+            else if (q.type == tDrum)
+            {
+                e->big = q.rateMul < 0.5;
+                e->f0 = e->big ? 46.0 + 16.0 * rng.uni() : 150.0 + 50.0 * rng.uni();
+                e->t = 0.0; e->pos = 0.0; e->ph2 = 0.0;
+                e->dur = e->big ? 1.6 : 0.5;
+                e->gain = q.gainMul * kDrumGain;
+                e->bp.lowpass (sr, e->big ? 700.0 : 3200.0, 0.8);
+                e->send = std::max (e->send, 0.5);
+            }
+            else if (q.type == tHorn)
+            {
+                e->f0 = q.rateMul; e->dur = std::max (0.3, q.dur); e->t = 0.0; e->kc = 0;
+                e->pos = rng.uni(); e->ph2 = rng.uni(); e->ph3 = rng.uni(); e->vib = rng.uni();
+                e->fifth = rng.chance (0.4); e->bright = 0.8 + 0.4 * rng.uni();
+                e->gain = q.gainMul * kHornGain;
+                e->hornLp.reset();
+                e->send = std::max (e->send, 0.6);
+                hornPulse = 1.0;
+            }
+            else if (q.type == tSteel)
             {
                 const double rate = std::pow (2.0, (rng.bip() * (1.0 + 5.0 * v)) / 12.0);
                 startSlot (*e, slot, rate, 0.25 + 1.2 * rng.uni());
@@ -726,6 +842,355 @@ namespace sgc
                 e->rLp.c = e->rLp2.c = sk::lpCoef (90.0 + 80.0 * rng.uni(), sr);
                 e->send = std::max (e->send, 0.5);
             }
+        }
+
+        bool hasCaptured() const
+        {
+            for (int s = 0; s < SLOTS; ++s) if (slotValid (s) && meta (s, 2) < 1.5f) return true;
+            return false;
+        }
+
+        //======================================================================
+        // The arc of the battle (Battle Flow: Waves)
+        static constexpr double kWaveStart = 0.06, kAdvanceAt = 0.08;
+        static int phaseOf (double u) { return u < 0.14 ? phMuster : (u < 0.19 ? phClash : (u < 0.64 ? phMelee : (u < 0.76 ? phFalter : phLull))); }
+        static double furyOf (double u)
+        {
+            if (u < 0.14) return 0.3 + 0.3 * u / 0.14;
+            if (u < 0.19) return 1.3;
+            if (u < 0.64) return 1.0;
+            if (u < 0.76) return 1.0 - 0.8 * (u - 0.64) / 0.12;
+            return 0.16 + 0.14 * std::max (0.0, (u - 0.9) / 0.1);
+        }
+
+        void battleArc (double dt)
+        {
+            if (! waves)
+            {
+                phaseNow = prevPhase = phMelee;
+                phaseFury += (1.0 - phaseFury) * std::min (1.0, dt / 1.5);
+                return;
+            }
+            const double u0 = phaseU;
+            phaseU += dt / waveLen;
+            if (phaseU >= 1.0) phaseU -= 1.0;
+            const int ph = phaseOf (phaseU);
+            phaseFury += (furyOf (phaseU) - phaseFury) * std::min (1.0, dt / (ph == phClash ? 0.25 : 1.2));
+            if (ph != prevPhase)
+            {
+                if (ph == phMuster) callToArms();
+                else if (ph == phClash) clash();
+                else if (ph == phLull) recall();
+                prevPhase = ph;
+            }
+            if (u0 < kAdvanceAt && phaseU >= kAdvanceAt) advance();
+            phaseNow = ph;
+        }
+
+        // behind the enemy lines, and behind you
+        void enemyPoint (double& x, double& y) { x = centX * 1.12; y = centY * 1.12; tidePoint (x, y); }
+        void ourPoint (double& x, double& y, double back) { nearYou (back, sk::pi + 0.4 * rng.bip(), x, y); }
+
+        // a horn call: one or more blasts of the given lengths
+        void hornCall (double x, double y, double f0, const double* durs, int n, double startS, double gain)
+        {
+            if (horns <= 0.0) return;
+            double t = startS;
+            for (int k = 0; k < n; ++k)
+            {
+                enqueue (tHorn, t, x, y, f0, gain * horns, 0.0, 0.0, true, 0.0, 0.0, durs[k]);
+                t += durs[k] + 0.2;
+            }
+        }
+
+        void callToArms()
+        {
+            double x, y;
+            enemyPoint (x, y);
+            const double d1[1] = { 2.6 };
+            hornCall (x, y, 80.0 + 12.0 * rng.uni(), d1, 1, 0.3, 1.0);
+            ourPoint (x, y, 30.0);
+            const double d2[1] = { 2.2 };
+            hornCall (x, y, 104.0 + 12.0 * rng.uni(), d2, 1, 3.4, 0.9);   // and yours answers
+        }
+
+        void advance()
+        {
+            double x, y;
+            ourPoint (x, y, 28.0);
+            const double d[2] = { 1.0, 2.2 };
+            hornCall (x, y, 98.0 + 10.0 * rng.uni(), d, 2, 0.0, 1.0);
+            const int n = 3 + rng.below (4);
+            for (int k = 0; k < n; ++k)   // your side shouts back
+            {
+                ourPoint (x, y, 6.0 + 20.0 * rng.uni());
+                voiceAt (sk::Shout::Roar, 3.6 + 1.4 * rng.uni(), x, y, 0.6 + 0.3 * rng.uni());
+            }
+        }
+
+        void clash()
+        {
+            double x, y;
+            enemyPoint (x, y);
+            const double d[1] = { 1.9 };
+            hornCall (x, y, 78.0 + 8.0 * rng.uni(), d, 1, 0.0, 1.1);
+            ourPoint (x, y, 26.0);
+            hornCall (x, y, 100.0 + 10.0 * rng.uni(), d, 1, 0.15, 1.0);
+            roarBoost = 1.0;
+            const int nThem = 5 + (int) (7.0 * cries);
+            for (int k = 0; k < nThem; ++k)
+            {
+                if (lvl[uWall] > 0.0) unitPoint (uWall, x, y); else { enemyPoint (x, y); x += rng.bip() * 20.0; y += rng.bip() * 10.0; }
+                voiceAt (rng.chance (0.85) ? sk::Shout::Roar : sk::Shout::Howl, 0.3 + 1.2 * rng.uni(), x, y, 0.8 + 0.4 * rng.uni());
+            }
+            const int nUs = 3 + (int) (4.0 * cries);
+            for (int k = 0; k < nUs; ++k)   // and all around you, your side charges
+            {
+                nearYou (6.0 + 18.0 * rng.uni(), rng.bip() * 2.6, x, y);
+                voiceAt (sk::Shout::Roar, 0.1 + 0.8 * rng.uni(), x, y, 0.7 + 0.3 * rng.uni());
+            }
+            if (lvl[uWall] > 0.0) for (int k = 0; k < 3; ++k) scheduleFlurry();
+            if (lvl[uCavalry] > 0.0 && cavBusy <= 0.0) { scheduleCharge(); pulse[uCavalry] = 1.0; }
+            if (lvl[uArchers] > 0.0) { scheduleVolley(); pulse[uArchers] = 1.0; }
+            if (lvl[uSiege] > 0.0) { scheduleBlast(); pulse[uSiege] = 1.0; }
+            pulse[uWall] = 1.0;
+        }
+
+        void recall()
+        {
+            double x, y;
+            enemyPoint (x, y);
+            const double d[3] = { 0.45, 0.45, 2.0 };
+            hornCall (x, y, 80.0 + 8.0 * rng.uni(), d, 3, 0.5, 0.85);
+        }
+
+        //======================================================================
+        // The host: voices in the fray, the wounded, horns, drums, the roar
+        void hostControl (double dt)
+        {
+            drumPulse *= std::exp (-dt * 6.0);
+            hornPulse *= std::exp (-dt * 1.2);
+            roarBoost *= std::exp (-dt / 2.5);
+            const bool lull = waves && phaseNow == phLull;
+
+            if (cries > 0.0)
+            {
+                const double fray = std::max (0.0, iNow - 0.3);
+                if (lvl[uWall] > 0.0 && rng.chance (cries * 0.9 * fray * lvl[uWall] * dt))
+                {
+                    double x, y;
+                    frontPoint (x, y, false);
+                    voiceAt (rng.chance (0.25) ? sk::Shout::Scream : sk::Shout::Roar, 0.0, x, y, 0.6 + 0.4 * rng.uni());
+                }
+                const double hurt = waves ? (phaseNow >= phFalter ? 1.0 : 0.0) : std::max (0.0, 0.6 - iNow);
+                if (rng.chance (cries * 1.2 * hurt * dt))   // the wounded, out on the field between you and the fighting
+                {
+                    double wx = centX, wy = centY;
+                    tidePoint (wx, wy);
+                    const double f = 0.15 + 0.75 * rng.uni();
+                    voiceAt (sk::Shout::Moan, 0.0, lx + (wx - lx) * f + rng.bip() * 18.0, ly + (wy - ly) * f + rng.bip() * 10.0, 0.45 + 0.4 * rng.uni());
+                }
+            }
+
+            if (! waves && horns > 0.0)   // in an endless battle, now and then a call
+            {
+                hornTimer -= dt;
+                if (hornTimer <= 0.0)
+                {
+                    hornTimer = 16.0 + 30.0 * rng.uni();
+                    if (iNow > 0.2)
+                    {
+                        double x, y;
+                        const double d[2] = { 1.2 + 1.4 * rng.uni(), 1.8 };
+                        if (rng.chance (0.6)) { enemyPoint (x, y); hornCall (x, y, 78.0 + 14.0 * rng.uni(), d, 1 + rng.below (2), 0.0, 0.9); }
+                        else { ourPoint (x, y, 30.0); hornCall (x, y, 98.0 + 14.0 * rng.uni(), d, 1, 0.0, 0.8); }
+                    }
+                }
+            }
+
+            drumsTick (dt, lull);
+            roarControl();
+        }
+
+        void drumsTick (double dt, bool lull)
+        {
+            if (drums <= 0.0) { drumT = 0.0; return; }
+            const double bpm = drumSync && hostBpm > 1.0 ? hostBpm : 58.0 + 74.0 * sk::clampd (iNow / 1.2, 0.0, 1.0);
+            drumT -= dt;
+            if (drumT > 0.0) return;
+            drumT = std::max (drumT + 30.0 / bpm, 0.0);   // 8th notes
+            const int st = drumStep;
+            drumStep = (drumStep + 1) & 7;
+            static const int pats[4][8] = { { 1, 0, 0, 0, 1, 0, 0, 0 }, { 1, 0, 0, 1, 1, 0, 2, 0 }, { 1, 0, 2, 1, 1, 2, 1, 2 }, { 1, 2, 1, 2, 1, 1, 2, 1 } };
+            int li = iNow < 0.35 ? 0 : (iNow < 0.7 ? 1 : (iNow < 1.05 ? 2 : 3));
+            bool ours = waves && (phaseNow == phMuster || phaseNow == phClash);
+            if (lull) { if (phaseU < 0.88) return; li = 0; ours = false; }   // silence, then a slow beat before the next muster
+            if (waves && phaseNow == phFalter) li = std::max (0, li - 1);
+            const int hit = pats[li][st];
+            if (hit == 0) return;
+            const double acc = (st == 0 ? 1.0 : (st == 4 ? 0.85 : 0.7)) * (hit == 2 ? 0.75 : 1.0);
+            const double g = drums * acc * (0.45 + 0.55 * std::min (1.0, iNow + (lull ? 0.4 : 0.0)));
+            drumPulse = 1.0;
+            double x, y;
+            enemyPoint (x, y);
+            drumHit (x, y, hit == 2, g);
+            if (ours) { nearYou (24.0, sk::pi, x, y); drumHit (x, y, hit == 2, g * 0.8); }
+        }
+
+        void drumHit (double x, double y, bool small, double g)
+        {
+            const int n = small ? 1 : 2 + rng.below (2);   // a few drummers, never quite together
+            for (int k = 0; k < n; ++k)
+                enqueue (tDrum, 0.004 + 0.018 * rng.uni(), x + rng.bip() * 5.0, y + rng.bip() * 3.0, small ? 1.0 : 0.0, g * (k == 0 ? 1.0 : 0.6));
+        }
+
+        void roarControl()
+        {
+            double x = centX, y = centY;
+            tidePoint (x, y);
+            const double dx = x - lx, dy = y - ly;
+            const double rx = dx * std::cos (lh) - dy * std::sin (lh), ry = dx * std::sin (lh) + dy * std::cos (lh);
+            const double r = std::max (5.0, std::hypot (rx, ry));
+            const double az = std::atan2 (rx, ry), w = 0.3 + 0.9 * spread;
+            double gl, gr;
+            sk::panGains (sk::clampd (std::sin (az - w), -1.0, 1.0) * (0.3 + 0.7 * width), gl, gr);
+            spatial.place (roarPanL, az - w, 0.0, gl, gr);
+            sk::panGains (sk::clampd (std::sin (az + w), -1.0, 1.0) * (0.3 + 0.7 * width), gl, gr);
+            spatial.place (roarPanR, az + w, 0.0, gl, gr);
+            const double am = (0.55 + 0.45 * roarDrift.process (rng, kCtl)) * (0.7 + 0.3 * roarDrift2.process (rng, kCtl));
+            const double fury = std::pow (sk::clampd (iNow, 0.0, 1.4), 1.4);
+            roarGT = roarAmt * kRoar * sk::distanceGain (r, 10.0, 0.75) * (fury * am + 0.9 * roarBoost);
+            roarSend = 0.3 + 0.6 * std::min (1.0, r / 160.0);
+            if (++roarK >= 48)   // every ~30 ms: the vowel of the roar opens with the fury, O to A
+            {
+                roarK = 0;
+                const double o = sk::clampd (iNow + 0.5 * roarBoost, 0.0, 1.0);
+                roarLpA.c = roarLpB.c = sk::lpCoef (std::max (500.0, sk::airCutoff (r, 0.5 + 0.9 * air) * (0.55 + 0.45 * o)), sr);
+                const double f1 = 520.0 + 230.0 * o, f2 = 880.0 + 280.0 * o, f3 = 2400.0, hum = 200.0 + 70.0 * o;
+                roarF[0].bandpass (sr, f1, 3.0);         roarF2[0].bandpass (sr, f1 * 1.05, 3.0);
+                roarF[1].bandpass (sr, f2, 4.0);         roarF2[1].bandpass (sr, f2 * 0.96, 4.0);
+                roarF[2].bandpass (sr, f3, 5.0);         roarF2[2].bandpass (sr, f3 * 1.04, 5.0);
+                roarHum.bandpass (sr, hum, 1.4);         roarHum2.bandpass (sr, hum * 1.07, 1.4);
+            }
+        }
+
+        //======================================================================
+        // Forged steel: every hit its own blade, shield or axe
+        void setMode (sk::Resonator& r, double hz, double dec)
+        {
+            // a mode whose impulse response peaks at about 1
+            const double rr = std::exp (-6.9078 / (std::max (dec, 0.001) * sr));
+            const double w = sk::twoPi * sk::clampd (hz, 20.0, sr * 0.45) / sr;
+            r.set (sr, hz, dec, std::sin (w) / (2.0 * (1.0 - rr)));
+            r.reset();
+        }
+
+        void forgeSteel (Ev& e, double gainMul)
+        {
+            e.forged = true; e.t = 0.0;
+            const double pick = rng.uni();
+            double f[4], d[4], a[4];
+            if (pick < 0.45)   // blade on blade: a bright, inharmonic ring, a near twin beating against it
+            {
+                const double f0 = 1100.0 + 1500.0 * rng.uni(), dec = 0.45 + 0.9 * rng.uni();
+                const double rat[4] = { 1.0, 2.76 + 0.2 * rng.bip(), 5.40 + 0.4 * rng.bip(), 1.012 + 0.01 * rng.uni() };
+                const double amp[4] = { 1.0, 0.6, 0.35, 0.8 };
+                for (int k = 0; k < 4; ++k) { f[k] = f0 * rat[k]; d[k] = k == 3 ? dec : dec / (1.0 + 0.7 * k); a[k] = amp[k]; }
+                e.exTau = 0.0006;
+                e.scrape = rng.chance (0.35) ? 0.5 + 0.5 * rng.uni() : 0.0;
+                e.scrapeTau = 0.05 + 0.15 * rng.uni();
+                e.bp.bandpass (sr, 3200.0 + 3000.0 * rng.uni(), 2.5);
+            }
+            else if (pick < 0.8)   // blade on a shield: a wooden thud and a short ring
+            {
+                const double ff[4] = { 150.0 + 80.0 * rng.uni(), 330.0 + 120.0 * rng.uni(), 900.0 + 700.0 * rng.uni(), 2300.0 + 900.0 * rng.uni() };
+                const double dd[4] = { 0.09, 0.06, 0.18 + 0.2 * rng.uni(), 0.12 };
+                const double aa[4] = { 1.0, 0.5, 0.45, 0.25 };
+                for (int k = 0; k < 4; ++k) { f[k] = ff[k]; d[k] = dd[k]; a[k] = aa[k]; }
+                e.exTau = 0.0015; e.scrape = 0.0;
+                e.bp.bandpass (sr, 1800.0, 1.2);
+            }
+            else   // an axe or mace on a shield boss: a heavy hit, a crack, a dull iron clank
+            {
+                const double ff[4] = { 95.0 + 50.0 * rng.uni(), 210.0 + 60.0 * rng.uni(), 620.0 + 280.0 * rng.uni(), 1450.0 + 400.0 * rng.uni() };
+                const double dd[4] = { 0.14, 0.08, 0.2, 0.09 };
+                const double aa[4] = { 1.0, 0.55, 0.6, 0.3 };
+                for (int k = 0; k < 4; ++k) { f[k] = ff[k]; d[k] = dd[k]; a[k] = aa[k]; }
+                e.exTau = 0.0025; e.scrape = 0.0;
+                e.bp.bandpass (sr, 1100.0, 1.0);
+            }
+            double dmax = 0.0;
+            for (int k = 0; k < 4; ++k) { setMode (e.ring[(size_t) k], f[k], d[k]); e.mg[(size_t) k] = a[k]; dmax = std::max (dmax, d[k]); }
+            e.dur = dmax * 1.3 + 0.05 + 3.0 * e.scrape * e.scrapeTau;
+            e.exNorm = 1.0 / std::sqrt (std::max (1.0, e.exTau * sr * 0.5));
+            e.gain = gainMul * (0.45 + 0.55 * rng.uni()) * (0.6 + 0.5 * iNow) * kForgeGain;
+            e.energy = 0.0; e.age = 0.0;
+        }
+
+        inline double renderForged (Ev& e)
+        {
+            const double t = e.t;
+            e.t += 1.0 / sr;
+            if (t >= e.dur) { e.on = false; return 0.0; }
+            const double n = rng.bip();
+            const double ex = t < e.exTau * 8.0 ? n * std::exp (-t / e.exTau) * e.exNorm : 0.0;
+            double y = 0.0;
+            for (int k = 0; k < 4; ++k) y += e.ring[(size_t) k].process (ex) * e.mg[(size_t) k];
+            double hiss = std::exp (-t / 0.004) * 0.7;
+            if (e.scrape > 0.0) hiss += e.scrape * std::exp (-t / e.scrapeTau) * (0.6 + 0.4 * sk::sin01 (t * 37.0));
+            if (hiss > 1.0e-4) y += e.bp.process (n) * hiss;
+            e.dgS += (e.dg - e.dgS) * 0.01;
+            return e.lpB.process (e.lpA.process (y * e.gain * e.dgS));
+        }
+
+        // a soldier's voice
+        inline double renderVoice (Ev& e)
+        {
+            const double y = e.sh.tick (rng);
+            if (! e.sh.on) { e.on = false; return 0.0; }
+            e.dgS += (e.dg - e.dgS) * 0.01;
+            return e.lpB.process (e.lpA.process (y * e.dgS));
+        }
+
+        // a war drum: a big low drum (its pitch dropping as the skin settles) or a smaller, brighter one
+        inline double renderDrum (Ev& e)
+        {
+            const double t = e.t;
+            e.t += 1.0 / sr;
+            if (t >= e.dur) { e.on = false; return 0.0; }
+            const double f = e.f0 * (1.0 + (e.big ? 0.8 : 0.35) * std::exp (-t / 0.022));
+            e.pos += f / sr;  e.pos -= std::floor (e.pos);
+            e.ph2 += 1.59 * f / sr; e.ph2 -= std::floor (e.ph2);
+            const double body = sk::sin01 (e.pos) * std::exp (-t / (e.big ? 0.45 : 0.16)) + 0.3 * sk::sin01 (e.ph2) * std::exp (-t / (e.big ? 0.16 : 0.07));
+            const double skin = e.bp.process (rng.bip()) * std::exp (-t / (e.big ? 0.014 : 0.03)) * (e.big ? 1.1 : 1.6);
+            e.dgS += (e.dg - e.dgS) * 0.01;
+            return e.lpB.process (e.lpA.process ((body + skin) * e.gain * e.dgS));
+        }
+
+        // a war horn: three reeds (one a fifth up or an octave down), scooping up into the note
+        inline double renderHorn (Ev& e)
+        {
+            const double t = e.t;
+            e.t += 1.0 / sr;
+            if (t >= e.dur) { e.on = false; return 0.0; }
+            const double env = std::min (1.0, t / 0.11) * std::min (1.0, (e.dur - t) / 0.3);
+            if (--e.kc <= 0)
+            {
+                e.kc = 32;
+                e.vib += 32.0 * 5.3 / sr;
+                const double semi = -2.5 * std::exp (-t / 0.07) + 0.1 * sk::sin01 (e.vib) * std::min (1.0, t / 0.5);
+                e.inc = e.f0 * std::pow (2.0, semi / 12.0) / sr;
+                e.hornLp.lowpass (sr, 220.0 + 2400.0 * std::pow (env, 1.6) * e.bright, 1.4);
+            }
+            const double i1 = e.inc, i2 = e.inc * 1.0047, i3 = e.inc * (e.fifth ? 1.4983 : 0.5);
+            e.pos += i1; if (e.pos >= 1.0) e.pos -= 1.0;
+            e.ph2 += i2; if (e.ph2 >= 1.0) e.ph2 -= 1.0;
+            e.ph3 += i3; if (e.ph3 >= 1.0) e.ph3 -= 1.0;
+            const double x = (2.0 * e.pos - 1.0 - sk::polyBlep (e.pos, i1))
+                           + 0.8 * (2.0 * e.ph2 - 1.0 - sk::polyBlep (e.ph2, i2))
+                           + 0.5 * (2.0 * e.ph3 - 1.0 - sk::polyBlep (e.ph3, i3));
+            e.dgS += (e.dg - e.dgS) * 0.01;
+            return e.lpB.process (e.lpA.process (e.hornLp.process (x) * env * e.gain * e.dgS));
         }
 
         void spawnWash()
@@ -1029,6 +1494,18 @@ namespace sgc
         bool lMoved = false;
         sk::Drift ebbDrift;
         double clamor = 0.3, sens = 0.5, revAmt = 0.25;
+        // the host
+        static constexpr double kVoiceGain = 1.0, kDrumGain = 0.7, kHornGain = 0.5, kForgeGain = 0.9, kRoar = 1.5;
+        bool waves = true, drumSync = false;
+        double waveLen = 75.0, cries = 0.6, roarAmt = 0.5, drums = 0.45, horns = 0.5, forge = 0.6, hostBpm = 120.0;
+        double phaseU = kWaveStart, phaseFury = 1.0;
+        int phaseNow = phMelee, prevPhase = phMelee, drumStep = 0, roarK = 0;
+        double drumT = 0.0, drumPulse = 0.0, hornPulse = 0.0, hornTimer = 8.0, roarBoost = 0.0, roarG = 0.0, roarGT = 0.0, roarSend = 0.4;
+        std::array<sk::Biquad, 3> roarF {}, roarF2 {};
+        sk::Biquad roarHum, roarHum2;
+        sk::Lp1 roarLpA, roarLpB;
+        sk::Drift roarDrift, roarDrift2;
+        sk::Pan roarPanL, roarPanR;
         double levelLin = 1.0, dryAmt = 0.0, surge = 0.5, iNow = 0.5;
     };
 }

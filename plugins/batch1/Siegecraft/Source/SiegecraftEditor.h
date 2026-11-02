@@ -54,4 +54,5 @@ private:
     SiegeMap map;
     sk::ui::Row* sensRow = nullptr;
     sk::ui::Row* journeyRow = nullptr;
+    sk::ui::Row* waveRow = nullptr;
 };

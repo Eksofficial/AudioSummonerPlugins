@@ -14,10 +14,12 @@ namespace lgn
         pBanners, pBearing1, pBearing2, pBearing3, pWheel,
         // march
         pCharge, pChargeTime, pHalt, pPace,
+        // keep time: the legion marches on by itself, and shouts
+        pMarch, pCadence, pCry, pCryVoice,
         // walk: you move through the legion, the legion surges, everyone walks about
         pJourney, pRoute, pReach, pWalk, pTide, pEbb, pMilling,
         // drill
-        pWeight, pStaggerMode, pStaggerTime, pSync, pDivision,
+        pWeight, pStaggerMode, pStaggerTime, pSync, pDivision, pAnswer,
         // gear and ground
         pMail, pPlate, pGround, pBounce,
         // field
@@ -33,6 +35,8 @@ namespace lgn
     inline const char* const kDivisions[]    = { "1/32", "1/16", "1/8", "1/4", "1/2" };
     inline const char* const kGrounds[]      = { "Stone", "Earth", "Grass", "Wood", "Mud", "Snow" };
     inline const char* const kCrossovers[]   = { "80 Hz", "120 Hz" };
+    inline const char* const kMarches[]      = { "Off", "Steady", "L-R", "Double", "Halt", "Shout" };
+    inline const char* const kCryVoices[]    = { "Hu!", "Ha!", "Roar", "Howl", "Grunt" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -55,6 +59,10 @@ namespace lgn
         sk::cont (  "chargeTime", "Charge Time",      0.5f,   30.0f, 0.1f,    6.0f, 1, "s", 6.0f),
         sk::cont (  "halt",       "Halt At",          1.0f,  120.0f, 0.5f,    3.0f, 1, "m", 20.0f),
         sk::cont (  "pace",       "Pace",             0.0f,  100.0f, 1.0f,   40.0f, 0, "%"),
+        sk::choice ("march",      "Keep Marching",    kMarches, 0),
+        sk::cont (  "cadence",    "Cadence",         40.0f,  200.0f, 1.0f,  104.0f, 0, "/min"),
+        sk::cont (  "cry",        "Battle Cry",       0.0f,  100.0f, 1.0f,    0.0f, 0, "%"),
+        sk::choice ("cryVoice",   "Cry",              kCryVoices, 0),
         sk::cont (  "journey",    "Journey",          0.0f,  100.0f, 1.0f,    0.0f, 0, "%"),
         sk::choice ("route",      "Route",            kRoutes, 0),
         sk::cont (  "reach",      "Route Length",     5.0f,  200.0f, 1.0f,   40.0f, 0, "m", 40.0f),
@@ -67,6 +75,7 @@ namespace lgn
         sk::cont (  "staggerTime","Stagger Time",    10.0f, 1000.0f, 1.0f,  250.0f, 0, "ms", 200.0f),
         sk::toggle ("sync",       "Sync to Tempo",    false),
         sk::choice ("division",   "Division",         kDivisions, 1),
+        sk::cont (  "answer",     "Answer",           0.0f, 4000.0f, 10.0f,   0.0f, 0, "ms", 900.0f),
         sk::cont (  "mail",       "Mail",             0.0f,  100.0f, 1.0f,    0.0f, 0, "%"),
         sk::cont (  "plate",      "Plate",            0.0f,  100.0f, 1.0f,    0.0f, 0, "%"),
         sk::choice ("ground",     "Ground",           kGrounds, 1),
@@ -136,6 +145,24 @@ namespace lgn
                                      { pRoute, 2 }, { pWalk, 25 }, { pReach, 20 }, { pMilling, 25 }, { pGround, 1 }, { pMail, 20 }, { pReverb, 12 } } },
             { "Retreat",           { { pRanks, 20 }, { pChaos, 45 }, { pSpread, 50 }, { pFormation, 0 }, { pDistance, 6 }, { pDepth, 10 },
                                      { pCharge, 1 }, { pChargeTime, 10 }, { pHalt, 90 }, { pAir, 60 }, { pReverb, 25 } } },
+            { "Legion Marches On", { { pMarch, 1 }, { pCadence, 108 }, { pRanks, 24 }, { pChaos, 25 }, { pSpread, 40 }, { pFormation, 0 }, { pDistance, 15 },
+                                     { pDepth, 15 }, { pMail, 25 }, { pGround, 1 }, { pReverb, 18 } } },
+            { "Left, Right",       { { pMarch, 2 }, { pCadence, 116 }, { pRanks, 16 }, { pChaos, 20 }, { pFormation, 5 }, { pPace, 35 }, { pDistance, 8 }, { pDepth, 30 },
+                                     { pMail, 20 }, { pGround, 0 }, { pReverb, 15 } } },
+            { "Spartan Chant",     { { pMarch, 5 }, { pCryVoice, 0 }, { pCadence, 84 }, { pRanks, 32 }, { pChaos, 15 }, { pSpread, 50 }, { pFormation, 7 }, { pDistance, 9 },
+                                     { pPlate, 40 }, { pWeight, -2 }, { pGround, 1 }, { pReverb, 30 }, { pDecay, 2.4f } } },
+            { "Haka",              { { pMarch, 4 }, { pCry, 90 }, { pCryVoice, 1 }, { pCadence, 96 }, { pRanks, 20 }, { pChaos, 30 }, { pFormation, 0 }, { pDistance, 6 },
+                                     { pDepth, 4 }, { pGround, 1 }, { pBounce, 60 }, { pReverb, 15 } } },
+            { "Call and Answer",   { { pAnswer, 1200 }, { pCry, 80 }, { pCryVoice, 1 }, { pRanks, 28 }, { pChaos, 40 }, { pSpread, 70 }, { pDistance, 20 }, { pDepth, 20 },
+                                     { pReverb, 30 }, { pCliffs, 30 } } },
+            { "Drill Sergeant",    { { pAnswer, 1000 }, { pSync, 1 }, { pCry, 70 }, { pCryVoice, 0 }, { pFormation, 7 }, { pChaos, 10 }, { pRanks, 16 }, { pDistance, 10 },
+                                     { pMilling, 5 }, { pReverb, 20 } } },
+            { "Roaring Host",      { { pCry, 100 }, { pCryVoice, 2 }, { pRanks, 32 }, { pChaos, 60 }, { pSpread, 120 }, { pDistance, 30 }, { pDepth, 30 }, { pFrontage, 120 },
+                                     { pReverb, 35 }, { pDecay, 2.8f } } },
+            { "Wolf Pack",         { { pCry, 90 }, { pCryVoice, 3 }, { pRanks, 10 }, { pFormation, 4 }, { pDistance, 35 }, { pDepth, 25 }, { pChaos, 70 }, { pWheel, 4 },
+                                     { pGround, 2 }, { pReverb, 45 }, { pDecay, 3.5f }, { pCliffs, 40 } } },
+            { "Double Time Assault", { { pMarch, 3 }, { pCadence, 150 }, { pCharge, 1 }, { pChargeTime, 12 }, { pDistance, 80 }, { pHalt, 6 }, { pRanks, 28 },
+                                     { pFormation, 1 }, { pCry, 60 }, { pCryVoice, 2 }, { pMail, 30 }, { pAir, 60 }, { pReverb, 22 } } },
         };
         return p;
     }
@@ -146,7 +173,7 @@ namespace lgn
         switch (p)
         {
             case pRanks: return "How many copies of your sound stand on the field (1 to 32). Each has its own place, timing and colour.";
-            case pChaos: return "How different each copy is: timing, a slow pitch drift, level and tone. Low is a drilled line, high is a rabble.";
+            case pChaos: return "How different each copy is: timing, a slow pitch drift, level, tone and the body of its sound (and its voice). Low is a drilled line, high is a rabble.";
             case pSpread: return "How big each copy is: 0% a point, 100% spills into the speakers either side, 200% a decorrelated wash all around you.";
             case pStagger: return "Spreads the copies' hits in time, in the Stagger Order: one stomp becomes a rank stamping down the line.";
             case pFormation: return "How the legion stands around each banner: a line, a wedge, two wings, behind you, a ring, a marching column, loose skirmishers or a tight shield block.";
@@ -164,6 +191,11 @@ namespace lgn
             case pChargeTime: return "How long the charge (or the walk back) takes.";
             case pHalt: return "Where the charge stops.";
             case pPace: return "How fast a Column marches past and how restlessly Skirmishers roam.";
+            case pMarch: return "The legion keeps marching by itself, on its own feet: your last hit (or a boot on the ground until you play one) at the Cadence. Steady, L-R (left and right foot), Double (double time), Halt (three stamps and a rest) or Shout (three stamps and a battle cry).";
+            case pCadence: return "Steps per minute of Keep Marching (with Sync to Tempo on, one step per beat of the host).";
+            case pCry: return "Every copy shouts on your accents (or on the march's accent): a legion's battle cry, each voice its own, from its own place, at its own time.";
+            case pCryVoice: return "What the legion shouts: Hu! and Ha! (drilled, short), Roar, Howl (rising and falling) or Grunt.";
+            case pAnswer: return "The legion answers you: every copy repeats what you played this long after you (0 = with you). With Sync to Tempo on, it lands on a beat. Call, and the legion answers.";
             case pJourney: return "Where you stand on your route through the legion: 0 at the start, 100 at the end. The legion stays put and you walk past it. Automate it, or use Walk Time.";
             case pRoute: return "Advance: straight ahead through the ranks. Flank: an arc round the side, looking at the legion.";
             case pReach: return "How long the route is.";
@@ -174,7 +206,7 @@ namespace lgn
             case pWeight: return "Transposes every copy: down for giants and heavy armour, up for small and light.";
             case pStaggerMode: return "Who hits first: at random, front rank first, back rank first, left to right, a ripple around you, or two alternating volleys.";
             case pStaggerTime: return "The longest stagger between the first and last copy.";
-            case pSync: return "Locks the stagger to the host tempo: each copy lands on a step of the Division (up to 8 steps, set by Stagger).";
+            case pSync: return "Locks the stagger to the host tempo (each copy lands on a step of the Division, up to 8 steps, set by Stagger), Keep Marching to one step per beat and Answer to whole beats.";
             case pDivision: return "The step size of the synced stagger.";
             case pMail: return "Chainmail: a jingle of rings on every hit of every copy, from its own place.";
             case pPlate: return "Plate armour: a metal clank on every hit of every copy, each tuned differently.";

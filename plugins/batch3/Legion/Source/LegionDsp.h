@@ -28,10 +28,18 @@
 //              channel once (not smeared by the copies), timed to the front rank.
 //   Fold     - measures how much of the legion survives a fold-down to stereo
 //              (or mono, from stereo), and can play the fold-down to check.
+//   March    - Keep Marching (1.2): the legion goes on stamping by itself at the
+//              Cadence, with your last hit (or a synthesised boot until you play
+//              one), in a pattern (steady, left-right, double time, halt, shout).
+//   Cry      - every copy shouts (sk::Shout) on your accents or the march's,
+//              each with its own voice, place and reaction time.
+//   Answer   - every copy repeats you this long after you: call and response.
+//   Chaos also gives every copy its own body (a resonance of its own).
 // The engine is plain C++ (no JUCE) and doesn't allocate in process().
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkShout.h"
 #include "LegionParams.h"
 #include <algorithm>
 #include <array>
@@ -53,6 +61,8 @@ namespace lgn
             float foldDb = 0.0f;
             float bannerDist[NBan] {};   // how far each banner is from where you are now
             float lx = 0, ly = 0, heading = 0, tide = 0;   // you on your route, and the tide
+            float step = 0, cry = 0;                        // the march's footfall and the cry, for the map
+            bool marching = false, ownStep = false;         // ownStep: the march uses your hit (not the boot)
             bool foldValid = false, foldListen = false;
             int banners = 1, formation = 0, ranks = 12, mode = 0;
         };
@@ -62,9 +72,16 @@ namespace lgn
         {
             sr = sampleRate;
             ebbDrift.set (sr, 13.0);
-            inRing.init ((int) (sr * 4.5));
-            onRing.init ((int) (sr * 4.5));
-            lfeRing.init ((int) (sr * 4.5));
+            inRing.init ((int) (sr * 6.5));
+            onRing.init ((int) (sr * 6.5));
+            cryRing.init ((int) (sr * 6.5));
+            lfeRing.init ((int) (sr * 6.5));
+            rawRing.init ((int) (sr * 0.02));
+            mCap = (int) (0.7 * sr);
+            for (auto& b : mBuf) b.assign ((size_t) mCap, 0.0f);
+            makeBoot();
+            mFast.set (sr, 0.0005, 0.030);
+            mSlow.set (sr, 0.030, 0.350);
             reverb.prepare (sr, 2.0, 4242u);
             limiter.prepare (sr);
             spatial.prepare (sr);
@@ -73,6 +90,7 @@ namespace lgn
             slowEnv.set (sr, 0.030, 0.350);
             revHp.c = sk::lpCoef (150.0, sr);
             foldK = 1.0 - std::exp (-1.0 / (0.3 * sr));
+            accDecay = std::exp (-1.0 / (2.5 * sr));
             for (auto& f : foldHp) f.highpass (sr, 300.0, 0.7071);
             for (auto& e : ents)
             {
@@ -106,7 +124,10 @@ namespace lgn
 
         void reset()
         {
-            inRing.clear(); onRing.clear(); lfeRing.clear();
+            inRing.clear(); onRing.clear(); lfeRing.clear(); cryRing.clear(); rawRing.clear();
+            for (auto& pl : players) pl.on = false;
+            mRec = false; mRefr = 0; mCount = 0.0; mHalf = 0; mBar = 0; accPeak = 0.0; stepPulse = cryPulse = 0.0;
+            mFast.v = mSlow.v = 0.0; accWait = 0; accMax = 0.0;
             reverb.reset();
             limiter.reset();
             for (auto& r : vRing) r.clear();
@@ -163,6 +184,7 @@ namespace lgn
                 e.skA = e.rSkA * 0.5; e.skR = e.rSkR;
                 e.gW1 = 0.25 + 0.45 * r.uni(); e.gW2 = 0.25 + 0.45 * r.uni();
                 e.gPh1 = r.uni() * sk::twoPi; e.gPh2 = r.uni() * sk::twoPi;
+                e.rBodyF = r.uni(); e.rBodyG = r.bip(); e.rSize = r.bip(); e.rReact = r.uni();
             }
             gRng.seed (seed * 977u + 5u);
             traitsMade = true;
@@ -208,6 +230,11 @@ namespace lgn
             tide      = v[pTide] / 100.0;
             ebb       = v[pEbb] / 100.0;
             milling   = v[pMilling] / 100.0;
+            marchMode = std::max (0, std::min (5, (int) std::lround (v[pMarch])));
+            cadence   = std::max (20.0, (double) v[pCadence]);
+            cryAmt    = v[pCry] / 100.0;
+            cryVoice  = std::max (0, std::min (4, (int) std::lround (v[pCryVoice])));
+            answerS   = v[pAnswer] / 1000.0;
             weight    = v[pWeight];
             staggerMode = std::max (0, std::min (5, (int) std::lround (v[pStaggerMode])));
             staggerS  = v[pStaggerTime] / 1000.0;
@@ -237,20 +264,47 @@ namespace lgn
         //======================================================================
         inline void process (double inL, double inR, double* out)
         {
-            const double in = 0.5 * (inL + inR);
+            const double inRaw = 0.5 * (inL + inR);
+            rawRing.push (inRaw);
+
+            // Keep Marching: the legion's own feet (your last hit at the cadence), mixed into what the copies hear
+            bool genCry = false;
+            double gen = 0.0;
+            if (marchMode > 0)
+            {
+                marchCapture (inRaw);
+                gen = marchTick (genCry);
+            }
+            else if (mRec) mRec = false;
+            const double in = inRaw + gen;
             inRing.push (in);
             lfeRing.push (lfeB.process (lfeA.process (in)));
 
-            // transients of the input, for the gear (read later at each copy's own delay)
+            // transients of the input, for the gear and the cry (read later at each copy's own delay)
             const double fe = fastEnv.process (in), se = slowEnv.process (in);
-            double onv = 0.0;
+            double onv = 0.0, cv = 0.0;
             if (refr > 0) --refr;
             else if (fe > 0.003 && fe > 1.8 * se + 0.001)
             {
                 onsetHold = 3; onsetAmp = std::min (1.5, fe); refr = (int) (0.07 * sr); excite = 1.0;
+                accWait = (int) (0.012 * sr); accMax = 0.0;   // judge the hit once it has peaked
             }
+            if (accWait > 0)
+            {
+                accMax = std::max (accMax, fe);
+                if (--accWait == 0)
+                {
+                    if (marchMode == 0 && cryAmt > 0.0 && accMax > 0.55 * accPeak) cv = 1.0;   // an accent: the legion shouts
+                    accPeak = std::max (accMax, accPeak);
+                }
+            }
+            accPeak *= accDecay;
             if (onsetHold > 0) { onv = onsetAmp; --onsetHold; }
+            if (genCry) cv = 1.0;
+            if (cv > 0.0) { cryPulse = 1.0; cryHold = 3; }
             onRing.push (onv);
+            cryRing.push (cryHold > 0 ? 1.0 : 0.0);
+            if (cryHold > 0) --cryHold;
 
             if (++ctl >= kCtl) { ctl = 0; control(); }
 
@@ -325,8 +379,19 @@ namespace lgn
                     }
                 }
 
-                x = e.tone.process (x);
+                x = e.body.process (e.tone.process (x));
                 x = e.g2.process (e.g1.process (x));
+
+                // the cry: this copy shouts when the accent reaches it, after its own reaction time
+                if (cryOn)
+                {
+                    if (cryRing.readInt ((int) dA) > 0.0 && e.cryWait < 0 && (! e.sh.on || e.sh.t > 0.6 * e.sh.dur))
+                        e.cryWait = (int) ((0.005 + chaos * 0.07 * e.rReact) * sr);
+                    if (e.cryWait >= 0 && --e.cryWait < 0)
+                        e.sh.start (sr, e.rng, cryKind(), cryBaseSize * (1.0 + 0.16 * e.rSize), cryLevel, cryVowel());
+                    if (e.sh.on) x += e.sh.tick (e.rng);
+                }
+
                 x = e.lpB.process (e.lpA.process (x));
 
                 e.lvl += (e.lvlT - e.lvl) * 0.003;
@@ -441,6 +506,7 @@ namespace lgn
             }
             for (int b = 0; b < NBan; ++b) { vw.bannerAz[b] = (float) bRelAz[b]; vw.bannerDist[b] = (float) bRelD[b]; }
             vw.lx = (float) lx; vw.ly = (float) ly; vw.heading = (float) lh; vw.tide = (float) tideNow;
+            vw.step = (float) stepPulse; vw.cry = (float) cryPulse; vw.marching = marchMode > 0; vw.ownStep = mActive != 2;
             vw.dist = (float) distEff;
             vw.depth = (float) depthNow;
             vw.charge = (float) chargeNow;
@@ -486,7 +552,7 @@ namespace lgn
         {
             // traits
             double rJx = 0, rJy = 0, rTime = 0, rStag = 0, rTone = 0, rLvl = 0, rJit = 1, jInc = 0, jPh = 0;
-            double rPlate = 0, rMail = 0, rSkA = 0, rSkR = 0;
+            double rPlate = 0, rMail = 0, rSkA = 0, rSkR = 0, rBodyF = 0, rBodyG = 0, rSize = 0, rReact = 0;
             // place
             double x = 0, y = 10, tx = 0, ty = 10, az = 0, r = 10;
             double keyFb = 0, keyLr = 0, keyRip = 0;
@@ -500,7 +566,9 @@ namespace lgn
             sk::Shifter shA, shB;
             // sound
             double gain = 0, gTgt = 0, lvl = 0, lvlT = 0, send = 0.2, bG = 0, bGT = 0, bDelta = 0;
-            sk::Biquad tone, g1, g2, mailBp;
+            sk::Biquad tone, body, g1, g2, mailBp;
+            sk::Shout sh;
+            int cryWait = -1;
             sk::Lp1 lpA, lpB;
             sk::Env env;
             double mailEnv = 0, mailDecay = 0.999, gust = 0, gustT = 0, gustTimer = 0;
@@ -515,7 +583,8 @@ namespace lgn
 
         void resetEntity (Entity& e)
         {
-            e.tone.reset(); e.g1.reset(); e.g2.reset(); e.mailBp.reset();
+            e.tone.reset(); e.body.reset(); e.g1.reset(); e.g2.reset(); e.mailBp.reset();
+            e.sh.on = false; e.cryWait = -1;
             e.lpA.s = e.lpB.s = 0.0;
             e.env.v = 0.0;
             for (auto& m : e.mode) m.reset();
@@ -537,6 +606,7 @@ namespace lgn
             for (auto& e : ents)
             {
                 e.tone.highShelf (sr, 2500.0, chaos * 6.0 * e.rTone);
+                e.body.peaking (sr, 280.0 * std::pow (2.0, 3.6 * e.rBodyF), 1.6, chaos * 7.0 * e.rBodyG);   // its own body
                 switch (ground)
                 {
                     case 0:  e.g1.highShelf (sr, 3500.0, 2.5);   e.g2.peaking (sr, 2200.0, 1.0, 1.5); break;   // stone
@@ -557,6 +627,128 @@ namespace lgn
                 e.jAmp = chaos * e.rJit * 0.004 * sr;
             }
             xfStep = 1.0 / (0.03 * sr);
+            cryOn = cryAmt > 0.0 || marchMode == 5;
+            cryLevel = std::max (cryAmt, marchMode == 5 ? 0.7 : 0.0) * kCryGain;
+            cryBaseSize = std::pow (2.0, -weight / 24.0);
+            if (marchMode > 0 && prevMarch == 0) { mCount = 0.0; mHalf = 0; mBar = 0; }
+            prevMarch = marchMode;
+        }
+
+        int cryKind() const
+        {
+            static constexpr int kinds[5] = { sk::Shout::Chant, sk::Shout::Chant, sk::Shout::Roar, sk::Shout::Howl, sk::Shout::Grunt };
+            return kinds[cryVoice];
+        }
+        int cryVowel() const { return cryVoice == 0 ? 2 : (cryVoice == 1 ? 0 : -1); }
+
+        //======================================================================
+        // Keep Marching
+        void makeBoot()
+        {
+            // a boot coming down on the ground: a low thump, a crunch and some grit
+            sk::Rng r; r.seed (4711u);
+            auto& b = mBuf[2];
+            const int len = std::min (mCap - 1, (int) (0.32 * sr));
+            sk::Biquad crunch; crunch.bandpass (sr, 1300.0, 1.1);
+            sk::Biquad grit; grit.highpass (sr, 3500.0, 0.7);
+            double ph = 0.0, pk = 0.0;
+            for (int i = 0; i < len; ++i)
+            {
+                const double t = i / sr;
+                ph += (62.0 + 70.0 * std::exp (-t / 0.012)) / sr;
+                const double thump = sk::sin01 (ph) * std::exp (-t / 0.075) * std::min (1.0, t / 0.0015);
+                const double cr = crunch.process (r.bip()) * std::exp (-t / 0.03) * 1.3;
+                const double gr = (r.uni() < 0.02 ? r.bip() : 0.0) * std::exp (-t / 0.06) * 0.8 + grit.process (r.bip()) * std::exp (-t / 0.008) * 0.3;
+                b[(size_t) i] = (float) (thump + cr + gr);
+                pk = std::max (pk, std::abs ((double) b[(size_t) i]));
+            }
+            const int fade = (int) (0.01 * sr);
+            for (int i = 0; i < len; ++i)
+            {
+                b[(size_t) i] *= (float) (0.7 / std::max (pk, 1.0e-6));
+                if (i > len - fade) b[(size_t) i] *= (float) (len - i) / (float) fade;
+            }
+            mLen[2] = len;
+            mActive = 2;
+        }
+
+        // a hit on your input becomes the legion's step
+        void marchCapture (double x)
+        {
+            const double f = mFast.process (x), sl = mSlow.process (x);
+            if (mRefr > 0) --mRefr;
+            if (mRec)
+            {
+                auto& b = mBuf[(size_t) mRecBuf];
+                b[(size_t) mRecLen++] = (float) x;
+                mRecPeak = std::max (mRecPeak, std::abs (x));
+                mQuiet = f < mRecPeak * 0.02 ? mQuiet + 1 : 0;
+                const bool next = mRecLen > (int) (0.12 * sr) && f > sl * 2.2 && f > mRecPeak * 0.3;
+                if (mRecLen >= mCap - 1 || (mRecLen > (int) (0.06 * sr) && mQuiet > (int) (0.04 * sr)) || next)
+                {
+                    mRec = false;
+                    mRefr = (int) (0.1 * sr);
+                    if (mRecPeak > 1.0e-3 && mRecLen > (int) (0.03 * sr))
+                    {
+                        const int fade = std::min (mRecLen / 4, (int) (0.006 * sr));
+                        for (int i = 0; i < fade; ++i) b[(size_t) (mRecLen - 1 - i)] *= (float) i / (float) fade;
+                        mLen[(size_t) mRecBuf] = mRecLen;
+                        mActive = mRecBuf;
+                    }
+                }
+                return;
+            }
+            if (mRefr > 0 || ! (f > 0.004 && f > 2.0 * sl + 0.001)) return;
+            mRec = true;
+            mRecBuf = mActive == 0 ? 1 : 0;
+            for (auto& pl : players) if (pl.on && pl.buf == mRecBuf) pl.on = false;
+            mRecLen = 0; mRecPeak = 0.0; mQuiet = 0;
+            const int pre = (int) (0.003 * sr);
+            for (int k = pre; k >= 0; --k) mBuf[(size_t) mRecBuf][(size_t) mRecLen++] = (float) rawRing.readInt (k);
+        }
+
+        // the legion's feet: a step every half beat of the pattern
+        double marchTick (bool& cry)
+        {
+            const double stepS = 60.0 / (syncOn ? std::max (20.0, bpmNow) : cadence);
+            mCount -= 1.0;
+            if (mCount <= 0.0)
+            {
+                mCount = std::max (1.0, mCount + stepS * 0.5 * sr);
+                const int h = mHalf;
+                mHalf = (mHalf + 1) & 7;
+                if (mHalf == 0) mBar = (mBar + 1) & 1;
+                double g = 0.0, rate = 1.0;
+                const bool accentCry = h == 0 && mBar == 0 && cryAmt > 0.0;
+                switch (marchMode)
+                {
+                    case 1:  if ((h & 1) == 0) { g = h == 0 ? 1.0 : 0.8; rate = (h & 2) ? 0.97 : 1.0; } cry = accentCry; break;           // steady
+                    case 2:  if ((h & 1) == 0) { const bool left = (h & 2) == 0; g = left ? 1.0 : 0.72; rate = left ? 1.0 : 0.9; } cry = accentCry; break;   // left, right
+                    case 3:  g = (h & 1) ? 0.6 : (h == 0 ? 1.0 : 0.85); rate = (h & 1) ? 1.04 : 1.0; cry = accentCry; break;            // double time
+                    case 4:  if (h == 0 || h == 2) g = 0.85; else if (h == 4) { g = 1.15; cry = cryAmt > 0.0; } break;                     // halt: three stamps and a rest
+                    default: if (h == 0 || h == 2 || h == 4) g = h == 4 ? 1.1 : 0.85; else if (h == 6) cry = true; break;                   // shout
+                }
+                if (g > 0.0)
+                {
+                    Player* best = &players[0];
+                    for (auto& pl : players) { if (! pl.on) { best = &pl; break; } if (pl.pos > best->pos) best = &pl; }
+                    best->on = true; best->buf = mActive; best->pos = 0.0; best->rate = rate; best->gain = g;
+                    stepPulse = 1.0;
+                }
+            }
+            double y = 0.0;
+            for (auto& pl : players)
+            {
+                if (! pl.on) continue;
+                const auto& b = mBuf[(size_t) pl.buf];
+                const int len = mLen[(size_t) pl.buf];
+                const int i0 = (int) pl.pos;
+                if (i0 >= len - 1) { pl.on = false; continue; }
+                const double fr = pl.pos - i0;
+                y += (b[(size_t) i0] * (1.0 - fr) + b[(size_t) (i0 + 1)] * fr) * pl.gain;
+                pl.pos += pl.rate;
+            }
+            return y;
         }
 
         // The steps of one stagger division, in seconds.
@@ -718,6 +910,16 @@ namespace lgn
             cliffDT = sk::clampd (2.0 * cliffM / 343.0 * sr, 1.0, (double) cRing[0].size - 8.0);
             if (cliffD < 0.0) cliffD = cliffDT;
 
+            stepPulse *= std::exp (-dt * 8.0);
+            cryPulse *= std::exp (-dt * 3.0);
+            answerNow = answerS;
+            if (syncOn && answerS > 0.0)
+            {
+                const double beat = 60.0 / std::max (20.0, bpmNow);
+                answerNow = std::max (1.0, std::round (answerS / beat)) * beat;
+            }
+            answerNow = std::min (answerNow, 4.0);
+
             const double kMove = snapAll ? 1.0 : 1.0 - std::exp (-dt / 0.45);
             const double step = 1.0 / kCtl;
             const double sync = divisionSeconds();
@@ -798,7 +1000,7 @@ namespace lgn
                     stagS = std::min (3.0, std::min (steps - 1, (int) std::floor (f * steps)) * sync);
                 }
                 else stagS = stagger * staggerS * f;
-                const double off = (stagS + chaos * e.rTime * 0.035) * sr;
+                const double off = (stagS + chaos * e.rTime * 0.035 + answerNow) * sr;
                 if (snap) { e.offA = e.offB = off; e.xf = false; }
                 else if (! e.xf && std::abs (off - e.offA) > 0.002 * sr)
                 {
@@ -901,6 +1103,11 @@ namespace lgn
         double bpmNow = 120.0;
         double journeyP = 0.0, reach = 40.0, walkS = 0.0, tide = 0.0, ebb = 0.25, milling = 0.3;
         int route = 0;
+        // keep time, cry, answer
+        static constexpr double kCryGain = 2.0;
+        int marchMode = 0, prevMarch = 0, cryVoice = 0;
+        double cadence = 104.0, cryAmt = 0.0, answerS = 0.0, answerNow = 0.0, cryLevel = 0.0, cryBaseSize = 1.0;
+        bool cryOn = false;
 
         // state
         int ctl = 0, refr = 0, onsetHold = 0;
@@ -914,8 +1121,18 @@ namespace lgn
         sk::Drift ebbDrift;
         bool foldListen = false;
 
+        struct Player { bool on = false; int buf = 0; double pos = 0, rate = 1, gain = 1; };
+        std::array<std::vector<float>, 3> mBuf {};   // two for your captured hits (one plays while the other records), one for the boot
+        std::array<int, 3> mLen {};
+        std::array<Player, 4> players {};
+        int accWait = 0, mCap = 1, mActive = 2, mRecBuf = 0, mRecLen = 0, mQuiet = 0, mRefr = 0, mHalf = 0, mBar = 0, cryHold = 0;
+        bool mRec = false;
+        double accMax = 0.0, mRecPeak = 0.0, mCount = 0.0, accPeak = 0.0, accDecay = 0.99995, stepPulse = 0.0, cryPulse = 0.0;
+        sk::Env mFast, mSlow;
+        sk::Ring cryRing, rawRing;
+
         std::array<Entity, NE> ents {};
-        sk::Ring inRing, onRing, lfeRing;
+        sk::Ring inRing, onRing, lfeRing;   // (cryRing and rawRing are with Keep Marching)
         std::array<sk::Ring, sk::MaxV> vRing {}, cRing {};
         std::array<std::array<int, kTaps>, sk::MaxV> vTapD {};
         std::array<std::array<double, kTaps>, sk::MaxV> vTapG {};

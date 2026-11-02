@@ -132,7 +132,8 @@ presets, bypass, undo, Ceiling limiter, Lock Randomness and stereo / binaural /
 - **Ranks** (1 to 32): how many copies stand on the field. Each fades in or
   out, so automation never clicks.
 - **Chaos** (0 to 100%): how different each copy is: time offset, a slow pitch
-  drift (doppler jitter on its delay, so hits stay sharp), level and tone.
+  drift (doppler jitter on its delay, so hits stay sharp), level, tone and its
+  own body (a resonance of its own).
   Every copy's offsets come from the seed, so **Reroll Legion** gives a new
   legion and Lock Randomness repeats it exactly.
 - **Spread** (0 to 200%): how big each copy is. At 0% each copy is a point; at
@@ -153,8 +154,16 @@ presets, bypass, undo, Ceiling limiter, Lock Randomness and stereo / binaural /
   formation around its own banner.
 
 ### MARCH tab
-- **Banner I / II / III**: where each banner stands around you. **Wheel**
-  turns the whole legion (degrees per second).
+- **Banner I / II / III** (automatable; set by dragging the banners on the
+  field): where each banner stands around you. **Wheel** turns the whole legion
+  (degrees per second).
+- **Keep Marching**: the legion goes on stamping by itself at the **Cadence**
+  (40 to 200 steps a minute; one per beat with Sync to Tempo), with your last
+  hit, or a synthesised boot until you play one. Patterns: Steady, L-R, Double,
+  Halt (three stamps and a rest), Shout (three stamps and a battle cry).
+- **Battle Cry** and **Cry** (Hu!, Ha!, Roar, Howl, Grunt): every copy shouts
+  on your accents (or the march's), each voice its own (kit `sk::Shout`), from
+  its own place, after its own reaction time.
 - **Charge**: the legion charges from Distance to **Halt At** over **Charge
   Time** (eased, with true doppler); turn it off and it walks back. Halt At
   beyond Distance is a retreat. **Pace**: how fast a Column passes and how
@@ -162,6 +171,8 @@ presets, bypass, undo, Ceiling limiter, Lock Randomness and stereo / binaural /
 
 ### DRILL tab
 - **Weight** (+/-12 semitones): transposes every copy, down for giants.
+- **Answer** (0 to 4 s): every copy repeats you this long after you (call and
+  response); whole beats with Sync to Tempo.
 - **Stagger Order**: Random, Front to Back, Back to Front, Left to Right,
   Ripple (around you), Volley (two alternating ranks). **Stagger Time** (10 to
   1000 ms). **Sync to Tempo** puts each copy on a step of the **Division**
@@ -224,7 +235,10 @@ isn't saved, and the editor re-sends it if Lock Randomness restarts the engine.
 Init, Drill Line, Marching Column, Ambush Ring, Flanking Cavalry, Shield Wall,
 Distant Host, Rabble, Swarm of Feet, Hall of Echoes, One Giant, Three Banners,
 Charge of the Host, Volley Drums, Valley Watch, Snowbound Patrol, Bog March,
-Wooden Bridge, Surrounded, Retreat.
+Wooden Bridge, Surrounded, Walk the Ranks, Through the Camp, Ebbing Host,
+Closing In, Passing Column, Retreat, Legion Marches On, Left, Right, Spartan
+Chant, Haka, Call and Answer, Drill Sergeant, Roaring Host, Wolf Pack, Double
+Time Assault.
 
 ### Code
 - `Legion/Source/LegionDsp.h`: plain C++ engine (namespace `lgn`), a fixed
@@ -232,7 +246,7 @@ Wooden Bridge, Surrounded, Retreat.
   with crossfaded read heads; the kit's `Spatial` (its own LFE at 0; Legion
   writes the LFE itself), `BinObj`, `Shifter` (only for Weight), `Fdn8` and
   `Limiter`.
-- `Legion/Source/LegionParams.h`: 38 parameters, 20 presets and `?` help.
+- `Legion/Source/LegionParams.h`: parameters, presets and `?` help.
 - `Legion/Source/LegionProcessor.*`: `LegionTraits` and
   `sk::SkProcessor<LegionTraits>`; no `product`, so it's free. Command 0/1
   turns Listen Folded on/off.

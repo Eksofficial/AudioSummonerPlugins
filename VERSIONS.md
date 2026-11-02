@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.0.0 | Leviathan | 1.3.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.1 | Lich | 1.5.0 |
-| Siegecraft | 1.4.0 | | |
+| Siegecraft | 1.5.0 | | |
 | Haunt | 1.1.0 | Portal | 1.2.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
 | Hearth | 1.1.0 | Mimic | 1.5.1 |
@@ -40,12 +40,31 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.0.0 |
 | | | Polymorph | 1.7.0 |
 | Descent | 1.1.0 | SirLongbody | 1.2.0 |
-| Legion | 1.1.0 | Corruption | 1.0.0 |
+| Legion | 1.2.0 | Corruption | 1.0.0 |
 | | | Congregation | 1.0.0 |
 | | | Ono | 1.0.0 |
 
 ## Changelog
 Newest first.
+
+### Siegecraft 1.5.0, Legion 1.2.0 (2026-11-02, pushed; not built or auditioned yet)
+"Quite boring": both were spatially right but had nothing human in them and no shape over time. New parameters only (old sessions open; Siegecraft's open with Battle Flow on Waves and the host at its defaults), sound changes, so MINOR.
+- **Kit**: adds `SkShout.h` (opt-in, nothing else uses it): `sk::Shout`, a synthetic human shout (roar, effort grunt, death scream, drilled chant, moan, two-syllable command, howl) from a band-limited glottal saw with a growl and jitter plus breath through four formants, with a pitch, vowel and loudness contour per kind; and `sk::polyBlep`.
+- **Siegecraft: the host.** New HOST tab (tabs are now BATTLE, HOST, PLACES, MARCH, ARSENAL, OUTPUT):
+  - **Battle Cries**: grunts in the Shield Wall's clashes, now and then a death scream, the archers' order before each volley ("loose!"), riders roaring through a charge, war cries in the melee, the wounded moaning out on the field when the fighting dies down. Every voice is its own pitch and size, from its own place, after its time of flight.
+  - **Army Roar**: the whole army as one roar from where the fighting is (formant-shaped noise that opens from O to A with Fury), swelling with Fury and bursting at the clash.
+  - **War Drums**: the enemy's drummers behind their lines (and yours behind you at the muster), a few drummers per beat never quite together; the pattern and tempo climb with Fury and stop in the lull. **Drums on Tempo** locks them to the host.
+  - **War Horns**: the call to arms (theirs, then yours answering), your advance, the charge (cavalry sound it as they go), the clash, and the recall when they fall back; in an endless battle, a call now and then.
+  - **Forged Steel**: the Shield Wall's hits are now mostly synthesised, each one different: blade on blade (an inharmonic ring with a beating twin, sometimes a scrape), blade on shield (a wooden thud and a short ring), axe or mace on a shield boss. Lower it to hear more of your captured hits.
+- **Siegecraft: Battle Flow.** **Waves** (new default) gives the battle an arc of **Wave Length** (20 to 240 s) that repeats: muster (drums build, horns call and answer), clash (horns, a roar from both sides, every regiment at once), melee, falter, lull (silence but the wounded, then a slow drum before the next muster). **Endless** is the old behaviour (Fury and Swell). The map shows the phase and the drums, horns and roar; the footer shows the phase.
+- **Siegecraft presets**: 7 new (The Battle Unfolds, War Drums at Dawn, Horns of the Host, Roar of Ten Thousand, Field of the Wounded, Drummers' Duel, Forge of War); Duel, Aftermath, Endless War, Tournament Melee, Ambush in the Forest, Arena Gladiators set Endless and their own host; others set their drums, horns and roar.
+- **Legion: Keep Marching.** The legion goes on stamping by itself at the **Cadence** (40 to 200 steps a minute, or one per beat with Sync to Tempo): your last hit (every new hit on the input replaces it) or, until you play one, a synthesised boot. Patterns: Steady, L-R (left and right foot), Double (double time), Halt (three stamps and a rest), Shout (three stamps and a battle cry). Every copy stamps with its own place, timing, gear and ground.
+- **Legion: Battle Cry.** Every copy shouts on your accents (or on the march's accent): **Hu!**, **Ha!**, **Roar**, **Howl** or **Grunt**, each voice its own pitch and size (Weight makes them bigger or smaller), from its own place, after its own reaction time (Chaos), through its own air and reverb.
+- **Legion: Answer** (0 to 4 s): every copy repeats you that long after you, so you call and the legion answers (with Sync to Tempo, on whole beats).
+- **Legion: every copy has a body.** Chaos now also gives each copy its own resonance (a peak somewhere from 280 Hz to 3.4 kHz), so a big legion stops sounding like one sound flanged.
+- **Legion UI**: the MARCH page has Wheel, the Charge, Keep Marching (pattern, Cadence) and the Battle Cry; the banners' bearings are no longer rows (drag the banners on the field; they stay automatable). DRILL gains Answer. The field shows "MARCHING ON YOUR STEP / THE BOOT" with the footfall, and the cry ringing out from the ranks.
+- **Legion presets**: 9 new (Legion Marches On, Left, Right, Spartan Chant, Haka, Call and Answer, Drill Sergeant, Roaring Host, Wolf Pack, Double Time Assault).
+- Offline tests: `plugins/batch1/Siegecraft/tests/t_sgc.cpp`, `plugins/batch3/Legion/tests/t_lgn.cpp`. The editors could not be compiled here (no JUCE): the first CI build is their first compile.
 
 ### ONO 1.0.0 (2026-11-02, pushed; not built or auditioned yet)
 - **New free plugin (Cantrip II, Rites frame)**: creature roars, grunts, snarls and breath for games, a different take on what Lich was for. Pick one of 10 creatures (Undead, Troll, Goblin, Orc, Ogre, Demon, Wraith, Beast, Dragon, Gargoyle) and one of 6 sounds (Spawn, Hit, Death, Attack Light, Attack Strong, Idle) and it renders 1 to 8 takes, each a different length and pitch, as mono 24-bit WAVs to drag out. Click a take to hear it; SUMMON renders a fresh batch.
