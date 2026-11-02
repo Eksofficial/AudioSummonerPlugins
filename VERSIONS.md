@@ -30,8 +30,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.1 | Lich | 1.3.1 |
-| Siegecraft | 1.2.0 | Forge | 1.2.0 |
-| Haunt | 1.1.0 | Portal | 1.1.0 |
+| Siegecraft | 1.3.0 | Forge | 1.2.0 |
+| Haunt | 1.1.0 | Portal | 1.2.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
 | Hearth | 1.1.0 | Mimic | 1.4.1 |
 | Weathercaller | 1.2.0 | Bonecrawl | 1.4.0 |
@@ -44,6 +44,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Siegecraft 1.3.0, Portal 1.2.0 (2026-11-02, pushed; not built or auditioned yet)
+Concept pass: both plugins reorganised around one clear idea. Parameters were removed or renamed (pre-release, so MINOR); old sessions and presets do not carry over.
+- **Siegecraft: Regiments.** The global scheduler is replaced by four regiments you place on the map (drag them): Shield Wall (steel flurries), Archers (volleys fired from their place), Cavalry (new: a charge of hoofbeats that sweeps across and closes in) and Siege Engines (siege fire). Each has a Level (0 = absent), Distance and Bearing. **Fury** (was Intensity), **Swell** (was Surge) and **Spread** are the big knobs. Removed: Front Line, Density, Battle Depth, Width, Steel, Arrows, Siege Fire, Distant Clamor, Steel Ring, Variation, Air Damping (the last three are fixed; the clamor follows Fury). The arsenal, capture, spatial rendering and starter hits are unchanged. 20 presets rewritten.
+- **Portal: Crossing.** One macro, **Crossing** (0 = our world, 100 = deep in the realm, the sound spiralling in to the gate), is the star control and is automatable. **Mode** now says what moves it: Hold (stays where you set it), Loop (swings to 100 and back, free or tempo synced), Teleport (button), Teleport on Hits. The gate is one place (Gate Direction, Gate Distance) instead of a position plus a size; the sound is Direction, Distance, Height. **Orbit** (whole turns per Loop Time) spins it around you in any mode. Removed: Path, Path Size, Portal X/Y/Size, Left/Right and Back/Front (now Direction and Distance), Teleport On. Realms and Warp unchanged except **Burning**: the generated roar, crackles, wood pops and hiss are gone; it is your sound in the heat haze, saturated and flickering. A Crossing bar on the map shows how far across you are; rows that don't apply to the current mode dim. 25 presets remapped.
 
 ### Forge 1.2.0, Polymorph 1.6.0 (2026-11-02, pushed; not built or auditioned yet)
 - **Forge 1.2.0**: engine and UI rewritten (same parameters, so old sessions and presets still load).

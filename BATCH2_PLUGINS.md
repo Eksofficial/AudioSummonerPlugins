@@ -150,19 +150,20 @@ the tab too); switching crossfades. The fourth tab is the output.
   Shift/Melt); double-click resets them.
 - Knobs: Heat, Spores, Melt, Mix. Output: Mix, Output, Ceiling, listening, RESEED.
 
-## Portal - move a sound through our world, and out of it
+## Portal - cross from our world into another
 A 3D panner: direction, height, distance, air, time of flight (true doppler)
-and a little room, rendered for stereo, binaural or 5.1/7.1. A **Portal** stands
-where you drag it; the closer the sound gets to its middle (or the farther it
-goes through it) the deeper it is in the other **Realm**: Void, Drowned,
-Ethereal, Burning or Mirror (backwards shards, and its side of the room flips).
-Burning is a fire made of your sound: it shimmers in the heat haze, saturates
-and flickers like a flame over a low roar that follows it, with crackles, wood
-pops and a soft hiss; it goes out when you stop.
-**Drag** places the sound yourself (automatable), **Path** moves it on a circle,
-figure eight, through the portal and back, or wandering (free or tempo synced),
-**Teleport** pulls it into the portal, keeps it there for **Time Inside**, then
-throws it back out (on the button or on every input hit).
+and a little room, rendered for stereo, binaural or 5.1/7.1. A **Gate** stands
+at a direction and distance. **Crossing** (0 - 100 %) is how far across you
+are: 0 is our world, 100 is deep in the other **Realm** (Void, Drowned,
+Ethereal, Burning or Mirror) with the sound spiralled in to the gate. It is
+the main control and is automatable.
+Burning is your sound in the heat haze, saturated warm and flickering like a
+flame; Mirror is backwards shards, metallic, with its side of the room flipped.
+**Mode** says what moves Crossing: **Hold** (it stays where you set it),
+**Loop** (it swings from there to 100 % and back, free or tempo synced),
+**Teleport** (pulled into the gate, held for **Time Inside**, thrown back out;
+on the button) or **Teleport on Hits** (on every input hit). **Orbit** spins
+the sound around you, in whole turns per Loop Time, in any mode.
 
 ## Renders
 Drag-out renders go to `Audio Summoner/Renders/<Plugin>` next to the presets

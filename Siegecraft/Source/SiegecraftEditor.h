@@ -4,7 +4,7 @@
 #include "SkUI.h"
 
 //==============================================================================
-// The battlefield seen from your position: the front line ahead, steel
+// The battlefield seen from your position: four regiments you drag into place, steel
 // sparking where blades meet, arrows streaking in, siege fire flashing on the
 // horizon with its sound wave rolling toward you, and the captured arsenal
 // along the bottom.
@@ -21,6 +21,8 @@ public:
     void resized() override;
 
 private:
+    int unitAt (juce::Point<float> pos) const;
+    int active = -1;
     static constexpr int MAXE = sgc::Dsp::MAXE;
 
     void tick() override;

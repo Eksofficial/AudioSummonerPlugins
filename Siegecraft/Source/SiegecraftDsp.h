@@ -1,21 +1,22 @@
 #pragma once
 
-// Siegecraft DSP: a battle bed generator.
+// Siegecraft DSP: a battle made of four regiments.
 //
 // Hits fed into the input are detected and captured into an arsenal of
 // slots (it starts with a few synthesised starter hits so it plays at once).
-// A stochastic scheduler then scatters them across a battlefield in front of
-// the listener, without ever repeating exactly:
-//   Steel   - flurries of 1-4 exchanges at the front line, re-pitched, cut
-//             short or left ringing, with an optional metallic ring
-//   Arrows  - volleys whooshing in from the far ranks and landing around you
-//             (some fly past), ending in short pitched-up impacts
-//   Blasts  - siege fire far away: your hits slowed right down plus a
-//             synthetic rumble, heard after their time of flight
-//   Clamor  - a heavily filtered, distant granular wash plus low rumble
-// Intensity and Surge (a slow random swell) drive rate, loudness and how
-// close the fighting comes. Distance gives level, air absorption and
-// Warband's occlusion.
+// Four regiments, each placed on the map (distance + bearing) with its own
+// level, then act on their own, without ever repeating exactly:
+//   Shield Wall - flurries of 1-4 exchanges at its place, re-pitched, cut
+//                 short or left ringing with a metallic ring
+//   Archers     - volleys fired from their place that whoosh in and land
+//                 around you (some fly past), ending in short impacts
+//   Cavalry     - a charge: a gallop of low thuds (and the odd clink) that
+//                 sweeps across the field and closes in
+//   Siege       - siege fire at its place: your hits slowed right down plus a
+//                 synthetic rumble, heard after their time of flight
+// Fury (with Swell, a slow random drift) drives every regiment's rate and
+// loudness. Behind them a distant, filtered wash follows Fury. Distance
+// gives level, air absorption and Warband's occlusion.
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
@@ -28,7 +29,7 @@ namespace sgc
     {
     public:
         static constexpr int SLOTS = 16, MAXE = 48, MAXQ = 96, NWASH = 6, NFLASH = 8;
-        enum Type { tSteel = 0, tArrow = 1, tImpact = 2, tBlast = 3, tWash = 4 };
+        enum Type { tSteel = 0, tArrow = 1, tImpact = 2, tBlast = 3, tWash = 4, tHoof = 5 };
 
         struct EventView { float x = 0, y = 0, energy = 0; int type = -1; };
         struct FlashView { float x = 0, y = 0, age = 99.0f; };
@@ -39,6 +40,7 @@ namespace sgc
             std::array<float, SLOTS> slotLen {}, slotPeak {};
             std::array<int, SLOTS> slotFlag {};
             float surge = 0, intensityNow = 0, recording = 0;
+            std::array<float, kUnits> pulse {};   // 1 when a regiment has just acted
         };
 
         //======================================================================
@@ -71,7 +73,7 @@ namespace sgc
             for (auto& e : ev) e.on = false;
             for (auto& q : queue) q.on = false;
             for (auto& f : flashes) f.age = 99.0;
-            recording = false; refractory = 0; ctl = 0;
+            recording = false; refractory = 0; ctl = 0; cavBusy = 0.0; pulse.fill (0.0);
             dirty = true;
         }
 
@@ -127,27 +129,32 @@ namespace sgc
                 if (v[i] != last[(size_t) i]) { changed = true; last[(size_t) i] = v[i]; }
             if (! changed && ! dirty) return;
 
-            intensity = v[pIntensity] / 100.0;
-            front     = v[pFront];
-            density   = v[pDensity] / 100.0;
-            depth     = v[pDepth];
-            width     = v[pWidth] / 100.0;
-            steelW    = v[pSteel] / 100.0;
-            arrowW    = v[pArrows] / 100.0;
-            blastW    = v[pBlasts] / 100.0;
-            clamor    = v[pClamor] / 100.0;
-            ringAmt   = v[pRing] / 100.0;
-            variation = v[pVariation] / 100.0;
-            surgeAmt  = v[pSurge] / 100.0;
+            intensity = v[pFury] / 100.0;
+            surgeAmt  = v[pSwell] / 100.0;
+            spread    = v[pSpread] / 100.0;
+            double sx = 0.0, sy = 0.0, sw = 0.0, dsum = 0.0;
+            farR = 60.0;
+            for (int u = 0; u < kUnits; ++u)
+            {
+                lvl[(size_t) u]  = v[unitLevel (u)] / 100.0;
+                dist[(size_t) u] = v[unitDist (u)];
+                bear[(size_t) u] = v[unitBear (u)] * sk::twoPi / 360.0;
+                const double l = lvl[(size_t) u];
+                sx += l * std::sin (bear[(size_t) u]); sy += l * std::cos (bear[(size_t) u]);
+                sw += l; dsum += l * dist[(size_t) u];
+                if (l > 0.0) farR = std::max (farR, dist[(size_t) u]);
+            }
+            meanBear = sw > 0.0 ? std::atan2 (sx, sy) : 0.0;
+            meanDist = sw > 0.0 ? dsum / sw : 60.0;
+            clamor    = 0.55 * intensity;
             listen    = v[pListen] > 0.5f;
             sens      = v[pSensitivity] / 100.0;
             revAmt    = v[pReverb] / 100.0;
-            air       = v[pAir] / 100.0;
             levelLin  = sk::dbToLin (v[pLevel]);
             dryAmt    = v[pDry] / 100.0;
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             reverb.set (1.8, v[pDecay], 7500.0 - 4500.0 * air, 1.0);
-            const double occAmt = std::min (1.0, front / 300.0) * 0.8;
+            const double occAmt = std::min (1.0, meanDist / 300.0) * 0.8;
             for (auto& o : occ) o.set (sr, occAmt);
             for (auto& o : occE) o.set (sr, occAmt);
             dirty = false;
@@ -231,6 +238,7 @@ namespace sgc
             vw.surge = (float) surge;
             vw.intensityNow = (float) iNow;
             vw.recording = recording ? 1.0f : 0.0f;
+            for (int u = 0; u < kUnits; ++u) vw.pulse[(size_t) u] = (float) pulse[(size_t) u];
         }
 
     private:
@@ -341,13 +349,17 @@ namespace sgc
 
             for (auto& f : flashes) f.age += dt;
 
-            const double base = (0.4 + 28.0 * std::pow (density, 1.6)) * (0.35 + 0.9 * iNow);
+            for (auto& x : pulse) x *= std::exp (-dt * 3.0);
+            cavBusy = std::max (0.0, cavBusy - dt);
+            auto base = [this] (double act) { return (0.4 + 28.0 * std::pow (act, 1.6)) * (0.35 + 0.9 * iNow); };
             if (iNow > 0.005)
             {
-                if (steelW > 0.0 && rng.chance (base * steelW * 0.42 * dt)) scheduleFlurry();
-                if (arrowW > 0.0 && rng.chance (base * arrowW * 0.06 * dt)) scheduleVolley();
-                if (arrowW > 0.0 && rng.chance (base * arrowW * 0.12 * dt)) scheduleArrow (0);
-                if (blastW > 0.0 && rng.chance ((0.05 + 0.6 * std::pow (iNow, 1.5)) * blastW * (0.4 + density) * dt)) scheduleBlast();
+                const double wall = lvl[uWall], arch = lvl[uArchers], cav = lvl[uCavalry], siege = lvl[uSiege];
+                if (wall > 0.0 && rng.chance (base (wall) * 0.42 * dt)) { scheduleFlurry(); pulse[uWall] = 1.0; }
+                if (arch > 0.0 && rng.chance (base (arch) * 0.06 * dt)) { scheduleVolley(); pulse[uArchers] = 1.0; }
+                if (arch > 0.0 && rng.chance (base (arch) * 0.12 * dt)) { scheduleArrow (0); pulse[uArchers] = 1.0; }
+                if (cav > 0.0 && cavBusy <= 0.0 && rng.chance ((0.03 + 0.22 * cav) * (0.3 + iNow) * dt)) { scheduleCharge(); pulse[uCavalry] = 1.0; }
+                if (siege > 0.0 && rng.chance ((0.05 + 0.6 * std::pow (iNow, 1.5)) * siege * 0.8 * dt)) { scheduleBlast(); pulse[uSiege] = 1.0; }
             }
 
             // keep the distant wash going
@@ -383,14 +395,24 @@ namespace sgc
                 }
         }
 
-        void frontPoint (double& x, double& y, bool allowMelee)
+        // a point around a regiment's place: spread widens the angle and the depth
+        void unitPoint (int u, double& x, double& y, double radialMul = 1.0)
         {
-            double r = front + depth * (rng.uni() - 0.3);
-            if (allowMelee && rng.chance (0.08 * iNow)) r = 4.0 + 8.0 * rng.uni();
+            double r = dist[(size_t) u] * radialMul * (1.0 + rng.bip() * (0.05 + 0.4 * spread));
             r = std::max (3.0, r);
-            const double th = rng.bip() * width * 1.15;
+            const double th = bear[(size_t) u] + rng.bip() * (0.12 + 1.1 * spread);
             x = r * std::sin (th);
             y = r * std::cos (th);
+        }
+
+        void frontPoint (double& x, double& y, bool allowMelee)   // the Shield Wall (the odd one breaks through)
+        {
+            unitPoint (uWall, x, y);
+            if (allowMelee && rng.chance (0.08 * iNow))
+            {
+                const double r = 4.0 + 8.0 * rng.uni(), th = std::atan2 (x, y);
+                x = r * std::sin (th); y = r * std::cos (th);
+            }
         }
 
         void scheduleFlurry()
@@ -408,17 +430,44 @@ namespace sgc
 
         void scheduleVolley()
         {
-            const int n = 2 + rng.below (4 + (int) (24.0 * iNow * arrowW));
+            const int n = 2 + rng.below (4 + (int) (24.0 * iNow * lvl[uArchers]));
             for (int k = 0; k < n; ++k) scheduleArrow (0.15 + rng.uni() * (0.2 + 0.9 * variation));
         }
 
         void scheduleArrow (double delayS) { enqueue (tArrow, delayS, 0.0, 0.0); }
 
+        // a charge: a gallop that sweeps across the field and closes in
+        void scheduleCharge()
+        {
+            const double side = rng.chance (0.5) ? 1.0 : -1.0;
+            const double sweep = 0.25 + 0.9 * spread;
+            const double th0 = bear[uCavalry] - side * sweep, th1 = bear[uCavalry] + side * sweep;
+            const double r0 = std::max (6.0, dist[uCavalry]);
+            const int beats = 10 + rng.below (8 + (int) (10.0 * iNow));
+            const double stride = 0.17 + 0.07 * rng.uni();
+            const double lead = 0.4 + 0.5 * lvl[uCavalry];
+            double t = 0.0;
+            for (int k = 0; k < beats; ++k)
+            {
+                const double u = beats > 1 ? (double) k / (beats - 1) : 0.0;
+                const double th = th0 + (th1 - th0) * u;
+                const double r = std::max (4.0, r0 * (1.0 - 0.3 * u) * (1.0 + rng.bip() * 0.05));
+                const int riders = 1 + rng.below (1 + (int) (2.0 * lvl[uCavalry] + 0.5));
+                for (int h = 0; h < riders; ++h)
+                    enqueue (tHoof, t + h * 0.025 * rng.uni(), r * std::sin (th) + rng.bip() * 4.0, r * std::cos (th) + rng.bip() * 4.0,
+                             0.55 + 0.25 * rng.uni(), lead * (0.5 + 0.5 * rng.uni()) * (0.7 + 0.5 * u));
+                if (k % 3 == 2 && rng.chance (0.6))
+                    enqueue (tSteel, t + 0.05, r * std::sin (th), r * std::cos (th), 1.0, 0.25 + 0.2 * rng.uni());
+                t += stride * (0.9 + 0.2 * rng.uni());
+            }
+            cavBusy = t + 0.5;
+        }
+
         void scheduleBlast()
         {
-            const double r = front * 1.4 + 40.0 + 210.0 * rng.uni();
-            const double th = rng.bip() * width * 1.0;
-            const double x = r * std::sin (th), y = r * std::cos (th);
+            double x, y;
+            unitPoint (uSiege, x, y, 1.0);
+            const double r = std::hypot (x, y);
             for (auto& f : flashes)
                 if (f.age > 3.0) { f = { x, y, 0.0 }; break; }
             const double flight = r / 343.0;
@@ -508,6 +557,13 @@ namespace sgc
                     e->tail = (int) (dec * sr);
                 }
             }
+            else if (q.type == tHoof)
+            {
+                const double rate = q.rateMul * std::pow (2.0, rng.bip() * (0.5 + 2.0 * v) / 12.0);
+                startSlot (*e, slot, rate, 0.1 + 0.12 * rng.uni());
+                e->gain *= q.gainMul * (0.5 + 0.5 * rng.uni());
+                e->hp.c = sk::lpCoef (70.0, sr);
+            }
             else if (q.type == tImpact)
             {
                 const double rate = q.rateMul * std::pow (2.0, rng.bip() * (0.5 + 3.0 * v) / 12.0);
@@ -544,8 +600,8 @@ namespace sgc
             *e = Ev {};
             e->on = true;
             e->type = tWash;
-            const double r = front + depth + 30.0 + 120.0 * rng.uni();
-            const double th = rng.bip() * width * 1.2;
+            const double r = farR * 0.9 + 30.0 + 100.0 * rng.uni();
+            const double th = meanBear + rng.bip() * (0.4 + 1.0 * spread);
             place (*e, r * std::sin (th), r * std::cos (th));
             startSlot (*e, slot, 0.6 + 0.5 * rng.uni(), 0.15 + 0.45 * rng.uni());
             // start somewhere inside the slice
@@ -565,13 +621,11 @@ namespace sgc
             e->on = true;
             e->type = tArrow;
             // from the enemy archers far behind their line...
-            const double r0 = front + depth + 40.0 + 80.0 * rng.uni();
-            const double th0 = rng.bip() * 0.6 * width;
-            e->x0 = r0 * std::sin (th0); e->y0 = r0 * std::cos (th0);
+            unitPoint (uArchers, e->x0, e->y0, 1.0 + 0.2 * rng.uni());
             // ...to somewhere around you (some fly past behind)
             double r1, th1;
             if (rng.chance (0.3)) { r1 = 10.0 + 30.0 * rng.uni(); th1 = (rng.chance (0.5) ? 1.0 : -1.0) * (2.6 + 0.5 * rng.uni()); }
-            else { r1 = 2.0 + std::max (3.0, front * 0.6) * rng.uni(); th1 = rng.bip() * 2.6; }
+            else { r1 = 2.0 + std::max (3.0, std::min (dist[uArchers], 120.0) * 0.5) * rng.uni(); th1 = rng.bip() * 2.6; }
             e->x1 = r1 * std::sin (th1); e->y1 = r1 * std::cos (th1);
             e->dur = 0.35 + 0.45 * rng.uni();
             e->t = 0.0;
@@ -779,8 +833,11 @@ namespace sgc
         int ctl = 0, recSlot = 0, recLen = 0, quiet = 0, refractory = 0, nextSlot = 0;
         double recPeak = 0.0;
 
-        double intensity = 0.55, front = 60, density = 0.5, depth = 40, width = 0.85, steelW = 0.8, arrowW = 0.35, blastW = 0.2;
-        double clamor = 0.3, ringAmt = 0.4, variation = 0.6, surgeAmt = 0.45, sens = 0.5, revAmt = 0.25, air = 0.6;
+        double intensity = 0.55, spread = 0.4, surgeAmt = 0.45;
+        double width = 0.85, ringAmt = 0.4, variation = 0.6, air = 0.6;   // fixed
+        std::array<double, kUnits> lvl {}, dist {}, bear {}, pulse {};
+        double meanBear = 0.0, meanDist = 60.0, farR = 60.0, cavBusy = 0.0;
+        double clamor = 0.3, sens = 0.5, revAmt = 0.25;
         double levelLin = 1.0, dryAmt = 0.0, surge = 0.5, iNow = 0.5;
     };
 }

@@ -40,11 +40,12 @@ Warband's voice engine, with creature controls on top.
 - **Follow Input**: when you're loud, the pack closes in and moves faster. The map shows each creature where the engine has it, and its eyes light up as it answers.
 - Map: drag up/down for distance, sideways for prowl.
 
-## Siegecraft — a few impacts become a battle bed
+## Siegecraft — four regiments, summoned into a battle
 - Hits fed into the input are detected and captured into a 16-slot **arsenal**. It starts with five synthesised starter hits, so it makes sound straight away. Captured hits are **saved with the session**.
-- A scheduler scatters them as **steel** flurries (re-pitched, cut short or left ringing with an optional metallic ring), **arrow** volleys that whoosh in and land around you (some fly past), **siege fire** (your hits slowed right down plus a rumble, heard after their time of flight), and a **distant clamor**.
-- **Intensity**, **Front Line**, **Density** and **Surge** (a slow random swell). The RNG never resets, so the battle never repeats exactly. NEW BATTLE reseeds it.
-- Map: the front line, sparks where blades meet, arrows streaking in, siege-fire flashes with the sound wave travelling toward you, the FURY gauge and the arsenal strip. Drag up/down for the front line, sideways for width.
+- Four **regiments** stand on the map and act on their own: **Shield Wall** (steel flurries, re-pitched, cut short or left ringing with a metallic ring), **Archers** (volleys fired from their place that whoosh in and land around you, some flying past), **Cavalry** (a charge of low hoofbeats and the odd clink that sweeps across the field and closes in) and **Siege Engines** (your hits slowed right down plus a rumble, heard after their time of flight). A distant clamor follows Fury behind them.
+- Each regiment has a **Level** (0 = absent), a **Distance** and a **Bearing**. Drag them on the map.
+- **Fury** is how fierce the whole battle is, **Swell** lets it rise and fall by itself, **Spread** is how far each regiment spreads out around its place. The RNG never resets, so the battle never repeats exactly. NEW BATTLE reseeds it.
+- Map: the regiments (with their spread and a pulse when they act), sparks where blades meet, arrows streaking in, hoofbeats, siege-fire flashes with the sound wave travelling toward you, the FURY gauge and the arsenal strip.
 
 ## Haunt — one sound inside an eerie, living space
 - **Space**: Crypt, Cathedral, Cave, Flooded Tunnel (tunnel flutter), Catacombs (clustered passages) or Abyss. Each sets the reflections, the size and the colour of Warband's FDN tail. **Unrest** makes the tail move and breathe.

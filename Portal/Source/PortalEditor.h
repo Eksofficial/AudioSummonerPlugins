@@ -4,9 +4,9 @@
 #include "SkUI.h"
 
 //==============================================================================
-// Our world from above: you in the middle, the portal where you put it, the
-// sound wherever it is. Drag the sound to move it, drag the portal to move
-// the gate. In Path mode the path is drawn; in Teleport mode press TELEPORT.
+// Our world from above: you in the middle, the gate where you put it, the
+// sound wherever it is. Drag the sound to move it, drag the gate to move it.
+// The bar at the bottom shows how far across you are (Crossing).
 class PortalMap : public sk::ui::MapBase
 {
 public:
@@ -24,7 +24,8 @@ private:
     void tick() override;
     juce::Point<float> toScreen (double x, double y) const;
     juce::Point<double> toWorld (juce::Point<float> p) const;
-    float portalPx() const;
+    juce::Point<float> gatePos() const;
+    juce::Point<float> homePos() const;
     bool onPortal (juce::Point<float> p) const;
     void drawPortal (juce::Graphics& g, juce::Point<float> c, float r, int realm, float warp);
 
@@ -44,7 +45,10 @@ public:
     explicit PortalEditor (PortalProcessor& p);
 
 private:
+    void tick() override;
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
     PortalProcessor& typed;
     PortalMap map;
+    sk::ui::Row* holdRow = nullptr;
+    sk::ui::Row* rateRow = nullptr;
 };

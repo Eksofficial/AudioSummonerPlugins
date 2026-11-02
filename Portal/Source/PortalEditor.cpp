@@ -22,7 +22,7 @@ namespace
         return c[juce::jlimit (0, 4, r)];
     }
 
-    constexpr double kMaxM = 20.0;
+    constexpr double kMaxM = 28.0;
 }
 
 juce::AudioProcessorEditor* PortalTraits::createEditor (sk::SkProcessorBase& p)
@@ -61,24 +61,27 @@ juce::Point<double> PortalMap::toWorld (juce::Point<float> p) const
     return { dx / r * d, dy / r * d };
 }
 
-float PortalMap::portalPx() const
+juce::Point<float> PortalMap::gatePos() const
 {
-    const double px = param (pPortalX), py = param (pPortalY), s = param (pPortalSize);
-    const auto c = toScreen (px, py);
-    const auto e = toScreen (px + s, py);
-    const auto f = toScreen (px, py + s);
-    return juce::jmax (8.0f, 0.5f * (c.getDistanceFrom (e) + c.getDistanceFrom (f)));
+    const double d = param (pGateDist), a = param (pGateDir) * sk::pi / 180.0;
+    return toScreen (d * std::sin (a), d * std::cos (a));
+}
+
+juce::Point<float> PortalMap::homePos() const
+{
+    const double d = param (pDist), a = param (pDir) * sk::pi / 180.0;
+    return toScreen (d * std::sin (a), d * std::cos (a));
 }
 
 bool PortalMap::onPortal (juce::Point<float> p) const
 {
-    return p.getDistanceFrom (toScreen (param (pPortalX), param (pPortalY))) < juce::jmax (14.0f, portalPx() * 0.6f);
+    return p.getDistanceFrom (gatePos()) < 30.0f;
 }
 
 void PortalMap::tick()
 {
     haveView = typed.copyView (view) || haveView;
-    tpButton.setVisible (std::lround (param (pMode)) == 2);
+    tpButton.setVisible (std::lround (param (pMode)) >= 2);
     for (int k = (int) trail.size() - 1; k > 0; --k) trail[(size_t) k] = trail[(size_t) (k - 1)];
     trail[0] = toScreen (view.x, view.y);
     trailN = juce::jmin ((int) trail.size(), trailN + 1);
@@ -125,7 +128,7 @@ void PortalMap::paint (juce::Graphics& g)
     const auto b = getLocalBounds().toFloat();
     const auto c = b.getCentre();
     const int realm = juce::jlimit (0, 4, (int) std::lround (param (pRealm)));
-    const int mode = juce::jlimit (0, 2, (int) std::lround (param (pMode)));
+    const int mode = juce::jlimit (0, 3, (int) std::lround (param (pMode)));
     const auto col = realmColour (realm);
 
     for (float m : { 2.0f, 5.0f, 10.0f, 20.0f })
@@ -135,52 +138,23 @@ void PortalMap::paint (juce::Graphics& g)
         ringLabel (g, { c.x + r * 0.71f + 3.0f, c.y - r * 0.71f }, juce::String ((int) m) + " m");
     }
 
-    // the path it follows
-    if (mode == 1)
+    const auto gate = gatePos(), home = homePos();
+    const float gateR = 28.0f;
+
+    // Orbit: the ring it spins on; and the way across: home to the gate
+    if (std::lround (param (pOrbit)) != 0)
+        dashedRing (g, c, toScreen (0.0, param (pDist)).getDistanceFrom (c), 0.5f);
     {
-        const int path = juce::jlimit (0, 3, (int) std::lround (param (pPath)));
-        const double R = param (pRadius), px = param (pPortalX), py = param (pPortalY);
-        juce::Path pp;
-        if (path == 3)
-        {
-            const float r = toScreen (0.0, R).getDistanceFrom (c);
-            pp.addEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f);
-        }
-        else
-            for (int i = 0; i <= 80; ++i)
-            {
-                const double a = sk::twoPi * i / 80.0;
-                double x = 0, y = 0;
-                if (path == 0) { x = R * std::sin (a); y = R * std::cos (a); }
-                else if (path == 1) { x = R * std::sin (a); y = R * 0.6 * std::sin (2.0 * a); }
-                else
-                {
-                    double dx = px, dy = py; const double dl = std::hypot (dx, dy);
-                    if (dl < 0.5) { dx = 0.0; dy = 1.0; } else { dx /= dl; dy /= dl; }
-                    const double u = 0.5 - 0.5 * std::cos (a);
-                    x = px - dx * R * 0.8 + 2.0 * dx * R * 0.8 * u; y = py - dy * R * 0.8 + 2.0 * dy * R * 0.8 * u;
-                }
-                const auto q = toScreen (x, y);
-                if (i == 0) pp.startNewSubPath (q); else pp.lineTo (q);
-            }
-        juce::Path dashed;
+        juce::Path way, dashed;
+        way.startNewSubPath (home);
+        way.lineTo (gate);
         const float dashes[] = { 4.0f, 5.0f };
-        juce::PathStrokeType (1.2f).createDashedStroke (dashed, pp, dashes, 2);
-        g.setColour (skc::brass.withAlpha (0.65f));
+        juce::PathStrokeType (1.2f).createDashedStroke (dashed, way, dashes, 2);
+        g.setColour (col.withAlpha (mode == 1 || mode >= 2 || param (pCrossing) > 0.5f ? 0.5f : 0.15f));
         g.fillPath (dashed);
     }
 
-    // home (Teleport: where it's thrown back to)
-    if (mode == 2)
-    {
-        const auto h = toScreen (param (pX), param (pY));
-        g.setColour (skc::dim);
-        g.drawEllipse (h.x - 7.0f, h.y - 7.0f, 14.0f, 14.0f, 1.0f);
-        g.drawLine (h.x - 10.0f, h.y, h.x + 10.0f, h.y, 0.8f);
-        g.drawLine (h.x, h.y - 10.0f, h.x, h.y + 10.0f, 0.8f);
-    }
-
-    drawPortal (g, toScreen (param (pPortalX), param (pPortalY)), portalPx(), realm, view.warp);
+    drawPortal (g, gate, gateR, realm, view.warp);
     drawListener (g, c, 0.0f, "YOU");
 
     // the sound and its trail
@@ -200,6 +174,13 @@ void PortalMap::paint (juce::Graphics& g)
         g.fillEllipse (s.x - 6.0f, s.y - 6.0f, 12.0f, 12.0f);
         g.setColour (skc::bg);
         g.drawEllipse (s.x - 6.0f, s.y - 6.0f, 12.0f, 12.0f, 1.2f);
+        if (s.getDistanceFrom (home) > 9.0f)   // where it would rest: home
+        {
+            g.setColour (skc::dim);
+            g.drawEllipse (home.x - 7.0f, home.y - 7.0f, 14.0f, 14.0f, 1.0f);
+            g.drawLine (home.x - 10.0f, home.y, home.x + 10.0f, home.y, 0.8f);
+            g.drawLine (home.x, home.y - 10.0f, home.x, home.y + 10.0f, 0.8f);
+        }
         const float h = (float) param (pHeight);
         if (std::abs (h) > 2.0f)   // a stem shows its height
         {
@@ -211,12 +192,26 @@ void PortalMap::paint (juce::Graphics& g)
     {
         g.setColour (skc::dim);
         g.setFont (skc::sans (9.0f, true));
-        const auto pc = toScreen (param (pPortalX), param (pPortalY));
-        g.drawText ("ON THE OTHER SIDE", juce::Rectangle<float> (pc.x - 70.0f, pc.y - portalPx() - 20.0f, 140.0f, 12.0f), juce::Justification::centred, false);
+        g.drawText ("ON THE OTHER SIDE", juce::Rectangle<float> (gate.x - 70.0f, gate.y - gateR - 20.0f, 140.0f, 12.0f), juce::Justification::centred, false);
     }
 
-    static const char* hints[3] = { "Drag the sound  -  drag the gate to move it", "The sound follows its path  -  drag the gate", "Drag home  -  drag the gate  -  TELEPORT" };
-    infoBox (g, { 12.0f, 10.0f, 270.0f, 22.0f }, hints[mode], false);
+    // Crossing: how far across you are, right now
+    {
+        const juce::Rectangle<float> bar (b.getX() + 40.0f, b.getBottom() - 26.0f, b.getWidth() - 80.0f, 6.0f);
+        const float cx = juce::jlimit (0.0f, 1.0f, haveView ? view.cross : (float) param (pCrossing) / 100.0f);
+        g.setColour (skc::border);
+        g.fillRoundedRectangle (bar, 3.0f);
+        g.setColour (col);
+        g.fillRoundedRectangle (bar.withWidth (juce::jmax (6.0f, bar.getWidth() * cx)), 3.0f);
+        g.setColour (skc::dim);
+        g.setFont (skc::sans (9.0f, true));
+        g.drawText ("OUR WORLD", juce::Rectangle<float> (bar.getX(), bar.getY() - 15.0f, 100.0f, 12.0f), juce::Justification::centredLeft, false);
+        g.drawText (juce::String (kRealms[realm]).toUpperCase(), juce::Rectangle<float> (bar.getRight() - 100.0f, bar.getY() - 15.0f, 100.0f, 12.0f), juce::Justification::centredRight, false);
+    }
+
+    static const char* hints[4] = { "Drag the sound  -  drag the gate  -  automate Crossing", "Loop: the sound swings through the gate and back",
+                                    "TELEPORT pulls it through, holds, throws it back", "Every hit of the input teleports the sound" };
+    infoBox (g, { 12.0f, 10.0f, 300.0f, 22.0f }, hints[mode], false);
     endClip (g);
 }
 
@@ -225,12 +220,12 @@ void PortalMap::mouseDown (const juce::MouseEvent& e)
     if (onPortal (e.position))
     {
         dragging = dragGate;
-        dragBegin (pPortalY, pPortalX);
+        dragBegin (pGateDist, pGateDir);
     }
     else
     {
         dragging = dragSource;
-        dragBegin (pY, pX);
+        dragBegin (pDist, pDir);
     }
     mouseDrag (e);
 }
@@ -239,8 +234,9 @@ void PortalMap::mouseDrag (const juce::MouseEvent& e)
 {
     if (dragging == dragNone) return;
     const auto w = toWorld (e.position);
-    if (dragging == dragGate) { dragSet (pPortalX, (float) w.x); dragSet (pPortalY, (float) w.y); }
-    else                      { dragSet (pX, (float) w.x); dragSet (pY, (float) w.y); }
+    const float d = (float) std::hypot (w.x, w.y), a = (float) (std::atan2 (w.x, w.y) * 180.0 / sk::pi);
+    if (dragging == dragGate) { dragSet (pGateDist, d); dragSet (pGateDir, a); }
+    else                      { dragSet (pDist, d); dragSet (pDir, a); }
 }
 
 void PortalMap::mouseUp (const juce::MouseEvent&) { if (dragging != dragNone) dragEnd(); dragging = dragNone; }
@@ -252,43 +248,43 @@ void PortalMap::mouseMove (const juce::MouseEvent& e)
 
 void PortalMap::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (onPortal (e.position)) resetParams ({ pPortalX, pPortalY });
-    else resetParams ({ pX, pY });
+    if (onPortal (e.position)) resetParams ({ pGateDist, pGateDir });
+    else resetParams ({ pDist, pDir });
 }
 
 //==============================================================================
 PortalEditor::PortalEditor (PortalProcessor& p)
-    : Editor (p, { "Por", "tal", "move a sound through our world, and out of it",
-                   "PORTAL", "SPATIAL PANNER", { "MOTION", "PORTAL", "WORLD", "OUTPUT" }, sk::ui::Emblem::portal, 1 }),
+    : Editor (p, { "Por", "tal", "cross from our world into another",
+                   "PORTAL", "SPATIAL PANNER", { "CROSSING", "PORTAL", "WORLD", "OUTPUT" }, sk::ui::Emblem::portal, 1 }),
       typed (p), map (p)
 {
     setMap (map);
 
+    knob (pCrossing);
     knob (pWarp);
-    knob (pPortalSize, "Gate Size");
     knob (pHeight);
     knob (pRoom, "Room");
     knob (pRate, "Loop");
 
     heading (0, "MODE");
-    choices (0, pMode, 3);
-    heading (0, "PLACE (DRAG / HOME)");
-    row (0, pX, "Left / Right");
-    row (0, pY, "Back / Front");
-    heading (0, "PATH");
-    choices (0, pPath, 2);
-    row (0, pRadius, "Size");
+    choices (0, pMode, 2);
+    heading (0, "MOTION");
+    row (0, pOrbit);
+    rateRow = row (0, pRate);
     choices (0, pSync, 3);
+    heading (0, "TELEPORT");
+    holdRow = row (0, pHold);
+    button (0, "TELEPORT", [this] { typed.sendCommand (cmdTeleport); });
 
     heading (1, "REALM");
     choices (1, pRealm, 3);
+    heading (1, "THE SOUND");
+    row (1, pDir);
+    row (1, pDist);
+    row (1, pHeight);
     heading (1, "THE GATE");
-    row (1, pPortalX, "Position X");
-    row (1, pPortalY, "Position Y");
-    heading (1, "TELEPORT");
-    row (1, pHold);
-    choices (1, pTrigger, 2);
-    button (1, "TELEPORT", [this] { typed.sendCommand (cmdTeleport); });
+    row (1, pGateDir);
+    row (1, pGateDist);
 
     heading (2, "OUR WORLD");
     toggle (2, pDoppler);
@@ -303,12 +299,19 @@ PortalEditor::PortalEditor (PortalProcessor& p)
     finish();
 }
 
+void PortalEditor::tick()
+{
+    const long mode = std::lround (proc.getParam (pMode));
+    if (holdRow != nullptr) holdRow->setDimmed (mode < 2, "Teleport modes only");
+    if (rateRow != nullptr) rateRow->setDimmed (mode != 1 && std::lround (proc.getParam (pOrbit)) == 0, "needs Orbit or Loop");
+}
+
 void PortalEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
     labels.add ("MODE");  values.add (fmt (pMode));
     labels.add ("REALM"); values.add (fmt (pRealm));
     Dsp::View v;
     const bool have = typed.copyView (v);
-    rightLabel = "WARP";
-    rightValue = have ? juce::String ((int) std::lround (v.warp * 100.0f)) + " %" : juce::String ("-");
+    rightLabel = "CROSSING";
+    rightValue = have ? juce::String ((int) std::lround (v.cross * 100.0f)) + " %" : juce::String ("-");
 }
