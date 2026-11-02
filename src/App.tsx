@@ -16,7 +16,8 @@ interface PluginInfo {
 }
 
 const PLUGINS: PluginInfo[] = [
-  { id: 'forge', name: 'Forge', type: 'Industrial Transmuter', category: 'Batch II', version: '1.0.0', description: '3-Engine Industrial Transmuter (Ironclad, Mycelium, Crucible) with 5 gem knobs and tabbed pages.', color: 'from-amber-600 to-orange-700', icon: <Flame className="w-5 h-5" /> },
+  { id: 'corruption', name: 'Corruption', type: 'Five-Stage Curse', category: 'Cantrips', version: '1.0.0', description: 'Takes any sound from clean to cursed in five stages (Wither, Whisper, Rot, Hunger, Void) and renders every stage for your game.', color: 'from-red-700 to-purple-800', icon: <Sparkles className="w-5 h-5" /> },
+  { id: 'congregation', name: 'Congregation', type: 'Cult Ambience Loops', category: 'Cantrips', version: '1.0.0', description: 'A murmuring, whispering, chanting cult in your score\'s key, rendered as seamless loops.', color: 'from-amber-700 to-orange-800', icon: <Radio className="w-5 h-5" /> },
   { id: 'polymorph', name: 'Polymorph', type: 'Wild Morphic Glade', category: 'Cantrips', version: '1.2.0', description: '30-Animal Morphic engine with species-specific formants, grain stutters, and magical glade zap particles.', color: 'from-emerald-600 to-teal-800', icon: <Sparkles className="w-5 h-5" /> },
   { id: 'goblingate', name: 'Goblin Gate', type: 'Trench Delay Gate', category: 'Core Suite', version: '1.1.0', description: 'Trench delay gate with marching pixel goblins, rotating gear wheels, and explosive feedback.', color: 'from-lime-700 to-green-900', icon: <Shield className="w-5 h-5" /> },
   { id: 'gnomicide', name: 'Gnomicide', type: 'Mushroom Decay Saturation', category: 'Core Suite', version: '1.1.0', description: 'Mushroom patch saturation and spore distortion with gnomish garden sprites and toxic decay.', color: 'from-purple-700 to-fuchsia-900', icon: <Skull className="w-5 h-5" /> },
@@ -26,7 +27,7 @@ const PLUGINS: PluginInfo[] = [
 ];
 
 export default function App() {
-  const [selectedPlugin, setSelectedPlugin] = useState<string>('forge');
+  const [selectedPlugin, setSelectedPlugin] = useState<string>('corruption');
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [preset, setPreset] = useState<string>('Default Factory');

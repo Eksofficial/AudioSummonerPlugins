@@ -8,9 +8,10 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 |---|---|
 | `SkParams.h` | `ParamInfo` (`cont`, `toggle`, `choice`), `Preset` (only the values it changes). |
 | `SkProcessor.h` | `SkProcessor<T>`: parameters, presets and user presets, bypass, latency, Lock Randomness, undo, licensing nag, state saving, events and commands to the engine, the engine's View for the UI, memory slots. |
-| `SkDsp.h` | DSP blocks: `Rng`, `Biquad`, `Lp1`, `Env`, `Ring`, `Allpass`, `Shifter` (grain pitch), `Resonator`, `Pink`, `Brown`, `Drift`, `Fdn8` (reverb), `Occluder`, `Limiter`, `resampleSinc`. |
+| `SkDsp.h` | DSP blocks: `Rng`, `Biquad`, `Lp1`, `Env`, `Ring`, `Allpass`, `Shifter` (grain pitch), `Yin` (pitch tracker), `Resonator`, `Pink`, `Brown`, `Drift`, `Fdn8` (reverb), `Occluder`, `Limiter`, `resampleSinc`. |
 | `SkSpatial.h` | Output: stereo, binaural, 5.1, 7.1. Engines mix into a `Bus` with `Pan`s from `Spatial::place / placePan / bed / reverb`, then `render` (L R C LFE Ls Rs Lsr Rsr). `BinObj` for near-field sources. |
 | `SkUI.h` | Big-plugin editor: `skc` colours and fonts, Classic / Grimoire styles, `Editor` (frame 0 = war table, 1 = Codex with `book` ribbon), `MapBase`, `Row`, `ToggleRow`, `ChoiceGrid`, `Knob`, `TextButton`, `custom()` panels, `Emblem`s, `makeEditor`. |
+| `SkRite.h` | Cantrips II ("Rites"): a vector window with a ritual circle: `Stage` (the circle scene, you draw it), `Node` (a sigil dial standing on the ring), `RiteButton`, `Chip` (presets), `Row` / `ToggleRow` (drawer), `DragSet` (drag one or several rendered files out), `Editor`, smooth-scaling `Window`, `pal()`. |
 | `SkCantrip.h` | Cantrip editor (480 x 420, half-step scaling): `Scene` (224 x 126 pixel scene), `Pix`, `makeSprite`, 5 x 7 pixel font, `Bar`, `BigButton`, drawer (`setting`, `settingButton`, opt-in `settingPage`/`settingRow`), `makeEditor`. |
 | `SkRender.h` | One-shot renders and drag-out: `loadPacked`, `renderOneShot`, `Renderer` (background thread), `DragChip`, `OneShot`, `setMemorySlot`, `loadFileToSlot`, render folder cleanup. |
 | `SkCapture.h` | ARM INPUT: record the next sound into memory slot 0. |
@@ -39,7 +40,6 @@ Engines must not allocate in `process` (a Lock Randomness restart copies the
 engine).
 
 ## UI conventions
-- `Editor::tabChanged(int)` (opt-in hook): Forge uses it so its tabs are its engines.
 - Big plugins: map left (or right in Codex), tabbed pages, gem/sigil knobs;
   `outputSection(page)` for listening settings; `footer()` for the status line.
 - Cantrips: three main rows, one big button, everything else in the drawer;
@@ -53,10 +53,11 @@ engine).
 ## Plugins by type
 - Kit, war-table frame: Beastiary, Siegecraft, Haunt, Incant, Hearth,
   Weathercaller (Batch I; licensed).
-- Kit, Codex frame: Gauntlet, Castbound, Leviathan, Loot, Lich, Forge,
+- Kit, Codex frame: Gauntlet, Castbound, Leviathan, Loot, Lich,
   Portal (Batch II, "BOOK II"); Descent (Batch III, "BOOK III").
 - Kit, cantrips: Gnomicide, Mimic, Bonecrawl, It's Coming, Goblin Gate,
-  Bramble.
-- Memory (captured/loaded audio): Bramble, Castbound, Forge, Goblin Gate,
+  Bramble, Polymorph, Sir Longbody.
+- Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation.
+- Memory (captured/loaded audio): Bramble, Castbound, Corruption, Goblin Gate,
   Hearth, Loot, Siegecraft.
 - Own code (pre-kit): Warband, Upmix71, Matterize, QuickSolo71.

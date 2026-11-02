@@ -1,6 +1,6 @@
 # Cantrips: the small Audio Summoner plugins
 
-Cantrips are small, free or cheap VST3 effects: one screen, a pixel-art scene,
+Cantrips are small, free or cheap VST3 effects: one screen, a pixel-art scene (the two Rites at the end have a vector ritual circle instead),
 three controls and one big button. They run on the same Summoner Kit engine as
 the big plugins (presets, user presets, Ceiling limiter, Lock Randomness,
 stereo / binaural / 5.1 / 7.1), in their own compact frame.
@@ -260,3 +260,42 @@ long; a tonal / percussive split, with the percussive part re-placed as grains;
 for a single clear voice, pitch-synchronous grains (Lich's pitch tracker decides,
 automatically); both channels share one phase advance so the stereo image holds.
 The audition and the dragged file are the same render. Free (no licence).
+
+# Cantrips II: Rites
+
+Two cantrips in a new frame, `SkRite.h`: a dark window with a ritual circle for a face (vector, no pixels, scales
+smoothly from 0.7x to 2.5x). The scene lives in the circle; the controls are **sigil dials** standing on its ring (drag up
+and down, double-click for the default, choices step); one row of big buttons and a drag-out chip sit under it. `?`
+explains the rite, the gear opens the settings (output, ceiling, listening). Both are free, and both are made for games:
+they render files you take into your engine's project.
+
+## Corruption - take any sound from clean to cursed, in five stages
+(Shown as CORRUPTION; 1.0.0.) A bone-white sun at the middle is eaten by a dark disc as the dial turns: drag up and down
+on the eclipse (or use the wheel). The sound passes five stages in order, each at its fullest at 20% steps and fading in and
+out around it, and staying a little once passed:
+- **Wither** (20%): tape wow, a sagging pitch, the highs dying.
+- **Whisper** (40%): a ghost voice made of the sound's own spectrum (a noise vocoder), wide around you.
+- **Rot** (60%): bit and sample decay, dropouts, a crackle that only comes with sound.
+- **Hunger** (80%): a sub tuned to the sound's pitch, a ghost an octave down, a dark room.
+- **Void** (100%): the eclipse gates the sound, it swells backwards, a vast cavern swallows the rest.
+The five dials on the ring set how hard each stage hits; **Clean Bleed** (the dial at the bottom) keeps some of the clean
+sound at the end (the sound is never just gone).
+It works live on the track, and it holds a sound of its own: **ARM INPUT** and play something (or drop a file on the
+eclipse), then **PERFORM**. In the background it renders that sound at every stage (Clean, I to V), level-matched to the
+clean one, and as the dial is now: **drag the stages** out of the chip into your DAW or your game project and crossfade
+them with a game variable (Wwise RTPC, FMOD parameter). Right-click the chip to save copies to a folder.
+
+## Congregation - a cult in your score's key, as seamless loops
+(Shown as CONGREGATION; 1.0.0.) You stand in the middle; up to 32 of the faithful stand around you, where the engine really
+puts them (near in a tight ring, far out in the dark), each with a candle that flares when they sing. Each has a voice
+(a sawtooth and breath through three formant filters), a pitch, a rhythm, a place and a distance.
+- **Faithful** (1 to 32), **Fervour**: moves everyone, one at a time, from a **whisper** (breath), through a **murmur**
+  (unintelligible syllables), to a **chant** (held notes with vibrato), so it never snaps. Drag up and down on the circle for Fervour.
+- **Key** and **Scale** (Open Fifths, Minor, Phrygian, Dirge, Cluster): what they chant, and wander between. **Discord**:
+  how out of tune they are and how far they stray from the scale. **Vowel**: A, O, U, E, I.
+- **Distance**: near is bright, dry and all around you; far is dull, quiet, in front and drowned in a bigger room.
+- **Cadence** (4 to 40 s) and **Swell**: the whole crowd breathes in and out together, a little out of step; a hand sweeps the
+  outer ring once per swell. **Hush**: they fall quiet when your track is loud.
+- It plays live on the track (your sound passes through; Dry in the settings), in stereo, binaural, 5.1 and 7.1.
+  **BIND LOOP** renders a **seamless loop** (8, 16, 32 or 64 s, set in the settings; the end is faded into the start) to
+  drag out. **REROLL** gives a different congregation; Lock Randomness keeps one.

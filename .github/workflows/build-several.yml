@@ -67,20 +67,12 @@ on:
         description: 'Lich'
         type: boolean
         default: false
-      forge:
-        description: 'Forge'
-        type: boolean
-        default: false
       portal:
         description: 'Portal'
         type: boolean
         default: false
       descent:
         description: 'Descent'
-        type: boolean
-        default: false
-      myconid:
-        description: 'Myconid'
         type: boolean
         default: false
       legion:
@@ -217,14 +209,6 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  forge:
-    if: ${{ inputs.forge }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Forge
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
   portal:
     if: ${{ inputs.portal }}
     uses: ./.github/workflows/build-plugin.yml
@@ -238,14 +222,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Descent
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  myconid:
-    if: ${{ inputs.myconid }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Myconid
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

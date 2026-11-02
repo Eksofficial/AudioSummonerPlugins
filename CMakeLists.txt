@@ -41,12 +41,10 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/Castbound/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Leviathan/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Loot/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Lich/plugin.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/Forge/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Portal/plugin.cmake)
 
 # Batch III
 include(${CMAKE_CURRENT_SOURCE_DIR}/Descent/plugin.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/Myconid/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Legion/plugin.cmake)
 
 # Cantrips (the small ones)
@@ -58,3 +56,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/GoblinGate/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Bramble/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Polymorph/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/SirLongbody/plugin.cmake)
+
+# Cantrips II (Rites: the ritual-circle frame, SkRite.h)
+include(${CMAKE_CURRENT_SOURCE_DIR}/Corruption/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/Congregation/plugin.cmake)

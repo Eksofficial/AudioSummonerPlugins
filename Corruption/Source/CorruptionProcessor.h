@@ -1,0 +1,21 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "CorruptionDsp.h"
+
+struct CorruptionTraits
+{
+    using Dsp  = cor::Dsp;
+    using View = cor::Dsp::View;
+    static constexpr int kNumParams = cor::kNumParams;
+    static constexpr bool hasMemory = true;   // your sound is saved with the session
+    static constexpr int kCeilingParam = cor::pCeiling;
+    static const sk::ParamInfo* params() { return cor::kParams; }
+    static const std::vector<sk::Preset>& presets() { return cor::presets(); }
+    static const char* name() { return "Corruption"; }
+    static double tailSeconds() { return 8.0; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return cor::help (i); }
+};
+
+using CorruptionProcessor = sk::SkProcessor<CorruptionTraits>;

@@ -37,8 +37,8 @@ before opening its headers; open only the parts a task needs.
 
 ## Where things are
 - `NEW_PLUGINS.md` (Batch I: Beastiary, Siegecraft, Haunt, Incant, Hearth,
-  Weathercaller), `BATCH2_PLUGINS.md`, `BATCH3_PLUGINS.md` (Descent, Myconid, Legion),
-  `CANTRIPS.md` (the small ones), `VERSIONS.md` (versions and changelog).
+  Weathercaller), `BATCH2_PLUGINS.md`, `BATCH3_PLUGINS.md` (Descent, Legion),
+  `CANTRIPS.md` (the small ones, and Cantrips II: Corruption, Congregation), `VERSIONS.md` (versions and changelog).
 - Each plugin: `<Plugin>/plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`
   (traits), `*Editor.h/.cpp` (UI). Add a plugin: its folder, a line in

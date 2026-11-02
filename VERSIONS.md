@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.1 | Lich | 1.3.1 |
-| Siegecraft | 1.3.0 | Forge | 1.2.0 |
+| Siegecraft | 1.3.0 | | |
 | Haunt | 1.1.0 | Portal | 1.2.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
 | Hearth | 1.1.0 | Mimic | 1.5.0 |
@@ -39,11 +39,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | GoblinGate | 1.1.0 |
 | | | Bramble | 1.0.0 |
 | | | Polymorph | 1.7.0 |
-| Descent | 1.1.0 | Myconid | 1.2.0 |
-| Legion | 1.0.0 | SirLongbody | 1.2.0 |
+| Descent | 1.1.0 | SirLongbody | 1.2.0 |
+| Legion | 1.0.0 | Corruption | 1.0.0 |
+| | | Congregation | 1.0.0 |
 
 ## Changelog
 Newest first.
+
+### Corruption 1.0.0, Congregation 1.0.0 (2026-11-02, pushed; not built or auditioned yet)
+- **Cantrips II ("Rites")**: two new free plugins in a new vector frame, `SkRite.h`: a ritual circle, sigil dials standing on its ring, no pixels, smooth scaling. Palette and look are set per plugin with `sk::rite::pal()`.
+- **Corruption 1.0.0**: takes any sound from clean to cursed in five stages (Wither: tape wow, a sagging pitch, dying highs; Whisper: a noise vocoder, a ghost voice made of the sound's own spectrum; Rot: bit and sample decay, dropouts, a crackle that needs sound; Hunger: a sub on the sound's pitch (YIN), a ghost an octave down, a dark room; Void: an eclipse gate, a backwards swell, a vast cavern). One dial (drag the eclipse), five stage strengths, Clean Bleed. Works live on the track and on a stored sound (ARM INPUT or a dropped file). Renders the sound at every stage (Clean and I to V), level-matched, plus the dial's own setting, and you drag the set out for your game's middleware to crossfade. 13 presets.
+- **Congregation 1.0.0**: a cult of up to 32 formant voices around you (whispering, murmuring, chanting), in a key and scale you choose. Fervour moves each person from whisper to murmur to chant one by one; Distance sets level, brightness, reverb and how far around you they stand; Discord, Vowel, Cadence (swell time), Swell, Hush. Stereo, binaural, 5.1 and 7.1. BIND LOOP renders a seamless loop (8 to 64 s, the end faded into the start) to drag out. 13 presets.
+- **Kit**: adds `SkRite.h`, and moves the YIN pitch tracker out of Myconid into `SkDsp.h` as `sk::Yin`.
+- **Removed**: Myconid (1.2.0) and Forge (1.2.0), as requested, with their workflows, their entries in "Build several plugins", their doc sections and the Editor `tabChanged` hook that only Forge used. Corruption replaces Forge and Congregation replaces Myconid. (Their changelog entries below are kept as history.)
 
 ### Polymorph 1.7.0 (2026-11-02, pushed; not built or auditioned yet)
 - **Presets now change the creatures.** New **Flock** parameter (drawer): Pasture (a balanced mix), Bullfrogs, Henhouse, Woolly, Snail Trail, Pigsty, Dragons (about three in four of one species, so the herd bonus is on), or Random. A fixed flock is the same creatures in the same places for any seed, so presets repeat. Choosing a flock (or a preset) lays it out; a zap or Backfire changes creatures until a flock is chosen again. Every preset sets one; two new presets (Woolly Choir, Random Zoo). Old sessions open on Pasture (they were random before).

@@ -5,7 +5,7 @@
 // right, preset bar and bypass up top, footer readout), plus a strip of
 // Grimoire sigil knobs for each plugin's headline controls.
 //
-// Batch II plugins (Castbound, Leviathan, Loot, Lich, Forge, Portal) open in the "Codex" frame
+// Batch II plugins (Castbound, Leviathan, Loot, Lich, Portal) open in the "Codex" frame
 // instead (EditorSpec::frame = 1): pages on the left, the map on the right
 // with a row of faceted gem knobs under it, square gilt-cornered panels,
 // bookmark tabs, diamond slider thumbs and a "Book II" seal by the title.
@@ -1536,7 +1536,6 @@ namespace sk::ui
     protected:
         // Per-plugin hooks
         virtual void tick() {}
-        virtual void tabChanged (int index) { juce::ignoreUnused (index); }   // opt-in: a tab was shown
         virtual void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
         {
             juce::ignoreUnused (labels, values, rightLabel, rightValue);
@@ -1567,7 +1566,6 @@ namespace sk::ui
                 tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
                 pages[(size_t) i].setVisible (i == index);
             }
-            tabChanged (index);
         }
 
         // ---- Undo / Redo: parameter snapshots, taken when a gesture in here ends ----

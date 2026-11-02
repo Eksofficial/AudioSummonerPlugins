@@ -1,6 +1,6 @@
-# Batch II: Gauntlet, Castbound, Leviathan, Loot, Lich, Forge and Portal
+# Batch II: Gauntlet, Castbound, Leviathan, Loot, Lich and Portal
 
-Seven more VST3 effects on the Summoner Kit, with the same presets, user presets,
+Six more VST3 effects on the Summoner Kit, with the same presets, user presets,
 bypass, Ceiling limiter, Lock Randomness and stereo / binaural / 5.1 / 7.1 output
 as the first six.
 
@@ -125,31 +125,6 @@ Beast, Eldritch, Machine).
 - Kit: an engine can now change its latency while it runs (optional
   `Dsp::maxLatencySamples()`); the host is told on the message thread.
 
-## Forge - your sound powers a massive industrial machine
-(1.2.0.) A transmuter with three engines. **The tabs are the engines**: click
-IRONCLAD, MYCELIUM or CRUCIBLE and that engine runs (a preset or automation moves
-the tab too); switching crossfades. The fourth tab is the output.
-- **IRONCLAD (steel and steam)**: your sound rings a bank of steel plates.
-  **Oil** darkens and damps them, **Heat** is a level-compensated furnace drive,
-  **Pressure** chugs gears in time with your sound and hisses steam (only while
-  you play), and **Clunks** drop a thud and two ringing plates on every hit.
-- **MYCELIUM (spores and rot)**: **Spores** shimmer an octave and a fifth up,
-  drifting and feeding back; **Growth** smears your sound through diffusers and
-  widens it (works on mono); **Decay** is an earthy muffle with a warm low end;
-  **Parasite** crackles and rustles on what you play.
-- **CRUCIBLE (alchemy)**: **Melt** shifts the pitch (+-24 st), **Shift** blends
-  it with your own sound, **Corrode** pushes the **Material**: Lead (dark,
-  heavy), Mercury (a drifting flange), Gold (warm tape with wow) or Vitriol
-  (acid bit and rate crush).
-- **The map** follows the engine. Ironclad: meshing gears, a hydraulic hammer and
-  anvil with sparks on every Clunk, steam, a furnace red to white, Oil and Pressure
-  gauges. Mycelium: a glowing hyphae tree that grows with Growth, spores rising
-  from its tips, crackles along the cords, rotting brown with Decay. Crucible: a
-  cauldron of the chosen material (click the chips) bubbling with your sound.
-  Drag the map to play two parameters (Pressure/Heat, Growth/Spores,
-  Shift/Melt); double-click resets them.
-- Knobs: Heat, Spores, Melt, Mix. Output: Mix, Output, Ceiling, listening, RESEED.
-
 ## Portal - cross from our world into another
 A 3D panner: direction, height, distance, air, time of flight (true doppler)
 and a little room, rendered for stereo, binaural or 5.1/7.1. A **Gate** stands
@@ -178,7 +153,7 @@ deleted. Dragged ones are kept, because many DAWs play the file from there.
 - `SkUI.h`: the Codex frame (`EditorSpec::frame = 1`), new emblems, up to 5 tabs.
   The original plugins don't set it and look the same as before.
 - `SkCapture.h` (new): ARM INPUT for the one-shot plugins (Castbound,
-  Forge): records the next thing played into memory slot 0.
+  Loot): records the next thing played into memory slot 0.
 - `SkProcessor.h`: `loadMemory` / `readMemory`, and an optional
   `Dsp::setTransport (bpm, ppq, playing)` for tempo-synced engines (Gauntlet).
-- CI: `.github/workflows/build-gauntlet.yml`, `-castbound`, `-leviathan`, `-loot`, `-lich`, `-forge`, `-portal`.
+- CI: `.github/workflows/build-gauntlet.yml`, `-castbound`, `-leviathan`, `-loot`, `-lich`, `-portal`.

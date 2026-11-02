@@ -1,0 +1,895 @@
+#pragma once
+
+// Rites: Cantrips II. The small Audio Summoner plugins with a ritual circle for
+// a face. No pixels: everything is vector, and the window scales smoothly.
+//
+//   - A dark window with a circle stage (rings, ticks) that each plugin fills
+//     with its own scene (Stage), and sigil dials (Node) standing on the ring
+//   - one row of big buttons and a drag-out chip along the bottom
+//   - the settings drawer (gear) and the about page (?), vector too
+//   - DragSet: a handle for dragging one or several rendered files into your DAW
+// The engine side is the same Summoner Kit processor as everything else.
+// Palette and look are set per plugin through pal() in createEditor.
+
+#include "SkUI.h"
+#include <functional>
+#include <vector>
+
+namespace sk::rite
+{
+    //==========================================================================
+    struct Palette
+    {
+        juce::Colour bg { 0xff0b080c }, panel { 0xff15101a }, line { 0xff3a2f3e }, ink { 0xffeee3d4 }, dim { 0xff9a8a98 },
+                     accent { 0xffe0482f }, accent2 { 0xffefe3cf }, glow { 0xffff7a4a };
+    };
+    inline Palette& pal() { static Palette p; return p; }
+
+    constexpr float kPi = juce::MathConstants<float>::pi;
+    constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
+
+    inline juce::Font cinzel (float height)
+    {
+       #if SK_HAS_CINZEL
+        static const juce::Typeface::Ptr face = juce::Typeface::createSystemTypefaceFor (SkFonts::CinzelBold_ttf, (size_t) SkFonts::CinzelBold_ttfSize);
+        if (face != nullptr) return juce::Font (juce::FontOptions (face).withHeight (height));
+       #endif
+        return juce::Font (juce::FontOptions ("Georgia", height, juce::Font::bold));
+    }
+
+    inline juce::Font mono (float height, float kern = 0.08f)
+    {
+        return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), height, juce::Font::plain)).withExtraKerningFactor (kern);
+    }
+
+    // A point on a circle: 0 is straight up, angles run clockwise (radians).
+    inline juce::Point<float> onCircle (juce::Point<float> c, float r, float a) { return { c.x + std::sin (a) * r, c.y - std::cos (a) * r }; }
+
+    inline void glow (juce::Graphics& g, juce::Point<float> p, float radius, juce::Colour c, float alpha)
+    {
+        if (alpha <= 0.004f) return;
+        g.setGradientFill (juce::ColourGradient (c.withAlpha (juce::jlimit (0.0f, 1.0f, alpha)), p.x, p.y, c.withAlpha (0.0f), p.x + radius, p.y, true));
+        g.fillEllipse (p.x - radius, p.y - radius, radius * 2.0f, radius * 2.0f);
+    }
+
+    // A ring of ticks; every majorEvery-th is longer.
+    inline void tickRing (juce::Graphics& g, juce::Point<float> c, float r, int n, float len, juce::Colour col, float rot = 0.0f, int majorEvery = 0, float thick = 1.0f)
+    {
+        g.setColour (col);
+        for (int i = 0; i < n; ++i)
+        {
+            const bool major = majorEvery > 0 && i % majorEvery == 0;
+            const float a = rot + kTwoPi * (float) i / (float) n;
+            g.drawLine (juce::Line<float> (onCircle (c, r, a), onCircle (c, r + len * (major ? 2.0f : 1.0f), a)), major ? thick * 1.4f : thick);
+        }
+    }
+
+    inline void arc (juce::Graphics& g, juce::Point<float> c, float r, float from, float to, juce::Colour col, float thick)
+    {
+        if (to <= from) return;
+        juce::Path p;
+        p.addCentredArc (c.x, c.y, r, r, 0.0f, from, to, true);
+        g.setColour (col);
+        g.strokePath (p, juce::PathStrokeType (thick, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+
+    //==========================================================================
+    // Dark popup menus and dialogs to match.
+    class LookAndFeel : public juce::LookAndFeel_V4
+    {
+    public:
+        LookAndFeel() { refresh(); }
+        void refresh()
+        {
+            const auto& P = pal();
+            setColour (juce::PopupMenu::backgroundColourId, P.panel);
+            setColour (juce::PopupMenu::textColourId, P.ink);
+            setColour (juce::PopupMenu::headerTextColourId, P.accent);
+            setColour (juce::PopupMenu::highlightedBackgroundColourId, P.line);
+            setColour (juce::PopupMenu::highlightedTextColourId, P.ink);
+            setColour (juce::AlertWindow::backgroundColourId, P.panel);
+            setColour (juce::AlertWindow::textColourId, P.ink);
+            setColour (juce::AlertWindow::outlineColourId, P.accent);
+            setColour (juce::TextEditor::backgroundColourId, P.bg);
+            setColour (juce::TextEditor::textColourId, P.ink);
+            setColour (juce::TextEditor::outlineColourId, P.line);
+            setColour (juce::TextButton::buttonColourId, P.bg);
+            setColour (juce::TextButton::textColourOffId, P.ink);
+            setColour (juce::TooltipWindow::backgroundColourId, P.bg);
+            setColour (juce::TooltipWindow::textColourId, P.ink);
+            setColour (juce::TooltipWindow::outlineColourId, P.accent);
+        }
+    };
+
+    //==========================================================================
+    // A sigil dial: a ring of light that fills with the value. Drag up and down
+    // (or left and right), double-click for the default. Choices step.
+    class Node : public juce::Slider
+    {
+    public:
+        Node (SkProcessorBase& p, int param, juce::String label)
+            : info (p.info (param)), name (label.isEmpty() ? juce::String (p.info (param).name) : std::move (label))
+        {
+            setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+            setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+            setMouseDragSensitivity (190);
+            setTooltip (p.paramHelp (param));
+            attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), *this, nullptr);
+            setDoubleClickReturnValue (true, info.def);
+        }
+
+        float lit = 0.0f;   // 0..1: set by the plugin to make the dial glow with what the stage is doing
+
+        void paint (juce::Graphics& g) override
+        {
+            const auto& P = pal();
+            const auto b = getLocalBounds().toFloat();
+            const juce::Point<float> c (b.getCentreX(), 33.0f);
+            const float R = 24.0f;
+            const float norm = juce::jlimit (0.0f, 1.0f, (float) valueToProportionOfLength (getValue()));
+            const bool hot = isMouseOverOrDragging();
+            const float from = -kPi * 0.75f, to = kPi * 0.75f;
+
+            g.setColour (P.bg.withAlpha (0.88f));
+            g.fillEllipse (c.x - R - 5.0f, c.y - R - 5.0f, (R + 5.0f) * 2.0f, (R + 5.0f) * 2.0f);
+            glow (g, c, R * 1.7f, P.glow, 0.10f + 0.4f * lit + (hot ? 0.12f : 0.0f));
+            arc (g, c, R, from, to, P.line, 1.8f);
+            for (int t = 0; t <= 6; ++t)
+            {
+                const float a = from + (to - from) * (float) t / 6.0f;
+                g.setColour (P.line.withAlpha (0.9f));
+                g.drawLine (juce::Line<float> (onCircle (c, R + 4.0f, a), onCircle (c, R + 7.0f, a)), 1.0f);
+            }
+            if (info.kind == 2)
+            {
+                // a choice: a dot on each step
+                const int n = juce::jmax (2, info.numChoices);
+                const int cur = (int) std::lround (getValue());
+                for (int i = 0; i < n; ++i)
+                {
+                    const auto pt = onCircle (c, R, from + (to - from) * (float) i / (float) (n - 1));
+                    g.setColour (i == cur ? P.accent : P.line);
+                    g.fillEllipse (pt.x - (i == cur ? 3.2f : 1.8f), pt.y - (i == cur ? 3.2f : 1.8f), i == cur ? 6.4f : 3.6f, i == cur ? 6.4f : 3.6f);
+                }
+            }
+            else
+            {
+                arc (g, c, R, from, from + (to - from) * norm, P.accent.withAlpha (0.55f), 5.0f);
+                arc (g, c, R, from, from + (to - from) * norm, P.accent, 2.2f);
+                const auto tip = onCircle (c, R, from + (to - from) * norm);
+                glow (g, tip, 9.0f, P.glow, 0.7f);
+                g.setColour (P.accent2);
+                g.fillEllipse (tip.x - 2.6f, tip.y - 2.6f, 5.2f, 5.2f);
+            }
+
+            // the value, in the middle
+            g.setColour (hot ? P.ink : P.accent2.withAlpha (0.9f));
+            const auto txt = skc::formatValue (info, getValue());
+            if (info.kind == 2)
+            {
+                g.setFont (cinzel (9.5f));
+                g.drawFittedText (txt.toUpperCase(), juce::Rectangle<int> ((int) (c.x - 20), (int) (c.y - 11), 40, 22), juce::Justification::centred, 2, 0.8f);
+            }
+            else
+            {
+                g.setFont (mono (txt.length() > 6 ? 8.5f : 10.0f, 0.0f));
+                g.drawText (txt, juce::Rectangle<float> (c.x - 22.0f, c.y - 7.0f, 44.0f, 14.0f), juce::Justification::centred, false);
+            }
+
+            g.setColour (hot ? P.ink : P.dim);
+            g.setFont (cinzel (10.0f).withExtraKerningFactor (0.1f));
+            g.drawText (name.toUpperCase(), juce::Rectangle<float> (0.0f, 64.0f, b.getWidth(), 14.0f), juce::Justification::centred, false);
+        }
+
+    private:
+        const ParamInfo& info;
+        juce::String name;
+        std::unique_ptr<juce::SliderParameterAttachment> attachment;
+    };
+
+    //==========================================================================
+    // A big button: a thin lit outline and spaced capitals.
+    class RiteButton : public juce::Button
+    {
+    public:
+        explicit RiteButton (const juce::String& text) : juce::Button (text) {}
+        bool busy = false;
+
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto& P = pal();
+            const auto b = getLocalBounds().toFloat().reduced (1.5f);
+            const bool on = getToggleState();
+            g.setColour (on ? P.accent.withAlpha (0.28f) : (down ? P.accent.withAlpha (0.2f) : P.bg.withAlpha (0.9f)));
+            g.fillRoundedRectangle (b, 4.0f);
+            g.setColour (on || over || down ? P.accent : P.line);
+            g.drawRoundedRectangle (b, 4.0f, on ? 1.8f : 1.2f);
+            if (on || over) glow (g, b.getCentre(), b.getWidth() * 0.55f, P.glow, on ? 0.12f : 0.06f);
+            g.setColour (on || over ? P.ink : P.accent2.withAlpha (0.85f));
+            g.setFont (cinzel (11.5f).withExtraKerningFactor (0.14f));
+            g.drawFittedText (getButtonText().toUpperCase(), b.toNearestInt().reduced (6, 0), juce::Justification::centred, 1, 0.75f);
+            if (busy)
+            {
+                const float a = (float) (juce::Time::getMillisecondCounter() % 1200) / 1200.0f * kTwoPi;
+                g.setColour (P.accent.withAlpha (0.5f + 0.4f * std::sin (a)));
+                g.fillEllipse (b.getRight() - 12.0f, b.getCentreY() - 2.5f, 5.0f, 5.0f);
+            }
+        }
+    };
+
+    // Gear and question mark.
+    class Glyph : public juce::Button
+    {
+    public:
+        enum Kind { gear, help, close };
+        explicit Glyph (Kind k) : juce::Button (k == gear ? "Settings" : (k == help ? "Help" : "Close")), kind (k) {}
+
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto& P = pal();
+            const auto b = getLocalBounds().toFloat().reduced (1.5f);
+            g.setColour (down ? P.accent.withAlpha (0.25f) : P.bg.withAlpha (0.9f));
+            g.fillEllipse (b);
+            g.setColour (over ? P.accent : P.line);
+            g.drawEllipse (b, 1.2f);
+            const auto c = b.getCentre();
+            const auto ink = over ? P.ink : P.accent2.withAlpha (0.85f);
+            g.setColour (ink);
+            if (kind == gear)
+            {
+                tickRing (g, c, 5.0f, 8, 2.8f, ink, 0.0f, 0, 1.8f);
+                g.setColour (ink);
+                g.drawEllipse (c.x - 4.6f, c.y - 4.6f, 9.2f, 9.2f, 1.4f);
+            }
+            else if (kind == help)
+            {
+                g.setFont (cinzel (15.0f));
+                g.drawText ("?", b, juce::Justification::centred, false);
+            }
+            else
+            {
+                g.drawLine (c.x - 5.0f, c.y - 5.0f, c.x + 5.0f, c.y + 5.0f, 1.6f);
+                g.drawLine (c.x + 5.0f, c.y - 5.0f, c.x - 5.0f, c.y + 5.0f, 1.6f);
+            }
+        }
+
+    private:
+        Kind kind;
+    };
+
+    //==========================================================================
+    // Preset chip: < name >, click the name for the list and for saving.
+    class Chip : public juce::Component
+    {
+    public:
+        explicit Chip (SkProcessorBase& p) : proc (p) {}
+
+        void paint (juce::Graphics& g) override
+        {
+            const auto& P = pal();
+            const auto b = getLocalBounds().toFloat().reduced (1.0f);
+            g.setColour (P.bg.withAlpha (0.92f));
+            g.fillRoundedRectangle (b, 4.0f);
+            g.setColour (P.line);
+            g.drawRoundedRectangle (b, 4.0f, 1.2f);
+            g.setColour (P.dim);
+            for (int side = 0; side < 2; ++side)
+            {
+                const float x = side == 0 ? 12.0f : b.getRight() - 12.0f, d = side == 0 ? 1.0f : -1.0f;
+                juce::Path a;
+                a.startNewSubPath (x + 3.0f * d, b.getCentreY() - 4.5f);
+                a.lineTo (x - 2.0f * d, b.getCentreY());
+                a.lineTo (x + 3.0f * d, b.getCentreY() + 4.5f);
+                g.strokePath (a, juce::PathStrokeType (1.5f));
+            }
+            const int idx = proc.getPresetIndex();
+            juce::String name = juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom");
+            if (proc.presetIsEdited()) name += "*";
+            g.setColour (P.ink);
+            g.setFont (cinzel (11.0f).withExtraKerningFactor (0.06f));
+            g.drawFittedText (name.toUpperCase(), getLocalBounds().reduced (26, 0), juce::Justification::centred, 1, 0.7f);
+        }
+
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            const int n = proc.numPresets();
+            if (e.x < 22 || e.x > getWidth() - 22)
+            {
+                const int cur = proc.getPresetIndex(), step = e.x < 22 ? -1 : 1;
+                const int from = juce::isPositiveAndBelow (cur, n) ? cur : (step > 0 ? -1 : 0);
+                if (n > 0) proc.applyPreset ((from + step + n) % n);
+                repaint();
+                return;
+            }
+            proc.refreshUserPresets();
+            const int f = proc.numFactoryPresets(), total = proc.numPresets(), cur = proc.getPresetIndex();
+            juce::PopupMenu m;
+            m.addSectionHeader ("Presets");
+            for (int i = 0; i < f; ++i) m.addItem (i + 1, proc.presetName (i), true, i == cur);
+            if (total > f)
+            {
+                m.addSectionHeader ("Your presets");
+                for (int i = f; i < total; ++i) m.addItem (i + 1, proc.presetName (i), true, i == cur);
+            }
+            m.addSeparator();
+            m.addItem (kSave, "Save as new preset...");
+            if (proc.isUserPreset (cur)) m.addItem (kDelete, "Delete \"" + proc.presetName (cur) + "\"");
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+                             [safe = juce::Component::SafePointer<Chip> (this)] (int r) { if (safe != nullptr) safe->chosen (r); });
+        }
+
+    private:
+        enum { kSave = 100001, kDelete };
+        void chosen (int r)
+        {
+            if (r <= 0) return;
+            if (r == kSave)
+            {
+                auto* w = new juce::AlertWindow ("Save preset", "Name your preset.", juce::MessageBoxIconType::NoIcon, this);
+                w->addTextEditor ("name", "My " + proc.presetName (juce::jmax (0, proc.getPresetIndex())));
+                w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+                w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+                w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<Chip> (this), w] (int res)
+                {
+                    if (safe == nullptr || res != 1) return;
+                    const auto name = w->getTextEditorContents ("name").trim();
+                    if (name.isNotEmpty()) safe->proc.saveUserPreset (name);
+                    safe->repaint();
+                }), true);
+                return;
+            }
+            if (r == kDelete) { proc.deleteUserPreset (proc.getPresetIndex()); repaint(); return; }
+            proc.applyPreset (r - 1);
+            repaint();
+        }
+        SkProcessorBase& proc;
+    };
+
+    //==========================================================================
+    // A settings row (a thin line you drag), for the drawer.
+    class Row : public juce::Slider
+    {
+    public:
+        Row (SkProcessorBase& p, int param, juce::String label)
+            : info (p.info (param)), name (label.isEmpty() ? juce::String (p.info (param).name) : std::move (label))
+        {
+            setSliderStyle (juce::Slider::LinearHorizontal);
+            setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+            setTooltip (p.paramHelp (param));
+            attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), *this, nullptr);
+            setDoubleClickReturnValue (true, info.def);
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            const auto& P = pal();
+            const auto b = getLocalBounds().toFloat();
+            const bool hot = isMouseOverOrDragging();
+            g.setColour (hot ? P.ink : P.dim);
+            g.setFont (cinzel (11.0f).withExtraKerningFactor (0.08f));
+            g.drawText (name.toUpperCase(), juce::Rectangle<float> (0.0f, 0.0f, 150.0f, b.getHeight()), juce::Justification::centredLeft, false);
+            const float x0 = 156.0f, x1 = b.getWidth() - 64.0f;
+            const float norm = juce::jlimit (0.0f, 1.0f, (float) valueToProportionOfLength (getValue()));
+            g.setColour (P.line);
+            g.fillRect (x0, b.getCentreY() - 1.0f, x1 - x0, 2.0f);
+            g.setColour (P.accent);
+            g.fillRect (x0, b.getCentreY() - 1.0f, (x1 - x0) * norm, 2.0f);
+            const float hx = x0 + (x1 - x0) * norm;
+            glow (g, { hx, b.getCentreY() }, 8.0f, P.glow, hot ? 0.6f : 0.3f);
+            g.setColour (P.accent2);
+            g.fillEllipse (hx - 4.0f, b.getCentreY() - 4.0f, 8.0f, 8.0f);
+            g.setColour (P.accent2);
+            g.setFont (mono (10.0f, 0.0f));
+            g.drawText (skc::formatValue (info, getValue()), juce::Rectangle<float> (b.getWidth() - 62.0f, 0.0f, 62.0f, b.getHeight()), juce::Justification::centredRight, false);
+        }
+
+        // jumps to where you click, so a choice is one click
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (info.kind == 2 || e.mods.isPopupMenu()) { setValue (juce::jlimit (info.lo, info.hi, (float) proportionOfLengthToValue (juce::jlimit (0.0, 1.0, (e.position.x - 156.0) / juce::jmax (1.0, getWidth() - 220.0)))), juce::sendNotificationSync); return; }
+            juce::Slider::mouseDown (e);
+        }
+
+    private:
+        const ParamInfo& info;
+        juce::String name;
+        std::unique_ptr<juce::SliderParameterAttachment> attachment;
+    };
+
+    class ToggleRow : public juce::Button
+    {
+    public:
+        ToggleRow (SkProcessorBase& p, int param, juce::String label)
+            : juce::Button (label.isEmpty() ? juce::String (p.info (param).name) : label)
+        {
+            setClickingTogglesState (true);
+            setTooltip (p.paramHelp (param));
+            attachment = std::make_unique<juce::ButtonParameterAttachment> (*p.state->getParameter (p.info (param).id), *this, nullptr);
+        }
+
+        void paintButton (juce::Graphics& g, bool over, bool) override
+        {
+            const auto& P = pal();
+            const auto b = getLocalBounds().toFloat();
+            g.setColour (over ? P.ink : P.dim);
+            g.setFont (cinzel (11.0f).withExtraKerningFactor (0.08f));
+            g.drawText (getButtonText().toUpperCase(), juce::Rectangle<float> (0.0f, 0.0f, 200.0f, b.getHeight()), juce::Justification::centredLeft, false);
+            const juce::Rectangle<float> box (156.0f, b.getCentreY() - 8.0f, 16.0f, 16.0f);
+            g.setColour (P.line);
+            g.drawRoundedRectangle (box, 3.0f, 1.2f);
+            if (getToggleState())
+            {
+                glow (g, box.getCentre(), 12.0f, P.glow, 0.5f);
+                g.setColour (P.accent);
+                g.fillRoundedRectangle (box.reduced (4.0f), 2.0f);
+            }
+        }
+
+    private:
+        std::unique_ptr<juce::ButtonParameterAttachment> attachment;
+    };
+
+    //==========================================================================
+    // "Drag it to your DAW": one or several rendered files you pick up and drop on a track.
+    class DragSet : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        std::function<std::vector<juce::File>()> files;
+        std::function<bool()> busy;
+        std::function<void (const std::vector<juce::File>&)> onDragged;   // they went to the DAW: keep them
+        juce::String readyText = "DRAG TO DAW", busyText = "BINDING...";
+
+        DragSet()
+        {
+            setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+            setTooltip ("Drag this onto a track in your DAW. Right-click for more.");
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            const auto& P = pal();
+            const auto b = getLocalBounds().toFloat().reduced (1.5f);
+            const auto list = files ? files() : std::vector<juce::File>();
+            const bool ready = ! list.empty() && list[0].existsAsFile();
+            const bool isBusy = busy && busy();
+            g.setColour (P.bg.withAlpha (0.92f));
+            g.fillRoundedRectangle (b, 4.0f);
+            g.setColour (dragging || isMouseOver() ? P.accent : P.line);
+            g.drawRoundedRectangle (b, 4.0f, 1.2f);
+
+            // stacked sheets
+            const int n = juce::jlimit (1, 3, (int) list.size());
+            for (int i = n - 1; i >= 0; --i)
+            {
+                const juce::Rectangle<float> sh (b.getX() + 10.0f + 3.0f * (float) i, b.getCentreY() - 10.0f - 1.5f * (float) i, 13.0f, 18.0f);
+                g.setColour (P.panel);
+                g.fillRoundedRectangle (sh, 1.5f);
+                g.setColour (ready ? P.accent2.withAlpha (0.8f) : P.dim.withAlpha (0.5f));
+                g.drawRoundedRectangle (sh, 1.5f, 1.0f);
+            }
+            g.setColour (ready ? P.ink : P.dim);
+            g.setFont (cinzel (11.0f).withExtraKerningFactor (0.1f));
+            const juce::String t = (isBusy && ! ready) ? busyText : readyText;
+            g.drawFittedText (t.toUpperCase(), b.withTrimmedLeft (36.0f).withTrimmedRight (20.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+            if (ready && list.size() > 1)
+            {
+                g.setColour (P.accent);
+                g.setFont (mono (10.0f, 0.0f));
+                g.drawText (juce::String ((int) list.size()), b.withTrimmedRight (8.0f), juce::Justification::centredRight, false);
+            }
+            if (isBusy)
+            {
+                const float a = (float) (juce::Time::getMillisecondCounter() % 1200) / 1200.0f * kTwoPi;
+                g.setColour (P.accent.withAlpha (0.4f + 0.4f * std::sin (a)));
+                g.fillEllipse (b.getRight() - 14.0f, b.getY() + 7.0f, 5.0f, 5.0f);
+            }
+        }
+
+        void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { repaint(); }
+        void mouseUp (const juce::MouseEvent&) override { dragging = false; repaint(); }
+        void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) showMenu(); }
+
+        void mouseDrag (const juce::MouseEvent& e) override
+        {
+            if (dragging || e.mods.isPopupMenu() || e.getDistanceFromDragStart() < 5 || ! files) return;
+            const auto list = files();
+            juce::StringArray paths;
+            for (auto& f : list) if (f.existsAsFile()) paths.add (f.getFullPathName());
+            if (paths.isEmpty()) return;
+            dragging = true;
+            repaint();
+            if (onDragged) onDragged (list);
+            juce::DragAndDropContainer::performExternalDragDropOfFiles (paths, false, this,
+                [safe = juce::Component::SafePointer<DragSet> (this)] { if (safe != nullptr) { safe->dragging = false; safe->repaint(); } });
+        }
+
+    private:
+        void showMenu()
+        {
+            const auto list = files ? files() : std::vector<juce::File>();
+            const bool ok = ! list.empty() && list[0].existsAsFile();
+            juce::PopupMenu m;
+            m.addItem (1, list.size() > 1 ? "Save copies to a folder..." : "Save a copy as...", ok);
+            m.addItem (2, "Show renders folder", ok);
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+                [safe = juce::Component::SafePointer<DragSet> (this), list] (int r)
+                {
+                    if (safe == nullptr || r == 0 || list.empty()) return;
+                    if (r == 2) { list[0].revealToUser(); return; }
+                    if (safe->onDragged) safe->onDragged (list);
+                    safe->chooser = std::make_unique<juce::FileChooser> ("Save the render", juce::File::getSpecialLocation (juce::File::userDesktopDirectory));
+                    safe->chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                        [list] (const juce::FileChooser& fc)
+                        {
+                            const auto dir = fc.getResult();
+                            if (dir == juce::File()) return;
+                            for (auto& f : list) f.copyFileTo (dir.getChildFile (f.getFileName()));
+                        });
+                });
+        }
+
+        bool dragging = false;
+        std::unique_ptr<juce::FileChooser> chooser;
+    };
+
+    //==========================================================================
+    // The circle: each plugin draws its scene here. Centre and ring are fixed so
+    // the dials around it always line up.
+    class Stage : public juce::Component, private juce::Timer
+    {
+    public:
+        static constexpr float kCx = 260.0f, kCy = 202.0f, kRing = 150.0f;
+
+        explicit Stage (SkProcessorBase& p) : proc (p) { startTimerHz (30); }
+        ~Stage() override { stopTimer(); }
+
+        void paint (juce::Graphics& g) override
+        {
+            drawBase (g);
+            draw (g);
+        }
+
+        void mouseDown (const juce::MouseEvent& e) override { stageDown (e.position, e); }
+        void mouseDrag (const juce::MouseEvent& e) override { stageDrag (e.position, e); }
+        void mouseUp (const juce::MouseEvent& e) override { stageUp (e.position, e); }
+        void mouseMove (const juce::MouseEvent& e) override { stageMove (e.position); }
+        void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { stageWheel (e.position, w); }
+        void mouseDoubleClick (const juce::MouseEvent& e) override { stageDouble (e.position); }
+
+        static juce::Point<float> centre() { return { kCx, kCy }; }
+
+    protected:
+        virtual void update (float dt) = 0;
+        virtual void draw (juce::Graphics& g) = 0;
+        virtual void stageDown (juce::Point<float>, const juce::MouseEvent&) {}
+        virtual void stageDrag (juce::Point<float>, const juce::MouseEvent&) {}
+        virtual void stageUp (juce::Point<float>, const juce::MouseEvent&) {}
+        virtual void stageMove (juce::Point<float>) {}
+        virtual void stageWheel (juce::Point<float>, const juce::MouseWheelDetails&) {}
+        virtual void stageDouble (juce::Point<float>) {}
+
+        float param (int i) const { return proc.getParam (i); }
+
+        // the shared ring: a circle, a ring of ticks, and a quieter outer circle
+        void drawBase (juce::Graphics& g) const
+        {
+            const auto& P = pal();
+            const auto c = centre();
+            g.setColour (P.line.withAlpha (0.55f));
+            g.drawEllipse (c.x - kRing - 38.0f, c.y - kRing - 38.0f, (kRing + 38.0f) * 2.0f, (kRing + 38.0f) * 2.0f, 1.0f);
+            tickRing (g, c, kRing + 22.0f, 72, 3.5f, P.line.withAlpha (0.85f), 0.0f, 6, 1.0f);
+            g.setColour (P.line.withAlpha (0.8f));
+            g.drawEllipse (c.x - kRing - 14.0f, c.y - kRing - 14.0f, (kRing + 14.0f) * 2.0f, (kRing + 14.0f) * 2.0f, 1.0f);
+        }
+
+        // one drag gesture over a parameter (set values with dragSet)
+        void dragBegin (int index)
+        {
+            dragIndex = index;
+            dragStartValue = param (index);
+            if (auto* p = proc.state->getParameter (proc.info (index).id)) p->beginChangeGesture();
+        }
+        void dragSet (float plain)
+        {
+            if (dragIndex < 0) return;
+            const auto& in = proc.info (dragIndex);
+            if (auto* p = proc.state->getParameter (in.id)) p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (in.lo, in.hi, plain)));
+        }
+        void dragEnd()
+        {
+            if (dragIndex < 0) return;
+            if (auto* p = proc.state->getParameter (proc.info (dragIndex).id)) p->endChangeGesture();
+            dragIndex = -1;
+        }
+        void setParam (int index, float plain)
+        {
+            const auto& in = proc.info (index);
+            if (auto* p = proc.state->getParameter (in.id))
+            {
+                p->beginChangeGesture();
+                p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (in.lo, in.hi, plain)));
+                p->endChangeGesture();
+            }
+        }
+        void resetParam (int index)
+        {
+            if (auto* p = proc.state->getParameter (proc.info (index).id))
+            {
+                p->beginChangeGesture();
+                p->setValueNotifyingHost (p->getDefaultValue());
+                p->endChangeGesture();
+            }
+        }
+
+        SkProcessorBase& proc;
+        double time = 0.0;
+        int dragIndex = -1;
+        float dragStartValue = 0.0f;
+
+    private:
+        void timerCallback() override
+        {
+            const float dt = 1.0f / 30.0f;
+            time += dt;
+            update (dt);
+            repaint();
+        }
+    };
+
+    //==========================================================================
+    struct Spec
+    {
+        juce::String title;
+        juce::String about;                                                  // shown when you press "?"
+        std::function<void (juce::Graphics&, juce::Rectangle<float>, juce::Colour)> mark;   // the little sigil beside the title
+    };
+
+    // The whole Rite window.
+    class Editor : public juce::Component, private juce::Timer
+    {
+    public:
+        static constexpr int kW = 560, kH = 612;
+        static inline const juce::Rectangle<int> stageRect { 20, 70, 520, 420 };
+
+        Editor (SkProcessorBase& p, Spec s) : proc (p), spec (std::move (s)), chip (p), tips (this, 600)
+        {
+            setLookAndFeel (&lnf);
+            tips.setLookAndFeel (&lnf);
+            addAndMakeVisible (chip);
+            addAndMakeVisible (gear);
+            addAndMakeVisible (help);
+            gear.setTooltip ("Output, ceiling and listening settings");
+            help.setTooltip ("What this rite does");
+            gear.onClick = [this] { drawer.setVisible (! drawer.isVisible()); about.setVisible (false); if (drawer.isVisible()) drawer.toFront (false); };
+            help.onClick = [this] { about.setVisible (! about.isVisible()); drawer.setVisible (false); if (about.isVisible()) about.toFront (false); };
+            addChildComponent (drawer);
+            addChildComponent (about);
+            about.text = spec.about;
+            drawer.close.onClick = [this] { drawer.setVisible (false); };
+            setSize (kW, kH);
+            startTimerHz (10);
+        }
+        ~Editor() override
+        {
+            stopTimer();
+            tips.setLookAndFeel (nullptr);
+            setLookAndFeel (nullptr);
+        }
+
+        // ---- building (call in the constructor) ----
+        void setStage (Stage& s) { stage = &s; addAndMakeVisible (s); s.toBack(); resized(); }
+
+        // a dial standing on the ring at 'degrees' (0 = top, clockwise)
+        Node* node (int param, const juce::String& label, float degrees, float radius = 164.0f)
+        {
+            nodes.push_back (std::make_unique<Node> (proc, param, label));
+            addAndMakeVisible (*nodes.back());
+            const auto pt = onCircle ({ stageRect.getX() + Stage::kCx, stageRect.getY() + Stage::kCy }, radius, degrees * kPi / 180.0f);
+            nodes.back()->setBounds ((int) pt.x - 42, (int) pt.y - 33, 84, 84);
+            return nodes.back().get();
+        }
+
+        // the bottom row: up to two buttons, then the drag chip
+        RiteButton* button (const juce::String& text, std::function<void()> onClick)
+        {
+            buttons.push_back (std::make_unique<RiteButton> (text));
+            buttons.back()->onClick = std::move (onClick);
+            addAndMakeVisible (*buttons.back());
+            resized();
+            return buttons.back().get();
+        }
+        void setDragSet (DragSet& d) { dragSet = &d; addAndMakeVisible (d); resized(); }
+
+        void setting (int param, const juce::String& label = {})
+        {
+            const auto& in = proc.info (param);
+            if (in.kind == 1) { toggles.push_back (std::make_unique<ToggleRow> (proc, param, label)); drawer.add (*toggles.back()); }
+            else { rows.push_back (std::make_unique<Row> (proc, param, label)); drawer.add (*rows.back()); }
+        }
+        void settingButton (const juce::String& text, std::function<void()> fn)
+        {
+            dButtons.push_back (std::make_unique<RiteButton> (text));
+            dButtons.back()->onClick = std::move (fn);
+            drawer.addButton (*dButtons.back());
+        }
+        void outputSettings()
+        {
+            setting (proc.headphonesParam(), "Headphones");
+            setting (proc.lfeParam(), "LFE send");
+            setting (proc.lockParam(), "Lock random");
+        }
+
+        void resized() override
+        {
+            chip.setBounds (kW - 18 - 28 - 6 - 28 - 8 - 172, 14, 172, 28);
+            gear.setBounds (kW - 18 - 28 - 6 - 28, 14, 28, 28);
+            help.setBounds (kW - 18 - 28, 14, 28, 28);
+            if (stage != nullptr) stage->setBounds (stageRect);
+            drawer.setBounds (stageRect);
+            about.setBounds (stageRect);
+            int x = 18;
+            for (auto& b : buttons) { b->setBounds (x, 500, 150, 36); x += 158; }
+            if (dragSet != nullptr) dragSet->setBounds (kW - 18 - 214, 500, 214, 36);
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            const auto& P = pal();
+            g.fillAll (P.bg);
+            g.setGradientFill (juce::ColourGradient (P.panel.withAlpha (0.9f), (float) kW * 0.5f, 270.0f, P.bg, 0.0f, 0.0f, true));
+            g.fillRect (getLocalBounds());
+            g.setColour (P.line.withAlpha (0.7f));
+            g.drawRect (getLocalBounds(), 1);
+
+            // the mark, eyebrow and title
+            const juce::Rectangle<float> markR (18.0f, 12.0f, 36.0f, 36.0f);
+            g.setColour (P.accent);
+            g.drawEllipse (markR.reduced (1.0f), 1.3f);
+            tickRing (g, markR.getCentre(), 15.5f, 24, 2.2f, P.accent.withAlpha (0.55f), 0.0f, 6, 0.9f);
+            if (spec.mark) spec.mark (g, markR.reduced (9.0f), P.accent2);
+            g.setColour (P.dim);
+            g.setFont (cinzel (9.5f).withExtraKerningFactor (0.3f));
+            g.drawText ("AUDIO SUMMONER   .   RITE", 64, 12, 260, 12, juce::Justification::centredLeft, false);
+            g.setColour (P.ink);
+            g.setFont (cinzel (22.0f).withExtraKerningFactor (0.12f));
+            g.drawText (spec.title.toUpperCase(), 64, 24, 250, 26, juce::Justification::centredLeft, false);
+
+            // the status line and the footer
+            juce::String st;
+            status (st);
+            g.setColour (P.dim);
+            g.setFont (mono (10.0f));
+            g.drawText (st.toUpperCase(), 18, 543, kW - 36, 14, juce::Justification::centredLeft, false);
+            g.setColour (P.line);
+            g.fillRect (18, 574, kW - 36, 1);
+            juce::String left, right;
+            footer (left, right);
+            g.setColour (P.dim);
+            g.setFont (cinzel (10.0f).withExtraKerningFactor (0.12f));
+            g.drawText (left.toUpperCase(), 18, 581, 320, 16, juce::Justification::centredLeft, false);
+            g.drawText (right.toUpperCase(), kW - 18 - 200, 581, 200, 16, juce::Justification::centredRight, false);
+        }
+
+    protected:
+        virtual void tick() {}
+        virtual void status (juce::String&) {}
+        virtual void footer (juce::String& left, juce::String& right)
+        {
+            const int idx = proc.getPresetIndex();
+            left = "Preset: " + (juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom"));
+            static const char* modes[4] = { "Stereo", "Binaural", "5.1", "7.1" };
+            right = modes[juce::jlimit (0, 3, proc.getOutputMode())];
+        }
+        juce::String fmt (int param) const { return skc::formatValue (proc.info (param), proc.getParam (param)); }
+        SkProcessorBase& proc;
+
+        std::vector<std::unique_ptr<Node>> nodes;
+        std::vector<std::unique_ptr<RiteButton>> buttons;
+
+    private:
+        void timerCallback() override
+        {
+            tick();
+            repaint (0, 538, kW, 24);
+            repaint (0, kH - 36, kW, 36);
+            chip.repaint();
+            if (dragSet != nullptr) dragSet->repaint();
+            for (auto& b : buttons) if (b->busy) b->repaint();
+        }
+
+        // The settings drawer, over the circle.
+        struct Drawer : public juce::Component
+        {
+            Drawer() { addAndMakeVisible (close); }
+            void add (juce::Component& c) { addAndMakeVisible (c); comps.push_back (&c); resized(); }
+            void addButton (juce::Component& c) { addAndMakeVisible (c); btns.push_back (&c); resized(); }
+            void paint (juce::Graphics& g) override
+            {
+                const auto& P = pal();
+                g.fillAll (P.bg.withAlpha (0.97f));
+                g.setColour (P.line);
+                g.drawRect (getLocalBounds(), 1);
+                g.setColour (P.accent);
+                g.setFont (cinzel (13.0f).withExtraKerningFactor (0.3f));
+                g.drawText ("SETTINGS", 20, 14, 200, 18, juce::Justification::centredLeft, false);
+            }
+            void resized() override
+            {
+                close.setBounds (getWidth() - 40, 12, 26, 26);
+                int y = 52;
+                for (auto* c : comps) { c->setBounds (20, y, getWidth() - 40, 24); y += 30; }
+                int x = 20;
+                for (auto* b : btns) { b->setBounds (x, y + 8, 150, 34); x += 158; }
+            }
+            Glyph close { Glyph::close };
+            std::vector<juce::Component*> comps, btns;
+        };
+
+        struct About : public juce::Component
+        {
+            void paint (juce::Graphics& g) override
+            {
+                const auto& P = pal();
+                g.fillAll (P.bg.withAlpha (0.97f));
+                g.setColour (P.line);
+                g.drawRect (getLocalBounds(), 1);
+                g.setColour (P.accent);
+                g.setFont (cinzel (13.0f).withExtraKerningFactor (0.3f));
+                g.drawText ("ABOUT THIS RITE", 20, 14, 300, 18, juce::Justification::centredLeft, false);
+                g.setColour (P.ink);
+                g.setFont (juce::Font (juce::FontOptions (14.5f)));
+                g.drawFittedText (text, getLocalBounds().reduced (20).withTrimmedTop (30), juce::Justification::topLeft, 18);
+            }
+            void mouseDown (const juce::MouseEvent&) override { setVisible (false); }
+            juce::String text;
+        };
+
+        Spec spec;
+        LookAndFeel lnf;
+        Chip chip;
+        Glyph gear { Glyph::gear }, help { Glyph::help };
+        juce::TooltipWindow tips;
+        Stage* stage = nullptr;
+        DragSet* dragSet = nullptr;
+        std::vector<std::unique_ptr<Row>> rows;
+        std::vector<std::unique_ptr<ToggleRow>> toggles;
+        std::vector<std::unique_ptr<RiteButton>> dButtons;
+        Drawer drawer;
+        About about;
+    };
+
+    //==========================================================================
+    // The window: scales smoothly (it is all vector).
+    class Window : public juce::AudioProcessorEditor
+    {
+    public:
+        Window (SkProcessorBase& p, std::unique_ptr<juce::Component> c)
+            : juce::AudioProcessorEditor (&p), proc (p), content (std::move (c))
+        {
+            const float sc = juce::jlimit (0.7f, 2.5f, p.uiScale);
+            content->setBounds (0, 0, Editor::kW, Editor::kH);
+            addAndMakeVisible (*content);
+            setResizable (true, true);
+            setResizeLimits ((int) (Editor::kW * 0.7f), (int) (Editor::kH * 0.7f), (int) (Editor::kW * 2.5f), (int) (Editor::kH * 2.5f));
+            if (auto* cons = getConstrainer()) cons->setFixedAspectRatio ((double) Editor::kW / (double) Editor::kH);
+            setSize (juce::roundToInt (Editor::kW * sc), juce::roundToInt (Editor::kH * sc));
+            ready = true;
+        }
+
+        void resized() override
+        {
+            const float sc = (float) getWidth() / (float) Editor::kW;
+            content->setTransform (juce::AffineTransform::scale (sc));
+            if (ready) proc.uiScale = sc;
+        }
+
+    private:
+        SkProcessorBase& proc;
+        std::unique_ptr<juce::Component> content;
+        bool ready = false;
+    };
+
+    template <class E, class P>
+    juce::AudioProcessorEditor* makeEditor (P& p) { return new Window (p, std::make_unique<E> (p)); }
+}

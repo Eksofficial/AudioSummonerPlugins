@@ -227,6 +227,96 @@ namespace sk
     };
 
     //==========================================================================
+    // Pitch tracker (YIN on a ~12 kHz decimated copy): f0 in Hz, voiced when sure.
+    // Feed push() every sample; it analyses itself every ~320 decimated samples.
+    struct Yin
+    {
+        static constexpr int N = 1024, W = 512;
+
+        void prepare (double sr)
+        {
+            dec = std::max (1, (int) std::lround (sr / 12000.0));
+            dsr = sr / dec;
+            minLag = std::max (2, (int) (dsr / 650.0));
+            maxLag = std::min (N - W - 2, (int) (dsr / 35.0));
+            reset();
+        }
+        void reset()
+        {
+            buf.fill (0.0f); pos = 0; acc = 0; accSum = 0.0; hop = 0;
+            f0 = 0.0; conf = 0.0; voiced = false;
+        }
+        inline void push (double x)
+        {
+            accSum += x;
+            if (++acc >= dec)
+            {
+                buf[(size_t) pos] = (float) (accSum / dec);
+                pos = (pos + 1) & (N - 1);
+                acc = 0; accSum = 0.0;
+                if (++hop >= 320) { hop = 0; analyse(); }
+            }
+        }
+
+        double f0 = 0.0, conf = 0.0;
+        bool voiced = false;
+
+    private:
+        void analyse()
+        {
+            const int len = W + maxLag;
+            double e = 0.0;
+            for (int j = 0; j < len; ++j)
+            {
+                x[(size_t) j] = buf[(size_t) ((pos - len + j) & (N - 1))];
+                if (j < W) e += x[(size_t) j] * x[(size_t) j];
+            }
+            if (e / W < 2.0e-6) { voiced = false; return; }
+
+            double running = 0.0;
+            cmnd[0] = 1.0;
+            for (int t = 1; t <= maxLag; ++t)
+            {
+                double d = 0.0;
+                for (int j = 0; j < W; ++j) { const double df = x[(size_t) j] - x[(size_t) (j + t)]; d += df * df; }
+                running += d;
+                cmnd[(size_t) t] = running > 1.0e-12 ? d * t / running : 1.0;
+            }
+            int best = -1;
+            for (int t = minLag; t < maxLag; ++t)
+                if (cmnd[(size_t) t] < 0.18)
+                {
+                    best = t;
+                    while (best + 1 < maxLag && cmnd[(size_t) (best + 1)] < cmnd[(size_t) best]) ++best;
+                    break;
+                }
+            if (best < 0) { voiced = false; return; }
+
+            double tau = best;
+            if (best > 1 && best < maxLag)
+            {
+                const double a = cmnd[(size_t) (best - 1)], b = cmnd[(size_t) best], c = cmnd[(size_t) (best + 1)];
+                const double den = a - 2.0 * b + c;
+                if (std::abs (den) > 1.0e-9) tau += sk::clampd (0.5 * (a - c) / den, -1.0, 1.0);
+            }
+            const double f = dsr / tau;
+            conf = 1.0 - cmnd[(size_t) best];
+            if (f >= 35.0 && f <= 650.0 && conf > 0.8)
+            {
+                f0 = voiced && f0 > 0.0 ? f0 + (f - f0) * 0.5 : f;
+                voiced = true;
+            }
+            else voiced = false;
+        }
+
+        std::array<float, N> buf {};
+        std::array<float, N> x {};
+        std::array<double, N> cmnd {};
+        int pos = 0, acc = 0, hop = 0, dec = 4, minLag = 18, maxLag = 340;
+        double accSum = 0.0, dsr = 12000.0;
+    };
+
+    //==========================================================================
     // Two-pole resonator for modal sounds (cups, steel, raindrops).
     struct Resonator
     {
