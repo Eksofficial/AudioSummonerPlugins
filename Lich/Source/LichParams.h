@@ -18,6 +18,8 @@ namespace lch
         pChorus, pChorusRate, pTremble, pTrembleRate, pHex, pHexFreq, pEcho, pEchoTime, pEchoFb,
         // 1.2: growl, clean input, the second voice, pre-whisper, possession
         pGrowl, pGrowlType, pGate, pDeEss, pAutoLevel, pSecond, pSecondPitch, pSecondLevel, pPreWhisper, pPossess,
+        // 1.4: what you feed it
+        pInput,
         kNumParams
     };
 
@@ -32,6 +34,7 @@ namespace lch
     inline const char* const kSubOcts[]    = { "-1 Oct", "-2 Oct" };
     inline const char* const kIntervals[]  = { "-Octave", "-Fifth", "Tritone", "Minor 3rd", "Fifth", "Octave" };
     inline constexpr double kIntervalCents[] = { -1200.0, -700.0, -600.0, 300.0, 700.0, 1200.0 };
+    inline const char* const kInputs[]     = { "Voice", "Instrument" };
     inline const char* const kGrowlTypes[] = { "Vocal Fry", "Death Growl", "Roar", "Gargle", "Hiss" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
@@ -78,6 +81,7 @@ namespace lch
         sk::cont   ("secLevel", "Second Level", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
         sk::cont   ("preWhisper","Pre-Whisper", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("possess",  "Possession",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("input",    "Input",       kInputs, 0),
     };
 
     // Voices that sound right on a plain dry voice, by family.
@@ -182,6 +186,7 @@ namespace lch
             case pSecondLevel: return "The second voice's level.";
             case pPreWhisper: return "Your words whispered backwards just before you say them. Needs a short look-ahead: while it's on, the plugin adds about 0.4 s of latency (your DAW compensates).";
             case pPossess: return "Possession: sudden pitch jumps, octave drops and stuttering syllables, more and wilder the higher it is.";
+            case pInput: return "Voice: your pitch is tracked and every pulse of your voice is re-spoken (the cleanest shifts). Instrument: for anything that is not a single voice (drums, chords, effects); plain overlapping grains, and Throat uses its spectral shifter.";
             default: return "";
         }
     }

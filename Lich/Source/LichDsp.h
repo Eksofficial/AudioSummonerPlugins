@@ -4,15 +4,20 @@
 //
 //   Clean in - a noise gate, a de-esser, and (at the end) Auto Level, which
 //              keeps the creature about as loud as you.
-//   Tracking - your pitch is tracked (YIN on a 12 kHz copy). It sizes the
-//              pitch shifters' grains to your voice (clean shifts), drives a
-//              synthesised sub, the Death Growl's octave-down rattle, and the
-//              Construct's monotone.
-//   Throat   - pitch moves the voice and its throat together; Throat moves the
-//              voice's own spectral shape (a 20-band envelope shifter), so it
-//              can be huge but high, or small but low. The creature's own
-//              resonances sit on top. The Ribcage is a hollow chest.
-//   Growl    - Vocal Fry, Death Growl, Roar, Gargle or Hiss (a whisper vocoder).
+//   Tracking - your pitch is tracked (YIN on a 12 kHz copy) and a mark is put on
+//              every period of your voice. All voices read the same marks and
+//              re-speak you pulse by pulse (PSOLA-style): the pitch moves, the
+//              formants stay unless Throat or the pitch link moves them. The
+//              pitch also drives a synthesised sub and the Construct's monotone.
+//              (Instrument input uses plain overlapping grains instead.)
+//              The engine has a fixed latency (kLatMs); the dry is delayed to match.
+//   Throat   - moves the voice's own spectral shape (by resampling the grains;
+//              a 20-band envelope shifter takes whatever is left over). The
+//              creature's own resonances sit on top and open up as you get
+//              louder. The Ribcage is a few damped chest resonances.
+//   Growl    - Vocal Fry, Death Growl, Roar, Gargle (the pulses themselves go
+//              irregular: alternating, jittered, uneven) or Hiss (a whisper
+//              vocoder). It grows with how loud you are.
 //   Voices   - Sub, Doubles, Harmony, Spirit, and a whole Second Voice (another
 //              creature at its own pitch).
 //   The Dead - four detuned echoes of you, each at its own delay and place.
@@ -27,44 +32,152 @@
 #include "LichParams.h"
 #include <array>
 #include <cmath>
+#include <complex>
+#include <cstdint>
 
 namespace lch
 {
     //==========================================================================
-    // A grain shifter whose three taps each keep their window until they wrap
-    // (where their Hann weight is zero), so the window can follow the voice's
-    // pitch without clicks. Weights are normalised (the taps may drift a
-    // little apart while the windows differ) and gently pulled back in step.
-    struct TrackShifter
+    // Pulse marks: one mark per period of your voice, snapped to the strongest
+    // peak of a low-passed copy. Every voice that re-speaks you reads the same
+    // marks, so they all stay in step (no combing between copies).
+    struct PulseMarks
     {
-        double p[3] { 0.0, 1.0 / 3.0, 2.0 / 3.0 }, w[3] { 2000, 2000, 2000 };
-        double ratio = 1.0, target = 2000.0;
+        static constexpr int kN = 256, kS = 8192;
 
-        void init (double s) { setWindow (s); for (auto& x : w) x = target; }
-        void setWindow (double s) { target = std::max (64.0, s); }
-        void setRatio (double r) { ratio = r; }
-
-        inline double process (const sk::Ring& r, double base)
+        void prepare (double sampleRate) { sr = sampleRate; lp.lowpass (sr, 1100.0, 0.7); reset(); }
+        void reset()
         {
-            double y = 0.0, hs = 0.0;
-            for (int i = 0; i < 3; ++i)
-            {
-                double q = p[i] + (1.0 - ratio) / w[i];
-                if (q >= 1.0)     { q -= 1.0; w[i] = target; }
-                else if (q < 0.0) { q += 1.0; w[i] = target; }
-                if (i > 0)
-                {
-                    double e = q - p[0] - i / 3.0;
-                    e -= std::floor (e + 0.5);
-                    q -= e * 2.0e-6;
-                }
-                p[i] = q;
-                const double h = sk::hann01 (q);
-                y += r.read (base + q * w[i]) * h;
-                hs += h;
-            }
-            return y / std::max (0.75, hs);
+            sl.fill (0.0f); t.fill (-1.0e12); per.fill (0.0);
+            lp.reset(); n = 0; last = -1.0e12; head = 0; count = 0;
         }
+
+        // the period (samples) the marks follow for this f0
+        double period (bool voiced, double f0) const
+        {
+            return voiced ? sk::clampd (sr / f0, 0.0014 * sr, 0.019 * sr) : 0.008 * sr;
+        }
+
+        // n is the index of the next sample; the newest pushed one is n - 1
+        inline void push (double x, bool voiced, double f0)
+        {
+            sl[(size_t) (n & (kS - 1))] = (float) lp.process (x);
+            const double T = period (voiced, f0);
+            if (last < -1.0e11 || (double) n - last > 6.0 * T) last = (double) n - T;
+            for (int g = 0; g < 4; ++g)
+            {
+                const double next = last + T;
+                if ((double) n < next + 0.4 * T + 1.0) break;
+                double m = next;
+                if (voiced)
+                {
+                    const int64_t a = (int64_t) std::ceil (next - 0.35 * T), b = (int64_t) std::floor (next + 0.35 * T);
+                    float best = -1.0f;
+                    int64_t bi = a;
+                    for (int64_t i = a; i <= b; ++i)
+                    {
+                        const float v = std::abs (sl[(size_t) (i & (kS - 1))]);
+                        if (v > best) { best = v; bi = i; }
+                    }
+                    m = (double) bi;
+                }
+                t[(size_t) head] = m; per[(size_t) head] = T;
+                head = (head + 1) & (kN - 1);
+                count = std::min (count + 1, kN);
+                last = m;
+            }
+            ++n;
+        }
+
+        // the mark nearest to time tIn (a sample index) and its period
+        bool nearest (double tIn, double& mt, double& mp) const
+        {
+            if (count == 0) return false;
+            int idx = (head - 1) & (kN - 1), k = 0;
+            while (k < count - 1 && t[(size_t) idx] > tIn) { idx = (idx - 1) & (kN - 1); ++k; }
+            if (k > 0)
+            {
+                const int nx = (idx + 1) & (kN - 1);
+                if (t[(size_t) nx] - tIn < tIn - t[(size_t) idx]) idx = nx;
+            }
+            mt = t[(size_t) idx]; mp = per[(size_t) idx];
+            return true;
+        }
+
+        int64_t n = 0;
+
+    private:
+        double sr = 48000.0, last = -1.0e12;
+        int head = 0, count = 0;
+        sk::Biquad lp;
+        std::array<float, kS> sl {};
+        std::array<double, kN> t {}, per {};
+    };
+
+    //==========================================================================
+    // One voice that re-speaks you (pulse-synchronous overlap-add, like PSOLA).
+    //  sync = true  (Voice input): a Hann grain, two periods wide, is cut round
+    //    each mark and laid down every 1/ratio of a period: the pitch moves, the
+    //    formants stay (they move only by 'beta', which resamples the grain).
+    //  sync = false (Instrument input): plain 50%-overlap grains; the pitch is
+    //    the resampling ratio.
+    // fry / jitter / shimmer make the pulses themselves irregular (real growls).
+    struct PsolaVoice
+    {
+        static constexpr int kG = 12;
+
+        double ratio = 1.0, beta = 1.0, delay = 0.0, level = 1.0;
+        double fry = 0.0, jitter = 0.0, shimmer = 0.0;
+
+        void reset() { for (auto& g : gr) g.on = false; nextEmit = -1.0; alt = false; }
+        void sleep() { if (nextEmit >= 0.0) reset(); }
+
+        inline double process (const PulseMarks& M, const sk::Ring& in, int64_t n, double lat, bool sync,
+                               bool voiced, double T, double sr, sk::Rng& rng)
+        {
+            const double nd = (double) n;
+            if (nextEmit < 0.0 || nextEmit < nd - 8192.0) { reset(); nextEmit = nd + 1.0; }
+            const double hNom = sync ? T : 0.02 * sr;
+            for (int guard = 0; guard < 2 && nextEmit - hNom <= nd; ++guard)
+            {
+                const double tIn = nextEmit - lat - delay;
+                double c = tIn, hh = hNom, step = ratio, gain = level, ts = hNom;
+                if (sync)
+                {
+                    double mt = tIn, mp = T;
+                    const double ra = voiced ? ratio : 1.0;
+                    if (M.nearest (tIn, mt, mp)) { c = mt; hh = sk::clampd (mp, 0.0014 * sr, 0.019 * sr); }
+                    if (ra > 1.0) hh /= ra;                       // up: grains no wider than the new period (no doubled pulses)
+                    step = beta;
+                    if (ra > 1.8) gain *= std::pow (ra / 1.8, -0.35);
+                    if (ra < 1.0) gain *= std::pow (std::max (0.25, ra), -0.62);   // down: fewer pulses, keep the level
+                    if (fry > 0.0) { alt = ! alt; if (alt) gain *= 1.0 - fry * (0.5 + 0.45 * rng.uni()); }
+                    if (shimmer > 0.0) gain *= 1.0 + shimmer * 0.5 * rng.bip();
+                    ts = (voiced ? T / ratio : T) * (1.0 + jitter * 0.12 * rng.bip());
+                }
+                for (auto& g : gr)
+                    if (! g.on) { g.c = c; g.s = nextEmit - hh; g.len = 2.0 * hh; g.g = gain; g.step = step; g.on = true; break; }
+                nextEmit += std::max (8.0, ts);
+            }
+
+            double y = 0.0;
+            for (auto& g : gr)
+            {
+                if (! g.on) continue;
+                const double k = nd - g.s;
+                if (k >= g.len) { g.on = false; continue; }
+                if (k < 0.0) continue;
+                const double pos = g.c + (k - 0.5 * g.len) * g.step;
+                y += in.read (std::max (0.0, nd - pos)) * sk::hann01 (k / g.len) * g.g;
+            }
+            return y;
+        }
+
+    private:
+        struct Grain { double c = 0, s = 0, len = 1, g = 0, step = 1; bool on = false; };
+        std::array<Grain, kG> gr {};
+        double nextEmit = -1.0;
+        bool alt = false;
     };
 
     //==========================================================================
@@ -263,6 +376,7 @@ namespace lch
     {
     public:
         static constexpr int NDEAD = 4, NDBL = 8;
+        static constexpr double kLatMs = 40.0;      // the voices' look-ahead (the dry is delayed by the same)
 
         struct View
         {
@@ -281,26 +395,18 @@ namespace lch
             sr = sampleRate;
             pwL = (int) std::lround (0.2 * sr);
             pwD = 2 * pwL;
+            latD = (int) std::lround (kLatMs * 0.001 * sr);
             liveRing.init (pwD + 64);
-            dryRingL.init (pwD + 64);
-            dryRingR.init (pwD + 64);
-            inRing.init ((int) (0.4 * sr));
+            dryRingL.init (pwD + latD + 64);
+            dryRingR.init (pwD + latD + 64);
+            inRing.init ((int) (0.5 * sr));
             voiceRing.init ((int) (0.3 * sr));
-            for (auto& r : rib) r.init ((int) (0.03 * sr));
             for (auto& r : tape) r.init ((int) (0.03 * sr));
-            mainSh.init (0.045 * sr);
-            harmSh.init (0.05 * sr);
-            sub2Sh.init (0.07 * sr);
-            secSh.init (0.05 * sr);
-            for (auto& m : mouthSh) m.init (0.06 * sr);
-            subSh.setWindow (0.06 * sr);
-            growlSh.setWindow (0.06 * sr);
-            fryDecay = std::exp (-1.0 / (0.004 * sr));
             powK = 1.0 / (0.3 * sr);
-            for (auto& s : deadSh) s.setWindow (0.07 * sr);
             for (auto& d : deadDrift) d.set (sr, 1.7);
             for (auto& d : mouthDrift) d.set (sr, 2.3);
-            spiritSh.setWindow (0.03 * sr);
+            for (int i = 0; i < 2; ++i) vMouth[(size_t) i].delay = 0.006 * sr * i;
+            marks.prepare (sr);
             fxRing.init ((int) (0.12 * sr));
             stutRing.init ((int) (1.0 * sr));
             combRing.init ((int) (0.03 * sr));
@@ -341,8 +447,14 @@ namespace lch
         {
             liveRing.clear(); dryRingL.clear(); dryRingR.clear();
             inRing.clear(); voiceRing.clear();
-            for (auto& r : rib) r.clear();
             for (auto& r : tape) r.clear();
+            marks.reset();
+            for (auto* v : { &vMain, &vHarm, &vSub2, &vSec, &vSubR, &vGrowl, &vSpirit }) v->reset();
+            for (auto& v : vMouth) v.reset();
+            for (auto& v : vDead) v.reset();
+            for (auto& r : ribRes) r.reset();
+            for (auto* f : { &tiltLo, &tiltHi, &hp, &lp, &secHp, &secLp }) f->reset();
+            snap = true; wgS = dgS = 0.0; dynS = 0.0; lvlSlow = 0.0; onsetHold = 0;
             reverb.reset(); limiter.reset();
             for (auto& f : formant) f.reset();
             for (auto& f : secFormant) f.reset();
@@ -358,9 +470,10 @@ namespace lch
             dirty = true;
         }
 
-        // Pre-Whisper needs 2 x 0.2 s of look-ahead while it's on.
-        int getLatencySamples() const { return limiter.latency() + (pwOn ? pwD : 0); }
-        int maxLatencySamples() const { return limiter.latency() + pwD; }
+        // Pre-Whisper needs 2 x 0.2 s of look-ahead while it's on (on top of the engine's own).
+        // The voices re-speak you pulse by pulse, which needs a fixed look-ahead; the dry is delayed to match.
+        int getLatencySamples() const { return limiter.latency() + latD + (pwOn ? pwD : 0); }
+        int maxLatencySamples() const { return limiter.latency() + latD + pwD; }
 
         void setOutput (sk::OutMode m, double lfe)
         {
@@ -384,33 +497,33 @@ namespace lch
             const auto& c = cr();
             pitchSt  = v[pPitch];
             throat   = v[pThroat];
-            ribAmt   = v[pRibcage] / 100.0;
-            rasp     = std::min (1.0, v[pRasp] / 100.0 + c.raspBias * (v[pRasp] > 0.5f ? 1.0 : 0.0));
-            dead     = v[pDead] / 100.0;
+            tRib     = v[pRibcage] / 100.0;
+            tRasp    = std::min (1.0, v[pRasp] / 100.0 + c.raspBias * (v[pRasp] > 0.5f ? 1.0 : 0.0));
+            tDead    = v[pDead] / 100.0;
             rotKnob  = v[pRot] / 100.0;
             decay    = std::max (0, std::min (2, (int) std::lround (v[pDecay])));
             width    = v[pWidth] / 100.0;
             mix      = v[pMix] / 100.0;
             outGain  = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
-            subAmt   = v[pSub] / 100.0;
+            tSub     = v[pSub] / 100.0;
             subOct   = v[pSubOct] > 0.5f ? 2 : 1;
-            dblAmt   = v[pDoubles] / 100.0;
+            tDbl     = v[pDoubles] / 100.0;
             dblCount = std::max (1, std::min (NDBL, (int) std::lround (v[pDoubleCount])));
             loose    = v[pLoose] / 100.0;
-            harmAmt  = v[pHarmony] / 100.0;
+            tHarm    = v[pHarmony] / 100.0;
             interval = std::max (0, std::min (5, (int) std::lround (v[pInterval])));
-            spirit   = v[pSpirit] / 100.0;
-            chorus   = v[pChorus] / 100.0;
+            tSpirit  = v[pSpirit] / 100.0;
+            tChorus  = v[pChorus] / 100.0;
             chorusHz = v[pChorusRate];
             tremble  = v[pTremble] / 100.0;
             trembleHz = v[pTrembleRate];
-            hex      = v[pHex] / 100.0;
+            tHex     = v[pHex] / 100.0;
             hexHz    = v[pHexFreq];
-            echoAmt  = v[pEcho] / 100.0;
+            tEcho    = v[pEcho] / 100.0;
             echoD    = std::min (1.25 * sr, v[pEchoTime] * 0.001 * sr);
             echoFb   = v[pEchoFb] / 100.0;
-            growl    = v[pGrowl] / 100.0;
+            tGrowl   = v[pGrowl] / 100.0;
             growlType = std::max (0, std::min (4, (int) std::lround (v[pGrowlType])));
             gateDb   = v[pGate];
             gateOn   = gateDb > -89.5;
@@ -422,44 +535,19 @@ namespace lch
             preWhisper = v[pPreWhisper] / 100.0;
             pwOn     = preWhisper > 0.005;
             possess  = v[pPossess] / 100.0;
+            inputVoice = v[pInput] < 0.5f;
 
-            subSh.setCents (pitchSt * 100.0 - 1200.0);
-            growlSh.setCents (pitchSt * 100.0 - 1200.0);
-            spiritSh.setCents (pitchSt * 100.0 + 1200.0);
             for (int i = 0; i < NDBL; ++i)
                 dblBase[(size_t) i] = (0.012 + (0.006 + 0.05 * loose) * (0.35 + 0.65 * ((i * 0.618034) - std::floor (i * 0.618034)))) * sr;
-
-            // the creature's resonances, moved by Throat (the voice's own shape moves in the bank)
-            const double k = std::pow (2.0, throat / 12.0);
-            for (int i = 0; i < 3; ++i)
-                formant[(size_t) i].peaking (sr, c.f[i] * k, 3.2 + i * 0.8, c.g[i]);
-            tiltLo.lowShelf (sr, 250.0, -throat * 0.35 + c.tilt * -0.9);
-            tiltHi.highShelf (sr, 3200.0, throat * 0.4 + c.tilt * 1.4);
-            hp.highpass (sr, c.hp, 0.7);
-            lp.lowpass (sr, c.lp, 0.7);
-            for (int i = 0; i < 2; ++i) ribD[(size_t) i] = c.rib[i] * 0.001 * sr * std::pow (2.0, -throat / 24.0);
-            ribLp.c = sk::lpCoef (2600.0 * k, sr);
-            bankOn = std::abs (throat) > 0.05;
-            bankBlend = std::min (1.0, std::abs (throat) / 3.0);
-
-            if (second >= 0)
-            {
-                const auto& s = table()[second];
-                for (int i = 0; i < 3; ++i)
-                    secFormant[(size_t) i].peaking (sr, s.f[i] * k, 3.2 + i * 0.8, s.g[i]);
-                secHp.highpass (sr, s.hp, 0.7);
-                secLp.lowpass (sr, s.lp, 0.7);
-            }
-            if (c.monoHz > 0.0) combD = std::min (0.025 * sr, sr / (c.monoHz * std::pow (2.0, pitchSt / 12.0)));
-
             for (int i = 0; i < NDEAD; ++i)
             {
                 const double sign = (i % 2 == 0) ? -1.0 : 1.0;
-                deadCents[(size_t) i] = pitchSt * 100.0 + sign * c.spread * (0.6 + 0.4 * i)
+                deadCents[(size_t) i] = sign * c.spread * (0.6 + 0.4 * i)
                                       + (i == 3 ? c.deadOct * 100.0 : 0.0);
                 deadDelay[(size_t) i] = (0.025 + 0.03 * i + c.deadLag * i) * sr;
+                vDead[(size_t) i].delay = deadDelay[(size_t) i];
             }
-            reverb.set (1.6, 2.2 + 1.5 * dead, 3800.0, 0.8);
+            reverb.set (1.6, 2.2 + 1.5 * tDead, 3800.0, 0.8);
             dirty = false;
         }
 
@@ -494,11 +582,14 @@ namespace lch
 
             // with Pre-Whisper on, the creature (and the dry) runs pwD late; the whisper reads ahead
             double x, dL, dR;
-            if (pwOn) { x = liveRing.readInt (pwD); dL = dryRingL.readInt (pwD); dR = dryRingR.readInt (pwD); }
-            else      { x = xc; dL = inL * gateG; dR = inR * gateG; }
+            if (pwOn) x = liveRing.readInt (pwD);
+            else      x = xc;
+            if (! pwOn) { dL = dryRingL.readInt (latD); dR = dryRingR.readInt (latD); }
+            else        { dL = dryRingL.readInt (pwD + latD); dR = dryRingR.readInt (pwD + latD); }
 
             inRing.push (x);
             tracker.push (x);
+            marks.push (x, voicedNow, tracker.f0);
             const double lvl = env.process (x);
             inPow += (x * x - inPow) * powK;
 
@@ -506,15 +597,16 @@ namespace lch
 
             const auto& c = cr();
             // ---- the voice, shifted (window sized to your pitch) ----
-            double v = mainSh.process (inRing, 0.0);
+            double v = run (vMain);
             if (c.vib > 0.0 || tremble > 0.001)
             {
                 voiceRing.push (v);
                 v = vibSample();
             }
-            if (harmAmt > 0.001) v += harmSh.process (inRing, 0.0) * harmAmt * 0.8;
+            if (harmAmt > 0.001) v += run (vHarm) * harmAmt * 0.8; else vHarm.sleep();
             if (c.mouths > 0.0)
-                for (int i = 0; i < 2; ++i) v += mouthSh[(size_t) i].process (inRing, 0.006 * sr * i) * c.mouths * 0.38;
+                for (int i = 0; i < 2; ++i) v += run (vMouth[(size_t) i]) * c.mouths * 0.38;
+            else for (auto& m : vMouth) m.sleep();
 
             // ---- throat: the voice's own shape moved, then the creature's resonances ----
             if (bankOn || bankX > 0.0)
@@ -528,18 +620,12 @@ namespace lch
             for (auto& f : formant) v = f.process (v);
             v = tiltHi.process (tiltLo.process (v));
 
-            // ---- ribcage ----
+            // ---- ribcage: a few damped chest resonances (they ring a little after each syllable) ----
             if (ribAmt > 0.001)
             {
-                double ribOut = 0.0;
-                for (int i = 0; i < 2; ++i)
-                {
-                    const double fb = rib[(size_t) i].read (ribD[(size_t) i]);
-                    const double y = v + ribLp.process (fb) * (0.55 + 0.33 * ribAmt) * (i == 0 ? 1.0 : -1.0);
-                    rib[(size_t) i].push (sk::clampd (y, -4.0, 4.0));
-                    ribOut += fb;
-                }
-                v = v * (1.0 - 0.4 * ribAmt) + ribOut * 0.5 * ribAmt;
+                double rb = 0.0;
+                for (int i = 0; i < 4; ++i) rb += ribRes[(size_t) i].process (v) * kRibW[i];
+                v += rb * ribAmt;
             }
 
             // ---- rasp ----
@@ -550,13 +636,14 @@ namespace lch
                 const double flutter = c.growlHz > 0.0 ? 1.0 - 0.55 * rasp * (0.5 + 0.5 * sk::sin01 (growlPh)) : 1.0;
                 const double drive = 1.0 + 14.0 * rasp;
                 double r = std::tanh (v * drive) / std::sqrt (drive) * flutter;
-                if (c.sub > 0.0) r += subSh.process (inRing, 0.0) * c.sub * rasp * 0.9;
+                if (c.sub > 0.0) r += run (vSubR) * c.sub * rasp * 0.9; else vSubR.sleep();
                 v = v + (r * 1.3 - v) * rasp;
             }
 
             // ---- growl ----
             const double vl = voiceEnv.process (v);
             if (growl > 0.001) v = growlSample (v);
+            if (! (growl > 0.001 && growlType == 1)) vGrowl.sleep();
 
             // ---- the creature's own tricks ----
             if (c.buzz > 0.0)
@@ -583,7 +670,7 @@ namespace lch
             if (second >= 0 && secLvl > 0.001)
             {
                 const auto& s = table()[second];
-                double w = secSh.process (inRing, 0.0);
+                double w = run (vSec);
                 w = secHp.process (w);
                 for (auto& f : secFormant) w = f.process (w);
                 const double r2 = std::min (1.0, rasp * 0.6 + s.raspBias * 2.0);
@@ -605,6 +692,7 @@ namespace lch
                 v += w * secLvl * 0.85;
                 secLvlNow = std::max (secLvlNow * 0.9995, std::abs (w * secLvl));
             }
+            else vSec.sleep();
 
             // ---- hex: ring modulation ----
             if (hex > 0.001)
@@ -617,7 +705,7 @@ namespace lch
             // ---- sub (synthesised from your tracked pitch while you sing; shifted otherwise) and spirit ----
             if (subAmt > 0.001)
             {
-                const double sh = subLpB.process (subLpA.process (sub2Sh.process (inRing, 0.0)));
+                const double sh = subLpB.process (subLpA.process (run (vSub2)));
                 subPh += subHz / sr;
                 if (subPh >= 1.0) subPh -= 1.0;
                 const double s1 = sk::sin01 (subPh);
@@ -625,8 +713,10 @@ namespace lch
                 const double sb = sh + (syn - sh) * voicedS;
                 v += std::tanh (sb * 3.0) * subAmt * 0.75;
             }
+            else vSub2.sleep();
             if (spirit > 0.001)
-                v += spiritHp.process (spiritSh.process (inRing, 0.0)) * spirit * (0.9 + 0.25 * rng.bip());
+                v += spiritHp.process (run (vSpirit)) * spirit * (0.9 + 0.25 * rng.bip());
+            else vSpirit.sleep();
 
             // ---- possession: stutters ----
             stutRing.push (v);
@@ -675,7 +765,7 @@ namespace lch
             {
                 for (int i = 0; i < NDEAD; ++i)
                 {
-                    double d = deadSh[(size_t) i].process (inRing, deadDelay[(size_t) i]);
+                    double d = run (vDead[(size_t) i]);
                     d = deadTone[(size_t) i].process (d);
                     const double g = dead * 0.42 * deadGain[(size_t) i];
                     bus.add (d * g, deadPan[(size_t) i]);
@@ -683,6 +773,7 @@ namespace lch
                     deadLvl[(size_t) i] = std::max (deadLvl[(size_t) i] * 0.9995, std::abs (d * g));
                 }
             }
+            else for (auto& d : vDead) d.sleep();
 
             // ---- doubles ----
             double dblSum = 0.0;
@@ -721,10 +812,11 @@ namespace lch
             double wp = 0.0;
             for (int i = 0; i < no; ++i) wp += out[i] * out[i];
             wetPow += (wp * 0.5 - wetPow) * powK;
-            const double wg = outGain * mix * (autoLevel ? makeup : 1.0);
-            for (int i = 0; i < no; ++i) out[i] *= wg;
-            out[0] += dL * (1.0 - mix) * outGain;
-            out[1] += dR * (1.0 - mix) * outGain;
+            wgS += (outGain * mix * (autoLevel ? makeup : 1.0) - wgS) * 0.003;
+            dgS += (outGain * (1.0 - mix) - dgS) * 0.003;
+            for (int i = 0; i < no; ++i) out[i] *= wgS;
+            out[0] += dL * dgS;
+            out[1] += dR * dgS;
             limiter.process (out, no);
             outLvl = std::max (outLvl * 0.9997, std::abs (out[0]) + std::abs (out[1]));
             jawNow = jawEnv.process (v);
@@ -757,6 +849,9 @@ namespace lch
 
     private:
         static constexpr int kCtl = 64;
+        static constexpr double kLink = 0.8;        // how far the formants follow the pitch (a lower voice is a bigger creature)
+        static constexpr double kRibW[4] = { 0.9, 0.7, 0.5, 0.4 };
+        static constexpr double kRibDecay[4] = { 0.020, 0.016, 0.012, 0.010 };
 
         struct Creature
         {
@@ -786,6 +881,23 @@ namespace lch
         }
         const Creature& cr() const { return table()[creature]; }
 
+        static double rt (double cents) { return sk::clampd (std::pow (2.0, cents / 1200.0), 0.2, 4.0); }
+
+        // makes a Resonator peak at 1 (its own peak gain depends on pitch and decay)
+        double resNorm (double hz, double decayS) const
+        {
+            hz = sk::clampd (hz, 20.0, sr * 0.45);
+            const double r = std::exp (-6.9078 / (std::max (decayS, 0.001) * sr)), w = sk::twoPi * hz / sr;
+            const std::complex<double> z1 = std::polar (1.0, -w), z2 = std::polar (1.0, -2.0 * w);
+            const double den = std::abs (1.0 - 2.0 * r * std::cos (w) * z1 + r * r * z2);
+            return den > 1.0e-9 ? den / ((1.0 - r) * 2.0) : 1.0;
+        }
+
+        inline double run (PsolaVoice& pv)
+        {
+            return pv.process (marks, inRing, marks.n - 1, (double) latD, inputVoice, voicedNow, periodNow, sr, rng);
+        }
+
         //======================================================================
         void control (double lvl)
         {
@@ -793,43 +905,108 @@ namespace lch
             const double dt = kCtl / sr;
             growlNow = growlDrift.process (rng, kCtl);
 
-            // ---- pitch: windows sized to your voice, ratios (Construct: a dead monotone) ----
-            const double f0 = tracker.f0;
-            voicedS += ((tracker.voiced ? 1.0 : 0.0) - voicedS) * (tracker.voiced ? 0.25 : 0.08);
-            const double win = sk::clampd (2.5 * sr / f0, 0.022 * sr, 0.065 * sr);
-            mainSh.setWindow (win);
-            harmSh.setWindow (win * 1.1);
-            sub2Sh.setWindow (std::min (0.08 * sr, win * 1.6));
-            secSh.setWindow (win * 1.05);
-            for (auto& m : mouthSh) m.setWindow (win * 1.3);
-
-            updatePossession (lvl, dt);
-            const double pc = pitchSt * 100.0 + possCents;
-            double mainC = pc;
-            if (c.monoHz > 0.0 && tracker.voiced)
-                monoC += (1200.0 * std::log2 (c.monoHz / f0) + pitchSt * 100.0 - monoC) * 0.35;
-            else
-                monoC += (pitchSt * 100.0 - monoC) * 0.1;
-            if (c.monoHz > 0.0) mainC = monoC + possCents;
-            mainSh.setRatio (std::pow (2.0, mainC / 1200.0));
-            harmSh.setRatio (std::pow (2.0, (mainC + kIntervalCents[interval]) / 1200.0));
-            sub2Sh.setRatio (std::pow (2.0, (mainC - 1200.0 * subOct) / 1200.0));
-            subHz = f0 * std::pow (2.0, (mainC - 1200.0 * subOct) / 1200.0);
-            for (int i = 0; i < 2; ++i)
+            // ---- smooth what the knobs move (no zipper noise, no clicks on preset or creature changes) ----
+            const double cf = snap ? 1.0 : 0.12, tf = snap ? 1.0 : 0.03;
+            snap = false;
+            auto sm = [cf] (double& x, double t) { x += (t - x) * cf; if (t == 0.0 && x < 0.0015) x = 0.0; };
+            sm (ribAmt, tRib); sm (rasp, tRasp); sm (dead, tDead); sm (dblAmt, tDbl); sm (subAmt, tSub);
+            sm (harmAmt, tHarm); sm (spirit, tSpirit); sm (chorus, tChorus); sm (echoAmt, tEcho);
+            sm (hex, tHex); sm (growl, tGrowl);
+            pitchS += (pitchSt - pitchS) * (cf > 0.5 ? 1.0 : 0.08);
+            throatS += (throat - throatS) * (cf > 0.5 ? 1.0 : 0.08);
             {
-                const double dr = mouthDrift[(size_t) i].process (rng, kCtl);
-                mouthSh[(size_t) i].setRatio (std::pow (2.0, (mainC + (i == 0 ? -1900.0 : 500.0) + (dr - 0.5) * 40.0) / 1200.0));
+                const double ldb = 20.0 * std::log10 (lvl + 1.0e-6);
+                dynS += (sk::clampd ((ldb + 40.0) / 30.0, 0.0, 1.0) - dynS) * 0.08;   // -40 dB .. -10 dB
+            }
+            growlE = growl * (0.55 + 0.45 * dynS);
+
+            // ---- the creature's tone, eased from one creature to the next ----
+            auto ease = [tf] (double& x, double t) { x += (t - x) * tf; };
+            for (int i = 0; i < 3; ++i) { ease (tn.f[i], c.f[i]); ease (tn.g[i], c.g[i]); }
+            ease (tn.tilt, c.tilt); ease (tn.rib0, c.rib[0]); ease (tn.rib1, c.rib[1]);
+            ease (tn.lp, c.lp); ease (tn.hp, c.hp);
+            const double k = std::pow (2.0, throatS / 12.0);
+            const double wob = 1.0 + 0.05 * (growlNow - 0.5);
+            for (int i = 0; i < 3; ++i)   // the resonances open up as you get louder
+                formant[(size_t) i].peaking (sr, std::min (0.45 * sr, tn.f[i] * k * wob), 2.0 + 0.5 * i, tn.g[i] * 0.85 * (0.5 + 0.5 * dynS));
+            tiltLo.lowShelf (sr, 250.0, -throatS * 0.35 + tn.tilt * -0.9);
+            tiltHi.highShelf (sr, 3200.0, throatS * 0.4 + tn.tilt * 1.4);
+            hp.highpass (sr, tn.hp, 0.7);
+            lp.lowpass (sr, tn.lp, 0.7);
+            if (ribAmt > 0.001)
+            {
+                const double fk = std::pow (2.0, throatS / 24.0);
+                const double f0r = 1000.0 / std::max (0.8, tn.rib1) * fk, f1r = 1000.0 / std::max (0.8, tn.rib0) * fk;
+                const double fr[4] = { f0r, f1r, f0r * 2.37, f1r * 2.91 };
+                for (int i = 0; i < 4; ++i) ribRes[(size_t) i].set (sr, fr[i], kRibDecay[i], resNorm (fr[i], kRibDecay[i]));
             }
             if (second >= 0)
             {
-                const auto& s = table()[second];
+                const auto& sc2 = table()[second];
+                for (int i = 0; i < 3; ++i)
+                    secFormant[(size_t) i].peaking (sr, std::min (0.45 * sr, sc2.f[i] * k), 2.0 + 0.5 * i, sc2.g[i] * 0.85 * (0.5 + 0.5 * dynS));
+                secHp.highpass (sr, sc2.hp, 0.7);
+                secLp.lowpass (sr, sc2.lp, 0.7);
+            }
+            if (c.monoHz > 0.0) combD = std::min (0.025 * sr, sr / (c.monoHz * std::pow (2.0, pitchS / 12.0)));
+
+            // ---- pitch: your voice is tracked, every voice follows (Construct: a dead monotone) ----
+            const double f0 = tracker.f0;
+            voicedS += ((tracker.voiced ? 1.0 : 0.0) - voicedS) * (tracker.voiced ? 0.25 : 0.08);
+            voicedNow = voicedS > 0.5;
+            periodNow = marks.period (voicedNow, f0);
+
+            updatePossession (lvl);
+            double mainC = pitchS * 100.0 + possCents;
+            if (c.monoHz > 0.0 && tracker.voiced)
+                monoC += (1200.0 * std::log2 (c.monoHz / f0) + pitchS * 100.0 - monoC) * 0.35;
+            else
+                monoC += (pitchS * 100.0 - monoC) * 0.1;
+            if (c.monoHz > 0.0) mainC = monoC + possCents;
+
+            // where the voice's formants should sit: they follow the pitch most of the way (a lower voice is a bigger
+            // creature), plus Throat. The grains' resampling does as much as it can; the 20-band shifter takes the rest.
+            const double fSemis = kLink * pitchS + throatS;
+            double beta, residual;
+            if (inputVoice) { const double bs = sk::clampd (fSemis, -12.0, 10.0); beta = std::pow (2.0, bs / 12.0); residual = fSemis - bs; }
+            else            { beta = 1.0; residual = fSemis - mainC / 100.0; }
+            bankOn = std::abs (residual) > 0.05;
+            bankBlend = std::min (1.0, std::abs (residual) / 3.0);
+            if (bankOn) bank.control (residual, bankBlend);
+
+            vMain.ratio = rt (mainC);                              vMain.beta = beta;
+            vHarm.ratio = rt (mainC + kIntervalCents[interval]);   vHarm.beta = beta;
+            vSub2.ratio = rt (mainC - 1200.0 * subOct);            vSub2.beta = 1.0;
+            subHz = f0 * std::pow (2.0, (mainC - 1200.0 * subOct) / 1200.0);
+            vSpirit.ratio = rt (pitchS * 100.0 + 1200.0);          vSpirit.beta = 1.0;
+            vSubR.ratio = rt (pitchS * 100.0 - 1200.0);            vSubR.beta = 1.0;
+            vGrowl.ratio = rt (pitchS * 100.0 - 1200.0);           vGrowl.beta = 1.0;
+            for (int i = 0; i < 2; ++i)
+            {
+                const double dr = mouthDrift[(size_t) i].process (rng, kCtl);
+                vMouth[(size_t) i].ratio = rt (mainC + (i == 0 ? -1900.0 : 500.0) + (dr - 0.5) * 40.0);
+                vMouth[(size_t) i].beta = beta;
+            }
+            if (second >= 0)
+            {
+                const auto& sc2 = table()[second];
                 double sc = secSt * 100.0 + possCents * 0.5;
-                if (s.monoHz > 0.0 && tracker.voiced) sc += 1200.0 * std::log2 (s.monoHz / f0);
-                secSh.setRatio (std::pow (2.0, sc / 1200.0));
+                if (sc2.monoHz > 0.0 && tracker.voiced) sc += 1200.0 * std::log2 (sc2.monoHz / f0);
+                vSec.ratio = rt (sc);
+                vSec.beta = std::pow (2.0, sk::clampd (kLink * secSt, -12.0, 10.0) / 12.0);
             }
 
-            // the voice's own shape, moved by Throat
-            if (bankOn) bank.control (throat, bankBlend);
+            // growls live in the pulses: alternating, jittered, uneven
+            vMain.fry = vMain.jitter = vMain.shimmer = 0.0;
+            if (growl > 0.001)
+                switch (growlType)
+                {
+                    case 0:  vMain.fry = 0.85 * growlE; vMain.jitter = 0.35 * growlE; vMain.shimmer = 0.30 * growlE; break;
+                    case 1:  vMain.fry = 0.55 * growlE; vMain.jitter = 0.10 * growlE; vMain.shimmer = 0.25 * growlE; break;
+                    case 2:  vMain.shimmer = 0.35 * growlE; vMain.jitter = 0.05 * growlE; break;
+                    case 3:  vMain.jitter = 0.20 * growlE; vMain.shimmer = 0.20 * growlE; break;
+                    default: break;
+                }
 
             // rot creeps in while you play
             if (decay == 0) rotRamp = 1.0;
@@ -840,7 +1017,8 @@ namespace lch
             for (int i = 0; i < NDEAD; ++i)
             {
                 const double dr = deadDrift[(size_t) i].process (rng, kCtl);
-                deadSh[(size_t) i].setCents (deadCents[(size_t) i] + dr * 9.0);
+                vDead[(size_t) i].ratio = rt (pitchS * 100.0 + deadCents[(size_t) i] + dr * 9.0);
+                vDead[(size_t) i].beta = beta;
                 const double base = (i - 1.5) / 1.5;
                 const double pan = sk::clampd (base * width + dr * 0.08, -1.0, 1.0);
                 spatial.placePan (deadPan[(size_t) i], pan * (0.6 + 2.2 * width), 0.15, pan);
@@ -871,14 +1049,14 @@ namespace lch
             // growl helpers
             gargleNow += (gargleTgt - gargleNow) * 0.35;
             if ((gargleT -= kCtl) <= 0) { gargleT = (int) (rng.range (0.035, 0.09) * sr); gargleTgt = rng.range (0.05, 1.0); }
-            gargleBp.peaking (sr, 300.0 + 1100.0 * gargleNow, 3.0, 9.0 * growl);
+            gargleBp.peaking (sr, 300.0 + 1100.0 * gargleNow, 3.0, 9.0 * growlE);
             roarAmNow += (rng.uni() - roarAmNow) * 0.5;
 
             // auto level: the wet follows your level (only while you're there)
             if (inPow > 1.0e-6 && wetPow > 1.0e-9)
             {
-                const double tgt = sk::clampd (std::sqrt (inPow / wetPow), 0.18, 4.0);
-                makeup += (tgt - makeup) * (dt / 0.6);
+                const double tgt = sk::clampd (std::sqrt (inPow / wetPow), 0.25, 3.5);
+                makeup += (tgt - makeup) * (dt / 0.8);
             }
 
             // rot: dropouts, wow
@@ -898,11 +1076,16 @@ namespace lch
         }
 
         // Possession: pitch jumps, octave drops, stutters, more and wilder with the knob.
-        void updatePossession (double lvl, double dt)
+        void updatePossession (double lvl)
         {
+            // it strikes as a syllable starts (an onset), not at random moments
+            const bool onset = lvl > 0.02 && lvl > 1.8 * lvlSlow && onsetHold <= 0;
+            lvlSlow += (lvl - lvlSlow) * (kCtl / (0.12 * sr));
+            if (onsetHold > 0) onsetHold -= kCtl;
+            if (onset) onsetHold = (int) (0.12 * sr);
             if (possess < 0.001) { possTgt = 0.0; possT = 0; }
             else if (possT > 0) { if ((possT -= kCtl) <= 0) possTgt = 0.0; }
-            else if (lvl > 0.006 && rng.chance (possess * (0.6 + 1.6 * possess) * dt))
+            else if (onset && rng.chance (0.2 + 0.75 * possess))
             {
                 const double kind = rng.uni();
                 possFlash = 1.0;
@@ -929,34 +1112,24 @@ namespace lch
             possCents += (possTgt - possCents) * 0.4;
         }
 
+        // The growl's pulses (alternating, jittered, uneven) are made in the main voice; this adds the rest.
         inline double growlSample (double v)
         {
-            const double g = growl;
-            const double f0o = tracker.voiced ? tracker.f0 * std::pow (2.0, (pitchSt * 100.0 + possCents) / 1200.0) : 90.0;
+            const double g = growlE;
             switch (growlType)
             {
-                case 0:   // vocal fry: a pitch-tracked rhythmic glottal creak (no white noise)
+                case 0:   // vocal fry: creaking pulses (made in the voice), a little drive
                 {
-                    const double fryFreq = tracker.voiced ? sk::clampd (f0o * 0.45, 28.0, 68.0) : 44.0;
-                    frySubPh += fryFreq / sr;
-                    if (frySubPh >= 1.0) frySubPh -= 1.0;
-                    const double pulse = std::exp (-22.0 * frySubPh);
-                    double y = v * (0.25 + 1.8 * pulse);
-                    y = std::tanh (y * (1.0 + 3.0 * g));
-                    return v + (y - v) * g;
+                    const double y = std::tanh (v * (1.0 + 1.6 * g));
+                    return v + (y - v) * g * 0.6;
                 }
-                case 1:   // death growl: false cords subharmonic rattle an octave down with warm throat drive
+                case 1:   // death growl: the false cords, an octave down, warmly driven
                 {
-                    growlSubPh += 0.5 * f0o / sr;
-                    if (growlSubPh >= 1.0) { growlSubPh -= 1.0; rattle = 0.75 + 0.5 * rng.uni(); }
-                    const double m = 0.5 + 0.5 * sk::sin01 (growlSubPh);
-                    double y = v * (0.35 + 1.4 * m * m * rattle);
-                    y += growlSh.process (inRing, 0.0) * 0.6;
-                    double driven = std::tanh (y * (1.0 + 7.5 * g));
-                    driven = growlLp.process (driven);
-                    return v + (driven * 1.3 - v) * g;
+                    const double y = v + run (vGrowl) * 0.55;
+                    const double driven = growlLp.process (std::tanh (y * (1.0 + 5.0 * g)));
+                    return v + (driven * 1.2 - v) * g;
                 }
-                case 2:   // roar: deep chest drive and cavernous guttural swell without noise injection
+                case 2:   // roar: deep chest drive and cavernous swell
                 {
                     const double drive = 1.0 + 9.0 * g;
                     double lowV = subLpA.process (v);
@@ -972,7 +1145,7 @@ namespace lch
                     y = std::tanh (y * 2.4);
                     return v + (y - v) * g;
                 }
-                default:  // hiss: spectral phantom whisper bandpassed away from harsh high frequencies
+                default:  // hiss: a whisper vocoder
                 {
                     double y = hissW.process (v, rng.bip());
                     y = whisperLp.process (whisperHp.process (y));
@@ -1048,9 +1221,16 @@ namespace lch
         std::array<float, kNumParams> last {};
         bool dirty = true;
 
-        double pitchSt = -5, throat = -3, ribAmt = 0.35, rasp = 0.3, dead = 0.3, rotKnob = 0.15;
+        // what the knobs ask for (t...), and the smoothed values the engine runs on
+        double pitchSt = -5, throat = -3, pitchS = -5, throatS = -3, rotKnob = 0.15;
+        double tRib = 0.35, tRasp = 0.3, tDead = 0.3, tDbl = 0, tSub = 0, tHarm = 0, tSpirit = 0, tChorus = 0, tEcho = 0, tHex = 0, tGrowl = 0;
+        double ribAmt = 0.35, rasp = 0.3, dead = 0.3;
         double subAmt = 0, dblAmt = 0, loose = 0.4, harmAmt = 0, spirit = 0, chorus = 0, chorusHz = 0.6, tremble = 0, trembleHz = 5;
         double hex = 0, hexHz = 90, echoAmt = 0, echoD = 18000, echoFb = 0.4, echoTail = 0, vibDepth = 0, hexPh = 0, chPh = 0;
+        bool snap = true, inputVoice = true, voicedNow = false;
+        double wgS = 0, dgS = 0, dynS = 0, growlE = 0, periodNow = 400, lvlSlow = 0;
+        int latD = 1920, onsetHold = 0;
+        struct Tone { double f[3] { 260, 920, 2200 }, g[3] { 15, 9, 11 }, tilt = -4, rib0 = 7.2, rib1 = 11.5, lp = 8500, hp = 40; } tn;
         int subOct = 1, dblCount = 4, interval = 1;
         double width = 0.7, mix = 1, outGain = 1;
         double rotRamp = 1.0, rotNow = 0.0;
@@ -1070,7 +1250,7 @@ namespace lch
         double bankBlend = 1, bankX = 0, voicedS = 0, monoC = 0, subHz = 60, subPh = 0;
 
         // growl
-        double growl = 0, fryT = 0, fryE = 0, fryDecay = 0.995, frySubPh = 0, growlSubPh = 0, rattle = 1, roarAmNow = 0;
+        double growl = 0, roarAmNow = 0;
         double gargleNow = 0.5, gargleTgt = 0.5;
         int growlType = 1, gargleT = 0;
         sk::Biquad breathBp, gargleBp, growlLp, whisperLp, whisperHp;
@@ -1079,10 +1259,8 @@ namespace lch
         // second voice, creature tricks
         int second = -1;
         double secSt = -12, secLvl = 0.6, secGrowlPh = 0, secBuzzPh = 0, secLvlNow = 0, buzzPh = 0, combD = 200;
-        TrackShifter secSh;
         std::array<sk::Biquad, 3> secFormant;
         sk::Biquad secHp, secLp;
-        std::array<TrackShifter, 2> mouthSh;
         std::array<sk::Drift, 2> mouthDrift;
         sk::Ring combRing;
 
@@ -1100,19 +1278,18 @@ namespace lch
         sk::Ring stutRing;
 
         sk::Ring inRing, voiceRing;
-        TrackShifter mainSh, harmSh, sub2Sh;
-        sk::Shifter subSh, growlSh;
+        PulseMarks marks;
+        PsolaVoice vMain, vHarm, vSub2, vSec, vSubR, vGrowl, vSpirit;
+        std::array<PsolaVoice, 2> vMouth;
+        std::array<PsolaVoice, NDEAD> vDead;
         sk::Env env, jawEnv;
         std::array<sk::Biquad, 3> formant;
         sk::Biquad tiltLo, tiltHi, hp, lp;
-        std::array<sk::Ring, 2> rib;
-        std::array<double, 2> ribD { 200, 300 };
-        sk::Lp1 ribLp;
+        std::array<sk::Resonator, 4> ribRes;
         double growlPh = 0, growlNow = 0;
         sk::Drift growlDrift;
         double vibPh = 0, vibPhInc = 0;
 
-        sk::Shifter spiritSh;
         sk::Biquad subLpA, subLpB, spiritHp;
         sk::Ring fxRing, echoRing;
         sk::Lp1 echoLp, echoHp;
@@ -1120,7 +1297,6 @@ namespace lch
         std::array<double, NDBL> dblBase {}, dblMod {};
         std::array<sk::Pan, NDBL> dblPan {};
 
-        std::array<sk::Shifter, NDEAD> deadSh;
         std::array<sk::Drift, NDEAD> deadDrift;
         std::array<sk::Lp1, NDEAD> deadTone;
         std::array<double, NDEAD> deadCents {}, deadDelay {}, deadGain { 1, 1, 1, 1 }, deadLvl {};

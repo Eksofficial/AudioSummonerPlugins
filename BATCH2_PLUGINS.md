@@ -94,7 +94,9 @@ Pick a **Creature**: Ghoul, Wraith, Lich, Banshee, Revenant, Demon, Dragon,
 Orc/Troll, Goblin, Insectoid (a buzzing voice), Eldritch (many mouths) or
 Construct (a dead monotone, tuned to your pitch). Each has its own throat,
 growl, voices of the dead and decay. Your pitch is tracked, so shifts stay
-clean and the sub, the Death Growl and the Construct follow it. **Pitch**
+clean (every pulse is re-spoken, 1.4.0) and the sub, the Death Growl and the
+Construct follow it. **Input** (Voice or Instrument, OUTPUT page) says what you
+feed it; the engine has a fixed 40 ms latency. **Pitch**
 moves the voice and its throat together; **Throat** moves the voice's own
 shape (a 20-band formant shifter: down = bigger, without sounding slowed
 down). The **Ribcage** is a hollow chest it rings in, **Rasp** is grit, **The

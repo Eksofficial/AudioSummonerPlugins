@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.1.0 | Castbound | 1.1.0 |
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
-| Beastiary | 1.2.1 | Lich | 1.3.1 |
+| Beastiary | 1.2.1 | Lich | 1.4.0 |
 | Siegecraft | 1.3.0 | | |
 | Haunt | 1.1.0 | Portal | 1.2.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
@@ -45,6 +45,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Lich 1.4.0 (2026-11-02, pushed; not built or auditioned yet)
+Engine rebuild (step 1 of the Lich rework; UI and game features come next). Offline-tested only: no NaN across all creatures and presets in both input modes, same seed repeats, CPU 4 to 11 % of a core at 48 kHz.
+- **Pitch and formants**: the voice is tracked pulse by pulse (a mark on every period) and every voice (main, Harmony, Sub, Spirit, Second Voice, the Dead, mouths, growl) re-speaks you from the same marks (PSOLA-style), so shifts stay clean and the copies no longer comb against each other. On a synthetic vowel the old shifter's pitch wobbled by about 90 cents; the new one stays under 4. Pitch now moves the formants 80 % of the way (a lower voice is a bigger creature); Throat resamples the grains, and the 20-band shifter only takes up whatever is left.
+- **Fixed latency**: the engine reports 40 ms (plus the limiter), and the dry is delayed to match, so Mix is comb-free. Pre-Whisper still adds 0.4 s on top while it is on.
+- **Input** (new, Clean Input page): Voice (default) or Instrument, for things that are not a single voice (plain overlapping grains).
+- **Growls** are made in the pulses: Vocal Fry alternates and jitters them, Death Growl alternates them and adds a real octave-down voice, Roar and Gargle add shimmer and jitter. Growl amount follows how loud you are.
+- **Creatures** open up as you get louder; their resonances are wider and gentler (15 % less at full level, more when quiet); Throat and creature changes are eased.
+- **Ribcage** is now four damped chest resonances instead of two feedback combs (less metallic).
+- **Smoothing**: Pitch, Throat, Mix, Output and the effect amounts glide, so knob moves, creature and preset changes no longer click.
+- **Possession** now strikes when a syllable starts, not at random moments.
+- **Auto Level** range narrowed (-12 to +11 dB) and a little slower.
+- New parameter appended (`input`); old sessions open, but presets sound different (cleaner, less comb-like).
 
 ### Corruption 1.0.0, Congregation 1.0.0 (2026-11-02, pushed; not built or auditioned yet)
 - **Cantrips II ("Rites")**: two new free plugins in a new vector frame, `SkRite.h`: a ritual circle, sigil dials standing on its ring, no pixels, smooth scaling. Palette and look are set per plugin with `sk::rite::pal()`.

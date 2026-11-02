@@ -559,7 +559,7 @@ LichEditor::LichEditor (LichProcessor& p)
     heading (0, "GROWL");
     row (0, pGrowl, "Amount");
     choices (0, pGrowlType, 3);
-    note (0, "Pitch moves the voice and its throat together. Throat moves only the throat: down for bigger, up for smaller.", 3);
+    note (0, "Pitch moves the voice and, most of the way, its throat too (a lower voice is a bigger creature). Throat moves only the throat: down for bigger, up for smaller.", 3);
 
     heading (1, "SUB");
     row (1, pSub, "Level");
@@ -602,6 +602,8 @@ LichEditor::LichEditor (LichProcessor& p)
     choices (3, pDecay, 3);
     button (3, "RESTORE", [this] { typed.sendCommand (cmdRestore); });
 
+    heading (4, "INPUT");
+    choices (4, pInput, 2);
     heading (4, "CLEAN INPUT");
     row (4, pGate);
     row (4, pDeEss);
