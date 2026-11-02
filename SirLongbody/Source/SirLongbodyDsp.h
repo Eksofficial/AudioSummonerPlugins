@@ -12,6 +12,10 @@
 //     RenderBank, under a key made of: which sound (token), which settings
 //     and the seed. The engine finds the render with that key and plays it.
 //     What you hear is the file you drag, sample for sample.
+//   - Changing Stretch, Smear, Wag (or anything that shapes the sound) while it
+//     plays: the editor renders the new setting at once, and when it is there
+//     the head crossfades into it at the same place in the sound (by fraction
+//     of its length), so you hear the change while it plays.
 //   - Engine copies (Lock Randomness restarts) are cheap: the render is shared.
 
 #include "SkDsp.h"
@@ -196,7 +200,7 @@ namespace slb
 
         void reset()
         {
-            playing = false; fadeOut = 0; pending = false;
+            playing = false; fadeOut = 0; pending = false; xf = 0; prev = nullptr;
             armed = recording = finishReq = false;
             preL.clear(); preR.clear();
             limiter.reset();
@@ -240,7 +244,7 @@ namespace slb
         void setCaptureAllowed (bool b) { captureAllowed = b; }
         void memorySwapped()
         {
-            playing = false; pending = false;
+            playing = false; pending = false; xf = 0; prev = nullptr;
             // a mono sound (only slot 0): play it on both sides
             if (mMeta[3] < 1.0f && mMeta[0] > 0.0f)
             {
@@ -257,12 +261,29 @@ namespace slb
 
             double wl = 0.0, wr = 0.0;
             if (pending && ready) { pending = false; startPlay(); }
+            // a new render of this sound arrived while it plays: slide into it, at the same place
+            if (playing && ready && fadeOut == 0 && xf == 0 && cur != nullptr && readyBuf != nullptr && readyBuf != cur && ! readyBuf->L.empty())
+            {
+                const double frac = cur->L.empty() ? 0.0 : (double) pos / (double) cur->L.size();
+                prev = cur; prevPos = pos;
+                cur = readyBuf;
+                pos = std::min ((int) cur->L.size() - 1, (int) (frac * (double) cur->L.size()));
+                xf = kXfade;
+            }
             if (playing)
             {
                 if (pos < (int) cur->L.size())
                 {
                     wl = cur->L[(size_t) pos]; wr = cur->R[(size_t) pos];
                     ++pos;
+                    if (xf > 0)
+                    {
+                        const double t = 1.0 - (double) xf / kXfade;   // 0 = all old, 1 = all new
+                        double ol = 0.0, orr = 0.0;
+                        if (prev != nullptr && prevPos < (int) prev->L.size()) { ol = prev->L[(size_t) prevPos]; orr = prev->R[(size_t) prevPos]; ++prevPos; }
+                        wl = ol * (1.0 - t) + wl * t; wr = orr * (1.0 - t) + wr * t;
+                        if (--xf == 0) prev = nullptr;
+                    }
                 }
                 else if (fadeOut == 0) playing = false;
                 if (pos >= (int) cur->L.size() && fadeOut == 0) playing = false;
@@ -300,7 +321,7 @@ namespace slb
         }
 
     private:
-        static constexpr int kFade = 256;
+        static constexpr int kFade = 256, kXfade = 2400;
 
         void newSound()
         {
@@ -328,7 +349,7 @@ namespace slb
         void startPlay()
         {
             if (readyBuf == nullptr || readyBuf->L.empty()) return;
-            cur = readyBuf; pos = 0; playing = true; fadeOut = 0; ++plays;
+            cur = readyBuf; pos = 0; playing = true; fadeOut = 0; xf = 0; prev = nullptr; ++plays;
         }
         void stopPlay() { if (playing && fadeOut == 0) fadeOut = kFade; }
 
@@ -391,11 +412,11 @@ namespace slb
         unsigned int seed = 1u;
 
         // the render being played / found
-        std::shared_ptr<const Rendered> readyBuf, cur;
+        std::shared_ptr<const Rendered> readyBuf, cur, prev;
         bool ready = false, pending = false, keyDirty = true, playing = false;
         unsigned int token = 0;
         std::uint64_t paramsHash = 0;
-        int pos = 0, fadeOut = 0, plays = 0, pollCount = 0;
+        int pos = 0, fadeOut = 0, plays = 0, pollCount = 0, xf = 0, prevPos = 0;
         double dry = 1.0, outLvl = 0.0, stretchNow = 2.0;
         sk::Limiter limiter;
 

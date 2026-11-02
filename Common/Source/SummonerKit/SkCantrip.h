@@ -140,10 +140,8 @@ namespace sk::cantrip
     };
 
     // rows: one string per row; pal: colour per character ('.' = nothing).
-    inline Sprite makeSprite (std::initializer_list<const char*> rows, const std::map<char, uint32_t>& colours, uint32_t outline = 0xff1a100a)
+    inline Sprite makeSpriteFrom (std::vector<std::string> r, const std::map<char, uint32_t>& colours, uint32_t outline)
     {
-        std::vector<std::string> r;
-        for (auto* s : rows) r.emplace_back (s);
         int w = 0;
         for (auto& s : r) w = std::max (w, (int) s.size());
         const int h = (int) r.size();
@@ -174,6 +172,18 @@ namespace sk::cantrip
                 }
         }
         return sp;
+    }
+    inline Sprite makeSpriteRows (const std::vector<const char*>& rows, const std::map<char, uint32_t>& colours, uint32_t outline = 0xff1a100a)
+    {
+        std::vector<std::string> r;
+        for (auto* s : rows) r.emplace_back (s);
+        return makeSpriteFrom (std::move (r), colours, outline);
+    }
+    inline Sprite makeSprite (std::initializer_list<const char*> rows, const std::map<char, uint32_t>& colours, uint32_t outline = 0xff1a100a)
+    {
+        std::vector<std::string> r;
+        for (auto* s : rows) r.emplace_back (s);
+        return makeSpriteFrom (std::move (r), colours, outline);
     }
 
 
@@ -595,6 +605,7 @@ namespace sk::cantrip
         juce::String title;
         sk::ui::Emblem emblem = sk::ui::Emblem::none;
         juce::String about;   // shown when you press "?"
+        bool ribbonUp = false;   // opt-in, for long titles: the CANTRIP ribbon sits beside "AUDIO SUMMONER" instead of after the title
     };
 
     // The whole Cantrip window.
@@ -715,20 +726,38 @@ namespace sk::cantrip
             g.drawEllipse (seal.reduced (4.5f), 1.0f);
             sk::ui::drawEmblem (g, spec.emblem, seal.reduced (9.0f), P.gold);
             // eyebrow, title, ribbon
+            const float tw = juce::GlyphArrangement::getStringWidth (cinzel (19.0f), spec.title.toUpperCase());
+            juce::Path rib;
+            if (spec.ribbonUp)
+            {
+                g.setColour (P.dim);
+                g.setFont (cinzel (10.5f));
+                g.drawText ("AUDIO SUMMONER", 58, 9, 200, 12, juce::Justification::centredLeft, false);
+                g.setColour (P.ink);
+                g.setFont (cinzel (19.0f));
+                g.drawText (spec.title.toUpperCase(), 58, 22, 220, 22, juce::Justification::centredLeft, false);
+                const float ex = 58.0f + juce::GlyphArrangement::getStringWidth (cinzel (10.5f), "AUDIO SUMMONER") + 8.0f, ey = 9.0f, ew = 56.0f, eh = 12.0f;
+                rib.startNewSubPath (ex, ey); rib.lineTo (ex + ew, ey); rib.lineTo (ex + ew - 5.0f, ey + eh * 0.5f); rib.lineTo (ex + ew, ey + eh);
+                rib.lineTo (ex, ey + eh); rib.closeSubPath();
+                g.setColour (P.gold); g.fillPath (rib);
+                g.setColour (P.panel); g.setFont (cinzel (8.5f));
+                g.drawText ("CANTRIP", juce::Rectangle<float> (ex, ey, ew - 5.0f, eh), juce::Justification::centred, false);
+            }
+            else
+            {
             g.setColour (P.dim);
             g.setFont (cinzel (10.5f));
             g.drawText ("A U D I O   S U M M O N E R", 58, 10, 200, 12, juce::Justification::centredLeft, false);
             g.setColour (P.ink);
             g.setFont (cinzel (19.0f));
             g.drawText (spec.title.toUpperCase(), 58, 22, 220, 22, juce::Justification::centredLeft, false);
-            const float tw = juce::GlyphArrangement::getStringWidth (cinzel (19.0f), spec.title.toUpperCase());
-            juce::Path rib;
             const float rx = 58.0f + tw + 10.0f, ry = 26.0f, rw = 70.0f, rh = 16.0f;
             rib.startNewSubPath (rx, ry); rib.lineTo (rx + rw, ry); rib.lineTo (rx + rw - 6.0f, ry + rh * 0.5f); rib.lineTo (rx + rw, ry + rh);
             rib.lineTo (rx, ry + rh); rib.closeSubPath();
             g.setColour (P.gold); g.fillPath (rib);
             g.setColour (P.panel); g.setFont (cinzel (10.5f));
             g.drawText ("CANTRIP", juce::Rectangle<float> (rx, ry, rw - 6.0f, rh), juce::Justification::centred, false);
+            }
 
             // scene border
             g.setColour (P.edge);

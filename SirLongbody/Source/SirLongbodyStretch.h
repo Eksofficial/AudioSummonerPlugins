@@ -19,7 +19,8 @@
 //     - Single voice: pitch-synchronous grains (WSOLA with grains of two
 //       periods), blended in by the pitch confidence.
 //     - Smear: scatters the phases (and the grain positions) toward random.
-//     - Wag: a slow speed wobble in the time map.
+//     - Wag: a speed wobble in the time map, and a sway left and right with a
+//       swell in level (so it is heard on a held note too, where a speed wobble alone is not).
 //
 // The audition and the dragged file both play the finished render, so they
 // match sample for sample.
@@ -563,15 +564,30 @@ namespace slb
         }
 
     private:
-        // a slow, mean-zero speed wobble (a few percent), integrated to a position offset in seconds
+        // a mean-zero speed wobble, integrated to a position offset in seconds. At 100 the speed swings by up to
+        // about 75% either way (it was a few percent, which nobody could hear).
         double wagOffset (double t) const
         {
             const double w = wagAmt / std::max (1.0, freeStretch);
-            const double f1 = 0.55, f2 = 2.1, f3 = 5.3;
+            const double f1 = 0.9, f2 = 2.7, f3 = 6.1;
             auto term = [&] (double amp, double f, double ph) { return -amp / (sk::twoPi * f) * (std::cos (sk::twoPi * f * t + ph) - std::cos (ph)); };
-            return w * (term (0.085, f1, ph1) + term (0.040, f2, ph2) + term (0.012, f3, ph3));
+            return w * (term (0.40, f1, ph1) + term (0.25, f2, ph2) + term (0.12, f3, ph3));
         }
 
+    public:
+        // The tail wag you hear on any sound: a sway left and right and a swell in level (gains for time t, seconds).
+        void wagGains (double t, double& gl, double& gr) const
+        {
+            gl = gr = 1.0;
+            if (wagAmt <= 0.0) return;
+            const double sway = 0.7 * std::sin (sk::twoPi * 0.9 * t + ph1) + 0.3 * std::sin (sk::twoPi * 2.3 * t + ph2);
+            const double swell = 1.0 + 0.30 * wagAmt * std::sin (sk::twoPi * 1.4 * t + ph3);
+            const double pan = 0.55 * wagAmt * sway;
+            gl = std::max (0.0, 1.0 - pan) * swell;
+            gr = std::max (0.0, 1.0 + pan) * swell;
+        }
+
+    private:
         std::vector<Seg> segs;
         int nSrc = 0, kept = 0;
         double total = 0.0, freeStretch = 1.0, wagAmt = 0.0, ph1 = 0, ph2 = 0, ph3 = 0;
@@ -889,6 +905,7 @@ namespace slb
         out->effectiveStretch = map.freeRatio();
 
         std::vector<float> vL, vR;
+        double lastGl = 1.0, lastGr = 1.0;
         out->L.assign ((size_t) outN, 0.0f); out->R.assign ((size_t) outN, 0.0f);
 
         // 1x with nothing else asked for: the sound itself, exactly (no vocoder, so nothing to null against)
@@ -937,6 +954,17 @@ namespace slb
                 out->R[(size_t) i] = out->R[(size_t) i] * (1.0f - vw) + vR[(size_t) i] * vw;
             }
         }
+
+        // the wag: sway and swell
+        if (s.wag > 0.0)
+            for (int i = 0; i < outN; ++i)
+            {
+                if ((i & 65535) == 0 && cancel.load()) return nullptr;
+                double gl, gr;
+                if ((i & 63) == 0) map.wagGains ((double) i / sr, gl, gr); else { gl = lastGl; gr = lastGr; }
+                lastGl = gl; lastGr = gr;
+                out->L[(size_t) i] *= (float) gl; out->R[(size_t) i] *= (float) gr;
+            }
 
         // level, then the ceiling (look-ahead limiter), the same as the file you drag out
         sk::Limiter lim;

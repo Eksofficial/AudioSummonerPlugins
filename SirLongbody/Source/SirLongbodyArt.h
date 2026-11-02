@@ -27,7 +27,7 @@ namespace slb::art
     constexpr int W = 224, H = 126;
     constexpr int kBench = 86;          // top of the bench: the dough sits on it
     constexpr int kDoughX = 58;         // left end of the dough
-    constexpr int kDogX = 166, kDogY = 44;
+    constexpr int kDogX = 183, kDogY = 44;   // the baker's sprite is 39 x 42: its feet land on the bench
 
     struct State
     {
@@ -55,7 +55,9 @@ namespace slb::art
     // Where to click: the oven listens, the rolling pin stretches.
     struct Box { int x, y, w, h; bool has (float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; } };
     inline Box ovenBox() { return { 3, 28, 50, 60 }; }
-    inline Box pinBox (float stretch) { const int r = pinX (stretch); return { r - 8, 64, 26, 26 }; }
+    inline int pinCx (float stretch) { return pinX (stretch) - 3; }                              // the pin rests on the end of the dough
+    inline int pinCy (float stretch) { return kBench - doughHeight (stretch) - 3; }
+    inline Box pinBox (float stretch) { const int cx = pinCx (stretch), cy = pinCy (stretch); return { cx - 11, cy - 11, 24, 24 }; }
 
     namespace detail
     {
@@ -68,48 +70,99 @@ namespace slb::art
             px.text (s, cx - (n * 6 - 1) / 2, y, c, shadow);
         }
 
-        // the baker: a dachshund in a chef's hat, facing left towards his dough
+        // the baker: a black-and-tan dachshund in a chef's toque and a red scarf, floppy ear, facing left towards his dough
         inline const Sprite& head (bool blink)
         {
             static const char* const open[] = {
-                ".........wwwwww.......",
-                "........wwwwwwww......",
-                "........wwwwwwww......",
-                "........gggggggg......",
-                "........ggggggggg.....",
-                "...BBBBBBBBBBBBBBB....",
-                "..BHHHHHHHHBBBBBBB....",
-                ".NNBBBBBBBBKWBBEEEB...",
-                ".NNBBBBBBBBBBBBEEEB...",
-                "..BBBBBBBBBBBBBEEEEB..",
-                "..BSSSSBBBBBBBBEEEEB..",
-                "...SSTTSSSSSBBBBEEB...",
-                "....SSTSSSSSSSBBBB....",
-                ".....SSSSSSSSSSSB.....",
+                "..................WWWWWW.............",
+                "..........WWWWWWWWWWWWWWWW...........",
+                ".........WWWWWWWWWWWWWWWWWw..........",
+                "........WWWWWWWWWWWWWWWWWWwwwww......",
+                "........WWWWWWWWWWWWWWWWWWwwwwww.....",
+                ".......WWWWWWWWWWWWWWWWWWWwwwwww.....",
+                "........WWWWWWWWWWWWWWWWWWwwwwwww....",
+                "........WWWWWWWWWWWWWWWWWWwwwwww.....",
+                ".........WWWWWWWWWWWWWWwwwwwwwww.....",
+                "..........WWWWWWWWWWWWWwwwwwwww......",
+                "............wwwwwwwwwwwwwwww.........",
+                "............cccccccccccccccc.........",
+                ".....................................",
+                "................KKKKKKKK.............",
+                "...........TTTKKKKKKKKKKKK...........",
+                "..........TttTTKKKKKKKKKKKK..........",
+                "...........TTTKKKKKKKKKKKKKK.........",
+                "...........bbbKKKKKKKKKKhkkkK........",
+                "..........bEeebKKKKKKKKKuuuuk........",
+                "..........bEEEbKKKKKKKhkuuuukk.......",
+                ".NNN.KKKKKbEEEbKKKKKKKKuuukkuk.......",
+                "NnnNNKKhhhhEEEbKKKKKKhkuukkkkkk......",
+                "NNNNNKKhhhhhhKKKKKKKKKuuukkkkuk......",
+                "NNNNNKKKKKKKKKKKKKKKKKuukkkkkkk......",
+                ".KKKKKKKKKKKKKKKKKKKKKuukkkkkkk......",
+                "..KKKKTTTTTKKKKKKKKKhkuukkkkkkkk.....",
+                "...TMMMMMMMMMTKKKKKKhkuukkkkkkkk.....",
+                "..TTTPPTTTTTTTTTTTTKhkuukkkkkkkk.....",
+                "...TTPTTTTTTTTTTTTTThkuukkkkkkkk.....",
+                "...........TTTTTTTTT.kuukkkkkkkk.....",
+                "............TTTRRRRRRRRukkkkkkk......",
+                "...........RRRRRRRRRRRRRRRRkkkkK.....",
+                "...........RRrrrrrrrrrrrrRRkkkkKK....",
+                "...........KrRRRrrrrrrrrrrkkkkkKKKK..",
+                "..........KKKRRRKKKKKKhkukkkkkKKKKKK.",
+                ".........KKTTRrrKKKKKKhkuukkkkKKKKKK.",
+                "........KKTTTTrrKKKKKKKhkkkkkKKKKKKKK",
+                ".....KKKKKKKTTTTKKKKKKKKhkkkKKKKKKKKK",
+                ".....TTTTKKKTTTTKKKKKKKKKKKKKKKKKKKKK",
+                ".....TTTTKKKTTTKKKKKKKKKKKKKKKKKKKKKK",
             };
             static const char* const shut[] = {
-                ".........wwwwww.......",
-                "........wwwwwwww......",
-                "........wwwwwwww......",
-                "........gggggggg......",
-                "........ggggggggg.....",
-                "...BBBBBBBBBBBBBBB....",
-                "..BHHHHHHHHBBBBBBB....",
-                ".NNBBBBBBBBKKBBEEEB...",
-                ".NNBBBBBBBBBBBBEEEB...",
-                "..BBBBBBBBBBBBBEEEEB..",
-                "..BSSSSBBBBBBBBEEEEB..",
-                "...SSTTSSSSSBBBBEEB...",
-                "....SSTSSSSSSSBBBB....",
-                ".....SSSSSSSSSSSB.....",
+                "..................WWWWWW.............",
+                "..........WWWWWWWWWWWWWWWW...........",
+                ".........WWWWWWWWWWWWWWWWWw..........",
+                "........WWWWWWWWWWWWWWWWWWwwwww......",
+                "........WWWWWWWWWWWWWWWWWWwwwwww.....",
+                ".......WWWWWWWWWWWWWWWWWWWwwwwww.....",
+                "........WWWWWWWWWWWWWWWWWWwwwwwww....",
+                "........WWWWWWWWWWWWWWWWWWwwwwww.....",
+                ".........WWWWWWWWWWWWWWwwwwwwwww.....",
+                "..........WWWWWWWWWWWWWwwwwwwww......",
+                "............wwwwwwwwwwwwwwww.........",
+                "............cccccccccccccccc.........",
+                ".....................................",
+                "................KKKKKKKK.............",
+                "...........TTTKKKKKKKKKKKK...........",
+                "..........TttTTKKKKKKKKKKKK..........",
+                "...........TTTKKKKKKKKKKKKKK.........",
+                "...........KKKKKKKKKKKKKhkkkK........",
+                "..........KKKKKKKKKKKKKKuuuuk........",
+                "..........KKKKKKKKKKKKhkuuuukk.......",
+                ".NNN.KKKKKEEEEEKKKKKKKKuuukkuk.......",
+                "NnnNNKKhhhhKKKKKKKKKKhkuukkkkkk......",
+                "NNNNNKKhhhhhhKKKKKKKKKuuukkkkuk......",
+                "NNNNNKKKKKKKKKKKKKKKKKuukkkkkkk......",
+                ".KKKKKKKKKKKKKKKKKKKKKuukkkkkkk......",
+                "..KKKKTTTTTKKKKKKKKKhkuukkkkkkkk.....",
+                "...TMMMMMMMMMTKKKKKKhkuukkkkkkkk.....",
+                "..TTTPPTTTTTTTTTTTTKhkuukkkkkkkk.....",
+                "...TTPTTTTTTTTTTTTTThkuukkkkkkkk.....",
+                "...........TTTTTTTTT.kuukkkkkkkk.....",
+                "............TTTRRRRRRRRukkkkkkk......",
+                "...........RRRRRRRRRRRRRRRRkkkkK.....",
+                "...........RRrrrrrrrrrrrrRRkkkkKK....",
+                "...........KrRRRrrrrrrrrrrkkkkkKKKK..",
+                "..........KKKRRRKKKKKKhkukkkkkKKKKKK.",
+                ".........KKTTRrrKKKKKKhkuukkkkKKKKKK.",
+                "........KKTTTTrrKKKKKKKhkkkkkKKKKKKKK",
+                ".....KKKKKKKTTTTKKKKKKKKhkkkKKKKKKKKK",
+                ".....TTTTKKKTTTTKKKKKKKKKKKKKKKKKKKKK",
+                ".....TTTTKKKTTTKKKKKKKKKKKKKKKKKKKKKK",
             };
-            auto build = [] (const char* const* rows)
+            auto build = [] (const char* const* rows, size_t n)
             {
-                return makeSprite ({ rows[0], rows[1], rows[2], rows[3], rows[4], rows[5], rows[6], rows[7], rows[8], rows[9], rows[10], rows[11], rows[12], rows[13] },
-                                   { { 'w', 0xfff6f1e4 }, { 'g', 0xffc9c3b4 }, { 'B', 0xff9b4a22 }, { 'H', 0xffc26a31 }, { 'S', 0xff6c3016 },
-                                     { 'E', 0xff4d2210 }, { 'N', 0xff1c1210 }, { 'K', 0xff1c1210 }, { 'W', 0xfff4ecd8 }, { 'T', 0xffd9677a } });
+                return sk::cantrip::makeSpriteRows (std::vector<const char*> (rows, rows + n),
+                                   { { 'K', 0xff231d22 }, { 'k', 0xff130f16 }, { 'h', 0xff4f4553 }, { 'T', 0xffc07a34 }, { 't', 0xffe3a35c }, { 'W', 0xfffaf6ea }, { 'w', 0xffdad3c1 }, { 'c', 0xffb9b2a0 }, { 'N', 0xff0c090b }, { 'n', 0xff6e646c }, { 'E', 0xff120a08 }, { 'b', 0xff3d1d10 }, { 'e', 0xffffffff }, { 'R', 0xffc43f2f }, { 'r', 0xff8f2c22 }, { 'M', 0xff3a1a14 }, { 'P', 0xffe0788a }, { 'u', 0xff3a2c30 } });
             };
-            static const Sprite a = build (open), b = build (shut);
+            static const Sprite a = build (open, sizeof open / sizeof open[0]), b = build (shut, sizeof shut / sizeof shut[0]);
             return blink ? b : a;
         }
 
@@ -221,14 +274,10 @@ namespace slb::art
             const bool talking = s.playing;
             const float bob = talking ? std::sin ((float) t * 12.0f) : 0.0f;
             const int hy = kDogY + (talking && bob > 0.3f ? 1 : 0);
-            px.rect (kDogX + 5, hy + 12, 26, kBench - hy - 12, 0xff9b4a22);
-            px.rect (kDogX + 8, hy + 18, 18, kBench - hy - 18, 0xfff0e6d0);          // apron
-            px.rect (kDogX + 8, hy + 18, 18, 1, 0xffc9c3b4);
-            px.set (kDogX + 12, hy + 22, 0xffffffff); px.set (kDogX + 20, hy + 26, 0xffffffff); px.set (kDogX + 15, hy + 30, 0xffffffff);   // flour
+            px.rect (kDogX + 6, hy + 36, 30, kBench - hy - 36, 0xff231d22);      // (fills the gap when he bobs)
             const bool blink = std::fmod (t, 4.3) > 4.15;
             px.sprite (head (blink), kDogX, hy);
-            const int paw = talking && bob > 0.3f ? 1 : 0;
-            px.rect (kDogX + 2, kBench - 3 - paw, 5, 3, 0xff6c3016);                  // paw on the bench
+            px.set (kDogX + 30, hy + 20, 0xffffffff);                           // a speck of flour on his ear
         }
 
         const float len = doughLen (s.stretch);
@@ -331,11 +380,12 @@ namespace slb::art
             }
         }
 
-        // the rolling pin, at the end of the dough: drag me
+        // the rolling pin, resting on the end of the dough: drag me
         {
             const bool lit = s.hoverPin || s.dragging;
-            const int cx = x1 + 5, cy = kBench - 7 - (lit ? 1 : 0);
+            const int cx = pinCx (s.stretch), cy = pinCy (s.stretch) - (lit ? 1 : 0);
             const float ang = len * 0.22f;
+            px.blendRect (cx - 6, kBench - 2, 14, 2, C (0xff000000), 0.3f);   // its shadow
             for (int dy = -6; dy <= 6; ++dy) for (int dx = -6; dx <= 6; ++dx)
             {
                 const int d2 = dx * dx + dy * dy;
@@ -346,7 +396,7 @@ namespace slb::art
             }
             px.rect (cx + (int) std::lround (std::cos (ang) * 4.0f), cy + (int) std::lround (std::sin (ang) * 4.0f), 2, 2, 0xff6a4426);   // the grain turns as you roll
             px.rect (cx - 1, cy - 1, 3, 3, 0xff6a4426);   // the handle
-            px.text ("<>", cx - 5, kBench - 24 + (int) std::lround (std::sin ((float) t * 3.0f) * 1.5f), lit ? 0xfffff0b0 : 0xff9c8650);
+            px.text ("<>", cx - 5, cy - 16 + (int) std::lround (std::sin ((float) t * 3.0f) * 1.5f), lit ? 0xfffff0b0 : 0xff9c8650);
         }
 
         // hints over the oven

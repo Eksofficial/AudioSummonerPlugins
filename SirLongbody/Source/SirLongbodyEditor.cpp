@@ -175,7 +175,7 @@ SirLongbodyEditor::SirLongbodyEditor (SirLongbodyProcessor& p)
                    "30 s; it stops after a silence or when you press it again). Or drop a file on the hall. Drag the rolling pin to roll "
                    "the dough longer or shorter, from 0.25x to 8x (Shift: fine, or scroll). Click the oven to listen, then drag the scroll into your DAW. "
                    "Attacks (drum hits, plucks, consonants) keep their own speed, so only what is held between them is stretched. Smear (flour) turns a "
-                   "clean stretch ghostly, Wag (the dough wobbling) adds a little speed wobble." }),
+                   "clean stretch ghostly, Wag (the dough wobbling) wobbles the speed and sways the sound left and right. Turn any of them while it plays and you hear it change.", true }),
       typed (p), scene (p)
 {
     setScene (scene);
@@ -310,7 +310,8 @@ void SirLongbodyEditor::tick()
     mixIn (&lastMem, sizeof lastMem);
     if (h != lastHash) { lastHash = h; dirty = true; quietTicks = 0; }
     else if (quietTicks < 1000) ++quietTicks;
-    if (dirty && quietTicks >= 3 && ! v.recording)
+    // while he plays, follow the knobs closely (the engine slides into each new render); otherwise wait for them to settle
+    if (dirty && quietTicks >= (v.playing ? 1 : 3) && ! v.recording)
     {
         dirty = false;
         quietTicks = 0;

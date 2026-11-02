@@ -60,7 +60,7 @@ namespace slb
         {
             case pStretch: return "How long he is: 0.25x (a quarter of the length) to 8x. The pitch never changes. Drag his back end, or scroll over the scene (Shift: fine).";
             case pSmear: return "From clean to ghostly. As you turn it up the phases are scattered more and more, which at long stretches gives a washed-out, floating sound. 0 = clean.";
-            case pWag: return "A little speed wobble while he stretches: the sound drifts a little faster and slower, with no change of pitch. 0 = steady.";
+            case pWag: return "The tail wag: the speed wobbles (no change of pitch) and the sound sways left and right and swells a little with it, so you hear it even on a held note. 0 = steady, 100 = a happy hound.";
             case pAttacks: return "Drum hits, plucks and consonants are copied in at their own speed, so only what is held between them is stretched. 0 = stretch everything, 100 = full protection.";
             case pVoice: return "Auto: when the sound is a single clear voice or instrument, the stretch switches to pitch-synchronous grains, which are cleanest for it. Off: never. Always: use them on any sound.";
             case pSilence: return "When recording from the track (ARM INPUT), it stops after this much silence (or at 30 seconds, or when you press it again).";

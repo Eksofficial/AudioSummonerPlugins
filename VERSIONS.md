@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.0.0 |
 | | | Polymorph | 1.6.0 |
 | Descent | 1.1.0 | Myconid | 1.2.0 |
-| Legion | 1.0.0 | SirLongbody | 1.1.0 |
+| Legion | 1.0.0 | SirLongbody | 1.2.0 |
 
 ## Changelog
 Newest first.
@@ -70,6 +70,14 @@ Newest first.
 - **UI**: the cartoon cavern is gone. A night forest with a floor made of ~1,600 specks of light, the Fairy Ring of stones around the Sovereign, a beam that walks the ring in time (or rises from the Sovereign with your level), spores rising as glowing orbs (higher pitch, higher they float; echoes as rings), a monospace HUD (tempo, step, hits, spores, position, pitch, transport), caste colours (teal, moss, violet, ember; Taint turns it magenta). Click a stone to toggle it, drag to paint, click the floor to sow spores.
 - The editor now calls `finish()`; before, it was never laid out or sized.
 - 16 presets (was 12), each with its own pattern.
+### Sir Longbody 1.2.0 (2026-11-02, pushed; not built or auditioned yet)
+- Stretch, Smear, Wag (and Level, Ceiling, Keep Attacks) now change while it plays: the new setting is rendered in the background (faster re-render while he plays) and the head slides into it with a 50 ms crossfade at the same place in the sound. The change is heard after the render finishes (about half a second for a short sound; longer for a long one).
+- Wag does something now: the speed wobble is about 5x stronger, and the sound also sways left and right and swells a little with it, so it is heard on a held note too (at 100%: about 5 dB of balance swing). Wag 0 is unchanged. Presets with Wag sound different.
+- New baker: a black-and-tan dachshund in a chef's toque and a red scarf, floppy ear, blinking; sits further right so long dough doesn't run into him.
+- The rolling pin rests on the end of the dough instead of beside it.
+- The CANTRIP ribbon no longer sits under the preset chip (opt-in kit setting `Spec::ribbonUp`; no other plugin changes).
+- Kit: adds `makeSpriteRows` (a sprite from a vector of rows) and `Spec::ribbonUp`, both opt-in.
+
 ### Sir Longbody 1.1.0 (2026-11-02, pushed; not built or auditioned yet)
 - New look: a medieval bakery. The sound is dough on the bench: drag the
   rolling pin to roll it out (0.25x to 8x, same snapping, Shift and scroll),
