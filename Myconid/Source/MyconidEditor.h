@@ -5,65 +5,98 @@
 #include <vector>
 
 //==============================================================================
-// The Underdark Myconid Cavern Map:
-// The Myconid Sovereign stands at the center, its bioluminescent cap breathing
-// with your sound. An intricate network of mycelial hyphae connects to satellite
-// mushroom colonies, pulsing with light as audio travels along the root paths.
-// Floating spore clouds drift through the subterranean atmosphere.
-// Features Circle Dance tempo rings, Zuggtmoy's Taint visual corruption, and
-// Fairy Ring orbital vortex swirling.
+// The forest at night. The floor is made of thousands of specks of light; the
+// Fairy Ring of stones lies on it, and a beam walks the ring in time with the
+// host. Every spore the engine releases rises as a glowing orb (higher pitch,
+// higher it floats). Click a stone to toggle that step, click the forest floor
+// to sow a puff of spores. The colour is the caste: teal Rapport, moss
+// Pacifying, violet Hallucinogen, ember Animating; Taint turns it magenta.
 class MyconidMap : public sk::ui::MapBase
 {
 public:
     explicit MyconidMap (MyconidProcessor& p);
 
     void paint (juce::Graphics& g) override;
+    void resized() override;
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
-    void mouseDoubleClick (const juce::MouseEvent& e) override;
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseExit (const juce::MouseEvent& e) override;
 
 private:
-    struct Spore
-    {
-        float x = 0.0f, y = 0.0f;
-        float vx = 0.0f, vy = 0.0f;
-        float radius = 1.5f;
-        float alpha = 0.7f;
-        float phase = 0.0f;
-        float orbitDist = 0.0f;
-        float orbitAngle = 0.0f;
-        int type = 0; // 0=cyan, 1=violet, 2=gold, 3=emerald
-    };
+    struct FloorSpeck { float u, t, sx, sy, size, seed; };
+    struct Orb { float x, floorY, peak, age, dur, size; int caste, kind; float sway; };
+    struct Ripple { float u, t, r, a; };
+    struct Mote { float x, y, vx, vy, a, ph; };
 
     void tick() override;
-    void initSpores();
-    void emitBurst (juce::Point<float> origin, int count);
+    void rebuild();
+    void buildForest();
+    void spawnOrb (const myc::Dsp::GrainEv& e);
 
-    // Painting helper layers
-    void drawCavernBackdrop (juce::Graphics& g, juce::Rectangle<float> b, juce::Colour bioGlow);
-    void drawStalactites (juce::Graphics& g, juce::Rectangle<float> b, juce::Colour bioGlow);
-    void drawFairyRing (juce::Graphics& g, juce::Point<float> c, juce::Colour bioGlow);
-    void drawMossyGround (juce::Graphics& g, juce::Rectangle<float> b);
-    void drawHyphaeNetwork (juce::Graphics& g, juce::Point<float> root, juce::Colour bioGlow);
-    void drawSovereign (juce::Graphics& g, juce::Point<float> c, float scale, juce::Colour bioGlow);
-    void drawSatelliteColonies (juce::Graphics& g, juce::Rectangle<float> b, juce::Colour bioGlow);
-    void drawSporeParticles (juce::Graphics& g, juce::Point<float> c, juce::Colour bioGlow);
+    juce::Point<float> floorPt (float u, float t) const;
+    juce::Point<float> stepPoint (int k, int n) const;     // the stone on the floor
+    juce::Point<float> nodePoint (int i, int active) const;
+    juce::Point<float> sovereignBase() const;
+    int stepAt (juce::Point<float> p) const;
+    void setStep (int index, bool on);
+
+    void drawSovereign (juce::Graphics& g, juce::Colour c);
+    void drawHud (juce::Graphics& g, juce::Colour c);
 
     MyconidProcessor& typed;
     myc::Dsp::View view {};
     bool haveView = false;
 
-    float capBreath = 0.0f;
-    float meldGlow = 0.0f;
-    float rotJitter = 0.0f;
-    float taintAnim = 0.0f;
-    float burstTrigger = 0.0f;
-    float fairyRingPulse = 0.0f;
+    std::vector<FloorSpeck> floorSpecks;
+    std::vector<Orb> orbs;
+    std::vector<Ripple> ripples;
+    std::vector<Mote> motes;
+    juce::Image forest;
+    int builtW = 0, builtH = 0;
 
-    static constexpr int kMaxSpores = 72;
-    std::vector<Spore> spores;
-    bool sporesInit = false;
+    juce::Colour accent { 0xff3bf0c8 };
+    float taintSm = 0.0f, capSm = 0.0f, inSm = 0.0f, meldSm = 0.0f, stepSm = 0.0f, echoSm = 0.0f;
+    float beamX = 0.0f, beamFoot = 0.0f, beamLevel = 0.0f;
+    std::array<float, 8> nodeSm {};
+    float nodeAngle = 0.0f;
+    int lastSerial = 0;
+    int lastStep = -1;
+
+    juce::Point<float> mouse { -100.0f, -100.0f };
+    bool mouseIn = false;
+    int hoverStep = -1;
+    int paintValue = -1;
+    float hintFade = 1.0f;
+};
+
+//==============================================================================
+// The Fairy Ring pattern as a strip: click cells, or Euclid / Random / Clear / rotate.
+class MyconidStrip : public juce::Component, private juce::Timer
+{
+public:
+    explicit MyconidStrip (MyconidProcessor& p);
+    ~MyconidStrip() override { stopTimer(); }
+
+    void paint (juce::Graphics& g) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent&) override { paintValue = -1; }
+
+private:
+    void timerCallback() override { repaint(); }
+    int cellAt (juce::Point<float> p) const;
+    void setStep (int i, bool on);
+    int stepCount() const;
+    void applyPattern (const std::vector<bool>& s);
+    std::vector<bool> current() const;
+
+    MyconidProcessor& proc;
+    sk::ui::TextButton bEuclid { "EUCLID" }, bRandom { "RANDOM" }, bClear { "CLEAR" }, bLeft { "<" }, bRight { ">" };
+    int paintValue = -1;
+    int euclidHits = 2;
 };
 
 //==============================================================================

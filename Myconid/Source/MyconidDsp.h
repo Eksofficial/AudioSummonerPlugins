@@ -1,186 +1,261 @@
 #pragma once
 
-// Myconid DSP: The Myconid Sovereign & Underdark Fungal Spore Network.
+// Myconid DSP: the Myconid Sovereign and the Underdark fungal spore network.
+// Plain C++ (no JUCE), so it builds in the offline test harness.
 //
-//   Sovereign    - Central fungal body with acoustic cap resonance tuned by
-//                  Cap Size, expanding with audio transients.
-//   Melding      - Communal subterranean drone engine that pitch-tracks input,
-//                  grounding the sound with deep harmonic Underdark warmth.
-//   Circle Dance - Host-synced rhythmic spore breathing locking bursts and
-//                  cavern respiration to the DAW tempo grid.
-//   Rapport      - Multi-node mycelial hyphae network with cross-channel
-//                  acoustic telepathy, prime delay lines, and porous damping.
-//   Vortex       - Fairy Ring 360-degree spatial orbital rotation around the listener.
-//   Pacify       - Velvet transient melter and smooth moss low-pass filtering
-//                  that dissolves harshness into pillowy fungal beds.
-//   Trance       - Hallucinogen spores with multi-voice micro-pitch flutter,
-//                  undulating phase drift, and phantasm widening.
-//   Taint        - Zuggtmoy's corruption: chaotic asymmetrical wavefolding,
-//                  snarling sub-octave ring modulation, and tape stumbles.
-//   Animating    - Transient-triggered spore sprouts playing decaying rhythmic
-//                  ghost grains and reverse fungal echoes.
-//   Rot          - Organic mycelial decomposition, warm saturation, and mould flutter.
-//   Bloom        - Crystalline bioluminescent shimmer tail (+12 st feedback).
-//   Spatial      - True stereo, binaural, 5.1, and 7.1 spatial positioning.
+//   Spore cloud  - the heart: your sound is recorded into a 4 second memory and
+//                  released as up to 64 grains ("spores"), each with its own
+//                  pitch, direction, length and tone. The Spore Type (caste)
+//                  decides what a spore is:
+//                    Rapport      clean echoes of you
+//                    Pacifying    slow, dark, an octave down
+//                    Hallucinogen detuned, drifting, now and then a fifth
+//                    Animating    backwards and bright, in octaves
+//                  Puff Ejection decides what releases them: your transients,
+//                  the Fairy Ring pattern (host tempo), a random swarm or a
+//                  steady drone. Clicking the map sows a puff too.
+//   Fairy Ring   - a 4..16 step pattern with swing, locked to host tempo
+//                  (free-runs at the host tempo while stopped).
+//   Sovereign    - the body: a cap resonance (Cap Size) on your own sound, then
+//                  Pacify (a real transient melter), Phantasm (stereo detune).
+//   Rapport      - 8 hyphae in a lattice of prime-ish delays, fed by you and by
+//                  the spores, with cavity resonators tuned to your pitch.
+//   Melding      - a pitch-tracked (YIN) drone choir that only sings while you do.
+//   Rot          - uneven saturation, tape wow/flutter and crumbling dropouts.
+//   Taint        - wavefolding, a sub-octave ring mod and stumbling stutters.
+//   Bloom        - octave-up shimmer feeding back.
+//   Vortex       - everything spatial orbits the listener.
+//   Animating Echo - ghosts of what you played, backwards, pitched, fading.
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "MyconidParams.h"
 #include <array>
-#include <cmath>
 #include <algorithm>
+#include <cmath>
 
 namespace myc
 {
-    // 1-pole high-pass filter: y = x - s, s = c*s + (1-c)*x with c = lpCoef(hz, sr)
+    // DC blocker / 1-pole high-pass (c = lpCoef(hz)).
     struct Hp1
     {
         double c = 0.0, s = 0.0;
-        inline double process (double x)
-        {
-            s = c * s + (1.0 - c) * x;
-            return x - s;
-        }
-        void reset() { s = 0.0; }
+        inline double process (double x) { s = c * s + (1.0 - c) * x; return x - s; }
     };
 
-    inline double hpCoef (double hz, double sr) { return sk::lpCoef (hz, sr); }
+    // One-pole parameter smoother.
+    struct Sm
+    {
+        double v = 0.0;
+        inline double step (double t, double k) { v += (t - v) * k; return v; }
+    };
+
+    // Pitch tracker: YIN on a ~12 kHz decimated copy.
+    struct Tracker
+    {
+        static constexpr int N = 1024, W = 512;
+
+        void prepare (double sr)
+        {
+            dec = std::max (1, (int) std::lround (sr / 12000.0));
+            dsr = sr / dec;
+            minLag = std::max (2, (int) (dsr / 650.0));
+            maxLag = std::min (N - W - 2, (int) (dsr / 35.0));
+            reset();
+        }
+        void reset()
+        {
+            buf.fill (0.0f); pos = 0; acc = 0; accSum = 0.0; hop = 0;
+            f0 = 0.0; conf = 0.0; voiced = false;
+        }
+        inline void push (double x)
+        {
+            accSum += x;
+            if (++acc >= dec)
+            {
+                buf[(size_t) pos] = (float) (accSum / dec);
+                pos = (pos + 1) & (N - 1);
+                acc = 0; accSum = 0.0;
+                if (++hop >= 320) { hop = 0; analyse(); }
+            }
+        }
+
+        double f0 = 0.0, conf = 0.0;
+        bool voiced = false;
+
+    private:
+        void analyse()
+        {
+            const int len = W + maxLag;
+            double e = 0.0;
+            for (int j = 0; j < len; ++j)
+            {
+                x[(size_t) j] = buf[(size_t) ((pos - len + j) & (N - 1))];
+                if (j < W) e += x[(size_t) j] * x[(size_t) j];
+            }
+            if (e / W < 2.0e-6) { voiced = false; return; }
+
+            double running = 0.0;
+            cmnd[0] = 1.0;
+            for (int t = 1; t <= maxLag; ++t)
+            {
+                double d = 0.0;
+                for (int j = 0; j < W; ++j) { const double df = x[(size_t) j] - x[(size_t) (j + t)]; d += df * df; }
+                running += d;
+                cmnd[(size_t) t] = running > 1.0e-12 ? d * t / running : 1.0;
+            }
+            int best = -1;
+            for (int t = minLag; t < maxLag; ++t)
+                if (cmnd[(size_t) t] < 0.18)
+                {
+                    best = t;
+                    while (best + 1 < maxLag && cmnd[(size_t) (best + 1)] < cmnd[(size_t) best]) ++best;
+                    break;
+                }
+            if (best < 0) { voiced = false; return; }
+
+            double tau = best;
+            if (best > 1 && best < maxLag)
+            {
+                const double a = cmnd[(size_t) (best - 1)], b = cmnd[(size_t) best], c = cmnd[(size_t) (best + 1)];
+                const double den = a - 2.0 * b + c;
+                if (std::abs (den) > 1.0e-9) tau += sk::clampd (0.5 * (a - c) / den, -1.0, 1.0);
+            }
+            const double f = dsr / tau;
+            conf = 1.0 - cmnd[(size_t) best];
+            if (f >= 35.0 && f <= 650.0 && conf > 0.8)
+            {
+                f0 = voiced && f0 > 0.0 ? f0 + (f - f0) * 0.5 : f;
+                voiced = true;
+            }
+            else voiced = false;
+        }
+
+        std::array<float, N> buf {};
+        std::array<float, N> x {};
+        std::array<double, N> cmnd {};
+        int pos = 0, acc = 0, hop = 0, dec = 4, minLag = 18, maxLag = 340;
+        double accSum = 0.0, dsr = 12000.0;
+    };
 
     class Dsp
     {
     public:
-        static constexpr int kNumNodes = 8;
+        static constexpr int kNodes = 8, kGrains = 64, kPend = 192, kEvents = 16;
+
+        struct GrainEv { float az = 0.0f, pitch = 1.0f, amp = 0.0f, size = 0.0f; int caste = 0, kind = 0; };   // kind 1 = ghost
 
         struct View
         {
-            float level = 0.0f;
-            float sporeCount = 0.0f;
-            float sporeEject = 0.0f;
-            float capPulse = 0.0f;
-            std::array<float, kNumNodes> hyphaeActivity {};
-            std::array<float, kNumNodes> nodeLevels {};
-            float meldingEnergy = 0.0f;
-            float bloomGlow = 0.0f;
-            float rotAmount = 0.0f;
-            int sporeType = 0;
+            float level = 0.0f, inLevel = 0.0f;
+            float capPulse = 0.0f, meldEnergy = 0.0f, bloomGlow = 0.0f, rotAmount = 0.0f, taint = 0.0f;
+            std::array<float, kNodes> node {};
+            int step = 0, steps = 16, hits = 0;
+            float stepPulse = 0.0f, beatPhase = 0.0f;
+            bool playing = false;
+            double bpm = 120.0, ppq = 0.0;
             float f0 = 0.0f;
-            float capPitch = 0.0f;
-            float rapportLevel = 0.0f;
-            float pacifyLevel = 0.0f;
-            float hallucinateLevel = 0.0f;
-            float resurrectLevel = 0.0f;
-            // 1.1 features
-            float circleDance = 0.0f;
-            float beatPhase = 0.0f;
-            float taint = 0.0f;
-            float vortexAngle = 0.0f;
-            float vortexAmount = 0.0f;
+            bool voiced = false;
+            float vortexAngle = 0.0f, vortexAmount = 0.0f;
+            float stumble = 0.0f, echoPulse = 0.0f, dropout = 0.0f;
+            int activeGrains = 0;
+            int grainSerial = 0;
+            std::array<GrainEv, kEvents> grains {};
         };
 
         void prepare (double sampleRate)
         {
             sr = sampleRate;
-            inRing.init ((int) (sr * 2.0));
-            dryRingL.init ((int) (sr * 0.5));
-            dryRingR.init ((int) (sr * 0.5));
-            sproutRing.init ((int) (sr * 2.5));
+            inRing.init ((int) (sr * 4.0));
+            for (auto& r : nodeRing) r.init ((int) (sr * 0.4));
+            for (auto& r : halluRing) r.init ((int) (sr * 0.15));
+            for (auto& r : rotRing) r.init ((int) (sr * 0.05));
+            for (auto& r : stutRing) r.init ((int) (sr * 0.25));
+            shimRing.init ((int) (sr * 0.2));
 
-            for (int i = 0; i < kNumNodes; ++i)
-                nodeRing[(size_t) i].init ((int) (sr * 1.5));
+            for (auto& s : halluShift) s.setWindow (0.045 * sr);
+            shimShift[0].setWindow (0.040 * sr);
+            shimShift[1].setWindow (0.048 * sr);
+            shimShift[0].setCents (1200.0);
+            shimShift[1].setCents (1203.0);
 
-            shimmerRing.init ((int) (sr * 1.5));
-            shimmerShifter.setWindow (0.04 * sr);
-            shimmerShifter.setCents (1200.0); // 1 octave up
+            static constexpr double kPrimes[kNodes] = { 0.0173, 0.0231, 0.0293, 0.0371, 0.0433, 0.0531, 0.0617, 0.0719 };
+            for (int i = 0; i < kNodes; ++i) nodeRatio[(size_t) i] = kPrimes[i] / 0.035;
 
-            for (int i = 0; i < 2; ++i)
-            {
-                halluShifter[(size_t) i].setWindow (0.045 * sr);
-                halluRing[(size_t) i].init ((int) (sr * 0.5));
-            }
-
-            // Prime node delay base ratios
-            static constexpr double kNodePrimes[kNumNodes] = {
-                0.0173, 0.0231, 0.0293, 0.0371, 0.0433, 0.0531, 0.0617, 0.0719
-            };
-            for (int i = 0; i < kNumNodes; ++i)
-                nodePrimeBase[(size_t) i] = kNodePrimes[i];
-
+            tracker.prepare (sr);
             spatial.prepare (sr);
             reverb.prepare (sr, 2.5, 99991u);
-            reverb.set (1.5, 3.2, 5000.0, 0.7);
             limiter.prepare (sr);
 
-            envIn.set (sr, 0.005, 0.15);
-            envTransient.set (sr, 0.001, 0.06);
+            envFast.set (sr, 0.001, 0.03);
+            envSlow.set (sr, 0.02, 0.25);
+            envPF.set (sr, 0.0005, 0.015);
+            envPS.set (sr, 0.025, 0.18);
             envCap.set (sr, 0.002, 0.25);
-            envMeld.set (sr, 0.01, 0.3);
+            envMeld.set (sr, 0.04, 0.8);
+            envOut.set (sr, 0.005, 0.2);
+            envInView.set (sr, 0.005, 0.2);
 
+            shimLpC = sk::lpCoef (9500.0, sr);
+            shimHpC = sk::lpCoef (350.0, sr);
+            dcC = sk::lpCoef (12.0, sr);
             reset();
         }
 
         void reset()
         {
             inRing.clear();
-            dryRingL.clear();
-            dryRingR.clear();
-            sproutRing.clear();
-            shimmerRing.clear();
             for (auto& r : nodeRing) r.clear();
             for (auto& r : halluRing) r.clear();
-
-            for (auto& f : nodeLp) { f.c = 0.2; f.s = 0.0; }
-            for (auto& f : nodeHp) { f.c = 0.02; f.s = 0.0; }
-
-            capBp.reset();
-            mossLp.c = 0.2; mossLp.s = 0.0;
-            shimmerLp.c = 0.3; shimmerLp.s = 0.0;
-            shimmerHp.c = 0.02; shimmerHp.s = 0.0;
-            rotLp.c = 0.4; rotLp.s = 0.0;
-            meldLp.c = 0.08; meldLp.s = 0.0;
-            taintLp.c = 0.25; taintLp.s = 0.0;
-
+            for (auto& r : rotRing) r.clear();
+            for (auto& r : stutRing) r.clear();
+            shimRing.clear();
+            tracker.reset();
             reverb.reset();
             limiter.reset();
-
-            envIn.v = 0.0;
-            envTransient.v = 0.0;
-            envCap.v = 0.0;
-            envMeld.v = 0.0;
-
-            pitchTrackerReset();
-            sproutActive = false;
-            sproutTimer = 0;
-            sproutLen = (int) (0.25 * sr);
-            sproutReadPos = 0;
-
+            for (auto& b : capBp) b.reset();
+            for (auto& ch : moss) for (auto& b : ch) b.reset();
+            mossLp.fill (0.0);
+            nodeLp.fill (0.0); nodeHp.fill (0.0);
+            for (auto& b : cavBp) b.reset();
+            for (auto& g : grains) g.on = false;
+            nPend = 0;
+            envFast.v = envSlow.v = envPF.v = envPS.v = envCap.v = envMeld.v = envOut.v = envInView.v = 0.0;
+            pacGain = 1.0; dropG = 1.0; dropLeft = 0; dropNext = (int) (sr * 2.0);
+            stumbleLeft = 0; stumbleBlend = 0.0; stumbleNext = (int) (sr * 1.5);
+            shimFb = 0.0; shimLpS = shimHpS = 0.0;
+            dcS.fill (0.0); rotLpS.fill (0.0); taintLpS.fill (0.0);
+            nodeAct.fill (0.0f);
+            meldF = 55.0; meldPh.fill (0.0); meldLp.fill (0.0);
+            vortexAngle = 0.0; rmPh = 0.0;
+            lastFired = -1000000000L; step = 0; stepPulse = 0.0; echoPulse = 0.0; ghostHold = 0; holdoff = 0;
+            swarmAcc = 0.0; droneAcc = 0.0; capPulseNow = 0.0f;
+            outLvl = 0.0; inLvl = 0.0; lastCloud = 0.0;
+            snap = true;
             ctl = 0;
-            outLvl = 0.0;
-            capPulseNow = 0.0f;
-            sporeBurst = 0.0;
-            meldPh = 0.0;
-            phantasmPh = 0.0;
-            rotFlutterPh = 0.0;
-            taintPh = 0.0;
-            vortexAngleNow = 0.0;
-            circleDancePulse = 0.0;
-            dirty = true;
         }
 
         int getLatencySamples() const { return limiter.latency(); }
 
-        void command (int) {}
+        void command (int c) { if (c == 0) puff (0.9, 0.0, false); }
+
+        void event (int type, float a, float b, float)
+        {
+            if (type == 0)   // a click on the map: a = direction -1..1, b = strength 0..1
+            {
+                forcedAz = sk::clampd ((double) a, -1.0, 1.0) * sk::pi * 0.5;
+                puff (sk::clampd ((double) b, 0.2, 1.0), 0.0, true);
+                forcedAz = 0.0;
+            }
+        }
 
         void setOutput (sk::OutMode m, double lfe)
         {
             spatial.setLfe (lfe);
-            if (m != spatial.mode())
-            {
-                spatial.setMode (m);
-                dirty = true;
-            }
+            if (m != spatial.mode()) { spatial.setMode (m); snap = true; }
         }
 
-        void regenerate (unsigned int newSeed) { rng.seed (newSeed); }
+        void regenerate (unsigned int seed) { rng.seed (seed); }
 
         void setTransport (double hostBpm, double hostPpq, bool hostPlaying)
         {
@@ -189,534 +264,812 @@ namespace myc
             playing = hostPlaying;
         }
 
-        void setParam (int index, float val)
-        {
-            if (index >= 0 && index < myc::kNumParams)
-            {
-                if (std::abs (params[(size_t) index] - val) > 1.0e-5f)
-                {
-                    params[(size_t) index] = val;
-                    dirty = true;
-                }
-            }
-        }
-
         void setParams (const float* v)
         {
-            for (int i = 0; i < myc::kNumParams; ++i)
-                setParam (i, v[i]);
+            for (int i = 0; i < kNumParams; ++i) params[(size_t) i] = v[i];
         }
 
+        //======================================================================
         inline void process (double inL, double inR, double* out)
         {
+            if (--ctl <= 0) { ctl = kCtl; control(); }
+
             const double monoIn = 0.5 * (inL + inR);
             inRing.push (monoIn);
-            dryRingL.push (inL);
-            dryRingR.push (inR);
+            tracker.push (monoIn);
 
-            const double lvl = envIn.process (monoIn);
-            const double trLvl = envTransient.process (monoIn);
+            const double fastE = envFast.process (monoIn), slowE = envSlow.process (monoIn);
+            const double inEnv = envInView.process (monoIn);
 
-            // 1. Circle Dance: Host-synced tempo subdivisions
-            const int syncChoice = (int) std::round (params[pPuffSync]);
-            if (syncChoice > 0)
+            // ---- the clock (the Fairy Ring) ----
+            double pq;
+            if (playing) pq = ppq;
+            else { selfPpq += (bpm / 60.0) / sr; pq = selfPpq; }
             {
-                // Subdivisions in quarter notes: 1 = 1/4, 2 = 1/8, 3 = Dotted 1/8 (0.75), 4 = 1/16 (0.25), 5 = 1/8 Triplet (1/3)
-                double subdiv = 1.0;
-                switch (syncChoice)
+                const double posRaw = pq / stepQ;
+                const long k = (long) std::floor (posRaw);
+                beatPhase = (float) (posRaw - (double) k);
+                if (k != lastFired)
                 {
-                    case 1: subdiv = 1.0; break;
-                    case 2: subdiv = 0.5; break;
-                    case 3: subdiv = 0.75; break;
-                    case 4: subdiv = 0.25; break;
-                    case 5: subdiv = 1.0 / 3.0; break;
-                    default: subdiv = 1.0; break;
+                    const double off = (k & 1) ? swingAmt * 0.5 : 0.0;
+                    if (posRaw - (double) k >= off)
+                    {
+                        lastFired = k;
+                        const int n = std::max (4, (int) std::lround (params[pSteps]));
+                        step = (int) (((k % n) + n) % n);
+                        stepPulse = 1.0;
+                        if (puffMode == 1 && params[(size_t) (pStep0 + step)] > 0.5)
+                            puff ((step % 4 == 0) ? 1.0 : 0.78, 0.0, false);
+                    }
                 }
+                stepPulse *= 0.99965;
+            }
+            curPq = pq;
 
-                // Advance beat position
-                if (! playing)
+            // ---- what releases spores ----
+            if (holdoff > 0) --holdoff;
+            if (puffMode == 0)
+            {
+                if (holdoff == 0 && fastE > slowE * 2.2 && fastE > 0.02)
                 {
-                    manualPpq += (bpm / 60.0) / sr;
-                }
-                const double currentPpq = playing ? ppq : manualPpq;
-                const double phaseInBeat = std::fmod (currentPpq, subdiv) / subdiv;
-                curBeatPhase = (float) phaseInBeat;
-
-                // Spore pulse triggered at start of beat subdivision
-                if (phaseInBeat < prevBeatPhase)
-                {
-                    circleDancePulse = 1.0;
-                    sporeBurst = std::min (1.0, sporeBurst + 0.75);
-                    triggerSprout (monoIn);
-                }
-                prevBeatPhase = phaseInBeat;
-            }
-            else
-            {
-                // Free mode: transient-based ejection
-                if (trLvl > prevTrLvl * 1.8 && trLvl > 0.03)
-                {
-                    sporeBurst = std::min (1.0, sporeBurst + 0.65);
-                    triggerSprout (monoIn);
-                }
-                curBeatPhase = (float) std::fmod (timeNow * 1.5, 1.0);
-            }
-            prevTrLvl = trLvl;
-            sporeBurst *= 0.9995;
-            circleDancePulse *= 0.9992;
-            timeNow += 1.0 / sr;
-
-            // Pitch tracking for Melding
-            trackPitch (monoIn);
-
-            // Orbital Fairy Ring rotation
-            if (vortexAmt > 0.5)
-            {
-                vortexAngleNow += sk::twoPi * (vortexRateHz / sr);
-                if (vortexAngleNow > sk::twoPi) vortexAngleNow -= sk::twoPi;
-            }
-
-            if (--ctl <= 0)
-            {
-                ctl = kCtl;
-                control (lvl);
-            }
-
-            // 2. The Sovereign Cap Acoustic Resonance
-            double sovereignSound = monoIn;
-            {
-                const double capCut = sk::clampd (420.0 * std::pow (2.0, capPitchSt / 12.0), 90.0, 7500.0);
-                capBp.bandpass (sr, capCut, 2.8);
-                const double bp = capBp.process (sovereignSound);
-                const double capMix = 0.35 + 0.3 * (sporesAmt * 0.01);
-                sovereignSound = sovereignSound * (1.0 - capMix) + bp * capMix * 2.2;
-                capPulseNow = (float) std::min (1.0, envCap.process (bp) * 4.5 + circleDancePulse * 0.35);
-            }
-
-            // 3. Melding Subterranean Drone
-            double meldSignal = 0.0;
-            if (meldingAmt > 0.5)
-            {
-                const double targetFreq = currentF0 > 30.0 ? currentF0 * 0.5 : 55.0;
-                meldPh += targetFreq / sr;
-                if (meldPh >= 1.0) meldPh -= 1.0;
-
-                const double s1 = sk::sin01 (meldPh);
-                const double s2 = sk::sin01 (meldPh * 2.0);
-                double syn = (s1 * 0.8 + s2 * 0.2);
-                syn = std::tanh (syn * 1.6);
-                meldLp.c = sk::lpCoef (sk::clampd (targetFreq * 2.5, 60.0, 320.0), sr);
-                syn = meldLp.process (syn);
-
-                const double mEnv = envMeld.process (lvl);
-                meldSignal = syn * (meldingAmt * 0.01) * (0.3 + 0.7 * mEnv) * 0.85;
-            }
-
-            // 4. Pacify Velvet Softening & Moss Damping
-            double pacifiedSound = sovereignSound;
-            if (pacifyAmt > 0.5)
-            {
-                const double pK = pacifyAmt * 0.01;
-                const double absS = std::abs (pacifiedSound);
-                const double threshold = 0.15;
-                if (absS > threshold)
-                {
-                    const double diff = absS - threshold;
-                    const double softened = threshold + std::tanh (diff * 2.0) * 0.5;
-                    pacifiedSound = (pacifiedSound > 0.0 ? softened : -softened);
-                }
-                pacifiedSound = sovereignSound * (1.0 - pK) + pacifiedSound * pK;
-
-                mossLp.c = sk::lpCoef (mossCutoffHz, sr);
-                pacifiedSound = mossLp.process (pacifiedSound);
-            }
-
-            // 5. Hallucination Phantasm & Pitch Flutter
-            double halluL = pacifiedSound;
-            double halluR = pacifiedSound;
-            if (hallucinateAmt > 0.5)
-            {
-                phantasmPh += phantasmRateHz / sr;
-                if (phantasmPh >= 1.0) phantasmPh -= 1.0;
-
-                const double centsSpread = (hallucinateAmt * 0.01) * 35.0;
-                const double driftL = std::sin (sk::twoPi * phantasmPh) * centsSpread;
-                const double driftR = std::cos (sk::twoPi * phantasmPh) * centsSpread;
-
-                halluShifter[0].setCents (driftL);
-                halluShifter[1].setCents (driftR);
-
-                halluRing[0].push (pacifiedSound);
-                halluRing[1].push (pacifiedSound);
-
-                const double hL = halluShifter[0].process (halluRing[0], 0.0);
-                const double hR = halluShifter[1].process (halluRing[1], 0.0);
-
-                const double hMix = (hallucinateAmt * 0.01) * 0.75;
-                halluL = pacifiedSound * (1.0 - hMix) + hL * hMix;
-                halluR = pacifiedSound * (1.0 - hMix) + hR * hMix;
-            }
-
-            // 6. Animating Spore Sprouts
-            double sproutSignal = 0.0;
-            if (resurrectAmt > 0.5 && sproutActive)
-            {
-                const double spGrain = sproutRing.read ((double) sproutReadPos);
-                const double grainEnv = std::sin (sk::pi * (double) sproutTimer / (double) sproutLen);
-                sproutSignal = spGrain * grainEnv * (resurrectAmt * 0.01) * 0.9;
-
-                sproutReadPos++;
-                if (++sproutTimer >= sproutLen)
-                {
-                    sproutActive = false;
-                    sproutTimer = 0;
+                    puff (sk::clampd (fastE * 3.5, 0.3, 1.0), 0.0, false);
+                    holdoff = (int) (0.07 * sr);
                 }
             }
+            else if (puffMode == 2)
+            {
+                swarmAcc += swarmRate / sr;
+                if (swarmAcc >= 1.0 && rng.uni() < 0.5) { swarmAcc -= 1.0; scheduleGrain (0, 0.7 + 0.3 * rng.uni(), 0.0, false); }
+                else if (swarmAcc >= 1.0) swarmAcc -= 1.0;
+            }
+            else if (puffMode == 3)
+            {
+                droneAcc += droneRate / sr;
+                if (droneAcc >= 1.0) { droneAcc -= 1.0; scheduleGrain (0, 0.6 + 0.3 * rng.uni(), 0.0, false); }
+            }
 
-            // 7. Rapport Mycelial Network (8-Node Lattice Delay + Fairy Ring Vortex Orbit)
+            // ---- vortex ----
+            if (vortexRateHz > 0.0 && vortexAmt > 0.001)
+            {
+                vortexAngle += sk::twoPi * vortexRateHz / sr;
+                if (vortexAngle > sk::twoPi) vortexAngle -= sk::twoPi;
+            }
+
+            // ---- smoothed amounts ----
+            const double k = 0.0025;
+            const double mixS  = smMix.step (mixT, k);
+            const double gainS = smGain.step (gainT, k);
+            const double cloudS= smCloud.step (cloudT, k);
+            const double rapS  = smRap.step (rapT, k);
+            const double meldS = smMeld.step (meldT, k);
+            const double rotS  = smRot.step (rotTarget, k);
+            const double bloS  = smBloom.step (bloomT, k);
+            const double taiS  = smTaint.step (taintT, k);
+            const double halS  = smHallu.step (halluT, k);
+            const double pacS  = smPac.step (pacT, k);
+            const double cavS  = smCav.step (cavT, k);
+            const double cavnS = smCavern.step (cavernT, k);
+
+            // ---- pending grains ----
+            for (int i = 0; i < nPend;)
+            {
+                if (--pend[(size_t) i].wait <= 0) { startGrain (pend[(size_t) i]); pend[(size_t) i] = pend[(size_t) (--nPend)]; }
+                else ++i;
+            }
+
             spatial.begin (bus);
-            double hyphaeSum = 0.0;
-            const int activeNodes = std::max (3, std::min (kNumNodes, (int) std::round (numNodesParam)));
-            const double rapportGain = (rapportAmt * 0.01) * 0.65;
-            const double bleed = crossBleedAmt * 0.01;
+            const int nv = bus.n;
 
-            if (rapportGain > 0.005)
+            // ---- the spore cloud ----
+            double cloudMono = 0.0;
+            int nActive = 0;
+            for (auto& g : grains)
             {
-                for (int i = 0; i < activeNodes; ++i)
+                if (! g.on) continue;
+                ++nActive;
+                if (g.d < 2.0) g.d = 2.0;
+                double x = inRing.read (g.d);
+                g.d += g.dd;
+                const double ph = (double) g.age / (double) g.len;
+                double env;
+                if (g.shape == 0) env = sk::hann01 (ph);
+                else if (g.shape == 1) { const double u = ph < 0.06 ? ph / 0.06 : (1.0 - ph) / 0.94; env = u * u; }
+                else env = sk::hann01 (ph);
+                x *= env * g.gain;
+                g.lpS = g.lpC * g.lpS + (1.0 - g.lpC) * x;
+                double y = g.lpS;
+                if (rotK > 0.01) y = y * (1.0 - rotK * 0.6) + rotShape (y) * (rotK * 0.6);
+                if (taintK > 0.01) y = foldShape (y, taintK);
+                y *= cloudS;
+                if (snap) g.pan = g.tgt;
+                else if (moving) sk::approach (g.pan, g.tgt, 0.004, nv);
+                bus.add (y, g.pan);
+                cloudMono += y;
+                if (++g.age >= g.len) g.on = false;
+            }
+            activeNow = nActive;
+            lastCloud = cloudMono;
+
+            // ---- the Sovereign: cap resonance on your own sound ----
+            double bodyL = inL, bodyR = inR;
+            {
+                const double bl = capBp[0].process (inL), br = capBp[1].process (inR);
+                bodyL = inL * (1.0 - capMix) + bl * capMix * 2.0;
+                bodyR = inR * (1.0 - capMix) + br * capMix * 2.0;
+                capPulseNow = (float) std::min (1.0, envCap.process (0.5 * (bl + br)) * 5.0 + stepPulse * (puffMode == 1 ? 0.5 : 0.0));
+            }
+
+            // ---- Pacify: a transient melter with inertia ----
+            if (pacS > 0.003)
+            {
+                const double mono = 0.5 * (bodyL + bodyR);
+                const double f = envPF.process (mono), s = envPS.process (mono);
+                const double r = f / (s + 1.0e-4);
+                const double tgt = 1.0 / (1.0 + pacS * 1.8 * std::max (0.0, r - 1.1));
+                const double c = tgt < pacGain ? pacAtk : pacRel;
+                pacGain = c * pacGain + (1.0 - c) * tgt;
+                const double mk = 1.0 + 0.25 * pacS;
+                bodyL *= pacGain * mk;
+                bodyR *= pacGain * mk;
+            }
+            else { envPF.process (0.0); envPS.process (0.0); pacGain = 1.0; }
+
+            // ---- Phantasm: stereo micro-detune ----
+            double halL = bodyL, halR = bodyR;
+            if (halS > 0.003)
+            {
+                phantasmPh += phantasmHz / sr;
+                if (phantasmPh >= 1.0) phantasmPh -= 1.0;
+                const double cents = halS * 38.0;
+                halluShift[0].setCents (sk::sin01 (phantasmPh) * cents);
+                halluShift[1].setCents (sk::sin01 (phantasmPh + 0.25) * cents);
+                halluRing[0].push (bodyL);
+                halluRing[1].push (bodyR);
+                const double hl = halluShift[0].process (halluRing[0], 1.0);
+                const double hr = halluShift[1].process (halluRing[1], 1.0);
+                const double hm = halS * 0.72;
+                halL = bodyL * (1.0 - hm) + hl * hm;
+                halR = bodyR * (1.0 - hm) + hr * hm;
+            }
+            else { halluRing[0].push (bodyL); halluRing[1].push (bodyR); }
+
+            // ---- the drone choir (Melding) ----
+            double droneL = 0.0, droneR = 0.0;
+            {
+                const double gate = std::min (1.0, envMeld.process (monoIn) * 14.0);
+                if (meldS > 0.004)
                 {
-                    const double nodeDelaySamples = std::max (16.0, hyphaeDelayMs * 0.001 * sr * nodePrimeBase[(size_t) i] / 0.035);
-                    double nodeOut = nodeRing[(size_t) i].read (nodeDelaySamples);
-
-                    nodeOut = nodeLp[(size_t) i].process (nodeOut);
-                    nodeOut = nodeHp[(size_t) i].process (nodeOut);
-
-                    const int nextNode = (i + 1) % activeNodes;
-                    const double inputToNode = (i % 2 == 0 ? halluL : halluR) * 0.6 + (sproutSignal * 0.4);
-                    const double feedFromNeighbor = nodeOut * bleed * 0.45;
-
-                    nodeRing[(size_t) nextNode].push (sk::clampd (inputToNode + feedFromNeighbor, -3.0, 3.0));
-
-                    const double sendGain = nodeOut * rapportGain;
-                    bus.add (sendGain, nodePan[(size_t) i]);
-                    hyphaeSum += sendGain;
-
-                    nodeActivityNow[(size_t) i] = std::max (nodeActivityNow[(size_t) i] * 0.9992f, (float) std::abs (sendGain));
+                    meldF += (meldTarget - meldF) * 0.0006;
+                    const double fL = meldF * 0.9976, fR = meldF * 1.0024;
+                    meldPh[0] += fL / sr; meldPh[1] += fR / sr;
+                    meldPh[2] += fL * 1.5 / sr; meldPh[3] += fR * 1.5 / sr;
+                    meldPh[4] += fL * 2.0 / sr; meldPh[5] += fR * 2.0 / sr;
+                    for (auto& p : meldPh) if (p >= 1.0) p -= 1.0;
+                    auto voice = [&] (int i)
+                    {
+                        const double v = sk::sin01 (meldPh[(size_t) i]) + 0.35 * sk::sin01 (meldPh[(size_t) i] * 2.0)
+                                       + 0.30 * sk::sin01 (meldPh[(size_t) (i + 2)]) + 0.18 * sk::sin01 (meldPh[(size_t) (i + 4)]);
+                        return std::tanh (v * 0.9);
+                    };
+                    const double a = meldS * gate * 0.36;
+                    const double cut = sk::lpCoef (sk::clampd (meldF * 5.0, 120.0, 900.0), sr);
+                    meldLp[0] = cut * meldLp[0] + (1.0 - cut) * voice (0);
+                    meldLp[1] = cut * meldLp[1] + (1.0 - cut) * voice (1);
+                    droneL = meldLp[0] * a;
+                    droneR = meldLp[1] * a;
                 }
             }
 
-            // 8. Rot & Decomposition + Zuggtmoy's Taint
-            double wetL = halluL + hyphaeSum * 0.5 + meldSignal;
-            double wetR = halluR + hyphaeSum * 0.5 + meldSignal;
-
-            // Organic rot saturation
-            if (rotAmt > 0.5)
+            // ---- Rapport: the hyphae lattice ----
+            double hy = 0.0;
             {
-                rotFlutterPh += 4.8 / sr;
-                if (rotFlutterPh >= 1.0) rotFlutterPh -= 1.0;
-                const double flutter = 1.0 + 0.08 * (rotAmt * 0.01) * sk::sin01 (rotFlutterPh);
-
-                const double rK = rotAmt * 0.01;
-                const double drive = 1.0 + 3.8 * rK * flutter;
-
-                auto rotCurve = [] (double v, double drv) {
-                    const double x = (v + 0.06) * drv;
-                    return std::tanh (x) - 0.05;
-                };
-
-                wetL = wetL * (1.0 - rK * 0.7) + rotCurve (wetL, drive) * (rK * 0.7);
-                wetR = wetR * (1.0 - rK * 0.7) + rotCurve (wetR, drive) * (rK * 0.7);
-
-                rotLp.c = sk::lpCoef (sk::clampd (16000.0 - 12000.0 * rK, 2000.0, 16000.0), sr);
-                wetL = rotLp.process (wetL);
-                wetR = rotLp.process (wetR);
+                const double rg = rapS * 0.7;
+                const double bleed = bleedAmt * 0.45;
+                const double rotLpC = nodeLpC;
+                double outs[kNodes];
+                for (int i = 0; i < kNodes; ++i)
+                {
+                    auto& ring = nodeRing[(size_t) i];
+                    nodeD[(size_t) i] += (nodeDT[(size_t) i] - nodeD[(size_t) i]) * 0.0005;
+                    double o = ring.read (nodeD[(size_t) i]);
+                    nodeLp[(size_t) i] = rotLpC * nodeLp[(size_t) i] + (1.0 - rotLpC) * o;
+                    o = nodeLp[(size_t) i];
+                    nodeHp[(size_t) i] = nodeHpC * nodeHp[(size_t) i] + (1.0 - nodeHpC) * o;
+                    o -= nodeHp[(size_t) i];
+                    if (cavS > 0.01)
+                    {
+                        const double q = cavBp[(size_t) i].process (o);
+                        o = o * (1.0 - cavS * 0.5) + q * cavS * 1.6;
+                    }
+                    nodeG[(size_t) i] += (nodeGT[(size_t) i] - nodeG[(size_t) i]) * 0.0008;
+                    outs[i] = o;
+                }
+                for (int i = 0; i < kNodes; ++i)
+                {
+                    const int nx = (i + 1) & (kNodes - 1);
+                    const double feed = (i & 1 ? halR : halL) * 0.5 + lastCloud * 0.45 + outs[i] * bleed;
+                    nodeRing[(size_t) nx].push (sk::clampd (feed * nodeG[(size_t) nx], -3.0, 3.0));
+                    const double send = outs[i] * rg * nodeG[(size_t) i];
+                    if (moving) sk::approach (nodePan[(size_t) i], nodeTgt[(size_t) i], 0.004, nv);
+                    bus.add (send, nodePan[(size_t) i]);
+                    hy += send;
+                    nodeAct[(size_t) i] = std::max (nodeAct[(size_t) i] * 0.9993f, (float) std::abs (outs[i] * nodeG[(size_t) i]));
+                }
             }
 
-            // Zuggtmoy's Taint: Demonic wavefolding, chaotic ring modulation & micro-stumbles
-            if (taintAmt > 0.5)
+            // ---- the wet sum, then Rot, Taint, Moss ----
+            double wetL = halL + droneL + hy * 0.3;
+            double wetR = halR + droneR + hy * 0.3;
+
+            if (rotS > 0.003)
             {
-                const double tK = taintAmt * 0.01;
-                taintPh += (42.0 + 130.0 * tK) / sr;
-                if (taintPh >= 1.0) taintPh -= 1.0;
+                const double depth = rotS;
+                rotClock += 1.0 / sr;
+                const double wow = 0.0009 * sr * (0.6 * std::sin (sk::twoPi * 0.55 * rotClock) + 0.15 * std::sin (sk::twoPi * 6.1 * rotClock)
+                                                  + 0.25 * std::sin (sk::twoPi * 0.17 * rotClock + 1.3));
+                const double dl = depth * (0.004 * sr + wow);
+                const double dr = depth * (0.004 * sr + 0.9 * wow);
+                rotRing[0].push (wetL); rotRing[1].push (wetR);
+                wetL = rotRing[0].read (std::max (1.0, dl));
+                wetR = rotRing[1].read (std::max (1.0, dr));
+                wetL = wetL * (1.0 - depth * 0.65) + rotShape (wetL) * (depth * 0.65);
+                wetR = wetR * (1.0 - depth * 0.65) + rotShape (wetR) * (depth * 0.65);
+                for (int c = 0; c < 2; ++c)
+                {
+                    double& w = c == 0 ? wetL : wetR;
+                    rotLpS[(size_t) c] = rotLpC2 * rotLpS[(size_t) c] + (1.0 - rotLpC2) * w;
+                    w = rotLpS[(size_t) c];
+                    dcS[(size_t) c] = dcC * dcS[(size_t) c] + (1.0 - dcC) * w;
+                    w -= dcS[(size_t) c];
+                }
+                // crumbling dropouts
+                if (--dropNext <= 0)
+                {
+                    dropLeft = (int) (rng.range (0.004, 0.04 + 0.04 * depth) * sr);
+                    dropNext = (int) (-std::log (std::max (1.0e-4, rng.uni())) / (0.25 + 4.0 * depth * depth) * sr);
+                }
+                if (dropLeft > 0) --dropLeft;
+                dropG += ((dropLeft > 0 ? 0.28 : 1.0) - dropG) * 0.012;
+                wetL *= dropG; wetR *= dropG;
+            }
+            else { rotRing[0].push (wetL); rotRing[1].push (wetR); dropG = 1.0; }
 
-                // Asymmetrical demonic fold
-                auto demonicFold = [tK] (double v) {
-                    const double folded = std::sin (v * (1.0 + 5.5 * tK));
-                    return v * (1.0 - 0.7 * tK) + folded * (0.7 * tK);
-                };
+            if (taiS > 0.003)
+            {
+                stutRing[0].push (wetL); stutRing[1].push (wetR);
+                wetL = foldShape (wetL, taiS);
+                wetR = foldShape (wetR, taiS);
+                const double rmF = sk::clampd (tracker.f0 > 0.0 ? tracker.f0 * 0.5 : 55.0, 28.0, 220.0);
+                rmPh += rmF / sr; if (rmPh >= 1.0) rmPh -= 1.0;
+                const double rm = sk::sin01 (rmPh);
+                wetL = wetL * (1.0 - 0.4 * taiS) + wetL * rm * (0.55 * taiS);
+                wetR = wetR * (1.0 - 0.4 * taiS) + wetR * rm * (0.55 * taiS);
+                for (int c = 0; c < 2; ++c)
+                {
+                    double& w = c == 0 ? wetL : wetR;
+                    taintLpS[(size_t) c] = taintLpC * taintLpS[(size_t) c] + (1.0 - taintLpC) * w;
+                    w = taintLpS[(size_t) c];
+                }
+                // tape stumbles
+                if (stumbleLeft <= 0 && --stumbleNext <= 0)
+                {
+                    if (rng.chance (0.45 + 0.5 * taiS))
+                    {
+                        stumbleSlice = std::max (256, (int) (rng.range (0.025, 0.085) * sr));
+                        stumbleLeft = stumbleSlice * (2 + rng.below (3));
+                        stumbleP = 0;
+                        stumbleAt = stutRing[0].pos;
+                    }
+                    stumbleNext = (int) (-std::log (std::max (1.0e-4, rng.uni())) / (0.3 + 2.0 * taiS) * sr);
+                }
+                const double sbT = stumbleLeft > 0 ? 1.0 : 0.0;
+                stumbleBlend += (sbT - stumbleBlend) * 0.02;
+                if (stumbleLeft > 0 || stumbleBlend > 0.002)
+                {
+                    const int idx = (stumbleAt - stumbleSlice + stumbleP) & stutRing[0].mask;
+                    const double sl = stutRing[0].buf[(size_t) idx], sr2 = stutRing[1].buf[(size_t) idx];
+                    wetL = wetL * (1.0 - stumbleBlend) + sl * stumbleBlend;
+                    wetR = wetR * (1.0 - stumbleBlend) + sr2 * stumbleBlend;
+                    if (stumbleLeft > 0) { --stumbleLeft; if (++stumbleP >= stumbleSlice) stumbleP = 0; }
+                }
+            }
+            else { stutRing[0].push (wetL); stutRing[1].push (wetR); stumbleLeft = 0; stumbleBlend = 0.0; }
 
-                wetL = demonicFold (wetL);
-                wetR = demonicFold (wetR);
-
-                // Chaotic sub-octave ring modulation
-                const double ringMod = (0.5 + 0.5 * sk::sin01 (taintPh));
-                wetL = wetL * (1.0 - 0.35 * tK) + (wetL * ringMod) * (0.45 * tK);
-                wetR = wetR * (1.0 - 0.35 * tK) + (wetR * ringMod) * (0.45 * tK);
-
-                taintLp.c = sk::lpCoef (sk::clampd (14000.0 - 8000.0 * tK, 1500.0, 14000.0), sr);
-                wetL = taintLp.process (wetL);
-                wetR = taintLp.process (wetR);
+            if (mossOn)
+            {
+                wetL = mossProcess (0, wetL);
+                wetR = mossProcess (1, wetR);
             }
 
-            // 9. Bioluminescence (Shimmer Tail)
-            if (bloomAmt > 0.5)
+            // ---- Bioluminescence: octave-up shimmer, fed back ----
+            double shimL = 0.0, shimR = 0.0;
+            if (bloS > 0.003)
             {
-                const double shimIn = (wetL + wetR) * 0.5 * (bloomAmt * 0.01) * 0.7;
-                shimmerRing.push (shimIn + shimmerFb * 0.55);
+                const double in = ((wetL + wetR) * 0.5 + (cloudMono + hy) * 0.5) * bloS * 0.55;
+                shimRing.push (in + shimFb * 0.52);
+                shimL = shimShift[0].process (shimRing, 1.0);
+                shimR = shimShift[1].process (shimRing, 1.0);
+                double m = 0.5 * (shimL + shimR);
+                shimHpS = shimHpC * shimHpS + (1.0 - shimHpC) * m;
+                m -= shimHpS;
+                shimLpS = shimLpC * shimLpS + (1.0 - shimLpC) * m;
+                shimFb = shimLpS;
+                shimL *= 0.5; shimR *= 0.5;
+            }
+            else { shimRing.push (0.0); shimFb *= 0.99; }
 
-                double shimShifted = shimmerShifter.process (shimmerRing, 0.02 * sr);
-                shimShifted = shimmerHp.process (shimShifted);
-                shimShifted = shimmerLp.process (shimShifted);
-                shimmerFb = shimShifted;
+            // ---- bus ----
+            bus.add (wetL + shimL, sideL);
+            bus.add (wetR + shimR, sideR);
 
-                bus.add (shimShifted * 0.4, sideL);
-                bus.add (shimShifted * 0.4, sideR);
+            // ---- the cavern ----
+            if (cavnS > 0.003)
+            {
+                double rev[8], rL, rR;
+                reverb.processMulti ((wetL + wetR) * 0.22 + (cloudMono + hy) * 0.25 + (shimL + shimR) * 0.2, rev, rL, rR);
+                const double rg = cavnS * 1.1;
+                for (auto& r : rev) r *= rg;
+                spatial.reverb (bus, rev, rL * 0.5 * rg, rR * 0.5 * rg);
             }
 
-            // Spatial Bus
-            bus.add (wetL, sideL);
-            bus.add (wetR, sideR);
-            bus.add (meldSignal * 1.2, center);
-
-            // Reverb room
-            double revMulti[8], rL, rR;
-            reverb.processMulti ((wetL + wetR) * 0.2 + hyphaeSum * 0.3, revMulti, rL, rR);
-            spatial.reverb (bus, revMulti, rL * 0.5, rR * 0.5);
-
-            // Render to output
+            // ---- render, dry/wet, limit ----
+            bus.scaleAll (mixS * gainS * 0.85);
+            bus.dryL = inL * (1.0 - mixS) * gainS;
+            bus.dryR = inR * (1.0 - mixS) * gainS;
             spatial.render (bus, out);
             const int numOuts = spatial.outputs();
-
-            // Dry / Wet Mix and Output Gain
-            const double dryL = dryRingL.read (0);
-            const double dryR = dryRingR.read (0);
-            const double wetGain = outGain * mixAmt;
-            const double dryGain = outGain * (1.0 - mixAmt);
-
-            for (int i = 0; i < numOuts; ++i)
-                out[i] *= wetGain;
-
-            out[0] += dryL * dryGain;
-            out[1] += dryR * dryGain;
-
-            // Peak limiter
             limiter.process (out, numOuts);
-
             outLvl = std::max (outLvl * 0.9996, std::abs (out[0]) + std::abs (out[1]));
+            inLvl = inEnv;
         }
 
         void fillView (View& vw) const
         {
-            vw.level = (float) std::min (1.0, outLvl * 1.8);
-            vw.sporeCount = (float) (sporesAmt * 0.01f);
-            vw.sporeEject = (float) sporeBurst;
+            vw.level = (float) std::min (1.0, outLvl * 1.6);
+            vw.inLevel = (float) std::min (1.0, inLvl * 3.0);
             vw.capPulse = capPulseNow;
-            vw.hyphaeActivity = nodeActivityNow;
-            vw.nodeLevels = nodeActivityNow;
-            vw.meldingEnergy = (float) (meldingAmt * 0.01f);
-            vw.bloomGlow = (float) (bloomAmt * 0.01f);
-            vw.rotAmount = (float) (rotAmt * 0.01f);
-            vw.sporeType = (int) std::round (params[pSporeType]);
-            vw.f0 = (float) currentF0;
-            vw.capPitch = (float) capPitchSt;
-            vw.rapportLevel = (float) (rapportAmt * 0.01f);
-            vw.pacifyLevel = (float) (pacifyAmt * 0.01f);
-            vw.hallucinateLevel = (float) (hallucinateAmt * 0.01f);
-            vw.resurrectLevel = (float) (resurrectAmt * 0.01f);
-            // 1.1 features
-            vw.circleDance = (float) circleDancePulse;
-            vw.beatPhase = curBeatPhase;
-            vw.taint = (float) (taintAmt * 0.01f);
-            vw.vortexAngle = (float) vortexAngleNow;
-            vw.vortexAmount = (float) (vortexAmt * 0.01f);
+            vw.meldEnergy = (float) (smMeld.v * std::min (1.0, envMeld.v * 14.0));
+            vw.bloomGlow = (float) smBloom.v;
+            vw.rotAmount = (float) smRot.v;
+            vw.taint = (float) smTaint.v;
+            vw.node = nodeAct;
+            vw.step = step;
+            vw.steps = std::max (4, (int) std::lround (params[pSteps]));
+            int h = 0;
+            for (int i = 0; i < vw.steps; ++i) if (params[(size_t) (pStep0 + i)] > 0.5f) ++h;
+            vw.hits = h;
+            vw.stepPulse = (float) stepPulse;
+            vw.beatPhase = beatPhase;
+            vw.playing = playing;
+            vw.bpm = bpm;
+            vw.ppq = curPq;
+            vw.f0 = (float) tracker.f0;
+            vw.voiced = tracker.voiced;
+            vw.vortexAngle = (float) vortexAngle;
+            vw.vortexAmount = (float) vortexAmt;
+            vw.stumble = (float) stumbleBlend;
+            vw.echoPulse = (float) echoPulse;
+            vw.dropout = (float) (1.0 - dropG);
+            vw.activeGrains = activeNow;
+            vw.grainSerial = serial;
+            vw.grains = events;
         }
 
     private:
         static constexpr int kCtl = 64;
 
-        void triggerSprout (double sample)
+        struct Spec
         {
-            sproutRing.push (sample);
-            if (! sproutActive && resurrectAmt > 5.0)
-            {
-                sproutActive = true;
-                sproutTimer = 0;
-                const int syncChoice = (int) std::round (params[pResurrectSync]);
-                double factor = 0.25;
-                if (syncChoice == 0) factor = 0.125;
-                else if (syncChoice == 1) factor = 0.25;
-                else if (syncChoice == 2) factor = 0.375;
-                else if (syncChoice == 3) factor = 0.5;
+            int wait = 0, len = 64, shape = 0, kind = 0;
+            double d0 = 16.0, dd = 0.0, gain = 0.0, lpHz = 9000.0, az = 0.0, ratio = 1.0;
+        };
 
-                sproutLen = std::max (64, (int) (factor * sr));
-                sproutReadPos = (int) (0.05 * sr);
+        struct Grain
+        {
+            bool on = false;
+            double d = 0.0, dd = 0.0, gain = 0.0, lpC = 0.0, lpS = 0.0, az = 0.0;
+            int age = 0, len = 1, shape = 0;
+            sk::Pan pan, tgt;
+        };
+
+        //----------------------------------------------------------------------
+        inline double rotShape (double x) const
+        {
+            const double b = 0.12;
+            return (sk::sat (x * rotDrive + b) - sk::sat (b)) * rotMakeup;
+        }
+        inline double foldShape (double x, double t) const
+        {
+            const double f = sk::sin01 (x * (0.16 + 0.9 * t));
+            return x * (1.0 - 0.7 * t) + f * (0.7 * t * 1.1);
+        }
+
+        double mossProcess (int ch, double x)
+        {
+            auto& s = moss[(size_t) ch];
+            switch (mossMode)
+            {
+                case 0: mossLp[(size_t) ch] = mossC * mossLp[(size_t) ch] + (1.0 - mossC) * x; return mossLp[(size_t) ch];
+                case 1: return s[0].process (x);
+                default: return s[1].process (s[0].process (x));
             }
         }
 
-        void trackPitch (double s)
+        // The orbit: static position blended with the orbiting one.
+        void placeOrbit (sk::Pan& dst, double az, double stereoScale) const
         {
-            pitchHistory[pitchHistPos] = s;
-            pitchHistPos = (pitchHistPos + 1) % kPitchBuf;
-
-            if (++pitchHop >= 128)
+            sk::Pan a, b;
+            spatial.placePan (a, az, 0.1, std::sin (az) * stereoScale);
+            if (vortexAmt > 0.001)
             {
-                pitchHop = 0;
-                int crossings = 0;
-                bool prevSign = (pitchHistory[0] > 0.0);
-                for (int i = 1; i < kPitchBuf; ++i)
+                const double az2 = sk::wrapPi (az + vortexAngle);
+                spatial.placePan (b, az2, 0.1, std::sin (az2) * stereoScale);
+                for (int i = 0; i < sk::MaxV; ++i) dst.g[i] = a.g[i] + (b.g[i] - a.g[i]) * vortexAmt;
+            }
+            else dst = a;
+        }
+
+        //----------------------------------------------------------------------
+        // A puff: a handful of grains, plus the animating ghosts.
+        void puff (double vel, double, bool manual)
+        {
+            const int n = 2 + (int) std::lround (sporesAmt * 12.0);
+            const double spreadT = (0.02 + 0.10 * scatterAmt) * sr;
+            for (int i = 0; i < n; ++i)
+                scheduleGrain ((int) (rng.uni() * spreadT) + 1, vel * (0.55 + 0.45 * rng.uni()), 0.0, manual);
+            if (resurrectAmt > 0.01 && ghostHold <= 0)
+            {
+                spawnGhosts();
+                ghostHold = (int) (0.12 * sr);
+            }
+            sporeFlash = 1.0;
+        }
+
+        void scheduleGrain (int wait, double vel, double, bool manual)
+        {
+            if (nPend >= kPend) return;
+            Spec s;
+            s.wait = std::max (1, wait);
+            const int caste = (int) std::lround (params[pSporeType]);
+            const double jit = jitterAmt, scat = scatterAmt;
+            double lenMul = 1.0, gain = 1.0;
+            double st = 0.0;
+            s.lpHz = 9000.0;
+            bool rev = false;
+            switch (caste)
+            {
+                case 0: lenMul = 1.0; s.lpHz = 11000.0; break;
+                case 1: st = rng.chance (0.6) ? -12.0 : 0.0; lenMul = 1.7; s.lpHz = 2400.0; gain = 0.9; break;
+                case 2:
                 {
-                    const bool curSign = (pitchHistory[i] > 0.0);
-                    if (curSign != prevSign)
-                    {
-                        crossings++;
-                        prevSign = curSign;
-                    }
+                    static const double c[] = { 0, 0, 0, 7, 12, -5 };
+                    st = c[rng.below (6)] + rng.range (-1, 1) * (0.1 + 0.25 * (1.0 + jit));
+                    lenMul = 0.85; s.lpHz = 9000.0; gain = 0.85;
+                    break;
                 }
-                const double estFreq = (crossings * 0.5 * sr) / (double) kPitchBuf;
-                if (estFreq >= 35.0 && estFreq <= 650.0)
-                    currentF0 += (estFreq - currentF0) * 0.25;
+                default:
+                {
+                    static const double c[] = { 0, 12, 7, -12, 12, 0 };
+                    st = c[rng.below (6)];
+                    rev = rng.chance (0.5);
+                    lenMul = 0.6; s.shape = 1; s.lpHz = 12000.0;
+                    break;
+                }
             }
+            st += -capPitchSt + rng.bip() * jit * 0.35;
+            s.ratio = std::pow (2.0, st / 12.0);
+            double len = sporeMs * 0.001 * sr * lenMul * (1.0 + rng.bip() * jit * 0.4);
+            s.len = std::max (96, (int) len);
+            s.gain = gain * vel * 0.5;
+            s.az = (manual ? forcedAz + rng.bip() * 0.25 : rng.bip() * sk::pi * spreadAmt) * widthAmt;
+            finishSpec (s, rev, 0.012 * sr + scat * 1.6 * sr * rng.uni());
+            pend[(size_t) nPend++] = s;
         }
 
-        void pitchTrackerReset()
+        // Start delay and read speed from the pitch ratio and direction.
+        void finishSpec (Spec& s, bool reverse, double wantBack)
         {
-            std::fill (pitchHistory.begin(), pitchHistory.end(), 0.0);
-            pitchHistPos = 0;
-            pitchHop = 0;
-            currentF0 = 65.0;
-        }
-
-        void control (double lvl)
-        {
-            (void) lvl;
-            sporesAmt       = params[pSpores];
-            meldingAmt      = params[pMelding];
-            rotAmt          = params[pRot];
-            bloomAmt        = params[pBloom];
-
-            capPitchSt      = params[pCapSize];
-            colonySpread    = params[pColonySpread];
-
-            rapportAmt      = params[pRapport];
-            numNodesParam   = params[pNetworkNodes];
-            hyphaeDelayMs   = params[pHyphaeDelay];
-            crossBleedAmt   = params[pCrossBleed];
-            vortexAmt       = params[pVortex];
-            vortexRateHz    = params[pVortexRate];
-
-            pacifyAmt       = params[pPacify];
-            mossCutoffHz    = params[pMossCutoff];
-            slothAmt        = params[pSloth];
-
-            hallucinateAmt  = params[pHallucinate];
-            phantasmRateHz  = params[pPhantasmRate];
-            taintAmt        = params[pTaint];
-            resurrectAmt    = params[pResurrect];
-
-            widthAmt        = params[pWidth] * 0.01;
-            mixAmt          = params[pMix] * 0.01;
-            outGain         = sk::dbToLin (params[pOutput]);
-            limiter.setCeiling (sk::dbToLin (params[pCeiling]));
-
-            // Spatial positioning with Fairy Ring Vortex orbital rotation
-            const int activeNodes = std::max (3, std::min (kNumNodes, (int) std::round (numNodesParam)));
-            const double orbitOffset = vortexAngleNow * (vortexAmt * 0.01);
-
-            for (int i = 0; i < activeNodes; ++i)
+            const double maxBack = 3.6 * sr;
+            if (reverse)
             {
-                const double baseAngle = ((double) i / (double) activeNodes) * sk::twoPi - sk::pi;
-                const double rotAngle = sk::wrapPi (baseAngle + orbitOffset);
-                const double panVal = std::sin (rotAngle) * widthAmt;
-                spatial.placePan (nodePan[(size_t) i], rotAngle, 0.1, panVal);
+                s.dd = 1.0 + s.ratio;
+                const double room = maxBack - s.len * s.dd;
+                if (room < 32.0) { s.len = std::max (96, (int) ((maxBack - 32.0) / s.dd)); }
+                s.d0 = sk::clampd (wantBack, 16.0, std::max (16.0, maxBack - s.len * s.dd));
+            }
+            else
+            {
+                s.dd = 1.0 - s.ratio;
+                const double need = std::max (0.0, (s.ratio - 1.0) * s.len) + 16.0;
+                s.d0 = sk::clampd (std::max (wantBack, need), need, maxBack - 16.0);
+            }
+        }
 
-                nodeLp[(size_t) i].c = sk::lpCoef (sk::clampd (8000.0 - 4500.0 * (rotAmt * 0.01), 1200.0, 12000.0), sr);
-                nodeHp[(size_t) i].c = hpCoef (35.0, sr);
+        void spawnGhosts()
+        {
+            static const double ratio[3] = { 1.0, 1.4983, 2.0 };
+            static const double gains[3] = { 1.0, 0.62, 0.36 };
+            static const double azs[3] = { 0.0, -0.9, 0.9 };
+            const double want = resurrectQ * 60.0 / bpm * sr;
+            for (int k = 0; k < 3 && nPend < kPend; ++k)
+            {
+                Spec s;
+                s.wait = 1 + (int) (k * want);
+                s.ratio = ratio[k] * std::pow (2.0, -capPitchSt / 12.0);
+                s.len = std::max (256, (int) want);
+                s.shape = 2; s.kind = 1;
+                s.lpHz = 8000.0 - 1500.0 * k;
+                s.gain = resurrectAmt * gains[k] * 0.85;
+                s.az = azs[k] * widthAmt * sk::pi * 0.4;
+                finishSpec (s, true, 16.0);
+                pend[(size_t) nPend++] = s;
+            }
+            echoPulse = 1.0;
+        }
+
+        void startGrain (const Spec& s)
+        {
+            Grain* g = nullptr;
+            for (int t = 0; t < kGrains; ++t)
+            {
+                nextGrain = (nextGrain + 1) % kGrains;
+                if (! grains[(size_t) nextGrain].on) { g = &grains[(size_t) nextGrain]; break; }
+            }
+            if (g == nullptr) return;
+            g->on = true;
+            g->d = s.d0; g->dd = s.dd;
+            g->len = std::max (64, s.len);
+            g->age = 0; g->shape = s.shape;
+            g->gain = s.gain;
+            g->lpC = sk::lpCoef (s.lpHz, sr);
+            g->lpS = 0.0;
+            g->az = s.az;
+            placeOrbit (g->pan, s.az, 1.0);
+            g->tgt = g->pan;
+
+            GrainEv& e = events[(size_t) (serial % kEvents)];
+            e.az = (float) s.az; e.pitch = (float) s.ratio; e.amp = (float) std::min (1.0, s.gain * 2.0);
+            e.size = (float) (s.len / sr); e.caste = (int) std::lround (params[pSporeType]); e.kind = s.kind;
+            ++serial;
+        }
+
+        //----------------------------------------------------------------------
+        void control()
+        {
+            const auto P = [this] (int i) { return (double) params[(size_t) i]; };
+
+            sporesAmt  = P (pSpores) * 0.01;
+            puffMode   = (int) std::lround (P (pPuffRate));
+            capPitchSt = P (pCapSize);
+            sporeMs    = P (pSporeSize);
+            scatterAmt = P (pScatter) * 0.01;
+            spreadAmt  = P (pColonySpread) * 0.01;
+            jitterAmt  = P (pDecayFlutter) * 0.01;
+            widthAmt   = P (pWidth) * 0.01;
+            stepQ      = kSyncQuarters[(size_t) sk::clampd (std::round (P (pPuffSync)), 0.0, 5.0)];
+            swingAmt   = P (pSwing) * 0.01;
+            resurrectAmt = P (pResurrect) * 0.01;
+            resurrectQ = kResurrectQuarters[(size_t) sk::clampd (std::round (P (pResurrectSync)), 0.0, 3.0)];
+            bleedAmt   = P (pCrossBleed) * 0.01;
+            vortexAmt  = P (pVortex) * 0.01;
+            vortexRateHz = P (pVortexRate);
+            phantasmHz = P (pPhantasmRate);
+            rotK       = P (pRot) * 0.01;
+            taintK     = P (pTaint) * 0.01;
+
+            mixT = P (pMix) * 0.01;
+            gainT = sk::dbToLin (P (pOutput));
+            cloudT = P (pCloud) * 0.01;
+            rapT = P (pRapport) * 0.01;
+            meldT = P (pMelding) * 0.01;
+            bloomT = P (pBloom) * 0.01;
+            taintT = taintK;
+            halluT = P (pHallucinate) * 0.01;
+            pacT = P (pPacify) * 0.01;
+            cavT = P (pCavity) * 0.01;
+            cavernT = P (pCavern) * 0.01;
+            rotTarget = rotK;
+
+            // rates: swarm and drone
+            swarmRate = (2.0 + 70.0 * sporesAmt * sporesAmt) * 2.0;
+            droneRate = std::min (90.0, (1.5 + 7.0 * sporesAmt) / std::max (0.03, sporeMs * 0.001));
+
+            // Pacify inertia
+            const double sl = P (pSloth) * 0.01;
+            pacAtk = sk::timeCoef (0.0006 + sl * 0.04, sr);
+            pacRel = sk::timeCoef (0.03 + sl * 0.5, sr);
+
+            // cap resonance
+            capMix = 0.18;
+            const double capHz = sk::clampd (420.0 * std::pow (2.0, -capPitchSt / 12.0), 90.0, 7500.0);
+            for (auto& b : capBp) b.bandpass (sr, capHz, 2.6);
+
+            // Rot tone
+            rotDrive = 1.0 + 3.4 * rotK;
+            rotMakeup = 1.0 / (0.55 + 0.45 * rotDrive);
+            rotLpC2 = sk::lpCoef (sk::clampd (16000.0 - 12500.0 * rotK, 2500.0, 16000.0), sr);
+            taintLpC = sk::lpCoef (sk::clampd (14000.0 - 8500.0 * taintK, 1800.0, 14000.0), sr);
+            nodeLpC = sk::lpCoef (sk::clampd (9000.0 - 5500.0 * rotK, 1500.0, 12000.0), sr);
+            nodeHpC = sk::lpCoef (35.0, sr);
+
+            // Moss
+            const double target = P (pMossCutoff);
+            mossS += (target - mossS) * (snap ? 1.0 : 0.3);
+            const int mode = (int) std::lround (P (pMeltTone));
+            mossOn = mossS < 17400.0;
+            if (mossOn && (std::abs (mossS - mossApplied) > mossApplied * 0.004 || mode != mossMode || snap))
+            {
+                mossMode = mode;
+                mossApplied = mossS;
+                mossC = sk::lpCoef (mossS, sr);
+                for (auto& ch : moss)
+                {
+                    ch[0].lowpass (sr, mossS, mode == 2 ? 0.62 : 0.7071);
+                    ch[1].lowpass (sr, mossS * (mode == 2 ? 0.92 : 1.0), mode == 2 ? 0.55 : 0.7071);
+                }
             }
 
-            spatial.placePan (center, 0.0, 0.0, 0.0);
+            // Melding follows the tracked pitch, folded to a sub-octave range
+            if (tracker.f0 > 0.0)
+            {
+                double f = tracker.f0 * 0.5;
+                while (f < 30.0) f *= 2.0;
+                while (f > 140.0) f *= 0.5;
+                meldTarget = f;
+            }
+
+            // cavity resonators, tuned to your pitch
+            {
+                static const double tune[] = { 1.0, 0.5, 1.5, 1.2 };
+                static const double harm[kNodes] = { 1, 2, 3, 4, 5, 6, 8, 10 };
+                const double base = sk::clampd ((tracker.f0 > 0.0 ? tracker.f0 : 110.0) * tune[(int) sk::clampd (std::round (P (pCavityTune)), 0.0, 3.0)], 55.0, 500.0);
+                cavBase += (base - cavBase) * (snap ? 1.0 : 0.15);
+                if (cavT > 0.005)
+                    for (int i = 0; i < kNodes; ++i)
+                        cavBp[(size_t) i].bandpass (sr, std::min (cavBase * harm[i], sr * 0.4), 9.0);
+            }
+
+            // Hyphae
+            const int active = std::max (3, std::min (kNodes, (int) std::lround (P (pNetworkNodes))));
+            const double cond = P (pHyphaeDelay) * 0.001 * sr;
+            for (int i = 0; i < kNodes; ++i)
+            {
+                nodeDT[(size_t) i] = std::max (16.0, cond * nodeRatio[(size_t) i]);
+                if (snap) nodeD[(size_t) i] = nodeDT[(size_t) i];
+                nodeGT[(size_t) i] = i < active ? 1.0 : 0.0;
+                if (snap) nodeG[(size_t) i] = nodeGT[(size_t) i];
+            }
+
+            // Reverb
+            const double cs = P (pCavernSize) * 0.01;
+            reverb.set (0.6 + 1.5 * cs, 0.7 + 7.0 * cs, 5200.0 - 1800.0 * cs, 1.0);
+            limiter.setCeiling (sk::dbToLin (P (pCeiling)));
+
+            // Spatial positions: static or orbiting, blended by Vortex
+            orbiting = vortexAmt > 0.001;
+            if (orbiting != wasOrbiting) { spatialDirty = true; wasOrbiting = orbiting; }
+            if (std::abs (widthAmt - lastWidth) > 1.0e-4 || active != lastActive) { spatialDirty = true; lastWidth = widthAmt; lastActive = active; }
+            if (orbiting || snap || spatialDirty)
+            {
+                for (int i = 0; i < kNodes; ++i)
+                {
+                    const double base = ((double) i / (double) active) * sk::twoPi - sk::pi;
+                    placeOrbit (nodeTgt[(size_t) i], sk::wrapPi (base), widthAmt);
+                    if (snap) nodePan[(size_t) i] = nodeTgt[(size_t) i];
+                }
+                for (auto& g : grains)
+                    if (g.on) placeOrbit (g.tgt, g.az, 1.0);
+                moveTicks = 200;
+                spatialDirty = false;
+            }
+            else if (moveTicks > 0) --moveTicks;
+            moving = moveTicks > 0;
             spatial.placePan (sideL, -sk::pi * 0.4 * widthAmt, 0.05, -0.9 * widthAmt);
             spatial.placePan (sideR,  sk::pi * 0.4 * widthAmt, 0.05,  0.9 * widthAmt);
 
-            shimmerLp.c = sk::lpCoef (sk::clampd (9000.0 + 3000.0 * (bloomAmt * 0.01), 4000.0, 14000.0), sr);
-            shimmerHp.c = hpCoef (400.0, sr);
-
-            dirty = false;
+            if (snap)
+            {
+                smMix.v = mixT; smGain.v = gainT; smCloud.v = cloudT; smRap.v = rapT; smMeld.v = meldT;
+                smRot.v = rotTarget; smBloom.v = bloomT; smTaint.v = taintT; smHallu.v = halluT;
+                smPac.v = pacT; smCav.v = cavT; smCavern.v = cavernT;
+                snap = false;
+            }
+            sporeFlash *= 0.9;
+            echoPulse *= 0.96;
+            if (ghostHold > 0) ghostHold -= kCtl;
         }
 
-        // State variables
+        //======================================================================
         double sr = 48000.0;
         int ctl = 0;
-        bool dirty = true;
+        bool snap = true, spatialDirty = true;
+        std::array<float, kNumParams> params {};
 
-        std::array<float, myc::kNumParams> params {};
-
-        // Transport & Host Beat
-        double bpm = 120.0;
-        double ppq = 0.0;
-        double manualPpq = 0.0;
+        // transport
+        double bpm = 120.0, ppq = 0.0, selfPpq = 0.0, curPq = 0.0;
         bool playing = false;
-        double prevBeatPhase = 0.0;
-        float curBeatPhase = 0.0f;
-        double circleDancePulse = 0.0;
-        double timeNow = 0.0;
+        long lastFired = -1000000000L;
+        int step = 0;
+        double stepPulse = 0.0, echoPulse = 0.0, sporeFlash = 0.0;
+        float beatPhase = 0.0f;
 
-        // Buffers
-        sk::Ring inRing, dryRingL, dryRingR, sproutRing, shimmerRing;
-        std::array<sk::Ring, kNumNodes> nodeRing;
-        std::array<double, kNumNodes> nodePrimeBase {};
-        std::array<sk::Lp1, kNumNodes> nodeLp;
-        std::array<Hp1, kNumNodes> nodeHp;
-        std::array<sk::Pan, kNumNodes> nodePan;
-        std::array<float, kNumNodes> nodeActivityNow {};
+        // buffers
+        sk::Ring inRing, shimRing;
+        std::array<sk::Ring, kNodes> nodeRing;
+        std::array<sk::Ring, 2> halluRing, rotRing, stutRing;
+        Tracker tracker;
 
-        // Shimmer
-        sk::Shifter shimmerShifter;
-        sk::Lp1 shimmerLp;
-        Hp1 shimmerHp;
-        double shimmerFb = 0.0;
+        // grains
+        std::array<Grain, kGrains> grains;
+        std::array<Spec, kPend> pend;
+        int nPend = 0, nextGrain = 0, activeNow = 0;
+        std::array<GrainEv, kEvents> events {};
+        int serial = 0;
+        double forcedAz = 0.0;
+        double swarmAcc = 0.0, droneAcc = 0.0, swarmRate = 10.0, droneRate = 10.0;
+        int holdoff = 0, ghostHold = 0;
 
-        // Hallucination
-        std::array<sk::Shifter, 2> halluShifter;
-        std::array<sk::Ring, 2> halluRing;
+        // envelopes and filters
+        sk::Env envFast, envSlow, envPF, envPS, envCap, envMeld, envOut, envInView;
+        std::array<sk::Biquad, 2> capBp;
+        std::array<std::array<sk::Biquad, 2>, 2> moss;
+        std::array<double, 2> mossLp {};
+        double mossS = 9000.0, mossApplied = 0.0, mossC = 0.5;
+        int mossMode = 0;
+        bool mossOn = false;
 
-        // Envelopes & filters
-        sk::Env envIn, envTransient, envCap, envMeld;
-        sk::Biquad capBp;
-        sk::Lp1 rotLp, meldLp, taintLp, mossLp;
+        // pacify
+        double pacGain = 1.0, pacAtk = 0.9, pacRel = 0.999;
 
-        // Sprout
-        bool sproutActive = false;
-        int sproutTimer = 0;
-        int sproutLen = 9600;
-        int sproutReadPos = 0;
+        // phantasm
+        std::array<sk::Shifter, 2> halluShift;
+        double phantasmPh = 0.0, phantasmHz = 0.8;
 
-        // Pitch tracking
-        static constexpr int kPitchBuf = 512;
-        std::array<double, kPitchBuf> pitchHistory {};
-        int pitchHistPos = 0;
-        int pitchHop = 0;
-        double currentF0 = 65.0;
+        // melding
+        std::array<double, 6> meldPh {};
+        std::array<double, 2> meldLp {};
+        double meldF = 55.0, meldTarget = 55.0;
 
-        // Modulations & phases
-        double meldPh = 0.0;
-        double phantasmPh = 0.0;
-        double rotFlutterPh = 0.0;
-        double taintPh = 0.0;
-        double vortexAngleNow = 0.0;
-        double prevTrLvl = 0.0;
-        double sporeBurst = 0.0;
+        // rapport
+        std::array<double, kNodes> nodeRatio {}, nodeD {}, nodeDT {}, nodeG {}, nodeGT {}, nodeLp {}, nodeHp {};
+        std::array<sk::Biquad, kNodes> cavBp;
+        std::array<sk::Pan, kNodes> nodePan, nodeTgt;
+        std::array<float, kNodes> nodeAct {};
+        double cavBase = 110.0, nodeLpC = 0.5, nodeHpC = 0.99;
+        double lastCloud = 0.0;
+
+        // rot, taint, bloom
+        double rotClock = 0.0;   // tape clock (seconds)
+        double rotDrive = 1.0, rotMakeup = 1.0, rotLpC2 = 0.5, taintLpC = 0.5, dcC = 0.999;
+        std::array<double, 2> rotLpS {}, taintLpS {}, dcS {};
+        double dropG = 1.0;
+        int dropLeft = 0, dropNext = 48000;
+        int stumbleLeft = 0, stumbleSlice = 2000, stumbleP = 0, stumbleAt = 0, stumbleNext = 48000;
+        double stumbleBlend = 0.0, rmPh = 0.0;
+        std::array<sk::Shifter, 2> shimShift;
+        double shimFb = 0.0, shimLpS = 0.0, shimHpS = 0.0, shimLpC = 0.5, shimHpC = 0.99;
+
+        // vortex
+        double vortexAngle = 0.0;
+        bool orbiting = false, wasOrbiting = false, moving = false;
+        int moveTicks = 0, lastActive = 6;
+        double lastWidth = 0.75;
+
+        // parameter cache
+        double sporesAmt = 0.45, scatterAmt = 0.5, spreadAmt = 0.65, jitterAmt = 0.15, widthAmt = 0.75;
+        double capPitchSt = 0.0, sporeMs = 160.0, capMix = 0.18;
+        double stepQ = 0.25, swingAmt = 0.0, resurrectAmt = 0.0, resurrectQ = 0.5;
+        double bleedAmt = 0.4, vortexAmt = 0.0, vortexRateHz = 0.35;
+        double rotK = 0.0, taintK = 0.0;
+        double mixT = 1.0, gainT = 1.0, cloudT = 0.7, rapT = 0.5, meldT = 0.35, bloomT = 0.4, taintT = 0.0, halluT = 0.2, pacT = 0.3, cavT = 0.25, cavernT = 0.3;
+        double rotTarget = 0.0;
+        int puffMode = 0;
+        Sm smMix, smGain, smCloud, smRap, smMeld, smRot, smBloom, smTaint, smHallu, smPac, smCav, smCavern;
+
+        double outLvl = 0.0, inLvl = 0.0;
         float capPulseNow = 0.0f;
-        double outLvl = 0.0;
 
-        // Parameter cache
-        double sporesAmt = 45.0, meldingAmt = 35.0, rotAmt = 20.0, bloomAmt = 40.0;
-        double capPitchSt = 0.0, colonySpread = 65.0;
-        double rapportAmt = 50.0, numNodesParam = 6.0, hyphaeDelayMs = 28.0, crossBleedAmt = 40.0;
-        double vortexAmt = 0.0, vortexRateHz = 0.35;
-        double pacifyAmt = 30.0, mossCutoffHz = 7200.0, slothAmt = 25.0;
-        double hallucinateAmt = 20.0, phantasmRateHz = 0.8, taintAmt = 0.0, resurrectAmt = 0.0;
-        double widthAmt = 0.75, mixAmt = 1.0, outGain = 1.0;
-
-        sk::Pan center, sideL, sideR;
+        sk::Pan sideL, sideR;
         sk::Spatial spatial;
         sk::Bus bus;
         sk::Fdn8 reverb;

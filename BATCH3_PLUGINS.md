@@ -112,39 +112,52 @@ about one run in ten; a person who reads the weaknesses should do better).
 - CI: `.github/workflows/build-descent.yml` (manual only).
 
 ## Myconid - the fungal spore network
-(Shown as MYCONID; the plugin and its files are named Myconid.)
+(Shown as MYCONID; the plugin and its files are named Myconid. 1.2.0.)
 
-A living subterranean mycelial network that digests your audio into spore clouds,
-communal Underdark drones, and glowing bioluminescence. It opens in the Grimoire /
-Classic frame with a large cavern map on the left and tabbed controls on the right.
+Your sound is eaten by a forest and sown back as spores. A cloud of up to 64
+grains, each with its own pitch, direction and length, rises from a 4 second
+memory of what you played, while a hyphae network carries it between channels,
+a drone choir sings under you and a Fairy Ring of stones plays a pattern in
+time with the host. Frame: war table (map left, big knobs and five tabs right).
 
-- **The Four Spore Castes**:
-  - **Rapport**: Acoustic telepathy across channels. Incoming audio travels along
-    interconnected mycelial threads (*hyphae*), bleeding thoughts, reflections, and
-    resonant cavity overtones into a rich hive-mind smear.
-  - **Pacifying**: Velvet transient melter and thick cavern moss damping that
-    dissolves harsh transients into soft, pillowy decays.
-  - **Hallucinogen**: Multi-voice micro-pitch flutter and undulating phantasm phase
-    drift creating an intoxicating spatial widening.
-  - **Animating**: Fungal resurrection engine that captures audio peaks and sprouts
-    them into decaying rhythmic reverse and pitch-shifted ghost echoes.
-- **The Melding**: A pitch-tracked subterranean sub-harmonic drone that grounds
-  your track with sacred Underdark warmth.
-- **Circle Dance (Tempo Sync)**: Locks spore bursts and cavern respiration directly
-  to host DAW tempo subdivisions (1/4, 1/8, Dotted 1/8, 1/16, 1/8 Triplet).
-- **Zuggtmoy's Taint**: Infuses demonic corruption: chaotic wavefolding, sub-octave
-  ring modulation, and tape stumbles; the visual map shifts to neon spore-magenta
-  and bile-yellow with twitching fungal tendrils on the Sovereign.
-- **Fairy Ring 360-Degree Vortex**: Sweeps the hyphae reflections and drifting spore
-  clouds in a continuous 360-degree orbital rotation around the listener in stereo,
-  binaural, 5.1, and 7.1.
-- **The Map**: Top-down Underdark cavern showing the majestic Myconid Sovereign,
-  the glowing concentric fairy ring pulsing with DAW tempo, pulsing hyphae cords
-  carrying audio light pulses, satellite fungal colonies (puffballs, shelf fungi,
-  spindle toadstools), and drifting bioluminescent spores.
-  Drag up/down for Spores, sideways for Rapport; click to trigger a spore puff!
-- **Sigil Knobs**: **Spores** (cloud density), **Melding** (harmonic drone),
-  **Rot** (decomposition warmth and mould flutter), and **Bloom** (bioluminescent shimmer).
+- **The Four Spore Castes** decide what a spore is:
+  - **Rapport**: clean echoes of you, from further and further back.
+  - **Pacifying**: slow, dark spores an octave down, soft and long.
+  - **Hallucinogen**: detuned, drifting spores, now and then a fifth or octave.
+  - **Animating**: backwards, bright spores in octaves, with a sharp attack.
+- **Puff Ejection**: what releases spores. **Transient** (your hits),
+  **Pattern** (the Fairy Ring steps), **Swarm** (a random drizzle) or **Drone**
+  (a steady cloud). Clicking the forest on the map sows a puff.
+- **Fairy Ring / Circle Dance**: 4 to 16 steps (click the stones on the map or
+  the strip on the DANCE tab; Euclid, Random, Clear and rotate buttons), step
+  length from 1/4 to 1/16 triplet, Swing. Locked to host tempo; free-runs at the
+  host tempo while stopped. The steps are saved, automatable switches.
+- **Animating Echo**: ghosts of what you just played return three times,
+  backwards, at the same pitch, a fifth up and an octave up, fading; the length
+  is a note value at the host tempo.
+- **Rapport**: eight hyphae in a lattice of prime-ish delays, fed by you and by
+  the spores, with **Telepathic Bleed** between neighbours and **Cavity
+  Resonance**: each hypha rings at a harmonic of your tracked pitch (Root, Sub
+  Octave, Fifth, Minor 3rd).
+- **The Melding**: a three-voice drone choir, tuned (YIN tracker) to your pitch
+  folded down to the sub range. It only sings while you play.
+- **Pacify**: a real transient melter; **Euphoric Inertia** sets how slowly it
+  reacts. **Moss Damping**: a low-pass over everything, in three characters
+  (Velvet, Lichen, Peat Moss).
+- **Phantasm**: stereo micro-detune drift. **Rot**: uneven saturation, tape wow
+  and flutter, crumbling dropouts. **Bloom**: octave-up shimmer, fed back.
+  **Zuggtmoy's Taint**: wavefolding, a ring modulator on the tracked sub-octave
+  and stumbling stutters; the map turns magenta.
+- **Fairy Vortex**: sweeps the hyphae and the spores 360 degrees around you in
+  stereo, binaural, 5.1 and 7.1. **The Cavern**: reverb with level and size.
+- **The Map**: a night forest. The floor is thousands of specks of light that
+  answer the music. The Sovereign stands in the Fairy Ring; the beam walks the
+  ring in Pattern mode (or rises from the Sovereign with your level), every
+  spore rises as an orb (higher pitch, higher it floats; echoes as rings), and a
+  small readout shows tempo, step, hits, spores, position, pitch and transport.
+  Colour is the caste: teal, moss, violet, ember. Click a stone to toggle it
+  (drag to paint), click the floor to sow spores.
+- **Sigil Knobs**: **Spores** (density), **Melding** (drone), **Rot**, **Bloom**.
 
 ## Legion - one sound becomes a legion around you
 (Built as 1.0.0: pushed; not built or auditioned yet. Free: no licence key.)

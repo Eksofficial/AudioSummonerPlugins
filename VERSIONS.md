@@ -39,12 +39,26 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | GoblinGate | 1.1.0 |
 | | | Bramble | 1.0.0 |
 | | | Polymorph | 1.5.0 |
-| Descent | 1.1.0 | Myconid | 1.1.2 |
+| Descent | 1.1.0 | Myconid | 1.2.0 |
 | Legion | 1.0.0 | SirLongbody | 1.1.0 |
 
 ## Changelog
 Newest first.
 
+### Myconid 1.2.0 (2026-11-02, pushed; not built or auditioned yet)
+- **Rewrite of the engine and the UI.** Parameters were removed and renamed (Cloud Level, Spore Size, Scatter, Swing, Ring Length, 16 step switches, Cavity Resonance, Cavern Level and Size are new; Spore Drift and the old Puff names are gone), which is MINOR until the first release. Old Myconid sessions open with defaults.
+- **The spore cloud is real now.** Your sound goes into a 4 s memory and is released as up to 64 grains, each with its own pitch, direction, length and tone. The Spore Type chooses what a spore is: Rapport (clean echoes), Pacifying (slow, an octave down, dark), Hallucinogen (detuned, now and then a fifth), Animating (backwards, bright, in octaves). Before, the four castes only changed a label and Spores did almost nothing.
+- **Puff Ejection**: Transient (your hits), Pattern (the Fairy Ring), Swarm (random drizzle), Drone (steady cloud). Clicking the forest on the map sows a puff in the engine, not just on screen.
+- **Fairy Ring**: a 4 to 16 step pattern (16 saved, automatable switches) with Circle Dance divisions (1/4, 1/8, dotted 1/8, 1/16, 1/8 triplet, 1/16 triplet), Swing and Ring Length, locked to host tempo; free-runs at the host tempo while stopped. Buttons: Euclid, Random, Clear, rotate.
+- **Animating Echo** rewritten: ghosts of what you played return three times, backwards, at 1x, a fifth and an octave up, fading, in note values at the host tempo. (It used to read garbage from a buffer holding one sample per trigger, and only sounded through Rapport.)
+- **Melding**: YIN pitch tracker (the zero-crossing counter failed on low notes, chords and noise), glided three-voice drone choir, and it only sings while you play (before, it droned at 55 Hz on silence and was added twice).
+- **Rapport**: always stereo (the old wet path was mono), hyphae counts fade instead of clicking, Hyphae Conduction glides, and Cavity Tuning/Resonance are new: each hypha rings at a harmonic of your tracked pitch.
+- **Pacify** is a real transient melter with Euphoric Inertia setting how slowly it reacts. Moss Damping works on everything and Damp Character (Velvet, Lichen, Peat Moss) now changes the slope.
+- **Rot**: fixed a DC offset (up to 0.23) and a filter shared by left and right; adds tape wow and flutter and crumbling dropouts. **Taint**: wavefolding, a true ring modulator on the tracked sub-octave, and stumbling stutters. **Bloom**: stereo octave shimmer.
+- **Cavern**: reverb level and size are controls now (it was fixed). Output smoothing on Mix, Output and the main amounts: no zipper noise or clicks.
+- **UI**: the cartoon cavern is gone. A night forest with a floor made of ~1,600 specks of light, the Fairy Ring of stones around the Sovereign, a beam that walks the ring in time (or rises from the Sovereign with your level), spores rising as glowing orbs (higher pitch, higher they float; echoes as rings), a monospace HUD (tempo, step, hits, spores, position, pitch, transport), caste colours (teal, moss, violet, ember; Taint turns it magenta). Click a stone to toggle it, drag to paint, click the floor to sow spores.
+- The editor now calls `finish()`; before, it was never laid out or sized.
+- 16 presets (was 12), each with its own pattern.
 ### Sir Longbody 1.1.0 (2026-11-02, pushed; not built or auditioned yet)
 - New look: a medieval bakery. The sound is dough on the bench: drag the
   rolling pin to roll it out (0.25x to 8x, same snapping, Shift and scroll),

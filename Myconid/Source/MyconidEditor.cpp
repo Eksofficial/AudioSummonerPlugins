@@ -1,4 +1,5 @@
 #include "MyconidEditor.h"
+#include <algorithm>
 #include <cmath>
 
 using namespace myc;
@@ -11,7 +12,7 @@ namespace
         skc::classic() = {
             juce::Colour (0xff0a0f12), // bg
             juce::Colour (0xff121919), // panel
-            juce::Colour (0xff080c0d), // mapBg
+            juce::Colour (0xff04070a), // mapBg
             juce::Colour (0xff1e3532), // border
             juce::Colour (0xff2d4c46), // line
             juce::Colour (0xffe2f4ed), // text
@@ -25,7 +26,6 @@ namespace
             juce::Colour (0xff101818), // menuBg
             juce::Colour (0xff1c302c)  // menuHi
         };
-        // Grimoire accent: vibrant glowing spore emerald & bioluminescent accents
         skc::grimoireAccent() = {
             juce::Colour (0xff3bf0c8),
             juce::Colour (0xff7ce6ff),
@@ -33,6 +33,40 @@ namespace
             juce::Colour (0xff0e2c24)
         };
     }
+
+    // One colour per caste: teal, moss, violet, ember.
+    juce::Colour casteColour (int caste)
+    {
+        switch (caste)
+        {
+            case 1:  return juce::Colour (0xff8fe36e);
+            case 2:  return juce::Colour (0xffc27bff);
+            case 3:  return juce::Colour (0xffff5a3c);
+            default: return juce::Colour (0xff3bf0c8);
+        }
+    }
+
+    const juce::Colour kTaint (0xffff2fa0);
+
+    void setParamPlain (sk::SkProcessorBase& proc, int index, float plain)
+    {
+        if (auto* p = proc.state->getParameter (proc.info (index).id))
+        {
+            const auto& in = proc.info (index);
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (in.lo, in.hi, plain)));
+            p->endChangeGesture();
+        }
+    }
+
+    juce::Font monoFont (float h)
+    {
+        return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h, juce::Font::plain)).withExtraKerningFactor (0.08f);
+    }
+
+    constexpr float kPi = juce::MathConstants<float>::pi;
+    constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
+    constexpr int kStones = 16;
 }
 
 juce::AudioProcessorEditor* MyconidTraits::createEditor (sk::SkProcessorBase& p)
@@ -44,700 +78,866 @@ juce::AudioProcessorEditor* MyconidTraits::createEditor (sk::SkProcessorBase& p)
 //==============================================================================
 MyconidMap::MyconidMap (MyconidProcessor& p) : MapBase (p), typed (p)
 {
-    setMouseCursor (juce::MouseCursor::UpDownLeftRightResizeCursor);
+    setMouseCursor (juce::MouseCursor::NormalCursor);
+    nodeSm.fill (0.0f);
 }
 
-void MyconidMap::initSpores()
+juce::Point<float> MyconidMap::floorPt (float u, float t) const
 {
-    if (sporesInit) return;
-    spores.resize ((size_t) kMaxSpores);
-    juce::Random rng (42);
-    const auto b = getLocalBounds().toFloat();
-    const float w = b.getWidth() > 10.0f ? b.getWidth() : 540.0f;
-    const float h = b.getHeight() > 10.0f ? b.getHeight() : 472.0f;
+    const float w = (float) getWidth(), h = (float) getHeight(), hy = h * 0.5f;
+    t = juce::jlimit (0.0f, 1.0f, t);
+    const float halfW = w * (0.18f + 0.52f * t);
+    return { w * 0.5f + u * halfW, hy + (h - hy - 4.0f) * std::pow (t, 1.6f) };
+}
 
-    for (size_t i = 0; i < spores.size(); ++i)
+juce::Point<float> MyconidMap::stepPoint (int k, int n) const
+{
+    const float th = kTwoPi * (float) k / (float) juce::jmax (1, n);
+    return floorPt (0.62f * std::sin (th), 0.55f - 0.22f * std::cos (th));
+}
+
+juce::Point<float> MyconidMap::nodePoint (int i, int active) const
+{
+    const float a = kTwoPi * (float) i / (float) juce::jmax (1, active) + nodeAngle;
+    return floorPt (0.78f * std::sin (a), 0.55f - 0.30f * std::cos (a));
+}
+
+juce::Point<float> MyconidMap::sovereignBase() const { return floorPt (0.0f, 0.55f); }
+
+int MyconidMap::stepAt (juce::Point<float> p) const
+{
+    const int n = juce::jlimit (4, kStones, (int) std::lround (typed.getParam (pSteps)));
+    int best = -1;
+    float bestD = 18.0f * 18.0f;
+    for (int k = 0; k < n; ++k)
     {
-        spores[i].x = rng.nextFloat() * w;
-        spores[i].y = rng.nextFloat() * h;
-        spores[i].vx = (rng.nextFloat() - 0.5f) * 0.6f;
-        spores[i].vy = -0.2f - rng.nextFloat() * 0.5f;
-        spores[i].radius = 1.0f + rng.nextFloat() * 2.2f;
-        spores[i].alpha = 0.35f + rng.nextFloat() * 0.55f;
-        spores[i].phase = rng.nextFloat() * juce::MathConstants<float>::twoPi;
-        spores[i].orbitDist = 35.0f + rng.nextFloat() * 220.0f;
-        spores[i].orbitAngle = rng.nextFloat() * juce::MathConstants<float>::twoPi;
-        spores[i].type = (int) (i % 4);
+        const auto s = stepPoint (k, n);
+        const float dx = p.x - s.x, dy = p.y - (s.y - 8.0f);
+        const float d = dx * dx + dy * dy;
+        if (d < bestD) { bestD = d; best = k; }
     }
-    sporesInit = true;
+    return best;
 }
 
-void MyconidMap::emitBurst (juce::Point<float> origin, int count)
+void MyconidMap::setStep (int index, bool on)
 {
-    juce::Random rng ((juce::int64) (time * 1000.0));
-    int spawned = 0;
-    for (auto& sp : spores)
+    setParamPlain (proc, pStep0 + index, on ? 1.0f : 0.0f);
+}
+
+//------------------------------------------------------------------------------
+void MyconidMap::resized()
+{
+    rebuild();
+}
+
+void MyconidMap::rebuild()
+{
+    const int w = getWidth(), h = getHeight();
+    if (w < 10 || h < 10) return;
+
+    // the floor: ~1600 specks of light, evenly spread over the screen
+    floorSpecks.clear();
+    juce::Random rnd (11);
+    for (int i = 0; i < 1600; ++i)
     {
-        if (rng.nextFloat() < 0.45f)
+        FloorSpeck s;
+        s.t = std::pow (rnd.nextFloat(), 0.625f);
+        s.u = (rnd.nextFloat() * 2.0f - 1.0f) * 1.5f;
+        const auto pt = floorPt (s.u, s.t);
+        if (pt.x < 2.0f || pt.x > (float) w - 2.0f) continue;
+        s.sx = pt.x; s.sy = pt.y;
+        s.size = 0.9f + 1.8f * s.t;
+        s.seed = rnd.nextFloat();
+        floorSpecks.push_back (s);
+    }
+
+    // drifting dust
+    motes.clear();
+    for (int i = 0; i < 70; ++i)
+    {
+        Mote m;
+        m.x = rnd.nextFloat() * (float) w;
+        m.y = rnd.nextFloat() * (float) h;
+        m.vx = (rnd.nextFloat() - 0.5f) * 0.25f;
+        m.vy = -(0.08f + rnd.nextFloat() * 0.3f);
+        m.a = 0.2f + rnd.nextFloat() * 0.5f;
+        m.ph = rnd.nextFloat() * kTwoPi;
+        motes.push_back (m);
+    }
+
+    buildForest();
+    beamX = (float) w * 0.5f;
+    beamFoot = (float) h * 0.4f;
+}
+
+// The trunks, in three layers of fog, painted once.
+void MyconidMap::buildForest()
+{
+    const int w = getWidth(), h = getHeight();
+    builtW = w; builtH = h;
+    forest = juce::Image (juce::Image::ARGB, w, h, true);
+    juce::Graphics g (forest);
+    juce::Random rnd (7);
+    const float hy = (float) h * 0.5f;
+
+    struct Layer { int count; float minW, maxW, alpha, top; juce::uint32 col; };
+    const Layer layers[] = {
+        { 26, 5.0f,  11.0f, 0.34f, 0.0f, 0xff1a2a2e },
+        { 15, 11.0f, 22.0f, 0.55f, 0.0f, 0xff0d171a },
+        { 7,  26.0f, 54.0f, 0.95f, 0.0f, 0xff03070a }
+    };
+    for (const auto& L : layers)
+    {
+        for (int i = 0; i < L.count; ++i)
         {
-            sp.x = origin.x + (rng.nextFloat() - 0.5f) * 30.0f;
-            sp.y = origin.y + (rng.nextFloat() - 0.5f) * 20.0f;
-            const float angle = rng.nextFloat() * juce::MathConstants<float>::twoPi;
-            const float speed = 1.2f + rng.nextFloat() * 3.5f;
-            sp.vx = std::cos (angle) * speed;
-            sp.vy = std::sin (angle) * speed - 0.6f;
-            sp.alpha = 0.95f;
-            if (++spawned >= count) break;
+            float x = rnd.nextFloat() * (float) w;
+            if (L.minW > 20.0f)   // the near trunks hug the edges
+                x = rnd.nextBool() ? rnd.nextFloat() * (float) w * 0.2f : (float) w * (0.8f + rnd.nextFloat() * 0.2f);
+            const float tw = L.minW + rnd.nextFloat() * (L.maxW - L.minW);
+            const float footY = hy + 8.0f + rnd.nextFloat() * 22.0f * (L.minW > 20.0f ? 5.0f : 1.0f);
+            juce::Path trunk;
+            trunk.startNewSubPath (x - tw * 0.5f, footY);
+            trunk.lineTo (x - tw * 0.38f, 0.0f);
+            trunk.lineTo (x + tw * 0.38f, 0.0f);
+            trunk.lineTo (x + tw * 0.5f, footY);
+            trunk.closeSubPath();
+            juce::ColourGradient grad (juce::Colour (L.col).withAlpha (L.alpha), x - tw * 0.5f, 0.0f,
+                                       juce::Colour (L.col).brighter (0.25f).withAlpha (L.alpha * 0.85f), x + tw * 0.5f, 0.0f, false);
+            g.setGradientFill (grad);
+            g.fillPath (trunk);
         }
     }
+    // the canopy
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff010203).withAlpha (0.95f), 0.0f, 0.0f,
+                                             juce::Colour (0xff010203).withAlpha (0.0f), 0.0f, hy * 0.7f, false));
+    g.fillRect (0.0f, 0.0f, (float) w, hy * 0.7f);
+}
+
+//------------------------------------------------------------------------------
+void MyconidMap::spawnOrb (const Dsp::GrainEv& e)
+{
+    if (orbs.size() >= 90) orbs.erase (orbs.begin());
+    static juce::Random rnd (5);
+    const float w = (float) getWidth();
+    const float t = 0.34f + rnd.nextFloat() * 0.46f;
+    const float u = std::sin (e.az) * 0.95f + (rnd.nextFloat() - 0.5f) * 0.12f;
+    const auto pt = floorPt (u, t);
+    Orb o;
+    o.x = juce::jlimit (8.0f, w - 8.0f, pt.x);
+    o.floorY = pt.y;
+    const float oct = juce::jlimit (-1.0f, 1.0f, std::log2 (juce::jmax (0.25f, e.pitch)));   // -1 .. +1 octaves
+    o.peak = 70.0f + 120.0f * (oct * 0.5f + 0.5f) + rnd.nextFloat() * 30.0f;
+    o.age = 0.0f;
+    o.dur = juce::jlimit (0.7f, 3.4f, e.size * 1.3f + 0.5f);
+    o.size = (e.kind == 1 ? 4.5f : 1.8f) + e.amp * 4.2f;
+    o.caste = e.caste;
+    o.kind = e.kind;
+    o.sway = (rnd.nextFloat() - 0.5f) * 40.0f;
+    orbs.push_back (o);
+
+    if (ripples.size() >= 18) ripples.erase (ripples.begin());
+    ripples.push_back ({ u, t, 0.0f, 0.35f + 0.4f * e.amp });
 }
 
 void MyconidMap::tick()
 {
-    haveView = typed.copyView (view) || haveView;
-    initSpores();
+    if (typed.copyView (view)) haveView = true;
+    if (floorSpecks.empty()) rebuild();
 
-    capBreath += (view.capPulse - capBreath) * 0.3f;
-    meldGlow += (view.meldingEnergy - meldGlow) * 0.2f;
-    rotJitter = view.rotAmount;
-    taintAnim += (view.taint - taintAnim) * 0.15f;
-    fairyRingPulse += (view.circleDance - fairyRingPulse) * 0.25f;
+    const float k = 0.25f;
+    taintSm += (view.taint - taintSm) * 0.15f;
+    capSm   += (view.capPulse - capSm) * k;
+    inSm    += (view.inLevel - inSm) * 0.35f;
+    meldSm  += (view.meldEnergy - meldSm) * 0.15f;
+    stepSm  += (view.stepPulse - stepSm) * 0.5f;
+    echoSm  += (view.echoPulse - echoSm) * 0.3f;
+    for (size_t i = 0; i < nodeSm.size(); ++i)
+        nodeSm[i] += (juce::jlimit (0.0f, 1.0f, view.node[i] * 5.0f) - nodeSm[i]) * 0.3f;
+    nodeAngle = view.vortexAngle * view.vortexAmount;
 
-    // Trigger visual spore puff if engine reports high transient, beat pulse, or manual burst
-    if ((view.sporeEject > 0.4f || view.circleDance > 0.7f) && burstTrigger <= 0.05f)
+    // the caste's colour
+    const int caste = juce::jlimit (0, 3, (int) std::lround (typed.getParam (pSporeType)));
+    accent = accent.interpolatedWith (casteColour (caste), 0.10f);
+
+    // new spores become orbs
+    int fresh = view.grainSerial - lastSerial;
+    if (fresh < 0) { lastSerial = view.grainSerial; fresh = 0; }
+    if (fresh > Dsp::kEvents) { lastSerial = view.grainSerial - Dsp::kEvents; fresh = Dsp::kEvents; }
+    for (int s = lastSerial; s < lastSerial + fresh; ++s)
+        spawnOrb (view.grains[(size_t) (s % Dsp::kEvents)]);
+    lastSerial = view.grainSerial;
+
+    for (auto& o : orbs) o.age += 1.0f / 30.0f;
+    orbs.erase (std::remove_if (orbs.begin(), orbs.end(), [] (const Orb& o) { return o.age >= o.dur; }), orbs.end());
+    for (auto& r : ripples) { r.r += 0.045f; r.a *= 0.93f; }
+    ripples.erase (std::remove_if (ripples.begin(), ripples.end(), [] (const Ripple& r) { return r.r > 0.7f || r.a < 0.02f; }), ripples.end());
+
+    const float w = (float) getWidth(), h = (float) getHeight();
+    const float density = 0.3f + 0.7f * typed.getParam (pSpores) * 0.01f;
+    for (size_t i = 0; i < motes.size(); ++i)
     {
-        const auto b = getLocalBounds().toFloat();
-        emitBurst ({ b.getCentreX(), b.getCentreY() - 30.0f }, 18);
+        auto& m = motes[i];
+        m.ph += 0.05f;
+        m.x += m.vx + std::sin (m.ph + (float) i) * 0.12f;
+        m.y += m.vy * (0.6f + density);
+        if (m.y < 0.0f) { m.y = h; m.x = (float) ((i * 53) % (int) juce::jmax (1.0f, w)); }
+        if (m.x < 0.0f) m.x += w;
+        if (m.x > w) m.x -= w;
     }
-    burstTrigger = std::max (view.sporeEject, view.circleDance);
 
-    // Update spore particles (linear drift or Fairy Ring orbital vortex)
-    const auto b = getLocalBounds().toFloat();
-    const float driftK = 0.5f + typed.getParam (pSporeDrift) * 0.01f;
-    const float vAmt = view.vortexAmount;
-    const float vRate = typed.getParam (pVortexRate);
-    const auto centerPt = juce::Point<float> (b.getCentreX(), b.getCentreY() - 10.0f);
-
-    for (size_t i = 0; i < spores.size(); ++i)
+    // the beam
+    const bool pattern = (int) std::lround (typed.getParam (pPuffRate)) == 1;
+    const int n = juce::jlimit (4, kStones, (int) std::lround (typed.getParam (pSteps)));
+    if (pattern)
     {
-        auto& sp = spores[i];
-        sp.phase += 0.04f;
+        const auto sp = stepPoint (juce::jlimit (0, n - 1, view.step), n);
+        beamX += (sp.x - beamX) * 0.45f;
+        beamFoot += ((sp.y - 6.0f) - beamFoot) * 0.45f;
+        beamLevel = 0.3f + 0.7f * stepSm;
+        lastStep = view.step;
+    }
+    else
+    {
+        const auto base = sovereignBase();
+        beamX += ((float) getWidth() * 0.5f - beamX) * 0.3f;
+        beamFoot += ((base.y - 0.93f * 150.0f) - beamFoot) * 0.3f;
+        beamLevel = 0.16f + 0.84f * juce::jmin (1.0f, inSm + 0.35f * capSm);
+    }
+    hintFade = mouseIn ? juce::jmax (0.0f, hintFade - 0.01f) : hintFade;
+}
 
-        if (vAmt > 0.05f)
+//------------------------------------------------------------------------------
+void MyconidMap::drawSovereign (juce::Graphics& g, juce::Colour c)
+{
+    const auto base = sovereignBase();
+    const float S = 150.0f * (1.0f + 0.03f * capSm);
+
+    // the outline, once: a stalk and a cap
+    static const std::vector<juce::Point<float>> outline = []
+    {
+        std::vector<juce::Point<float>> p;
+        auto seg = [&p] (juce::Point<float> a, juce::Point<float> b, int n)
         {
-            // Orbital swirling vortex around the Sovereign
-            const float orbitSpeed = (0.008f + 0.035f * vRate) * vAmt;
-            sp.orbitAngle += orbitSpeed * (1.0f + 60.0f / (sp.orbitDist + 30.0f));
-            sp.orbitDist += std::sin ((float) time * 0.5f + (float) i) * 0.2f;
-            if (sp.orbitDist > 250.0f) sp.orbitDist = 30.0f;
-
-            const float targetX = centerPt.x + std::cos (sp.orbitAngle) * sp.orbitDist;
-            const float targetY = centerPt.y + std::sin (sp.orbitAngle) * (sp.orbitDist * 0.62f);
-
-            sp.x += (targetX - sp.x) * 0.15f;
-            sp.y += (targetY - sp.y) * 0.15f;
+            for (int i = 0; i < n; ++i) p.push_back (a + (b - a) * ((float) i / (float) n));
+        };
+        seg ({ -0.12f, 0.0f }, { -0.075f, -0.30f }, 12);
+        seg ({ -0.075f, -0.30f }, { -0.058f, -0.60f }, 12);
+        seg ({ -0.058f, -0.60f }, { -0.30f, -0.575f }, 12);
+        seg ({ -0.30f, -0.575f }, { -0.46f, -0.62f }, 7);
+        for (int i = 0; i <= 56; ++i)
+        {
+            const float ph = kPi * (float) i / 56.0f;
+            p.push_back ({ -0.46f * std::cos (ph), -0.62f - 0.31f * std::sin (ph) });
         }
-        else
-        {
-            // Natural subterranean draft
-            const float wind = std::sin ((float) time * 0.8f + (float) i * 0.3f) * 0.45f * driftK;
-            sp.x += (sp.vx + wind);
-            sp.y += sp.vy * driftK;
+        seg ({ 0.46f, -0.62f }, { 0.30f, -0.575f }, 7);
+        seg ({ 0.30f, -0.575f }, { 0.058f, -0.60f }, 12);
+        seg ({ 0.058f, -0.60f }, { 0.075f, -0.30f }, 12);
+        seg ({ 0.075f, -0.30f }, { 0.12f, 0.0f }, 12);
+        return p;
+    }();
 
-            // Wrap around bounds
-            if (sp.y < 10.0f)
-            {
-                sp.y = b.getBottom() - 40.0f;
-                sp.x = b.getX() + 20.0f + (b.getWidth() - 40.0f) * ((float) i / (float) spores.size());
-            }
-            if (sp.x < 10.0f) sp.x = b.getRight() - 15.0f;
-            if (sp.x > b.getRight() - 10.0f) sp.x = 15.0f;
+    auto at = [&] (juce::Point<float> p) { return juce::Point<float> (base.x + p.x * S, base.y + p.y * S); };
+
+    glow (g, { base.x, base.y - 0.62f * S }, S * 0.8f, c, 0.10f + 0.28f * capSm);
+    glow (g, base, S * 0.55f, c, 0.12f + 0.22f * capSm);
+
+    juce::Path body;
+    for (size_t i = 0; i < outline.size(); ++i)
+    {
+        const auto p = at (outline[i]);
+        if (i == 0) body.startNewSubPath (p); else body.lineTo (p);
+    }
+    body.closeSubPath();
+    g.setColour (juce::Colour (0xff010304).withAlpha (0.93f));
+    g.fillPath (body);
+
+    // the outline is made of light, like the specks of the floor
+    juce::Random jit ((juce::int64) (time * 30.0));
+    juce::RectangleList<float> dots;
+    const float shake = 0.4f + 2.2f * taintSm;
+    for (size_t i = 0; i < outline.size(); ++i)
+    {
+        const auto p = at (outline[i]);
+        const float flick = 0.5f + 0.5f * std::sin ((float) time * 3.0f + (float) i * 0.7f);
+        const float s = 1.3f + 0.9f * flick * (0.4f + capSm);
+        dots.addWithoutMerging ({ p.x - s * 0.5f + (jit.nextFloat() - 0.5f) * shake, p.y - s * 0.5f + (jit.nextFloat() - 0.5f) * shake, s, s });
+    }
+    g.setColour (c.withAlpha (0.55f + 0.4f * capSm));
+    g.fillRectList (dots);
+
+    // glowing spots on the cap
+    static const juce::Point<float> spots[] = { { -0.26f, -0.74f }, { -0.10f, -0.84f }, { 0.12f, -0.82f }, { 0.28f, -0.73f }, { 0.0f, -0.69f }, { -0.37f, -0.66f }, { 0.38f, -0.66f } };
+    for (size_t i = 0; i < sizeof (spots) / sizeof (spots[0]); ++i)
+    {
+        const auto p = at (spots[i]);
+        const float tw = 0.5f + 0.5f * std::sin ((float) time * 1.6f + (float) i * 1.9f);
+        glow (g, p, 9.0f, c, (0.15f + 0.5f * tw) * (0.5f + 0.9f * capSm));
+        g.setColour (juce::Colours::white.withAlpha (0.35f + 0.5f * tw));
+        g.fillEllipse (p.x - 1.4f, p.y - 1.4f, 2.8f, 2.8f);
+    }
+
+    // corruption: writhing tendrils
+    if (taintSm > 0.05f)
+    {
+        for (float side : { -1.0f, 1.0f })
+        {
+            juce::Path t;
+            const float wag = std::sin ((float) time * 6.5f + side * 2.0f) * 14.0f * taintSm;
+            t.startNewSubPath (base.x + side * 0.1f * S, base.y - 0.04f * S);
+            t.quadraticTo (base.x + side * (0.30f * S + wag), base.y - 0.02f * S + 8.0f,
+                           base.x + side * (0.42f * S - wag), base.y + 14.0f * taintSm);
+            g.setColour (c.withAlpha (0.6f * taintSm));
+            g.strokePath (t, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
     }
 }
 
 //------------------------------------------------------------------------------
-// Paint Background: Cavern depth, rocky contours and stalactites
-//------------------------------------------------------------------------------
-void MyconidMap::drawCavernBackdrop (juce::Graphics& g, juce::Rectangle<float> b, juce::Colour bioGlow)
+void MyconidMap::drawHud (juce::Graphics& g, juce::Colour c)
 {
-    // Atmospheric dark gradient
-    juce::ColourGradient grad (juce::Colour (0xff070c0e), b.getCentreX(), b.getY(),
-                               juce::Colour (0xff101b1b), b.getCentreX(), b.getBottom(), false);
-    g.setGradientFill (grad);
-    g.fillRect (b);
+    const float w = (float) getWidth(), h = (float) getHeight();
+    const juce::Colour label = juce::Colours::white.withAlpha (0.30f);
+    const juce::Colour value = juce::Colours::white.withAlpha (0.72f);
 
-    // Deep ambient subterranean glow behind the Sovereign
-    const auto c = juce::Point<float> (b.getCentreX(), b.getCentreY() - 20.0f);
-    glow (g, c, 180.0f, bioGlow.withAlpha (0.45f + 0.3f * capBreath), 0.5f);
-    if (meldGlow > 0.05f)
-        glow (g, { c.x, b.getBottom() - 80.0f }, 210.0f, juce::Colour (0xff203848), 0.35f * meldGlow);
-}
+    const int ppqInt = (int) std::floor (juce::jmax (0.0, view.ppq));
+    const double frac = juce::jmax (0.0, view.ppq) - std::floor (juce::jmax (0.0, view.ppq));
+    const juce::String position = juce::String (ppqInt / 4 + 1) + "." + juce::String (ppqInt % 4 + 1) + "." + juce::String ((int) (frac * 4.0) + 1);
 
-void MyconidMap::drawStalactites (juce::Graphics& g, juce::Rectangle<float> b, juce::Colour bioGlow)
-{
-    const auto stone = juce::Colour (0xff152222);
-    const auto edge  = juce::Colour (0xff243834);
-
-    juce::Path p;
-    p.startNewSubPath (b.getX(), b.getY());
-
-    static constexpr float kStal[] = {
-        0.0f, 15.0f, 35.0f, 75.0f, 55.0f, 20.0f,
-        80.0f, 30.0f, 120.0f, 95.0f, 105.0f, 25.0f,
-        155.0f, 60.0f, 180.0f, 110.0f, 170.0f, 20.0f,
-        220.0f, 40.0f, 250.0f, 85.0f, 240.0f, 18.0f,
-        290.0f, 45.0f, 320.0f, 100.0f, 310.0f, 25.0f,
-        360.0f, 55.0f, 385.0f, 80.0f, 375.0f, 20.0f,
-        425.0f, 30.0f, 450.0f, 90.0f, 440.0f, 22.0f,
-        490.0f, 50.0f, 520.0f, 70.0f, 540.0f, 15.0f
+    struct Line { const char* label; juce::String value; };
+    const Line lines[] = {
+        { "TEMPO",     juce::String (juce::roundToInt ((float) view.bpm)) + " BPM" },
+        { "STEP",      juce::String::formatted ("%02d / %02d", view.step + 1, view.steps) },
+        { "HITS",      juce::String::formatted ("%02d", view.hits) },
+        { "SPORES",    juce::String::formatted ("%02d", view.activeGrains) },
+        { "POSITION",  position },
+        { "PITCH",     view.voiced && view.f0 > 0.0f ? juce::String (juce::roundToInt (view.f0)) + " HZ" : juce::String ("--") },
+        { "TRANSPORT", view.playing ? "playing" : "free" }
     };
 
-    const float scaleX = b.getWidth() / 540.0f;
-    for (size_t i = 0; i < sizeof (kStal) / sizeof (kStal[0]); i += 2)
+    g.setFont (monoFont (9.5f));
+    float y = 14.0f;
+    for (const auto& l : lines)
     {
-        const float x = b.getX() + kStal[i] * scaleX;
-        const float y = b.getY() + kStal[i + 1] * 0.75f;
-        p.lineTo (x, y);
-    }
-    p.lineTo (b.getRight(), b.getY());
-    p.closeSubPath();
-
-    g.setColour (stone);
-    g.fillPath (p);
-    g.setColour (edge);
-    g.strokePath (p, juce::PathStrokeType (1.2f));
-
-    // Little bioluminescent water drips hanging from stalactite tips
-    for (float tipX : { 75.0f, 180.0f, 320.0f, 450.0f })
-    {
-        const float x = b.getX() + tipX * scaleX;
-        const float y = b.getY() + 75.0f;
-        const float gl = 0.5f + 0.5f * std::sin ((float) time * 3.0f + tipX);
-        g.setColour (bioGlow.withAlpha (gl * 0.7f));
-        g.fillEllipse (x - 1.5f, y, 3.0f, 4.5f);
-    }
-}
-
-//------------------------------------------------------------------------------
-// Paint Circle Dance / Fairy Ring: concentric rhythmic floor ring
-//------------------------------------------------------------------------------
-void MyconidMap::drawFairyRing (juce::Graphics& g, juce::Point<float> c, juce::Colour bioGlow)
-{
-    const float ringY = c.y + 110.0f;
-    const float ringRadius = 140.0f;
-
-    // Expanding beat wavefront from Circle Dance tempo sync
-    if (view.beatPhase > 0.0f || fairyRingPulse > 0.05f)
-    {
-        const float waveR = 40.0f + 160.0f * view.beatPhase;
-        const float waveAlpha = (1.0f - view.beatPhase) * 0.55f + fairyRingPulse * 0.35f;
-        g.setColour (bioGlow.withAlpha (waveAlpha));
-        g.drawEllipse (c.x - waveR, ringY - waveR * 0.42f, waveR * 2.0f, waveR * 0.84f, 1.4f);
+        g.setColour (label);
+        g.drawText (l.label, juce::Rectangle<float> (w - 170.0f, y, 80.0f, 12.0f), juce::Justification::centredRight, false);
+        g.setColour (value);
+        g.drawText (l.value, juce::Rectangle<float> (w - 84.0f, y, 74.0f, 12.0f), juce::Justification::centredRight, false);
+        y += 13.0f;
     }
 
-    // Sacred fairy ring mushroom markers
-    const int dots = 16;
-    for (int k = 0; k < dots; ++k)
-    {
-        const float angle = ((float) k / (float) dots) * juce::MathConstants<float>::twoPi + view.vortexAngle;
-        const float dx = std::cos (angle) * ringRadius;
-        const float dy = std::sin (angle) * (ringRadius * 0.38f);
-        const float dotPulse = 0.4f + 0.6f * std::sin ((float) time * 2.5f + (float) k);
+    // the title, top left
+    g.setColour (c.withAlpha (0.55f));
+    g.setFont (monoFont (10.5f).withExtraKerningFactor (0.4f));
+    g.drawText ("M Y C O N I D", juce::Rectangle<float> (14.0f, 12.0f, 200.0f, 14.0f), juce::Justification::centredLeft, false);
 
-        glow (g, { c.x + dx, ringY + dy }, 8.0f, bioGlow, dotPulse * 0.5f);
-        g.setColour (bioGlow.withAlpha (dotPulse * 0.85f));
-        g.fillEllipse (c.x + dx - 2.0f, ringY + dy - 2.0f, 4.0f, 4.0f);
+    // the bottom line
+    const int caste = juce::jlimit (0, 3, (int) std::lround (typed.getParam (pSporeType)));
+    const int ej = juce::jlimit (0, 3, (int) std::lround (typed.getParam (pPuffRate)));
+    g.setFont (monoFont (9.0f));
+    g.setColour (label);
+    g.drawText (juce::String (kSporeTypes[caste]).toUpperCase() + "  /  " + juce::String (kPuffRates[ej]).toUpperCase(),
+                juce::Rectangle<float> (14.0f, h - 22.0f, 260.0f, 12.0f), juce::Justification::centredLeft, false);
+    g.drawText (juce::String (view.steps) + " STEPS  /  " + juce::String (kPuffSyncs[juce::jlimit (0, 5, (int) std::lround (typed.getParam (pPuffSync)))]).toUpperCase(),
+                juce::Rectangle<float> (w - 274.0f, h - 22.0f, 260.0f, 12.0f), juce::Justification::centredRight, false);
+
+    if (hintFade > 0.02f)
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.26f * hintFade));
+        g.drawText ("click a stone to toggle a step  /  click the forest to sow spores",
+                    juce::Rectangle<float> (0.0f, h - 40.0f, w, 12.0f), juce::Justification::centred, false);
     }
 }
 
-void MyconidMap::drawMossyGround (juce::Graphics& g, juce::Rectangle<float> b)
-{
-    const float yGround = b.getBottom() - 85.0f;
-    const auto soil = juce::Colour (0xff0f1718);
-    const auto moss = juce::Colour (0xff1e3a2b);
-    const auto mossBright = juce::Colour (0xff2b563d);
-
-    juce::Path ground;
-    ground.startNewSubPath (b.getX(), b.getBottom());
-    ground.lineTo (b.getX(), yGround + 20.0f);
-    ground.quadraticTo (b.getX() + 120.0f, yGround - 15.0f, b.getX() + 200.0f, yGround + 10.0f);
-    ground.quadraticTo (b.getCentreX(), yGround - 5.0f, b.getX() + 340.0f, yGround + 12.0f);
-    ground.quadraticTo (b.getX() + 440.0f, yGround - 22.0f, b.getRight(), yGround + 15.0f);
-    ground.lineTo (b.getRight(), b.getBottom());
-    ground.closeSubPath();
-
-    g.setColour (soil);
-    g.fillPath (ground);
-    g.setColour (skc::border);
-    g.strokePath (ground, juce::PathStrokeType (1.4f));
-
-    for (int k = 0; k < 6; ++k)
-    {
-        const float mx = b.getX() + 45.0f + (float) k * 80.0f;
-        const float my = yGround + (k % 2 == 0 ? 8.0f : -4.0f);
-        juce::Path m;
-        m.addRoundedRectangle (mx, my, 55.0f, 14.0f, 6.0f);
-        g.setColour (k % 2 == 0 ? moss : mossBright);
-        g.fillPath (m);
-    }
-}
-
-//------------------------------------------------------------------------------
-// Paint Mycelial Hyphae Network: branching luminous root cords
-//------------------------------------------------------------------------------
-void MyconidMap::drawHyphaeNetwork (juce::Graphics& g, juce::Point<float> root, juce::Colour bioGlow)
-{
-    const auto b = getLocalBounds().toFloat();
-    const auto hyphaeBase = juce::Colour (0xff20453d);
-
-    const juce::Point<float> targets[myc::Dsp::kNumNodes] = {
-        { b.getX() + 65.0f, b.getBottom() - 65.0f },
-        { b.getX() + 115.0f, b.getBottom() - 40.0f },
-        { b.getX() + 185.0f, b.getBottom() - 30.0f },
-        { b.getX() + 40.0f, b.getCentreY() + 40.0f },
-        { b.getRight() - 50.0f, b.getCentreY() - 20.0f },
-        { b.getRight() - 85.0f, b.getBottom() - 50.0f },
-        { b.getRight() - 140.0f, b.getBottom() - 35.0f },
-        { b.getCentreX() + 60.0f, b.getBottom() - 25.0f }
-    };
-
-    const int activeNodes = std::max (3, std::min (myc::Dsp::kNumNodes, (int) std::lround (typed.getParam (pNetworkNodes))));
-
-    for (int i = 0; i < activeNodes; ++i)
-    {
-        const auto tgt = targets[i];
-        const float act = juce::jlimit (0.0f, 1.0f, view.hyphaeActivity[(size_t) i] * 5.0f);
-
-        juce::Path cord;
-        cord.startNewSubPath (root);
-
-        const float midX = (root.x + tgt.x) * 0.5f + (i % 2 == 0 ? -18.0f : 18.0f);
-        const float midY = (root.y + tgt.y) * 0.5f + 14.0f;
-        cord.quadraticTo (midX, midY, tgt.x, tgt.y);
-
-        g.setColour (hyphaeBase.withAlpha (0.6f + 0.4f * act));
-        g.strokePath (cord, juce::PathStrokeType (1.5f + 1.2f * act, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-
-        if (act > 0.05f)
-        {
-            const float pulseT = std::fmod ((float) time * 1.6f + (float) i * 0.35f, 1.0f);
-            const float px = (1.0f - pulseT) * (1.0f - pulseT) * root.x + 2.0f * (1.0f - pulseT) * pulseT * midX + pulseT * pulseT * tgt.x;
-            const float py = (1.0f - pulseT) * (1.0f - pulseT) * root.y + 2.0f * (1.0f - pulseT) * pulseT * midY + pulseT * pulseT * tgt.y;
-
-            glow (g, { px, py }, 16.0f, bioGlow, act * 0.65f);
-            g.setColour (bioGlow.withAlpha (act));
-            g.fillEllipse (px - 2.5f, py - 2.5f, 5.0f, 5.0f);
-        }
-
-        juce::Path branch;
-        branch.startNewSubPath (midX, midY);
-        branch.lineTo (midX + (i % 2 == 0 ? -22.0f : 24.0f), midY + 18.0f);
-        g.setColour (hyphaeBase.withAlpha (0.4f + 0.3f * act));
-        g.strokePath (branch, juce::PathStrokeType (0.9f));
-    }
-}
-
-//------------------------------------------------------------------------------
-// Paint Satellite Fungal Colonies: Puffballs, Shelf Fungi, Spindle Toadstools
-//------------------------------------------------------------------------------
-void MyconidMap::drawSatelliteColonies (juce::Graphics& g, juce::Rectangle<float> b, juce::Colour bioGlow)
-{
-    const auto violetGlow = juce::Colour (0xffb866e8);
-    const auto goldGlow   = juce::Colour (0xffd8e878);
-
-    // Colony 1: Violet Puffball Cluster (bottom-left)
-    {
-        const float px = b.getX() + 65.0f, py = b.getBottom() - 60.0f;
-        const float puffScale = 1.0f + 0.25f * view.sporeEject;
-
-        glow (g, { px, py }, 28.0f * puffScale, violetGlow, 0.35f + 0.45f * view.sporeEject);
-        g.setColour (juce::Colour (0xff653288));
-        g.fillEllipse (px - 14.0f * puffScale, py - 14.0f * puffScale, 28.0f * puffScale, 28.0f * puffScale);
-        g.setColour (violetGlow.withAlpha (0.85f));
-        g.drawEllipse (px - 14.0f * puffScale, py - 14.0f * puffScale, 28.0f * puffScale, 28.0f * puffScale, 1.2f);
-        g.setColour (juce::Colour (0xff201030));
-        g.fillEllipse (px - 3.0f, py - 10.0f * puffScale, 6.0f, 3.5f);
-
-        g.setColour (juce::Colour (0xff552875));
-        g.fillEllipse (px + 14.0f, py + 2.0f, 16.0f, 16.0f);
-        g.setColour (violetGlow.withAlpha (0.7f));
-        g.drawEllipse (px + 14.0f, py + 2.0f, 16.0f, 16.0f, 1.0f);
-    }
-
-    // Colony 2: Bioluminescent Shelf / Bracket Fungi (left rock wall & right ledges)
-    {
-        for (int i = 0; i < 3; ++i)
-        {
-            const float sx = b.getRight() - 32.0f - (float) i * 8.0f;
-            const float sy = b.getCentreY() - 30.0f + (float) i * 26.0f;
-            const float sw = 36.0f - (float) i * 6.0f;
-            const float sh = 12.0f;
-
-            juce::Path shelf;
-            shelf.addRoundedRectangle (sx, sy, sw, sh, 4.0f);
-            glow (g, { sx + sw * 0.5f, sy + sh * 0.5f }, 24.0f, bioGlow, 0.4f);
-            g.setColour (juce::Colour (0xff1b554e));
-            g.fillPath (shelf);
-
-            g.setColour (bioGlow.withAlpha (0.85f));
-            g.strokePath (shelf, juce::PathStrokeType (1.2f));
-            g.drawLine (juce::Line<float> (sx + 4.0f, sy + 4.0f, sx + sw - 6.0f, sy + 4.0f), 1.0f);
-        }
-
-        {
-            const float sx = b.getX() + 15.0f, sy = b.getCentreY() + 45.0f;
-            juce::Path shelf;
-            shelf.addRoundedRectangle (sx, sy, 34.0f, 11.0f, 4.0f);
-            glow (g, { sx + 17.0f, sy + 5.5f }, 20.0f, bioGlow, 0.35f);
-            g.setColour (juce::Colour (0xff1b554e));
-            g.fillPath (shelf);
-            g.setColour (bioGlow.withAlpha (0.8f));
-            g.strokePath (shelf, juce::PathStrokeType (1.1f));
-        }
-    }
-
-    // Colony 3: Slender Spindle Toadstools (right foreground)
-    {
-        const float tx = b.getRight() - 90.0f, ty = b.getBottom() - 55.0f;
-        const float sway = std::sin ((float) time * 1.5f) * 3.0f;
-
-        for (int i = 0; i < 3; ++i)
-        {
-            const float ox = (float) (i - 1) * 14.0f;
-            const float h  = 30.0f + (float) (i == 1 ? 12.0f : 0.0f);
-
-            g.setColour (juce::Colour (0xff32665a));
-            g.drawLine (juce::Line<float> (tx + ox, ty, tx + ox + sway * 0.5f, ty - h), 1.6f);
-
-            const float capX = tx + ox + sway * 0.5f, capY = ty - h;
-            glow (g, { capX, capY }, 18.0f, goldGlow, 0.35f);
-
-            juce::Path bell;
-            bell.startNewSubPath (capX - 8.0f, capY + 3.0f);
-            bell.quadraticTo (capX, capY - 10.0f, capX + 8.0f, capY + 3.0f);
-            bell.quadraticTo (capX, capY + 1.0f, capX - 8.0f, capY + 3.0f);
-            bell.closeSubPath();
-
-            g.setColour (juce::Colour (0xff245044));
-            g.fillPath (bell);
-            g.setColour (goldGlow.withAlpha (0.9f));
-            g.strokePath (bell, juce::PathStrokeType (1.2f));
-        }
-    }
-}
-
-//------------------------------------------------------------------------------
-// Paint The Myconid Sovereign (with Zuggtmoy's Taint Corruption Mode)
-//------------------------------------------------------------------------------
-void MyconidMap::drawSovereign (juce::Graphics& g, juce::Point<float> c, float s, juce::Colour bioGlow)
-{
-    const auto violet = juce::Colour (0xffb866e8);
-    const auto gold   = juce::Colour (0xffd8e878);
-    const auto taintNeon = juce::Colour (0xffff1493);
-
-    const float pulse = capBreath * 0.15f;
-    const float scale = s * (1.0f + pulse);
-    const float tK = view.taint;
-
-    // 1. Fleshy Stalk & Mantle
-    {
-        const float stalkTopY = c.y - 10.0f * scale;
-        const float stalkBotY = c.y + 115.0f * scale;
-
-        juce::Path trunk;
-        trunk.startNewSubPath (c.x - 22.0f * scale, stalkTopY);
-        trunk.quadraticTo (c.x - 14.0f * scale, c.y + 45.0f * scale, c.x - 32.0f * scale, stalkBotY);
-        trunk.lineTo (c.x + 32.0f * scale, stalkBotY);
-        trunk.quadraticTo (c.x + 14.0f * scale, c.y + 45.0f * scale, c.x + 22.0f * scale, stalkTopY);
-        trunk.closeSubPath();
-
-        const auto trunkBase = juce::Colour (0xff122b28).interpolatedWith (juce::Colour (0xff2d0818), tK);
-        g.setColour (trunkBase);
-        g.fillPath (trunk);
-        g.setColour (bioGlow.darker (0.4f));
-        g.strokePath (trunk, juce::PathStrokeType (1.4f));
-
-        // Corrupted twitching tendrils if Zuggtmoy's Taint is active
-        if (tK > 0.05f)
-        {
-            for (float side : { -1.0f, 1.0f })
-            {
-                juce::Path tendril;
-                const float rootY = c.y + 35.0f * scale;
-                const float wag = std::sin ((float) time * 6.0f + side) * 12.0f * tK;
-                tendril.startNewSubPath (c.x + side * 16.0f * scale, rootY);
-                tendril.quadraticTo (c.x + side * (35.0f + wag) * scale, rootY + 15.0f,
-                                     c.x + side * (45.0f - wag) * scale, rootY + 35.0f);
-                g.setColour (taintNeon.withAlpha (0.75f * tK));
-                g.strokePath (tendril, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            }
-        }
-
-        // Vertical fiber striations on the trunk
-        for (float side : { -1.0f, -0.5f, 0.0f, 0.5f, 1.0f })
-        {
-            const float ox = side * 14.0f * scale;
-            g.setColour (bioGlow.withAlpha (0.35f + 0.3f * capBreath));
-            g.drawLine (juce::Line<float> (c.x + ox * 0.6f, stalkTopY + 5.0f, c.x + ox * 1.4f, stalkBotY - 8.0f), 1.1f);
-        }
-
-        // Fungal collar (Annulus ring)
-        juce::Path collar;
-        collar.addRoundedRectangle (c.x - 28.0f * scale, stalkTopY + 8.0f * scale, 56.0f * scale, 14.0f * scale, 6.0f);
-        g.setColour (juce::Colour (0xff1e463d).interpolatedWith (juce::Colour (0xff4a1028), tK));
-        g.fillPath (collar);
-        g.setColour (bioGlow.withAlpha (0.75f));
-        g.strokePath (collar, juce::PathStrokeType (1.2f));
-
-        // Twin sensory eye-spores
-        const float eyeY = stalkTopY + 24.0f * scale;
-        for (float es : { -1.0f, 1.0f })
-        {
-            const float ex = c.x + es * 10.0f * scale;
-            glow (g, { ex, eyeY }, 12.0f, bioGlow, 0.6f + 0.4f * capBreath);
-            g.setColour (tK > 0.4f ? taintNeon : juce::Colour (0xfff0ffff));
-            g.fillEllipse (ex - 2.5f, eyeY - 3.5f, 5.0f, 7.0f);
-        }
-    }
-
-    // 2. The Sovereign's Majestic Cap
-    {
-        const float capW = 150.0f * scale;
-        const float capH = 80.0f * scale;
-        const float capY = c.y - 45.0f * scale;
-
-        // Radiant bioluminescent aura around the cap
-        glow (g, { c.x, capY + 10.0f }, capW * 0.75f, bioGlow, 0.35f + 0.45f * capBreath);
-        glow (g, { c.x, capY - 15.0f }, capW * 0.6f, violet, 0.25f + 0.35f * capBreath);
-
-        // Underside gill bed
-        juce::Path gills;
-        gills.startNewSubPath (c.x - capW * 0.48f, capY + 20.0f);
-        gills.quadraticTo (c.x, capY + 34.0f, c.x + capW * 0.48f, capY + 20.0f);
-        gills.lineTo (c.x, capY + 5.0f);
-        gills.closeSubPath();
-        g.setColour (juce::Colour (0xff0a1816));
-        g.fillPath (gills);
-
-        for (int i = -14; i <= 14; ++i)
-        {
-            const float u = (float) i / 14.0f;
-            const float gx = c.x + u * capW * 0.46f;
-            const float gy = capY + 20.0f + (1.0f - std::abs (u)) * 12.0f;
-            g.setColour (bioGlow.withAlpha (0.4f + 0.4f * capBreath));
-            g.drawLine (juce::Line<float> (c.x, capY + 8.0f, gx, gy), 1.0f);
-        }
-
-        // Main sweeping outer cap
-        juce::Path cap;
-        cap.startNewSubPath (c.x - capW * 0.5f, capY + 22.0f);
-        cap.cubicTo (c.x - capW * 0.45f, capY - capH * 0.5f,
-                     c.x - capW * 0.25f, capY - capH,
-                     c.x, capY - capH);
-        cap.cubicTo (c.x + capW * 0.25f, capY - capH,
-                     c.x + capW * 0.45f, capY - capH * 0.5f,
-                     c.x + capW * 0.5f, capY + 22.0f);
-        cap.quadraticTo (c.x + capW * 0.25f, capY + 16.0f, c.x, capY + 24.0f);
-        cap.quadraticTo (c.x - capW * 0.25f, capY + 16.0f, c.x - capW * 0.5f, capY + 22.0f);
-        cap.closeSubPath();
-
-        const auto capTop = juce::Colour (0xff4b2c6d).interpolatedWith (juce::Colour (0xff7a0e3c), tK);
-        const auto capBot = juce::Colour (0xff1b564e).interpolatedWith (juce::Colour (0xff3d1222), tK);
-        juce::ColourGradient capGrad (capTop, c.x, capY - capH, capBot, c.x, capY + 22.0f, false);
-        g.setGradientFill (capGrad);
-        g.fillPath (cap);
-        g.setColour (bioGlow);
-        g.strokePath (cap, juce::PathStrokeType (1.8f));
-
-        // Radiating bioluminescent vein patterns across the cap surface
-        for (int v = -5; v <= 5; ++v)
-        {
-            if (v == 0) continue;
-            const float dir = (float) v / 5.0f;
-            juce::Path vein;
-            vein.startNewSubPath (c.x, capY - capH + 12.0f);
-            vein.quadraticTo (c.x + dir * capW * 0.22f, capY - capH * 0.35f,
-                              c.x + dir * capW * 0.44f, capY + 18.0f);
-            g.setColour ((v % 2 == 0 ? bioGlow : violet).withAlpha (0.6f + 0.35f * capBreath));
-            g.strokePath (vein, juce::PathStrokeType (1.3f));
-        }
-
-        // Concentric tiered growth rings on the crown
-        for (float cr : { 0.25f, 0.45f, 0.65f })
-        {
-            juce::Path ring;
-            const float rw = capW * cr * 0.55f;
-            const float rh = capH * cr * 0.45f;
-            ring.addEllipse (c.x - rw, capY - capH * 0.75f - rh * 0.3f, rw * 2.0f, rh * 2.0f);
-            g.setColour (gold.withAlpha (0.45f + 0.3f * capBreath));
-            g.strokePath (ring, juce::PathStrokeType (1.1f));
-        }
-    }
-}
-
-//------------------------------------------------------------------------------
-// Paint Spore Particles: Drifting twinkling bioluminescent clouds
-//------------------------------------------------------------------------------
-void MyconidMap::drawSporeParticles (juce::Graphics& g, juce::Point<float> c, juce::Colour bioGlow)
-{
-    (void) c;
-    const auto violet = juce::Colour (0xffb866e8);
-    const auto gold   = juce::Colour (0xffd8e878);
-    const auto emerald= juce::Colour (0xff48f078);
-
-    for (const auto& sp : spores)
-    {
-        const float twinkle = 0.55f + 0.45f * std::sin (sp.phase);
-        const float a = juce::jlimit (0.0f, 1.0f, sp.alpha * twinkle);
-
-        juce::Colour col = bioGlow;
-        if (sp.type == 1) col = violet;
-        else if (sp.type == 2) col = gold;
-        else if (sp.type == 3) col = emerald;
-
-        glow (g, { sp.x, sp.y }, sp.radius * 4.0f, col, a * 0.45f);
-        g.setColour (juce::Colours::white.withAlpha (a));
-        g.fillEllipse (sp.x - sp.radius * 0.5f, sp.y - sp.radius * 0.5f, sp.radius, sp.radius);
-    }
-}
-
-//------------------------------------------------------------------------------
-// Main Paint Entry Point
 //------------------------------------------------------------------------------
 void MyconidMap::paint (juce::Graphics& g)
 {
     beginClip (g);
-    const auto b = getLocalBounds().toFloat();
-    const auto sovereignCenter = juce::Point<float> (b.getCentreX(), b.getCentreY() - 10.0f);
-    const auto rootPoint = juce::Point<float> (b.getCentreX(), b.getBottom() - 80.0f);
+    const float w = (float) getWidth(), h = (float) getHeight(), hy = h * 0.5f;
+    if (floorSpecks.empty() || builtW != getWidth() || builtH != getHeight()) rebuild();
 
-    // Compute dynamic bioluminescent color modulated by Zuggtmoy's Taint
-    const auto cyanBase = juce::Colour (0xff3bf0c8);
-    const auto taintMagenta = juce::Colour (0xffff1493);
-    const auto bioGlow = cyanBase.interpolatedWith (taintMagenta, view.taint);
+    const juce::Colour ac = accent.interpolatedWith (kTaint, taintSm * 0.85f);
+    const int n = juce::jlimit (4, kStones, (int) std::lround (typed.getParam (pSteps)));
+    const bool pattern = (int) std::lround (typed.getParam (pPuffRate)) == 1;
+    const auto base = sovereignBase();
 
-    // 1. Cavern backdrop & stalactites
-    drawCavernBackdrop (g, b, bioGlow);
-    drawStalactites (g, b, bioGlow);
-    drawFairyRing (g, sovereignCenter, bioGlow);
-    drawMossyGround (g, b);
+    // sky and ground
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff020406), 0.0f, 0.0f, juce::Colour (0xff0b1417), 0.0f, hy, false));
+    g.fillRect (0.0f, 0.0f, w, hy);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff0b1417), 0.0f, hy, juce::Colour (0xff030506), 0.0f, h, false));
+    g.fillRect (0.0f, hy, w, h - hy);
+    if (forest.isValid()) g.drawImageAt (forest, 0, 0);
 
-    // 2. Hyphae Network and Satellite Colonies
-    drawHyphaeNetwork (g, rootPoint, bioGlow);
-    drawSatelliteColonies (g, b, bioGlow);
+    // fog on the horizon
+    g.setGradientFill (juce::ColourGradient (ac.withAlpha (0.0f), 0.0f, hy - 70.0f, ac.withAlpha (0.10f + 0.06f * inSm), 0.0f, hy + 4.0f, false));
+    g.fillRect (0.0f, hy - 70.0f, w, 74.0f);
+    g.setGradientFill (juce::ColourGradient (ac.withAlpha (0.10f + 0.06f * inSm), 0.0f, hy + 4.0f, ac.withAlpha (0.0f), 0.0f, hy + 60.0f, false));
+    g.fillRect (0.0f, hy + 4.0f, w, 56.0f);
 
-    // 3. The Sovereign
-    drawSovereign (g, sovereignCenter, 1.0f, bioGlow);
-
-    // 4. Drifting Spore Cloud
-    drawSporeParticles (g, sovereignCenter, bioGlow);
-
-    // 5. Interactive Drag Cursor (Spores up/down, Rapport sideways)
+    // light sources that touch the floor
+    struct Src { float x, y, r, s; };
+    std::vector<Src> srcs;
+    srcs.reserve (48);
+    srcs.push_back ({ beamX, beamFoot + 8.0f, 75.0f, 0.75f * beamLevel });
+    srcs.push_back ({ base.x, base.y, 95.0f, 0.18f + 0.45f * capSm });
+    for (int k = 0; k < n; ++k)
+        if (typed.getParam (pStep0 + k) > 0.5f)
+        {
+            const auto s = stepPoint (k, n);
+            const float cur = (pattern && k == view.step) ? stepSm : 0.0f;
+            srcs.push_back ({ s.x, s.y, 36.0f, 0.22f + 0.7f * cur });
+        }
+    const int active = juce::jlimit (3, 8, (int) std::lround (typed.getParam (pNetworkNodes)));
+    for (int i = 0; i < active; ++i)
     {
-        const float x = b.getX() + 24.0f + (b.getWidth() - 48.0f) * param (pRapport) / 100.0f;
-        const float y = b.getBottom() - 30.0f - (b.getHeight() - 70.0f) * param (pSpores) / 100.0f;
+        const auto s = nodePoint (i, active);
+        srcs.push_back ({ s.x, s.y, 42.0f, 0.15f + 1.1f * nodeSm[(size_t) i] });
+    }
+    if (mouseIn) srcs.push_back ({ mouse.x, mouse.y, 60.0f, 0.3f });
 
-        glow (g, { x, y }, 16.0f, bioGlow, 0.4f);
-        g.setColour (bioGlow.withAlpha (0.9f));
-        g.drawEllipse (x - 6.0f, y - 6.0f, 12.0f, 12.0f, 1.4f);
-        g.fillEllipse (x - 2.0f, y - 2.0f, 4.0f, 4.0f);
+    // the floor of light
+    {
+        static const int kLevels = 8;
+        juce::RectangleList<float> lists[kLevels];
+        const float tm = (float) time;
+        for (const auto& sp : floorSpecks)
+        {
+            float L = 0.05f + 0.06f * sp.t + 0.025f * std::sin (tm * 0.8f + sp.seed * 40.0f);
+            for (const auto& s : srcs)
+            {
+                const float dx = sp.sx - s.x;
+                if (dx > s.r * 2.6f || dx < -s.r * 2.6f) continue;
+                const float dy = (sp.sy - s.y) * 2.6f;
+                L += s.s / (1.0f + (dx * dx + dy * dy) / (s.r * s.r) * 2.2f);
+            }
+            for (const auto& r : ripples)
+            {
+                const float du = sp.u - r.u, dt = (sp.t - r.t) * 1.4f;
+                const float d = std::sqrt (du * du + dt * dt) - r.r;
+                L += r.a * std::exp (-d * d / 0.0025f);
+            }
+            L *= 0.55f + 0.45f * sp.t;
+            const int b = juce::jlimit (0, kLevels - 1, (int) (L * (float) kLevels));
+            lists[b].addWithoutMerging ({ sp.sx - sp.size * 0.5f, sp.sy - sp.size * 0.5f, sp.size, sp.size });
+        }
+        const juce::Colour dim = ac.withBrightness (0.35f).withSaturation (0.5f);
+        for (int b = 0; b < kLevels; ++b)
+        {
+            const float f = ((float) b + 0.5f) / (float) kLevels;
+            juce::Colour c = dim.interpolatedWith (ac, juce::jmin (1.0f, f * 1.3f));
+            if (f > 0.7f) c = c.interpolatedWith (juce::Colours::white, (f - 0.7f) * 1.7f);
+            g.setColour (c.withAlpha (0.2f + 0.8f * f));
+            g.fillRectList (lists[b]);
+        }
     }
 
-    // 6. Header/Footer telemetry overlays
-    g.setFont (skc::sans (9.5f, true));
-    g.setColour (skc::dim);
-    const juce::String casteStr = kSporeTypes[juce::jlimit (0, kNumSporeTypes - 1, (int) std::lround (param (pSporeType)))];
-    juce::String status = "CASTE: " + casteStr.toUpperCase();
-    if (view.taint > 0.05f) status += "  -  TAINT " + juce::String ((int) std::lround (view.taint * 100.0f)) + "%";
-    if (view.vortexAmount > 0.05f) status += "  -  VORTEX " + juce::String ((int) std::lround (view.vortexAmount * 100.0f)) + "%";
+    // the hyphae under the moss: roots from the Sovereign to every node, and the ring between nodes
+    {
+        for (int i = 0; i < active; ++i)
+        {
+            const auto a = nodePoint (i, active);
+            const auto b2 = nodePoint ((i + 1) % active, active);
+            const float act = nodeSm[(size_t) i];
+            juce::Path root;
+            root.startNewSubPath (base);
+            root.quadraticTo ((base.x + a.x) * 0.5f + (i % 2 ? 14.0f : -14.0f), (base.y + a.y) * 0.5f + 8.0f, a.x, a.y);
+            g.setColour (ac.withAlpha (0.10f + 0.3f * act));
+            g.strokePath (root, juce::PathStrokeType (0.9f + 0.9f * act));
+            juce::Path link;
+            link.startNewSubPath (a);
+            link.quadraticTo ((a.x + b2.x) * 0.5f, (a.y + b2.y) * 0.5f + 10.0f, b2.x, b2.y);
+            g.setColour (ac.withAlpha (0.06f + 0.18f * act));
+            g.strokePath (link, juce::PathStrokeType (0.8f));
+            if (act > 0.06f)
+            {
+                const float tt = std::fmod ((float) time * 1.4f + (float) i * 0.37f, 1.0f);
+                const float px = (1.0f - tt) * (1.0f - tt) * base.x + 2.0f * (1.0f - tt) * tt * ((base.x + a.x) * 0.5f) + tt * tt * a.x;
+                const float py = (1.0f - tt) * (1.0f - tt) * base.y + 2.0f * (1.0f - tt) * tt * ((base.y + a.y) * 0.5f + 8.0f) + tt * tt * a.y;
+                glow (g, { px, py }, 12.0f, ac, act * 0.6f);
+                g.setColour (juce::Colours::white.withAlpha (act));
+                g.fillEllipse (px - 1.6f, py - 1.6f, 3.2f, 3.2f);
+            }
+        }
+        for (int i = 0; i < active; ++i)
+        {
+            const auto a = nodePoint (i, active);
+            const float act = nodeSm[(size_t) i];
+            glow (g, a, 20.0f, ac, 0.15f + 0.65f * act);
+            g.setColour (ac.withAlpha (0.55f + 0.45f * act));
+            g.fillEllipse (a.x - 3.0f, a.y - 1.8f, 6.0f, 3.6f);
+        }
+    }
 
-    g.drawText (status,
-                juce::Rectangle<float> (b.getRight() - 250.0f, b.getBottom() - 22.0f, 238.0f, 12.0f),
-                juce::Justification::centredRight, false);
+    // the Sovereign, standing in the middle of the ring
+    drawSovereign (g, ac);
 
-    infoBox (g, { 12.0f, 10.0f, 280.0f, 22.0f }, "Drag: Spores / Rapport  -  Click: Spore Puff", false);
+    // the Fairy Ring of stones
+    for (int k = 0; k < n; ++k)
+    {
+        const auto s = stepPoint (k, n);
+        const bool on = typed.getParam (pStep0 + k) > 0.5f;
+        const bool cur = pattern && k == view.step;
+        const bool hot = k == hoverStep;
+        const float bob = on ? std::sin ((float) time * 1.8f + (float) k * 0.9f) * 1.6f : 0.0f;
+        const float lift = on ? 10.0f + bob + (cur ? 5.0f * stepSm : 0.0f) : 0.0f;
+
+        // the stone
+        g.setColour (juce::Colour (0xff020406));
+        g.fillEllipse (s.x - 9.0f, s.y - 3.5f, 18.0f, 7.0f);
+        g.setColour (ac.withAlpha (hot ? 0.9f : (on ? 0.5f : 0.22f)));
+        g.drawEllipse (s.x - 9.0f, s.y - 3.5f, 18.0f, 7.0f, 1.0f);
+        if (k % 4 == 0)
+        {
+            g.setColour (ac.withAlpha (0.28f));
+            g.drawEllipse (s.x - 12.5f, s.y - 5.5f, 25.0f, 11.0f, 0.8f);
+        }
+        if (on)
+        {
+            // a thread of light up to the orb, and the orb
+            g.setColour (ac.withAlpha (0.35f));
+            g.drawLine (s.x, s.y, s.x, s.y - lift, 1.0f);
+            const float gl = 0.45f + 0.55f * (cur ? stepSm : 0.0f);
+            glow (g, { s.x, s.y - lift }, 20.0f + 14.0f * (cur ? stepSm : 0.0f), ac, gl);
+            g.setColour (juce::Colours::white.withAlpha (0.85f));
+            g.fillEllipse (s.x - 3.0f, s.y - lift - 3.0f, 6.0f, 6.0f);
+            if (cur)
+            {
+                g.setColour (ac.withAlpha (0.4f + 0.6f * stepSm));
+                g.drawEllipse (s.x - 7.0f - 5.0f * stepSm, s.y - lift - 7.0f - 5.0f * stepSm, 14.0f + 10.0f * stepSm, 14.0f + 10.0f * stepSm, 1.2f);
+            }
+        }
+        else if (cur || hot)
+        {
+            g.setColour (ac.withAlpha (hot ? 0.6f : 0.35f));
+            g.fillEllipse (s.x - 2.0f, s.y - 6.0f, 4.0f, 4.0f);
+        }
+    }
+
+    // spores rising as orbs
+    for (const auto& o : orbs)
+    {
+        const float p = o.age / o.dur;
+        const float rise = 1.0f - (1.0f - p) * (1.0f - p);
+        const float y = o.floorY - o.peak * rise;
+        const float x = o.x + o.sway * rise + std::sin (o.age * 3.0f + o.x) * 3.0f;
+        const float fade = (p < 0.08f ? p / 0.08f : 1.0f) * std::pow (1.0f - p, 1.2f);
+        const auto col = (casteColour (o.caste)).interpolatedWith (kTaint, taintSm * 0.85f);
+        glow (g, { x, y }, o.size * 4.5f, col, 0.55f * fade);
+        if (o.kind == 1)
+        {
+            g.setColour (col.withAlpha (0.9f * fade));
+            g.drawEllipse (x - o.size, y - o.size, o.size * 2.0f, o.size * 2.0f, 1.3f);
+            g.setColour (juce::Colours::white.withAlpha (0.5f * fade));
+            g.fillEllipse (x - 1.2f, y - 1.2f, 2.4f, 2.4f);
+        }
+        else
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.92f * fade));
+            g.fillEllipse (x - o.size * 0.5f, y - o.size * 0.5f, o.size, o.size);
+        }
+    }
+
+    // dust in the air
+    {
+        juce::RectangleList<float> dust;
+        for (const auto& m : motes)
+        {
+            const float tw = 0.5f + 0.5f * std::sin (m.ph);
+            if (tw * m.a > 0.22f) dust.addWithoutMerging ({ m.x, m.y, 1.4f, 1.4f });
+        }
+        g.setColour (ac.withAlpha (0.45f));
+        g.fillRectList (dust);
+    }
+
+    // the beam
+    {
+        const float lv = beamLevel;
+        const float x = beamX;
+        const float foot = juce::jmax (20.0f, beamFoot);
+        auto col = [&] (float a) { return ac.interpolatedWith (juce::Colours::white, 0.3f).withAlpha (juce::jlimit (0.0f, 1.0f, a)); };
+        g.setGradientFill (juce::ColourGradient (col (0.0f), x, 0.0f, col (0.10f * lv), x, foot, false));
+        g.fillRect (x - 13.0f, 0.0f, 26.0f, foot);
+        g.setGradientFill (juce::ColourGradient (col (0.0f), x, 0.0f, col (0.30f * lv), x, foot, false));
+        g.fillRect (x - 4.0f, 0.0f, 8.0f, foot);
+        g.setGradientFill (juce::ColourGradient (col (0.0f), x, 0.0f, juce::Colours::white.withAlpha (juce::jlimit (0.0f, 1.0f, 0.9f * lv)), x, foot, false));
+        g.fillRect (x - 0.8f, 0.0f, 1.6f, foot);
+        glow (g, { x, foot }, 26.0f + 18.0f * lv, ac, 0.55f * lv);
+    }
+
+    // edges fall into darkness
+    {
+        const juce::Colour dk (0xff010203);
+        g.setGradientFill (juce::ColourGradient (dk.withAlpha (0.85f), 0.0f, 0.0f, dk.withAlpha (0.0f), w * 0.22f, 0.0f, false));
+        g.fillRect (0.0f, 0.0f, w * 0.22f, h);
+        g.setGradientFill (juce::ColourGradient (dk.withAlpha (0.85f), w, 0.0f, dk.withAlpha (0.0f), w * 0.78f, 0.0f, false));
+        g.fillRect (w * 0.78f, 0.0f, w * 0.22f, h);
+        g.setGradientFill (juce::ColourGradient (dk.withAlpha (0.9f), 0.0f, h, dk.withAlpha (0.0f), 0.0f, h - 60.0f, false));
+        g.fillRect (0.0f, h - 60.0f, w, 60.0f);
+    }
+
+    if (haveView) drawHud (g, ac);
     endClip (g);
 }
 
+//------------------------------------------------------------------------------
 void MyconidMap::mouseDown (const juce::MouseEvent& e)
 {
-    dragStart = e.position;
-    dragBegin (pSpores, pRapport);
-    emitBurst (e.position, 24);
-    repaint();
+    mouse = e.position;
+    mouseIn = true;
+    const int s = stepAt (e.position);
+    if (s >= 0)
+    {
+        paintValue = typed.getParam (pStep0 + s) > 0.5f ? 0 : 1;
+        setStep (s, paintValue == 1);
+        return;
+    }
+    paintValue = -1;
+    const float w = (float) getWidth(), h = (float) getHeight();
+    const float ax = juce::jlimit (-1.0f, 1.0f, (e.position.x - w * 0.5f) / (w * 0.42f));
+    const float vel = juce::jlimit (0.35f, 1.0f, 0.35f + 0.65f * (e.position.y - h * 0.5f) / (h * 0.5f));
+    typed.postEvent (0, ax, vel);
+    // instant feedback, ahead of the engine's own spores
+    const float t = juce::jlimit (0.05f, 1.0f, std::pow (juce::jlimit (0.0f, 1.0f, (e.position.y - h * 0.5f) / (h * 0.5f - 4.0f)), 0.625f));
+    const float halfW = w * (0.18f + 0.52f * t);
+    ripples.push_back ({ (e.position.x - w * 0.5f) / halfW, t, 0.0f, 0.8f });
 }
 
 void MyconidMap::mouseDrag (const juce::MouseEvent& e)
 {
-    dragSet (pSpores, dragV0 - (e.position.y - dragStart.y) / 4.0f);
-    dragSet (pRapport, dragH0 + (e.position.x - dragStart.x) / 4.0f);
+    mouse = e.position;
+    if (paintValue < 0) return;
+    const int s = stepAt (e.position);
+    if (s >= 0 && (typed.getParam (pStep0 + s) > 0.5f ? 1 : 0) != paintValue)
+        setStep (s, paintValue == 1);
 }
 
-void MyconidMap::mouseUp (const juce::MouseEvent&) { dragEnd(); }
-void MyconidMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pSpores, pRapport }); }
+void MyconidMap::mouseUp (const juce::MouseEvent&) { paintValue = -1; }
+
+void MyconidMap::mouseMove (const juce::MouseEvent& e)
+{
+    mouse = e.position;
+    mouseIn = true;
+    hoverStep = stepAt (e.position);
+    setMouseCursor (hoverStep >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+}
+
+void MyconidMap::mouseExit (const juce::MouseEvent&)
+{
+    mouseIn = false;
+    hoverStep = -1;
+    mouse = { -100.0f, -100.0f };
+}
+
+//==============================================================================
+MyconidStrip::MyconidStrip (MyconidProcessor& p) : proc (p)
+{
+    for (auto* b : { &bEuclid, &bRandom, &bClear, &bLeft, &bRight })
+        addAndMakeVisible (*b);
+
+    bEuclid.setTooltip ("Spread evenly: each press adds a hit");
+    bRandom.setTooltip ("A random pattern");
+    bClear.setTooltip ("Clear the ring");
+    bLeft.setTooltip ("Rotate left");
+    bRight.setTooltip ("Rotate right");
+
+    bEuclid.onClick = [this]
+    {
+        const int n = stepCount();
+        euclidHits = euclidHits >= n - 1 ? 2 : euclidHits + 1;
+        std::vector<bool> s ((size_t) kMaxSteps, false);
+        for (int i = 0; i < n; ++i) s[(size_t) i] = ((i * euclidHits) % n) < euclidHits;
+        applyPattern (s);
+    };
+    bRandom.onClick = [this]
+    {
+        const int n = stepCount();
+        juce::Random rnd;
+        std::vector<bool> s ((size_t) kMaxSteps, false);
+        for (int i = 0; i < n; ++i) s[(size_t) i] = rnd.nextFloat() < (i % 4 == 0 ? 0.7f : 0.3f);
+        applyPattern (s);
+    };
+    bClear.onClick = [this] { applyPattern (std::vector<bool> ((size_t) kMaxSteps, false)); };
+    bLeft.onClick = [this]
+    {
+        const int n = stepCount();
+        auto s = current();
+        std::vector<bool> r = s;
+        for (int i = 0; i < n; ++i) r[(size_t) i] = s[(size_t) ((i + 1) % n)];
+        applyPattern (r);
+    };
+    bRight.onClick = [this]
+    {
+        const int n = stepCount();
+        auto s = current();
+        std::vector<bool> r = s;
+        for (int i = 0; i < n; ++i) r[(size_t) ((i + 1) % n)] = s[(size_t) i];
+        applyPattern (r);
+    };
+    startTimerHz (15);
+}
+
+int MyconidStrip::stepCount() const { return juce::jlimit (4, kMaxSteps, (int) std::lround (proc.getParam (pSteps))); }
+
+std::vector<bool> MyconidStrip::current() const
+{
+    std::vector<bool> s ((size_t) kMaxSteps, false);
+    for (int i = 0; i < kMaxSteps; ++i) s[(size_t) i] = proc.getParam (pStep0 + i) > 0.5f;
+    return s;
+}
+
+void MyconidStrip::applyPattern (const std::vector<bool>& s)
+{
+    for (int i = 0; i < kMaxSteps; ++i)
+        if (s[(size_t) i] != (proc.getParam (pStep0 + i) > 0.5f))
+            setStep (i, s[(size_t) i]);
+}
+
+void MyconidStrip::setStep (int i, bool on) { setParamPlain (proc, pStep0 + i, on ? 1.0f : 0.0f); }
+
+void MyconidStrip::resized()
+{
+    const int y = 30, h = 26;
+    int x = 0;
+    const int widths[] = { 74, 74, 62, 40, 40 };
+    juce::Button* bs[] = { &bEuclid, &bRandom, &bClear, &bLeft, &bRight };
+    const int gap = (getWidth() - (74 + 74 + 62 + 40 + 40)) / 4;
+    for (int i = 0; i < 5; ++i)
+    {
+        bs[i]->setBounds (x, y, widths[i], h);
+        x += widths[i] + gap;
+    }
+}
+
+int MyconidStrip::cellAt (juce::Point<float> p) const
+{
+    if (p.y < 0.0f || p.y > 26.0f) return -1;
+    const int i = (int) (p.x / ((float) getWidth() / (float) kMaxSteps));
+    return i >= 0 && i < stepCount() ? i : -1;
+}
+
+void MyconidStrip::mouseDown (const juce::MouseEvent& e)
+{
+    const int i = cellAt (e.position);
+    if (i < 0) return;
+    paintValue = proc.getParam (pStep0 + i) > 0.5f ? 0 : 1;
+    setStep (i, paintValue == 1);
+}
+
+void MyconidStrip::mouseDrag (const juce::MouseEvent& e)
+{
+    if (paintValue < 0) return;
+    const int i = cellAt (e.position);
+    if (i >= 0 && (proc.getParam (pStep0 + i) > 0.5f ? 1 : 0) != paintValue) setStep (i, paintValue == 1);
+}
+
+void MyconidStrip::paint (juce::Graphics& g)
+{
+    Dsp::View vw;
+    const bool have = proc.copyView (vw);
+    const int n = stepCount();
+    const float cw = (float) getWidth() / (float) kMaxSteps;
+    const int caste = juce::jlimit (0, 3, (int) std::lround (proc.getParam (pSporeType)));
+    const juce::Colour ac = casteColour (caste);
+    for (int i = 0; i < kMaxSteps; ++i)
+    {
+        const auto r = juce::Rectangle<float> ((float) i * cw + 1.5f, 2.0f, cw - 3.0f, 22.0f);
+        const bool inRing = i < n;
+        const bool on = proc.getParam (pStep0 + i) > 0.5f;
+        const bool cur = have && i == vw.step && inRing;
+        if (! inRing)
+        {
+            g.setColour (skc::line.withAlpha (0.25f));
+            g.drawRoundedRectangle (r, 3.0f, 1.0f);
+            continue;
+        }
+        if (on)
+        {
+            g.setColour (ac.withAlpha (cur ? 1.0f : 0.72f));
+            g.fillRoundedRectangle (r, 3.0f);
+        }
+        else
+        {
+            g.setColour (skc::panel.brighter (0.1f));
+            g.fillRoundedRectangle (r, 3.0f);
+            g.setColour (skc::line);
+            g.drawRoundedRectangle (r, 3.0f, 1.0f);
+        }
+        if (cur)
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.9f));
+            g.fillRect (r.getX() + 2.0f, r.getBottom() + 1.0f, r.getWidth() - 4.0f, 1.5f);
+        }
+        if (i % 4 == 0)
+        {
+            g.setColour (on ? juce::Colour (0xff04070a) : skc::dim);
+            g.fillEllipse (r.getCentreX() - 1.5f, r.getCentreY() - 1.5f, 3.0f, 3.0f);
+        }
+    }
+}
 
 //==============================================================================
 MyconidEditor::MyconidEditor (MyconidProcessor& p)
     : Editor (p, { "My", "conid", "the fungal spore network",
                    "MYCONID", "THE SPORE NETWORK",
-                   { "COLONY", "RAPPORT", "PACIFY", "TRANCE", "OUTPUT" },
+                   { "COLONY", "DANCE", "RAPPORT", "MIND", "OUTPUT" },
                    sk::ui::Emblem::leaf, 0 }),
       typed (p), map (p)
 {
     setMap (map);
 
-    // Four headline Grimoire sigil knobs
+    // Four headline sigil knobs
     knob (pSpores, "Spores");
     knob (pMelding, "Melding");
     knob (pRot, "Rot");
     knob (pBloom, "Bloom");
 
     // Page 0: COLONY
-    heading (0, "THE SOVEREIGN & CASTE");
-    choices (0, pSporeType, 4);
-    row (0, pCapSize);
+    heading (0, "THE SPORE CLOUD");
+    choices (0, pSporeType, 2);
     choices (0, pPuffRate, 4);
-    heading (0, "CIRCLE DANCE (TEMPO SYNC)");
-    choices (0, pPuffSync, 3);
-    heading (0, "SUBTERRANEAN SPREAD");
-    row (0, pColonySpread);
-    row (0, pSporeDrift);
-    note (0, "Circle Dance locks spore bursts to host tempo. Cap Size shifts its acoustic body resonance.", 3);
+    heading (0, "THE SPORES");
+    row (0, pCapSize, "Cap Size");
+    row (0, pSporeSize, "Size");
+    row (0, pScatter, "Scatter");
+    row (0, pColonySpread, "Spread");
+    row (0, pDecayFlutter, "Jitter");
+    row (0, pCloud, "Level");
 
-    // Page 1: RAPPORT & FAIRY RING VORTEX
-    heading (1, "ACOUSTIC TELEPATHY");
-    row (1, pRapport, "Level");
-    row (1, pCrossBleed, "Cross-Bleed");
-    heading (1, "MYCELIAL HYPHAE");
-    row (1, pNetworkNodes, "Conduits");
-    row (1, pHyphaeDelay, "Delay");
-    choices (1, pCavityTune, 4);
-    heading (1, "FAIRY RING ORBITAL VORTEX");
-    row (1, pVortex, "Vortex");
-    row (1, pVortexRate, "Rate");
-    note (1, "Fairy Ring sweeps hyphae reflections and spore particles in a 360-degree orbital rotation around you.", 3);
+    // Page 1: DANCE
+    heading (1, "CIRCLE DANCE");
+    choices (1, pPuffSync, 3);
+    row (1, pSwing, "Swing");
+    row (1, pSteps, "Length");
+    heading (1, "FAIRY RING");
+    custom (1, std::make_unique<MyconidStrip> (p), 56);
+    heading (1, "ANIMATING ECHO");
+    row (1, pResurrect, "Ghosts");
+    choices (1, pResurrectSync, 4);
 
-    // Page 2: PACIFY
-    heading (2, "VELVET TRANSIENT MELTER");
-    row (2, pPacify, "Soften");
-    row (2, pSloth, "Inertia");
-    heading (2, "MOSS BED DAMPING");
-    row (2, pMossCutoff, "Cutoff");
-    choices (2, pMeltTone, 3);
-    note (2, "Pacifying spores dissolve aggressive peaks and harsh transients into soft, pillowy subterranean moss.", 3);
+    // Page 2: RAPPORT
+    heading (2, "ACOUSTIC TELEPATHY");
+    row (2, pRapport, "Level");
+    row (2, pCrossBleed, "Bleed");
+    heading (2, "MYCELIAL HYPHAE");
+    row (2, pNetworkNodes, "Conduits");
+    row (2, pHyphaeDelay, "Delay");
+    choices (2, pCavityTune, 4);
+    row (2, pCavity, "Cavity");
+    heading (2, "FAIRY VORTEX");
+    row (2, pVortex, "Orbit");
+    row (2, pVortexRate, "Rate");
 
-    // Page 3: TRANCE, ZUGGTMOY'S TAINT & RESURRECT
-    heading (3, "HALLUCINOGEN PHANTASM");
+    // Page 3: MIND
+    heading (3, "VELVET MELTER");
+    row (3, pPacify, "Soften");
+    row (3, pSloth, "Inertia");
+    heading (3, "MOSS BEDS");
+    row (3, pMossCutoff, "Cutoff");
+    choices (3, pMeltTone, 3);
+    heading (3, "PHANTASM");
     row (3, pHallucinate, "Flutter");
     row (3, pPhantasmRate, "Rate");
     heading (3, "ZUGGTMOY'S TAINT");
     row (3, pTaint, "Corruption");
-    heading (3, "ANIMATING SPORES");
-    row (3, pResurrect, "Sprouts");
-    choices (3, pResurrectSync, 4);
-    row (3, pDecayFlutter, "Grain Jitter");
-    note (3, "Zuggtmoy's Taint infuses demonic wavefolding and chaotic ring mod, turning the colony toxic and aggressive.", 3);
 
     // Page 4: OUTPUT
     heading (4, "LEVELS & FIELD");
@@ -745,6 +945,12 @@ MyconidEditor::MyconidEditor (MyconidProcessor& p)
     row (4, pWidth);
     row (4, pOutput);
     row (4, pCeiling);
+    heading (4, "THE CAVERN");
+    row (4, pCavern, "Level");
+    row (4, pCavernSize, "Size");
+    outputSection (4);
+
+    finish();
 }
 
 void MyconidEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
@@ -752,15 +958,15 @@ void MyconidEditor::footer (juce::StringArray& labels, juce::StringArray& values
     labels.add ("CASTE");
     values.add (kSporeTypes[juce::jlimit (0, kNumSporeTypes - 1, (int) std::lround (typed.getParam (pSporeType)))]);
 
-    labels.add ("F0");
+    labels.add ("EJECTION");
+    values.add (kPuffRates[juce::jlimit (0, 3, (int) std::lround (typed.getParam (pPuffRate)))]);
+
+    labels.add ("PITCH");
     myc::Dsp::View vw;
-    if (typed.copyView (vw) && vw.f0 > 0.0f)
+    if (typed.copyView (vw) && vw.voiced && vw.f0 > 0.0f)
         values.add (juce::String ((int) std::lround (vw.f0)) + " Hz");
     else
         values.add ("-");
-
-    labels.add ("SPORES");
-    values.add (juce::String ((int) std::lround (typed.getParam (pSpores))) + " %");
 
     rightLabel = "MELDING";
     rightValue = juce::String ((int) std::lround (typed.getParam (pMelding))) + " %";
