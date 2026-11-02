@@ -102,7 +102,7 @@ void ForgeMap::buildTree()
             grow (x1, y1, ang + spread, len * (0.74f + 0.06f * rnd.nextFloat()), level + 1);
         }
     };
-    grow (0.5f, 0.97f, -kPi * 0.5f, 0.17f, 0);
+    grow (0.5f, 0.97f, -kPi * 0.5f, 0.20f, 0);
 }
 
 juce::Rectangle<float> ForgeMap::chipRect (int i) const
@@ -178,7 +178,7 @@ void ForgeMap::tick()
         if (rnd.nextFloat() < rate && sparks.size() < 160)
         {
             const auto& sg = tree[(size_t) rnd.nextInt ((int) tree.size())];
-            if ((float) sg.level <= growth * 6.5f)
+            if ((float) sg.level <= growth * 7.2f)
                 emitSparks ({ sg.x1 * w, sg.y1 * h }, 1, false);
         }
         if (hitNow) for (int i = 0; i < 6; ++i) emitSparks ({ w * (0.3f + 0.4f * rnd.nextFloat()), h * (0.4f + 0.4f * rnd.nextFloat()) }, 1, false);
@@ -379,7 +379,7 @@ void ForgeMap::paintMycelium (juce::Graphics& g)
     g.fillPath (soil);
 
     // the tree grows with Growth
-    const float reach = growth * 6.6f;
+    const float reach = growth * 7.4f;
     for (const auto& sg : tree)
     {
         const float f = juce::jlimit (0.0f, 1.0f, reach - (float) sg.level);
