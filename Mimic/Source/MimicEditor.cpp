@@ -305,6 +305,11 @@ void StashRow::paint (juce::Graphics& g)
         }
         else { g.setColour (P.edge); g.drawRect (r, 1); }
     }
+    if (dragged && dragTo >= 0)
+    {
+        g.setColour (P.gold);
+        g.fillRect (70 + dragTo * 27 - 2, 0, 3, 22);
+    }
     if (owner.solo >= -1)
         sk::cantrip::drawText (g, owner.solo == -1 ? "SOLO: WORN" : "SOLO", 70 + (kVisible + 1) * 27 + 4, 4, 2, P.gold, false);
 }
@@ -318,7 +323,7 @@ void StashRow::mouseMove (const juce::MouseEvent& e)
         juce::String s = af::itemName (it) + "\n";
         for (int k = 0; k < 4; ++k)
             if (it.type[(size_t) k] > 0) s << af::kTypeNames[it.type[(size_t) k]] << " " << juce::roundToInt (it.amount[(size_t) k] * 100.0f) << "%   ";
-        s << "\nClick: stack it on what you wear (or take it off).  Right-click: wear, solo or throw away.";
+        s << "\nClick: stack it on what you wear (or take it off).  Drag: reorder.  Right-click: wear, solo or throw away.";
         setTooltip (s);
     }
     else if (e.x < 70) setTooltip ("Click to solo what you're wearing (click again to hear everything).");
@@ -353,9 +358,30 @@ void StashRow::mouseDown (const juce::MouseEvent& e)
             });
             return;
         }
-        owner.toggleStack (i);
+        dragFrom = i; dragTo = i; dragged = false;   // a click (stack) is decided on mouse-up
+        return;
     }
     else if (i == juce::jmin ((int) owner.stash.size(), kVisible)) owner.keepCurrent();
+    repaint();
+}
+
+void StashRow::mouseDrag (const juce::MouseEvent& e)
+{
+    if (dragFrom < 0) return;
+    if (! dragged && e.getDistanceFromDragStart() < 4) return;
+    dragged = true;
+    dragTo = slotAt (e.x);
+    repaint();
+}
+
+void StashRow::mouseUp (const juce::MouseEvent&)
+{
+    const int from = dragFrom, to = dragTo;
+    const bool was = dragged;
+    dragFrom = dragTo = -1; dragged = false;
+    if (from < 0) return;
+    if (was) { if (to != from) owner.moveStash (from, to); }
+    else owner.toggleStack (from);
     repaint();
 }
 
@@ -373,7 +399,7 @@ MimicEditor::MimicEditor (MimicProcessor& p)
                    "Wooden chests lean warm, Iron crushed and metallic, Gilded shiny (better odds), Cursed dark and strange - big rewards, "
                    "but watch out for mimics: click them until they give up, and they drop something good. "
                    "Keep items in your stash (+). Click a stash item to stack it: its effect adds to what you wear, so effects pile up. "
-                   "Right-click it to wear it, solo it or throw it away; click STASH to solo what you wear. The pity meter guarantees an Epic "
+                   "Drag stash items to reorder them. Right-click one to wear it, solo it or throw it away; click STASH to solo what you wear. The pity meter guarantees an Epic "
                    "within 20 chests. What you wear and stack is saved with your project and can be automated." }),
       typed (p), vault (p, *this)
 {
@@ -489,6 +515,23 @@ void MimicEditor::removeFromStash (int i)
     applyStack();
 }
 
+void MimicEditor::moveStash (int from, int to)
+{
+    const int n = (int) stash.size();
+    if (! juce::isPositiveAndBelow (from, n) || ! juce::isPositiveAndBelow (to, n) || from == to) return;
+    stacked.resize (stash.size(), false);
+    const auto it = stash[(size_t) from];
+    const bool on = stacked[(size_t) from];
+    stash.erase (stash.begin() + from);
+    stacked.erase (stacked.begin() + from);
+    stash.insert (stash.begin() + to, it);
+    stacked.insert (stacked.begin() + to, on);
+    if (solo == from) solo = to;
+    else if (solo >= 0 && from < solo && to >= solo) --solo;
+    else if (solo >= 0 && from > solo && to <= solo) ++solo;
+    applyStack();
+}
+
 void MimicEditor::keepCurrent()
 {
     const auto c = current();
@@ -575,6 +618,7 @@ void MimicEditor::revealNow()
     markFound (pending);
     typed.postEvent (evReveal, (float) pending.rarity);
     vault.showItem (pending);
+    stashRow.repaint();   // the stash and its worn-item highlight update at once
 }
 
 void MimicEditor::resetAll()
@@ -591,8 +635,8 @@ void MimicEditor::resetAll()
     starter.rarity = 0;
     starter.chest = 0;
     starter.seed = 0;
-    starter.type[0] = af::echo;
-    starter.amount[0] = 0.25f;
+    starter.type[0] = 0;
+    starter.amount[0] = 0.0f;
     wear (starter);
     applyStack();
     vault.mimicLeaves();

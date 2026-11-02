@@ -58,9 +58,14 @@ public:
     void mouseMove (const juce::MouseEvent& e) override;
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
     static constexpr int kVisible = 6;
 private:
     MimicEditor& owner;
+    int dragFrom = -1, dragTo = -1;   // drag a stash item to reorder
+    bool dragged = false;
+    int slotAt (int x) const { return juce::jlimit (0, juce::jmax (0, juce::jmin ((int) owner.stash.size(), kVisible) - 1), (x - 70) / 27); }
 };
 
 //==============================================================================
@@ -80,6 +85,7 @@ public:
     void toggleStack (int i);
     void setSolo (int i);
     void removeFromStash (int i);
+    void moveStash (int from, int to);
     void keepCurrent();
     void revealNow();
     void hitMimic();

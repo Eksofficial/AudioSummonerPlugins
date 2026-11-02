@@ -33,7 +33,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Siegecraft | 1.3.0 | Forge | 1.2.0 |
 | Haunt | 1.1.0 | Portal | 1.2.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
-| Hearth | 1.1.0 | Mimic | 1.4.1 |
+| Hearth | 1.1.0 | Mimic | 1.5.0 |
 | Weathercaller | 1.2.0 | Bonecrawl | 1.4.0 |
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.1.0 |
@@ -124,6 +124,11 @@ Concept pass: both plugins reorganised around one clear idea. Parameters were re
 - A FOLD-DOWN reading in the footer and a Listen Folded button to check the stereo fold-down. 20 presets.
 - War-table frame like Warband: the field shows the speakers, banners you drag to aim, and shields that light as each copy answers.
 - Kit: adds an opt-in `Emblem::banner` to `SkUI.h`; no other plugin changes.
+
+### Mimic 1.5.0 (2026-11-02, pushed; not built or auditioned yet)
+- Opens with nothing equipped (no more Echo spoon); RESET does the same. Existing projects keep their saved item.
+- Drag stash items to reorder them (click still stacks, right-click still opens the menu).
+- A freshly opened item shows as worn in the stash straight away instead of on the next refresh.
 
 ### Beastiary 1.2.1, Lich 1.3.1, Mimic 1.4.1 (2026-11-01, pushed; not built or auditioned yet)
 - Compiler warning cleanup, no sound or behaviour change: removed unused `x0`/`y0` in Beastiary's engine, dropped Lich's unused `vl` argument from `growlSample`, and split Mimic's one-line `if`/`return` help text so the indentation matches what it does.
