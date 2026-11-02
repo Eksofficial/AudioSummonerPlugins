@@ -52,6 +52,7 @@ void LongbodyScene::render (sk::cantrip::Pix& px)
     s.stretch = param (pStretch);
     s.smear = param (pSmear) / 100.0f;
     s.wag = param (pWag) / 100.0f;
+    s.attacks = param (pAttacks) / 100.0f;
     s.hasSound = view.hasSound;
     s.playing = view.playing;
     s.waiting = view.waiting;
@@ -64,8 +65,8 @@ void LongbodyScene::render (sk::cantrip::Pix& px)
     s.seconds = view.seconds;
     s.outSeconds = view.outSeconds;
     s.dragging = dragging;
-    s.hoverHead = hoverHead;
-    s.hoverRump = hoverRump;
+    s.hoverOven = hoverOven;
+    s.hoverPin = hoverPin;
     s.time = time;
     s.peaks = peaks.empty() ? nullptr : peaks.data();
     s.nPeaks = (int) peaks.size();
@@ -83,30 +84,30 @@ void LongbodyScene::setStretch (float s) { typed.setParamFromUi (pStretch, juce:
 
 void LongbodyScene::sceneMove (juce::Point<float> p)
 {
-    hoverHead = slb::art::headBox().has (p.x, p.y);
-    hoverRump = ! hoverHead && slb::art::rumpBox (param (pStretch)).has (p.x, p.y);
+    hoverPin = slb::art::pinBox (param (pStretch)).has (p.x, p.y);
+    hoverOven = ! hoverPin && slb::art::ovenBox().has (p.x, p.y);
 }
 
 void LongbodyScene::sceneDown (juce::Point<float> p, const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu()) return;
     const float st = param (pStretch);
-    if (slb::art::headBox().has (p.x, p.y))
+    if (slb::art::ovenBox().has (p.x, p.y))
     {
         if (view.hasSound) { typed.sendCommand (cmdPlay); if (onListen) onListen(); }
         else say ("NOTHING TO PLAY YET");
         return;
     }
-    if (slb::art::rumpBox (st).has (p.x, p.y))
+    if (slb::art::pinBox (st).has (p.x, p.y))
     {
         dragging = true;
-        grabDx = p.x - (float) slb::art::rumpX (st);
+        grabDx = p.x - (float) slb::art::pinX (st);
         startX = p.x;
         startLog = std::log2 (st);
     }
 }
 
-// Drag his back end: one octave of stretch is 26 pixels. It clicks onto 0.25x, 0.5x, 1x, 2x, 4x, 8x
+// Drag the rolling pin: one octave of stretch is 26 pixels. It clicks onto 0.25x, 0.5x, 1x, 2x, 4x, 8x
 // when close; Shift for fine (no clicking, a fifth of the speed).
 void LongbodyScene::sceneDrag (juce::Point<float> p, const juce::MouseEvent& e)
 {
@@ -116,7 +117,7 @@ void LongbodyScene::sceneDrag (juce::Point<float> p, const juce::MouseEvent& e)
         st = std::exp2 (startLog + (p.x - startX) / 26.0f * 0.2f);
     else
     {
-        st = slb::art::stretchForLen ((p.x - grabDx) - (float) slb::art::bodyStart());
+        st = slb::art::stretchForLen ((p.x - grabDx) - (float) slb::art::doughStart());
         const float nearest = std::exp2 (std::round (std::log2 (st)));
         if (std::abs (st / nearest - 1.0f) < 0.03f) st = nearest;
     }
@@ -171,10 +172,10 @@ void LongbodyChip::paint (juce::Graphics& g)
 SirLongbodyEditor::SirLongbodyEditor (SirLongbodyProcessor& p)
     : Editor (p, { "Sir Longbody", sk::ui::Emblem::dog,
                    "Stretch any sound without changing its pitch. Press ARM INPUT and play your track: the next sound is recorded (stereo, up to "
-                   "30 s; it stops after a silence or when you press it again). Or drop a file on the hall. Drag Sir Longbody's back end to make "
-                   "him longer or shorter, from 0.25x to 8x (Shift: fine, or scroll). Click his head to listen, then drag the scroll into your DAW. "
-                   "Attacks (drum hits, plucks, consonants) keep their own speed, so only what is held between them is stretched. Smear turns a "
-                   "clean stretch ghostly, Wag adds a little speed wobble." }),
+                   "30 s; it stops after a silence or when you press it again). Or drop a file on the hall. Drag the rolling pin to roll "
+                   "the dough longer or shorter, from 0.25x to 8x (Shift: fine, or scroll). Click the oven to listen, then drag the scroll into your DAW. "
+                   "Attacks (drum hits, plucks, consonants) keep their own speed, so only what is held between them is stretched. Smear (flour) turns a "
+                   "clean stretch ghostly, Wag (the dough wobbling) adds a little speed wobble." }),
       typed (p), scene (p)
 {
     setScene (scene);

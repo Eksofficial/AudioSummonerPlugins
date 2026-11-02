@@ -11,9 +11,8 @@ namespace slb
 }
 
 //==============================================================================
-// The great hall. Sir Longbody lies on the red runner: drag his back end to make
-// him longer or shorter (0.25x to 8x), click his head to listen. Drop a file
-// anywhere. The blanket on his back is your sound.
+// The bakery. Your sound is the dough: drag the rolling pin to make it longer or
+// shorter (0.25x to 8x), click the oven to listen. Drop a file anywhere.
 class LongbodyScene : public sk::cantrip::Scene, public juce::FileDragAndDropTarget
 {
 public:
@@ -25,9 +24,9 @@ public:
     void say (const juce::String& s, float seconds = 2.5f) { msg = s; msgT = seconds; }
 
     std::function<void (const juce::File&)> onFile;
-    std::function<void()> onListen;      // the head was clicked
+    std::function<void()> onListen;      // the oven was clicked
     slb::Dsp::View view {};
-    std::vector<float> peaks;            // the waveform on his blanket, 0..1
+    std::vector<float> peaks;            // the waveform on the dough, 0..1
 
 private:
     void update (float dt) override;
@@ -40,7 +39,7 @@ private:
 
     SirLongbodyProcessor& typed;
     float msgT = 0.0f, grabDx = 0.0f, startX = 0.0f, startLog = 0.0f;
-    bool dragging = false, hoverHead = false, hoverRump = false;
+    bool dragging = false, hoverOven = false, hoverPin = false;
     juce::String msg;
 };
 

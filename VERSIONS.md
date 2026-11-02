@@ -40,10 +40,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.0.0 |
 | | | Polymorph | 1.5.0 |
 | Descent | 1.1.0 | Myconid | 1.1.2 |
-| Legion | 1.0.0 | SirLongbody | 1.0.0 |
+| Legion | 1.0.0 | SirLongbody | 1.1.0 |
 
 ## Changelog
 Newest first.
+
+### Sir Longbody 1.1.0 (2026-11-02, pushed; not built or auditioned yet)
+- New look: a medieval bakery. The sound is dough on the bench: drag the
+  rolling pin to roll it out (0.25x to 8x, same snapping, Shift and scroll),
+  click the oven to listen (the dough turns golden as it plays). Sesame seeds
+  sit on the attacks (Keep Attacks), flour is Smear, the dough wobbles with Wag.
+  The dachshund is now the baker. Sound and parameters unchanged.
 
 ### Sir Longbody 1.0.0 (2026-11-02, pushed; not built or auditioned yet)
 - New free cantrip: record a sound from the track (stereo, up to 30 s) or drop a
