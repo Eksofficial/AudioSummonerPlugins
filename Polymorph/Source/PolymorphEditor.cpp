@@ -34,6 +34,7 @@ namespace
     using field::inRing;
     constexpr float kPondX = field::pondX, kPondY = field::pondY, kPondRx = field::pondRx, kPondRy = field::pondRy;
     constexpr int kWizX = 4, kWizY = 82;   // top-left of the wizard sprite
+    const char* const kEffect[6] = { "WAVER", "SUB", "CHOP", "DRAG", "GRIT", "SHINE" };   // what each species does to your sound
     const char* const kHerd[6] = { "SHEEP", "FROG", "HEN", "SNAIL", "PIG", "DRAKE" };
     const uint32_t kRainbow[6] = { 0xf472b6, 0xfb923c, 0xfde047, 0x4ade80, 0x67e8f9, 0xc084fc };
 }
@@ -577,6 +578,17 @@ void PolymorphPasture::render (sk::cantrip::Pix& px)
         const int x = (int) c.x - s.w / 2, y = (int) (c.y - alt) - s.h - bob + (wet ? 3 : 0);
         const int sw = c.shown == 5 || lifted ? 6 : s.w - 2;
         if (! wet) px.blendRect ((int) c.x - sw / 2, (int) c.y - 1, sw, 2, juce::Colour (0xff050208), c.shown == 5 || lifted ? 0.25f : 0.4f);
+        if (! wet)   // every creature carries its species colour: a soft aura on the grass, stronger when it calls, loudest in the herd
+        {
+            const juce::Colour tint (0xff000000u | kTint[c.shown]);
+            const float strength = 0.2f + 0.4f * juce::jmin (1.0f, c.act * 2.0f + c.bounce) + 0.3f * (c.shown == herdS ? herdA : 0.0f);
+            for (int dy = -4; dy <= 4; ++dy)
+                for (int dx = -10; dx <= 10; ++dx)
+                {
+                    const float d = (float) (dx * dx) / 100.0f + (float) (dy * dy) / 16.0f;
+                    if (d < 1.0f) px.blend ((int) c.x + dx, (int) c.y + dy, tint, strength * (1.0f - d));
+                }
+        }
         if (herdA > 0.3f && c.shown == herdS)   // the herd glows together
             for (int k = 0; k < 14; ++k)
             {
@@ -672,6 +684,23 @@ void PolymorphPasture::render (sk::cantrip::Pix& px)
             px.blend ((int) f.x + 1, (int) f.y, juce::Colour (0xfffef08a), b * 0.3f); px.blend ((int) f.x - 1, (int) f.y, juce::Colour (0xfffef08a), b * 0.3f);
         }
     }
+    // the legend: each species in its colour, what it does to your sound, and dimmed when it is not in the paddock
+    {
+        int have[6] = {};
+        if (haveView) for (int i = 0; i < n; ++i) ++have[juce::jlimit (0, 5, view.species[(size_t) i])];
+        px.blendRect (0, 0, W, 19, juce::Colour (0xff0b0614), 0.6f);
+        for (int sp = 0; sp < 6; ++sp)
+        {
+            const int x0 = 3 + sp * 37;
+            const bool on = have[sp] > 0;
+            const uint32_t col = on ? rgb (kTint[sp]) : rgb (0x6b5a78);
+            px.rect (x0, 3, 4, 4, col);
+            if (on && herdA > 0.3f && sp == herdS) px.rect (x0 - 1, 2, 6, 6, col);
+            px.text (kHerd[sp], x0 + 6, 2, col, 0u);
+            px.text (kEffect[sp], x0 + 6, 10, on ? rgb (0xc9b2d6) : rgb (0x6b5a78), 0u);
+        }
+    }
+
     if (bf >= 0.0f && bf < 0.9f) px.blendRect (0, 0, W, H, juce::Colour (0xff0b0614), 0.5f * bf / 0.9f);   // the tape winds down
     if (backfireAge < 0.3f) px.blendRect (0, 0, W, H, juce::Colour (0xffffe4fa), 0.7f * (1.0f - backfireAge / 0.3f));
 
@@ -766,7 +795,7 @@ void PolymorphPasture::sceneMove (juce::Point<float> p)
 
 //==============================================================================
 PolymorphEditor::PolymorphEditor (PolymorphProcessor& p)
-    : Editor (p, { "POLYMORPH", sk::ui::Emblem::hat, "One flick of the wand, and your track gets shaped by the vocal formants and tape-sludges of the creatures grazing in the paddock. Loud hits make them call. Click an animal to ZAP it into a new species and the spotlight. Drag animals to mix them: left/right pans, front is louder, the pond is underwater, the fairy ring plays backwards. A big herd of one species hits harder. Catch the golden unicorn for eight bars of shimmer. WAND BACKFIRE: tape stop, scramble, squawk, and a brand new herd." }),
+    : Editor (p, { "POLYMORPH", sk::ui::Emblem::hat, "One flick of the wand, and your track is turned by the creatures grazing in the paddock: sheep wobble it, frogs add sub, hens chop it, snails drag it down, pigs grit it up and drakes make it shine (the strip along the top says who is here). Each creature has a coloured aura that glows when it calls. Pick a Flock in the settings (or a preset) for a fixed, repeatable set of creatures. Loud hits make them call. Click an animal to ZAP it into a new species and the spotlight. Drag animals to mix them: left/right pans, front is louder, the pond is underwater, the fairy ring plays backwards. A big herd of one species hits harder. Catch the golden unicorn for eight bars of shimmer. WAND BACKFIRE: tape stop, scramble, squawk, and a brand new herd." }),
       typed (p), pasture (p)
 {
     setScene (pasture);
@@ -776,6 +805,7 @@ PolymorphEditor::PolymorphEditor (PolymorphProcessor& p)
 
     button ("WAND BACKFIRE", [this] { typed.sendCommand (cmdBackfire); });
 
+    setting (pFlock, "Flock");
     setting (pDry, "Dry mix");
     setting (pSqueakMode, "Rubber Squeak");
     setting (pOutput, "Output");

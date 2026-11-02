@@ -38,12 +38,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.1.0 |
 | | | Bramble | 1.0.0 |
-| | | Polymorph | 1.6.0 |
+| | | Polymorph | 1.7.0 |
 | Descent | 1.1.0 | Myconid | 1.2.0 |
 | Legion | 1.0.0 | SirLongbody | 1.2.0 |
 
 ## Changelog
 Newest first.
+
+### Polymorph 1.7.0 (2026-11-02, pushed; not built or auditioned yet)
+- **Presets now change the creatures.** New **Flock** parameter (drawer): Pasture (a balanced mix), Bullfrogs, Henhouse, Woolly, Snail Trail, Pigsty, Dragons (about three in four of one species, so the herd bonus is on), or Random. A fixed flock is the same creatures in the same places for any seed, so presets repeat. Choosing a flock (or a preset) lays it out; a zap or Backfire changes creatures until a flock is chosen again. Every preset sets one; two new presets (Woolly Choir, Random Zoo). Old sessions open on Pasture (they were random before).
+- **Stronger and more distinct voices**: sheep bleat deeper and nasal, hens stutter (bok-bok gate) with a squawk formant and higher pitch, snails go two octaves down with a wet low resonance, pigs get a lot more drive and a bigger snort filter, drakes sizzle more; every voice is level-matched so no species is the quiet one. Vocalize defaults to 80 (was 65), and the presets are clearer.
+- **Legend strip** along the top: the six species in their colour with what each does (WAVER, SUB, CHOP, DRAG, GRIT, SHINE), dimmed when not in the paddock. Each creature has a coloured **aura** that grows when it calls and glows brightest in the herd.
+- Help texts and the ? panel rewritten to say what each creature does. Offline tests: `Polymorph/tests/t_presets.cpp`.
 
 ### Siegecraft 1.3.0, Portal 1.2.0 (2026-11-02, pushed; not built or auditioned yet)
 Concept pass: both plugins reorganised around one clear idea. Parameters were removed or renamed (pre-release, so MINOR); old sessions and presets do not carry over.

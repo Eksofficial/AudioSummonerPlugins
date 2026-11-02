@@ -85,7 +85,7 @@ namespace poly
                 a.randomize (rng, sr, 45.0f);
                 a.sqL.highpass (sr, 2000.0, 0.7); a.sqR.highpass (sr, 2000.0, 0.7);
             }
-            placeHomes();
+            placeHomes (rng);
             reset();
         }
 
@@ -115,8 +115,9 @@ namespace poly
         void regenerate (uint32_t seed)
         {
             rng.seed (seed);
+            if (flockKind > fkRandom) { layFlock (flockKind); return; }
             for (auto& a : flock) a.randomize (rng, sr, 45.0f);
-            placeHomes();
+            placeHomes (rng);
         }
 
         void command (int cmd)
@@ -165,6 +166,13 @@ namespace poly
             targetMutate = p[pMutate] * 0.01f;
             targetDry = p[pDry] * 0.01f;
             squeak = p[pSqueakMode] > 0.5f;
+            const int fk = std::max (0, std::min ((int) kNumFlocks - 1, (int) std::lround (p[pFlock])));
+            if (fk != flockKind)   // a new flock chosen (a preset, or the drawer): the creatures change with it
+            {
+                flockKind = fk;
+                if (fk > fkRandom) layFlock (fk);
+                else { for (auto& a : flock) a.randomize (rng, sr, 45.0f); placeHomes (rng); }
+            }
             targetOutGain = sk::dbToLin (p[pOutput]);
             limiter.setCeiling (sk::dbToLin (p[pCeiling]));
         }
@@ -232,7 +240,7 @@ namespace poly
                     case 0: // Sheep: bleating tremolo + band-pass, a fast bleat when calling
                     {
                         a.lfo += a.lfoInc; if (a.lfo > sk::twoPi) a.lfo -= sk::twoPi;
-                        const double trem = 1.0 - (0.7 + 0.25 * h) * (0.5 + 0.5 * std::sin (a.lfo));
+                        const double trem = 1.0 - (0.82 + 0.15 * h) * (0.5 + 0.5 * std::sin (a.lfo));
                         xL = a.f1L.process (xL * trem); xR = a.f1R.process (xR * trem);
                         if (cenv > 0.0) { const double b = 1.0 + cenv * 2.5 * (0.5 + 0.5 * std::sin (a.callPh)); xL *= b; xR *= b; }
                         break;
@@ -254,6 +262,10 @@ namespace poly
                     {
                         xL = a.shL.process (ring[0], 0.01 * sr);
                         xR = a.shR.process (ring[1], 0.01 * sr);
+                        xL = 0.5 * xL + 1.2 * a.f1L.process (xL); xR = 0.5 * xR + 1.2 * a.f1R.process (xR);   // a squawky throat
+                        a.lfo += a.lfoInc * 2.2; if (a.lfo > sk::twoPi) a.lfo -= sk::twoPi;
+                        const double gate = 0.3 + 0.7 * (0.5 + 0.5 * std::tanh (3.0 * std::sin (a.lfo)));   // bok-bok-bok: a quick stutter
+                        xL *= gate; xR *= gate;
                         if (cenv > 0.0)
                         {
                             const double grain = 0.045 * sr;
@@ -265,14 +277,14 @@ namespace poly
                     }
                     case 3: // Snail: sludge slop, dives further when calling
                     {
-                        xL = a.lpL.process (a.shL.process (ring[0], 0.05 * sr));
-                        xR = a.lpR.process (a.shR.process (ring[1], 0.05 * sr));
+                        xL = a.f1L.process (a.lpL.process (a.shL.process (ring[0], 0.05 * sr)));   // slurp: a wet low resonance
+                        xR = a.f1R.process (a.lpR.process (a.shR.process (ring[1], 0.05 * sr)));
                         xL *= 1.0 + cenv; xR *= 1.0 + cenv;
                         break;
                     }
                     case 4: // Pig: saturation + snort filter, growls when calling
                     {
-                        const double drive = 3.0 + 6.0 * h + 15.0 * cenv;
+                        const double drive = 7.0 + 8.0 * h + 15.0 * cenv;
                         xL = a.f1L.process (sk::sat (xL * drive));
                         xR = a.f1R.process (sk::sat (xR * drive));
                         if (cenv > 0.0) { const double g = 1.0 + 0.7 * cenv * std::sin (a.callPh); xL *= g; xR *= g; }
@@ -287,6 +299,7 @@ namespace poly
                         break;
                     }
                 }
+                { const double mk = kMakeup[(size_t) a.species]; xL *= mk; xR *= mk; }   // each voice sits at about the same loudness
                 if (rev && (a.species == 2 || a.species == 3 || a.species == 5)) { xL = 0.4 * xL + 0.8 * revL; xR = 0.4 * xR + 0.8 * revR; }
                 if (squeak)
                 {
@@ -361,7 +374,8 @@ namespace poly
 
     private:
         static constexpr double kTapeStop = 0.9, kScramble = 0.6;
-        static constexpr double kWetTrim = 0.5;   // the animals add up louder than the input
+        static constexpr double kWetTrim = 0.5;
+        static constexpr double kMakeup[6] = { 1.0, 1.0, 3.4, 2.6, 1.3, 0.45 };   // sheep, frog, chicken, snail, pig, drake   // the animals add up louder than the input
 
         double barsToSamples (double bars) const { return bars * 4.0 * 60.0 / bpm * sr; }
 
@@ -381,7 +395,28 @@ namespace poly
             if (a.zone != was) { a.wL.reset(); a.wR.reset(); }
         }
 
-        void placeHomes()
+        // A fixed flock: the same creatures in the same places every time (the seed is the flock itself).
+        // Pasture is a balanced mix; the others are about three in four of one species, so the herd bonus is on.
+        void layFlock (int kind)
+        {
+            static const int pasture[kMaxAnimals] = { 0, 2, 5, 1, 4, 0, 2, 5, 3, 0, 2, 5, 1, 4, 0, 2, 5, 0, 1, 2, 5, 4, 0, 2, 3, 5, 0, 2, 1, 5 };
+            static const int mainSpecies[kNumFlocks] = { 0, 0, 1, 2, 0, 3, 4, 5 };
+            sk::Rng r; r.seed (0x5eed0000u + (uint32_t) kind * 7919u);
+            for (int i = 0; i < kMaxAnimals; ++i)
+            {
+                auto& a = flock[(size_t) i];
+                a.randomize (r, sr, 45.0f);
+                if (kind == fkPasture) a.species = pasture[i];
+                else
+                {
+                    const int m = mainSpecies[kind];
+                    a.species = (i % 4 == 3) ? (m + 1 + (i / 4) % 5) % 6 : m;
+                }
+            }
+            placeHomes (r);
+        }
+
+        void placeHomes (sk::Rng& rng)
         {
             for (auto& a : flock)
             {
@@ -424,7 +459,7 @@ namespace poly
                 const double prog = calling ? a.callAge / a.callLen : 0.0;
                 switch (a.species)
                 {
-                    case 0: a.f1L.bandpass (sr, (800.0 + 500.0 * a.cenv) * a.mod, 1.0); copy (a.f1R, a.f1L); break;
+                    case 0: a.f1L.bandpass (sr, (800.0 + 500.0 * a.cenv) * a.mod, 2.0); copy (a.f1R, a.f1L); break;
                     case 1:
                     {
                         const double f = 250.0 * a.mod * (0.5 + 0.5 * a.env.v);
@@ -433,16 +468,18 @@ namespace poly
                         if (calling) { a.shL.setWindow (0.04 * sr); a.shL.setCents (-1200.0); a.shR.win = a.shL.win; a.shR.inc = a.shL.inc; }
                         break;
                     }
-                    case 2: a.shL.setWindow (0.02 * sr * a.mod); a.shL.setCents (800.0 + 400.0 * m * (0.5 + 0.5 * std::sin (a.lfo)) + 400.0 * h); a.shR.win = a.shL.win; a.shR.inc = a.shL.inc; break;
+                    case 2: a.f1L.bandpass (sr, 1800.0 * a.mod, 1.5); copy (a.f1R, a.f1L);
+                            a.shL.setWindow (0.02 * sr * a.mod); a.shL.setCents (1000.0 + 500.0 * m * (0.5 + 0.5 * std::sin (a.lfo)) + 400.0 * h); a.shR.win = a.shL.win; a.shR.inc = a.shL.inc; break;
                     case 3:
-                        a.shL.setWindow (0.12 * sr * a.mod); a.shL.setCents (-1800.0 + 300.0 * m - 600.0 * h - 1200.0 * a.cenv);
+                        a.shL.setWindow (0.12 * sr * a.mod); a.shL.setCents (-2100.0 + 300.0 * m - 600.0 * h - 1200.0 * a.cenv);
                         a.shR.win = a.shL.win; a.shR.inc = a.shL.inc;
                         a.lpL.c = a.lpR.c = sk::lpCoef (800.0 * a.mod, sr);
+                        a.f1L.peaking (sr, 330.0 * a.mod * (1.0 + 0.4 * std::sin (sk::twoPi * 0.5 * ctlTime + i)), 3.0, 10.0); copy (a.f1R, a.f1L);
                         break;
-                    case 4: a.f1L.peaking (sr, 1200.0 * a.mod * (0.3 + 0.7 * a.env.v) * (1.0 + 0.5 * a.cenv), 2.0, 12.0); copy (a.f1R, a.f1L); break;
+                    case 4: a.f1L.peaking (sr, 1200.0 * a.mod * (0.3 + 0.7 * a.env.v) * (1.0 + 0.5 * a.cenv), 2.0, 18.0); copy (a.f1R, a.f1L); break;
                     default:
                         a.shL.setWindow (0.05 * sr); a.shL.setCents (1200.0 * a.mod + 1900.0 * prog); a.shR.win = a.shL.win; a.shR.inc = a.shL.inc;
-                        a.res.set (sr, 6000.0 * a.mod, 0.05, 0.5 * (1.0 + 3.0 * h));
+                        a.res.set (sr, 6000.0 * a.mod, 0.05, 1.0 * (1.0 + 3.0 * h));
                         break;
                 }
                 if (a.zone == 1)
@@ -492,6 +529,7 @@ namespace poly
         float vocalize = 0.65f, mutate = 0.45f, dry = 1.0f;
         float targetVocalize = 0.65f, targetMutate = 0.45f, targetDry = 1.0f;
         bool squeak = false, anyRing = false;
+        int flockKind = -1;
         double outGain = 1.0, targetOutGain = 1.0, inPow = 0.0, wetPow = 0.0, guard = 1.0;
         int backfireHits = 0, zapCount = 0, hits = 0, goldens = 0;
         int spot = -1, herdSpecies = 0;

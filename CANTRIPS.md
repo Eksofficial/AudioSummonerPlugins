@@ -223,6 +223,8 @@ the creatures currently grazing in the paddock.
   your track's acoustic profile.
 - **WAND BACKFIRE**: the wand misfires: tape stop, a scramble of chunks and a squawk,
   then a brand new flock (most of it one species).
+- **Flock** (drawer, and every preset): which creatures live in the paddock. Pasture is a balanced mix; Bullfrogs, Henhouse, Woolly, Snail Trail, Pigsty and Dragons are mostly one species; Random rolls a new one. Fixed flocks repeat exactly.
+- A legend strip along the top names each species and what it does; every creature has a coloured aura.
 - Drawer: Dry mix, Rubber Squeak Mode, Output, Ceiling, listening settings. Free (no licence).
 - A slow level guard keeps the animals to about 3 dB over your track.
 
