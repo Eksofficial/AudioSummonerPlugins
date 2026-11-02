@@ -53,6 +53,7 @@ Newest first.
 - **Engine** (new, `OnoVoice.h`, plain C++): WORLD-style source-filter resynthesis. YIN pitch tracking with octave repair, LPC spectral envelope, voicing; the creature re-speaks it with its own pitch contour, a warped envelope (formants scale with throat length, no slowed-down sound), minimum-phase glottal pulses placed pitch-synchronously with fractional timing, jitter, shimmer, period doubling (roar biphonation), vocal fry, growl flutter, chest resonance, nasal colour, noise shaped by the same envelope, and a second lower voice with its own throat for big creatures; tanh saturation scaled by Rasp. No fixed-rate vibrato, nothing bit-crushed.
 - Dials: Size, Pitch, Pitch Spread, Length, Rasp, Body; drawer: Takes, Breath, Variation, Output, Ceiling. 16 presets.
 - Window: the ten creatures stand on the ring (the chosen one fills the middle, its eye opens and its fur flickers with the sound), a wavy ring shows the live output, six sound chips, eight take cards with waveforms, a spinning arc while it renders.
+- Builds: its own "Build ONO" workflow, a box in "Build Cantrips" and a box in "Build several plugins" (all manual).
 - Offline tests: all 60 creature/sound pairs, both sources, 8 takes: no NaN, same seed repeats, 0.1 to 2 s to render a batch; tracker exact on clean tones from 70 to 400 Hz. The editor could not be compiled here (no JUCE): the first CI build is its first compile.
 
 ### Lich 1.5.0 (2026-11-02, pushed; not built or auditioned yet)

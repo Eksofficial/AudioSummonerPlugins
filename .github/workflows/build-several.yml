@@ -67,6 +67,10 @@ on:
         description: 'Lich'
         type: boolean
         default: false
+      ono:
+        description: 'ONO'
+        type: boolean
+        default: false
       portal:
         description: 'Portal'
         type: boolean
@@ -230,5 +234,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Legion
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  ono:
+    if: ${{ inputs.ono }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Ono
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
