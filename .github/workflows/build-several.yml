@@ -75,6 +75,18 @@ on:
         description: 'Portal'
         type: boolean
         default: false
+      descent:
+        description: 'Descent'
+        type: boolean
+        default: false
+      myconid:
+        description: 'Myconid'
+        type: boolean
+        default: false
+      legion:
+        description: 'Legion'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -218,5 +230,29 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Portal
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  descent:
+    if: ${{ inputs.descent }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Descent
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  myconid:
+    if: ${{ inputs.myconid }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Myconid
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  legion:
+    if: ${{ inputs.legion }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Legion
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
