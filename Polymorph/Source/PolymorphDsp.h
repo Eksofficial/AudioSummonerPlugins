@@ -100,7 +100,7 @@ namespace poly
                 a.f1L.reset(); a.f1R.reset(); a.f2L.reset(); a.f2R.reset(); a.sqL.reset(); a.sqR.reset(); a.wL.reset(); a.wR.reset();
                 a.res.reset(); a.lpL.s = a.lpR.s = 0; a.callAge = 1e9; a.cenv = 0;
             }
-            fast.v = slow.v = 0; hitCool = 0; ctl = 0;
+            fast.v = slow.v = 0; hitCool = 0; ctl = 0; inPow = wetPow = 0.0; guard = 1.0;
             spotLeft = 0; spotAmt = 0; goldenLeft = 0; gEnv = 0; gfb[0] = gfb[1] = 0; bfT = -1.0;
         }
 
@@ -299,8 +299,16 @@ namespace poly
             }
 
             const double norm = 1.0 / std::sqrt ((double) count);
-            double mixL = inL * dry + accL * norm * vocalize;
-            double mixR = inR * dry + accR * norm * vocalize;
+            // a slow level guard: a herd of frogs, a spotlight and a herd bonus add up, so the wet part
+            // is held to about 3 dB over your track (it never makes quiet material louder)
+            double wL = accL * norm * vocalize * kWetTrim, wR = accR * norm * vocalize * kWetTrim;
+            inPow += (0.5 * (inL * inL + inR * inR) - inPow) * 0.0002;
+            wetPow += (0.5 * (wL * wL + wR * wR) - wetPow) * 0.0002;
+            const double want = std::min (1.0, std::sqrt (2.0 * (inPow + 1.0e-9) / (wetPow + 1.0e-9)));
+            guard += (want - guard) * 0.0005;
+            wL *= guard; wR *= guard;
+            double mixL = inL * dry + wL;
+            double mixR = inR * dry + wR;
 
             // the golden unicorn: octave-up shimmer feedback
             shim[0].push (inL + 0.55 * gfb[0]); shim[1].push (inR + 0.55 * gfb[1]);
@@ -353,6 +361,7 @@ namespace poly
 
     private:
         static constexpr double kTapeStop = 0.9, kScramble = 0.6;
+        static constexpr double kWetTrim = 0.5;   // the animals add up louder than the input
 
         double barsToSamples (double bars) const { return bars * 4.0 * 60.0 / bpm * sr; }
 
@@ -424,7 +433,7 @@ namespace poly
                         if (calling) { a.shL.setWindow (0.04 * sr); a.shL.setCents (-1200.0); a.shR.win = a.shL.win; a.shR.inc = a.shL.inc; }
                         break;
                     }
-                    case 2: a.shL.setWindow (0.02 * sr * a.mod); a.shL.setCents (800.0 + 400.0 * m * a.lfo + 400.0 * h); a.shR.win = a.shL.win; a.shR.inc = a.shL.inc; break;
+                    case 2: a.shL.setWindow (0.02 * sr * a.mod); a.shL.setCents (800.0 + 400.0 * m * (0.5 + 0.5 * std::sin (a.lfo)) + 400.0 * h); a.shR.win = a.shL.win; a.shR.inc = a.shL.inc; break;
                     case 3:
                         a.shL.setWindow (0.12 * sr * a.mod); a.shL.setCents (-1800.0 + 300.0 * m - 600.0 * h - 1200.0 * a.cenv);
                         a.shR.win = a.shL.win; a.shR.inc = a.shL.inc;
@@ -483,7 +492,7 @@ namespace poly
         float vocalize = 0.65f, mutate = 0.45f, dry = 1.0f;
         float targetVocalize = 0.65f, targetMutate = 0.45f, targetDry = 1.0f;
         bool squeak = false, anyRing = false;
-        double outGain = 1.0, targetOutGain = 1.0;
+        double outGain = 1.0, targetOutGain = 1.0, inPow = 0.0, wetPow = 0.0, guard = 1.0;
         int backfireHits = 0, zapCount = 0, hits = 0, goldens = 0;
         int spot = -1, herdSpecies = 0;
         double spotLeft = 0, spotAmt = 0, herdAmt = 0, revPh = 0;

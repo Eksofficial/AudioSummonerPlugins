@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.1 | Lich | 1.3.1 |
-| Siegecraft | 1.2.0 | Forge | 1.1.1 |
+| Siegecraft | 1.2.0 | Forge | 1.2.0 |
 | Haunt | 1.1.0 | Portal | 1.1.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
 | Hearth | 1.1.0 | Mimic | 1.4.1 |
@@ -38,12 +38,23 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | ItsComing | 1.1.1 |
 | | | GoblinGate | 1.1.0 |
 | | | Bramble | 1.0.0 |
-| | | Polymorph | 1.5.0 |
+| | | Polymorph | 1.6.0 |
 | Descent | 1.1.0 | Myconid | 1.2.0 |
 | Legion | 1.0.0 | SirLongbody | 1.1.0 |
 
 ## Changelog
 Newest first.
+
+### Forge 1.2.0, Polymorph 1.6.0 (2026-11-02, pushed; not built or auditioned yet)
+- **Forge 1.2.0**: engine and UI rewritten (same parameters, so old sessions and presets still load).
+  - Ironclad: the noise that played on silence is gone (steam hisses only while there is sound); Pressure chugs gears in time with your sound and rings a bank of steel-plate resonators; Clunks are a thud plus two ringing plates on every hit (hits are found relative to the running level, not at a fixed threshold); Heat is a level-compensated asymmetric drive; Oil darkens and damps the plates.
+  - Mycelium: Spores now really shift (octave and fifth, drifting, feeding back; the shifters were never set up before); Growth is allpass diffusion and stereo expansion that works on mono; Decay is the earthy muffle plus a warm low end; Parasite crackles only on what you play.
+  - Crucible: Corrode now affects every material; Lead (dark, heavy), Mercury (a real drifting flange; it was a 38 Hz tremolo), Gold (warm tape with wow), Vitriol (bit and rate crush); material and engine changes crossfade; Melt/Shift blends are delay-matched.
+  - Levels match your input within a few dB in every preset; the old Ironclad presets were up to +8.5 dB and noisy, Mercury/Vitriol -7 to -9 dB. Mode changes no longer step. Output ceiling default is -1 dB like the others.
+  - The tabs are the engines: clicking IRONCLAD, MYCELIUM or CRUCIBLE chooses that engine (Mode is no longer a row), and a preset or automation moves the tab. The four knobs are Heat, Spores, Melt and Mix.
+  - Map: a foundry floor that follows the engine. Ironclad: meshing gears that chug with your sound, a hydraulic hammer that falls on every Clunk with a shower of sparks, steam, a furnace from red to white with Heat, Oil and Pressure gauges. Mycelium: a hyphae tree that grows with Growth, pulses with your sound, spores rising from its tips, parasite crackles along the cords, rotting brown with Decay. Crucible: a cauldron of lead, mercury, gold or vitriol (click a chip), bubbling with your sound, bubbles smaller as Melt goes up, acid fumes. Drag the map to play two parameters; double-click resets them.
+  - Kit: adds an opt-in `tabChanged(int)` hook to `Editor` in `SkUI.h` (does nothing unless a plugin overrides it).
+- **Polymorph 1.6.0**: Output and Ceiling are in the drawer now (they had no UI); the Ceiling default is -1 dB; presets were up to +12.5 dB louder than your track, so the animals are now held to about 3 dB over it by a slow level guard; the chicken's pitch no longer wanders by up to 2.5 extra octaves (a radian value was used as 0..1); removed the Backfire toggle parameter, which did nothing (WAND BACKFIRE is a command and still works). Old sessions open with defaults for Backfire.
 
 ### Myconid 1.2.0 (2026-11-02, pushed; not built or auditioned yet)
 - **Rewrite of the engine and the UI.** Parameters were removed and renamed (Cloud Level, Spore Size, Scatter, Swing, Ring Length, 16 step switches, Cavity Resonance, Cavern Level and Size are new; Spore Drift and the old Puff names are gone), which is MINOR until the first release. Old Myconid sessions open with defaults.

@@ -212,7 +212,7 @@ the creatures currently grazing in the paddock.
   vocal formants sculpt your sound, 0 to 100%), and **Mutate** (wildness and
   detune spread of the morphs).
 - **The Animals**:
-  - **Sheep**: Jittery 6.5 Hz bleating tremolo and throat vowel.
+  - **Sheep**: Jittery 6 Hz bleating tremolo and throat vowel.
   - **Frog**: Deep bubbling resonant 24 dB lowpass squelch and sub-thump.
   - **Chicken**: Frantic rhythmic micro-stutter grain chop and squawk pitch.
   - **Snail**: Sludge varispeed tape drag (-18 st) with viscous damping.
@@ -221,9 +221,10 @@ the creatures currently grazing in the paddock.
 - **Click an animal** to aim your wand and **ZAP** it! *POOF!* A cloud of purple
   smoke and feathers erupts as it polymorphs into a random new species, updating
   your track's acoustic profile.
-- **WAND BACKFIRE**: The apprentice sneezes, the wand misfires in a wild disco
-  spiral, and every creature transforms simultaneously with an audio pitch sweep.
-- Drawer: Rubber Squeak Mode, Ceiling, listening settings. Free (no licence).
+- **WAND BACKFIRE**: the wand misfires: tape stop, a scramble of chunks and a squawk,
+  then a brand new flock (most of it one species).
+- Drawer: Dry mix, Rubber Squeak Mode, Output, Ceiling, listening settings. Free (no licence).
+- A slow level guard keeps the animals to about 3 dB over your track.
 
 ## Sir Longbody - stretch any sound without changing its pitch
 (Shown as SIR LONGBODY; the plugin and its files are named SirLongbody.)

@@ -126,21 +126,29 @@ Beast, Eldritch, Machine).
   `Dsp::maxLatencySamples()`); the host is told on the message thread.
 
 ## Forge - your sound powers a massive industrial machine
-A multi-engine transmuter in three modes, switched via tabs on the left.
-- **IRONCLAD (Machine)**: Your audio vibrates through heavy steel plates. Filtered
-  "Oil" sets the viscosity; "Heat" adds industrial drive. Transients trigger
-  hydraulic "Clunks" and gear-grinding "Pressure".
-- **MYCELIUM (Organic)**: A biological fungal engine. Your sound becomes a dense
-  cloud of "Spores". "Growth" expands transients into wet squelches, while
-  "Decay" muffles the tone into earth-bound textures. The "Parasite" feeds on
-  your input to add reactive rustles.
-- **CRUCIBLE (Alchemical)**: A state-shifter that "melts" your sound into materials.
-  Pick a **Material**: Lead (heavy/dark), Mercury (fluid/wobbling), Gold (rich
-  harmonics) or Vitriol (corrosive crush). "Melt" warps the pitch, and "Shift"
-  sets how much of the alchemical state you hear.
-The map shows gears, fungal growth or bubbling liquid depending on the mode.
-Each engine has its own dedicated page of sliders.
-Drag **DRAG FORGE TO DAW** out like Castbound.
+(1.2.0.) A transmuter with three engines. **The tabs are the engines**: click
+IRONCLAD, MYCELIUM or CRUCIBLE and that engine runs (a preset or automation moves
+the tab too); switching crossfades. The fourth tab is the output.
+- **IRONCLAD (steel and steam)**: your sound rings a bank of steel plates.
+  **Oil** darkens and damps them, **Heat** is a level-compensated furnace drive,
+  **Pressure** chugs gears in time with your sound and hisses steam (only while
+  you play), and **Clunks** drop a thud and two ringing plates on every hit.
+- **MYCELIUM (spores and rot)**: **Spores** shimmer an octave and a fifth up,
+  drifting and feeding back; **Growth** smears your sound through diffusers and
+  widens it (works on mono); **Decay** is an earthy muffle with a warm low end;
+  **Parasite** crackles and rustles on what you play.
+- **CRUCIBLE (alchemy)**: **Melt** shifts the pitch (+-24 st), **Shift** blends
+  it with your own sound, **Corrode** pushes the **Material**: Lead (dark,
+  heavy), Mercury (a drifting flange), Gold (warm tape with wow) or Vitriol
+  (acid bit and rate crush).
+- **The map** follows the engine. Ironclad: meshing gears, a hydraulic hammer and
+  anvil with sparks on every Clunk, steam, a furnace red to white, Oil and Pressure
+  gauges. Mycelium: a glowing hyphae tree that grows with Growth, spores rising
+  from its tips, crackles along the cords, rotting brown with Decay. Crucible: a
+  cauldron of the chosen material (click the chips) bubbling with your sound.
+  Drag the map to play two parameters (Pressure/Heat, Growth/Spores,
+  Shift/Melt); double-click resets them.
+- Knobs: Heat, Spores, Melt, Mix. Output: Mix, Output, Ceiling, listening, RESEED.
 
 ## Portal - move a sound through our world, and out of it
 A 3D panner: direction, height, distance, air, time of flight (true doppler)

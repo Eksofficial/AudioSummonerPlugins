@@ -778,6 +778,8 @@ PolymorphEditor::PolymorphEditor (PolymorphProcessor& p)
 
     setting (pDry, "Dry mix");
     setting (pSqueakMode, "Rubber Squeak");
+    setting (pOutput, "Output");
+    setting (pCeiling, "Ceiling");
     outputSettings();
 }
 

@@ -8,7 +8,7 @@ namespace poly
 {
     enum ParamIndex
     {
-        pMenagerie, pVocalize, pMutate, pBackfire,
+        pMenagerie, pVocalize, pMutate,
         pDry, pOutput, pCeiling,
         pSqueakMode,
         kNumParams
@@ -47,10 +47,9 @@ namespace poly
         sk::cont   ("menagerie",  "Menagerie",    2.0f, 30.0f, 1.0f, 12.0f, 0, "", 12.0f),
         sk::cont   ("vocalize",   "Vocalize",     0.0f, 100.0f, 1.0f, 65.0f, 0, "%"),
         sk::cont   ("mutate",     "Mutate",       0.0f, 100.0f, 1.0f, 45.0f, 0, "%"),
-        sk::toggle ("backfire",   "Backfire", false),
         sk::cont   ("dry",        "Dry",          0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("output",     "Output",       -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
-        sk::cont   ("ceiling",    "Ceiling",      -24.0f, 0.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("ceiling",    "Ceiling",      -24.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::toggle ("squeak",     "Rubber Squeak Mode", false),
     };
 

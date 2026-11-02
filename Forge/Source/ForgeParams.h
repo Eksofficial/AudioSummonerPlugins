@@ -62,7 +62,7 @@ namespace frg
         
         sk::cont ("mix",        "Mix",      0.0f,  100.0f,  1.0f,   100.0f,  0, "%"),
         sk::cont ("output",     "Output",   -24.0f, 12.0f,  0.1f, 0.0f,   1, "dB"),
-        sk::cont ("ceiling",    "Ceiling",  -12.0f, 0.0f,   0.1f, -0.3f,  1, "dB")
+        sk::cont ("ceiling",    "Ceiling",  -12.0f, 0.0f,   0.1f, -1.0f,  1, "dB")
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -94,21 +94,21 @@ namespace frg
     {
         switch (index)
         {
-            case pMode:     return "Engine mode: Ironclad (hydraulic/mechanical), Mycelium (organic growth), or Crucible (alchemical transmutation).";
-            case pOil:      return "Low-pass damping that simulates thick mechanical lubricating oil.";
-            case pHeat:     return "Industrial drive and thermal saturation.";
-            case pPressure: return "Steam pressure and mechanical gear turbulence.";
-            case pClunks:   return "Hydraulic hammer clunks triggered on transients.";
-            case pSpores:   return "Granular shimmering spore particles.";
-            case pGrowth:   return "Stereo expansion and biological decay.";
-            case pDecay:    return "Earthy organic high-frequency muffle.";
-            case pParasite: return "Dynamic crackle and reactive parasitic rustling.";
-            case pMaterial: return "Crucible alloy: Lead (crushed), Mercury (drifting), Gold (warm tape), or Vitriol (acid bitcrush).";
-            case pMelt:     return "Transmutation pitch shift in semitones.";
-            case pShift:    return "Alchemical pitch-shifted wet blend.";
-            case pCorrode:  return "Acid corrosive quantization / bit reduction.";
-            case pMix:      return "Balance between dry input and processed transmutations.";
-            case pOutput:   return "Master output level.";
+            case pMode:     return "Engine: Ironclad (steel and steam), Mycelium (spores and rot) or Crucible (alchemy). Clicking a tab chooses it.";
+            case pOil:      return "Viscosity: darkens the sound and damps the steel plates, so they ring shorter.";
+            case pHeat:     return "The furnace: asymmetric drive that grows from warmth to roar, level-compensated.";
+            case pPressure: return "Steam pressure: gears chug in time with your sound, the steel plates ring harder, and steam hisses while you play.";
+            case pClunks:   return "Hydraulic hammer: every hit of your sound drops a thud and two ringing plates.";
+            case pSpores:   return "Shimmering spores: an octave and a fifth above, drifting and feeding back.";
+            case pGrowth:   return "Mycelial growth: smears your sound through diffusers and widens it (it works on mono too).";
+            case pDecay:    return "Earthy muffle: a low-pass that closes with rot, and a warm low end.";
+            case pParasite: return "Parasite: crackles and rustles that feed on your sound, and are silent when you are.";
+            case pMaterial: return "What it is melted into: Lead (dark, heavy), Mercury (a drifting flanged liquid), Gold (warm tape) or Vitriol (acid bit and rate crush).";
+            case pMelt:     return "Pitch shift in semitones, down to molten lead or up to gold.";
+            case pShift:    return "How much of the melted sound you hear against your own.";
+            case pCorrode:  return "Pushes the chosen material: more drive in Lead and Gold, deeper flange in Mercury, harsher crush in Vitriol.";
+            case pMix:      return "Balance between your sound and the transmutation.";
+            case pOutput:   return "Output level.";
             case pCeiling:  return "Look-ahead limiter ceiling.";
             default:        return "";
         }

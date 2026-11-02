@@ -1536,6 +1536,7 @@ namespace sk::ui
     protected:
         // Per-plugin hooks
         virtual void tick() {}
+        virtual void tabChanged (int index) { juce::ignoreUnused (index); }   // opt-in: a tab was shown
         virtual void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
         {
             juce::ignoreUnused (labels, values, rightLabel, rightValue);
@@ -1566,6 +1567,7 @@ namespace sk::ui
                 tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
                 pages[(size_t) i].setVisible (i == index);
             }
+            tabChanged (index);
         }
 
         // ---- Undo / Redo: parameter snapshots, taken when a gesture in here ends ----
