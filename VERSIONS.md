@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.1.0 | Castbound | 1.1.0 |
 | Matterize | 1.0.0 | Leviathan | 1.2.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
-| Beastiary | 1.2.1 | Lich | 1.4.0 |
+| Beastiary | 1.2.1 | Lich | 1.5.0 |
 | Siegecraft | 1.3.0 | | |
 | Haunt | 1.1.0 | Portal | 1.2.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.0 |
@@ -45,6 +45,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Lich 1.5.0 (2026-11-02, pushed; not built or auditioned yet)
+Game features and a new look (step 2 of the Lich rework). Engine tested offline (no NaN in 64 preset renders, both inputs; everything maxed 10 % of a core; with the new settings at their defaults every older preset renders bit-identical to 1.4.0). The editor could not be compiled here (no JUCE in this environment): the first CI build is its first compile.
+- **GAME page** (new tab; tabs are now BODY, VOICES, SPELLS, BEYOND, GAME, OUT):
+  - **Barks**: Attack (snap up, settle), Pain (a yelp that dips and shakes), Death (a 1-octave dive, throat falls open, rots away; holds until the voice stops), Alert (rise and hold), Taunt (slow wobble). They start when a word follows 0.3 s of silence, or on FIRE BARK; Intensity sets the strength.
+  - **Variation**: each new phrase re-rolls pitch (+-1.2 st), throat and growl; the sequence follows the seed (RESEED), and is the same twice with the same seed.
+  - **Size** (Small, Medium, Large, Colossal: pitch, throat, ribcage, sub, room size) and **Tier** (Minion, Elite, Boss: sub, the Dead, growl; Boss also doubles, a harmony and a second lower voice) add to the knobs, so presets keep working.
+  - **Distance** (quieter by up to 14 dB after Auto Level, duller, more of the room) and **Environment** (Tomb = the original room, Cave, Hall, Forest, Open; the new rooms also send your voice into the room).
+  - **Idle**: Breath, Wheeze, Purr, Snore while you are silent (fades in after 0.35 s of silence, ducks the moment you speak); runs through the throat, chest and rasp; Idle Level.
+  - Nine "Game:" presets (Minion Attack, Elite Pain, Boss Death, Colossal Roar, Cave Troll Snoring, Crypt Breather, Distant Banshee Alert, Gremlin Taunt, Cat-Thing Purr).
+- **Look**: a woodcut in black ink and one vermilion (both styles): a cowled figure with a burning eye between hatched hills in a halo of runes, replacing the skull, circle and candles. Twelve creature heads, fur that bristles with growl, the Dead as rings of runes, rot thins the fur and chips the halo, Distance walks the figure up the valley, Environment draws the cave, hall, forest or sun, barks make it rear up. New emblem: the eye.
+- New parameters appended (`vary`, `bark`, `barkAmt`, `size`, `tier`, `distance`, `env`, `idle`, `idleLvl`); old sessions open unchanged.
+- Kit: the editor tab strip takes up to 6 tabs (was 5); other plugins are unaffected.
 
 ### Lich 1.4.0 (2026-11-02, pushed; not built or auditioned yet)
 Engine rebuild (step 1 of the Lich rework; UI and game features come next). Offline-tested only: no NaN across all creatures and presets in both input modes, same seed repeats, CPU 4 to 11 % of a core at 48 kHz.

@@ -1340,7 +1340,7 @@ namespace sk::ui
     {
         juce::String grimoireTitleA, grimoireTitleB, grimoireTagline;
         juce::String classicTitle, classicTagline;
-        juce::StringArray tabs;   // up to 5
+        juce::StringArray tabs;   // up to 6 (the tab strip divides the panel, so six need short names)
         Emblem emblem = Emblem::none;
         int frame = 0;            // 0 = war table (the original plugins), 1 = Batch II codex
         juce::String book = "BOOK II";   // the codex ribbon (Batch III: "BOOK III")
@@ -1920,7 +1920,7 @@ namespace sk::ui
         sk::help::TooltipWindow tooltips { this, 650 };
         int touchTicks = 0;
         juce::Component* map = nullptr;
-        static constexpr int maxTabs = 5;
+        static constexpr int maxTabs = 6;
         int numTabs = 1;
         std::array<std::unique_ptr<TextButton>, maxTabs> tabs;
         std::array<Page, maxTabs> pages;

@@ -20,10 +20,12 @@ namespace lch
         pGrowl, pGrowlType, pGate, pDeEss, pAutoLevel, pSecond, pSecondPitch, pSecondLevel, pPreWhisper, pPossess,
         // 1.4: what you feed it
         pInput,
+        // 1.5: for games
+        pVary, pBark, pBarkAmt, pSize, pTier, pDistance, pEnv, pIdle, pIdleLevel,
         kNumParams
     };
 
-    enum Command { cmdRestore = 0 };
+    enum Command { cmdRestore = 0, cmdBark = 1 };
 
     inline constexpr int kNumCreatures = 12;
     inline const char* const kCreatures[]  = { "Ghoul", "Wraith", "Lich", "Banshee", "Revenant", "Demon",
@@ -34,6 +36,11 @@ namespace lch
     inline const char* const kSubOcts[]    = { "-1 Oct", "-2 Oct" };
     inline const char* const kIntervals[]  = { "-Octave", "-Fifth", "Tritone", "Minor 3rd", "Fifth", "Octave" };
     inline constexpr double kIntervalCents[] = { -1200.0, -700.0, -600.0, 300.0, 700.0, 1200.0 };
+    inline const char* const kBarks[]      = { "Off", "Attack", "Pain", "Death", "Alert", "Taunt" };
+    inline const char* const kSizes[]      = { "Small", "Medium", "Large", "Colossal" };
+    inline const char* const kTiers[]      = { "Minion", "Elite", "Boss" };
+    inline const char* const kEnvs[]       = { "Tomb", "Cave", "Hall", "Forest", "Open" };
+    inline const char* const kIdles[]      = { "Off", "Breath", "Wheeze", "Purr", "Snore" };
     inline const char* const kInputs[]     = { "Voice", "Instrument" };
     inline const char* const kGrowlTypes[] = { "Vocal Fry", "Death Growl", "Roar", "Gargle", "Hiss" };
 
@@ -82,6 +89,15 @@ namespace lch
         sk::cont   ("preWhisper","Pre-Whisper", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("possess",  "Possession",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::choice ("input",    "Input",       kInputs, 0),
+        sk::cont   ("vary",     "Variation",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("bark",     "Bark",        kBarks, 0),
+        sk::cont   ("barkAmt",  "Bark Intensity", 0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
+        sk::choice ("size",     "Size",        kSizes, 1),
+        sk::choice ("tier",     "Tier",        kTiers, 0),
+        sk::cont   ("distance", "Distance",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("env",      "Environment", kEnvs, 0),
+        sk::choice ("idle",     "Idle",        kIdles, 0),
+        sk::cont   ("idleLvl",  "Idle Level",  0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
     };
 
     // Voices that sound right on a plain dry voice, by family.
@@ -139,6 +155,18 @@ namespace lch
             { "Machine: Iron War Golem",      { { pCreature, 11 }, { pPitch, -9 }, { pThroat, -6 }, { pRibcage, 55 }, { pSub, 50 }, { pHex, 40 }, { pHexFreq, 85 },
                                                 { pGrowl, 40 }, { pGrowlType, 2 }, { pEcho, 25 }, { pEchoTime, 180 }, { pEchoFb, 25 } } },
             { "Machine: Broken Automaton",    { { pCreature, 11 }, { pPitch, 0 }, { pRot, 65 }, { pPossess, 65 }, { pRasp, 30 }, { pHex, 30 }, { pHexFreq, 320 } } },
+            // ---- Game: reactions, tiers, places
+            { "Game: Minion Attack",          { { pCreature, 7 }, { pPitch, -3 }, { pThroat, -3 }, { pRasp, 45 }, { pGrowl, 45 }, { pGrowlType, 1 },
+                                                { pBark, 1 }, { pBarkAmt, 80 }, { pVary, 55 }, { pEnv, 2 } } },
+            { "Game: Elite Pain",             { { pCreature, 4 }, { pPitch, -2 }, { pRasp, 40 }, { pTier, 1 }, { pBark, 2 }, { pBarkAmt, 80 }, { pVary, 45 }, { pEnv, 0 } } },
+            { "Game: Boss Death",             { { pCreature, 5 }, { pSize, 3 }, { pTier, 2 }, { pBark, 3 }, { pBarkAmt, 90 }, { pGrowl, 55 }, { pGrowlType, 2 },
+                                                { pEnv, 1 }, { pEcho, 20 }, { pEchoTime, 420 } } },
+            { "Game: Colossal Roar",          { { pCreature, 6 }, { pSize, 3 }, { pGrowl, 65 }, { pGrowlType, 2 }, { pBark, 1 }, { pBarkAmt, 90 }, { pVary, 35 }, { pEnv, 1 } } },
+            { "Game: Cave Troll Snoring",     { { pCreature, 7 }, { pSize, 2 }, { pIdle, 4 }, { pIdleLevel, 65 }, { pEnv, 1 }, { pGrowl, 30 }, { pGrowlType, 3 } } },
+            { "Game: Crypt Breather",         { { pCreature, 0 }, { pIdle, 2 }, { pIdleLevel, 55 }, { pEnv, 0 }, { pDistance, 25 }, { pRot, 30 } } },
+            { "Game: Distant Banshee Alert",  { { pCreature, 3 }, { pBark, 4 }, { pBarkAmt, 75 }, { pDistance, 70 }, { pEnv, 3 }, { pSpirit, 40 } } },
+            { "Game: Gremlin Taunt",          { { pCreature, 8 }, { pSize, 0 }, { pBark, 5 }, { pBarkAmt, 70 }, { pVary, 70 }, { pEnv, 2 }, { pDoubles, 30 }, { pDoubleCount, 3 } } },
+            { "Game: Cat-Thing Purr",         { { pCreature, 0 }, { pSize, 0 }, { pIdle, 3 }, { pIdleLevel, 60 }, { pEnv, 4 }, { pDistance, 10 } } },
         };
         return p;
     }
@@ -187,6 +215,15 @@ namespace lch
             case pPreWhisper: return "Your words whispered backwards just before you say them. Needs a short look-ahead: while it's on, the plugin adds about 0.4 s of latency (your DAW compensates).";
             case pPossess: return "Possession: sudden pitch jumps, octave drops and stuttering syllables, more and wilder the higher it is.";
             case pInput: return "Voice: your pitch is tracked and every pulse of your voice is re-spoken (the cleanest shifts). Instrument: for anything that is not a single voice (drums, chords, effects); plain overlapping grains, and Throat uses its spectral shifter.";
+            case pVary: return "Every new phrase (after a short silence) is a slightly different take: pitch, throat and growl are re-rolled. Re-seed to change the sequence. Off: every take is the same.";
+            case pBark: return "A game reaction that plays at the start of each phrase (or when you press FIRE): Attack (a sharp upward snap), Pain (a yelp that shakes), Death (a long dive that rots away), Alert (a rise and hold), Taunt (a slow mocking wobble).";
+            case pBarkAmt: return "How strong the bark gesture is.";
+            case pSize: return "How big the creature is: moves pitch and throat together and adds weight. Medium leaves your settings alone.";
+            case pTier: return "How dangerous: Elite adds weight and the dead; Boss also layers doubles, a harmony and a second, lower voice.";
+            case pDistance: return "How far away it is: quieter and duller, and more of what you hear is the room.";
+            case pEnv: return "The room: Tomb (cold stone), Cave (huge, dark), Hall (short and tight), Forest (soft and diffuse), Open (almost no room).";
+            case pIdle: return "Breath, Wheeze, Purr or Snore while you are silent, so the creature is alive when it is not speaking. It goes through the same throat and chest. Needs no input.";
+            case pIdleLevel: return "How loud the idle sound is.";
             default: return "";
         }
     }

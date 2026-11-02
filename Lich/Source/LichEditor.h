@@ -2,11 +2,14 @@
 
 #include "LichProcessor.h"
 #include "SkUI.h"
+#include <array>
+#include <vector>
 
 //==============================================================================
-// The skull of what you've become: its jaw moves with your voice, its eyes
-// burn with the rasp, the dead drift around it and rot cracks it apart.
-// Drag up and down for pitch, sideways for rot.
+// What you've become, cut in wood: a cowled figure in black ink and one vermilion,
+// standing between hatched hills in a halo of runes. Its eye opens with your voice and
+// burns with the rasp, its fur bristles with the growl, the Dead are rings of runes,
+// and rot chips it all away. Drag up and down for pitch, sideways for rot.
 class LichMap : public sk::ui::MapBase
 {
 public:
@@ -20,13 +23,26 @@ public:
 
 private:
     void tick() override;
-    void drawSkull (juce::Graphics& g, juce::Point<float> c, float s, int creature);
-    void drawCircle (juce::Graphics& g, juce::Point<float> c, float r);
+    void buildArt();
+    void drawField (juce::Graphics& g);
+    void drawHalo (juce::Graphics& g, juce::Point<float> c, float scale, float alpha, float spin, float chip);
+    void drawFigure (juce::Graphics& g, juce::Point<float> c, float s, int creature, float alpha);
+
+    struct Blade { float x, y, len, ph; };
+    struct Fur { float x, t, len, lean; };
 
     LichProcessor& typed;
     lch::Dsp::View view {};
     bool haveView = false;
-    float jaw = 0.0f, eyes = 0.0f, circleAngle = 0.0f;
+    float jaw = 0.0f, eyes = 0.0f, haloAngle = 0.0f, bristle = 0.0f, barkS = 0.0f;
+
+    // the scene's strokes, built once for the size of the map
+    int artW = 0, artH = 0;
+    float groundY = 0.0f;
+    juce::Path hillL, hillR;
+    std::vector<Blade> grass;
+    std::array<juce::Path, 12> haloGroup;
+    std::vector<Fur> fur;
 };
 
 //==============================================================================

@@ -102,7 +102,7 @@ shape (a 20-band formant shifter: down = bigger, without sounding slowed
 down). The **Ribcage** is a hollow chest it rings in, **Rasp** is grit, **The
 Dead** four detuned echoes of you around the room. The skull's jaw moves with
 you, each creature has its own skull; drag up/down for pitch, sideways for
-rot. Works in stereo, binaural and 5.1/7.1. 31 presets (Undead, Demonic,
+rot. Works in stereo, binaural and 5.1/7.1. 32 presets (Undead, Demonic,
 Beast, Eldritch, Machine).
 - **CREATURE**: creature, Ribcage, Rasp, and **Growl** (Vocal Fry, Death
   Growl, Roar, Gargle, Hiss).
@@ -121,8 +121,22 @@ Beast, Eldritch, Machine).
   with the amount; the skull shakes) and **Rot** (tape wow and flutter,
   dropouts, lost bits; **Rot Over Time** lets it creep in, RESTORE brings it
   back).
-- **OUTPUT**: **Clean Input** (Gate, De-Ess, **Auto Level**, which keeps the
-  creature about as loud as you whatever the settings), then the output.
+- **GAME** (1.5.0), made for sound design: **Barks** (Attack, Pain, Death, Alert,
+  Taunt: a pitch, throat, growl and rot gesture that plays when a word starts
+  after a silence, or on FIRE BARK), **Variation** (every phrase is a slightly
+  different take; RESEED changes the sequence), **Size** (Small to Colossal) and
+  **Tier** (Minion, Elite, Boss: more weight, the Dead, doubles, a lower second
+  voice), **Distance** (quieter, duller, more room) with an **Environment**
+  (Tomb, Cave, Hall, Forest, Open), and **Idle** (Breath, Wheeze, Purr, Snore
+  while you are silent, through the same throat; needs no input).
+- **OUT**: **Input** (Voice or Instrument), **Clean Input** (Gate, De-Ess, **Auto
+  Level**, which keeps the creature about as loud as you whatever the settings),
+  then the output.
+- The look (1.5.0) is a woodcut: black ink and one vermilion, a cowled figure
+  with a single burning eye between hatched hills, in a halo of runes. The eye
+  opens with your voice, the fur bristles with the growl, the Dead are rings of
+  runes, rot chips it away; each creature has its own head, the room and the
+  distance show in the scene.
 - 1.1.0 removed Whisper (the breathy double) and its BREATH page.
 - Kit: an engine can now change its latency while it runs (optional
   `Dsp::maxLatencySamples()`); the host is told on the message thread.

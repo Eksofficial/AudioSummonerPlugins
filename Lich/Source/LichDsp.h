@@ -382,7 +382,8 @@ namespace lch
         {
             float level = 0, jaw = 0, rasp = 0, doubles = 0, dead = 0, rotNow = 0, spirit = 0, hex = 0;
             float growl = 0, f0 = 0, possessed = 0, whisper = 0, second = 0;
-            int doubleCount = 0, growlType = 0, secondCreature = -1;
+            float bark = 0, idle = 0, distance = 0;
+            int doubleCount = 0, growlType = 0, secondCreature = -1, barkKind = 0, tier = 0, size = 1;
             int creature = 2;
             bool voiced = false, gated = false;
             std::array<float, NDEAD> deadLevel {};
@@ -407,6 +408,9 @@ namespace lch
             for (auto& d : mouthDrift) d.set (sr, 2.3);
             for (int i = 0; i < 2; ++i) vMouth[(size_t) i].delay = 0.006 * sr * i;
             marks.prepare (sr);
+            idleBp.bandpass (sr, 1100.0, 0.7);
+            idleBp2.bandpass (sr, 800.0, 7.0);
+            purrLp.c = sk::lpCoef (260.0, sr);
             fxRing.init ((int) (0.12 * sr));
             stutRing.init ((int) (1.0 * sr));
             combRing.init ((int) (0.03 * sr));
@@ -454,6 +458,10 @@ namespace lch
             for (auto& v : vDead) v.reset();
             for (auto& r : ribRes) r.reset();
             for (auto* f : { &tiltLo, &tiltHi, &hp, &lp, &secHp, &secLp }) f->reset();
+            idleBp.reset(); idleBp2.reset(); purrLp.s = 0.0;
+            for (auto& l : distLp) l.s = 0.0;
+            gestOn = false; fireBark = false; gP = gT = gG = gR = 0.0; silentT = 10.0; idleG = 0.0; distS = 0.0;
+            varPitch = varThroat = varGrowl = 0.0;
             snap = true; wgS = dgS = 0.0; dynS = 0.0; lvlSlow = 0.0; onsetHold = 0;
             reverb.reset(); limiter.reset();
             for (auto& f : formant) f.reset();
@@ -483,7 +491,7 @@ namespace lch
 
         void regenerate (unsigned int newSeed) { rng.seed (newSeed); }
 
-        void command (int c) { if (c == cmdRestore) rotRamp = 0.0; }
+        void command (int c) { if (c == cmdRestore) rotRamp = 0.0; else if (c == cmdBark) fireBark = true; }
 
         //======================================================================
         void setParams (const float* v)
@@ -495,23 +503,36 @@ namespace lch
 
             creature = std::max (0, std::min (kNumCreatures - 1, (int) std::lround (v[pCreature])));
             const auto& c = cr();
-            pitchSt  = v[pPitch];
-            throat   = v[pThroat];
-            tRib     = v[pRibcage] / 100.0;
+            // game parameters first: Size and Tier are macros that add to the knobs
+            sizeIdx  = std::max (0, std::min (3, (int) std::lround (v[pSize])));
+            tier     = std::max (0, std::min (2, (int) std::lround (v[pTier])));
+            vary     = v[pVary] / 100.0;
+            bark     = std::max (0, std::min (5, (int) std::lround (v[pBark])));
+            barkAmt  = v[pBarkAmt] / 100.0;
+            tDist    = v[pDistance] / 100.0;
+            roomIdx = std::max (0, std::min (4, (int) std::lround (v[pEnv])));
+            idleType = std::max (0, std::min (4, (int) std::lround (v[pIdle])));
+            idleLvl  = v[pIdleLevel] / 100.0;
+            auto c01 = [] (double x) { return std::max (0.0, std::min (1.0, x)); };
+
+            pitchSt  = v[pPitch] + kSizePitch[sizeIdx];
+            throat   = v[pThroat] + kSizeThroat[sizeIdx];
+            tRib     = c01 (v[pRibcage] / 100.0 + kSizeRib[sizeIdx]);
             tRasp    = std::min (1.0, v[pRasp] / 100.0 + c.raspBias * (v[pRasp] > 0.5f ? 1.0 : 0.0));
-            tDead    = v[pDead] / 100.0;
+            tDead    = c01 (v[pDead] / 100.0 + kTierDead[tier]);
             rotKnob  = v[pRot] / 100.0;
             decay    = std::max (0, std::min (2, (int) std::lround (v[pDecay])));
             width    = v[pWidth] / 100.0;
             mix      = v[pMix] / 100.0;
             outGain  = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
-            tSub     = v[pSub] / 100.0;
+            tSub     = c01 (v[pSub] / 100.0 + kSizeSub[sizeIdx] + kTierSub[tier]);
             subOct   = v[pSubOct] > 0.5f ? 2 : 1;
-            tDbl     = v[pDoubles] / 100.0;
+            tDbl     = c01 (v[pDoubles] / 100.0 + kTierDbl[tier]);
             dblCount = std::max (1, std::min (NDBL, (int) std::lround (v[pDoubleCount])));
+            if (tier == 2) dblCount = std::max (3, dblCount);
             loose    = v[pLoose] / 100.0;
-            tHarm    = v[pHarmony] / 100.0;
+            tHarm    = c01 (v[pHarmony] / 100.0 + kTierHarm[tier]);
             interval = std::max (0, std::min (5, (int) std::lround (v[pInterval])));
             tSpirit  = v[pSpirit] / 100.0;
             tChorus  = v[pChorus] / 100.0;
@@ -523,7 +544,7 @@ namespace lch
             tEcho    = v[pEcho] / 100.0;
             echoD    = std::min (1.25 * sr, v[pEchoTime] * 0.001 * sr);
             echoFb   = v[pEchoFb] / 100.0;
-            tGrowl   = v[pGrowl] / 100.0;
+            tGrowl   = c01 (v[pGrowl] / 100.0 + kTierGrowl[tier]);
             growlType = std::max (0, std::min (4, (int) std::lround (v[pGrowlType])));
             gateDb   = v[pGate];
             gateOn   = gateDb > -89.5;
@@ -532,6 +553,7 @@ namespace lch
             second   = std::max (0, std::min (kNumCreatures, (int) std::lround (v[pSecond]))) - 1;
             secSt    = v[pSecondPitch];
             secLvl   = v[pSecondLevel] / 100.0;
+            if (tier == 2 && second < 0) { second = creature; secSt = -12.0; secLvl = 0.4; }   // a boss has a lower voice under it
             preWhisper = v[pPreWhisper] / 100.0;
             pwOn     = preWhisper > 0.005;
             possess  = v[pPossess] / 100.0;
@@ -547,7 +569,11 @@ namespace lch
                 deadDelay[(size_t) i] = (0.025 + 0.03 * i + c.deadLag * i) * sr;
                 vDead[(size_t) i].delay = deadDelay[(size_t) i];
             }
-            reverb.set (1.6, 2.2 + 1.5 * tDead, 3800.0, 0.8);
+            {
+                const auto& e = kEnv[roomIdx];
+                reverb.set (std::min (2.4, e.size * kSizeRoom[sizeIdx]), e.rt + e.rtDead * tDead, e.damp, e.mod);
+                envSend = e.send; envMain = e.main;
+            }
             dirty = false;
         }
 
@@ -603,6 +629,7 @@ namespace lch
                 voiceRing.push (v);
                 v = vibSample();
             }
+            if (idleG > 0.0) v += idleSample();
             if (harmAmt > 0.001) v += run (vHarm) * harmAmt * 0.8; else vHarm.sleep();
             if (c.mouths > 0.0)
                 for (int i = 0; i < 2; ++i) v += run (vMouth[(size_t) i]) * c.mouths * 0.38;
@@ -798,10 +825,12 @@ namespace lch
             bus.add (wL + echoOut * 0.6, sideL);
             bus.add (wR + echoOut * 0.6, sideR);
 
-            // the cold room
+            // the room (Environment), and how far away you are (Distance: quieter, duller, more room)
             double o[8], rl, rr;
-            reverb.processMulti (deadSum * 0.6 + dblSum * 0.15 + echoOut * 0.25 + v * 0.05 * dead + pw * 0.5, o, rl, rr);
-            spatial.reverb (bus, o, rl * 0.5, rr * 0.5);
+            reverb.processMulti (deadSum * 0.6 + dblSum * 0.15 + echoOut * 0.25 + v * 0.05 * dead + pw * 0.5 + v * envMain + (v + wL + wR) * 0.5 * distS, o, rl, rr);
+            const double rs = envSend * (1.0 + 1.2 * distS);
+            for (double& oo : o) oo *= rs;
+            spatial.reverb (bus, o, rl * 0.5 * rs, rr * 0.5 * rs);
 
             // ---- rot ----
             if (rotNow > 0.002) rotBus();
@@ -812,9 +841,10 @@ namespace lch
             double wp = 0.0;
             for (int i = 0; i < no; ++i) wp += out[i] * out[i];
             wetPow += (wp * 0.5 - wetPow) * powK;
-            wgS += (outGain * mix * (autoLevel ? makeup : 1.0) - wgS) * 0.003;
+            wgS += (outGain * mix * (autoLevel ? makeup : 1.0) * std::pow (10.0, -14.0 * distS / 20.0) - wgS) * 0.003;   // far away is quieter (after Auto Level, which would undo it)
             dgS += (outGain * (1.0 - mix) - dgS) * 0.003;
             for (int i = 0; i < no; ++i) out[i] *= wgS;
+            if (distS > 0.001) for (int i = 0; i < no && i < (int) distLp.size(); ++i) out[i] = distLp[(size_t) i].process (out[i]);
             out[0] += dL * dgS;
             out[1] += dR * dgS;
             limiter.process (out, no);
@@ -845,11 +875,25 @@ namespace lch
             vw.second = (float) std::min (1.0, secLvlNow * 6.0);
             for (int i = 0; i < NDEAD; ++i) vw.deadLevel[(size_t) i] = (float) std::min (1.0, deadLvl[(size_t) i] * 8.0);
             vw.dropouts = dropCount;
+            vw.bark = (float) std::min (1.0, std::abs (gP) / 500.0 + std::abs (gT) / 5.0);
+            vw.barkKind = gestOn ? bark : 0;
+            vw.idle = (float) (idleG * std::min (1.0, idleEnv + 0.2));
+            vw.distance = (float) distS;
+            vw.tier = tier; vw.size = sizeIdx;
         }
 
     private:
         static constexpr int kCtl = 64;
         static constexpr double kLink = 0.8;        // how far the formants follow the pitch (a lower voice is a bigger creature)
+        // Size (Small, Medium, Large, Colossal) and Tier (Minion, Elite, Boss) add to the knobs
+        static constexpr double kSizePitch[4] = { 4.0, 0.0, -4.0, -9.0 }, kSizeThroat[4] = { 4.0, 0.0, -4.0, -8.0 };
+        static constexpr double kSizeRib[4] = { -0.15, 0.0, 0.10, 0.25 }, kSizeSub[4] = { 0.0, 0.0, 0.10, 0.30 }, kSizeRoom[4] = { 0.75, 1.0, 1.2, 1.5 };
+        static constexpr double kTierSub[3] = { 0.0, 0.25, 0.45 }, kTierDead[3] = { 0.0, 0.15, 0.25 }, kTierGrowl[3] = { 0.0, 0.10, 0.20 };
+        static constexpr double kTierDbl[3] = { 0.0, 0.0, 0.35 }, kTierHarm[3] = { 0.0, 0.0, 0.25 };
+        // The rooms: reverb size, RT60 (+ more with the Dead), damping, movement, and how much of it you hear. Tomb is the original room.
+        struct Room { double size, rt, rtDead, damp, mod, send, main; };   // main: how much of your voice goes to the room (Tomb: only the Dead, as before)
+        static constexpr Room kEnv[5] = { { 1.6, 2.2, 1.5, 3800.0, 0.8, 1.00, 0.00 }, { 2.3, 4.2, 1.0, 2600.0, 1.0, 1.30, 0.30 }, { 0.7, 1.2, 0.8, 5200.0, 0.4, 0.90, 0.20 },
+                                          { 1.2, 0.9, 0.5, 6500.0, 1.2, 0.55, 0.14 }, { 2.0, 0.5, 0.2, 9000.0, 0.3, 0.25, 0.04 } };
         static constexpr double kRibW[4] = { 0.9, 0.7, 0.5, 0.4 };
         static constexpr double kRibDecay[4] = { 0.020, 0.016, 0.012, 0.010 };
 
@@ -905,15 +949,41 @@ namespace lch
             const double dt = kCtl / sr;
             growlNow = growlDrift.process (rng, kCtl);
 
+            // ---- phrases: a new take (Variation) and a reaction (Bark) start when a word follows a silence ----
+            {
+                if (lvl < 0.006) silentT += dt;
+                if (lvl > 0.02)
+                {
+                    if (silentT > 0.3)
+                    {
+                        if (vary > 0.001) { varPitch = vary * 1.2 * rng.bip(); varThroat = vary * 1.0 * rng.bip(); varGrowl = vary * 0.12 * rng.bip(); }
+                        if (bark > 0) { gestOn = true; gestT = 0.0; }
+                    }
+                    silentT = 0.0;
+                }
+                if (vary < 0.001) varPitch = varThroat = varGrowl = 0.0;
+                if (fireBark) { fireBark = false; if (bark > 0) { gestOn = true; gestT = 0.0; } }
+                updateGesture (dt);
+            }
+
             // ---- smooth what the knobs move (no zipper noise, no clicks on preset or creature changes) ----
             const double cf = snap ? 1.0 : 0.12, tf = snap ? 1.0 : 0.03;
             snap = false;
             auto sm = [cf] (double& x, double t) { x += (t - x) * cf; if (t == 0.0 && x < 0.0015) x = 0.0; };
             sm (ribAmt, tRib); sm (rasp, tRasp); sm (dead, tDead); sm (dblAmt, tDbl); sm (subAmt, tSub);
             sm (harmAmt, tHarm); sm (spirit, tSpirit); sm (chorus, tChorus); sm (echoAmt, tEcho);
-            sm (hex, tHex); sm (growl, tGrowl);
-            pitchS += (pitchSt - pitchS) * (cf > 0.5 ? 1.0 : 0.08);
-            throatS += (throat - throatS) * (cf > 0.5 ? 1.0 : 0.08);
+            sm (hex, tHex); sm (growl, std::max (0.0, std::min (1.0, tGrowl + varGrowl + gG)));
+            sm (distS, tDist);
+            pitchS += (pitchSt + varPitch + gP * 0.01 - pitchS) * (cf > 0.5 ? 1.0 : 0.08);
+            throatS += (throat + varThroat + gT - throatS) * (cf > 0.5 ? 1.0 : 0.08);
+            {
+                const double fcD = 20000.0 * std::pow (0.09, distS);   // far away: duller
+                for (auto& l : distLp) l.c = sk::lpCoef (fcD, sr);
+                const bool wantIdle = idleType > 0 && silentT > 0.35;
+                idleG += ((wantIdle ? 1.0 : 0.0) - idleG) * (wantIdle ? 0.03 : 0.25);
+                if (! wantIdle && idleG < 0.002) idleG = 0.0;
+                if (idleType == 2) idleBp2.bandpass (sr, 650.0 + 450.0 * idleEnv, 7.0);
+            }
             {
                 const double ldb = 20.0 * std::log10 (lvl + 1.0e-6);
                 dynS += (sk::clampd ((ldb + 40.0) / 30.0, 0.0, 1.0) - dynS) * 0.08;   // -40 dB .. -10 dB
@@ -1011,7 +1081,7 @@ namespace lch
             // rot creeps in while you play
             if (decay == 0) rotRamp = 1.0;
             else if (lvl > 0.003) rotRamp = std::min (1.0, rotRamp + dt / (decay == 1 ? 90.0 : 15.0));
-            rotNow = std::min (1.0, rotKnob * rotRamp + (rotKnob > 0.001 ? c.rotBias * rotRamp : 0.0));
+            rotNow = std::min (1.0, rotKnob * rotRamp + (rotKnob > 0.001 ? c.rotBias * rotRamp : 0.0) + gR);
 
             // the dead drift
             for (int i = 0; i < NDEAD; ++i)
@@ -1073,6 +1143,92 @@ namespace lch
             bits = rotNow > 0.25 ? std::pow (2.0, 16.0 - 12.0 * (rotNow - 0.25) / 0.75) : 0.0;
             holdLen = rotNow > 0.4 ? 1 + (int) (5.0 * (rotNow - 0.4) / 0.6) : 1;
             possFlash *= 0.93;
+        }
+
+        // Barks: what the creature does when a word starts (cents, throat semitones, growl and rot, all added to the knobs).
+        void updateGesture (double dt)
+        {
+            if (! gestOn || bark == 0) { gP = gT = gG = gR = 0.0; return; }
+            gestT += dt;
+            const double t = gestT, A = barkAmt, tp = sk::twoPi;
+            auto ex = [] (double x) { return std::exp (-x); };
+            gP = gT = gG = gR = 0.0;
+            switch (bark)
+            {
+                case 1:   // attack: a sharp snap up, then it settles
+                    gP = A * 350.0 * ex (t / 0.10);
+                    gT = -2.0 * A * ex (t / 0.25);
+                    gG = 0.35 * A * ex (t / 0.40);
+                    break;
+                case 2:   // pain: a yelp that falls under itself and shakes
+                    gP = A * (700.0 * ex (t / 0.08) - 250.0 * (1.0 - ex (t / 0.08)) * ex (t / 0.5)) + A * 60.0 * std::sin (tp * 9.0 * t) * ex (t / 0.6);
+                    gT = 2.0 * A * ex (t / 0.3);
+                    gG = 0.20 * A * ex (t / 0.5);
+                    break;
+                case 3:   // death: a long dive, the throat falls open, it rots away
+                    gP = -A * 1200.0 * (1.0 - ex (t / 1.0));
+                    gT = -5.0 * A * (1.0 - ex (t / 1.2));
+                    gG = 0.50 * A * (1.0 - ex (t / 0.8));
+                    gR = 0.60 * A * (1.0 - ex (t / 1.2));
+                    break;
+                case 4:   // alert: a rise and hold
+                    gP = A * 700.0 * (1.0 - ex (t / 0.06)) * ex (t / 1.5);
+                    gT = 1.5 * A * ex (t / 1.0);
+                    gG = 0.10 * A * ex (t / 1.0);
+                    break;
+                default:  // taunt: a slow mocking wobble
+                    gP = A * 180.0 * std::sin (tp * 1.6 * t) * (1.0 - ex (t / 0.3)) * ex (t / 3.0);
+                    gT = 1.5 * A * std::sin (tp * 0.8 * t) * ex (t / 3.0);
+                    gG = 0.25 * A * (1.0 - ex (t / 0.3)) * ex (t / 3.0);
+                    break;
+            }
+            if (bark != 3 && t > 5.0) gestOn = false;            // the others fade by themselves
+            if (bark == 3 && silentT > 1.0) gestOn = false;       // a death holds until the voice stops
+        }
+
+        // Idle: breath, wheeze, purr or snore while you are silent (through the same throat and chest).
+        inline double idleSample()
+        {
+            idlePh += idleRate / sr;
+            if (idlePh >= 1.0)
+            {
+                idlePh -= 1.0;
+                const double base = idleType == 3 ? 0.40 : idleType == 4 ? 0.22 : idleType == 2 ? 0.30 : 0.28;
+                idleRate = base * (0.85 + 0.3 * rng.uni());
+                idleAmp = 0.8 + 0.4 * rng.uni();
+            }
+            const double p = idlePh;
+            double e = 0.0;                                            // inhale small, then exhale big
+            if (p < 0.38) { const double q = sk::sin01 (0.5 * p / 0.38); e = 0.55 * q * q; }
+            else if (p >= 0.46 && p < 0.92) { const double q = sk::sin01 (0.5 * (p - 0.46) / 0.46); e = q * q; }
+            idleEnv = e;
+            const double n = rng.bip();
+            double y = 0.0;
+            switch (idleType)
+            {
+                case 1: y = idleBp.process (n) * e * 1.6; break;
+                case 2: y = (idleBp2.process (n) * 2.4 + idleBp.process (n) * 0.35) * e; break;
+                case 3:
+                {
+                    purrPh += 26.0 * (1.0 + 0.04 * growlNow) / sr;
+                    if (purrPh >= 1.0) { purrPh -= 1.0; purrAlt = ! purrAlt; }
+                    purrOsc += 88.0 / sr;
+                    if (purrOsc >= 1.0) purrOsc -= 1.0;
+                    const double pulse = std::exp (-purrPh * 9.0) * (purrAlt ? 1.0 : 0.6);
+                    y = purrLp.process (pulse * (0.9 * sk::sin01 (purrOsc) + 0.5 * n)) * (0.65 + 0.35 * sk::sin01 (p)) * 2.2;
+                    break;
+                }
+                default:
+                {
+                    snorePh += 30.0 / sr;
+                    if (snorePh >= 1.0) snorePh -= 1.0;
+                    const double fl = 0.35 + 0.65 * (0.5 + 0.5 * sk::sin01 (snorePh));
+                    y = idleBp.process (n) * (p < 0.46 ? e * fl * 2.8 : e * 0.8);
+                    break;
+                }
+            }
+            static constexpr double kIdleGain[5] = { 0.0, 1.0, 1.5, 0.55, 1.4 };
+            return y * idleAmp * idleLvl * idleG * 0.16 * kIdleGain[idleType];
         }
 
         // Possession: pitch jumps, octave drops, stutters, more and wilder with the knob.
@@ -1228,6 +1384,17 @@ namespace lch
         double subAmt = 0, dblAmt = 0, loose = 0.4, harmAmt = 0, spirit = 0, chorus = 0, chorusHz = 0.6, tremble = 0, trembleHz = 5;
         double hex = 0, hexHz = 90, echoAmt = 0, echoD = 18000, echoFb = 0.4, echoTail = 0, vibDepth = 0, hexPh = 0, chPh = 0;
         bool snap = true, inputVoice = true, voicedNow = false;
+        // game: takes, barks, size and tier, place, idle
+        double vary = 0, barkAmt = 0.7, tDist = 0, distS = 0, idleLvl = 0.5, envSend = 1.0, envMain = 0.0, silentT = 10.0, idleG = 0;
+        int bark = 0, sizeIdx = 1, tier = 0, roomIdx = 0, idleType = 0;
+        double varPitch = 0, varThroat = 0, varGrowl = 0;
+        bool gestOn = false, fireBark = false;
+        double gestT = 0, gP = 0, gT = 0, gG = 0, gR = 0;     // the bark now: cents, throat semitones, growl and rot added
+        double idlePh = 0, idleRate = 0.3, idleAmp = 1, idleEnv = 0, idleOut = 0, purrPh = 0, purrOsc = 0, snorePh = 0;
+        bool purrAlt = false;
+        sk::Biquad idleBp, idleBp2;
+        sk::Lp1 purrLp;
+        std::array<sk::Lp1, sk::MaxV> distLp;
         double wgS = 0, dgS = 0, dynS = 0, growlE = 0, periodNow = 400, lvlSlow = 0;
         int latD = 1920, onsetHold = 0;
         struct Tone { double f[3] { 260, 920, 2200 }, g[3] { 15, 9, 11 }, tilt = -4, rib0 = 7.2, rib1 = 11.5, lp = 8500, hp = 40; } tn;
