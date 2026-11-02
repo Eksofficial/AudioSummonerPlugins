@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.0.0 | Gauntlet | 1.2.0 |
 | Upmix71 | 1.1.0 | Castbound | 1.1.0 |
-| Matterize | 1.0.0 | Leviathan | 1.2.0 |
+| Matterize | 1.0.0 | Leviathan | 1.3.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.1 | Lich | 1.5.0 |
 | Siegecraft | 1.3.0 | | |
@@ -71,6 +71,15 @@ Engine rebuild (step 1 of the Lich rework; UI and game features come next). Offl
 - **Possession** now strikes when a syllable starts, not at random moments.
 - **Auto Level** range narrowed (-12 to +11 dB) and a little slower.
 - New parameter appended (`input`); old sessions open, but presets sound different (cleaner, less comb-like).
+
+### Leviathan 1.3.0 (2026-11-02, pushed; not built or auditioned yet)
+- **The creature really answers.** It listens for phrases (a phrase ends when you pause, or after 4 s of playing on), remembers the last one, and replies with it in its voice. New **Answer** (Always, Often, Sometimes, Rarely, On Command): it never leaves more than 2, 4 or 8 phrases unanswered. "Creature Answers" is now **Replies After You** (off: it joins in live). No more missed onsets on pads and quiet playing.
+- **CALL IT and CALL A WHALE work with no input**: they use the last phrase (or the last 2.5 s). They also restart a call in progress.
+- **Louder, clearer creature**: gentler distance law and a higher far-away filter floor; the Leviathan gains a one-octave-down voice you can hear on small speakers and a working growl (it was almost inaudible).
+- **Whale Song rebuilt**: the whale is the last phrase drawn out tape-style (3 s or more) with its pitch gliding up and down, no longer three octaves down and band-passed to nothing. Louder; another whale answers.
+- **Encounter** (new page): Lurking (as before), Stalking (it closes in while you play, drifts off in silence) or **World Serpent** (a cycle of Encounter Length: dormant, stirring, rising, surfacing with a roar, coiling, sinking). **Coil**: it circles you, its body trailing round you later and darker. **Surge**: at the surface the water snaps open, the mix ducks, the tail blooms, the roar is louder. The map shows the stage and the surfacing; SUMMON starts a cycle.
+- Presets: 9 new (Call and Response, Jormungandr Stirs, The Eye Opens, Coil Closing, World Serpent Surfaces, Black Lake Boat, Sleeping Giant, Choir of the Drowned, Ragnarok Tide), the old creature presets are louder and answer; "Whispers Below" now has the Whispers creature (it had the Deep One). New params only on old sessions: they open with Answer Often, Lurking, Coil 0.
+- Offline test: `Leviathan/tests/t_lvt.cpp`.
 
 ### Corruption 1.0.0, Congregation 1.0.0 (2026-11-02, pushed; not built or auditioned yet)
 - **Cantrips II ("Rites")**: two new free plugins in a new vector frame, `SkRite.h`: a ritual circle, sigil dials standing on its ring, no pixels, smooth scaling. Palette and look are set per plugin with `sk::rite::pal()`.

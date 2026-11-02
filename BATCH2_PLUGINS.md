@@ -68,9 +68,10 @@ place (the abyss, kelp clicks, the trench, a groaning hull, cracking ice), and
 voices the creature: the **Drowned Choir** (your sound as a slow, wrong chord),
 the **Leviathan** (two and three octaves down, growling), **Whispers** (your
 sound backwards, circling you) or the **Deep One** (a vast groan far below).
-**Creature Answers** makes it repeat you a moment later. Creatures arrive after
+**Answer** sets how often it replies to your last phrase (Always to On Command; **Replies After You** off makes it join in live). Creatures arrive after
 their time of flight through water. **Submerge** is automatable for dives. Drag
 the map up/down to dive, sideways to move the creature.
+The encounter (1.3.0): **Lurking**, **Stalking** (it closes in while you play) or **World Serpent** (dormant, stirring, rising, surfacing, coiling, sinking), with **Coil** (it circles you, its body trailing round you) and **Surge** (the surfacing: water snaps open, the mix ducks, the tail blooms). SUMMON starts a cycle; CALL IT and CALL A WHALE work with no input.
 The voices of the deep (1.2.0, in place of the bubbles): **Whale Song** (whales
 sing your sound back from far away, stretched slow, an octave down, rising and
 falling, and another answers from the other side; CALL A WHALE), **Undertow**

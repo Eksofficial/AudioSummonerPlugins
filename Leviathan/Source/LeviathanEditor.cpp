@@ -288,9 +288,23 @@ void LeviMap::paint (juce::Graphics& g)
         else if (view.creature == 2) y = juce::jmin (floorY() - 30.0f, youY + 60.0f + 20.0f * std::sin ((float) time * 0.2f));
         else if (view.creature == 3) y = juce::jmax (sy + 30.0f, youY - 40.0f);
         else y = youY + 30.0f * std::cos (view.creatureAz);
+        if (view.encMode == 2) y = juce::jmap (juce::jlimit (0.0f, 1.0f, (view.prox - 0.3f) / 0.7f), y, sy + 30.0f);   // it rises to the surface
         const float scale = juce::jlimit (0.35f, 1.4f, 60.0f / (d + 20.0f) + 0.35f);
         const float facing = std::cos (view.creatureAz * 0.5f + (float) time * 0.01f) > 0.0f ? -1.0f : 1.0f;
         drawCreature (g, view.creature, { cx + hx, y }, scale, view.creatureCall, facing);
+    }
+
+    // the surfacing: the water breaks
+    if (haveView && view.surge > 0.02f)
+    {
+        g.setColour (skc::spark.withAlpha (0.5f * view.surge));
+        g.fillRect (0.0f, sy - 2.0f, b.getWidth(), 4.0f);
+        for (int r = 1; r <= 3; ++r)
+        {
+            const float rr = (1.0f - view.surge) * 160.0f * (float) r + 10.0f;
+            g.setColour (skc::spark.withAlpha (0.4f * view.surge / (float) r));
+            g.drawEllipse (cx + std::sin (view.creatureAz) * 120.0f - rr, sy - rr * 0.12f, rr * 2.0f, rr * 0.24f, 1.2f);
+        }
     }
 
     // whales singing far off: long dark shapes at the edge of the light
@@ -359,7 +373,8 @@ void LeviMap::paint (juce::Graphics& g)
     g.setColour (skc::dim);
     g.setFont (skc::sans (9.5f, true));
     if (haveView && view.creature > 0)
-        g.drawText (juce::String (kCreatures[view.creature]).toUpperCase() + "  " + juce::String (juce::roundToInt (view.creatureDist)) + " m",
+        g.drawText (juce::String (kCreatures[view.creature]).toUpperCase() + "  " + juce::String (juce::roundToInt (view.creatureDist)) + " m"
+                        + (view.encMode == 2 ? juce::String ("  -  ") + kStages[view.stage] : juce::String()),
                     juce::Rectangle<float> (b.getRight() - 220.0f, sy + 32.0f, 208.0f, 12.0f), juce::Justification::centredRight, false);
     g.drawText (juce::String (kSpaces[space]).toUpperCase(), juce::Rectangle<float> (b.getRight() - 220.0f, floorY() + 14.0f, 208.0f, 12.0f),
                 juce::Justification::centredRight, false);
@@ -386,7 +401,7 @@ void LeviMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pDepth
 //==============================================================================
 LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
     : Editor (p, { "Levia", "than", "one sound below the surface",
-                   "LEVIATHAN", "UNDERWATER WORLD", { "WATER", "LIFE", "SPACE", "OUTPUT" }, sk::ui::Emblem::tentacle, 1 }),
+                   "LEVIATHAN", "UNDERWATER WORLD", { "WATER", "LIFE", "ENCOUNTER", "SPACE", "OUTPUT" }, sk::ui::Emblem::tentacle, 1 }),
       typed (p), map (p)
 {
     setMap (map);
@@ -410,7 +425,6 @@ LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
     choices (1, pCreature, 3);
     row (1, pCreatureLevel, "Level");
     row (1, pCreatureDist, "Distance");
-    toggle (1, pCreatureFeed);
     row (1, pCurrent);
     button (1, "CALL IT", [this] { typed.sendCommand (cmdCall); });
     heading (1, "SONAR");
@@ -419,17 +433,27 @@ LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
     row (1, pSonarRange, "Range");
     button (1, "PING", [this] { typed.sendCommand (cmdPing); });
 
-    heading (2, "SPACE");
-    choices (2, pSpace, 3);
-    row (2, pTail);
-    row (2, pSpaceSounds);
+    heading (2, "ANSWERS");
+    choices (2, pAnswer, 3);
+    toggle (2, pCreatureFeed);
+    heading (2, "ENCOUNTER");
+    choices (2, pEncounter, 3);
+    row (2, pEncTime, "Length");
+    row (2, pCoil);
+    row (2, pSurge);
+    button (2, "SUMMON", [this] { typed.sendCommand (cmdRise); });
 
-    heading (3, "OUTPUT");
-    row (3, pWidth);
-    row (3, pDry);
-    row (3, pCeiling);
-    outputSection (3);
-    button (3, "RESEED", [this] { typed.reroll(); });
+    heading (3, "SPACE");
+    choices (3, pSpace, 3);
+    row (3, pTail);
+    row (3, pSpaceSounds);
+
+    heading (4, "OUTPUT");
+    row (4, pWidth);
+    row (4, pDry);
+    row (4, pCeiling);
+    outputSection (4);
+    button (4, "RESEED", [this] { typed.reroll(); });
 
     finish();
 }
