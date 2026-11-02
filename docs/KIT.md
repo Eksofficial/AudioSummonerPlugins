@@ -13,6 +13,7 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 | `SkSpatial.h` | Output: stereo, binaural, 5.1, 7.1. Engines mix into a `Bus` with `Pan`s from `Spatial::place / placePan / bed / reverb`, then `render` (L R C LFE Ls Rs Lsr Rsr). `BinObj` for near-field sources. |
 | `SkUI.h` | Big-plugin editor: `skc` colours and fonts, Classic / Grimoire styles, `Editor` (frame 0 = war table, 1 = Codex with `book` ribbon), `MapBase`, `Row`, `ToggleRow`, `ChoiceGrid`, `Knob`, `TextButton`, `custom()` panels, `Emblem`s, `makeEditor`. |
 | `SkRite.h` | Cantrips II ("Rites"): a vector window with a ritual circle: `Stage` (the circle scene, you draw it), `Node` (a sigil dial standing on the ring), `RiteButton`, `Chip` (presets), `Row` / `ToggleRow` (drawer), `DragSet` (drag one or several rendered files out), `Editor`, smooth-scaling `Window`, `pal()`. |
+| `SkRiteSound.h` | Opt-in helpers for rites that keep a sound of their own: `SoundBox` (load, forget, thumbnail, version) and `TakeSet` (a background render of a set of files that follows the sound and the settings; keep-or-delete on close). Grindstone, Ouroboros, Farcall. |
 | `SkCantrip.h` | Cantrip editor (480 x 420, half-step scaling): `Scene` (224 x 126 pixel scene), `Pix`, `makeSprite`, 5 x 7 pixel font, `Bar`, `BigButton`, drawer (`setting`, `settingButton`, opt-in `settingPage`/`settingRow`), `makeEditor`. |
 | `SkRender.h` | One-shot renders and drag-out: `loadPacked`, `renderOneShot`, `Renderer` (background thread), `DragChip`, `OneShot`, `setMemorySlot`, `loadFileToSlot`, render folder cleanup. |
 | `SkCapture.h` | ARM INPUT: record the next sound into memory slot 0. |
@@ -58,7 +59,7 @@ engine).
   Portal (Batch II, "BOOK II"); Descent (Batch III, "BOOK III").
 - Kit, cantrips: Gnomicide, Mimic, Bonecrawl, It's Coming, Goblin Gate,
   Bramble, Polymorph, Sir Longbody.
-- Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation, ONO.
-- Memory (captured/loaded audio): Bramble, Castbound, Corruption, Goblin Gate, ONO,
+- Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall.
+- Memory (captured/loaded audio): Bramble, Castbound, Corruption, Farcall, Goblin Gate, Grindstone, Ouroboros, ONO, Tongues,
   Hearth, Loot, Siegecraft.
 - Own code (pre-kit): Warband, Upmix71, Matterize, QuickSolo71.

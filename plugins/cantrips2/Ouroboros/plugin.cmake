@@ -1,0 +1,10 @@
+# Ouroboros: turn any sound into a seamless loop, with the join hunted down and hidden (Cantrip II, VST3)
+
+summoner_add_plugin(Ouroboros Ourb Fx
+    ${CMAKE_CURRENT_LIST_DIR}/Source/OuroborosProcessor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/OuroborosProcessor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/OuroborosEditor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/OuroborosEditor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/OuroborosDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/OuroborosParams.h
+)

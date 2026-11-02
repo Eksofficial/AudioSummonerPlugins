@@ -19,6 +19,22 @@ on:
         description: 'ONO'
         type: boolean
         default: false
+      grindstone:
+        description: 'Grindstone'
+        type: boolean
+        default: false
+      tongues:
+        description: 'Tongues'
+        type: boolean
+        default: false
+      ouroboros:
+        description: 'Ouroboros'
+        type: boolean
+        default: false
+      farcall:
+        description: 'Farcall'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -50,5 +66,37 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Ono
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  grindstone:
+    if: ${{ inputs.grindstone }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Grindstone
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  tongues:
+    if: ${{ inputs.tongues }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Tongues
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  ouroboros:
+    if: ${{ inputs.ouroboros }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Ouroboros
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  farcall:
+    if: ${{ inputs.farcall }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Farcall
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

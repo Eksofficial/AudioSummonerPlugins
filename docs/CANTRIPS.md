@@ -270,11 +270,11 @@ The audition and the dragged file are the same render. Free (no licence).
 
 # Cantrips II: Rites
 
-Two cantrips in a new frame, `SkRite.h`: a dark window with a ritual circle for a face (vector, no pixels, scales
+Seven cantrips in a new frame, `SkRite.h`: a dark window with a ritual circle for a face (vector, no pixels, scales
 smoothly from 0.7x to 2.5x). The scene lives in the circle; the controls are **sigil dials** standing on its ring (drag up
 and down, double-click for the default, choices step); one row of big buttons and a drag-out chip sit under it. `?`
-explains the rite, the gear opens the settings (output, ceiling, listening). Both are free, and both are made for games:
-they render files you take into your engine's project.
+explains the rite, the gear opens the settings (output, ceiling, listening). They are free, and made for games or sound design:
+most render files you take into your engine's project.
 
 ## Corruption - take any sound from clean to cursed, in five stages
 (Shown as CORRUPTION; 1.0.0.) A bone-white sun at the middle is eaten by a dark disc as the dial turns: drag up and down
@@ -325,3 +325,55 @@ hear it; drag them all out of the chip as mono 24-bit WAVs. **SUMMON** renders a
 - Takes are kept in the session (memory slots) and rendered again whenever a setting changes. Changing the creature, the sound
   or the source plays the first take when it is ready.
 
+## Grindstone - walk through a sound with your hand; moths turn the slice into a drone
+(Shown as GRINDSTONE; 1.0.0; free.) ARM INPUT and play something (or drop a file on the wheel) and the sound is drawn round the ring with
+a flame on it: the playhead. **Drag round the ring** (or automate **Position**) and the tiny slice under the flame keeps playing: go through
+the sound slowly, fast, backwards, or stand on one instant. Move at exactly the sound's own speed and you hear the recording as it was.
+- **Slice** (10 to 400 ms): the size of the slice that keeps playing. Small is gritty and exact, large is soft. **Pitch** (+/-24 st) shifts
+  the slice, independent of how fast you move. **Glide** (0 to 500 ms) is how smoothly the flame follows you and your automation.
+- **Run** is a motor: the playhead moves from Position at **Speed** (100% = the sound at its own speed, 0 = frozen, negative = backwards);
+  turning it off returns to Position.
+- **Moths** (0 to 100%): moths gather round the flame. Each plays its own long, soft slice of the sound near the playhead, wandering
+  through it (**Wander**, up to 1.5 s each way) on its own slow path, a little detuned, in its own place in the stereo field, breathing in and
+  out. Stand still and the slice becomes an evolving drone. **NEW MOTHS** releases a different swarm; Lock Randomness keeps one.
+- It plays live on the track (Pass input in the settings lets the track through). Everything is automatable, so record the Position lane in
+  your DAW to print a performance.
+- How it works: Hann grains a quarter-window apart (the windows add to a constant), each centred on where the playhead was, read at the pitch
+  ratio. Moths are separate half-window-hop streams with long grains. See `GrindstoneDsp.h`.
+
+## Tongues - your voice re-spoken in an invented language
+(Shown as TONGUES; 1.0.0; free.) ARM INPUT and say something (or drop a file on the tablets), choose a **language**, and up to eight **takes**
+appear as cards: each says something different, with your timing, rhythm and melody. Click a card to hear it; drag them out of the chip as
+mono 24-bit WAVs. **SUMMON** makes a fresh batch. Made for NPC chatter, crowd babble and creature speech.
+- **Languages**: Elvish (soft, open, flowing), Dwarvish (low, round, guttural), Orcish (harsh, flat, barked), Goblin (high, nasal, quick),
+  Draconic (slow, vast, hissing), Spirit (whispered, hollow, half-heard). Each has its own vowels, consonants, register, grit and pace.
+- **Dials**: **Size** (throat and voice), **Pitch**, **Lilt** (how much of your melody is kept: 50% as spoken, 0% flat, 100% sing-song),
+  **Mumble** (crisp syllables to a slur), **Rasp**, **Breath** (up to a whisper), **Variety** (how different the takes are: 0 = the same
+  words every time). Drawer: **Takes** (1 to 8), Output, Ceiling.
+- **How it works**: it uses ONO's source-filter engine. Your speech is analysed (pitch, loudness, voiced / unvoiced) and a new voice is rendered
+  from it; each loudness peak is a syllable and gets a vowel from the language (formants gliding into the next), and every unvoiced stretch
+  becomes one of the language's consonants. It does not turn your words into other words: it changes what the mouth is doing.
+
+## Ouroboros - the serpent that bites its own tail: seamless loops from any sound
+(Shown as OUROBOROS; 1.0.0; free.) ARM INPUT and play something (or drop a file on the ring): the sound is drawn round the ring, the stretch that
+becomes the loop is lit, and where the tail meets the head the serpent bites. **AUDITION** (or double-click the ring) plays the loop on the
+track; the middle shows its length and how well the join matches. The loop is rendered in the background as you change things: **drag it out**
+of the chip.
+- **Length**: the whole sound, or 1 to 30 s taken from it. **Start**: where in the sound a shorter loop is taken from.
+- **Match**: how widely it hunts for the best join. The loop can come out a little different from the length you asked for.
+- **Seam** (4 to 50% of the loop): how long the join is. **Smear**: blurs the join in time with a few grains (zero at both ends of the join) so a
+  hit or a word at the seam melts instead of repeating.
+- How it works: a coarse correlation search on a decimated copy, then a fine one at full rate, finds where the sound at the end best continues
+  into the start; the head is faded into the tail's continuation with a correlation-adaptive law (equal gain when they agree, equal power when they
+  don't), levels matched. Sample-exact wrap. Hits and one-shots with nothing sustained cannot be looped, and the join score says so.
+
+## Farcall - a sound at a distance, behind a wall, around a corner or under water
+(Shown as FARCALL; 1.0.0; free.) A bell stands out on the field and you stand at the middle: **drag the bell** out or in to set the distance.
+- **Distance** (a share of **Range**, 5 to 1000 m): level falls, the **air** eats the highs (Air), and the place takes over from the direct
+  sound (**Room**; **Space**: Open Field, Forest, Canyon with echoes, Hall, Cave).
+- **Barrier** puts something in the way, **Amount** is how much: a **Wall** (dark and quiet, a muffled room), a **Corner** (only the bent sound
+  arrives: dull, off to one side, with reflections and more of the place), **Water** (very dark, a slow wobble, a low resonance). The barrier fades in
+  and out, so Distance and Barrier can be automated.
+- It works live on the track, and holds a sound of its own: ARM INPUT (or drop a file), then PERFORM. In the background it renders the sound
+  **Near, Mid, Far, through a Wall, around a Corner, under Water**, and as the dial is now. With **Match levels** (drawer) every take is brought to the
+  loudness of the original, so your game engine's own distance curve does the fading. Drag the set out of the chip.
