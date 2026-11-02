@@ -46,10 +46,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Grindstone | 1.0.0 |
 | | | Tongues | 1.0.0 |
 | | | Ouroboros | 1.0.0 |
-| | | Farcall | 1.0.0 |
+| | | Farcall | 1.0.1 |
 
 ## Changelog
 Newest first.
+
+### Farcall 1.0.1 (2026-11-02, pushed; not built or auditioned yet)
+- Fix: the first CI build failed on `juce::jmax` with a brace list in the editor; now a three-argument call. Other plugins from the last commit have not been built yet.
 
 ### Grindstone 1.0.0, Tongues 1.0.0, Ouroboros 1.0.0, Farcall 1.0.0 (2026-11-02, pushed; not built or auditioned yet)
 - **Four new free plugins in Cantrips II (Rites frame)**, plus a new opt-in kit header, `SkRiteSound.h` (`SoundBox`: load / forget / thumbnail of "your sound"; `TakeSet`: a background render of a set of files that follows the sound and the settings, with the chip's keep-or-delete handling). Nothing existing changed.

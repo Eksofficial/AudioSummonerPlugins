@@ -360,7 +360,7 @@ void FarcallEditor::tick()
         armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
         nodes7[0]->lit = juce::jlimit (0.0f, 1.0f, v.in);
         nodes7[3]->lit = v.wet;
-        nodes7[5]->lit = juce::jmax ({ v.wall, v.corner, v.water });
+        nodes7[5]->lit = juce::jmax (v.wall, v.corner, v.water);
         for (auto* n : { nodes7[0], nodes7[3], nodes7[5] }) n->repaint();
     }
     if (msgTicks > 0) --msgTicks;
