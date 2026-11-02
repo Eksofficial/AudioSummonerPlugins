@@ -225,4 +225,35 @@ the creatures currently grazing in the paddock.
   spiral, and every creature transforms simultaneously with an audio pitch sweep.
 - Drawer: Rubber Squeak Mode, Ceiling, listening settings. Free (no licence).
 
+## Sir Longbody - stretch any sound without changing its pitch
+(Shown as SIR LONGBODY; the plugin and its files are named SirLongbody.)
 
+The mirror image of Goblin Gate: Goblin Gate moves pitch and speed together,
+Sir Longbody changes the length and keeps the pitch. **ARM INPUT** and play
+your track: the next sound is recorded in stereo (up to 30 s; it stops after
+**Stop After Silence**, at 30 s, or when you press it again). Or drop a file on
+the hall (kept exactly as it is), or LOAD FILE in the drawer.
+
+**Drag the dachshund's back end** to stretch or squeeze the sound, 0.25x to 8x
+(it clicks onto 0.25x, 0.5x, 1x, 2x, 4x, 8x when close; Shift for fine; scroll
+over the scene works too, or use the **Stretch** bar). His body grows longer,
+segment by segment, and stubby legs keep appearing to hold him up. The blanket
+on his back is your sound. **Click his head** to listen (the first time at a new
+setting he needs a moment to stretch it). The scroll under the button is always
+the current version: **drag it into your DAW** (right-click to save a copy).
+
+- **Smear**: clean to ghostly. It scatters the phases (and the grain
+  positions) toward random, which at 4-8x gives a washed-out, floating sound.
+- **Wag**: a little speed wobble (the tail wags with it). The pitch never moves.
+- Drawer: **Keep Attacks** (drum hits, plucks and consonants play at their own
+  speed and only what is held between them is stretched; 0 stretches
+  everything), **Single Voice** (Auto / Off / Always), Stop After Silence,
+  Level, Track, Ceiling, listening settings, LOAD FILE and FORGET.
+
+Inside: a phase-locked phase vocoder in two window sizes (a long one for the
+lows, a short one for the highs); attacks kept at 1x with the phase reset, the
+stretch between them adjusted so the whole still comes out exactly Stretch x as
+long; a tonal / percussive split, with the percussive part re-placed as grains;
+for a single clear voice, pitch-synchronous grains (Lich's pitch tracker decides,
+automatically); both channels share one phase advance so the stereo image holds.
+The audition and the dragged file are the same render. Free (no licence).

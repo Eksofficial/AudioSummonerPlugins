@@ -35,6 +35,10 @@ on:
         description: 'Polymorph'
         type: boolean
         default: false
+      sirlongbody:
+        description: 'Sir Longbody'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -98,5 +102,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Polymorph
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  sirlongbody:
+    if: ${{ inputs.sirlongbody }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: SirLongbody
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

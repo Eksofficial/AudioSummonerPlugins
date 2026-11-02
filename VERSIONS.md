@@ -40,10 +40,29 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.0.0 |
 | | | Polymorph | 1.5.0 |
 | Descent | 1.1.0 | Myconid | 1.1.2 |
-| Legion | 1.0.0 | | |
+| Legion | 1.0.0 | SirLongbody | 1.0.0 |
 
 ## Changelog
 Newest first.
+
+### Sir Longbody 1.0.0 (2026-11-02, pushed; not built or auditioned yet)
+- New free cantrip: record a sound from the track (stereo, up to 30 s) or drop a
+  file, stretch it from 0.25x to 8x without changing its pitch (drag the
+  dachshund's back end), listen (click his head) and drag the result into your
+  DAW. Smear (clean to ghostly) and Wag (a little speed wobble). 16 presets.
+- The stretch: phase-locked phase vocoder in two window sizes (long for the
+  lows, short for the highs); attacks kept at 1x with phase reset, so the whole
+  still comes out Stretch x as long; tonal / percussive split (HPSS) with the
+  percussive part re-placed as grains; pitch-synchronous grains for a single
+  clear voice (Lich's YIN tracker, switched on automatically); one shared phase
+  advance for both channels. The audition plays the same render as the file.
+- Checked and tightened before the first push: 1x with Smear and Wag at 0 is now
+  the sound itself, exactly (it used to run the whole vocoder, about -45 dB off);
+  a long render needs less memory (the pitch grains hand over their buffers);
+  stereo image, loudness, clicks at the joins and a 60-sound fuzz are tested
+  (`SirLongbody/tests/`, also under the address and undefined-behaviour
+  sanitizers).
+- Kit: a dog emblem for the seal (nothing else changes).
 
 ### Legion 1.0.0 (2026-11-01, pushed; not built or auditioned yet)
 - New plugin, Warband's partner: one sound (a step, a scrape, a hit, a call) becomes up to 32 copies standing around you, in stereo, binaural, 5.1 or 7.1. Free (no licence key).
