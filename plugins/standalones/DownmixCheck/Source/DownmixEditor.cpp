@@ -325,7 +325,7 @@ void DownmixCheckAudioProcessorEditor::drawAnalysis (juce::Graphics& g)
     const float w = analysisRect.getWidth() / 4.0f;
     for (int i = 0; i < 4; ++i)
     {
-        const auto r = juce::Rectangle<float> (analysisRect.getX() + w * (float) i, analysisRect.getY() + 28.0f, w, 58.0f);
+        auto r = juce::Rectangle<float> (analysisRect.getX() + w * (float) i, analysisRect.getY() + 28.0f, w, 58.0f);
         g.setColour (reads[i].warn ? fab::amber : fab::text);
         g.setFont (fab::sans (17.0f, true));
         g.drawFittedText (reads[i].value, r.removeFromTop (34.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);

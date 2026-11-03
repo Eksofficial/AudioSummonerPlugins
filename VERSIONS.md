@@ -47,11 +47,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tongues | 1.1.0 |
 | | | Ouroboros | 1.0.1 |
 | | | Farcall | 1.1.1 |
-| DownmixCheck | 1.0.0 | | |
+| DownmixCheck | 1.0.1 | | |
 | Loudmark | 1.0.0 | | |
 
 ## Changelog
 Newest first.
+
+### DownmixCheck 1.0.1 (2026-11-03, pushed; not built or auditioned yet)
+- Fix: the first CI build failed (`removeFromTop` on a const rectangle in the analysis readouts).
 
 ### DownmixCheck 1.0.0 (2026-11-03, pushed; not built or auditioned yet)
 - New (free): 7.1 in/out downmix checker. Listen to the 7.1, 5.1, stereo or mono fold (ITU, loud surrounds, Dolby style or custom coefficients) with level loss, correlation, mono-collapse and fold-peak analysis, flag lights for phase collapse, mono loss, clip risk and LFE lost, and an LFE Guard (bass management, 120 Hz low-pass, ceiling limiter, polarity, mute, fold-LFE, normalise, trim). About 1 ms latency.
