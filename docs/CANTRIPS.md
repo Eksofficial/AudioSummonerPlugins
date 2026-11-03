@@ -283,12 +283,11 @@ out around it, and staying a little once passed:
 - **Wither** (20%): tape wow, a sagging pitch, the highs dying.
 - **Whisper** (40%): a ghost voice made of the sound's own spectrum (a noise vocoder), wide around you.
 - **Rot** (60%): bit and sample decay, dropouts, a crackle that only comes with sound.
-- **Hunger** (80%): a sub tuned to the sound's pitch, a ghost an octave down, a dark room.
+- **Hunger** (80%): something vast answers from below: the sound dragged two octaves down into a many-throated growl that breathes, speaks through a slow throat and sits in a black room, while the clean sound goes dull and far.
 - **Void** (100%): the eclipse gates the sound, it swells backwards, a vast cavern swallows the rest.
 The five dials on the ring set how hard each stage hits; **Clean Bleed** (the dial at the bottom) keeps some of the clean
 sound at the end (the sound is never just gone).
-It works live on the track, and it holds a sound of its own: **ARM INPUT** and play something (or drop a file on the
-eclipse), then **PERFORM**. In the background it renders that sound at every stage (Clean, I to V), level-matched to the
+It works live on the track, and you can drop a file on the eclipse to hear it through the corruption (**PLAY SOUND** in the settings plays it again). In the background it renders that sound at every stage (Clean, I to V), level-matched to the
 clean one, and as the dial is now: **drag the stages** out of the chip into your DAW or your game project and crossfade
 them with a game variable (Wwise RTPC, FMOD parameter). Right-click the chip to save copies to a folder.
 
@@ -302,9 +301,9 @@ puts them (near in a tight ring, far out in the dark), each with a candle that f
   how out of tune they are and how far they stray from the scale. **Vowel**: A, O, U, E, I.
 - **Distance**: near is bright, dry and all around you; far is dull, quiet, in front and drowned in a bigger room.
 - **Cadence** (4 to 40 s) and **Swell**: the whole crowd breathes in and out together, a little out of step; a hand sweeps the
-  outer ring once per swell. **Hush**: they fall quiet when your track is loud.
+  outer ring once per swell. **Hush**: they fall quiet when your track is loud. **Follow** (settings): the opposite, they sound only when your track does, and swell and fall with it.
 - It plays live on the track (your sound passes through; Dry in the settings), in stereo, binaural, 5.1 and 7.1.
-  **BIND LOOP** renders a **seamless loop** (8, 16, 32 or 64 s, set in the settings; the end is faded into the start) to
+  **BIND LOOP** renders a **seamless loop** (8, 16, 32 or 64 s: the **Loop** button in the settings cycles it; the end is faded into the start) to
   drag out. **REROLL** gives a different congregation; Lock Randomness keeps one.
 
 ## ONO - creature voices for games: pick who and what, get the takes
@@ -314,10 +313,10 @@ and a moment later there are up to eight **takes** (cards inside the circle), ea
 hear it; drag them all out of the chip as mono 24-bit WAVs. **SUMMON** renders a fresh batch.
 - **Source** (top left of the circle): **Auto Voice** writes the performance itself (a drawn gesture per sound: pitch, effort,
   loudness, vowel, with natural wander). **Your Voice**: ARM INPUT and grunt (or drop a file on the circle) and the creature
-  re-speaks your performance, keeping your timing and intonation (a little flatter); take lengths are 0.7 to 1.35 times yours.
-- **Dials**: **Size** (a longer throat and a lower voice), **Pitch**, **Pitch Spread** (how far apart the takes are),
+  re-speaks your performance keeping a little of your intonation; the **sound type** draws the loudness (attack, sustain, release; a Hit gets a punch and a burst of noise), the pitch gesture, the voicing and the vowel, and sets the length. Pitch also moves the throat size, and Body is stronger.
+- **Dials**: **Size** (a longer throat and a lower voice), **Pitch**, **Pitch Spread** (how far apart the takes are: up to 12 semitones each way with Your Voice),
   **Length**, **Rasp** (grit: jitter, doubled periods, saturation), **Body** (chest resonance and the second, lower voice
-  under big creatures). **Drawer**: **Takes**, **Breath**, **Variation**, Output, Ceiling.
+  under big creatures). **Drawer**: **Takes**, **Breath**, **Variation**, Output, Ceiling. Presets keep your Source choice.
 - **How it sounds real**: it is not a pitch shifter. The voice is analysed (pitch, spectral envelope, voicing) and re-spoken
   through a new throat: formants move with throat length, pitch is its own contour with jitter and shimmer, roars double their
   period, low voices fry, big ones get a second voice an octave down in a bigger throat, and breath is noise shaped by the same
@@ -346,9 +345,9 @@ the sound slowly, fast, backwards, or stand on one instant. Move at exactly the 
 appear as cards: each says something different, with your timing, rhythm and melody. Click a card to hear it; drag them out of the chip as
 mono 24-bit WAVs. **SUMMON** makes a fresh batch. Made for NPC chatter, crowd babble and creature speech.
 - **Languages**: Elvish (soft, open, flowing), Dwarvish (low, round, guttural), Orcish (harsh, flat, barked), Goblin (high, nasal, quick),
-  Draconic (slow, vast, hissing), Spirit (whispered, hollow, half-heard). Each has its own vowels, consonants, register, grit and pace.
+  Draconic (slow, vast, hissing), Spirit (whispered, hollow, half-heard), Critter (tiny, bright, bubbly). Each has its own vowels, consonants, register, grit and pace.
 - **Dials**: **Size** (throat and voice), **Pitch**, **Lilt** (how much of your melody is kept: 50% as spoken, 0% flat, 100% sing-song),
-  **Mumble** (crisp syllables to a slur), **Rasp**, **Breath** (up to a whisper), **Variety** (how different the takes are: 0 = the same
+  **Mumble** (crisp syllables to a slur), **Rasp**, **Chirp** (every syllable becomes a short pitched blip on its own note, with a gap after it, like the babble of characters in cosy games; try Critter at 100%), **Variety** (how different the takes are: 0 = the same
   words every time). Drawer: **Takes** (1 to 8), Output, Ceiling.
 - **How it works**: it uses ONO's source-filter engine. Your speech is analysed (pitch, loudness, voiced / unvoiced) and a new voice is rendered
   from it; each loudness peak is a syllable and gets a vowel from the language (formants gliding into the next), and every unvoiced stretch
@@ -369,10 +368,10 @@ of the chip.
 
 ## Farcall - a sound at a distance, behind a wall, around a corner or under water
 (Shown as FARCALL; 1.0.0; free.) A bell stands out on the field and you stand at the middle: **drag the bell** out or in to set the distance.
-- **Distance** (a share of **Range**, 5 to 1000 m): level falls, the **air** eats the highs (Air), and the place takes over from the direct
+- **Distance** (a share of **Range**, 5 to 1000 m): level falls, the **air** eats the highs (Air: strong at the top, a far sound is a dull thud), and the place takes over from the direct
   sound (**Room**; **Space**: Open Field, Forest, Canyon with echoes, Hall, Cave).
 - **Barrier** puts something in the way, **Amount** is how much: a **Wall** (dark and quiet, a muffled room), a **Corner** (only the bent sound
-  arrives: dull, off to one side, with reflections and more of the place), **Water** (very dark, a slow wobble, a low resonance). The barrier fades in
+  arrives: dull, off to one side, with reflections and more of the place), **Water** (very dark, a slow wobble, a low resonance), **Glass** (a window: the lows are lost, the thin highs ring) or a **Pipe** (hollow and tinny, a metallic ring). Amount builds slowly at first and bites at the top. The barrier fades in
   and out, so Distance and Barrier can be automated.
 - It works live on the track, and holds a sound of its own: ARM INPUT (or drop a file), then PERFORM. In the background it renders the sound
   **Near, Mid, Far, through a Wall, around a Corner, under Water**, and as the dial is now. With **Match levels** (drawer) every take is brought to the

@@ -27,7 +27,7 @@ namespace fcl
     inline const char* const kTakeNames[kTakes] = { "1 Near", "2 Mid", "3 Far", "4 Wall", "5 Corner", "6 Water" };
 
     inline const char* const kSpaces[]   = { "Open Field", "Forest", "Canyon", "Hall", "Cave" };
-    inline const char* const kBarriers[] = { "Open", "Wall", "Corner", "Water" };
+    inline const char* const kBarriers[] = { "Open", "Wall", "Corner", "Water", "Glass", "Pipe" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -70,11 +70,11 @@ namespace fcl
         {
             case pDistance: return "How far away it is, as a share of the Range. Drag the sound out on the stage, or the ring.";
             case pRange:    return "How many metres Distance 100% is. The same sound at 40 m or at 800 m.";
-            case pAir:      return "How much the air eats the highs on the way (more with distance). 0 is perfectly clear air.";
+            case pAir:      return "How much the air eats the highs on the way (more with distance). 0 is perfectly clear air; at the top, anything far away is a dull thud.";
             case pRoom:     return "How much of the place you hear. Near, the sound is dry; far, the place takes over.";
             case pSpace:    return "What kind of place: Open Field, Forest, Canyon (echoes), Hall, Cave.";
-            case pBarrier:  return "What stands between: nothing, a Wall, a Corner (only the bent sound arrives), or Water.";
-            case pAmount:   return "How thick the wall is, how tight the corner is, or how deep the water is.";
+            case pBarrier:  return "What stands between: nothing, a Wall, a Corner (only the bent sound arrives), Water, Glass (a window: the lows are lost, the thin highs ring) or a Pipe (hollow, tinny, with a metallic ring).";
+            case pAmount:   return "How thick the wall or glass is, how tight the corner is, how deep the water is or how long and narrow the pipe is. It builds slowly at first and bites at the top.";
             case pMatch:    return "Renders only: bring every take to the loudness of the clean sound, so your game engine does the fading with its own distance curve.";
             case pOutput:   return "Output level.";
             case pCeiling:  return "Maximum output level (look-ahead limiter).";

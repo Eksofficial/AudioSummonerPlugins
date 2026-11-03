@@ -599,6 +599,7 @@ namespace ono
         bool fallbackPitch = false;
         std::vector<Frame> fr;     // already on the output timeline
         std::vector<double> mapS;  // source time (frames) per output frame
+        std::vector<float> vow;    // the sound type's own vowel per output frame
 
         double duration() const override { return D; }
         void frame (double t, Frame& f) const override { f = lerpFrame (fr, t * fps); }
@@ -610,6 +611,16 @@ namespace ono
             const float* p = &A.ln[(size_t) i * (size_t) A.nb];
             const float* q = &A.ln[(size_t) std::min (A.nf - 1, i + 1) * (size_t) A.nb];
             for (int k = 0; k < A.nb; ++k) ln[k] = p[k] * (1.0 - a) + q[k] * a;
+            // the sound type colours your vowel: a Hit opens to "ae", a Death closes to "u"
+            static thread_local std::vector<double> tmp;
+            tmp.resize ((size_t) A.nb);
+            const double vv = clampd (vow[(size_t) clampd (std::round (t * fps), 0.0, (double) vow.size() - 1.0)], 0.0, 5.0);
+            const int v0 = std::min (4, (int) vv);
+            const double w = clampd (vv - v0, 0.0, 1.0);
+            double F[4];
+            for (int j = 0; j < 4; ++j) F[j] = kVowel[v0][j] * (1.0 - w) + kVowel[v0 + 1][j] * w;
+            humanEnv (E, F, tmp.data());
+            for (int k = 0; k < A.nb; ++k) ln[k] = ln[k] * 0.7 + tmp[(size_t) k] * 0.3;
         }
 
         UserPerf (const Engine& e, const Analysis& an, const Sound& s, double duration, double f0Base, double stOffset,
@@ -621,6 +632,7 @@ namespace ono
             const int n = (int) std::ceil (D * fps) + 2;
             fr.resize ((size_t) n);
             mapS.resize ((size_t) n);
+            vow.resize ((size_t) n);
             fallbackPitch = A.voicedFrac < 0.10;
             for (int t = 0; t < A.nf; ++t) ampPeak = std::max (ampPeak, (double) A.amp[(size_t) t]);
             ampPeak = 0.0;
@@ -645,22 +657,29 @@ namespace ono
                 Key key;
                 evalSound (s, t, D, key);
                 Frame& f = fr[(size_t) i];
-                const double amp = (A.amp[(size_t) k] * (1.0 - a) + A.amp[(size_t) k2] * a) / ampPeak;
-                f.amp = std::pow (std::max (0.0, amp), 0.85);
+                vow[(size_t) i] = key.vow;
+                const double ampU = std::pow (std::max (0.0, (A.amp[(size_t) k] * (1.0 - a) + A.amp[(size_t) k2] * a) / ampPeak), 0.85);
+                // the sound type draws the loudness (its own attack, sustain and release);
+                // your sound only rides on it as texture
+                f.amp = std::max (0.0, (double) key.amp * (0.30 + 0.70 * std::min (1.0, ampU * 1.25)));
+                // a short, hard sound starts with a punch and a burst of noise; a slow one rises
+                const double punch = std::exp (-t / 0.022);
+                if (s.att < 0.1) { f.amp *= 1.0 + 0.9 * punch; }
                 if (fallbackPitch)
                 {
-                    f.f0 = base * std::pow (2.0, (key.st + wp[(size_t) i] * 0.4) / 12.0);
-                    f.voice = f.amp > 0.04 ? 0.85 : 0.0;
+                    f.f0 = base * std::pow (2.0, (key.st * 1.25 + wp[(size_t) i] * 0.4) / 12.0);
+                    f.voice = clampd ((double) key.voice * (ampU > 0.04 ? 1.0 : 0.0), 0.0, 1.0);
                 }
                 else
                 {
                     const double f0s = A.f0fill[(size_t) k] * (1.0 - a) + A.f0fill[(size_t) k2] * a;
-                    const double contour = std::pow (f0s / med, 0.75);   // your intonation, a little flatter
-                    f.f0 = base * contour * std::pow (2.0, (key.st * 0.45 + wp[(size_t) i] * 0.25 * var) / 12.0);
-                    f.voice = A.voice[(size_t) k] * (1.0 - a) + A.voice[(size_t) k2] * a;
-                    f.voice = clampd (f.voice * 1.05, 0.0, 1.0);
+                    const double contour = std::pow (f0s / med, 0.45);   // a little of your intonation: the gesture draws the pitch
+                    f.f0 = base * contour * std::pow (2.0, (key.st * 1.25 + wp[(size_t) i] * 0.25 * var) / 12.0);
+                    const double uv = A.voice[(size_t) k] * (1.0 - a) + A.voice[(size_t) k2] * a;
+                    f.voice = clampd (0.4 * uv + 0.6 * (double) key.voice, 0.0, 1.0);
                 }
-                f.eff = clampd (0.25 * key.eff + 0.55 * f.amp + 0.2 + eff0, 0.0, 1.0);
+                if (s.att < 0.1) f.voice *= 1.0 - 0.45 * punch;
+                f.eff = clampd (0.72 * (double) key.eff + 0.25 * ampU + eff0, 0.0, 1.0);
                 f.breath = clampd (breath * (0.5 + 0.6 * (1.0 - f.eff)), 0.0, 1.0);
                 f.amp *= 1.0 + 0.06 * wa[(size_t) i] * var;
             }
@@ -907,7 +926,8 @@ namespace ono
         const double breathK = clampd (p.breath / 50.0, 0.0, 2.0);
         const double bodyK = clampd (p.body / 50.0, 0.0, 2.0);
         const double var = clampd (p.variation / 100.0, 0.0, 1.0);
-        const double spreadSt = p.spread / 100.0 * 4.5;
+        const bool U = haveUser;
+        const double spreadSt = p.spread / 100.0 * (U ? 12.0 : 4.5);
         const double lenScale = std::pow (2.0, (p.length - 50.0) / 50.0 * 0.6);
 
         takes.assign ((size_t) nT, Take());
@@ -918,8 +938,9 @@ namespace ono
             const double lf = nT == 1 ? 0.5 : (orderLen[(size_t) i] + 0.5 + 0.5 * tr.bip() * var) / nT;
             const double pf = nT == 1 ? 0.0 : ((orderPit[(size_t) i] + 0.5) / nT) * 2.0 - 1.0;
             double D;
-            if (haveUser) D = A.dur * (0.72 + 0.62 * lf) * lenScale;
-            else D = so.dMin * std::pow (so.dMax / so.dMin, clampd (lf, 0.0, 1.0)) * lenScale;
+            D = so.dMin * std::pow (so.dMax / so.dMin, clampd (lf, 0.0, 1.0)) * lenScale;
+            // your sound is re-timed to the sound type (a Hit is short, a Spawn is long), leaning a little on its own length
+            if (haveUser) D *= clampd (std::pow (A.dur / std::sqrt (so.dMin * so.dMax), 0.3), 0.6, 1.7);
             D = clampd (D, 0.12, 9.5);
             const double st = p.pitch + pf * spreadSt + tr.bip() * 0.5 * var;
             const double eff0 = tr.bip() * 0.12 * var;
@@ -934,6 +955,7 @@ namespace ono
 
             VoiceCfg c;
             c.tract = cr.tract * tractMul * (1.0 + 0.03 * tr.bip() * var);
+            if (U) c.tract *= std::pow (2.0, -st / 12.0 * 0.30);   // a higher take is a smaller throat, a lower one a bigger
             c.tilt = cr.tilt;
             c.nasal = cr.nasal;
             c.rasp = clampd (cr.rasp * 2.0 * raspK * 0.5 + 0.0, 0.0, 1.6);
@@ -942,17 +964,20 @@ namespace ono
             c.jitter = cr.jitter;
             c.growl = cr.growl; c.growlDepth = cr.growlDepth;
             c.bodyHz = cr.bodyHz; c.bodyDb = cr.bodyDb * bodyK;
+            const bool noBody = U && cr.bodyHz <= 0.0;
+            if (U) { if (noBody) { c.bodyHz = 130.0; c.bodyDb = 5.0 * bodyK; } c.bodyDb *= 1.7; }
             c.drift = cr.drift;
             c.breathHi = 0.35 * (0.4 + 0.6 * breathK);
 
             auto v1 = renderVoice (E, *perf, c, vseed, cancel);
             if (v1.empty() && cancel != nullptr && cancel->load()) return false;
-            const double layerG = cr.layer * bodyK;
+            const bool noLayer = U && cr.layer <= 0.0;
+            const double layerG = (noLayer ? 0.22 : cr.layer) * bodyK * (U ? 1.6 : 1.0);
             if (layerG > 0.03)
             {
                 VoiceCfg c2 = c;
-                c2.f0Mul = cr.layerPitch;
-                c2.tract = c.tract * cr.layerTract;
+                c2.f0Mul = noLayer ? 0.5 : cr.layerPitch;
+                c2.tract = c.tract * (noLayer ? 0.85 : cr.layerTract);
                 c2.rasp = c.rasp * 0.8;
                 c2.growlDepth *= 0.6;
                 c2.bodyHz = 0.0;

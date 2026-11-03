@@ -220,6 +220,7 @@ void LoopRender::request()
         auto p = params;
         p[(size_t) pDry] = 0.0f;
         p[(size_t) pReact] = 0.0f;
+        p[(size_t) pFollow] = 0.0f;   // a loop has no input to follow
         d->setParams (p.data());
         double o[8];
 
@@ -290,7 +291,15 @@ CongregationEditor::CongregationEditor (CongregationProcessor& p)
     chip.setTooltip ("Drag the rendered loop into your DAW or game project. Right-click to save a copy.");
     setDragSet (chip);
 
-    setting (pLoop, "Loop length");
+    loopButton = settingButton ("", [this]
+    {
+        const int next = (juce::jlimit (0, 3, (int) std::lround (typed.getParam (pLoop))) + 1) % 4;
+        typed.setParamFromUi (pLoop, (float) next);
+        loopButton->setButtonText ("Loop: " + juce::String (kLoops[next]));
+    });
+    loopButton->setButtonText ("Loop: " + juce::String (kLoops[juce::jlimit (0, 3, (int) std::lround (typed.getParam (pLoop)))]));
+    loopButton->setTooltip ("Length of the loop BIND LOOP renders. Click to cycle 8, 16, 32, 64 s.");
+    setting (pFollow, "Follow input");
     setting (pReact, "Hush");
     setting (pDry, "Dry");
     setting (pLevel, "Level");

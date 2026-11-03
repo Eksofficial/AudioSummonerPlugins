@@ -707,16 +707,15 @@ namespace sk::rite
             if (in.kind == 1) { toggles.push_back (std::make_unique<ToggleRow> (proc, param, label)); drawer.add (*toggles.back()); }
             else { rows.push_back (std::make_unique<Row> (proc, param, label)); drawer.add (*rows.back()); }
         }
-        void settingButton (const juce::String& text, std::function<void()> fn)
+        RiteButton* settingButton (const juce::String& text, std::function<void()> fn)
         {
             dButtons.push_back (std::make_unique<RiteButton> (text));
             dButtons.back()->onClick = std::move (fn);
             drawer.addButton (*dButtons.back());
+            return dButtons.back().get();
         }
         void outputSettings()
         {
-            setting (proc.headphonesParam(), "Headphones");
-            setting (proc.lfeParam(), "LFE send");
             setting (proc.lockParam(), "Lock random");
         }
 

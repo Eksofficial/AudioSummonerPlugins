@@ -32,24 +32,33 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Beastiary | 1.2.1 | Lich | 1.5.0 |
 | Siegecraft | 1.5.0 | | |
 | Haunt | 1.1.0 | Portal | 1.2.0 |
-| Incant | 1.1.0 | Gnomicide | 1.2.0 |
-| Hearth | 1.1.0 | Mimic | 1.5.1 |
-| Weathercaller | 1.2.0 | Bonecrawl | 1.5.0 |
-| | | ItsComing | 1.1.1 |
-| | | GoblinGate | 1.1.0 |
-| | | Bramble | 1.0.0 |
-| | | Polymorph | 1.7.0 |
-| Descent | 1.1.0 | SirLongbody | 1.2.0 |
-| Legion | 1.2.0 | Corruption | 1.0.0 |
-| | | Congregation | 1.0.0 |
-| | | Ono | 1.0.0 |
-| | | Grindstone | 1.0.0 |
-| | | Tongues | 1.0.1 |
-| | | Ouroboros | 1.0.0 |
-| | | Farcall | 1.0.1 |
+| Incant | 1.1.0 | Gnomicide | 1.2.1 |
+| Hearth | 1.1.0 | Mimic | 1.5.2 |
+| Weathercaller | 1.2.0 | Bonecrawl | 1.5.1 |
+| | | ItsComing | 1.1.2 |
+| | | GoblinGate | 1.1.1 |
+| | | Bramble | 1.0.1 |
+| | | Polymorph | 1.7.1 |
+| Descent | 1.1.0 | SirLongbody | 1.2.1 |
+| Legion | 1.2.0 | Corruption | 1.1.0 |
+| | | Congregation | 1.1.0 |
+| | | Ono | 1.1.0 |
+| | | Grindstone | 1.0.1 |
+| | | Tongues | 1.1.0 |
+| | | Ouroboros | 1.0.1 |
+| | | Farcall | 1.1.0 |
 
 ## Changelog
 Newest first.
+
+### Cantrips feedback pass (2026-11-03: Corruption, Congregation, ONO, Tongues, Farcall 1.1.0; all other cantrips and rites patched; not built or auditioned yet)
+- **All cantrips and rites (kit)**: Headphones and LFE send are gone from the settings drawers (`SkCantrip.h`, `SkRite.h`); the parameters remain, so old sessions open. Patch bump for every cantrip and for Grindstone and Ouroboros.
+- **Congregation 1.1.0**: **Follow** (new, settings): the congregation sounds only when your track does and swells with it (the opposite of Hush; a loop render ignores it). A **Loop** button in the settings cycles 8, 16, 32 and 64 s (the old slider row did not change it in use).
+- **Corruption 1.1.0**: ARM INPUT and PERFORM removed from the bottom row (a dropped file still plays; **PLAY SOUND** and LOAD FILE are in the settings). **Hunger rebuilt**: the sub synth is gone; the sound is dragged two octaves down into a three-layer many-throated growl with a slow-moving three-formant throat, a rough growl in the amplitude, a slow breath, dark drive and a long black room, and the clean sound turns dull and far.
+- **Farcall 1.1.0**: **Air** is much stronger (linear in the dial, about -11 dB at 5 kHz at 45 m with 50%, a dull thud at 100%). **Amount** builds slowly (ease-in curve, higher open cutoffs, smaller starting losses). Two new barriers: **Glass** (lows lost, thin highs ring, a window pane with a shine on the field) and **Pipe** (hollow, tinny, a metallic comb ring, a tube on the field). The Wall and Corner now stand at least 40 px from you and short of the bell (the corner no longer sits on the origin), and the bell's nearest position is a little further out. The rendered take set is unchanged (the dial as it is now covers Glass and Pipe).
+- **ONO 1.1.0**: presets no longer change **Source** (kit: optional `Traits::kKeepParam`). **Your Voice** now follows the sound type: it draws the loudness (attack, sustain, release; short sounds get a punch and a noise burst), the pitch gesture (full strength, a little of your intonation), the voicing, a 30% vowel colour, and the length (a Hit is short, a Spawn is long). **Pitch Spread** reaches 12 semitones each way (it was 4.5) and takes also differ in throat; **Pitch** also moves the throat size; **Body** is 1.7x stronger and creatures without a body (Undead, Goblin, Wraith...) get one.
+- **Tongues 1.1.0**: **Breath** replaced by **Chirp**: every syllable becomes a short pitched blip on its own pentatonic note with a gap after it (an Animalese-style babble), vowels held. New language **Critter** (tiny, bright, bubbly). Speech no longer has a breath control (the noise is fixed low). 5 new presets (Critter Chatter, Village Gossip, Tiny Elder, Goblin Blips, Orc Barks); presets that set Breath no longer do.
+- Offline tests (scratchpad, not committed): all voice engines and DSPs render with no NaN.
 
 ### Tongues 1.0.1 (2026-11-02, pushed; not built or auditioned yet)
 - Fix: the editor header used `wantsAudio` without including `SkRiteSound.h` (first CI build failed).

@@ -69,7 +69,7 @@ private:
 };
 
 //==============================================================================
-// The tablets. Six languages lie in a ring of tablets; the one you chose is lit
+// The tablets. Seven languages lie in a ring of tablets; the one you chose is lit
 // and your voice (as bars) is carried through it. Runes rise from the middle as
 // a take plays; below, the takes lie as cards: click one to hear it.
 class TonguesStage : public sk::rite::Stage, public juce::FileDragAndDropTarget
@@ -95,7 +95,7 @@ private:
 
     static juce::Rectangle<float> tablet (int i);
     static juce::Rectangle<float> card (int i);
-    int hitTest (juce::Point<float> p) const;    // 0..5 language, 100.. take
+    int hitTest (juce::Point<float> p) const;    // 0..6 language, 100.. take
 
     struct Rune { float x, y, vx, vy, life; int glyph; };
 

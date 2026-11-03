@@ -28,11 +28,12 @@ namespace fcl
     public:
         static constexpr int SLOTS = 1;
         static constexpr double kMaxSeconds = 10.0;
+        static constexpr int kBar = 5;   // wall, corner, water, glass, pipe
 
         struct View
         {
             float level = 0.0f, in = 0.0f, metres = 0.0f, wet = 0.0f;
-            float wall = 0.0f, corner = 0.0f, water = 0.0f, cutoff = 20000.0f, side = 0.0f;
+            float wall = 0.0f, corner = 0.0f, water = 0.0f, glass = 0.0f, pipe = 0.0f, cutoff = 20000.0f, side = 0.0f;
             bool playing = false, armed = false, recording = false, hasSound = false;
             int captures = 0, memVersion = 0;
             float recProgress = 0.0f, seconds = 0.0f;
@@ -55,6 +56,7 @@ namespace fcl
             echoRing.init ((int) (sr * 1.2));
             tapRing.init ((int) (sr * 0.05));
             wobRing.init ((int) (sr * 0.03));
+            pipeRing.init ((int) (sr * 0.03));
             envOut.set (sr, 0.01, 0.15);
             envIn.set (sr, 0.005, 0.2);
             dcC = sk::lpCoef (15.0, sr);
@@ -63,11 +65,11 @@ namespace fcl
 
         void reset()
         {
-            sendRing.clear(); echoRing.clear(); tapRing.clear(); wobRing.clear();
+            sendRing.clear(); echoRing.clear(); pipeRing.clear(); tapRing.clear(); wobRing.clear();
             for (auto& b : airLp) b.reset();
             for (auto& b : barLp) b.reset();
             for (auto& b : wetLp) b.reset();
-            watPk.reset(); watPkR.reset();
+            watPk.reset(); watPkR.reset(); glassPk.reset(); glassPkR.reset(); hpL.reset(); hpR.reset();
             rev.reset(); limiter.reset(); capture.reset();
             envOut.v = envIn.v = 0.0;
             playing = false; playPos = 0; tailQuiet = 0; sinceEnd = 0;
@@ -150,6 +152,12 @@ namespace fcl
             wobPh2 += 1.9 / sr; if (wobPh2 >= 1.0) wobPh2 -= 1.0;
             const double wob = (0.0012 * sr) * wobDepth * (0.7 * std::sin (sk::twoPi * wobPh1) + 0.3 * std::sin (sk::twoPi * wobPh2));
             d = wobRing.read (0.002 * sr + 0.0005 * sr * wobDepth + wob);
+            // a pipe: the sound rings round a short tube
+            {
+                const double y = d + pipeG * pipeRing.read (pipeD);
+                pipeRing.push (y);
+                d += (y * (1.0 - 0.5 * pipeG) - d) * pw[4];
+            }
 
             // ---- the place ----
             sendRing.push (x);
@@ -171,6 +179,8 @@ namespace fcl
             oR = wetLp[1].process (wetLp[0].process (oR));
             oL = watPk.process (oL);
             oR = watPkR.process (oR);
+            oL = glassPk.process (hpL.process (oL));
+            oR = glassPkR.process (hpR.process (oR));
             dcS[0] = dcC * dcS[0] + (1.0 - dcC) * oL; oL -= dcS[0];
             dcS[1] = dcC * dcS[1] + (1.0 - dcC) * oR; oR -= dcS[1];
             oL *= kTrim * gainS; oR *= kTrim * gainS;
@@ -196,7 +206,7 @@ namespace fcl
             v.in = (float) std::min (1.0, inLvl * 3.0);
             v.metres = (float) metres;
             v.wet = (float) std::min (1.0, wetG * 1.5);
-            v.wall = (float) pw[0]; v.corner = (float) pw[1]; v.water = (float) pw[2];
+            v.wall = (float) pw[0]; v.corner = (float) pw[1]; v.water = (float) pw[2]; v.glass = (float) pw[3]; v.pipe = (float) pw[4];
             v.cutoff = (float) cutNow;
             v.side = (float) sideNow;
             v.playing = playing; v.armed = capture.armed; v.recording = capture.recording;
@@ -227,7 +237,8 @@ namespace fcl
             const double dT = P (pDistance) * 0.01 * P (pRange);
             metres += (dT - metres) * k;
             const double air = P (pAir) * 0.01;
-            const double airCut = sk::airCutoff (metres, 0.05 + 0.95 * air);
+            // the air: strong at the top (the highs are gone well before it is far)
+            const double airCut = sk::clampd (18000.0 * std::exp (-metres * (0.05 + 4.8 * air) / 70.0), 350.0, 20000.0);
             airLp[0].lowpass (sr, airCut, 0.7071);
             airLp[1].lowpass (sr, airCut * 1.15, 0.7071);
             const double dg = sk::distanceGain (metres, 8.0, 0.9);
@@ -242,27 +253,36 @@ namespace fcl
             const double room = P (pRoom) * 0.01;
 
             // the barrier, faded in and out
-            const int bar = std::max (0, std::min (3, (int) std::lround (P (pBarrier))));
-            const double a = P (pAmount) * 0.01;
-            const double goal[3] = { bar == 1 ? 1.0 : 0.0, bar == 2 ? 1.0 : 0.0, bar == 3 ? 1.0 : 0.0 };
-            for (int i = 0; i < 3; ++i) pw[i] += (goal[i] - pw[i]) * (snap ? 1.0 : 0.15);
+            const int bar = std::max (0, std::min (5, (int) std::lround (P (pBarrier))));
+            const double a = std::pow (P (pAmount) * 0.01, 1.7);   // builds slowly, bites at the top
+            const double goal[kBar] = { bar == 1 ? 1.0 : 0.0, bar == 2 ? 1.0 : 0.0, bar == 3 ? 1.0 : 0.0, bar == 4 ? 1.0 : 0.0, bar == 5 ? 1.0 : 0.0 };
+            for (int i = 0; i < kBar; ++i) pw[(size_t) i] += (goal[i] - pw[(size_t) i]) * (snap ? 1.0 : 0.15);
 
             const double lnOpen = std::log (20000.0);
             double lnC = lnOpen;
-            lnC += pw[0] * (std::log (1800.0 * std::pow (0.12, a)) - lnOpen);
-            lnC += pw[1] * (std::log (5000.0 * std::pow (0.1, a * 0.8)) - lnOpen);
-            lnC += pw[2] * (std::log (1400.0 * std::pow (0.15, a)) - lnOpen);
+            lnC += pw[0] * (std::log (7000.0 * std::pow (0.036, a)) - lnOpen);
+            lnC += pw[1] * (std::log (8000.0 * std::pow (0.07, a)) - lnOpen);
+            lnC += pw[2] * (std::log (4000.0 * std::pow (0.05, a)) - lnOpen);
+            lnC += pw[3] * (std::log (11000.0 * std::pow (0.3, a)) - lnOpen);
+            lnC += pw[4] * (std::log (6000.0 * std::pow (0.4, a)) - lnOpen);
             cutNow = std::exp (lnC);
             barLp[0].lowpass (sr, cutNow, 0.7071);
             barLp[1].lowpass (sr, cutNow * 1.1, 0.7071);
             for (int i = 0; i < 2; ++i) coef (wetLp[(size_t) i], barLp[(size_t) i]);   // the right channel: same filters, own state
             watPk.peaking (sr, 220.0, 0.9, 5.0 * pw[2] * a);
             coef (watPkR, watPk);
+            // glass and pipe lose the lows; glass rings thinly up high
+            const double hpF = 20.0 + pw[3] * (90.0 + 450.0 * a) + pw[4] * (120.0 + 380.0 * a);
+            hpL.highpass (sr, hpF, 0.7071); coef (hpR, hpL);
+            glassPk.peaking (sr, 3000.0, 1.3, 4.0 * pw[3] * (0.3 + 0.7 * a) + 3.0 * pw[4] * a);
+            coef (glassPkR, glassPk);
+            pipeG = pw[4] * (0.35 + 0.4 * a);
+            pipeD = sr / (330.0 - 150.0 * a);
 
-            const double barDb = -(pw[0] * (6.0 + 18.0 * a) + pw[1] * (3.0 + 9.0 * a) + pw[2] * (4.0 + 8.0 * a));
+            const double barDb = -(pw[0] * (3.0 + 21.0 * a) + pw[1] * (2.0 + 10.0 * a) + pw[2] * (2.0 + 10.0 * a) + pw[3] * (1.5 + 9.0 * a) + pw[4] * (2.0 + 8.0 * a));
             dirG = dg * sk::dbToLin (barDb);
             // the place is always there, so its share grows as the direct sound falls
-            wetG = room * 0.5 * wetK[sp] * (1.0 + 0.5 * pw[1] * a) * (1.0 - 0.45 * pw[0] * a);
+            wetG = room * 0.5 * wetK[sp] * (1.0 + 0.5 * pw[1] * a) * (1.0 - 0.45 * pw[0] * a) * (1.0 - 0.3 * pw[3] * a);
             echoG = sp == 2 ? room * 0.5 * (0.3 + 0.7 * std::min (1.0, metres / 120.0)) : 0.0;
             tapG1 = pw[1] * (0.25 + 0.3 * a);
             tapG2 = pw[1] * (0.18 + 0.25 * a);
@@ -291,13 +311,14 @@ namespace fcl
         double metres = 0.0, cutNow = 20000.0, sideNow = 0.0;
         double dirG = 1.0, wetG = 0.0, echoG = 0.0, tapG1 = 0.0, tapG2 = 0.0, wobDepth = 0.0;
         double panGl = 1.0, panGr = 1.0, gainT = 1.0, gainS = 1.0;
-        std::array<double, 3> pw {};
+        std::array<double, kBar> pw {};
+        double pipeG = 0.0, pipeD = 150.0;
 
         double wobPh1 = 0.0, wobPh2 = 0.0, outLvl = 0.0, inLvl = 0.0, dcC = 0.999;
         std::array<double, 2> dcS {};
-        sk::Ring sendRing, echoRing, tapRing, wobRing;
+        sk::Ring sendRing, echoRing, tapRing, wobRing, pipeRing;
         std::array<sk::Biquad, 2> airLp, barLp, wetLp;
-        sk::Biquad watPk, watPkR;
+        sk::Biquad watPk, watPkR, glassPk, glassPkR, hpL, hpR;
         sk::Env envOut, envIn;
         sk::Fdn8 rev;
         sk::Limiter limiter;

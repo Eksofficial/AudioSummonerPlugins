@@ -38,7 +38,7 @@ private:
     void follow (juce::Point<float> p);
 
     FarcallProcessor& typed;
-    float levelSm = 0.0f, wetSm = 0.0f, wallSm = 0.0f, cornerSm = 0.0f, waterSm = 0.0f, cutSm = 1.0f, hitSm = 0.0f;
+    float levelSm = 0.0f, wetSm = 0.0f, wallSm = 0.0f, cornerSm = 0.0f, waterSm = 0.0f, glassSm = 0.0f, pipeSm = 0.0f, cutSm = 1.0f, hitSm = 0.0f;
     std::vector<float> waves;      // travelling rings, 0..1 along the way from the bell to you
     float waveT = 0.0f;
     bool dragging = false, dropping = false;

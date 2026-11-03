@@ -102,7 +102,6 @@ private:
     CorruptionStage stage;
     StageSet set;
     sk::rite::DragSet chip;
-    sk::rite::RiteButton* armButton = nullptr;
     std::array<sk::rite::Node*, cor::kStages> stageNodes {};
     int lastCaptures = -1;
     juce::String msg;

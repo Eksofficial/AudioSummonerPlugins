@@ -685,8 +685,6 @@ namespace sk::cantrip
         void settingPage (const juce::String& name) { drawer.addPage (name); }
         void outputSettings()
         {
-            setting (proc.headphonesParam(), "Headphones");
-            setting (proc.lfeParam(), "LFE send");
             setting (proc.lockParam(), "Lock random");
         }
 

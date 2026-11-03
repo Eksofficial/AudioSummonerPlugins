@@ -53,7 +53,7 @@ namespace cng
         {
             for (auto& m : mem) { for (auto& f : m.f) f.reset(); m.lpS = 0.0; m.env = 0.0; m.amp = 0.0; }
             reverb.reset(); limiter.reset();
-            envIn.v = 0.0; hush = 0.0; dcS.fill (0.0); outLvl = 0.0;
+            envIn.v = 0.0; hush = 0.0; follow = 1.0; dcS.fill (0.0); outLvl = 0.0;
             snap = true; ctl = 0;
         }
 
@@ -106,7 +106,9 @@ namespace cng
             if (--ctl <= 0) { ctl = kCtl; control(); }
 
             const double e = envIn.process (0.5 * (inL + inR));
-            hush += ((1.0 - reactAmt * std::min (1.0, e * 8.0)) - hush) * 0.0008;
+            const double eLvl = std::min (1.0, e * 8.0);
+            hush += ((1.0 - reactAmt * eLvl) - hush) * 0.0008;
+            follow += ((1.0 - followAmt + followAmt * eLvl) - follow) * 0.0015;
 
             spatial.begin (bus);
             const int nv = bus.n;
@@ -128,7 +130,7 @@ namespace cng
                 const double src = saw * m.av + noise * m.an;
 
                 double y = m.f[0].process (src) + 0.7 * m.f[1].process (src) + 0.45 * m.f[2].process (src);
-                y *= m.env * m.gain * m.act * hush;
+                y *= m.env * m.gain * m.act * hush * follow;
                 m.lpS = m.lpC * m.lpS + (1.0 - m.lpC) * y;
                 y = m.lpS;
 
@@ -219,6 +221,7 @@ namespace cng
             period = P (pCadence);
             swellAmt = P (pSwell) * 0.01;
             reactAmt = P (pReact) * 0.01;
+            followAmt = P (pFollow) * 0.01;
             dryAmt = P (pDry) * 0.01;
             outGain = sk::dbToLin (P (pLevel)) * kTrim / std::sqrt ((double) members) * 4.2;
             limiter.setCeiling (sk::dbToLin (P (pCeiling)));
@@ -336,7 +339,7 @@ namespace cng
         bool snap = true, moving = false;
         std::array<float, kNumParams> prm {};
         std::array<Member, kMax> mem;
-        double fervour = 0.55, dist = 0.35, discord = 0.25, vowelPos = 1.0, period = 14.0, swellAmt = 0.55, reactAmt = 0.0;
+        double fervour = 0.55, dist = 0.35, discord = 0.25, vowelPos = 1.0, period = 14.0, swellAmt = 0.55, reactAmt = 0.0, followAmt = 0.0, follow = 1.0;
         double dryAmt = 1.0, outGain = 0.5, rootHz = 73.4, roomGain = 0.6, cyc = 0.0, swellNow = 0.0, lastDist = -1.0;
         double hush = 1.0, levelNow = 0.0, outLvl = 0.0, dcC = 0.999;
         std::array<double, 2> dcS {};

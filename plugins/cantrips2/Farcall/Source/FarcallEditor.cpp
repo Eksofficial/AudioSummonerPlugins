@@ -40,7 +40,7 @@ namespace
         "the highs (Air), and the place takes over from the direct sound (Room; Space is what kind of place: an open field, a forest, a canyon with echoes, "
         "a hall, a cave).\n\n"
         "Barrier puts something in the way: a Wall (dull, quieter, a muffled room), a Corner (only the bent sound arrives: dull, off to one side, with "
-        "reflections and more of the place), or Water (very dark, a slow wobble, a low resonance). Amount is how thick, how tight, how deep. The barrier fades "
+        "reflections and more of the place), Water (very dark, a slow wobble, a low resonance), Glass (a window: the lows are lost, the thin highs ring) or a Pipe (hollow and tinny, with a metallic ring). Amount is how thick, how tight, how deep. The barrier fades "
         "in and out, so the dials can be automated.\n\n"
         "It works live on the track, and it holds a sound of its own: ARM INPUT and play something (or drop a file on the field), then PERFORM. "
         "In the background it renders the sound Near, Mid, Far, through a Wall, around a Corner and under Water, plus the dial as it is now. "
@@ -68,7 +68,7 @@ void FarcallStage::filesDropped (const juce::StringArray& files, int, int)
 juce::Point<float> FarcallStage::sourcePos (float distPct) const
 {
     const float u = std::pow (juce::jlimit (0.0f, 1.0f, distPct * 0.01f), 0.7f);
-    return sk::rite::onCircle (centre(), 26.0f + 118.0f * u, 0.6f);
+    return sk::rite::onCircle (centre(), 50.0f + 94.0f * u, 0.6f);
 }
 
 void FarcallStage::update (float dt)
@@ -78,6 +78,8 @@ void FarcallStage::update (float dt)
     wetSm += (view.wet - wetSm) * 0.2f;
     wallSm += (view.wall - wallSm) * 0.2f;
     cornerSm += (view.corner - cornerSm) * 0.2f;
+    glassSm += (view.glass - glassSm) * 0.2f;
+    pipeSm += (view.pipe - pipeSm) * 0.2f;
     waterSm += (view.water - waterSm) * 0.2f;
     cutSm += (juce::jlimit (0.0f, 1.0f, std::log (juce::jmax (200.0f, view.cutoff) / 200.0f) / std::log (100.0f)) - cutSm) * 0.2f;
     hitSm = juce::jmax (hitSm * 0.9f, view.in);
@@ -103,7 +105,7 @@ void FarcallStage::draw (juce::Graphics& g)
     // distance rings, with the metres on them
     for (float f : { 0.25f, 0.5f, 1.0f })
     {
-        const float r = 26.0f + 118.0f * std::pow (f, 0.7f);
+        const float r = 50.0f + 94.0f * std::pow (f, 0.7f);
         g.setColour (P.line.withAlpha (0.4f));
         g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 0.8f);
         g.setColour (P.dim.withAlpha (0.55f));
@@ -148,10 +150,14 @@ void FarcallStage::draw (juce::Graphics& g)
         g.drawEllipse (pt.x - r, pt.y - r, r * 2.0f, r * 2.0f, 1.0f);
     }
 
+    // barriers stand on the line between you, never on top of you: at least 40 px out, and short of the bell
+    const float away = juce::jlimit (40.0f, juce::jmax (40.0f, len - 14.0f), len * 0.55f);
+    const juce::Point<float> bm (c.x + (src.x - c.x) * (away / len), c.y + (src.y - c.y) * (away / len));
+
     // the wall, across the line between you
     if (wallSm > 0.02f)
     {
-        const juce::Point<float> m (c.x + (src.x - c.x) * 0.5f, c.y + (src.y - c.y) * 0.5f);
+        const juce::Point<float> m = bm;
         const float th = 5.0f + 10.0f * param (pAmount) * 0.01f;
         juce::Path wp;
         wp.addRectangle (-th * 0.5f, -46.0f, th, 92.0f);
@@ -164,7 +170,7 @@ void FarcallStage::draw (juce::Graphics& g)
     // the corner: an L, and the way the sound bends round it
     if (cornerSm > 0.02f)
     {
-        const juce::Point<float> m (c.x + (src.x - c.x) * 0.5f, c.y + (src.y - c.y) * 0.5f);
+        const juce::Point<float> m = bm;
         const juce::Point<float> a1 (m.x - nrm.x * 50.0f, m.y - nrm.y * 50.0f), a2 (m.x + nrm.x * 4.0f, m.y + nrm.y * 4.0f);
         const juce::Point<float> a3 (a2.x - dir.x * 40.0f, a2.y - dir.y * 40.0f);
         juce::Path wp;
@@ -181,6 +187,39 @@ void FarcallStage::draw (juce::Graphics& g)
         juce::PathStrokeType (1.0f).createDashedStroke (dashed, bend, dash, 2);
         g.setColour (P.accent.withAlpha (0.6f * cornerSm));
         g.fillPath (dashed);
+    }
+
+    // glass: a thin pane with a slanting shine
+    if (glassSm > 0.02f)
+    {
+        juce::Path gp;
+        gp.addRoundedRectangle (-2.5f, -40.0f, 5.0f, 80.0f, 1.5f);
+        gp.applyTransform (juce::AffineTransform::rotation (std::atan2 (dir.y, dir.x)).translated (bm.x, bm.y));
+        g.setColour (juce::Colour (0xff8fd0e0).withAlpha (0.22f * glassSm));
+        g.fillPath (gp);
+        g.setColour (juce::Colour (0xffc8ecf4).withAlpha (0.8f * glassSm));
+        g.strokePath (gp, juce::PathStrokeType (1.0f));
+        const juce::Point<float> s1 (bm.x + nrm.x * -26.0f - dir.x * 7.0f, bm.y + nrm.y * -26.0f - dir.y * 7.0f), s2 (bm.x + nrm.x * -8.0f + dir.x * 7.0f, bm.y + nrm.y * -8.0f + dir.y * 7.0f);
+        g.setColour (juce::Colour (0xffffffff).withAlpha (0.7f * glassSm));
+        g.drawLine (s1.x, s1.y, s2.x, s2.y, 1.4f);
+    }
+    // a pipe: a tube round the way the sound travels
+    if (pipeSm > 0.02f)
+    {
+        const float a0 = 24.0f, a1 = juce::jmax (a0 + 10.0f, len - 14.0f);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            const juce::Point<float> p0 (c.x - dir.x * a0 + nrm.x * 9.0f * (float) side, c.y - dir.y * a0 + nrm.y * 9.0f * (float) side);
+            const juce::Point<float> p1 (c.x - dir.x * a1 + nrm.x * 9.0f * (float) side, c.y - dir.y * a1 + nrm.y * 9.0f * (float) side);
+            g.setColour (juce::Colour (0xff6c7480).withAlpha (0.85f * pipeSm));
+            g.drawLine (p0.x, p0.y, p1.x, p1.y, 2.2f);
+        }
+        for (float f = a0; f <= a1; f += 22.0f)
+        {
+            const juce::Point<float> q (c.x + dir.x * -f, c.y + dir.y * -f);
+            g.setColour (juce::Colour (0xff9aa4b2).withAlpha (0.8f * pipeSm));
+            g.drawLine (q.x - nrm.x * 10.0f, q.y - nrm.y * 10.0f, q.x + nrm.x * 10.0f, q.y + nrm.y * 10.0f, 1.6f);
+        }
     }
 
     // the bell
@@ -245,7 +284,7 @@ void FarcallStage::follow (juce::Point<float> p)
 {
     const auto c = centre();
     const float r = std::hypot (p.x - c.x, p.y - c.y);
-    const float u = juce::jlimit (0.0f, 1.0f, (r - 26.0f) / 118.0f);
+    const float u = juce::jlimit (0.0f, 1.0f, (r - 50.0f) / 94.0f);
     dragSet (std::pow (u, 1.0f / 0.7f) * 100.0f);
 }
 
@@ -360,7 +399,7 @@ void FarcallEditor::tick()
         armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
         nodes7[0]->lit = juce::jlimit (0.0f, 1.0f, v.in);
         nodes7[3]->lit = v.wet;
-        nodes7[5]->lit = juce::jmax (v.wall, v.corner, v.water);
+        nodes7[5]->lit = juce::jmax (juce::jmax (v.wall, v.corner, v.water), juce::jmax (v.glass, v.pipe));
         for (auto* n : { nodes7[0], nodes7[3], nodes7[5] }) n->repaint();
     }
     if (msgTicks > 0) --msgTicks;

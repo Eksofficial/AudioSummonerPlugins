@@ -9,6 +9,7 @@
 //       static constexpr int kNumParams = ...;
 //       static constexpr bool hasMemory = false;   // true: captured audio is saved with the session
 //       static constexpr int kCeilingParam = ...;  // left alone by presets (-1 = none)
+//       static constexpr int kKeepParam = ...;     // optional: a second parameter presets leave alone
 //       static const sk::ParamInfo* params();
 //       static const std::vector<sk::Preset>& presets();
 //       static const char* name();
@@ -40,6 +41,10 @@
 
 namespace sk
 {
+    // Optional Traits::kKeepParam: a second parameter that presets leave alone (-1 when absent).
+    template <class X, class = void> struct KeepParam { static constexpr int value = -1; };
+    template <class X> struct KeepParam<X, std::void_t<decltype (X::kKeepParam)>> { static constexpr int value = X::kKeepParam; };
+
     //==========================================================================
     // What the shared editor needs from any Summoner Kit processor.
     template <class T, class = void> struct hasHelp : std::false_type {};
@@ -501,7 +506,7 @@ namespace sk
             const auto v = user ? userValues[(size_t) (index - numFactoryPresets())] : presetValues (T::presets()[(size_t) index], T::params(), N);
             for (int i = 0; i < N; ++i)
             {
-                if (i == T::kCeilingParam) continue;
+                if (i == T::kCeilingParam || i == KeepParam<T>::value) continue;
                 if (auto* p = apvts.getParameter (T::params()[i].id))
                 {
                     const float nv = p->convertTo0to1 (v[(size_t) i]);
@@ -540,7 +545,7 @@ namespace sk
             const auto& v = editedCache;
             for (int i = 0; i < N; ++i)
             {
-                if (i == T::kCeilingParam) continue;
+                if (i == T::kCeilingParam || i == KeepParam<T>::value) continue;
                 const float span = T::params()[i].hi - T::params()[i].lo;
                 if (std::abs (raw[(size_t) i]->load() - v[(size_t) i]) > span * 0.002f) return true;
             }

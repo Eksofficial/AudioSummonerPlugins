@@ -10,6 +10,7 @@ struct OnoTraits
     static constexpr int kNumParams = ono::kNumParams;
     static constexpr bool hasMemory = true;   // your performance and the takes are saved with the session
     static constexpr int kCeilingParam = ono::pCeiling;
+    static constexpr int kKeepParam = ono::pSource;   // presets keep Auto Voice / Your Performance as it is
     static const sk::ParamInfo* params() { return ono::kParams; }
     static const std::vector<sk::Preset>& presets() { return ono::presets(); }
     static const char* name() { return "ONO"; }

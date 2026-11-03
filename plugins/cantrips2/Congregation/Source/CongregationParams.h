@@ -13,7 +13,7 @@ namespace cng
         pKey, pScale, pVowel,
         pCadence, pSwell, pReact,
         pDry, pLevel, pCeiling,
-        pLoop,
+        pLoop, pFollow,
         kNumParams
     };
 
@@ -40,6 +40,7 @@ namespace cng
         sk::cont   ("level",    "Level",     -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",  "Ceiling",   -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::choice ("loop",     "Loop Length",kLoops, 1),
+        sk::cont   ("follow",   "Follow",     0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -81,6 +82,7 @@ namespace cng
             case pLevel:    return "Level of the congregation.";
             case pCeiling:  return "Maximum output level (look-ahead limiter).";
             case pLoop:     return "How long a loop BIND LOOP renders. Loops are seamless: the end is faded into the start.";
+            case pFollow:   return "The congregation's volume follows your track: at 100% they are silent until your sound plays, and swell and fall with it. The opposite of Hush.";
             default:        return "";
         }
     }

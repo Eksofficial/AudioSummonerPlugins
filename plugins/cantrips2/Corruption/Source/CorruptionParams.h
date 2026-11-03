@@ -63,7 +63,7 @@ namespace cor
             case pWither:     return "Stage 1: the sound ages: tape wow, a sagging pitch, the highs dying.";
             case pWhisper:    return "Stage 2: a ghost voice made of your sound's own spectrum, whispered in breath, wide around you.";
             case pRot:        return "Stage 3: it crumbles: bit and sample decay, dropouts, a crackle that only comes with sound.";
-            case pHunger:     return "Stage 4: something follows it down: a sub tuned to your sound's pitch, a ghost an octave below, a dark room.";
+            case pHunger:     return "Stage 4: something vast answers from below: your sound dragged two octaves down into a many-throated, growling, breathing voice, in a black room, while the clean sound turns dull and far.";
             case pVoid:       return "Stage 5: the sound is eaten: the eclipse gates it, it swells backwards, and a huge cavern swallows the rest.";
             case pBleed:      return "How much of your clean sound is left at full corruption (it is always the sound, never silence).";
             case pOutput:     return "Output level.";

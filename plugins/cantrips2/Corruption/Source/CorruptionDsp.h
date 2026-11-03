@@ -9,7 +9,7 @@
 //   1 Wither   tape wow, a sagging pitch, the highs dying
 //   2 Whisper  a noise vocoder: a ghost voice made of the sound's own spectrum
 //   3 Rot      bit and sample decay, dropouts, a crackle that needs sound
-//   4 Hunger   a sub on the sound's pitch (YIN), a ghost an octave down, a dark room
+//   4 Hunger   something vast answers from below: a many-throated growl two octaves down, a speaking throat, a black room
 //   5 Void     the eclipse gates the sound, a backwards swell, a vast cavern
 // Each stage has its own strength; Clean Bleed keeps some of the clean sound.
 //
@@ -72,7 +72,13 @@ namespace cor
             revRing.init ((int) (sr * 1.5));
             for (auto& s : witherSh) s.setWindow (0.05 * sr);
             for (auto& s : ghostSh) s.setWindow (0.05 * sr);
-            for (auto& s : ghostSh) s.setCents (-1200.0);
+            ghostSh[0].setCents (-1200.0); ghostSh[1].setCents (-1186.0);
+            for (auto& s : deepSh) s.setWindow (0.07 * sr);
+            deepSh[0].setCents (-2400.0); deepSh[1].setCents (-2377.0);
+            for (auto& s : choirSh) s.setWindow (0.04 * sr);
+            choirSh[0].setCents (-1900.0); choirSh[1].setCents (-1822.0);
+            for (auto& b : coreDark) b.lowpass (sr, 1300.0, 0.6);
+            hungerRev.set (1.9, 5.5, 1500.0, 1.4);
 
             static const double centres[kBands] = { 200, 320, 500, 800, 1250, 2000, 3200, 5000 };
             for (int b = 0; b < kBands; ++b)
@@ -87,7 +93,7 @@ namespace cor
             envOut.set (sr, 0.01, 0.15);
             envMeld.set (sr, 0.03, 0.5);
             witherLp[0].lowpass (sr, 12000.0, 0.7); witherLp[1] = witherLp[0];
-            ghostLp[0].lowpass (sr, 1700.0, 0.7); ghostLp[1] = ghostLp[0];
+            ghostLp[0].lowpass (sr, 2400.0, 0.7); ghostLp[1] = ghostLp[0];
             revLp[0].lowpass (sr, 3600.0, 0.7); revLp[1] = revLp[0];
             crackRes.set (sr, 3800.0, 0.005, 1.0);
             dcC = sk::lpCoef (15.0, sr);
@@ -104,6 +110,11 @@ namespace cor
             for (auto& c : carBp) for (auto& b : c) b.reset();
             for (auto& b : witherLp) b.reset();
             for (auto& b : ghostLp) b.reset();
+            for (auto& s : deepSh) s.phi = 0.0;
+            for (auto& s : choirSh) s.phi = 0.33;
+            for (auto& c : throat) for (auto& b : c) b.reset();
+            for (auto& b : coreDark) b.reset();
+            growlPh = 0.0; growlPh2 = 0.3; breathPh = 0.0; throatPh = 0.0; throatTick = 0;
             for (auto& b : revLp) b.reset();
             crackRes.reset();
             hungerRev.reset(); voidRev.reset(); limiter.reset(); yin.reset();
@@ -111,10 +122,10 @@ namespace cor
             for (auto& e : bandEnv) e.v = 0.0;
             envFast.v = envSlow.v = envIn.v = envOut.v = envMeld.v = 0.0;
             playing = false; playPos = 0; tailQuiet = 0; sinceEnd = 0;
-            wowPh = sagPh = subPh = 0.0; crushPh = 0.0; crushL = crushR = 0.0;
+            wowPh = sagPh = 0.0; crushPh = 0.0; crushL = crushR = 0.0;
             dropLeft = 0; dropNext = (int) (sr * 1.5); dropG = 1.0;
             gatePh = 0.3; gateG = 1.0; revPh = 0.0;
-            dcS.fill (0.0); subF = 55.0; ctl = 0; outLvl = 0.0; hitPulse = 0.0; holdoff = 0;
+            dcS.fill (0.0); ctl = 0; outLvl = 0.0; hitPulse = 0.0; holdoff = 0;
             wS.fill (0.0);
             for (auto& a : actNow) a = 0.0;
             snap = true;
@@ -281,23 +292,55 @@ namespace cor
             }
             else for (int b = 0; b < kBands; ++b) { bandEnv[(size_t) b].process (anBp[(size_t) b].process (mono)); }
 
-            // ---- 4 Hunger: a sub, a ghost an octave down, a dark room ----
+            // ---- 4 Hunger: something vast answers from below ----
+            // The sound is pulled two octaves down into a many-throated growl: three layers of
+            // shifted copies, a slow-moving throat (formants) that seems to speak, a rough
+            // growl in the amplitude, a breath that swells and falls, dark teeth (drive) and
+            // a long black room. The clean sound itself goes dull and far behind it.
             const double w4 = wS[3];
             ghostRing[0].push (xl); ghostRing[1].push (xr);
             if (w4 > 0.003)
             {
                 const double gate = std::min (1.0, envMeld.process (mono) * 14.0);
-                subF += (subTarget - subF) * 0.0006;
-                subPh += subF / sr; subPh -= std::floor (subPh);
-                const double sub = (sk::sin01 (subPh) + 0.25 * sk::sin01 (subPh * 2.0)) * gate * w4 * 0.36;
-                double gl = ghostLp[0].process (ghostSh[0].process (ghostRing[0], 0.02 * sr));
-                double gr = ghostLp[1].process (ghostSh[1].process (ghostRing[1], 0.02 * sr));
-                gl *= w4 * 0.65; gr *= w4 * 0.65;
-                oL += sub + gl; oR += sub + gr;
+                double al = ghostSh[0].process (ghostRing[0], 0.02 * sr) * 0.55 + deepSh[0].process (ghostRing[0], 0.03 * sr) * 1.0 + choirSh[0].process (ghostRing[0], 0.015 * sr) * 0.4;
+                double ar = ghostSh[1].process (ghostRing[1], 0.02 * sr) * 0.55 + deepSh[1].process (ghostRing[1], 0.03 * sr) * 1.0 + choirSh[1].process (ghostRing[1], 0.015 * sr) * 0.4;
+
+                // the throat: three slow formants (every 32 samples)
+                if (--throatTick <= 0)
+                {
+                    throatTick = 32;
+                    throatPh += 32.0 / sr;
+                    const double l1 = 0.5 + 0.5 * std::sin (sk::twoPi * 0.07 * throatPh);
+                    const double l2 = 0.5 + 0.5 * std::sin (sk::twoPi * 0.113 * throatPh + 1.7);
+                    const double l3 = 0.5 + 0.5 * std::sin (sk::twoPi * 0.171 * throatPh + 3.1);
+                    for (int c = 0; c < 2; ++c)
+                    {
+                        const double w = c ? 1.07 : 0.94;
+                        throat[(size_t) c][0].bandpass (sr, (95.0 + 110.0 * l1) * w, 2.6);
+                        throat[(size_t) c][1].bandpass (sr, (300.0 + 420.0 * l2) * w, 3.2);
+                        throat[(size_t) c][2].bandpass (sr, (820.0 + 900.0 * l3) * w, 4.0);
+                    }
+                }
+                double tl = 0.0, tr = 0.0;
+                for (int k = 0; k < 3; ++k) { const double g = k == 0 ? 1.0 : (k == 1 ? 0.9 : 0.55); tl += g * throat[0][(size_t) k].process (al); tr += g * throat[1][(size_t) k].process (ar); }
+
+                // growl: a rough, uneven amplitude; and a slow breathing
+                growlPh += 24.0 / sr; growlPh -= std::floor (growlPh);
+                growlPh2 += 37.3 / sr; growlPh2 -= std::floor (growlPh2);
+                breathPh += 0.11 / sr; breathPh -= std::floor (breathPh);
+                const double growl = 1.0 - 0.5 * (0.5 + 0.5 * sk::sin01 (growlPh)) * (0.6 + 0.4 * sk::sin01 (growlPh2));
+                const double breath = 0.55 + 0.45 * (0.5 - 0.5 * std::cos (sk::twoPi * breathPh));
+
+                double gl = ghostLp[0].process (sk::sat ((al * 0.7 + tl * 1.6) * growl * breath * 2.2)) * 0.5;
+                double gr = ghostLp[1].process (sk::sat ((ar * 0.7 + tr * 1.6) * growl * breath * 2.2)) * 0.5;
+                gl *= w4 * (0.55 + 0.45 * gate); gr *= w4 * (0.55 + 0.45 * gate);
+                // the clean sound is swallowed: duller and further away
+                const double dl = coreDark[0].process (coreL), dr = coreDark[1].process (coreR);
+                oL += (dl - coreL) * 0.55 * w4 + gl; oR += (dr - coreR) * 0.55 * w4 + gr;
                 double hl, hr;
-                hungerRev.process ((gl + gr) * 0.35 + (coreL + coreR) * 0.12 * w4, hl, hr);
-                oL += hl * w4 * 0.9; oR += hr * w4 * 0.9;
-                actNow[3] = std::max (actNow[3] * 0.9996, std::abs (sub) * 2.0 + std::abs (gl));
+                hungerRev.process ((gl + gr) * 0.45 + (dl + dr) * 0.12 * w4, hl, hr);
+                oL += hl * w4 * 1.0; oR += hr * w4 * 1.0;
+                actNow[3] = std::max (actNow[3] * 0.9996, std::abs (gl) * 2.0 + std::abs (hl) * 0.6);
             }
             else envMeld.process (mono);
 
@@ -386,13 +429,6 @@ namespace cor
             gainT = sk::dbToLin (P (pOutput));
             limiter.setCeiling (sk::dbToLin (P (pCeiling)));
             witherLp[0].lowpass (sr, 15000.0 - 12500.0 * wT[0], 0.7); witherLp[1] = witherLp[0];
-            if (yin.f0 > 0.0)
-            {
-                double f = yin.f0 * 0.5;
-                while (f < 30.0) f *= 2.0;
-                while (f > 110.0) f *= 0.5;
-                subTarget = f;
-            }
             if (snap) { for (int k = 0; k < kStages; ++k) wS[(size_t) k] = wT[(size_t) k]; bleedS = bleedT; gainS = gainT; snap = false; }
         }
 
@@ -421,12 +457,16 @@ namespace cor
 
         std::array<sk::Ring, 2> witherRing, dryRing, ghostRing;
         sk::Ring revRing;
-        std::array<sk::Shifter, 2> witherSh, ghostSh;
+        std::array<sk::Shifter, 2> witherSh, ghostSh, deepSh, choirSh;
+        std::array<std::array<sk::Biquad, 3>, 2> throat;
+        std::array<sk::Biquad, 2> coreDark;
+        double growlPh = 0.0, growlPh2 = 0.3, breathPh = 0.0, throatPh = 0.0;
+        int throatTick = 0;
         std::array<sk::Biquad, 2> witherLp, ghostLp, revLp;
         std::array<sk::Biquad, kBands> anBp;
         std::array<std::array<sk::Biquad, kBands>, 2> carBp;
         sk::Resonator crackRes;
-        double wowPh = 0.0, sagPh = 0.0, subPh = 0.0, subF = 55.0, subTarget = 55.0;
+        double wowPh = 0.0, sagPh = 0.0;
         double crushPh = 0.0, crushL = 0.0, crushR = 0.0;
         int dropLeft = 0, dropNext = 48000;
         double dropG = 1.0, gatePh = 0.3, gateG = 1.0, revPh = 0.0, revGrain = 0.0;

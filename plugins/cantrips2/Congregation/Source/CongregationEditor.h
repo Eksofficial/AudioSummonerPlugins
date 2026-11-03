@@ -72,6 +72,7 @@ private:
     LoopRender loop;
     sk::rite::DragSet chip;
     sk::rite::RiteButton* bindButton = nullptr;
+    sk::rite::RiteButton* loopButton = nullptr;
     std::array<sk::rite::Node*, 9> nodes9 {};
     int lastDone = 0;
     juce::String msg;

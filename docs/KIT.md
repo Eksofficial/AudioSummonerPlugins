@@ -36,6 +36,8 @@ alone, -1 none), `params()`, `presets()`, `name()`, `tailSeconds()`,
 With `hasMemory`: `memSlots()`, `memSlotCap()`, `memAudio()`, `memMeta()` (3
 floats per slot: length, peak, flag), `memorySwapped()`, `setCaptureAllowed()`.
 
+Cantrips and rites no longer show Headphones or LFE send in the drawer (the parameters remain). Traits may set an optional `kKeepParam`, a second parameter presets leave alone (ONO: Source).
+
 The processor also adds `bypass`, `headphones`, `lfe`, `lock` after the
 plugin's own parameters (`headphonesParam()`, `lfeParam()`, `lockParam()`).
 Engines must not allocate in `process` (a Lock Randomness restart copies the

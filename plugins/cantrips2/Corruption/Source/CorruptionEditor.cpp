@@ -33,9 +33,9 @@ namespace
     const char* const kAbout =
         "Corruption takes any sound from clean to cursed in five stages. Turn the dial by dragging up and down on the eclipse (or with the wheel), "
         "and the sound passes Wither (tape wow, a sagging pitch), Whisper (a ghost voice made of its own spectrum), Rot (it crumbles), "
-        "Hunger (a sub on its pitch, a ghost an octave down, a dark room) and Void (the eclipse gates it, a backwards swell, a vast cavern).\n\n"
+        "Hunger (something vast answers from below: a many-throated growl two octaves down, in a black room) and Void (the eclipse gates it, a backwards swell, a vast cavern).\n\n"
         "The dials on the ring set how hard each stage hits when the dial reaches it; Clean Bleed keeps some of the clean sound at the end.\n\n"
-        "It works live on the track, and it holds a sound of its own: ARM INPUT and play something (or drop a file on the eclipse), then PERFORM. "
+        "It works live on the track, and you can also drop a sound file on the eclipse to hear it through the corruption (PLAY SOUND in the settings plays it again). "
         "In the background it renders the sound at every stage (Clean, I to V), level-matched, and the dial's own setting: drag them out of the chip "
         "into your DAW or your game's project, and crossfade them with a game variable.";
 }
@@ -447,10 +447,6 @@ CorruptionEditor::CorruptionEditor (CorruptionProcessor& p)
     for (int k = 0; k < kStages; ++k) stageNodes[(size_t) k] = node (pWither + k, names[k], degrees[k]);
     node (pBleed, "Clean Bleed", 180.0f, 172.0f);
 
-    armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
-    armButton->setTooltip ("Arm, then play something on the track: it is recorded as your sound and played. Click again to cancel.");
-    button ("PERFORM", [this] { typed.sendCommand (cmdPlay); })->setTooltip ("Play your sound through the corruption.");
-
     chip.readyText = "DRAG THE STAGES";
     chip.busyText = "BINDING STAGES...";
     chip.files = [this] { return set.files(); };
@@ -470,6 +466,7 @@ CorruptionEditor::CorruptionEditor (CorruptionProcessor& p)
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();
+    settingButton ("PLAY SOUND", [this] { typed.sendCommand (cmdPlay); })->setTooltip ("Play the bound sound through the corruption again.");
     settingButton ("LOAD FILE", [this] { set.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); });
     settingButton ("FORGET SOUND", [this] { set.forget(); });
 }
@@ -482,8 +479,6 @@ void CorruptionEditor::tick()
         set.poll (v.memVersion);
         if (lastCaptures >= 0 && v.captures != lastCaptures) set.captured();
         lastCaptures = v.captures;
-        armButton->setToggleState (v.armed || v.recording, juce::dontSendNotification);
-        armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
         for (int k = 0; k < kStages; ++k)
         {
             stageNodes[(size_t) k]->lit = juce::jlimit (0.0f, 1.0f, v.act[(size_t) k] * 1.2f + 0.5f * v.w[(size_t) k]);
@@ -496,6 +491,6 @@ void CorruptionEditor::tick()
 void CorruptionEditor::status (juce::String& s)
 {
     if (msgTicks > 0 && msg.isNotEmpty()) { s = msg; return; }
-    if (! set.hasSound()) { s = (stage.view.recording ? juce::String ("Recording...") : (stage.view.armed ? juce::String ("Armed: play something on the track") : juce::String ("Drop a sound on the eclipse, or arm input"))) + "   .   it still corrupts the track live"; return; }
+    if (! set.hasSound()) { s = (stage.view.recording ? juce::String ("Recording...") : juce::String ("Drop a sound on the eclipse")) + "   .   it still corrupts the track live"; return; }
     s = "Sound: " + set.soundName() + "  (" + juce::String (set.seconds(), 2) + " s)   .   " + (set.busy() ? "binding the stages..." : "stages ready");
 }

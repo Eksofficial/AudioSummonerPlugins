@@ -16,7 +16,7 @@
 //     language (a spectral hump at its own frequency), so the noise in your
 //     speech becomes the language's consonants;
 //   * the speaker: Size (a longer throat and a lower voice), Pitch, Rasp,
-//     Breath, and the language's own voice (register, grit, nasality, body).
+//     Chirp (every syllable a short blip on its own note), and the language's own voice (register, grit, nasality, body).
 // Variety decides how many of the vowels and consonants differ between takes.
 
 #include "../../Ono/Source/OnoVoice.h"
@@ -38,7 +38,7 @@ namespace tng
     struct Params
     {
         int language = 0, takes = 6;
-        double size = 50, pitch = 0, lilt = 50, mumble = 30, rasp = 50, breath = 40, variety = 70;
+        double size = 50, pitch = 0, lilt = 50, mumble = 30, rasp = 50, chirp = 0, variety = 70;
     };
 
     struct Take
@@ -88,6 +88,9 @@ namespace tng
         // Spirit: whispered, hollow, half-heard
         { 5, { 4, 3, 2, 7, 10 }, 3, { { 1900, 3200, 16 }, { 3200, 3000, 14 }, { 1200, 2000, 14 }, { 0, 0, 0 }, { 0, 0, 0 } },
           1.00, 1.10, 3.0, 0.0, 0.10, 0.0, 0.1, 0.030, 0, 0, 0.0, 0, 0, 1.25, 0.12, -0.1, 2.4, 0.6, 0.09 },
+        // Critter: tiny, bright, bubbly; meant for Chirp (blips)
+        { 6, { 0, 1, 2, 3, 4, 8 }, 2, { { 4600, 2800, 12 }, { 6200, 3000, 10 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } },
+          1.9, 1.28, 3.0, 0.15, 0.04, 0.0, 0.0, 0.004, 0, 0, 0.0, 0, 0, 0.85, 0.03, 0.12, 1.0, 1.0, 0.012 },
     };
 
     //==========================================================================
@@ -103,6 +106,10 @@ namespace tng
         std::vector<std::array<float, 4>> formant;        // per analysis frame
         mutable std::vector<double> lnV, lnF;
         std::vector<float> wander;
+        // Chirp: each syllable a blip
+        double chirpK = 0.0;
+        std::vector<int> sylOf, sylStart, sylEnd;
+        std::vector<float> sylPeak, sylSt;
 
         double duration() const override { return D; }
         int syllables() const { return (int) nuclei.size(); }
@@ -127,6 +134,24 @@ namespace tng
                 const double med = std::max (60.0, A.f0med);
                 f.f0 = med * std::pow(std::max (0.2, lerp (A.f0fill) / med), liltK);
                 f.voice = clampd (lerp (A.voice) * 1.05 * L.voiceK, 0.0, 1.0);
+            }
+            if (chirpK > 0.001)
+            {
+                const double c = chirpK;
+                const int si = sylOf[(size_t) std::min (A.nf - 1, (int) std::round (pos))];
+                const double sc = D / std::max (0.05, A.dur);                     // source seconds -> output seconds
+                const double tt = std::max (0.0, (pos - sylStart[(size_t) si]) * A.hop * sc);
+                const double len = std::max (0.03, (double) (sylEnd[(size_t) si] - sylStart[(size_t) si]) * A.hop * sc);
+                const double u = clampd (tt / len, 0.0, 1.0);
+                // a quick rise, a gentle fall, and a gap before the next one
+                const double blipLen = std::min (len * 0.86, 0.17);   // a short blip, then silence until the next syllable
+                const double env = (1.0 - std::exp (-tt / 0.006)) * (0.3 + 0.7 * std::exp (-tt / 0.06)) * ono::smooth ((blipLen - tt) / 0.035);
+                const double lvl = std::sqrt (std::max (0.0, (double) sylPeak[(size_t) si]));
+                f.amp = f.amp * (1.0 - c) + lvl * env * c;
+                const double base = fallbackPitch ? 150.0 : std::max (60.0, A.f0med);
+                const double fb = base * std::pow (2.0, ((double) sylSt[(size_t) si] + 1.6 * (1.0 - std::exp (-tt / 0.03)) - 1.2 * u) / 12.0);
+                f.f0 = std::exp (std::log (f.f0) * (1.0 - c) + std::log (fb) * c);
+                f.voice = clampd (f.voice * (1.0 - 0.9 * c) + 0.9 * c, 0.0, 1.0);
             }
             f.eff = clampd (0.2 + 0.55 * f.amp + L.effort, 0.0, 1.0);
             f.breath = clampd (breathAmt * (0.5 + 0.6 * (1.0 - f.eff)), 0.0, 1.0);
@@ -172,7 +197,8 @@ namespace tng
             ampPeak = 1.0e-6;
             for (int t = 0; t < A.nf; ++t) ampPeak = std::max (ampPeak, (double) A.amp[(size_t) t]);
             liltK = 0.2 + 1.6 * clampd (p.lilt / 100.0, 0.0, 1.0);
-            breathAmt = clampd(p.breath / 50.0 * L.breathK * 0.5, 0.0, 1.0);
+            breathAmt = 0.0;   // (no breath control any more: speech is clean)
+            chirpK = clampd (p.chirp / 100.0, 0.0, 1.0);
             const int nw = (int) std::ceil (D * fps) + 4;
             wander.assign ((size_t) nw, 0.0f);
             {
@@ -226,7 +252,7 @@ namespace tng
             }
             // ---- formants for every frame: held on a nucleus, gliding across the valley between two ----
             formant.assign ((size_t) A.nf, std::array<float, 4> {});
-            const double g = std::max (1.0, L.glide * (0.7 + 1.1 * mum) / A.hop);
+            const double g = std::max (1.0, L.glide * (0.7 + 1.1 * mum) * (1.0 - 0.8 * chirpK) / A.hop);   // blips hold their vowel
             std::vector<int> bound ((size_t) std::max (0, nS - 1));
             for (int k = 0; k + 1 < nS; ++k)
             {
@@ -253,6 +279,22 @@ namespace tng
                     for (int j = 0; j < 4; ++j) F[(size_t) j] = vf[(size_t) k - 1][(size_t) j] * (1.0 - s) + F[(size_t) j] * s;
                 }
                 for (int j = 0; j < 4; ++j) formant[(size_t) i][(size_t) j] = (float) F[(size_t) j];
+            }
+
+            // ---- syllable spans, a note for each (Chirp) ----
+            {
+                static const double pent[8] = { -5, -3, 0, 2, 4, 7, 9, 12 };
+                sylOf.assign ((size_t) A.nf, 0);
+                sylStart.assign ((size_t) nS, 0); sylEnd.assign ((size_t) nS, A.nf - 1);
+                sylPeak.assign ((size_t) nS, 1.0f); sylSt.assign ((size_t) nS, 0.0f);
+                for (int k = 0; k < nS; ++k)
+                {
+                    sylStart[(size_t) k] = k > 0 ? bound[(size_t) k - 1] : 0;
+                    sylEnd[(size_t) k] = k + 1 < nS ? bound[(size_t) k] : A.nf - 1;
+                    sylPeak[(size_t) k] = (float) clampd (sm[(size_t) nuclei[(size_t) k]] / peak, 0.05, 1.0);
+                    sylSt[(size_t) k] = (float) pent[choose (8)];
+                    for (int q = sylStart[(size_t) k]; q <= sylEnd[(size_t) k]; ++q) sylOf[(size_t) q] = k;
+                }
             }
 
             // ---- consonants: every unvoiced stretch becomes one of the language's ----
@@ -287,7 +329,6 @@ namespace tng
         const double sizeMul = std::pow (2.0, -sizeK * 0.9);
         const double tractMul = std::pow (2.0, -sizeK * 0.45);
         const double raspK = clampd (p.rasp / 50.0, 0.0, 2.0);
-        const double breathK = clampd (p.breath / 50.0, 0.0, 2.0);
         const double var = clampd (p.variety / 100.0, 0.0, 1.0);
 
         takes.assign ((size_t) nT, Take());
@@ -310,7 +351,7 @@ namespace tng
             c.growl = L.growl; c.growlDepth = L.growlDepth;
             c.bodyHz = L.bodyHz; c.bodyDb = L.bodyDb;
             c.drift = L.drift;
-            c.breathHi = 0.35 * (0.4 + 0.6 * breathK);
+            c.breathHi = 0.14;
             c.f0Mul = L.f0Mul * sizeMul * std::pow (2.0, p.pitch / 12.0) * (1.0 + 0.01 * tr.bip() * var);
 
             auto v1 = ono::renderVoice (E, perf, c, tr.next(), cancel);

@@ -43,7 +43,7 @@ namespace
         "a vowel from the language, the vowels gliding into each other; every unvoiced stretch becomes one of the language's consonants. It is not a pitch shifter and "
         "does not change what you said into other words: it changes what the mouth is doing.\n\n"
         "Size is the speaker's throat (and voice); Pitch shifts the voice; Lilt is how much of your melody is kept (50% as spoken, 0% flat, 100% sing-song); Mumble slurs the "
-        "syllables together; Rasp is grit; Breath is air, up to a whisper. Variety is how different the takes are from each other: at 0 every take says the same thing.";
+        "syllables together; Rasp is grit; Chirp turns every syllable into a short pitched blip on its own note, the way characters in cosy games babble (try the Critter language at 100%). Variety is how different the takes are from each other: at 0 every take says the same thing.";
 }
 
 juce::AudioProcessorEditor* TonguesTraits::createEditor (sk::SkProcessorBase& p)
@@ -186,7 +186,7 @@ tng::Params TongueSet::currentParams (TonguesProcessor& p)
     q.lilt = p.getParam (pLilt);
     q.mumble = p.getParam (pMumble);
     q.rasp = p.getParam (pRasp);
-    q.breath = p.getParam (pBreath);
+    q.chirp = p.getParam (pChirp);
     q.variety = p.getParam (pVariety);
     return q;
 }
@@ -322,8 +322,8 @@ void TonguesStage::filesDropped (const juce::StringArray& files, int, int)
 juce::Rectangle<float> TonguesStage::tablet (int i)
 {
     const auto c = centre();
-    const auto p = sk::rite::onCircle (c, 62.0f, (float) i * kTwoPi / (float) kLanguages);
-    return { p.x - 28.0f, p.y - 15.0f, 56.0f, 30.0f };
+    const auto p = sk::rite::onCircle (c, 68.0f, (float) i * kTwoPi / (float) kLanguages);
+    return { p.x - 26.0f, p.y - 15.0f, 52.0f, 30.0f };
 }
 
 juce::Rectangle<float> TonguesStage::card (int i)
@@ -518,7 +518,7 @@ TonguesEditor::TonguesEditor (TonguesProcessor& p)
 
     // seven dials on the ring
     static const struct { int param; const char* label; } dials[7] = {
-        { pSize, "Size" }, { pPitch, "Pitch" }, { pLilt, "Lilt" }, { pMumble, "Mumble" }, { pRasp, "Rasp" }, { pBreath, "Breath" }, { pVariety, "Variety" } };
+        { pSize, "Size" }, { pPitch, "Pitch" }, { pLilt, "Lilt" }, { pMumble, "Mumble" }, { pRasp, "Rasp" }, { pChirp, "Chirp" }, { pVariety, "Variety" } };
     for (int i = 0; i < 7; ++i) node (dials[i].param, dials[i].label, 360.0f * (float) i / 7.0f);
 
     armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
