@@ -28,6 +28,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkVary.h"
 #include "SiegecraftParams.h"
 #include <array>
 
@@ -46,9 +47,7 @@ namespace sgc
             std::array<EventView, MAXE> ev {};
             std::array<FlashView, NFLASH> flash {};
             std::array<float, SLOTS> slotLen {}, slotPeak {};
-            std::array<int, SLOTS> slotFlag {};
-            float surge = 0, intensityNow = 0, recording = 0;
-            int armed = -1;   // the bank listening for sounds from the input, or -1
+            float surge = 0, intensityNow = 0;
             std::array<float, kUnits> pulse {};   // 1 when a regiment has just acted
             float lx = 0, ly = 0, heading = 0, tide = 0;   // where you are on your route, and the tide
             int flow = 1, phase = phMelee;                  // Battle Flow and where the wave is
@@ -62,13 +61,10 @@ namespace sgc
             cap = (int) (kSlotSeconds * sr);
             mAudio.assign ((size_t) SLOTS * (size_t) cap, 0.0f);
             mMeta.assign ((size_t) SLOTS * 3, 0.0f);
-            inRing.init ((int) (0.05 * sr));
             reverb.prepare (sr, 2.2, 4242u);
             limiter.prepare (sr);
             spatial.prepare (sr);
             for (auto& o : objs) o.prepare (sr);
-            fast.set (sr, 0.0005, 0.02);
-            slow.set (sr, 0.05, 0.35);
             surgeDrift.set (sr, 7.0);
             ebbDrift.set (sr, 13.0);
             revHp.c = sk::lpCoef (120.0, sr);
@@ -77,13 +73,12 @@ namespace sgc
 
         void reset()
         {
-            inRing.clear();
             reverb.reset();
             limiter.reset();
             for (auto& e : ev) e.on = false;
             for (auto& q : queue) q.on = false;
             for (auto& f : flashes) f.age = 99.0;
-            recording = false; armed = -1; refractory = 0; ctl = 0; cavBusy = 0.0; pulse.fill (0.0);
+            ctl = 0; cavBusy = 0.0; pulse.fill (0.0);
             lx = ly = lh = 0.0; walkT = 0.0; tideNow = tide;
             phaseU = kWaveStart; phaseNow = phaseOf (phaseU); phaseFury = furyOf (phaseU); prevPhase = -1;   // a new battle opens with the call to arms
             drumT = 0.0; drumStep = 0; drumPulse = hornPulse = 0.0; hornTimer = 8.0; roarBoost = 0.0;
@@ -104,19 +99,14 @@ namespace sgc
         void regenerate (unsigned int newSeed) { rng.seed (newSeed); }
         void setTransport (double bpm, double, bool) { if (bpm > 1.0) hostBpm = bpm; }
 
-        void command (int c)
-        {
-            // 0 stops listening; 1 + bank listens for that bank: play things until its slots are full
-            if (c == cmdDisarm) { armed = -1; recording = false; }
-            else if (c >= cmdArm && c < cmdArm + kBanks) { armed = c - cmdArm; recording = false; if (bankFull (armed)) armed = -1; }
-        }
+        void command (int) {}
 
         // ---- captured audio (saved with the session) ----
         int memSlots() const { return SLOTS; }
         int memSlotCap() const { return cap; }
         std::vector<float>& memAudio() { return mAudio; }
         std::vector<float>& memMeta() { return mMeta; }
-        void setCaptureAllowed (bool b) { captureAllowed = b; if (! b) recording = false; }
+        void setCaptureAllowed (bool) {}
         void memorySwapped()
         {
             if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
@@ -124,7 +114,6 @@ namespace sgc
                 for (int s = 0; s < SLOTS; ++s) if ((int) mMeta.size() >= (s + 1) * 3) setMeta (s, 0.0f, 0.0f, 0.0f);
             }
             for (auto& e : ev) e.on = false;
-            recording = false;
         }
 
         //======================================================================
@@ -167,7 +156,8 @@ namespace sgc
             meanBear = sw > 0.0 ? std::atan2 (sx, sy) : 0.0;
             meanDist = sw > 0.0 ? dsum / sw : 60.0;
             centX = sw > 0.0 ? cxs / sw : 0.0; centY = sw > 0.0 ? cys / sw : 60.0;
-            sens      = v[pSensitivity] / 100.0;
+            varAmt    = v[pVariation] / 100.0;
+            pitchMul  = v[pPitchSpread] / 50.0;
             revAmt    = v[pReverb] / 100.0;
             levelLin  = sk::dbToLin (v[pLevel]);
             dryAmt    = v[pDry] / 100.0;
@@ -182,9 +172,6 @@ namespace sgc
         //======================================================================
         inline void process (double inL, double inR, double* out)
         {
-            const double in = 0.5 * (inL + inR);
-            inRing.push (in);
-            capture (in);
 
             if (++ctl >= kCtl) { ctl = 0; control(); }
 
@@ -237,13 +224,9 @@ namespace sgc
             {
                 vw.slotLen[(size_t) s]  = (float) (meta (s, 0) / sr);
                 vw.slotPeak[(size_t) s] = meta (s, 1);
-                vw.slotFlag[(size_t) s] = (int) meta (s, 2);
             }
-            if (recording) { vw.slotFlag[(size_t) recSlot] = 3; vw.slotLen[(size_t) recSlot] = (float) (recLen / sr); }
             vw.surge = (float) surge;
             vw.intensityNow = (float) iNow;
-            vw.recording = recording ? 1.0f : 0.0f;
-            vw.armed = armed;
             for (int u = 0; u < kUnits; ++u) vw.pulse[(size_t) u] = (float) pulse[(size_t) u];
             vw.lx = (float) lx; vw.ly = (float) ly; vw.heading = (float) lh; vw.tide = (float) tideNow;
             vw.flow = waves ? 1 : 0; vw.phase = phaseNow; vw.phaseU = (float) phaseU;
@@ -262,7 +245,8 @@ namespace sgc
             double gL = 1, gR = 1, send = 0.3, x = 0, y = 0, energy = 0, dg = 1;
             bool fresh = true;   // its binaural object starts clean
             sk::Pan pan;
-            sk::Lp1 lpA, lpB, hp;
+            sk::Lp1 lpA, lpB, hp, tl;   // distance, a thin take (hp), a dull take (tl)
+            double pos0 = 0, fadeIn = 64, wobSt = 0, wobInc = 0, wobPh = 0;   // where it started, its fade-in, its pitch wobble
             // arrow / shell: a flight sound of yours, played over an arc
             double t = 0, dur = 0.4, x0 = 0, y0 = 0, x1 = 0, y1 = 0; bool child = false;
             int wait = 0;   // samples of silence before the sound starts (so it arrives as the arrow does)
@@ -280,7 +264,7 @@ namespace sgc
         {
             mMeta[(size_t) (s * 3)] = len; mMeta[(size_t) (s * 3 + 1)] = peak; mMeta[(size_t) (s * 3 + 2)] = flag;
         }
-        bool slotValid (int s) const { return meta (s, 0) > 64.0f && ! (recording && s == recSlot); }
+        bool slotValid (int s) const { return meta (s, 0) > 64.0f; }
 
         // a random sound of a bank (never the one it played last, when it has others); -1 if the bank is empty
         int pickFrom (int bank)
@@ -298,65 +282,6 @@ namespace sgc
         {
             for (int k = 0; k < kBankCount[bank]; ++k) if (slotValid (kBankFirst[bank] + k)) return true;
             return false;
-        }
-
-        //======================================================================
-        // Hit capture
-        void capture (double x)
-        {
-            const double f = fast.process (x);
-            const double sl = slow.process (x);
-            if (refractory > 0) --refractory;
-
-            if (recording)
-            {
-                float* dst = mAudio.data() + (size_t) recSlot * (size_t) cap;
-                dst[recLen++] = (float) x;
-                recPeak = std::max (recPeak, std::abs (x));
-                quiet = f < recPeak * 0.004 ? quiet + 1 : 0;
-                const bool newHit = recLen > (int) (0.14 * sr) && f > sl * (2.2 - sens) && f > recPeak * 0.3;
-                if (recLen >= cap - 1 || (recLen > (int) (0.06 * sr) && quiet > (int) (0.03 * sr)) || newHit)
-                    finishRecording();
-                return;
-            }
-
-            if (armed < 0 || ! captureAllowed || refractory > 0) return;
-            const double thresh = sk::dbToLin (-22.0 - 38.0 * sens);
-            if (f > thresh && f > sl * (2.0 - 0.9 * sens) + 1.0e-5)
-            {
-                // into the next empty slot of the armed bank (it stops listening when the bank is full)
-                recSlot = -1;
-                for (int k = 0; k < kBankCount[armed] && recSlot < 0; ++k) if (meta (kBankFirst[armed] + k, 0) < 1.0f) recSlot = kBankFirst[armed] + k;
-                if (recSlot < 0) { armed = -1; return; }
-                for (auto& e : ev) if (e.on && e.slot == recSlot && e.type != tArrow) e.on = false;
-                setMeta (recSlot, 0.0f, 0.0f, 0.0f);
-                recording = true;
-                recLen = 0; recPeak = 0.0; quiet = 0;
-                // a few ms of pre-roll so the attack is kept
-                float* dst = mAudio.data() + (size_t) recSlot * (size_t) cap;
-                const int pre = (int) (0.004 * sr);
-                for (int k = pre; k >= 1; --k) dst[recLen++] = (float) inRing.readInt (k);
-            }
-        }
-
-        void finishRecording()
-        {
-            recording = false;
-            refractory = (int) (0.08 * sr);
-            float* dst = mAudio.data() + (size_t) recSlot * (size_t) cap;
-            const int fadeN = std::min (recLen / 4, (int) (0.006 * sr));
-            for (int i = 0; i < fadeN; ++i) dst[recLen - 1 - i] *= (float) i / (float) fadeN;
-            if (recPeak > 1.0e-4 && recLen > (int) (0.02 * sr))
-                setMeta (recSlot, (float) recLen, (float) recPeak, 1.0f);
-            else
-                setMeta (recSlot, 0.0f, 0.0f, 0.0f);
-            if (armed >= 0 && bankFull (armed)) armed = -1;
-        }
-
-        bool bankFull (int bank) const
-        {
-            for (int k = 0; k < kBankCount[bank]; ++k) if (meta (kBankFirst[bank] + k, 0) < 1.0f) return false;
-            return true;
         }
 
         //======================================================================
@@ -520,7 +445,7 @@ namespace sgc
             {
                 enqueue (tSteel, t, x + rng.bip() * 1.5, y + rng.bip() * 1.5, 1.0, k == 0 ? 1.0 : 0.6 + 0.4 * rng.uni());
                 if (rng.chance (0.45)) voiceAt (kvGrunt, t + 0.01 + 0.03 * rng.uni(), x + rng.bip() * 1.5, y + rng.bip() * 1.5, 0.55 + 0.45 * rng.uni());
-                t += 0.09 + 0.26 * rng.uni() * (0.5 + variation);
+                t += 0.09 + 0.26 * rng.uni() * (0.5 + varAmt);
             }
             if (rng.chance (0.14 * iNow)) voiceAt (kvScream, t + 0.1 + 0.4 * rng.uni(), x, y, 0.75 + 0.25 * rng.uni());   // someone falls
         }
@@ -536,7 +461,7 @@ namespace sgc
                 lead = 0.8;
             }
             const int n = 2 + rng.below (4 + (int) (24.0 * iNow * lvl[uArchers]));
-            for (int k = 0; k < n; ++k) scheduleArrow (lead + 0.15 + rng.uni() * (0.2 + 0.9 * variation));
+            for (int k = 0; k < n; ++k) scheduleArrow (lead + 0.15 + rng.uni() * (0.2 + 0.9 * varAmt));
         }
 
         // each arrow leaves from the archers' ranks; it is heard once its sound has reached you
@@ -658,17 +583,33 @@ namespace sgc
             if (e.type != tBlast) e.rate = e.baseRate * e.dop;
         }
 
-        void startSlot (Ev& e, int slot, double rate, double maxLenS)
+        // Every play is rolled: pitch, where it starts, how long it lasts, how it fades in and out, level, tone, wobble (SkVary.h)
+        sk::Vary rollVary (int bank, int kind, double spreadSt)
         {
+            return sk::Vary::roll (rng, kind, varAmt, spreadSt * pitchMul, sk::Vary::nextSeq (seqPh[(size_t) bank]));
+        }
+
+        void startSlot (Ev& e, int slot, double rate, double maxLenS, const sk::Vary* v = nullptr)
+        {
+            if (v != nullptr) rate *= std::pow (2.0, v->pitchSt / 12.0);
             e.slot = slot;
             e.pos = (double) slot * cap;
             const double len = meta (slot, 0);
-            const double playLen = std::min (len, maxLenS * sr * rate);
+            const double skip = v != nullptr ? v->skip * len : 0.0;
+            e.pos += skip;
+            double playLen = std::min (len - skip, maxLenS * sr * rate);
+            if (v != nullptr) playLen = std::max (playLen * v->keep, std::min (len - skip, 0.02 * sr * rate));
             e.end = e.pos + playLen;
-            e.fade = std::min (playLen * 0.3, 0.012 * sr * rate);
+            e.pos0 = e.pos;
+            e.fade = std::min (playLen * (v != nullptr ? 0.5 : 0.3), (v != nullptr ? v->release : 0.012) * sr * rate);
+            e.fadeIn = std::max (1.0, (v != nullptr ? v->attack : 0.0008) * sr * rate);
             e.rate = e.baseRate = rate;
-            e.gain = 1.0 / std::max ((double) meta (slot, 1), 0.05);   // (distance is applied as it plays, so a moving sound gets louder and quieter)
-            e.hp.s = 0.0; e.hp.c = 0.0;
+            e.gain = (v != nullptr ? v->gain : 1.0) / std::max ((double) meta (slot, 1), 0.05);   // (distance is applied as it plays, so a moving sound gets louder and quieter)
+            e.hp.s = 0.0; e.hp.c = v != nullptr && v->thinHz > 0.0 ? sk::lpCoef (v->thinHz, sr) : 0.0;
+            e.tl.s = 0.0; e.tl.c = v != nullptr && v->brightHz > 0.0 ? sk::lpCoef (v->brightHz, sr) : 0.0;
+            e.wobSt = v != nullptr ? v->wobSt : 0.0;
+            e.wobInc = v != nullptr ? v->wobHz / sr : 0.0;
+            e.wobPh = v != nullptr ? v->wobPh : 0.0;
             e.energy = 0.0; e.age = 0.0;
         }
 
@@ -698,26 +639,37 @@ namespace sgc
             if (q.type == tSteel && x == 0.0 && y == 0.0) frontPoint (x, y, true);
             place (*e, x, y);
 
-            const double v = variation;
             switch (q.type)
             {
                 case tSteel:
-                    startSlot (*e, slot, std::pow (2.0, (rng.bip() * (1.0 + 5.0 * v)) / 12.0), 0.25 + 1.2 * rng.uni());
+                {
+                    const auto vy = rollVary (bSteel, sk::Vary::Strike, 4.0);
+                    startSlot (*e, slot, 1.0, 0.25 + 1.2 * rng.uni(), &vy);
                     e->gain *= q.gainMul * (0.45 + 0.55 * rng.uni()) * (0.6 + 0.5 * iNow);
                     break;
+                }
                 case tHoof:
-                    startSlot (*e, slot, q.rateMul * std::pow (2.0, rng.bip() * (0.5 + 2.0 * v) / 12.0), 0.1 + 0.12 * rng.uni());
+                {
+                    const auto vy = rollVary (bHoof, sk::Vary::Strike, 2.5);
+                    startSlot (*e, slot, q.rateMul, 0.1 + 0.12 * rng.uni(), &vy);
                     e->gain *= q.gainMul * (0.5 + 0.5 * rng.uni()) * 1.6;
                     break;
+                }
                 case tImpact:
-                    startSlot (*e, slot, std::pow (2.0, rng.bip() * (0.5 + 3.0 * v) / 12.0), 0.15 + 0.3 * rng.uni());
+                {
+                    const auto vy = rollVary (bImpact, sk::Vary::Strike, 3.0);
+                    startSlot (*e, slot, 1.0, 0.15 + 0.3 * rng.uni(), &vy);
                     e->gain *= q.gainMul * (0.4 + 0.5 * rng.uni());
                     break;
+                }
                 case tBlast:   // siege fire, and a shell landing
-                    startSlot (*e, slot, 0.85 + 0.25 * rng.uni(), 3.0);
+                {
+                    const auto vy = rollVary (bSiege, sk::Vary::Strike, 1.5);
+                    startSlot (*e, slot, 0.85 + 0.25 * rng.uni(), 3.0, &vy);
                     e->gain *= 1.2;
                     e->send = std::max (e->send, 0.7);
                     break;
+                }
                 case tVoice:
                 {
                     double lo = 1.0, hi = 1.0, maxS = 1.5;
@@ -730,7 +682,8 @@ namespace sgc
                         case kvHowl:    lo = 0.95; hi = 1.3;  maxS = 2.2;  break;
                         default:        lo = 0.8;  hi = 1.0;  maxS = 2.2;  break;   // roar, chant
                     }
-                    startSlot (*e, slot, lo + (hi - lo) * rng.uni(), maxS);
+                    const auto vy = rollVary (bVoice, sk::Vary::Sustain, 1.2);
+                    startSlot (*e, slot, lo + (hi - lo) * rng.uni(), maxS, &vy);
                     e->gain *= q.gainMul * kVoiceGain;
                     if (q.kind == kvMoan) e->lpB.c = std::max (e->lpB.c, sk::lpCoef (1500.0, sr));
                     e->send = std::max (e->send, 0.3);
@@ -739,18 +692,22 @@ namespace sgc
                 case tDrum:
                 {
                     const bool big = q.rateMul < 0.5;   // the war drum, or a smaller one
-                    startSlot (*e, slot, big ? 0.62 + 0.2 * rng.uni() : 1.0 + 0.25 * rng.uni(), big ? 1.2 : 0.5);
+                    const auto vy = rollVary (bDrum, sk::Vary::Strike, 1.0);
+                    startSlot (*e, slot, big ? 0.62 + 0.2 * rng.uni() : 1.0 + 0.25 * rng.uni(), big ? 1.2 : 0.5, &vy);
                     e->gain *= q.gainMul * kDrumGain;
                     e->send = std::max (e->send, 0.5);
                     break;
                 }
                 default:   // a horn call, of the length asked for
-                    startSlot (*e, slot, q.rateMul / 95.0 * (0.97 + 0.06 * rng.uni()), std::max (0.3, q.dur));
-                    e->fade = std::min (e->end - e->pos, 0.25 * sr);
+                {
+                    const auto vy = rollVary (bHorn, sk::Vary::Sustain, 0.8);
+                    startSlot (*e, slot, q.rateMul / 95.0 * (0.97 + 0.06 * rng.uni()), std::max (0.3, q.dur), &vy);
+                    e->fade = std::max (e->fade, std::min (e->end - e->pos, 0.2 * sr));
                     e->gain *= q.gainMul * kHornGain;
                     e->send = std::max (e->send, 0.6);
                     hornPulse = 1.0;
                     break;
+                }
             }
         }
 
@@ -972,7 +929,8 @@ namespace sgc
             double wx = r * std::sin (th), wy = r * std::cos (th);
             tidePoint (wx, wy);
             place (*e, wx, wy);
-            startSlot (*e, slot, 0.9 + 0.2 * rng.uni(), 1.0 + 1.6 * rng.uni());
+            const auto vy = rollVary (bCrowd, sk::Vary::Sustain, 1.5);
+            startSlot (*e, slot, 0.9 + 0.2 * rng.uni(), 1.0 + 1.6 * rng.uni(), &vy);
             const double len = e->end - e->pos;
             e->pos += len * 0.35 * rng.uni();   // start somewhere inside the sound
             e->gain *= std::max (crowdLvl, roarAmt * boost) * (0.5 + 0.5 * surge) * kCrowdGain;
@@ -1002,7 +960,7 @@ namespace sgc
             e->t = 0.0;
             e->child = rng.chance (0.85);
             e->x = e->x0; e->y = e->y0;
-            startPathSound (*e, slot, 0.75, 1.5, 0.55 + 0.45 * rng.uni());
+            startPathSound (*e, slot, 0.75, 1.5, 0.55 + 0.45 * rng.uni(), 1.5);
             updatePath (*e);
         }
 
@@ -1022,20 +980,19 @@ namespace sgc
             e->apex = 0.25 * len + 15.0;
             e->t = 0.0;
             e->x = e->x0; e->y = e->y0;
-            startPathSound (*e, slot, 0.3, 0.7, 0.8);
+            startPathSound (*e, slot, 0.3, 0.7, 0.8, 1.0);
             updatePath (*e);
         }
 
         // the flight sound is stretched toward the flight time (within limits), and starts late enough to end as it lands
-        void startPathSound (Ev& e, int slot, double minRate, double maxRate, double gain)
+        void startPathSound (Ev& e, int slot, double minRate, double maxRate, double gain, double spreadSt)
         {
             const double len = meta (slot, 0);
             const double fit = len / std::max (0.1, e.dur * sr);
-            const double rate = sk::clampd (fit, minRate, maxRate) * std::pow (2.0, rng.bip() * 0.6 / 12.0);
-            startSlot (e, slot, rate, 99.0);
+            const auto vy = rollVary (bFlight, sk::Vary::Sweep, spreadSt);
+            startSlot (e, slot, sk::clampd (fit, minRate, maxRate), 99.0, &vy);
             e.gain *= gain;
-            e.wait = (int) std::max (0.0, (e.dur - len / (rate * sr)) * sr);
-            e.fade = std::min (e.end - e.pos, 0.02 * sr * rate);
+            e.wait = (int) std::max (0.0, (e.dur - (e.end - e.pos) / (e.rate * sr)) * sr);
         }
 
         void updatePath (Ev& e)
@@ -1080,7 +1037,6 @@ namespace sgc
         inline double renderSlot (Ev& e)
         {
             double s = 0.0;
-            const double start = (double) e.slot * cap;
             if (e.pos < e.end)
             {
                 const int i0 = (int) e.pos;
@@ -1088,11 +1044,13 @@ namespace sgc
                 const float* a = mAudio.data();
                 const int i1 = std::min (i0 + 1, std::min ((int) e.end, (e.slot + 1) * cap - 1));
                 const double x = a[(size_t) i0] * (1.0 - fr) + a[(size_t) i1] * fr;
-                const double fi = std::min (1.0, (e.pos - start + 1.0) / (0.0008 * sr));
+                const double fi = std::min (1.0, (e.pos - e.pos0 + 1.0) / e.fadeIn);
                 const double fo = std::min (1.0, (e.end - e.pos) / std::max (1.0, e.fade));
                 e.dgS += (e.dg - e.dgS) * 0.01;
                 s = x * e.gain * e.dgS * fi * fo;
-                e.pos += e.rate;
+                double step = e.rate;
+                if (e.wobSt > 0.0) { e.wobPh += e.wobInc; step *= 1.0 + 0.0578 * e.wobSt * sk::sin01 (e.wobPh); }   // a slow pitch wobble
+                e.pos += step;
             }
             else if (e.type != tArrow && e.type != tShell)
             {
@@ -1100,6 +1058,7 @@ namespace sgc
                 return 0.0;
             }
 
+            if (e.tl.c > 0.0) s = e.tl.process (s);
             if (e.hp.c > 0.0) s -= e.hp.process (s);
             return e.lpB.process (e.lpA.process (s));
         }
@@ -1108,10 +1067,8 @@ namespace sgc
         double sr = 48000.0;
         int cap = 72000;
         std::vector<float> mAudio, mMeta;
-        sk::Ring inRing;
         sk::Fdn8 reverb;
         sk::Limiter limiter;
-        sk::Env fast, slow;
         sk::Drift surgeDrift;
         sk::Lp1 revHp;
         std::array<sk::Occluder, sk::MaxV> occ;
@@ -1125,13 +1082,12 @@ namespace sgc
         std::array<Pending, MAXQ> queue {};
         std::array<Flash, NFLASH> flashes {};
         std::array<float, kNumParams> last {};
-        bool dirty = true, captureAllowed = true, recording = false;
-        int armed = -1;
-        int ctl = 0, recSlot = 0, recLen = 0, quiet = 0, refractory = 0;
-        double recPeak = 0.0;
+        bool dirty = true;
+        int ctl = 0;
 
         double intensity = 0.55, spread = 0.4, surgeAmt = 0.45;
-        double width = 0.85, variation = 0.6, air = 0.6;   // fixed
+        double width = 0.85, air = 0.6, varAmt = 0.6, pitchMul = 1.0;
+        std::array<double, kBanks> seqPh {};   // fixed
         std::array<double, kUnits> lvl {}, dist {}, bear {}, pulse {};
         double meanBear = 0.0, meanDist = 60.0, farR = 60.0, cavBusy = 0.0, centX = 0.0, centY = 60.0;
         // you on your route, and the tide
@@ -1140,7 +1096,7 @@ namespace sgc
         int route = 0;
         bool lMoved = false;
         sk::Drift ebbDrift;
-        double sens = 0.5, revAmt = 0.25;
+        double revAmt = 0.25;
         std::array<int, kBanks> lastPick {};
         // the host
         static constexpr double kVoiceGain = 0.6, kDrumGain = 1.3, kHornGain = 1.0, kCrowdGain = 0.8;

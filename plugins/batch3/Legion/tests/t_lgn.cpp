@@ -126,24 +126,11 @@ int main()
         const auto e = render (defaults(), 10.0, 5u, sk::OutMode::stereo, false);
         std::printf ("\nno sounds loaded: peak %.6f %s\n", e.peak, e.peak < 1e-6 ? "(silent, as it must be)" : "NOT SILENT");
     }
-    {   // listening: click a bank, play things, its empty slots fill, then it stops listening
-        auto d = std::make_unique<Dsp>();
-        d->prepare (SR); loadSounds (*d, false);
-        auto v = defaults();
-        d->setParams (v.data());
-        d->command (cmdArm + bGear);
-        double out[8]; Dsp::View vw;
-        for (long i = 0; i < (long) (8 * SR); ++i)
-        {
-            const long k = i % (long) (0.8 * SR);
-            const double x = k < 4000 ? std::sin (k * 0.05) * std::exp (-k / 1200.0) * 0.7 : 0.0;
-            d->process (x, x, out);
-        }
-        d->fillView (vw);
-        int n = 0, other = 0;
-        for (int sl = 0; sl < kSlots; ++sl) if (vw.slotLen[(size_t) sl] > 0.0f) { if (sl >= kBankFirst[bGear] && sl < kBankFirst[bGear] + kBankCount[bGear]) ++n; else ++other; }
-        std::printf ("\nlisten for Gear: %d of %d slots filled, %d elsewhere, armed=%d (%s)\n", n, kBankCount[bGear], other, vw.armed,
-                     n == kBankCount[bGear] && other == 0 && vw.armed < 0 ? "ok" : "WRONG");
+    {   // Variation: at 0 every play of a sound is the same sound, at 100 it is not
+        auto lo = defaults(), hi = defaults();
+        lo[pVariation] = 0; hi[pVariation] = 100; lo[pPitchSpread] = 0;
+        const auto a = render (lo, 10.0, 9u), b = render (hi, 10.0, 9u);
+        std::printf ("\nvariation 0: rms %.1f dB, variation 100: rms %.1f dB, differ: %s\n", a.rms, b.rms, a.hash != b.hash ? "yes" : "NO");
     }
     auto v = defaults();
     v[pVoices] = 80; v[pMood] = mTriumphant; v[pRagged] = 60;

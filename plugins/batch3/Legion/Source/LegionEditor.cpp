@@ -337,14 +337,10 @@ void LegionMap::paint (juce::Graphics& g)
     {
         int have = 0;
         for (auto len : view.slotLen) if (len > 0.0f) ++have;
-        if (view.armed >= 0)
-            infoBox (g, { c.x - 190.0f, c.y + 46.0f, 380.0f, 34.0f },
-                     juce::String ("LISTENING FOR ") + juce::String (kBankNames[juce::jlimit (0, kBanks - 1, view.armed)]).toUpperCase()
-                         + ": play sounds into the input until its slots are full.", false);
-        else if (have == 0)
+        if (have == 0)
             infoBox (g, { c.x - 190.0f, c.y + 46.0f, 380.0f, 46.0f },
                      "BRING YOUR OWN SOUNDS. Legion makes none itself. Open the SOUNDS tab and load footsteps, gear, "
-                     "fighting, voices, drums and horns, or click a bank's name and play things into the input. A bank with nothing in it stays silent.", false);
+                     "fighting, voices, drums and horns: drop sound files on a row. A bank with nothing in it stays silent.", false);
 
         // the simulation, at a glance
         const juce::String t = juce::String (juce::roundToInt (view.spm)) + " STEPS/MIN   " + juce::String (kEnvironments[juce::jlimit (0, kEnvCount - 1, view.environment)]).toUpperCase()
@@ -484,6 +480,8 @@ LegionEditor::LegionEditor (LegionProcessor& p)
     row (2, pDrums);
     row (2, pHorns);
     row (2, pWeight);
+    row (2, pPitchSpread);
+    row (2, pVariation);
     heading (2, "THE PLACE");
     row (2, pRoom);
     row (2, pWind);
@@ -505,11 +503,9 @@ LegionEditor::LegionEditor (LegionProcessor& p)
         for (int bk = 0; bk < kBanks; ++bk) defs.push_back ({ kBankNames[bk], kBankFirst[bk], kBankCount[bk] });
         auto b = std::make_unique<sk::ui::SoundBank<LegionProcessor>> (p, defs, kSlotSeconds);
         bank = b.get();
-        b->onArm = [this] (int bk) { proc.sendCommand (bk < 0 ? cmdDisarm : cmdArm + bk); };
         custom (4, std::move (b), 6 * 26);
     }
-    note (4, "Legion makes no sounds of its own. Load a few of each: footsteps, gear (mail, plate, scabbards), fighting, voices, drums and horns. Click a tile or drop files on a row, or click a bank's name and play things into the input until its slots are full. More variety sounds like more soldiers.", 6);
-    row (4, pSensitivity);
+    note (4, "Legion makes no sounds of its own. Load a few of each: footsteps, gear (mail, plate, scabbards), fighting, voices, drums and horns. Drop sound files on a row (or on a tile), or click a tile. More variety sounds like more soldiers, and every play of a sound is varied (Variation on the MIX tab).", 5);
 
     heading (5, "OUTPUT");
     row (5, pLevel);
@@ -527,7 +523,15 @@ LegionEditor::LegionEditor (LegionProcessor& p)
     outputSection (5);
 
     finish();
+    if (sk::ui::memoryEmpty (p)) selectTab (4);   // nothing loaded yet: open on the SOUNDS tab
 }
+
+bool LegionEditor::isInterestedInFileDrag (const juce::StringArray& files)
+{
+    for (auto& f : files) if (sk::render::isAudioFile (f)) return true;
+    return false;
+}
+void LegionEditor::fileDragEnter (const juce::StringArray&, int, int) { selectTab (4); }
 
 void LegionEditor::tick()
 {
@@ -537,7 +541,6 @@ void LegionEditor::tick()
         std::vector<float> lens ((size_t) kSlots);
         for (int i = 0; i < kSlots; ++i) lens[(size_t) i] = map.current().slotLen[(size_t) i];
         bank->setLengths (lens);
-        bank->setArmed (map.current().armed, map.current().recording);
     }
     // Lock Randomness restarts from a clean engine, which forgets Listen Folded: re-send it
     if (map.hasView() && map.current().foldListen != wantFold)

@@ -29,6 +29,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkVary.h"
 #include "LegionParams.h"
 #include <algorithm>
 #include <array>
@@ -56,8 +57,6 @@ namespace lgn
             // the simulation
             float step = 0, cry = 0, spm = 0, fight = 0;   // footfall and chant pulses, steps a minute, how much they fight
             int soldiers = 1, mood = 0, environment = 0;
-            int armed = -1;                                 // the bank listening to the input, or -1
-            bool recording = false;
             std::array<float, SLOTS> slotLen {};            // seconds of your sound in each slot
         };
 
@@ -69,9 +68,6 @@ namespace lgn
             mAudio.assign ((size_t) SLOTS * (size_t) cap, 0.0f);
             mMeta.assign ((size_t) SLOTS * 3, 0.0f);
             ebbDrift.set (sr, 13.0);
-            capFast.set (sr, 0.0005, 0.030);
-            capSlow.set (sr, 0.030, 0.350);
-            preRing.init ((int) (0.05 * sr));
             reverb.prepare (sr, 2.0, 4242u);
             limiter.prepare (sr);
             spatial.prepare (sr);
@@ -118,7 +114,6 @@ namespace lgn
             for (auto& f : foldHp) f.reset();
             for (auto& e : ents) resetEntity (e);
             lfeA.reset(); lfeB.reset();
-            preRing.clear(); capFast.v = capSlow.v = 0.0; armed = -1; recording = false; capRefr = 0;
             ctl = 0; excite = 0.0; cryPulse = 0.0;
             orbit = 0.0; colPos = 0.0; chargeNow = 0.0; refPeak = 0.0;
             foldP = foldR = 0.0;
@@ -174,8 +169,6 @@ namespace lgn
         {
             if (c == cmdFoldOn) foldListen = true;
             else if (c == cmdFoldOff) foldListen = false;
-            else if (c == cmdDisarm) { armed = -1; recording = false; }
-            else if (c >= cmdArm && c < cmdArm + kBanks) { armed = c - cmdArm; recording = false; if (bankFull (armed)) armed = -1; }
         }
 
         // ---- your sounds (saved with the session) ----
@@ -183,7 +176,7 @@ namespace lgn
         int memSlotCap() const { return cap; }
         std::vector<float>& memAudio() { return mAudio; }
         std::vector<float>& memMeta() { return mMeta; }
-        void setCaptureAllowed (bool b) { captureAllowed = b; if (! b) recording = false; }
+        void setCaptureAllowed (bool) {}
         void memorySwapped()
         {
             if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
@@ -237,7 +230,8 @@ namespace lgn
             weight    = v[pWeight];
             room      = v[pRoom] / 100.0;
             wind      = v[pWind] / 100.0;
-            sens      = v[pSensitivity] / 100.0;
+            varAmt    = v[pVariation] / 100.0;
+            pitchMul  = v[pPitchSpread] / 50.0;
             levelLin  = sk::dbToLin (v[pLevel]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
@@ -261,9 +255,8 @@ namespace lgn
         }
 
         //======================================================================
-        inline void process (double inL, double inR, double* out)
+        inline void process (double, double, double* out)
         {
-            capture (0.5 * (inL + inR));
             if (++ctl >= kCtl) { ctl = 0; control(); }
 
             spatial.begin (bus);
@@ -296,10 +289,15 @@ namespace lgn
                     const double fr = vx.pos - i0;
                     const int i1 = std::min (i0 + 1, std::min ((int) vx.end, (vx.slot + 1) * cap - 1));
                     const double smp = a[(size_t) i0] * (1.0 - fr) + a[(size_t) i1] * fr;
-                    const double fi = std::min (1.0, (vx.pos - vx.start + 1.0) / (0.0008 * sr));
+                    const double fi = std::min (1.0, (vx.pos - vx.pos0 + 1.0) / vx.fadeIn);
                     const double fo = std::min (1.0, (vx.end - vx.pos) / std::max (1.0, vx.fade));
-                    x += smp * vx.gain * fi * fo;
-                    vx.pos += vx.rate * e.dop;
+                    double sv = smp * vx.gain * fi * fo;
+                    if (vx.tl.c > 0.0) sv = vx.tl.process (sv);
+                    if (vx.hp.c > 0.0) sv -= vx.hp.process (sv);
+                    x += sv;
+                    double step = vx.rate * e.dop;
+                    if (vx.wobSt > 0.0) { vx.wobPh += vx.wobInc; step *= 1.0 + 0.0578 * vx.wobSt * sk::sin01 (vx.wobPh); }
+                    vx.pos += step;
                     if (vx.pos >= vx.end) vx.on = false;
                 }
 
@@ -439,8 +437,6 @@ namespace lgn
             vw.step = (float) excite; vw.cry = (float) cryPulse; vw.spm = (float) spmSmooth; vw.fight = (float) fightP;
             vw.soldiers = soldiers; vw.mood = mood; vw.environment = envIdx;
             for (int s = 0; s < SLOTS; ++s) vw.slotLen[(size_t) s] = (float) (meta (s, 0) / sr);
-            vw.armed = armed; vw.recording = recording;
-            if (recording) vw.slotLen[(size_t) recSlot] = (float) (recLen / sr);
         }
 
     private:
@@ -490,6 +486,8 @@ namespace lgn
             bool on = false;
             int slot = 0, wait = 0;
             double pos = 0, end = 0, start = 0, rate = 1, gain = 0, fade = 64;
+            double pos0 = 0, fadeIn = 64, wobSt = 0, wobInc = 0, wobPh = 0;   // where it began, its fade-in, its pitch wobble
+            sk::Lp1 tl, hp;                                                  // a dull take, a thin take (c = 0: off)
         };
 
         struct Entity
@@ -559,55 +557,7 @@ namespace lgn
         {
             mMeta[(size_t) (s * 3)] = len; mMeta[(size_t) (s * 3 + 1)] = peak; mMeta[(size_t) (s * 3 + 2)] = flag;
         }
-        bool slotValid (int s) const { return meta (s, 0) > 64.0f && ! (recording && s == recSlot); }
-
-        bool bankFull (int bank) const
-        {
-            for (int k = 0; k < kBankCount[bank]; ++k) if (meta (kBankFirst[bank] + k, 0) < 1.0f) return false;
-            return true;
-        }
-
-        // Listening: the armed bank's next empty slot records the next sound on the input
-        void capture (double x)
-        {
-            preRing.push (x);
-            const double f = capFast.process (x), sl = capSlow.process (x);
-            if (capRefr > 0) --capRefr;
-
-            if (recording)
-            {
-                float* dst = mAudio.data() + (size_t) recSlot * (size_t) cap;
-                dst[recLen++] = (float) x;
-                recPeak = std::max (recPeak, std::abs (x));
-                recQuiet = f < recPeak * 0.004 ? recQuiet + 1 : 0;
-                const bool newHit = recLen > (int) (0.14 * sr) && f > sl * (2.2 - sens) && f > recPeak * 0.3;
-                if (recLen >= cap - 1 || (recLen > (int) (0.06 * sr) && recQuiet > (int) (0.03 * sr)) || newHit)
-                {
-                    recording = false;
-                    capRefr = (int) (0.08 * sr);
-                    const int fadeN = std::min (recLen / 4, (int) (0.006 * sr));
-                    for (int i = 0; i < fadeN; ++i) dst[recLen - 1 - i] *= (float) i / (float) fadeN;
-                    if (recPeak > 1.0e-4 && recLen > (int) (0.02 * sr)) setMeta (recSlot, (float) recLen, (float) recPeak, 1.0f);
-                    else setMeta (recSlot, 0.0f, 0.0f, 0.0f);
-                    if (armed >= 0 && bankFull (armed)) armed = -1;
-                }
-                return;
-            }
-
-            if (armed < 0 || ! captureAllowed || capRefr > 0) return;
-            const double thresh = sk::dbToLin (-22.0 - 38.0 * sens);
-            if (f > thresh && f > sl * (2.0 - 0.9 * sens) + 1.0e-5)
-            {
-                recSlot = -1;
-                for (int k = 0; k < kBankCount[armed] && recSlot < 0; ++k) if (meta (kBankFirst[armed] + k, 0) < 1.0f) recSlot = kBankFirst[armed] + k;
-                if (recSlot < 0) { armed = -1; return; }
-                setMeta (recSlot, 0.0f, 0.0f, 0.0f);
-                recording = true;
-                recLen = 0; recPeak = 0.0; recQuiet = 0;
-                float* dst = mAudio.data() + (size_t) recSlot * (size_t) cap;   // a few ms of pre-roll so the attack is kept
-                for (int k = (int) (0.004 * sr); k >= 1; --k) dst[recLen++] = (float) preRing.readInt (k);
-            }
-        }
+        bool slotValid (int s) const { return meta (s, 0) > 64.0f; }
 
         // a random sound of a bank (not the one it played last, when it has others); -1 if the bank is empty
         int pickFrom (Entity& e, int bank)
@@ -622,7 +572,15 @@ namespace lgn
             return s;
         }
 
-        // start one of your sounds on a body (heard after its time of flight, and `delayS` more)
+        static int bankOfSlot (int slot)
+        {
+            for (int b = 0; b < kBanks; ++b) if (slot >= kBankFirst[b] && slot < kBankFirst[b] + kBankCount[b]) return b;
+            return 0;
+        }
+
+        // start one of your sounds on a body (heard after its time of flight, and `delayS` more).
+        // Every play is rolled (SkVary.h): pitch, where it starts, how long it lasts, how it fades in and
+        // out, level, tone and a slow wobble.
         void startVox (Entity& e, int slot, double rate, double gain, double maxLenS, double delayS, double fadeS = 0.012)
         {
             if (slot < 0) return;
@@ -632,15 +590,28 @@ namespace lgn
                 if (! v.on) { best = &v; break; }
                 if (v.pos - v.start > best->pos - best->start) best = &v;
             }
+            static constexpr double spreadSt[kBanks] = { 1.2, 1.5, 2.5, 1.2, 1.0, 0.8 };
+            const int bank = bankOfSlot (slot);
+            const auto vy = sk::Vary::roll (e.rng, bank == bVoices || bank == bHorns ? sk::Vary::Sustain : sk::Vary::Strike, varAmt,
+                                            spreadSt[bank] * pitchMul, sk::Vary::nextSeq (seqPh[(size_t) bank]));
+            rate *= std::pow (2.0, vy.pitchSt / 12.0);
             const double len = meta (slot, 0);
+            const double skip = vy.skip * len;
+            double playLen = std::min (len - skip, maxLenS * sr * rate);
+            playLen = std::max (playLen * vy.keep, std::min (len - skip, 0.02 * sr * rate));
             best->on = true;
             best->slot = slot;
             best->start = (double) slot * cap;
-            best->pos = best->start;
+            best->pos = best->pos0 = best->start + skip;
             best->rate = rate;
-            best->end = best->start + std::min (len, maxLenS * sr * rate);
-            best->fade = std::min ((best->end - best->start) * 0.3, fadeS * sr * rate);
-            best->gain = gain / std::max ((double) meta (slot, 1), 0.05);
+            best->end = best->pos + playLen;
+            best->fade = std::min (playLen * 0.5, std::max (fadeS, vy.release) * sr * rate);
+            best->fadeIn = std::max (1.0, vy.attack * sr * rate);
+            best->gain = gain * vy.gain / std::max ((double) meta (slot, 1), 0.05);
+            best->tl.s = best->hp.s = 0.0;
+            best->tl.c = vy.brightHz > 0.0 ? sk::lpCoef (vy.brightHz, sr) : 0.0;
+            best->hp.c = vy.thinHz > 0.0 ? sk::lpCoef (vy.thinHz, sr) : 0.0;
+            best->wobSt = vy.wobSt; best->wobInc = vy.wobHz / sr; best->wobPh = vy.wobPh;
             best->wait = (int) ((std::min (1.6, e.r / 343.0) + delayS) * sr);
         }
 
@@ -1067,12 +1038,8 @@ namespace lgn
         std::array<float, kNumParams> last {};
         std::vector<float> mAudio, mMeta;
         std::array<int, kBanks> lastPick {};
-        // listening to the input
-        int armed = -1, recSlot = 0, recLen = 0, recQuiet = 0, capRefr = 0;
-        bool recording = false, captureAllowed = true;
-        double recPeak = 0.0, sens = 0.5;
-        sk::Env capFast, capSlow;
-        sk::Ring preRing;
+        double varAmt = 0.5, pitchMul = 1.0;
+        std::array<double, kBanks> seqPh {};
 
         // parameters
         int nActive = 12, soldiers = 60, mood = 2, envIdx = 0, formation = 5, nBanners = 1, ground = 2;

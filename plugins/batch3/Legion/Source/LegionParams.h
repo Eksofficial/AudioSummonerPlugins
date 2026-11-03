@@ -21,16 +21,16 @@ namespace lgn
         // walk: you move through the army, the army surges, everyone walks about
         pJourney, pRoute, pReach, pWalk, pTide, pEbb, pMilling,
         // what you hear
-        pSteps, pArmour, pVoices, pDrums, pHorns, pWeight,
+        pSteps, pArmour, pVoices, pDrums, pHorns, pWeight, pPitchSpread, pVariation,
         // field
         pRoom, pWind,
         // output
-        pLevel, pCeiling, pCrossover, pSensitivity,
+        pLevel, pCeiling, pCrossover,
         kNumParams
     };
 
-    // commands: Listen Folded on / off, and which bank listens to the input (play things until its slots are full)
-    enum Command { cmdFoldOn = 0, cmdFoldOff = 1, cmdDisarm = 2, cmdArm = 3 };
+    // commands: Listen Folded on / off
+    enum Command { cmdFoldOn = 0, cmdFoldOff = 1 };
 
     inline const char* const kRoutes[]       = { "Advance", "Flank Left", "Flank Right" };
     inline const char* const kFormations[]   = { "Phalanx", "Wedge", "Flank", "Encircle", "Ring", "Column", "Skirmish", "Testudo" };
@@ -87,12 +87,13 @@ namespace lgn
         sk::cont (  "drums",      "War Drums",        0.0f,  100.0f, 1.0f,    0.0f, 0, "%"),
         sk::cont (  "horns",      "War Horns",        0.0f,  100.0f, 1.0f,    0.0f, 0, "%"),
         sk::cont (  "weight",     "Weight",         -12.0f,   12.0f, 0.1f,    0.0f, 1, "st"),
+        sk::cont (  "pitchSpread","Pitch Spread",     0.0f,  100.0f, 1.0f,   50.0f, 0, "%"),
+        sk::cont (  "variation",  "Variation",        0.0f,  100.0f, 1.0f,   60.0f, 0, "%"),
         sk::cont (  "room",       "Environment Amount", 0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
         sk::cont (  "wind",       "Wind",             0.0f,  100.0f, 1.0f,    0.0f, 0, "%"),
         sk::cont (  "level",      "Army Level",     -24.0f,   12.0f, 0.1f,    0.0f, 1, "dB"),
         sk::cont (  "ceiling",    "Ceiling",        -12.0f,    0.0f, 0.1f,   -1.0f, 1, "dB"),
         sk::choice ("crossover",  "LFE Crossover",    kCrossovers, 0),
-        sk::cont (  "sensitivity","Capture Sensitivity", 0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -191,12 +192,13 @@ namespace lgn
             case pDrums: return "Drummers marching with the army, on every step. Your Drums sounds. 0 = none.";
             case pHorns: return "Horn calls from the ranks: at the charge, when the fighting starts, and now and then on the march. Your Horns sounds.";
             case pWeight: return "Transposes every sound: down for giants and heavy armour, up for small and light.";
+            case pPitchSpread: return "How far apart the pitches of your sounds are, each time one plays (evenly spread, plus a little random).";
+            case pVariation: return "How different every play of a sound is from the next: where it starts, how long it lasts, how it fades in and out, its level, its tone and a slow wobble.";
             case pRoom: return "How much of the environment you hear: its echoes, its room and its reflections. 0 = a dry recording.";
             case pWind: return "Gusts that push the far soldiers' level and brightness around, each on its own.";
             case pLevel: return "Level of the army.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
             case pCrossover: return "The low-pass of the army that feeds the LFE channel (5.1 / 7.1): the low end arrives once, tight, not smeared by the copies.";
-            case pSensitivity: return "How easily a sound from your input is picked up when a bank is listening. Click a bank's name on the SOUNDS tab, then play things until its slots are full.";
             default: return "";
         }
     }

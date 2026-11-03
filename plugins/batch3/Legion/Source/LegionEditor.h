@@ -56,10 +56,15 @@ private:
 };
 
 //==============================================================================
-class LegionEditor : public sk::ui::Editor
+class LegionEditor : public sk::ui::Editor, public juce::FileDragAndDropTarget
 {
 public:
     explicit LegionEditor (LegionProcessor& p);
+
+    // files dragged over the window open the SOUNDS tab; drop them on a row or a tile there
+    bool isInterestedInFileDrag (const juce::StringArray& files) override;
+    void fileDragEnter (const juce::StringArray& files, int x, int y) override;
+    void filesDropped (const juce::StringArray&, int, int) override {}
 
 private:
     void tick() override;

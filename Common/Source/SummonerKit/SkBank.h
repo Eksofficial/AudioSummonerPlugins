@@ -6,14 +6,24 @@
 // replace or clear it, or drop files on a row. The names are saved with the
 // session (the audio is saved by the processor's memory). Plain slots, so the
 // engine decides what each bank is for.
-// Click a bank's NAME to make it listen to the input: the engine fills its empty
-// slots with the sounds you play (onArm (bank) / onArm (-1) to stop); the owner
-// feeds back which bank is listening with setArmed().
+// Drop files on a tile to fill that slot, or on a row to fill its empty tiles.
 
 #include "SkRender.h"
 
 namespace sk::ui
 {
+    // true when no slot of the processor's memory holds a sound (e.g. to open the sounds tab)
+    template <class Proc>
+    bool memoryEmpty (Proc& proc)
+    {
+        std::vector<float> a, m;
+        if (! proc.readMemory (a, m) || m.size() < 2) return true;
+        const int slots = (int) m[1];
+        for (int s = 0; s < slots && (size_t) (2 + s * 3) < m.size(); ++s)
+            if (m[(size_t) (2 + s * 3)] > 64.0f) return false;
+        return true;
+    }
+
     struct BankDef { const char* name; int first; int count; };
 
     template <class Proc>
@@ -39,15 +49,6 @@ namespace sk::ui
 
         int filled() const { int n = 0; for (auto f : lens) if (f > 0.0f) ++n; return n; }
         std::function<void()> onChanged;
-        std::function<void (int)> onArm;   // a bank's name was clicked: that bank (or -1 to stop listening)
-
-        // which bank the engine is listening for (-1 none), and whether it is recording a sound now
-        void setArmed (int bank, bool recording)
-        {
-            const bool changed = bank != armedBank || recording != recordingNow;
-            armedBank = bank; recordingNow = recording;
-            if (changed || bank >= 0) repaint();   // (it blinks while listening)
-        }
 
         void paint (juce::Graphics& g) override
         {
@@ -55,11 +56,8 @@ namespace sk::ui
             for (size_t r = 0; r < defs.size(); ++r)
             {
                 const auto row = rowArea ((int) r);
-                const bool listening = armedBank == (int) r;
-                g.setColour (listening ? skc::alert.withAlpha (recordingNow ? 1.0f : 0.6f + 0.4f * std::abs (std::sin ((float) juce::Time::getMillisecondCounter() * 0.004f)))
-                                       : (hover == (int) r ? skc::text : skc::dim));
-                g.drawText ((listening ? juce::String (juce::CharPointer_UTF8 ("\xe2\x97\x8f ")) : juce::String()) + juce::String (defs[r].name).toUpperCase(),
-                            row.withWidth (labelW - 4).toFloat(), juce::Justification::centredLeft, false);
+                g.setColour (hover == (int) r ? skc::text : skc::dim);
+                g.drawText (juce::String (defs[r].name).toUpperCase(), row.withWidth (labelW - 4).toFloat(), juce::Justification::centredLeft, false);
                 for (int k = 0; k < defs[r].count; ++k)
                 {
                     const auto t = tileArea ((int) r, k).toFloat();
@@ -99,11 +97,6 @@ namespace sk::ui
         {
             const int r = rowAt (e.getPosition());
             if (r < 0) return;
-            if (e.x < labelW)
-            {
-                if (onArm) onArm (armedBank == r ? -1 : r);
-                return;
-            }
             for (int k = 0; k < defs[(size_t) r].count; ++k)
             {
                 if (! tileArea (r, k).contains (e.getPosition())) continue;
@@ -134,14 +127,16 @@ namespace sk::ui
         void fileDragEnter (const juce::StringArray&, int, int y) override { setHover (rowAt ({ 4, y })); }
         void fileDragMove (const juce::StringArray&, int, int y) override { setHover (rowAt ({ 4, y })); }
         void fileDragExit (const juce::StringArray&) override { setHover (-1); }
-        void filesDropped (const juce::StringArray& files, int, int y) override
+        void filesDropped (const juce::StringArray& files, int x, int y) override
         {
             const int r = rowAt ({ 4, y });
             setHover (-1);
             if (r < 0) return;
             juce::Array<juce::File> list;
             for (auto& f : files) if (sk::render::isAudioFile (f)) list.add (juce::File (f));
-            loadInto (r, -1, list);
+            int onTile = -1;   // dropped right on a tile: the first file goes in that slot
+            for (int k = 0; k < defs[(size_t) r].count; ++k) if (tileArea (r, k).contains (x, y)) onTile = defs[(size_t) r].first + k;
+            loadInto (r, onTile, list);
         }
 
     private:
@@ -222,8 +217,7 @@ namespace sk::ui
         Proc& proc;
         std::vector<BankDef> defs;
         double maxSeconds;
-        int widest = 1, hover = -1, rolling = 0, armedBank = -1;
-        bool recordingNow = false;
+        int widest = 1, hover = -1, rolling = 0;
         std::vector<float> lens;
         std::unique_ptr<juce::FileChooser> chooser;
     };

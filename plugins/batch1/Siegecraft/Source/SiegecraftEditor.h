@@ -41,10 +41,15 @@ private:
 };
 
 //==============================================================================
-class SiegecraftEditor : public sk::ui::Editor
+class SiegecraftEditor : public sk::ui::Editor, public juce::FileDragAndDropTarget
 {
 public:
     explicit SiegecraftEditor (SiegecraftProcessor& p);
+
+    // files dragged over the window open the SOUNDS tab; drop them on a row or a tile there
+    bool isInterestedInFileDrag (const juce::StringArray& files) override;
+    void fileDragEnter (const juce::StringArray& files, int x, int y) override;
+    void filesDropped (const juce::StringArray&, int, int) override {}
 
 private:
     void tick() override;
@@ -52,7 +57,6 @@ private:
 
     SiegecraftProcessor& typed;
     SiegeMap map;
-    sk::ui::Row* sensRow = nullptr;
     sk::ui::Row* journeyRow = nullptr;
     sk::ui::Row* waveRow = nullptr;
     sk::ui::SoundBank<SiegecraftProcessor>* bank = nullptr;

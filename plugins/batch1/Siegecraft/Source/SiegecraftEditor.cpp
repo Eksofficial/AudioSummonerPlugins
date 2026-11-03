@@ -333,15 +333,13 @@ void SiegeMap::paint (juce::Graphics& g)
             {
                 const int s = kBankFirst[bk] + k;
                 const float len = view.slotLen[(size_t) s];
-                const int flag = view.slotFlag[(size_t) s];
                 const auto tile = juce::Rectangle<float> (strip.getX() + 90.0f + s * tw, strip.getY() + 7.0f, tw - 2.0f, 22.0f);
                 g.setColour (skc::panel);
                 g.fillRoundedRectangle (tile, 2.0f);
                 if (len > 0.001f)
                 {
                     ++have;
-                    auto c = bankColour[bk].withAlpha (0.85f);
-                    if (flag == 3) c = skc::alert.withAlpha (0.5f + 0.5f * std::abs (std::sin ((float) time * 8.0f)));
+                    const auto c = bankColour[bk].withAlpha (0.85f);
                     const float h = tile.getHeight() * juce::jlimit (0.25f, 1.0f, len / 1.5f);
                     g.setColour (c);
                     g.fillRoundedRectangle (tile.withSizeKeepingCentre (tile.getWidth() - 4.0f, h), 1.5f);
@@ -352,24 +350,19 @@ void SiegeMap::paint (juce::Graphics& g)
         g.setColour (skc::text);
         g.setFont (skc::title (10.5f));
         g.drawText ("YOUR SOUNDS", juce::Rectangle<float> (strip.getX() + 10.0f, strip.getY() + 4.0f, 80.0f, 14.0f), juce::Justification::centredLeft, false);
-        g.setColour (view.recording > 0.5f ? skc::alert : skc::dim);
+        g.setColour (skc::dim);
         g.setFont (skc::sans (8.5f));
-        const bool listening = view.armed >= 0;
-        g.drawText (view.recording > 0.5f ? "capturing..." : juce::String (have) + " of " + juce::String (Dsp::SLOTS) + (listening ? ", listening" : ""),
+        g.drawText (juce::String (have) + " of " + juce::String (Dsp::SLOTS) + " loaded",
                     juce::Rectangle<float> (strip.getX() + 10.0f, strip.getY() + 18.0f, 80.0f, 12.0f), juce::Justification::centredLeft, false);
 
         // Siegecraft makes no sounds of its own: say so until it has some
-        if (have == 0 && ! listening)
+        if (have == 0)
             infoBox (g, { 12.0f, 44.0f, b.getWidth() - 60.0f, 84.0f },
                      "BRING YOUR OWN SOUNDS. Siegecraft makes none itself. Open the SOUNDS tab and load files into each bank: "
                      "Steel (sword and shield clashes), Flight (arrow whistles, shell rushes), Impacts, Hooves, Siege (cannon, trebuchet), "
-                     "Voices (shouts, screams, grunts), Drums, Horns and Crowd (roars, battle ambience). Or click a bank's name and play sounds "
-                     "into the input until its slots are full. A bank with nothing in it stays silent. Then drag the regiments on the map to place them "
+                     "Voices (shouts, screams, grunts), Drums, Horns and Crowd (roars, battle ambience). Or just drop sound files on the "
+                     "SOUNDS tab. A bank with nothing in it stays silent. Then drag the regiments on the map to place them "
                      "and drag YOU along the dotted route to walk through the battle.", false);
-        if (listening)
-            infoBox (g, { 12.0f, 44.0f, b.getWidth() - 60.0f, 24.0f },
-                     juce::String ("LISTENING FOR ") + juce::String (kBankNames[juce::jlimit (0, kBanks - 1, view.armed)]).toUpperCase()
-                         + ": play sounds into the input until its slots are full.");
     }
 
     legend (g, { 12.0f, 12.0f }, { { skc::spark, 3.0f, false, "Steel" }, { skc::text, 1.5f, false, "Arrows" },
@@ -474,6 +467,9 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     row (1, pDrums);
     row (1, pHorns);
     toggle (1, pDrumSync);
+    heading (1, "EVERY PLAY IS DIFFERENT");
+    row (1, pPitchSpread);
+    row (1, pVariation);
     note (1, "All of it is made from the sounds you load on the SOUNDS tab: Voices, Crowd, Drums and Horns, each played from where it is on the field. An empty bank is silent.", 3);
 
     for (int u = 0; u < kUnits; ++u)
@@ -499,11 +495,9 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
         for (int bk = 0; bk < kBanks; ++bk) defs.push_back ({ kBankNames[bk], kBankFirst[bk], kBankCount[bk] });
         auto b = std::make_unique<sk::ui::SoundBank<SiegecraftProcessor>> (p, defs, kSlotSeconds);
         bank = b.get();
-        b->onArm = [this] (int bk) { proc.sendCommand (bk < 0 ? cmdDisarm : cmdArm + bk); };
         custom (4, std::move (b), 9 * 24);
     }
-    note (4, "Click a bank's name, then play things into the input until its slots are full.", 2);
-    sensRow = row (4, pSensitivity);
+    note (4, "Drop sound files on a row (or on a tile), or click a tile. Every play of a sound is varied: see Variation on the HOST tab.", 2);
 
     heading (5, "SPACE");
     row (5, pReverb);
@@ -516,7 +510,15 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     outputSection (5);
 
     finish();
+    if (sk::ui::memoryEmpty (p)) selectTab (4);   // nothing loaded yet: open on the SOUNDS tab
 }
+
+bool SiegecraftEditor::isInterestedInFileDrag (const juce::StringArray& files)
+{
+    for (auto& f : files) if (sk::render::isAudioFile (f)) return true;
+    return false;
+}
+void SiegecraftEditor::fileDragEnter (const juce::StringArray&, int, int) { selectTab (4); }
 
 void SiegecraftEditor::tick()
 {
@@ -530,10 +532,8 @@ void SiegecraftEditor::tick()
             std::vector<float> lens ((size_t) Dsp::SLOTS);
             for (int i = 0; i < Dsp::SLOTS; ++i) lens[(size_t) i] = v.slotLen[(size_t) i];
             bank->setLengths (lens);
-            bank->setArmed (v.armed, v.recording > 0.5f);
         }
     }
-    if (sensRow != nullptr) sensRow->setDimmed (locked(), "frozen (Lock)");
 }
 
 void SiegecraftEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
