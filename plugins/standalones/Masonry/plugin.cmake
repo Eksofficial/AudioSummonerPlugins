@@ -1,0 +1,41 @@
+# Masonry: early reflections from room geometry, plus a Slapback mode (2-in / 8-out, free)
+
+summoner_version(Masonry Masonry_VERSION)
+
+juce_add_plugin(Masonry
+    VERSION "${Masonry_VERSION}"
+    COMPANY_NAME "Audio Summoner"
+    PLUGIN_MANUFACTURER_CODE Asmn
+    PLUGIN_CODE Msnr
+    FORMATS VST3
+    PRODUCT_NAME "Masonry"
+    IS_SYNTH FALSE
+    NEEDS_MIDI_INPUT FALSE
+    NEEDS_MIDI_OUTPUT FALSE
+    COPY_PLUGIN_AFTER_BUILD FALSE
+    VST3_CATEGORIES Fx Spatial Reverb
+)
+
+target_sources(Masonry PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/Source/MasonryProcessor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/MasonryProcessor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/MasonryEditor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/MasonryEditor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/MasonryDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/../Upmix71/Source/FabUI.h
+)
+
+target_compile_definitions(Masonry PUBLIC
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0
+)
+
+target_link_libraries(Masonry
+    PRIVATE
+        AudioSummonerCommon
+        juce::juce_audio_utils
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+)

@@ -66,4 +66,4 @@ engine).
 - Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall.
 - Memory (captured/loaded audio): Bramble, Castbound, Corruption, Farcall, Goblin Gate, Grindstone, Ouroboros, ONO, Tongues,
   Hearth, Loot, Siegecraft, Legion.
-- Own code (pre-kit): Warband, Upmix71, Matterize, QuickSolo71, DownmixCheck, Loudmark (see `STANDALONES.md`).
+- Own code (pre-kit): Warband, Upmix71, Matterize, QuickSolo71, DownmixCheck, Loudmark, Masonry (see `STANDALONES.md`).

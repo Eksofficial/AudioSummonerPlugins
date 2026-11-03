@@ -49,9 +49,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Farcall | 1.1.1 |
 | DownmixCheck | 1.0.2 | | |
 | Loudmark | 1.0.0 | | |
+| Masonry | 1.0.0 | | |
 
 ## Changelog
 Newest first.
+
+### Masonry 1.0.0 (2026-11-03, pushed; not built or auditioned yet)
+- New (free): early reflections and slapback from room geometry. ROOM mode: a shoebox room (size, source and listener positions, a material per surface), up to 64 image-source reflections (order 3) shown on an echogram you can drag, each panned to the 7.1 speaker it arrives from; Fade-out, Reflect, Diffuse and Seed; a moving source (Line, Orbit, Figure-8, Path, with optional Doppler) whose reflections glide. SLAPBACK mode: one wall and one echo (distance or tempo-synced), repeats, tone, width and an optional second wall. Wet engine with Mix; stereo in, 7.1 out.
 
 ### DownmixCheck 1.0.2 (2026-11-03, pushed; not built or auditioned yet)
 - Fix: the plugin did not link (missing `createPluginFilter`).

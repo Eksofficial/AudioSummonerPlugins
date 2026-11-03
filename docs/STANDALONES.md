@@ -13,5 +13,12 @@ Loudness meter and auto-matcher (BS.1770-4 / EBU R128, 1/2/6/8 channels). Meters
 - **Ride**: slow gain rider (down over 1.5 s, up over 4 s, +-12 dB), freezes on silence.
 About 3 ms latency. Engine: `LoudmarkDsp.h` (namespace `loudmark`). Test: `tests/loudmark_test.cpp`. 7.1 rears are weighted 1.41 like the sides (strict BS.1770-4 would use 1.0; `setRearSurroundsWeighted(false)`).
 
+## Masonry
+Early reflections and slapback from room geometry: the part of a space that tells the ear how big it is and where you stand. Free, stereo in, 7.1 (or 5.1, stereo, headphone preview) out, wet engine with Mix, zero latency.
+- **ROOM**: a shoebox room (2 to 60 m per side), source and listener positions, a material per surface (Stone, Wood, Plaster, Tapestry, Glass, Flagstone, Vaulted stone, Open air, Carpet, Metal, Earth, Water). Image-source reflections up to order 3 (strongest 64 kept), delay = excess path over the direct sound, level = 1/distance times the material's reflectance, darker with each soft bounce. Each reflection is panned to the speaker it arrives from. The **echogram** (delay against level, coloured by wall) is the main view: hover a stem for its wall, delay and angle, drag a first-order stem to move that wall. Size and Distance macros, Pre-delay, Fade-out, Reflect, Diffuse, Seed (same seed, same room).
+- **Moving source**: Still, Line (A to B), Orbit, Figure-8 or Path, with speed and loop; all reflections glide with it. Doppler is off by default (the delay change is slew-limited); on gives the physical pitch shift.
+- **SLAPBACK**: one wall, one echo: distance (echo = 2d/343 m/s, so 34.3 m is 200 ms) or a tempo-synced note, repeats, tone (darker each repeat), width (repeats walk round the ring), optional second wall.
+Engine: `MasonryDsp.h` (namespace `masonry`). Test: `tests/masonry_test.cpp`. Plan axes: x west to east, y north to south (north is the top of the plan, the listener faces north).
+
 ## Upmix71 Ambience Bed
 Upmix71's second mode (UPMIX / AMBIENCE BED switch): a seeded, drifting, decorrelated 7.1 bed from a mono or stereo ambience. See `BedDsp.h` and `tests/bed_test.cpp`.
