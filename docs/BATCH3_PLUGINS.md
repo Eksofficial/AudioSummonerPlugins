@@ -112,7 +112,7 @@ about one run in ten; a person who reads the weaknesses should do better).
 - CI: `.github/workflows/build-descent.yml` (manual only).
 
 ## Legion - an army on the march, and you in the middle of it
-(Shown as LEGION, 1.3.0. Pushed; not built or auditioned yet. Free: no licence key.)
+(Shown as LEGION, 1.5.0. Pushed; not built or auditioned yet. Free: no licence key.)
 
 Legion makes **no sounds of its own**. You bring them (footsteps, gear, fighting,
 voices, drums, horns) and it is the simulation: how big the band is, how fast it
