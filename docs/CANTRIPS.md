@@ -373,6 +373,6 @@ of the chip.
 - **Barrier** puts something in the way, **Amount** is how much: a **Wall** (dark and quiet, a muffled room), a **Corner** (only the bent sound
   arrives: dull, off to one side, with reflections and more of the place), **Water** (very dark, a slow wobble, a low resonance), **Glass** (a window: the lows are lost, the thin highs ring) or a **Pipe** (hollow and tinny, a metallic ring). Amount builds slowly at first and bites at the top. The barrier fades in
   and out, so Distance and Barrier can be automated.
-- It works live on the track, and holds a sound of its own: ARM INPUT (or drop a file), then PERFORM. In the background it renders the sound
+- It works live on the track, and plays a dropped file through the place (PLAY SOUND in the drawer); **SWEEP** sends the bell out and back so you can hear the distance. In the background it renders the sound
   **Near, Mid, Far, through a Wall, around a Corner, under Water**, and as the dial is now. With **Match levels** (drawer) every take is brought to the
   loudness of the original, so your game engine's own distance curve does the fading. Drag the set out of the chip.

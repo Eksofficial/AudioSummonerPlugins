@@ -42,7 +42,7 @@ namespace
         "Barrier puts something in the way: a Wall (dull, quieter, a muffled room), a Corner (only the bent sound arrives: dull, off to one side, with "
         "reflections and more of the place), Water (very dark, a slow wobble, a low resonance), Glass (a window: the lows are lost, the thin highs ring) or a Pipe (hollow and tinny, with a metallic ring). Amount is how thick, how tight, how deep. The barrier fades "
         "in and out, so the dials can be automated.\n\n"
-        "It works live on the track, and it holds a sound of its own: ARM INPUT and play something (or drop a file on the field), then PERFORM. "
+        "It works live on the track, and you can drop a file on the field to hear it through the place (PLAY SOUND in the settings plays it again; SWEEP sends the bell out to the far end and back so you can hear the distance). "
         "In the background it renders the sound Near, Mid, Far, through a Wall, around a Corner and under Water, plus the dial as it is now. "
         "With Match levels (in the settings) every take comes out at the loudness of the original, so your game engine does the fading with its own curve. "
         "Drag the set out of the chip into your DAW or your game's project.";
@@ -68,7 +68,7 @@ void FarcallStage::filesDropped (const juce::StringArray& files, int, int)
 juce::Point<float> FarcallStage::sourcePos (float distPct) const
 {
     const float u = std::pow (juce::jlimit (0.0f, 1.0f, distPct * 0.01f), 0.7f);
-    return sk::rite::onCircle (centre(), 50.0f + 94.0f * u, 0.6f);
+    return sk::rite::onCircle (centre(), 62.0f + 82.0f * u, 0.6f);
 }
 
 void FarcallStage::update (float dt)
@@ -105,7 +105,7 @@ void FarcallStage::draw (juce::Graphics& g)
     // distance rings, with the metres on them
     for (float f : { 0.25f, 0.5f, 1.0f })
     {
-        const float r = 50.0f + 94.0f * std::pow (f, 0.7f);
+        const float r = 62.0f + 82.0f * std::pow (f, 0.7f);
         g.setColour (P.line.withAlpha (0.4f));
         g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 0.8f);
         g.setColour (P.dim.withAlpha (0.55f));
@@ -170,23 +170,30 @@ void FarcallStage::draw (juce::Graphics& g)
     // the corner: an L, and the way the sound bends round it
     if (cornerSm > 0.02f)
     {
-        const juce::Point<float> m = bm;
-        const juce::Point<float> a1 (m.x - nrm.x * 50.0f, m.y - nrm.y * 50.0f), a2 (m.x + nrm.x * 4.0f, m.y + nrm.y * 4.0f);
-        const juce::Point<float> a3 (a2.x - dir.x * 40.0f, a2.y - dir.y * 40.0f);
+        // the corner stands well out from you and short of the bell, with short arms
+        const float cAway = juce::jlimit (34.0f, juce::jmax (34.0f, len - 34.0f), len * 0.5f);
+        const juce::Point<float> m (c.x + (src.x - c.x) * (cAway / len), c.y + (src.y - c.y) * (cAway / len));
+        const float armSrc = juce::jlimit (8.0f, 26.0f, len - cAway - 22.0f);
+        const juce::Point<float> a1 (m.x - nrm.x * 38.0f, m.y - nrm.y * 38.0f), a2 (m.x + nrm.x * 4.0f, m.y + nrm.y * 4.0f);
+        const juce::Point<float> a3 (a2.x - dir.x * armSrc, a2.y - dir.y * armSrc);
         juce::Path wp;
         wp.startNewSubPath (a1); wp.lineTo (a2); wp.lineTo (a3);
         g.setColour (juce::Colour (0xff2a2622).withAlpha (cornerSm));
         g.strokePath (wp, juce::PathStrokeType (9.0f, juce::PathStrokeType::mitered));
         g.setColour (P.dim.withAlpha (0.7f * cornerSm));
         g.strokePath (wp, juce::PathStrokeType (1.0f));
-        juce::Path bend;
-        bend.startNewSubPath (src);
-        bend.quadraticTo (a2.x + nrm.x * 26.0f, a2.y + nrm.y * 26.0f, c.x, c.y);
-        const float dash[] = { 3.0f, 4.0f };
-        juce::Path dashed;
-        juce::PathStrokeType (1.0f).createDashedStroke (dashed, bend, dash, 2);
-        g.setColour (P.accent.withAlpha (0.6f * cornerSm));
-        g.fillPath (dashed);
+        // where the sound arrives from, at its strongest: the bent sound comes from the corner's edge, so the line
+        // runs from you to that edge (brighter and thicker with the level), and only faintly on to the bell
+        const float strong = juce::jlimit (0.0f, 1.0f, 0.45f + 0.8f * levelSm);
+        const float dl = juce::jmax (1.0f, std::hypot (a2.x - c.x, a2.y - c.y));
+        const juce::Point<float> from (c.x + (a2.x - c.x) * (16.0f / dl), c.y + (a2.y - c.y) * (16.0f / dl));
+        g.setColour (P.dim.withAlpha (0.3f * cornerSm));
+        g.drawLine (a2.x, a2.y, src.x, src.y, 1.0f);
+        glow (g, a2, 14.0f, P.glow, 0.5f * strong * cornerSm);
+        g.setColour (P.accent.withAlpha (strong * cornerSm));
+        g.drawLine (from.x, from.y, a2.x, a2.y, 1.5f + 1.5f * levelSm);
+        g.setColour (P.accent2.withAlpha (cornerSm));
+        g.fillEllipse (a2.x - 3.5f, a2.y - 3.5f, 7.0f, 7.0f);
     }
 
     // glass: a thin pane with a slanting shine
@@ -284,7 +291,7 @@ void FarcallStage::follow (juce::Point<float> p)
 {
     const auto c = centre();
     const float r = std::hypot (p.x - c.x, p.y - c.y);
-    const float u = juce::jlimit (0.0f, 1.0f, (r - 50.0f) / 94.0f);
+    const float u = juce::jlimit (0.0f, 1.0f, (r - 62.0f) / 82.0f);
     dragSet (std::pow (u, 1.0f / 0.7f) * 100.0f);
 }
 
@@ -358,9 +365,15 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
         { pDistance, "Distance" }, { pRange, "Range" }, { pAir, "Air" }, { pRoom, "Room" }, { pSpace, "Space" }, { pBarrier, "Barrier" }, { pAmount, "Amount" } };
     for (int i = 0; i < 7; ++i) nodes7[(size_t) i] = node (dials[i].param, dials[i].label, 360.0f * (float) i / 7.0f);
 
-    armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
-    armButton->setTooltip ("Arm, then play something on the track: it is recorded as your sound and played. Click again to cancel.");
-    button ("PERFORM", [this] { typed.sendCommand (cmdPlay); })->setTooltip ("Play your sound through the field.");
+    sweepButton = button ("SWEEP", [this]
+    {
+        if (sweeping) { sweeping = false; typed.setParamFromUi (pDistance, sweepFrom); return; }
+        sweepFrom = typed.getParam (pDistance);
+        sweepStart = juce::Time::getMillisecondCounter();
+        sweeping = true;
+        typed.sendCommand (cmdPlay);   // plays the stored sound, if there is one
+    });
+    sweepButton->setTooltip ("Hear the distance: the bell travels out to the far end and back over six seconds (plays your dropped sound too). Click again to stop.");
 
     chip.readyText = "DRAG THE SET";
     chip.busyText = "RINGING THE SET...";
@@ -382,6 +395,7 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();
+    settingButton ("PLAY SOUND", [this] { typed.sendCommand (cmdPlay); })->setTooltip ("Play the bound sound through the field again.");
     settingButton ("LOAD FILE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); });
     settingButton ("FORGET SOUND", [this] { sound.forget(); });
 }
@@ -395,8 +409,14 @@ void FarcallEditor::tick()
         if (lastCaptures >= 0 && v.captures != lastCaptures) sound.captured();
         lastCaptures = v.captures;
         set.poll (changed, sound.hasSound());
-        armButton->setToggleState (v.armed || v.recording, juce::dontSendNotification);
-        armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
+        if (sweeping)
+        {
+            const float u = (float) (juce::Time::getMillisecondCounter() - sweepStart) / 6000.0f;
+            if (u >= 1.0f) { sweeping = false; typed.setParamFromUi (pDistance, sweepFrom); }
+            else typed.setParamFromUi (pDistance, 100.0f * (0.5f - 0.5f * std::cos (u * 6.2831853f)));
+        }
+        sweepButton->setToggleState (sweeping, juce::dontSendNotification);
+        sweepButton->setButtonText (sweeping ? "SWEEPING..." : "SWEEP");
         nodes7[0]->lit = juce::jlimit (0.0f, 1.0f, v.in);
         nodes7[3]->lit = v.wet;
         nodes7[5]->lit = juce::jmax (juce::jmax (v.wall, v.corner, v.water), juce::jmax (v.glass, v.pipe));
@@ -408,6 +428,6 @@ void FarcallEditor::tick()
 void FarcallEditor::status (juce::String& s)
 {
     if (msgTicks > 0 && msg.isNotEmpty()) { s = msg; return; }
-    if (! sound.hasSound()) { s = (stage.view.recording ? juce::String ("Recording...") : (stage.view.armed ? juce::String ("Armed: play something on the track") : juce::String ("Drop a sound on the field, or arm input"))) + "   .   it still carries the track live"; return; }
+    if (! sound.hasSound()) { s = (stage.view.recording ? juce::String ("Recording...") : juce::String ("Drop a sound on the field")) + "   .   it still carries the track live"; return; }
     s = "Sound: " + sound.soundName() + "  (" + juce::String (sound.seconds(), 2) + " s)   .   " + (set.busy() ? "ringing the set..." : "set ready");
 }

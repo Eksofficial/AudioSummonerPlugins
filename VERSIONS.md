@@ -46,10 +46,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Grindstone | 1.0.1 |
 | | | Tongues | 1.1.0 |
 | | | Ouroboros | 1.0.1 |
-| | | Farcall | 1.1.0 |
+| | | Farcall | 1.1.1 |
 
 ## Changelog
 Newest first.
+
+### Farcall 1.1.1 (2026-11-03, pushed; not built or auditioned yet)
+- ARM INPUT and PERFORM removed. New **SWEEP** button: the bell travels out to the far end and back over six seconds so you can hear the distance (it plays a dropped sound too). PLAY SOUND moved to the settings.
+- The corner stands further from you and its arms are short, so it clears both you and the bell (the bell's nearest position is further out again). The dotted line is now a solid line from you to the corner's edge, where the bent sound arrives from, brighter and thicker with the level, with a faint line on to the bell.
 
 ### ONO 1.1.1 (2026-11-03, pushed; not built or auditioned yet)
 - Fix: the takes, their lengths and the creature name overlapped the bottom three creature sigils. The ten sigils now stand on 300 degrees of the ring (the bottom is clear) and the takes sit in two rows of four.
