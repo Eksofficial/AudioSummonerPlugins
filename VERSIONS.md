@@ -47,11 +47,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tongues | 1.1.0 |
 | | | Ouroboros | 1.0.1 |
 | | | Farcall | 1.1.1 |
-| DownmixCheck | 1.0.1 | | |
+| DownmixCheck | 1.0.2 | | |
 | Loudmark | 1.0.0 | | |
 
 ## Changelog
 Newest first.
+
+### DownmixCheck 1.0.2 (2026-11-03, pushed; not built or auditioned yet)
+- Fix: the plugin did not link (missing `createPluginFilter`).
 
 ### DownmixCheck 1.0.1 (2026-11-03, pushed; not built or auditioned yet)
 - Fix: the first CI build failed (`removeFromTop` on a const rectangle in the analysis readouts).

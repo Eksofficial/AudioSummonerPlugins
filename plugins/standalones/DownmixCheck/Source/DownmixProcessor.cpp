@@ -251,3 +251,8 @@ void DownmixCheckAudioProcessor::setStateInformation (const void* data, int size
         currentPreset.store (juce::jlimit (0, numPresets - 1, (int) apvts.state.getProperty ("preset", 0)));
     }
 }
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new DownmixCheckAudioProcessor();
+}
