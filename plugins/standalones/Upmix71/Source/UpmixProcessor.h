@@ -7,6 +7,7 @@
 #include "SummonerKit/SkExtras.h"
 #include "SummonerKit/SkLicense.h"
 #include "SummonerKit/SkSpatial.h"
+#include "BedDsp.h"
 
 struct UpmixBiquad
 {
@@ -49,7 +50,7 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
 
-    static constexpr int numPresets = 15;
+    static constexpr int numPresets = 19;
     static const char* presetNames[numPresets];
 
     int getNumPrograms() override { return numPresets; }
@@ -80,7 +81,8 @@ public:
     // window size, Undo / Redo and user presets
     sk::extra::EditorState editorState;
     sk::extra::UserPresets userPresets { "Upmix71" };
-    sk::extra::ParamSet presetParams() { return { apvts, { "center", "side", "rear", "lfe", "width", "front", "ceiling", "master", "mono" } }; }
+    sk::extra::ParamSet presetParams() { return { apvts, { "center", "side", "rear", "lfe", "width", "front", "ceiling", "master", "mono",
+                                                                                   "bedSideLevel", "bedSideWidth", "bedRearLevel", "bedRearWidth", "bedDrift", "bedDriftRate", "bedDark", "bedSeed", "mode" } }; }
     juce::String paramHelp (const juce::String& id) const;
 
     // licensing (offline keys)
@@ -93,6 +95,7 @@ public:
     }
     void recheckLicense() { licensed.store (sk::lic::isLicensed (sk::lic::upmix)); }
     int outputChannels() const { return outChannels.load(); }
+    bool isBedMode() const { return pMode != nullptr && pMode->load() > 0.5f; }   // Ambience Bed mode selected
 
 private:
     sk::lic::Nag nag;
@@ -113,6 +116,15 @@ private:
     std::atomic<float>* pCeiling = nullptr;
     std::atomic<float>* pMaster  = nullptr;
     std::atomic<float>* pMono    = nullptr;
+    std::atomic<float>* pMode         = nullptr;   // 0 = Upmix, 1 = Ambience Bed
+    std::atomic<float>* pBedSideLevel = nullptr;
+    std::atomic<float>* pBedSideWidth = nullptr;
+    std::atomic<float>* pBedRearLevel = nullptr;
+    std::atomic<float>* pBedRearWidth = nullptr;
+    std::atomic<float>* pBedDrift     = nullptr;
+    std::atomic<float>* pBedDriftRate = nullptr;
+    std::atomic<float>* pBedDark      = nullptr;
+    std::atomic<float>* pBedSeed      = nullptr;
     std::array<std::atomic<float>*, numOut> pSolo {};   // one per output channel
     std::atomic<int> currentPreset { 0 };
 
@@ -153,6 +165,15 @@ private:
     double lsLp = 0.0, rsLp = 0.0, lbLp = 0.0, rbLp = 0.0;
     UpmixBiquad hpLs, hpRs, hpLb, hpRb;      // fixed surround high-pass
     UpmixBiquad lfeA, lfeB;                  // fixed LR4 low-pass for the LFE
+
+    // Ambience Bed mode (BedDsp.h): engine order L R C LFE Ls Rs Lsr Rsr, mapped to the
+    // output order L R C LFE Lb Rb Ls Rs (sides -> 6..7, rears -> 4..5) in processBlock
+    static constexpr int bedChunk = 512;
+    bed::Engine bedEngine;
+    float bedOut[numOut][bedChunk] = {};
+    int bedPos = 0, bedLen = 0;
+    bool activeBed = false;                       // the mode actually running (changes at block edges, with a fade)
+    juce::SmoothedValue<float> smModeGain;        // fade out, switch, fade in
 
     // Limiter
     std::array<std::vector<float>, numOut> aud;

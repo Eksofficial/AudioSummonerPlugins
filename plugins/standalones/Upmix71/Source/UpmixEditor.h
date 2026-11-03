@@ -52,6 +52,10 @@ private:
     Upmix71AudioProcessor& proc;
 
     FabKnob kCenter, kFront, kSide, kRear, kWidth, kLfe, kCeiling, kMaster;
+    FabKnob kBSide, kBSideW, kBRear, kBRearW, kDrift, kRate, kDark, kSeed;   // Ambience Bed
+    FabModeSwitch modeSwitch;
+    bool shownBed = false;
+    void applyModeLayout();
     FabSwitch sMono, sPreview;
     FabTextButton licenseButton { "UNLICENSED - ENTER KEY" };
     sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };

@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.0.0 | Gauntlet | 1.2.0 |
-| Upmix71 | 1.1.0 | Castbound | 1.1.0 |
+| Upmix71 | 1.2.0 | Castbound | 1.1.0 |
 | Matterize | 1.0.0 | Leviathan | 1.3.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.1 | Lich | 1.5.0 |
@@ -47,9 +47,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tongues | 1.1.0 |
 | | | Ouroboros | 1.0.1 |
 | | | Farcall | 1.1.1 |
+| DownmixCheck | 1.0.0 | | |
+| Loudmark | 1.0.0 | | |
 
 ## Changelog
 Newest first.
+
+### DownmixCheck 1.0.0 (2026-11-03, pushed; not built or auditioned yet)
+- New (free): 7.1 in/out downmix checker. Listen to the 7.1, 5.1, stereo or mono fold (ITU, loud surrounds, Dolby style or custom coefficients) with level loss, correlation, mono-collapse and fold-peak analysis, flag lights for phase collapse, mono loss, clip risk and LFE lost, and an LFE Guard (bass management, 120 Hz low-pass, ceiling limiter, polarity, mute, fold-LFE, normalise, trim). About 1 ms latency.
+
+### Loudmark 1.0.0 (2026-11-03, pushed; not built or auditioned yet)
+- New (free): BS.1770-4 / EBU R128 loudness meter and auto-matcher for mono, stereo, 5.1 and 7.1: momentary, short-term, integrated, LRA and true peak; specs EBU R128, ATSC A/85, Console/TV game, Handheld/mobile, Streaming and Custom; modes Meter, Match (measure a pass, then one exact gain plus true-peak limiter) and Ride (slow gain rider). Pass / over / under badge. About 3 ms latency.
+
+### Upmix71 1.2.0 (2026-11-03, pushed; not built or auditioned yet)
+- New **Ambience Bed** mode (UPMIX / AMBIENCE BED switch on the sound field; parameter `mode`, default Upmix, so old sessions and presets are unchanged): a seeded, drifting, decorrelated 7.1 bed (`BedDsp.h`) with Side and Rear level and width, Drift and Rate, Dark and Seed; Front, Centre, LFE, Ceiling, Master, Mono Source and the preview and solos are shared. 4 new presets (Bed: Rain, Forest Wind, Crowd, Cave); the mode switch fades over 10 ms.
 
 ### Farcall 1.1.1 (2026-11-03, pushed; not built or auditioned yet)
 - ARM INPUT and PERFORM removed. New **SWEEP** button: the bell travels out to the far end and back over six seconds so you can hear the distance (it plays a dropped sound too). PLAY SOUND moved to the settings.

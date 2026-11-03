@@ -29,6 +29,8 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/standalones/QuickSolo71/plugin.cmake
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/standalones/Upmix71/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/standalones/Matterize/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/standalones/Warband/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/standalones/DownmixCheck/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/standalones/Loudmark/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch1/Beastiary/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch1/Siegecraft/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch1/Haunt/plugin.cmake)

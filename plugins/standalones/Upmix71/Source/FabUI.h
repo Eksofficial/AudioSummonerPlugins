@@ -80,7 +80,8 @@ public:
     void paint (juce::Graphics& g) override
     {
         const juce::Colour accent = *accentRef;
-        const float w  = (float) getWidth();
+        if (scale != 1.0f) g.addTransform (juce::AffineTransform::scale (scale));   // (compact strips)
+        const float w  = (float) getWidth() / scale;
         const float cx = w * 0.5f;
         const float cy = 56.0f;
         const float R  = 36.0f;
@@ -143,7 +144,10 @@ public:
                     juce::Justification::centred, false);
     }
 
+    void setScale (float s) { scale = s; repaint(); }
+
 private:
+    float scale = 1.0f;
     static constexpr float startA = juce::MathConstants<float>::pi * 1.2f;
     static constexpr float endA   = juce::MathConstants<float>::pi * 2.8f;
 
@@ -200,6 +204,61 @@ private:
 
 //==============================================================================
 // Preset selector: arrows plus a name that opens a menu (both styles).
+// Two-way mode switch (Upmix / Ambience Bed) bound to a choice parameter.
+class FabModeSwitch : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    FabModeSwitch (juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId,
+                   const juce::String& a, const juce::String& b)
+        : nameA (a), nameB (b),
+          attach (*apvts.getParameter (paramId), [this] (float v) { index = v > 0.5f ? 1 : 0; repaint(); })
+    {
+        attach.sendInitialUpdate();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto b = getLocalBounds().toFloat().reduced (0.5f);
+        const bool grim = grimoire::on();
+        const juce::Colour acc = grim ? grimoire::col::ember : fab::blue;
+        g.setColour (fab::pillOff);
+        g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
+        g.setColour (fab::border);
+        g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
+
+        const auto half = b.getWidth() * 0.5f;
+        const juce::Rectangle<float> sel (b.getX() + half * (float) index, b.getY(), half, b.getHeight());
+        g.setColour (acc.withAlpha (0.30f));
+        g.fillRoundedRectangle (sel.reduced (1.5f), (b.getHeight() - 3.0f) * 0.5f);
+        g.setColour (acc);
+        g.drawRoundedRectangle (sel.reduced (1.5f), (b.getHeight() - 3.0f) * 0.5f, 1.0f);
+
+        g.setFont (fab::caps (9.0f));
+        for (int i = 0; i < 2; ++i)
+        {
+            g.setColour (i == index ? fab::text : fab::dim);
+            g.drawText (i == 0 ? nameA : nameB, juce::Rectangle<float> (b.getX() + half * (float) i, b.getY(), half, b.getHeight()),
+                        juce::Justification::centred, false);
+        }
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        const int i = e.position.x < (float) getWidth() * 0.5f ? 0 : 1;
+        if (i != index)
+        {
+            attach.setValueAsCompleteGesture ((float) i);
+            index = i;
+            repaint();
+        }
+    }
+
+private:
+    juce::String nameA, nameB;
+    int index = 0;
+    juce::ParameterAttachment attach;
+};
+
 class FabPresetBar : public juce::Component, public juce::SettableTooltipClient
 {
 public:

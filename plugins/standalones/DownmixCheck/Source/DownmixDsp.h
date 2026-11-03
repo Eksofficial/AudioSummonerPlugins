@@ -1,0 +1,587 @@
+// Downmix Check engine: plain C++17, header-only, no JUCE, no allocation in process().
+//
+// 8 in / 8 out, channel order L R C LFE Ls Rs Lsr Rsr (0..7).
+// Signal flow per sample:
+//   input -> [bass management: LR4 split of the 7 mains, lows -> LFE] -> [LFE LR4 low-pass 120 Hz]
+//         -> lookahead delay (all 8 channels, getLatencySamples()) with the LFE ceiling limiter
+//         -> LFE polarity / mute  ("post-guard" signals)
+//         -> fold-down for the listen mode (7.1 / 5.1 / Stereo / Mono), crossfaded on switch
+//         -> optional peak-safe normalise -> output trim -> out
+// Analysis runs on the post-guard signals for all four listen modes at once (the UI can show
+// every mode while the listen switch picks what is heard), against the raw input.
+//
+// Threading: prepare/reset/setParams/process on the audio thread (or with the audio thread
+// stopped). analysis() is lock-free (seqlock) and may be called from any thread.
+#pragma once
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <vector>
+
+namespace dmx
+{
+enum Channel : int { chL = 0, chR, chC, chLFE, chLs, chRs, chLsr, chRsr, kNumCh };
+enum ListenMode : int { listen71 = 0, listen51, listenStereo, listenMono, kNumModes };
+enum CoefSet : int { coefItu = 0, coefLoudSurrounds, coefDolbyStyle, coefCustom, kNumCoefSets };
+enum BassMode : int { bassOff = 0, bassSpeakers };
+enum Flag : uint32_t { flagPhaseCollapse = 1u, flagMonoLoss = 2u, flagClipRisk = 4u, flagLfeLost = 8u };
+
+// Bass-managed lows are sent to the LFE channel at -10 dB, so that the usual +10 dB LFE
+// playback gain puts them back at their original level.
+static constexpr float kBassToLfeGain = 0.31622777f;
+static constexpr float kMinus3dB = 0.70710678f;       // exact 1/sqrt(2), used for "-3 dB"
+static constexpr float kLfeLowpassHz = 120.0f;
+static constexpr double kLookaheadSec = 0.001;
+static constexpr double kAnalysisTauSec = 0.3;
+static constexpr double kSmoothTauSec = 0.015;        // gains, coefficients, blends
+static constexpr double kModeFadeSec = 0.030;         // listen-mode crossfade
+static constexpr double kLimReleaseSec = 0.050;
+static constexpr double kClipHoldSec = 1.0;
+static constexpr float kLfeLostThresholdDb = -50.0f;  // LFE RMS above this counts as "has energy"
+static constexpr float kCancelDb = -6.0f;             // pair cancellation for "disappears"
+static constexpr float kMonoLossDb = -6.0f;
+static constexpr float kPhaseCorr = -0.3f;
+static constexpr float kFloorDb = -120.0f;
+
+struct Params
+{
+    int listenMode = listen71;   // ListenMode
+    int coefSet = coefItu;       // CoefSet
+    float customCentreDb = -3.0f, customSideDb = -3.0f, customRearDb = -3.0f;  // [-60, +6], -60 = off
+    int foldLfe = 0;             // add LFE (post guard) into the stereo / mono fold
+    float lfeFoldDb = 0.0f;      // [-30, +10]
+    int normalise = 0;           // peak-safe gain comp of the fold-down
+    int bassMode = bassOff;      // BassMode
+    float xoverHz = 80.0f;       // [60, 120]
+    float lfeCeilingDb = -3.0f;  // [-24, 0] dBFS
+    int lfeLowpass = 0;          // LR4 low-pass at 120 Hz on the LFE
+    int lfePolarity = 0;         // 1 = inverted
+    int lfeMute = 0;
+    float outputTrimDb = 0.0f;   // [-24, +12]
+
+    bool operator== (const Params& o) const
+    {
+        return listenMode == o.listenMode && coefSet == o.coefSet && customCentreDb == o.customCentreDb
+            && customSideDb == o.customSideDb && customRearDb == o.customRearDb && foldLfe == o.foldLfe
+            && lfeFoldDb == o.lfeFoldDb && normalise == o.normalise && bassMode == o.bassMode
+            && xoverHz == o.xoverHz && lfeCeilingDb == o.lfeCeilingDb && lfeLowpass == o.lfeLowpass
+            && lfePolarity == o.lfePolarity && lfeMute == o.lfeMute && outputTrimDb == o.outputTrimDb;
+    }
+    bool operator!= (const Params& o) const { return ! (*this == o); }
+};
+
+struct ModeAnalysis
+{
+    float levelLossDb = 0.0f;     // fold power (emitted channels, sans LFE ch) vs input power sum sans LFE
+    float correlation = 0.0f;     // fold L/R correlation (-1..1; mono = 1; 0 when silent)
+    float monoCollapseDb = 0.0f;  // RMS((L+R)/2) vs RMS(L,R) of the fold's L/R (mono uses Lo/Ro)
+    float foldPeakDb = kFloorDb;  // un-normalised, untrimmed fold peak (300 ms release)
+    uint32_t flags = 0;           // Flag bits
+    uint32_t disappearMask = 0;   // bit c = input channel c cancels > 6 dB against another channel
+};
+
+struct Analysis
+{
+    ModeAnalysis mode[kNumModes];
+    int listenMode = 0;                 // mode currently heard (mode[listenMode] is "the" result)
+    float inPeakDb[kNumCh] {};          // input meters (pre-guard), 300 ms release
+    float inRmsDb[kNumCh] {};           // 300 ms RMS
+    float lfeRmsDb = kFloorDb;          // LFE after the guard (pre polarity/mute)
+    float lfeGainReductionDb = 0.0f;    // LFE ceiling limiter, >= 0, 300 ms release
+    uint32_t updates = 0;               // increments on every publish
+};
+
+class Engine
+{
+public:
+    Engine() { prepare (48000.0); }
+    Engine (const Engine&) = delete;
+    Engine& operator= (const Engine&) = delete;
+
+    void prepare (double sampleRate)
+    {
+        sr = sampleRate > 1000.0 ? sampleRate : 48000.0;
+        latency = std::max (1, (int) std::lround (sr * kLookaheadSec));
+        W = latency + 1;
+        delayBuf.assign ((size_t) (kNumCh * latency), 0.0f);
+        dqVal.assign ((size_t) (W + 1), 1.0f);
+        dqIdx.assign ((size_t) (W + 1), 0);
+        boxBuf.assign ((size_t) W, 1.0f);
+
+        smoothA = (float) (1.0 - std::exp (-1.0 / (kSmoothTauSec * sr)));
+        subA = 1.0 - std::exp (-(double) kSub / (kSmoothTauSec * sr));
+        relA = (float) (1.0 - std::exp (-1.0 / (kLimReleaseSec * sr)));
+        fadeStep = (float) (1.0 / (kModeFadeSec * sr));
+        clipHold = (int) (kClipHoldSec * sr);
+        lfeLp.set (kLfeLowpassHz, sr);
+        prepared = true;
+        reset();
+    }
+
+    void reset()
+    {
+        for (auto& x : xo) x = {};
+        lfeLp1 = lfeLp2 = {};
+        std::fill (delayBuf.begin(), delayBuf.end(), 0.0f);
+        delayIdx = 0;
+        std::fill (boxBuf.begin(), boxBuf.end(), 1.0f);
+        boxSum = (double) W; boxIdx = 0;
+        dqHead = 0; dqCount = 0; limN = 0; limG = 1.0f;
+        std::memset (covS, 0, sizeof (covS));
+        std::memset (inPowS, 0, sizeof (inPowS));
+        std::memset (inPkEnv, 0, sizeof (inPkEnv));
+        std::memset (foldPkEnv, 0, sizeof (foldPkEnv));
+        std::memset (clipCount, 0, sizeof (clipCount));
+        lfeGuardPowS = 0.0; grEnv = 0.0f;
+        work = Analysis {};
+        computeTargets();
+        snapAll();
+        snapNext = true;
+        publish();
+    }
+
+    void setParams (const Params& np)
+    {
+        Params q = np;
+        q.listenMode = std::clamp (q.listenMode, 0, kNumModes - 1);
+        q.coefSet = std::clamp (q.coefSet, 0, kNumCoefSets - 1);
+        q.customCentreDb = clampf (q.customCentreDb, -60.0f, 6.0f);
+        q.customSideDb = clampf (q.customSideDb, -60.0f, 6.0f);
+        q.customRearDb = clampf (q.customRearDb, -60.0f, 6.0f);
+        q.lfeFoldDb = clampf (q.lfeFoldDb, -30.0f, 10.0f);
+        q.bassMode = std::clamp (q.bassMode, 0, 1);
+        q.xoverHz = clampf (q.xoverHz, 60.0f, 120.0f);
+        q.lfeCeilingDb = clampf (q.lfeCeilingDb, -24.0f, 0.0f);
+        q.outputTrimDb = clampf (q.outputTrimDb, -24.0f, 12.0f);
+        q.foldLfe = q.foldLfe ? 1 : 0; q.normalise = q.normalise ? 1 : 0; q.lfeLowpass = q.lfeLowpass ? 1 : 0;
+        q.lfePolarity = q.lfePolarity ? 1 : 0; q.lfeMute = q.lfeMute ? 1 : 0;
+        if (q == p && ! snapNext) return;
+        p = q;
+        computeTargets();
+        if (snapNext) { snapAll(); snapNext = false; }  // first params after prepare/reset: no glide
+    }
+
+    const Params& params() const { return p; }
+    int getLatencySamples() const { return latency; }
+    double sampleRate() const { return sr; }
+    uint32_t limiterSafetyClampHits() const { return clampHits; }  // test/diagnostic only
+
+    // Lock-free snapshot for the UI thread.
+    Analysis analysis() const
+    {
+        Analysis a;
+        for (int tries = 0; tries < 64; ++tries)
+        {
+            const uint32_t s1 = seq.load (std::memory_order_acquire);
+            if (s1 & 1u) continue;
+            std::memcpy (&a, &pub, sizeof (Analysis));
+            std::atomic_thread_fence (std::memory_order_acquire);
+            if (seq.load (std::memory_order_relaxed) == s1) break;
+        }
+        return a;
+    }
+
+    // in and out are 8 channel pointers each; they may alias (in-place).
+    void process (const float* const* in, float** out, int n)
+    {
+        int done = 0;
+        while (done < n)
+        {
+            const int len = std::min (kChunk, n - done);
+            processChunk (in, out, done, len);
+            done += len;
+        }
+    }
+
+private:
+    static constexpr int kSub = 16;     // crossover coefficient update interval
+    static constexpr int kChunk = 256;  // analysis update interval
+
+    struct SvfCoef
+    {
+        float a1 = 0, a2 = 0, a3 = 0, k = 1.41421356f;
+        void set (double fc, double fs)
+        {
+            const double g = std::tan (3.14159265358979323846 * fc / fs);
+            const double kk = 1.4142135623730951;
+            const double d1 = 1.0 / (1.0 + g * (g + kk));
+            a1 = (float) d1; a2 = (float) (g * d1); a3 = (float) (g * g * d1); k = (float) kk;
+        }
+    };
+    struct Svf  // Simper TPT state-variable filter, Q = 1/sqrt2 (Butterworth)
+    {
+        float ic1 = 0, ic2 = 0;
+        inline void tick (float v0, const SvfCoef& c, float& lp, float& hp)
+        {
+            const float v3 = v0 - ic2;
+            const float v1 = c.a1 * ic1 + c.a2 * v3;
+            const float v2 = ic2 + c.a2 * ic1 + c.a3 * v3;
+            ic1 = 2.0f * v1 - ic1; ic2 = 2.0f * v2 - ic2;
+            lp = v2; hp = v0 - c.k * v1 - v2;
+        }
+        inline float lp (float v0, const SvfCoef& c) { float l, h; tick (v0, c, l, h); return l; }
+        void flush() { if (std::fabs (ic1) < 1e-20f) ic1 = 0; if (std::fabs (ic2) < 1e-20f) ic2 = 0; }
+    };
+    struct LR4  // Linkwitz-Riley 24 dB/oct split: lo = BW2^2 low-pass, hi = BW2^2 high-pass, lo + hi = allpass
+    {
+        Svf s1, sLo, sHi;
+        inline void tick (float x, const SvfCoef& c, float& lo, float& hi)
+        {
+            float l1, h1, d;
+            s1.tick (x, c, l1, h1);
+            sLo.tick (l1, c, lo, d);
+            sHi.tick (h1, c, d, hi);
+        }
+        void flush() { s1.flush(); sLo.flush(); sHi.flush(); }
+    };
+    struct Smooth
+    {
+        float y = 0, t = 0;
+        inline float next (float a) { y += a * (t - y); return y; }
+        void snap() { y = t; }
+    };
+
+    static float clampf (float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+    static float db2lin (float db) { return db <= -60.0f ? 0.0f : std::pow (10.0f, db / 20.0f); }
+    static float lin2db (double v) { return v > 1e-6 ? (float) (20.0 * std::log10 (v)) : kFloorDb; }
+    static float pow2db (double v) { return v > 1e-12 ? (float) (10.0 * std::log10 (v)) : kFloorDb; }
+    static int covIndex (int i, int j) { if (i > j) std::swap (i, j); return i * kNumCh - i * (i - 1) / 2 + (j - i); }
+
+    void computeTargets()
+    {
+        float c = kMinus3dB, s = kMinus3dB, r = kMinus3dB;
+        switch (p.coefSet)
+        {
+            case coefLoudSurrounds: s = r = 0.84139514f; break;   // -1.5 dB
+            case coefDolbyStyle:    s = 0.5f; break;              // -6 dB surrounds
+            case coefCustom: c = db2lin (p.customCentreDb); s = db2lin (p.customSideDb); r = db2lin (p.customRearDb); break;
+            default: break;                                         // ITU-R BS.775
+        }
+        sC.t = c; sS.t = s; sR.t = r;
+        sLf.t = p.foldLfe ? db2lin (p.lfeFoldDb) : 0.0f;
+        sNorm.t = p.normalise ? 1.0f : 0.0f;
+        sTrim.t = std::pow (10.0f, p.outputTrimDb / 20.0f);
+        sBass.t = p.bassMode == bassSpeakers ? 1.0f : 0.0f;
+        sLpf.t = p.lfeLowpass ? 1.0f : 0.0f;
+        sPol.t = p.lfePolarity ? -1.0f : 1.0f;
+        sMute.t = p.lfeMute ? 0.0f : 1.0f;
+        sCeil.t = std::pow (10.0f, p.lfeCeilingDb / 20.0f);
+        xoverTarget = p.xoverHz;
+        for (int m = 0; m < kNumModes; ++m) wTarget[m] = m == p.listenMode ? 1.0f : 0.0f;
+    }
+
+    void snapAll()
+    {
+        for (Smooth* q : { &sC, &sS, &sR, &sLf, &sNorm, &sTrim, &sBass, &sLpf, &sPol, &sMute, &sCeil }) q->snap();
+        for (int m = 0; m < kNumModes; ++m) w[m] = wTarget[m];
+        xoverCur = xoverTarget;
+        xoCoef.set (xoverCur, sr);
+    }
+
+    void processChunk (const float* const* in, float** out, int off, int len)
+    {
+        double inSq[kNumCh] = {}, cov[36] = {}, lfeSq = 0.0;
+        float inPk[kNumCh] = {}, foldPk[kNumModes] = {}, minG = 1.0f;
+        float* const dl = delayBuf.data();
+
+        for (int t = off; t < off + len; ++t)
+        {
+            if (((t - off) % kSub) == 0 && xoverCur != xoverTarget)
+            {
+                xoverCur += (float) ((xoverTarget - xoverCur) * subA);
+                if (std::fabs (xoverCur - xoverTarget) < 1e-3f) xoverCur = xoverTarget;
+                xoCoef.set (xoverCur, sr);
+            }
+
+            float x[kNumCh];
+            for (int c = 0; c < kNumCh; ++c)
+            {
+                x[c] = in[c][t];
+                inSq[c] += (double) x[c] * x[c];
+                inPk[c] = std::max (inPk[c], std::fabs (x[c]));
+            }
+
+            const float a = smoothA;
+            const float cC = sC.next (a), cS = sS.next (a), cR = sR.next (a), cLf = sLf.next (a);
+            const float nB = sNorm.next (a), trim = sTrim.next (a), bB = sBass.next (a), lpB = sLpf.next (a);
+            const float pol = sPol.next (a), mute = sMute.next (a), ceil = sCeil.next (a);
+
+            // --- LFE Guard (a): bass management
+            float y[kNumCh];
+            float lowSum = 0.0f;
+            for (int c = 0; c < kNumCh; ++c)
+            {
+                if (c == chLFE) continue;
+                float lo, hi;
+                xo[c].tick (x[c], xoCoef, lo, hi);
+                y[c] = x[c] + bB * (hi - x[c]);
+                lowSum += lo;
+            }
+            float lfe = x[chLFE] + bB * kBassToLfeGain * lowSum;
+            // --- (c) LFE low-pass 120 Hz LR4
+            const float lp = lfeLp2.lp (lfeLp1.lp (lfe, lfeLp), lfeLp);
+            lfe += lpB * (lp - lfe);
+            y[chLFE] = lfe;
+            // --- (b) LFE ceiling: lookahead limiter (detect now, apply after the delay)
+            const float g = limiterGain (lfe, ceil);
+            minG = std::min (minG, g);
+
+            // --- lookahead delay for all channels (same for every listen mode)
+            float s[kNumCh];
+            float* slot = dl + (size_t) delayIdx * kNumCh;
+            for (int c = 0; c < kNumCh; ++c) { s[c] = slot[c]; slot[c] = y[c]; }
+            if (++delayIdx == latency) delayIdx = 0;
+
+            float l = s[chLFE] * g;
+            if (std::fabs (l) > ceil) { l = l > 0 ? ceil : -ceil; ++clampHits; }
+            lfeSq += (double) l * l;
+            // --- (d) polarity / mute
+            s[chLFE] = l * pol * mute;
+
+            // --- folds (un-normalised)
+            const float ls5 = s[chLs] + cR * s[chLsr], rs5 = s[chRs] + cR * s[chRsr];
+            const float lo = s[chL] + cC * s[chC] + cS * ls5 + cLf * s[chLFE];
+            const float ro = s[chR] + cC * s[chC] + cS * rs5 + cLf * s[chLFE];
+            const float mo = 0.5f * (lo + ro);
+
+            float pk0 = 0.0f;
+            for (int c = 0; c < kNumCh; ++c) pk0 = std::max (pk0, std::fabs (s[c]));
+            const float pk1 = std::max ({ std::fabs (s[chL]), std::fabs (s[chR]), std::fabs (s[chC]), std::fabs (s[chLFE]), std::fabs (ls5), std::fabs (rs5) });
+            foldPk[0] = std::max (foldPk[0], pk0);
+            foldPk[1] = std::max (foldPk[1], pk1);
+            foldPk[2] = std::max (foldPk[2], std::max (std::fabs (lo), std::fabs (ro)));
+            foldPk[3] = std::max (foldPk[3], std::fabs (mo));
+
+            for (int i = 0, k = 0; i < kNumCh; ++i)
+                for (int j = i; j < kNumCh; ++j, ++k) cov[k] += (double) s[i] * s[j];
+
+            // --- listen-mode crossfade (normalised weights, so overlapping switches stay continuous)
+            float o[kNumCh] = {};
+            float wsum = 0.0f;
+            const float sumSt = 1.0f + cC + cS * (1.0f + cR) + cLf;
+            for (int m = 0; m < kNumModes; ++m)
+            {
+                if (w[m] < wTarget[m]) w[m] = std::min (wTarget[m], w[m] + fadeStep);
+                else if (w[m] > wTarget[m]) w[m] = std::max (wTarget[m], w[m] - fadeStep);
+                if (w[m] <= 0.0f) continue;
+                wsum += w[m];
+                float sumAbs = m == listen71 ? 1.0f : (m == listen51 ? 1.0f + cR : sumSt);
+                const float gN = sumAbs > 1.0f ? 1.0f / sumAbs : 1.0f;
+                const float gm = w[m] * (1.0f + nB * (gN - 1.0f));
+                switch (m)
+                {
+                    case listen71: for (int c = 0; c < kNumCh; ++c) o[c] += gm * s[c]; break;
+                    case listen51:
+                        o[chL] += gm * s[chL]; o[chR] += gm * s[chR]; o[chC] += gm * s[chC];
+                        o[chLFE] += gm * s[chLFE]; o[chLs] += gm * ls5; o[chRs] += gm * rs5; break;
+                    case listenStereo: o[chL] += gm * lo; o[chR] += gm * ro; break;
+                    default: o[chL] += gm * mo; o[chR] += gm * mo; break;
+                }
+            }
+            const float og = wsum > 0.0f ? trim / wsum : 0.0f;
+            for (int c = 0; c < kNumCh; ++c) out[c][t] = o[c] * og;
+        }
+
+        for (auto& f : xo) f.flush();
+        lfeLp1.flush(); lfeLp2.flush();
+        updateAnalysis (len, inSq, inPk, cov, foldPk, lfeSq, minG);
+    }
+
+    // Hold-min over W samples then a W-sample box average: the gain applied to a sample that
+    // has travelled through the (W-1)-sample delay is <= ceiling/|x| for every peak, with a
+    // linear W-sample attack ramp; release is a one-pole that can only rise towards the target.
+    inline float limiterGain (float x, float ceil)
+    {
+        const float ax = std::fabs (x);
+        const float c = ceil * 0.99999f;  // -0.0001 dB margin so float rounding never reaches the ceiling
+        const float r = ax > c ? c / ax : 1.0f;
+        const int cap = W + 1;
+        while (dqCount > 0)
+        {
+            const int back = (dqHead + dqCount - 1) % cap;
+            if (dqVal[(size_t) back] >= r) --dqCount; else break;
+        }
+        const int pos = (dqHead + dqCount) % cap;
+        dqVal[(size_t) pos] = r; dqIdx[(size_t) pos] = limN; ++dqCount;
+        while (dqIdx[(size_t) dqHead] <= limN - W) { dqHead = (dqHead + 1) % cap; --dqCount; }
+        const float m = dqVal[(size_t) dqHead];
+        boxSum += (double) m - (double) boxBuf[(size_t) boxIdx];
+        boxBuf[(size_t) boxIdx] = m;
+        if (++boxIdx == W) boxIdx = 0;
+        ++limN;
+        float b = (float) (boxSum / (double) W);
+        if (b > 1.0f) b = 1.0f;
+        if (b < limG) limG = b; else limG += (b - limG) * relA;
+        if (limG > b) limG = b;
+        return limG;
+    }
+
+    void updateAnalysis (int len, const double* inSq, const float* inPk, const double* cov,
+                         const float* foldPk, double lfeSq, float minG)
+    {
+        const double a = std::exp (-(double) len / (kAnalysisTauSec * sr));
+        const float af = (float) a;
+        const double inv = 1.0 / len;
+        for (int k = 0; k < 36; ++k) covS[k] = a * covS[k] + (1.0 - a) * cov[k] * inv;
+        double pinSansLfe = 0.0;
+        for (int c = 0; c < kNumCh; ++c)
+        {
+            inPowS[c] = a * inPowS[c] + (1.0 - a) * inSq[c] * inv;
+            inPkEnv[c] = std::max (inPk[c], inPkEnv[c] * af);
+            work.inPeakDb[c] = lin2db (inPkEnv[c]);
+            work.inRmsDb[c] = pow2db (inPowS[c]);
+            if (c != chLFE) pinSansLfe += inPowS[c];
+        }
+        lfeGuardPowS = a * lfeGuardPowS + (1.0 - a) * lfeSq * inv;
+        work.lfeRmsDb = pow2db (lfeGuardPowS);
+        grEnv = std::max (-lin2db (minG), grEnv * af);
+        work.lfeGainReductionDb = grEnv < 1e-4f ? 0.0f : grEnv;
+
+        const float cC = sC.y, cS = sS.y, cR = sR.y, cLf = sLf.y;
+        float aLo[kNumCh] = { 1, 0, cC, cLf, cS, 0, cS * cR, 0 };
+        float aRo[kNumCh] = { 0, 1, cC, cLf, 0, cS, 0, cS * cR };
+        float aM[kNumCh];
+        for (int c = 0; c < kNumCh; ++c) aM[c] = 0.5f * (aLo[c] + aRo[c]);
+        float e[kNumCh][kNumCh] = {};
+        for (int c = 0; c < kNumCh; ++c) e[c][c] = 1.0f;
+        float aLs5[kNumCh] = { 0, 0, 0, 0, 1, 0, cR, 0 };
+        float aRs5[kNumCh] = { 0, 0, 0, 0, 0, 1, 0, cR };
+
+        const bool lfeHasEnergy = lfeGuardPowS > std::pow (10.0, kLfeLostThresholdDb / 10.0);
+        const double floorP = 1e-10;
+        const bool lossRefOk = pinSansLfe > floorP;
+
+        for (int m = 0; m < kNumModes; ++m)
+        {
+            const float* buses[8]; float mult[8]; int nb = 0;
+            const float *aL, *aR;
+            switch (m)
+            {
+                case listen71:
+                    for (int c = 0; c < kNumCh; ++c) if (c != chLFE) { buses[nb] = e[c]; mult[nb++] = 1; }
+                    aL = e[chL]; aR = e[chR]; break;
+                case listen51:
+                    buses[nb] = e[chL]; mult[nb++] = 1; buses[nb] = e[chR]; mult[nb++] = 1; buses[nb] = e[chC]; mult[nb++] = 1;
+                    buses[nb] = aLs5; mult[nb++] = 1; buses[nb] = aRs5; mult[nb++] = 1;
+                    aL = e[chL]; aR = e[chR]; break;
+                case listenStereo:
+                    buses[nb] = aLo; mult[nb++] = 1; buses[nb] = aRo; mult[nb++] = 1;
+                    aL = aLo; aR = aRo; break;
+                default:
+                    buses[nb] = aM; mult[nb++] = 2;  // emitted on L and R
+                    aL = aLo; aR = aRo; break;
+            }
+            ModeAnalysis& ma = work.mode[m];
+            double pf = 0.0;
+            uint32_t mask = 0;
+            for (int b = 0; b < nb; ++b)
+            {
+                const float* v = buses[b];
+                pf += mult[b] * quad (v, v);
+                for (int i = 0; i < kNumCh; ++i)
+                {
+                    if (std::fabs (v[i]) < 1e-6f) continue;
+                    const double pi = (double) v[i] * v[i] * covS[covIndex (i, i)];
+                    for (int j = i + 1; j < kNumCh; ++j)
+                    {
+                        if (std::fabs (v[j]) < 1e-6f) continue;
+                        const double pj = (double) v[j] * v[j] * covS[covIndex (j, j)];
+                        const double mx = std::max (pi, pj);
+                        if (mx < floorP) continue;
+                        const double sum = pi + pj + 2.0 * v[i] * v[j] * covS[covIndex (i, j)];
+                        if (sum < mx * std::pow (10.0, kCancelDb / 10.0)) mask |= (1u << i) | (1u << j);
+                    }
+                }
+            }
+            ma.levelLossDb = lossRefOk ? std::max (kFloorDb, pow2db (pf) - pow2db (pinSansLfe)) : 0.0f;
+            const double pl = quad (aL, aL), pr = quad (aR, aR), plr = quad (aL, aR);
+            const bool lrOk = pl > floorP && pr > floorP;
+            if (m == listenMono) ma.correlation = quad (aM, aM) > floorP ? 1.0f : 0.0f;
+            else ma.correlation = lrOk ? (float) std::clamp (plr / std::sqrt (pl * pr), -1.0, 1.0) : 0.0f;
+            const double den = 0.5 * (pl + pr);
+            const double num = 0.25 * (pl + pr + 2.0 * plr);
+            const bool collOk = den > floorP;
+            ma.monoCollapseDb = collOk ? std::max (kFloorDb, pow2db (std::max (num, 0.0)) - pow2db (den)) : 0.0f;
+            if (! collOk) ma.monoCollapseDb = 0.0f;
+
+            foldPkEnv[m] = std::max (foldPk[m], foldPkEnv[m] * af);
+            ma.foldPeakDb = lin2db (foldPkEnv[m]);
+            if (foldPk[m] > 1.0f) clipCount[m] = clipHold; else clipCount[m] = std::max (0, clipCount[m] - len);
+
+            uint32_t f = 0;
+            const float corrForPhase = m == listenMono ? 1.0f : ma.correlation;
+            if (mask != 0 || (lrOk && corrForPhase < kPhaseCorr)) f |= flagPhaseCollapse;
+            if (collOk && ma.monoCollapseDb < kMonoLossDb) f |= flagMonoLoss;
+            if (clipCount[m] > 0) f |= flagClipRisk;
+            if ((m == listenStereo || m == listenMono) && sLf.t == 0.0f && lfeHasEnergy) f |= flagLfeLost;
+            ma.flags = f;
+            ma.disappearMask = mask;
+        }
+        work.listenMode = p.listenMode;
+        ++work.updates;
+        publish();
+    }
+
+    double quad (const float* a, const float* b) const
+    {
+        double s = 0.0;
+        for (int i = 0; i < kNumCh; ++i)
+        {
+            if (a[i] == 0.0f) continue;
+            for (int j = 0; j < kNumCh; ++j)
+                if (b[j] != 0.0f) s += (double) a[i] * b[j] * covS[covIndex (i, j)];
+        }
+        return s;
+    }
+
+    void publish()
+    {
+        const uint32_t s = seq.load (std::memory_order_relaxed);
+        seq.store (s + 1, std::memory_order_relaxed);
+        std::atomic_thread_fence (std::memory_order_release);
+        std::memcpy (&pub, &work, sizeof (Analysis));
+        std::atomic_thread_fence (std::memory_order_release);
+        seq.store (s + 2, std::memory_order_release);
+    }
+
+    // config
+    double sr = 48000.0;
+    int latency = 48, W = 49;
+    bool prepared = false, snapNext = true;
+    float smoothA = 0.001f, relA = 0.001f, fadeStep = 0.001f;
+    double subA = 0.01;
+    int clipHold = 48000;
+    Params p;
+
+    // smoothed state
+    Smooth sC, sS, sR, sLf, sNorm, sTrim, sBass, sLpf, sPol, sMute, sCeil;
+    float w[kNumModes] = { 1, 0, 0, 0 }, wTarget[kNumModes] = { 1, 0, 0, 0 };
+    float xoverCur = 80.0f, xoverTarget = 80.0f;
+
+    // filters
+    SvfCoef xoCoef, lfeLp;
+    LR4 xo[kNumCh];
+    Svf lfeLp1, lfeLp2;
+
+    // delay + limiter
+    std::vector<float> delayBuf;
+    int delayIdx = 0;
+    std::vector<float> dqVal, boxBuf;
+    std::vector<int64_t> dqIdx;
+    int dqHead = 0, dqCount = 0, boxIdx = 0;
+    int64_t limN = 0;
+    double boxSum = 0.0;
+    float limG = 1.0f;
+    uint32_t clampHits = 0;
+
+    // analysis
+    double covS[36] = {}, inPowS[kNumCh] = {}, lfeGuardPowS = 0.0;
+    float inPkEnv[kNumCh] = {}, foldPkEnv[kNumModes] = {}, grEnv = 0.0f;
+    int clipCount[kNumModes] = {};
+    Analysis work, pub;
+    mutable std::atomic<uint32_t> seq { 0 };
+};
+} // namespace dmx

@@ -1,0 +1,253 @@
+#include "DownmixProcessor.h"
+#include "DownmixEditor.h"
+#include <cmath>
+
+const char* DownmixCheckAudioProcessor::channelNames[DownmixCheckAudioProcessor::numCh] =
+    { "L", "R", "C", "LFE", "Ls", "Rs", "Lsr", "Rsr" };
+
+const char* DownmixCheckAudioProcessor::presetNames[DownmixCheckAudioProcessor::numPresets] =
+    { "Flat 7.1", "Check stereo", "Check mono", "Console 5.1", "Small speakers (bass managed)",
+      "LFE safe", "Stereo, loud surrounds", "Stereo with LFE (normalised)" };
+
+namespace
+{
+    // listenMode, coefSet, customCentreDb, customSideDb, customRearDb, foldLfe, lfeFoldDb,
+    // normalise, bassMode, xoverHz, lfeCeilingDb, lfeLowpass, lfePolarity, lfeMute, outputTrimDb
+    const char* presetIds[15] = { "listenMode", "coefSet", "customCentreDb", "customSideDb", "customRearDb", "foldLfe", "lfeFoldDb",
+                                  "normalise", "bassMode", "xoverHz", "lfeCeilingDb", "lfeLowpass", "lfePolarity", "lfeMute", "outputTrimDb" };
+    constexpr int nPresetIds = 15;
+
+    const float presetValues[DownmixCheckAudioProcessor::numPresets][nPresetIds] =
+    {
+        { 0, 0, -3, -3, -3, 0,   0, 0, 0,  80,  0, 0, 0, 0, 0 },   // Flat 7.1: everything neutral
+        { 2, 0, -3, -3, -3, 0,   0, 0, 0,  80, -3, 0, 0, 0, 0 },   // Check stereo (ITU)
+        { 3, 0, -3, -3, -3, 0,   0, 0, 0,  80, -3, 0, 0, 0, 0 },   // Check mono (ITU)
+        { 1, 0, -3, -3, -3, 0,   0, 0, 0,  80, -3, 0, 0, 0, 0 },   // Console 5.1 (ITU)
+        { 1, 0, -3, -3, -3, 0,   0, 0, 1,  80, -3, 1, 0, 0, 0 },   // Small speakers: lows go to the LFE
+        { 2, 0, -3, -3, -3, 0,   0, 0, 0,  80, -6, 1, 0, 0, 0 },   // LFE safe: low-passed, -6 dB ceiling
+        { 2, 1, -3, -3, -3, 0,   0, 0, 0,  80, -3, 0, 0, 0, 0 },   // Stereo, loud surrounds
+        { 2, 0, -3, -3, -3, 1, -10, 1, 0,  80, -3, 1, 0, 0, 0 },   // Stereo with the LFE folded in, peak-safe
+    };
+}
+
+juce::String DownmixCheckAudioProcessor::paramHelp (const juce::String& id) const
+{
+    if (id == "listenMode")     return "What you hear: the 7.1 as it is, or the 5.1, stereo or mono fold-down. The analysis shows all four whichever you pick.";
+    if (id == "coefSet")        return "How the centre and surrounds are folded: ITU (all at -3 dB), Loud surrounds (-1.5 dB), Dolby style (surrounds at -6 dB), or your own values.";
+    if (id == "customCentreDb") return "Custom coefficients: how much of the centre goes into left and right in the fold-down. -60 turns it off.";
+    if (id == "customSideDb")   return "Custom coefficients: how much of the side surrounds goes into the front pair. -60 turns it off.";
+    if (id == "customRearDb")   return "Custom coefficients: how much of the rear surrounds is added to the sides before the fold. -60 turns it off.";
+    if (id == "foldLfe")        return "Adds the LFE (after the guard) into the stereo and mono fold. Most downmixes leave it out, so this shows what it would add.";
+    if (id == "lfeFoldDb")      return "Level of the LFE inside the stereo and mono fold (when Fold LFE is on).";
+    if (id == "normalise")      return "Lowers the fold-down just enough that it can never clip, so you can compare it with the 7.1 at a safe level.";
+    if (id == "bassMode")       return "Speakers: sends the lows of the seven main channels to the LFE (below the crossover) and removes them from the mains, as a bass-managed system does. Off: LFE is left alone.";
+    if (id == "xoverHz")        return "Crossover frequency for bass management (60 to 120 Hz).";
+    if (id == "lfeCeilingDb")   return "Maximum level of the LFE channel (look-ahead limiter). The meter shows how much it is turning down.";
+    if (id == "lfeLowpass")     return "Low-passes the LFE at 120 Hz, the usual limit for that channel.";
+    if (id == "lfePolarity")    return "Flips the polarity of the LFE, to check whether it fights the main speakers.";
+    if (id == "lfeMute")        return "Silences the LFE, to hear what a system without a subwoofer would play.";
+    if (id == "outputTrimDb")   return "Overall output level of what you hear.";
+    if (id == "bypass")         return "Bypass: plays the plain 7.1 with the guard neutral. The analysis keeps running.";
+    return {};
+}
+
+juce::AudioProcessorValueTreeState::ParameterLayout DownmixCheckAudioProcessor::createParameterLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+
+    auto addFloat = [&layout] (const char* id, const juce::String& name, float lo, float hi, float step, float def, const juce::String& unit)
+    {
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { id, 1 }, name, juce::NormalisableRange<float> (lo, hi, step), def,
+            juce::AudioParameterFloatAttributes().withLabel (unit)));
+    };
+    auto addBool = [&layout] (const char* id, const juce::String& name, bool def)
+    {
+        layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { id, 1 }, name, def));
+    };
+    auto addChoice = [&layout] (const char* id, const juce::String& name, const juce::StringArray& items, int def)
+    {
+        layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { id, 1 }, name, items, def));
+    };
+
+    addChoice ("listenMode", "Listen Mode", { "7.1", "5.1", "Stereo", "Mono" }, dmx::listen71);
+    addChoice ("coefSet", "Coefficient Set", { "ITU-R BS.775", "Loud surrounds", "Dolby style", "Custom" }, dmx::coefItu);
+    addFloat ("customCentreDb", "Custom Centre", -60.0f, 6.0f, 0.1f, -3.0f, "dB");
+    addFloat ("customSideDb",   "Custom Side",   -60.0f, 6.0f, 0.1f, -3.0f, "dB");
+    addFloat ("customRearDb",   "Custom Rear",   -60.0f, 6.0f, 0.1f, -3.0f, "dB");
+    addBool  ("foldLfe", "Fold LFE", false);
+    addFloat ("lfeFoldDb", "LFE Fold Level", -30.0f, 10.0f, 0.1f, 0.0f, "dB");
+    addBool  ("normalise", "Normalise", false);
+    addChoice ("bassMode", "Bass Management", { "Off", "Speakers" }, dmx::bassOff);
+    addFloat ("xoverHz", "Crossover", 60.0f, 120.0f, 1.0f, 80.0f, "Hz");
+    addFloat ("lfeCeilingDb", "LFE Ceiling", -24.0f, 0.0f, 0.1f, -3.0f, "dB");
+    addBool  ("lfeLowpass", "LFE Low-pass", false);
+    addBool  ("lfePolarity", "LFE Polarity Invert", false);
+    addBool  ("lfeMute", "LFE Mute", false);
+    addFloat ("outputTrimDb", "Output Trim", -24.0f, 12.0f, 0.1f, 0.0f, "dB");
+    addBool  ("bypass", "Bypass", false);
+
+    return layout;
+}
+
+DownmixCheckAudioProcessor::DownmixCheckAudioProcessor()
+    : AudioProcessor (BusesProperties()
+                          .withInput  ("Input",  juce::AudioChannelSet::create7point1(), true)
+                          .withOutput ("Output", juce::AudioChannelSet::create7point1(), true)),
+      apvts (*this, nullptr, "DownmixCheck", createParameterLayout())
+{
+    pListen    = apvts.getRawParameterValue ("listenMode");
+    pCoef      = apvts.getRawParameterValue ("coefSet");
+    pCustomC   = apvts.getRawParameterValue ("customCentreDb");
+    pCustomS   = apvts.getRawParameterValue ("customSideDb");
+    pCustomR   = apvts.getRawParameterValue ("customRearDb");
+    pFoldLfe   = apvts.getRawParameterValue ("foldLfe");
+    pLfeFold   = apvts.getRawParameterValue ("lfeFoldDb");
+    pNormalise = apvts.getRawParameterValue ("normalise");
+    pBass      = apvts.getRawParameterValue ("bassMode");
+    pXover     = apvts.getRawParameterValue ("xoverHz");
+    pCeiling   = apvts.getRawParameterValue ("lfeCeilingDb");
+    pLowpass   = apvts.getRawParameterValue ("lfeLowpass");
+    pPolarity  = apvts.getRawParameterValue ("lfePolarity");
+    pMute      = apvts.getRawParameterValue ("lfeMute");
+    pTrim      = apvts.getRawParameterValue ("outputTrimDb");
+    pBypass    = apvts.getRawParameterValue ("bypass");
+}
+
+bool DownmixCheckAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    // 7.1 only (JUCE 7.1 or 8 discrete channels), the same on input and output.
+    const auto& in  = layouts.getMainInputChannelSet();
+    const auto& out = layouts.getMainOutputChannelSet();
+    return in == out && in.size() == numCh;
+}
+
+dmx::Params DownmixCheckAudioProcessor::buildParams() const
+{
+    dmx::Params p;
+    if (pBypass->load() > 0.5f)
+    {
+        // Bypass: the engine keeps running (same latency, filters and analysis stay live), but plays the
+        // plain 7.1 with the guard neutral: no bass management, no low-pass, polarity or mute, no trim,
+        // ceiling at 0 dBFS. The coefficient settings stay as they are so the analysis is unchanged.
+        p.listenMode = dmx::listen71;
+        p.coefSet = (int) pCoef->load();
+        p.customCentreDb = pCustomC->load(); p.customSideDb = pCustomS->load(); p.customRearDb = pCustomR->load();
+        p.foldLfe = pFoldLfe->load() > 0.5f ? 1 : 0;
+        p.lfeFoldDb = pLfeFold->load();
+        p.normalise = 0;
+        p.bassMode = dmx::bassOff;
+        p.xoverHz = pXover->load();
+        p.lfeCeilingDb = 0.0f;
+        p.lfeLowpass = 0; p.lfePolarity = 0; p.lfeMute = 0;
+        p.outputTrimDb = 0.0f;
+        return p;
+    }
+    p.listenMode = (int) pListen->load();
+    p.coefSet = (int) pCoef->load();
+    p.customCentreDb = pCustomC->load(); p.customSideDb = pCustomS->load(); p.customRearDb = pCustomR->load();
+    p.foldLfe = pFoldLfe->load() > 0.5f ? 1 : 0;
+    p.lfeFoldDb = pLfeFold->load();
+    p.normalise = pNormalise->load() > 0.5f ? 1 : 0;
+    p.bassMode = (int) pBass->load();
+    p.xoverHz = pXover->load();
+    p.lfeCeilingDb = pCeiling->load();
+    p.lfeLowpass = pLowpass->load() > 0.5f ? 1 : 0;
+    p.lfePolarity = pPolarity->load() > 0.5f ? 1 : 0;
+    p.lfeMute = pMute->load() > 0.5f ? 1 : 0;
+    p.outputTrimDb = pTrim->load();
+    return p;
+}
+
+void DownmixCheckAudioProcessor::prepareToPlay (double sampleRate, int)
+{
+    engine.prepare (sampleRate);
+    engine.setParams (buildParams());
+    setLatencySamples (engine.getLatencySamples());
+}
+
+void DownmixCheckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    juce::ScopedNoDenormals noDenormals;
+
+    const int n = buffer.getNumSamples();
+    if (buffer.getNumChannels() < numCh)
+    {
+        buffer.clear();
+        return;
+    }
+
+    engine.setParams (buildParams());   // also while bypassed: process() is never skipped
+
+    // Channel mapping. JUCE's 7.1 set (AudioChannelSet::create7point1) is ordered
+    //   0 L, 1 R, 2 C, 3 LFE, 4 Lss (left side surround), 5 Rss, 6 Lrs (left rear surround), 7 Rrs
+    // and the engine is ordered L R C LFE Ls Rs Lsr Rsr (side pair first, then rear pair),
+    // so each JUCE channel maps to the engine channel of the same index. Written out so a
+    // different host order is a one-line change here.
+    static constexpr int juceToEngine[numCh] = { dmx::chL, dmx::chR, dmx::chC, dmx::chLFE,
+                                                 dmx::chLs, dmx::chRs, dmx::chLsr, dmx::chRsr };
+    const float* in[numCh];
+    float* out[numCh];
+    for (int c = 0; c < numCh; ++c)
+    {
+        float* w = buffer.getWritePointer (c);
+        in[juceToEngine[c]] = w;
+        out[juceToEngine[c]] = w;   // in place: the engine allows aliasing
+    }
+
+    engine.process (in, out, n);
+}
+
+void DownmixCheckAudioProcessor::applyPreset (int index)
+{
+    if (! juce::isPositiveAndBelow (index, numPresets))
+        return;
+    for (int i = 0; i < nPresetIds; ++i)
+        if (auto* p = apvts.getParameter (presetIds[i]))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (presetValues[index][i]));
+            p->endChangeGesture();
+        }
+    currentPreset.store (index);
+    apvts.state.setProperty ("preset", index, nullptr);
+    editorState.userPreset.clear();
+}
+
+bool DownmixCheckAudioProcessor::presetIsEdited() const
+{
+    const int idx = currentPreset.load();
+    for (int i = 0; i < nPresetIds; ++i)
+        if (auto* v = apvts.getRawParameterValue (presetIds[i]))
+            if (std::abs (v->load() - presetValues[idx][i]) > 0.15f)
+                return true;
+    return false;
+}
+
+juce::AudioProcessorEditor* DownmixCheckAudioProcessor::createEditor()
+{
+    return new sk::extra::ScaledWindow (*this, std::make_unique<DownmixCheckAudioProcessorEditor> (*this),
+                                        DownmixCheckAudioProcessorEditor::designW, DownmixCheckAudioProcessorEditor::designH, editorState.uiScale);
+}
+
+void DownmixCheckAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    apvts.state.setProperty ("preset", currentPreset.load(), nullptr);
+    auto state = apvts.copyState();
+    editorState.save (state);
+    std::unique_ptr<juce::XmlElement> xml (state.createXml());
+    copyXmlToBinary (*xml, destData);
+}
+
+void DownmixCheckAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
+
+    if (xml != nullptr && xml->hasTagName (apvts.state.getType()))
+    {
+        auto tree = juce::ValueTree::fromXml (*xml);
+        editorState.load (tree);
+        apvts.replaceState (tree);
+        currentPreset.store (juce::jlimit (0, numPresets - 1, (int) apvts.state.getProperty ("preset", 0)));
+    }
+}

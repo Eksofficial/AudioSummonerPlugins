@@ -6,7 +6,8 @@
 const char* Upmix71AudioProcessor::presetNames[Upmix71AudioProcessor::numPresets] =
     { "Passthrough (stereo)", "Gentle 7.1", "Wide Immersive", "Dialogue Center", "Mono Source Spread",
       "Film Score", "Music Wide", "Concert Hall Feel", "Game Ambience", "Podcast Center",
-      "Trailer Impact", "Subtle Room", "Front Heavy", "Mono Ambience Bed", "Bass Rumble" };
+      "Trailer Impact", "Subtle Room", "Front Heavy", "Mono Ambience Bed", "Bass Rumble",
+      "Bed: Rain", "Bed: Forest Wind", "Bed: Crowd", "Bed: Cave" };
 
 namespace
 {
@@ -28,8 +29,24 @@ namespace
         { 60.0f, 25.0f, 10.0f, 35.0f,  90.0f, 110.0f, -1.0f,  0.0f, 0.0f },
         { 50.0f,120.0f,110.0f, 30.0f, 150.0f,  70.0f, -1.0f, -1.5f, 1.0f },
         { 45.0f, 50.0f, 35.0f,100.0f, 110.0f, 100.0f, -1.0f, -1.0f, 0.0f },
+        // Ambience Bed presets (the side, rear and width columns are the Upmix ones, left at defaults)
+        {  5.0f,  0.0f,  0.0f,  0.0f, 100.0f,  80.0f, -1.0f, -1.5f, 0.0f },   // Rain
+        { 10.0f,  0.0f,  0.0f,  0.0f, 100.0f,  70.0f, -1.0f, -1.0f, 0.0f },   // Forest Wind
+        { 15.0f,  0.0f,  0.0f,  0.0f, 100.0f,  85.0f, -1.0f, -1.5f, 0.0f },   // Crowd
+        {  0.0f,  0.0f,  0.0f, 15.0f, 100.0f,  60.0f, -1.0f, -2.0f, 0.0f },   // Cave
     };
     const char* presetIds[9] = { "center", "side", "rear", "lfe", "width", "front", "ceiling", "master", "mono" };
+
+    // Ambience Bed values: side level %, side width %, rear level %, rear width %, drift %, drift rate Hz, dark %, seed
+    constexpr int numUpmixPresets = 15;
+    const char* bedIds[8] = { "bedSideLevel", "bedSideWidth", "bedRearLevel", "bedRearWidth", "bedDrift", "bedDriftRate", "bedDark", "bedSeed" };
+    const float bedValues[Upmix71AudioProcessor::numPresets - numUpmixPresets][8] =
+    {
+        {  90.0f, 100.0f,  90.0f, 100.0f, 20.0f, 0.08f, 30.0f,  3.0f },   // Rain: bright, even, a little drift
+        {  95.0f, 100.0f,  85.0f, 100.0f, 70.0f, 0.05f, 55.0f,  7.0f },   // Forest Wind: slow, deep movement
+        { 110.0f,  90.0f, 100.0f, 100.0f, 40.0f, 0.12f, 60.0f, 11.0f },   // Crowd: wide, lively
+        { 120.0f, 100.0f, 130.0f, 100.0f, 25.0f, 0.03f, 85.0f,  5.0f },   // Cave: dark, big, slow
+    };
 }
 
 void Upmix71AudioProcessor::applyPreset (int index)
@@ -39,6 +56,15 @@ void Upmix71AudioProcessor::applyPreset (int index)
     for (int i = 0; i < 9; ++i)
         if (auto* p = apvts.getParameter (presetIds[i]))
             p->setValueNotifyingHost (p->convertTo0to1 (presetValues[index][i]));
+    {
+        const bool isBed = index >= numUpmixPresets;
+        if (auto* p = apvts.getParameter ("mode"))
+            p->setValueNotifyingHost (isBed ? 1.0f : 0.0f);
+        if (isBed)
+            for (int i = 0; i < 8; ++i)
+                if (auto* p = apvts.getParameter (bedIds[i]))
+                    p->setValueNotifyingHost (p->convertTo0to1 (bedValues[index - numUpmixPresets][i]));
+    }
     currentPreset.store (index);
     apvts.state.setProperty ("preset", index, nullptr);
     editorState.userPreset.clear();
@@ -46,15 +72,24 @@ void Upmix71AudioProcessor::applyPreset (int index)
 
 juce::String Upmix71AudioProcessor::paramHelp (const juce::String& id) const
 {
-    if (id == "center")  return "How much of what both speakers share (voices, bass, the middle) moves to the centre speaker.";
-    if (id == "front")   return "Level of the front left and right speakers.";
+    if (id == "center")  return "How much of what both speakers share (voices, bass, the middle) moves to the centre speaker. Also used in Ambience Bed mode.";
+    if (id == "front")   return "Level of the front left and right speakers. Also used in Ambience Bed mode.";
     if (id == "side")    return "Ambience sent to the side surrounds (delayed, decorrelated, never the dry centre).";
     if (id == "rear")    return "Ambience sent to the rear surrounds, a little later than the sides.";
     if (id == "width")   return "How much of the stereo difference feeds the surrounds: more is wider and more enveloping.";
-    if (id == "lfe")     return "Low end (below 100 Hz) sent to the LFE / sub channel.";
+    if (id == "lfe")     return "Low end (below 100 Hz) sent to the LFE / sub channel. Also used in Ambience Bed mode.";
     if (id == "ceiling") return "Maximum output level on every channel (linked look-ahead limiter).";
     if (id == "master")  return "Overall output level.";
     if (id == "mono")    return "For mono sources: uses the left input only and spreads it into a full surround field.";
+    if (id == "mode")    return "Upmix: spreads a stereo mix into 7.1 (the original behaviour). Ambience Bed: builds a seven-channel bed of drifting, decorrelated ambience from the input (rain, wind, crowd, room tone), with no delay-based upmix.";
+    if (id == "bedSideLevel") return "Ambience Bed: level of the side surrounds (Ls and Rs).";
+    if (id == "bedSideWidth") return "Ambience Bed: side surrounds, from a mono copy (0%) to fully decorrelated left and right (100%).";
+    if (id == "bedRearLevel") return "Ambience Bed: level of the rear surrounds (Lb and Rb).";
+    if (id == "bedRearWidth") return "Ambience Bed: rear surrounds, from a mono copy (0%) to fully decorrelated left and right (100%).";
+    if (id == "bedDrift")     return "Ambience Bed: how much the surround rings slowly wander, so the bed never sits still.";
+    if (id == "bedDriftRate") return "Ambience Bed: how fast the drift moves, in Hz. Slow is calm, faster is restless.";
+    if (id == "bedDark")      return "Ambience Bed: how much darker the surrounds get, the rears more than the sides, for a sense of depth.";
+    if (id == "bedSeed")      return "Ambience Bed: picks the random layout of the surrounds. The same number always sounds the same; try others for a different room.";
     if (id == "preview") return "Hear the surround result on headphones: all the speakers are rendered binaurally to outputs 1 and 2. For checking only, turn it off to render.";
     return {};
 }
@@ -66,6 +101,13 @@ bool Upmix71AudioProcessor::presetIsEdited() const
         if (auto* v = apvts.getRawParameterValue (presetIds[i]))
             if (std::abs (v->load() - presetValues[idx][i]) > 0.3f)
                 return true;
+    if (isBedMode() != (idx >= numUpmixPresets))
+        return true;
+    if (idx >= numUpmixPresets)
+        for (int i = 0; i < 8; ++i)
+            if (auto* v = apvts.getRawParameterValue (bedIds[i]))
+                if (std::abs (v->load() - bedValues[idx - numUpmixPresets][i]) > (i == 5 ? 0.005f : 0.3f))
+                    return true;
     return false;
 }
 
@@ -143,6 +185,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout Upmix71AudioProcessor::creat
     for (int i = 0; i < numOut; ++i)
         addBool ("solo" + juce::String (i), juce::String ("Solo ") + channelNames[i], false);
 
+    // Ambience Bed mode (appended: existing sessions load as before, in Upmix mode)
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "mode", 1 }, "Mode", juce::StringArray { "Upmix", "Ambience Bed" }, 0));
+    addFloat ("bedSideLevel", "Bed Side Level",  0.0f, 200.0f, 1.0f,  80.0f, "%");
+    addFloat ("bedSideWidth", "Bed Side Width",  0.0f, 100.0f, 1.0f, 100.0f, "%");
+    addFloat ("bedRearLevel", "Bed Rear Level",  0.0f, 200.0f, 1.0f,  70.0f, "%");
+    addFloat ("bedRearWidth", "Bed Rear Width",  0.0f, 100.0f, 1.0f, 100.0f, "%");
+    addFloat ("bedDrift",     "Bed Drift",       0.0f, 100.0f, 1.0f,  30.0f, "%");
+    addFloat ("bedDriftRate", "Bed Drift Rate",  0.02f, 0.3f, 0.01f,  0.08f, "Hz");
+    addFloat ("bedDark",      "Bed Dark",        0.0f, 100.0f, 1.0f,  50.0f, "%");
+    addFloat ("bedSeed",      "Bed Seed",        1.0f, 999.0f, 1.0f,   1.0f, "");
+
     return layout;
 }
 
@@ -166,6 +220,16 @@ Upmix71AudioProcessor::Upmix71AudioProcessor()
 
     for (int i = 0; i < numOut; ++i)
         pSolo[(size_t) i] = apvts.getRawParameterValue ("solo" + juce::String (i));
+
+    pMode         = apvts.getRawParameterValue ("mode");
+    pBedSideLevel = apvts.getRawParameterValue ("bedSideLevel");
+    pBedSideWidth = apvts.getRawParameterValue ("bedSideWidth");
+    pBedRearLevel = apvts.getRawParameterValue ("bedRearLevel");
+    pBedRearWidth = apvts.getRawParameterValue ("bedRearWidth");
+    pBedDrift     = apvts.getRawParameterValue ("bedDrift");
+    pBedDriftRate = apvts.getRawParameterValue ("bedDriftRate");
+    pBedDark      = apvts.getRawParameterValue ("bedDark");
+    pBedSeed      = apvts.getRawParameterValue ("bedSeed");
 
     for (auto& m : meters)
         m.store (0.0f);
@@ -328,6 +392,11 @@ void Upmix71AudioProcessor::prepareToPlay (double sampleRate, int)
     init (smFront,  pFront->load()  * 0.01f, 0.02);
     init (smMaster, juce::Decibels::decibelsToGain (pMaster->load()), 0.02);
 
+    bedEngine.prepare (fs);
+    bedPos = bedLen = 0;
+    activeBed = isBedMode();
+    init (smModeGain, 1.0f, 0.01);
+
     float targets[numOut];
     computeMuteTargets (targets);
     for (int i = 0; i < numOut; ++i)
@@ -371,6 +440,44 @@ void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         smMute[(size_t) i].setTargetValue (targets[i]);
 
     const bool mono = pMono->load() > 0.5f || numIn < 2;
+
+    // Mode switch: fade out, change at the block edge once silent, fade back in
+    if (isBedMode() != activeBed)
+    {
+        if (smModeGain.getTargetValue() > 0.0f)
+            smModeGain.setTargetValue (0.0f);
+        else if (! smModeGain.isSmoothing())
+        {
+            activeBed = ! activeBed;
+            bedPos = bedLen = 0;
+            if (activeBed) bedEngine.reset();
+            else { std::fill (sideBuf.begin(), sideBuf.end(), 0.0f); std::fill (dirBufL.begin(), dirBufL.end(), 0.0f); std::fill (dirBufR.begin(), dirBufR.end(), 0.0f); }
+            smModeGain.setTargetValue (1.0f);
+        }
+    }
+    else if (smModeGain.getTargetValue() < 1.0f)
+        smModeGain.setTargetValue (1.0f);
+
+    const bool bedNow = activeBed;
+    if (bedNow)
+    {
+        bed::Params bp;
+        bp.front     = pFront->load()  * 0.01f;
+        bp.centre    = pCenter->load() * 0.01f;
+        bp.sideLevel = pBedSideLevel->load() * 0.01f;
+        bp.sideWidth = pBedSideWidth->load() * 0.01f;
+        bp.rearLevel = pBedRearLevel->load() * 0.01f;
+        bp.rearWidth = pBedRearWidth->load() * 0.01f;
+        bp.drift     = pBedDrift->load() * 0.01f;
+        bp.driftRate = pBedDriftRate->load();
+        bp.depthDark = pBedDark->load() * 0.01f;
+        bp.lfe       = pLfe->load() * 0.01f;
+        bp.seed      = pBedSeed->load();
+        bp.master    = 0.0f;   // the processor's own master smoother follows the limiter
+        bedEngine.setParams (bp);
+        bedPos = bedLen = 0;
+    }
+
     const double ceilingLin = std::pow (10.0, (double) pCeiling->load() / 20.0);
 
     float* ch[numOut] = {};
@@ -396,60 +503,87 @@ void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         const double frontAmt  = (double) smFront.getNextValue();
         const double masterLin = (double) smMaster.getNextValue();
 
-        const double mid  = 0.5 * (inL + inR);
-        const double side = 0.7071 * (inL - inR) * widthAmt;
+        double out[numOut];
 
-        // Correlation tracker: ~1 = centered/mono-like, ~0 = wide
-        runLL = corrCoeff * runLL + (1.0 - corrCoeff) * inL * inL;
-        runRR = corrCoeff * runRR + (1.0 - corrCoeff) * inR * inR;
-        runLR = corrCoeff * runLR + (1.0 - corrCoeff) * inL * inR;
-
-        const double denom = std::sqrt (std::max (runLL * runRR, 0.0)) + 1.0e-9;
-        const double corr  = juce::jlimit (0.0, 1.0, runLR / denom);
-
-        const double cGain = centerAmt * corr;
-        const double outC  = cGain * mid;
-        const double outL  = inL * (1.0 - 0.5 * cGain) * frontAmt;
-        const double outR  = inR * (1.0 - 0.5 * cGain) * frontAmt;
-
-        const double sGain = 1.0 - 0.5 * corr;
-
-        // Four delayed taps of the side (ambience) signal, plus a decorrelated
-        // copy of the matching front channel. The direct copy grows as the
-        // material gets more mono, so the surrounds still get signal even
-        // when there is no stereo / surround information at all.
-        sideBuf[(size_t) wp] = (float) side;
-        dirBufL[(size_t) wp] = (float) inL;
-        dirBufR[(size_t) wp] = (float) inR;
-        const double direct = 0.35 + 0.45 * corr;
-        auto dirTap = [&] (const std::vector<float>& b, int d, int k)
+        if (bedNow)
         {
-            float x = b[(size_t) ((wp - d) & delayMask)];
-            x = deco[(size_t) k][0].process (x);
-            x = deco[(size_t) k][1].process (x);
-            return (double) x * direct;
-        };
-        const double lsRaw =  (double) sideBuf[(size_t) ((wp - dLs) & delayMask)] + dirTap (dirBufL, dLs, 0);
-        const double rsRaw = -(double) sideBuf[(size_t) ((wp - dRs) & delayMask)] + dirTap (dirBufR, dRs, 1);
-        const double lbRaw =  (double) sideBuf[(size_t) ((wp - dLb) & delayMask)] + dirTap (dirBufL, dLb, 2);
-        const double rbRaw = -(double) sideBuf[(size_t) ((wp - dRb) & delayMask)] + dirTap (dirBufR, dRb, 3);
-        wp = (wp + 1) & delayMask;
+            // Engine order L R C LFE Ls Rs Lsr Rsr -> output order L R C LFE Lb Rb Ls Rs
+            if (bedPos >= bedLen)
+            {
+                bedLen = juce::jmin (bedChunk, numSamples - n);
+                bedPos = 0;
+                float* o8[8] = { bedOut[0], bedOut[1], bedOut[2], bedOut[3], bedOut[4], bedOut[5], bedOut[6], bedOut[7] };
+                // inputs ahead of n have not been overwritten yet (outputs are written at n and earlier only)
+                bedEngine.process (ch[0] + n, (mono || ch[1] == nullptr) ? nullptr : ch[1] + n, o8, bedLen);
+            }
+            out[0] = bedOut[0][bedPos]; out[1] = bedOut[1][bedPos]; out[2] = bedOut[2][bedPos]; out[3] = bedOut[3][bedPos];
+            out[4] = bedOut[6][bedPos]; out[5] = bedOut[7][bedPos];   // rears -> Lb Rb
+            out[6] = bedOut[4][bedPos]; out[7] = bedOut[5][bedPos];   // sides -> Ls Rs
+            ++bedPos;
+        }
+        else
+        {
+            const double mid  = 0.5 * (inL + inR);
+            const double side = 0.7071 * (inL - inR) * widthAmt;
 
-        // Bandwidth limit, then fixed high-pass
-        lsLp = surrCoeff * lsLp + (1.0 - surrCoeff) * lsRaw;
-        rsLp = surrCoeff * rsLp + (1.0 - surrCoeff) * rsRaw;
-        lbLp = surrCoeff * lbLp + (1.0 - surrCoeff) * lbRaw;
-        rbLp = surrCoeff * rbLp + (1.0 - surrCoeff) * rbRaw;
+            // Correlation tracker: ~1 = centered/mono-like, ~0 = wide
+            runLL = corrCoeff * runLL + (1.0 - corrCoeff) * inL * inL;
+            runRR = corrCoeff * runRR + (1.0 - corrCoeff) * inR * inR;
+            runLR = corrCoeff * runLR + (1.0 - corrCoeff) * inL * inR;
 
-        const double outLs = sideAmt * sGain * hpLs.process (lsLp);
-        const double outRs = sideAmt * sGain * hpRs.process (rsLp);
-        const double outLb = rearAmt * sGain * hpLb.process (lbLp);
-        const double outRb = rearAmt * sGain * hpRb.process (rbLp);
+            const double denom = std::sqrt (std::max (runLL * runRR, 0.0)) + 1.0e-9;
+            const double corr  = juce::jlimit (0.0, 1.0, runLR / denom);
 
-        // LFE: 4th-order Linkwitz-Riley low-pass of the mid signal
-        const double outLfe = lfeAmt * lfeB.process (lfeA.process (mid));
+            const double cGain = centerAmt * corr;
+            const double outC  = cGain * mid;
+            const double outL  = inL * (1.0 - 0.5 * cGain) * frontAmt;
+            const double outR  = inR * (1.0 - 0.5 * cGain) * frontAmt;
 
-        double out[numOut] = { outL, outR, outC, outLfe, outLb, outRb, outLs, outRs };
+            const double sGain = 1.0 - 0.5 * corr;
+
+            // Four delayed taps of the side (ambience) signal, plus a decorrelated
+            // copy of the matching front channel. The direct copy grows as the
+            // material gets more mono, so the surrounds still get signal even
+            // when there is no stereo / surround information at all.
+            sideBuf[(size_t) wp] = (float) side;
+            dirBufL[(size_t) wp] = (float) inL;
+            dirBufR[(size_t) wp] = (float) inR;
+            const double direct = 0.35 + 0.45 * corr;
+            auto dirTap = [&] (const std::vector<float>& b, int d, int k)
+            {
+                float x = b[(size_t) ((wp - d) & delayMask)];
+                x = deco[(size_t) k][0].process (x);
+                x = deco[(size_t) k][1].process (x);
+                return (double) x * direct;
+            };
+            const double lsRaw =  (double) sideBuf[(size_t) ((wp - dLs) & delayMask)] + dirTap (dirBufL, dLs, 0);
+            const double rsRaw = -(double) sideBuf[(size_t) ((wp - dRs) & delayMask)] + dirTap (dirBufR, dRs, 1);
+            const double lbRaw =  (double) sideBuf[(size_t) ((wp - dLb) & delayMask)] + dirTap (dirBufL, dLb, 2);
+            const double rbRaw = -(double) sideBuf[(size_t) ((wp - dRb) & delayMask)] + dirTap (dirBufR, dRb, 3);
+            wp = (wp + 1) & delayMask;
+
+            // Bandwidth limit, then fixed high-pass
+            lsLp = surrCoeff * lsLp + (1.0 - surrCoeff) * lsRaw;
+            rsLp = surrCoeff * rsLp + (1.0 - surrCoeff) * rsRaw;
+            lbLp = surrCoeff * lbLp + (1.0 - surrCoeff) * lbRaw;
+            rbLp = surrCoeff * rbLp + (1.0 - surrCoeff) * rbRaw;
+
+            const double outLs = sideAmt * sGain * hpLs.process (lsLp);
+            const double outRs = sideAmt * sGain * hpRs.process (rsLp);
+            const double outLb = rearAmt * sGain * hpLb.process (lbLp);
+            const double outRb = rearAmt * sGain * hpRb.process (rbLp);
+
+            // LFE: 4th-order Linkwitz-Riley low-pass of the mid signal
+            const double outLfe = lfeAmt * lfeB.process (lfeA.process (mid));
+
+            const double o8[numOut] = { outL, outR, outC, outLfe, outLb, outRb, outLs, outRs };
+            for (int i = 0; i < numOut; ++i) out[i] = o8[i];
+        }
+
+        const double modeGain = (double) smModeGain.getNextValue();
+        if (modeGain != 1.0)
+            for (int i = 0; i < numOut; ++i)
+                out[i] *= modeGain;
 
         // Solo mutes (before the limiter)
         for (int i = 0; i < numOut; ++i)
@@ -556,6 +690,11 @@ void Upmix71AudioProcessor::setStateInformation (const void* data, int sizeInByt
         auto tree = juce::ValueTree::fromXml (*xml);
         editorState.load (tree);
         apvts.replaceState (tree);
+        // Sessions saved before Ambience Bed existed have none of its parameters: back to Upmix and the defaults
+        if (! apvts.state.getChildWithProperty ("id", "mode").isValid())
+            for (auto* id : { "mode", "bedSideLevel", "bedSideWidth", "bedRearLevel", "bedRearWidth", "bedDrift", "bedDriftRate", "bedDark", "bedSeed" })
+                if (auto* p = apvts.getParameter (id))
+                    p->setValueNotifyingHost (p->getDefaultValue());
         currentPreset.store (juce::jlimit (0, numPresets - 1, (int) apvts.state.getProperty ("preset", 0)));
     }
 }

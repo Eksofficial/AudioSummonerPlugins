@@ -54,6 +54,15 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
       kLfe     ("LFE",       " %",  0, fab::violet),
       kCeiling ("CEILING",   " dB", 1, fab::amber),
       kMaster  ("MASTER",    " dB", 1, fab::amber),
+      kBSide   ("SIDE LVL",  " %",  0, fab::teal),
+      kBSideW  ("S.WIDTH",   " %",  0, fab::teal),
+      kBRear   ("REAR LVL",  " %",  0, fab::teal),
+      kBRearW  ("R.WIDTH",   " %",  0, fab::teal),
+      kDrift   ("DRIFT",     " %",  0, fab::teal),
+      kRate    ("RATE",      " Hz", 2, fab::teal),
+      kDark    ("DARK",      " %",  0, fab::teal),
+      kSeed    ("SEED",      "",    0, fab::teal),
+      modeSwitch (p.apvts, "mode", "UPMIX", "AMBIENCE BED"),
       sMono    ("MONO SOURCE", fab::blue),
       sPreview ("HEADPHONE PREVIEW", fab::teal),
       undo (*this, p.editorState, p.presetParams())
@@ -108,6 +117,12 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
     addAndMakeVisible (kCeiling);
     addAndMakeVisible (kMaster);
     addAndMakeVisible (sMono);
+    for (auto* k : { &kBSide, &kBSideW, &kBRear, &kBRearW, &kDrift, &kRate, &kDark, &kSeed })
+    {
+        addChildComponent (*k);
+        k->setScale (0.8f);
+    }
+    addAndMakeVisible (modeSwitch);
 
     auto& s = proc.apvts;
 
@@ -120,12 +135,23 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
     sliderAtts.push_back (std::make_unique<SliderAtt> (s, "ceiling", kCeiling));
     sliderAtts.push_back (std::make_unique<SliderAtt> (s, "master",  kMaster));
 
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "bedSideLevel", kBSide));
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "bedSideWidth", kBSideW));
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "bedRearLevel", kBRear));
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "bedRearWidth", kBRearW));
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "bedDrift",     kDrift));
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "bedDriftRate", kRate));
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "bedDark",      kDark));
+    sliderAtts.push_back (std::make_unique<SliderAtt> (s, "bedSeed",      kSeed));
+
     buttonAtts.push_back (std::make_unique<ButtonAtt> (s, "mono", sMono));
     buttonAtts.push_back (std::make_unique<ButtonAtt> (s, "preview", sPreview));
 
     const std::pair<juce::Component*, const char*> helps[] = {
         { &kCenter, "center" }, { &kFront, "front" }, { &kSide, "side" }, { &kRear, "rear" }, { &kWidth, "width" },
-        { &kLfe, "lfe" }, { &kCeiling, "ceiling" }, { &kMaster, "master" }, { &sMono, "mono" }, { &sPreview, "preview" } };
+        { &kLfe, "lfe" }, { &kCeiling, "ceiling" }, { &kMaster, "master" }, { &sMono, "mono" }, { &sPreview, "preview" },
+        { &kBSide, "bedSideLevel" }, { &kBSideW, "bedSideWidth" }, { &kBRear, "bedRearLevel" }, { &kBRearW, "bedRearWidth" },
+        { &kDrift, "bedDrift" }, { &kRate, "bedDriftRate" }, { &kDark, "bedDark" }, { &kSeed, "bedSeed" }, { &modeSwitch, "mode" } };
     for (auto& h : helps)
         if (auto* tc = dynamic_cast<juce::SettableTooltipClient*> (h.first)) tc->setTooltip (proc.paramHelp (h.second));
     presetBar.setTooltip ("Click for the list (and your own presets); the arrows step through.");
@@ -139,7 +165,17 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
     kLfe.setDoubleClickReturnValue     (true, 0.0);
     kCeiling.setDoubleClickReturnValue (true, 0.0);
     kMaster.setDoubleClickReturnValue  (true, 0.0);
+    kBSide.setDoubleClickReturnValue   (true, 80.0);
+    kBSideW.setDoubleClickReturnValue  (true, 100.0);
+    kBRear.setDoubleClickReturnValue   (true, 70.0);
+    kBRearW.setDoubleClickReturnValue  (true, 100.0);
+    kDrift.setDoubleClickReturnValue   (true, 30.0);
+    kRate.setDoubleClickReturnValue    (true, 0.08);
+    kDark.setDoubleClickReturnValue    (true, 50.0);
+    kSeed.setDoubleClickReturnValue    (true, 1.0);
 
+    shownBed = proc.isBedMode();
+    applyModeLayout();
     startTimerHz (30);
 }
 
@@ -153,6 +189,11 @@ void Upmix71AudioProcessorEditor::timerCallback()
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     if (presetBar.overrideName != proc.editorState.userPreset) { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); }
     undo.tick();
+    if (proc.isBedMode() != shownBed)
+    {
+        shownBed = proc.isBedMode();
+        applyModeLayout();
+    }
     undoButton.setEnabled (undo.canUndo());
     redoButton.setEnabled (undo.canRedo());
     const bool stereoOut = proc.outputChannels() == 2;
@@ -169,16 +210,41 @@ void Upmix71AudioProcessorEditor::styleChanged()
         c->repaint();
 }
 
+void Upmix71AudioProcessorEditor::applyModeLayout()
+{
+    for (auto* k : { &kSide, &kRear, &kWidth })
+        k->setVisible (! shownBed);
+    for (auto* k : { &kBSide, &kBSideW, &kBRear, &kBRearW, &kDrift, &kRate, &kDark, &kSeed })
+        k->setVisible (shownBed);
+    for (auto* k : { &kCenter, &kFront, &kLfe, &kCeiling, &kMaster })
+        k->setScale (shownBed ? 0.8f : 1.0f);
+    resized();
+    repaint();
+}
+
 void Upmix71AudioProcessorEditor::resized()
 {
-    const int cell = 104;
     const int x0   = 14;
     const int y    = 354;
     const int h    = 120;
 
-    FabKnob* knobs[8] = { &kCenter, &kFront, &kSide, &kRear, &kWidth, &kLfe, &kCeiling, &kMaster };
-    for (int i = 0; i < 8; ++i)
-        knobs[i]->setBounds (x0 + cell * i, y, cell, h);
+    if (shownBed)
+    {
+        // 13 compact knobs: FRONT | SIDES, REARS | MOTION | BASS | OUTPUT
+        const int cell = 64;
+        FabKnob* knobs[13] = { &kFront, &kCenter, &kBSide, &kBSideW, &kBRear, &kBRearW, &kDrift, &kRate, &kDark, &kSeed, &kLfe, &kCeiling, &kMaster };
+        for (int i = 0; i < 13; ++i)
+            knobs[i]->setBounds (x0 + cell * i, y, cell, h);
+    }
+    else
+    {
+        const int cell = 104;
+        FabKnob* knobs[8] = { &kCenter, &kFront, &kSide, &kRear, &kWidth, &kLfe, &kCeiling, &kMaster };
+        for (int i = 0; i < 8; ++i)
+            knobs[i]->setBounds (x0 + cell * i, y, cell, h);
+    }
+
+    modeSwitch.setBounds ((int) displayRect.getX() + 110, (int) displayRect.getY() + 8, 200, 22);
 
     sMono.setBounds (kW - 20 - 170, 8, 170, 24);
     styleSwitch.setBounds (kW - 20 - 170 - 16 - 140, 8, 140, 24);
@@ -458,16 +524,25 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
     g.drawRoundedRectangle (stripRect.reduced (0.5f), 10.0f, 1.0f);
 
     struct Section { const char* name; int start; int count; juce::Colour col; };
-    const Section sections[] = {
+    const Section upmixSections[] = {
         { "FRONT",    0, 2, fab::blue   },
         { "SURROUND", 2, 3, fab::teal   },
         { "BASS",     5, 1, fab::violet },
         { "OUTPUT",   6, 2, fab::amber  }
     };
+    const Section bedSections[] = {
+        { "FRONT",    0, 2, fab::blue   },
+        { "SURROUND", 2, 4, fab::teal   },
+        { "MOTION",   6, 4, fab::teal   },
+        { "BASS",    10, 1, fab::violet },
+        { "OUTPUT",  11, 2, fab::amber  }
+    };
 
-    const float cell = stripRect.getWidth() / 8.0f;
-    for (const auto& s : sections)
+    const float cell = stripRect.getWidth() / (shownBed ? 13.0f : 8.0f);
+    const Section* secs = shownBed ? bedSections : upmixSections;
+    for (int si = 0; si < (shownBed ? 5 : 4); ++si)
     {
+        const auto& s = secs[si];
         const float x0 = stripRect.getX() + cell * (float) s.start + 12.0f;
         const float x1 = stripRect.getX() + cell * (float) (s.start + s.count) - 12.0f;
 
