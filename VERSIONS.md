@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Descent | 1.1.0 | SirLongbody | 1.2.1 |
 | Legion | 1.2.0 | Corruption | 1.1.0 |
 | | | Congregation | 1.1.0 |
-| | | Ono | 1.1.0 |
+| | | Ono | 1.1.1 |
 | | | Grindstone | 1.0.1 |
 | | | Tongues | 1.1.0 |
 | | | Ouroboros | 1.0.1 |
@@ -50,6 +50,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### ONO 1.1.1 (2026-11-03, pushed; not built or auditioned yet)
+- Fix: the takes, their lengths and the creature name overlapped the bottom three creature sigils. The ten sigils now stand on 300 degrees of the ring (the bottom is clear) and the takes sit in two rows of four.
 
 ### Cantrips feedback pass (2026-11-03: Corruption, Congregation, ONO, Tongues, Farcall 1.1.0; all other cantrips and rites patched; not built or auditioned yet)
 - **All cantrips and rites (kit)**: Headphones and LFE send are gone from the settings drawers (`SkCantrip.h`, `SkRite.h`); the parameters remain, so old sessions open. Patch bump for every cantrip and for Grindstone and Ouroboros.

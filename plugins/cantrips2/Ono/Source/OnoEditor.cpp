@@ -264,9 +264,10 @@ juce::AudioProcessorEditor* OnoTraits::createEditor (sk::SkProcessorBase& p)
 // the geometry the stage draws and the mouse tests share
 namespace
 {
-    juce::Point<float> sigilPos (int i) { return sk::rite::onCircle (sk::rite::Stage::centre(), 164.0f, kTwoPi * (float) i / (float) kCreatures); }
+    // the ten creatures stand on 300 degrees of the ring, leaving the bottom clear for the takes and the name
+    juce::Point<float> sigilPos (int i) { return sk::rite::onCircle (sk::rite::Stage::centre(), 164.0f, kTwoPi * (210.0f + 300.0f * (float) i / (float) (kCreatures - 1)) / 360.0f); }
     juce::Rectangle<float> chipRect (int i) { return { 11.0f + 84.0f * (float) i, 394.0f, 78.0f, 24.0f }; }
-    juce::Rectangle<float> cardRect (int i) { return { 134.0f + 32.0f * (float) i, 300.0f, 28.0f, 28.0f }; }
+    juce::Rectangle<float> cardRect (int i) { return { 196.0f + 32.0f * (float) (i % 4), 262.0f + 42.0f * (float) (i / 4), 28.0f, 28.0f }; }
     juce::Rectangle<float> pillRect (int i) { return { 12.0f + 70.0f * (float) i, 8.0f, 70.0f, 20.0f }; }
 }
 
@@ -465,10 +466,10 @@ void OnoStage::draw (juce::Graphics& g)
     g.setColour (P.ink);
     g.setFont (cinzel (19.0f).withExtraKerningFactor (0.14f));
     const int shown = (hover >= 0 && hover < 100) ? hover : cr;
-    g.drawText (juce::String (kCreatureNames[shown]).toUpperCase(), juce::Rectangle<float> (c.x - 120.0f, 343.0f, 240.0f, 22.0f), juce::Justification::centred, false);
+    g.drawText (juce::String (kCreatureNames[shown]).toUpperCase(), juce::Rectangle<float> (c.x - 120.0f, 348.0f, 240.0f, 22.0f), juce::Justification::centred, false);
     g.setColour (P.dim);
     g.setFont (mono (9.5f));
-    g.drawText ((juce::String (kSoundNames[snd]) + "  -  " + kSoundBlurb[snd]).toUpperCase(), juce::Rectangle<float> (c.x - 130.0f, 366.0f, 260.0f, 14.0f), juce::Justification::centred, false);
+    g.drawText ((juce::String (kSoundNames[snd]) + "  -  " + kSoundBlurb[snd]).toUpperCase(), juce::Rectangle<float> (c.x - 130.0f, 370.0f, 260.0f, 14.0f), juce::Justification::centred, false);
 
     // the takes
     const int want = juce::jlimit (1, kMaxTakes, juce::roundToInt (param (pTakes)));
