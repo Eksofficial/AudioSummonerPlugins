@@ -14,13 +14,25 @@ namespace sgc
         pArchers, pArchDist, pArchBear,
         pCavalry, pCavDist, pCavBear,
         pSiege, pSiegeDist, pSiegeBear,
-        pCries, pRoar, pDrums, pHorns, pDrumSync, pForge,
+        pCries, pRoar, pDrums, pHorns, pDrumSync,
         pListen, pSensitivity,
         pReverb, pDecay, pLevel, pDry, pCeiling,
         kNumParams
     };
 
-    enum Command { cmdClearArsenal = 0, cmdStarterHits = 1 };
+    enum Command { cmdClearArsenal = 0 };
+
+    // Your sounds: the engine's memory slots are grouped into banks. Nothing is generated:
+    // a bank with no sounds in it is silent.
+    enum Bank { bSteel = 0, bFlight, bImpact, bHoof, bSiege, bVoice, bDrum, bHorn, bCrowd, kBanks };
+    inline constexpr int kBankFirst[kBanks] = { 0, 4, 6, 8, 10, 12, 16, 19, 21 };
+    inline constexpr int kBankCount[kBanks] = { 4, 2, 2, 2, 2, 4, 3, 2, 3 };
+    inline const char* const kBankNames[kBanks] = { "Steel", "Flight", "Impacts", "Hooves", "Siege", "Voices", "Drums", "Horns", "Crowd" };
+    inline constexpr int kSlots = 24;
+    inline constexpr double kSlotSeconds = 3.0;
+
+    // what a voice is (the Voices bank is pitched and cut for each)
+    enum VoiceKind { kvRoar = 0, kvGrunt = 1, kvScream = 2, kvChant = 3, kvMoan = 4, kvCommand = 5, kvHowl = 6 };
 
     // Journey: you walk a route through the battlefield. Advance: straight ahead
     // through the lines. Flank: an arc round the side, looking at the fight.
@@ -68,7 +80,6 @@ namespace sgc
         sk::cont ("drums",       "War Drums",        0.0f, 100.0f, 1.0f,  45.0f, 0, "%"),
         sk::cont ("horns",       "War Horns",        0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
         sk::toggle ("drumSync",  "Drums on Tempo",   false),
-        sk::cont ("forge",       "Forged Steel",     0.0f, 100.0f, 1.0f,  60.0f, 0, "%"),
         sk::toggle ("listen",    "Capture Hits",     true),
         sk::cont ("sensitivity", "Hit Sensitivity",  0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
         sk::cont ("reverb",      "Reverb",           0.0f, 100.0f, 1.0f,  25.0f, 0, "%"),
@@ -90,7 +101,7 @@ namespace sgc
             { "Castle Breach",      { { pFury, 90 }, { pSpread, 45 }, { pWall, 85 }, { pWallDist, 45 }, { pArchers, 45 }, { pArchDist, 120 }, { pCavalry, 10 },
                                       { pSiege, 65 }, { pSiegeDist, 150 }, { pSiegeBear, -20 }, { pReverb, 35 }, { pDecay, 2.8f } } },
             { "Cavalry Charge",     { { pFury, 85 }, { pSpread, 70 }, { pWall, 40 }, { pWallDist, 30 }, { pArchers, 10 }, { pCavalry, 100 }, { pCavDist, 70 }, { pCavBear, 0 }, { pSiege, 0 } } },
-            { "Duel",               { { pFlow, 0 }, { pRoar, 0 }, { pDrums, 0 }, { pHorns, 0 }, { pCries, 70 }, { pForge, 80 }, { pFury, 55 }, { pSpread, 10 }, { pWall, 40 }, { pWallDist, 6 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 15 } } },
+            { "Duel",               { { pFlow, 0 }, { pRoar, 0 }, { pDrums, 0 }, { pHorns, 0 }, { pCries, 70 }, { pFury, 55 }, { pSpread, 10 }, { pWall, 40 }, { pWallDist, 6 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 15 } } },
             { "Aftermath",          { { pFlow, 0 }, { pCries, 80 }, { pRoar, 15 }, { pDrums, 0 }, { pHorns, 15 }, { pFury, 15 }, { pSpread, 80 }, { pWall, 25 }, { pWallDist, 140 }, { pArchers, 5 }, { pCavalry, 0 }, { pSiege, 10 },
                                       { pSiegeDist, 260 }, { pReverb, 45 }, { pDecay, 4.0f }, { pLevel, 4.0f } } },
             { "Night Raid",         { { pDrums, 0 }, { pHorns, 25 }, { pRoar, 30 }, { pFury, 50 }, { pSwell, 80 }, { pSpread, 60 }, { pWall, 60 }, { pWallDist, 35 }, { pArchers, 50 }, { pArchDist, 100 }, { pCavalry, 15 },
@@ -133,11 +144,9 @@ namespace sgc
                                       { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 5 }, { pSiegeDist, 280 }, { pReverb, 45 }, { pDecay, 4.2f }, { pLevel, 5 } } },
             { "Drummers' Duel",      { { pFlow, 1 }, { pWaveLen, 80 }, { pDrums, 100 }, { pDrumSync, 1 }, { pHorns, 35 }, { pRoar, 40 }, { pFury, 60 }, { pWall, 45 },
                                       { pArchers, 15 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 35 } } },
-            { "Forge of War",        { { pFlow, 0 }, { pForge, 100 }, { pFury, 70 }, { pWall, 100 }, { pWallDist, 15 }, { pCries, 65 }, { pRoar, 30 }, { pDrums, 0 }, { pHorns, 0 },
-                                      { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 22 } } },
             { "Rout",               { { pFury, 70 }, { pTide, -55 }, { pEbb, 30 }, { pSpread, 70 }, { pWall, 40 }, { pWallDist, 60 }, { pArchers, 20 }, { pCavalry, 85 },
                                       { pCavDist, 80 }, { pCavBear, 0 }, { pSiege, 10 }, { pReverb, 30 } } },
-            { "Arena Gladiators",   { { pFlow, 0 }, { pRoar, 90 }, { pDrums, 25 }, { pHorns, 45 }, { pCries, 70 }, { pForge, 80 }, { pFury, 70 }, { pSpread, 15 }, { pWall, 100 }, { pWallDist, 18 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 45 }, { pDecay, 2.8f } } },
+            { "Arena Gladiators",   { { pFlow, 0 }, { pRoar, 90 }, { pDrums, 25 }, { pHorns, 45 }, { pCries, 70 }, { pFury, 70 }, { pSpread, 15 }, { pWall, 100 }, { pWallDist, 18 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 45 }, { pDecay, 2.8f } } },
         };
         return p;
     }
@@ -152,31 +161,30 @@ namespace sgc
             case pSpread: return "How far each regiment spreads out around its place on the map.";
             case pFlow: return "Endless: the battle rages on, rising and falling with Swell. Waves: it has an arc that repeats every Wave Length: the muster (drums and horns), the clash (a roar, everyone at once), the melee, the falter and a lull with the wounded.";
             case pWaveLen: return "How long one wave of the battle takes, from muster to lull (Battle Flow: Waves).";
-            case pCries: return "The soldiers' voices: effort grunts in the clashes, war cries, death screams, archers' commands, riders roaring into a charge, the wounded moaning in the lull.";
-            case pRoar: return "The roar of the whole army, from where the fighting is: it swells with Fury and bursts at the clash.";
-            case pDrums: return "War drums: the enemy's drummers by their lines, yours behind you at the muster. They beat faster and harder as Fury rises, and stop in the lull.";
-            case pHorns: return "War horns: the call to arms, the advance, the charge, and the recall when the enemy falls back.";
+            case pCries: return "Soldiers' voices, from your Voices sounds: grunts in the clashes, war cries, screams, the archers' order, riders roaring into a charge, the wounded moaning in the lull. 0 = none.";
+            case pRoar: return "The roar of the whole army: overlapping slices of your Crowd sounds from where the fighting is. It swells with Fury and bursts at the clash.";
+            case pDrums: return "War drums, from your Drums sounds: the enemy's drummers by their lines, yours behind you at the muster. They beat faster and harder as Fury rises, and stop in the lull.";
+            case pHorns: return "War horns, from your Horns sounds: the call to arms, the advance, the charge, and the recall when the enemy falls back.";
             case pDrumSync: return "The drums keep the host tempo (8th notes) instead of following Fury.";
-            case pForge: return "How much of the Shield Wall's steel is forged (synthesised blades, shields and axes, each one different) rather than played from your captured hits.";
             case pJourney: return "Where you stand on your route through the battlefield: 0 at the start, 100 at the end. The regiments stay put and you walk past them. Automate it, or use Walk Time.";
             case pRoute: return "Advance: straight ahead through the lines. Flank: an arc round the side, looking at the fight.";
             case pReach: return "How long the route is.";
             case pWalk: return "Walk the route by itself, there and back, in this many seconds each way. 0 = you place yourself with Journey.";
             case pTide: return "Pushes the whole battle toward you (+) or away from you (-). Automate it.";
             case pEbb: return "How much the front surges and falls back on its own, slowly.";
-            case pWall: return "Shield Wall: blade and shield clashes. 0 = absent.";
+            case pWall: return "Shield Wall: your Steel sounds, in flurries of clashes. 0 = absent.";
             case pWallDist: return "How far away the Shield Wall is (drag it on the map).";
             case pWallBear: return "Which way the Shield Wall is: 0 ahead, negative left, positive right.";
-            case pArchers: return "Archers: volleys fired from their place that whoosh in and land around you. 0 = absent.";
+            case pArchers: return "Archers: volleys of your Flight sounds that arc in and land around you (your Impacts). 0 = absent.";
             case pArchDist: return "How far away the archers are (drag them on the map).";
             case pArchBear: return "Which way the archers are.";
-            case pCavalry: return "Cavalry: charges that sweep across the field, galloping closer. 0 = absent.";
+            case pCavalry: return "Cavalry: charges of your Hooves sounds sweeping across the field, galloping closer. 0 = absent.";
             case pCavDist: return "How far away the cavalry charge is (drag it on the map).";
             case pCavBear: return "Which way the cavalry comes from.";
-            case pSiege: return "Siege Engines: siege fire far away, your hits slowed right down plus rumble, heard after their time of flight. 0 = absent.";
+            case pSiege: return "Siege Engines: your Siege sounds heard after their time of flight, a shell (a Flight sound slowed right down) and a landing. 0 = absent.";
             case pSiegeDist: return "How far away the siege engines are (drag them on the map).";
             case pSiegeBear: return "Which way the siege engines are.";
-            case pListen: return "Capture hits from your input into the Arsenal.";
+            case pListen: return "Capture hits from your input into the Steel sounds.";
             case pSensitivity: return "How easily an input hit is captured.";
             case pReverb: return "Amount of battlefield reverb.";
             case pDecay: return "Length of the battlefield reverb.";

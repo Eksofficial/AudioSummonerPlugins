@@ -2,11 +2,12 @@
 
 #include "SiegecraftProcessor.h"
 #include "SkUI.h"
+#include "SkBank.h"
 
 //==============================================================================
 // The battlefield seen from your position: four regiments you drag into place, steel
 // sparking where blades meet, arrows streaking in, siege fire flashing on the
-// horizon with its sound wave rolling toward you, and the captured arsenal
+// horizon with its sound wave rolling toward you, and your sounds along the bottom
 // along the bottom.
 class SiegeMap : public sk::ui::MapBase
 {
@@ -37,7 +38,6 @@ private:
     std::array<juce::Point<float>, MAXE> shown {}, prev {};
     std::array<int, MAXE> lastType {};
     std::array<float, MAXE> flare {};
-    sk::ui::TextButton clearButton { "CLEAR" };
 };
 
 //==============================================================================
@@ -55,4 +55,5 @@ private:
     sk::ui::Row* sensRow = nullptr;
     sk::ui::Row* journeyRow = nullptr;
     sk::ui::Row* waveRow = nullptr;
+    sk::ui::SoundBank<SiegecraftProcessor>* bank = nullptr;
 };

@@ -2,6 +2,7 @@
 
 #include "LegionProcessor.h"
 #include "SkUI.h"
+#include "SkBank.h"
 
 //==============================================================================
 // The war table: you at the centre, every copy of the sound standing exactly
@@ -67,6 +68,6 @@ private:
     LegionMap map;
     sk::ui::TextButton* listenButton = nullptr;
     sk::ui::Row* journeyRow = nullptr;
-    sk::ui::Row* cadenceRow = nullptr;
+    sk::ui::SoundBank<LegionProcessor>* bank = nullptr;
     bool wantFold = false;
 };

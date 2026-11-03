@@ -111,153 +111,106 @@ about one run in ten; a person who reads the weaknesses should do better).
   panels on a page, `Emblem::stairs`.
 - CI: `.github/workflows/build-descent.yml` (manual only).
 
-## Legion - one sound becomes a legion around you
-(Built as 1.0.0: pushed; not built or auditioned yet. Free: no licence key.)
+## Legion - an army on the march, and you in the middle of it
+(Shown as LEGION, 1.3.0. Pushed; not built or auditioned yet. Free: no licence key.)
 
-Warband's partner. Warband turns one voice into an army of voices; Legion turns
-any sound (a footstep, a sword scrape, a shield hit, a creature call) into up
-to 32 **copies**, each standing in its own place around you. The copies don't
-drift in pitch the way Warband's voices do: each is made distinct by its own
-delay, timing, a slow doppler-style drift, level and tone, so 32 footsteps
-sound like 32 feet, not a chorus. (For voices, use Warband or Beastiary.)
+Legion makes **no sounds of its own**. You bring them (footsteps, gear, fighting,
+voices, drums, horns) and it is the simulation: how big the band is, how fast it
+moves, what mood it is in, whether it is fighting or just walking, where it is,
+and where you stand in it. It opens in the **war-table** frame (`frame = 0`: the
+field on the left, six tabs on the right under four big knobs), with its own
+banner emblem and colours, presets, user presets, bypass, undo, Ceiling limiter,
+Lock Randomness and stereo / binaural / 5.1 / 7.1 output. It has no audio input
+(the memory is your sounds; they are saved with the session).
 
-Unlike the rest of Batch III, it opens in the **war-table** frame, the way
-Warband does (`frame = 0`: the field on the left, five tabs on the right under
-four big knobs). It has its own banner emblem and its own colours (blued steel
-with a crimson banner; ember stays Warband's), plus the usual presets, user
-presets, bypass, undo, Ceiling limiter, Lock Randomness and stereo / binaural /
-5.1 / 7.1 output.
+Up to 32 **bodies** stand around you; each stands for a share of the army and
+plays your sounds on its own gait. Everything is heard after its time of flight
+and bends with the body's real movement (doppler).
 
 ### Big knobs
-- **Ranks** (1 to 32): how many copies stand on the field. Each fades in or
-  out, so automation never clicks.
-- **Chaos** (0 to 100%): how different each copy is: time offset, a slow pitch
-  drift (doppler jitter on its delay, so hits stay sharp), level, tone and its
-  own body (a resonance of its own).
-  Every copy's offsets come from the seed, so **Reroll Legion** gives a new
-  legion and Lock Randomness repeats it exactly.
-- **Spread** (0 to 200%): how big each copy is. At 0% each copy is a point; at
-  100% it spills into the speakers either side; above 100% it goes through
-  per-speaker velvet-noise decorrelators (18 taps over 26 ms, so hits stay
-  sharp) into a wash around you.
-- **Stagger**: spreads the copies' hits in time, in the Stagger Order.
+- **Soldiers** (1 to 500): how big the band is. More soldiers: a denser, louder
+  tramp (a body stands for several soldiers, who step a little apart).
+- **Speed** (0 to 200 steps a minute, or one a beat with Step to Tempo): 0
+  standing, 60 slow walk, 100 march, 140 double time, 180 running.
+- **Fighting** (0 to 100%): walking or fighting. Steps give way to clashes,
+  grunts and gear.
+- **Spread** (0 to 200%): at 0% each body is a point; at 100% it spills into the
+  speakers either side; above 100% it goes through per-speaker velvet-noise
+  decorrelators (18 taps over 26 ms) into a wash around you.
 
-### LEGION tab
-- **Distance** (1 to 120 m), **Depth of Ranks** (0 to 60 m), **Frontage**
-  (10 to 180 degrees), **Move Time** (the legion walks to new values, with real
-  doppler), **Stereo Width**. Level falls as 1/r (6 dB per doubling), and each
-  copy arrives at its true time of flight.
+### ARMY tab
+- **Mood**: Calm, Weary (dragging, slow, low), Grim (tight and heavy), Eager,
+  Fierce (loud, fast, always shouting), Triumphant (chanting in unison) or
+  Panicked (everyone at once, in no order, fast). It sets how tight the step is,
+  the pitch and tone, the tempo, how often they shout and whether they chant
+  together.
+- **Environment**: Open Field, Forest, Mountain Pass, Courtyard, Stone Streets,
+  Great Hall, Swamp, Snowfield, Desert or Bridge. It sets the ground (colour and
+  a reflection off it), the room, the echo off cliffs behind you and the air.
+  **Environment Amount** (MIX tab) scales the room and echoes.
 - **Formation** (eight): Phalanx, Wedge, Flank, Encircle, Ring, Column (a
-  marching file that passes by), Skirmish (loose, roaming), Testudo (a tight
-  shield block).
-- **Banners** (1 to 3): the legion splits into up to three squads, each in the
-  formation around its own banner.
+  marching file that passes by at the army's speed), Skirmish (loose), Testudo.
+  **Ragged**: from one drilled body to a mob (timing, pitch, level, tone, and
+  each body's own resonance). **NEW ARMY** rerolls it.
 
 ### MARCH tab
-- **Banner I / II / III** (automatable; set by dragging the banners on the
-  field): where each banner stands around you. **Wheel** turns the whole legion
-  (degrees per second).
-- **Keep Marching**: the legion goes on stamping by itself at the **Cadence**
-  (40 to 200 steps a minute; one per beat with Sync to Tempo), with your last
-  hit, or a synthesised boot until you play one. Patterns: Steady, L-R, Double,
-  Halt (three stamps and a rest), Shout (three stamps and a battle cry).
-- **Battle Cry** and **Cry** (Hu!, Ha!, Roar, Howl, Grunt): every copy shouts
-  on your accents (or the march's), each voice its own (kit `sk::Shout`), from
-  its own place, after its own reaction time.
-- **Charge**: the legion charges from Distance to **Halt At** over **Charge
-  Time** (eased, with true doppler); turn it off and it walks back. Halt At
-  beyond Distance is a retreat. **Pace**: how fast a Column passes and how
-  restless Skirmishers are.
+- **Step to Tempo**, **Charge** (the army charges from Distance to **Halt At**
+  over **Charge Time**, running, with a horn and a chant; off, it walks back; Halt
+  At beyond Distance is a retreat), **Wheel**.
+- **Distance**, **Depth of Ranks**, **Frontage**, **Banners** (1 to 3 squads;
+  drag the banners on the field to aim them), **Move Time**.
 
-### DRILL tab
-- **Weight** (+/-12 semitones): transposes every copy, down for giants.
-- **Answer** (0 to 4 s): every copy repeats you this long after you (call and
-  response); whole beats with Sync to Tempo.
-- **Stagger Order**: Random, Front to Back, Back to Front, Left to Right,
-  Ripple (around you), Volley (two alternating ranks). **Stagger Time** (10 to
-  1000 ms). **Sync to Tempo** puts each copy on a step of the **Division**
-  (1/32 to 1/2).
-- **Gear**: **Mail** (a jingle of rings) and **Plate** (a tuned clank, three
-  modes) on every hit of every copy, from that copy's place. Hits are found on
-  the input and read at each copy's own delay, so the gear follows the stagger.
-
-### FIELD tab
-- **Air** (absorption with distance) and **Wind** (gusts pushing the far
-  copies' level and brightness, each on its own).
-- **Ground** (Stone, Earth, Grass, Wood, Mud, Snow) colours every copy and
-  sets the **Ground Bounce**, a reflection between each copy and you.
-- **Reverb** and **Reverb Decay** (more for far copies), **Cliffs** and
-  **Cliff Distance** (20 to 400 m): an echo of every copy off cliffs behind
-  you, coming back from the opposite side.
+### MIX tab
+- **Footsteps**, **Armour and Gear**, **Voices**, **War Drums**, **War Horns**
+  (levels), **Weight** (transposes everything), **Environment Amount**, **Wind**.
+- Voices: individual shouts, grunts in a fight, and a **chant** on one sound by
+  everyone (as the mood allows). Drums: two drummers beat each step. Horns: at the
+  charge, when the fighting starts, and now and then.
 
 ### WALK tab
-- **Journey** (0 to 100%), **Route** (Advance, Flank Left, Flank Right), **Route
-  Length** and **Walk Time**: you walk a route through the legion, which stays
-  where it is. Automate Journey, or set a Walk Time to walk it there and back by
-  itself. Every copy keeps its true time of flight and doppler as you pass it.
-- **Tide** (-100 to 100%) pushes the whole legion toward you or away from you;
-  **Ebb and Flow** lets it surge closer and fall back by itself.
-- **Milling**: every copy walks its own slow meander about its place, so nothing
-  stands still (gentle doppler, a drifting pan).
-- In stereo and surround, copies behind you are duller and a little quieter
-  (binaural has its own head model). On the map the banners are drawn as seen
-  from where you are; once you have walked away from the start, the field can't
-  be dragged.
+- **Journey**, **Route**, **Route Length**, **Walk Time**: you walk a route
+  through the army, which stays where it is. **Tide** and **Ebb and Flow**: the
+  army surges toward you and falls back. **Milling**: every body wanders its own
+  patch. Copies behind you are duller and a little quieter (not in binaural).
+
+### SOUNDS tab
+Twenty slots in six banks: **Footsteps** (5), **Gear** (3), **Fighting** (4),
+**Voices** (4), **Drums** (2), **Horns** (2). Click a tile (or drop files on a
+row) to load WAV, AIFF, FLAC, OGG, MP3 or M4A files (up to 3 s each, mono), click
+a loaded one to replace or clear it. A bank with nothing in it is silent, so
+Legion is silent until you load something. More variety sounds like more
+soldiers; a few of each is enough.
 
 ### OUTPUT tab
-- **Legion Level**, **Dry**, **Ceiling**, **LFE Crossover** (80 or 120 Hz).
-  The kit's LFE Send is fed by a 4th-order Linkwitz-Riley low-pass of the
-  input, once, timed to the front rank, so the low end isn't smeared by the
-  copies.
-- **Reroll Legion**, **Listen Folded**, and the kit's Listening & Rendering
-  section.
+**Army Level**, **Ceiling**, **Stereo Width**, **LFE Crossover** (80 or 120 Hz;
+the LFE is the army's low end, once), **Listen Folded**, and the kit's Listening
+& Rendering section. The footer's **FOLD-DOWN** reading compares the power above
+300 Hz after a fold-down to stereo against before it (SAFE -1.5 to +4.5 dB).
 
 ### The field (the map)
 Seen from above, out to 200 m (square-root scale): you in the middle, the
-speakers of the current output as runes on the ring, a crimson / steel / gold
-banner for each squad, and every copy as a kite shield facing you whose boss
-lights as it answers. A haze fills the field past 100% Spread, chevrons run
-during a Charge, an onset ring runs out to the front rank on every hit, the
-cliffs show as a ridge behind you, and wind streaks drift across.
-- Drag a banner to aim it (and pull it in or out for Distance).
-- Drag the field: up/down for Distance, sideways to wheel every banner.
-- Double-click a banner to reset its bearing, or the field to reset all.
-
-### Fold-down check
-The footer's **FOLD-DOWN** reading compares the power above 300 Hz after a
-fold-down to stereo (to mono, from stereo) against before it. 0 dB means the
-copies are fully decorrelated; tightly panned copies read about +3 dB (they
-add when folded), which is normal; SAFE covers -1.5 to +4.5 dB, BUILD-UP is
-above that, THIN and CANCELS below. **Listen Folded** plays the fold-down; it
-isn't saved, and the editor re-sends it if Lock Randomness restarts the engine.
+speakers as runes on the ring, a banner for each squad, and every body as a kite
+shield whose boss lights as it steps or strikes. A beat on every step, the steps
+a minute, the environment and WALKING / FIGHTING at the top, a ring running out
+on every chant, chevrons during a Charge, the cliffs as a ridge behind you, wind
+streaks. Drag a banner to aim it, the field for distance / wheel; double-click
+to reset.
 
 ### Presets
-Init, Drill Line, Marching Column, Ambush Ring, Flanking Cavalry, Shield Wall,
-Distant Host, Rabble, Swarm of Feet, Hall of Echoes, One Giant, Three Banners,
-Charge of the Host, Volley Drums, Valley Watch, Snowbound Patrol, Bog March,
-Wooden Bridge, Surrounded, Walk the Ranks, Through the Camp, Ebbing Host,
-Closing In, Passing Column, Retreat, Legion Marches On, Left, Right, Spartan
-Chant, Haka, Call and Answer, Drill Sergeant, Roaring Host, Wolf Pack, Double
-Time Assault.
+Init, Column on the Road, Weary Retreat, Parade Ground, Forest Patrol, Mountain
+Pass March, Through the Streets, Muster in the Hall, Snowbound Column, Desert
+Host, Crossing the Bridge, Charge Across the Plain, Shield Wall Melee,
+Surrounded, Panic in the Camp, Siege of the Gate, Victory March, Marching in the
+Dark, Walk Among Them, Flanking the Host, Closing In, Raiders at the Ford, Two
+Armies Meet, One Giant.
 
 ### Code
-- `Legion/Source/LegionDsp.h`: plain C++ engine (namespace `lgn`), a fixed
-  pool of 32 copies (no allocation in `process`) reading one shared input ring
-  with crossfaded read heads; the kit's `Spatial` (its own LFE at 0; Legion
-  writes the LFE itself), `BinObj`, `Shifter` (only for Weight), `Fdn8` and
-  `Limiter`.
-- `Legion/Source/LegionParams.h`: parameters, presets and `?` help.
-- `Legion/Source/LegionProcessor.*`: `LegionTraits` and
-  `sk::SkProcessor<LegionTraits>`; no `product`, so it's free. Command 0/1
-  turns Listen Folded on/off.
-- `Legion/Source/LegionEditor.*`: the war-table frame and the field as a
-  `MapBase`.
-- Kit: one opt-in addition, `Emblem::banner` in `SkUI.h` (nothing else uses
-  it, so no other plugin changes).
-- Offline tests (not committed): every preset in stereo, binaural, 5.1 and
-  7.1, every Formation x Stagger Order, seed repeat, reroll, 96 kHz, CPU and
-  fold-down. In the last run: no NaN, inf or overs; worst case about 237 ms
-  of CPU per second of audio (Beastiary measures 200 to 250 on the same
-  machine).
-- CI: `.github/workflows/build-legion.yml` (manual only), plugin code `Lgon`,
-  VST3 category Spatial.
+- `Legion/Source/LegionDsp.h`: plain C++ engine (namespace `lgn`), a fixed pool
+  of 32 bodies each with ten sound voices (no allocation in `process`); the kit's
+  `Spatial`, `BinObj`, `Fdn8` and `Limiter`.
+- `Legion/Source/LegionParams.h`: parameters, banks, 24 presets and `?` help.
+- `Legion/Source/LegionProcessor.*`: `LegionTraits` (`hasMemory`, free).
+- `Legion/Source/LegionEditor.*`: the war-table frame, the field as a `MapBase`
+  and the kit's `SoundBank` on the SOUNDS tab.
+- Kit: `SkBank.h` (opt-in, `sk::ui::SoundBank`) and `Emblem::banner`.
+- Offline test: `Legion/tests/t_lgn.cpp`.

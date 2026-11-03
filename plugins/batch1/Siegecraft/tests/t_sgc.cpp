@@ -1,7 +1,9 @@
 // Offline test of the Siegecraft engine (no JUCE):
 //   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch1/Siegecraft/Source plugins/batch1/Siegecraft/tests/t_sgc.cpp -o t_sgc && ./t_sgc
-// Renders every preset (Waves and Endless), each element of the host alone, checks
-// NaN, levels, CPU and that a seed repeats.
+// Siegecraft makes no sounds of its own, so the test loads stand-in "user" sounds (decaying
+// noise and tone bursts, different in each bank and slot). Renders every preset (Waves and
+// Endless), each element of the host alone, and an empty engine (must be silent); checks NaN,
+// levels, CPU and that a seed repeats.
 #include "SiegecraftDsp.h"
 #include <chrono>
 #include <cstdio>
@@ -11,12 +13,41 @@
 using namespace sgc;
 static const double SR = 48000.0;
 
+// stand-in user sounds: a burst per slot, its length, pitch and decay depending on the bank
+static void loadSounds (Dsp& d, bool all = true)
+{
+    auto& a = d.memAudio();
+    auto& m = d.memMeta();
+    const int cap = d.memSlotCap();
+    sk::Rng r; r.seed (1234u);
+    static const double lenS[kBanks] = { 0.5, 0.9, 0.3, 0.2, 1.6, 0.8, 0.7, 2.0, 2.5 };
+    static const double tone[kBanks] = { 1800, 3200, 400, 120, 70, 300, 90, 140, 250 };
+    for (int bk = 0; bk < kBanks; ++bk)
+        for (int k = 0; k < kBankCount[bk]; ++k)
+        {
+            const int s = kBankFirst[bk] + k;
+            if (! all) { m[(size_t) (s * 3)] = m[(size_t) (s * 3 + 1)] = m[(size_t) (s * 3 + 2)] = 0.0f; continue; }
+            const int len = std::min (cap - 1, (int) ((lenS[bk] * (0.7 + 0.3 * k)) * SR));
+            float pk = 0;
+            for (int i = 0; i < len; ++i)
+            {
+                const double t = i / SR, f = tone[bk] * (1.0 + 0.3 * k);
+                const double env = bk >= 5 && bk != 6 ? std::min (1.0, t / 0.08) * std::min (1.0, (len - i) / (0.1 * SR)) : std::exp (-t / (lenS[bk] * 0.25));
+                const double x = (0.6 * r.bip() + std::sin (6.2831853 * f * t)) * env;
+                a[(size_t) s * (size_t) cap + (size_t) i] = (float) x;
+                pk = std::max (pk, (float) std::abs (x));
+            }
+            m[(size_t) (s * 3)] = (float) len; m[(size_t) (s * 3 + 1)] = pk; m[(size_t) (s * 3 + 2)] = 1.0f;
+        }
+}
+
 struct Stats { double peak = 0, rms = 0, cpu = 0; bool bad = false; double hash = 0; std::vector<double> sec; };
 
-static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, bool input = false)
+static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, bool input = false, bool sounds = true)
 {
     auto d = std::make_unique<Dsp>();
     d->prepare (SR);
+    loadSounds (*d, sounds);
     d->regenerate (seed);
     d->setOutput (sk::OutMode::stereo, 0.0);
     d->setTransport (120.0, 0.0, true);
@@ -58,10 +89,9 @@ int main()
     // each element alone (Endless, Fury 70), against the forged steel of the Shield Wall
     struct Solo { const char* name; std::vector<std::pair<int, float>> set; };
     const std::vector<std::pair<int, float>> none = { { pWall, 0 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pCries, 0 }, { pRoar, 0 }, { pDrums, 0 }, { pHorns, 0 },
-                                                      { pFlow, 0 }, { pFury, 70 }, { pReverb, 0 } };
+                                                      { pFlow, 0 }, { pFury, 70 }, { pReverb, 0 }, { pListen, 0 } };
     const std::vector<Solo> solos = {
-        { "steel (forged)",  { { pWall, 100 }, { pForge, 100 } } },
-        { "steel (starter)", { { pWall, 100 }, { pForge, 0 } } },
+        { "wall (steel)",    { { pWall, 100 } } },
         { "wall + cries",    { { pWall, 100 }, { pCries, 100 } } },
         { "roar",            { { pRoar, 100 } } },
         { "drums",           { { pDrums, 100 } } },
@@ -93,13 +123,18 @@ int main()
         std::printf ("\n");
     }
 
+    {
+        auto v = defaults();
+        const auto e = render (v, 20.0, 5u, false, false);
+        std::printf ("\nno sounds loaded: peak %.6f %s\n", e.peak, e.peak < 1e-6 ? "(silent, as it must be)" : "NOT SILENT");
+    }
     auto v = defaults();
     const auto a = render (v, 20.0, 11u), b = render (v, 20.0, 11u), c = render (v, 20.0, 12u);
     std::printf ("\nseed repeats: %s, new seed differs: %s\n", a.hash == b.hash ? "yes" : "NO", a.hash != c.hash ? "yes" : "NO");
     for (int m = 1; m <= 3; ++m)
     {
         auto d = std::make_unique<Dsp>();
-        d->prepare (SR); d->regenerate (3u); d->setOutput ((sk::OutMode) m, 0.5);
+        d->prepare (SR); loadSounds (*d); d->regenerate (3u); d->setOutput ((sk::OutMode) m, 0.5);
         double out[8]; bool bad = false; double pk = 0;
         for (long i = 0; i < (long) (30 * SR); ++i)
         {

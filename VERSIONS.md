@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.0.0 | Leviathan | 1.3.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.1 | Lich | 1.5.0 |
-| Siegecraft | 1.5.0 | | |
+| Siegecraft | 1.6.0 | | |
 | Haunt | 1.1.0 | Portal | 1.2.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.1 |
 | Hearth | 1.1.0 | Mimic | 1.5.2 |
@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.0.1 |
 | | | Polymorph | 1.7.1 |
 | Descent | 1.1.0 | SirLongbody | 1.2.1 |
-| Legion | 1.2.0 | Corruption | 1.1.0 |
+| Legion | 1.3.0 | Corruption | 1.1.0 |
 | | | Congregation | 1.1.0 |
 | | | Ono | 1.1.1 |
 | | | Grindstone | 1.0.1 |
@@ -79,6 +79,13 @@ Newest first.
 
 ### Bonecrawl 1.5.0 (2026-11-02, pushed; not built or auditioned yet)
 - **Bonecrawl 1.5.0**: New look and automatic play. The room is seen at an angle and lit only by torches, candles and fire, with drifting smoke and a soft glow. Painted figures (not pixels): a hooded cultist, skeletons, hunched fiends and a winged Pit Lord. The cultist fights on their own: fire bolts at range, a ring of fire that leaves the ground burning when crowded, stepping back when hurt, a potion when low, picking up loot and taking the stairs. The stairs sit behind a gate that rises when the floor is cleared. Life and fire orbs, names and health over elites and the boss, item names on the floor. Camp has a fire, a merchant, a chest and an anvil to click. The sound, gear, parameters and saved runs are unchanged. The game (`BonecrawlGame.h`) and the painter (`BonecrawlArt.h`) are plain C++ and were tested offline: every band, boss floors, camp and death, with no NaNs, repeatable with a fixed seed, about 8 ms a frame.
+
+### Siegecraft 1.6.0, Legion 1.3.0 (2026-11-03, pushed; not built or auditioned yet)
+Both are now **bring your own sounds**: no generated sound is left in either. Parameters were removed and renamed (pre-release, so MINOR); old sessions open with defaults and, having no sounds loaded, are silent until you load some.
+- **Kit**: adds `SkBank.h` (opt-in): `sk::ui::SoundBank<Proc>`, a page component showing an engine's memory slots in banks; click a tile or drop files on a row to load, click a loaded tile to replace or clear. `SkShout.h` stays in the kit but nothing uses it now.
+- **Siegecraft 1.6.0**: removed every synthesised sound (the five starter hits, Forged Steel, the metallic ring, the synthetic voices, drums, horns and army roar, the arrow and shell noise, the blast and thunder rumble, the clamor bed). Sounds now come from nine banks on the new **SOUNDS** tab (24 slots, 3 s each, saved with the session): Steel, Flight, Impacts, Hooves, Siege, Voices, Drums, Horns, Crowd. Arrows and shells play your Flight sounds stretched over the arc (with doppler); the cavalry, siege fire, landings, cries, drums, horns and army roar (now slices of your Crowd sounds) play yours too; Capture Hits records into the Steel bank. A bank with nothing in it is silent, and the map says so until you load something. Removed: Forged Steel, the starter hits and RESTORE STARTER HITS, the map's CLEAR button (clear from the bank). NEW BATTLE moved to the BATTLE page. Battle Flow, Waves, Journey, Tide and the presets are unchanged (Forge of War removed).
+- **Legion 1.3.0**: rebuilt as an **army on the march simulator** with you in the middle of it. The input is no longer processed: Legion plays your own sounds from six banks (Footsteps 5, Gear 3, Fighting 4, Voices 4, Drums 2, Horns 2) on the new **SOUNDS** tab. New: **Soldiers** (1 to 500, each of up to 32 bodies stands for several), **Speed** (steps a minute, or one a beat with Step to Tempo), **Fighting** (walking to melee), **Mood** (Calm, Weary, Grim, Eager, Fierce, Triumphant, Panicked: tightness, pitch, tone, tempo, shouting, chanting), **Environment** (Open Field, Forest, Mountain Pass, Courtyard, Stone Streets, Great Hall, Swamp, Snowfield, Desert, Bridge: ground, room, cliffs, air), Footsteps / Armour and Gear / Voices / War Drums / War Horns levels, Environment Amount, and a chant on one sound by everyone. Kept: Ragged (was Chaos), Spread, Formation, Distance, Depth, Frontage, Move Time, Banners and bearings, Wheel, Charge (now running, with a horn and a chant), Journey, Route, Walk, Tide, Ebb, Milling, Weight, Wind, Stereo Width, LFE (now the army's own low end), Fold-down check. Removed: Keep Marching, Battle Cry, Answer, Mail, Plate, Stagger and its order, time and division, Pace, Ground, Ground Bounce, Air, Reverb, Reverb Decay, Cliffs, Cliff Distance, Dry (the environment sets them). The field shows the beat, steps a minute, environment and WALKING / FIGHTING. 24 presets (all new).
+- Offline tests (stand-in sounds, every preset, mood and environment, empty engine silent, seeds repeat, all output modes): `plugins/batch1/Siegecraft/tests/t_sgc.cpp`, `plugins/batch3/Legion/tests/t_lgn.cpp`. The editors could not be compiled here (no JUCE): the first CI build is their first compile.
 
 ### Siegecraft 1.5.0, Legion 1.2.0 (2026-11-02, pushed; not built or auditioned yet)
 "Quite boring": both were spatially right but had nothing human in them and no shape over time. New parameters only (old sessions open; Siegecraft's open with Battle Flow on Waves and the host at its defaults), sound changes, so MINOR.

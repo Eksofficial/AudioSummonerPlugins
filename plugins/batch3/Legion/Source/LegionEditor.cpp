@@ -1,4 +1,5 @@
 #include "LegionEditor.h"
+#include "SkBank.h"
 
 using namespace lgn;
 
@@ -224,7 +225,7 @@ void LegionMap::paint (juce::Graphics& g)
     if (haveView && view.cliffs > 0.01f)
     {
         const float back = view.bannerAz[0] + pi;
-        const float r = toRadius (param (pCliffDist)) - 4.0f;
+        const float r = toRadius (view.cliffDist) - 4.0f;
         juce::Path ridge;
         const int n = 26;
         for (int k = 0; k <= n; ++k)
@@ -321,34 +322,40 @@ void LegionMap::paint (juce::Graphics& g)
 
     // legend and hints
     const int f = juce::jlimit (0, 7, haveView ? view.formation : juce::roundToInt (param (pFormation)));
-    const int ranks = haveView ? view.ranks : juce::roundToInt (param (pRanks));
-    legend (g, { 12.0f, 12.0f }, { { skc::rust, 3.5f, false, juce::String (ranks) + " strong, " + juce::String (kFormations[f]).toLowerCase() },
-                                   { skc::spark, 2.0f, false, "Lit shields answer" } });
+    const int soldiers = haveView ? view.soldiers : juce::roundToInt (param (pSize));
+    const int md = juce::jlimit (0, kMoodCount - 1, haveView ? view.mood : juce::roundToInt (param (pMood)));
+    legend (g, { 12.0f, 12.0f }, { { skc::rust, 3.5f, false, juce::String (soldiers) + " soldiers, " + juce::String (kFormations[f]).toLowerCase() + ", " + juce::String (kMoods[md]).toLowerCase() },
+                                   { skc::spark, 2.0f, false, "Lit shields: stepping or striking" } });
     infoBox (g, { (float) getWidth() - 256.0f, 12.0f, 244.0f, 52.0f },
              "Drag a banner to aim it\nDrag the field: distance, wheel all\n(walk away from the start and the field is fixed)");
 
     if (haveView && view.foldListen)
         infoBox (g, { c.x - 110.0f, (float) getHeight() - 36.0f, 220.0f, 24.0f }, "LISTENING TO THE FOLD-DOWN");
 
-    if (! haveView || (proc.getEnvFrameCount() == 0 && ! view.marching))
-        infoBox (g, { c.x - 140.0f, c.y + 52.0f, 280.0f, 24.0f }, "Feed it a shout, a step or a drum hit");
+    // Legion makes no sounds of its own: say so until it has some
+    if (haveView)
+    {
+        int have = 0;
+        for (auto len : view.slotLen) if (len > 0.0f) ++have;
+        if (have == 0)
+            infoBox (g, { c.x - 190.0f, c.y + 46.0f, 380.0f, 46.0f },
+                     "BRING YOUR OWN SOUNDS. Legion makes none itself. Open the SOUNDS tab and load footsteps, gear, "
+                     "fighting, voices, drums and horns. A bank with nothing in it stays silent.", false);
 
-    // Keep Marching: the footfall, and the battle cry ringing out from the ranks
-    if (haveView && view.cry > 0.02f)
-    {
-        const float r = toRadius (view.dist) * (1.0f + 0.25f * (1.0f - view.cry));
-        g.setColour (skc::spark.withAlpha (0.5f * view.cry));
-        g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 1.0f + 3.0f * view.cry);
-        const int voice = juce::jlimit (0, 4, juce::roundToInt (param (pCryVoice)));
-        g.setFont (skc::sans (11.0f + 6.0f * view.cry, true));
-        g.drawText (juce::String (kCryVoices[voice]).toUpperCase(), juce::Rectangle<float> (c.x - 60.0f, c.y - r - 22.0f, 120.0f, 18.0f), juce::Justification::centred, false);
-    }
-    if (haveView && view.marching)
-    {
-        const juce::String t = juce::String ("MARCHING ON ") + (view.ownStep ? "YOUR STEP" : "THE BOOT");
-        infoBox (g, { c.x - 100.0f, 12.0f, 200.0f, 22.0f }, t);
-        g.setColour (skc::brass.withAlpha (0.25f + 0.75f * view.step));
-        g.fillEllipse (c.x + 86.0f, 19.0f, 8.0f, 8.0f);
+        // the simulation, at a glance
+        const juce::String t = juce::String (juce::roundToInt (view.spm)) + " STEPS/MIN   " + juce::String (kEnvironments[juce::jlimit (0, kEnvCount - 1, view.environment)]).toUpperCase()
+                             + (view.fight > 0.05f ? "   FIGHTING " + juce::String (juce::roundToInt (view.fight * 100.0f)) + "%" : juce::String ("   WALKING"));
+        infoBox (g, { c.x - 150.0f, 12.0f, 300.0f, 22.0f }, t);
+        g.setColour (skc::brass.withAlpha (0.2f + 0.8f * view.step));
+        g.fillEllipse (c.x - 150.0f - 14.0f, 18.0f, 8.0f, 8.0f);
+
+        // the chant ringing out from the ranks
+        if (view.cry > 0.02f)
+        {
+            const float r = toRadius (view.dist) * (1.0f + 0.25f * (1.0f - view.cry));
+            g.setColour (skc::spark.withAlpha (0.5f * view.cry));
+            g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 1.0f + 3.0f * view.cry);
+        }
     }
 
     // Walk: where you are on your route, and the tide
@@ -431,82 +438,78 @@ void LegionMap::mouseDoubleClick (const juce::MouseEvent& e)
 
 //==============================================================================
 LegionEditor::LegionEditor (LegionProcessor& p)
-    : Editor (p, { "Leg", "ion", "one sound, summoned into a legion",
-                   "LEGION", "SPATIAL ENTITY SPAWNER", { "LEGION", "MARCH", "DRILL", "FIELD", "WALK", "OUTPUT" }, sk::ui::Emblem::banner }),
+    : Editor (p, { "Leg", "ion", "an army on the march, and you in the middle of it",
+                   "LEGION", "ARMY MARCH SIMULATOR", { "ARMY", "MARCH", "MIX", "WALK", "SOUNDS", "OUTPUT" }, sk::ui::Emblem::banner }),
       map (p)
 {
     setMap (map);
 
-    knob (pRanks, "Ranks");
-    knob (pChaos);
+    knob (pSize, "Soldiers");
+    knob (pSpeed, "Speed");
+    knob (pFight, "Fighting");
     knob (pSpread);
-    knob (pStagger);
 
-    // (Ranks, Chaos, Spread and Stagger live on the big knobs only).
+    // (Soldiers, Speed, Fighting and Spread live on the big knobs only).
     // Every page fits the panel under the knob strip (about 320 px).
-    heading (0, "THE LEGION");
-    row (0, pDistance);
-    row (0, pDepth);
-    row (0, pFrontage);
-    row (0, pGlide);
-    row (0, pWidth);
+    heading (0, "MOOD");
+    choices (0, pMood, 4);
+    heading (0, "ENVIRONMENT");
+    choices (0, pEnvironment, 5);
     heading (0, "FORMATION");
     choices (0, pFormation, 4);
-    row (0, pBanners);
+    row (0, pRagged);
+    button (0, "NEW ARMY (REROLL)", [this] { proc.reroll(); });
 
-    // (the banners' bearings are dragged on the field; they stay automatable)
-    heading (1, "MARCH");
-    row (1, pWheel);
+    heading (1, "THE MARCH");
+    toggle (1, pSync);
     toggle (1, pCharge);
     row (1, pChargeTime);
     row (1, pHalt);
-    row (1, pPace);
-    heading (1, "KEEP MARCHING AND BATTLE CRY");
-    choices (1, pMarch, 6);
-    cadenceRow = row (1, pCadence);
-    row (1, pCry);
-    choices (1, pCryVoice, 5);
+    row (1, pWheel);
+    heading (1, "WHERE THEY STAND");
+    row (1, pDistance);
+    row (1, pDepth);
+    row (1, pFrontage);
+    row (1, pBanners);
+    row (1, pGlide);
 
-    heading (2, "DRILL");
+    heading (2, "WHAT YOU HEAR");
+    row (2, pSteps);
+    row (2, pArmour);
+    row (2, pVoices);
+    row (2, pDrums);
+    row (2, pHorns);
     row (2, pWeight);
-    row (2, pAnswer);
-    choices (2, pStaggerMode, 2);
-    row (2, pStaggerTime);
-    toggle (2, pSync);
-    choices (2, pDivision, 5);
-    heading (2, "GEAR");
-    row (2, pMail);
-    row (2, pPlate);
+    heading (2, "THE PLACE");
+    row (2, pRoom);
+    row (2, pWind);
 
-    heading (3, "AIR");
-    row (3, pAir);
-    row (3, pWind);
-    heading (3, "GROUND");
-    choices (3, pGround, 3);
-    row (3, pBounce);
-    heading (3, "SPACE");
-    row (3, pReverb);
-    row (3, pDecay);
-    row (3, pCliffs);
-    row (3, pCliffDist);
+    heading (3, "JOURNEY: YOU WALK THE ARMY");
+    choices (3, pRoute, 3);
+    row (3, pReach);
+    row (3, pWalk);
+    journeyRow = row (3, pJourney);
+    heading (3, "TIDE: THE ARMY MOVES");
+    row (3, pTide);
+    row (3, pEbb);
+    heading (3, "MILLING");
+    row (3, pMilling);
 
-    heading (4, "JOURNEY: YOU WALK THE LEGION");
-    choices (4, pRoute, 3);
-    row (4, pReach);
-    row (4, pWalk);
-    journeyRow = row (4, pJourney);
-    heading (4, "TIDE: THE LEGION MOVES");
-    row (4, pTide);
-    row (4, pEbb);
-    heading (4, "MILLING");
-    row (4, pMilling);
+    heading (4, "YOUR SOUNDS");
+    {
+        std::vector<sk::ui::BankDef> defs;
+        for (int bk = 0; bk < kBanks; ++bk) defs.push_back ({ kBankNames[bk], kBankFirst[bk], kBankCount[bk] });
+        auto b = std::make_unique<sk::ui::SoundBank<LegionProcessor>> (p, defs, kSlotSeconds);
+        bank = b.get();
+        custom (4, std::move (b), 6 * 26);
+    }
+    note (4, "Legion makes no sounds of its own. Load a few of each: footsteps on the ground you want, gear (mail, plate, scabbards), fighting (clashes, blows), voices (shouts, chants, grunts), drums and horns. Click a tile, or drop files on a row. More variety sounds like more soldiers.", 6);
 
     heading (5, "OUTPUT");
     row (5, pLevel);
-    row (5, pDry);
     row (5, pCeiling);
+    row (5, pWidth);
     choices (5, pCrossover, 2);
-    button (5, "REROLL LEGION", [this] { proc.reroll(); });
     listenButton = button (5, "LISTEN FOLDED", [this]
     {
         wantFold = ! wantFold;
@@ -523,8 +526,12 @@ LegionEditor::LegionEditor (LegionProcessor& p)
 void LegionEditor::tick()
 {
     if (journeyRow != nullptr) journeyRow->setDimmed (proc.getParam (pWalk) >= 0.5f, "walking by itself");
-    if (cadenceRow != nullptr)
-        cadenceRow->setDimmed (proc.getParam (pMarch) < 0.5f || proc.getParam (pSync) > 0.5f, proc.getParam (pMarch) < 0.5f ? "not marching" : "host tempo");
+    if (bank != nullptr && map.hasView())
+    {
+        std::vector<float> lens ((size_t) kSlots);
+        for (int i = 0; i < kSlots; ++i) lens[(size_t) i] = map.current().slotLen[(size_t) i];
+        bank->setLengths (lens);
+    }
     // Lock Randomness restarts from a clean engine, which forgets Listen Folded: re-send it
     if (map.hasView() && map.current().foldListen != wantFold)
         proc.sendCommand (wantFold ? 0 : 1);
@@ -532,8 +539,8 @@ void LegionEditor::tick()
 
 void LegionEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
-    labels.add ("CHAOS");    values.add (fmt (pChaos));
-    labels.add ("SPREAD");   values.add (fmt (pSpread));
+    labels.add ("MOOD");     values.add (kMoods[juce::jlimit (0, kMoodCount - 1, juce::roundToInt (proc.getParam (pMood)))]);
+    labels.add ("RAGGED");   values.add (fmt (pRagged));
     labels.add ("JOURNEY");  values.add (fmt (pJourney));
     labels.add ("CEILING");  values.add (fmt (pCeiling));
 

@@ -1,4 +1,5 @@
 #include "SiegecraftEditor.h"
+#include "SkBank.h"
 
 using namespace sgc;
 
@@ -46,15 +47,9 @@ SiegeMap::SiegeMap (SiegecraftProcessor& p) : MapBase (p), typed (p)
 {
     lastType.fill (-1);
     setMouseCursor (juce::MouseCursor::UpDownLeftRightResizeCursor);
-    clearButton.onClick = [this] { typed.sendCommand (sgc::cmdClearArsenal); };
-    addAndMakeVisible (clearButton);
 }
 
-void SiegeMap::resized()
-{
-    // always there, at the end of the arsenal strip
-    clearButton.setBounds (getWidth() - 12 - 68, getHeight() - 46 + 7, 60, 22);
-}
+void SiegeMap::resized() {}
 
 juce::Point<float> SiegeMap::listener() const { return { getWidth() * 0.5f, getHeight() - 92.0f }; }
 
@@ -235,9 +230,6 @@ void SiegeMap::paint (juce::Graphics& g)
                     g.fillEllipse (p.x - 2.5f, p.y - 2.5f, 5.0f, 5.0f);
                     break;
                 }
-                case Dsp::tThunder:
-                    glow (g, p, 16.0f + 18.0f * en, skc::brass, 0.12f + 0.3f * en);
-                    break;
                 case Dsp::tHoof:
                     glow (g, p, 5.0f + 8.0f * (en + fl), skc::brass, 0.2f + 0.4f * fl);
                     g.setColour (skc::brass.withAlpha (0.4f + 0.6f * juce::jmax (en, fl)));
@@ -328,59 +320,55 @@ void SiegeMap::paint (juce::Graphics& g)
         }
     }
 
-    // the arsenal
+    // your sounds, bank by bank
     {
         const juce::Rectangle<float> strip (12.0f, b.getBottom() - 46.0f, b.getWidth() - 24.0f, 36.0f);
         g.setColour (skc::bg.withAlpha (0.85f));
         g.fillRoundedRectangle (strip, 6.0f);
-        int captured = 0, starters = 0;
+        int have = 0;
         const float tw = (strip.getWidth() - 96.0f - 70.0f) / (float) Dsp::SLOTS;
-        for (int s = 0; s < Dsp::SLOTS; ++s)
-        {
-            const int flag = view.slotFlag[(size_t) s];
-            const float len = view.slotLen[(size_t) s];
-            const auto tile = juce::Rectangle<float> (strip.getX() + 90.0f + s * tw, strip.getY() + 7.0f, tw - 3.0f, 22.0f);
-            g.setColour (skc::panel);
-            g.fillRoundedRectangle (tile, 2.0f);
-            if (len > 0.001f)
+        const juce::Colour bankColour[kBanks] = { skc::spark, skc::text, skc::steel, skc::brass, skc::rust, skc::alert, skc::rust, skc::brass, skc::steel };
+        for (int bk = 0; bk < kBanks; ++bk)
+            for (int k = 0; k < kBankCount[bk]; ++k)
             {
-                juce::Colour c = flag == 1 ? skc::brass : (flag == 3 ? skc::alert : skc::steel.withAlpha (0.5f));
-                if (flag == 3) c = c.withAlpha (0.5f + 0.5f * std::abs (std::sin ((float) time * 8.0f)));
-                // a little hit-shaped silhouette, longer hits wider
-                juce::Path p;
-                const float w = tile.getWidth() * juce::jlimit (0.2f, 1.0f, len / 1.5f);
-                p.startNewSubPath (tile.getX() + 2.0f, tile.getCentreY());
-                p.lineTo (tile.getX() + 4.0f, tile.getY() + 3.0f);
-                p.quadraticTo (tile.getX() + 4.0f + w * 0.2f, tile.getCentreY() - 2.0f, tile.getX() + 2.0f + w, tile.getCentreY());
-                p.quadraticTo (tile.getX() + 4.0f + w * 0.2f, tile.getCentreY() + 2.0f, tile.getX() + 4.0f, tile.getBottom() - 3.0f);
-                p.closeSubPath();
-                g.setColour (c);
-                g.fillPath (p);
-                if (flag == 1) ++captured; else if (flag == 2) ++starters;
+                const int s = kBankFirst[bk] + k;
+                const float len = view.slotLen[(size_t) s];
+                const int flag = view.slotFlag[(size_t) s];
+                const auto tile = juce::Rectangle<float> (strip.getX() + 90.0f + s * tw, strip.getY() + 7.0f, tw - 2.0f, 22.0f);
+                g.setColour (skc::panel);
+                g.fillRoundedRectangle (tile, 2.0f);
+                if (len > 0.001f)
+                {
+                    ++have;
+                    auto c = bankColour[bk].withAlpha (0.85f);
+                    if (flag == 3) c = skc::alert.withAlpha (0.5f + 0.5f * std::abs (std::sin ((float) time * 8.0f)));
+                    const float h = tile.getHeight() * juce::jlimit (0.25f, 1.0f, len / 1.5f);
+                    g.setColour (c);
+                    g.fillRoundedRectangle (tile.withSizeKeepingCentre (tile.getWidth() - 4.0f, h), 1.5f);
+                }
+                g.setColour (skc::border);
+                g.drawRoundedRectangle (tile, 2.0f, 1.0f);
             }
-            g.setColour (skc::border);
-            g.drawRoundedRectangle (tile, 2.0f, 1.0f);
-        }
         g.setColour (skc::text);
         g.setFont (skc::title (10.5f));
-        g.drawText ("ARSENAL", juce::Rectangle<float> (strip.getX() + 10.0f, strip.getY() + 4.0f, 80.0f, 14.0f), juce::Justification::centredLeft, false);
+        g.drawText ("YOUR SOUNDS", juce::Rectangle<float> (strip.getX() + 10.0f, strip.getY() + 4.0f, 80.0f, 14.0f), juce::Justification::centredLeft, false);
         g.setColour (view.recording > 0.5f ? skc::alert : skc::dim);
         g.setFont (skc::sans (8.5f));
         const bool listening = param (pListen) > 0.5f;
-        g.drawText (view.recording > 0.5f ? "capturing..." : (listening ? juce::String (captured) + " yours, " + juce::String (starters) + " starter" : "capture off"),
+        g.drawText (view.recording > 0.5f ? "capturing..." : juce::String (have) + " of " + juce::String (Dsp::SLOTS) + (listening ? ", capture on" : ""),
                     juce::Rectangle<float> (strip.getX() + 10.0f, strip.getY() + 18.0f, 80.0f, 12.0f), juce::Justification::centredLeft, false);
 
-        // how to feed it: in full until it has some of your own hits, then a reminder
-        if (captured == 0)
-            infoBox (g, { 12.0f, 44.0f, b.getWidth() - 60.0f, 70.0f },
-                     "FEED IT HITS: play explosions, sword and shield clashes, gunshots, cannon fire, punches, "
-                     "metal and wood impacts, door slams, debris. Every hit you play is captured into the Arsenal "
-                     "below and becomes the regiments' steel clashes, arrow impacts, hoofbeats and slowed-down siege fire, never repeating. "
-                     "Then stop: the battle rages on its own. Drag the regiments on the map to place them, and drag YOU along the dotted route to walk through it. "
-                     "CLEAR empties the Arsenal; the starter hits come back from the Arsenal page.", false);
+        // Siegecraft makes no sounds of its own: say so until it has some
+        if (have == 0)
+            infoBox (g, { 12.0f, 44.0f, b.getWidth() - 60.0f, 84.0f },
+                     "BRING YOUR OWN SOUNDS. Siegecraft makes none itself. Open the SOUNDS tab and load files into each bank: "
+                     "Steel (sword and shield clashes), Flight (arrow whistles, shell rushes), Impacts, Hooves, Siege (cannon, trebuchet), "
+                     "Voices (shouts, screams, grunts), Drums, Horns and Crowd (roars, battle ambience). Or play hits into the input and they are "
+                     "captured into the Steel bank. A bank with nothing in it stays silent. Then drag the regiments on the map to place them "
+                     "and drag YOU along the dotted route to walk through the battle.", false);
         else if (listening)
             infoBox (g, { 12.0f, 44.0f, b.getWidth() - 60.0f, 24.0f },
-                     "Keep feeding it: each new hit joins the Arsenal (16 slots, the oldest gets replaced).");
+                     "Capture is on: each hit you play joins the Steel bank (the oldest gets replaced).");
     }
 
     legend (g, { 12.0f, 12.0f }, { { skc::spark, 3.0f, false, "Steel" }, { skc::text, 1.5f, false, "Arrows" },
@@ -456,7 +444,7 @@ void SiegeMap::mouseDoubleClick (const juce::MouseEvent& e)
 //==============================================================================
 SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     : Editor (p, { "Siege", "craft", "a battle you walk through",
-                   "SIEGECRAFT", "BATTLE GENERATOR", { "BATTLE", "HOST", "PLACES", "MARCH", "ARSENAL", "OUTPUT" }, sk::ui::Emblem::swords }),
+                   "SIEGECRAFT", "BATTLE GENERATOR", { "BATTLE", "HOST", "PLACES", "MARCH", "SOUNDS", "OUTPUT" }, sk::ui::Emblem::swords }),
       typed (p), map (p)
 {
     setMap (map);
@@ -476,7 +464,8 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     row (0, pSwell);
     choices (0, pFlow, 2);
     waveRow = row (0, pWaveLen);
-    note (0, "Drag a regiment on the map to place it. Fury is how fierce they all are; in Waves the battle musters, clashes, rages, falters and falls quiet, again and again.", 4);
+    note (0, "Drag a regiment on the map to place it. Fury is how fierce they all are; in Waves the battle musters, clashes, rages, falters and falls quiet, again and again.", 3);
+    button (0, "NEW BATTLE (RESEED)", [this] { proc.reroll(); });
 
     heading (1, "THE HOST");
     row (1, pCries);
@@ -484,9 +473,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     row (1, pDrums);
     row (1, pHorns);
     toggle (1, pDrumSync);
-    heading (1, "STEEL");
-    row (1, pForge);
-    note (1, "The armies' voices, their roar, their drums and their horns, each from where it is on the field. Forged Steel: every blade, shield and axe its own; lower it to hear more of your captured hits.", 3);
+    note (1, "All of it is made from the sounds you load on the SOUNDS tab: Voices, Crowd, Drums and Horns, each played from where it is on the field. An empty bank is silent.", 3);
 
     for (int u = 0; u < kUnits; ++u)
     {
@@ -505,13 +492,16 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     row (3, pEbb);
     note (3, "The regiments stay where they are and you walk past them: drag YOU along the dotted route, automate Journey, or set a Walk Time. Tide pushes the whole battle toward you (+) or away (-); Ebb lets it surge and fall back by itself.", 5);
 
-    heading (4, "CAPTURE");
-    toggle (4, pListen, "Capture Hits From Input");
+    heading (4, "YOUR SOUNDS");
+    {
+        std::vector<sk::ui::BankDef> defs;
+        for (int bk = 0; bk < kBanks; ++bk) defs.push_back ({ kBankNames[bk], kBankFirst[bk], kBankCount[bk] });
+        auto b = std::make_unique<sk::ui::SoundBank<SiegecraftProcessor>> (p, defs, kSlotSeconds);
+        bank = b.get();
+        custom (4, std::move (b), 9 * 24);
+    }
+    toggle (4, pListen, "Capture Hits Into Steel");
     sensRow = row (4, pSensitivity);
-    button (4, "CLEAR ARSENAL", [this] { proc.sendCommand (cmdClearArsenal); });
-    button (4, "RESTORE STARTER HITS", [this] { proc.sendCommand (cmdStarterHits); });
-    heading (4, "FORTUNE");
-    button (4, "NEW BATTLE (RESEED)", [this] { proc.reroll(); });
 
     heading (5, "SPACE");
     row (5, pReverb);
@@ -530,6 +520,16 @@ void SiegecraftEditor::tick()
 {
     if (journeyRow != nullptr) journeyRow->setDimmed (proc.getParam (pWalk) >= 0.5f, "walking by itself");
     if (waveRow != nullptr) waveRow->setDimmed (proc.getParam (pFlow) < 0.5f, "Endless");
+    if (bank != nullptr)
+    {
+        sgc::Dsp::View v;
+        if (typed.copyView (v))
+        {
+            std::vector<float> lens ((size_t) Dsp::SLOTS);
+            for (int i = 0; i < Dsp::SLOTS; ++i) lens[(size_t) i] = v.slotLen[(size_t) i];
+            bank->setLengths (lens);
+        }
+    }
     if (sensRow != nullptr) sensRow->setDimmed (proc.getParam (pListen) < 0.5f || locked(), locked() ? "frozen (Lock)" : "capture off");
 }
 
