@@ -56,6 +56,8 @@ namespace lgn
             // the simulation
             float step = 0, cry = 0, spm = 0, fight = 0;   // footfall and chant pulses, steps a minute, how much they fight
             int soldiers = 1, mood = 0, environment = 0;
+            int armed = -1;                                 // the bank listening to the input, or -1
+            bool recording = false;
             std::array<float, SLOTS> slotLen {};            // seconds of your sound in each slot
         };
 
@@ -67,6 +69,9 @@ namespace lgn
             mAudio.assign ((size_t) SLOTS * (size_t) cap, 0.0f);
             mMeta.assign ((size_t) SLOTS * 3, 0.0f);
             ebbDrift.set (sr, 13.0);
+            capFast.set (sr, 0.0005, 0.030);
+            capSlow.set (sr, 0.030, 0.350);
+            preRing.init ((int) (0.05 * sr));
             reverb.prepare (sr, 2.0, 4242u);
             limiter.prepare (sr);
             spatial.prepare (sr);
@@ -113,6 +118,7 @@ namespace lgn
             for (auto& f : foldHp) f.reset();
             for (auto& e : ents) resetEntity (e);
             lfeA.reset(); lfeB.reset();
+            preRing.clear(); capFast.v = capSlow.v = 0.0; armed = -1; recording = false; capRefr = 0;
             ctl = 0; excite = 0.0; cryPulse = 0.0;
             orbit = 0.0; colPos = 0.0; chargeNow = 0.0; refPeak = 0.0;
             foldP = foldR = 0.0;
@@ -166,8 +172,10 @@ namespace lgn
 
         void command (int c)
         {
-            if (c == 0) foldListen = true;
-            if (c == 1) foldListen = false;
+            if (c == cmdFoldOn) foldListen = true;
+            else if (c == cmdFoldOff) foldListen = false;
+            else if (c == cmdDisarm) { armed = -1; recording = false; }
+            else if (c >= cmdArm && c < cmdArm + kBanks) { armed = c - cmdArm; recording = false; if (bankFull (armed)) armed = -1; }
         }
 
         // ---- your sounds (saved with the session) ----
@@ -175,7 +183,7 @@ namespace lgn
         int memSlotCap() const { return cap; }
         std::vector<float>& memAudio() { return mAudio; }
         std::vector<float>& memMeta() { return mMeta; }
-        void setCaptureAllowed (bool) {}
+        void setCaptureAllowed (bool b) { captureAllowed = b; if (! b) recording = false; }
         void memorySwapped()
         {
             if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
@@ -229,6 +237,7 @@ namespace lgn
             weight    = v[pWeight];
             room      = v[pRoom] / 100.0;
             wind      = v[pWind] / 100.0;
+            sens      = v[pSensitivity] / 100.0;
             levelLin  = sk::dbToLin (v[pLevel]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
@@ -252,8 +261,9 @@ namespace lgn
         }
 
         //======================================================================
-        inline void process (double, double, double* out)
+        inline void process (double inL, double inR, double* out)
         {
+            capture (0.5 * (inL + inR));
             if (++ctl >= kCtl) { ctl = 0; control(); }
 
             spatial.begin (bus);
@@ -429,6 +439,8 @@ namespace lgn
             vw.step = (float) excite; vw.cry = (float) cryPulse; vw.spm = (float) spmSmooth; vw.fight = (float) fightP;
             vw.soldiers = soldiers; vw.mood = mood; vw.environment = envIdx;
             for (int s = 0; s < SLOTS; ++s) vw.slotLen[(size_t) s] = (float) (meta (s, 0) / sr);
+            vw.armed = armed; vw.recording = recording;
+            if (recording) vw.slotLen[(size_t) recSlot] = (float) (recLen / sr);
         }
 
     private:
@@ -547,7 +559,55 @@ namespace lgn
         {
             mMeta[(size_t) (s * 3)] = len; mMeta[(size_t) (s * 3 + 1)] = peak; mMeta[(size_t) (s * 3 + 2)] = flag;
         }
-        bool slotValid (int s) const { return meta (s, 0) > 64.0f; }
+        bool slotValid (int s) const { return meta (s, 0) > 64.0f && ! (recording && s == recSlot); }
+
+        bool bankFull (int bank) const
+        {
+            for (int k = 0; k < kBankCount[bank]; ++k) if (meta (kBankFirst[bank] + k, 0) < 1.0f) return false;
+            return true;
+        }
+
+        // Listening: the armed bank's next empty slot records the next sound on the input
+        void capture (double x)
+        {
+            preRing.push (x);
+            const double f = capFast.process (x), sl = capSlow.process (x);
+            if (capRefr > 0) --capRefr;
+
+            if (recording)
+            {
+                float* dst = mAudio.data() + (size_t) recSlot * (size_t) cap;
+                dst[recLen++] = (float) x;
+                recPeak = std::max (recPeak, std::abs (x));
+                recQuiet = f < recPeak * 0.004 ? recQuiet + 1 : 0;
+                const bool newHit = recLen > (int) (0.14 * sr) && f > sl * (2.2 - sens) && f > recPeak * 0.3;
+                if (recLen >= cap - 1 || (recLen > (int) (0.06 * sr) && recQuiet > (int) (0.03 * sr)) || newHit)
+                {
+                    recording = false;
+                    capRefr = (int) (0.08 * sr);
+                    const int fadeN = std::min (recLen / 4, (int) (0.006 * sr));
+                    for (int i = 0; i < fadeN; ++i) dst[recLen - 1 - i] *= (float) i / (float) fadeN;
+                    if (recPeak > 1.0e-4 && recLen > (int) (0.02 * sr)) setMeta (recSlot, (float) recLen, (float) recPeak, 1.0f);
+                    else setMeta (recSlot, 0.0f, 0.0f, 0.0f);
+                    if (armed >= 0 && bankFull (armed)) armed = -1;
+                }
+                return;
+            }
+
+            if (armed < 0 || ! captureAllowed || capRefr > 0) return;
+            const double thresh = sk::dbToLin (-22.0 - 38.0 * sens);
+            if (f > thresh && f > sl * (2.0 - 0.9 * sens) + 1.0e-5)
+            {
+                recSlot = -1;
+                for (int k = 0; k < kBankCount[armed] && recSlot < 0; ++k) if (meta (kBankFirst[armed] + k, 0) < 1.0f) recSlot = kBankFirst[armed] + k;
+                if (recSlot < 0) { armed = -1; return; }
+                setMeta (recSlot, 0.0f, 0.0f, 0.0f);
+                recording = true;
+                recLen = 0; recPeak = 0.0; recQuiet = 0;
+                float* dst = mAudio.data() + (size_t) recSlot * (size_t) cap;   // a few ms of pre-roll so the attack is kept
+                for (int k = (int) (0.004 * sr); k >= 1; --k) dst[recLen++] = (float) preRing.readInt (k);
+            }
+        }
 
         // a random sound of a bank (not the one it played last, when it has others); -1 if the bank is empty
         int pickFrom (Entity& e, int bank)
@@ -1007,6 +1067,12 @@ namespace lgn
         std::array<float, kNumParams> last {};
         std::vector<float> mAudio, mMeta;
         std::array<int, kBanks> lastPick {};
+        // listening to the input
+        int armed = -1, recSlot = 0, recLen = 0, recQuiet = 0, capRefr = 0;
+        bool recording = false, captureAllowed = true;
+        double recPeak = 0.0, sens = 0.5;
+        sk::Env capFast, capSlow;
+        sk::Ring preRing;
 
         // parameters
         int nActive = 12, soldiers = 60, mood = 2, envIdx = 0, formation = 5, nBanners = 1, ground = 2;

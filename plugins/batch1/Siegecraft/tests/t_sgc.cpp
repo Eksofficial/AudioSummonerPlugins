@@ -89,7 +89,7 @@ int main()
     // each element alone (Endless, Fury 70), against the forged steel of the Shield Wall
     struct Solo { const char* name; std::vector<std::pair<int, float>> set; };
     const std::vector<std::pair<int, float>> none = { { pWall, 0 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pCries, 0 }, { pRoar, 0 }, { pDrums, 0 }, { pHorns, 0 },
-                                                      { pFlow, 0 }, { pFury, 70 }, { pReverb, 0 }, { pListen, 0 } };
+                                                      { pFlow, 0 }, { pFury, 70 }, { pReverb, 0 } };
     const std::vector<Solo> solos = {
         { "wall (steel)",    { { pWall, 100 } } },
         { "wall + cries",    { { pWall, 100 }, { pCries, 100 } } },
@@ -127,6 +127,25 @@ int main()
         auto v = defaults();
         const auto e = render (v, 20.0, 5u, false, false);
         std::printf ("\nno sounds loaded: peak %.6f %s\n", e.peak, e.peak < 1e-6 ? "(silent, as it must be)" : "NOT SILENT");
+    }
+    {   // listening: click a bank, play things, its empty slots fill, then it stops listening
+        auto d = std::make_unique<Dsp>();
+        d->prepare (SR); loadSounds (*d, false);
+        auto v = defaults();
+        d->setParams (v.data());
+        d->command (cmdArm + bHoof);
+        double out[8]; Dsp::View vw;
+        for (long i = 0; i < (long) (8 * SR); ++i)
+        {
+            const long k = i % (long) (0.8 * SR);
+            const double x = k < 4000 ? std::sin (k * 0.05) * std::exp (-k / 1200.0) * 0.7 : 0.0;
+            d->process (x, x, out);
+        }
+        d->fillView (vw);
+        int n = 0, other = 0;
+        for (int sl = 0; sl < kSlots; ++sl) if (vw.slotLen[(size_t) sl] > 0.0f) { if (sl >= kBankFirst[bHoof] && sl < kBankFirst[bHoof] + kBankCount[bHoof]) ++n; else ++other; }
+        std::printf ("\nlisten for Hooves: %d of %d slots filled, %d elsewhere, armed=%d (%s)\n", n, kBankCount[bHoof], other, vw.armed,
+                     n == kBankCount[bHoof] && other == 0 && vw.armed < 0 ? "ok" : "WRONG");
     }
     auto v = defaults();
     const auto a = render (v, 20.0, 11u), b = render (v, 20.0, 11u), c = render (v, 20.0, 12u);

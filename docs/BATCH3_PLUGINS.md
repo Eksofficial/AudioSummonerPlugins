@@ -177,7 +177,8 @@ and bends with the body's real movement (doppler).
 Twenty slots in six banks: **Footsteps** (5), **Gear** (3), **Fighting** (4),
 **Voices** (4), **Drums** (2), **Horns** (2). Click a tile (or drop files on a
 row) to load WAV, AIFF, FLAC, OGG, MP3 or M4A files (up to 3 s each, mono), click
-a loaded one to replace or clear it. A bank with nothing in it is silent, so
+a loaded one to replace or clear it. Or click a **bank's name** (it blinks red) and play things into the input: each sound goes into
+the bank's next empty slot until it is full (**Capture Sensitivity** sets how easily they are picked up). A bank with nothing in it is silent, so
 Legion is silent until you load something. More variety sounds like more
 soldiers; a few of each is enough.
 

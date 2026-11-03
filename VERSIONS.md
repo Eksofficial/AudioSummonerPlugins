@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.0.0 | Leviathan | 1.3.0 |
 | Warband | 1.3.0 | Loot | 1.0.0 |
 | Beastiary | 1.2.1 | Lich | 1.5.0 |
-| Siegecraft | 1.6.0 | | |
+| Siegecraft | 1.7.0 | | |
 | Haunt | 1.1.0 | Portal | 1.2.0 |
 | Incant | 1.1.0 | Gnomicide | 1.2.1 |
 | Hearth | 1.1.0 | Mimic | 1.5.2 |
@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.0.1 |
 | | | Polymorph | 1.7.1 |
 | Descent | 1.1.0 | SirLongbody | 1.2.1 |
-| Legion | 1.3.0 | Corruption | 1.1.0 |
+| Legion | 1.4.0 | Corruption | 1.1.0 |
 | | | Congregation | 1.1.0 |
 | | | Ono | 1.1.1 |
 | | | Grindstone | 1.0.1 |
@@ -79,6 +79,11 @@ Newest first.
 
 ### Bonecrawl 1.5.0 (2026-11-02, pushed; not built or auditioned yet)
 - **Bonecrawl 1.5.0**: New look and automatic play. The room is seen at an angle and lit only by torches, candles and fire, with drifting smoke and a soft glow. Painted figures (not pixels): a hooded cultist, skeletons, hunched fiends and a winged Pit Lord. The cultist fights on their own: fire bolts at range, a ring of fire that leaves the ground burning when crowded, stepping back when hurt, a potion when low, picking up loot and taking the stairs. The stairs sit behind a gate that rises when the floor is cleared. Life and fire orbs, names and health over elites and the boss, item names on the floor. Camp has a fire, a merchant, a chest and an anvil to click. The sound, gear, parameters and saved runs are unchanged. The game (`BonecrawlGame.h`) and the painter (`BonecrawlArt.h`) are plain C++ and were tested offline: every band, boss floors, camp and death, with no NaNs, repeatable with a fixed seed, about 8 ms a frame.
+
+### Siegecraft 1.7.0, Legion 1.4.0 (2026-11-03, pushed; not built or auditioned yet)
+- **Listen per bank**: on the SOUNDS tab, click a bank's name (it blinks red) and play things into the input; each sound it hears goes into the bank's next empty slot, and it stops listening when the bank is full (click the name again to stop sooner). Works for every bank in both plugins. `SoundBank` (kit `SkBank.h`) gains `onArm` / `setArmed`.
+- **Siegecraft**: removed the Capture Hits toggle (pre-release, so MINOR); Hit Sensitivity stays. **Legion**: gains Capture Sensitivity (the plugin now listens to its input only while a bank is armed); fold-down commands renamed `cmdFoldOn/Off`.
+- Offline tests for both: arming a bank fills exactly its slots, then stops.
 
 ### Siegecraft 1.6.0, Legion 1.3.0 (2026-11-03, pushed; not built or auditioned yet)
 Both are now **bring your own sounds**: no generated sound is left in either. Parameters were removed and renamed (pre-release, so MINOR); old sessions open with defaults and, having no sounds loaded, are silent until you load some.

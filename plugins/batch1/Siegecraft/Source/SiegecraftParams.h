@@ -15,12 +15,13 @@ namespace sgc
         pCavalry, pCavDist, pCavBear,
         pSiege, pSiegeDist, pSiegeBear,
         pCries, pRoar, pDrums, pHorns, pDrumSync,
-        pListen, pSensitivity,
+        pSensitivity,
         pReverb, pDecay, pLevel, pDry, pCeiling,
         kNumParams
     };
 
-    enum Command { cmdClearArsenal = 0 };
+    // 0 stops listening to the input; 1 + bank listens for that bank
+    enum Command { cmdDisarm = 0, cmdArm = 1 };
 
     // Your sounds: the engine's memory slots are grouped into banks. Nothing is generated:
     // a bank with no sounds in it is silent.
@@ -80,7 +81,6 @@ namespace sgc
         sk::cont ("drums",       "War Drums",        0.0f, 100.0f, 1.0f,  45.0f, 0, "%"),
         sk::cont ("horns",       "War Horns",        0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
         sk::toggle ("drumSync",  "Drums on Tempo",   false),
-        sk::toggle ("listen",    "Capture Hits",     true),
         sk::cont ("sensitivity", "Hit Sensitivity",  0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
         sk::cont ("reverb",      "Reverb",           0.0f, 100.0f, 1.0f,  25.0f, 0, "%"),
         sk::cont ("decay",       "Reverb Decay",     0.3f,   6.0f, 0.1f,   2.2f, 1, "s", 1.6f),
@@ -184,8 +184,7 @@ namespace sgc
             case pSiege: return "Siege Engines: your Siege sounds heard after their time of flight, a shell (a Flight sound slowed right down) and a landing. 0 = absent.";
             case pSiegeDist: return "How far away the siege engines are (drag them on the map).";
             case pSiegeBear: return "Which way the siege engines are.";
-            case pListen: return "Capture hits from your input into the Steel sounds.";
-            case pSensitivity: return "How easily an input hit is captured.";
+            case pSensitivity: return "How easily a sound from your input is picked up when a bank is listening. Click a bank's name on the SOUNDS tab, then play things until its slots are full.";
             case pReverb: return "Amount of battlefield reverb.";
             case pDecay: return "Length of the battlefield reverb.";
             case pLevel: return "Level of the battle.";

@@ -48,6 +48,7 @@ namespace sgc
             std::array<float, SLOTS> slotLen {}, slotPeak {};
             std::array<int, SLOTS> slotFlag {};
             float surge = 0, intensityNow = 0, recording = 0;
+            int armed = -1;   // the bank listening for sounds from the input, or -1
             std::array<float, kUnits> pulse {};   // 1 when a regiment has just acted
             float lx = 0, ly = 0, heading = 0, tide = 0;   // where you are on your route, and the tide
             int flow = 1, phase = phMelee;                  // Battle Flow and where the wave is
@@ -82,7 +83,7 @@ namespace sgc
             for (auto& e : ev) e.on = false;
             for (auto& q : queue) q.on = false;
             for (auto& f : flashes) f.age = 99.0;
-            recording = false; refractory = 0; ctl = 0; cavBusy = 0.0; pulse.fill (0.0);
+            recording = false; armed = -1; refractory = 0; ctl = 0; cavBusy = 0.0; pulse.fill (0.0);
             lx = ly = lh = 0.0; walkT = 0.0; tideNow = tide;
             phaseU = kWaveStart; phaseNow = phaseOf (phaseU); phaseFury = furyOf (phaseU); prevPhase = -1;   // a new battle opens with the call to arms
             drumT = 0.0; drumStep = 0; drumPulse = hornPulse = 0.0; hornTimer = 8.0; roarBoost = 0.0;
@@ -105,12 +106,9 @@ namespace sgc
 
         void command (int c)
         {
-            if (c == cmdClearArsenal)
-            {
-                for (int s = 0; s < SLOTS; ++s) setMeta (s, 0.0f, 0.0f, 0.0f);
-                for (auto& e : ev) e.on = false;
-                recording = false;
-            }
+            // 0 stops listening; 1 + bank listens for that bank: play things until its slots are full
+            if (c == cmdDisarm) { armed = -1; recording = false; }
+            else if (c >= cmdArm && c < cmdArm + kBanks) { armed = c - cmdArm; recording = false; if (bankFull (armed)) armed = -1; }
         }
 
         // ---- captured audio (saved with the session) ----
@@ -169,7 +167,6 @@ namespace sgc
             meanBear = sw > 0.0 ? std::atan2 (sx, sy) : 0.0;
             meanDist = sw > 0.0 ? dsum / sw : 60.0;
             centX = sw > 0.0 ? cxs / sw : 0.0; centY = sw > 0.0 ? cys / sw : 60.0;
-            listen    = v[pListen] > 0.5f;
             sens      = v[pSensitivity] / 100.0;
             revAmt    = v[pReverb] / 100.0;
             levelLin  = sk::dbToLin (v[pLevel]);
@@ -246,6 +243,7 @@ namespace sgc
             vw.surge = (float) surge;
             vw.intensityNow = (float) iNow;
             vw.recording = recording ? 1.0f : 0.0f;
+            vw.armed = armed;
             for (int u = 0; u < kUnits; ++u) vw.pulse[(size_t) u] = (float) pulse[(size_t) u];
             vw.lx = (float) lx; vw.ly = (float) ly; vw.heading = (float) lh; vw.tide = (float) tideNow;
             vw.flow = waves ? 1 : 0; vw.phase = phaseNow; vw.phaseU = (float) phaseU;
@@ -322,14 +320,14 @@ namespace sgc
                 return;
             }
 
-            if (! listen || ! captureAllowed || refractory > 0) return;
+            if (armed < 0 || ! captureAllowed || refractory > 0) return;
             const double thresh = sk::dbToLin (-22.0 - 38.0 * sens);
             if (f > thresh && f > sl * (2.0 - 0.9 * sens) + 1.0e-5)
             {
-                // captured hits go to the Steel bank: an empty slot first, else the oldest
+                // into the next empty slot of the armed bank (it stops listening when the bank is full)
                 recSlot = -1;
-                for (int k = 0; k < kBankCount[bSteel] && recSlot < 0; ++k) if (meta (kBankFirst[bSteel] + k, 0) < 1.0f) recSlot = kBankFirst[bSteel] + k;
-                if (recSlot < 0) { recSlot = kBankFirst[bSteel] + nextSlot; nextSlot = (nextSlot + 1) % kBankCount[bSteel]; }
+                for (int k = 0; k < kBankCount[armed] && recSlot < 0; ++k) if (meta (kBankFirst[armed] + k, 0) < 1.0f) recSlot = kBankFirst[armed] + k;
+                if (recSlot < 0) { armed = -1; return; }
                 for (auto& e : ev) if (e.on && e.slot == recSlot && e.type != tArrow) e.on = false;
                 setMeta (recSlot, 0.0f, 0.0f, 0.0f);
                 recording = true;
@@ -352,6 +350,13 @@ namespace sgc
                 setMeta (recSlot, (float) recLen, (float) recPeak, 1.0f);
             else
                 setMeta (recSlot, 0.0f, 0.0f, 0.0f);
+            if (armed >= 0 && bankFull (armed)) armed = -1;
+        }
+
+        bool bankFull (int bank) const
+        {
+            for (int k = 0; k < kBankCount[bank]; ++k) if (meta (kBankFirst[bank] + k, 0) < 1.0f) return false;
+            return true;
         }
 
         //======================================================================
@@ -1120,8 +1125,9 @@ namespace sgc
         std::array<Pending, MAXQ> queue {};
         std::array<Flash, NFLASH> flashes {};
         std::array<float, kNumParams> last {};
-        bool dirty = true, captureAllowed = true, recording = false, listen = true;
-        int ctl = 0, recSlot = 0, recLen = 0, quiet = 0, refractory = 0, nextSlot = 0;
+        bool dirty = true, captureAllowed = true, recording = false;
+        int armed = -1;
+        int ctl = 0, recSlot = 0, recLen = 0, quiet = 0, refractory = 0;
         double recPeak = 0.0;
 
         double intensity = 0.55, spread = 0.4, surgeAmt = 0.45;

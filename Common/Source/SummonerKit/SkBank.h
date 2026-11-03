@@ -6,6 +6,9 @@
 // replace or clear it, or drop files on a row. The names are saved with the
 // session (the audio is saved by the processor's memory). Plain slots, so the
 // engine decides what each bank is for.
+// Click a bank's NAME to make it listen to the input: the engine fills its empty
+// slots with the sounds you play (onArm (bank) / onArm (-1) to stop); the owner
+// feeds back which bank is listening with setArmed().
 
 #include "SkRender.h"
 
@@ -36,6 +39,15 @@ namespace sk::ui
 
         int filled() const { int n = 0; for (auto f : lens) if (f > 0.0f) ++n; return n; }
         std::function<void()> onChanged;
+        std::function<void (int)> onArm;   // a bank's name was clicked: that bank (or -1 to stop listening)
+
+        // which bank the engine is listening for (-1 none), and whether it is recording a sound now
+        void setArmed (int bank, bool recording)
+        {
+            const bool changed = bank != armedBank || recording != recordingNow;
+            armedBank = bank; recordingNow = recording;
+            if (changed || bank >= 0) repaint();   // (it blinks while listening)
+        }
 
         void paint (juce::Graphics& g) override
         {
@@ -43,8 +55,11 @@ namespace sk::ui
             for (size_t r = 0; r < defs.size(); ++r)
             {
                 const auto row = rowArea ((int) r);
-                g.setColour (hover == (int) r ? skc::text : skc::dim);
-                g.drawText (juce::String (defs[r].name).toUpperCase(), row.withWidth (labelW - 4).toFloat(), juce::Justification::centredLeft, false);
+                const bool listening = armedBank == (int) r;
+                g.setColour (listening ? skc::alert.withAlpha (recordingNow ? 1.0f : 0.6f + 0.4f * std::abs (std::sin ((float) juce::Time::getMillisecondCounter() * 0.004f)))
+                                       : (hover == (int) r ? skc::text : skc::dim));
+                g.drawText ((listening ? juce::String (juce::CharPointer_UTF8 ("\xe2\x97\x8f ")) : juce::String()) + juce::String (defs[r].name).toUpperCase(),
+                            row.withWidth (labelW - 4).toFloat(), juce::Justification::centredLeft, false);
                 for (int k = 0; k < defs[r].count; ++k)
                 {
                     const auto t = tileArea ((int) r, k).toFloat();
@@ -84,6 +99,11 @@ namespace sk::ui
         {
             const int r = rowAt (e.getPosition());
             if (r < 0) return;
+            if (e.x < labelW)
+            {
+                if (onArm) onArm (armedBank == r ? -1 : r);
+                return;
+            }
             for (int k = 0; k < defs[(size_t) r].count; ++k)
             {
                 if (! tileArea (r, k).contains (e.getPosition())) continue;
@@ -202,7 +222,8 @@ namespace sk::ui
         Proc& proc;
         std::vector<BankDef> defs;
         double maxSeconds;
-        int widest = 1, hover = -1, rolling = 0;
+        int widest = 1, hover = -1, rolling = 0, armedBank = -1;
+        bool recordingNow = false;
         std::vector<float> lens;
         std::unique_ptr<juce::FileChooser> chooser;
     };

@@ -25,9 +25,12 @@ namespace lgn
         // field
         pRoom, pWind,
         // output
-        pLevel, pCeiling, pCrossover,
+        pLevel, pCeiling, pCrossover, pSensitivity,
         kNumParams
     };
+
+    // commands: Listen Folded on / off, and which bank listens to the input (play things until its slots are full)
+    enum Command { cmdFoldOn = 0, cmdFoldOff = 1, cmdDisarm = 2, cmdArm = 3 };
 
     inline const char* const kRoutes[]       = { "Advance", "Flank Left", "Flank Right" };
     inline const char* const kFormations[]   = { "Phalanx", "Wedge", "Flank", "Encircle", "Ring", "Column", "Skirmish", "Testudo" };
@@ -89,6 +92,7 @@ namespace lgn
         sk::cont (  "level",      "Army Level",     -24.0f,   12.0f, 0.1f,    0.0f, 1, "dB"),
         sk::cont (  "ceiling",    "Ceiling",        -12.0f,    0.0f, 0.1f,   -1.0f, 1, "dB"),
         sk::choice ("crossover",  "LFE Crossover",    kCrossovers, 0),
+        sk::cont (  "sensitivity","Capture Sensitivity", 0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -192,6 +196,7 @@ namespace lgn
             case pLevel: return "Level of the army.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
             case pCrossover: return "The low-pass of the army that feeds the LFE channel (5.1 / 7.1): the low end arrives once, tight, not smeared by the copies.";
+            case pSensitivity: return "How easily a sound from your input is picked up when a bank is listening. Click a bank's name on the SOUNDS tab, then play things until its slots are full.";
             default: return "";
         }
     }
