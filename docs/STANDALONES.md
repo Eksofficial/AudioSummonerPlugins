@@ -20,5 +20,9 @@ Early reflections and slapback from room geometry: the part of a space that tell
 - **SLAPBACK**: one wall, one echo: distance (echo = 2d/343 m/s, so 34.3 m is 200 ms) or a tempo-synced note, repeats, tone (darker each repeat), width (repeats walk round the ring), optional second wall.
 Engine: `MasonryDsp.h` (namespace `masonry`). Test: `tests/masonry_test.cpp`. Plan axes: x west to east, y north to south (north is the top of the plan, the listener faces north).
 
+## Pan71
+Places a mono or stereo source on the 7.1 ring by angle and distance. Drag the source on a top-down field; each speaker glows with its live gain. **Spread** goes from a point to the whole ring, **Focus** sticks the sound to the nearest speaker, **Width** sets the L/R spacing of a stereo source. **Distance** adds level roll-off (6 dB per doubling by default), air absorption and optional delay (distance / 343 m/s) with Doppler (off by default: the delay change is slew-limited so a moving source never pitch-shifts). **Motion**: Still, Line, Orbit, Figure-8, Wander (seeded random walk) and Sweep, in degrees per second or locked to the host tempo, with loop, phase and restart. LFE send, Dry/Mix, output trim, headphone preview. Energy is constant at every angle (no holes at or between speakers). Free, zero latency.
+Engine: `PanDsp.h` (namespace `pan71`). Test: `tests/pan_test.cpp`.
+
 ## Upmix71 Ambience Bed
 Upmix71's second mode (UPMIX / AMBIENCE BED switch): a seeded, drifting, decorrelated 7.1 bed from a mono or stereo ambience. See `BedDsp.h` and `tests/bed_test.cpp`.
