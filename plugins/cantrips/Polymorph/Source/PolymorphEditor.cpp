@@ -694,10 +694,10 @@ void PolymorphPasture::render (sk::cantrip::Pix& px)
             const int x0 = 3 + sp * 37;
             const bool on = have[sp] > 0;
             const uint32_t col = on ? rgb (kTint[sp]) : rgb (0x6b5a78);
-            px.rect (x0, 3, 4, 4, col);
-            if (on && herdA > 0.3f && sp == herdS) px.rect (x0 - 1, 2, 6, 6, col);
-            px.text (kHerd[sp], x0 + 6, 2, col, 0u);
-            px.text (kEffect[sp], x0 + 6, 10, on ? rgb (0xc9b2d6) : rgb (0x6b5a78), 0u);
+            // no bullet: the name is in the species colour, which leaves 7 px between entries
+            if (on && herdA > 0.3f && sp == herdS) px.rect (x0, 17, 30, 1, col);
+            px.text (kHerd[sp], x0, 2, col, 0u);
+            px.text (kEffect[sp], x0, 10, on ? rgb (0xc9b2d6) : rgb (0x6b5a78), 0u);
         }
     }
 
@@ -799,9 +799,8 @@ PolymorphEditor::PolymorphEditor (PolymorphProcessor& p)
       typed (p), pasture (p)
 {
     setScene (pasture);
-    bar (pMenagerie, "MENAGERIE");
-    bar (pVocalize, "VOCALIZE");
-    bar (pMutate, "MUTATE");
+    for (auto* b : { bar (pMenagerie, "MENAGERIE"), bar (pVocalize, "VOCALIZE"), bar (pMutate, "MUTATE") })
+        b->labelW = 116;   // MENAGERIE is 108 px wide; the default 96 clipped it
 
     button ("WAND BACKFIRE", [this] { typed.sendCommand (cmdBackfire); });
 

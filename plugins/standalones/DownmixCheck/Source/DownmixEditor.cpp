@@ -180,7 +180,7 @@ void DownmixCheckAudioProcessorEditor::timerCallback()
     for (auto* k : { &kCentre, &kSide, &kRear })
     {
         k->setEnabled (custom);
-        k->setAlpha (custom ? 1.0f : 0.35f);
+        k->setAlpha (custom ? 1.0f : 0.5f);
     }
     const bool foldOn = raw ("foldLfe") > 0.5f;
     kLfeFold.setAlpha (foldOn ? 1.0f : 0.45f);
@@ -218,17 +218,17 @@ void DownmixCheckAudioProcessorEditor::resized()
         bassSeg.setBounds (x0 + 14, y + 8, 180, 30);
         kXover.setBounds   (x0 + cell * 2, y, cell, 120);
         kCeiling.setBounds (x0 + cell * 3, y, cell, 120);
-        sLowpass.setBounds  (x0 + cell * 4 + 8, y + 12, 220, 24);
-        sPolarity.setBounds (x0 + cell * 4 + 8, y + 48, 220, 24);
-        sMute.setBounds     (x0 + cell * 4 + 8, y + 84, 220, 24);
+        sLowpass.setBounds  (x0 + cell * 4 + 8, y + 12, 190, 24);
+        sPolarity.setBounds (x0 + cell * 4 + 8, y + 48, 190, 24);
+        sMute.setBounds     (x0 + cell * 4 + 8, y + 84, 190, 24);
     }
 
-    sBypass.setBounds (kW - 20 - 170, 8, 170, 24);
-    styleSwitch.setBounds (kW - 20 - 170 - 16 - 140, 8, 140, 24);
+    sBypass.setBounds (kW - 20 - 160, 8, 160, 24);
+    styleSwitch.setBounds (kW - 20 - 160 - 10 - 130, 8, 130, 24);
     presetBar.setBounds (190, 7, 244, 26);
     helpButton.setBounds (438, 8, 24, 24);
-    undoButton.setBounds (468, 7, 28, 26);
-    redoButton.setBounds (500, 7, 28, 26);
+    undoButton.setBounds (466, 7, 26, 26);
+    redoButton.setBounds (494, 7, 26, 26);
     storeLink.setBounds (kW - 14 - 240, kH - 22, 240, 20);
 }
 
@@ -260,7 +260,7 @@ void DownmixCheckAudioProcessorEditor::drawMeters (juce::Graphics& g)
     const int listen = juce::jlimit (0, dmx::kNumModes - 1, an.listenMode);
     const uint32_t gone = an.mode[listen].disappearMask;
     const float cw = (metersRect.getWidth() - 24.0f) / 8.0f;
-    const float top = metersRect.getY() + 32.0f, h = 100.0f;
+    const float top = metersRect.getY() + 32.0f, h = 88.0f;
 
     for (int ch = 0; ch < dmx::kNumCh; ++ch)
     {
@@ -350,7 +350,8 @@ void DownmixCheckAudioProcessorEditor::drawAnalysis (juce::Graphics& g)
         g.drawEllipse (c.x - 6.0f, c.y - 6.0f, 12.0f, 12.0f, 1.0f);
         g.setColour (on ? fab::text : fab::dim);
         g.setFont (fab::caps (9.0f));
-        g.drawText (flagNames[i], r.withTrimmedLeft (34.0f), juce::Justification::centredLeft, false);
+        g.drawFittedText (flagNames[i], r.withTrimmedLeft (30.0f).withTrimmedRight (4.0f).toNearestInt(),
+                          juce::Justification::centredLeft, 1, 0.7f);
     }
 
     // Tip line: the hovered light, else the active flags, else all clear
@@ -377,7 +378,7 @@ void DownmixCheckAudioProcessorEditor::drawGuardReadout (juce::Graphics& g)
     // Gain-reduction meter and LFE level, right-hand end of the guard strip
     const float x = guardRect.getX() + cell * 6.0f + 14.0f;
     const float w = guardRect.getRight() - 16.0f - x;
-    const float y = guardRect.getY() + 52.0f;
+    const float y = guardRect.getY() + 46.0f;
 
     drawCaption (g, "LFE GAIN REDUCTION", { x, y, w, 14.0f });
     const juce::Rectangle<float> bar (x, y + 20.0f, w, 8.0f);

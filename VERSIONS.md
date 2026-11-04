@@ -38,7 +38,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | ItsComing | 1.1.2 |
 | | | GoblinGate | 1.1.1 |
 | | | Bramble | 1.0.1 |
-| | | Polymorph | 1.7.1 |
+| | | Polymorph | 1.7.2 |
 | Descent | 1.1.0 | SirLongbody | 1.2.1 |
 | Legion | 1.5.0 | Corruption | 1.1.0 |
 | | | Congregation | 1.1.0 |
@@ -47,7 +47,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tongues | 1.1.0 |
 | | | Ouroboros | 1.0.1 |
 | | | Farcall | 1.1.1 |
-| DownmixCheck | 1.0.2 | | |
+| DownmixCheck | 1.0.3 | | |
 | Loudmark | 1.0.0 | | |
 | Masonry | 1.1.0 | | |
 | Hollow | 1.0.0 | | |
@@ -65,6 +65,10 @@ Newest first.
 
 ### Masonry 1.0.0 (2026-11-03, pushed; not built or auditioned yet)
 - New (free): early reflections and slapback from room geometry. ROOM mode: a shoebox room (size, source and listener positions, a material per surface), up to 64 image-source reflections (order 3) shown on an echogram you can drag, each panned to the 7.1 speaker it arrives from; Fade-out, Reflect, Diffuse and Seed; a moving source (Line, Orbit, Figure-8, Path, with optional Doppler) whose reflections glide. SLAPBACK mode: one wall and one echo (distance or tempo-synced), repeats, tone, width and an optional second wall. Wet engine with Mix; stereo in, 7.1 out.
+
+### DownmixCheck 1.0.3, Polymorph 1.7.2 (2026-11-04, pushed; not built or auditioned yet)
+- **DownmixCheck 1.0.3**: layout fixes from a rendered screenshot: input-level footer no longer overprints the dB numbers; the LFE switches no longer run into the gain-reduction readout; "PHASE COLLAPSE" fits; undo/redo no longer collide with the style switch; disabled coefficient knobs are a little brighter.
+- **Polymorph 1.7.2**: species legend no longer runs into itself (no bullet; herd shown by an underline); MENAGERIE / VOCALIZE labels no longer clipped.
 
 ### DownmixCheck 1.0.2 (2026-11-03, pushed; not built or auditioned yet)
 - Fix: the plugin did not link (missing `createPluginFilter`).
