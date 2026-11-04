@@ -1,0 +1,784 @@
+#include "HollowEditor.h"
+#include "RoomFiles.h"
+
+namespace
+{
+    constexpr int kW = HollowAudioProcessorEditor::designW;
+    constexpr int kH = HollowAudioProcessorEditor::designH;
+
+    const juce::Rectangle<int> edcRect    (14, 50, 544, 250);
+    const juce::Rectangle<int> sketchRect (566, 50, 176, 164);
+    const juce::Rectangle<int> rtRect     (750, 50, 176, 164);
+    const juce::Rectangle<int> spkRect    (566, 222, 360, 78);
+    const juce::Rectangle<float> roomPanel   (14.0f, 308.0f, 292.0f, 252.0f);
+    const juce::Rectangle<float> couplePanel (314.0f, 308.0f, 612.0f, 100.0f);
+    const juce::Rectangle<float> openPanel   (314.0f, 416.0f, 276.0f, 144.0f);
+    const juce::Rectangle<float> anisoPanel  (598.0f, 416.0f, 196.0f, 144.0f);
+    const juce::Rectangle<float> occPanel    (802.0f, 416.0f, 124.0f, 144.0f);
+    const juce::Rectangle<float> stripRect   (14.0f, 568.0f, 912.0f, 132.0f);
+
+    constexpr int kStripKnobs = 11;
+    constexpr float kKnobScale = 0.8f;
+
+    void drawDisplay (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        g.setGradientFill (juce::ColourGradient (fab::displayTop, 0.0f, r.getY(), fab::displayBot, 0.0f, r.getBottom(), false));
+        g.fillRoundedRectangle (r, 10.0f);
+        g.setColour (fab::border);
+        g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
+    }
+
+    void caption (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r)
+    {
+        g.setColour (fab::dim);
+        g.setFont (fab::caps (9.0f));
+        g.drawText (t, r, juce::Justification::centredLeft, false);
+    }
+
+    juce::String secText (float s)
+    {
+        return juce::String (s, s < 10.0f ? 2 : 1) + " s";
+    }
+
+    juce::Colour mainColour()    { return fab::blue; }
+    juce::Colour chamberColour() { return fab::amber; }
+    juce::Colour outsideColour() { return fab::teal; }
+}
+
+//==============================================================================
+// Energy decay curve
+//==============================================================================
+void EdcView::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat();
+    drawDisplay (g, b);
+    caption (g, "ENERGY DECAY CURVE", { 16.0f, 8.0f, 200.0f, 16.0f });
+
+    const auto plot = b.withTrimmedLeft (44.0f).withTrimmedRight (16.0f).withTrimmedTop (34.0f).withTrimmedBottom (28.0f);
+    const float secs = view.edcSeconds;
+    const auto yOfDb = [&] (float db) { return plot.getY() + juce::jlimit (0.0f, 60.0f, -db) / 60.0f * plot.getHeight(); };
+
+    // dB grid
+    g.setFont (fab::sans (9.0f));
+    for (int db = 0; db >= -60; db -= 10)
+    {
+        const float y = yOfDb ((float) db);
+        g.setColour (db == 0 || db == -60 ? fab::border : fab::faint);
+        g.drawHorizontalLine ((int) std::round (y), plot.getX(), plot.getRight());
+        g.setColour (fab::dim);
+        g.drawText (juce::String (db), juce::Rectangle<float> (plot.getX() - 40.0f, y - 7.0f, 34.0f, 14.0f), juce::Justification::centredRight, false);
+    }
+    g.setColour (fab::dim);
+    g.drawText ("dB", juce::Rectangle<float> (4.0f, plot.getY() - 20.0f, 30.0f, 12.0f), juce::Justification::centredLeft, false);
+
+    if (! (secs > 0.01f) || ! std::isfinite (secs))
+        return;
+
+    // time grid: at most 8 divisions on a 1-2-5 step
+    {
+        const float steps[] = { 0.1f, 0.2f, 0.5f, 1.0f, 2.0f, 5.0f, 10.0f, 20.0f, 50.0f, 100.0f };
+        float step = steps[9];
+        for (float s : steps) if (secs / s <= 8.0f) { step = s; break; }
+        for (int k = 0; (float) k * step < secs * 0.999f; ++k)
+        {
+            const float t = (float) k * step;
+            const float x = plot.getX() + t / secs * plot.getWidth();
+            if (k > 0)
+            {
+                g.setColour (fab::faint);
+                g.drawVerticalLine ((int) std::round (x), plot.getY(), plot.getBottom());
+            }
+            g.setColour (fab::dim);
+            g.drawText (juce::String (t, step < 1.0f ? 1 : 0) + " s", juce::Rectangle<float> (x - 22.0f, plot.getBottom() + 6.0f, 44.0f, 14.0f),
+                        juce::Justification::centred, false);
+        }
+    }
+
+    {
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (plot.expanded (2.0f).toNearestInt());
+
+        // straight-line decay of the mid-band main room and chamber (what the numbers say, from t = 0)
+        auto refLine = [&] (float rt, juce::Colour c)
+        {
+            if (! (rt > 0.01f)) return;
+            const juce::Line<float> ln (plot.getX(), yOfDb (0.0f), plot.getX() + rt / secs * plot.getWidth(), yOfDb (-60.0f));
+            const float dash[] = { 4.0f, 4.0f };
+            g.setColour (c.withAlpha (0.55f));
+            g.drawDashedLine (ln, dash, 2, 1.0f);
+        };
+        refLine (view.rt60[1], mainColour());
+        refLine (view.rtChamber, chamberColour());
+
+        // the curve, smoothed (Catmull-Rom through the 128 points)
+        constexpr int n = hollow::kEdcPoints;
+        juce::Point<float> pts[n];
+        for (int i = 0; i < n; ++i)
+        {
+            const float db = std::isfinite (view.edc[i]) ? view.edc[i] : -60.0f;
+            pts[i] = { plot.getX() + (float) i / (float) (n - 1) * plot.getWidth(), yOfDb (db) };
+        }
+        juce::Path line;
+        line.startNewSubPath (pts[0]);
+        for (int i = 0; i < n - 1; ++i)
+        {
+            const auto p0 = pts[std::max (i - 1, 0)];
+            const auto p1 = pts[i];
+            const auto p2 = pts[i + 1];
+            const auto p3 = pts[std::min (i + 2, n - 1)];
+            line.cubicTo (p1 + (p2 - p0) / 6.0f, p2 - (p3 - p1) / 6.0f, p2);
+        }
+        juce::Path fill (line);
+        fill.lineTo (pts[n - 1].x, plot.getBottom());
+        fill.lineTo (pts[0].x, plot.getBottom());
+        fill.closeSubPath();
+        g.setGradientFill (juce::ColourGradient (mainColour().withAlpha (0.30f), 0.0f, plot.getY(),
+                                                 mainColour().withAlpha (0.02f), 0.0f, plot.getBottom(), false));
+        g.fillPath (fill);
+        g.setColour (mainColour());
+        g.strokePath (line, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+
+    // RT labels
+    g.setFont (fab::sans (10.0f, true));
+    const juce::Rectangle<float> l1 (b.getRight() - 16.0f - 200.0f, 7.0f, 200.0f, 14.0f), l2 = l1.translated (0.0f, 13.0f);
+    g.setColour (mainColour());
+    g.drawText ("MAIN  RT60  " + secText (view.rt60[1]), l1, juce::Justification::centredRight, false);
+    if (view.rtChamber > 0.0f)
+    {
+        g.setColour (chamberColour());
+        g.drawText ("CHAMBER  RT60  " + secText (view.rtChamber), l2, juce::Justification::centredRight, false);
+    }
+    else
+    {
+        g.setColour (fab::dim);
+        g.drawText ("no chamber", l2, juce::Justification::centredRight, false);
+    }
+}
+
+//==============================================================================
+// Room sketch
+//==============================================================================
+void SketchView::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat();
+    drawDisplay (g, b);
+    caption (g, "ROOM  -  TOP VIEW", { 16.0f, 8.0f, 150.0f, 16.0f });
+
+    const float rw = view.roomW > 0.1f ? view.roomW : 12.0f, rd = view.roomD > 0.1f ? view.roomD : 9.0f;
+    const auto area = b.withTrimmedLeft (22.0f).withTrimmedRight (22.0f).withTrimmedTop (36.0f).withTrimmedBottom (36.0f);
+    const float s = std::min (area.getWidth() / rw, area.getHeight() / rd);
+    const juce::Rectangle<float> r (rw * s, rd * s);
+    const auto room = r.withCentre (area.getCentre());
+
+    g.setColour (fab::body.withAlpha (0.6f));
+    g.fillRect (room);
+
+    // axis weights: lobe + arrows from the centre (x east-west, y north-south), z as a ring
+    const float wx = view.axisWeight[0], wy = view.axisWeight[1], wz = view.axisWeight[2];
+    const float wm = std::max ({ wx, wy, wz, 1.0e-3f });
+    const auto c = room.getCentre();
+    const float lx = juce::jmax (4.0f, wx / wm * room.getWidth() * 0.5f * 0.82f);
+    const float ly = juce::jmax (4.0f, wy / wm * room.getHeight() * 0.5f * 0.82f);
+    const float lz = juce::jmax (3.0f, wz / wm * std::min (room.getWidth(), room.getHeight()) * 0.5f * 0.45f);
+    g.setColour (fab::blue.withAlpha (0.16f));
+    g.fillEllipse (c.x - lx, c.y - ly, 2.0f * lx, 2.0f * ly);
+    g.setColour (fab::blue.withAlpha (0.55f));
+    g.drawEllipse (c.x - lx, c.y - ly, 2.0f * lx, 2.0f * ly, 1.0f);
+    g.setColour (fab::violet.withAlpha (0.22f));
+    g.fillEllipse (c.x - lz, c.y - lz, 2.0f * lz, 2.0f * lz);
+    g.setColour (fab::violet);
+    g.drawEllipse (c.x - lz, c.y - lz, 2.0f * lz, 2.0f * lz, 1.2f);
+    g.setColour (fab::blue);
+    g.drawArrow (juce::Line<float> (c.x, c.y, c.x - lx, c.y), 1.8f, 7.0f, 7.0f);
+    g.drawArrow (juce::Line<float> (c.x, c.y, c.x + lx, c.y), 1.8f, 7.0f, 7.0f);
+    g.drawArrow (juce::Line<float> (c.x, c.y, c.x, c.y - ly), 1.8f, 7.0f, 7.0f);
+    g.drawArrow (juce::Line<float> (c.x, c.y, c.x, c.y + ly), 1.8f, 7.0f, 7.0f);
+
+    // walls in the surface colours; an open wall has a gap in the middle
+    const float gap = juce::jlimit (0.0f, 0.3f, view.eff_open * 0.3f);
+    auto wall = [&] (juce::Point<float> a, juce::Point<float> e, juce::Colour col)
+    {
+        g.setColour (col);
+        const auto m0 = a + (e - a) * (0.5f - gap * 0.5f), m1 = a + (e - a) * (0.5f + gap * 0.5f);
+        g.drawLine (a.x, a.y, m0.x, m0.y, 3.0f);
+        g.drawLine (m1.x, m1.y, e.x, e.y, 3.0f);
+    };
+    wall (room.getTopLeft(),    room.getBottomLeft(),  hollowSurfaceColour (0));   // west
+    wall (room.getTopRight(),   room.getBottomRight(), hollowSurfaceColour (1));   // east
+    wall (room.getTopLeft(),    room.getTopRight(),    hollowSurfaceColour (2));   // north
+    wall (room.getBottomLeft(), room.getBottomRight(), hollowSurfaceColour (3));   // south
+
+    // north marker
+    g.setColour (fab::dim);
+    g.setFont (fab::caps (9.0f));
+    g.drawText ("N", juce::Rectangle<float> (c.x - 8.0f, room.getY() - 15.0f, 16.0f, 12.0f), juce::Justification::centred, false);
+
+    // weights, size and the floor / ceiling colours
+    g.setFont (fab::sans (9.5f, true));
+    g.setColour (fab::text);
+    const auto pct = [] (float w) { return juce::String ((int) std::lround (w * 100.0f)) + "%"; };
+    g.drawText ("X " + pct (wx) + "   Y " + pct (wy) + "   Z " + pct (wz),
+                juce::Rectangle<float> (8.0f, b.getBottom() - 32.0f, b.getWidth() - 16.0f, 13.0f), juce::Justification::centred, false);
+    g.setFont (fab::sans (9.0f));
+    g.setColour (fab::dim);
+    g.drawText (juce::String (view.roomW, 1) + " x " + juce::String (view.roomD, 1) + " x " + juce::String (view.roomH, 1) + " m",
+                juce::Rectangle<float> (10.0f, b.getBottom() - 18.0f, 100.0f, 12.0f), juce::Justification::centredLeft, false);
+    g.setColour (hollowSurfaceColour (4));
+    g.fillRect (b.getRight() - 62.0f, b.getBottom() - 15.0f, 6.0f, 6.0f);
+    g.setColour (hollowSurfaceColour (5));
+    g.fillRect (b.getRight() - 32.0f, b.getBottom() - 15.0f, 6.0f, 6.0f);
+    g.setColour (fab::dim);
+    g.drawText ("fl", juce::Rectangle<float> (b.getRight() - 54.0f, b.getBottom() - 18.0f, 20.0f, 12.0f), juce::Justification::centredLeft, false);
+    g.drawText ("ce", juce::Rectangle<float> (b.getRight() - 24.0f, b.getBottom() - 18.0f, 20.0f, 12.0f), juce::Justification::centredLeft, false);
+}
+
+//==============================================================================
+// Reverb times
+//==============================================================================
+void RtView::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat();
+    drawDisplay (g, b);
+    caption (g, "REVERB TIME", { 16.0f, 8.0f, 150.0f, 16.0f });
+
+    float maxRt = 0.1f;
+    for (float v : { view.rt60[0], view.rt60[1], view.rt60[2], view.rtAxis[0], view.rtAxis[1], view.rtAxis[2], view.rtChamber, view.rtExterior })
+        if (std::isfinite (v)) maxRt = std::max (maxRt, v);
+
+    float y = 26.0f;
+    auto row = [&] (const char* label, float value, juce::Colour col, bool on = true)
+    {
+        g.setColour (fab::dim);
+        g.setFont (fab::caps (8.5f));
+        g.drawText (label, juce::Rectangle<float> (12.0f, y, 66.0f, 13.0f), juce::Justification::centredLeft, false);
+        if (on && value > 0.0f)
+        {
+            const juce::Rectangle<float> bar (80.0f, y + 4.0f, 42.0f, 5.0f);
+            g.setColour (fab::barBg);
+            g.fillRoundedRectangle (bar, 2.0f);
+            g.setColour (col);
+            g.fillRoundedRectangle (bar.withWidth (std::max (2.0f, bar.getWidth() * juce::jlimit (0.0f, 1.0f, value / maxRt))), 2.0f);
+            g.setColour (fab::text);
+            g.setFont (fab::sans (10.0f, true));
+            g.drawText (secText (value), juce::Rectangle<float> (b.getRight() - 52.0f, y, 42.0f, 13.0f), juce::Justification::centredRight, false);
+        }
+        else
+        {
+            g.setColour (fab::dim);
+            g.setFont (fab::sans (10.0f));
+            g.drawText ("-", juce::Rectangle<float> (b.getRight() - 52.0f, y, 42.0f, 13.0f), juce::Justification::centredRight, false);
+        }
+        y += 14.0f;
+    };
+
+    row ("LOW <250",  view.rt60[0], mainColour());
+    row ("MID 1k",    view.rt60[1], mainColour());
+    row ("HIGH >4k",  view.rt60[2], mainColour());
+    y += 4.0f;
+    row ("AXIS X",    view.rtAxis[0], fab::teal);
+    row ("AXIS Y",    view.rtAxis[1], fab::teal);
+    row ("AXIS Z",    view.rtAxis[2], fab::teal);
+    y += 4.0f;
+    row ("CHAMBER",   view.rtChamber, chamberColour(), view.rtChamber > 0.0f);
+    row ("OUTSIDE",   view.rtExterior, outsideColour(), view.eff_open > 0.003f && view.exteriorDb > -100.0f);
+
+    g.setColour (fab::dim);
+    g.setFont (fab::sans (9.0f));
+    g.drawText (juce::String (view.volume, 0) + " m3,  free path " + juce::String (view.meanFreePath, 1) + " m",
+                juce::Rectangle<float> (10.0f, b.getBottom() - 16.0f, b.getWidth() - 20.0f, 12.0f), juce::Justification::centredLeft, false);
+}
+
+//==============================================================================
+// Speakers
+//==============================================================================
+void SpeakerView::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat();
+    drawDisplay (g, b);
+    caption (g, "SPEAKERS  -  TAIL ONLY", { 16.0f, 6.0f, 200.0f, 14.0f });
+
+    struct Spk { const char* name; int engineCh; };
+    const Spk spks[7] = { { "L", hollow::OutL }, { "R", hollow::OutR }, { "C", hollow::OutC }, { "Ls", hollow::OutLs },
+                          { "Rs", hollow::OutRs }, { "Lsr", hollow::OutLsr }, { "Rsr", hollow::OutRsr } };
+    const float cell = (b.getWidth() - 24.0f) / 7.0f;
+    for (int i = 0; i < 7; ++i)
+    {
+        const float db = view.outPeakDb[spks[i].engineCh];
+        const float f = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
+        const float cx = 12.0f + cell * ((float) i + 0.5f);
+        const juce::Rectangle<float> bar (cx - 9.0f, 24.0f, 18.0f, 34.0f);
+        g.setColour (fab::barBg);
+        g.fillRoundedRectangle (bar, 3.0f);
+        g.setColour (i < 3 ? fab::blue : (i < 5 ? fab::teal : fab::violet));
+        g.fillRoundedRectangle (bar.withTop (bar.getBottom() - std::max (2.0f, bar.getHeight() * f)), 3.0f);
+        g.setColour (fab::dim);
+        g.setFont (fab::caps (8.5f));
+        g.drawText (spks[i].name, juce::Rectangle<float> (cx - cell * 0.5f, 60.0f, cell, 14.0f), juce::Justification::centred, false);
+    }
+}
+
+//==============================================================================
+// Editor
+//==============================================================================
+HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
+    : proc (p),
+      edc (p, view), sketch (p, view), rt (p, view), spk (p, view),
+      kSize   ("SIZE",       " x",  2, fab::blue),
+      kPre    ("PRE-DELAY",  " ms", 1, fab::blue),
+      kOnset  ("ONSET",      " ms", 0, fab::blue),
+      kTail   ("TAIL",       " dB", 1, fab::teal),
+      kLow    ("LOW DECAY",  " x",  2, fab::teal),
+      kHigh   ("HIGH DECAY", " x",  2, fab::teal),
+      kAxisS  ("AXIS",       "",    2, fab::violet),
+      kOccS   ("OCCUPANCY",  "",    2, fab::violet),
+      kOpenS  ("OPEN",       "",    2, fab::violet),
+      kMix    ("MIX",        " %",  0, fab::amber),
+      kOut    ("OUTPUT",     " dB", 1, fab::amber),
+      kOpen   ("OPENNESS",   "",    2, fab::violet),
+      kAxis   ("AXIS AMOUNT", "",   2, fab::violet),
+      kOcc    ("OCCUPANCY",  "",    2, fab::violet),
+      mW      ("WIDTH",  " m", 1, fab::blue),
+      mD      ("DEPTH",  " m", 1, fab::blue),
+      mH      ("HEIGHT", " m", 1, fab::blue),
+      mSize   ("SIZE",   " x", 2, fab::blue),
+      mCSize  ("SIZE",    " x",  2, fab::amber),
+      mCDecay ("DECAY",   " x",  2, fab::amber),
+      mDoorway ("DOORWAY", "",   2, fab::amber),
+      mCLevel ("LEVEL",   " dB", 1, fab::amber),
+      mOpenSpeed ("OPEN SPEED", " s", 2, fab::teal),
+      mOutLevel  ("OUTSIDE LEVEL", " dB", 1, fab::teal),
+      sChamber ("CHAMBER ON", fab::amber),
+      sPreview ("HEADPHONE PREVIEW", fab::teal),
+      chamberMat  (p.apvts, "chamberMaterial", [] { juce::StringArray s; for (int i = 0; i < hollow::Engine::numMaterials(); ++i) s.add (hollow::Engine::materialName (i)); return s; }(), "CHAMBER MATERIAL", -1),
+      outsideType (p.apvts, "outsideType", [] { juce::StringArray s; for (int i = 0; i < hollow::Engine::numOutsideTypes(); ++i) s.add (hollow::Engine::outsideTypeName (i)); return s; }(), "OUTSIDE", -1),
+      undo (*this, p.editorState, p.undoParams()),
+      lastFolder (roomfiles::defaultFolder())
+{
+    {
+        juce::StringArray matNames;
+        for (int i = 0; i < hollow::Engine::numMaterials(); ++i) matNames.add (hollow::Engine::materialName (i));
+        const char* ids[6]  = { "matW", "matE", "matN", "matS", "matFloor", "matCeil" };
+        const char* caps[6] = { "WEST", "EAST", "NORTH", "SOUTH", "FLOOR", "CEILING" };
+        for (int i = 0; i < 6; ++i)
+        {
+            mats[i] = std::make_unique<HlChoice> (p.apvts, ids[i], matNames, caps[i], i);
+            mats[i]->setTooltip (p.paramHelp (ids[i]));
+            addAndMakeVisible (*mats[i]);
+        }
+    }
+
+    undoButton.onClick = [this] { undo.step (true); };
+    redoButton.onClick = [this] { undo.step (false); };
+    undoButton.setTooltip ("Undo (Ctrl/Cmd + Z)");
+    redoButton.setTooltip ("Redo (Ctrl/Cmd + Shift + Z)");
+    undo.ignore (&undoButton); undo.ignore (&redoButton);
+    addAndMakeVisible (undoButton);
+    addAndMakeVisible (redoButton);
+    addChildComponent (storeLink);
+    setWantsKeyboardFocus (true);
+    fab::applyStyle();
+    addAndMakeVisible (styleSwitch);
+    addAndMakeVisible (presetBar);
+    helpButton.accent = [] { return fab::blue; };
+    helpButton.ink    = [] { return fab::text; };
+    helpButton.edge   = [] { return fab::border; };
+    helpButton.fill   = [] { return fab::bar; };
+    addAndMakeVisible (helpButton);
+    for (int i = 0; i < HollowAudioProcessor::presetCount(); ++i)
+        presetBar.names.add (HollowAudioProcessor::presetName (i));
+    presetBar.onSelect = [this] (int i) { proc.applyPreset (i); presetBar.setState (i, false); };
+    presetBar.addExtraItems = [this] (juce::PopupMenu& m) { sk::extra::addUserPresetItems (m, proc.userPresets, proc.editorState.userPreset, 1000); };
+    presetBar.onExtra = [this] (int r)
+    {
+        sk::extra::handleMenu (r, 1000, *this, proc.userPresets, proc.presetParams(), proc.editorState.userPreset,
+                               [this] { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); });
+    };
+    presetBar.overrideName = proc.editorState.userPreset;
+    presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
+    presetBar.setTooltip ("Click for the list (and your own presets); the arrows step through.");
+    setSize (kW, kH);
+
+    for (auto* c : std::initializer_list<juce::Component*> { &edc, &sketch, &rt, &spk })
+        addAndMakeVisible (*c);
+    edc.setTooltip ("The energy decay curve of the whole tail: level in dB against time. A coupled chamber shows as two slopes: a fast one, then a slow one. The dashed lines are the straight-line decay of the main room and of the chamber.");
+    sketch.setTooltip ("The room from above, north up. Walls are coloured like their selectors (floor and ceiling are in the key). Gaps in the walls are the open doors and windows. The blue lobe and arrows show which directions ring the most; the ring is the up-and-down share.");
+    rt.setTooltip ("Reverb time (how long the tail takes to fall by 60 dB) in the low, mid and high bands, along each axis, in the chamber and outside.");
+    spk.setTooltip ("The tail in the seven speakers, live. The dry sound is not shown.");
+
+    for (auto* k : { &kSize, &kPre, &kOnset, &kTail, &kLow, &kHigh, &kAxisS, &kOccS, &kOpenS, &kMix, &kOut })
+    {
+        k->setScale (kKnobScale);
+        addAndMakeVisible (*k);
+    }
+    for (auto* k : { &kOpen, &kAxis, &kOcc })
+        addAndMakeVisible (*k);
+    for (auto* c : std::initializer_list<juce::Component*> { &mW, &mD, &mH, &mSize, &mCSize, &mCDecay, &mDoorway, &mCLevel, &mOpenSpeed, &mOutLevel,
+                                                            &sChamber, &sPreview, &chamberMat, &outsideType,
+                                                            &saveButton, &loadButton, &lastButton, &optionsButton })
+        addAndMakeVisible (*c);
+
+    saveButton.onClick = [this] { saveRoom(); };
+    loadButton.onClick = [this] { loadRoom(); };
+    lastButton.onClick = [this] { useLastRoom(); };
+    saveButton.setTooltip ("Saves this room (size, walls, positions, seed, occupancy, openings) as a .room file that Masonry and Hollow can load. It also becomes the last room.");
+    loadButton.setTooltip ("Loads a .room file made by Masonry or Hollow. Only the room changes; the tail settings stay as they are.");
+    lastButton.setTooltip ("Loads the room most recently saved from Masonry or Hollow on this computer. Save a room in Masonry, then press this to give Hollow the same room.");
+    optionsButton.onClick = [this] { showOptions(); };
+    optionsButton.setTooltip ("Extra settings: stereo input, LFE send, seed.");
+
+    auto& s = proc.apvts;
+    auto sl = [&] (const char* id, juce::Slider& c) { sliderAtts.push_back (std::make_unique<SliderAtt> (s, id, c)); };
+    auto bt = [&] (const char* id, juce::Button& c) { buttonAtts.push_back (std::make_unique<ButtonAtt> (s, id, c)); };
+    sl ("sizeScale", kSize); sl ("preDelayMs", kPre); sl ("onsetMs", kOnset); sl ("tailLevelDb", kTail);
+    sl ("lowDecayMult", kLow); sl ("highDecayMult", kHigh); sl ("axisAmount", kAxisS); sl ("occupancy", kOccS);
+    sl ("openness", kOpenS); sl ("mix", kMix); sl ("trimDb", kOut);
+    sl ("openness", kOpen); sl ("axisAmount", kAxis); sl ("occupancy", kOcc);
+    sl ("roomW", mW); sl ("roomD", mD); sl ("roomH", mH); sl ("sizeScale", mSize);
+    sl ("chamberSize", mCSize); sl ("chamberDecay", mCDecay); sl ("doorway", mDoorway); sl ("chamberLevelDb", mCLevel);
+    sl ("openSpeed", mOpenSpeed); sl ("outsideLevelDb", mOutLevel);
+    bt ("chamberOn", sChamber); bt ("preview", sPreview);
+
+    const std::pair<juce::Component*, const char*> helps[] = {
+        { &kSize, "sizeScale" }, { &kPre, "preDelayMs" }, { &kOnset, "onsetMs" }, { &kTail, "tailLevelDb" },
+        { &kLow, "lowDecayMult" }, { &kHigh, "highDecayMult" }, { &kAxisS, "axisAmount" }, { &kOccS, "occupancy" },
+        { &kOpenS, "openness" }, { &kMix, "mix" }, { &kOut, "trimDb" },
+        { &kOpen, "openness" }, { &kAxis, "axisAmount" }, { &kOcc, "occupancy" },
+        { &mW, "roomW" }, { &mD, "roomD" }, { &mH, "roomH" }, { &mSize, "sizeScale" },
+        { &mCSize, "chamberSize" }, { &mCDecay, "chamberDecay" }, { &mDoorway, "doorway" }, { &mCLevel, "chamberLevelDb" },
+        { &mOpenSpeed, "openSpeed" }, { &mOutLevel, "outsideLevelDb" },
+        { &sChamber, "chamberOn" }, { &sPreview, "preview" }, { &chamberMat, "chamberMaterial" }, { &outsideType, "outsideType" } };
+    for (auto& h : helps)
+        if (auto* tc = dynamic_cast<juce::SettableTooltipClient*> (h.first)) tc->setTooltip (proc.paramHelp (h.second));
+
+    // Double-click a knob to return it to its default
+    const hollow::Params d;
+    kSize.setDoubleClickReturnValue (true, d.sizeScale);   kPre.setDoubleClickReturnValue (true, d.preDelayMs);
+    kOnset.setDoubleClickReturnValue (true, d.onsetMs);    kTail.setDoubleClickReturnValue (true, d.tailLevelDb);
+    kLow.setDoubleClickReturnValue (true, d.lowDecayMult); kHigh.setDoubleClickReturnValue (true, d.highDecayMult);
+    for (auto* k : { &kAxisS, &kAxis }) k->setDoubleClickReturnValue (true, d.axisAmount);
+    for (auto* k : { &kOccS, &kOcc })   k->setDoubleClickReturnValue (true, d.occupancy);
+    for (auto* k : { &kOpenS, &kOpen }) k->setDoubleClickReturnValue (true, d.openness);
+    kMix.setDoubleClickReturnValue (true, 35.0);           kOut.setDoubleClickReturnValue (true, 0.0);
+    mSize.setDoubleClickReturnValue (true, d.sizeScale);
+    mW.setDoubleClickReturnValue (true, d.roomW); mD.setDoubleClickReturnValue (true, d.roomD); mH.setDoubleClickReturnValue (true, d.roomH);
+    mCSize.setDoubleClickReturnValue (true, d.chamberSize); mCDecay.setDoubleClickReturnValue (true, d.chamberDecay);
+    mDoorway.setDoubleClickReturnValue (true, d.doorway);   mCLevel.setDoubleClickReturnValue (true, d.chamberLevelDb);
+    mOpenSpeed.setDoubleClickReturnValue (true, d.openSpeed); mOutLevel.setDoubleClickReturnValue (true, d.outsideLevelDb);
+
+    proc.getView (view);
+    startTimerHz (30);
+}
+
+HollowAudioProcessorEditor::~HollowAudioProcessorEditor() { stopTimer(); }
+
+void HollowAudioProcessorEditor::setParamGesture (int idx, float v)
+{
+    if (auto* p = proc.param (idx))
+    {
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (p->convertTo0to1 (v));
+        p->endChangeGesture();
+    }
+}
+
+void HollowAudioProcessorEditor::showOptions()
+{
+    juce::PopupMenu m;
+    m.addItem (1, "Stereo input (left and right feed different parts of the tail)", true, proc.raw (hp::StereoIn) > 0.5f);
+    m.addSeparator();
+    m.addSectionHeader ("LFE SEND");
+    const float lfe[4] = { 0.0f, 0.25f, 0.5f, 1.0f };
+    for (int i = 0; i < 4; ++i) m.addItem (20 + i, juce::String ((int) (lfe[i] * 100)) + " %", true, std::abs (proc.raw (hp::LfeSend) - lfe[i]) < 0.01f);
+    m.addSeparator();
+    m.addSectionHeader ("SEED");
+    m.addItem (30, "Seed " + juce::String ((int) std::lround (proc.raw (hp::Seed))) + ": pick another at random");
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&optionsButton),
+                     [safe = juce::Component::SafePointer<HollowAudioProcessorEditor> (this), lfe] (int r)
+                     {
+                         if (safe == nullptr || r <= 0) return;
+                         auto& e = *safe;
+                         if (r == 1) e.setParamGesture (hp::StereoIn, e.proc.raw (hp::StereoIn) > 0.5f ? 0.0f : 1.0f);
+                         else if (r >= 20 && r <= 23) e.setParamGesture (hp::LfeSend, lfe[r - 20]);
+                         else if (r == 30) e.setParamGesture (hp::Seed, (float) juce::Random::getSystemRandom().nextInt (1000));
+                     });
+}
+
+//==============================================================================
+// Room link
+void HollowAudioProcessorEditor::setStatus (const juce::String& text, bool ok)
+{
+    statusText = text;
+    statusOk = ok;
+    statusUntil = juce::Time::getMillisecondCounter() + 5000u;
+    repaint (roomPanel.toNearestInt());
+}
+
+void HollowAudioProcessorEditor::saveRoom()
+{
+    const juce::String text = proc.roomToText();
+    chooser = std::make_unique<juce::FileChooser> ("Save room", lastFolder.getChildFile ("Room.room"), "*.room");
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                              | juce::FileBrowserComponent::warnAboutOverwriting,
+                          [safe = juce::Component::SafePointer<HollowAudioProcessorEditor> (this), text] (const juce::FileChooser& fc)
+                          {
+                              if (safe == nullptr) return;
+                              auto f = fc.getResult();
+                              if (f == juce::File()) return;   // cancelled
+                              f = roomfiles::withRoomExtension (f);
+                              if (! roomfiles::writeText (f, text))
+                              {
+                                  safe->setStatus ("Could not save the room file", false);
+                                  return;
+                              }
+                              safe->lastFolder = f.getParentDirectory();
+                              const bool shared = roomfiles::writeLastRoom (text);
+                              safe->setStatus (shared ? "Room saved" : "Room saved (could not update the last room)", shared);
+                          });
+}
+
+void HollowAudioProcessorEditor::loadRoom()
+{
+    chooser = std::make_unique<juce::FileChooser> ("Load room", lastFolder, "*.room");
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [safe = juce::Component::SafePointer<HollowAudioProcessorEditor> (this)] (const juce::FileChooser& fc)
+                          {
+                              if (safe == nullptr) return;
+                              const auto f = fc.getResult();
+                              if (f == juce::File()) return;   // cancelled
+                              safe->lastFolder = f.getParentDirectory();
+                              juce::String text;
+                              if (! roomfiles::readText (f, text))      safe->setStatus ("Could not read the file", false);
+                              else if (! safe->proc.applyRoomText (text)) safe->setStatus ("Not a room file", false);
+                              else                                       safe->setStatus ("Room loaded", true);
+                          });
+}
+
+void HollowAudioProcessorEditor::useLastRoom()
+{
+    if (! roomfiles::lastRoomExists()) { setStatus ("No saved room yet", false); return; }
+    juce::String text;
+    if (! roomfiles::readLastRoom (text))   setStatus ("Could not read the last room", false);
+    else if (! proc.applyRoomText (text))   setStatus ("Not a room file", false);
+    else                                    setStatus ("Last room loaded", true);
+}
+
+//==============================================================================
+void HollowAudioProcessorEditor::timerCallback()
+{
+    proc.getView (view);
+    presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
+    if (presetBar.overrideName != proc.editorState.userPreset) { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); }
+    undo.tick();
+    undoButton.setEnabled (undo.canUndo());
+    redoButton.setEnabled (undo.canRedo());
+    const bool stereoOut = proc.outputChannels() == 2;
+    sPreview.setEnabled (! stereoOut);
+    sPreview.setAlpha (stereoOut ? 0.5f : 1.0f);
+
+    // the chamber controls are inactive while the chamber is off
+    const bool ch = proc.raw (hp::ChamberOn) > 0.5f;
+    for (auto* c : std::initializer_list<juce::Component*> { &mCSize, &mCDecay, &mDoorway, &mCLevel, &chamberMat })
+        c->setAlpha (ch ? 1.0f : 0.4f);
+    chamberMat.setEnabled (ch);
+    mOutLevel.setAlpha (proc.raw (hp::Openness) > 0.0f ? 1.0f : 0.5f);
+
+    if (statusText.isNotEmpty() && juce::Time::getMillisecondCounter() > statusUntil)
+    {
+        statusText.clear();
+        repaint (roomPanel.toNearestInt());
+    }
+
+    edc.repaint();
+    sketch.repaint();
+    rt.repaint();
+    spk.repaint();
+    repaint (openPanel.toNearestInt());    // live open-area readout
+    repaint (anisoPanel.toNearestInt());   // live axis shares
+}
+
+void HollowAudioProcessorEditor::styleChanged()
+{
+    fab::applyStyle();
+    repaint();
+    for (auto* c : getChildren())
+        c->repaint();
+}
+
+void HollowAudioProcessorEditor::resized()
+{
+    // bottom strip
+    {
+        const float cell = stripRect.getWidth() / (float) kStripKnobs;
+        FabKnob* knobs[kStripKnobs] = { &kSize, &kPre, &kOnset, &kTail, &kLow, &kHigh, &kAxisS, &kOccS, &kOpenS, &kMix, &kOut };
+        for (int i = 0; i < kStripKnobs; ++i)
+            knobs[i]->setBounds ((int) std::round (stripRect.getX() + cell * (float) i), (int) stripRect.getY() + 30,
+                                 (int) std::round (cell), (int) std::round (120.0f * kKnobScale));
+    }
+
+    edc.setBounds (edcRect);
+    sketch.setBounds (sketchRect);
+    rt.setBounds (rtRect);
+    spk.setBounds (spkRect);
+
+    // header
+    presetBar.setBounds (160, 7, 244, 26);
+    helpButton.setBounds (408, 8, 24, 24);
+    undoButton.setBounds (438, 7, 28, 26);
+    redoButton.setBounds (470, 7, 28, 26);
+    optionsButton.setBounds (514, 8, 84, 24);
+    styleSwitch.setBounds (kW - 14 - 140, 8, 140, 24);
+
+    // room panel
+    {
+        const int x = (int) roomPanel.getX() + 12, y = (int) roomPanel.getY();
+        mW.setBounds (x, y + 26, 128, 28);       mD.setBounds (x + 140, y + 26, 128, 28);
+        mH.setBounds (x, y + 58, 128, 28);       mSize.setBounds (x + 140, y + 58, 128, 28);
+        for (int i = 0; i < 6; ++i)
+            mats[i]->setBounds (x + (i % 3) * 92, y + 108 + (i / 3) * 38, 88, 34);
+        saveButton.setBounds (x, y + 194, 80, 20);
+        loadButton.setBounds (x + 86, y + 194, 80, 20);
+        lastButton.setBounds (x + 172, y + 194, 96, 20);
+    }
+
+    // coupled room
+    {
+        const int x = (int) couplePanel.getX(), y = (int) couplePanel.getY();
+        sChamber.setBounds (x + 12, y + 26, 172, 20);
+        chamberMat.setBounds (x + 12, y + 54, 172, 34);
+        mCSize.setBounds (x + 200, y + 28, 196, 28);   mCDecay.setBounds (x + 408, y + 28, 196, 28);
+        mDoorway.setBounds (x + 200, y + 62, 196, 28); mCLevel.setBounds (x + 408, y + 62, 196, 28);
+    }
+
+    // openings
+    {
+        const int x = (int) openPanel.getX(), y = (int) openPanel.getY();
+        kOpen.setBounds (x + 6, y + 22, 104, 120);
+        outsideType.setBounds (x + 118, y + 24, 150, 32);
+        mOpenSpeed.setBounds (x + 118, y + 60, 150, 28);
+        mOutLevel.setBounds (x + 118, y + 90, 150, 28);
+    }
+
+    kAxis.setBounds ((int) anisoPanel.getX() + 6, (int) anisoPanel.getY() + 22, 104, 120);
+    kOcc.setBounds ((int) occPanel.getX() + 10, (int) occPanel.getY() + 22, 104, 120);
+
+    storeLink.setBounds (14, kH - 28, 240, 22);
+    sPreview.setBounds (kW - 14 - 220, kH - 28, 220, 24);
+}
+
+void HollowAudioProcessorEditor::paint (juce::Graphics& g)
+{
+    g.fillAll (fab::bg);
+
+    // ---------- Top bar ----------
+    g.setColour (fab::bar);
+    g.fillRect (0, 0, kW, 40);
+    g.setColour (fab::border);
+    g.fillRect (0, 40, kW, 1);
+
+    if (grimoire::on())
+    {
+        grimoire::background (g, getLocalBounds().toFloat());
+        g.setColour (fab::bar.withAlpha (0.6f));
+        g.fillRect (0, 0, kW, 40);
+        g.setColour (fab::border);
+        g.fillRect (0, 40, kW, 1);
+        grimoire::title (g, "Hol", "low", juce::Rectangle<float> (20.0f, 2.0f, 160.0f, 38.0f), 22.0f);
+    }
+    else
+    {
+        juce::AttributedString title;
+        title.setJustification (juce::Justification::centredLeft);
+        title.append ("HOL", fab::sans (15.0f, true), fab::text);
+        title.append ("LOW", fab::sans (15.0f, true), fab::blue);
+        title.draw (g, juce::Rectangle<float> (20.0f, 0.0f, 120.0f, 40.0f));
+    }
+
+    // ---------- Panels ----------
+    auto panel = [&g] (juce::Rectangle<float> r, const char* name, juce::Colour col)
+    {
+        g.setColour (fab::strip);
+        g.fillRoundedRectangle (r, 10.0f);
+        g.setColour (fab::border);
+        g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
+        g.setColour (col.interpolatedWith (fab::dim, 0.35f));
+        g.setFont (fab::caps (9.0f));
+        g.drawText (name, juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 6.0f, r.getWidth() - 24.0f, 16.0f),
+                    juce::Justification::centredLeft, false);
+    };
+    panel (roomPanel, "ROOM", fab::blue);
+    panel (couplePanel, "COUPLED ROOM", fab::amber);
+    panel (openPanel, "OPENINGS", fab::teal);
+    panel (anisoPanel, "ANISOTROPY", fab::violet);
+    panel (occPanel, "OCCUPANCY", fab::violet);
+
+    g.setFont (fab::sans (9.0f));
+    g.setColour (fab::dim);
+    g.drawText ("WALL MATERIALS", juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 92.0f, 200.0f, 14.0f),
+                juce::Justification::centredLeft, false);
+    g.drawText ("ROOM LINK  (with Masonry)", juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 178.0f, 200.0f, 14.0f),
+                juce::Justification::centredLeft, false);
+    if (statusText.isNotEmpty())
+    {
+        g.setColour (statusOk ? fab::teal : fab::amber);
+        g.setFont (fab::sans (10.5f, true));
+        g.drawText (statusText, juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 220.0f, roomPanel.getWidth() - 24.0f, 16.0f),
+                    juce::Justification::centredLeft, false);
+    }
+    g.setColour (fab::dim);
+    g.setFont (fab::sans (9.0f));
+    g.drawText ("a second room joined through a doorway: two decay slopes",
+                juce::Rectangle<float> (couplePanel.getX() + 200.0f, couplePanel.getY() + 6.0f, 404.0f, 16.0f), juce::Justification::centredRight, false);
+
+    // openings readout
+    {
+        const float x = openPanel.getX() + 118.0f, y = openPanel.getY() + 122.0f;
+        g.setColour (fab::text);
+        g.setFont (fab::sans (10.0f, true));
+        g.drawText ("open " + juce::String (view.openArea, 1) + " m2  (" + juce::String ((int) std::lround (view.eff_open * 100.0f)) + "% now)",
+                    juce::Rectangle<float> (x, y, 152.0f, 14.0f), juce::Justification::centredLeft, false);
+    }
+
+    // anisotropy readout
+    {
+        const float x = anisoPanel.getX() + 114.0f, y = anisoPanel.getY() + 30.0f;
+        g.setColour (fab::dim);
+        g.setFont (fab::sans (9.0f));
+        g.drawText ("share of the tail", juce::Rectangle<float> (x, y, 78.0f, 12.0f), juce::Justification::centredLeft, false);
+        const char* names[3] = { "X  W-E", "Y  N-S", "Z  up", };
+        for (int i = 0; i < 3; ++i)
+        {
+            g.setColour (fab::text);
+            g.setFont (fab::sans (10.0f, true));
+            g.drawText (juce::String (names[i]) + "  " + juce::String ((int) std::lround (view.axisWeight[i] * 100.0f)) + "%",
+                        juce::Rectangle<float> (x, y + 18.0f + 15.0f * (float) i, 80.0f, 14.0f), juce::Justification::centredLeft, false);
+        }
+        g.setColour (fab::dim);
+        g.setFont (fab::sans (9.0f));
+        g.drawFittedText ("0 = even room. More: each direction rings on its own.",
+                          juce::Rectangle<float> (x, y + 68.0f, 78.0f, 40.0f).toNearestInt(), juce::Justification::topLeft, 4, 0.9f);
+    }
+
+    // ---------- Bottom strip ----------
+    g.setColour (fab::strip);
+    g.fillRoundedRectangle (stripRect, 10.0f);
+    g.setColour (fab::border);
+    g.drawRoundedRectangle (stripRect.reduced (0.5f), 10.0f, 1.0f);
+
+    struct Section { const char* name; int start; int count; juce::Colour col; };
+    const Section sections[] = { { "ROOM", 0, 3, fab::blue }, { "TAIL", 3, 3, fab::teal }, { "FEATURES", 6, 3, fab::violet }, { "OUTPUT", 9, 2, fab::amber } };
+    const float cell = stripRect.getWidth() / (float) kStripKnobs;
+    for (const auto& s : sections)
+    {
+        const float x0 = stripRect.getX() + cell * (float) s.start + 8.0f;
+        const float x1 = stripRect.getX() + cell * (float) (s.start + s.count) - 8.0f;
+        g.setColour (s.col.interpolatedWith (fab::dim, 0.35f));
+        g.setFont (fab::caps (9.0f));
+        g.drawText (s.name, juce::Rectangle<float> (x0, stripRect.getY() + 8.0f, x1 - x0, 16.0f), juce::Justification::centred, false);
+        g.setColour (s.col.interpolatedWith (fab::strip, 0.62f));
+        g.fillRect (x0, stripRect.getY() + 26.0f, x1 - x0, 1.0f);
+    }
+
+    grimoire::credit (g, juce::Rectangle<float> (260.0f, stripRect.getBottom() + 6.0f, (float) kW - 520.0f, 16.0f),
+                      fab::dim.withAlpha (0.8f), juce::Justification::centred);
+}

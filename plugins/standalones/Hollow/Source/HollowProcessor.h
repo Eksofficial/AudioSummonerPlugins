@@ -1,0 +1,114 @@
+#pragma once
+
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <array>
+#include <atomic>
+#include <memory>
+#include "SummonerKit/SkExtras.h"
+#include "SummonerKit/SkSpatial.h"
+#include "HollowDsp.h"
+
+// Parameter indices (ids = hollow::Params field names; the six walls use Masonry's ids)
+namespace hp
+{
+    enum Idx
+    {
+        RoomW, RoomD, RoomH, SrcX, SrcY, SrcZ, LisX, LisY, LisZ, Size, Seed,
+        MatW, MatE, MatN, MatS, MatFloor, MatCeil,
+        Occupancy, Openness, OpenSpeed, OutsideType, OutsideLevel,
+        ChamberOn, ChamberSize, ChamberMat, ChamberDecay, Doorway, ChamberLevel,
+        Axis, LowDecay, HighDecay, PreDelay, Onset, StereoIn,
+        TailLevel, LfeSend, Trim,
+        Mix, Preview,
+        Count
+    };
+
+    inline const char* const ids[Count] = {
+        "roomW", "roomD", "roomH", "srcX", "srcY", "srcZ", "lisX", "lisY", "lisZ", "sizeScale", "seed",
+        "matW", "matE", "matN", "matS", "matFloor", "matCeil",
+        "occupancy", "openness", "openSpeed", "outsideType", "outsideLevelDb",
+        "chamberOn", "chamberSize", "chamberMaterial", "chamberDecay", "doorway", "chamberLevelDb",
+        "axisAmount", "lowDecayMult", "highDecayMult", "preDelayMs", "onsetMs", "stereoIn",
+        "tailLevelDb", "lfeSend", "trimDb",
+        "mix", "preview"
+    };
+}
+
+class HollowAudioProcessor : public juce::AudioProcessor
+{
+public:
+    static constexpr int numOut = 8;
+    static constexpr int chunk  = 512;
+
+    HollowAudioProcessor();
+    ~HollowAudioProcessor() override = default;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return "Hollow"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 30.0; }
+
+    int getNumPrograms() override;
+    int getCurrentProgram() override { return currentPreset.load(); }
+    void setCurrentProgram (int index) override { applyPreset (index); }
+    const juce::String getProgramName (int index) override { return presetName (index); }
+    void changeProgramName (int, const juce::String&) override {}
+    static int presetCount();
+    static juce::String presetName (int index);
+    void applyPreset (int index);
+    int  getPresetIndex() const { return currentPreset.load(); }
+    bool presetIsEdited() const;
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    // ---- used by the editor ----
+    void  getView (hollow::View& v) const { engine->fillView (v); }   // any thread
+    float raw (int idx) const { return pv[(size_t) idx]->load(); }
+    juce::RangedAudioParameter* param (int idx) const { return apvts.getParameter (hp::ids[idx]); }
+    int   outputChannels() const { return outChannels.load(); }
+    hollow::Params readParams() const;   // the engine parameters as they stand (trim left at 0: applied here)
+
+    // Room link (message thread). roomToText: the room as the text of a .room file.
+    // applyRoomText: false if the text is not a room file; otherwise sets the room parameters
+    // (size, walls, positions, seed, occupancy, openness) as ONE undo step and leaves the rest alone.
+    juce::String roomToText() const;
+    bool applyRoomText (const juce::String& text);
+
+    juce::AudioProcessorValueTreeState apvts;
+
+    sk::extra::EditorState editorState;
+    sk::extra::UserPresets userPresets { "Hollow" };
+    // user presets: the room and its features (what the factory presets set), plus Trim, LFE send, Stereo input; not Mix / Preview
+    sk::extra::ParamSet presetParams();
+    // undo / redo covers every control except the headphone preview
+    sk::extra::ParamSet undoParams();
+    juce::String paramHelp (const juce::String& id) const;
+
+private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
+    std::array<std::atomic<float>*, hp::Count> pv {};
+    std::atomic<int> currentPreset { 0 };
+    std::atomic<int> outChannels { 8 };
+
+    std::unique_ptr<hollow::Engine> engine;   // heap only
+    std::array<sk::BinObj, numOut> binObj;    // headphone preview: the 7.1 speakers at your ears
+
+    float inL[chunk] = {}, inR[chunk] = {};
+    float eOut[numOut][chunk] = {};
+
+    double fs = 44100.0;
+    juce::SmoothedValue<float> smWet, smDry, smOut;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HollowAudioProcessor)
+};

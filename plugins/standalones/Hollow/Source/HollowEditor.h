@@ -1,0 +1,249 @@
+#pragma once
+
+#include "HollowProcessor.h"
+#include "../../Upmix71/Source/FabUI.h"   // look and feel shared with the other standalones
+#include "SummonerKit/SkHelp.h"
+#include <functional>
+#include <memory>
+#include <vector>
+
+//==============================================================================
+// Colours per surface (W E N S Floor Ceiling), the same as Masonry's plan.
+inline juce::Colour hollowSurfaceColour (int s)
+{
+    switch (s)
+    {
+        case 0: return fab::blue;
+        case 1: return fab::teal;
+        case 2: return fab::violet;
+        case 3: return fab::amber;
+        case 4: return juce::Colour (0xff7fb069);
+        case 5: return juce::Colour (0xffc77f9a);
+        default: return fab::dim;
+    }
+}
+
+// A plain text button in the Fab style.
+class HlTextButton : public juce::Button
+{
+public:
+    explicit HlTextButton (const juce::String& t) : juce::Button (t) {}
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        const auto b = getLocalBounds().toFloat().reduced (0.5f);
+        const auto acc = grimoire::on() ? grimoire::col::ember : fab::blue;
+        g.setColour (down ? acc.withAlpha (0.3f) : (over ? acc.withAlpha (0.12f) : juce::Colours::transparentBlack));
+        g.fillRoundedRectangle (b, 4.0f);
+        g.setColour (acc);
+        g.drawRoundedRectangle (b, 4.0f, 1.0f);
+        g.setFont (fab::sans (10.0f, true));
+        g.drawText (getButtonText(), b, juce::Justification::centred, false);
+    }
+};
+
+// Horizontal mini slider: caption and value above a thin track.
+class HlMiniSlider : public juce::Slider
+{
+public:
+    HlMiniSlider (const juce::String& labelText, const juce::String& suffixText, int decimalPlaces, const juce::Colour& accentColour)
+        : label (labelText), suffix (suffixText), decimals (decimalPlaces), accentRef (&accentColour)
+    {
+        setSliderStyle (juce::Slider::LinearHorizontal);
+        setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        const auto b = getLocalBounds().toFloat();
+        const float pos = (float) valueToProportionOfLength (getValue());
+        g.setColour (fab::dim);
+        g.setFont (fab::caps (9.0f));
+        g.drawText (label, b.withHeight (14.0f), juce::Justification::centredLeft, false);
+        g.setColour (fab::text);
+        g.setFont (fab::sans (10.0f, true));
+        g.drawText (juce::String (getValue(), decimals) + suffix, b.withHeight (14.0f), juce::Justification::centredRight, false);
+        const float y = b.getBottom() - 7.0f, x0 = b.getX() + 4.0f, x1 = b.getRight() - 4.0f;
+        g.setColour (fab::track);
+        g.fillRoundedRectangle (x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
+        const juce::Colour acc = *accentRef;
+        const float xv = x0 + pos * (x1 - x0);
+        g.setColour (isMouseOverOrDragging() ? acc.brighter (0.25f) : acc);
+        g.fillRoundedRectangle (x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
+        g.fillEllipse (xv - 5.0f, y - 5.0f, 10.0f, 10.0f);
+    }
+private:
+    juce::String label, suffix;
+    int decimals;
+    const juce::Colour* accentRef;
+};
+
+// A button that opens a menu of the choices of a choice parameter. surface >= 0 draws a colour chip
+// and a caption (the wall it belongs to); surface < 0 with a caption just shows the caption.
+class HlChoice : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    HlChoice (juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId, juce::StringArray items,
+              const juce::String& captionText, int surfaceIndex)
+        : names (std::move (items)), caption (captionText), surface (surfaceIndex),
+          attach (*apvts.getParameter (paramId), [this] (float v) { index = juce::jlimit (0, names.size() - 1, (int) std::round (v)); repaint(); })
+    {
+        attach.sendInitialUpdate();
+    }
+    void paint (juce::Graphics& g) override
+    {
+        const auto b = getLocalBounds().toFloat().reduced (0.5f);
+        const bool over = isMouseOver();
+        g.setColour (over ? fab::pillOff.brighter (0.08f) : fab::pillOff);
+        g.fillRoundedRectangle (b, 5.0f);
+        g.setColour (isEnabled() ? (over ? fab::dim : fab::border) : fab::faint);
+        g.drawRoundedRectangle (b, 5.0f, 1.0f);
+        auto inner = b.reduced (6.0f, 2.0f);
+        if (surface >= 0)
+        {
+            g.setColour (hollowSurfaceColour (surface));
+            g.fillRoundedRectangle (inner.getX(), inner.getY() + 3.0f, 3.0f, inner.getHeight() - 6.0f, 1.5f);
+            inner.removeFromLeft (8.0f);
+        }
+        if (caption.isNotEmpty())
+        {
+            g.setColour (fab::dim);
+            g.setFont (fab::caps (8.0f));
+            g.drawText (caption, inner.removeFromTop (inner.getHeight() * 0.42f), juce::Justification::centredLeft, false);
+        }
+        g.setColour (isEnabled() ? fab::text : fab::dim);
+        g.setFont (fab::sans (10.5f, true));
+        g.drawFittedText (names[index], inner.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    }
+    void mouseDown (const juce::MouseEvent&) override
+    {
+        if (! isEnabled()) return;
+        juce::PopupMenu m;
+        for (int i = 0; i < names.size(); ++i) m.addItem (i + 1, names[i], true, i == index);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+                         [safe = juce::Component::SafePointer<HlChoice> (this)] (int r)
+                         {
+                             if (safe == nullptr || r <= 0) return;
+                             safe->attach.setValueAsCompleteGesture ((float) (r - 1));
+                             safe->index = r - 1;
+                             safe->repaint();
+                         });
+    }
+private:
+    juce::StringArray names;
+    juce::String caption;
+    int surface, index = 0;
+    juce::ParameterAttachment attach;
+};
+
+//==============================================================================
+// The four read-only displays. Each paints from the editor's View (refreshed ~30 x per second).
+class HollowDisplay : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    HollowDisplay (HollowAudioProcessor& p, const hollow::View& v) : proc (p), view (v) {}
+protected:
+    HollowAudioProcessor& proc;
+    const hollow::View& view;
+};
+
+// The energy decay curve: dB (0 .. -60) against time. The double slope of a coupled room shows here.
+class EdcView : public HollowDisplay
+{
+public:
+    using HollowDisplay::HollowDisplay;
+    void paint (juce::Graphics&) override;
+};
+
+// Top-down room sketch (north up): walls in the surface colours, openings as gaps, axis weights as arrows.
+class SketchView : public HollowDisplay
+{
+public:
+    using HollowDisplay::HollowDisplay;
+    void paint (juce::Graphics&) override;
+};
+
+// Reverb time readouts: bands, axes, chamber, exterior.
+class RtView : public HollowDisplay
+{
+public:
+    using HollowDisplay::HollowDisplay;
+    void paint (juce::Graphics&) override;
+};
+
+// The 7 speakers with live bars.
+class SpeakerView : public HollowDisplay
+{
+public:
+    using HollowDisplay::HollowDisplay;
+    void paint (juce::Graphics&) override;
+};
+
+//==============================================================================
+class HollowAudioProcessorEditor : public juce::Component,
+                                   private juce::Timer,
+                                   private grimoire::Listener
+{
+public:
+    static constexpr int designW = 940, designH = 730;
+
+    explicit HollowAudioProcessorEditor (HollowAudioProcessor&);
+    ~HollowAudioProcessorEditor() override;
+    bool keyPressed (const juce::KeyPress& k) override { return undo.key (k); }
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+private:
+    void timerCallback() override;
+    void styleChanged() override;
+    void showOptions();
+    void setParamGesture (int idx, float v);
+
+    // room link
+    void saveRoom();
+    void loadRoom();
+    void useLastRoom();
+    void setStatus (const juce::String& text, bool ok);
+
+    HollowAudioProcessor& proc;
+    hollow::View view {};
+
+    EdcView edc;
+    SketchView sketch;
+    RtView rt;
+    SpeakerView spk;
+
+    // bottom strip (small) and the big feature knobs
+    FabKnob kSize, kPre, kOnset, kTail, kLow, kHigh, kAxisS, kOccS, kOpenS, kMix, kOut;
+    FabKnob kOpen, kAxis, kOcc;
+    HlMiniSlider mW, mD, mH, mSize;
+    HlMiniSlider mCSize, mCDecay, mDoorway, mCLevel;
+    HlMiniSlider mOpenSpeed, mOutLevel;
+    FabSwitch sChamber, sPreview;
+    std::unique_ptr<HlChoice> mats[6];
+    HlChoice chamberMat, outsideType;
+    HlTextButton saveButton { "SAVE ROOM" }, loadButton { "LOAD ROOM" }, lastButton { "USE LAST ROOM" };
+    HlTextButton optionsButton { "OPTIONS" };
+
+    sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
+    sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
+    sk::extra::StoreLink storeLink { [] { return grimoire::on() ? grimoire::col::ember : fab::blue; } };
+    sk::extra::UndoTracker undo;
+    sk::help::Button helpButton;
+    sk::help::TooltipWindow tooltips { this, 650 };
+    grimoire::StyleSwitch styleSwitch;
+    FabPresetBar presetBar;
+    grimoire::ScopedListener styleListener { *this };
+
+    std::unique_ptr<juce::FileChooser> chooser;
+    juce::File lastFolder;
+    juce::String statusText;
+    bool statusOk = true;
+    juce::uint32 statusUntil = 0;
+
+    using SliderAtt = juce::AudioProcessorValueTreeState::SliderAttachment;
+    using ButtonAtt = juce::AudioProcessorValueTreeState::ButtonAttachment;
+    std::vector<std::unique_ptr<SliderAtt>> sliderAtts;
+    std::vector<std::unique_ptr<ButtonAtt>> buttonAtts;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HollowAudioProcessorEditor)
+};

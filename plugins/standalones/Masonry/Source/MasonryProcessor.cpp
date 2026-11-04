@@ -1,5 +1,6 @@
 #include "MasonryProcessor.h"
 #include "MasonryEditor.h"
+#include "SummonerKit/SkRoom.h"
 #include <cmath>
 #include <algorithm>
 #include <vector>
@@ -494,6 +495,74 @@ void MasonryAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     }
 }
 
+//==============================================================================
+// Room link (shared with Hollow)
+namespace
+{
+    // the current room as sk::room::RoomData (occupancy / openness stay 0)
+    void currentRoom (const std::array<std::atomic<float>*, mp::Count>& pv, sk::room::RoomData& rd)
+    {
+        auto f = [&pv] (int i) { return pv[(size_t) i]->load(); };
+        auto n = [&f] (int i) { return (int) std::lround (f (i)); };
+        rd.w = f (mp::RoomW); rd.d = f (mp::RoomD); rd.h = f (mp::RoomH);
+        rd.srcX = f (mp::SrcX); rd.srcY = f (mp::SrcY); rd.srcZ = f (mp::SrcZ);
+        rd.lisX = f (mp::LisX); rd.lisY = f (mp::LisY); rd.lisZ = f (mp::LisZ);
+        rd.sizeScale = f (mp::Size); rd.seed = n (mp::Seed);
+        rd.material[0] = n (mp::MatW); rd.material[1] = n (mp::MatE); rd.material[2] = n (mp::MatN);
+        rd.material[3] = n (mp::MatS); rd.material[4] = n (mp::MatFloor); rd.material[5] = n (mp::MatCeil);
+        rd.occupancy = 0.0f; rd.openness = 0.0f;
+        sk::room::clamp (rd);
+    }
+}
+
+juce::String MasonryAudioProcessor::roomToText() const
+{
+    sk::room::RoomData rd;
+    currentRoom (pv, rd);
+    return juce::String (sk::room::toText (rd));
+}
+
+bool MasonryAudioProcessor::applyRoomText (const juce::String& text)
+{
+    // start from the current room, so keys missing in the file keep their value
+    sk::room::RoomData rd;
+    currentRoom (pv, rd);
+    if (! sk::room::fromText (text.toStdString(), rd))
+        return false;
+
+    const struct { int idx; float v; } set[] = {
+        { mp::RoomW, rd.w }, { mp::RoomD, rd.d }, { mp::RoomH, rd.h },
+        { mp::SrcX, rd.srcX }, { mp::SrcY, rd.srcY }, { mp::SrcZ, rd.srcZ },
+        { mp::LisX, rd.lisX }, { mp::LisY, rd.lisY }, { mp::LisZ, rd.lisZ },
+        { mp::Size, rd.sizeScale }, { mp::Seed, (float) juce::jlimit (0, 999, rd.seed) },
+        { mp::MatW, (float) rd.material[0] }, { mp::MatE, (float) rd.material[1] }, { mp::MatN, (float) rd.material[2] },
+        { mp::MatS, (float) rd.material[3] }, { mp::MatFloor, (float) rd.material[4] }, { mp::MatCeil, (float) rd.material[5] } };
+
+    const auto ps = undoParams();
+    const auto before = ps.values();
+
+    // one gesture group: begin all, set all, end all
+    std::vector<juce::RangedAudioParameter*> touched;
+    for (auto& s : set)
+        if (auto* p = param (s.idx)) touched.push_back (p);
+    for (auto* p : touched) p->beginChangeGesture();
+    for (auto& s : set)
+        if (auto* p = param (s.idx)) p->setValueNotifyingHost (p->convertTo0to1 (s.v));
+    for (auto* p : touched) p->endChangeGesture();
+
+    // exactly one undo step for the whole room
+    const auto after = ps.values();
+    if (after != before)
+    {
+        editorState.undoStack.push_back (before);
+        if (editorState.undoStack.size() > 100) editorState.undoStack.erase (editorState.undoStack.begin());
+        editorState.redoStack.clear();
+        editorState.undoSnap = after;
+    }
+    return true;
+}
+
+//==============================================================================
 juce::AudioProcessorEditor* MasonryAudioProcessor::createEditor()
 {
     return new sk::extra::ScaledWindow (*this, std::make_unique<MasonryAudioProcessorEditor> (*this),

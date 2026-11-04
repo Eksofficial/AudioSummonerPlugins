@@ -3,6 +3,7 @@
 #include "MasonryProcessor.h"
 #include "../../Upmix71/Source/FabUI.h"   // look and feel shared with the other standalones
 #include "SummonerKit/SkHelp.h"
+#include "../../Hollow/Source/RoomFiles.h"   // room link: the shared last-room file
 #include <functional>
 #include <memory>
 #include <vector>
@@ -267,6 +268,12 @@ private:
     void showOptions();
     void setParamGesture (int idx, float v);
 
+    // room link (SAVE ROOM / LOAD ROOM / USE LAST ROOM, shared with Hollow)
+    void saveRoom();
+    void loadRoom();
+    void useLastRoom();
+    void setStatus (const juce::String& text, bool ok);
+
     MasonryAudioProcessor& proc;
     masonry::View view {};
     bool shownSlap = false;
@@ -283,6 +290,12 @@ private:
     std::unique_ptr<ChoiceButton> mats[6];
     ChoiceButton noteButton;
     MsTextButton optionsButton { "OPTIONS" };
+    MsTextButton saveRoomButton { "SAVE ROOM" }, loadRoomButton { "LOAD ROOM" }, lastRoomButton { "USE LAST ROOM" };
+    std::unique_ptr<juce::FileChooser> chooser;
+    juce::File lastFolder = roomfiles::defaultFolder();
+    juce::String statusText;
+    bool statusOk = true;
+    juce::uint32 statusUntil = 0;
 
     sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
     sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };

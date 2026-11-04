@@ -1,6 +1,6 @@
 name: Build Standalones
 
-# The standalone plugins (QuickSolo71, Upmix71, Matterize, Warband, DownmixCheck, Loudmark, Masonry, Pan71). Builds only when you ask: Actions tab > "Build Standalones" >
+# The standalone plugins (QuickSolo71, Upmix71, Matterize, Warband, DownmixCheck, Loudmark, Masonry, Pan71, Hollow). Builds only when you ask: Actions tab > "Build Standalones" >
 # Run workflow, tick the plugins you want (Windows always builds), and
 # optionally macOS / Linux. Each ticked plugin is its own job with its own download.
 
@@ -37,6 +37,10 @@ on:
         default: false
       pan71:
         description: 'Pan71'
+        type: boolean
+        default: false
+      hollow:
+        description: 'Hollow'
         type: boolean
         default: false
       mac:
@@ -110,5 +114,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Pan71
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  hollow:
+    if: ${{ inputs.hollow }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Hollow
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

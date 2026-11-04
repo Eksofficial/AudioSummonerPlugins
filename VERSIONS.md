@@ -49,11 +49,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Farcall | 1.1.1 |
 | DownmixCheck | 1.0.2 | | |
 | Loudmark | 1.0.0 | | |
-| Masonry | 1.0.0 | | |
+| Masonry | 1.1.0 | | |
+| Hollow | 1.0.0 | | |
 | Pan71 | 1.0.0 | | |
 
 ## Changelog
 Newest first.
+
+### Hollow 1.0.0, Masonry 1.1.0 (2026-11-04, pushed; not built or auditioned yet)
+- **Hollow** (new, free): geometry-driven late-reverb tail, the companion of Masonry (wet-only, 2-in / 8-out). Decay per band (low / mid / high) comes from the room size and wall materials (Eyring, with air absorption). A 16-line network split into x / y / z axis groups, velvet-noise decorrelated 7.1 outputs. **Coupled room**: a second chamber (size, material, decay, doorway) gives a double-slope decay. **Openings**: Openness dries the room and fades in an exterior tail (Courtyard, Canyon, Forest, Open air), with a slew so automation never clicks. **Anisotropy**: decay differs per axis, so a corridor rings front to back. **Occupancy**: people and furniture absorb. Energy-decay-curve display, 14 presets, Onset hand-off from Masonry's early reflections.
+- **Masonry 1.1.0**: SAVE ROOM, LOAD ROOM and USE LAST ROOM share a `.room` file (and a `LastRoom.room` in the user's Audio Summoner app-data folder) with Hollow. Sound and presets unchanged.
 
 ### Pan71 1.0.0 (2026-11-04, pushed; not built or auditioned yet)
 - New (free): angle-based 7.1 panner (mono or stereo in, 7.1 out). Drag the source on a top-down field of the speakers; Spread, Focus and Width shape the image; Distance adds level roll-off, air absorption and optional delay with Doppler; motion modes Line, Orbit, Figure-8, Wander and Sweep, free or tempo-synced; Dry/Mix, output trim and headphone preview. 14 presets.

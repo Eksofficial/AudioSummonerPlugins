@@ -79,6 +79,13 @@ public:
     int   outputChannels() const { return outChannels.load(); }
     double hostBpm() const { return bpm.load(); }
 
+    // Room link (message thread), shared with Hollow. roomToText: the room as the text of a .room file
+    // (occupancy and openness are not Masonry parameters: written as 0). applyRoomText: false if the text is not
+    // a room file; otherwise sets size, walls, positions, seed and materials as ONE undo step (occupancy and
+    // openness are ignored) and leaves Mix, Output, Preview and the slapback / motion settings alone.
+    juce::String roomToText() const;
+    bool applyRoomText (const juce::String& text);
+
     juce::AudioProcessorValueTreeState apvts;
 
     sk::extra::EditorState editorState;

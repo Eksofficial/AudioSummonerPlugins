@@ -22,6 +22,7 @@ target_sources(Masonry PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/Source/MasonryEditor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/MasonryEditor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/MasonryDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/../Hollow/Source/RoomFiles.h
     ${CMAKE_CURRENT_LIST_DIR}/../Upmix71/Source/FabUI.h
 )
 
