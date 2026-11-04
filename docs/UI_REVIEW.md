@@ -20,9 +20,15 @@ Nothing here touches DSP, parameters or presets: only layout, drawing and labels
 | 69ee85b | DownmixCheck | Disabled custom-coefficient knobs alpha 0.35 -> 0.5 | DownmixEditor.cpp (`timerCallback`) |
 | 69ee85b | Polymorph 1.7.1 -> 1.7.2 | Species legend: removed the square bullet, text starts at the entry edge (names no longer touch the next entry); herd highlight is a 1 px underline | PolymorphEditor.cpp (legend block) |
 | 69ee85b | Polymorph | MENAGERIE / VOCALIZE / MUTATE bars: `labelW` 96 -> 116 (MENAGERIE was clipped) | PolymorphEditor.cpp (bar setup) |
+| 01c2bd1 | Masonry 1.1.0 -> 1.1.1 | Surface legend (W E N S FLOOR CEIL 2ND/3RD) starts at x=96 so it no longer prints over the DIRECT label | MasonryEditor.cpp (legend block) |
+| 01c2bd1 | Masonry, Pan71 1.0.0 -> 1.0.1 | Credit line ("Made by...") moved to x=260, width kW-520 so it is not under the Headphone Preview switch (same as Hollow) | MasonryEditor.cpp, PanEditor.cpp (`paint`) |
+| d81e6ca | Kit (SkCantrip.h `PresetChip`); Bonecrawl, Bramble, Gnomicide, ItsComing, Polymorph, Mimic, GoblinGate, SirLongbody patch-bumped | Preset names longer than the chip fits draw at scale 1 instead of being truncated ("APPRENTIC." -> "APPRENTICE PASTURE"). Names that fit are unchanged. Revert this commit to restore the truncation | SkCantrip.h |
 
 ## Seen, not changed (needs a decision)
-- Polymorph: preset chip truncates long names ("APPRENTIC."): the fix is in shared `SkCantrip.h` (`PresetChip`), which affects every cantrip.
 - DownmixCheck: "7.1"/"5.1" use old-style numerals in the Grimoire font, so they look smaller than "STEREO"/"MONO". Font limitation.
 
-(Entries below are added as each further plugin is fixed.)
+- Weathercaller: the scene is a flat tan block in a dark UI (other kit scenes are dark). May be the idle/offline frame; check in a DAW before touching.
+- Kit plugins in general: labels and footers are small (about 8-10 px) and dim; legible at full size, hard at a glance. Not changed.
+- Note: the VERSIONS.md lines for the PresetChip change are in 01c2bd1, not d81e6ca.
+
+(Entries above are added as each further plugin is fixed.)
