@@ -1,7 +1,6 @@
 // Renders a plugin's real editor to PNG via an offscreen component snapshot.
 // usage: uishot_<Name> <out_dir> [preset_index ...]
 #include UISHOT_PROC_H
-#include UISHOT_EDITOR_H
 #include <iostream>
 
 static void shot (juce::AudioProcessor& p, const juce::File& out, const juce::String& tag)
