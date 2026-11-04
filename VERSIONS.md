@@ -32,14 +32,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Beastiary | 1.2.1 | Lich | 1.5.0 |
 | Siegecraft | 1.8.0 | | |
 | Haunt | 1.1.0 | Portal | 1.2.0 |
-| Incant | 1.1.0 | Gnomicide | 1.2.1 |
-| Hearth | 1.1.0 | Mimic | 1.5.2 |
-| Weathercaller | 1.2.0 | Bonecrawl | 1.5.1 |
-| | | ItsComing | 1.1.2 |
-| | | GoblinGate | 1.1.1 |
-| | | Bramble | 1.0.1 |
-| | | Polymorph | 1.7.2 |
-| Descent | 1.1.0 | SirLongbody | 1.2.1 |
+| Incant | 1.1.0 | Gnomicide | 1.2.2 |
+| Hearth | 1.1.0 | Mimic | 1.5.3 |
+| Weathercaller | 1.2.0 | Bonecrawl | 1.5.2 |
+| | | ItsComing | 1.1.3 |
+| | | GoblinGate | 1.1.2 |
+| | | Bramble | 1.0.2 |
+| | | Polymorph | 1.7.3 |
+| Descent | 1.1.0 | SirLongbody | 1.2.2 |
 | Legion | 1.5.0 | Corruption | 1.1.0 |
 | | | Congregation | 1.1.0 |
 | | | Ono | 1.1.1 |
@@ -49,9 +49,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Farcall | 1.1.1 |
 | DownmixCheck | 1.0.3 | | |
 | Loudmark | 1.0.0 | | |
-| Masonry | 1.1.0 | | |
+| Masonry | 1.1.1 | | |
 | Hollow | 1.0.0 | | |
-| Pan71 | 1.0.0 | | |
+| Pan71 | 1.0.1 | | |
 
 ## Changelog
 Newest first.
@@ -65,6 +65,12 @@ Newest first.
 
 ### Masonry 1.0.0 (2026-11-03, pushed; not built or auditioned yet)
 - New (free): early reflections and slapback from room geometry. ROOM mode: a shoebox room (size, source and listener positions, a material per surface), up to 64 image-source reflections (order 3) shown on an echogram you can drag, each panned to the 7.1 speaker it arrives from; Fade-out, Reflect, Diffuse and Seed; a moving source (Line, Orbit, Figure-8, Path, with optional Doppler) whose reflections glide. SLAPBACK mode: one wall and one echo (distance or tempo-synced), repeats, tone, width and an optional second wall. Wet engine with Mix; stereo in, 7.1 out.
+
+### Masonry 1.1.1, Pan71 1.0.1 (2026-11-04, pushed; not built or auditioned yet)
+- Masonry: the surface legend above the echogram no longer prints over the DIRECT label. Masonry and Pan71: the credit line no longer sits under the Headphone Preview switch.
+
+### Bonecrawl 1.5.2, Bramble 1.0.2, Gnomicide 1.2.2, ItsComing 1.1.3, Polymorph 1.7.3, Mimic 1.5.3, GoblinGate 1.1.2, SirLongbody 1.2.2 (2026-11-04, pushed; not built or auditioned yet)
+- Kit `PresetChip` (SkCantrip.h): a preset name too long for the chip is drawn at half size instead of being cut ("APPRENTIC.", "GARDEN SH."). Names that already fit look the same.
 
 ### DownmixCheck 1.0.3, Polymorph 1.7.2 (2026-11-04, pushed; not built or auditioned yet)
 - **DownmixCheck 1.0.3**: layout fixes from a rendered screenshot: input-level footer no longer overprints the dB numbers; the LFE switches no longer run into the gain-reduction readout; "PHASE COLLAPSE" fits; undo/redo no longer collide with the style switch; disabled coefficient knobs are a little brighter.

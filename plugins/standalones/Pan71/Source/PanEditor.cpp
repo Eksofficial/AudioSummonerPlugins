@@ -810,6 +810,6 @@ void PanAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillRect (x0, stripRect.getY() + 30.0f, x1 - x0, 1.0f);
     }
 
-    grimoire::credit (g, juce::Rectangle<float> (stripRect.getX() + 4.0f, stripRect.getBottom() + 5.0f, stripRect.getWidth() - 8.0f, 16.0f),
+    grimoire::credit (g, juce::Rectangle<float> (260.0f, stripRect.getBottom() + 5.0f, (float) kW - 520.0f, 16.0f),   // clear of the Headphone Preview switch
                       fab::dim.withAlpha (0.8f));
 }

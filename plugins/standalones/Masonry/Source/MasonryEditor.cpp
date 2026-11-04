@@ -164,7 +164,7 @@ void EchogramView::paint (juce::Graphics& g)
     }
     else if (! slap)
     {
-        float x = 16.0f;
+        float x = 96.0f;   // right of the DIRECT label, which sits at the same height
         const char* nm[7] = { "W", "E", "N", "S", "FLOOR", "CEIL", "2ND/3RD" };
         g.setFont (fab::caps (8.0f));
         for (int s = 0; s < 7; ++s)
@@ -1115,6 +1115,6 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillRect (x0, stripRect.getY() + 30.0f, x1 - x0, 1.0f);
     }
 
-    grimoire::credit (g, juce::Rectangle<float> (stripRect.getX() + 4.0f, stripRect.getBottom() + 5.0f, stripRect.getWidth() - 8.0f, 16.0f),
+    grimoire::credit (g, juce::Rectangle<float> (260.0f, stripRect.getBottom() + 5.0f, (float) kW - 520.0f, 16.0f),   // clear of the Headphone Preview switch
                       fab::dim.withAlpha (0.8f));
 }
