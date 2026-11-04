@@ -511,9 +511,12 @@ namespace sk::cantrip
             juce::String name = juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom");
             if (proc.presetIsEdited()) name += "*";
             name = name.toUpperCase();
-            const int maxChars = (getWidth() - 44) / 12;
+            // A name that does not fit at full size is drawn at half size (not cut to "APPRENTIC."); only past that is it cut.
+            int sc = 2;
+            if (name.length() > (getWidth() - 44) / 12) sc = 1;
+            const int maxChars = (getWidth() - 44) / (6 * sc);
             if (name.length() > maxChars) name = name.substring (0, maxChars - 1) + ".";
-            drawText (g, name, (getWidth() - textWidth (name, 2)) / 2, getHeight() / 2 - 7, 2, P.ink, false);
+            drawText (g, name, (getWidth() - textWidth (name, sc)) / 2, getHeight() / 2 - (sc == 2 ? 7 : 4), sc, P.ink, false);
         }
 
         void mouseDown (const juce::MouseEvent& e) override
