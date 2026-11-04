@@ -25,36 +25,39 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.0.0 | Gauntlet | 1.2.0 |
-| Upmix71 | 1.2.0 | Castbound | 1.1.0 |
-| Matterize | 1.0.0 | Leviathan | 1.3.0 |
-| Warband | 1.3.0 | Loot | 1.0.0 |
-| Beastiary | 1.2.1 | Lich | 1.5.0 |
-| Siegecraft | 1.8.0 | | |
-| Haunt | 1.1.0 | Portal | 1.2.0 |
-| Incant | 1.1.0 | Gnomicide | 1.2.1 |
-| Hearth | 1.1.0 | Mimic | 1.5.2 |
-| Weathercaller | 1.2.0 | Bonecrawl | 1.5.1 |
-| | | ItsComing | 1.1.2 |
-| | | GoblinGate | 1.1.1 |
-| | | Bramble | 1.0.1 |
-| | | Polymorph | 1.7.1 |
-| Descent | 1.1.0 | SirLongbody | 1.2.1 |
-| Legion | 1.5.0 | Corruption | 1.1.0 |
-| | | Congregation | 1.1.0 |
-| | | Ono | 1.1.1 |
-| | | Grindstone | 1.0.1 |
-| | | Tongues | 1.1.0 |
-| | | Ouroboros | 1.0.1 |
-| | | Farcall | 1.1.1 |
-| DownmixCheck | 1.0.3 | | |
-| Loudmark | 1.0.1 | | |
-| Masonry | 1.1.1 | | |
-| Hollow | 1.0.1 | | |
-| Pan71 | 1.0.1 | | |
+| QuickSolo71 | 1.0.1 | Gauntlet | 1.2.1 |
+| Upmix71 | 1.2.1 | Castbound | 1.1.1 |
+| Matterize | 1.0.1 | Leviathan | 1.3.1 |
+| Warband | 1.3.1 | Loot | 1.0.1 |
+| Beastiary | 1.2.2 | Lich | 1.5.1 |
+| Siegecraft | 1.8.1 | | |
+| Haunt | 1.1.1 | Portal | 1.2.1 |
+| Incant | 1.1.1 | Gnomicide | 1.2.2 |
+| Hearth | 1.1.1 | Mimic | 1.5.3 |
+| Weathercaller | 1.2.1 | Bonecrawl | 1.5.2 |
+| | | ItsComing | 1.1.3 |
+| | | GoblinGate | 1.1.2 |
+| | | Bramble | 1.0.2 |
+| | | Polymorph | 1.7.2 |
+| Descent | 1.1.1 | SirLongbody | 1.2.2 |
+| Legion | 1.5.1 | Corruption | 1.1.1 |
+| | | Congregation | 1.1.1 |
+| | | Ono | 1.1.2 |
+| | | Grindstone | 1.0.2 |
+| | | Tongues | 1.1.1 |
+| | | Ouroboros | 1.0.2 |
+| | | Farcall | 1.1.2 |
+| DownmixCheck | 1.0.4 | | |
+| Loudmark | 1.0.2 | | |
+| Masonry | 1.1.2 | | |
+| Hollow | 1.0.2 | | |
+| Pan71 | 1.0.2 | | |
 
 ## Changelog
 Newest first.
+
+### All plugins: PATCH bump for metadata (2026-11-04, pushed; not built yet)
+- Sound and behaviour unchanged. Every plugin now declares two or three VST3 categories (main one first: the folder Cubase, Studio One, Bitwig and REAPER file it under) and a one-line description (`Common/descriptions.cmake`, JUCE `DESCRIPTION`). `summoner_add_plugin` takes `"A|B"` categories. New `docs/DAW_SETUP.md` (per-host notes, the category table) and `docs/reaper-fxtags-audio-summoner.ini` (optional REAPER categories). New versions: Beastiary 1.2.2, Haunt 1.1.1, Hearth 1.1.1, Incant 1.1.1, Siegecraft 1.8.1, Weathercaller 1.2.1, Castbound 1.1.1, Gauntlet 1.2.1, Leviathan 1.3.1, Lich 1.5.1, Loot 1.0.1, Portal 1.2.1, Descent 1.1.1, Legion 1.5.1, Bonecrawl 1.5.2, Bramble 1.0.2, Gnomicide 1.2.2, GoblinGate 1.1.2, ItsComing 1.1.3, Mimic 1.5.3, Polymorph 1.7.2, SirLongbody 1.2.2, Congregation 1.1.1, Corruption 1.1.1, Farcall 1.1.2, Grindstone 1.0.2, Ono 1.1.2, Ouroboros 1.0.2, Tongues 1.1.1, DownmixCheck 1.0.4, Hollow 1.0.2, Loudmark 1.0.2, Masonry 1.1.2, Matterize 1.0.1, Pan71 1.0.2, QuickSolo71 1.0.1, Upmix71 1.2.1, Warband 1.3.1.
 
 ### Masonry 1.1.1, Pan71 1.0.1, Hollow 1.0.1, DownmixCheck 1.0.3, Loudmark 1.0.1 (2026-11-04, pushed; not built or auditioned yet)
 - Code only, same sound and behaviour: the shared plumbing of the own-code standalones moved into the kit (opt-in). `SkOutStage.h` (plain C++, offline-tested bit-identical to the old per-plugin loop) does the Mix law, output trim, 7.1 / 5.1 / headphone-preview output for Masonry, Pan71 and Hollow; `SkStandalone.h` does the bus check, host transport, state save / load, the one-step undo for the room link, and `SK_STANDALONE_ENTRY` (defines `createPluginFilter()`). Downmix Check and Loudmark use the state helpers and the entry macro. About 280 lines removed.

@@ -1,6 +1,6 @@
 # Bonecrawl: a little dungeon crawl where your gear is the effect (Cantrip, VST3)
 
-summoner_add_plugin(Bonecrawl Bncr Fx
+summoner_add_plugin(Bonecrawl Bncr "Distortion|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/BonecrawlProcessor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/BonecrawlProcessor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/BonecrawlEditor.cpp

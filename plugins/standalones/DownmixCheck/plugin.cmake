@@ -13,7 +13,8 @@ juce_add_plugin(DownmixCheck
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
-    VST3_CATEGORIES Fx Analyzer
+    VST3_CATEGORIES Fx Analyzer Up-Downmix Surround
+    DESCRIPTION "${SUMMONER_DESC_DownmixCheck}"
 )
 
 target_sources(DownmixCheck PRIVATE

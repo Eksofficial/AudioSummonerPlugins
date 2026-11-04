@@ -277,7 +277,7 @@ explains the rite, the gear opens the settings (output, ceiling, listening). The
 most render files you take into your engine's project.
 
 ## Corruption - take any sound from clean to cursed, in five stages
-(Shown as CORRUPTION; 1.1.0.) A bone-white sun at the middle is eaten by a dark disc as the dial turns: drag up and down
+(Shown as CORRUPTION; 1.1.1.) A bone-white sun at the middle is eaten by a dark disc as the dial turns: drag up and down
 on the eclipse (or use the wheel). The sound passes five stages in order, each at its fullest at 20% steps and fading in and
 out around it, and staying a little once passed:
 - **Wither** (20%): tape wow, a sagging pitch, the highs dying.
@@ -292,7 +292,7 @@ clean one, and as the dial is now: **drag the stages** out of the chip into your
 them with a game variable (Wwise RTPC, FMOD parameter). Right-click the chip to save copies to a folder.
 
 ## Congregation - a cult in your score's key, as seamless loops
-(Shown as CONGREGATION; 1.1.0.) You stand in the middle; up to 32 of the faithful stand around you, where the engine really
+(Shown as CONGREGATION; 1.1.1.) You stand in the middle; up to 32 of the faithful stand around you, where the engine really
 puts them (near in a tight ring, far out in the dark), each with a candle that flares when they sing. Each has a voice
 (a sawtooth and breath through three formant filters), a pitch, a rhythm, a place and a distance.
 - **Faithful** (1 to 32), **Fervour**: moves everyone, one at a time, from a **whisper** (breath), through a **murmur**
@@ -307,7 +307,7 @@ puts them (near in a tight ring, far out in the dark), each with a candle that f
   drag out. **REROLL** gives a different congregation; Lock Randomness keeps one.
 
 ## ONO - creature voices for games: pick who and what, get the takes
-(Shown as ONO; 1.1.1; free.) Ten **creatures** stand on the ring (Undead, Troll, Goblin, Orc, Ogre, Demon, Wraith, Beast,
+(Shown as ONO; 1.1.2; free.) Ten **creatures** stand on the ring (Undead, Troll, Goblin, Orc, Ogre, Demon, Wraith, Beast,
 Dragon, Gargoyle); under the circle are six **sounds**: Spawn, Hit, Death, Attack Light, Attack Strong, Idle. Choose both
 and a moment later there are up to eight **takes** (cards inside the circle), each a different length and pitch. Click one to
 hear it; drag them all out of the chip as mono 24-bit WAVs. **SUMMON** renders a fresh batch.
@@ -325,7 +325,7 @@ hear it; drag them all out of the chip as mono 24-bit WAVs. **SUMMON** renders a
   or the source plays the first take when it is ready.
 
 ## Grindstone - walk through a sound with your hand; moths turn the slice into a drone
-(Shown as GRINDSTONE; 1.0.1; free.) ARM INPUT and play something (or drop a file on the wheel) and the sound is drawn round the ring with
+(Shown as GRINDSTONE; 1.0.2; free.) ARM INPUT and play something (or drop a file on the wheel) and the sound is drawn round the ring with
 a flame on it: the playhead. **Drag round the ring** (or automate **Position**) and the tiny slice under the flame keeps playing: go through
 the sound slowly, fast, backwards, or stand on one instant. Move at exactly the sound's own speed and you hear the recording as it was.
 - **Slice** (10 to 400 ms): the size of the slice that keeps playing. Small is gritty and exact, large is soft. **Pitch** (+/-24 st) shifts
@@ -341,7 +341,7 @@ the sound slowly, fast, backwards, or stand on one instant. Move at exactly the 
   ratio. Moths are separate half-window-hop streams with long grains. See `GrindstoneDsp.h`.
 
 ## Tongues - your voice re-spoken in an invented language
-(Shown as TONGUES; 1.1.0; free.) ARM INPUT and say something (or drop a file on the tablets), choose a **language**, and up to eight **takes**
+(Shown as TONGUES; 1.1.1; free.) ARM INPUT and say something (or drop a file on the tablets), choose a **language**, and up to eight **takes**
 appear as cards: each says something different, with your timing, rhythm and melody. Click a card to hear it; drag them out of the chip as
 mono 24-bit WAVs. **SUMMON** makes a fresh batch. Made for NPC chatter, crowd babble and creature speech.
 - **Languages**: Elvish (soft, open, flowing), Dwarvish (low, round, guttural), Orcish (harsh, flat, barked), Goblin (high, nasal, quick),
@@ -354,7 +354,7 @@ mono 24-bit WAVs. **SUMMON** makes a fresh batch. Made for NPC chatter, crowd ba
   becomes one of the language's consonants. It does not turn your words into other words: it changes what the mouth is doing.
 
 ## Ouroboros - the serpent that bites its own tail: seamless loops from any sound
-(Shown as OUROBOROS; 1.0.1; free.) ARM INPUT and play something (or drop a file on the ring): the sound is drawn round the ring, the stretch that
+(Shown as OUROBOROS; 1.0.2; free.) ARM INPUT and play something (or drop a file on the ring): the sound is drawn round the ring, the stretch that
 becomes the loop is lit, and where the tail meets the head the serpent bites. **AUDITION** (or double-click the ring) plays the loop on the
 track; the middle shows its length and how well the join matches. The loop is rendered in the background as you change things: **drag it out**
 of the chip.
@@ -367,7 +367,7 @@ of the chip.
   don't), levels matched. Sample-exact wrap. Hits and one-shots with nothing sustained cannot be looped, and the join score says so.
 
 ## Farcall - a sound at a distance, behind a wall, around a corner or under water
-(Shown as FARCALL; 1.1.1; free.) A bell stands out on the field and you stand at the middle: **drag the bell** out or in to set the distance.
+(Shown as FARCALL; 1.1.2; free.) A bell stands out on the field and you stand at the middle: **drag the bell** out or in to set the distance.
 - **Distance** (a share of **Range**, 5 to 1000 m): level falls, the **air** eats the highs (Air: strong at the top, a far sound is a dull thud), and the place takes over from the direct
   sound (**Room**; **Space**: Open Field, Forest, Canyon with echoes, Hall, Cave).
 - **Barrier** puts something in the way, **Amount** is how much: a **Wall** (dark and quiet, a muffled room), a **Corner** (only the bent sound

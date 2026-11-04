@@ -1,6 +1,6 @@
 # Lich: become the undead (VST3)
 
-summoner_add_plugin(Lich Lich Fx
+summoner_add_plugin(Lich Lich "Pitch Shift|Distortion"
     ${CMAKE_CURRENT_LIST_DIR}/Source/LichProcessor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/LichProcessor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/LichEditor.cpp

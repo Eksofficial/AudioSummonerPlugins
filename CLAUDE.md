@@ -38,7 +38,7 @@ before opening its headers; open only the parts a task needs.
 ## Where things are
 - Docs in `docs/`: `NEW_PLUGINS.md` (Batch I: Beastiary, Siegecraft, Haunt,
   Incant, Hearth, Weathercaller), `BATCH2_PLUGINS.md`, `BATCH3_PLUGINS.md`
-  (Descent, Legion), `STANDALONES.md` (Downmix Check, Loudmark, Masonry, Pan71, Hollow, Ambience Bed), `CANTRIPS.md` (the small ones, and Cantrips II:
+  (Descent, Legion), `DAW_SETUP.md` (VST3 categories, descriptions, REAPER tags file, Live tags), `STANDALONES.md` (Downmix Check, Loudmark, Masonry, Pan71, Hollow, Ambience Bed), `CANTRIPS.md` (the small ones, and Cantrips II:
   Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall), `KIT.md`. `VERSIONS.md` (versions and
   changelog) stays at root. The React studio app lives in `web/`.
 - Plugins live in `plugins/<group>/<Plugin>/`; groups: `standalones`,
@@ -46,7 +46,7 @@ before opening its headers; open only the parts a task needs.
 - Each plugin: `plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`
   (traits), `*Editor.h/.cpp` (UI). Add a plugin: its folder, a line in
-  `CMakeLists.txt`, an input in its group's `.github/workflows/build-<group>.yml`, a `VERSIONS.md` row, its doc section.
+  `CMakeLists.txt`, an input in its group's `.github/workflows/build-<group>.yml`, a `VERSIONS.md` row, its doc section, its VST3 categories and a line in `Common/descriptions.cmake` (see `docs/DAW_SETUP.md`).
 - Warband, Upmix71, Matterize, QuickSolo71, DownmixCheck, Loudmark, Masonry, Pan71 and Hollow do not use the kit and have their
   own code (Warband's `WarbandUI.h`, `WarbandDsp.h`).
 - `tools/keygen.py`: license key generator (never run it with real secrets here).

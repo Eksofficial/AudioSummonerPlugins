@@ -13,7 +13,8 @@ juce_add_plugin(Hollow
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
-    VST3_CATEGORIES Fx Spatial Reverb
+    VST3_CATEGORIES Fx Reverb Spatial
+    DESCRIPTION "${SUMMONER_DESC_Hollow}"
 )
 
 target_sources(Hollow PRIVATE

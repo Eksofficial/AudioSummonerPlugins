@@ -13,7 +13,8 @@ juce_add_plugin(Upmix71
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
-    VST3_CATEGORIES Fx Spatial
+    VST3_CATEGORIES Fx Up-Downmix Surround Spatial
+    DESCRIPTION "${SUMMONER_DESC_Upmix71}"
 )
 
 target_sources(Upmix71 PRIVATE
