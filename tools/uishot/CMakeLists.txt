@@ -25,3 +25,6 @@ endfunction()
 
 uishot_add(DownmixCheck standalones DownmixCheckAudioProcessor DownmixCheckAudioProcessorEditor
     DownmixProcessor.cpp DownmixEditor.cpp DownmixProcessor.h DownmixEditor.h)
+
+uishot_add(Polymorph cantrips PolymorphProcessor PolymorphEditor
+    PolymorphProcessor.cpp PolymorphEditor.cpp PolymorphProcessor.h PolymorphEditor.h)
