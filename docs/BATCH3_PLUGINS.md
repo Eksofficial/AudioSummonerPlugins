@@ -112,7 +112,7 @@ about one run in ten; a person who reads the weaknesses should do better).
 - CI: `.github/workflows/build-descent.yml` (manual only).
 
 ## Legion - an army on the march, and you in the middle of it
-(Shown as LEGION, 2.1.0. Pushed; not built or auditioned yet. Free: no licence key.)
+(Shown as LEGION, 2.2.0. Pushed; not built or auditioned yet. Free: no licence key.)
 
 Legion makes **no sounds of its own**. You bring them (footsteps, gear, fighting,
 voices, drums, horns) and it is the simulation: how big the band is, how fast it
@@ -120,7 +120,7 @@ moves, what mood it is in, whether it is fighting or just walking, where it is,
 and where you stand in it, and what is happening: a foe that shows itself,
 ambushes, attacks, falls back or chases you. It opens in the **war-table** frame
 (`frame = 0`: the field on the left, eight tabs on the right under four big
-knobs: ARMY, SCENE, FOE, MARCH, WALK, MIX, SOUNDS, OUTPUT), with its own
+knobs: ARMY, CAMPAIGN, FOE, MARCH, WALK, MIX, SOUNDS, OUTPUT), with its own
 banner emblem and colours, presets, user presets, bypass, undo, Ceiling limiter,
 Lock Randomness and stereo / binaural / 5.1 / 7.1 output. It has no audio input
 (the memory is your sounds; they are saved with the session).
@@ -155,7 +155,30 @@ and bends with the body's real movement (doppler).
   **Ragged**: from one drilled body to a mob (timing, pitch, level, tone, and
   each body's own resonance). **NEW ARMY** rerolls it.
 
-### SCENE tab
+### CAMPAIGN tab
+Legion as a simulator that tells the story by itself.
+- **Campaign**: Off (you choose the Scene), **Patrol** (mostly the road and the
+  camp; now and then an alarm, sometimes an ambush and a fight), **Pursuit**
+  (hunted: alarm, ambush, battle, rout, a weary march, a short camp, a raid),
+  **Siege** (a march in, long camps, assaults and their aftermath), **Invasion**
+  (march, battle, a triumphant march on, camp, more battles). The legs are
+  planned from the seed (**NEW ARMY** rolls another campaign; Lock Randomness
+  keeps it), each a scene with its own mood and the foe from its own side
+  (Foe Bearing plus up to 52 degrees either way), and scaled to **Campaign
+  Length** (2 to 60 minutes; a short campaign keeps one whole turn of the story,
+  squeezed, and the foe comes faster to fit its leg).
+- **Campaign Clock**: **Host Timeline** (the song position picks the moment:
+  the same bar is always the same moment, bounces match, move the cursor to hear
+  a moment; the position is read at the current tempo) or **Free Run** (from when
+  the plugin starts). After the last leg it stays there.
+- **Travel**: on the march it moves on to a new place (plausible neighbours:
+  field, forest, pass, bridge, streets, swamp, snow...), starting from
+  Environment. Off: it stays in Environment.
+- Choosing a **Scene** by hand takes over until the campaign's next leg.
+- On the field, the campaign is a strip of coloured legs along the bottom (a
+  tick where the place changes), with a playhead and the time.
+
+The scenes:
 - **Scene**: what is happening. **March** (on the road), **Alert** (the foe
   shows itself at Foe Distance; the army slows and turns Grim), **Ambush** (the
   foe springs out of a flank 30 to 40 m away, Panicked for 5 s, then Fierce),
@@ -256,13 +279,15 @@ Pass March, Through the Streets, Muster in the Hall, Snowbound Column, Desert
 Host, Crossing the Bridge, Charge Across the Plain, Shield Wall Melee,
 Surrounded, Panic in the Camp, Siege of the Gate, Victory March, Marching in the
 Dark, Walk Among Them, Flanking the Host, Closing In, Raiders at the Ford, Two
-Armies Meet, Foe on the Ridge, Battle Line, Ambushed in the Forest, Rout, After
+Armies Meet, Campaign: Patrol, Campaign: Pursuit, Campaign: Siege, Campaign:
+Invasion, Foe on the Ridge, Battle Line, Ambushed in the Forest, Rout, After
 the Battle, Night Camp, Camp in the Pass, One Giant.
 
 ### Code
 - `Legion/Source/LegionDsp.h`: plain C++ engine (namespace `lgn`), a fixed pool
   of 48 bodies (32 yours, 16 the foe's) each with ten sound voices (no
-  allocation in `process`); scenes (`enterScene`, `foeControl`), each army's
+  allocation in `process`); the campaign (`planCampaign`, fixed array of 48
+  legs), scenes (`enterScene`, `foeControl`), each army's
   mood blended between scenes (`frMo`, `foMo`); the kit's
   `Spatial`, `BinObj`, `Fdn8` and `Limiter`.
 - `Legion/Source/LegionParams.h`: parameters, banks, 24 presets and `?` help.

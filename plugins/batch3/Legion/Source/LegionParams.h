@@ -31,6 +31,8 @@ namespace lgn
         pFoeSize, pFoeBearing, pFoeDist, pFoeApproach, pFoeMood, pFoePitch,
         // the camp
         pCampSounds, pBeds, pAmbience,
+        // the campaign
+        pArc, pLength, pClock, pTravel,
         kNumParams
     };
 
@@ -42,11 +44,14 @@ namespace lgn
     inline const char* const kMoods[]        = { "Calm", "Weary", "Grim", "Eager", "Fierce", "Triumphant", "Panicked" };
     inline const char* const kEnvironments[] = { "Open Field", "Forest", "Mountain Pass", "Courtyard", "Stone Streets", "Great Hall", "Swamp", "Snowfield", "Desert", "Bridge" };
     inline const char* const kCrossovers[]   = { "80 Hz", "120 Hz" };
+    inline const char* const kArcs[]         = { "Off", "Patrol", "Pursuit", "Siege", "Invasion" };
+    inline const char* const kClocks[]       = { "Host Timeline", "Free Run" };
     inline const char* const kScenes[]       = { "March", "Alert", "Ambush", "Battle", "Aftermath", "Rout", "Camp" };
 
     enum Mood { mCalm = 0, mWeary, mGrim, mEager, mFierce, mTriumphant, mPanicked, kMoodCount };
     // What is happening: the scene sets the army's mood and pace, and brings in the foe.
     enum Scene { sMarch = 0, sAlert, sAmbush, sBattle, sAftermath, sRout, sCamp, kSceneCount };
+    enum Arc { aOff = 0, aPatrol, aPursuit, aSiege, aInvasion, kArcCount };
     enum Environment { eField = 0, eForest, ePass, eCourtyard, eStreets, eHall, eSwamp, eSnow, eDesert, eBridge, kEnvCount };
 
     // Your sounds: the engine's memory slots are grouped into banks. A bank with
@@ -118,6 +123,10 @@ namespace lgn
         sk::cont (  "campSounds", "Camp Sounds",      0.0f,  100.0f, 1.0f,   60.0f, 0, "%"),
         sk::cont (  "beds",       "Camp Beds",        0.0f,  100.0f, 1.0f,   70.0f, 0, "%"),
         sk::cont (  "ambience",   "Ambience",         0.0f,  100.0f, 1.0f,   40.0f, 0, "%"),
+        sk::choice ("arc",        "Campaign",         kArcs, 0),
+        sk::cont (  "length",     "Campaign Length",  2.0f,   60.0f, 0.5f,   10.0f, 1, "min", 10.0f),
+        sk::choice ("clock",      "Campaign Clock",   kClocks, 0),
+        sk::toggle ("travel",     "Travel",           true),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -187,6 +196,18 @@ namespace lgn
                                         { pScene, sCamp }, { pVoices, 35 }, { pArmour, 30 }, { pCampSounds, 70 }, { pBeds, 80 }, { pAmbience, 50 }, { pRoom, 55 } } },
             { "Camp in the Pass",     { { pSize, 50 }, { pMood, mWeary }, { pEnvironment, ePass }, { pFormation, 6 }, { pDistance, 8 }, { pDepth, 20 },
                                         { pScene, sCamp }, { pVoices, 25 }, { pCampSounds, 60 }, { pBeds, 75 }, { pAmbience, 60 }, { pRoom, 75 }, { pWind, 40 } } },
+            { "Campaign: Patrol",     { { pSize, 40 }, { pSpeed, 92 }, { pMood, mCalm }, { pEnvironment, eField }, { pFormation, 5 }, { pDistance, 6 }, { pDepth, 30 },
+                                        { pArc, aPatrol }, { pLength, 10 }, { pFoeSize, 30 }, { pFoeMood, mEager }, { pFoeApproach, 15 },
+                                        { pArmour, 50 }, { pVoices, 30 }, { pHorns, 30 }, { pCampSounds, 60 }, { pBeds, 70 }, { pAmbience, 40 } } },
+            { "Campaign: Pursuit",    { { pSize, 60 }, { pSpeed, 104 }, { pMood, mEager }, { pEnvironment, eForest }, { pFormation, 6 }, { pDistance, 8 }, { pDepth, 25 },
+                                        { pArc, aPursuit }, { pLength, 8 }, { pFoeSize, 90 }, { pFoeMood, mFierce }, { pFoeApproach, 12 },
+                                        { pArmour, 55 }, { pVoices, 55 }, { pHorns, 40 }, { pRagged, 50 }, { pCampSounds, 50 }, { pBeds, 60 }, { pAmbience, 40 } } },
+            { "Campaign: Siege",      { { pSize, 200 }, { pSpeed, 90 }, { pMood, mGrim }, { pEnvironment, eField }, { pFormation, 0 }, { pDistance, 12 }, { pDepth, 30 }, { pFrontage, 120 },
+                                        { pArc, aSiege }, { pLength, 15 }, { pTravel, 0 }, { pFoeSize, 250 }, { pFoeDist, 150 }, { pFoeApproach, 30 }, { pFoeMood, mFierce },
+                                        { pArmour, 60 }, { pVoices, 60 }, { pDrums, 50 }, { pHorns, 50 }, { pSpread, 90 }, { pCampSounds, 60 }, { pBeds, 70 }, { pAmbience, 40 } } },
+            { "Campaign: Invasion",   { { pSize, 300 }, { pSpeed, 100 }, { pMood, mEager }, { pEnvironment, eField }, { pFormation, 5 }, { pDistance, 8 }, { pDepth, 60 },
+                                        { pArc, aInvasion }, { pLength, 20 }, { pFoeSize, 200 }, { pFoeDist, 130 }, { pFoeApproach, 25 }, { pFoeMood, mGrim },
+                                        { pArmour, 60 }, { pVoices, 60 }, { pDrums, 60 }, { pHorns, 55 }, { pSpread, 80 }, { pCampSounds, 60 }, { pBeds, 70 }, { pAmbience, 40 } } },
             { "One Giant",            { { pSize, 3 }, { pSpeed, 60 }, { pMood, mGrim }, { pEnvironment, eField }, { pFormation, 7 }, { pDistance, 14 }, { pDepth, 1 }, { pWeight, -9 },
                                         { pArmour, 30 }, { pVoices, 0 }, { pRagged, 10 }, { pRoom, 60 } } },
         };
@@ -239,7 +260,7 @@ namespace lgn
             case pWind: return "Gusts that push the far soldiers' level and brightness around, each on its own.";
             case pLevel: return "Level of the army.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
-            case pScene: return "What is happening. March; Alert (the foe shows itself at Foe Distance and the army tightens); Ambush (the foe springs out of a flank, close); Battle (the foe advances over Approach Time, runs the last stretch and the lines meet); Aftermath (the foe falls back, the army is spent); Rout (you flee, the foe chases from behind); Camp (the army halts and makes camp: your Camp sounds and Beds, the soldiers sit around you).";
+            case pScene: return "What is happening. March; Alert (the foe shows itself at Foe Distance and the army tightens); Ambush (the foe springs out of a flank, close); Battle (the foe advances over Approach Time, runs the last stretch and the lines meet); Aftermath (the foe falls back, the army is spent); Rout (you flee, the foe chases from behind); Camp (the army halts and makes camp: your Camp sounds and Beds, the soldiers sit around you). With a Campaign on, the campaign picks the scene; choosing one here takes over until its next leg.";
             case pSceneTime: return "How long a change of scene takes: moods, pace and the camp slide over this time.";
             case pFoeSize: return "How many soldiers the foe has. 0 = no foe: Alert, Ambush, Battle and Rout are then the army alone.";
             case pFoeBearing: return "Where the foe shows itself (0 = ahead, + = to the right). Drag the foe's banner on the field. Ambush and Rout pick their own side.";
@@ -250,6 +271,10 @@ namespace lgn
             case pCampSounds: return "Camp life in the Camp scene: your Camp sounds (tents, hammering, cooking, a horse), played by the soldiers around you now and then.";
             case pBeds: return "The camp's endless beds in the Camp scene: the fire (just ahead of you), the talk (all around), the animals (behind you). Your Beds sounds, looped without repeating.";
             case pAmbience: return "The air: your fourth Beds sound, all around you in every scene (louder in camp).";
+            case pArc: return "A campaign: Legion tells the story by itself, leg by leg (marching, camps, alarms, ambushes, battles, routs), from the seed (NEW ARMY rolls another). Patrol: mostly the road and the camp. Pursuit: hunted, ambushed, fleeing. Siege: long camps and assaults. Invasion: marching, winning, marching on. Off: you choose the Scene.";
+            case pLength: return "How long the whole campaign is. After its last leg it stays there.";
+            case pClock: return "Host Timeline: the campaign follows the song position, so the same bar is always the same moment of the campaign and bounces match (move the cursor to hear a moment). Free Run: it runs on its own from when the plugin starts.";
+            case pTravel: return "The campaign goes somewhere: on the march it moves on to new places (forest, a pass, a bridge, streets...), starting from Environment. Off: it stays in Environment.";
             case pCrossover: return "The low-pass of the army that feeds the LFE channel (5.1 / 7.1): the low end arrives once, tight, not smeared by the copies.";
             default: return "";
         }

@@ -48,7 +48,7 @@ static void loadSounds (Dsp& d, bool all = true)
 struct Change { double t; int p; float v; };
 
 static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, sk::OutMode m = sk::OutMode::stereo, bool sounds = true,
-                     std::vector<Change> plan = {}, bool show = false)
+                     std::vector<Change> plan = {}, bool show = false, double hostFrom = -1.0, double showEvery = 2.0)
 {
     auto d = std::make_unique<Dsp>();
     d->prepare (SR);
@@ -65,11 +65,13 @@ static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, s
     {
         if ((i & 511) == 0)
         {
+            if (hostFrom >= 0.0) d->setTransport (120.0, (hostFrom + i / SR) * 2.0, true);   // the song position, at 120 bpm
             for (auto& c : plan) if (c.t >= 0.0 && i >= (long) (c.t * SR)) { v[(size_t) c.p] = c.v; c.t = -1.0; }
             d->setParams (v.data());
-            if (show && (i % (long) (2.0 * SR)) < 512)
+            if (show && (i % (long) (showEvery * SR)) < 512)
             {
                 Dsp::View w; d->fillView (w);
+                if (w.legs > 0) std::printf ("   leg %2d/%2d at %6.1f s  env %-13s camp %.2f", w.leg, w.legs, w.campaignT, kEnvironments[w.environment], w.camp);
                 std::printf ("   t %5.1f  scene %d  foe state %d vis %.2f dist %6.1f az %5.0f  contact %.2f  spm %5.1f foe spm %5.1f  travel %6.1f m\n",
                              i / SR, w.scene, w.foeState, w.foeVis, w.foeDist, w.foeAz * 57.3, w.contact, w.spm, w.foeSpm, w.travel);
             }
@@ -162,6 +164,23 @@ int main()
                                 { { 4, pScene, sAlert }, { 10, pScene, sBattle }, { 26, pScene, sAftermath }, { 34, pScene, sMarch },
                                   { 38, pScene, sAmbush }, { 50, pScene, sRout }, { 58, pScene, sCamp } }, true);
         std::printf ("story: rms %.1f dB peak %.3f cpu %.1f%% %s\n", st.rms, st.peak, st.cpu * 100.0, st.bad ? "NaN!" : "ok");
+    }
+    // campaigns: every arc, 3 minutes on its own clock
+    for (int arc = 1; arc < kArcCount; ++arc)
+    {
+        auto v = defaults(); v[pArc] = (float) arc; v[pLength] = 3; v[pClock] = 1; v[pFoeApproach] = 8; v[pSceneTime] = 4;
+        std::printf ("\ncampaign %s, 3 min (every 15 s):\n", kArcs[arc]);
+        const auto st = render (v, 180.0, 21u, sk::OutMode::stereo, true, {}, true, -1.0, 15.0);
+        std::printf ("campaign %s: rms %.1f dB peak %.3f cpu %.1f%% %s\n", kArcs[arc], st.rms, st.peak, st.cpu * 100.0, st.bad ? "NaN!" : "ok");
+    }
+    {   // the host's timeline: start the song at 100 s, the campaign is there; a Scene chosen by hand takes over until the next leg
+        auto v = defaults(); v[pArc] = aInvasion; v[pLength] = 4; v[pClock] = 0;
+        std::printf ("\nhost timeline from 100 s (Invasion, 4 min), Scene set to Camp at 6 s:\n");
+        const auto st = render (v, 30.0, 21u, sk::OutMode::stereo, true, { { 6.0, pScene, sCamp } }, true, 100.0, 3.0);
+        std::printf ("host timeline: rms %.1f dB %s\n", st.rms, st.bad ? "NaN!" : "ok");
+        auto w = defaults(); w[pArc] = aPursuit; w[pLength] = 3; w[pClock] = 1;
+        const auto a1 = render (w, 30.0, 33u), a2 = render (w, 30.0, 33u), a3 = render (w, 30.0, 34u);
+        std::printf ("campaign seed repeats: %s, new seed differs: %s\n", a1.hash == a2.hash ? "yes" : "NO", a1.hash != a3.hash ? "yes" : "NO");
     }
     {
         const auto e = render (defaults(), 10.0, 5u, sk::OutMode::stereo, false);

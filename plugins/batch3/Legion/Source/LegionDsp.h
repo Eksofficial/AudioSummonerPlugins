@@ -38,6 +38,13 @@
 // you, the talk all round, the animals behind; the air in every scene). A bed is
 // two overlapping takes of your sound, each from a random place, crossfaded, so a
 // few seconds of fire burn for as long as you like without a loop you can hear.
+//
+// The campaign (2.2): with a Campaign arc on, Legion plans a story of legs from the
+// seed (march, camp, alert, ambush, battle, aftermath, rout; each with its own mood,
+// the foe from its own side, and with Travel a new place on the march) scaled to
+// Campaign Length, and plays it on the host's timeline (the same bar is always the
+// same moment, so bounces match) or on its own clock. Choosing a Scene takes over
+// until the next leg.
 // The engine is plain C++ (no JUCE) and doesn't allocate in process().
 
 #include "SkDsp.h"
@@ -56,6 +63,7 @@ namespace lgn
         static constexpr int NX = 16;      // max bodies of the foe (after yours)
         static constexpr int NE = NF + NX;
         static constexpr int NBan = 3;     // max banners
+        static constexpr int MaxLegs = 48; // a campaign's legs
         static constexpr int SLOTS = kSlots;
 
         struct EntityView { float x = 0, y = 0, act = 0, gain = 0; int banner = 0; };
@@ -79,6 +87,12 @@ namespace lgn
             float travel = 0;                               // metres the army has marched (the ground scrolls by it)
             float camp = 0;                                 // 0 on the march .. 1 camp made
             std::array<float, kBeds> bed {};                // each bed's level
+            // the campaign
+            int arc = 0, legs = 0, leg = -1;
+            bool taken = false;                             // a Scene chosen by hand holds until the next leg
+            float campaignT = 0, campaignLen = 0;           // seconds
+            std::array<unsigned char, MaxLegs> legScene {}, legEnv {};
+            std::array<float, MaxLegs> legStart {}, legDur {};
         };
 
         //======================================================================
@@ -145,7 +159,7 @@ namespace lgn
             sceneNow = -1; sceneT = 0.0; foeAz = 0.0; foeD = 200.0; foeVis = 0.0; foeVisT = 0.0; contact = 0.0;
             foeRunning = false; foeState = 0; travel = 0.0; toneTick = 0; hornDue = -1.0;
             frMo = moodTable (mood); foMo = moodTable (foeMood);
-            campNow = 0.0;
+            campNow = 0.0; campT = 0.0; legNow = -1; lastSceneP = -1; taken = false; takenScene = 0;
             for (auto& b : beds) { b.lvl = b.lvlT = 0.0; b.g[0].on = b.g[1].on = false; }
             snapAll = true; dirty = true;
             if (! traitsMade) regenerate (seed);
@@ -159,9 +173,10 @@ namespace lgn
             if (m != spatial.mode()) { spatial.setMode (m); spatial.setLfe (0.0); dirty = true; snapPans = true; }
         }
 
-        void setTransport (double bpm, double, bool)
+        void setTransport (double bpm, double ppq, bool)
         {
             if (bpm > 1.0) bpmNow = bpm;
+            hostSec = ppq * 60.0 / bpmNow;   // the song position (seconds at the current tempo)
         }
 
         void regenerate (unsigned int newSeed)
@@ -190,6 +205,7 @@ namespace lgn
             }
             for (int k = 0; k < kBeds; ++k) beds[(size_t) k].rng.seed (seed * 13u + (uint32_t) k * 101u + 9u);
             gRng.seed (seed * 977u + 5u);
+            planKey = -1.0;   // a new seed: a new campaign
             traitsMade = true;
             dirty = true;
         }
@@ -228,7 +244,7 @@ namespace lgn
             speedP    = v[pSpeed];
             fightP    = v[pFight] / 100.0;
             mood      = std::max (0, std::min (kMoodCount - 1, (int) std::lround (v[pMood])));
-            envIdx    = std::max (0, std::min (kEnvCount - 1, (int) std::lround (v[pEnvironment])));
+            envP      = std::max (0, std::min (kEnvCount - 1, (int) std::lround (v[pEnvironment])));
             formation = std::max (0, std::min (7, (int) std::lround (v[pFormation])));
             distT     = v[pDistance];
             depthT    = v[pDepth];
@@ -275,9 +291,27 @@ namespace lgn
             campAmt   = v[pCampSounds] / 100.0;
             bedsAmt   = v[pBeds] / 100.0;
             ambAmt    = v[pAmbience] / 100.0;
+            arcP      = std::max (0, std::min (kArcCount - 1, (int) std::lround (v[pArc])));
+            lengthS   = std::max (60.0, 60.0 * (double) v[pLength]);
+            clockFree = v[pClock] > 0.5f;
+            travelOn  = v[pTravel] > 0.5f;
+            {
+                const double key = arcP + 10.0 * envP + 1000.0 * (travelOn ? 1 : 0) + 10000.0 * std::round (lengthS);
+                if (key != planKey) { planKey = key; planCampaign(); }
+            }
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
-            // the environment: ground, room, echoes, air
+            applyEnv (campaignEnv());
+            const double xo = v[pCrossover] > 0.5f ? 120.0 : 80.0;
+            if (xo != xover) { xover = xo; lfeA.lowpass (sr, xover, 0.7071); lfeB.lowpass (sr, xover, 0.7071); }
+
+            dirty = false;
+        }
+
+        // The environment: ground, room, echoes, air (the parameter, or the campaign's place).
+        void applyEnv (int env)
+        {
+            envIdx = env;
             const auto& ep = envTable (envIdx);
             ground    = ep.ground;
             groundRefl = ep.refl;
@@ -288,12 +322,7 @@ namespace lgn
             cliffs    = std::min (1.0, ep.cliffs * rs);
             cliffM    = ep.cliffM;
             reverb.set (ep.size, std::max (0.3, ep.decay * (0.6 + 0.8 * room)), 7000.0 - 4000.0 * air, 1.0);
-
-            const double xo = v[pCrossover] > 0.5f ? 120.0 : 80.0;
-            if (xo != xover) { xover = xo; lfeA.lowpass (sr, xover, 0.7071); lfeB.lowpass (sr, xover, 0.7071); }
-
             rebuild();
-            dirty = false;
         }
 
         //======================================================================
@@ -497,6 +526,13 @@ namespace lgn
             vw.foeAz = (float) foeRelAz; vw.foeDist = (float) foeRelD; vw.foeVis = (float) foeVis; vw.foeStep = (float) foeExcite;
             vw.contact = (float) contact; vw.foeSpm = (float) fSpm; vw.travel = (float) travel;
             vw.camp = (float) campNow;
+            vw.arc = nLegs > 0 ? arcP : 0; vw.legs = nLegs; vw.leg = legNow; vw.taken = taken;
+            vw.campaignT = (float) campT; vw.campaignLen = (float) lengthS;
+            for (int i = 0; i < nLegs; ++i)
+            {
+                vw.legScene[(size_t) i] = (unsigned char) legs[(size_t) i].scene; vw.legEnv[(size_t) i] = (unsigned char) legs[(size_t) i].env;
+                vw.legStart[(size_t) i] = (float) legs[(size_t) i].start; vw.legDur[(size_t) i] = (float) legs[(size_t) i].dur;
+            }
             for (int k = 0; k < kBeds; ++k) vw.bed[(size_t) k] = slotValid (kBankFirst[bBeds] + k) ? (float) beds[(size_t) k].lvl : 0.0f;
             for (int s = 0; s < SLOTS; ++s) vw.slotLen[(size_t) s] = (float) (meta (s, 0) / sr);
         }
@@ -927,6 +963,97 @@ namespace lgn
             locX = lx; locY = ly;
         }
 
+        // ---- the campaign --------------------------------------------------------------
+        struct Leg { int scene = 0, mood = -1, env = 0; double start = 0, dur = 0, foeOff = 0; };
+
+        // where the road goes next from each place
+        static int nextEnv (int env, sk::Rng& r)
+        {
+            static const int next[kEnvCount][4] = {
+                { eForest, eBridge, eStreets, ePass },      // Open Field
+                { eField, eSwamp, ePass, eBridge },         // Forest
+                { eForest, eSnow, eField, ePass },          // Mountain Pass
+                { eStreets, eField, eStreets, eField },     // Courtyard
+                { eCourtyard, eField, eBridge, eField },    // Stone Streets
+                { eCourtyard, eStreets, eCourtyard, eStreets }, // Great Hall
+                { eForest, eField, eBridge, eForest },      // Swamp
+                { ePass, eForest, eSnow, ePass },           // Snowfield
+                { ePass, eDesert, eField, eDesert },        // Desert
+                { eField, eForest, eStreets, eField },      // Bridge
+            };
+            return next[std::max (0, std::min (kEnvCount - 1, env))][r.below (4)];
+        }
+
+        // Plans the campaign's legs from the seed: the same seed, arc, length and place always
+        // give the same story. Fixed array, no allocation.
+        void planCampaign()
+        {
+            nLegs = 0;
+            if (arcP == aOff) return;
+            sk::Rng r; r.seed (seed * 2654435761u + (uint32_t) arcP * 97u + 11u);
+            const double unit = 45.0, need = lengthS / unit;
+            double units = 0.0;
+            int env = envP;
+            auto add = [&] (int sc, double w, int md = -1)
+            {
+                if (nLegs >= MaxLegs) return;
+                if (sc == sMarch && travelOn && nLegs > 0 && r.uni() < 0.65) env = nextEnv (env, r);
+                auto& L = legs[(size_t) nLegs++];
+                L.scene = sc; L.mood = md; L.env = env;
+                L.dur = w * (0.75 + 0.5 * r.uni());
+                L.foeOff = 0.9 * r.bip();
+                units += L.dur;
+            };
+            int firstCycle = 0;
+            for (int c = 0; units < need && nLegs < MaxLegs - 10; ++c)
+            {
+                if (c == 1) firstCycle = nLegs;
+                switch (arcP)
+                {
+                    case aPatrol:
+                        add (sMarch, 2.5);
+                        if (r.uni() < 0.55)
+                        {
+                            add (sAlert, 0.8);
+                            if (r.uni() < 0.5) { add (sAmbush, 0.7); add (sBattle, 1.2); add (sAftermath, 1.0); }
+                            else add (sMarch, 1.5);
+                        }
+                        add (sMarch, 2.0);
+                        add (sCamp, 3.0);
+                        break;
+                    case aPursuit:
+                        if (c == 0) add (sMarch, 2.0, mEager);
+                        add (sAlert, 0.7); add (sAmbush, 0.6); add (sBattle, 1.0); add (sRout, 1.4);
+                        add (sMarch, 1.8, mWeary); add (sCamp, 2.0, mWeary);
+                        if (r.uni() < 0.6) { add (sAmbush, 0.6); add (sBattle, 1.0); add (sAftermath, 0.8); }
+                        add (sMarch, 1.5, mGrim);
+                        break;
+                    case aSiege:
+                        if (c == 0) { add (sMarch, 2.0); add (sCamp, 3.0); }
+                        add (sAlert, 0.8); add (sBattle, 2.5); add (sAftermath, 1.2, r.uni() < 0.5 ? mTriumphant : mWeary);
+                        add (sCamp, 3.0, mWeary);
+                        if (r.uni() < 0.4) { add (sAmbush, 0.6); add (sBattle, 1.0); add (sAftermath, 0.8); }
+                        break;
+                    default:   // Invasion
+                        add (sMarch, 3.0, mEager); add (sAlert, 0.8); add (sBattle, 2.0); add (sAftermath, 1.0, mTriumphant);
+                        add (sMarch, 2.5, mTriumphant); add (sCamp, 3.0);
+                        if (r.uni() < 0.5) { add (sAmbush, 0.7); add (sBattle, 1.2); add (sAftermath, 0.8, mTriumphant); }
+                        break;
+                }
+            }
+            if (firstCycle == 0) firstCycle = nLegs;   // a short campaign keeps one whole turn of the story, squeezed
+            while (nLegs > firstCycle && units - legs[(size_t) (nLegs - 1)].dur >= need) units -= legs[(size_t) --nLegs].dur;   // drop the overflow
+            double t = 0.0;
+            const double k = lengthS / std::max (1.0e-6, units);
+            for (int i = 0; i < nLegs; ++i) { auto& L = legs[(size_t) i]; L.dur *= k; L.start = t; t += L.dur; }
+            if (legNow >= nLegs) legNow = -1;
+        }
+
+        int campaignEnv() const
+        {
+            return (nLegs > 0 && travelOn && legNow >= 0 && legNow < nLegs) ? legs[(size_t) legNow].env : envP;
+        }
+
         // ---- scenes ------------------------------------------------------------------
         // each scene's pace (times Speed) and your army's mood (-1: your Mood)
         struct SceneP { double speed; int mood; };
@@ -973,7 +1100,7 @@ namespace lgn
                     if (! first && prev == sCamp) hornDue = 0.6;   // strike camp
                     break;
                 case sAlert:
-                    if (foeVis < 0.05) { foeAz = foeBearP; foeD = foeDistP * (first ? 1.0 : 1.15); }
+                    if (foeVis < 0.05) { foeAz = foeBearEff; foeD = foeDistP * (first ? 1.0 : 1.15); }
                     if (! first) hornDue = 0.4;
                     break;
                 case sAmbush:
@@ -985,7 +1112,7 @@ namespace lgn
                     break;
                 }
                 case sBattle:
-                    if (foeVis < 0.05) { foeAz = foeBearP; foeD = foeDistP; }
+                    if (foeVis < 0.05) { foeAz = foeBearEff; foeD = foeDistP; }
                     foeStartD = foeD;
                     if (! first) { horn (true); hornDue = 1.2; }
                     break;
@@ -1001,17 +1128,19 @@ namespace lgn
         void foeControl (double dt)
         {
             sceneT += dt;
-            double azT = foeAz, dT = foeD + 40.0, speed = 1.5;
+            double azT = foeAz, dT = std::min (foeD + 40.0, 400.0), speed = 1.5;
+            const double appS = std::min (foeAppS, 0.45 * legDur);   // a short leg of a campaign: they come faster
+            const double hereAz = foeVis > 0.5 ? foeAz : foeBearEff;  // already in sight: they come from where they are
             bool advancing = false;
             const double cD = contactDistance (foeAz);
             foeVisT = 0.0;
             switch (sceneNow)
             {
-                case sAlert:     foeVisT = 1.0; azT = foeBearP; dT = foeDistP; speed = 2.0; break;
+                case sAlert:     foeVisT = 1.0; azT = hereAz; dT = foeDistP; speed = 2.0; break;
                 case sAmbush:    foeVisT = 1.0; azT = ambushAz; dT = cD; advancing = true;
-                                 speed = std::max (2.5, (foeStartD - cD) / (0.35 * foeAppS)); break;
-                case sBattle:    foeVisT = 1.0; azT = foeBearP; dT = cD; advancing = true;
-                                 speed = std::max (1.2, (foeStartD - cD) / foeAppS); break;
+                                 speed = std::max (2.5, (foeStartD - cD) / (0.35 * appS)); break;
+                case sBattle:    foeVisT = 1.0; azT = hereAz; dT = cD; advancing = true;
+                                 speed = std::max (1.2, (foeStartD - cD) / appS); break;
                 case sAftermath: foeVisT = sceneT < 4.0 ? 1.0 : 0.0; dT = std::max (foeDistP, 60.0); speed = 2.2; break;
                 case sRout:      foeVisT = 0.85; azT = sk::pi + 0.35; dT = 14.0 + 4.0 * std::sin (sceneT * 0.13); speed = 3.0; break;
                 default: break;
@@ -1088,10 +1217,29 @@ namespace lgn
             foeExcite *= std::exp (-dt * 8.0);
             cryPulse *= std::exp (-dt * 3.0);
 
-            // the scene (and its moods, sliding over Change Time)
-            if (sceneP != sceneNow) enterScene (sceneP);
+            // the scene: the campaign's leg (a Scene chosen by hand holds until the next leg), or the Scene
+            int target = sceneP, legMood = -1;
+            foeBearEff = foeBearP;
+            legDur = 1.0e9;
+            if (nLegs > 0)
+            {
+                campT = clockFree ? campT + dt : std::max (0.0, hostSec);
+                int li = nLegs - 1;
+                for (int i = 0; i < nLegs; ++i) if (campT < legs[(size_t) i].start + legs[(size_t) i].dur) { li = i; break; }
+                if (li != legNow) { legNow = li; taken = false; }
+                if (lastSceneP >= 0 && sceneP != lastSceneP) { taken = true; takenScene = sceneP; }
+                target = taken ? takenScene : legs[(size_t) li].scene;
+                if (! taken) { legMood = legs[(size_t) li].mood; foeBearEff = foeBearP + legs[(size_t) li].foeOff; legDur = legs[(size_t) li].dur; }
+                const int envT = campaignEnv();
+                if (envT != envIdx) applyEnv (envT);
+            }
+            else { taken = false; legNow = -1; }
+            lastSceneP = sceneP;
+            if (target != sceneNow) enterScene (target);
+
+            // its moods, sliding over Change Time
             const auto sp = sceneTable (sceneNow);
-            int frM = sp.mood < 0 ? mood : sp.mood;
+            int frM = legMood >= 0 ? legMood : (sp.mood < 0 ? mood : sp.mood);
             if (sceneNow == sAmbush && sceneT < 5.0) frM = mPanicked;   // caught out, then they rally
             moodShown = frM;
             const int foM = sceneNow == sAftermath ? mWeary : foeMood;
@@ -1440,6 +1588,11 @@ namespace lgn
         long long fLastGlobal = -1;
         bool foeRunning = false;
         double campNow = 0.0, campAmt = 0.6, bedsAmt = 0.7, ambAmt = 0.4;
+        // the campaign
+        int arcP = 0, envP = 0, nLegs = 0, legNow = -1, lastSceneP = -1, takenScene = 0;
+        double lengthS = 600.0, campT = 0.0, hostSec = 0.0, planKey = -1.0, foeBearEff = 0.5, legDur = 1.0e9;
+        bool clockFree = false, travelOn = true, taken = false;
+        std::array<Leg, MaxLegs> legs {};
         std::array<Bed, kBeds> beds {};
         sk::Rng gRng;
         sk::Drift ebbDrift;

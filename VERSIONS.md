@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.0.2 |
 | | | Polymorph | 1.7.2 |
 | Descent | 1.1.1 | SirLongbody | 1.2.2 |
-| Legion | 2.1.0 | Corruption | 1.1.1 |
+| Legion | 2.2.0 | Corruption | 1.1.1 |
 | | | Congregation | 1.1.1 |
 | | | Ono | 1.1.2 |
 | | | Grindstone | 1.0.2 |
@@ -55,6 +55,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Legion 2.2.0 (2026-11-04, pushed; not built or auditioned yet)
+- **Campaign** (the SCENE tab is now CAMPAIGN): **Campaign** Off / Patrol (mostly road and camp, now and then an alarm or an ambush) / Pursuit (hunted: ambush, battle, rout, a raid on the camp) / Siege (long camps and assaults) / Invasion (march, win, march on, Triumphant). Legion plans the legs from the seed (NEW ARMY rolls another campaign): each leg a scene with its own mood and the foe from its own side (Foe Bearing plus up to 52 degrees either way), scaled to **Campaign Length** (2 to 60 min; a short one keeps one whole turn of the story, squeezed, and the foe comes faster to fit its leg).
+- **Campaign Clock**: Host Timeline (the song position picks the moment, so the same bar is always the same moment and bounces match; move the cursor to hear a moment) or Free Run. **Travel**: on the march the campaign moves on to new places (a road map of plausible neighbours: field, forest, pass, bridge, streets, swamp, snow...), starting from Environment.
+- Choosing a Scene by hand takes over until the campaign's next leg.
+- Field: the campaign as a strip of coloured legs along the bottom (tick marks where the place changes), a playhead, the time, and "SCENE TAKEN BY HAND". The walk / tide box moved to the top right.
+- A Battle right after an Ambush keeps the foe where it is engaged (it no longer swings round to Foe Bearing).
+- Old sessions sound the same (Campaign Off; bit-identical in the offline test). Presets: Campaign: Patrol, Campaign: Pursuit, Campaign: Siege, Campaign: Invasion.
+- Offline test: every arc for 3 minutes, the host timeline starting at 100 s, a hand-chosen scene, campaign seeds repeat.
 
 ### Legion 2.1.0 (2026-11-04, pushed; not built or auditioned yet)
 - **Camp** is a real camp now: over Change Time the soldiers leave their formation and settle round you (3 to 24 m), talk instead of shout, and play your **Camp** sounds now and then (new bank, 4 slots: tents, hammering, cooking, a horse); leaving camp they fall back in and a horn sounds. An Ambush strikes the camp fast.

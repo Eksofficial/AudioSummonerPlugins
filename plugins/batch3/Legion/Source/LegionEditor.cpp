@@ -594,6 +594,62 @@ void LegionMap::drawStatus (juce::Graphics& g)
         g.drawText (l2, r.withTrimmedTop (15.0f).translated (9.0f, 0.0f), juce::Justification::centredLeft, false);
     }
 
+    // the campaign: its legs as a strip, where you are in it
+    if (haveView && view.arc > 0 && view.legs > 0 && view.campaignLen > 1.0f)
+    {
+        const juce::Rectangle<float> bar (12.0f, h - 66.0f, w - 24.0f, 24.0f);
+        g.setColour (skc::bg.withAlpha (0.85f));
+        g.fillRoundedRectangle (bar.expanded (0.0f, 4.0f).withTrimmedTop (-10.0f), 6.0f);
+        const auto strip = bar.reduced (8.0f, 4.0f).withTrimmedTop (2.0f);
+        auto sceneCol = [] (int sc)
+        {
+            switch (sc)
+            {
+                case sAlert:     return juce::Colour (0xffc9923a);
+                case sAmbush:    return juce::Colour (0xffe0505e);
+                case sBattle:    return juce::Colour (0xffb8303e);
+                case sAftermath: return juce::Colour (0xff6a6470);
+                case sRout:      return juce::Colour (0xff8a4aa0);
+                case sCamp:      return juce::Colour (0xff3a5a8a);
+                default:         return juce::Colour (0xff6f7f5a);
+            }
+        };
+        const float len = view.campaignLen;
+        g.setFont (skc::sans (8.0f, true));
+        for (int i = 0; i < view.legs; ++i)
+        {
+            const float x0 = strip.getX() + strip.getWidth() * view.legStart[(size_t) i] / len;
+            const float x1 = strip.getX() + strip.getWidth() * (view.legStart[(size_t) i] + view.legDur[(size_t) i]) / len;
+            const auto seg = juce::Rectangle<float> (x0, strip.getY(), juce::jmax (1.0f, x1 - x0 - 1.0f), strip.getHeight());
+            const bool now = i == view.leg;
+            g.setColour (sceneCol (view.legScene[(size_t) i]).withAlpha (now ? 0.95f : 0.55f));
+            g.fillRect (seg);
+            if (seg.getWidth() > 34.0f)
+            {
+                g.setColour (skc::text.withAlpha (now ? 1.0f : 0.7f));
+                g.drawFittedText (juce::String (kScenes[juce::jlimit (0, kSceneCount - 1, (int) view.legScene[(size_t) i])]).toUpperCase(),
+                                  seg.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.7f);
+            }
+            // a new place on the road
+            if (i > 0 && view.legEnv[(size_t) i] != view.legEnv[(size_t) (i - 1)])
+            {
+                g.setColour (skc::text.withAlpha (0.6f));
+                g.fillRect (x0 - 1.0f, strip.getY() - 3.0f, 1.0f, strip.getHeight() + 3.0f);
+            }
+        }
+        const float px = strip.getX() + strip.getWidth() * juce::jlimit (0.0f, 1.0f, view.campaignT / len);
+        g.setColour (skc::spark);
+        g.fillRect (px - 1.0f, strip.getY() - 4.0f, 2.0f, strip.getHeight() + 8.0f);
+        auto mmss = [] (float t) { const int s = juce::jmax (0, (int) t); return juce::String (s / 60) + ":" + juce::String (s % 60).paddedLeft ('0', 2); };
+        g.setColour (skc::dim);
+        g.setFont (skc::sans (8.5f, true));
+        g.drawText ("CAMPAIGN: " + juce::String (kArcs[juce::jlimit (0, kArcCount - 1, view.arc)]).toUpperCase()
+                        + (view.taken ? "   (SCENE TAKEN BY HAND)" : juce::String()),
+                    juce::Rectangle<float> (strip.getX(), bar.getY() - 12.0f, strip.getWidth() * 0.7f, 11.0f), juce::Justification::centredLeft, false);
+        g.drawText (mmss (view.campaignT) + " / " + mmss (len),
+                    juce::Rectangle<float> (strip.getRight() - 120.0f, bar.getY() - 12.0f, 120.0f, 11.0f), juce::Justification::centredRight, false);
+    }
+
     // the key, bottom left
     legend (g, { 12.0f, h - 34.0f }, { { bannerColour (0), 4.0f, false, "your army" },
                                       { foeColour, 4.0f, false, "the foe (the wedge: where you hear it)" },
@@ -785,7 +841,7 @@ void LegionMap::paint (juce::Graphics& g)
             const juce::String t = (away ? "WALKED " + juce::String (juce::roundToInt (std::hypot (view.lx, view.ly))) + " M" : juce::String())
                                  + (away && tided ? "   " : "")
                                  + (tided ? "TIDE " + juce::String (view.tide > 0.0f ? "+" : "") + juce::String (juce::roundToInt (view.tide * 100.0f)) : juce::String());
-            infoBox (g, { (float) getWidth() - 212.0f, (float) getHeight() - 34.0f, 200.0f, 22.0f }, t);
+            infoBox (g, { (float) getWidth() - 212.0f, 80.0f, 200.0f, 22.0f }, t);
         }
     }
 
@@ -867,7 +923,7 @@ void LegionMap::mouseDoubleClick (const juce::MouseEvent& e)
 //==============================================================================
 LegionEditor::LegionEditor (LegionProcessor& p)
     : Editor (p, { "Leg", "ion", "an army on the march, and you in the middle of it",
-                   "LEGION", "ARMY MARCH SIMULATOR", { "ARMY", "SCENE", "FOE", "MARCH", "WALK", "MIX", "SOUNDS", "OUTPUT" }, sk::ui::Emblem::banner }),
+                   "LEGION", "ARMY MARCH SIMULATOR", { "ARMY", "CAMPAIGN", "FOE", "MARCH", "WALK", "MIX", "SOUNDS", "OUTPUT" }, sk::ui::Emblem::banner }),
       map (p)
 {
     setMap (map);
@@ -888,12 +944,15 @@ LegionEditor::LegionEditor (LegionProcessor& p)
     row (0, pRagged);
     button (0, "NEW ARMY (REROLL)", [this] { proc.reroll(); });
 
-    heading (1, "WHAT IS HAPPENING");
+    heading (1, "CAMPAIGN");
+    choices (1, pArc, 3);
+    row (1, pLength);
+    choices (1, pClock, 2);
+    toggle (1, pTravel);
+    heading (1, "THE SCENE NOW");
     choices (1, pScene, 4);
     row (1, pSceneTime);
-    note (1, "March: on the road. Alert: the foe shows itself and the army tightens. Ambush: it springs out of a flank. "
-             "Battle: it crosses the field, runs the last stretch and the lines meet. Aftermath: it falls back. "
-             "Rout: you flee and it chases. Camp: the army halts. Automate Scene to tell a story.", 6);
+    note (1, "With a campaign on it picks the scene; choose one to take over until its next leg. NEW ARMY rolls another campaign.", 2);
 
     heading (2, "THE FOE");
     row (2, pFoeSize);
