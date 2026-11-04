@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.0.2 |
 | | | Polymorph | 1.7.2 |
 | Descent | 1.1.1 | SirLongbody | 1.2.2 |
-| Legion | 2.0.0 | Corruption | 1.1.1 |
+| Legion | 2.1.0 | Corruption | 1.1.1 |
 | | | Congregation | 1.1.1 |
 | | | Ono | 1.1.2 |
 | | | Grindstone | 1.0.2 |
@@ -55,6 +55,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Legion 2.1.0 (2026-11-04, pushed; not built or auditioned yet)
+- **Camp** is a real camp now: over Change Time the soldiers leave their formation and settle round you (3 to 24 m), talk instead of shout, and play your **Camp** sounds now and then (new bank, 4 slots: tents, hammering, cooking, a horse); leaving camp they fall back in and a horn sounds. An Ambush strikes the camp fast.
+- **Beds** (new bank, 4 slots, loops): **fire** (just ahead of you, a little left), **talk** (all around), **beasts** (behind you, right) in camp, and **air** in every scene, under everything. Each bed is two overlapping takes of your sound from random places, crossfaded (equal power), so a few seconds play endlessly without an audible loop. New levels on MIX: **Camp Sounds**, **Camp Beds**, **Ambience**.
+- Field: in camp night falls, tents go up round you, the fire flickers where you hear it, the horses stand behind; the status line says MAKING CAMP / STRIKING CAMP.
+- Kit (opt-in): `SkBank` `BankDef::tileNames` names a bank's empty tiles ("+ fire") instead of "+"; banks without it draw as before (no bumps).
+- Old sessions sound the same (bit-identical in the offline test; their Camp and Beds banks are empty). Presets: Night Camp, Camp in the Pass.
 
 ### Legion 2.0.0 (2026-11-04, pushed; not built or auditioned yet)
 - **The foe**: a second army of up to 16 bodies (**Foe Soldiers** 0 to 500, **Foe Bearing**, **Foe Distance**, **Approach Time**, **Foe Mood**, **Foe Voice**: your sounds transposed and a little harsher). Your army stays up to 32 bodies.

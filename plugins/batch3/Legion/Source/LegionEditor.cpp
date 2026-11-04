@@ -426,6 +426,63 @@ void LegionMap::drawScenery (juce::Graphics& g, int env, float travel)
 }
 
 //==============================================================================
+// The camp: night falls, tents go up about you, the fire burns just ahead (where
+// you hear it), the horses are tethered behind.
+void LegionMap::drawCamp (juce::Graphics& g, float camp)
+{
+    const float k = pxPerM();
+    g.setColour (juce::Colour (0xff050914).withAlpha (0.42f * camp));
+    g.fillAll();
+
+    // tents, round you
+    juce::Random r (4242);
+    for (int i = 0; i < 9; ++i)
+    {
+        const float a = r.nextFloat() * twoPi, d = 9.0f + 18.0f * r.nextFloat();
+        const auto p = toScreen (d * std::sin (a), d * std::cos (a));
+        const float s = juce::jmax (5.0f, 2.2f * k);
+        juce::Path tent;
+        tent.addTriangle (p.x - s, p.y + s * 0.7f, p.x + s, p.y + s * 0.7f, p.x, p.y - s * 0.9f);
+        g.setColour (juce::Colours::black.withAlpha (0.4f * camp));
+        g.fillPath (tent, juce::AffineTransform::translation (2.0f, 2.0f));
+        g.setColour (juce::Colour (0xff8a7a5a).withAlpha (0.85f * camp));
+        g.fillPath (tent);
+        g.setColour (juce::Colour (0xff3a3226).withAlpha (camp));
+        g.drawLine (p.x, p.y - s * 0.9f, p.x, p.y + s * 0.7f, 1.0f);
+    }
+
+    // the horse lines, behind you to the right
+    {
+        const float a = 2.4f, d = 18.0f;
+        const auto p = toScreen (d * std::sin (a), d * std::cos (a));
+        const float s = juce::jmax (3.0f, 1.0f * k);
+        const float lit = view.bed[(size_t) bedBeasts] > 0.001f ? 1.0f : 0.5f;
+        for (int q = 0; q < 4; ++q)
+        {
+            const float hx = p.x - 3.0f * s + q * 2.2f * s, hy = p.y + std::sin ((float) time * 0.7f + (float) q) * 0.6f;
+            g.setColour (juce::Colour (0xff5a4030).withAlpha (camp * lit));
+            g.fillEllipse (hx - s, hy - s * 0.45f, s * 2.0f, s * 0.9f);
+            g.fillEllipse (hx + s * 0.8f, hy - s * 0.8f, s * 0.7f, s * 0.5f);
+        }
+        g.setColour (juce::Colour (0xff6a5a40).withAlpha (0.6f * camp));
+        g.drawLine (p.x - 4.0f * s, p.y, p.x + 6.0f * s, p.y, 1.0f);
+    }
+
+    // the fire, just ahead and to the left of you, flickering
+    {
+        const float a = -0.35f, d = 5.0f;
+        const auto p = toScreen (d * std::sin (a), d * std::cos (a));
+        const float burning = view.bed[(size_t) bedFire] > 0.001f ? 1.0f : 0.45f;
+        const float fl = 0.75f + 0.25f * std::sin ((float) time * 11.0f) * std::sin ((float) time * 7.3f + 1.0f);
+        glow (g, p, 70.0f * fl, juce::Colour (0xffe0803a), 0.35f * camp * burning);
+        glow (g, p, 18.0f * fl, juce::Colour (0xffffc070), 0.8f * camp * burning);
+        g.setColour (juce::Colour (0xff3a2a1a).withAlpha (camp));
+        g.drawLine (p.x - 6.0f, p.y + 3.0f, p.x + 6.0f, p.y - 2.0f, 2.0f);
+        g.drawLine (p.x - 6.0f, p.y - 2.0f, p.x + 6.0f, p.y + 3.0f, 2.0f);
+    }
+}
+
+//==============================================================================
 // The foe: a wedge from you to where you hear it, and a label.
 void LegionMap::drawFoe (juce::Graphics& g)
 {
@@ -497,6 +554,8 @@ void LegionMap::drawStatus (juce::Graphics& g)
         if (haveView && view.fight > 0.05f) rest += "   FIGHTING " + juce::String (juce::roundToInt (view.fight * 100.0f)) + "%";
         else if (haveView && view.contact > 0.3f) rest += "   THE LINES HAVE MET";
         if (haveView && view.cry > 0.3f) rest += "   CHANTING";
+        if (haveView && scene == sCamp && view.camp < 0.95f) rest += "   MAKING CAMP";
+        else if (haveView && scene != sCamp && view.camp > 0.05f) rest += "   STRIKING CAMP";
         g.setFont (skc::sans (10.0f, true));
         const float tw = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t + rest) + 34.0f;
         const juce::Rectangle<float> r (c.x - tw * 0.5f, 10.0f, tw, 22.0f);
@@ -548,6 +607,7 @@ void LegionMap::paint (juce::Graphics& g)
     const auto c = centre();
     const int env = juce::jlimit (0, kEnvCount - 1, haveView ? view.environment : juce::roundToInt (param (pEnvironment)));
     drawScenery (g, env, haveView ? view.travel : 0.0f);
+    if (haveView && view.camp > 0.01f) drawCamp (g, view.camp);
 
     // dust kicked up behind your army as it marches (not on snow, water, wood or a floor)
     if (haveView && view.spm > 30.0f && env != eSnow && env != eSwamp && env != eBridge && env != eHall)
@@ -712,7 +772,7 @@ void LegionMap::paint (juce::Graphics& g)
         if (have == 0)
             infoBox (g, { c.x - 190.0f, c.y - 120.0f, 380.0f, 46.0f },
                      "BRING YOUR OWN SOUNDS. Legion makes none itself. Open the SOUNDS tab and load footsteps, gear, "
-                     "fighting, voices, drums and horns: drop sound files on a row. A bank with nothing in it stays silent.", false);
+                     "fighting, voices, drums, horns, camp and beds (loops): drop sound files on a row. An empty bank stays silent.", false);
     }
 
     // Walk: where you are on your route, and the tide
@@ -874,6 +934,9 @@ LegionEditor::LegionEditor (LegionProcessor& p)
     row (5, pVoices);
     row (5, pDrums);
     row (5, pHorns);
+    row (5, pCampSounds);
+    row (5, pBeds);
+    row (5, pAmbience);
     heading (5, "THE PLACE");
     row (5, pRoom);
     row (5, pWind);
@@ -881,13 +944,11 @@ LegionEditor::LegionEditor (LegionProcessor& p)
     heading (kSoundsTab, "YOUR SOUNDS");
     {
         std::vector<sk::ui::BankDef> defs;
-        for (int bk = 0; bk < kBanks; ++bk) defs.push_back ({ kBankNames[bk], kBankFirst[bk], kBankCount[bk] });
+        for (int bk = 0; bk < kBanks; ++bk) defs.push_back ({ kBankNames[bk], kBankFirst[bk], kBankCount[bk], bk == bBeds ? kBedNames : nullptr });
         auto b = std::make_unique<sk::ui::SoundBank<LegionProcessor>> (p, defs, kSlotSeconds);
         bank = b.get();
         custom (kSoundsTab, std::move (b), kBanks * 26);
     }
-    note (kSoundsTab, "Legion makes none of its own. Drop files on a row or a tile; an empty bank is silent.", 1);
-    heading (kSoundsTab, "EVERY PLAY OF A SOUND");
     row (kSoundsTab, pWeight);
     row (kSoundsTab, pPitchSpread);
     row (kSoundsTab, pVariation);

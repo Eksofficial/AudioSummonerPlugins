@@ -24,8 +24,8 @@ static void loadSounds (Dsp& d, bool all = true)
     auto& m = d.memMeta();
     const int cap = d.memSlotCap();
     sk::Rng r; r.seed (4321u);
-    static const double lenS[kBanks] = { 0.25, 0.9, 0.4, 1.2, 0.6, 2.2 };
-    static const double tone[kBanks] = { 90, 2800, 1500, 220, 70, 150 };
+    static const double lenS[kBanks] = { 0.25, 0.9, 0.4, 1.2, 0.6, 2.2, 1.0, 2.9 };
+    static const double tone[kBanks] = { 90, 2800, 1500, 220, 70, 150, 600, 300 };
     for (int bk = 0; bk < kBanks; ++bk)
         for (int k = 0; k < kBankCount[bk]; ++k)
         {
@@ -36,7 +36,7 @@ static void loadSounds (Dsp& d, bool all = true)
             for (int i = 0; i < len; ++i)
             {
                 const double t = i / SR, f = tone[bk] * (1.0 + 0.25 * k);
-                const double env = bk == 3 || bk == 5 ? std::min (1.0, t / 0.05) * std::min (1.0, (len - i) / (0.1 * SR)) : std::exp (-t / (lenS[bk] * 0.25));
+ const double env = bk == 3 || bk == 5 || bk == bBeds ? std::min (1.0, t / 0.05) * std::min (1.0, (len - i) / (0.1 * SR)) : std::exp (-t / (lenS[bk] * 0.25));
                 const double x = (0.6 * r.bip() + std::sin (6.2831853 * f * t)) * env;
                 a[(size_t) s * (size_t) cap + (size_t) i] = (float) x;
                 pk = std::max (pk, (float) std::abs (x));
@@ -125,6 +125,10 @@ int main()
         { "scene aftermath",             { { pScene, sAftermath } } },
         { "scene rout",                  { { pScene, sRout } } },
         { "scene camp",                  { { pScene, sCamp } } },
+        { "camp, no beds",               { { pScene, sCamp }, { pBeds, 0 }, { pAmbience, 0 } } },
+        { "camp, beds only",             { { pScene, sCamp }, { pCampSounds, 0 }, { pVoices, 0 }, { pAmbience, 0 } } },
+        { "march, ambience only",        { { pSteps, 0 }, { pArmour, 0 }, { pVoices, 0 }, { pAmbience, 100 } } },
+        { "camp, 500 soldiers, all 100", { { pScene, sCamp }, { pSize, 500 }, { pCampSounds, 100 }, { pBeds, 100 }, { pAmbience, 100 } } },
         { "battle, no foe",              { { pScene, sBattle }, { pFoeSize, 0 } } },
         { "battle, 500 foes, ring",      { { pScene, sBattle }, { pFoeSize, 500 }, { pFormation, 4 }, { pFoeApproach, 5 } } },
         { "battle, foe behind",          { { pScene, sBattle }, { pFoeBearing, 180 }, { pFoeApproach, 6 }, { pFoeDist, 50 } } },

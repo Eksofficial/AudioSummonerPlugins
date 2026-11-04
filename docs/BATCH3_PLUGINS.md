@@ -112,7 +112,7 @@ about one run in ten; a person who reads the weaknesses should do better).
 - CI: `.github/workflows/build-descent.yml` (manual only).
 
 ## Legion - an army on the march, and you in the middle of it
-(Shown as LEGION, 2.0.0. Pushed; not built or auditioned yet. Free: no licence key.)
+(Shown as LEGION, 2.1.0. Pushed; not built or auditioned yet. Free: no licence key.)
 
 Legion makes **no sounds of its own**. You bring them (footsteps, gear, fighting,
 voices, drums, horns) and it is the simulation: how big the band is, how fast it
@@ -163,9 +163,21 @@ and bends with the body's real movement (doppler).
   with a horn and a chant, your army answers, and the lines meet: the front
   ranks of both sides fight), **Aftermath** (the foe falls back and fades, your
   army is Weary), **Rout** (you flee at 1.55 x Speed, Panicked; the foe chases
-  from behind at your pace), **Camp** (the army halts, Calm).
+  from behind at your pace), **Camp** (the army halts, Calm, and makes camp:
+  see below).
 - **Change Time**: moods, pace and tone slide from scene to scene over it.
 - Scene is a parameter: automate it to tell a story; renders match.
+
+### Camp (2.1)
+Over Change Time the soldiers leave their formation and settle round you (3 to
+24 m, some by the fire), talk rather than shout, and play your **Camp** sounds
+now and then (**Camp Sounds** level). The **Beds** play: the **fire** just
+ahead of you (a little left), the **talk** all round, the **beasts** behind you
+on the right (**Camp Beds** level); the **air** plays in every scene, louder in
+camp (**Ambience**). A bed is two overlapping takes of your sound, each from a
+random place, crossfaded at equal power, so a few seconds of fire burn as long
+as you like without an audible loop. Leaving camp they fall back in and a horn
+sounds; an Ambush strikes the camp fast.
 
 ### FOE tab
 - **Foe Soldiers** (0 to 500; 0 = no foe), **Foe Bearing**, **Foe Distance**,
@@ -183,8 +195,9 @@ and bends with the body's real movement (doppler).
   drag the banners on the field to aim them), **Move Time**.
 
 ### MIX tab
-- **Footsteps**, **Armour and Gear**, **Voices**, **War Drums**, **War Horns**
-  (levels), **Environment Amount**, **Wind**. (Weight, Pitch Spread and
+- **Footsteps**, **Armour and Gear**, **Voices**, **War Drums**, **War Horns**,
+  **Camp Sounds**, **Camp Beds**, **Ambience** (levels), **Environment
+  Amount**, **Wind**. (Weight, Pitch Spread and
   Variation are on the SOUNDS tab.)
 - Voices: individual shouts, grunts in a fight, and a **chant** on one sound by
   everyone (as the mood allows). Drums: two drummers beat each step. Horns: at the
@@ -197,8 +210,10 @@ and bends with the body's real movement (doppler).
   patch. Copies behind you are duller and a little quieter (not in binaural).
 
 ### SOUNDS tab
-Twenty slots in six banks: **Footsteps** (5), **Gear** (3), **Fighting** (4),
-**Voices** (4), **Drums** (2), **Horns** (2). Click a tile (or drop files on a
+Twenty-eight slots in eight banks: **Footsteps** (5), **Gear** (3), **Fighting** (4),
+**Voices** (4), **Drums** (2), **Horns** (2), **Camp** (4: tents, hammering,
+cooking, a horse), **Beds** (4 loops, in order: fire, talk, beasts, air; an
+empty tile says which). Click a tile (or drop files on a
 row) to load WAV, AIFF, FLAC, OGG, MP3 or M4A files (up to 3 s each, mono), click
 a loaded one to replace or clear it. It opens on the SOUNDS tab while nothing is loaded, and dragging files over the window switches to it. Every play of a sound is varied (**Weight** transposes everything; **Pitch Spread** and **Variation**, under the banks). A bank with nothing in it is silent, so
 Legion is silent until you load something. More variety sounds like more
@@ -230,6 +245,8 @@ you.
 - Anything on the move trails streaks. The status line: the scene, steps a
   minute (with a beat on every step), the environment, FIGHTING n% / THE LINES
   HAVE MET / CHANTING.
+- In camp: night falls, tents round you, the fire flickering where you hear it,
+  the horses behind.
 - Drag a banner to aim it, the foe's banner to place the foe (Alert, Battle),
   the field for distance / wheel; double-click to reset.
 
@@ -240,7 +257,7 @@ Host, Crossing the Bridge, Charge Across the Plain, Shield Wall Melee,
 Surrounded, Panic in the Camp, Siege of the Gate, Victory March, Marching in the
 Dark, Walk Among Them, Flanking the Host, Closing In, Raiders at the Ford, Two
 Armies Meet, Foe on the Ridge, Battle Line, Ambushed in the Forest, Rout, After
-the Battle, One Giant.
+the Battle, Night Camp, Camp in the Pass, One Giant.
 
 ### Code
 - `Legion/Source/LegionDsp.h`: plain C++ engine (namespace `lgn`), a fixed pool

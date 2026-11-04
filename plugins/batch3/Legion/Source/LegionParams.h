@@ -29,6 +29,8 @@ namespace lgn
         // the scene, and the foe
         pScene, pSceneTime,
         pFoeSize, pFoeBearing, pFoeDist, pFoeApproach, pFoeMood, pFoePitch,
+        // the camp
+        pCampSounds, pBeds, pAmbience,
         kNumParams
     };
 
@@ -49,11 +51,16 @@ namespace lgn
 
     // Your sounds: the engine's memory slots are grouped into banks. A bank with
     // nothing in it is silent.
-    enum Bank { bSteps = 0, bGear, bFight, bVoices, bDrums, bHorns, kBanks };
-    inline constexpr int kBankFirst[kBanks] = { 0, 5, 8, 12, 16, 18 };
-    inline constexpr int kBankCount[kBanks] = { 5, 3, 4, 4, 2, 2 };
-    inline const char* const kBankNames[kBanks] = { "Footsteps", "Gear", "Fighting", "Voices", "Drums", "Horns" };
-    inline constexpr int kSlots = 20;
+    // Camp: one-shots of camp life (tents, hammering, cooking, a horse). Beds: endless
+    // loops, one sound each: the fire, the camp's talk, the animals, the air (the air
+    // plays in every scene, under everything).
+    enum Bank { bSteps = 0, bGear, bFight, bVoices, bDrums, bHorns, bCamp, bBeds, kBanks };
+    inline constexpr int kBankFirst[kBanks] = { 0, 5, 8, 12, 16, 18, 20, 24 };
+    inline constexpr int kBankCount[kBanks] = { 5, 3, 4, 4, 2, 2, 4, 4 };
+    inline const char* const kBankNames[kBanks] = { "Footsteps", "Gear", "Fighting", "Voices", "Drums", "Horns", "Camp", "Beds" };
+    enum BedSlot { bedFire = 0, bedTalk, bedBeasts, bedAir, kBeds };
+    inline const char* const kBedNames[kBeds] = { "fire", "talk", "beasts", "air" };
+    inline constexpr int kSlots = 28;
     inline constexpr double kSlotSeconds = 3.0;
 
     inline const sk::ParamInfo kParams[kNumParams] =
@@ -108,6 +115,9 @@ namespace lgn
         sk::cont (  "foeApproach","Approach Time",    3.0f,  120.0f, 0.5f,   20.0f, 1, "s", 20.0f),
         sk::choice ("foeMood",    "Foe Mood",         kMoods, 4),
         sk::cont (  "foePitch",   "Foe Voice",       -6.0f,    6.0f, 0.1f,   -1.0f, 1, "st"),
+        sk::cont (  "campSounds", "Camp Sounds",      0.0f,  100.0f, 1.0f,   60.0f, 0, "%"),
+        sk::cont (  "beds",       "Camp Beds",        0.0f,  100.0f, 1.0f,   70.0f, 0, "%"),
+        sk::cont (  "ambience",   "Ambience",         0.0f,  100.0f, 1.0f,   40.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -173,6 +183,10 @@ namespace lgn
                                         { pScene, sRout }, { pFoeSize, 160 }, { pFoeMood, mTriumphant }, { pArmour, 70 }, { pVoices, 80 }, { pHorns, 40 }, { pRagged, 85 } } },
             { "After the Battle",     { { pSize, 70 }, { pSpeed, 60 }, { pMood, mWeary }, { pEnvironment, eField }, { pFormation, 6 }, { pDistance, 12 }, { pDepth, 30 },
                                         { pScene, sAftermath }, { pFoeSize, 120 }, { pFoeDist, 60 }, { pArmour, 60 }, { pVoices, 45 }, { pRagged, 70 }, { pMilling, 60 } } },
+            { "Night Camp",           { { pSize, 80 }, { pMood, mCalm }, { pEnvironment, eField }, { pFormation, 6 }, { pDistance, 8 }, { pDepth, 20 },
+                                        { pScene, sCamp }, { pVoices, 35 }, { pArmour, 30 }, { pCampSounds, 70 }, { pBeds, 80 }, { pAmbience, 50 }, { pRoom, 55 } } },
+            { "Camp in the Pass",     { { pSize, 50 }, { pMood, mWeary }, { pEnvironment, ePass }, { pFormation, 6 }, { pDistance, 8 }, { pDepth, 20 },
+                                        { pScene, sCamp }, { pVoices, 25 }, { pCampSounds, 60 }, { pBeds, 75 }, { pAmbience, 60 }, { pRoom, 75 }, { pWind, 40 } } },
             { "One Giant",            { { pSize, 3 }, { pSpeed, 60 }, { pMood, mGrim }, { pEnvironment, eField }, { pFormation, 7 }, { pDistance, 14 }, { pDepth, 1 }, { pWeight, -9 },
                                         { pArmour, 30 }, { pVoices, 0 }, { pRagged, 10 }, { pRoom, 60 } } },
         };
@@ -225,7 +239,7 @@ namespace lgn
             case pWind: return "Gusts that push the far soldiers' level and brightness around, each on its own.";
             case pLevel: return "Level of the army.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
-            case pScene: return "What is happening. March; Alert (the foe shows itself at Foe Distance and the army tightens); Ambush (the foe springs out of a flank, close); Battle (the foe advances over Approach Time, runs the last stretch and the lines meet); Aftermath (the foe falls back, the army is spent); Rout (you flee, the foe chases from behind); Camp (the army halts).";
+            case pScene: return "What is happening. March; Alert (the foe shows itself at Foe Distance and the army tightens); Ambush (the foe springs out of a flank, close); Battle (the foe advances over Approach Time, runs the last stretch and the lines meet); Aftermath (the foe falls back, the army is spent); Rout (you flee, the foe chases from behind); Camp (the army halts and makes camp: your Camp sounds and Beds, the soldiers sit around you).";
             case pSceneTime: return "How long a change of scene takes: moods, pace and the camp slide over this time.";
             case pFoeSize: return "How many soldiers the foe has. 0 = no foe: Alert, Ambush, Battle and Rout are then the army alone.";
             case pFoeBearing: return "Where the foe shows itself (0 = ahead, + = to the right). Drag the foe's banner on the field. Ambush and Rout pick their own side.";
@@ -233,6 +247,9 @@ namespace lgn
             case pFoeApproach: return "How long the foe takes to cross to your lines in a Battle (an Ambush is quicker). It runs the last third.";
             case pFoeMood: return "How the foe feels: how they step, shout and chant (the same moods as your army).";
             case pFoePitch: return "The foe plays your sounds too, transposed by this and a little harsher, so you can tell the two sides apart.";
+            case pCampSounds: return "Camp life in the Camp scene: your Camp sounds (tents, hammering, cooking, a horse), played by the soldiers around you now and then.";
+            case pBeds: return "The camp's endless beds in the Camp scene: the fire (just ahead of you), the talk (all around), the animals (behind you). Your Beds sounds, looped without repeating.";
+            case pAmbience: return "The air: your fourth Beds sound, all around you in every scene (louder in camp).";
             case pCrossover: return "The low-pass of the army that feeds the LFE channel (5.1 / 7.1): the low end arrives once, tight, not smeared by the copies.";
             default: return "";
         }

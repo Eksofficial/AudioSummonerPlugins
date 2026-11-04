@@ -11,7 +11,8 @@
 // in crimson with a wedge showing where you hear it from and a label (how many,
 // how far, which o'clock, what it is doing). The view zooms to fit. Drag a
 // banner to aim it, the foe's banner to place the foe, the field for distance /
-// wheel.
+// wheel. In camp (2.1) night falls, tents go up about you, the fire burns just
+// ahead and the horses stand behind.
 class LegionMap : public sk::ui::MapBase
 {
 public:
@@ -46,6 +47,7 @@ private:
 
     void drawScenery (juce::Graphics& g, int env, float travel);
     void drawFoe (juce::Graphics& g);
+    void drawCamp (juce::Graphics& g, float camp);
     void drawSpeakers (juce::Graphics& g, juce::Point<float> c);
     void drawStatus (juce::Graphics& g);
     void drawShield (juce::Graphics& g, juce::Point<float> p, float facing, float s, float act, float alpha, juce::Colour c);

@@ -32,6 +32,12 @@
 // from a flank), Battle (it advances, runs the last stretch, and the lines meet:
 // the front ranks fight), Aftermath, Rout (it chases you) and Camp. Moods and pace
 // slide from scene to scene over Change Time.
+//
+// The camp (2.1): in the Camp scene the soldiers settle round you, play your Camp
+// sounds now and then, and the Beds bank plays as endless beds (the fire ahead of
+// you, the talk all round, the animals behind; the air in every scene). A bed is
+// two overlapping takes of your sound, each from a random place, crossfaded, so a
+// few seconds of fire burn for as long as you like without a loop you can hear.
 // The engine is plain C++ (no JUCE) and doesn't allocate in process().
 
 #include "SkDsp.h"
@@ -71,6 +77,8 @@ namespace lgn
             int scene = 0, foeState = 0, foeSoldiers = 0, foeMood = 0;   // foeState: 0 none, 1 watching, 2 advancing, 3 charging, 4 fighting, 5 falling back, 6 chasing, 7 springing
             float foeAz = 0, foeDist = 0, foeVis = 0, foeStep = 0, contact = 0, foeSpm = 0;
             float travel = 0;                               // metres the army has marched (the ground scrolls by it)
+            float camp = 0;                                 // 0 on the march .. 1 camp made
+            std::array<float, kBeds> bed {};                // each bed's level
         };
 
         //======================================================================
@@ -137,6 +145,8 @@ namespace lgn
             sceneNow = -1; sceneT = 0.0; foeAz = 0.0; foeD = 200.0; foeVis = 0.0; foeVisT = 0.0; contact = 0.0;
             foeRunning = false; foeState = 0; travel = 0.0; toneTick = 0; hornDue = -1.0;
             frMo = moodTable (mood); foMo = moodTable (foeMood);
+            campNow = 0.0;
+            for (auto& b : beds) { b.lvl = b.lvlT = 0.0; b.g[0].on = b.g[1].on = false; }
             snapAll = true; dirty = true;
             if (! traitsMade) regenerate (seed);
         }
@@ -178,6 +188,7 @@ namespace lgn
                 e.lastStep = -1;
                 e.foe = i >= NF;
             }
+            for (int k = 0; k < kBeds; ++k) beds[(size_t) k].rng.seed (seed * 13u + (uint32_t) k * 101u + 9u);
             gRng.seed (seed * 977u + 5u);
             traitsMade = true;
             dirty = true;
@@ -261,6 +272,9 @@ namespace lgn
             foeAppS   = std::max (1.0, (double) v[pFoeApproach]);
             foeMood   = std::max (0, std::min (kMoodCount - 1, (int) std::lround (v[pFoeMood])));
             foePitch  = v[pFoePitch];
+            campAmt   = v[pCampSounds] / 100.0;
+            bedsAmt   = v[pBeds] / 100.0;
+            ambAmt    = v[pAmbience] / 100.0;
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
             // the environment: ground, room, echoes, air
@@ -363,6 +377,21 @@ namespace lgn
             const double norm = levelLin * kMakeup / std::pow (std::max (sumG, 1.0), 0.45);
             bus.scaleAll (norm);
             rev *= norm;
+
+            // the beds: the fire, the talk, the animals, the air (not scaled by the army's size)
+            for (int k = 0; k < kBeds; ++k)
+            {
+                auto& b = beds[(size_t) k];
+                b.lvl += (b.lvlT - b.lvl) * 0.0005;
+                if (b.lvl < 1.0e-4)
+                {
+                    if (b.lvlT == 0.0) { b.lvl = 0.0; b.g[0].on = b.g[1].on = false; }
+                    continue;
+                }
+                const double y = bedSample (b, kBankFirst[bBeds] + k, a) * b.lvl * levelLin;
+                bus.add (y, b.pan);
+                rev += y * b.send;
+            }
 
             // Spread above 100%: each speaker gets its own velvet-noise decorrelation
             for (int c = 0; c < nv; ++c)
@@ -467,6 +496,8 @@ namespace lgn
             vw.scene = std::max (0, sceneNow); vw.foeState = foeState; vw.foeSoldiers = nFoe > 0 ? foeSoldiers : 0; vw.foeMood = foeMood;
             vw.foeAz = (float) foeRelAz; vw.foeDist = (float) foeRelD; vw.foeVis = (float) foeVis; vw.foeStep = (float) foeExcite;
             vw.contact = (float) contact; vw.foeSpm = (float) fSpm; vw.travel = (float) travel;
+            vw.camp = (float) campNow;
+            for (int k = 0; k < kBeds; ++k) vw.bed[(size_t) k] = slotValid (kBankFirst[bBeds] + k) ? (float) beds[(size_t) k].lvl : 0.0f;
             for (int s = 0; s < SLOTS; ++s) vw.slotLen[(size_t) s] = (float) (meta (s, 0) / sr);
         }
 
@@ -520,6 +551,51 @@ namespace lgn
             double pos0 = 0, fadeIn = 64, wobSt = 0, wobInc = 0, wobPh = 0;   // where it began, its fade-in, its pitch wobble
             sk::Lp1 tl, hp;                                                  // a dull take, a thin take (c = 0: off)
         };
+
+        // a bed: two overlapping takes of one sound, each from a random place, crossfaded
+        struct Grain { bool on = false; double pos = 0, start = 0, end = 0, fade = 64, rate = 1; };
+        struct Bed
+        {
+            Grain g[2];
+            double lvl = 0, lvlT = 0, send = 0.2;
+            sk::Pan pan {};
+            sk::Rng rng;
+        };
+
+        double bedSample (Bed& b, int slot, const float* a)
+        {
+            const double len = meta (slot, 0);
+            if (len < 0.05 * sr) { b.g[0].on = b.g[1].on = false; return 0.0; }
+            double y = 0.0;
+            bool need = true;
+            for (auto& gr : b.g)
+            {
+                if (! gr.on) continue;
+                const int i0 = (int) gr.pos;
+                const double fr = gr.pos - i0;
+                const double smp = a[(size_t) i0] * (1.0 - fr) + a[(size_t) (i0 + 1)] * fr;
+                const double u = std::min ({ 1.0, (gr.pos - gr.start) / gr.fade, (gr.end - gr.pos) / gr.fade });
+                y += smp * std::sin (0.5 * sk::pi * std::max (0.0, u));
+                gr.pos += gr.rate;
+                if (gr.pos >= gr.end) gr.on = false;
+                else if (gr.end - gr.pos > gr.fade) need = false;   // still in its middle: no new take yet
+            }
+            if (need)
+                for (auto& gr : b.g)
+                    if (! gr.on)
+                    {
+                        const double usable = len - 2.0;
+                        const double L = std::min (usable, std::max (0.3 * sr, std::min (2.5 * sr, 0.6 * len)));
+                        gr.start = (double) slot * cap + b.rng.uni() * std::max (0.0, usable - L);
+                        gr.pos = gr.start;
+                        gr.end = gr.start + L;
+                        gr.fade = std::max (64.0, 0.35 * L);
+                        gr.rate = 1.0 + 0.012 * b.rng.bip();
+                        gr.on = true;
+                        break;
+                    }
+            return y * 0.5 / std::max ((double) meta (slot, 1), 0.05);
+        }
 
         struct Entity
         {
@@ -628,7 +704,7 @@ namespace lgn
                 if (! v.on) { best = &v; break; }
                 if (v.pos - v.start > best->pos - best->start) best = &v;
             }
-            static constexpr double spreadSt[kBanks] = { 1.2, 1.5, 2.5, 1.2, 1.0, 0.8 };
+            static constexpr double spreadSt[kBanks] = { 1.2, 1.5, 2.5, 1.2, 1.0, 0.8, 1.0, 0.0 };
             const int bank = bankOfSlot (slot);
             const auto vy = sk::Vary::roll (e.rng, bank == bVoices || bank == bHorns ? sk::Vary::Sustain : sk::Vary::Strike, varAmt,
                                             spreadSt[bank] * pitchMul, sk::Vary::nextSeq (seqPh[(size_t) bank]));
@@ -698,7 +774,14 @@ namespace lgn
         // someone shouts
         void shoutEvent (Entity& e)
         {
-            startVox (e, pickFrom (e, bVoices), pitchRate (e, 1.5 * e.rng.bip()), voicesAmt * (0.4 + 0.4 * e.rng.uni()), 0.5 + 1.3 * e.rng.uni(), 0.0, 0.03);
+            const double hush = e.foe ? 1.0 : 1.0 - 0.5 * campNow;   // round the fire they talk, they don't shout
+            startVox (e, pickFrom (e, bVoices), pitchRate (e, 1.5 * e.rng.bip()), hush * voicesAmt * (0.4 + 0.4 * e.rng.uni()), 0.5 + 1.3 * e.rng.uni(), 0.0, 0.03);
+        }
+
+        // camp life: a tent, a hammer, a pot, a horse
+        void campEvent (Entity& e)
+        {
+            startVox (e, pickFrom (e, bCamp), pitchRate (e, 0.4 * e.rng.bip()), campAmt * (0.45 + 0.45 * e.rng.uni()), 2.8, 0.0, 0.02);
         }
 
         // everyone (of one side), on one sound, a little apart
@@ -878,36 +961,37 @@ namespace lgn
             return (best < 0.9 || formation == 4) ? distEff + 1.5 : 3.0;
         }
 
-        // A scene begins: the foe shows itself, horns sound.
+        // A scene begins: the foe shows itself, horns sound (not when a session opens in it).
         void enterScene (int s)
         {
             const bool first = sceneNow < 0;
+            const int prev = sceneNow;
             sceneNow = s; sceneT = 0.0;
-            if (first) return;   // a session opening in a scene: no fanfare
             switch (s)
             {
+                case sMarch:
+                    if (! first && prev == sCamp) hornDue = 0.6;   // strike camp
+                    break;
                 case sAlert:
-                    if (foeVis < 0.05) { foeAz = foeBearP; foeD = foeDistP * 1.15; }
-                    hornDue = 0.4;
+                    if (foeVis < 0.05) { foeAz = foeBearP; foeD = foeDistP * (first ? 1.0 : 1.15); }
+                    if (! first) hornDue = 0.4;
                     break;
                 case sAmbush:
                 {
                     const double side = gRng.uni() < 0.5 ? -1.0 : 1.0;
                     ambushAz = side * sk::pi * (0.45 + 0.35 * gRng.uni());
                     foeAz = ambushAz; foeD = 30.0 + 12.0 * gRng.uni(); foeStartD = foeD;
-                    horn (true); chant (true);
-                    hornDue = 1.5;
+                    if (! first) { horn (true); chant (true); hornDue = 1.5; }
                     break;
                 }
                 case sBattle:
                     if (foeVis < 0.05) { foeAz = foeBearP; foeD = foeDistP; }
                     foeStartD = foeD;
-                    horn (true);
-                    hornDue = 1.2;
+                    if (! first) { horn (true); hornDue = 1.2; }
                     break;
                 case sRout:
-                    if (foeVis < 0.05) { foeAz = sk::pi + 0.35; foeD = 45.0; }
-                    hornDue = 0.2;
+                    if (foeVis < 0.05) { foeAz = sk::pi + 0.35; foeD = first ? 16.0 : 45.0; }
+                    if (! first) hornDue = 0.2;
                     break;
                 default: break;
             }
@@ -1020,6 +1104,22 @@ namespace lgn
             }
             const auto& mo = frMo;
 
+            // the camp: made over Change Time, struck a little faster, and fast when the foe falls on it
+            {
+                const double cT = sceneNow == sCamp ? 1.0 : 0.0;
+                const double tau = (cT > campNow ? sceneS : (sceneNow == sAmbush ? 0.25 : 0.6) * sceneS) / 3.0;
+                campNow += (cT - campNow) * (snapAll ? 1.0 : 1.0 - std::exp (-dt / tau));
+                if (campNow < 1.0e-4 && cT == 0.0) campNow = 0.0;
+                const double bedT[kBeds] = { bedsAmt * campNow * 0.32, bedsAmt * campNow * 0.24, bedsAmt * campNow * 0.2, ambAmt * (0.22 + 0.12 * campNow) };
+                for (int k = 0; k < kBeds; ++k) beds[(size_t) k].lvlT = bedT[k];
+                if (snapAll) for (auto& b : beds) b.lvl = b.lvlT;
+                const int nvv = spatial.channels();
+                makePoint (beds[bedFire].pan, -0.35, 0.3, 1.0, 1.0, false);   beds[bedFire].send = 0.15;
+                makeDiffuse (beds[bedTalk].pan, 0.0, 0.6, 1.0, nvv);          beds[bedTalk].send = 0.3;
+                makePoint (beds[bedBeasts].pan, 2.4, 0.5, 1.0, 1.0, false);   beds[bedBeasts].send = 0.45;
+                makeDiffuse (beds[bedAir].pan, 0.0, 1.0, 1.0, nvv);           beds[bedAir].send = 0.1;
+            }
+
             const double kG = glideS > 0.01 ? 1.0 - std::exp (-dt / (glideS / 3.0)) : 1.0;
             if (snapAll) { distNow = distT; depthNow = depthT; }
             distNow  += (distT - distNow) * kG;
@@ -1131,6 +1231,12 @@ namespace lgn
                     Y = -locX * std::sin (th) + locY * std::cos (th);
                     X += ragged * e.rJx * (1.2 + 0.04 * distEff);
                     Y += ragged * e.rJy * (0.8 + 0.08 * depthNow);
+                    if (campNow > 0.0)   // in camp they sit about you, some by the fire
+                    {
+                        const double ca = e.rJx * sk::pi, cr = 3.5 + 20.0 * e.rTime * e.rTime;
+                        X += (cr * std::sin (ca) - X) * campNow;
+                        Y += (cr * std::cos (ca) + 1.5 - Y) * campNow;
+                    }
                     e.fightNow = std::max (baseFight, contact * 0.9 * (1.0 - 0.6 * e.keyFb));
                 }
                 else
@@ -1217,6 +1323,7 @@ namespace lgn
                     const double vis = e.foe ? foeVis : 1.0;
                     if (e.fightNow > 0.0 && e.rng.uni() < e.fightNow * (0.5 + 0.9 * std::sqrt (pb)) * dt) fightEvent (e);
                     if (voicesAmt > 0.0 && e.rng.uni() < vis * voicesAmt * emo.voice * 0.18 * std::sqrt (pb) * (1.0 - 0.5 * e.fightNow) * dt) shoutEvent (e);
+                    if (! e.foe && campNow > 0.05 && campAmt > 0.0 && e.rng.uni() < campNow * 0.045 * std::sqrt (pb) * dt) campEvent (e);
                 }
                 if (active) e.fresh = false;
 
@@ -1332,6 +1439,8 @@ namespace lgn
         double foeRelAz = 0.0, foeRelD = 0.0, fPhase = 0.0, fSpm = 0.0, foeExcite = 0.0;
         long long fLastGlobal = -1;
         bool foeRunning = false;
+        double campNow = 0.0, campAmt = 0.6, bedsAmt = 0.7, ambAmt = 0.4;
+        std::array<Bed, kBeds> beds {};
         sk::Rng gRng;
         sk::Drift ebbDrift;
         bool foldListen = false;

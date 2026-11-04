@@ -24,7 +24,8 @@ namespace sk::ui
         return true;
     }
 
-    struct BankDef { const char* name; int first; int count; };
+    // tileNames (opt-in): what each empty tile of the bank is for ("fire", "air"), drawn instead of "+"
+    struct BankDef { const char* name; int first; int count; const char* const* tileNames = nullptr; };
 
     template <class Proc>
     class SoundBank : public juce::Component, public juce::FileDragAndDropTarget
@@ -83,8 +84,16 @@ namespace sk::ui
                         g.setColour (skc::border);
                         g.drawRoundedRectangle (t, 3.0f, 1.0f);
                         g.setColour (skc::dim);
-                        g.setFont (skc::sans (11.0f));
-                        g.drawText ("+", t, juce::Justification::centred, false);
+                        if (defs[r].tileNames != nullptr)
+                        {
+                            g.setFont (skc::sans (8.5f));
+                            g.drawFittedText (juce::String ("+ ") + defs[r].tileNames[k], t.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.7f);
+                        }
+                        else
+                        {
+                            g.setFont (skc::sans (11.0f));
+                            g.drawText ("+", t, juce::Justification::centred, false);
+                        }
                     }
                 }
             }
