@@ -112,18 +112,17 @@ about one run in ten; a person who reads the weaknesses should do better).
 - CI: `.github/workflows/build-descent.yml` (manual only).
 
 ## Legion - an army on the march, and you in the middle of it
-(Shown as LEGION, 2.2.0. Pushed; not built or auditioned yet. Free: no licence key.)
+(Shown as LEGION, 2.3.0. Pushed; not built or auditioned yet. Free: no licence key.)
 
-Legion makes **no sounds of its own**. You bring them (footsteps, gear, fighting,
-voices, drums, horns) and it is the simulation: how big the band is, how fast it
+Legion makes **no sounds of its own**. It builds them from whatever plays into its
+track, or you load your own (footsteps, gear, fighting, voices, drums, horns), and it is the simulation: how big the band is, how fast it
 moves, what mood it is in, whether it is fighting or just walking, where it is,
 and where you stand in it, and what is happening: a foe that shows itself,
 ambushes, attacks, falls back or chases you. It opens in the **war-table** frame
 (`frame = 0`: the field on the left, eight tabs on the right under four big
 knobs: ARMY, CAMPAIGN, FOE, MARCH, WALK, MIX, SOUNDS, OUTPUT), with its own
 banner emblem and colours, presets, user presets, bypass, undo, Ceiling limiter,
-Lock Randomness and stereo / binaural / 5.1 / 7.1 output. It has no audio input
-(the memory is your sounds; they are saved with the session).
+Lock Randomness and stereo / binaural / 5.1 / 7.1 output. It listens to its track and builds its banks from what it hears (Build From Input, 2.3), or plays the sounds you load (they come first); both are saved with the session. 
 
 Up to 32 **bodies** stand around you; each stands for a share of the army and
 plays your sounds on its own gait. Everything is heard after its time of flight
@@ -233,6 +232,23 @@ sounds; an Ambush strikes the camp fast.
   patch. Copies behind you are duller and a little quieter (not in binaural).
 
 ### SOUNDS tab
+**Build From Input** (2.3, on by default): Legion listens to its track and
+builds the banks from what it hears, live (the kit's `SkForge.h`). The input is
+cut into hits (short), voices (long, pitched) and textures (long, noisy, or a
+steady sound with no onsets). Footsteps: a hit cut short, lowered, with a little
+grit. Gear: the hit rings a cluster of metal modes several times (mail). Fighting:
+bright inharmonic modes, a clipped hit, a shield's thump. Drums: pitched down
+onto a low mode. Voices: pitched apart (a texture gets vowels). Horns: a buzzing
+brass tone at the voice's own pitch, following its swell. Camp: a clank or a
+cloth flap. Beds: fire (slivers of your hits as crackles over a low roar), talk
+(layers of your voice, dulled), beasts (your voice, low and snorting), air
+(grains of everything, dulled). Empty slots fill first, from the newest event a
+bank wants (or again from an older one, rerolled); when full, the oldest built
+take is renewed now and then, never while it plays, a bed only while it is
+silent. Loaded sounds always come first and are never touched. Built slots show
+as "from input"; a dropped file takes them. Off: only loaded sounds play. The
+footer's INPUT shows the level and how many slots are built.
+
 Twenty-eight slots in eight banks: **Footsteps** (5), **Gear** (3), **Fighting** (4),
 **Voices** (4), **Drums** (2), **Horns** (2), **Camp** (4: tents, hammering,
 cooking, a horse), **Beds** (4 loops, in order: fire, talk, beasts, air; an

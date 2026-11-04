@@ -325,7 +325,7 @@ void SiegeMap::paint (juce::Graphics& g)
         const juce::Rectangle<float> strip (12.0f, b.getBottom() - 46.0f, b.getWidth() - 24.0f, 36.0f);
         g.setColour (skc::bg.withAlpha (0.85f));
         g.fillRoundedRectangle (strip, 6.0f);
-        int have = 0;
+        int have = 0, built = 0;
         const float tw = (strip.getWidth() - 96.0f - 70.0f) / (float) Dsp::SLOTS;
         const juce::Colour bankColour[kBanks] = { skc::spark, skc::text, skc::steel, skc::brass, skc::rust, skc::alert, skc::rust, skc::brass, skc::steel };
         for (int bk = 0; bk < kBanks; ++bk)
@@ -339,7 +339,8 @@ void SiegeMap::paint (juce::Graphics& g)
                 if (len > 0.001f)
                 {
                     ++have;
-                    const auto c = bankColour[bk].withAlpha (0.85f);
+                    if (view.slotFlag[(size_t) s] == 2) ++built;
+                    const auto c = bankColour[bk].withAlpha (view.slotFlag[(size_t) s] == 2 ? 0.45f : 0.85f);   // built from your input: paler
                     const float h = tile.getHeight() * juce::jlimit (0.25f, 1.0f, len / 1.5f);
                     g.setColour (c);
                     g.fillRoundedRectangle (tile.withSizeKeepingCentre (tile.getWidth() - 4.0f, h), 1.5f);
@@ -352,13 +353,19 @@ void SiegeMap::paint (juce::Graphics& g)
         g.drawText ("YOUR SOUNDS", juce::Rectangle<float> (strip.getX() + 10.0f, strip.getY() + 4.0f, 80.0f, 14.0f), juce::Justification::centredLeft, false);
         g.setColour (skc::dim);
         g.setFont (skc::sans (8.5f));
-        g.drawText (juce::String (have) + " of " + juce::String (Dsp::SLOTS) + " loaded",
+        g.drawText (built > 0 ? juce::String (have - built) + " loaded, " + juce::String (built) + " input" : juce::String (have) + " of " + juce::String (Dsp::SLOTS) + " loaded",
                     juce::Rectangle<float> (strip.getX() + 10.0f, strip.getY() + 18.0f, 80.0f, 12.0f), juce::Justification::centredLeft, false);
 
         // Siegecraft makes no sounds of its own: say so until it has some
-        if (have == 0)
+        if (have == 0 && view.fromInput)
             infoBox (g, { 12.0f, 44.0f, b.getWidth() - 60.0f, 84.0f },
-                     "BRING YOUR OWN SOUNDS. Siegecraft makes none itself. Open the SOUNDS tab and load files into each bank: "
+                     "LISTENING. Play sound into Siegecraft's track and it builds the battle from what it hears: hits become "
+                     "steel, impacts, hooves, drums and siege booms; voices become soldiers, horns and the crowd's roar; noise becomes "
+                     "arrows in flight. Or load your own on the SOUNDS tab (they always come first). Then drag the regiments on the map "
+                     "to place them and drag YOU along the dotted route.", false);
+        else if (have == 0)
+            infoBox (g, { 12.0f, 44.0f, b.getWidth() - 60.0f, 84.0f },
+                     "BRING YOUR OWN SOUNDS (or turn Build From Input on, on the SOUNDS tab). Siegecraft makes none itself. Open the SOUNDS tab and load files into each bank: "
                      "Steel (sword and shield clashes), Flight (arrow whistles, shell rushes), Impacts, Hooves, Siege (cannon, trebuchet), "
                      "Voices (shouts, screams, grunts), Drums, Horns and Crowd (roars, battle ambience). Or just drop sound files on the "
                      "SOUNDS tab. A bank with nothing in it stays silent. Then drag the regiments on the map to place them "
@@ -489,7 +496,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     row (3, pEbb);
     note (3, "The regiments stay where they are and you walk past them: drag YOU along the dotted route, automate Journey, or set a Walk Time. Tide pushes the whole battle toward you (+) or away (-); Ebb lets it surge and fall back by itself.", 5);
 
-    heading (4, "YOUR SOUNDS");
+    toggle (4, pFromInput);
     {
         std::vector<sk::ui::BankDef> defs;
         for (int bk = 0; bk < kBanks; ++bk) defs.push_back ({ kBankNames[bk], kBankFirst[bk], kBankCount[bk] });
@@ -497,7 +504,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
         bank = b.get();
         custom (4, std::move (b), 9 * 24);
     }
-    note (4, "Drop sound files on a row (or on a tile), or click a tile. Every play of a sound is varied: see Variation on the HOST tab.", 2);
+    note (4, "Build From Input fills the empty slots from what plays into the track and keeps renewing them. Drop files on a row or a tile to use your own: they always come first.", 2);
 
     heading (5, "SPACE");
     row (5, pReverb);
@@ -532,6 +539,9 @@ void SiegecraftEditor::tick()
             std::vector<float> lens ((size_t) Dsp::SLOTS);
             for (int i = 0; i < Dsp::SLOTS; ++i) lens[(size_t) i] = v.slotLen[(size_t) i];
             bank->setLengths (lens);
+            std::vector<bool> forged ((size_t) Dsp::SLOTS);
+            for (int i = 0; i < Dsp::SLOTS; ++i) forged[(size_t) i] = v.slotFlag[(size_t) i] == 2;
+            bank->setForged (forged);
         }
     }
 }

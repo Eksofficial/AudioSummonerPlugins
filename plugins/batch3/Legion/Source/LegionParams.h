@@ -33,6 +33,8 @@ namespace lgn
         pCampSounds, pBeds, pAmbience,
         // the campaign
         pArc, pLength, pClock, pTravel,
+        // your input: the banks are built from what plays into the track
+        pFromInput,
         kNumParams
     };
 
@@ -127,6 +129,7 @@ namespace lgn
         sk::cont (  "length",     "Campaign Length",  2.0f,   60.0f, 0.5f,   10.0f, 1, "min", 10.0f),
         sk::choice ("clock",      "Campaign Clock",   kClocks, 0),
         sk::toggle ("travel",     "Travel",           true),
+        sk::toggle ("fromInput",  "Build From Input", true),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -275,6 +278,7 @@ namespace lgn
             case pLength: return "How long the whole campaign is. After its last leg it stays there.";
             case pClock: return "Host Timeline: the campaign follows the song position, so the same bar is always the same moment of the campaign and bounces match (move the cursor to hear a moment). Free Run: it runs on its own from when the plugin starts.";
             case pTravel: return "The campaign goes somewhere: on the march it moves on to new places (forest, a pass, a bridge, streets...), starting from Environment. Off: it stays in Environment.";
+            case pFromInput: return "Legion listens to its track and builds its banks from what it hears: every hit, voice and texture is bent into footsteps, mail, steel, drums, voices, horns, camp life and the beds (fire, talk, beasts, air), and keeps being renewed as you play. Sounds you load always come first; an empty slot fills from your input. Off: only your loaded sounds.";
             case pCrossover: return "The low-pass of the army that feeds the LFE channel (5.1 / 7.1): the low end arrives once, tight, not smeared by the copies.";
             default: return "";
         }

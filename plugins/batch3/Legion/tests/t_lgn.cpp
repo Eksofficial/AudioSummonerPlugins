@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <memory>
 #include <vector>
+#include <string>
 #if defined(__SSE__) || defined(__x86_64__)
 #include <xmmintrin.h>
 #endif
@@ -47,8 +48,24 @@ static void loadSounds (Dsp& d, bool all = true)
 
 struct Change { double t; int p; float v; };
 
+// A stand-in performance for Build From Input: footsteps (thuds), clashes (bright bursts), a voice
+// (a pitched, gliding buzz with two formant-ish bands), and a texture (noise), in a 12 s loop.
+static double performance (long i)
+{
+    const double t = std::fmod (i / SR, 12.0);
+    sk::Rng r; r.seed ((uint32_t) i * 2654435761u + 99u);   // noise from the sample index: the same performance every time
+    double y = 0.0;
+    if (t < 4.0) { const double u = std::fmod (t, 0.5); y += (0.5 * r.bip() + std::sin (6.2831853 * 90.0 * u)) * std::exp (-u / 0.03) * 0.5; }
+    else if (t < 6.0) { const double u = std::fmod (t - 4.0, 0.7); y += r.bip() * std::exp (-u / 0.05) * 0.6 + std::sin (6.2831853 * 2300.0 * u) * std::exp (-u / 0.2) * 0.2; }
+    else if (t < 9.0) { const double u = std::fmod (t - 6.0, 1.5); const double f = 140.0 + 30.0 * u; const double ph = std::fmod (f * u, 1.0);
+                        y += (2.0 * ph - 1.0) * 0.3 * std::min (1.0, u / 0.05) * std::min (1.0, (1.4 - u) / 0.1) * (u < 1.4 ? 1.0 : 0.0); }
+    else y += r.bip() * 0.08;
+    return y;
+}
+
 static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, sk::OutMode m = sk::OutMode::stereo, bool sounds = true,
-                     std::vector<Change> plan = {}, bool show = false, double hostFrom = -1.0, double showEvery = 2.0)
+                     std::vector<Change> plan = {}, bool show = false, double hostFrom = -1.0, double showEvery = 2.0, bool perform = false,
+                     Dsp** keep = nullptr)
 {
     auto d = std::make_unique<Dsp>();
     d->prepare (SR);
@@ -76,7 +93,8 @@ static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, s
                              i / SR, w.scene, w.foeState, w.foeVis, w.foeDist, w.foeAz * 57.3, w.contact, w.spm, w.foeSpm, w.travel);
             }
         }
-        d->process (0.0, 0.0, out);
+        const double in = perform ? performance (i) : 0.0;
+        d->process (in, in, out);
         for (int c = 0; c < 8; ++c)
         {
             if (! std::isfinite (out[c])) st.bad = true;
@@ -85,6 +103,7 @@ static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, s
         }
     }
     st.cpu = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / seconds;
+    if (keep != nullptr) *keep = d.release();
     st.rms = 10.0 * std::log10 (acc / (2.0 * n) + 1e-20);
     return st;
 }
@@ -97,8 +116,9 @@ static std::vector<float> defaults()
     return v;
 }
 
-int main()
+int main (int argc, char** argv)
 {
+    const bool onlyInput = argc > 1 && std::string (argv[1]) == "input";
 #if defined(__SSE__) || defined(__x86_64__)
     _mm_setcsr (_mm_getcsr() | 0x8040);   // flush denormals, as the plugin does (ScopedNoDenormals)
 #endif
@@ -138,6 +158,7 @@ int main()
     for (int m = 0; m < kMoodCount; ++m) { static char nm[kMoodCount][24]; std::snprintf (nm[m], 24, "mood %s", kMoods[m]); cases.push_back ({ nm[m], { { pMood, (float) m } } }); }
     for (int e = 0; e < kEnvCount; ++e) { static char nm[kEnvCount][32]; std::snprintf (nm[e], 32, "env %s", kEnvironments[e]); cases.push_back ({ nm[e], { { pEnvironment, (float) e } } }); }
 
+    if (! onlyInput) {
     std::printf ("%-30s %8s %8s %6s\n", "case", "rms dB", "peak", "cpu%");
     for (auto& c : cases)
     {
@@ -181,6 +202,44 @@ int main()
         auto w = defaults(); w[pArc] = aPursuit; w[pLength] = 3; w[pClock] = 1;
         const auto a1 = render (w, 30.0, 33u), a2 = render (w, 30.0, 33u), a3 = render (w, 30.0, 34u);
         std::printf ("campaign seed repeats: %s, new seed differs: %s\n", a1.hash == a2.hash ? "yes" : "NO", a1.hash != a3.hash ? "yes" : "NO");
+    }
+    }
+    {   // Build From Input: nothing loaded, a performance plays in
+        Dsp* d = nullptr;
+        auto v = defaults(); v[pFight] = 40; v[pDrums] = 60; v[pHorns] = 60; v[pScene] = sMarch;
+        const auto st = render (v, 40.0, 5u, sk::OutMode::stereo, false, {}, false, -1.0, 2.0, true, &d);
+        Dsp::View w; d->fillView (w);
+        int built = 0; std::printf ("\nbuild from input (nothing loaded, 40 s of a stand-in performance):\n  ");
+        for (int bk = 0; bk < kBanks; ++bk)
+        {
+            int n = 0; for (int k = 0; k < kBankCount[bk]; ++k) n += w.slotFlag[(size_t) (kBankFirst[bk] + k)] == 2;
+            built += n; std::printf ("%s %d/%d  ", kBankNames[bk], n, kBankCount[bk]);
+        }
+        std::printf ("\n  events heard %d, takes made %d, slots built %d/%d, input %.1f dB\n", w.heard, w.made, built, kSlots, w.inputDb);
+        std::printf ("  render: rms %.1f dB peak %.3f cpu %.1f%% %s\n", st.rms, st.peak, st.cpu * 100.0, st.bad ? "NaN!" : "ok");
+        // every forged take is finite and within its slot
+        bool okTakes = true;
+        for (int s = 0; s < kSlots; ++s)
+            if (w.slotFlag[(size_t) s] == 2)
+                for (int i = 0; i < (int) d->memMeta()[(size_t) (s * 3)]; ++i)
+                    if (! std::isfinite (d->memAudio()[(size_t) s * (size_t) d->memSlotCap() + (size_t) i])) okTakes = false;
+        std::printf ("  takes finite: %s\n", okTakes ? "yes" : "NO");
+        delete d;
+
+        // loaded sounds are never touched; with it off, the input is ignored
+        auto dl = std::make_unique<Dsp>(); dl->prepare (SR); loadSounds (*dl, true); dl->regenerate (5u); dl->reset(); dl->setOutput (sk::OutMode::stereo, 0.5);
+        const auto before = dl->memAudio(); const auto metaB = dl->memMeta();
+        double out[8];
+        for (long i = 0; i < (long) (20 * SR); ++i) { if ((i & 511) == 0) dl->setParams (v.data()); const double in = performance (i); dl->process (in, in, out); }
+        bool same = true;
+        for (int s = 0; s < kSlots; ++s) if (metaB[(size_t) (s * 3)] > 64.0f)
+            for (int i = 0; i < (int) metaB[(size_t) (s * 3)]; ++i) if (dl->memAudio()[(size_t) s * (size_t) dl->memSlotCap() + (size_t) i] != before[(size_t) s * (size_t) dl->memSlotCap() + (size_t) i]) { same = false; break; }
+        std::printf ("  loaded sounds untouched: %s\n", same ? "yes" : "NO");
+        auto off = v; off[pFromInput] = 0;
+        const auto so = render (off, 10.0, 5u, sk::OutMode::stereo, false, {}, false, -1.0, 2.0, true);
+        std::printf ("  Build From Input off, nothing loaded: peak %.6f %s\n", so.peak, so.peak < 1e-6 ? "(silent)" : "NOT SILENT");
+        const auto r1 = render (v, 20.0, 8u, sk::OutMode::stereo, false, {}, false, -1.0, 2.0, true), r2 = render (v, 20.0, 8u, sk::OutMode::stereo, false, {}, false, -1.0, 2.0, true);
+        std::printf ("  same input and seed repeat: %s\n", r1.hash == r2.hash ? "yes" : "NO");
     }
     {
         const auto e = render (defaults(), 10.0, 5u, sk::OutMode::stereo, false);

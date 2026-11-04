@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.0.1 | Leviathan | 1.3.1 |
 | Warband | 1.3.1 | Loot | 1.0.1 |
 | Beastiary | 1.2.2 | Lich | 1.5.1 |
-| Siegecraft | 1.8.1 | | |
+| Siegecraft | 1.9.0 | | |
 | Haunt | 1.1.1 | Portal | 1.2.1 |
 | Incant | 1.1.1 | Gnomicide | 1.2.2 |
 | Hearth | 1.1.1 | Mimic | 1.5.3 |
@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.0.2 |
 | | | Polymorph | 1.7.2 |
 | Descent | 1.1.1 | SirLongbody | 1.2.2 |
-| Legion | 2.2.0 | Corruption | 1.1.1 |
+| Legion | 2.3.0 | Corruption | 1.1.1 |
 | | | Congregation | 1.1.1 |
 | | | Ono | 1.1.2 |
 | | | Grindstone | 1.0.2 |
@@ -55,6 +55,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Legion 2.3.0, Siegecraft 1.9.0 (2026-11-04, pushed; not built or auditioned yet)
+- **Build From Input** (new, on by default; SOUNDS tab): both now listen to their track and build their banks from what they hear, live. The input is cut into hits, voices and textures, and each bank bends them toward what it is for. Legion: footsteps, mail, steel, drums, soldiers' voices, horns, camp life, and the beds (fire, talk, beasts, air). Siegecraft: steel, arrows in flight, impacts, hooves, siege booms, voices, drums, horns, the crowd's roar. Empty slots fill first; the takes keep being renewed as you play. **Loaded sounds always come first** and are never touched. Turn it off for loaded sounds only (the built takes are then silent).
+- SOUNDS tab: built slots show as "from input" (steel); dropping or choosing a file takes them like an empty tile. Legion's footer shows INPUT (level, how many built) where CEILING was; Siegecraft's sound strip shows built slots paler and counts them. With nothing loaded the field says LISTENING.
+- The built takes are saved with the session like loaded ones (so a session reopens with them).
+- Kit (opt-in): new `SkForge.h` (plain C++; 8 s ring, onset detection, recipes, forging at three times real time a sample at a time, no threads, no allocation in process); `SkBank` `setForged()`. Other plugins unchanged.
+- Old sessions with every bank loaded sound the same (Legion bit-identical in the offline test; Siegecraft's levels identical to 1.8.1). An old session with empty banks now fills them if its track has audio.
+- Offline tests: a stand-in performance (thuds, clashes, a pitched voice, noise) with nothing loaded fills 26 of Legion's 28 slots and 23 of Siegecraft's 24 in 40 s; takes finite; loaded sounds untouched; off = silent; the same input and seed repeat. Not yet heard with real recordings.
 
 ### Legion 2.2.0 (2026-11-04, pushed; not built or auditioned yet)
 - **Campaign** (the SCENE tab is now CAMPAIGN): **Campaign** Off / Patrol (mostly road and camp, now and then an alarm or an ambush) / Pursuit (hunted: ambush, battle, rout, a raid on the camp) / Siege (long camps and assaults) / Invasion (march, win, march on, Triumphant). Legion plans the legs from the seed (NEW ARMY rolls another campaign): each leg a scene with its own mood and the foe from its own side (Foe Bearing plus up to 52 degrees either way), scaled to **Campaign Length** (2 to 60 min; a short one keeps one whole turn of the story, squeezed, and the foe comes faster to fit its leg).

@@ -827,8 +827,12 @@ void LegionMap::paint (juce::Graphics& g)
         for (auto len : view.slotLen) if (len > 0.0f) ++have;
         if (have == 0)
             infoBox (g, { c.x - 190.0f, c.y - 120.0f, 380.0f, 46.0f },
-                     "BRING YOUR OWN SOUNDS. Legion makes none itself. Open the SOUNDS tab and load footsteps, gear, "
-                     "fighting, voices, drums, horns, camp and beds (loops): drop sound files on a row. An empty bank stays silent.", false);
+                     view.fromInput
+                        ? juce::String ("LISTENING. Play sound into Legion's track: it builds its army from what it hears (hits become steps, "
+                                        "mail, steel and drums; voices become soldiers and horns). Or load your own on the SOUNDS tab.")
+                        : juce::String ("BRING YOUR OWN SOUNDS, or turn Build From Input on (SOUNDS tab). Drop sound files on a row there; an empty bank stays silent."),
+                     false);
+
     }
 
     // Walk: where you are on your route, and the tide
@@ -1000,7 +1004,7 @@ LegionEditor::LegionEditor (LegionProcessor& p)
     row (5, pRoom);
     row (5, pWind);
 
-    heading (kSoundsTab, "YOUR SOUNDS");
+    toggle (kSoundsTab, pFromInput);
     {
         std::vector<sk::ui::BankDef> defs;
         for (int bk = 0; bk < kBanks; ++bk) defs.push_back ({ kBankNames[bk], kBankFirst[bk], kBankCount[bk], bk == bBeds ? kBedNames : nullptr });
@@ -1046,6 +1050,9 @@ void LegionEditor::tick()
         std::vector<float> lens ((size_t) kSlots);
         for (int i = 0; i < kSlots; ++i) lens[(size_t) i] = map.current().slotLen[(size_t) i];
         bank->setLengths (lens);
+        std::vector<bool> forged ((size_t) kSlots);
+        for (int i = 0; i < kSlots; ++i) forged[(size_t) i] = map.current().slotFlag[(size_t) i] == 2;
+        bank->setForged (forged);
     }
     // Lock Randomness restarts from a clean engine, which forgets Listen Folded: re-send it
     if (map.hasView() && map.current().foldListen != wantFold)
@@ -1058,7 +1065,15 @@ void LegionEditor::footer (juce::StringArray& labels, juce::StringArray& values,
     labels.add ("SCENE");    values.add (kScenes[juce::jlimit (0, kSceneCount - 1, map.hasView() ? v.scene : juce::roundToInt (proc.getParam (pScene)))]);
     labels.add ("MOOD");     values.add (kMoods[juce::jlimit (0, kMoodCount - 1, map.hasView() ? v.mood : juce::roundToInt (proc.getParam (pMood)))]);
     labels.add ("FOE");      values.add (map.hasView() && v.foeVis > 0.05f ? juce::String (foeStateName (v.foeState)).toLowerCase() : juce::String ("-"));
-    labels.add ("CEILING");  values.add (fmt (pCeiling));
+    // what it hears: the input's level and how many slots it has built
+    labels.add ("INPUT");
+    if (! map.hasView() || ! v.fromInput) values.add ("off");
+    else
+    {
+        int built = 0;
+        for (auto f : v.slotFlag) if (f == 2) ++built;
+        values.add ((v.inputDb > -59.0f ? juce::String (juce::roundToInt (v.inputDb)) + " dB" : juce::String ("silent")) + ", " + juce::String (built) + " built");
+    }
 
     // fold-down: 0 dB = fully decorrelated, a few dB up = panned copies adding,
     // below 0 = something cancels when the mix is folded to stereo

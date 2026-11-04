@@ -45,11 +45,17 @@
 // Campaign Length, and plays it on the host's timeline (the same bar is always the
 // same moment, so bounces match) or on its own clock. Choosing a Scene takes over
 // until the next leg.
+//
+// Your input (2.3): with Build From Input on, the kit's Forge (SkForge.h) listens
+// to the track and builds the banks from what it hears (hits, voices, textures,
+// each bent toward what the bank is for), filling the slots you left empty and
+// renewing them as you play. Loaded sounds always come first.
 // The engine is plain C++ (no JUCE) and doesn't allocate in process().
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkVary.h"
+#include "SkForge.h"
 #include "LegionParams.h"
 #include <algorithm>
 #include <array>
@@ -93,6 +99,11 @@ namespace lgn
             float campaignT = 0, campaignLen = 0;           // seconds
             std::array<unsigned char, MaxLegs> legScene {}, legEnv {};
             std::array<float, MaxLegs> legStart {}, legDur {};
+            // your input
+            std::array<unsigned char, SLOTS> slotFlag {};   // 0 empty, 1 loaded, 2 built from your input
+            bool fromInput = false;
+            float inputDb = -90.0f;
+            int heard = 0, made = 0;
         };
 
         //======================================================================
@@ -107,6 +118,26 @@ namespace lgn
             limiter.prepare (sr);
             spatial.prepare (sr);
             spatial.setLfe (0.0);      // Legion feeds the LFE itself (from the army)
+            forge.prepare (sr, cap);
+            {
+                using F = sk::Forge;
+                const int H = F::kHit, V = F::kVoice, T = F::kTexture;
+                const int bed = kBankFirst[bBeds];
+                const F::Bank fb[] = {
+                    { kBankFirst[bSteps],  kBankCount[bSteps],  F::rStep,   H | T, H, false },
+                    { kBankFirst[bGear],   kBankCount[bGear],   F::rJingle, H | T, H, false },
+                    { kBankFirst[bFight],  kBankCount[bFight],  F::rSteel,  H,     H, false },
+                    { kBankFirst[bVoices], kBankCount[bVoices], F::rVoice,  V | T, V, false },
+                    { kBankFirst[bDrums],  kBankCount[bDrums],  F::rThump,  H,     H, false },
+                    { kBankFirst[bHorns],  kBankCount[bHorns],  F::rHorn,   V | T, V, false },
+                    { kBankFirst[bCamp],   kBankCount[bCamp],   F::rClank,  H | T, H, false },
+                    { bed + bedFire,   1, F::rFire,   H | T,     H, true },
+                    { bed + bedTalk,   1, F::rMurmur, V | T,     V, true },
+                    { bed + bedBeasts, 1, F::rBeast,  V | T,     V, true },
+                    { bed + bedAir,    1, F::rAir,    H | V | T, T, true },
+                };
+                forge.setBanks (fb, (int) (sizeof (fb) / sizeof (fb[0])));
+            }
             revHp.c = sk::lpCoef (150.0, sr);
             foldK = 1.0 - std::exp (-1.0 / (0.3 * sr));
             for (auto& f : foldHp) f.highpass (sr, 300.0, 0.7071);
@@ -204,6 +235,7 @@ namespace lgn
                 e.foe = i >= NF;
             }
             for (int k = 0; k < kBeds; ++k) beds[(size_t) k].rng.seed (seed * 13u + (uint32_t) k * 101u + 9u);
+            forge.seed (seed);
             gRng.seed (seed * 977u + 5u);
             planKey = -1.0;   // a new seed: a new campaign
             traitsMade = true;
@@ -227,6 +259,7 @@ namespace lgn
             if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
                 for (int s = 0; s < SLOTS; ++s) if ((int) mMeta.size() >= (s + 1) * 3) setMeta (s, 0.0f, 0.0f, 0.0f);
             for (auto& e : ents) for (auto& v : e.vox) v.on = false;
+            forge.abort();
         }
 
         void setParams (const float* v)
@@ -288,6 +321,8 @@ namespace lgn
             foeAppS   = std::max (1.0, (double) v[pFoeApproach]);
             foeMood   = std::max (0, std::min (kMoodCount - 1, (int) std::lround (v[pFoeMood])));
             foePitch  = v[pFoePitch];
+            fromInput = v[pFromInput] > 0.5f;
+            forge.setOn (fromInput);
             campAmt   = v[pCampSounds] / 100.0;
             bedsAmt   = v[pBeds] / 100.0;
             ambAmt    = v[pAmbience] / 100.0;
@@ -326,8 +361,12 @@ namespace lgn
         }
 
         //======================================================================
-        inline void process (double, double, double* out)
+        inline void process (double inL, double inR, double* out)
         {
+            // your input builds the banks (the empty slots, and renews what it built)
+            if ((int) mAudio.size() >= SLOTS * cap && (int) mMeta.size() >= SLOTS * 3)
+                forge.process (0.5 * (inL + inR), mAudio.data(), mMeta.data(), [this] (int s) { return slotBusy (s); });
+
             if (++ctl >= kCtl) { ctl = 0; control(); }
 
             spatial.begin (bus);
@@ -526,6 +565,9 @@ namespace lgn
             vw.foeAz = (float) foeRelAz; vw.foeDist = (float) foeRelD; vw.foeVis = (float) foeVis; vw.foeStep = (float) foeExcite;
             vw.contact = (float) contact; vw.foeSpm = (float) fSpm; vw.travel = (float) travel;
             vw.camp = (float) campNow;
+            for (int s = 0; s < SLOTS; ++s) vw.slotFlag[(size_t) s] = meta (s, 0) > 64.0f ? (unsigned char) std::lround (std::min (2.0f, std::max (0.0f, meta (s, 2)))) : 0;
+            vw.fromInput = fromInput;
+            vw.inputDb = forge.getStatus().levelDb; vw.heard = forge.getStatus().heard; vw.made = forge.getStatus().made;
             vw.arc = nLegs > 0 ? arcP : 0; vw.legs = nLegs; vw.leg = legNow; vw.taken = taken;
             vw.campaignT = (float) campT; vw.campaignLen = (float) lengthS;
             for (int i = 0; i < nLegs; ++i)
@@ -601,7 +643,7 @@ namespace lgn
         double bedSample (Bed& b, int slot, const float* a)
         {
             const double len = meta (slot, 0);
-            if (len < 0.05 * sr) { b.g[0].on = b.g[1].on = false; return 0.0; }
+            if (len < 0.05 * sr || ! slotValid (slot)) { b.g[0].on = b.g[1].on = false; return 0.0; }
             double y = 0.0;
             bool need = true;
             for (auto& gr : b.g)
@@ -707,7 +749,22 @@ namespace lgn
         {
             mMeta[(size_t) (s * 3)] = len; mMeta[(size_t) (s * 3 + 1)] = peak; mMeta[(size_t) (s * 3 + 2)] = flag;
         }
-        bool slotValid (int s) const { return meta (s, 0) > 64.0f; }
+        // playable: something is there, and (if it was built from your input) Build From Input is on
+        bool slotValid (int s) const { return meta (s, 0) > 64.0f && (fromInput || meta (s, 2) < 1.5f); }
+
+        // is anything playing this slot right now? (the forge must not rewrite it)
+        bool slotBusy (int s) const
+        {
+            if (s >= kBankFirst[bBeds])
+            {
+                const auto& b = beds[(size_t) (s - kBankFirst[bBeds])];
+                return meta (s, 0) > 64.0f && (b.lvl > 0.003 || b.lvlT > 0.003);
+            }
+            for (const auto& e : ents)
+                for (const auto& v : e.vox)
+                    if (v.on && v.slot == s) return true;
+            return false;
+        }
 
         // a random sound of a bank (not the one it played last, when it has others); -1 if the bank is empty
         int pickFrom (Entity& e, int bank)
@@ -1594,6 +1651,8 @@ namespace lgn
         bool clockFree = false, travelOn = true, taken = false;
         std::array<Leg, MaxLegs> legs {};
         std::array<Bed, kBeds> beds {};
+        sk::Forge forge;
+        bool fromInput = true;
         sk::Rng gRng;
         sk::Drift ebbDrift;
         bool foldListen = false;
