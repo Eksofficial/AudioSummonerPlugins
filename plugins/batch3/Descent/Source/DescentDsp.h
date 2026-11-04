@@ -69,6 +69,7 @@ namespace dsc
             std::array<float, kEarBands> specClean {}, specOut {};    // octave bands from 40 Hz, dB (fast)
             std::array<float, kShares> shareClean {}, shareOut {};    // low, low-mid, mid, presence, air (0..1, per beat)
             float crestClean = 0, crestOut = 0, widthClean = -30, widthOut = -30, loudClean = -100, loudOut = -100;
+            float holesClean = 0, holesOut = 0;   // share of the last bar's 1/16 steps that are holes
             std::array<float, kNumCurses> curseDepth {};   // what the Ear's copy is cursed with now (0..1)
             float leakage = 0;               // the curses now on, depth-weighted leak (0 cured, 1 untouched)
             std::array<float, NU> invoke {}; // invoke boost now, per slot (0..2)
@@ -162,7 +163,7 @@ namespace dsc
                     unravelUntil[(size_t) s] = pos + std::max (0.5, (double) b);
                     break;
                 }
-                case evCleanse: curseA.cleanse(); curseH.cleanse(); for (auto& t : curseTarget) t = 0.0; clearBoosts(); break;
+                case evCleanse: curseA.cleanse(); curseH.cleanse(); for (auto& t : curseTarget) t = 0.0; clearBoosts(); unravelUntil.fill (0.0); break;
                 case evSurge: curseA.surge (a); curseH.surge (a); break;
                 case evStatus: vHp = a; vEnemyHp = b; vResolve = (int) std::lround (c); break;
                 case evFightSeed:
@@ -171,7 +172,7 @@ namespace dsc
                     curseA.seed (sd); curseH.seed (sd);
                     break;
                 }
-                case evFightEnd: fight = false; curseA.allOff(); curseH.allOff(); for (auto& t : curseTarget) t = 0.0; clearBoosts(); break;
+                case evFightEnd: fight = false; curseA.allOff(); curseH.allOff(); for (auto& t : curseTarget) t = 0.0; clearBoosts(); unravelUntil.fill (0.0); break;
                 default: break;
             }
         }
@@ -297,6 +298,7 @@ namespace dsc
             for (int k = 0; k < kShares; ++k) { v.shareClean[(size_t) k] = (float) mc.share[(size_t) k]; v.shareOut[(size_t) k] = (float) mo.share[(size_t) k]; }
             v.crestClean = (float) mc.crest; v.crestOut = (float) mo.crest; v.widthClean = (float) mc.width; v.widthOut = (float) mo.width;
             v.loudClean = (float) mc.loud; v.loudOut = (float) mo.loud;
+            v.holesClean = (float) mc.holes; v.holesOut = (float) mo.holes;
             for (int k = 0; k < kNumCurses; ++k) v.curseDepth[(size_t) k] = (float) curseA.depthOf (k);
             v.leakage = (float) leakNow;
             for (int k = 0; k < NU; ++k) v.invoke[(size_t) k] = (float) boostNow[(size_t) k];
@@ -903,6 +905,7 @@ namespace dsc
                 }
                 if (std::abs (now - boostNow[(size_t) k]) > 1.0e-4) any = true;
                 boostNow[(size_t) k] = now;
+                if (unravelUntil[(size_t) k] - pos > 64.0) unravelUntil[(size_t) k] = 0.0;   // the song jumped back
                 const double wt = pos < unravelUntil[(size_t) k] && live ? 0.0 : 1.0;
                 units[(size_t) k].wetTarget = wt; units2[(size_t) k].wetTarget = wt;
                 if (any) configureSlot (k);

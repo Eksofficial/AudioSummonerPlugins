@@ -61,7 +61,9 @@ namespace dsc
         std::array<double, kShares> share {};    // energy shares (0..1)
         double low = 0, lowMid = 0, presence = 0, air = 0;   // dB against the mids
         double crest = 0, width = -30, loud = -100;
+        double holes = 0;   // the share of the last bar's 1/16 steps that are holes (kHoleDb under the bar's mean)
     };
+    constexpr double kHoleDb = -12.0;
 
     //==========================================================================
     class EarProbe
@@ -93,18 +95,22 @@ namespace dsc
             n = 0;
         }
 
-        inline void process (double l, double r)
+        // full: also the axis bands (a fight); otherwise only the display spectrum and levels
+        inline void process (double l, double r, bool full = true)
         {
             const double m = 0.5 * (l + r), s = 0.5 * (l - r);
             // the five axis bands (Linkwitz-Riley tree: lows split off first)
-            double x = m;
-            for (int k = 0; k < 4; ++k)
+            if (full)
             {
-                const double lo = xlp[(size_t) k][1].process (xlp[(size_t) k][0].process (x));
-                x = xhp[(size_t) k][1].process (xhp[(size_t) k][0].process (x));
-                acc[(size_t) k] += lo * lo;
+                double x = m;
+                for (int k = 0; k < 4; ++k)
+                {
+                    const double lo = xlp[(size_t) k][1].process (xlp[(size_t) k][0].process (x));
+                    x = xhp[(size_t) k][1].process (xhp[(size_t) k][0].process (x));
+                    acc[(size_t) k] += lo * lo;
+                }
+                acc[4] += x * x;
             }
-            acc[4] += x * x;
             if (display)
                 for (int b = 0; b < kEarBands; ++b)
                 {
@@ -213,9 +219,11 @@ namespace dsc
                 }
                 lastStep = step;
             }
-            clean.process (cl, cr);
-            if (haveRef) ref.process (rl, rr); else ref.process (cl, cr);
-            out.process (ol, orr);
+            if (haveRef && ! refOn) { ref.reset(); primed = 0; }   // a fight starts: the ref copy wakes
+            refOn = haveRef;
+            clean.process (cl, cr, haveRef);
+            if (haveRef) ref.process (rl, rr);   // no fight: the ref copy sleeps (it reads as clean)
+            out.process (ol, orr, haveRef);
         }
 
         const EarReading& last() const { return reading; }
@@ -244,18 +252,26 @@ namespace dsc
 
         void closeBeat (bool haveRef)
         {
-            const auto c = clean.closeBeat(), rf = ref.closeBeat(), o = out.closeBeat();
+            const auto c = clean.closeBeat(), o = out.closeBeat();
+            const auto rf = refOn ? ref.closeBeat() : c;
             mClean = c; mOut = o;
             ++reading.count;
             ++primed;
             // gating distance over the last bar of 1/16 steps
             double dRefG = 0.0, dOutG = 0.0;
-            if (clean.barFull())
+            if (clean.barFull() && (! refOn || ref.barFull()))
             {
                 std::array<double, EarProbe::kSteps> pc {}, pr {}, po {};
-                clean.profile (pc); ref.profile (pr); out.profile (po);
-                for (int k = 0; k < EarProbe::kSteps; ++k) { dRefG += std::abs (pr[(size_t) k] - pc[(size_t) k]); dOutG += std::abs (po[(size_t) k] - pc[(size_t) k]); }
+                clean.profile (pc); out.profile (po);
+                if (refOn) ref.profile (pr); else pr = pc;
+                int hc = 0, ho = 0;
+                for (int k = 0; k < EarProbe::kSteps; ++k)
+                {
+                    dRefG += std::abs (pr[(size_t) k] - pc[(size_t) k]); dOutG += std::abs (po[(size_t) k] - pc[(size_t) k]);
+                    hc += pc[(size_t) k] < kHoleDb ? 1 : 0; ho += po[(size_t) k] < kHoleDb ? 1 : 0;
+                }
                 dRefG /= EarProbe::kSteps; dOutG /= EarProbe::kSteps;
+                mClean.holes = (double) hc / EarProbe::kSteps; mOut.holes = (double) ho / EarProbe::kSteps;
             }
             const double k = first ? 1.0 : 0.6;
             first = false;
@@ -281,7 +297,7 @@ namespace dsc
         EarProbe clean, ref, out;
         long long lastStep = INT64_MIN_GUARD, lastBeat = INT64_MIN_GUARD;
         int primed = 0;
-        bool first = true;
+        bool first = true, refOn = false;
         std::array<double, kNumCurses> smRef {}, smOut {};
         EarReading reading;
         EarMetrics mClean, mOut;

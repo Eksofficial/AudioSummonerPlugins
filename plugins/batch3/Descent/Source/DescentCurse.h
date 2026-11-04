@@ -30,6 +30,7 @@ namespace dsc
             sr = sampleRate;
             grain.init ((int) (0.25 * sr));
             depthC = 1.0 - std::exp (-1.0 / (0.04 * sr));
+            gateCoef = 1.0 - std::exp (-1.0 / (0.0015 * sr));
             rmsE.set (sr, 0.3, 0.8);
             flatE.set (sr, 0.0001, 0.006);
             spkF.set (sr, 0.0001, 0.003); spkS.set (sr, 0.006, 0.08);
@@ -102,9 +103,9 @@ namespace dsc
             {
                 if (tick)
                 {
-                    const double fc = 18000.0 * std::pow (0.11, D) * (1.0 + 0.12 * std::sin (sk::twoPi * (pos / 4.0)));
+                    const double fc = 18000.0 * std::pow (0.45, D) * (1.0 + 0.12 * std::sin (sk::twoPi * (pos / 4.0)));
                     bq[0][0].lowpass (sr, fc, 0.6); bq[0][1] = bq[0][0];
-                    bq[0][2].highShelf (sr, 5000.0, -6.0 * D);
+                    bq[0][2].highShelf (sr, 5000.0, -8.0 * D);
                     copyCoef (0);
                 }
                 l = bq[0][2].process (bq[0][1].process (bq[0][0].process (l)));
@@ -264,11 +265,11 @@ namespace dsc
 
     private:
         inline double surgeKick() const { return surgeT < 1.0 ? std::max (0.0, 1.0 - surgeT) * surgeAmt : 0.0; }
-        inline double gateC() const { return 1.0 - std::exp (-1.0 / (0.0015 * sr)); }
+        inline double gateC() const { return gateCoef; }
         void copyCoef (int k) { for (int i = 0; i < 3; ++i) { auto z1 = bq[(size_t) k + 1][(size_t) i].z1, z2 = bq[(size_t) k + 1][(size_t) i].z2; bq[(size_t) k + 1][(size_t) i] = bq[(size_t) k][(size_t) i]; bq[(size_t) k + 1][(size_t) i].z1 = z1; bq[(size_t) k + 1][(size_t) i].z2 = z2; } }
         void resetIdle (int k) { for (int i = 0; i < 3; ++i) { bq[(size_t) k][(size_t) i].reset(); bq[(size_t) k + 1][(size_t) i].reset(); } }
 
-        double sr = 48000.0, depthC = 0.001, releaseC = 0.001, scale = 1.0;
+        double sr = 48000.0, gateCoef = 0.01, depthC = 0.001, releaseC = 0.001, scale = 1.0;
         std::array<double, kNumCurses> depth {}, target {};
         std::array<int, kNumCurses> variant {};
         // pairs of rows per effect (left, right): 0 dull, 2 mud, 4 boom, 6 harsh, 8 flourish

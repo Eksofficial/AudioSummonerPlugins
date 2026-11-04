@@ -18,4 +18,16 @@ struct DescentTraits
     static const char* help (int i) { return dsc::help (i); }
 };
 
-using DescentProcessor = sk::SkProcessor<DescentTraits>;
+// The processor tells the engine when the host renders offline (a bounce
+// never gets a curse; Descent 2.0). Everything else is the kit's.
+class DescentProcessor : public sk::SkProcessor<DescentTraits>
+{
+public:
+    using Base = sk::SkProcessor<DescentTraits>;
+    using Base::processBlock;
+    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
+    {
+        dsc::offlineHint() = isNonRealtime();
+        Base::processBlock (buffer, midi);
+    }
+};

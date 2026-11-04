@@ -22,6 +22,7 @@
 #include <cmath>
 #include <algorithm>
 #include <limits>
+#include <vector>
 
 namespace gnt
 {
@@ -120,14 +121,15 @@ namespace gnt
             pathSize = std::min (1 << 15, sk::nextPow2 (std::max (64, pathLen)));
             pathMask = pathSize - 1;
             path.fill (0.5f);
-            fastK[laneWisp] = k (0.0015); fastK[laneBrazier] = k (0.004); fastK[laneBones] = k (0.002);
-            slowAK = k (0.040); slowRK = k (0.160);
-            refrac[laneWisp] = 0.050; refrac[laneBrazier] = 0.090; refrac[laneBones] = 0.070;
-            lag[laneWisp] = 0.0010; lag[laneBrazier] = 0.0040; lag[laneBones] = 0.0018;
+            fastK[laneWisp] = k (0.0015); fastK[laneBrazier] = k (0.004); fastK[laneBones] = k (0.002); fastK[laneRune] = k (0.002);
+            slowAK = k (0.040); slowRK = k (0.070);
+            refrac[laneWisp] = 0.050; refrac[laneBrazier] = 0.090; refrac[laneBones] = 0.070; refrac[laneRune] = 0.090;
+            lag[laneWisp] = 0.0010; lag[laneBrazier] = 0.0040; lag[laneBones] = 0.0018; lag[laneRune] = 0.0020;
             wEfK = k (0.010); wSustAK = k (0.150); wSustRK = k (0.030); wBrK = k (0.050);
             wPkDec = std::exp (-1.0 / (0.4 * sr));
             refDec = std::exp (-1.0 / (6.0 * sr));
             setBand (laneWisp, 7000.0); setBand (laneWell, 300.0); setBand (laneBrazier, 150.0); setBand (laneBones, 1000.0);
+            setBand (laneRune, 40.0);
             reset();
         }
 
@@ -135,13 +137,15 @@ namespace gnt
         {
             for (auto& b : bq) for (auto& f : b) f.reset();
             for (auto& d : det) d = Det {};
+            fullFast = 0.0;
             well = WellDet {};
             path.fill (0.5f);
             pathWritten = -1;
             pred = Pred {};
         }
 
-        // Band edges in Hz (Wisp: low edge; Well: low edge; Brazier: high edge; Bones: centre).
+        // Band edges in Hz (Wisp: low edge; Well: low edge; Brazier: high edge; Bones: centre;
+        // the Rune lane listens to the whole band above this).
         void setBand (int ln, double hz)
         {
             if (std::abs (edge[(size_t) ln] - hz) < 1e-6 && edgeSet[(size_t) ln]) return;
@@ -153,8 +157,9 @@ namespace gnt
                 case laneWell:    b[0].highpass (sr, hz, 0.707); b[1].lowpass (sr, std::min (sr * 0.45, hz * 8.0), 0.707);
                                   b[2].highpass (sr, hz * 3.0, 0.707); b[3].bypass(); break;
                 case laneBrazier: b[0].lowpass (sr, hz, 0.707); b[1].lowpass (sr, hz, 0.707); b[2].bypass(); b[3].bypass(); break;
+                case laneRune:    b[0].highpass (sr, hz, 0.707); b[1].bypass(); b[2].bypass(); b[3].bypass(); break;
                 default:          b[0].highpass (sr, hz / 3.5, 0.707); b[1].highpass (sr, hz / 3.5, 0.707);
-                                  b[2].lowpass (sr, std::min (sr * 0.45, hz * 3.5), 0.707); b[3].bypass(); break;
+                                  b[2].lowpass (sr, std::min (sr * 0.45, hz * 3.5), 0.707); b[3].highpass (sr, hz / 3.5, 0.707); break;
             }
         }
 
@@ -166,17 +171,21 @@ namespace gnt
             else ratioThr[(size_t) ln] = 14.0 * std::pow (2.2 / 14.0, s);
         }
 
+        // The ??? boss round: the fifth lane takes hits from the whole band.
+        void setRuneLane (bool on) { runeOn = on; }
+
         // Feed one input sample. n = its index (output time of this hit once
         // delayed). spb = samples per beat; beat = the beat position of sample n.
         // predicting: zero-latency mode (merge into / learn the bar pattern).
         void process (double inL, double inR, long long n, double spb, double beat, bool predicting, NoteBoard& board)
         {
             const double m = 0.5 * (inL + inR);
+            fullFast += (m * m - fullFast) * fastK[laneBones];
             for (int ln : { (int) laneWisp, (int) laneBrazier, (int) laneBones })
             {
                 auto& b = bq[(size_t) ln];
                 double x = b[1].process (b[0].process (m));
-                if (ln == laneBones) x = b[2].process (x);
+                if (ln == laneBones) x = b[3].process (b[2].process (x));
                 drum (ln, x * x, n, spb, beat, predicting, board);
             }
             {
@@ -184,6 +193,12 @@ namespace gnt
                 const double x = b[1].process (b[0].process (m));
                 const double hi = b[2].process (x);
                 wellStep (x * x, hi * hi, n, spb, predicting, board);
+            }
+            if (runeOn)
+            {
+                auto& b = bq[laneRune];
+                const double x = b[0].process (m);
+                drum (laneRune, x * x, n, spb, beat, false, board);
             }
             if (predicting) predictStep (n, spb, beat, board);
         }
@@ -269,7 +284,14 @@ namespace gnt
 
             const long long gap = (long long) (refrac[(size_t) ln] * sr);
             if (! d.armed && ratio < 1.6 && n - d.last > gap) d.armed = true;
-            if (d.armed && ratio > ratioThr[(size_t) ln] && d.fast > floorE && n - d.last > gap)
+            // an onset: a jump against the band's own recent level, or (over a
+            // sustained bed such as a pad) a clear excess over it; the band must
+            // also carry a fair share of the whole sound (a kick's click is not
+            // a snare)
+            const double thr = ratioThr[(size_t) ln];
+            const bool jump = ratio > thr || (ratio > 1.0 + 0.15 * thr && d.fast - d.slow > 0.45 * d.ref);
+            const bool share = d.fast > minShare[(size_t) ln] * fullFast;
+            if (d.armed && jump && share && d.fast > floorE && n - d.last > gap)
             {
                 d.armed = false;
                 d.last = n;
@@ -408,16 +430,79 @@ namespace gnt
         }
 
         double sr = 48000.0;
-        std::array<std::array<sk::Biquad, 4>, kLanes> bq {};
-        std::array<double, kLanes> edge {}, ratioThr { 5.0, 0.0, 5.0, 5.0 }, fastK {}, refrac {}, lag {};
-        std::array<bool, kLanes> edgeSet {};
+        std::array<std::array<sk::Biquad, 4>, kAllLanes> bq {};
+        std::array<double, kAllLanes> edge {}, ratioThr { 5.0, 0.0, 5.0, 5.0, 4.0 }, fastK {}, refrac {}, lag {};
+        std::array<bool, kAllLanes> edgeSet {};
+        bool runeOn = false;
+        std::array<double, kAllLanes> minShare { 0.004, 0.0, 0.0, 0.03, 0.0 };
+        double fullFast = 0.0;
         double slowAK = 0, slowRK = 0, wEfK = 0, wSustAK = 0, wSustRK = 0, wBrK = 0, wPkDec = 0.9999, refDec = 0.99999;
         double wellThr = 0.45;
-        std::array<Det, kLanes> det {};
+        std::array<Det, kAllLanes> det {};
         WellDet well;
         std::array<float, 1 << 15> path {};
         int pathSize = 1 << 15, pathMask = (1 << 15) - 1;
         long long pathWritten = -1;
         Pred pred;
+    };
+
+    //==========================================================================
+    // The lookahead: the audio is delayed so the chart sees each hit this far
+    // ahead of the strike line. The engine reports the delay as latency (the
+    // host compensates). A change of length dips for a few ms (no click) and
+    // is meant to be made while the transport is stopped.
+    class Lookahead
+    {
+    public:
+        static constexpr int kFade = 128;
+
+        void prepare (double sampleRate, double maxSeconds)
+        {
+            maxLen = std::max (1, (int) std::ceil (maxSeconds * sampleRate));
+            size = sk::nextPow2 (maxLen + 2);
+            mask = size - 1;
+            bufL.assign ((size_t) size, 0.0f);
+            bufR.assign ((size_t) size, 0.0f);
+            reset();
+        }
+        void reset()
+        {
+            std::fill (bufL.begin(), bufL.end(), 0.0f);
+            std::fill (bufR.begin(), bufR.end(), 0.0f);
+            pos = 0; fade = 0; cur = want; started = false;
+        }
+
+        // the delay in samples (0 .. maxLength())
+        void setDelay (int samples) { want = std::max (0, std::min (maxLen, samples)); if (! started) cur = want; }
+        int delay() const { return want; }      // what is (or is about to be) reported
+        int active() const { return cur; }      // what the audio has right now
+        int maxLength() const { return maxLen; }
+
+        inline void process (double inL, double inR, double& outL, double& outR)
+        {
+            started = true;
+            bufL[(size_t) pos] = (float) inL;
+            bufR[(size_t) pos] = (float) inR;
+            double g = 1.0;
+            if (cur != want || fade > 0)
+            {
+                // fade out, switch, fade back in
+                if (cur != want)
+                {
+                    if (++fade >= kFade) { cur = want; }
+                    g = 1.0 - (double) fade / kFade;
+                }
+                else { --fade; g = 1.0 - (double) fade / kFade; }
+            }
+            const int rp = (pos - cur) & mask;
+            outL = bufL[(size_t) rp] * g;
+            outR = bufR[(size_t) rp] * g;
+            pos = (pos + 1) & mask;
+        }
+
+    private:
+        std::vector<float> bufL, bufR;
+        int size = 16, mask = 15, pos = 0, maxLen = 1, cur = 0, want = 0, fade = 0;
+        bool started = false;
     };
 }
