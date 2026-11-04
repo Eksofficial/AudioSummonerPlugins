@@ -49,7 +49,7 @@ Engines must not allocate in `process` (a Lock Randomness restart copies the
 engine).
 
 ## UI conventions
-- Big plugins: map left (or right in Codex), tabbed pages, gem/sigil knobs;
+- Big plugins: map left (or right in Codex), tabbed pages (up to 8; seven or eight squeeze their names, Legion), gem/sigil knobs;
   `outputSection(page)` for listening settings; `footer()` for the status line.
 - Cantrips: three main rows, one big button, everything else in the drawer;
   `?` text in the `Spec`.

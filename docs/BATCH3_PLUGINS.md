@@ -112,13 +112,15 @@ about one run in ten; a person who reads the weaknesses should do better).
 - CI: `.github/workflows/build-descent.yml` (manual only).
 
 ## Legion - an army on the march, and you in the middle of it
-(Shown as LEGION, 1.5.1. Pushed; not built or auditioned yet. Free: no licence key.)
+(Shown as LEGION, 2.0.0. Pushed; not built or auditioned yet. Free: no licence key.)
 
 Legion makes **no sounds of its own**. You bring them (footsteps, gear, fighting,
 voices, drums, horns) and it is the simulation: how big the band is, how fast it
 moves, what mood it is in, whether it is fighting or just walking, where it is,
-and where you stand in it. It opens in the **war-table** frame (`frame = 0`: the
-field on the left, six tabs on the right under four big knobs), with its own
+and where you stand in it, and what is happening: a foe that shows itself,
+ambushes, attacks, falls back or chases you. It opens in the **war-table** frame
+(`frame = 0`: the field on the left, eight tabs on the right under four big
+knobs: ARMY, SCENE, FOE, MARCH, WALK, MIX, SOUNDS, OUTPUT), with its own
 banner emblem and colours, presets, user presets, bypass, undo, Ceiling limiter,
 Lock Randomness and stereo / binaural / 5.1 / 7.1 output. It has no audio input
 (the memory is your sounds; they are saved with the session).
@@ -153,6 +155,26 @@ and bends with the body's real movement (doppler).
   **Ragged**: from one drilled body to a mob (timing, pitch, level, tone, and
   each body's own resonance). **NEW ARMY** rerolls it.
 
+### SCENE tab
+- **Scene**: what is happening. **March** (on the road), **Alert** (the foe
+  shows itself at Foe Distance; the army slows and turns Grim), **Ambush** (the
+  foe springs out of a flank 30 to 40 m away, Panicked for 5 s, then Fierce),
+  **Battle** (the foe crosses the field over Approach Time, runs the last third
+  with a horn and a chant, your army answers, and the lines meet: the front
+  ranks of both sides fight), **Aftermath** (the foe falls back and fades, your
+  army is Weary), **Rout** (you flee at 1.55 x Speed, Panicked; the foe chases
+  from behind at your pace), **Camp** (the army halts, Calm).
+- **Change Time**: moods, pace and tone slide from scene to scene over it.
+- Scene is a parameter: automate it to tell a story; renders match.
+
+### FOE tab
+- **Foe Soldiers** (0 to 500; 0 = no foe), **Foe Bearing**, **Foe Distance**,
+  **Approach Time**, **Foe Mood**, **Foe Voice** (semitones). The foe is up to
+  16 bodies after your 32, a line facing you with ranks behind; it plays your
+  own banks, transposed by Foe Voice and 2 dB brighter. It meets your front rank
+  if it comes at one of your banners (or at a Ring), otherwise it reaches you.
+  Its drums beat as it advances; it calls across the field now and then.
+
 ### MARCH tab
 - **Step to Tempo**, **Charge** (the army charges from Distance to **Halt At**
   over **Charge Time**, running, with a horn and a chant; off, it walks back; Halt
@@ -162,7 +184,8 @@ and bends with the body's real movement (doppler).
 
 ### MIX tab
 - **Footsteps**, **Armour and Gear**, **Voices**, **War Drums**, **War Horns**
-  (levels), **Weight** (transposes everything), **Environment Amount**, **Wind**.
+  (levels), **Environment Amount**, **Wind**. (Weight, Pitch Spread and
+  Variation are on the SOUNDS tab.)
 - Voices: individual shouts, grunts in a fight, and a **chant** on one sound by
   everyone (as the mood allows). Drums: two drummers beat each step. Horns: at the
   charge, when the fighting starts, and now and then.
@@ -177,7 +200,7 @@ and bends with the body's real movement (doppler).
 Twenty slots in six banks: **Footsteps** (5), **Gear** (3), **Fighting** (4),
 **Voices** (4), **Drums** (2), **Horns** (2). Click a tile (or drop files on a
 row) to load WAV, AIFF, FLAC, OGG, MP3 or M4A files (up to 3 s each, mono), click
-a loaded one to replace or clear it. It opens on the SOUNDS tab while nothing is loaded, and dragging files over the window switches to it. Every play of a sound is varied (**Pitch Spread** and **Variation** on the MIX tab). A bank with nothing in it is silent, so
+a loaded one to replace or clear it. It opens on the SOUNDS tab while nothing is loaded, and dragging files over the window switches to it. Every play of a sound is varied (**Weight** transposes everything; **Pitch Spread** and **Variation**, under the banks). A bank with nothing in it is silent, so
 Legion is silent until you load something. More variety sounds like more
 soldiers; a few of each is enough.
 
@@ -187,14 +210,28 @@ the LFE is the army's low end, once), **Listen Folded**, and the kit's Listening
 & Rendering section. The footer's **FOLD-DOWN** reading compares the power above
 300 Hz after a fold-down to stereo against before it (SAFE -1.5 to +4.5 dB).
 
-### The field (the map)
-Seen from above, out to 200 m (square-root scale): you in the middle, the
-speakers as runes on the ring, a banner for each squad, and every body as a kite
-shield whose boss lights as it steps or strikes. A beat on every step, the steps
-a minute, the environment and WALKING / FIGHTING at the top, a ring running out
-on every chant, chevrons during a Charge, the cliffs as a ridge behind you, wind
-streaks. Drag a banner to aim it, the field for distance / wheel; double-click
-to reset.
+### The field (the map), heading-up (2.0)
+Seen from above with the way the army marches **up**; you stand low on the
+field, so most of it is ahead. The ground scrolls past at the army's pace
+(0.75 m a step, slower while fighting), with each environment's scenery: a road
+with ruts and edge stones; trees (Forest, Snowfield); rocks and cliff walls
+(Mountain Pass); paving and walls (Courtyard); houses along the street (Stone
+Streets); a carpet between pillars (Great Hall); pools and reeds (Swamp); dunes
+(Desert); a plank deck over water (Bridge). Linear metres, zooming to fit both
+armies, with labelled rings (5 to 300 m); the speakers as a small compass round
+you.
+- Your army: kite shields in banner colours (I blue steel, II brass, III
+  green), points up (the way you march); bosses light as they step or strike;
+  dust behind the march.
+- The foe: crimson shields pointing at you, its own banner, a **wedge** from you
+  to it (where you hear it from) and a label: how many, how far, which o'clock,
+  and what it is doing (WATCHING, ADVANCING, CHARGING, FIGHTING, FALLING BACK,
+  CHASING YOU, SPRINGING OUT). Sparks where the lines meet.
+- Anything on the move trails streaks. The status line: the scene, steps a
+  minute (with a beat on every step), the environment, FIGHTING n% / THE LINES
+  HAVE MET / CHANTING.
+- Drag a banner to aim it, the foe's banner to place the foe (Alert, Battle),
+  the field for distance / wheel; double-click to reset.
 
 ### Presets
 Init, Column on the Road, Weary Retreat, Parade Ground, Forest Patrol, Mountain
@@ -202,11 +239,14 @@ Pass March, Through the Streets, Muster in the Hall, Snowbound Column, Desert
 Host, Crossing the Bridge, Charge Across the Plain, Shield Wall Melee,
 Surrounded, Panic in the Camp, Siege of the Gate, Victory March, Marching in the
 Dark, Walk Among Them, Flanking the Host, Closing In, Raiders at the Ford, Two
-Armies Meet, One Giant.
+Armies Meet, Foe on the Ridge, Battle Line, Ambushed in the Forest, Rout, After
+the Battle, One Giant.
 
 ### Code
 - `Legion/Source/LegionDsp.h`: plain C++ engine (namespace `lgn`), a fixed pool
-  of 32 bodies each with ten sound voices (no allocation in `process`); the kit's
+  of 48 bodies (32 yours, 16 the foe's) each with ten sound voices (no
+  allocation in `process`); scenes (`enterScene`, `foeControl`), each army's
+  mood blended between scenes (`frMo`, `foMo`); the kit's
   `Spatial`, `BinObj`, `Fdn8` and `Limiter`.
 - `Legion/Source/LegionParams.h`: parameters, banks, 24 presets and `?` help.
 - `Legion/Source/LegionProcessor.*`: `LegionTraits` (`hasMemory`, free).

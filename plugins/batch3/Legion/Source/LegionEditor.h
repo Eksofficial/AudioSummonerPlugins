@@ -5,9 +5,13 @@
 #include "SkBank.h"
 
 //==============================================================================
-// The war table: you at the centre, every copy of the sound standing exactly
-// where the engine has it, shields lighting up as each one answers. Drag a
-// banner to aim (and pull it in or out); drag the field to march and wheel.
+// The field, heading-up (2.0): you near the bottom, the way the army marches is
+// up, and the ground, the road and whatever stands by it (trees, rocks, houses,
+// water) scroll past as the army walks. Your army in its banner colours, the foe
+// in crimson with a wedge showing where you hear it from and a label (how many,
+// how far, which o'clock, what it is doing). The view zooms to fit. Drag a
+// banner to aim it, the foe's banner to place the foe, the field for distance /
+// wheel.
 class LegionMap : public sk::ui::MapBase
 {
 public:
@@ -24,18 +28,28 @@ public:
 
 private:
     static constexpr int NE = lgn::Dsp::NE;
+    static constexpr int NF = lgn::Dsp::NF;
     static constexpr int NBan = lgn::Dsp::NBan;
 
     void tick() override;
     juce::Point<float> centre() const;
     float maxRadius() const;
+    float pxPerM() const;
     float toRadius (float metres) const;
     float toMetres (float radius) const;
     juce::Point<float> toScreen (float xm, float ym) const;
     juce::Point<float> bannerPoint (int b) const;
+    juce::Point<float> foePoint() const;
     int bannerAt (juce::Point<float> p) const;
+    bool foeAt (juce::Point<float> p) const;
+    bool foeDraggable() const;
+
+    void drawScenery (juce::Graphics& g, int env, float travel);
+    void drawFoe (juce::Graphics& g);
+    void drawSpeakers (juce::Graphics& g, juce::Point<float> c);
+    void drawStatus (juce::Graphics& g);
     void drawShield (juce::Graphics& g, juce::Point<float> p, float facing, float s, float act, float alpha, juce::Colour c);
-    void drawBanner (juce::Graphics& g, int b, juce::Point<float> p, bool hot);
+    void drawBanner (juce::Graphics& g, juce::Point<float> p, juce::Colour col, const juce::String& numeral, bool hot);
 
     void gestureBegin (std::initializer_list<int> ids);
     void gestureEnd();
@@ -43,12 +57,14 @@ private:
     LegionProcessor& typed;
     lgn::Dsp::View view {};
     bool haveView = false;
-    std::array<juce::Point<float>, NE> shown {};
+    std::array<juce::Point<float>, NE> shown {}, vel {};
     std::array<float, NE> act {};
     std::array<bool, NE> placed {};
-    float pulse = 0.0f;
+    float viewM = 60.0f;                // metres from you to the top edge (the view zooms to fit)
+    bool zoomed = false;
 
     int dragBanner = -1;                // -1 = dragging the field
+    bool dragFoe = false;
     bool dragLocked = false;            // you have walked away from the start: the field can't be dragged
     std::array<float, NBan> bearing0 {};
     float dist0 = 15.0f;
@@ -67,6 +83,8 @@ public:
     void filesDropped (const juce::StringArray&, int, int) override {}
 
 private:
+    static constexpr int kSoundsTab = 6;
+
     void tick() override;
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
 

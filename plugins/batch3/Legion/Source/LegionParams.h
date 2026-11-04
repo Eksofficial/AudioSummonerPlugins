@@ -26,6 +26,9 @@ namespace lgn
         pRoom, pWind,
         // output
         pLevel, pCeiling, pCrossover,
+        // the scene, and the foe
+        pScene, pSceneTime,
+        pFoeSize, pFoeBearing, pFoeDist, pFoeApproach, pFoeMood, pFoePitch,
         kNumParams
     };
 
@@ -37,8 +40,11 @@ namespace lgn
     inline const char* const kMoods[]        = { "Calm", "Weary", "Grim", "Eager", "Fierce", "Triumphant", "Panicked" };
     inline const char* const kEnvironments[] = { "Open Field", "Forest", "Mountain Pass", "Courtyard", "Stone Streets", "Great Hall", "Swamp", "Snowfield", "Desert", "Bridge" };
     inline const char* const kCrossovers[]   = { "80 Hz", "120 Hz" };
+    inline const char* const kScenes[]       = { "March", "Alert", "Ambush", "Battle", "Aftermath", "Rout", "Camp" };
 
     enum Mood { mCalm = 0, mWeary, mGrim, mEager, mFierce, mTriumphant, mPanicked, kMoodCount };
+    // What is happening: the scene sets the army's mood and pace, and brings in the foe.
+    enum Scene { sMarch = 0, sAlert, sAmbush, sBattle, sAftermath, sRout, sCamp, kSceneCount };
     enum Environment { eField = 0, eForest, ePass, eCourtyard, eStreets, eHall, eSwamp, eSnow, eDesert, eBridge, kEnvCount };
 
     // Your sounds: the engine's memory slots are grouped into banks. A bank with
@@ -94,6 +100,14 @@ namespace lgn
         sk::cont (  "level",      "Army Level",     -24.0f,   12.0f, 0.1f,    0.0f, 1, "dB"),
         sk::cont (  "ceiling",    "Ceiling",        -12.0f,    0.0f, 0.1f,   -1.0f, 1, "dB"),
         sk::choice ("crossover",  "LFE Crossover",    kCrossovers, 0),
+        sk::choice ("scene",      "Scene",            kScenes, 0),
+        sk::cont (  "sceneTime",  "Change Time",      1.0f,   30.0f, 0.5f,    8.0f, 1, "s", 8.0f),
+        sk::cont (  "foeSize",    "Foe Soldiers",     0.0f,  500.0f, 1.0f,   80.0f, 0, "soldiers", 60.0f),
+        sk::cont (  "foeBearing", "Foe Bearing",   -180.0f,  180.0f, 1.0f,   30.0f, 0, "deg"),
+        sk::cont (  "foeDist",    "Foe Distance",    10.0f,  300.0f, 1.0f,  120.0f, 0, "m", 80.0f),
+        sk::cont (  "foeApproach","Approach Time",    3.0f,  120.0f, 0.5f,   20.0f, 1, "s", 20.0f),
+        sk::choice ("foeMood",    "Foe Mood",         kMoods, 4),
+        sk::cont (  "foePitch",   "Foe Voice",       -6.0f,    6.0f, 0.1f,   -1.0f, 1, "st"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -146,6 +160,19 @@ namespace lgn
             { "Two Armies Meet",      { { pSize, 400 }, { pSpeed, 60 }, { pMood, mFierce }, { pEnvironment, eField }, { pFormation, 0 }, { pDistance, 55 }, { pDepth, 60 }, { pFrontage, 150 },
                                         { pBanners, 2 }, { pBearing1, -35 }, { pBearing2, 35 }, { pSpread, 140 }, { pFight, 55 }, { pArmour, 55 }, { pVoices, 70 }, { pDrums, 70 },
                                         { pHorns, 55 }, { pLevel, 5 } } },
+            { "Foe on the Ridge",     { { pSize, 90 }, { pSpeed, 90 }, { pMood, mGrim }, { pEnvironment, eField }, { pFormation, 0 }, { pDistance, 8 }, { pDepth, 20 },
+                                        { pScene, sAlert }, { pFoeSize, 150 }, { pFoeBearing, 25 }, { pFoeDist, 140 }, { pFoeMood, mFierce },
+                                        { pArmour, 55 }, { pVoices, 30 }, { pDrums, 30 }, { pHorns, 40 } } },
+            { "Battle Line",          { { pSize, 160 }, { pSpeed, 90 }, { pMood, mGrim }, { pEnvironment, eField }, { pFormation, 0 }, { pDistance, 10 }, { pDepth, 25 }, { pFrontage, 110 },
+                                        { pScene, sBattle }, { pFoeSize, 200 }, { pFoeBearing, 0 }, { pFoeDist, 110 }, { pFoeApproach, 25 }, { pFoeMood, mFierce },
+                                        { pArmour, 65 }, { pVoices, 70 }, { pDrums, 50 }, { pHorns, 50 }, { pSpread, 80 } } },
+            { "Ambushed in the Forest", { { pSize, 40 }, { pSpeed, 90 }, { pMood, mCalm }, { pEnvironment, eForest }, { pFormation, 5 }, { pDistance, 6 }, { pDepth, 35 },
+                                        { pScene, sAmbush }, { pFoeSize, 50 }, { pFoeApproach, 14 }, { pFoeMood, mFierce }, { pFoePitch, -2 },
+                                        { pArmour, 55 }, { pVoices, 70 }, { pHorns, 40 }, { pRagged, 45 }, { pRoom, 60 } } },
+            { "Rout",                 { { pSize, 90 }, { pSpeed, 110 }, { pMood, mPanicked }, { pEnvironment, eField }, { pFormation, 6 }, { pDistance, 10 }, { pDepth, 30 },
+                                        { pScene, sRout }, { pFoeSize, 160 }, { pFoeMood, mTriumphant }, { pArmour, 70 }, { pVoices, 80 }, { pHorns, 40 }, { pRagged, 85 } } },
+            { "After the Battle",     { { pSize, 70 }, { pSpeed, 60 }, { pMood, mWeary }, { pEnvironment, eField }, { pFormation, 6 }, { pDistance, 12 }, { pDepth, 30 },
+                                        { pScene, sAftermath }, { pFoeSize, 120 }, { pFoeDist, 60 }, { pArmour, 60 }, { pVoices, 45 }, { pRagged, 70 }, { pMilling, 60 } } },
             { "One Giant",            { { pSize, 3 }, { pSpeed, 60 }, { pMood, mGrim }, { pEnvironment, eField }, { pFormation, 7 }, { pDistance, 14 }, { pDepth, 1 }, { pWeight, -9 },
                                         { pArmour, 30 }, { pVoices, 0 }, { pRagged, 10 }, { pRoom, 60 } } },
         };
@@ -198,6 +225,14 @@ namespace lgn
             case pWind: return "Gusts that push the far soldiers' level and brightness around, each on its own.";
             case pLevel: return "Level of the army.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
+            case pScene: return "What is happening. March; Alert (the foe shows itself at Foe Distance and the army tightens); Ambush (the foe springs out of a flank, close); Battle (the foe advances over Approach Time, runs the last stretch and the lines meet); Aftermath (the foe falls back, the army is spent); Rout (you flee, the foe chases from behind); Camp (the army halts).";
+            case pSceneTime: return "How long a change of scene takes: moods, pace and the camp slide over this time.";
+            case pFoeSize: return "How many soldiers the foe has. 0 = no foe: Alert, Ambush, Battle and Rout are then the army alone.";
+            case pFoeBearing: return "Where the foe shows itself (0 = ahead, + = to the right). Drag the foe's banner on the field. Ambush and Rout pick their own side.";
+            case pFoeDist: return "How far away the foe first shows itself.";
+            case pFoeApproach: return "How long the foe takes to cross to your lines in a Battle (an Ambush is quicker). It runs the last third.";
+            case pFoeMood: return "How the foe feels: how they step, shout and chant (the same moods as your army).";
+            case pFoePitch: return "The foe plays your sounds too, transposed by this and a little harsher, so you can tell the two sides apart.";
             case pCrossover: return "The low-pass of the army that feeds the LFE channel (5.1 / 7.1): the low end arrives once, tight, not smeared by the copies.";
             default: return "";
         }

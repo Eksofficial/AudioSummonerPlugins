@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.0.2 |
 | | | Polymorph | 1.7.2 |
 | Descent | 1.1.1 | SirLongbody | 1.2.2 |
-| Legion | 1.5.1 | Corruption | 1.1.1 |
+| Legion | 2.0.0 | Corruption | 1.1.1 |
 | | | Congregation | 1.1.1 |
 | | | Ono | 1.1.2 |
 | | | Grindstone | 1.0.2 |
@@ -55,6 +55,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Legion 2.0.0 (2026-11-04, pushed; not built or auditioned yet)
+- **The foe**: a second army of up to 16 bodies (**Foe Soldiers** 0 to 500, **Foe Bearing**, **Foe Distance**, **Approach Time**, **Foe Mood**, **Foe Voice**: your sounds transposed and a little harsher). Your army stays up to 32 bodies.
+- **Scene** (new SCENE tab): March, Alert (the foe shows itself, the army tightens), Ambush (it springs out of a flank, close), Battle (it crosses the field, runs the last third with a horn and a chant, and the lines meet: the front ranks fight), Aftermath (it falls back), Rout (you flee, it chases at your pace), Camp (the army halts). **Change Time**: moods, pace and tone slide between scenes instead of snapping. Scene is a parameter, so automation tells a story.
+- **New field, heading-up**: the way the army marches is up, you stand low on the field, and the ground scrolls by at the army's pace with each environment's own scenery (road, trees, rocks and cliff walls, houses, paving and walls, pillars, pools and reeds, snow, dunes, a bridge over water). Linear metres that zoom to fit both armies, labelled distance rings, the speakers as a small compass round you. The foe in crimson, with a wedge showing where you hear it from and a label (how many, how far, which o'clock, what it is doing); sparks where the lines meet; streaks behind anything on the move; dust behind the march. Removed the charge chevrons, the onset ring and the chant ring (the status line says CHANTING). Drag the foe's banner to place it (Alert, Battle).
+- Tabs: ARMY, SCENE, FOE, MARCH, WALK, MIX, SOUNDS, OUTPUT. Weight, Pitch Spread and Variation moved to SOUNDS.
+- Kit (opt-in): the war-table frame takes up to 8 tabs (`maxTabs`), squeezing tab names only when a tab is under 46 px wide; six-tab plugins draw exactly as before (no bumps).
+- Old sessions and presets sound the same (bit-identical in the offline test: the default scene is March, which brings no foe). 5 new presets: Foe on the Ridge, Battle Line, Ambushed in the Forest, Rout, After the Battle.
+- Offline test: every scene, a 64 s story through all of them, foe 0 / 500 / behind, CPU with denormals flushed (as in the plugin).
 
 ### All plugins: PATCH bump for metadata (2026-11-04, pushed; not built yet)
 - Sound and behaviour unchanged. Every plugin now declares two or three VST3 categories (main one first: the folder Cubase, Studio One, Bitwig and REAPER file it under) and a one-line description (`Common/descriptions.cmake`, JUCE `DESCRIPTION`). `summoner_add_plugin` takes `"A|B"` categories. New `docs/DAW_SETUP.md` (per-host notes, the category table) and `docs/reaper-fxtags-audio-summoner.ini` (optional REAPER categories). New versions: Beastiary 1.2.2, Haunt 1.1.1, Hearth 1.1.1, Incant 1.1.1, Siegecraft 1.8.1, Weathercaller 1.2.1, Castbound 1.1.1, Gauntlet 1.2.1, Leviathan 1.3.1, Lich 1.5.1, Loot 1.0.1, Portal 1.2.1, Descent 1.1.1, Legion 1.5.1, Bonecrawl 1.5.2, Bramble 1.0.2, Gnomicide 1.2.2, GoblinGate 1.1.2, ItsComing 1.1.3, Mimic 1.5.3, Polymorph 1.7.2, SirLongbody 1.2.2, Congregation 1.1.1, Corruption 1.1.1, Farcall 1.1.2, Grindstone 1.0.2, Ono 1.1.2, Ouroboros 1.0.2, Tongues 1.1.1, DownmixCheck 1.0.4, Hollow 1.0.2, Loudmark 1.0.2, Masonry 1.1.2, Matterize 1.0.1, Pan71 1.0.2, QuickSolo71 1.0.1, Upmix71 1.2.1, Warband 1.3.1.

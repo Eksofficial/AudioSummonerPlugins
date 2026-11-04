@@ -9,6 +9,9 @@
 #include <cstdio>
 #include <memory>
 #include <vector>
+#if defined(__SSE__) || defined(__x86_64__)
+#include <xmmintrin.h>
+#endif
 
 using namespace lgn;
 static const double SR = 48000.0;
@@ -42,7 +45,10 @@ static void loadSounds (Dsp& d, bool all = true)
         }
 }
 
-static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, sk::OutMode m = sk::OutMode::stereo, bool sounds = true)
+struct Change { double t; int p; float v; };
+
+static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, sk::OutMode m = sk::OutMode::stereo, bool sounds = true,
+                     std::vector<Change> plan = {}, bool show = false)
 {
     auto d = std::make_unique<Dsp>();
     d->prepare (SR);
@@ -57,7 +63,17 @@ static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, s
     auto t0 = std::chrono::steady_clock::now();
     for (long i = 0; i < n; ++i)
     {
-        if ((i & 511) == 0) d->setParams (v.data());
+        if ((i & 511) == 0)
+        {
+            for (auto& c : plan) if (c.t >= 0.0 && i >= (long) (c.t * SR)) { v[(size_t) c.p] = c.v; c.t = -1.0; }
+            d->setParams (v.data());
+            if (show && (i % (long) (2.0 * SR)) < 512)
+            {
+                Dsp::View w; d->fillView (w);
+                std::printf ("   t %5.1f  scene %d  foe state %d vis %.2f dist %6.1f az %5.0f  contact %.2f  spm %5.1f foe spm %5.1f  travel %6.1f m\n",
+                             i / SR, w.scene, w.foeState, w.foeVis, w.foeDist, w.foeAz * 57.3, w.contact, w.spm, w.foeSpm, w.travel);
+            }
+        }
         d->process (0.0, 0.0, out);
         for (int c = 0; c < 8; ++c)
         {
@@ -81,6 +97,9 @@ static std::vector<float> defaults()
 
 int main()
 {
+#if defined(__SSE__) || defined(__x86_64__)
+    _mm_setcsr (_mm_getcsr() | 0x8040);   // flush denormals, as the plugin does (ScopedNoDenormals)
+#endif
     struct Case { const char* name; std::vector<std::pair<int, float>> set; };
     std::vector<Case> cases = {
         { "default (60, grim, 100/min)", {} },
@@ -99,6 +118,16 @@ int main()
         { "ragged 0%",                   { { pRagged, 0 } } },
         { "spread 200%",                 { { pSpread, 200 } } },
         { "weight -9",                   { { pWeight, -9 } } },
+        { "scene alert",                 { { pScene, sAlert } } },
+        { "scene ambush",                { { pScene, sAmbush } } },
+        { "scene battle",                { { pScene, sBattle } } },
+        { "scene battle, fast approach", { { pScene, sBattle }, { pFoeApproach, 3 }, { pFoeDist, 40 } } },
+        { "scene aftermath",             { { pScene, sAftermath } } },
+        { "scene rout",                  { { pScene, sRout } } },
+        { "scene camp",                  { { pScene, sCamp } } },
+        { "battle, no foe",              { { pScene, sBattle }, { pFoeSize, 0 } } },
+        { "battle, 500 foes, ring",      { { pScene, sBattle }, { pFoeSize, 500 }, { pFormation, 4 }, { pFoeApproach, 5 } } },
+        { "battle, foe behind",          { { pScene, sBattle }, { pFoeBearing, 180 }, { pFoeApproach, 6 }, { pFoeDist, 50 } } },
     };
     for (int m = 0; m < kMoodCount; ++m) { static char nm[kMoodCount][24]; std::snprintf (nm[m], 24, "mood %s", kMoods[m]); cases.push_back ({ nm[m], { { pMood, (float) m } } }); }
     for (int e = 0; e < kEnvCount; ++e) { static char nm[kEnvCount][32]; std::snprintf (nm[e], 32, "env %s", kEnvironments[e]); cases.push_back ({ nm[e], { { pEnvironment, (float) e } } }); }
@@ -122,6 +151,14 @@ int main()
         std::printf ("%-26s %8.1f %8.3f %6.1f %s\n", pr.name, st.rms, st.peak, st.cpu * 100.0, st.bad ? "NaN!" : "");
     }
 
+    {   // a story: march, alert, battle (fast approach), aftermath, march, ambush, rout, camp
+        std::printf ("\nscene story (every 2 s):\n");
+        auto v = defaults(); v[pFoeApproach] = 10; v[pFoeDist] = 80; v[pSceneTime] = 4;
+        const auto st = render (v, 64.0, 3u, sk::OutMode::stereo, true,
+                                { { 4, pScene, sAlert }, { 10, pScene, sBattle }, { 26, pScene, sAftermath }, { 34, pScene, sMarch },
+                                  { 38, pScene, sAmbush }, { 50, pScene, sRout }, { 58, pScene, sCamp } }, true);
+        std::printf ("story: rms %.1f dB peak %.3f cpu %.1f%% %s\n", st.rms, st.peak, st.cpu * 100.0, st.bad ? "NaN!" : "ok");
+    }
     {
         const auto e = render (defaults(), 10.0, 5u, sk::OutMode::stereo, false);
         std::printf ("\nno sounds loaded: peak %.6f %s\n", e.peak, e.peak < 1e-6 ? "(silent, as it must be)" : "NOT SILENT");

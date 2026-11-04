@@ -999,7 +999,10 @@ namespace sk::ui
             {
                 g.setColour (on ? skc::brass : (over ? skc::text : skc::dim));
                 g.setFont (skc::title (11.5f));
-                g.drawText (getButtonText(), b, juce::Justification::centred, false);
+                if (b.getWidth() < 46.0f)   // seven or eight tabs: squeeze the name to fit (six and fewer draw as before)
+                    g.drawFittedText (getButtonText(), b.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                else
+                    g.drawText (getButtonText(), b, juce::Justification::centred, false);
                 if (on) g.fillRect (b.getCentreX() - 14.0f, b.getBottom() - 2.0f, 28.0f, 2.0f);
                 return;
             }
@@ -1340,7 +1343,7 @@ namespace sk::ui
     {
         juce::String grimoireTitleA, grimoireTitleB, grimoireTagline;
         juce::String classicTitle, classicTagline;
-        juce::StringArray tabs;   // up to 6 (the tab strip divides the panel, so six need short names)
+        juce::StringArray tabs;   // up to 8 (the tab strip divides the panel: six need short names, seven or eight squeeze them)
         Emblem emblem = Emblem::none;
         int frame = 0;            // 0 = war table (the original plugins), 1 = Batch II codex
         juce::String book = "BOOK II";   // the codex ribbon (Batch III: "BOOK III")
@@ -1920,7 +1923,7 @@ namespace sk::ui
         sk::help::TooltipWindow tooltips { this, 650 };
         int touchTicks = 0;
         juce::Component* map = nullptr;
-        static constexpr int maxTabs = 6;
+        static constexpr int maxTabs = 8;
         int numTabs = 1;
         std::array<std::unique_ptr<TextButton>, maxTabs> tabs;
         std::array<Page, maxTabs> pages;
