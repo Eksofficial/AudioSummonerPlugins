@@ -17,6 +17,7 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 | `SkUI.h` | Big-plugin editor: `skc` colours and fonts, Classic / Grimoire styles, `Editor` (frame 0 = war table, 1 = Codex with `book` ribbon), `MapBase`, `Row`, `ToggleRow`, `ChoiceGrid`, `Knob`, `TextButton`, `custom()` panels, `Emblem`s, `makeEditor`. |
 | `SkRite.h` | Cantrips II ("Rites"): a vector window with a ritual circle: `Stage` (the circle scene, you draw it), `Node` (a sigil dial standing on the ring), `RiteButton`, `Chip` (presets), `Row` / `ToggleRow` (drawer), `DragSet` (drag one or several rendered files out), `Editor`, smooth-scaling `Window`, `pal()`. |
 | `SkRiteSound.h` | Opt-in helpers for rites that keep a sound of their own: `SoundBox` (load, forget, thumbnail, version) and `TakeSet` (a background render of a set of files that follows the sound and the settings; keep-or-delete on close). Grindstone, Ouroboros, Farcall. |
+| `SkInk.h` | Opt-in animated look (ink explosions, Lorenz attractor, marbled backdrop, gold HUD text): plain-C++ core (`Lorenz`, `Bloom`, `Marble`, `Particles`) plus `drawBloom` / `drawLorenz` / `drawMarble` / `drawHudText`, `Palette`, and the `Backdrop` component. Nothing uses it yet; see Ink below. |
 | `SkCantrip.h` | Cantrip editor (480 x 420, half-step scaling): `Scene` (224 x 126 pixel scene), `Pix`, `makeSprite`, 5 x 7 pixel font, `Bar`, `BigButton`, drawer (`setting`, `settingButton`, opt-in `settingPage`/`settingRow`), `makeEditor`. |
 | `SkRender.h` | One-shot renders and drag-out: `loadPacked`, `renderOneShot`, `Renderer` (background thread), `DragChip`, `OneShot`, `setMemorySlot`, `loadFileToSlot`, render folder cleanup. |
 | `SkCapture.h` | ARM INPUT: record the next sound into memory slot 0. |
@@ -71,3 +72,23 @@ engine).
 - Memory (captured/loaded audio): Bramble, Castbound, Corruption, Farcall, Goblin Gate, Grindstone, Ouroboros, ONO, Tongues,
   Hearth, Loot, Siegecraft, Legion.
 - Own code (pre-kit): Warband, Upmix71, Matterize, QuickSolo71, DownmixCheck, Loudmark, Masonry, Pan71, Hollow (see `STANDALONES.md`).
+
+## Ink (`SkInk.h`, opt-in)
+A look from macro ink-explosion photos and a gold Lorenz attractor on black.
+Nothing includes it, so existing plugins are unchanged.
+- Core (namespace `ink`, no JUCE, fixed buffers, seeded): `Lorenz` (RK4,
+  up to 8 heads with trails, sigma / rho / beta, speed, chaos, a slow camera
+  sway or spin; `project()` to 2D), `Bloom` (hot core, up to 96 curling
+  tendrils, sparks, decay; energy, hue within amber, radius, life, curl),
+  `Marble` (swirling domain-warped field, `flow()` for particles),
+  `ParticlePool<N>` / `Particles`. Test with `-DSK_INK_CORE_ONLY`.
+- JUCE: `Palette::ember()` (gold on black), `warmLight()` (golden ground),
+  `forStyle()` (Classic or Grimoire); `Sprites` (tinted glow and fur images,
+  made once); `drawMarble`, `drawLorenz`, `drawBloom`, `drawHudText` (lines
+  `"# TITLE"`, `"LABEL|value"` or equations), `lorenzHud()`.
+- `Backdrop`: an opaque component (no clicks unless `setBloomOnClick`) with
+  Marble + ambient Lorenz, `trigger(x, y, energy)` for blooms (0..1 coords,
+  message thread), `setFrameRate`, `setBudgetMs` (steps quality 0-3 down when
+  painting runs over), `setCheap`, `setHud`. Parts drop out on small windows.
+  Call `setPalette(ink::Palette::forStyle())` again when the style changes.
+
