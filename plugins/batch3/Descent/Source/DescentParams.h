@@ -9,6 +9,7 @@
 // with the project; the parameters are what you hear, so renders match.
 
 #include "SkParams.h"
+#include <algorithm>
 
 namespace dsc
 {
@@ -21,10 +22,23 @@ namespace dsc
         pPreviewT, pPreviewA,
         pFifthBell, pDrummersSkull, pMoonMirror, pIronLung, pGoldenRatio, pChoirStone, pBlackCandle,
         pMix, pIntensity, pTone, pWidth, pOutput, pCeiling,
+        // 2.0 (appended so older sessions and automation keep their places)
+        pSlot0L, pSlot1L, pSlot2L, pSlot3L, pSlot4L, pSlot5L, pPreviewL,
+        pCurseLevel, pQuietFights,
         kNumParams
     };
     inline int slotType (int s) { return pSlot0T + 2 * s; }
     inline int slotAmount (int s) { return pSlot0A + 2 * s; }
+    inline int slotLevel (int s) { return pSlot0L + s; }   // s = kPreview: the audition's level
+
+    // The parameters a run writes (the chain, its levels and the sound relics).
+    inline bool isRunParam (int i)
+    {
+        return i < pPreviewT || (i >= pFifthBell && i <= pBlackCandle) || (i >= pSlot0L && i <= pSlot5L);
+    }
+    inline bool isAuditionParam (int i) { return i == pPreviewT || i == pPreviewA || i == pPreviewL; }
+
+    inline const char* const kLevelNames[3] = { "I", "II", "III" };
 
     // The modules. Families decide what a module does in a fight.
     enum Family { famNone = 0, famDrive, famTime, famMotion, famSpace, famPitch, famFilter, famDynamics, famCurse, kNumFamilies };
@@ -119,17 +133,33 @@ namespace dsc
         sk::cont   ("width",     "Width",           0.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",    "Output",          -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",   "Ceiling",         -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::choice ("slot1Lvl",  "Slot 1 Level",    kLevelNames, 0),
+        sk::choice ("slot2Lvl",  "Slot 2 Level",    kLevelNames, 0),
+        sk::choice ("slot3Lvl",  "Slot 3 Level",    kLevelNames, 0),
+        sk::choice ("slot4Lvl",  "Slot 4 Level",    kLevelNames, 0),
+        sk::choice ("slot5Lvl",  "Slot 5 Level",    kLevelNames, 0),
+        sk::choice ("slot6Lvl",  "Slot 6 Level",    kLevelNames, 0),
+        sk::choice ("auditionLvl", "Audition Level", kLevelNames, 0),
+        sk::cont   ("curseLevel", "Curse Level",    0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::toggle ("quietFights", "Quiet Fights",  false),
     };
 
     // Factory presets are finished builds (they open in Sandbox, your run waits).
     inline const std::vector<sk::Preset>& presets()
     {
+        // a rite's amount above 100 means a level: 1xx = II, 2xx = III (amount = the rest)
         auto chain = [] (std::initializer_list<std::pair<int, float>> mods, std::vector<std::pair<int, float>> extra = {})
         {
             std::vector<std::pair<int, float>> v;
             int s = 0;
-            for (auto& m : mods) { v.push_back ({ slotType (s), (float) m.first }); v.push_back ({ slotAmount (s), m.second }); ++s; }
-            for (; s < kSlots; ++s) { v.push_back ({ slotType (s), 0.0f }); v.push_back ({ slotAmount (s), 0.0f }); }
+            for (auto& m : mods)
+            {
+                const int lv = (int) (m.second / 100.0f);
+                v.push_back ({ slotType (s), (float) m.first }); v.push_back ({ slotAmount (s), m.second - 100.0f * (float) lv });
+                v.push_back ({ slotLevel (s), (float) std::min (2, lv) });
+                ++s;
+            }
+            for (; s < kSlots; ++s) { v.push_back ({ slotType (s), 0.0f }); v.push_back ({ slotAmount (s), 0.0f }); v.push_back ({ slotLevel (s), 0.0f }); }
             v.insert (v.end(), extra.begin(), extra.end());
             return v;
         };
@@ -147,6 +177,10 @@ namespace dsc
             { "Blessed and Haunted",         chain ({ { mGraveEcho, 55 }, { mSeasick, 30 }, { mBackwardPrayer, 45 }, { mCrypt, 45 }, { mHiss, 50 } }, { { pBlackCandle, 1 } }) },
             { "Glass Cathedral",      chain ({ { mTwistedFold, 30 }, { mUnholyFifth, 45 }, { mFallenChoir, 65 }, { mTheVoid, 60 } }, { { pChoirStone, 1 } }) },
             { "Black Sigil",         chain ({ { mTongues, 60 }, { mTwinSouls, 40 }, { mDamnedEcho, 40 } }, { { pGoldenRatio, 1 } }) },
+            // 2.0: builds with levelled rites (II widens, III adds a second voice)
+            { "Ghost Repeats",        chain ({ { mBloodletting, 20 }, { mGraveEcho, 255 }, { mTwinSouls, 140 }, { mCrypt, 40 } }) },
+            { "Ember Choir",          chain ({ { mEmberPact, 250 }, { mPossession, 260 }, { mBlackCathedral, 145 } }) },
+            { "Cured",                chain ({ { mBloodletting, 130 }, { mBurialShroud, 120 }, { mStrangle, 140 }, { mFever, 130 }, { mTheVoid, 135 }, { mGraveEcho, 135 } }) },
         };
         return p;
     }
@@ -172,6 +206,11 @@ namespace dsc
             case pWidth: return "Narrows or widens the chain's output.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
+            case pSlot0L: case pSlot1L: case pSlot2L: case pSlot3L: case pSlot4L: case pSlot5L:
+                return "The rite's level. II widens it, III adds a second voice (a pitched ghost repeat, a tape-saturated parallel, a detuned choir...). In a run, empowering sets it.";
+            case pPreviewL: return "The audition's level.";
+            case pCurseLevel: return "How deep the enemies' curses go in what you hear (fights only). The game still scores the full curse on a hidden copy, so turning it down never makes a fight easier.";
+            case pQuietFights: return "Quiet Fights: the curse is only put on a hidden copy that the game listens to, so your track is not ruined while you play. Off: you hear the curse. Curses never reach an offline render or bounce.";
             default: return "";
         }
     }
