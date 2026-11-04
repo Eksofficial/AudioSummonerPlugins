@@ -1,4 +1,5 @@
 #include "LoudmarkProcessor.h"
+#include "SummonerKit/SkStandalone.h"
 #include "LoudmarkEditor.h"
 #include <cmath>
 
@@ -229,10 +230,7 @@ juce::AudioProcessorEditor* LoudmarkAudioProcessor::createEditor()
 
 void LoudmarkAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    auto state = apvts.copyState();
-    editorState.save (state);
-    std::unique_ptr<juce::XmlElement> xml (state.createXml());
-    copyXmlToBinary (*xml, destData);
+    sk::sa::saveState (apvts, editorState, -1, destData);   // no factory-preset index: the spec is a parameter
 }
 
 void LoudmarkAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
@@ -250,7 +248,4 @@ void LoudmarkAudioProcessor::setStateInformation (const void* data, int sizeInBy
     }
 }
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
-{
-    return new LoudmarkAudioProcessor();
-}
+SK_STANDALONE_ENTRY (LoudmarkAudioProcessor)

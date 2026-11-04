@@ -5,7 +5,7 @@
 #include <atomic>
 #include <memory>
 #include "SummonerKit/SkExtras.h"
-#include "SummonerKit/SkSpatial.h"
+#include "SummonerKit/SkStandalone.h"
 #include "HollowDsp.h"
 
 // Parameter indices (ids = hollow::Params field names; the six walls use Masonry's ids)
@@ -102,13 +102,12 @@ private:
     std::atomic<int> outChannels { 8 };
 
     std::unique_ptr<hollow::Engine> engine;   // heap only
-    std::array<sk::BinObj, numOut> binObj;    // headphone preview: the 7.1 speakers at your ears
 
     float inL[chunk] = {}, inR[chunk] = {};
     float eOut[numOut][chunk] = {};
 
     double fs = 44100.0;
-    juce::SmoothedValue<float> smWet, smDry, smOut;
+    sk::sa::OutputStage outStage;   // Mix, Output trim, 7.1 / 5.1 / headphone-preview output (SkOutStage.h)
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HollowAudioProcessor)
 };

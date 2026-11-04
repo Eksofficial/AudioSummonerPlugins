@@ -47,14 +47,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tongues | 1.1.0 |
 | | | Ouroboros | 1.0.1 |
 | | | Farcall | 1.1.1 |
-| DownmixCheck | 1.0.2 | | |
-| Loudmark | 1.0.0 | | |
-| Masonry | 1.1.0 | | |
-| Hollow | 1.0.0 | | |
-| Pan71 | 1.0.0 | | |
+| DownmixCheck | 1.0.3 | | |
+| Loudmark | 1.0.1 | | |
+| Masonry | 1.1.1 | | |
+| Hollow | 1.0.1 | | |
+| Pan71 | 1.0.1 | | |
 
 ## Changelog
 Newest first.
+
+### Masonry 1.1.1, Pan71 1.0.1, Hollow 1.0.1, DownmixCheck 1.0.3, Loudmark 1.0.1 (2026-11-04, pushed; not built or auditioned yet)
+- Code only, same sound and behaviour: the shared plumbing of the own-code standalones moved into the kit (opt-in). `SkOutStage.h` (plain C++, offline-tested bit-identical to the old per-plugin loop) does the Mix law, output trim, 7.1 / 5.1 / headphone-preview output for Masonry, Pan71 and Hollow; `SkStandalone.h` does the bus check, host transport, state save / load, the one-step undo for the room link, and `SK_STANDALONE_ENTRY` (defines `createPluginFilter()`). Downmix Check and Loudmark use the state helpers and the entry macro. About 280 lines removed.
 
 ### Hollow 1.0.0, Masonry 1.1.0 (2026-11-04, pushed; not built or auditioned yet)
 - **Hollow** (new, free): geometry-driven late-reverb tail, the companion of Masonry (wet-only, 2-in / 8-out). Decay per band (low / mid / high) comes from the room size and wall materials (Eyring, with air absorption). A 16-line network split into x / y / z axis groups, velvet-noise decorrelated 7.1 outputs. **Coupled room**: a second chamber (size, material, decay, doorway) gives a double-slope decay. **Openings**: Openness dries the room and fades in an exterior tail (Courtyard, Canyon, Forest, Open air), with a slew so automation never clicks. **Anisotropy**: decay differs per axis, so a corridor rings front to back. **Occupancy**: people and furniture absorb. Energy-decay-curve display, 14 presets, Onset hand-off from Masonry's early reflections.

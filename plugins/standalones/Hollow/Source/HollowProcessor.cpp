@@ -310,11 +310,8 @@ HollowAudioProcessor::HollowAudioProcessor()
 bool HollowAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     // 7.1 (8 outputs), 5.1 (6 outputs: sides and rears share the surrounds), or stereo
-    // (2 outputs: always the headphone preview). The input can be mono up to 8 channels (L and R are used).
-    const auto& in  = layouts.getMainInputChannelSet();
-    const auto& out = layouts.getMainOutputChannelSet();
-    const int o = out.size();
-    return (o == numOut || o == 6 || o == 2) && in.size() >= 1 && in.size() <= numOut;
+    // (2 outputs: always the headphone preview)
+    return sk::sa::layoutOk (layouts, 1, numOut);
 }
 
 hollow::Params HollowAudioProcessor::readParams() const
@@ -344,26 +341,10 @@ void HollowAudioProcessor::prepareToPlay (double sampleRate, int)
 {
     fs = sampleRate > 0.0 ? sampleRate : 44100.0;
 
-    // headphone preview: each speaker where it stands, 2 m away (order L R C LFE Lb Rb Ls Rs)
-    const double az[numOut] = { -30.0, 30.0, 0.0, 0.0, -150.0, 150.0, -90.0, 90.0 };
-    for (int i = 0; i < numOut; ++i)
-    {
-        binObj[(size_t) i].prepare (fs);
-        binObj[(size_t) i].set (az[i] * juce::MathConstants<double>::pi / 180.0, 0.0, 2.0);
-    }
-
     engine->setParams (readParams());
     engine->prepare (fs, chunk);   // allocates: only here
 
-    auto init = [this] (juce::SmoothedValue<float>& s, float v)
-    {
-        s.reset (fs, 0.02);
-        s.setCurrentAndTargetValue (v);
-    };
-    const float m = raw (hp::Mix) * 0.01f;
-    init (smWet, std::min (1.0f, 2.0f * m));
-    init (smDry, std::min (1.0f, 2.0f * (1.0f - m)));
-    init (smOut, juce::Decibels::decibelsToGain (raw (hp::Trim)));
+    outStage.prepare (fs, raw (hp::Mix), raw (hp::Trim));
 }
 
 void HollowAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -385,10 +366,7 @@ void HollowAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
     engine->setParams (readParams());   // once per block, audio thread
 
-    const float mixV = raw (hp::Mix) * 0.01f;
-    smWet.setTargetValue (std::min (1.0f, 2.0f * mixV));
-    smDry.setTargetValue (std::min (1.0f, 2.0f * (1.0f - mixV)));
-    smOut.setTargetValue (juce::Decibels::decibelsToGain (raw (hp::Trim)));
+    outStage.setTargets (raw (hp::Mix), raw (hp::Trim));
 
     float* ch[numOut] = {};
     for (int i = 0; i < juce::jmin (numOut, buffer.getNumChannels()); ++i)
@@ -409,41 +387,7 @@ void HollowAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         for (int c = 0; c < numOut; ++c) eo[c] = eOut[c];
         engine->process (inL, stereoInput ? inR : nullptr, eo, len);
 
-        for (int n = 0; n < len; ++n)
-        {
-            const float wet = smWet.getNextValue(), dry = smDry.getNextValue(), og = smOut.getNextValue();
-
-            // engine order L R C LFE Ls Rs Lsr Rsr -> processor order L R C LFE Lb Rb Ls Rs (rears -> Lb Rb, sides -> Ls Rs)
-            float y[numOut] = { eOut[0][n], eOut[1][n], eOut[2][n], eOut[3][n],
-                                eOut[6][n], eOut[7][n], eOut[4][n], eOut[5][n] };
-            for (int i = 0; i < numOut; ++i) y[i] *= wet;
-            y[0] += dry * inL[n];   // dry: the stereo input to the front L / R
-            y[1] += dry * inR[n];
-            for (int i = 0; i < numOut; ++i) y[i] *= og;
-
-            const int o = s0 + n;
-            if (preview)
-            {
-                double l = 0.0, r = 0.0;
-                for (int i = 0; i < numOut; ++i)
-                {
-                    if (i == 3) { l += y[i] * 0.7071; r += y[i] * 0.7071; continue; }   // LFE: both ears
-                    binObj[(size_t) i].process ((double) y[i], 1.0, l, r);
-                }
-                ch[0][o] = (float) (l * 0.5);
-                ch[1][o] = (float) (r * 0.5);
-                for (int c = 2; c < outCh; ++c) ch[c][o] = 0.0f;
-            }
-            else if (outCh == 6)
-            {
-                // 5.1: L R C LFE Ls Rs, the sides and rears share the surrounds
-                ch[0][o] = y[0]; ch[1][o] = y[1]; ch[2][o] = y[2]; ch[3][o] = y[3];
-                ch[4][o] = (y[6] + y[4]) * 0.7071f;
-                ch[5][o] = (y[7] + y[5]) * 0.7071f;
-            }
-            else
-                for (int i = 0; i < numOut; ++i) ch[i][o] = y[i];
-        }
+        outStage.render (eo, inL, inR, 1.0f, ch, outCh, preview, s0, len);
     }
 }
 
@@ -474,27 +418,10 @@ bool HollowAudioProcessor::applyRoomText (const juce::String& text)
         { hp::MatS, (float) q.material[3] }, { hp::MatFloor, (float) q.material[4] }, { hp::MatCeil, (float) q.material[5] },
         { hp::Occupancy, q.occupancy }, { hp::Openness, q.openness } };
 
-    const auto ps = undoParams();
-    const auto before = ps.values();
-
-    // one gesture group: begin all, set all, end all
-    std::vector<juce::RangedAudioParameter*> ps2;
-    for (auto& s : set)
-        if (auto* p = param (s.idx)) ps2.push_back (p);
-    for (auto* p : ps2) p->beginChangeGesture();
-    for (auto& s : set)
-        if (auto* p = param (s.idx)) p->setValueNotifyingHost (p->convertTo0to1 (s.v));
-    for (auto* p : ps2) p->endChangeGesture();
-
-    // exactly one undo step for the whole room
-    const auto after = ps.values();
-    if (after != before)
-    {
-        editorState.undoStack.push_back (before);
-        if (editorState.undoStack.size() > 100) editorState.undoStack.erase (editorState.undoStack.begin());
-        editorState.redoStack.clear();
-        editorState.undoSnap = after;
-    }
+    std::vector<std::pair<juce::RangedAudioParameter*, float>> changes;
+    for (auto& c : set)
+        changes.push_back ({ param (c.idx), c.v });
+    sk::sa::applyAsOneUndo (undoParams(), editorState, changes);   // one gesture group, exactly one undo step
     return true;
 }
 
@@ -507,27 +434,14 @@ juce::AudioProcessorEditor* HollowAudioProcessor::createEditor()
 
 void HollowAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    apvts.state.setProperty ("preset", currentPreset.load(), nullptr);
-    auto state = apvts.copyState();
-    editorState.save (state);
-    std::unique_ptr<juce::XmlElement> xml (state.createXml());
-    copyXmlToBinary (*xml, destData);
+    sk::sa::saveState (apvts, editorState, currentPreset.load(), destData);
 }
 
 void HollowAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
-
-    if (xml != nullptr && xml->hasTagName (apvts.state.getType()))
-    {
-        auto tree = juce::ValueTree::fromXml (*xml);
-        editorState.load (tree);
-        apvts.replaceState (tree);
-        currentPreset.store (juce::jlimit (0, presetCount() - 1, (int) apvts.state.getProperty ("preset", 0)));
-    }
+    const int p = sk::sa::loadState (apvts, editorState, data, sizeInBytes, presetCount());
+    if (p >= 0)
+        currentPreset.store (p);
 }
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
-{
-    return new HollowAudioProcessor();
-}
+SK_STANDALONE_ENTRY (HollowAudioProcessor)

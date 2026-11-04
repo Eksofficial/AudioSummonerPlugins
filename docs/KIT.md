@@ -21,6 +21,9 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 | `SkCapture.h` | ARM INPUT: record the next sound into memory slot 0. |
 | `SkAffix.h` / `SkAffixItems.h` | Loot effects chain (Mimic, Bonecrawl) and item rolling/naming. |
 | `SkExtras.h`, `SkHelp.h` | Shared extras; the `?` help overlay. |
+| `SkOutStage.h` | Plain C++: the standalones' output stage (engine 8-ch kit order -> L R C LFE Lb Rb Ls Rs, Mix law, trim, 5.1 fold, headphone preview). Test: `tests/outstage_test.cpp`. |
+| `SkStandalone.h` | JUCE side for own-code standalones: `layoutOk`, `readTransport`, `saveState` / `loadState`, `applyAsOneUndo`, `SK_STANDALONE_ENTRY(Class)` (defines `createPluginFilter()`). Masonry, Pan71, Hollow; DownmixCheck and Loudmark use state + entry only. |
+| `SkRoom.h` | Plain C++ `.room` file (Masonry / Hollow room link): `RoomData`, materials, `toText` / `fromText`. |
 | `SkLicense.h` / `SkLicenseUI.h` | Offline Ed25519 keys (public key only), products, the key dialog. |
 | `../Grimoire.h` | The Grimoire style (fonts, colours). |
 
