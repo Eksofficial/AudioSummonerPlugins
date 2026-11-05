@@ -23,15 +23,31 @@ a boss on the last floor.
 - Act III, **The Hall of Heroes**: Knight, Ranger, Cleric, Bard, Barbarian;
   elites Champion and Archmage; boss **The Chosen One**.
 
-**The look** (1.1). The Pit is drawn like a pixel diorama: hand-made pixel
-sprites for the cultist, every enemy (each of the 24 has its own), the
-merchant and the altar, standing in pixel rooms (one for each act) lit like a
-3D scene: the far wall and far floor out of focus, torches and braziers that
-glow and flicker, light pools on the floor, soft shadows, embers, dust and
-light shafts, a vignette and a colour grade. Windows, cards and buttons are
-deep blue glass in a thin gilt frame. The room is plain C++
-(`DescentPixels.h`, sprites in `DescentSprites.h`) and can be rendered
-offline; a frame costs about 2 ms.
+**The look** (2.0). The Pit's ground is marbled ink (the kit's opt-in
+`SkInk.h`): warm golden light in the fights and rooms, ember dark with a gold
+Lorenz attractor on the map, the start and Sandbox. In a fight **the curse is
+the ink**: a bloom around the enemy, tendrils reaching out when a curse lands
+(energy from its depth and what leaks), a body that swells with the curse and
+recedes, breaking into sparks, as your chain cures it; a gold cleanse
+flourish when the enemy dies, a pop at the slot on a Perfect invoke. The
+hand-made pixel sprites (the cultist, the 24 enemies, the merchant, the
+altar) stand at the bloom's white-hot core. Windows are dark amber glass in a
+thin gold frame with thin monospace readouts. Drawing follows a paint budget
+(quality steps down when a frame runs over 7 ms). The 1.x pixel rooms
+(`DescentPixels.h`) are no longer drawn; the sprites still decode from it.
+
+**The fight screen** (2.0): the **intent card** (next bar's curse and
+multiplier, "HARSH x2", what it sounds like, beats until it lands, boss
+phase, PARRIED when you parried it), three **Resolve** pips with a beat
+marker (gold zones = Perfect), the enemy's HP and your blood, **THE EAR**
+(the clean input's spectrum as a dashed ghost, your output live, the
+afflicted band glowing), the eight **CURSES** meters (the active one hot, a
+dot on next bar's), **LEAK / TELL** (leak and cure, the curse's measurement
+clean vs out, last hit and drain, parry), and your six slots: click or press
+**1-6** to **invoke** (a slot whose family parries the coming curse says
+PARRY; on Initiate the Oracle marks the best invoke). The CHAIN page shows
+each slot's level (I-III pips, clickable in Sandbox) and INVOKE buttons in a
+fight. Escapes, phases, parries, cures, unravels and Perfects all show.
 
 **Fights** play on the beat of your song (and keep time on their own at the
 last tempo when the song is stopped). Every beat you strike; every family of
@@ -94,7 +110,11 @@ rather than fighting the host; RESUME RUN brings the run's chain back.
 factory presets are finished builds.
 
 **Knobs**: Mix, Intensity (scales every rite), Tone (darker / brighter),
-Width, Output. OUTPUT page: Ceiling and the listening settings.
+Width, Output. OUTPUT page: Ceiling, **Curse Level** and **Quiet Fights**
+(FIGHTS), and the listening settings. RUN page: **Floor Clock** (the song
+walks you down the map). Deeper descents (the Temple, the Hall) start from
+the Pit once the act above is cleared, or by DESCEND DEEPER after a victory
+(its insight is claimed when you start again).
 
 **Balance**: tuned by simulating thousands of runs with a simple bot (on
 Cultist it clears Act I most of the time, usually falls in Act II and wins
@@ -105,8 +125,11 @@ about one run in ten; a person who reads the weaknesses should do better).
   any rite), the sound relics, Tone, Width, Mix, limiter, surround/binaural.
 - `Descent/Source/DescentGame.h`: the run in plain C++ (map, fights, rewards,
   market, events, altars, relics, unlocks, saving), testable without JUCE.
-- `Descent/Source/DescentEditor.*`: the Pit (every screen), the CHAIN,
-  RELICS, RUN and UNLOCKS pages.
+- `Descent/Source/DescentEditor.*`: the Pit (every screen, the ink ground,
+  the fight HUD), the CHAIN, RELICS, RUN and UNLOCKS pages. `DescentGame`
+  (editor side) forwards `Run::dsp` to the engine in order, sends
+  `keepAlive()` every tick, `resync()` on open / sandbox / a new run, and
+  calls `fightBeat (meta, view.ear)` once per new Ear reading.
 - Kit: `EditorSpec::book` ("BOOK III"), `Editor::custom()` for a plugin's own
   panels on a page, `Emblem::stairs`.
 - CI: `.github/workflows/build-descent.yml` (manual only).
