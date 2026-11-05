@@ -516,7 +516,7 @@ void GauntletStage::paint (juce::Graphics& g)
         if (s.b.alive())
             ink::drawBloom (g, s.b, { s.x, s.y }, s.radius, lanePal[(size_t) s.lane], sprites, q, &scratch);
 
-    drawResults (g);
+    if (haveView) drawResults (g);   // before the first view the zeroed results read as four PERFECTs
     drawLeftHud (g);
     drawRightHud (g);
 
@@ -538,6 +538,8 @@ void GauntletStage::paint (juce::Graphics& g)
 
     if (! haveView)
     {
+        g.setColour (juce::Colours::black.withAlpha (0.55f));   // backing: the Lorenz trail runs through here
+        g.fillRoundedRectangle (juce::Rectangle<float> (kCx - 62.0f, 138.0f, 124.0f, 20.0f), 4.0f);
         g.setColour (pal.hudDim);
         g.setFont (ink::hudFont (10.0f));
         g.drawText ("waiting for audio", juce::Rectangle<float> (kCx - 100.0f, 140.0f, 200.0f, 16.0f), juce::Justification::centred, false);

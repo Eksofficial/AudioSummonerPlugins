@@ -25,7 +25,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.0.1 | Gauntlet | 1.3.1 |
+| QuickSolo71 | 1.0.1 | Gauntlet | 1.3.2 |
 | Upmix71 | 1.2.1 | Castbound | 1.1.2 |
 | Matterize | 1.0.1 | Leviathan | 1.3.2 |
 | Warband | 1.3.1 | Loot | 1.0.2 |
@@ -55,6 +55,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Gauntlet 1.3.2 (2026-11-05, pushed; not built or auditioned yet)
+- Idle view: four stale "PERFECT" popups no longer show before the first audio block; "waiting for audio" has a dark backing so the Lorenz trail does not cross it.
 
 ### Beastiary 1.2.3, Siegecraft 1.9.1, Haunt 1.1.2, Incant 1.1.2, Hearth 1.1.2, Weathercaller 1.2.2, Gauntlet 1.3.1, Castbound 1.1.2, Leviathan 1.3.2, Loot 1.0.2, Lich 1.5.2, Portal 1.2.2, Descent 1.2.1, Legion 2.3.1 (2026-11-05, pushed; not built or auditioned yet)
 - Kit tab strip (`SkUI.h`): tab names are fitted inside their own cell (5 px margin; 2 px for the 7-8 tab rows) so long names (SOUNDS, CAMPAIGN, UNLOCKS) no longer touch the next tab. Names that already fit look the same.
