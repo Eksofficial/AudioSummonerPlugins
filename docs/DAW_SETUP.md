@@ -1,0 +1,53 @@
+# Finding the plugins in your DAW
+
+Every plugin declares VST3 categories (the first one is its main folder) and a one-line description. The categories live in each `plugin.cmake` (kit plugins: the third argument of `summoner_add_plugin`, `"A|B"`; standalones: `VST3_CATEGORIES`), the descriptions in `Common/descriptions.cmake`. Change both together.
+
+| Host | What the categories do |
+|---|---|
+| Cubase / Nuendo | Plug-in browser groups by category. |
+| Studio One | Browser can sort by category. |
+| Bitwig | Plug-in browser filters by category. |
+| REAPER | Text search matches plug-in names only. Merge `docs/reaper-fxtags-audio-summoner.ini` into `reaper-fxtags.ini` (REAPER closed) to file the plugins under REAPER's categories (unverified: test the result). |
+| Ableton Live | Ignores VST3 categories. In Live 12, tag the plug-ins yourself (right-click > Tags); the suggested tags are the categories below. |
+| Logic Pro | Not supported: Logic needs Audio Units, and the plugins are VST3 only. |
+
+| Plugin | Categories | Description |
+|---|---|---|
+| Matterize | Distortion, Dynamics | Punch, crunch and sub designer: saturation, transient shaping and low end |
+| Warband | Pitch Shift, Spatial | One vocal becomes an army: a spatial choir of shouting, chanting voices |
+| Upmix71 | Up-Downmix, Surround, Spatial | Stereo to 7.1 upmixer, with a decorrelated Ambience Bed mode |
+| QuickSolo71 | Tools, Surround | 7.1 channel solo utility: listen to any speaker or group |
+| Downmix Check | Analyzer, Up-Downmix, Surround | Hear and measure a 7.1 mix folded to 5.1, stereo and mono, with LFE guard |
+| Loudmark | Analyzer, Mastering, Dynamics | Loudness meter and matcher (EBU R128, ATSC, game, streaming), true peak |
+| Masonry | Reverb, Delay, Spatial | Early reflections and slapback from room geometry, panned in 7.1 |
+| Hollow | Reverb, Spatial | Room reverb tail from geometry: coupled rooms, open doors, corridors |
+| Pan71 | Spatial, Surround | 7.1 panner by angle and distance, with orbit and fly-by motion |
+| Beastiary | Pitch Shift, Modulation | One growl becomes a pack of creatures: size, snarl, breath, howl |
+| Siegecraft | Spatial, Generator | A battle you walk through, built from your own sounds |
+| Haunt | Reverb, Delay | Eerie living spaces: crypts and caves with drifting echoes and whispers |
+| Incant | Pitch Shift, Reverb | A spoken voice becomes a sorcerer: octaves, ghost double, shimmer |
+| Hearth | Generator, Spatial | Tavern, village or camp ambience from a few seed sounds |
+| Weathercaller | Generator, Spatial | Wind, rain and thunder storms, synthesised or made from your sound |
+| Castbound | Generator, Reverb | One sound becomes a whole spell effect, rendered to drag out |
+| Gauntlet | Modulation, Delay, Distortion | A chain of four playable effect rites |
+| Leviathan | Filter, Reverb, Modulation | Underwater effect: depth, pressure, sonar and a creature of the deep |
+| Loot | Generator, Pitch Shift | Any short sound becomes a game loot, coin or level-up jingle |
+| Lich | Pitch Shift, Distortion | Undead and monster voice designer: ghoul, wraith, demon, dragon |
+| Portal | Spatial, Reverb | 3D panner that carries a sound from our world into another realm |
+| Descent | Modulation, Delay, Distortion | A roguelite where your effect chain is your deck of rites |
+| Legion | Spatial, Generator | An army on the march around you, built from your own sounds |
+| Bonecrawl | Distortion, Modulation | A tiny dungeon crawl where the gear you find is the effect |
+| Bramble | Generator | Bush and foliage foley from thousands of tiny leaf contacts |
+| Gnomicide | Pitch Shift, Generator | A horde of tiny gnomes made of your sound |
+| GoblinGate | Pitch Shift | Tape-style pitch and speed change, then drag the sound back out |
+| ItsComing | Reverb, Generator | Your track lost in a labyrinth, with something hunting you |
+| Mimic | Modulation, Distortion | Open chests: every item you find is an effect on your track |
+| Polymorph | Filter, Pitch Shift | Turn your track into animals: formants, bleats, squawks |
+| SirLongbody | Pitch Shift, Tools | Time stretch any sound without changing its pitch |
+| Corruption | Distortion, Modulation | Take any sound from clean to cursed in five stages |
+| Congregation | Generator, Spatial | A chanting cult in your key, as seamless loops |
+| Farcall | Spatial, Filter, Reverb | Distance, walls, corners and water: hear a sound far away |
+| Grindstone | Pitch Shift, Generator | Scrub through a sound by hand and turn a slice into a drone |
+| Ono | Generator | Creature voices for games: pick a creature and a sound, get takes |
+| Tongues | Pitch Shift, Generator | Your voice re-spoken in an invented fantasy language |
+| Ouroboros | Tools, Generator | Seamless loops from any sound |

@@ -25,36 +25,75 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.0.0 | Gauntlet | 1.2.0 |
-| Upmix71 | 1.2.0 | Castbound | 1.1.0 |
-| Matterize | 1.0.0 | Leviathan | 1.3.0 |
-| Warband | 1.3.0 | Loot | 1.0.0 |
-| Beastiary | 1.2.1 | Lich | 1.5.0 |
-| Siegecraft | 1.8.0 | | |
-| Haunt | 1.1.0 | Portal | 1.2.0 |
-| Incant | 1.1.0 | Gnomicide | 1.2.2 |
-| Hearth | 1.1.0 | Mimic | 1.5.3 |
-| Weathercaller | 1.2.0 | Bonecrawl | 1.5.2 |
+| QuickSolo71 | 1.0.1 | Gauntlet | 1.2.1 |
+| Upmix71 | 1.2.1 | Castbound | 1.1.1 |
+| Matterize | 1.0.1 | Leviathan | 1.3.1 |
+| Warband | 1.3.1 | Loot | 1.0.1 |
+| Beastiary | 1.2.2 | Lich | 1.5.1 |
+| Siegecraft | 1.9.0 | | |
+| Haunt | 1.1.1 | Portal | 1.2.1 |
+| Incant | 1.1.1 | Gnomicide | 1.2.2 |
+| Hearth | 1.1.1 | Mimic | 1.5.3 |
+| Weathercaller | 1.2.1 | Bonecrawl | 1.5.2 |
 | | | ItsComing | 1.1.3 |
 | | | GoblinGate | 1.1.2 |
 | | | Bramble | 1.0.2 |
 | | | Polymorph | 1.7.3 |
-| Descent | 1.1.0 | SirLongbody | 1.2.2 |
-| Legion | 1.5.0 | Corruption | 1.1.0 |
-| | | Congregation | 1.1.0 |
-| | | Ono | 1.1.1 |
-| | | Grindstone | 1.0.1 |
-| | | Tongues | 1.1.0 |
-| | | Ouroboros | 1.0.1 |
-| | | Farcall | 1.1.1 |
-| DownmixCheck | 1.0.3 | | |
-| Loudmark | 1.0.0 | | |
-| Masonry | 1.1.1 | | |
-| Hollow | 1.0.0 | | |
-| Pan71 | 1.0.1 | | |
+| Descent | 1.1.1 | SirLongbody | 1.2.2 |
+| Legion | 2.3.0 | Corruption | 1.1.1 |
+| | | Congregation | 1.1.1 |
+| | | Ono | 1.1.2 |
+| | | Grindstone | 1.0.2 |
+| | | Tongues | 1.1.1 |
+| | | Ouroboros | 1.0.2 |
+| | | Farcall | 1.1.2 |
+| DownmixCheck | 1.0.5 | | |
+| Loudmark | 1.0.2 | | |
+| Masonry | 1.1.3 | | |
+| Hollow | 1.0.2 | | |
+| Pan71 | 1.0.3 | | |
 
 ## Changelog
 Newest first.
+
+### Legion 2.3.0, Siegecraft 1.9.0 (2026-11-04, pushed; not built or auditioned yet)
+- **Build From Input** (new, on by default; SOUNDS tab): both now listen to their track and build their banks from what they hear, live. The input is cut into hits, voices and textures, and each bank bends them toward what it is for. Legion: footsteps, mail, steel, drums, soldiers' voices, horns, camp life, and the beds (fire, talk, beasts, air). Siegecraft: steel, arrows in flight, impacts, hooves, siege booms, voices, drums, horns, the crowd's roar. Empty slots fill first; the takes keep being renewed as you play. **Loaded sounds always come first** and are never touched. Turn it off for loaded sounds only (the built takes are then silent).
+- SOUNDS tab: built slots show as "from input" (steel); dropping or choosing a file takes them like an empty tile. Legion's footer shows INPUT (level, how many built) where CEILING was; Siegecraft's sound strip shows built slots paler and counts them. With nothing loaded the field says LISTENING.
+- The built takes are saved with the session like loaded ones (so a session reopens with them).
+- Kit (opt-in): new `SkForge.h` (plain C++; 8 s ring, onset detection, recipes, forging at three times real time a sample at a time, no threads, no allocation in process); `SkBank` `setForged()`. Other plugins unchanged.
+- Old sessions with every bank loaded sound the same (Legion bit-identical in the offline test; Siegecraft's levels identical to 1.8.1). An old session with empty banks now fills them if its track has audio.
+- Offline tests: a stand-in performance (thuds, clashes, a pitched voice, noise) with nothing loaded fills 26 of Legion's 28 slots and 23 of Siegecraft's 24 in 40 s; takes finite; loaded sounds untouched; off = silent; the same input and seed repeat. Not yet heard with real recordings.
+
+### Legion 2.2.0 (2026-11-04, pushed; not built or auditioned yet)
+- **Campaign** (the SCENE tab is now CAMPAIGN): **Campaign** Off / Patrol (mostly road and camp, now and then an alarm or an ambush) / Pursuit (hunted: ambush, battle, rout, a raid on the camp) / Siege (long camps and assaults) / Invasion (march, win, march on, Triumphant). Legion plans the legs from the seed (NEW ARMY rolls another campaign): each leg a scene with its own mood and the foe from its own side (Foe Bearing plus up to 52 degrees either way), scaled to **Campaign Length** (2 to 60 min; a short one keeps one whole turn of the story, squeezed, and the foe comes faster to fit its leg).
+- **Campaign Clock**: Host Timeline (the song position picks the moment, so the same bar is always the same moment and bounces match; move the cursor to hear a moment) or Free Run. **Travel**: on the march the campaign moves on to new places (a road map of plausible neighbours: field, forest, pass, bridge, streets, swamp, snow...), starting from Environment.
+- Choosing a Scene by hand takes over until the campaign's next leg.
+- Field: the campaign as a strip of coloured legs along the bottom (tick marks where the place changes), a playhead, the time, and "SCENE TAKEN BY HAND". The walk / tide box moved to the top right.
+- A Battle right after an Ambush keeps the foe where it is engaged (it no longer swings round to Foe Bearing).
+- Old sessions sound the same (Campaign Off; bit-identical in the offline test). Presets: Campaign: Patrol, Campaign: Pursuit, Campaign: Siege, Campaign: Invasion.
+- Offline test: every arc for 3 minutes, the host timeline starting at 100 s, a hand-chosen scene, campaign seeds repeat.
+
+### Legion 2.1.0 (2026-11-04, pushed; not built or auditioned yet)
+- **Camp** is a real camp now: over Change Time the soldiers leave their formation and settle round you (3 to 24 m), talk instead of shout, and play your **Camp** sounds now and then (new bank, 4 slots: tents, hammering, cooking, a horse); leaving camp they fall back in and a horn sounds. An Ambush strikes the camp fast.
+- **Beds** (new bank, 4 slots, loops): **fire** (just ahead of you, a little left), **talk** (all around), **beasts** (behind you, right) in camp, and **air** in every scene, under everything. Each bed is two overlapping takes of your sound from random places, crossfaded (equal power), so a few seconds play endlessly without an audible loop. New levels on MIX: **Camp Sounds**, **Camp Beds**, **Ambience**.
+- Field: in camp night falls, tents go up round you, the fire flickers where you hear it, the horses stand behind; the status line says MAKING CAMP / STRIKING CAMP.
+- Kit (opt-in): `SkBank` `BankDef::tileNames` names a bank's empty tiles ("+ fire") instead of "+"; banks without it draw as before (no bumps).
+- Old sessions sound the same (bit-identical in the offline test; their Camp and Beds banks are empty). Presets: Night Camp, Camp in the Pass.
+
+### Legion 2.0.0 (2026-11-04, pushed; not built or auditioned yet)
+- **The foe**: a second army of up to 16 bodies (**Foe Soldiers** 0 to 500, **Foe Bearing**, **Foe Distance**, **Approach Time**, **Foe Mood**, **Foe Voice**: your sounds transposed and a little harsher). Your army stays up to 32 bodies.
+- **Scene** (new SCENE tab): March, Alert (the foe shows itself, the army tightens), Ambush (it springs out of a flank, close), Battle (it crosses the field, runs the last third with a horn and a chant, and the lines meet: the front ranks fight), Aftermath (it falls back), Rout (you flee, it chases at your pace), Camp (the army halts). **Change Time**: moods, pace and tone slide between scenes instead of snapping. Scene is a parameter, so automation tells a story.
+- **New field, heading-up**: the way the army marches is up, you stand low on the field, and the ground scrolls by at the army's pace with each environment's own scenery (road, trees, rocks and cliff walls, houses, paving and walls, pillars, pools and reeds, snow, dunes, a bridge over water). Linear metres that zoom to fit both armies, labelled distance rings, the speakers as a small compass round you. The foe in crimson, with a wedge showing where you hear it from and a label (how many, how far, which o'clock, what it is doing); sparks where the lines meet; streaks behind anything on the move; dust behind the march. Removed the charge chevrons, the onset ring and the chant ring (the status line says CHANTING). Drag the foe's banner to place it (Alert, Battle).
+- Tabs: ARMY, SCENE, FOE, MARCH, WALK, MIX, SOUNDS, OUTPUT. Weight, Pitch Spread and Variation moved to SOUNDS.
+- Kit (opt-in): the war-table frame takes up to 8 tabs (`maxTabs`), squeezing tab names only when a tab is under 46 px wide; six-tab plugins draw exactly as before (no bumps).
+- Old sessions and presets sound the same (bit-identical in the offline test: the default scene is March, which brings no foe). 5 new presets: Foe on the Ridge, Battle Line, Ambushed in the Forest, Rout, After the Battle.
+- Offline test: every scene, a 64 s story through all of them, foe 0 / 500 / behind, CPU with denormals flushed (as in the plugin).
+
+### All plugins: PATCH bump for metadata (2026-11-04, pushed; not built yet)
+- Sound and behaviour unchanged. Every plugin now declares two or three VST3 categories (main one first: the folder Cubase, Studio One, Bitwig and REAPER file it under) and a one-line description (`Common/descriptions.cmake`, JUCE `DESCRIPTION`). `summoner_add_plugin` takes `"A|B"` categories. New `docs/DAW_SETUP.md` (per-host notes, the category table) and `docs/reaper-fxtags-audio-summoner.ini` (optional REAPER categories). New versions: Beastiary 1.2.2, Haunt 1.1.1, Hearth 1.1.1, Incant 1.1.1, Siegecraft 1.8.1, Weathercaller 1.2.1, Castbound 1.1.1, Gauntlet 1.2.1, Leviathan 1.3.1, Lich 1.5.1, Loot 1.0.1, Portal 1.2.1, Descent 1.1.1, Legion 1.5.1, Bonecrawl 1.5.2, Bramble 1.0.2, Gnomicide 1.2.2, GoblinGate 1.1.2, ItsComing 1.1.3, Mimic 1.5.3, Polymorph 1.7.2, SirLongbody 1.2.2, Congregation 1.1.1, Corruption 1.1.1, Farcall 1.1.2, Grindstone 1.0.2, Ono 1.1.2, Ouroboros 1.0.2, Tongues 1.1.1, DownmixCheck 1.0.4, Hollow 1.0.2, Loudmark 1.0.2, Masonry 1.1.2, Matterize 1.0.1, Pan71 1.0.2, QuickSolo71 1.0.1, Upmix71 1.2.1, Warband 1.3.1.
+
+### Masonry 1.1.1, Pan71 1.0.1, Hollow 1.0.1, DownmixCheck 1.0.3, Loudmark 1.0.1 (2026-11-04, pushed; not built or auditioned yet)
+- Code only, same sound and behaviour: the shared plumbing of the own-code standalones moved into the kit (opt-in). `SkOutStage.h` (plain C++, offline-tested bit-identical to the old per-plugin loop) does the Mix law, output trim, 7.1 / 5.1 / headphone-preview output for Masonry, Pan71 and Hollow; `SkStandalone.h` does the bus check, host transport, state save / load, the one-step undo for the room link, and `SK_STANDALONE_ENTRY` (defines `createPluginFilter()`). Downmix Check and Loudmark use the state helpers and the entry macro. About 280 lines removed.
 
 ### Hollow 1.0.0, Masonry 1.1.0 (2026-11-04, pushed; not built or auditioned yet)
 - **Hollow** (new, free): geometry-driven late-reverb tail, the companion of Masonry (wet-only, 2-in / 8-out). Decay per band (low / mid / high) comes from the room size and wall materials (Eyring, with air absorption). A 16-line network split into x / y / z axis groups, velvet-noise decorrelated 7.1 outputs. **Coupled room**: a second chamber (size, material, decay, doorway) gives a double-slope decay. **Openings**: Openness dries the room and fades in an exterior tail (Courtyard, Canyon, Forest, Open air), with a slew so automation never clicks. **Anisotropy**: decay differs per axis, so a corridor rings front to back. **Occupancy**: people and furniture absorb. Energy-decay-curve display, 14 presets, Onset hand-off from Masonry's early reflections.

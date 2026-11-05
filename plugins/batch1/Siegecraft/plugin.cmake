@@ -1,6 +1,6 @@
 # Siegecraft: a few impacts become an endless battle bed (VST3)
 
-summoner_add_plugin(Siegecraft Sgcr Spatial
+summoner_add_plugin(Siegecraft Sgcr "Spatial|Generator"
     ${CMAKE_CURRENT_LIST_DIR}/Source/SiegecraftProcessor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/SiegecraftProcessor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/SiegecraftEditor.cpp

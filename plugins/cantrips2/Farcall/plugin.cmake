@@ -1,6 +1,6 @@
 # Farcall: put any sound at a distance, behind a wall, around a corner or under water, and render the set for your game (Cantrip II, VST3)
 
-summoner_add_plugin(Farcall Frcl Fx
+summoner_add_plugin(Farcall Frcl "Spatial|Filter|Reverb"
     ${CMAKE_CURRENT_LIST_DIR}/Source/FarcallProcessor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/FarcallProcessor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/FarcallEditor.cpp

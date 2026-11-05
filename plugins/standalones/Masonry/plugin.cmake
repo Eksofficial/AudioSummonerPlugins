@@ -13,7 +13,8 @@ juce_add_plugin(Masonry
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
-    VST3_CATEGORIES Fx Spatial Reverb
+    VST3_CATEGORIES Fx Reverb Delay Spatial
+    DESCRIPTION "${SUMMONER_DESC_Masonry}"
 )
 
 target_sources(Masonry PRIVATE

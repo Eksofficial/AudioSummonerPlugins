@@ -29,6 +29,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkVary.h"
+#include "SkForge.h"
 #include "SiegecraftParams.h"
 #include <array>
 
@@ -47,6 +48,9 @@ namespace sgc
             std::array<EventView, MAXE> ev {};
             std::array<FlashView, NFLASH> flash {};
             std::array<float, SLOTS> slotLen {}, slotPeak {};
+            std::array<unsigned char, SLOTS> slotFlag {};   // 0 empty, 1 loaded, 2 built from your input
+            bool fromInput = false;
+            float inputDb = -90.0f;
             float surge = 0, intensityNow = 0;
             std::array<float, kUnits> pulse {};   // 1 when a regiment has just acted
             float lx = 0, ly = 0, heading = 0, tide = 0;   // where you are on your route, and the tide
@@ -68,6 +72,23 @@ namespace sgc
             surgeDrift.set (sr, 7.0);
             ebbDrift.set (sr, 13.0);
             revHp.c = sk::lpCoef (120.0, sr);
+            forge.prepare (sr, cap);
+            {
+                using F = sk::Forge;
+                const int H = F::kHit, V = F::kVoice, T = F::kTexture;
+                const F::Bank fb[] = {
+                    { kBankFirst[bSteel],  kBankCount[bSteel],  F::rSteel,  H,     H, false },
+                    { kBankFirst[bFlight], kBankCount[bFlight], F::rFlight, H | T, T, false },
+                    { kBankFirst[bImpact], kBankCount[bImpact], F::rThump,  H,     H, false },
+                    { kBankFirst[bHoof],   kBankCount[bHoof],   F::rHoof,   H,     H, false },
+                    { kBankFirst[bSiege],  kBankCount[bSiege],  F::rBoom,   H,     H, false },
+                    { kBankFirst[bVoice],  kBankCount[bVoice],  F::rVoice,  V | T, V, false },
+                    { kBankFirst[bDrum],   kBankCount[bDrum],   F::rThump,  H,     H, false },
+                    { kBankFirst[bHorn],   kBankCount[bHorn],   F::rHorn,   V | T, V, false },
+                    { kBankFirst[bCrowd],  kBankCount[bCrowd],  F::rCrowd,  V | T, V, false },
+                };
+                forge.setBanks (fb, (int) (sizeof (fb) / sizeof (fb[0])));
+            }
             reset();
         }
 
@@ -96,7 +117,7 @@ namespace sgc
                 for (auto& e : ev) e.on = false;   // re-placed from scratch in the new layout
             }
         }
-        void regenerate (unsigned int newSeed) { rng.seed (newSeed); }
+        void regenerate (unsigned int newSeed) { rng.seed (newSeed); forge.seed (newSeed); }
         void setTransport (double bpm, double, bool) { if (bpm > 1.0) hostBpm = bpm; }
 
         void command (int) {}
@@ -114,6 +135,7 @@ namespace sgc
                 for (int s = 0; s < SLOTS; ++s) if ((int) mMeta.size() >= (s + 1) * 3) setMeta (s, 0.0f, 0.0f, 0.0f);
             }
             for (auto& e : ev) e.on = false;
+            forge.abort();
         }
 
         //======================================================================
@@ -161,6 +183,8 @@ namespace sgc
             revAmt    = v[pReverb] / 100.0;
             levelLin  = sk::dbToLin (v[pLevel]);
             dryAmt    = v[pDry] / 100.0;
+            fromInput = v[pFromInput] > 0.5f;
+            forge.setOn (fromInput);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             reverb.set (1.8, v[pDecay], 7500.0 - 4500.0 * air, 1.0);
             const double occAmt = std::min (1.0, meanDist / 300.0) * 0.8;
@@ -172,6 +196,13 @@ namespace sgc
         //======================================================================
         inline void process (double inL, double inR, double* out)
         {
+            // your input builds the banks (the empty slots, and renews what it built)
+            if ((int) mAudio.size() >= SLOTS * cap && (int) mMeta.size() >= SLOTS * 3)
+                forge.process (0.5 * (inL + inR), mAudio.data(), mMeta.data(), [this] (int s)
+                {
+                    for (const auto& e : ev) if (e.on && e.slot == s) return true;
+                    return false;
+                });
 
             if (++ctl >= kCtl) { ctl = 0; control(); }
 
@@ -224,12 +255,14 @@ namespace sgc
             {
                 vw.slotLen[(size_t) s]  = (float) (meta (s, 0) / sr);
                 vw.slotPeak[(size_t) s] = meta (s, 1);
+                vw.slotFlag[(size_t) s] = meta (s, 0) > 64.0f ? (unsigned char) std::lround (std::min (2.0f, std::max (0.0f, meta (s, 2)))) : 0;
             }
             vw.surge = (float) surge;
             vw.intensityNow = (float) iNow;
             for (int u = 0; u < kUnits; ++u) vw.pulse[(size_t) u] = (float) pulse[(size_t) u];
             vw.lx = (float) lx; vw.ly = (float) ly; vw.heading = (float) lh; vw.tide = (float) tideNow;
             vw.flow = waves ? 1 : 0; vw.phase = phaseNow; vw.phaseU = (float) phaseU;
+            vw.fromInput = fromInput; vw.inputDb = forge.getStatus().levelDb;
             vw.drum = (float) drumPulse; vw.horn = (float) hornPulse; vw.roar = (float) std::min (1.0, crowdLvl);
         }
 
@@ -264,7 +297,8 @@ namespace sgc
         {
             mMeta[(size_t) (s * 3)] = len; mMeta[(size_t) (s * 3 + 1)] = peak; mMeta[(size_t) (s * 3 + 2)] = flag;
         }
-        bool slotValid (int s) const { return meta (s, 0) > 64.0f; }
+        // playable: something is there, and (if it was built from your input) Build From Input is on
+        bool slotValid (int s) const { return meta (s, 0) > 64.0f && (fromInput || meta (s, 2) < 1.5f); }
 
         // a random sound of a bank (never the one it played last, when it has others); -1 if the bank is empty
         int pickFrom (int bank)
@@ -1106,5 +1140,7 @@ namespace sgc
         int phaseNow = phMelee, prevPhase = phMelee, drumStep = 0;
         double drumT = 0.0, drumPulse = 0.0, hornPulse = 0.0, hornTimer = 8.0, roarBoost = 0.0;
         double levelLin = 1.0, dryAmt = 0.0, surge = 0.5, iNow = 0.5;
+        sk::Forge forge;
+        bool fromInput = true;
     };
 }

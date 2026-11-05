@@ -10,8 +10,9 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 | `SkProcessor.h` | `SkProcessor<T>`: parameters, presets and user presets, bypass, latency, Lock Randomness, undo, licensing nag, state saving, events and commands to the engine, the engine's View for the UI, memory slots. |
 | `SkDsp.h` | DSP blocks: `Rng`, `Biquad`, `Lp1`, `Env`, `Ring`, `Allpass`, `Shifter` (grain pitch), `Yin` (pitch tracker), `Resonator`, `Pink`, `Brown`, `Drift`, `Fdn8` (reverb), `Occluder`, `Limiter`, `resampleSinc`. |
 | `SkShout.h` | Opt-in `Shout`: one synthetic human shout (roar, grunt, scream, chant, moan, command, howl) from a glottal saw and four formants; `polyBlep`. Nothing uses it now (Siegecraft and Legion play your own sounds). |
-| `SkBank.h` | Opt-in `ui::SoundBank<Proc>`: a page component showing an engine's memory slots grouped into banks; click a tile or drop files to load, click to replace or clear; drop files on a tile or a row. `memoryEmpty()` says whether anything is loaded. Names are saved in the state tree (`bankName<slot>`). Siegecraft, Legion. |
+| `SkBank.h` | Opt-in `ui::SoundBank<Proc>`: a page component showing an engine's memory slots grouped into banks; click a tile or drop files to load, click to replace or clear; drop files on a tile or a row. Optional `BankDef::tileNames` labels a bank's empty tiles (Legion's Beds); optional `setForged()` shows slots built from the input (SkForge) as "from input". `memoryEmpty()` says whether anything is loaded. Names are saved in the state tree (`bankName<slot>`). Siegecraft, Legion. |
 | `SkVary.h` | Opt-in `Vary`: roll the pitch (golden-ratio spread), start, length, fades, level, tone and wobble of each play of a sampled sound (ONO's take system, for your own sounds). Siegecraft, Legion. |
+| `SkForge.h` | Opt-in `Forge`: builds an engine's banks from its input, live: an 8 s ring cut into hits / voices / textures, a recipe per bank (step, jingle, steel, thump, voice, horn, flight, hoof, boom, crowd, clank, fire, murmur, beast, air), forged into empty memory slots (meta flag 2) at 3x real time with no threads or allocation; never touches loaded (flag 1) or playing slots. Legion, Siegecraft. |
 | `SkSpatial.h` | Output: stereo, binaural, 5.1, 7.1. Engines mix into a `Bus` with `Pan`s from `Spatial::place / placePan / bed / reverb`, then `render` (L R C LFE Ls Rs Lsr Rsr). `BinObj` for near-field sources. |
 | `SkUI.h` | Big-plugin editor: `skc` colours and fonts, Classic / Grimoire styles, `Editor` (frame 0 = war table, 1 = Codex with `book` ribbon), `MapBase`, `Row`, `ToggleRow`, `ChoiceGrid`, `Knob`, `TextButton`, `custom()` panels, `Emblem`s, `makeEditor`. |
 | `SkRite.h` | Cantrips II ("Rites"): a vector window with a ritual circle: `Stage` (the circle scene, you draw it), `Node` (a sigil dial standing on the ring), `RiteButton`, `Chip` (presets), `Row` / `ToggleRow` (drawer), `DragSet` (drag one or several rendered files out), `Editor`, smooth-scaling `Window`, `pal()`. |
@@ -21,6 +22,9 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 | `SkCapture.h` | ARM INPUT: record the next sound into memory slot 0. |
 | `SkAffix.h` / `SkAffixItems.h` | Loot effects chain (Mimic, Bonecrawl) and item rolling/naming. |
 | `SkExtras.h`, `SkHelp.h` | Shared extras; the `?` help overlay. |
+| `SkOutStage.h` | Plain C++: the standalones' output stage (engine 8-ch kit order -> L R C LFE Lb Rb Ls Rs, Mix law, trim, 5.1 fold, headphone preview). Test: `tests/outstage_test.cpp`. |
+| `SkStandalone.h` | JUCE side for own-code standalones: `layoutOk`, `readTransport`, `saveState` / `loadState`, `applyAsOneUndo`, `SK_STANDALONE_ENTRY(Class)` (defines `createPluginFilter()`). Masonry, Pan71, Hollow; DownmixCheck and Loudmark use state + entry only. |
+| `SkRoom.h` | Plain C++ `.room` file (Masonry / Hollow room link): `RoomData`, materials, `toText` / `fromText`. |
 | `SkLicense.h` / `SkLicenseUI.h` | Offline Ed25519 keys (public key only), products, the key dialog. |
 | `../Grimoire.h` | The Grimoire style (fonts, colours). |
 
@@ -46,7 +50,7 @@ Engines must not allocate in `process` (a Lock Randomness restart copies the
 engine).
 
 ## UI conventions
-- Big plugins: map left (or right in Codex), tabbed pages, gem/sigil knobs;
+- Big plugins: map left (or right in Codex), tabbed pages (up to 8; seven or eight squeeze their names, Legion), gem/sigil knobs;
   `outputSection(page)` for listening settings; `footer()` for the status line.
 - Cantrips: three main rows, one big button, everything else in the drawer;
   `?` text in the `Spec`.

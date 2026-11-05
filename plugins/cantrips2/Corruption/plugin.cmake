@@ -1,6 +1,6 @@
 # Corruption: take any sound from clean to cursed in five stages, and render the stages for your game (Cantrip II, VST3)
 
-summoner_add_plugin(Corruption Crpt Fx
+summoner_add_plugin(Corruption Crpt "Distortion|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CorruptionProcessor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/CorruptionProcessor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CorruptionEditor.cpp

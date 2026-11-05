@@ -17,7 +17,8 @@ juce_add_plugin(Warband
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
-    VST3_CATEGORIES Fx Spatial
+    VST3_CATEGORIES Fx "Pitch Shift" Spatial
+    DESCRIPTION "${SUMMONER_DESC_Warband}"
 )
 
 target_sources(Warband PRIVATE

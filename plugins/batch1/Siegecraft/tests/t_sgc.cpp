@@ -43,7 +43,20 @@ static void loadSounds (Dsp& d, bool all = true)
 
 struct Stats { double peak = 0, rms = 0, cpu = 0; bool bad = false; double hash = 0; std::vector<double> sec; };
 
-static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, bool input = false, bool sounds = true)
+// A stand-in performance for Build From Input: thuds, bright clashes, a pitched voice, noise, in a 12 s loop
+// (noise from the sample index, so it is the same every time).
+static double performance (long i)
+{
+    const double t = std::fmod (i / SR, 12.0);
+    sk::Rng r; r.seed ((uint32_t) i * 2654435761u + 99u);
+    if (t < 4.0) { const double u = std::fmod (t, 0.5); return (0.5 * r.bip() + std::sin (6.2831853 * 90.0 * u)) * std::exp (-u / 0.03) * 0.5; }
+    if (t < 6.0) { const double u = std::fmod (t - 4.0, 0.7); return r.bip() * std::exp (-u / 0.05) * 0.6 + std::sin (6.2831853 * 2300.0 * u) * std::exp (-u / 0.2) * 0.2; }
+    if (t < 9.0) { const double u = std::fmod (t - 6.0, 1.5); const double ph = std::fmod ((140.0 + 30.0 * u) * u, 1.0);
+                   return u < 1.4 ? (2.0 * ph - 1.0) * 0.3 * std::min (1.0, u / 0.05) * std::min (1.0, (1.4 - u) / 0.1) : 0.0; }
+    return r.bip() * 0.08;
+}
+
+static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, bool input = false, bool sounds = true, bool perform = false, Dsp** keep = nullptr)
 {
     auto d = std::make_unique<Dsp>();
     d->prepare (SR);
@@ -60,6 +73,7 @@ static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, b
         if ((i & 511) == 0) d->setParams (v.data());
         double x = 0.0;
         if (input && (i % 24000) < 400) x = std::sin (i * 0.3) * (1.0 - (i % 24000) / 400.0) * 0.8;
+        if (perform) x = performance (i);
         d->process (x, x, out);
         for (int c = 0; c < 2; ++c)
         {
@@ -73,6 +87,7 @@ static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, b
     }
     st.cpu = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / seconds;
     st.rms = 10.0 * std::log10 (acc / (2.0 * n) + 1e-20);
+    if (keep != nullptr) *keep = d.release();
     return st;
 }
 
@@ -123,6 +138,33 @@ int main()
         std::printf ("\n");
     }
 
+    {   // Build From Input: nothing loaded, a performance plays in
+        Dsp* d = nullptr;
+        auto v = defaults(); v[pArchers] = 80; v[pCavalry] = 60; v[pSiege] = 60;
+        const auto st = render (v, 40.0, 5u, false, false, true, &d);
+        Dsp::View w; d->fillView (w);
+        int built = 0; std::printf ("\nbuild from input (nothing loaded, 40 s of a stand-in performance):\n  ");
+        for (int bk = 0; bk < kBanks; ++bk)
+        {
+            int n = 0; for (int k = 0; k < kBankCount[bk]; ++k) n += w.slotFlag[(size_t) (kBankFirst[bk] + k)] == 2;
+            built += n; std::printf ("%s %d/%d  ", kBankNames[bk], n, kBankCount[bk]);
+        }
+        bool fin = true;
+        for (int s = 0; s < kSlots; ++s) if (w.slotFlag[(size_t) s] == 2)
+            for (int i = 0; i < (int) d->memMeta()[(size_t) (s * 3)]; ++i) if (! std::isfinite (d->memAudio()[(size_t) s * (size_t) d->memSlotCap() + (size_t) i])) fin = false;
+        std::printf ("\n  slots built %d/%d, takes finite %s; render rms %.1f dB peak %.3f cpu %.1f%% %s\n", built, kSlots, fin ? "yes" : "NO", st.rms, st.peak, st.cpu * 100.0, st.bad ? "NaN!" : "ok");
+        delete d;
+        auto dl = std::make_unique<Dsp>(); dl->prepare (SR); loadSounds (*dl, true); dl->regenerate (5u);
+        const auto before = dl->memAudio();
+        double out[8];
+        for (long i = 0; i < (long) (20 * SR); ++i) { if ((i & 511) == 0) dl->setParams (v.data()); const double in = performance (i); dl->process (in, in, out); }
+        std::printf ("  loaded sounds untouched: %s\n", dl->memAudio() == before ? "yes" : "NO");
+        auto off = v; off[pFromInput] = 0;
+        const auto so = render (off, 10.0, 5u, false, false, true);
+        std::printf ("  Build From Input off, nothing loaded: peak %.6f %s\n", so.peak, so.peak < 1e-6 ? "(silent)" : "NOT SILENT");
+        const auto r1 = render (v, 20.0, 8u, false, false, true), r2 = render (v, 20.0, 8u, false, false, true);
+        std::printf ("  same input and seed repeat: %s\n", r1.hash == r2.hash ? "yes" : "NO");
+    }
     {
         auto v = defaults();
         const auto e = render (v, 20.0, 5u, false, false);

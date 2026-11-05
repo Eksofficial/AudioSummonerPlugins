@@ -1,6 +1,6 @@
 # Sir Longbody: capture a sound, stretch it without changing its pitch, drag it back out (Cantrip, VST3)
 
-summoner_add_plugin(SirLongbody Slgb Fx
+summoner_add_plugin(SirLongbody Slgb "Pitch Shift|Tools"
     ${CMAKE_CURRENT_LIST_DIR}/Source/SirLongbodyProcessor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/SirLongbodyProcessor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/SirLongbodyEditor.cpp

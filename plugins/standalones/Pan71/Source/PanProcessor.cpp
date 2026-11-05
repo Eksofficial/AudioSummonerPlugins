@@ -270,11 +270,8 @@ PanAudioProcessor::PanAudioProcessor()
 bool PanAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     // 7.1 (8 outputs), 5.1 (6 outputs: sides and rears share the surrounds), or stereo
-    // (2 outputs: always the headphone preview). The input is mono or stereo.
-    const auto& in  = layouts.getMainInputChannelSet();
-    const auto& out = layouts.getMainOutputChannelSet();
-    const int o = out.size();
-    return (o == numOut || o == 6 || o == 2) && (in.size() == 1 || in.size() == 2);
+    // (2 outputs: always the headphone preview)
+    return sk::sa::layoutOk (layouts, 1, 2);
 }
 
 pan71::Params PanAudioProcessor::readParams() const
@@ -307,26 +304,10 @@ void PanAudioProcessor::prepareToPlay (double sampleRate, int)
 {
     fs = sampleRate > 0.0 ? sampleRate : 44100.0;
 
-    // headphone preview: each speaker where it stands, 2 m away (order L R C LFE Lb Rb Ls Rs)
-    const double az[numOut] = { -30.0, 30.0, 0.0, 0.0, -150.0, 150.0, -90.0, 90.0 };
-    for (int i = 0; i < numOut; ++i)
-    {
-        binObj[(size_t) i].prepare (fs);
-        binObj[(size_t) i].set (az[i] * juce::MathConstants<double>::pi / 180.0, 0.0, 2.0);
-    }
-
     engine->setParams (readParams());
     engine->prepare (fs, chunk);
 
-    auto init = [this] (juce::SmoothedValue<float>& s, float v)
-    {
-        s.reset (fs, 0.02);
-        s.setCurrentAndTargetValue (v);
-    };
-    const float m = raw (pp::Mix) * 0.01f;
-    init (smWet, std::min (1.0f, 2.0f * m));
-    init (smDry, std::min (1.0f, 2.0f * (1.0f - m)));
-    init (smOut, juce::Decibels::decibelsToGain (raw (pp::TrimDb)));
+    outStage.prepare (fs, raw (pp::Mix), raw (pp::TrimDb));
 }
 
 void PanAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -349,25 +330,14 @@ void PanAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
 
     // transport: tempo and song position for the synced movement, restart when playback starts
     {
-        double b = bpm.load();
-        double ppq = 0.0;
-        bool playing = false;
-        if (auto* ph = getPlayHead())
-            if (auto pos = ph->getPosition())
-            {
-                if (auto t = pos->getBpm()) b = *t;
-                // without a song position the synced movement just free-runs at the tempo
-                if (auto q = pos->getPpqPosition()) { ppq = *q; playing = pos->getIsPlaying(); }
-            }
-        bpm.store (b);
-        engine->setTransport (b, ppq, playing);
+        const auto t = sk::sa::readTransport (getPlayHead(), bpm.load());
+        bpm.store (t.bpm);
+        // without a song position the synced movement just free-runs at the tempo
+        engine->setTransport (t.bpm, t.ppq, t.hasPpq && t.playing);
     }
     engine->setParams (readParams());
 
-    const float mixV = raw (pp::Mix) * 0.01f;
-    smWet.setTargetValue (std::min (1.0f, 2.0f * mixV));
-    smDry.setTargetValue (std::min (1.0f, 2.0f * (1.0f - mixV)));
-    smOut.setTargetValue (juce::Decibels::decibelsToGain (raw (pp::TrimDb)));
+    outStage.setTargets (raw (pp::Mix), raw (pp::TrimDb));
 
     float* ch[numOut] = {};
     for (int i = 0; i < juce::jmin (numOut, buffer.getNumChannels()); ++i)
@@ -391,41 +361,7 @@ void PanAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mi
         // dry: stereo to the front L / R; mono to both at -3 dB
         const float dryG = stereoIn ? 1.0f : 0.7071f;
 
-        for (int n = 0; n < len; ++n)
-        {
-            const float wet = smWet.getNextValue(), dry = smDry.getNextValue(), og = smOut.getNextValue();
-
-            // engine order L R C LFE Ls Rs Lsr Rsr -> processor order L R C LFE Lb Rb Ls Rs (rears -> Lb Rb, sides -> Ls Rs)
-            float y[numOut] = { eOut[0][n], eOut[1][n], eOut[2][n], eOut[3][n],
-                                eOut[6][n], eOut[7][n], eOut[4][n], eOut[5][n] };
-            for (int i = 0; i < numOut; ++i) y[i] *= wet;
-            y[0] += dry * dryG * inL[n];
-            y[1] += dry * dryG * inR[n];
-            for (int i = 0; i < numOut; ++i) y[i] *= og;
-
-            const int o = s0 + n;
-            if (preview)
-            {
-                double l = 0.0, r = 0.0;
-                for (int i = 0; i < numOut; ++i)
-                {
-                    if (i == 3) { l += y[i] * 0.7071; r += y[i] * 0.7071; continue; }   // LFE: both ears
-                    binObj[(size_t) i].process ((double) y[i], 1.0, l, r);
-                }
-                ch[0][o] = (float) (l * 0.5);
-                ch[1][o] = (float) (r * 0.5);
-                for (int c = 2; c < outCh; ++c) ch[c][o] = 0.0f;
-            }
-            else if (outCh == 6)
-            {
-                // 5.1: L R C LFE Ls Rs, the sides and rears share the surrounds
-                ch[0][o] = y[0]; ch[1][o] = y[1]; ch[2][o] = y[2]; ch[3][o] = y[3];
-                ch[4][o] = (y[6] + y[4]) * 0.7071f;
-                ch[5][o] = (y[7] + y[5]) * 0.7071f;
-            }
-            else
-                for (int i = 0; i < numOut; ++i) ch[i][o] = y[i];
-        }
+        outStage.render (eo, inL, inR, dryG, ch, outCh, preview, s0, len);
     }
 }
 
@@ -437,27 +373,14 @@ juce::AudioProcessorEditor* PanAudioProcessor::createEditor()
 
 void PanAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    apvts.state.setProperty ("preset", currentPreset.load(), nullptr);
-    auto state = apvts.copyState();
-    editorState.save (state);
-    std::unique_ptr<juce::XmlElement> xml (state.createXml());
-    copyXmlToBinary (*xml, destData);
+    sk::sa::saveState (apvts, editorState, currentPreset.load(), destData);
 }
 
 void PanAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
-
-    if (xml != nullptr && xml->hasTagName (apvts.state.getType()))
-    {
-        auto tree = juce::ValueTree::fromXml (*xml);
-        editorState.load (tree);
-        apvts.replaceState (tree);
-        currentPreset.store (juce::jlimit (0, presetCount() - 1, (int) apvts.state.getProperty ("preset", 0)));
-    }
+    const int p = sk::sa::loadState (apvts, editorState, data, sizeInBytes, presetCount());
+    if (p >= 0)
+        currentPreset.store (p);
 }
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
-{
-    return new PanAudioProcessor();
-}
+SK_STANDALONE_ENTRY (PanAudioProcessor)

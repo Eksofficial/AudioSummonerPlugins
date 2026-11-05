@@ -13,7 +13,8 @@ juce_add_plugin(QuickSolo71
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
-    VST3_CATEGORIES Fx Tools
+    VST3_CATEGORIES Fx Tools Surround
+    DESCRIPTION "${SUMMONER_DESC_QuickSolo71}"
 )
 
 target_sources(QuickSolo71 PRIVATE

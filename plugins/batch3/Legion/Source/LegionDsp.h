@@ -25,11 +25,37 @@
 //                fighting starts and now and then.
 // Every sound is heard after its time of flight and bends with its body's real
 // movement (doppler). A bank with nothing in it is silent.
+//
+// The foe (2.0): a second army of up to 16 bodies (Foe Soldiers), on the same
+// sounds transposed and a little harsher (Foe Voice), with its own mood. The Scene
+// says what is happening: March, Alert (the foe shows itself), Ambush (it springs
+// from a flank), Battle (it advances, runs the last stretch, and the lines meet:
+// the front ranks fight), Aftermath, Rout (it chases you) and Camp. Moods and pace
+// slide from scene to scene over Change Time.
+//
+// The camp (2.1): in the Camp scene the soldiers settle round you, play your Camp
+// sounds now and then, and the Beds bank plays as endless beds (the fire ahead of
+// you, the talk all round, the animals behind; the air in every scene). A bed is
+// two overlapping takes of your sound, each from a random place, crossfaded, so a
+// few seconds of fire burn for as long as you like without a loop you can hear.
+//
+// The campaign (2.2): with a Campaign arc on, Legion plans a story of legs from the
+// seed (march, camp, alert, ambush, battle, aftermath, rout; each with its own mood,
+// the foe from its own side, and with Travel a new place on the march) scaled to
+// Campaign Length, and plays it on the host's timeline (the same bar is always the
+// same moment, so bounces match) or on its own clock. Choosing a Scene takes over
+// until the next leg.
+//
+// Your input (2.3): with Build From Input on, the kit's Forge (SkForge.h) listens
+// to the track and builds the banks from what it hears (hits, voices, textures,
+// each bent toward what the bank is for), filling the slots you left empty and
+// renewing them as you play. Loaded sounds always come first.
 // The engine is plain C++ (no JUCE) and doesn't allocate in process().
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkVary.h"
+#include "SkForge.h"
 #include "LegionParams.h"
 #include <algorithm>
 #include <array>
@@ -39,8 +65,11 @@ namespace lgn
     class Dsp
     {
     public:
-        static constexpr int NE = 32;      // max bodies
+        static constexpr int NF = 32;      // max bodies of your army
+        static constexpr int NX = 16;      // max bodies of the foe (after yours)
+        static constexpr int NE = NF + NX;
         static constexpr int NBan = 3;     // max banners
+        static constexpr int MaxLegs = 48; // a campaign's legs
         static constexpr int SLOTS = kSlots;
 
         struct EntityView { float x = 0, y = 0, act = 0, gain = 0; int banner = 0; };
@@ -58,6 +87,23 @@ namespace lgn
             float step = 0, cry = 0, spm = 0, fight = 0;   // footfall and chant pulses, steps a minute, how much they fight
             int soldiers = 1, mood = 0, environment = 0;
             std::array<float, SLOTS> slotLen {};            // seconds of your sound in each slot
+            // the scene and the foe
+            int scene = 0, foeState = 0, foeSoldiers = 0, foeMood = 0;   // foeState: 0 none, 1 watching, 2 advancing, 3 charging, 4 fighting, 5 falling back, 6 chasing, 7 springing
+            float foeAz = 0, foeDist = 0, foeVis = 0, foeStep = 0, contact = 0, foeSpm = 0;
+            float travel = 0;                               // metres the army has marched (the ground scrolls by it)
+            float camp = 0;                                 // 0 on the march .. 1 camp made
+            std::array<float, kBeds> bed {};                // each bed's level
+            // the campaign
+            int arc = 0, legs = 0, leg = -1;
+            bool taken = false;                             // a Scene chosen by hand holds until the next leg
+            float campaignT = 0, campaignLen = 0;           // seconds
+            std::array<unsigned char, MaxLegs> legScene {}, legEnv {};
+            std::array<float, MaxLegs> legStart {}, legDur {};
+            // your input
+            std::array<unsigned char, SLOTS> slotFlag {};   // 0 empty, 1 loaded, 2 built from your input
+            bool fromInput = false;
+            float inputDb = -90.0f;
+            int heard = 0, made = 0;
         };
 
         //======================================================================
@@ -72,6 +118,26 @@ namespace lgn
             limiter.prepare (sr);
             spatial.prepare (sr);
             spatial.setLfe (0.0);      // Legion feeds the LFE itself (from the army)
+            forge.prepare (sr, cap);
+            {
+                using F = sk::Forge;
+                const int H = F::kHit, V = F::kVoice, T = F::kTexture;
+                const int bed = kBankFirst[bBeds];
+                const F::Bank fb[] = {
+                    { kBankFirst[bSteps],  kBankCount[bSteps],  F::rStep,   H | T, H, false },
+                    { kBankFirst[bGear],   kBankCount[bGear],   F::rJingle, H | T, H, false },
+                    { kBankFirst[bFight],  kBankCount[bFight],  F::rSteel,  H,     H, false },
+                    { kBankFirst[bVoices], kBankCount[bVoices], F::rVoice,  V | T, V, false },
+                    { kBankFirst[bDrums],  kBankCount[bDrums],  F::rThump,  H,     H, false },
+                    { kBankFirst[bHorns],  kBankCount[bHorns],  F::rHorn,   V | T, V, false },
+                    { kBankFirst[bCamp],   kBankCount[bCamp],   F::rClank,  H | T, H, false },
+                    { bed + bedFire,   1, F::rFire,   H | T,     H, true },
+                    { bed + bedTalk,   1, F::rMurmur, V | T,     V, true },
+                    { bed + bedBeasts, 1, F::rBeast,  V | T,     V, true },
+                    { bed + bedAir,    1, F::rAir,    H | V | T, T, true },
+                };
+                forge.setBanks (fb, (int) (sizeof (fb) / sizeof (fb[0])));
+            }
             revHp.c = sk::lpCoef (150.0, sr);
             foldK = 1.0 - std::exp (-1.0 / (0.3 * sr));
             for (auto& f : foldHp) f.highpass (sr, 300.0, 0.7071);
@@ -120,6 +186,12 @@ namespace lgn
             cliffD = -1.0; cliffMix = 0.0;
             lx = ly = lh = 0.0; walkT = 0.0;
             gPhase = 0.0; lastGlobal = -1; spmSmooth = 0.0; hornTimer = 12.0; lastCharge = false; lastFightHigh = false;
+            fPhase = 0.0; fLastGlobal = -1; fSpm = 0.0; foeExcite = 0.0;
+            sceneNow = -1; sceneT = 0.0; foeAz = 0.0; foeD = 200.0; foeVis = 0.0; foeVisT = 0.0; contact = 0.0;
+            foeRunning = false; foeState = 0; travel = 0.0; toneTick = 0; hornDue = -1.0;
+            frMo = moodTable (mood); foMo = moodTable (foeMood);
+            campNow = 0.0; campT = 0.0; legNow = -1; lastSceneP = -1; taken = false; takenScene = 0;
+            for (auto& b : beds) { b.lvl = b.lvlT = 0.0; b.g[0].on = b.g[1].on = false; }
             snapAll = true; dirty = true;
             if (! traitsMade) regenerate (seed);
         }
@@ -132,9 +204,10 @@ namespace lgn
             if (m != spatial.mode()) { spatial.setMode (m); spatial.setLfe (0.0); dirty = true; snapPans = true; }
         }
 
-        void setTransport (double bpm, double, bool)
+        void setTransport (double bpm, double ppq, bool)
         {
             if (bpm > 1.0) bpmNow = bpm;
+            hostSec = ppq * 60.0 / bpmNow;   // the song position (seconds at the current tempo)
         }
 
         void regenerate (unsigned int newSeed)
@@ -159,8 +232,12 @@ namespace lgn
                 e.gW1 = 0.25 + 0.45 * r.uni(); e.gW2 = 0.25 + 0.45 * r.uni();
                 e.gPh1 = r.uni() * sk::twoPi; e.gPh2 = r.uni() * sk::twoPi;
                 e.lastStep = -1;
+                e.foe = i >= NF;
             }
+            for (int k = 0; k < kBeds; ++k) beds[(size_t) k].rng.seed (seed * 13u + (uint32_t) k * 101u + 9u);
+            forge.seed (seed);
             gRng.seed (seed * 977u + 5u);
+            planKey = -1.0;   // a new seed: a new campaign
             traitsMade = true;
             dirty = true;
         }
@@ -182,6 +259,7 @@ namespace lgn
             if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
                 for (int s = 0; s < SLOTS; ++s) if ((int) mMeta.size() >= (s + 1) * 3) setMeta (s, 0.0f, 0.0f, 0.0f);
             for (auto& e : ents) for (auto& v : e.vox) v.on = false;
+            forge.abort();
         }
 
         void setParams (const float* v)
@@ -192,14 +270,14 @@ namespace lgn
             if (! changed && ! dirty) return;
 
             soldiers  = std::max (1, (int) std::lround (v[pSize]));
-            nActive   = std::min (NE, soldiers);
+            nActive   = std::min (NF, soldiers);
             perBody   = (double) soldiers / nActive;
             ragged    = v[pRagged] / 100.0;
             spread    = v[pSpread] / 100.0;
             speedP    = v[pSpeed];
             fightP    = v[pFight] / 100.0;
             mood      = std::max (0, std::min (kMoodCount - 1, (int) std::lround (v[pMood])));
-            envIdx    = std::max (0, std::min (kEnvCount - 1, (int) std::lround (v[pEnvironment])));
+            envP      = std::max (0, std::min (kEnvCount - 1, (int) std::lround (v[pEnvironment])));
             formation = std::max (0, std::min (7, (int) std::lround (v[pFormation])));
             distT     = v[pDistance];
             depthT    = v[pDepth];
@@ -233,9 +311,42 @@ namespace lgn
             varAmt    = v[pVariation] / 100.0;
             pitchMul  = v[pPitchSpread] / 50.0;
             levelLin  = sk::dbToLin (v[pLevel]);
+            sceneP    = std::max (0, std::min (kSceneCount - 1, (int) std::lround (v[pScene])));
+            sceneS    = std::max (0.5, (double) v[pSceneTime]);
+            foeSoldiers = std::max (0, (int) std::lround (v[pFoeSize]));
+            nFoe      = std::min (NX, foeSoldiers);
+            foePerBody = nFoe > 0 ? (double) foeSoldiers / nFoe : 1.0;
+            foeBearP  = v[pFoeBearing] * sk::pi / 180.0;
+            foeDistP  = v[pFoeDist];
+            foeAppS   = std::max (1.0, (double) v[pFoeApproach]);
+            foeMood   = std::max (0, std::min (kMoodCount - 1, (int) std::lround (v[pFoeMood])));
+            foePitch  = v[pFoePitch];
+            fromInput = v[pFromInput] > 0.5f;
+            forge.setOn (fromInput);
+            campAmt   = v[pCampSounds] / 100.0;
+            bedsAmt   = v[pBeds] / 100.0;
+            ambAmt    = v[pAmbience] / 100.0;
+            arcP      = std::max (0, std::min (kArcCount - 1, (int) std::lround (v[pArc])));
+            lengthS   = std::max (60.0, 60.0 * (double) v[pLength]);
+            clockFree = v[pClock] > 0.5f;
+            travelOn  = v[pTravel] > 0.5f;
+            {
+                const double key = arcP + 10.0 * envP + 1000.0 * (travelOn ? 1 : 0) + 10000.0 * std::round (lengthS);
+                if (key != planKey) { planKey = key; planCampaign(); }
+            }
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
-            // the environment: ground, room, echoes, air
+            applyEnv (campaignEnv());
+            const double xo = v[pCrossover] > 0.5f ? 120.0 : 80.0;
+            if (xo != xover) { xover = xo; lfeA.lowpass (sr, xover, 0.7071); lfeB.lowpass (sr, xover, 0.7071); }
+
+            dirty = false;
+        }
+
+        // The environment: ground, room, echoes, air (the parameter, or the campaign's place).
+        void applyEnv (int env)
+        {
+            envIdx = env;
             const auto& ep = envTable (envIdx);
             ground    = ep.ground;
             groundRefl = ep.refl;
@@ -246,17 +357,16 @@ namespace lgn
             cliffs    = std::min (1.0, ep.cliffs * rs);
             cliffM    = ep.cliffM;
             reverb.set (ep.size, std::max (0.3, ep.decay * (0.6 + 0.8 * room)), 7000.0 - 4000.0 * air, 1.0);
-
-            const double xo = v[pCrossover] > 0.5f ? 120.0 : 80.0;
-            if (xo != xover) { xover = xo; lfeA.lowpass (sr, xover, 0.7071); lfeB.lowpass (sr, xover, 0.7071); }
-
             rebuild();
-            dirty = false;
         }
 
         //======================================================================
-        inline void process (double, double, double* out)
+        inline void process (double inL, double inR, double* out)
         {
+            // your input builds the banks (the empty slots, and renews what it built)
+            if ((int) mAudio.size() >= SLOTS * cap && (int) mMeta.size() >= SLOTS * 3)
+                forge.process (0.5 * (inL + inR), mAudio.data(), mMeta.data(), [this] (int s) { return slotBusy (s); });
+
             if (++ctl >= kCtl) { ctl = 0; control(); }
 
             spatial.begin (bus);
@@ -335,6 +445,21 @@ namespace lgn
             const double norm = levelLin * kMakeup / std::pow (std::max (sumG, 1.0), 0.45);
             bus.scaleAll (norm);
             rev *= norm;
+
+            // the beds: the fire, the talk, the animals, the air (not scaled by the army's size)
+            for (int k = 0; k < kBeds; ++k)
+            {
+                auto& b = beds[(size_t) k];
+                b.lvl += (b.lvlT - b.lvl) * 0.0005;
+                if (b.lvl < 1.0e-4)
+                {
+                    if (b.lvlT == 0.0) { b.lvl = 0.0; b.g[0].on = b.g[1].on = false; }
+                    continue;
+                }
+                const double y = bedSample (b, kBankFirst[bBeds] + k, a) * b.lvl * levelLin;
+                bus.add (y, b.pan);
+                rev += y * b.send;
+            }
 
             // Spread above 100%: each speaker gets its own velvet-noise decorrelation
             for (int c = 0; c < nv; ++c)
@@ -415,7 +540,7 @@ namespace lgn
                 o.x = (float) e.x; o.y = (float) e.y;
                 o.gain = (float) e.gain;
                 o.act = (float) std::min (1.0, e.env.v / std::max (refPeak * 0.6, 1.0e-4));
-                o.banner = e.banner;
+                o.banner = i >= NF ? -1 : e.banner;   // -1: the foe
             }
             for (int b = 0; b < NBan; ++b) { vw.bannerAz[b] = (float) bRelAz[b]; vw.bannerDist[b] = (float) bRelD[b]; }
             vw.lx = (float) lx; vw.ly = (float) ly; vw.heading = (float) lh; vw.tide = (float) tideNow;
@@ -435,7 +560,22 @@ namespace lgn
             vw.ranks = nActive;
             vw.mode = (int) spatial.mode();
             vw.step = (float) excite; vw.cry = (float) cryPulse; vw.spm = (float) spmSmooth; vw.fight = (float) fightP;
-            vw.soldiers = soldiers; vw.mood = mood; vw.environment = envIdx;
+            vw.soldiers = soldiers; vw.mood = moodShown; vw.environment = envIdx;
+            vw.scene = std::max (0, sceneNow); vw.foeState = foeState; vw.foeSoldiers = nFoe > 0 ? foeSoldiers : 0; vw.foeMood = foeMood;
+            vw.foeAz = (float) foeRelAz; vw.foeDist = (float) foeRelD; vw.foeVis = (float) foeVis; vw.foeStep = (float) foeExcite;
+            vw.contact = (float) contact; vw.foeSpm = (float) fSpm; vw.travel = (float) travel;
+            vw.camp = (float) campNow;
+            for (int s = 0; s < SLOTS; ++s) vw.slotFlag[(size_t) s] = meta (s, 0) > 64.0f ? (unsigned char) std::lround (std::min (2.0f, std::max (0.0f, meta (s, 2)))) : 0;
+            vw.fromInput = fromInput;
+            vw.inputDb = forge.getStatus().levelDb; vw.heard = forge.getStatus().heard; vw.made = forge.getStatus().made;
+            vw.arc = nLegs > 0 ? arcP : 0; vw.legs = nLegs; vw.leg = legNow; vw.taken = taken;
+            vw.campaignT = (float) campT; vw.campaignLen = (float) lengthS;
+            for (int i = 0; i < nLegs; ++i)
+            {
+                vw.legScene[(size_t) i] = (unsigned char) legs[(size_t) i].scene; vw.legEnv[(size_t) i] = (unsigned char) legs[(size_t) i].env;
+                vw.legStart[(size_t) i] = (float) legs[(size_t) i].start; vw.legDur[(size_t) i] = (float) legs[(size_t) i].dur;
+            }
+            for (int k = 0; k < kBeds; ++k) vw.bed[(size_t) k] = slotValid (kBankFirst[bBeds] + k) ? (float) beds[(size_t) k].lvl : 0.0f;
             for (int s = 0; s < SLOTS; ++s) vw.slotLen[(size_t) s] = (float) (meta (s, 0) / sr);
         }
 
@@ -490,6 +630,51 @@ namespace lgn
             sk::Lp1 tl, hp;                                                  // a dull take, a thin take (c = 0: off)
         };
 
+        // a bed: two overlapping takes of one sound, each from a random place, crossfaded
+        struct Grain { bool on = false; double pos = 0, start = 0, end = 0, fade = 64, rate = 1; };
+        struct Bed
+        {
+            Grain g[2];
+            double lvl = 0, lvlT = 0, send = 0.2;
+            sk::Pan pan {};
+            sk::Rng rng;
+        };
+
+        double bedSample (Bed& b, int slot, const float* a)
+        {
+            const double len = meta (slot, 0);
+            if (len < 0.05 * sr || ! slotValid (slot)) { b.g[0].on = b.g[1].on = false; return 0.0; }
+            double y = 0.0;
+            bool need = true;
+            for (auto& gr : b.g)
+            {
+                if (! gr.on) continue;
+                const int i0 = (int) gr.pos;
+                const double fr = gr.pos - i0;
+                const double smp = a[(size_t) i0] * (1.0 - fr) + a[(size_t) (i0 + 1)] * fr;
+                const double u = std::min ({ 1.0, (gr.pos - gr.start) / gr.fade, (gr.end - gr.pos) / gr.fade });
+                y += smp * std::sin (0.5 * sk::pi * std::max (0.0, u));
+                gr.pos += gr.rate;
+                if (gr.pos >= gr.end) gr.on = false;
+                else if (gr.end - gr.pos > gr.fade) need = false;   // still in its middle: no new take yet
+            }
+            if (need)
+                for (auto& gr : b.g)
+                    if (! gr.on)
+                    {
+                        const double usable = len - 2.0;
+                        const double L = std::min (usable, std::max (0.3 * sr, std::min (2.5 * sr, 0.6 * len)));
+                        gr.start = (double) slot * cap + b.rng.uni() * std::max (0.0, usable - L);
+                        gr.pos = gr.start;
+                        gr.end = gr.start + L;
+                        gr.fade = std::max (64.0, 0.35 * L);
+                        gr.rate = 1.0 + 0.012 * b.rng.bip();
+                        gr.on = true;
+                        break;
+                    }
+            return y * 0.5 / std::max ((double) meta (slot, 1), 0.05);
+        }
+
         struct Entity
         {
             // traits
@@ -500,7 +685,8 @@ namespace lgn
             double skA = 0, skR = 0.5, skTimer = 0;
             double gW1 = 0.4, gW2 = 0.5, gPh1 = 0, gPh2 = 0;   // its own slow walk about its patch
             int banner = 0;
-            bool fresh = true;
+            bool fresh = true, foe = false;
+            double fightNow = 0.0;                              // how much this body is fighting now
             // its gait and its sounds
             long long lastStep = -1;
             std::array<Vox, kVox> vox {};
@@ -535,10 +721,9 @@ namespace lgn
         // Everything that only changes with the parameters (filters).
         void rebuild()
         {
-            const auto& mo = moodTable (mood);
             for (auto& e : ents)
             {
-                e.tone.highShelf (sr, 2500.0, ragged * 6.0 * e.rTone + mo.tone);
+                e.tone.highShelf (sr, 2500.0, toneDb (e));
                 e.body.peaking (sr, 280.0 * std::pow (2.0, 3.6 * e.rBodyF), 1.6, ragged * 7.0 * e.rBodyG);   // its own body
                 switch (ground)
                 {
@@ -552,12 +737,34 @@ namespace lgn
             }
         }
 
+        // the high-shelf of a body: its own, its army's mood, and the foe a little harsher
+        double toneDb (const Entity& e) const
+        {
+            return ragged * 6.0 * e.rTone + (e.foe ? foMo.tone + 2.0 : frMo.tone);
+        }
+        const MoodP& moOf (const Entity& e) const { return e.foe ? foMo : frMo; }
+
         float meta (int s, int k) const { return mMeta[(size_t) (s * 3 + k)]; }
         void setMeta (int s, float len, float peak, float flag)
         {
             mMeta[(size_t) (s * 3)] = len; mMeta[(size_t) (s * 3 + 1)] = peak; mMeta[(size_t) (s * 3 + 2)] = flag;
         }
-        bool slotValid (int s) const { return meta (s, 0) > 64.0f; }
+        // playable: something is there, and (if it was built from your input) Build From Input is on
+        bool slotValid (int s) const { return meta (s, 0) > 64.0f && (fromInput || meta (s, 2) < 1.5f); }
+
+        // is anything playing this slot right now? (the forge must not rewrite it)
+        bool slotBusy (int s) const
+        {
+            if (s >= kBankFirst[bBeds])
+            {
+                const auto& b = beds[(size_t) (s - kBankFirst[bBeds])];
+                return meta (s, 0) > 64.0f && (b.lvl > 0.003 || b.lvlT > 0.003);
+            }
+            for (const auto& e : ents)
+                for (const auto& v : e.vox)
+                    if (v.on && v.slot == s) return true;
+            return false;
+        }
 
         // a random sound of a bank (not the one it played last, when it has others); -1 if the bank is empty
         int pickFrom (Entity& e, int bank)
@@ -590,7 +797,7 @@ namespace lgn
                 if (! v.on) { best = &v; break; }
                 if (v.pos - v.start > best->pos - best->start) best = &v;
             }
-            static constexpr double spreadSt[kBanks] = { 1.2, 1.5, 2.5, 1.2, 1.0, 0.8 };
+            static constexpr double spreadSt[kBanks] = { 1.2, 1.5, 2.5, 1.2, 1.0, 0.8, 1.0, 0.0 };
             const int bank = bankOfSlot (slot);
             const auto vy = sk::Vary::roll (e.rng, bank == bVoices || bank == bHorns ? sk::Vary::Sustain : sk::Vary::Strike, varAmt,
                                             spreadSt[bank] * pitchMul, sk::Vary::nextSeq (seqPh[(size_t) bank]));
@@ -617,18 +824,18 @@ namespace lgn
 
         double pitchRate (Entity& e, double extraSemi = 0.0) const
         {
-            const auto& mo = moodTable (mood);
-            return std::pow (2.0, (weight + mo.pitch + extraSemi + ragged * 1.6 * e.rSize) / 12.0);
+            const auto& mo = moOf (e);
+            return std::pow (2.0, (weight + mo.pitch + (e.foe ? foePitch : 0.0) + extraSemi + ragged * 1.6 * e.rSize) / 12.0);
         }
 
         // ---- the army's gait --------------------------------------------------------
         void footfall (Entity& e, long long stepNo)
         {
-            const auto& mo = moodTable (mood);
-            const double fightEff = sk::clampd (fightP * mo.fight, 0.0, 1.0);
-            const double stepPeriod = 60.0 / std::max (20.0, spmSmooth);
+            const auto& mo = moOf (e);
+            const double fightEff = e.fightNow;
+            const double stepPeriod = 60.0 / std::max (20.0, e.foe ? fSpm : spmSmooth);
             if (stepsAmt <= 0.0) return;
-            const double nf = perBody * (1.0 - 0.85 * fightEff);
+            const double nf = (e.foe ? foePerBody : perBody) * (1.0 - 0.85 * fightEff);
             int n = (int) nf;
             if (e.rng.uni() < nf - n) ++n;
             n = std::min (n, 6);
@@ -648,7 +855,7 @@ namespace lgn
         // a clash, now and then a grunt and a rattle of gear
         void fightEvent (Entity& e)
         {
-            const auto& mo = moodTable (mood);
+            const auto& mo = moOf (e);
             startVox (e, pickFrom (e, bFight), pitchRate (e, 0.5 * e.rng.bip() * (1.0 + 3.0 * ragged)), (0.6 + 0.4 * e.rng.uni()) * mo.gain,
                       0.25 + 1.0 * e.rng.uni(), 0.0);
             if (armour > 0.0 && e.rng.uni() < armour * 0.6)
@@ -660,17 +867,26 @@ namespace lgn
         // someone shouts
         void shoutEvent (Entity& e)
         {
-            startVox (e, pickFrom (e, bVoices), pitchRate (e, 1.5 * e.rng.bip()), voicesAmt * (0.4 + 0.4 * e.rng.uni()), 0.5 + 1.3 * e.rng.uni(), 0.0, 0.03);
+            const double hush = e.foe ? 1.0 : 1.0 - 0.5 * campNow;   // round the fire they talk, they don't shout
+            startVox (e, pickFrom (e, bVoices), pitchRate (e, 1.5 * e.rng.bip()), hush * voicesAmt * (0.4 + 0.4 * e.rng.uni()), 0.5 + 1.3 * e.rng.uni(), 0.0, 0.03);
         }
 
-        // everyone, on one sound, a little apart
-        void chant()
+        // camp life: a tent, a hammer, a pot, a horse
+        void campEvent (Entity& e)
         {
-            const int slot = pickFrom (ents[0], bVoices);
+            startVox (e, pickFrom (e, bCamp), pitchRate (e, 0.4 * e.rng.bip()), campAmt * (0.45 + 0.45 * e.rng.uni()), 2.8, 0.0, 0.02);
+        }
+
+        // everyone (of one side), on one sound, a little apart
+        void chant (bool foe = false)
+        {
+            const int first = foe ? NF : 0, n = foe ? nFoe : nActive;
+            if (n <= 0) return;
+            const int slot = pickFrom (ents[(size_t) first], bVoices);
             if (slot < 0 || voicesAmt <= 0.0) return;
-            const auto& mo = moodTable (mood);
-            cryPulse = 1.0;
-            for (int i = 0; i < nActive; ++i)
+            const auto& mo = foe ? foMo : frMo;
+            if (! foe) cryPulse = 1.0;
+            for (int i = first; i < first + n; ++i)
             {
                 auto& e = ents[(size_t) i];
                 const double apart = ragged * 0.35 * e.rTime + (1.0 - mo.tight) * 0.12 * e.rTime;
@@ -678,20 +894,22 @@ namespace lgn
             }
         }
 
-        void horn()
+        void horn (bool foe = false)
         {
-            if (hornsAmt <= 0.0) return;
-            auto& e = ents[(size_t) std::min (nActive - 1, gRng.below (nActive))];
+            const int first = foe ? NF : 0, n = foe ? nFoe : nActive;
+            if (hornsAmt <= 0.0 || n <= 0) return;
+            auto& e = ents[(size_t) (first + std::min (n - 1, gRng.below (n)))];
             startVox (e, pickFrom (e, bHorns), pitchRate (e, 0.5 * e.rng.bip()), hornsAmt, 3.2, 0.0, 0.2);
         }
 
-        void drumBeat (long long stepNo)
+        void drumBeat (long long stepNo, bool foe = false)
         {
-            if (drumsAmt <= 0.0 || spmSmooth < 15.0) return;
+            const int first = foe ? NF : 0, n = foe ? nFoe : nActive;
+            if (drumsAmt <= 0.0 || (foe ? fSpm : spmSmooth) < 15.0 || n <= 0) return;
             const bool accent = stepNo % 4 == 0;
-            for (int k = 0; k < (nActive > 1 ? 2 : 1); ++k)   // two drummers, one at each end of the band
+            for (int k = 0; k < (n > 1 ? 2 : 1); ++k)   // two drummers, one at each end of the band
             {
-                auto& e = ents[(size_t) (k == 0 ? 0 : nActive / 2)];
+                auto& e = ents[(size_t) (first + (k == 0 ? 0 : n / 2))];
                 startVox (e, pickFrom (e, bDrums), (accent ? 0.85 : 1.0) * (0.97 + 0.06 * e.rng.uni()), drumsAmt * (accent ? 1.0 : 0.7), 1.0, 0.0);
             }
         }
@@ -802,13 +1020,310 @@ namespace lgn
             locX = lx; locY = ly;
         }
 
-        // Control rate: positions, distances, gait, pans.
+        // ---- the campaign --------------------------------------------------------------
+        struct Leg { int scene = 0, mood = -1, env = 0; double start = 0, dur = 0, foeOff = 0; };
+
+        // where the road goes next from each place
+        static int nextEnv (int env, sk::Rng& r)
+        {
+            static const int next[kEnvCount][4] = {
+                { eForest, eBridge, eStreets, ePass },      // Open Field
+                { eField, eSwamp, ePass, eBridge },         // Forest
+                { eForest, eSnow, eField, ePass },          // Mountain Pass
+                { eStreets, eField, eStreets, eField },     // Courtyard
+                { eCourtyard, eField, eBridge, eField },    // Stone Streets
+                { eCourtyard, eStreets, eCourtyard, eStreets }, // Great Hall
+                { eForest, eField, eBridge, eForest },      // Swamp
+                { ePass, eForest, eSnow, ePass },           // Snowfield
+                { ePass, eDesert, eField, eDesert },        // Desert
+                { eField, eForest, eStreets, eField },      // Bridge
+            };
+            return next[std::max (0, std::min (kEnvCount - 1, env))][r.below (4)];
+        }
+
+        // Plans the campaign's legs from the seed: the same seed, arc, length and place always
+        // give the same story. Fixed array, no allocation.
+        void planCampaign()
+        {
+            nLegs = 0;
+            if (arcP == aOff) return;
+            sk::Rng r; r.seed (seed * 2654435761u + (uint32_t) arcP * 97u + 11u);
+            const double unit = 45.0, need = lengthS / unit;
+            double units = 0.0;
+            int env = envP;
+            auto add = [&] (int sc, double w, int md = -1)
+            {
+                if (nLegs >= MaxLegs) return;
+                if (sc == sMarch && travelOn && nLegs > 0 && r.uni() < 0.65) env = nextEnv (env, r);
+                auto& L = legs[(size_t) nLegs++];
+                L.scene = sc; L.mood = md; L.env = env;
+                L.dur = w * (0.75 + 0.5 * r.uni());
+                L.foeOff = 0.9 * r.bip();
+                units += L.dur;
+            };
+            int firstCycle = 0;
+            for (int c = 0; units < need && nLegs < MaxLegs - 10; ++c)
+            {
+                if (c == 1) firstCycle = nLegs;
+                switch (arcP)
+                {
+                    case aPatrol:
+                        add (sMarch, 2.5);
+                        if (r.uni() < 0.55)
+                        {
+                            add (sAlert, 0.8);
+                            if (r.uni() < 0.5) { add (sAmbush, 0.7); add (sBattle, 1.2); add (sAftermath, 1.0); }
+                            else add (sMarch, 1.5);
+                        }
+                        add (sMarch, 2.0);
+                        add (sCamp, 3.0);
+                        break;
+                    case aPursuit:
+                        if (c == 0) add (sMarch, 2.0, mEager);
+                        add (sAlert, 0.7); add (sAmbush, 0.6); add (sBattle, 1.0); add (sRout, 1.4);
+                        add (sMarch, 1.8, mWeary); add (sCamp, 2.0, mWeary);
+                        if (r.uni() < 0.6) { add (sAmbush, 0.6); add (sBattle, 1.0); add (sAftermath, 0.8); }
+                        add (sMarch, 1.5, mGrim);
+                        break;
+                    case aSiege:
+                        if (c == 0) { add (sMarch, 2.0); add (sCamp, 3.0); }
+                        add (sAlert, 0.8); add (sBattle, 2.5); add (sAftermath, 1.2, r.uni() < 0.5 ? mTriumphant : mWeary);
+                        add (sCamp, 3.0, mWeary);
+                        if (r.uni() < 0.4) { add (sAmbush, 0.6); add (sBattle, 1.0); add (sAftermath, 0.8); }
+                        break;
+                    default:   // Invasion
+                        add (sMarch, 3.0, mEager); add (sAlert, 0.8); add (sBattle, 2.0); add (sAftermath, 1.0, mTriumphant);
+                        add (sMarch, 2.5, mTriumphant); add (sCamp, 3.0);
+                        if (r.uni() < 0.5) { add (sAmbush, 0.7); add (sBattle, 1.2); add (sAftermath, 0.8, mTriumphant); }
+                        break;
+                }
+            }
+            if (firstCycle == 0) firstCycle = nLegs;   // a short campaign keeps one whole turn of the story, squeezed
+            while (nLegs > firstCycle && units - legs[(size_t) (nLegs - 1)].dur >= need) units -= legs[(size_t) --nLegs].dur;   // drop the overflow
+            double t = 0.0;
+            const double k = lengthS / std::max (1.0e-6, units);
+            for (int i = 0; i < nLegs; ++i) { auto& L = legs[(size_t) i]; L.dur *= k; L.start = t; t += L.dur; }
+            if (legNow >= nLegs) legNow = -1;
+        }
+
+        int campaignEnv() const
+        {
+            return (nLegs > 0 && travelOn && legNow >= 0 && legNow < nLegs) ? legs[(size_t) legNow].env : envP;
+        }
+
+        // ---- scenes ------------------------------------------------------------------
+        // each scene's pace (times Speed) and your army's mood (-1: your Mood)
+        struct SceneP { double speed; int mood; };
+        static SceneP sceneTable (int s)
+        {
+            switch (s)
+            {
+                case sAlert:     return { 0.45, mGrim };
+                case sAmbush:    return { 0.30, mFierce };
+                case sBattle:    return { 0.35, mFierce };
+                case sAftermath: return { 0.30, mWeary };
+                case sRout:      return { 1.55, mPanicked };
+                case sCamp:      return { 0.0,  mCalm };
+                default:         return { 1.0,  -1 };
+            }
+        }
+
+        static void blendMood (MoodP& m, const MoodP& t, double k)
+        {
+            m.tight += (t.tight - m.tight) * k; m.pitch += (t.pitch - m.pitch) * k; m.tone += (t.tone - m.tone) * k;
+            m.gain += (t.gain - m.gain) * k; m.tempo += (t.tempo - m.tempo) * k; m.voice += (t.voice - m.voice) * k;
+            m.gear += (t.gear - m.gear) * k; m.chant += (t.chant - m.chant) * k; m.ragged += (t.ragged - m.ragged) * k;
+            m.fight += (t.fight - m.fight) * k;
+        }
+
+        // where the foe's front meets yours: at your front rank if it comes at a banner (or at a Ring),
+        // otherwise right on you
+        double contactDistance (double az) const
+        {
+            double best = sk::pi;
+            for (int b = 0; b < nBanners; ++b) best = std::min (best, std::abs (sk::wrapPi (az - bearing[b] - orbit)));
+            return (best < 0.9 || formation == 4) ? distEff + 1.5 : 3.0;
+        }
+
+        // A scene begins: the foe shows itself, horns sound (not when a session opens in it).
+        void enterScene (int s)
+        {
+            const bool first = sceneNow < 0;
+            const int prev = sceneNow;
+            sceneNow = s; sceneT = 0.0;
+            switch (s)
+            {
+                case sMarch:
+                    if (! first && prev == sCamp) hornDue = 0.6;   // strike camp
+                    break;
+                case sAlert:
+                    if (foeVis < 0.05) { foeAz = foeBearEff; foeD = foeDistP * (first ? 1.0 : 1.15); }
+                    if (! first) hornDue = 0.4;
+                    break;
+                case sAmbush:
+                {
+                    const double side = gRng.uni() < 0.5 ? -1.0 : 1.0;
+                    ambushAz = side * sk::pi * (0.45 + 0.35 * gRng.uni());
+                    foeAz = ambushAz; foeD = 30.0 + 12.0 * gRng.uni(); foeStartD = foeD;
+                    if (! first) { horn (true); chant (true); hornDue = 1.5; }
+                    break;
+                }
+                case sBattle:
+                    if (foeVis < 0.05) { foeAz = foeBearEff; foeD = foeDistP; }
+                    foeStartD = foeD;
+                    if (! first) { horn (true); hornDue = 1.2; }
+                    break;
+                case sRout:
+                    if (foeVis < 0.05) { foeAz = sk::pi + 0.35; foeD = first ? 16.0 : 45.0; }
+                    if (! first) hornDue = 0.2;
+                    break;
+                default: break;
+            }
+        }
+
+        // The foe: where it is, how fast it walks, whether the lines have met.
+        void foeControl (double dt)
+        {
+            sceneT += dt;
+            double azT = foeAz, dT = std::min (foeD + 40.0, 400.0), speed = 1.5;
+            const double appS = std::min (foeAppS, 0.45 * legDur);   // a short leg of a campaign: they come faster
+            const double hereAz = foeVis > 0.5 ? foeAz : foeBearEff;  // already in sight: they come from where they are
+            bool advancing = false;
+            const double cD = contactDistance (foeAz);
+            foeVisT = 0.0;
+            switch (sceneNow)
+            {
+                case sAlert:     foeVisT = 1.0; azT = hereAz; dT = foeDistP; speed = 2.0; break;
+                case sAmbush:    foeVisT = 1.0; azT = ambushAz; dT = cD; advancing = true;
+                                 speed = std::max (2.5, (foeStartD - cD) / (0.35 * appS)); break;
+                case sBattle:    foeVisT = 1.0; azT = hereAz; dT = cD; advancing = true;
+                                 speed = std::max (1.2, (foeStartD - cD) / appS); break;
+                case sAftermath: foeVisT = sceneT < 4.0 ? 1.0 : 0.0; dT = std::max (foeDistP, 60.0); speed = 2.2; break;
+                case sRout:      foeVisT = 0.85; azT = sk::pi + 0.35; dT = 14.0 + 4.0 * std::sin (sceneT * 0.13); speed = 3.0; break;
+                default: break;
+            }
+            if (nFoe <= 0) foeVisT = 0.0;
+
+            // they swing round to their bearing as they come (at once while unseen)
+            if (foeVis < 0.02) foeAz = azT;
+            else foeAz += sk::wrapPi (azT - foeAz) * std::min (1.0, dt * 0.4);
+
+            const bool running = advancing && (foeD - cD) < 0.35 * std::max (1.0, foeStartD - cD) && foeD > cD + 0.5;
+            if (running) speed *= 1.7;
+            const double gap = dT - foeD;
+            const double stepM = sk::clampd (gap, -speed * dt, speed * dt);
+            if (foeVis < 0.02 && foeVisT > 0.0 && ! advancing) foeD = dT;    // appears where it stands
+            else foeD += stepM;
+            const bool moving = std::abs (gap) > 0.3 && foeVis > 0.02;
+
+            if (running && ! foeRunning && foeVis > 0.5)
+            {
+                chant (true); horn (true);                  // the foe's charge
+                if (gRng.uni() < 0.5 + frMo.chant) chant(); // and your answer
+            }
+            foeRunning = running;
+
+            const double up = sceneNow == sAmbush ? 0.8 : 2.5;
+            foeVis += (foeVisT - foeVis) * std::min (1.0, dt / (foeVisT > foeVis ? up : 5.0));
+            if (foeVisT == 0.0 && foeVis < 0.002) foeVis = 0.0;
+
+            const double cT = (foeVis > 0.5 && foeD <= cD + 2.0) ? 1.0 : 0.0;
+            contact += (cT - contact) * std::min (1.0, dt / 1.0);
+
+            double fT = moving ? 100.0 * foMo.tempo * (running ? 1.5 : 1.0) : 0.0;
+            if (sceneNow == sRout && foeVis > 0.02) fT = std::max (fT, spmSmooth);   // chasing: they run as fast as you do
+            fSpm += (fT - fSpm) * std::min (1.0, dt * 2.0);
+            if (snapAll) fSpm = fT;
+
+            if (foeVis < 0.05)            foeState = 0;
+            else if (contact > 0.5)       foeState = 4;
+            else if (sceneNow == sRout)   foeState = 6;
+            else if (advancing)           foeState = (sceneNow == sAmbush && sceneT < 3.0) ? 7 : (running ? 3 : 2);
+            else if (sceneNow == sAlert)  foeState = 1;
+            else                          foeState = 5;
+
+            // where the foe stands from where you are now
+            const double dx = foeD * std::sin (foeAz) - lx, dy = foeD * std::cos (foeAz) - ly;
+            foeRelAz = std::atan2 (dx * std::cos (lh) - dy * std::sin (lh), dx * std::sin (lh) + dy * std::cos (lh));
+            foeRelD = std::hypot (dx, dy);
+        }
+
+        // Where foe body k of m stands, in the listener's frame (before Journey): a line facing you, ranks behind.
+        void foeLayout (Entity& e, int k, int m, double& X, double& Y)
+        {
+            m = std::max (m, k + 1);
+            const int perRow = std::max (3, (int) std::ceil (std::sqrt (m * 2.0)));
+            const int rows = (m + perRow - 1) / perRow;
+            const int row = k / perRow, col = k % perRow;
+            const int inRow = row == rows - 1 ? m - perRow * (rows - 1) : perRow;
+            const double lineW = sk::clampd (4.0 + 1.1 * std::sqrt ((double) foeSoldiers), 5.0, 70.0);
+            const double sp = lineW / std::max (1, perRow - 1);
+            const double lat = (col - (inRow - 1) * 0.5) * sp;
+            const double fwd = foeD + row * 2.6;
+            X = lat * std::cos (foeAz) + fwd * std::sin (foeAz);
+            Y = -lat * std::sin (foeAz) + fwd * std::cos (foeAz);
+            e.keyFb = rows > 1 ? (double) row / (rows - 1) : 0.0;
+            e.keyLr = inRow > 1 ? (double) col / (inRow - 1) : 0.5;
+        }
+
+        // Control rate: the scene, positions, distances, gait, pans.
         void control()
         {
             const double dt = kCtl / sr;
             excite *= std::exp (-dt * 8.0);
+            foeExcite *= std::exp (-dt * 8.0);
             cryPulse *= std::exp (-dt * 3.0);
-            const auto& mo = moodTable (mood);
+
+            // the scene: the campaign's leg (a Scene chosen by hand holds until the next leg), or the Scene
+            int target = sceneP, legMood = -1;
+            foeBearEff = foeBearP;
+            legDur = 1.0e9;
+            if (nLegs > 0)
+            {
+                campT = clockFree ? campT + dt : std::max (0.0, hostSec);
+                int li = nLegs - 1;
+                for (int i = 0; i < nLegs; ++i) if (campT < legs[(size_t) i].start + legs[(size_t) i].dur) { li = i; break; }
+                if (li != legNow) { legNow = li; taken = false; }
+                if (lastSceneP >= 0 && sceneP != lastSceneP) { taken = true; takenScene = sceneP; }
+                target = taken ? takenScene : legs[(size_t) li].scene;
+                if (! taken) { legMood = legs[(size_t) li].mood; foeBearEff = foeBearP + legs[(size_t) li].foeOff; legDur = legs[(size_t) li].dur; }
+                const int envT = campaignEnv();
+                if (envT != envIdx) applyEnv (envT);
+            }
+            else { taken = false; legNow = -1; }
+            lastSceneP = sceneP;
+            if (target != sceneNow) enterScene (target);
+
+            // its moods, sliding over Change Time
+            const auto sp = sceneTable (sceneNow);
+            int frM = legMood >= 0 ? legMood : (sp.mood < 0 ? mood : sp.mood);
+            if (sceneNow == sAmbush && sceneT < 5.0) frM = mPanicked;   // caught out, then they rally
+            moodShown = frM;
+            const int foM = sceneNow == sAftermath ? mWeary : foeMood;
+            const double kS = snapAll ? 1.0 : 1.0 - std::exp (-dt / (sceneS / 3.0));
+            blendMood (frMo, moodTable (frM), kS);
+            blendMood (foMo, moodTable (foM), kS);
+            {
+                auto& e = ents[(size_t) (toneTick++ % NE)];   // one body's tone a tick follows the mood
+                e.tone.highShelf (sr, 2500.0, toneDb (e));
+            }
+            const auto& mo = frMo;
+
+            // the camp: made over Change Time, struck a little faster, and fast when the foe falls on it
+            {
+                const double cT = sceneNow == sCamp ? 1.0 : 0.0;
+                const double tau = (cT > campNow ? sceneS : (sceneNow == sAmbush ? 0.25 : 0.6) * sceneS) / 3.0;
+                campNow += (cT - campNow) * (snapAll ? 1.0 : 1.0 - std::exp (-dt / tau));
+                if (campNow < 1.0e-4 && cT == 0.0) campNow = 0.0;
+                const double bedT[kBeds] = { bedsAmt * campNow * 0.32, bedsAmt * campNow * 0.24, bedsAmt * campNow * 0.2, ambAmt * (0.22 + 0.12 * campNow) };
+                for (int k = 0; k < kBeds; ++k) beds[(size_t) k].lvlT = bedT[k];
+                if (snapAll) for (auto& b : beds) b.lvl = b.lvlT;
+                const int nvv = spatial.channels();
+                makePoint (beds[bedFire].pan, -0.35, 0.3, 1.0, 1.0, false);   beds[bedFire].send = 0.15;
+                makeDiffuse (beds[bedTalk].pan, 0.0, 0.6, 1.0, nvv);          beds[bedTalk].send = 0.3;
+                makePoint (beds[bedBeasts].pan, 2.4, 0.5, 1.0, 1.0, false);   beds[bedBeasts].send = 0.45;
+                makeDiffuse (beds[bedAir].pan, 0.0, 1.0, 1.0, nvv);           beds[bedAir].send = 0.1;
+            }
 
             const double kG = glideS > 0.01 ? 1.0 - std::exp (-dt / (glideS / 3.0)) : 1.0;
             if (snapAll) { distNow = distT; depthNow = depthT; }
@@ -844,9 +1359,14 @@ namespace lgn
                 lh += dh * 0.05;
             }
 
-            // the step clock: charging, they run
+            foeControl (dt);
+
+            // the step clock: charging, they run; the scene sets the pace
             const bool chargeMoving = chargeNow > 0.001 && chargeNow < 0.999;
-            const double spmTarget = (syncOn ? bpmNow : speedP) * mo.tempo * (chargeMoving ? 1.5 : 1.0);
+            double paceT = sp.speed;
+            if (contact > 0.5) paceT = std::min (paceT, 0.2);
+            paceNow += (paceT - paceNow) * (snapAll ? 1.0 : kS);
+            const double spmTarget = (syncOn ? bpmNow : speedP) * mo.tempo * (chargeMoving ? 1.5 : 1.0) * paceNow;
             spmSmooth += (spmTarget - spmSmooth) * std::min(1.0, dt * 2.0);
             if (snapAll) spmSmooth = spmTarget;
             const double stepRate = spmSmooth / 60.0;
@@ -855,12 +1375,21 @@ namespace lgn
             bool globalStep = false;
             if (lastGlobal < 0) lastGlobal = gStep;
             else if (gStep > lastGlobal) { lastGlobal = gStep; globalStep = true; }
+            fPhase += fSpm / 60.0 * dt;
+            const long long fStep = (long long) std::floor (fPhase);
+            bool foeGlobalStep = false;
+            if (fLastGlobal < 0) fLastGlobal = fStep;
+            else if (fStep > fLastGlobal) { fLastGlobal = fStep; foeGlobalStep = true; }
             const double phSpread = sk::clampd (1.0 - mo.tight + ragged * 0.6, 0.015, 1.0);
-            const double fightEff = sk::clampd (fightP * mo.fight, 0.0, 1.0);
+            const double fPhSpread = sk::clampd (1.0 - foMo.tight + ragged * 0.6, 0.015, 1.0);
+            const double baseFight = sk::clampd (fightP * mo.fight, 0.0, 1.0);
+            const double fightEff = std::max (baseFight, contact * 0.9);
 
             orbit = sk::wrapPi (orbit + wheel * dt);
             colPos += stepRate * 0.8 * dt;
             if (colPos > 1.0e6) colPos -= 1.0e6;
+            travel += stepRate * 0.75 * dt * (1.0 - 0.85 * fightEff);
+            if (travel > 1.0e6) travel -= 1.0e6;
             pace = sk::clampd (spmSmooth / 150.0, 0.1, 1.0);
             cliffDT = sk::clampd (2.0 * cliffM / 343.0 * sr, 1.0, (double) cRing[0].size - 8.0);
             if (cliffD < 0.0) cliffD = cliffDT;
@@ -890,26 +1419,50 @@ namespace lgn
             for (int i = 0; i < NE; ++i)
             {
                 auto& e = ents[(size_t) i];
-                const bool active = i < nActive;
-                e.banner = i % nBanners;
-                const int k = i / nBanners;
-                const int m = std::max (1, (nActive - e.banner + nBanners - 1) / nBanners);
-                edge = 1.0;
-                layout (e, k, m, distEff, depthNow, dt);
+                double X = 0.0, Y = 0.0;
+                bool active;
+                if (! e.foe)
+                {
+                    active = i < nActive;
+                    e.banner = i % nBanners;
+                    const int k = i / nBanners;
+                    const int m = std::max (1, (nActive - e.banner + nBanners - 1) / nBanners);
+                    edge = 1.0;
+                    layout (e, k, m, distEff, depthNow, dt);
 
-                // into the listener's frame (+x right, +y front), plus ragged
-                const double th = bearing[e.banner] + orbit;
-                double X = locX * std::cos (th) + locY * std::sin (th);
-                double Y = -locX * std::sin (th) + locY * std::cos (th);
-                X += ragged * e.rJx * (1.2 + 0.04 * distEff);
-                Y += ragged * e.rJy * (0.8 + 0.08 * depthNow);
+                    // into the listener's frame (+x right, +y front), plus ragged
+                    const double th = bearing[e.banner] + orbit;
+                    X = locX * std::cos (th) + locY * std::sin (th);
+                    Y = -locX * std::sin (th) + locY * std::cos (th);
+                    X += ragged * e.rJx * (1.2 + 0.04 * distEff);
+                    Y += ragged * e.rJy * (0.8 + 0.08 * depthNow);
+                    if (campNow > 0.0)   // in camp they sit about you, some by the fire
+                    {
+                        const double ca = e.rJx * sk::pi, cr = 3.5 + 20.0 * e.rTime * e.rTime;
+                        X += (cr * std::sin (ca) - X) * campNow;
+                        Y += (cr * std::cos (ca) + 1.5 - Y) * campNow;
+                    }
+                    e.fightNow = std::max (baseFight, contact * 0.9 * (1.0 - 0.6 * e.keyFb));
+                }
+                else
+                {
+                    const int k = i - NF;
+                    active = k < nFoe && foeVis > 0.0;
+                    e.banner = 0;
+                    edge = 1.0;
+                    foeLayout (e, k, nFoe, X, Y);
+                    X += ragged * e.rJx * 1.5;
+                    Y += ragged * e.rJy * 1.2;
+                    e.fightNow = sk::clampd (contact * 0.9 * (1.0 - 0.6 * e.keyFb) * foMo.fight, 0.0, 1.0);
+                }
 
                 // Milling: each body walks its own slow meander about its place
                 if (gaitAmp > 0.0)
                 {
+                    const double ga = e.foe ? 0.5 * gaitAmp : gaitAmp;
                     e.gPh1 += e.gW1 * dt; e.gPh2 += e.gW2 * dt;
-                    X += gaitAmp * std::sin (e.gPh1);
-                    Y += gaitAmp * 0.8 * std::sin (e.gPh2);
+                    X += ga * std::sin (e.gPh1);
+                    Y += ga * 0.8 * std::sin (e.gPh2);
                 }
 
                 // Journey: where it is from where YOU are, facing the way you face
@@ -942,7 +1495,7 @@ namespace lgn
                 const double farW = sk::clampd (e.r / 30.0, 0.2, 1.0) * wind;
                 const double dg = 8.0 / std::max (e.r, 1.0);
                 e.lvlT = dg * sk::dbToLin (ragged * 4.0 * e.rLvl) * (1.0 + 0.45 * farW * e.gust) * edge * (1.0 - 0.15 * rear);
-                e.gTgt = active ? 1.0 : 0.0;
+                e.gTgt = active ? (e.foe ? foeVis : 1.0) : 0.0;
                 if (snap) e.lvl = e.lvlT;
 
                 const double cut = sk::clampd (sk::airCutoff (e.r, air * 2.0) * std::pow (2.0, 0.9 * farW * e.gust) * (1.0 - 0.4 * rear), 300.0, 20000.0);
@@ -962,15 +1515,20 @@ namespace lgn
                 if (cliffs > 0.0) makePoint (e.cTgt, e.az + sk::pi, 0.0, 0.0, 1.0, false);
                 if (snap || snapPans) { e.cur = e.tgt; e.dCur = e.dTgt; e.cCur = e.cTgt; e.binG = e.binGT; }
 
-                // the gait: this body steps when the clock, offset by its own timing, comes round
+                // the gait: this body steps when its army's clock, offset by its own timing, comes round
                 if (active && ! e.fresh)
                 {
-                    const long long st = (long long) std::floor (gPhase - phSpread * e.rTime);
+                    const long long st = e.foe ? (long long) std::floor (fPhase - fPhSpread * e.rTime)
+                                               : (long long) std::floor (gPhase - phSpread * e.rTime);
                     if (e.lastStep < 0 || st < e.lastStep) e.lastStep = st;
                     else if (st > e.lastStep) { e.lastStep = st; footfall (e, st); }
 
-                    if (fightEff > 0.0 && e.rng.uni() < fightEff * (0.5 + 0.9 * std::sqrt (perBody)) * dt) fightEvent (e);
-                    if (voicesAmt > 0.0 && e.rng.uni() < voicesAmt * mo.voice * 0.18 * std::sqrt (perBody) * (1.0 - 0.5 * fightEff) * dt) shoutEvent (e);
+                    const auto& emo = moOf (e);
+                    const double pb = e.foe ? foePerBody : perBody;
+                    const double vis = e.foe ? foeVis : 1.0;
+                    if (e.fightNow > 0.0 && e.rng.uni() < e.fightNow * (0.5 + 0.9 * std::sqrt (pb)) * dt) fightEvent (e);
+                    if (voicesAmt > 0.0 && e.rng.uni() < vis * voicesAmt * emo.voice * 0.18 * std::sqrt (pb) * (1.0 - 0.5 * e.fightNow) * dt) shoutEvent (e);
+                    if (! e.foe && campNow > 0.05 && campAmt > 0.0 && e.rng.uni() < campNow * 0.045 * std::sqrt (pb) * dt) campEvent (e);
                 }
                 if (active) e.fresh = false;
 
@@ -984,10 +1542,22 @@ namespace lgn
                 drumBeat (lastGlobal);
                 if (lastGlobal % 8 == 0 && gRng.uni() < voicesAmt * mo.chant) chant();
             }
+            if (foeGlobalStep && foeVis > 0.3)
+            {
+                foeExcite = 1.0;
+                drumBeat (fLastGlobal, true);
+                if (fLastGlobal % 8 == 0 && gRng.uni() < voicesAmt * foMo.chant * 0.6) chant (true);
+            }
             if (chargeEdge) { horn(); chant(); }
-            if (fightEdge) horn();
+            if (fightEdge) { horn(); if (foeVis > 0.5) horn (true); }
+            if (hornDue >= 0.0) { hornDue -= dt; if (hornDue < 0.0) horn(); }
             hornTimer -= dt;
-            if (hornTimer <= 0.0) { hornTimer = 20.0 + 30.0 * gRng.uni(); if (gRng.uni() < 0.6) horn(); }
+            if (hornTimer <= 0.0)
+            {
+                hornTimer = 20.0 + 30.0 * gRng.uni();
+                if (gRng.uni() < 0.6 && sceneNow != sCamp) horn();
+                else if (foeVis > 0.5 && contact < 0.5) horn (true);   // the foe calls across the field
+            }
 
             snapAll = false;
             snapPans = false;
@@ -1052,6 +1622,8 @@ namespace lgn
         double levelLin = 1.0, lfeSend = 0.0, xover = 0.0, bpmNow = 120.0;
         double journeyP = 0.0, reach = 40.0, walkS = 0.0, tide = 0.0, ebb = 0.25, milling = 0.3;
         int route = 0;
+        int sceneP = 0, foeSoldiers = 80, nFoe = 16, foeMood = 4;
+        double sceneS = 8.0, foePerBody = 5.0, foeBearP = 0.5, foeDistP = 120.0, foeAppS = 20.0, foePitch = -1.0;
 
         // state
         int ctl = 0;
@@ -1064,6 +1636,23 @@ namespace lgn
         long long lastGlobal = -1;
         bool lastCharge = false, lastFightHigh = false;
         double bRelAz[NBan] {}, bRelD[NBan] {};
+        // the scene and the foe
+        MoodP frMo {}, foMo {};                         // each army's mood, sliding between scenes
+        int moodShown = 0, sceneNow = -1, foeState = 0, toneTick = 0;
+        double sceneT = 0.0, paceNow = 1.0, hornDue = -1.0, travel = 0.0;
+        double foeAz = 0.0, foeD = 200.0, foeVis = 0.0, foeVisT = 0.0, contact = 0.0, ambushAz = 1.5, foeStartD = 120.0;
+        double foeRelAz = 0.0, foeRelD = 0.0, fPhase = 0.0, fSpm = 0.0, foeExcite = 0.0;
+        long long fLastGlobal = -1;
+        bool foeRunning = false;
+        double campNow = 0.0, campAmt = 0.6, bedsAmt = 0.7, ambAmt = 0.4;
+        // the campaign
+        int arcP = 0, envP = 0, nLegs = 0, legNow = -1, lastSceneP = -1, takenScene = 0;
+        double lengthS = 600.0, campT = 0.0, hostSec = 0.0, planKey = -1.0, foeBearEff = 0.5, legDur = 1.0e9;
+        bool clockFree = false, travelOn = true, taken = false;
+        std::array<Leg, MaxLegs> legs {};
+        std::array<Bed, kBeds> beds {};
+        sk::Forge forge;
+        bool fromInput = true;
         sk::Rng gRng;
         sk::Drift ebbDrift;
         bool foldListen = false;

@@ -24,7 +24,8 @@ namespace sk::ui
         return true;
     }
 
-    struct BankDef { const char* name; int first; int count; };
+    // tileNames (opt-in): what each empty tile of the bank is for ("fire", "air"), drawn instead of "+"
+    struct BankDef { const char* name; int first; int count; const char* const* tileNames = nullptr; };
 
     template <class Proc>
     class SoundBank : public juce::Component, public juce::FileDragAndDropTarget
@@ -47,6 +48,14 @@ namespace sk::ui
             if (changed) repaint();
         }
 
+        // opt-in: which slots were built from the input (SkForge.h). They show as "from input", and a
+        // dropped or chosen file takes them like an empty tile.
+        void setForged (const std::vector<bool>& f)
+        {
+            if (f.size() < lens.size()) return;
+            if (forged != f) { forged = f; repaint(); }
+        }
+
         int filled() const { int n = 0; for (auto f : lens) if (f > 0.0f) ++n; return n; }
         std::function<void()> onChanged;
 
@@ -63,7 +72,17 @@ namespace sk::ui
                     const auto t = tileArea ((int) r, k).toFloat();
                     const int slot = defs[r].first + k;
                     const float len = lens[(size_t) slot];
-                    if (len > 0.0f)
+                    if (len > 0.0f && isForged (slot))
+                    {
+                        g.setColour (skc::steel.withAlpha (0.14f));
+                        g.fillRoundedRectangle (t, 3.0f);
+                        g.setColour (skc::steel.withAlpha (0.55f));
+                        g.drawRoundedRectangle (t, 3.0f, 1.0f);
+                        g.setColour (skc::dim);
+                        g.setFont (skc::sans (8.5f));
+                        g.drawFittedText ("from input", t.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, 0.7f);
+                    }
+                    else if (len > 0.0f)
                     {
                         g.setColour (skc::brass.withAlpha (0.22f));
                         g.fillRoundedRectangle (t, 3.0f);
@@ -83,8 +102,16 @@ namespace sk::ui
                         g.setColour (skc::border);
                         g.drawRoundedRectangle (t, 3.0f, 1.0f);
                         g.setColour (skc::dim);
-                        g.setFont (skc::sans (11.0f));
-                        g.drawText ("+", t, juce::Justification::centred, false);
+                        if (defs[r].tileNames != nullptr)
+                        {
+                            g.setFont (skc::sans (8.5f));
+                            g.drawFittedText (juce::String ("+ ") + defs[r].tileNames[k], t.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.7f);
+                        }
+                        else
+                        {
+                            g.setFont (skc::sans (11.0f));
+                            g.drawText ("+", t, juce::Justification::centred, false);
+                        }
                     }
                 }
             }
@@ -101,7 +128,7 @@ namespace sk::ui
             {
                 if (! tileArea (r, k).contains (e.getPosition())) continue;
                 const int slot = defs[(size_t) r].first + k;
-                if (lens[(size_t) slot] <= 0.0f && ! e.mods.isPopupMenu()) { browse (r, slot); return; }
+                if ((lens[(size_t) slot] <= 0.0f || isForged (slot)) && ! e.mods.isPopupMenu()) { browse (r, slot); return; }
                 juce::PopupMenu m;
                 m.addItem (1, "Replace with a sound file...");
                 m.addItem (2, "Clear this sound", lens[(size_t) slot] > 0.0f);
@@ -160,6 +187,7 @@ namespace sk::ui
             return -1;
         }
         void setHover (int r) { if (r != hover) { hover = r; repaint(); } }
+        bool isForged (int slot) const { return (size_t) slot < forged.size() && forged[(size_t) slot]; }
 
         juce::String slotName (int slot) const { return proc.state->state.getProperty ("bankName" + juce::String (slot), "").toString(); }
 
@@ -196,7 +224,7 @@ namespace sk::ui
                 if (target < 0 || next > 0)
                 {
                     target = -1;
-                    for (int k = 0; k < d.count && target < 0; ++k) if (lens[(size_t) (d.first + k)] <= 0.0f) target = d.first + k;
+                    for (int k = 0; k < d.count && target < 0; ++k) if (lens[(size_t) (d.first + k)] <= 0.0f || isForged (d.first + k)) target = d.first + k;
                     if (target < 0) target = d.first + (rolling++ % d.count);
                 }
                 juce::String err;
@@ -219,6 +247,7 @@ namespace sk::ui
         double maxSeconds;
         int widest = 1, hover = -1, rolling = 0;
         std::vector<float> lens;
+        std::vector<bool> forged;
         std::unique_ptr<juce::FileChooser> chooser;
     };
 }

@@ -1,6 +1,6 @@
 # Gnomicide: a horde of tiny gnomes made of your sound (Cantrip, VST3)
 
-summoner_add_plugin(Gnomicide Gnmc Fx
+summoner_add_plugin(Gnomicide Gnmc "Pitch Shift|Generator"
     ${CMAKE_CURRENT_LIST_DIR}/Source/GnomicideProcessor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/GnomicideProcessor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/GnomicideEditor.cpp

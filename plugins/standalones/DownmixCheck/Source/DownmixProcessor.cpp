@@ -1,4 +1,5 @@
 #include "DownmixProcessor.h"
+#include "SummonerKit/SkStandalone.h"
 #include "DownmixEditor.h"
 #include <cmath>
 
@@ -232,27 +233,14 @@ juce::AudioProcessorEditor* DownmixCheckAudioProcessor::createEditor()
 
 void DownmixCheckAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    apvts.state.setProperty ("preset", currentPreset.load(), nullptr);
-    auto state = apvts.copyState();
-    editorState.save (state);
-    std::unique_ptr<juce::XmlElement> xml (state.createXml());
-    copyXmlToBinary (*xml, destData);
+    sk::sa::saveState (apvts, editorState, currentPreset.load(), destData);
 }
 
 void DownmixCheckAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
-
-    if (xml != nullptr && xml->hasTagName (apvts.state.getType()))
-    {
-        auto tree = juce::ValueTree::fromXml (*xml);
-        editorState.load (tree);
-        apvts.replaceState (tree);
-        currentPreset.store (juce::jlimit (0, numPresets - 1, (int) apvts.state.getProperty ("preset", 0)));
-    }
+    const int p = sk::sa::loadState (apvts, editorState, data, sizeInBytes, numPresets);
+    if (p >= 0)
+        currentPreset.store (p);
 }
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
-{
-    return new DownmixCheckAudioProcessor();
-}
+SK_STANDALONE_ENTRY (DownmixCheckAudioProcessor)

@@ -17,6 +17,7 @@ namespace sgc
         pCries, pRoar, pDrums, pHorns, pDrumSync,
         pPitchSpread, pVariation,
         pReverb, pDecay, pLevel, pDry, pCeiling,
+        pFromInput,
         kNumParams
     };
 
@@ -86,6 +87,7 @@ namespace sgc
         sk::cont ("level",       "Battle Level",   -24.0f,  12.0f, 0.1f,   0.0f, 1, "dB"),
         sk::cont ("dry",         "Dry",              0.0f, 100.0f, 1.0f,   0.0f, 0, "%"),
         sk::cont ("ceiling",     "Ceiling",        -12.0f,   0.0f, 0.1f,  -1.0f, 1, "dB"),
+        sk::toggle ("fromInput", "Build From Input", true),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -190,6 +192,7 @@ namespace sgc
             case pLevel: return "Level of the battle.";
             case pDry: return "Your original sound mixed in.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
+            case pFromInput: return "Siegecraft listens to its track and builds its banks from what it hears: hits become steel, impacts, hooves, drums and siege booms, voices become soldiers, horns and the crowd's roar, noise becomes arrows in flight; renewed as you play. Sounds you load always come first; an empty slot fills from your input. Off: only your loaded sounds.";
             default: return "";
         }
     }

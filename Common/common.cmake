@@ -31,6 +31,9 @@ target_include_directories(SummonerKit INTERFACE ${CMAKE_CURRENT_LIST_DIR}/Sourc
 target_link_libraries(SummonerKit INTERFACE AudioSummonerCommon SummonerKitFonts)
 target_compile_definitions(SummonerKit INTERFACE GRIMOIRE_DEFAULT_STYLE=1)
 
+# Plugin descriptions (SUMMONER_DESC_<Name>), used by every plugin.cmake.
+include(${CMAKE_CURRENT_LIST_DIR}/descriptions.cmake)
+
 # summoner_version(<Name> <out var>): the plugin's version from plugins/<group>/<Name>/VERSION
 # (one line, e.g. 1.0.0). Every plugin has one; see VERSIONS.md.
 function(summoner_version NAME OUT)
@@ -48,9 +51,13 @@ function(summoner_version NAME OUT)
     set(${OUT} "${_version}" PARENT_SCOPE)
 endfunction()
 
-# summoner_add_plugin(<Name> <4-char code> <VST3 category> <source files...>)
+# summoner_add_plugin(<Name> <4-char code> <VST3 categories> <source files...>)
+# Categories: one or more VST3 sub-categories separated by '|', the main one first,
+# e.g. "Pitch Shift|Modulation" (Fx is always added first).
 function(summoner_add_plugin NAME CODE CATEGORY)
     summoner_version(${NAME} _version)
+    string(REPLACE "|" ";" _cats "${CATEGORY}")
+    list(REMOVE_ITEM _cats Fx)
 
     juce_add_plugin(${NAME}
         VERSION "${_version}"
@@ -63,7 +70,8 @@ function(summoner_add_plugin NAME CODE CATEGORY)
         NEEDS_MIDI_INPUT FALSE
         NEEDS_MIDI_OUTPUT FALSE
         COPY_PLUGIN_AFTER_BUILD FALSE
-        VST3_CATEGORIES Fx "${CATEGORY}"
+        VST3_CATEGORIES Fx ${_cats}
+        DESCRIPTION "${SUMMONER_DESC_${NAME}}"
     )
     target_sources(${NAME} PRIVATE ${ARGN})
     target_compile_definitions(${NAME} PUBLIC

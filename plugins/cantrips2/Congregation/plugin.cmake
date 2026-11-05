@@ -1,6 +1,6 @@
 # Congregation: a murmuring cult that sings in your key, rendered as seamless loops for your game (Cantrip II, VST3)
 
-summoner_add_plugin(Congregation Cong Fx
+summoner_add_plugin(Congregation Cong "Generator|Spatial"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CongregationProcessor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/CongregationProcessor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CongregationEditor.cpp

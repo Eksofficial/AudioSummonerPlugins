@@ -13,7 +13,8 @@ juce_add_plugin(Loudmark
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
-    VST3_CATEGORIES Fx Analyzer
+    VST3_CATEGORIES Fx Analyzer Mastering Dynamics
+    DESCRIPTION "${SUMMONER_DESC_Loudmark}"
 )
 
 target_sources(Loudmark PRIVATE
