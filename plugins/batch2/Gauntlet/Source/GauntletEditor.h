@@ -47,7 +47,7 @@ private:
 
     // geometry (map pixels)
     int lanesShown() const { return view.boss ? gnt::kAllLanes : gnt::kLanes; }
-    float laneWidth() const { return lanesShown() == 5 ? 68.0f : 75.0f; }
+    float laneWidth() const { return lanesShown() == 5 ? 60.0f : 75.0f; }
     float depthScale (float t) const;                       // t = beats ahead / lookahead (0 = the line)
     float yAt (float t) const;
     float laneX (int lane, float s) const;                  // lane centre at perspective scale s
