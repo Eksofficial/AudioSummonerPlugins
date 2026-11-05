@@ -23,6 +23,8 @@ Nothing here touches DSP, parameters or presets: only layout, drawing and labels
 | 01c2bd1 | Masonry 1.1.0 -> 1.1.1 | Surface legend (W E N S FLOOR CEIL 2ND/3RD) starts at x=96 so it no longer prints over the DIRECT label | MasonryEditor.cpp (legend block) |
 | 01c2bd1 | Masonry, Pan71 1.0.0 -> 1.0.1 | Credit line ("Made by...") moved to x=260, width kW-520 so it is not under the Headphone Preview switch (same as Hollow) | MasonryEditor.cpp, PanEditor.cpp (`paint`) |
 | d81e6ca | Kit (SkCantrip.h `PresetChip`); Bonecrawl, Bramble, Gnomicide, ItsComing, Polymorph, Mimic, GoblinGate, SirLongbody patch-bumped | Preset names longer than the chip fits draw at scale 1 instead of being truncated ("APPRENTIC." -> "APPRENTICE PASTURE"). Names that fit are unchanged. Revert this commit to restore the truncation | SkCantrip.h |
+| bd5b731 | Siegecraft, Descent (version bumps are in bf9b2eb) | Siegecraft: empty-bank help text shortened (it was cut off with "..."). Descent: dark panel (`window`, alpha 0.7) behind the start-screen intro paragraph | SiegecraftEditor.cpp, DescentEditor.cpp |
+| bf9b2eb | Kit (SkUI.h `TextButton` tab branch); all 14 batch1-3 plugins patch-bumped | Tab names use `drawFittedText` in a 5 px-margin cell (2 px, min scale 0.5, for 7-8 tab rows). Fixes touching/ellipsized tabs in Legion, Siegecraft, Descent, Gauntlet. Revert to restore the old drawText | SkUI.h |
 
 ## Seen, not changed (needs a decision)
 - DownmixCheck: "7.1"/"5.1" use old-style numerals in the Grimoire font, so they look smaller than "STEREO"/"MONO". Font limitation.
@@ -32,3 +34,7 @@ Nothing here touches DSP, parameters or presets: only layout, drawing and labels
 - Note: the VERSIONS.md lines for the PresetChip change are in 01c2bd1, not d81e6ca.
 
 (Entries above are added as each further plugin is fixed.)
+
+## Not fixed on main (lives on branch ccr-5e82fb01-hwx88k, unmerged)
+- Gauntlet 1.3.0: 8 tabs crammed (the kit tab fix above should help once merged); PERFECT lane text reaches the highway edge; TAKE I / LATENCY readouts touch the baseline; Lorenz trail crosses "waiting for audio".
+- Descent 1.2.0: gold trail crosses the intro text.
