@@ -35,6 +35,7 @@ Nothing here touches DSP, parameters or presets: only layout, drawing and labels
 
 (Entries above are added as each further plugin is fixed.)
 
-## Not fixed on main (lives on branch ccr-5e82fb01-hwx88k, unmerged)
-- Gauntlet 1.3.0: 8 tabs crammed (the kit tab fix above should help once merged); PERFECT lane text reaches the highway edge; TAKE I / LATENCY readouts touch the baseline; Lorenz trail crosses "waiting for audio".
-- Descent 1.2.0: gold trail crosses the intro text.
+| fb6f40a | Gauntlet 1.3.1 -> 1.3.2 | `drawResults` only when a view exists (idle showed four PERFECT popups); dark backing behind "waiting for audio" | GauntletEditor.cpp |
+
+## Seen on the merged Gauntlet 1.3.x / Descent 1.2.x, not changed
+- Gauntlet: the highway baseline ends right against the "LATENCY" readout in the right column; HUD text is very small. (The 8-tab crowding is fixed by the kit tab change; the Descent intro is readable now with the backing panel.)
