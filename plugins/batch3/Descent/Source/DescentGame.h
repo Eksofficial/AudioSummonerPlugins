@@ -48,18 +48,18 @@ namespace dsc::game
     {
         double strike = 2.6;           // your damage per beat at a full cure, before power
         double powerK = 0.07;          // + this per point of power
-        double qExp = 1.3;             // cure -> damage curve (above 1: half a cure is less than half the damage)
+        double qExp = 1.0;             // cure -> damage curve (above 1: half a cure is less than half the damage)
         double drain = 0.42;           // blood per beat, per point of the enemy's attack, at a fully leaking curse
         double partingK = 0.30;        // the parting blow of an enemy that escapes (x its attack x the HP it kept)
         double tierHp[3] = { 1.0, 0.95, 0.85 };
-        double actHp[3] = { 1.0, 0.45, 0.3 };     // deeper enemies' 1.x blood, brought to the 2.0 damage scale
-        double actAtk[3] = { 1.0, 0.5, 0.4 };
+        double actHp[3] = { 1.0, 0.38, 0.27 };     // deeper enemies' 1.x blood, brought to the 2.0 damage scale
+        double actAtk[3] = { 1.0, 0.48, 0.38 };
         double depthBase[3] = { 0.65, 0.8, 0.95 };   // curse depth by act
         double depthTier = 0.08;       // + this per tier
         double diffDepth[3] = { 0.8, 1.0, 1.1 };
         double wardK = 0.12;           // ward per beat per point of guard
         double invokeAmt = 0.3;        // an invoke's boost (x strength x the gesture), as rite amount
-        double parryCure = 0.3;        // a family parries a curse if one of its rites cures this much of it
+        double parryCure = 0.25;       // a family parries a curse if one of its rites cures this much of it
         double weaken = 0.88;          // a well cured curse loses this much depth per bar
         int resolveBeats = 2;          // a Resolve pip comes back every this many beats
     };
@@ -1198,7 +1198,7 @@ namespace dsc::game
         string save() const
         {
             std::ostringstream o;
-            o.precision (9);
+            o.precision (17);
             o << "D2 " << seed << ' ' << rng.s << ' ' << difficulty << ' ' << act << ' ' << floor << ' ' << at << ' ' << screen << ' ' << hp << ' ' << maxHp << ' ' << souls
               << ' ' << (int) daily << ' ' << (int) sandbox << ' ' << (int) started << ' ' << elitesKilled << ' ' << bossesKilled << ' ' << floorsCleared
               << ' ' << enemy << ' ' << enemyHp << ' ' << enemyMaxHp << ' ' << ward << ' ' << beat << ' ' << charge << ' ' << frenzy << ' ' << attacks << ' ' << (int) blessedThisFight

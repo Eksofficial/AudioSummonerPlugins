@@ -43,6 +43,17 @@ alone, -1 none), `params()`, `presets()`, `name()`, `tailSeconds()`,
 With `hasMemory`: `memSlots()`, `memSlotCap()`, `memAudio()`, `memMeta()` (3
 floats per slot: length, peak, flag), `memorySwapped()`, `setCaptureAllowed()`.
 
+Optional extra state (`HasExtra`, detected at compile time): an engine with
+`std::string saveExtra() const` and `bool loadExtra (const std::string&)` has
+it saved as the state tree's `extra` property. `saveExtra()` runs on the
+message thread under `memoryLock`; the audio thread only try-enters that lock
+and holds it for the block (UI events wait in the queue while a save holds
+it). `loadExtra()` stages (returns false if an earlier restore is still
+staged: the processor retries every 50 ms) and the engine takes it in at its
+next `setParams()`; until then a save writes the staged text back unchanged.
+Engines without both functions compile exactly as before. Gauntlet (takes,
+best scores).
+
 Cantrips and rites no longer show Headphones or LFE send in the drawer (the parameters remain). Traits may set an optional `kKeepParam`, a second parameter presets leave alone (ONO: Source).
 
 The processor also adds `bypass`, `headphones`, `lfe`, `lock` after the
