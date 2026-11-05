@@ -28,10 +28,17 @@
 // Optional: maxLatencySamples(): the engine's latency may change at run time
 // (getLatencySamples() is checked every block, never above this); the host
 // is told on the message thread.
+// Optional: std::string saveExtra() const and bool loadExtra (const std::string&):
+// engine state of its own (Gauntlet's takes) saved with the session. saveExtra()
+// runs on the message thread under memoryLock (the audio thread only try-enters
+// it and holds it for the block; UI events wait while it is held). loadExtra()
+// stages the state (false: an earlier one is still staged, retried shortly) and
+// the engine takes it in at its next setParams().
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 #include <atomic>
+#include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -158,6 +165,15 @@ namespace sk
     template <class D>
     struct HasMaxLatency<D, std::void_t<decltype (std::declval<const D&>().maxLatencySamples())>> : std::true_type {};
 
+    // Does the engine keep extra state of its own? (optional Dsp::saveExtra() -> std::string,
+    // Dsp::loadExtra (const std::string&) -> bool). Saved as the "extra" property of the state
+    // tree, read under memoryLock (the audio thread only try-enters it). Engines without both
+    // are untouched: every line below that uses it is behind `if constexpr`.
+    template <class D, class = void> struct HasExtra : std::false_type {};
+    template <class D>
+    struct HasExtra<D, std::void_t<decltype (std::string (std::declval<const D&>().saveExtra())),
+                                   decltype (bool (std::declval<D&>().loadExtra (std::declval<const std::string&>())))>> : std::true_type {};
+
     template <class X> bool licensedFor()
     {
         if constexpr (HasProduct<X>::value) return sk::lic::isLicensed (X::product);
@@ -275,9 +291,10 @@ namespace sk
                 return;
 
             bool memLocked = false;
+            if constexpr (lockAudio)
+                memLocked = memoryLock.tryEnter();
             if constexpr (T::hasMemory)
             {
-                memLocked = memoryLock.tryEnter();
                 if (memLocked && stagedReady.exchange (false))
                 {
                     std::swap (dsp.memAudio(), stagedAudio);
@@ -308,7 +325,7 @@ namespace sk
                 dsp.setTransport (bpm, ppq, playing);
             if (locked && playing && ! wasPlaying) restartPending = true;
             wasPlaying = playing;
-            if (restartPending && (! T::hasMemory || memLocked))
+            if (restartPending && (! lockAudio || memLocked))
             {
                 restartEngine();
                 restartPending = false;
@@ -320,7 +337,8 @@ namespace sk
 
             if constexpr (HasEvent<Dsp>::value)
             {
-                const int n = evFifo.getNumReady();
+                // an engine with extra state: its edits wait (in the queue) while the state is being saved
+                const int n = (HasExtra<Dsp>::value && ! memLocked) ? 0 : evFifo.getNumReady();
                 if (n > 0)
                 {
                     const auto r = evFifo.read (n);
@@ -332,6 +350,11 @@ namespace sk
             float v[N];
             for (int i = 0; i < N; ++i) v[i] = raw[(size_t) i]->load();
             dsp.setParams (v);
+            if constexpr (HasExtra<Dsp>::value)
+            {
+                // setParams() takes in a state staged by loadExtra(): from now on saveExtra() says it
+                if (memLocked && extraState.load() == 1) extraState.store (0);
+            }
             if constexpr (HasMaxLatency<Dsp>::value)
             {
                 const int nl = juce::jlimit (0, juce::jmax (0, (int) dryDelay.size() / sk::MaxOut - 1), dsp.getLatencySamples());
@@ -707,6 +730,18 @@ namespace sk
                 }
             }
 
+            if constexpr (HasExtra<Dsp>::value)
+            {
+                std::string extra;
+                {
+                    const juce::SpinLock::ScopedLockType lock (memoryLock);
+                    // a restore the engine has not taken in yet is saved as it came
+                    extra = extraState.load() == 0 ? dsp.saveExtra() : extraText;
+                }
+                if (! extra.empty())
+                    st.setProperty ("extra", juce::String::fromUTF8 (extra.c_str(), (int) extra.size()), nullptr);
+            }
+
             std::unique_ptr<juce::XmlElement> xml (st.createXml());
             copyXmlToBinary (*xml, destData);
         }
@@ -719,6 +754,12 @@ namespace sk
             auto tree = juce::ValueTree::fromXml (*xml);
             const juce::var mem = tree.getProperty ("memory");
             tree.removeProperty ("memory", nullptr);
+            juce::String extra;
+            if constexpr (HasExtra<Dsp>::value)
+            {
+                extra = tree.getProperty ("extra").toString();
+                tree.removeProperty ("extra", nullptr);
+            }
             uiScale = juce::jlimit (0.7f, 2.5f, (float) (double) tree.getProperty ("uiScale", 1.0));
             tree.removeProperty ("uiScale", nullptr);
             apvts.replaceState (tree);
@@ -736,6 +777,21 @@ namespace sk
             {
                 if (auto* mb = mem.getBinaryData())
                     importMemory (*mb);
+            }
+
+            if constexpr (HasExtra<Dsp>::value)
+            {
+                // the engine stages it; it lands at the next block (or, if an earlier restore
+                // is still waiting, a moment later: see ExtraRetry)
+                const std::string s = extra.toStdString();
+                const juce::SpinLock::ScopedLockType lock (memoryLock);
+                extraText = s;
+                if (dsp.loadExtra (s)) extraState.store (1);
+                else { extraState.store (2); extraRetry.startTimer (50); }
+            }
+            else
+            {
+                juce::ignoreUnused (extra);
             }
         }
 
@@ -971,6 +1027,30 @@ namespace sk
         float hopIn = 0.0f, hopOut = 0.0f;
 
         juce::SpinLock memoryLock;
+        // the audio thread holds memoryLock (try-enter) for memory and for extra engine state
+        static constexpr bool lockAudio = T::hasMemory || HasExtra<Dsp>::value;
+
+        // Extra engine state (only with HasExtra): 0 = the engine holds it, 1 = staged, waiting
+        // for a block, 2 = staging refused (an earlier restore still waits), retried by the timer.
+        std::string extraText;
+        std::atomic<int> extraState { 0 };
+        struct ExtraRetry : juce::Timer
+        {
+            explicit ExtraRetry (SkProcessor& o) : owner (o) {}
+            void timerCallback() override
+            {
+                if constexpr (HasExtra<Dsp>::value)
+                {
+                    const juce::SpinLock::ScopedLockType lock (owner.memoryLock);
+                    if (owner.extraState.load() != 2) { stopTimer(); return; }
+                    if (owner.dsp.loadExtra (owner.extraText)) { owner.extraState.store (1); stopTimer(); }
+                }
+                else stopTimer();
+            }
+            SkProcessor& owner;
+        };
+        ExtraRetry extraRetry { *this };
+
         std::vector<float> stagedAudio, stagedMeta;
         std::atomic<bool> stagedReady { false };
         std::unique_ptr<std::pair<std::vector<float>, std::vector<float>>> pendingPacked;

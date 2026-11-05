@@ -9,35 +9,40 @@ left, the map on the right, gilt-cornered panels, bookmark tabs, diamond
 slider thumbs and a "Book II" seal by the title. Both Classic and Grimoire
 styles work in it.
 
-## Gauntlet - four rites, four effects
-A chain of four slots, each holding a small ritual you play with the mouse.
-Nothing plays by itself: a rite nobody is playing rests and lets the sound
-through. Click a slot in the chain to play it (its settings open on the left);
-click its arrow to change it. Drawn in thin lines like Warband's map.
-- **The Wisp Circle (delay)**: click inside the circle to cast a wisp (up to
-  12 at once). Every strike on the ring is an echo, on the beat grid: the top
-  brighter, the bottom warmer, a rune an octave up. The mark where it struck
-  pulses when its echo plays. Grains last up to 2 s, and up to 64 play at once.
-- **The Drowned Well (filter)**, fishing like Stardew Valley: hold to charge
-  the cast and let go (power is depth, and depth is the cutoff). When the "!"
-  shows, click. Then the creature fights in a column beside the well: hold to
-  lift your light, let go to let it sink, and keep the creature inside it to
-  fill the binding meter (losing it drains the meter). In the fight the
-  creature IS the filter: its height is the cutoff, and it darts on the beat
-  (Tug Groove), so the sound jumps with it. The line's resonance builds as you
-  bind it and squeals when it escapes your light; binding it rings the filter
-  open. Deeper casts and Fish Strength hook wilder things (from a pale eel to
-  the well's own heart) with a smaller light. Space casts quickly.
-- **The Brazier (saturation)**: click a sigil to offer it to the fire (Ember
-  tube, Bone fuzz, Frost fold, Venom octave, Moss tape); hold and circle the
-  bowl to stoke it (heat is drive). Too hot and it hungers: feedback and
-  crackle. Right-click the bowl to smother it. It all cools off.
-- **Bone Casting (stutter)**: click the altar to cast three bones; on the next
-  beat they become a stutter (slice, effect, hold). Pairs reverse, runs
-  ratchet, three alike stop the tape. Click a bone to keep it and cast the
-  rest. **Keep Playing** (its settings) keeps the stutter going, a fresh slice
-  every hold, until you cast again or right-click the altar.
-- **???** There is a fifth rite. It is not listed anywhere until it wakes.
+## Gauntlet 2.0 - a rhythm run on your own track
+The plugin finds the hits in the audio coming in and sends them down four
+lanes; you strike them as they arrive and each strike throws that lane's
+effect onto that exact hit (design: `docs/REWORK_GAUNTLET_DESCENT.md`).
+- **Lanes**: Wisp (echo throws, from the highs), Well (a resonant sweep on
+  sustained sound; its held notes are a path you steer), Brazier (heat from
+  the lows: tube, fuzz, wavefold, bitcrush; overheat chokes), Bones (stutter
+  from the mid body; three strikes cast a rune). The ??? lane (the Hungering
+  Rune) wakes as a boss after three rounds at 90 %+.
+- **Playing**: keys `D F J K` (click the map first so it hears them) or click
+  a lane; hold for held notes; drag on the Well lane, or right-drag anywhere,
+  to steer its path; Space strikes the ??? lane in a boss round only (so it
+  stays the host's transport otherwise). Perfect / Good / Late show on the
+  line. The audio is delayed by the Lookahead (reported as latency);
+  Prediction gives zero latency from earlier bars.
+- **It plays by itself**: the Familiar plays the lanes you leave (skill
+  0-100 %); the selected take plays back when you are not playing, so renders
+  match what you played. Takes and best scores are saved with the project.
+- **The run**: streak tiers 1x-8x add Fury layers (width, reverb bloom,
+  drive, octave halo, Ascension for 8 beats); a broken streak falls. Rounds of
+  8 bars each carry a trial; clear it and pick one of three perks (perks are
+  parameters, so renders hear them).
+- **The look** (`SkInk.h`): black ground, a gold Lorenz butterfly behind a
+  perspective highway (faster and fuller with the tier, spun up by Ascension,
+  collapsing in the Fall), ring notes, curved held notes, an ink bloom in the
+  lane's colour on each Perfect, a thin monospace HUD (equations, streak,
+  score, the trial, Fury layers, lane state, the take). Paint cost is watched
+  and the quality steps down (and the frame rate from 60 to 30) when it runs
+  over.
+- **Pages**: RUN (the four takes: select, REC, clear a lane or all, NEW RUN;
+  bests; perks held), CHART (lookahead, prediction, sensitivity and band per
+  lane), PLAY (Familiar, skill, input offset, take), WISP (Wisp and Well),
+  FIRE (Brazier and Bones), FURY, PERKS (and ???), OUT. Knobs: the four lane
+  mixes, Familiar skill, Dry/Wet, Output.
 
 ## Castbound - one sound becomes a whole spell
 Drop a sound on the map (or click the sound card), or press **ARM INPUT** and
@@ -171,6 +176,8 @@ deleted. Dragged ones are kept, because many DAWs play the file from there.
   The original plugins don't set it and look the same as before.
 - `SkCapture.h` (new): ARM INPUT for the one-shot plugins (Castbound,
   Loot): records the next thing played into memory slot 0.
-- `SkProcessor.h`: `loadMemory` / `readMemory`, and an optional
-  `Dsp::setTransport (bpm, ppq, playing)` for tempo-synced engines (Gauntlet).
+- `SkProcessor.h`: `loadMemory` / `readMemory`, an optional
+  `Dsp::setTransport (bpm, ppq, playing)` for tempo-synced engines (Gauntlet),
+  and optional `Dsp::saveExtra()` / `loadExtra()` engine state saved with the
+  session (Gauntlet's takes; see `KIT.md`).
 - CI: `.github/workflows/build-gauntlet.yml`, `-castbound`, `-leviathan`, `-loot`, `-lich`, `-portal`.

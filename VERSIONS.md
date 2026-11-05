@@ -25,7 +25,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.0.1 | Gauntlet | 1.2.2 |
+| QuickSolo71 | 1.0.1 | Gauntlet | 1.3.1 |
 | Upmix71 | 1.2.1 | Castbound | 1.1.2 |
 | Matterize | 1.0.1 | Leviathan | 1.3.2 |
 | Warband | 1.3.1 | Loot | 1.0.2 |
@@ -39,7 +39,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | GoblinGate | 1.1.2 |
 | | | Bramble | 1.0.2 |
 | | | Polymorph | 1.7.3 |
-| Descent | 1.1.2 | SirLongbody | 1.2.2 |
+| Descent | 1.2.1 | SirLongbody | 1.2.2 |
 | Legion | 2.3.1 | Corruption | 1.1.1 |
 | | | Congregation | 1.1.1 |
 | | | Ono | 1.1.2 |
@@ -56,10 +56,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ## Changelog
 Newest first.
 
-### Beastiary 1.2.3, Siegecraft 1.9.1, Haunt 1.1.2, Incant 1.1.2, Hearth 1.1.2, Weathercaller 1.2.2, Gauntlet 1.2.2, Castbound 1.1.2, Leviathan 1.3.2, Loot 1.0.2, Lich 1.5.2, Portal 1.2.2, Descent 1.1.2, Legion 2.3.1 (2026-11-05, pushed; not built or auditioned yet)
+### Beastiary 1.2.3, Siegecraft 1.9.1, Haunt 1.1.2, Incant 1.1.2, Hearth 1.1.2, Weathercaller 1.2.2, Gauntlet 1.3.1, Castbound 1.1.2, Leviathan 1.3.2, Loot 1.0.2, Lich 1.5.2, Portal 1.2.2, Descent 1.2.1, Legion 2.3.1 (2026-11-05, pushed; not built or auditioned yet)
 - Kit tab strip (`SkUI.h`): tab names are fitted inside their own cell (5 px margin; 2 px for the 7-8 tab rows) so long names (SOUNDS, CAMPAIGN, UNLOCKS) no longer touch the next tab. Names that already fit look the same.
 - Siegecraft: the empty-bank help text is shorter so it is no longer cut off with "...".
 - Descent: a dark panel behind the start-screen intro so the torch glow does not wash it out.
+
+### Gauntlet 1.3.0, Descent 1.2.0 (2026-11-05, pushed; not built or auditioned yet)
+Reworks from `docs/REWORK_GAUNTLET_DESCENT.md`. Parameters were removed and renamed (nothing has shipped, so MINOR); old Gauntlet sessions do not map onto the new lanes, old Descent sessions open but write rite Levels on first open.
+- **Gauntlet**: a rhythm run on your own track. Four lanes (Wisp, Well, Brazier, Bones) fed by hit detection per band, lookahead delay reported as latency (or Prediction), strike with D F J K or the mouse; Familiar autoplayer on by default; four takes recorded against song position and replayed so renders match; streak and Fury tiers, the Fall, 8-bar rounds with trials and perks, score and stars, the ??? Rune as a boss. Removed: slot1..4, the four minigames. Offline: onsets within 10 ms, no doubles, latency exact, takes byte-identical.
+- **Descent**: the enemies are mix problems. Eight curses (Boom, Mud, Harsh, Dull, Flat, Spiky, Narrow, Gated) are real effects on your track; the Ear measures output against the clean input and damage is how well you cure them. Intent one bar ahead, Resolve and Invoke, parry, boss phases, per-slot rite Levels (III adds a second voice), Curse Level and Quiet Fights, curses off in offline renders. Act I is the run; Acts II and III open as deeper descents. Saves are D2/M2 (D1/M1 still load). Offline: Cultist win rate 11.6% (simple bot); about half of fights end in an escape, to tune by ear.
+- **New look**: amber ink blooms, Lorenz trails, marbled ground, thin monospace HUD (reference images), Descent keeps its sprites.
+- **Kit (opt-in)**: new `SkInk.h`; `SkProcessor` saves an engine's `saveExtra()/loadExtra()` state (Gauntlet's takes). Other plugins unchanged.
+- Untested: JUCE builds (none done), onset quality on real mixes, loudness (Familiar runs hot), curse strength, escape rate.
 
 ### Legion 2.3.0, Siegecraft 1.9.0 (2026-11-04, pushed; not built or auditioned yet)
 - **Build From Input** (new, on by default; SOUNDS tab): both now listen to their track and build their banks from what they hear, live. The input is cut into hits, voices and textures, and each bank bends them toward what it is for. Legion: footsteps, mail, steel, drums, soldiers' voices, horns, camp life, and the beds (fire, talk, beasts, air). Siegecraft: steel, arrows in flight, impacts, hooves, siege booms, voices, drums, horns, the crowd's roar. Empty slots fill first; the takes keep being renewed as you play. **Loaded sounds always come first** and are never touched. Turn it off for loaded sounds only (the built takes are then silent).
