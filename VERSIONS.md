@@ -25,22 +25,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.0.1 | Gauntlet | 1.2.1 |
-| Upmix71 | 1.2.1 | Castbound | 1.1.1 |
-| Matterize | 1.0.1 | Leviathan | 1.3.1 |
-| Warband | 1.3.1 | Loot | 1.0.1 |
-| Beastiary | 1.2.2 | Lich | 1.5.1 |
-| Siegecraft | 1.9.0 | | |
-| Haunt | 1.1.1 | Portal | 1.2.1 |
-| Incant | 1.1.1 | Gnomicide | 1.2.2 |
-| Hearth | 1.1.1 | Mimic | 1.5.3 |
-| Weathercaller | 1.2.1 | Bonecrawl | 1.5.2 |
+| QuickSolo71 | 1.0.1 | Gauntlet | 1.2.2 |
+| Upmix71 | 1.2.1 | Castbound | 1.1.2 |
+| Matterize | 1.0.1 | Leviathan | 1.3.2 |
+| Warband | 1.3.1 | Loot | 1.0.2 |
+| Beastiary | 1.2.3 | Lich | 1.5.2 |
+| Siegecraft | 1.9.1 | | |
+| Haunt | 1.1.2 | Portal | 1.2.2 |
+| Incant | 1.1.2 | Gnomicide | 1.2.2 |
+| Hearth | 1.1.2 | Mimic | 1.5.3 |
+| Weathercaller | 1.2.2 | Bonecrawl | 1.5.2 |
 | | | ItsComing | 1.1.3 |
 | | | GoblinGate | 1.1.2 |
 | | | Bramble | 1.0.2 |
 | | | Polymorph | 1.7.3 |
-| Descent | 1.1.1 | SirLongbody | 1.2.2 |
-| Legion | 2.3.0 | Corruption | 1.1.1 |
+| Descent | 1.1.2 | SirLongbody | 1.2.2 |
+| Legion | 2.3.1 | Corruption | 1.1.1 |
 | | | Congregation | 1.1.1 |
 | | | Ono | 1.1.2 |
 | | | Grindstone | 1.0.2 |
@@ -55,6 +55,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Beastiary 1.2.3, Siegecraft 1.9.1, Haunt 1.1.2, Incant 1.1.2, Hearth 1.1.2, Weathercaller 1.2.2, Gauntlet 1.2.2, Castbound 1.1.2, Leviathan 1.3.2, Loot 1.0.2, Lich 1.5.2, Portal 1.2.2, Descent 1.1.2, Legion 2.3.1 (2026-11-05, pushed; not built or auditioned yet)
+- Kit tab strip (`SkUI.h`): tab names are fitted inside their own cell (5 px margin; 2 px for the 7-8 tab rows) so long names (SOUNDS, CAMPAIGN, UNLOCKS) no longer touch the next tab. Names that already fit look the same.
+- Siegecraft: the empty-bank help text is shorter so it is no longer cut off with "...".
+- Descent: a dark panel behind the start-screen intro so the torch glow does not wash it out.
 
 ### Legion 2.3.0, Siegecraft 1.9.0 (2026-11-04, pushed; not built or auditioned yet)
 - **Build From Input** (new, on by default; SOUNDS tab): both now listen to their track and build their banks from what they hear, live. The input is cut into hits, voices and textures, and each bank bends them toward what it is for. Legion: footsteps, mail, steel, drums, soldiers' voices, horns, camp life, and the beds (fire, talk, beasts, air). Siegecraft: steel, arrows in flight, impacts, hooves, siege booms, voices, drums, horns, the crowd's roar. Empty slots fill first; the takes keep being renewed as you play. **Loaded sounds always come first** and are never touched. Turn it off for loaded sounds only (the built takes are then silent).

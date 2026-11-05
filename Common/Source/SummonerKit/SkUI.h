@@ -999,10 +999,13 @@ namespace sk::ui
             {
                 g.setColour (on ? skc::brass : (over ? skc::text : skc::dim));
                 g.setFont (skc::title (11.5f));
-                if (b.getWidth() < 46.0f)   // seven or eight tabs: squeeze the name to fit (six and fewer draw as before)
-                    g.drawFittedText (getButtonText(), b.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                // drawFittedText only shrinks a name that does not fit, so short names look as before; a long one
+                // (SOUNDS, CAMPAIGN, UNLOCKS) shrinks inside its own cell instead of touching the next tab
+                // (seven or eight tabs, under 46 px each, shrink further and keep a 2 px gap)
+                if (b.getWidth() < 46.0f)
+                    g.drawFittedText (getButtonText(), b.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.5f);
                 else
-                    g.drawText (getButtonText(), b, juce::Justification::centred, false);
+                    g.drawFittedText (getButtonText(), b.reduced (5.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
                 if (on) g.fillRect (b.getCentreX() - 14.0f, b.getBottom() - 2.0f, 28.0f, 2.0f);
                 return;
             }
