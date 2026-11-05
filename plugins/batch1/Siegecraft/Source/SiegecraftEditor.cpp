@@ -365,11 +365,9 @@ void SiegeMap::paint (juce::Graphics& g)
                      "to place them and drag YOU along the dotted route.", false);
         else if (have == 0)
             infoBox (g, { 12.0f, 44.0f, b.getWidth() - 60.0f, 84.0f },
-                     "BRING YOUR OWN SOUNDS (or turn Build From Input on, on the SOUNDS tab). Siegecraft makes none itself. Open the SOUNDS tab and load files into each bank: "
-                     "Steel (sword and shield clashes), Flight (arrow whistles, shell rushes), Impacts, Hooves, Siege (cannon, trebuchet), "
-                     "Voices (shouts, screams, grunts), Drums, Horns and Crowd (roars, battle ambience). Or just drop sound files on the "
-                     "SOUNDS tab. A bank with nothing in it stays silent. Then drag the regiments on the map to place them "
-                     "and drag YOU along the dotted route to walk through the battle.", false);
+                     "BRING YOUR OWN SOUNDS (or turn Build From Input on, on the SOUNDS tab). Siegecraft makes none itself. "
+                     "Load files into each bank on the SOUNDS tab: Steel, Flight, Impacts, Hooves, Siege, Voices, Drums, Horns, Crowd "
+                     "(an empty bank stays silent). Then drag the regiments on the map to place them.", false);
     }
 
     legend (g, { 12.0f, 12.0f }, { { skc::spark, 3.0f, false, "Steel" }, { skc::text, 1.5f, false, "Arrows" },

@@ -805,6 +805,7 @@ void DescentPit::drawEnd (juce::Graphics& g, bool won)
 void DescentPit::drawStart (juce::Graphics& g)
 {
     title (g, "DESCENT", 50.0f, 34.0f, kGilt.brighter (0.15f));
+    window (g, { 50.0f, 98.0f, (float) getWidth() - 100.0f, 64.0f }, 0.7f);   // backing, so the torch glow does not wash out the text
     g.setFont (skc::sans (13.0f));
     say (g, "You are a cultist going down. Every rite you take is an effect on your track, and the way you fight. "
             "Goblins and skeletons first; then the heroes come for you.", { 60.0f, 104.0f, (float) getWidth() - 120.0f, 52.0f }, juce::Justification::centred, kInk, 3);
