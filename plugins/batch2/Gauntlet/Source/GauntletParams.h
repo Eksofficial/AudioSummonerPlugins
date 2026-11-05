@@ -58,7 +58,10 @@ namespace gnt
         evTakeClear,     // a = take (0..3), b = lane (-1 = the whole take)
         evNewRun,        // score, streak, rounds and offers start again
         evTakeBegin,     // a = take: empty it before a restore with evTakePut
-        evTakePut        // a = tick (exact up to 2^24), b = take * 8 + lane, c = kind * 65536 + value
+        evTakePut,       // a = tick (exact up to 2^24), b = take * 8 + lane, c = kind * 65536 + value
+        evTakeSync,      // a = journal sequence of the restored takes (after evTakeBegin / evTakePut)
+        evJournalAck,    // a = the last journal sequence the editor applied (send it every frame while open)
+        evRestoreBest    // a = best song score, b = best round score, c = best stars * 100000 + best streak
     };
 
     inline const char* const kLaneNames[] = { "Wisp", "Well", "Brazier", "Bones", "???" };

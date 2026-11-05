@@ -37,13 +37,14 @@ namespace gnt
     struct Note
     {
         long long t = 0, end = 0;       // the hit and the end of its hold (end == t: a tap)
+        double beat = 0.0;              // the song position (beats) of the hit
         float vel = 0.0f;               // 0..1, relative to the lane's recent loudest
         uint32_t id = 0;
         bool used = false, hold = false, open = false, predicted = false, confirmed = false;
         // run state
         int8_t result = qPending, by = byNone;
-        bool planned = false, famHit = false;
-        long long famAt = 0, famUp = 0;
+        bool planned = false, famHit = false, famSlip = false;   // the Familiar's plan for it
+        long long famAt = 0;
     };
 
     // The notes of every lane: a small pool per lane (unsorted; scan all).
@@ -122,7 +123,9 @@ namespace gnt
             pathMask = pathSize - 1;
             path.fill (0.5f);
             fastK[laneWisp] = k (0.0015); fastK[laneBrazier] = k (0.004); fastK[laneBones] = k (0.002); fastK[laneRune] = k (0.002);
-            slowAK = k (0.040); slowRK = k (0.070);
+            fastRK[laneWisp] = k (0.012); fastRK[laneBrazier] = k (0.030); fastRK[laneBones] = k (0.015); fastRK[laneRune] = k (0.020);
+            slowAK = k (0.040);
+            slowRK[laneWisp] = k (0.070); slowRK[laneBrazier] = k (0.160); slowRK[laneBones] = k (0.220); slowRK[laneRune] = k (0.160);
             refrac[laneWisp] = 0.050; refrac[laneBrazier] = 0.090; refrac[laneBones] = 0.070; refrac[laneRune] = 0.090;
             lag[laneWisp] = 0.0010; lag[laneBrazier] = 0.0040; lag[laneBones] = 0.0018; lag[laneRune] = 0.0020;
             wEfK = k (0.010); wSustAK = k (0.150); wSustRK = k (0.030); wBrK = k (0.050);
@@ -168,7 +171,7 @@ namespace gnt
         {
             s = sk::clampd (s, 0.0, 1.0);
             if (ln == laneWell) wellThr = 0.70 - 0.45 * s;
-            else ratioThr[(size_t) ln] = 14.0 * std::pow (2.2 / 14.0, s);
+            else ratioThr[(size_t) ln] = 14.0 * std::pow (1.8 / 14.0, s);   // 50 %: about 5
         }
 
         // The ??? boss round: the fifth lane takes hits from the whole band.
@@ -192,7 +195,7 @@ namespace gnt
                 auto& b = bq[laneWell];
                 const double x = b[1].process (b[0].process (m));
                 const double hi = b[2].process (x);
-                wellStep (x * x, hi * hi, n, spb, predicting, board);
+                wellStep (x * x, hi * hi, n, spb, beat, predicting, board);
             }
             if (runeOn)
             {
@@ -227,6 +230,9 @@ namespace gnt
             long long last = -1000000000LL, peakUntil = 0;
             int slot = -1; uint32_t noteId = 0;
             double holdFloor = 0;
+            bool cand = false;
+            long long candT = 0, candEnd = 0, lowT = 0;
+            double candBand = 0, candFull = 0, sincePk = 0;
         };
         struct WellDet
         {
@@ -254,8 +260,11 @@ namespace gnt
         {
             auto& d = det[(size_t) ln];
             Note* cur = board.get (ln, d.slot, d.noteId);
-            d.fast += (e - d.fast) * fastK[(size_t) ln];
-            d.slow += (d.fast - d.slow) * (d.fast > d.slow ? slowAK : slowRK);
+            const double before = d.fast;
+            d.fast += (e - d.fast) * (e > d.fast ? fastK[(size_t) ln] : fastRK[(size_t) ln]);
+            // the attack starts where the band stopped falling (or was still near its bed)
+            if (d.fast <= before || d.fast < 1.5 * d.slow) d.lowT = n;
+            d.slow += (d.fast - d.slow) * (d.fast > d.slow ? slowAK : slowRK[(size_t) ln]);
             d.ref = std::max (d.ref * refDec, d.fast);
             const double ratio = d.fast / (d.slow + 1e-12);
             const double floorE = std::max (2.0e-7, d.ref * 0.004);
@@ -270,11 +279,7 @@ namespace gnt
             if (cur != nullptr && cur->open)
             {
                 if (n >= d.peakUntil && d.fast < d.holdFloor)
-                {
-                    cur->open = false;
-                    cur->hold = (double) (cur->end - cur->t) > 0.5 * spb;
-                    if (! cur->hold) cur->end = cur->t;
-                }
+                    closeNote (*cur, spb);
                 else
                 {
                     cur->end = n;
@@ -282,49 +287,75 @@ namespace gnt
                 }
             }
 
+            // a candidate onset waits a few ms: it becomes a note only if the
+            // band carried a fair share of the whole sound over that time (a
+            // kick's click is not a snare; a hat's edge is not a snare either)
+            if (d.cand)
+            {
+                d.candBand = std::max (d.candBand, d.fast);
+                d.candFull = std::max (d.candFull, fullFast);
+                if (n >= d.candEnd)
+                {
+                    d.cand = false;
+                    if (d.candBand >= minShare[(size_t) ln] * d.candFull)
+                    {
+                        if (cur != nullptr && cur->open) closeNote (*cur, spb);
+                        const long long t = d.candT;
+                        const float v = (float) velFrom (d.candBand, d.ref);
+                        d.peak = d.candBand;
+                        d.peakUntil = d.candT + (long long) (0.015 * sr);
+                        Note* nt = nullptr;
+                        int slot = -1;
+                        if (predicting)
+                        {
+                            learn (ln, beat - (double) (n - t) / spb, v);
+                            slot = board.nearPredicted (ln, t, (long long) (0.05 * sr));
+                            if (slot >= 0)
+                            {
+                                nt = &board.lane[(size_t) ln][(size_t) slot];
+                                nt->confirmed = true; nt->vel = v;
+                            }
+                        }
+                        if (nt == nullptr) nt = board.add (ln, t, t, v, false, &slot);
+                        nt->open = true;
+                        nt->end = n;
+                        nt->beat = beat - (double) (n - t) / spb;
+                        d.slot = slot; d.noteId = nt->id;
+                        d.holdFloor = d.candBand * 0.18;
+                    }
+                }
+            }
+
             const long long gap = (long long) (refrac[(size_t) ln] * sr);
-            if (! d.armed && ratio < 1.6 && n - d.last > gap) d.armed = true;
+            // ready again once the band has fallen well back from the last hit
+            // (a sound still swelling in is not a new hit)
+            d.sincePk = std::max (d.sincePk, d.fast);
+            if (! d.armed && d.fast < 0.35 * d.sincePk && n - d.last > gap) d.armed = true;
             // an onset: a jump against the band's own recent level, or (over a
-            // sustained bed such as a pad) a clear excess over it; the band must
-            // also carry a fair share of the whole sound (a kick's click is not
-            // a snare)
+            // sustained bed such as a pad) a clear excess over it
             const double thr = ratioThr[(size_t) ln];
-            const bool jump = ratio > thr || (ratio > 1.0 + 0.15 * thr && d.fast - d.slow > 0.45 * d.ref);
-            const bool share = d.fast > minShare[(size_t) ln] * fullFast;
-            if (d.armed && jump && share && d.fast > floorE && n - d.last > gap)
+            const bool jump = ratio > thr || (ratio > 1.0 + 0.25 * thr && d.fast - d.slow > 0.45 * d.ref);
+            if (d.armed && ! d.cand && jump && d.fast > floorE && n - d.last > gap)
             {
                 d.armed = false;
                 d.last = n;
-                d.peak = d.fast;
-                d.peakUntil = n + (long long) (0.015 * sr);
-                const long long t = n - (long long) (lag[(size_t) ln] * sr);
-                const float v = (float) velFrom (d.fast, d.ref);
-                if (cur != nullptr && cur->open)
-                {
-                    cur->open = false;
-                    cur->hold = (double) (cur->end - cur->t) > 0.5 * spb;
-                    if (! cur->hold) cur->end = cur->t;
-                }
-                Note* nt = nullptr;
-                int slot = -1;
-                if (predicting)
-                {
-                    learn (ln, beat - (double) (n - t) / spb, v);
-                    slot = board.nearPredicted (ln, t, (long long) (0.05 * sr));
-                    if (slot >= 0)
-                    {
-                        nt = &board.lane[(size_t) ln][(size_t) slot];
-                        nt->confirmed = true; nt->vel = v;
-                    }
-                }
-                if (nt == nullptr) nt = board.add (ln, t, t, v, false, &slot);
-                nt->open = true;
-                d.slot = slot; d.noteId = nt->id;
-                d.holdFloor = d.fast * 0.18;
+                d.cand = true;
+                d.sincePk = d.fast;
+                d.candT = std::max (d.lowT, n - (long long) (0.012 * sr));
+                d.candEnd = n + (long long) (confirmS[(size_t) ln] * sr);
+                d.candBand = d.fast;
+                d.candFull = fullFast;
             }
         }
 
-        void wellStep (double e, double eHi, long long n, double spb, bool predicting, NoteBoard& board)
+        static void closeNote (Note& nt, double spb)
+        {
+            nt.open = false;
+            nt.hold = (double) (nt.end - nt.t) > 0.5 * spb;
+            if (! nt.hold) nt.end = nt.t;
+        }
+
+        void wellStep (double e, double eHi, long long n, double spb, double beat, bool predicting, NoteBoard& board)
         {
             auto& w = well;
             w.ef += (e - w.ef) * wEfK;
@@ -360,6 +391,7 @@ namespace gnt
                     int slot = -1;
                     Note* nt = board.add (laneWell, t, n, (float) sk::clampd (0.4 + 0.6 * level, 0.1, 1.0), false, &slot);
                     nt->open = true; nt->hold = true; nt->confirmed = predicting;
+                    nt->beat = beat - (double) (n - t) / spb;
                     w.slot = slot; w.noteId = nt->id;
                 }
             }
@@ -425,7 +457,7 @@ namespace gnt
                 const long long t = n + (long long) std::llround ((atBeat - beat) * spb);
                 for (int ln : { (int) laneWisp, (int) laneBrazier, (int) laneBones })
                     if (pred.w[(size_t) ln][(size_t) s] >= 0.5f)
-                        board.add (ln, t, t, std::max (0.2f, pred.v[(size_t) ln][(size_t) s]), true);
+                        board.add (ln, t, t, std::max (0.2f, pred.v[(size_t) ln][(size_t) s]), true)->beat = atBeat;
             }
         }
 
@@ -434,9 +466,12 @@ namespace gnt
         std::array<double, kAllLanes> edge {}, ratioThr { 5.0, 0.0, 5.0, 5.0, 4.0 }, fastK {}, refrac {}, lag {};
         std::array<bool, kAllLanes> edgeSet {};
         bool runeOn = false;
-        std::array<double, kAllLanes> minShare { 0.004, 0.0, 0.0, 0.03, 0.0 };
+        std::array<double, kAllLanes> minShare { 0.004, 0.0, 0.15, 0.06, 0.0 };
+        // an onset is confirmed (or dropped) after this long
+        std::array<double, kAllLanes> confirmS { 0.004, 0.0, 0.010, 0.006, 0.006 };
         double fullFast = 0.0;
-        double slowAK = 0, slowRK = 0, wEfK = 0, wSustAK = 0, wSustRK = 0, wBrK = 0, wPkDec = 0.9999, refDec = 0.99999;
+        std::array<double, kAllLanes> slowRK {}, fastRK {};
+        double slowAK = 0, wEfK = 0, wSustAK = 0, wSustRK = 0, wBrK = 0, wPkDec = 0.9999, refDec = 0.99999;
         double wellThr = 0.45;
         std::array<Det, kAllLanes> det {};
         WellDet well;

@@ -35,20 +35,8 @@ namespace dsc
     // set on the audio thread right before each block, read in setTransport).
     inline bool& offlineHint() { static thread_local bool v = false; return v; }
 
-    // Events from the game (Dsp::event (type, a, b, c)), posted by the editor.
-    enum DspEvent
-    {
-        evAlive = 1,   // a: 1 a fight is on, 0 none. Send it every UI tick; without it for a second the curses leave
-        evCurse,       // a: curse, b: depth 0..1, c: variant (CurseVariant)
-        evIntent,      // a: next bar's curse mask, b: its multiplier, c: its move (echoed in the View)
-        evInvoke,      // a: slot, b: strength (1, 2 = Perfect), c: length in beats
-        evUnravel,     // a: slot, b: beats (the slot falls silent)
-        evCleanse,     // the enemy died: curses wash out with a flourish
-        evSurge,       // a: strength 1..3, lands on the next beat
-        evStatus,      // a: your blood 0..1, b: the enemy's 0..1, c: Resolve pips (echoed in the View)
-        evFightSeed,   // a: seed & 0xffff, b: seed >> 16 (the curse's own randomness for this fight)
-        evFightEnd,    // curses off now (a fight left without a death: fled, died, sandbox)
-    };
+    // The game's events for Dsp::event are in DescentCurse.h (DspEvent).
+
 
     class Dsp
     {

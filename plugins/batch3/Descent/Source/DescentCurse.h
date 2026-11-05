@@ -19,6 +19,21 @@
 
 namespace dsc
 {
+    // Events from the game (Dsp::event (type, a, b, c)), posted by the editor.
+    enum DspEvent
+    {
+        evAlive = 1,   // a: 1 a fight is on, 0 none. Send it every UI tick; without it for a second the curses leave
+        evCurse,       // a: curse, b: depth 0..1, c: variant (CurseVariant)
+        evIntent,      // a: next bar's curse mask, b: its multiplier, c: its move (echoed in the View)
+        evInvoke,      // a: slot, b: strength (1, 2 = Perfect), c: length in beats
+        evUnravel,     // a: slot, b: beats (the slot falls silent)
+        evCleanse,     // the enemy died: curses wash out with a flourish
+        evSurge,       // a: strength 1..3, lands on the next beat
+        evStatus,      // a: your blood 0..1, b: the enemy's 0..1, c: Resolve pips (echoed in the View)
+        evFightSeed,   // a: seed & 0xffff, b: seed >> 16 (the curse's own randomness for this fight)
+        evFightEnd,    // curses off now (a fight left without a death: fled, died, sandbox)
+    };
+
     enum CurseVariant { cvPlain = 0, cvVolley, cvScrabble, cvSurge, cvRage, kNumVariants };
 
     //==========================================================================
@@ -33,6 +48,8 @@ namespace dsc
             gateCoef = 1.0 - std::exp (-1.0 / (0.0015 * sr));
             rmsE.set (sr, 0.3, 0.8);
             flatE.set (sr, 0.0001, 0.006);
+            flatR.set (sr, 0.02, 0.06);
+            flatL.set (sr, 0.008, 0.05);
             spkF.set (sr, 0.0001, 0.003); spkS.set (sr, 0.006, 0.08);
             reset();
         }
@@ -44,7 +61,7 @@ namespace dsc
             for (auto& c : bq) for (auto& f : c) f.reset();
             grain.clear();
             gateG = 1.0; subPh = 0.0; subEnv = 0.0; surgePending = 0.0; surgeT = 1.0; flourish = 0.0; flourishT = 1.0;
-            rmsE.v = flatE.v = spkF.v = spkS.v = 0.0;
+            rmsE.v = flatE.v = flatR.v = flatL.v = spkF.v = spkS.v = 0.0;
             click = 0.0; clickCool = 0; ctl = 0; lastBar = -1; lastStep32 = -1; grainOff = 0.0; grainOn = false; ratOpen = true;
             pattern = 0xffff; releaseC = depthC;
             rng.seed (seedV * 747796405u + 2891336453u);
@@ -95,7 +112,7 @@ namespace dsc
             if (const double D = depthOf (cNarrow); D > 0.0)
             {
                 const double d = D * (0.8 + 0.2 * std::exp (-3.0 * beatPh));
-                const double m = 0.5 * (l + r), s = 0.5 * (l - r) * (1.0 - 0.97 * d);
+                const double m = 0.5 * (l + r), s = 0.5 * (l - r) * (1.0 - 0.75 * d);
                 l = m + s; r = m - s;
             }
             // ---- Dull: a lid on the top ----
@@ -103,9 +120,9 @@ namespace dsc
             {
                 if (tick)
                 {
-                    const double fc = 18000.0 * std::pow (0.45, D) * (1.0 + 0.12 * std::sin (sk::twoPi * (pos / 4.0)));
+                    const double fc = 18000.0 * std::pow (0.8, D) * (1.0 + 0.12 * std::sin (sk::twoPi * (pos / 4.0)));
                     bq[0][0].lowpass (sr, fc, 0.6); bq[0][1] = bq[0][0];
-                    bq[0][2].highShelf (sr, 5000.0, -8.0 * D);
+                    bq[0][2].highShelf (sr, 4500.0, -5.0 * D);
                     copyCoef (0);
                 }
                 l = bq[0][2].process (bq[0][1].process (bq[0][0].process (l)));
@@ -132,9 +149,10 @@ namespace dsc
             {
                 if (tick)
                 {
-                    const double d = D * (0.85 + 0.15 * std::exp (-4.0 * beatPh)) + 0.4 * subEnv * scale;
-                    bq[4][0].lowShelf (sr, 110.0, 14.0 * d);
-                    bq[4][1].peaking (sr, 55.0, 1.0, 6.0 * d);
+                    // it swells on the hits: most of the boom lands right on the beat
+                    const double d = D * (0.1 + 0.9 * std::exp (-10.0 * beatPh)) + 0.4 * subEnv * scale;
+                    bq[4][0].lowShelf (sr, 110.0, 12.0 * d);
+                    bq[4][1].peaking (sr, 55.0, 1.0, 5.0 * d);
                     bq[4][2].bypass();
                     copyCoef (4);
                 }
@@ -164,14 +182,14 @@ namespace dsc
                     const double b = bq[6][1].process (bq[6][0].process (m));
                     const int st = (int) std::floor (beatPh * 4.0);
                     const double pulse = st < 3 ? 0.25 + 0.75 * std::exp (-stepPh * 6.0) : 0.25;   // three arrows a beat
-                    const double k = 7.5 * D * pulse * (1.0 + 0.5 * surgeKick());
+                    const double k = 3.0 * D * pulse * (1.0 + 0.5 * surgeKick());
                     double gl, gr; sk::panGains (-0.9 + 1.8 * beatPh, gl, gr);
                     l += b * k * gl * 1.41; r += b * k * gr * 1.41;
                 }
                 else
                 {
                     const double pulse = 0.35 + 0.65 * std::exp (-beatPh * 7.0);
-                    const double k = 7.0 * D * pulse * (1.0 + 0.5 * surgeKick());
+                    const double k = 2.8 * D * pulse * (1.0 + 0.5 * surgeKick());
                     l += bq[6][1].process (bq[6][0].process (l)) * k;
                     r += bq[7][1].process (bq[7][0].process (r)) * k;
                 }
@@ -180,14 +198,21 @@ namespace dsc
             // ---- Flat: squashed, lifeless ----
             if (const double D = depthOf (cFlat); D > 0.0)
             {
-                // a fast limiter on the peaks, then a soft clip close to the RMS, then make-up
+                // a leveller rides every 1/16 to the same loudness (the punch goes),
+                // a fast limiter takes the peaks, a clip close to the RMS, then make-up
+                const double pe = flatL.process ((l * l + r * r) * 0.5);
+                const double gl = std::pow ((inLev * inLev + 1.0e-12) / (pe + 1.0e-12), 0.3 * D);
+                const double glc = std::max (0.1, std::min (4.0, gl));
+                l *= glc; r *= glc;
                 const double e = flatE.process (std::max (std::abs (l), std::abs (r)));
-                const double thr = std::max (1.0e-5, inLev * sk::dbToLin (8.0 - 6.0 * D));
-                const double g = e > thr ? std::pow (thr / e, 0.9 * D) : 1.0;
+                const double thr = std::max (1.0e-5, inLev * sk::dbToLin (6.0 - 9.0 * D));
+                const double g = e > thr ? std::pow (thr / e, D) : 1.0;
                 l *= g; r *= g;
-                const double ceil = std::max (1.0e-5, inLev * sk::dbToLin (11.0 - 10.0 * D));
+                // then a clip just over what is left (its own fast RMS)
+                const double post = std::sqrt (flatR.process ((l * l + r * r) * 0.5));
+                const double ceil = std::max (1.0e-6, post * sk::dbToLin (1.0 + 11.0 * (1.0 - D)));
                 l = ceil * std::tanh (l / ceil); r = ceil * std::tanh (r / ceil);
-                const double mk = sk::dbToLin (4.0 * D);
+                const double mk = sk::dbToLin (6.0 * D);
                 l *= mk; r *= mk;
             }
             // ---- Spiky: clicky overshoots (the Barbarian's rage climbs through the bar) ----
@@ -275,7 +300,7 @@ namespace dsc
         // pairs of rows per effect (left, right): 0 dull, 2 mud, 4 boom, 6 harsh, 8 flourish
         std::array<std::array<sk::Biquad, 3>, 10> bq;
         sk::Ring grain;
-        sk::Env rmsE, flatE, spkF, spkS;
+        sk::Env rmsE, flatE, flatR, flatL, spkF, spkS;
         sk::Rng rng;
         uint32_t seedV = 1, pattern = 0xffff;
         double gateG = 1.0, subPh = 0.0, subEnv = 0.0, surgePending = 0.0, surgeT = 1.0, surgeAmt = 0.0, flourish = 0.0, flourishT = 1.0;

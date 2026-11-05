@@ -2,21 +2,35 @@
 
 // Descent: the run (plain C++, no JUCE, so it can be simulated and tested).
 //
-// You are a cultist going down through three acts: the Catacombs (goblins
-// and skeletons), the Drowned Temple (ghouls, priests, a paladin) and the
-// Hall of Heroes (knights, clerics, the Chosen One). Each act is a branching
-// map of eight floors: fights, elites, events, the Black Market, altars,
-// and a boss at the bottom.
+// You are a cultist going down through the Catacombs (goblins and
+// skeletons). That is the run: one act, eight floors, a boss at the bottom.
+// Clearing it opens deeper descents: the Drowned Temple (ghouls, priests, a
+// paladin) and the Hall of Heroes (knights, clerics, the Chosen One).
 //
-// Your rites ARE the chain on your track, and they are also how you fight:
-// every family gives power, guard, tempo or clarity. Fights play out on the
-// beat of your song. SACRIFICE spends your blood for double damage. Heroes
-// curse you with "Blessings", which sit in your chain until you purge them.
-// Dying ends the run; insight carries over and unlocks new rites and relics.
+// 2.0: the enemies are mix problems. Each one CURSES your sound (Boom, Mud,
+// Harsh, Dull, Flat, Spiky, Narrow, Gated: DescentCurse.h) and you hear it.
+// Your rites are the chain on your track, and they are the cure: the Ear
+// (DescentEar.h) compares your output with the clean input every beat, and
+// how well you undo the curse is the damage you deal. What leaks through
+// drains your blood. The enemy shows its next move one bar ahead (intent).
+// INVOKE a slot (spends 1 of 3 Resolve pips, they refill on the beat) to
+// boost that rite for a bar; on the beat it is a Perfect (double). Invoking
+// a family that cures the coming curse PARRIES it. SACRIFICE spends blood
+// for double damage. Heroes "bless" you: a bad effect sits in your chain
+// until you purge it. Dying ends the run; insight carries over.
+//
+// The plugin feeds fightBeat() the Ear's real verdict; the bot and the
+// balance sim use the remedy table (DescentRemedy.h) through simReading().
+// The run talks to the engine through 'dsp' (events for Dsp::event, in
+// order; the editor forwards them and clears the list).
 
 #include "DescentParams.h"
+#include "DescentCurse.h"
+#include "DescentRemedy.h"
 #include "SkDsp.h"
 #include <algorithm>
+#include <array>
+#include <cctype>
 #include <cstdint>
 #include <sstream>
 #include <string>
@@ -24,9 +38,35 @@
 
 namespace dsc::game
 {
-    // Balance (tuned by simulating thousands of runs: on Cultist a simple bot
-    // clears Act I most of the time, usually falls in Act II, wins about 1 in 10)
+    // Balance (tuned by simulating thousands of runs with the remedy table:
+    // on Cultist the simple bot clears the Catacombs about 1 in 10 runs; a
+    // player who reads the intent does better)
     constexpr double kAct1Scale = 0.8, kHpMul = 2.4, kAtkMul = 1.7;
+
+    // The fight's numbers (one place, so the balance sim can try others)
+    struct Tune
+    {
+        double strike = 2.6;           // your damage per beat at a full cure, before power
+        double powerK = 0.07;          // + this per point of power
+        double qExp = 1.3;             // cure -> damage curve (above 1: half a cure is less than half the damage)
+        double drain = 0.42;           // blood per beat, per point of the enemy's attack, at a fully leaking curse
+        double partingK = 0.30;        // the parting blow of an enemy that escapes (x its attack x the HP it kept)
+        double tierHp[3] = { 1.0, 0.95, 0.85 };
+        double actHp[3] = { 1.0, 0.45, 0.3 };     // deeper enemies' 1.x blood, brought to the 2.0 damage scale
+        double actAtk[3] = { 1.0, 0.5, 0.4 };
+        double depthBase[3] = { 0.65, 0.8, 0.95 };   // curse depth by act
+        double depthTier = 0.08;       // + this per tier
+        double diffDepth[3] = { 0.8, 1.0, 1.1 };
+        double wardK = 0.12;           // ward per beat per point of guard
+        double invokeAmt = 0.3;        // an invoke's boost (x strength x the gesture), as rite amount
+        double parryCure = 0.3;        // a family parries a curse if one of its rites cures this much of it
+        double weaken = 0.88;          // a well cured curse loses this much depth per bar
+        int resolveBeats = 2;          // a Resolve pip comes back every this many beats
+    };
+    inline Tune& tune() { static Tune t; return t; }
+
+    // One command for the engine (Dsp::event (type, a, b, c))
+    struct DspCmd { int type = 0; float a = 0, b = 0, c = 0; };
 
     using std::string;
 
@@ -115,7 +155,21 @@ namespace dsc::game
     //==========================================================================
     enum RoomType { roomFight = 0, roomElite, roomEvent, roomMarket, roomAltar, roomBoss };
     enum Screen { scMap = 0, scFight, scReward, scReplace, scMarket, scEvent, scAltar, scPickRite, scRelic, scDead, scVictory, scSandbox };
-    enum Fx { fxHit = 0, fxCrit, fxHurt, fxWard, fxHeal, fxBless, fxSacrifice, fxWin, fxEnemyHeal, fxSurge };
+    // fx: what just happened, for the screen (value in brackets)
+    enum Fx { fxHit = 0, fxCrit, fxHurt, fxWard, fxHeal, fxBless, fxSacrifice, fxWin, fxEnemyHeal, fxSurge,
+              // 2.0
+              fxInvoke,      // (slot) an invoke, off the beat
+              fxPerfect,     // (slot) an invoke on the beat: double
+              fxParry,       // (curse mask) the coming curse is parried
+              fxParried,     // (curse mask) a parried curse lands softly
+              fxCurse,       // (curse mask) a curse lands
+              fxPhase,       // (phase) a boss changes phase
+              fxEscape,      // (blood lost) the enemy got away with a parting blow
+              fxUnravel,     // (slot) the Archmage unravels a rite for a bar
+              fxEnrage,      // (rage)
+              fxNoResolve,   // an invoke with no Resolve left
+              fxCured,       // (curse) a curse weakens: you cured it well for a bar
+            };
 
     struct Rite { int module = mEmpty, level = 1, rarity = 0; };
     inline const char* const kRarityNames[4] = { "Common", "Rare", "Epic", "Legendary" };
@@ -137,14 +191,50 @@ namespace dsc::game
     struct Meta
     {
         int insight = 0, runs = 0, wins = 0, bestAct = 0, bestFloor = 0;
+        int cleared = 0;   // 2.0: bit a = act a's boss has fallen (opens the next, deeper descent)
         bool riteOpen (int m) const
         {
             for (auto& u : kRiteUnlocks) if (u.module == m) return insight >= u.cost;
             return m > mEmpty && m < kFirstCurse;
         }
         bool relicOpen (int r) const { return insight >= kRelics[r].unlock; }
-        string save() const { std::ostringstream o; o << "M1 " << insight << ' ' << runs << ' ' << wins << ' ' << bestAct << ' ' << bestFloor; return o.str(); }
-        void load (const string& s) { std::istringstream i (s); string tag; i >> tag; if (tag != "M1") return; i >> insight >> runs >> wins >> bestAct >> bestFloor; }
+        // a run may start in this act: the Catacombs always, deeper once the act above is cleared
+        bool actOpen (int a) const { return a == 0 || (a > 0 && a < 3 && (cleared & (1 << (a - 1))) != 0); }
+        string save() const { std::ostringstream o; o << "M2 " << insight << ' ' << runs << ' ' << wins << ' ' << bestAct << ' ' << bestFloor << ' ' << cleared; return o.str(); }
+        void load (const string& s)
+        {
+            std::istringstream i (s); string tag; i >> tag;
+            if (tag != "M1" && tag != "M2") return;
+            i >> insight >> runs >> wins >> bestAct >> bestFloor;
+            if (tag == "M2") i >> cleared;
+            if (tag == "M1" && wins > 0) cleared = 7;   // a 1.x win went all the way down
+            if (i.fail()) cleared = std::max (0, cleared);
+        }
+    };
+
+    //==========================================================================
+    // The fight's live numbers (what the screen shows; saved with the run)
+    struct FightState
+    {
+        int bar = 0, bars = 8;            // bar 0 is the approach; the fight ends after 'bars' (bosses: overtime)
+        int beatInFight = 0;              // valid beats so far
+        int phase = 0, rage = 0, regrow = 0;
+        int resolve = 3, resolveClock = 0;
+        Intent now, next;                 // this bar's move, and next bar's (the intent, shown a bar ahead)
+        bool parryNext = false, parriedNow = false;
+        double weak = 1.0;                // the curse weakens when you cure it well
+        double depth = 0.0;               // the curse's depth this bar
+        int unravelSlot = -1;             // silenced this bar
+        uint32_t fightSeed = 1;
+        std::array<int, kSlots> invokeLeft {};       // beats of boost left, per slot
+        std::array<int, kSlots> invokeStrength {};   // 1, or 2 = Perfect
+        // the last beat's verdict
+        float quality = 0, leak = 0;      // cure 0..1 (afflicted axes only), leak 0..2
+        int lastDamage = 0, lastDrain = 0;
+        double dmgAcc = 0, drainAcc = 0;  // fractions carried to the next beat
+        int paused = 0;                   // beats the Ear could not score (silence, a jump, offline)
+        int landedAt = -1;
+        double barQ = 0, wardFrac = 0; int barN = 0;
     };
 
     //==========================================================================
@@ -162,10 +252,15 @@ namespace dsc::game
         bool daily = false, sandbox = false, started = false, insightClaimed = false;
         std::vector<int> path;            // the node taken on each floor of this act
         int elitesKilled = 0, bossesKilled = 0, floorsCleared = 0, insightGained = 0;
+        int startAct = 0, endAct = 0;     // 2.0: the descent (one act by default; "deeper" goes on)
+        int clearedMask = 0;              // acts whose boss fell in this run
+        bool floorClock = false;          // 2.0: playing the song walks the map
+        int clockBars = 0;
 
         // the current room
         int enemy = -1, enemyHp = 0, enemyMaxHp = 0, ward = 0, beat = 0, charge = 0, frenzy = 0, attacks = 0;
         bool blessedThisFight = false;
+        FightState f;
         std::vector<Rite> offers;         // reward / market rites
         std::vector<int> prices;          // market prices (rites, then relic, purge, empower)
         std::vector<int> relicOffers;
@@ -176,20 +271,28 @@ namespace dsc::game
         string message;                   // the last thing that happened, for the screen
 
         std::vector<FxEvent> fx;          // since the screen last looked (not saved)
+        std::vector<DspCmd> dsp;          // for the engine, in order (not saved): forward and clear
 
         //======================================================================
-        void begin (uint32_t s, int diff, bool isDaily, const Meta& meta)
+        // startAct: 0 the Catacombs (always open), 1 or 2 a deeper descent (Meta::actOpen)
+        void begin (uint32_t s, int diff, bool isDaily, const Meta& meta, int startIn = 0)
         {
             *this = Run();
             seed = s; difficulty = std::max (0, std::min (2, diff)); daily = isDaily; started = true;
             rng.seed (s * 2654435761u + 77u);
+            startAct = endAct = act = meta.actOpen (startIn) ? std::max (0, std::min (2, startIn)) : 0;
             chain = { { mEmberPact, 1, 0 }, { mCrypt, 1, 0 } };
             maxHp = hp = 60;
             souls = 40;
-            act = 0;
+            // a deeper descent starts with what the acts above would have given
+            for (int a = 0; a < act; ++a)
+            {
+                maxHp += 10; hp = maxHp; souls += 60;
+                for (int k = 0; k < 2; ++k) { Rite r { randomRite (meta), 1, std::min (3, 1 + a) }; bool dup = false; for (auto& x : chain) if (x.module == r.module) dup = true; if (! dup && (int) chain.size() < kSlots) chain.push_back (r); }
+                const int rel = randomRelic (meta); gainRelic (rel);
+            }
             buildMap();
-            message = "You descend into " + string (kActNames[0]) + ".";
-            (void) meta;
+            message = "You descend into " + string (kActNames[act]) + ".";
         }
 
         bool has (int relic) const { return std::find (relics.begin(), relics.end(), relic) != relics.end(); }
@@ -328,32 +431,161 @@ namespace dsc::game
         static double hpMul() { return kHpMul; }
         static double atkMul() { return kAtkMul; }
 
-        // ---- fights ----
+        //======================================================================
+        // ---- fights (2.0: the enemy curses your sound, your chain is the cure) ----
+        static constexpr double kPerfectWindow = 0.12;   // beats either side of the beat
+        static constexpr int kMaxResolve = 3;
+
+        const EnemyCurseDef& curseDef() const { return kEnemyCurses[std::max (0, std::min (kNumEnemies - 1, enemy))]; }
+        static int fightBarsFor (int e)
+        {
+            const auto& d = kEnemyCurses[std::max (0, std::min (kNumEnemies - 1, e))];
+            return kEnemies[e].tier == 2 ? 2 + 2 * d.phases + (d.phases <= 3 ? 4 : 0) : 8;
+        }
+        static double drainMul (int move)
+        {
+            switch (move)
+            {
+                case mvHeavy: case mvPurge: return 1.6; case mvSurge: return 2.2; case mvHeal: return 0.8; case mvRegrow: return 0.9;
+                case mvEnrage: return 1.1; case mvApproach: return 0.0; default: return 1.0;
+            }
+        }
+        double baseDepth() const
+        {
+            const auto& T = tune();
+            const int tier = enemy >= 0 ? kEnemies[enemy].tier : 0;
+            return sk::clampd ((T.depthBase[act] + T.depthTier * tier + 0.08 * f.regrow) * T.diffDepth[difficulty] * f.weak, 0.15, 1.0);
+        }
+        double enemyAttack() const { return enemy < 0 ? 0.0 : kEnemies[enemy].atk * enemyScale() * atkMul() * tune().actAtk[act] / std::max (1, kEnemies[enemy].every); }
+        int resolveBeats (const Stats& st) const { return st.tempo >= 8 ? std::max (1, tune().resolveBeats - 1) : tune().resolveBeats; }
+
+        void cmd (int type, double a = 0, double b = 0, double c = 0)
+        {
+            if (dsp.size() >= 1024) dsp.erase (dsp.begin(), dsp.begin() + 512);   // nobody is forwarding them (a 1.x editor)
+            dsp.push_back ({ type, (float) a, (float) b, (float) c });
+        }
+        void sendCurses()
+        {
+            const auto& d = curseDef();
+            for (int c = 0; c < kNumCurses; ++c)
+                cmd (evCurse, c, (f.now.mask & (1 << c)) != 0 ? f.depth : 0.0, d.variant);
+        }
+        void sendStatus() { cmd (evStatus, maxHp > 0 ? (double) hp / maxHp : 0.0, enemyMaxHp > 0 ? (double) std::max (0, enemyHp) / enemyMaxHp : 0.0, f.resolve); }
+        // the editor calls this every UI tick in a fight (the engine drops the curses without it)
+        void keepAlive() { if (screen == scFight && ! sandbox && enemy >= 0) cmd (evAlive, 1); }
+        // everything the engine needs to know about this fight (a new editor, or the engine restarted)
+        void resync()
+        {
+            if (screen != scFight || sandbox || enemy < 0) { cmd (evFightEnd); return; }
+            cmd (evFightSeed, f.fightSeed & 0xffffu, f.fightSeed >> 16);
+            cmd (evAlive, 1);
+            sendCurses();
+            cmd (evIntent, f.next.mask, f.next.mul, f.next.move);
+            sendStatus();
+        }
+
         void startFight (int tier)
         {
             std::vector<int> pool;
             for (int i = 0; i < kNumEnemies; ++i) if (kEnemies[i].act == act && kEnemies[i].tier == tier) pool.push_back (i);
             enemy = pool.empty() ? 0 : pool[(size_t) rng.below ((int) pool.size())];
             const auto& e = kEnemies[enemy];
-            enemyMaxHp = enemyHp = std::max (1, (int) std::lround (e.hp * enemyScale() * hpMul()));
+            enemyMaxHp = enemyHp = std::max (1, (int) std::lround (e.hp * enemyScale() * hpMul() * tune().tierHp[std::max (0, std::min (2, tier))] * tune().actHp[act]));
             ward = has (rEmber) ? 10 : 0;
             beat = 0; frenzy = 0; attacks = 0;
             charge = has (rSand) ? 8 : 0;
             blessedThisFight = false;
             if (has (rContract)) hp = std::max (1, hp - 3);
+            f = FightState();
+            f.bars = fightBarsFor (enemy);
+            f.fightSeed = rng.next() | 1u;
+            f.resolve = kMaxResolve;
+            f.next = intentFor (enemy, 0, 1, f.fightSeed);
             screen = scFight;
-            message = string (e.name) + ": " + e.line + ".";
+            message = string (e.name) + ": " + e.line + ". Next bar: " + intentText (f.next) + ".";
+            resync();
         }
 
-        int enemyDamageNext() const
+        // "HARSH x2", "MUD + BOOM", "heals" ... for the intent line
+        static string intentText (const Intent& in)
+        {
+            if (in.move == mvApproach) return "approaches";
+            string s;
+            for (int c = 0; c < kNumCurses; ++c) if (in.mask & (1 << c)) { if (! s.empty()) s += " + "; s += kCurseNames[c]; }
+            for (auto& ch : s) ch = (char) std::toupper ((unsigned char) ch);
+            if (in.move != mvCurse) s += string (" (") + kMoveNames[in.move] + ")";
+            if (in.mul > 1.01f) s += " x" + std::to_string ((int) std::lround (in.mul));
+            return s;
+        }
+
+        // ---- which family cures which curse (from the remedy table: the right family parries) ----
+        static int parryMask (int fam)
+        {
+            static const std::array<int, kNumFamilies> t = []
+            {
+                std::array<int, kNumFamilies> m {};
+                for (int mod = 1; mod < kFirstCurse; ++mod)
+                    for (int c = 0; c < kNumCurses; ++c)
+                        if (remedy::cure (mod, 1, 0.5, c, 1.0) >= (float) tune().parryCure) m[(size_t) familyOf (mod)] |= 1 << c;
+                return m;
+            }();
+            return fam >= 0 && fam < kNumFamilies ? t[(size_t) fam] : 0;
+        }
+        static bool familyParries (int fam, int mask) { return (parryMask (fam) & mask) != 0; }
+
+        // a slot's amount as the engine hears it (the bot's view; the plugin hears it for real)
+        double heardAmount (int s) const
+        {
+            if (s < 0 || s >= (int) chain.size()) return 0.0;
+            const auto& r = chain[(size_t) s];
+            double a = riteAmount (r);
+            if (s == 0 && has (rSigil)) a *= 1.25;
+            if (r.module >= kFirstCurse && has (rCandle)) a *= 0.5;
+            if (r.module < kFirstCurse && f.invokeLeft[(size_t) s] > 0) a += tune().invokeAmt * f.invokeStrength[(size_t) s] * 0.6;
+            return std::min (1.3, a);
+        }
+        // the table's cure of the whole chain on one curse (signed: above 1 over-corrects)
+        double chainCure (int c, double depth) const
+        {
+            double sum = 0.0;
+            for (int s = 0; s < (int) chain.size(); ++s)
+                if (s != f.unravelSlot) sum += remedy::cure (chain[(size_t) s].module, chain[(size_t) s].level, heardAmount (s), c, depth);
+            return sum;
+        }
+        // the Ear's verdict as the remedy table predicts it (bot, balance sim, the 1.x editor)
+        EarReading simReading() const
+        {
+            EarReading r;
+            r.count = beat; r.valid = true;
+            for (int c = 0; c < kNumCurses; ++c)
+            {
+                if ((f.now.mask & (1 << c)) == 0 || f.depth <= 0.0) { r.leak[(size_t) c] = 0.0f; continue; }
+                const double u = 1.0 - chainCure (c, f.depth);
+                r.heard[(size_t) c] = true; r.ref[(size_t) c] = 1.0f; r.out[(size_t) c] = (float) u;
+                r.leak[(size_t) c] = (float) std::min (3.0, std::abs (u));
+            }
+            return r;
+        }
+        // Oracle: the best slot to invoke against the coming curse (-1 none helps)
+        int oracleSlot() const
+        {
+            int best = -1; double bv = 0.05;
+            for (int s = 0; s < (int) chain.size(); ++s)
+            {
+                if (chain[(size_t) s].module >= kFirstCurse) continue;
+                double v = 0.0;
+                for (int c = 0; c < kNumCurses; ++c) if (f.next.mask & (1 << c)) v += remedy::cure (chain[(size_t) s].module, chain[(size_t) s].level, riteAmount (chain[(size_t) s]), c, 1.0);
+                if (v > bv) { bv = v; best = s; }
+            }
+            return best;
+        }
+
+        int beatsToAttack() const { return screen == scFight ? (4 - f.beatInFight % 4) % 4 : 0; }   // beats until the next bar lands
+        int enemyDamageNext() const   // blood a beat, next bar, if your cure stays as it is
         {
             if (enemy < 0) return 0;
-            const auto& e = kEnemies[enemy];
-            double d = e.atk * enemyScale() * atkMul() * (1.0 + 0.12 * attacks * (e.special == spEnrage ? 1 : 0));
-            if (e.special == spSurge && attacks % 4 == 3) d *= 2.5;
-            return (int) std::lround (d);
+            return (int) std::lround (tune().drain * enemyAttack() * std::max (0.25, (double) f.leak) * drainMul (f.next.move) * (1.0 + 0.15 * f.rage));
         }
-        int beatsToAttack() const { if (enemy < 0) return 0; const int ev = kEnemies[enemy].every; return ev - 1 - (beat % ev); }
         bool sacrificeReady() const { return screen == scFight && charge >= 8 && frenzy == 0; }
 
         // SACRIFICE: your blood for four beats of double damage
@@ -364,66 +596,210 @@ namespace dsc::game
             if (hp <= cost) return;
             hp -= cost; charge = 0; frenzy = 4; ward += 6;
             fx.push_back ({ fxSacrifice, cost });
+            sendStatus();
         }
 
-        // One beat of the song: you strike, your guard builds, the enemy acts.
+        // INVOKE a slot: 1 Resolve, the rite is boosted for a bar with its gesture.
+        // beats: the song position now (View::beats). Returns 0 nothing, 1 invoked, 2 Perfect.
+        int invoke (int slot, double beats)
+        {
+            if (screen != scFight || sandbox || enemy < 0 || slot < 0 || slot >= (int) chain.size()) return 0;
+            const int mod = chain[(size_t) slot].module;
+            if (mod == mEmpty || mod >= kFirstCurse) return 0;
+            if (f.resolve <= 0) { fx.push_back ({ fxNoResolve, slot }); return 0; }
+            --f.resolve;
+            const double ph = beats - std::floor (beats);
+            const bool perfect = std::min (ph, 1.0 - ph) <= kPerfectWindow;
+            const int strength = perfect ? 2 : 1;
+            f.invokeLeft[(size_t) slot] = 4; f.invokeStrength[(size_t) slot] = strength;
+            cmd (evInvoke, slot, strength, 4);
+            if (perfect) charge = std::min (8, charge + 1);
+            fx.push_back ({ perfect ? fxPerfect : fxInvoke, slot });
+            if (! curseDef().neverMisses && f.next.move != mvApproach && ! f.parryNext && familyParries (familyOf (mod), f.next.mask))
+            {
+                f.parryNext = true;
+                fx.push_back ({ fxParry, f.next.mask });
+            }
+            sendStatus();
+            return strength;
+        }
+
+        // A new bar of the fight: the intent lands, the next one is shown.
+        void landBar()
+        {
+            const auto& d = curseDef();
+            f.landedAt = f.beatInFight;
+            f.bar = f.beatInFight / 4;
+            if (f.bar <= 0) return;
+            // bosses: a new phase on their blood, or on the clock (so every phase is heard)
+            if (d.phases > 1)
+            {
+                const double lost = 1.0 - (double) std::max (0, enemyHp) / std::max (1, enemyMaxHp);
+                const int byHp = (int) std::floor (lost * d.phases);
+                const int byBar = (f.bar - 1) / std::max (1, (f.bars - 1) / d.phases);
+                const int ph = std::min (d.phases - 1, std::max (f.phase, std::max (byHp, byBar)));
+                if (ph != f.phase) { f.phase = ph; f.weak = 1.0; fx.push_back ({ fxPhase, ph }); }
+            }
+            f.now = f.next;
+            f.now.mask = d.mask[std::max (0, std::min (d.phases - 1, f.phase))];
+            if (f.bar > f.bars) { ++f.rage; fx.push_back ({ fxEnrage, f.rage }); }   // a boss in overtime
+            f.parriedNow = f.parryNext; f.parryNext = false;
+            f.unravelSlot = -1;
+            const bool soft = f.parriedNow;
+            switch (f.now.move)
+            {
+                case mvHeal:
+                    if (enemyHp < enemyMaxHp) { const int h = enemyMaxHp / 10; enemyHp = std::min (enemyMaxHp, enemyHp + h); fx.push_back ({ fxEnemyHeal, h }); }
+                    f.weak = 1.0;   // the curse comes back
+                    break;
+                case mvRegrow:
+                    { const int h = enemyMaxHp * 6 / 100; enemyHp = std::min (enemyMaxHp, enemyHp + h); fx.push_back ({ fxEnemyHeal, h }); }
+                    ++f.regrow; f.weak = 1.0;
+                    break;
+                case mvBless:
+                    if (! soft && ! blessedThisFight)
+                    {
+                        blessedThisFight = true;
+                        static const int bl[5] = { mHiss, mWow, mMud, mCrackle, mSquash };
+                        const int c = bl[rng.below (5)];
+                        addCurse (c);
+                        fx.push_back ({ fxBless, c });
+                        message = string (kEnemies[enemy].name) + " blessed you: " + kModuleNames[c] + ".";
+                    }
+                    break;
+                case mvEnrage: ++f.rage; fx.push_back ({ fxEnrage, f.rage }); break;
+                case mvSurge: cmd (evSurge, soft ? 1.0 : 2.5); fx.push_back ({ fxSurge, 0 }); break;
+                case mvUnravel:
+                    if (! soft)
+                    {
+                        // it unravels the rite that hurts it most
+                        int best = -1; double bv = -1e9;
+                        for (int s = 0; s < (int) chain.size(); ++s)
+                        {
+                            if (chain[(size_t) s].module >= kFirstCurse) continue;
+                            double v = 0.0;
+                            for (int c = 0; c < kNumCurses; ++c) if (f.now.mask & (1 << c)) v += remedy::cure (chain[(size_t) s].module, chain[(size_t) s].level, riteAmount (chain[(size_t) s]), c, 1.0);
+                            if (v > bv) { bv = v; best = s; }
+                        }
+                        if (best >= 0) { f.unravelSlot = best; cmd (evUnravel, best, 4); fx.push_back ({ fxUnravel, best }); }
+                    }
+                    break;
+                case mvPurge: if (! soft) ward = 0; break;
+                default: break;
+            }
+            f.depth = intentDepth (f.now, baseDepth()) * (soft ? 0.6 : 1.0);
+            ++attacks;
+            sendCurses();
+            fx.push_back ({ soft ? fxParried : fxCurse, f.now.mask });
+            f.next = intentFor (enemy, f.phase, f.bar + 1, f.fightSeed);
+            if (d.phases > 1) f.next.mask = d.mask[std::max (0, std::min (d.phases - 1, f.phase))];
+            cmd (evIntent, f.next.mask, f.next.mul, f.next.move);
+        }
+
+        // One beat of the song, with the Ear's verdict on the beat that just ended.
+        void fightBeat (const Meta& meta, const EarReading& r)
+        {
+            if (screen != scFight || enemy < 0) return;
+            if (! r.valid) { ++f.paused; return; }   // silence, a jump, an offline render: the fight waits
+            const auto& T = tune();
+            const auto& e = kEnemies[enemy];
+            if (f.beatInFight % 4 == 0 && f.landedAt != f.beatInFight) landBar();
+            const auto st = statsFor (e.kind, e.weak, e.resist);
+            ++beat; ++f.beatInFight;
+
+            // Resolve comes back on the beat; invokes run out
+            if (++f.resolveClock >= resolveBeats (st)) { f.resolveClock = 0; f.resolve = std::min (kMaxResolve, f.resolve + 1); }
+            for (auto& k : f.invokeLeft) if (k > 0) --k;
+
+            if (f.now.move != mvApproach && f.depth > 0.0)
+            {
+                // the cure, on the afflicted axes only (over-correcting counts as leaking)
+                double q = 0.0, L = 0.0; int n = 0;
+                for (int c = 0; c < kNumCurses; ++c)
+                {
+                    if ((f.now.mask & (1 << c)) == 0 || ! r.heard[(size_t) c]) continue;
+                    const double lk = std::min (2.0, std::max (0.0, (double) r.leak[(size_t) c]));
+                    q += 1.0 - lk; L += lk; ++n;
+                }
+                if (n > 0) { q /= n; L /= n; } else { q = 0.25; L = 0.5; }   // nothing for the curse to bite on
+                f.quality = (float) std::max (0.0, q); f.leak = (float) L;
+
+                // you strike
+                const double armour = std::min (0.5, e.armor * (0.8 + 0.2 * act) * 0.05 - st.clarity * 0.01);
+                double dmg = T.strike * (1.0 + st.power * T.powerK) * std::pow (std::max (0.0, q), T.qExp) * (1.0 - std::max (0.0, armour));
+                const bool crit = dmg > 0.0 && has (rGlassEye) && rng.chance (0.15);
+                if (crit) dmg *= 2.0;
+                if (frenzy > 0) { dmg *= 2.0; --frenzy; }
+                f.dmgAcc += dmg;
+                const int dd = (int) std::floor (f.dmgAcc);
+                f.dmgAcc -= dd;
+                f.lastDamage = dd;
+                if (dd > 0)
+                {
+                    enemyHp -= dd;
+                    fx.push_back ({ crit ? fxCrit : fxHit, dd });
+                    if (has (rFang) && dd >= 10 && hp < maxHp) ++hp;
+                }
+                if (enemyHp <= 0) { winFight (meta); return; }
+
+                // what leaks through drains your blood (your ward takes it first)
+                double drain = T.drain * enemyAttack() * L * drainMul (f.now.move) * (f.parriedNow ? 0.5 : 1.0) * (1.0 + 0.15 * f.rage);
+                drain *= 1.0 - std::min (0.4, st.clarity * 0.02);
+                f.drainAcc += drain;
+                int hit = (int) std::floor (f.drainAcc);
+                f.drainAcc -= hit;
+                const int absorbed = std::min (ward, hit);
+                ward -= absorbed; hit -= absorbed;
+                f.lastDrain = hit;
+                if (hit > 0)
+                {
+                    hp -= hit;
+                    fx.push_back ({ f.now.move == mvSurge ? fxSurge : fxHurt, hit });
+                    if (has (rThorns) && f.beatInFight % 4 == 1) { enemyHp -= 3; if (enemyHp <= 0) { winFight (meta); return; } }
+                }
+                if (hp <= 0) { hp = 0; die (meta); return; }
+                f.barQ += q; ++f.barN;
+            }
+
+            // your ward builds (it fades a little each beat); SACRIFICE charges
+            const int wg = (int) std::floor (st.guard * T.wardK + f.wardFrac);
+            f.wardFrac = st.guard * T.wardK + f.wardFrac - wg;
+            ward = std::min ((int) (st.guard * 1.5) + 10, (int) (ward * 0.9) + wg);
+            if (wg > 0 && beat % 4 == 0) fx.push_back ({ fxWard, wg });
+            charge = std::min (8, charge + (beat % 2 == 0 ? 1 : 0) + (st.tempo >= 6 ? 1 : 0));
+
+            if (f.beatInFight % 4 == 0)
+            {
+                // a bar well cured: the curse loses its grip
+                if (f.barN > 0 && f.barQ / f.barN > 0.6) { f.weak *= T.weaken; fx.push_back ({ fxCured, f.now.mask }); }
+                f.barQ = 0.0; f.barN = 0;
+                // the fight is over: it gets away (a boss never does: it rages on)
+                if (f.beatInFight >= f.bars * 4 && e.tier < 2) { escape (meta); return; }
+            }
+            sendStatus();
+        }
+
+        // The 1.x editor (and anything without an Ear) plays on the remedy table.
         void fightBeat (const Meta& meta)
         {
             if (screen != scFight || enemy < 0) return;
-            const auto& e = kEnemies[enemy];
-            const auto st = statsFor (e.kind, e.weak, e.resist);
-            ++beat;
+            if (f.beatInFight % 4 == 0 && f.landedAt != f.beatInFight) landBar();
+            fightBeat (meta, simReading());
+        }
 
-            // you strike
-            const double armor = std::max (0.0, e.armor * (0.8 + 0.2 * act) - st.clarity * 0.6);
-            double dmg = std::max (1.0, st.power - armor);
-            if (beat % 4 == 0) dmg += st.tempo * 1.5;
-            bool crit = has (rGlassEye) && rng.chance (0.15);
-            if (crit) dmg *= 2.0;
-            if (frenzy > 0) { dmg *= 2.0; --frenzy; }
-            const int d = std::max (1, (int) std::lround (dmg));
-            enemyHp -= d;
-            fx.push_back ({ crit ? fxCrit : fxHit, d });
-            if (has (rFang) && d >= 10 && hp < maxHp) { ++hp; }
-            if (enemyHp <= 0) { winFight (meta); return; }
-
-            // your ward builds (it fades a little each beat)
-            const int wg = (int) std::lround (st.guard * 0.5);
-            ward = std::min ((int) (st.guard * 3.0) + 10, (int) (ward * 0.85) + wg);
-            if (wg > 0 && beat % 2 == 0) fx.push_back ({ fxWard, wg });
-            charge = std::min (8, charge + 1 + (st.tempo >= 6 ? 1 : 0));
-
-            // the enemy
-            if (e.special == spHeals && beat % 6 == 5 && enemyHp < enemyMaxHp)
-            {
-                const int h = enemyMaxHp / 10;
-                enemyHp = std::min (enemyMaxHp, enemyHp + h);
-                fx.push_back ({ fxEnemyHeal, h });
-            }
-            if (beat % e.every == e.every - 1 || e.special == spSwarm)
-            {
-                const bool surge = e.special == spSurge && attacks % 4 == 3;
-                double raw = enemyDamageNext();
-                raw *= 1.0 - std::min (0.5, st.clarity * 0.03);
-                int hit = (int) std::lround (raw);
-                const int absorbed = std::min (ward, hit);
-                ward -= absorbed; hit -= absorbed;
-                hp -= hit;
-                ++attacks;
-                fx.push_back ({ surge ? fxSurge : fxHurt, hit });
-                if (has (rThorns)) { enemyHp -= 3; if (enemyHp <= 0) { winFight (meta); return; } }
-                // heroes bless you: a curse in your chain
-                if (e.special == spBlesses && ! blessedThisFight && hit > 0 && rng.chance (0.35))
-                {
-                    blessedThisFight = true;
-                    static const int curses[5] = { mHiss, mWow, mMud, mCrackle, mSquash };
-                    const int c = curses[rng.below (5)];
-                    addCurse (c);
-                    fx.push_back ({ fxBless, c });
-                    message = string (e.name) + " blessed you: " + kModuleNames[c] + ".";
-                }
-                if (hp <= 0) { hp = 0; die (meta); return; }
-            }
+        // The enemy outlasted the fight: it escapes with a parting blow.
+        void escape (const Meta& meta)
+        {
+            const double frac = (double) std::max (0, enemyHp) / std::max (1, enemyMaxHp);
+            const int blow = (int) std::lround (tune().partingK * kEnemies[enemy].atk * enemyScale() * atkMul() * tune().actAtk[act] * frac * 4.0);
+            hp -= blow;
+            fx.push_back ({ fxEscape, blow });
+            cmd (evFightEnd);
+            if (hp <= 0) { hp = 0; die (meta); return; }
+            souls += 4;
+            message = string ("The ") + kEnemies[enemy].name + " got away (-" + std::to_string (blow) + " blood). Cure faster next time.";
+            enemy = -1;
+            screen = scMap;
         }
 
         void addCurse (int c)
@@ -442,6 +818,7 @@ namespace dsc::game
         {
             const auto& e = kEnemies[enemy];
             fx.push_back ({ fxWin, 0 });
+            cmd (evCleanse);   // the curse leaves with a flourish
             ++floorsCleared;
             if (has (rLeech)) hp = std::min (maxHp, hp + 4);
             int gain = 12 + rng.below (9) + 8 * act;
@@ -449,10 +826,11 @@ namespace dsc::game
             if (e.tier == 2) gain += 40;
             if (has (rCharon)) gain = gain * 3 / 2;
             souls += gain;
-            message = "You destroyed the " + string (e.name) + ". +" + std::to_string (gain) + " souls.";
+            message = "You cured the " + string (e.name) + "'s curse. +" + std::to_string (gain) + " souls.";
             if (e.tier == 2)
             {
                 ++bossesKilled;
+                clearedMask |= 1 << act;
                 rollRelicOffers (meta, 3);
                 screen = scRelic;
                 return;
@@ -561,13 +939,35 @@ namespace dsc::game
         void nextAct (const Meta& meta)
         {
             (void) meta;
-            if (act >= 2) { screen = scVictory; message = "The Chosen One falls. The surface is yours."; return; }
+            if (act >= endAct)
+            {
+                screen = scVictory;
+                static const char* const won[3] = { "The Goblin King falls. The Catacombs are yours, and the Drowned Temple waits below.",
+                                                    "The Inquisitor falls. The Temple is yours, and the Hall of Heroes waits below.",
+                                                    "The Chosen One falls. The surface is yours." };
+                message = won[std::max (0, std::min (2, act))];
+                return;
+            }
             ++act;
             maxHp += 10;
             hp = maxHp;
             buildMap();
             screen = scMap;
             message = "Deeper: " + string (kActNames[act]) + ". Your blood is restored.";
+        }
+        // After a victory: keep going down with this chain (the run gets longer)
+        bool canDescendDeeper() const { return screen == scVictory && act < 2; }
+        void descendDeeper (const Meta& meta) { if (! canDescendDeeper()) return; endAct = act + 1; nextAct (meta); }
+
+        // Floor Clock: while the song plays, every second bar on the map walks on (call once per bar)
+        void clockBar (const Meta& meta)
+        {
+            if (! floorClock || sandbox || ! started || screen != scMap) { clockBars = 0; return; }
+            if (++clockBars < 2) return;
+            clockBars = 0;
+            const int nf = floor + 1;
+            if (nf < 0 || nf >= (int) map.size()) return;
+            for (int k = 0; k < (int) map[(size_t) nf].size(); ++k) if (canGo (nf, k)) { go (nf, k, meta); return; }
         }
 
         void checkFloorEnd() {}
@@ -750,12 +1150,20 @@ namespace dsc::game
         void die (const Meta& meta)
         {
             (void) meta;
+            cmd (evFightEnd);
             screen = scDead;
             message = "Your blood runs out on floor " + std::to_string (floor + 1) + " of " + kActNames[act] + ".";
         }
 
         // Insight for this run (call once when it ends)
-        int insightEarned() const { return floorsCleared + 3 * elitesKilled + 10 * bossesKilled + (screen == scVictory ? 25 : 0); }
+        int insightEarned() const { return floorsCleared + 3 * elitesKilled + 10 * bossesKilled + (screen == scVictory ? 15 + 10 * act : 0); }
+        // Record a finished run in the meta (deeper descents open; call once, with insightEarned)
+        void recordIn (Meta& meta) const
+        {
+            meta.cleared |= clearedMask;
+            if (screen == scVictory) ++meta.wins;
+            if (act > meta.bestAct || (act == meta.bestAct && floor > meta.bestFloor)) { meta.bestAct = act; meta.bestFloor = floor; }
+        }
 
         // ---- the chain, by hand ----
         void moveRite (int slot, int dir)
@@ -771,7 +1179,7 @@ namespace dsc::game
             return true;
         }
 
-        // The parameters this run sounds like (slots and the sound relics)
+        // The parameters this run sounds like (slots, their levels and the sound relics)
         void toParams (float* p) const
         {
             for (int s = 0; s < kSlots; ++s)
@@ -779,6 +1187,7 @@ namespace dsc::game
                 const Rite r = s < (int) chain.size() ? chain[(size_t) s] : Rite();
                 p[slotType (s)] = (float) r.module;
                 p[slotAmount (s)] = riteAmount (r) * 100.0f;
+                p[slotLevel (s)] = r.module == mEmpty || r.module >= kFirstCurse ? 0.0f : (float) (std::max (1, std::min (3, r.level)) - 1);
             }
             const int soundRelic[7] = { pFifthBell, pDrummersSkull, pMoonMirror, pIronLung, pGoldenRatio, pChoirStone, pBlackCandle };
             for (int i = 0; i < 7; ++i) p[soundRelic[i]] = has (i) ? 1.0f : 0.0f;
@@ -789,11 +1198,19 @@ namespace dsc::game
         string save() const
         {
             std::ostringstream o;
-            o << "D1 " << seed << ' ' << rng.s << ' ' << difficulty << ' ' << act << ' ' << floor << ' ' << at << ' ' << screen << ' ' << hp << ' ' << maxHp << ' ' << souls
+            o.precision (9);
+            o << "D2 " << seed << ' ' << rng.s << ' ' << difficulty << ' ' << act << ' ' << floor << ' ' << at << ' ' << screen << ' ' << hp << ' ' << maxHp << ' ' << souls
               << ' ' << (int) daily << ' ' << (int) sandbox << ' ' << (int) started << ' ' << elitesKilled << ' ' << bossesKilled << ' ' << floorsCleared
               << ' ' << enemy << ' ' << enemyHp << ' ' << enemyMaxHp << ' ' << ward << ' ' << beat << ' ' << charge << ' ' << frenzy << ' ' << attacks << ' ' << (int) blessedThisFight
               << ' ' << marketRelic << ' ' << eventId << ' ' << pendingFrom << ' ' << pending.module << ' ' << pending.level << ' ' << pending.rarity << ' ' << pickFor
               << ' ' << (int) marketPurgeUsed << ' ' << (int) marketEmpowerUsed << ' ' << (int) insightClaimed;
+            // 2.0
+            o << ' ' << startAct << ' ' << endAct << ' ' << clearedMask << ' ' << (int) floorClock << ' ' << clockBars;
+            o << ' ' << f.bar << ' ' << f.bars << ' ' << f.beatInFight << ' ' << f.phase << ' ' << f.rage << ' ' << f.regrow << ' ' << f.resolve << ' ' << f.resolveClock
+              << ' ' << f.now.move << ' ' << f.now.mask << ' ' << f.now.mul << ' ' << f.next.move << ' ' << f.next.mask << ' ' << f.next.mul
+              << ' ' << (int) f.parryNext << ' ' << (int) f.parriedNow << ' ' << f.weak << ' ' << f.depth << ' ' << f.unravelSlot << ' ' << f.fightSeed;
+            for (int s = 0; s < kSlots; ++s) o << ' ' << f.invokeLeft[(size_t) s] << ' ' << f.invokeStrength[(size_t) s];
+            o << ' ' << f.quality << ' ' << f.leak << ' ' << f.landedAt << ' ' << f.barQ << ' ' << f.barN << ' ' << f.wardFrac << ' ' << f.dmgAcc << ' ' << f.drainAcc;
             auto rites = [&o] (const std::vector<Rite>& v) { o << ' ' << v.size(); for (auto& r : v) o << ' ' << r.module << ' ' << r.level << ' ' << r.rarity; };
             auto ints = [&o] (const std::vector<int>& v) { o << ' ' << v.size(); for (int x : v) o << ' ' << x; };
             rites (chain); ints (relics); rites (offers); ints (prices); ints (relicOffers); ints (path);
@@ -802,17 +1219,34 @@ namespace dsc::game
             return o.str();
         }
 
+        // Loads a 2.0 run ("D2") or a 1.x one ("D1": a fight in progress restarts its clock)
         bool load (const string& s)
         {
             std::istringstream i (s);
             string tag; i >> tag;
-            if (tag != "D1") return false;
+            if (tag != "D1" && tag != "D2") return false;
             Run r;
             int dly = 0, sbx = 0, stt = 0, bl = 0, pu = 0, eu = 0, ic = 0;
             i >> r.seed >> r.rng.s >> r.difficulty >> r.act >> r.floor >> r.at >> r.screen >> r.hp >> r.maxHp >> r.souls >> dly >> sbx >> stt
               >> r.elitesKilled >> r.bossesKilled >> r.floorsCleared >> r.enemy >> r.enemyHp >> r.enemyMaxHp >> r.ward >> r.beat >> r.charge >> r.frenzy >> r.attacks >> bl
               >> r.marketRelic >> r.eventId >> r.pendingFrom >> r.pending.module >> r.pending.level >> r.pending.rarity >> r.pickFor >> pu >> eu >> ic;
             r.daily = dly != 0; r.sandbox = sbx != 0; r.started = stt != 0; r.blessedThisFight = bl != 0; r.marketPurgeUsed = pu != 0; r.marketEmpowerUsed = eu != 0; r.insightClaimed = ic != 0;
+            if (tag == "D2")
+            {
+                int fc = 0, pn = 0, pd = 0;
+                i >> r.startAct >> r.endAct >> r.clearedMask >> fc >> r.clockBars;
+                auto& F = r.f;
+                i >> F.bar >> F.bars >> F.beatInFight >> F.phase >> F.rage >> F.regrow >> F.resolve >> F.resolveClock
+                  >> F.now.move >> F.now.mask >> F.now.mul >> F.next.move >> F.next.mask >> F.next.mul >> pn >> pd >> F.weak >> F.depth >> F.unravelSlot >> F.fightSeed;
+                for (int k = 0; k < kSlots; ++k) i >> F.invokeLeft[(size_t) k] >> F.invokeStrength[(size_t) k];
+                i >> F.quality >> F.leak >> F.landedAt >> F.barQ >> F.barN >> F.wardFrac >> F.dmgAcc >> F.drainAcc;
+                r.floorClock = fc != 0; F.parryNext = pn != 0; F.parriedNow = pd != 0;
+            }
+            else
+            {
+                // 1.x ran all three acts in one run
+                r.startAct = 0; r.endAct = 2;
+            }
             auto rites = [&i] (std::vector<Rite>& v) { size_t n = 0; i >> n; if (n > 64) return false; v.resize (n); for (auto& x : v) i >> x.module >> x.level >> x.rarity; return true; };
             auto ints = [&i] (std::vector<int>& v) { size_t n = 0; i >> n; if (n > 256) return false; v.resize (n); for (auto& x : v) i >> x; return true; };
             if (! rites (r.chain) || ! ints (r.relics) || ! rites (r.offers) || ! ints (r.prices) || ! ints (r.relicOffers) || ! ints (r.path)) return false;
@@ -827,11 +1261,26 @@ namespace dsc::game
             }
             if (i.fail()) return false;
             // sanity: never trust a saved state blindly
-            if (r.chain.size() > (size_t) kSlots || r.enemy >= kNumEnemies || r.act < 0 || r.act > 2) return false;
+            if (r.chain.size() > (size_t) kSlots || r.enemy >= kNumEnemies || r.enemy < -1 || r.act < 0 || r.act > 2) return false;
             if (r.floor >= (int) r.map.size() || (r.floor >= 0 && (r.at < 0 || r.at >= (int) r.map[(size_t) r.floor].size()))) return false;
-            for (size_t f = 0; f + 1 < r.map.size(); ++f) for (auto& n : r.map[f]) for (int l : n.links) if (l < 0 || l >= (int) r.map[f + 1].size()) return false;
+            for (size_t fl = 0; fl + 1 < r.map.size(); ++fl) for (auto& n : r.map[fl]) for (int l : n.links) if (l < 0 || l >= (int) r.map[fl + 1].size()) return false;
             for (auto& x : r.chain) if (x.module < 0 || x.module >= kNumModules) return false;
             for (auto& x : r.relics) if (x < 0 || x >= kNumRelics) return false;
+            r.startAct = std::max (0, std::min (2, r.startAct)); r.endAct = std::max (r.act, std::min (2, r.endAct));
+            auto& F = r.f;
+            F.resolve = std::max (0, std::min (kMaxResolve, F.resolve)); F.phase = std::max (0, std::min (8, F.phase));
+            F.bars = std::max (1, std::min (64, F.bars)); F.unravelSlot = std::max (-1, std::min (kSlots - 1, F.unravelSlot));
+            F.now.mask &= 0xff; F.next.mask &= 0xff;
+            F.now.move = std::max (0, std::min (kNumMoves - 1, F.now.move)); F.next.move = std::max (0, std::min (kNumMoves - 1, F.next.move));
+            F.weak = sk::clampd (F.weak, 0.1, 1.0); F.depth = sk::clampd (F.depth, 0.0, 1.0);
+            for (auto& k : F.invokeLeft) k = std::max (0, std::min (8, k));
+            for (auto& k : F.invokeStrength) k = std::max (0, std::min (2, k));
+            if (r.screen == scFight && r.enemy < 0) r.screen = scMap;
+            if (tag == "D1" && r.screen == scFight)
+            {
+                // a 1.x fight in progress: start its 2.0 clock
+                F = FightState(); F.bars = fightBarsFor (r.enemy); F.fightSeed = r.seed | 1u; F.next = intentFor (r.enemy, 0, 1, F.fightSeed);
+            }
             *this = r;
             return true;
         }

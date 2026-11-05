@@ -11,7 +11,8 @@
 //   Boom / Mud / Harsh / Dull: low, low-mid, presence and air level against
 //                              the mids (dB), from a 4th-order crossover tree
 //                              at 113, 453, 1810 and 7240 Hz,
-//   Flat / Spiky:              crest factor (mean 1/16 peak over beat RMS, dB),
+//   Flat:                      punch (how far the last bar's 1/16 steps stand out, mean |dB|),
+//   Spiky:                     crest factor (RMS of the 1/16 peaks over the beat's RMS, dB),
 //   Narrow:                    side against mid energy (dB),
 //   Gated:                     how far the 1/16 envelope of the last bar has
 //                              moved from the clean one (mean dB distance).
@@ -59,8 +60,9 @@ namespace dsc
     struct EarMetrics
     {
         std::array<double, kShares> share {};    // energy shares (0..1)
-        double low = 0, lowMid = 0, presence = 0, air = 0;   // dB against the mids
+        double low = 0, lowMid = 0, presence = 0, air = 0;   // dB: low and low-mid against the mids, presence and air against the rest
         double crest = 0, width = -30, loud = -100;
+        double punch = 0;   // how far the 1/16 steps of the last bar stand out from its mean (mean |dB|)
         double holes = 0;   // the share of the last bar's 1/16 steps that are holes (kHoleDb under the bar's mean)
     };
     constexpr double kHoleDb = -12.0;
@@ -128,7 +130,7 @@ namespace dsc
             steps[(size_t) stepPos] = stepE;
             stepPos = (stepPos + 1) % kSteps;
             stepN = std::min (kSteps, stepN + 1);
-            pkSum += stepPk; ++pkN;
+            pkSum += stepPk * stepPk; ++pkN;
             stepE = 0.0; stepPk = 0.0;
         }
 
@@ -141,11 +143,13 @@ namespace dsc
             for (auto e : acc) tot += e;
             const double* s = acc.data();
             for (int k = 0; k < kShares; ++k) m.share[(size_t) k] = s[k] / tot;
+            // the lows against the mids, the highs against everything else (dB)
             const double mid = s[2] + tiny;
-            auto db = [&] (double x) { return sk::clampd (10.0 * std::log10 ((x + tiny) / mid), -60.0, 30.0); };
-            m.low = db (s[0]); m.lowMid = db (s[1]); m.presence = db (s[3]); m.air = db (s[4]);
+            auto vsMid = [&] (double x) { return sk::clampd (10.0 * std::log10 ((x + tiny) / mid), -60.0, 30.0); };
+            auto vsRest = [&] (double x) { return sk::clampd (10.0 * std::log10 ((x + tiny) / (tot - x + tiny)), -60.0, 30.0); };
+            m.low = vsMid (s[0]); m.lowMid = vsMid (s[1]); m.presence = vsRest (s[3]); m.air = vsRest (s[4]);
             const double rms = std::sqrt (em / (double) std::max (1, n));
-            const double pk = pkN > 0 ? pkSum / (double) pkN : 0.0;
+            const double pk = pkN > 0 ? std::sqrt (pkSum / (double) pkN) : 0.0;   // the steps' peaks, loud ones weigh more
             m.crest = rms > 1.0e-7 ? sk::clampd (20.0 * std::log10 (pk / rms), 0.0, 40.0) : 0.0;
             m.width = sk::clampd (10.0 * std::log10 ((es + tiny) / (em + tiny)), -30.0, 6.0);
             m.loud = 10.0 * std::log10 (em / (double) std::max (1, n) + 1.0e-12);
@@ -162,7 +166,7 @@ namespace dsc
             for (int k = 0; k < kSteps; ++k)
             {
                 const double e = steps[(size_t) ((stepPos + k) % kSteps)];
-                p[(size_t) k] = sk::clampd (10.0 * std::log10 ((e + 1.0e-14) / mean), -40.0, 10.0);
+                p[(size_t) k] = sk::clampd (10.0 * std::log10 ((e + 1.0e-14) / mean), -60.0, 10.0);
             }
         }
         bool barFull() const { return stepN >= kSteps; }
@@ -241,7 +245,8 @@ namespace dsc
                 case cMud: return m.lowMid;
                 case cHarsh: return m.presence;
                 case cDull: return m.air;
-                case cFlat: case cSpiky: return m.crest;
+                case cFlat: return m.punch;
+                case cSpiky: return m.crest;
                 case cNarrow: return m.width;
                 default: return 0.0;
             }
@@ -252,9 +257,8 @@ namespace dsc
 
         void closeBeat (bool haveRef)
         {
-            const auto c = clean.closeBeat(), o = out.closeBeat();
-            const auto rf = refOn ? ref.closeBeat() : c;
-            mClean = c; mOut = o;
+            auto c = clean.closeBeat(), o = out.closeBeat();
+            auto rf = refOn ? ref.closeBeat() : c;
             ++reading.count;
             ++primed;
             // gating distance over the last bar of 1/16 steps
@@ -269,10 +273,14 @@ namespace dsc
                 {
                     dRefG += std::abs (pr[(size_t) k] - pc[(size_t) k]); dOutG += std::abs (po[(size_t) k] - pc[(size_t) k]);
                     hc += pc[(size_t) k] < kHoleDb ? 1 : 0; ho += po[(size_t) k] < kHoleDb ? 1 : 0;
+                    // punch: how far the steps stand out from the bar (a hole counts no deeper than -30 dB)
+                    c.punch += std::abs (std::max (-30.0, pc[(size_t) k])); rf.punch += std::abs (std::max (-30.0, pr[(size_t) k])); o.punch += std::abs (std::max (-30.0, po[(size_t) k]));
                 }
                 dRefG /= EarProbe::kSteps; dOutG /= EarProbe::kSteps;
-                mClean.holes = (double) hc / EarProbe::kSteps; mOut.holes = (double) ho / EarProbe::kSteps;
+                c.punch /= EarProbe::kSteps; rf.punch /= EarProbe::kSteps; o.punch /= EarProbe::kSteps;
+                c.holes = (double) hc / EarProbe::kSteps; o.holes = (double) ho / EarProbe::kSteps;
             }
+            mClean = c; mOut = o;
             const double k = first ? 1.0 : 0.6;
             first = false;
             for (int a = 0; a < kNumCurses; ++a)
