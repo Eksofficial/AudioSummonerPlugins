@@ -49,7 +49,7 @@ namespace dsc
             rmsE.set (sr, 0.3, 0.8);
             flatE.set (sr, 0.0001, 0.006);
             flatR.set (sr, 0.02, 0.06);
-            flatL.set (sr, 0.008, 0.05);
+            flatL.set (sr, 0.015, 0.05);
             spkF.set (sr, 0.0001, 0.003); spkS.set (sr, 0.006, 0.08);
             reset();
         }
@@ -247,7 +247,7 @@ namespace dsc
                     pattern = p | 1u;   // the downbeat stays
                 }
                 const int st = (int) std::floor (std::fmod (std::max (0.0, pos), 4.0) * 4.0) & 15;
-                const double shut = sk::dbToLin (-40.0 * D);   // the holes go deeper with the depth
+                const double shut = sk::dbToLin (-32.0 * D);   // the holes go deeper with the depth
                 double want = (pattern >> st) & 1u ? (stepPh < 0.85 || D < 0.5 ? 1.0 : 0.5 + 0.5 * shut) : shut;
                 grain.push (0.5 * (l + r));
                 if (variant[cGated] == cvScrabble)
