@@ -750,6 +750,15 @@ namespace sk::rite
             g.setColour (P.dim);
             g.setFont (cinzel (9.5f).withExtraKerningFactor (0.3f));
             g.drawText ("AUDIO SUMMONER   .   RITE", 64, 12, 260, 12, juce::Justification::centredLeft, false);
+            // the logo, "AUDIO SUMMONER" and the version are a link to the website (see Brand.h)
+            brand::mark (brand::logo, markR.expanded (2.0f));
+            brand::mark (brand::name, { 64.0f, 10.0f, 112.0f, 14.0f });
+            {
+                const auto vr = juce::Rectangle<float> ((float) kW - 18.0f - 64.0f, 1.0f, 64.0f, 11.0f);
+                g.setFont (cinzel (8.5f));
+                g.drawText (brand::versionLabel(), vr, juce::Justification::centredRight, false);
+                brand::mark (brand::versionTag, vr);
+            }
             g.setColour (P.ink);
             g.setFont (cinzel (22.0f).withExtraKerningFactor (0.12f));
             g.drawText (spec.title.toUpperCase(), 64, 24, 250, 26, juce::Justification::centredLeft, false);
@@ -847,6 +856,7 @@ namespace sk::rite
         Spec spec;
         LookAndFeel lnf;
         Chip chip;
+        brand::Hook brandHook { *this };
         Glyph gear { Glyph::gear }, help { Glyph::help };
         juce::TooltipWindow tips;
         Stage* stage = nullptr;

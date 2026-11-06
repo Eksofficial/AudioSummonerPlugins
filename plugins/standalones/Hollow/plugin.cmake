@@ -45,3 +45,6 @@ target_link_libraries(Hollow
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
 )
+
+# the version shown in the editor (Brand.h)
+target_compile_definitions(Hollow PRIVATE "SK_PLUGIN_VERSION=\"${Hollow_VERSION}\"")

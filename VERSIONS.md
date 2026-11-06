@@ -25,36 +25,42 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.0.1 | Gauntlet | 1.3.2 |
-| Upmix71 | 1.2.1 | Castbound | 1.1.2 |
-| Matterize | 1.1.0 | Leviathan | 1.3.2 |
-| Warband | 1.3.1 | Loot | 1.0.2 |
-| Beastiary | 1.2.3 | Lich | 1.5.2 |
-| Siegecraft | 1.9.1 | | |
-| Haunt | 1.1.2 | Portal | 1.2.2 |
-| Incant | 1.1.2 | Gnomicide | 1.2.2 |
-| Hearth | 1.1.2 | Mimic | 1.5.3 |
-| Weathercaller | 1.2.2 | Bonecrawl | 1.5.2 |
-| | | ItsComing | 1.1.3 |
-| | | GoblinGate | 1.1.2 |
-| | | Bramble | 1.0.2 |
-| | | Polymorph | 1.7.3 |
-| Descent | 1.2.1 | SirLongbody | 1.2.2 |
-| Legion | 2.3.1 | Corruption | 1.1.1 |
-| Inferno | 1.2.0 | Congregation | 1.1.1 |
-| | | Ono | 1.1.2 |
-| | | Grindstone | 1.0.2 |
-| | | Tongues | 1.1.1 |
-| | | Ouroboros | 1.0.2 |
-| | | Farcall | 1.1.2 |
-| DownmixCheck | 1.0.5 | Behemoth | 1.1.1 |
-| Loudmark | 1.0.2 | Sporedom | 1.0.0 |
-| Masonry | 1.1.3 | | |
-| Hollow | 1.0.2 | | |
-| Pan71 | 1.0.3 | Sieve | 1.1.0 |
+| QuickSolo71 | 1.0.2 | Gauntlet | 1.3.3 |
+| Upmix71 | 1.2.2 | Castbound | 1.1.3 |
+| Matterize | 1.1.1 | Leviathan | 1.3.3 |
+| Warband | 1.3.2 | Loot | 1.0.3 |
+| Beastiary | 1.2.4 | Lich | 1.5.3 |
+| Siegecraft | 1.9.2 | | |
+| Haunt | 1.1.3 | Portal | 1.2.3 |
+| Incant | 1.1.3 | Gnomicide | 1.2.3 |
+| Hearth | 1.1.3 | Mimic | 1.5.4 |
+| Weathercaller | 1.2.3 | Bonecrawl | 1.5.3 |
+| | | ItsComing | 1.1.4 |
+| | | GoblinGate | 1.1.3 |
+| | | Bramble | 1.0.3 |
+| | | Polymorph | 1.7.4 |
+| Descent | 1.2.2 | SirLongbody | 1.2.3 |
+| Legion | 2.3.2 | Corruption | 1.1.2 |
+| Inferno | 1.2.1 | Congregation | 1.1.2 |
+| | | Ono | 1.1.3 |
+| | | Grindstone | 1.0.3 |
+| | | Tongues | 1.1.2 |
+| | | Ouroboros | 1.0.3 |
+| | | Farcall | 1.1.3 |
+| DownmixCheck | 1.0.6 | Behemoth | 1.1.2 |
+| Loudmark | 1.0.3 | Sporedom | 1.0.1 |
+| Masonry | 1.1.4 | | |
+| Hollow | 1.0.3 | | |
+| Pan71 | 1.0.4 | Sieve | 1.1.1 |
 
 ## Changelog
 Newest first.
+
+### All plugins: the version number and a link to the website (2026-11-06, not built or auditioned yet)
+- Sound and behaviour unchanged (a PATCH bump for every plugin). Every editor now shows its version number, and clicking **Audio Summoner**, the logo or the version opens https://audiosummoner.com in the browser (a pointing hand shows over them).
+- Where: the small cantrips and the Rite plugins (Congregation, Corruption, Farcall, Grindstone, Ono, Ouroboros, Tongues) show `vX.Y.Z` in the top right of the header and link the seal and the "AUDIO SUMMONER" line; every other plugin shows it in the credit line at the bottom ("Made by Audio Summoner, with the help of AI  |  vX.Y.Z"), which is the link, and its seal is a link too. Loudmark gets that credit line (it had none); Matterize's logo glyph is a link.
+- How: new `Common/Source/Brand.h` (the one place for the address, `brand::siteUrl()`, the version label, the credit text, a `brand::Hook` per editor). CMake stamps each plugin's `VERSION` into the build as `SK_PLUGIN_VERSION` (`summoner_add_plugin`, and one line in each standalone's `plugin.cmake`).
+- New versions: Beastiary 1.2.4, Haunt 1.1.3, Hearth 1.1.3, Incant 1.1.3, Siegecraft 1.9.2, Weathercaller 1.2.3, Castbound 1.1.3, Gauntlet 1.3.3, Leviathan 1.3.3, Lich 1.5.3, Loot 1.0.3, Portal 1.2.3, Descent 1.2.2, Inferno 1.2.1, Legion 2.3.2, Behemoth 1.1.2, Bonecrawl 1.5.3, Bramble 1.0.3, Gnomicide 1.2.3, GoblinGate 1.1.3, ItsComing 1.1.4, Mimic 1.5.4, Polymorph 1.7.4, Sieve 1.1.1, SirLongbody 1.2.3, Sporedom 1.0.1, Congregation 1.1.2, Corruption 1.1.2, Farcall 1.1.3, Grindstone 1.0.3, Ono 1.1.3, Ouroboros 1.0.3, Tongues 1.1.2, DownmixCheck 1.0.6, Hollow 1.0.3, Loudmark 1.0.3, Masonry 1.1.4, Matterize 1.1.1, Pan71 1.0.4, QuickSolo71 1.0.2, Upmix71 1.2.2, Warband 1.3.2.
 
 ### Matterize 1.1.0 (2026-11-06, not built or auditioned yet)
 - **Preset sigils** (a trial, Matterize only): the preset bar shows a small sigil, a pattern on a ring of 12 nodes drawn from the preset's name (a hub, three to seven spokes and a few chords, plus a hollow start node), and the preset menu shows one beside every name. The same name always draws the same sigil, so your own saved presets get one too. It takes 28 px from the bar's name area (names up to about 18 characters still fit). Sound unchanged.

@@ -8,6 +8,7 @@
 #include "MatterizeProcessor.h"
 #include "MatterizeUI.h"
 #include "SummonerKit/SkHelp.h"
+#include "Brand.h"
 
 //==============================================================================
 // Live spectrum (input faint, output bright) with the three bands, their gain
@@ -63,6 +64,7 @@ public:
     void resized() override;
 
 private:
+    brand::Hook brandHook { *this };   // a click on the logo / "Audio Summoner" / the version opens the website (Brand.h)
     void timerCallback() override;
     void styleChanged() override;
     void paintGrimoire (juce::Graphics&);

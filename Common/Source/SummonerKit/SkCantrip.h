@@ -732,6 +732,16 @@ namespace sk::cantrip
             g.drawEllipse (seal.reduced (1.0f), 1.6f);
             g.drawEllipse (seal.reduced (4.5f), 1.0f);
             sk::ui::drawEmblem (g, spec.emblem, seal.reduced (9.0f), P.gold);
+            // the logo, "AUDIO SUMMONER" and the version are a link to the website (see Brand.h)
+            brand::mark (brand::logo, seal.expanded (2.0f));
+            brand::mark (brand::name, { 58.0f, 8.0f, spec.ribbonUp ? 104.0f : 168.0f, 14.0f });
+            {
+                const auto vr = juce::Rectangle<float> ((float) kW - 16.0f - 64.0f, 1.0f, 64.0f, 11.0f);
+                g.setColour (P.dim.withAlpha (0.85f));
+                g.setFont (cinzel (8.5f));
+                g.drawText (brand::versionLabel(), vr, juce::Justification::centredRight, false);
+                brand::mark (brand::versionTag, vr);
+            }
             // eyebrow, title, ribbon
             const float tw = juce::GlyphArrangement::getStringWidth (cinzel (19.0f), spec.title.toUpperCase());
             juce::Path rib;
@@ -917,6 +927,7 @@ namespace sk::cantrip
         Spec spec;
         LookAndFeel lnf;
         PresetChip presets;
+        brand::Hook brandHook { *this };
         IconButton gearButton { "Settings", '*' }, helpButton { "Help", '?' };
         juce::TooltipWindow tips;
         Scene* scene = nullptr;

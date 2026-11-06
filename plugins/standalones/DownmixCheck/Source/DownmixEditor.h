@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <vector>
+#include "Brand.h"
 
 // A row of exclusive choices in the Upmix style (listen mode, coefficient set, bass management).
 class DmxSegment : public juce::Component, public juce::SettableTooltipClient
@@ -83,6 +84,7 @@ public:
     void mouseExit (const juce::MouseEvent&) override;
 
 private:
+    brand::Hook brandHook { *this };   // a click on the logo / "Audio Summoner" / the version opens the website (Brand.h)
     void timerCallback() override;
     void styleChanged() override;
     void bindSegment (DmxSegment& seg, const char* id, std::unique_ptr<juce::ParameterAttachment>& att);

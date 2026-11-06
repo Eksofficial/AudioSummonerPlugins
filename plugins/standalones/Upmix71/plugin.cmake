@@ -40,3 +40,6 @@ target_link_libraries(Upmix71
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
 )
+
+# the version shown in the editor (Brand.h)
+target_compile_definitions(Upmix71 PRIVATE "SK_PLUGIN_VERSION=\"${Upmix71_VERSION}\"")

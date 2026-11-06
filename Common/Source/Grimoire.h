@@ -12,6 +12,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_data_structures/juce_data_structures.h>
+#include "Brand.h"
 #include <cmath>
 #include <functional>
 
@@ -325,7 +326,7 @@ namespace grimoire
     inline void credit (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour classicColour,
                         juce::Justification just = juce::Justification::centredRight)
     {
-        const juce::String text = "Made by Audio Summoner, with the help of AI";
+        const juce::String text = brand::creditText();   // "Made by Audio Summoner, with the help of AI  |  v1.2.3"
         if (on())
         {
             g.setColour (col::muted.withAlpha (0.85f));
@@ -337,6 +338,12 @@ namespace grimoire
             g.setFont (juce::Font (juce::FontOptions (10.0f)));
         }
         g.drawFittedText (text, r.toNearestInt(), just, 1, 0.8f);
+
+        // the line is a link to the website (a brand::Hook in the editor opens it)
+        auto hit = r.withWidth (juce::jmin (r.getWidth(), juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text) + 6.0f));
+        if (just.testFlags (juce::Justification::horizontallyCentred)) hit.setCentre (r.getCentreX(), hit.getCentreY());
+        else if (just.testFlags (juce::Justification::right)) hit.setX (r.getRight() - hit.getWidth());
+        brand::mark (brand::credit, hit.expanded (2.0f));
     }
 
     //==========================================================================

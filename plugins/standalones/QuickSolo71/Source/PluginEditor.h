@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "Grimoire.h"
 #include "SummonerKit/SkExtras.h"
+#include "Brand.h"
 
 class QuickSolo71AudioProcessorEditor : public juce::AudioProcessorEditor,
                                         private juce::Timer,
@@ -18,6 +19,7 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 
 private:
+    brand::Hook brandHook { *this };   // a click on the logo / "Audio Summoner" / the version opens the website (Brand.h)
     void timerCallback() override { repaint(); }
     void styleChanged() override { repaint(); }
 

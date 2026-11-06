@@ -42,3 +42,6 @@ target_link_libraries(Matterize
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
 )
+
+# the version shown in the editor (Brand.h)
+target_compile_definitions(Matterize PRIVATE "SK_PLUGIN_VERSION=\"${Matterize_VERSION}\"")

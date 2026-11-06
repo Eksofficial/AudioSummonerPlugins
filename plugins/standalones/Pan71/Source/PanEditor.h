@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <vector>
+#include "Brand.h"
 
 //==============================================================================
 // Small widgets in the Fab style (the same family as Masonry's, kept local so the plugins stay independent).
@@ -216,6 +217,7 @@ public:
     void resized() override;
 
 private:
+    brand::Hook brandHook { *this };   // a click on the logo / "Audio Summoner" / the version opens the website (Brand.h)
     void timerCallback() override;
     void styleChanged() override;
     void applyModeLayout();

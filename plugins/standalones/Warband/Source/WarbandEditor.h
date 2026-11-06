@@ -8,6 +8,7 @@
 #include "WarbandUI.h"
 #include "SummonerKit/SkLicenseUI.h"
 #include "SummonerKit/SkHelp.h"
+#include "Brand.h"
 
 //==============================================================================
 // The animated war table: the army seen from above, reacting to the settings
@@ -104,6 +105,7 @@ public:
     bool keyPressed (const juce::KeyPress& k) override;
 
 private:
+    brand::Hook brandHook { *this };   // a click on the logo / "Audio Summoner" / the version opens the website (Brand.h)
     std::vector<float> snapshot() const;
     void trackUndo();
     void stepUndo (bool back);

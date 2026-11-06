@@ -38,3 +38,6 @@ target_link_libraries(QuickSolo71
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
 )
+
+# the version shown in the editor (Brand.h)
+target_compile_definitions(QuickSolo71 PRIVATE "SK_PLUGIN_VERSION=\"${QuickSolo71_VERSION}\"")

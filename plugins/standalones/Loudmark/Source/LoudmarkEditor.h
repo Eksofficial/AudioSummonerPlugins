@@ -5,6 +5,7 @@
 #include "SummonerKit/SkHelp.h"
 #include <memory>
 #include <vector>
+#include "Brand.h"
 
 // A plain text button in the Fab style; the text and accent can change at run time.
 class LmButton : public juce::Button
@@ -88,6 +89,7 @@ public:
     void resized() override;
 
 private:
+    brand::Hook brandHook { *this };   // a click on the logo / "Audio Summoner" / the version opens the website (Brand.h)
     void timerCallback() override;
     void styleChanged() override;
 

@@ -555,6 +555,7 @@ void MatterizeAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillRoundedRectangle (gx + 3.0f, gy + 7.0f, 16.0f, 3.5f, 1.7f);
         g.setColour (mzui::lightAccent);
         g.fillRoundedRectangle (gx + 6.0f, gy + 14.0f, 10.0f, 3.5f, 1.7f);
+        brand::mark (brand::logo, { gx - 4.0f, gy - 4.0f, 30.0f, 28.0f });   // the logo is a link to the website
 
         g.setColour (mzui::lightText);
         g.setFont (mzui::sans (15.0f, true).withExtraKerningFactor (0.14f));

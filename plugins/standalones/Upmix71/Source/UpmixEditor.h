@@ -6,6 +6,7 @@
 #include "SummonerKit/SkHelp.h"
 #include <memory>
 #include <vector>
+#include "Brand.h"
 
 // A plain text button in the Upmix style (licence).
 class FabTextButton : public juce::Button
@@ -42,6 +43,7 @@ public:
     void mouseMove (const juce::MouseEvent&) override;
 
 private:
+    brand::Hook brandHook { *this };   // a click on the logo / "Audio Summoner" / the version opens the website (Brand.h)
     void timerCallback() override;
     void styleChanged() override;
 

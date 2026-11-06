@@ -46,3 +46,6 @@ target_link_libraries(Warband
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
 )
+
+# the version shown in the editor (Brand.h)
+target_compile_definitions(Warband PRIVATE "SK_PLUGIN_VERSION=\"${Warband_VERSION}\"")

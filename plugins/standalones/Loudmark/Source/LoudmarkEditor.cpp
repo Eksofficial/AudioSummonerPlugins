@@ -426,4 +426,7 @@ void LoudmarkAudioProcessorEditor::paint (juce::Graphics& g)
     g.setFont (fab::sans (18.0f, true));
     g.drawText (haveInt ? signedStr (ro.gainNeededDb) + " dB" : "-- dB", juce::Rectangle<float> (342.0f, 507.0f, 150.0f, 26.0f), juce::Justification::centredLeft, false);
     g.drawText (signedStr (ro.appliedGainDb) + " dB", juce::Rectangle<float> (502.0f, 507.0f, 150.0f, 26.0f), juce::Justification::centredLeft, false);
+
+    // the maker's credit and the version; a click opens the website
+    grimoire::credit (g, juce::Rectangle<float> (14.0f, 537.0f, (float) kW - 28.0f, 15.0f), fab::dim.withAlpha (0.8f), juce::Justification::centred);
 }

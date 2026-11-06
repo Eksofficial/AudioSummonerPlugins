@@ -104,3 +104,6 @@ Only Gauntlet includes it (its own stage, not the Backdrop), so other plugins ar
   painting runs over), `setCheap`, `setHud`. Parts drop out on small windows.
   Call `setPalette(ink::Palette::forStyle())` again when the style changes.
 
+
+## The maker's mark (Brand.h)
+`Common/Source/Brand.h`: the version label and the website link shown by every plugin. The address lives only in `brand::siteUrl()`. Frames call `brand::mark(spot, rect)` while painting; one `brand::Hook brandHook { *this };` per editor opens the site on a click there. CMake defines `SK_PLUGIN_VERSION` per plugin from its `VERSION` file.

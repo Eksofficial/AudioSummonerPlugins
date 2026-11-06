@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <vector>
+#include "Brand.h"
 
 //==============================================================================
 // Colours per surface (W E N S Floor Ceiling), the same as Masonry's plan.
@@ -193,6 +194,7 @@ public:
     void resized() override;
 
 private:
+    brand::Hook brandHook { *this };   // a click on the logo / "Audio Summoner" / the version opens the website (Brand.h)
     void timerCallback() override;
     void styleChanged() override;
     void showOptions();

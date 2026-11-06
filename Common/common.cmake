@@ -74,6 +74,7 @@ function(summoner_add_plugin NAME CODE CATEGORY)
         DESCRIPTION "${SUMMONER_DESC_${NAME}}"
     )
     target_sources(${NAME} PRIVATE ${ARGN})
+    target_compile_definitions(${NAME} PRIVATE "SK_PLUGIN_VERSION=\"${_version}\"")   # shown in the editor (Brand.h)
     target_compile_definitions(${NAME} PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0

@@ -39,3 +39,6 @@ target_link_libraries(DownmixCheck
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
 )
+
+# the version shown in the editor (Brand.h)
+target_compile_definitions(DownmixCheck PRIVATE "SK_PLUGIN_VERSION=\"${DownmixCheck_VERSION}\"")

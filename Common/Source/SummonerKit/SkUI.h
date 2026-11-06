@@ -1817,6 +1817,7 @@ namespace sk::ui
 
         void paint (juce::Graphics& g) override
         {
+            brand::mark (brand::logo, { 16.0f, 10.0f, 44.0f, 48.0f });   // the seal is a link to the website (see Brand.h)
             if (skc::codex)
                 paintCodexChrome (g);
             else if (grimoire::on())
@@ -1941,6 +1942,7 @@ namespace sk::ui
         TextButton licenseButton { "UNLICENSED - ENTER KEY" };
         sk::help::Button helpButton;
         sk::help::TooltipWindow tooltips { this, 650 };
+        brand::Hook brandHook { *this };
         int touchTicks = 0;
         juce::Component* map = nullptr;
         static constexpr int maxTabs = 8;

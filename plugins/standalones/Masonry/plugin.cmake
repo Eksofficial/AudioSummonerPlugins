@@ -41,3 +41,6 @@ target_link_libraries(Masonry
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
 )
+
+# the version shown in the editor (Brand.h)
+target_compile_definitions(Masonry PRIVATE "SK_PLUGIN_VERSION=\"${Masonry_VERSION}\"")
