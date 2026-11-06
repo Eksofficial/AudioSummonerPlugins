@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.0.1 | Gauntlet | 1.3.2 |
 | Upmix71 | 1.2.1 | Castbound | 1.1.2 |
-| Matterize | 1.0.1 | Leviathan | 1.3.2 |
+| Matterize | 1.1.0 | Leviathan | 1.3.2 |
 | Warband | 1.3.1 | Loot | 1.0.2 |
 | Beastiary | 1.2.3 | Lich | 1.5.2 |
 | Siegecraft | 1.9.1 | | |
@@ -55,6 +55,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Matterize 1.1.0 (2026-11-06, not built or auditioned yet)
+- **Preset sigils** (a trial, Matterize only): the preset bar shows a small sigil, a pattern on a ring of 12 nodes drawn from the preset's name (a hub, three to seven spokes and a few chords, plus a hollow start node), and the preset menu shows one beside every name. The same name always draws the same sigil, so your own saved presets get one too. It takes 28 px from the bar's name area (names up to about 18 characters still fit). Sound unchanged.
+- New kit header `SkSigil.h` (plain C++, `sk::sigil::fromName`); test `Common/Source/SummonerKit/tests/sigil_test.cpp` (repeatable, all valid over 20 000 names, all 20 Matterize presets differ). No other plugin uses it, so no other version changes.
 
 ### Inferno 1.2.0 (2026-11-06, not built or auditioned yet)
 - **Spell** (new third Mode, with Descent and Abyss): you draw the route. The map's new **SPELL** view shows the input, the nine circles and the output on a ring; tap a node, then another, to draw (or erase) a line. A circle with two lines in sums them (scaled by 1/sqrt n), two lines out feed both, and Depth still opens the circles in order. A loop runs as feedback (one sample late, halved, soft-limited); nothing wired to the output passes dry. In Descent or Abyss the view shows the wiring that mode implies, and **EDIT AS SPELL** copies it into Spell. With the default wiring Spell is bit-identical to Descent (offline test).

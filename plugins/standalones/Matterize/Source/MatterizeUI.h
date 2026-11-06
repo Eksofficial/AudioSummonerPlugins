@@ -6,6 +6,7 @@
 #include <cmath>
 #include "MatterizeParams.h"
 #include "Grimoire.h"
+#include "SkSigil.h"
 
 // Palette. Classic: soft light panel on the left (white knobs, pale-blue arcs)
 // and a graphite-to-navy panel on the right. Grimoire: the Audio Summoner
@@ -333,6 +334,49 @@ public:
 };
 
 //==============================================================================
+// A preset's sigil: its name drawn as a small pattern on a ring (a hub, spokes and chords, from
+// SkSigil.h), the same every time. The ring's top gap holds a hollow start node.
+inline juce::Colour sigilColour() { return grimoire::on() ? grimoire::col::ember : mzui::ice; }
+
+inline void drawSigil (juce::Graphics& g, const juce::String& name, juce::Rectangle<float> r, juce::Colour c, float lineW)
+{
+    const auto s = sk::sigil::fromName (name.toRawUTF8());
+    const float size = juce::jmin (r.getWidth(), r.getHeight());
+    const float R = size * 0.40f, cx = r.getCentreX(), cy = r.getCentreY() + size * 0.04f;
+    auto P = [&] (int i) { float x, y; sk::sigil::nodeAt (i, x, y); return juce::Point<float> (cx + x * R, cy + y * R); };
+    const juce::Point<float> start (cx, cy - R);
+
+    g.setColour (c.withAlpha (0.9f));
+    g.drawLine (juce::Line<float> (start, P (s.hub)), lineW);
+    for (int i = 0; i < s.spokeCount; ++i) g.drawLine (juce::Line<float> (P (s.hub), P (s.spokes[(size_t) i])), lineW);
+    for (int i = 0; i < s.chordCount; ++i) g.drawLine (juce::Line<float> (P (s.chords[(size_t) i][0]), P (s.chords[(size_t) i][1])), lineW);
+    for (int i = 0; i < sk::sigil::kNodes; ++i)
+    {
+        const bool used = (s.used & (1u << i)) != 0;
+        const float nr = size * (used ? 0.065f : 0.04f);
+        g.setColour (c.withAlpha (used ? 1.0f : 0.35f));
+        g.fillEllipse (P (i).x - nr, P (i).y - nr, 2.0f * nr, 2.0f * nr);
+    }
+    g.setColour (c);
+    const float sr = size * 0.08f;
+    g.drawEllipse (start.x - sr, start.y - sr, 2.0f * sr, 2.0f * sr, lineW);
+}
+
+// the same, as a menu icon
+inline std::unique_ptr<juce::Drawable> sigilIcon (const juce::String& name)
+{
+    const int px = 48;   // drawn large, the menu shows it at the row's height
+    juce::Image img (juce::Image::ARGB, px, px, true);
+    {
+        juce::Graphics ig (img);
+        drawSigil (ig, name, { 0.0f, 0.0f, (float) px, (float) px }, sigilColour(), 1.8f);
+    }
+    auto d = std::make_unique<juce::DrawableImage>();
+    d->setImage (img);
+    return d;
+}
+
+//==============================================================================
 // Outlined preset selector: name and drop-down on the left, prev / next on the right.
 class MzPresetBar : public juce::Component, public juce::SettableTooltipClient
 {
@@ -368,12 +412,15 @@ public:
 
         juce::String name = overrideName.isNotEmpty() ? overrideName
                           : (juce::isPositiveAndBelow (index, mz::kNumPresets) ? juce::String (mz::kPresets[index].name) : "Custom");
+        // the sigil sits in the bar's left end, so the name starts a little further in
+        const float iconW = b.getHeight() - 4.0f;
+        drawSigil (g, name, { b.getX() + 6.0f, b.getY() + 2.0f, iconW, iconW }, sigilColour(), 1.0f);
         if (edited && overrideName.isEmpty())
             name << " *";
 
         g.setColour (mzui::text);
         g.setFont (grimoire::on() ? grimoire::display (16.0f) : mzui::sans (13.0f, true));
-        g.drawText (name, juce::Rectangle<float> (b.getX() + 14.0f, b.getY(), b.getWidth() - arrowsW - 44.0f, b.getHeight()),
+        g.drawText (name, juce::Rectangle<float> (b.getX() + 14.0f + iconW, b.getY(), b.getWidth() - arrowsW - 44.0f - iconW, b.getHeight()),
                     juce::Justification::centredLeft, true);
 
         g.setColour (mzui::ice);
@@ -407,7 +454,11 @@ public:
         juce::PopupMenu menu;
         menu.addSectionHeader ("FACTORY PRESETS");
         for (int i = 0; i < mz::kNumPresets; ++i)
-            menu.addItem (i + 1, mz::kPresets[i].name, true, i == index && overrideName.isEmpty());
+        {
+            juce::PopupMenu::Item item (mz::kPresets[i].name);
+            item.setID (i + 1).setTicked (i == index && overrideName.isEmpty()).setImage (sigilIcon (mz::kPresets[i].name));
+            menu.addItem (std::move (item));
+        }
         if (addExtraItems) addExtraItems (menu);
 
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()),
