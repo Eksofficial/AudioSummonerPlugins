@@ -296,10 +296,14 @@ namespace sk::cantrip
     {
     public:
         static constexpr int W = 224, H = 126;
-        explicit Scene (SkProcessorBase& p) : proc (p), image (juce::Image::RGB, W, H, true)
+        explicit Scene (SkProcessorBase& p) : Scene (p, W, H, 30) {}
+        // Opt-in: a scene with its own pixel size and frame rate (Sporedom: 448 x 252, drawn 1:1 in the same frame).
+        // Mouse positions and render() then work in that size. Cantrips that use the constructor above are unchanged.
+        Scene (SkProcessorBase& p, int w, int h, int fps) : proc (p), sw (w), sh (h), image (juce::Image::RGB, w, h, true)
         {
             setOpaque (true);
-            startTimerHz (30);
+            fpsNow = fps < 1 ? 30 : fps;
+            startTimerHz (fpsNow);
         }
         ~Scene() override { stopTimer(); }
 
@@ -325,15 +329,16 @@ namespace sk::cantrip
         float param (int i) const { return proc.getParam (i); }
         SkProcessorBase& proc;
         double time = 0.0;
+        int sw = W, sh = H;   // the scene's size in pixels (W x H unless the opt-in constructor was used)
 
     private:
         juce::Point<float> toScene (juce::Point<float> p) const
         {
-            return { p.x * (float) W / (float) juce::jmax (1, getWidth()), p.y * (float) H / (float) juce::jmax (1, getHeight()) };
+            return { p.x * (float) sw / (float) juce::jmax (1, getWidth()), p.y * (float) sh / (float) juce::jmax (1, getHeight()) };
         }
         void timerCallback() override
         {
-            const float dt = 1.0f / 30.0f;
+            const float dt = 1.0f / (float) fpsNow;
             time += dt;
             update (dt);
             {
@@ -343,6 +348,7 @@ namespace sk::cantrip
             repaint();
         }
         juce::Image image;
+        int fpsNow = 30;
     };
 
     //==========================================================================

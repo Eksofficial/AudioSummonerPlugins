@@ -48,13 +48,21 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ouroboros | 1.0.2 |
 | | | Farcall | 1.1.2 |
 | DownmixCheck | 1.0.5 | Behemoth | 1.1.1 |
-| Loudmark | 1.0.2 | | |
+| Loudmark | 1.0.2 | Sporedom | 1.0.0 |
 | Masonry | 1.1.3 | | |
 | Hollow | 1.0.2 | | |
 | Pan71 | 1.0.3 | Sieve | 1.1.0 |
 
 ## Changelog
 Newest first.
+
+### Sporedom 1.0.0 (2026-11-06, not built or auditioned yet)
+- New cantrip (free): a village of mushroom folk that grows only while audio plays; its buildings are the effect chain. Full village (35 buildings, 21 folk) after about an hour of audio at Growth 100% (25-400%); silence and audio under -58 dB never move it; **Pause Village** freezes everything that changes the sound (bit-identical parameters), the folk keep strolling on screen.
+- Simulation (`SporedomSim.h`, deterministic, no allocation): prosperity, jobs, needs, moods, chemistry-based friends and rivals, seasons (Season Length 1-30 min of audio), storms from loud peaks (a building is damaged, builders repair it, nothing is lost), an autumn festival. The village is saved with the session (layout-independent text) and restored on load; a hostile or damaged save is refused or sanitised.
+- Sound (`SporedomDsp.h`): mill tape wobble, farm filter and tremolo, bakery warmth, forge crunch on attacks, market width and chatter, season and mood tone; well echo, tavern room, chapel reverb; **Folk** (farmers play slow grains of your sound, builders tap); Mix, Mood Lean, Level Guard. A new village leaves the sound alone (dry path matched to the chain's 6 ms; Mix 0 is the input exactly).
+- Picture (`SporedomArt.h`, plain C++, 448 x 252): three depth layers of buildings, eight crops, a market, the mycelium threads underneath carrying pulses of the sound, seasons that blend, night, storms, a festival.
+- Kit (opt-in): `Scene` has a second constructor for its own pixel size and frame rate (`Scene (proc, w, h, fps)`); cantrips using the old constructor are unchanged.
+- Offline tests (`plugins/cantrips/Sporedom/tests/`): sim (60 min to the full village, audio-only progress, determinism, save / restore, 12 h stability, storms, seasons, speed), audio chain and engine (every building alone, Pause, a full session within 0.6 dB of the input and under the ceiling, cosy vs gloomy, no clicks while buildings open and seasons turn, rates 44.1-192 kHz, extreme settings), art (renders frames to PPM, deterministic, 1.6 ms per frame, hostile views). Full village about 4% of a core; the picture about 3% at 20 fps.
 
 ### Sieve 1.1.0 (2026-11-06, not built or auditioned yet)
 - **Mud reads the spectral envelope** (the loudest pair of bins in each band, the band widened to at least 200 Hz, the tilt taken out first) instead of the band average, and empty bands above a low-passed source are no longer a reference. A sparse harmonic series no longer looks like bumps, so the cut could be made stronger (1.5x). Offline test: clean 130 Hz comb 2.8 -> 0.2 dB off its harmonics, 220 Hz comb 2.7 -> 0.8, a comb that stops at 5.2 kHz 2.8 -> 0.6, a 180 Hz note over a bed 1.4 -> 0.4; the 9 dB hump at Clean 80% 2.0 -> 3.2 dB down, the same hump on a harmonic voice 0.7 -> 2.2 dB; pink noise unchanged (0.04 dB). A narrow resonance that spills over a band edge is now also seen by Mud (18 dB ringing at 3.2 kHz: 3.4 -> 6.3 dB down, the bands beside it 0.2 dB).

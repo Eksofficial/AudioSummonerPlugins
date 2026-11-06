@@ -18,7 +18,7 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 | `SkRite.h` | Cantrips II ("Rites"): a vector window with a ritual circle: `Stage` (the circle scene, you draw it), `Node` (a sigil dial standing on the ring), `RiteButton`, `Chip` (presets), `Row` / `ToggleRow` (drawer), `DragSet` (drag one or several rendered files out), `Editor`, smooth-scaling `Window`, `pal()`. |
 | `SkRiteSound.h` | Opt-in helpers for rites that keep a sound of their own: `SoundBox` (load, forget, thumbnail, version) and `TakeSet` (a background render of a set of files that follows the sound and the settings; keep-or-delete on close). Grindstone, Ouroboros, Farcall. |
 | `SkInk.h` | Opt-in animated look (ink explosions, Lorenz attractor, marbled backdrop, gold HUD text): plain-C++ core (`Lorenz`, `Bloom`, `Marble`, `Particles`) plus `drawBloom` / `drawLorenz` / `drawMarble` / `drawHudText`, `Palette`, and the `Backdrop` component. Gauntlet draws with it; see Ink below. |
-| `SkCantrip.h` | Cantrip editor (480 x 420, half-step scaling): `Scene` (224 x 126 pixel scene), `Pix`, `makeSprite`, 5 x 7 pixel font, `Bar`, `BigButton`, drawer (`setting`, `settingButton`, opt-in `settingPage`/`settingRow`), `makeEditor`. |
+| `SkCantrip.h` | Cantrip editor (480 x 420, half-step scaling): `Scene` (224 x 126 pixel scene; opt-in `Scene (proc, w, h, fps)` for another size, Sporedom 448 x 252), `Pix`, `makeSprite`, 5 x 7 pixel font, `Bar`, `BigButton`, drawer (`setting`, `settingButton`, opt-in `settingPage`/`settingRow`), `makeEditor`. |
 | `SkRender.h` | One-shot renders and drag-out: `loadPacked`, `renderOneShot`, `Renderer` (background thread), `DragChip`, `OneShot`, `setMemorySlot`, `loadFileToSlot`, render folder cleanup. |
 | `SkCapture.h` | ARM INPUT: record the next sound into memory slot 0. |
 | `SkAffix.h` / `SkAffixItems.h` | Loot effects chain (Mimic, Bonecrawl) and item rolling/naming. |
@@ -78,7 +78,7 @@ engine).
 - Kit, Codex frame: Gauntlet, Castbound, Leviathan, Loot, Lich,
   Portal (Batch II, "BOOK II"); Descent (Batch III, "BOOK III").
 - Kit, cantrips: Gnomicide, Mimic, Bonecrawl, It's Coming, Goblin Gate,
-  Bramble, Polymorph, Sir Longbody, Behemoth, Sieve.
+  Bramble, Polymorph, Sir Longbody, Behemoth, Sieve, Sporedom.
 - Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall.
 - Memory (captured/loaded audio): Bramble, Castbound, Corruption, Farcall, Goblin Gate, Grindstone, Ouroboros, ONO, Tongues,
   Hearth, Loot, Siegecraft, Legion.

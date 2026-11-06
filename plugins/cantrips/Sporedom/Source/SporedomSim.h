@@ -308,7 +308,7 @@ namespace spd
         static float chem (int a, int b)
         {
             if (a > b) { const int t = a; a = b; b = t; }
-            uint32_t h = (uint32_t) (a * 73856093) ^ (uint32_t) (b * 19349663) ^ 0x9e3779b9u; h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
+            uint32_t h = ((uint32_t) a * 73856093u) ^ ((uint32_t) b * 19349663u) ^ 0x9e3779b9u; h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
             const float u = (float) (h >> 8) * (1.0f / 16777216.0f);
             if (u < 0.12f) return -0.9f + 0.5f * (u / 0.12f);
             if (u < 0.55f) return -0.1f + 0.5f * ((u - 0.12f) / 0.43f);
@@ -485,7 +485,7 @@ namespace spd
             // the mood this villager is heading for
             float m = -0.25f + 0.55f * (1.0f - v.hunger) + 0.25f * (1.0f - v.tired) + 0.25f * v.social;
             m += v.trait == trGrumpy ? -0.25f : (v.trait == trSocial ? 0.1f : 0.0f);
-            m += in.lean * 0.4f + v.event - v.scared * 0.025f + (s.festT > 0.0 ? 0.25f : 0.0f) + (v.home < 0 ? -0.1f : 0.05f);
+            m += in.lean * 0.8f + v.event - v.scared * 0.025f + (s.festT > 0.0 ? 0.25f : 0.0f) + (v.home < 0 ? -0.1f : 0.05f);
             if (v.task == tArgue) m -= 0.4f;
             v.mood += (clamp (m, -1.0f, 1.0f) - v.mood) * (float) (dt / 10.0);
             v.mood = clamp (v.mood, -1.0f, 1.0f);

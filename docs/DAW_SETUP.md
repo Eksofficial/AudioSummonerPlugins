@@ -44,6 +44,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Mimic | Modulation, Distortion | Open chests: every item you find is an effect on your track |
 | Polymorph | Filter, Pitch Shift | Turn your track into animals: formants, bleats, squawks |
 | SirLongbody | Pitch Shift, Tools | Time stretch any sound without changing its pitch |
+| Sporedom | Fx, Modulation | A mushroom village that grows while audio plays: its buildings are your effect chain |
 | Sieve | EQ, Dynamics | Automatic many-band cleaner: unmuddies, tames harshness, adds punch and presence at the same loudness |
 | Behemoth | Distortion, Filter | Sub and octave weight locked to the pitch of any sound, without getting louder |
 | Corruption | Distortion, Modulation | Take any sound from clean to cursed in five stages |

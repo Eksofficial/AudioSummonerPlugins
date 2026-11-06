@@ -60,7 +60,7 @@ namespace spdm
             kS = 1.0 - sk::timeCoef (0.020, sr);
             envA = sk::timeCoef (0.005, sr); envR = sk::timeCoef (0.200, sr);
             fastA = sk::timeCoef (0.001, sr); fastR = sk::timeCoef (0.030, sr); slowA = sk::timeCoef (0.030, sr); slowR = sk::timeCoef (0.250, sr);
-            for (int c = 0; c < 2; ++c) { crunchHp[c].highpass (sr, 900.0, 0.7071); }
+            for (int c = 0; c < 2; ++c) { crunchHp[c].highpass (sr, 900.0, 0.7071); crunchLp[c].lowpass (sr, 5500.0, 0.7071); }
             hallHp[0].highpass (sr, 150.0, 0.7071); hallHp[1].highpass (sr, 150.0, 0.7071);
             reset();
             setAmounts (Amounts());
@@ -69,7 +69,7 @@ namespace spdm
 
         void reset()
         {
-            for (int c = 0; c < 2; ++c) { vib[c].clear(); cho[c].clear(); echo[c].clear(); warmLo[c].reset(); warmHi[c].reset(); toneLo[c].reset(); toneHi[c].reset(); farmLp[c].reset(); crunchHp[c].reset(); eSat[c] = 1.0e-4; efast[c] = eslow[c] = 0.0; fbLp[c] = 0.0; fbHp[c] = 0.0; }
+            for (int c = 0; c < 2; ++c) { vib[c].clear(); cho[c].clear(); echo[c].clear(); warmLo[c].reset(); warmHi[c].reset(); toneLo[c].reset(); toneHi[c].reset(); farmLp[c].reset(); crunchHp[c].reset(); crunchLp[c].reset(); eSat[c] = 1.0e-4; efast[c] = eslow[c] = 0.0; fbLp[c] = 0.0; fbHp[c] = 0.0; }
             pre.clear(); room.reset(); hall.reset(); hallHp[0].reset(); hallHp[1].reset(); echoActive = 0;
             ph[0] = 0.0; ph[1] = 0.17; ph[2] = 0.31; ph[3] = 0.53; ph[4] = 0.07; ph[5] = 0.61; ph[6] = 0.29;
             counter = 0;
@@ -88,7 +88,7 @@ namespace spdm
             const SeasonTone& s0 = st[a.season & 3]; const SeasonTone& s1 = st[(a.season + 1) & 3];
             double low = s0.low + (s1.low - s0.low) * ww, high = s0.high + (s1.high - s0.high) * ww, rev = s0.rev + (s1.rev - s0.rev) * ww;
             const double mood = a.mood < -1.0f ? -1.0 : (a.mood > 1.0f ? 1.0 : (double) a.mood);
-            high += mood * 1.5 + (a.festival > 0.5f ? 1.0 : 0.0);
+            high += mood * 3.0 + (a.festival > 0.5f ? 1.0 : 0.0);
             if (a.storm > 0.5f) rev *= 1.4;
 
             tgt[kWell] = a.well; tgt[kBakery] = a.bakery;
@@ -123,25 +123,27 @@ namespace spdm
             const double mR = (std::sin (sk::twoPi * (ph[0] + 0.25)) + 0.3 * std::sin (sk::twoPi * (ph[1] + 0.37))) * (1.0 / 1.3);
             double l = vib[0].read (base + depth * mL), r = vib[1].read (base + depth * mR);
 
-            // farms: a slow low-pass swell and a hint of tremolo
+            // farms: a slow low-pass swell and a hint of tremolo. The filter always runs (its state must be warm when the first
+            // farm opens) and is blended in, so there is no start-up transient
             if (counter == 0)
             {
-                if (cur[kFarm] > 0.01) { const double fc = sk::clampd (18000.0 - cur[kFarm] * 9000.0 * (0.5 + 0.5 * std::sin (sk::twoPi * ph[2])), 3000.0, 0.45 * sr); farmLp[0].lowpass (sr, fc, 0.6); farmLp[1].lowpass (sr, fc, 0.6); }
-                else { farmLp[0].bypass(); farmLp[1].bypass(); }
+                const double fc = sk::clampd (18000.0 - cur[kFarm] * 9000.0 * (0.5 + 0.5 * std::sin (sk::twoPi * ph[2])), 3000.0, 0.45 * sr);
+                farmLp[0].lowpass (sr, fc, 0.6); farmLp[1].lowpass (sr, fc, 0.6);
             }
             counter = (counter + 1) & 31;
-            const double trem = 1.0 + 0.07 * cur[kFarm] * std::sin (sk::twoPi * ph[3]);
-            l = farmLp[0].process (l) * trem; r = farmLp[1].process (r) * trem;
+            const double fb = std::fmin (1.0, cur[kFarm] * 20.0), trem = 1.0 + 0.07 * cur[kFarm] * std::sin (sk::twoPi * ph[3]);
+            l = (l + fb * (farmLp[0].process (l) - l)) * trem; r = (r + fb * (farmLp[1].process (r) - r)) * trem;
 
-            // bakery: warm shelves and saturation scaled to the signal's own level
-            if (cur[kBakery] > 1.0e-3)
+            // bakery: warm shelves (always running; at 0 dB they are the identity) and saturation scaled to the signal's own level
+            l = warmHi[0].process (warmLo[0].process (l)); r = warmHi[1].process (warmLo[1].process (r));
             {
-                l = warmHi[0].process (warmLo[0].process (l)); r = warmHi[1].process (warmLo[1].process (r));
                 const double e = std::fmax (1.0e-4, std::fmax (envf (l, 0), envf (r, 1)));
-                const double d = 1.0 + 2.2 * cur[kBakery], k = cur[kBakery];
-                l += k * (e * std::tanh (d * l / e) / std::tanh (d) - l); r += k * (e * std::tanh (d * r / e) / std::tanh (d) - r);
+                if (cur[kBakery] > 1.0e-3)
+                {
+                    const double d = 1.0 + 2.2 * cur[kBakery], k = 0.7 * cur[kBakery];
+                    l += k * (e * std::tanh (d * l / e) / std::tanh (d) - l); r += k * (e * std::tanh (d * r / e) / std::tanh (d) - r);
+                }
             }
-            else { envf (l, 0); envf (r, 1); }
 
             // forge: crunch that only hits on attacks (the gloomy mood keeps a little under it all the time)
             {
@@ -153,10 +155,10 @@ namespace spdm
                 if (amount > 1.0e-3)
                 {
                     const double e = std::fmax (efast[0], 1.0e-5);
-                    const double cl = sk::clampd (4.0 * crunchHp[0].process (l) / e, -1.0, 1.0) * e * 0.55, cr = sk::clampd (4.0 * crunchHp[1].process (r) / e, -1.0, 1.0) * e * 0.55;
+                    const double cl = crunchLp[0].process (sk::clampd (4.0 * crunchHp[0].process (l) / e, -1.0, 1.0)) * e * 0.55, cr = crunchLp[1].process (sk::clampd (4.0 * crunchHp[1].process (r) / e, -1.0, 1.0)) * e * 0.55;
                     l += amount * 0.7 * cl; r += amount * 0.7 * cr;
                 }
-                else { crunchHp[0].process (l); crunchHp[1].process (r); }
+                else { crunchLp[0].process (crunchHp[0].process (l)); crunchLp[1].process (crunchHp[1].process (r)); }
             }
 
             // market: width, and a chorus of chatter
@@ -221,7 +223,7 @@ namespace spdm
         int base = 288, counter = 0, echoActive = 0;
         sk::Ring vib[2], cho[2], echo[2], pre;
         sk::Fdn8 room, hall;
-        sk::Biquad warmLo[2], warmHi[2], toneLo[2], toneHi[2], farmLp[2], crunchHp[2], hallHp[2];
+        sk::Biquad warmLo[2], warmHi[2], toneLo[2], toneHi[2], farmLp[2], crunchHp[2], crunchLp[2], hallHp[2];
         double ph[7] = {}, eSat[2] = { 1e-4, 1e-4 }, efast[2] = {}, eslow[2] = {}, fbLp[2] = {}, fbHp[2] = {};
         float cur[kN] = {}, tgt[kN] = {};
     };

@@ -318,6 +318,32 @@ out of its surroundings. Delay 43 ms (reported to the host). With every control 
 - Presets: Sieve, Light Polish, Unmuddy Bass, Tame Harshness, Vocal Forward, Drum Punch, Smaller Closer,
   Tight Mix Bus, Heat Wave, Extreme Debris, Show Me The Mud.
 
+## Sporedom - a mushroom village that grows while your audio plays
+A live effect where the village is the effect chain. Mushroom folk build a village (35 buildings in three depth
+layers: far hills, a mid terrace with the farms, the front street with the market), farm eight crops, argue, make
+friends, and go through the seasons. **It only moves while audio plays** (louder than about -58 dB) and the full village
+takes about an hour of audio at Growth 100%; silence never moves it. **PAUSE VILLAGE** freezes everything that changes the
+sound (the folk still stroll about on screen, which is only drawing). The village is saved with the project.
+
+- **Mix**, **Growth** (25-400%), **Season Length** (1-30 min of audio per season, a year is four). Under the big button:
+  **Mood Lean** (cosy: wide and bright, gloomy: narrow, dark and gritty). Drawer: **Folk**, **Level Guard**, **CALM** (soothes
+  everyone), **NEW VILLAGE** (press twice), Output, Ceiling.
+- **The buildings are the effects**: well = echo, bakery = warmth, forge = crunch on attacks, market (stalls and store) = width and
+  chatter, tavern = a small room, chapel = a long reverb, mill = tape wobble, farms = a slow filter swell and tremolo. A building
+  works only while somebody works it, and the worker's mood scales it, so a busy happy village sounds fuller than a sulking one.
+  A new village leaves your sound alone.
+- **Seasons** change the tone: spring bright, summer dry, autumn warm with longer tails, winter dark with the longest, blended in
+  over the last quarter of each season. Loud peaks bring a **storm** (a building is damaged and repaired; nothing is lost);
+  in autumn a **festival** when the market runs.
+- **Folk** are the villagers' own sounds: farmers play slow grains of your sound, builders tap away.
+- **Level Guard** keeps the serial part within about 3 dB of your loudness.
+- Presets: Sporedom, Cosy Hollow, Gloomy Marsh, Quick Village, Slow Burn, Busy Market, Folk Choir, Just A Hint, Long Winters
+  (a preset never pauses or resumes the village).
+- Code: `SporedomSim.h` (the village), `SporedomDsp.h` (the chain and engine), `SporedomArt.h` (the picture, plain C++), tests in
+  `plugins/cantrips/Sporedom/tests/`. The scene uses the kit's opt-in custom scene size (448 x 252).
+- Not heard yet: how much each building colours the sound, how often storms and quarrels happen, and the pace of growth all
+  need tuning from listening notes.
+
 # Cantrips II: Rites
 
 Seven cantrips in a new frame, `SkRite.h`: a dark window with a ritual circle for a face (vector, no pixels, scales
