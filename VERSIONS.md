@@ -47,14 +47,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tongues | 1.1.1 |
 | | | Ouroboros | 1.0.2 |
 | | | Farcall | 1.1.2 |
-| DownmixCheck | 1.0.5 | Behemoth | 1.1.0 |
+| DownmixCheck | 1.0.5 | Behemoth | 1.1.1 |
 | Loudmark | 1.0.2 | | |
 | Masonry | 1.1.3 | | |
 | Hollow | 1.0.2 | | |
-| Pan71 | 1.0.3 | Sieve | 1.0.0 |
+| Pan71 | 1.0.3 | Sieve | 1.1.0 |
 
 ## Changelog
 Newest first.
+
+### Sieve 1.1.0 (2026-11-06, not built or auditioned yet)
+- **Mud reads the spectral envelope** (the loudest pair of bins in each band, the band widened to at least 200 Hz, the tilt taken out first) instead of the band average, and empty bands above a low-passed source are no longer a reference. A sparse harmonic series no longer looks like bumps, so the cut could be made stronger (1.5x). Offline test: clean 130 Hz comb 2.8 -> 0.2 dB off its harmonics, 220 Hz comb 2.7 -> 0.8, a comb that stops at 5.2 kHz 2.8 -> 0.6, a 180 Hz note over a bed 1.4 -> 0.4; the 9 dB hump at Clean 80% 2.0 -> 3.2 dB down, the same hump on a harmonic voice 0.7 -> 2.2 dB; pink noise unchanged (0.04 dB). A narrow resonance that spills over a band edge is now also seen by Mud (18 dB ringing at 3.2 kHz: 3.4 -> 6.3 dB down, the bands beside it 0.2 dB).
+- Fix: switching Hear Removed with Heat on clicked (Heat started or stopped at the halfway point of the fade: 40x the steady signal's second difference, now 0.6-0.9x).
+
+### Behemoth 1.1.1 (2026-11-06, not built or auditioned yet)
+- Fix: after a sample-rate change (same settings) the Floor filters stayed tuned to the old rate (48 -> 96 kHz: Floor an octave low, output up to 0.28 off a fresh engine; now identical).
+- Fix: Range, Floor, Low Fold and Phase jumped in one step and clicked (100-1200x the steady second difference of the added note); they now glide like the levels (8 ms; 1-9x). Settings that don't move sound the same as 1.1.0 (bit-identical renders).
 
 ### Sieve 1.0.0 (2026-11-06, pushed; not built or auditioned yet)
 - New cantrip (free): an automatic many-band cleaner. A 75%-overlap STFT (2048 samples; 4096 / 8192 above 56 / 112 kHz) with real per-bin gains, so it cannot phase; mid / side with one gain, so the image does not move. With every control at zero it is the input delayed by 2047 samples (+ the limiter), exact to rounding.

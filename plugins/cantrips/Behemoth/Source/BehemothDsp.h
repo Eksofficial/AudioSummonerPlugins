@@ -184,6 +184,7 @@ namespace bhm
             gritDecay = sk::timeCoef (0.120, fd);
             gritAttack = sk::timeCoef (0.001, fd);
             viewDecay = sk::timeCoef (0.4, fd);
+            dirty = true;   // the Floor filters are tuned to the sample rate: retune them at the next setParams
             reset();
         }
 
@@ -202,7 +203,7 @@ namespace bhm
             pos = 0; rel = 1.0; sum = (double) lockLen; dryPeak = 0.0; dEnv = gEnv = 0.0;
             limiter.reset();
             dcX = dcY = 0.0; fNum = fDen = 0.0;
-            fEst = std::sqrt (std::max (range, 40.0) * 40.0);
+            fEst = std::sqrt (std::max (tRange, 40.0) * 40.0);
             pux = 1.0; puy = 0.0;
             cnt = 0;
             h0 = h1 = h2 = h3 = 0.0;
@@ -210,6 +211,7 @@ namespace bhm
             inEnv = genEnv = 0.0;
             cWeight = tWeight; cSub = tSub; cDeep = tDeep; cUp = tUp; cBite = tBite; cGrit = tGrit;
             cOut = tOut; cDry = tDry;
+            cRange = tRange; cFloor = tFloor; cFold = tFold; cPh = tPh; tuneRot(); tuneFloor();
             lastGain = 1.0;
         }
 
@@ -233,27 +235,26 @@ namespace bhm
             tUp     = v[pUp] / 100.0;
             tBite   = v[pBite] / 100.0;
             tGrit   = v[pGrit] / 100.0;
-            range   = v[pRange];
+            tRange  = v[pRange];
             gate    = sk::dbToLin (v[pGate]);
             lockOn  = v[pLock] > 0.5f;
             slack   = sk::dbToLin (0.3 + (1.0 - v[pLock] / 100.0) * 6.0);   // 100% = dry's peak + 0.3 dB, 1% = +6 dB
             tDry    = v[pSubOnly] > 0.5f ? 0.0 : 1.0;
-            floorHz = v[pFloor];
-            fold    = v[pFold] / 100.0;
+            tFloor  = v[pFloor];
+            tFold   = v[pFold] / 100.0;
             tOut    = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
-            const double ph = v[pPhase] * sk::pi / 180.0;
-            const double n[5] = { 0.5, 0.25, 2.0, 3.0, 1.5 };    // a time shift inside one cycle: n * phase
-            for (int i = 0; i < 5; ++i) { rotC[i] = std::cos (n[i] * ph); rotS[i] = std::sin (n[i] * ph); }
+            tPh     = v[pPhase] * sk::pi / 180.0;
 
-            hp[0].highpass (sr, v[pFloor], 0.5412);
-            hp[1].highpass (sr, v[pFloor], 1.3066);
+            // Range, Floor, Fold and Phase glide like the levels (they moved in one step and clicked)
             if (! primed)   // the first settings are taken as they are, not faded in
             {
                 cWeight = tWeight; cSub = tSub; cDeep = tDeep; cUp = tUp; cBite = tBite; cGrit = tGrit; cOut = tOut; cDry = tDry;
+                cRange = tRange; cFloor = tFloor; cFold = tFold; cPh = tPh;
                 primed = true;
             }
+            tuneRot(); tuneFloor();
             dirty = false;
         }
 
@@ -268,6 +269,7 @@ namespace bhm
                 cnt = 0;
                 h0 = h1; h1 = h2; h2 = h3;
                 h3 = analyse (m);
+                if (cFloor != hpFloor) tuneFloor();
             }
             const double t = (double) cnt / (double) dec;
             ++cnt;
@@ -334,6 +336,10 @@ namespace bhm
             const double sm = 1.0 - smoothD;
             cWeight += (tWeight - cWeight) * sm; cSub += (tSub - cSub) * sm; cDeep += (tDeep - cDeep) * sm;
             cUp += (tUp - cUp) * sm; cBite += (tBite - cBite) * sm; cGrit += (tGrit - cGrit) * sm;
+            cRange += (tRange - cRange) * sm; cFold += (tFold - cFold) * sm;
+            cFloor = std::abs (tFloor - cFloor) < 1.0e-3 ? tFloor : cFloor + (tFloor - cFloor) * sm;
+            if (cPh != tPh) { cPh = std::abs (tPh - cPh) < 1.0e-6 ? tPh : cPh + (tPh - cPh) * sm; tuneRot(); }
+            const double range = cRange, floorHz = cFloor, fold = cFold;
 
             // isolate the fundamental: a low-pass that follows the pitch
             const double xd = xm - dcX + dcR * dcY;
@@ -392,6 +398,18 @@ namespace bhm
             return gen;
         }
 
+        void tuneRot()
+        {
+            static constexpr double n[5] = { 0.5, 0.25, 2.0, 3.0, 1.5 };    // a time shift inside one cycle: n * phase
+            for (int i = 0; i < 5; ++i) { rotC[i] = std::cos (n[i] * cPh); rotS[i] = std::sin (n[i] * cPh); }
+        }
+        void tuneFloor()
+        {
+            hpFloor = cFloor;
+            hp[0].highpass (sr, cFloor, 0.5412);
+            hp[1].highpass (sr, cFloor, 1.3066);
+        }
+
         //======================================================================
         double sr = 48000.0, fd = 12000.0;
         int dec = 4, cnt = 0;
@@ -404,12 +422,12 @@ namespace bhm
         HalfAngle half1, half2;
         sk::Limiter limiter;
 
-        double range = 160.0, gate = 0.001, slack = 2.0;
+        double tRange = 160.0, cRange = 160.0, gate = 0.001, slack = 2.0;
         bool lockOn = true;
         double tWeight = 0.9, tSub = 0.8, tDeep = 0.4, tUp = 0.25, tBite = 0.0, tGrit = 0.2, tOut = 1.0, tDry = 1.0;
         double cWeight = 0.9, cSub = 0.8, cDeep = 0.4, cUp = 0.25, cBite = 0.0, cGrit = 0.2, cOut = 1.0, cDry = 1.0;
         double rotC[5] = { 1, 1, 1, 1, 1 }, rotS[5] = { 0, 0, 0, 0, 0 };
-        double floorHz = 24.0, fold = 0.7;
+        double tFloor = 24.0, cFloor = 24.0, hpFloor = -1.0, tFold = 0.7, cFold = 0.7, tPh = 0.0, cPh = 0.0;
         std::array<NoteSat, 5> sats;
         double smoothD = 0.99, smoothF = 0.99, freqC = 0.99, gritDecay = 0.99, gritAttack = 0.9, viewDecay = 0.99;
 

@@ -114,7 +114,7 @@ int main()
         const double low = bandDb (r.l, 700, 1400, 3, 6) - bandDb (x, 700, 1400, 3, 6);
         const double hi = bandDb (r.l, 3000, 6000, 3, 6) - bandDb (x, 3000, 6000, 3, 6);
         std::printf ("      mud hump %.1f dB, 700-1400 Hz %.1f dB, 3-6 kHz %.1f dB\n", hump, low, hi);
-        check (hump < -2.0, "a 9 dB mud hump (1.4 octaves wide) comes down by more than 2 dB");
+        check (hump < -2.8, "a 9 dB mud hump (1.4 octaves wide) comes down by more than 2.8 dB (1.0.0: 2.0)");
         check (std::abs (low) < 1.5 && std::abs (hi) < 1.5, "bands away from the hump stay within 1.5 dB");
     }
     // 3. harsh: a narrow +18 dB ringing resonance at 3.2 kHz
@@ -145,7 +145,51 @@ int main()
         for (int h : { 1, 2, 3, 8, 15, 25 })
             worstH = std::max (worstH, std::abs (bandDb (rv.l, 130.0 * h - 20, 130.0 * h + 20, 3, 6) - bandDb (v, 130.0 * h - 20, 130.0 * h + 20, 3, 6)));
         std::printf ("      voiced comb: worst harmonic change %.2f dB\n", worstH);
-        check (worstH < 3.5, "a perfectly clean harmonic comb (worst case: empty valleys) keeps its harmonics within 3.5 dB at the default settings");
+        check (worstH < 1.0, "a perfectly clean harmonic comb (worst case: empty valleys) keeps its harmonics within 1 dB at the default settings (1.0.0: 2.8)");
+
+        // every harmonic up to 30 of higher, sparser voices (220 Hz to 8 kHz; 1.0.0: 2.7 dB off at 2.2 kHz)
+        std::vector<double> v2 (N);
+        for (size_t i = 0; i < N; ++i) { double s = 0; for (int h = 1; h <= 36; ++h) s += std::sin (sk::twoPi * 220.0 * h * (double) i / SR + h * h * 0.7) / h; v2[i] = 0.15 * s; }
+        auto rv2 = render (v2, v2, p);
+        double worst2 = 0;
+        for (int h = 1; h <= 30; ++h)
+            worst2 = std::max (worst2, std::abs (bandDb (rv2.l, 220.0 * h - 60, 220.0 * h + 60, 3, 6) - bandDb (v2, 220.0 * h - 60, 220.0 * h + 60, 3, 6)));
+        std::printf ("      220 Hz comb: worst harmonic change %.2f dB\n", worst2);
+        check (worst2 < 1.5, "a clean 220 Hz comb keeps every harmonic within 1.5 dB");
+
+        // a voice with a muddy formant: 110 Hz harmonics with a +9 dB hump (1.4 octaves) at 300 Hz; the hump must be found
+        // between the harmonics too (1.0.0: -0.7 dB), and the fundamental and the presence region left alone
+        std::vector<double> v3 (N);
+        for (size_t i = 0; i < N; ++i)
+        {
+            double s = 0;
+            for (int h = 1; h <= 70; ++h) { const double f = 110.0 * h, o = std::log2 (f / 300.0); s += std::sin (sk::twoPi * f * (double) i / SR + h * h * 0.7) / h * std::pow (10.0, 9.0 * std::exp (-0.5 * o * o / 0.36) / 20.0); }
+            v3[i] = 0.06 * s;
+        }
+        auto ph = p; ph[pClean] = 80;
+        auto rv3 = render (v3, v3, ph);
+        const double formant = bandDb (rv3.l, 220, 440, 3, 6) - bandDb (v3, 220, 440, 3, 6);
+        const double fund = bandDb (rv3.l, 90, 130, 3, 6) - bandDb (v3, 90, 130, 3, 6), pres = bandDb (rv3.l, 1000, 2000, 3, 6) - bandDb (v3, 1000, 2000, 3, 6);
+        std::printf ("      muddy voice: 220-440 Hz %.2f dB, 110 Hz %.2f dB, 1-2 kHz %.2f dB\n", formant, fund, pres);
+        check (formant < -1.5 && std::abs (fund) < 0.5 && std::abs (pres) < 0.5, "a muddy formant on a harmonic voice comes down by more than 1.5 dB, the rest stays");
+
+        // a source that stops at 5.2 kHz: the empty bands above it are not a reference (1.0.0: 2.8 dB off the harmonics)
+        std::vector<double> v4 (N);
+        for (size_t i = 0; i < N; ++i) { double s = 0; for (int h = 1; h <= 40; ++h) s += std::sin (sk::twoPi * 130.0 * h * (double) i / SR + h * h * 0.7) / h; v4[i] = 0.2 * s; }
+        auto rv4 = render (v4, v4, p);
+        double worst4 = 0;
+        for (int h = 1; h <= 40; ++h)
+            worst4 = std::max (worst4, std::abs (bandDb (rv4.l, 130.0 * h - 30, 130.0 * h + 30, 3, 6) - bandDb (v4, 130.0 * h - 30, 130.0 * h + 30, 3, 6)));
+        std::printf ("      band-limited comb: worst harmonic change %.2f dB\n", worst4);
+        check (worst4 < 1.0, "a comb that stops at 5.2 kHz keeps every harmonic within 1 dB");
+
+        // one low note over a quiet bed is a note, not mud (1.0.0: -1.4 dB at 180 Hz)
+        std::vector<double> v5 (N); double b0 = 0;
+        for (size_t i = 0; i < N; ++i) { b0 = 0.995 * b0 + 0.05 * rnd(); v5[i] = 0.3 * std::sin (sk::twoPi * 180.0 * (double) i / SR) + 0.03 * (rnd() + b0); }
+        auto rv5 = render (v5, v5, p);
+        const double note = bandDb (rv5.l, 170, 190, 3, 6) - bandDb (v5, 170, 190, 3, 6);
+        std::printf ("      a 180 Hz note over a bed: %.2f dB\n", note);
+        check (std::abs (note) < 1.0, "a single 180 Hz note over a bed stays within 1 dB");
     }
     // 4. punch: noise bursts every 0.5 s (30 ms attack) over a bed; peak/rms of bursts should rise
     {
@@ -200,6 +244,38 @@ int main()
         auto rh = render (x, x, ph);
         check (! rh.nan, "Heat 100% renders without NaN");
         check (std::abs (rmsDb (rh.l, (size_t) (3 * SR), N - L) - rmsDb (x, (size_t) (3 * SR) - L, N - 2 * L)) < 6.0, "Heat stays within 6 dB of the input level");
+    }
+    // 7b. Hear Removed switched with Heat on must not click (1.0.0 started or stopped Heat at the halfway point of the fade:
+    //     40 x the steady second difference)
+    for (int dir = 0; dir < 2; ++dir)
+    {
+        auto p = defaults(); p[pHeat] = 100; p[pClean] = 90; p[pMaxCut] = 12; p[pListen] = (float) dir; p[pCeiling] = 0;
+        Dsp d; d.prepare (SR); d.setParams (p.data());
+        double o[8], y1 = 0, y2 = 0, before = 0, after = 0;
+        for (size_t i = 0; i < (size_t) (4 * SR); ++i)
+        {
+            if (i == (size_t) (3 * SR)) { p[pListen] = (float) (1 - dir); d.setParams (p.data()); }
+            const double t = (double) i / SR, x = 0.3 * std::sin (sk::twoPi * 250.0 * t) + 0.25 * std::sin (sk::twoPi * 310.0 * t);
+            d.process (x, x, o);
+            const double dd = std::abs (o[0] - 2.0 * y1 + y2); y2 = y1; y1 = o[0];
+            if (i > (size_t) (2 * SR) && i < (size_t) (3 * SR)) before = std::max (before, dd);
+            if (i >= (size_t) (3 * SR) && i < (size_t) (3 * SR) + 4000) after = std::max (after, dd);
+        }
+        const double ref = std::max (before, 0.0048);   // (the louder of the two steady states)
+        check (after < 3.0 * ref, std::string ("Hear Removed ") + (dir ? "off" : "on") + " with Heat 100% does not click (" + std::to_string (after / ref) + " x)");
+    }
+    // 7c. a new sample rate with the same settings sounds like a fresh engine at that rate
+    for (double sr2 : { 44100.0, 96000.0, 192000.0 })
+    {
+        auto p = defaults();
+        Dsp a; a.prepare (SR); a.setParams (p.data());
+        double o[8], ob[8];
+        for (int i = 0; i < 30000; ++i) a.process (0.2 * rnd(), 0.2 * rnd(), o);
+        a.prepare (sr2); a.setParams (p.data());
+        Dsp b; b.prepare (sr2); b.setParams (p.data());
+        double err = 0;
+        for (size_t i = 0; i < (size_t) sr2; ++i) { const double x = 0.3 * rnd(); a.process (x, x, o); b.process (x, x, ob); err = std::max (err, std::abs (o[0] - ob[0])); }
+        check (err < 1.0e-12, "re-prepared at " + std::to_string ((int) sr2) + " = a fresh engine");
     }
     // 8. repeat, presets, rates, extremes
     {

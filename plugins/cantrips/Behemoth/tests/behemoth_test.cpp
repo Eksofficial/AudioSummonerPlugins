@@ -204,6 +204,46 @@ int main (int argc, char** argv)
         };
         check (added (70) > added (0) * 1.15, "Low Fold adds audible energy for a 45 Hz source with Floor 30 Hz");
     }
+    // a new sample rate with the same settings must sound like a fresh engine at that rate
+    // (1.1.0 kept the Floor filters tuned to the old rate: 0.28 off at 96 kHz)
+    for (double sr2 : { 44100.0, 96000.0, 192000.0 })
+    {
+        auto p = def; p[pFloor] = 40;
+        Dsp a; a.prepare (sr); a.setParams (p.data());
+        double o[8], ob[8];
+        for (int i = 0; i < 1000; ++i) a.process (0.1, 0.1, o);
+        a.prepare (sr2); a.setParams (p.data());
+        Dsp b; b.prepare (sr2); b.setParams (p.data());
+        double err = 0;
+        for (size_t i = 0; i < (size_t) sr2; ++i)
+        {
+            const double x = 0.5 * std::sin (sk::twoPi * 60.0 * (double) i / sr2);
+            a.process (x, x, o); b.process (x, x, ob);
+            err = std::max (err, std::abs (o[0] - ob[0]));
+        }
+        check (err < 1.0e-12, "re-prepared at " + std::to_string ((int) sr2) + " = a fresh engine (max diff " + std::to_string (err) + ")");
+    }
+    // Range, Floor, Fold and Phase glide: a jump must not click (1.1.0: 100-1200x the steady 2nd difference)
+    {
+        struct Step { int idx; float a, b; const char* name; };
+        const Step steps[] = { { pPhase, 0, 180, "Phase 0 -> 180" }, { pFloor, 20, 60, "Floor 20 -> 60" }, { pFold, 0, 100, "Fold 0 -> 100" }, { pRange, 160, 50, "Range 160 -> 50" } };
+        for (const auto& s : steps)
+        {
+            auto p = def; p[pSubOnly] = 1; p[pLock] = 0; p[pGrit] = 0; p[pFloor] = 20; p[pFold] = 0; p[(size_t) s.idx] = s.a;
+            Dsp d; d.prepare (sr); d.setParams (p.data());
+            double o[8], y1 = 0, y2 = 0, before = 0, after = 0;
+            for (size_t i = 0; i < (size_t) (2 * sr); ++i)
+            {
+                if (i == (size_t) sr) { p[(size_t) s.idx] = s.b; d.setParams (p.data()); }
+                const double x = 0.5 * std::sin (sk::twoPi * 80.0 * (double) i / sr);
+                d.process (x, x, o);
+                const double dd = std::abs (o[0] - 2.0 * y1 + y2); y2 = y1; y1 = o[0];
+                if (i > (size_t) (0.5 * sr) && i < (size_t) sr) before = std::max (before, dd);
+                if (i >= (size_t) sr && i < (size_t) sr + 4000) after = std::max (after, dd);
+            }
+            check (after < 12.0 * before, std::string (s.name) + " glides (2nd difference x" + std::to_string (after / std::max (before, 1.0e-12)) + ")");
+        }
+    }
     std::printf ("%d failure(s)\n", fails);
     return fails ? 1 : 0;
 }

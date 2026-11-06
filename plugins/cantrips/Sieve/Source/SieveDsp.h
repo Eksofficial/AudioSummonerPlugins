@@ -8,7 +8,9 @@
 //            with every control at zero it is the input, delayed (bit-exact up to
 //            rounding). Stereo is handled as mid / side, with the same gain on
 //            both so the image does not move.
-//   Mud    - 24 bands. Each band is compared with the median of its neighbours
+//   Mud    - 24 bands, each read as its spectral envelope (the loudest bins, over at
+//            least 200 Hz, so a sparse harmonic series reads as a smooth line).
+//            Each band is compared with the 40th percentile of its neighbours
 //            (1.5 octaves either side, the nearest ones left out), so a hump is
 //            found without any fixed EQ curve. Humps are turned down in time with
 //            their own level (about 0.15 s to see, 40 ms to cut, 0.25 s to let go).
@@ -107,7 +109,7 @@ namespace siv
             for (int n = 0; n < N; ++n) win[(size_t) n] = std::sin (sk::pi * (n + 0.5) / N);
             for (auto* v : { &inL, &inR, &accL, &accR, &accDL, &accDR }) v->assign ((size_t) N, 0.0);
             for (auto* v : { &zr, &zi, &yr, &yi }) v->assign ((size_t) N, 0.0);
-            for (auto* v : { &lr, &li, &rr, &ri, &mr, &mi, &sr_, &si, &pw, &psm, &dbk, &prefix, &resG, &lin, &sgain, &mudI, &gdb, &gtmp, &wLoud, &presShape, &depthRes, &monoFade, &region })
+            for (auto* v : { &lr, &li, &rr, &ri, &mr, &mi, &sr_, &si, &pw, &psm, &dbk, &prefix, &resG, &lin, &sgain, &mudI, &gdb, &gtmp, &wLoud, &presShape, &depthRes, &monoFade, &region, &pLong, &lg2 })
                 v->assign ((size_t) K + 2, 0.0);
             hopS = (double) hop / sr;
             limiter.prepare (sr);
@@ -126,7 +128,7 @@ namespace siv
         {
             for (auto* v : { &inL, &inR, &accL, &accR, &accDL, &accDR }) std::fill (v->begin(), v->end(), 0.0);
             pos = 0; cnt = 0;
-            std::fill (psm.begin(), psm.end(), 0.0); std::fill (resG.begin(), resG.end(), 0.0);
+            std::fill (psm.begin(), psm.end(), 0.0); std::fill (resG.begin(), resG.end(), 0.0); std::fill (pLong.begin(), pLong.end(), 0.0);
             ls.fill (0.0); slowE.fill (0.0); mudG.fill (0.0); punchG.fill (0.0); tonal.fill (1.0);
             first = true; cleanedness = 0.0; mlDb = 0.0; makeDb = 0.0;
             for (auto& b : bpHp) b.reset();
@@ -199,7 +201,7 @@ namespace siv
 
             // Heat: the debris, band-limited and saturated to its own level, added back
             double hl = 0.0, hr = 0.0;
-            if (aHeat > 1.0e-3 && cListen < 0.5)
+            if (aHeat > 1.0e-3)   // (also while Hear Removed fades in or out: gating it at the halfway point clicked)
             {
                 hl = heatSat (bpLp[1].process (bpLp[0].process (bpHp[1].process (bpHp[0].process (dl)))), 0);
                 hr = heatSat (bpLp[3].process (bpLp[2].process (bpHp[3].process (bpHp[2].process (dr)))), 1);
@@ -245,6 +247,10 @@ namespace siv
                 centre[(size_t) b] = std::log2 (fc);
                 wMud[(size_t) b] = fc < 50.0 ? 0.0 : fc < 120.0 ? 0.4 : fc < 250.0 ? 0.6 : fc < 500.0 ? 0.9 : fc < 2000.0 ? 0.5 : fc < 6000.0 ? 0.6 : 0.35;
                 wPunch[(size_t) b] = fc < 60.0 ? 0.0 : fc < 100.0 ? 0.6 : fc < 8000.0 ? 1.0 : 0.8;
+                // the mud detector's window: the band, widened to at least 200 Hz (wider than the spacing of a voice's harmonics)
+                const int ext = std::max (0, (int) std::ceil ((200.0 * N / sr - (bandHi[(size_t) b] - bandLo[(size_t) b])) * 0.5));
+                envLo[(size_t) b] = std::max (1, bandLo[(size_t) b] - ext);
+                envHi[(size_t) b] = std::max (envLo[(size_t) b] + 1, std::min (K - 1, bandHi[(size_t) b] + ext));
             }
             for (int k = 0; k < K; ++k)
             {
@@ -258,6 +264,7 @@ namespace siv
                     fr = (lf - centre[(size_t) b0]) / std::max (1.0e-9, centre[(size_t) b1] - centre[(size_t) b0]);
                 }
                 ib0[(size_t) k] = b0; ib1[(size_t) k] = b1; ifr[(size_t) k] = fr;
+                lg2[(size_t) k] = std::log2 ((k + 0.5) * sr / N / 1000.0);
 
                 // A-weighting (power) so the loudness match looks at what the ear does
                 const double f2 = f * f, a = 12194.0 * 12194.0 * f2 * f2 / ((f2 + 20.6 * 20.6) * std::sqrt ((f2 + 107.7 * 107.7) * (f2 + 737.9 * 737.9)) * (f2 + 12194.0 * 12194.0));
@@ -270,6 +277,28 @@ namespace siv
             }
             kRes0 = binOf (200.0);
             kRes1 = std::min (K - 1, binOf(std::min (16000.0, 0.45 * sr)));
+        }
+
+        // A straight line in dB over log-frequency through the band levels lv: the median of the pairwise slopes and the
+        // median intercept, over the bands that are not empty (within 45 dB of the loudest)
+        void fitTilt (const std::array<double, NB>& lv, double& slope, double& icpt) const
+        {
+            double mx = -400.0;
+            for (int b = 0; b < NB; ++b) mx = std::max (mx, lv[(size_t) b]);
+            std::array<double, 256> sl {}; std::array<double, NB> ys {}; std::array<int, NB> idx {};
+            int nsl = 0, nfit = 0;
+            for (int b = 2; b <= 22; ++b)
+                if (lv[(size_t) b] >= mx - 45.0) idx[(size_t) nfit++] = b;   // (empty bands above a low-passed source would tilt the fit)
+            for (int i = 0; i < nfit; ++i)
+                for (int j = i + 1; j < nfit; ++j)
+                    sl[(size_t) nsl++] = (lv[(size_t) idx[(size_t) j]] - lv[(size_t) idx[(size_t) i]]) / (centre[(size_t) idx[(size_t) j]] - centre[(size_t) idx[(size_t) i]]);
+            slope = 0.0; icpt = 0.0;
+            if (nfit < 6) return;
+            std::nth_element (sl.begin(), sl.begin() + nsl / 2, sl.begin() + nsl);
+            slope = sl[(size_t) (nsl / 2)];
+            for (int i = 0; i < nfit; ++i) ys[(size_t) i] = lv[(size_t) idx[(size_t) i]] - slope * centre[(size_t) idx[(size_t) i]];
+            std::nth_element (ys.begin(), ys.begin() + nfit / 2, ys.begin() + nfit);
+            icpt = ys[(size_t) (nfit / 2)];
         }
 
         double heatSat (double x, int ch)
@@ -412,54 +441,50 @@ namespace siv
             if (first)
             {
                 for (int b = 0; b < NB; ++b) { ls[(size_t) b] = Lb[(size_t) b]; slowE[(size_t) b] = E[(size_t) b]; }
-                for (int k = 0; k < K; ++k) psm[(size_t) k] = pw[(size_t) k];
+                for (int k = 0; k < K; ++k) psm[(size_t) k] = pLong[(size_t) k] = pw[(size_t) k];
                 first = false;
             }
-            double mxL = -400.0;
-            for (int b = 0; b < NB; ++b)
-            {
-                ls[(size_t) b] = cLs * ls[(size_t) b] + (1.0 - cLs) * Lb[(size_t) b];
-                mxL = std::max (mxL, ls[(size_t) b]);
-            }
+            for (int b = 0; b < NB; ++b) ls[(size_t) b] = cLs * ls[(size_t) b] + (1.0 - cLs) * Lb[(size_t) b];
 
-            // mud: the overall tilt is taken out first (a straight line in dB over log-frequency, from the *median* of the pairwise slopes,
-            // so a hump a few bands wide does not bend it), then each band is compared with its neighbours
-            std::array<double, 256> sl {}; int nsl = 0;
-            std::array<double, 24> ys {}; std::array<int, 24> idx {}; int nfit = 0;
-            for (int b = 2; b <= 22; ++b)
-                if (ls[(size_t) b] >= mxL - 45.0) idx[(size_t) nfit++] = b;   // (empty bands above a low-passed source would tilt the fit)
-            for (int i = 0; i < nfit; ++i)
-                for (int j = i + 1; j < nfit; ++j)
-                    sl[(size_t) nsl++] = (ls[(size_t) idx[(size_t) j]] - ls[(size_t) idx[(size_t) i]]) / (centre[(size_t) idx[(size_t) j]] - centre[(size_t) idx[(size_t) i]]);
+            // Mud reads the spectral *envelope*, not the band average: the loudest pair of bins (smoothed like the band levels) in
+            // each band, the band widened to at least 200 Hz. A sparse harmonic series then reads as the smooth line through its
+            // harmonics instead of bands that hold a harmonic next to bands that hold none (which looked like bumps: up to 3 dB off
+            // clean harmonics). The overall tilt is taken out of the bins first (from the band averages) so a sloped spectrum does
+            // not pull each window's loudest bin to one edge.
+            for (int k = 0; k < K; ++k) pLong[(size_t) k] = cLs * pLong[(size_t) k] + (1.0 - cLs) * pw[(size_t) k];
             double slope = 0.0, icpt = 0.0;
-            if (nfit >= 6)
-            {
-                std::nth_element (sl.begin(), sl.begin() + nsl / 2, sl.begin() + nsl);
-                slope = sl[(size_t) (nsl / 2)];
-                for (int i = 0; i < nfit; ++i) ys[(size_t) i] = ls[(size_t) idx[(size_t) i]] - slope * centre[(size_t) idx[(size_t) i]];
-                std::nth_element (ys.begin(), ys.begin() + nfit / 2, ys.begin() + nfit);
-                icpt = ys[(size_t) (nfit / 2)];
-            }
-            std::array<double, NB> res {};
-            for (int b = 0; b < NB; ++b) res[(size_t) b] = ls[(size_t) b] - (icpt + slope * centre[(size_t) b]);
-
-            // excess of each band over the 40th percentile of its neighbours (dB), on levels smoothed across neighbouring bands so
-            // the jagged low bands of a sparse harmonic series (a band that holds a harmonic against one that does not) are not read as bumps
-            std::array<double, NB> rs {};
+            fitTilt (ls, slope, icpt);
+            const double s0 = sk::clampd (slope, -40.0, 40.0);
+            std::array<double, NB> lm {};
             for (int b = 0; b < NB; ++b)
-                rs[(size_t) b] = 0.25 * res[(size_t) std::max (0, b - 1)] + 0.5 * res[(size_t) b] + 0.25 * res[(size_t) std::min (NB - 1, b + 1)];
+            {
+                double mx = 0.0;
+                for (int k = envLo[(size_t) b]; k < envHi[(size_t) b]; ++k)
+                    mx = std::max (mx, (pLong[(size_t) k] + pLong[(size_t) k + 1]) * std::exp (-s0 * lg2[(size_t) k] * 0.2302585093));
+                lm[(size_t) b] = dbOf (mx + 1.0e-20);
+            }
+            double mxL = -400.0;
+            for (int b = 0; b < NB; ++b) mxL = std::max (mxL, lm[(size_t) b]);
+
+            // then the tilt that is left (a straight line in dB over log-frequency, from the *median* of the pairwise slopes, so a
+            // hump a few bands wide does not bend it), and each band is compared with its neighbours
+            fitTilt (lm, slope, icpt);
+            std::array<double, NB> rs {};
+            for (int b = 0; b < NB; ++b) rs[(size_t) b] = lm[(size_t) b] - (icpt + slope * centre[(size_t) b]);
+
+            // excess of each band over the 40th percentile of its neighbours (dB)
             const double tol = 2.0 + 3.0 * (1.0 - sens);
             std::array<double, NB> exc {};
             for (int b = 0; b < NB; ++b)
             {
                 exc[(size_t) b] = 0.0;
-                if (! active || ls[(size_t) b] <= mxL - 65.0 || wMud[(size_t) b] <= 0.0) continue;
+                if (! active || lm[(size_t) b] <= mxL - 65.0 || wMud[(size_t) b] <= 0.0) continue;
                 std::array<double, 12> nb {}; int m = 0;
                 for (int d = -8; d <= 8; ++d)
                 {
                     if (d >= -3 && d <= 3) continue;   // (a hump is a few bands wide; its own shoulders are not the reference)
                     const int j = b + d;
-                    if (j >= 0 && j < NB) nb[(size_t) m++] = rs[(size_t) j];
+                    if (j >= 0 && j < NB && lm[(size_t) j] >= mxL - 45.0) nb[(size_t) m++] = rs[(size_t) j];   // (not the empty bands above a low-passed source)
                 }
                 if (m < 3) continue;
                 for (int i = 1; i < m; ++i)   // (insertion sort: at most 10 values)
@@ -472,7 +497,7 @@ namespace siv
             for (int b = 0; b < NB; ++b)
             {
                 const double e = std::min (exc[(size_t) b], 0.65 * (exc[(size_t) std::max (0, b - 1)] + exc[(size_t) std::min (NB - 1, b + 1)]));
-                const double target = -sk::clampd (e * 1.0, 0.0, maxCut) * wMud[(size_t) b] * aClean;
+                const double target = -sk::clampd (e * 1.5, 0.0, maxCut) * wMud[(size_t) b] * aClean;
                 double& g = mudG[(size_t) b];
                 g = target < g ? cMudA * g + (1.0 - cMudA) * target : cMudR * g + (1.0 - cMudR) * target;
                 if (std::abs (g) < 1.0e-9) g = 0.0;
@@ -540,8 +565,8 @@ namespace siv
 
         std::vector<double> win, inL, inR, accL, accR, accDL, accDR, zr, zi, yr, yi;
         std::vector<double> lr, li, rr, ri, mr, mi, sr_, si, pw, psm, dbk, prefix, resG, lin, sgain, mudI, gdb, gtmp;
-        std::vector<double> wLoud, presShape, depthRes, monoFade, region;
-        std::array<int, NB> bandLo {}, bandHi {};
+        std::vector<double> wLoud, presShape, depthRes, monoFade, region, pLong, lg2;
+        std::array<int, NB> bandLo {}, bandHi {}, envLo {}, envHi {};
         std::array<double, NB> centre {}, wMud {}, wPunch {}, ls {}, slowE {}, mudG {}, punchG {}, tonal {};
         std::array<int, 4100> ib0 {}, ib1 {};
         std::array<double, 4100> ifr {};
