@@ -15,6 +15,10 @@
 // Descent: the circles stack. Circle i is blended in by clamp(Depth - i) and feeds the next.
 // Abyss:   all nine process the dry input side by side; Depth tilts the blend from the
 //          shallow circles to the deep ones.
+// Spell:   you draw the wiring: every circle has a set of nodes (the input, or other circles) feeding it,
+//          and the output has its own set. Depth opens the circles in order as in Descent. A loop runs as
+//          feedback (one sample late, halved and soft-limited).
+// Modulation: eight slots (source, target, amount) move Depth, Torment, Mix, Output and the circle levels.
 // Every circle always runs (so its tails and filters are warm); only its blend changes.
 
 #include "SkDsp.h"
@@ -53,6 +57,8 @@ namespace inf
             int mode = 0;
             std::array<float, kCircles> w {};     // how much of each circle is blended in (0..1)
             std::array<float, kCircles> act {};   // how loud each circle is right now (0..1)
+            std::array<float, 6> src {};          // the modulation sources right now (LFO 1, LFO 2, Env, Rand, Beat, Hit)
+            std::array<float, 5> eff {};          // the modulated targets right now, 0..1 (Depth, Torment, Mix, Output, Levels)
         };
 
         //======================================================================
@@ -70,6 +76,9 @@ namespace inf
             treachery.prepare (sr);
             limiter.prepare (sr);
             beatInc = bpm / (60.0 * sr);
+            inEnv.set (sr, 0.005, 0.15); hitFast.set (sr, 0.0008, 0.02); hitSlow.set (sr, 0.03, 0.25);
+            hitC = sk::timeCoef (0.12, sr);
+            randDrift.set (sr, 0.35);
             for (auto& e : actEnv) e.set (sr, 0.01, 0.25);
             lvlEnv.set (sr, 0.005, 0.2);
             regenerate (seedNow);
@@ -84,6 +93,8 @@ namespace inf
             limiter.reset();
             for (auto& e : actEnv) e.v = 0.0;
             lvlEnv.v = 0.0;
+            inEnv.v = hitFast.v = hitSlow.v = 0.0; hitV = 0.0;
+            spellOut = {}; spellPrev = {};
             ctlCount = 0;
             snap = true;
         }
@@ -107,6 +118,7 @@ namespace inf
         {
             seedNow = newSeed ? newSeed : 1u;
             rng.seed (seedNow);
+            modRng.seed (seedNow * 11u + 5u);
             greed.seed (seedNow * 3u + 1u);
             violence.seed (seedNow * 5u + 2u);
             fraud.seed (seedNow * 7u + 3u);
@@ -119,14 +131,26 @@ namespace inf
             for (int i = 0; i < kNumParams; ++i)
                 if (v[i] != last[(size_t) i]) { changed = true; last[(size_t) i] = v[i]; }
             if (! changed && ! dirty) return;
+            const bool first = dirty;   // the first call after prepare: take the mode without the duck
             dirty = false;
 
-            modeT   = v[pMode] > 0.5f ? 1 : 0;
+            modeT   = std::max (0, std::min (2, (int) std::lround (v[pMode])));
+            if (first) modeNow = modeT;
             depthT  = v[pDepth];
             fallS   = v[pFall];
             tormT   = v[pTorment] * 0.01;
             mixT    = v[pMix] * 0.01;
-            outGain = sk::dbToLin (v[pOutput]);
+            outDb   = v[pOutput];
+            lfoR1   = v[pLfo1]; lfoR2 = v[pLfo2];
+            wireOut = (int) std::lround (v[pWireOut]) & 1023;
+            for (int i = 0; i < kCircles; ++i) wireIn[(size_t) i] = (int) std::lround (v[pWireIn (i)]) & 1023;
+            for (int k = 0; k < kModSlots; ++k)
+            {
+                modSrc[(size_t) k] = std::max (0, std::min (kModSrcCount, (int) std::lround (v[pModSrc (k)])));
+                modDst[(size_t) k] = std::max (0, std::min (kModDstCount - 1, (int) std::lround (v[pModDst (k)])));
+                modAmt[(size_t) k] = v[pModAmt (k)] * 0.01;
+            }
+            buildWiring();
             syncBeats = kSyncBeats[std::max (0, std::min (4, (int) std::lround (v[pSync])))];
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             for (int i = 0; i < kCircles; ++i)
@@ -155,8 +179,51 @@ namespace inf
             beat += beatInc;
             greed.beat = violence.beat = fraud.beat = beat;
 
+            {   // what the modulation listens to
+                const double pk = std::max (std::abs (inL), std::abs (inR));
+                inEnv.process (pk);
+                const double ef = hitFast.process (pk), es = hitSlow.process (pk);
+                if (ef > 2.0 * es + 0.02 && hitV < 0.3) hitV = 1.0;
+                hitV *= hitC;
+            }
+
             double wl = 0.0, wr = 0.0;
-            if (modeNow == 0)
+            if (modeNow == 2)
+            {
+                // Spell: the circles in the order the wiring needs; a source not yet done this sample is a loop (one sample late)
+                std::array<bool, kCircles> done {};
+                for (int pIdx = 0; pIdx < kCircles; ++pIdx)
+                {
+                    const int i = wireOrder[(size_t) pIdx];
+                    const int mask = wireIn[(size_t) i];
+                    double xl = 0.0, xr = 0.0;
+                    if (mask & 1) { xl += inL; xr += inR; }
+                    for (int j = 0; j < kCircles; ++j)
+                    {
+                        if (! (mask & (2 << j))) continue;
+                        if (done[(size_t) j]) { xl += spellOut[(size_t) j][0]; xr += spellOut[(size_t) j][1]; }
+                        else { xl += 0.5 * sk::sat (spellPrev[(size_t) j][0]); xr += 0.5 * sk::sat (spellPrev[(size_t) j][1]); }
+                    }
+                    xl *= wireInScale[(size_t) i]; xr *= wireInScale[(size_t) i];
+                    double sl, sr2;
+                    circle (i, xl, xr, sl, sr2);
+                    note (i, sl, sr2);
+                    const double g = w[(size_t) i];
+                    spellOut[(size_t) i][0] = xl + g * (sl - xl);
+                    spellOut[(size_t) i][1] = xr + g * (sr2 - xr);
+                    done[(size_t) i] = true;
+                }
+                if (wireOut == 0) { wl = inL; wr = inR; }          // nothing wired to the output: the signal passes dry
+                else
+                {
+                    if (wireOut & 1) { wl += inL; wr += inR; }
+                    for (int j = 0; j < kCircles; ++j)
+                        if (wireOut & (2 << j)) { wl += spellOut[(size_t) j][0]; wr += spellOut[(size_t) j][1]; }
+                    wl *= wireOutScale; wr *= wireOutScale;
+                }
+                spellPrev = spellOut;
+            }
+            else if (modeNow == 0)
             {
                 double cl = inL, cr = inR;
                 for (int i = 0; i < kCircles; ++i)
@@ -183,7 +250,7 @@ namespace inf
                 }
             }
 
-            mixC += (mixT - mixC) * 0.002;
+            mixC += (mixM - mixC) * 0.002;
             double l = inL + (wl - inL) * mixC;
             double r = inR + (wr - inR) * mixC;
 
@@ -208,6 +275,8 @@ namespace inf
             vw.level = (float) std::min (1.0, outLvl * 3.0);
             vw.gr = (float) (1.0 - limiter.gainReduction());
             vw.ice = (float) treachery.ice;
+            for (int i = 0; i < 6; ++i) vw.src[(size_t) i] = (float) srcV[(size_t) i];
+            for (int i = 0; i < 5; ++i) vw.eff[(size_t) i] = (float) effView[(size_t) i];
             for (int i = 0; i < kCircles; ++i)
             {
                 vw.w[(size_t) i] = (float) std::min (1.0, w[(size_t) i]);
@@ -217,6 +286,39 @@ namespace inf
 
     private:
         static constexpr int kCtl = 32;
+
+        // The order the circles run in (Kahn on the circle-to-circle lines; whatever is left is in a loop and
+        // goes last in index order), and how each node's inputs are scaled (1 / sqrt of how many feed it).
+        void buildWiring()
+        {
+            for (int i = 0; i < kCircles; ++i)
+            {
+                int n = (wireIn[(size_t) i] & 1) ? 1 : 0;
+                for (int j = 0; j < kCircles; ++j)
+                    if (j != i && (wireIn[(size_t) i] & (2 << j))) ++n;
+                    else if (j == i) wireIn[(size_t) i] &= ~(2 << j);   // a circle never feeds itself
+                wireInScale[(size_t) i] = n > 1 ? 1.0 / std::sqrt ((double) n) : 1.0;
+            }
+            std::array<bool, kCircles> placed {};
+            int count = 0;
+            for (bool progress = true; progress && count < kCircles;)
+            {
+                progress = false;
+                for (int i = 0; i < kCircles; ++i)
+                {
+                    if (placed[(size_t) i]) continue;
+                    bool ready = true;
+                    for (int j = 0; j < kCircles && ready; ++j)
+                        if ((wireIn[(size_t) i] & (2 << j)) && ! placed[(size_t) j]) ready = false;
+                    if (ready) { placed[(size_t) i] = true; wireOrder[(size_t) count++] = i; progress = true; }
+                }
+            }
+            for (int i = 0; i < kCircles; ++i)
+                if (! placed[(size_t) i]) wireOrder[(size_t) count++] = i;   // loops
+            int n = (wireOut & 1) ? 1 : 0;
+            for (int j = 0; j < kCircles; ++j) if (wireOut & (2 << j)) ++n;
+            wireOutScale = n > 1 ? 1.0 / std::sqrt ((double) n) : 1.0;
+        }
         using Rng = sk::Rng;
 
         //======================================================================
@@ -612,20 +714,43 @@ namespace inf
         {
             const double fall = std::max (0.02, fallS);
             const double c = snap ? 0.0 : std::exp (-(double) kCtl / (fall * sr));
-            depth = depthT + (depth - depthT) * c;
-            tormS += (tormT - tormS) * (snap ? 1.0 : 0.1);
-            if (snap) { mixC = mixT; outC = outGain; }
+            // modulation: the sources now, summed per target
+            {
+                const double dt = (double) kCtl / sr;
+                lfoP1 += lfoR1 * dt; lfoP1 -= std::floor (lfoP1);
+                lfoP2 += lfoR2 * dt; lfoP2 -= std::floor (lfoP2);
+                srcV[0] = sk::sin01 (lfoP1);
+                srcV[1] = 4.0 * std::abs (lfoP2 - 0.5) - 1.0;
+                srcV[2] = std::min (1.0, inEnv.v * 4.0);
+                srcV[3] = randDrift.process (modRng, kCtl) * 2.0 - 1.0;
+                srcV[4] = beat - std::floor (beat);
+                srcV[5] = hitV;
+                modSum.fill (0.0);
+                for (int k = 0; k < kModSlots; ++k)
+                    if (modSrc[(size_t) k] > 0) modSum[(size_t) modDst[(size_t) k]] += modAmt[(size_t) k] * srcV[(size_t) (modSrc[(size_t) k] - 1)];
+            }
+            const double depthM = sk::clampd (depthT + 4.5 * modSum[0], 0.0, 9.0);
+            const double tormM = sk::clampd (tormT + 0.5 * modSum[1], 0.0, 1.0);
+            mixM = sk::clampd (mixT + 0.5 * modSum[2], 0.0, 1.0);
+            const double outDbM = sk::clampd (outDb + 18.0 * modSum[3], -24.0, 12.0);
+            outGain = sk::dbToLin (outDbM);
+            const double lvlScale = sk::clampd (1.0 + 0.5 * modSum[4], 0.0, 1.0);
+            effView = { depthM / 9.0, tormM, mixM, (outDbM + 24.0) / 36.0, lvlScale };
+
+            depth = depthM + (depth - depthM) * c;
+            tormS += (tormM - tormS) * (snap ? 1.0 : 0.1);
+            if (snap) { mixC = mixM; outC = outGain; }
             const double beatSec = 60.0 / bpm;
             greed.div = violence.div = fraud.div = syncBeats;
             fraud.beatSec = beatSec;
 
             std::array<double, kCircles> tgt {};
-            if (modeNow == 0)
+            if (modeNow != 1)   // Descent and Spell: Depth opens the circles in order
             {
                 for (int i = 0; i < kCircles; ++i)
                 {
                     const double x = sk::clampd (depth - (double) i, 0.0, 1.0);
-                    tgt[(size_t) i] = onv[(size_t) i] * lvlC[(size_t) i] * x * x * (3.0 - 2.0 * x);
+                    tgt[(size_t) i] = onv[(size_t) i] * lvlC[(size_t) i] * lvlScale * x * x * (3.0 - 2.0 * x);
                 }
             }
             else
@@ -634,7 +759,7 @@ namespace inf
                 double sum2 = 0.0;
                 for (int i = 0; i < kCircles; ++i)
                 {
-                    const double g = onv[(size_t) i] * lvlC[(size_t) i] * std::exp (tilt * ((double) i - 4.0) / 4.0);
+                    const double g = onv[(size_t) i] * lvlC[(size_t) i] * lvlScale * std::exp (tilt * ((double) i - 4.0) / 4.0);
                     tgt[(size_t) i] = g;
                     sum2 += g * g;
                 }
@@ -670,7 +795,22 @@ namespace inf
         bool dirty = true, snap = true;
 
         int modeT = 0, modeNow = 0;
-        double depthT = 3.0, depth = 3.0, fallS = 0.5, tormT = 0.35, tormS = 0.35, mixT = 1.0, mixC = 1.0, outGain = 1.0, outC = 1.0;
+        double depthT = 3.0, depth = 3.0, fallS = 0.5, tormT = 0.35, tormS = 0.35, mixT = 1.0, mixM = 1.0, mixC = 1.0, outDb = 0.0, outGain = 1.0, outC = 1.0;
+        // Spell wiring (bit 0 = the input, bit n = circle n; the output has its own set, same bits) and its processing order
+        int wireOut = 512;
+        std::array<int, kCircles> wireIn {}, wireOrder {};
+        std::array<double, kCircles> wireInScale {};
+        double wireOutScale = 1.0;
+        std::array<std::array<double, 2>, kCircles> spellOut {}, spellPrev {};
+        // modulation
+        std::array<int, kModSlots> modSrc {}, modDst {};
+        std::array<double, kModSlots> modAmt {};
+        std::array<double, 6> srcV {};
+        std::array<double, 5> modSum {}, effView { 0.33, 0.35, 1.0, 0.67, 1.0 };
+        double lfoR1 = 0.25, lfoR2 = 0.7, lfoP1 = 0.0, lfoP2 = 0.0, hitV = 0.0, hitC = 0.99;
+        sk::Env inEnv, hitFast, hitSlow;
+        sk::Drift randDrift;
+        Rng modRng;   // its own, so modulation never changes what the circles draw from the seed
         double bpm = 120.0, beat = 0.0, beatInc = 2.0 / 48000.0, syncBeats = 0.0;
         double duck = 1.0, duckT = 1.0, outLvl = 0.0;
         std::array<double, kCircles> onv {}, lvlC {}, gS {}, w {}, dw {};

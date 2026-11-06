@@ -355,12 +355,28 @@ off, double-click to reset.
 8. **Fraud**: ten tiny delays panned at random, and glitches that repeat the last moment.
 9. **Treachery**: a frozen, ever-longer reverb under a low-pass that slowly closes (the longer it is deep, the colder it gets).
 
-**Modes**
+**Modes** (Descent, Abyss, Spell)
 - **Descent**: the circles stack, each fed by the last. Circle *n* is blended in by
   `smoothstep(Depth - (n-1))`, so Depth 3.5 has circles 1 to 3 in full and 4 half in. Depth 0 is the dry signal.
 - **Abyss**: all nine process the dry input side by side. Each circle's level is its **Level**
   (on/off toggle too), tilted by Depth from the shallow circles (Depth 0) to the deep ones (Depth 9), and
   normalised so nine at 100 % are not louder than one.
+- **Spell**: you draw the route. Every circle has a set of nodes that feed it (the input, or other circles) and
+  the output has its own set. Two lines into a circle are summed (1/sqrt n); two lines out feed both. Depth opens the
+  circles in order, as in Descent. A loop runs as feedback (one sample late, halved, soft-limited); nothing wired to the
+  output passes the dry signal. Stored as a bitmask parameter per circle plus one for the output (bit 0 = the input,
+  bit n = circle n), so presets and undo work; the default wiring is the Descent chain and sounds identical to it.
+
+**The map** has three views (buttons at its top right): **PIT** (the rings, as above), **SPELL** (the input, the nine
+circles and the output on a ring: tap a node, then another, to draw or erase a line; in Descent and Abyss it shows the
+wiring that mode implies, and EDIT AS SPELL copies it into Spell) and **MOD** (sources left, targets right, live values
+on both: tap a source, then a target).
+
+**Modulation** (MOD page): eight slots, each a source (LFO 1, LFO 2 with their own rates, Env = the input's level,
+Rand = a smooth random walk, Beat = a ramp per host beat, Hit = a pulse on each transient) to a target (Depth, Torment,
+Mix, Output, Levels = every circle's level together) with an amount of -100 to +100 % (100 % moves the target by half its
+range, negative inverts). Evaluated every 32 samples on top of the smoothed targets. Stored as three ordinary parameters
+per slot. 30 presets in all (15 Descent, 5 Abyss, 6 Spell, 4 modulation).
 
 **Controls**: Mode, Depth (0 to 9, smoothed over **Fall Time**), **Torment** (how restless every
 circle is: modulation, randomness, spite), Mix, Output (smoothed), Ceiling (look-ahead limiter),
@@ -369,7 +385,7 @@ circle is: modulation, randomness, spite), Mix, Output (smoothed), Ceiling (look
 Fraud's glitches lock to the host beat (the engine keeps its own beat clock between blocks, and
 free-runs at the host tempo when stopped). Free keeps their own random timing.
 Wrath and Violence's nonlinear parts run 2x oversampled (Wrath's bit-crush deliberately does not). RESEED rolls a new set of random choices (Greed's timing, Violence's stutter pattern,
-Fraud's taps); **Lock Randomness** makes them repeat. 20 presets (15 Descent, 5 Abyss).
+Fraud's taps); **Lock Randomness** makes them repeat.
 
 **Languages**: the Grimoire style is English, the Classic style is Italian (labels, choices, tabs,
 headings, buttons, preset names, the `?` help and the map). It switches with the style switch, at once.
@@ -381,7 +397,8 @@ The text table is `kItalian` in `InfernoParams.h`; DAW automation names stay Eng
   blend, a duck on mode changes, the kit's `Fdn8`, `Shifter`, `Ring`, `Biquad`, `Env`, `Drift`, `Limiter`.
 - `Inferno/Source/InfernoParams.h`: parameters, presets, help in both languages, the Italian table.
 - `Inferno/Source/InfernoProcessor.*`: `InfernoTraits` (free, 40 s tail).
-- `Inferno/Source/InfernoEditor.*`: the pit as a `MapBase`, four pages (DESCENT, CIRCLES, LEVELS, OUTPUT).
+- `Inferno/Source/InfernoEditor.*`: the map (a `MapBase` with the PIT, SPELL and MOD views) and five pages (DESCENT, CIRCLES, LEVELS, MOD, OUTPUT).
 - Kit: `skc::translate` / `skc::tr` and `Emblem::circles` (`SkUI.h`).
-- Offline test: `Inferno/tests/t_inf.cpp` (every preset, each circle alone in both modes, a depth
-  sweep at 44.1 and 96 kHz; NaN, level, CPU, seeds repeat).
+- Offline test: `Inferno/tests/t_inf.cpp` (every preset, each circle alone in each mode, a depth
+  sweep at 44.1 and 96 kHz, tempo sync, the oversampling, Output smoothing, Spell equal to Descent with the default
+  wiring, an all-to-all loop, every modulation source into every target; NaN, level, CPU, seeds repeat).

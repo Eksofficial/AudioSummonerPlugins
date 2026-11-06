@@ -14,21 +14,36 @@
 namespace inf
 {
     constexpr int kCircles = 9;
+    constexpr int kModSlots = 8;
 
     enum ParamIndex
     {
         pMode, pDepth, pFall, pTorment, pMix, pOutput, pCeiling, pSync,
-        pOn0,                              // nine on/off toggles  (pOn0 .. pOn0 + 8)
-        pLvl0 = pOn0 + kCircles,           // nine levels          (pLvl0 .. pLvl0 + 8)
+        pLfo1, pLfo2,                      // the two LFO rates
+        pWireOut,                          // Spell: which nodes feed the output (bit 0 = the input, bit n = circle n)
+        pWireIn0,                          // Spell: which nodes feed circle i (pWireIn0 .. + 8), same bits
+        pModSrc0 = pWireIn0 + kCircles,    // eight modulation slots: source, target, amount
+        pModDst0 = pModSrc0 + kModSlots,
+        pModAmt0 = pModDst0 + kModSlots,
+        pOn0     = pModAmt0 + kModSlots,   // nine on/off toggles  (pOn0 .. pOn0 + 8)
+        pLvl0    = pOn0 + kCircles,        // nine levels          (pLvl0 .. pLvl0 + 8)
         kNumParams = pLvl0 + kCircles
     };
 
-    constexpr int pOn  (int i) { return pOn0 + i; }
-    constexpr int pLvl (int i) { return pLvl0 + i; }
+    constexpr int pOn      (int i) { return pOn0 + i; }
+    constexpr int pLvl     (int i) { return pLvl0 + i; }
+    constexpr int pWireIn  (int i) { return pWireIn0 + i; }
+    constexpr int pModSrc  (int k) { return pModSrc0 + k; }
+    constexpr int pModDst  (int k) { return pModDst0 + k; }
+    constexpr int pModAmt  (int k) { return pModAmt0 + k; }
 
     enum Circle { cLimbo = 0, cLust, cGluttony, cGreed, cWrath, cHeresy, cViolence, cFraud, cTreachery };
 
-    inline const char* const kModes[] = { "Descent", "Abyss" };
+    inline const char* const kModes[] = { "Descent", "Abyss", "Spell" };
+    // Modulation: six sources (Off first) and five targets. An amount of 100 % moves a target by half its range.
+    inline const char* const kModSources[] = { "Off", "LFO 1", "LFO 2", "Env", "Rand", "Beat", "Hit" };
+    inline const char* const kModDests[]   = { "Depth", "Torment", "Mix", "Output", "Levels" };
+    constexpr int kModSrcCount = 6, kModDstCount = 5;
     // Tempo Sync: Greed's gate, Violence's stutter and Fraud's glitches lock to the host tempo.
     // Free = their own random timing. The value is the length of one cycle (beats).
     inline const char* const kSyncs[] = { "Free", "1/2", "1/4", "1/8", "1/16" };
@@ -46,6 +61,42 @@ namespace inf
         sk::cont   ("output",   "Output",       -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",  "Ceiling",      -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::choice ("sync",     "Tempo Sync",   kSyncs, 0),
+        sk::cont   ("lfo1",     "LFO 1 Rate",   0.02f, 20.0f, 0.01f, 0.25f, 2, "Hz", 1.0f),
+        sk::cont   ("lfo2",     "LFO 2 Rate",   0.02f, 20.0f, 0.01f, 0.7f, 2, "Hz", 1.0f),
+        sk::cont   ("wireout",  "Wire Out",     0.0f, 1023.0f, 1.0f, 512.0f, 0, ""),
+        sk::cont   ("wire1", "Wire Limbo", 0.0f, 1023.0f, 1.0f, 1.0f, 0, ""),
+        sk::cont   ("wire2", "Wire Lust", 0.0f, 1023.0f, 1.0f, 2.0f, 0, ""),
+        sk::cont   ("wire3", "Wire Gluttony", 0.0f, 1023.0f, 1.0f, 4.0f, 0, ""),
+        sk::cont   ("wire4", "Wire Greed", 0.0f, 1023.0f, 1.0f, 8.0f, 0, ""),
+        sk::cont   ("wire5", "Wire Wrath", 0.0f, 1023.0f, 1.0f, 16.0f, 0, ""),
+        sk::cont   ("wire6", "Wire Heresy", 0.0f, 1023.0f, 1.0f, 32.0f, 0, ""),
+        sk::cont   ("wire7", "Wire Violence", 0.0f, 1023.0f, 1.0f, 64.0f, 0, ""),
+        sk::cont   ("wire8", "Wire Fraud", 0.0f, 1023.0f, 1.0f, 128.0f, 0, ""),
+        sk::cont   ("wire9", "Wire Treachery", 0.0f, 1023.0f, 1.0f, 256.0f, 0, ""),
+        sk::choice ("msrc1", "Mod 1 Source", kModSources, 0),
+        sk::choice ("msrc2", "Mod 2 Source", kModSources, 0),
+        sk::choice ("msrc3", "Mod 3 Source", kModSources, 0),
+        sk::choice ("msrc4", "Mod 4 Source", kModSources, 0),
+        sk::choice ("msrc5", "Mod 5 Source", kModSources, 0),
+        sk::choice ("msrc6", "Mod 6 Source", kModSources, 0),
+        sk::choice ("msrc7", "Mod 7 Source", kModSources, 0),
+        sk::choice ("msrc8", "Mod 8 Source", kModSources, 0),
+        sk::choice ("mdst1", "Mod 1 Target", kModDests, 0),
+        sk::choice ("mdst2", "Mod 2 Target", kModDests, 0),
+        sk::choice ("mdst3", "Mod 3 Target", kModDests, 0),
+        sk::choice ("mdst4", "Mod 4 Target", kModDests, 0),
+        sk::choice ("mdst5", "Mod 5 Target", kModDests, 0),
+        sk::choice ("mdst6", "Mod 6 Target", kModDests, 0),
+        sk::choice ("mdst7", "Mod 7 Target", kModDests, 0),
+        sk::choice ("mdst8", "Mod 8 Target", kModDests, 0),
+        sk::cont   ("mamt1", "Mod 1 Amount", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("mamt2", "Mod 2 Amount", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("mamt3", "Mod 3 Amount", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("mamt4", "Mod 4 Amount", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("mamt5", "Mod 5 Amount", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("mamt6", "Mod 6 Amount", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("mamt7", "Mod 7 Amount", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("mamt8", "Mod 8 Amount", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
 
         sk::toggle ("on1", "Limbo",     true), sk::toggle ("on2", "Lust",     true), sk::toggle ("on3", "Gluttony",  true),
         sk::toggle ("on4", "Greed",     true), sk::toggle ("on5", "Wrath",    true), sk::toggle ("on6", "Heresy",    true),
@@ -66,6 +117,24 @@ namespace inf
         // only the circles in the mask stay on (bit i = circle i)
         inline V only (unsigned mask) { V v; for (int i = 0; i < kCircles; ++i) if (! (mask & (1u << i))) v.push_back ({ pOn (i), 0.0f }); return v; }
         inline V join (V a, const V& b) { a.insert (a.end(), b.begin(), b.end()); return a; }
+        // Spell: the lines between nodes (0 = the input, 1..9 = the circles from Limbo to Treachery, 10 = the output)
+        inline V wiring (std::initializer_list<std::pair<int, int>> edges)
+        {
+            int in[kCircles] = {}, out = 0;
+            for (auto e : edges)
+            {
+                if (e.second == 10) out |= 1 << e.first;
+                else if (e.second >= 1 && e.second <= kCircles) in[e.second - 1] |= 1 << e.first;
+            }
+            V v { { pMode, 2.0f }, { pWireOut, (float) out } };
+            for (int i = 0; i < kCircles; ++i) v.push_back ({ pWireIn (i), (float) in[i] });
+            return v;
+        }
+        // a modulation slot: source 1..6 (LFO 1, LFO 2, Env, Rand, Beat, Hit), target 0..4 (Depth, Torment, Mix, Output, Levels), amount in %
+        inline V mod (int slot, int src, int dst, float amount)
+        {
+            return { { pModSrc (slot), (float) src }, { pModDst (slot), (float) dst }, { pModAmt (slot), amount } };
+        }
     }
 
     inline const std::vector<sk::Preset>& presets()
@@ -94,6 +163,20 @@ namespace inf
             { "Lower Rooms",        { { pMode, 1 }, { pDepth, 8.0f }, { pTorment, 50 }, { pMix, 60 } } },
             { "Abyss Choir",        join (only ((1u << cLimbo) | (1u << cLust) | (1u << cHeresy) | (1u << cTreachery)), { { pMode, 1 }, { pDepth, 5.0f }, { pTorment, 35 }, { pMix, 70 } }) },
             { "Dirty Rooms",        join (only ((1u << cGluttony) | (1u << cWrath) | (1u << cViolence) | (1u << cFraud)), { { pMode, 1 }, { pDepth, 6.0f }, { pTorment, 70 }, { pMix, 55 } }) },
+            // spell: draw the route yourself (every circle open at Depth 9)
+            { "Fireball",           join (wiring ({ { 0, 5 }, { 5, 7 }, { 7, 3 }, { 3, 10 }, { 5, 6 }, { 6, 10 } }), { { pDepth, 9.0f }, { pTorment, 60 }, { pMix, 80 } }) },
+            { "Hex of Hoarding",    join (wiring ({ { 0, 4 }, { 4, 8 }, { 8, 10 }, { 4, 9 }, { 9, 10 } }), { { pDepth, 9.0f }, { pTorment, 55 }, { pMix, 85 } }) },
+            { "Siren's Call",       join (wiring ({ { 0, 2 }, { 2, 6 }, { 6, 1 }, { 1, 9 }, { 9, 10 }, { 2, 10 } }), { { pDepth, 9.0f }, { pTorment, 40 }, { pMix, 75 } }) },
+            { "Echo Loop",          join (wiring ({ { 0, 8 }, { 8, 2 }, { 2, 8 }, { 2, 10 } }), { { pDepth, 9.0f }, { pTorment, 35 }, { pMix, 70 } }) },
+            { "Twin Pits",          join (wiring ({ { 0, 5 }, { 5, 10 }, { 0, 9 }, { 9, 10 } }), { { pDepth, 9.0f }, { pTorment, 50 }, { pMix, 80 } }) },
+            { "Full Coven",         join (wiring ({ { 0, 1 }, { 0, 2 }, { 0, 3 }, { 0, 4 }, { 0, 5 }, { 0, 6 }, { 0, 7 }, { 0, 8 }, { 0, 9 },
+                                                    { 1, 10 }, { 2, 10 }, { 3, 10 }, { 4, 10 }, { 5, 10 }, { 6, 10 }, { 7, 10 }, { 8, 10 }, { 9, 10 } }),
+                                         { { pDepth, 9.0f }, { pTorment, 60 }, { pMix, 60 } }) },
+            // modulation
+            { "Slow Descent",       join (mod (0, 1, 0, 60), { { pLfo1, 0.08f }, { pDepth, 4.5f }, { pFall, 1.5f }, { pMix, 80 } }) },
+            { "Restless Pit",       join (join (mod (0, 4, 1, 80), mod (1, 2, 0, 40)), { { pDepth, 5.0f }, { pLfo2, 0.4f }, { pMix, 85 } }) },
+            { "Plunge on the Beat", join (join (mod (0, 5, 0, 70), mod (1, 6, 2, -35)), { { pDepth, 5.0f }, { pFall, 0.05f }, { pMix, 85 } }) },
+            { "Wrath Answers",      join (join (mod (0, 3, 0, 60), mod (1, 6, 1, 70)), { { pDepth, 3.0f }, { pTorment, 30 }, { pMix, 90 } }) },
         };
         return p;
     }
@@ -127,6 +210,17 @@ namespace inf
 
     inline const char* help (int p, bool italian)
     {
+        if (p == pWireOut || (p >= pWireIn0 && p < pWireIn0 + kCircles))
+            return italian ? "Incanto: quali nodi alimentano questo (si disegna nella vista INCANTO della mappa)."
+                           : "Spell: which nodes feed this one (draw them on the map's SPELL view).";
+        if (p >= pModSrc0 && p < pModSrc0 + kModSlots)
+            return italian ? "Modulazione: la sorgente di questo collegamento (si disegna nella vista MOD della mappa)."
+                           : "Modulation: this routing's source (draw it on the map's MOD view).";
+        if (p >= pModDst0 && p < pModDst0 + kModSlots)
+            return italian ? "Modulazione: il bersaglio di questo collegamento." : "Modulation: this routing's target.";
+        if (p >= pModAmt0 && p < pModAmt0 + kModSlots)
+            return italian ? "Quanto la sorgente sposta il bersaglio: 100% lo muove di metà della sua escursione, negativo lo inverte."
+                           : "How far the source moves the target: 100 % moves it by half its range, negative inverts it.";
         if (p >= pOn0 && p < pOn0 + kCircles)
         {
             return italian ? kCircleHelpIt[p - pOn0] : kCircleHelp[p - pOn0];
@@ -136,8 +230,8 @@ namespace inf
                            : "How much of this circle you hear: in Descent the strength of the stage, in Abyss its volume.";
         switch (p)
         {
-            case pMode:    return italian ? "Discesa: i nove cerchi si sommano uno sull'altro, e la Profondità dice fin dove sei sceso. Abisso: tutti e nove suonano in parallelo, e la Profondità sposta il bilanciamento dai cerchi alti a quelli bassi."
-                                          : "Descent: the nine circles stack, one on top of the last, and Depth is how far down you are. Abyss: all nine run side by side and Depth tilts the blend from the upper circles to the lower ones.";
+            case pMode:    return italian ? "Discesa: i nove cerchi si sommano uno sull'altro, e la Profondità dice fin dove sei sceso. Abisso: tutti e nove suonano in parallelo, e la Profondità sposta il bilanciamento dai cerchi alti a quelli bassi. Incanto: disegni tu il percorso tra i cerchi (vista INCANTO della mappa), e la Profondità apre i cerchi uno dopo l'altro."
+                                          : "Descent: the nine circles stack, one on top of the last, and Depth is how far down you are. Abyss: all nine run side by side and Depth tilts the blend from the upper circles to the lower ones. Spell: you draw the route between the circles (the map's SPELL view) and Depth opens the circles one after another.";
             case pDepth:   return italian ? "Quanto sei sceso, da 0 (superficie) a 9 (Cocito). Automatizzala. Trascina la mappa per muoverla."
                                           : "How far down you are, from 0 (the surface) to 9 (Cocytus). Automate it. Drag the map to move it.";
             case pFall:    return italian ? "Quanto ci mette la Profondità a raggiungere un nuovo valore: la caduta è senza scatti."
@@ -146,6 +240,8 @@ namespace inf
                                           : "How restless the circles are: modulation, randomness and spite in every stage.";
             case pSync:    return italian ? "Aggancia al tempo del host il gate di Avarizia, il balbettio di Violenza e i glitch di Frode. Libero: tempi casuali propri. Il valore è la lunghezza di un ciclo."
                                           : "Locks Greed's gate, Violence's stutter and Fraud's glitches to the host tempo. Free: their own random timing. The value is the length of one cycle.";
+            case pLfo1:    return italian ? "Velocità dell'LFO 1 (sinusoide)." : "LFO 1 rate (a sine).";
+            case pLfo2:    return italian ? "Velocità dell'LFO 2 (triangolo)." : "LFO 2 rate (a triangle).";
             case pMix:     return italian ? "Secco e processato." : "Dry against processed.";
             case pOutput:  return italian ? "Livello di uscita." : "Output level.";
             case pCeiling: return italian ? "Livello massimo di uscita (limiter con look-ahead)." : "Maximum output level (look-ahead limiter).";
@@ -175,7 +271,17 @@ namespace inf
         { "Lock Randomness (repeatable)", "Blocca il Caso (ripetibile)" }, { "RESEED", "NUOVO SEME" },
         { "MODE", "MODO" }, { "DEPTH", "PROFONDITÀ" }, { "CIRCLE", "CERCHIO" }, { "SURFACE", "SUPERFICIE" },
         { "Fall", "Caduta" },
+        // spell and modulation
+        { "Spell", "Incanto" }, { "PIT", "FOSSA" }, { "SPELL", "INCANTO" }, { "MOD", "MOD" },
+        { "EDIT AS SPELL", "MODIFICA COME INCANTO" }, { "CLEAR WIRES", "SCOLLEGA TUTTO" }, { "CLEAR MOD", "SVUOTA MOD" },
+        { "MODULATION", "MODULAZIONE" }, { "ROUTINGS", "COLLEGAMENTI" }, { "LFOS", "LFO" },
+        { "LFO 1 Rate", "Velocità LFO 1" }, { "LFO 2 Rate", "Velocità LFO 2" },
+        { "Off", "Spento" }, { "Env", "Inv" }, { "Rand", "Caso" }, { "Beat", "Batt" }, { "Hit", "Colpo" }, { "Levels", "Livelli" },
+        { "empty", "vuoto" }, { "IN", "ENTR" }, { "OUT", "USC" },
         // presets
+        { "Fireball", "Palla di Fuoco" }, { "Hex of Hoarding", "Malia dell'Accumulo" }, { "Siren's Call", "Canto della Sirena" },
+        { "Echo Loop", "Anello d'Eco" }, { "Twin Pits", "Fosse Gemelle" }, { "Full Coven", "Congrega Completa" },
+        { "Slow Descent", "Discesa Lenta" }, { "Restless Pit", "Fossa Inquieta" }, { "Plunge on the Beat", "Tuffo sul Battito" }, { "Wrath Answers", "L'Ira Risponde" },
         { "Init", "Iniziale" }, { "Vestibule", "Vestibolo" }, { "Carnal Winds", "Venti Carnali" }, { "Glutton's Feast", "Banchetto del Goloso" },
         { "The Hoard", "Il Tesoro" }, { "Wrath Bus", "Bus dell'Ira" }, { "Heretic Tomb", "Tomba Eretica" }, { "Violent Rings", "Anelli Violenti" },
         { "Malebolge", "Malebolge" }, { "Cocytus", "Cocito" }, { "Gentle Fall", "Caduta Dolce" }, { "Full Fall", "Caduta Totale" },

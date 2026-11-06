@@ -2,6 +2,7 @@
 // g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch3/Inferno/Source plugins/batch3/Inferno/tests/t_inf.cpp -o /tmp/t_inf
 #include "InfernoDsp.h"
 #include <chrono>
+#include <string>
 #include <cstdio>
 #include <vector>
 
@@ -132,6 +133,57 @@ int main()
         }
         std::printf ("output change: biggest sample step %.3f (a 0.2 tone steps at most 0.026)\n", worst);
         bad += worst > 0.06;
+    }
+    {   // the parameter table matches the enum
+        const bool ok = std::string (inf::kParams[inf::pWireOut].id) == "wireout" && std::string (inf::kParams[inf::pWireIn (8)].id) == "wire9"
+                     && std::string (inf::kParams[inf::pModSrc (0)].id) == "msrc1" && std::string (inf::kParams[inf::pModAmt (7)].id) == "mamt8"
+                     && std::string (inf::kParams[inf::pOn (0)].id) == "on1" && std::string (inf::kParams[inf::kNumParams - 1].id) == "lvl9";
+        std::printf ("parameter table: %s (%d parameters)\n", ok ? "in order" : "WRONG", inf::kNumParams);
+        bad += ! ok;
+    }
+    {   // Spell with the default wiring is exactly Descent; nothing wired to the output passes dry; wiring survives a loop of all circles
+        auto v = makeParams (inf::presets()[0]);
+        v[inf::pDepth] = 9.0f; v[inf::pTorment] = 70.0f;
+        Result d, sp; render (v, sr, 3.0, 4, d); v[inf::pMode] = 2.0f; render (v, sr, 3.0, 4, sp);
+        double worst = 0; for (size_t i = 0; i < d.head.size(); ++i) worst = std::max (worst, (double) std::abs (d.head[i] - sp.head[i]));
+        std::printf ("spell default vs descent: biggest difference %.2e\n", worst);
+        bad += worst > 1.0e-6 || std::abs (d.rms - sp.rms) > 1.0e-6;
+
+        v[inf::pWireOut] = 0.0f; Result dry; render (v, sr, 2.0, 4, dry);
+        auto z = makeParams (inf::presets()[0]); z[inf::pDepth] = 0.0f; Result ref; render (z, sr, 2.0, 4, ref);
+        std::printf ("spell, nothing wired out: rms %.4f against the dry %.4f\n", dry.rms, ref.rms);
+        bad += std::abs (dry.rms - ref.rms) > 0.01 * ref.rms + 1.0e-4 || dry.bad;
+
+        // every circle fed by every circle and the input, all at full: a runaway loop must stay finite and bounded
+        auto lp = makeParams (inf::presets()[0]);
+        lp[inf::pMode] = 2.0f; lp[inf::pDepth] = 9.0f; lp[inf::pTorment] = 100.0f; lp[inf::pMix] = 100.0f;
+        for (int i = 0; i < inf::kCircles; ++i) lp[(size_t) inf::pWireIn (i)] = 1023.0f;
+        lp[inf::pWireOut] = 1023.0f;
+        Result lr; render (lp, sr, 10.0, 6, lr);
+        std::printf ("spell, every circle feeding every circle (10 s): peak %.2f rms %.3f %s\n", lr.peak, lr.rms, lr.bad ? "BAD" : "");
+        bad += lr.bad || lr.peak > 1.5;
+    }
+    {   // every modulation source into every target, both signs, at full amount
+        int n = 0;
+        for (int srcI = 1; srcI <= inf::kModSrcCount; ++srcI)
+            for (int dstI = 0; dstI < inf::kModDstCount; ++dstI)
+                for (float amt : { 100.0f, -100.0f })
+                {
+                    auto v = makeParams (inf::presets()[0]);
+                    v[inf::pModSrc (0)] = (float) srcI; v[inf::pModDst (0)] = (float) dstI; v[inf::pModAmt (0)] = amt;
+                    v[inf::pLfo1] = 5.0f; v[inf::pLfo2] = 9.0f;
+                    Result r; render (v, sr, 3.0, 8, r, nullptr, 120.0);
+                    if (r.bad || r.peak > 1.5) { std::printf ("MOD FAIL src %d dst %d amt %.0f\n", srcI, dstI, amt); ++bad; }
+                    ++n;
+                }
+        std::printf ("modulation: %d source/target/sign combinations finite\n", n);
+    }
+    {   // modulation actually moves things: LFO 1 on Depth at 100 % must change the sound; with no slot nothing changes
+        auto v = makeParams (inf::presets()[0]); v[inf::pLfo1] = 2.0f;
+        Result a, b; render (v, sr, 3.0, 9, a);
+        v[inf::pModSrc (0)] = 1.0f; v[inf::pModDst (0)] = 0.0f; v[inf::pModAmt (0)] = 100.0f; render (v, sr, 3.0, 9, b);
+        std::printf ("LFO 1 on Depth: rms %.3f without, %.3f with\n", a.rms, b.rms);
+        bad += std::abs (a.rms - b.rms) < 1.0e-3;
     }
     {   // depth 0 and Mix 0 must be the dry signal (to the limiter)
         auto v = makeParams (inf::presets()[0]);

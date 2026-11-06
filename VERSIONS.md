@@ -41,7 +41,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Polymorph | 1.7.3 |
 | Descent | 1.2.1 | SirLongbody | 1.2.2 |
 | Legion | 2.3.1 | Corruption | 1.1.1 |
-| Inferno | 1.1.0 | Congregation | 1.1.1 |
+| Inferno | 1.2.0 | Congregation | 1.1.1 |
 | | | Ono | 1.1.2 |
 | | | Grindstone | 1.0.2 |
 | | | Tongues | 1.1.1 |
@@ -55,6 +55,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Inferno 1.2.0 (2026-11-06, not built or auditioned yet)
+- **Spell** (new third Mode, with Descent and Abyss): you draw the route. The map's new **SPELL** view shows the input, the nine circles and the output on a ring; tap a node, then another, to draw (or erase) a line. A circle with two lines in sums them (scaled by 1/sqrt n), two lines out feed both, and Depth still opens the circles in order. A loop runs as feedback (one sample late, halved, soft-limited); nothing wired to the output passes dry. In Descent or Abyss the view shows the wiring that mode implies, and **EDIT AS SPELL** copies it into Spell. With the default wiring Spell is bit-identical to Descent (offline test).
+- **Modulation** (new **MOD** page and map view): eight slots, each a source (LFO 1, LFO 2, Env, Rand, Beat, Hit) to a target (Depth, Torment, Mix, Output, Levels) with an amount of -100 to +100 % (100 % moves a target by half its range). Draw them on the MOD view (tap a source, then a target) and set the amounts on the page. Two LFO rates. Evaluated on the engine's 32-sample tick, so offline renders match.
+- The wiring and the routings are ordinary parameters (a bitmask per circle; source, target and amount per slot), so presets, undo and automation work. 10 new presets: Fireball, Hex of Hoarding, Siren's Call, Echo Loop, Twin Pits, Full Coven (Spell), Slow Descent, Restless Pit, Plunge on the Beat, Wrath Answers (modulation).
+- Old sessions: Descent presets are bit-identical to 1.1.0 (offline test, all 15). The first block of an Abyss preset no longer fades in from a short mode-change duck (a start-up fix; levels equal to within 0.4 %).
+- Italian (Classic) and English (Grimoire) text for all of it; the map views, hints and the MOD page labels follow the style.
 
 ### Inferno 1.1.0 (2026-11-06, not built or auditioned yet)
 - **Tempo Sync** (new, DESCENT page; Free, 1/2, 1/4, 1/8, 1/16): Greed's gate closes and opens on the host beat (with its burst), Violence's stutter steps once per division, and Fraud's glitches start on division boundaries and repeat that whole division (2 to 3 times). Free keeps the old random timing, so old sessions sound the same. New parameter, so presets and sessions still load.
