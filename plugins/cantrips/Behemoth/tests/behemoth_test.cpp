@@ -116,7 +116,7 @@ int main (int argc, char** argv)
         // each added note on its own, clean (no grit, no lock): for the pitch and purity checks
         for (int k = 0; k < 4; ++k)
         {
-            auto pk = p; pk[pSubOnly] = 1; pk[pGrit] = 0; pk[pLock] = 0; pk[pWeight] = 67; pk[pFloor] = 20;
+            auto pk = p; pk[pSubOnly] = 1; pk[pGrit] = 0; pk[pLock] = 0; pk[pWeight] = 67; pk[pFloor] = 20; pk[pFold] = 0;
             pk[pSub] = k == 0 ? 100 : 0; pk[pDeep] = k == 1 ? 100 : 0; pk[pUp] = k == 2 ? 100 : 0; pk[pBite] = k == 3 ? 100 : 0;
             static const char* nm[4] = { "_n_sub", "_n_deep", "_n_up", "_n_bite" };
             save (dir, std::string (s.name) + nm[k], render (*s.x, pk, sr));
@@ -165,6 +165,44 @@ int main (int argc, char** argv)
         for (size_t i = 0; i < N; ++i) { hf[i] = (i & 1) ? 0.9 : -0.9; hot[i] = 4.0 * std::sin (sk::twoPi * 50.0 * i / sr); }
         for (auto* x : { &dc, &hf, &hot, &zero }) bad |= render (*x, def, sr).nan;
         check (! bad, "extreme parameters, DC, Nyquist, +12 dB, silence");
+    }
+    // Level Lock must not distort the added note (the gain follows envelopes, not single samples),
+    // and Low Fold must move a too-low sub up where it can be heard
+    {
+        const double f = 55.0;
+        std::vector<double> x (N);
+        for (size_t i = 0; i < N; ++i) x[i] = 0.5 * std::sin (sk::twoPi * f * (double) i / sr);
+        Dsp lat; lat.prepare (sr);
+        const size_t L = (size_t) lat.getLatencySamples();
+        auto cleanDb = [&] (std::vector<float> p)
+        {
+            auto o = render (x, p, sr);
+            double s1 = 0, c1 = 0, tot = 0; const size_t a = (size_t) sr, b = N;
+            for (size_t i = a; i < b; ++i)
+            {
+                const double r = o.l[i] - x[i - L], t = (double) i / sr;
+                s1 += r * std::sin (sk::twoPi * f / 2 * t); c1 += r * std::cos (sk::twoPi * f / 2 * t); tot += r * r;
+            }
+            const double n = (double) (b - a), amp = 2.0 * std::sqrt (s1 * s1 + c1 * c1) / n, rms = std::sqrt (tot / n);
+            return 20.0 * std::log10 (std::sqrt (std::max (1.0e-30, 2.0 * rms * rms - amp * amp)) / std::max (amp, 1.0e-9));
+        };
+        auto base = def; base[pGrit] = 0; base[pUp] = 0; base[pDeep] = 0; base[pFold] = 0; base[pFloor] = 20; base[pWeight] = 100; base[pCeiling] = 0;
+        for (int lk : { 0, 70, 100 })
+        {
+            auto p = base; p[pLock] = lk;
+            const double c = cleanDb (p);
+            check (c < -25.0, "Level Lock " + std::to_string (lk) + "%: added note " + std::to_string (c) + " dB below its distortion floor");
+        }
+        auto added = [&] (double fold)
+        {
+            std::vector<double> y (N);
+            for (size_t i = 0; i < N; ++i) y[i] = 0.5 * std::sin (sk::twoPi * 45.0 * (double) i / sr);
+            auto p = def; p[pSubOnly] = 1; p[pGrit] = 0; p[pLock] = 0; p[pFold] = (float) fold; p[pFloor] = 30;
+            auto o = render (y, p, sr); double e = 0;
+            for (size_t i = (size_t) sr; i < N; ++i) e += o.l[i] * o.l[i];
+            return std::sqrt (e / (double) (N - (size_t) sr));
+        };
+        check (added (70) > added (0) * 1.15, "Low Fold adds audible energy for a 45 Hz source with Floor 30 Hz");
     }
     std::printf ("%d failure(s)\n", fails);
     return fails ? 1 : 0;

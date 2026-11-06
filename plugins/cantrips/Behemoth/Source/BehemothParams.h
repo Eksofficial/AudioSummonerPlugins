@@ -9,7 +9,7 @@ namespace bhm
     enum ParamIndex
     {
         pWeight, pSub, pDeep, pUp, pBite, pGrit,
-        pRange, pFloor, pGate, pPhase, pLock, pSubOnly,
+        pRange, pFloor, pFold, pGate, pPhase, pLock, pSubOnly,
         pOutput, pCeiling,
         kNumParams
     };
@@ -24,6 +24,7 @@ namespace bhm
         sk::cont   ("grit",    "Grit",       0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
         sk::cont   ("range",   "Range",      50.0f, 500.0f, 1.0f, 160.0f, 0, "Hz", 160.0f),
         sk::cont   ("floor",   "Floor",      20.0f, 60.0f, 1.0f, 24.0f, 0, "Hz"),
+        sk::cont   ("fold",    "Low Fold",   0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::cont   ("gate",    "Gate",       -80.0f, -30.0f, 1.0f, -60.0f, 0, "dB"),
         sk::cont   ("phase",   "Phase",      0.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
         sk::cont   ("lock",    "Level Lock", 0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
@@ -63,6 +64,7 @@ namespace bhm
             case pGrit: return "Saturates the low notes so they carry harmonics. More grit is more aggression and presence.";
             case pRange: return "The highest pitch it listens to. Booms and kicks: 80-120 Hz. Bass: 150. Male voices: 250. Female voices and screams: 400+. Too high and it can lock onto overtones.";
             case pFloor: return "Nothing is made below this pitch. Raise it for small systems; lower it for a club or cinema.";
+            case pFold: return "When the sub would land under the Floor (a kick around 48 Hz, a low bass note), it is faded out and its weight goes to the octave above and the fifth, which can be heard. 0% switches this off.";
             case pGate: return "Below this level nothing is generated, so hiss and room noise don't grow a rumble.";
             case pPhase: return "Slides the new notes against your own bass (a time shift inside one cycle; the sound repeats after 180). Pick the setting that sounds fullest and punchiest; it changes the peak level a little.";
             case pLock: return "Keeps the sound from getting louder: the added weight is held back whenever it would push the peaks above the peaks of your original sound (100% = no higher; 1% = up to 6 dB higher). 0% is off.";

@@ -285,7 +285,8 @@ isolates the fundamental. About 1% of a core.
   (saturation scaled to the signal's own level: changes shape, not loudness), **Floor** (nothing below it),
   **Gate** (no rumble from hiss), **Phase** (a time shift of the added notes inside one cycle; repeats at
   180, changes the peak level a little). Output: **Level Lock**, Weight Only, Output, Ceiling.
-- **Level Lock** is the "heavier, not louder" part. The added notes are held back whenever dry + added would
+- **Low Fold** moves a sub that would land under the Floor (a 48 Hz kick) up to the octave and the fifth, where it can be heard.
+- **Level Lock** is the "heavier, not louder" part. The added notes are held back (by a smooth gain that follows ~30 ms envelopes, so it adds no distortion) whenever dry + added would
   pass the dry sound's own recent peak (100% = no higher, 1% = up to 6 dB higher, 0 = off; the reference peak is
   remembered for about 0.6 s so a boom's tail keeps its sub). Only the added notes are turned down, never your sound.
 - Best on one note at a time. Chords and full mixes give a rumble, not a sub. Latency: 4 ms look-ahead + the limiter.

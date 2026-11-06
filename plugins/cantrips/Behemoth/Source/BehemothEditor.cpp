@@ -162,6 +162,7 @@ BehemothEditor::BehemothEditor (BehemothProcessor& p)
     setting (pGrit);
     setting (pRange);
     setting (pFloor);
+    setting (pFold);
     setting (pGate);
     setting (pPhase);
     settingPage ("Output");

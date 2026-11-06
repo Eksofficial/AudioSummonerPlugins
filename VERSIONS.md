@@ -47,7 +47,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tongues | 1.1.1 |
 | | | Ouroboros | 1.0.2 |
 | | | Farcall | 1.1.2 |
-| DownmixCheck | 1.0.5 | Behemoth | 1.0.0 |
+| DownmixCheck | 1.0.5 | Behemoth | 1.1.0 |
 | Loudmark | 1.0.2 | | |
 | Masonry | 1.1.3 | | |
 | Hollow | 1.0.2 | | |
@@ -55,6 +55,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Behemoth 1.1.0 (2026-11-06, pushed; not built or auditioned yet)
+- **Level Lock no longer distorts the added notes.** It followed single samples, so its gain moved inside one cycle of a 30 Hz note (at 70% the added note was only 13 dB above its own distortion, at 100% 3 dB). It now follows ~30 ms envelopes of the dry and the added notes: 42 dB clean at 70%, 28 dB at 100%, 68 dB at 0%. The lock is a little more conservative (it assumes the notes can peak together).
+- **Low Fold** (new, 70%): a sub that would land under the Floor (a 48 Hz kick, a bass E) fades out smoothly and its weight moves to the octave up and a new fifth (3/2, exact, from the same phase), which can be heard.
+- **Grit is per note** (each note saturated on its own, scaled to its own level) instead of on the sum, so it no longer makes intermodulation between the notes.
+- Measured and left alone: the sub reaches half level about one quarter of its own cycle plus ~8 ms after an onset (11 ms + 8 ms for a 45 Hz source). That is physical for a 22 Hz note, and delaying the dry would not fix it, so there is no delay compensation.
+- New parameter (Low Fold) in the Notes page; old sessions open and sound the same except for the lock and grit changes above.
 
 ### Behemoth 1.0.0 (2026-11-06, pushed; not built or auditioned yet)
 - New cantrip (free): weight for any sound, made from the sound itself. The low band (a low-pass that follows the pitch) becomes an analytic signal (IIR Hilbert pair, ~12 kHz); the added notes are its phase divided or multiplied: **Sub** (-1 oct, half-angle with sign tracking), **Deep** (-2 oct), **Octave Up**, **Bite** (3rd harmonic), so they stay locked in pitch, level and shape with no oscillator, pitch detector or divider. **Grit** (level-scaled saturation), **Range** (highest pitch followed), **Floor**, **Gate**, **Phase**, **Level Lock** (only the added notes are held back so dry + added never passes the dry's own recent peak), **Weight Only**.

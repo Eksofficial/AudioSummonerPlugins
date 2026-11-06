@@ -125,6 +125,24 @@ namespace bhm
     };
 
     //==========================================================================
+    // Saturation scaled to the note's own level, so it changes the shape and not the
+    // loudness. One per note: saturating the sum would make intermodulation between them.
+    struct NoteSat
+    {
+        double env = 1.0e-4;
+        void reset() { env = 1.0e-4; }
+        inline double process (double x, double amount, double atk, double dec)
+        {
+            const double ax = std::abs (x);
+            env = ax > env ? atk * env + (1.0 - atk) * ax : dec * env + (1.0 - dec) * ax;
+            if (amount <= 1.0e-3) return x;
+            const double e = std::max (env, 1.0e-6);
+            const double sat = e * std::tanh (4.0 * x / e) * (1.0 / std::tanh (4.0));
+            return x + amount * (sat - x);
+        }
+    };
+
+    //==========================================================================
     class Dsp
     {
     public:
@@ -156,6 +174,7 @@ namespace bhm
             dqT.assign ((size_t) dqCap, 0);
             held.assign ((size_t) lockLen, 1.0);
             relC = sk::timeCoef (0.060, sr);
+            envFast = sk::timeCoef (0.030, sr);
             envDecay = sk::timeCoef (0.600, sr);   // the peak is remembered through a boom's tail
             limiter.prepare (sr);
             dcR = std::exp (-sk::twoPi * 10.0 / fd);
@@ -180,14 +199,14 @@ namespace bhm
             std::fill (dqT.begin(), dqT.end(), (long long) 0);
             dqHead = dqTail = 0; tick = 0;
             std::fill (held.begin(), held.end(), 1.0);
-            pos = 0; rel = 1.0; sum = (double) lockLen; dryPeak = 0.0;
+            pos = 0; rel = 1.0; sum = (double) lockLen; dryPeak = 0.0; dEnv = gEnv = 0.0;
             limiter.reset();
             dcX = dcY = 0.0; fNum = fDen = 0.0;
             fEst = std::sqrt (std::max (range, 40.0) * 40.0);
             pux = 1.0; puy = 0.0;
             cnt = 0;
             h0 = h1 = h2 = h3 = 0.0;
-            gritEnv = 1.0e-4;
+            for (auto& n : sats) n.reset();
             inEnv = genEnv = 0.0;
             cWeight = tWeight; cSub = tSub; cDeep = tDeep; cUp = tUp; cBite = tBite; cGrit = tGrit;
             cOut = tOut; cDry = tDry;
@@ -219,12 +238,14 @@ namespace bhm
             lockOn  = v[pLock] > 0.5f;
             slack   = sk::dbToLin (0.3 + (1.0 - v[pLock] / 100.0) * 6.0);   // 100% = dry's peak + 0.3 dB, 1% = +6 dB
             tDry    = v[pSubOnly] > 0.5f ? 0.0 : 1.0;
+            floorHz = v[pFloor];
+            fold    = v[pFold] / 100.0;
             tOut    = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
             const double ph = v[pPhase] * sk::pi / 180.0;
-            const double n[4] = { 0.5, 0.25, 2.0, 3.0 };    // a time shift inside one cycle: n * phase
-            for (int i = 0; i < 4; ++i) { rotC[i] = std::cos (n[i] * ph); rotS[i] = std::sin (n[i] * ph); }
+            const double n[5] = { 0.5, 0.25, 2.0, 3.0, 1.5 };    // a time shift inside one cycle: n * phase
+            for (int i = 0; i < 5; ++i) { rotC[i] = std::cos (n[i] * ph); rotS[i] = std::sin (n[i] * ph); }
 
             hp[0].highpass (sr, v[pFloor], 0.5412);
             hp[1].highpass (sr, v[pFloor], 1.3066);
@@ -256,17 +277,15 @@ namespace bhm
             // ---- Level Lock: the added notes may not push dry + added over the dry's own recent peak
             const double dpk = std::max (std::abs (inL), std::abs (inR));
             dryPeak = dpk > dryPeak ? dpk : dryPeak * envDecay + dpk * (1.0 - envDecay);
+            // Smooth, not per-sample: the allowed gain follows the *envelopes* (the last ~30 ms of peaks) of the dry
+            // and the added notes, so it never moves inside one cycle of a low note and so adds no distortion.
+            dEnv = std::max (dpk, dEnv * envFast);
+            gEnv = std::max (std::abs (g), gEnv * envFast);
             double r = 1.0;
-            const double ag = std::abs (g);
-            if (lockOn && ag > 1.0e-12)
+            if (lockOn && gEnv > 1.0e-9)
             {
                 const double ceil = std::max (dryPeak * slack, 0.05);
-                const double ch[2] = { inL, inR };
-                for (int c = 0; c < 2; ++c)
-                {
-                    const double room = (ch[c] * g > 0.0 ? ceil - std::abs (ch[c]) : ceil + std::abs (ch[c])) / ag;
-                    r = std::min (r, std::max (room, 0.0));
-                }
+                r = sk::clampd ((ceil - dEnv) / (kAlign * gEnv), 0.0, 1.0);
             }
             // sliding minimum of the requests over the look-ahead window (monotonic queue: O(1) per sample)
             while (dqTail != dqHead && dqV[(size_t) ((dqTail - 1 + dqCap) % dqCap)] >= r) dqTail = (dqTail - 1 + dqCap) % dqCap;
@@ -305,6 +324,7 @@ namespace bhm
     private:
         static constexpr double kCut = 1.5;     // isolation low-pass at 1.5 x the pitch
         static constexpr double kFcMin = 30.0;
+        static constexpr double kAlign = 0.85;   // the added notes rarely peak exactly with the dry
 
         //======================================================================
         // One step of the analysis (about 12 kHz). Returns the weight to add.
@@ -350,21 +370,24 @@ namespace bhm
             half2.process (w1x, w1y, w2x, w2y);
 
             const double amp = a * a2 / (a2 + gate * gate);   // gated amplitude
-            const double sub  = amp * (w1x * rotC[0] - w1y * rotS[0]);
-            const double deep = amp * (w2x * rotC[1] - w2y * rotS[1]);
-            const double up   = amp * (u2x * rotC[2] - u2y * rotS[2]);
-            const double bite = amp * (u3x * rotC[3] - u3y * rotS[3]);
-            double gen = cWeight * (cSub * sub + cDeep * deep + cUp * up + cBite * bite);
 
-            // grit: saturation scaled to the signal's own level, so it changes the shape and not the loudness
-            const double ag = std::abs (gen);
-            gritEnv = ag > gritEnv ? gritAttack * gritEnv + (1.0 - gritAttack) * ag : gritDecay * gritEnv + (1.0 - gritDecay) * ag;
-            if (cGrit > 1.0e-3)
-            {
-                const double e = std::max (gritEnv, 1.0e-6);
-                const double sat = e * std::tanh (4.0 * gen / e) * (1.0 / std::tanh (4.0));
-                gen += cGrit * (sat - gen);
-            }
+            // Low Fold: a sub that would land under the Floor (a 48 Hz kick, a bass E) is faded out and its
+            // weight moves to the notes that can be heard: the octave up and the fifth above the pitch
+            const double fs = 0.5 * fEst, fdp = 0.25 * fEst;
+            const double fadeS = sk::clampd ((fs - 0.8 * floorHz) / (0.7 * floorHz), 0.0, 1.0);
+            const double fadeD = sk::clampd ((fdp - 0.8 * floorHz) / (0.7 * floorHz), 0.0, 1.0);
+            const double lost = fold * (cSub * (1.0 - fadeS) + 0.5 * cDeep * (1.0 - fadeD));
+            const double sS = fadeS * fadeS * (3.0 - 2.0 * fadeS), sD = fadeD * fadeD * (3.0 - 2.0 * fadeD);   // smooth fades
+
+            const double fx = w1x * ux - w1y * uy, fy = w1x * uy + w1y * ux;   // the fifth (3/2): half-angle plus the angle
+            const double wSub = cSub * sS, wDeep = cDeep * sD, wUp = cUp + 0.6 * lost, wBite = cBite, wFifth = 0.45 * lost;
+            const double amps[5] = { wSub, wDeep, wUp, wBite, wFifth };
+            const double ph0[5] = { w1x * rotC[0] - w1y * rotS[0], w2x * rotC[1] - w2y * rotS[1],
+                                    u2x * rotC[2] - u2y * rotS[2], u3x * rotC[3] - u3y * rotS[3], fx * rotC[4] - fy * rotS[4] };
+            double gen = 0.0;
+            for (int k = 0; k < 5; ++k)
+                gen += sats[(size_t) k].process (cWeight * amps[k] * amp * ph0[k], cGrit, gritAttack, gritDecay);
+
             genEnv = std::max (std::abs (gen), genEnv * viewDecay);
             return gen;
         }
@@ -385,14 +408,16 @@ namespace bhm
         bool lockOn = true;
         double tWeight = 0.9, tSub = 0.8, tDeep = 0.4, tUp = 0.25, tBite = 0.0, tGrit = 0.2, tOut = 1.0, tDry = 1.0;
         double cWeight = 0.9, cSub = 0.8, cDeep = 0.4, cUp = 0.25, cBite = 0.0, cGrit = 0.2, cOut = 1.0, cDry = 1.0;
-        double rotC[4] = { 1, 1, 1, 1 }, rotS[4] = { 0, 0, 0, 0 };
+        double rotC[5] = { 1, 1, 1, 1, 1 }, rotS[5] = { 0, 0, 0, 0, 0 };
+        double floorHz = 24.0, fold = 0.7;
+        std::array<NoteSat, 5> sats;
         double smoothD = 0.99, smoothF = 0.99, freqC = 0.99, gritDecay = 0.99, gritAttack = 0.9, viewDecay = 0.99;
 
         double dcX = 0, dcY = 0, dcR = 0.995;
         double fNum = 0, fDen = 0, fEst = 80.0;
         double pux = 1.0, puy = 0.0;
         double h0 = 0, h1 = 0, h2 = 0, h3 = 0;
-        double gritEnv = 1.0e-4, inEnv = 0, genEnv = 0;
+        double inEnv = 0, genEnv = 0;
 
         // Level Lock
         int look = 192, lockLen = 193, pos = 0;
@@ -400,6 +425,6 @@ namespace bhm
         std::vector<long long> dqT;
         int dqCap = 195, dqHead = 0, dqTail = 0;
         long long tick = 0;
-        double rel = 1.0, sum = 193.0, relC = 0.99, envDecay = 0.9999, dryPeak = 0.0, lastGain = 1.0;
+        double rel = 1.0, sum = 193.0, relC = 0.99, envDecay = 0.9999, envFast = 0.999, dryPeak = 0.0, dEnv = 0.0, gEnv = 0.0, lastGain = 1.0;
     };
 }
