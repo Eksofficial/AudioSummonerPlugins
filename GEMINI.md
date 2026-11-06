@@ -37,7 +37,7 @@ before opening its headers; open only the parts a task needs.
 ## Where things are
 - Docs in `docs/`: `NEW_PLUGINS.md` (Batch I: Beastiary, Siegecraft, Haunt,
   Incant, Hearth, Weathercaller), `BATCH2_PLUGINS.md`, `BATCH3_PLUGINS.md`
-  (Descent, Legion), `CANTRIPS.md` (the small ones, and Cantrips II:
+  (Descent, Legion, Inferno), `CANTRIPS.md` (the small ones, and Cantrips II:
   Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall), `KIT.md`. `VERSIONS.md` (versions and
   changelog) stays at root. The React studio app lives in `web/`.
 - Plugins live in `plugins/<group>/<Plugin>/`; groups: `standalones`,

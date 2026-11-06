@@ -36,6 +36,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Portal | Spatial, Reverb | 3D panner that carries a sound from our world into another realm |
 | Descent | Modulation, Delay, Distortion | A roguelite where your effect chain is your deck of rites |
 | Legion | Spatial, Generator | An army on the march around you, built from your own sounds |
+| Inferno | Distortion, Reverb | Nine circles of hell as nine effects: stack them on the way down, or run them side by side |
 | Bonecrawl | Distortion, Modulation | A tiny dungeon crawl where the gear you find is the effect |
 | Bramble | Generator | Bush and foliage foley from thousands of tiny leaf contacts |
 | Gnomicide | Pitch Shift, Generator | A horde of tiny gnomes made of your sound |

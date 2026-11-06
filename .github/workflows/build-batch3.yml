@@ -15,6 +15,10 @@ on:
         description: 'Legion'
         type: boolean
         default: false
+      inferno:
+        description: 'Inferno'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -38,5 +42,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Legion
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  inferno:
+    if: ${{ inputs.inferno }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Inferno
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

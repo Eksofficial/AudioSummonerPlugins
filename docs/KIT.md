@@ -14,7 +14,7 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 | `SkVary.h` | Opt-in `Vary`: roll the pitch (golden-ratio spread), start, length, fades, level, tone and wobble of each play of a sampled sound (ONO's take system, for your own sounds). Siegecraft, Legion. |
 | `SkForge.h` | Opt-in `Forge`: builds an engine's banks from its input, live: an 8 s ring cut into hits / voices / textures, a recipe per bank (step, jingle, steel, thump, voice, horn, flight, hoof, boom, crowd, clank, fire, murmur, beast, air), forged into empty memory slots (meta flag 2) at 3x real time with no threads or allocation; never touches loaded (flag 1) or playing slots. Legion, Siegecraft. |
 | `SkSpatial.h` | Output: stereo, binaural, 5.1, 7.1. Engines mix into a `Bus` with `Pan`s from `Spatial::place / placePan / bed / reverb`, then `render` (L R C LFE Ls Rs Lsr Rsr). `BinObj` for near-field sources. |
-| `SkUI.h` | Big-plugin editor: `skc` colours and fonts, Classic / Grimoire styles, `Editor` (frame 0 = war table, 1 = Codex with `book` ribbon), `MapBase`, `Row`, `ToggleRow`, `ChoiceGrid`, `Knob`, `TextButton`, `custom()` panels, `Emblem`s, `makeEditor`. |
+| `SkUI.h` | Big-plugin editor: `skc` colours and fonts, Classic / Grimoire styles, `Editor` (frame 0 = war table, 1 = Codex with `book` ribbon), `MapBase`, `Row`, `ToggleRow`, `ChoiceGrid`, `Knob`, `TextButton`, `custom()` panels, `Emblem`s, `makeEditor`. Opt-in text hook `skc::translate` / `skc::tr()`: a plugin that sets it has labels, choices, units, headings, tabs, buttons and preset names passed through it at paint time (Inferno: Classic = Italian, Grimoire = English); null by default, so nothing else changes. |
 | `SkRite.h` | Cantrips II ("Rites"): a vector window with a ritual circle: `Stage` (the circle scene, you draw it), `Node` (a sigil dial standing on the ring), `RiteButton`, `Chip` (presets), `Row` / `ToggleRow` (drawer), `DragSet` (drag one or several rendered files out), `Editor`, smooth-scaling `Window`, `pal()`. |
 | `SkRiteSound.h` | Opt-in helpers for rites that keep a sound of their own: `SoundBox` (load, forget, thumbnail, version) and `TakeSet` (a background render of a set of files that follows the sound and the settings; keep-or-delete on close). Grindstone, Ouroboros, Farcall. |
 | `SkInk.h` | Opt-in animated look (ink explosions, Lorenz attractor, marbled backdrop, gold HUD text): plain-C++ core (`Lorenz`, `Bloom`, `Marble`, `Particles`) plus `drawBloom` / `drawLorenz` / `drawMarble` / `drawHudText`, `Palette`, and the `Backdrop` component. Gauntlet draws with it; see Ink below. |
@@ -76,7 +76,7 @@ engine).
 - Kit, war-table frame: Beastiary, Siegecraft, Haunt, Incant, Hearth,
   Weathercaller (Batch I; licensed).
 - Kit, Codex frame: Gauntlet, Castbound, Leviathan, Loot, Lich,
-  Portal (Batch II, "BOOK II"); Descent (Batch III, "BOOK III").
+  Portal (Batch II, "BOOK II"); Descent, Inferno (Batch III, "BOOK III").
 - Kit, cantrips: Gnomicide, Mimic, Bonecrawl, It's Coming, Goblin Gate,
   Bramble, Polymorph, Sir Longbody, Behemoth, Sieve, Sporedom.
 - Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall.

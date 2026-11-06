@@ -1,4 +1,4 @@
-# Batch III: Descent and Legion
+# Batch III: Descent, Legion and Inferno
 
 The third batch of Summoner Kit plugins. **Descent** is its big brother, the
 way Warband is for the first batch: the largest plugin of the batch, and the
@@ -335,3 +335,49 @@ the Battle, Night Camp, Camp in the Pass, One Giant.
   and the kit's `SoundBank` on the SOUNDS tab.
 - Kit: `SkBank.h` (opt-in, `sk::ui::SoundBank`) and `Emblem::banner`.
 - Offline test: `Legion/tests/t_lgn.cpp`.
+
+## Inferno - nine circles of hell as nine effects
+A free insert for any track, in the Codex frame with the **Book III** ribbon. The
+map is the pit seen from above and a little in front: nine rings, Limbo on the
+rim and Treachery the frozen heart. An ember spirals down to your **Depth**; each
+band glows with how much of its circle is blended in and how loud it is.
+Drag the map to descend, right-click (or Ctrl-click) a ring to switch its circle
+off, double-click to reset.
+
+**The circles** (each is a stereo effect that always runs, so tails and filters stay warm):
+1. **Limbo**: dull, distant, a pale reverb. Nothing happens; it just sounds far away.
+2. **Lust**: chorus, a slow tremolo, warm saturation.
+3. **Gluttony**: heavy compression and growth until the sound is bloated.
+4. **Greed**: a gate that hoards the sound, then dumps it in bursts.
+5. **Wrath**: fuzz and bit-crush, with extra spikes on every hit.
+6. **Heresy**: a burning-tomb comb filter, a detuned and an octave-down double, split across the stereo field.
+7. **Violence**: a ring modulator, a hard clipper and a stuttering gate.
+8. **Fraud**: ten tiny delays panned at random, and glitches that repeat the last moment.
+9. **Treachery**: a frozen, ever-longer reverb under a low-pass that slowly closes (the longer it is deep, the colder it gets).
+
+**Modes**
+- **Descent**: the circles stack, each fed by the last. Circle *n* is blended in by
+  `smoothstep(Depth - (n-1))`, so Depth 3.5 has circles 1 to 3 in full and 4 half in. Depth 0 is the dry signal.
+- **Abyss**: all nine process the dry input side by side. Each circle's level is its **Level**
+  (on/off toggle too), tilted by Depth from the shallow circles (Depth 0) to the deep ones (Depth 9), and
+  normalised so nine at 100 % are not louder than one.
+
+**Controls**: Mode, Depth (0 to 9, smoothed over **Fall Time**), **Torment** (how restless every
+circle is: modulation, randomness, spite), Mix, Output, Ceiling (look-ahead limiter); per circle an
+on/off and a Level. RESEED rolls a new set of random choices (Greed's timing, Violence's stutter pattern,
+Fraud's taps); **Lock Randomness** makes them repeat. 20 presets (15 Descent, 5 Abyss).
+
+**Languages**: the Grimoire style is English, the Classic style is Italian (labels, choices, tabs,
+headings, buttons, preset names, the `?` help and the map). It switches with the style switch, at once.
+The text table is `kItalian` in `InfernoParams.h`; DAW automation names stay English. New kit hook
+`skc::translate` (null for every other plugin).
+
+### Code
+- `Inferno/Source/InfernoDsp.h`: plain C++ engine (namespace `inf`): the nine circle structs, the
+  blend, a duck on mode changes, the kit's `Fdn8`, `Shifter`, `Ring`, `Biquad`, `Env`, `Drift`, `Limiter`.
+- `Inferno/Source/InfernoParams.h`: parameters, presets, help in both languages, the Italian table.
+- `Inferno/Source/InfernoProcessor.*`: `InfernoTraits` (free, 40 s tail).
+- `Inferno/Source/InfernoEditor.*`: the pit as a `MapBase`, four pages (DESCENT, CIRCLES, LEVELS, OUTPUT).
+- Kit: `skc::translate` / `skc::tr` and `Emblem::circles` (`SkUI.h`).
+- Offline test: `Inferno/tests/t_inf.cpp` (every preset, each circle alone in both modes, a depth
+  sweep at 44.1 and 96 kHz; NaN, level, CPU, seeds repeat).

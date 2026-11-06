@@ -105,17 +105,23 @@ namespace skc
         return juce::Font (juce::FontOptions ("Georgia", height, juce::Font::bold));
     }
 
+    // Opt-in text hook: a plugin that sets `translate` (Inferno: the Classic style is Italian, Grimoire
+    // English) has its labels, choices, units, headings, tabs, buttons and preset names passed through it
+    // each time they are painted, so a style switch changes them at once. Null (the default) = untouched.
+    inline juce::String (*translate) (const juce::String&) = nullptr;
+    inline juce::String tr (const juce::String& s) { return translate != nullptr ? translate (s) : s; }
+
     inline juce::String formatValue (const sk::ParamInfo& p, double v)
     {
-        if (p.kind == 1) return v > 0.5 ? "On" : "Off";
-        if (p.kind == 2) return p.choices[juce::jlimit (0, p.numChoices - 1, (int) std::round (v))];
+        if (p.kind == 1) return tr (v > 0.5 ? "On" : "Off");
+        if (p.kind == 2) return tr (p.choices[juce::jlimit (0, p.numChoices - 1, (int) std::round (v))]);
 
         juce::String s (v, p.decimals);
         if (p.signedDisplay && v > 0.04) s = "+" + s;
         if (p.unit[0] == 0) return s;
         if (std::strcmp (p.unit, "cents") == 0) return s + " ct";
         if (std::strcmp (p.unit, "deg") == 0) return s + juce::String (juce::CharPointer_UTF8 ("\xc2\xb0"));
-        return s + (p.unit[0] == '%' ? " %" : juce::String (" ") + p.unit);
+        return s + (p.unit[0] == '%' ? " %" : juce::String (" ") + tr (p.unit));
     }
 }
 
@@ -123,7 +129,7 @@ namespace sk::ui
 {
     //==========================================================================
     // Each plugin's emblem, drawn beside its title (and usable as an icon).
-    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem, skull, bell, portal, hat, chest, sword, eye, gate, leaf, stairs, banner, dog };
+    enum class Emblem { none, claw, swords, ghost, rune, flame, bolt, dice, comet, tentacle, gem, skull, bell, portal, hat, chest, sword, eye, gate, leaf, stairs, banner, dog, circles };
 
     inline void drawEmblem (juce::Graphics& g, Emblem e, juce::Rectangle<float> r, juce::Colour c)
     {
@@ -431,6 +437,16 @@ namespace sk::ui
                 g.fillRect (juce::Rectangle<float> (P (0.15f, 0.36f), P (0.19f, 0.40f)));
                 return;
             }
+            case Emblem::circles:   // a funnel of nested rings, narrowing to a dot (Inferno)
+            {
+                for (int i = 0; i < 4; ++i)
+                {
+                    const float rr = 0.44f - 0.10f * (float) i, cy = 0.46f + 0.05f * (float) i;
+                    g.drawEllipse (juce::Rectangle<float> (P (0.5f - rr, cy - rr * 0.55f), P (0.5f + rr, cy + rr * 0.55f)), w * 0.06f);
+                }
+                g.fillEllipse (juce::Rectangle<float> (P (0.44f, 0.69f), P (0.56f, 0.77f)));
+                return;
+            }
             default: return;
         }
     }
@@ -671,12 +687,12 @@ namespace sk::ui
         {
             g.setFont (skc::sans (11.5f));
             g.setColour (skc::dim);
-            g.drawText (label, 0, 0, labelW - 6, getHeight(), juce::Justification::centredLeft, true);
+            g.drawText (skc::tr (label), 0, 0, labelW - 6, getHeight(), juce::Justification::centredLeft, true);
             g.setColour (skc::text);
             if (dimmed && note.isNotEmpty())
             {
                 g.setFont (skc::sans (10.5f));
-                g.drawFittedText (note, getWidth() - valueW - 20, 0, valueW + 20, getHeight(), juce::Justification::centredRight, 1, 0.7f);
+                g.drawFittedText (skc::tr (note), getWidth() - valueW - 20, 0, valueW + 20, getHeight(), juce::Justification::centredRight, 1, 0.7f);
             }
             else
             {
@@ -717,7 +733,7 @@ namespace sk::ui
         {
             g.setFont (skc::sans (11.5f));
             g.setColour (skc::dim);
-            g.drawText (label, 0, 0, getWidth() - 60, getHeight(), juce::Justification::centredLeft, true);
+            g.drawText (skc::tr (label), 0, 0, getWidth() - 60, getHeight(), juce::Justification::centredLeft, true);
         }
 
     private:
@@ -785,7 +801,7 @@ namespace sk::ui
                 g.drawRoundedRectangle (r, rad, 1.0f);
                 g.setColour (on ? skc::bg : skc::dim);
                 g.setFont (skc::sans (10.5f, on));
-                g.drawFittedText (proc.info (idx).choices[i], r.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, 0.75f);
+                g.drawFittedText (skc::tr (proc.info (idx).choices[i]), r.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, 0.75f);
             }
             if (note.isNotEmpty())
             {
@@ -862,7 +878,7 @@ namespace sk::ui
             d.addTriangle (mid.getRight() - 18, mid.getCentreY() - 3, mid.getRight() - 8, mid.getCentreY() - 3, mid.getRight() - 13, mid.getCentreY() + 3);
             g.fillPath (l); g.fillPath (r); g.fillPath (d);
 
-            juce::String name = juce::isPositiveAndBelow (index, proc.numPresets()) ? proc.presetName (index) : juce::String ("Custom");
+            juce::String name = juce::isPositiveAndBelow (index, proc.numPresets()) ? skc::tr (proc.presetName (index)) : juce::String ("Custom");
             if (edited) name << " *";
             g.setColour (skc::text);
             g.setFont (skc::title (13.0f));
@@ -887,11 +903,11 @@ namespace sk::ui
 
             juce::PopupMenu menu;
             menu.addSectionHeader ("Factory");
-            for (int i = 0; i < f; ++i) menu.addItem (i + 1, proc.presetName (i), true, i == cur);
+            for (int i = 0; i < f; ++i) menu.addItem (i + 1, skc::tr (proc.presetName (i)), true, i == cur);
             if (total > f)
             {
                 menu.addSectionHeader ("Your presets");
-                for (int i = f; i < total; ++i) menu.addItem (i + 1, proc.presetName (i), true, i == cur);
+                for (int i = f; i < total; ++i) menu.addItem (i + 1, skc::tr (proc.presetName (i)), true, i == cur);
             }
             menu.addSeparator();
             menu.addItem (kSaveAs, "Save as new preset...");
@@ -992,7 +1008,7 @@ namespace sk::ui
                 }
                 g.setColour (on ? skc::bg : (over ? skc::text : skc::dim));
                 g.setFont (grimoire::on() ? grimoire::display (12.5f) : skc::title (10.5f));
-                g.drawFittedText (getButtonText(), t.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                g.drawFittedText (skc::tr (getButtonText()), t.toNearestInt(), juce::Justification::centred, 1, 0.7f);
                 return;
             }
             if (tab)
@@ -1003,9 +1019,9 @@ namespace sk::ui
                 // (SOUNDS, CAMPAIGN, UNLOCKS) shrinks inside its own cell instead of touching the next tab
                 // (seven or eight tabs, under 46 px each, shrink further and keep a 2 px gap)
                 if (b.getWidth() < 46.0f)
-                    g.drawFittedText (getButtonText(), b.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.5f);
+                    g.drawFittedText (skc::tr (getButtonText()), b.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.5f);
                 else
-                    g.drawFittedText (getButtonText(), b.reduced (5.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                    g.drawFittedText (skc::tr (getButtonText()), b.reduced (5.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
                 if (on) g.fillRect (b.getCentreX() - 14.0f, b.getBottom() - 2.0f, 28.0f, 2.0f);
                 return;
             }
@@ -1021,7 +1037,7 @@ namespace sk::ui
                     g.setColour (skc::text);
                 }
                 g.setFont (grimoire::display (12.0f));
-                g.drawFittedText (getButtonText(), b.toNearestInt(), juce::Justification::centred, 1, 0.8f);
+                g.drawFittedText (skc::tr (getButtonText()), b.toNearestInt(), juce::Justification::centred, 1, 0.8f);
                 return;
             }
             g.setColour (down ? skc::brass.withAlpha (0.3f) : skc::panel);
@@ -1030,7 +1046,7 @@ namespace sk::ui
             g.drawRoundedRectangle (b, 6.0f, 1.0f);
             g.setColour (on ? skc::alert : skc::brass);
             g.setFont (skc::sans (11.0f, true));
-            g.drawText (getButtonText(), b, juce::Justification::centred, false);
+            g.drawText (skc::tr (getButtonText()), b, juce::Justification::centred, false);
         }
 
     private:
@@ -1063,7 +1079,7 @@ namespace sk::ui
             const auto b = getLocalBounds();
             g.setColour (skc::text);
             g.setFont (grimoire::on() ? grimoire::display (14.0f) : skc::title (10.5f));
-            g.drawFittedText (label, b.getX(), b.getBottom() - 32, b.getWidth(), 16, juce::Justification::centred, 1, 0.7f);
+            g.drawFittedText (skc::tr (label), b.getX(), b.getBottom() - 32, b.getWidth(), 16, juce::Justification::centred, 1, 0.7f);
             g.setColour (skc::brass);
             g.setFont (skc::sans (10.5f, true));
             g.drawText (skc::formatValue (info, slider.getValue()), b.getX(), b.getBottom() - 16, b.getWidth(), 14,
@@ -1102,8 +1118,9 @@ namespace sk::ui
 
         void paint (juce::Graphics& g) override
         {
-            for (auto& h : headings)
+            for (auto& h0 : headings)
             {
+                const std::pair<juce::String, int> h { skc::tr (h0.first), h0.second };
                 if (skc::codex)
                 {
                     // Batch II: a diamond, the heading, and a dotted rule

@@ -51,6 +51,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch2/Portal/plugin.cmake)
 # Batch III
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch3/Descent/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch3/Legion/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch3/Inferno/plugin.cmake)
 
 # Cantrips (the small ones)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips/Gnomicide/plugin.cmake)

@@ -36,7 +36,7 @@ endfunction()
 foreach(entry
     batch1/Beastiary batch1/Siegecraft batch1/Haunt batch1/Incant batch1/Hearth batch1/Weathercaller
     batch2/Gauntlet batch2/Castbound batch2/Leviathan batch2/Loot batch2/Lich batch2/Portal
-    batch3/Descent batch3/Legion
+    batch3/Descent batch3/Legion batch3/Inferno
     cantrips/Gnomicide cantrips/Mimic cantrips/Bonecrawl cantrips/ItsComing cantrips/GoblinGate
     cantrips/Bramble cantrips/Polymorph cantrips/SirLongbody cantrips/Behemoth cantrips/Sieve cantrips/Sporedom
     cantrips2/Corruption cantrips2/Congregation cantrips2/Ono cantrips2/Grindstone

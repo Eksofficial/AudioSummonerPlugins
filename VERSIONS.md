@@ -41,7 +41,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Polymorph | 1.7.3 |
 | Descent | 1.2.1 | SirLongbody | 1.2.2 |
 | Legion | 2.3.1 | Corruption | 1.1.1 |
-| | | Congregation | 1.1.1 |
+| Inferno | 1.0.0 | Congregation | 1.1.1 |
 | | | Ono | 1.1.2 |
 | | | Grindstone | 1.0.2 |
 | | | Tongues | 1.1.1 |
@@ -55,6 +55,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Inferno 1.0.0 (2026-11-06, not built or auditioned yet)
+- New plugin (free, Batch III, Codex frame): nine circles of processing (Limbo, Lust, Gluttony, Greed, Wrath, Heresy, Violence, Fraud, Treachery). **Descent** stacks them as you go down (Depth 0 to 9), **Abyss** runs all nine side by side with Depth tilting the blend from shallow to deep. Torment, Fall Time, Mix, Output, Ceiling, an on/off and a Level per circle, 20 presets. Details in `docs/BATCH3_PLUGINS.md`.
+- **Languages**: Grimoire is English, Classic is Italian (labels, choices, tabs, headings, buttons, preset names, help, the map), switching with the style.
+- Kit (`SkUI.h`, opt-in, no other plugin changes): `skc::translate` text hook and `Emblem::circles`. Plugins that leave the hook null paint exactly as before, so no other version is bumped.
+- Offline test (`plugins/batch3/Inferno/tests/t_inf.cpp`): every preset and each circle alone in both modes finite, peaks under 1, seeds repeat; about 3.7 % of one core at 48 kHz with all nine running (9 % at 96 kHz). The editor could not be compiled here (no JUCE): the first CI build is its first compile.
 
 ### Sporedom 1.0.0 (2026-11-06, not built or auditioned yet)
 - New cantrip (free): a village of mushroom folk that grows only while audio plays; its buildings are the effect chain. Full village (35 buildings, 21 folk) after about an hour of audio at Growth 100% (25-400%); silence and audio under -58 dB never move it; **Pause Village** freezes everything that changes the sound (bit-identical parameters), the folk keep strolling on screen.

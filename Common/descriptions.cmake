@@ -24,6 +24,7 @@ set(SUMMONER_DESC_Lich "Undead and monster voice designer: ghoul, wraith, demon,
 set(SUMMONER_DESC_Portal "3D panner that carries a sound from our world into another realm")
 set(SUMMONER_DESC_Descent "A roguelite where enemies curse your sound and your effect chain cures it")
 set(SUMMONER_DESC_Legion "An army on the march around you, built from your own sounds")
+set(SUMMONER_DESC_Inferno "Nine circles of hell as nine effects: stack them on the way down, or run them side by side")
 set(SUMMONER_DESC_Bonecrawl "A tiny dungeon crawl where the gear you find is the effect")
 set(SUMMONER_DESC_Bramble "Bush and foliage foley from thousands of tiny leaf contacts")
 set(SUMMONER_DESC_Gnomicide "A horde of tiny gnomes made of your sound")
