@@ -78,7 +78,7 @@ engine).
 - Kit, Codex frame: Gauntlet, Castbound, Leviathan, Loot, Lich,
   Portal (Batch II, "BOOK II"); Descent (Batch III, "BOOK III").
 - Kit, cantrips: Gnomicide, Mimic, Bonecrawl, It's Coming, Goblin Gate,
-  Bramble, Polymorph, Sir Longbody, Behemoth.
+  Bramble, Polymorph, Sir Longbody, Behemoth, Sieve.
 - Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall.
 - Memory (captured/loaded audio): Bramble, Castbound, Corruption, Farcall, Goblin Gate, Grindstone, Ouroboros, ONO, Tongues,
   Hearth, Loot, Siegecraft, Legion.

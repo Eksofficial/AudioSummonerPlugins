@@ -295,6 +295,24 @@ isolates the fundamental. About 1% of a core.
 - Test: `plugins/cantrips/Behemoth/tests/` (`behemoth_test.cpp` renders every signal, preset and rate;
   `analyse.py` reports pitch tracking and purity).
 
+## Sieve - an automatic cleaner that only moves what stands out
+A live effect for a single source or a small group (vocal, bass, drums, a bus). It splits the sound into 24 bands and
+thousands of narrow spots (an STFT with real gains per bin, so it cannot phase or comb) and moves only what sticks
+out of its surroundings. Delay 43 ms (reported to the host). With every control at zero it is the input, delayed.
+
+- **Clean**: muddy humps in the low-mids (a band against the floor of the bands 4-8 away, after taking out the overall
+  tilt) and ringing resonances or spikes above 200 Hz (each bin against the local average power). It reacts at the speed
+  of the hump: 40 ms to cut, 0.25 s to let go. **Punch** lifts a band when it suddenly gets louder and eases it as it dies away.
+  **Presence** lifts 1-4 kHz in proportion to how much was cleaned. **Match Loudness** keeps the A-weighted level of the input.
+- **Mono Below** folds the side signal under a corner (tightens the low end); **Narrow** takes the side out of the muddy low-mids.
+- **Heat** is why pushing it hard sounds good: what was cut is band-limited (150 Hz-7 kHz), saturated to its own level
+  and added back, so past the point where cutting would turn dull it gets thicker. **Max Cut** (3-18 dB) caps each move.
+- **HEAR REMOVED** plays only what is taken out. Use it to set Clean and Sensitivity.
+- Limits: bands under 400 Hz hold only a few 23 Hz bins, so a very clean harmonic series can lose up to about
+  3 dB on a few harmonics at the default settings; the punch is read at 10 ms hops. Not heard yet: tune from listening notes.
+- Presets: Sieve, Light Polish, Unmuddy Bass, Tame Harshness, Vocal Forward, Drum Punch, Smaller Closer,
+  Tight Mix Bus, Heat Wave, Extreme Debris, Show Me The Mud.
+
 # Cantrips II: Rites
 
 Seven cantrips in a new frame, `SkRite.h`: a dark window with a ritual circle for a face (vector, no pixels, scales

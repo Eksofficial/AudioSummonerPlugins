@@ -43,6 +43,10 @@ on:
         description: 'Behemoth'
         type: boolean
         default: false
+      sieve:
+        description: 'Sieve'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -122,5 +126,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Behemoth
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  sieve:
+    if: ${{ inputs.sieve }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Sieve
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

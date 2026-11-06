@@ -51,10 +51,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Loudmark | 1.0.2 | | |
 | Masonry | 1.1.3 | | |
 | Hollow | 1.0.2 | | |
-| Pan71 | 1.0.3 | | |
+| Pan71 | 1.0.3 | Sieve | 1.0.0 |
 
 ## Changelog
 Newest first.
+
+### Sieve 1.0.0 (2026-11-06, pushed; not built or auditioned yet)
+- New cantrip (free): an automatic many-band cleaner. A 75%-overlap STFT (2048 samples; 4096 / 8192 above 56 / 112 kHz) with real per-bin gains, so it cannot phase; mid / side with one gain, so the image does not move. With every control at zero it is the input delayed by 2047 samples (+ the limiter), exact to rounding.
+- **Clean** (mud: 24 bands against the 40th percentile of the bands 4-8 away, tilt removed by the median pairwise slope; harshness: each bin against the local average power), **Punch** (per band rise / fall against its slow average), **Presence** (1-4 kHz, scaled by how much was cleaned), **Heat** (the removed material, 150 Hz-7 kHz, saturated to its own level and added back), **Mono Below**, **Narrow**, **Max Cut**, **Sensitivity**, **Speed**, **Match Loudness** (A-weighted, 0.4 s), **Hear Removed**.
+- Offline test (`plugins/cantrips/Sieve/tests/`): neutral exact, a 9 dB hump 2 dB down and a ringing 18 dB resonance 3.4 dB down with the bands next to them unchanged, pink noise within 0.04 dB, Mono Below 79 dB on the side at 60 Hz, loudness within 0.2 dB, no NaN on every preset / rate / extreme setting / DC / Nyquist, bit-identical repeats, ASan / UBSan clean, about 1.4% of a core.
+- Known limit: at 23 Hz per bin the bands under 400 Hz hold only a few bins, so a perfectly clean harmonic series (no noise between the harmonics) can lose up to about 3 dB on a few harmonics at the default settings. Real material is less extreme. Tune by ear with Hear Removed.
 
 ### Behemoth 1.1.0 (2026-11-06, pushed; not built or auditioned yet)
 - **Level Lock no longer distorts the added notes.** It followed single samples, so its gain moved inside one cycle of a 30 Hz note (at 70% the added note was only 13 dB above its own distortion, at 100% 3 dB). It now follows ~30 ms envelopes of the dry and the added notes: 42 dB clean at 70%, 28 dB at 100%, 68 dB at 0%. The lock is a little more conservative (it assumes the notes can peak together).
