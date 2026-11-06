@@ -120,6 +120,13 @@ namespace spd
 
         const State& state() const { return s; }
 
+        // Calm: everyone is soothed (moods, fright, any storm); buildings and relationships stay as they are.
+        void calm()
+        {
+            for (auto& v : s.v) if (v.alive) { v.scared = 0.0f; v.event = 0.0f; if (v.mood < 0.3f) v.mood = 0.3f; if (v.hunger > 0.5f) v.hunger = 0.5f; }
+            s.stormT = 0.0; s.stormCharge = 0.0f; s.stormCool = std::fmax (s.stormCool, 60.0);
+        }
+
         // One tick of 0.1 s of audio time.
         void step (const In& in)
         {
@@ -198,6 +205,14 @@ namespace spd
         }
         bool load (const std::string& t)
         {
+            State n;
+            if (! parse (t, n)) return false;
+            s = n;
+            return true;
+        }
+        // The same, in two steps, so the slow part can run on another thread: parse() allocates, adopt() does not.
+        static bool parse (const std::string& t, State& n)
+        {
             if (t.size() < 5 || t.compare (0, 5, "spd2:") != 0 || ((t.size() - 5) & 1) != 0) return false;
             auto hv = [] (char c) { return c >= '0' && c <= '9' ? c - '0' : (c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1); };
             Reader r; r.bytes.resize ((t.size() - 5) / 2);
@@ -207,11 +222,11 @@ namespace spd
                 if (a < 0 || b < 0) return false;
                 r.bytes[i] = (unsigned char) (a * 16 + b);
             }
-            State n; visit (r, n);
-            if (r.failed || r.pos != r.bytes.size() || ! sane (n)) return false;
-            s = n;
-            return true;
+            n = State();
+            visit (r, n);
+            return ! r.failed && r.pos == r.bytes.size() && sane (n);
         }
+        void adopt (const State& n) { s = n; }
 
     private:
         State s;
