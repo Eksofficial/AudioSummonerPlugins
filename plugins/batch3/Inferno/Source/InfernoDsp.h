@@ -24,6 +24,26 @@
 
 namespace inf
 {
+    // 2x oversampling around a nonlinearity: linear-interpolated up, f() twice, a 4th-order
+    // low-pass at the doubled rate, keep every second sample. Wrath's fuzz and Violence's
+    // ring and clipper go through it so their harmonics do not fold back.
+    struct Over2
+    {
+        sk::Biquad a, b;
+        double prev = 0.0;
+        void prepare (double sr) { a.lowpass (2.0 * sr, 0.42 * sr, 0.5412); b.lowpass (2.0 * sr, 0.42 * sr, 1.3066); }
+        void reset() { a.reset(); b.reset(); prev = 0.0; }
+        // f (sample, sub): sub 0 is the extra sample half a step earlier, sub 1 the real one
+        template <class F> inline double process (double x, bool on, F&& f)
+        {
+            if (! on) { prev = x; return f (x, 1); }
+            const double m = 0.5 * (x + prev);
+            prev = x;
+            b.process (a.process (f (m, 0)));
+            return b.process (a.process (f (x, 1)));
+        }
+    };
+
     class Dsp
     {
     public:
@@ -49,6 +69,7 @@ namespace inf
             fraud.prepare (sr);
             treachery.prepare (sr);
             limiter.prepare (sr);
+            beatInc = bpm / (60.0 * sr);
             for (auto& e : actEnv) e.set (sr, 0.01, 0.25);
             lvlEnv.set (sr, 0.005, 0.2);
             regenerate (seedNow);
@@ -69,6 +90,17 @@ namespace inf
 
         int getLatencySamples() const { return limiter.latency(); }
         void setOutput (sk::OutMode, double) {}   // an insert effect: always stereo
+
+        // host tempo for Tempo Sync (the engine keeps its own beat clock between blocks)
+        void setTransport (double newBpm, double ppq, bool playing)
+        {
+            bpm = newBpm > 1.0 ? newBpm : 120.0;
+            beatInc = bpm / (60.0 * sr);
+            if (playing) beat = ppq;
+        }
+
+        // test only: switch the oversampling off to hear (and measure) what it does
+        static inline bool useOversampling = true;
         void command (int) {}
 
         void regenerate (unsigned int newSeed)
@@ -95,6 +127,7 @@ namespace inf
             tormT   = v[pTorment] * 0.01;
             mixT    = v[pMix] * 0.01;
             outGain = sk::dbToLin (v[pOutput]);
+            syncBeats = kSyncBeats[std::max (0, std::min (4, (int) std::lround (v[pSync])))];
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             for (int i = 0; i < kCircles; ++i)
             {
@@ -119,6 +152,8 @@ namespace inf
             duck += (duckT - duck) * 0.01;
 
             for (int i = 0; i < kCircles; ++i) w[(size_t) i] += dw[(size_t) i];
+            beat += beatInc;
+            greed.beat = violence.beat = fraud.beat = beat;
 
             double wl = 0.0, wr = 0.0;
             if (modeNow == 0)
@@ -158,7 +193,8 @@ namespace inf
                 l = r = 0.0;
             }
 
-            const double g = outGain * duck;
+            outC += (outGain - outC) * 0.002;
+            const double g = outC * duck;
             out[0] = l * g; out[1] = r * g;
             for (int c = 2; c < 8; ++c) out[c] = 0.0;
             limiter.process (out, 2);
@@ -265,13 +301,22 @@ namespace inf
             double ca = 0.0, cr = 0.0, cb = 0.0;
             int timer = 1;
             bool open = true;
+            double beat = 0.0, div = 0.0;   // Tempo Sync: the host beat and one cycle in beats (0 = free)
             void prepare (double s) { sr = s; ca = sk::timeCoef (0.003, sr); cr = sk::timeCoef (0.006, sr); cb = sk::timeCoef (0.06, sr); interval = 0.2 * sr; }
             void seed (uint32_t v) { rng.seed (v); }
             void reset() { gate = 1.0; burst = 0.0; open = true; timer = 1; }
             void control (double torment) { t = torment; }
             inline void process (double l, double r, double& ol, double& orr)
             {
-                if (--timer <= 0)
+                if (div > 0.0)
+                {
+                    // locked: closed for the first part of every cycle, a burst as it opens
+                    closedFrac = 0.30 + 0.35 * t;
+                    const double cyc = beat / div;
+                    const bool wantOpen = (cyc - std::floor (cyc)) >= closedFrac;
+                    if (wantOpen != open) { open = wantOpen; if (open) burst = 1.0; }
+                }
+                else if (--timer <= 0)
                 {
                     if (open)
                     {
@@ -301,10 +346,11 @@ namespace inf
         {
             sk::Env fast, slow;
             sk::Biquad lpL, lpR;
+            Over2 osL, osR;
             double sr = 48000.0, t = 0.0, spike = 0.0, cs = 0.99, heldL = 0.0, heldR = 0.0, levels = 1024.0;
             int hold = 1, holdN = 1;
-            void prepare (double s) { sr = s; fast.set (sr, 0.0008, 0.02); slow.set (sr, 0.03, 0.25); cs = sk::timeCoef (0.04, sr); lpL.lowpass (sr, 6500.0); lpR = lpL; }
-            void reset() { fast.v = slow.v = 0.0; lpL.reset(); lpR.reset(); spike = 0.0; heldL = heldR = 0.0; }
+            void prepare (double s) { sr = s; fast.set (sr, 0.0008, 0.02); slow.set (sr, 0.03, 0.25); cs = sk::timeCoef (0.04, sr); lpL.lowpass (sr, 6500.0); lpR = lpL; osL.prepare (sr); osR.prepare (sr); }
+            void reset() { fast.v = slow.v = 0.0; lpL.reset(); lpR.reset(); spike = 0.0; heldL = heldR = 0.0; osL.reset(); osR.reset(); }
             void control (double torment)
             {
                 t = torment;
@@ -321,8 +367,8 @@ namespace inf
                 const double drive = (6.0 + 22.0 * t) * (1.0 + 1.2 * spike);
                 constexpr double bias = 0.12;
                 const double base = sk::sat (bias);
-                double a = sk::sat (heldL * drive + bias) - base, b = sk::sat (heldR * drive + bias) - base;
-                a = sk::clampd (a * 1.3, -0.7, 0.7); b = sk::clampd (b * 1.3, -0.7, 0.7);
+                auto fuzz = [&] (double x, int) { return sk::clampd ((sk::sat (x * drive + bias) - base) * 1.3, -0.7, 0.7); };
+                double a = osL.process (heldL, Dsp::useOversampling, fuzz), b = osR.process (heldR, Dsp::useOversampling, fuzz);
                 a = std::floor (a * levels + 0.5) / levels; b = std::floor (b * levels + 0.5) / levels;
                 ol = 0.4 * lpL.process (a);
                 orr = 0.4 * lpR.process (b);
@@ -376,7 +422,10 @@ namespace inf
             double sr = 48000.0, t = 0.0, ph = 0.0, freq = 190.0, gate = 1.0, cg = 0.0;
             int step = 0, timer = 1, stepLen = 2400;
             sk::Drift drift;
-            void prepare (double s) { sr = s; cg = sk::timeCoef (0.002, sr); drift.set (sr, 3.0); stepLen = (int) (0.06 * sr); }
+            Over2 osL, osR;
+            double beat = 0.0, div = 0.0;   // Tempo Sync: the host beat and one step in beats (0 = free)
+            long lastIdx = -1;
+            void prepare (double s) { sr = s; cg = sk::timeCoef (0.002, sr); drift.set (sr, 3.0); stepLen = (int) (0.06 * sr); osL.prepare (sr); osR.prepare (sr); }
             void seed (uint32_t v)
             {
                 rng.seed (v);
@@ -385,7 +434,7 @@ namespace inf
                 for (int i = 0; on < 5 && i < 8; ++i) if (! pat[(size_t) i]) { pat[(size_t) i] = true; ++on; }
                 stepLen = (int) (rng.range (0.045, 0.09) * sr);
             }
-            void reset() { gate = 1.0; step = 0; timer = 1; ph = 0.0; }
+            void reset() { gate = 1.0; step = 0; timer = 1; ph = 0.0; lastIdx = -1; osL.reset(); osR.reset(); }
             void control (double torment)
             {
                 t = torment;
@@ -394,16 +443,22 @@ namespace inf
             inline void process (double l, double r, double& ol, double& orr)
             {
                 ph += freq / sr; if (ph > 1.0) ph -= 1.0;
-                const double carr = (0.3 + 0.7 * sk::sin01 (ph));
-                double a = l * carr, b = r * carr;                              // the ring
-                a = sk::clampd (a * 3.0, -0.45, 0.45) * 1.4;                    // the clipper
-                b = sk::clampd (b * 3.0, -0.45, 0.45) * 1.4;
-                if (--timer <= 0)                                               // the stutter
+                // the ring and the clipper, oversampled
+                const double half = 0.5 * freq / sr;
+                auto ringClip = [&] (double x, int sub)
                 {
-                    timer = std::max (1, stepLen);
-                    step = (step + 1) & 7;
-                    gate = (pat[(size_t) step] && ! rng.chance (0.1 + 0.3 * t)) ? 1.0 : 0.0;
+                    const double carr = 0.3 + 0.7 * sk::sin01 (sub == 0 ? ph - half : ph);
+                    return sk::clampd (x * carr * 3.0, -0.45, 0.45) * 1.4;
+                };
+                const double a = osL.process (l, Dsp::useOversampling, ringClip), b = osR.process (r, Dsp::useOversampling, ringClip);
+                bool advance = false;                                           // the stutter
+                if (div > 0.0)
+                {
+                    const long idx = (long) std::floor (beat / div);
+                    if (idx != lastIdx) { lastIdx = idx; step = (int) (idx & 7); advance = true; }
                 }
+                else if (--timer <= 0) { timer = std::max (1, stepLen); step = (step + 1) & 7; advance = true; }
+                if (advance) gate = (pat[(size_t) step] && ! rng.chance (0.1 + 0.3 * t)) ? 1.0 : 0.0;
                 gGate = cg * gGate + (1.0 - cg) * gate;
                 ol = a * gGate; orr = b * gGate;
             }
@@ -413,19 +468,21 @@ namespace inf
         // 8 Fraud
         struct Fraud
         {
-            static constexpr int NT = 10, GL = 16384;
+            static constexpr int NT = 10, GL = 65536;
             Rng rng;
             sk::Ring rl, rr, rm;
             sk::Drift drift;
             std::array<double, NT> delay {}, gl {}, gr {};
             std::vector<float> bufL, bufR;
             double sr = 48000.0, t = 0.0, wob = 1.0, glFade = 0.0;
+            double beat = 0.0, div = 0.0, beatSec = 0.5;   // Tempo Sync: host beat, one cycle in beats (0 = free), seconds a beat
+            long lastIdx = -1;
             int glLen = 0, glPos = 0, glRemain = 0, glIdx = 0;
             bool glitch = false;
             void prepare (double s)
             {
                 sr = s;
-                rl.init ((int) (0.2 * sr)); rr.init ((int) (0.2 * sr)); rm.init ((int) (0.2 * sr));
+                rl.init (GL); rr.init (GL); rm.init ((int) (0.2 * sr));
                 bufL.assign ((size_t) GL, 0.0f); bufR.assign ((size_t) GL, 0.0f);
                 drift.set (sr, 2.0);
                 seed (1u);
@@ -447,25 +504,37 @@ namespace inf
                 for (int k = 0; k < NT; ++k) { gl[(size_t) k] *= nrm; gr[(size_t) k] *= nrm; }
                 glitch = false;
             }
-            void reset() { rl.clear(); rr.clear(); rm.clear(); glitch = false; }
+            void reset() { rl.clear(); rr.clear(); rm.clear(); glitch = false; lastIdx = -1; }
+            void startGlitch (int len, int reps)
+            {
+                glLen = std::max (64, std::min (len, GL - 1));
+                glRemain = glLen * reps; glIdx = 0; glPos = 0; glitch = true;
+                for (int j = 0; j < glLen; ++j)
+                {
+                    bufL[(size_t) j] = (float) rl.readInt (std::min (glLen - 1 - j, rl.size - 2));
+                    bufR[(size_t) j] = (float) rr.readInt (std::min (glLen - 1 - j, rr.size - 2));
+                }
+            }
             void control (double torment) { t = torment; wob = 1.0 + (drift.process (rng, kCtl) - 0.5) * 0.1 * t; }
             inline void process (double l, double r, double& ol, double& orr)
             {
                 rl.push (l); rr.push (r); rm.push (0.5 * (l + r));
-                if (! glitch)
+                if (div > 0.0)
+                {
+                    // locked: on each new cycle the last cycle may repeat (a whole cycle long, 2 to 3 times)
+                    const long idx = (long) std::floor (beat / div);
+                    if (idx != lastIdx)
+                    {
+                        lastIdx = idx;
+                        if (! glitch && rng.uni() < 0.1 + 0.6 * t)
+                            startGlitch ((int) (div * beatSec * sr), 2 + rng.below (2));
+                    }
+                }
+                else if (! glitch)
                 {
                     const double rate = 0.3 + 5.0 * t * t;     // glitches a second
                     if (rng.uni() < rate / sr)
-                    {
-                        glLen = (int) sk::clampd (rng.range (0.02, 0.06) * sr, 64.0, (double) (GL - 1));
-                        const int reps = 2 + rng.below (4);
-                        glRemain = glLen * reps; glIdx = 0; glPos = 0; glitch = true;
-                        for (int j = 0; j < glLen; ++j)
-                        {
-                            bufL[(size_t) j] = (float) rl.readInt (glLen - 1 - j);
-                            bufR[(size_t) j] = (float) rr.readInt (glLen - 1 - j);
-                        }
-                    }
+                        startGlitch ((int) (rng.range (0.02, 0.06) * sr), 2 + rng.below (4));
                 }
                 double xl = l, xr = r;
                 if (glitch)
@@ -545,7 +614,10 @@ namespace inf
             const double c = snap ? 0.0 : std::exp (-(double) kCtl / (fall * sr));
             depth = depthT + (depth - depthT) * c;
             tormS += (tormT - tormS) * (snap ? 1.0 : 0.1);
-            if (snap) mixC = mixT;
+            if (snap) { mixC = mixT; outC = outGain; }
+            const double beatSec = 60.0 / bpm;
+            greed.div = violence.div = fraud.div = syncBeats;
+            fraud.beatSec = beatSec;
 
             std::array<double, kCircles> tgt {};
             if (modeNow == 0)
@@ -598,7 +670,8 @@ namespace inf
         bool dirty = true, snap = true;
 
         int modeT = 0, modeNow = 0;
-        double depthT = 3.0, depth = 3.0, fallS = 0.5, tormT = 0.35, tormS = 0.35, mixT = 1.0, mixC = 1.0, outGain = 1.0;
+        double depthT = 3.0, depth = 3.0, fallS = 0.5, tormT = 0.35, tormS = 0.35, mixT = 1.0, mixC = 1.0, outGain = 1.0, outC = 1.0;
+        double bpm = 120.0, beat = 0.0, beatInc = 2.0 / 48000.0, syncBeats = 0.0;
         double duck = 1.0, duckT = 1.0, outLvl = 0.0;
         std::array<double, kCircles> onv {}, lvlC {}, gS {}, w {}, dw {};
         int ctlCount = 0;

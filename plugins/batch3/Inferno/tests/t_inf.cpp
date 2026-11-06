@@ -10,7 +10,7 @@ static std::vector<float> makeParams (const sk::Preset& p) { return sk::presetVa
 struct Result { double peak = 0, rms = 0, ms = 0; bool bad = false; std::vector<float> head; };
 
 // a stand-in performance: a pitched tone with decay, noise bursts (hits), a sustained pad
-static void render (const std::vector<float>& v, double sr, double secs, unsigned seed, Result& r, const std::vector<float>* sweep = nullptr)
+static void render (const std::vector<float>& v, double sr, double secs, unsigned seed, Result& r, const std::vector<float>* sweep = nullptr, double bpm = 0.0)
 {
     inf::Dsp d;
     d.prepare (sr);
@@ -24,6 +24,7 @@ static void render (const std::vector<float>& v, double sr, double secs, unsigne
     {
         if ((i & 255) == 0)
         {
+            if (bpm > 0.0) d.setTransport (bpm, (double) i / sr * bpm / 60.0, true);
             if (sweep != nullptr) p[inf::pDepth] = (*sweep)[0] + ((*sweep)[1] - (*sweep)[0]) * (float) i / (float) N;
             d.setParams (p.data());
         }
@@ -79,6 +80,58 @@ int main()
             std::printf ("sweep %.0f Hz: peak %.2f rms %.3f cpu %.2f%% %s\n", rate, r.peak, r.rms, 100.0 * r.ms / (secs * 1000.0), r.bad ? "BAD" : "");
             bad += r.bad;
         }
+    }
+    {   // tempo sync on every division, each circle alone, odd tempos
+        for (int sy = 1; sy < 5; ++sy)
+            for (double bpm : { 60.0, 123.0, 200.0 })
+                for (int c : { (int) inf::cGreed, (int) inf::cViolence, (int) inf::cFraud })
+                {
+                    auto v = makeParams (inf::presets()[0]);
+                    v[inf::pSync] = (float) sy; v[inf::pDepth] = 9.0f; v[inf::pTorment] = 100.0f;
+                    for (int k = 0; k < inf::kCircles; ++k) v[(size_t) inf::pOn (k)] = k == c ? 1.0f : 0.0f;
+                    Result a, b; render (v, sr, 4.0, 2, a, nullptr, bpm); render (v, sr, 4.0, 2, b, nullptr, bpm);
+                    const bool same = a.head == b.head;
+                    if (a.bad || ! same || a.rms < 1.0e-4) { std::printf ("SYNC FAIL %d %.0f %s\n", sy, bpm, inf::kCircleNames[c]); ++bad; }
+                }
+        std::printf ("tempo sync: 4 divisions x 3 tempos x Greed/Violence/Fraud checked\n");
+    }
+    {   // the oversampling: a 9 kHz tone at 44.1 kHz through Wrath. Its 5th harmonic (45 kHz) folds to 900 Hz.
+        auto v = makeParams (inf::presets()[0]);
+        v[inf::pDepth] = 9.0f; v[inf::pTorment] = 0.0f;
+        for (int k = 0; k < inf::kCircles; ++k) v[(size_t) inf::pOn (k)] = k == inf::cWrath ? 1.0f : 0.0f;
+        double alias[2] = {};
+        for (int os = 0; os < 2; ++os)
+        {
+            inf::Dsp::useOversampling = os == 1;
+            inf::Dsp d; d.prepare (44100.0); d.setParams (v.data());
+            const long N = 44100;
+            double re = 0, im = 0;
+            for (long i = 0; i < N; ++i)
+            {
+                double out[8];
+                d.process (0.3 * std::sin (2 * sk::pi * 9000.0 * (double) i / 44100.0), 0.0, out);
+                if (i > 4410) { re += out[0] * std::cos (2 * sk::pi * 900.0 * (double) i / 44100.0); im += out[0] * std::sin (2 * sk::pi * 900.0 * (double) i / 44100.0); }
+            }
+            alias[os] = 20.0 * std::log10 (std::sqrt (re * re + im * im) / N * 2.0 + 1.0e-9);
+        }
+        inf::Dsp::useOversampling = true;
+        std::printf ("Wrath alias at 900 Hz: %.1f dB without oversampling, %.1f dB with\n", alias[0], alias[1]);
+        bad += alias[1] > alias[0] - 3.0;
+    }
+    {   // output gain moves without steps: a 1 kHz tone, Output +12 dB then -24 dB in one block
+        auto v = makeParams (inf::presets()[0]);
+        v[inf::pDepth] = 0.0f; v[inf::pCeiling] = 0.0f;
+        inf::Dsp d; d.prepare (sr); d.setParams (v.data());
+        double prev = 0.0, worst = 0.0;
+        for (long i = 0; i < 48000; ++i)
+        {
+            if (i == 20000) { v[inf::pOutput] = -24.0f; d.setParams (v.data()); }
+            double out[8]; d.process (0.2 * std::sin (2 * sk::pi * 1000.0 * (double) i / sr), 0.0, out);
+            if (i > 1000) worst = std::max (worst, std::abs (out[0] - prev));
+            prev = out[0];
+        }
+        std::printf ("output change: biggest sample step %.3f (a 0.2 tone steps at most 0.026)\n", worst);
+        bad += worst > 0.06;
     }
     {   // depth 0 and Mix 0 must be the dry signal (to the limiter)
         auto v = makeParams (inf::presets()[0]);

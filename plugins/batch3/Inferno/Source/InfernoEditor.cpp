@@ -229,6 +229,8 @@ InfernoEditor::InfernoEditor (InfernoProcessor& p)
     row (0, pFall);
     row (0, pTorment);
     row (0, pMix);
+    heading (0, "TEMPO");
+    choices (0, pSync, 3);
 
     heading (1, "THE NINE CIRCLES");
     for (int i = 0; i < kCircles; ++i) toggle (1, pOn (i));

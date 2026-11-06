@@ -41,7 +41,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Polymorph | 1.7.3 |
 | Descent | 1.2.1 | SirLongbody | 1.2.2 |
 | Legion | 2.3.1 | Corruption | 1.1.1 |
-| Inferno | 1.0.0 | Congregation | 1.1.1 |
+| Inferno | 1.1.0 | Congregation | 1.1.1 |
 | | | Ono | 1.1.2 |
 | | | Grindstone | 1.0.2 |
 | | | Tongues | 1.1.1 |
@@ -55,6 +55,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Inferno 1.1.0 (2026-11-06, not built or auditioned yet)
+- **Tempo Sync** (new, DESCENT page; Free, 1/2, 1/4, 1/8, 1/16): Greed's gate closes and opens on the host beat (with its burst), Violence's stutter steps once per division, and Fraud's glitches start on division boundaries and repeat that whole division (2 to 3 times). Free keeps the old random timing, so old sessions sound the same. New parameter, so presets and sessions still load.
+- **Oversampling**: Wrath's fuzz and clipper and Violence's ring modulator and clipper run at 2x (4th-order low-pass), so their harmonics no longer fold back. Offline: a 9 kHz tone at 44.1 kHz through Wrath leaves its 900 Hz alias 17 dB lower (-28 to -45 dB). Wrath's bit-crush stays at the host rate on purpose. About 4 % of one core at 48 kHz (was 3.7 %).
+- **Output** is smoothed (no steps when automated).
 
 ### Inferno 1.0.0 (2026-11-06, not built or auditioned yet)
 - New plugin (free, Batch III, Codex frame): nine circles of processing (Limbo, Lust, Gluttony, Greed, Wrath, Heresy, Violence, Fraud, Treachery). **Descent** stacks them as you go down (Depth 0 to 9), **Abyss** runs all nine side by side with Depth tilting the blend from shallow to deep. Torment, Fall Time, Mix, Output, Ceiling, an on/off and a Level per circle, 20 presets. Details in `docs/BATCH3_PLUGINS.md`.

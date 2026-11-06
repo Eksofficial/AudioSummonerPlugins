@@ -363,8 +363,12 @@ off, double-click to reset.
   normalised so nine at 100 % are not louder than one.
 
 **Controls**: Mode, Depth (0 to 9, smoothed over **Fall Time**), **Torment** (how restless every
-circle is: modulation, randomness, spite), Mix, Output, Ceiling (look-ahead limiter); per circle an
-on/off and a Level. RESEED rolls a new set of random choices (Greed's timing, Violence's stutter pattern,
+circle is: modulation, randomness, spite), Mix, Output (smoothed), Ceiling (look-ahead limiter),
+**Tempo Sync**; per circle an on/off and a Level.
+**Tempo Sync** (Free, 1/2, 1/4, 1/8, 1/16 of a beat cycle): Greed's gate, Violence's stutter and
+Fraud's glitches lock to the host beat (the engine keeps its own beat clock between blocks, and
+free-runs at the host tempo when stopped). Free keeps their own random timing.
+Wrath and Violence's nonlinear parts run 2x oversampled (Wrath's bit-crush deliberately does not). RESEED rolls a new set of random choices (Greed's timing, Violence's stutter pattern,
 Fraud's taps); **Lock Randomness** makes them repeat. 20 presets (15 Descent, 5 Abyss).
 
 **Languages**: the Grimoire style is English, the Classic style is Italian (labels, choices, tabs,

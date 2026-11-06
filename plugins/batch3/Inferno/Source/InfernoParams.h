@@ -17,7 +17,7 @@ namespace inf
 
     enum ParamIndex
     {
-        pMode, pDepth, pFall, pTorment, pMix, pOutput, pCeiling,
+        pMode, pDepth, pFall, pTorment, pMix, pOutput, pCeiling, pSync,
         pOn0,                              // nine on/off toggles  (pOn0 .. pOn0 + 8)
         pLvl0 = pOn0 + kCircles,           // nine levels          (pLvl0 .. pLvl0 + 8)
         kNumParams = pLvl0 + kCircles
@@ -29,6 +29,10 @@ namespace inf
     enum Circle { cLimbo = 0, cLust, cGluttony, cGreed, cWrath, cHeresy, cViolence, cFraud, cTreachery };
 
     inline const char* const kModes[] = { "Descent", "Abyss" };
+    // Tempo Sync: Greed's gate, Violence's stutter and Fraud's glitches lock to the host tempo.
+    // Free = their own random timing. The value is the length of one cycle (beats).
+    inline const char* const kSyncs[] = { "Free", "1/2", "1/4", "1/8", "1/16" };
+    inline constexpr double kSyncBeats[] = { 0.0, 2.0, 1.0, 0.5, 0.25 };
     inline const char* const kCircleNames[kCircles] = { "Limbo", "Lust", "Gluttony", "Greed", "Wrath", "Heresy", "Violence", "Fraud", "Treachery" };
 
     // Param names must be string literals that live for ever; these do.
@@ -41,6 +45,7 @@ namespace inf
         sk::cont   ("mix",      "Mix",          0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",   "Output",       -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",  "Ceiling",      -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::choice ("sync",     "Tempo Sync",   kSyncs, 0),
 
         sk::toggle ("on1", "Limbo",     true), sk::toggle ("on2", "Lust",     true), sk::toggle ("on3", "Gluttony",  true),
         sk::toggle ("on4", "Greed",     true), sk::toggle ("on5", "Wrath",    true), sk::toggle ("on6", "Heresy",    true),
@@ -139,6 +144,8 @@ namespace inf
                                           : "How long Depth takes to reach a new value, so the fall is click-free.";
             case pTorment: return italian ? "Quanto i cerchi si agitano: modulazione, casualità e cattiveria in ogni stadio."
                                           : "How restless the circles are: modulation, randomness and spite in every stage.";
+            case pSync:    return italian ? "Aggancia al tempo del host il gate di Avarizia, il balbettio di Violenza e i glitch di Frode. Libero: tempi casuali propri. Il valore è la lunghezza di un ciclo."
+                                          : "Locks Greed's gate, Violence's stutter and Fraud's glitches to the host tempo. Free: their own random timing. The value is the length of one cycle.";
             case pMix:     return italian ? "Secco e processato." : "Dry against processed.";
             case pOutput:  return italian ? "Livello di uscita." : "Output level.";
             case pCeiling: return italian ? "Livello massimo di uscita (limiter con look-ahead)." : "Maximum output level (look-ahead limiter).";
@@ -153,7 +160,7 @@ namespace inf
     inline const Pair kItalian[] =
     {
         // controls
-        { "Mode", "Modo" }, { "Descent", "Discesa" }, { "Abyss", "Abisso" }, { "Depth", "Profondità" }, { "Fall Time", "Tempo di Caduta" },
+        { "Mode", "Modo" }, { "Descent", "Discesa" }, { "Abyss", "Abisso" }, { "Depth", "Profondità" }, { "Fall Time", "Tempo di Caduta" }, { "Tempo Sync", "Sincronia al Tempo" }, { "Free", "Libero" }, { "TEMPO", "TEMPO" },
         { "Torment", "Tormento" }, { "Mix", "Mix" }, { "Output", "Uscita" }, { "Ceiling", "Soffitto" },
         { "circles", "cerchi" },
         // circles
