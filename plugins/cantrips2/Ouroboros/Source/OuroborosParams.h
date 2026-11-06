@@ -14,6 +14,8 @@ namespace our
         pSeam,          // how long the join is, as a share of the loop
         pMatch,         // how widely it hunts for the best join
         pSmear,         // blur the join in time so it can't be heard as a join
+        pClimb,         // octaves the loop climbs (negative: falls) over its length, as an endless Shepard rise; 0 = off
+        pReach,         // how many octaves tall the Shepard stack is
         pPass,          // the track passes through while you audition
         pOutput, pCeiling,
         kNumParams
@@ -31,6 +33,8 @@ namespace our
         sk::cont ("seam",     "Seam",    4.0f, 50.0f, 1.0f, 25.0f, 0, "%"),
         sk::cont ("match",    "Match",   0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
         sk::cont ("smear",    "Smear",   0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
+        sk::cont ("climb",    "Climb",  -8.0f, 8.0f, 1.0f, 0.0f, 0, "oct"),
+        sk::cont ("reach",    "Reach",   3.0f, 8.0f, 1.0f, 6.0f, 0, "oct"),
         sk::toggle ("pass",   "Pass input", false),
         sk::cont ("output",   "Output", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont ("ceiling",  "Ceiling", -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
@@ -53,6 +57,10 @@ namespace our
             { "Tight Seam",        { { pSeam, 6 }, { pMatch, 100 }, { pSmear, 0 } } },
             { "Invisible Seam",    { { pSeam, 50 }, { pMatch, 100 }, { pSmear, 100 } } },
             { "From the Middle",   { { pLength, 3 }, { pStart, 45 }, { pSeam, 30 }, { pMatch, 80 } } },
+            { "Endless Riser",     { { pLength, 3 }, { pSeam, 30 }, { pMatch, 90 }, { pSmear, 30 }, { pClimb, 2 }, { pReach, 6 } } },
+            { "Falling Forever",   { { pLength, 3 }, { pSeam, 30 }, { pMatch, 90 }, { pSmear, 30 }, { pClimb, -2 }, { pReach, 6 } } },
+            { "Slow Ascent",       { { pLength, 6 }, { pSeam, 45 }, { pMatch, 85 }, { pSmear, 55 }, { pClimb, 3 }, { pReach, 7 } } },
+            { "Tight Spiral",      { { pLength, 2 }, { pSeam, 20 }, { pMatch, 95 }, { pSmear, 15 }, { pClimb, 1 }, { pReach, 5 } } },
         };
         return p;
     }
@@ -66,6 +74,8 @@ namespace our
             case pSeam:   return "How long the join is, as a share of the loop. Longer joins hide better but blend more of the sound.";
             case pMatch:  return "How widely it hunts for the best place to join. More is a better join, and a loop whose length is a little different from the one you asked for.";
             case pSmear:  return "Blurs the join in time, so a hit or a word at the seam melts instead of repeating.";
+            case pClimb:  return "Makes the loop an endless rise (a Shepard tone): a stack of copies an octave apart that climb this many octaves over one pass of the loop, with the top ones fading out as new ones fade in at the bottom. It is built so the end runs straight into the start: a loop that seems to rise forever. Negative falls. 0 = off.";
+            case pReach:  return "How tall the Shepard stack is, in octaves (one voice per octave). Only used when Climb is not 0.";
             case pPass:   return "The track passes through while you audition the loop.";
             case pOutput: return "Output level of the loop (and the file).";
             case pCeiling:return "Maximum output level (look-ahead limiter).";

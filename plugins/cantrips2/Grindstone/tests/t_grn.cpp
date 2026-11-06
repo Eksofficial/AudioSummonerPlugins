@@ -76,6 +76,52 @@ int main()
         }
         printf ("seed repeats: %s\n", sum[0] == sum[1] ? "yes" : "NO"); if (sum[0] != sum[1]) ++bad;
     }
+
+    // 4. Stairs: a steady level while it climbs, and the peaks really rise (12 st/s = an octave a second)
+    {
+        std::vector<float> p; auto d = make (p);
+        p[grn::pStairs] = 100; p[grn::pClimb] = 12; p[grn::pReach] = 6; p[grn::pWindow] = 100; p[grn::pPos] = 50; p[grn::pGlide] = 0;
+        d->setParams (p.data());
+        const int total = (int) (6 * sr);
+        std::vector<double> o ((size_t) total);
+        double buf[8];
+        for (int i = 0; i < total; ++i) { d->process (0, 0, buf); o[(size_t) i] = buf[0]; }
+        double lo = 1e9, hi = -1e9;
+        for (int w = 4; w < 22; ++w)
+        {
+            double e = 0; const int s0 = (int) (w * 0.25 * sr), L = (int) (0.25 * sr);
+            for (int i = 0; i < L; ++i) e += o[(size_t) (s0 + i)] * o[(size_t) (s0 + i)];
+            const double db = 10 * std::log10 (e / L + 1e-12);
+            lo = std::min (lo, db); hi = std::max (hi, db);
+        }
+        printf ("stairs level over 4 s: %.1f .. %.1f dB (spread %.1f dB) %s\n", lo, hi, hi - lo, hi - lo < 8.0 ? "steady" : "UNSTEADY");
+        if (hi - lo >= 8.0) ++bad;
+        for (double t : { 3.0, 3.25, 3.5 })
+        {
+            const int W = 8192, s0 = (int) (t * sr);
+            printf ("t=%.2f peaks: ", t);
+            std::vector<double> mag (300);
+            for (int b = 0; b < 300; ++b)
+            {
+                const double f = 80 * std::pow (2.0, b / 300.0 * 6.0); double re = 0, im = 0;
+                for (int i = 0; i < W; ++i) { const double x = o[(size_t) (s0 + i)] * (0.5 - 0.5 * std::cos (6.2831853 * i / W)); re += x * std::cos (6.2831853 * f * i / sr); im += x * std::sin (6.2831853 * f * i / sr); }
+                mag[(size_t) b] = std::sqrt (re * re + im * im) / W;
+            }
+            for (int b = 1; b < 299; ++b) if (mag[(size_t) b] > mag[(size_t) b - 1] && mag[(size_t) b] >= mag[(size_t) b + 1] && mag[(size_t) b] > 0.006) printf ("%.0f ", 80 * std::pow (2.0, b / 300.0 * 6.0));
+            printf ("\n");
+        }
+    }
+    // 5. Stairs at 0 % is the plain slice, whatever Climb and Reach say
+    {
+        double sum[2] = { 0, 0 };
+        for (int k = 0; k < 2; ++k)
+        {
+            std::vector<float> p; auto d = make (p); p[grn::pMoths] = 50; if (k) { p[grn::pClimb] = -17; p[grn::pReach] = 3; }
+            d->setParams (p.data());
+            double buf[8]; for (int i = 0; i < 96000; ++i) { d->process (0, 0, buf); sum[k] += buf[0] * (i % 7); }
+        }
+        printf ("stairs 0 %% ignores climb and reach: %s\n", sum[0] == sum[1] ? "yes" : "NO"); if (sum[0] != sum[1]) ++bad;
+    }
     printf (bad ? "FAIL\n" : "all ok\n");
     return bad;
 }

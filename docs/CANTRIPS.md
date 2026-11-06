@@ -401,7 +401,7 @@ hear it; drag them all out of the chip as mono 24-bit WAVs. **SUMMON** renders a
   or the source plays the first take when it is ready.
 
 ## Grindstone - walk through a sound with your hand; moths turn the slice into a drone
-(Shown as GRINDSTONE; 1.0.2; free.) ARM INPUT and play something (or drop a file on the wheel) and the sound is drawn round the ring with
+(Shown as GRINDSTONE; 1.1.0; free.) ARM INPUT and play something (or drop a file on the wheel) and the sound is drawn round the ring with
 a flame on it: the playhead. **Drag round the ring** (or automate **Position**) and the tiny slice under the flame keeps playing: go through
 the sound slowly, fast, backwards, or stand on one instant. Move at exactly the sound's own speed and you hear the recording as it was.
 - **Slice** (10 to 400 ms): the size of the slice that keeps playing. Small is gritty and exact, large is soft. **Pitch** (+/-24 st) shifts
@@ -415,6 +415,11 @@ the sound slowly, fast, backwards, or stand on one instant. Move at exactly the 
   your DAW to print a performance.
 - How it works: Hann grains a quarter-window apart (the windows add to a constant), each centred on where the playhead was, read at the pitch
   ratio. Moths are separate half-window-hop streams with long grains. See `GrindstoneDsp.h`.
+- **Stairs** (0 to 100%), **Climb** (-24 to 24 st/s) and **Reach** (3 to 8 octaves, in the settings): the slice becomes an endless rise (a Shepard
+  tone). One granulator per octave voice reads the slice at that voice's gliding ratio; the voices are an octave apart, loudest in the middle of
+  the climb and silent at its ends, so a voice leaving the top is replaced by one arriving at the bottom. Stand still on one instant, turn Stairs
+  up, and that instant rises (or, with a negative Climb, falls) forever. Stairs is equal power with the plain slice; at 0 nothing changes. The lights
+  inside the ring are the voices climbing their spiral. Presets: Endless Rise, Falling Forever, Stairwell Drone, Half a Staircase.
 
 ## Tongues - your voice re-spoken in an invented language
 (Shown as TONGUES; 1.1.1; free.) ARM INPUT and say something (or drop a file on the tablets), choose a **language**, and up to eight **takes**
@@ -430,7 +435,7 @@ mono 24-bit WAVs. **SUMMON** makes a fresh batch. Made for NPC chatter, crowd ba
   becomes one of the language's consonants. It does not turn your words into other words: it changes what the mouth is doing.
 
 ## Ouroboros - the serpent that bites its own tail: seamless loops from any sound
-(Shown as OUROBOROS; 1.0.2; free.) ARM INPUT and play something (or drop a file on the ring): the sound is drawn round the ring, the stretch that
+(Shown as OUROBOROS; 1.1.0; free.) ARM INPUT and play something (or drop a file on the ring): the sound is drawn round the ring, the stretch that
 becomes the loop is lit, and where the tail meets the head the serpent bites. **AUDITION** (or double-click the ring) plays the loop on the
 track; the middle shows its length and how well the join matches. The loop is rendered in the background as you change things: **drag it out**
 of the chip.
@@ -441,6 +446,9 @@ of the chip.
 - How it works: a coarse correlation search on a decimated copy, then a fine one at full rate, finds where the sound at the end best continues
   into the start; the head is faded into the tail's continuation with a correlation-adaptive law (equal gain when they agree, equal power when they
   don't), levels matched. Sample-exact wrap. Hits and one-shots with nothing sustained cannot be looped, and the join score says so.
+- **Climb** (-8 to 8 octaves per pass of the loop; 0 = off) and **Reach** (3 to 8, in the settings): the finished loop is re-rendered as a
+  Shepard climb, in a circle, so the end runs straight into the start and the loop seems to rise (or, negative, fall) forever. The same length and
+  loudness as the plain loop; the audition and the dragged-out file both have it. With Climb at 0 the loop is exactly as before.
 
 ## Farcall - a sound at a distance, behind a wall, around a corner or under water
 (Shown as FARCALL; 1.1.2; free.) A bell stands out on the field and you stand at the middle: **drag the bell** out or in to set the distance.
@@ -452,3 +460,26 @@ of the chip.
 - It works live on the track, and plays a dropped file through the place (PLAY SOUND in the drawer); **SWEEP** sends the bell out and back so you can hear the distance. In the background it renders the sound
   **Near, Mid, Far, through a Wall, around a Corner, under Water**, and as the dial is now. With **Match levels** (drawer) every take is brought to the
   loudness of the original, so your game engine's own distance curve does the fading. Drag the set out of the chip.
+
+## Penrose - make any sound rise, or fall, forever
+(Shown as PENROSE; 1.0.0; free.) Put it on a track: whatever plays seems to climb and climb and never get any higher, like a Shepard tone.
+A stair of 3 to 8 voices an octave apart climbs together; the loudest are in the middle of the climb and the ones at its ends are silent, so as a
+voice fades out at the top another fades in at the bottom and the ear never finds an end. Lights climb a spiral inside the ring (the stair); echo
+rings spread outward with feedback; frost forms when frozen.
+- **Climb** (0 to 48 st/s) is the speed, **Direction** (drawer) up, down, or up and down. **Reach** is how many octaves tall the stair is. **Bell**
+  is how few octaves are heard at once (narrow makes each rising line stand out). **Centre** (+/-12 st) moves the whole stair.
+- **Weave** chooses how the voices are made. 0 = **Stack**: each voice a pitch-shifted copy of the input (best on pads, voices, tones; **Grain**
+  in the drawer sets tight or smooth). 100 = **Sweep**: each voice a resonant filter climbing through the sound, nothing shifted, so drums and noise
+  keep their hits (**Sharpness**; **Notches** cuts rising notches instead of lifting rising peaks). In between uses both (equal power).
+- **Feedback** (0 to 90%) and **Echo** (60 to 1000 ms): the climbing sound goes round again, each repeat one step higher, so echoes rise
+  forever (soft-clipped, so it cannot run away). **Spread** moves left and right out of step for a wide, shimmering image. **Tone** softens it.
+  **Mix** is dry (delayed to line up) to wet.
+- **FREEZE** (button) holds the last moment of the input and climbs it forever; **RESET CLIMB** (or double-click the stair) starts again from the bottom.
+- **Sync to tempo** (drawer) makes the climb the song position, **Bars per octave** (1/2 to 16, assumes 4/4): the same bar always sounds the same
+  and a bounce matches; Echo snaps to a note length. Stopped, it keeps climbing at the tempo.
+- How it works: `SkShepard.h` gives the voices (octave offset and level per voice, constant power). Stack: each voice is a three-head
+  crossfading delay-line shifter (the Shifter of `SkDsp.h`) whose window is sized to the shift so the grains stay a sensible length (20 to 100 ms);
+  left and right have their own banks. Sweep: a trapezoidal state-variable band-pass per voice, stable while it moves. Everything sits behind a
+  fixed 52 ms delay (reported as latency). 15 presets. About 3% of a core.
+- Notes: the stack's highest voices read the input several times faster than it was played, so very bright input can alias there (the bell keeps
+  them quiet; a narrower Reach or Tone helps). Percussive input is smeared by the stack; use Sweep for it.

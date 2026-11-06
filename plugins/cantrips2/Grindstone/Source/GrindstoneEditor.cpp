@@ -43,7 +43,10 @@ namespace
         "you. Run is a motor: the playhead moves by itself from Position at Speed (100% is the sound at its own speed), and turning it off returns to Position.\n\n"
         "Moths turn the slice into a drone. As the Moths dial rises, moths gather round the flame: each plays its own long, soft slice of the sound near the playhead, "
         "wandering through the sound (Wander) on its own slow path, a little detuned, in its own place in the stereo field, breathing in and out. Stand still and "
-        "the slice becomes an evolving drone. NEW MOTHS releases a different swarm; Lock Randomness keeps one.";
+        "the slice becomes an evolving drone. NEW MOTHS releases a different swarm; Lock Randomness keeps one.\n\n"
+        "Stairs turn the slice into an endless rise, like the Shepard tone: a stack of copies of the slice an octave apart (Reach: how many octaves tall), all climbing "
+        "together at Climb semitones per second (negative falls). The copies at the top fade out as new ones fade in at the bottom, so it seems to go up forever. "
+        "Stand still on one instant, turn Stairs up, and that instant rises without end. The little lights inside the ring are the stack, climbing their spiral.";
 }
 
 juce::AudioProcessorEditor* GrindstoneTraits::createEditor (sk::SkProcessorBase& p)
@@ -181,6 +184,29 @@ void GrindstoneStage::draw (juce::Graphics& g)
         g.fillEllipse (f.x - 2.0f, f.y - 2.0f, 4.0f, 6.0f);
     }
 
+    // the stairs: the stack of voices, climbing a spiral inside the ring
+    if (haveView && view.stairV > 0)
+    {
+        juce::Path sp;
+        for (int i = 0; i <= 60; ++i)
+        {
+            const float u = (float) i / 60.0f;
+            const auto q = onCircle (c, 44.0f + 28.0f * u, u * kTwoPi);
+            if (i == 0) sp.startNewSubPath (q); else sp.lineTo (q);
+        }
+        g.setColour (P.line.withAlpha (0.5f));
+        g.strokePath (sp, juce::PathStrokeType (0.9f));
+        for (int k = 0; k < view.stairV; ++k)
+        {
+            const float u = view.stairU[(size_t) k], a = juce::jlimit (0.0f, 1.0f, view.stairAmp[(size_t) k] * 1.6f);
+            if (a < 0.02f) continue;
+            const auto q = onCircle (c, 44.0f + 28.0f * u, u * kTwoPi);
+            glow (g, q, 10.0f + 8.0f * a, P.glow, 0.15f + 0.5f * a);
+            g.setColour (P.accent2.withAlpha (0.25f + 0.75f * a));
+            g.fillEllipse (q.x - 1.5f - 2.0f * a, q.y - 1.5f - 2.0f * a, 3.0f + 4.0f * a, 3.0f + 4.0f * a);
+        }
+    }
+
     // the middle: where you are
     {
         const float secs = haveView ? view.pos * view.seconds : 0.0f;
@@ -194,6 +220,7 @@ void GrindstoneStage::draw (juce::Graphics& g)
         {
             if (haveView && view.running) q = "RUNNING  " + juce::String (juce::roundToInt (param (pSpeed))) + "%";
             else q = param (pMoths) > 0.5f ? "SCRUBBING, WITH MOTHS" : "SCRUBBING";
+            if (haveView && view.stairV > 0) q = juce::String (view.climb >= 0.0f ? "CLIMBING " : "FALLING ") + juce::String (std::abs (view.climb), 1) + " ST/S";
             const float st = param (pPitch);
             if (std::abs (st) > 0.05f) q += "   " + juce::String (st > 0 ? "+" : "") + juce::String (st, 1) + " ST";
         }
@@ -246,10 +273,11 @@ GrindstoneEditor::GrindstoneEditor (GrindstoneProcessor& p)
 {
     setStage (stage);
 
-    // seven dials on the ring
-    static const struct { int param; const char* label; } dials[7] = {
-        { pPos, "Position" }, { pWindow, "Slice" }, { pPitch, "Pitch" }, { pMoths, "Moths" }, { pWander, "Wander" }, { pGlide, "Glide" }, { pSpeed, "Speed" } };
-    for (int i = 0; i < 7; ++i) nodes7[(size_t) i] = node (dials[i].param, dials[i].label, 360.0f * (float) i / 7.0f);
+    // nine dials on the ring
+    static const struct { int param; const char* label; } dials[9] = {
+        { pPos, "Position" }, { pWindow, "Slice" }, { pPitch, "Pitch" }, { pMoths, "Moths" }, { pWander, "Wander" }, { pGlide, "Glide" }, { pSpeed, "Speed" },
+        { pStairs, "Stairs" }, { pClimb, "Climb" } };
+    for (int i = 0; i < 9; ++i) nodes9[(size_t) i] = node (dials[i].param, dials[i].label, 360.0f * (float) i / 9.0f);
 
     armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
     armButton->setTooltip ("Arm, then play something on the track: it is recorded as your sound. Click again to cancel.");
@@ -265,6 +293,7 @@ GrindstoneEditor::GrindstoneEditor (GrindstoneProcessor& p)
         msgTicks = 30;
     };
 
+    setting (pReach, "Reach");
     setting (pPass, "Pass input");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
@@ -294,9 +323,10 @@ void GrindstoneEditor::tick()
         armButton->setToggleState (v.armed || v.recording, juce::dontSendNotification);
         armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
         runButton->setToggleState (typed.getParam (pRun) > 0.5f, juce::dontSendNotification);
-        nodes7[0]->lit = v.level;
-        nodes7[3]->lit = typed.getParam (pMoths) * 0.01f;
-        for (auto* n : { nodes7[0], nodes7[3] }) n->repaint();
+        nodes9[0]->lit = v.level;
+        nodes9[3]->lit = typed.getParam (pMoths) * 0.01f;
+        nodes9[7]->lit = typed.getParam (pStairs) * 0.01f;
+        for (auto* n : { nodes9[0], nodes9[3], nodes9[7] }) n->repaint();
     }
     if (msgTicks > 0) --msgTicks;
 }

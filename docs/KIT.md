@@ -19,6 +19,7 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 | `SkRiteSound.h` | Opt-in helpers for rites that keep a sound of their own: `SoundBox` (load, forget, thumbnail, version) and `TakeSet` (a background render of a set of files that follows the sound and the settings; keep-or-delete on close). Grindstone, Ouroboros, Farcall. |
 | `SkSigil.h` | Plain C++: a name becomes a pattern on a ring of 12 nodes (`sk::sigil::fromName`, `nodeAt`), the same every time. Matterize draws it in its preset bar and menu (`drawSigil`, `sigilIcon` in `MatterizeUI.h`). Test: `tests/sigil_test.cpp`. |
 | `SkInk.h` | Opt-in animated look (ink explosions, Lorenz attractor, marbled backdrop, gold HUD text): plain-C++ core (`Lorenz`, `Bloom`, `Marble`, `Particles`) plus `drawBloom` / `drawLorenz` / `drawMarble` / `drawHudText`, `Palette`, and the `Backdrop` component. Gauntlet draws with it; see Ink below. |
+| `SkShepard.h` | Opt-in, plain C++: the maths of an endless rise (Shepard tone). `shep::layout` (voices one octave apart, bell levels, constant power), `phaseOf` (up / down / ping-pong), `LoopRender` (offline, circular: a loop with an exactly periodic climb), `Svf` (band-pass for the sweeping version). Penrose, Grindstone (Stairs), Ouroboros (Climb). |
 | `SkCantrip.h` | Cantrip editor (480 x 420, half-step scaling): `Scene` (224 x 126 pixel scene; opt-in `Scene (proc, w, h, fps)` for another size, Sporedom 448 x 252), `Pix`, `makeSprite`, 5 x 7 pixel font, `Bar`, `BigButton`, drawer (`setting`, `settingButton`, opt-in `settingPage`/`settingRow`), `makeEditor`. |
 | `SkRender.h` | One-shot renders and drag-out: `loadPacked`, `renderOneShot`, `Renderer` (background thread), `DragChip`, `OneShot`, `setMemorySlot`, `loadFileToSlot`, render folder cleanup. |
 | `SkCapture.h` | ARM INPUT: record the next sound into memory slot 0. |
@@ -80,7 +81,7 @@ engine).
   Portal (Batch II, "BOOK II"); Descent, Inferno (Batch III, "BOOK III").
 - Kit, cantrips: Gnomicide, Mimic, Bonecrawl, It's Coming, Goblin Gate,
   Bramble, Polymorph, Sir Longbody, Behemoth, Sieve, Sporedom.
-- Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall.
+- Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall, Penrose.
 - Memory (captured/loaded audio): Bramble, Castbound, Corruption, Farcall, Goblin Gate, Grindstone, Ouroboros, ONO, Tongues,
   Hearth, Loot, Siegecraft, Legion.
 - Own code (pre-kit): Warband, Upmix71, Matterize, QuickSolo71, DownmixCheck, Loudmark, Masonry, Pan71, Hollow (see `STANDALONES.md`).

@@ -43,3 +43,4 @@ set(SUMMONER_DESC_Grindstone "Scrub through a sound by hand and turn a slice int
 set(SUMMONER_DESC_Ono "Creature voices for games: pick a creature and a sound, get takes")
 set(SUMMONER_DESC_Tongues "Your voice re-spoken in an invented fantasy language")
 set(SUMMONER_DESC_Ouroboros "Seamless loops from any sound")
+set(SUMMONER_DESC_Penrose "Make any sound rise or fall forever, like a Shepard tone")

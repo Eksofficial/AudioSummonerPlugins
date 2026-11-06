@@ -22,6 +22,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkCapture.h"
+#include "SkShepard.h"
 #include "GrindstoneParams.h"
 #include <array>
 #include <cmath>
@@ -36,7 +37,7 @@ namespace grn
 
         void clear() { for (auto& g : gr) g.on = false; countdown = 0; }
 
-        void start (double pos, double inc, int len, double gl, double gr_)
+        void start (double pos, double inc, int len, double gl, double gr_, double mul = 1.0)
         {
             int slot = 0, oldest = -1;
             for (int i = 0; i < MAXG; ++i)
@@ -45,7 +46,7 @@ namespace grn
                 if (gr[(size_t) i].age > oldest) { oldest = gr[(size_t) i].age; slot = i; }
             }
             auto& g = gr[(size_t) slot];
-            g.on = true; g.pos = pos; g.inc = inc; g.age = 0; g.len = std::max (16, len); g.gl = gl; g.gr = gr_;
+            g.on = true; g.pos = pos; g.inc = inc; g.mul = mul; g.age = 0; g.len = std::max (16, len); g.gl = gl; g.gr = gr_;
         }
 
         inline void mix (const float* src, int n, double& l, double& r)
@@ -57,6 +58,7 @@ namespace grn
                 const double x = readCubic (src, n, g.pos) * w;
                 l += x * g.gl; r += x * g.gr;
                 g.pos += g.inc;
+                g.inc *= g.mul;
                 if (++g.age >= g.len) g.on = false;
             }
         }
@@ -66,7 +68,7 @@ namespace grn
         int active() const { int c = 0; for (auto& g : gr) if (g.on) ++c; return c; }
 
     private:
-        struct Grain { bool on = false; double pos = 0.0, inc = 1.0, gl = 1.0, gr = 1.0; int age = 0, len = 16; };
+        struct Grain { bool on = false; double pos = 0.0, inc = 1.0, mul = 1.0, gl = 1.0, gr = 1.0; int age = 0, len = 16; };
         std::array<Grain, MAXG> gr;
 
         static inline double readCubic (const float* s, int n, double p)
@@ -89,6 +91,9 @@ namespace grn
         {
             float level = 0.0f, in = 0.0f, pos = 0.0f, speed = 0.0f;
             std::array<float, kMoths> mothPos {}, mothAmp {}, mothPan {};
+            std::array<float, sk::shep::kMaxVoices> stairU {}, stairAmp {};   // the stack: where each voice stands on the stair, and how loud
+            int stairV = 0;
+            float climb = 0.0f;
             bool running = false, armed = false, recording = false, hasSound = false;
             int captures = 0, memVersion = 0;
             float recProgress = 0.0f, seconds = 0.0f;
@@ -118,6 +123,8 @@ namespace grn
             limiter.reset();
             main.clear();
             for (auto& m : moth) m.gr.clear();
+            for (auto& g : stair) g.clear();
+            stairU = 0.0;
             envOut.v = envIn.v = 0.0;
             ctl = 0; outLvl = inLvl = 0.0;
             phU = -1.0; motor = 0.0; wasRun = false; jitterState = 0.0;
@@ -170,6 +177,7 @@ namespace grn
             }
             main.clear();
             for (auto& m : moth) m.gr.clear();
+            for (auto& g : stair) g.clear();
             ++memVersion;
         }
 
@@ -242,6 +250,27 @@ namespace grn
                     l += sl * g; r += sr_ * g;
                     m.lvl = m.lvl * 0.999 + 0.001 * std::min (1.0, (std::abs (sl) + std::abs (sr_)) * g * 6.0);
                 }
+
+                // ---- the stairs: an endless-rise stack of the slice ----
+                if (stairX > 0.0)
+                {
+                    stairU += climbOct / sr;
+                    for (int k = 0; k < stairV; ++k)
+                    {
+                        auto& g = stair[(size_t) k];
+                        if (--g.countdown <= 0)
+                        {
+                            g.countdown = std::max (1, hopMain);
+                            const double pr = pitchRatio * std::exp2 (sv[(size_t) k].oct);
+                            const double a = sv[(size_t) k].amp * stairX * 0.5;
+                            const double pg = 0.5 + 0.5 * stairPan[(size_t) k] * 0.6;
+                            g.start (ph + jr.bip() * 0.10 * W - 0.5 * W * pr, pr, W, a * std::cos (pg * sk::pi * 0.5) * 1.4142, a * std::sin (pg * sk::pi * 0.5) * 1.4142, stairMul);
+                        }
+                        double sl = 0.0, sr_ = 0.0;
+                        g.mix (src, n, sl, sr_);
+                        l += sl; r += sr_;
+                    }
+                }
             }
             else main.clear();
 
@@ -272,6 +301,9 @@ namespace grn
                 v.mothAmp[(size_t) i] = (float) (std::max (0.0, std::min (1.0, mothAmt * (double) kMoths - (double) i)) * (0.35 + 0.65 * m.lvl));
                 v.mothPan[(size_t) i] = (float) m.pan;
             }
+            v.stairV = stairX > 0.0 ? stairV : 0;
+            v.climb = (float) (climbOct * 12.0);
+            for (int k = 0; k < sk::shep::kMaxVoices; ++k) { v.stairU[(size_t) k] = (float) sv[(size_t) k].u; v.stairAmp[(size_t) k] = (float) sv[(size_t) k].amp; }
             v.running = run;
             v.armed = capture.armed; v.recording = capture.recording;
             v.hasSound = mMeta.size() >= 3 && mMeta[0] >= 512.0f;
@@ -330,6 +362,17 @@ namespace grn
             mothAmt = m;
             activeMoths = std::max (0, std::min (kMoths, (int) std::ceil (m * kMoths - 1.0e-9)));
             mainG = 0.5 * (1.0 - 0.5 * std::min (1.0, m * 1.4));            // the windows add to 2
+            const double sa = std::max (0.0, std::min (1.0, P (pStairs) * 0.01));
+            stairX = std::sin (sa * sk::pi * 0.5);                           // equal power between the plain slice and the stack
+            mainG *= std::cos (sa * sk::pi * 0.5);
+            if (stairX <= 0.0 && stairLive) { for (auto& g : stair) g.clear(); stairLive = false; }
+            if (stairX > 0.0) stairLive = true;
+            stairV = std::max (3, std::min (sk::shep::kMaxVoices, (int) std::lround (P (pReach))));
+            climbOct = P (pClimb) / 12.0;
+            stairMul = std::exp2 (climbOct / sr);
+            stairU = std::fmod (stairU, (double) stairV);
+            if (stairU < 0.0) stairU += stairV;
+            sk::shep::layout (stairU, stairV, 0.35, 0.0, sv.data());
             mothG = m > 0.0 ? 1.15 * std::sqrt (std::min (1.0, m * 1.5)) / std::sqrt (std::max (1.0, m * kMoths)) : 0.0;
             mothLen = std::max (0.06, std::min (1.2, wMs * 0.001 * (3.0 + 4.0 * m))) * sr;
             wanderSamples = P (pWander) * 0.01 * 1.5 * sr;
@@ -356,6 +399,12 @@ namespace grn
             sk::Rng rng;
         };
         Granulator main;
+        std::array<Granulator, sk::shep::kMaxVoices> stair;
+        std::array<sk::shep::Voice, sk::shep::kMaxVoices> sv {};
+        std::array<double, sk::shep::kMaxVoices> stairPan { -0.62, 0.38, -0.24, 0.76, -0.86, 0.14, -0.48, 0.58 };
+        double stairU = 0.0, climbOct = 0.0, stairMul = 1.0, stairX = 0.0;
+        bool stairLive = false;
+        int stairV = 6;
         std::array<Moth, kMoths> moth;
         sk::Rng jr;
         double pos01 = 0.0, phU = -1.0, motor = 0.0, speed = 100.0, lastPos = 0.0, velHand = 0.0, velNow = 0.0, jitterAmt = 0.0, jitterState = 0.0;

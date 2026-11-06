@@ -75,6 +75,57 @@ int main()
         printf ("live: first sound at %.0f ms, rms %.3f, loop %.2fs seam %.2fs join %.2f, playing=%d %s\n", firstOut * 1000.0 / sr, std::sqrt (rmsv / sr), v.loopSec, v.seamSec, v.join, (int) v.playing, nan ? "NAN" : "ok");
         if (nan || firstOut < 0) ++bad;
     }
+
+    // Climb: the Shepard version of a loop. Same length as the plain loop, no NaN, level held, a clean wrap, and 0 is the plain loop
+    for (int kind : { 0, 1, 3 })
+    {
+        auto a = make (kind, sr, 6.0);
+        our::LoopBuilder::Spec sp; sp.lengthSec = 4; sp.seam = 0.3; sp.match = 0.9; sp.smear = 0.3;
+        our::LoopBuilder plain; plain.prepare ((int) (30 * sr)); plain.begin (a.data(), (int) a.size(), sr, sp); plain.run();
+        for (int climb : { 1, 2, -2, 5 })
+        {
+            our::LoopBuilder b; b.prepare ((int) (30 * sr)); auto s2 = sp; s2.climb = climb; s2.reach = climb > 3 ? 8 : 6;
+            auto t0 = std::chrono::steady_clock::now();
+            b.begin (a.data(), (int) a.size(), sr, s2); b.run();
+            const double ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
+            const int N = b.length(); bool nan = false; double e = 0, ep = 0, mx = 0, typ = 0;
+            for (int i = 0; i < N; ++i) { const double v = b.out[(size_t) i]; if (! std::isfinite (v)) nan = true; e += v * v; mx = std::max (mx, std::abs (v)); if (i) typ += std::abs (v - b.out[(size_t) i - 1]); }
+            for (int i = 0; i < plain.length(); ++i) ep += (double) plain.out[(size_t) i] * plain.out[(size_t) i];
+            typ /= N - 1;
+            const double jump = std::abs (b.out[0] - b.out[(size_t) N - 1]);
+            const bool same = N == plain.length() && b.good();
+            printf ("%-12s climb %+d: N=%d (%s) rms %.3f vs plain %.3f  max %.2f  wrapJump/typ %.2f  %.0f ms %s\n", names[kind], climb, N, same ? "same length" : "LENGTH DIFFERS", std::sqrt (e / N), std::sqrt (ep / plain.length()), mx, jump / std::max (1e-9, typ), ms, nan ? "NAN" : "ok");
+            if (nan || ! same || jump / std::max (1e-9, typ) > 8.0) ++bad;
+        }
+        // climb 0 is exactly the plain loop
+        our::LoopBuilder z; z.prepare ((int) (30 * sr)); z.begin (a.data(), (int) a.size(), sr, sp); z.run();
+        bool eq = z.length() == plain.length(); for (int i = 0; eq && i < z.length(); ++i) eq = z.out[(size_t) i] == plain.out[(size_t) i];
+        printf ("%-12s climb 0 is the plain loop: %s\n", names[kind], eq ? "yes" : "NO"); if (! eq) ++bad;
+    }
+    // the live engine with Climb: builds in slices, then plays
+    {
+        auto a = make (3, sr, 5.0);
+        auto d = std::make_unique<our::Dsp>(); d->prepare (sr); d->setOutput (sk::OutMode::stereo, 0);
+        std::vector<float> p (our::kNumParams); for (int i = 0; i < our::kNumParams; ++i) p[(size_t) i] = our::kParams[i].def;
+        p[our::pClimb] = 2; p[our::pReach] = 6;
+        d->setParams (p.data());
+        std::copy (a.begin(), a.end(), d->memAudio().begin());
+        d->memMeta()[0] = (float) a.size(); d->memMeta()[1] = 0.4f; d->memMeta()[2] = 1.0f; d->memorySwapped();
+        d->command (our::cmdPlay);
+        double o[8], rmsv = 0; bool nan = false; int firstOut = -1;
+        auto t0 = std::chrono::steady_clock::now();
+        for (int i = 0; i < (int) (30 * sr); ++i)
+        {
+            d->process (0, 0, o);
+            if (! std::isfinite (o[0])) nan = true;
+            if (firstOut < 0 && std::abs (o[0]) > 1e-4) firstOut = i;
+            if (i > (int) (28 * sr)) rmsv += o[0] * o[0];
+        }
+        const double ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
+        our::Dsp::View v; d->fillView (v);
+        printf ("live+climb: first sound at %.0f ms, rms %.3f, loop %.2fs, playing=%d, 30 s took %.0f ms (%.1f%% of one core) %s\n", firstOut * 1000.0 / sr, std::sqrt (rmsv / (2 * sr)), v.loopSec, (int) v.playing, ms, ms / 300.0, nan ? "NAN" : "ok");
+        if (nan || firstOut < 0) ++bad;
+    }
     printf (bad ? "FAIL\n" : "all ok\n");
     return bad;
 }

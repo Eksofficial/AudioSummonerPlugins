@@ -53,7 +53,7 @@ private:
     sk::rite::DragSet chip;
     sk::rite::RiteButton* armButton = nullptr;
     sk::rite::RiteButton* playButton = nullptr;
-    std::array<sk::rite::Node*, 5> nodes5 {};
+    std::array<sk::rite::Node*, 6> nodes6 {};
     int lastCaptures = -1;
     juce::String msg;
     int msgTicks = 0;

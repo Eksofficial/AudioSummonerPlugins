@@ -17,6 +17,9 @@ namespace grn
         pGlide,         // how smoothly the playhead follows (and how much it carries)
         pSpeed,         // the motor: how fast Run moves the playhead (100 % = the sound at its own speed)
         pRun,           // the motor on: the playhead moves by itself from where you left it
+        pStairs,        // an endless-rise stack of the slice (Shepard): how much of it replaces the plain slice
+        pClimb,         // how fast the stack climbs (negative: falls), semitones per second
+        pReach,         // how many octaves tall the stack is (one voice per octave)
         pPass,          // the track passes through
         pOutput, pCeiling,
         kNumParams
@@ -36,6 +39,9 @@ namespace grn
         sk::cont ("glide",   "Glide",    0.0f, 500.0f, 1.0f, 40.0f, 0, "ms", 80.0f),
         sk::cont ("speed",   "Speed",   -200.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
         sk::toggle ("run",   "Run", false),
+        sk::cont ("stairs",  "Stairs",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("climb",   "Climb",   -24.0f, 24.0f, 0.1f, 6.0f, 1, "st/s"),
+        sk::cont ("reach",   "Reach",    3.0f, 8.0f, 1.0f, 6.0f, 0, "oct"),
         sk::toggle ("pass",  "Pass input", false),
         sk::cont ("output",  "Output",  -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont ("ceiling", "Ceiling", -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
@@ -59,6 +65,10 @@ namespace grn
             { "Drift Through",     { { pRun, 1 }, { pSpeed, 4 }, { pWindow, 160 }, { pMoths, 55 }, { pWander, 30 }, { pGlide, 300 } } },
             { "Grit Stutter",      { { pWindow, 18 }, { pGlide, 5 } } },
             { "Endless Tone",      { { pWindow, 300 }, { pMoths, 60 }, { pWander, 12 }, { pGlide, 400 } } },
+            { "Endless Rise",      { { pStairs, 100 }, { pClimb, 6 }, { pReach, 6 }, { pWindow, 110 }, { pGlide, 80 } } },
+            { "Falling Forever",   { { pStairs, 100 }, { pClimb, -6 }, { pReach, 6 }, { pWindow, 110 }, { pGlide, 80 } } },
+            { "Stairwell Drone",   { { pStairs, 100 }, { pClimb, 2.5f }, { pReach, 7 }, { pWindow, 170 }, { pGlide, 300 }, { pMoths, 40 }, { pWander, 25 } } },
+            { "Half a Staircase",  { { pStairs, 50 }, { pClimb, 9 }, { pReach, 5 }, { pWindow, 90 }, { pGlide, 60 } } },
         };
         return p;
     }
@@ -75,6 +85,9 @@ namespace grn
             case pGlide:  return "How smoothly the playhead follows your movements and automation (0 to 500 ms).";
             case pSpeed:  return "The motor's speed with Run on: 100% = the sound at its own speed, 0 = frozen, negative = backwards.";
             case pRun:    return "The motor: the playhead moves by itself from Position at Speed. Turning it off returns to Position.";
+            case pStairs: return "Turns the slice into an endless rise (a Shepard tone): a stack of copies an octave apart, all climbing, the ones at the top fading out as new ones fade in at the bottom, so it seems to go up forever. 0 = off (the plain slice), 100 = only the stack.";
+            case pClimb:  return "How fast the stack climbs, in semitones per second (12 = an octave every second). Negative falls forever.";
+            case pReach:  return "How tall the stack is, in octaves (one voice per octave). Taller is smoother and harder to place; shorter is more obvious.";
             case pPass:   return "The track passes through while Grindstone plays.";
             case pOutput: return "Output level.";
             case pCeiling:return "Maximum output level (look-ahead limiter).";

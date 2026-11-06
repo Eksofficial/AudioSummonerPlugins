@@ -55,3 +55,4 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Ono | Generator | Creature voices for games: pick a creature and a sound, get takes |
 | Tongues | Pitch Shift, Generator | Your voice re-spoken in an invented fantasy language |
 | Ouroboros | Tools, Generator | Seamless loops from any sound |
+| Penrose | Pitch Shift, Modulation | Make any sound rise or fall forever, like a Shepard tone |

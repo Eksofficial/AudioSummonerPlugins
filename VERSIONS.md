@@ -43,10 +43,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 2.3.2 | Corruption | 1.1.2 |
 | Inferno | 1.2.1 | Congregation | 1.1.2 |
 | | | Ono | 1.1.3 |
-| | | Grindstone | 1.0.3 |
+| | | Grindstone | 1.1.0 |
 | | | Tongues | 1.1.2 |
-| | | Ouroboros | 1.0.3 |
+| | | Ouroboros | 1.1.0 |
 | | | Farcall | 1.1.3 |
+| | | Penrose | 1.0.0 |
 | DownmixCheck | 1.0.6 | Behemoth | 1.1.2 |
 | Loudmark | 1.0.3 | Sporedom | 1.0.1 |
 | Masonry | 1.1.4 | | |
@@ -55,6 +56,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Penrose 1.0.0, Grindstone 1.1.0, Ouroboros 1.1.0 (2026-11-06, pushed; not built or auditioned yet)
+- **Penrose 1.0.0 (new, free; Cantrips II)**: makes any sound rise or fall forever, like a Shepard tone. A stair of 3 to 8 voices an octave apart (**Reach**) that climb together (**Climb**, 0 to 48 st/s; **Direction** up, down, or up and down), each loudest in the middle of the climb and silent at the ends (**Bell** narrows it), so a voice leaving the top is replaced by one arriving at the bottom. **Weave** blends two engines: *Stack* (each voice a pitch-shifted copy of the input: three-head delay-line shifters with the window sized to the shift, separate left and right banks, **Grain** tight to smooth) and *Sweep* (each voice a resonant band-pass climbing through the sound, so drums and noise keep their hits; **Sharpness**; **Notches** cuts instead of lifting). Also: **Centre** (moves the stair, +/-12 st), **Feedback** and **Echo** (the climbing sound goes round again, each repeat one step higher: echoes that rise forever; soft-clipped, up to 90%), **Spread** (left and right out of step), **Tone**, **Freeze** (stops writing the input; the stack granulates the last moment, the sweep reads a looping crossfaded copy), **Sync to tempo** with **Bars per octave** (the climb phase is the song position, so it repeats exactly each time the song does; Echo snaps to a note length), Mix, Output, Ceiling. 52 ms fixed delay, reported as latency, lines the dry, stack and sweep up. 15 presets. About 3% of a core.
+- **Grindstone 1.1.0**: **Stairs** (0 to 100%, equal power with the plain slice), **Climb** (-24 to 24 st/s) and **Reach** (3 to 8 octaves, in the settings): the slice becomes an endless rise, one granulator per octave voice reading at the voice's gliding ratio, centred on the playhead. Stand still on one instant and it rises forever. Two new ring dials, a lit spiral of voices inside the ring, 4 presets (Endless Rise, Falling Forever, Stairwell Drone, Half a Staircase). Stairs at 0 is the plain slice (tested equal with other Climb and Reach); everything else, and the exact run at 100% speed, is unchanged.
+- **Ouroboros 1.1.0**: **Climb** (-8 to 8 octaves per pass of the loop; 0 = off, and then the loop is bit-identical to before) and **Reach** (in the settings): the finished loop is re-rendered as a Shepard climb, circularly, so the end runs straight into the start and the loop rises (or falls) forever. Same length, loudness matched to the plain loop. The audition and the dragged-out file both use it. One new ring dial and 4 presets (Endless Riser, Falling Forever, Slow Ascent, Tight Spiral).
+- Kit (opt-in): new `SkShepard.h` (plain C++): `layout`, `phaseOf`, `LoopRender`, `Svf`. `SkDsp.h` and every other plugin unchanged.
+- Offline tests (in each plugin's `tests/`): the stack's peaks climb at the set rate (checked by spectrum); Penrose: Mix 0 is the input late by exactly the reported latency, every preset on a tone, noise, drums, a chord and clicks has no NaN, extremes (90% feedback, 48 st/s, reach 3 and 8) stay under 1.0, Freeze holds its level with the input gone (both engines), Sync gives the same climb whatever came before; Grindstone: steady level while it climbs (3 dB spread), the existing tests unchanged; Ouroboros: the climbing loop has the same length and loudness, a clean wrap, and the live engine builds it in slices. The editors could not be compiled here (no JUCE): the first CI build is their first compile.
 
 ### All plugins: the version number and a link to the website (2026-11-06, not built or auditioned yet)
 - Sound and behaviour unchanged (a PATCH bump for every plugin). Every editor now shows its version number, and clicking **Audio Summoner**, the logo or the version opens https://audiosummoner.com in the browser (a pointing hand shows over them).

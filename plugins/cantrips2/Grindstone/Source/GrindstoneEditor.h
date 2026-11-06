@@ -59,7 +59,7 @@ private:
     sk::rite::SoundBox<GrindstoneProcessor> sound;
     sk::rite::RiteButton* armButton = nullptr;
     sk::rite::RiteButton* runButton = nullptr;
-    std::array<sk::rite::Node*, 7> nodes7 {};
+    std::array<sk::rite::Node*, 9> nodes9 {};
     int lastCaptures = -1;
     juce::String msg;
     int msgTicks = 0;

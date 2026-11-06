@@ -35,6 +35,10 @@ on:
         description: 'Farcall'
         type: boolean
         default: false
+      penrose:
+        description: 'Penrose'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -98,5 +102,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Farcall
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  penrose:
+    if: ${{ inputs.penrose }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Penrose
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

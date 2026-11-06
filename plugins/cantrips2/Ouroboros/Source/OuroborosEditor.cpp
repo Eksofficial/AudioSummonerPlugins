@@ -40,7 +40,10 @@ namespace
         "(never at its two ends), so a hit or a word at the seam melts instead of repeating.\n\n"
         "AUDITION plays the loop on the track (double-click the ring too); the middle shows its length and how well the join matches. Match widens the search, "
         "and the loop can come out a little different from the length you asked for. The loop is rendered in the background as you change things: drag it out "
-        "of the chip into your DAW or your game's project.";
+        "of the chip into your DAW or your game's project.\n\n"
+        "Climb turns the loop into an endless rise, like the Shepard tone: a stack of copies of the loop an octave apart (Reach: how many octaves tall) that climb "
+        "this many octaves over one pass of the loop, the top ones fading out as new ones fade in at the bottom. It is rendered so the end runs straight into the "
+        "start, so the loop seems to rise (or, negative, fall) forever. 0 is off, and then the loop is exactly as before.";
 }
 
 juce::AudioProcessorEditor* OuroborosTraits::createEditor (sk::SkProcessorBase& p)
@@ -175,6 +178,14 @@ void OuroborosStage::draw (juce::Graphics& g)
         }
         else if (view.hasSound) q = "BINDING THE LOOP";
         g.drawText (q, juce::Rectangle<float> (c.x - 100.0f, c.y + 6.0f, 200.0f, 14.0f), juce::Justification::centred, false);
+        const int climb = juce::roundToInt (param (pClimb));
+        if (climb != 0 && view.hasLoop)
+        {
+            g.setColour (P.accent2.withAlpha (0.85f));
+            g.setFont (cinzel (9.5f).withExtraKerningFactor (0.25f));
+            g.drawText (juce::String (climb > 0 ? "ENDLESS RISE  +" : "ENDLESS FALL  -") + juce::String (std::abs (climb)) + " OCT PER LOOP",
+                        juce::Rectangle<float> (c.x - 110.0f, c.y + 22.0f, 220.0f, 14.0f), juce::Justification::centred, false);
+        }
     }
 
     if (dropping)
@@ -203,6 +214,7 @@ OuroborosEditor::OuroborosEditor (OuroborosProcessor& p)
           sp.lengthSec = kLengthSec[juce::jlimit (0, 6, juce::roundToInt (s.params[(size_t) pLength]))];
           sp.start = s.params[(size_t) pStart] * 0.01; sp.seam = s.params[(size_t) pSeam] * 0.01;
           sp.match = s.params[(size_t) pMatch] * 0.01; sp.smear = s.params[(size_t) pSmear] * 0.01;
+          sp.climb = juce::roundToInt (s.params[(size_t) pClimb]); sp.reach = juce::roundToInt (s.params[(size_t) pReach]);
           b.begin (rs.data(), len, s.rate, sp);
           while (! b.step (400000)) if (cancel.load()) return false;
           if (! b.good()) return false;
@@ -219,10 +231,10 @@ OuroborosEditor::OuroborosEditor (OuroborosProcessor& p)
 {
     setStage (stage);
 
-    // five dials on the ring, 72 degrees apart
-    static const struct { int param; const char* label; } dials[5] = {
-        { pLength, "Length" }, { pStart, "Start" }, { pSeam, "Seam" }, { pMatch, "Match" }, { pSmear, "Smear" } };
-    for (int i = 0; i < 5; ++i) nodes5[(size_t) i] = node (dials[i].param, dials[i].label, 72.0f * (float) i);
+    // six dials on the ring, 60 degrees apart
+    static const struct { int param; const char* label; } dials[6] = {
+        { pLength, "Length" }, { pStart, "Start" }, { pSeam, "Seam" }, { pMatch, "Match" }, { pSmear, "Smear" }, { pClimb, "Climb" } };
+    for (int i = 0; i < 6; ++i) nodes6[(size_t) i] = node (dials[i].param, dials[i].label, 60.0f * (float) i);
 
     armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
     armButton->setTooltip ("Arm, then play something on the track: it is recorded as your sound and looped. Click again to cancel.");
@@ -245,6 +257,7 @@ OuroborosEditor::OuroborosEditor (OuroborosProcessor& p)
         msgTicks = 30;
     };
 
+    setting (pReach, "Reach");
     setting (pPass, "Pass input");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
@@ -268,8 +281,10 @@ void OuroborosEditor::tick()
         playButton->setToggleState (v.playing, juce::dontSendNotification);
         playButton->busy = v.build < 0.999f;
         playButton->repaint();
-        nodes5[2]->lit = v.join;
-        nodes5[2]->repaint();
+        nodes6[2]->lit = v.join;
+        nodes6[5]->lit = std::abs (typed.getParam (pClimb)) > 0.5f ? 0.7f : 0.0f;
+        nodes6[2]->repaint();
+        nodes6[5]->repaint();
     }
     if (msgTicks > 0) --msgTicks;
 }
