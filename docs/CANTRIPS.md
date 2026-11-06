@@ -268,6 +268,32 @@ for a single clear voice, pitch-synchronous grains (Lich's pitch tracker decides
 automatically); both channels share one phase advance so the stereo image holds.
 The audition and the dragged file are the same render. Free (no licence).
 
+## Behemoth - weight for any sound, made from its own pitch
+A live effect (no capture): put it on a boom, a voice, a bass or a hit and it adds notes an octave and two
+octaves below, and one above, locked to the sound's pitch, level and shape. Nothing is synthesized and nothing
+is sampled: the low band is turned into an analytic signal (amplitude and phase at every sample) and the new
+notes are that phase divided (-1, -2 octaves) or multiplied (+1 octave, 3rd harmonic). A boom that falls in
+pitch drags its sub down with it; vibrato stays vibrato; a decaying kick has a decaying sub. There is no
+pitch detector to lose its lock and no divider to click. The pitch estimate only tunes the low-pass that
+isolates the fundamental. About 1% of a core.
+
+- **Weight** (master), **Sub** (-1 octave), **Deep** (-2 octaves). Under the big button: **Range**, the
+  highest pitch it follows (booms 100, bass 150, male voice 250-300, female voice 400+). Too high and it can
+  lock onto an overtone (the sub is then an octave too high, still in tune).
+- **HEAR THE WEIGHT** plays only what is added, to tune Range and Phase.
+- Drawer, Notes: **Octave Up** (so small speakers hear it), **Bite** (an octave and a fifth up), **Grit**
+  (saturation scaled to the signal's own level: changes shape, not loudness), **Floor** (nothing below it),
+  **Gate** (no rumble from hiss), **Phase** (a time shift of the added notes inside one cycle; repeats at
+  180, changes the peak level a little). Output: **Level Lock**, Weight Only, Output, Ceiling.
+- **Level Lock** is the "heavier, not louder" part. The added notes are held back whenever dry + added would
+  pass the dry sound's own recent peak (100% = no higher, 1% = up to 6 dB higher, 0 = off; the reference peak is
+  remembered for about 0.6 s so a boom's tail keeps its sub). Only the added notes are turned down, never your sound.
+- Best on one note at a time. Chords and full mixes give a rumble, not a sub. Latency: 4 ms look-ahead + the limiter.
+- Presets: Behemoth, Subtle Weight, Boom Maker, Monster Voice, Thick Bass, 808 Hammer, Earthquake,
+  Cinematic Hit, Dragon Growl, Small Speaker Fix, Only The Floor.
+- Test: `plugins/cantrips/Behemoth/tests/` (`behemoth_test.cpp` renders every signal, preset and rate;
+  `analyse.py` reports pitch tracking and purity).
+
 # Cantrips II: Rites
 
 Seven cantrips in a new frame, `SkRite.h`: a dark window with a ritual circle for a face (vector, no pixels, scales

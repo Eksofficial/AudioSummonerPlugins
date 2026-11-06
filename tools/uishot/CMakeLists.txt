@@ -38,7 +38,7 @@ foreach(entry
     batch2/Gauntlet batch2/Castbound batch2/Leviathan batch2/Loot batch2/Lich batch2/Portal
     batch3/Descent batch3/Legion
     cantrips/Gnomicide cantrips/Mimic cantrips/Bonecrawl cantrips/ItsComing cantrips/GoblinGate
-    cantrips/Bramble cantrips/Polymorph cantrips/SirLongbody
+    cantrips/Bramble cantrips/Polymorph cantrips/SirLongbody cantrips/Behemoth
     cantrips2/Corruption cantrips2/Congregation cantrips2/Ono cantrips2/Grindstone
     cantrips2/Tongues cantrips2/Ouroboros cantrips2/Farcall)
     get_filename_component(N ${entry} NAME)

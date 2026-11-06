@@ -32,6 +32,7 @@ set(SUMMONER_DESC_ItsComing "Your track lost in a labyrinth, with something hunt
 set(SUMMONER_DESC_Mimic "Open chests: every item you find is an effect on your track")
 set(SUMMONER_DESC_Polymorph "Turn your track into animals: formants, bleats, squawks")
 set(SUMMONER_DESC_SirLongbody "Time stretch any sound without changing its pitch")
+set(SUMMONER_DESC_Behemoth "Sub and octave weight locked to the pitch of any sound, without getting louder")
 set(SUMMONER_DESC_Corruption "Take any sound from clean to cursed in five stages")
 set(SUMMONER_DESC_Congregation "A chanting cult in your key, as seamless loops")
 set(SUMMONER_DESC_Farcall "Distance, walls, corners and water: hear a sound far away")

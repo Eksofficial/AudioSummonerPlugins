@@ -1,0 +1,75 @@
+#pragma once
+
+// Behemoth parameter table, presets and help.
+
+#include "SkParams.h"
+
+namespace bhm
+{
+    enum ParamIndex
+    {
+        pWeight, pSub, pDeep, pUp, pBite, pGrit,
+        pRange, pFloor, pGate, pPhase, pLock, pSubOnly,
+        pOutput, pCeiling,
+        kNumParams
+    };
+
+    inline const sk::ParamInfo kParams[kNumParams] =
+    {
+        sk::cont   ("weight",  "Weight",     0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont   ("sub",     "Sub",        0.0f, 150.0f, 1.0f, 80.0f, 0, "%"),
+        sk::cont   ("deep",    "Deep",       0.0f, 150.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont   ("up",      "Octave Up",  0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
+        sk::cont   ("bite",    "Bite",       0.0f, 100.0f, 1.0f, 0.0f,  0, "%"),
+        sk::cont   ("grit",    "Grit",       0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
+        sk::cont   ("range",   "Range",      50.0f, 500.0f, 1.0f, 160.0f, 0, "Hz", 160.0f),
+        sk::cont   ("floor",   "Floor",      20.0f, 60.0f, 1.0f, 24.0f, 0, "Hz"),
+        sk::cont   ("gate",    "Gate",       -80.0f, -30.0f, 1.0f, -60.0f, 0, "dB"),
+        sk::cont   ("phase",   "Phase",      0.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont   ("lock",    "Level Lock", 0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
+        sk::toggle ("subOnly", "Weight Only", false),
+        sk::cont   ("output",  "Output",     -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("ceiling", "Ceiling",    -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+    };
+
+    inline const std::vector<sk::Preset>& presets()
+    {
+        static const std::vector<sk::Preset> p =
+        {
+            { "Behemoth",        {} },
+            { "Subtle Weight",   { { pWeight, 35 }, { pSub, 70 }, { pDeep, 20 }, { pUp, 15 }, { pGrit, 10 } } },
+            { "Boom Maker",      { { pWeight, 85 }, { pSub, 110 }, { pDeep, 60 }, { pRange, 100 }, { pLock, 55 }, { pFloor, 24 } } },
+            { "Monster Voice",   { { pWeight, 75 }, { pSub, 100 }, { pDeep, 25 }, { pUp, 20 }, { pBite, 25 }, { pGrit, 45 }, { pRange, 300 }, { pFloor, 32 } } },
+            { "Thick Bass",      { { pWeight, 60 }, { pSub, 70 }, { pDeep, 0 }, { pUp, 45 }, { pBite, 20 }, { pRange, 200 } } },
+            { "808 Hammer",      { { pWeight, 80 }, { pSub, 90 }, { pDeep, 50 }, { pUp, 10 }, { pGrit, 35 }, { pRange, 120 } } },
+            { "Earthquake",      { { pWeight, 100 }, { pSub, 100 }, { pDeep, 110 }, { pUp, 0 }, { pGrit, 15 }, { pRange, 90 }, { pFloor, 21 }, { pLock, 40 } } },
+            { "Cinematic Hit",   { { pWeight, 70 }, { pSub, 100 }, { pDeep, 70 }, { pUp, 15 }, { pBite, 10 }, { pRange, 130 }, { pGate, -55 } } },
+            { "Dragon Growl",    { { pWeight, 80 }, { pSub, 90 }, { pDeep, 40 }, { pUp, 35 }, { pBite, 40 }, { pGrit, 70 }, { pRange, 280 }, { pFloor, 34 } } },
+            { "Small Speaker Fix", { { pWeight, 55 }, { pSub, 20 }, { pDeep, 0 }, { pUp, 70 }, { pBite, 55 }, { pGrit, 30 }, { pRange, 220 }, { pFloor, 50 } } },
+            { "Only The Floor",  { { pWeight, 100 }, { pSubOnly, 1 } } },
+        };
+        return p;
+    }
+
+    inline const char* help (int p)
+    {
+        switch (p)
+        {
+            case pWeight: return "How much weight is added. Everything below is made from your own sound's pitch, so it always stays in tune with it.";
+            case pSub: return "One octave down: a low note locked to your sound's pitch that follows its volume and shape. Works on bass, voices, booms and hits alike.";
+            case pDeep: return "Two octaves down. Huge, felt more than heard. Needs a system that reaches below 40 Hz; the Floor keeps it from wasting energy under that.";
+            case pUp: return "One octave up: the same note an octave higher, so the weight is audible on small speakers and phones too.";
+            case pBite: return "An extra overtone (an octave and a fifth up) for edge and growl.";
+            case pGrit: return "Saturates the low notes so they carry harmonics. More grit is more aggression and presence.";
+            case pRange: return "The highest pitch it listens to. Booms and kicks: 80-120 Hz. Bass: 150. Male voices: 250. Female voices and screams: 400+. Too high and it can lock onto overtones.";
+            case pFloor: return "Nothing is made below this pitch. Raise it for small systems; lower it for a club or cinema.";
+            case pGate: return "Below this level nothing is generated, so hiss and room noise don't grow a rumble.";
+            case pPhase: return "Slides the new notes against your own bass (a time shift inside one cycle; the sound repeats after 180). Pick the setting that sounds fullest and punchiest; it changes the peak level a little.";
+            case pLock: return "Keeps the sound from getting louder: the added weight is held back whenever it would push the peaks above the peaks of your original sound (100% = no higher; 1% = up to 6 dB higher). 0% is off.";
+            case pSubOnly: return "Hear only the added weight, to tune Range and Phase.";
+            case pOutput: return "Output level.";
+            case pCeiling: return "Maximum output level (look-ahead limiter).";
+            default: return "";
+        }
+    }
+}

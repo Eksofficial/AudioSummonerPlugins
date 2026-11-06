@@ -47,7 +47,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tongues | 1.1.1 |
 | | | Ouroboros | 1.0.2 |
 | | | Farcall | 1.1.2 |
-| DownmixCheck | 1.0.5 | | |
+| DownmixCheck | 1.0.5 | Behemoth | 1.0.0 |
 | Loudmark | 1.0.2 | | |
 | Masonry | 1.1.3 | | |
 | Hollow | 1.0.2 | | |
@@ -55,6 +55,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Behemoth 1.0.0 (2026-11-06, pushed; not built or auditioned yet)
+- New cantrip (free): weight for any sound, made from the sound itself. The low band (a low-pass that follows the pitch) becomes an analytic signal (IIR Hilbert pair, ~12 kHz); the added notes are its phase divided or multiplied: **Sub** (-1 oct, half-angle with sign tracking), **Deep** (-2 oct), **Octave Up**, **Bite** (3rd harmonic), so they stay locked in pitch, level and shape with no oscillator, pitch detector or divider. **Grit** (level-scaled saturation), **Range** (highest pitch followed), **Floor**, **Gate**, **Phase**, **Level Lock** (only the added notes are held back so dry + added never passes the dry's own recent peak), **Weight Only**.
+- Offline test (`plugins/cantrips/Behemoth/tests/`): added notes 45-60 dB clean on steady sines, sub tracks a 30-150 Hz sweep, an 808 and a vibrato voice to within about 1%, Weight 0 = dry delayed by the latency, bit-identical repeats, all presets and 44.1-192 kHz, extreme settings, DC, Nyquist and silence without NaN; CPU under 1% of a core. 11 presets.
 
 ### Gauntlet 1.3.2 (2026-11-05, pushed; not built or auditioned yet)
 - Idle view: four stale "PERFECT" popups no longer show before the first audio block; "waiting for audio" has a dark backing so the Lorenz trail does not cross it.

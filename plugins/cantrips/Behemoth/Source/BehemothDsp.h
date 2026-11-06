@@ -1,0 +1,405 @@
+#pragma once
+
+// Behemoth DSP: weight for any sound, made from the sound itself.
+//
+//   Nothing here is an oscillator or a sampler. The sound's own low band
+//   (everything under Range, tuned in real time to sit just above its pitch)
+//   is turned into an analytic signal (a Hilbert pair), which gives its
+//   amplitude A and its phase theta at every sample. The new notes are that
+//   same signal with the phase multiplied:
+//
+//        octave up       A * cos(2 theta)         (and 3 theta for Bite)
+//        octave down     A * cos(theta / 2)       (half-angle, sign-tracked)
+//        two down        A * cos(theta / 4)
+//
+//   so they always follow the pitch, the volume and the shape of what comes
+//   in (a boom that falls in pitch, a voice with vibrato, a kick that decays),
+//   with no pitch detector to lose its lock and no octave dividers to click.
+//   The pitch estimate only sets the low-pass that isolates the fundamental
+//   (and the scale of the quadrature), so a wrong estimate costs a little
+//   purity, never the pitch.
+//
+//   Level Lock - the added notes are limited so that dry + added never goes
+//   above the recent peak of the dry sound: weight without loudness. Only the
+//   added notes are turned down, never your own sound.
+//
+// The analysis runs at about 12 kHz; the result is interpolated back.
+
+#include "SkDsp.h"
+#include "SkSpatial.h"
+#include "BehemothParams.h"
+#include <array>
+#include <cmath>
+#include <vector>
+
+namespace bhm
+{
+    //==========================================================================
+    // 4th-order Butterworth low-pass from two TPT state-variable stages. Safe to
+    // retune every sample (a direct-form biquad glitches when modulated).
+    struct Lp4
+    {
+        double ic1[2] = { 0, 0 }, ic2[2] = { 0, 0 };
+
+        void reset() { ic1[0] = ic1[1] = ic2[0] = ic2[1] = 0.0; }
+
+        // g = tan (pi * fc / fs)
+        inline double process (double x, double g)
+        {
+            static constexpr double k[2] = { 1.8477590650, 0.7653668647 };   // 1 / Q
+            for (int s = 0; s < 2; ++s)
+            {
+                const double a1 = 1.0 / (1.0 + g * (g + k[s])), a2 = g * a1, a3 = g * a2;
+                const double v3 = x - ic2[s];
+                const double v1 = a1 * ic1[s] + a2 * v3;
+                const double v2 = ic2[s] + a2 * ic1[s] + a3 * v3;
+                ic1[s] = 2.0 * v1 - ic1[s];
+                ic2[s] = 2.0 * v2 - ic2[s];
+                if (std::abs (ic1[s]) < 1.0e-30) ic1[s] = 0.0;
+                if (std::abs (ic2[s]) < 1.0e-30) ic2[s] = 0.0;
+                x = v2;
+            }
+            return x;
+        }
+    };
+
+    //==========================================================================
+    // IIR Hilbert pair (Niemitalo's 8-pole design): two chains of second-order
+    // all-passes whose outputs are 90 degrees apart (+-0.7 deg) from about
+    // 0.1% to 99.9% of Nyquist when branch I is delayed one sample.
+    // Returns the analytic signal re + j im (re = x delayed, im = its Hilbert transform).
+    struct Hilbert
+    {
+        void reset() { for (auto& s : st) s = {}; prevI = 0.0; }
+
+        inline void process (double x, double& re, double& im)
+        {
+            double a = x, b = x;
+            for (int k = 0; k < 4; ++k)
+            {
+                a = st[(size_t) k].run (a, kA[k]);
+                b = st[(size_t) (4 + k)].run (b, kB[k]);
+            }
+            re = prevI;
+            prevI = a;
+            im = -b;   // sign so that positive frequencies turn counter-clockwise
+        }
+
+    private:
+        struct Ap
+        {
+            double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+            inline double run (double x, double c2)
+            {
+                const double y = c2 * (x + y2) - x2;
+                x2 = x1; x1 = x; y2 = y1; y1 = y;
+                if (std::abs (y1) < 1.0e-30) y1 = 0.0;
+                return y;
+            }
+        };
+        static constexpr double kA[4] = { 0.6923878 * 0.6923878, 0.9360654322959 * 0.9360654322959,
+                                          0.9882295226860 * 0.9882295226860, 0.9987488452737 * 0.9987488452737 };
+        static constexpr double kB[4] = { 0.4021921162426 * 0.4021921162426, 0.8561710882420 * 0.8561710882420,
+                                          0.9722909545651 * 0.9722909545651, 0.9952884791278 * 0.9952884791278 };
+        std::array<Ap, 8> st {};
+        double prevI = 0.0;
+    };
+
+    //==========================================================================
+    // Half-angle of a unit phasor, continuous through the wrap: gives e^{i theta/2}
+    // (or its negative, which it tracks so the result never jumps).
+    struct HalfAngle
+    {
+        double hx = 1.0, hy = 0.0, px = 1.0, py = 0.0, s = 1.0;
+        void reset() { hx = 1.0; hy = 0.0; px = 1.0; py = 0.0; s = 1.0; }
+
+        inline void process (double ux, double uy, double& wx, double& wy)
+        {
+            const double tx = 1.0 + ux, ty = uy;
+            const double tm = std::sqrt (tx * tx + ty * ty);
+            if (tm > 1.0e-7) { hx = tx / tm; hy = ty / tm; }   // (at exactly theta = pi keep the last direction)
+            wx = s * hx; wy = s * hy;
+            if (wx * px + wy * py < 0.0) { s = -s; wx = -wx; wy = -wy; }
+            px = wx; py = wy;
+        }
+    };
+
+    //==========================================================================
+    class Dsp
+    {
+    public:
+        struct View
+        {
+            float inLevel = 0, genLevel = 0, freq = 0, lockGr = 0;
+        };
+
+        //======================================================================
+        void prepare (double sampleRate)
+        {
+            sr = sampleRate;
+            dec = std::max (1, (int) std::lround (sr / 12000.0));
+            fd = sr / dec;
+            for (auto& b : aa) b.reset();
+            if (dec > 1)
+            {
+                aa[0].lowpass (sr, 0.4 * fd, 0.5412);
+                aa[1].lowpass (sr, 0.4 * fd, 1.3066);
+            }
+            for (auto& h : hp) h.reset();
+            look = std::max (8, (int) std::lround (0.004 * sr));
+            lockLen = look + 1;
+            bufL.assign ((size_t) lockLen, 0.0);
+            bufR.assign ((size_t) lockLen, 0.0);
+            bufG.assign ((size_t) lockLen, 0.0);
+            dqCap = lockLen + 2;
+            dqV.assign ((size_t) dqCap, 1.0);
+            dqT.assign ((size_t) dqCap, 0);
+            held.assign ((size_t) lockLen, 1.0);
+            relC = sk::timeCoef (0.060, sr);
+            envDecay = sk::timeCoef (0.600, sr);   // the peak is remembered through a boom's tail
+            limiter.prepare (sr);
+            dcR = std::exp (-sk::twoPi * 10.0 / fd);
+            smoothD = sk::timeCoef (0.008, fd);
+            smoothF = sk::timeCoef (0.008, sr);
+            freqC = sk::timeCoef (0.014, fd);
+            gritDecay = sk::timeCoef (0.120, fd);
+            gritAttack = sk::timeCoef (0.001, fd);
+            viewDecay = sk::timeCoef (0.4, fd);
+            reset();
+        }
+
+        void reset()
+        {
+            lp.reset(); hil.reset(); half1.reset(); half2.reset();
+            for (auto& b : aa) b.reset();
+            for (auto& h : hp) h.reset();
+            std::fill (bufL.begin(), bufL.end(), 0.0);
+            std::fill (bufR.begin(), bufR.end(), 0.0);
+            std::fill (bufG.begin(), bufG.end(), 0.0);
+            std::fill (dqV.begin(), dqV.end(), 1.0);
+            std::fill (dqT.begin(), dqT.end(), (long long) 0);
+            dqHead = dqTail = 0; tick = 0;
+            std::fill (held.begin(), held.end(), 1.0);
+            pos = 0; rel = 1.0; sum = (double) lockLen; dryPeak = 0.0;
+            limiter.reset();
+            dcX = dcY = 0.0; fNum = fDen = 0.0;
+            fEst = std::sqrt (std::max (range, 40.0) * 40.0);
+            pux = 1.0; puy = 0.0;
+            cnt = 0;
+            h0 = h1 = h2 = h3 = 0.0;
+            gritEnv = 1.0e-4;
+            inEnv = genEnv = 0.0;
+            cWeight = tWeight; cSub = tSub; cDeep = tDeep; cUp = tUp; cBite = tBite; cGrit = tGrit;
+            cOut = tOut; cDry = tDry;
+            lastGain = 1.0;
+        }
+
+        int getLatencySamples() const { return look + limiter.latency(); }
+
+        void setOutput (sk::OutMode, double) {}
+        void regenerate (unsigned int) {}
+        void command (int) {}
+
+        //======================================================================
+        void setParams (const float* v)
+        {
+            bool changed = false;
+            for (int i = 0; i < kNumParams; ++i)
+                if (v[i] != last[(size_t) i]) { changed = true; last[(size_t) i] = v[i]; }
+            if (! changed && ! dirty) return;
+
+            tWeight = v[pWeight] * 0.015;                  // 100% = 1.5x the fundamental
+            tSub    = v[pSub] / 100.0;
+            tDeep   = v[pDeep] / 100.0;
+            tUp     = v[pUp] / 100.0;
+            tBite   = v[pBite] / 100.0;
+            tGrit   = v[pGrit] / 100.0;
+            range   = v[pRange];
+            gate    = sk::dbToLin (v[pGate]);
+            lockOn  = v[pLock] > 0.5f;
+            slack   = sk::dbToLin (0.3 + (1.0 - v[pLock] / 100.0) * 6.0);   // 100% = dry's peak + 0.3 dB, 1% = +6 dB
+            tDry    = v[pSubOnly] > 0.5f ? 0.0 : 1.0;
+            tOut    = sk::dbToLin (v[pOutput]);
+            limiter.setCeiling (sk::dbToLin (v[pCeiling]));
+
+            const double ph = v[pPhase] * sk::pi / 180.0;
+            const double n[4] = { 0.5, 0.25, 2.0, 3.0 };    // a time shift inside one cycle: n * phase
+            for (int i = 0; i < 4; ++i) { rotC[i] = std::cos (n[i] * ph); rotS[i] = std::sin (n[i] * ph); }
+
+            hp[0].highpass (sr, v[pFloor], 0.5412);
+            hp[1].highpass (sr, v[pFloor], 1.3066);
+            if (! primed)   // the first settings are taken as they are, not faded in
+            {
+                cWeight = tWeight; cSub = tSub; cDeep = tDeep; cUp = tUp; cBite = tBite; cGrit = tGrit; cOut = tOut; cDry = tDry;
+                primed = true;
+            }
+            dirty = false;
+        }
+
+        //======================================================================
+        inline void process (double inL, double inR, double* out)
+        {
+            // ---- analysis at ~12 kHz --------------------------------------------------
+            double m = 0.5 * (inL + inR);
+            if (dec > 1) m = aa[1].process (aa[0].process (m));
+            if (cnt >= dec)
+            {
+                cnt = 0;
+                h0 = h1; h1 = h2; h2 = h3;
+                h3 = analyse (m);
+            }
+            const double t = (double) cnt / (double) dec;
+            ++cnt;
+            double g = h1 + 0.5 * t * (h2 - h0 + t * (2.0 * h0 - 5.0 * h1 + 4.0 * h2 - h3 + t * (3.0 * (h1 - h2) + h3 - h0)));
+            g = hp[1].process (hp[0].process (g));
+
+            // ---- Level Lock: the added notes may not push dry + added over the dry's own recent peak
+            const double dpk = std::max (std::abs (inL), std::abs (inR));
+            dryPeak = dpk > dryPeak ? dpk : dryPeak * envDecay + dpk * (1.0 - envDecay);
+            double r = 1.0;
+            const double ag = std::abs (g);
+            if (lockOn && ag > 1.0e-12)
+            {
+                const double ceil = std::max (dryPeak * slack, 0.05);
+                const double ch[2] = { inL, inR };
+                for (int c = 0; c < 2; ++c)
+                {
+                    const double room = (ch[c] * g > 0.0 ? ceil - std::abs (ch[c]) : ceil + std::abs (ch[c])) / ag;
+                    r = std::min (r, std::max (room, 0.0));
+                }
+            }
+            // sliding minimum of the requests over the look-ahead window (monotonic queue: O(1) per sample)
+            while (dqTail != dqHead && dqV[(size_t) ((dqTail - 1 + dqCap) % dqCap)] >= r) dqTail = (dqTail - 1 + dqCap) % dqCap;
+            dqV[(size_t) dqTail] = r; dqT[(size_t) dqTail] = tick;
+            dqTail = (dqTail + 1) % dqCap;
+            while (dqT[(size_t) dqHead] <= tick - lockLen) dqHead = (dqHead + 1) % dqCap;
+            const double hmin = dqV[(size_t) dqHead];
+            ++tick;
+            rel = hmin < rel ? hmin : relC * rel + (1.0 - relC) * hmin;
+            sum += rel - held[(size_t) pos];
+            held[(size_t) pos] = rel;
+            const double gain = std::min (sum / lockLen, 1.0);
+            lastGain = gain;
+            const int rd = (pos + 1) % lockLen;
+            bufL[(size_t) pos] = inL; bufR[(size_t) pos] = inR; bufG[(size_t) pos] = g;
+            const double oldL = bufL[(size_t) rd], oldR = bufR[(size_t) rd], oldG = bufG[(size_t) rd] * gain;
+            if (++pos >= lockLen) pos = 0;
+
+            // ---- out
+            cDry += (tDry - cDry) * (1.0 - smoothF);
+            cOut += (tOut - cOut) * (1.0 - smoothF);
+            double io[2] = { (oldL * cDry + oldG) * cOut, (oldR * cDry + oldG) * cOut };
+            limiter.process (io, 2);
+            out[0] = io[0]; out[1] = io[1];
+            for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
+        }
+
+        void fillView (View& vw) const
+        {
+            vw.inLevel = (float) std::min (1.0, inEnv * 4.0);
+            vw.genLevel = (float) std::min (1.0, genEnv * 4.0);
+            vw.freq = (float) fEst;
+            vw.lockGr = (float) (1.0 - lastGain);
+        }
+
+    private:
+        static constexpr double kCut = 1.5;     // isolation low-pass at 1.5 x the pitch
+        static constexpr double kFcMin = 30.0;
+
+        //======================================================================
+        // One step of the analysis (about 12 kHz). Returns the weight to add.
+        double analyse (double xm)
+        {
+            // smooth the controls
+            const double sm = 1.0 - smoothD;
+            cWeight += (tWeight - cWeight) * sm; cSub += (tSub - cSub) * sm; cDeep += (tDeep - cDeep) * sm;
+            cUp += (tUp - cUp) * sm; cBite += (tBite - cBite) * sm; cGrit += (tGrit - cGrit) * sm;
+
+            // isolate the fundamental: a low-pass that follows the pitch
+            const double xd = xm - dcX + dcR * dcY;
+            dcX = xm; dcY = xd;
+            const double fc = sk::clampd (kCut * fEst, kFcMin, std::max (range, kFcMin + 1.0));
+            const double x = lp.process (xd, std::tan (sk::pi * fc / fd));
+
+            // analytic signal: amplitude and phase
+            double re, im;
+            hil.process (x, re, im);
+            const double a2 = re * re + im * im;
+            const double a = std::sqrt (a2);
+            inEnv = std::max (a, inEnv * viewDecay);
+            if (a < 1.0e-9) { genEnv *= viewDecay; return 0.0; }
+            const double ux = re / a, uy = im / a;
+
+            // pitch (only used to tune the low-pass and nothing else): the mean turning rate
+            // of the phase, weighted by power, so a loud fundamental wins over a quiet overtone
+            const double cr = ux * pux + uy * puy, ci = uy * pux - ux * puy;
+            pux = ux; puy = uy;
+            if (a2 > 1.0e-14)
+            {
+                const double fi = std::atan2 (ci, cr) * fd / sk::twoPi;
+                fNum = freqC * fNum + (1.0 - freqC) * a2 * fi;
+                fDen = freqC * fDen + (1.0 - freqC) * a2;
+                if (fDen > 1.0e-16) fEst = sk::clampd (fNum / fDen, kFcMin / kCut, std::max (range, kFcMin + 1.0));
+            }
+
+            // the new notes: the same phasor with its angle multiplied or divided
+            const double u2x = ux * ux - uy * uy, u2y = 2.0 * ux * uy;
+            const double u3x = u2x * ux - u2y * uy, u3y = u2x * uy + u2y * ux;
+            double w1x, w1y, w2x, w2y;
+            half1.process (ux, uy, w1x, w1y);
+            half2.process (w1x, w1y, w2x, w2y);
+
+            const double amp = a * a2 / (a2 + gate * gate);   // gated amplitude
+            const double sub  = amp * (w1x * rotC[0] - w1y * rotS[0]);
+            const double deep = amp * (w2x * rotC[1] - w2y * rotS[1]);
+            const double up   = amp * (u2x * rotC[2] - u2y * rotS[2]);
+            const double bite = amp * (u3x * rotC[3] - u3y * rotS[3]);
+            double gen = cWeight * (cSub * sub + cDeep * deep + cUp * up + cBite * bite);
+
+            // grit: saturation scaled to the signal's own level, so it changes the shape and not the loudness
+            const double ag = std::abs (gen);
+            gritEnv = ag > gritEnv ? gritAttack * gritEnv + (1.0 - gritAttack) * ag : gritDecay * gritEnv + (1.0 - gritDecay) * ag;
+            if (cGrit > 1.0e-3)
+            {
+                const double e = std::max (gritEnv, 1.0e-6);
+                const double sat = e * std::tanh (4.0 * gen / e) * (1.0 / std::tanh (4.0));
+                gen += cGrit * (sat - gen);
+            }
+            genEnv = std::max (std::abs (gen), genEnv * viewDecay);
+            return gen;
+        }
+
+        //======================================================================
+        double sr = 48000.0, fd = 12000.0;
+        int dec = 4, cnt = 0;
+        bool dirty = true, primed = false;
+        std::array<float, kNumParams> last {};
+
+        std::array<sk::Biquad, 2> aa, hp;
+        Lp4 lp;
+        Hilbert hil;
+        HalfAngle half1, half2;
+        sk::Limiter limiter;
+
+        double range = 160.0, gate = 0.001, slack = 2.0;
+        bool lockOn = true;
+        double tWeight = 0.9, tSub = 0.8, tDeep = 0.4, tUp = 0.25, tBite = 0.0, tGrit = 0.2, tOut = 1.0, tDry = 1.0;
+        double cWeight = 0.9, cSub = 0.8, cDeep = 0.4, cUp = 0.25, cBite = 0.0, cGrit = 0.2, cOut = 1.0, cDry = 1.0;
+        double rotC[4] = { 1, 1, 1, 1 }, rotS[4] = { 0, 0, 0, 0 };
+        double smoothD = 0.99, smoothF = 0.99, freqC = 0.99, gritDecay = 0.99, gritAttack = 0.9, viewDecay = 0.99;
+
+        double dcX = 0, dcY = 0, dcR = 0.995;
+        double fNum = 0, fDen = 0, fEst = 80.0;
+        double pux = 1.0, puy = 0.0;
+        double h0 = 0, h1 = 0, h2 = 0, h3 = 0;
+        double gritEnv = 1.0e-4, inEnv = 0, genEnv = 0;
+
+        // Level Lock
+        int look = 192, lockLen = 193, pos = 0;
+        std::vector<double> bufL, bufR, bufG, held, dqV;
+        std::vector<long long> dqT;
+        int dqCap = 195, dqHead = 0, dqTail = 0;
+        long long tick = 0;
+        double rel = 1.0, sum = 193.0, relC = 0.99, envDecay = 0.9999, dryPeak = 0.0, lastGain = 1.0;
+    };
+}

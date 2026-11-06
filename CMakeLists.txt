@@ -61,6 +61,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips/GoblinGate/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips/Bramble/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips/Polymorph/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips/SirLongbody/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips/Behemoth/plugin.cmake)
 
 # Cantrips II (Rites: the ritual-circle frame, SkRite.h)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Corruption/plugin.cmake)
