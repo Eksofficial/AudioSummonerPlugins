@@ -42,8 +42,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Descent | 1.2.2 | SirLongbody | 1.2.3 |
 | Legion | 2.3.2 | Corruption | 1.2.0 |
 | Inferno | 1.2.1 | Congregation | 1.1.2 |
-| | | Ono | 1.1.3 |
-| | | Grindstone | 1.1.0 |
+| Liturgy | 1.0.0 | Ono | 1.1.3 |
+| Harbinger | 1.0.0 | Grindstone | 1.1.0 |
 | | | Tongues | 1.1.2 |
 | | | Ouroboros | 1.1.0 |
 | | | Farcall | 1.1.3 |
@@ -60,6 +60,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Liturgy 1.0.0, Harbinger 1.0.0 (2026-11-09, new, free; Batch IV; not built or auditioned yet)
+- **Liturgy**: a deep, cold machine voice for games and film. It listens to your voice's loudness, bands and rhythm, ignores its pitch, and re-sings it intoned on a **Root** and **Scale**. Three voices: Vocoder (20 bands over a chant stack), Cant (seeded invented machine syllables fired by your rhythm) and Rite Choir. **Awakening** blends from your own voice (0, bit-exact pass-through) to full machine. Depth (sub-octave, root-tuned ring-mod and comb, crush), seeded Glitch (stutter, freeze, skip, bit-burst, dropout, optional tempo sync), a small metallic Chamber or a Cathedral, Delta Solo, 16 presets. No creature voices: it is not Lich. Latency 72 samples (reported).
+- **Harbinger**: rise-and-impact designer. Build, optional Pre-hit gap, Hit, Tail; the hit lands at Length to the sample (seconds or host bars). Six Characters (Cinematic, Horror, Fantasy, Sci-fi, Epic Drums, Bass Drop). Surround is composed per layer, not copied: orbiting noise sweep, Shepard rise narrowing to the front, back-to-front pulses, a reverse swell with a different line in each speaker, sub on front L/R plus a separate LFE, a crack with a surround pressure burst, a modal body, and an Fdn8 tail with a different line in every speaker. Stereo, binaural, 5.1 and 7.1; renders in the background to a file you drag out (7.1 WAV order L R C LFE Lsr Rsr Lss Rss). 16 presets.
+- Offline tests pass. Liturgy: no NaN, peaks <= 0.891, intoned pitch lands on the Root, CPU about 4%. Harbinger: hit timing exact, LFE >99% below 150 Hz, mono fold-down within -0.1 to +2.7 dB of stereo, highest channel correlation 0.73 (Cinematic 7.1 <= 0.25), CPU 3.5 to 5.4%. The editors are the Rite frame for now and could not be compiled here (no JUCE); a full-frame (SkUI) editor for both is planned (1.1.0). Levels were set by measurement only. Harbinger needs a 7.1 channel-order check by ear.
+- Kit unchanged. New group `plugins/batch4/` with `build-batch4.yml` (manual dispatch only).
 
 ### Changeling 1.0.0, Wayfarer 1.0.0, Alembic 1.0.0 (2026-11-09, new, free; Cantrips II; not built or auditioned yet)
 - **Changeling**: live repetition killer for game audio. A transient detector fires a seeded roll per hit (pitch, tone, level, tail, stereo, timing, attack) that never repeats either of the last two rolls. Modes Roll, Cycle (N variants) and Drift; Amount, look-ahead latency (0 to 24 ms, reported), Delta Solo. 14 presets. Hit N uses Seed + N, so renders repeat.

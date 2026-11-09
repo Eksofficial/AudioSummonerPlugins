@@ -53,6 +53,10 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch3/Descent/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch3/Legion/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch3/Inferno/plugin.cmake)
 
+# Batch IV
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch4/Liturgy/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch4/Harbinger/plugin.cmake)
+
 # Cantrips (the small ones)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips/Gnomicide/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips/Mimic/plugin.cmake)

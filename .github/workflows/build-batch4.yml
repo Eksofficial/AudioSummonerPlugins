@@ -1,0 +1,42 @@
+name: Build Batch IV
+
+# Batch IV. Builds only when you ask: Actions tab > "Build Batch IV" >
+# Run workflow, tick the plugins you want (Windows always builds), and
+# optionally macOS / Linux. Each ticked plugin is its own job with its own download.
+
+on:
+  workflow_dispatch:
+    inputs:
+      liturgy:
+        description: 'Liturgy'
+        type: boolean
+        default: false
+      harbinger:
+        description: 'Harbinger'
+        type: boolean
+        default: false
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  liturgy:
+    if: ${{ inputs.liturgy }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Liturgy
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  harbinger:
+    if: ${{ inputs.harbinger }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Harbinger
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}

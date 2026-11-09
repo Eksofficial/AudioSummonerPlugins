@@ -1,0 +1,10 @@
+# Liturgy: a cold machine voice, intoned on a root note, for games and film (Cantrip II, VST3)
+
+summoner_add_plugin(Liturgy Ltgy "Fx|Modulation"
+    ${CMAKE_CURRENT_LIST_DIR}/Source/LiturgyProcessor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/LiturgyProcessor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/LiturgyEditor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/LiturgyEditor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/LiturgyDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/LiturgyParams.h
+)
