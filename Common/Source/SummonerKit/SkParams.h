@@ -21,6 +21,7 @@ namespace sk
         int numChoices;
         float skewCentre;   // 0 = linear
         bool signedDisplay; // show "+" for positive values
+        bool automatable = true;   // false: saved with the session and presets, hidden from host automation (Conjure's layer controls)
     };
 
     inline ParamInfo cont (const char* id, const char* name, float lo, float hi, float step, float def,

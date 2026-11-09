@@ -6,7 +6,7 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 ## Files
 | File | What it is |
 |---|---|
-| `SkParams.h` | `ParamInfo` (`cont`, `toggle`, `choice`), `Preset` (only the values it changes). |
+| `SkParams.h` | `ParamInfo` (`cont`, `toggle`, `choice`; optional trailing `automatable = false` hides a parameter from host automation but keeps it saved and in presets), `Preset` (only the values it changes). |
 | `SkProcessor.h` | `SkProcessor<T>`: parameters, presets and user presets, bypass, latency, Lock Randomness, undo, licensing nag, state saving, events and commands to the engine, the engine's View for the UI, memory slots. |
 | `SkDsp.h` | DSP blocks: `Rng`, `Biquad`, `Lp1`, `Env`, `Ring`, `Allpass`, `Shifter` (grain pitch), `Yin` (pitch tracker), `Resonator`, `Pink`, `Brown`, `Drift`, `Fdn8` (reverb), `Occluder`, `Limiter`, `resampleSinc`. |
 | `SkShout.h` | Opt-in `Shout`: one synthetic human shout (roar, grunt, scream, chant, moan, command, howl) from a glottal saw and four formants; `polyBlep`. Nothing uses it now (Siegecraft and Legion play your own sounds). |

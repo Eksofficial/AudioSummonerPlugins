@@ -2,7 +2,7 @@
 //   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Conjure/Source plugins/instruments/Conjure/tests/t_conjure.cpp -o t_conjure && ./t_conjure
 // Renders every event, generator and FX type, gate mode, kit mode, choke groups and variation.
 // Checks NaN/Inf, levels (limiter ceiling), silence, tails ending, seeds repeat, CPU.
-#include "ConjureDsp.h"
+#include "ConjureEngine.h"
 #include <chrono>
 #include <cstdio>
 #include <cstring>

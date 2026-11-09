@@ -838,19 +838,21 @@ namespace sk
             {
                 const auto& p = T::params()[i];
                 if (p.kind == 1)
-                    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { p.id, 1 }, p.name, p.def > 0.5f));
+                    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { p.id, 1 }, p.name, p.def > 0.5f,
+                                                                            juce::AudioParameterBoolAttributes().withAutomatable (p.automatable)));
                 else if (p.kind == 2)
                 {
                     juce::StringArray names;
                     for (int c = 0; c < p.numChoices; ++c) names.add (p.choices[c]);
-                    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { p.id, 1 }, p.name, names, (int) p.def));
+                    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { p.id, 1 }, p.name, names, (int) p.def,
+                                                                                juce::AudioParameterChoiceAttributes().withAutomatable (p.automatable)));
                 }
                 else
                 {
                     juce::NormalisableRange<float> range (p.lo, p.hi, p.step >= 1.0f ? 1.0f : 0.01f);
                     if (p.skewCentre > p.lo && p.skewCentre < p.hi) range.setSkewForCentre (p.skewCentre);
                     layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { p.id, 1 }, p.name, range, p.def,
-                                                                             juce::AudioParameterFloatAttributes().withLabel (p.unit)));
+                                                                             juce::AudioParameterFloatAttributes().withLabel (p.unit).withAutomatable (p.automatable)));
                 }
             }
             layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "bypass", 1 }, "Bypass", false));
