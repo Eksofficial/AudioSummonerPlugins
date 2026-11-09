@@ -60,7 +60,7 @@ int main()
     }
 
     // every generator alone, extreme controls
-    for (int g = 1; g < gCount; ++g)
+    for (int g = 1; g < gSynthCount; ++g)      // Feed (your own sample) is in t_v2.cpp
         for (float p : { 0.0f, 0.5f, 1.0f })
         {
             Patch pt; pt.layer[0] = mk (g, 0.9f, 0, 500, 1.5f, 0, 0, 60, p, 1.0f - p);

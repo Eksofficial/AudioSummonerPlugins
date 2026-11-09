@@ -27,8 +27,10 @@ static R run (Dsp& d, const std::vector<float>& v, int note, double secs, int ve
     R r; double sum = 0; const int n = (int) (secs * SR);
     d.setParams (v.data());
     d.midiEvent (1, 1, note, vel);
+    const bool loop = v[pLoop] > 0.5f;
     for (int i = 0; i < n; ++i)
     {
+        if (loop && i == (int) (2.0 * SR)) d.midiEvent (1, 1, note, vel);      // a Loop sound: the same key again stops it
         double o[8]; d.process (0, 0, o);
         if (! std::isfinite (o[0]) || ! std::isfinite (o[1])) r.bad = true;
         r.peak = std::max (r.peak, std::max (std::abs (o[0]), std::abs (o[1]))); sum += o[0] * o[0];
@@ -65,8 +67,8 @@ int main()
         automatable += P[i].automatable ? 1 : 0;
     }
     std::printf ("params: %d total, %d automatable, %d presets\n", kNumParams, automatable, (int) presets().size());
-    CHECK (kNumParams == 172, "param count changed (%d)", kNumParams);
-    CHECK (presets().size() == 31, "preset count %d", (int) presets().size());
+    CHECK (kNumParams == 190, "param count changed (%d)", kNumParams);
+    CHECK (presets().size() == 66, "preset count %d", (int) presets().size());
     CHECK (std::string (presets()[0].name) == "Init", "first preset is Init");
     std::set<std::string> pn;
     for (const auto& p : presets()) { CHECK (pn.insert (p.name).second, "duplicate preset %s", p.name); for (auto& kv : p.values) CHECK (kv.first != pCeiling, "%s sets the ceiling", p.name); }
@@ -102,7 +104,7 @@ int main()
 
     // ---- macros at the extremes on every event preset, and each has an audible effect
     const int macroIdx[6] = { pWeight, pSparkle, pGrit, pSize, pDecay, pMagic };
-    for (int i = 1; i < (int) presets().size(); i += 3)
+    for (int i = 1; i < eventPreset (evCount); i += kPresetsPerEvent)
         for (int m = 0; m < 6; ++m)
             for (float x : { -100.0f, 100.0f })
             {
@@ -127,7 +129,7 @@ int main()
         double h[6];
         for (int e = 0; e < 6; ++e)
         {
-            auto v = presetVec (1 + 3 * evCast); v[pEra] = (float) e;
+            auto v = presetVec (eventPreset (evCast)); v[pEra] = (float) e;
             d.reset(); d.regenerate (9);
             const auto r = run (d, v, 60, 7.5);
             h[e] = hashOf (r.l);
@@ -135,7 +137,7 @@ int main()
             if (e > 0) for (int f = 0; f < e; ++f) CHECK (h[e] != h[f], "era %s sounds like %s", kEras[e], kEras[f]);
         }
         // 8-bit is mono
-        auto v = presetVec (1 + 3 * evPickup); v[pEra] = 1;
+        auto v = presetVec (eventPreset (evPickup)); v[pEra] = 1;
         d.reset(); d.regenerate (9); d.setParams (v.data()); d.midiEvent (1, 1, 60, 100);
         double maxDiff = 0;
         for (int i = 0; i < 24000; ++i) { double o[8]; d.process (0, 0, o); maxDiff = std::max (maxDiff, std::abs (o[0] - o[1])); }
@@ -223,7 +225,7 @@ int main()
         CHECK (d.engine().activeVoices() == 0, "keys outside the kit start voices");
 
         // assign the current sound to key 3, save, load into a fresh engine
-        auto cur = presetVec (1 + 3 * evExplosion); cur[pMode] = 1; cur[pKitLow] = 36;
+        auto cur = presetVec (eventPreset (evExplosion)); cur[pMode] = 1; cur[pKitLow] = 36;
         d.reset(); d.regenerate (5); d.setParams (cur.data()); d.command (100 + 3);
         d.event (1, 4, 2, 0);                                  // key 4 = factory preset 2
         d.setParams (v.data());
@@ -235,7 +237,7 @@ int main()
         CHECK (d2.kitMap().snap[3] && d2.kitMap().idx[4] == 2, "state not restored");
         CHECK (d2.saveExtra() == text, "saved state not stable");
         CHECK (! d2.loadExtra ("garbage"), "garbage accepted");
-        CHECK (! d2.loadExtra ("conjure-kit 4\nk 99 p 1\n"), "bad key accepted");
+        CHECK (! d2.loadExtra ("conjure-kit 5\nk 99 p 1\n"), "bad key accepted");
         d.reset(); d.regenerate (5); const auto a = run (d, v, 39, 2.0);
         d2.reset(); d2.regenerate (5); const auto b = run (d2, v, 39, 2.0);
         CHECK (hashOf (a.l) == hashOf (b.l), "restored kit key 3 sounds different");

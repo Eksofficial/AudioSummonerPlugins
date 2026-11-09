@@ -72,7 +72,7 @@ int main()
         std::string bad = code; bad[bad.size() / 2] = bad[bad.size() / 2] == 'A' ? 'B' : 'A';
         CHECK (! rune::decode (bad, w.data(), seed), "damaged code accepted");
         CHECK (! rune::decode (code.substr (0, code.size() - 7), w.data(), seed), "truncated code accepted");
-        CHECK (! rune::decode ("", w.data(), seed) && ! rune::decode ("hello world", w.data(), seed) && ! rune::decode ("CNJ1-", w.data(), seed), "junk accepted");
+        CHECK (! rune::decode ("", w.data(), seed) && ! rune::decode ("hello world", w.data(), seed) && ! rune::decode ("CNJ2-", w.data(), seed), "junk accepted");
         std::string spaced = " " + code + "\n"; for (auto& c : spaced) if (c >= 'A' && c <= 'Z') c = (char) (c + 32);
         CHECK (rune::decode (spaced, w.data(), seed), "lower case / spaces refused");
         // a code whose sound is the Hit renders the same as the preset it came from
@@ -147,7 +147,7 @@ int main()
         std::printf ("evolve: %d of %d children audible\n", viableN, total);
         CHECK (viableN >= total * 95 / 100, "too many silent children (%d of %d)", total - viableN, total);
         // a cross of two sounds takes whole layers from each
-        const auto a = presetVec (1), b = presetVec (1 + 3 * evExplosion);
+        const auto a = presetVec (1), b = presetVec (eventPreset (evExplosion));
         Rng r; r.seed (4); std::vector<float> c (kNumParams); int fromA = 0, fromB = 0;
         for (int t = 0; t < 20; ++t)
         {
@@ -216,11 +216,11 @@ int main()
     // ---------------------------------------------------------------- Chain
     {
         Dsp d; d.prepare (SR); d.regenerate (2);
-        auto v = presetVec (1 + 3 * evUI);       // UI: short, dry, silent in between
+        auto v = presetVec (eventPreset (evUI));       // UI: short, dry, silent in between
         v[pVPitch] = v[pVTime] = v[pVTone] = v[pVLevel] = 0;
         d.event (6, 2, 0, 0);                    // chain of 2
-        d.event (4, 0, (float) (1 + 3 * evUI), 0); d.event (5, 0, 0, 250.0f);
-        d.event (4, 1, (float) (1 + 3 * evUI), 0); d.event (5, 1, 0, 500.0f); d.event (5, 1, 2, -6.0f); d.event (5, 1, 1, 12.0f);
+        d.event (4, 0, (float) eventPreset (evUI), 0); d.event (5, 0, 0, 250.0f);
+        d.event (4, 1, (float) eventPreset (evUI), 0); d.event (5, 1, 0, 500.0f); d.event (5, 1, 2, -6.0f); d.event (5, 1, 1, 12.0f);
         d.setParams (v.data()); d.midiEvent (1, 1, 60, 100);
         const auto a = runBlocks (d, v, 1.0);
         const double p0 = peakIn (a, 0.0, 0.12), p1 = peakIn (a, 0.25, 0.37), p2 = peakIn (a, 0.5, 0.62), gap = peakIn (a, 0.15, 0.24), gap2 = peakIn (a, 0.4, 0.49);
@@ -252,7 +252,7 @@ int main()
     // ---------------------------------------------------------------- Trigger parameter and keyboard
     {
         Dsp d; d.prepare (SR); d.regenerate (4);
-        auto v = presetVec (1 + 3 * evUI);
+        auto v = presetVec (eventPreset (evUI));
         d.setParams (v.data());
         std::vector<float> a;
         for (int i = 0; i < (int) (0.5 * SR); ++i) { if (i % 64 == 0) d.setParams (v.data()); double q[8]; d.process (0, 0, q); a.push_back ((float) q[0]); }
@@ -266,13 +266,13 @@ int main()
         CHECK (d.engine().hits() == 2, "second trigger missing");
         // quieter at low velocity
         Dsp q1, q2; q1.prepare (SR); q2.prepare (SR); q1.regenerate (4); q2.regenerate (4);
-        auto vl = presetVec (1 + 3 * evUI), vh = vl; vl[pTrigger] = vh[pTrigger] = 1; vl[pTrigVel] = 20; vh[pTrigVel] = 127;
+        auto vl = presetVec (eventPreset (evUI)), vh = vl; vl[pTrigger] = vh[pTrigger] = 1; vl[pTrigVel] = 20; vh[pTrigVel] = 127;
         const auto lo = runBlocks (q1, vl, 0.3), hi = runBlocks (q2, vh, 0.3);
         CHECK (peakIn (lo, 0, 0.2) < peakIn (hi, 0, 0.2) * 0.8, "trigger velocity ignored");
         // kit mode: trigger plays the lowest key (a different sound than chromatic root)
         // keyboard events
         Dsp k; k.prepare (SR); k.regenerate (4);
-        auto vk = presetVec (1 + 3 * evUI); vk[pMode] = 1; vk[pKitLow] = 36;
+        auto vk = presetVec (eventPreset (evUI)); vk[pMode] = 1; vk[pKitLow] = 36;
         k.setParams (vk.data());
         k.event (2, 40, 100, 0);
         CHECK (k.engine().activeVoices() == 1, "keyboard note on");
@@ -298,7 +298,7 @@ int main()
                && isRouteTarget (pl (1, lPitch)) && isRouteTarget (pWeight) && isRouteTarget (pSpace), "route targets");
 
         // lane 1 -> Body level (0 .. 100%), lane 2 -> Weight (-100 .. +100, upside down)
-        auto v = presetVec (1 + 3 * evUI);
+        auto v = presetVec (eventPreset (evUI));
         v[pVPitch] = v[pVTime] = v[pVTone] = v[pVLevel] = 0;
         auto level = [&] (double lane)
         {
@@ -334,7 +334,7 @@ int main()
             const auto& r = e.rtpcDef().r[3];
             CHECK (e.rtpcDef().n == 4 && r.lane == 5 && r.target == pl (2, lCutoff) && std::abs (r.lo - 0.2f) < 1e-6 && std::abs (r.hi - 0.9f) < 1e-6 && r.curve == cSmooth, "rtpc state not restored");
             CHECK (e.saveExtra() == t, "rtpc state unstable");
-            CHECK (! e.loadExtra ("conjure-kit 4\nq 0 9 -1 0 1 0\n"), "bad lane accepted");
+            CHECK (! e.loadExtra ("conjure-kit 5\nq 0 9 -1 0 1 0\n"), "bad lane accepted");
         }
         // routes reach kit keys and chain steps too
         {
@@ -342,7 +342,7 @@ int main()
             d.event (8, 0, 1, (float) pOcclude); d.event (8, 0, 0, 0); d.event (8, 0, 2, 0.0f); d.event (8, 0, 3, 1.0f); d.event (9, 1, 0, 0);
             auto w = presetVec (0); w[pMode] = 1; w[pKitLow] = 36; w[pLane1] = 100;
             d.setParams (w.data());
-            CHECK (std::abs (d.engine().patch (0).occlude - 1.0f) < 1e-6 && std::abs (d.engine().patch (15).occlude - 1.0f) < 1e-6, "route did not reach the kit keys");
+            CHECK (std::abs (d.patchNow (0).occlude - 1.0f) < 1e-6 && std::abs (d.patchNow (15).occlude - 1.0f) < 1e-6, "route did not reach the kit keys");
         }
     }
 
@@ -436,11 +436,13 @@ int main()
         }
         // Lock Randomness: copying the engine back to a clean copy keeps working
         {
-            Dsp pristine; pristine.prepare (SR); pristine.event (10, 0, 0, 0);
-            Dsp live; live.prepare (SR);
+            // what you set up (rack, kit keys, chain, routes) stays; the clean copy only restarts the engine
+            Dsp pristine; pristine.prepare (SR);
+            Dsp live; live.prepare (SR); live.event (10, 0, 0, 0); live.event (6, 2, 0, 0); live.event (9, 3, 0, 0); live.event (1, 2, 5, 0);
             live = pristine;
             Dsp::View vw; live.fillView (vw);
             CHECK (vw.rack.entry[0] == 0, "copy lost the rack");
+            CHECK (vw.chainN == 2 && vw.routeN == 3 && vw.kitPreset[2] == 5, "copy lost the chain, routes or kit keys");
             live.setParams (v.data()); live.midiEvent (1, 1, 60, 100);
             const auto a = runBlocks (live, v, 1.0);
             bool bad = false; for (float x : a) bad |= ! std::isfinite (x);
@@ -449,7 +451,7 @@ int main()
         // CPU: three rack FX on top of a busy sound
         {
             Dsp d; d.prepare (SR); d.event (10, 0, 0, 0); d.event (10, 1, 1, 0); d.event (10, 2, 4, 0);
-            auto w = presetVec (1 + 3 * evExplosion);
+            auto w = presetVec (eventPreset (evExplosion));
             d.setParams (w.data());
             const auto t0 = std::chrono::steady_clock::now();
             d.midiEvent (1, 1, 48, 100); d.midiEvent (1, 1, 55, 100);

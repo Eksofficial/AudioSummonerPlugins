@@ -8,6 +8,7 @@ summoner_add_instrument(Conjure Cnjr "Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConjureDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConjureParams.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConjureRtpc.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConjureMod.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConjureRack.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConjureRune.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ConjureEvolve.h

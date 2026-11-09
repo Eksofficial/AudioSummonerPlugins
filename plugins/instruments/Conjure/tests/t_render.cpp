@@ -43,7 +43,7 @@ int main()
 
     const fs::path root = fs::temp_directory_path() / "conjure_render_test";
     fs::remove_all (root);
-    render::Job job; job.params = presetVec (1 + 3 * evUI); job.opt.folder = (root / "batch").string(); job.opt.soundName = "UI Click";
+    render::Job job; job.params = presetVec (eventPreset (evUI)); job.opt.folder = (root / "batch").string(); job.opt.soundName = "UI Click";
     job.opt.count = 5; job.opt.seed = 77; job.opt.name = "{name}_{nn}";
     const auto items = render::renderBatch (job);
     CHECK (items.size() == 5, "batch made %d files", (int) items.size());

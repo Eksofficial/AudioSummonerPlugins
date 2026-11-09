@@ -46,6 +46,10 @@ alone, -1 none), `params()`, `presets()`, `name()`, `tailSeconds()`,
 (bpm, ppq, playing)`, `maxLatencySamples()`, `finished()` (one-shot renders).
 With `hasMemory`: `memSlots()`, `memSlotCap()`, `memAudio()`, `memMeta()` (3
 floats per slot: length, peak, flag), `memorySwapped()`, `setCaptureAllowed()`.
+Lock Randomness restarts the engine with `dsp = *pristine`: a Dsp with state of
+its own beside the parameters (Conjure's kit keys, routes, Rack) gives itself an
+`operator=` that restarts the engine and keeps that state. The editor can set the
+seed with `proc.setSeed(n)` (opt-in; Conjure's rune codes use it).
 
 Optional extra state (`HasExtra`, detected at compile time): an engine with
 `std::string saveExtra() const` and `bool loadExtra (const std::string&)` has

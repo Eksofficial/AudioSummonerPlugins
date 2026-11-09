@@ -736,6 +736,8 @@ namespace sk
         double engineSampleRate() const { return currentSr; }
 
         void reroll() override { pendingSeed.store ((unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u); }
+        // A seed of your choice (a plugin that shares sounds as codes uses it); taken in at the next block, saved like any other.
+        void setSeed (unsigned int s) { pendingSeed.store ((s & 0x7fffffffu) | 1u); }
 
         //======================================================================
         void getStateInformation (juce::MemoryBlock& destData) override

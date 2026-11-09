@@ -9,6 +9,10 @@
 // occlusion, ceiling). The Engine plays up to 8 voices; every hit takes a seed, and the same
 // seed gives the same sound.
 //
+// v2: Loop sounds (latched), a per-hit hook (the wrapper builds each hit's patch when it starts), live
+// updates of held sounds, a chain per kit key, the Feed generator (your own sample) and a rear pair for
+// surround (each layer's Depth sends part of it behind the listener).
+//
 // No allocation after prepare().
 
 #include "SkDsp.h"
@@ -33,17 +37,20 @@ namespace conjure
         gWhoosh, gShimmer, gRumble,
         // Texture
         gDust, gSparkle, gFizz, gWind, gBubbles, gElectric,
+        // your own sample (a Body source; never picked by Vary Swap, Evolve or names)
+        gFeed,
         gCount
     };
+    constexpr int gSynthCount = gFeed;      // the generators that can be picked at random
     enum Role { rStrike = 0, rBody, rTail, rTexture };
     inline Role roleOf (int g)
     {
-        return g <= gCrack ? rStrike : g <= gFormant ? rBody : g <= gRumble ? rTail : rTexture;
+        return g <= gCrack ? rStrike : (g <= gFormant || g == gFeed) ? rBody : g <= gRumble ? rTail : rTexture;
     }
     inline const char* genName (int g)
     {
         static const char* n[gCount] = { "Off", "Click", "Burst", "Thwack", "Blip", "Crack", "Osc", "FM", "Arp", "Formant",
-                                         "Whoosh", "Shimmer", "Rumble", "Dust", "Sparkle", "Fizz", "Wind", "Bubbles", "Electric" };
+                                         "Whoosh", "Shimmer", "Rumble", "Dust", "Sparkle", "Fizz", "Wind", "Bubbles", "Electric", "Feed" };
         return n[g < 0 || g >= gCount ? 0 : g];
     }
 
@@ -62,6 +69,7 @@ namespace conjure
     }
 
     // A sound that follows the main one (Chain): another patch slot, after a delay, shifted in pitch and level.
+    // In Kit mode `slot` is the kit key (0..15) that follows.
     struct ChainStep { int slot = kChainSlot; float delayMs = 120, semis = 0, gainDb = 0, chance = 1.0f; };
 
     struct Fx { int type = fxOff; float a = 0.5f, b = 0.5f, mix = 1.0f; };
@@ -76,6 +84,7 @@ namespace conjure
         int ftype = 0;                                                   // 0 off, 1 LP, 2 HP, 3 BP
         float cutoff = 8000, res = 0.3f, fenv = 0;                       // Hz, 0..1, octaves added at the envelope peak
         float pan = 0;
+        float depth = 0;                                                 // surround: 0 in front .. 1 behind (ignored in stereo)
         Fx fx[kFx];
     };
 
@@ -92,6 +101,7 @@ namespace conjure
         float grit = 0;               // 0..1 drive + bit crush on every layer (the Grit macro)
         int mbits = 16, mdiv = 1;     // master bit depth and sample-rate divider (Era)
         bool gate = false;            // hold until note-off, then decay over each layer's length
+        bool loop = false;            // latched: a key starts it, the same key again stops it (note-off is ignored)
         int choke = 0;                // choke group (0 none)
         // variation (all 0..1)
         float vPitch = 0, vTime = 0, vTone = 0, vLevel = 0, vSwap = 0;
@@ -210,6 +220,8 @@ namespace conjure
             Layer L;                       // copy with variation applied
             double t = 0, delay = 0, len = 0.3, att = 0.001, relT = -1.0, endT = 0;
             double f0 = 261.63, gl = 1, gr = 1, sr = 48000;
+            double tgl = 1, tgr = 1, fg = 1, rg = 0;            // gain targets (live updates glide to them), front / rear share
+            double vdPitch = 0, vdTone = 0, vd1 = 0, vd2 = 0, vdLvl = 0, noteSemis = 0, intensity = 1;   // this hit's variation
             double ph = 0, ph2 = 0, ph3 = 0, x1 = 0, c = 0, auxT = 0;
             int ctr = 0, fctr = 0;
             Rng rng;
@@ -224,7 +236,7 @@ namespace conjure
                 for (auto& f : fx) f.init (ringLen, sr);
             }
 
-            void start (const Layer& src, uint32_t seed, int idx, double noteSemis, double intensity, const Patch& p)
+            void start (const Layer& src, uint32_t seed, int idx, double noteSemisIn, double intensityIn, const Patch& p)
             {
                 L = src;
                 rng.seed (seed * 2654435761u + (uint32_t) (idx + 1) * 0x9E3779B1u);
@@ -239,11 +251,11 @@ namespace conjure
                 const double dLvl   = rng.bip() * vl * 3.0;
                 const double swapR  = rng.uni();
                 const int swapPick  = (int) (rng.uni() * 8.0);
-                if (swapR < p.vSwap)
+                if (swapR < p.vSwap && L.gen < gSynthCount)
                 {
                     const Role role = roleOf (L.gen);
                     int cand[8], n = 0;
-                    for (int g = 1; g < gCount; ++g) if (roleOf (g) == role && g != L.gen) cand[n++] = g;
+                    for (int g = 1; g < gSynthCount; ++g) if (roleOf (g) == role && g != L.gen) cand[n++] = g;
                     if (n > 0) L.gen = cand[swapPick % n];
                 }
                 L.p1 = (float) c01 (L.p1 + d1);
@@ -251,6 +263,8 @@ namespace conjure
                 L.cutoff = (float) (L.cutoff * std::exp2 (dTone * 1.5));
                 L.pitch = (float) (L.pitch + dPitch);
                 L.delayMs += (float) dTime;
+                vdPitch = dPitch; vdTone = dTone; vd1 = d1; vd2 = d2; vdLvl = dLvl;
+                noteSemis = noteSemisIn; intensity = intensityIn;
 
                 on = true;
                 t = 0; relT = -1.0; auxT = 0; ctr = 0; fctr = 0;
@@ -262,8 +276,10 @@ namespace conjure
                 f0 = 261.6256 * std::exp2 (semis / 12.0);
                 const double lvl = sk::dbToLin (dLvl) * L.level * (0.35 + 0.65 * intensity);
                 double l, r; sk::panGains (L.pan, l, r);
-                gl = l * lvl; gr = r * lvl;
+                gl = l * lvl; gr = r * lvl; tgl = gl; tgr = gr;
+                fg = std::cos (c01 (L.depth) * 1.5707963); rg = std::sin (c01 (L.depth) * 1.5707963);
                 ph = ph2 = ph3 = x1 = c = 0.0;
+                if (L.gen == gFeed) c = rng.uni();          // where in the sample this hit starts (Scatter)
                 for (int i = 0; i < 6; ++i) pf[i] = pa[i] = pd[i] = pp[i] = 0.0;
                 pink = {}; brown = {}; lp = {}; filt.reset();
                 for (auto& b : bq) b.reset();
@@ -271,6 +287,31 @@ namespace conjure
                 drift = {}; drift.set (sr, 0.4);
                 for (auto& f : fx) f.clear();
                 prepareGen();
+            }
+
+            // A held sound follows its parameters (RTPC live, mods): everything but the generator, the FX types
+            // and the start delay. This hit's variation offsets stay.
+            void live (const Layer& src)
+            {
+                if (! on) return;
+                Layer n = src;
+                n.gen = L.gen; n.delayMs = L.delayMs;
+                for (int k = 0; k < kFx; ++k) n.fx[k].type = L.fx[k].type;
+                n.p1 = (float) c01 (src.p1 + vd1);
+                n.p2 = (float) c01 (src.p2 + vd2);
+                n.cutoff = (float) (src.cutoff * std::exp2 (vdTone * 1.5));
+                n.pitch = (float) (src.pitch + vdPitch);
+                const bool regen = n.p1 != L.p1 || n.p2 != L.p2 || n.pitch != L.pitch || n.keyFollow != L.keyFollow;
+                L = n;
+                len = std::max (0.004, L.lengthMs * 0.001);
+                att = std::max (0.0002, L.attackMs * 0.001);
+                const double semis = L.pitch + (L.keyFollow > 0.5f ? noteSemis : 0.0);
+                f0 = 261.6256 * std::exp2 (semis / 12.0);
+                const double lvl = (src.gen == gOff ? 0.0 : sk::dbToLin (vdLvl) * L.level * (0.35 + 0.65 * intensity));
+                double l, r; sk::panGains (L.pan, l, r);
+                tgl = l * lvl; tgr = r * lvl;
+                fg = std::cos (c01 (L.depth) * 1.5707963); rg = std::sin (c01 (L.depth) * 1.5707963);
+                if (regen) prepareGen();
             }
 
             void prepareGen()
@@ -306,7 +347,7 @@ namespace conjure
                 return f0 * std::exp2 (L.penvSemis * std::exp (-t / std::max (0.001, L.penvMs * 0.001)) / 12.0);
             }
 
-            inline double genSample()
+            inline double genSample (const float* feed = nullptr, int feedN = 0)
             {
                 const double dt = 1.0 / sr;
                 const double p1 = L.p1, p2 = L.p2;
@@ -490,6 +531,19 @@ namespace conjure
                         ph += bf * dt; ph -= std::floor (ph);
                         return ((2.0 * ph - 1.0) * 0.4 + rng.bip() * 0.6) * c;
                     }
+                    case gFeed:
+                    {
+                        // your own sample: Control 1 = where it starts, Control 2 = how far each hit strays from there
+                        if (feed == nullptr || feedN < 64) return 0.0;
+                        const double span = (double) (feedN - 1);
+                        if (ctr == 0) { ctr = 1; auxT = span * std::min (0.98, p1 + c * p2 * (1.0 - p1)); }
+                        auxT += f / 261.6256;
+                        while (auxT >= span) auxT -= span;
+                        const int i = (int) auxT;
+                        const double fr = auxT - i;
+                        const double edge = std::min (1.0, std::min (auxT, span - auxT) / 96.0);     // no click where it wraps
+                        return ((double) feed[i] + ((double) feed[i + 1] - (double) feed[i]) * fr) * edge;
+                    }
                     default: return 0.0;
                 }
             }
@@ -512,11 +566,26 @@ namespace conjure
             bool active = false, held = false;
             double time = 0, endT = 0, chokeG = 1.0, chokeC = 1.0;
             std::array<LayerRT, kLayers> lay;
-            bool gate = false;
-            float gain = 1.0f, grit = 0.0f;
+            bool gate = false, loop = false;
+            float gain = 1.0f, grit = 0.0f, gainT = 1.0f;
+            // what started it (live updates rebuild its patch from this)
+            int slot = 0, note = 60;
+            double vel = 1.0;
+            uint32_t seed = 0;
+            float tagA = 0.0f, tagB = 0.0f;
             void init (double sr, int ringLen) { for (auto& l : lay) l.init (sr, ringLen); }
         };
     }
+
+    // The wrapper builds each hit's patch when the hit starts (lanes, mods and switches as they are right then):
+    // the engine calls this just before it reads the slot's patch. `follow` is true for a chain step.
+    struct HitHook
+    {
+        virtual ~HitHook() = default;
+        virtual void prepareHit (int slot, int note, double vel01, uint32_t seed, bool follow) = 0;
+    };
+
+    struct VoiceInfo { bool live = false; int slot = 0, note = 60; double vel = 1.0; uint32_t seed = 0; float tagA = 0, tagB = 0; };
 
     //==========================================================================
     class Engine
@@ -533,6 +602,8 @@ namespace conjure
             fdn.prepare (sr, 2.5);
             fdnInit = fdn;                 // reset() returns to exactly this (reverb wobble phases included)
             lim.prepare (sr, 1.5);
+            limRear.prepare (sr, 1.5);
+            glide = 1.0 - sk::timeCoef (0.010, sr);
             masterApplied = false;
             reset();
         }
@@ -541,13 +612,15 @@ namespace conjure
         {
             for (auto& v : voices) v.active = false;
             pool.reset();
-            fdn = fdnInit; lim.reset();
+            fdn = fdnInit; lim.reset(); limRear.reset();
             for (auto& b : tiltLo) b.reset();
             for (auto& b : tiltHi) b.reset();
             for (auto& o : occ) o.reset();
-            fastE = slowE = heldL = heldR = 0.0; crushCnt = 0; hitCount = 0; histN = 0; seqPos = 0;
+            fastE = slowE = 0.0; crushCnt = 0; hitCount = 0; histN = 0; seqPos = 0;
+            for (auto& h : heldS) h = 0.0;
             takeCounter = 0; takeRng.seed (baseSeed); nPend = 0;
             chokeDecay = sk::timeCoef (0.004, sr);
+            masterApplied = false;         // the reverb is back at its defaults: set it again at the next hit
         }
 
         void regenerate (uint32_t seed)
@@ -564,31 +637,42 @@ namespace conjure
             lockTake = std::max (1, std::min (32, lock));
         }
         int lastTake() const { return lastTakeIdx + 1; }
+        int takeCount() const { return takes; }
         uint32_t lastSeed() const { return lastSeedUsed; }
         int hits() const { return hitCount; }
 
         void setPatch (int slot, const Patch& p) { if (slot >= 0 && slot < kEvents) patches[(size_t) slot] = p; }
         const Patch& patch (int slot) const { return patches[(size_t) std::max (0, std::min (kEvents - 1, slot))]; }
         void setKitMode (bool on, sk::inst::KeyMap km = {}, int root = 60) { kit = on; keys = km; rootNote = root; }
+        bool kitMode() const { return kit; }
         int latency() const { return lim.latency(); }
         int activeVoices() const { return pool.activeCount(); }
 
+        // The Feed generator's sample (mono, at the engine's rate). The caller keeps it alive.
+        void setFeed (const float* data, int length) { feed = length >= 64 ? data : nullptr; feedN = feed ? length : 0; }
+        // Two numbers the wrapper wants back with VoiceInfo (stored with the next voice that starts).
+        void setHitTag (float a, float b) { tagA = a; tagB = b; }
+
         // note on: voice start with an explicit seed (offline renders and tests use this)
-        void trigger (int slot, int note, double vel01, uint32_t seed, bool setMaster = true)
+        void trigger (int slot, int note, double vel01, uint32_t seed, bool withMaster = true, double extraSemis = 0.0)
         {
-            const Patch& p = patches[(size_t) std::max (0, std::min (kEvents - 1, slot))];
+            slot = std::max (0, std::min (kEvents - 1, slot));
+            const Patch& p = patches[(size_t) slot];
             const auto st = pool.noteOn (note, p.choke);
             for (int i = 0; i < kVoices; ++i)
                 if (st.chokeMask & (1u << i)) voices[(size_t) i].chokeC = chokeDecay;
             auto& v = voices[(size_t) st.voice];
-            v.active = true; v.held = true; v.gate = p.gate; v.time = 0; v.chokeG = 1.0; v.chokeC = 1.0;
-            v.gain = (float) sk::dbToLin (p.gainDb); v.grit = p.grit;
+            v.active = true; v.held = true; v.loop = p.loop; v.gate = p.gate || p.loop; v.time = 0; v.chokeG = 1.0; v.chokeC = 1.0;
+            v.gain = v.gainT = (float) sk::dbToLin (p.gainDb); v.grit = p.grit;
+            v.slot = slot; v.note = note; v.vel = vel01; v.seed = seed; v.tagA = tagA; v.tagB = tagB;
             const double intensity = sk::inst::velToIntensity ((int) std::round (vel01 * 127.0), 0.7);
+            // Kit mode: every key plays its sound as made (the key is a trigger, not a pitch)
+            const double semis = (kit ? 0.0 : (double) (note - rootNote)) + extraSemis;
             double end = 0.0;
             bool tailFx = false;
             for (int i = 0; i < kLayers; ++i)
             {
-                v.lay[(size_t) i].start (p.layer[i], seed, i, (double) (note - rootNote), intensity, p);
+                v.lay[(size_t) i].start (p.layer[i], seed, i, semis, intensity, p);
                 if (v.lay[(size_t) i].on)
                 {
                     end = std::max (end, v.lay[(size_t) i].endT);
@@ -598,21 +682,36 @@ namespace conjure
             }
             v.endT = end + (tailFx ? 0.3 : 0.02);
             lastSeedUsed = seed; ++hitCount;
-            if (setMaster) applyMaster (p);
+            if (withMaster) { setMaster (p); masterSlotIdx = slot; }
         }
 
-        // a hit with its chain (chromatic mode): the main sound now, the follow-ups after their delays
-        void play (int slot, int note, double vel01, uint32_t seed)
+        // a hit with its chain: the main sound now, the follow-ups after their delays
+        void play (int slot, int note, double vel01, uint32_t seed, HitHook* hook = nullptr)
         {
+            if (hook) hook->prepareHit (slot, note, vel01, seed, false);
             trigger (slot, note, vel01, seed);
-            if (! kit)
-                for (int i = 0; i < chainN && nPend < kPend; ++i)
+            const ChainStep* cs = chain.data();
+            int cn = chainN;
+            if (kit)
+            {
+                if (slot < 0 || slot >= kKitSlots) return;
+                cs = kitChain[(size_t) slot].data(); cn = kitChainN[(size_t) slot];
+            }
+            for (int i = 0; i < cn && nPend < kPend; ++i)
+            {
+                const auto& c = cs[i];
+                if (takeRng.uni() > c.chance) continue;
+                const int left = std::max (1, (int) std::lround (c.delayMs * 0.001 * sr));
+                const double vel = std::min (1.0, vel01 * sk::dbToLin (c.gainDb));
+                const uint32_t sd = seed + 0x85EBCA6Bu * (uint32_t) (i + 1);
+                if (kit)
                 {
-                    const auto& c = chain[(size_t) i];
-                    if (takeRng.uni() > c.chance) continue;
-                    pend[nPend++] = { std::max (1, (int) std::lround (c.delayMs * 0.001 * sr)), c.slot, note + (int) std::lround (c.semis),
-                                      std::min (1.0, vel01 * sk::dbToLin (c.gainDb)), seed + 0x85EBCA6Bu * (uint32_t) (i + 1) };
+                    const int ks = std::max (0, std::min (kKitSlots - 1, c.slot));
+                    pend[nPend++] = { left, ks, keys.low + ks, vel, sd, (double) c.semis };
                 }
+                else
+                    pend[nPend++] = { left, c.slot, note + (int) std::lround (c.semis), vel, sd, 0.0 };
+            }
         }
 
         static uint32_t seedForTake (uint32_t base, int takeIndex) { return base + 0x9E3779B1u * (uint32_t) (takeIndex + 1); }
@@ -622,28 +721,94 @@ namespace conjure
             chainN = std::max (0, std::min (kChainMax, n));
             for (int i = 0; i < chainN; ++i) chain[(size_t) i] = steps[i];
         }
+        // Kit mode: the chain of one kit key (each step's slot is the kit key that follows)
+        void setKitChain (int key, const ChainStep* steps, int n)
+        {
+            if (key < 0 || key >= kKitSlots) return;
+            kitChainN[(size_t) key] = std::max (0, std::min (kChainMax, n));
+            for (int i = 0; i < kitChainN[(size_t) key]; ++i) kitChain[(size_t) key][(size_t) i] = steps[i];
+        }
+
+        // A key press with the next take's seed. False when the key plays nothing (outside the kit).
+        bool hit (int note, double vel01, HitHook* hook = nullptr)
+        {
+            int slot = 0;
+            if (kit) { slot = keys.slot (note); if (slot < 0) return false; }
+            play (slot, note, vel01, nextSeed(), hook);
+            return true;
+        }
+
+        // Stops the Loop sounds a key started. True if there was one.
+        bool stopLoop (int note)
+        {
+            bool any = false;
+            for (auto& v : voices)
+                if (v.active && v.held && v.loop && v.note == note) { release (v); any = true; }
+            return any;
+        }
+        bool loopHeld() const
+        {
+            for (const auto& v : voices) if (v.active && v.held && v.loop) return true;
+            return false;
+        }
 
         // kit contract (see SkInstrument.h)
-        void midiEvent (int type, int /*channel*/, int d1, int d2)
+        void midiEvent (int type, int /*channel*/, int d1, int d2, HitHook* hook = nullptr)
         {
             if (type == sk::inst::noteOn)
             {
-                int slot = 0;
-                if (kit) { slot = keys.slot (d1); if (slot < 0) return; }
-                play (slot, d1, d2 / 127.0, nextSeed());
+                if (stopLoop (d1)) { pool.noteOff (d1); return; }     // the same key again ends a Loop sound
+                hit (d1, d2 / 127.0, hook);
             }
             else if (type == sk::inst::noteOff)
             {
                 const auto m = pool.noteOff (d1);
-                for (int i = 0; i < kVoices; ++i) if (m & (1u << i)) release (voices[(size_t) i]);
+                for (int i = 0; i < kVoices; ++i) if ((m & (1u << i)) && ! voices[(size_t) i].loop) release (voices[(size_t) i]);
             }
             else if (type == sk::inst::allOff)
             {
-                const auto m = pool.releaseAll();
-                for (int i = 0; i < kVoices; ++i) if (m & (1u << i)) release (voices[(size_t) i]);
+                pool.releaseAll();
+                for (auto& v : voices) if (v.active && v.held) release (v);
             }
         }
 
+        //----------------------------------------------------------------------
+        // Held sounds (Gate, Loop) can follow their parameters while they play.
+        VoiceInfo voiceInfo (int i) const
+        {
+            const auto& v = voices[(size_t) i];
+            return { v.active && v.gate && v.held, v.slot, v.note, v.vel, v.seed, v.tagA, v.tagB };
+        }
+        void liveUpdate (int i, const Patch& p)
+        {
+            auto& v = voices[(size_t) i];
+            if (! v.active) return;
+            v.gainT = (float) sk::dbToLin (p.gainDb); v.grit = p.grit;
+            for (int l = 0; l < kLayers; ++l) v.lay[(size_t) l].live (p.layer[l]);
+        }
+        // The slot whose master settings (tone, room, width...) are in use: the last main hit's.
+        int masterSlot() const { return masterSlotIdx; }
+
+        // Master settings (only what changed is recomputed). Called at each main hit; the wrapper also calls it
+        // when a parameter moves, so the master follows the controls between hits.
+        void setMaster (const Patch& p)
+        {
+            const bool all = ! masterApplied;
+            if ((all || p.tilt != master.tilt) && p.tilt != 0.0f)
+                for (int c = 0; c < 4; ++c) { tiltLo[c].lowShelf (sr, 250.0, p.tilt); tiltHi[c].highShelf (sr, 4000.0, -p.tilt); }
+            if (all || p.occlude != master.occlude) for (auto& o : occ) o.set (sr, p.occlude);
+            if (all || p.size != master.size || p.decay != master.decay || p.damp != master.damp)
+                fdn.set (0.4 + p.size * 1.8, p.decay, p.damp, 1.0);
+            if (all || p.ceilingDb != master.ceilingDb)
+            {
+                lim.setCeiling (sk::dbToLin (p.ceilingDb));
+                limRear.setCeiling (sk::dbToLin (p.ceilingDb));
+            }
+            master = p;
+            masterApplied = true;
+        }
+
+        //----------------------------------------------------------------------
         // process = processPre (voices and master built-ins) then processPost (the limiter). The Rack sits between them.
         void process (double& outL, double& outR)
         {
@@ -657,25 +822,36 @@ namespace conjure
             lim.process (l, r, a, b);
             l = a; r = b;
         }
+        // the rear pair's own limiter (same delay as the front)
+        void processPostRear (double& l, double& r)
+        {
+            double a, b;
+            limRear.process (l, r, a, b);
+            l = a; r = b;
+        }
 
-        void processPre (double& outL, double& outR)
+        // `rear` (two values: rear left, rear right) is filled when given: surround. Each layer's Depth moves
+        // it from the front pair to the rear pair; the stereo path is the same either way when Depth is 0.
+        void processPre (double& outL, double& outR, HitHook* hook = nullptr, double* rear = nullptr)
         {
             for (int i = 0; i < nPend;)
             {
                 if (--pend[i].left <= 0)
                 {
-                    trigger (pend[i].slot, pend[i].note, pend[i].vel, pend[i].seed, false);
+                    const Pend q = pend[i];
                     pend[i] = pend[--nPend];
+                    if (hook) hook->prepareHit (q.slot, q.note, q.vel, q.seed, true);
+                    trigger (q.slot, q.note, q.vel, q.seed, false, q.semis);
                 }
                 else ++i;
             }
-            double L = 0.0, R = 0.0;
+            double L = 0.0, R = 0.0, RL = 0.0, RR = 0.0;
             for (int vi = 0; vi < kVoices; ++vi)
             {
                 auto& v = voices[(size_t) vi];
                 if (! v.active) continue;
                 const double dt = 1.0 / sr;
-                double vl = 0.0, vr = 0.0;
+                double vl = 0.0, vr = 0.0, bl = 0.0, br = 0.0;
                 for (auto& ly : v.lay)
                 {
                     if (! ly.on) continue;
@@ -683,12 +859,12 @@ namespace conjure
                     if (ly.t < ly.delay) continue;
                     const double e = ly.ampEnv (v.gate, v.held);
                     if (e <= 0.0 && (! v.gate || ! v.held) && ly.t >= ly.endT) { ly.on = false; continue; }
-                    double s = ly.genSample() * e;
+                    double s = ly.genSample (feed, feedN) * e;
                     if (ly.L.ftype != 0)
                     {
                         if ((ly.fctr++ & 15) == 0)
                         {
-                            const double fc = ly.L.cutoff * std::exp2 (ly.L.fenv * e);
+                            const double fc = std::max (20.0, std::min (0.45 * sr, ly.L.cutoff * std::exp2 (ly.L.fenv * e)));
                             const double q = 0.5 + ly.L.res * 8.0;
                             if (ly.L.ftype == 1) ly.filt.lowpass (sr, fc, q);
                             else if (ly.L.ftype == 2) ly.filt.highpass (sr, fc, q);
@@ -704,36 +880,51 @@ namespace conjure
                         s += (sk::sat (s * (1.0 + g * 12.0)) * 0.9 - s) * std::min (1.0, g * 1.5);
                         if (g > 0.5) { const double q = std::exp2 (std::floor (14.0 - (g - 0.5) * 16.0)); s = std::round (s * q) / q; }
                     }
-                    vl += s * ly.gl; vr += s * ly.gr;
+                    ly.gl += (ly.tgl - ly.gl) * glide; ly.gr += (ly.tgr - ly.gr) * glide;
+                    if (rear != nullptr)
+                    {
+                        vl += s * ly.gl * ly.fg; vr += s * ly.gr * ly.fg;
+                        bl += s * ly.gl * ly.rg; br += s * ly.gr * ly.rg;
+                    }
+                    else { vl += s * ly.gl; vr += s * ly.gr; }
                 }
                 v.time += dt;
                 if (v.chokeC < 1.0) { v.chokeG *= v.chokeC; if (v.chokeG < 1.0e-4) { v.active = false; pool.voiceDone (vi); continue; } }
+                v.gain += (v.gainT - v.gain) * (float) glide;
                 const double g = v.gain * v.chokeG;
-                L += vl * g; R += vr * g;
+                L += vl * g; R += vr * g; RL += bl * g; RR += br * g;
                 const bool alive = v.gate && v.held ? true : (v.time < v.endT);
                 if (! alive) { v.active = false; pool.voiceDone (vi); }
             }
 
             // master
             const Patch& m = master;
-            double wl = 0.0, wr = 0.0;
             if (m.space > 0.0001f)
             {
-                fdn.process (0.5 * (L + R) * m.space, wl, wr);
+                double wl = 0.0, wr = 0.0;
+                if (rear != nullptr)
+                {
+                    double o[8];
+                    fdn.processMulti (0.5 * (L + R + RL + RR) * m.space, o, wl, wr);
+                    RL += (o[0] + o[2] - o[4] - o[6]) * 0.4;
+                    RR += (o[1] + o[3] - o[5] - o[7]) * 0.4;
+                }
+                else fdn.process (0.5 * (L + R) * m.space, wl, wr);
                 L += wl; R += wr;
             }
             if (m.tilt != 0.0f)
             {
                 L = tiltHi[0].process (tiltLo[0].process (L));
                 R = tiltHi[1].process (tiltLo[1].process (R));
+                if (rear != nullptr) { RL = tiltHi[2].process (tiltLo[2].process (RL)); RR = tiltHi[3].process (tiltLo[3].process (RR)); }
             }
             if (m.punch > 0.0001f)
             {
-                const double d = std::abs (L) + std::abs (R);
+                const double d = std::abs (L) + std::abs (R) + std::abs (RL) + std::abs (RR);
                 fastE += (d - fastE) * (d > fastE ? 0.2 : 0.01);
                 slowE += (d - slowE) * (d > slowE ? 0.01 : 0.001);
                 const double g = std::min (3.0, std::max (0.5, std::pow ((fastE + 1.0e-4) / (slowE + 1.0e-4), m.punch * 0.5)));
-                L *= g; R *= g;
+                L *= g; R *= g; RL *= g; RR *= g;
             }
             if (m.width != 1.0f)
             {
@@ -745,19 +936,26 @@ namespace conjure
                 if (--crushCnt <= 0)
                 {
                     const double q = std::exp2 ((double) std::max (2, m.mbits) - 1.0);
-                    heldL = std::round (L * q) / q; heldR = std::round (R * q) / q;
+                    heldS[0] = std::round (L * q) / q; heldS[1] = std::round (R * q) / q;
+                    heldS[2] = std::round (RL * q) / q; heldS[3] = std::round (RR * q) / q;
                     crushCnt = std::max (1, m.mdiv);
                 }
-                L = heldL; R = heldR;
+                L = heldS[0]; R = heldS[1]; RL = heldS[2]; RR = heldS[3];
             }
-            if (m.occlude > 0.0001f) { L = occ[0].process (L) * (1.0 - 0.35 * m.occlude); R = occ[1].process (R) * (1.0 - 0.35 * m.occlude); }
+            if (m.occlude > 0.0001f)
+            {
+                const double og = 1.0 - 0.35 * m.occlude;
+                L = occ[0].process (L) * og; R = occ[1].process (R) * og;
+                if (rear != nullptr) { RL = occ[2].process (RL) * og; RR = occ[3].process (RR) * og; }
+            }
             outL = L; outR = R;
+            if (rear != nullptr) { rear[0] = RL; rear[1] = RR; }
         }
 
     private:
         void release (detail::Voice& v)
         {
-            if (! v.gate) return;               // one-shots ignore note-off
+            if (! v.gate || ! v.held) return;   // one-shots ignore note-off
             v.held = false;
             for (auto& ly : v.lay) if (ly.on) { ly.relT = v.time; ly.endT = v.time + ly.len; }
             double e = v.time;
@@ -794,36 +992,31 @@ namespace conjure
             return seedForTake (baseSeed, idx);
         }
 
-        void applyMaster (const Patch& p)
-        {
-            master = p;
-            if (p.tilt != 0.0f)
-                for (int c = 0; c < 2; ++c) { tiltLo[c].lowShelf (sr, 250.0, p.tilt); tiltHi[c].highShelf (sr, 4000.0, -p.tilt); }
-            for (auto& o : occ) o.set (sr, p.occlude);
-            fdn.set(0.4 + p.size * 1.8, p.decay, p.damp, 1.0);
-            lim.setCeiling (sk::dbToLin (p.ceilingDb));
-            masterApplied = true;
-        }
-
         double sr = 48000.0;
         std::vector<detail::Voice> voices;
         sk::inst::VoicePool<kVoices> pool;
         std::array<Patch, kEvents> patches {};
         Patch master {};
         bool masterApplied = false;
+        int masterSlotIdx = 0;
         bool kit = false; sk::inst::KeyMap keys {}; int rootNote = 60;
         uint32_t baseSeed = 1u, takeCounter = 0;
-        double chokeDecay = 0.99;
+        double chokeDecay = 0.99, glide = 0.002;
         sk::Fdn8 fdn, fdnInit;
-        sk::Limiter lim;
-        sk::Biquad tiltLo[2], tiltHi[2];
-        sk::Occluder occ[2];
+        sk::Limiter lim, limRear;
+        sk::Biquad tiltLo[4], tiltHi[4];
+        sk::Occluder occ[4];
         static constexpr int kPend = 16;
-        struct Pend { int left; int slot; int note; double vel; uint32_t seed; };
+        struct Pend { int left; int slot; int note; double vel; uint32_t seed; double semis; };
         Pend pend[kPend] {};
         int nPend = 0, chainN = 0;
         std::array<ChainStep, kChainMax> chain {};
-        double fastE = 0.0, slowE = 0.0, heldL = 0.0, heldR = 0.0;
+        std::array<std::array<ChainStep, kChainMax>, kKitSlots> kitChain {};
+        std::array<int, kKitSlots> kitChainN {};
+        const float* feed = nullptr;
+        int feedN = 0;
+        float tagA = 0.0f, tagB = 0.0f;
+        double fastE = 0.0, slowE = 0.0, heldS[4] = {};
         int crushCnt = 0;
         // takes: which of K variations of the sound plays next
         int takeMode = 0, takes = 8, lockTake = 1, seqPos = 0, hist[8] = {}, histN = 0, lastTakeIdx = 0, hitCount = 0;

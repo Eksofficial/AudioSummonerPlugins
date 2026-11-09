@@ -49,4 +49,4 @@ set(SUMMONER_DESC_Wayfarer "Footstep generator for games and film: surfaces, foo
 set(SUMMONER_DESC_Alembic "Liquid and fire generator: drips, brooks, boils, crackle, campfires and blazes made from many small events")
 set(SUMMONER_DESC_Liturgy "A deep, cold machine voice intoned on a root note: vocoder, invented machine speech, choir, glitch and metal")
 set(SUMMONER_DESC_Harbinger "Rise-and-impact designer: build, pre-hit gap, hit and tail, composed for stereo, binaural, 5.1 and 7.1 and dragged out as a file")
-set(SUMMONER_DESC_Conjure "Sound-effects instrument for game audio: layered one-shots with seeded variation, RTPC lanes and batch render")
+set(SUMMONER_DESC_Conjure "Sound-effects instrument for game audio: layered one-shots and loops with seeded variation, RTPC lanes, switches and batch render")

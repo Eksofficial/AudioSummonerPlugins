@@ -3,7 +3,8 @@
 // RTPC lanes (plain C++): eight automatable 0..100% lanes ("Speed", "Health", "Distance"...) that each steer
 // up to a few sound parameters, the way game audio middleware does. A route says: lane L moves parameter T from
 // `lo` to `hi` (fractions of T's own range) along a curve. Routes are applied when a hit starts (a snapshot),
-// to the sound the hit plays. They are saved with the session (Dsp::saveExtra).
+// to the sound the hit plays; a held sound (Gate, Loop) follows its lanes while it plays (Live Control).
+// They are saved with the session (Dsp::saveExtra).
 
 #include "ConjureParams.h"
 
@@ -24,6 +25,7 @@ namespace conjure
         if (i < 0 || i >= kNumParams) return false;
         if (params()[i].kind != 0) return false;
         if (i == pKitLow || i == pRoot || i == pTrigVel || i == pTakes || i == pTake || i == pCeiling) return false;
+        if (i == pRepRate || i == pRepJitter || i == pTrigThresh || i == pLfo1Rate || i == pLfo2Rate) return false;   // read as they are, not per hit
         if (i >= pLane1 && i <= pLane8) return false;
         return true;
     }

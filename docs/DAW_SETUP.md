@@ -61,4 +61,4 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Alembic | Generator | Liquid and fire generator: drips, brooks, boils, crackle, campfires and blazes made from many small events |
 | Liturgy | Fx, Modulation | A deep, cold machine voice intoned on a root note: vocoder, invented machine speech, choir, glitch and metal |
 | Harbinger | Generator, Spatial | Rise-and-impact designer: build, pre-hit gap, hit and tail, composed for stereo, binaural, 5.1 and 7.1 and dragged out as a file |
-| Conjure | Synth (Instrument) | Sound-effects instrument for game audio: layered one-shots with seeded variation, RTPC lanes and batch render |
+| Conjure | Synth (Instrument) | Sound-effects instrument for game audio: layered one-shots and loops with seeded variation, RTPC lanes, switches and batch render |

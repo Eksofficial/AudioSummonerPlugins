@@ -56,11 +56,28 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.1.4 | | |
 | Hollow | 1.0.3 | | |
 | Pan71 | 1.0.4 | Sieve | 1.2.0 |
-| Conjure | 1.0.0 | | |
+| Conjure | 1.1.0 | | |
 
 ## Changelog
 Newest first.
 
+### Conjure 1.1.0 (2026-11-09, not built or auditioned yet)
+The v2 list in `docs/CONJURE.md` (all but paid Rack entries and real VST3 hosting), and a review pass.
+- **Loop sounds**: a Loop (latch) switch; a key (or SUMMON / Trigger) starts the sound, the same key stops it, note-off is ignored. Five loop presets (Engine, Hum, Wind, Aura, Fire). **Loop render**: the sound held, cut and crossfaded into a seamless WAV with a loop marker.
+- **Live Control**: a held sound (Gate or Loop) follows the RTPC lanes, the mods and its own controls while it plays (every 64 samples, levels glide); one-shots stay snapshots. The master (tone, room, width, occlude, ceiling) now follows the controls at once, not only at the next hit.
+- **Mod page**: two LFOs and eight mods. Sources: Velocity, Note, Random, Take, Combo (hits in quick succession), Beat, LFO 1, LFO 2, Input level. Targets and curves as for routes; amount is a share of the target's range, either way.
+- **Switch page**: two switches of four states (Switch A / B are automatable), eight overrides per state on any sound parameter, generators and FX types included. Ready-made state sets (Surface, Size, Element) built from the current sound, and Learn (change the sound, store the changes as a state). **Switch render**: one file per combination plus a json.
+- **Feed generator**: a layer can play your own sound (record the plugin's input, or load a file; up to 6 s, saved with the session). Pitch, key follow, envelopes, filter and FX apply; Control 1 is the start point, Control 2 the scatter per hit.
+- **Audio trigger**: a sharp start on the plugin's input plays the sound (threshold, velocity from level). **Auto-repeat**: free (Hz) or tempo-synced, with jitter, while a key or Trigger is held.
+- **Kit mode**: a chain per kit key (a key can be followed by other keys).
+- **Surround**: on a 5.1 / 7.1 track each layer's new Depth control moves it from the front pair to the surrounds (sides and rears in 7.1); the room spreads to the back; LFE from the kit's LFE amount. Stereo is unchanged and ignores Depth. The Rack processes the front pair only. Renders can be 5.1 / 7.1 (one file, or one per speaker).
+- **Rune codes** are now `CNJ2-...` and loading one (or casting a name) also sets the plugin's seed, so the takes match where the code was made. 1.0 codes (`CNJ1`) are not read.
+- **Presets**: 66 (was 31): six per event, five loops, Init.
+- Fixes from the review: Lock Randomness no longer wipes the kit keys, chain, routes and Rack on every play start (the engine restarts, your setup stays); kit keys play their sound at its own pitch (they were transposed by the distance between the key and the Root Key); assigning the current sound to a kit key checks the key number; a layer's filter cutoff is kept under Nyquist; parameter changes no longer rebuild all 16 kit sounds on the audio thread (each hit's patch is built when it starts).
+- Parameters: 190 (was 172); the session's extra state is version 5 (version 4, from 1.0.0, is not read: nothing has shipped).
+- Rack: the built-in Behemoth is now its 1.3.0 engine (Shape, Sustain, Wobble, Drive).
+- Kit: `SkProcessor::setSeed` (opt-in; nothing else uses it). Conjure now uses kit memory (one slot) for the Feed sample.
+- Offline tests: the four from 1.0.0 updated, and `t_v2` (loops, live control, mods, switches, Feed, audio trigger, repeat, kit chains, surround, the new renders, repeatability; 8 held voices with 8 running mods in 7.1: about 30% of a core). Chromatic stereo output is bit-identical to 1.0.0 for every event. Editor and processor: syntax-checked against JUCE 8.0.6 only.
 ### Harbinger 1.1.0: full-frame editor and editable speaker routes (2026-11-09, not built or auditioned yet)
 - New editor on the kit's big frame (`SkUI.h`, Grimoire in storm-blue and bone, Classic as dark ink). Pages BUILD, HIT, TAIL, SPACE, OUTPUT. A timeline of every layer (Noise sweep, Shepard rise, Pulses, Reverse swell, Scrape, Boom, Crack, Body, Tail) with the hit marker and a moving playhead; a circular 7.1 speaker map with a live dot per layer. Macro knobs (Length, Intensity, Brightness, Weight, Tail, Gap, Spread) sit under the map; Length swaps to Bars in Bars mode. Audition, ARM INPUT, NEW SEED and the drag-out chip on every page except SPACE.
 - **Editable speaker routes (new parameters, appended, automatable):** for 8 routes (`noise`, `shep`, `pulse`, `rev`, `scrape`, `crack`, `body`, `tail`) a Motion (Auto, Static, Orbit cw, Orbit ccw, Converge, Diverge, Front-to-back, Back-to-front), start and end angle (-180..180) and distance (0..100%), and Width; plus `sub_width` and `boom_width`. Select a layer from the map, its timeline lane or the list; drag its START and END handles; double-click resets; RESET ROUTE and RESET ALL on SPACE. Sub swell and Boom stay on the front pair plus LFE and only take Width. Edits apply to the next audition or render.

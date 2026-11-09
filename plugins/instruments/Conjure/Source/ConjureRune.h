@@ -3,12 +3,13 @@
 // Rune codes (plain C++): a sound as a short text you can paste, and a name that always makes the
 // same sound.
 //
-//   encode (v, seed) -> "CNJ1-XXXXX-XXXXX-..."     decode (text, v, seed) -> false if damaged or not a rune
+//   encode (v, seed) -> "CNJ2-XXXXX-XXXXX-..."     decode (text, v, seed) -> false if damaged or not a rune
 //   fromName ("Fireball of Doom", v, seed)         the same name gives the same sound everywhere
 //
 // A code holds only what differs from the defaults (sound parameters: layers, FX, master, macros, Era,
 // variation, takes, gate, choke), each value in 16 bits, plus the seed and a checksum.
-// Not in a code: mode, keys, trigger, ceiling (those belong to your setup, not the sound).
+// Not in a code: mode, keys, trigger, ceiling, audio trigger, the switch positions (those belong to your
+// setup, not the sound), and what is saved beside the parameters (routes, mods, switch overrides, your sample).
 
 #include "ConjureParams.h"
 #include <cstdint>
@@ -18,7 +19,8 @@ namespace conjure { namespace rune
 {
     inline bool isSoundParam (int i)
     {
-        return i != pMode && i != pKitLow && i != pRoot && i != pTrigger && i != pTrigVel && i != pCeiling;
+        return i != pMode && i != pKitLow && i != pRoot && i != pTrigger && i != pTrigVel && i != pCeiling
+            && i != pAudioTrig && i != pTrigThresh && i != pSwitchA && i != pSwitchB;
     }
 
     //==========================================================================
@@ -69,7 +71,7 @@ namespace conjure { namespace rune
         const uint16_t crc = crc16 (b);
         b.push_back ((uint8_t) (crc & 0xff)); b.push_back ((uint8_t) (crc >> 8));
 
-        std::string out = "CNJ1-";
+        std::string out = "CNJ2-";
         uint32_t acc = 0; int bits = 0, n = 0;
         auto emit = [&] (int sym) { if (n > 0 && n % 5 == 0) out += '-'; out += alphabet()[sym]; ++n; };
         for (uint8_t x : b) { acc = (acc << 8) | x; bits += 8; while (bits >= 5) { emit ((int) ((acc >> (bits - 5)) & 31)); bits -= 5; } acc &= (1u << bits) - 1u; }
@@ -82,7 +84,7 @@ namespace conjure { namespace rune
         using namespace detail3;
         std::string s;
         for (char c : text) { if (c == '-' || c == ' ' || c == '\n' || c == '\r' || c == '\t') continue; s += (char) std::toupper ((unsigned char) c); }
-        if (s.compare (0, 4, "CNJ1") != 0) return false;
+        if (s.compare (0, 4, "CNJ2") != 0) return false;
         std::vector<uint8_t> b;
         uint32_t acc = 0; int bits = 0;
         for (size_t i = 4; i < s.size(); ++i)
@@ -200,7 +202,7 @@ namespace conjure { namespace rune
             if (y.gen != gOff)
             {
                 int cand[gCount], c = 0;
-                for (int g = 1; g < gCount; ++g) if (roleOf (g) == roleOf (y.gen) && g != y.gen) cand[c++] = g;
+                for (int g = 1; g < gSynthCount; ++g) if (roleOf (g) == roleOf (y.gen) && g != y.gen) cand[c++] = g;
                 if (c > 0) y.gen = cand[r.below (c)];
             }
         }

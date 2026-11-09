@@ -1,4 +1,4 @@
-# Conjure (built: all nine steps; not compiled in CI or auditioned yet)
+# Conjure (1.1.0: v1 and most of the v2 list built; not compiled in CI or auditioned yet)
 
 An instrument that plays game events, not notes. Free. VST3 instrument, group
 `instruments` (`plugins/instruments/Conjure/`). Grimoire-inspired new UI.
@@ -6,7 +6,7 @@ An instrument that plays game events, not notes. Free. VST3 instrument, group
 ## Decisions so far
 - Kit gets an opt-in instrument layer (`SkInstrument.h`): MIDI in, `IS_SYNTH`,
   trigger queue to the engine, no audio input. Existing plugins unchanged.
-- Kit mode (one key per event) in v1. Loops and surround are v2.
+- Kit mode (one key per event) in v1. Loops and surround came in 1.1.0 (see below).
 - v1 headline features: Rune codes, Evolve, Era, Chain, Hum-to-sound.
 - Rack of Summoner FX the user owns (3 slots). Shared reverb. 4 FX slots per layer.
 
@@ -102,6 +102,8 @@ Render, Codex (help). `fillView` draws the last hit.
 
 ## Risks / open
 - Nothing auditioned yet; macro mappings will need listening notes.
+- 1.1.0 changed how a patch reaches the engine (built per hit, not per parameter change): the first CI build and a
+  session with Lock Randomness on are the first real test of it.
 - Parameter count: 4 layers x ~12 + 16 FX slots x 3 + macros, lanes, master is
   roughly 120. Decide which are host-automatable (macros, lanes, key controls)
   vs saved-only.
@@ -109,17 +111,33 @@ Render, Codex (help). `fillView` draws the last hit.
 - Hum-to-sound needs audio input, which an instrument normally lacks; confirm
   the host gives a sidechain/input bus or use a record-in-plugin button.
 
-## v2 list (everything deferred or promised for later)
-1. **Loops**: seamless loops for engines, hums and ambience (loop point with crossfade, loop render).
-2. **Surround**: 5.1 / 7.1 output through the kit's `SkSpatial.h` (placement per layer, a ladder per speaker).
-3. **Mod page (like Inferno's MOD)**: sources picked per route, not only lanes. Per hit: Velocity, Note, Random, Take number, Beat position, Hit counter, LFO 1 and LFO 2 (free-running, sampled when the hit starts), Input level (from the optional audio input). Targets and curves as in the RTPC routes (8 slots, source / target / amount). Continuous modulation once loops and Gate sounds exist.
-4. **RTPC live mode**: lanes (and mod sources) move a Gate / looping sound while it plays, not only when the hit starts.
-5. **Switches**: middleware-style discrete selectors (Surface = grass / stone / wood / metal, Size = small / large) that swap generators; the ladder render exports every switch combination.
-6. **Feed layer**: a fifth layer source that plays your own sound from a memory slot, or one built from the input with `SkForge`.
-7. **Audio-triggered mode**: a transient on the optional input fires hits (velocity from level), to replace or layer drums and game captures.
-8. **Auto-repeat**: a tempo-synced or free-running trigger with a random offset (footsteps, drips, sparks).
-9. **Chain in Kit mode**: a chain per kit key (v1 has one chain, Chromatic only).
-10. **Seeds in rune codes**: loading a code also sets the take seed (needs a kit hook).
-11. **Paid Rack entries**: license checks for Bonecrawl / It's Coming if they become paid (and Batch I plugins if wanted); more entries as plugins are added.
-12. **Real VST3 hosting** in the Rack (any plugin, not only the Summoner ones): large, risky, maybe.
-13. **More presets**: about 60 planned (6 to 8 per event); v1 has 31, to grow from listening notes.
+## 1.1.0: what was added (the old v2 list)
+Order for every hit: the sound (live parameters, a kit key's sound or a chain step's) -> switch overrides -> RTPC
+routes -> mods -> macros -> Era. The wrapper builds that patch when the hit starts (`HitHook`), and again every
+64 samples for held sounds when Live Control is on.
+
+| # | Feature | Where | Notes |
+|---|---|---|---|
+| 1 | Loops | `Patch::loop`, `pLoop`; `render::renderLoops` | Latched: same key stops it; Trigger off stops it; all-notes-off stops it. Loop render: pre-roll, cut, equal-power crossfade, `smpl` chunk. |
+| 2 | Surround | `Layer::depth`, `Engine::processPre(..., rear)` | Stereo core plus a rear pair: Depth sends a layer back, Pan keeps left/right. 5.1: rear pair = Ls/Rs. 7.1: shared by sides and rears. Centre is silent. Rack on the front only (the rear waits for its latency). |
+| 3 | Mod page | `ConjureMod.h` | 8 mods, 9 sources, 2 LFOs (Sine, Triangle, Ramp, Square, Random). Added after RTPC. |
+| 4 | Live | `Engine::liveUpdate`, `setMaster`, `pLive` | Never changes a playing layer's generator, FX types or start delay; a layer that was off stays off. |
+| 5 | Switches | `ConjureMod.h` (`SwitchDef`), `render::renderSwitches` | 2 switches x 4 states x 8 overrides; templates Surface / Size / Element; Learn in the editor. |
+| 6 | Feed | `gFeed`, kit memory (1 slot, 6 s) | Record or load; never picked by Vary Swap, Evolve or names. |
+| 7 | Audio trigger | `pAudioTrig`, `pTrigThresh` | Fast/slow envelope, 70 ms hold-off, velocity from the peak in the first 3 ms. |
+| 8 | Auto-repeat | `pRepeat`, `pRepRate`, `pRepDiv`, `pRepJitter` | Starts counting at the key press (not locked to the bar). Skipped while a Loop sound is held. |
+| 9 | Kit chains | `KitChains`, `Engine::setKitChain` | A follow-up key does not start its own chain. |
+| 10 | Rune seeds | `SkProcessor::setSeed` | Codes are `CNJ2`. |
+| 13 | Presets | `factoryPatches()` | 66: 6 per event, 5 loops, Init. |
+
+Tests: `tests/t_v2.cpp`. Parameters: 190. Extra state: `conjure-kit 5`.
+
+## Still open (v3 list)
+1. **Paid Rack entries**: license checks for Bonecrawl / It's Coming if they become paid; more entries as plugins are added.
+2. **Real VST3 hosting** in the Rack: large, risky, maybe.
+3. **Rack in surround**: the Rack is stereo, so the rear pair bypasses it.
+4. **Centre channel**: nothing goes to C yet (a per-layer "to centre" amount would suit dialogue-like and UI sounds).
+5. **Mods and RTPC on Rack parameters**.
+6. **Feed**: one sample for the whole plugin; a sample per layer or per kit key, and loop points inside the sample, would need more memory slots.
+7. **Auto-repeat on the grid** (start on the next division instead of at the key press).
+8. **Listening pass**: macro tables, the 35 new presets, the switch templates and the loop presets' levels are untuned.

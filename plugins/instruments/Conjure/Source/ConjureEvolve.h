@@ -46,9 +46,10 @@ namespace conjure { namespace evolve
                 const int local = (i - kGlobal) % kLayerStride;
                 if (local == lGen)
                 {
-                    if (cur == gOff) { if (r.chance (0.1 * amount)) child[i] = (float) (1 + r.below (gCount - 1)); continue; }
+                    if (cur == gOff) { if (r.chance (0.1 * amount)) child[i] = (float) (1 + r.below (gSynthCount - 1)); continue; }
+                    if (cur >= gSynthCount) continue;                    // your own sample stays
                     int cand[gCount], c = 0;
-                    for (int g = 1; g < gCount; ++g) if (roleOf (g) == roleOf (cur) && g != cur) cand[c++] = g;
+                    for (int g = 1; g < gSynthCount; ++g) if (roleOf (g) == roleOf (cur) && g != cur) cand[c++] = g;
                     if (c > 0 && r.chance (0.5 + 0.5 * amount)) child[i] = (float) cand[r.below (c)];
                     else if (r.chance (0.05 * amount)) child[i] = (float) gOff;
                 }
