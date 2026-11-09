@@ -644,7 +644,21 @@ namespace conjure
             }
         }
 
+        // process = processPre (voices and master built-ins) then processPost (the limiter). The Rack sits between them.
         void process (double& outL, double& outR)
+        {
+            processPre (outL, outR);
+            processPost (outL, outR);
+        }
+
+        void processPost (double& l, double& r)
+        {
+            double a, b;
+            lim.process (l, r, a, b);
+            l = a; r = b;
+        }
+
+        void processPre (double& outL, double& outR)
         {
             for (int i = 0; i < nPend;)
             {
@@ -737,7 +751,7 @@ namespace conjure
                 L = heldL; R = heldR;
             }
             if (m.occlude > 0.0001f) { L = occ[0].process (L) * (1.0 - 0.35 * m.occlude); R = occ[1].process (R) * (1.0 - 0.35 * m.occlude); }
-            lim.process (L, R, outL, outR);
+            outL = L; outR = R;
         }
 
     private:

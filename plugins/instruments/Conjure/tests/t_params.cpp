@@ -235,7 +235,7 @@ int main()
         CHECK (d2.kitMap().snap[3] && d2.kitMap().idx[4] == 2, "state not restored");
         CHECK (d2.saveExtra() == text, "saved state not stable");
         CHECK (! d2.loadExtra ("garbage"), "garbage accepted");
-        CHECK (! d2.loadExtra ("conjure-kit 3\nk 99 p 1\n"), "bad key accepted");
+        CHECK (! d2.loadExtra ("conjure-kit 4\nk 99 p 1\n"), "bad key accepted");
         d.reset(); d.regenerate (5); const auto a = run (d, v, 39, 2.0);
         d2.reset(); d2.regenerate (5); const auto b = run (d2, v, 39, 2.0);
         CHECK (hashOf (a.l) == hashOf (b.l), "restored kit key 3 sounds different");

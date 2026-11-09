@@ -12,6 +12,7 @@
 //                        2 note on (note a, velocity b)    3 note off (note a)
 //                        4 chain step a = factory preset b   5 chain step a: field b (0 delay ms, 1 semis, 2 gain dB, 3 chance) = c
 //                        6 chain length = a   7 chain step a = a snapshot of the current sound
+//                        10 rack slot a = entry b (-1 empty)   11 rack slot a: parameter b = c   12 rack slot a: that plugin's preset b
 //                        8 RTPC route a: field b (0 lane, 1 target parameter, 2 lo, 3 hi, 4 curve) = c   9 route count = a
 // command(100 + k): assign the current sound to kit key k.
 //
@@ -19,6 +20,7 @@
 
 #include "ConjureParams.h"
 #include "ConjureRtpc.h"
+#include "ConjureRack.h"
 #include "SkSpatial.h"
 #include <atomic>
 #include <cstdio>
@@ -29,6 +31,15 @@
 namespace conjure
 {
     constexpr int kKitKeys = kKitSlots;
+
+    // an atomic flag that copies as false (the engine is copied to restart it, see Lock Randomness)
+    struct Flag
+    {
+        std::atomic<bool> v { false };
+        Flag() = default;
+        Flag (const Flag&) {}
+        Flag& operator= (const Flag&) { v.store (false); return *this; }
+    };
     constexpr int kWaveBins = 128;
 
     struct KitMap
@@ -66,6 +77,15 @@ namespace conjure
             float wave[kWaveBins] = {};       // peak envelope of the last hit, 30 ms per bin
             int voices = 0, take = 1, hits = 0;
             unsigned int seed = 0;
+            // what the other pages show
+            int chainN = 0, chainPreset[kChainMax] = {}, routeN = 0;
+            bool chainSnap[kChainMax] = {};
+            ChainStep chainStep[kChainMax];
+            Route route[kRoutes];
+            rack::State rack;
+            unsigned rackOwned = 0;
+            int kitPreset[kKitSlots] = {};
+            bool kitSnap[kKitSlots] = {};
         };
 
         void prepare (double sampleRate)
@@ -84,18 +104,20 @@ namespace conjure
                 presetVec.push_back (std::move (v));
             }
             have = false; dirty = true;
+            rackFx.prepare (sr, rack::ownedMask().load());
             reset();
         }
 
         void reset()
         {
-            eng.reset(); binPos = 0; binFill = 0; lastHits = 0;
+            eng.reset(); rackFx.reset(); binPos = 0; binFill = 0; lastHits = 0;
             std::fill (std::begin (wave), std::end (wave), 0.0f);
             lvl = 0; have = false; dirty = true; trigOn = false; trigNote = -1;
         }
         void regenerate (unsigned int seed) { eng.regenerate (seed); }
         void setOutput (sk::OutMode, double) {}
-        int getLatencySamples() const { return eng.latency(); }
+        int getLatencySamples() const { return eng.latency() + rackFx.latency(); }
+        int maxLatencySamples() const { return eng.latency() + rackFx.maxLatency(); }
         void command (int c) { if (c >= 100 && c < 100 + kKitKeys) assignCurrent (c - 100); }
 
         void event (int type, float a, float b, float c)
@@ -131,6 +153,9 @@ namespace conjure
                     }
                     break;
                 case 9: rtpc.n = std::max (0, std::min (kRoutes, ia)); dirty = true; break;
+                case 10: rackFx.setSlot (ia, ib); break;
+                case 11: rackFx.setValue (ia, ib, c); break;
+                case 12: rackFx.applyPreset (ia, ib); break;
                 case 6: chain.n = std::max (0, std::min (kChainMax, ia)); dirty = true; break;
                 case 7: if (ia >= 0 && ia < kChainMax && have) { chain.snap[ia] = true; std::memcpy (chain.v[ia], last, sizeof (float) * kNumParams); dirty = true; } break;
                 default: break;
@@ -169,7 +194,9 @@ namespace conjure
         {
             (void) inL; (void) inR;
             double l, r;
-            eng.process (l, r);
+            eng.processPre (l, r);
+            rackFx.process (l, r);
+            eng.processPost (l, r);
             for (int c = 0; c < sk::MaxOut; ++c) out[c] = 0.0;
             out[0] = l; out[1] = r;
 
@@ -192,6 +219,11 @@ namespace conjure
         {
             vw.level = lvl;
             std::memcpy (vw.wave, wave, sizeof (wave));
+            vw.chainN = chain.n; vw.routeN = rtpc.n;
+            for (int i = 0; i < kChainMax; ++i) { vw.chainPreset[i] = chain.idx[i]; vw.chainSnap[i] = chain.snap[i]; vw.chainStep[i] = chain.step[i]; }
+            for (int i = 0; i < kRoutes; ++i) vw.route[i] = rtpc.r[i];
+            for (int i = 0; i < kKitSlots; ++i) { vw.kitPreset[i] = kit.idx[i]; vw.kitSnap[i] = kit.snap[i]; }
+            vw.rack = rackFx.current(); vw.rackOwned = rackFx.owned();
             vw.voices = eng.activeVoices(); vw.take = eng.lastTake(); vw.hits = eng.hits(); vw.seed = eng.lastSeed();
         }
 
@@ -199,21 +231,22 @@ namespace conjure
         // Kit keys and the chain are saved with the session (text).
         std::string saveExtra() const
         {
-            return stagedReady.load (std::memory_order_acquire) ? encode (staged, stagedChain, stagedRtpc) : encode (kit, chain, rtpc);
+            return stagedReadyFlag.v.load (std::memory_order_acquire) ? encode (staged, stagedChain, stagedRtpc, stagedRack) : encode (kit, chain, rtpc, rackFx.current());
         }
         bool loadExtra (const std::string& t)
         {
-            if (stagedReady.load (std::memory_order_acquire)) return false;
-            KitMap n; ChainDef c; RtpcDef r;
-            if (! decode (t, n, c, r)) return false;
-            staged = n; stagedChain = c; stagedRtpc = r;
-            stagedReady.store (true, std::memory_order_release);
+            if (stagedReadyFlag.v.load (std::memory_order_acquire)) return false;
+            KitMap n; ChainDef c; RtpcDef r; rack::State x;
+            if (! decode (t, n, c, r, x)) return false;
+            staged = n; stagedChain = c; stagedRtpc = r; stagedRack = x;
+            stagedReadyFlag.v.store (true, std::memory_order_release);
             return true;
         }
 
         const KitMap& kitMap() const { return kit; }
         const ChainDef& chainDef() const { return chain; }
         const RtpcDef& rtpcDef() const { return rtpc; }
+        const rack::State& fillViewRack() const { return rackFx.current(); }
         const Engine& engine() const { return eng; }
         Engine& engine() { return eng; }
 
@@ -288,10 +321,10 @@ namespace conjure
         }
         void takeInStaged()
         {
-            if (stagedReady.load (std::memory_order_acquire))
+            if (stagedReadyFlag.v.load (std::memory_order_acquire))
             {
-                kit = staged; chain = stagedChain; rtpc = stagedRtpc;
-                stagedReady.store (false, std::memory_order_release);
+                kit = staged; chain = stagedChain; rtpc = stagedRtpc; rackFx.setState (stagedRack);
+                stagedReadyFlag.v.store (false, std::memory_order_release);
                 dirty = true;
             }
         }
@@ -306,10 +339,10 @@ namespace conjure
             for (int i = 0; i < kNumParams; ++i) { double d = 0; if (! (in >> d)) return false; v[i] = (float) d; }
             return true;
         }
-        static std::string encode (const KitMap& m, const ChainDef& c, const RtpcDef& rt)
+        static std::string encode (const KitMap& m, const ChainDef& c, const RtpcDef& rt, const rack::State& rk)
         {
             std::ostringstream o;
-            o << "conjure-kit 3\n";
+            o << "conjure-kit 4\n";
             for (int k = 0; k < kKitKeys; ++k)
             {
                 if (! m.snap[k]) { o << "k " << k << " p " << m.idx[k] << "\n"; continue; }
@@ -333,13 +366,23 @@ namespace conjure
                 std::snprintf (b, sizeof b, "%d %d %.9g %.9g %d", r.lane, r.target, (double) r.lo, (double) r.hi, r.curve);
                 o << "q " << i << " " << b << "\n";
             }
+            for (int sl = 0; sl < rack::kSlots; ++sl)
+            {
+                o << "x " << sl << " " << rk.entry[sl];
+                if (rk.entry[sl] >= 0)
+                {
+                    char b[32];
+                    for (int i = 0; i < rack::kMaxParams; ++i) { std::snprintf (b, sizeof b, " %.9g", (double) rk.v[sl][i]); o << b; }
+                }
+                o << "\n";
+            }
             return o.str();
         }
-        static bool decode (const std::string& t, KitMap& m, ChainDef& c, RtpcDef& rt)
+        static bool decode (const std::string& t, KitMap& m, ChainDef& c, RtpcDef& rt, rack::State& rk)
         {
             std::istringstream in (t);
             std::string tag; int ver = 0;
-            if (! (in >> tag >> ver) || tag != "conjure-kit" || ver != 3) return false;
+            if (! (in >> tag >> ver) || tag != "conjure-kit" || ver != 4) return false;
             std::string w;
             while (in >> w)
             {
@@ -369,6 +412,13 @@ namespace conjure
                     if (lane < 0 || lane >= kLanes || curve < 0 || curve >= cCurveCount || (target != -1 && ! isRouteTarget (target))) return false;
                     rt.r[i] = { lane, target, (float) lo, (float) hi, curve };
                 }
+                else if (w == "x")
+                {
+                    int sl = -1, e = -1;
+                    if (! (in >> sl >> e) || sl < 0 || sl >= rack::kSlots || e < -1 || e >= rack::kEntries) return false;
+                    rk.entry[sl] = e;
+                    if (e >= 0) for (int i = 0; i < rack::kMaxParams; ++i) { double d; if (! (in >> d)) return false; rk.v[sl][i] = (float) d; }
+                }
                 else return false;
             }
             return true;
@@ -380,7 +430,9 @@ namespace conjure
         KitMap kit, staged;
         ChainDef chain, stagedChain;
         RtpcDef rtpc, stagedRtpc;
-        std::atomic<bool> stagedReady { false };
+        rack::State stagedRack;
+        rack::Rack rackFx;
+        Flag stagedReadyFlag;
         float last[kNumParams] = {};
         bool have = false, dirty = true, trigOn = false;
         int trigNote = -1;

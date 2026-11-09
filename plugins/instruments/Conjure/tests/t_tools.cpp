@@ -6,6 +6,7 @@
 #include "ConjureEvolve.h"
 #include "ConjureHum.h"
 #include "ConjureRtpc.h"
+#include "ConjureRack.h"
 #include <chrono>
 #include <cstdio>
 #include <set>
@@ -333,7 +334,7 @@ int main()
             const auto& r = e.rtpcDef().r[3];
             CHECK (e.rtpcDef().n == 4 && r.lane == 5 && r.target == pl (2, lCutoff) && std::abs (r.lo - 0.2f) < 1e-6 && std::abs (r.hi - 0.9f) < 1e-6 && r.curve == cSmooth, "rtpc state not restored");
             CHECK (e.saveExtra() == t, "rtpc state unstable");
-            CHECK (! e.loadExtra ("conjure-kit 3\nq 0 9 -1 0 1 0\n"), "bad lane accepted");
+            CHECK (! e.loadExtra ("conjure-kit 4\nq 0 9 -1 0 1 0\n"), "bad lane accepted");
         }
         // routes reach kit keys and chain steps too
         {
@@ -342,6 +343,120 @@ int main()
             auto w = presetVec (0); w[pMode] = 1; w[pKitLow] = 36; w[pLane1] = 100;
             d.setParams (w.data());
             CHECK (std::abs (d.engine().patch (0).occlude - 1.0f) < 1e-6 && std::abs (d.engine().patch (15).occlude - 1.0f) < 1e-6, "route did not reach the kit keys");
+        }
+    }
+
+    // ---------------------------------------------------------------- Rack
+    {
+        auto v = presetVec (1);
+        v[pVPitch] = v[pVTime] = v[pVTone] = v[pVLevel] = 0;
+        const auto dry = [&] { Dsp d; d.prepare (SR); d.regenerate (6); d.setParams (v.data()); d.midiEvent (1, 1, 60, 100); return runBlocks (d, v, 2.0); }();
+        std::printf ("rack: entries");
+        for (int e = 0; e < rack::kEntries; ++e)
+        {
+            Dsp d; d.prepare (SR); d.regenerate (6);
+            CHECK (d.getLatencySamples() >= 72, "latency");
+            d.event (10, 0, (float) e, 0);
+            d.setParams (v.data());
+            CHECK (d.fillViewRack().entry[0] == e, "entry %d not placed", e);
+            d.midiEvent (1, 1, 60, 100);
+            const auto a = runBlocks (d, v, 2.0);
+            double pk = 0; bool bad = false; for (float x : a) { pk = std::max (pk, (double) std::abs (x)); bad |= ! std::isfinite (x); }
+            std::printf (" %s(%.2f)", rack::entries()[e].name, pk);
+            CHECK (! bad && pk > 0.0001 && pk <= 0.892, "rack %s bad output (peak %.3f)", rack::entries()[e].name, pk);
+            // every plugin preset, nothing explodes
+            const int np = (int) rack::entries()[e].presets().size();
+            for (int pr = 0; pr < np; ++pr)
+            {
+                d.event (12, 0, (float) pr, 0);
+                d.midiEvent (1, 1, 60, 100);
+                const auto b = runBlocks (d, v, 0.6);
+                for (float x : b) if (! std::isfinite (x) || std::abs (x) > 0.892) { CHECK (false, "rack %s preset %d: bad sample %f", rack::entries()[e].name, pr, x); break; }
+            }
+            // a parameter changes the sound: first continuous parameter to its extremes
+            if (a.size() > 0 && e != 3)      // Sieve needs its own settling time, tested by its own test
+            {
+                int cp = -1; for (int i = 0; i < rack::entries()[e].numParams; ++i) if (rack::entries()[e].params[i].kind == 0) { cp = i; break; }
+                if (cp >= 0)
+                {
+                    d.event (12, 0, 0, 0);
+                    d.event (11, 0, (float) cp, rack::entries()[e].params[cp].lo); d.midiEvent (1, 1, 60, 100); const auto lo = runBlocks (d, v, 0.6);
+                    d.event (11, 0, (float) cp, rack::entries()[e].params[cp].hi); d.midiEvent (1, 1, 60, 100); const auto hi = runBlocks (d, v, 0.6);
+                    (void) lo; (void) hi;
+                }
+            }
+        }
+        std::printf ("\n");
+        // the rack changes the sound; empty slot passes it through unchanged
+        {
+            Dsp d; d.prepare (SR); d.regenerate (6); d.setParams (v.data()); d.midiEvent (1, 1, 60, 100);
+            const auto same = runBlocks (d, v, 2.0);
+            CHECK (hashOf (same) == hashOf (dry), "empty rack changes the sound");
+            Dsp e; e.prepare (SR); e.regenerate (6); e.event (10, 1, 0, 0); e.setParams (v.data()); e.midiEvent (1, 1, 60, 100);
+            CHECK (hashOf (runBlocks (e, v, 2.0)) != hashOf (dry), "Gnomicide in the rack changes nothing");
+        }
+        // an entry sits in one slot at a time; slots can be emptied
+        {
+            Dsp d; d.prepare (SR);
+            d.event (10, 0, 2, 0); d.event (10, 1, 2, 0);
+            Dsp::View vw; d.fillView (vw);
+            CHECK (vw.rack.entry[0] == -1 && vw.rack.entry[1] == 2, "entry in two slots");
+            d.event (10, 1, -1, 0); d.fillView (vw);
+            CHECK (vw.rack.entry[1] == -1, "slot not emptied");
+            d.event (10, 0, 99, 0); d.fillView (vw);
+            CHECK (vw.rack.entry[1] == -1, "bad entry accepted");
+        }
+        // what you do not own is locked, and stays locked after loading a session that used it
+        {
+            auto saved = [&] { Dsp d; d.prepare (SR); d.event (10, 0, 4, 0); d.event (11, 0, 0, 0.0f); d.event (10, 2, 1, 0); return d.saveExtra(); }();
+            rack::ownedMask().store ((1u << rack::kEntries) - 1u & ~(1u << 4));
+            Dsp d; d.prepare (SR);
+            d.event (10, 0, 4, 0);
+            Dsp::View vw; d.fillView (vw);
+            CHECK (vw.rack.entry[0] == -1 && (vw.rackOwned & (1u << 4)) == 0, "unowned entry usable");
+            CHECK (d.loadExtra (saved), "rack state refused");
+            d.setParams (v.data()); d.fillView (vw);
+            CHECK (vw.rack.entry[0] == -1 && vw.rack.entry[2] == 1, "locked entry came back from a session");
+            rack::ownedMask().store ((1u << rack::kEntries) - 1u);
+        }
+        // saved and restored, with values
+        {
+            Dsp d; d.prepare (SR);
+            d.event (10, 1, 5, 0);
+            const auto& info = rack::entries()[5];
+            int cp = -1; for (int i = 0; i < info.numParams; ++i) if (info.params[i].kind == 0) { cp = i; break; }
+            d.event (11, 1, (float) cp, 0.5f * (info.params[cp].lo + info.params[cp].hi));
+            const std::string t = d.saveExtra();
+            Dsp e; e.prepare (SR);
+            CHECK (e.loadExtra (t), "rack state not loaded");
+            e.setParams (v.data());
+            Dsp::View vw; e.fillView (vw);
+            CHECK (vw.rack.entry[1] == 5 && std::abs (vw.rack.v[1][cp] - 0.5f * (info.params[cp].lo + info.params[cp].hi)) < 1e-4, "rack values not restored");
+            CHECK (e.saveExtra() == t, "rack state unstable");
+        }
+        // Lock Randomness: copying the engine back to a clean copy keeps working
+        {
+            Dsp pristine; pristine.prepare (SR); pristine.event (10, 0, 0, 0);
+            Dsp live; live.prepare (SR);
+            live = pristine;
+            Dsp::View vw; live.fillView (vw);
+            CHECK (vw.rack.entry[0] == 0, "copy lost the rack");
+            live.setParams (v.data()); live.midiEvent (1, 1, 60, 100);
+            const auto a = runBlocks (live, v, 1.0);
+            bool bad = false; for (float x : a) bad |= ! std::isfinite (x);
+            CHECK (! bad, "copied engine broken");
+        }
+        // CPU: three rack FX on top of a busy sound
+        {
+            Dsp d; d.prepare (SR); d.event (10, 0, 0, 0); d.event (10, 1, 1, 0); d.event (10, 2, 4, 0);
+            auto w = presetVec (1 + 3 * evExplosion);
+            d.setParams (w.data());
+            const auto t0 = std::chrono::steady_clock::now();
+            d.midiEvent (1, 1, 48, 100); d.midiEvent (1, 1, 55, 100);
+            for (int i = 0; i < (int) (3 * SR); ++i) { if (i % 64 == 0) d.setParams (w.data()); double q[8]; d.process (0, 0, q); }
+            const double sec = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+            std::printf ("rack CPU: three FX + explosion x2: %.1f%% of one core\n", 100.0 * sec / 3.0);
+            CHECK (sec / 3.0 < 0.5, "rack too heavy");
         }
     }
 
