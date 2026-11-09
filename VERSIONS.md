@@ -25,7 +25,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.0.2 | Gauntlet | 1.3.3 |
+| QuickSolo71 | 1.1.0 | Gauntlet | 1.3.3 |
 | Upmix71 | 1.2.2 | Castbound | 1.1.3 |
 | Matterize | 1.2.0 | Leviathan | 1.3.3 |
 | Warband | 1.3.2 | Loot | 1.0.3 |
@@ -57,6 +57,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### QuickSolo71 1.1.0: mute, trim, groups, undo, peak hold (2026-11-09, not built or auditioned yet)
+- **Mute** per channel (chip on each button; a muted channel stays silent even when soloed) and **Trim** per channel (-12 to +12 dB, mouse wheel, Shift for 0.1 dB, Alt+click resets). New saved, automatable parameters `mute0..7` and `trim0..7`; at their defaults the audio is unchanged, and old sessions open as before.
+- **FRONT / SIDES / BACK** chips (keys F, S, B; Shift adds): solo L R C, Ls Rs or Lb Rb; pressing the same group again clears it. Each button is tinted by speaker group. Right-click a channel for mute, reset trim and **rename** (up to 8 characters, saved with the project).
+- Meters: **peak hold** line (1.5 s) and a latched **clip light** on each strip; click a strip to clear the lights.
+- **Undo / redo** (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y) for solos, mutes, trims and group presses, and a **?** help overlay. No presets (the project already saves the state). Exclusive mode was already a saved parameter, so it persists with the project; no change needed.
+- Not compiled (no JUCE here); first CI build is its first compile.
 
 ### Hearth 1.3.0: crowd maker, and an Fx category (2026-11-09, not built or auditioned yet)
 - Category is now **Fx|Spatial** (was Generator|Spatial), so hosts list Hearth with the effects for inserting on a bus (`plugin.cmake`, `docs/DAW_SETUP.md`, REAPER tags file, description).

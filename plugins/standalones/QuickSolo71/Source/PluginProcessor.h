@@ -44,20 +44,49 @@ public:
     void clearAllSolos();
     void toggleMode();
     float getMeterLevel (int ch) const { return meters[(size_t) ch].load(); }
+    float getPeakHold   (int ch) const { return holds[(size_t) ch].load(); }
+    bool  isClipped     (int ch) const { return clips[(size_t) ch].load(); }
+    void  resetClips();
 
+    // mute and trim (a channel can be muted even when it is soloed)
+    bool  isMuted (int ch) const;
+    void  toggleMute (int ch);
+    float getTrimDb (int ch) const;
+    void  setTrimDb (int ch, float db);   // one undo step per call
+
+    // solo sets: front (L R C), sides (Ls Rs), back (Lb Rb); add = keep what is already soloed
+    void soloGroup (const std::vector<int>& chans, bool add);
+
+    // names shown on the buttons (saved in the project)
+    juce::String getLabel (int ch) const;
+    void setLabel (int ch, const juce::String& name);
+
+    void undo()  { undoManager.undo(); }
+    void redo()  { undoManager.redo(); }
+
+    juce::UndoManager undoManager;
     juce::AudioProcessorValueTreeState apvts;
     int uiW = 540, uiH = 244;   // the window size, remembered with the project
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     void setSolo (int ch, bool on);
-    float targetFor (int ch, bool any) const { return any ? (isSoloed (ch) ? 1.0f : 0.0f) : 1.0f; }
+    float targetFor (int ch, bool any) const
+    {
+        if (isMuted (ch)) return 0.0f;
+        const float t = juce::Decibels::decibelsToGain (trimRaw[(size_t) ch]->load());   // 0 dB = exactly 1.0
+        return any ? (isSoloed (ch) ? t : 0.0f) : t;
+    }
 
     std::array<std::atomic<float>*, numCh> soloRaw {};
     std::atomic<float>* exclusiveRaw = nullptr;
+    std::array<std::atomic<float>*, numCh> muteRaw {}, trimRaw {};
 
     std::array<juce::SmoothedValue<float>, numCh> gains;
-    std::array<std::atomic<float>, numCh> meters;
+    std::array<std::atomic<float>, numCh> meters, holds;
+    std::array<std::atomic<bool>, numCh> clips;
+    std::array<int, numCh> holdLeft {};
+    juce::uint32 lastTrimTick = 0;
     double currentSampleRate = 44100.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (QuickSolo71AudioProcessor)

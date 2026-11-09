@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include <algorithm>
 
 const char* QuickSolo71AudioProcessor::channelNames[QuickSolo71AudioProcessor::numCh] =
     { "L", "R", "C", "LFE", "Lb", "Rb", "Ls", "Rs" };
@@ -16,6 +17,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout QuickSolo71AudioProcessor::c
             false));
     }
 
+    for (int i = 0; i < numCh; ++i)
+    {
+        layout.add (std::make_unique<juce::AudioParameterBool> (
+            juce::ParameterID { "mute" + juce::String (i), 1 },
+            juce::String ("Mute ") + channelNames[i],
+            false));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { "trim" + juce::String (i), 1 },
+            juce::String ("Trim ") + channelNames[i],
+            juce::NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f,
+            juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    }
+
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "exclusive", 1 },
         "Exclusive Click Mode",
@@ -28,14 +42,19 @@ QuickSolo71AudioProcessor::QuickSolo71AudioProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::discreteChannels (8), true)
                           .withOutput ("Output", juce::AudioChannelSet::discreteChannels (8), true)),
-      apvts (*this, nullptr, "QuickSolo71", createParameterLayout())
+      apvts (*this, &undoManager, "QuickSolo71", createParameterLayout())
 {
     for (int i = 0; i < numCh; ++i)
     {
         soloRaw[(size_t) i] = apvts.getRawParameterValue ("solo" + juce::String (i));
+        muteRaw[(size_t) i] = apvts.getRawParameterValue ("mute" + juce::String (i));
+        trimRaw[(size_t) i] = apvts.getRawParameterValue ("trim" + juce::String (i));
         meters[(size_t) i].store (0.0f);
+        holds[(size_t) i].store (0.0f);
+        clips[(size_t) i].store (false);
     }
 
+    undoManager.setMaxNumberOfStoredUnits (100000, 50);
     exclusiveRaw = apvts.getRawParameterValue ("exclusive");
 }
 
@@ -57,6 +76,8 @@ void QuickSolo71AudioProcessor::prepareToPlay (double sampleRate, int)
         gains[(size_t) i].reset (currentSampleRate, 0.004);   // ~4 ms fades
         gains[(size_t) i].setCurrentAndTargetValue (targetFor (i, any));
         meters[(size_t) i].store (0.0f);
+        holds[(size_t) i].store (0.0f);
+        holdLeft[(size_t) i] = 0;
     }
 }
 
@@ -91,6 +112,15 @@ void QuickSolo71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
         const float peak = buffer.getMagnitude (ch, 0, numSamples);
         const float held = meters[(size_t) ch].load() * meterDecay;
         meters[(size_t) ch].store (juce::jmax (peak, held));
+
+        // peak hold: stays 1.5 s, then falls with the meter; clip latches until reset
+        auto& hl = holdLeft[(size_t) ch];
+        float hv = holds[(size_t) ch].load();
+        if (peak >= hv) { hv = peak; hl = (int) (1.5 * currentSampleRate); }
+        else if (hl > 0) hl -= numSamples;
+        else hv *= meterDecay;
+        holds[(size_t) ch].store (hv);
+        if (peak >= 1.0f) clips[(size_t) ch].store (true);
     }
 }
 
@@ -114,6 +144,75 @@ bool QuickSolo71AudioProcessor::anySoloActive() const
     return false;
 }
 
+void QuickSolo71AudioProcessor::resetClips()
+{
+    for (auto& c : clips) c.store (false);
+}
+
+bool QuickSolo71AudioProcessor::isMuted (int ch) const
+{
+    return muteRaw[(size_t) ch]->load() > 0.5f;
+}
+
+void QuickSolo71AudioProcessor::toggleMute (int ch)
+{
+    undoManager.beginNewTransaction ("Mute");
+    if (auto* p = apvts.getParameter ("mute" + juce::String (ch)))
+    {
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (isMuted (ch) ? 0.0f : 1.0f);
+        p->endChangeGesture();
+    }
+}
+
+float QuickSolo71AudioProcessor::getTrimDb (int ch) const
+{
+    return trimRaw[(size_t) ch]->load();
+}
+
+void QuickSolo71AudioProcessor::setTrimDb (int ch, float db)
+{
+    if (auto* p = apvts.getParameter ("trim" + juce::String (ch)))
+    {
+        const auto now = juce::Time::getMillisecondCounter();
+        if (now - lastTrimTick > 600) undoManager.beginNewTransaction ("Trim");   // a wheel turn is one undo step
+        lastTrimTick = now;
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (-12.0f, 12.0f, db)));
+        p->endChangeGesture();
+    }
+}
+
+void QuickSolo71AudioProcessor::soloGroup (const std::vector<int>& chans, bool add)
+{
+    undoManager.beginNewTransaction ("Solo group");
+    bool exact = true;
+    for (int i = 0; i < numCh; ++i)
+        if (isSoloed (i) != (std::find (chans.begin(), chans.end(), i) != chans.end()))
+            exact = false;
+
+    if (add)
+    {
+        for (int ch : chans) setSolo (ch, true);
+        return;
+    }
+    for (int i = 0; i < numCh; ++i)       // pressing the same group again clears it
+        setSolo (i, ! exact && std::find (chans.begin(), chans.end(), i) != chans.end());
+}
+
+juce::String QuickSolo71AudioProcessor::getLabel (int ch) const
+{
+    const auto s = apvts.state.getProperty ("label" + juce::String (ch), {}).toString();
+    return s.isNotEmpty() ? s : juce::String (channelNames[ch]);
+}
+
+void QuickSolo71AudioProcessor::setLabel (int ch, const juce::String& name)
+{
+    const auto n = name.trim().substring (0, 8);
+    apvts.state.setProperty ("label" + juce::String (ch),
+                             n == channelNames[ch] ? juce::String() : n, nullptr);
+}
+
 void QuickSolo71AudioProcessor::setSolo (int ch, bool on)
 {
     if (auto* p = apvts.getParameter ("solo" + juce::String (ch)))
@@ -133,6 +232,7 @@ void QuickSolo71AudioProcessor::pressChannel (int ch, bool invertMode)
     if (ch < 0 || ch >= numCh)
         return;
 
+    undoManager.beginNewTransaction ("Solo");
     bool multi = ! isExclusiveMode();
     if (invertMode)
         multi = ! multi;
@@ -157,6 +257,7 @@ void QuickSolo71AudioProcessor::pressChannel (int ch, bool invertMode)
 
 void QuickSolo71AudioProcessor::clearAllSolos()
 {
+    undoManager.beginNewTransaction ("Clear");
     for (int i = 0; i < numCh; ++i)
         setSolo (i, false);
 }
