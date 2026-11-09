@@ -23,6 +23,9 @@
 // fillView (View&) const, command (int). With hasMemory it also needs memSlots(), memSlotCap(),
 // memAudio(), memMeta() (3 floats per slot: length, peak, flag),
 // memorySwapped(), setCaptureAllowed (bool).
+// Optional: instrument (SkInstrument.h): Traits `static constexpr bool isInstrument = true;`
+// and Dsp::midiEvent (int type, int channel, int d1, int d2), called at the sample the
+// event falls on. The plugin then accepts MIDI and has an audio input only if the host enables it.
 // Optional: setTransport (double bpm, double ppq, bool playing), called once
 // per block with the host's tempo and position (for tempo-synced engines).
 // Optional: maxLatencySamples(): the engine's latency may change at run time
@@ -174,6 +177,16 @@ namespace sk
     struct HasExtra<D, std::void_t<decltype (std::string (std::declval<const D&>().saveExtra())),
                                    decltype (bool (std::declval<D&>().loadExtra (std::declval<const std::string&>())))>> : std::true_type {};
 
+    // Is the plugin an instrument? (optional Traits::isInstrument = true, see SkInstrument.h):
+    // it accepts MIDI and has no audio input unless the host enables the optional one.
+    template <class X, class = void> struct IsInstrument : std::false_type {};
+    template <class X> struct IsInstrument<X, std::void_t<decltype (X::isInstrument)>> : std::bool_constant<X::isInstrument> {};
+
+    // Does the engine take MIDI? (optional Dsp::midiEvent (type, channel, d1, d2))
+    template <class D, class = void> struct HasMidi : std::false_type {};
+    template <class D>
+    struct HasMidi<D, std::void_t<decltype (std::declval<D&>().midiEvent (0, 1, 0, 0))>> : std::true_type {};
+
     template <class X> bool licensedFor()
     {
         if constexpr (HasProduct<X>::value) return sk::lic::isLicensed (X::product);
@@ -191,7 +204,7 @@ namespace sk
 
         SkProcessor()
             : SkProcessorBase (BusesProperties()
-                                   .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
+                                   .withInput  ("Input",  juce::AudioChannelSet::stereo(), ! IsInstrument<T>::value)
                                    .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
               apvts (*this, nullptr, juce::Identifier (juce::String (T::name()).removeCharacters (" ")), createLayout())
         {
@@ -277,12 +290,13 @@ namespace sk
             const auto& in  = layouts.getMainInputChannelSet();
             const bool outOk = out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::create5point1()
                             || out == juce::AudioChannelSet::create7point1();
-            const bool inOk = in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo()
+            const bool inOk = (IsInstrument<T>::value && in.isDisabled())
+                           || in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo()
                            || in == juce::AudioChannelSet::create5point1() || in == juce::AudioChannelSet::create7point1();
             return outOk && inOk;
         }
 
-        void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+        void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
         {
             juce::ScopedNoDenormals noDenormals;
             const int n = buffer.getNumSamples();
@@ -387,8 +401,26 @@ namespace sk
             const int inUse = juce::jmin (inCh, sk::MaxOut);
             const bool isLicensedNow = licensed.load (std::memory_order_relaxed);
 
+            [[maybe_unused]] auto midiIt = midi.begin();
+            [[maybe_unused]] const auto midiEnd = midi.end();
+
             for (int i = 0; i < n; ++i)
             {
+                if constexpr (IsInstrument<T>::value && HasMidi<Dsp>::value)
+                {
+                    // MIDI reaches the engine at the sample it falls on
+                    while (midiIt != midiEnd && (*midiIt).samplePosition <= i)
+                    {
+                        const auto m = (*midiIt).getMessage();
+                        const int c = m.getChannel();
+                        if (m.isNoteOn())                dsp.midiEvent (1, c, m.getNoteNumber(), m.getVelocity());
+                        else if (m.isNoteOff())          dsp.midiEvent (2, c, m.getNoteNumber(), m.getVelocity());
+                        else if (m.isAllNotesOff() || m.isAllSoundOff()) dsp.midiEvent (3, c, 0, 0);
+                        else if (m.isController())       dsp.midiEvent (4, c, m.getControllerNumber(), m.getControllerValue());
+                        else if (m.isPitchWheel())       dsp.midiEvent (5, c, m.getPitchWheelValue(), 0);
+                        ++midiIt;
+                    }
+                }
                 float in[sk::MaxOut] = {};
                 for (int c = 0; c < inUse; ++c) in[c] = ch[c][i];
                 if (inUse == 1) in[1] = in[0];
@@ -456,7 +488,7 @@ namespace sk
         juce::AudioProcessorEditor* createEditor() override { return T::createEditor (*this); }
         bool hasEditor() const override { return true; }
         const juce::String getName() const override { return T::name(); }
-        bool acceptsMidi() const override { return false; }
+        bool acceptsMidi() const override { return IsInstrument<T>::value; }
         bool producesMidi() const override { return false; }
         bool isMidiEffect() const override { return false; }
         double getTailLengthSeconds() const override { return T::tailSeconds(); }

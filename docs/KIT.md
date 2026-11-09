@@ -23,6 +23,7 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 | `SkCantrip.h` | Cantrip editor (480 x 420, half-step scaling): `Scene` (224 x 126 pixel scene; opt-in `Scene (proc, w, h, fps)` for another size, Sporedom 448 x 252), `Pix`, `makeSprite`, 5 x 7 pixel font, `Bar`, `BigButton`, drawer (`setting`, `settingButton`, opt-in `settingPage`/`settingRow`), `makeEditor`. |
 | `SkRender.h` | One-shot renders and drag-out: `loadPacked`, `renderOneShot`, `Renderer` (background thread), `DragChip`, `OneShot`, `setMemorySlot`, `loadFileToSlot`, render folder cleanup. |
 | `SkCapture.h` | ARM INPUT: record the next sound into memory slot 0. |
+| `SkInstrument.h` | Opt-in instrument layer, plain C++: a Traits `isInstrument = true` plus `Dsp::midiEvent (type, channel, d1, d2)` makes `SkProcessor` accept MIDI (sample-accurate) and drop the audio input to an optional bus; CMake `summoner_add_instrument()`. Helpers: `noteToHz`, `velToIntensity`, `KeyMap` (kit mode), `VoicePool<N>` (voices, steal oldest, choke groups). Test: `tests/instrument_test.cpp`. Conjure (planned). |
 | `SkAffix.h` / `SkAffixItems.h` | Loot effects chain (Mimic, Bonecrawl) and item rolling/naming. |
 | `SkExtras.h`, `SkHelp.h` | Shared extras; the `?` help overlay. |
 | `SkOutStage.h` | Plain C++: the standalones' output stage (engine 8-ch kit order -> L R C LFE Lb Rb Ls Rs, Mix law, trim, 5.1 fold, headphone preview). Test: `tests/outstage_test.cpp`. |

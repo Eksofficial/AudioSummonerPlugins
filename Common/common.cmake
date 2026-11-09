@@ -89,3 +89,43 @@ function(summoner_add_plugin NAME CODE CATEGORY)
             juce::juce_recommended_lto_flags
     )
 endfunction()
+
+
+# summoner_add_instrument(<Name> <4-char code> <VST3 categories> <source files...>)
+# Like summoner_add_plugin, for kit instruments (Traits::isInstrument, see SkInstrument.h):
+# a synth with MIDI input. Categories: "Instrument" is added first, e.g. "Synth|Sampler".
+function(summoner_add_instrument NAME CODE CATEGORY)
+    summoner_version(${NAME} _version)
+    string(REPLACE "|" ";" _cats "${CATEGORY}")
+    list(REMOVE_ITEM _cats Instrument)
+
+    juce_add_plugin(${NAME}
+        VERSION "${_version}"
+        COMPANY_NAME "Audio Summoner"
+        PLUGIN_MANUFACTURER_CODE Asmn
+        PLUGIN_CODE ${CODE}
+        FORMATS VST3
+        PRODUCT_NAME "${NAME}"
+        IS_SYNTH TRUE
+        NEEDS_MIDI_INPUT TRUE
+        NEEDS_MIDI_OUTPUT FALSE
+        COPY_PLUGIN_AFTER_BUILD FALSE
+        VST3_CATEGORIES Instrument ${_cats}
+        DESCRIPTION "${SUMMONER_DESC_${NAME}}"
+    )
+    target_sources(${NAME} PRIVATE ${ARGN})
+    target_compile_definitions(${NAME} PRIVATE "SK_PLUGIN_VERSION=\"${_version}\"")
+    target_compile_definitions(${NAME} PUBLIC
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0
+    )
+    target_link_libraries(${NAME}
+        PRIVATE
+            SummonerKit
+            juce::juce_audio_utils
+        PUBLIC
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_lto_flags
+    )
+endfunction()
