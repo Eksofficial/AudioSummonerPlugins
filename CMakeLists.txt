@@ -75,3 +75,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Tongues/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Ouroboros/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Farcall/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Penrose/plugin.cmake)
+
+# Instruments (kit instrument layer, SkInstrument.h)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/instruments/Conjure/plugin.cmake)

@@ -1,0 +1,30 @@
+name: Build Instruments
+
+# Instruments (synths). Builds only when you ask: Actions tab > "Build Instruments" >
+# Run workflow, tick the plugins you want (Windows always builds), and
+# optionally macOS / Linux. Each ticked plugin is its own job with its own download.
+
+on:
+  workflow_dispatch:
+    inputs:
+      conjure:
+        description: 'Conjure'
+        type: boolean
+        default: false
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  conjure:
+    if: ${{ inputs.conjure }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Conjure
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}

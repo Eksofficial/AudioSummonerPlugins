@@ -13,6 +13,7 @@
 //                        4 chain step a = factory preset b   5 chain step a: field b (0 delay ms, 1 semis, 2 gain dB, 3 chance) = c
 //                        6 chain length = a   7 chain step a = a snapshot of the current sound
 //                        10 rack slot a = entry b (-1 empty)   11 rack slot a: parameter b = c   12 rack slot a: that plugin's preset b
+//                        13 assign the current sound to kit key a
 //                        8 RTPC route a: field b (0 lane, 1 target parameter, 2 lo, 3 hi, 4 curve) = c   9 route count = a
 // command(100 + k): assign the current sound to kit key k.
 //
@@ -156,6 +157,7 @@ namespace conjure
                 case 10: rackFx.setSlot (ia, ib); break;
                 case 11: rackFx.setValue (ia, ib, c); break;
                 case 12: rackFx.applyPreset (ia, ib); break;
+                case 13: assignCurrent (ia); break;
                 case 6: chain.n = std::max (0, std::min (kChainMax, ia)); dirty = true; break;
                 case 7: if (ia >= 0 && ia < kChainMax && have) { chain.snap[ia] = true; std::memcpy (chain.v[ia], last, sizeof (float) * kNumParams); dirty = true; } break;
                 default: break;

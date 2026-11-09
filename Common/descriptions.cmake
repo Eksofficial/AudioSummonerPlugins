@@ -44,3 +44,4 @@ set(SUMMONER_DESC_Ono "Creature voices for games: pick a creature and a sound, g
 set(SUMMONER_DESC_Tongues "Your voice re-spoken in an invented fantasy language")
 set(SUMMONER_DESC_Ouroboros "Seamless loops from any sound")
 set(SUMMONER_DESC_Penrose "Make any sound rise or fall forever, like a Shepard tone")
+set(SUMMONER_DESC_Conjure "Sound-effects instrument for game audio: layered one-shots with seeded variation, RTPC lanes and batch render")

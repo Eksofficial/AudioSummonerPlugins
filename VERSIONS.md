@@ -53,9 +53,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.1.4 | | |
 | Hollow | 1.0.3 | | |
 | Pan71 | 1.0.4 | Sieve | 1.2.0 |
+| Conjure | 1.0.0 | | |
 
 ## Changelog
 Newest first.
+
+### Conjure 1.0.0 (new, free; Instruments) (2026-11-09, not built or auditioned yet)
+- **A sound-effects instrument for game sound design** (design and decisions: `docs/CONJURE.md`). Every sound is four layers (Strike, Body, Tail, Texture) of 18 generators, each with its own envelopes, filter and four FX slots (Drive, Crush, Ring, Pitch, Comb, Chop, Smear, Slap), into a master chain (tone, punch, shared room, width, occlusion, limiter). 31 presets: the ten events (Hit, Pickup, Cast, Creature, UI, Door, Explosion, Whoosh, Power-up, Fail) with two variations each. Starting points to tune by ear.
+- **Playing it**: Chromatic (the note is the pitch, velocity the hardness) or Kit (sixteen keys from Kit Low Key, each its own sound), Gate (hold) or one-shot, choke groups. No MIDI needed: the SUMMON button, the on-screen keyboard and an automatable Trigger parameter all fire it.
+- **Macros** Weight, Sparkle, Grit, Size, Decay, Magic (-100 to +100) and **Era** (Native, 8-Bit, 16-Bit, 32-Bit, Modern, Cinematic).
+- **Variation and takes**: every hit has a seed and the same seed is the same sound. Vary Pitch, Timing, Tone, Level, Swap; take modes Random, No-repeat, Sequence, Locked (1 to 32 takes).
+- **Headline features**: Rune codes (a sound as a pasteable `CNJ1-...` text, about 220 characters) and Spell names ("Fireball of Doom" always makes the same sound); Evolve (eight mutations or crosses of the sound); Chain (up to five follow-up sounds after the main one); Hum-to-sound (record your voice or taps from the plugin's optional audio input: pitch contour, loudness shape, a click for a sharp start, a whoosh for breath); RTPC (eight automatable lanes, up to 16 routes onto sound parameters, applied when a hit starts); Rack (3 slots for Gnomicide, Mimic, Bonecrawl, Sieve, Behemoth, Polymorph and It's Coming, unlocked only on computers where that plugin is installed; paid entries would need a license); Render (batch of N takes to WAV 16/24/32f with trim, fade, normalise and a manifest, and a Ladder of one lane at 0/25/50/75/100 % with a JSON mapping).
+- 172 parameters; only 33 are host-automatable (macros, Era, variation, master, Trigger, the eight lanes); the 132 layer and FX controls are saved but hidden from automation (new kit flag). Presets, undo and state work as in every kit plugin; kit keys, the chain, the routes and the Rack are saved in the session's extra state.
+- Kit (opt-in): new `SkInstrument.h` (MIDI in, `Traits::isInstrument`, voice pool, kit-mode key map; `Dsp::midiEvent`), CMake `summoner_add_instrument()`, `ParamInfo::automatable`. Plugins that do not use them compile and behave as before (syntax-checked here against JUCE 8.0.6 for Sieve, Sporedom, Legion, Gauntlet, Ono and Beastiary); no other version changes.
+- Offline tests (`plugins/instruments/Conjure/tests/`): `t_conjure` (every event, generator and FX alone at extremes, seeds repeat, MIDI, kit mode, choke, gate, CPU: worst case 8 voices x 16 FX about 25-35% of a core, a typical hit about 2-3%), `t_params` (table, presets, macros at +/-100, Era, take modes, kit state), `t_tools` (Rune codes round trip, names, Evolve, Hum, Chain, Trigger, keyboard, RTPC, Rack with every entry and preset), `t_render` (files, formats, repeatable, ladder). The editor and processor compile (syntax only) against JUCE 8.0.6; they have not been run: the first CI build and listening are the first real test.
 
 ### Sieve 1.2.0, Behemoth 1.2.0, Corruption 1.2.0, Matterize 1.2.0: Delta Solo (2026-11-09, not built or auditioned yet)
 - **Delta Solo** (new switch): plays only what the plugin is changing, its output minus your original lined up in time, so whatever it leaves alone is silent. Output level is not counted as a change (the dry is scaled by the plugin's own output gain). The switch is a 10 ms crossfade, so no click.

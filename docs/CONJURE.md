@@ -1,4 +1,4 @@
-# Conjure (in progress: steps 1-4 done, see Build order)
+# Conjure (built: all nine steps; not compiled in CI or auditioned yet)
 
 An instrument that plays game events, not notes. Free. VST3 instrument, group
 `instruments` (`plugins/instruments/Conjure/`). Grimoire-inspired new UI.
@@ -93,11 +93,11 @@ Render, Codex (help). `fillView` draws the last hit.
    seeds repeat).
 3. **Done** (no RTPC, no editor yet). `ConjureParams.h`: 162 kit parameters (23 host-automatable: macros, Era, variation, take mode, master; the 132 layer/FX controls are saved but hidden from automation via `ParamInfo::automatable`), 31 presets (10 events x base + 2 variations, plus Init), macros (Weight, Sparkle, Grit, Size, Decay, Magic, -100..100), Era (Native, 8-Bit, 16-Bit, 32-Bit, Modern, Cinematic), take modes (Random, No-repeat, Sequence, Locked), help text. `ConjureDsp.h`: the kit `Dsp` wrapper (MIDI, kit mode with 16 keys saved in `saveExtra`, view with the last hit's envelope). `ConjureProcessor.h`: traits (uncompiled). Test: `tests/t_params.cpp`. Still to do for a buildable plugin: editor (step 5), then `plugin.cmake`, `VERSION`, `CMakeLists.txt`, workflow, `descriptions.cmake`, `VERSIONS.md` row. Original plan: params, macros, presets, variation, Era.
 4. **Done** (cores only; their screens come with the editor). `ConjureRune.h` (rune codes `CNJ1-...`: changed parameters only, 16 bits each, seed, CRC; about 220 characters for a typical preset; name-to-sound with keyword events and adjectives), `ConjureEvolve.h` (mutate, crossbreed, 8-child generations from subtle to wild, audition), `ConjureHum.h` (offline analysis of a recording: pitch contour -> Body pitch + pitch envelope, loudness -> attack/length/curve, sharp start -> click, noise -> whoosh), Chain (up to 5 follow-up sounds with delay, pitch, gain, chance; chromatic mode; saved in `saveExtra`), the automatable Trigger + Trigger Velocity parameters, and on-screen keyboard events (`Dsp::event` 2/3). Test: `tests/t_tools.cpp`. Original: Rune codes, Evolve, Chain, Hum-to-sound (plain C++ cores, tested offline).
-5. Editor.
-6. RTPC.
-7. Rack (ownership check, generic panel).
-8. Batch and ladder render.
-9. Housekeeping: `VERSION`, `VERSIONS.md`, `CMakeLists.txt`, group workflow
+5. **Done.** `ConjureEditor.cpp`: eight pages (Summon, Layers, Vary, Evolve, Chain, RTPC, Rack, Render) in the Grimoire look, one fixed-ratio window that scales (laid out in 1040 x 700). Syntax-checked against JUCE 8.0.6 only. Hum-to-sound's Record button reads the plugin's optional audio input (the host must enable the sidechain / input bus).
+6. **Done** (snapshot at hit start; the "live while a gate sound plays" mode is not built). `ConjureRtpc.h`: 8 lanes, up to 16 routes (lane, parameter, from, to, curve), saved in the extra state.
+7. **Done.** `ConjureRack.h`: Gnomicide, Mimic, Bonecrawl, Sieve, Behemoth, Polymorph, It's Coming; unlocked when the VST3 is installed (paid entries would use a license checker); one slot each at a time; engines built in `prepare`, so choosing never allocates.
+8. **Done.** `ConjureRender.h`: batch and ladder render to WAV (16/24/32f), manifest.csv and ladder json.
+9. **Done.** `plugin.cmake`, `VERSION` 1.0.0, `CMakeLists.txt`, `.github/workflows/build-instruments.yml` (manual only), `descriptions.cmake`, `DAW_SETUP.md`, REAPER tags, `VERSIONS.md`. Housekeeping list: `VERSION`, `VERSIONS.md`, `CMakeLists.txt`, group workflow
    (`workflow_dispatch` only), `DAW_SETUP.md` categories, `descriptions.cmake`.
 
 ## Risks / open
