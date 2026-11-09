@@ -463,6 +463,7 @@ CorruptionEditor::CorruptionEditor (CorruptionProcessor& p)
         msgTicks = 30;
     };
 
+    setting (pDelta, "Delta Solo");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();

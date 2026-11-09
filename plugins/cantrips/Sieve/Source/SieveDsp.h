@@ -30,6 +30,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkDelta.h"
 #include "SieveParams.h"
 #include <algorithm>
 #include <array>
@@ -113,6 +114,7 @@ namespace siv
                 v->assign ((size_t) K + 2, 0.0);
             hopS = (double) hop / sr;
             limiter.prepare (sr);
+            delta.prepare (sr);
             buildTables();
             for (int c = 0; c < 2; ++c)   // two channels, 4th order each: 150 Hz to 7 kHz
             {
@@ -135,6 +137,7 @@ namespace siv
             for (auto& b : bpLp) b.reset();
             heatEnv[0] = heatEnv[1] = 1.0e-4;
             limiter.reset();
+            delta.reset();
             cMain = tListen > 0.5 ? 0.0 : 1.0; cListen = 1.0 - cMain; cOut = tOut;
             aClean = tClean; aPunch = tPunch; aPres = tPres; aHeat = tHeat; aNarrow = tNarrow;
         }
@@ -167,7 +170,8 @@ namespace siv
             cParam = std::exp (-hopS / 0.050);
             cMatch = std::exp (-hopS / 0.400);
             matchOn = v[pMatch] > 0.5f;
-            tListen = v[pListen] > 0.5f ? 1.0 : 0.0;
+            delta.set (v[pDelta] > 0.5f);
+            tListen = v[pListen] > 0.5f && v[pDelta] < 0.5f ? 1.0 : 0.0;   // (Delta Solo already shows the change)
             tOut = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
@@ -212,6 +216,7 @@ namespace siv
             double io[2] = { (cMain * (yl + 1.6 * aHeat * hl) + cListen * dl) * cOut,
                              (cMain * (yr + 1.6 * aHeat * hr) + cListen * dr) * cOut };
             limiter.process (io, 2);
+            delta.process (inLs, inRs, getLatencySamples(), cOut, io[0], io[1]);
             out[0] = io[0]; out[1] = io[1];
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
         }
@@ -560,6 +565,7 @@ namespace siv
         std::array<float, kNumParams> last {};
         Fft fft;
         sk::Limiter limiter;
+        sk::Delta delta;
         std::array<sk::Biquad, 4> bpHp, bpLp;
         double heatEnv[2] = { 1.0e-4, 1.0e-4 };
 

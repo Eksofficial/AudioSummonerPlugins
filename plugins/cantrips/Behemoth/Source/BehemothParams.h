@@ -11,6 +11,7 @@ namespace bhm
         pWeight, pSub, pDeep, pUp, pBite, pGrit,
         pRange, pFloor, pFold, pGate, pPhase, pLock, pSubOnly,
         pOutput, pCeiling,
+        pDelta,
         kNumParams
     };
 
@@ -31,6 +32,7 @@ namespace bhm
         sk::toggle ("subOnly", "Weight Only", false),
         sk::cont   ("output",  "Output",     -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling", "Ceiling",    -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::toggle ("delta",   "Delta Solo", false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -68,6 +70,7 @@ namespace bhm
             case pGate: return "Below this level nothing is generated, so hiss and room noise don't grow a rumble.";
             case pPhase: return "Slides the new notes against your own bass (a time shift inside one cycle; the sound repeats after 180). Pick the setting that sounds fullest and punchiest; it changes the peak level a little.";
             case pLock: return "Keeps the sound from getting louder: the added weight is held back whenever it would push the peaks above the peaks of your original sound (100% = no higher; 1% = up to 6 dB higher). 0% is off.";
+            case pDelta: return "Plays only what the plugin is changing: the processed sound minus the original, lined up in time. Whatever it leaves alone is silent. A way to hear exactly what it does.";
             case pSubOnly: return "Hear only the added weight, to tune Range and Phase.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";

@@ -10,6 +10,7 @@ struct SieveTraits
     static constexpr int kNumParams = siv::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = siv::pCeiling;
+    static constexpr int kKeepParam = siv::pDelta;   // presets leave Delta Solo alone
     static const sk::ParamInfo* params() { return siv::kParams; }
     static const std::vector<sk::Preset>& presets() { return siv::presets(); }
     static const char* name() { return "Sieve"; }

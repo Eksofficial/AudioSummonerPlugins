@@ -104,7 +104,8 @@ private:
     juce::AudioBuffer<float> work, dryCopy;
     std::array<std::atomic<float>*, mz::kNumParams> raw {};
     juce::AudioParameterBool* bypassParam = nullptr;
-    juce::SmoothedValue<float> wetSmooth;
+    juce::AudioParameterBool* deltaParam = nullptr;
+    juce::SmoothedValue<float> wetSmooth, deltaSmooth;
 
     std::atomic<int> currentPreset { 0 };
     std::atomic<double> displayRate { 44100.0 };

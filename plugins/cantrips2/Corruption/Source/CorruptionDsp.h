@@ -20,6 +20,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkCapture.h"
+#include "SkDelta.h"
 #include "CorruptionParams.h"
 #include <array>
 #include <cmath>
@@ -58,6 +59,7 @@ namespace cor
             capture.prepare (sr, 6.0);
             yin.prepare (sr);
             limiter.prepare (sr);
+            delta.prepare (sr);
             spatial.prepare (sr);
             spatial.place (panL, -0.4, 0.0, 1.0, 0.0);
             spatial.place (panR, 0.4, 0.0, 0.0, 1.0);
@@ -117,7 +119,7 @@ namespace cor
             growlPh = 0.0; growlPh2 = 0.3; breathPh = 0.0; throatPh = 0.0; throatTick = 0;
             for (auto& b : revLp) b.reset();
             crackRes.reset();
-            hungerRev.reset(); voidRev.reset(); limiter.reset(); yin.reset();
+            hungerRev.reset(); voidRev.reset(); limiter.reset(); delta.reset(); yin.reset();
             capture.reset();
             for (auto& e : bandEnv) e.v = 0.0;
             envFast.v = envSlow.v = envIn.v = envOut.v = envMeld.v = 0.0;
@@ -171,6 +173,7 @@ namespace cor
         void setParams (const float* v)
         {
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i];
+            delta.set (v[pDelta] > 0.5f);
         }
 
         //======================================================================
@@ -371,6 +374,7 @@ namespace cor
             bus.add (oR, panR);
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
+            delta.process (xl, xr, getLatencySamples(), kTrim * gainS, out[0], out[1]);   // (the dry is what the corruption was fed, your bound sound included)
             const double ol = std::abs (out[0]) + std::abs (out[1]);
             outLvl = std::max (outLvl * 0.9996, ol);
             inLvl = eIn;
@@ -473,6 +477,7 @@ namespace cor
 
         sk::Fdn8 hungerRev, voidRev;
         sk::Limiter limiter;
+        sk::Delta delta;
         sk::Spatial spatial;
         sk::Bus bus;
         sk::Pan panL, panR;

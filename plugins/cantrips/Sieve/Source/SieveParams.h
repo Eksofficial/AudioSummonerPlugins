@@ -12,6 +12,7 @@ namespace siv
         pMonoBelow, pNarrow, pMaxCut, pSens, pSpeed,
         pMatch, pListen,
         pOutput, pCeiling,
+        pDelta,
         kNumParams
     };
 
@@ -30,6 +31,7 @@ namespace siv
         sk::toggle ("listen",   "Hear Removed", false),
         sk::cont   ("output",   "Output",       -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",  "Ceiling",      -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::toggle ("delta",    "Delta Solo",   false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -68,6 +70,7 @@ namespace siv
             case pListen: return "Plays only what is being taken out. The best way to tune Clean and Sensitivity.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
+            case pDelta: return "Plays only what the plugin is changing: the processed sound minus the original, lined up in time. Whatever it leaves alone is silent. A way to hear exactly what it does.";
             default: return "";
         }
     }

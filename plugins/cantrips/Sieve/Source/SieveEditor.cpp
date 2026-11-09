@@ -70,7 +70,8 @@ void SieveScene::render (sk::cantrip::Pix& px)
     px.text ("20", 4, 4, rgb (0x6f8790));
     px.text ("HZ", 16, 4, rgb (0x6f8790));
     px.text ("20K", W - 22, 4, rgb (0x6f8790));
-    if (param (pListen) > 0.5f) px.text ("HEARING WHAT IS REMOVED", 40, 4, rgb (0xffb070));
+    if (param (pDelta) > 0.5f) px.text ("DELTA: ONLY WHAT CHANGES", 40, 4, rgb (0xffb070));
+    else if (param (pListen) > 0.5f) px.text ("HEARING WHAT IS REMOVED", 40, 4, rgb (0xffb070));
 }
 
 //==============================================================================
@@ -98,6 +99,7 @@ SieveEditor::SieveEditor (SieveProcessor& p)
     settingPage ("Output");
     setting (pMatch);
     setting (pListen);
+    setting (pDelta);
     setting (pOutput);
     setting (pCeiling);
     outputSettings();

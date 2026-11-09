@@ -27,6 +27,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkDelta.h"
 #include "BehemothParams.h"
 #include <array>
 #include <cmath>
@@ -177,6 +178,7 @@ namespace bhm
             envFast = sk::timeCoef (0.030, sr);
             envDecay = sk::timeCoef (0.600, sr);   // the peak is remembered through a boom's tail
             limiter.prepare (sr);
+            delta.prepare (sr);
             dcR = std::exp (-sk::twoPi * 10.0 / fd);
             smoothD = sk::timeCoef (0.008, fd);
             smoothF = sk::timeCoef (0.008, sr);
@@ -202,6 +204,7 @@ namespace bhm
             std::fill (held.begin(), held.end(), 1.0);
             pos = 0; rel = 1.0; sum = (double) lockLen; dryPeak = 0.0; dEnv = gEnv = 0.0;
             limiter.reset();
+            delta.reset();
             dcX = dcY = 0.0; fNum = fDen = 0.0;
             fEst = std::sqrt (std::max (tRange, 40.0) * 40.0);
             pux = 1.0; puy = 0.0;
@@ -239,7 +242,8 @@ namespace bhm
             gate    = sk::dbToLin (v[pGate]);
             lockOn  = v[pLock] > 0.5f;
             slack   = sk::dbToLin (0.3 + (1.0 - v[pLock] / 100.0) * 6.0);   // 100% = dry's peak + 0.3 dB, 1% = +6 dB
-            tDry    = v[pSubOnly] > 0.5f ? 0.0 : 1.0;
+            delta.set (v[pDelta] > 0.5f);
+            tDry    = v[pSubOnly] > 0.5f && v[pDelta] < 0.5f ? 0.0 : 1.0;   // (Delta Solo already shows the added weight)
             tFloor  = v[pFloor];
             tFold   = v[pFold] / 100.0;
             tOut    = sk::dbToLin (v[pOutput]);
@@ -311,6 +315,7 @@ namespace bhm
             cOut += (tOut - cOut) * (1.0 - smoothF);
             double io[2] = { (oldL * cDry + oldG) * cOut, (oldR * cDry + oldG) * cOut };
             limiter.process (io, 2);
+            delta.process (inL, inR, getLatencySamples(), cOut, io[0], io[1]);
             out[0] = io[0]; out[1] = io[1];
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
         }
@@ -421,6 +426,7 @@ namespace bhm
         Hilbert hil;
         HalfAngle half1, half2;
         sk::Limiter limiter;
+        sk::Delta delta;
 
         double tRange = 160.0, cRange = 160.0, gate = 0.001, slack = 2.0;
         bool lockOn = true;

@@ -21,6 +21,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout MatterizeAudioProcessor::cre
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "bypass", 1 }, "Bypass", false));
 
+    // Delta Solo: hear only what Matterize changes (not a preset value, so presets leave it alone)
+    layout.add (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { "delta", 1 }, "Delta Solo", false));
+
     return layout;
 }
 
@@ -34,6 +38,7 @@ MatterizeAudioProcessor::MatterizeAudioProcessor()
         raw[(size_t) i] = apvts.getRawParameterValue (mz::kParams[i].id);
 
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("bypass"));
+    deltaParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("delta"));
 
     for (auto& g : bandGain)
         g.store (1.0f);
@@ -69,6 +74,8 @@ void MatterizeAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
 
     displayRate.store (sampleRate);
     wetSmooth.reset (sampleRate, 0.015);
+    deltaSmooth.reset (sampleRate, 0.010);
+    deltaSmooth.setCurrentAndTargetValue (deltaParam != nullptr && deltaParam->get() ? 1.0f : 0.0f);
     wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
 }
 
@@ -103,6 +110,7 @@ void MatterizeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     core.setParams (v);
     output.setParams (v);
     wetSmooth.setTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
+    deltaSmooth.setTargetValue (deltaParam != nullptr && deltaParam->get() ? 1.0f : 0.0f);
 
     // Stereo working copy (mono input is duplicated)
     for (int ch = 0; ch < 2; ++ch)
@@ -147,9 +155,10 @@ void MatterizeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
         const double w = wetSmooth.getNextValue();
         const double fl = adl + (ol - adl) * w;
         const double fr = adr + (orr - adr) * w;
+        const double d = deltaSmooth.getNextValue();   // Delta Solo: minus the aligned dry (a crossfade, so no click)
 
-        l[i] = (float) fl;
-        if (r != nullptr) r[i] = (float) fr;
+        l[i] = (float) (fl - d * adl);
+        if (r != nullptr) r[i] = (float) (fr - d * adr);
 
         inRing[(size_t) (pos & (ringSize - 1))]  = 0.5f * (dl[i] + dr[i]);
         outRing[(size_t) (pos & (ringSize - 1))] = (float) (0.5 * (fl + fr));
