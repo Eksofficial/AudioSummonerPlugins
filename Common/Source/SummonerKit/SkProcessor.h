@@ -48,6 +48,7 @@
 #include "SkParams.h"
 #include "SkSpatial.h"
 #include "SkLicense.h"
+#include "../SkMotion.h"
 
 namespace sk
 {
@@ -276,6 +277,7 @@ namespace sk
             updateLayout();
             dryPos = 0;
             wetSmooth.reset (sampleRate, 0.02);
+            presetDip.prepare (sampleRate);
             wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
             hop = juce::jmax (1, (int) (sampleRate / 100.0));
             hopPos = 0;
@@ -382,6 +384,7 @@ namespace sk
                 }
             }
             wetSmooth.setTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
+            if (dipRequest.exchange (false) && sk::motion::kMaster) presetDip.trigger();   // a preset was chosen: a 20 ms dip hides the jump
 
             if constexpr (T::hasMemory)
                 dsp.setCaptureAllowed (memLocked && ! locked);   // locked: the captured material stays as it is
@@ -433,6 +436,7 @@ namespace sk
                 dsp.process (inL, inR, out);
 
                 const float w = wetSmooth.getNextValue();
+                const float dg = presetDip.next();
                 const float ng = nag.next (isLicensedNow);
                 float pkIn = 0.0f, pkOut = 0.0f;
                 for (int c = 0; c < outCh; ++c)
@@ -443,7 +447,7 @@ namespace sk
                     dryDelay[(size_t) (sk::MaxOut * dryPos + c)] = d;
                     const float dd = dryDelay[(size_t) (sk::MaxOut * ((dryPos + 1) % dn) + c)];
                     const int k = outInternal[c];
-                    const float wet = k >= 0 ? (float) out[k] * ng : 0.0f;
+                    const float wet = k >= 0 ? (float) out[k] * ng * dg : 0.0f;
                     ch[c][i] = dd + (wet - dd) * w;
                     pkIn = juce::jmax (pkIn, std::abs (d));
                     pkOut = juce::jmax (pkOut, std::abs (ch[c][i]));
@@ -557,6 +561,7 @@ namespace sk
         void applyPreset (int index) override
         {
             if (! juce::isPositiveAndBelow (index, numPresets())) return;
+            dipRequest.store (true);
             const bool user = isUserPreset (index);
             const auto v = user ? userValues[(size_t) (index - numFactoryPresets())] : presetValues (T::presets()[(size_t) index], T::params(), N);
             for (int i = 0; i < N; ++i)
@@ -1038,6 +1043,8 @@ namespace sk
         int layoutOutCh = 2, layoutInCh = 2;
         juce::AudioParameterBool* bypassParam = nullptr;
         juce::SmoothedValue<float> wetSmooth;
+        sk::motion::Dip presetDip;                 // click-free preset changes (SkMotion.h)
+        std::atomic<bool> dipRequest { false };
         std::atomic<int> currentPreset { 0 };
         std::atomic<unsigned int> pendingSeed { 0 };
         unsigned int seed = 20240917u;

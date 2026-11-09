@@ -12,6 +12,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <array>
+#include "SkMotion.h"
 
 #ifndef SK_PLUGIN_VERSION
  #define SK_PLUGIN_VERSION "dev"
@@ -51,7 +52,21 @@ namespace brand
         void mouseExit (const juce::MouseEvent&) override { setHand (false); }
         void mouseUp (const juce::MouseEvent& e) override
         {
-            if (over (e) && ! e.mouseWasDraggedSinceMouseDown()) openSite();
+            if (! over (e) || e.mouseWasDraggedSinceMouseDown()) return;
+            if (e.mods.isPopupMenu())
+            {
+                // right-click: the website, and the one motion setting shared by all the plugins (SkMotion.h)
+                juce::PopupMenu m;
+                m.addItem (1, "Reduce motion", true, ! sk::motion::on());
+                m.addItem (2, "Open the website");
+                m.showMenuAsync (juce::PopupMenu::Options(), [] (int r)
+                {
+                    if (r == 1) sk::motion::setReduced (sk::motion::on());
+                    else if (r == 2) openSite();
+                });
+                return;
+            }
+            openSite();
         }
 
     private:

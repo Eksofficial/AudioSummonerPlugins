@@ -17,6 +17,7 @@
 #include <functional>
 #include <cstring>
 #include "Grimoire.h"
+#include "SkMotion.h"
 #include "SkParams.h"
 #include "SkProcessor.h"
 
@@ -565,6 +566,12 @@ namespace sk::ui
                                juce::Slider::SliderStyle, juce::Slider& s) override
         {
             const float cy = (float) y + (float) h * 0.5f;
+            {
+                // glides to a new value (presets, automation), glows under the mouse, rings when it moved by itself
+                const auto mo = sk::motion::animate (s, sliderPos, 0.3f);
+                sliderPos = mo.v;
+                sk::motion::drawHalo (g, { sliderPos, cy }, 7.0f, skc::brass, mo.hot, mo.flash);
+            }
             if (skc::codex)
             {
                 // Batch II: a hairline track, a gilt fill and a diamond thumb
@@ -620,6 +627,11 @@ namespace sk::ui
             const auto c = juce::Rectangle<float> ((float) x, (float) y, (float) w, (float) h).getCentre();
             const float r = (float) juce::jmin (w, h) * 0.5f - 12.0f;
             const bool hot = s.isMouseOverOrDragging();
+            {
+                const auto mo = sk::motion::animate (s, pos, 0.002f);
+                pos = mo.v;
+                sk::motion::drawHalo (g, c, r + 4.0f, skc::brass, mo.hot, mo.flash);
+            }
 
             if (skc::codex)
             {
@@ -668,6 +680,18 @@ namespace sk::ui
             addAndMakeVisible (slider);
             attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), slider, nullptr);
             slider.setDoubleClickReturnValue (true, info.def);
+            sk::motion::SliderFeel::attach (slider);   // shift = fine
+        }
+
+        // click the value to type it
+        void mouseMove (const juce::MouseEvent& e) override
+        {
+            setMouseCursor (! dimmed && e.x >= getWidth() - valueW ? juce::MouseCursor::IBeamCursor : juce::MouseCursor::NormalCursor);
+        }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            if (! dimmed && e.x >= getWidth() - valueW && e.mouseWasClicked())
+                sk::motion::typeValue (*this, slider, skc::tr (label), [this] (double v) { return juce::String (v, info.decimals); });
         }
 
         void resized() override { slider.setBounds (labelW, 0, getWidth() - labelW - valueW - 6, getHeight()); }
@@ -1070,6 +1094,18 @@ namespace sk::ui
             addAndMakeVisible (slider);
             attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), slider, nullptr);
             slider.setDoubleClickReturnValue (true, info.def);
+            sk::motion::SliderFeel::attach (slider);   // shift = fine
+        }
+
+        // click the value to type it
+        void mouseMove (const juce::MouseEvent& e) override
+        {
+            setMouseCursor (e.y >= getHeight() - 18 ? juce::MouseCursor::IBeamCursor : juce::MouseCursor::NormalCursor);
+        }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            if (e.y >= getHeight() - 18 && e.mouseWasClicked())
+                sk::motion::typeValue (*this, slider, skc::tr (label), [this] (double v) { return juce::String (v, info.decimals); });
         }
 
         void resized() override { slider.setBounds (getLocalBounds().withTrimmedTop (5).withHeight (getHeight() - 38).reduced (4, 0)); }
@@ -1162,7 +1198,7 @@ namespace sk::ui
     class MapBase : public juce::Component, protected juce::Timer
     {
     public:
-        explicit MapBase (SkProcessorBase& p) : proc (p) { startTimerHz (30); }
+        explicit MapBase (SkProcessorBase& p) : proc (p) { motes.seed (0xA11CE5u); startTimerHz (30); }
         ~MapBase() override { stopTimer(); }
 
     protected:
@@ -1179,6 +1215,24 @@ namespace sk::ui
             outRef = juce::jmax (0.02f, outPeak);
             inNow  = juce::jlimit (0.0f, 1.0f, proc.envAgo (0.0f, false) / inRef);
             outNow = juce::jlimit (0.0f, 1.0f, proc.envAgo (0.0f, true) / outRef);
+            {
+                // the map breathes with the sound: smoothed levels, drifting dust, a ripple at each onset
+                constexpr float dt = 1.0f / 30.0f;
+                inSm  = inNow  > inSm  ? inNow  : sk::motion::approach (inSm,  inNow,  dt, 0.18f);
+                outSm = outNow > outSm ? outNow : sk::motion::approach (outSm, outNow, dt, 0.25f);
+                if (sk::motion::on())
+                {
+                    motes.step (dt, outSm);
+                    rippleCool -= dt;
+                    for (auto& r : ripple) if (r < 1.0f) r += dt / 1.4f;
+                    if (inNow > 0.5f && inPrev < 0.25f && rippleCool <= 0.0f)
+                    {
+                        for (auto& r : ripple) if (r >= 1.0f) { r = 0.0f; break; }
+                        rippleCool = 0.2f;
+                    }
+                }
+                inPrev = inNow;
+            }
             tick();
             repaint();
         }
@@ -1195,11 +1249,30 @@ namespace sk::ui
             g.reduceClipRegion (clip);
             g.setColour (skc::mapBg);
             g.fillAll();
+            if (sk::motion::on())
+            {
+                // a few quiet motes, a little faster and brighter with the sound
+                const auto b = getLocalBounds().toFloat();
+                for (int i = 0; i < 16; ++i)
+                {
+                    const auto& m = motes.m[(size_t) i];
+                    const float al = motes.alpha (m, outSm);
+                    if (al < 0.01f) continue;
+                    g.setColour (skc::brass.withAlpha (al));
+                    g.fillEllipse (m.x * b.getWidth() - m.size * 0.5f, m.y * b.getHeight() - m.size * 0.5f, m.size, m.size);
+                }
+            }
         }
 
         void endClip (juce::Graphics& g)
         {
             g.restoreState();
+            if (sk::motion::on() && outSm > 0.04f)
+            {
+                // the frame warms with the output level
+                g.setColour (skc::brass.withAlpha (0.4f * outSm));
+                g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), skc::codex ? 3.0f : 10.0f, 2.0f);
+            }
             if (skc::codex)
             {
                 const auto b = getLocalBounds().toFloat();
@@ -1264,6 +1337,14 @@ namespace sk::ui
                 g.setColour (skc::brass.withAlpha (0.35f + 0.4f * inNow));
                 g.strokePath (pent, juce::PathStrokeType (1.0f));
             }
+            if (sk::motion::on())
+                for (const float r : ripple)
+                    if (r < 1.0f)
+                    {
+                        const float rr = 16.0f + r * 120.0f;
+                        g.setColour (skc::brass.withAlpha (0.32f * (1.0f - r) * (1.0f - r)));
+                        g.drawEllipse (l.x - rr, l.y - rr, rr * 2.0f, rr * 2.0f, 1.2f);
+                    }
             if (inNow > 0.02f)
             {
                 const float pr = 14.0f + 22.0f * inNow;
@@ -1353,6 +1434,9 @@ namespace sk::ui
         SkProcessorBase& proc;
         double time = 0.0;
         float inRef = 0.05f, outRef = 0.05f, inNow = 0.0f, outNow = 0.0f;
+        float inSm = 0.0f, outSm = 0.0f, inPrev = 0.0f, rippleCool = 0.0f;   // (motion: smoothed levels, onset ripples)
+        std::array<float, 4> ripple { 1.0f, 1.0f, 1.0f, 1.0f };
+        sk::motion::Motes motes;
         int dragV = -1, dragH = -1;
         float dragV0 = 0.0f, dragH0 = 0.0f;
         juce::Point<float> dragStart;
@@ -1447,6 +1531,7 @@ namespace sk::ui
             skc::applyStyle();
             lnf.refresh();
             setLookAndFeel (&lnf);
+            addAndMakeVisible (ambient);   // (first: it sits behind everything)
             addAndMakeVisible (styleSwitch);
             addAndMakeVisible (presetBar);
             helpButton.accent = [] { return skc::brass; };
@@ -1551,8 +1636,10 @@ namespace sk::ui
 
         void finish()
         {
+            ambient.toBack();
             showTab (0);
             setSize (kW, kH);
+            sk::motion::decorateSliders (*this);   // shift = fine control on every slider
             startTimerHz (10);
         }
 
@@ -1587,8 +1674,17 @@ namespace sk::ui
             for (int i = 0; i < numTabs; ++i)
             {
                 tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
-                pages[(size_t) i].setVisible (i == index);
+                if (i != index) pages[(size_t) i].setVisible (false);
             }
+            // the new page fades in (90 ms)
+            if (sk::motion::on() && started && ! pages[(size_t) index].isVisible())
+                juce::Desktop::getInstance().getAnimator().fadeIn (&pages[(size_t) index], 90);
+            else
+            {
+                pages[(size_t) index].setAlpha (1.0f);
+                pages[(size_t) index].setVisible (true);
+            }
+            started = true;
         }
 
         // ---- Undo / Redo: parameter snapshots, taken when a gesture in here ends ----
@@ -1678,6 +1774,8 @@ namespace sk::ui
 
         void resized() override
         {
+            ambient.setBounds (getLocalBounds());
+            ambient.setGlow (skc::codex ? juce::Point<float> (42.0f, 33.0f) : juce::Point<float> (33.0f, 30.0f), 44.0f);
             presetBar.setBounds (kW - 20 - 270, 18, 270, 30);
             helpButton.setBounds (kW - 20 - 270 - 4 - 26, 20, 26, 26);
             bypassButton.setBounds (helpButton.getX() - 6 - 66, 18, 66, 30);
@@ -1943,6 +2041,8 @@ namespace sk::ui
         sk::help::Button helpButton;
         sk::help::TooltipWindow tooltips { this, 650 };
         brand::Hook brandHook { *this };
+        sk::motion::Ambient ambient { [] { return skc::brass; }, [this] { return juce::jlimit (0.0f, 1.0f, std::sqrt (proc.envAgo (0.0f, true)) * 1.4f); } };
+        bool started = false;
         int touchTicks = 0;
         juce::Component* map = nullptr;
         static constexpr int maxTabs = 8;
