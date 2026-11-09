@@ -30,11 +30,25 @@ int main()
         std::printf ("dip %g Hz: %d samples (%.1f ms), max step %.4f\n", sr, n, 1000.0 * n / sr, maxStep);
         CHECK (d.next() == 1.0f);
     }
-    // Motes: deterministic, stay in range, no NaN
-    { Motes a, b; a.seed (7); b.seed (7); for (int i = 0; i < 2000; ++i) { a.step (1.0f / 24.0f, 0.5f); b.step (1.0f / 24.0f, 0.5f); }
-      for (int i = 0; i < Motes::N; ++i) { CHECK (a.m[(size_t) i].x == b.m[(size_t) i].x); CHECK (std::isfinite (a.m[(size_t) i].y));
-        CHECK (a.m[(size_t) i].y > -0.1f && a.m[(size_t) i].y < 1.1f); CHECK (a.m[(size_t) i].x > -0.1f && a.m[(size_t) i].x < 1.1f);
-        const float al = a.alpha (a.m[(size_t) i], 1.0f); CHECK (al >= 0.0f && al <= 0.25f); } }
+    // Motes, every style: deterministic, finite, stay near the box, alpha in range, they actually move
+    for (int st = 0; st <= (int) Style::ripples; ++st)
+    {
+        Motes a, b; a.seed (7, (Style) st); b.seed (7, (Style) st);
+        const auto first = a.m;
+        for (int i = 0; i < 4000; ++i) { const float e = (i % 200) < 100 ? 0.0f : 1.0f; a.step (1.0f / 24.0f, e, 1.4f); b.step (1.0f / 24.0f, e, 1.4f); }
+        float moved = 0.0f;
+        for (int i = 0; i < Motes::N; ++i)
+        {
+            const auto& m = a.m[(size_t) i];
+            CHECK (m.x == b.m[(size_t) i].x && m.y == b.m[(size_t) i].y);
+            CHECK (std::isfinite (m.x) && std::isfinite (m.y) && std::isfinite (m.phase));
+            CHECK (m.x > -0.2f && m.x < 1.2f); CHECK (m.y > -0.3f && m.y < 1.3f);
+            const float al = a.alpha (m, 1.0f); CHECK (al >= 0.0f && al <= 0.5f && std::isfinite (al));
+            moved += std::fabs (m.x - first[(size_t) i].x) + std::fabs (m.y - first[(size_t) i].y) + std::fabs (m.life - first[(size_t) i].life);
+        }
+        CHECK (moved > 0.1f || (Style) st == Style::stars);
+        CHECK (Motes::pad ((Style) st) >= 8.0f);
+    }
     std::printf (fails ? "FAILED %d\n" : "all ok\n", fails);
     return fails != 0;
 }

@@ -176,7 +176,7 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
 
     shownBed = proc.isBedMode();
     applyModeLayout();
-    sk::motion::finishEditor (*this, ambient);   // ambient layer + shift = fine on every slider
+    sk::motion::finishEditor (*this, ambient, "Upmix71");   // ambient layer + shift = fine on every slider
     startTimerHz (30);
 }
 

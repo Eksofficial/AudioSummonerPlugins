@@ -100,7 +100,7 @@ LoudmarkAudioProcessorEditor::LoudmarkAudioProcessorEditor (LoudmarkAudioProcess
         { &tipBadge, "badge" }, { &tipHist, "history" } };
     for (auto& h : helps) h.first->setTooltip (proc.paramHelp (h.second));
 
-    sk::motion::finishEditor (*this, ambient);   // ambient layer + shift = fine on every slider
+    sk::motion::finishEditor (*this, ambient, "Loudmark");   // ambient layer + shift = fine on every slider
     startTimerHz (30);
 }
 

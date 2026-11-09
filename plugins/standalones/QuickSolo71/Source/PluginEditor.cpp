@@ -21,7 +21,7 @@ QuickSolo71AudioProcessorEditor::QuickSolo71AudioProcessorEditor (QuickSolo71Aud
     setSize (p.uiW, p.uiH);
     ready = true;
     setWantsKeyboardFocus (true);
-    sk::motion::finishEditor (*this, ambient);
+    sk::motion::finishEditor (*this, ambient, "QuickSolo71");
     startTimerHz (30);
 }
 

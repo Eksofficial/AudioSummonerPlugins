@@ -142,48 +142,132 @@ namespace sk::motion
         float g = 1.0f, dn = 0.005f, up = 0.0015f;
     };
 
-    // Drifting motes (embers, dust): positions in 0..1, slow, a little faster with the sound.
+    // The animated graphics behind an editor. Each plugin picks a style that suits its design.
+    enum class Style { dust, embers, ash, rain, wisps, stars, bubbles, leaves, sparks, orbit, ripples };
+
+    // Drifting things in a 0..1 box, one behaviour per Style; a little livelier with the sound.
     struct Motes
     {
         static constexpr int N = 28;
-        struct M { float x, y, speed, phase, size, sway; };
+        struct M { float x, y, speed, phase, size, sway, vx, vy, life, r; };
         std::array<M, N> m {};
+        Style style = Style::dust;
         uint32_t rng = 0x9e3779b9u;
 
         float rnd() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (float) (rng & 0xffffffu) / 16777216.0f; }
-        void seed (uint32_t s)
+        float rnd (float a, float b) { return a + (b - a) * rnd(); }
+
+        void seed (uint32_t s, Style st)
         {
+            style = st;
             rng = s != 0u ? s : 0x9e3779b9u;
             for (auto& a : m) respawn (a, true);
         }
+        void seed (uint32_t s) { seed (s, style); }
+
+        // room to leave around a mote when repainting it (in pixels)
+        static float pad (Style st)
+        {
+            switch (st) { case Style::rain: return 20.0f; case Style::wisps: return 34.0f; case Style::ripples: return 50.0f;
+                          case Style::bubbles: return 12.0f; case Style::sparks: return 14.0f; default: return 8.0f; }
+        }
+
         void respawn (M& a, bool anywhere)
         {
-            a.x = rnd();
-            a.y = anywhere ? rnd() : 1.04f;
-            a.speed = 0.012f + 0.03f * rnd();   // fraction of the height per second
-            a.phase = rnd() * 6.2831853f;
-            a.size = 0.8f + 1.4f * rnd();
-            a.sway = 0.006f + 0.012f * rnd();
-        }
-        void step (float dt, float energy)
-        {
-            const float boost = 1.0f + 2.2f * std::min (1.0f, std::max (0.0f, energy));
-            for (auto& a : m)
+            a.x = rnd(); a.y = anywhere ? rnd() : 1.04f;
+            a.phase = rnd (0.0f, 6.2831853f); a.life = anywhere ? rnd() : 0.0f;
+            a.vx = a.vy = 0.0f; a.r = 0.0f;
+            switch (style)
             {
-                a.y -= a.speed * boost * dt;
-                a.phase += dt * (0.5f + 1.3f * a.speed * 20.0f);
-                a.x += std::sin (a.phase) * a.sway * dt * 6.0f;
-                if (a.y < -0.04f) respawn (a, false);
-                if (a.x < -0.02f) a.x += 1.04f;
-                if (a.x > 1.02f)  a.x -= 1.04f;
+                case Style::dust:    a.speed = rnd (0.012f, 0.042f); a.size = rnd (0.8f, 2.2f); a.sway = rnd (0.006f, 0.018f); break;
+                case Style::embers:  a.speed = rnd (0.04f, 0.11f);   a.size = rnd (1.0f, 2.6f); a.sway = rnd (0.01f, 0.03f); break;
+                case Style::ash:     a.speed = rnd (0.015f, 0.04f);  a.size = rnd (0.9f, 2.0f); a.sway = rnd (0.02f, 0.05f);
+                                     a.y = anywhere ? rnd() : -0.04f; break;
+                case Style::rain:    a.speed = rnd (0.55f, 0.95f);   a.size = rnd (0.6f, 1.2f); a.sway = 0.0f; a.vx = -0.10f;
+                                     a.y = anywhere ? rnd() : -0.08f; a.x = rnd (0.0f, 1.15f); break;
+                case Style::wisps:   a.speed = rnd (0.008f, 0.022f); a.size = rnd (14.0f, 30.0f); a.sway = rnd (0.02f, 0.05f); break;
+                case Style::stars:   a.speed = 0.0f; a.y = rnd(); a.size = rnd (1.0f, 2.8f); a.sway = rnd (0.002f, 0.006f); break;
+                case Style::bubbles: a.speed = rnd (0.03f, 0.08f);   a.size = rnd (3.0f, 9.0f); a.sway = rnd (0.012f, 0.03f); break;
+                case Style::leaves:  a.speed = rnd (0.02f, 0.05f);   a.size = rnd (3.0f, 5.5f); a.sway = rnd (0.03f, 0.07f);
+                                     a.y = anywhere ? rnd() : -0.04f; break;
+                case Style::sparks:  a.life = anywhere ? rnd() : 0.0f; a.speed = rnd (0.7f, 1.8f);   // lifetime in 1/s
+                                     a.y = rnd (0.25f, 1.0f); a.vx = rnd (-0.25f, 0.45f); a.vy = rnd (-0.55f, -0.12f);
+                                     a.size = rnd (0.9f, 1.8f); a.sway = 0.0f; break;
+                case Style::orbit:   a.r = rnd (0.12f, 0.62f); a.speed = rnd (0.05f, 0.16f) * (rnd() < 0.5f ? -1.0f : 1.0f);
+                                     a.size = rnd (1.0f, 2.4f); a.sway = 0.0f; a.y = 0.5f; break;
+                case Style::ripples: a.life = rnd(); a.speed = rnd (0.18f, 0.35f); a.size = rnd (22.0f, 46.0f); a.sway = 0.0f; a.y = rnd(); break;
             }
         }
-        // 0..~0.2: twinkles slowly, brighter with the sound; fades in and out at the top and bottom
-        float alpha (const M& a, float energy) const
+
+        void step (float dt, float energy, float tempo = 1.0f)
         {
-            const float tw = 0.55f + 0.45f * std::sin (a.phase * 1.7f);
+            dt *= tempo;
+            const float e = std::min (1.0f, std::max (0.0f, energy));
+            const float boost = 1.0f + 2.2f * e;
+            for (auto& a : m)
+            {
+                a.phase += dt * (0.5f + 1.3f * a.speed * 20.0f * (style == Style::embers ? 0.7f : 1.0f));
+                switch (style)
+                {
+                    case Style::dust: case Style::embers: case Style::wisps: case Style::bubbles:
+                        a.y -= a.speed * boost * dt;
+                        a.x += std::sin (a.phase) * a.sway * dt * 6.0f;
+                        if (a.y < -0.06f) respawn (a, false);
+                        break;
+                    case Style::ash: case Style::leaves:
+                        a.y += a.speed * boost * dt;
+                        a.x += std::sin (a.phase * 0.7f) * a.sway * dt * 6.0f;
+                        if (a.y > 1.06f) respawn (a, false);
+                        break;
+                    case Style::rain:
+                        a.y += a.speed * (0.8f + 0.6f * e) * dt;
+                        a.x += a.vx * dt;
+                        if (a.y > 1.08f) respawn (a, false);
+                        break;
+                    case Style::stars:
+                        a.x += a.sway * dt * (0.5f + e);
+                        break;
+                    case Style::sparks:
+                        a.life += a.speed * dt * (0.8f + 0.8f * e);
+                        a.x += a.vx * dt * boost; a.y += a.vy * dt * boost;
+                        if (a.life >= 1.0f) respawn (a, true), a.life = 0.0f;
+                        break;
+                    case Style::orbit:
+                        a.phase += a.speed * dt * boost * 6.2831853f;
+                        a.x = 0.5f + a.r * std::cos (a.phase);
+                        a.y = 0.5f + a.r * 0.62f * std::sin (a.phase);
+                        break;
+                    case Style::ripples:
+                        a.life += a.speed * dt * (0.7f + 0.9f * e);
+                        if (a.life >= 1.0f) { a.life = 0.0f; a.x = rnd(); a.y = rnd(); }
+                        break;
+                }
+                if (a.x < -0.04f) a.x += 1.08f;
+                if (a.x > 1.04f)  a.x -= 1.08f;
+            }
+        }
+
+        // 0..~0.25: how visible a mote is right now (twinkle, fade at the edges, brighter with the sound)
+        float alpha (const M& a, float energy) const { return std::max (0.0f, rawAlpha (a, energy)); }
+        float rawAlpha (const M& a, float energy) const
+        {
+            const float e = std::min (1.0f, std::max (0.0f, energy));
             const float edge = std::min (1.0f, std::min (std::max (0.0f, a.y) * 6.0f, std::max (0.0f, 1.0f - a.y) * 6.0f));
-            return 0.14f * tw * edge * (0.7f + 0.9f * std::min (1.0f, std::max (0.0f, energy)));
+            const float lift = 0.7f + 0.9f * e;
+            switch (style)
+            {
+                case Style::embers:  return 0.20f * (0.45f + 0.55f * std::sin (a.phase * 2.6f)) * edge * lift;
+                case Style::stars:   return 0.22f * (0.30f + 0.70f * std::pow (0.5f + 0.5f * std::sin (a.phase * 1.4f), 2.0f)) * lift;
+                case Style::ash:     return 0.11f * edge * lift;
+                case Style::rain:    return 0.12f * lift;
+                case Style::wisps:   return 0.085f * (0.6f + 0.4f * std::sin (a.phase * 0.8f)) * edge * lift;
+                case Style::bubbles: return 0.16f * edge * lift;
+                case Style::leaves:  return 0.15f * edge * lift;
+                case Style::sparks:  return 0.30f * (1.0f - a.life) * (a.life < 0.08f ? a.life / 0.08f : 1.0f) * lift;
+                case Style::orbit:   return 0.16f * (0.6f + 0.4f * std::sin (a.phase * 3.0f)) * lift;
+                case Style::ripples: return 0.20f * (1.0f - a.life) * (1.0f - a.life) * lift;
+                default: { const float tw = 0.55f + 0.45f * std::sin (a.phase * 1.7f); return 0.14f * tw * edge * lift; }
+            }
         }
     };
 }
@@ -329,19 +413,137 @@ namespace sk::motion
         for (auto* c : root.getChildren()) decorateSliders (*c);
     }
 
-    // ---- drifting motes behind an editor, a breathing glow, a little more alive with the sound ----
+    // ---- the look of each plugin: which graphics drift behind it ----
+    struct Look
+    {
+        Style style = Style::dust;
+        int count = 18;        // how many (max Motes::N)
+        float tempo = 1.0f;    // speed
+        float tint = 0.0f;     // 0 = the plugin's accent, 1 = its text colour (cooler, paler)
+        bool lightning = false;
+    };
+
+    inline Look lookFor (const juce::String& name)
+    {
+        const auto is = [&] (const char* n) { return name.containsIgnoreCase (n); };
+        if (is ("Beastiary"))     return { Style::embers,  14, 0.7f, 0.0f, false };    // a camp fire's last sparks
+        if (is ("Siegecraft"))    return { Style::sparks,  16, 1.0f, 0.2f, false };    // steel on steel
+        if (is ("Haunt"))         return { Style::wisps,    7, 0.8f, 0.5f, false };    // slow ghost-light
+        if (is ("Incant"))        return { Style::stars,   24, 0.7f, 0.0f, false };    // glints round a rune
+        if (is ("Hearth"))        return { Style::embers,  22, 1.0f, 0.0f, false };    // a fire place
+        if (is ("Weathercaller")) return { Style::rain,    26, 1.0f, 0.55f, true };    // rain, now and then lightning
+        if (is ("Gauntlet"))      return { Style::orbit,   16, 1.0f, 0.0f, false };    // dice of fate in orbit
+        if (is ("Castbound"))     return { Style::stars,   18, 1.3f, 0.2f, false };    // a comet's stars
+        if (is ("Leviathan"))     return { Style::bubbles, 14, 1.0f, 0.5f, false };    // the deep
+        if (is ("Loot"))          return { Style::stars,   20, 1.0f, 0.0f, false };    // glints on gold
+        if (is ("Lich"))          return { Style::orbit,   14, 0.6f, 0.45f, false };   // souls circling
+        if (is ("Portal"))        return { Style::orbit,   22, 1.5f, 0.1f, false };    // a swirl
+        if (is ("Descent"))       return { Style::ash,     20, 0.9f, 0.1f, false };    // ash falling down the stairs
+        if (is ("Inferno"))       return { Style::embers,  26, 1.4f, 0.0f, false };    // rising fire
+        if (is ("Legion"))        return { Style::dust,    18, 1.4f, 0.1f, false };    // dust of an army
+        if (is ("Liturgy"))       return { Style::wisps,    6, 0.6f, 0.2f, false };    // incense
+        if (is ("Harbinger"))     return { Style::ash,     16, 1.2f, 0.35f, false };   // cold ash
+        if (is ("Hollow"))        return { Style::ripples,  5, 1.0f, 0.2f, false };    // echoes in an empty room
+        if (is ("Masonry"))       return { Style::dust,    16, 0.7f, 0.1f, false };    // stone dust
+        if (is ("Pan71"))         return { Style::orbit,   14, 1.0f, 0.0f, false };    // sources around you
+        if (is ("Upmix"))         return { Style::stars,   20, 0.9f, 0.1f, false };
+        if (is ("Matterize"))     return { Style::sparks,  14, 0.8f, 0.0f, false };    // polish
+        if (is ("Loudmark"))      return { Style::ash,     14, 0.7f, 0.5f, false };
+        if (is ("Downmix"))       return { Style::wisps,    6, 0.8f, 0.4f, false };
+        if (is ("QuickSolo"))     return { Style::sparks,  10, 0.8f, 0.0f, false };
+        return {};
+    }
+
+    // The look of the plugin being built (set by the editor frame; read by its map).
+    inline Look& currentLook() { static Look l; return l; }
+
+    // Draw a field of motes into `b`. Each style has its own shape.
+    inline void drawMotes (juce::Graphics& g, const Motes& mo, int n, juce::Rectangle<float> b, juce::Colour col, float energy)
+    {
+        for (int i = 0; i < std::min (n, Motes::N); ++i)
+        {
+            const auto& a = mo.m[(size_t) i];
+            const float al = mo.alpha (a, energy);
+            if (al < 0.008f) continue;
+            const float px = b.getX() + a.x * b.getWidth(), py = b.getY() + a.y * b.getHeight();
+            g.setColour (col.withAlpha (al));
+            switch (mo.style)
+            {
+                case Style::embers:
+                    g.fillEllipse (px - a.size * 0.5f, py - a.size * 0.5f, a.size, a.size);
+                    g.setColour (col.withAlpha (al * 0.25f));
+                    g.fillEllipse (px - a.size * 1.4f, py - a.size * 1.4f, a.size * 2.8f, a.size * 2.8f);
+                    break;
+                case Style::stars:
+                    g.fillEllipse (px - a.size * 0.5f, py - a.size * 0.5f, a.size, a.size);
+                    if (a.size > 1.8f && al > 0.1f)
+                    {
+                        const float L = a.size * 2.4f * (al * 5.0f);
+                        g.drawLine (px - L, py, px + L, py, 0.8f);
+                        g.drawLine (px, py - L, px, py + L, 0.8f);
+                    }
+                    break;
+                case Style::rain:
+                {
+                    const float len = 9.0f + 10.0f * a.size;
+                    g.drawLine (px, py, px + a.vx * len * 3.0f, py - len, 0.9f);
+                    break;
+                }
+                case Style::wisps:
+                    g.setGradientFill (juce::ColourGradient (col.withAlpha (al), px, py, col.withAlpha (0.0f), px + a.size, py, true));
+                    g.fillEllipse (px - a.size, py - a.size * 1.3f, a.size * 2.0f, a.size * 2.6f);
+                    break;
+                case Style::bubbles:
+                    g.drawEllipse (px - a.size * 0.5f, py - a.size * 0.5f, a.size, a.size, 0.9f);
+                    g.fillEllipse (px - a.size * 0.2f, py - a.size * 0.3f, 1.4f, 1.4f);
+                    break;
+                case Style::leaves:
+                {
+                    juce::Path leaf;
+                    leaf.addEllipse (-a.size, -a.size * 0.45f, a.size * 2.0f, a.size * 0.9f);
+                    g.fillPath (leaf, juce::AffineTransform::rotation (a.phase * 1.3f).translated (px, py));
+                    break;
+                }
+                case Style::sparks:
+                {
+                    const float len = 3.0f + 7.0f * (1.0f - a.life);
+                    const float vl = std::sqrt (a.vx * a.vx + a.vy * a.vy) + 1.0e-4f;
+                    g.drawLine (px, py, px - a.vx / vl * len, py - a.vy / vl * len, a.size);
+                    break;
+                }
+                case Style::ripples:
+                {
+                    const float r = a.life * a.size;
+                    g.drawEllipse (px - r, py - r * 0.6f, r * 2.0f, r * 1.2f, 0.9f);
+                    break;
+                }
+                default:   // dust, ash, orbit
+                    g.fillEllipse (px - a.size * 0.5f, py - a.size * 0.5f, a.size, a.size);
+                    break;
+            }
+        }
+    }
+
+    // ---- animated graphics behind an editor, a breathing glow, a little more alive with the sound ----
     class Ambient : public juce::Component, private juce::Timer
     {
     public:
-        // colour: what the motes are drawn in; energy: the output level (0..1), may be empty
-        Ambient (std::function<juce::Colour()> colour, std::function<float()> energy = {}, int count = 22)
-            : colourFn (std::move (colour)), energyFn (std::move (energy)), n (std::min (count, Motes::N))
+        // colour: the plugin's accent; text: its text colour (the cool end of the tint); energy: output level 0..1
+        Ambient (std::function<juce::Colour()> colour, std::function<float()> energy = {}, std::function<juce::Colour()> text = {})
+            : colourFn (std::move (colour)), textFn (std::move (text)), energyFn (std::move (energy))
         {
             setInterceptsMouseClicks (false, false);
-            motes.seed (0x5eed1234u);
+            setLook (Look {});
             startTimerHz (24);
         }
         ~Ambient() override { stopTimer(); }
+
+        void setLook (const Look& l)
+        {
+            look = l;
+            n = std::min (l.count, Motes::N);
+            motes.seed (0x5eed1234u, l.style);
+        }
 
         // a soft breathing light at a point (the plugin's emblem)
         void setGlow (juce::Point<float> c, float radius) { glowC = c; glowR = radius; hasGlow = true; }
@@ -349,30 +551,38 @@ namespace sk::motion
         void paint (juce::Graphics& g) override
         {
             if (! on()) return;
-            const auto col = colourFn ? colourFn() : juce::Colours::white;
+            auto col = colourFn ? colourFn() : juce::Colours::white;
+            if (look.tint > 0.0f && textFn) col = col.interpolatedWith (textFn(), look.tint);
             const auto b = getLocalBounds().toFloat();
+            if (flash > 0.0f)
+            {
+                g.setColour (col.withAlpha (0.07f * flash * flash));
+                g.fillRect (b);
+            }
             if (hasGlow)
             {
                 const float br = 0.5f + 0.5f * std::sin (t * 0.9f);
-                const float a = 0.05f + 0.07f * br + 0.10f * energy;
+                const float a = 0.05f + 0.07f * br + 0.10f * energy + 0.25f * flash;
                 g.setGradientFill (juce::ColourGradient (col.withAlpha (a), glowC.x, glowC.y, col.withAlpha (0.0f), glowC.x + glowR, glowC.y, true));
                 g.fillEllipse (glowC.x - glowR, glowC.y - glowR, glowR * 2.0f, glowR * 2.0f);
             }
-            for (int i = 0; i < n; ++i)
-            {
-                const auto& a = motes.m[(size_t) i];
-                const float al = motes.alpha (a, energy);
-                if (al < 0.01f) continue;
-                g.setColour (col.withAlpha (al));
-                g.fillEllipse (a.x * b.getWidth() - a.size * 0.5f, a.y * b.getHeight() - a.size * 0.5f, a.size, a.size);
-            }
+            drawMotes (g, motes, n, b, col, energy);
         }
 
     private:
+        void dirty (const juce::Rectangle<float>& b)
+        {
+            const float pad = Motes::pad (look.style);
+            for (int i = 0; i < n; ++i)
+            {
+                const auto& a = motes.m[(size_t) i];
+                repaint (juce::Rectangle<float> (a.x * b.getWidth() - pad, a.y * b.getHeight() - pad, pad * 2.0f, pad * 2.0f).getSmallestIntegerContainer());
+            }
+        }
+
         void timerCallback() override
         {
-            const bool anim = on();
-            if (! anim)
+            if (! on())
             {
                 if (wasOn) { repaint(); wasOn = false; }
                 return;
@@ -384,26 +594,26 @@ namespace sk::motion
             const float e = energyFn ? juce::jlimit (0.0f, 1.0f, energyFn()) : 0.0f;
             energy = e > energy ? e : approach (energy, e, dt, 0.35f);
             const auto b = getLocalBounds().toFloat();
-            for (int i = 0; i < n; ++i)
+            dirty (b);
+            motes.step (dt, energy, look.tempo);
+            dirty (b);
+            if (look.lightning)
             {
-                const auto& a = motes.m[(size_t) i];
-                repaint (juce::Rectangle<float> (a.x * b.getWidth() - 4.0f, a.y * b.getHeight() - 4.0f, 8.0f, 8.0f).getSmallestIntegerContainer());
-            }
-            motes.step (dt, energy);
-            for (int i = 0; i < n; ++i)
-            {
-                const auto& a = motes.m[(size_t) i];
-                repaint (juce::Rectangle<float> (a.x * b.getWidth() - 4.0f, a.y * b.getHeight() - 4.0f, 8.0f, 8.0f).getSmallestIntegerContainer());
+                // now and then a faint flash across the whole frame (and a stronger glow at the seal)
+                nextFlash -= dt;
+                if (nextFlash <= 0.0f && flash <= 0.0f) { flash = 1.0f; nextFlash = motes.rnd (5.0f, 13.0f); }
+                if (flash > 0.0f) { flash = std::max (0.0f, flash - dt / 0.4f); repaint(); }
             }
             if (hasGlow && (++glowTick & 3) == 0)
                 repaint (juce::Rectangle<float> (glowC.x - glowR, glowC.y - glowR, glowR * 2.0f, glowR * 2.0f).getSmallestIntegerContainer());
         }
 
-        std::function<juce::Colour()> colourFn;
+        std::function<juce::Colour()> colourFn, textFn;
         std::function<float()> energyFn;
+        Look look;
         Motes motes;
-        int n;
-        float t = 0.0f, energy = 0.0f;
+        int n = 18;
+        float t = 0.0f, energy = 0.0f, flash = 0.0f, nextFlash = 6.0f;
         juce::Point<float> glowC;
         float glowR = 0.0f;
         bool hasGlow = false, wasOn = true;
@@ -412,8 +622,9 @@ namespace sk::motion
 
     // One call at the end of an editor's constructor: the ambient layer goes behind everything
     // (resize it in resized() too) and every slider gets shift = fine.
-    inline void finishEditor (juce::Component& editor, Ambient& ambient)
+    inline void finishEditor (juce::Component& editor, Ambient& ambient, const juce::String& pluginName = {})
     {
+        if (pluginName.isNotEmpty()) ambient.setLook (lookFor (pluginName));
         editor.addAndMakeVisible (ambient);
         ambient.setBounds (editor.getLocalBounds());
         ambient.toBack();

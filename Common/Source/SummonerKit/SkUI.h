@@ -1198,7 +1198,7 @@ namespace sk::ui
     class MapBase : public juce::Component, protected juce::Timer
     {
     public:
-        explicit MapBase (SkProcessorBase& p) : proc (p) { motes.seed (0xA11CE5u); startTimerHz (30); }
+        explicit MapBase (SkProcessorBase& p) : proc (p) { motes.seed (0xA11CE5u, sk::motion::currentLook().style); startTimerHz (30); }
         ~MapBase() override { stopTimer(); }
 
     protected:
@@ -1222,7 +1222,7 @@ namespace sk::ui
                 outSm = outNow > outSm ? outNow : sk::motion::approach (outSm, outNow, dt, 0.25f);
                 if (sk::motion::on())
                 {
-                    motes.step (dt, outSm);
+                    motes.step (dt, outSm, sk::motion::currentLook().tempo);
                     rippleCool -= dt;
                     for (auto& r : ripple) if (r < 1.0f) r += dt / 1.4f;
                     if (inNow > 0.5f && inPrev < 0.25f && rippleCool <= 0.0f)
@@ -1251,16 +1251,10 @@ namespace sk::ui
             g.fillAll();
             if (sk::motion::on())
             {
-                // a few quiet motes, a little faster and brighter with the sound
-                const auto b = getLocalBounds().toFloat();
-                for (int i = 0; i < 16; ++i)
-                {
-                    const auto& m = motes.m[(size_t) i];
-                    const float al = motes.alpha (m, outSm);
-                    if (al < 0.01f) continue;
-                    g.setColour (skc::brass.withAlpha (al));
-                    g.fillEllipse (m.x * b.getWidth() - m.size * 0.5f, m.y * b.getHeight() - m.size * 0.5f, m.size, m.size);
-                }
+                // this plugin's own graphics, quiet, a little livelier with the sound
+                const auto& lk = sk::motion::currentLook();
+                sk::motion::drawMotes (g, motes, juce::jmin (16, lk.count), getLocalBounds().toFloat(),
+                                       skc::brass.interpolatedWith (skc::text, lk.tint), outSm);
             }
         }
 
@@ -1531,6 +1525,8 @@ namespace sk::ui
             skc::applyStyle();
             lnf.refresh();
             setLookAndFeel (&lnf);
+            sk::motion::currentLook() = sk::motion::lookFor (proc.getName());   // this plugin's animated graphics (see SkMotion.h)
+            ambient.setLook (sk::motion::currentLook());
             addAndMakeVisible (ambient);   // (first: it sits behind everything)
             addAndMakeVisible (styleSwitch);
             addAndMakeVisible (presetBar);
@@ -2041,7 +2037,8 @@ namespace sk::ui
         sk::help::Button helpButton;
         sk::help::TooltipWindow tooltips { this, 650 };
         brand::Hook brandHook { *this };
-        sk::motion::Ambient ambient { [] { return skc::brass; }, [this] { return juce::jlimit (0.0f, 1.0f, std::sqrt (proc.envAgo (0.0f, true)) * 1.4f); } };
+        sk::motion::Ambient ambient { [] { return skc::brass; }, [this] { return juce::jlimit (0.0f, 1.0f, std::sqrt (proc.envAgo (0.0f, true)) * 1.4f); },
+                                      [] { return skc::text; } };
         bool started = false;
         int touchTicks = 0;
         juce::Component* map = nullptr;

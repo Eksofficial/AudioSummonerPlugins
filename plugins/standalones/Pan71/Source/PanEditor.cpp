@@ -556,7 +556,7 @@ PanAudioProcessorEditor::PanAudioProcessorEditor (PanAudioProcessor& p)
 
     proc.getView (view);
     applyModeLayout();
-    sk::motion::finishEditor (*this, ambient);   // ambient layer + shift = fine on every slider
+    sk::motion::finishEditor (*this, ambient, "Pan71");   // ambient layer + shift = fine on every slider
     startTimerHz (30);
 }
 

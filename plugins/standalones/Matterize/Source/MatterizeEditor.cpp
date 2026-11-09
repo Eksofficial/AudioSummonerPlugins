@@ -450,7 +450,7 @@ MatterizeAudioProcessorEditor::MatterizeAudioProcessorEditor (MatterizeAudioProc
     ceilingSlider.setTooltip (MatterizeAudioProcessor::paramHelp ("ceiling"));
 
     setSize (kW, kH);   // last: resized() needs every knob to exist
-    sk::motion::finishEditor (*this, ambient);   // ambient layer + shift = fine on every slider
+    sk::motion::finishEditor (*this, ambient, "Matterize");   // ambient layer + shift = fine on every slider
     startTimerHz (10);
 }
 

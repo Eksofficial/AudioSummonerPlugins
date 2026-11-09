@@ -147,7 +147,7 @@ DownmixCheckAudioProcessorEditor::DownmixCheckAudioProcessorEditor (DownmixCheck
     kCeiling.setDoubleClickReturnValue (true, -3.0);
 
     an = proc.getAnalysis();
-    sk::motion::finishEditor (*this, ambient);   // ambient layer + shift = fine on every slider
+    sk::motion::finishEditor (*this, ambient, "DownmixCheck");   // ambient layer + shift = fine on every slider
     startTimerHz (30);
 }
 
