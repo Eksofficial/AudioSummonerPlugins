@@ -1,6 +1,6 @@
 # Batch IV
 
-Liturgy and Harbinger. Both are free, in `plugins/batch4/`, built from `.github/workflows/build-batch4.yml` (manual dispatch only). They are meant to get the full-frame kit editor (`SkUI.h`, tabbed pages); version 1.0.0 ships with the Rite editor (`SkRite.h`) so they run now. Params, Dsp and Processor do not depend on the editor frame.
+Liturgy and Harbinger. Both are free, in `plugins/batch4/`, built from `.github/workflows/build-batch4.yml` (manual dispatch only). Both use the full-frame kit editor (`SkUI.h`, tabbed pages, Grimoire style). Params, Dsp and Processor do not depend on the editor frame.
 
 ## Liturgy - a cold machine voice
 A deep, cold machine voice for games and film: ancient machine intelligences, intoned digital priests, a vast synthetic choir of one. It listens to your voice's loudness, bands and rhythm, ignores its pitch, and re-sings it on a **Root** and **Scale**. It is not Lich: no creature voices, growl, rasp, breath, ghost double or pitch-down demon. Lich turns a voice into a creature; Liturgy locks pitch like a chant, uses vocoder and formant carriers, and damages the sound with data glitches and tuned metal.
@@ -8,6 +8,7 @@ A deep, cold machine voice for games and film: ancient machine intelligences, in
 - Three voices: **Vocoder** (20 bands over a chant stack: Stacked Saws, Choir Pulses, Square Drone, Comb Noise; Detune, Unison), **Cant** (seeded invented machine syllables fired by your rhythm; Cadence, Gate) and **Rite Choir** (a quiet formant choir on the root chord).
 - **Depth** (sub-octave), **Metal** (root-tuned ring-mod and comb), **Crush**. **Glitch** (stutter, freeze, skip, bit-burst, dropout; Rate, Chance, Rate Sync). **Chamber** (small metallic reverb or Cathedral).
 - Mix, Output, Ceiling, Delta Solo, tempo sync, 16 presets. Latency 72 samples. About 4% of a core.
+- Editor (1.1.0): map of a centre gear (AWAKE) with four small gears and twelve vocoder-band bars; pages VOICE, CANT, GLITCH, DEPTH, CHAMBER, OUTPUT.
 - Engine trims are set by RMS, not by ear.
 
 ## Harbinger - rise and impact

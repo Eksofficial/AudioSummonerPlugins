@@ -3,255 +3,307 @@
 #include <cmath>
 
 using namespace ltg;
-using sk::rite::kPi;
-using sk::rite::kTwoPi;
 
 namespace
 {
+    constexpr float kPi = juce::MathConstants<float>::pi;
+    constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
+
     void liturgyPalette()
     {
-        auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff06090b);
-        P.panel = juce::Colour (0xff0f171c);
-        P.line = juce::Colour (0xff2a3b45);
-        P.ink = juce::Colour (0xffdcecf2);
-        P.dim = juce::Colour (0xff86a0ad);
-        P.accent = juce::Colour (0xff5fd0e6);
-        P.accent2 = juce::Colour (0xffe8fbff);
-        P.glow = juce::Colour (0xff6fe0ff);
+        // Classic: dark ink, cold steel, old gold gears and ember
+        skc::classic() = { juce::Colour (0xff0b1013), juce::Colour (0xff121a1f), juce::Colour (0xff0e161b), juce::Colour (0xff263640),
+                           juce::Colour (0xff35495a), juce::Colour (0xffdcecf2), juce::Colour (0xff86a0ad), juce::Colour (0xff5fc7c0),
+                           juce::Colour (0xffc9a46a), juce::Colour (0xffd9622e), juce::Colour (0xff1f3a40), juce::Colour (0xffe8fbff),
+                           juce::Colour (0xffff8a4a), juce::Colour (0xff121a1f), juce::Colour (0xff1f4a4c) };
+        // Grimoire: a cold steel-teal / verdigris (ember belongs to Warband), old gold as the second colour
+        skc::grimoireAccent() = { juce::Colour (0xff4fa99a), juce::Colour (0xff7fd1bf), juce::Colour (0xffc9a46a), juce::Colour (0xff0d2a2a) };
     }
 
-    // the little cog beside the title
-    void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+    juce::Colour gold()  { return skc::steel; }   // old gold in both styles (second colour / classic steel slot)
+    juce::Colour ember() { return grimoire::on() ? grimoire::col::ember : skc::rust; }
+
+    juce::Point<float> polar (juce::Point<float> c, float r, float a) { return { c.x + std::sin (a) * r, c.y - std::cos (a) * r }; }
+
+    // a toothed wheel
+    juce::Path gearPath (juce::Point<float> c, float rIn, float rOut, int teeth, float ang)
     {
-        const auto ctr = r.getCentre();
-        const float R = r.getWidth() * 0.5f;
         juce::Path p;
-        for (int i = 0; i < 8; ++i)
+        const float w = kTwoPi / (float) teeth;
+        for (int k = 0; k < teeth; ++k)
         {
-            const float a = (float) i * kTwoPi / 8.0f;
-            const float w = kTwoPi / 8.0f * 0.28f;
-            p.addQuadrilateral (ctr.x + std::sin (a - w) * R * 0.78f, ctr.y - std::cos (a - w) * R * 0.78f,
-                                ctr.x + std::sin (a - w * 0.6f) * R, ctr.y - std::cos (a - w * 0.6f) * R,
-                                ctr.x + std::sin (a + w * 0.6f) * R, ctr.y - std::cos (a + w * 0.6f) * R,
-                                ctr.x + std::sin (a + w) * R * 0.78f, ctr.y - std::cos (a + w) * R * 0.78f);
+            const float a0 = ang + (float) k * w;
+            const auto q0 = polar (c, rIn, a0), q1 = polar (c, rOut, a0 + 0.18f * w);
+            const auto q2 = polar (c, rOut, a0 + 0.5f * w), q3 = polar (c, rIn, a0 + 0.68f * w);
+            if (k == 0) p.startNewSubPath (q0); else p.lineTo (q0);
+            p.lineTo (q1);
+            p.lineTo (q2);
+            p.lineTo (q3);
         }
-        p.addEllipse (ctr.x - R * 0.8f, ctr.y - R * 0.8f, R * 1.6f, R * 1.6f);
-        g.setColour (c);
-        g.fillPath (p);
-        g.setColour (sk::rite::pal().bg);
-        g.fillEllipse (ctr.x - R * 0.42f, ctr.y - R * 0.42f, R * 0.84f, R * 0.84f);
+        p.closeSubPath();
+        return p;
     }
 
-    const char* const kAbout =
-        "Liturgy is a deep, cold machine voice for games and film: an ancient machine intelligence, an intoned digital priest, a vast synthetic choir of one. "
-        "Your voice is listened to for its loudness, its bands and its rhythm (its pitch is ignored), then re-sung on one note.\n\n"
-        "Root, Octave and Scale choose the note and what stands on it. Intone is how hard the pitch is locked. Three voices speak: the Vocoder (your speech shapes a "
-        "chant stack of saws, pulses, a square drone or pitched noise), the Cant (an invented machine speech of made-up syllables, fired by your rhythm and intoned on the "
-        "root) and the Rite Choir (a quiet sustained choir that swells with you). Depth adds a sub-octave, Metal rings a modulator and resonator tuned to the root, Crush "
-        "degrades it digitally. Glitch tears the voice with data stutters, freezes, skips, bit-bursts and dropouts (seeded, optionally tempo-synced). The Chamber is a small "
-        "metallic room, or a long cold Cathedral.\n\n"
-        "Awakening is the macro: 0 is your own voice, untouched; 100 is the full machine.\n\n"
-        "How it differs from Lich: Lich turns a voice into a creature: it pushes the pitch down and warps the formants for ghouls, wraiths, demons and dragons, with growl, rasp, breath, "
-        "ghost doubles, rot and distortion. Liturgy does none of that. It never makes a creature: the pitch is locked to a note and a scale like a chant, the voices are vocoder "
-        "and formant carriers, the character is clinical and digital, its speech-like rhythm comes from your own envelope, and its damage is data glitches and tuned metal.\n\n"
-        "REROLL gives a different seed (different syllables, glitches and wander); Lock Randomness keeps one. Delta Solo (in the settings) plays only what the plugin is changing.";
+    const char* stateWord (float a)
+    {
+        return a < 0.2f ? "human" : (a < 0.6f ? "stirring" : (a < 0.9f ? "awake" : "machine"));
+    }
 }
 
 juce::AudioProcessorEditor* LiturgyTraits::createEditor (sk::SkProcessorBase& p)
 {
     liturgyPalette();
-    return sk::rite::makeEditor<LiturgyEditor> (static_cast<LiturgyProcessor&> (p));
+    return sk::ui::makeEditor<LiturgyEditor> (static_cast<LiturgyProcessor&> (p));
 }
 
 //==============================================================================
-LiturgyStage::LiturgyStage (LiturgyProcessor& p) : Stage (p), typed (p) {}
+LiturgyMap::LiturgyMap (LiturgyProcessor& p) : MapBase (p), typed (p)
+{
+    setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+}
 
-void LiturgyStage::update (float dt)
+juce::Point<float> LiturgyMap::centre() const { return { getWidth() * 0.5f, getHeight() * 0.5f }; }
+
+void LiturgyMap::tick()
 {
     if (typed.copyView (view)) haveView = true;
-    levelSm += (view.level - levelSm) * 0.3f;
+    const float dt = 1.0f / 30.0f;
+    const float inLevel = haveView ? view.in : inNow;
+    inSm += (inLevel - inSm) * 0.3f;
     cantSm += (view.cant - cantSm) * 0.35f;
     choirSm += (view.choir - choirSm) * 0.2f;
     awakeSm += ((haveView ? view.awaken : param (pAwakening) * 0.01f) - awakeSm) * 0.2f;
     glitchSm += (view.glitch - glitchSm) * 0.5f;
     for (int i = 0; i < kCogs; ++i)
-    {
         bandSm[(size_t) i] += (view.band[(size_t) i] - bandSm[(size_t) i]) * 0.35f;
-        const float dir = (i & 1) ? -1.0f : 1.0f;
-        angle[(size_t) i] += dir * dt * (0.15f + 2.4f * bandSm[(size_t) i] * (0.3f + awakeSm));
-    }
-    hubAngle += dt * (0.1f + 0.8f * levelSm);
+
+    // speed follows the voice; the ring wheels counter-turn
+    const float speed = 0.12f + 2.2f * inSm * (0.3f + awakeSm);
+    angle[0] += dt * speed * 0.45f;
+    for (int i = 1; i < 5; ++i)
+        angle[(size_t) i] += dt * speed * ((i & 1) ? -1.0f : 1.0f) * (0.9f + 0.25f * (float) (i % 2));
+    ringSpin += dt * (0.03f + 0.15f * inSm);
+
     if (view.syllables != lastSyl) { lastSyl = view.syllables; pulse = 1.0f; }
     pulse *= 0.82f;
     if (view.glitchCount != lastGlitch) { lastGlitch = view.glitchCount; tear = 1.0f; }
     tear *= 0.9f;
 }
 
-void LiturgyStage::draw (juce::Graphics& g)
+void LiturgyMap::paint (juce::Graphics& g)
 {
-    using namespace sk::rite;
-    const auto& P = pal();
+    beginClip (g);
+    grid (g);
+
     const auto c = centre();
     const float t = (float) time;
+    const float ringR = juce::jmin ((float) getWidth(), (float) getHeight()) * 0.5f - 52.0f;
+    const float bigOut = 76.0f, bigIn = 65.0f;
+    const float smallOut = 40.0f, smallIn = 33.0f;
+    const auto accent = skc::brass;
+    const auto gld = gold();
+    const auto emb = ember();
 
-    // the choir: a quiet halo behind the cogs
-    arc (g, c, 62.0f + 14.0f * choirSm, 0.0f, kTwoPi, P.accent.withAlpha (0.05f + 0.2f * choirSm), 10.0f);
+    // the choir: a quiet halo behind everything
+    glow (g, c, ringR * 0.95f, accent, 0.05f + 0.22f * choirSm + 0.06f * inSm);
 
-    // the twelve cogs, meshed on a ring
-    const float ringR = 98.0f;
-    const float jitterX = tear > 0.05f ? std::sin (t * 90.0f) * 5.0f * tear : 0.0f;
+    // the ring: dashed track, 48 ticks turning slowly
+    dashedRing (g, c, ringR, 0.28f);
+    for (int i = 0; i < 48; ++i)
+    {
+        const float a = ringSpin + (float) i * kTwoPi / 48.0f;
+        const float r1 = ringR + ((i % 4 == 0) ? 7.0f : 3.5f);
+        g.setColour (accent.withAlpha ((i % 4 == 0) ? 0.5f : 0.22f));
+        g.drawLine (polar (c, ringR, a).x, polar (c, ringR, a).y, polar (c, r1, a).x, polar (c, r1, a).y, 1.0f);
+    }
+
+    // glitch: slices torn sideways across the ring
+    const float jitter = tear > 0.05f ? std::sin (t * 90.0f) * 5.0f * tear : 0.0f;
+    if (tear > 0.08f)
+        for (int k = 0; k < 6; ++k)
+        {
+            const float y = c.y - ringR + std::fmod ((float) k * 61.0f + t * 233.0f, ringR * 2.0f);
+            const float off = std::sin (t * 71.0f + (float) k * 5.1f) * 26.0f * tear;
+            g.setColour (skc::spark.withAlpha (0.28f * tear));
+            g.fillRect (c.x - ringR * 0.8f + off, y, ringR * 1.6f, 1.6f);
+        }
+
+    // the twelve vocoder bands: radial bars between the great gear and the ring
+    const float barIn = bigOut + 14.0f, barMax = ringR - smallOut - 14.0f - barIn;
     for (int i = 0; i < kCogs; ++i)
     {
-        const float az = (float) i * kTwoPi / (float) kCogs;
-        auto p = onCircle (c, ringR, az);
-        p.x += jitterX * ((i % 3) - 1);
+        const float a = (float) i * kTwoPi / (float) kCogs + kTwoPi / 24.0f + ringSpin * 0.5f;
         const float e = juce::jlimit (0.0f, 1.0f, bandSm[(size_t) i]);
-        const int teeth = 9 + (i % 3);
-        const float rIn = 17.0f, rOut = 23.0f;
-        glow (g, p, 26.0f, P.glow, 0.04f + 0.4f * e * (0.3f + awakeSm));
-        juce::Path cog;
-        for (int k = 0; k < teeth; ++k)
-        {
-            const float a0 = angle[(size_t) i] + (float) k * kTwoPi / (float) teeth, w = kTwoPi / (float) teeth * 0.5f;
-            const auto q = [&] (float a, float r) { return juce::Point<float> (p.x + std::sin (a) * r, p.y - std::cos (a) * r); };
-            if (k == 0) cog.startNewSubPath (q (a0, rIn)); else cog.lineTo (q (a0, rIn));
-            cog.lineTo (q (a0 + w * 0.15f, rOut));
-            cog.lineTo (q (a0 + w * 0.65f, rOut));
-            cog.lineTo (q (a0 + w * 0.85f, rIn));
-        }
-        cog.closeSubPath();
-        g.setColour (P.panel);
-        g.fillPath (cog);
-        g.setColour (P.line.interpolatedWith (P.accent, 0.25f + 0.75f * e));
-        g.strokePath (cog, juce::PathStrokeType (1.2f));
-        // spokes
-        g.setColour (P.line.interpolatedWith (P.accent2, e * 0.8f).withAlpha (0.8f));
+        const float len = 6.0f + barMax * e;
+        const auto p0 = polar (c, barIn, a), p1 = polar (c, barIn + len, a);
+        g.setColour (accent.withAlpha (0.12f + 0.2f * e));
+        g.drawLine (p0.x, p0.y, p1.x, p1.y, 5.0f);
+        g.setColour (juce::Colour (skc::line).interpolatedWith (skc::spark, 0.2f + 0.8f * e).withAlpha (0.4f + 0.6f * e));
+        g.drawLine (p0.x, p0.y, p1.x, p1.y, 1.6f);
+    }
+
+    // four small gears on the ring (the diagonals)
+    for (int i = 1; i < 5; ++i)
+    {
+        const float az = kPi * 0.25f + (float) (i - 1) * kPi * 0.5f;
+        auto p = polar (c, ringR, az);
+        p.x += jitter * (float) ((i % 3) - 1);
+        const int teeth = (i & 1) ? 9 : 11;
+        const float hot = juce::jlimit (0.0f, 1.0f, pulse * cantSm * 1.5f + 0.5f * inSm);
+        glow (g, p, smallOut * 1.9f, hot > 0.4f ? emb : accent, 0.04f + 0.3f * hot);
+        const auto gp = gearPath (p, smallIn, smallOut, teeth, angle[(size_t) i]);
+        g.setColour (skc::panel);
+        g.fillPath (gp);
+        g.setColour (gld.interpolatedWith (emb, juce::jlimit (0.0f, 1.0f, pulse * cantSm * 2.0f)).withAlpha (0.55f + 0.45f * hot));
+        g.strokePath (gp, juce::PathStrokeType (1.4f));
+        g.setColour (gld.withAlpha (0.55f));
         for (int s = 0; s < 3; ++s)
         {
             const float a = angle[(size_t) i] + (float) s * kTwoPi / 3.0f;
-            g.drawLine (p.x, p.y, p.x + std::sin (a) * (rIn - 3.0f), p.y - std::cos (a) * (rIn - 3.0f), 1.0f);
+            const auto q = polar (p, smallIn - 4.0f, a);
+            g.drawLine (p.x, p.y, q.x, q.y, 1.2f);
         }
-        g.setColour (P.accent.withAlpha (0.25f + 0.7f * e));
-        g.fillEllipse (p.x - 2.5f, p.y - 2.5f, 5.0f, 5.0f);
+        g.drawEllipse (p.x - 9.0f, p.y - 9.0f, 18.0f, 18.0f, 1.0f);
+        g.setColour (emb.withAlpha (0.35f + 0.65f * hot));
+        g.fillEllipse (p.x - 3.0f, p.y - 3.0f, 6.0f, 6.0f);
     }
 
-    // glitch: slices torn sideways off the inner ring
-    if (tear > 0.08f)
+    // the great gear, with Awakening written in it
     {
-        for (int k = 0; k < 5; ++k)
+        glow (g, c, bigOut * 1.8f, accent, 0.06f + 0.3f * inSm + 0.2f * pulse * cantSm);
+        const auto gp = gearPath (c, bigIn, bigOut, 18, angle[0]);
+        g.setColour (skc::bg);
+        g.fillPath (gp);
+        g.setColour (gld);
+        g.strokePath (gp, juce::PathStrokeType (1.8f));
+        // an Awakening arc inside the rim, ember where the machine has taken over
+        juce::Path track, fill;
+        const float r0 = bigIn - 9.0f, a0 = -kPi * 0.75f, a1 = kPi * 0.75f;
+        track.addCentredArc (c.x, c.y, r0, r0, 0.0f, a0, a1, true);
+        g.setColour (skc::line);
+        g.strokePath (track, juce::PathStrokeType (3.0f));
+        fill.addCentredArc (c.x, c.y, r0, r0, 0.0f, a0, a0 + (a1 - a0) * juce::jlimit (0.0f, 1.0f, awakeSm), true);
+        g.setColour (gld.interpolatedWith (emb, awakeSm));
+        g.strokePath (fill, juce::PathStrokeType (3.0f));
+        // slow inner ticks
+        for (int i = 0; i < 24; ++i)
         {
-            const float y = c.y - 60.0f + std::fmod ((float) k * 37.0f + t * 211.0f, 120.0f);
-            const float off = std::sin (t * 71.0f + (float) k * 5.1f) * 22.0f * tear;
-            g.setColour (P.accent2.withAlpha (0.35f * tear));
-            g.fillRect (c.x - 40.0f + off, y, 80.0f, 1.6f);
+            const float a = angle[0] * -1.5f + (float) i * kTwoPi / 24.0f;
+            g.setColour (accent.withAlpha (0.25f));
+            g.drawLine (polar (c, 28.0f, a).x, polar (c, 28.0f, a).y, polar (c, 32.0f, a).x, polar (c, 32.0f, a).y, 1.0f);
         }
+
+        const int awake = juce::roundToInt (param (pAwakening));
+        g.setColour (skc::dim);
+        g.setFont (skc::sans (9.0f, true).withExtraKerningFactor (0.2f));
+        g.drawText ("AWAKE", juce::Rectangle<float> (c.x - 40.0f, c.y - 27.0f, 80.0f, 12.0f), juce::Justification::centred, false);
+        g.setColour (skc::spark);
+        g.setFont (grimoire::on() ? grimoire::display (34.0f) : skc::title (28.0f));
+        g.drawText (juce::String (awake), juce::Rectangle<float> (c.x - 40.0f, c.y - 17.0f, 80.0f, 36.0f), juce::Justification::centred, false);
+        g.setColour (gld);
+        g.setFont (grimoire::on() ? grimoire::italic (12.0f) : skc::sans (10.0f));
+        g.drawText (stateWord (param (pAwakening) * 0.01f), juce::Rectangle<float> (c.x - 40.0f, c.y + 18.0f, 80.0f, 14.0f), juce::Justification::centred, false);
     }
 
-    // the hub: an iris that opens with Awakening, a pulse for each cant syllable
-    {
-        const float R = 40.0f;
-        glow (g, c, 54.0f, P.glow, 0.10f + 0.35f * levelSm + 0.3f * pulse * cantSm);
-        g.setColour (P.bg);
-        g.fillEllipse (c.x - R, c.y - R, R * 2.0f, R * 2.0f);
-        g.setColour (P.accent.withAlpha (0.8f));
-        g.drawEllipse (c.x - R, c.y - R, R * 2.0f, R * 2.0f, 1.4f);
-        tickRing (g, c, R + 3.0f, 36, 2.5f, P.accent.withAlpha (0.5f), hubAngle, 6, 1.0f);
-        // iris blades
-        const float open = 6.0f + 24.0f * awakeSm;
-        for (int b = 0; b < 8; ++b)
-        {
-            const float a = hubAngle * 0.6f + (float) b * kTwoPi / 8.0f;
-            juce::Path blade;
-            blade.addTriangle (c.x + std::sin (a) * R * 0.96f, c.y - std::cos (a) * R * 0.96f,
-                               c.x + std::sin (a + 0.9f) * open, c.y - std::cos (a + 0.9f) * open,
-                               c.x + std::sin (a + 0.45f) * R * 0.5f, c.y - std::cos (a + 0.45f) * R * 0.5f);
-            g.setColour (P.panel.brighter (0.15f));
-            g.fillPath (blade);
-            g.setColour (P.line);
-            g.strokePath (blade, juce::PathStrokeType (0.8f));
-        }
-        const float er = 3.0f + 5.0f * pulse * cantSm + 3.0f * levelSm;
-        glow (g, c, er * 3.0f, P.glow, 0.7f);
-        g.setColour (P.accent2);
-        g.fillEllipse (c.x - er, c.y - er, er * 2.0f, er * 2.0f);
-    }
+    infoBox (g, { (float) getWidth() - 214.0f, 12.0f, 202.0f, 24.0f }, "Drag: up/down turns Awakening");
+    if (! haveView || proc.getEnvFrameCount() == 0)
+        infoBox (g, { c.x - 130.0f, (float) getHeight() - 36.0f, 260.0f, 24.0f }, "Speak into it: the gears turn with your voice");
+
+    endClip (g);
 }
 
-void LiturgyStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
+void LiturgyMap::mouseDown (const juce::MouseEvent& e)
 {
-    const auto c = centre();
-    if (std::hypot (p.x - c.x, p.y - c.y) < 150.0f)
-    {
-        dragging = true;
-        startY = p.y;
-        dragBegin (pAwakening);
-    }
+    dragStart = e.position;
+    dragBegin (pAwakening, -1);
 }
 
-void LiturgyStage::stageDrag (juce::Point<float> p, const juce::MouseEvent&)
+void LiturgyMap::mouseDrag (const juce::MouseEvent& e)
 {
-    if (dragging) dragSet (dragStartValue - (p.y - startY) / 2.2f);
+    dragSet (pAwakening, dragV0 + (dragStart.y - e.position.y) / 2.2f);
 }
 
-void LiturgyStage::stageWheel (juce::Point<float>, const juce::MouseWheelDetails& w)
+void LiturgyMap::mouseUp (const juce::MouseEvent&) { dragEnd(); }
+void LiturgyMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pAwakening }); }
+
+void LiturgyMap::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
 {
-    setParam (pAwakening, param (pAwakening) + w.deltaY * 25.0f);
+    dragBegin (pAwakening, -1);
+    dragSet (pAwakening, param (pAwakening) + w.deltaY * 25.0f);
+    dragEnd();
 }
 
 //==============================================================================
 LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
-    : Editor (p, { "Liturgy", kAbout, drawMark }), typed (p), stage (p)
+    : Editor (p, { "Litur", "gy", "a cold machine voice, intoned on one note",
+                   "LITURGY", "MACHINE CHOIR", { "VOICE", "CANT", "GLITCH", "DEPTH", "CHAMBER", "OUTPUT" }, sk::ui::Emblem::eye }),
+      map (p)
 {
-    setStage (stage);
+    setMap (map);
 
-    // nine dials on the ring, 40 degrees apart
-    static const struct { int param; const char* label; } dials[9] = {
-        { pAwakening, "Awakening" }, { pRoot, "Root" }, { pScale, "Scale" }, { pIntone, "Intone" }, { pCadence, "Cadence" },
-        { pGlitch, "Glitch" }, { pDepth, "Depth" }, { pChamber, "Chamber" }, { pMix, "Mix" } };
-    for (int i = 0; i < 9; ++i) nodes9[(size_t) i] = node (dials[i].param, dials[i].label, 40.0f * (float) i);
+    // the always-visible strip: Awakening and the three voices
+    knob (pAwakening);
+    knob (pVocoder);
+    knob (pCant);
+    knob (pChoir, "Rite Choir");
 
-    button ("REROLL", [this] { typed.reroll(); })->setTooltip ("A different seed: new syllables, glitches and inflections.");
+    heading (0, "THE NOTE");
+    row (0, pRoot);
+    row (0, pOctave);
+    row (0, pIntone);
+    choices (0, pScale, 3);
+    heading (0, "THE CHANT");
+    choices (0, pCarrier, 2);
+    row (0, pDetune);
+    row (0, pUnison);
+    row (0, pMix);
 
-    setting (pOctave, "Octave");
-    setting (pVocoder, "Vocoder");
-    setting (pCant, "Cant");
-    setting (pChoir, "Rite choir");
-    setting (pCarrier, "Carrier");
-    setting (pDetune, "Detune");
-    setting (pUnison, "Unison");
-    setting (pGate, "Gate");
-    setting (pMetal, "Metal");
-    setting (pCrush, "Crush");
-    setting (pGlitchRate, "Glitch rate");
-    setting (pGlitchChance, "Glitch chance");
-    setting (pGlitchSync, "Rate sync");
-    setting (pRoom, "Room");
-    setting (pDelta, "Delta Solo");
-    setting (pOutput, "Output");
-    setting (pCeiling, "Ceiling");
-    outputSettings();
+    heading (1, "THE CANT");
+    row (1, pCadence);
+    row (1, pGate);
+    note (1, "The Cant is an invented machine speech of made-up syllables, fired by your rhythm and intoned on the root. "
+             "Its level is the Cant knob above; Cadence sets how fast it speaks, Gate how loud you must be before it does.", 6);
+    heading (1, "SYLLABLES");
+    button (1, "REROLL", [this] { proc.reroll(); });
+
+    heading (2, "DATA GLITCH");
+    row (2, pGlitch);
+    row (2, pGlitchRate);
+    row (2, pGlitchChance);
+    choices (2, pGlitchSync, 3);
+
+    heading (3, "WEIGHT & METAL");
+    row (3, pDepth);
+    row (3, pMetal);
+    row (3, pCrush);
+    note (3, "Depth is a sub-octave under the root. Metal rings a modulator and resonator tuned to it. Crush is a clinical digital edge.", 4);
+
+    heading (4, "THE CHAMBER");
+    row (4, pChamber);
+    choices (4, pRoom, 2);
+    note (4, "Chamber is short and metallic; Cathedral is long and cold.", 2);
+
+    heading (5, "OUTPUT");
+    row (5, pMix);
+    row (5, pOutput);
+    row (5, pCeiling);
+    toggle (5, pDelta);
+    outputSection (5);
+
+    finish();
 }
 
-void LiturgyEditor::tick()
+void LiturgyEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
-    if (stage.haveView)
-    {
-        const auto& v = stage.view;
-        nodes9[0]->lit = v.awaken;
-        nodes9[4]->lit = v.cant;
-        nodes9[5]->lit = v.glitch;
-        nodes9[7]->lit = v.choir;
-        for (auto* n : { nodes9[0], nodes9[4], nodes9[5], nodes9[7] }) n->repaint();
-    }
-}
+    const double sr = proc.getSampleRate();
+    const double ms = sr > 0.0 ? 1000.0 * proc.getLatencySamples() / sr : 0.0;
+    labels.add ("LATENCY");   values.add (juce::String (ms, 1) + " ms");
+    labels.add ("INTONE");    values.add (fmt (pIntone));
+    labels.add ("CEILING");   values.add (fmt (pCeiling));
 
-void LiturgyEditor::status (juce::String& s)
-{
-    const int key = juce::jlimit (0, 11, (int) std::lround (typed.getParam (pRoot)));
-    const int oct = juce::jlimit (1, 4, (int) std::lround (typed.getParam (pOctave)));
-    const int scale = juce::jlimit (0, 4, (int) std::lround (typed.getParam (pScale)));
-    const float a = typed.getParam (pAwakening) * 0.01f;
-    s = juce::String (kRoots[key]) + juce::String (oct) + " " + kScales[scale] + "   .   " + (a < 0.2f ? "human" : (a < 0.6f ? "stirring" : (a < 0.9f ? "awake" : "machine")))
-        + "   .   " + juce::String ((int) std::lround (typed.getParam (pIntone))) + "% intoned";
+    const int key = juce::jlimit (0, 11, (int) std::lround (proc.getParam (pRoot)));
+    const int oct = juce::jlimit (1, 4, (int) std::lround (proc.getParam (pOctave)));
+    const int scale = juce::jlimit (0, 4, (int) std::lround (proc.getParam (pScale)));
+    rightLabel = "KEY";
+    rightValue = juce::String (kRoots[key]) + juce::String (oct) + " " + kScales[scale];
 }

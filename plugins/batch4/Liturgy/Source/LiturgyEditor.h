@@ -1,51 +1,50 @@
 #pragma once
 
 #include "LiturgyProcessor.h"
-#include "SkRite.h"
+#include "SkUI.h"
 #include <array>
 
 //==============================================================================
-// The gearwork. A ring of twelve cogs turns with your voice: each cog is one
-// band of the vocoder, counter-rotating with its neighbours, its teeth lit by
-// that band's energy. The hub opens like an iris as Awakening rises and
-// pulses with each syllable of the cant; a glitch tears slices off the ring.
+// The gearwork. A great gear stands in the middle with Awakening written on
+// it; four smaller gears sit on a ring round it. All of them turn with your
+// voice (the faster you speak, the faster they turn). Between them the twelve
+// vocoder bands are lit as short radial bars, each cant syllable flashes the
+// small gears in ember, and a glitch tears slices across the ring.
 // Drag up and down on it to turn Awakening; double-click resets it.
-class LiturgyStage : public sk::rite::Stage
+class LiturgyMap : public sk::ui::MapBase
 {
 public:
-    explicit LiturgyStage (LiturgyProcessor& p);
+    explicit LiturgyMap (LiturgyProcessor& p);
 
-    ltg::Dsp::View view {};
-    bool haveView = false;
+    void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override;
 
 private:
-    void update (float dt) override;
-    void draw (juce::Graphics& g) override;
-    void stageDown (juce::Point<float> p, const juce::MouseEvent& e) override;
-    void stageDrag (juce::Point<float> p, const juce::MouseEvent& e) override;
-    void stageUp (juce::Point<float>, const juce::MouseEvent&) override { dragEnd(); dragging = false; }
-    void stageWheel (juce::Point<float>, const juce::MouseWheelDetails& w) override;
-    void stageDouble (juce::Point<float>) override { resetParam (ltg::pAwakening); }
+    void tick() override;
+    juce::Point<float> centre() const;
 
     LiturgyProcessor& typed;
-    std::array<float, ltg::kCogs> bandSm {}, angle {};
-    float levelSm = 0.0f, cantSm = 0.0f, choirSm = 0.0f, awakeSm = 0.0f, glitchSm = 0.0f, hubAngle = 0.0f, startY = 0.0f;
+    ltg::Dsp::View view {};
+    bool haveView = false;
+    std::array<float, ltg::kCogs> bandSm {};
+    std::array<float, 5> angle {};          // 0 = the great gear, 1..4 = the ring
+    float inSm = 0.0f, cantSm = 0.0f, choirSm = 0.0f, awakeSm = 0.0f, glitchSm = 0.0f;
+    float pulse = 0.0f, tear = 0.0f, ringSpin = 0.0f;
     int lastSyl = 0, lastGlitch = 0;
-    float pulse = 0.0f, tear = 0.0f;
-    bool dragging = false;
 };
 
 //==============================================================================
-class LiturgyEditor : public sk::rite::Editor
+class LiturgyEditor : public sk::ui::Editor
 {
 public:
     explicit LiturgyEditor (LiturgyProcessor& p);
 
 private:
-    void tick() override;
-    void status (juce::String& s) override;
+    void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
 
-    LiturgyProcessor& typed;
-    LiturgyStage stage;
-    std::array<sk::rite::Node*, 9> nodes9 {};
+    LiturgyMap map;
 };
