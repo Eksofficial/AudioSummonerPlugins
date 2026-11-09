@@ -1,0 +1,11 @@
+# Wayfarer: a footstep generator for games and film (Cantrip II, VST3)
+
+summoner_add_plugin(Wayfarer Wayf "Generator"
+    ${CMAKE_CURRENT_LIST_DIR}/Source/WayfarerProcessor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/WayfarerProcessor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/WayfarerEditor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/WayfarerEditor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/WayfarerDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/WayfarerRender.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/WayfarerParams.h
+)

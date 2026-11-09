@@ -26,7 +26,7 @@ before opening its headers; open only the parts a task needs.
   already present.
 - Read only the files and line ranges a task needs; don't re-read files
   already seen in the conversation.
-- Nothing has been auditioned in a DAW yet: I tune from listening notes.
+- The existing plugins have been auditioned in a DAW; new ones start unauditioned. I tune from listening notes.
 - Keep answers short; list only what I need to act on.
 
 ## Open items
@@ -39,7 +39,7 @@ before opening its headers; open only the parts a task needs.
 - Docs in `docs/`: `NEW_PLUGINS.md` (Batch I: Beastiary, Siegecraft, Haunt,
   Incant, Hearth, Weathercaller), `BATCH2_PLUGINS.md`, `BATCH3_PLUGINS.md`
   (Descent, Legion, Inferno), `DAW_SETUP.md` (VST3 categories, descriptions, REAPER tags file, Live tags), `STANDALONES.md` (Downmix Check, Loudmark, Masonry, Pan71, Hollow, Ambience Bed), `CONJURE.md` (Conjure, the instrument: plan, decisions and status), `CANTRIPS.md` (the small ones, and Cantrips II:
-  Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall, Penrose), `KIT.md`, `REWORK_GAUNTLET_DESCENT.md` (designs for Gauntlet 1.3 and Descent 1.2; built, not compiled yet). `VERSIONS.md` (versions and
+  Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall, Penrose, Changeling, Wayfarer, Alembic), `KIT.md`, `REWORK_GAUNTLET_DESCENT.md` (designs for Gauntlet 1.3 and Descent 1.2; built, not compiled yet). `VERSIONS.md` (versions and
   changelog) stays at root. The React studio app lives in `web/`.
 - Plugins live in `plugins/<group>/<Plugin>/`; groups: `standalones`,
   `batch1`, `batch2`, `batch3`, `cantrips`, `cantrips2`, `instruments`.

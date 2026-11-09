@@ -1,0 +1,22 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "ChangelingDsp.h"
+
+struct ChangelingTraits
+{
+    using Dsp  = chn::Dsp;
+    using View = chn::Dsp::View;
+    static constexpr int kNumParams = chn::kNumParams;
+    static constexpr bool hasMemory = false;
+    static constexpr int kCeilingParam = -1;
+    static constexpr int kKeepParam = chn::pDelta;   // presets leave Delta Solo alone
+    static const sk::ParamInfo* params() { return chn::kParams; }
+    static const std::vector<sk::Preset>& presets() { return chn::presets(); }
+    static const char* name() { return "Changeling"; }
+    static double tailSeconds() { return 0.8; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return chn::help (i); }
+};
+
+using ChangelingProcessor = sk::SkProcessor<ChangelingTraits>;

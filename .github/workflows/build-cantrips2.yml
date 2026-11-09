@@ -39,6 +39,18 @@ on:
         description: 'Penrose'
         type: boolean
         default: false
+      changeling:
+        description: 'Changeling'
+        type: boolean
+        default: false
+      wayfarer:
+        description: 'Wayfarer'
+        type: boolean
+        default: false
+      alembic:
+        description: 'Alembic'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -110,5 +122,29 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Penrose
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  changeling:
+    if: ${{ inputs.changeling }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Changeling
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  wayfarer:
+    if: ${{ inputs.wayfarer }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Wayfarer
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  alembic:
+    if: ${{ inputs.alembic }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Alembic
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

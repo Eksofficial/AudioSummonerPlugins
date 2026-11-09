@@ -48,6 +48,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ouroboros | 1.1.0 |
 | | | Farcall | 1.1.3 |
 | | | Penrose | 1.0.0 |
+| | | Changeling | 1.0.0 |
+| | | Wayfarer | 1.0.0 |
+| | | Alembic | 1.0.0 |
 | DownmixCheck | 1.0.6 | Behemoth | 1.3.0 |
 | Loudmark | 1.0.3 | Sporedom | 1.0.1 |
 | Masonry | 1.1.4 | | |
@@ -57,6 +60,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Changeling 1.0.0, Wayfarer 1.0.0, Alembic 1.0.0 (2026-11-09, new, free; Cantrips II; not built or auditioned yet)
+- **Changeling**: live repetition killer for game audio. A transient detector fires a seeded roll per hit (pitch, tone, level, tail, stereo, timing, attack) that never repeats either of the last two rolls. Modes Roll, Cycle (N variants) and Drift; Amount, look-ahead latency (0 to 24 ms, reported), Delta Solo. 14 presets. Hit N uses Seed + N, so renders repeat.
+- **Wayfarer**: footstep generator. 12 surfaces, 6 footwear, 7 gaits; heel and toe contacts with alternating feet; loose surfaces are streams of tiny grain contacts, hard surfaces a few damped modes. Triggers Walk (with tempo sync), Input Hits and STEP; your own recorded step can replace the contacts; seeded variations render to files to drag out. 14 presets.
+- **Alembic**: liquid and fire generator built from many small events. 11 sources (Drip, Brook, Pour, Splash, Boil, Crackle, Campfire, Torch, Blaze, Embers, Quench), an Element morph between water and fire, seamless loops, Input Hits trigger, your own drip or pop recording, seeded exports. 14 presets.
+- Offline tests (each plugin's `tests/`) pass: no NaN, levels, seeds repeat, CPU 0.4% (Changeling), 3 to 7.5% (Wayfarer), up to 5.2% (Alembic). The editors could not be compiled here (no JUCE): the first CI build is their first compile. Wayfarer's and Alembic's per-surface and per-source levels are set by measurement only; tune from listening notes.
+- Kit unchanged.
 
 ### QuickSolo71 1.1.0: mute, trim, groups, undo, peak hold (2026-11-09, not built or auditioned yet)
 - **Mute** per channel (chip on each button; a muted channel stays silent even when soloed) and **Trim** per channel (-12 to +12 dB, mouse wheel, Shift for 0.1 dB, Alt+click resets). New saved, automatable parameters `mute0..7` and `trim0..7`; at their defaults the audio is unchanged, and old sessions open as before.

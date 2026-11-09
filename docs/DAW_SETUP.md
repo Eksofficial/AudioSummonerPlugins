@@ -56,4 +56,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Tongues | Pitch Shift, Generator | Your voice re-spoken in an invented fantasy language |
 | Ouroboros | Tools, Generator | Seamless loops from any sound |
 | Penrose | Pitch Shift, Modulation | Make any sound rise or fall forever, like a Shepard tone |
+| Changeling | Fx, Modulation | Repetition killer for game audio: every hit of a repeated one-shot comes out slightly different |
+| Wayfarer | Generator | Footstep generator for games and film: surfaces, footwear and gaits, walking by itself or triggered by your track |
+| Alembic | Generator | Liquid and fire generator: drips, brooks, boils, crackle, campfires and blazes made from many small events |
 | Conjure | Synth (Instrument) | Sound-effects instrument for game audio: layered one-shots with seeded variation, RTPC lanes and batch render |
