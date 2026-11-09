@@ -1,4 +1,4 @@
-# Conjure (plan, not built)
+# Conjure (in progress: steps 1-2 done, see Build order)
 
 An instrument that plays game events, not notes. Free. VST3 instrument, group
 `instruments` (`plugins/instruments/Conjure/`). Grimoire-inspired new UI.
@@ -88,8 +88,8 @@ trigger, scope of last hit), Layers, Variation, Evolve, Chain, RTPC, Rack,
 Render, Codex (help). `fillView` draws the last hit.
 
 ## Build order
-1. Kit: `SkInstrument.h` + test.
-2. `ConjureDsp.h` + offline test (every event and preset: NaN, level, CPU,
+1. Kit: `SkInstrument.h` + test. **Done.**
+2. **Done.** `plugins/instruments/Conjure/Source/ConjureDsp.h` (18 generators, 8 FX, master, 8 voices, seeded variation, gate, choke, kit mode, event templates) + `tests/t_conjure.cpp`. Build line is in the test header. Not yet a plugin: no `plugin.cmake`, `VERSION` or kit `Dsp` wrapper (step 3). Offline: worst case 8 voices x 16 FX ~25% of a core, a typical Hit ~2%. Original plan: `ConjureDsp.h` + offline test (every event and preset: NaN, level, CPU,
    seeds repeat).
 3. Params, macros, presets, variation, Era.
 4. Rune codes, Evolve, Chain, Hum-to-sound (plain C++ cores, tested offline).
