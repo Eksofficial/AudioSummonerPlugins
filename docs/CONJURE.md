@@ -108,3 +108,18 @@ Render, Codex (help). `fillView` draws the last hit.
 - CPU: 8 voices x 16 FX slots + rack. Needs a measured budget.
 - Hum-to-sound needs audio input, which an instrument normally lacks; confirm
   the host gives a sidechain/input bus or use a record-in-plugin button.
+
+## v2 list (everything deferred or promised for later)
+1. **Loops**: seamless loops for engines, hums and ambience (loop point with crossfade, loop render).
+2. **Surround**: 5.1 / 7.1 output through the kit's `SkSpatial.h` (placement per layer, a ladder per speaker).
+3. **Mod page (like Inferno's MOD)**: sources picked per route, not only lanes. Per hit: Velocity, Note, Random, Take number, Beat position, Hit counter, LFO 1 and LFO 2 (free-running, sampled when the hit starts), Input level (from the optional audio input). Targets and curves as in the RTPC routes (8 slots, source / target / amount). Continuous modulation once loops and Gate sounds exist.
+4. **RTPC live mode**: lanes (and mod sources) move a Gate / looping sound while it plays, not only when the hit starts.
+5. **Switches**: middleware-style discrete selectors (Surface = grass / stone / wood / metal, Size = small / large) that swap generators; the ladder render exports every switch combination.
+6. **Feed layer**: a fifth layer source that plays your own sound from a memory slot, or one built from the input with `SkForge`.
+7. **Audio-triggered mode**: a transient on the optional input fires hits (velocity from level), to replace or layer drums and game captures.
+8. **Auto-repeat**: a tempo-synced or free-running trigger with a random offset (footsteps, drips, sparks).
+9. **Chain in Kit mode**: a chain per kit key (v1 has one chain, Chromatic only).
+10. **Seeds in rune codes**: loading a code also sets the take seed (needs a kit hook).
+11. **Paid Rack entries**: license checks for Bonecrawl / It's Coming if they become paid (and Batch I plugins if wanted); more entries as plugins are added.
+12. **Real VST3 hosting** in the Rack (any plugin, not only the Summoner ones): large, risky, maybe.
+13. **More presets**: about 60 planned (6 to 8 per event); v1 has 31, to grow from listening notes.
