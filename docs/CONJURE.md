@@ -1,0 +1,110 @@
+# Conjure (plan, not built)
+
+An instrument that plays game events, not notes. Free. VST3 instrument, group
+`instruments` (`plugins/instruments/Conjure/`). Grimoire-inspired new UI.
+
+## Decisions so far
+- Kit gets an opt-in instrument layer (`SkInstrument.h`): MIDI in, `IS_SYNTH`,
+  trigger queue to the engine, no audio input. Existing plugins unchanged.
+- Kit mode (one key per event) in v1. Loops and surround are v2.
+- v1 headline features: Rune codes, Evolve, Era, Chain, Hum-to-sound.
+- Rack of Summoner FX the user owns (3 slots). Shared reverb. 4 FX slots per layer.
+
+## Engine
+Four layers per sound, each: generator, level, time offset, length, pitch
+(key-follow on/off), pitch envelope, filter + envelope, amp envelope, pan,
+4 FX slots.
+
+| Layer | Generators |
+|---|---|
+| Strike | click, coloured noise burst, thwack, chip blip, grain crack |
+| Body | osc + pitch env (sine/tri/saw/pulse), 2-op FM, chip square + arp, formant (`SkShout`) |
+| Tail | resonant noise sweep (whoosh), shimmer (`Shifter`), rumble (`Brown`) |
+| Texture | crackle/dust, sparkle pings, fizz, wind (`Pink` + `Drift`), bubbles, electric |
+
+Voices: capped at 8. One shared tail.
+
+## Layer FX (4 slots per layer, any of 8 types)
+Drive (soft/fold/tube), Crush (bits + rate), Ring, Pitch (`Shifter`), Comb,
+Chop (gate/tremolo), Smear (`Allpass`), Slap (ping-pong).
+
+## Signal order
+layer FX -> layer sum -> master built-ins -> rack (3 slots) -> Limiter.
+
+Master built-ins (each bypassable): Tone (tilt EQ), Punch (transient shaper),
+Space (`Fdn8`, shared, pre-delay), Width (+ mono check), Occlude (`Occluder`,
+driven by the Distance lane), Limiter (always last, ceiling).
+
+## Rack (owned Summoner FX)
+Kit engines compiled in; parameters shown by a generic panel from `ParamInfo`.
+A slot unlocks only if the user owns the plugin: free ones when installed in
+the VST3 folder, paid ones with a valid `SkLicense` key. Locked entries are
+greyed ("You don't own this yet"). Start with kit plugins that need no memory
+slots. Own-code plugins (Warband etc.) are not eligible. Courtesy gate, not
+copy protection. An embedded engine ties Conjure to that plugin's version.
+
+## Control
+- Event selector (Hit, Pickup, Cast, Creature, UI, Door/Mech, Explosion,
+  Whoosh, Power-up, Fail) sets a template.
+- Six macros: Weight, Sparkle, Grit, Size, Decay, Magic (mapping tables).
+- ~60 factory presets (6-8 per event).
+
+## MIDI
+- Chromatic mode: note = pitch, velocity = intensity.
+- Kit mode: each key plays a different event (an SFX kit on a keyboard).
+- Choke groups. One-shot ignores note-off; gate mode for sustained sounds.
+
+## Variation
+Seeded RNG per hit; same seed, same sound (`regenerate(seed)`). Amount split
+into Pitch, Timing, Tone, Layer levels, Layer swap. Take modes: Random,
+No-repeat (last N), Sequence, Locked. Freeze a take.
+
+## RTPC lanes
+Eight automatable lanes (0-1), renamable (Speed, Intensity, Health,
+Distance...). Each routes to any parameter with range and curve (linear, exp,
+S, stepped). Snapshot at trigger or live in gate mode.
+
+## v1 headline features
+1. **Rune codes.** Name -> same sound (`SkSigil` hashing). A sound is also a
+   short shareable code string (settings + seed), pasteable and loadable.
+2. **Evolve.** 8-tile grid of mutations; pick favourites, breed from one or
+   two parents, repeat.
+3. **Era.** One control re-skins a sound: 8-bit, 16-bit, 32-bit, modern,
+   cinematic (bit depth, rate, voicing, layer choices).
+4. **Chain.** One trigger fires up to 6 timed sub-events (chest = creak,
+   latch, coin sparkle).
+5. **Hum-to-sound.** Sing or tap; `Yin` pitch contour and loudness shape set
+   the body pitch and amp envelopes.
+
+## Render
+Batch N variations to WAV: start seed, auto-trim by silence, fade, peak
+normalize, 44.1/48/96 kHz, 16/24/32f, name template `sword_hit_{nn}`, CSV/JSON
+manifest. Ladder render: lane at 0/25/50/75/100% as separate files + mapping
+JSON. Reuses `SkRender.h` (`Renderer`, `DragChip`).
+
+## UI
+New Grimoire-inspired window (not Codex). Pages: Conjure (event, macros,
+trigger, scope of last hit), Layers, Variation, Evolve, Chain, RTPC, Rack,
+Render, Codex (help). `fillView` draws the last hit.
+
+## Build order
+1. Kit: `SkInstrument.h` + test.
+2. `ConjureDsp.h` + offline test (every event and preset: NaN, level, CPU,
+   seeds repeat).
+3. Params, macros, presets, variation, Era.
+4. Rune codes, Evolve, Chain, Hum-to-sound (plain C++ cores, tested offline).
+5. Editor.
+6. RTPC.
+7. Rack (ownership check, generic panel).
+8. Batch and ladder render.
+9. Housekeeping: `VERSION`, `VERSIONS.md`, `CMakeLists.txt`, group workflow
+   (`workflow_dispatch` only), `DAW_SETUP.md` categories, `descriptions.cmake`.
+
+## Risks / open
+- Nothing auditioned yet; macro mappings will need listening notes.
+- Parameter count: 4 layers x ~12 + 16 FX slots x 3 + macros, lanes, master is
+  roughly 120. Decide which are host-automatable (macros, lanes, key controls)
+  vs saved-only.
+- CPU: 8 voices x 16 FX slots + rack. Needs a measured budget.
+- Hum-to-sound needs audio input, which an instrument normally lacks; confirm
+  the host gives a sidechain/input bus or use a record-in-plugin button.
