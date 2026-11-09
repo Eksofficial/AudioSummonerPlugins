@@ -25,6 +25,7 @@ namespace conjure
         pEra,
         pVPitch, pVTime, pVTone, pVLevel, pVSwap, pTakeMode, pTakes, pTake,
         pGate, pChoke, pTrigger, pTrigVel,
+        pLane1, pLane2, pLane3, pLane4, pLane5, pLane6, pLane7, pLane8,
         pTilt, pPunch, pSpace, pRoomSize, pRoomDecay, pDamp, pWidth, pOcclude, pGain, pCeiling,
         kGlobal
     };
@@ -102,6 +103,8 @@ namespace conjure
                 cont   (pChoke,  "choke",   "Choke Group",   0, 8, 1, 0, 0, "", false);
                 toggle (pTrigger, "trigger", "Trigger",      false, true);
                 cont   (pTrigVel, "trigVel", "Trigger Velocity", 1, 127, 1, 100, 0, "", true);
+                for (int k = 0; k < 8; ++k)
+                    cont (pLane1 + k, "lane" + std::to_string (k + 1), "RTPC " + std::to_string (k + 1), 0, 100, 1, 0, 0, "%", true);
                 cont   (pTilt,   "tilt",    "Tone (Warm/Bright)", -12, 12, 0.1f, 0, 1, "dB", true);
                 cont   (pPunch,  "punch",   "Punch",         0, 100, 1, 0, 0, "%", true);
                 cont   (pSpace,  "space",   "Space",         0, 100, 1, 0, 0, "%", true);
@@ -441,6 +444,7 @@ namespace conjure
             case pGate: return "Hold the sound while the key is down and let it die when you let go. Off: one-shot, the key release is ignored.";
             case pTrigger: return "Plays the sound without MIDI: automate it, or click it. In Kit mode it plays the lowest key. Held while on in Gate mode.";
             case pTrigVel: return "How hard the Trigger button hits.";
+            case pLane1: return "RTPC lanes 1-8: game-style controls (Speed, Health, Distance...). Each lane can steer several sound parameters; set the routes on the RTPC page. Applied when a hit starts.";
             case pChoke: return "Sounds in the same non-zero group cut each other off.";
             case pTilt: return "Warm (positive) or bright (negative) tilt of the whole sound.";
             case pPunch: return "Sharper attacks (a transient shaper).";

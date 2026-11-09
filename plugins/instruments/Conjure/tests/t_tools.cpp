@@ -5,6 +5,7 @@
 #include "ConjureRune.h"
 #include "ConjureEvolve.h"
 #include "ConjureHum.h"
+#include "ConjureRtpc.h"
 #include <chrono>
 #include <cstdio>
 #include <set>
@@ -286,6 +287,62 @@ int main()
         vg[pTrigger] = 0;
         const auto rel = runBlocks (g, vg, 1.5);
         CHECK (peakIn (rel, 1.0, 1.5) < 1e-3 && g.engine().activeVoices() == 0, "gate: trigger release does not end the sound");
+    }
+
+    // ---------------------------------------------------------------- RTPC
+    {
+        CHECK (shape (0.0, cLinear) == 0.0 && shape (1.0, cLinear) == 1.0 && shape (0.5, cExp) < 0.5 && shape (0.5, cLog) > 0.5 && std::abs (shape (0.5, cSmooth) - 0.5) < 1e-9, "curve shapes");
+        CHECK (shape (0.0, cSteps) == 0.0 && shape (0.3, cSteps) == 1.0 / 3.0 && shape (1.0, cSteps) == 1.0 && shape (-1.0, cLinear) == 0.0 && shape (2.0, cLinear) == 1.0, "steps / clamping");
+        CHECK (! isRouteTarget (pMode) && ! isRouteTarget (pLane1) && ! isRouteTarget (pTrigger) && ! isRouteTarget (pl (0, lGen)) && ! isRouteTarget (-1) && ! isRouteTarget (kNumParams)
+               && isRouteTarget (pl (1, lPitch)) && isRouteTarget (pWeight) && isRouteTarget (pSpace), "route targets");
+
+        // lane 1 -> Body level (0 .. 100%), lane 2 -> Weight (-100 .. +100, upside down)
+        auto v = presetVec (1 + 3 * evUI);
+        v[pVPitch] = v[pVTime] = v[pVTone] = v[pVLevel] = 0;
+        auto level = [&] (double lane)
+        {
+            Dsp d; d.prepare (SR); d.regenerate (8);
+            d.event (8, 0, 1, (float) pl (1, lLevel)); d.event (8, 0, 0, 0); d.event (8, 0, 2, 0.0f); d.event (8, 0, 3, 1.0f); d.event (9, 1, 0, 0);
+            auto w = v; w[pLane1] = (float) (lane * 100.0);
+            d.setParams (w.data()); d.midiEvent (1, 1, 60, 100);
+            return runBlocks (d, w, 0.4);
+        };
+        const auto l0 = level (0.0), l5 = level (0.5), l1 = level (1.0);
+        const double p0 = peakIn (l0, 0, 0.3), p5 = peakIn (l5, 0, 0.3), p1 = peakIn (l1, 0, 0.3);
+        std::printf ("rtpc body level: lane 0 -> %.3f, 0.5 -> %.3f, 1 -> %.3f\n", p0, p5, p1);
+        CHECK (p0 < p5 && p5 < p1, "RTPC lane does not steer level");
+        // reversed range, exp curve
+        {
+            Dsp d; d.prepare (SR); d.regenerate (8);
+            d.event (8, 0, 0, 1); d.event (8, 0, 1, (float) pWeight); d.event (8, 0, 2, 1.0f); d.event (8, 0, 3, 0.0f); d.event (8, 0, 4, (float) cExp); d.event (9, 1, 0, 0);
+            float out[kNumParams]; auto w = v; w[pLane2] = 50;
+            applyRtpc (d.rtpcDef(), w.data(), out);
+            const double want = -100.0 + 200.0 * (1.0 - 0.25);
+            CHECK (std::abs (out[pWeight] - want) < 1e-3, "reversed exp route: %.2f vs %.2f", out[pWeight], want);
+            CHECK (w[pWeight] == v[pWeight], "applyRtpc changed its input");
+        }
+        // bad route events are refused; routes survive save / load
+        {
+            Dsp d; d.prepare (SR);
+            d.event (8, 0, 1, (float) pMode); CHECK (d.rtpcDef().r[0].target == -1, "bad target accepted");
+            d.event (8, 3, 1, (float) pl (2, lCutoff)); d.event (8, 3, 0, 5); d.event (8, 3, 2, 0.2f); d.event (8, 3, 3, 0.9f); d.event (8, 3, 4, (float) cSmooth); d.event (9, 4, 0, 0);
+            const std::string t = d.saveExtra();
+            Dsp e; e.prepare (SR);
+            CHECK (e.loadExtra (t), "rtpc state refused");
+            e.setParams (v.data());
+            const auto& r = e.rtpcDef().r[3];
+            CHECK (e.rtpcDef().n == 4 && r.lane == 5 && r.target == pl (2, lCutoff) && std::abs (r.lo - 0.2f) < 1e-6 && std::abs (r.hi - 0.9f) < 1e-6 && r.curve == cSmooth, "rtpc state not restored");
+            CHECK (e.saveExtra() == t, "rtpc state unstable");
+            CHECK (! e.loadExtra ("conjure-kit 3\nq 0 9 -1 0 1 0\n"), "bad lane accepted");
+        }
+        // routes reach kit keys and chain steps too
+        {
+            Dsp d; d.prepare (SR); d.regenerate (8);
+            d.event (8, 0, 1, (float) pOcclude); d.event (8, 0, 0, 0); d.event (8, 0, 2, 0.0f); d.event (8, 0, 3, 1.0f); d.event (9, 1, 0, 0);
+            auto w = presetVec (0); w[pMode] = 1; w[pKitLow] = 36; w[pLane1] = 100;
+            d.setParams (w.data());
+            CHECK (std::abs (d.engine().patch (0).occlude - 1.0f) < 1e-6 && std::abs (d.engine().patch (15).occlude - 1.0f) < 1e-6, "route did not reach the kit keys");
+        }
     }
 
     std::printf (fails == 0 ? "t_tools: all ok\n" : "t_tools: %d failures\n", fails);

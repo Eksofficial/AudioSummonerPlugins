@@ -601,6 +601,22 @@ namespace conjure
             if (setMaster) applyMaster (p);
         }
 
+        // a hit with its chain (chromatic mode): the main sound now, the follow-ups after their delays
+        void play (int slot, int note, double vel01, uint32_t seed)
+        {
+            trigger (slot, note, vel01, seed);
+            if (! kit)
+                for (int i = 0; i < chainN && nPend < kPend; ++i)
+                {
+                    const auto& c = chain[(size_t) i];
+                    if (takeRng.uni() > c.chance) continue;
+                    pend[nPend++] = { std::max (1, (int) std::lround (c.delayMs * 0.001 * sr)), c.slot, note + (int) std::lround (c.semis),
+                                      std::min (1.0, vel01 * sk::dbToLin (c.gainDb)), seed + 0x85EBCA6Bu * (uint32_t) (i + 1) };
+                }
+        }
+
+        static uint32_t seedForTake (uint32_t base, int takeIndex) { return base + 0x9E3779B1u * (uint32_t) (takeIndex + 1); }
+
         void setChain (const ChainStep* steps, int n)
         {
             chainN = std::max (0, std::min (kChainMax, n));
@@ -614,16 +630,7 @@ namespace conjure
             {
                 int slot = 0;
                 if (kit) { slot = keys.slot (d1); if (slot < 0) return; }
-                const uint32_t sd = nextSeed();
-                trigger (slot, d1, d2 / 127.0, sd);
-                if (! kit)
-                    for (int i = 0; i < chainN && nPend < kPend; ++i)
-                    {
-                        const auto& c = chain[(size_t) i];
-                        if (takeRng.uni() > c.chance) continue;
-                        pend[nPend++] = { std::max (1, (int) std::lround (c.delayMs * 0.001 * sr)), c.slot, d1 + (int) std::lround (c.semis),
-                                          std::min (1.0, d2 / 127.0 * sk::dbToLin (c.gainDb)), sd + 0x85EBCA6Bu * (uint32_t) (i + 1) };
-                    }
+                play (slot, d1, d2 / 127.0, nextSeed());
             }
             else if (type == sk::inst::noteOff)
             {
@@ -770,7 +777,7 @@ namespace conjure
             hist[0] = idx; histN = std::min(8, histN + 1);
             lastTakeIdx = idx;
             ++takeCounter;
-            return baseSeed + 0x9E3779B1u * (uint32_t) (idx + 1);
+            return seedForTake (baseSeed, idx);
         }
 
         void applyMaster (const Patch& p)
