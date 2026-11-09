@@ -214,6 +214,8 @@ namespace bhm
             inEnv = genEnv = 0.0;
             cWeight = tWeight; cSub = tSub; cDeep = tDeep; cUp = tUp; cBite = tBite; cGrit = tGrit;
             cOut = tOut; cDry = tDry;
+            cShape = tShape; cSus = tSus; cWob = tWob; cDrive = tDrive;
+            susRef = 0.0; rng = 0x9E3779B9u; wobN = 0.0; slowEnv = 0.0; stumbleLeft = 0; stumbleG = 1.0; driveEnv = 0.0; pIn = pOut = 0.0;
             cRange = tRange; cFloor = tFloor; cFold = tFold; cPh = tPh; tuneRot(); tuneFloor();
             lastGain = 1.0;
         }
@@ -244,6 +246,10 @@ namespace bhm
             slack   = sk::dbToLin (0.3 + (1.0 - v[pLock] / 100.0) * 6.0);   // 100% = dry's peak + 0.3 dB, 1% = +6 dB
             delta.set (v[pDelta] > 0.5f);
             tDry    = v[pSubOnly] > 0.5f && v[pDelta] < 0.5f ? 0.0 : 1.0;   // (Delta Solo already shows the added weight)
+            tShape  = v[pShape] / 100.0;
+            tSus    = v[pSustain] / 100.0;
+            tWob    = v[pWobble] / 100.0;
+            tDrive  = v[pDrive] / 100.0;
             tFloor  = v[pFloor];
             tFold   = v[pFold] / 100.0;
             tOut    = sk::dbToLin (v[pOutput]);
@@ -255,6 +261,7 @@ namespace bhm
             if (! primed)   // the first settings are taken as they are, not faded in
             {
                 cWeight = tWeight; cSub = tSub; cDeep = tDeep; cUp = tUp; cBite = tBite; cGrit = tGrit; cOut = tOut; cDry = tDry;
+                cShape = tShape; cSus = tSus; cWob = tWob; cDrive = tDrive;
                 cRange = tRange; cFloor = tFloor; cFold = tFold; cPh = tPh;
                 primed = true;
             }
@@ -313,7 +320,22 @@ namespace bhm
             // ---- out
             cDry += (tDry - cDry) * (1.0 - smoothF);
             cOut += (tOut - cOut) * (1.0 - smoothF);
-            double io[2] = { (oldL * cDry + oldG) * cOut, (oldR * cDry + oldG) * cOut };
+            cDrive += (tDrive - cDrive) * (1.0 - smoothF);
+            double mixL = oldL * cDry + oldG, mixR = oldR * cDry + oldG;
+            if (cDrive > 1.0e-3)   // Drive: dry and added notes saturated together, scaled to the dry's own level
+            {
+                const double ax = std::max (std::abs (mixL), std::abs (mixR));
+                driveEnv = ax > driveEnv ? 0.9 * driveEnv + 0.1 * ax : driveEnv * 0.9995 + ax * 0.0005;
+                const double e = std::max (driveEnv, 1.0e-5), k = 1.0 + 5.0 * cDrive, nrm = e / std::tanh (k);
+                const double sL = mixL + cDrive * (nrm * std::tanh (k * mixL / e) - mixL), sR = mixR + cDrive * (nrm * std::tanh (k * mixR / e) - mixR);
+                // keep the loudness (rms over ~100 ms), so it adds colour and not level; it only ever turns down
+                const double cp = 1.0 / (0.1 * sr);
+                pIn += (0.5 * (mixL * mixL + mixR * mixR) - pIn) * cp;
+                pOut += (0.5 * (sL * sL + sR * sR) - pOut) * cp;
+                const double mk = std::min (1.0, std::sqrt ((pIn + 1.0e-12) / (pOut + 1.0e-12)));
+                mixL = sL * mk; mixR = sR * mk;
+            }
+            double io[2] = { mixL * cOut, mixR * cOut };
             limiter.process (io, 2);
             delta.process (inL, inR, getLatencySamples(), cOut, io[0], io[1]);
             out[0] = io[0]; out[1] = io[1];
@@ -341,6 +363,7 @@ namespace bhm
             const double sm = 1.0 - smoothD;
             cWeight += (tWeight - cWeight) * sm; cSub += (tSub - cSub) * sm; cDeep += (tDeep - cDeep) * sm;
             cUp += (tUp - cUp) * sm; cBite += (tBite - cBite) * sm; cGrit += (tGrit - cGrit) * sm;
+            cShape += (tShape - cShape) * sm; cSus += (tSus - cSus) * sm; cWob += (tWob - cWob) * sm;
             cRange += (tRange - cRange) * sm; cFold += (tFold - cFold) * sm;
             cFloor = std::abs (tFloor - cFloor) < 1.0e-3 ? tFloor : cFloor + (tFloor - cFloor) * sm;
             if (cPh != tPh) { cPh = std::abs (tPh - cPh) < 1.0e-6 ? tPh : cPh + (tPh - cPh) * sm; tuneRot(); }
@@ -391,13 +414,53 @@ namespace bhm
             const double sS = fadeS * fadeS * (3.0 - 2.0 * fadeS), sD = fadeD * fadeD * (3.0 - 2.0 * fadeD);   // smooth fades
 
             const double fx = w1x * ux - w1y * uy, fy = w1x * uy + w1y * ux;   // the fifth (3/2): half-angle plus the angle
+            // Sustain: the sub holds the note's peak level (slowly released) instead of following it down
+            susRef = std::max (a, susRef * susDecay);
+            const double gateF = a2 / (a2 + gate * gate);
+            const double ampSub = cSus > 1.0e-3 ? std::pow (susRef, cSus) * std::pow (a, 1.0 - cSus) * gateF : amp;
+
+            // Wobble: flutter, and now and then a stumble at the start of a note (a seeded generator: renders repeat)
+            double wob = 1.0;
+            if (cWob > 1.0e-3)
+            {
+                rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                const double u = (double) rng * (2.0 / 4294967296.0) - 1.0;
+                wobN += (u * 11.0 - wobN) * 0.012;                            // noise low-passed to roughly 20 Hz
+                slowEnv += (a - slowEnv) * 0.004;
+                if (stumbleLeft <= 0 && a > 1.6 * slowEnv + 1.0e-5)
+                {
+                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                    const double r1 = (double) rng / 4294967296.0;
+                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                    const double r2 = (double) rng / 4294967296.0;
+                    if (r1 < 0.15 + 0.85 * cWob) stumbleLeft = (int) ((0.005 + 0.045 * r2 * cWob) * fd);
+                    else stumbleLeft = 0;
+                    slowEnv = a;                                              // one decision per onset
+                }
+                stumbleG += ((stumbleLeft > 0 ? 0.0 : 1.0) - stumbleG) * 0.08;
+                if (stumbleLeft > 0) --stumbleLeft;
+                wob = std::max (0.0, 1.0 + cWob * 0.5 * wobN) * (1.0 - cWob * (1.0 - stumbleG));
+            }
+
             const double wSub = cSub * sS, wDeep = cDeep * sD, wUp = cUp + 0.6 * lost, wBite = cBite, wFifth = 0.45 * lost;
             const double amps[5] = { wSub, wDeep, wUp, wBite, wFifth };
             const double ph0[5] = { w1x * rotC[0] - w1y * rotS[0], w2x * rotC[1] - w2y * rotS[1],
                                     u2x * rotC[2] - u2y * rotS[2], u3x * rotC[3] - u3y * rotS[3], fx * rotC[4] - fy * rotS[4] };
             double gen = 0.0;
             for (int k = 0; k < 5; ++k)
-                gen += sats[(size_t) k].process (cWeight * amps[k] * amp * ph0[k], cGrit, gritAttack, gritDecay);
+            {
+                double c = ph0[k], am = amp;
+                if (k < 2)
+                {
+                    am = ampSub * wob;
+                    if (cShape > 1.0e-3)   // Shape: add the 3rd and 5th harmonics of a square wave (band-limited; the fundamental stays put)
+                    {
+                        const double c2 = c * c, c3 = c * (4.0 * c2 - 3.0), c5 = c * (c2 * (16.0 * c2 - 20.0) + 5.0);
+                        c += cShape * (4.0 / sk::pi) * (-c3 / 3.0 + c5 / 5.0);
+                    }
+                }
+                gen += sats[(size_t) k].process (cWeight * amps[k] * am * c, cGrit, gritAttack, gritDecay);
+            }
 
             genEnv = std::max (std::abs (gen), genEnv * viewDecay);
             return gen;
@@ -434,6 +497,10 @@ namespace bhm
         double cWeight = 0.9, cSub = 0.8, cDeep = 0.4, cUp = 0.25, cBite = 0.0, cGrit = 0.2, cOut = 1.0, cDry = 1.0;
         double rotC[5] = { 1, 1, 1, 1, 1 }, rotS[5] = { 0, 0, 0, 0, 0 };
         double tFloor = 24.0, cFloor = 24.0, hpFloor = -1.0, tFold = 0.7, cFold = 0.7, tPh = 0.0, cPh = 0.0;
+        double tShape = 0, cShape = 0, tSus = 0, cSus = 0, tWob = 0, cWob = 0, tDrive = 0, cDrive = 0;
+        double susRef = 0, susDecay = 0.99993, wobN = 0, slowEnv = 0, stumbleG = 1.0, driveEnv = 0, pIn = 0, pOut = 0;
+        unsigned int rng = 0x9E3779B9u;
+        int stumbleLeft = 0;
         std::array<NoteSat, 5> sats;
         double smoothD = 0.99, smoothF = 0.99, freqC = 0.99, gritDecay = 0.99, gritAttack = 0.9, viewDecay = 0.99;
 

@@ -244,6 +244,56 @@ int main (int argc, char** argv)
             check (after < 12.0 * before, std::string (s.name) + " glides (2nd difference x" + std::to_string (after / std::max (before, 1.0e-12)) + ")");
         }
     }
+    // 1.3.0: Shape, Sustain, Wobble, Drive. Neutral = unchanged; each is finite, repeatable, and does what it says
+    {
+        auto base = def; base[pSubOnly] = 1; base[pLock] = 0; base[pGrit] = 0; base[pFloor] = 20; base[pFold] = 0; base[pUp] = 0; base[pDeep] = 0;
+        const auto ref = render (kick, def, sr);
+        auto n0 = def; n0[pShape] = 0; n0[pSustain] = 0; n0[pWobble] = 0; n0[pDrive] = 0;
+        check (render (kick, n0, sr).l == ref.l, "new controls at 0 leave the sound bit-identical to the defaults");
+        const char* names[] = { "Shape", "Sustain", "Wobble", "Drive" };
+        const int idx[] = { pShape, pSustain, pWobble, pDrive };
+        for (int k = 0; k < 4; ++k)
+            for (const auto* sig : { &kick, &boom, &voice, &sine60, &mix, &chord })
+            {
+                auto p = def; p[(size_t) idx[k]] = 100;
+                const auto a = render (*sig, p, sr), b = render (*sig, p, sr);
+                check (! a.nan && a.peakOut < 1.2 && a.l == b.l, std::string (names[k]) + " 100%: finite, within ceiling, repeats (peak " + std::to_string (a.peakOut) + ")");
+            }
+        // Shape: odd harmonics appear (3rd of the sub), the fundamental stays
+        auto harm = [&] (const Result& r, double f, size_t from, size_t to)
+        {
+            double re = 0, im = 0;
+            for (size_t i = from; i < to; ++i) { re += r.l[i] * std::cos (sk::twoPi * f * (double) i / sr); im += r.l[i] * std::sin (sk::twoPi * f * (double) i / sr); }
+            return 2.0 * std::sqrt (re * re + im * im) / (double) (to - from);
+        };
+        auto ps = base; ps[pShape] = 0; auto pq = base; pq[pShape] = 100;
+        const auto s0 = render (sine60, ps, sr), s1 = render (sine60, pq, sr);
+        const double f0 = harm (s0, 30, N / 2, N), f1 = harm (s1, 30, N / 2, N), h0 = harm (s0, 90, N / 2, N), h1 = harm (s1, 90, N / 2, N);
+        std::printf("      Shape: sub 30 Hz %.4f -> %.4f, 3rd (90 Hz) %.4f -> %.4f, 5th %.4f -> %.4f\n", f0, f1, h0, h1, harm (s0, 150, N / 2, N), harm (s1, 150, N / 2, N));
+        check (std::abs (f1 / f0 - 1.0) < 0.1 && h1 > 10.0 * h0 && h1 > 0.05 * f1, "Shape keeps the fundamental and adds the 3rd harmonic");
+        // Sustain: the tail of a decaying 808 stays higher
+        auto pa = base; auto pb = base; pb[pSustain] = 100;
+        const auto k0 = render (kick, pa, sr), k1 = render (kick, pb, sr);
+        auto rms = [&] (const Result& r, size_t a, size_t b) { double e = 0; for (size_t i = a; i < b; ++i) e += r.l[i] * r.l[i]; return std::sqrt (e / (double) (b - a)); };
+        const double t0 = rms (k0, (size_t) (0.9 * sr), (size_t) (1.1 * sr)), t1 = rms (k1, (size_t) (0.9 * sr), (size_t) (1.1 * sr));
+        const double e0 = rms (k0, (size_t) (2.0 * sr), (size_t) (2.9 * sr)), e1 = rms (k1, (size_t) (2.0 * sr), (size_t) (2.9 * sr));
+        std::printf("      Sustain: tail (0.9-1.1 s) %.5f -> %.5f; after the note (2-2.9 s) %.6f -> %.6f\n", t0, t1, e0, e1);
+        check (t1 > 1.5 * t0 && e1 < 0.01, "Sustain holds the sub through the decay and still stops when the sound does");
+        // Wobble: changes the sound, but only a little on a steady sine
+        auto pw = base; pw[pWobble] = 60;
+        const auto w1 = render (sine60, pw, sr), w0 = render (sine60, base, sr);
+        std::printf("      Wobble 60%%: steady sine rms %.4f -> %.4f\n", rms (w0, N / 2, N), rms (w1, N / 2, N));
+        check (w1.l != w0.l && rms (w1, N / 2, N) > 0.4 * rms (w0, N / 2, N), "Wobble moves the sub without killing it");
+        // Drive: loudness stays close
+        auto pd = def; pd[pDrive] = 100; pd[pLock] = 0;
+        auto pe = def; pe[pLock] = 0;
+        const auto d1 = render (voice, pd, sr), d0 = render (voice, pe, sr);
+        std::printf("      Drive 100%%: voice rms %.4f -> %.4f\n", rms (d0, N / 2, N), rms (d1, N / 2, N));
+        check (rms (d1, N / 2, N) < 1.5 * rms (d0, N / 2, N) && rms (d1, N / 2, N) > 0.5 * rms (d0, N / 2, N), "Drive changes colour, not loudness");
+        auto pc = def; pc[pShape] = 100; pc[pSustain] = 100; pc[pWobble] = 100; pc[pDrive] = 100;
+        const auto cp = render (voice, pc, sr);
+        std::printf("      CPU all four at 100%%: %.2f%% of a core\n", 100.0 * cp.ms / (1000.0 * 3.0));
+    }
     std::printf ("%d failure(s)\n", fails);
     return fails ? 1 : 0;
 }

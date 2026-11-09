@@ -12,6 +12,7 @@ namespace bhm
         pRange, pFloor, pFold, pGate, pPhase, pLock, pSubOnly,
         pOutput, pCeiling,
         pDelta,
+        pShape, pSustain, pWobble, pDrive,
         kNumParams
     };
 
@@ -33,6 +34,10 @@ namespace bhm
         sk::cont   ("output",  "Output",     -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling", "Ceiling",    -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::toggle ("delta",   "Delta Solo", false),
+        sk::cont   ("shape",   "Shape",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("sustain", "Sustain",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("wobble",  "Wobble",     0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("drive",   "Drive",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -71,6 +76,10 @@ namespace bhm
             case pPhase: return "Slides the new notes against your own bass (a time shift inside one cycle; the sound repeats after 180). Pick the setting that sounds fullest and punchiest; it changes the peak level a little.";
             case pLock: return "Keeps the sound from getting louder: the added weight is held back whenever it would push the peaks above the peaks of your original sound (100% = no higher; 1% = up to 6 dB higher). 0% is off.";
             case pDelta: return "Plays only what the plugin is changing: the processed sound minus the original, lined up in time. Whatever it leaves alone is silent. A way to hear exactly what it does.";
+            case pShape: return "The shape of the Sub and Deep notes. 0% is a pure sine (huge on a big system, quiet on a small one). Higher blends in the odd overtones of a square wave, the buzzy synth-like sub of an analog octave pedal, so it is heard on laptops and in a dense mix.";
+            case pSustain: return "Holds the Sub and Deep at the level of the note's peak instead of letting them fade with it, for a thick, steady sub (the sub still stops when the sound goes under the Gate). Level Lock can still hold it back.";
+            case pWobble: return "Makes the tracking imperfect, like an analog pedal: the sub flutters a little and sometimes stumbles at the start of a note. Always the same for the same sound, so renders repeat.";
+            case pDrive: return "Saturates the dry sound and the new notes together, so they intermodulate like a pedal's circuit. Scaled to the sound's own level: it changes the colour, not the loudness.";
             case pSubOnly: return "Hear only the added weight, to tune Range and Phase.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";

@@ -161,6 +161,10 @@ BehemothEditor::BehemothEditor (BehemothProcessor& p)
     setting (pUp);
     setting (pBite);
     setting (pGrit);
+    setting (pShape);
+    setting (pSustain);
+    setting (pWobble);
+    setting (pDrive);
     setting (pRange);
     setting (pFloor);
     setting (pFold);

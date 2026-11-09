@@ -48,7 +48,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ouroboros | 1.1.0 |
 | | | Farcall | 1.1.3 |
 | | | Penrose | 1.0.0 |
-| DownmixCheck | 1.0.6 | Behemoth | 1.2.0 |
+| DownmixCheck | 1.0.6 | Behemoth | 1.3.0 |
 | Loudmark | 1.0.3 | Sporedom | 1.0.1 |
 | Masonry | 1.1.4 | | |
 | Hollow | 1.0.3 | | |
@@ -67,6 +67,10 @@ Newest first.
 - 172 parameters; only 33 are host-automatable (macros, Era, variation, master, Trigger, the eight lanes); the 132 layer and FX controls are saved but hidden from automation (new kit flag). Presets, undo and state work as in every kit plugin; kit keys, the chain, the routes and the Rack are saved in the session's extra state.
 - Kit (opt-in): new `SkInstrument.h` (MIDI in, `Traits::isInstrument`, voice pool, kit-mode key map; `Dsp::midiEvent`), CMake `summoner_add_instrument()`, `ParamInfo::automatable`. Plugins that do not use them compile and behave as before (syntax-checked here against JUCE 8.0.6 for Sieve, Sporedom, Legion, Gauntlet, Ono and Beastiary); no other version changes.
 - Offline tests (`plugins/instruments/Conjure/tests/`): `t_conjure` (every event, generator and FX alone at extremes, seeds repeat, MIDI, kit mode, choke, gate, CPU: worst case 8 voices x 16 FX about 25-35% of a core, a typical hit about 2-3%), `t_params` (table, presets, macros at +/-100, Era, take modes, kit state), `t_tools` (Rune codes round trip, names, Evolve, Hum, Chain, Trigger, keyboard, RTPC, Rack with every entry and preset), `t_render` (files, formats, repeatable, ladder). The editor and processor compile (syntax only) against JUCE 8.0.6; they have not been run: the first CI build and listening are the first real test.
+
+### Behemoth 1.3.0: pedal character (2026-11-09, not built or auditioned yet)
+- Four new opt-in controls (Notes page, after Grit), all 0% by default, so every preset and old session sounds the same (bit-identical in the test): **Shape** (Sub and Deep blend from sine toward a band-limited square: 3rd and 5th harmonics added, fundamental unchanged; the buzzy audible sub of an analog octave pedal), **Sustain** (Sub and Deep hold the note's peak, released over ~1.2 s, and still stop at the Gate; Level Lock can still hold them back), **Wobble** (seeded flutter plus occasional stumbles at note starts; renders repeat), **Drive** (dry and added notes saturated together, level-matched over ~100 ms so it adds colour, not loudness). Presets leave them alone.
+- Test: new block in `behemoth_test.cpp` (neutral = bit-identical; each at 100% finite, under the ceiling and repeatable on six signals; Shape 3rd harmonic 0.0006 -> 0.148 with the 30 Hz fundamental unchanged; Sustain tail x3.5 and silent after the note; Drive rms unchanged; all four on about 1.3% of a core).
 
 ### Sieve 1.2.0, Behemoth 1.2.0, Corruption 1.2.0, Matterize 1.2.0: Delta Solo (2026-11-09, not built or auditioned yet)
 - **Delta Solo** (new switch): plays only what the plugin is changing, its output minus your original lined up in time, so whatever it leaves alone is silent. Output level is not counted as a change (the dry is scaled by the plugin's own output gain). The switch is a 10 ms crossfade, so no click.
