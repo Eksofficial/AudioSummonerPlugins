@@ -25,41 +25,49 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.1.0 | Gauntlet | 1.3.3 |
-| Upmix71 | 1.2.2 | Castbound | 1.1.3 |
-| Matterize | 1.2.0 | Leviathan | 1.3.3 |
-| Warband | 1.3.2 | Loot | 1.0.3 |
-| Beastiary | 1.2.4 | Lich | 1.5.3 |
-| Siegecraft | 1.9.2 | | |
-| Haunt | 1.1.3 | Portal | 1.2.3 |
-| Incant | 1.1.3 | Gnomicide | 1.2.3 |
-| Hearth | 1.3.0 | Mimic | 1.5.4 |
-| Weathercaller | 1.2.3 | Bonecrawl | 1.5.3 |
-| | | ItsComing | 1.1.4 |
-| | | GoblinGate | 1.1.3 |
-| | | Bramble | 1.0.3 |
-| | | Polymorph | 1.7.4 |
-| Descent | 1.2.2 | SirLongbody | 1.2.3 |
-| Legion | 2.3.2 | Corruption | 1.2.0 |
-| Inferno | 1.2.1 | Congregation | 1.1.2 |
-| Liturgy | 1.1.0 | Ono | 1.1.3 |
-| Harbinger | 1.1.0 | Grindstone | 1.1.0 |
-| | | Tongues | 1.1.2 |
-| | | Ouroboros | 1.1.0 |
-| | | Farcall | 1.1.3 |
-| | | Penrose | 1.0.0 |
-| | | Changeling | 1.0.0 |
-| | | Wayfarer | 1.0.0 |
-| | | Alembic | 1.0.0 |
-| DownmixCheck | 1.0.6 | Behemoth | 1.3.0 |
-| Loudmark | 1.0.3 | Sporedom | 1.0.1 |
-| Masonry | 1.1.4 | | |
-| Hollow | 1.0.3 | | |
-| Pan71 | 1.0.4 | Sieve | 1.2.0 |
-| Conjure | 1.1.0 | | |
+| QuickSolo71 | 1.2.0 | Gauntlet | 1.4.0 |
+| Upmix71 | 1.3.0 | Castbound | 1.2.0 |
+| Matterize | 1.3.0 | Leviathan | 1.4.0 |
+| Warband | 1.4.0 | Loot | 1.1.0 |
+| Beastiary | 1.3.0 | Lich | 1.6.0 |
+| Siegecraft | 1.10.0 | | |
+| Haunt | 1.2.0 | Portal | 1.3.0 |
+| Incant | 1.2.0 | Gnomicide | 1.3.0 |
+| Hearth | 1.4.0 | Mimic | 1.6.0 |
+| Weathercaller | 1.3.0 | Bonecrawl | 1.6.0 |
+| | | ItsComing | 1.2.0 |
+| | | GoblinGate | 1.2.0 |
+| | | Bramble | 1.1.0 |
+| | | Polymorph | 1.8.0 |
+| Descent | 1.3.0 | SirLongbody | 1.3.0 |
+| Legion | 2.4.0 | Corruption | 1.3.0 |
+| Inferno | 1.3.0 | Congregation | 1.2.0 |
+| Liturgy | 1.2.0 | Ono | 1.2.0 |
+| Harbinger | 1.2.0 | Grindstone | 1.2.0 |
+| | | Tongues | 1.2.0 |
+| | | Ouroboros | 1.2.0 |
+| | | Farcall | 1.2.0 |
+| | | Penrose | 1.1.0 |
+| | | Changeling | 1.1.0 |
+| | | Wayfarer | 1.1.0 |
+| | | Alembic | 1.1.0 |
+| DownmixCheck | 1.1.0 | Behemoth | 1.4.0 |
+| Loudmark | 1.1.0 | Sporedom | 1.1.0 |
+| Masonry | 1.2.0 | | |
+| Hollow | 1.1.0 | | |
+| Pan71 | 1.1.0 | Sieve | 1.3.0 |
+| Conjure | 1.2.0 | | |
 
 ## Changelog
 Newest first.
+
+### All plugins: motion, fine control, click-free presets (2026-11-09, not built or auditioned yet)
+A MINOR bump for every plugin (new look-and-feel behaviour). Shared code: `Common/Source/SkMotion.h` (plain-C++ core, test `SummonerKit/tests/motion_test.cpp`). To undo it all: revert the three "Motion layer" commits, or set `sk::motion::kMaster = false`.
+- **Kit big plugins** (war table, Codex, Grimoire): knobs and sliders glide to a new value in ~100 ms (presets, automation, double-click reset; they follow your hand exactly while you drag), glow under the mouse and send out a ring when they move by themselves. **Shift-drag = fine** (a tenth of the movement) on every slider; **click a value to type it**; double-click still resets. Pages fade in (90 ms). Quiet drifting motes and a breathing seal glow sit behind the frame and speed up a little with the sound. Maps get drifting dust, a ripple from the listener at each onset, and a frame that warms with the output level.
+- **Standalones** (Hollow, Masonry, Pan71, Upmix71, Matterize, Warband): their sliders and knobs glide, glow and ring the same way; shift = fine on every slider; Warband rows take a typed value. Ambient motes in all but Warband (its map has its own dust).
+- **Click-free presets (all kit plugins, cantrips and rites included)**: choosing a preset dips the wet output for ~20 ms (4 ms down, 2 ms low, 14 ms up) so a jump in the sound no longer clicks. Bypass was already smoothed. Instruments (Conjure) get the same dip.
+- **Reduce motion**: right-click the logo or the credit line in any editor. Saved for the user (`AudioSummoner/motion.txt` in the user app-data folder), all plugins. With it on, everything snaps and nothing drifts.
+- Not done yet: cantrip and rite editors (pixel scenes) have the preset dip and the Reduce-motion menu but no glide or motes; meters with peak-hold for the standalones.
 
 ### Conjure 1.1.0 (2026-11-09, not built or auditioned yet)
 The v2 list in `docs/CONJURE.md` (all but paid Rack entries and real VST3 hosting), and a review pass.
