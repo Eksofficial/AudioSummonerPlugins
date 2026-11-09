@@ -69,7 +69,13 @@ Siegecraft makes **no sounds of its own** (other than what it builds from your i
 - **Power**: a charge that builds while you speak and drains in silence. It pushes the layers, shimmer, drive, brightness and width, and throws **Sparks**. **Character** goes from demonic to angelic.
 - Map: your pitch traced around a summoning circle, with a rune for each layer, the charge ring, sparks and rising shimmer. Drag up/down for power.
 
-## Hearth — a tavern, village or camp from a few seed sounds
+## Hearth — an ambience bed that sits under your sound
+Put it on a dialogue, game or music bus with **Dry** at 100%: your sound passes through untouched and the scene sits underneath it.
+- **Follow Input**: while the input is active (above the Voice Gate) the crowd talks, clatters and murmurs less, and fills the pauses back in.
+- **Duck**: the whole scene dips up to 14 dB under the input. The dry is never touched.
+- **Speech Clear**: carves 1-4 kHz out of the crowd and murmur bed while the input is active, so dialogue stays intelligible.
+- **Setting**: Tavern, Village, Camp, Hall (stone, long reverb) or Street (town, walls throw it back).
+- The rest of the engine is unchanged:
 - **Voices**: the input is learned into a 16-second voice memory, and only while someone is actually speaking. Patrons sit at tables and take turns. Each phrase is a re-pitched (sometimes reversed) slice of that memory, so the talk is your voice made unintelligible and many. Learned voices are **saved with the session**.
 - **Murmur Bed**: Warband's Murmur engine running on the crowd.
 - **Fire**, **Cups & Clatter**, **Footsteps** (on wood, cobbles or dirt depending on the setting) and **Wildlife** (birds by day, crickets and owls by night) are all synthesised.

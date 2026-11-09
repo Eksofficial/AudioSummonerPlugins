@@ -26,7 +26,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Siegecraft | Spatial, Generator | A battle you walk through, built from your own sounds |
 | Haunt | Reverb, Delay | Eerie living spaces: crypts and caves with drifting echoes and whispers |
 | Incant | Pitch Shift, Reverb | A spoken voice becomes a sorcerer: octaves, ghost double, shimmer |
-| Hearth | Generator, Spatial | Tavern, village or camp ambience from a few seed sounds |
+| Hearth | Generator, Spatial | Ambience bed that ducks and clears under dialogue: tavern, village, camp, hall or street |
 | Weathercaller | Generator, Spatial | Wind, rain and thunder storms, synthesised or made from your sound |
 | Castbound | Generator, Reverb | One sound becomes a whole spell effect, rendered to drag out |
 | Gauntlet | Modulation, Delay, Distortion | A chain of four playable effect rites |

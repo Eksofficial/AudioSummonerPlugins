@@ -14,12 +14,13 @@ namespace hth
         pLearn, pGate,
         pLevel, pDry, pCeiling,
         pFireType,
+        pFollow, pDuck, pClear,
         kNumParams
     };
 
     enum Command { cmdForget = 0 };
 
-    inline const char* const kSettings[] = { "Tavern", "Village", "Camp" };
+    inline const char* const kSettings[] = { "Tavern", "Village", "Camp", "Hall", "Street" };
     inline const char* const kFireTypes[] = { "Hearth", "Campfire", "Torches", "Bonfire", "Brazier" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
@@ -40,9 +41,12 @@ namespace hth
         sk::toggle ("learn",  "Learn Voices",   true),
         sk::cont ("gate",     "Voice Gate",   -70.0f, -20.0f, 1.0f, -45.0f, 0, "dB"),
         sk::cont ("level",    "Level",        -24.0f,  12.0f, 0.1f,   0.0f, 1, "dB"),
-        sk::cont ("dry",      "Dry",            0.0f, 100.0f, 1.0f,   0.0f, 0, "%"),
+        sk::cont ("dry",      "Dry",            0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont ("ceiling",  "Ceiling",      -12.0f,   0.0f, 0.1f,  -1.0f, 1, "dB"),
         sk::choice ("fireType", "Fire Type", kFireTypes, 0),
+        sk::cont ("follow",   "Follow Input",   0.0f, 100.0f, 1.0f,  60.0f, 0, "%"),
+        sk::cont ("duck",     "Duck",           0.0f, 100.0f, 1.0f,  45.0f, 0, "%"),
+        sk::cont ("clear",    "Speech Clear",   0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -50,6 +54,18 @@ namespace hth
         static const std::vector<sk::Preset> p =
         {
             { "Init", {} },
+            { "Dialogue Bed: Tavern", { { pSetting, 0 }, { pCrowd, 16 }, { pDayNight, 80 }, { pMurmur, 60 }, { pChatter, 55 }, { pBabble, 40 }, { pFire, 40 },
+                                        { pCups, 35 }, { pSteps, 25 }, { pWildlife, 10 }, { pRoom, 55 }, { pFollow, 80 }, { pDuck, 55 }, { pClear, 70 }, { pDry, 100 } } },
+            { "Dialogue Bed: Street", { { pSetting, 4 }, { pCrowd, 22 }, { pDayNight, 25 }, { pMurmur, 60 }, { pChatter, 60 }, { pBabble, 40 }, { pFire, 0 },
+                                        { pCups, 5 }, { pSteps, 60 }, { pWildlife, 40 }, { pRoom, 45 }, { pFollow, 75 }, { pDuck, 55 }, { pClear, 70 }, { pDry, 100 } } },
+            { "Dialogue Bed: Hall",   { { pSetting, 3 }, { pCrowd, 20 }, { pDayNight, 60 }, { pMurmur, 60 }, { pChatter, 50 }, { pBabble, 50 }, { pFire, 30 },
+                                        { pCups, 20 }, { pSteps, 45 }, { pWildlife, 0 }, { pRoom, 70 }, { pFollow, 80 }, { pDuck, 60 }, { pClear, 75 }, { pDry, 100 } } },
+            { "Dialogue Bed: Camp",   { { pSetting, 2 }, { pCrowd, 6 }, { pDayNight, 90 }, { pMurmur, 50 }, { pChatter, 35 }, { pBabble, 15 }, { pFire, 60 },
+                                        { pCups, 10 }, { pSteps, 10 }, { pWildlife, 60 }, { pFollow, 70 }, { pDuck, 45 }, { pClear, 60 }, { pDry, 100 } } },
+            { "Under Music: Campfire", { { pSetting, 2 }, { pCrowd, 0 }, { pDayNight, 90 }, { pFire, 70 }, { pWildlife, 60 }, { pFollow, 20 }, { pDuck, 20 }, { pClear, 0 },
+                                         { pDry, 100 } } },
+            { "Silence Filler: Low Crowd", { { pSetting, 0 }, { pCrowd, 10 }, { pDayNight, 70 }, { pMurmur, 55 }, { pChatter, 45 }, { pBabble, 35 }, { pFire, 30 },
+                                             { pFollow, 100 }, { pDuck, 70 }, { pClear, 60 }, { pDry, 100 } } },
             { "Quiet Inn, Afternoon", { { pSetting, 0 }, { pCrowd, 6 }, { pDayNight, 30 }, { pChatter, 30 }, { pBabble, 15 }, { pFire, 35 }, { pCups, 25 },
                                         { pSteps, 25 }, { pWildlife, 30 } } },
             { "Packed Tavern Night",  { { pSetting, 0 }, { pCrowd, 36 }, { pDayNight, 85 }, { pMurmur, 80 }, { pChatter, 85 }, { pBabble, 60 }, { pFire, 55 },
@@ -97,7 +113,7 @@ namespace hth
     {
         switch (p)
         {
-            case pSetting:  return "Where you are: a tavern room, a village street or an open camp. Sets the space, floor and who is about.";
+            case pSetting:  return "Where you are: a tavern room, a village square, an open camp, a stone hall or a town street. Sets the space, floor and who is about.";
             case pCrowd:    return "How many people are around. More people means a busier, denser crowd.";
             case pDayNight: return "Time of day. Changes who is out (taverns fill at night, villages at day) and which creatures call.";
             case pMurmur:   return "Loudness of the individual voices around you, made from the audio you feed in.";
@@ -111,10 +127,13 @@ namespace hth
             case pYouX:     return "Your position left to right in the scene. Drag the dot on the map, too.";
             case pYouY:     return "Your position front to back in the scene. Drag the dot on the map, too.";
             case pRoom:     return "How much of the space you hear: reflections and reverb of the room or the open air.";
+            case pFollow:   return "The scene listens. While your input is active the crowd talks and clatters less, and in the pauses it fills back in, like a real room.";
+            case pDuck:     return "How far the whole scene dips (up to about 14 dB) while your input is active, so it sits behind your sound. Your own sound is never touched.";
+            case pClear:    return "Carves the speech range (about 1-4 kHz) out of the crowd while your input is active, so voices on the track stay clear over the bed.";
             case pLearn:    return "When on, Hearth keeps recording your input to build new voices. Turn off to freeze the crowd.";
-            case pGate:     return "Only input louder than this is learned as voice. Raise it if noise or room tone gets recorded.";
+            case pGate:     return "Only input louder than this is learned as voice, and counts as active for Follow, Duck and Speech Clear. Raise it if noise or room tone triggers them.";
             case pLevel:    return "Output level of the whole scene.";
-            case pDry:      return "How much of your original input passes through untouched.";
+            case pDry:      return "How much of your original input passes through untouched. 100% leaves your sound as it is and puts the scene under it.";
             case pCeiling:  return "The limiter's ceiling: the output never goes above this.";
             default:        return "";
         }

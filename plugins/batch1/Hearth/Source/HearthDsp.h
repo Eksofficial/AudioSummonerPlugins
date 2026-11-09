@@ -18,6 +18,12 @@
 //               cobbles or dirt.
 //   Wildlife  - birds by day, crickets and the odd owl by night.
 // Everything is placed in the scene and heard from where you stand.
+//
+// It listens (v1.2): while the input is active (above the Voice Gate)
+//   Follow  - the crowd talks and clatters less, and fills the pauses back in;
+//   Duck    - the whole scene dips up to about 14 dB (the dry is never touched);
+//   Clear   - the speech range (about 1-4 kHz) is carved out of the crowd.
+// Settings: Tavern, Village, Camp, Hall (stone), Street (town).
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
@@ -34,7 +40,7 @@ namespace hth
         struct View
         {
             int setting = 0, tables = 0;
-            float youX = 0, youY = 0, night = 0.7f, memSeconds = 0, recording = 0, fireLevel = 0;
+            float youX = 0, youY = 0, night = 0.7f, memSeconds = 0, recording = 0, fireLevel = 0, active = 0, duckDb = 0;
             std::array<float, NT> tx {}, ty {}, talk {};
             std::array<float, NCUP> cx {}, cy {}, cupAge {};
             std::array<float, NWALK> wx {}, wy {}, wStep {}, wOn {};
@@ -55,7 +61,7 @@ namespace hth
 
         static const Scene& scene (int i)
         {
-            static const Scene s[3] =
+            static const Scene s[5] =
             {
                 { 10.0, 7, { -0.6, 0.0, 0.6, -0.55, 0.5, -0.2, 0.35, 0 }, { 0.5, 0.55, 0.45, -0.1, -0.05, -0.55, -0.6, 0 },
                   0.85, 0.2, -0.92, -0.8, -0.2, 0.86, 0.8, 0.7, 5000.0, 0.0, 0, true },
@@ -63,8 +69,14 @@ namespace hth
                   -0.8, 0.75, 0.9, -0.9, 0.0, 0.1, 1.3, 1.4, 6500.0, 0.35, 1, false },
                 { 16.0, 4, { -0.38, 0.38, 0.42, -0.42, 0, 0, 0, 0 }, { 0.38, 0.42, -0.08, -0.04, 0, 0, 0, 0 },
                   0.0, 0.15, 0.0, -0.95, 0.0, 0.8, 0.6, 1.2, 3500.0, 0.0, 2, false },
+                // Hall: a big stone hall, long reverb, braziers at the far end
+                { 14.0, 6, { -0.55, 0.55, -0.6, 0.6, 0.0, 0.0, 0, 0 }, { 0.35, 0.35, -0.2, -0.2, 0.05, -0.55, 0, 0 },
+                  0.0, 0.92, 0.0, -0.95, 0.75, 0.6, 2.6, 1.3, 4500.0, 0.0, 1, true },
+                // Street: a town street between houses, so the walls throw it back
+                { 20.0, 5, { -0.55, 0.5, -0.35, 0.35, 0.0, 0, 0, 0 }, { 0.3, 0.25, -0.35, -0.5, 0.65, 0, 0, 0 },
+                  -0.9, 0.5, 0.9, -0.9, 0.0, 0.85, 1.1, 1.5, 6500.0, 0.5, 1, false },
             };
-            return s[std::max (0, std::min (2, i))];
+            return s[std::max (0, std::min (4, i))];
         }
 
         //======================================================================
@@ -87,6 +99,10 @@ namespace hth
             objFire.prepare (sr);
             makeBeds();
             gateEnv.set (sr, 0.005, 0.08);
+            actEnv.set (sr, 0.01, 0.45);
+            actK = 1.0 - std::exp (-1.0 / (0.01 * sr));
+            for (auto& f : carve) f.bandpass (sr, 1900.0, 0.5);
+            carveBab.bandpass (sr, 1900.0, 0.5);
             flicker.set (sr, 0.35);
             muLpC = sk::lpCoef (1100.0, sr);
             muHpC = sk::lpCoef (140.0, sr);
@@ -120,6 +136,9 @@ namespace hth
             for (auto& c : cracks) c.left = 0;
             for (auto& g : fgrain) g.on = false;
             gateHold = 0; ctl = 0;
+            actEnv.v = 0.0; actT = actS = 0.0; duckG = 1.0;
+            for (auto& f : carve) f.reset();
+            carveBab.reset();
             dirty = true;
         }
 
@@ -192,13 +211,16 @@ namespace hth
                 if (v[i] != last[(size_t) i]) { changed = true; last[(size_t) i] = v[i]; }
             if (! changed && ! dirty) return;
 
-            setting  = std::max (0, std::min (2, (int) std::floor (v[pSetting] + 0.5f)));
+            setting  = std::max (0, std::min (4, (int) std::floor (v[pSetting] + 0.5f)));
             crowd    = v[pCrowd];
             night    = v[pDayNight] / 100.0;
             murmur   = v[pMurmur] / 100.0;
             chatter  = v[pChatter] / 100.0;
             babble   = v[pBabble] / 100.0;
             fire     = v[pFire] / 100.0;
+            followK  = v[pFollow] / 100.0;
+            duckK    = v[pDuck] / 100.0;
+            clearK   = v[pClear] / 100.0;
             fireType = std::max (0, std::min (4, (int) std::lround (v[pFireType])));
             cupsK    = v[pCups] / 100.0;
             stepsK   = v[pSteps] / 100.0;
@@ -219,7 +241,7 @@ namespace hth
 
             // who is out at this hour
             const double n = night;
-            double f = setting == 0 ? 0.5 + 0.7 * n : (setting == 1 ? 1.1 - 0.8 * n : 0.4 + 0.6 * n);
+            double f = (setting == 0 || setting == 3) ? 0.5 + 0.7 * n : ((setting == 1 || setting == 4) ? 1.1 - 0.8 * n : 0.4 + 0.6 * n);
             activeTalkers = std::max (0, std::min (NT, (int) std::round (crowd * std::min (1.2, f))));
             dirty = false;
             placeDirty = true;
@@ -231,6 +253,9 @@ namespace hth
             const double x = 0.5 * (inL + inR);
             const bool st = spatial.stereo(), bin = spatial.binaural();
             learnVoice (x);
+            actEnv.process (x);
+            actS += (actT - actS) * actK;
+            duckG = 1.0 - 0.8 * duckK * actS;
             if (++ctl >= kCtl) { ctl = 0; control(); }
 
             spatial.begin (bus);
@@ -267,8 +292,15 @@ namespace hth
                     else crowdBus.add (s, t.pz);
                 }
             }
-            const double cn = murmur * 1.6 / std::pow (std::max (1.0, (double) speaking), 0.3);
+            const double cn = murmur * 1.6 / std::pow (std::max (1.0, (double) speaking), 0.3) * (1.0 - followK * 0.45 * actS + followK * 0.2 * (1.0 - actS));
             crowdBus.scaleAll (cn);
+            const double cd = 0.85 * clearK * actS;
+            if (clearK > 0.001)   // make room for speech on the track: cut the crowd's speech band while the input is active
+            {
+                for (int i = 0; i < crowdBus.n; ++i) crowdBus.v[i] -= carve[(size_t) i].process (crowdBus.v[i]) * cd;
+                crowdBus.earL -= carve[sk::MaxV].process (crowdBus.earL) * cd;
+                crowdBus.earR -= carve[sk::MaxV + 1].process (crowdBus.earR) * cd;
+            }
             bus.mix (crowdBus);
             const double crowdSum = st ? crowdBus.v[0] + crowdBus.v[1] : crowdBus.sum() + crowdBus.earL + crowdBus.earR;
             rev += crowdSum * 0.5;
@@ -294,7 +326,8 @@ namespace hth
                 muLp1 = muLpC * muLp1 + (1.0 - muLpC) * mono;
                 muLp2 = muLpC * muLp2 + (1.0 - muLpC) * muLp1;
                 muHp  = muHpC * muHp + (1.0 - muHpC) * muLp2;
-                const double band = muLp2 - muHp;
+                double band = muLp2 - muHp;
+                if (clearK > 0.001) band -= carveBab.process (band) * cd;
                 const double e = muEnv.process (band);
                 const double g = std::max (std::min (0.9 * crowdEnv.v / std::max (e, 1.0e-5), 3.0), 0.1) * babble * 0.8;
                 const double side = (mL - mR) * 0.25;
@@ -403,7 +436,7 @@ namespace hth
             for (auto& l : lines) l *= 0.8;
             spatial.reverb (tailBus, lines, rl * 0.8, rr * 0.8);
             bus.mix (tailBus);
-            bus.scaleAll (levelLin);
+            bus.scaleAll (levelLin * duckG);
             bus.dryL = inL * dryAmt;
             bus.dryR = inR * dryAmt;
             spatial.render (bus, out);
@@ -420,6 +453,8 @@ namespace hth
             vw.memSeconds = (float) (memLen / sr);
             vw.recording = recordingNow ? 1.0f : 0.0f;
             vw.fireLevel = (float) std::min (1.0, fireLevel * 30.0);
+            vw.active = (float) actS;
+            vw.duckDb = (float) (20.0 * std::log10 (std::max (1.0e-3, duckG)));
             for (int i = 0; i < NT; ++i)
             {
                 const auto& t = talkers[(size_t) i];
@@ -668,7 +703,10 @@ namespace hth
             if (placeDirty) placeTalkers();
             flickerNow = flicker.process (rng, kCtl);
             const auto& S = scene (setting);
-            const double liveliness = 0.25 + 1.5 * chatter;
+            // the scene listens: quieter while the input is active, filling the pauses
+            actT = sk::clampd ((actEnv.v / std::max (gateLin, 1.0e-6) - 1.0) * 0.5, 0.0, 1.0);
+            const double busy = 1.0 - followK * (0.75 * actS) + followK * 0.25 * (1.0 - actS);
+            const double liveliness = (0.25 + 1.5 * chatter) * busy;
 
             // ---- conversation: turn-taking at each table ----
             if (memLen > (int) (0.3 * sr) && activeTalkers > 0)
@@ -698,7 +736,7 @@ namespace hth
             // ---- cups ----
             for (auto& c : cups) if (c.age < 99.0) c.age += dt;
             const double crowdFrac = activeTalkers / 40.0;
-            if (cupsK > 0.001 && rng.chance (cupsK * (0.3 + 3.0 * crowdFrac) * dt))
+            if (cupsK > 0.001 && rng.chance (cupsK * (0.3 + 3.0 * crowdFrac) * busy * dt))
             {
                 const int tb = rng.below (S.tables);
                 spawnCup (S.tabX[tb] + rng.bip() * 0.05, S.tabY[tb] + rng.bip() * 0.05, -1);
@@ -707,7 +745,7 @@ namespace hth
             if (toastTimer > 0.0) { toastTimer -= dt; if (toastTimer <= 0.0) spawnCup (toastX + 0.03, toastY, 1); }
 
             // ---- walkers ----
-            activeWalkers = std::min (NWALK, (int) std::round (stepsK * 4.0 * (setting == 1 ? 1.2 - 0.6 * night : 1.0)));
+            activeWalkers = std::min (NWALK, (int) std::round (stepsK * 4.0 * ((setting == 1 || setting == 4) ? 1.2 - 0.6 * night : 1.0)));
             for (int i = 0; i < NWALK; ++i)
             {
                 auto& w = walkers[(size_t) i];
@@ -749,7 +787,7 @@ namespace hth
             {
                 if (rng.chance (wild * nightK * 0.8 * dt)) spawnCrit (0);
                 if (rng.chance (wild * dayK * 0.5 * dt)) spawnCrit (1);
-                if (setting != 0 && rng.chance (wild * nightK * nightK * 0.03 * dt)) spawnCrit (2);
+                if (! S.indoors && rng.chance (wild * nightK * nightK * 0.03 * dt)) spawnCrit (2);
             }
         }
 
@@ -855,7 +893,10 @@ namespace hth
             spatial.place (slapPanB, 1.3, 0.0, 0.0, 1.0);
             for (auto& b : outsideLpV) b.c = outsideLp.c;
         }
-        sk::Env gateEnv, muEnv, crowdEnv;
+        sk::Env gateEnv, muEnv, crowdEnv, actEnv;
+        std::array<sk::Biquad, sk::MaxV + 2> carve;
+        sk::Biquad carveBab;
+        double actT = 0, actS = 0, actK = 0.002, duckG = 1, followK = 0.6, duckK = 0.45, clearK = 0.5;
         sk::Drift flicker;
         sk::Biquad hissBp;
         sk::Lp1 roarLp, crackHp, outsideLp, outsideLp2, revHp;

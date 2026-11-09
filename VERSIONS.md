@@ -33,7 +33,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Siegecraft | 1.9.2 | | |
 | Haunt | 1.1.3 | Portal | 1.2.3 |
 | Incant | 1.1.3 | Gnomicide | 1.2.3 |
-| Hearth | 1.1.3 | Mimic | 1.5.4 |
+| Hearth | 1.2.0 | Mimic | 1.5.4 |
 | Weathercaller | 1.2.3 | Bonecrawl | 1.5.3 |
 | | | ItsComing | 1.1.4 |
 | | | GoblinGate | 1.1.3 |
@@ -57,6 +57,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Hearth 1.2.0: reworked into an ambience bed that sits under your sound (2026-11-09, not built or auditioned yet)
+- Hearth now listens to its input. **Follow Input**: while the input is active (above the Voice Gate) the crowd talks, clatters and murmurs less, and fills the pauses back in. **Duck**: the whole scene dips up to 14 dB under the input (the dry is never touched). **Speech Clear**: a 1-4 kHz cut on the crowd and murmur bed while the input is active, so dialogue stays clear. New parameters (appended): `follow`, `duck`, `clear`.
+- New settings **Hall** (stone hall, long reverb) and **Street** (town street, walls throw it back); the map draws both. Dry now defaults to 100% so it works inline on a bus; six new presets (Dialogue Bed: Tavern / Street / Hall / Camp, Under Music: Campfire, Silence Filler: Low Crowd). Existing presets keep their values but now also get the new defaults.
+- Offline test (all 5 settings x stereo/binaural/5.1/7.1): no NaN, Duck 100% = -14.0 dB, Speech Clear 100% = about -8 dB in the 1-4 kHz band, Follow 100% makes the pauses 1.6x louder than the speech, seeds repeat bit-identically; CPU about 4% of a core (stereo).
 
 ### Conjure 1.0.0 (new, free; Instruments) (2026-11-09, not built or auditioned yet)
 - **A sound-effects instrument for game sound design** (design and decisions: `docs/CONJURE.md`). Every sound is four layers (Strike, Body, Tail, Texture) of 18 generators, each with its own envelopes, filter and four FX slots (Drive, Crush, Ring, Pitch, Comb, Chop, Smear, Slap), into a master chain (tone, punch, shared room, width, occlusion, limiter). 31 presets: the ten events (Hit, Pickup, Cast, Creature, UI, Door, Explosion, Whoosh, Power-up, Fail) with two variations each. Starting points to tune by ear.

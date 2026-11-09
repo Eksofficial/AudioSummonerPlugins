@@ -85,6 +85,54 @@ void HearthMap::drawScene (juce::Graphics& g, int setting)
         g.drawText ("BAR", juce::Rectangle<float> (b0, b1), juce::Justification::centred, false);
         g.drawText ("DOOR", juce::Rectangle<float> (d0.x + 6.0f, d0.y, 40.0f, d1.y - d0.y), juce::Justification::centredLeft, false);
     }
+    else if (setting == 3)
+    {
+        // hall: flagstones, pillars down both sides, braziers at the far end
+        const auto tl = toScreen (-1.0f, 1.0f), br = toScreen (1.0f, -1.0f);
+        const juce::Rectangle<float> room (tl, br);
+        g.setColour (skc::steel.withAlpha (0.14f));
+        g.fillRect (room);
+        g.setColour (skc::line.withAlpha (0.4f));
+        for (float y = room.getY(); y < room.getBottom(); y += 30.0f) g.drawHorizontalLine ((int) y, room.getX(), room.getRight());
+        for (float x = room.getX(); x < room.getRight(); x += 30.0f) g.drawVerticalLine ((int) x, room.getY(), room.getBottom());
+        g.setColour (skc::line);
+        g.drawRect (room, 3.0f);
+        for (int i = 0; i < 4; ++i)
+            for (int side = 0; side < 2; ++side)
+            {
+                const auto c = toScreen (side == 0 ? -0.88f : 0.88f, 0.7f - 0.45f * (float) i);
+                g.setColour (skc::steel.withAlpha (0.55f));
+                g.fillEllipse (c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f);
+                g.setColour (skc::line);
+                g.drawEllipse (c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f, 1.0f);
+            }
+        const auto d0 = toScreen (-0.12f, -1.0f), d1 = toScreen (0.12f, -0.95f);
+        g.setColour (skc::mapBg);
+        g.fillRect (juce::Rectangle<float> (d0, d1));
+        g.setColour (skc::dim);
+        g.setFont (skc::sans (8.5f, true));
+        g.drawText ("DOOR", juce::Rectangle<float> (d0.x - 10.0f, d0.y - 12.0f, 60.0f, 12.0f), juce::Justification::centredLeft, false);
+    }
+    else if (setting == 4)
+    {
+        // street: cobbles, a row of houses down each side
+        juce::Random r (13);
+        g.setColour (skc::line.withAlpha (0.35f));
+        for (int i = 0; i < 260; ++i)
+            g.fillEllipse (r.nextFloat() * b.getWidth(), r.nextFloat() * b.getHeight(), 3.0f, 2.0f);
+        for (int side = 0; side < 2; ++side)
+            for (int i = 0; i < 6; ++i)
+            {
+                const auto c = toScreen (side == 0 ? -0.93f : 0.93f, 0.85f - 0.34f * (float) i);
+                const juce::Rectangle<float> h (c.x - 26.0f, c.y - 22.0f, 52.0f, 44.0f);
+                g.setColour (wood.withAlpha (0.8f));
+                g.fillRect (h);
+                g.setColour (edge);
+                g.drawRect (h, 1.5f);
+                g.drawLine (h.getX(), h.getY(), h.getCentreX(), h.getCentreY(), 1.0f);
+                g.drawLine (h.getRight(), h.getY(), h.getCentreX(), h.getCentreY(), 1.0f);
+            }
+    }
     else if (setting == 1)
     {
         // village square: cobbles, houses around, a well
@@ -291,7 +339,7 @@ void HearthMap::paint (juce::Graphics& g)
     if (view.memSeconds < 0.3f && param (pCrowd) > 0.5f)
         infoBox (g, { b.getCentreX() - 140.0f, b.getBottom() - 76.0f, 280.0f, 24.0f }, "Feed it a few voices to fill the room");
 
-    legend (g, { 12.0f, 12.0f }, { { skc::text, 3.0f, false, "Patrons" }, { skc::steel, 3.5f, false, "Walking" }, { skc::brass, 3.0f, false, kSettings[juce::jlimit (0, 2, view.setting)] } });
+    legend (g, { 12.0f, 12.0f }, { { skc::text, 3.0f, false, "Patrons" }, { skc::steel, 3.5f, false, "Walking" }, { skc::brass, 3.0f, false, kSettings[juce::jlimit (0, 4, view.setting)] } });
     infoBox (g, { b.getRight() - 190.0f, 12.0f, 178.0f, 24.0f }, "Drag to move yourself");
     endClip (g);
 }
@@ -309,8 +357,8 @@ void HearthMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pYou
 
 //==============================================================================
 HearthEditor::HearthEditor (HearthProcessor& p)
-    : Editor (p, { "", "Hearth", "a few voices, summoned into a gathering",
-                   "HEARTH", "TAVERN, VILLAGE & CAMP AMBIENCE", { "SCENE", "CROWD", "SOUNDS", "OUTPUT" }, sk::ui::Emblem::flame }),
+    : Editor (p, { "", "Hearth", "a room that listens, and sits under your sound",
+                   "HEARTH", "AMBIENCE BED FOR DIALOGUE & GAMES", { "SCENE", "CROWD", "SOUNDS", "OUTPUT" }, sk::ui::Emblem::flame }),
       typed (p), map (p)
 {
     setMap (map);
@@ -324,6 +372,10 @@ HearthEditor::HearthEditor (HearthProcessor& p)
     choices (0, pSetting, 3);
     // (Crowd, Day/Night, Murmur and Fire live on the big knobs only)
     row (0, pRoom);
+    heading (0, "SITS UNDER YOUR SOUND");
+    row (0, pFollow);
+    row (0, pDuck);
+    row (0, pClear);
     heading (0, "WHERE YOU STAND");
     row (0, pYouX);
     row (0, pYouY);
