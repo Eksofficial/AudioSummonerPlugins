@@ -14,7 +14,7 @@ set(SUMMONER_DESC_Beastiary "One growl becomes a pack of creatures: size, snarl,
 set(SUMMONER_DESC_Siegecraft "A battle you walk through, built from your own sounds")
 set(SUMMONER_DESC_Haunt "Eerie living spaces: crypts and caves with drifting echoes and whispers")
 set(SUMMONER_DESC_Incant "A spoken voice becomes a sorcerer: octaves, ghost double, shimmer")
-set(SUMMONER_DESC_Hearth "Ambience bed that ducks and clears under dialogue: tavern, village, camp, hall or street")
+set(SUMMONER_DESC_Hearth "Crowd maker and ambience bed that ducks and clears under dialogue: tavern, village, camp, hall or street")
 set(SUMMONER_DESC_Weathercaller "Wind, rain and thunder storms, synthesised or made from your sound")
 set(SUMMONER_DESC_Castbound "One sound becomes a whole spell effect, rendered to drag out")
 set(SUMMONER_DESC_Gauntlet "A rhythm game played on your own track: strike its hits to throw effects")

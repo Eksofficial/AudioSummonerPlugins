@@ -35,7 +35,7 @@ namespace hth
     class Dsp
     {
     public:
-        static constexpr int NT = 40, MAXTAB = 8, NCUP = 8, NWALK = 4, NSTEP = 6, NCRIT = 6, NCRACK = 8, NM = 10;
+        static constexpr int NT = 64, MAXTAB = 8, NCUP = 8, NWALK = 4, NSTEP = 6, NCRIT = 6, NCRACK = 8, NM = 10;
 
         struct View
         {
@@ -166,7 +166,7 @@ namespace hth
             for (int i = 0; i < NT; ++i)
             {
                 auto& t = talkers[(size_t) i];
-                t.pitchSt = r.bip() * 4.0;
+                t.gender = r.uni(); t.vary = r.bip();
                 t.voice = 0.75 + 0.5 * r.uni();
                 t.seatA = r.uni() * sk::twoPi;
             }
@@ -218,6 +218,7 @@ namespace hth
             chatter  = v[pChatter] / 100.0;
             babble   = v[pBabble] / 100.0;
             fire     = v[pFire] / 100.0;
+            voiceMix = v[pVoiceMix] / 100.0; variety = v[pVariety] / 100.0; distK = v[pDistance] / 100.0;
             followK  = v[pFollow] / 100.0;
             duckK    = v[pDuck] / 100.0;
             clearK   = v[pClear] / 100.0;
@@ -243,6 +244,8 @@ namespace hth
             const double n = night;
             double f = (setting == 0 || setting == 3) ? 0.5 + 0.7 * n : ((setting == 1 || setting == 4) ? 1.1 - 0.8 * n : 0.4 + 0.6 * n);
             activeTalkers = std::max (0, std::min (NT, (int) std::round (crowd * std::min (1.2, f))));
+            // who is in the crowd: each person is low or high, with a pitch spread
+            for (auto& t : talkers) t.pitchSt = (t.gender < voiceMix ? 3.5 : -3.5) + t.vary * (0.4 + 5.5 * variety);
             dirty = false;
             placeDirty = true;
         }
@@ -303,7 +306,7 @@ namespace hth
             }
             bus.mix (crowdBus);
             const double crowdSum = st ? crowdBus.v[0] + crowdBus.v[1] : crowdBus.sum() + crowdBus.earL + crowdBus.earR;
-            rev += crowdSum * 0.5;
+            rev += crowdSum * (0.5 + 0.9 * distK);
 
             // ---- Warband's Murmur: a low babble through the crowd's recent sound ----
             const double cm = 0.5 * crowdSum;
@@ -483,7 +486,7 @@ namespace hth
             bool on = false, laugh = false;
             int table = 0;
             double x = 0, y = 0, pos = 0, rate = 1, played = 0, length = 0, gain = 0, level = 0, amPh = 0;
-            double pitchSt = 0, voice = 1, seatA = 0, gL = 1, gR = 1, rest = 0;
+            double gender = 0.5, vary = 0, pitchSt = 0, voice = 1, seatA = 0, gL = 1, gR = 1, rest = 0;
             sk::Lp1 hp, lp;
             sk::Pan pz;
         };
@@ -687,8 +690,8 @@ namespace hth
                 t.y = S.tabY[t.table] + std::cos (a) * seat * (1.0 + 0.3 * (i / S.tables % 2));
                 double lp;
                 hear (t.x, t.y, t.gL, t.gR, t.gain, 3.0, lp, t.pz, &objT[(size_t) i]);
-                t.gain *= t.voice;
-                t.lp.c = sk::lpCoef (std::min (lp, 4200.0), sr);
+                t.gain *= t.voice / (1.0 + 2.2 * distK);
+                t.lp.c = sk::lpCoef (std::min (lp, 4200.0) * (1.0 - 0.65 * distK), sr);
                 if (i >= activeTalkers) t.on = false;
             }
             const auto& Sx = S;
@@ -719,7 +722,7 @@ namespace hth
                     for (int i = tb; i < activeTalkers; i += S.tables) if (talkers[(size_t) i].on) ++talking;
                     const int seated = (activeTalkers - tb + S.tables - 1) / S.tables;
                     if (seated <= 0) continue;
-                    const int allow = 1 + (rng.chance (0.25 * chatter) ? 1 : 0);
+                    const int allow = 1 + seated / 5 + (rng.chance (0.25 * chatter) ? 1 : 0);   // big tables hold more than one conversation
                     if (T.timer <= 0.0 && talking < allow)
                     {
                         const int pick = tb + S.tables * rng.below (seated);
@@ -923,7 +926,7 @@ namespace hth
         bool dirty = true, placeDirty = true, learn = true, captureAllowed = true, recordingNow = false;
         int ctl = 0, gateHold = 0, setting = 0, activeTalkers = 0, activeWalkers = 0, slapA = 2000, slapB = 4000;
 
-        double crowd = 14, night = 0.7, murmur = 0.7, chatter = 0.5, babble = 0.3, fire = 0.5, cupsK = 0.4, stepsK = 0.35, wild = 0.4;
+        double voiceMix = 0.5, variety = 0.5, distK = 0, crowd = 14, night = 0.7, murmur = 0.7, chatter = 0.5, babble = 0.3, fire = 0.5, cupsK = 0.4, stepsK = 0.35, wild = 0.4;
         double youX = 0, youY = -0.3, roomK = 0.5, gateLin = 0.005, levelLin = 1, dryAmt = 0;
         double flickerNow = 0.5, fireGain = 0.5, fireGL = 1, fireGR = 1, fireLevel = 0, toastTimer = 0, toastX = 0, toastY = 0;
     };

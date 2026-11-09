@@ -14,7 +14,7 @@ namespace hth
         pLearn, pGate,
         pLevel, pDry, pCeiling,
         pFireType,
-        pFollow, pDuck, pClear,
+        pFollow, pDuck, pClear, pVoiceMix, pVariety, pDistance,
         kNumParams
     };
 
@@ -26,7 +26,7 @@ namespace hth
     inline const sk::ParamInfo kParams[kNumParams] =
     {
         sk::choice ("setting", "Setting", kSettings, 0),
-        sk::cont ("crowd",    "Crowd Size",     0.0f,  40.0f, 1.0f,  14.0f, 0, ""),
+        sk::cont ("crowd",    "Crowd Size",     0.0f,  64.0f, 1.0f,  14.0f, 0, ""),
         sk::cont ("dayNight", "Day / Night",    0.0f, 100.0f, 1.0f,  70.0f, 0, "%"),
         sk::cont ("murmur",   "Voices",         0.0f, 100.0f, 1.0f,  70.0f, 0, "%"),
         sk::cont ("chatter",  "Liveliness",     0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
@@ -47,6 +47,9 @@ namespace hth
         sk::cont ("follow",   "Follow Input",   0.0f, 100.0f, 1.0f,  60.0f, 0, "%"),
         sk::cont ("duck",     "Duck",           0.0f, 100.0f, 1.0f,  45.0f, 0, "%"),
         sk::cont ("clear",    "Speech Clear",   0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
+        sk::cont ("voiceMix", "Voice Mix",      0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
+        sk::cont ("variety",  "Voice Variety",  0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
+        sk::cont ("distance", "Crowd Distance", 0.0f, 100.0f, 1.0f,   0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -64,6 +67,17 @@ namespace hth
                                         { pCups, 10 }, { pSteps, 10 }, { pWildlife, 60 }, { pFollow, 70 }, { pDuck, 45 }, { pClear, 60 }, { pDry, 100 } } },
             { "Under Music: Campfire", { { pSetting, 2 }, { pCrowd, 0 }, { pDayNight, 90 }, { pFire, 70 }, { pWildlife, 60 }, { pFollow, 20 }, { pDuck, 20 }, { pClear, 0 },
                                          { pDry, 100 } } },
+            { "Crowd: Walla, Mixed",   { { pSetting, 1 }, { pCrowd, 56 }, { pDayNight, 30 }, { pMurmur, 85 }, { pChatter, 80 }, { pBabble, 55 }, { pFire, 0 },
+                                         { pCups, 0 }, { pSteps, 0 }, { pWildlife, 0 }, { pVoiceMix, 50 }, { pVariety, 80 }, { pDistance, 35 }, { pDuck, 0 },
+                                         { pFollow, 0 }, { pClear, 0 }, { pDry, 0 } } },
+            { "Crowd: Men's Hall",     { { pSetting, 3 }, { pCrowd, 40 }, { pMurmur, 85 }, { pChatter, 65 }, { pBabble, 45 }, { pFire, 0 }, { pCups, 15 }, { pSteps, 0 },
+                                         { pWildlife, 0 }, { pVoiceMix, 8 }, { pVariety, 40 }, { pDistance, 20 }, { pDuck, 0 }, { pFollow, 0 }, { pClear, 0 }, { pDry, 0 } } },
+            { "Crowd: Schoolyard",     { { pSetting, 4 }, { pCrowd, 60 }, { pDayNight, 15 }, { pMurmur, 85 }, { pChatter, 100 }, { pBabble, 60 }, { pFire, 0 },
+                                         { pCups, 0 }, { pSteps, 30 }, { pWildlife, 0 }, { pVoiceMix, 95 }, { pVariety, 60 }, { pDistance, 25 }, { pDuck, 0 },
+                                         { pFollow, 0 }, { pClear, 0 }, { pDry, 0 } } },
+            { "Crowd: Distant Market", { { pSetting, 1 }, { pCrowd, 50 }, { pDayNight, 20 }, { pMurmur, 80 }, { pChatter, 70 }, { pBabble, 70 }, { pFire, 0 },
+                                         { pCups, 10 }, { pSteps, 20 }, { pWildlife, 10 }, { pVoiceMix, 55 }, { pVariety, 70 }, { pDistance, 85 }, { pDuck, 0 },
+                                         { pFollow, 0 }, { pClear, 0 }, { pDry, 0 } } },
             { "Silence Filler: Low Crowd", { { pSetting, 0 }, { pCrowd, 10 }, { pDayNight, 70 }, { pMurmur, 55 }, { pChatter, 45 }, { pBabble, 35 }, { pFire, 30 },
                                              { pFollow, 100 }, { pDuck, 70 }, { pClear, 60 }, { pDry, 100 } } },
             { "Quiet Inn, Afternoon", { { pSetting, 0 }, { pCrowd, 6 }, { pDayNight, 30 }, { pChatter, 30 }, { pBabble, 15 }, { pFire, 35 }, { pCups, 25 },
@@ -130,6 +144,9 @@ namespace hth
             case pFollow:   return "The scene listens. While your input is active the crowd talks and clatters less, and in the pauses it fills back in, like a real room.";
             case pDuck:     return "How far the whole scene dips (up to about 14 dB) while your input is active, so it sits behind your sound. Your own sound is never touched.";
             case pClear:    return "Carves the speech range (about 1-4 kHz) out of the crowd while your input is active, so voices on the track stay clear over the bed.";
+            case pVoiceMix: return "Who is in the crowd: low voices (men) at 0%, high voices (women and children) at 100%, an even mix in the middle. Voices are your input, re-pitched.";
+            case pVariety:  return "How different the voices are from each other: a few similar people at 0%, everyone from deep to shrill at 100%.";
+            case pDistance: return "How far the crowd is from you: further means quieter, duller and more of the room. Move yourself on the map for a precise position.";
             case pLearn:    return "When on, Hearth keeps recording your input to build new voices. Turn off to freeze the crowd.";
             case pGate:     return "Only input louder than this is learned as voice, and counts as active for Follow, Duck and Speech Clear. Raise it if noise or room tone triggers them.";
             case pLevel:    return "Output level of the whole scene.";

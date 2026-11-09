@@ -383,6 +383,10 @@ HearthEditor::HearthEditor (HearthProcessor& p)
     heading (1, "PATRONS");
     row (1, pChatter);
     row (1, pBabble);
+    heading (1, "CROWD MAKER");
+    row (1, pVoiceMix);
+    row (1, pVariety);
+    row (1, pDistance);
     heading (1, "LEARNING VOICES");
     toggle (1, pLearn, "Learn Voices From Input");
     gateRow = row (1, pGate);

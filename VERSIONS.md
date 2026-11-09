@@ -33,7 +33,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Siegecraft | 1.9.2 | | |
 | Haunt | 1.1.3 | Portal | 1.2.3 |
 | Incant | 1.1.3 | Gnomicide | 1.2.3 |
-| Hearth | 1.2.0 | Mimic | 1.5.4 |
+| Hearth | 1.3.0 | Mimic | 1.5.4 |
 | Weathercaller | 1.2.3 | Bonecrawl | 1.5.3 |
 | | | ItsComing | 1.1.4 |
 | | | GoblinGate | 1.1.3 |
@@ -57,6 +57,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Hearth 1.3.0: crowd maker, and an Fx category (2026-11-09, not built or auditioned yet)
+- Category is now **Fx|Spatial** (was Generator|Spatial), so hosts list Hearth with the effects for inserting on a bus (`plugin.cmake`, `docs/DAW_SETUP.md`, REAPER tags file, description).
+- Crowd maker: crowd size up to **64** (was 40); big tables now hold more than one conversation, so large crowds are denser. New parameters (appended): **Voice Mix** (low voices to high voices; each person is low or high for good, from the seed), **Voice Variety** (how far the voices spread in pitch), **Crowd Distance** (quieter, duller, more room). They are on the CROWD page under CROWD MAKER. Defaults give a mixed crowd of similar spread to before.
+- Four new presets: Crowd: Walla, Mixed / Men's Hall / Schoolyard / Distant Market (Dry 0, no ducking, for rendering a crowd on its own).
+- Offline test (5 settings x 4 output modes, 64 people): no NaN, seeds repeat, Duck -14.0 dB, Speech Clear about -8 dB; Voice Mix 0 -> 100 raises the crowd's zero-crossing rate 2158 -> 2790 Hz; Distance 100 drops zero-crossing 2334 -> 1508 Hz and the level by about 3 dB; CPU about 3-5% of a core (stereo, 5.1, 7.1), 6-13% binaural.
 
 ### Hearth 1.2.0: reworked into an ambience bed that sits under your sound (2026-11-09, not built or auditioned yet)
 - Hearth now listens to its input. **Follow Input**: while the input is active (above the Voice Gate) the crowd talks, clatters and murmurs less, and fills the pauses back in. **Duck**: the whole scene dips up to 14 dB under the input (the dry is never touched). **Speech Clear**: a 1-4 kHz cut on the crowd and murmur bed while the input is active, so dialogue stays clear. New parameters (appended): `follow`, `duck`, `clear`.

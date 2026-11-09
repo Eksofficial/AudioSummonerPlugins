@@ -75,6 +75,7 @@ Put it on a dialogue, game or music bus with **Dry** at 100%: your sound passes 
 - **Duck**: the whole scene dips up to 14 dB under the input. The dry is never touched.
 - **Speech Clear**: carves 1-4 kHz out of the crowd and murmur bed while the input is active, so dialogue stays intelligible.
 - **Setting**: Tavern, Village, Camp, Hall (stone, long reverb) or Street (town, walls throw it back).
+- **Crowd maker** (CROWD page): up to 64 people. **Voice Mix** runs from low voices (men) to high voices (women, children); **Voice Variety** spreads their pitch; **Crowd Distance** pushes the crowd away (quieter, duller, more room). With Dry at 0 and Duck/Follow/Clear at 0 it renders a crowd on its own, for film and game walla (see the Crowd presets). Output to stereo, binaural, 5.1 or 7.1.
 - The rest of the engine is unchanged:
 - **Voices**: the input is learned into a 16-second voice memory, and only while someone is actually speaking. Patrons sit at tables and take turns. Each phrase is a re-pitched (sometimes reversed) slice of that memory, so the talk is your voice made unintelligible and many. Learned voices are **saved with the session**.
 - **Murmur Bed**: Warband's Murmur engine running on the crowd.
