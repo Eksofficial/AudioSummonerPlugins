@@ -420,6 +420,14 @@ MatterizeAudioProcessorEditor::MatterizeAudioProcessorEditor (MatterizeAudioProc
     helpButton.fill   = [] { return mzui::navyMid; };
     addAndMakeVisible (helpButton);
     addAndMakeVisible (bypassButton);
+    deltaButton.setClickingTogglesState (true);
+    deltaButton.setColour (juce::TextButton::buttonColourId, mzui::navyMid);
+    deltaButton.setColour (juce::TextButton::buttonOnColourId, mzui::amber);
+    deltaButton.setColour (juce::TextButton::textColourOffId, mzui::text);
+    deltaButton.setColour (juce::TextButton::textColourOnId, juce::Colours::black);
+    deltaButton.setTooltip ("Delta Solo: hear only what Matterize is changing (its output minus your original, lined up in time).");
+    addAndMakeVisible (deltaButton);
+    deltaAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("delta"), deltaButton, nullptr);
 
     bypassAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("bypass"), bypassButton, nullptr);
 
@@ -489,6 +497,7 @@ void MatterizeAudioProcessorEditor::resized()
 
     // Right panel header
     bypassButton.setBounds (contentX, 24, 112, 32);
+    deltaButton.setBounds (contentX, kH - 32, 96, 22);
     presetBar.setBounds (contentX + contentW - 262, 24, 262, 32);
     helpButton.setBounds (presetBar.getX() - 4 - 26, 27, 26, 26);
     redoButton.setBounds (helpButton.getX() - 6 - 28, 26, 28, 28);

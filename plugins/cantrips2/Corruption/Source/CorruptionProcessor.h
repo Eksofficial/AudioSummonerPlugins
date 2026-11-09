@@ -10,6 +10,7 @@ struct CorruptionTraits
     static constexpr int kNumParams = cor::kNumParams;
     static constexpr bool hasMemory = true;   // your sound is saved with the session
     static constexpr int kCeilingParam = cor::pCeiling;
+    static constexpr int kKeepParam = cor::pDelta;   // presets leave Delta Solo alone
     static const sk::ParamInfo* params() { return cor::kParams; }
     static const std::vector<sk::Preset>& presets() { return cor::presets(); }
     static const char* name() { return "Corruption"; }

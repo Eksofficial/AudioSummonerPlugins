@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.0.2 | Gauntlet | 1.3.3 |
 | Upmix71 | 1.2.2 | Castbound | 1.1.3 |
-| Matterize | 1.1.1 | Leviathan | 1.3.3 |
+| Matterize | 1.2.0 | Leviathan | 1.3.3 |
 | Warband | 1.3.2 | Loot | 1.0.3 |
 | Beastiary | 1.2.4 | Lich | 1.5.3 |
 | Siegecraft | 1.9.2 | | |
@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.0.3 |
 | | | Polymorph | 1.7.4 |
 | Descent | 1.2.2 | SirLongbody | 1.2.3 |
-| Legion | 2.3.2 | Corruption | 1.1.2 |
+| Legion | 2.3.2 | Corruption | 1.2.0 |
 | Inferno | 1.2.1 | Congregation | 1.1.2 |
 | | | Ono | 1.1.3 |
 | | | Grindstone | 1.1.0 |
@@ -48,14 +48,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ouroboros | 1.1.0 |
 | | | Farcall | 1.1.3 |
 | | | Penrose | 1.0.0 |
-| DownmixCheck | 1.0.6 | Behemoth | 1.1.2 |
+| DownmixCheck | 1.0.6 | Behemoth | 1.2.0 |
 | Loudmark | 1.0.3 | Sporedom | 1.0.1 |
 | Masonry | 1.1.4 | | |
 | Hollow | 1.0.3 | | |
-| Pan71 | 1.0.4 | Sieve | 1.1.1 |
+| Pan71 | 1.0.4 | Sieve | 1.2.0 |
 
 ## Changelog
 Newest first.
+
+### Sieve 1.2.0, Behemoth 1.2.0, Corruption 1.2.0, Matterize 1.2.0: Delta Solo (2026-11-09, not built or auditioned yet)
+- **Delta Solo** (new switch): plays only what the plugin is changing, its output minus your original lined up in time, so whatever it leaves alone is silent. Output level is not counted as a change (the dry is scaled by the plugin's own output gain). The switch is a 10 ms crossfade, so no click.
+- Sieve: in the settings (Output page), "DELTA: ONLY WHAT CHANGES" in the scene; includes the boosts (Punch, Presence) and Heat, unlike Hear Removed, which still plays only the cuts. Delta wins if both are on. Behemoth: in the settings (Notes page), "DELTA" in the scene; wins over Weight Only. Corruption: in the settings, next to Output; the original is what the corruption is fed (your bound sound included). Matterize: a DELTA button at the bottom left; it follows Dry/Wet and the limiter, and goes silent when bypassed. For Sieve, Behemoth and Corruption, presets leave Delta Solo alone (a new last parameter); Matterize keeps it out of its preset table.
+- Kit (opt-in): `SkDelta.h`, plain C++ (`sk::Delta`: latency-aligned dry ring, 10 ms crossfade). Only these three kit plugins use it; nothing else changes. Test: `Common/Source/SummonerKit/tests/delta_test.cpp` (the helper: a pure delay cancels exactly for latencies 0 to 4095, a +0.5x change comes out as exactly 0.5x; Sieve, Behemoth and Corruption: finite output, and neutral settings leave a delta at least 20 dB below the input (Sieve about -115 dB, Behemoth silent); Corruption keeps a little of its own DC filtering and pan law, and clean 55 Hz is filtered, which is a real change).
 
 ### Penrose 1.0.0, Grindstone 1.1.0, Ouroboros 1.1.0 (2026-11-06, pushed; not built or auditioned yet)
 - **Penrose 1.0.0 (new, free; Cantrips II)**: makes any sound rise or fall forever, like a Shepard tone. A stair of 3 to 8 voices an octave apart (**Reach**) that climb together (**Climb**, 0 to 48 st/s; **Direction** up, down, or up and down), each loudest in the middle of the climb and silent at the ends (**Bell** narrows it), so a voice leaving the top is replaced by one arriving at the bottom. **Weave** blends two engines: *Stack* (each voice a pitch-shifted copy of the input: three-head delay-line shifters with the window sized to the shift, separate left and right banks, **Grain** tight to smooth) and *Sweep* (each voice a resonant band-pass climbing through the sound, so drums and noise keep their hits; **Sharpness**; **Notches** cuts instead of lifting). Also: **Centre** (moves the stair, +/-12 st), **Feedback** and **Echo** (the climbing sound goes round again, each repeat one step higher: echoes that rise forever; soft-clipped, up to 90%), **Spread** (left and right out of step), **Tone**, **Freeze** (stops writing the input; the stack granulates the last moment, the sweep reads a looping crossfaded copy), **Sync to tempo** with **Bars per octave** (the climb phase is the song position, so it repeats exactly each time the song does; Echo snaps to a note length), Mix, Output, Ceiling. 52 ms fixed delay, reported as latency, lines the dry, stack and sweep up. 15 presets. About 3% of a core.

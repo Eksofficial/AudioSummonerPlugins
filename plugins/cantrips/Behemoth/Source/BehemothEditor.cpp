@@ -137,7 +137,8 @@ void BehemothScene::render (sk::cantrip::Pix& px)
         px.text ("SUB " + juce::String ((int) std::lround (view.freq * 0.5f)), 4, 14, rgb (0xffb04a));
         px.text ("DEEP " + juce::String ((int) std::lround (view.freq * 0.25f)), 4, 24, rgb (0xd8803a));
     }
-    if (param (pSubOnly) > 0.5f) px.text ("WEIGHT ONLY", W - 72, 4, rgb (0xffd23a));
+    if (param (pDelta) > 0.5f) px.text ("DELTA", W - 40, 4, rgb (0xffd23a));
+    else if (param (pSubOnly) > 0.5f) px.text ("WEIGHT ONLY", W - 72, 4, rgb (0xffd23a));
 }
 
 //==============================================================================
@@ -168,6 +169,7 @@ BehemothEditor::BehemothEditor (BehemothProcessor& p)
     settingPage ("Output");
     setting (pLock);
     setting (pSubOnly);
+    setting (pDelta);
     setting (pOutput);
     setting (pCeiling);
     outputSettings();

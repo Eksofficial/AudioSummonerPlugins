@@ -13,6 +13,7 @@ namespace cor
         pWither, pWhisper, pRot, pHunger, pVoid,       // how hard each stage hits when the dial reaches it
         pBleed,                                        // how much of the clean sound stays at full corruption
         pOutput, pCeiling,
+        pDelta,                                        // hear only what the plugin changes
         kNumParams
     };
 
@@ -32,6 +33,7 @@ namespace cor
         sk::cont ("bleed",      "Clean Bleed",0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
         sk::cont ("output",     "Output",    -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont ("ceiling",    "Ceiling",   -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::toggle ("delta",    "Delta Solo", false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -68,6 +70,7 @@ namespace cor
             case pBleed:      return "How much of your clean sound is left at full corruption (it is always the sound, never silence).";
             case pOutput:     return "Output level.";
             case pCeiling:    return "Maximum output level (look-ahead limiter).";
+            case pDelta:      return "Plays only what the plugin is changing: the corrupted sound minus the original, lined up in time. Whatever it leaves alone is silent.";
             default:          return "";
         }
     }

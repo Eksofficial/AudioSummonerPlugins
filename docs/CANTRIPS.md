@@ -285,7 +285,7 @@ isolates the fundamental. About 1% of a core.
 - Drawer, Notes: **Octave Up** (so small speakers hear it), **Bite** (an octave and a fifth up), **Grit**
   (saturation scaled to the signal's own level: changes shape, not loudness), **Floor** (nothing below it),
   **Gate** (no rumble from hiss), **Phase** (a time shift of the added notes inside one cycle; repeats at
-  180, changes the peak level a little). Output: **Level Lock**, Weight Only, Output, Ceiling.
+  180, changes the peak level a little). Output: **Level Lock**, Weight Only, **Delta Solo** (only what Behemoth changes: output minus your original, lined up in time), Output, Ceiling.
 - **Low Fold** moves a sub that would land under the Floor (a 48 Hz kick) up to the octave and the fifth, where it can be heard.
 - **Level Lock** is the "heavier, not louder" part. The added notes are held back (by a smooth gain that follows ~30 ms envelopes, so it adds no distortion) whenever dry + added would
   pass the dry sound's own recent peak (100% = no higher, 1% = up to 6 dB higher, 0 = off; the reference peak is
@@ -311,6 +311,7 @@ out of its surroundings. Delay 43 ms (reported to the host). With every control 
 - **Heat** is why pushing it hard sounds good: what was cut is band-limited (150 Hz-7 kHz), saturated to its own level
   and added back, so past the point where cutting would turn dull it gets thicker. **Max Cut** (3-18 dB) caps each move.
 - **HEAR REMOVED** plays only what is taken out. Use it to set Clean and Sensitivity.
+- **Delta Solo** (settings, Output page) plays only what Sieve changes: its output minus your original, lined up in time. Unlike Hear Removed it includes Punch, Presence and Heat, not just the cuts.
 - Limits: a clean harmonic series loses at most about 0.2-1.3 dB on a few harmonics at the default settings (the most on
   sparse, high voices, from the resonance part); a lone sustained tone above 200 Hz reads as a ringing spike (about 3 dB
   down); a source with a steep low-pass (24 dB/oct at 4 kHz) loses about 1.5 dB just under the corner; the punch is read
