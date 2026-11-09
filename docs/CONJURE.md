@@ -1,4 +1,4 @@
-# Conjure (in progress: steps 1-3 done, see Build order)
+# Conjure (in progress: steps 1-4 done, see Build order)
 
 An instrument that plays game events, not notes. Free. VST3 instrument, group
 `instruments` (`plugins/instruments/Conjure/`). Grimoire-inspired new UI.
@@ -92,7 +92,7 @@ Render, Codex (help). `fillView` draws the last hit.
 2. **Done.** `plugins/instruments/Conjure/Source/ConjureEngine.h` (18 generators, 8 FX, master, 8 voices, seeded variation, gate, choke, kit mode, event templates) + `tests/t_conjure.cpp`. Build line is in the test header. Not yet a plugin: no `plugin.cmake`, `VERSION` or kit `Dsp` wrapper (step 3). Offline: worst case 8 voices x 16 FX ~25% of a core, a typical Hit ~2%. Original plan: `ConjureDsp.h` + offline test (every event and preset: NaN, level, CPU,
    seeds repeat).
 3. **Done** (no RTPC, no editor yet). `ConjureParams.h`: 162 kit parameters (23 host-automatable: macros, Era, variation, take mode, master; the 132 layer/FX controls are saved but hidden from automation via `ParamInfo::automatable`), 31 presets (10 events x base + 2 variations, plus Init), macros (Weight, Sparkle, Grit, Size, Decay, Magic, -100..100), Era (Native, 8-Bit, 16-Bit, 32-Bit, Modern, Cinematic), take modes (Random, No-repeat, Sequence, Locked), help text. `ConjureDsp.h`: the kit `Dsp` wrapper (MIDI, kit mode with 16 keys saved in `saveExtra`, view with the last hit's envelope). `ConjureProcessor.h`: traits (uncompiled). Test: `tests/t_params.cpp`. Still to do for a buildable plugin: editor (step 5), then `plugin.cmake`, `VERSION`, `CMakeLists.txt`, workflow, `descriptions.cmake`, `VERSIONS.md` row. Original plan: params, macros, presets, variation, Era.
-4. Rune codes, Evolve, Chain, Hum-to-sound (plain C++ cores, tested offline).
+4. **Done** (cores only; their screens come with the editor). `ConjureRune.h` (rune codes `CNJ1-...`: changed parameters only, 16 bits each, seed, CRC; about 220 characters for a typical preset; name-to-sound with keyword events and adjectives), `ConjureEvolve.h` (mutate, crossbreed, 8-child generations from subtle to wild, audition), `ConjureHum.h` (offline analysis of a recording: pitch contour -> Body pitch + pitch envelope, loudness -> attack/length/curve, sharp start -> click, noise -> whoosh), Chain (up to 5 follow-up sounds with delay, pitch, gain, chance; chromatic mode; saved in `saveExtra`), the automatable Trigger + Trigger Velocity parameters, and on-screen keyboard events (`Dsp::event` 2/3). Test: `tests/t_tools.cpp`. Original: Rune codes, Evolve, Chain, Hum-to-sound (plain C++ cores, tested offline).
 5. Editor.
 6. RTPC.
 7. Rack (ownership check, generic panel).

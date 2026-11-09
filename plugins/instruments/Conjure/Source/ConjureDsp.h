@@ -2,10 +2,19 @@
 
 // Conjure as a Summoner Kit engine: the kit's Dsp contract around conjure::Engine.
 // Parameters -> Patch (+ macros, Era) at the top of each block; MIDI arrives through midiEvent
-// (see SkInstrument.h). Kit mode plays 16 keys from Kit Low Key, each its own sound: a factory
-// preset by default, or a snapshot of the sound you had when you assigned it (saved with the session).
+// (see SkInstrument.h), and so does the Trigger parameter and the on-screen keyboard (event()).
 //
-// Offline test: tests/t_conjure.cpp (engine), tests/t_params.cpp (this wrapper).
+// Kit mode plays 16 keys from Kit Low Key, each its own sound: a factory preset by default, or a
+// snapshot of the sound you had when you assigned it. Chain (chromatic mode): up to 5 more sounds
+// that follow the main one after a delay. Kit keys and the chain are saved with the session (text).
+//
+// event(type, a, b, c):  1 assign factory preset b to kit key a
+//                        2 note on (note a, velocity b)    3 note off (note a)
+//                        4 chain step a = factory preset b   5 chain step a: field b (0 delay ms, 1 semis, 2 gain dB, 3 chance) = c
+//                        6 chain length = a   7 chain step a = a snapshot of the current sound
+// command(100 + k): assign the current sound to kit key k.
+//
+// Offline tests: tests/t_conjure.cpp (engine), tests/t_params.cpp (this wrapper), tests/t_tools.cpp.
 
 #include "ConjureParams.h"
 #include "SkSpatial.h"
@@ -17,7 +26,7 @@
 
 namespace conjure
 {
-    constexpr int kKitKeys = 16;
+    constexpr int kKitKeys = kKitSlots;
     constexpr int kWaveBins = 128;
 
     struct KitMap
@@ -34,6 +43,16 @@ namespace conjure
                 for (int i = 0; i < kNumParams; ++i) v[k][i] = 0.0f;
             }
         }
+    };
+
+    struct ChainDef
+    {
+        int n = 0;
+        int idx[kChainMax] = { 2, 4, 7, 10, 13 };
+        bool snap[kChainMax] = {};
+        ChainStep step[kChainMax];
+        float v[kChainMax][kNumParams] = {};
+        ChainDef() { for (int i = 0; i < kChainMax; ++i) { step[i].slot = kChainSlot + i; step[i].delayMs = 120.0f * (i + 1); } }
     };
 
     class Dsp
@@ -66,42 +85,67 @@ namespace conjure
             reset();
         }
 
-        void reset() { eng.reset(); binPos = 0; binFill = 0; lastHits = 0; std::fill (std::begin (wave), std::end (wave), 0.0f); lvl = 0; have = false; dirty = true; }
+        void reset()
+        {
+            eng.reset(); binPos = 0; binFill = 0; lastHits = 0;
+            std::fill (std::begin (wave), std::end (wave), 0.0f);
+            lvl = 0; have = false; dirty = true; trigOn = false; trigNote = -1;
+        }
         void regenerate (unsigned int seed) { eng.regenerate (seed); }
         void setOutput (sk::OutMode, double) {}
         int getLatencySamples() const { return eng.latency(); }
         void command (int c) { if (c >= 100 && c < 100 + kKitKeys) assignCurrent (c - 100); }
-        // type 1: assign factory preset b to kit key a
-        void event (int type, float a, float b, float)
+
+        void event (int type, float a, float b, float c)
         {
-            if (type == 1) assignFactory ((int) a, (int) b);
+            const int ia = (int) a, ib = (int) b;
+            switch (type)
+            {
+                case 1: assignFactory (ia, ib); break;
+                case 2: eng.midiEvent (1, 1, std::max (0, std::min (127, ia)), std::max (1, std::min (127, ib))); break;
+                case 3: eng.midiEvent (2, 1, std::max (0, std::min (127, ia)), 0); break;
+                case 4: if (ia >= 0 && ia < kChainMax) { chain.snap[ia] = false; chain.idx[ia] = clampPreset (ib); dirty = true; } break;
+                case 5:
+                    if (ia >= 0 && ia < kChainMax)
+                    {
+                        auto& s = chain.step[ia];
+                        if (ib == 0) s.delayMs = std::max (1.0f, std::min (4000.0f, c));
+                        else if (ib == 1) s.semis = std::max (-36.0f, std::min (36.0f, c));
+                        else if (ib == 2) s.gainDb = std::max (-36.0f, std::min (12.0f, c));
+                        else if (ib == 3) s.chance = std::max (0.0f, std::min (1.0f, c));
+                        dirty = true;
+                    }
+                    break;
+                case 6: chain.n = std::max (0, std::min (kChainMax, ia)); dirty = true; break;
+                case 7: if (ia >= 0 && ia < kChainMax && have) { chain.snap[ia] = true; std::memcpy (chain.v[ia], last, sizeof (float) * kNumParams); dirty = true; } break;
+                default: break;
+            }
         }
 
         void setParams (const float* v)
         {
             takeInStaged();
-            if (! dirty && have && std::memcmp (last, v, sizeof (float) * kNumParams) == 0) return;
-            std::memcpy (last, v, sizeof (float) * kNumParams);
-            have = true; dirty = false;
-
-            const Patch cur = patchFromParams (v);
-            const Macros m = macrosFromParams (v);
-            const int era = (int) std::lround (v[pEra]);
+            const bool trig = v[pTrigger] > 0.5f;
             const bool kit = v[pMode] > 0.5f;
-            eng.setKitMode (kit, sk::inst::KeyMap { (int) std::lround (v[pKitLow]), kKitKeys }, (int) std::lround (v[pRoot]));
-            eng.setTakes ((int) std::lround (v[pTakeMode]), (int) std::lround (v[pTakes]), (int) std::lround (v[pTake]));
-            if (! kit)
+            const bool changed = dirty || ! have || std::memcmp (last, v, sizeof (float) * kNumParams) != 0;
+            if (changed)
             {
-                eng.setPatch (0, effectivePatch (cur, m, era));
-                return;
+                std::memcpy (last, v, sizeof (float) * kNumParams);
+                have = true; dirty = false;
+                rebuild (v, kit);
             }
-            for (int k = 0; k < kKitKeys; ++k)
+            // the Trigger parameter: a rising edge plays, a falling edge lets go (Gate mode)
+            if (trig && ! trigOn)
             {
-                Patch kp = patchFromParams (soundOf (k));
-                kp.vPitch = cur.vPitch; kp.vTime = cur.vTime; kp.vTone = cur.vTone; kp.vLevel = cur.vLevel; kp.vSwap = cur.vSwap;
-                kp.ceilingDb = cur.ceilingDb; kp.gainDb += cur.gainDb;
-                eng.setPatch (k, effectivePatch (kp, m, era));
+                trigNote = kit ? (int) std::lround (v[pKitLow]) : (int) std::lround (v[pRoot]);
+                eng.midiEvent (1, 1, trigNote, (int) std::lround (v[pTrigVel]));
             }
+            else if (! trig && trigOn && trigNote >= 0)
+            {
+                eng.midiEvent (2, 1, trigNote, 0);
+                trigNote = -1;
+            }
+            trigOn = trig;
         }
 
         void midiEvent (int type, int channel, int d1, int d2) { eng.midiEvent (type, channel, d1, d2); }
@@ -137,32 +181,69 @@ namespace conjure
         }
 
         //======================================================================
-        // The kit assignments are saved with the session (text).
+        // Kit keys and the chain are saved with the session (text).
         std::string saveExtra() const
         {
-            return stagedReady.load (std::memory_order_acquire) ? encode (staged) : encode (kit);
+            return stagedReady.load (std::memory_order_acquire) ? encode (staged, stagedChain) : encode (kit, chain);
         }
         bool loadExtra (const std::string& t)
         {
             if (stagedReady.load (std::memory_order_acquire)) return false;
-            KitMap n;
-            if (! decode (t, n)) return false;
-            staged = n;
+            KitMap n; ChainDef c;
+            if (! decode (t, n, c)) return false;
+            staged = n; stagedChain = c;
             stagedReady.store (true, std::memory_order_release);
             return true;
         }
 
         const KitMap& kitMap() const { return kit; }
+        const ChainDef& chainDef() const { return chain; }
         const Engine& engine() const { return eng; }
         Engine& engine() { return eng; }
 
     private:
-        const float* soundOf (int k)
+        int clampPreset (int i) const { return std::max (0, std::min ((int) presetVec.size() - 1, i)); }
+        const float* soundOf (int k) const
         {
             if (kit.snap[k]) return kit.v[k];
-            const int i = std::max (0, std::min ((int) presetVec.size() - 1, kit.idx[k]));
-            return presetVec[(size_t) i].data();
+            return presetVec[(size_t) clampPreset (kit.idx[k])].data();
         }
+        const float* chainSoundOf (int i) const
+        {
+            if (chain.snap[i]) return chain.v[i];
+            return presetVec[(size_t) clampPreset (chain.idx[i])].data();
+        }
+
+        void rebuild (const float* v, bool kitMode)
+        {
+            const Patch cur = patchFromParams (v);
+            const Macros m = macrosFromParams (v);
+            const int era = (int) std::lround (v[pEra]);
+            eng.setKitMode (kitMode, sk::inst::KeyMap { (int) std::lround (v[pKitLow]), kKitKeys }, (int) std::lround (v[pRoot]));
+            eng.setTakes ((int) std::lround (v[pTakeMode]), (int) std::lround (v[pTakes]), (int) std::lround (v[pTake]));
+            auto withGlobals = [&] (Patch p)
+            {
+                p.vPitch = cur.vPitch; p.vTime = cur.vTime; p.vTone = cur.vTone; p.vLevel = cur.vLevel; p.vSwap = cur.vSwap;
+                p.ceilingDb = cur.ceilingDb; p.gainDb += cur.gainDb;
+                return p;
+            };
+            if (! kitMode)
+            {
+                eng.setPatch (0, effectivePatch (cur, m, era));
+                ChainStep st[kChainMax];
+                for (int i = 0; i < chain.n; ++i)
+                {
+                    eng.setPatch (kChainSlot + i, effectivePatch (withGlobals (patchFromParams (chainSoundOf (i))), m, era));
+                    st[i] = chain.step[i]; st[i].slot = kChainSlot + i;
+                }
+                eng.setChain (st, chain.n);
+                return;
+            }
+            eng.setChain (nullptr, 0);
+            for (int k = 0; k < kKitKeys; ++k)
+                eng.setPatch (k, effectivePatch (withGlobals (patchFromParams (soundOf (k))), m, era));
+        }
+
         void assignCurrent (int k)
         {
             if (! have) return;
@@ -173,48 +254,75 @@ namespace conjure
         void assignFactory (int k, int preset)
         {
             if (k < 0 || k >= kKitKeys) return;
-            kit.snap[k] = false; kit.idx[k] = std::max (0, std::min ((int) presetVec.size() - 1, preset));
+            kit.snap[k] = false; kit.idx[k] = clampPreset (preset);
             dirty = true;
         }
         void takeInStaged()
         {
             if (stagedReady.load (std::memory_order_acquire))
             {
-                kit = staged;
+                kit = staged; chain = stagedChain;
                 stagedReady.store (false, std::memory_order_release);
                 dirty = true;
             }
         }
 
-        static std::string encode (const KitMap& m)
+        static void putVec (std::ostringstream& o, const float* v)
+        {
+            char b[32];
+            for (int i = 0; i < kNumParams; ++i) { std::snprintf (b, sizeof b, " %.9g", (double) v[i]); o << b; }
+        }
+        static bool getVec (std::istringstream& in, float* v)
+        {
+            for (int i = 0; i < kNumParams; ++i) { double d = 0; if (! (in >> d)) return false; v[i] = (float) d; }
+            return true;
+        }
+        static std::string encode (const KitMap& m, const ChainDef& c)
         {
             std::ostringstream o;
-            o << "conjure-kit 1\n";
+            o << "conjure-kit 2\n";
             for (int k = 0; k < kKitKeys; ++k)
             {
                 if (! m.snap[k]) { o << "k " << k << " p " << m.idx[k] << "\n"; continue; }
-                o << "k " << k << " s";
-                char b[32];
-                for (int i = 0; i < kNumParams; ++i) { std::snprintf (b, sizeof b, " %.9g", (double) m.v[k][i]); o << b; }
+                o << "k " << k << " s"; putVec (o, m.v[k]); o << "\n";
+            }
+            o << "c " << c.n << "\n";
+            for (int i = 0; i < kChainMax; ++i)
+            {
+                const auto& s = c.step[i];
+                char b[96];
+                std::snprintf (b, sizeof b, "%.9g %.9g %.9g %.9g", (double) s.delayMs, (double) s.semis, (double) s.gainDb, (double) s.chance);
+                o << "t " << i << " " << b << (c.snap[i] ? " s" : " p ");
+                if (c.snap[i]) putVec (o, c.v[i]); else o << c.idx[i];
                 o << "\n";
             }
             return o.str();
         }
-        static bool decode (const std::string& t, KitMap& m)
+        static bool decode (const std::string& t, KitMap& m, ChainDef& c)
         {
             std::istringstream in (t);
             std::string tag; int ver = 0;
-            if (! (in >> tag >> ver) || tag != "conjure-kit" || ver != 1) return false;
-            std::string c;
-            while (in >> c)
+            if (! (in >> tag >> ver) || tag != "conjure-kit" || ver != 2) return false;
+            std::string w;
+            while (in >> w)
             {
-                int k = -1; std::string kind;
-                if (c != "k" || ! (in >> k >> kind) || k < 0 || k >= kKitKeys) return false;
-                if (kind == "p") { int i = 0; if (! (in >> i)) return false; m.snap[k] = false; m.idx[k] = i; }
-                else if (kind == "s")
+                if (w == "k")
                 {
-                    for (int i = 0; i < kNumParams; ++i) { double d = 0; if (! (in >> d)) return false; m.v[k][i] = (float) d; }
-                    m.snap[k] = true;
+                    int k = -1; std::string kind;
+                    if (! (in >> k >> kind) || k < 0 || k >= kKitKeys) return false;
+                    if (kind == "p") { int i = 0; if (! (in >> i)) return false; m.snap[k] = false; m.idx[k] = i; }
+                    else if (kind == "s") { if (! getVec (in, m.v[k])) return false; m.snap[k] = true; }
+                    else return false;
+                }
+                else if (w == "c") { if (! (in >> c.n) || c.n < 0 || c.n > kChainMax) return false; }
+                else if (w == "t")
+                {
+                    int i = -1; double d, s, g, ch; std::string kind;
+                    if (! (in >> i >> d >> s >> g >> ch >> kind) || i < 0 || i >= kChainMax) return false;
+                    c.step[i].delayMs = (float) d; c.step[i].semis = (float) s; c.step[i].gainDb = (float) g; c.step[i].chance = (float) ch;
+                    if (kind == "p") { int x = 0; if (! (in >> x)) return false; c.snap[i] = false; c.idx[i] = x; }
+                    else if (kind == "s") { if (! getVec (in, c.v[i])) return false; c.snap[i] = true; }
+                    else return false;
                 }
                 else return false;
             }
@@ -225,9 +333,11 @@ namespace conjure
         Engine eng;
         std::vector<std::vector<float>> presetVec;
         KitMap kit, staged;
+        ChainDef chain, stagedChain;
         std::atomic<bool> stagedReady { false };
         float last[kNumParams] = {};
-        bool have = false, dirty = true;
+        bool have = false, dirty = true, trigOn = false;
+        int trigNote = -1;
         float wave[kWaveBins] = {};
         float lvl = 0;
         int binLen = 1440, binPos = 0, binFill = 0, lastHits = 0;

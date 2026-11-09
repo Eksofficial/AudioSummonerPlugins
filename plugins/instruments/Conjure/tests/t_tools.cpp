@@ -1,0 +1,293 @@
+// Offline test of Conjure's tools (no JUCE): Rune codes, name-to-sound, Evolve, Hum-to-sound, Chain,
+// the Trigger parameter and the on-screen keyboard events.
+//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Conjure/Source plugins/instruments/Conjure/tests/t_tools.cpp -o t_tools && ./t_tools
+#include "ConjureDsp.h"
+#include "ConjureRune.h"
+#include "ConjureEvolve.h"
+#include "ConjureHum.h"
+#include <chrono>
+#include <cstdio>
+#include <set>
+#if defined(__SSE__) || defined(__x86_64__)
+#include <xmmintrin.h>
+#endif
+using namespace conjure;
+static const double SR = 48000.0;
+static int fails = 0;
+#define CHECK(c, ...) do { if (! (c)) { std::printf ("FAIL: " __VA_ARGS__); std::printf ("\n"); ++fails; } } while (0)
+
+static std::vector<float> defaults() { std::vector<float> v (kNumParams); for (int i = 0; i < kNumParams; ++i) v[(size_t) i] = params()[i].def; return v; }
+static std::vector<float> presetVec (int idx) { auto v = defaults(); for (auto& kv : presets()[(size_t) idx].values) v[(size_t) kv.first] = kv.second; return v; }
+static double hashOf (const std::vector<float>& b) { double h = 0; for (size_t i = 0; i < b.size(); ++i) h += b[i] * (double) ((i % 977) + 1); return h; }
+static double peakIn (const std::vector<float>& a, double from, double to)
+{
+    double p = 0;
+    for (size_t i = (size_t) (from * SR); i < std::min (a.size(), (size_t) (to * SR)); ++i) p = std::max (p, (double) std::abs (a[i]));
+    return p;
+}
+static std::vector<float> runBlocks (Dsp& d, const std::vector<float>& v, double secs, int eventsAt = -1)
+{
+    std::vector<float> o; const int n = (int) (secs * SR);
+    for (int i = 0; i < n; ++i)
+    {
+        if (i % 64 == 0) d.setParams (v.data());
+        double q[8]; d.process (0, 0, q); o.push_back ((float) q[0]);
+    }
+    (void) eventsAt;
+    return o;
+}
+
+int main()
+{
+#if defined(__SSE__) || defined(__x86_64__)
+    _mm_setcsr (_mm_getcsr() | 0x8040);
+#endif
+    // ---------------------------------------------------------------- Rune codes
+    {
+        size_t longest = 0, total = 0;
+        for (size_t i = 0; i < presets().size(); ++i)
+        {
+            auto v = presetVec ((int) i);
+            v[pWeight] = 20; v[pEra] = 2; v[pVSwap] = 10;
+            const std::string code = rune::encode (v.data(), 0xC0FFEE00u + (uint32_t) i);
+            std::vector<float> w (kNumParams); uint32_t seed = 0;
+            CHECK (rune::decode (code, w.data(), seed), "decode failed for %s", presets()[i].name);
+            CHECK (seed == 0xC0FFEE00u + (uint32_t) i, "seed lost");
+            double worst = 0;
+            for (int k = 0; k < kNumParams; ++k)
+            {
+                if (! rune::isSoundParam (k)) continue;
+                const auto& p = params()[k];
+                worst = std::max (worst, (double) std::abs (v[(size_t) k] - w[(size_t) k]) / (p.kind == 0 ? (p.hi - p.lo) : 1.0));
+            }
+            CHECK (worst < 2.0e-5, "%s round trip error %.2e", presets()[i].name, worst);
+            for (int k = 0; k < kNumParams; ++k) if (! rune::isSoundParam (k)) CHECK (w[(size_t) k] == params()[k].def, "setup param %d leaked", k);
+            longest = std::max (longest, code.size()); total += code.size();
+        }
+        std::printf ("rune codes: avg %d chars, longest %d\n", (int) (total / presets().size()), (int) longest);
+        auto v = presetVec (1); const std::string code = rune::encode (v.data(), 99);
+        std::vector<float> w (kNumParams); uint32_t seed;
+        std::string bad = code; bad[bad.size() / 2] = bad[bad.size() / 2] == 'A' ? 'B' : 'A';
+        CHECK (! rune::decode (bad, w.data(), seed), "damaged code accepted");
+        CHECK (! rune::decode (code.substr (0, code.size() - 7), w.data(), seed), "truncated code accepted");
+        CHECK (! rune::decode ("", w.data(), seed) && ! rune::decode ("hello world", w.data(), seed) && ! rune::decode ("CNJ1-", w.data(), seed), "junk accepted");
+        std::string spaced = " " + code + "\n"; for (auto& c : spaced) if (c >= 'A' && c <= 'Z') c = (char) (c + 32);
+        CHECK (rune::decode (spaced, w.data(), seed), "lower case / spaces refused");
+        // a code whose sound is the Hit renders the same as the preset it came from
+        Dsp d; d.prepare (SR); d.regenerate (seed);
+        auto render = [&] (const std::vector<float>& x) { d.reset(); d.regenerate (5); d.setParams (x.data()); d.midiEvent (1, 1, 60, 100); return runBlocks (d, x, 1.5); };
+        auto a = render (v), b = render (w);
+        double df = 0, e = 0; for (size_t i = 0; i < a.size(); ++i) { df += (a[i] - b[i]) * (double) (a[i] - b[i]); e += a[i] * (double) a[i]; }
+        CHECK (std::sqrt (df / e) < 0.02, "code sounds different (%.4f)", std::sqrt (df / e));
+    }
+
+    // ---------------------------------------------------------------- Name to sound
+    {
+        Dsp d; d.prepare (SR);
+        const char* names[] = { "Fireball of Doom", "Goblin Growl", "Coin Pickup", "Heavy Wooden Door", "Menu Click", "Holy Heal", "Sword Slash", "Wind Dash",
+                                "Level Up", "Game Over", "Banana", "x", "A very long and winding name with many words in it" };
+        std::set<double> hs;
+        for (const char* nm : names)
+        {
+            std::vector<float> v1 (kNumParams), v2 (kNumParams); uint32_t s1, s2;
+            rune::fromName (nm, v1.data(), s1); rune::fromName (nm, v2.data(), s2);
+            CHECK (v1 == v2 && s1 == s2, "%s is not repeatable", nm);
+            rune::fromName (std::string ("  ") + nm + " !!", v2.data(), s2);
+            CHECK (v1 == v2 && s1 == s2, "%s depends on spacing", nm);
+            d.reset(); d.regenerate (s1); d.setParams (v1.data()); d.midiEvent (1, 1, 60, 100);
+            const auto a = runBlocks (d, v1, 7.5);
+            double pk = 0; bool bad = false; for (float x : a) { pk = std::max (pk, (double) std::abs (x)); if (! std::isfinite (x)) bad = true; }
+            CHECK (! bad && pk > 0.02 && pk <= 0.892, "%s makes bad sound (peak %.3f)", nm, pk);
+            CHECK (peakIn (a, 7.0, 7.5) < 1.0e-3, "%s does not end", nm);
+            hs.insert (hashOf (a));
+        }
+        CHECK (hs.size() == sizeof (names) / sizeof (names[0]), "different names gave the same sound");
+        // keywords: a Fireball is an explosion and heavy; Tiny is smaller than Giant
+        std::vector<float> f (kNumParams), g (kNumParams), t (kNumParams); uint32_t s;
+        rune::fromName ("Fireball of Doom", f.data(), s);
+        CHECK (f[pl (1, lPitch)] < -15 && f[pl (2, lLength)] > 1500, "Fireball does not look like an explosion (%.1f, %.0f)", f[pl (1, lPitch)], f[pl (2, lLength)]);
+        CHECK (f[pWeight] > 30, "Doom is not heavy (%.0f)", f[pWeight]);
+        rune::fromName ("Giant Hit", g.data(), s); rune::fromName ("Tiny Hit", t.data(), s);
+        CHECK (g[pSize] > t[pSize] + 30 && g[pWeight] > t[pWeight] + 30, "Giant is not bigger than Tiny");
+        std::printf ("name to sound: ok (%d names)\n", (int) (sizeof (names) / sizeof (names[0])));
+    }
+
+    // ---------------------------------------------------------------- Evolve
+    {
+        Engine eng; eng.prepare (SR); eng.regenerate (1);
+        int viableN = 0, total = 0;
+        for (int parent : { 1, 4, 7, 10, 13, 16, 19, 22, 25, 28 })
+        {
+            const auto a = presetVec (parent), b = presetVec (1 + (parent + 3) % 30);
+            for (const float* other : { (const float*) nullptr, b.data() })
+            {
+                std::vector<std::vector<float>> kids, kids2;
+                evolve::generation (a.data(), other, kids, 8, 321 + (uint32_t) parent);
+                evolve::generation (a.data(), other, kids2, 8, 321 + (uint32_t) parent);
+                CHECK (kids == kids2, "evolve not repeatable");
+                std::set<double> hs; double prevDist = 0; bool rising = true; (void) prevDist; (void) rising;
+                for (size_t i = 0; i < kids.size(); ++i)
+                {
+                    const auto au = evolve::audition (eng, kids[i].data(), 7, SR, 3.0);
+                    ++total; if (evolve::viable (au)) ++viableN;
+                    hs.insert (hashOf (au));
+                    for (int k = 0; k < kNumParams; ++k)
+                        if (! evolve::isGenome (k)) CHECK (kids[i][(size_t) k] == a[(size_t) k], "evolve changed non-sound param %d", k);
+                    for (int k = 0; k < kNumParams; ++k)
+                        CHECK (kids[i][(size_t) k] >= params()[k].lo - 1e-3f && kids[i][(size_t) k] <= params()[k].hi + 1e-3f, "child out of range: %s = %f", params()[k].id, kids[i][(size_t) k]);
+                }
+                CHECK (hs.size() >= 6, "children too alike (%d distinct of 8)", (int) hs.size());
+                // wilder further along: the last child is further from the parent than the first
+                auto dist = [&] (const std::vector<float>& c) { double s = 0; for (int k = 0; k < kNumParams; ++k) if (evolve::isGenome (k)) s += std::abs (c[(size_t) k] - a[(size_t) k]) / (params()[k].hi - params()[k].lo + 1e-9); return s; };
+                if (! other) CHECK (dist (kids[7]) > dist (kids[0]), "last child not wilder than first");
+            }
+        }
+        std::printf ("evolve: %d of %d children audible\n", viableN, total);
+        CHECK (viableN >= total * 95 / 100, "too many silent children (%d of %d)", total - viableN, total);
+        // a cross of two sounds takes whole layers from each
+        const auto a = presetVec (1), b = presetVec (1 + 3 * evExplosion);
+        Rng r; r.seed (4); std::vector<float> c (kNumParams); int fromA = 0, fromB = 0;
+        for (int t = 0; t < 20; ++t)
+        {
+            evolve::crossbreed (a.data(), b.data(), c.data(), r);
+            for (int l = 0; l < kLayers; ++l)
+            {
+                bool eqA = true, eqB = true;
+                for (int k = 0; k < kLayerStride; ++k) { eqA &= c[(size_t) pl (l, k)] == a[(size_t) pl (l, k)]; eqB &= c[(size_t) pl (l, k)] == b[(size_t) pl (l, k)]; }
+                CHECK (eqA || eqB, "cross mixed inside a layer");
+                fromA += eqA; fromB += eqB;
+            }
+        }
+        CHECK (fromA > 10 && fromB > 10, "cross favours one parent (%d/%d)", fromA, fromB);
+    }
+
+    // ---------------------------------------------------------------- Hum to sound
+    {
+        // a hummed "wow": 600 -> 300 Hz over 0.4 s, quick attack, exponential decay, 0.6 s long
+        const int n = (int) (0.6 * SR);
+        std::vector<float> x ((size_t) n);
+        double ph = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            const double t = i / SR;
+            const double f = 300.0 + 300.0 * std::exp (-t / 0.12);
+            ph += f / SR;
+            const double env = std::min (1.0, t / 0.03) * std::exp (-t / 0.25);
+            x[(size_t) i] = (float) (0.6 * env * (std::sin (sk::twoPi * ph) + 0.3 * std::sin (2 * sk::twoPi * ph)));
+        }
+        hum::Result res;
+        CHECK (hum::analyse (x.data(), n, SR, res), "hum: analysis failed");
+        const Layer& y = res.patch.layer[1];
+        std::printf ("hum: pitched=%d voiced=%.2f len=%.0f ms attack=%.0f ms body gen=%s pitch=%+.1f penv=%+.1f/%.0f ms curve=%.2f\n", res.pitched, res.voicedFrac,
+                    res.lengthMs, res.attackMs, genName (y.gen), y.pitch, y.penvSemis, y.penvMs, y.curve);
+        CHECK (res.pitched && y.gen != gOff, "hum: no body found");
+        const double wantBase = 12.0 * std::log2 (300.0 / 261.6256);
+        CHECK (std::abs (y.pitch - wantBase) < 2.0, "hum: base pitch %.1f st, expected about %.1f", y.pitch, wantBase);
+        CHECK (y.penvSemis > 5.0 && y.penvSemis < 14.0, "hum: pitch drop %.1f st, expected about 10", y.penvSemis);
+        CHECK (res.lengthMs > 600 * 0.5 && res.lengthMs < 600 * 1.6, "hum: length %.0f ms", res.lengthMs);
+        CHECK (y.curve > 0.3 && y.curve < 8.0, "hum: curve");
+        // and it plays: the body keeps the shape
+        std::vector<float> v (kNumParams); hum::toParams (res, v.data());
+        Dsp d; d.prepare (SR); d.regenerate (3); d.setParams (v.data()); d.midiEvent (1, 1, 60, 100);
+        const auto a = runBlocks (d, v, 2.0);
+        double pk = 0; bool bad = false; for (float s : a) { pk = std::max (pk, (double) std::abs (s)); bad |= ! std::isfinite (s); }
+        CHECK (! bad && pk > 0.05 && pk <= 0.892, "hum: rendered sound bad (%.3f)", pk);
+        CHECK (peakIn (a, 0.0, 0.05) > 0.05 && peakIn (a, 1.5, 2.0) < 0.01, "hum: shape lost");
+
+        // noise burst: whoosh, no body
+        std::vector<float> nz ((size_t) n); Rng r; r.seed (9);
+        for (int i = 0; i < n; ++i) nz[(size_t) i] = (float) (0.5 * r.bip() * std::exp (-i / SR / 0.2) * std::min (1.0, i / SR / 0.1));
+        hum::Result rn;
+        CHECK (hum::analyse (nz.data(), n, SR, rn), "hum: noise analysis failed");
+        CHECK (rn.noisy && rn.patch.layer[2].gen == gWhoosh && rn.patch.layer[1].gen == gOff, "hum: noise not a whoosh (pitched=%d noisy=%d)", rn.pitched, rn.noisy);
+        // a tap: sharp click
+        std::vector<float> tp ((size_t) n, 0.0f); for (int i = 0; i < 200; ++i) tp[(size_t) (2400 + i)] = (float) (r.bip() * std::exp (-i / 40.0));
+        hum::Result rt;
+        CHECK (hum::analyse (tp.data(), n, SR, rt), "hum: tap analysis failed");
+        CHECK (rt.sharp && rt.patch.layer[0].gen == gClick, "hum: tap is not a click");
+        // silence and too short
+        std::vector<float> sil ((size_t) n, 0.0f);
+        hum::Result rs;
+        CHECK (! hum::analyse (sil.data(), n, SR, rs) && ! hum::analyse (x.data(), 100, SR, rs), "hum: silence / tiny input accepted");
+    }
+
+    // ---------------------------------------------------------------- Chain
+    {
+        Dsp d; d.prepare (SR); d.regenerate (2);
+        auto v = presetVec (1 + 3 * evUI);       // UI: short, dry, silent in between
+        v[pVPitch] = v[pVTime] = v[pVTone] = v[pVLevel] = 0;
+        d.event (6, 2, 0, 0);                    // chain of 2
+        d.event (4, 0, (float) (1 + 3 * evUI), 0); d.event (5, 0, 0, 250.0f);
+        d.event (4, 1, (float) (1 + 3 * evUI), 0); d.event (5, 1, 0, 500.0f); d.event (5, 1, 2, -6.0f); d.event (5, 1, 1, 12.0f);
+        d.setParams (v.data()); d.midiEvent (1, 1, 60, 100);
+        const auto a = runBlocks (d, v, 1.0);
+        const double p0 = peakIn (a, 0.0, 0.12), p1 = peakIn (a, 0.25, 0.37), p2 = peakIn (a, 0.5, 0.62), gap = peakIn (a, 0.15, 0.24), gap2 = peakIn (a, 0.4, 0.49);
+        std::printf ("chain: hits %.3f %.3f %.3f, gaps %.5f %.5f\n", p0, p1, p2, gap, gap2);
+        CHECK (p0 > 0.05 && p1 > 0.05 && p2 > 0.02, "chain steps missing");
+        CHECK (gap < 1e-3 && gap2 < 1e-3, "chain not silent in between");
+        CHECK (p2 < p1 * 0.8, "chain gain -6 dB not applied (%.3f vs %.3f)", p2, p1);
+        // chance 0: nothing follows
+        d.event (5, 0, 3, 0.0f); d.event (5, 1, 3, 0.0f);
+        d.reset(); d.regenerate (2); d.setParams (v.data()); d.midiEvent (1, 1, 60, 100);
+        const auto b = runBlocks (d, v, 1.0);
+        CHECK (peakIn (b, 0.25, 1.0) < 1e-3, "chance 0 still plays");
+        // chain applies in chromatic mode only
+        auto k = v; k[pMode] = 1; k[pKitLow] = 36;
+        d.event (5, 0, 3, 1.0f); d.event (5, 1, 3, 1.0f);
+        d.reset(); d.regenerate (2); d.setParams (k.data()); d.midiEvent (1, 1, 40, 100);     // key 4 = UI
+        const auto c = runBlocks (d, k, 1.0);
+        CHECK (peakIn (c, 0.25, 0.37) < 1e-3, "chain played in kit mode");
+        // saved and restored
+        d.event (7, 1, 0, 0);
+        const std::string text = d.saveExtra();
+        Dsp d2; d2.prepare (SR);
+        CHECK (d2.loadExtra (text), "chain state refused");
+        d2.setParams (v.data());
+        CHECK (d2.chainDef().n == 2 && std::abs (d2.chainDef().step[1].delayMs - 500.0f) < 1e-3 && std::abs (d2.chainDef().step[1].gainDb + 6.0f) < 1e-3 && d2.chainDef().snap[1], "chain state not restored");
+        CHECK (d2.saveExtra() == text, "chain state unstable");
+    }
+
+    // ---------------------------------------------------------------- Trigger parameter and keyboard
+    {
+        Dsp d; d.prepare (SR); d.regenerate (4);
+        auto v = presetVec (1 + 3 * evUI);
+        d.setParams (v.data());
+        std::vector<float> a;
+        for (int i = 0; i < (int) (0.5 * SR); ++i) { if (i % 64 == 0) d.setParams (v.data()); double q[8]; d.process (0, 0, q); a.push_back ((float) q[0]); }
+        CHECK (peakIn (a, 0, 0.5) == 0.0, "sound without trigger");
+        v[pTrigger] = 1;
+        std::vector<float> b;
+        for (int i = 0; i < (int) (0.8 * SR); ++i) { if (i % 64 == 0) d.setParams (v.data()); double q[8]; d.process (0, 0, q); b.push_back ((float) q[0]); }
+        CHECK (peakIn (b, 0, 0.12) > 0.05, "trigger did not play");
+        CHECK (d.engine().hits() == 1, "held trigger fired %d times", d.engine().hits());
+        v[pTrigger] = 0; d.setParams (v.data()); v[pTrigger] = 1; v[pTrigVel] = 20; d.setParams (v.data());
+        CHECK (d.engine().hits() == 2, "second trigger missing");
+        // quieter at low velocity
+        Dsp q1, q2; q1.prepare (SR); q2.prepare (SR); q1.regenerate (4); q2.regenerate (4);
+        auto vl = presetVec (1 + 3 * evUI), vh = vl; vl[pTrigger] = vh[pTrigger] = 1; vl[pTrigVel] = 20; vh[pTrigVel] = 127;
+        const auto lo = runBlocks (q1, vl, 0.3), hi = runBlocks (q2, vh, 0.3);
+        CHECK (peakIn (lo, 0, 0.2) < peakIn (hi, 0, 0.2) * 0.8, "trigger velocity ignored");
+        // kit mode: trigger plays the lowest key (a different sound than chromatic root)
+        // keyboard events
+        Dsp k; k.prepare (SR); k.regenerate (4);
+        auto vk = presetVec (1 + 3 * evUI); vk[pMode] = 1; vk[pKitLow] = 36;
+        k.setParams (vk.data());
+        k.event (2, 40, 100, 0);
+        CHECK (k.engine().activeVoices() == 1, "keyboard note on");
+        k.event (3, 40, 0, 0);
+        k.event (2, 20, 100, 0);
+        CHECK (k.engine().activeVoices() == 1, "keyboard key outside kit started a voice");
+        // gate: trigger held keeps sounding; releasing ends it
+        auto vg = presetVec (0); vg[pGate] = 1; vg[pTrigger] = 1; vg[pVPitch] = vg[pVTone] = vg[pVTime] = vg[pVLevel] = 0;
+        vg[pl (1, lLength)] = 400; for (int l : { 0, 2, 3 }) vg[pl (l, lGen)] = 0;
+        Dsp g; g.prepare (SR); g.regenerate (4);
+        const auto held = runBlocks (g, vg, 1.5);
+        CHECK (peakIn (held, 1.2, 1.5) > 0.05, "gate: trigger held does not sustain");
+        vg[pTrigger] = 0;
+        const auto rel = runBlocks (g, vg, 1.5);
+        CHECK (peakIn (rel, 1.0, 1.5) < 1e-3 && g.engine().activeVoices() == 0, "gate: trigger release does not end the sound");
+    }
+
+    std::printf (fails == 0 ? "t_tools: all ok\n" : "t_tools: %d failures\n", fails);
+    return fails == 0 ? 0 : 1;
+}

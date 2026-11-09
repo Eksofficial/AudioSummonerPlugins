@@ -24,7 +24,7 @@ namespace conjure
         pWeight, pSparkle, pGrit, pSize, pDecay, pMagic,
         pEra,
         pVPitch, pVTime, pVTone, pVLevel, pVSwap, pTakeMode, pTakes, pTake,
-        pGate, pChoke,
+        pGate, pChoke, pTrigger, pTrigVel,
         pTilt, pPunch, pSpace, pRoomSize, pRoomDecay, pDamp, pWidth, pOcclude, pGain, pCeiling,
         kGlobal
     };
@@ -100,6 +100,8 @@ namespace conjure
                 cont   (pTake,   "take",    "Locked Take",   1, 32, 1, 1, 0, "", false);
                 toggle (pGate,   "gate",    "Gate (hold)",   false, false);
                 cont   (pChoke,  "choke",   "Choke Group",   0, 8, 1, 0, 0, "", false);
+                toggle (pTrigger, "trigger", "Trigger",      false, true);
+                cont   (pTrigVel, "trigVel", "Trigger Velocity", 1, 127, 1, 100, 0, "", true);
                 cont   (pTilt,   "tilt",    "Tone (Warm/Bright)", -12, 12, 0.1f, 0, 1, "dB", true);
                 cont   (pPunch,  "punch",   "Punch",         0, 100, 1, 0, 0, "%", true);
                 cont   (pSpace,  "space",   "Space",         0, 100, 1, 0, 0, "%", true);
@@ -437,6 +439,8 @@ namespace conjure
             case pTakes: return "How many different takes there are (each seed is one take).";
             case pTake: return "The take that plays in Locked mode.";
             case pGate: return "Hold the sound while the key is down and let it die when you let go. Off: one-shot, the key release is ignored.";
+            case pTrigger: return "Plays the sound without MIDI: automate it, or click it. In Kit mode it plays the lowest key. Held while on in Gate mode.";
+            case pTrigVel: return "How hard the Trigger button hits.";
             case pChoke: return "Sounds in the same non-zero group cut each other off.";
             case pTilt: return "Warm (positive) or bright (negative) tilt of the whole sound.";
             case pPunch: return "Sharper attacks (a transient shaper).";

@@ -19,7 +19,7 @@
 namespace conjure
 {
     using sk::Rng;
-    constexpr int kLayers = 4, kFx = 4, kVoices = 8, kEvents = 16;
+    constexpr int kLayers = 4, kFx = 4, kVoices = 8, kEvents = 24, kKitSlots = 16, kChainSlot = 16, kChainMax = 5;
 
     //==========================================================================
     enum Gen
@@ -60,6 +60,9 @@ namespace conjure
         static const char* n[evCount] = { "Hit", "Pickup", "Cast", "Creature", "UI", "Door", "Explosion", "Whoosh", "Power-up", "Fail" };
         return n[e < 0 || e >= evCount ? 0 : e];
     }
+
+    // A sound that follows the main one (Chain): another patch slot, after a delay, shifted in pitch and level.
+    struct ChainStep { int slot = kChainSlot; float delayMs = 120, semis = 0, gainDb = 0, chance = 1.0f; };
 
     struct Fx { int type = fxOff; float a = 0.5f, b = 0.5f, mix = 1.0f; };
 
@@ -543,7 +546,7 @@ namespace conjure
             for (auto& b : tiltHi) b.reset();
             for (auto& o : occ) o.reset();
             fastE = slowE = heldL = heldR = 0.0; crushCnt = 0; hitCount = 0; histN = 0; seqPos = 0;
-            takeCounter = 0; takeRng.seed (baseSeed);
+            takeCounter = 0; takeRng.seed (baseSeed); nPend = 0;
             chokeDecay = sk::timeCoef (0.004, sr);
         }
 
@@ -571,7 +574,7 @@ namespace conjure
         int activeVoices() const { return pool.activeCount(); }
 
         // note on: voice start with an explicit seed (offline renders and tests use this)
-        void trigger (int slot, int note, double vel01, uint32_t seed)
+        void trigger (int slot, int note, double vel01, uint32_t seed, bool setMaster = true)
         {
             const Patch& p = patches[(size_t) std::max (0, std::min (kEvents - 1, slot))];
             const auto st = pool.noteOn (note, p.choke);
@@ -595,7 +598,13 @@ namespace conjure
             }
             v.endT = end + (tailFx ? 0.3 : 0.02);
             lastSeedUsed = seed; ++hitCount;
-            applyMaster (p);
+            if (setMaster) applyMaster (p);
+        }
+
+        void setChain (const ChainStep* steps, int n)
+        {
+            chainN = std::max (0, std::min (kChainMax, n));
+            for (int i = 0; i < chainN; ++i) chain[(size_t) i] = steps[i];
         }
 
         // kit contract (see SkInstrument.h)
@@ -605,7 +614,16 @@ namespace conjure
             {
                 int slot = 0;
                 if (kit) { slot = keys.slot (d1); if (slot < 0) return; }
-                trigger (slot, d1, d2 / 127.0, nextSeed());
+                const uint32_t sd = nextSeed();
+                trigger (slot, d1, d2 / 127.0, sd);
+                if (! kit)
+                    for (int i = 0; i < chainN && nPend < kPend; ++i)
+                    {
+                        const auto& c = chain[(size_t) i];
+                        if (takeRng.uni() > c.chance) continue;
+                        pend[nPend++] = { std::max (1, (int) std::lround (c.delayMs * 0.001 * sr)), c.slot, d1 + (int) std::lround (c.semis),
+                                          std::min (1.0, d2 / 127.0 * sk::dbToLin (c.gainDb)), sd + 0x85EBCA6Bu * (uint32_t) (i + 1) };
+                    }
             }
             else if (type == sk::inst::noteOff)
             {
@@ -621,6 +639,15 @@ namespace conjure
 
         void process (double& outL, double& outR)
         {
+            for (int i = 0; i < nPend;)
+            {
+                if (--pend[i].left <= 0)
+                {
+                    trigger (pend[i].slot, pend[i].note, pend[i].vel, pend[i].seed, false);
+                    pend[i] = pend[--nPend];
+                }
+                else ++i;
+            }
             double L = 0.0, R = 0.0;
             for (int vi = 0; vi < kVoices; ++vi)
             {
@@ -770,6 +797,11 @@ namespace conjure
         sk::Limiter lim;
         sk::Biquad tiltLo[2], tiltHi[2];
         sk::Occluder occ[2];
+        static constexpr int kPend = 16;
+        struct Pend { int left; int slot; int note; double vel; uint32_t seed; };
+        Pend pend[kPend] {};
+        int nPend = 0, chainN = 0;
+        std::array<ChainStep, kChainMax> chain {};
         double fastE = 0.0, slowE = 0.0, heldL = 0.0, heldR = 0.0;
         int crushCnt = 0;
         // takes: which of K variations of the sound plays next
