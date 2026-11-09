@@ -100,6 +100,7 @@ LoudmarkAudioProcessorEditor::LoudmarkAudioProcessorEditor (LoudmarkAudioProcess
         { &tipBadge, "badge" }, { &tipHist, "history" } };
     for (auto& h : helps) h.first->setTooltip (proc.paramHelp (h.second));
 
+    sk::motion::finishEditor (*this, ambient);   // ambient layer + shift = fine on every slider
     startTimerHz (30);
 }
 
@@ -117,6 +118,7 @@ void LoudmarkAudioProcessorEditor::styleChanged()
 
 void LoudmarkAudioProcessorEditor::resized()
 {
+    ambient.setBounds (getLocalBounds());
     specBar.setBounds (160, 7, 244, 26);
     helpButton.setBounds (408, 8, 24, 24);
     sBypass.setBounds (kW - 20 - 150, 8, 150, 24);

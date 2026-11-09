@@ -6,6 +6,7 @@
 #include <cmath>
 #include "MatterizeParams.h"
 #include "Grimoire.h"
+#include "SkMotion.h"
 #include "SkSigil.h"
 
 // Palette. Classic: soft light panel on the left (white knobs, pale-blue arcs)
@@ -129,6 +130,7 @@ public:
     {
         const juce::Colour accent = *accentRef;
         const bool light = look == Look::light;
+        const auto mo = sk::motion::animate (*this, (float) valueToProportionOfLength (getValue()), 0.002f);   // glides, glows, rings
 
         if (grimoire::on())
         {
@@ -138,8 +140,9 @@ public:
             g.setColour (mzui::dim);
             g.setFont (mzui::caps (10.0f));
             g.drawText (label, juce::Rectangle<float> (0.0f, 0.0f, w, 14.0f), juce::Justification::centred, false);
+            sk::motion::drawHalo (g, { w * 0.5f, cy }, R - 2.0f, accent, mo.hot, mo.flash);
             grimoire::sigilKnob (g, { w * 0.5f, cy }, R - (light ? 6.0f : 3.0f),
-                                 (float) valueToProportionOfLength (getValue()), isMouseOverOrDragging(), light, accent);
+                                 mo.v, isMouseOverOrDragging(), light, accent);
             g.setColour (mzui::text);
             g.setFont (light ? grimoire::display (17.0f) : mzui::sans (11.0f, true));
             g.drawText (inactive && inactiveNote.isNotEmpty() ? inactiveNote : mzui::formatValue (idx, getValue()),
@@ -157,9 +160,10 @@ public:
         g.drawText (label, juce::Rectangle<float> (0.0f, 0.0f, w, 14.0f),
                     juce::Justification::centred, false);
 
-        const float pos      = (float) valueToProportionOfLength (getValue());
+        const float pos      = mo.v;
         const float endAngle = startA + pos * (endA - startA);
         const bool hot       = isMouseOverOrDragging();
+        sk::motion::drawHalo (g, { cx, cy }, R + 2.0f, accent, mo.hot, mo.flash);
         const float stroke   = light ? 4.0f : 3.5f;
 
         juce::Path track;
@@ -260,8 +264,10 @@ public:
 
         const float x0 = (float) getPositionOfValue (getMinimum());
         const float x1 = (float) getPositionOfValue (getMaximum());
-        const float x  = (float) getPositionOfValue (getValue());
+        const auto mo = sk::motion::animate (*this, (float) getPositionOfValue (getValue()), 0.3f);
+        const float x  = mo.v;
         const float y  = 30.0f;
+        sk::motion::drawHalo (g, { x, y }, 9.0f, mzui::lightAccent, mo.hot, mo.flash);
 
         if (grimoire::on())
         {

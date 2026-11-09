@@ -556,6 +556,7 @@ PanAudioProcessorEditor::PanAudioProcessorEditor (PanAudioProcessor& p)
 
     proc.getView (view);
     applyModeLayout();
+    sk::motion::finishEditor (*this, ambient);   // ambient layer + shift = fine on every slider
     startTimerHz (30);
 }
 
@@ -622,6 +623,7 @@ void PanAudioProcessorEditor::applyModeLayout()
 
 void PanAudioProcessorEditor::resized()
 {
+    ambient.setBounds (getLocalBounds());
     // header
     presetBar.setBounds (160, 7, 244, 26);
     helpButton.setBounds (408, 8, 24, 24);

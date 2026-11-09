@@ -866,6 +866,7 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
 
     showTab (0);
     setSize (kW, kH);
+    sk::motion::decorateSliders (*this);   // shift = fine control (SkMotion.h)
     startTimerHz (10);
 }
 

@@ -21,6 +21,7 @@ QuickSolo71AudioProcessorEditor::QuickSolo71AudioProcessorEditor (QuickSolo71Aud
     setSize (p.uiW, p.uiH);
     ready = true;
     setWantsKeyboardFocus (true);
+    sk::motion::finishEditor (*this, ambient);
     startTimerHz (30);
 }
 
@@ -31,6 +32,7 @@ QuickSolo71AudioProcessorEditor::~QuickSolo71AudioProcessorEditor()
 
 void QuickSolo71AudioProcessorEditor::resized()
 {
+    ambient.setBounds (getLocalBounds());
     styleSwitch.setBounds (getWidth() - (int) margin - switchW, getHeight() - 53, switchW, 24);
     storeLink.setBounds ((int) margin + 3, getHeight() - 21, 220, 16);
     if (ready) { proc.uiW = getWidth(); proc.uiH = getHeight(); }

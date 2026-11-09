@@ -450,6 +450,7 @@ MatterizeAudioProcessorEditor::MatterizeAudioProcessorEditor (MatterizeAudioProc
     ceilingSlider.setTooltip (MatterizeAudioProcessor::paramHelp ("ceiling"));
 
     setSize (kW, kH);   // last: resized() needs every knob to exist
+    sk::motion::finishEditor (*this, ambient);   // ambient layer + shift = fine on every slider
     startTimerHz (10);
 }
 
@@ -486,6 +487,7 @@ void MatterizeAudioProcessorEditor::timerCallback()
 
 void MatterizeAudioProcessorEditor::resized()
 {
+    ambient.setBounds (getLocalBounds());
     auto put = [this] (int pi, int x, int y, int w, int h) { knobFor[(size_t) pi]->setBounds (x, y, w, h); };
 
     // Left panel: three big knobs and the ceiling slider

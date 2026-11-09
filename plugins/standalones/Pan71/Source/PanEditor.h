@@ -41,7 +41,8 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto b = getLocalBounds().toFloat();
-        const float pos = (float) valueToProportionOfLength (getValue());
+        const auto mo = sk::motion::animate (*this, (float) valueToProportionOfLength (getValue()), 0.002f);   // glides, glows
+        const float pos = mo.v;
         g.setColour (fab::dim);
         g.setFont (fab::caps (9.0f));
         g.drawText (label, b.withHeight (14.0f), juce::Justification::centredLeft, false);
@@ -53,6 +54,7 @@ public:
         g.fillRoundedRectangle (x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
         const juce::Colour acc = *accentRef;
         const float xv = x0 + pos * (x1 - x0);
+        sk::motion::drawHalo (g, { xv, y }, 6.0f, acc, mo.hot, mo.flash);
         g.setColour (isMouseOverOrDragging() ? acc.brighter (0.25f) : acc);
         g.fillRoundedRectangle (x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
         g.fillEllipse (xv - 5.0f, y - 5.0f, 10.0f, 10.0f);
@@ -218,6 +220,7 @@ public:
 
 private:
     brand::Hook brandHook { *this };   // a click on the logo / "Audio Summoner" / the version opens the website (Brand.h)
+    sk::motion::Ambient ambient { [] { return grimoire::on() ? grimoire::col::ember : fab::blue; } };   // quiet drifting motes behind the controls (SkMotion.h)
     void timerCallback() override;
     void styleChanged() override;
     void applyModeLayout();

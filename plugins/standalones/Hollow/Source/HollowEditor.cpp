@@ -467,6 +467,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     mOpenSpeed.setDoubleClickReturnValue (true, d.openSpeed); mOutLevel.setDoubleClickReturnValue (true, d.outsideLevelDb);
 
     proc.getView (view);
+    sk::motion::finishEditor (*this, ambient);   // ambient layer + shift = fine on every slider
     startTimerHz (30);
 }
 
@@ -607,6 +608,7 @@ void HollowAudioProcessorEditor::styleChanged()
 
 void HollowAudioProcessorEditor::resized()
 {
+    ambient.setBounds (getLocalBounds());
     // bottom strip
     {
         const float cell = stripRect.getWidth() / (float) kStripKnobs;

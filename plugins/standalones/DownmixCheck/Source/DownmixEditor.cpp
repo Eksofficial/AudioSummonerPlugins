@@ -147,6 +147,7 @@ DownmixCheckAudioProcessorEditor::DownmixCheckAudioProcessorEditor (DownmixCheck
     kCeiling.setDoubleClickReturnValue (true, -3.0);
 
     an = proc.getAnalysis();
+    sk::motion::finishEditor (*this, ambient);   // ambient layer + shift = fine on every slider
     startTimerHz (30);
 }
 
@@ -198,6 +199,7 @@ void DownmixCheckAudioProcessorEditor::styleChanged()
 
 void DownmixCheckAudioProcessorEditor::resized()
 {
+    ambient.setBounds (getLocalBounds());
     listenSeg.setBounds (28, 68, 520, 44);
     coefSeg.setBounds (570, 80, 262, 32);
 

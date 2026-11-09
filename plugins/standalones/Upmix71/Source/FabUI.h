@@ -4,6 +4,7 @@
 #include <cmath>
 #include <functional>
 #include "Grimoire.h"
+#include "SkMotion.h"
 
 // Palette: graphite "Classic" or the Audio Summoner "Grimoire" style.
 // These are switched at run time by fab::applyStyle().
@@ -92,9 +93,11 @@ public:
         g.drawText (label, juce::Rectangle<float> (0.0f, 0.0f, w, 20.0f),
                     juce::Justification::centred, false);
 
-        const float pos      = (float) valueToProportionOfLength (getValue());
+        const auto mo        = sk::motion::animate (*this, (float) valueToProportionOfLength (getValue()), 0.002f);   // glides, glows, rings
+        const float pos      = mo.v;
         const float endAngle = startA + pos * (endA - startA);
         const bool hot       = isMouseOverOrDragging();
+        sk::motion::drawHalo (g, { cx, cy }, R + 2.0f, accent, mo.hot, mo.flash);
 
         if (grimoire::on())
         {

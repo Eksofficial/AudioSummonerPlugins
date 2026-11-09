@@ -782,6 +782,7 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     shownSlap = proc.raw (mp::Mode) > 0.5f;
     proc.getView (view);
     applyModeLayout();
+    sk::motion::finishEditor (*this, ambient);   // ambient layer + shift = fine on every slider
     startTimerHz (30);
 }
 
@@ -946,6 +947,7 @@ void MasonryAudioProcessorEditor::applyModeLayout()
 
 void MasonryAudioProcessorEditor::resized()
 {
+    ambient.setBounds (getLocalBounds());
     const int y = 472, h = 120;
     if (shownSlap)
     {

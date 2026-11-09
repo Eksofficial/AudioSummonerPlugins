@@ -6,6 +6,7 @@
 #include "WarbandParams.h"
 #include "WarbandProcessor.h"
 #include "Grimoire.h"
+#include "SkMotion.h"
 
 #if __has_include ("BinaryData.h")
  #include "BinaryData.h"
@@ -123,6 +124,12 @@ public:
         const float cy = (float) y + (float) h * 0.5f;
         const float x0 = minPos, x1 = (float) (x + w);
         juce::ignoreUnused (x1);
+        {
+            // glides to a new value, glows under the mouse, rings when it moved by itself (SkMotion.h)
+            const auto mo = sk::motion::animate (s, sliderPos, 0.3f);
+            sliderPos = mo.v;
+            sk::motion::drawHalo (g, { sliderPos, cy }, 7.0f, wt::brass, mo.hot, mo.flash);
+        }
 
         g.setColour (wt::border);
         g.fillRoundedRectangle ((float) x, cy - 2.0f, (float) w, 4.0f, 2.0f);
@@ -163,6 +170,18 @@ public:
 
         attachment = std::make_unique<juce::SliderParameterAttachment> (*state.getParameter (wb::paramInfo (paramIndex).id), slider, nullptr);
         slider.setDoubleClickReturnValue (true, wb::paramInfo (paramIndex).def);
+        sk::motion::SliderFeel::attach (slider);   // shift = fine
+    }
+
+    // click the value to type it
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        setMouseCursor (! dimmed && e.x >= getWidth() - valueW ? juce::MouseCursor::IBeamCursor : juce::MouseCursor::NormalCursor);
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! dimmed && e.x >= getWidth() - valueW && e.mouseWasClicked())
+            sk::motion::typeValue (*this, slider, label, [this] (double v) { return juce::String (v, wb::paramInfo (idx).decimals); });
     }
 
     void resized() override

@@ -176,6 +176,7 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
 
     shownBed = proc.isBedMode();
     applyModeLayout();
+    sk::motion::finishEditor (*this, ambient);   // ambient layer + shift = fine on every slider
     startTimerHz (30);
 }
 
@@ -224,6 +225,7 @@ void Upmix71AudioProcessorEditor::applyModeLayout()
 
 void Upmix71AudioProcessorEditor::resized()
 {
+    ambient.setBounds (getLocalBounds());
     const int x0   = 14;
     const int y    = 354;
     const int h    = 120;

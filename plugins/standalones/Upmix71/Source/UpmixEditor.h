@@ -44,6 +44,7 @@ public:
 
 private:
     brand::Hook brandHook { *this };   // a click on the logo / "Audio Summoner" / the version opens the website (Brand.h)
+    sk::motion::Ambient ambient { [] { return grimoire::on() ? grimoire::col::ember : fab::blue; } };   // quiet drifting motes behind the controls (SkMotion.h)
     void timerCallback() override;
     void styleChanged() override;
 

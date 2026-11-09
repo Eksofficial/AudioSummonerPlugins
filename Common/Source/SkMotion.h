@@ -409,5 +409,15 @@ namespace sk::motion
         bool hasGlow = false, wasOn = true;
         int glowTick = 0;
     };
+
+    // One call at the end of an editor's constructor: the ambient layer goes behind everything
+    // (resize it in resized() too) and every slider gets shift = fine.
+    inline void finishEditor (juce::Component& editor, Ambient& ambient)
+    {
+        editor.addAndMakeVisible (ambient);
+        ambient.setBounds (editor.getLocalBounds());
+        ambient.toBack();
+        decorateSliders (editor);
+    }
 }
 #endif
