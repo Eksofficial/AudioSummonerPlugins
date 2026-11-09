@@ -73,9 +73,89 @@ namespace hrb
     };
 
     //==========================================================================
+    // Editable routes (1.1). Motion 0 (Auto) is the composed behaviour and is never touched; any other
+    // motion steers the layer between its Start and End handles. Angles in radians (0 = ahead, + = right),
+    // distance 0..1 (1 = out in the speakers, towards 0 it fills the room), width 0..1.
+    enum Motion { mAuto, mStatic, mOrbitCw, mOrbitCcw, mConverge, mDiverge, mFrontToBack, mBackToFront };
+
+    struct RouteSpec { int motion = 0; double sAz = 0.0, eAz = 0.0, sD = 1.0, eD = 1.0, width = 1.0; };
+    struct Routes
+    {
+        RouteSpec r[kRoutes];
+        double subW = 1.0, boomW = 1.0;
+        bool custom (int i) const { return r[i].motion != 0; }
+    };
+
+    // how far apart a route's voices sit at 100 % width (radians)
+    inline constexpr double kRouteSpan[kRoutes] = { 3.1416, 2.6, 1.75, 2.1, 1.05, 1.05, 1.6, 2.6 };
+    // which way the path eases: build layers speed up as the hit nears, hit layers settle
+    inline constexpr bool kRouteDecel[kRoutes] = { false, false, false, false, false, true, true, true };
+    // what dragging a handle turns an Auto route into (the closest custom match to the composed behaviour)
+    inline constexpr int kRoutePromote[kRoutes] = { mOrbitCw, mConverge, mConverge, mStatic, mOrbitCw, mStatic, mStatic, mDiverge };
+
+    inline Routes routesFromParams (const float* p)
+    {
+        Routes R;
+        const double d2r = 3.14159265358979323846 / 180.0;
+        for (int r = 0; r < kRoutes; ++r)
+        {
+            RouteSpec& s = R.r[r];
+            s.motion = std::max (0, std::min (7, (int) std::lround (p[routeParam (r, fMotion)])));
+            s.sAz = clampd (p[routeParam (r, fStartAz)], -180.0, 180.0) * d2r;
+            s.eAz = clampd (p[routeParam (r, fEndAz)], -180.0, 180.0) * d2r;
+            s.sD = clampd (p[routeParam (r, fStartDist)] * 0.01, 0.0, 1.0);
+            s.eD = clampd (p[routeParam (r, fEndDist)] * 0.01, 0.0, 1.0);
+            s.width = clampd (p[routeParam (r, fWidth)] * 0.01, 0.0, 1.0);
+        }
+        R.subW = clampd (p[pSubWidth] * 0.01, 0.0, 1.0);
+        R.boomW = clampd (p[pBoomWidth] * 0.01, 0.0, 1.0);
+        return R;
+    }
+
+    // where a route's centre is at progress u (0..1): az, distance, and how open its voices still are (0..1)
+    struct RoutePt { double az = 0.0, dist = 1.0, open = 1.0; };
+
+    inline RoutePt routeAt (const RouteSpec& R, int motion, double u, bool decel)
+    {
+        const double pi = 3.14159265358979323846, twoPi = 2.0 * pi;
+        u = clampd (u, 0.0, 1.0);
+        const double slow = decel ? 1.0 - std::pow (1.0 - u, 1.6) : std::pow (u, 1.6);
+        const double e = motion == mBackToFront ? 1.0 - std::pow (1.0 - u, 1.6) : (motion == mFrontToBack ? std::pow (u, 1.6) : slow);
+        auto wrap01 = [&] (double a) { a = std::fmod (a, twoPi); if (a < 0.0) a += twoPi; return a; };
+        RoutePt p;
+        p.dist = R.sD + (R.eD - R.sD) * e;
+        switch (motion)
+        {
+            case mStatic: p.az = R.sAz; p.dist = R.sD; break;
+            case mOrbitCw:  { double sw = wrap01 (R.eAz - R.sAz); if (sw < 0.02) sw = twoPi; p.az = R.sAz + sw * e; break; }
+            case mOrbitCcw: { double sw = wrap01 (R.sAz - R.eAz); if (sw < 0.02) sw = twoPi; p.az = R.sAz - sw * e; break; }
+            default:
+            {
+                const double x = R.sD * std::sin (R.sAz) + (R.eD * std::sin (R.eAz) - R.sD * std::sin (R.sAz)) * e;
+                const double y = R.sD * std::cos (R.sAz) + (R.eD * std::cos (R.eAz) - R.sD * std::cos (R.sAz)) * e;
+                p.dist = std::min (1.0, std::sqrt (x * x + y * y));
+                p.az = p.dist > 1.0e-6 ? std::atan2 (x, y) : R.sAz;
+                if (motion == mConverge) p.open = 1.0 - e;
+                else if (motion == mDiverge) p.open = e;
+                break;
+            }
+        }
+        return p;
+    }
+
+    // one voice of route r at progress u; offset (-1..1) says where it sits among the layer's voices
+    inline RoutePt routeVoice (const RouteSpec& R, int motion, int r, double u, double offset, double spanScale)
+    {
+        RoutePt pt = routeAt (R, motion, u, kRouteDecel[r]);
+        pt.az = sk::wrapPi (pt.az + offset * pt.open * R.width * kRouteSpan[r] * spanScale);
+        return pt;
+    }
+
+    //==========================================================================
     // Everything a render depends on, from the parameters.
     struct Spec
     {
+        Routes routes;
         double lengthSec = 8.0, gapSec = 0.35, tailSec = 4.0;
         double intensity = 0.75, bright = 0.0, weight = 0.6, spread = 1.0, ownMix = 0.7;
         double lfeAmt = 0.5;
@@ -99,6 +179,7 @@ namespace hrb
         s.weight = clampd (p[pWeight] * 0.01, 0.0, 1.0);
         s.spread = clampd (p[pSpread] * 0.01, 0.0, 1.0);
         s.ownMix = clampd (p[pOwn] * 0.01, 0.0, 1.0);
+        s.routes = routesFromParams (p);
         s.lfeAmt = lfeAmt;
         s.seed = seed;
         return s;
@@ -245,6 +326,9 @@ namespace hrb
             hg = 0.55 + 0.6 * s.intensity;
             sprd = s.spread;
             lfeGain = 0.4 + 1.2 * s.lfeAmt;
+            for (int r = 0; r < kRoutes; ++r) { rc[r] = s.routes.custom (r); wA[r] = s.routes.r[r].width; }
+            for (auto& w : revW) w = 0.0;
+            for (auto& w : tailW) w = 0.0;
 
             Rng seedR; seedR.seed (s.seed * 2654435761u + 17u);
             for (auto& r : rN) r.seed (seedR.next());
@@ -271,8 +355,8 @@ namespace hrb
             scMod = 0.0; curSc = Pan(); tgtSc = Pan(); snapSc = true;
             // sub
             subPh = 0.0;
-            spatial.place (panSubL, -0.5236, 0.0, 1.0, 0.0);
-            spatial.place (panSubR, 0.5236, 0.0, 0.0, 1.0);
+            placeFront (panSubL, panSubR, s.routes.subW);
+            placeFront (panBoomL, panBoomR, s.routes.boomW);
             // inhale
             for (auto& l : lpIn) l.s = 0.0; for (auto& l : lpIn) l.c = sk::lpCoef (1800.0 * bf, sr);
             // hit
@@ -363,6 +447,12 @@ namespace hrb
                 const double sa = std::sin (spatial.azimuth (v));
                 sideSign[v] = sa >= 0 ? 1 : -1;
             }
+            // the "whole room" pan a route blends towards as its distance drops
+            diffuse = Pan();
+            int k = 0;
+            const int nvv = spatial.channels();
+            for (int v = 0; v < nvv; ++v) if (! isCtr[v]) ++k;
+            for (int v = 0; v < nvv; ++v) diffuse.g[v] = isCtr[v] || k == 0 ? 0.0 : 1.0 / std::sqrt ((double) k);
         }
 
         inline void add (int layer, double s, const Pan& p)
@@ -385,7 +475,81 @@ namespace hrb
             if (a > lv[layer][v]) lv[layer][v] = a;
         }
 
+        // the sub and the boom: front left / right, narrowed towards the centre by Width (100 % = as composed)
+        void placeFront (Pan& l, Pan& r, double w)
+        {
+            const double x = w < 0.9999 ? 0.5 * (1.0 - w) : 0.0;
+            spatial.place (l, -0.5236 * w, 0.0, 1.0, x);
+            spatial.place (r, 0.5236 * w, 0.0, x, 1.0);
+        }
+
         inline void placeAz (Pan& p, double az) { spatial.placePan (p, az, 0.0, clampd (std::sin (az), -1.0, 1.0)); }
+
+        // ---- editable routes ----
+        // towards the middle a point turns into a wide spread around you
+        inline void applyDist (Pan& p, double d) const
+        {
+            if (d >= 0.999) return;
+            d = std::max (0.0, d);
+            // (never fully flat: a signal fed equally to every speaker would be one glued signal in all of them)
+            const double b = 0.7 * std::sqrt (1.0 - d), a = std::sqrt (1.0 - b * b);
+            for (int i = 0; i < sk::MaxV; ++i) p.g[i] = a * p.g[i] + b * diffuse.g[i];
+        }
+
+        // one voice of a route at progress u; offset (-1..1) says where it sits among the layer's voices
+        inline void routedPan (Pan& p, int r, double u, double offset, double spanScale)
+        {
+            const RouteSpec& R = sp.routes.r[r];
+            const RoutePt pt = routeVoice (R, R.motion, r, u, offset, spanScale);
+            placeAz (p, pt.az);
+            applyDist (p, pt.dist);
+        }
+
+        // per-speaker weights for a layer that is spread over the speakers (reverse swell, crack, tail):
+        // lobes at the route's voices, scaled to carry the same power as the composed weights in 'ref'
+        // (ref and out may be the same array)
+        void lobeWeights (int r, double u, double spanScale, const double* ref, double* out, int nv)
+        {
+            const RouteSpec& R = sp.routes.r[r];
+            const RoutePt pt = routeAt (R, R.motion, u, kRouteDecel[r]);
+            const double span = pt.open * R.width * kRouteSpan[r] * spanScale;
+            double ss = 0.0, rr = 0.0;
+            for (int v = 0; v < nv; ++v)
+            {
+                const double az = spatial.stereo() ? (v == 0 ? -0.5236 : 0.5236) : spatial.azimuth (v);
+                auto lobe = [&] (double c) { const double d = sk::wrapPi (az - c) / 0.7; return std::exp (-d * d); };
+                double w = span > 0.05 ? std::max (lobe (pt.az + span), lobe (pt.az - span)) : lobe (pt.az);
+                w = 0.1 + 0.9 * w;
+                w = pt.dist * w + (1.0 - pt.dist) * 0.55;
+                rr += ref[v] * ref[v];
+                out[v] = w;
+                ss += w * w;
+            }
+            const double k = ss > 1.0e-9 ? std::sqrt (rr / ss) : 0.0;
+            for (int v = 0; v < nv; ++v) out[v] *= k;
+        }
+
+        void updateCrack (double u)
+        {
+            const int nv = spatial.channels();
+            double ref[sk::MaxV] = {};
+            for (int v = 0; v < nv; ++v) ref[v] = cls[v] == 0 ? (isCtr[v] ? 1.0 : 0.85) : 0.0;
+            lobeWeights (rtCrack, u, 0.15 + 0.85 * sprd, ref, crackW, nv);
+        }
+
+        void updateBody (double u, bool snap)
+        {
+            const RouteSpec& R = sp.routes.r[rtBody];
+            const RoutePt pt = routeAt (R, R.motion, u, kRouteDecel[rtBody]);
+            const int nv = spatial.channels();
+            for (int m = 0; m < kModes; ++m)
+            {
+                placeAz (bodyTgt[m], sk::wrapPi (pt.az + bodyOff[m] * pt.open * R.width * kRouteSpan[rtBody] * (0.3 + 0.7 * sprd)));
+                applyDist (bodyTgt[m], pt.dist);
+                if (snap) bodyCur[m] = bodyTgt[m];
+            }
+            (void) nv;
+        }
 
         //======================================================================
         void control()
@@ -404,8 +568,9 @@ namespace hrb
                 const double k = 1.6 * (1.0 - r);
                 for (int s = 0; s < 2; ++s)
                 {
+                    if (rc[rtNoise]) { routedPan (tgtN[s], rtNoise, u, s == 0 ? -1.0 : 1.0, spr); continue; }
                     const double ph = orbPh + s * sk::pi;
-                    const double az = std::atan2 (r * std::sin (ph), k + r * std::cos (ph) + 1.0e-6);
+                    const double az = std::atan2 (r * wA[rtNoise] * std::sin (ph), k + r * wA[rtNoise] * std::cos (ph) + 1.0e-6);
                     placeAz (tgtN[s], az);
                 }
                 const double fc = c.nLo * std::pow (c.nHi / c.nLo, std::pow (u, 1.6)) * std::pow (2.0, 0.0);
@@ -421,7 +586,7 @@ namespace hrb
                 const double U = c.sClimb * std::pow (u, 1.35);
                 sk::shep::Voice vv[kShepV];
                 sk::shep::layout (U, kShepV, c.sNarrow, 0.0, vv);
-                const double w = std::pow (1.0 - u, 1.3) * spr;
+                const double w = std::pow (1.0 - u, 1.3) * spr * wA[rtShep];
                 const double lvl = (0.15 + 0.85 * std::pow (u, 1.1)) * c.shep * iG * 0.30;
                 for (int k = 0; k < kShepV; ++k)
                 {
@@ -429,12 +594,14 @@ namespace hrb
                     const double side = (k & 1) ? 1.0 : -1.0;
                     const double widthK = w * (0.6 + 0.4 * (double) (k % 3) / 2.0);
                     const double az = side * (0.25 + (2.75 - 0.25) * widthK);
+                    const double off = side * (0.6 + 0.4 * (double) (k % 3) / 2.0);
                     shF[k] = f; shAmpT[k] = vv[k].amp * lvl;
-                    placeAz (tgtS[k], az);
+                    if (rc[rtShep]) routedPan (tgtS[k], rtShep, u, off, spr); else placeAz (tgtS[k], az);
                     if (c.sPartner > 0.0)
                     {
                         shF[k + kShepV] = f * c.sPartner; shAmpT[k + kShepV] = vv[k].amp * lvl * 0.6;
-                        placeAz (tgtS[k + kShepV], -az * (0.8 + 0.2 * std::sin (u * 3.0 + k)));
+                        if (rc[rtShep]) routedPan (tgtS[k + kShepV], rtShep, u, -off * (0.8 + 0.2 * std::sin (u * 3.0 + k)), spr);
+                        else placeAz (tgtS[k + kShepV], -az * (0.8 + 0.2 * std::sin (u * 3.0 + k)));
                     }
                     else shAmpT[k + kShepV] = 0.0;
                 }
@@ -452,7 +619,14 @@ namespace hrb
                     if (isCtr[v]) w = 0.12;
                     w = 0.35 + (w - 0.35) * sprd;
                     if (cls[v] == 0 && ! isCtr[v]) w = 0.45 - 0.15 * sprd;
+                    if (cls[v] != 0 && ! isCtr[v]) w *= wA[rtRev];
                     revW[v] = w;
+                }
+                if (rc[rtRev])
+                {
+                    double ref[sk::MaxV];
+                    for (int v = 0; v < nv; ++v) ref[v] = spatial.stereo() ? 1.0 : revW[v];
+                    lobeWeights (rtRev, revR > 0 ? clampd ((double) (n - revStart) / revR, 0.0, 1.0) : 0.0, spr, ref, revW, nv);
                 }
                 pRate = c.pR0 * std::pow (c.pR1 * (0.7 + 0.6 * sprd) / c.pR0, std::pow (u, 1.1));
                 pGain = (0.25 + 0.75 * std::pow (u, 1.3)) * c.pulse * iG * 1.0 / (1.0 + pRate * 0.04);
@@ -465,8 +639,8 @@ namespace hrb
                 const double m = std::max (0.0, std::sin (scPh)); scMod = m * m * (0.35 + 0.65 * d);
                 const double f = 700.0 * std::pow (3.2, u) * bf;
                 for (int i = 0; i < 4; ++i) scRes[i].set (sr, f * scRatio[i], 0.09, 0.5 / (2.0 * (1.0 - std::exp (-6.9078 / (0.09 * sr)))) * (i == 0 ? 0.04 : 0.025));
-                const double az = 1.9 * std::sin (scPh * 0.37 + 1.0) * (1.0 - 0.6 * u) * (0.2 + 0.8 * sprd);
-                placeAz (tgtSc, az);
+                const double az = 1.9 * std::sin (scPh * 0.37 + 1.0) * (1.0 - 0.6 * u) * (0.2 + 0.8 * sprd) * wA[rtScrape];
+                if (rc[rtScrape]) routedPan (tgtSc, rtScrape, u, std::sin (scPh * 0.37 + 1.0), spr); else placeAz (tgtSc, az);
                 scG = std::pow (u, 1.5) * c.scrape * iG * 1.5;
                 if (snapSc) { curSc = tgtSc; snapSc = false; }
             }
@@ -483,9 +657,17 @@ namespace hrb
                 {
                     double g;
                     if (cls[v] == 0) g = isCtr[v] ? 0.3 : 1.0 + 0.4 * (1.0 - sprd);
-                    else g = 0.28 + (1.0 - 0.28) * open * (0.3 + 0.7 * sprd);
+                    else g = (0.28 + (1.0 - 0.28) * open * (0.3 + 0.7 * sprd)) * wA[rtTail];
                     tailW[v] = g;
                 }
+                if (rc[rtTail])
+                {
+                    double ref[sk::MaxV];
+                    for (int v = 0; v < nv; ++v) ref[v] = spatial.stereo() ? 1.0 : tailW[v];
+                    lobeWeights (rtTail, clampd (t / std::max (0.1, sp.tailSec), 0.0, 1.0), spr, ref, tailW, nv);
+                }
+                if (rc[rtCrack]) updateCrack (clampd (t / 0.15, 0.0, 1.0));
+                if (rc[rtBody]) updateBody (clampd (t / std::max (0.1, bodyMax), 0.0, 1.0), false);
             }
         }
 
@@ -527,7 +709,7 @@ namespace hrb
                     {
                         const double sL = (o[0] - o[2] + o[4] - o[6] + 0.5 * (o[1] - o[7])) * 0.55;
                         const double sR = (o[1] - o[3] + o[5] - o[7] + 0.5 * (o[2] - o[4])) * 0.55;
-                        addV (LRev, 0, sL * g * 1.6); addV (LRev, 1, sR * g * 1.6);
+                        addV (LRev, 0, sL * g * 1.6 * (rc[rtRev] ? revW[0] : 1.0)); addV (LRev, 1, sR * g * 1.6 * (rc[rtRev] ? revW[1] : 1.0));
                     }
                     else
                         for (int v = 0; v < nv; ++v) addV (LRev, v, o[(v * 3 + 1) & 7] * g * revW[v] * 1.1);
@@ -573,7 +755,8 @@ namespace hrb
             v->on = true; v->kind = c.pKind; v->amp = pGain * (0.85 + 0.3 * rP.uni());
             const double side = (pCount & 1) ? 1.0 : -1.0;
             const double az = side * (sk::pi * 0.88 * std::pow (1.0 - u, 1.2) * (0.2 + 0.8 * sprd) + 0.2 * (0.3 + 0.7 * sprd));
-            placeAz (v->pan, az);
+            if (rc[rtPulse]) routedPan (v->pan, rtPulse, u, side, 0.15 + 0.85 * sprd);
+            else placeAz (v->pan, az * wA[rtPulse]);
             v->env = 1.0;
             switch (v->kind)
             {
@@ -646,6 +829,7 @@ namespace hrb
             static const double decay[4] = { 1.1, 2.4, 0.55, 2.8 };
             const int kd = std::max (0, std::min (3, c.bKind));
             bodyMax = 0.0;
+            const bool bodyCustom = rc[rtBody];
             const double f0 = c.bF0 * std::pow (2.0, s.bright * 0.35 - 0.25 * s.weight);
             for (int m = 0; m < kModes; ++m)
             {
@@ -661,10 +845,15 @@ namespace hrb
                 if (m == 0) az = 0.0;
                 else if ((m & 1) == 0) az = ((m / 2) & 1 ? 1.0 : -1.0) * (0.2 + 0.1 * m);
                 else az = ((m / 2) & 1 ? 1.0 : -1.0) * (0.9 + 0.08 * m);
+                bodyOff[m] = az / 1.62;
                 az *= 0.3 + 0.7 * s.spread;
+                az *= wA[rtBody];
                 placeAz (bodyPan[m], az);
             }
             bodyMax = bodyMax * 1.4 + 0.2;
+            (void) bodyCustom;
+            if (rc[rtBody]) updateBody (0.0, true);
+            if (rc[rtCrack]) updateCrack (0.0);
         }
 
         void hit (int tauI)
@@ -685,8 +874,8 @@ namespace hrb
                 const double s1 = sk::sin01 (boomPh), c1 = sk::sin01 (boomPh + 0.25);
                 const double h2 = 0.3 * sk::sin01 (2.0 * boomPh + 0.1), h2c = 0.3 * sk::sin01 (2.0 * boomPh + 0.6);
                 const double h3 = 0.12 * sk::sin01 (3.0 * boomPh);
-                add (LBoom, (s1 + h2 + h3) * A, panSubL);
-                add (LBoom, (c1 + h2c + h3) * A, panSubR);
+                add (LBoom, (s1 + h2 + h3) * A, panBoomL);
+                add (LBoom, (c1 + h2c + h3) * A, panBoomR);
                 if ((layerMask >> LBoom) & 1u) lfeAcc += s1 * A * 1.4;
                 send += (s1 + h2) * A * 0.12;
             }
@@ -701,7 +890,15 @@ namespace hrb
                 int nf = 0;
                 for (int v = 0; v < nv; ++v)
                 {
-                    if (cls[v] == 0)
+                    if (rc[rtCrack])
+                    {
+                        const double x = rCr[v].bip();
+                        const double y = (x - lpCr[v].process (x)) * env * cg * crackW[v];
+                        addV (LCrack, v, y);
+                        mono += y;
+                        if (crackW[v] > 0.25) ++nf;
+                    }
+                    else if (cls[v] == 0)
                     {
                         const double x = rCr[v].bip();
                         const double y = (x - lpCr[v].process (x)) * env * cg * (isCtr[v] ? 1.0 : 0.85);
@@ -711,7 +908,7 @@ namespace hrb
                     else if (presE > 1.0e-3 && ! spatial.stereo())
                     {
                         const double x = rPr[v].bip();
-                        addV (LCrack, v, lpPr[v].process (x) * presE * cg * 1.6 * (0.3 + 0.7 * sprd));
+                        addV (LCrack, v, lpPr[v].process (x) * presE * cg * 1.6 * (0.3 + 0.7 * sprd) * wA[rtCrack]);
                     }
                 }
                 send += mono * 0.7 / std::sqrt (std::max (1, nf));
@@ -725,7 +922,8 @@ namespace hrb
                 for (int m = 0; m < kModes; ++m)
                 {
                     const double y = bodyRes[m].process (ex);
-                    add (LBody, y, bodyPan[m]);
+                    if (rc[rtBody]) { sk::approach (bodyCur[m], bodyTgt[m], 0.006, nv); add (LBody, y, bodyCur[m]); }
+                    else add (LBody, y, bodyPan[m]);
                     bm += y;
                 }
                 send += bm * 0.6;
@@ -797,7 +995,11 @@ namespace hrb
         Pan curSc, tgtSc;
         // sub
         double subPh = 0, subF = 32, subG = 0;
-        Pan panSubL, panSubR, panOwn;
+        Pan panSubL, panSubR, panOwn, panBoomL, panBoomR, diffuse;
+        bool rc[kRoutes] = {};            // this route is edited (Motion is not Auto)
+        double wA[kRoutes] = {1, 1, 1, 1, 1, 1, 1, 1};   // each route's Width (Auto routes use it as a narrowing)
+        double crackW[sk::MaxV] = {}, bodyOff[kModes] = {};
+        Pan bodyCur[kModes], bodyTgt[kModes];
         // inhale
         sk::Lp1 lpIn[sk::MaxV];
         // hit

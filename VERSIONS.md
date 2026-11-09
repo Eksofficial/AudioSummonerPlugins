@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 2.3.2 | Corruption | 1.2.0 |
 | Inferno | 1.2.1 | Congregation | 1.1.2 |
 | Liturgy | 1.1.0 | Ono | 1.1.3 |
-| Harbinger | 1.0.0 | Grindstone | 1.1.0 |
+| Harbinger | 1.1.0 | Grindstone | 1.1.0 |
 | | | Tongues | 1.1.2 |
 | | | Ouroboros | 1.1.0 |
 | | | Farcall | 1.1.3 |
@@ -60,6 +60,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Harbinger 1.1.0: full-frame editor and editable speaker routes (2026-11-09, not built or auditioned yet)
+- New editor on the kit's big frame (`SkUI.h`, Grimoire in storm-blue and bone, Classic as dark ink). Pages BUILD, HIT, TAIL, SPACE, OUTPUT. A timeline of every layer (Noise sweep, Shepard rise, Pulses, Reverse swell, Scrape, Boom, Crack, Body, Tail) with the hit marker and a moving playhead; a circular 7.1 speaker map with a live dot per layer. Macro knobs (Length, Intensity, Brightness, Weight, Tail, Gap, Spread) sit under the map; Length swaps to Bars in Bars mode. Audition, ARM INPUT, NEW SEED and the drag-out chip on every page except SPACE.
+- **Editable speaker routes (new parameters, appended, automatable):** for 8 routes (`noise`, `shep`, `pulse`, `rev`, `scrape`, `crack`, `body`, `tail`) a Motion (Auto, Static, Orbit cw, Orbit ccw, Converge, Diverge, Front-to-back, Back-to-front), start and end angle (-180..180) and distance (0..100%), and Width; plus `sub_width` and `boom_width`. Select a layer from the map, its timeline lane or the list; drag its START and END handles; double-click resets; RESET ROUTE and RESET ALL on SPACE. Sub swell and Boom stay on the front pair plus LFE and only take Width. Edits apply to the next audition or render.
+- Defaults (Motion Auto) reproduce 1.0.0 exactly: 24 renders are bit-identical to the old engine. Live audition and file render now match exactly (two per-run weight arrays are reset at the start of a render).
+- Offline test passes: moved routes shift the left/right and front/rear energy as expected for all 8 routes; across all Characters in 7.1, 5.1 and stereo with edited routes there is no NaN, the hit sample and onset are unchanged, the gap stays silent, fold-down stays within 3 dB, and no two channels exceed 0.85 correlation. Route distance below 100% blends toward a wide spread but is capped so no two speakers get the same signal.
+- Not compiled here (no JUCE). Auto routes honour only Width. Front-to-back and Back-to-front differ only by easing plus the handles they set. The old about text is gone; tooltips remain.
 
 ### Liturgy 1.1.0: full-frame editor (2026-11-09, not built or auditioned yet)
 - New editor on the kit's big frame (`SkUI.h`, Grimoire in verdigris and old gold, Classic as dark ink): a map of a large centre gear (AWAKE value and state) with four small gears turning with input level, twelve radial vocoder-band bars, Cant syllable flashes and glitch tears; drag or wheel on the map sets Awakening. Pages VOICE, CANT, GLITCH, DEPTH, CHAMBER, OUTPUT; a knob strip (Awakening, Vocoder, Cant, Rite Choir) above the tabs; footer with latency, Intone, Ceiling and KEY. Delta Solo on OUTPUT.

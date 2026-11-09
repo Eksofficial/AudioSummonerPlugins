@@ -7,6 +7,12 @@
 
 namespace hrb
 {
+    // Editable routes (1.1): the layers that can be steered round the room. Each one has
+    // Motion, Start / End angle, Start / End distance and Width. Sub swell and Boom have a Width only.
+    constexpr int kRoutes = 8, kRouteFields = 6;
+    enum RouteId { rtNoise, rtShep, rtPulse, rtRev, rtScrape, rtCrack, rtBody, rtTail };
+    enum RouteField { fMotion, fStartAz, fEndAz, fStartDist, fEndDist, fWidth };
+
     enum ParamIndex
     {
         pCharacter,     // which kind of rise and impact
@@ -23,14 +29,21 @@ namespace hrb
         pFormat,        // channel layout of the rendered file
         pFollow,        // start with the host transport
         pOutput, pCeiling,
+        pRouteFirst,                                            // 8 routes x 6 fields (appended in 1.1; defaults = the composed behaviour)
+        pSubWidth = pRouteFirst + kRoutes * kRouteFields,       // front width of the sub swell
+        pBoomWidth,                                             // front width of the boom
         kNumParams
     };
+
+    constexpr int routeParam (int route, int field) { return pRouteFirst + route * kRouteFields + field; }
 
     enum Command { cmdPlay = 0, cmdArm = 1, cmdStop = 2 };
 
     inline const char* const kCharacters[] = { "Cinematic", "Horror", "Fantasy", "Sci-fi", "Epic Drums", "Bass Drop" };
     inline const char* const kLenModes[]   = { "Seconds", "Bars" };
     inline const char* const kFormats[]    = { "Auto (track)", "Stereo", "Binaural", "5.1", "7.1" };
+    inline const char* const kMotions[]    = { "Auto", "Static", "Orbit cw", "Orbit ccw", "Converge", "Diverge", "Front-to-back", "Back-to-front" };
+    inline const char* const kRouteNames[kRoutes] = { "Noise sweep", "Shepard rise", "Pulses", "Reverse swell", "Scrape", "Crack", "Body", "Tail" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -49,7 +62,58 @@ namespace hrb
         sk::toggle ("follow",  "Start with host", false),
         sk::cont ("output",    "Output", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont ("ceiling",   "Ceiling", -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::choice ("noise_motion", "Noise sweep motion", kMotions, 0),
+        sk::cont ("noise_startaz", "Noise sweep start angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont ("noise_endaz", "Noise sweep end angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont ("noise_startdist", "Noise sweep start distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("noise_enddist", "Noise sweep end distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("noise_width", "Noise sweep width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::choice ("shep_motion", "Shepard rise motion", kMotions, 0),
+        sk::cont ("shep_startaz", "Shepard rise start angle", -180.0f, 180.0f, 1.0f, 180.0f, 0, "deg"),
+        sk::cont ("shep_endaz", "Shepard rise end angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont ("shep_startdist", "Shepard rise start distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("shep_enddist", "Shepard rise end distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("shep_width", "Shepard rise width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::choice ("pulse_motion", "Pulses motion", kMotions, 0),
+        sk::cont ("pulse_startaz", "Pulses start angle", -180.0f, 180.0f, 1.0f, 180.0f, 0, "deg"),
+        sk::cont ("pulse_endaz", "Pulses end angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont ("pulse_startdist", "Pulses start distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("pulse_enddist", "Pulses end distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("pulse_width", "Pulses width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::choice ("rev_motion", "Reverse swell motion", kMotions, 0),
+        sk::cont ("rev_startaz", "Reverse swell start angle", -180.0f, 180.0f, 1.0f, 180.0f, 0, "deg"),
+        sk::cont ("rev_endaz", "Reverse swell end angle", -180.0f, 180.0f, 1.0f, 180.0f, 0, "deg"),
+        sk::cont ("rev_startdist", "Reverse swell start distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("rev_enddist", "Reverse swell end distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("rev_width", "Reverse swell width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::choice ("scrape_motion", "Scrape motion", kMotions, 0),
+        sk::cont ("scrape_startaz", "Scrape start angle", -180.0f, 180.0f, 1.0f, -90.0f, 0, "deg"),
+        sk::cont ("scrape_endaz", "Scrape end angle", -180.0f, 180.0f, 1.0f, 90.0f, 0, "deg"),
+        sk::cont ("scrape_startdist", "Scrape start distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("scrape_enddist", "Scrape end distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("scrape_width", "Scrape width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::choice ("crack_motion", "Crack motion", kMotions, 0),
+        sk::cont ("crack_startaz", "Crack start angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont ("crack_endaz", "Crack end angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont ("crack_startdist", "Crack start distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("crack_enddist", "Crack end distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("crack_width", "Crack width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::choice ("body_motion", "Body motion", kMotions, 0),
+        sk::cont ("body_startaz", "Body start angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont ("body_endaz", "Body end angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont ("body_startdist", "Body start distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("body_enddist", "Body end distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("body_width", "Body width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::choice ("tail_motion", "Tail motion", kMotions, 0),
+        sk::cont ("tail_startaz", "Tail start angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont ("tail_endaz", "Tail end angle", -180.0f, 180.0f, 1.0f, 180.0f, 0, "deg"),
+        sk::cont ("tail_startdist", "Tail start distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("tail_enddist", "Tail end distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("tail_width", "Tail width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("sub_width", "Sub swell width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("boom_width", "Boom width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
     };
+    static_assert (sizeof (kParams) / sizeof (kParams[0]) == kNumParams, "parameter table and enum disagree");
 
     inline const std::vector<sk::Preset>& presets()
     {
@@ -94,6 +158,29 @@ namespace hrb
             case pFollow:    return "Start the sound when the host starts playing, and stop it when the host stops.";
             case pOutput:    return "Output level of the sound (and the file).";
             case pCeiling:   return "Maximum output level (look-ahead limiter).";
+            case pSubWidth:  return "Front width of the sub swell. The sub and the boom live in the front left / right and the LFE only; they cannot be routed round the room, only narrowed towards the centre.";
+            case pBoomWidth: return "Front width of the boom. The sub and the boom live in the front left / right and the LFE only; they cannot be routed round the room, only narrowed towards the centre.";
+            default: break;
+        }
+        if (i >= pRouteFirst && i < pSubWidth)
+        {
+            const int r = (i - pRouteFirst) / kRouteFields;
+            switch ((i - pRouteFirst) % kRouteFields)
+            {
+                case fMotion:    return "How this layer travels between its Start and End handles on the speaker map. Auto is the composed route (nothing changes). Static stays at Start; Orbit goes round you; "
+                                        "Converge and Diverge glide while the layer closes to / opens from one point; Front-to-back and Back-to-front are straight passes (picking one also sets the handles).";
+                case fStartAz:   return "Where this layer starts, as an angle round you: 0 is straight ahead, + is to the right, 180 is behind. Drag the START handle on the speaker map, or set it here.";
+                case fEndAz:     return "Where this layer ends, as an angle round you: 0 is straight ahead, + is to the right, 180 is behind. Drag the END handle on the speaker map, or set it here.";
+                case fStartDist: return "How near the start is: 100 % is out in the speakers (a point), towards 0 % it spreads wide around you.";
+                case fEndDist:   return "How near the end is: 100 % is out in the speakers (a point), towards 0 % it spreads wide around you.";
+                case fWidth:     return r == rtRev || r == rtTail || r == rtCrack
+                                        ? "How wide this layer spreads round its route. 100 % is as composed; lower pulls it towards the front."
+                                        : "How far this layer's voices spread apart round its route. 100 % is as composed; lower pulls them together.";
+                default: break;
+            }
+        }
+        switch (i)
+        {
             default:         return "";
         }
     }

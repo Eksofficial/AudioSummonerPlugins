@@ -1,5 +1,6 @@
 // Offline test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch4/Harbinger/Source plugins/batch4/Harbinger/tests/t_harbinger.cpp
 #include <cstdio>
+#include <cstring>
 #include <chrono>
 #include <memory>
 #include "HarbingerDsp.h"
@@ -265,6 +266,213 @@ int main()
         printf ("follow host starts the sound: %s\n", act > 1000 ? "yes" : "NO");
         if (act <= 1000) ++fails;
     }
+
+    // ---- 6. regression: at default routes every render is bit-identical to the 1.0.0 engine (checksums taken from a copy of the 1.0.0 code)
+    {
+        static const unsigned long long expected[24] = {
+            0x3bbae3f78e978e11ull,
+            0x7a2119a670827ddfull,
+            0x9d57fc36e43861aeull,
+            0x7110de7ed0225945ull,
+            0x8a5a023723f2a943ull,
+            0x67af5ca3edff4fb3ull,
+            0xe8cbb14ab6624eb4ull,
+            0xc414b726c90670bbull,
+            0xeefb85606de790f9ull,
+            0xc3635c5a003f2279ull,
+            0x21c44674424c7229ull,
+            0x117747a6dd0ba635ull,
+            0x7b4853dc9a953fa0ull,
+            0x9245491b6cd5cb2dull,
+            0x2456a23681edf04full,
+            0x526932b837aefb45ull,
+            0x76e544d9f1533a7dull,
+            0x9ea8c207578cab7eull,
+            0x89e8c7326b6fd2c1ull,
+            0x000e5bca9ff72cfeull,
+            0x5b86f8dc7094a7f5ull,
+            0xedcb5b92ac58a6d9ull,
+            0x9f2eac0cf232412eull,
+            0x3073f69d282fc743ull,
+        };
+        auto fnv = [] (const RenderOut& ro)
+        {
+            unsigned long long h = 1469598103934665603ull;
+            for (auto& c : ro.ch) for (float v : c) { unsigned char b[4]; std::memcpy (b, &v, 4); for (int i = 0; i < 4; ++i) { h ^= b[i]; h *= 1099511628211ull; } }
+            return h;
+        };
+        auto own = ownSound (SR);
+        std::vector<float> meta { (float) SR, 1.0f, (float) own.size(), 0.6f, 0.6f };
+        int k = 0, bad = 0;
+        for (int fmt = 1; fmt <= 4; ++fmt)
+            for (int chr = 0; chr < 6; ++chr, ++k)
+            {
+                auto p = defaults();
+                p[pCharacter] = (float) chr; p[pSeconds] = chr == 0 ? 3.0f : 2.0f; p[pTail] = 2.0f; p[pFormat] = (float) fmt;
+                if (chr == 1) p[pSpread] = 30;
+                if (chr == 2) { p[pBright] = 40; p[pWeight] = 90; }
+                if (chr == 3) p[pGap] = 0.0f;
+                RenderOut ro; renderFile (p, 1000u + (unsigned) chr, SR, 0, 120.0, chr & 1 ? own : std::vector<float>(), chr & 1 ? meta : std::vector<float>(), nullptr, ro);
+                if (fnv (ro) != expected[k]) { printf ("  FAIL regression: fmt %d char %d differs from 1.0.0\n", fmt, chr); ++bad; }
+            }
+        printf ("\nregression vs 1.0.0 at default routes: %d of 24 renders differ\n", bad);
+        fails += bad;
+    }
+
+    // ---- 7. editing a route moves the sound
+    {
+        auto setRoute = [] (std::vector<float>& p, int r, int motion, float sAz, float eAz, float sD, float eD, float w)
+        {
+            p[(size_t) routeParam (r, fMotion)] = (float) motion; p[(size_t) routeParam (r, fStartAz)] = sAz; p[(size_t) routeParam (r, fEndAz)] = eAz;
+            p[(size_t) routeParam (r, fStartDist)] = sD; p[(size_t) routeParam (r, fEndDist)] = eD; p[(size_t) routeParam (r, fWidth)] = w;
+        };
+        // 7.1 file order: L R C LFE Lsr Rsr Lss Rss
+        auto side = [&] (const RenderOut& ro, int a, int b, double& L, double& R, double& F, double& B)
+        {
+            auto ch = [&] (int c) { double e = 0; for (int i = a; i < b && i < (int) ro.ch[(size_t) c].size(); ++i) e += (double) ro.ch[(size_t) c][(size_t) i] * ro.ch[(size_t) c][(size_t) i]; return e; };
+            L = ch (0) + ch (4) + ch (6); R = ch (1) + ch (5) + ch (7); F = ch (0) + ch (1) + ch (2); B = ch (4) + ch (5);
+        };
+        const int layerOf[kRoutes] = { LNoise, LShep, LPulse, LRev, LScrape, LCrack, LBody, LTail };
+        printf ("\nRoute edits (Cinematic 4 s, 7.1, layer solo): energy by side\n");
+        for (int r = 0; r < kRoutes; ++r)
+        {
+            double Lt[2], Rt[2], Ft[2], Bt[2];
+            RenderOut ref;
+            { auto p = defaults(); p[pFormat] = 4; p[pSeconds] = 4.0f; p[pTail] = 3.0f; renderFile (p, 5, SR, 0, 120.0, {}, {}, nullptr, ref, 1u << layerOf[r]); }
+            const bool hitLayer = r >= rtCrack;
+            for (int s = 0; s < 2; ++s)
+            {
+                auto p = defaults(); p[pFormat] = 4; p[pSeconds] = 4.0f; p[pTail] = 3.0f;
+                setRoute (p, r, mStatic, s == 0 ? -90.0f : 90.0f, 0, 100, 100, 0);
+                RenderOut ro; renderFile (p, 5, SR, 0, 120.0, {}, {}, nullptr, ro, 1u << layerOf[r]);
+                const int a = hitLayer ? ro.hit : 0, b = hitLayer ? (int) ro.ch[0].size() : ro.build;
+                side (ro, a, b, Lt[s], Rt[s], Ft[s], Bt[s]);
+                bool bad = false; for (auto& c : ro.ch) for (float v : c) if (! std::isfinite (v)) bad = true;
+                if (bad) { printf ("  FAIL NaN in route %s\n", kRouteNames[r]); ++fails; }
+                if (ro.hit != ref.hit) { printf ("  FAIL hit moved by route %s\n", kRouteNames[r]); ++fails; }
+            }
+            const bool ok = Lt[0] > 2.0 * Rt[0] && Rt[1] > 2.0 * Lt[1];
+            printf ("  %-14s left route: L %.4f R %.4f   right route: L %.4f R %.4f   %s\n", kRouteNames[r], Lt[0], Rt[0], Lt[1], Rt[1], ok ? "ok" : "FAIL");
+            if (! ok) ++fails;
+            RenderOut fr, rr; double l1, r1, f1, b1, l2, r2, f2, b2;
+            { auto p = defaults(); p[pFormat] = 4; p[pSeconds] = 4.0f; p[pTail] = 3.0f; setRoute (p, r, mStatic, 0, 0, 100, 100, 0); renderFile (p, 5, SR, 0, 120.0, {}, {}, nullptr, fr, 1u << layerOf[r]); }
+            { auto p = defaults(); p[pFormat] = 4; p[pSeconds] = 4.0f; p[pTail] = 3.0f; setRoute (p, r, mStatic, 180, 180, 100, 100, 0); renderFile (p, 5, SR, 0, 120.0, {}, {}, nullptr, rr, 1u << layerOf[r]); }
+            const int a = hitLayer ? fr.hit : 0, b = hitLayer ? (int) fr.ch[0].size() : fr.build;
+            side (fr, a, b, l1, r1, f1, b1); side (rr, a, b, l2, r2, f2, b2);
+            const bool ok2 = (b2 / std::max (1e-12, f2)) > 2.0 * (b1 / std::max (1e-12, f1));
+            printf ("  %-14s rear/front energy: front route %.3f, rear route %.3f   %s\n", kRouteNames[r], b1 / std::max (1e-12, f1), b2 / std::max (1e-12, f2), ok2 ? "ok" : "FAIL");
+            if (! ok2) ++fails;
+            RenderOut dd; double l3, r3, f3, b3;
+            { auto p = defaults(); p[pFormat] = 4; p[pSeconds] = 4.0f; p[pTail] = 3.0f; setRoute (p, r, mStatic, -90, -90, 0, 0, 0); renderFile (p, 5, SR, 0, 120.0, {}, {}, nullptr, dd, 1u << layerOf[r]); }
+            side (dd, a, b, l3, r3, f3, b3);
+            const double ratio = l3 / std::max (1e-12, r3);
+            const bool ok3 = ratio < Lt[0] / std::max (1e-12, Rt[0]) / 3.0 && ratio < 10.0 && ratio > 0.25;
+            printf ("  %-14s distance 0 L/R energy %.2f (was %.1f at the ring)   %s\n", kRouteNames[r], ratio, Lt[0] / std::max (1e-12, Rt[0]), ok3 ? "ok" : "FAIL");
+            if (! ok3) ++fails;
+        }
+        {
+            RenderOut w1, w0;
+            { auto p = defaults(); p[pFormat] = 4; renderFile (p, 5, SR, 0, 120.0, {}, {}, nullptr, w1, (1u << LBoom) | (1u << LSub)); }
+            { auto p = defaults(); p[pFormat] = 4; p[pBoomWidth] = 0; p[pSubWidth] = 0; renderFile (p, 5, SR, 0, 120.0, {}, {}, nullptr, w0, (1u << LBoom) | (1u << LSub)); }
+            auto en = [] (const RenderOut& r, int c) { double e = 0; for (float v : r.ch[(size_t) c]) e += (double) v * v; return e; };
+            const bool ok = en (w0, 2) > 5.0 * en (w1, 2) && std::abs (en (w0, 3) / en (w1, 3) - 1.0) < 0.2;
+            printf ("  sub/boom width 0: centre energy x%.0f, LFE energy x%.2f   %s\n", en (w0, 2) / std::max (1e-12, en (w1, 2)), en (w0, 3) / en (w1, 3), ok ? "ok" : "FAIL");
+            if (! ok) ++fails;
+        }
+        {
+            RenderOut a, b; double l1, r1, f1, b1, l2, r2, f2, b2;
+            { auto p = defaults(); p[pFormat] = 4; renderFile (p, 5, SR, 0, 120.0, {}, {}, nullptr, a, 1u << LShep); }
+            { auto p = defaults(); p[pFormat] = 4; p[routeParam (rtShep, fWidth)] = 20; renderFile (p, 5, SR, 0, 120.0, {}, {}, nullptr, b, 1u << LShep); }
+            side (a, 0, a.build, l1, r1, f1, b1); side (b, 0, b.build, l2, r2, f2, b2);
+            const bool ok = f2 / (l2 + r2) > f1 / (l1 + r1);
+            printf ("  Shepard width 20 %% (Auto): front share %.2f -> %.2f   %s\n", f1 / (l1 + r1), f2 / (l2 + r2), ok ? "ok" : "FAIL");
+            if (! ok) ++fails;
+        }
+    }
+
+    // ---- 8. edited routes everywhere: every Character, three layouts. No NaN, hit unchanged, no cancelling, no two channels glued together
+    {
+        auto setRoute = [] (std::vector<float>& p, int r, int motion, float sAz, float eAz, float sD, float eD, float w)
+        {
+            p[(size_t) routeParam (r, fMotion)] = (float) motion; p[(size_t) routeParam (r, fStartAz)] = sAz; p[(size_t) routeParam (r, fEndAz)] = eAz;
+            p[(size_t) routeParam (r, fStartDist)] = sD; p[(size_t) routeParam (r, fEndDist)] = eD; p[(size_t) routeParam (r, fWidth)] = w;
+        };
+        const char* setNames[4] = { "mixed motions", "all Static at the back", "all Static at the left, narrow", "orbit ccw, diverge, near" };
+        for (int set = 0; set < 4; ++set)
+            for (int fmt : { 4, 3, 1 })
+                for (int chr = 0; chr < 6; ++chr)
+                {
+                    auto p = defaults();
+                    p[pCharacter] = (float) chr; p[pSeconds] = 6.0f; p[pTail] = 3.0f; p[pFormat] = (float) fmt;
+                    for (int r = 0; r < kRoutes; ++r)
+                    {
+                        if (set == 0) { static const int mo[kRoutes] = { mOrbitCcw, mConverge, mBackToFront, mStatic, mOrbitCw, mFrontToBack, mDiverge, mDiverge };
+                                        setRoute (p, r, mo[r], (float) (-120 + 50 * r), (float) (150 - 40 * r), 100.0f, 60.0f, 80.0f); }
+                        else if (set == 1) setRoute (p, r, mStatic, 180, 180, 100, 100, 100);
+                        else if (set == 2) setRoute (p, r, mStatic, -90, -90, 100, 100, 10);
+                        else setRoute (p, r, r & 1 ? mDiverge : mOrbitCcw, 20, -40, 30, 10, 100);
+                    }
+                    if (set == 3) { p[pSubWidth] = 30; p[pBoomWidth] = 60; }
+                    RenderOut ro, base; char ctx[120];
+                    snprintf (ctx, sizeof ctx, "%s | %s | %s", setNames[set], fmt == 4 ? "7.1" : (fmt == 3 ? "5.1" : "stereo"), kCharacters[chr]);
+                    renderFile (p, 321, SR, 0, 120.0, {}, {}, nullptr, ro);
+                    { auto q = p; for (int r = 0; r < kRoutes; ++r) q[(size_t) routeParam (r, fMotion)] = 0; renderFile (q, 321, SR, 0, 120.0, {}, {}, nullptr, base); }
+                    const int nOut = (int) ro.ch.size();
+                    double pk = 0; bool bad = false;
+                    for (auto& c : ro.ch) for (float v : c) { if (! std::isfinite (v)) bad = true; pk = std::max (pk, (double) std::abs (v)); }
+                    if (bad) fail ("NaN/Inf", ctx);
+                    if (pk >= 1.0) fail ("peak >= 1", ctx);
+                    if (ro.hit != base.hit || ro.ch[0].size() != base.ch[0].size()) fail ("hit/length moved", ctx);
+                    auto onset = [&] (const RenderOut& r) { for (int i = r.hit - 8; i < r.hit + 400; ++i) { double m = 0; for (int c = 0; c < (int) r.ch.size(); ++c) if (c != 3) m = std::max (m, (double) std::abs (r.ch[(size_t) c][(size_t) i])); if (m > 1e-4) return i; } return -1; };
+                    if (std::abs (onset (ro) - onset (base)) > 1) fail ("hit onset moved", ctx);
+                    double pre = 0; for (int i = ro.hit - (int) (0.002 * SR); i < ro.hit; ++i) for (int c = 0; c < nOut; ++c) if (c != 3) pre = std::max (pre, (double) std::abs (ro.ch[(size_t) c][(size_t) i]));
+                    if (ro.gap > (int) (0.02 * SR) && pre > 1.0e-4) fail ("gap not silent", ctx);
+                    const int N = (int) ro.ch[0].size();
+                    std::vector<float> fl ((size_t) N), fr ((size_t) N), mono ((size_t) N);
+                    for (int i = 0; i < N; ++i)
+                    {
+                        auto g = [&] (int c) { return nOut > c ? ro.ch[(size_t) c][(size_t) i] : 0.0f; };
+                        if (nOut == 2) { fl[(size_t) i] = g (0); fr[(size_t) i] = g (1); }
+                        else if (nOut == 6) { fl[(size_t) i] = g (0) + 0.7071f * g (2) + 0.7071f * g (4); fr[(size_t) i] = g (1) + 0.7071f * g (2) + 0.7071f * g (5); }
+                        else { fl[(size_t) i] = g (0) + 0.7071f * g (2) + 0.7071f * g (6) + 0.5f * g (4); fr[(size_t) i] = g (1) + 0.7071f * g (2) + 0.7071f * g (7) + 0.5f * g (5); }
+                        mono[(size_t) i] = (fl[(size_t) i] + fr[(size_t) i]) * 0.70710678f;
+                    }
+                    const double sRms = std::sqrt (0.5 * (std::pow (rms (fl, 0, N), 2) + std::pow (rms (fr, 0, N), 2)));
+                    const double dB = 20 * std::log10 (std::max (1e-9, rms (mono, 0, N)) / std::max (1e-9, sRms));
+                    if (std::abs (dB) > 3.0) { char m[64]; snprintf (m, sizeof m, "mono vs stereo %.1f dB", dB); fail (m, ctx); }
+                    double maxC = 0; int ca = 0, cb = 0;
+                    for (int a = 0; a < nOut; ++a) for (int b = a + 1; b < nOut; ++b)
+                    { if (a == 3 || b == 3) continue; const double c = corr (ro.ch[(size_t) a], ro.ch[(size_t) b]); if (std::abs (c) > maxC) { maxC = std::abs (c); ca = a; cb = b; } }
+                    if (nOut > 2 && maxC > 0.85) { char m[96]; snprintf (m, sizeof m, "corr %s-%s = %.2f", nm (nOut, ca), nm (nOut, cb), maxC); fail (m, ctx); }
+                    if (chr == 0) printf ("%-52s peak %.3f  fold %+.1f dB  maxcorr %.2f\n", ctx, pk, dB, maxC);
+                }
+    }
+
+    // ---- 9. edited routes repeat with the seed, and a reused engine (live audition) renders the same as a fresh one (file)
+    {
+        auto p = defaults(); p[pFormat] = 4; p[pSeconds] = 3.0f; p[pTail] = 2.0f;
+        for (int r = 0; r < kRoutes; ++r) { p[(size_t) routeParam (r, fMotion)] = (float) (2 + r % 4); p[(size_t) routeParam (r, fStartAz)] = (float) (-100 + 30 * r); p[(size_t) routeParam (r, fEndAz)] = (float) (90 - 20 * r); p[(size_t) routeParam (r, fEndDist)] = 50; }
+        RenderOut a, b, c;
+        renderFile (p, 11, SR, 0, 120.0, {}, {}, nullptr, a); renderFile (p, 11, SR, 0, 120.0, {}, {}, nullptr, b); renderFile (p, 12, SR, 0, 120.0, {}, {}, nullptr, c);
+        const bool ok = a.ch == b.ch && a.ch != c.ch;
+        printf ("\nedited routes: seed repeats %s, other seed differs %s\n", a.ch == b.ch ? "yes" : "NO", a.ch != c.ch ? "yes" : "NO");
+        if (! ok) ++fails;
+        auto render = [&] (Core& core, const std::vector<float>& q, std::vector<double>& out)
+        {
+            const Spec s = specFromParams (q.data(), 120.0, 11, 0.5);
+            core.setMode (sk::OutMode::surround71);
+            core.beginPrep (s); while (! core.stepPrep (1 << 16)) {}
+            core.start (s, nullptr, 0, 1.0f);
+            double o[8]; out.clear();
+            while (core.running()) { core.process (o); for (int k = 0; k < 8; ++k) out.push_back (o[k]); }
+        };
+        std::vector<double> fresh, reused, junk;
+        { auto core = std::make_unique<Core>(); core->prepare (SR); render (*core, p, fresh); }
+        { auto core = std::make_unique<Core>(); core->prepare (SR); auto q = defaults(); q[pCharacter] = 3; q[pSeconds] = 2.0f; q[pSpread] = 40; render (*core, q, junk); render (*core, p, reused); }
+        printf ("live (reused engine) == file (fresh engine): %s\n", fresh == reused ? "yes" : "NO");
+        if (fresh != reused) ++fails;
+    }
+
     printf ("\n%s (%d failures)\n", fails ? "FAILED" : "ALL OK", fails);
     return fails ? 1 : 0;
 }
