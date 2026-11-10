@@ -277,13 +277,40 @@ namespace sk::motion
 namespace sk::motion
 {
     // ---- sliders: a glide, a hover glow and a flash, kept on the slider itself ----
-    struct SliderAnim : public juce::ReferenceCountedObject
+    // The glide / glow / flash for anything with a 0..1 position: sliders (via animate) or a plugin's own controls.
+    struct Tween
     {
         Ease e; Glow hot; Flash flash;
         float lastProportion = 0.0f;
         double last = 0.0;
         bool seen = false;
+
+        // target: the number being drawn; prop: the control's 0..1 value (to notice it moving by itself)
+        struct Pose { float v, hot, flash; };
+        Pose update (juce::Component& c, float target, float prop, bool hovering, bool dragging, float eps)
+        {
+            const bool anim = on();
+            const double now = juce::Time::getMillisecondCounterHiRes();
+            const float dt = seen ? (float) juce::jlimit (0.0, 0.05, (now - last) * 0.001) : 0.0f;
+            last = now;
+            bool moving = false;
+            if (dragging) { e.v = target; e.primed = true; }
+            else moving |= e.step (target, dt, 0.035f, eps, anim);
+            if (seen && anim && ! dragging && std::fabs (prop - lastProportion) > 0.004f) flash.fire();
+            lastProportion = prop;
+            moving |= hot.step (hovering, dt, anim);
+            moving |= anim && flash.step (dt);
+            seen = true;
+            if (moving)
+            {
+                juce::Component::SafePointer<juce::Component> sp (&c);
+                juce::MessageManager::callAsync ([sp] { if (sp != nullptr) sp->repaint(); });
+            }
+            return { e.v, hot.v, flash.v };
+        }
     };
+
+    struct SliderAnim : public juce::ReferenceCountedObject, public Tween {};
 
     inline SliderAnim& animOf (juce::Slider& s)
     {
@@ -294,7 +321,7 @@ namespace sk::motion
         return *a;
     }
 
-    struct Pose { float v, hot, flash; };
+    using Pose = Tween::Pose;
 
     // Call from a LookAndFeel draw function with the number being drawn (a 0..1 position for a
     // rotary, pixels for a linear slider). Returns the number to draw instead, plus the glow and
@@ -302,29 +329,8 @@ namespace sk::motion
     // presets, automation and double-click resets. Schedules its own repaints while moving.
     inline Pose animate (juce::Slider& s, float target, float eps)
     {
-        auto& a = animOf (s);
-        const bool anim = on();
-        const double now = juce::Time::getMillisecondCounterHiRes();
-        const float dt = a.seen ? (float) juce::jlimit (0.0, 0.05, (now - a.last) * 0.001) : 0.0f;
-        a.last = now;
-        const bool drag = s.isMouseButtonDown();
-        const float prop = (float) s.valueToProportionOfLength (s.getValue());
-
-        bool moving = false;
-        if (drag) { a.e.v = target; a.e.primed = true; }
-        else moving |= a.e.step (target, dt, 0.035f, eps, anim);
-        if (a.seen && anim && ! drag && std::fabs (prop - a.lastProportion) > 0.004f) a.flash.fire();
-        a.lastProportion = prop;
-        moving |= a.hot.step (s.isMouseOverOrDragging(), dt, anim);
-        moving |= anim && a.flash.step (dt);
-        a.seen = true;
-
-        if (moving)
-        {
-            juce::Component::SafePointer<juce::Component> sp (&s);
-            juce::MessageManager::callAsync ([sp] { if (sp != nullptr) sp->repaint(); });
-        }
-        return { a.e.v, a.hot.v, a.flash.v };
+        return animOf (s).update (s, target, (float) s.valueToProportionOfLength (s.getValue()),
+                                  s.isMouseOverOrDragging(), s.isMouseButtonDown(), eps);
     }
 
     // A soft glow behind a hot control and a ring that expands when it moved on its own.
@@ -451,6 +457,7 @@ namespace sk::motion
         if (is ("Loudmark"))      return { Style::ash,     14, 0.7f, 0.5f, false };
         if (is ("Downmix"))       return { Style::wisps,    6, 0.8f, 0.4f, false };
         if (is ("QuickSolo"))     return { Style::sparks,  10, 0.8f, 0.0f, false };
+        if (is ("Conjure"))       return { Style::sparks,  12, 1.2f, 0.25f, false };   // conjured glints rising
         return {};
     }
 

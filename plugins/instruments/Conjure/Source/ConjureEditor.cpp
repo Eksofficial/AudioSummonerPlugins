@@ -64,7 +64,10 @@ namespace
             auto r = getLocalBounds().toFloat();
             const float rad = big ? 30.0f : 19.0f;
             const juce::Point<float> c (r.getCentreX(), r.getY() + rad + 10.0f);
-            grimoire::sigilKnob (g, c, rad, range.convertTo0to1 (value), hovering || dragging, big, accent);
+            const float prop = range.convertTo0to1 (value);
+            const auto mo = tween.update (*this, prop, prop, hovering || dragging, dragging, 0.002f);   // glides, glows, rings (SkMotion.h)
+            sk::motion::drawHalo (g, c, rad + 4.0f, accent, mo.hot, mo.flash);
+            grimoire::sigilKnob (g, c, rad, mo.v, hovering || dragging, big, accent);
             g.setColour (gc::fg);
             g.setFont (grimoire::display (big ? 13.0f : 11.0f));
             g.drawText (label, juce::Rectangle<float> (r.getX(), c.y + rad + 9.0f, r.getWidth(), 14.0f), juce::Justification::centred, true);
@@ -105,6 +108,7 @@ namespace
         }
 
         juce::NormalisableRange<float> range { 0.0f, 1.0f };
+        sk::motion::Tween tween;
         float value = 0.0f, dflt = 0.0f, startProp = 0.0f;
         bool hovering = false, dragging = false;
     };
@@ -145,8 +149,15 @@ namespace
             const bool pick = choices.size() > 0 || toggle;
             if (! pick)
             {
+                const float prop = range.convertTo0to1 (value);
+                const auto mo = tween.update (*this, prop, prop, hovering, dragging, 0.002f);   // glides to a new value (SkMotion.h)
                 g.setColour (hovering ? gc::emberHi : gc::ember);
-                g.fillRoundedRectangle (bar.withWidth (juce::jmax (2.0f, bar.getWidth() * range.convertTo0to1 (value))), 2.0f);
+                g.fillRoundedRectangle (bar.withWidth (juce::jmax (2.0f, bar.getWidth() * mo.v)), 2.0f);
+                if (mo.flash > 0.01f)
+                {
+                    g.setColour (gc::emberHi.withAlpha (0.5f * mo.flash));
+                    g.drawRoundedRectangle (bar.expanded (1.0f + 2.0f * (1.0f - mo.flash)), 3.0f, 1.0f);
+                }
             }
             else if (toggle && value > 0.5f)
             {
@@ -173,7 +184,8 @@ namespace
             }
             set (e);
         }
-        void mouseDrag (const juce::MouseEvent& e) override { if (choices.size() == 0 && ! toggle) set (e); }
+        void mouseDrag (const juce::MouseEvent& e) override { dragging = true; if (choices.size() == 0 && ! toggle) set (e); }
+        void mouseUp (const juce::MouseEvent&) override { dragging = false; repaint(); }
         void mouseDoubleClick (const juce::MouseEvent&) override { if (choices.size() == 0 && ! toggle) change (dflt); }
 
     private:
@@ -200,8 +212,9 @@ namespace
             return s + (unit.isNotEmpty() ? " " + unit : juce::String());
         }
         juce::NormalisableRange<float> range { 0.0f, 1.0f };
+        sk::motion::Tween tween;
         float value = 0.0f, dflt = 0.0f;
-        bool hovering = false;
+        bool hovering = false, dragging = false;
     };
 
     //==========================================================================
@@ -481,6 +494,10 @@ namespace
             buildRender();
             helpText = {};
             showPage (page);
+            ambient.setLook (sk::motion::lookFor ("Conjure"));
+            addAndMakeVisible (ambient);   // quiet animated graphics behind everything (SkMotion.h)
+            ambient.setBounds (0, 0, kW, kH);
+            ambient.toBack();
             startTimerHz (20);
         }
 
@@ -1546,6 +1563,7 @@ namespace
 
         void layout()
         {
+            ambient.setBounds (0, 0, kW, kH);
             // header
             headerWidgets[0]->setBounds (330, 14, 34, 30);
             headerWidgets[1]->setBounds (368, 14, 300, 30);
@@ -2014,6 +2032,8 @@ namespace
         std::atomic<float> progress { 0.0f };
         juce::SpinLock resultLock;
         juce::String pendingResult, resultText;
+
+        sk::motion::Ambient ambient { [] { return gc::ember; }, {}, [] { return gc::fg; } };
 
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Content)
     };
