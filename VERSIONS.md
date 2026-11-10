@@ -52,7 +52,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Wayfarer | 1.1.0 |
 | | | Alembic | 1.1.0 |
 | | | Distance | 1.0.0 |
-| | | Quarrel | 1.1.0 |
+| | | Quarrel | 1.2.0 |
 | | | Plate | 1.1.0 |
 | | | Undercroft | 1.0.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.4.0 |
@@ -64,6 +64,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Quarrel 1.2.0: a second settings page (2026-11-10, not built or auditioned yet)
+- The settings drawer has a second page (a MORE / BACK button in its corner): **Height**, **Doppler**, **Dry** and Lock random are back. Sound, parameters and presets unchanged.
+- Kit (opt-in, `SkRite.h`): `Editor::settingsPage()` starts a second drawer page. Plugins that never call it draw and behave exactly as before (one page, no button), so no other plugin changes.
 
 ### Quarrel 1.1.0, Plate 1.1.0: export chip (2026-11-10, not built or auditioned yet)
 - A **DRAG VARIATIONS** chip under the circle renders the sound offline in the background (0.4 s after the last change) and drags the files into a DAW or game project; right-click saves copies. **Variations** (1 to 10) and **Length** (2 to 30 s) are new parameters (appended; old sessions load with 5 and 8 s). Variation k uses seed + k, so any file can be made again by typing its seed. Quarrel renders one shot per file (the Repeat sequence if Trigger is Repeat) and trims the quiet end; Plate walks for Length seconds, stops, and lets the last contacts ring out.

@@ -244,6 +244,10 @@ QuarrelEditor::QuarrelEditor (QuarrelProcessor& p)
     setting (pLength, "Length");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
+    settingsPage();
+    setting (pHeight, "Height");
+    setting (pDoppler, "Doppler");
+    setting (pDry, "Dry");
     outputSettings();
 
     dragChip.readyText = "DRAG VARIATIONS";

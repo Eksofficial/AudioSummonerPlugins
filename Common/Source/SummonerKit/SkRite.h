@@ -714,6 +714,8 @@ namespace sk::rite
             drawer.addButton (*dButtons.back());
             return dButtons.back().get();
         }
+        // opt-in: start a second page of settings (only if the first is full)
+        void settingsPage() { drawer.newPage(); }
         void outputSettings()
         {
             setting (proc.lockParam(), "Lock random");
@@ -809,9 +811,16 @@ namespace sk::rite
         // The settings drawer, over the circle.
         struct Drawer : public juce::Component
         {
-            Drawer() { addAndMakeVisible (close); }
-            void add (juce::Component& c) { addAndMakeVisible (c); comps.push_back (&c); resized(); }
+            Drawer()
+            {
+                addAndMakeVisible (close);
+                addChildComponent (more);
+                more.onClick = [this] { page = (page + 1) % (int) pages.size(); resized(); repaint(); };
+            }
+            void add (juce::Component& c) { addChildComponent (c); pages.back().push_back (&c); resized(); }
             void addButton (juce::Component& c) { addAndMakeVisible (c); btns.push_back (&c); resized(); }
+            // opt-in: the rows added after this go on a second page (a button in the corner flips between them)
+            void newPage() { if (! pages.back().empty()) pages.emplace_back(); resized(); }
             void paint (juce::Graphics& g) override
             {
                 const auto& P = pal();
@@ -820,18 +829,30 @@ namespace sk::rite
                 g.drawRect (getLocalBounds(), 1);
                 g.setColour (P.accent);
                 g.setFont (cinzel (13.0f).withExtraKerningFactor (0.3f));
-                g.drawText ("SETTINGS", 20, 14, 200, 18, juce::Justification::centredLeft, false);
+                g.drawText (pages.size() > 1 ? "SETTINGS  " + juce::String (page + 1) + " / " + juce::String ((int) pages.size()) : juce::String ("SETTINGS"),
+                            20, 14, 200, 18, juce::Justification::centredLeft, false);
             }
             void resized() override
             {
                 close.setBounds (getWidth() - 40, 12, 26, 26);
+                more.setVisible (pages.size() > 1);
+                more.setButtonText (page + 1 < (int) pages.size() ? "MORE" : "BACK");
+                more.setBounds (getWidth() - 40 - 8 - 84, 12, 84, 26);
                 int y = 52;
-                for (auto* c : comps) { c->setBounds (20, y, getWidth() - 40, 24); y += 30; }
+                for (int pi = 0; pi < (int) pages.size(); ++pi)
+                    for (auto* c : pages[(size_t) pi])
+                    {
+                        c->setVisible (pi == page);
+                        if (pi == page) { c->setBounds (20, y, getWidth() - 40, 24); y += 30; }
+                    }
                 int x = 20;
-                for (auto* b : btns) { b->setBounds (x, y + 8, 150, 34); x += 158; }
+                for (auto* b : btns) { b->setVisible (page == 0); b->setBounds (x, y + 8, 150, 34); x += 158; }
             }
             Glyph close { Glyph::close };
-            std::vector<juce::Component*> comps, btns;
+            RiteButton more { "MORE" };
+            std::vector<std::vector<juce::Component*>> pages { {} };
+            std::vector<juce::Component*> btns;
+            int page = 0;
         };
 
         struct About : public juce::Component
