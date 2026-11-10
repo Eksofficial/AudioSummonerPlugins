@@ -8,6 +8,10 @@ name: Build Cantrips III
 on:
   workflow_dispatch:
     inputs:
+      distance:
+        description: 'Distance'
+        type: boolean
+        default: false
       quarrel:
         description: 'Quarrel'
         type: boolean
@@ -26,6 +30,14 @@ on:
         default: false
 
 jobs:
+  distance:
+    if: ${{ inputs.distance }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Distance
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
   quarrel:
     if: ${{ inputs.quarrel }}
     uses: ./.github/workflows/build-plugin.yml

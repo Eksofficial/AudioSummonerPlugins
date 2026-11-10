@@ -498,6 +498,12 @@ rings spread outward with feedback; frost forms when frozen.
 # Cantrips III
 Rites for game-audio design (`SkRite.h`, group `plugins/cantrips3/`, workflow `build-cantrips3.yml`). All free; 1.0.0; not built or auditioned yet. Engines are plain C++ with offline tests in each `tests/`.
 
+## Distance - a sound far away, on the move or behind a barrier
+You stand in the middle of the map; **drag the lamp** to set **Distance** (a log scale, 1 to 300 m) and **Pan**. Level follows the inverse-distance law (**Rolloff**), **Air** closes the highs, and the sound arrives late (distance / 343 m/s), so a moving source gets a true **Doppler** shift (**Doppler** turns it down; 0 also removes the travel-time delay). The room tail (**Room**, **Room Size**) does not fall with distance, so the direct-to-room ratio does, and the stereo image narrows to a point as it goes.
+- **Motion**: Approach (Distance in to **Closest**), Recede, Pass By (from far, past you at Closest, away again, sweeping the image, also in binaural / 5.1 / 7.1). **GO** (or the automatable **Go** switch) starts it, **Travel** is its length, **Loop** repeats it. The speed is steady, so the pitch shift is physical.
+- **Barrier** (Door, Wall, Thick Wall, Glass, Underwater, Muffled) at **Occlusion**, gliding over **Transition** seconds (a low-pass pair, a high-pass and a level drop; Underwater adds a resonance and a slow wobble). **OPEN / CLOSE** flips between open and fully blocked.
+- Relation to Farcall: Farcall renders a static distance or barrier as a set of takes; Distance is the live, moving-source version (Doppler, pass-bys, surround position, a barrier that opens).
+
 ## Quarrel - projectile flybys and impacts
 A map from above. Each shot flies a straight path at a steady speed (**Speed**, **Range**, **Closest**, **Height**) in one of four **Paths** (left to right, right to left, toward you, away). The sound is made as it goes (noise body, hiss, whistle or tone, tumble, roar for fire) and heard through a moving delay (true Doppler, capped so very fast shots stay stable), with the level, air, pan and elevation of its position. **Projectiles**: Arrow, Crossbow Bolt, Bullet, Thrown Axe, Spear, Spell Bolt, Fireball, Throwing Star. **Size** is lower and heavier, **Spin** tumbles, **Crack** is the snap at the closest point (full strength above 343 m/s).
 - **Impact** (Wood, Flesh, Stone, Metal, Shield, Water, Ground) happens where the path ends and arrives after flight time plus its own travel time; **Impact Level**, **Ring** (how long it rings or splashes).

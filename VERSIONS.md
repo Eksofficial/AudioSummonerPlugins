@@ -51,6 +51,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Changeling | 1.1.0 |
 | | | Wayfarer | 1.1.0 |
 | | | Alembic | 1.1.0 |
+| | | Distance | 1.0.0 |
 | | | Quarrel | 1.0.0 |
 | | | Plate | 1.0.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.4.0 |
@@ -63,10 +64,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ## Changelog
 Newest first.
 
-### Quarrel 1.0.0, Plate 1.0.0 (2026-11-10, new, free; Cantrips III; not built or auditioned yet)
+### Distance 1.0.0, Quarrel 1.0.0, Plate 1.0.0 (2026-11-10, new, free; Cantrips III; not built or auditioned yet)
+- **Distance**: a sound far away, on the move or behind a barrier. Inverse-distance level (Rolloff), air absorption, real travel time (a moving source gets true Doppler), a room tail that does not fall with distance, a stereo image that narrows to a point. **Motion** (Approach, Recede, Pass By; GO or the automatable Go switch; Loop) at a steady speed, with the pass sweeping across stereo / binaural / 5.1 / 7.1. **Barrier** (Door, Wall, Thick Wall, Glass, Underwater, Muffled) glides over Transition seconds. 14 presets. The map: drag the lamp to set Distance and Pan. Overlaps Farcall (a static distance and barrier with a render set); Distance is the moving-source, live version.
 - **Quarrel**: projectile flyby and impact designer. 8 projectiles (Arrow, Crossbow Bolt, Bullet, Thrown Axe, Spear, Spell Bolt, Fireball, Throwing Star), 4 paths, Speed / Range / Closest / Height, Size, Spin, supersonic Crack; true Doppler, inverse-distance level, air, pan and elevation along the path; 7 impacts (Wood, Flesh, Stone, Metal, Shield, Water, Ground) that arrive after their own travel time; Fire button / Fire switch / Input Hits / Repeat; up to 6 shots at once; seeded Variation. 14 presets.
 - **Plate**: armour, cloth and gear foley from small events. 8 gears (Plate Armour, Chainmail, Leather Armour, Cloth & Robes, Coin Purse, Chains & Shackles, Keys & Buckles, Satchel & Bottles), 6 movements (Walk, Sneak, Run, Fight, Idle Shifting, Ride); pulses shake loose clusters of modal pings spread by Looseness, a rustle layer swells with each movement, creaks from leather / old gear; Effort, Weight, Wear, Stagger, Width; feet alternate sides; plays while the song plays, on Move, per Step, or from Input Hits. 16 presets.
-- Offline tests (each plugin's `tests/`) pass: no NaN, peaks under the ceiling in every output mode and every preset, seeds repeat; Quarrel: Doppler fall, pan crossing, impact arrives at flight + travel time, Crack only above Mach, Input Hits and Repeat count shots; Plate: pace and run speed, feet alternate, gears differ, Weight lowers, Wear darkens. CPU 2 to 3% in 7.1.
+- Offline tests (each plugin's `tests/`) pass: no NaN, peaks under the ceiling in every output mode and every preset, seeds repeat; Distance: level law -6 dB per doubling, delay = distance / 343, Doppler direction and size match the geometry, pass pans left to right, barrier glides; Quarrel: Doppler fall, pan crossing, impact arrives at flight + travel time, Crack only above Mach, Input Hits and Repeat count shots; Plate: pace and run speed, feet alternate, gears differ, Weight lowers, Wear darkens. CPU 2 to 3% in 7.1.
 - Kit unchanged. New group `plugins/cantrips3/` with `build-cantrips3.yml` (manual dispatch only). Editors are Rites (`SkRite.h`), not compiled here (no JUCE); first CI build is their first compile. No export / drag-out chip yet.
 
 ### Conjure 1.4.0: the other nine pages match the new look (2026-11-10, not auditioned yet)

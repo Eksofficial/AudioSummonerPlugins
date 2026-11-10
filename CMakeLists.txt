@@ -84,6 +84,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Wayfarer/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Alembic/plugin.cmake)
 
 # Cantrips III (game-audio design rites)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Distance/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Quarrel/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Plate/plugin.cmake)
 
