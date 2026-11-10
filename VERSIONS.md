@@ -41,7 +41,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Polymorph | 1.8.0 |
 | Descent | 1.3.0 | SirLongbody | 1.3.0 |
 | Legion | 2.4.0 | Corruption | 1.3.0 |
-| Inferno | 1.3.0 | Congregation | 1.2.0 |
+| Inferno | 1.3.0 | Congregation | 1.3.0 |
 | Liturgy | 1.2.0 | Ono | 1.2.0 |
 | Harbinger | 1.2.0 | Grindstone | 1.2.0 |
 | | | Tongues | 1.2.0 |
@@ -64,6 +64,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Congregation 1.3.0: your voice sings (2026-11-10, not built or auditioned yet)
+- **Your Voice**: drop a recording of a voice on the circle (or LOAD VOICE / FORGET VOICE in the settings) and the congregation sings it. In small background steps it reads the recording in 20 ms hops (level and YIN pitch), picks the steadiest, most voiced stretch (about 0.8 s), makes a seamless loop of it (an equal-power crossfade whose tail is slid in phase to the best match) and plays it into one ring. Every person reads the ring through their own pitch shifter, at the ratio of their note to the voice's pitch (folded to within about a fifth, then their own octave), with a slow chorus drift in delay; Fervour, Swell, Cadence, Distance, Discord, Key and Scale shape it as they do the invented voices (whisper stays breath, murmur is the voice in syllables, chant is it held). The recording is saved with the session (up to 20 s) and BIND LOOP renders with it. The voice ring is drawn round your heart.
+- New parameter **Your Voice** (0 to 100%, default 100, appended): with no recording loaded nothing changes. Two presets appended: Your Voice, Choir; Your Voice, Hushed. Vowel does not apply to your voice.
+- Offline test (`tests/t_cng.cpp`) passes: with no voice a 4-variant, 10 s render is bit-identical to 1.2.0 (checksum); the analysis finds a 180 Hz voice to 0.1 Hz and builds a 0.56 s loop (also while playing); a lone chanter lands on pitch classes of the scale in all 8 seeds; levels within 1.2 dB of the invented choir; seeds repeat; all presets and modes finite and under the ceiling; silent, tiny and noise recordings are safe. CPU 7.1 with 32 faithful: 8.7% (5.8% without a voice).
+- Kit unchanged (the plugin now keeps memory like Grindstone and Ouroboros).
 
 ### Matterize 1.3.1: build fix (2026-11-10)
 - `MatterizeUI.h` included `SkSigil.h` without its folder, which Matterize's include path does not have, so the Windows build stopped with C1083. It now includes `SummonerKit/SkSigil.h`, as its other kit headers do. No change to sound or look.

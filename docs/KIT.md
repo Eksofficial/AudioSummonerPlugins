@@ -90,7 +90,7 @@ engine).
   Bramble, Polymorph, Sir Longbody, Behemoth, Sieve, Sporedom.
 - Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall, Penrose, Changeling.
 - Kit, rites (Cantrips III, `SkRite.h`): Distance, Quarrel, Plate, Undercroft.
-- Memory (captured/loaded audio): Bramble, Castbound, Corruption, Farcall, Goblin Gate, Grindstone, Ouroboros, ONO, Tongues,
+- Memory (captured/loaded audio): Bramble, Castbound, Congregation, Corruption, Farcall, Goblin Gate, Grindstone, Ouroboros, ONO, Tongues,
   Hearth, Loot, Siegecraft, Legion.
 - Own code (pre-kit): Warband, Upmix71, Matterize, QuickSolo71, DownmixCheck, Loudmark, Masonry, Pan71, Hollow (see `STANDALONES.md`).
 

@@ -14,6 +14,7 @@ namespace cng
         pCadence, pSwell, pReact,
         pDry, pLevel, pCeiling,
         pLoop, pFollow,
+        pVoice,
         kNumParams
     };
 
@@ -41,6 +42,7 @@ namespace cng
         sk::cont   ("ceiling",  "Ceiling",   -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::choice ("loop",     "Loop Length",kLoops, 1),
         sk::cont   ("follow",   "Follow",     0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("voice",    "Your Voice", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -60,6 +62,8 @@ namespace cng
             { "Fervent Hymn",        { { pFaithful, 30 }, { pFervour, 100 }, { pDistance, 18 }, { pScale, 0 }, { pVowel, 10 }, { pSwell, 90 }, { pCadence, 16 } } },
             { "The Last Few",        { { pFaithful, 3 }, { pFervour, 70 }, { pDistance, 20 }, { pSwell, 50 }, { pDiscord, 35 }, { pCadence, 22 } } },
             { "Behind the Door",     { { pFaithful, 10 }, { pFervour, 30 }, { pDistance, 85 }, { pSwell, 35 }, { pCadence, 12 }, { pDiscord, 30 } } },
+            { "Your Voice, Choir",  { { pFaithful, 16 }, { pFervour, 100 }, { pDistance, 25 }, { pDiscord, 15 }, { pSwell, 35 }, { pCadence, 16 }, { pVoice, 100 } } },
+            { "Your Voice, Hushed", { { pFaithful, 10 }, { pFervour, 72 }, { pDistance, 55 }, { pDiscord, 25 }, { pSwell, 60 }, { pCadence, 12 }, { pVoice, 100 } } },
         };
         return p;
     }
@@ -83,6 +87,7 @@ namespace cng
             case pCeiling:  return "Maximum output level (look-ahead limiter).";
             case pLoop:     return "How long a loop BIND LOOP renders. Loops are seamless: the end is faded into the start.";
             case pFollow:   return "The congregation's volume follows your track: at 100% they are silent until your sound plays, and swell and fall with it. The opposite of Hush.";
+            case pVoice:    return "With a voice loaded (drop a recording on the circle, or LOAD VOICE in the settings): how much of the congregation's chant is your voice. Congregation finds the steadiest stretch of it, loops it seamlessly, and every person sings it on their own note of the key, a little detuned, from a breath of their own. 0 is the invented voices alone. Vowel does not apply to your voice, it brings its own.";
             default:        return "";
         }
     }

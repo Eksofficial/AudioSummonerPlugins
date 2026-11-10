@@ -13,13 +13,25 @@
 // so 5.1, 7.1 and binaural put them around you.
 //
 // It generates its own sound, so an offline render with no input gives a loop.
+//
+// Your Voice: a recording (memory slot 0, saved with the session) can sing the
+// chant instead of the invented voices. It is analysed in small steps in the
+// background (20 ms hops of level and YIN pitch), the steadiest, most voiced
+// stretch is chosen (about 0.8 s), made into a seamless loop (an equal-power
+// crossfade, its tail slid to the best match in phase) and played into one
+// shared ring. Every person reads that ring through their own pitch shifter,
+// at the ratio of their note to the voice's pitch (folded to within a fifth or so,
+// then their own octave), with a little slow drift in delay for a chorus. With no
+// voice loaded none of this runs and the sound is exactly as before.
 // No allocation in process().
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "CongregationParams.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <vector>
 
 namespace cng
 {
@@ -32,7 +44,9 @@ namespace cng
         struct View
         {
             float level = 0.0f, cycle = 0.0f, swell = 0.0f, hush = 0.0f, root = 0.0f;
-            int members = 12;
+            float voiceHz = 0.0f, voiceSec = 0.0f, analyseFrac = 1.0f, voiceAmt = 0.0f;
+            bool voiceReady = false, analysing = false;
+            int members = 12, memVersion = 0;
             std::array<MemberView, kMax> m {};
         };
 
@@ -45,6 +59,13 @@ namespace cng
             reverb.prepare (sr, 2.5, 41041u);
             envIn.set (sr, 0.01, 0.4);
             dcC = sk::lpCoef (18.0, sr);
+            cap = (int) (kMaxSeconds * sr);
+            mAudio.assign ((size_t) cap, 0.0f);
+            mMeta.assign ((size_t) 3, 0.0f);
+            loopBuf.assign ((size_t) (1.0 * sr) + 64, 0.0f);
+            hRms.assign ((size_t) kMaxHops, 0.0f);
+            hF0.assign ((size_t) kMaxHops, 0.0f);
+            voiceRing.init ((int) (0.5 * sr) + 64);
             regenerate (1u);
             reset();
         }
@@ -55,6 +76,8 @@ namespace cng
             reverb.reset(); limiter.reset();
             envIn.v = 0.0; hush = 0.0; follow = 1.0; dcS.fill (0.0); outLvl = 0.0;
             snap = true; ctl = 0;
+            voiceRing.clear(); loopPos = 0; voxHold = 0;
+            for (auto& m : mem) { m.vEnv = 0.0; m.vMix = 0.0; }
         }
 
         int getLatencySamples() const { return limiter.latency(); }
@@ -95,10 +118,56 @@ namespace cng
                 m.semiNow = m.semiTgt = 0.0;
                 m.freshPitch = true;
             }
+            // the voice's own draws (a second generator, so the invented voices stay exactly as they were)
+            sk::Rng vr; vr.seed (seed * 2246822519u + 3266489917u);
+            for (int i = 0; i < kMax; ++i)
+            {
+                auto& m = mem[(size_t) i];
+                m.vBase = sr * vr.range (0.06, 0.34);
+                m.vDepth = sr * vr.range (0.0004, 0.0016);
+                m.vLfoRate = vr.range (0.15, 0.6);
+                m.vLfoPh = vr.uni();
+                m.vSh.phi = vr.uni();
+                m.vRatio = 1.0;
+            }
             snap = true;
         }
 
         void setParams (const float* v) { for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i]; }
+
+        // ---- your voice (memory slot 0, saved with the session) ----
+        static constexpr int SLOTS = 1;
+        static constexpr double kMaxSeconds = 20.0;
+        int memSlots() const { return SLOTS; }
+        int memSlotCap() const { return cap; }
+        std::vector<float>& memAudio() { return mAudio; }
+        std::vector<float>& memMeta() { return mMeta; }
+        void setCaptureAllowed (bool) {}
+        void memorySwapped()
+        {
+            if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
+            {
+                mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
+                mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
+            }
+            ++memVersion;
+            startAnalysis();
+        }
+        // offline use: the voice as the processor packs it (rate, slots, length, peak, flag), analysed at once
+        void setVoice (const std::vector<float>& packedAudio, const std::vector<float>& packedMeta)
+        {
+            if (packedMeta.size() >= 5 && packedMeta[2] > 0.0f)
+            {
+                const double ratio = packedMeta[0] > 1000.0f ? packedMeta[0] / sr : 1.0;
+                const int srcLen = std::min ((int) packedMeta[2], (int) packedAudio.size());
+                const int len = std::min (cap, (int) (srcLen / ratio));
+                sk::resampleSinc (packedAudio.data(), srcLen, ratio, mAudio.data(), len);
+                mMeta[0] = (float) len; mMeta[1] = packedMeta[3]; mMeta[2] = packedMeta[4];
+            }
+            else { mMeta[0] = mMeta[1] = mMeta[2] = 0.0f; }
+            memorySwapped();
+            while (analysing) analyseStep (1 << 30);
+        }
 
         //======================================================================
         inline void process (double inL, double inR, double* out)
@@ -113,6 +182,14 @@ namespace cng
             spatial.begin (bus);
             const int nv = bus.n;
             double revIn = 0.0, sumOut = 0.0;
+
+            // your voice: one loop into one ring, shared by everyone
+            const bool voxOn = voiceReady && voxHold > 0;
+            if (voxOn)
+            {
+                voiceRing.push (loopBuf[(size_t) loopPos]);
+                if (++loopPos >= loopLen) loopPos = 0;
+            }
 
             for (int i = 0; i < kMax; ++i)
             {
@@ -131,6 +208,13 @@ namespace cng
 
                 double y = m.f[0].process (src) + 0.7 * m.f[1].process (src) + 0.45 * m.f[2].process (src);
                 y *= m.env * m.gain * m.act * hush * follow;
+                if (voxOn)
+                {
+                    const double v = m.vSh.process (voiceRing, m.vBaseNow);
+                    m.vEnv += (m.vEnvT - m.vEnv) * 0.0012;
+                    m.vMix += (m.vMixT - m.vMix) * 0.0012;
+                    y = y * (1.0 - m.vMix) + v * m.vEnv * m.gain * m.act * hush * follow * kVoiceGain;
+                }
                 m.lpS = m.lpC * m.lpS + (1.0 - m.lpC) * y;
                 y = m.lpS;
 
@@ -166,6 +250,9 @@ namespace cng
             v.hush = (float) hush;
             v.root = (float) rootHz;
             v.members = members;
+            v.voiceReady = voiceReady; v.analysing = analysing; v.voiceHz = (float) voiceHz; v.voiceAmt = (float) voxAmt;
+            v.voiceSec = (float) (loopLen / sr); v.memVersion = memVersion;
+            v.analyseFrac = analysing && nHops > 0 ? (float) hopI / (float) nHops : 1.0f;
             for (int i = 0; i < kMax; ++i)
             {
                 const auto& m = mem[(size_t) i];
@@ -179,6 +266,31 @@ namespace cng
     private:
         static constexpr int kCtl = 64;
         static constexpr double kTrim = 0.7;
+
+        // the kit's grain pitch shifter with a table for the window (32 of them run at once)
+        struct VShift
+        {
+            double phi = 0.0, inc = 0.0, win = 2000.0;
+            void setWindow (double samples) { win = std::max (64.0, samples); }
+            void setRatio (double ratio) { inc = (1.0 - ratio) / win; }
+            static const std::array<float, 1026>& table()
+            {
+                static const std::array<float, 1026> t = [] { std::array<float, 1026> a {}; for (int i = 0; i < 1026; ++i) a[(size_t) i] = (float) (0.5 - 0.5 * std::cos (6.283185307179586 * i / 1024.0)); return a; }();
+                return t;
+            }
+            static inline double hann (double p, const float* t) { const double x = p * 1024.0; const int i = (int) x; const double f = x - i; return t[i] + (t[i + 1] - t[i]) * f; }
+            inline double process (const sk::Ring& r, double baseDelay)
+            {
+                double p = phi + inc;
+                if (p >= 1.0) p -= 1.0;
+                if (p < 0.0) p += 1.0;
+                phi = p;
+                double p2 = p + 0.33333333; if (p2 >= 1.0) p2 -= 1.0;
+                double p3 = p + 0.66666667; if (p3 >= 1.0) p3 -= 1.0;
+                const float* t = table().data();
+                return (r.read (baseDelay + p * win) * hann (p, t) + r.read (baseDelay + p2 * win) * hann (p2, t) + r.read (baseDelay + p3 * win) * hann (p3, t)) * 0.66666667;
+            }
+        };
 
         struct Member
         {
@@ -196,6 +308,10 @@ namespace cng
             unsigned int noiseSeed = 1;
             bool freshPitch = true;
             sk::Pan pan, tgt;
+            // your voice
+            VShift vSh;
+            double vBase = 0.0, vBaseNow = 0.0, vDepth = 0.0, vLfoRate = 0.3, vLfoPh = 0.0, vRatio = 1.0;
+            double vEnv = 0.0, vEnvT = 0.0, vMix = 0.0, vMixT = 0.0;
         };
 
         // Formants (F1, F2, F3) of A, O, U, E, I.
@@ -222,6 +338,9 @@ namespace cng
             swellAmt = P (pSwell) * 0.01;
             reactAmt = P (pReact) * 0.01;
             followAmt = P (pFollow) * 0.01;
+            voxAmt = P (pVoice) * 0.01;
+            if (voiceReady && voxAmt > 0.001) voxHold = 200; else if (voxHold > 0) --voxHold;
+            analyseStep (2048);
             dryAmt = P (pDry) * 0.01;
             outGain = sk::dbToLin (P (pLevel)) * kTrim / std::sqrt ((double) members) * 4.2;
             limiter.setCeiling (sk::dbToLin (P (pCeiling)));
@@ -295,6 +414,23 @@ namespace cng
                 m.envT = (m.wW * m.sylEnv * 1.0 + m.wM * m.sylEnv * 1.0 + m.wC * sustain) * (0.35 + 0.65 * (0.4 + 0.6 * (m.wC + m.wM * 0.5 + m.wW * 0.3)));
                 m.gain = (m.wW * 1.7 + m.wM * 1.1 + m.wC * 1.0);
 
+                // your voice: their note over the voice's pitch (folded near it), then their own octave
+                if (voiceReady && voxHold > 0)
+                {
+                    double r = fChant / (voiceHz > 0.0 ? voiceHz : rootHz);
+                    while (r < 0.75) r *= 2.0;
+                    while (r >= 1.5) r *= 0.5;
+                    r *= std::pow (2.0, m.octave / 12.0);
+                    m.vRatio += (r - m.vRatio) * (snap ? 1.0 : 0.1);
+                    m.vSh.setWindow (0.05 * sr);
+                    m.vSh.setRatio (m.vRatio);
+                    m.vLfoPh += dt * m.vLfoRate; m.vLfoPh -= std::floor (m.vLfoPh);
+                    m.vBaseNow = m.vBase + m.vDepth * sk::sin01 (m.vLfoPh);
+                    m.vEnvT = voxAmt * (m.wC * sustain + 0.7 * m.wM * m.sylEnv) * (0.35 + 0.65 * (0.4 + 0.6 * (m.wC + m.wM * 0.5 + m.wW * 0.3)));
+                    m.vMixT = voxAmt * std::min (1.0, m.wC + 0.7 * m.wM);
+                }
+                else { m.vEnvT = 0.0; m.vMixT = 0.0; }
+
                 // distance of this person
                 const double r = sk::clampd (dist * (0.55 + 0.9 * m.rank2), 0.0, 1.0);
                 m.radius = r;
@@ -333,8 +469,121 @@ namespace cng
             snap = false;
         }
 
+        //----------------------------------------------------------------------
+        // your voice: find the steadiest stretch and make it a loop (in small steps)
+        static constexpr int kMaxHops = 1100;
+        static constexpr double kVoiceGain = 0.4;
+
+        void startAnalysis()
+        {
+            voiceReady = false; analysing = false; hopI = 0; aPos = 0; loopLen = 0; voiceHz = 0.0;
+            const int n = std::min ((int) mMeta[0], cap);
+            if (mMeta[2] <= 0.0f || n < (int) (0.08 * sr)) return;
+            hop = std::max (64, (int) (0.02 * sr));
+            aN = n;
+            nHops = std::min (kMaxHops, aN / hop);
+            yin.prepare (sr);
+            analysing = true;
+        }
+
+        void analyseStep (int budget)
+        {
+            int done = 0;
+            while (analysing && done < budget)
+            {
+                if (hopI >= nHops) { chooseLoop(); analysing = false; break; }
+                double e = 0.0;
+                const float* a = mAudio.data() + aPos;
+                for (int i = 0; i < hop; ++i) { const double x = a[i]; e += x * x; yin.push (x); }
+                hRms[(size_t) hopI] = (float) std::sqrt (e / hop);
+                hF0[(size_t) hopI] = yin.voiced && yin.f0 > 40.0 ? (float) yin.f0 : 0.0f;
+                aPos += hop; ++hopI; done += hop;
+            }
+        }
+
+        void chooseLoop()
+        {
+            const int W = std::min (nHops, 40);
+            int best = 0;
+            if (nHops >= 5)
+            {
+                double bestScore = -1.0;
+                for (int s = 0; s + W <= nHops; ++s)
+                {
+                    double m = 0.0, v2 = 0.0, lm = 0.0, lv = 0.0; int vc = 0;
+                    for (int h = s; h < s + W; ++h) m += hRms[(size_t) h];
+                    m /= W;
+                    for (int h = s; h < s + W; ++h)
+                    {
+                        const double d = hRms[(size_t) h] - m; v2 += d * d;
+                        if (hF0[(size_t) h] > 0.0f) { lm += std::log2 ((double) hF0[(size_t) h]); ++vc; }
+                    }
+                    if (vc > 0) lm /= vc;
+                    for (int h = s; h < s + W; ++h)
+                        if (hF0[(size_t) h] > 0.0f) { const double d = std::log2 ((double) hF0[(size_t) h]) - lm; lv += d * d; }
+                    const double cv = m > 1.0e-6 ? std::sqrt (v2 / W) / m : 9.0;
+                    const double sd = vc > 1 ? std::sqrt (lv / vc) : 1.0;
+                    const double vf = (double) vc / W;
+                    const double score = std::sqrt (m + 1.0e-6) * (0.15 + vf) / (0.15 + cv + 4.0 * sd);
+                    if (score > bestScore) { bestScore = score; best = s; }
+                }
+            }
+            const int a0 = nHops >= 5 ? best * hop : 0;
+            const int Lw = nHops >= 5 ? W * hop : aN;
+
+            // the voice's pitch: the median of the voiced hops in the window
+            voiceHz = 0.0;
+            if (nHops >= 5)
+            {
+                std::array<float, 64> fv {}; int nf = 0;
+                for (int h = best; h < best + W && nf < 64; ++h) if (hF0[(size_t) h] > 0.0f) fv[(size_t) nf++] = hF0[(size_t) h];
+                if (nf >= W / 4) { std::sort (fv.begin(), fv.begin() + nf); voiceHz = fv[(size_t) (nf / 2)]; }
+            }
+
+            // a seamless loop: the tail of the window slides in phase to meet the head and is crossfaded into it
+            const int X = (int) (Lw * 0.3), N = Lw - X;
+            const float* in = mAudio.data();
+            int dBest = 0;
+            if (X > 64 && voiceHz > 0.0)
+            {
+                const int dmax = std::min ((int) (1.5 * sr / voiceHz), (int) (0.02 * sr));
+                const int dHi = std::min (dmax, aN - (a0 + Lw)), dLo = -std::min (dmax, N - X > 0 ? N - X : 0);
+                double bestC = -1.0e30;
+                for (int d = dLo; d <= dHi; ++d)
+                {
+                    double c = 0.0;
+                    for (int i = 0; i < X; i += 4) c += (double) in[a0 + i] * (double) in[a0 + N + d + i];
+                    if (c > bestC) { bestC = c; dBest = d; }
+                }
+            }
+            double mean = 0.0;
+            for (int i = 0; i < N; ++i)
+            {
+                double x = in[a0 + i];
+                if (i < X)
+                {
+                    const double u = ((double) i + 0.5) / (double) X;
+                    x = x * std::sin (u * 1.5707963267948966) + (double) in[a0 + N + dBest + i] * std::cos (u * 1.5707963267948966);
+                }
+                loopBuf[(size_t) i] = (float) x; mean += x;
+            }
+            mean /= std::max (1, N);
+            double e = 0.0;
+            for (int i = 0; i < N; ++i) { loopBuf[(size_t) i] -= (float) mean; e += (double) loopBuf[(size_t) i] * loopBuf[(size_t) i]; }
+            const double g = e > 1.0e-12 ? 0.25 / std::sqrt (e / N) : 0.0;
+            for (int i = 0; i < N; ++i) loopBuf[(size_t) i] = (float) std::max (-1.5, std::min (1.5, loopBuf[(size_t) i] * g));
+            loopLen = std::max (1, N); loopPos = 0;
+            voiceReady = g > 0.0;
+        }
+
         //======================================================================
         double sr = 48000.0;
+        int cap = 0, memVersion = 0, nHops = 0, hopI = 0, aPos = 0, aN = 0, hop = 960, loopLen = 0, loopPos = 0, voxHold = 0;
+        bool voiceReady = false, analysing = false;
+        double voiceHz = 0.0, voxAmt = 1.0;
+        std::vector<float> mAudio, mMeta, loopBuf, hRms, hF0;
+        sk::Ring voiceRing;
+        sk::Yin yin;
         int ctl = 0, members = 12, scaleIdx = 0, moveTicks = 0;
         bool snap = true, moving = false;
         std::array<float, kNumParams> prm {};

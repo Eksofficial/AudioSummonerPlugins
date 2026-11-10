@@ -43,7 +43,11 @@ namespace
         "Cadence is how long one swell of the rite takes; Swell is how deep it goes; Hush quiets them when your track is loud.\n\n"
         "It plays live on the track (your sound passes through), and BIND LOOP renders a seamless loop of the length set in the settings: "
         "the end is faded into the start. Drag it out of the chip into your DAW or game project. Press REROLL for a different congregation; "
-        "Lock Randomness keeps one.";
+        "Lock Randomness keeps one.\n\n"
+        "Your voice: drop a recording of a voice on the circle (or LOAD VOICE in the settings) and the congregation sings it. Congregation finds the steadiest stretch of it, "
+        "makes a seamless loop of that, and every person sings it on their own note of the key, a little detuned, with a breath of their own. A held vowel, a hum, an \"ah\", "
+        "a few seconds of anyone speaking or singing works; a clean take with one steady note works best. Your Voice sets how much of the chant is yours (0 is the invented voices). "
+        "The recording is saved with the session, and BIND LOOP renders with it.";
 }
 
 juce::AudioProcessorEditor* CongregationTraits::createEditor (sk::SkProcessorBase& p)
@@ -53,6 +57,13 @@ juce::AudioProcessorEditor* CongregationTraits::createEditor (sk::SkProcessorBas
 }
 
 //==============================================================================
+void CongregationStage::filesDropped (const juce::StringArray& files, int, int)
+{
+    dropping = false;
+    for (auto& f : files)
+        if (sk::render::isAudioFile (f)) { if (onFile) onFile (juce::File (f)); return; }
+}
+
 CongregationStage::CongregationStage (CongregationProcessor& p) : Stage (p), typed (p) {}
 
 void CongregationStage::update (float)
@@ -153,6 +164,33 @@ void CongregationStage::draw (juce::Graphics& g)
         g.setColour (P.accent.withAlpha (0.9f));
         g.strokePath (tri, juce::PathStrokeType (1.0f));
     }
+
+    // your voice, drawn round your heart: a ring of its peaks, lit while it sings
+    if (! wave.empty())
+    {
+        const float amt = haveView ? view.voiceAmt : 1.0f;
+        const bool busy = haveView && view.analysing;
+        const int N = 72;
+        for (int i = 0; i < N; ++i)
+        {
+            const float a = kTwoPi * (float) i / (float) N;
+            const float pk = wave[(size_t) ((i * (int) wave.size()) / N)];
+            const float len = 2.0f + 9.0f * pk;
+            const auto p0 = onCircle (c, 17.0f, a), p1 = onCircle (c, 17.0f + len, a);
+            const float pulse = busy ? 0.5f + 0.5f * std::sin (t * 8.0f - (float) i * 0.3f) : 1.0f;
+            g.setColour (P.accent2.withAlpha ((0.25f + 0.55f * amt) * pulse));
+            g.drawLine (p0.x, p0.y, p1.x, p1.y, 1.1f);
+        }
+    }
+
+    if (dropping)
+    {
+        g.setColour (P.accent.withAlpha (0.18f));
+        g.fillEllipse (c.x - 150.0f, c.y - 150.0f, 300.0f, 300.0f);
+        g.setColour (P.accent2);
+        g.setFont (cinzel (13.0f).withExtraKerningFactor (0.2f));
+        g.drawText ("DROP A VOICE FOR THEM TO SING", juce::Rectangle<float> (c.x - 150.0f, c.y + 34.0f, 300.0f, 20.0f), juce::Justification::centred, false);
+    }
 }
 
 void CongregationStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
@@ -206,17 +244,20 @@ void LoopRender::request()
     const double loopSec = kLoopSeconds[juce::jlimit (0, 3, juce::roundToInt (params[(size_t) pLoop]))];
     const int pi = proc.getPresetIndex();
     const juce::String label = juce::isPositiveAndBelow (pi, proc.numPresets()) && ! proc.presetIsEdited() ? proc.presetName (pi) : juce::String ("Custom");
+    std::vector<float> voiceAudio, voiceMeta;
+    proc.readMemory (voiceAudio, voiceMeta);
     const auto folder = sk::render::renderFolder ("Congregation");
     const auto name = juce::File::createLegalFileName ("Congregation - " + label + " - " + kKeys[juce::jlimit (0, 11, juce::roundToInt (params[(size_t) pKey]))] + " "
                                                         + kScales[juce::jlimit (0, 4, juce::roundToInt (params[(size_t) pScale]))] + " - " + juce::String ((int) loopSec) + "s loop - "
                                                         + juce::Time::getCurrentTime().formatted ("%H%M%S") + "-" + juce::String (++renderCount));
     auto sess = session;
-    renderer.request ([params, sd, rate, loopSec, folder, name, sess] (juce::File& out, const std::atomic<bool>& cancel)
+    renderer.request ([params, sd, rate, loopSec, folder, name, sess, voiceAudio, voiceMeta] (juce::File& out, const std::atomic<bool>& cancel)
     {
         auto d = std::make_unique<Dsp>();
         d->prepare (rate);
         d->regenerate (sd);
         d->setOutput (sk::OutMode::stereo, 0.0);
+        if (voiceMeta.size() >= 5 && voiceMeta[2] > 0.0f) d->setVoice (voiceAudio, voiceMeta);   // your voice sings in the loop
         auto p = params;
         p[(size_t) pDry] = 0.0f;
         p[(size_t) pReact] = 0.0f;
@@ -269,7 +310,7 @@ void LoopRender::request()
 
 //==============================================================================
 CongregationEditor::CongregationEditor (CongregationProcessor& p)
-    : Editor (p, { "Congregation", kAbout, drawMark }), typed (p), stage (p), loop (p)
+    : Editor (p, { "Congregation", kAbout, drawMark }), typed (p), stage (p), loop (p), sound (p, cng::Dsp::kMaxSeconds)
 {
     setStage (stage);
 
@@ -299,6 +340,17 @@ CongregationEditor::CongregationEditor (CongregationProcessor& p)
     });
     loopButton->setButtonText ("Loop: " + juce::String (kLoops[juce::jlimit (0, 3, (int) std::lround (typed.getParam (pLoop)))]));
     loopButton->setTooltip ("Length of the loop BIND LOOP renders. Click to cycle 8, 16, 32, 64 s.");
+    stage.onFile = [this] (const juce::File& f)
+    {
+        juce::String err;
+        if (sound.load (f, err)) { msg = "Your voice: " + f.getFileNameWithoutExtension(); stage.wave = sound.wave(); }
+        else msg = err;
+        msgTicks = 40;
+    };
+    settingButton ("LOAD VOICE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 40; } else { msg = "Your voice: " + sound.soundName(); msgTicks = 40; } stage.wave = sound.wave(); }); })
+        ->setTooltip ("Choose a recording of a voice for the congregation to sing (you can also drop it on the circle).");
+    settingButton ("FORGET VOICE", [this] { sound.forget(); stage.wave = sound.wave(); })->setTooltip ("Go back to the invented voices.");
+    setting (pVoice, "Your voice");
     setting (pFollow, "Follow input");
     setting (pReact, "Hush");
     setting (pDry, "Dry");
@@ -314,6 +366,7 @@ void CongregationEditor::tick()
     if (stage.haveView)
     {
         const auto& v = stage.view;
+        if (sound.poll (v.memVersion)) stage.wave = sound.wave();
         // the dials glow with the part of the rite they shape
         nodes9[1]->lit = v.level;                        // fervour
         nodes9[8]->lit = v.swell;                        // swell
@@ -333,5 +386,6 @@ void CongregationEditor::status (juce::String& s)
     const auto list = loop.files();
     s = juce::String (kKeys[key]) + " " + kScales[scale] + "   .   " + (f < 0.25f ? "whispering" : (f < 0.6f ? "murmuring" : "chanting")) + "   .   "
         + juce::String ((int) std::lround (typed.getParam (pFaithful))) + " faithful   .   " + kLoops[juce::jlimit (0, 3, (int) std::lround (typed.getParam (pLoop)))] + " loop"
-        + (list.empty() ? "" : "   .   ready");
+        + (list.empty() ? "" : "   .   ready")
+        + (sound.hasSound() ? "   .   voice: " + sound.soundName() + (stage.haveView && stage.view.analysing ? " (listening...)" : "") : juce::String());
 }

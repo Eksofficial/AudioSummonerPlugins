@@ -37,7 +37,7 @@ set(SUMMONER_DESC_Sporedom "A mushroom village that grows while audio plays: its
 set(SUMMONER_DESC_Sieve "Automatic many-band cleaner: unmuddies, tames harshness, adds punch and presence at the same loudness")
 set(SUMMONER_DESC_Behemoth "Sub and octave weight locked to the pitch of any sound, without getting louder")
 set(SUMMONER_DESC_Corruption "Take any sound from clean to cursed in five stages")
-set(SUMMONER_DESC_Congregation "A chanting cult in your key, as seamless loops")
+set(SUMMONER_DESC_Congregation "A chanting cult in your key, as seamless loops; or drop in a voice and have the cult sing it")
 set(SUMMONER_DESC_Farcall "Distance, walls, corners and water: hear a sound far away")
 set(SUMMONER_DESC_Grindstone "Scrub through a sound by hand and turn a slice into a drone")
 set(SUMMONER_DESC_Ono "Creature voices for games: pick a creature and a sound, get takes")

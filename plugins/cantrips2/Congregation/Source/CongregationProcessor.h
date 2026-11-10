@@ -8,7 +8,7 @@ struct CongregationTraits
     using Dsp  = cng::Dsp;
     using View = cng::Dsp::View;
     static constexpr int kNumParams = cng::kNumParams;
-    static constexpr bool hasMemory = false;
+    static constexpr bool hasMemory = true;   // your voice is saved with the session
     static constexpr int kCeilingParam = cng::pCeiling;
     static const sk::ParamInfo* params() { return cng::kParams; }
     static const std::vector<sk::Preset>& presets() { return cng::presets(); }

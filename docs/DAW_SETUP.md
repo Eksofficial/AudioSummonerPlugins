@@ -49,7 +49,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Sieve | EQ, Dynamics | Automatic many-band cleaner: unmuddies, tames harshness, adds punch and presence at the same loudness |
 | Behemoth | Distortion, Filter | Sub and octave weight locked to the pitch of any sound, without getting louder |
 | Corruption | Distortion, Modulation | Take any sound from clean to cursed in five stages |
-| Congregation | Generator, Spatial | A chanting cult in your key, as seamless loops |
+| Congregation | Generator, Spatial | A chanting cult in your key, as seamless loops; or drop in a voice and have the cult sing it |
 | Farcall | Spatial, Filter, Reverb | Distance, walls, corners and water: hear a sound far away |
 | Grindstone | Pitch Shift, Generator | Scrub through a sound by hand and turn a slice into a drone |
 | Ono | Generator | Creature voices for games: pick a creature and a sound, get takes |

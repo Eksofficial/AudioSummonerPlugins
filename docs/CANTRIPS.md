@@ -370,6 +370,7 @@ clean one, and as the dial is now: **drag the stages** out of the chip into your
 them with a game variable (Wwise RTPC, FMOD parameter). Right-click the chip to save copies to a folder.
 
 ## Congregation - a cult in your score's key, as seamless loops
+(1.3.0: **Your Voice**, see the end of this section.)
 (Shown as CONGREGATION; 1.1.1.) You stand in the middle; up to 32 of the faithful stand around you, where the engine really
 puts them (near in a tight ring, far out in the dark), each with a candle that flares when they sing. Each has a voice
 (a sawtooth and breath through three formant filters), a pitch, a rhythm, a place and a distance.
@@ -383,6 +384,8 @@ puts them (near in a tight ring, far out in the dark), each with a candle that f
 - It plays live on the track (your sound passes through; Dry in the settings), in stereo, binaural, 5.1 and 7.1.
   **BIND LOOP** renders a **seamless loop** (8, 16, 32 or 64 s: the **Loop** button in the settings cycles it; the end is faded into the start) to
   drag out. **REROLL** gives a different congregation; Lock Randomness keeps one.
+
+**Your Voice (1.3.0)**: drop a recording of a voice on the circle (or LOAD VOICE in the settings) and the congregation sings it. The recording is read in 20 ms hops (level and pitch), the steadiest voiced stretch (about 0.8 s) becomes a seamless loop (a phase-matched crossfade), and every person reads that loop through their own pitch shifter at the ratio of their note to the voice's pitch (folded to within about a fifth, then their own octave), with a slow chorus drift. Whisper stays breath, murmur is the voice in syllables, chant is it held; Fervour, Swell, Cadence, Distance, Discord, Key and Scale work as before. **Your Voice** is how much of the chant is yours (0 = the invented voices); Vowel does not apply to it. A held vowel or hum works best. The recording is saved with the session (up to 20 s) and BIND LOOP renders with it.
 
 ## ONO - creature voices for games: pick who and what, get the takes
 (Shown as ONO; 1.1.2; free.) Ten **creatures** stand on the ring (Undead, Troll, Goblin, Orc, Ogre, Demon, Wraith, Beast,

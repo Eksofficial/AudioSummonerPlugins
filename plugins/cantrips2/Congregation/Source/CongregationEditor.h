@@ -3,6 +3,7 @@
 #include "CongregationProcessor.h"
 #include "SkRite.h"
 #include "SkRender.h"
+#include "SkRiteSound.h"
 #include <array>
 #include <vector>
 
@@ -12,10 +13,18 @@
 // carries a candle that flares when they sing. The cadence is a hand sweeping
 // the outer ring; the breath ring swells with the rite. Drag up and down to
 // raise their fervour, use the wheel for how many there are.
-class CongregationStage : public sk::rite::Stage
+class CongregationStage : public sk::rite::Stage, public juce::FileDragAndDropTarget
 {
 public:
     explicit CongregationStage (CongregationProcessor& p);
+
+    bool isInterestedInFileDrag (const juce::StringArray& files) override { return sk::rite::wantsAudio (files); }
+    void filesDropped (const juce::StringArray& files, int, int) override;
+    void fileDragEnter (const juce::StringArray&, int, int) override { dropping = true; }
+    void fileDragExit (const juce::StringArray&) override { dropping = false; }
+
+    std::function<void (const juce::File&)> onFile;
+    std::vector<float> wave;       // your voice's peaks, set by the editor
 
     cng::Dsp::View view {};
     bool haveView = false;
@@ -32,7 +41,7 @@ private:
     CongregationProcessor& typed;
     std::array<float, cng::Dsp::kMax> ampSm {}, azSm {}, radSm {};
     float swellSm = 0.0f, levelSm = 0.0f, startY = 0.0f;
-    bool dragging = false;
+    bool dragging = false, dropping = false;
 };
 
 //==============================================================================
@@ -70,6 +79,7 @@ private:
     CongregationProcessor& typed;
     CongregationStage stage;
     LoopRender loop;
+    sk::rite::SoundBox<CongregationProcessor> sound;
     sk::rite::DragSet chip;
     sk::rite::RiteButton* bindButton = nullptr;
     sk::rite::RiteButton* loopButton = nullptr;
