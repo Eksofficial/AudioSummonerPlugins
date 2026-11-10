@@ -87,6 +87,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Alembic/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Distance/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Quarrel/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Plate/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Undercroft/plugin.cmake)
 
 # Instruments (kit instrument layer, SkInstrument.h)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/instruments/Conjure/plugin.cmake)

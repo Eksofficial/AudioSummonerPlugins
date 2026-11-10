@@ -20,6 +20,10 @@ on:
         description: 'Plate'
         type: boolean
         default: false
+      undercroft:
+        description: 'Undercroft'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -51,5 +55,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Plate
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  undercroft:
+    if: ${{ inputs.undercroft }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Undercroft
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

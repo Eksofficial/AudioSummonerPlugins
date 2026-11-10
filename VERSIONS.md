@@ -54,6 +54,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Distance | 1.0.0 |
 | | | Quarrel | 1.0.0 |
 | | | Plate | 1.0.0 |
+| | | Undercroft | 1.0.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.4.0 |
 | Loudmark | 1.1.0 | Sporedom | 1.1.0 |
 | Masonry | 1.2.0 | | |
@@ -63,6 +64,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Undercroft 1.0.0 (2026-11-10, new, free; Cantrips III; not built or auditioned yet)
+- **Undercroft**: a cult's catacomb stretched into something endless and dim (a Backrooms mood in a fantasy cult setting), in three parts. **The place**: six chambers (Crypt, Nave, Cistern, Catacomb, Ossuary, The Between) each with an Fdn8 hall, walls (Dim) and a cold drone (partials, brown air, a hum); **Wrongness** wobbles the hall, beats a partial a hair out of tune against the drone and lets the air go missing. **The presences**: seeded footsteps on stone, doors (creak, thud), dragging, chanting through the walls, placed by **Nearness** (far is faint, dull and mostly echo), **Creep** walks them slowly closer and back (never past 88%); Presence, Activity and a level per kind. **The slip**: Slip (automatable switch, SLIP button, double-click the circle) dives the sound dark and ducked under a swelling pressure, pops, and comes up in Slip To, and back when switched off. 14 presets.
+- Offline test (`tests/t_ucr.cpp`) passes: no NaN and peaks under the ceiling in every preset and output mode, empty is silent, seeds repeat, every kind of happening fires and sits at a sane level, Nearness raises level about 20 dB, Creep walks 0 to 0.88 and falls back, chambers differ in tail (1.4 to 4.8 s), Wrongness makes the level dip, the slip darkens and ducks, arrives in the other chamber and returns. CPU about 3% in 7.1.
+- Kit unchanged. Editor is a Rite (`SkRite.h`), not compiled here (no JUCE). No export chip.
 
 ### Distance 1.0.0, Quarrel 1.0.0, Plate 1.0.0 (2026-11-10, new, free; Cantrips III; not built or auditioned yet)
 - **Distance**: a sound far away, on the move or behind a barrier. Inverse-distance level (Rolloff), air absorption, real travel time (a moving source gets true Doppler), a room tail that does not fall with distance, a stereo image that narrows to a point. **Motion** (Approach, Recede, Pass By; GO or the automatable Go switch; Loop) at a steady speed, with the pass sweeping across stereo / binaural / 5.1 / 7.1. **Barrier** (Door, Wall, Thick Wall, Glass, Underwater, Muffled) glides over Transition seconds. 14 presets. The map: drag the lamp to set Distance and Pan. Overlaps Farcall (a static distance and barrier with a render set); Distance is the moving-source, live version.
