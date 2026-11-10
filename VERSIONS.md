@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.2.0 | Gauntlet | 1.4.0 |
 | Upmix71 | 1.3.0 | Castbound | 1.2.0 |
-| Matterize | 1.3.0 | Leviathan | 1.4.0 |
+| Matterize | 1.3.1 | Leviathan | 1.4.0 |
 | Warband | 1.4.0 | Loot | 1.1.0 |
 | Beastiary | 1.3.0 | Lich | 1.6.0 |
 | Siegecraft | 1.10.0 | | |
@@ -64,6 +64,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Matterize 1.3.1: build fix (2026-11-10)
+- `MatterizeUI.h` included `SkSigil.h` without its folder, which Matterize's include path does not have, so the Windows build stopped with C1083. It now includes `SummonerKit/SkSigil.h`, as its other kit headers do. No change to sound or look.
 
 ### Quarrel 1.2.0: a second settings page (2026-11-10, not built or auditioned yet)
 - The settings drawer has a second page (a MORE / BACK button in its corner): **Height**, **Doppler**, **Dry** and Lock random are back. Sound, parameters and presets unchanged.

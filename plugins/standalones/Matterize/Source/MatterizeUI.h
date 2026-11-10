@@ -7,7 +7,7 @@
 #include "MatterizeParams.h"
 #include "Grimoire.h"
 #include "SkMotion.h"
-#include "SkSigil.h"
+#include "SummonerKit/SkSigil.h"
 
 // Palette. Classic: soft light panel on the left (white knobs, pale-blue arcs)
 // and a graphite-to-navy panel on the right. Grimoire: the Audio Summoner
