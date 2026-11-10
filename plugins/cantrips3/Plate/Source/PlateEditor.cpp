@@ -1,4 +1,5 @@
 #include "PlateEditor.h"
+#include "PlateRender.h"
 #include <algorithm>
 #include <cmath>
 
@@ -42,7 +43,32 @@ namespace
         "Effort is how hard the body moves, Weight how heavy the gear is (heavy is lower and rings longer), Wear how old and rusted it is (duller, damped, creaking), Rustle the level of the layer under the contacts. "
         "Stagger makes timing, force and pitch human; Width spreads the sound across the body, and the feet alternate left and right.\n\n"
         "It moves by itself while the song plays, or when Move is on, or once per Step. With Input Hits every hit on the track is a movement, which is how you play it to a character's footsteps. "
-        "Click the figure to make one movement. The same Seed and settings always make the same sound.";
+        "Click the figure to make one movement. The same Seed and settings always make the same sound."
+        "\n\nThe chip under the circle drags the sound out as files: Variations of them, Length seconds each, every one with its own seed (the same seed always makes the same file). They are rendered in the background a moment after you stop changing a setting.";
+}
+
+namespace
+{
+    using ExportSnap = sk::rite::ExportSet<PlateProcessor>::Snapshot;
+    using ExportOut = sk::rite::ExportSet<PlateProcessor>::Out;
+
+    // the render thread: every variation, with its own seed
+    bool exportJob (const ExportSnap& snap, const std::atomic<bool>& cancel, ExportOut& out)
+    {
+        const int n = juce::jlimit (1, 10, (int) std::lround (snap.params[(size_t) pVariations]));
+        const int seed = juce::jlimit (1, 9999, (int) std::lround (snap.params[(size_t) pSeed]));
+        const juce::String what = juce::String (kGears[juce::jlimit (0, kNumGears - 1, (int) std::lround (snap.params[(size_t) pGear]))]) + " "
+                           + kMoves[juce::jlimit (0, kNumMoves - 1, (int) std::lround (snap.params[(size_t) pMove]))];
+        out.rate = snap.rate;
+        for (int k = 0; k < n; ++k)
+        {
+            std::vector<float> L, R;
+            if (! plt::renderVariation (snap.params, snap.rate, k, cancel, L, R)) return false;
+            out.L.push_back (std::move (L)); out.R.push_back (std::move (R));
+            out.labels.push_back (what + " - seed " + juce::String (plt::variationSeed (seed, k)));
+        }
+        return true;
+    }
 }
 
 juce::AudioProcessorEditor* PlateTraits::createEditor (sk::SkProcessorBase& p)
@@ -162,7 +188,7 @@ void PlateStage::draw (juce::Graphics& g)
 
 //==============================================================================
 PlateEditor::PlateEditor (PlateProcessor& p)
-    : Editor (p, { "Plate", kAbout, drawMark }), typed (p), stage (p)
+    : Editor (p, { "Plate", kAbout, drawMark }), typed (p), stage (p), exportSet (p, "Plate", exportJob)
 {
     setStage (stage);
 
@@ -180,9 +206,19 @@ PlateEditor::PlateEditor (PlateProcessor& p)
     setting (pSensitivity, "Sensitivity");
     setting (pMoveOn, "Move");
     setting (pSeed, "Seed");
+    setting (pVariations, "Variations");
+    setting (pLength, "Length");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();
+
+    dragChip.readyText = "DRAG VARIATIONS";
+    dragChip.busyText = "RENDERING...";
+    dragChip.files = [this] { return exportSet.files(); };
+    dragChip.busy = [this] { return exportSet.busy(); };
+    dragChip.onDragged = [this] (const std::vector<juce::File>& f) { exportSet.keep (f); };
+    dragChip.setTooltip ("Drag every variation (a WAV of Length seconds each, every one with its own seed) into your DAW or game project. Right-click to save copies.");
+    setDragSet (dragChip);
 }
 
 void PlateEditor::nextGear()
@@ -198,6 +234,7 @@ void PlateEditor::nextGear()
 
 void PlateEditor::tick()
 {
+    exportSet.poll();
     if (stage.haveView)
     {
         nodes9[1]->lit = stage.view.act;

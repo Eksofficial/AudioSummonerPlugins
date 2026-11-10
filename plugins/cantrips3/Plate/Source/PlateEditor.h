@@ -2,6 +2,7 @@
 
 #include "PlateProcessor.h"
 #include "SkRite.h"
+#include "SkRiteExport.h"
 #include <array>
 
 //==============================================================================
@@ -44,5 +45,7 @@ private:
 
     PlateProcessor& typed;
     PlateStage stage;
+    sk::rite::ExportSet<PlateProcessor> exportSet;
+    sk::rite::DragSet dragChip;
     std::array<sk::rite::Node*, 9> nodes9 {};
 };

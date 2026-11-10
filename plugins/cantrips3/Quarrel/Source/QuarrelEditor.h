@@ -2,6 +2,7 @@
 
 #include "QuarrelProcessor.h"
 #include "SkRite.h"
+#include "SkRiteExport.h"
 #include <array>
 
 //==============================================================================
@@ -47,5 +48,7 @@ private:
 
     QuarrelProcessor& typed;
     QuarrelStage stage;
+    sk::rite::ExportSet<QuarrelProcessor> exportSet;
+    sk::rite::DragSet dragChip;
     std::array<sk::rite::Node*, 9> nodes9 {};
 };

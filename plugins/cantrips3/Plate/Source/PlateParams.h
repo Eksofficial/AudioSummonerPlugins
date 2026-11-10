@@ -12,6 +12,7 @@ namespace plt
         pStagger, pWidth,
         pTrigger, pSensitivity, pMoveOn, pStep,
         pSeed, pDry, pOutput, pCeiling,
+        pVariations, pLength,
         kNumParams
     };
 
@@ -44,6 +45,8 @@ namespace plt
         sk::cont   ("dry",         "Dry",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("output",      "Output",      -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",     "Ceiling",     -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::cont   ("variations", "Variations", 1.0f, 10.0f, 1.0f, 5.0f, 0, ""),
+        sk::cont   ("length",     "Length",     2.0f, 30.0f, 1.0f, 8.0f, 0, "s"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -92,6 +95,8 @@ namespace plt
             case pDry: return "Level of your own track (Input Hits: the track passes through when this is up).";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
+            case pVariations: return "How many variations the export renders, each with its own seed (the chip under the circle drags them all out at once).";
+            case pLength: return "The length of each exported file, in seconds. Quiet at the end is trimmed.";
             default: return "";
         }
     }

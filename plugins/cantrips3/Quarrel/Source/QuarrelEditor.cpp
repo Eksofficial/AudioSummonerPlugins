@@ -1,4 +1,5 @@
 #include "QuarrelEditor.h"
+#include "QuarrelRender.h"
 #include <algorithm>
 #include <cmath>
 
@@ -43,7 +44,32 @@ namespace
         "Speed, Range and Closest set the path (Closest is how near it comes). Size makes it bigger and lower, Spin makes it tumble, Crack is the snap of a fast pass. "
         "Impact Level and Ring set the hit and how long it rings or splashes. Variation makes every shot a little different (the same seed always makes the same sequence).\n\n"
         "Fire with the button or by clicking the map, with the Fire switch automated at a point in your song, from every hit on the track (Input Hits), or again and again (Repeat, while the song plays). "
-        "Up to six shots fly at once. Projectile, Path and Impact are in the settings.";
+        "Up to six shots fly at once. Projectile, Path and Impact are in the settings."
+        "\n\nThe chip under the circle drags the sound out as files: Variations of them, Length seconds each, every one with its own seed (the same seed always makes the same file). They are rendered in the background a moment after you stop changing a setting.";
+}
+
+namespace
+{
+    using ExportSnap = sk::rite::ExportSet<QuarrelProcessor>::Snapshot;
+    using ExportOut = sk::rite::ExportSet<QuarrelProcessor>::Out;
+
+    // the render thread: every variation, with its own seed
+    bool exportJob (const ExportSnap& snap, const std::atomic<bool>& cancel, ExportOut& out)
+    {
+        const int n = juce::jlimit (1, 10, (int) std::lround (snap.params[(size_t) pVariations]));
+        const int seed = juce::jlimit (1, 9999, (int) std::lround (snap.params[(size_t) pSeed]));
+        const juce::String what = juce::String (kProjectiles[juce::jlimit (0, kNumProjectiles - 1, (int) std::lround (snap.params[(size_t) pProjectile]))]) + " "
+                           + kPaths[juce::jlimit (0, kNumPaths - 1, (int) std::lround (snap.params[(size_t) pPath]))];
+        out.rate = snap.rate;
+        for (int k = 0; k < n; ++k)
+        {
+            std::vector<float> L, R;
+            if (! qrl::renderVariation (snap.params, snap.rate, k, cancel, L, R)) return false;
+            out.L.push_back (std::move (L)); out.R.push_back (std::move (R));
+            out.labels.push_back (what + " - seed " + juce::String (qrl::variationSeed (seed, k)));
+        }
+        return true;
+    }
 }
 
 juce::AudioProcessorEditor* QuarrelTraits::createEditor (sk::SkProcessorBase& p)
@@ -195,7 +221,7 @@ void QuarrelStage::draw (juce::Graphics& g)
 
 //==============================================================================
 QuarrelEditor::QuarrelEditor (QuarrelProcessor& p)
-    : Editor (p, { "Quarrel", kAbout, drawMark }), typed (p), stage (p)
+    : Editor (p, { "Quarrel", kAbout, drawMark }), typed (p), stage (p), exportSet (p, "Quarrel", exportJob)
 {
     setStage (stage);
 
@@ -213,12 +239,20 @@ QuarrelEditor::QuarrelEditor (QuarrelProcessor& p)
     setting (pTrigger, "Trigger");
     setting (pRate, "Repeat every");
     setting (pSensitivity, "Sensitivity");
-    setting (pDoppler, "Doppler");
     setting (pSeed, "Seed");
-    setting (pDry, "Dry");
+    setting (pVariations, "Variations");
+    setting (pLength, "Length");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();
+
+    dragChip.readyText = "DRAG VARIATIONS";
+    dragChip.busyText = "RENDERING...";
+    dragChip.files = [this] { return exportSet.files(); };
+    dragChip.busy = [this] { return exportSet.busy(); };
+    dragChip.onDragged = [this] (const std::vector<juce::File>& f) { exportSet.keep (f); };
+    dragChip.setTooltip ("Drag every variation (a WAV of Length seconds each, every one with its own seed) into your DAW or game project. Right-click to save copies.");
+    setDragSet (dragChip);
 }
 
 void QuarrelEditor::nextProjectile()
@@ -234,6 +268,7 @@ void QuarrelEditor::nextProjectile()
 
 void QuarrelEditor::tick()
 {
+    exportSet.poll();
     if (stage.haveView)
     {
         nodes9[0]->lit = juce::jlimit (0.0f, 1.0f, typed.getParam (pSpeed) / 400.0f);

@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <chrono>
 #include <vector>
-#include "QuarrelDsp.h"
+#include "QuarrelRender.h"
 
 static const double sr = 48000;
 static int fails = 0;
@@ -147,6 +147,22 @@ int main()
         const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
         printf ("CPU 7.1, 6 shots: %.2f %% of real time, peak %.3f\n", s / 10.0 * 100.0, o.peak);
         CHECK (! o.bad && o.peak < 1.0, "overload");
+    }
+    // export: variations are different, repeat by seed, finite, trimmed and faded
+    {
+        auto p = defaults(); p[qrl::pVariations] = 3; p[qrl::pLength] = 6;
+        std::atomic<bool> cancel { false };
+        std::vector<float> L0, R0, L1, R1, L0b, R0b;
+        bool ok = qrl::renderVariation (p, sr, 0, cancel, L0, R0) && qrl::renderVariation (p, sr, 1, cancel, L1, R1) && qrl::renderVariation (p, sr, 0, cancel, L0b, R0b);
+        CHECK (ok, "export render failed");
+        double pk = 0; bool bad = false; for (float v : L0) { if (! std::isfinite (v)) bad = true; pk = std::max (pk, (double) std::abs (v)); }
+        printf ("export: %.2f s, peak %.3f, ends at %.5f\n", L0.size() / sr, pk, std::abs (L0.back()));
+        CHECK (! bad && pk > 0.01 && pk < 1.0, "export level");
+        CHECK (L0 == L0b && R0 == R0b, "same variation differs");
+        CHECK (L0 != L1, "variations identical");
+        CHECK (L0.size() < (size_t) (14 * sr) && std::abs (L0.back()) < 1.0e-3f, "export not trimmed or faded");
+        std::atomic<bool> stop { true }; std::vector<float> a, b;
+        CHECK (! qrl::renderVariation (p, sr, 0, stop, a, b), "cancel ignored");
     }
     printf (fails ? "FAILED (%d)\n" : "all good\n", fails);
     return fails ? 1 : 0;
