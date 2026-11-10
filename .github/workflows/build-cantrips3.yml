@@ -1,0 +1,55 @@
+name: Build Cantrips III
+
+# Cantrips III (Rites for game-audio design). Builds only when you ask: Actions tab >
+# "Build Cantrips III" > Run workflow, tick the plugins you want (Windows always
+# builds), and optionally macOS / Linux. Each ticked plugin is its own job with
+# its own download.
+
+on:
+  workflow_dispatch:
+    inputs:
+      distance:
+        description: 'Distance'
+        type: boolean
+        default: false
+      quarrel:
+        description: 'Quarrel'
+        type: boolean
+        default: false
+      plate:
+        description: 'Plate'
+        type: boolean
+        default: false
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  distance:
+    if: ${{ inputs.distance }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Distance
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  quarrel:
+    if: ${{ inputs.quarrel }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Quarrel
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  plate:
+    if: ${{ inputs.plate }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Plate
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
