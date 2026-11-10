@@ -56,16 +56,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.2.0 | | |
 | Hollow | 1.1.0 | | |
 | Pan71 | 1.1.0 | Sieve | 1.3.0 |
-| Conjure | 1.3.0 | | |
+| Conjure | 1.4.0 | | |
 
 ## Changelog
 Newest first.
+
+### Conjure 1.4.0: the other nine pages match the new look (2026-11-10, not auditioned yet)
+Look only; sound, parameters and presets unchanged.
+- Every knob is now a gem (dark bezel, gold ring, a glowing arc that grows from the top for bipolar ones); value bars are a thin glowing track with a round thumb; choices and switches are pills; dropdowns are rounded wells; Evolve tiles are cards; the Mod source meters and the render progress bar glow like the rest.
+- Pages with nothing on them yet (Routes, Mods, an empty Rack) now say what to do.
+- Layers' FX bars no longer waste space on their one-letter names.
 
 ### Conjure 1.3.0: the Summon page redesigned around a seal (2026-11-10, not auditioned yet)
 Look only; sound, parameters and presets unchanged.
 - **Summon page**: a seal in the middle. SUMMON is its round button; each hit is drawn round the ring (time runs clockwise, the ring spans the sound itself), with embers and a soft glow that fade with Decay. The six macros are gems on either side with lines to the seal; they change the picture: Weight (ring size and peaks), Sparkle (embers), Grit (rough edge), Size (glow), Decay (trail length), Magic (colour, gold to violet, which also tints the rest of the window).
 - **Event cards** (ten, with glyphs; click loads the event's first preset and plays it), **Era** and **Mode** as pill choices, the **Master** strip as thin sliders, a slimmer keyboard, Spell name / Rune code as rounded wells in a right-hand column, a Last hit readout (take, voices, seed). The old Last hit bar scope is gone.
-- **All pages**: layered dark backdrop with a gilt frame, bookmark tabs with a glowing underline, the preset bar as a pill with arrows, buttons as pills, section headings with a fading rule. The other pages' knobs, bars and menus keep their old look for now.
+- **All pages**: layered dark backdrop with a gilt frame, bookmark tabs with a glowing underline, the preset bar as a pill with arrows, buttons as pills, section headings with a fading rule.
 - Rendered and checked offscreen with JUCE 8.0.6 (all ten pages); not tried in a DAW.
 
 ### All plugins: motion, fine control, click-free presets (2026-11-09, not built or auditioned yet)

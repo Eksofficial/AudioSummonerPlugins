@@ -242,6 +242,27 @@ namespace
     };
 
     //==========================================================================
+    // What to do on a page that has nothing on it yet (no routes, no mods).
+    class Hint : public juce::Component
+    {
+    public:
+        juce::String text;
+        Hint() { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override
+        {
+            const auto r = getLocalBounds().toFloat();
+            g.setColour (gc::bone.withAlpha (0.35f));
+            skin::diamond (g, r.getCentreX(), r.getCentreY() - 22.0f, 4.0f);
+            g.setColour (gc::bone.withAlpha (0.15f));
+            g.fillRect (r.getCentreX() - 90.0f, r.getCentreY() - 22.5f, 70.0f, 1.0f);
+            g.fillRect (r.getCentreX() + 20.0f, r.getCentreY() - 22.5f, 70.0f, 1.0f);
+            g.setColour (gc::muted);
+            g.setFont (grimoire::italic (16.0f));
+            g.drawFittedText (text, getLocalBounds().withTrimmedTop ((int) r.getCentreY() - 8), juce::Justification::centredTop, 3, 0.9f);
+        }
+    };
+
+    //==========================================================================
     // The seal: the SUMMON button at the centre of a ring that draws each hit as it sweeps round,
     // with the six macros standing at its sides (they are separate knobs; this draws the lines to them).
     class Seal : public juce::Component, private juce::Timer
@@ -488,7 +509,7 @@ namespace
         std::function<void (const juce::String&)> onHelp;
         juce::String label, help, unit;
         int decimals = 0;
-        bool signedShow = false, big = false, gem = false;
+        bool signedShow = false, big = false, gem = true;
         juce::Colour accent = gc::ember;
 
         void setRange (float lo, float hi, float def, float step = 0.0f, float skewCentre = 0.0f)
@@ -510,8 +531,8 @@ namespace
         void paintGem (juce::Graphics& g)
         {
             const auto r = getLocalBounds().toFloat();
-            const juce::Point<float> c (r.getCentreX(), r.getY() + 34.0f);
-            const float rad = 27.0f, prop = range.convertTo0to1 (value);
+            const float rad = big ? 27.0f : 19.0f, prop = range.convertTo0to1 (value);
+            const juce::Point<float> c (r.getCentreX(), r.getY() + (big ? 34.0f : 29.0f));
             const auto mo = tween.update (*this, prop, prop, hovering || dragging, dragging, 0.002f);
             const auto acc = skin::accent;
             const bool hot = hovering || dragging;
@@ -529,19 +550,19 @@ namespace
             g.setColour (juce::Colour (0xb3503024));
             g.strokePath (track, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             g.setColour (acc.withAlpha (hot ? 0.35f : 0.22f));
-            g.strokePath (val, juce::PathStrokeType (7.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.strokePath (val, juce::PathStrokeType (big ? 7.0f : 6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             g.setColour (acc);
-            g.strokePath (val, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.strokePath (val, juce::PathStrokeType (big ? 3.0f : 2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             g.setColour (gc::fg);
-            g.drawLine (c.x + std::sin (aVal) * 6.0f, c.y - std::cos (aVal) * 6.0f, c.x + std::sin (aVal) * (rad - 7.0f), c.y - std::cos (aVal) * (rad - 7.0f), 2.0f);
+            g.drawLine (c.x + std::sin (aVal) * 5.0f, c.y - std::cos (aVal) * 5.0f, c.x + std::sin (aVal) * (rad - 6.0f), c.y - std::cos (aVal) * (rad - 6.0f), big ? 2.0f : 1.8f);
             g.setColour (acc);
-            g.fillEllipse (c.x - 2.4f, c.y - 2.4f, 4.8f, 4.8f);
+            g.fillEllipse (c.x - 2.2f, c.y - 2.2f, 4.4f, 4.4f);
             g.setColour (gc::fg);
-            g.setFont (skin::cap (13.5f, 0.12f));
-            g.drawText (label.toUpperCase(), juce::Rectangle<float> (r.getX(), c.y + rad + 11.0f, r.getWidth(), 16.0f), juce::Justification::centred, true);
+            g.setFont (skin::cap (big ? 13.5f : 11.5f, 0.1f));
+            g.drawFittedText (label.toUpperCase(), juce::Rectangle<int> ((int) r.getX(), (int) (c.y + rad + (big ? 11.0f : 9.0f)), (int) r.getWidth(), 15), juce::Justification::centred, 1, 0.7f);
             g.setColour (hot ? gc::emberHi : gc::muted);
-            g.setFont (grimoire::body (13.0f));
-            g.drawText (text(), juce::Rectangle<float> (r.getX(), c.y + rad + 28.0f, r.getWidth(), 15.0f), juce::Justification::centred, true);
+            g.setFont (grimoire::body (big ? 13.0f : 12.0f));
+            g.drawText (text(), juce::Rectangle<float> (r.getX(), c.y + rad + (big ? 28.0f : 24.0f), r.getWidth(), 15.0f), juce::Justification::centred, true);
         }
 
         void paint (juce::Graphics& g) override
@@ -650,36 +671,45 @@ namespace
                 g.drawEllipse (xv - 5.0f, ty - 5.0f, 10.0f, 10.0f, 1.2f);
                 return;
             }
-            const float lw = juce::jmin (150.0f, r.getWidth() * 0.45f);
-            g.setColour (gc::muted);
-            g.setFont (grimoire::body (juce::jmin (12.0f, r.getHeight() - 3.0f)));
-            g.drawText (label, r.withWidth (lw - 4.0f), juce::Justification::centredLeft, true);
-            auto bar = r.withTrimmedLeft (lw).reduced (0.0f, juce::jmax (1.0f, r.getHeight() * 0.18f));
-            g.setColour (gc::bg);
-            g.fillRoundedRectangle (bar, 2.0f);
+            const auto acc = skin::accent;
             const bool pick = choices.size() > 0 || toggle;
-            if (! pick)
+            const float lw = labelWidth();
+            g.setColour (gc::fg.withAlpha (0.78f));
+            g.setFont (skin::cap (juce::jmin (11.5f, r.getHeight() - 3.0f), 0.08f));
+            g.drawFittedText (label.toUpperCase(), juce::Rectangle<int> (0, 0, (int) lw - 6, getHeight()), juce::Justification::centredLeft, 1, 0.75f);
+            auto area = r.withTrimmedLeft (lw);
+            if (pick)      // a choice or a switch: a pill you click
             {
-                const float prop = range.convertTo0to1 (value);
-                const auto mo = tween.update (*this, prop, prop, hovering, dragging, 0.002f);   // glides to a new value (SkMotion.h)
-                g.setColour (hovering ? gc::emberHi : gc::ember);
-                g.fillRoundedRectangle (bar.withWidth (juce::jmax (2.0f, bar.getWidth() * mo.v)), 2.0f);
-                if (mo.flash > 0.01f)
-                {
-                    g.setColour (gc::emberHi.withAlpha (0.5f * mo.flash));
-                    g.drawRoundedRectangle (bar.expanded (1.0f + 2.0f * (1.0f - mo.flash)), 3.0f, 1.0f);
-                }
+                const bool lit = toggle && value > 0.5f;
+                auto pr = area.reduced (0.0f, juce::jmax (1.0f, r.getHeight() * 0.1f));
+                g.setGradientFill (juce::ColourGradient (lit ? acc.withAlpha (0.38f) : juce::Colour (0xc0281812), 0.0f, pr.getY(), lit ? acc.withAlpha (0.14f) : juce::Colour (0xc0160d0a), 0.0f, pr.getBottom(), false));
+                g.fillRoundedRectangle (pr, pr.getHeight() * 0.5f);
+                g.setColour (lit ? acc : gc::bone.withAlpha (hovering ? 0.8f : 0.4f));
+                g.drawRoundedRectangle (pr.reduced (0.5f), pr.getHeight() * 0.5f, 1.0f);
+                g.setColour (gc::fg);
+                g.setFont (skin::cap (juce::jmin (12.0f, r.getHeight() - 4.0f), 0.05f));
+                g.drawText (text(), pr.reduced (8.0f, 0.0f), juce::Justification::centred, true);
+                return;
             }
-            else if (toggle && value > 0.5f)
-            {
-                g.setColour (gc::ember.withAlpha (0.7f));
-                g.fillRoundedRectangle (bar, 2.0f);
-            }
-            g.setColour (gc::line);
-            g.drawRoundedRectangle (bar, 2.0f, 1.0f);
-            g.setColour (pick && ! (toggle && value > 0.5f) ? gc::fg : (pick ? gc::ink : gc::fg));
-            g.setFont (grimoire::body (juce::jmin (12.0f, r.getHeight() - 3.0f)));
-            g.drawText (text(), bar.reduced (4.0f, 0.0f), pick ? juce::Justification::centred : juce::Justification::centredRight, true);
+            // a value: name, a thin track with a glowing fill and a round thumb, the number at the end
+            const float prop = range.convertTo0to1 (value);
+            const auto mo = tween.update (*this, prop, prop, hovering, dragging, 0.002f);
+            const float vw = 54.0f;
+            const float ty = r.getCentreY(), x0 = area.getX() + 5.0f, x1 = area.getRight() - vw - 4.0f, xv = x0 + (x1 - x0) * mo.v;
+            g.setColour (juce::Colour (0xb3503024));
+            g.fillRoundedRectangle (x0, ty - 1.5f, x1 - x0, 3.0f, 1.5f);
+            g.setColour (acc.withAlpha (0.3f));
+            g.fillRoundedRectangle (x0, ty - 3.0f, xv - x0, 6.0f, 3.0f);
+            g.setColour (acc);
+            g.fillRoundedRectangle (x0, ty - 1.5f, xv - x0, 3.0f, 1.5f);
+            sk::motion::drawHalo (g, { xv, ty }, 7.0f, acc, mo.hot, mo.flash);
+            g.setColour (gc::fg);
+            g.fillEllipse (xv - 5.0f, ty - 5.0f, 10.0f, 10.0f);
+            g.setColour (gc::bone);
+            g.drawEllipse (xv - 5.0f, ty - 5.0f, 10.0f, 10.0f, 1.2f);
+            g.setColour (hovering ? gc::emberHi : gc::muted);
+            g.setFont (grimoire::body (12.0f));
+            g.drawText (text(), juce::Rectangle<float> (x1 + 6.0f, r.getY(), vw + 2.0f, r.getHeight()), juce::Justification::centredRight, true);
         }
 
         void mouseEnter (const juce::MouseEvent&) override { hovering = true; if (onHelp) onHelp (help); repaint(); }
@@ -700,10 +730,16 @@ namespace
         void mouseDoubleClick (const juce::MouseEvent&) override { if (choices.size() == 0 && ! toggle) change (dflt); }
 
     private:
+        // short names (A, B, Mix) take just their own width; longer ones the usual share of the bar
+        float labelWidth() const
+        {
+            if (label.length() <= 4) return (float) juce::GlyphArrangement::getStringWidthInt (skin::cap (11.5f, 0.08f), label.toUpperCase()) + 14.0f;
+            return juce::jmin (150.0f, (float) getWidth() * 0.45f);
+        }
         void set (const juce::MouseEvent& e)
         {
-            const float lw = slim ? 5.0f : juce::jmin (150.0f, (float) getWidth() * 0.45f);
-            const float p = (e.position.x - lw) / juce::jmax (1.0f, (float) getWidth() - lw - (slim ? 5.0f : 0.0f));
+            const float lw = slim ? 5.0f : labelWidth() + 5.0f;
+            const float p = (e.position.x - lw) / juce::jmax (1.0f, (float) getWidth() - lw - (slim ? 5.0f : 58.0f));
             change (range.convertFrom0to1 (juce::jlimit (0.0f, 1.0f, p)));
         }
         void change (float v)
@@ -826,20 +862,21 @@ namespace
                 g.drawText (text ? text() : juce::String(), r.reduced (40.0f, 0.0f), juce::Justification::centred, true);
                 return;
             }
-            g.setColour (gc::bg);
-            g.fillRoundedRectangle (r, 2.0f);
-            g.setColour (hovering ? gc::ember : gc::line);
-            g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
+            const float rad = r.getHeight() <= 36.0f ? r.getHeight() * 0.5f : 8.0f;
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xc0281812), 0.0f, r.getY(), juce::Colour (0xc0120a08), 0.0f, r.getBottom(), false));
+            g.fillRoundedRectangle (r, rad);
+            g.setColour (hovering ? gc::bone.withAlpha (0.8f) : gc::bone.withAlpha (0.4f));
+            g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
             const bool two = label.isNotEmpty() && r.getHeight() >= 32.0f;
             if (two)
             {
                 g.setColour (gc::muted);
-                g.setFont (grimoire::body (10.5f));
-                g.drawText (label, r.withHeight (r.getHeight() * 0.42f).reduced (6.0f, 0.0f).translated (0.0f, 2.0f), juce::Justification::centredLeft, true);
+                g.setFont (grimoire::italic (11.5f));
+                g.drawText (label, r.withHeight (r.getHeight() * 0.42f).reduced (rad * 0.6f + 4.0f, 0.0f).translated (0.0f, 2.0f), juce::Justification::centredLeft, true);
             }
             g.setColour (dim ? gc::muted : gc::fg);
-            g.setFont (grimoire::display (13.0f));
-            g.drawText (text ? text() : juce::String(), two ? r.withTrimmedTop (r.getHeight() * 0.38f).reduced (6.0f, 0.0f) : r.reduced (6.0f, 0.0f),
+            g.setFont (skin::cap (13.0f, 0.04f));
+            g.drawText (text ? text() : juce::String(), two ? r.withTrimmedTop (r.getHeight() * 0.38f).reduced (rad * 0.6f + 4.0f, 0.0f) : r.reduced (rad * 0.6f + 4.0f, 0.0f),
                         juce::Justification::centredLeft, true);
             g.setColour (gc::ember);
             g.fillPath ([&] { juce::Path p; const float x = r.getRight() - 12.0f, y = r.getCentreY(); p.addTriangle (x - 4, y - 2, x + 4, y - 2, x, y + 3); return p; }());
@@ -1016,9 +1053,13 @@ namespace
         void paint (juce::Graphics& g) override
         {
             auto r = getLocalBounds().toFloat();
-            grimoire::panel (g, r);
-            if (hovering) { g.setColour (gc::ember.withAlpha (0.12f)); g.fillRoundedRectangle (r, 3.0f); }
-            if (current) { g.setColour (gc::ember); g.drawRoundedRectangle (r.reduced (1.0f), 3.0f, 1.5f); }
+            const auto acc = skin::accent;
+            g.setGradientFill (juce::ColourGradient (current ? acc.withAlpha (0.26f) : juce::Colour (0xc0281812), 0.0f, r.getY(), current ? acc.withAlpha (0.1f) : juce::Colour (0xc0160d0a), 0.0f, r.getBottom(), false));
+            g.fillRoundedRectangle (r, 8.0f);
+            if (hovering) { g.setColour (acc.withAlpha (0.1f)); g.fillRoundedRectangle (r, 8.0f); }
+            if (current) { g.setColour (acc.withAlpha (0.28f)); g.drawRoundedRectangle (r.expanded (1.5f), 9.0f, 3.0f); }
+            g.setColour (current ? acc : gc::bone.withAlpha (hovering ? 0.6f : 0.3f));
+            g.drawRoundedRectangle (r.reduced (0.5f), 8.0f, current ? 1.4f : 1.0f);
             g.setColour (gc::muted);
             g.setFont (grimoire::display (13.0f));
             g.drawText (juce::String (index + 1), r.reduced (10.0f, 6.0f).withHeight (16.0f), juce::Justification::centredLeft, false);
@@ -1163,16 +1204,20 @@ namespace
                 for (int i = 0; i < mSourceCount; ++i)
                 {
                     const auto r = juce::Rectangle<float> (530.0f + (float) (i % 5) * 98.0f, 146.0f + (float) (i / 5) * 40.0f, 90.0f, 30.0f);
-                    g.setColour (gc::muted); g.setFont (grimoire::body (11.0f));
-                    g.drawText (kModSources[i], r.withHeight (13.0f), juce::Justification::centredLeft, false);
-                    auto bar = r.withTrimmedTop (16.0f).withHeight (8.0f);
-                    g.setColour (gc::bg); g.fillRoundedRectangle (bar, 2.0f);
+                    g.setColour (gc::fg.withAlpha (0.8f)); g.setFont (skin::cap (11.0f, 0.06f));
+                    g.drawText (juce::String (kModSources[i]).toUpperCase(), r.withHeight (13.0f), juce::Justification::centredLeft, false);
+                    auto bar = r.withTrimmedTop (17.0f).withHeight (7.0f);
+                    g.setColour (juce::Colour (0xb3503024)); g.fillRoundedRectangle (bar, 3.5f);
                     const float v = juce::jlimit (-1.0f, 1.0f, lastView.src[i]);
                     const bool both = i == mRandom || i == mLfo1 || i == mLfo2;
-                    g.setColour (gc::ember);
-                    if (both) g.fillRect (bar.getCentreX() + juce::jmin (0.0f, v) * bar.getWidth() * 0.5f, bar.getY(), std::abs (v) * bar.getWidth() * 0.5f, bar.getHeight());
-                    else g.fillRect (bar.withWidth (juce::jmax (0.0f, v) * bar.getWidth()));
-                    g.setColour (gc::line); g.drawRoundedRectangle (bar, 2.0f, 1.0f);
+                    const auto fill = both ? juce::Rectangle<float> (bar.getCentreX() + juce::jmin (0.0f, v) * bar.getWidth() * 0.5f, bar.getY(), std::abs (v) * bar.getWidth() * 0.5f, bar.getHeight())
+                                           : bar.withWidth (juce::jmax (0.0f, v) * bar.getWidth());
+                    if (fill.getWidth() > 0.5f)
+                    {
+                        g.setColour (skin::accent.withAlpha (0.3f)); g.fillRoundedRectangle (fill.expanded (0.0f, 2.0f), 4.5f);
+                        g.setColour (skin::accent); g.fillRoundedRectangle (fill, 3.5f);
+                    }
+                    g.setColour (gc::bone.withAlpha (0.3f)); g.drawRoundedRectangle (bar, 3.5f, 1.0f);
                 }
                 skin::heading (g, "Mods: a source moves a parameter", 20.0f, 244.0f, 960.0f);
                 g.setColour (gc::muted); g.setFont (grimoire::italic (13.0f));
@@ -1197,9 +1242,10 @@ namespace
                 skin::heading (g, "Seamless loop, and every switch state", 530.0f, 470.0f, 450.0f, gc::bone);
                 // progress
                 auto pr = juce::Rectangle<float> (20.0f, 436.0f, 960.0f, 10.0f);
-                g.setColour (gc::bg); g.fillRoundedRectangle (pr, 3.0f);
-                g.setColour (gc::ember); g.fillRoundedRectangle (pr.withWidth (juce::jmax (0.0f, pr.getWidth() * progress.load())), 3.0f);
-                g.setColour (gc::line); g.drawRoundedRectangle (pr, 3.0f, 1.0f);
+                g.setColour (juce::Colour (0xb3503024)); g.fillRoundedRectangle (pr, 5.0f);
+                const auto pf = pr.withWidth (juce::jmax (0.0f, pr.getWidth() * progress.load()));
+                if (pf.getWidth() > 1.0f) { g.setColour (skin::accent.withAlpha (0.3f)); g.fillRoundedRectangle (pf.expanded (0.0f, 3.0f), 8.0f); g.setColour (skin::accent); g.fillRoundedRectangle (pf, 5.0f); }
+                g.setColour (gc::bone.withAlpha (0.35f)); g.drawRoundedRectangle (pr, 5.0f, 1.0f);
             }
         }
 
@@ -1757,6 +1803,8 @@ namespace
                 kn->onHelp = [this] (const juce::String& s) { hover (s.isNotEmpty() ? s + "  Double-click the name to rename (right-click)." : s); };
                 laneKnobs.push_back (kn);
             }
+            routeHint = make<Hint> (5);
+            routeHint->text = "No routes yet. Press + Route to send a lane (automate it from your host) to any parameter.";
             addRoute = make<Btn> (5, juce::String ("+ Route"));
             addRoute->onClick = [this]
             {
@@ -1837,6 +1885,8 @@ namespace
         {
             pk (pgMod, pLfo1Rate, "LFO 1 rate"); pc (pgMod, pLfo1Shape, "LFO 1 shape");
             pk (pgMod, pLfo2Rate, "LFO 2 rate"); pc (pgMod, pLfo2Shape, "LFO 2 shape");
+            modHint = make<Hint> (pgMod);
+            modHint->text = "No mods yet. Press + Mod to let a source (velocity, an LFO, the input level) move any parameter.";
             addMod = make<Btn> (pgMod, juce::String ("+ Mod"));
             addMod->onClick = [this]
             {
@@ -1979,6 +2029,8 @@ namespace
         //-------------------------------------------------------------------- Rack
         void buildRack()
         {
+            rackHint = make<Hint> (pgRack);
+            rackHint->text = "Pick one of your Summoner FX in a slot. Its controls appear here. The Rack processes the front pair only.";
             for (int s = 0; s < rack::kSlots; ++s)
             {
                 auto& col = rackCols[s];
@@ -2290,6 +2342,7 @@ namespace
             {
                 for (int k = 0; k < kLanes; ++k) laneKnobs[(size_t) k]->setBounds (cell (juce::Rectangle<int> (20, 140, 1000, 92), 8, k).reduced (17, 0));
                 addRoute->setBounds (880, 230, 120, 24);
+                routeHint->setBounds (20, 330, 1000, 120);
                 for (int i = 0; i < kRoutes; ++i)
                 {
                     const int y = 262 + i * 25;
@@ -2304,6 +2357,7 @@ namespace
             }
             else if (page == pgMod)
             {
+                modHint->setBounds (20, 330, 1000, 120);
                 for (auto& b : binds)
                 {
                     if (b.knob != nullptr && b.param == pLfo1Rate) b.knob->setBounds (30, 140, 90, 88);
@@ -2341,6 +2395,7 @@ namespace
             }
             else if (page == pgRack)
             {
+                rackHint->setBounds (20, 280, 1000, 120);
                 for (int s = 0; s < rack::kSlots; ++s)
                 {
                     auto& c = rackCols[s];
@@ -2518,8 +2573,13 @@ namespace
                     }
                 }
             }
+            if (page == 5 && haveView) routeHint->setVisible (lastView.routeN == 0);
+            if (page == pgMod && haveView) modHint->setVisible (lastView.mods.n == 0);
             if (page == pgRack && haveView)
             {
+                bool anyRack = false;
+                for (int s = 0; s < rack::kSlots; ++s) anyRack = anyRack || lastView.rack.entry[s] >= 0;
+                rackHint->setVisible (! anyRack);
                 for (int s = 0; s < rack::kSlots; ++s)
                 {
                     auto& c = rackCols[s];
@@ -2591,6 +2651,7 @@ namespace
         EventCards* events = nullptr;
         Chips *eraChips = nullptr, *modeChips = nullptr;
         Readout* readout = nullptr;
+        Hint *routeHint = nullptr, *modHint = nullptr, *rackHint = nullptr;
         Keyboard* keys = nullptr;
         juce::TextEditor *nameBox = nullptr, *runeBox = nullptr;
         std::vector<Btn*> summonButtons;
