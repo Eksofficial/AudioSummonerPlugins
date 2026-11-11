@@ -6,7 +6,7 @@
 //   depths / shapes, macros, pad); the master row, Mix / Output / Ceiling, tempo and Sync To Host are left as they are.
 //   The same seed always gives the same 'out'. Never returns an empty ring.
 //
-//   4..9 Invocations over the 12 places (at least two of the four disciplines, balanced), 0..3 in the lane,
+//   4..9 Invocations over the 8 places (at least two of the four disciplines, balanced), 0..3 in the lane,
 //   continuous controls inside 15..85 % of their range (Mix 25..80 %, Void Hold < 70 %, Echo Lifespan < 80 %,
 //   Decay Drive < 70 %), Bindings on at about 75 %, 3..6 Sigils with one or two targets on present Invocations.
 
@@ -104,7 +104,7 @@ namespace cfx
             used[inv] = true; ++count[d];
             return inv;
         };
-        const int nRing = 4 + below (r, 6), nLane = r.uni() < 0.4 ? 0 : 1 + below (r, 3);
+        const int nRing = 4 + below (r, 5), nLane = r.uni() < 0.4 ? 0 : 1 + below (r, 3);
         int picks[kNumInv], nPick = 0;
         const int d0 = below (r, 4), d1 = (d0 + 1 + below (r, 3)) & 3;
         picks[nPick++] = take (d0);
@@ -129,7 +129,7 @@ namespace cfx
             }
         };
         fill (nRing);
-        // shuffle the ring, then spread it over the 12 places (in order); the lane is filled after it
+        // shuffle the ring, then spread it over the 8 places (in order); the lane is filled after it
         for (int i = nPick - 1; i > 0; --i) { const int j = below (r, i + 1); std::swap (picks[i], picks[j]); }
         const int ringN = nPick;
         fill (nRing + nLane);

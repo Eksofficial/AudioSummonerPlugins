@@ -4,6 +4,7 @@
 // (enums, ParamInfo, targets, Bindings) is in ConfluxParamTable.h.
 
 #include "ConfluxParamTable.h"
+#include <cstring>
 
 namespace cfx
 {
@@ -14,6 +15,8 @@ namespace cfx
     {
         static const std::vector<sk::Preset> p =
         {
+            { "Init", { { pSlot0, sEmpty }, { pSlot1, sEmpty }, { pSlot2, sEmpty }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                        { pLane0, sEmpty }, { pLane1, sEmpty }, { pLane2, sEmpty } } },
             { "The Drowned Hours", { { pSlot0, sCorr }, { pSlot1, sEcho }, { pSlot2, sVoid }, { pSlot3, sVeil }, { pSlot4, sMany }, { pSlot5, sSupp }, { pSlot6, sFrag },
                                      { pEcTime, 380 }, { pVdDepth, 70 }, { pVdHunger, 55 }, { pVdHold, 40 }, { pVdMix, 50 }, { pEcMix, 45 }, { pFgMix, 20 },
                                      { pSg1T1, 3 }, { pSg1D1, 60 }, { pSg2T1, 16 }, { pSg2D1, 50 }, { pSg0T1, 7 }, { pSg0D1, 40 } } },
@@ -21,15 +24,15 @@ namespace cfx
                                      { pFgDensity, 70 }, { pFgSize, 25 }, { pFgMix, 55 }, { pMnVoices, 85 }, { pMnMix, 60 }, { pEcSpawn, 15 }, { pEcMix, 35 },
                                      { pSg2T1, 16 }, { pSg2D1, 50 }, { pSg5T1, 24 }, { pSg5D1, 40 }, { pSg5Sync, 0 }, { pSg5Rate, 36 } } },
             { "Bent Hours",        { { pSlot0, sDist }, { pSlot1, sVoid }, { pSlot2, sEcho }, { pSlot3, sCorr }, { pSlot4, sVeil }, { pSlot5, sDisp }, { pSlot6, sSupp }, { pSlot7, sMany },
-                                     { pDsDepth, 65 }, { pDsPull, 70 }, { pDsFeedback, 55 }, { pDsMix, 55 }, { pVdMix, 40 }, { pEcMix, 35 }, { pCoDrive, 30 }, { pMnMix, 35 },
+                                     { pDsDepth, 65 }, { pDsPull, 70 }, { pDsFeedback, 55 }, { pDsMix, 55 }, { pVdMix, 40 }, { pEcMix, 35 }, { pCoDrive, 15 }, { pMnMix, 35 },
                                      { pSg3T1, 21 }, { pSg3D1, 70 }, { pSg3Rate, 35 } } },
             { "Cathedral of Ash",  { { pSlot0, sCorr }, { pSlot1, sVoid }, { pSlot2, sVeil }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
-                                     { pCoDrive, 55 }, { pCoRot, 50 }, { pCoMix, 70 }, { pVdDepth, 85 }, { pVdHold, 55 }, { pVdBloom, 50 }, { pVdMix, 60 }, { pVlHide, 55 } } },
+                                     { pCoDrive, 28 }, { pCoRot, 25 }, { pCoMix, 49 }, { pVdDepth, 85 }, { pVdHold, 55 }, { pVdBloom, 50 }, { pVdMix, 60 }, { pVlHide, 55 } } },
             { "Whisper Court",     { { pSlot0, sMany }, { pSlot1, sEcho }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
                                      { pMnVoices, 85 }, { pMnUnrest, 60 }, { pMnMix, 60 }, { pEcDrift, 50 }, { pEcDecay, 55 }, { pEcTime, 260 }, { pVdDepth, 50 }, { pVdMix, 35 },
                                      { pSg2T1, 16 }, { pSg2D1, 45 } } },
             { "Rot Garden",        { { pSlot0, sCorr }, { pSlot1, sEcho }, { pSlot2, sVeil }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
-                                     { pCoRot, 80 }, { pCoDrive, 50 }, { pEcDecay, 70 }, { pEcLife, 70 }, { pVlHide, 60 }, { pVlAperture, 65 },
+                                     { pCoRot, 40 }, { pCoDrive, 25 }, { pEcDecay, 70 }, { pEcLife, 70 }, { pVlHide, 60 }, { pVlAperture, 65 },
                                      { pSg1T1, 12 }, { pSg1D1, 40 } } },
             { "Hollow Pulse",      { { pSlot0, sSupp }, { pSlot1, sVoid }, { pSlot2, sEcho }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
                                      { pSpTarget, 1 }, { pSpThresh, -26 }, { pSpRatio, 8 }, { pSpRestraint, 85 }, { pVdDepth, 75 }, { pVdHunger, 70 }, { pVdMix, 60 },
@@ -46,10 +49,10 @@ namespace cfx
             { "Choir of Many",     { { pSlot0, sMany }, { pSlot1, sDisp }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
                                      { pMnVoices, 100 }, { pMnSpread, 90 }, { pMnMix, 70 }, { pPhPlanes, 80 }, { pPhMix, 45 }, { pVdMix, 40 } } },
             { "Starved Gods",      { { pSlot0, sCorr }, { pSlot1, sVoid }, { pSlot2, sSupp }, { pSlot3, sVeil }, { pSlot4, sEmpty },
-                                     { pCoDrive, 60 }, { pVdHunger, 90 }, { pVdDepth, 80 }, { pVdHold, 60 }, { pVdMix, 65 }, { pSpTarget, 1 }, { pSpThresh, -22 },
+                                     { pCoDrive, 30 }, { pVdHunger, 90 }, { pVdDepth, 80 }, { pVdHold, 60 }, { pVdMix, 65 }, { pSpTarget, 1 }, { pSpThresh, -22 },
                                      { pSg1T1, 2 }, { pSg1D1, 70 } } },
             { "Two Rooms",         { { pSlot0, sCorr }, { pSlot1, sEcho }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
-                                     { pLane0, sMany }, { pLane1, sDisp }, { pLaneLevel, 60 }, { pCoDrive, 35 }, { pCoMix, 60 }, { pVdMix, 40 }, { pMnVoices, 85 }, { pMnMix, 70 } } },
+                                     { pLane0, sMany }, { pLane1, sDisp }, { pLaneLevel, 60 }, { pCoDrive, 18 }, { pCoMix, 42 }, { pVdMix, 40 }, { pMnVoices, 85 }, { pMnMix, 70 } } },
             { "Eclipsed Choir",    { { pSlot0, sMany }, { pSlot1, sVeil }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
                                      { pEclGate, 100 }, { pSg3Rate, 23 }, { pSg2T1, 16 }, { pSg2D1, 80 }, { pSg1T1, 27 }, { pSg1D1, 70 }, { pSg4T1, 3 }, { pSg4D1, 60 },
                                      { pMnVoices, 80 }, { pVdDepth, 75 }, { pVdMix, 55 } } },
@@ -64,7 +67,7 @@ namespace cfx
                                      { pAeMix, 30 }, { pAeRise, 40 }, { pAeDecay, 55 },
                                      { pSg5T1, targetIndex (pAeShine) }, { pSg5D1, 50 }, { pSg5Sync, 1 } } },
             { "Rent Veil",         { { pSlot0, sRend }, { pSlot1, sCorr }, { pSlot2, sVeil }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
-                                     { pRdMode, 2 }, { pRdTear, 45 }, { pRdMix, 50 }, { pRdSync, 4 }, { pCoDrive, 35 }, { pCoMix, 60 }, { pVlHide, 50 },
+                                     { pRdMode, 2 }, { pRdTear, 45 }, { pRdMix, 50 }, { pRdSync, 4 }, { pCoDrive, 18 }, { pCoMix, 42 }, { pVlHide, 50 },
                                      { pSg2T1, targetIndex (pRdScratch) }, { pSg2D1, 45 }, { pSg2Shape, 1 }, { pSg2Sync, 3 } } },
             { "Frozen Hours",      { { pSlot0, sEcho }, { pSlot1, sStill }, { pSlot2, sAether }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
                                      { pEcMix, 35 }, { pEcTime, 450 }, { pSlStretch, 2.0f }, { pSlSmear, 50 }, { pSlMix, 55 }, { pSlGrain, 120 },
@@ -83,7 +86,7 @@ namespace cfx
                                      { pPadX, 40 }, { pPadY, 40 }, { pPd0T, targetIndex (pOrWidth) }, { pPd0D, 40 }, { pPd0Axis, 0 },
                                      { pPd1T, targetIndex (pTrDepth) }, { pPd1D, 40 }, { pPd1Axis, 1 } } },
             { "The Pulse Below",   { { pSlot0, sSupp }, { pSlot1, sCorr }, { pSlot2, sGate }, { pSlot3, sTremor }, { pSlot4, sEmpty },
-                                     { pSpThresh, -20 }, { pSpRatio, 4 }, { pCoDrive, 45 }, { pCoMix, 55 }, { pGtThresh, -42 }, { pGtRange, -30 },
+                                     { pSpThresh, -20 }, { pSpRatio, 4 }, { pCoDrive, 22 }, { pCoMix, 38 }, { pGtThresh, -42 }, { pGtRange, -30 },
                                      { pTrUseSeq, 1 }, { pTrSeq, 47787 }, { pTrDepth, 55 }, { pTrSmooth, 30 } } },
             { "Choked Bells",      { { pSlot0, sEcho }, { pSlot1, sClang }, { pSlot2, sGate }, { pSlot3, sVoid }, { pSlot4, sEmpty },
                                      { pEcMix, 40 }, { pEcTime, 300 }, { pClTune, 60 }, { pClMix, 40 }, { pClStrike, 70 }, { pGtThresh, -38 }, { pGtRange, -36 },
@@ -107,13 +110,55 @@ namespace cfx
                                      { pLane0, sTremor }, { pLaneLevel, 50 }, { pTrSync, 5 }, { pTrDepth, 60 },
                                      { pMnVoices, 80 }, { pMnMix, 55 }, { pOrRate, 0.3f }, { pOrWidth, 65 }, { pEcMix, 30 },
                                      { pSg4T1, targetIndex (pMnUnrest) }, { pSg4D1, 45 } } },
+            // ---- 1.5: quieter, cleaner Rituals (little or no distortion)
+            { "Soft Choir Hall",   { { pSlot0, sMany }, { pSlot1, sVoid }, { pSlot2, sAether }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pMnVoices, 70 }, { pMnMix, 55 }, { pVdDepth, 60 }, { pVdMix, 40 }, { pVdBloom, 40 } } },
+            { "Slow Tide",         { { pSlot0, sEcho }, { pSlot1, sVeil }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pEcTime, 520 }, { pEcDrift, 40 }, { pEcMix, 40 }, { pVlHide, 40 }, { pVdMix, 40 } } },
+            { "Glass Room",        { { pSlot0, sDisp }, { pSlot1, sMany }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pDsDepth, 40 }, { pDsMix, 40 }, { pMnVoices, 50 }, { pMnMix, 45 }, { pVdDepth, 45 }, { pVdMix, 35 } } },
+            { "Distant Chapel",    { { pSlot0, sVeil }, { pSlot1, sEcho }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pVlHide, 60 }, { pEcTime, 410 }, { pEcMix, 35 }, { pVdDepth, 75 }, { pVdHold, 50 }, { pVdMix, 55 } } },
+            { "Breathing Walls",   { { pSlot0, sSupp }, { pSlot1, sVoid }, { pSlot2, sEcho }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pVdDepth, 55 }, { pVdMix, 45 }, { pEcMix, 30 }, { pSg2T1, 16 }, { pSg2D1, 35 } } },
+            { "Night Garden",      { { pSlot0, sFrag }, { pSlot1, sMany }, { pSlot2, sVoid }, { pSlot3, sEcho }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pFgDensity, 45 }, { pFgSize, 40 }, { pFgMix, 40 }, { pMnMix, 40 }, { pVdMix, 40 }, { pEcMix, 30 } } },
+            { "Still Water",       { { pSlot0, sEcho }, { pSlot1, sVoid }, { pSlot2, sEmpty }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pEcTime, 330 }, { pEcMix, 30 }, { pVdDepth, 50 }, { pVdMix, 35 } } },
+            { "Slow Orbit", { { pSlot0, sMany }, { pSlot1, sOrbit }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pMnVoices, 60 }, { pMnMix, 45 }, { pOrRate, 0.1f }, { pOrWidth, 60 }, { pOrMix, 100 }, { pVdMix, 40 } } },
+            { "Breath of Bells", { { pSlot0, sClang }, { pSlot1, sReson }, { pSlot2, sAether }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pClTune, 52 }, { pClMix, 30 }, { pClDecay, 55 }, { pRsRing, 45 }, { pRsMix, 30 }, { pAeMix, 35 }, { pAeDecay, 60 } } },
+            { "Half-Remembered", { { pSlot0, sEcho }, { pSlot1, sStammer }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pStDiv, 3 }, { pStTrig, 1 }, { pStMix, 40 }, { pEcMix, 35 }, { pEcTime, 360 }, { pVdMix, 40 } } },
+            { "Tape Lullaby", { { pSlot0, sHalt }, { pSlot1, sVeil }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pHtWow, 30 }, { pHtFlutter, 20 }, { pVlHide, 35 }, { pVdMix, 40 }, { pVdDepth, 55 } } },
+            { "Pulse Garden", { { pSlot0, sTremor }, { pSlot1, sMany }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pTrDepth, 40 }, { pTrSync, 4 }, { pMnMix, 40 }, { pVdMix, 40 } } },
+            { "Gated Cathedral", { { pSlot0, sGate }, { pSlot1, sVoid }, { pSlot2, sEcho }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pGtThresh, -40 }, { pGtRange, -24 }, { pVdDepth, 70 }, { pVdMix, 50 }, { pEcMix, 30 } } },
+            { "Stretched Prayer", { { pSlot0, sStill }, { pSlot1, sMany }, { pSlot2, sAether }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pSlStretch, 3.0f }, { pSlSmear, 60 }, { pSlMix, 55 }, { pSlGrain, 140 }, { pMnMix, 40 }, { pAeMix, 40 } } },
+            { "Shimmering Veil", { { pSlot0, sVeil }, { pSlot1, sAether }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pVlHide, 45 }, { pAeMix, 40 }, { pAeRise, 40 }, { pAeShine, 50 }, { pAeDecay, 60 }, { pVdMix, 35 } } },
+            { "Rend and Return", { { pSlot0, sRend }, { pSlot1, sEcho }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pRdMode, 2 }, { pRdTear, 35 }, { pRdMix, 40 }, { pRdSync, 4 }, { pEcMix, 30 }, { pVdMix, 40 } } },
+            { "Choir in a Well", { { pSlot0, sMany }, { pSlot1, sEcho }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pMnVoices, 80 }, { pMnMix, 55 }, { pEcTime, 240 }, { pEcMix, 25 }, { pVdDepth, 80 }, { pVdMix, 55 } } },
+            { "Wide Open Sky", { { pSlot0, sAether }, { pSlot1, sVoid }, { pSlot2, sOrbit }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pAeMix, 45 }, { pAeRise, 50 }, { pAeDecay, 70 }, { pVdDepth, 60 }, { pVdMix, 40 }, { pOrRate, 0.08f }, { pOrWidth, 50 }, { pOrMix, 80 } } },
+            { "Breaths Between", { { pSlot0, sSupp }, { pSlot1, sEcho }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
+                                     { pSpThresh, -24 }, { pSpRatio, 3 }, { pEcMix, 30 }, { pEcTime, 280 }, { pVdMix, 40 } } },
         };
         return p;
     }
 
     // the Grimoire's categories, one per factory Manifestation (same order as presets())
-    inline const char* const kCategories[] = { "Ruin", "Choir", "Ruin", "Space", "Choir", "Ruin", "Motion", "Motion", "Space", "Motion", "Quiet", "Choir", "Space", "Space", "Choir", "Quiet",
-                                               "Time", "Time", "Ruin", "Time", "Bells", "Space", "Motion", "Motion", "Bells", "Time", "Space", "Ruin", "Bells", "Choir" };
+    inline const char* const kCategories[] = { "Quiet",
+                                               "Ruin", "Choir", "Ruin", "Space", "Choir", "Ruin", "Motion", "Motion", "Space", "Motion", "Quiet", "Choir", "Space", "Space", "Choir", "Quiet",
+                                               "Time", "Time", "Ruin", "Time", "Bells", "Space", "Motion", "Motion", "Bells", "Time", "Space", "Ruin", "Bells", "Choir",
+                                               "Choir", "Space", "Space", "Quiet", "Quiet", "Space", "Quiet",
+                                               "Motion", "Bells", "Time", "Time", "Motion", "Space", "Time", "Space", "Time", "Choir", "Space", "Quiet" };
     inline const char* const kCategoryNames[] = { "Ruin", "Choir", "Space", "Motion", "Quiet", "Time", "Bells" };
     constexpr int kNumCategories = 7;
 
@@ -134,17 +179,17 @@ namespace cfx
         static const std::vector<Sacrament> s =
         {
             { "Drowned Cathedral", 2, { iEcho, iVoid, 0 },  { { pEcTime, 420 }, { pEcSpawn, 20 }, { pEcMix, 55 }, { pVdDepth, 80 }, { pVdHold, 45 }, { pVdBloom, 35 }, { pVdMix, 60 } } },
-            { "Rotting Choir",     2, { iCorr, iMany, 0 },  { { pCoDrive, 45 }, { pCoRot, 70 }, { pCoMix, 70 }, { pMnVoices, 80 }, { pMnUnrest, 70 }, { pMnMix, 65 } } },
+            { "Rotting Choir",     2, { iCorr, iMany, 0 },  { { pCoDrive, 22 }, { pCoRot, 35 }, { pCoMix, 49 }, { pMnVoices, 80 }, { pMnUnrest, 70 }, { pMnMix, 65 } } },
             { "Shattered Veil",    2, { iFrag, iVeil, 0 },  { { pFgDensity, 70 }, { pFgSize, 25 }, { pFgMix, 55 }, { pVlHide, 70 }, { pVlFocus, 70 } } },
             { "Bent Gate",         2, { iDist, iVoid, 0 },  { { pDsPull, 75 }, { pDsDepth, 65 }, { pDsMix, 55 }, { pVdDepth, 65 }, { pVdHunger, 60 }, { pVdMix, 50 } } },
             { "Hungry Hollow",     2, { iSupp, iVoid, 0 },  { { pSpTarget, 1 }, { pSpThresh, -24 }, { pSpRestraint, 85 }, { pVdHunger, 80 }, { pVdDepth, 75 }, { pVdMix, 60 } } },
-            { "Ash Whisper",       3, { iCorr, iVeil, iEcho }, { { pCoRot, 65 }, { pVlHide, 55 }, { pEcDecay, 60 }, { pEcMix, 40 } } },
+            { "Ash Whisper",       3, { iCorr, iVeil, iEcho }, { { pCoRot, 32 }, { pVlHide, 55 }, { pEcDecay, 60 }, { pEcMix, 40 } } },
             { "Twin Moons",        2, { iDisp, iMany, 0 },  { { pPhPlanes, 80 }, { pPhDepth, 75 }, { pMnVoices, 75 }, { pMnSpread, 90 } } },
-            { "The Last Echo",     3, { iEcho, iCorr, iVoid }, { { pEcLife, 80 }, { pEcDecay, 60 }, { pCoRot, 60 }, { pVdDepth, 85 }, { pVdHold, 50 } } },
+            { "The Last Echo",     3, { iEcho, iCorr, iVoid }, { { pEcLife, 80 }, { pEcDecay, 60 }, { pCoRot, 30 }, { pVdDepth, 85 }, { pVdHold, 50 } } },
             { "Frozen Choir",      2, { iStill, iAether, 0 }, { { pSlStretch, 2.0f }, { pSlSmear, 45 }, { pSlMix, 55 }, { pAeRise, 40 }, { pAeShine, 55 }, { pAeMix, 40 } } },
             { "Bell Chamber",      2, { iClang, iReson, 0 }, { { pClTune, 52 }, { pClPartials, 5 }, { pClMix, 35 }, { pRsBody, 0 }, { pRsRing, 55 }, { pRsMix, 40 } } },
             { "Spinning Pulse",    2, { iOrbit, iTremor, 0 }, { { pOrSync, 2 }, { pOrWidth, 70 }, { pTrSync, 4 }, { pTrDepth, 50 }, { pTrSmooth, 30 } } },
-            { "Torn Rot",          2, { iRend, iCorr, 0 }, { { pRdMode, 2 }, { pRdTear, 40 }, { pRdMix, 50 }, { pCoDrive, 40 }, { pCoRot, 55 }, { pCoMix, 60 } } },
+            { "Torn Rot",          2, { iRend, iCorr, 0 }, { { pRdMode, 2 }, { pRdTear, 40 }, { pRdMix, 50 }, { pCoDrive, 20 }, { pCoRot, 28 }, { pCoMix, 42 } } },
         };
         return s;
     }
@@ -229,6 +274,174 @@ namespace cfx
                 if (p == sigTargetParam (s, k)) return "A control this Sigil drives.";
                 if (p == sigDepthParam (s, k)) return "How far it pushes that control, up or down.";
             }
+        }
+        {
+            // the rest, by id
+            const char* id = kParams[p].id;
+            if (std::strcmp (id, "lane3") == 0) return "A fourth place in the parallel lane.";
+            if (std::strcmp (id, "echoSync") == 0) return "Free, or the Echo's time locked to a beat division of the tempo.";
+            if (std::strcmp (id, "corrMode") == 0) return "How Decay breaks the sound: Curve (a soft saturation), Bits (a lost-bits crush), Circuit (an overdriven circuit), Fold (a wavefolder) or Mangle (all of them, unevenly).";
+            if (std::strcmp (id, "corrBias") == 0) return "Pushes the waveform off centre before it is bent, for lopsided, even-harmonic grit.";
+            if (std::strcmp (id, "corrCrush") == 0) return "How many bits are lost in Bits and Mangle. Low is gentle, high is gritty.";
+            if (std::strcmp (id, "corrFold") == 0) return "How far the wave is folded back on itself in Fold and Mangle.";
+            if (std::strcmp (id, "manyHarm") == 0) return "How much the voices are tuned to harmonies of the Key and Scale (a choir), instead of only detuned.";
+            if (std::strcmp (id, "manyKey") == 0) return "The key the harmonies are tuned to.";
+            if (std::strcmp (id, "manyScale") == 0) return "The scale the harmonies are tuned to.";
+            if (std::strcmp (id, "manyDetune") == 0) return "How far the voices are detuned from one another.";
+            if (std::strcmp (id, "distSync") == 0) return "Free, or the sweep locked to a beat division of the tempo.";
+            if (std::strcmp (id, "dispSync") == 0) return "Free, or the sweep locked to a beat division of the tempo.";
+            if (std::strcmp (id, "fragReverse") == 0) return "How many of the fragments play backwards.";
+            if (std::strcmp (id, "fragFreeze") == 0) return "Holds a moment of the sound and keeps scattering it.";
+            if (std::strcmp (id, "fragScramble") == 0) return "How far the fragments are shuffled out of order.";
+            if (std::strcmp (id, "haltSpeed") == 0) return "The tape's speed. Below 100% it slows the sound down and drops its pitch; above it winds the sound up.";
+            if (std::strcmp (id, "haltStop") == 0) return "How long the tape takes to stop, in seconds.";
+            if (std::strcmp (id, "haltMode") == 0) return "How the Halt works: Manual (the switch stops it), Tape Stop (stops and winds up in time), Reverse, or Fwd-Rev (forward, then reverse).";
+            if (std::strcmp (id, "haltWow") == 0) return "A slow wobble of the tape's speed.";
+            if (std::strcmp (id, "haltFlutter") == 0) return "A fast, fine wobble of the tape's speed.";
+            if (std::strcmp (id, "haltMix") == 0) return "Dry to Halt.";
+            if (std::strcmp (id, "haltSwitch") == 0) return "Stops the tape by hand (and winds it up again). Automate it to stop the tape at a set point.";
+            if (std::strcmp (id, "haltWind") == 0) return "How long the tape takes to wind back up to speed, in seconds.";
+            if (std::strcmp (id, "haltUseSeq") == 0) return "Use the 16-step pattern to stop and start the tape in time, instead of the hand switch.";
+            if (std::strcmp (id, "haltSeq") == 0) return "The 16 steps: lit steps stop the tape, the others let it run.";
+            if (std::strcmp (id, "stamDiv") == 0) return "The length of each repeat, as a beat division of the tempo.";
+            if (std::strcmp (id, "stamSlice") == 0) return "How much of each repeat is played, from a short click to the whole slice.";
+            if (std::strcmp (id, "stamPitch") == 0) return "The pitch of the repeats, up or down.";
+            if (std::strcmp (id, "stamGate") == 0) return "Cuts a gap after each repeat, for a chopped, rhythmic stutter.";
+            if (std::strcmp (id, "stamTrig") == 0) return "What starts the Stammer: Always, On Hits (loud hits in the input) or Switch (the switch below).";
+            if (std::strcmp (id, "stamMix") == 0) return "Dry to Stammer.";
+            if (std::strcmp (id, "stamSwitch") == 0) return "Starts the stutter by hand. Automate it to stutter at a set point.";
+            if (std::strcmp (id, "stamSwing") == 0) return "Delays every second repeat, for a swung feel.";
+            if (std::strcmp (id, "stamUseSeq") == 0) return "Use the pattern to decide which steps stutter.";
+            if (std::strcmp (id, "stamLen") == 0) return "The number of steps in the pattern (1 to 16).";
+            if (std::strcmp (id, "stamSeq1") == 0) return "Steps 1 to 4 of the pattern.";
+            if (std::strcmp (id, "stamSeq2") == 0) return "Steps 5 to 8 of the pattern.";
+            if (std::strcmp (id, "stamSeq3") == 0) return "Steps 9 to 12 of the pattern.";
+            if (std::strcmp (id, "stamSeq4") == 0) return "Steps 13 to 16 of the pattern.";
+            if (std::strcmp (id, "rendZone") == 0) return "Which seventh of the last two seconds Rend reads from (1 is the newest).";
+            if (std::strcmp (id, "rendMode") == 0) return "What Rend does to the sound: Reverse, Skip (jumps), Tear, Bit Shift, Pitch Drop or Freeze.";
+            if (std::strcmp (id, "rendTear") == 0) return "How likely an event is at each tick.";
+            if (std::strcmp (id, "rendScratch") == 0) return "A DJ scratch: how fast, and which way, a head dragged across the zone reads (a Sigil or the pad can move it).";
+            if (std::strcmp (id, "rendRate") == 0) return "How often Rend can strike, when it is not synced.";
+            if (std::strcmp (id, "rendMix") == 0) return "Dry to Rend.";
+            if (std::strcmp (id, "rendBits") == 0) return "The bit depth of a Bit Shift event: lower is coarser.";
+            if (std::strcmp (id, "rendSmear") == 0) return "How much the torn pieces run into each other.";
+            if (std::strcmp (id, "rendSync") == 0) return "Free, or Rend locked to a beat division of the tempo.";
+            if (std::strcmp (id, "stillStretch") == 0) return "How long the sound is stretched. 1x is its own speed; above that it hangs in the air.";
+            if (std::strcmp (id, "stillFreeze") == 0) return "Holds the sound still, like a photograph of one moment.";
+            if (std::strcmp (id, "stillGrain") == 0) return "The length of the grains the sound is stretched with, in ms. Short is buzzy, long is smooth.";
+            if (std::strcmp (id, "stillSmear") == 0) return "How much the grains blur into each other.";
+            if (std::strcmp (id, "stillPitch") == 0) return "Transposes the stretched sound.";
+            if (std::strcmp (id, "stillMix") == 0) return "Dry to Stillness.";
+            if (std::strcmp (id, "stillSync") == 0) return "Free, or the freeze locked to a beat division of the tempo.";
+            if (std::strcmp (id, "stillPos") == 0) return "Where in the recent past the frozen moment is taken from.";
+            if (std::strcmp (id, "stillWidth") == 0) return "How wide the stretched sound is in the stereo field.";
+            if (std::strcmp (id, "clangTune") == 0) return "The pitch of the bell that rings the sound (a ring modulator whose carrier is a struck bell).";
+            if (std::strcmp (id, "clangPartials") == 0) return "How many partials the bell has. More is a richer, more metallic ring.";
+            if (std::strcmp (id, "clangColour") == 0) return "The brightness of the bell's partials.";
+            if (std::strcmp (id, "clangFollow") == 0) return "How much the Echo's ghosts bend the bell's pitch.";
+            if (std::strcmp (id, "clangDecay") == 0) return "How long the bell rings.";
+            if (std::strcmp (id, "clangMix") == 0) return "Dry to Clang.";
+            if (std::strcmp (id, "clangFine") == 0) return "A fine tuning of the bell, in cents.";
+            if (std::strcmp (id, "clangSpread") == 0) return "How far the partials are detuned from one another.";
+            if (std::strcmp (id, "clangStrike") == 0) return "How hard the bell is struck: a soft ring or a hard clang.";
+            if (std::strcmp (id, "aethRise") == 0) return "How slowly the shimmer swells in after the sound.";
+            if (std::strcmp (id, "aethShine") == 0) return "How much of the shimmer is pitched up.";
+            if (std::strcmp (id, "aethDecay") == 0) return "How long the shimmer tail lasts.";
+            if (std::strcmp (id, "aethSize") == 0) return "The size of the space the shimmer lives in.";
+            if (std::strcmp (id, "aethDark") == 0) return "How much of the highs the shimmer absorbs.";
+            if (std::strcmp (id, "aethMix") == 0) return "Dry to Aether.";
+            if (std::strcmp (id, "aethInterval") == 0) return "The interval the shimmer is pitched at: Octave, Fifth, Octave + Fifth or Two Octaves.";
+            if (std::strcmp (id, "aethPre") == 0) return "A delay before the shimmer begins.";
+            if (std::strcmp (id, "aethWidth") == 0) return "How wide the shimmer is in the stereo field.";
+            if (std::strcmp (id, "orbitRate") == 0) return "How fast the sound circles round you (turns per second, or per beat when synced).";
+            if (std::strcmp (id, "orbitSync") == 0) return "Free, or the orbit locked to a beat division of the tempo.";
+            if (std::strcmp (id, "orbitWidth") == 0) return "How far it swings from side to side.";
+            if (std::strcmp (id, "orbitShape") == 0) return "The shape of the movement: Sine, Triangle, Square or Random.";
+            if (std::strcmp (id, "orbitPhase") == 0) return "Where in the circle it starts.";
+            if (std::strcmp (id, "orbitMix") == 0) return "Dry to Orbit.";
+            if (std::strcmp (id, "orbitSmooth") == 0) return "Smooths the movement so it never clicks.";
+            if (std::strcmp (id, "orbitOffset") == 0) return "Shifts the right side of the orbit against the left.";
+            if (std::strcmp (id, "tremRate") == 0) return "How fast the volume trembles.";
+            if (std::strcmp (id, "tremSync") == 0) return "Free, or the tremor locked to a beat division of the tempo.";
+            if (std::strcmp (id, "tremDepth") == 0) return "How deep the tremor goes.";
+            if (std::strcmp (id, "tremShape") == 0) return "The shape of each tremble: Sine, Square, Saw or Random.";
+            if (std::strcmp (id, "tremOffset") == 0) return "Shifts the right side of the tremor against the left, for a stereo flutter.";
+            if (std::strcmp (id, "tremMix") == 0) return "Dry to Tremor.";
+            if (std::strcmp (id, "tremSmooth") == 0) return "Smooths the edges of the tremble.";
+            if (std::strcmp (id, "tremUseSeq") == 0) return "Use the 16-step pattern as the shape of the tremor.";
+            if (std::strcmp (id, "tremSeq") == 0) return "The 16 steps of the tremor pattern.";
+            if (std::strcmp (id, "resBody") == 0) return "The body that rings: Bell, Chamber or Strings.";
+            if (std::strcmp (id, "resKey") == 0) return "The note the bodies are tuned to.";
+            if (std::strcmp (id, "resScale") == 0) return "The scale the bodies are tuned to.";
+            if (std::strcmp (id, "resRing") == 0) return "How long the bodies ring.";
+            if (std::strcmp (id, "resDamp") == 0) return "How quickly the highs of the ring die away.";
+            if (std::strcmp (id, "resMix") == 0) return "Dry to Resonators.";
+            if (std::strcmp (id, "resSpread") == 0) return "How far the bodies are spread across the scale.";
+            if (std::strcmp (id, "resDetune") == 0) return "How far the bodies are detuned from one another.";
+            if (std::strcmp (id, "resExcite") == 0) return "How hard the sound strikes the bodies.";
+            if (std::strcmp (id, "gateThresh") == 0) return "The level below which the Gate closes.";
+            if (std::strcmp (id, "gateHold") == 0) return "How long the Gate stays open after the sound falls below the threshold.";
+            if (std::strcmp (id, "gateRelease") == 0) return "How slowly the Gate closes.";
+            if (std::strcmp (id, "gateRange") == 0) return "How far the Gate turns the sound down when closed.";
+            if (std::strcmp (id, "gateLook") == 0) return "A short look-ahead, so the Gate opens just before a hit.";
+            if (std::strcmp (id, "gateMix") == 0) return "Dry to Gate.";
+            if (std::strcmp (id, "gateFilter") == 0) return "The Gate listens only above this frequency, so rumble does not hold it open.";
+            if (std::strcmp (id, "gateFlip") == 0) return "Turns the Gate round: it passes the quiet and cuts the loud.";
+            if (std::strcmp (id, "sigOmenSrc") == 0) return "Which Omen the Omen Sigil follows: the first or second Omen of one Invocation on the ring.";
+            if (std::strcmp (id, "syncHost") == 0) return "Takes the tempo from your host. Off: the free tempo below.";
+            if (std::strcmp (id, "bpm") == 0) return "The free tempo, used when Sync To Host is off.";
+            if (std::strcmp (id, "masLow") == 0) return "A gentle boost or cut of the lows, after the whole Ritual.";
+            if (std::strcmp (id, "masMid") == 0) return "A gentle boost or cut of the mids, after the whole Ritual.";
+            if (std::strcmp (id, "masHigh") == 0) return "A gentle boost or cut of the highs, after the whole Ritual.";
+            if (std::strcmp (id, "masMidFreq") == 0) return "The centre of the mid band.";
+            if (std::strcmp (id, "masPan") == 0) return "Moves the whole Ritual left or right.";
+            if (std::strcmp (id, "masWidth") == 0) return "Narrows or widens the whole Ritual. 100% leaves it as it is.";
+            if (std::strcmp (id, "link") == 0) return "Links the left and right channels so they are processed together.";
+            if (std::strcmp (id, "padX") == 0) return "The pad's horizontal position. It moves everything assigned to its X axis.";
+            if (std::strcmp (id, "padY") == 0) return "The pad's vertical position. It moves everything assigned to its Y axis.";
+            if (std::strcmp (id, "sigCurve1") == 0) return "The curve the Scribe Sigil plays (8 points, drawn by hand).";
+            if (std::strcmp (id, "sigCurve2") == 0) return "The curve for Sigil 2 when it is a Scribe (8 points, drawn by hand).";
+            if (std::strcmp (id, "sigCurve3") == 0) return "The curve for Sigil 3 when it is a Scribe (8 points, drawn by hand).";
+            if (std::strcmp (id, "sigCurve4") == 0) return "The curve for Sigil 4 when it is a Scribe (8 points, drawn by hand).";
+            if (std::strcmp (id, "sigCurve5") == 0) return "The curve for Sigil 5 when it is a Scribe (8 points, drawn by hand).";
+            if (std::strcmp (id, "sigCurve6") == 0) return "The curve for Sigil 6 when it is a Scribe (8 points, drawn by hand).";
+            if (std::strcmp (id, "sigCurve7") == 0) return "The curve for Sigil 7 when it is a Scribe (8 points, drawn by hand).";
+            if (std::strcmp (id, "sigCurve8") == 0) return "The curve for Sigil 8 when it is a Scribe (8 points, drawn by hand).";
+            if (std::strcmp (id, "macro1") == 0) return "Macro 1: one knob that moves the two controls assigned to it, each by its own amount.";
+            if (std::strcmp (id, "macro1T1") == 0) return "The control Macro 1 moves (choose one of the Invocations that stand in your Ritual).";
+            if (std::strcmp (id, "macro1D1") == 0) return "How far Macro 1 pushes that control, up or down.";
+            if (std::strcmp (id, "macro1T2") == 0) return "The control Macro 1 moves (choose one of the Invocations that stand in your Ritual).";
+            if (std::strcmp (id, "macro1D2") == 0) return "How far Macro 1 pushes that control, up or down.";
+            if (std::strcmp (id, "macro2") == 0) return "Macro 2: one knob that moves the two controls assigned to it, each by its own amount.";
+            if (std::strcmp (id, "macro2T1") == 0) return "The control Macro 2 moves (choose one of the Invocations that stand in your Ritual).";
+            if (std::strcmp (id, "macro2D1") == 0) return "How far Macro 2 pushes that control, up or down.";
+            if (std::strcmp (id, "macro2T2") == 0) return "The control Macro 2 moves (choose one of the Invocations that stand in your Ritual).";
+            if (std::strcmp (id, "macro2D2") == 0) return "How far Macro 2 pushes that control, up or down.";
+            if (std::strcmp (id, "macro3") == 0) return "Macro 3: one knob that moves the two controls assigned to it, each by its own amount.";
+            if (std::strcmp (id, "macro3T1") == 0) return "The control Macro 3 moves (choose one of the Invocations that stand in your Ritual).";
+            if (std::strcmp (id, "macro3D1") == 0) return "How far Macro 3 pushes that control, up or down.";
+            if (std::strcmp (id, "macro3T2") == 0) return "The control Macro 3 moves (choose one of the Invocations that stand in your Ritual).";
+            if (std::strcmp (id, "macro3D2") == 0) return "How far Macro 3 pushes that control, up or down.";
+            if (std::strcmp (id, "macro4") == 0) return "Macro 4: one knob that moves the two controls assigned to it, each by its own amount.";
+            if (std::strcmp (id, "macro4T1") == 0) return "The control Macro 4 moves (choose one of the Invocations that stand in your Ritual).";
+            if (std::strcmp (id, "macro4D1") == 0) return "How far Macro 4 pushes that control, up or down.";
+            if (std::strcmp (id, "macro4T2") == 0) return "The control Macro 4 moves (choose one of the Invocations that stand in your Ritual).";
+            if (std::strcmp (id, "macro4D2") == 0) return "How far Macro 4 pushes that control, up or down.";
+            if (std::strcmp (id, "pad1T") == 0) return "A control the pad moves (choose one of the Invocations that stand in your Ritual).";
+            if (std::strcmp (id, "pad1D") == 0) return "How far the pad pushes that control.";
+            if (std::strcmp (id, "pad1Axis") == 0) return "Which way of the pad moves it: X (across), Y (up and down), or both.";
+            if (std::strcmp (id, "pad2T") == 0) return "A control the pad moves (choose one of the Invocations that stand in your Ritual).";
+            if (std::strcmp (id, "pad2D") == 0) return "How far the pad pushes that control.";
+            if (std::strcmp (id, "pad2Axis") == 0) return "Which way of the pad moves it: X (across), Y (up and down), or both.";
+            if (std::strcmp (id, "pad3T") == 0) return "A control the pad moves (choose one of the Invocations that stand in your Ritual).";
+            if (std::strcmp (id, "pad3D") == 0) return "How far the pad pushes that control.";
+            if (std::strcmp (id, "pad3Axis") == 0) return "Which way of the pad moves it: X (across), Y (up and down), or both.";
+            if (std::strcmp (id, "pad4T") == 0) return "A control the pad moves (choose one of the Invocations that stand in your Ritual).";
+            if (std::strcmp (id, "pad4D") == 0) return "How far the pad pushes that control.";
+            if (std::strcmp (id, "pad4Axis") == 0) return "Which way of the pad moves it: X (across), Y (up and down), or both.";
+            if (std::strcmp (id, "pad5T") == 0) return "A control the pad moves (choose one of the Invocations that stand in your Ritual).";
+            if (std::strcmp (id, "pad5D") == 0) return "How far the pad pushes that control.";
+            if (std::strcmp (id, "pad5Axis") == 0) return "Which way of the pad moves it: X (across), Y (up and down), or both.";
         }
         return "";
     }

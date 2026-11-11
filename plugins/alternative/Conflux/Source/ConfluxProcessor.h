@@ -9,6 +9,7 @@ struct ConfluxTraits
     using View = cfx::Dsp::View;
     static constexpr int kNumParams = cfx::kNumParams;
     static constexpr bool hasMemory = false;
+    static constexpr float kDefaultUiScale = 2.0f;   // opens twice as large
     static constexpr int kCeilingParam = cfx::pCeiling;
     static const sk::ParamInfo* params() { return cfx::kParams; }
     static const std::vector<sk::Preset>& presets() { return cfx::presets(); }

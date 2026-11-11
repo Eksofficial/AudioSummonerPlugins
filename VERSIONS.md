@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.3.0 |
 | | | Plate | 1.1.0 |
 | | | Undercroft | 1.1.0 |
-| | | Conflux | 1.4.0 |
+| | | Conflux | 1.5.0 |
 | | | Vessel | 1.1.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.5.0 |
 | Loudmark | 1.2.0 | Sporedom | 1.2.0 |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Conflux 1.5.0**: review pass, part 1: the window opens twice as large (kit trait); the ring has **8 places** (was 12: parameters slot9 to slot12 are removed; Divination fills at most 8); the Codex has no search box; ROLL no longer jumps to the Ritual page; a new **Init** Manifestation with nothing in it, and 19 more (50 in all, the new ones with little or no distortion); Decay is gentler by default (Drive 20, Rot 12, Mix 55, Crush and Fold 30) and every factory Manifestation has its Decay Drive and Rot halved, Mix at 70%, Crush and Fold at 60%; **every control now has a hover tooltip** (164 were missing, mostly the time Invocations, Sigil curves, Macros, the pad and the master row; some of those texts are my reading of the code and need a check). Engine tests pass. Editor not compiled. Still to do from the review: decouple the three step patterns, Macro and pad defaults, quieter knob glow, Lane / Place and Omen explanations, targets limited to loaded Invocations, a more informative bottom line.
 - **Changeling 1.2.0**: the variation is audible by default (Amount 80%, Pitch 350 ct, Tone 6 dB, Level 4 dB, Decay 55%, Stereo 35%, Timing 4 ms, Attack 45%); **Sensitivity** now behaves as it reads: 100% catches almost every hit (2 dB over the slow envelope), 50% about 8 dB (it was 11.5), 0% only the big ones (20 dB). Offline test passes.
 - **Castbound 1.3.0**: easier to read: the stage labels (THE CASTER / TARGET, RECORDING, stage names, length) are about 30% bigger; 16 more spells (31 in all), including Incoming ones. New offline smoke test casts every preset (finite, bounded, repeatable).
 - **Siegecraft 1.11.0**: the window opens twice as large (kit trait `kDefaultUiScale`).

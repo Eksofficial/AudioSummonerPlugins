@@ -192,7 +192,7 @@ void Pick::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetail
 Codex::Codex (RitualPanel& p) : panel (p)
 {
     const auto& P = sk::rite::pal();
-    addAndMakeVisible (search);
+    // (no search box: the Codex only lists the nineteen Invocations)
     search.setTextToShowWhenEmpty ("Search the Codex", P.dim);
     search.setFont (body (13.0f));
     search.setColour (juce::TextEditor::backgroundColourId, P.bg.withAlpha (0.85f));
@@ -234,7 +234,7 @@ void Codex::rebuild()
     hover = -1;
 }
 
-void Codex::resized() { search.setBounds (8, 30, getWidth() - 16, 26); }
+void Codex::resized() {}
 
 void Codex::frame (float dt)
 {
@@ -267,7 +267,7 @@ void Codex::paint (juce::Graphics& g)
     g.setFont (sk::rite::cinzel (10.5f).withExtraKerningFactor (0.22f));
     g.drawText ("THE CODEX", juce::Rectangle<float> (12.0f, 8.0f, 120.0f, 16.0f), juce::Justification::centredLeft, false);
     g.setFont (sk::rite::mono (9.5f));
-    g.drawText (juce::String (panel.lay.nRing + panel.lay.nLane) + " / 15", juce::Rectangle<float> (w - 70.0f, 8.0f, 58.0f, 16.0f), juce::Justification::centredRight, false);
+    g.drawText (juce::String (panel.lay.nRing + panel.lay.nLane) + " / " + juce::String (kPlaces), juce::Rectangle<float> (w - 70.0f, 8.0f, 58.0f, 16.0f), juce::Justification::centredRight, false);
 
     const auto area = listArea();
     {
@@ -1198,7 +1198,7 @@ void Ring::drawMiddle (juce::Graphics& g)
     {
         text ("SEED " + juce::String (panel.seed()), c.x, c.y - 64.0f, 140.0f, 12.0f, sk::rite::mono (9.0f), look::kDim.withAlpha (0.75f * base));
         text ("RITUAL", c.x, c.y - 47.0f, 160.0f, 18.0f, sk::rite::cinzel (14.5f).withExtraKerningFactor (0.3f), look::kInk.withAlpha (0.92f * base));
-        text (juce::String (L.nRing) + " OF 12 PLACES", c.x, c.y - 29.0f, 160.0f, 12.0f, sk::rite::mono (9.5f), look::kDim.withAlpha (base));
+        text (juce::String (L.nRing) + " OF " + juce::String (kSlots) + " PLACES", c.x, c.y - 29.0f, 160.0f, 12.0f, sk::rite::mono (9.5f), look::kDim.withAlpha (base));
         text (juce::String (L.nLane) + " OF 3 IN THE LANE", c.x, c.y - 17.0f, 160.0f, 12.0f, sk::rite::mono (9.5f), look::kDim.withAlpha (base));
     }
     if (focusAmt > 0.01f)
@@ -1584,7 +1584,7 @@ void Drawer::paint (juce::Graphics& g)
         section (g, "HOW IT WORKS", 272.0f, w);
         g.setColour (P.ink.withAlpha (0.8f));
         g.setFont (body (12.5f));
-        g.drawFittedText ("Nineteen Invocations, each standing once: twelve places on the ring, three in the lane. Click one to open it here; drag it to swap places; right-click to send it away. "
+        g.drawFittedText ("Nineteen Invocations, each standing once: eight places on the ring, three in the lane. Click one to open it here; drag it to swap places; right-click to send it away. "
                           "Violet threads are Bindings: click a diamond to switch one. The orbs on the outer ring are the Sigils; ROLL divines a new Ritual from the seed.",
                           juce::Rectangle<int> (14, 292, (int) w - 28, 190), juce::Justification::topLeft, 12, 0.9f);
         return;
@@ -1986,8 +1986,7 @@ void ConfluxEditor::roll()
     seed = seed >= 999999999u ? 1u : seed + 1u;
     seedBox.setText (juce::String (seed), false);
     if (proc.state != nullptr) proc.state->state.setProperty ("divSeed", (juce::int64) seed, nullptr);
-    if (tab != 0) showTab (0);
-    ritual->onRoll();
+    ritual->onRoll();   // (stays on the page you are on)
 }
 
 juce::String ConfluxEditor::statusLine() const

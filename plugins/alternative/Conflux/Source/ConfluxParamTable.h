@@ -11,7 +11,7 @@ namespace cfx
     inline sk::ParamInfo hidden (sk::ParamInfo p) { p.automatable = false; return p; }   // saved and in presets, not offered to host automation
 
     enum Inv { iVoid = 0, iEcho, iCorr, iMany, iDist, iDisp, iVeil, iFrag, iSupp, iHalt, iStammer, iRend, iStill, iClang, iAether, iOrbit, iTremor, iReson, iGate, kNumInv };
-    constexpr int kSlots = 12, kLanes = 3, kPlaces = kSlots + kLanes, kSigils = 8, kBinds = 22, kMacros = 4, kPadDest = 5, kNumTargets = 90;
+    constexpr int kSlots = 8, kLanes = 3, kPlaces = kSlots + kLanes, kSigils = 8, kBinds = 22, kMacros = 4, kPadDest = 5, kNumTargets = 90;
 
     // slot / lane values: 0 = empty, otherwise Inv + 1
     inline const char* const kSlotNames[] = { "Empty", "The Void", "The Echo", "Decay", "The Many", "Disturbance", "Displacement", "The Veil", "Fragmentation", "Suppression", "The Halt", "The Stammer", "Rend", "Stillness", "Clang", "Aether", "Orbit", "Tremor", "Resonators", "Gate" };
@@ -139,7 +139,7 @@ namespace cfx
     enum ParamIndex
     {
         pSlot0, pSlot1, pSlot2, pSlot3, pSlot4, pSlot5, pSlot6, pSlot7,
-        pSlot8, pSlot9, pSlot10, pSlot11, pLane0, pLane1, pLane2, pVdDepth,
+        pLane0, pLane1, pLane2, pVdDepth,
         pVdHunger, pVdHold, pVdBloom, pVdDark, pVdMix, pEcTime, pEcSpawn, pEcLife,
         pEcDrift, pEcDecay, pEcMix, pEcSync, pCoDrive, pCoRot, pCoPurify, pCoTone,
         pCoMix, pCoMode, pCoBias, pCoCrush, pCoFold, pMnVoices, pMnUnrest, pMnSpread,
@@ -272,10 +272,6 @@ namespace cfx
         sk::choice ("slot6", "Slot 6", kSlotNames, 0),   // pSlot5
         sk::choice ("slot7", "Slot 7", kSlotNames, 0),   // pSlot6
         sk::choice ("slot8", "Slot 8", kSlotNames, 0),   // pSlot7
-        sk::choice ("slot9", "Slot 9", kSlotNames, 0),   // pSlot8
-        sk::choice ("slot10", "Slot 10", kSlotNames, 0),   // pSlot9
-        sk::choice ("slot11", "Slot 11", kSlotNames, 0),   // pSlot10
-        sk::choice ("slot12", "Slot 12", kSlotNames, 0),   // pSlot11
         sk::choice ("lane1", "Lane 1", kSlotNames, 0),   // pLane0
         sk::choice ("lane2", "Lane 2", kSlotNames, 0),   // pLane1
         sk::choice ("lane3", "Lane 3", kSlotNames, 0),   // pLane2
@@ -292,15 +288,15 @@ namespace cfx
         sk::cont ("echoDecay",  "Echo Wither",   0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),   // pEcDecay
         sk::cont ("echoMix",    "Echo Mix",     0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),   // pEcMix
         sk::choice ("echoSync", "Echo Sync", kSyncNames, 0),   // pEcSync
-        sk::cont ("corrDrive",  "Decay Drive",  0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),   // pCoDrive
-        sk::cont ("corrRot",    "Decay Rot",    0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),   // pCoRot
+        sk::cont ("corrDrive",  "Decay Drive",  0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),   // pCoDrive
+        sk::cont ("corrRot",    "Decay Rot",    0.0f, 100.0f, 1.0f, 12.0f, 0, "%"),   // pCoRot
         sk::cont ("corrPurify", "Decay Purify", 0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),   // pCoPurify
         sk::cont ("corrTone",   "Decay Tone",   0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),   // pCoTone
-        sk::cont ("corrMix",    "Decay Mix",    0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),   // pCoMix
+        sk::cont ("corrMix",    "Decay Mix",    0.0f, 100.0f, 1.0f, 55.0f, 0, "%"),   // pCoMix
         sk::choice ("corrMode", "Decay Mode", kDecayModes, 0),   // pCoMode
         sk::cont ("corrBias", "Decay Bias", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pCoBias
-        sk::cont ("corrCrush", "Decay Crush", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pCoCrush
-        sk::cont ("corrFold", "Decay Fold", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pCoFold
+        sk::cont ("corrCrush", "Decay Crush", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),   // pCoCrush
+        sk::cont ("corrFold", "Decay Fold", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),   // pCoFold
         sk::cont ("manyVoices", "Many Voices", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),   // pMnVoices
         sk::cont ("manyUnrest", "Many Unrest", 0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),   // pMnUnrest
         sk::cont ("manySpread", "Many Spread", 0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),   // pMnSpread

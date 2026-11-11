@@ -83,7 +83,7 @@ namespace cfx::ui
     private:
         struct Entry { int kind = 0; int disc = 0; int inv = -1; float y = 0, h = 0; };   // kind 0: discipline, 1: Invocation
         void rebuild();
-        juce::Rectangle<float> listArea() const { return { 0.0f, 62.0f, (float) getWidth(), (float) getHeight() - 66.0f }; }
+        juce::Rectangle<float> listArea() const { return { 0.0f, 30.0f, (float) getWidth(), (float) getHeight() - 34.0f }; }
         int entryAt (juce::Point<float> p) const;
         float maxScroll() const { return juce::jmax (0.0f, contentH - listArea().getHeight()); }
 
@@ -112,7 +112,7 @@ namespace cfx::ui
         static constexpr float kCx = 202.0f, kCy = 246.0f, kR = 134.0f, kLaneR = 60.0f, kSigR = 186.0f;
         static constexpr float kNodeR = 17.0f, kLaneNodeR = 13.0f, kInDeg = 12.0f, kArcDeg = 336.0f;
         static juce::Point<float> centre() { return { kCx, kCy }; }
-        static float placeDeg (int k) { return k < kSlots ? 25.0f + (float) k * 310.0f / 11.0f : 215.0f - (float) (k - kSlots) * 35.0f; }
+        static float placeDeg (int k) { return k < kSlots ? 25.0f + (float) k * 310.0f / (float) (kSlots - 1) : 215.0f - (float) (k - kSlots) * 35.0f; }
         static juce::Point<float> placePos (int k) { return fx::polar (centre(), k < kSlots ? kR : kLaneR, fx::deg (placeDeg (k))); }
         static float nodeR (int k) { return k < kSlots ? kNodeR : kLaneNodeR; }
         juce::Point<float> sigilPos (int s) const;
