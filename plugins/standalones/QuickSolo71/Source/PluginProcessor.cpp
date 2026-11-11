@@ -93,6 +93,8 @@ void QuickSolo71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
 
     for (int ch = 0; ch < chans; ++ch)
     {
+        // meters read the input, so a channel that is silenced by a solo or a mute still shows what is on it
+        const float peak = buffer.getMagnitude (ch, 0, numSamples);
         auto& g = gains[(size_t) ch];
         g.setTargetValue (targetFor (ch, any));
 
@@ -109,7 +111,6 @@ void QuickSolo71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
                 buffer.applyGain (ch, 0, numSamples, gain);
         }
 
-        const float peak = buffer.getMagnitude (ch, 0, numSamples);
         const float held = meters[(size_t) ch].load() * meterDecay;
         meters[(size_t) ch].store (juce::jmax (peak, held));
 

@@ -25,7 +25,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.2.0 | Gauntlet | 1.4.0 |
+| QuickSolo71 | 1.3.0 | Gauntlet | 1.4.0 |
 | Upmix71 | 1.3.0 | Castbound | 1.2.0 |
 | Matterize | 1.3.1 | Leviathan | 1.4.0 |
 | Warband | 1.4.0 | Loot | 1.1.0 |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **QuickSolo71 1.3.0**: the editor goes back to the look before 1.1.0 (big channel buttons, no trim, groups, rename or help overlay); right-click on a channel only mutes it (shown as MUTE); the meters read the input, so channels silenced by a solo or a mute still show their level (they sat at zero). Trim and mute parameters stay for old sessions.
 - **Liturgy 1.2.1**: Cant no longer fires noise bursts (the struck, snare-like sounds); only the vowels and the nasal hum are left. Offline test passes.
 - **Undercroft 1.1.0**: no generated sounds: the drone, footsteps, doors, dragging, murmur (Presence, Nearness, Creep, Activity) and the slip's pressure and pop are removed, with Width and Seed; it is now only the chambers, Hall, Dim, Wrongness and Slip on your sound. Silent input stays silent in every chamber and preset (new test). Three presets that were only presences are removed.
 - **Ouroboros 1.3.0**: Length is replaced by **End**: the place in the sound (5 to 100%, default 100) where the loop goes back to its start; Start is now an absolute place too. Presets converted. Offline test passes.
