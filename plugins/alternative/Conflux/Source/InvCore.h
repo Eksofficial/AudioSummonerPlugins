@@ -101,7 +101,9 @@ namespace cfx
         }
         void control (const double* e, const Clock& clk = Clock())
         {
-            Tt = e[pEcTime] * 0.001 * sr;
+            // Sync not Free: the delay time is a beat division of the shared clock (halved until it fits the ring)
+            Tt = clk.seconds ((int) std::lround (e[pEcSync]), e[pEcTime] * 0.001) * sr;
+            while (Tt > 1.6 * sr) Tt *= 0.5;
             spawnN = nrm (e, pEcSpawn);
             const double lifeN = nrm (e, pEcLife);
             lifeS = 0.4 + 9.0 * lifeN * lifeN;
@@ -156,22 +158,34 @@ namespace cfx
 
     //==========================================================================
     // Decay (distortion): the transfer curve is damaged by the sound that passes through it.
+    //  pCoMode: Curve (the damaged curve), Bits (bit-depth + sample-rate reduction, pCoCrush), Circuit (circuit-bend: a seeded
+    //  random walk of the transfer curve plus gated noise bursts, driven by Rot), Fold (west-coast wavefolder, pCoFold),
+    //  Mangle (2-band split at 400 Hz, compression-like saturation per band). pCoBias offsets the input before the shaper
+    //  (an asymmetry; Fold folds around it). Rot/Purify/Tone/Mix and the rotAdd hook work in every mode.
     struct CorrInv
     {
         double rotAdd = 0.0;                                    // 0..1, from the Rend Binding: added to the rot
 
         static constexpr int NT = 129;
         float tab[NT] {};
-        double patA[NT] {}, patB[NT] {};
+        double patA[NT] {}, patB[NT] {}, walk[NT] {};
         sk::Biquad toneL, toneR;
         sk::Env lvl;
-        sk::Rng rng;
+        sk::Rng rng, rngN;
         double sr = 48000.0, pre = 1.0, comp = 1.0, rot = 0.0, rotRate = 0.35, purify = 0.2, mix = 1.0, phase = 0.0, spark = 0.0;
         double omRot = 0.0, omSpark = 0.0;
         bool purifyNow = false;
         int tick = 0;
+        // modes
+        int mode = 0, lastMode = 0;
+        double bias = 0.0, crush = 0.5, fold = 0.5;
+        double bitLevels = 64.0, holdStep = 0.1, holdCnt[2] {}, holdVal[2] {}, jitter = 0.0;    // Bits
+        double burstLeft = 0.0, burstAmp = 0.0, gateN = 0.0;                                      // Circuit
+        sk::Biquad xoL, xoR;                                                                      // Mangle
+        double envLo[2] {}, envHi[2] {}, dLo = 1.0, dHi = 1.0, eA = 0.9, eR = 0.99;
+        double dcX[2] {}, dcY[2] {};                                                              // DC blocker, used when Bias is set
 
-        void prepare (double s) { sr = s; lvl.set (s, 0.002, 0.2); seed (1u); reset(); }
+        void prepare (double s) { sr = s; lvl.set (s, 0.002, 0.2); eA = sk::timeCoef (0.002, s); eR = sk::timeCoef (0.05, s); seed (1u); reset(); }
         void seed (uint32_t s)
         {
             rng.seed (s ^ 0xC0DEu);
@@ -189,9 +203,17 @@ namespace cfx
                 }
                 for (int i = 0; i < NT; ++i) pat[i] /= mx;
             }
+            rngN.seed (s ^ 0xB10Cu);
+            for (auto& w : walk) w = 0.0;
             build();
         }
-        void reset() { lvl.v = 0.0; rot = 0.0; spark = 0.0; toneL.reset(); toneR.reset(); omRot = omSpark = 0.0; build(); }
+        void reset()
+        {
+            lvl.v = 0.0; rot = 0.0; spark = 0.0; toneL.reset(); toneR.reset(); omRot = omSpark = 0.0;
+            holdCnt[0] = holdCnt[1] = 1.0; holdVal[0] = holdVal[1] = 0.0; burstLeft = 0.0; gateN = 0.0;
+            xoL.reset(); xoR.reset(); envLo[0] = envLo[1] = envHi[0] = envHi[1] = 0.0; dcX[0] = dcX[1] = dcY[0] = dcY[1] = 0.0;
+            build();
+        }
         void build()
         {
             const double m = 0.5 + 0.5 * std::sin (phase);
@@ -199,8 +221,17 @@ namespace cfx
             for (int i = 0; i < NT; ++i)
             {
                 const double x = (i - 64) / 64.0;
-                double y = std::tanh (1.8 * x) / t18 * (1.0 - 0.35 * rot) + rot * 0.55 * (patA[i] * (1.0 - m) + patB[i] * m);
-                if (rot > 0.65) y = std::sin (y * (1.0 + (rot - 0.65) * 9.0) * 1.2);
+                double y;
+                if (mode == 2)       // Circuit: the curve wanders (seeded random walk, a little smoothing along the curve)
+                {
+                    const double w = (walk[std::max (0, i - 1)] + 2.0 * walk[i] + walk[std::min (NT - 1, i + 1)]) * 0.25;
+                    y = std::tanh (1.8 * x) / t18 * (1.0 - 0.25 * rot) + w * (0.15 + 0.85 * rot) * 0.9;
+                }
+                else
+                {
+                    y = std::tanh (1.8 * x) / t18 * (1.0 - 0.35 * rot) + rot * 0.55 * (patA[i] * (1.0 - m) + patB[i] * m);
+                    if (rot > 0.65) y = std::sin (y * (1.0 + (rot - 0.65) * 9.0) * 1.2);
+                }
                 tab[i] = (float) clampd (y, -1.2, 1.2);
             }
         }
@@ -210,14 +241,44 @@ namespace cfx
             pre = 1.0 + nrm (e, pCoDrive) * 14.0;
             comp = 1.0 / std::pow (pre, 0.35);
             rotRate = nrm (e, pCoRot); purify = nrm (e, pCoPurify); mix = nrm (e, pCoMix);
+            mode = std::max (0, std::min (4, (int) std::lround (e[pCoMode])));
+            bias = e[pCoBias] * 0.005; crush = nrm (e, pCoCrush); fold = nrm (e, pCoFold);
             const double hz = 1200.0 * std::pow (16.0, nrm (e, pCoTone));
             toneL.lowpass (sr, hz, 0.7071);
             toneR.b0 = toneL.b0; toneR.b1 = toneL.b1; toneR.b2 = toneL.b2; toneR.a1 = toneL.a1; toneR.a2 = toneL.a2;
             const double lv = std::min (1.0, lvl.v * 4.0);
-            rot += (rotRate * lv * 0.25 - (purify * (1.0 - lv) * 0.15 + purify * 0.004)) * dt;
+            rot += (rotRate * lv * 0.25 - (purify * (1.0 - lv) * 0.15 + purify * 0.004) + rotAdd * 0.6) * dt;
             if (purifyNow) { rot = 0.0; purifyNow = false; }
             rot = clampd (rot, 0.0, 1.0);
             phase += 0.3 * dt; if (phase > sk::twoPi) phase -= sk::twoPi;
+            if (mode != lastMode) { lastMode = mode; build(); }
+            if (mode == 1)           // Bits: bit depth 12 .. 2 (Rot takes up to 2 more), sample rate sr .. sr / 25
+            {
+                const double bits = std::max (1.5, 12.0 - 10.0 * crush - 2.0 * rot);
+                bitLevels = std::pow (2.0, bits - 1.0);
+                holdStep = 1.0 / (1.0 + std::pow (crush, 1.5) * 24.0 * (1.0 + 0.5 * rot));
+                jitter = 0.5 * rot;
+            }
+            else if (mode == 2)      // Circuit: walk the curve, start and stop noise bursts (more of them as it rots)
+            {
+                for (int i = 0; i < NT; ++i)
+                {
+                    walk[i] += rng.bip() * 0.02 * (0.4 + rot) - walk[i] * 0.003;
+                    walk[i] = clampd (walk[i], -1.0, 1.0);
+                }
+                if (burstLeft <= 0.0 && rng.uni() < (0.7 + 6.0 * rot) * dt)
+                {
+                    burstLeft = rng.range (0.004, 0.04) * sr; burstAmp = rng.range (0.1, 0.45) * (0.25 + rot);
+                }
+                gateN = std::min (1.0, lvl.v * 8.0);
+            }
+            else if (mode == 4)      // Mangle: bands, drives
+            {
+                xoL.lowpass (sr, 400.0, 0.7071);
+                xoR.b0 = xoL.b0; xoR.b1 = xoL.b1; xoR.b2 = xoL.b2; xoR.a1 = xoL.a1; xoR.a2 = xoL.a2;
+                dLo = 1.0 + 0.6 * (pre - 1.0) * (1.0 + 0.5 * rot);
+                dHi = 1.0 + 1.0 * (pre - 1.0) * (1.0 + 1.5 * rot);
+            }
             if ((++tick & 3) == 0) build();
         }
         inline double shape (double x) const
@@ -227,12 +288,70 @@ namespace cfx
             const double fr = u - i;
             return tab[i] * (1.0 - fr) + tab[i + 1] * fr;
         }
+        // the non-Curve shapers (one channel; c = 0 left, 1 right)
+        inline double shapeMode (double x, int c)
+        {
+            switch (mode)
+            {
+                case 1:   // Bits
+                {
+                    holdCnt[c] += holdStep;
+                    if (holdCnt[c] >= 1.0)
+                    {
+                        holdCnt[c] -= 1.0;
+                        if (jitter > 0.0) holdCnt[c] -= jitter * 0.5 * rngN.uni();
+                        holdVal[c] = std::round (clampd (x, -1.0, 1.0) * bitLevels) / bitLevels;
+                    }
+                    return holdVal[c];
+                }
+                case 2:   // Circuit
+                {
+                    double v = x;
+                    if (burstLeft > 0.0) v += rngN.bip() * burstAmp * gateN;
+                    return shape (v);
+                }
+                case 3:   // Fold
+                {
+                    const double k = 1.0 + 3.5 * fold * (1.0 + 0.8 * rot);
+                    return sk::sin01 (x * k * 0.25);
+                }
+                default:  // Mangle
+                {
+                    const double lo = (c ? xoR : xoL).process (x), hi = x - lo;
+                    envLo[c] = std::abs (lo) > envLo[c] ? eA * envLo[c] + (1.0 - eA) * std::abs (lo) : eR * envLo[c] + (1.0 - eR) * std::abs (lo);
+                    envHi[c] = std::abs (hi) > envHi[c] ? eA * envHi[c] + (1.0 - eA) * std::abs (hi) : eR * envHi[c] + (1.0 - eR) * std::abs (hi);
+                    const double yl = std::tanh (lo * dLo / (0.1 + envLo[c] * dLo));
+                    const double yh = std::tanh (hi * dHi / (0.1 + envHi[c] * dHi));
+                    return (yl + yh) * 0.55;
+                }
+            }
+        }
+        inline double dcBlock (double x, int c)
+        {
+            const double y = x - dcX[c] + 0.9975 * dcY[c];
+            dcX[c] = x; dcY[c] = y;
+            return y;
+        }
         inline void process (double& l, double& r)
         {
             lvl.process (std::max (std::abs (l), std::abs (r)));
             const double xl = l * pre, xr = r * pre;
             spark += ((std::abs (xl) > 1.0 || std::abs (xr) > 1.0 ? 1.0 : 0.0) - spark) * 0.002;
-            const double yl = toneL.process (shape (xl) * comp), yr = toneR.process (shape (xr) * comp);
+            double yl, yr;
+            if (mode == 0 && bias == 0.0)
+            {
+                yl = toneL.process (shape (xl) * comp); yr = toneR.process (shape (xr) * comp);     // 1.1.1 path
+            }
+            else
+            {
+                if (burstLeft > 0.0) burstLeft -= 1.0;
+                double sl, sr2;
+                if (mode == 0) { sl = shape (xl + bias); sr2 = shape (xr + bias); }
+                else { sl = shapeMode (xl + bias, 0); sr2 = shapeMode (xr + bias, 1); }
+                sl *= comp; sr2 *= comp;
+                if (bias != 0.0) { sl = dcBlock (sl, 0); sr2 = dcBlock (sr2, 1); }
+                yl = toneL.process (sl); yr = toneR.process (sr2);
+            }
             l = l * (1.0 - mix) + yl * mix;
             r = r * (1.0 - mix) + yr * mix;
             omRot = rot; omSpark = std::min (1.0, spark * 1.5);
@@ -250,6 +369,13 @@ namespace cfx
         sk::Rng rng;
         sk::Env dens;
         double sr = 48000.0, voicesN = 0.6, unrest = 0.4, spread = 0.7, lagN = 0.3, mix = 0.5, act = 4.0;
+        // Harmonise: each voice takes a scale degree (a pitch ratio, +-12 semitones) through its own sk::Shifter on the mid ring
+        std::array<sk::Shifter, NV> sh;
+        double harm = 0.0, detCents = 0.0;
+        double semi[NV] {};                                     // the semitone offset of each voice (key + scale degree)
+        static constexpr double kScales[6][NV] = {              // degree i of Minor, Major, Dorian, Fifths, Whole Tone, Chromatic (folded to +-12)
+            { 0, 2, 3, 5, 7, 8, 10, 12 }, { 0, 2, 4, 5, 7, 9, 11, 12 }, { 0, 2, 3, 5, 7, 9, 10, 12 },
+            { 0, 7, -5, 12, -12, 5, 2, -7 }, { 0, 2, 4, 6, 8, 10, 12, -2 }, { 0, 1, 2, 3, 4, 5, 6, 7 } };
         double shardsIn = 0.0;                                  // from the Fragmentation Binding
         double omCrowd = 0.0, omUnrest = 0.0;
 
@@ -265,10 +391,28 @@ namespace cfx
                 x.drift = 0.0; x.gain = 0.0;
             }
         }
-        void reset() { ring.clear(); dens.v = 0.0; for (auto& x : v) { x.gain = 0.0; x.drift = 0.0; } omCrowd = omUnrest = 0.0; }
+        void reset()
+        {
+            ring.clear(); dens.v = 0.0; for (auto& x : v) { x.gain = 0.0; x.drift = 0.0; } omCrowd = omUnrest = 0.0;
+            for (int i = 0; i < NV; ++i) { sh[(size_t) i].phi = (double) i / NV; sh[(size_t) i].setWindow (0.025 * sr); }
+        }
         void control (const double* e, const Clock& clk = Clock())
         {
             voicesN = nrm (e, pMnVoices); lagN = nrm (e, pMnLag); spread = nrm (e, pMnSpread); mix = nrm (e, pMnMix);
+            harm = nrm (e, pMnHarm);
+            if (harm > 0.0005)
+            {
+                int key = (int) std::lround (e[pMnKey]); key = key > 6 ? key - 12 : key;               // C..F# up, G..B down
+                const int sc = std::max (0, std::min (5, (int) std::lround (e[pMnScale])));
+                detCents = e[pMnDetune];
+                for (int i = 0; i < NV; ++i)
+                {
+                    double st = kScales[sc][i] + key;
+                    while (st > 12.0) st -= 12.0;
+                    while (st < -12.0) st += 12.0;
+                    semi[i] = st;
+                }
+            }
             unrest = clampd (nrm (e, pMnUnrest) + 0.5 * shardsIn, 0.0, 1.0);
             const double target = 1.0 + voicesN * 7.0 + 3.0 * shardsIn;
             act = std::min ((double) NV, target * (0.55 + 0.45 * std::min (1.0, dens.v * 5.0)));
@@ -278,6 +422,8 @@ namespace cfx
                 auto& x = v[(size_t) i];
                 x.drift += (rng.bip() * unrest * 0.9 * x.wander - x.drift * 0.03);
                 x.drift = clampd (x.drift, -4.0, 4.0);
+                if (harm > 0.0005)       // slow detune drift (cents), then the voice pitch
+                    sh[(size_t) i].setCents (semi[i] * 100.0 + detCents * (0.6 * sk::sin01 (x.phase * 0.37 + 0.13 * i) + 0.4 * (2.0 * x.lag - 1.0) + 0.25 * x.drift / 4.0));
                 drifts += std::abs (x.drift);
                 const double side = (i & 1) ? 1.0 : -1.0;
                 const double p = side * spread * (0.25 + 0.75 * (double) (i / 2) / 3.0);
@@ -300,7 +446,14 @@ namespace cfx
                 if (x.gain < 0.001) continue;
                 x.phase += x.rate * (1.0 + unrest) / sr; if (x.phase >= 1.0) x.phase -= 1.0;
                 const double ms = x.base + x.lag * lagN * 14.0 + x.depth * (0.5 + unrest) * std::sin (sk::twoPi * x.phase) + x.drift;
-                const double s = ring.read (std::max (1.0, ms * 0.001 * sr)) * x.gain;
+                const double dl = std::max (1.0, ms * 0.001 * sr);
+                double s;
+                if (harm > 0.0005)
+                {
+                    auto& shv = sh[(size_t) i];
+                    s = (ring.read (dl) * (1.0 - harm) + shv.process (ring, std::max (2.0, dl - 0.5 * shv.win)) * harm) * x.gain;
+                }
+                else s = ring.read (dl) * x.gain;
                 wl += s * x.pl; wr += s * x.pr;
             }
             const double norm = 1.0 / std::sqrt (std::max (1.0, act));
@@ -328,7 +481,7 @@ namespace cfx
             depthMs = 0.8 + 6.0 * nrm (e, pDsDepth);
             massN = nrm (e, pDsMass); pullN = nrm (e, pDsPull);
             fb = (e[pDsFeedback] * 0.01) * 0.85; mix = nrm (e, pDsMix);
-            wph += dt * 0.15; if (wph > 1.0e4) wph -= 1.0e4;
+            wph += dt * clk.hz ((int) std::lround (e[pDsSync]), 0.15); if (wph > 1.0e4) wph -= 1.0e4;     // Sync not Free: the wander is tempo-locked
             const double wander = std::sin (sk::twoPi * wph) * 0.6 + std::sin (sk::twoPi * wph * 2.37 + 1.3) * 0.4;
             double force = wander, f01 = 0.0;
             if (pullIn >= 0.0) { force = (1.0 - pullN * 0.7) * wander + pullN * 0.7 * (2.0 * pullIn - 1.0); f01 = pullN * pullIn; }
@@ -368,7 +521,7 @@ namespace cfx
         {
             const double dt = kCtl / sr;
             stages = 2 + 2 * (int) std::lround (nrm (e, pPhStages) * 5.0);
-            rateHz = 0.05 * std::pow (80.0, nrm (e, pPhRate));
+            rateHz = clk.hz ((int) std::lround (e[pPhSync]), 0.05 * std::pow (80.0, nrm (e, pPhRate)));
             depth = nrm (e, pPhDepth); planes = clampd (nrm (e, pPhPlanes) + 0.4 * crowdIn, 0.0, 1.0); mix = nrm (e, pPhMix);
             fbk = 0.15 + 0.4 * depth;
             ph += dt * rateHz; if (ph >= 1.0) ph -= 1.0;
@@ -478,30 +631,34 @@ namespace cfx
 
     //==========================================================================
     // Fragmentation (granular): grains from the input, or from the Echo's ghosts.
+    //  pFgReverse: chance (0..100%) that a grain plays backwards. pFgFreeze: stop writing new input into the source rings so grains
+    //  keep reading the frozen material (faded over ~50 ms). pFgScramble: chance that a grain starts anywhere in the whole buffer.
     struct FragInv
     {
-        double densityAdd = 0.0;                                // 0..1, from the Stammer Binding: each repeat feeds grains (raises the grain rate)
+        double densityAdd = 0.0;                                // 0..1, from the Stammer Binding: each repeat feeds grains (raises the grain rate, up to x3)
 
         static constexpr int NG = 16;
-        struct Grain { bool on = false; double t = 0, len = 1, d0 = 0, ratio = 1, gl = 0.7, gr = 0.7; bool echo = false; };
+        struct Grain { bool on = false; double t = 0, len = 1, d0 = 0, d = 0, ratio = 1, gl = 0.7, gr = 0.7; bool echo = false, rev = false; };
         sk::Ring ringL, ringR;
         std::array<Grain, NG> g;
         sk::Rng rng;
         const sk::Ring* echoL = nullptr;                        // Echo Binding
         const sk::Ring* echoR = nullptr;
         double sr = 48000.0, srcN = 0.0, sizeMs = 100.0, rate = 12.0, scatter = 0.4, pitchSt = 0.0, mix = 0.35, spawnIn = 0.0, norm = 0.5, envW = 0.0;
+        double revN = 0.0, scrN = 0.0, fz = 0.0, fzTarget = 0.0, fzC = 0.001;
         double omShards = 0.0, omSpill = 0.0;
 
-        void prepare (double s) { sr = s; ringL.init ((int) (1.6 * s) + 1024); ringR.init ((int) (1.6 * s) + 1024); seed (1u); reset(); }
+        void prepare (double s) { sr = s; ringL.init ((int) (1.6 * s) + 1024); ringR.init ((int) (1.6 * s) + 1024); fzC = 1.0 - sk::timeCoef (0.0167, s); seed (1u); reset(); }
         void seed (uint32_t s) { rng.seed (s ^ 0x6A41u); }
-        void reset() { ringL.clear(); ringR.clear(); for (auto& x : g) x.on = false; spawnIn = 0.0; envW = 0.0; omShards = omSpill = 0.0; }
+        void reset() { ringL.clear(); ringR.clear(); for (auto& x : g) x.on = false; spawnIn = 0.0; envW = 0.0; omShards = omSpill = 0.0; fz = 0.0; }
         void control (const double* e, const Clock& clk = Clock())
         {
             srcN = nrm (e, pFgSource);
             const double sz = nrm (e, pFgSize), dn = nrm (e, pFgDensity);
             sizeMs = 15.0 + 400.0 * std::pow (sz, 1.6);
-            rate = 4.0 + 60.0 * std::pow (dn, 1.5);
+            rate = (4.0 + 60.0 * std::pow (dn, 1.5)) * (1.0 + 2.0 * clampd (densityAdd, 0.0, 1.0));
             scatter = nrm (e, pFgScatter); pitchSt = e[pFgPitch]; mix = nrm (e, pFgMix);
+            revN = nrm (e, pFgReverse); scrN = nrm (e, pFgScramble); fzTarget = e[pFgFreeze] > 0.5 ? 1.0 : 0.0;
             norm = 0.9 / std::sqrt (std::max (1.0, rate * sizeMs * 0.001));
         }
         inline void spawn()
@@ -516,12 +673,31 @@ namespace cfx
                 x.ratio = std::pow (2.0, (pitchSt + scatter * rng.bip() * 5.0) / 12.0);
                 const double p = scatter * rng.bip() * 0.9;
                 x.gl = std::cos ((p + 1.0) * sk::pi * 0.25); x.gr = std::sin ((p + 1.0) * sk::pi * 0.25);
+                x.rev = revN > 0.0 && rng.uni() < revN;          // (extra random draws only when these are set: defaults keep the 1.1.1 sequence)
+                if (x.rev) x.d0 -= 0.5 * x.len;
+                if (scrN > 0.0 && rng.uni() < scrN)              // start anywhere in the whole buffer
+                {
+                    const double maxD = (double) ringL.size * 0.9;
+                    const double lo = 0.02 * sr + (x.rev ? 0.0 : std::max (2.0, (x.ratio - 1.0) * x.len + 2.0)) + (fz > 0.5 ? 0.15 * sr : 0.0);
+                    double hi = maxD - (x.rev ? (1.0 + x.ratio) * x.len : std::max (0.0, 1.0 - x.ratio) * x.len);
+                    if (hi < lo) hi = lo;
+                    x.d0 = lo + (hi - lo) * rng.uni();
+                }
+                else if (fz > 0.5) x.d0 += 0.15 * sr;
+                x.d = x.d0;
                 return;
             }
         }
         inline void process (double& l, double& r)
         {
-            ringL.push (l); ringR.push (r);
+            double wstep = 1.0;                                  // how far the source rings advance per sample (0 while frozen)
+            if (fz != fzTarget)
+            {
+                fz += (fzTarget - fz) * fzC;
+                if (std::abs (fz - fzTarget) < 0.005) fz = fzTarget;
+            }
+            if (fz < 0.999) { const double wg = 1.0 - fz; ringL.push (l * wg); ringR.push (r * wg); }
+            else wstep = 0.0;
             spawnIn -= 1.0;
             if (spawnIn <= 0.0) { spawn(); spawnIn = sr / rate * rng.range (0.7, 1.3); }
             double wl = 0.0, wr = 0.0;
@@ -530,7 +706,7 @@ namespace cfx
             for (auto& x : g)
             {
                 if (! x.on) continue;
-                const double d = x.d0 - (x.ratio - 1.0) * x.t;
+                const double d = x.d;
                 if (x.t >= x.len || d < 2.0 || d > maxD) { x.on = false; continue; }
                 ++active;
                 const double w = sk::hann01 (x.t / x.len);
@@ -540,6 +716,8 @@ namespace cfx
                 wl += sl * x.gl;
                 wr += sr2 * x.gr;
                 x.t += 1.0;
+                const double adv = x.echo ? 1.0 : wstep;
+                x.d += x.rev ? x.ratio + adv : adv - x.ratio;
             }
             wl *= norm; wr *= norm;
             envW += ((std::abs (wl) + std::abs (wr)) * 2.0 - envW) * 0.001;

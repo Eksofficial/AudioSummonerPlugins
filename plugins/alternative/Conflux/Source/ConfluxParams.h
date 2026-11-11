@@ -19,10 +19,10 @@ namespace cfx
                                      { pSg1T1, 3 }, { pSg1D1, 60 }, { pSg2T1, 16 }, { pSg2D1, 50 }, { pSg0T1, 7 }, { pSg0D1, 40 } } },
             { "Shattered Choir",   { { pSlot0, sFrag }, { pSlot1, sMany }, { pSlot2, sDisp }, { pSlot3, sEcho }, { pSlot4, sVoid }, { pSlot5, sSupp }, { pSlot6, sEmpty },
                                      { pFgDensity, 70 }, { pFgSize, 25 }, { pFgMix, 55 }, { pMnVoices, 85 }, { pMnMix, 60 }, { pEcSpawn, 15 }, { pEcMix, 35 },
-                                     { pSg2T1, 16 }, { pSg2D1, 50 }, { pSg5T1, 24 }, { pSg5D1, 40 } } },
+                                     { pSg2T1, 16 }, { pSg2D1, 50 }, { pSg5T1, 24 }, { pSg5D1, 40 }, { pSg5Sync, 0 }, { pSg5Rate, 36 } } },
             { "Bent Hours",        { { pSlot0, sDist }, { pSlot1, sVoid }, { pSlot2, sEcho }, { pSlot3, sCorr }, { pSlot4, sVeil }, { pSlot5, sDisp }, { pSlot6, sSupp }, { pSlot7, sMany },
                                      { pDsDepth, 65 }, { pDsPull, 70 }, { pDsFeedback, 55 }, { pDsMix, 55 }, { pVdMix, 40 }, { pEcMix, 35 }, { pCoDrive, 30 }, { pMnMix, 35 },
-                                     { pSg3T1, 21 }, { pSg3D1, 70 } } },
+                                     { pSg3T1, 21 }, { pSg3D1, 70 }, { pSg3Rate, 35 } } },
             { "Cathedral of Ash",  { { pSlot0, sCorr }, { pSlot1, sVoid }, { pSlot2, sVeil }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
                                      { pCoDrive, 55 }, { pCoRot, 50 }, { pCoMix, 70 }, { pVdDepth, 85 }, { pVdHold, 55 }, { pVdBloom, 50 }, { pVdMix, 60 }, { pVlHide, 55 } } },
             { "Whisper Court",     { { pSlot0, sMany }, { pSlot1, sEcho }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
@@ -40,7 +40,7 @@ namespace cfx
                                      { pFgSource, 60 }, { pFgMix, 60 }, { pFgSize, 45 }, { pFgScatter, 60 }, { pVlHide, 55 }, { pEcMix, 45 }, { pVdMix, 40 } } },
             { "Eclipse",           { { pSlot0, sVeil }, { pSlot1, sVoid }, { pSlot2, sDisp }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
                                      { pVlHide, 70 }, { pVlFocus, 75 }, { pVdDepth, 80 }, { pVdBloom, 45 }, { pPhDepth, 70 },
-                                     { pSg3T1, 27 }, { pSg3D1, 70 }, { pSg3Rate, 25 } } },
+                                     { pSg3T1, 27 }, { pSg3D1, 70 }, { pSg3Rate, 26 } } },
             { "Quiet Haunt",       { { pSlot0, sVoid }, { pSlot1, sEcho }, { pSlot2, sEmpty }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
                                      { pVdMix, 30 }, { pVdDepth, 55 }, { pEcMix, 25 }, { pEcSpawn, 45 }, { pEcDrift, 40 } } },
             { "Choir of Many",     { { pSlot0, sMany }, { pSlot1, sDisp }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
@@ -51,17 +51,71 @@ namespace cfx
             { "Two Rooms",         { { pSlot0, sCorr }, { pSlot1, sEcho }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
                                      { pLane0, sMany }, { pLane1, sDisp }, { pLaneLevel, 60 }, { pCoDrive, 35 }, { pCoMix, 60 }, { pVdMix, 40 }, { pMnVoices, 85 }, { pMnMix, 70 } } },
             { "Eclipsed Choir",    { { pSlot0, sMany }, { pSlot1, sVeil }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
-                                     { pEclGate, 100 }, { pSg3Rate, 20 }, { pSg2T1, 16 }, { pSg2D1, 80 }, { pSg1T1, 27 }, { pSg1D1, 70 }, { pSg4T1, 3 }, { pSg4D1, 60 },
+                                     { pEclGate, 100 }, { pSg3Rate, 23 }, { pSg2T1, 16 }, { pSg2D1, 80 }, { pSg1T1, 27 }, { pSg1D1, 70 }, { pSg4T1, 3 }, { pSg4D1, 60 },
                                      { pMnVoices, 80 }, { pVdDepth, 75 }, { pVdMix, 55 } } },
             { "Open Covenant",     { } },
+            // 1.3 / 1.4: the time, matter, space and form Invocations
+            { "Tape Funeral",      { { pSlot0, sHalt }, { pSlot1, sEcho }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
+                                     { pHtMode, 1 }, { pHtUseSeq, 1 }, { pHtSeq, 32896 }, { pHtStop, 0.35f }, { pHtWind, 0.3f }, { pHtWow, 25 }, { pHtFlutter, 15 },
+                                     { pEcSync, 3 }, { pEcMix, 30 }, { pEcSpawn, 10 }, { pVdDepth, 60 }, { pVdMix, 35 },
+                                     { pSg2T1, targetIndex (pHtWow) }, { pSg2D1, 40 } } },
+            { "Stuttering Saint",  { { pSlot0, sStammer }, { pSlot1, sFrag }, { pSlot2, sAether }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
+                                     { pStDiv, 2 }, { pStTrig, 1 }, { pStMix, 55 }, { pStGate, 30 }, { pStPitch, 0 }, { pFgMix, 30 }, { pFgDensity, 40 },
+                                     { pAeMix, 30 }, { pAeRise, 40 }, { pAeDecay, 55 },
+                                     { pSg5T1, targetIndex (pAeShine) }, { pSg5D1, 50 }, { pSg5Sync, 1 } } },
+            { "Rent Veil",         { { pSlot0, sRend }, { pSlot1, sCorr }, { pSlot2, sVeil }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
+                                     { pRdMode, 2 }, { pRdTear, 45 }, { pRdMix, 50 }, { pRdSync, 4 }, { pCoDrive, 35 }, { pCoMix, 60 }, { pVlHide, 50 },
+                                     { pSg2T1, targetIndex (pRdScratch) }, { pSg2D1, 45 }, { pSg2Shape, 1 }, { pSg2Sync, 3 } } },
+            { "Frozen Hours",      { { pSlot0, sEcho }, { pSlot1, sStill }, { pSlot2, sAether }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
+                                     { pEcMix, 35 }, { pEcTime, 450 }, { pSlStretch, 2.0f }, { pSlSmear, 50 }, { pSlMix, 55 }, { pSlGrain, 120 },
+                                     { pAeMix, 35 }, { pAeRise, 35 }, { pAeDecay, 65 },
+                                     { pSg3T1, targetIndex (pSlSmear) }, { pSg3D1, 50 }, { pSg3Rate, 30 } } },
+            { "Bell Foundry",      { { pSlot0, sClang }, { pSlot1, sReson }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
+                                     { pClTune, 48 }, { pClPartials, 5 }, { pClColour, 55 }, { pClMix, 35 }, { pClDecay, 45 },
+                                     { pRsBody, 0 }, { pRsKey, 0 }, { pRsScale, 0 }, { pRsRing, 55 }, { pRsMix, 35 }, { pVdDepth, 55 }, { pVdMix, 30 },
+                                     { pSg0T1, targetIndex (pClColour) }, { pSg0D1, 40 } } },
+            { "Glass Ascension",   { { pSlot0, sMany }, { pSlot1, sAether }, { pSlot2, sOrbit }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
+                                     { pMnVoices, 70 }, { pMnMix, 45 }, { pAeRise, 55 }, { pAeShine, 60 }, { pAeMix, 45 }, { pAeDecay, 70 },
+                                     { pOrRate, 0.15f }, { pOrWidth, 55 }, { pOrMix, 100 },
+                                     { pMacro3, 40 }, { pMc3T1, targetIndex (pAeShine) }, { pMc3D1, 35 }, { pMc3T2, targetIndex (pAeDecay) }, { pMc3D2, 25 } } },
+            { "Circling Gods",     { { pSlot0, sDisp }, { pSlot1, sOrbit }, { pSlot2, sTremor }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
+                                     { pPhDepth, 60 }, { pPhMix, 50 }, { pOrSync, 2 }, { pOrWidth, 70 }, { pTrSync, 4 }, { pTrDepth, 45 }, { pTrShape, 0 },
+                                     { pPadX, 40 }, { pPadY, 40 }, { pPd0T, targetIndex (pOrWidth) }, { pPd0D, 40 }, { pPd0Axis, 0 },
+                                     { pPd1T, targetIndex (pTrDepth) }, { pPd1D, 40 }, { pPd1Axis, 1 } } },
+            { "The Pulse Below",   { { pSlot0, sSupp }, { pSlot1, sCorr }, { pSlot2, sGate }, { pSlot3, sTremor }, { pSlot4, sEmpty },
+                                     { pSpThresh, -20 }, { pSpRatio, 4 }, { pCoDrive, 45 }, { pCoMix, 55 }, { pGtThresh, -42 }, { pGtRange, -30 },
+                                     { pTrUseSeq, 1 }, { pTrSeq, 47787 }, { pTrDepth, 55 }, { pTrSmooth, 30 } } },
+            { "Choked Bells",      { { pSlot0, sEcho }, { pSlot1, sClang }, { pSlot2, sGate }, { pSlot3, sVoid }, { pSlot4, sEmpty },
+                                     { pEcMix, 40 }, { pEcTime, 300 }, { pClTune, 60 }, { pClMix, 40 }, { pClStrike, 70 }, { pGtThresh, -38 }, { pGtRange, -36 },
+                                     { pVdMix, 30 }, { pSg6T1, targetIndex (pClColour) }, { pSg6D1, 50 }, { pSgOmenSrc, 3 } } },
+            { "Monastery Tape",    { { pSlot0, sMany }, { pSlot1, sHalt }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
+                                     { pHtMode, 0 }, { pHtSpeed, 100 }, { pHtWow, 45 }, { pHtFlutter, 30 }, { pMnVoices, 75 }, { pMnMix, 50 },
+                                     { pVdDepth, 70 }, { pVdMix, 40 }, { pSg2T1, targetIndex (pHtFlutter) }, { pSg2D1, 35 } } },
+            { "Shimmer Hollow",    { { pSlot0, sVoid }, { pSlot1, sAether }, { pSlot2, sEmpty }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
+                                     { pVdDepth, 65 }, { pVdMix, 35 }, { pAeRise, 45 }, { pAeShine, 55 }, { pAeMix, 40 }, { pAeInterval, 0 },
+                                     { pSg7T1, targetIndex (pAeShine) }, { pSg7D1, 50 }, { pSg7Sync, 1 },
+                                     { pSgCurve0, 20 }, { pSgCurve1, 60 }, { pSgCurve2, 85 }, { pSgCurve3, 50 }, { pSgCurve4, 30 }, { pSgCurve5, 70 }, { pSgCurve6, 40 }, { pSgCurve7, 15 } } },
+            { "Glitch Liturgy",    { { pSlot0, sStammer }, { pSlot1, sRend }, { pSlot2, sGate }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
+                                     { pStTrig, 0 }, { pStDiv, 2 }, { pStUseSeq, 1 }, { pStLen, 0 }, { pStSeq0, 37449 }, { pStMix, 50 },
+                                     { pRdMode, 1 }, { pRdTear, 35 }, { pRdMix, 45 }, { pGtThresh, -45 },
+                                     { pMacro0, 35 }, { pMc0T1, targetIndex (pRdTear) }, { pMc0D1, 40 }, { pMc0T2, targetIndex (pStGate) }, { pMc0D2, 40 } } },
+            { "Resonant Dark",     { { pSlot0, sReson }, { pSlot1, sVeil }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
+                                     { pLane0, sClang }, { pLaneLevel, 45 },
+                                     { pRsBody, 1 }, { pRsKey, 2 }, { pRsScale, 0 }, { pRsRing, 60 }, { pRsMix, 40 }, { pVlHide, 45 }, { pVlAperture, 55 },
+                                     { pVdDepth, 70 }, { pVdMix, 40 }, { pClTune, 38 }, { pClMix, 50 } } },
+            { "Spinning Choir",    { { pSlot0, sMany }, { pSlot1, sOrbit }, { pSlot2, sEcho }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
+                                     { pLane0, sTremor }, { pLaneLevel, 50 }, { pTrSync, 5 }, { pTrDepth, 60 },
+                                     { pMnVoices, 80 }, { pMnMix, 55 }, { pOrRate, 0.3f }, { pOrWidth, 65 }, { pEcMix, 30 },
+                                     { pSg4T1, targetIndex (pMnUnrest) }, { pSg4D1, 45 } } },
         };
         return p;
     }
 
     // the Grimoire's categories, one per factory Manifestation (same order as presets())
-    inline const char* const kCategories[] = { "Ruin", "Choir", "Ruin", "Space", "Choir", "Ruin", "Motion", "Motion", "Space", "Motion", "Quiet", "Choir", "Space", "Space", "Choir", "Quiet" };
-    inline const char* const kCategoryNames[] = { "Ruin", "Choir", "Space", "Motion", "Quiet" };
-    constexpr int kNumCategories = 5;
+    inline const char* const kCategories[] = { "Ruin", "Choir", "Ruin", "Space", "Choir", "Ruin", "Motion", "Motion", "Space", "Motion", "Quiet", "Choir", "Space", "Space", "Choir", "Quiet",
+                                               "Time", "Time", "Ruin", "Time", "Bells", "Space", "Motion", "Motion", "Bells", "Time", "Space", "Ruin", "Bells", "Choir" };
+    inline const char* const kCategoryNames[] = { "Ruin", "Choir", "Space", "Motion", "Quiet", "Time", "Bells" };
+    constexpr int kNumCategories = 7;
 
     //==========================================================================
     // Sacraments: fixed pairs or trios of Invocations with their settings. The editor
@@ -87,6 +141,10 @@ namespace cfx
             { "Ash Whisper",       3, { iCorr, iVeil, iEcho }, { { pCoRot, 65 }, { pVlHide, 55 }, { pEcDecay, 60 }, { pEcMix, 40 } } },
             { "Twin Moons",        2, { iDisp, iMany, 0 },  { { pPhPlanes, 80 }, { pPhDepth, 75 }, { pMnVoices, 75 }, { pMnSpread, 90 } } },
             { "The Last Echo",     3, { iEcho, iCorr, iVoid }, { { pEcLife, 80 }, { pEcDecay, 60 }, { pCoRot, 60 }, { pVdDepth, 85 }, { pVdHold, 50 } } },
+            { "Frozen Choir",      2, { iStill, iAether, 0 }, { { pSlStretch, 2.0f }, { pSlSmear, 45 }, { pSlMix, 55 }, { pAeRise, 40 }, { pAeShine, 55 }, { pAeMix, 40 } } },
+            { "Bell Chamber",      2, { iClang, iReson, 0 }, { { pClTune, 52 }, { pClPartials, 5 }, { pClMix, 35 }, { pRsBody, 0 }, { pRsRing, 55 }, { pRsMix, 40 } } },
+            { "Spinning Pulse",    2, { iOrbit, iTremor, 0 }, { { pOrSync, 2 }, { pOrWidth, 70 }, { pTrSync, 4 }, { pTrDepth, 50 }, { pTrSmooth, 30 } } },
+            { "Torn Rot",          2, { iRend, iCorr, 0 }, { { pRdMode, 2 }, { pRdTear, 40 }, { pRdMix, 50 }, { pCoDrive, 40 }, { pCoRot, 55 }, { pCoMix, 60 } } },
         };
         return s;
     }
