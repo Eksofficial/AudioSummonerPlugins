@@ -138,3 +138,71 @@ Rules apply as usual: `VERSION` file and a `VERSIONS.md` row with the first comm
 - **1.1.0 adds** the items that were missing: the **parallel lane** (two places below the middle; Lane Level), **neighbour bleed** (Neighbour Bleed, default 25%), the **Eclipse gate** (Eclipse Gate) and the **Grimoire** browser (GRIMOIRE button: search, categories, favourites). See `VERSIONS.md`.
 - **Still not in**: Tide, Pact and the others reading an Omen by choice (Pact reads the average of all Omens); export / drag-out.
 - **Tested offline** (`tests/conflux_test.cpp`): see `VERSIONS.md`. The editor was syntax-checked against JUCE 8.0.6 and has never been built or run.
+
+# Conflux 2: the plan (approved ideas, not started)
+
+Inspired by Tape Fiasco 2 (25 algorithms, four time engines, drawn-curve modulators, sequencers, an X/Y pad). Goal: twenty Invocations that are each unusual on their own and talk to each other through Omens, without the window turning into a rack.
+
+## What is added
+**Four time Invocations** (a new discipline: Time)
+| Invocation | What it is | Controls (6 or fewer on the first page) | Omens |
+|---|---|---|---|
+| **The Halt** | tape varispeed on a 2 s ring buffer: tape stop and wind-up, forward / reverse / forward-reverse, wow and flutter | Speed, Stop Time, Mode, Wow, Flutter, Mix; a Stop switch (automatable, MIDI-triggerable) | Slowing, Wow |
+| **The Stammer** | rhythmic stutter / repeat of the last slice, per-repeat pitch step, hit-triggered or always on, tempo divisions 1/4 to 1/32, 64-step sequence (on, pitch) | Division, Slice, Pitch Step, Gate, Trigger, Mix | Repeat (phase), Stack |
+| **Rend** | circuit-bent buffer mangler: 7 zones, 6 modes (reverse chunk, skip, tear, bit-shift, pitch drop, freeze), plus a DJ scratch mode driven by a Sigil or the X/Y pad | Zone, Mode, Tear, Scratch, Rate, Mix | Tear, Scratch |
+| **Stillness** | granular time-stretch and freeze of a rolling buffer, pitch independent (0.25x to 8x), grain size clocked to the host | Stretch, Freeze, Grain, Smear, Pitch, Mix | Hold, Smear |
+
+**Seven more Invocations from Tape Fiasco 2's list**
+| Invocation | Discipline | What it is | Omens |
+|---|---|---|---|
+| **Clang** | Matter | ring modulator whose carrier is a bell: harmonic or inharmonic partials, tuned by note, optionally following the Echo | Ring, Pitch |
+| **Aether** | Space | shimmer reverb: the Void's opposite, a tail that rises (Fdn8 with a pitch shifter in the loop) | Rise, Glow |
+| **Orbit** | Space | auto-pan that circles the sound: rate (synced), width, shape, phase offset | Angle, Sweep |
+| **Tremor** | Form | tremolo: sine / square / saw / random shapes, synced, stereo offset, chopped by hits | Pulse, Depth |
+| **Resonators** | Matter | eight tuned resonators in three bodies (Bell, Chamber, Strings) in a chosen key and scale; they ring when the sound hits them | Ring, Glow |
+| **Spectral** | Form | frequency-domain filter (FFT): tilt, notch comb, whisper (random phase), robot (zero phase), bin freeze; latency reported to the host | Bins, Hold |
+| **Gate** | Matter | gate with hold, release, 2 ms look-ahead and range; a target for Suppression | Open, Chatter |
+
+**Changes to existing Invocations**
+- Fragmentation: Reverse (probability), Freeze, Scramble (shuffle the grain order).
+- The Many: Harmonise (voices follow a key and scale: possession, a second voice) via the kit's `Shifter`.
+- Corruption: Mode (Curve, Bits, Circuit, Fold, Mangle): the damaged curve stays; bit-crusher, circuit-bend, west-coast wavefolder and a 2-band squash join it as modes of the same Invocation.
+- Echo, Many, Displacement, Tremor, Orbit, Stammer, Gate, Stillness: rate or time can be free or synced (beat divisions, triplets, dotted).
+
+**Control**
+- **Tempo sync** everywhere above, one shared clock (host tempo and position; free-running when stopped).
+- **Master row**: 3-band EQ (low shelf, mid bell, high shelf), pan, width, then Mix / Output / Ceiling. A global **L/R link** for the stereo-aware Invocations.
+- **Seeded Divination**: a ROLL button and a seed number. A seed builds a sensible Ritual: which Invocations stand where, their settings within musical ranges, which Bindings are on, what the Sigils drive. The same seed gives the same Ritual. Lock Randomness keeps it.
+- **Sigils**: eight (two new: **Omen**, which follows any chosen Omen, and **Scribe**, a drawn curve). Each Sigil can drive up to three controls (target, depth each). Sigils can drive other Sigils' Rate or Depth. Each Sigil gets a shape: smooth, random, step, or a drawn curve of 8 points (looping, synced or free).
+- **Sequencers**: 16 or 64 steps for Stammer, Halt (stop / reverse / speed per step) and Tremor, as part of the Manifestation.
+- **Perform**: four macros and an X/Y pad. The pad drives up to five destinations (target, depth, curve each).
+- **Sacraments**: 8 shipped (keep the current ones), plus user-made ones (save the selected neighbours as a named Sacrament) and unpack.
+
+## The UI problem, and the answer
+With twenty Invocations a single ring of dials becomes a rack. The plan keeps the ring as the one picture and moves everything else behind it.
+
+1. **One ring, many drawers.** The Covenant is a bigger window of its own (about 880 x 620, scalable like the other Rites) with tabs along the top: **RITUAL** (the ring), **SIGILS** (modulators, curves, sequencers), **PERFORM** (macros, X/Y), **GRIMOIRE** (browser), **MASTER**. Only RITUAL needs to be understood to start.
+2. **The Codex tray.** The twenty Invocations are not all drawn. A tray on the left lists them under four disciplines (**Space**: Void, Aether, Orbit, Echo; **Time**: Halt, Stammer, Rend, Stillness, Fragmentation; **Matter**: Corruption, Clang, Resonators, Gate, Suppression; **Form**: The Many, Disturbance, Displacement, Veil, Tremor, Spectral). Drag one onto a free place. Each discipline has its own colour (Space teal, Time violet, Matter gold, Form bone) used on the node ring, thread and glyph, so a Ritual reads at a glance. The tray has a search box and shows what already stands in the ring. This replaces the one flat "call an Invocation" menu.
+3. **The ring holds 12 places and 3 lane places.** Fifteen of the twenty stand at once. An Invocation still appears once (each has its own fixed parameters), but you can swap freely. Empty places are faint, so a small Ritual looks calm.
+4. **Detail drawer, not a crowd of dials.** Clicking a node opens its drawer along the bottom: the six main dials, then a **MORE** page for the advanced ones. A drawer shows only the selected Invocation, plus its Omens and Bindings. Nothing else is drawn.
+5. **Bindings as a list when it gets busy.** The ring draws only the Bindings of the selected node in full, and the others as faint threads. A **BINDINGS** panel in the drawer lists them with switches. A generic **Omen link** lets any Omen drive any control (the Omen Sigil), so the curated pair table stays at about 22 reactions and you can patch the rest.
+6. **Labels and zoom.** Names only on the selected node, the hovered node, and (for a small Ritual) all of them. The ring scales with the window. A minimap strip shows the whole ring if the window is made small.
+7. **Quiet by default.** Everything advanced (sequencers, curve editor, the X/Y destinations) lives in the SIGILS and PERFORM tabs, not on RITUAL.
+8. **Performance and automation.** All parameters are automatable but named by Invocation ("Halt: Speed"). The drawer's dial pages match the host's list. Roughly 215 parameters in all.
+
+Frame choice: the Rite `Editor` has a fixed 560 x 612 size. Conflux gets its own frame class (still using the Rite `Node`, `RiteButton`, `Chip`, `Row` and `Window`-style scaling) in its own folder; **no kit change** is planned.
+
+## New Bindings (about 12 more, to about 22)
+Halt to Void (the slowing sound pulls the Void tight), Stammer to Fragmentation (each repeat feeds a grain), Rend to Corruption (a tear adds rot), Clang from Echo (ghosts set its pitch), Aether from Void (Hollow feeds the rise), Resonators from Clang (the bell rings the chamber), Orbit from Displacement (the plane sets the angle), Tremor from Heartbeat (the pulse sets the rate), Gate from Suppression (what it holds back, the Gate closes), Spectral from Veil (the Veil's concealed bands become the bins it freezes), Stillness from Echo (the ghosts are what it holds), Many to Orbit (the choir spreads around you).
+
+## Build steps
+1. **1.2.0: the frame and the control.** Own window with tabs, the Codex tray, 12 + 3 places, tempo clock, master row, Divination, the Sigil upgrade (eight Sigils, three targets, shapes, curves), macros and X/Y. Existing nine Invocations only. Offline tests for the clock, master row, Divination and Sigils.
+2. **1.3.0: the time Invocations.** The Halt, The Stammer, Rend, Stillness with sequencers. Tests: buffers (no click, no runaway), sync accuracy to the beat, stop and wind-up timing, freeze holds level.
+3. **1.4.0: the rest.** Clang, Aether, Orbit, Tremor, Resonators, Spectral, Gate; the changes to Fragmentation, The Many and Corruption; the new Bindings, presets (about 30 in all) and Sacraments. Tests: Spectral perfect reconstruction at neutral and reported latency, resonator stability, all combinations in a fuzz run.
+Each step: offline tests as for 1.0.0 (NaN, ceiling, seeds repeat, tails die, CPU), a syntax check of the editor against JUCE (no build), a `VERSIONS.md` entry, and a push to `main`.
+
+## Risks
+- **Spectral** is the only module that needs an FFT and reports latency; if the host mishandles latency changes, it will be made a fixed-latency mode.
+- **CPU**: only Invocations standing in the ring run. The target is a full 15-place ring under 20% of one core at 48 kHz.
+- **Parameter count** (about 215) is large for a VST3; hosts handle it, but automation lists are long. Dials not meant for automation (curve points, sequencer steps) are saved in the session but hidden from the host list.
+- **The UI is the biggest risk** and cannot be built or looked at here. I will make a new HTML mockup of the tabs and the Codex tray before writing any editor code, so you can see it first.
