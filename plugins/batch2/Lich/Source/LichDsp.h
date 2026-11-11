@@ -661,7 +661,7 @@ namespace lch
                 growlPh += (c.growlHz * (1.0 + 0.15 * growlNow)) / sr;
                 if (growlPh >= 1.0) growlPh -= 1.0;
                 const double flutter = c.growlHz > 0.0 ? 1.0 - 0.55 * rasp * (0.5 + 0.5 * sk::sin01 (growlPh)) : 1.0;
-                const double drive = 1.0 + 14.0 * rasp;
+                const double drive = 1.0 + 5.0 * rasp;   // (was 14: gentler, so Rasp stays clean longer)
                 double r = std::tanh (v * drive) / std::sqrt (drive) * flutter;
                 if (c.sub > 0.0) r += run (vSubR) * c.sub * rasp * 0.9; else vSubR.sleep();
                 v = v + (r * 1.3 - v) * rasp;
@@ -705,7 +705,7 @@ namespace lch
                 {
                     secGrowlPh += (s.growlHz > 0.0 ? s.growlHz : 0.0) / sr;
                     if (secGrowlPh >= 1.0) secGrowlPh -= 1.0;
-                    const double drive = 1.0 + 12.0 * r2;
+                    const double drive = 1.0 + 4.5 * r2;
                     const double fl = s.growlHz > 0.0 ? 1.0 - 0.5 * r2 * (0.5 + 0.5 * sk::sin01 (secGrowlPh)) : 1.0;
                     w = w + (std::tanh (w * drive) / std::sqrt (drive) * fl * 1.3 - w) * r2;
                 }
@@ -1276,18 +1276,18 @@ namespace lch
             {
                 case 0:   // vocal fry: creaking pulses (made in the voice), a little drive
                 {
-                    const double y = std::tanh (v * (1.0 + 1.6 * g));
+                    const double y = std::tanh (v * (1.0 + 0.9 * g));
                     return v + (y - v) * g * 0.6;
                 }
                 case 1:   // death growl: the false cords, an octave down, warmly driven
                 {
                     const double y = v + run (vGrowl) * 0.55;
-                    const double driven = growlLp.process (std::tanh (y * (1.0 + 5.0 * g)));
+                    const double driven = growlLp.process (std::tanh (y * (1.0 + 2.2 * g)));
                     return v + (driven * 1.2 - v) * g;
                 }
                 case 2:   // roar: deep chest drive and cavernous swell
                 {
-                    const double drive = 1.0 + 9.0 * g;
+                    const double drive = 1.0 + 4.0 * g;
                     double lowV = subLpA.process (v);
                     double y = std::tanh ((v + lowV * 1.3) * drive) / std::sqrt (drive);
                     y *= 1.0 - 0.25 * g * roarAmNow;
@@ -1298,7 +1298,7 @@ namespace lch
                 {
                     double y = v * (1.0 - 0.7 * gargleNow * g + 0.3);
                     y = gargleBp.process (y);
-                    y = std::tanh (y * 2.4);
+                    y = std::tanh (y * 1.5);
                     return v + (y - v) * g;
                 }
                 default:  // hiss: a whisper vocoder
