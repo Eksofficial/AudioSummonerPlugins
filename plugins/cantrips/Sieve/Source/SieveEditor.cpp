@@ -85,9 +85,8 @@ SieveEditor::SieveEditor (SieveProcessor& p)
       typed (p), scene (p)
 {
     setScene (scene);
-    bar (pClean);
-    bar (pPunch);
-    bar (pPresence);
+    for (auto* b : { bar (pClean), bar (pPunch), bar (pPresence) })
+        b->labelW = 108;   // PRESENCE is 96 px: the default 96 left no gap before the bar
     button ("HEAR REMOVED", [this] { typed.setParamFromUi (pListen, typed.getParam (pListen) > 0.5f ? 0.0f : 1.0f); });
     underButton (pHeat);
     settingPage ("Tone");

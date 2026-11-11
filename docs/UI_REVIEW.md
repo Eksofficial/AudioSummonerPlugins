@@ -39,3 +39,11 @@ Nothing here touches DSP, parameters or presets: only layout, drawing and labels
 
 ## Seen on the merged Gauntlet 1.3.x / Descent 1.2.x, not changed
 - Gauntlet: the highway baseline ends right against the "LATENCY" readout in the right column; HUD text is very small. (The 8-tab crowding is fixed by the kit tab change; the Descent intro is readable now with the backing panel.)
+
+## Fixes from the review page (2026-11-11), not re-rendered
+| Change | Files | Revert impact |
+|---|---|---|
+| Rite footer: STEREO tag and preset line up 3 px, credit on its own line (kH-18) | SkRite.h | all Rites |
+| Rite palette: panel #1a1316, line #3a2a26, ink #e8dfcd, dim #a8977c (system tokens); accents unchanged | SkRite.h (`Palette`) | all Rites look slightly warmer |
+| Cantrip kit: four rows use a 19 px pitch (3 rows unchanged) | SkCantrip.h `resized` | Gnomicide, GoblinGate |
+| Sieve label width 108; Sporedom SEASON label; Wayfarer row labels and half-size long values | each editor | that plugin |

@@ -32,40 +32,45 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Beastiary | 1.5.0 | Lich | 1.9.0 |
 | Siegecraft | 1.12.0 | | |
 | Haunt | 1.4.0 | Portal | 1.6.0 |
-| Incant | 1.3.0 | Gnomicide | 1.5.0 |
+| Incant | 1.3.0 | Gnomicide | 1.5.1 |
 | Hearth | 1.5.0 | Mimic | 1.7.0 |
 | Weathercaller | 1.4.0 | Bonecrawl | 1.8.0 |
 | | | ItsComing | 1.3.0 |
-| | | GoblinGate | 1.4.0 |
+| | | GoblinGate | 1.4.1 |
 | | | Bramble | 1.2.0 |
 | | | Polymorph | 1.9.0 |
 | Descent | 1.4.0 | SirLongbody | 1.4.0 |
-| Legion | 2.6.0 | Corruption | 1.5.0 |
-| Inferno | 1.4.0 | Congregation | 1.6.0 |
-| Liturgy | 1.3.0 | Ono | 1.4.0 |
-| Harbinger | 1.7.0 | Grindstone | 1.4.0 |
-| | | Tongues | 1.4.0 |
-| | | Ouroboros | 1.5.0 |
-| | | Farcall | 1.6.0 |
-| | | Penrose | 1.3.0 |
-| | | Changeling | 1.4.0 |
-| | | Wayfarer | 1.2.0 |
+| Legion | 2.6.0 | Corruption | 1.6.0 |
+| Inferno | 1.4.0 | Congregation | 1.7.0 |
+| Liturgy | 1.3.0 | Ono | 1.5.0 |
+| Harbinger | 1.7.0 | Grindstone | 1.5.0 |
+| | | Tongues | 1.5.0 |
+| | | Ouroboros | 1.6.0 |
+| | | Farcall | 1.7.0 |
+| | | Penrose | 1.4.0 |
+| | | Changeling | 1.5.0 |
+| | | Wayfarer | 1.2.1 |
 | | | Alembic | 1.2.0 |
 | | | Distance | 1.2.0 |
-| | | Quarrel | 1.5.0 |
-| | | Plate | 1.4.0 |
-| | | Undercroft | 1.3.0 |
-| | | Conflux | 1.9.0 |
-| | | Vessel | 1.3.0 |
+| | | Quarrel | 1.6.0 |
+| | | Plate | 1.5.0 |
+| | | Undercroft | 1.4.0 |
+| | | Conflux | 1.10.0 |
+| | | Vessel | 1.4.0 |
 | DownmixCheck | 1.2.0 | Behemoth | 1.7.0 |
-| Loudmark | 1.3.0 | Sporedom | 1.3.0 |
+| Loudmark | 1.3.0 | Sporedom | 1.3.1 |
 | Masonry | 1.5.0 | | |
 | Hollow | 1.3.0 | | |
-| Pan71 | 1.2.0 | Sieve | 1.5.0 |
+| Pan71 | 1.2.0 | Sieve | 1.5.1 |
 | Conjure | 1.7.0 | | |
 
 ## Changelog
 Newest first.
+
+### UI review fixes (2026-11-11, pushed; not built or auditioned yet)
+Found with renders of every editor (tools/uishot, docs/UI_REVIEW.md).
+- **Rites (Changeling 1.5.0, Conflux 1.10.0, Congregation 1.7.0, Corruption 1.6.0, Farcall 1.7.0, Grindstone 1.5.0, Ono 1.5.0, Ouroboros 1.6.0, Penrose 1.4.0, Plate 1.5.0, Quarrel 1.6.0, Tongues 1.5.0, Undercroft 1.4.0, Vessel 1.4.0)**: the STEREO tag no longer sits on the credit line (footer moved up 3 px; the credit has its own line under it). The shared palette moves to the Summoner UI tokens: panel #1a1316 (bg-raised), line #3a2a26, text #e8dfcd (fg), dim #a8977c (muted). Each Rite keeps its own accent. `SkRite.h` only.
+- **Cantrips (Gnomicide 1.5.1, GoblinGate 1.4.1, Sieve 1.5.1, Sporedom 1.3.1, Wayfarer 1.2.1)**: kit `SkCantrip.h`: four control rows now use a 19 px pitch so the fourth no longer prints over the footer (three rows are unchanged; Gnomicide and GoblinGate have four). Sieve: PRESENCE has a gap before its bar. Sporedom: the season row says SEASON instead of running "Season Length" into the bar. Wayfarer: the Surface, Footwear rows have a wider label and a long value (LEATHER BOOT) is drawn at half size.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
 - **Warband 1.6.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.

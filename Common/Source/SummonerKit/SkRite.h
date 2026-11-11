@@ -20,7 +20,7 @@ namespace sk::rite
     //==========================================================================
     struct Palette
     {
-        juce::Colour bg { 0xff120d0f }, panel { 0xff15101a }, line { 0xff3a2f3e }, ink { 0xffeee3d4 }, dim { 0xff9a8a98 },
+        juce::Colour bg { 0xff120d0f }, panel { 0xff1a1316 }, line { 0xff3a2a26 }, ink { 0xffe8dfcd }, dim { 0xffa8977c },   // bg, bg-raised, line, fg, muted (docs/design-system)
                      accent { 0xffe0482f }, accent2 { 0xffefe3cf }, glow { 0xffff7a4a };
     };
     inline Palette& pal() { static Palette p; return p; }
@@ -741,7 +741,7 @@ namespace sk::rite
             g.setColour (P.line.withAlpha (0.7f));
             g.drawRect (getLocalBounds(), 1);
 
-            grimoire::credit (g, juce::Rectangle<float> (18.0f, (float) kH - 24.0f, (float) kW - 36.0f, 16.0f), P.dim.withAlpha (0.8f));
+            grimoire::credit (g, juce::Rectangle<float> (18.0f, (float) kH - 18.0f, (float) kW - 36.0f, 14.0f), P.dim.withAlpha (0.8f));   // under the footer line, not over STEREO
 
             // the mark, eyebrow and title
             const juce::Rectangle<float> markR (18.0f, 12.0f, 36.0f, 36.0f);
@@ -777,8 +777,8 @@ namespace sk::rite
             footer (left, right);
             g.setColour (P.dim);
             g.setFont (cinzel (10.0f).withExtraKerningFactor (0.12f));
-            g.drawText (left.toUpperCase(), 18, 581, 320, 16, juce::Justification::centredLeft, false);
-            g.drawText (right.toUpperCase(), kW - 18 - 200, 581, 200, 16, juce::Justification::centredRight, false);
+            g.drawText (left.toUpperCase(), 18, 578, 320, 16, juce::Justification::centredLeft, false);
+            g.drawText (right.toUpperCase(), kW - 18 - 200, 578, 200, 16, juce::Justification::centredRight, false);
         }
 
     protected:

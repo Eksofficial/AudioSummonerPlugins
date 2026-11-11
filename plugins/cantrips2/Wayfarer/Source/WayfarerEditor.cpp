@@ -423,7 +423,8 @@ void ChoiceRow::paint (juce::Graphics& g)
     sk::cantrip::drawText (g, "<", labelW, 4, 2, P.dim);
     sk::cantrip::drawText (g, ">", getWidth() - 10, 4, 2, P.dim);
     const int mid = (labelW + 12 + getWidth() - 12) / 2;
-    sk::cantrip::drawText (g, v, mid - sk::cantrip::textWidth (v, 2) / 2, 4, 2, P.ink);
+    const int sc = sk::cantrip::textWidth (v, 2) > getWidth() - 12 - (labelW + 12) ? 1 : 2;   // a long name (LEATHER BOOT) goes half size
+    sk::cantrip::drawText (g, v, mid - sk::cantrip::textWidth (v, sc) / 2, sc == 2 ? 4 : 7, sc, P.ink);
 }
 
 void ChoiceRow::mouseDown (const juce::MouseEvent& e)
@@ -466,7 +467,7 @@ WayfarerEditor::WayfarerEditor (WayfarerProcessor& p)
                    "Trigger Input Hits makes every hit on your track one step. Press the button, or click the road, to take a step. "
                    "Drop a short recording of one footstep on the window and it replaces the heel and toe contact. "
                    "The export renders every variation by itself: drag them all into your DAW. The same Seed always gives the same walk." }),
-      typed (p), scene (p), exporter (p), chip (p, exporter), surfaceRow (p, pSurface, 100), footwearRow (p, pFootwear, 100), gaitRow (p), seedRow (p)
+      typed (p), scene (p), exporter (p), chip (p, exporter), surfaceRow (p, pSurface, 108), footwearRow (p, pFootwear, 108), gaitRow (p), seedRow (p)
 {
     setScene (scene);
     row (surfaceRow);

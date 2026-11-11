@@ -83,7 +83,7 @@ SporedomEditor::SporedomEditor (SporedomProcessor& p)
     setScene (scene);
     bar (pMix);
     bar (pGrowth);
-    bar (pSeason);
+    bar (pSeason, "SEASON");
     pauseButton = &button ("PAUSE VILLAGE", [this] { typed.setParamFromUi (pPause, typed.getParam (pPause) > 0.5f ? 0.0f : 1.0f); });
     underButton (pLean);
     settingPage ("Village");
