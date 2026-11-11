@@ -1006,14 +1006,22 @@ void HarbingerSynthPanel::select (int k)
     repaint();
 }
 
+void HarbingerSynthPanel::hideChips()
+{
+    for (auto& ch : chips) ch.setVisible (false);
+    chipsOff = true;
+    resized();
+}
+
 void HarbingerSynthPanel::resized()
 {
     const int w = getWidth();
     const int cw = (w - 3 * 4) / 4;
     for (int k = 0; k < kSynths; ++k) chips[k].setBounds (k * (cw + 4), 0, cw, 20);
     const int bw = (w - 8) / 3;
-    for (int i = 0; i < 3; ++i) combo (i).setBounds (i * (bw + 4), 24, bw, 22);
-    int y = 49;
+    const int top = chipsOff ? 0 : 24;
+    for (int i = 0; i < 3; ++i) combo (i).setBounds (i * (bw + 4), top, bw, 22);
+    int y = top + 25;
     for (auto& r : rows) { r->setBounds (0, y, w, 20); y += 20; }
 }
 
@@ -1186,11 +1194,90 @@ void HarbingerRoutePanel::paint (juce::Graphics& g)
 }
 
 //==============================================================================
+// The layer list and the inspector
+//==============================================================================
+HarbingerLayerList::HarbingerLayerList (std::shared_ptr<hrbui::Selection> s) : keep (s), sel (*s) { sel.addChangeListener (this); }
+HarbingerLayerList::~HarbingerLayerList() { sel.removeChangeListener (this); }
+
+juce::Rectangle<int> HarbingerLayerList::chip (int i) const
+{
+    const int w = (getWidth() - 4) / 2;
+    return { (i % 2) * (w + 4), (i / 2) * kRowH, w, kRowH - 3 };
+}
+
+int HarbingerLayerList::chipAt (juce::Point<int> p) const
+{
+    for (int i = 0; i < hrbui::kLanes + kSynths; ++i) if (chip (i).contains (p)) return i;
+    return -1;
+}
+
+void HarbingerLayerList::mouseDown (const juce::MouseEvent& e)
+{
+    const int i = chipAt (e.getPosition());
+    if (i < 0) return;
+    if (i < hrbui::kLanes) sel.set (i); else sel.setSynth (i - hrbui::kLanes);
+}
+
+void HarbingerLayerList::mouseMove (const juce::MouseEvent& e) { setHover (chipAt (e.getPosition())); }
+
+void HarbingerLayerList::paint (juce::Graphics& g)
+{
+    for (int i = 0; i < hrbui::kLanes + kSynths; ++i)
+    {
+        const auto r = chip (i).toFloat();
+        const bool isSyn = i >= hrbui::kLanes;
+        const bool on = isSyn ? sel.synth == i - hrbui::kLanes : (sel.synth < 0 && sel.lane == i);
+        const auto col = isSyn ? skc::brass.brighter (0.3f) : hrbui::laneColour (i);
+        g.setColour (on ? skc::brass.withAlpha (0.16f) : (hover == i ? skc::panel.brighter (0.15f) : skc::panel));
+        g.fillRoundedRectangle (r, 2.0f);
+        g.setColour (on ? skc::brass : skc::border);
+        g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
+        g.setColour (col);
+        g.fillEllipse (r.getX() + 7.0f, r.getCentreY() - 3.5f, 7.0f, 7.0f);
+        g.setColour (on ? skc::text : skc::dim);
+        g.setFont (skc::sans (11.5f, on));
+        g.drawText (isSyn ? "Synth " + juce::String::charToString ((juce::juce_wchar) ('A' + i - hrbui::kLanes)) : juce::String (hrbui::kLane[i].name),
+                    r.withTrimmedLeft (20.0f).withTrimmedRight (3.0f), juce::Justification::centredLeft, true);
+    }
+}
+
+HarbingerInspector::HarbingerInspector (std::shared_ptr<hrbui::Selection> s, std::unique_ptr<HarbingerRoutePanel> r, std::unique_ptr<HarbingerSynthPanel> y)
+    : keep (s), sel (*s), route (std::move (r)), synth (std::move (y))
+{
+    synth->hideChips();
+    addAndMakeVisible (*route);
+    addChildComponent (*synth);
+    sel.addChangeListener (this);
+    apply();
+}
+
+HarbingerInspector::~HarbingerInspector() { sel.removeChangeListener (this); }
+
+void HarbingerInspector::resized()
+{
+    route->setBounds (getLocalBounds());
+    synth->setBounds (getLocalBounds());
+}
+
+void HarbingerInspector::apply()
+{
+    const bool syn = sel.synth >= 0;
+    if (syn) synth->select (sel.synth);
+    route->setVisible (! syn);
+    synth->setVisible (syn);
+}
+
+void HarbingerInspector::update()
+{
+    if (sel.synth >= 0) synth->update(); else route->update();
+}
+
+//==============================================================================
 // The editor
 //==============================================================================
 HarbingerEditor::HarbingerEditor (HarbingerProcessor& p)
     : Editor (p, { "Har", "binger", "the rise before the impact, placed in the room around you",
-                   "HARBINGER", "RISE AND IMPACT DESIGNER", { "BUILD", "HIT", "TAIL", "LAYERS", "OUTPUT", "SYNTH" }, sk::ui::Emblem::comet, 1, "BOOK IV" }),
+                   "HARBINGER", "RISE AND IMPACT DESIGNER", { "BUILD", "HIT", "TAIL", "LAYERS", "OUTPUT" }, sk::ui::Emblem::comet, 1, "BOOK IV" }),
       typed (p), map (p, *selection), sound (p), set (p)
 {
     setMap (map);
@@ -1255,13 +1342,15 @@ HarbingerEditor::HarbingerEditor (HarbingerProcessor& p)
     row (2, pSpread);
     note (2, "The tail has a different reverb line in every speaker and opens wide. Spread sets how wide.", 2);
 
-    // LAYERS (was SPACE): Spread, the layer list (the lanes), and the inspector: the route of the chosen layer (the map is drawn larger)
+    // LAYERS: Spread, the layer list (ten lanes and four Synth layers), and the inspector for the chosen one
     row (3, pSpread);
-    addTimeline (3, -1);
+    custom (3, std::make_unique<HarbingerLayerList> (selection), HarbingerLayerList::kRows * HarbingerLayerList::kRowH);
     {
         auto rp = std::make_unique<HarbingerRoutePanel> (p, map, selection);
         routePanel = rp.get();
-        custom (3, std::move (rp), 214);
+        auto in = std::make_unique<HarbingerInspector> (selection, std::move (rp), std::make_unique<HarbingerSynthPanel> (p));
+        inspector = in.get();
+        custom (3, std::move (in), 214);
     }
 
     // OUTPUT
@@ -1275,14 +1364,6 @@ HarbingerEditor::HarbingerEditor (HarbingerProcessor& p)
     outputSection (4);
 
     selection->addChangeListener (this);
-
-    // SYNTH: four layers of your own sound design (noise, saw, square or your sound), filtered and pitched over the build or after the hit
-    heading (5, "SYNTH LAYERS");
-    {
-        auto sp = std::make_unique<HarbingerSynthPanel> (p);
-        synthPanel = sp.get();
-        custom (5, std::move (sp), 214);
-    }
 
     finish();
 }
@@ -1328,8 +1409,7 @@ void HarbingerEditor::tick()
         if (barsKnob->isVisible() != inBars) barsKnob->setVisible (inBars);
     }
     if (barsRow != nullptr) barsRow->setDimmed (! inBars, "Length unit: Seconds");
-    if (routePanel != nullptr && routePanel->isShowing()) routePanel->update();
-    if (synthPanel != nullptr && synthPanel->isShowing()) synthPanel->update();
+    if (inspector != nullptr && inspector->isShowing()) inspector->update();
     if (msgTicks > 0) --msgTicks;
 }
 
@@ -1348,7 +1428,7 @@ void HarbingerEditor::footer (juce::StringArray& labels, juce::StringArray& valu
     labels.add ("SOUND");
     values.add (sound.hasSound() ? sound.soundName() : juce::String ("none"));
     labels.add ("LAYER");
-    values.add (kLane[selection->lane].name);
+    values.add (selection->synth >= 0 ? "Synth " + juce::String::charToString ((juce::juce_wchar) ('A' + selection->synth)) : juce::String (kLane[selection->lane].name));
 
     const int r = kLane[selection->lane].route;
     rightLabel = "ROUTE";

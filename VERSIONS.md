@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 2.5.0 | Corruption | 1.3.0 |
 | Inferno | 1.3.2 | Congregation | 1.4.0 |
 | Liturgy | 1.2.1 | Ono | 1.2.0 |
-| Harbinger | 1.5.1 | Grindstone | 1.2.0 |
+| Harbinger | 1.6.0 | Grindstone | 1.2.0 |
 | | | Tongues | 1.2.0 |
 | | | Ouroboros | 1.3.0 |
 | | | Farcall | 1.4.0 |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Harbinger 1.6.0**: layer list and inspector: the LAYERS tab lists all fourteen layers (ten lanes, four Synth layers) as chips; click one and the inspector under it shows its route (lanes) or its sound design (Synth). The SYNTH tab is gone (it lives in the inspector); the status line names Synth layers. The timelines on BUILD, HIT and TAIL are unchanged. Syntax-checked only, not viewed.
 - **Harbinger 1.5.1**: the SPACE tab is now LAYERS: the layer list (the lanes) with the chosen layer's route as its inspector; ring sweep matches the design system. A full list-plus-inspector rebuild is not done (the timeline already lists and selects layers). Syntax-checked only.
 - **Conjure 1.6.1**: cards use the design system's 2px radius; the Chain page gets a card; ring sweep matches the design system. Syntax-checked only.
 - **Inferno 1.3.2**: ring knob sweep matches the design system (288 degrees).

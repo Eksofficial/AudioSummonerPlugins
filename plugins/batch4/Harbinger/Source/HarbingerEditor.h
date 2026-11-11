@@ -42,7 +42,9 @@ namespace hrbui
     struct Selection : public juce::ChangeBroadcaster
     {
         int lane = 0;
-        void set (int l) { l = juce::jlimit (0, kLanes - 1, l); if (l != lane) { lane = l; sendChangeMessage(); } }
+        int synth = -1;      // 0..kSynths-1 when a Synth layer is chosen in the layer list (the lane stays as it was), else -1
+        void set (int l) { l = juce::jlimit (0, kLanes - 1, l); if (l != lane || synth >= 0) { lane = l; synth = -1; sendChangeMessage(); } }
+        void setSynth (int k) { k = juce::jlimit (0, hrb::kSynths - 1, k); if (k != synth) { synth = k; sendChangeMessage(); } }
     };
 
     // the 7 speakers of the room the map draws (whatever the output layout, the map folds onto these)
@@ -275,17 +277,60 @@ public:
     void resized() override;
     void paint (juce::Graphics& g) override;
     void update();                       // dim what the chosen source does not use
-private:
     void select (int layer);
+    void hideChips();                    // the layer list picks the layer instead
+private:
     juce::ComboBox& combo (int i) { return *combos[(size_t) i]; }
 
     HarbingerProcessor& proc;
     int layer = 0;
+    bool chipsOff = false;
     juce::TextButton chips[hrb::kSynths];
     std::unique_ptr<juce::ComboBox> combos[3];
     std::unique_ptr<juce::ComboBoxParameterAttachment> comboAtt[3];
     std::vector<std::unique_ptr<sk::ui::Row>> rows;
     std::vector<int> rowField;
+};
+
+//==============================================================================
+// The layer list: every layer of the render as a chip (the ten lanes, then the four Synth layers).
+// Click one to inspect it: its route (lanes) or its sound design (Synth layers) shows under the list.
+class HarbingerLayerList : public juce::Component, private juce::ChangeListener
+{
+public:
+    explicit HarbingerLayerList (std::shared_ptr<hrbui::Selection> s);
+    ~HarbingerLayerList() override;
+    void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseExit (const juce::MouseEvent&) override { setHover (-1); }
+    static constexpr int kRows = (hrbui::kLanes + hrb::kSynths + 1) / 2, kRowH = 22;
+private:
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint(); }
+    juce::Rectangle<int> chip (int i) const;
+    int chipAt (juce::Point<int> p) const;
+    void setHover (int i) { if (i != hover) { hover = i; repaint(); } }
+    std::shared_ptr<hrbui::Selection> keep;
+    hrbui::Selection& sel;
+    int hover = -1;
+};
+
+// The inspector under the list: the route panel for a lane, the sound-design panel for a Synth layer.
+class HarbingerInspector : public juce::Component, private juce::ChangeListener
+{
+public:
+    HarbingerInspector (std::shared_ptr<hrbui::Selection> s, std::unique_ptr<HarbingerRoutePanel> r, std::unique_ptr<HarbingerSynthPanel> y);
+    ~HarbingerInspector() override;
+    void resized() override;
+    void update();
+    HarbingerRoutePanel& routePanel() { return *route; }
+private:
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { apply(); }
+    void apply();
+    std::shared_ptr<hrbui::Selection> keep;
+    hrbui::Selection& sel;
+    std::unique_ptr<HarbingerRoutePanel> route;
+    std::unique_ptr<HarbingerSynthPanel> synth;
 };
 
 //==============================================================================
@@ -311,7 +356,7 @@ public:
 private:
     void tick() override;
     // clicking a layer (in a timeline on any page) takes you to that layer's settings: its route on the SPACE page
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { if (routePanel != nullptr && ! routePanel->isShowing()) selectTab (3); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { if (inspector != nullptr && ! inspector->isShowing()) selectTab (3); }
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
 
     HarbingerProcessor& typed;
@@ -320,7 +365,7 @@ private:
     HarbingerSound sound;
     HarbingerRenders set;
     std::vector<HarbingerActionBar*> bars;
-    HarbingerSynthPanel* synthPanel = nullptr;
+    HarbingerInspector* inspector = nullptr;
     HarbingerRoutePanel* routePanel = nullptr;
     sk::ui::Knob* lengthKnob = nullptr;
     std::unique_ptr<HarbingerBarsKnob> barsKnob;
