@@ -30,6 +30,7 @@ before opening its headers; open only the parts a task needs.
 - Keep answers short; list only what I need to act on.
 
 ## Open items
+- Review pass (2026-11-11): Alembic, Hearth, Incant, Inferno, ItsComing and Polymorph are out of the build (source kept); Distance is merged into Farcall and Weathercaller into Haunt (also out of the build). Still waiting on a decision: Legion/Siegecraft/Plate samples, Portal, Book II UI (Loot, Castbound), Harbinger rework, Conjure tab layouts, Conflux step patterns. See VERSIONS.md "Review pass 1 and 2".
 - Bonecrawl and It's Coming may become paid (they'd need license products;
   never commit keys).
 - Warband polish pass offered (parameter smoothing, click-free bypass and
