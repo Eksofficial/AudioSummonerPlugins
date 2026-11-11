@@ -1274,6 +1274,8 @@ HarbingerEditor::HarbingerEditor (HarbingerProcessor& p)
     addBar (4);
     outputSection (4);
 
+    selection->addChangeListener (this);
+
     // SYNTH: four layers of your own sound design (noise, saw, square or your sound), filtered and pitched over the build or after the hit
     heading (5, "SYNTH LAYERS");
     {

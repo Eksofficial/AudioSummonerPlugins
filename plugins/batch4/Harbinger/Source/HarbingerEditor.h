@@ -298,10 +298,11 @@ public:
 };
 
 //==============================================================================
-class HarbingerEditor : public sk::ui::Editor, public juce::FileDragAndDropTarget
+class HarbingerEditor : public sk::ui::Editor, public juce::FileDragAndDropTarget, private juce::ChangeListener
 {
 public:
     explicit HarbingerEditor (HarbingerProcessor& p);
+    ~HarbingerEditor() override { selection->removeChangeListener (this); }
 
     // a sound dropped anywhere on the window is layered into the hit
     bool isInterestedInFileDrag (const juce::StringArray& files) override;
@@ -309,6 +310,8 @@ public:
 
 private:
     void tick() override;
+    // clicking a layer (in a timeline on any page) takes you to that layer's settings: its route on the SPACE page
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { if (routePanel != nullptr && ! routePanel->isShowing()) selectTab (3); }
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
 
     HarbingerProcessor& typed;

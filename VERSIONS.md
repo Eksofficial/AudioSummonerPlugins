@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 2.5.0 | Corruption | 1.3.0 |
 | Inferno | 1.3.0 | Congregation | 1.4.0 |
 | Liturgy | 1.2.1 | Ono | 1.2.0 |
-| Harbinger | 1.4.0 | Grindstone | 1.2.0 |
+| Harbinger | 1.4.1 | Grindstone | 1.2.0 |
 | | | Tongues | 1.2.0 |
 | | | Ouroboros | 1.3.0 |
 | | | Farcall | 1.3.1 |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Harbinger 1.4.1**: clicking a layer in a timeline on any page now takes you to that layer's settings (its route on the SPACE page). Syntax-checked against JUCE 8.0.6.
 - **Loot 1.2.0**: the first two pages are reorganised so nothing is crowded or empty: LOOT now holds Kind, Tuning, Trigger with PLAY, and Another Take (Seed and RESEED); LAYERS holds Sub, Retro, your sound and your own layers; both have a short note saying what the big knobs do. This is a layout guess made without seeing the window: send a screenshot if it is still wrong.
 - **Farcall 1.3.1**: fixed a compile error found by a syntax check of all 28 editors changed in this review pass against JUCE 8.0.6 (the Motion settings used a drawer call the Rite editor does not have). That was the only error; nothing was linked or run.
 - **Behemoth 1.6.0**: engine change aimed at the rumble: a **purity** measure (how steadily the tracked phase turns) now holds the added notes back while the pitch is unsteady (a chord, a full mix, noise), so only a clear single note gets a sub; a pure tone is unchanged. All 75 offline checks pass; whether this fixes what you heard is for your ears (tell me what material).
