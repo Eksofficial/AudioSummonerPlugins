@@ -1306,7 +1306,7 @@ static void testMany()
     static const double deg[6][8] = { { 0, 2, 3, 5, 7, 8, 10, 12 }, { 0, 2, 4, 5, 7, 9, 11, 12 }, { 0, 2, 3, 5, 7, 9, 10, 12 }, { 0, 7, -5, 12, -12, 5, 2, -7 }, { 0, 2, 4, 6, 8, 10, 12, -2 }, { 0, 1, 2, 3, 4, 5, 6, 7 } };
     auto render = [&] (double harm, int key, int scale, double detune, Vec& l) {
         std::unique_ptr<ManyInv> m (mk<ManyInv> (2u)); P p; p[pMnVoices] = 100; p[pMnUnrest] = 0; p[pMnMix] = 100; p[pMnHarm] = harm; p[pMnKey] = key; p[pMnScale] = scale; p[pMnDetune] = detune;
-        p[pMnSpread] = 0; p[pMnLag] = 0; Clock c = mkClk(); Vec r; l.clear(); run (*m, p, c, (long) (4 * SR), tone (440.0, 0.5), &l, &r); };
+        p[pMnSpread] = 0; p[pMnLag] = 0; Clock c = mkClk(); Vec r; l.clear(); run (*m, p, c, (long) (4 * SR), tone (470.0, 0.5), &l, &r); };
     Vec off, on;
     render (0, 0, 0, 0, off);
     for (int sc : { 0, 1, 3 })
@@ -1315,7 +1315,7 @@ static void testMany()
         double worst = 1e9; int wi = 0;
         for (int i = 1; i < 8; ++i)
         {
-            const double f = 440.0 * std::pow (2.0, deg[sc][i] / 12.0);
+            const double f = 470.0 * std::pow (2.0, deg[sc][i] / 12.0);
             if (std::abs (deg[sc][i]) < 0.01) continue;
             const double a1 = gzBand (on, 96000, 192000, f, 3.0), a0 = gzBand (off, 96000, 192000, f, 3.0);
             { const double q = dbOf (a1 / std::max (a0, 1e-6)); if (q < worst) { worst = q; wi = i; } }
@@ -1325,21 +1325,21 @@ static void testMany()
     }
     render (100, 2, 1, 0, on);          // key D, Major: the voices move up two semitones
     {
-        double w = 1e9; for (int i = 1; i < 8; ++i) { const double f = 440.0 * std::pow (2.0, (deg[1][i] + 2.0) / 12.0); if (deg[1][i] == 12) continue;
+        double w = 1e9; for (int i = 1; i < 8; ++i) { const double f = 470.0 * std::pow (2.0, (deg[1][i] + 2.0) / 12.0); if (deg[1][i] == 12) continue;
             w = std::min (w, dbOf (gzBand (on, 96000, 192000, f, 3.0) / std::max (gzBand (off, 96000, 192000, f, 3.0), 1e-6))); }
         CHECK (w > 12.0, "Many Harmonise key D: weakest gain %g dB", w);
         INFO ("  key D / Major: weakest degree gains %.1f dB", w);
     }
     render (50, 0, 0, 0, on);
     {   // half: both the chorus (440) and a pitched voice present
-        const double a = gzBand (on, 96000, 192000, 440.0 * std::pow (2.0, 7.0 / 12.0), 3.0), b = gzBand (off, 96000, 192000, 440.0 * std::pow (2.0, 7.0 / 12.0), 3.0);
-        render (100, 0, 0, 0, on); const double c = gzBand (on, 96000, 192000, 440.0 * std::pow (2.0, 7.0 / 12.0), 3.0);
+        const double a = gzBand (on, 96000, 192000, 470.0 * std::pow (2.0, 7.0 / 12.0), 3.0), b = gzBand (off, 96000, 192000, 470.0 * std::pow (2.0, 7.0 / 12.0), 3.0);
+        render (100, 0, 0, 0, on); const double c = gzBand (on, 96000, 192000, 470.0 * std::pow (2.0, 7.0 / 12.0), 3.0);
         CHECK (a > 3.0 * b && a < c, "Many Harmonise 50: fifth %g (0: %g, 100: %g)", a, b, c);
         INFO ("  Harmonise 0/50/100 at the fifth (660 Hz): %.4f / %.4f / %.4f", b, a, c);
     }
     {   // detune spreads the peaks (energy next to the exact degree rises)
         render (100, 0, 0, 0, on); Vec on2; render (100, 0, 0, 100, on2);
-        const double f = 440.0 * std::pow (2.0, 7.0 / 12.0);
+        const double f = 470.0 * std::pow (2.0, 7.0 / 12.0);
         const double near0 = gz (on, 96000, 192000, f), near1 = gz (on2, 96000, 192000, f);
         double dd = 0; for (size_t i = 96000; i < on.size(); ++i) dd += (on[i] - on2[i]) * (on[i] - on2[i]);
         CHECK (allFinite (on2) && std::sqrt (dd / 96000.0) > 1e-3, "Many Detune 100 should change the sound (%g)", std::sqrt (dd / 96000.0));

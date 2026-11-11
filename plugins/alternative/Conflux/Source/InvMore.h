@@ -126,7 +126,7 @@ namespace cfx
     //  Hollow Omen and the Stillness Hold Omen are added by the engine).
     //  Omens: om[0] = Rise (shifted energy), om[1] = Glow (tail level).
     //  Loop gain: the Fdn input is scaled so its tail has about the input's level whatever Decay is (energy of the impulse
-    //  response of the 8 lines is about 0.025 * rt60 * sr); the shifted feedback is then added at an energy gain of at most
+    //  response of the 8 lines, measured, is about 0.26 * rt60^0.6 * (0.6 / size)^0.6); the shifted feedback is then added at an energy gain of at most
     //  0.84 per pass, and goes through a tanh (so nothing can run away).
     struct AetherInv
     {
@@ -138,11 +138,11 @@ namespace cfx
         sk::Shifter shL, shR;
         double sr = 48000.0, preS = 960.0, inGain = 0.01, riseG = 0.5, shine = 0.5, width = 1.0, mix = 0.4, fb = 0.0;
         double envS = 0.0, envT = 0.0, dither = 1.0e-16;
-        double ratio = 2.0;
+        double ratio = 2.0, hpS = 0.0, fbLp = 0.0, hpC = 0.03, lpC = 0.4;
 
         void prepare (double s)
         {
-            sr = s;
+            sr = s; hpC = 1.0 - sk::lpCoef (250.0, s); lpC = 1.0 - sk::lpCoef (7000.0, s);
             fdn.prepare (s, 2.5, 0xAE7E4u);
             pre.init ((int) (0.21 * s) + 8);
             tailL.init ((int) (0.12 * s) + 64); tailR.init ((int) (0.12 * s) + 64);
@@ -152,7 +152,7 @@ namespace cfx
         void reset()
         {
             fdn.reset(); pre.clear(); tailL.clear(); tailR.clear();
-            shL.phi = 0.0; shR.phi = 0.5; fb = 0.0; envS = envT = 0.0; om[0] = om[1] = 0.0; dither = 1.0e-16;
+            shL.phi = 0.0; shR.phi = 0.5; fb = 0.0; hpS = fbLp = 0.0; envS = envT = 0.0; om[0] = om[1] = 0.0; dither = 1.0e-16;
         }
         void seed (uint32_t) {}
         void control (const double* e, const Clock& clk = Clock())
@@ -161,7 +161,7 @@ namespace cfx
             static const double iv[4] = { 2.0, 1.5, 3.0, 4.0 };
             ratio = iv[std::max (0, std::min (3, (int) std::lround (e[pAeInterval])))];
             shL.setRatio (ratio); shR.setRatio (ratio);
-            riseG = clampd (nrm (e, pAeRise) + riseAdd, 0.0, 1.0) * 1.7;
+            riseG = clampd (nrm (e, pAeRise) + riseAdd, 0.0, 1.0) * 0.5;
             shine = nrm (e, pAeShine); mix = nrm (e, pAeMix);
             width = 1.5 * nrm (e, pAeWidth);
             preS = e[pAePre] * 0.001 * sr;
@@ -169,7 +169,7 @@ namespace cfx
             const double rt60 = 0.6 * std::pow (25.0, dec);                 // 0.6 s .. 15 s
             fdn.set (size, rt60, 16000.0 * std::pow (0.1, nrm (e, pAeDark)), 1.0);
             // lines of length scale `size` lose more per second when short: the energy of the tail response still goes as rt60 * sr
-            inGain = 0.7 / std::sqrt (std::max (1.0, 0.025 * rt60 * sr));
+            inGain = 0.7 / std::sqrt (0.26 * std::pow (rt60, 0.6) * std::pow (0.6 / size, 0.6));
         }
         inline void process (double& l, double& r)
         {
@@ -181,7 +181,10 @@ namespace cfx
             fdn.process (inGain * (x + riseG * fb) + dither, tl, tr);
             tailL.push (tl); tailR.push (tr);
             const double sL = shL.process (tailL, 32.0), sR = shR.process (tailR, 32.0);
-            fb = std::tanh (0.5 * (sL + sR));
+            // the feedback loses lows (a low resonance of the tail would otherwise ring up) and highs
+            const double fi = 0.5 * (sL + sR);
+            hpS += (fi - hpS) * hpC; fbLp += ((fi - hpS) - fbLp) * lpC;
+            fb = std::tanh (fbLp);
             envS += (std::abs (sL) + std::abs (sR) - envS) * 0.0005;
             envT += (std::abs (tl) + std::abs (tr) - envT) * 0.0005;
             double wl = tl * (1.0 - 0.35 * shine) + sL * shine * 1.1, wr = tr * (1.0 - 0.35 * shine) + sR * shine * 1.1;
