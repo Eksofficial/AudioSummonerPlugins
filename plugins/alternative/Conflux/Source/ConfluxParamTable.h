@@ -21,11 +21,22 @@ namespace cfx
     inline const char* const kInvDisc[kNumInv] = { "Space", "Space", "Matter", "Form", "Form", "Form", "Form", "Time", "Matter", "Time", "Time", "Time", "Time", "Matter", "Space", "Space", "Form", "Matter", "Matter" };   // Space, Time, Matter, Form
     inline const char* const kDisciplines[4] = { "Space", "Time", "Matter", "Form" };
     inline const char* const kOmenNames[kNumInv][2] = { { "Hollow", "Hunger" }, { "Ghosts", "Age" }, { "Rot", "Spark" }, { "Crowd", "Unrest" }, { "Bend", "Pull" }, { "Plane", "Drift" }, { "Concealed", "Aperture" }, { "Shards", "Spill" }, { "Weight", "Breath" }, { "Slowing", "Wow" }, { "Repeat", "Stack" }, { "Tear", "Scratch" }, { "Hold", "Smear" }, { "Ring", "Pitch" }, { "Rise", "Glow" }, { "Angle", "Sweep" }, { "Pulse", "Depth" }, { "Ring", "Glow" }, { "Open", "Chatter" } };
-    // Omen sources for the Omen Sigil: "Auto" then every Invocation's two Omens
+    // Omen sources for the Augur Sigil: "Auto" then every Invocation's two Omens
     inline const char* const kOmenSources[] = { "Auto (all Omens)", "Void: Hollow", "Void: Hunger", "Echo: Ghosts", "Echo: Age", "Decay: Rot", "Decay: Spark", "Many: Crowd", "Many: Unrest", "Disturbance: Bend", "Disturbance: Pull", "Displacement: Plane", "Displacement: Drift", "Veil: Concealed", "Veil: Aperture", "Fragmentation: Shards", "Fragmentation: Spill", "Suppression: Weight", "Suppression: Breath", "Halt: Slowing", "Halt: Wow", "Stammer: Repeat", "Stammer: Stack", "Rend: Tear", "Rend: Scratch", "Stillness: Hold", "Stillness: Smear", "Clang: Ring", "Clang: Pitch", "Aether: Rise", "Aether: Glow", "Orbit: Angle", "Orbit: Sweep", "Tremor: Pulse", "Tremor: Depth", "Resonators: Ring", "Resonators: Glow", "Gate: Open", "Gate: Chatter" };
     inline const char* const kSuppTargets[] = { "Whole Ritual", "The Void", "The Echo", "Decay", "The Many", "Disturbance", "Displacement", "The Veil", "Fragmentation" };   // value t >= 1 restrains Inv t - 1 (Void .. Fragmentation); the time and matter Invocations cannot be targeted
-    inline const char* const kSigilNames[kSigils] = { "Heartbeat", "Hunger", "Whisper", "Eclipse", "Pact", "Tide", "Omen", "Scribe" };
-    inline const char* const kSigilShapes[] = { "Smooth", "Random", "Step", "Curve" };
+    inline const char* const kSigilNames[kSigils] = { "Heartbeat", "Famine", "Whisper", "Eclipse", "Pact", "Tide", "Augur", "Scribe" };
+
+    // what each Sigil does (the hover text of its card)
+    inline const char* const kSigilDesc[kSigils] = {
+        "Heartbeat follows how loud your sound is: it rises with every hit and falls in the gaps. Use it to make a control breathe with the playing.",
+        "Famine builds while the sound is quiet and drains while it plays: a control that grows hungrier the longer there is silence.",
+        "Whisper drifts to a new random value now and then and glides there: a slow, unpredictable wander.",
+        "Eclipse is a slow, smooth swell, closing and opening like an eclipse. With Eclipse Gate on, the other Sigils only act while it is open.",
+        "Pact follows your sound's loudness together with the Omens of the Invocations in the ring, so it moves with what the Ritual is doing.",
+        "Tide is a steady wave, rising and falling at the Rate (free, or on the beat).",
+        "Augur follows one Omen, a live value an Invocation publishes about itself (for example the Void's Hollow). Choose which one in the Augur's source.",
+        "Scribe plays a curve you draw, over and over, at the Rate (free, or on the beat).",
+    };    inline const char* const kSigilShapes[] = { "Smooth", "Random", "Step", "Curve" };
     inline const char* const kMacroNames[kMacros] = { "Wreck", "Morph", "Mangle", "Drown" };
     inline const char* const kPadAxes[] = { "X", "Y", "X + Y" };
     inline const char* const kSyncNames[] = { "Free", "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8." };
@@ -123,12 +134,12 @@ namespace cfx
         "Gate: Range",
         "Gate: Look",
         "Sigil: Heartbeat Rate",
-        "Sigil: Hunger Rate",
+        "Sigil: Famine Rate",
         "Sigil: Whisper Rate",
         "Sigil: Eclipse Rate",
         "Sigil: Pact Rate",
         "Sigil: Tide Rate",
-        "Sigil: Omen Rate",
+        "Sigil: Augur Rate",
         "Sigil: Scribe Rate",
         "Master: Low",
         "Master: Mid",
@@ -198,6 +209,12 @@ namespace cfx
         pGtThresh, pGtHold, pGtRelease, pGtRange, pGtLook, pSg0Rate,
         pSg1Rate, pSg2Rate, pSg3Rate, pSg4Rate, pSg5Rate, pSg6Rate,
         pSg7Rate, pMasLow, pMasMid, pMasHigh, pMasPan, pMasWidth };
+    // (the value of a target choice for a parameter, usable for the defaults below; 0 = none)
+    inline int defaultTarget (int param)
+    {
+        for (int i = 0; i < kNumTargets; ++i) if (kTargetParam[i] == param) return i + 1;
+        return 0;
+    }
 
     enum Command { cmdPurify = 0 };
 
@@ -463,15 +480,15 @@ namespace cfx
         sk::cont ("sig1Rate", "Heartbeat Rate", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pSg0Rate
         sk::choice ("sig1Shape", "Heartbeat Shape", kSigilShapes, 0),   // pSg0Shape
         sk::choice ("sig1Sync", "Heartbeat Sync", kSyncNames, 0),   // pSg0Sync
-        sk::choice ("sig2T1", "Hunger Target 1", kTargets, 0),   // pSg1T1
-        sk::cont ("sig2D1", "Hunger Depth 1", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pSg1D1
-        sk::choice ("sig2T2", "Hunger Target 2", kTargets, 0),   // pSg1T2
-        sk::cont ("sig2D2", "Hunger Depth 2", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pSg1D2
-        sk::choice ("sig2T3", "Hunger Target 3", kTargets, 0),   // pSg1T3
-        sk::cont ("sig2D3", "Hunger Depth 3", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pSg1D3
-        sk::cont ("sig2Rate", "Hunger Rate", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pSg1Rate
-        sk::choice ("sig2Shape", "Hunger Shape", kSigilShapes, 0),   // pSg1Shape
-        sk::choice ("sig2Sync", "Hunger Sync", kSyncNames, 0),   // pSg1Sync
+        sk::choice ("sig2T1", "Famine Target 1", kTargets, 0),   // pSg1T1
+        sk::cont ("sig2D1", "Famine Depth 1", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pSg1D1
+        sk::choice ("sig2T2", "Famine Target 2", kTargets, 0),   // pSg1T2
+        sk::cont ("sig2D2", "Famine Depth 2", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pSg1D2
+        sk::choice ("sig2T3", "Famine Target 3", kTargets, 0),   // pSg1T3
+        sk::cont ("sig2D3", "Famine Depth 3", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pSg1D3
+        sk::cont ("sig2Rate", "Famine Rate", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pSg1Rate
+        sk::choice ("sig2Shape", "Famine Shape", kSigilShapes, 0),   // pSg1Shape
+        sk::choice ("sig2Sync", "Famine Sync", kSyncNames, 0),   // pSg1Sync
         sk::choice ("sig3T1", "Whisper Target 1", kTargets, 0),   // pSg2T1
         sk::cont ("sig3D1", "Whisper Depth 1", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pSg2D1
         sk::choice ("sig3T2", "Whisper Target 2", kTargets, 0),   // pSg2T2
@@ -508,15 +525,15 @@ namespace cfx
         sk::cont ("sig6Rate", "Tide Rate", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pSg5Rate
         sk::choice ("sig6Shape", "Tide Shape", kSigilShapes, 0),   // pSg5Shape
         sk::choice ("sig6Sync", "Tide Sync", kSyncNames, 5),   // pSg5Sync
-        sk::choice ("sig7T1", "Omen Target 1", kTargets, 0),   // pSg6T1
-        sk::cont ("sig7D1", "Omen Depth 1", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pSg6D1
-        sk::choice ("sig7T2", "Omen Target 2", kTargets, 0),   // pSg6T2
-        sk::cont ("sig7D2", "Omen Depth 2", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pSg6D2
-        sk::choice ("sig7T3", "Omen Target 3", kTargets, 0),   // pSg6T3
-        sk::cont ("sig7D3", "Omen Depth 3", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pSg6D3
-        sk::cont ("sig7Rate", "Omen Rate", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pSg6Rate
-        sk::choice ("sig7Shape", "Omen Shape", kSigilShapes, 0),   // pSg6Shape
-        sk::choice ("sig7Sync", "Omen Sync", kSyncNames, 0),   // pSg6Sync
+        sk::choice ("sig7T1", "Augur Target 1", kTargets, 0),   // pSg6T1
+        sk::cont ("sig7D1", "Augur Depth 1", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pSg6D1
+        sk::choice ("sig7T2", "Augur Target 2", kTargets, 0),   // pSg6T2
+        sk::cont ("sig7D2", "Augur Depth 2", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pSg6D2
+        sk::choice ("sig7T3", "Augur Target 3", kTargets, 0),   // pSg6T3
+        sk::cont ("sig7D3", "Augur Depth 3", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pSg6D3
+        sk::cont ("sig7Rate", "Augur Rate", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pSg6Rate
+        sk::choice ("sig7Shape", "Augur Shape", kSigilShapes, 0),   // pSg6Shape
+        sk::choice ("sig7Sync", "Augur Sync", kSyncNames, 0),   // pSg6Sync
         sk::choice ("sig8T1", "Scribe Target 1", kTargets, 0),   // pSg7T1
         sk::cont ("sig8D1", "Scribe Depth 1", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pSg7D1
         sk::choice ("sig8T2", "Scribe Target 2", kTargets, 0),   // pSg7T2
@@ -526,7 +543,7 @@ namespace cfx
         sk::cont ("sig8Rate", "Scribe Rate", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pSg7Rate
         sk::choice ("sig8Shape", "Scribe Shape", kSigilShapes, 3),   // pSg7Shape
         sk::choice ("sig8Sync", "Scribe Sync", kSyncNames, 0),   // pSg7Sync
-        sk::choice ("sigOmenSrc", "Omen Sigil Source", kOmenSources, 0),   // pSgOmenSrc
+        sk::choice ("sigOmenSrc", "Augur Sigil Source", kOmenSources, 0),   // pSgOmenSrc
         hidden (sk::cont ("sigCurve1", "Scribe Curve 1", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%")),   // pSgCurve0
         hidden (sk::cont ("sigCurve2", "Scribe Curve 2", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%")),   // pSgCurve1
         hidden (sk::cont ("sigCurve3", "Scribe Curve 3", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%")),   // pSgCurve2
@@ -536,42 +553,42 @@ namespace cfx
         hidden (sk::cont ("sigCurve7", "Scribe Curve 7", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%")),   // pSgCurve6
         hidden (sk::cont ("sigCurve8", "Scribe Curve 8", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%")),   // pSgCurve7
         sk::cont ("macro1", "Macro Wreck", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pMacro0
-        sk::choice ("macro1T1", "Wreck Target 1", kTargets, 0),   // pMc0T1
-        sk::cont ("macro1D1", "Wreck Depth 1", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pMc0D1
-        sk::choice ("macro1T2", "Wreck Target 2", kTargets, 0),   // pMc0T2
-        sk::cont ("macro1D2", "Wreck Depth 2", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pMc0D2
+        sk::choice ("macro1T1", "Wreck Target 1", kTargets, defaultTarget (pCoDrive)),   // pMc0T1
+        sk::cont ("macro1D1", "Wreck Depth 1", -100.0f, 100.0f, 1.0f, 70.0f, 0, "%"),   // pMc0D1
+        sk::choice ("macro1T2", "Wreck Target 2", kTargets, defaultTarget (pCoRot)),   // pMc0T2
+        sk::cont ("macro1D2", "Wreck Depth 2", -100.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pMc0D2
         sk::cont ("macro2", "Macro Morph", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pMacro1
-        sk::choice ("macro2T1", "Morph Target 1", kTargets, 0),   // pMc1T1
-        sk::cont ("macro2D1", "Morph Depth 1", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pMc1D1
-        sk::choice ("macro2T2", "Morph Target 2", kTargets, 0),   // pMc1T2
-        sk::cont ("macro2D2", "Morph Depth 2", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pMc1D2
+        sk::choice ("macro2T1", "Morph Target 1", kTargets, defaultTarget (pDsDepth)),   // pMc1T1
+        sk::cont ("macro2D1", "Morph Depth 1", -100.0f, 100.0f, 1.0f, 70.0f, 0, "%"),   // pMc1D1
+        sk::choice ("macro2T2", "Morph Target 2", kTargets, defaultTarget (pVlHide)),   // pMc1T2
+        sk::cont ("macro2D2", "Morph Depth 2", -100.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pMc1D2
         sk::cont ("macro3", "Macro Mangle", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pMacro2
-        sk::choice ("macro3T1", "Mangle Target 1", kTargets, 0),   // pMc2T1
-        sk::cont ("macro3D1", "Mangle Depth 1", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pMc2D1
-        sk::choice ("macro3T2", "Mangle Target 2", kTargets, 0),   // pMc2T2
-        sk::cont ("macro3D2", "Mangle Depth 2", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pMc2D2
+        sk::choice ("macro3T1", "Mangle Target 1", kTargets, defaultTarget (pFgDensity)),   // pMc2T1
+        sk::cont ("macro3D1", "Mangle Depth 1", -100.0f, 100.0f, 1.0f, 70.0f, 0, "%"),   // pMc2D1
+        sk::choice ("macro3T2", "Mangle Target 2", kTargets, defaultTarget (pRdTear)),   // pMc2T2
+        sk::cont ("macro3D2", "Mangle Depth 2", -100.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pMc2D2
         sk::cont ("macro4", "Macro Drown", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pMacro3
-        sk::choice ("macro4T1", "Drown Target 1", kTargets, 0),   // pMc3T1
-        sk::cont ("macro4D1", "Drown Depth 1", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pMc3D1
-        sk::choice ("macro4T2", "Drown Target 2", kTargets, 0),   // pMc3T2
-        sk::cont ("macro4D2", "Drown Depth 2", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pMc3D2
-        sk::cont ("padX", "Pad X", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pPadX
-        sk::cont ("padY", "Pad Y", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pPadY
-        sk::choice ("pad1T", "Pad Target 1", kTargets, 0),   // pPd0T
-        sk::cont ("pad1D", "Pad Depth 1", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pPd0D
-        sk::choice ("pad1Axis", "Pad Axis 1", kPadAxes, 2),   // pPd0Axis
-        sk::choice ("pad2T", "Pad Target 2", kTargets, 0),   // pPd1T
-        sk::cont ("pad2D", "Pad Depth 2", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pPd1D
-        sk::choice ("pad2Axis", "Pad Axis 2", kPadAxes, 2),   // pPd1Axis
-        sk::choice ("pad3T", "Pad Target 3", kTargets, 0),   // pPd2T
-        sk::cont ("pad3D", "Pad Depth 3", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pPd2D
-        sk::choice ("pad3Axis", "Pad Axis 3", kPadAxes, 2),   // pPd2Axis
-        sk::choice ("pad4T", "Pad Target 4", kTargets, 0),   // pPd3T
-        sk::cont ("pad4D", "Pad Depth 4", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pPd3D
-        sk::choice ("pad4Axis", "Pad Axis 4", kPadAxes, 2),   // pPd3Axis
-        sk::choice ("pad5T", "Pad Target 5", kTargets, 0),   // pPd4T
-        sk::cont ("pad5D", "Pad Depth 5", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pPd4D
-        sk::choice ("pad5Axis", "Pad Axis 5", kPadAxes, 2),   // pPd4Axis
+        sk::choice ("macro4T1", "Drown Target 1", kTargets, defaultTarget (pVdMix)),   // pMc3T1
+        sk::cont ("macro4D1", "Drown Depth 1", -100.0f, 100.0f, 1.0f, 60.0f, 0, "%"),   // pMc3D1
+        sk::choice ("macro4T2", "Drown Target 2", kTargets, defaultTarget (pVdDepth)),   // pMc3T2
+        sk::cont ("macro4D2", "Drown Depth 2", -100.0f, 100.0f, 1.0f, 60.0f, 0, "%"),   // pMc3D2
+        sk::cont ("padX", "Pad X", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pPadX
+        sk::cont ("padY", "Pad Y", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // pPadY
+        sk::choice ("pad1T", "Pad Target 1", kTargets, defaultTarget (pVdMix)),   // pPd0T
+        sk::cont ("pad1D", "Pad Depth 1", -100.0f, 100.0f, 1.0f, 60.0f, 0, "%"),   // pPd0D
+        sk::choice ("pad1Axis", "Pad Axis 1", kPadAxes, 0),   // pPd0Axis
+        sk::choice ("pad2T", "Pad Target 2", kTargets, defaultTarget (pEcMix)),   // pPd1T
+        sk::cont ("pad2D", "Pad Depth 2", -100.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pPd1D
+        sk::choice ("pad2Axis", "Pad Axis 2", kPadAxes, 1),   // pPd1Axis
+        sk::choice ("pad3T", "Pad Target 3", kTargets, defaultTarget (pMnMix)),   // pPd2T
+        sk::cont ("pad3D", "Pad Depth 3", -100.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pPd2D
+        sk::choice ("pad3Axis", "Pad Axis 3", kPadAxes, 0),   // pPd2Axis
+        sk::choice ("pad4T", "Pad Target 4", kTargets, defaultTarget (pDsDepth)),   // pPd3T
+        sk::cont ("pad4D", "Pad Depth 4", -100.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pPd3D
+        sk::choice ("pad4Axis", "Pad Axis 4", kPadAxes, 1),   // pPd3Axis
+        sk::choice ("pad5T", "Pad Target 5", kTargets, defaultTarget (pVlHide)),   // pPd4T
+        sk::cont ("pad5D", "Pad Depth 5", -100.0f, 100.0f, 1.0f, 40.0f, 0, "%"),   // pPd4D
+        sk::choice ("pad5Axis", "Pad Axis 5", kPadAxes, 0),   // pPd4Axis
         sk::cont ("masLow", "Master Low", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),   // pMasLow
         sk::cont ("masMid", "Master Mid", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),   // pMasMid
         sk::cont ("masHigh", "Master High", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),   // pMasHigh

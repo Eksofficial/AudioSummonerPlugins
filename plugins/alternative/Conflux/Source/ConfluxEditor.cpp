@@ -1331,11 +1331,14 @@ void Ring::updateHover()
         const int inv = L.inv[hoverPlace];
         if (inv >= 0)
         {
-            h = juce::String (kInvNames[inv]) + ", " + kInvFns[inv] + " (" + placeLong (hoverPlace) + "). Click to open it, drag it to another place to swap, right-click to send it away.";
+            h = juce::String (kInvNames[inv]) + ", " + kInvFns[inv] + " (" + placeLong (hoverPlace) + (hoverPlace < kSlots ? ": on the ring, in series with the others" : ": in the parallel lane, beside the ring")
+              + "). Click to open it, drag it to another place to swap, right-click to send it away.";
             focusTitle = kInvNames[inv]; focusSub = juce::String (kInvFns[inv]) + ", " + placeLong (hoverPlace); focusCol = look::invColour (inv);
         }
         else
-            h = "An empty place (" + placeLong (hoverPlace) + "). Click it, then choose from the Codex. Right-click to call one here.";
+            h = juce::String (hoverPlace < kSlots ? "An empty place on the ring (" : "An empty spot in the parallel lane (") + placeLong (hoverPlace)
+              + (hoverPlace < kSlots ? "): the sound passes through the ring's places one after another. " : "): lane Invocations hear the dry input on their own and are added beside the ring. ")
+              + "Click it, then choose from the Codex. Right-click to call one here.";
     }
     else
     {
@@ -1991,22 +1994,38 @@ void ConfluxEditor::roll()
 
 juce::String ConfluxEditor::statusLine() const
 {
+    auto pct = [] (float v) { return juce::String (juce::roundToInt (fx::clamp01 (v) * 100.0f)) + "%"; };
     if (tab == 0 && ritual != nullptr)
     {
         if (ritual->hint.isNotEmpty()) return ritual->hint;
         if (ritual->selInv >= 0)
-            return juce::String (kInvNames[ritual->selInv]) + " stands at " + placeLong (ritual->selPlace)
-                 + ". Turn its dials in the drawer; the two arcs round it are its Omens.";
+        {
+            const int inv = ritual->selInv;
+            const bool inLane = ritual->selPlace >= kSlots;
+            // what it is, where it stands (a place on the ring vs the lane), and its two live Omens
+            return juce::String (kInvNames[inv]) + " (" + kInvFns[inv] + ") " + (inLane
+                       ? "stands in lane " + juce::String (ritual->selPlace - kSlots + 1) + ": it hears the dry input on its own, beside the ring, and is added at Lane Level."
+                       : "stands at place " + juce::String (ritual->selPlace + 1) + " on the ring: the sound passes through it in order.")
+                 + "  Omens (live): " + kOmenNames[inv][0] + " " + pct (ritual->omen (inv, 0)) + ", " + kOmenNames[inv][1] + " " + pct (ritual->omen (inv, 1)) + ".";
+        }
         if (ritual->pending >= 0) return "Armed: choose an Invocation from the Codex to place it at " + placeLong (ritual->pending) + ".";
-        return "Click an Invocation to open it, or click an empty place and then choose from the Codex.";
+        return juce::String (ritual->lay.nRing) + " of " + juce::String (kSlots) + " places and " + juce::String (ritual->lay.nLane) + " of " + juce::String (kLanes)
+             + " lane spots used. Places are on the ring (in series, clockwise); lanes run beside it (in parallel). Click an Invocation to open it, or an empty spot to fill it.";
     }
-    static const char* const lines[4] = {
-        "Eight Sigils: each pushes up to three controls of the Ritual.",
-        "Four macros and the X/Y pad: play the Ritual live.",
-        "Every Manifestation: search, categories and favourites. Click one to load it.",
-        "The master row after the ring: EQ, pan, width, mix, output and ceiling.",
-    };
-    return lines[juce::jlimit (0, 3, tab - 1)];
+    if (tab == 1)
+    {
+        juce::String v;
+        for (int i = 0; i < kSigils; ++i) v += juce::String (kSigilNames[i]) + " " + pct (view.sig[i]) + (i + 1 < kSigils ? "  " : "");
+        return "Sigils move controls by themselves. Now: " + v;
+    }
+    if (tab == 2)
+        return "Macros: " + juce::String (kMacroNames[0]) + " " + pct (view.macro[0]) + ", " + kMacroNames[1] + " " + pct (view.macro[1]) + ", " + kMacroNames[2] + " "
+             + pct (view.macro[2]) + ", " + kMacroNames[3] + " " + pct (view.macro[3]) + ".  Pad X " + pct (view.padX) + ", Y " + pct (view.padY)
+             + ". Each macro and the pad move the controls you assign to them (hover a dial to see what it does).";
+    if (tab == 3)
+        return juce::String ("Every Manifestation (factory and yours). Click one to load it; the star keeps it among your favourites.");
+    return "The master row after the ring: EQ, pan, width, then Mix, Output and the Ceiling (a limiter). Level now "
+         + pct (view.outLevel) + ", tempo " + juce::String (juce::roundToInt (view.bpm)) + " BPM" + (view.playing ? " (host playing)." : ".");
 }
 
 void ConfluxEditor::timerCallback()

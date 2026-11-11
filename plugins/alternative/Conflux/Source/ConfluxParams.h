@@ -387,7 +387,7 @@ namespace cfx
             if (std::strcmp (id, "gateMix") == 0) return "Dry to Gate.";
             if (std::strcmp (id, "gateFilter") == 0) return "The Gate listens only above this frequency, so rumble does not hold it open.";
             if (std::strcmp (id, "gateFlip") == 0) return "Turns the Gate round: it passes the quiet and cuts the loud.";
-            if (std::strcmp (id, "sigOmenSrc") == 0) return "Which Omen the Omen Sigil follows: the first or second Omen of one Invocation on the ring.";
+            if (std::strcmp (id, "sigOmenSrc") == 0) return "Which Omen the Augur Sigil follows: the first or second Omen of one Invocation on the ring.";
             if (std::strcmp (id, "syncHost") == 0) return "Takes the tempo from your host. Off: the free tempo below.";
             if (std::strcmp (id, "bpm") == 0) return "The free tempo, used when Sync To Host is off.";
             if (std::strcmp (id, "masLow") == 0) return "A gentle boost or cut of the lows, after the whole Ritual.";

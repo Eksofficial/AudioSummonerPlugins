@@ -292,7 +292,7 @@ namespace
             sk::rite::arc (g, c, R, from, to, L::kLine, thick * 0.7f);
             if (a1 - a0 > 0.001f)
             {
-                sk::rite::arc (g, c, R, a0, a1, col.withAlpha (dimmed ? 0.25f : 0.5f), thick * 2.2f);
+                sk::rite::arc (g, c, R, a0, a1, col.withAlpha (dimmed ? 0.12f : 0.22f), thick * 1.8f);
                 sk::rite::arc (g, c, R, a0, a1, col, thick);
             }
         }
@@ -301,7 +301,7 @@ namespace
         {
             const float R = 8.5f;
             const Pt c (12.0f, b.getCentreY());
-            glowAt (g, c, R * 2.0f, col, 0.07f + 0.45f * lit + (hot ? 0.14f : 0.0f));
+            glowAt (g, c, R * 1.6f, col, 0.03f + 0.16f * lit + (hot ? 0.06f : 0.0f));   // (1.5: a quieter glow)
             arcs (g, c, R, norm, zero, from, to, 2.0f, false);
             const float a = from + (to - from) * norm;
             const Pt tip = sk::rite::onCircle (c, R, a);
@@ -329,7 +329,7 @@ namespace
             const float R = 24.0f;
             g.setColour (L::kBg.withAlpha (0.88f));
             g.fillEllipse (c.x - R - 5.0f, c.y - R - 5.0f, (R + 5.0f) * 2.0f, (R + 5.0f) * 2.0f);
-            glowAt (g, c, R * 1.7f, col, 0.10f + 0.4f * lit + (hot ? 0.12f : 0.0f));
+            glowAt (g, c, R * 1.4f, col, 0.04f + 0.14f * lit + (hot ? 0.05f : 0.0f));
             arcs (g, c, R, norm, zero, from, to, 2.2f, false);
             for (int k = 0; k <= 6; ++k)
             {
@@ -338,7 +338,7 @@ namespace
                 g.drawLine (juce::Line<float> (sk::rite::onCircle (c, R + 4.0f, a), sk::rite::onCircle (c, R + 7.0f, a)), 1.0f);
             }
             const Pt tip = sk::rite::onCircle (c, R, from + (to - from) * norm);
-            glowAt (g, tip, 9.0f, col, 0.7f);
+            glowAt (g, tip, 6.0f, col, 0.25f);
             g.setColour (L::kGoldHi);
             g.fillEllipse (tip.x - 2.6f, tip.y - 2.6f, 5.2f, 5.2f);
             const auto txt = skc::formatValue (info, getValue());
@@ -356,7 +356,7 @@ namespace
             const Pt c (b.getCentreX(), R + 8.0f);
             const float breathe = 0.5f + 0.5f * std::sin (tt * 1.7f + (float) col.getARGB() * 0.0001f);
             // aura
-            glowAt (g, c, R * 2.1f, col, 0.10f + 0.12f * breathe + 0.34f * lit + (hot ? 0.10f : 0.0f) + 0.25f * norm * norm);
+            glowAt (g, c, R * 1.6f, col, 0.04f + 0.05f * breathe + 0.14f * lit + (hot ? 0.05f : 0.0f) + 0.08f * norm * norm);
             // the orb
             const float orbR = 20.0f + 11.0f * norm;
             g.setGradientFill (juce::ColourGradient (col.brighter (0.5f).withAlpha (0.35f + 0.5f * norm), c.x - orbR * 0.3f, c.y - orbR * 0.4f,
@@ -367,7 +367,7 @@ namespace
             glowAt (g, { c.x - orbR * 0.35f, c.y - orbR * 0.45f }, orbR * 0.6f, L::kInk, 0.16f);
             // slow orbiting spark
             const Pt sp = sk::rite::onCircle (c, orbR + 5.0f, tt * (0.6f + 1.4f * norm));
-            glowAt (g, sp, 6.0f, col, 0.5f);
+            glowAt (g, sp, 4.5f, col, 0.2f);
             g.setColour (L::kGoldHi.withAlpha (0.9f));
             g.fillEllipse (sp.x - 1.4f, sp.y - 1.4f, 2.8f, 2.8f);
             // the ring
@@ -380,7 +380,7 @@ namespace
                 g.fillEllipse (ep.x - 1.6f, ep.y - 1.6f, 3.2f, 3.2f);
             }
             const Pt tip = sk::rite::onCircle (c, R, from + (to - from) * norm);
-            glowAt (g, tip, 11.0f, col, 0.75f);
+            glowAt (g, tip, 7.0f, col, 0.3f);
             g.setColour (L::kGoldHi);
             g.fillEllipse (tip.x - 3.0f, tip.y - 3.0f, 6.0f, 6.0f);
             // value and name
@@ -553,14 +553,26 @@ namespace
             juce::PopupMenu m;
             m.addItem (1, "Nothing", true, cur == 0);
             auto stripped = [] (int i) { return juce::String (kTargets[i + 1]).fromFirstOccurrenceOf (": ", false, false); };
+            // only the Invocations that are loaded now (standing in the ring or the lane), plus the one this already drives
+            bool loaded[kNumInv] = {};
+            for (int k = 0; k < kPlaces; ++k)
+            {
+                const int v = pint (proc, k < kSlots ? pSlot0 + k : pLane0 + (k - kSlots));
+                if (v > 0 && v - 1 < kNumInv) loaded[v - 1] = true;
+            }
+            const int curInv = cur > 0 ? targetInv (cur - 1) : -1;
+            if (curInv >= 0) loaded[curInv] = true;
             for (int inv = 0; inv < kNumInv; ++inv)
             {
+                if (! loaded[inv]) continue;
                 juce::PopupMenu sub;
                 int n = 0;
                 for (int i = 0; i < kNumTargets; ++i)
                     if (targetInv (i) == inv) { sub.addColouredItem (2 + i, stripped (i), L::invColour (inv), true, cur == i + 1); ++n; }
                 if (n > 0) m.addSubMenu (kInvNames[inv], sub);
             }
+            if (! (loaded[0] || loaded[1] || loaded[2] || loaded[3] || loaded[4] || loaded[5] || loaded[6] || loaded[7] || loaded[8] || loaded[9] || loaded[10] || loaded[11] || loaded[12] || loaded[13] || loaded[14] || loaded[15] || loaded[16] || loaded[17] || loaded[18]))
+                m.addItem (1000, "(no Invocations loaded: place some on the ring first)", false, false);
             juce::PopupMenu sig, mas;
             for (int i = 0; i < kNumTargets; ++i)
             {
@@ -602,7 +614,7 @@ namespace
     constexpr int kHist = 56;
 
     // one Sigil: its value orb and trail, shape, sync, rate, three targets with depths; the Omen's source; the drawn curve
-    class SigilCard : public juce::Component
+    class SigilCard : public juce::Component, public juce::SettableTooltipClient
     {
     public:
         static constexpr int kCardW = 204, kCardH = 188;
@@ -613,6 +625,7 @@ namespace
               sync (p, sigSyncParam (sigil), L::kVioletHi),
               rate (p, sigRateParam (sigil), "Rate", L::kVioletHi, Dial::mini)
         {
+            setTooltip (kSigilDesc[sigil]);
             addAndMakeVisible (shape); addAndMakeVisible (sync); addAndMakeVisible (rate);
             for (int k = 0; k < 3; ++k)
             {

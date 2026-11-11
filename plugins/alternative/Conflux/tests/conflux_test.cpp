@@ -310,7 +310,7 @@ int main()
             CHECK (cmn < 0.2 && cmx > 0.8, "curve shape does not follow the points");
             CHECK (rdiff / n > 0.05, "random shape looks like smooth");
         }
-        // the Omen Sigil follows an Omen, and is 0 when its Invocation is absent
+        // the Augur Sigil follows an Omen, and is 0 when its Invocation is absent
         {
             auto v = defaults(); ring (v, { iVoid }); v[pSgOmenSrc] = 1 + 2 * iEcho; v[pSg6Rate] = 80;
             Dsp d; d.prepare (SR); d.setParams (v.data()); run (d, 3.0, 22);
@@ -343,6 +343,7 @@ int main()
         v[pPd0T] = (float) targetIndex (pVlHide); v[pPd0D] = 40; v[pPd0Axis] = 0;
         v[pPd1T] = (float) targetIndex (pVlColour); v[pPd1D] = 40; v[pPd1Axis] = 2;
         v[pPadX] = 100; v[pPadY] = 0;
+        v[pPd2T] = v[pPd3T] = v[pPd4T] = 0;   // (the defaults point the other pad destinations at Veil and friends)
         Dsp d; d.prepare (SR); d.setParams (v.data());
         double out[8];
         for (long i = 0; i < (long) (0.5 * SR); ++i) d.process (0.0, 0.0, out);
