@@ -1,0 +1,21 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "VesselDsp.h"
+
+struct VesselTraits
+{
+    using Dsp  = vsl::Dsp;
+    using View = vsl::Dsp::View;
+    static constexpr int kNumParams = vsl::kNumParams;
+    static constexpr bool hasMemory = false;
+    static constexpr int kCeilingParam = vsl::pCeiling;
+    static const sk::ParamInfo* params() { return vsl::kParams; }
+    static const std::vector<sk::Preset>& presets() { return vsl::presets(); }
+    static const char* name() { return "Vessel"; }
+    static double tailSeconds() { return 0.1; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return vsl::help (i); }
+};
+
+using VesselProcessor = sk::SkProcessor<VesselTraits>;

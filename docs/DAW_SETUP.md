@@ -64,6 +64,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Plate | Generator | Armour, cloth and gear foley generator: plate, mail, leather, coins, chains and keys moving, made from small events |
 | Undercroft | Fx, Spatial, Reverb | A cult catacomb that should be empty: dim halls, unseen footsteps, doors and chanting, and a slip into another chamber |
 | Conflux | Fx, Modulation, Delay, Reverb, Distortion | A modular ritual of nine occult effects on a radial ring: hungry reverb, ageing echoes, rotting distortion, a choir, bent combs and planes, a veil, fragments and suppression, linked by Omens, Bindings and Sigils |
+| Vessel | EQ, Dynamics, Distortion | An EQ, a compressor and a transient shaper in one vessel of liquid: the sound fills or drains the spectrum, three zones squash, shape and push loudness, with clipping, sizzle and a storm macro |
 | Liturgy | Fx, Modulation | A deep, cold machine voice intoned on a root note: vocoder, invented machine speech, choir, glitch and metal |
 | Harbinger | Generator, Spatial | Rise-and-impact designer: build, pre-hit gap, hit and tail, composed for stereo, binaural, 5.1 and 7.1 and dragged out as a file |
 | Conjure | Synth (Instrument) | Sound-effects instrument for game audio: layered one-shots and loops with seeded variation, RTPC lanes, switches and batch render |

@@ -1,0 +1,502 @@
+#pragma once
+
+// Vessel DSP: an EQ, a compressor and a transient shaper that share one tank
+// of liquid (plain C++, zero latency).
+//
+//   Tone      B log-spaced band-pass analysers (32 or 64) find the bands that are
+//             "hot" (against the whole spectrum at Focus 0, against their
+//             neighbours at Focus 100). They pour into / drain a 96-cell tank (a
+//             1D wave field at a fixed 60 Hz step, walls with leak and rim, hand
+//             pour / scoop / stir). The water height, times Range, is the gain of
+//             B peaking filters in series.
+//   Dynamics  the tone-shaped signal is split into three zones (Linkwitz-Riley 4,
+//             phase-coherent when summed). Each zone, linked across the channels,
+//             has two layers of water: a fast one (the surface) and a slow one
+//             (the pool). From them: Squash (compression, soft knee), Splash and
+//             Pool (a transient shaper on the difference between the layers, so
+//             it does not depend on level), Hush (a gentle downward expander) and
+//             a ceiling spill. Loudness and the zone pushes drive the zone into
+//             all of that. The Liquid sets how fast the gain falls and recovers
+//             and whether it overshoots (a second-order spring).
+//   Finish    Heat (three 2x clippers: Ember, Brand, Chalice; level-matched), Sizzle
+//             (the highs saturated and added back), a soft ceiling, Mix, Output.
+//   Storm     one macro that pushes everything and lets the sound's changes whip
+//             up waves on the surface.
+// With every dynamics control at zero the zones are skipped entirely. No
+// allocation in process().
+
+#include "SkDsp.h"
+#include "SkSpatial.h"
+#include "VesselParams.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+namespace vsl
+{
+    class Dsp
+    {
+    public:
+        static constexpr int kN = 96, kMaxB = 64, kMaxW = 8, kSub = 32, kCtl = 16;
+
+        struct View
+        {
+            float h[kN] = {}, cv[kN] = {}, curveDb[kN] = {}, rel[kMaxB] = {};
+            float zoneGain[3] = {}, zoneLevel[3] = { -90, -90, -90 };
+            int bands = 32, nWalls = 0, walls[kMaxW] = {};
+            float hotHz = 0.0f, hotDb = 0.0f, level = 0.0f, rim = 0.9f, storm = 0.0f, dynMix = 0.0f;
+        };
+
+        //======================================================================
+        void prepare (double sampleRate)
+        {
+            sr = sampleRate; dt = 1.0 / sr;
+            tickLen = std::max (1, (int) std::lround (sr / 60.0));
+            prepareBands (32);
+            lastC1 = lastC2 = -1.0; liquidIdx = -1;
+            for (int c = 0; c < 2; ++c) { szHp1[c].highpass (sr, 4000.0); szHp2[c].highpass (sr, 6000.0); }
+            reset();
+        }
+
+        void reset()
+        {
+            for (int b = 0; b < kMaxB; ++b)
+            {
+                an[b].reset(); eqL[b].reset(); eqR[b].reset();
+                pw[b] = 0.0; gDb[b] = gTgt[b] = lastDb[b] = 0.0; hotB[b] = 0.0; relB[b] = 0.0; dbPrev[b] = -120.0;
+                eqL[b].peaking (sr, fc[b], q, 0.0); copyCoefs (eqR[b], eqL[b]);
+            }
+            for (int i = 0; i < kN; ++i) { h[i] = 0.5; u[i] = 0.0; cvv[i] = 0.0; hotCell[i] = 0.0; fluxCell[i] = 0.0; }
+            clearDyn();
+            splitL.reset(); splitR.reset();
+            tickCnt = tickLen; subCnt = kSub; ctlCnt = kCtl;
+            hotHz = 0.0; hotDb = 0.0; outLvl = 0.0; dynMix = 0.0; xpL = xpR = 0.0;
+            for (int c = 0; c < 2; ++c) { szHp1[c].reset(); szHp2[c].reset(); szEnv[c] = 0.0; }
+        }
+
+        int getLatencySamples() const { return 0; }
+        void setOutput (sk::OutMode, double) {}
+        void regenerate (unsigned int) {}
+        void command (int) {}
+        void setTransport (double, double, bool) {}
+
+        void setParams (const float* v)
+        {
+            for (int i = 0; i < kNumParams; ++i) prm[i] = v[i];
+            const int nb = prm[pBands] > 0.5f ? 64 : 32;
+            if (nb != B) { prepareBands (nb); reset(); }
+
+            const int li = std::max (0, std::min (kNumLiquids - 1, (int) std::lround (prm[pLiquid])));
+            if (li != liquidIdx) { liquidIdx = li; setLiquid(); }
+            const Liquid& lq = kLiquids[liquidIdx];
+
+            // Storm pushes everything toward its limit
+            const double S = prm[pStorm] * 0.01; storm = S;
+            amount = clampd (prm[pAmount] * 0.01 * (1.0 + 1.5 * S), -1.0, 1.0);
+            focus = prm[pFocus] * 0.01; thr = prm[pThreshold];
+            range = prm[pRange] + 6.0 * S;
+            const double sp = prm[pSpeed] * 0.01; speed = sp + (1.0 - sp) * 0.5 * S;
+            dampScale = lq.dampMul * (1.0 - 0.6 * S); c2Scale = lq.c2Mul; speedScale = lq.speedMul;
+            lift = prm[pLift] > 0.5f; rim = prm[pWallHeight] * 0.01; leak = prm[pWallLeak] * 0.01;
+
+            const double ld = prm[pLoudness] * 0.01, sq = prm[pSquash] * 0.01, ht = prm[pHeat] * 0.01, sz = prm[pSizzle] * 0.01;
+            loud = ld + (1.0 - ld) * 0.5 * S;
+            squash = sq + (1.0 - sq) * 0.6 * S;
+            heat = ht + (1.0 - ht) * 0.7 * S;
+            sizzle = sz + (1.0 - sz) * 0.4 * S;
+            style = std::max (0, std::min (2, (int) std::lround (prm[pHeatStyle])));
+            heatT = 1.0 / (1.0 + 3.0 * heat);
+            makeup = 1.0 + kMakeup[style] * heat;
+            splash = prm[pSplash] * 0.01; pool = prm[pPool] * 0.01; hush = prm[pHush] * 0.01;
+            thrDyn = prm[pDynThresh];
+            ratio = 1.0 + squash * 9.0;
+            for (int z = 0; z < 3; ++z)
+                pushDb[z] = std::min (22.0, loud * 18.0 + prm[pLow + z]);   // the push is capped at +22 dB (about +25 with Heat's makeup)
+            const bool anyTrim = prm[pLow] != 0.0f || prm[pMid] != 0.0f || prm[pHigh] != 0.0f;
+            dynTarget = (loud > 0.0 || squash > 0.0 || splash != 0.0 || pool != 0.0 || hush > 0.0 || heat > 0.0 || sizzle > 0.0 || anyTrim) ? 1.0 : 0.0;
+
+            mixT = prm[pMix] * 0.01; listen = prm[pListen] > 0.5f;
+            outGain = std::pow (10.0, prm[pOutput] / 20.0);
+            ceilLin = std::pow (10.0, prm[pCeiling] / 20.0);
+            ceilDb = prm[pCeiling];
+
+            const double c1 = prm[pCross1], c2 = std::max ((double) prm[pCross2], c1 * 1.5);
+            if (c1 != lastC1 || c2 != lastC2) { lastC1 = c1; lastC2 = c2; buildSplit (c1, c2); }
+            cross1 = c1; cross2 = c2;
+
+            nWalls = 0; wallAt.fill (0);
+            auto addWall = [&] (double f)
+            {
+                if (f < 30.0) return;
+                const int b = std::max (1, std::min (kN - 1, (int) std::lround (std::log (f / 20.0) / std::log (1000.0) * kN)));
+                if (! wallAt[(size_t) b] && nWalls < kMaxW) { wallAt[(size_t) b] = 1; walls[nWalls++] = b; }
+            };
+            if (prm[pWalls] > 0.5f) { addWall (c1); addWall (c2); }
+            addWall (prm[pWall3]);
+        }
+
+        // UI events: pour / scoop / stir by hand. a = position 0..1 across the spectrum,
+        // b = stir drag in cells, c = strength (0 means 1).
+        void event (int type, float a, float b, float c)
+        {
+            if (type == evFlatten) { for (int i = 0; i < kN; ++i) { h[i] = 0.5; u[i] = 0.0; } return; }
+            const double x = clampd ((double) a, 0.0, 1.0) * kN, s = c > 0.0f ? c : 1.0f;
+            for (int i = 0; i < kN; ++i)
+            {
+                const double d = (i - x) / 4.0, g = std::exp (-d * d);
+                if (type == evPour)       h[i] = clampd (h[i] + 0.02 * g * s, 0.0, 1.0);
+                else if (type == evScoop) h[i] = clampd (h[i] - 0.02 * g * s, 0.0, 1.0);
+                else if (type == evStir)  u[i] -= clampd ((double) b, -40.0, 40.0) * 0.0035 * d * g * s;
+            }
+        }
+
+        //======================================================================
+        inline void process (double inL, double inR, double* out)
+        {
+            const double m = 0.5 * (inL + inR);
+            for (int b = 0; b < B; ++b)
+            {
+                const double y = an[b].process (m);
+                pw[b] = pc[b] * pw[b] + (1.0 - pc[b]) * y * y;
+            }
+            if (--tickCnt <= 0) { tickCnt = tickLen; tick(); }
+            if (--subCnt <= 0)  { subCnt = kSub; glide(); }
+
+            // --- Tone
+            double tL = inL, tR = inR;
+            for (int b = 0; b < B; ++b) { tL = eqL[b].process (tL); tR = eqR[b].process (tR); }
+
+            // --- Dynamics
+            dynMix += (dynTarget - dynMix) * 0.002;
+            double yL = tL, yR = tR;
+            if (dynMix > 1.0e-4 || dynTarget > 0.0)
+            {
+                double lo[2], mi[2], hi[2];
+                split (splitL, tL, lo[0], mi[0], hi[0]);
+                split (splitR, tR, lo[1], mi[1], hi[1]);
+                const double bandL[3] = { lo[0], mi[0], hi[0] }, bandR[3] = { lo[1], mi[1], hi[1] };
+                if (--ctlCnt <= 0) { ctlCnt = kCtl; control(); }
+                double dL = 0.0, dR = 0.0;
+                for (int zn = 0; zn < 3; ++zn)
+                {
+                    Zone& z = zone[zn];
+                    const double bl = bandL[zn] * pushLin[zn], br = bandR[zn] * pushLin[zn];
+                    const double P = 0.5 * (bl * bl + br * br);
+                    z.ec += (P > z.ec ? fa : fr) * (P - z.ec);                 // steady detector (squash)
+                    z.ef += (P > z.ef ? fa2 : frz[zn]) * (P - z.ef);           // fast layer (transients)
+                    z.es += (P > z.es ? sa : sr_) * (P - z.es);
+                    const int dirn = z.gT < z.g ? -1 : 1;
+                    if (dirn != z.dir) { z.gv *= 0.2; z.dir = dirn; }        // shed the momentum of the fast phase when the gain turns round, so a heavy liquid bounces a little, not a lot
+                    const double w = dirn < 0 ? wAtt : wRel;
+                    z.gv += (w * w * (z.gT - z.g) - 2.0 * zeta * w * z.gv) * dt;
+                    z.g += z.gv * dt;
+                    z.g = clampd (z.g, -48.0, 30.0);
+                    // the transient layer has its own spring that is fast both ways (a boost on a hit must arrive with the hit)
+                    z.gxv += (wAtt * wAtt * (z.gxT - z.gx) - 2.0 * zeta * wAtt * z.gxv) * dt;
+                    z.gx += z.gxv * dt;
+                    z.gx = clampd (z.gx, -24.0, 24.0);
+                    const double gl = std::exp ((z.g + z.gx) * 0.11512925);
+                    dL += bl * gl; dR += br * gl;
+                }
+                if (heat > 0.0) { dL = saturate (dL, xpL); dR = saturate (dR, xpR); }
+                if (sizzle > 0.0) { dL = excite (dL, 0); dR = excite (dR, 1); }
+                yL = tL + dynMix * (dL - tL); yR = tR + dynMix * (dR - tR);
+                dynWasOn = true;
+            }
+            else if (dynWasOn) { clearDyn(); splitL.reset(); splitR.reset(); dynWasOn = false; }
+
+            // --- ceiling, mix
+            yL = softCeil (yL); yR = softCeil (yR);
+            double oL, oR;
+            if (listen) { oL = yL - inL; oR = yR - inR; }
+            else { oL = inL + (yL - inL) * mixT; oR = inR + (yR - inR) * mixT; }
+            out[0] = oL * outGain; out[1] = oR * outGain;
+            for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
+            outLvl = std::max (outLvl * 0.9996, std::abs (out[0]) + std::abs (out[1]));
+        }
+
+        void fillView (View& v) const
+        {
+            for (int i = 0; i < kN; ++i)
+            {
+                v.h[i] = (float) h[i]; v.cv[i] = (float) cvv[i];
+                const double f = 20.0 * std::pow (1000.0, (i + 0.5) / kN);
+                const int zn = f < cross1 ? 0 : (f < cross2 ? 1 : 2);
+                v.curveDb[i] = (float) (cvv[i] * range + (zone[zn].g + zone[zn].gx) * dynMix);
+            }
+            for (int b = 0; b < kMaxB; ++b) v.rel[b] = (float) relB[b];
+            for (int z = 0; z < 3; ++z) { v.zoneGain[z] = (float) (zone[z].g + zone[z].gx); v.zoneLevel[z] = (float) zone[z].lc; }
+            v.bands = B; v.nWalls = nWalls;
+            for (int k = 0; k < kMaxW; ++k) v.walls[k] = k < nWalls ? walls[k] : 0;
+            v.hotHz = (float) hotHz; v.hotDb = (float) hotDb; v.level = (float) std::min (1.0, outLvl * 1.6);
+            v.rim = (float) rim; v.storm = (float) storm; v.dynMix = (float) dynMix;
+        }
+
+    private:
+        struct Zone { double ef = 0, ec = 0, es = 0, g = 0, gv = 0, gT = 0, gx = 0, gxv = 0, gxT = 0, dir = 1, lf = -120, lc = -120, ls = -120; };
+        struct Split
+        {
+            sk::Biquad l1a, l1b, h1a, h1b, mla, mlb, mha, mhb, cla, clb, cha, chb;
+            void reset() { for (auto* f : { &l1a, &l1b, &h1a, &h1b, &mla, &mlb, &mha, &mhb, &cla, &clb, &cha, &chb }) f->reset(); }
+        };
+
+        static constexpr double kMakeup[3] = { 0.40, 0.25, 0.33 };   // x Heat: keeps a -15 dBFS rms signal's level (fitted offline)
+        static double clampd (double x, double lo, double hi) { return x < lo ? lo : (x > hi ? hi : x); }
+        static void copyCoefs (sk::Biquad& d, const sk::Biquad& s) { d.b0 = s.b0; d.b1 = s.b1; d.b2 = s.b2; d.a1 = s.a1; d.a2 = s.a2; }
+
+        void clearDyn() { for (auto& z : zone) z = Zone(); }
+
+        void setLiquid()
+        {
+            const Liquid& lq = kLiquids[liquidIdx];
+            fa = 1.0 - std::exp (-1.0 / (sr * 0.001 * lq.envMul));
+            fr = 1.0 - std::exp (-1.0 / (sr * 0.030 * lq.envMul));
+            fa2 = 1.0 - std::exp (-1.0 / (sr * 0.0005 * lq.envMul));
+            const double rz[3] = { 0.020, 0.008, 0.005 };   // the bass zone releases slower so a low note's ripple is not read as a hit
+            for (int z = 0; z < 3; ++z) frz[z] = 1.0 - std::exp (-1.0 / (sr * rz[z] * lq.envMul));
+            sa = 1.0 - std::exp (-1.0 / (sr * 0.015 * lq.envMul));
+            sr_ = 1.0 - std::exp (-1.0 / (sr * 0.120 * lq.envMul));
+            wAtt = 5.0 / (lq.attMs * 0.001); wRel = 5.0 / (lq.relMs * 0.001); zeta = lq.zeta;
+        }
+
+        void buildSplit (double c1, double c2)
+        {
+            for (Split* s : { &splitL, &splitR })
+            {
+                s->l1a.lowpass (sr, c1); s->l1b.lowpass (sr, c1);
+                s->h1a.highpass (sr, c1); s->h1b.highpass (sr, c1);
+                s->mla.lowpass (sr, c2); s->mlb.lowpass (sr, c2);
+                s->mha.highpass (sr, c2); s->mhb.highpass (sr, c2);
+                s->cla.lowpass (sr, c2); s->clb.lowpass (sr, c2);
+                s->cha.highpass (sr, c2); s->chb.highpass (sr, c2);
+            }
+        }
+        static inline void split (Split& s, double x, double& lo, double& mid, double& hi)
+        {
+            const double l1 = s.l1b.process (s.l1a.process (x)), h1 = s.h1b.process (s.h1a.process (x));
+            mid = s.mlb.process (s.mla.process (h1)); hi = s.mhb.process (s.mha.process (h1));
+            lo = s.clb.process (s.cla.process (l1)) + s.chb.process (s.cha.process (l1));   // the low zone through the f2 all-pass pair, so the sum stays flat
+        }
+
+        // Heat: three clippers with unity gain for small signals and a threshold t that falls as Heat rises
+        // (Ember: tanh; Brand: a hard knee; Chalice: lopsided tanh, so even harmonics), 2x, then a makeup
+        // fitted so the level of a typical signal (about -18 dBFS rms) stays put.
+        inline double shape (double x) const
+        {
+            const double t = heatT;
+            if (style == 0) return t * std::tanh (x / t);
+            if (style == 1)
+            {
+                const double a = std::abs (x), k = 0.92 * t;
+                if (a <= k) return x;
+                const double y = k + (t - k) * std::tanh ((a - k) / (t - k));
+                return x < 0 ? -y : y;
+            }
+            const double b = 0.35, n = 1.0 / (1.0 - std::tanh (b) * std::tanh (b));   // sech^2 normalisation: small-signal gain 1
+            return t * n * (std::tanh (x / t + b) - std::tanh (b));
+        }
+        inline double saturate (double x, double& prev) const
+        {
+            const double mid = 0.5 * (prev + x);
+            prev = x;
+            return 0.5 * (shape (mid) + shape (x)) * makeup;
+        }
+        // Sizzle: saturate only the highs (relative to their own level, so it works at any volume) and add back the new harmonics
+        inline double excite (double x, int c)
+        {
+            const double h = szHp1[c].process (x);
+            szEnv[c] = std::max (std::abs (h), szEnv[c] * 0.9995);
+            const double n = h / (szEnv[c] + 1.0e-9);
+            const double sat = std::tanh (3.0 * n) / std::tanh (3.0) * szEnv[c];
+            return x + sizzle * 0.6 * szHp2[c].process (sat - h);
+        }
+        inline double softCeil (double x) const
+        {
+            const double a = std::abs (x), k = 0.9 * ceilLin;
+            if (a <= k) return x;
+            const double y = k + (ceilLin - k) * std::tanh ((a - k) / (ceilLin - k));
+            return x < 0 ? -y : y;
+        }
+
+        void prepareBands (int nb)
+        {
+            B = nb;
+            const double bw = std::log2 (1000.0) / B;
+            q = 1.0 / (2.0 * std::sinh (std::log (2.0) * 0.5 * bw));
+            for (int b = 0; b < kMaxB; ++b)
+            {
+                fc[b] = 20.0 * std::pow (1000.0, (b + 0.5) / std::max (1, B));
+                an[b].bandpass (sr, fc[b], q);
+                pc[b] = sk::timeCoef (clampd (4.0 / fc[b], 0.015, 0.2), sr);
+                eqL[b].peaking (sr, fc[b], q, 0.0); copyCoefs (eqR[b], eqL[b]);
+            }
+        }
+
+        // glide the band gains and refresh the coefficients that moved
+        void glide()
+        {
+            for (int b = 0; b < B; ++b)
+            {
+                gDb[b] += (gTgt[b] - gDb[b]) * 0.06;
+                if (std::abs (gDb[b] - lastDb[b]) > 0.004)
+                {
+                    lastDb[b] = gDb[b];
+                    eqL[b].peaking (sr, fc[b], q, gDb[b]);
+                    copyCoefs (eqR[b], eqL[b]);
+                }
+            }
+        }
+
+        static double kneeComp (double L, double T, double R)
+        {
+            const double s = 1.0 - 1.0 / R, x = L - T;
+            if (x <= -3.0) return 0.0;
+            if (x < 3.0) return -s * (x + 3.0) * (x + 3.0) / 12.0;
+            return -s * x;
+        }
+
+        // the gain computer of the three zones, ~3 kHz
+        void control()
+        {
+            for (int zn = 0; zn < 3; ++zn)
+            {
+                pushLin[zn] = std::exp (pushDb[zn] * 0.11512925);
+                Zone& z = zone[zn];
+                const double Lf = 10.0 * std::log10 (z.ef + 1.0e-12), Lc = 10.0 * std::log10 (z.ec + 1.0e-12), Ls = 10.0 * std::log10 (z.es + 1.0e-12);
+                z.lf = Lf; z.lc = Lc; z.ls = Ls;
+                double g = 0.0, tr = 0.0;
+                if (squash > 0.0) g += kneeComp (Lc, thrDyn, ratio);
+                const double dl = Lf - Ls;                          // > 0 on a hit's front, < 0 in its tail; 1.5 dB of dead zone
+                if (splash != 0.0 || pool != 0.0)
+                {
+                    const double present = clampd ((Lf + 80.0) / 20.0, 0.0, 1.0);   // no shaping of near-silence, so a tail never leaves a boost armed for the next hit
+                    const double tailLeft = clampd ((24.0 + dl) / 12.0, 0.0, 1.0);   // a tail more than 24 dB under the pool has ended: fade the boost out
+                    tr = present * (splash * clampd (dl - 1.5, 0.0, 12.0) + pool * clampd (-dl - 1.5, 0.0, 12.0) * tailLeft);
+                }
+                if (hush > 0.0) g -= clampd ((-80.0 + hush * 40.0) - Ls, 0.0, 30.0);
+                const double Lo = Lc + g + tr, cz = ceilDb - 3.0;
+                if (Lo > cz) g -= (Lo - cz) * 0.95;
+                zone[zn].gT = clampd (g, -48.0, 24.0);
+                zone[zn].gxT = clampd (tr, -24.0, 24.0);
+            }
+        }
+
+        // 60 Hz: read the heat, step the water, set the band gains
+        void tick()
+        {
+            double db[kMaxB], sum = 0.0, tot = 0.0; int nAct = 0;
+            bool act[kMaxB];
+            for (int b = 0; b < B; ++b)
+            {
+                db[b] = 10.0 * std::log10 (pw[b] + 1.0e-12);
+                act[b] = fc[b] >= 40.0 && fc[b] <= 16000.0;
+                if (act[b]) { sum += db[b]; tot += pw[b]; ++nAct; }
+            }
+            const bool quiet = nAct == 0 || 10.0 * std::log10 (tot + 1.0e-12) < -75.0;
+            const double mean = nAct ? sum / nAct : 0.0;
+            const int w = std::max (3, B / 8);
+            double best = -99.0; int bi = 0;
+            double flux[kMaxB];
+            for (int b = 0; b < B; ++b)
+            {
+                double rel = 0.0;
+                if (act[b] && ! quiet)
+                {
+                    double ls = 0.0; int ln = 0;
+                    for (int k = std::max (0, b - w); k <= std::min (B - 1, b + w); ++k)
+                        if (std::abs (k - b) >= 2 && act[k]) { ls += db[k]; ++ln; }
+                    const double local = ln >= 2 ? ls / ln : mean;
+                    rel = clampd (db[b] - ((1.0 - focus) * mean + focus * local), -40.0, 40.0);
+                }
+                double hv = 0.0;
+                if (rel > thr) hv = (rel - thr) / 9.0; else if (rel < -thr) hv = (rel + thr) / 9.0;
+                hv = clampd (hv, -1.0, 1.0);
+                hv = hv < 0.0 ? (lift ? hv * 0.5 : 0.0) : hv;
+                hotB[b] = hv; relB[b] = rel;
+                flux[b] = (act[b] && ! quiet) ? clampd (db[b] - dbPrev[b], -12.0, 12.0) : 0.0;
+                dbPrev[b] = quiet ? -120.0 : db[b];
+                if (rel > best) { best = rel; bi = b; }
+            }
+            hotHz = fc[bi]; hotDb = best > 0.0 ? best : 0.0;
+            for (int i = 0; i < kN; ++i)
+            {
+                const double bp = clampd ((i + 0.5) / kN * B - 0.5, 0.0, B - 1.001);
+                const int b0 = (int) bp; const double f = bp - b0;
+                hotCell[i] = hotB[b0] * (1.0 - f) + hotB[b0 + 1] * f;
+                fluxCell[i] = flux[b0] * (1.0 - f) + flux[b0 + 1] * f;
+            }
+
+            // --- the water (fixed 60 Hz step; three sub-steps). Focus narrows it: weak coupling keeps a
+            // one-band resonance a one-band dent, and the inflow rises to match.
+            const double r = (0.002 + speed * 0.03) * speedScale, damp = std::min (0.5, 0.02 * dampScale), lk = leak * 0.35;
+            const double c2 = (0.02 * (1.0 - focus) + 0.002 * focus) * c2Scale;
+            for (int i = 0; i < kN; ++i)
+            {
+                inflow[i] = amount * hotCell[i] * r * (0.45 + 0.6 * focus);
+                u[i] += storm * 0.0012 * fluxCell[i];                       // Storm: the sound's changes whip up waves
+            }
+            for (int s = 0; s < 3; ++s)
+            {
+                for (int i = 0; i < kN - 1; ++i) fl[i] = (wallAt[(size_t) i + 1] ? lk : 1.0) * (h[i + 1] - h[i]);
+                for (int i = 0; i < kN; ++i)
+                {
+                    u[i] += c2 * ((i < kN - 1 ? fl[i] : 0.0) - (i > 0 ? fl[i - 1] : 0.0));
+                    u[i] *= 1.0 - damp;
+                }
+                for (int k = 0; k < nWalls; ++k)
+                {
+                    const int b = walls[k];
+                    const int a = h[b - 1] > h[b] ? b - 1 : b, o = a == b ? b - 1 : b;
+                    if (h[a] > rim) { const double t = 0.2 * (h[a] - std::max (rim, h[o])); if (t > 0.0) { h[a] -= t; h[o] += t; } }
+                }
+                for (int i = 0; i < kN; ++i) h[i] = clampd (h[i] + u[i] + (inflow[i] - (h[i] - 0.5) * r) / 3.0, 0.0, 1.0);
+            }
+            for (int i = 0; i < kN; ++i) cvv[i] = clampd ((h[i] - 0.5) * 2.2, -1.0, 1.0);
+
+            for (int b = 0; b < B; ++b)
+            {
+                const double cp = clampd ((b + 0.5) / B * kN - 0.5, 0.0, kN - 1.001);
+                const int i = (int) cp; const double f = cp - i;
+                gTgt[b] = clampd ((cvv[i] * (1.0 - f) + cvv[i + 1] * f) * range, -range, range);
+            }
+
+            // --- keep filter states out of the denormals
+            for (int b = 0; b < B; ++b)
+            {
+                for (auto* f : { &an[b], &eqL[b], &eqR[b] })
+                {
+                    if (std::abs (f->z1) < 1.0e-25) f->z1 = 0.0;
+                    if (std::abs (f->z2) < 1.0e-25) f->z2 = 0.0;
+                }
+                if (pw[b] < 1.0e-25) pw[b] = 0.0;
+            }
+            for (auto& z : zone) { if (z.ef < 1.0e-25) z.ef = 0.0; if (z.ec < 1.0e-25) z.ec = 0.0; if (z.es < 1.0e-25) z.es = 0.0; }
+        }
+
+        double sr = 48000.0, dt = 1.0 / 48000.0, q = 4.0;
+        int B = 32, tickLen = 800, tickCnt = 800, subCnt = kSub, ctlCnt = kCtl, nWalls = 0, liquidIdx = -1;
+        float prm[kNumParams] = {};
+        // tone
+        double amount = -0.4, focus = 0.5, thr = 3.0, speed = 0.3, range = 12.0, rim = 0.9, leak = 0.12, storm = 0.0;
+        double dampScale = 1.0, c2Scale = 1.0, speedScale = 1.0;
+        bool lift = false, listen = false;
+        // dynamics
+        double loud = 0, squash = 0, heat = 0, splash = 0, pool = 0, hush = 0, thrDyn = -18, ratio = 1;
+        double pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
+        double fa = 0.1, fr = 0.01, fa2 = 0.2, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wRel = 40, zeta = 0.85;
+        bool dynWasOn = false;
+        double mixT = 1.0, outGain = 1.0, outLvl = 0.0, ceilLin = 0.966, ceilDb = -0.3, xpL = 0.0, xpR = 0.0;
+        double heatT = 1.0, makeup = 1.0, sizzle = 0.0, szEnv[2] = { 0.0, 0.0 };
+        int style = 0;
+        sk::Biquad szHp1[2], szHp2[2];
+        Zone zone[3];
+        Split splitL, splitR;
+
+        sk::Biquad an[kMaxB], eqL[kMaxB], eqR[kMaxB];
+        double fc[kMaxB] = {}, pc[kMaxB] = {}, pw[kMaxB] = {}, gDb[kMaxB] = {}, gTgt[kMaxB] = {}, lastDb[kMaxB] = {}, hotB[kMaxB] = {}, relB[kMaxB] = {}, dbPrev[kMaxB] = {};
+        double h[kN] = {}, u[kN] = {}, fl[kN] = {}, cvv[kN] = {}, inflow[kN] = {}, hotCell[kN] = {}, fluxCell[kN] = {};
+        std::array<unsigned char, kN + 1> wallAt {};
+        int walls[kMaxW] = {};
+        double hotHz = 0.0, hotDb = 0.0;
+    };
+}

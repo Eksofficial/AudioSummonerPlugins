@@ -35,6 +35,8 @@ before opening its headers; open only the parts a task needs.
 - Warband polish pass offered (parameter smoothing, click-free bypass and
   preset switches first); not started. Keep Warband's current art.
 
+- Vessel (EQ + compressor + transient shaper in one liquid vessel, with Storm; loudness side after BOOM Library Uberloud; group `alternative`, docs in `CANTRIPS.md`): 1.0.0 written (engine tested offline; editor syntax-checked only). To do: a first build, Link, then audition. It overlaps Sieve at high Focus.
+
 ## Where things are
 - Docs in `docs/`: `NEW_PLUGINS.md` (Batch I: Beastiary, Siegecraft, Haunt,
   Incant, Hearth, Weathercaller), `BATCH2_PLUGINS.md`, `BATCH3_PLUGINS.md`
@@ -42,7 +44,7 @@ before opening its headers; open only the parts a task needs.
   Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall, Penrose, Changeling, Wayfarer, Alembic, and Cantrips III: Distance, Quarrel, Plate, Undercroft), `KIT.md`, `CONFLUX.md` (Conflux, the modular ritual host: plan and what was built; `conflux-mockup.html` is its UI mockup), `REWORK_GAUNTLET_DESCENT.md` (designs for Gauntlet 1.3 and Descent 1.2; built, not compiled yet). `VERSIONS.md` (versions and
   changelog) stays at root. The React studio app lives in `web/`.
 - Plugins live in `plugins/<group>/<Plugin>/`; groups: `standalones`,
-  `batch1`, `batch2`, `batch3`, `batch4`, `cantrips`, `cantrips2`, `cantrips3`, `alternative` (Conflux), `instruments`.
+  `batch1`, `batch2`, `batch3`, `batch4`, `cantrips`, `cantrips2`, `cantrips3`, `alternative` (Conflux, Vessel), `instruments`.
 - Each plugin: `plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`
   (traits), `*Editor.h/.cpp` (UI). Add a plugin: its folder, a line in

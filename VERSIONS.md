@@ -56,6 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.1.0 |
 | | | Undercroft | 1.0.0 |
 | | | Conflux | 1.0.0 |
+| | | Vessel | 1.0.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.4.0 |
 | Loudmark | 1.1.0 | Sporedom | 1.1.0 |
 | Masonry | 1.2.0 | | |
@@ -72,6 +73,32 @@ Newest first.
 - The editor (a Rite, `SkRite.h`) is a custom radial Covenant: drag an Invocation to swap places, click an empty place to call one, right-click to send one away. Its mockup is `docs/conflux-mockup.html`.
 - Offline test (`tests/conflux_test.cpp`) passes: each Invocation alone, all 14 presets, all controls at maximum and minimum with a full ring, 40 random Rituals (random rings, knobs, Bindings and Sigils): no NaN, peaks under the ceiling; seeds repeat and differ; the tail dies away in silence; every Binding changes the sound and does nothing with one side missing; Sigils move their control; Suppression's target changes the result. CPU: a full ring of 8 Invocations about 1.1 us per sample (about 5.6% of one core at 48 kHz).
 - Kit unchanged. New group `plugins/alternative/` with `build-alternative.yml` (manual dispatch only). The engine is plain C++; the editor was syntax-checked against JUCE 8.0.6 but not built or run (first CI build is its first link). Not yet in: neighbours bleeding Omens into each other, Eclipse gating other Sigils, an export chip.
+
+### Vessel 1.0.0: the plugin (2026-11-11, new, free; group `alternative`; not built or auditioned yet)
+- The processor, editor and build are added around the 0.3.0 engine: a Rite window (`VesselEditor.h/.cpp`, `SkRite.h`) with the liquid vessel, its walls and the EQ strip, ten ring dials, pour / scoop / stir / level by hand, HEAR CHANGE, a two-page settings drawer, a black-wine-gold palette; `plugin.cmake` (VST3 code `Vssl`, categories EQ | Dynamics | Distortion), the `CMakeLists.txt` include, a `vessel` input in `build-alternative.yml` (manual dispatch only), a line in `descriptions.cmake` and `DAW_SETUP.md`. One engine addition: a `evFlatten` UI event.
+- The editor is **not compiled**: there is no JUCE in this environment, so it was written against the Distance editor and the `SkRite.h` API and needs a first build to find any slip. Link is not built yet.
+- Kit unchanged.
+
+### Vessel 0.3.0: Heat styles, Sizzle, a capped boost (2026-11-11, engine only)
+- **Heat Style** (new parameter): Ember (soft), Brand (hard knee), Chalice (lopsided, even harmonics). Heat is now level-neutral: unity small-signal gain and a threshold that falls as Heat rises, with a makeup fitted to hold a -15 dBFS rms signal within 0.3 dB (before, Heat added about 15 dB). **Sizzle** (new parameter): saturates only the highs (above about 4 kHz) relative to their own level and adds the new harmonics back. Presets Loud Guitar Solo (Chalice), Quicksilver Slam (Brand), Elixir Air and Loud Voice (a little Sizzle) use them.
+- **Boost cap**: Loudness plus Zone Push is limited to +22 dB per zone; with everything pushed on -50 dBFS pink the most it adds is +25 dB (it was about +45).
+- Offline test re-run (`tests/t_vsl.cpp`, new groups 13 and 13b / 13c): all pass. Parameters were added (nothing had shipped).
+- Kit unchanged.
+
+### Vessel 0.2.1: renamed from Tidepool; the liquids get cult names (2026-11-11, engine only)
+- The plugin is now **Vessel** (folder, files, namespace `vsl`, parameter and preset names). The liquids are renamed to fit the cult theme: Font (was Water), Chrism (Oil), Mead (Honey), Quicksilver (Mercury), Elixir (Fizz), Ichor (Ferrofluid), Pitch (Tar). Presets renamed to match: Quicksilver Slam, Mead Bus, Elixir Air, The Pitch, The Vessel Overflows. The sound is unchanged; nothing had shipped. Earlier changelog entries below keep the new name.
+- Offline test re-run (`tests/t_vsl.cpp`): all groups pass.
+- Kit unchanged.
+
+### Vessel 0.2.0: EQ + compressor + transient shaper, liquids, Storm (2026-11-11, engine only; not registered, not built, not auditioned)
+- The engine is reworked from an EQ into three jobs that share one tank, each usable alone: Tone (the water EQ with Focus), three zones (Linkwitz-Riley 4, flat when summed) with Loudness, Squash, Splash and Pool (a level-independent transient shaper), Hush and a ceiling spill; Heat (2x tanh); and **Storm**, one macro that pushes everything. Seven **Liquids** (Water, Oil, Honey, Mercury, Fizz, Ferrofluid, Tar) set the tone tank's physics and the zones' attack, release and weight. New parameters (the table changed, nothing had shipped): Liquid, Zone 1 | 2, Zone 2 | 3, Extra Wall, Walls In Tank, Loudness, Squash, Squash Threshold, Splash, Pool, Hush, Zone 1/2/3 Push, Heat, Storm, Ceiling (the three Wall frequencies became the zone crossovers plus Extra Wall).
+- Offline test (`tests/t_tpl.cpp`, 18 groups) passes; see `docs/CANTRIPS.md`. Bugs found and fixed by it along the way: the gain spring used the slow release speed for a transient boost (Splash/Pool came out backwards; they now have their own fast spring), a Pool boost stayed armed through the gap after a hit (it now fades when the tail is more than 24 dB under the pool), and a heavy liquid's fast attack carried its momentum into the slow release and over-reduced by 18 dB (the momentum is shed when the gain turns round).
+- Kit unchanged.
+
+### Vessel 0.1.0: engine only (2026-11-11, new, planned free; group `alternative`; not registered, not built, not auditioned)
+- A spectrum EQ whose gains are the height of a tank of water that the incoming audio fills or drains: 32 or 64 band analysis, Focus (whole-spectrum balance to narrow resonances), Tame / Emphasize, walls with leak and rim, hand events, Hear Change, zero latency. Plain C++ in `plugins/alternative/Vessel/Source/` (`VesselParams.h`, `VesselDsp.h`) with an offline test (`tests/t_tpl.cpp`, passes: see `docs/CANTRIPS.md`). No processor, editor, `plugin.cmake`, workflow input or description line yet, so nothing builds; 1.0.0 comes with the editor.
+- Overlaps Sieve's cleaning at high Focus; see the doc section for what it adds.
+- Kit unchanged.
 
 ### Congregation 1.3.0: your voice sings (2026-11-10, not built or auditioned yet)
 - **Your Voice**: drop a recording of a voice on the circle (or LOAD VOICE / FORGET VOICE in the settings) and the congregation sings it. In small background steps it reads the recording in 20 ms hops (level and YIN pitch), picks the steadiest, most voiced stretch (about 0.8 s), makes a seamless loop of it (an equal-power crossfade whose tail is slid in phase to the best match) and plays it into one ring. Every person reads the ring through their own pitch shifter, at the ratio of their note to the voice's pitch (folded to within about a fifth, then their own octave), with a slow chorus drift in delay; Fervour, Swell, Cadence, Distance, Discord, Key and Scale shape it as they do the invented voices (whisper stays breath, murmur is the voice in syllables, chant is it held). The recording is saved with the session (up to 20 s) and BIND LOOP renders with it. The voice ring is drawn round your heart.
