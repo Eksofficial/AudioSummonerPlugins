@@ -90,5 +90,612 @@
    ]
   }
  },
- "plugins": {}
+ "plugins": {
+  "Beastiary": {
+   "summary": "Kit editor, green accent.",
+   "findings": [
+    [
+     "read",
+     "Left-hand map text (distance rings, hints, help line) is 8-9 px and dim: legible at full size, not at a glance."
+    ],
+    [
+     "idea",
+     "Accent is a one-off green. The system has one accent (ember) plus accent-2 and accent-3; folding per-plugin accents into those is the decision in UI_AUDIT.md item 3."
+    ]
+   ]
+  },
+  "Castbound": {
+   "summary": "Kit editor, blue accent.",
+   "findings": [
+    [
+     "read",
+     "Left column labels and the Element grid use very small type; the Cast and Arm buttons are the same weight as the secondary buttons above them."
+    ],
+    [
+     "polish",
+     "The waveform strip and charge/flight/aura bar sit tight against the knob row; a 6-8 px gap would separate them."
+    ]
+   ]
+  },
+  "Gauntlet": {
+   "summary": "Rhythm run, fully reworked (1.3.x). Tabs fixed this session.",
+   "findings": [
+    [
+     "polish",
+     "The highway baseline ends right against the LATENCY readout in the right HUD column."
+    ],
+    [
+     "read",
+     "HUD text (equations and stats, top left) is very small and dim."
+    ],
+    [
+     "idea",
+     "Idle view is mostly empty. A faint chart outline or a sample note in the idle state would show what the highway does before audio arrives."
+    ]
+   ]
+  },
+  "Descent": {
+   "summary": "Roguelite chain. Intro now has a backing panel.",
+   "findings": [
+    [
+     "polish",
+     "Chain slot remove buttons (x) are tiny; the hit area looks under 16 px."
+    ],
+    [
+     "idea",
+     "Start screen is strong. The marbled ground and gold trail are the nicest backdrop in the kit; consider the same treatment on the RELICS and RUN tabs for consistency."
+    ]
+   ]
+  },
+  "Legion": {
+   "summary": "Army field. Tab row fixed this session.",
+   "findings": [
+    [
+     "read",
+     "Eight tabs share one row, so the labels are shrunk (CAMPAIGN is visibly smaller than ARMY). Two rows, or merging MARCH and WALK, would let every label stay full size."
+    ],
+    [
+     "read",
+     "Left map labels (25 M, 50 M) and the legend are very small."
+    ]
+   ]
+  },
+  "Siegecraft": {
+   "summary": "Battle map. Tab row and help text fixed this session.",
+   "findings": [
+    [
+     "read",
+     "Help box at top left sits in a tall dark panel with two small lines of text; the map below it is cramped by comparison."
+    ],
+    [
+     "polish",
+     "UNLICENSED - ENTER KEY is a large outlined button that competes with the footer; it could match the height of the style switch."
+    ]
+   ]
+  },
+  "Leviathan": {
+   "summary": "Kit editor, teal ocean.",
+   "findings": [
+    [
+     "read",
+     "Left page has few controls and a lot of empty panel below CALL A WHALE; the right display is rich. Balance could shift by widening the display."
+    ],
+    [
+     "polish",
+     "Knob row labels (SUBMERGE, DEPTH...) are small next to the large dials."
+    ]
+   ]
+  },
+  "Lich": {
+   "summary": "Kit editor, orange.",
+   "findings": [
+    [
+     "read",
+     "Creature grid labels (Ghoul, Wraith, ...) are tiny and low contrast on the dark tiles."
+    ],
+    [
+     "idea",
+     "The display is vivid orange on near-black; against the muted left panel the accent reads loud. A slightly dimmed value for idle is worth trying."
+    ]
+   ]
+  },
+  "Loot": {
+   "summary": "Kit editor, gold.",
+   "findings": [
+    [
+     "polish",
+     "The COIN card is the clear focal point, but the transfer-curve graph to its right has no axis labels beyond tiny C/F/G letters."
+    ],
+    [
+     "read",
+     "Left page help paragraph is small italic on a dark panel."
+    ]
+   ]
+  },
+  "Portal": {
+   "summary": "Kit editor, violet.",
+   "findings": [
+    [
+     "read",
+     "Left page labels and the Orbit, Loop Time sliders are small; \"needs Orbit or Loop\" hints are very faint."
+    ],
+    [
+     "polish",
+     "CROSS THE GATE is full width and outlined but looks like a secondary button; it is the main action."
+    ]
+   ]
+  },
+  "Harbinger": {
+   "summary": "Newest kit editor, 1800 px render (4 columns of dense text).",
+   "findings": [
+    [
+     "read",
+     "The layer list, timeline header and inspector use 7-8 px text throughout; the BUILD and TAIL labels at the top of the timeline sit very close together."
+    ],
+    [
+     "polish",
+     "Knob row has seven knobs with small labels; the same cell width as the five-knob pages makes them feel tight."
+    ],
+    [
+     "idea",
+     "Of the kit editors this has the most information on screen. A larger default window, or a collapsible inspector, would raise the type size."
+    ]
+   ]
+  },
+  "Liturgy": {
+   "summary": "Kit editor, teal gears.",
+   "findings": [
+    [
+     "read",
+     "Gear glyphs are large and faint; the central 70 / awake gear carries the state but its label text is tiny."
+    ],
+    [
+     "polish",
+     "Right page tab row and the two-column button grids are consistent; good."
+    ]
+   ]
+  },
+  "Conflux": {
+   "summary": "Rite-family frame at 1760 \u00d7 1240, the largest editor.",
+   "findings": [
+    [
+     "bug",
+     "The title is clipped to \"CONFLU\": the page tabs (RITUAL, SIGILS, PERFORM, GRIMOIRE, MASTER) start before the title ends."
+    ],
+    [
+     "read",
+     "The Codex list at left and the footer description line use 7-8 px type; the footer sentence is hard to read at this width."
+    ],
+    [
+     "idea",
+     "This is a 1760 px editor; many displays are under 1500 px wide. A compact layout, or a scaling window like the pixel Cantrips, would help."
+    ]
+   ]
+  },
+  "Vessel": {
+   "summary": "Rite.",
+   "findings": [
+    [
+     "bug",
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
+    ],
+    [
+     "polish",
+     "The water-level display is a flat teal block; it works as a gauge but has no grid or markings to read a value from."
+    ],
+    [
+     "idea",
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
+    ]
+   ]
+  },
+  "Changeling": {
+   "summary": "Rite.",
+   "findings": [
+    [
+     "bug",
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
+    ],
+    [
+     "polish",
+     "MODE: ROLL and RESET ROLLS are the only two buttons; their text is small and letterspaced, harder to read than the ring labels."
+    ],
+    [
+     "idea",
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
+    ]
+   ]
+  },
+  "Congregation": {
+   "summary": "Rite.",
+   "findings": [
+    [
+     "bug",
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
+    ],
+    [
+     "read",
+     "Footer lines (the chord names) are about 8 px and dim."
+    ],
+    [
+     "idea",
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
+    ]
+   ]
+  },
+  "Corruption": {
+   "summary": "Rite.",
+   "findings": [
+    [
+     "bug",
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
+    ],
+    [
+     "polish",
+     "The bright white disc in the centre is the strongest element on any Rite; it pulls the eye from the knob ring."
+    ],
+    [
+     "idea",
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
+    ]
+   ]
+  },
+  "Farcall": {
+   "summary": "Rite.",
+   "findings": [
+    [
+     "bug",
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
+    ],
+    [
+     "polish",
+     "The GO button is wide and plain; its label is the same size as the ring labels."
+    ],
+    [
+     "idea",
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
+    ]
+   ]
+  },
+  "Grindstone": {
+   "summary": "Rite.",
+   "findings": [
+    [
+     "bug",
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
+    ],
+    [
+     "idea",
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
+    ]
+   ]
+  },
+  "Ono": {
+   "summary": "Rite.",
+   "findings": [
+    [
+     "bug",
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
+    ],
+    [
+     "read",
+     "The state buttons (SPAWN, HIT, DEATH, ATTACK LIGHT, ATTACK STRONG, IDLE) are tiny; ATTACK LIGHT and ATTACK STRONG nearly fill their cells."
+    ],
+    [
+     "idea",
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
+    ]
+   ]
+  },
+  "Ouroboros": {
+   "summary": "Rite.",
+   "findings": [
+    [
+     "bug",
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
+    ],
+    [
+     "idea",
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
+    ]
+   ]
+  },
+  "Penrose": {
+   "summary": "Rite.",
+   "findings": [
+    [
+     "bug",
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
+    ],
+    [
+     "idea",
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
+    ]
+   ]
+  },
+  "Plate": {
+   "summary": "Rite.",
+   "findings": [
+    [
+     "bug",
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
+    ],
+    [
+     "idea",
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
+    ]
+   ]
+  },
+  "Quarrel": {
+   "summary": "Rite.",
+   "findings": [
+    [
+     "bug",
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
+    ],
+    [
+     "idea",
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
+    ]
+   ]
+  },
+  "Tongues": {
+   "summary": "Rite.",
+   "findings": [
+    [
+     "bug",
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
+    ],
+    [
+     "bug",
+     "The tablet grid of empty boxes covers the label \"OPEN AND FL...\" under the ring; the text is clipped by the tiles."
+    ],
+    [
+     "idea",
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
+    ]
+   ]
+  },
+  "Undercroft": {
+   "summary": "Rite.",
+   "findings": [
+    [
+     "bug",
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
+    ],
+    [
+     "idea",
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
+    ]
+   ]
+  },
+  "Bonecrawl": {
+   "summary": "Pixel Cantrip, dungeon.",
+   "findings": [
+    [
+     "polish",
+     "Preset names now fit (sigil + full name)."
+    ],
+    [
+     "idea",
+     "The LV / BAG / GOLD / HP block is the busiest part; the 5x7 font at 2x is readable, but the three rows of status share the same size, so nothing stands out."
+    ]
+   ]
+  },
+  "Bramble": {
+   "summary": "Pixel Cantrip.",
+   "findings": [
+    [
+     "polish",
+     "Preset chip now shows GARDEN SHRUB in full, with a sigil."
+    ]
+   ]
+  },
+  "Gnomicide": {
+   "summary": "Pixel Cantrip.",
+   "findings": [
+    [
+     "bug",
+     "Four control rows do not fit: the MIX row prints over the \"PRESET: GARDEN PARTY\" footer line."
+    ],
+    [
+     "polish",
+     "Preset chip fits now."
+    ]
+   ]
+  },
+  "GoblinGate": {
+   "summary": "Pixel Cantrip.",
+   "findings": [
+    [
+     "bug",
+     "Four control rows do not fit: the LOOP row prints over the \"NO SOUND YET\" footer line."
+    ],
+    [
+     "read",
+     "Top-left readout (X0.500 -12.00 ST / ARM INPUT OR DROP A SOUND) is in large pixel type on the scene and overlaps the starry sky; legible but heavy."
+    ]
+   ]
+  },
+  "Mimic": {
+   "summary": "Pixel Cantrip.",
+   "findings": [
+    [
+     "polish",
+     "Preset shows CUSTOM* with a sigil; the scene, EFFECT/FANFARE bars and OPEN button have clean spacing."
+    ]
+   ]
+  },
+  "Sieve": {
+   "summary": "Pixel Cantrip.",
+   "findings": [
+    [
+     "bug",
+     "PRESENCE label touches its bar (no gap) on the third row."
+    ],
+    [
+     "read",
+     "The main display is an almost empty spectrum frame at idle; a faint example curve would show what it does."
+    ]
+   ]
+  },
+  "SirLongbody": {
+   "summary": "Pixel Cantrip.",
+   "findings": [
+    [
+     "polish",
+     "Clean. The scene hint (ARM INPUT, THEN PLAY YOUR TRACK) is clear."
+    ]
+   ]
+  },
+  "Sporedom": {
+   "summary": "Pixel Cantrip.",
+   "findings": [
+    [
+     "bug",
+     "SEASON label touches its bar; the label and bar run together."
+    ],
+    [
+     "read",
+     "The year / folk / built readout at the top left of the scene is small (about 8 px) and overlaps the sky."
+    ]
+   ]
+  },
+  "Wayfarer": {
+   "summary": "Pixel Cantrip.",
+   "findings": [
+    [
+     "bug",
+     "FOOTWEAR and GAIT rows: the selector text (LEATHER BOOT, WALK OFF) runs into the arrow glyphs and the row label; the rows look broken."
+    ],
+    [
+     "polish",
+     "The lower half of the scene is a flat black band; a ground texture would match the other scenes."
+    ]
+   ]
+  },
+  "Warband": {
+   "summary": "The source of the Warband Classic palette; art stays as is.",
+   "findings": [
+    [
+     "polish",
+     "Left map is mostly dark with faint rings; the YOU marker and army triangles are small."
+    ],
+    [
+     "read",
+     "Right panel labels and values are small and dim (Mass, Distance, Depth of Ranks)."
+    ]
+   ]
+  },
+  "Matterize": {
+   "summary": "Source of the Grimoire/Classic system.",
+   "findings": [
+    [
+     "bug",
+     "The DELTA button at the bottom left sits on the credit line (\"...Made by Audio Summoner\")."
+    ],
+    [
+     "read",
+     "Band labels (LOW BAND, MID BAND, HIGH BAND) and the SQUASH is 0 hints are very small."
+    ]
+   ]
+  },
+  "Upmix71": {
+   "summary": "Own code, uses grimoire::.",
+   "findings": [
+    [
+     "polish",
+     "The sound-field ellipse and speaker discs are clear; the LIMITER meter at bottom right is a thin barely-visible track."
+    ]
+   ]
+  },
+  "Hollow": {
+   "summary": "Own code (FabUI).",
+   "findings": [
+    [
+     "read",
+     "Dense: reverb-time table, room plan and sliders all in about 8 px type."
+    ],
+    [
+     "polish",
+     "Header buttons (OPTIONS, Classic | Grimoire) are spaced unevenly."
+    ]
+   ]
+  },
+  "Masonry": {
+   "summary": "Own code (FabUI).",
+   "findings": [
+    [
+     "polish",
+     "Legend and DIRECT label no longer overlap (fixed this session)."
+    ],
+    [
+     "read",
+     "Surface cells (WEST, EAST...) are tiny; Plaster/Wood text is under 8 px."
+    ]
+   ]
+  },
+  "Pan71": {
+   "summary": "Own code (FabUI).",
+   "findings": [
+    [
+     "read",
+     "Right panel (Speakers and readout, Motion, Options) is the densest area; ANGLE / DISTANCE / LEVEL values are about 7 px."
+    ]
+   ]
+  },
+  "Loudmark": {
+   "summary": "Own code (FabUI).",
+   "findings": [
+    [
+     "read",
+     "At idle the meters read -inf and the WAITING panel is large and bright; the numeric labels are small."
+    ],
+    [
+     "idea",
+     "A sample reading (greyed) would show the layout in use."
+    ]
+   ]
+  },
+  "DownmixCheck": {
+   "summary": "Own code (FabUI), fixed earlier this session.",
+   "findings": [
+    [
+     "polish",
+     "7.1 and 5.1 render with old-style numerals in IM Fell SC, so they look smaller than STEREO and MONO."
+    ]
+   ]
+  },
+  "QuickSolo71": {
+   "summary": "Own code. Simple.",
+   "findings": [
+    [
+     "polish",
+     "Fine. The large key glyphs and roman numerals are a nice touch."
+    ]
+   ]
+  },
+  "Conjure": {
+   "summary": "Instrument, 624 \u00d7 420 render (window is 1040 \u00d7 700 in the plugin; the harness shows a smaller first view).",
+   "findings": [
+    [
+     "read",
+     "Rune and Last Hit panels and the macro row below the keyboard are very small."
+    ],
+    [
+     "idea",
+     "Accent shifts gold/violet with Magic; a small badge near the Summon disc would say why the colour changed."
+    ]
+   ]
+  },
+  "Behemoth": {
+   "summary": "Pixel Cantrip. Not rendered.",
+   "findings": [
+    [
+     "bug",
+     "The harness could not render it: BehemothScene::render stayed busy for over 60 s (CPU spent in the scene render, not waiting). Either the scene loop never ends, or it is very slow. Needs a look before anyone opens it in a DAW."
+    ]
+   ]
+  }
+ }
 }
