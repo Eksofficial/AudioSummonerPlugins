@@ -59,10 +59,7 @@ private:
     sk::rite::SoundBox<FarcallProcessor> sound;
     sk::rite::TakeSet<FarcallProcessor> set;
     sk::rite::DragSet chip;
-    sk::rite::RiteButton* sweepButton = nullptr;
-    bool sweeping = false;
-    float sweepFrom = 0.0f;
-    juce::uint32 sweepStart = 0;
+    sk::rite::RiteButton* goButton = nullptr;
     std::array<sk::rite::Node*, 7> nodes7 {};
     int lastCaptures = -1;
     juce::String msg;

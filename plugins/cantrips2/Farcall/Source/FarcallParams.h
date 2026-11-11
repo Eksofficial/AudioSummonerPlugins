@@ -18,15 +18,18 @@ namespace fcl
         pAmount,        // how thick the wall / how tight the corner / how deep the water
         pMatch,         // renders: bring every take to the loudness of the clean sound
         pOutput, pCeiling,
+        // 2.0: motion (merged from Distance)
+        pMotion, pSpeed, pClosest, pDoppler, pGo,
         kNumParams
     };
 
-    enum Command { cmdPlay = 0, cmdArm = 1, cmdStop = 2 };
+    enum Command { cmdPlay = 0, cmdArm = 1, cmdStop = 2, cmdGo = 3 };
 
     inline constexpr int kTakes = 6;
     inline const char* const kTakeNames[kTakes] = { "1 Near", "2 Mid", "3 Far", "4 Wall", "5 Corner", "6 Water" };
 
     inline const char* const kSpaces[]   = { "Open Field", "Forest", "Canyon", "Hall", "Cave" };
+    inline const char* const kMotions[]  = { "Still", "Approach", "Recede", "Pass By" };
     inline const char* const kBarriers[] = { "Open", "Wall", "Corner", "Water", "Glass", "Pipe" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
@@ -41,6 +44,11 @@ namespace fcl
         sk::toggle ("match",  "Match levels", true),
         sk::cont ("output",   "Output",  -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont ("ceiling",  "Ceiling", -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::choice ("motion", "Motion",  kMotions, 1),
+        sk::cont ("speed",    "Speed",    1.0f, 400.0f, 0.5f, 14.0f, 1, "m/s", 30.0f),
+        sk::cont ("closest",  "Closest",  0.5f, 40.0f, 0.1f, 3.0f, 1, "m", 6.0f),
+        sk::cont ("doppler",  "Doppler",  0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::toggle ("go",     "Go", false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -60,6 +68,14 @@ namespace fcl
             { "Deep Water",          { { pDistance, 40 }, { pRange, 100 }, { pBarrier, 3 }, { pAmount, 100 }, { pRoom, 45 } } },
             { "Whisper of Distance", { { pDistance, 100 }, { pRange, 1000 }, { pAir, 80 }, { pRoom, 60 }, { pSpace, 1 } } },
             { "Right Beside You",    { { pDistance, 0 }, { pRoom, 10 }, { pAir, 0 } } },
+            // motion: press GO (or automate Go); the Distance dial is where the path starts
+            { "Car Approaching",     { { pDistance, 60 }, { pRange, 300 }, { pMotion, 1 }, { pSpeed, 25 }, { pClosest, 4 }, { pAir, 45 }, { pRoom, 30 } } },
+            { "Car Passing By",      { { pDistance, 40 }, { pRange, 300 }, { pMotion, 3 }, { pSpeed, 22 }, { pClosest, 5 }, { pAir, 35 }, { pRoom, 25 } } },
+            { "Footsteps Leaving",   { { pDistance, 40 }, { pRange, 60 }, { pMotion, 2 }, { pSpeed, 1.6f }, { pClosest, 1 }, { pSpace, 3 }, { pRoom, 45 }, { pAir, 30 } } },
+            { "Train Passing",       { { pDistance, 70 }, { pRange, 400 }, { pMotion, 3 }, { pSpeed, 40 }, { pClosest, 8 }, { pAir, 40 }, { pRoom, 30 } } },
+            { "Bullet Whizz",        { { pDistance, 25 }, { pRange, 200 }, { pMotion, 3 }, { pSpeed, 340 }, { pClosest, 2 }, { pAir, 20 }, { pRoom, 15 } } },
+            { "Monster Closing In",  { { pDistance, 80 }, { pRange, 120 }, { pMotion, 1 }, { pSpeed, 4 }, { pClosest, 2 }, { pSpace, 4 }, { pRoom, 60 }, { pAir, 55 } } },
+            { "Behind the Wall, Moving", { { pDistance, 20 }, { pRange, 40 }, { pMotion, 3 }, { pSpeed, 3 }, { pClosest, 2 }, { pBarrier, 1 }, { pAmount, 75 }, { pSpace, 3 } } },
         };
         return p;
     }
@@ -68,6 +84,11 @@ namespace fcl
     {
         switch (i)
         {
+            case pMotion: return "What the sound does when you press GO: Approach (from the Distance dial's spot to Closest), Recede (back out), or Pass By (along a straight line that passes you at Closest, sweeping across the stereo field). Still does nothing.";
+            case pSpeed: return "How fast it travels, in metres per second (a walk is 1.5, a car 20, a bullet 340).";
+            case pClosest: return "How close it gets to you: where Approach ends, and how near a Pass By goes.";
+            case pDoppler: return "How much the pitch bends as it moves (true Doppler, from the changing distance). 0 is none.";
+            case pGo: return "Sends the sound on its way (Motion, Speed, Closest). Turn it on in your DAW's automation to start it at a set point.";
             case pDistance: return "How far away it is, as a share of the Range. Drag the sound out on the stage, or the ring.";
             case pRange:    return "How many metres Distance 100% is. The same sound at 40 m or at 800 m.";
             case pAir:      return "How much the air eats the highs on the way (more with distance). 0 is perfectly clear air; at the top, anything far away is a dull thud.";

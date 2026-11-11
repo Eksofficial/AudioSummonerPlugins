@@ -42,7 +42,7 @@ namespace
         "Barrier puts something in the way: a Wall (dull, quieter, a muffled room), a Corner (only the bent sound arrives: dull, off to one side, with "
         "reflections and more of the place), Water (very dark, a slow wobble, a low resonance), Glass (a window: the lows are lost, the thin highs ring) or a Pipe (hollow and tinny, with a metallic ring). Amount is how thick, how tight, how deep. The barrier fades "
         "in and out, so the dials can be automated.\n\n"
-        "It works live on the track, and you can drop a file on the field to hear it through the place (PLAY SOUND in the settings plays it again; SWEEP sends the bell out to the far end and back so you can hear the distance). "
+        "It works live on the track, and you can drop a file on the field to hear it through the place (PLAY SOUND in the settings plays it again). GO sends the sound along a path: Approach, Recede or Pass By (chosen in the settings), from where the Distance dial is, at the Speed you set, with true Doppler and a pan that sweeps on a pass; Closest is how near it gets. Automate Go to start it at a set point. "
         "In the background it renders the sound Near, Mid, Far, through a Wall, around a Corner and under Water, plus the dial as it is now. "
         "With Match levels (in the settings) every take comes out at the loudness of the original, so your game engine does the fading with its own curve. "
         "Drag the set out of the chip into your DAW or your game's project.";
@@ -365,15 +365,11 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
         { pDistance, "Distance" }, { pRange, "Range" }, { pAir, "Air" }, { pRoom, "Room" }, { pSpace, "Space" }, { pBarrier, "Barrier" }, { pAmount, "Amount" } };
     for (int i = 0; i < 7; ++i) nodes7[(size_t) i] = node (dials[i].param, dials[i].label, 360.0f * (float) i / 7.0f);
 
-    sweepButton = button ("SWEEP", [this]
+    goButton = button ("GO", [this]
     {
-        if (sweeping) { sweeping = false; typed.setParamFromUi (pDistance, sweepFrom); return; }
-        sweepFrom = typed.getParam (pDistance);
-        sweepStart = juce::Time::getMillisecondCounter();
-        sweeping = true;
-        typed.sendCommand (cmdPlay);   // plays the stored sound, if there is one
+        typed.sendCommand (cmdGo);   // sends the sound along its path (Motion, Speed, Closest in the settings) and plays the bound sound
     });
-    sweepButton->setTooltip ("Hear the distance: the bell travels out to the far end and back over six seconds (plays your dropped sound too). Click again to stop.");
+    goButton->setTooltip ("Send the sound on its way: Approach, Recede or Pass By (choose it in the settings), starting from where the Distance dial is, at the Speed you set, with the pitch bending as it moves. Plays your dropped sound too.");
 
     chip.readyText = "DRAG THE SET";
     chip.busyText = "RINGING THE SET...";
@@ -391,6 +387,12 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
         msgTicks = 30;
     };
 
+    settingPage ("Motion");
+    setting (pMotion, "Motion");
+    setting (pSpeed, "Speed");
+    setting (pClosest, "Closest");
+    setting (pDoppler, "Doppler");
+    settingPage ("Output");
     setting (pMatch, "Match levels");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
@@ -409,14 +411,12 @@ void FarcallEditor::tick()
         if (lastCaptures >= 0 && v.captures != lastCaptures) sound.captured();
         lastCaptures = v.captures;
         set.poll (changed, sound.hasSound());
-        if (sweeping)
         {
-            const float u = (float) (juce::Time::getMillisecondCounter() - sweepStart) / 6000.0f;
-            if (u >= 1.0f) { sweeping = false; typed.setParamFromUi (pDistance, sweepFrom); }
-            else typed.setParamFromUi (pDistance, 100.0f * (0.5f - 0.5f * std::cos (u * 6.2831853f)));
+            static const char* const kMotionWord[] = { "GO", "GO: APPROACH", "GO: RECEDE", "GO: PASS BY" };
+            const int mo = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMotion)));
+            goButton->setToggleState (v.moving, juce::dontSendNotification);
+            goButton->setButtonText (v.moving ? "MOVING..." : kMotionWord[mo]);
         }
-        sweepButton->setToggleState (sweeping, juce::dontSendNotification);
-        sweepButton->setButtonText (sweeping ? "SWEEPING..." : "SWEEP");
         nodes7[0]->lit = juce::jlimit (0.0f, 1.0f, v.in);
         nodes7[3]->lit = v.wet;
         nodes7[5]->lit = juce::jmax (juce::jmax (v.wall, v.corner, v.water), juce::jmax (v.glass, v.pipe));

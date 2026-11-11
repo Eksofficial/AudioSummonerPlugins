@@ -45,7 +45,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Behemoth | Distortion, Filter | Sub and octave weight locked to the pitch of any sound, without getting louder |
 | Corruption | Distortion, Modulation | Take any sound from clean to cursed in five stages |
 | Congregation | Generator, Spatial | A chanting cult in your key, as seamless loops; or drop in a voice and have the cult sing it |
-| Farcall | Spatial, Filter, Reverb | Distance, walls, corners and water: hear a sound far away |
+| Farcall | Spatial, Filter, Reverb | Distance, walls, corners and water, and a sound that approaches, leaves or passes by with Doppler |
 | Grindstone | Pitch Shift, Generator | Scrub through a sound by hand and turn a slice into a drone |
 | Ono | Generator | Creature voices for games: pick a creature and a sound, get takes |
 | Tongues | Pitch Shift, Generator | Your voice re-spoken in an invented fantasy language |
@@ -53,7 +53,6 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Penrose | Pitch Shift, Modulation | Make any sound rise or fall forever, like a Shepard tone |
 | Changeling | Fx, Modulation | Repetition killer for game audio: every hit of a repeated one-shot comes out slightly different |
 | Wayfarer | Generator | Footstep generator for games and film: surfaces, footwear and gaits, walking by itself or triggered by your track |
-| Distance | Fx, Spatial | A sound far away, on the move or behind a barrier: level, air, travel time, true Doppler, pass-bys and gliding occlusion |
 | Quarrel | Generator | Projectile flyby and impact designer: arrows, bolts, bullets, axes, spells and fireballs with Doppler, pan, crack and a hit |
 | Plate | Generator | Armour, cloth and gear foley generator: plate, mail, leather, coins, chains and keys moving, made from small events |
 | Undercroft | Fx, Spatial, Reverb | A cult catacomb that should be empty: dim halls, unseen footsteps, doors and chanting, and a slip into another chamber |

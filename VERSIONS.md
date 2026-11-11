@@ -46,12 +46,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.2.0 | Grindstone | 1.2.0 |
 | | | Tongues | 1.2.0 |
 | | | Ouroboros | 1.3.0 |
-| | | Farcall | 1.2.0 |
+| | | Farcall | 1.3.0 |
 | | | Penrose | 1.1.0 |
 | | | Changeling | 1.1.0 |
 | | | Wayfarer | 1.1.0 |
 | | | Alembic | 1.1.0 |
-| | | Distance | 1.0.0 |
+| | | Distance | 1.0.1 |
 | | | Quarrel | 1.3.0 |
 | | | Plate | 1.1.0 |
 | | | Undercroft | 1.1.0 |
@@ -68,6 +68,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Distance 1.0.1**: retired from the build (merged into Farcall 1.3.0: Motion, GO, Doppler). The source stays in the repo.
+- **Farcall 1.3.0**: Distance is merged into it: the confusing SWEEP button is replaced by **GO**, which sends the sound along a path (new parameters Motion: Still / Approach / Recede / Pass By, Speed in m/s, Closest, Doppler, and an automatable Go switch); the Distance dial is where the path starts, Pass By sweeps the pan, and the pitch bends with true Doppler from the changing distance; the sound stays where the path ended until you move the dial. Seven motion presets (Car Approaching, Car Passing By, Footsteps Leaving, Train Passing, Bullet Whizz, Monster Closing In, Behind the Wall, Moving). Tests: existing test passes; new `tests/t_fcl_motion.cpp` (approach gets louder with +8.7% pitch at 30 m/s, recede -8.7%, Doppler off keeps pitch, pass by sweeps L to R). Editor not compiled.
 - **Vessel 1.1.0**: the liquid reacts more: hot bands pour in 1.4x harder, Speed defaults to 50%, and the water in the editor shimmers with the level. The always-on ripple I tried broke the neutral-is-transparent check, so ripples still come only from Storm. Offline test (18 groups) passes; the editor was not compiled.
 - **Behemoth 1.5.0**: simplified: only Octave Up, Grit and Range (Tone page) and Level Lock, Weight Only, Delta, Output, Ceiling (Output page) are shown beside Weight, Sub and Deep; Bite, Shape, Sustain, Wobble, Drive, Floor, Low Fold, Gate and Phase are set by the presets only (parameters unchanged); Grit defaults to 10%. The engine itself is unchanged (its 75 offline checks pass): if it still sounds bad, tell me on what kind of material (voice, kick, mix) so I can work on that case.
 - **Quarrel 1.3.0**: impacts reworked: each resonance is now a cluster of three inharmonic modes (instead of one pure tone, which beeped), with a stronger broadband knock; up to 16 modes per impact. Offline test passes; how it sounds is for your ears.

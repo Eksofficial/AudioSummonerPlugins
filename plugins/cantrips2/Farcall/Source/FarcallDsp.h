@@ -9,6 +9,8 @@
 //   Corner     only the bent sound arrives: dull, off to one side, with
 //              reflections close behind it and more of the place
 //   Water      very dark, a slow wobble in the pitch, a low resonance
+//   Motion     GO sends the sound along a path (Approach, Recede or Pass By) at a speed, with true
+//              Doppler from the changing distance and a pan that sweeps on a pass.
 // The barrier fades in and out (never switches), so the Distance and Barrier
 // dials can be automated. It runs live on the track, and it plays a stored
 // sound (ARM INPUT or a dropped file) through the same chain for auditioning
@@ -37,6 +39,7 @@ namespace fcl
             bool playing = false, armed = false, recording = false, hasSound = false;
             int captures = 0, memVersion = 0;
             float recProgress = 0.0f, seconds = 0.0f;
+            bool moving = false; float motionU = 0.0f;
         };
 
         //======================================================================
@@ -56,6 +59,7 @@ namespace fcl
             echoRing.init ((int) (sr * 1.2));
             tapRing.init ((int) (sr * 0.05));
             wobRing.init ((int) (sr * 0.03));
+            dopRing.init ((int) (sr * 1.0) + 64);
             pipeRing.init ((int) (sr * 0.03));
             envOut.set (sr, 0.01, 0.15);
             envIn.set (sr, 0.005, 0.2);
@@ -65,6 +69,7 @@ namespace fcl
 
         void reset()
         {
+            dopRing.clear(); moving = false; held = false; dopNow = 0.0; motionSide = 0.0; goPrev = false;
             sendRing.clear(); echoRing.clear(); pipeRing.clear(); tapRing.clear(); wobRing.clear();
             for (auto& b : airLp) b.reset();
             for (auto& b : barLp) b.reset();
@@ -94,6 +99,7 @@ namespace fcl
             if (c == cmdPlay) startPlay();
             else if (c == cmdStop) playing = false;
             else if (c == cmdArm) capture.toggle();
+            else if (c == cmdGo) go();
         }
 
         // ---- your sound (saved with the session) ----
@@ -119,6 +125,10 @@ namespace fcl
         void setParams (const float* v)
         {
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i];
+            // the Go switch (automation): turning it on sends the sound on its way
+            const bool g = v[pGo] > 0.5f;
+            if (g && ! goPrev) go();
+            goPrev = g;
         }
 
         //======================================================================
@@ -140,7 +150,12 @@ namespace fcl
                 if (playPos < len) pl = mAudio[(size_t) playPos++];
                 else { playing = false; sinceEnd = 0; tailQuiet = 0; }
             }
-            const double x = 0.5 * (inL + pl + inR + pl);
+            double x = 0.5 * (inL + pl + inR + pl);
+            // Doppler: the travel time of the changing distance
+            if (moving) dopNow += (dopTgt - dopNow) * 0.002;
+            else dopNow = std::max (0.0, dopNow - 0.012 / sr);
+            dopRing.push (x);
+            if (dopNow > 1.0e-6) x = dopRing.read (dopNow * sr);
             inLvl = envIn.process (x);
 
             // ---- direct sound: air, then the corner's reflections, the water's wobble ----
@@ -202,6 +217,7 @@ namespace fcl
 
         void fillView (View& v) const
         {
+            v.moving = moving; v.motionU = (float) (moving ? mT / mDur : (held ? 1.0 : 0.0));
             v.level = (float) std::min (1.0, outLvl * 1.6);
             v.in = (float) std::min (1.0, inLvl * 3.0);
             v.metres = (float) metres;
@@ -222,6 +238,21 @@ namespace fcl
 
         static void coef (sk::Biquad& d, const sk::Biquad& s) { d.b0 = s.b0; d.b1 = s.b1; d.b2 = s.b2; d.a1 = s.a1; d.a2 = s.a2; }
 
+        // GO: start the path (Approach, Recede or Pass By); the Distance dial is where it starts
+        void go()
+        {
+            const int kind = std::max (0, std::min (3, (int) std::lround (prm[pMotion])));
+            if (kind == 0) return;
+            mKind = kind;
+            mClose = prm[pClosest];
+            mFar = std::max (mClose + 1.0, prm[pDistance] * 0.01 * prm[pRange]);
+            const double len = kind == 3 ? 2.0 * std::sqrt (std::max (0.0, mFar * mFar - mClose * mClose)) : (mFar - mClose);
+            mDur = sk::clampd (len / std::max (1.0, (double) prm[pSpeed]), 0.5, 60.0);
+            mT = 0.0; moving = true; held = false;
+            heldKnob = prm[pDistance];
+            if (! playing) startPlay();   // plays the bound sound, if there is one
+        }
+
         void startPlay()
         {
             if (mMeta.size() < 3 || mMeta[0] < 64.0f) return;
@@ -233,9 +264,32 @@ namespace fcl
             const auto P = [this] (int i) { return (double) prm[(size_t) i]; };
             const double k = snap ? 1.0 : 0.12;   // glide per control tick (about 0.1 s)
 
-            // distance
-            const double dT = P (pDistance) * 0.01 * P (pRange);
-            metres += (dT - metres) * k;
+            // distance (the dial, or the path while the sound is moving)
+            double dT = P (pDistance) * 0.01 * P (pRange);
+            double sideT = 0.0;
+            if (moving)
+            {
+                mT += kCtl / sr;
+                double u = mT / mDur;
+                if (u >= 1.0) { u = 1.0; moving = false; held = true; }
+                if (mKind == 1) dT = mFar + (mClose - mFar) * u;
+                else if (mKind == 2) dT = mClose + (mFar - mClose) * u;
+                else
+                {
+                    const double L = std::sqrt (std::max (0.0, mFar * mFar - mClose * mClose)), xx = -L + 2.0 * L * u;
+                    dT = std::sqrt (mClose * mClose + xx * xx);
+                    sideT = sk::clampd (xx / std::max (0.5, dT), -1.0, 1.0);
+                }
+                heldMetres = dT; heldSide = sideT;
+                dopTgt = sk::clampd ((dT - mClose) / 343.0 * P (pDoppler) * 0.01, 0.0, 0.95);
+            }
+            else if (held)
+            {
+                if (std::abs (P (pDistance) - heldKnob) > 0.5) held = false;   // the dial moved: back to the dial
+                else { dT = heldMetres; sideT = heldSide; }
+            }
+            metres += (dT - metres) * (moving ? 0.5 : k);
+            motionSide += (sideT - motionSide) * (moving ? 0.5 : k);
             const double air = P (pAir) * 0.01;
             // the air: strong at the top (the highs are gone well before it is far)
             const double airCut = sk::clampd (18000.0 * std::exp (-metres * (0.05 + 4.8 * air) / 70.0), 350.0, 20000.0);
@@ -287,7 +341,7 @@ namespace fcl
             tapG1 = pw[1] * (0.25 + 0.3 * a);
             tapG2 = pw[1] * (0.18 + 0.25 * a);
             wobDepth = pw[2] * (0.4 + 1.6 * a);
-            sideNow = pw[1] * 0.6 * a;
+            sideNow = sk::clampd (pw[1] * 0.6 * a + motionSide * 0.9, -1.0, 1.0);
             const double th = (0.5 + sideNow * 0.5) * sk::pi * 0.5;   // equal power pan, 0.5 = centre
             panGl = std::cos (th) * 1.4142; panGr = std::sin (th) * 1.4142;
 
@@ -309,6 +363,11 @@ namespace fcl
         int playPos = 0, tailQuiet = 0, sinceEnd = 0;
 
         double metres = 0.0, cutNow = 20000.0, sideNow = 0.0;
+        // motion
+        bool moving = false, held = false, goPrev = false;
+        int mKind = 0;
+        double mT = 0.0, mDur = 1.0, mFar = 0.0, mClose = 2.0, motionSide = 0.0, dopTgt = 0.0, dopNow = 0.0, heldMetres = 0.0, heldSide = 0.0, heldKnob = 0.0;
+        sk::Ring dopRing;
         double dirG = 1.0, wetG = 0.0, echoG = 0.0, tapG1 = 0.0, tapG2 = 0.0, wobDepth = 0.0;
         double panGl = 1.0, panGr = 1.0, gainT = 1.0, gainS = 1.0;
         std::array<double, kBar> pw {};
