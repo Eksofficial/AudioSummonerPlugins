@@ -502,7 +502,7 @@ namespace siv
             for (int b = 0; b < NB; ++b)
             {
                 const double e = std::min (exc[(size_t) b], 0.65 * (exc[(size_t) std::max (0, b - 1)] + exc[(size_t) std::min (NB - 1, b + 1)]));
-                const double target = -sk::clampd (e * 1.5, 0.0, maxCut) * wMud[(size_t) b] * aClean;
+                const double target = -sk::clampd (e * 2.4, 0.0, maxCut) * wMud[(size_t) b] * aClean;
                 double& g = mudG[(size_t) b];
                 g = target < g ? cMudA * g + (1.0 - cMudA) * target : cMudR * g + (1.0 - cMudR) * target;
                 if (std::abs (g) < 1.0e-9) g = 0.0;
@@ -542,7 +542,7 @@ namespace siv
                     const double mean = (prefix[(size_t) hi] - prefix[(size_t) lo]) / (hi - lo);
                     const double peak = dbk[(size_t) k] - dbOf (mean + 1.0e-20);
                     if (peak > thr && dbk[(size_t) k] > floorDb)
-                        target = -sk::clampd ((peak - thr) * depthRes[(size_t) k] * aClean, 0.0, maxCut);
+                        target = -sk::clampd ((peak - thr) * 1.25 * depthRes[(size_t) k] * aClean, 0.0, maxCut);
                 }
                 double& g = resG[(size_t) k];
                 g = target < g ? target : cResR * g + (1.0 - cResR) * target;

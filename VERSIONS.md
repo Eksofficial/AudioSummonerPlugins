@@ -61,13 +61,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Loudmark | 1.1.0 | Sporedom | 1.2.0 |
 | Masonry | 1.2.0 | | |
 | Hollow | 1.1.0 | | |
-| Pan71 | 1.1.0 | Sieve | 1.3.0 |
+| Pan71 | 1.1.0 | Sieve | 1.4.0 |
 | Conjure | 1.4.0 | | |
 
 ## Changelog
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Sieve 1.4.0**: more audible: mud cuts are 1.6x deeper and harsh-spot cuts 1.25x; Clean defaults to 70% and Max Cut to 10 dB (range now 3 to 24 dB). Offline guard tests pass.
 - **QuickSolo71 1.3.0**: the editor goes back to the look before 1.1.0 (big channel buttons, no trim, groups, rename or help overlay); right-click on a channel only mutes it (shown as MUTE); the meters read the input, so channels silenced by a solo or a mute still show their level (they sat at zero). Trim and mute parameters stay for old sessions.
 - **Liturgy 1.2.1**: Cant no longer fires noise bursts (the struck, snare-like sounds); only the vowels and the nasal hum are left. Offline test passes.
 - **Undercroft 1.1.0**: no generated sounds: the drone, footsteps, doors, dragging, murmur (Presence, Nearness, Creep, Activity) and the slip's pressure and pop are removed, with Width and Seed; it is now only the chambers, Hall, Dim, Wrongness and Slip on your sound. Silent input stays silent in every chamber and preset (new test). Three presets that were only presences are removed.
