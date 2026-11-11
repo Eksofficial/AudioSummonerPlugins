@@ -62,12 +62,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.4.0 | | |
 | Hollow | 1.2.0 | | |
 | Pan71 | 1.1.0 | Sieve | 1.4.0 |
-| Conjure | 1.5.0 | | |
+| Conjure | 1.6.0 | | |
 
 ## Changelog
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Conjure 1.6.0**: cards: Layers, Vary, RTPC, Mod, Switch and Render pages now sit their sections on dark rounded cards (the Book look; ember accent, ring knobs already). Layout of the controls inside is unchanged. Syntax-checked only, not viewed.
 - **Harbinger 1.5.0**: ring knobs replace the gem knobs in the Book frame; the knob row is taller (map 340, knobs 124). Opt-out: none, shared kit.
 - **Inferno 1.3.1**: ring knobs replace the gem knobs in the Book frame; the knob row is taller (map 340, knobs 124). Opt-out: none, shared kit.
 - **Descent 1.3.1**: ring knobs replace the gem knobs in the Book frame; the knob row is taller (map 340, knobs 124). Opt-out: none, shared kit.

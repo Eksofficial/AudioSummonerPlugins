@@ -61,6 +61,15 @@ namespace
         {
             juce::Path p; p.addQuadrilateral (x, y - r, x + r, y, x, y + r, x - r, y); g.fillPath (p);
         }
+        // a card behind a section: a dark rounded panel with a hairline, drawn before the section's heading (the Book look)
+        inline void card (juce::Graphics& g, float x, float y, float w, float h)
+        {
+            const juce::Rectangle<float> r (x, y, w, h);
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0x8c281812), 0.0f, y, juce::Colour (0x8c140b09), 0.0f, y + h, false));
+            g.fillRoundedRectangle (r, 5.0f);
+            g.setColour (gc::bone.withAlpha (0.16f));
+            g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.0f);
+        }
         // a section heading: diamond, small caps, and a rule that fades out (y is the top)
         inline void heading (juce::Graphics& g, const juce::String& text, float x, float y, float w, juce::Colour c = gc::ember)
         {
@@ -1165,10 +1174,12 @@ namespace
             }
             else if (page == 1)
             {
+                skin::card (g, 12.0f, 156.0f, 1016.0f, 188.0f); skin::card (g, 12.0f, 345.0f, 1016.0f, (float) (46 + kFx * 66));
                 skin::heading (g, "Effects", 20.0f, 353.0f, 960.0f, gc::bone);
             }
             else if (page == 2)
             {
+                skin::card (g, 12.0f, 110.0f, 1016.0f, 134.0f); skin::card (g, 12.0f, 246.0f, 1016.0f, 134.0f); skin::card (g, 12.0f, 382.0f, 500.0f, 130.0f); skin::card (g, 522.0f, 382.0f, 506.0f, 130.0f);
                 skin::heading (g, "Variation: how much each hit differs", 20.0f, 118.0f, 960.0f);
                 skin::heading (g, "Takes and holding", 20.0f, 252.0f, 960.0f, gc::bone);
                 skin::heading (g, "Auto-repeat (while a key is held)", 20.0f, 386.0f, 470.0f);
@@ -1193,11 +1204,13 @@ namespace
             }
             else if (page == 5)
             {
+                skin::card (g, 12.0f, 110.0f, 1016.0f, 120.0f); skin::card (g, 12.0f, 232.0f, 1016.0f, (float) juce::jmin (432, 46 + kRoutes * 25));
                 skin::heading (g, "Lanes (automate these from your host)", 20.0f, 118.0f, 960.0f);
                 skin::heading (g, "Routes: where each lane goes", 20.0f, 232.0f, 960.0f, gc::bone);
             }
             else if (page == pgMod)
             {
+                skin::card (g, 12.0f, 110.0f, 500.0f, 128.0f); skin::card (g, 522.0f, 110.0f, 506.0f, 128.0f); skin::card (g, 12.0f, 236.0f, 1016.0f, (float) (46 + kMods * 34));
                 skin::heading (g, "LFOs", 20.0f, 118.0f, 470.0f);
                 skin::heading (g, "Sources right now", 530.0f, 118.0f, 450.0f, gc::bone);
                 // the sources as small meters (the per-hit ones show the last hit)
@@ -1228,7 +1241,8 @@ namespace
             else if (page == pgSwitch)
             {
                 for (int sw = 0; sw < kSwitches; ++sw)
-                    skin::heading (g, sw == 0 ? "Switch A" : "Switch B", 20.0f + (float) sw * 505.0f, 118.0f, 480.0f, sw == 0 ? gc::ember : gc::bone);
+                    { skin::card (g, 12.0f + (float) sw * 505.0f, 110.0f, 506.0f, (float) (136 + kSwOver * 39));
+                    skin::heading (g, sw == 0 ? "Switch A" : "Switch B", 20.0f + (float) sw * 505.0f, 118.0f, 480.0f, sw == 0 ? gc::ember : gc::bone); }
                 g.setColour (gc::muted); g.setFont (grimoire::italic (13.0f));
                 g.drawFittedText ("A switch has four states; each state replaces up to eight parameters (a generator, an FX, a macro...). Pick the state with the buttons "
                                   "(or automate Switch A / B). Learn: press it, change the sound until this state is right, press it again; the changes become the "
@@ -1237,6 +1251,7 @@ namespace
             }
             else if (page == pgRender)
             {
+                skin::card (g, 12.0f, 110.0f, 1016.0f, 350.0f); skin::card (g, 12.0f, 462.0f, 500.0f, 120.0f); skin::card (g, 522.0f, 462.0f, 506.0f, 120.0f);
                 skin::heading (g, "Batch render", 20.0f, 118.0f, 960.0f);
                 skin::heading (g, "Ladder: one lane at 0 / 25 / 50 / 75 / 100 %", 20.0f, 470.0f, 470.0f, gc::bone);
                 skin::heading (g, "Seamless loop, and every switch state", 530.0f, 470.0f, 450.0f, gc::bone);
