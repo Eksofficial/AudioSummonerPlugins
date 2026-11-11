@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio Summoner UI Concepts</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Spectral:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Standalone concept sheet: the Grimoire look (soot, bone, ember) as actual assets, then four windows built from them. */
+:root {
+  --soot: #12100d; --bg: #14100d; --panel: #1d1712; --panel2: #271f18; --panel3: #31271d; --line: #3a2e24; --line2: #52422f;
+  --bone: #e6dcc6; --muted: #9a8d78; --ember: #e0793a; --ember-hi: #f4a95e; --gold: #c9a45c; --teal: #5fb8ae; --rust: #b4492f;
+  --display: "Cinzel", "Trajan Pro", Georgia, serif; --body: "Spectral", Georgia, serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); color-scheme: dark; }
+body { margin: 0; background: var(--bg); color: var(--bone); font: 400 16px/1.5 var(--body); padding: 32px max(16px, env(safe-area-inset-left)) 80px; }
+.wrap { max-width: 1240px; margin: 0 auto; }
+h1 { font: 700 clamp(1.6rem, 3.4vw, 2.4rem)/1.15 var(--display); letter-spacing: .06em; margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 700 1.05rem var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); margin: 54px 0 6px; padding-top: 22px; border-top: 1px solid var(--line); }
+h3 { font: 500 .78rem var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--muted); margin: 22px 0 10px; }
+p.lede { color: var(--muted); max-width: 72ch; margin: 0 0 12px; }
+p.note { color: var(--muted); max-width: 70ch; font-size: .95rem; margin: 10px 0 0; }
+.bar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); margin: 0 calc(-1 * max(16px, env(safe-area-inset-left))) 24px; padding: 10px max(16px, env(safe-area-inset-left)); display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.bar b { font: 500 .72rem var(--display); letter-spacing: .16em; color: var(--muted); text-transform: uppercase; }
+.seg { display: inline-flex; border: 1px solid var(--line2); border-radius: 3px; overflow: hidden; }
+.seg button { font: 500 .72rem var(--display); letter-spacing: .12em; text-transform: uppercase; padding: 7px 13px; background: transparent; color: var(--muted); border: 0; border-right: 1px solid var(--line); cursor: pointer; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--panel3); color: var(--bone); box-shadow: inset 0 -2px 0 var(--ember); }
+button:focus-visible { outline: 2px solid var(--ember-hi); outline-offset: 2px; }
+.grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 16px; min-width: 0; }
+.tile h4 { margin: 0 0 12px; font: 500 .7rem var(--display); letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+.row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+.sw { width: 100%; height: 52px; border-radius: 3px; border: 1px solid var(--line); display: flex; align-items: flex-end; padding: 4px 8px; font: 400 .66rem var(--mono); color: var(--bone); text-shadow: 0 1px 2px #000a; }
+
+/* ---------- parchment-less soot texture, drawn with an SVG filter ---------- */
+.tex { background-color: var(--panel); background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .9  0 0 0 0 .8  0 0 0 0 .6  0 0 0 .05 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
+
+/* ---------- controls ---------- */
+.knobw { display: grid; justify-items: center; gap: 4px; user-select: none; touch-action: none; cursor: ns-resize; width: 84px; }
+.knobw svg { display: block; overflow: visible; }
+.knobw .lab { font: 500 10px var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); text-align: center; white-space: nowrap; }
+.knobw .val { font: 400 11px var(--mono); color: var(--bone); }
+.knobw:hover .lab, .knobw.drag .lab { color: var(--bone); }
+.chip { font: 500 11px var(--display); letter-spacing: .1em; text-transform: uppercase; padding: 6px 12px; border: 1px solid var(--line2); background: transparent; color: var(--muted); border-radius: 2px; cursor: pointer; }
+.chip:hover { color: var(--bone); border-color: var(--muted); }
+.chip[aria-pressed="true"], .chip.on { color: var(--bone); border-color: var(--ember); background: linear-gradient(180deg, color-mix(in srgb, var(--ember) 24%, transparent), color-mix(in srgb, var(--ember) 8%, transparent)); box-shadow: 0 0 12px color-mix(in srgb, var(--ember) 22%, transparent); }
+.play { font: 700 13px var(--display); letter-spacing: .18em; padding: 9px 22px 9px 18px; border: 1px solid var(--ember); background: linear-gradient(180deg, #5a2c14, #3b1d0e); color: var(--bone); border-radius: 3px; cursor: pointer; display: inline-flex; gap: 10px; align-items: center; box-shadow: 0 0 16px color-mix(in srgb, var(--ember) 30%, transparent), inset 0 1px 0 #ffffff22; }
+.play:hover { background: linear-gradient(180deg, #7a3a18, #4d2610); }
+.play svg { width: 11px; height: 11px; fill: var(--ember-hi); }
+.pill { display: inline-flex; align-items: center; gap: 12px; border: 1px solid var(--line2); border-radius: 99px; padding: 5px 6px; background: #0e0b09; font: 500 13px var(--display); letter-spacing: .08em; }
+.pill i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); font-style: normal; cursor: pointer; }
+.pill i:hover { background: var(--panel3); color: var(--bone); }
+.pill span { min-width: 150px; text-align: center; }
+.tabs { display: flex; gap: 2px; }
+.tab { font: 500 11px var(--display); letter-spacing: .16em; text-transform: uppercase; padding: 8px 14px; color: var(--muted); border: 1px solid transparent; border-bottom-color: var(--line); background: transparent; cursor: pointer; }
+.tab[aria-pressed="true"] { color: var(--bone); border-color: var(--line2); border-bottom-color: var(--panel); background: var(--panel); box-shadow: inset 0 2px 0 var(--ember); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; position: relative; }
+.card > h5 { margin: 0; padding: 7px 12px; border-bottom: 1px solid var(--line); font: 700 10px var(--display); letter-spacing: .2em; color: var(--muted); text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; }
+.card > h5 em { font: 400 10px var(--mono); letter-spacing: 0; color: var(--muted); font-style: normal; text-transform: none; }
+.fader { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 10px; touch-action: none; cursor: ew-resize; user-select: none; }
+.fader .lab { font: 500 10px var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.fader .trk { height: 14px; position: relative; background: #0e0b09; border: 1px solid var(--line); border-radius: 2px; box-shadow: inset 0 1px 3px #000a; }
+.fader .fil { position: absolute; inset: 1px auto 1px 1px; background: linear-gradient(90deg, #6b3317, var(--ember)); border-radius: 1px; box-shadow: 0 0 10px color-mix(in srgb, var(--ember) 40%, transparent); }
+.fader .cap { position: absolute; top: -4px; width: 8px; height: 20px; background: linear-gradient(180deg, var(--bone), #a89c84); border-radius: 2px; box-shadow: 0 1px 3px #000c; transform: translateX(-4px); }
+.fader .val { font: 400 11px var(--mono); color: var(--bone); text-align: right; }
+.tick { position: absolute; top: 100%; width: 1px; height: 4px; background: var(--line2); }
+.layer { display: grid; grid-template-columns: 14px 1fr 92px 26px; gap: 10px; align-items: center; padding: 6px 10px; border: 1px solid transparent; border-left: 3px solid transparent; background: transparent; color: var(--bone); width: 100%; text-align: left; cursor: pointer; font: 500 13px var(--body); }
+.layer:hover { background: var(--panel2); }
+.layer[aria-pressed="true"] { background: var(--panel3); border-color: var(--line2); border-left-color: var(--ember); }
+.layer .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--ember)); box-shadow: 0 0 8px var(--c, var(--ember)); }
+.layer .tl { height: 8px; position: relative; background: #0e0b09; border-radius: 1px; }
+.layer .tl::after { content: ""; position: absolute; top: 1px; bottom: 1px; left: var(--s); width: var(--w); background: var(--c, var(--ember)); opacity: .85; border-radius: 1px; }
+.layer .m { font: 500 10px var(--mono); color: var(--muted); text-align: center; border: 1px solid var(--line); border-radius: 2px; padding: 1px 0; }
+.tip { display: inline-block; max-width: 280px; background: #0b0908; border: 1px solid var(--line2); border-radius: 3px; padding: 8px 11px; font: 400 13px/1.4 var(--body); color: var(--bone); box-shadow: 0 6px 20px #000a; position: relative; }
+.tip b { display: block; font: 500 10px var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--ember-hi); margin-bottom: 3px; }
+.tip i { display: block; margin-top: 4px; font: 400 11px var(--mono); color: var(--muted); font-style: normal; }
+.keys { display: flex; position: relative; height: 100%; }
+.keys .w { flex: 1; background: linear-gradient(180deg, #cfc6b0, #aaa089); border-right: 1px solid #5a4e3c; }
+.keys .w.on { background: linear-gradient(180deg, var(--ember-hi), var(--ember)); }
+.keys .b { position: absolute; top: 0; height: 62%; width: 2.4%; background: linear-gradient(180deg, #1b1612, #080605); border-radius: 0 0 2px 2px; transform: translateX(-50%); }
+
+/* ---------- window frames: designed at 900 x 624 and scaled to fit ---------- */
+.stage { width: 100%; position: relative; }
+.win { width: 900px; height: 624px; position: absolute; left: 0; top: 0; transform-origin: 0 0; background: var(--soot); border: 1px solid var(--line2); border-radius: 6px; overflow: hidden; box-shadow: 0 20px 60px #000c, 0 0 0 1px #000; font-size: 13px; }
+.win.conj { width: 1040px; height: 700px; }
+.win .hd { position: absolute; left: 0; right: 0; top: 0; height: 56px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #1a1511, #110e0b); display: flex; align-items: center; gap: 18px; padding: 0 18px; }
+.win .logo { font: 700 18px var(--display); letter-spacing: .24em; color: var(--bone); display: flex; align-items: center; gap: 10px; }
+.win .logo svg { width: 22px; height: 22px; }
+.win .hd .spacer { flex: 1; }
+.win .abs { position: absolute; }
+.cap-m { font: 500 10px var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.mapbox { border: 1px solid var(--line2); border-radius: 3px; overflow: hidden; background: radial-gradient(ellipse at 50% 60%, #241a12, #0e0b08 75%); position: absolute; }
+.mapbox svg { width: 100%; height: 100%; display: block; }
+.mapbox .hint { position: absolute; left: 12px; bottom: 8px; font: 500 10px var(--display); letter-spacing: .18em; color: var(--muted); text-transform: uppercase; }
+.drawer { overflow: hidden; transition: height .25s ease; }
+.drawer > h5 { cursor: pointer; }
+.drawer .in { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; align-items: center; }
+.kgrid { display: grid; justify-items: center; align-items: start; }
+.stagewrap { margin-top: 16px; }
+.legend { display: flex; flex-wrap: wrap; gap: 22px; font: 400 .88rem var(--body); color: var(--muted); margin-top: 12px; }
+.legend b { color: var(--bone); font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .drawer { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Audio Summoner UI Concepts</h1>
+  <p class="lede">The Grimoire look, drawn as real assets: knobs, faders, chips, cards, a layer list, tooltips, then four windows built from nothing else. Everything here is live: drag a knob up or down, slide a fader, click a layer, open the More drawer. The window frames are the real sizes (900 by 624, Conjure 1040 by 700), scaled to fit your screen.</p>
+
+  <div class="bar" role="toolbar" aria-label="Look controls">
+    <b>Knob style</b>
+    <span class="seg" id="segKnob"><button aria-pressed="true" data-v="ring">Ring</button><button aria-pressed="false" data-v="rune">Rune dial</button><button aria-pressed="false" data-v="gem">Gem</button><button aria-pressed="false" data-v="fader">Fader</button></span>
+    <b>Accent</b>
+    <span class="seg" id="segAcc"><button aria-pressed="true" data-v="ember">Ember</button><button aria-pressed="false" data-v="teal">Teal</button><button aria-pressed="false" data-v="gold">Gold</button></span>
+  </div>
+
+  <h2>1 · Assets</h2>
+  <p class="lede">Palette, type and the controls. The four knob styles are the same data drawn four ways; the bar above switches every window below to the style you pick.</p>
+
+  <div class="grid">
+    <div class="tile"><h4>Palette</h4>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:8px">
+        <div class="sw" style="background:#12100d">soot</div><div class="sw" style="background:#1d1712">panel</div><div class="sw" style="background:#31271d">raised</div>
+        <div class="sw" style="background:#3a2e24">line</div><div class="sw" style="background:#e6dcc6;color:#12100d;text-shadow:none">bone</div><div class="sw" style="background:#9a8d78;color:#12100d;text-shadow:none">muted</div>
+        <div class="sw" style="background:#e0793a;color:#12100d;text-shadow:none">ember</div><div class="sw" style="background:#c9a45c;color:#12100d;text-shadow:none">gold</div><div class="sw" style="background:#5fb8ae;color:#12100d;text-shadow:none">teal</div>
+      </div>
+    </div>
+    <div class="tile"><h4>Type</h4>
+      <div style="font:700 26px var(--display);letter-spacing:.2em">HARBINGER</div>
+      <div style="font:500 12px var(--display);letter-spacing:.2em;color:var(--muted);margin:2px 0 10px">CINZEL · TITLES, LABELS, TABS</div>
+      <div style="font:400 15px var(--body)">Spectral for hover text and notes: a hit that lands exactly at the end of the build.</div>
+      <div style="font:400 12px var(--mono);color:var(--muted);margin-top:8px">JetBrains Mono · values 0.35 s · -6.0 dB · 120 m</div>
+    </div>
+    <div class="tile"><h4>Emblem and icons</h4>
+      <div class="row" style="align-items:center">
+        <svg width="54" height="54" viewBox="0 0 54 54" aria-label="Sigil emblem"><circle cx="27" cy="27" r="24" fill="none" stroke="#c9a45c" stroke-width="1.3"/><circle cx="27" cy="27" r="19" fill="none" stroke="#52422f"/><path d="M27 6 L31 23 L48 27 L31 31 L27 48 L23 31 L6 27 L23 23 Z" fill="#e0793a" opacity=".85"/><circle cx="27" cy="27" r="4" fill="#12100d" stroke="#f4a95e"/></svg>
+        <svg width="34" height="34" viewBox="0 0 24 24" aria-label="Play"><path d="M7 4 L20 12 L7 20 Z" fill="#f4a95e"/></svg>
+        <svg width="34" height="34" viewBox="0 0 24 24" aria-label="Stars"><path d="M12 3 L14.6 9 L21 9.6 L16.2 13.8 L17.7 20 L12 16.7 L6.3 20 L7.8 13.8 L3 9.6 L9.4 9 Z" fill="none" stroke="#c9a45c" stroke-width="1.4"/></svg>
+        <svg width="34" height="34" viewBox="0 0 24 24" aria-label="Chevrons"><path d="M14 5 L7 12 L14 19 M18 5 L18 19" fill="none" stroke="#9a8d78" stroke-width="1.8"/></svg>
+        <svg width="34" height="34" viewBox="0 0 24 24" aria-label="Speaker"><path d="M4 9 H8 L14 4 V20 L8 15 H4 Z" fill="#9a8d78"/><path d="M17 8 Q20 12 17 16" fill="none" stroke="#9a8d78" stroke-width="1.6"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <h3>Knobs and faders: idle, hover, dragging (drag any of them)</h3>
+  <div class="grid" id="knobAssets"></div>
+
+  <h3>Buttons, chips, preset bar, tabs</h3>
+  <div class="grid">
+    <div class="tile"><h4>Play and chips</h4><div class="row" style="align-items:center"><button class="play" type="button"><svg viewBox="0 0 12 12"><path d="M2 1 L11 6 L2 11 Z"/></svg>PLAY</button><button class="chip" aria-pressed="true">Coin</button><button class="chip" aria-pressed="false">Gem</button><button class="chip" aria-pressed="false">Key</button></div></div>
+    <div class="tile"><h4>Preset bar</h4><div class="pill"><i>&#8249;</i><span>Rare Chime</span><i>&#8250;</i></div></div>
+    <div class="tile"><h4>Tabs</h4><div class="tabs" id="demoTabs"><button class="tab" aria-pressed="true">Sound</button><button class="tab" aria-pressed="false">Layers</button><button class="tab" aria-pressed="false">Space</button></div></div>
+  </div>
+
+  <h3>Cards, layer list, hover text</h3>
+  <div class="grid">
+    <div class="tile tex" style="padding:0"><div class="card" style="border:0;background:transparent"><h5>Filter <em>low-pass</em></h5><div class="kgrid" style="grid-template-columns:repeat(3,1fr);padding:12px 6px" id="cardDemo"></div></div></div>
+    <div class="tile" style="padding:0"><div class="card" style="border:0"><h5>Layers <em>click to edit</em></h5><div id="layerDemo" style="padding:4px"></div></div></div>
+    <div class="tile"><h4>Hover text</h4>
+      <div class="tip"><b>Wormhole</b>Inside the crossing your sound is pitched down, smeared and sent round a tunnel, and it comes out at the Exit. 0 is no tunnel.<i>range 0 to 100 % · now 50 %</i></div>
+    </div>
+  </div>
+
+  <h2>2 · The windows</h2>
+  <p class="lede">Each is a real-size layout built from the assets above. Change the knob style and accent in the bar to compare.</p>
+
+  <h3>Book II frame, shown as Loot (also Castbound, Leviathan, Portal, Lich, Gauntlet)</h3>
+  <div class="stagewrap"><div class="stage" id="stLoot"></div></div>
+  <p class="note">The map grows into the main control. Eight big knobs are the sound. Presets and Kind sit on the right with no search box. Seed, trigger, your own sounds and output hide in the More drawer (click it). For Castbound the eight knobs are Power, Charge, Flight, Impact, Aura, Pitch, Distance, Curve; for Leviathan, Submerge, Depth, Muffle, Whales, Creature, Pressure, Tail, Width.</p>
+
+  <h3>Harbinger</h3>
+  <div class="stagewrap"><div class="stage" id="stHarb"></div></div>
+  <p class="note">No tabs. The layer list is the navigation: click a layer (here, or a bar on the timeline) and the right-hand inspector shows that layer's source, filter, level and place. Synth layers sit in the same list. The seven macro controls run along the bottom.</p>
+
+  <h3>Conjure</h3>
+  <div class="stagewrap"><div class="stage" id="stConj"></div></div>
+  <p class="note">The same card grid on every page. Play lives in the header on all pages, each layer has its own play, and the keyboard strip stays at the bottom. Ten pages fold into six.</p>
+
+  <h3>Farcall</h3>
+  <div class="stagewrap"><div class="stage" id="stFar"></div></div>
+  <p class="note">No ring of dials. The field shows where the sound is; the controls you reach for are plain faders; GO sits next to the motion chips. Haunt is one card with a place, and four small knobs.</p>
+</div>
+
+<script>
+(function () {
+  var state = { knob: 'ring', accent: 'ember' };
+  var ACC = { ember: ['#e0793a', '#f4a95e'], teal: ['#5fb8ae', '#9ae0d6'], gold: ['#c9a45c', '#ecd08a'] };
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, kids) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); (kids || []).forEach(function (c) { e.appendChild(c); }); return e; }
+  function polar(cx, cy, r, deg) { var a = (deg - 90) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
+  function arc(cx, cy, r, d0, d1) { var p0 = polar(cx, cy, r, d0), p1 = polar(cx, cy, r, d1); return 'M' + p0[0] + ' ' + p0[1] + ' A' + r + ' ' + r + ' 0 ' + ((d1 - d0) > 180 ? 1 : 0) + ' 1 ' + p1[0] + ' ' + p1[1]; }
+  function accent() { return ACC[state.accent]; }
+
+  // ----- knob drawing: v in 0..1; styles ring, rune, gem -----
+  function drawKnob(style, v, size, hot) {
+    var s = size || 64, c = s / 2, a = accent(), svg = el('svg', { width: s, height: s, viewBox: '0 0 ' + s + ' ' + s });
+    var A0 = -135, A1 = 135, ang = A0 + (A1 - A0) * v;
+    if (style === 'ring') {
+      var r = c - 7;
+      svg.appendChild(el('path', { d: arc(c, c, r, A0, A1), fill: 'none', stroke: '#3a2e24', 'stroke-width': 4, 'stroke-linecap': 'round' }));
+      if (v > 0.002) svg.appendChild(el('path', { d: arc(c, c, r, A0, ang), fill: 'none', stroke: a[0], 'stroke-width': 4, 'stroke-linecap': 'round', style: 'filter:drop-shadow(0 0 ' + (hot ? 6 : 3) + 'px ' + a[0] + '88)' }));
+      var p = polar(c, c, r, ang);
+      svg.appendChild(el('circle', { cx: p[0], cy: p[1], r: 4.5, fill: '#e6dcc6', stroke: '#0e0b09', 'stroke-width': 1.5 }));
+      var t = el('text', { x: c, y: c + 4.5, 'text-anchor': 'middle', 'font-family': 'JetBrains Mono, monospace', 'font-size': s * 0.2, fill: '#e6dcc6' }); t.textContent = Math.round(v * 100); svg.appendChild(t);
+    } else if (style === 'rune') {
+      var R = c - 3;
+      var defs = el('defs', {}, [el('radialGradient', { id: 'rg' + s, cx: '40%', cy: '30%', r: '80%' }, [el('stop', { offset: '0', 'stop-color': '#4a3b2b' }), el('stop', { offset: '1', 'stop-color': '#171210' })])]);
+      svg.appendChild(defs);
+      for (var i = 0; i <= 12; i++) { var d = A0 + (A1 - A0) * i / 12, p0 = polar(c, c, R, d), p1 = polar(c, c, R - (i % 3 === 0 ? 6 : 3.5), d); svg.appendChild(el('line', { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], stroke: i / 12 <= v + 0.001 ? a[0] : '#52422f', 'stroke-width': i % 3 === 0 ? 1.6 : 1 })); }
+      svg.appendChild(el('circle', { cx: c, cy: c, r: R - 9, fill: 'url(#rg' + s + ')', stroke: '#6e5a3f', 'stroke-width': 1.2 }));
+      svg.appendChild(el('circle', { cx: c, cy: c, r: R - 14, fill: 'none', stroke: '#0b0908', 'stroke-width': 1 }));
+      var q0 = polar(c, c, 4, ang), q1 = polar(c, c, R - 11, ang);
+      svg.appendChild(el('line', { x1: q0[0], y1: q0[1], x2: q1[0], y2: q1[1], stroke: a[1], 'stroke-width': 2.4, 'stroke-linecap': 'round', style: 'filter:drop-shadow(0 0 3px ' + a[0] + ')' }));
+      svg.appendChild(el('circle', { cx: q1[0], cy: q1[1], r: 2.2, fill: a[1] }));
+    } else { // gem
+      var g = c - 9, pts = [];
+      for (var k = 0; k < 6; k++) pts.push(polar(c, c, g, k * 60 + (ang * 0.0)));
+      var cols = ['#4a2c18', '#7a4220', '#a65a2a', '#d98840', '#8a4c24', '#5a321a'];
+      svg.appendChild(el('path', { d: arc(c, c, c - 3, A0, A1), fill: 'none', stroke: '#3a2e24', 'stroke-width': 2.2, 'stroke-linecap': 'round' }));
+      if (v > 0.002) svg.appendChild(el('path', { d: arc(c, c, c - 3, A0, ang), fill: 'none', stroke: a[1], 'stroke-width': 2.2, 'stroke-linecap': 'round', style: 'filter:drop-shadow(0 0 4px ' + a[0] + ')' }));
+      var tint = state.accent === 'ember' ? null : a[0];
+      for (var m = 0; m < 6; m++) {
+        var n = (m + 1) % 6;
+        svg.appendChild(el('path', { d: 'M' + c + ' ' + c + ' L' + pts[m][0] + ' ' + pts[m][1] + ' L' + pts[n][0] + ' ' + pts[n][1] + ' Z', fill: tint ? shade(tint, [0.35, 0.55, 0.8, 1, 0.65, 0.45][m]) : cols[m], stroke: '#0e0b09', 'stroke-width': 0.8 }));
+      }
+      var pp = polar(c, c, g * 0.62, ang);
+      svg.appendChild(el('circle', { cx: pp[0], cy: pp[1], r: 3, fill: '#fff', opacity: .9 }));
+      svg.appendChild(el('circle', { cx: pp[0], cy: pp[1], r: 7, fill: a[1], opacity: .25 }));
+    }
+    return svg;
+  }
+  function shade(hex, k) { var n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; return 'rgb(' + Math.round(r * k) + ',' + Math.round(g * k) + ',' + Math.round(b * k) + ')'; }
+
+  // ----- a live knob (or fader, in the Fader style) -----
+  function makeControl(label, v0, fmt, opts) {
+    opts = opts || {};
+    var style = opts.force || state.knob, v = v0, size = opts.size || 64;
+    if (style === 'fader') return makeFader(label, v0, fmt, opts);
+    var w = document.createElement('div'); w.className = 'knobw'; if (opts.small) w.style.width = '64px';
+    var holder = document.createElement('div'), lab = document.createElement('div'), val = document.createElement('div');
+    lab.className = 'lab'; lab.textContent = label; val.className = 'val';
+    w.appendChild(holder); w.appendChild(lab); if (style !== 'ring') w.appendChild(val);
+    function paint(hot) { holder.innerHTML = ''; holder.appendChild(drawKnob(style, v, size, hot)); val.textContent = fmt ? fmt(v) : Math.round(v * 100); }
+    paint(false);
+    var y0 = 0, v0d = 0;
+    function mv(e) { var dy = y0 - e.clientY; v = Math.max(0, Math.min(1, v0d + dy / 160)); paint(true); }
+    w.addEventListener('pointerdown', function (e) { w.setPointerCapture(e.pointerId); y0 = e.clientY; v0d = v; w.classList.add('drag'); w.addEventListener('pointermove', mv); paint(true); });
+    w.addEventListener('pointerup', function () { w.classList.remove('drag'); w.removeEventListener('pointermove', mv); paint(false); });
+    w.addEventListener('wheel', function (e) { e.preventDefault(); v = Math.max(0, Math.min(1, v - Math.sign(e.deltaY) * 0.03)); paint(true); }, { passive: false });
+    w.addEventListener('dblclick', function () { v = v0; paint(false); });
+    w.tabIndex = 0;
+    w.addEventListener('keydown', function (e) { if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { v = Math.min(1, v + 0.02); paint(true); } if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { v = Math.max(0, v - 0.02); paint(true); } });
+    return w;
+  }
+  function makeFader(label, v0, fmt, opts) {
+    var w = document.createElement('div'); w.className = 'fader'; if (opts && opts.grid) w.style.gridTemplateColumns = '1fr';
+    var lab = document.createElement('div'), trk = document.createElement('div'), fil = document.createElement('div'), cap = document.createElement('div'), val = document.createElement('div'), v = v0;
+    lab.className = 'lab'; lab.textContent = label; trk.className = 'trk'; fil.className = 'fil'; cap.className = 'cap'; val.className = 'val';
+    for (var i = 0; i <= 10; i++) { var t = document.createElement('i'); t.className = 'tick'; t.style.left = (i * 10) + '%'; trk.appendChild(t); }
+    trk.appendChild(fil); trk.appendChild(cap); w.appendChild(lab); w.appendChild(trk); w.appendChild(val);
+    function paint() { fil.style.width = 'calc(' + (v * 100) + '% - 2px)'; cap.style.left = (v * 100) + '%'; val.textContent = fmt ? fmt(v) : Math.round(v * 100); }
+    paint();
+    function mv(e) { var r = trk.getBoundingClientRect(); v = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); paint(); }
+    w.addEventListener('pointerdown', function (e) { w.setPointerCapture(e.pointerId); mv(e); w.addEventListener('pointermove', mv); });
+    w.addEventListener('pointerup', function () { w.removeEventListener('pointermove', mv); });
+    return w;
+  }
+
+  // ----- asset sheet -----
+  function buildAssets() {
+    var host = document.getElementById('knobAssets'); host.innerHTML = '';
+    var defs = [['ring', 'Ring', 'Thin arc, the number in the middle. Quiet, easy to read.'], ['rune', 'Rune dial', 'Engraved bezel with a tick scale and an ember pointer.'], ['gem', 'Gem', 'Faceted stone with a value arc: the current look, cleaned up.'], ['fader', 'Fader', 'Horizontal slider with a scale: best for long lists.']];
+    defs.forEach(function (d) {
+      var t = document.createElement('div'); t.className = 'tile';
+      var h = document.createElement('h4'); h.textContent = d[1]; t.appendChild(h);
+      var r = document.createElement('div'); r.className = 'row'; r.style.alignItems = 'flex-start';
+      if (d[0] === 'fader') {
+        var col = document.createElement('div'); col.style.cssText = 'display:grid;gap:12px;width:100%';
+        [['Level', 0.7, function (v) { return (-24 + v * 30).toFixed(1) + ' dB'; }], ['Cutoff', 0.35, function (v) { return Math.round(100 * Math.pow(160, v)) + ' Hz'; }], ['Angle', 0.5, function (v) { return Math.round(-180 + v * 360) + '°'; }]].forEach(function (a) { col.appendChild(makeControl(a[0], a[1], a[2], { force: 'fader' })); });
+        r.appendChild(col);
+      } else {
+        [['Idle', 0.35], ['Hover', 0.62], ['Full', 0.95]].forEach(function (a) {
+          var wrap = document.createElement('div'); wrap.style.cssText = 'display:grid;justify-items:center;gap:6px';
+          var kn = makeControl(a[0], a[1], null, { force: d[0] });
+          if (a[0] === 'Hover') kn.querySelector('svg').style.filter = 'drop-shadow(0 0 6px ' + accent()[0] + '55)';
+          wrap.appendChild(kn); r.appendChild(wrap);
+        });
+      }
+      t.appendChild(r);
+      var p = document.createElement('p'); p.className = 'note'; p.style.fontSize = '.85rem'; p.textContent = d[2]; t.appendChild(p);
+      host.appendChild(t);
+    });
+    var cd = document.getElementById('cardDemo'); cd.innerHTML = '';
+    [['Cutoff', .45], ['Resonance', .3], ['Filter env', .6]].forEach(function (a) { cd.appendChild(makeControl(a[0], a[1])); });
+    var ld = document.getElementById('layerDemo'); ld.innerHTML = '';
+    layerList(ld, null);
+  }
+
+  var LAYERS = [['Noise sweep', '#e0793a', 0, 90], ['Shepard rise', '#c9a45c', 5, 85], ['Pulses', '#e0793a', 20, 70], ['Reverse swell', '#c9a45c', 55, 40], ['Boom', '#5fb8ae', 92, 8], ['Tail', '#5fb8ae', 92, 8], ['Synth A · saw', '#9ae0d6', 0, 93], ['Synth B · sample', '#9ae0d6', 92, 8]];
+  function layerList(host, onPick) {
+    var sel = 0, btns = [];
+    LAYERS.forEach(function (l, i) {
+      var b = document.createElement('button'); b.className = 'layer'; b.type = 'button'; b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false'); b.style.setProperty('--c', l[1]);
+      b.innerHTML = '<span class="dot"></span><span>' + l[0] + '</span><span class="tl" style="--s:' + l[2] + '%;--w:' + l[3] + '%"></span><span class="m">M</span>';
+      b.addEventListener('click', function () { btns.forEach(function (x, j) { x.setAttribute('aria-pressed', j === i ? 'true' : 'false'); }); if (onPick) onPick(i); });
+      btns.push(b); host.appendChild(b);
+    });
+  }
+
+  // ----- window helpers -----
+  function fit(stage) { var win = stage.firstElementChild; if (!win) return; var s = stage.clientWidth / win.offsetWidth; win.style.transform = 'scale(' + s + ')'; stage.style.height = (win.offsetHeight * s) + 'px'; }
+  function fitAll() { document.querySelectorAll('.stage').forEach(fit); }
+  window.addEventListener('resize', fitAll);
+
+  function logo(text) { return '<div class="logo"><svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="24" fill="none" stroke="#c9a45c" stroke-width="2"/><path d="M27 6 L31 23 L48 27 L31 31 L27 48 L23 31 L6 27 L23 23 Z" fill="' + accent()[0] + '" opacity=".9"/></svg>' + text + '</div>'; }
+  function presetPill(name) { return '<div class="pill"><i>&#8249;</i><span>' + name + '</span><i>&#8250;</i></div>'; }
+  function playBtn() { return '<button class="play" type="button"><svg viewBox="0 0 12 12"><path d="M2 1 L11 6 L2 11 Z"/></svg>PLAY</button>'; }
+  function grid(host, cols, items, extra) {
+    var g = document.createElement('div'); g.className = 'kgrid'; g.style.gridTemplateColumns = 'repeat(' + cols + ',1fr)'; g.style.rowGap = '10px'; if (extra) g.style.cssText += extra;
+    items.forEach(function (a) { g.appendChild(makeControl(a[0], a[1], a[2], a[3])); }); host.appendChild(g); return g;
+  }
+  function html(s) { var d = document.createElement('div'); d.innerHTML = s.trim(); return d.firstElementChild; }
+
+  // ----- LOOT / Book II -----
+  function buildLoot() {
+    var st = document.getElementById('stLoot'); st.innerHTML = '';
+    var win = html('<div class="win"></div>'); st.appendChild(win);
+    win.appendChild(html('<div class="hd">' + logo('LOOT') + '<span class="spacer"></span>' + presetPill('Rare Chime') + playBtn() + '</div>'));
+    var a = accent();
+    var map = html('<div class="mapbox" style="left:20px;top:72px;width:520px;height:330px"></div>');
+    map.innerHTML = '<svg viewBox="0 0 520 330"><defs><radialGradient id="cg" cx="50%" cy="45%" r="50%"><stop offset="0" stop-color="' + a[1] + '"/><stop offset="1" stop-color="' + a[0] + '"/></radialGradient></defs>' +
+      [150, 120, 92, 66].map(function (r, i) { return '<circle cx="260" cy="160" r="' + r + '" fill="none" stroke="' + a[0] + '" stroke-opacity="' + (0.12 + i * 0.1) + '" stroke-width="1.3"/>'; }).join('') +
+      '<circle cx="260" cy="160" r="40" fill="url(#cg)" stroke="#12100d" stroke-width="3"/><circle cx="260" cy="160" r="30" fill="none" stroke="#12100d" stroke-opacity=".5" stroke-width="2"/><path d="M260 142 L264 156 L278 160 L264 164 L260 178 L256 164 L242 160 L256 156 Z" fill="#12100d" fill-opacity=".55"/>' +
+      '<g fill="' + a[1] + '">' + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { var p = polar(260, 160, 95 + (i % 3) * 22, i * 40 + 12); return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (2 + (i % 3)) + '" opacity=".75"/>'; }).join('') + '</g>' +
+      '<text x="260" y="318" text-anchor="middle" font-family="Cinzel" font-size="10" letter-spacing="3" fill="#9a8d78">DRAG ON THE MAP: RARITY ACROSS, SPEED UP</text></svg>';
+    win.appendChild(map);
+    var right = html('<div class="card abs tex" style="left:556px;top:72px;width:324px;height:330px;overflow:hidden"><h5>Kind <em>what the pickup is</em></h5><div style="display:flex;gap:6px;padding:10px 12px;flex-wrap:wrap"><button class="chip on">Coin</button><button class="chip">Gem</button><button class="chip">Key</button><button class="chip">Potion</button></div><h5>Presets <em>34</em></h5><div id="lootPresets" style="padding:4px"></div></div>');
+    win.appendChild(right);
+    var pl = right.querySelector('#lootPresets');
+    ['Rare Chime', 'Cursed Coin', 'Pixel Pickup', 'Moonstone', 'Tavern Purse', 'Dragon Hoard'].forEach(function (n, i) {
+      var b = html('<button class="layer" style="grid-template-columns:1fr 40px;padding:5px 10px" aria-pressed="' + (i === 0) + '"><span>' + n + '</span><span class="m">' + ['A', 'B', 'C', 'D', 'E', 'F'][i] + '</span></button>');
+      b.addEventListener('click', function () { pl.querySelectorAll('.layer').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); });
+      pl.appendChild(b);
+    });
+    var kh = html('<div class="abs" style="left:20px;right:20px;top:418px"></div>');
+    var ks = [['Rarity', .4], ['Speed', .6], ['Chime', .5], ['Sparkle', .7], ['Shimmer', .3], ['Sub', .55], ['Retro', .2], ['Level', .75]];
+    if (state.knob === 'fader') {
+      var g = document.createElement('div'); g.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:10px 40px;padding:6px 8px';
+      ks.forEach(function (k) { g.appendChild(makeControl(k[0], k[1], null, {})); }); kh.appendChild(g);
+    } else grid(kh, 8, ks.map(function (k) { return [k[0], k[1], null, { size: 70 }]; }));
+    win.appendChild(kh);
+    var more = html('<div class="card drawer abs" id="lootDrawer" style="left:20px;right:20px;bottom:14px;height:38px"><h5 tabindex="0" role="button" aria-expanded="false">More <em>Seed · Trigger · Your sound · Output ▾</em></h5><div class="in"><button class="chip">Trigger: Moving</button><button class="chip">Seed 1234</button><button class="chip">Reseed</button><button class="chip">Load sound…</button><button class="chip">Arm input</button><button class="chip">Your chime…</button><button class="chip">Width</button><button class="chip">Output</button></div></div>');
+    var h5 = more.querySelector('h5');
+    function tog() { var open = more.dataset.open !== '1'; more.dataset.open = open ? '1' : '0'; more.style.height = open ? '124px' : '38px'; h5.setAttribute('aria-expanded', open); h5.querySelector('em').innerHTML = 'Seed · Trigger · Your sound · Output ' + (open ? '▴' : '▾'); }
+    h5.addEventListener('click', tog); h5.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } });
+    win.appendChild(more);
+    fit(st);
+  }
+
+  // ----- HARBINGER -----
+  function buildHarb() {
+    var st = document.getElementById('stHarb'); st.innerHTML = '';
+    var win = html('<div class="win"></div>'); st.appendChild(win);
+    win.appendChild(html('<div class="hd">' + logo('HARBINGER') + '<span class="spacer"></span>' + presetPill('Cinematic Hit') + playBtn() + '</div>'));
+    var a = accent();
+    var left = html('<div class="card abs tex" style="left:20px;top:72px;width:230px;height:300px;overflow:hidden"><h5>Layers <em>click to edit</em></h5><div id="hbLayers" style="padding:4px"></div></div>');
+    win.appendChild(left);
+    var mp = html('<div class="mapbox" style="left:262px;top:72px;width:352px;height:300px"></div>');
+    var sp = [-30, 0, 30, -90, 90, -150, 150].map(function (d) { var p = polar(176, 150, 112, d); return '<g><circle cx="' + p[0] + '" cy="' + p[1] + '" r="9" fill="#1d1712" stroke="#52422f"/><circle cx="' + p[0] + '" cy="' + p[1] + '" r="3" fill="' + a[0] + '" opacity=".8"/></g>'; }).join('');
+    mp.innerHTML = '<svg viewBox="0 0 352 300"><circle cx="176" cy="150" r="112" fill="none" stroke="#3a2e24" stroke-dasharray="3 5"/><circle cx="176" cy="150" r="70" fill="none" stroke="#3a2e24" stroke-dasharray="2 6"/>' + sp +
+      '<path id="hbRoute" d="' + arc(176, 150, 92, -150, 20) + '" fill="none" stroke="' + a[0] + '" stroke-width="3" stroke-linecap="round" style="filter:drop-shadow(0 0 5px ' + a[0] + ')"/>' +
+      '<circle cx="' + polar(176, 150, 92, -150)[0] + '" cy="' + polar(176, 150, 92, -150)[1] + '" r="7" fill="#12100d" stroke="' + a[1] + '" stroke-width="2"/><text x="' + (polar(176, 150, 92, -150)[0] - 3) + '" y="' + (polar(176, 150, 92, -150)[1] + 3) + '" font-size="8" font-family="JetBrains Mono" fill="' + a[1] + '">S</text>' +
+      '<circle cx="' + polar(176, 150, 92, 20)[0] + '" cy="' + polar(176, 150, 92, 20)[1] + '" r="7" fill="' + a[0] + '" stroke="#12100d" stroke-width="2"/><text x="' + (polar(176, 150, 92, 20)[0] - 3) + '" y="' + (polar(176, 150, 92, 20)[1] + 3) + '" font-size="8" font-family="JetBrains Mono" fill="#12100d">E</text>' +
+      '<circle cx="176" cy="150" r="9" fill="#e6dcc6"/><text x="176" y="290" text-anchor="middle" font-family="Cinzel" font-size="9" letter-spacing="3" fill="#9a8d78">YOU · DRAG S AND E TO ROUTE THE LAYER</text></svg>';
+    win.appendChild(mp);
+    var insp = html('<div class="card abs tex" style="left:626px;top:72px;width:254px;height:300px;overflow:hidden"><h5><span id="hbName">NOISE SWEEP</span><em id="hbKind">designed</em></h5><div id="hbSrc" style="display:flex;flex-wrap:wrap;gap:5px;padding:10px 10px 6px"></div><div id="hbCtl" style="padding:2px 10px"></div></div>');
+    win.appendChild(insp);
+    var srcs = ['Designed', 'Noise', 'Saw', 'Square', 'Sample'];
+    var sb = insp.querySelector('#hbSrc');
+    function setSrc(s) { sb.querySelectorAll('.chip').forEach(function (c) { c.setAttribute('aria-pressed', c.textContent === s ? 'true' : 'false'); }); insp.querySelector('#hbKind').textContent = s.toLowerCase(); var ctl = insp.querySelector('#hbCtl'); ctl.innerHTML = '';
+      if (s === 'Sample') { ctl.appendChild(html('<div style="border:1px dashed #6e5a3f;border-radius:3px;padding:18px 10px;text-align:center;font:500 11px Cinzel;letter-spacing:.14em;color:#9a8d78;margin:6px 0">DROP A SAMPLE HERE</div>')); }
+      var set = [['Level', .7], ['Filter', .45], ['Cutoff', .3], ['Angle', .5]]; if (s === 'Saw' || s === 'Square') set.push(['Pitch', .35]);
+      var g = document.createElement('div'); g.style.cssText = 'display:grid;gap:11px;margin-top:6px'; set.forEach(function (k) { g.appendChild(makeFader(k[0], k[1], null, {})); }); ctl.appendChild(g); }
+    srcs.forEach(function (s) { var c = html('<button class="chip" aria-pressed="false">' + s + '</button>'); c.addEventListener('click', function () { setSrc(s); }); sb.appendChild(c); });
+    setSrc('Designed');
+    layerList(left.querySelector('#hbLayers'), function (i) { insp.querySelector('#hbName').textContent = LAYERS[i][0].toUpperCase(); setSrc(i >= 6 ? (i === 6 ? 'Saw' : 'Sample') : 'Designed'); });
+    var mc = html('<div class="abs" style="left:20px;right:20px;top:392px;height:200px"></div>');
+    var ms = [['Length', .4, function (v) { return (0.5 + v * 29.5).toFixed(1) + ' s'; }], ['Intensity', .75], ['Brightness', .5, function (v) { return Math.round(v * 200 - 100) + ''; }], ['Weight', .6], ['Tail', .45, function (v) { return (0.5 + v * 11.5).toFixed(1) + ' s'; }], ['Gap', .25, function (v) { return (v * 1.5).toFixed(2) + ' s'; }], ['Spread', 1]];
+    if (state.knob === 'fader') {
+      var g2 = document.createElement('div'); g2.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:16px 40px;padding:8px'; ms.forEach(function (k) { g2.appendChild(makeControl(k[0], k[1], k[2], {})); }); mc.appendChild(g2);
+    } else grid(mc, 7, ms.map(function (k) { return [k[0], k[1], k[2], { size: 76 }]; }), 'padding-top:6px');
+    win.appendChild(mc);
+    win.appendChild(html('<div class="abs" style="left:20px;right:20px;bottom:14px;height:34px;border:1px solid #3a2e24;border-radius:3px;background:#0e0b09;display:flex;align-items:center;padding:0 12px;gap:14px;font:400 11px JetBrains Mono;color:#9a8d78"><span style="color:' + accent()[1] + '">BUILD 6.0 s</span><span>GAP 0.35 s</span><span style="color:#e6dcc6">HIT</span><span>TAIL 4.0 s</span><span style="flex:1;height:6px;background:linear-gradient(90deg,' + accent()[0] + '55,' + accent()[0] + ' 62%,#e6dcc6 63%,#e6dcc6 66%,#5fb8ae66 66%,#5fb8ae11);border-radius:1px"></span></div>'));
+    fit(st);
+  }
+
+  // ----- CONJURE -----
+  function buildConj() {
+    var st = document.getElementById('stConj'); st.innerHTML = '';
+    var win = html('<div class="win conj"></div>'); st.appendChild(win);
+    win.appendChild(html('<div class="hd">' + logo('CONJURE') + '<span class="spacer"></span>' + presetPill('Fireball of Doom') + playBtn() + '</div>'));
+    var tabs = html('<div class="tabs abs" style="left:20px;top:70px"></div>');
+    ['Summon', 'Layers', 'Vary + Evolve', 'Chain + RTPC', 'Mod + Switch', 'Rack + Render'].forEach(function (n, i) { var b = html('<button class="tab" aria-pressed="' + (i === 1) + '">' + n + '</button>'); b.addEventListener('click', function () { tabs.querySelectorAll('.tab').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); }); tabs.appendChild(b); });
+    win.appendChild(tabs);
+    var lt = html('<div class="abs" style="left:20px;top:118px;display:flex;gap:6px"></div>');
+    ['Layer 1', 'Layer 2', 'Layer 3', 'Layer 4'].forEach(function (n, i) { var b = html('<button class="chip" aria-pressed="' + (i === 0) + '">' + n + ' &nbsp;▶</button>'); b.addEventListener('click', function () { lt.querySelectorAll('.chip').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); }); lt.appendChild(b); });
+    win.appendChild(lt);
+    win.appendChild(html('<div class="abs" style="right:20px;top:122px;font:400 12px JetBrains Mono;color:#9a8d78">Generator <b style="color:#e6dcc6;font-weight:500">Burst</b> · key follow on</div>'));
+    var cards = [['Source', 'level and controls', [['Level', .8], ['Pan', .5], ['Control 1', .5], ['Control 2', .4]]], ['Shape', 'amp and time', [['Delay', .05], ['Length', .3], ['Attack', .1], ['Curve', .5]]], ['Pitch', 'semitones and envelope', [['Pitch', .5], ['Pitch env', .62], ['Env time', .3], ['Depth', .2]]], ['Filter', 'low-pass', [['Cutoff', .6], ['Resonance', .3], ['Filter env', .55], ['Type', .33]]]];
+    cards.forEach(function (c, i) {
+      var cd = html('<div class="card tex abs" style="left:' + (20 + (i % 2) * 510) + 'px;top:' + (162 + Math.floor(i / 2) * 192) + 'px;width:500px;height:182px"><h5>' + c[0] + '<em>' + c[1] + '</em></h5></div>');
+      if (state.knob === 'fader') { var g = document.createElement('div'); g.style.cssText = 'display:grid;gap:12px;padding:14px 16px'; c[2].forEach(function (k) { g.appendChild(makeControl(k[0], k[1], null, {})); }); cd.appendChild(g); }
+      else { var holder = document.createElement('div'); holder.style.padding = '16px 8px'; grid(holder, 4, c[2].map(function (k) { return [k[0], k[1], null, { size: 70 }]; })); cd.appendChild(holder); }
+      win.appendChild(cd);
+    });
+    var kb = html('<div class="abs" style="left:20px;right:20px;bottom:14px;height:84px;border:1px solid #52422f;border-radius:3px;overflow:hidden"><div class="keys"></div></div>');
+    var kk = kb.querySelector('.keys'); var blackAfter = [0, 1, 3, 4, 5]; var n = 28;
+    for (var i = 0; i < n; i++) { var w = html('<i class="w' + (i === 7 || i === 11 ? ' on' : '') + '"></i>'); kk.appendChild(w); }
+    for (var j = 0; j < n - 1; j++) { if (blackAfter.indexOf(j % 7) >= 0) { var bk = html('<i class="b"></i>'); bk.style.left = ((j + 1) / n * 100) + '%'; kk.appendChild(bk); } }
+    win.appendChild(kb);
+    fit(st);
+  }
+
+  // ----- FARCALL -----
+  function buildFar() {
+    var st = document.getElementById('stFar'); st.innerHTML = '';
+    var win = html('<div class="win"></div>'); st.appendChild(win);
+    win.appendChild(html('<div class="hd">' + logo('FARCALL') + '<span class="spacer"></span>' + presetPill('Across the Field') + '</div>'));
+    var a = accent();
+    var field = html('<div class="mapbox" style="left:20px;top:72px;width:520px;height:176px"></div>');
+    var bx = 70 + 340 * 0.4;
+    field.innerHTML = '<svg viewBox="0 0 520 176"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1410"/><stop offset="1" stop-color="#2d2015"/></linearGradient></defs><rect width="520" height="176" fill="url(#sky)"/><path d="M0 120 Q130 98 260 112 T520 106 V176 H0Z" fill="#17120d"/><path d="M0 138 Q160 124 300 134 T520 130 V176 H0Z" fill="#100c09"/>' +
+      '<g stroke="#52422f" stroke-width="1">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (i) { return '<line x1="' + (70 + i * 34) + '" y1="150" x2="' + (70 + i * 34) + '" y2="' + (i % 5 === 0 ? 160 : 155) + '"/>'; }).join('') + '</g>' +
+      '<text x="70" y="172" font-family="JetBrains Mono" font-size="9" fill="#9a8d78">0 m</text><text x="390" y="172" font-family="JetBrains Mono" font-size="9" fill="#9a8d78">150 m</text>' +
+      '<circle cx="' + bx + '" cy="112" r="34" fill="' + a[0] + '" opacity=".12"/><circle cx="' + bx + '" cy="112" r="22" fill="' + a[0] + '" opacity=".18"/>' +
+      '<path d="M' + (bx - 11) + ' 118 Q' + (bx - 11) + ' 98 ' + bx + ' 96 Q' + (bx + 11) + ' 98 ' + (bx + 11) + ' 118 Z" fill="' + a[1] + '" stroke="#12100d" stroke-width="2"/><circle cx="' + bx + '" cy="121" r="3" fill="' + a[1] + '"/>' +
+      '<g transform="translate(35,128)"><circle r="7" fill="#e6dcc6"/><path d="M-9 14 Q0 4 9 14" fill="none" stroke="#e6dcc6" stroke-width="2"/></g>' +
+      '<path d="M48 112 Q' + (bx / 2) + ' 86 ' + (bx - 14) + ' 104" fill="none" stroke="' + a[0] + '" stroke-opacity=".6" stroke-dasharray="2 5"/></svg>';
+    win.appendChild(field);
+    var d1 = html('<div class="card abs tex" style="left:20px;top:260px;width:520px;height:132px"><h5>Distance <em>60 m of 150</em></h5></div>');
+    var g = document.createElement('div'); g.style.cssText = 'display:grid;gap:14px;padding:16px 16px'; [['Distance', .4, function (v) { return Math.round(v * 150) + ' m'; }], ['Air', .5], ['Room', .35]].forEach(function (k) { g.appendChild(makeFader(k[0], k[1], k[2], {})); }); d1.appendChild(g); win.appendChild(d1);
+    var go = html('<div class="card abs tex" style="left:556px;top:72px;width:324px;height:176px"><h5>Go <em>motion</em></h5><div style="display:flex;gap:6px;flex-wrap:wrap;padding:12px"></div></div>');
+    var mc = go.lastElementChild; ['Still', 'Approach', 'Recede', 'Pass by'].forEach(function (n, i) { var b = html('<button class="chip" aria-pressed="' + (i === 1) + '">' + n + '</button>'); b.addEventListener('click', function () { mc.querySelectorAll('.chip').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); }); mc.appendChild(b); });
+    go.appendChild(html('<div style="display:flex;gap:14px;align-items:center;padding:0 12px 12px">' + playBtn().replace('PLAY', 'GO') + '<span style="font:400 11px JetBrains Mono;color:#9a8d78">14 m/s · closest 3 m · Doppler</span></div>'));
+    win.appendChild(go);
+    var pl = html('<div class="card abs tex" style="left:20px;top:404px;width:520px;height:120px"><h5>Place and barrier <em>what is round you, what is between</em></h5><div style="padding:10px 12px;display:grid;gap:8px"></div></div>');
+    var pr = pl.lastElementChild;
+    [['Open field', 'Forest', 'Canyon', 'Hall', 'Cave'], ['Open', 'Wall', 'Corner', 'Water', 'Glass', 'Pipe']].forEach(function (row, ri) { var r = html('<div style="display:flex;gap:6px;flex-wrap:wrap"></div>'); row.forEach(function (n, i) { var b = html('<button class="chip" aria-pressed="' + (i === 0) + '">' + n + '</button>'); b.addEventListener('click', function () { r.querySelectorAll('.chip').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); }); r.appendChild(b); }); pr.appendChild(r); });
+    win.appendChild(pl);
+    var hc = html('<div class="card abs tex" style="left:556px;top:260px;width:324px;height:264px"><h5>Haunt <em>from Haunt, simplified</em></h5><div style="display:flex;gap:5px;flex-wrap:wrap;padding:10px 12px 0"></div></div>');
+    var hr = hc.lastElementChild; ['Off', 'Crypt', 'Cathedral', 'Cave', 'Tunnel', 'Catacombs', 'Abyss'].forEach(function (n, i) { var b = html('<button class="chip" style="padding:5px 9px" aria-pressed="' + (i === 1) + '">' + n + '</button>'); b.addEventListener('click', function () { hr.querySelectorAll('.chip').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); }); hr.appendChild(b); });
+    var hh = document.createElement('div'); hh.style.padding = '12px 4px'; grid(hh, 2, [['Echoes', .35, null, { size: 66 }], ['Whispers', .2, null, { size: 66 }], ['Presence', .3, null, { size: 66 }], ['Weather', 0, null, { size: 66 }]], 'row-gap:14px'); hc.appendChild(hh); win.appendChild(hc);
+    win.appendChild(html('<div class="abs" style="left:20px;right:20px;bottom:14px;height:34px;border:1px solid #3a2e24;border-radius:3px;background:#0e0b09;display:flex;align-items:center;padding:0 12px;gap:10px;font:400 11px JetBrains Mono;color:#9a8d78"><span style="color:#e6dcc6">Sound: bell.wav (1.8 s)</span><span style="flex:1"></span><button class="chip" style="padding:3px 9px">Play sound</button><button class="chip" style="padding:3px 9px">Load file…</button><button class="chip" style="padding:3px 9px">Drag the set out</button></div>'));
+    fit(st);
+  }
+
+  function renderAll() {
+    document.documentElement.style.setProperty('--ember', ACC[state.accent][0]);
+    document.documentElement.style.setProperty('--ember-hi', ACC[state.accent][1]);
+    buildAssets(); buildLoot(); buildHarb(); buildConj(); buildFar(); fitAll();
+  }
+  function seg(id, key) {
+    var s = document.getElementById(id);
+    s.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; state[key] = b.dataset.v; s.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); renderAll(); });
+  }
+  seg('segKnob', 'knob'); seg('segAcc', 'accent');
+  document.querySelectorAll('#demoTabs .tab').forEach(function (t, _, all) { t.addEventListener('click', function () { all.forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); t.setAttribute('aria-pressed', 'true'); }); });
+  document.querySelectorAll('.chip').forEach(function () {});
+  renderAll();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
+})();
+</script>
+</body>
+</html>
