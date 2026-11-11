@@ -1,0 +1,21 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "ConfluxDsp.h"
+
+struct ConfluxTraits
+{
+    using Dsp  = cfx::Dsp;
+    using View = cfx::Dsp::View;
+    static constexpr int kNumParams = cfx::kNumParams;
+    static constexpr bool hasMemory = false;
+    static constexpr int kCeilingParam = cfx::pCeiling;
+    static const sk::ParamInfo* params() { return cfx::kParams; }
+    static const std::vector<sk::Preset>& presets() { return cfx::presets(); }
+    static const char* name() { return "Conflux"; }
+    static double tailSeconds() { return 12.0; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return cfx::help (i); }
+};
+
+using ConfluxProcessor = sk::SkProcessor<ConfluxTraits>;

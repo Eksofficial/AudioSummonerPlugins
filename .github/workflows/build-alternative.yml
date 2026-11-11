@@ -1,0 +1,31 @@
+name: Build Alternative
+
+# Alternative (Conflux, the modular ritual host). Builds only when you ask: Actions tab >
+# "Build Alternative" > Run workflow, tick the plugins you want (Windows always
+# builds), and optionally macOS / Linux. Each ticked plugin is its own job with
+# its own download.
+
+on:
+  workflow_dispatch:
+    inputs:
+      conflux:
+        description: 'Conflux'
+        type: boolean
+        default: false
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  conflux:
+    if: ${{ inputs.conflux }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Conflux
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}

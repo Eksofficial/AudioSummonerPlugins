@@ -1,4 +1,6 @@
-# Conflux (plan: not started, no code yet)
+# Conflux (1.0.0 built; not compiled in CI or auditioned yet)
+
+The plan below was written first; "As built" at the end lists where the code differs. The UI mockup is `conflux-mockup.html`. Code: `plugins/alternative/Conflux/` (build with the `Build Alternative` workflow).
 
 A modular FX plugin for a secretive cult and forbidden magic. You build a
 **Ritual** on a radial circle from **Invocations**, tie them with **Conduits**,
@@ -126,3 +128,12 @@ Rules apply as usual: `VERSION` file and a `VERSIONS.md` row with the first comm
 - Free or paid (would need a licence product; never commit keys).
 - Whether the parallel lane is worth the complexity in v1.
 - Whether Sacraments should be user-made as well as shipped.
+
+## As built (1.0.0)
+- **State is all parameters** (88): eight slot choices (the ring), each Invocation's controls and Mix, ten Binding switches, a target / depth / rate for each of six Sigils, and master Mix / Output / Ceiling. No extra state, so presets, automation and Lock Randomness need nothing special. The ring holds each Invocation once.
+- **Manifestations** are the 14 factory presets plus user presets (the preset chip is the Grimoire for now: no search, favourites or categories yet).
+- **Sacraments**: 8, applied from the SACRAMENT button. They place the parts in the first free run of places (taking them from where they were), set their controls and switch on the Bindings between them. They are not a single slot that can be unpacked.
+- **Sigils**: Heartbeat, Hunger, Whisper, Eclipse, Pact, Tide. Each drives one of 40 controls (the first controls of every Invocation, never a Mix) by Depth (-100 to 100%) at a Rate. Click a Sigil twice on the ring to choose its target. Eclipse is a slow cycle; it does not gate other Sigils yet.
+- **Suppression** restrains the whole Ritual or the effect (output minus input) of one chosen Invocation, with the detector listening to that Invocation's output. Veil to Suppression lowers its threshold by up to 6 dB.
+- **Not in yet**: neighbours bleeding Omens into each other; the parallel lane; a Grimoire browser with search and categories; Tide, Pact and the others reading an Omen by choice (Pact reads the average of all Omens); export / drag-out.
+- **Tested offline** (`tests/conflux_test.cpp`): see `VERSIONS.md`. The editor was syntax-checked against JUCE 8.0.6 and has never been built or run.

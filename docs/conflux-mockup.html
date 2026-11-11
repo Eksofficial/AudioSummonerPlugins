@@ -1,0 +1,337 @@
+<title>Conflux Covenant</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:wght@500;600&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+/* Layout: a radial Covenant (the Ritual ring) with a drawer for the chosen Invocation, Sigils and Grimoire beneath. Single dark look by design. */
+:root{
+  --ink:#06080b; --ink2:#0b1013; --panel:#0d1316; --line:#1f2c2e;
+  --teal:#2fb9a8; --teal-d:#0f4a47; --violet:#8a63d2; --violet-d:#2c1a4a;
+  --gold:#d0a64f; --gold-d:#6e5626; --bone:#d9d2c0; --mute:#8b8f86;
+  --display:'Cinzel','Trajan Pro',Georgia,serif;
+  --body:'Cormorant Garamond',Georgia,'Times New Roman',serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--ink);color:var(--bone);font-family:var(--body);font-size:18px;line-height:1.35;
+  padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  background-image:radial-gradient(ellipse 80% 50% at 50% 0%,#12202080,transparent),radial-gradient(ellipse 60% 40% at 90% 100%,#1d103580,transparent)}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:18px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:14px}
+.brand{font-family:var(--display);font-weight:700;letter-spacing:.42em;font-size:22px;color:var(--gold)}
+.brand small{display:block;font-family:var(--body);font-weight:500;letter-spacing:.08em;font-size:14px;color:var(--mute);margin-top:2px}
+.grim{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.grim span{font-family:var(--display);font-size:12px;letter-spacing:.2em;color:var(--mute);text-transform:uppercase;margin-right:4px}
+.chip{font-family:var(--display);font-size:13px;letter-spacing:.08em;color:var(--bone);background:transparent;border:1px solid var(--line);padding:7px 12px;border-radius:2px;cursor:pointer}
+.chip:hover{border-color:var(--gold-d)}
+.chip[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#d0a64f12}
+.chip:focus-visible,.node-btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.stage{min-width:0;display:grid;gap:12px}
+.cv{position:relative;width:100%;max-width:660px;margin:0 auto;aspect-ratio:1}
+canvas{display:block;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
+.sig-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.sig{border:1px solid var(--line);padding:9px 11px;background:var(--ink2);min-width:0}
+.sig b{font-family:var(--display);font-size:13px;letter-spacing:.12em;color:var(--violet);font-weight:500;display:block}
+.sig i{font-style:normal;font-size:15px;color:var(--mute);display:block}
+.sig .bar{height:3px;background:#1a1426;margin-top:7px;position:relative}
+.sig .bar u{position:absolute;inset:0 auto 0 0;background:var(--violet);width:30%}
+aside{min-width:0;display:grid;gap:14px;background:var(--panel);border:1px solid var(--line);padding:18px}
+aside h2{font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:.1em;margin:0;color:var(--gold)}
+aside .fn{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--teal);text-transform:uppercase}
+aside p{margin:4px 0 0;color:var(--bone)}
+.knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:10px 6px}
+.knob{display:grid;justify-items:center;gap:2px;touch-action:none;cursor:ns-resize;user-select:none}
+.knob svg{width:58px;height:58px}
+.knob label{font-family:var(--display);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.knob output{font-family:var(--mono);font-size:11px;color:var(--bone)}
+.sec{font-family:var(--display);font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--mute);margin:4px 0 -4px;border-top:1px solid var(--line);padding-top:12px}
+.omen{display:grid;grid-template-columns:84px 1fr 38px;gap:8px;align-items:center;font-size:16px}
+.omen .track{height:6px;background:#1a1426;position:relative}
+.omen .track u{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--violet-d),var(--violet))}
+.omen output{font-family:var(--mono);font-size:11px;color:var(--mute);text-align:right}
+.bindings{display:grid;gap:8px}
+.bind{font-size:16px;border-left:2px solid var(--gold-d);padding-left:10px;color:var(--bone)}
+.bind b{font-family:var(--display);font-weight:500;color:var(--gold);letter-spacing:.06em;font-size:13px;display:block}
+.bind.sac{border-color:var(--teal)}.bind.sac b{color:var(--teal)}
+.note{font-size:15px;color:var(--mute);text-align:center;max-width:70ch;margin:0 auto}
+@media (max-width:880px){main{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.sig .bar u{transition:none}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand">CONFLUX<small>The Covenant · mockup of the radial Ritual view</small></div>
+    <div class="grim" role="group" aria-label="Grimoire"><span>Grimoire</span><span id="chips" style="display:contents"></span></div>
+  </header>
+  <main>
+    <section class="stage">
+      <div class="cv"><canvas id="c" aria-label="The Ritual ring. Click an Invocation to open it."></canvas></div>
+      <div class="sig-row" id="sigs"></div>
+      <p class="note">Signal flows clockwise around the ring, in at the top and out at the top. Distance from the centre is each Invocation's depth. Violet dashed threads are Omen Bindings. The two small arcs round every Invocation are its live Omens.</p>
+    </section>
+    <aside id="drawer"></aside>
+  </main>
+</div>
+
+<script>
+(function(){
+var TAU=Math.PI*2;
+var C={ink:'#06080b',teal:'#2fb9a8',tealD:'#0f4a47',violet:'#8a63d2',violetD:'#2c1a4a',gold:'#d0a64f',goldD:'#6e5626',bone:'#d9d2c0'};
+var REDUCE=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+var INV={
+ void:{name:'The Void',fn:'Reverb',line:'It swallows the dry sound and holds the tail. The tail can bloom backwards toward the source.',
+   knobs:[['Depth',.72],['Hunger',.55],['Hold',.40],['Bloom',.30],['Dark',.62]],omens:['Hollow','Hunger']},
+ echo:{name:'The Echo',fn:'Delay',line:'Every repeat is a ghost that ages: it drifts in pitch, dulls and decays into noise. Ghosts spawn on transients.',
+   knobs:[['Time',.45],['Spawn',.50],['Lifespan',.66],['Drift',.35],['Decay',.58]],omens:['Ghosts','Age']},
+ corr:{name:'Corruption',fn:'Distortion',line:'The curve is damaged by the sound passing through it. Rot builds over time until you Purify.',
+   knobs:[['Drive',.60],['Rot rate',.42],['Purify',.10],['Tone',.50]],omens:['Rot','Spark']},
+ many:{name:'The Many',fn:'Chorus',line:'A choir of voices with personalities. Some drift, some lag, some pull ahead.',
+   knobs:[['Voices',.62],['Unrest',.45],['Spread',.70],['Lag',.28]],omens:['Crowd','Unrest']},
+ dist:{name:'Disturbance',fn:'Flanger',line:'A comb dragged by an outside force. It has mass, so it bends instead of sweeping.',
+   knobs:[['Depth',.55],['Mass',.66],['Pull',.48],['Feedback',.30]],omens:['Bend','Pull']},
+ disp:{name:'Displacement',fn:'Phaser',line:'The sweep moves sound between planes: mid, side, left and right.',
+   knobs:[['Stages',.50],['Rate',.38],['Planes',.64],['Depth',.55]],omens:['Plane','Drift']},
+ veil:{name:'The Veil',fn:'Filter',line:'It conceals whatever is loudest in the Ritual by carving out those bands.',
+   knobs:[['Aperture',.52],['Hide',.60],['Colour',.40],['Focus',.70]],omens:['Concealed','Aperture']},
+ frag:{name:'Fragmentation',fn:'Granular',line:'Grains are taken from the input, the Echo’s ghosts and the Void’s tail.',
+   knobs:[['Source',.50],['Size',.35],['Density',.62],['Scatter',.44],['Pitch',.50]],omens:['Shards','Spill']},
+ supp:{name:'Suppression',fn:'Compressor',line:'It restrains one named Invocation, not the whole signal. Its detector can listen to any of them.',
+   knobs:[['Target',.40],['Threshold',.55],['Ratio',.60],['Attack',.30],['Release',.50]],omens:['Weight','Breath']}
+};
+
+var SIGILS=['Heartbeat','Hunger','Whisper','Eclipse','Pact','Tide'];
+var SIGNOTE={Heartbeat:'follows the pulse',Hunger:'rises in silence',Whisper:'a walk with memory',Eclipse:'slow gate cycle',Pact:'envelope + Omen',Tide:'synced slow wave'};
+
+var RITUALS=[
+ {name:'The Drowned Hours',order:['corr','echo','void','veil','many','supp','frag'],depth:[.9,.95,1,.8,.85,.78,.9],
+  binds:[['echo','void','Echo → Void','Each repeat falls deeper into the Void as it ages.'],
+         ['corr','veil','Corruption → Veil','Rot eats the Veil’s top end over time.'],
+         ['supp','void','Suppression → Void','The Void inhales whenever the dry signal is loud.']],
+  sac:{from:1,to:2,name:'Drowned Cathedral',parts:'Echo + Void'},
+  sig:[['Heartbeat','echo',0],['Hunger','void',1],['Whisper','many',2],['Eclipse','veil',3],['Pact','supp',4],['Tide','echo',5]]},
+ {name:'Shattered Choir',order:['frag','many','disp','echo','void','supp'],depth:[.92,.85,.8,.95,1,.78],
+  binds:[['frag','many','Fragmentation → The Many','Every grain becomes its own voice.'],
+         ['many','disp','The Many → Displacement','The choir spreads across the planes.'],
+         ['echo','frag','Echo → Fragmentation','Grains are taken from the live ghosts.']],
+  sac:null,
+  sig:[['Heartbeat','frag',0],['Hunger','echo',1],['Whisper','many',2],['Eclipse','disp',3],['Pact','supp',4],['Tide','void',5]]},
+ {name:'Bent Hours',order:['dist','void','echo','corr','veil','disp','supp','many'],depth:[.85,1,.92,.8,.86,.78,.9,.84],
+  binds:[['void','dist','Void → Disturbance','Hollow pulls the comb.'],
+         ['corr','echo','Corruption → Echo','Ghosts inherit the damage and rot faster.'],
+         ['veil','supp','Veil → Suppression','The concealed bands are what Suppression restrains.'],
+         ['disp','void','Displacement → Void','The plane the sound sits in sets the Void’s width.']],
+  sac:null,
+  sig:[['Heartbeat','dist',0],['Hunger','void',1],['Whisper','corr',2],['Eclipse','veil',3],['Pact','supp',4],['Tide','disp',5]]}
+];
+
+var cur=0, sel=0, hover=-1, t=0;
+var canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
+var S=600, DPR=1, nodes=[], sigPos=[];
+var motes=[]; for(var m=0;m<70;m++){motes.push({a:Math.random()*TAU,r:Math.random(),s:.02+Math.random()*.06,z:Math.random()})}
+
+function ritual(){return RITUALS[cur]}
+function omenVal(i,k){return .5+.5*Math.sin(t*(.55+i*.11+k*.23)+i*1.7+k*2.1)*(.6+.4*Math.sin(t*.13+i))}
+
+function layout(){
+  var n=ritual().order.length, R=S*0.31, nr=S*0.052;
+  nodes=[]; var step=300/(n-1);
+  for(var i=0;i<n;i++){
+    var a=(-60+i*step)*Math.PI/180, r=R*(0.8+0.2*ritual().depth[i]);
+    nodes.push({id:ritual().order[i],a:a,r:r,x:S/2+Math.cos(a)*r,y:S/2+Math.sin(a)*r,nr:nr});
+  }
+  sigPos=[]; for(var k=0;k<6;k++){var sa=(-90+30+k*60)*Math.PI/180; sigPos.push({x:S/2+Math.cos(sa)*R*1.44,y:S/2+Math.sin(sa)*R*1.44,r:S*0.027})}
+}
+function resize(){
+  var box=canvas.parentElement.getBoundingClientRect(); S=Math.max(280,Math.round(box.width));
+  DPR=Math.min(2,window.devicePixelRatio||1);
+  canvas.width=S*DPR; canvas.height=S*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); layout();
+}
+
+function pol(a,r){return {x:S/2+Math.cos(a)*r,y:S/2+Math.sin(a)*r}}
+function arcPts(a0,r0,a1,r1,k){var p=[];for(var i=0;i<=k;i++){var u=i/k;p.push(pol(a0+(a1-a0)*u,r0+(r1-r0)*u))}return p}
+function strokePts(p){ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);for(var i=1;i<p.length;i++)ctx.lineTo(p[i].x,p[i].y)}
+function at(p,u){var f=u*(p.length-1),i=Math.min(p.length-2,Math.floor(f)),l=f-i;return {x:p[i].x+(p[i+1].x-p[i].x)*l,y:p[i].y+(p[i+1].y-p[i].y)*l}}
+
+function glyph(kind,x,y,r,col,a){
+  ctx.save();ctx.translate(x,y);ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=Math.max(1.2,r*.1);ctx.lineCap='round';ctx.globalAlpha=a;
+  var i;
+  if(kind==='void'){for(i=0;i<4;i++){ctx.globalAlpha=a*(1-i*.2);ctx.beginPath();ctx.arc(0,0,r*(1-i*.24),0,TAU);ctx.stroke()}ctx.globalAlpha=a;ctx.beginPath();ctx.arc(0,0,r*.12,0,TAU);ctx.fill()}
+  else if(kind==='echo'){for(i=0;i<3;i++){ctx.globalAlpha=a*(1-i*.3);ctx.beginPath();ctx.arc(-r*.5+i*r*.5,0,r*(.62-i*.1),0,TAU);ctx.stroke()}}
+  else if(kind==='corr'){ctx.beginPath();for(i=0;i<=14;i++){var q=i/14*TAU,rr=r*(i%2?.6:1)*(.92+.08*Math.sin(i*5.3));ctx.lineTo(Math.cos(q)*rr,Math.sin(q)*rr)}ctx.closePath();ctx.stroke();ctx.beginPath();ctx.moveTo(-r*.1,-r*.55);ctx.lineTo(r*.15,-r*.1);ctx.lineTo(-r*.12,r*.15);ctx.lineTo(r*.1,r*.6);ctx.stroke()}
+  else if(kind==='many'){var pts=[[0,-.5],[-.5,.38],[.5,.38]];for(i=0;i<3;i++){ctx.beginPath();ctx.arc(pts[i][0]*r,pts[i][1]*r,r*.42,0,TAU);ctx.stroke()}}
+  else if(kind==='dist'){ctx.beginPath();for(i=0;i<=20;i++){var xx=-r+i/20*2*r;ctx.lineTo(xx,Math.sin(i/20*TAU*1.5)*r*.5*(1-Math.abs(xx)/r*.4))}ctx.stroke();ctx.beginPath();ctx.moveTo(-r,r*.8);ctx.lineTo(r,r*.8);ctx.stroke()}
+  else if(kind==='disp'){ctx.beginPath();ctx.arc(-r*.3,0,r*.7,0,TAU);ctx.stroke();ctx.beginPath();ctx.arc(r*.3,0,r*.7,0,TAU);ctx.stroke();ctx.beginPath();ctx.moveTo(0,-r*.7);ctx.lineTo(0,r*.7);ctx.stroke()}
+  else if(kind==='veil'){ctx.beginPath();ctx.arc(0,r*.2,r*.8,Math.PI,TAU);ctx.stroke();for(i=0;i<3;i++){ctx.beginPath();ctx.moveTo(-r*(.8-i*.22),r*(.2+i*.22));ctx.lineTo(r*(.8-i*.22),r*(.2+i*.22));ctx.stroke()}}
+  else if(kind==='frag'){var sh=[[-.6,-.5,.5],[.2,-.7,.4],[.55,-.1,.45],[-.2,.1,.4],[-.55,.55,.35],[.35,.6,.4]];for(i=0;i<sh.length;i++){var s=sh[i];ctx.beginPath();ctx.moveTo(s[0]*r,s[1]*r-s[2]*r*.6);ctx.lineTo(s[0]*r+s[2]*r*.6,s[1]*r+s[2]*r*.5);ctx.lineTo(s[0]*r-s[2]*r*.6,s[1]*r+s[2]*r*.4);ctx.closePath();ctx.stroke()}}
+  else if(kind==='supp'){ctx.beginPath();ctx.moveTo(-r*.8,-r*.7);ctx.lineTo(r*.8,-r*.7);ctx.stroke();ctx.beginPath();ctx.moveTo(-r*.7,-r*.2);ctx.lineTo(0,r*.5);ctx.lineTo(r*.7,-r*.2);ctx.stroke();ctx.beginPath();ctx.moveTo(-r*.7,r*.35);ctx.lineTo(0,r*1.0);ctx.lineTo(r*.7,r*.35);ctx.stroke()}
+  ctx.restore();
+}
+
+function sigilGlyph(k,x,y,r,col,a){
+  ctx.save();ctx.translate(x,y);ctx.strokeStyle=col;ctx.lineWidth=Math.max(1,r*.09);ctx.globalAlpha=a;ctx.lineCap='round';
+  var i;
+  if(k===0){ctx.beginPath();for(i=0;i<=16;i++){var xx=-r*.7+i/16*r*1.4,yy=0;if(i>5&&i<8)yy=-r*.55;if(i>=8&&i<10)yy=r*.5;ctx.lineTo(xx,yy)}ctx.stroke()}
+  else if(k===1){ctx.beginPath();ctx.arc(0,0,r*.55,.4,TAU-.4);ctx.stroke();ctx.beginPath();ctx.moveTo(0,-r*.2);ctx.lineTo(0,r*.2);ctx.stroke()}
+  else if(k===2){ctx.beginPath();for(i=0;i<=14;i++){ctx.lineTo(-r*.7+i/14*r*1.4,Math.sin(i*1.9)*r*.4)}ctx.stroke()}
+  else if(k===3){ctx.beginPath();ctx.arc(0,0,r*.55,0,TAU);ctx.stroke();ctx.beginPath();ctx.arc(r*.28,0,r*.5,0,TAU);ctx.fillStyle=col;ctx.globalAlpha=a*.55;ctx.fill()}
+  else if(k===4){ctx.beginPath();ctx.moveTo(0,-r*.7);ctx.lineTo(r*.6,r*.5);ctx.lineTo(-r*.6,r*.5);ctx.closePath();ctx.stroke();ctx.beginPath();ctx.arc(0,r*.05,r*.12,0,TAU);ctx.stroke()}
+  else {ctx.beginPath();ctx.arc(0,0,r*.6,0,TAU);ctx.stroke();for(i=0;i<3;i++){ctx.beginPath();ctx.arc(0,0,r*(.15+i*.14),Math.PI*.1,Math.PI*.9);ctx.stroke()}}
+  ctx.restore();
+}
+
+function nodeIndex(id){for(var i=0;i<nodes.length;i++)if(nodes[i].id===id)return i;return -1}
+
+function draw(){
+  var cx=S/2, cy=S/2, R=S*0.31, rit=ritual(), n=nodes.length, i, j;
+  ctx.clearRect(0,0,S,S);
+  // ground glow
+  var g=ctx.createRadialGradient(cx,cy,0,cx,cy,S*.5);
+  g.addColorStop(0,'rgba(15,74,71,.38)');g.addColorStop(.55,'rgba(44,26,74,.22)');g.addColorStop(1,'rgba(6,8,11,0)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,S,S);
+
+  // motes
+  for(i=0;i<motes.length;i++){var mo=motes[i];var ang=mo.a+(REDUCE?0:t*mo.s*.4),rad=(.1+mo.r*.42)*S;
+    ctx.globalAlpha=.12+.3*mo.z*(.5+.5*Math.sin(t*.7+i));ctx.fillStyle=mo.z>.6?C.gold:C.teal;
+    ctx.beginPath();ctx.arc(cx+Math.cos(ang)*rad,cy+Math.sin(ang)*rad,.6+mo.z*1.1,0,TAU);ctx.fill()}
+  ctx.globalAlpha=1;
+
+  // faint ring guides
+  ctx.strokeStyle='rgba(208,166,79,.10)';ctx.lineWidth=1;
+  [R*.8,R,R*1.44].forEach(function(rr,k){ctx.setLineDash(k===2?[2,8]:[]);ctx.beginPath();ctx.arc(cx,cy,rr,0,TAU);ctx.stroke()});ctx.setLineDash([]);
+
+  // centre sigil
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(REDUCE?0:t*.05);ctx.strokeStyle='rgba(208,166,79,.35)';ctx.lineWidth=1;
+  var pts=9;ctx.beginPath();for(i=0;i<=pts;i++){var q=(i*4%pts)/pts*TAU-Math.PI/2;ctx.lineTo(Math.cos(q)*R*.34,Math.sin(q)*R*.34)}ctx.stroke();
+  ctx.beginPath();ctx.arc(0,0,R*.34,0,TAU);ctx.stroke();ctx.beginPath();ctx.arc(0,0,R*.2,0,TAU);ctx.stroke();ctx.restore();
+  ctx.fillStyle='rgba(217,210,192,.8)';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='500 '+Math.max(9,S*.019)+'px Cinzel,Georgia,serif';ctx.fillText(rit.name.toUpperCase(),cx,cy-2);
+  ctx.fillStyle='rgba(139,143,134,.9)';ctx.font='500 '+Math.max(9,S*.019)+'px "Cormorant Garamond",Georgia,serif';ctx.fillText(n+' Invocations',cx,cy+S*.026);
+
+  // Sacrament arc (inner)
+  if(rit.sac){var A=nodes[rit.sac.from],B=nodes[rit.sac.to];
+    ctx.strokeStyle='rgba(47,185,168,.55)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx,cy,R*.58,A.a-.12,B.a+.12);ctx.stroke();
+    var mid=(A.a+B.a)/2,pp=pol(mid,R*.58);ctx.fillStyle=C.teal;ctx.beginPath();ctx.arc(pp.x,pp.y,3,0,TAU);ctx.fill();
+    ctx.strokeStyle='rgba(47,185,168,.25)';ctx.lineWidth=1;[A,B].forEach(function(nd){var q=pol(nd.a,R*.58);ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(nd.x,nd.y);ctx.stroke()})}
+
+  // Sigil threads
+  for(i=0;i<rit.sig.length;i++){var sg=rit.sig[i],ni=nodeIndex(sg[1]);if(ni<0)continue;var sp=sigPos[sg[2]],nd=nodes[ni];
+    var active=(ni===sel);ctx.strokeStyle=active?'rgba(138,99,210,.8)':'rgba(138,99,210,.22)';ctx.lineWidth=active?1.6:1;
+    ctx.beginPath();ctx.moveTo(sp.x,sp.y);ctx.quadraticCurveTo(cx+(sp.x-cx)*.55,cy+(sp.y-cy)*.55,nd.x,nd.y);ctx.stroke()}
+
+  // Audio conduits
+  var inA=-80*Math.PI/180, outA=-100*Math.PI/180, segs=[];
+  segs.push(arcPts(inA,R*1.02,nodes[0].a,nodes[0].r,6));
+  for(i=0;i<n-1;i++)segs.push(arcPts(nodes[i].a,nodes[i].r,nodes[i+1].a,nodes[i+1].r,26));
+  segs.push(arcPts(nodes[n-1].a,nodes[n-1].r,outA+TAU,R*1.02,10));
+  ctx.lineCap='round';
+  for(i=0;i<segs.length;i++){
+    ctx.shadowColor=C.teal;ctx.shadowBlur=10;ctx.strokeStyle='rgba(47,185,168,.55)';ctx.lineWidth=2.2;strokePts(segs[i]);ctx.stroke();ctx.shadowBlur=0;
+    if(!REDUCE){for(j=0;j<3;j++){var u=(t*.22+j/3+i*.17)%1,pt=at(segs[i],u);ctx.fillStyle='rgba(217,255,246,'+(.35+.4*Math.sin(u*Math.PI))+')';ctx.beginPath();ctx.arc(pt.x,pt.y,1.8,0,TAU);ctx.fill()}}}
+  // IN / OUT
+  [[inA,'IN'],[outA,'OUT']].forEach(function(e){var p=pol(e[0],R*1.02);ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.PI/4);ctx.fillStyle=C.ink;ctx.strokeStyle=C.gold;ctx.lineWidth=1.4;ctx.fillRect(-4,-4,8,8);ctx.strokeRect(-4,-4,8,8);ctx.restore();
+    var l=pol(e[0],R*1.02+S*.045);ctx.fillStyle=C.gold;ctx.font='500 '+Math.max(9,S*.018)+'px Cinzel,Georgia,serif';ctx.textAlign='center';ctx.fillText(e[1],l.x,l.y)});
+
+  // Omen bindings
+  for(i=0;i<rit.binds.length;i++){var b=rit.binds[i],a1=nodeIndex(b[0]),b1=nodeIndex(b[1]);if(a1<0||b1<0)continue;
+    var A2=nodes[a1],B2=nodes[b1],mx=(A2.x+B2.x)/2,my=(A2.y+B2.y)/2,qx=cx+(mx-cx)*.2,qy=cy+(my-cy)*.2;
+    var hot=(a1===sel||b1===sel);
+    ctx.setLineDash([5,7]);ctx.lineDashOffset=REDUCE?0:-t*14;ctx.strokeStyle=hot?'rgba(176,140,240,.95)':'rgba(138,99,210,.5)';ctx.lineWidth=hot?1.8:1.2;
+    ctx.beginPath();ctx.moveTo(A2.x,A2.y);ctx.quadraticCurveTo(qx,qy,B2.x,B2.y);ctx.stroke();ctx.setLineDash([]);
+    var mxp=.25*A2.x+.5*qx+.25*B2.x,myp=.25*A2.y+.5*qy+.25*B2.y;
+    ctx.save();ctx.translate(mxp,myp);ctx.rotate(Math.PI/4);ctx.fillStyle=C.ink;ctx.strokeStyle=hot?C.gold:C.goldD;ctx.lineWidth=1.4;ctx.fillRect(-3.5,-3.5,7,7);ctx.strokeRect(-3.5,-3.5,7,7);ctx.restore()}
+
+  // Sigils
+  for(i=0;i<6;i++){var sp2=sigPos[i],lit=false;rit.sig.forEach(function(s){if(s[2]===i&&nodeIndex(s[1])===sel)lit=true});
+    ctx.fillStyle='rgba(12,9,20,.92)';ctx.strokeStyle=lit?C.violet:'rgba(138,99,210,.45)';ctx.lineWidth=lit?1.8:1.1;
+    ctx.beginPath();ctx.arc(sp2.x,sp2.y,sp2.r,0,TAU);ctx.fill();ctx.stroke();
+    sigilGlyph(i,sp2.x,sp2.y,sp2.r*.8,lit?'#c3a8ff':'#8a63d2',1)}
+
+  // Nodes
+  for(i=0;i<n;i++){var nd2=nodes[i],isSel=i===sel,isH=i===hover,nr=nd2.nr*(isSel?1.12:1);
+    var gg=ctx.createRadialGradient(nd2.x,nd2.y,0,nd2.x,nd2.y,nr*1.5);
+    gg.addColorStop(0,isSel?'rgba(208,166,79,.28)':'rgba(47,185,168,.16)');gg.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=gg;ctx.beginPath();ctx.arc(nd2.x,nd2.y,nr*1.5,0,TAU);ctx.fill();
+    var fg=ctx.createRadialGradient(nd2.x-nr*.3,nd2.y-nr*.35,0,nd2.x,nd2.y,nr);fg.addColorStop(0,'#17262a');fg.addColorStop(1,'#080c0f');
+    ctx.fillStyle=fg;ctx.strokeStyle=isSel?C.gold:(isH?'#e5c273':'rgba(208,166,79,.55)');ctx.lineWidth=isSel?2.2:1.5;
+    ctx.beginPath();ctx.arc(nd2.x,nd2.y,nr,0,TAU);ctx.fill();ctx.stroke();
+    glyph(nd2.id,nd2.x,nd2.y,nr*.5,isSel?C.gold:'#9be3d8',1);
+    // Omen arcs
+    var o1=omenVal(i,0),o2=omenVal(i,1);
+    ctx.lineWidth=2.4;ctx.lineCap='round';
+    ctx.strokeStyle='rgba(138,99,210,.22)';ctx.beginPath();ctx.arc(nd2.x,nd2.y,nr+6,0,TAU);ctx.stroke();
+    ctx.strokeStyle=C.violet;ctx.beginPath();ctx.arc(nd2.x,nd2.y,nr+6,-Math.PI/2,-Math.PI/2+o1*TAU);ctx.stroke();
+    ctx.lineWidth=1.8;ctx.strokeStyle='rgba(208,166,79,.2)';ctx.beginPath();ctx.arc(nd2.x,nd2.y,nr+11,0,TAU);ctx.stroke();
+    ctx.strokeStyle=C.gold;ctx.beginPath();ctx.arc(nd2.x,nd2.y,nr+11,-Math.PI/2,-Math.PI/2+o2*TAU);ctx.stroke();
+    // label
+    var dir={x:Math.cos(nd2.a),y:Math.sin(nd2.a)},lp={x:nd2.x+dir.x*(nr+S*.045),y:nd2.y+dir.y*(nr+S*.045)};
+    ctx.fillStyle=isSel?C.gold:C.bone;ctx.textAlign=dir.x>.35?'left':(dir.x<-.35?'right':'center');ctx.textBaseline=dir.y>.6?'top':(dir.y<-.6?'bottom':'middle');
+    ctx.font='500 '+Math.max(9,S*.02)+'px Cinzel,Georgia,serif';ctx.fillText(INV[nd2.id].name,lp.x,lp.y);
+  }
+}
+
+// ---------- DOM ----------
+function arc(cx,cy,r,a0,a1){var x0=cx+r*Math.cos(a0),y0=cy+r*Math.sin(a0),x1=cx+r*Math.cos(a1),y1=cy+r*Math.sin(a1);return 'M'+x0.toFixed(2)+' '+y0.toFixed(2)+' A'+r+' '+r+' 0 '+((a1-a0)>Math.PI?1:0)+' 1 '+x1.toFixed(2)+' '+y1.toFixed(2)}
+function knobEl(label,val){
+  var d=document.createElement('div');d.className='knob';d.tabIndex=0;d.setAttribute('role','slider');d.setAttribute('aria-label',label);d.setAttribute('aria-valuemin',0);d.setAttribute('aria-valuemax',100);
+  var a0=Math.PI*.75,a1=Math.PI*2.25;
+  d.innerHTML='<svg viewBox="0 0 58 58" aria-hidden="true"><path d="'+arc(29,29,22,a0,a1)+'" fill="none" stroke="#1d2a2c" stroke-width="4" stroke-linecap="round"/><path class="v" fill="none" stroke="#d0a64f" stroke-width="4" stroke-linecap="round"/><circle cx="29" cy="29" r="15" fill="#0a1012" stroke="#2c3b3d"/><line class="p" x1="29" y1="29" x2="29" y2="17" stroke="#d9d2c0" stroke-width="2" stroke-linecap="round"/></svg><label>'+label+'</label><output></output>';
+  var v=d.querySelector('.v'),p=d.querySelector('.p'),o=d.querySelector('output');
+  function set(x){val=Math.max(0,Math.min(1,x));var a=a0+(a1-a0)*val;v.setAttribute('d',arc(29,29,22,a0,Math.max(a0+.001,a)));p.setAttribute('transform','rotate('+((a-Math.PI*1.5)*180/Math.PI)+' 29 29)');o.textContent=Math.round(val*100);d.setAttribute('aria-valuenow',Math.round(val*100))}
+  set(val);
+  var sy=null,sv=0;
+  d.addEventListener('pointerdown',function(e){sy=e.clientY;sv=val;d.setPointerCapture(e.pointerId)});
+  d.addEventListener('pointermove',function(e){if(sy!==null)set(sv+(sy-e.clientY)/160)});
+  d.addEventListener('pointerup',function(){sy=null});
+  d.addEventListener('keydown',function(e){if(e.key==='ArrowUp'||e.key==='ArrowRight'){set(val+.02);e.preventDefault()}if(e.key==='ArrowDown'||e.key==='ArrowLeft'){set(val-.02);e.preventDefault()}});
+  return d;
+}
+
+var drawer=document.getElementById('drawer'), omenBars=[];
+function buildDrawer(){
+  var rit=ritual(), nd=nodes[sel], inv=INV[nd.id];
+  drawer.innerHTML='';
+  var head=document.createElement('div');head.innerHTML='<div class="fn">'+inv.fn+'</div><h2>'+inv.name+'</h2><p>'+inv.line+'</p>';drawer.appendChild(head);
+  var kn=document.createElement('div');kn.className='knobs';inv.knobs.forEach(function(k){kn.appendChild(knobEl(k[0],k[1]))});drawer.appendChild(kn);
+  var s1=document.createElement('div');s1.className='sec';s1.textContent='Omens it publishes';drawer.appendChild(s1);
+  omenBars=[];
+  inv.omens.forEach(function(name,k){var r=document.createElement('div');r.className='omen';r.innerHTML='<span>'+name+'</span><div class="track"><u></u></div><output></output>';drawer.appendChild(r);omenBars.push({k:k,u:r.querySelector('u'),o:r.querySelector('output')})});
+  var s2=document.createElement('div');s2.className='sec';s2.textContent='Threads on this Invocation';drawer.appendChild(s2);
+  var bl=document.createElement('div');bl.className='bindings';var any=false;
+  if(rit.sac&&(sel===rit.sac.from||sel===rit.sac.to)){any=true;bl.insertAdjacentHTML('beforeend','<div class="bind sac"><b>Sacrament · '+rit.sac.name+'</b>'+rit.sac.parts+' act as one slot and can be unpacked.</div>')}
+  rit.binds.forEach(function(b){if(nodes[sel].id===b[0]||nodes[sel].id===b[1]){any=true;bl.insertAdjacentHTML('beforeend','<div class="bind"><b>'+b[2]+'</b>'+b[3]+'</div>')}});
+  rit.sig.forEach(function(s){if(s[1]===nd.id){any=true;bl.insertAdjacentHTML('beforeend','<div class="bind" style="border-color:#4a3578"><b style="color:#b79bf0">Sigil · '+s[0]+'</b>bound to '+inv.knobs[Math.min(inv.knobs.length-1,s[2]%inv.knobs.length)][0]+'.</div>')}});
+  if(!any)bl.insertAdjacentHTML('beforeend','<div class="bind"><b>No special Binding</b>It still reads and publishes Omens on the shared bus.</div>');
+  drawer.appendChild(bl);
+}
+function buildSigils(){
+  var el=document.getElementById('sigs');el.innerHTML='';
+  SIGILS.forEach(function(s,i){var bound=ritual().sig.filter(function(x){return x[2]===i}).map(function(x){return INV[x[1]].name});
+    var d=document.createElement('div');d.className='sig';d.innerHTML='<b>'+s+'</b><i>'+SIGNOTE[s]+'</i><i style="color:#b79bf0">→ '+(bound.join(', ')||'unbound')+'</i><div class="bar"><u></u></div>';el.appendChild(d)});
+}
+function sigBars(){var bars=document.querySelectorAll('.sig .bar u');for(var i=0;i<bars.length;i++){bars[i].style.width=(18+70*(.5+.5*Math.sin(t*(.5+i*.2)+i*2)))+'%'}}
+function buildChips(){
+  var el=document.getElementById('chips');el.innerHTML='';
+  RITUALS.forEach(function(r,i){var b=document.createElement('button');b.className='chip';b.type='button';b.textContent=r.name;b.setAttribute('aria-pressed',i===cur);b.onclick=function(){cur=i;sel=0;layout();buildChips();buildDrawer();buildSigils()};el.appendChild(b)});
+}
+
+function pick(e){var r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*S/r.width,y=(e.clientY-r.top)*S/r.height;
+  for(var i=0;i<nodes.length;i++){var dx=x-nodes[i].x,dy=y-nodes[i].y;if(dx*dx+dy*dy<Math.pow(nodes[i].nr*1.5,2))return i}return -1}
+canvas.addEventListener('pointermove',function(e){hover=pick(e)});
+canvas.addEventListener('pointerleave',function(){hover=-1});
+canvas.addEventListener('click',function(e){var i=pick(e);if(i>=0){sel=i;buildDrawer()}});
+
+var last=0;
+function frame(ts){
+  if(!REDUCE)t=ts/1000;else t=2;
+  draw();
+  for(var i=0;i<omenBars.length;i++){var v=omenVal(sel,omenBars[i].k);omenBars[i].u.style.width=(v*100)+'%';omenBars[i].o.textContent=v.toFixed(2)}
+  if(ts-last>120){sigBars();last=ts}
+  if(!REDUCE)requestAnimationFrame(frame);
+}
+function start(){resize();buildChips();buildDrawer();buildSigils();requestAnimationFrame(frame)}
+window.addEventListener('resize',function(){resize();if(REDUCE)requestAnimationFrame(frame)});
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(start);
+})();
+</script>

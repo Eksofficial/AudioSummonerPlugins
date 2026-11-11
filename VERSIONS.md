@@ -55,6 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.2.0 |
 | | | Plate | 1.1.0 |
 | | | Undercroft | 1.0.0 |
+| | | Conflux | 1.0.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.4.0 |
 | Loudmark | 1.1.0 | Sporedom | 1.1.0 |
 | Masonry | 1.2.0 | | |
@@ -64,6 +65,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Conflux 1.0.0 (2026-11-11, new, free; group `alternative`; not built or auditioned yet)
+- **Conflux**: a modular FX plugin of nine occult Invocations on a radial ring of eight places; sound travels clockwise, in and out at the top. **The Void** (reverb that swallows the dry sound; Depth, Hunger, Hold, Bloom, Dark), **The Echo** (delay of ageing ghosts that spawn on hits; Time, Spawn, Lifespan, Drift, Decay), **Corruption** (a transfer curve damaged by the sound; Drive, Rot, Purify, Tone; PURIFY button), **The Many** (a choir of up to 8 voices with personalities), **Disturbance** (a flanger comb with mass, dragged by an outside force), **Displacement** (a phaser that also moves sound between middle and sides), **The Veil** (a filter that conceals the loudest bands), **Fragmentation** (granular from the input or the Echo's ghosts) and **Suppression** (a compressor that restrains the whole Ritual or the effect of one Invocation). An Invocation stands in the ring once; each has its own Mix.
+- **Omens**: every Invocation publishes two live values (shown as arcs round it). **Ten Bindings** read them when both Invocations stand in the ring (Echo to Void, Corruption to Veil, Fragmentation to The Many, Suppression to Void, Echo to Fragmentation, Void to Disturbance, Corruption to Echo, The Many to Displacement, Veil to Suppression, Displacement to Void); each is a switch (click its diamond on the ring). **Six Sigils** (Heartbeat, Hunger, Whisper, Eclipse, Pact, Tide) each push one chosen control up or down (Depth, Rate; click a Sigil twice to choose its target). **8 Sacraments** place a fixed pair or trio of Invocations with settings and their Bindings. 14 Manifestations (presets).
+- The editor (a Rite, `SkRite.h`) is a custom radial Covenant: drag an Invocation to swap places, click an empty place to call one, right-click to send one away. Its mockup is `docs/conflux-mockup.html`.
+- Offline test (`tests/conflux_test.cpp`) passes: each Invocation alone, all 14 presets, all controls at maximum and minimum with a full ring, 40 random Rituals (random rings, knobs, Bindings and Sigils): no NaN, peaks under the ceiling; seeds repeat and differ; the tail dies away in silence; every Binding changes the sound and does nothing with one side missing; Sigils move their control; Suppression's target changes the result. CPU: a full ring of 8 Invocations about 1.1 us per sample (about 5.6% of one core at 48 kHz).
+- Kit unchanged. New group `plugins/alternative/` with `build-alternative.yml` (manual dispatch only). The engine is plain C++; the editor was syntax-checked against JUCE 8.0.6 but not built or run (first CI build is its first link). Not yet in: neighbours bleeding Omens into each other, Eclipse gating other Sigils, an export chip.
 
 ### Congregation 1.3.0: your voice sings (2026-11-10, not built or auditioned yet)
 - **Your Voice**: drop a recording of a voice on the circle (or LOAD VOICE / FORGET VOICE in the settings) and the congregation sings it. In small background steps it reads the recording in 20 ms hops (level and YIN pitch), picks the steadiest, most voiced stretch (about 0.8 s), makes a seamless loop of it (an equal-power crossfade whose tail is slid in phase to the best match) and plays it into one ring. Every person reads the ring through their own pitch shifter, at the ratio of their note to the voice's pitch (folded to within about a fifth, then their own octave), with a slow chorus drift in delay; Fervour, Swell, Cadence, Distance, Discord, Key and Scale shape it as they do the invented voices (whisper stays breath, murmur is the voice in syllables, chant is it held). The recording is saved with the session (up to 20 s) and BIND LOOP renders with it. The voice ring is drawn round your heart.
