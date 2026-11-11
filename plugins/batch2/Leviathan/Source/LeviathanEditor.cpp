@@ -401,7 +401,7 @@ void LeviMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pDepth
 //==============================================================================
 LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
     : Editor (p, { "Levia", "than", "one sound below the surface",
-                   "LEVIATHAN", "UNDERWATER WORLD", { "WATER", "LIFE", "ENCOUNTER", "SPACE", "OUTPUT" }, sk::ui::Emblem::tentacle, 1 }),
+                   "LEVIATHAN", "UNDERWATER WORLD", { "WATER", "LIFE", "OUTPUT" }, sk::ui::Emblem::tentacle, 1 }),
       typed (p), map (p)
 {
     setMap (map);
@@ -412,48 +412,27 @@ LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
     knob (pWhale, "Whales");
     knob (pCreatureLevel, "Creature");
 
-    // (Submerge, Depth, Muffle and Whale Song live on the big knobs only)
-    heading (0, "WATER");
+    // (Submerge, Depth, Muffle, Whales and Creature live on the big knobs; the tabs hold the few that are left.
+    //  Sonar, answers, the encounter and the rest are set by the presets.)
+    heading (0, "THE WATER");
+    choices (0, pSpace, 3);
+    row (0, pTail);
     row (0, pPressure);
-    row (0, pWobble);
-    heading (0, "VOICES OF THE DEEP");
-    row (0, pUndertow);
-    row (0, pSiren);
     button (0, "CALL A WHALE", [this] { typed.sendCommand (cmdWhale); });
 
-    heading (1, "CREATURE");
+    heading (1, "THE CREATURE");
     choices (1, pCreature, 3);
-    row (1, pCreatureLevel, "Level");
     row (1, pCreatureDist, "Distance");
-    row (1, pCurrent);
     button (1, "CALL IT", [this] { typed.sendCommand (cmdCall); });
-    heading (1, "SONAR");
-    row (1, pSonar, "Level");
-    row (1, pSonarRate, "Every");
-    row (1, pSonarRange, "Range");
+    button (1, "SUMMON", [this] { typed.sendCommand (cmdRise); });
     button (1, "PING", [this] { typed.sendCommand (cmdPing); });
 
-    heading (2, "ANSWERS");
-    choices (2, pAnswer, 3);
-    toggle (2, pCreatureFeed);
-    heading (2, "ENCOUNTER");
-    choices (2, pEncounter, 3);
-    row (2, pEncTime, "Length");
-    row (2, pCoil);
-    row (2, pSurge);
-    button (2, "SUMMON", [this] { typed.sendCommand (cmdRise); });
-
-    heading (3, "SPACE");
-    choices (3, pSpace, 3);
-    row (3, pTail);
-    row (3, pSpaceSounds);
-
-    heading (4, "OUTPUT");
-    row (4, pWidth);
-    row (4, pDry);
-    row (4, pCeiling);
-    outputSection (4);
-    button (4, "RESEED", [this] { typed.reroll(); });
+    heading (2, "OUTPUT");
+    row (2, pWidth);
+    row (2, pDry);
+    row (2, pCeiling);
+    outputSection (2);
+    button (2, "RESEED", [this] { typed.reroll(); });
 
     finish();
 }

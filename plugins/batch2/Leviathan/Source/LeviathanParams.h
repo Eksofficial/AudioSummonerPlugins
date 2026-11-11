@@ -100,6 +100,22 @@ namespace lvt
             { "Ragnarok Tide",     { { pDepth, 30 }, { pMuffle, 60 }, { pPressure, 80 }, { pCreature, 2 }, { pCreatureLevel, 90 }, { pCreatureDist, 150 }, { pAnswer, 0 },
                                      { pEncounter, 2 }, { pEncTime, 15 }, { pCoil, 80 }, { pSurge, 100 }, { pUndertow, 70 }, { pCurrent, 90 }, { pTail, 12.0f },
                                      { pWhale, 60 }, { pSiren, 30 }, { pWidth, 130 } } },
+            // ---- 1.5: more places to be
+            { "Shallow Reef",       { { pSpace, 1 }, { pDepth, 5 }, { pMuffle, 30 }, { pWobble, 55 }, { pSpaceSounds, 50 }, { pCreature, 0 }, { pTail, 1.4f }, { pWhale, 8 } } },
+            { "Open Ocean Swell",   { { pDepth, 15 }, { pMuffle, 45 }, { pPressure, 35 }, { pWobble, 40 }, { pCreature, 0 }, { pTail, 4.0f }, { pWhale, 35 }, { pCurrent, 50 } } },
+            { "Whale Pod Passing",  { { pDepth, 50 }, { pMuffle, 50 }, { pWhale, 100 }, { pCreature, 0 }, { pTail, 6.0f }, { pSpaceSounds, 15 } } },
+            { "Submarine Hull",     { { pSpace, 2 }, { pDepth, 90 }, { pMuffle, 65 }, { pPressure, 55 }, { pSonar, 60 }, { pSonarRate, 3 }, { pSonarRange, 250 }, { pCreature, 0 }, { pTail, 1.8f } } },
+            { "Shipwreck Creaks",   { { pSpace, 3 }, { pDepth, 35 }, { pMuffle, 55 }, { pSpaceSounds, 90 }, { pCreature, 0 }, { pTail, 3.0f }, { pWhale, 0 } } },
+            { "Frozen Underside",   { { pSpace, 4 }, { pDepth, 6 }, { pMuffle, 55 }, { pSpaceSounds, 75 }, { pTail, 5.5f }, { pCreature, 0 }, { pWhale, 20 } } },
+            { "Kelp Whispers",      { { pSpace, 1 }, { pDepth, 10 }, { pMuffle, 40 }, { pCreature, 3 }, { pCreatureLevel, 60 }, { pCreatureDist, 30 }, { pAnswer, 0 }, { pTail, 2.0f } } },
+            { "Something Follows",  { { pDepth, 45 }, { pMuffle, 60 }, { pCreature, 4 }, { pCreatureLevel, 70 }, { pCreatureDist, 70 }, { pAnswer, 2 }, { pEncounter, 1 }, { pCoil, 25 }, { pTail, 5.0f } } },
+            { "Deep One Chorus",    { { pDepth, 70 }, { pMuffle, 70 }, { pCreature, 4 }, { pCreatureLevel, 80 }, { pCreatureDist, 100 }, { pAnswer, 0 }, { pTail, 6.5f }, { pWhale, 25 } } },
+            { "Leviathan Passes",   { { pDepth, 100 }, { pMuffle, 75 }, { pPressure, 50 }, { pCreature, 2 }, { pCreatureLevel, 85 }, { pCreatureDist, 160 }, { pAnswer, 3 }, { pEncounter, 2 }, { pEncTime, 45 }, { pCoil, 30 }, { pTail, 8.0f } } },
+            { "Bathysphere",        { { pDepth, 140 }, { pMuffle, 75 }, { pPressure, 70 }, { pSonar, 40 }, { pSonarRate, 6 }, { pCreature, 1 }, { pCreatureLevel, 40 }, { pTail, 3.5f }, { pSpaceSounds, 45 } } },
+            { "Calm Surface Below",  { { pSubmerge, 80 }, { pDepth, 3 }, { pMuffle, 35 }, { pWobble, 45 }, { pCreature, 0 }, { pTail, 1.8f }, { pWhale, 12 }, { pDry, 20 } } },
+            { "Pressure Dream",     { { pDepth, 55 }, { pMuffle, 70 }, { pPressure, 90 }, { pWobble, 80 }, { pUndertow, 40 }, { pCreature, 0 }, { pTail, 6.0f } } },
+            { "Sirens at Dusk",     { { pDepth, 12 }, { pMuffle, 40 }, { pSiren, 100 }, { pCreature, 3 }, { pCreatureLevel, 45 }, { pTail, 6.0f }, { pWhale, 10 } } },
+            { "Abyssal Silence",    { { pDepth, 190 }, { pMuffle, 90 }, { pPressure, 40 }, { pCreature, 0 }, { pTail, 12.0f }, { pSpaceSounds, 30 }, { pWhale, 5 } } },
         };
         return p;
     }

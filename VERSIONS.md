@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.3.0 | Gauntlet | 1.5.0 |
 | Upmix71 | 1.3.0 | Castbound | 1.2.0 |
-| Matterize | 1.3.1 | Leviathan | 1.4.0 |
+| Matterize | 1.3.1 | Leviathan | 1.5.0 |
 | Warband | 1.5.0 | Loot | 1.1.0 |
 | Beastiary | 1.4.0 | Lich | 1.7.0 |
 | Siegecraft | 1.10.0 | | |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Leviathan 1.5.0**: the window is reduced to three tabs (WATER, LIFE, OUTPUT) beside the five big knobs; sonar, answers, encounter, coil, surge, current and space sounds are left to the presets (parameters unchanged); 15 more presets (39 in all). New offline smoke test (all presets finite, bounded, repeatable).
 - **Warband 1.5.0**: 20 more presets (51 in all): Night Watch Muster, Whispering Host, Roaring Stands, Small Mob, Gate Assault, Cavalry Thunder, Dwarven Hall Chant, Goblin Rabble, Distant Drums of Men, Sacred Procession, Pirate Crew, Rain-Soaked Camp, Cultists at Prayer, Border Patrol, Beast Riders, Rooftop Rebels, Cheering Village, Frozen March, Phantom Legion Close, Hordes Beyond the Hills. Made as variations of the existing ones. The polish pass (smoothing, click-free bypass) is not started. Art unchanged.
 - **Loudmark 1.2.0**: twelve more loudness targets (Apple Music, Podcast, AES streaming, Netflix, Film, ARIB TR-B32, Audiobook, VR, Trailer, Quiet game, Loud master, Broadcast news), added after Custom so saved choices keep their meaning.
 - **Lich 1.7.0**: cleaner: the Rasp, second-voice, Death Growl, Roar, Vocal Fry and Gargle saturators are driven about a third as hard as before; Rasp defaults to 15% and Rot to 6%; the Undead and Demonic presets use roughly half the Rasp, 60% of the Growl and half the Rot; 16 new "Clean:" presets. New offline smoke test (all 48 presets finite, bounded, repeatable); how much cleaner it sounds is for your ears.
