@@ -420,7 +420,8 @@ namespace cng
                     double r = fChant / (voiceHz > 0.0 ? voiceHz : rootHz);
                     while (r < 0.75) r *= 2.0;
                     while (r >= 1.5) r *= 0.5;
-                    r *= std::pow (2.0, m.octave / 12.0);
+                    // low and creepy: everyone sings at least an octave under the recording, none above it
+                    r *= 0.5 * std::pow (2.0, std::min (0.0, m.octave) / 12.0);
                     m.vRatio += (r - m.vRatio) * (snap ? 1.0 : 0.1);
                     m.vSh.setWindow (0.05 * sr);
                     m.vSh.setRatio (m.vRatio);
