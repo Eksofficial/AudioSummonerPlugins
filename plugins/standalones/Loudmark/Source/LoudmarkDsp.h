@@ -35,7 +35,9 @@ struct Spec
     float toleranceLU;
 };
 
-enum SpecIndex { kSpecEbuR128 = 0, kSpecAtscA85, kSpecConsole, kSpecHandheld, kSpecStreaming, kSpecCustom, kNumSpecs };
+enum SpecIndex { kSpecEbuR128 = 0, kSpecAtscA85, kSpecConsole, kSpecHandheld, kSpecStreaming, kSpecCustom,
+                 // 1.2: more standards and targets, after Custom so saved sessions keep their choice
+                 kSpecAppleMusic, kSpecPodcast, kSpecAes, kSpecNetflix, kSpecFilm, kSpecAribB32, kSpecAudiobook, kSpecVr, kSpecTrailer, kSpecQuietGame, kSpecLoudMaster, kSpecBroadcastNews, kNumSpecs };
 
 inline constexpr Spec kSpecs[kNumSpecs] = {
     { "EBU R128",          -23.0f, -1.0f, 0.5f },
@@ -44,6 +46,18 @@ inline constexpr Spec kSpecs[kNumSpecs] = {
     { "Handheld / mobile", -16.0f, -1.0f, 2.0f },
     { "Streaming",         -14.0f, -1.0f, 1.0f },
     { "Custom",            -23.0f, -1.0f, 1.0f }, // defaults; values come from setSpec()
+    { "Apple Music / Sound Check", -16.0f, -1.0f, 1.0f },
+    { "Podcast / spoken word",     -16.0f, -1.0f, 1.0f },
+    { "AES streaming (TD1004)",    -18.0f, -1.0f, 1.0f },
+    { "Netflix (dialogue-gated)",  -27.0f, -2.0f, 2.0f },
+    { "Film mix / dub stage",      -27.0f, -2.0f, 2.0f },
+    { "ARIB TR-B32 (Japan TV)",    -24.0f, -1.0f, 1.0f },
+    { "Audiobook (ACX approx.)",   -20.0f, -3.0f, 2.0f },
+    { "VR / spatial (-18)",        -18.0f, -1.0f, 2.0f },
+    { "Trailer / promo (-18)",     -18.0f, -1.0f, 1.0f },
+    { "Quiet game (dynamic, -26)", -26.0f, -1.0f, 2.0f },
+    { "Loud master (-9)",           -9.0f, -1.0f, 1.0f },
+    { "Broadcast news (-24)",      -24.0f, -2.0f, 1.0f },
 };
 
 enum Mode { kModeMeter = 0, kModeMatch = 1, kModeRide = 2 };
