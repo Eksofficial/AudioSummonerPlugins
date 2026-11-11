@@ -385,7 +385,7 @@ namespace chn
             A = P (pAmount) * 0.01;
             rPitch = P (pPitch); rTone = P (pTone); rLevel = P (pLevel);
             rDecay = P (pDecay) * 0.01; rStereo = P (pStereo) * 0.01; rTime = P (pTiming); rAttack = P (pAttack) * 0.01;
-            thr = std::pow (10.0, (18.0 - 0.13 * P (pSens)) / 20.0);
+            thr = std::pow (10.0, (2.0 + 18.0 * std::pow (1.0 - P (pSens) * 0.01, 1.6)) / 20.0);   // 1.1: 100% catches nearly every hit (2 dB over the slow envelope), 50% about 8 dB, 0% only the big ones
             holdSamp = (int) (P (pHold) * 0.001 * sr);
             floorLin = std::pow (10.0, P (pFloor) / 20.0);
             minDist = 0.6 * P (pNoRepeat) * 0.01;

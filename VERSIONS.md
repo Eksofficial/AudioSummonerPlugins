@@ -48,7 +48,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ouroboros | 1.3.0 |
 | | | Farcall | 1.3.0 |
 | | | Penrose | 1.1.0 |
-| | | Changeling | 1.1.0 |
+| | | Changeling | 1.2.0 |
 | | | Wayfarer | 1.1.0 |
 | | | Alembic | 1.1.0 |
 | | | Distance | 1.0.1 |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Changeling 1.2.0**: the variation is audible by default (Amount 80%, Pitch 350 ct, Tone 6 dB, Level 4 dB, Decay 55%, Stereo 35%, Timing 4 ms, Attack 45%); **Sensitivity** now behaves as it reads: 100% catches almost every hit (2 dB over the slow envelope), 50% about 8 dB (it was 11.5), 0% only the big ones (20 dB). Offline test passes.
 - **Castbound 1.3.0**: easier to read: the stage labels (THE CASTER / TARGET, RECORDING, stage names, length) are about 30% bigger; 16 more spells (31 in all), including Incoming ones. New offline smoke test casts every preset (finite, bounded, repeatable).
 - **Siegecraft 1.11.0**: the window opens twice as large (kit trait `kDefaultUiScale`).
 - **Legion 2.5.0**: the window opens twice as large (new opt-in kit trait `kDefaultUiScale`; saved projects keep their own size, and you can still resize from 70% to 250%).
