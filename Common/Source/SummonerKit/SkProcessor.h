@@ -182,6 +182,9 @@ namespace sk
     // it accepts MIDI and has no audio input unless the host enables the optional one.
     template <class X, class = void> struct IsInstrument : std::false_type {};
     template <class X> struct IsInstrument<X, std::void_t<decltype (X::isInstrument)>> : std::bool_constant<X::isInstrument> {};
+    // Opt-in: a Traits type may declare `static constexpr float kDefaultUiScale = 2.0f;` to open its window larger by default
+    template <class X, class = void> struct HasDefaultUiScale : std::false_type {};
+    template <class X> struct HasDefaultUiScale<X, std::void_t<decltype (X::kDefaultUiScale)>> : std::true_type {};
 
     // Does the engine take MIDI? (optional Dsp::midiEvent (type, channel, d1, d2))
     template <class D, class = void> struct HasMidi : std::false_type {};
@@ -210,6 +213,7 @@ namespace sk
               apvts (*this, nullptr, juce::Identifier (juce::String (T::name()).removeCharacters (" ")), createLayout())
         {
             licensed.store (licensedFor<T>());
+            if constexpr (HasDefaultUiScale<T>::value) uiScale = T::kDefaultUiScale;
             state = &apvts;
             for (int i = 0; i < N + 3; ++i)
                 raw[(size_t) i] = apvts.getRawParameterValue (info (i).id);
@@ -799,7 +803,7 @@ namespace sk
                 extra = tree.getProperty ("extra").toString();
                 tree.removeProperty ("extra", nullptr);
             }
-            uiScale = juce::jlimit (0.7f, 2.5f, (float) (double) tree.getProperty ("uiScale", 1.0));
+            uiScale = juce::jlimit (0.7f, 2.5f, (float) (double) tree.getProperty ("uiScale", (double) uiScale));
             tree.removeProperty ("uiScale", nullptr);
             apvts.replaceState (tree);
             undoStack.clear(); redoStack.clear(); undoSnap.clear();

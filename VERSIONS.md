@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.3.1 | Leviathan | 1.5.0 |
 | Warband | 1.5.0 | Loot | 1.1.0 |
 | Beastiary | 1.4.0 | Lich | 1.7.0 |
-| Siegecraft | 1.10.0 | | |
+| Siegecraft | 1.11.0 | | |
 | Haunt | 1.3.0 | Portal | 1.3.0 |
 | Incant | 1.2.0 | Gnomicide | 1.4.0 |
 | Hearth | 1.4.0 | Mimic | 1.6.0 |
@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.1.0 |
 | | | Polymorph | 1.8.0 |
 | Descent | 1.3.0 | SirLongbody | 1.3.0 |
-| Legion | 2.4.0 | Corruption | 1.3.0 |
+| Legion | 2.5.0 | Corruption | 1.3.0 |
 | Inferno | 1.3.0 | Congregation | 1.4.0 |
 | Liturgy | 1.2.1 | Ono | 1.2.0 |
 | Harbinger | 1.2.0 | Grindstone | 1.2.0 |
@@ -68,6 +68,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Siegecraft 1.11.0**: the window opens twice as large (kit trait `kDefaultUiScale`).
+- **Legion 2.5.0**: the window opens twice as large (new opt-in kit trait `kDefaultUiScale`; saved projects keep their own size, and you can still resize from 70% to 250%).
 - **Weathercaller 1.3.1**: retired from the build (folded into Haunt 1.3.0 as the optional weather bed). The source stays in the repo; Haunt includes its engine.
 - **Haunt 1.3.0**: **Weathercaller is folded in** as an optional weather bed (new parameters Weather, Wind, Rain, Thunder and a STRIKE button; Weather 0 is off and the reverb is as before): it is Weathercaller's engine on its default settings, its shelter follows the Space, and it hides the seams of the tail. Three presets use it (Storm Over the Crypt, Wind in the Abyss, Rain on the Cathedral). **Whispers are quieter and darker**: the noise vocoder is about half as loud and its noise is low-passed, so they whisper instead of hissing. New offline smoke test (all presets, and the weather bed makes sound with no input and nothing when off).
 - **Distance 1.0.1**: retired from the build (merged into Farcall 1.3.0: Motion, GO, Doppler). The source stays in the repo.

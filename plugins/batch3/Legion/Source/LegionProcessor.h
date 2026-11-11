@@ -10,6 +10,7 @@ struct LegionTraits
     using View = lgn::Dsp::View;
     static constexpr int kNumParams = lgn::kNumParams;
     static constexpr bool hasMemory = true;   // your sounds are saved with the session
+    static constexpr float kDefaultUiScale = 2.0f;   // opens twice as large
     static constexpr int kCeilingParam = lgn::pCeiling;
     static const sk::ParamInfo* params() { return lgn::kParams; }
     static const std::vector<sk::Preset>& presets() { return lgn::presets(); }
