@@ -39,6 +39,7 @@ before opening its headers; open only the parts a task needs.
 - Vessel (EQ + compressor + transient shaper in one liquid vessel, with Storm; loudness side after BOOM Library Uberloud; group `alternative`, docs in `CANTRIPS.md`): 1.0.0 written (engine tested offline; editor syntax-checked only). To do: a first build, Link, then audition. It overlaps Sieve at high Focus.
 
 ## Where things are
+- UI look: `docs/design-system/README.md` (tokens in `tokens.json`, a page per control in `components/`). Read it before any editor or UI work and use its token names. Don't restyle existing plugins unprompted.
 - Docs in `docs/`: `NEW_PLUGINS.md` (Batch I: Beastiary, Siegecraft, Haunt,
   Incant, Hearth, Weathercaller), `BATCH2_PLUGINS.md`, `BATCH3_PLUGINS.md`
   (Descent, Legion, Inferno), `BATCH4_PLUGINS.md` (Liturgy, Harbinger), `DAW_SETUP.md` (VST3 categories, descriptions, REAPER tags file, Live tags), `STANDALONES.md` (Downmix Check, Loudmark, Masonry, Pan71, Hollow, Ambience Bed), `CONJURE.md` (Conjure, the instrument: plan, decisions and status), `CANTRIPS.md` (the small ones, and Cantrips II:
