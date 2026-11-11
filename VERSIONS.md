@@ -67,6 +67,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ## Changelog
 Newest first.
 
+### Descent out of the build (2026-11-11)
+- Descent is no longer built: its include is gone from `CMakeLists.txt`, its input and job from `build-batch3.yml`, its line from `Common/descriptions.cmake` and `docs/DAW_SETUP.md`. The source stays in `plugins/batch3/Descent` (version stays 1.2.2).
+
 ### UI review fixes 2 (2026-11-11, pushed; not built or auditioned yet)
 - **Behemoth 1.7.1**: fixed a hang in the scene render. `hash2` multiplied signed ints (overflow, undefined behaviour); an optimised build never left the star loop. It now uses unsigned arithmetic (same values).
 - **Rites (Changeling 1.5.1, Conflux 1.10.1, Congregation 1.7.1, Corruption 1.6.1, Farcall 1.7.1, Grindstone 1.5.1, Ono 1.5.1, Ouroboros 1.6.1, Penrose 1.4.1, Plate 1.5.1, Quarrel 1.6.1, Tongues 1.5.1, Undercroft 1.4.1, Vessel 1.4.1)**: `SkRite.h`: main buttons 12.5 px with less tracking (were 11.5), the status line 11 px (was 10).

@@ -18,7 +18,6 @@ set(SUMMONER_DESC_Leviathan "Underwater effect: depth, pressure, sonar and a cre
 set(SUMMONER_DESC_Loot "Any short sound becomes a game loot, coin or level-up jingle")
 set(SUMMONER_DESC_Lich "Undead and monster voice designer: ghoul, wraith, demon, dragon")
 set(SUMMONER_DESC_Portal "3D panner that carries a sound from our world into another realm")
-set(SUMMONER_DESC_Descent "A roguelite where enemies curse your sound and your effect chain cures it")
 set(SUMMONER_DESC_Legion "An army on the march around you, built from your own sounds")
 set(SUMMONER_DESC_Bonecrawl "A tiny dungeon crawl where the gear you find is the effect")
 set(SUMMONER_DESC_Bramble "Bush and foliage foley from thousands of tiny leaf contacts")
