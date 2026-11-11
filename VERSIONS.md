@@ -53,7 +53,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Alembic | 1.1.0 |
 | | | Distance | 1.0.1 |
 | | | Quarrel | 1.3.0 |
-| | | Plate | 1.1.0 |
+| | | Plate | 1.2.0 |
 | | | Undercroft | 1.1.0 |
 | | | Conflux | 1.7.1 |
 | | | Vessel | 1.1.0 |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Plate 1.2.0**: **sample based, if you want it**: three banks of up to four of your own recordings (LOAD CONTACTS, LOAD RUSTLE and LOAD CREAKS in the settings, CLEAR MY SOUNDS to go back) play instead of the synthesised sound: contacts are played at a pitch and level set by Weight, Effort and the gear; rustle is played as grains of your recordings under the movement; creaks are played whole. New parameter Your Sounds (default 100%) blends between your sounds and the built-in ones (0 is exactly as before; a bank with nothing loaded always uses the built-in sound). Your sounds are saved with the session and used in the exported variations. New test `tests/t_samples.cpp` (each bank is heard, Your Sounds 0 is the old sound, finite and bounded); the old test passes. Syntax-checked against JUCE. No recordings ship with it.
 - **Masonry 1.4.0**: Open air walls (west, east, north, south) are no longer silent: they send back a faint, dull echo from a far wall, trees or buildings 24 m further out (reflectance 55%, rounded off above 3 kHz), so a courtyard or a cave mouth has an echo. The listener and source stay inside the room. New test (open air walls echo late and faintly; closed rooms unchanged); the old tests pass.
 - **Conflux 1.7.1**: the Grimoire (preset browser) has no search box either; categories and favourites remain.
 - **Haunt 1.3.1**: retired from the build (folded into Farcall 1.4.0, simplified). The source stays; Farcall includes its engine.

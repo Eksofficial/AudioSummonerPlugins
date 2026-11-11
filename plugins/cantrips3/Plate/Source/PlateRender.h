@@ -14,8 +14,32 @@ namespace plt
 {
     inline int variationSeed (int seed, int k) { return (seed - 1 + k) % 9999 + 1; }
 
+    // your sounds, as the processor keeps them (packed: rate, slots, then length / peak / flag per slot; the audio slot after slot),
+    // into a private engine at its own rate
+    inline void loadPackedMemory (Dsp& d, double sr, const std::vector<float>& audio, const std::vector<float>& meta)
+    {
+        if (meta.size() < 5) return;
+        const double ratio = (meta[0] > 1000.0f ? meta[0] : 48000.0) / sr;
+        const int inSlots = std::min ((int) meta[1], (int) (meta.size() - 2) / 3), cap = d.memSlotCap();
+        auto& A = d.memAudio(); auto& M = d.memMeta();
+        size_t off = 0;
+        for (int s = 0; s < inSlots; ++s)
+        {
+            const int len = (int) meta[(size_t) (2 + s * 3)];
+            if (s < kSampleSlots && off + (size_t) len <= audio.size() && len > 0)
+            {
+                const int outLen = std::min (cap, (int) (len / ratio));
+                sk::resampleSinc (audio.data() + off, len, ratio, A.data() + (size_t) s * (size_t) cap, outLen);
+                M[(size_t) (s * 3)] = (float) outLen; M[(size_t) (s * 3 + 1)] = meta[(size_t) (3 + s * 3)]; M[(size_t) (s * 3 + 2)] = meta[(size_t) (4 + s * 3)];
+            }
+            off += (size_t) std::max (0, len);
+        }
+        d.memorySwapped();
+    }
+
     inline bool renderVariation (std::vector<float> params, double sr, int k, const std::atomic<bool>& cancel,
-                                 std::vector<float>& L, std::vector<float>& R)
+                                 std::vector<float>& L, std::vector<float>& R,
+                                 const std::vector<float>& memAudio = {}, const std::vector<float>& memMeta = {})
     {
         params[(size_t) pSeed] = (float) variationSeed ((int) std::lround (params[(size_t) pSeed]), k);
         params[(size_t) pDry] = 0.0f;          // only the movement
@@ -26,6 +50,7 @@ namespace plt
         auto d = std::make_unique<Dsp>();
         d->prepare (sr);
         d->regenerate (1u);
+        loadPackedMemory (*d, sr, memAudio, memMeta);
         d->setOutput (sk::OutMode::stereo, 0.0);
         d->setParams (params.data());
         d->setTransport (120.0, 0.0, true);

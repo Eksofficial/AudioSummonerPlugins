@@ -37,11 +37,15 @@ class PlateEditor : public sk::rite::Editor
 {
 public:
     explicit PlateEditor (PlateProcessor& p);
+    ~PlateEditor() override;
 
 private:
     void tick() override;
     void status (juce::String& s) override;
     void nextGear();
+    void loadBank (int bank);
+    void clearSounds();
+    std::unique_ptr<juce::FileChooser> chooser;
 
     PlateProcessor& typed;
     PlateStage stage;

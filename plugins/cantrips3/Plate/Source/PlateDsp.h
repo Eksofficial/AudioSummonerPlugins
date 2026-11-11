@@ -27,6 +27,8 @@ namespace plt
         struct View
         {
             float level = 0.0f, act = 0.0f, strength = 0.0f, age = 99.0f;
+            std::array<float, 12> slotLen {};   // seconds of your sound in each slot
+            int memVersion = 0;
             int side = 0, gear = 0, move = 0, pulses = 0, active = 0;
         };
 
@@ -37,8 +39,29 @@ namespace plt
             limiter.prepare (sr);
             spatial.prepare (sr);
             envOut.set (sr, 0.01, 0.15);
+            cap = (int) (kSampleSeconds * sr);
+            mAudio.assign ((size_t) kSampleSlots * (size_t) cap, 0.0f);
+            mMeta.assign ((size_t) kSampleSlots * 3, 0.0f);
             reset();
             rebuildPans();
+        }
+
+        // ---- your own sounds (saved with the session) ----
+        static constexpr double kSampleSeconds = 3.0;
+        int memSlots() const { return kSampleSlots; }
+        int memSlotCap() const { return cap; }
+        std::vector<float>& memAudio() { return mAudio; }
+        std::vector<float>& memMeta() { return mMeta; }
+        void setCaptureAllowed (bool) {}
+        void memorySwapped()
+        {
+            if ((int) mAudio.size() < kSampleSlots * cap || (int) mMeta.size() < kSampleSlots * 3)
+            {
+                mAudio.assign ((size_t) kSampleSlots * (size_t) cap, 0.0f);
+                mMeta.assign ((size_t) kSampleSlots * 3, 0.0f);
+            }
+            for (auto& v : svoices) v.on = false;
+            ++memVersion;
         }
 
         void reset()
@@ -46,6 +69,7 @@ namespace plt
             limiter.reset();
             for (auto& p : pings) p.on = false;
             for (auto& c : creaks) c.on = false;
+            for (auto& v : svoices) v.on = false;
             for (auto& b : bp) b.reset();
             envOut.v = 0.0; outLvl = 0.0;
             ctl = 0; act = 0.0; nextPulse = 0; sideNow = 1; cooldown = 0; fast = slow = 0.0;
@@ -111,7 +135,17 @@ namespace plt
             act *= actDecay;
             lastAge += 1.0 / sr;
             spatial.begin (bus);
-            if (act > 1.0e-4 && rustleG > 0.0)
+            const bool sampleRustle = smp > 0.5 && bankHas (1);
+            if (act > 1.0e-4 && rustleG > 0.0 && sampleRustle)   // your own rustle: grains of your recordings
+            {
+                if (--grainWait <= 0)
+                {
+                    grainWait = (int) (sr * 0.11 / (0.3 + std::min (1.5, act)) * (0.6 + 0.8 * rng.uni()));
+                    const double a = std::pow (std::min (1.5, act), 1.4) * rustleG * 0.9;
+                    for (int c = 0; c < 2; ++c) spawnSample (1, c == 0 ? -1 : -2, a, 0.0, 1.0 + 0.2 * rng.bip(), 0, true, 0.12 + 0.14 * rng.uni());
+                }
+            }
+            else if (act > 1.0e-4 && rustleG > 0.0)
             {
                 if (--holdCount <= 0)
                 {
@@ -131,6 +165,7 @@ namespace plt
             }
             for (auto& p : pings) if (p.on) tickPing (p);
             for (auto& c : creaks) if (c.on) tickCreak (c);
+            for (auto& v : svoices) if (v.on) tickSample (v);
 
             bus.dryL += inL * dryG;
             bus.dryR += inR * dryG;
@@ -151,6 +186,8 @@ namespace plt
             v.pulses = pulses;
             int n = 0; for (auto& p : pings) if (p.on) ++n;
             v.active = n;
+            for (int s = 0; s < kSampleSlots; ++s) v.slotLen[(size_t) s] = mMeta.size() >= (size_t) (s * 3 + 1) ? (float) (mMeta[(size_t) (s * 3)] / sr) : 0.0f;
+            v.memVersion = memVersion;
         }
 
     private:
@@ -240,6 +277,15 @@ namespace plt
             Ping* p = nullptr;
             for (auto& q : pings) if (! q.on) { p = &q; break; }
             if (p == nullptr) { p = &pings[0]; for (auto& q : pings) if (q.age > p->age) p = &q; }
+            if (smp > 0.0 && bankHas (0) && rng.uni() < smp)
+            {
+                const double w2 = prm[pWeight] * 0.01;
+                const double lvlS = strength * g.level * (0.25 + 0.75 * w2);
+                const double width2 = prm[pWidth] * 0.01;
+                const double x2 = std::max (-1.0, std::min (1.0, (0.55 * sideNow + 0.9 * rng.bip()) * width2));
+                spawnSample (0, 0, lvlS * 2.2, x2, std::pow (2.0, -(w2 - 0.5) * 0.8 + 0.08 * rng.bip()), wait, false, 0.0);
+                return;
+            }
             Ping& pg = *p;
             pg = Ping{};
             pg.on = true; pg.wait = wait; pg.nm = g.nm;
@@ -271,6 +317,12 @@ namespace plt
             Creak* c = nullptr;
             for (auto& q : creaks) if (! q.on) { c = &q; break; }
             if (c == nullptr) return;
+            if (smp > 0.0 && bankHas (2) && rng.uni() < smp)
+            {
+                const double xs = std::max (-1.0, std::min (1.0, rng.bip() * prm[pWidth] * 0.01));
+                spawnSample (2, 0, std::min (1.0, s) * (0.3 + 0.7 * prm[pWear] * 0.01) * 0.8, xs, std::pow (2.0, 0.35 * rng.bip()), 0, false, 0.0);
+                return;
+            }
             Creak& cr = *c;
             cr = Creak{};
             cr.on = true;
@@ -318,8 +370,56 @@ namespace plt
         }
 
         //----------------------------------------------------------------------
+        // ---- your sounds as voices ----
+        struct SVoice
+        {
+            bool on = false, grain = false;
+            int slot = 0, wait = 0, side = 0;     // side: 0 point (pan), -1 / -2 the left / right bed
+            double pos = 0.0, rate = 1.0, gain = 0.0, grainLen = 0.0, grainPos = 0.0;
+            sk::Pan pan;
+        };
+        bool slotOk (int s) const { return mMeta.size() >= (size_t) (s * 3 + 3) && mMeta[(size_t) (s * 3)] > 64.0f; }
+        bool bankHas (int bank) const { for (int k = 0; k < kBankCount; ++k) if (slotOk (kBankFirst[bank] + k)) return true; return false; }
+        void spawnSample (int bank, int side, double gain, double x, double rate, int wait, bool grain, double grainSec)
+        {
+            int cand[kBankCount], n = 0;
+            for (int k = 0; k < kBankCount; ++k) if (slotOk (kBankFirst[bank] + k)) cand[n++] = kBankFirst[bank] + k;
+            if (n == 0) return;
+            SVoice* v = nullptr;
+            for (auto& q : svoices) if (! q.on) { v = &q; break; }
+            if (v == nullptr) return;
+            const int slot = cand[std::min (n - 1, (int) (rng.uni() * n))];
+            const double len = (double) mMeta[(size_t) (slot * 3)], pk = std::max (0.05, (double) mMeta[(size_t) (slot * 3 + 1)]);
+            *v = SVoice{};
+            v->on = true; v->slot = slot; v->wait = wait; v->side = side; v->rate = std::max (0.25, std::min (4.0, rate));
+            v->gain = gain / pk;
+            v->grain = grain;
+            if (grain)
+            {
+                v->grainLen = std::max (256.0, std::min (len, grainSec * sr));
+                v->pos = rng.uni() * std::max (0.0, len - v->grainLen);
+            }
+            if (side == 0) spatial.placePan (v->pan, std::asin (x) * 0.9, 0.0, x);
+        }
+        inline void tickSample (SVoice& v)
+        {
+            if (v.wait > 0) { --v.wait; return; }
+            const double len = (double) mMeta[(size_t) (v.slot * 3)];
+            const int i0 = (int) v.pos;
+            if (i0 + 1 >= (int) len || (v.grain && v.grainPos >= v.grainLen)) { v.on = false; return; }
+            const float* a = mAudio.data() + (size_t) v.slot * (size_t) cap;
+            const double fr = v.pos - i0, y = a[i0] * (1.0 - fr) + a[i0 + 1] * fr;
+            double env = 1.0;
+            if (v.grain) { const double u = v.grainPos / v.grainLen; env = 0.5 - 0.5 * std::cos (sk::twoPi * u); v.grainPos += v.rate; }
+            v.pos += v.rate;
+            const double s = y * env * v.gain;
+            if (v.side == 0) bus.add (s, v.pan);
+            else bus.add (s, v.side == -1 ? panBedL : panBedR);
+        }
+
         void control()
         {
+            smp = prm[pSamples] * 0.01;
             const auto P = [this] (int k) { return (double) prm[(size_t) k]; };
             const auto& g = gearDef ((int) std::lround (P (pGear)));
             thresh = 0.005 + (1.0 - P (pSensitivity) * 0.01) * 0.25;
@@ -348,5 +448,9 @@ namespace plt
         bool pendingStep = false, stepPrev = false, playing = false, snap = true;
         double act = 0.0, actDecay = 0.9999, fast = 0.0, slow = 0.0, thresh = 0.1, dryG = 0.0, outGain = 0.8, outLvl = 0.0;
         double rustleG = 0.0, hold[2] {}, gate[2] {}, lastAge = 99.0, lastStrength = 0.0;
+        double smp = 0.0;
+        int grainWait = 0, cap = 144000, memVersion = 0;
+        std::vector<float> mAudio, mMeta;
+        std::array<SVoice, 40> svoices;
     };
 }

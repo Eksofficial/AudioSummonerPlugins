@@ -1,5 +1,6 @@
 #include "PlateEditor.h"
 #include "PlateRender.h"
+#include "SkRender.h"
 #include <algorithm>
 #include <cmath>
 
@@ -52,6 +53,8 @@ namespace
     using ExportSnap = sk::rite::ExportSet<PlateProcessor>::Snapshot;
     using ExportOut = sk::rite::ExportSet<PlateProcessor>::Out;
 
+    PlateProcessor* gProc = nullptr;   // (the open editor's processor: the render thread reads your sounds from it)
+
     // the render thread: every variation, with its own seed
     bool exportJob (const ExportSnap& snap, const std::atomic<bool>& cancel, ExportOut& out)
     {
@@ -60,10 +63,12 @@ namespace
         const juce::String what = juce::String (kGears[juce::jlimit (0, kNumGears - 1, (int) std::lround (snap.params[(size_t) pGear]))]) + " "
                            + kMoves[juce::jlimit (0, kNumMoves - 1, (int) std::lround (snap.params[(size_t) pMove]))];
         out.rate = snap.rate;
+        std::vector<float> memA, memM;
+        if (gProc != nullptr) gProc->readMemory (memA, memM);
         for (int k = 0; k < n; ++k)
         {
             std::vector<float> L, R;
-            if (! plt::renderVariation (snap.params, snap.rate, k, cancel, L, R)) return false;
+            if (! plt::renderVariation (snap.params, snap.rate, k, cancel, L, R, memA, memM)) return false;
             out.L.push_back (std::move (L)); out.R.push_back (std::move (R));
             out.labels.push_back (what + " - seed " + juce::String (plt::variationSeed (seed, k)));
         }
@@ -200,6 +205,7 @@ PlateEditor::PlateEditor (PlateProcessor& p)
     button ("STEP", [this] { typed.sendCommand (cmdStep); })->setTooltip ("Make one movement (click the figure too).");
     button ("NEXT GEAR", [this] { nextGear(); })->setTooltip ("Change what is worn or carried.");
 
+    gProc = &p;
     setting (pGear, "Gear");
     setting (pMove, "Movement");
     setting (pTrigger, "Trigger");
@@ -208,9 +214,14 @@ PlateEditor::PlateEditor (PlateProcessor& p)
     setting (pSeed, "Seed");
     setting (pVariations, "Variations");
     setting (pLength, "Length");
+    setting (pSamples, "Your sounds");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();
+    settingButton ("LOAD CONTACTS...", [this] { loadBank (0); })->setTooltip ("Up to four recordings of the gear's hits: clinks, thuds, clanks. They replace the built-in contact sound.");
+    settingButton ("LOAD RUSTLE...", [this] { loadBank (1); })->setTooltip ("Up to four recordings of cloth, mail or leather moving. Grains of them replace the built-in rustle.");
+    settingButton ("LOAD CREAKS...", [this] { loadBank (2); })->setTooltip ("Up to four recordings of a creak or squeak. They replace the built-in creak.");
+    settingButton ("CLEAR MY SOUNDS", [this] { clearSounds(); })->setTooltip ("Go back to the built-in sound for everything.");
 
     dragChip.readyText = "DRAG VARIATIONS";
     dragChip.busyText = "RENDERING...";
@@ -219,6 +230,30 @@ PlateEditor::PlateEditor (PlateProcessor& p)
     dragChip.onDragged = [this] (const std::vector<juce::File>& f) { exportSet.keep (f); };
     dragChip.setTooltip ("Drag every variation (a WAV of Length seconds each, every one with its own seed) into your DAW or game project. Right-click to save copies.");
     setDragSet (dragChip);
+}
+
+PlateEditor::~PlateEditor() { gProc = nullptr; }
+
+void PlateEditor::loadBank (int bank)
+{
+    chooser = std::make_unique<juce::FileChooser> ("Choose up to four sounds", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
+                          [this, bank] (const juce::FileChooser& fc)
+                          {
+                              const auto files = fc.getResults();
+                              for (int i = 0; i < files.size() && i < kBankCount; ++i)
+                              {
+                                  juce::String err;
+                                  sk::render::loadFileToSlot (typed, files[i], kBankFirst[bank] + i, Dsp::kSampleSeconds, err);
+                              }
+                              if (files.size() > 0) exportSet.renderNow();
+                          });
+}
+
+void PlateEditor::clearSounds()
+{
+    for (int s = 0; s < kSampleSlots; ++s) sk::render::setMemorySlot (typed, s, {}, 48000.0, 0.0f);
+    exportSet.renderNow();
 }
 
 void PlateEditor::nextGear()

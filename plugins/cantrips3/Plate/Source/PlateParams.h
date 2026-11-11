@@ -13,10 +13,15 @@ namespace plt
         pTrigger, pSensitivity, pMoveOn, pStep,
         pSeed, pDry, pOutput, pCeiling,
         pVariations, pLength,
+        pSamples,                       // 1.2: how much of the contacts, rustle and creaks are your own sounds
         kNumParams
     };
 
     enum Command { cmdStep = 0 };
+    // your own sounds (3 banks of 4 slots): the contacts (clinks, thuds), the rustle (cloth, mail, leather) and the creaks
+    constexpr int kSampleSlots = 12, kBanks = 3;
+    constexpr int kBankFirst[kBanks] = { 0, 4, 8 };
+    constexpr int kBankCount = 4;
     enum Gear { gPlate = 0, gMail, gLeather, gCloth, gCoins, gChains, gKeys, gSatchel, kNumGears };
     enum Move { mWalk = 0, mSneak, mRun, mFight, mIdle, mRide, kNumMoves };
     enum Trigger { tMove = 0, tHits, kNumTriggers };
@@ -47,6 +52,7 @@ namespace plt
         sk::cont   ("ceiling",     "Ceiling",     -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::cont   ("variations", "Variations", 1.0f, 10.0f, 1.0f, 5.0f, 0, ""),
         sk::cont   ("length",     "Length",     2.0f, 30.0f, 1.0f, 8.0f, 0, "s"),
+        sk::cont   ("samples",     "Your Sounds", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -77,6 +83,7 @@ namespace plt
     {
         switch (p)
         {
+            case pSamples: return "How much of the gear's sound is your own recordings (load them in the settings). 100% uses only your sounds in a bank that has some; less mixes in the built-in synthesised sound. A bank with nothing loaded always uses the built-in sound.";
             case pGear: return "What is being worn or carried: plate armour (clank and slide), chainmail (a shimmer of tiny rings), leather (creak and thud), cloth (swish), a coin purse, chains, keys and buckles, or a satchel of bottles and tools.";
             case pMove: return "How the wearer moves: a walk, a sneak, a run, a fight (uneven bursts), idle shifting (an occasional adjustment), or riding (a quick two-beat bounce).";
             case pPace: return "Movements per minute. Each movement sets its own speed from this.";
