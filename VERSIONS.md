@@ -31,7 +31,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Warband | 1.5.0 | Loot | 1.2.0 |
 | Beastiary | 1.4.0 | Lich | 1.7.0 |
 | Siegecraft | 1.11.0 | | |
-| Haunt | 1.3.0 | Portal | 1.3.0 |
+| Haunt | 1.3.0 | Portal | 1.4.0 |
 | Incant | 1.2.0 | Gnomicide | 1.4.0 |
 | Hearth | 1.4.0 | Mimic | 1.6.0 |
 | Weathercaller | 1.3.1 | Bonecrawl | 1.7.0 |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Portal 1.4.0**: the crossing makes its own sound and a wormhole (new parameters Pull Time, Crossing Sound, Wormhole, Exit Direction, Exit Distance). Press CROSS THE GATE (any mode, or Teleport on Hits): a **rise** (a swelling band of noise and a climbing tone, coloured by the realm) as the sound is pulled in, a **hit** (a falling boom and a crack, with the realm's tail) as it crosses, and an **arrival** (a whoosh falling through the spectrum and a thump) as it comes out. The **wormhole**: while it crosses the sound is pitched down, smeared and sent round a short tunnel, and it comes out at the Exit direction and distance, then drifts home over two seconds. Seven new presets. New test `tests/t_cross.cpp` (every realm: each part sounds, nothing is added when Crossing Sound is 0 and there is no input, bounded with input; the exit lands where set; hits trigger crossings). Syntax-checked against JUCE; not listened to.
 - **Harbinger 1.4.1**: clicking a layer in a timeline on any page now takes you to that layer's settings (its route on the SPACE page). Syntax-checked against JUCE 8.0.6.
 - **Loot 1.2.0**: the first two pages are reorganised so nothing is crowded or empty: LOOT now holds Kind, Tuning, Trigger with PLAY, and Another Take (Seed and RESEED); LAYERS holds Sub, Retro, your sound and your own layers; both have a short note saying what the big knobs do. This is a layout guess made without seeing the window: send a screenshot if it is still wrong.
 - **Farcall 1.3.1**: fixed a compile error found by a syntax check of all 28 editors changed in this review pass against JUCE 8.0.6 (the Motion settings used a drawer call the Rite editor does not have). That was the only error; nothing was linked or run.

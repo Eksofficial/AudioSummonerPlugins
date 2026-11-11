@@ -13,6 +13,8 @@ namespace prt
         pGateDir, pGateDist,
         pOrbit, pRate, pSync, pHold,
         pDoppler, pRoom, pWidth, pOutput, pCeiling,
+        // 1.4: the crossing makes its own sound, and comes out somewhere else
+        pPull, pRise, pWorm, pExitDir, pExitDist,
         kNumParams
     };
 
@@ -44,6 +46,11 @@ namespace prt
         sk::cont   ("width",      "Width",         0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
         sk::cont   ("output",     "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",    "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::cont   ("pull",       "Pull Time",     0.3f, 4.0f, 0.01f, 1.2f, 2, "s", 1.2f),
+        sk::cont   ("rise",       "Crossing Sound", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont   ("worm",       "Wormhole",      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("exitDir",    "Exit Direction", -180.0f, 180.0f, 1.0f, 70.0f, 0, "deg"),
+        sk::cont   ("exitDist",   "Exit Distance", 0.4f, 28.0f, 0.01f, 5.0f, 2, "m", 6.0f),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -77,6 +84,14 @@ namespace prt
             { "Heaven's Door",         { { pMode, 2 }, { pRealm, 2 }, { pHold, 3 }, { pGateDir, 0 }, { pGateDist, 7 }, { pHeight, 45 }, { pWarp, 100 } } },
             { "Mirror Stutter",        { { pMode, 3 }, { pRealm, 4 }, { pHold, 0.25f }, { pWarp, 90 } } },
             { "Synced Gate Run",       { { pMode, 1 }, { pRealm, 0 }, { pSync, 3 }, { pDir, -40 }, { pDist, 7 }, { pGateDir, 0 }, { pGateDist, 1 } } },
+            // ---- 1.4: the crossing makes its own sound (press PORTAL, or Teleport on Hits)
+            { "Void Crossing",         { { pRealm, 0 }, { pPull, 1.8f }, { pHold, 1.4f }, { pRise, 70 }, { pWorm, 60 }, { pExitDir, 110 }, { pExitDist, 6 }, { pGateDir, 0 }, { pGateDist, 8 } } },
+            { "Drowned Crossing",      { { pRealm, 1 }, { pPull, 1.5f }, { pHold, 1.6f }, { pRise, 60 }, { pWorm, 55 }, { pExitDir, -120 }, { pExitDist, 5 }, { pGateDir, 20 }, { pGateDist, 7 } } },
+            { "Ethereal Ascension",    { { pRealm, 2 }, { pPull, 2.4f }, { pHold, 1.0f }, { pRise, 75 }, { pWorm, 40 }, { pExitDir, 0 }, { pExitDist, 8 }, { pHeight, 30 }, { pGateDist, 6 } } },
+            { "Burning Gate Slam",     { { pRealm, 3 }, { pPull, 0.7f }, { pHold, 0.8f }, { pRise, 90 }, { pWorm, 45 }, { pExitDir, 160 }, { pExitDist, 4 }, { pGateDir, -15 }, { pGateDist, 6 } } },
+            { "Mirror Wormhole",       { { pRealm, 4 }, { pPull, 1.2f }, { pHold, 1.2f }, { pRise, 55 }, { pWorm, 90 }, { pExitDir, -150 }, { pExitDist, 9 } } },
+            { "Arrive Behind You",     { { pRealm, 0 }, { pPull, 1.0f }, { pHold, 0.6f }, { pRise, 65 }, { pWorm, 100 }, { pExitDir, 180 }, { pExitDist, 1.2f }, { pGateDist, 10 } } },
+            { "Stinger on Every Hit",  { { pMode, 3 }, { pRealm, 2 }, { pPull, 0.5f }, { pHold, 0.3f }, { pRise, 55 }, { pWorm, 35 }, { pExitDir, 90 }, { pExitDist, 4 } } },
         };
         return p;
     }
@@ -98,6 +113,11 @@ namespace prt
             case pRate: return "How long one loop takes: the Orbit turns and the Loop mode swing (when not synced).";
             case pSync: return "Lock the loop to the host's tempo.";
             case pHold: return "Teleport: how long the sound stays on the other side.";
+            case pPull: return "How long the pull into the gate takes (the rise). The way back out takes half as long.";
+            case pRise: return "How loud the sound the crossing makes is: a rise as it is pulled in, a hit as it crosses, and an arrival as it comes out. 0 is none (only your sound moves).";
+            case pWorm: return "The wormhole: inside the crossing your sound is pitched down, smeared and sent round a tunnel; and it comes out at the Exit instead of where it went in, then drifts home. 0 is no tunnel and the same place.";
+            case pExitDir: return "Where the sound comes out of the gate (0 ahead, 180 behind). Scaled by Wormhole.";
+            case pExitDist: return "How far away it comes out. Scaled by Wormhole.";
             case pDoppler: return "Pitch bends as the sound flies towards or away from you.";
             case pRoom: return "How much of our world's room you hear (more as the sound gets farther away).";
             case pWidth: return "Keeps a stereo input wide instead of one point.";

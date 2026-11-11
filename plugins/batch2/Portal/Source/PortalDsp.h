@@ -68,7 +68,10 @@ namespace prt
             burnBp.bandpass (sr, 1100.0, 0.6);
             flickDrift.set (sr, 0.09);
             combLp.c = sk::lpCoef (5000.0, sr);
+            mBp1Lp.c = sk::lpCoef (3000.0, sr); mRng1.seed (101u); mRng2.seed (202u);
             roomVerb.set (1.1, 1.0, 6500.0, 0.4);
+            wormRing.init ((int) (0.3 * sr)); tunRing.init ((int) (0.1 * sr));
+            wormSh.setWindow (0.07 * sr); wormSh.setCents (0.0);
             reset();
         }
 
@@ -77,6 +80,7 @@ namespace prt
             flight.clear(); sideRing.clear(); realmRing.clear(); wobRing.clear(); combRing.clear();
             roomVerb.reset(); realmVerb.reset(); limiter.reset(); obj.reset();
             for (auto* f : { &voidLp1, &voidLp2, &drownLp, &drownBp, &etherHp, &burnBp, &shelfF }) f->reset();
+            wormRing.clear(); tunRing.clear(); riseU = 0; hitT = arrT = -1.0; tunNow = tunT = 0.0; mBp1.reset(); mBp2.reset();
             tpState = 0; tpT = 0; holdoff = 0; ctl = 0; first = true;
             dirty = true;
         }
@@ -98,7 +102,7 @@ namespace prt
             if (playing) ppqNow = ppq;
         }
 
-        void command (int c) { if (c == cmdTeleport) teleport(); }
+        void command (int c) { if (c == cmdTeleport) teleport(); }   // (the button works in every mode)
 
         //======================================================================
         void setParams (const float* v)
@@ -121,6 +125,8 @@ namespace prt
             loopS    = v[pRate];
             sync     = std::max (0, std::min (5, (int) std::lround (v[pSync])));
             holdS    = v[pHold];
+            pullS    = v[pPull]; riseAmt = v[pRise] / 100.0; wormAmt = v[pWorm] / 100.0;
+            exitR    = v[pExitDir] * sk::pi / 180.0; exitM = v[pExitDist];
             doppler  = v[pDoppler] > 0.5f;
             room     = v[pRoom] / 100.0;
             width    = v[pWidth] / 100.0;
@@ -158,6 +164,18 @@ namespace prt
             double x = mid;
             if (wNow > 0.001) x = mid * std::sqrt (1.0 - wNow) + realmSample (mid) * std::sqrt (wNow) * warpGain();
             else realmIdle (mid);
+            // ---- the wormhole tunnel: pitched down, smeared and sent round a short tube while it crosses ----
+            tunNow += (tunT - tunNow) * 0.0008;
+            if (tunNow > 0.002)
+            {
+                wormRing.push (x);
+                const double sh = wormSh.process (wormRing, 0.0);
+                const double c = tunRing.read (0.0237 * sr) * 0.55;
+                const double wv = x * (1.0 - 0.55 * tunNow) + (sh * 0.65 + c) * tunNow;
+                tunRing.push (wv);
+                x = wv;
+            }
+            else { wormRing.push (x); tunRing.push (x); }
 
             // ---- time of flight (and doppler) ----
             flight.push (x);
@@ -185,12 +203,50 @@ namespace prt
             bus.add (bedS + sd * gNow, bedL);
             bus.add (bedS - sd * gNow, bedR);
 
+            // ---- the crossing's own sound: a rise as it is pulled in, a hit as it crosses, an arrival as it comes out ----
+            double madeM = 0.0;
+            if (riseAmt > 0.001 && (riseU > 0.0 || hitT >= 0.0 || arrT >= 0.0))
+            {
+                double mL = 0.0, mR = 0.0;
+                if (riseU > 0.0)   // the rise: a swelling band of noise and a climbing tone
+                {
+                    const double g = riseU * riseU;
+                    risePh += (70.0 * std::pow (10.0, riseU * riseTone)) / sr; if (risePh >= 1.0) risePh -= 1.0;
+                    const double tone = sk::sin01 (risePh) * 0.5 + sk::sin01 (2.0 * risePh) * 0.15;
+                    mL += mBp1.process (mRng1.bip()) * 2.4 * g + tone * g * 0.7;
+                    mR += mBp2.process (mRng2.bip()) * 2.4 * g + tone * g * 0.7;
+                }
+                if (hitT >= 0.0)   // the hit: a boom that falls, and a crack
+                {
+                    const double f = 38.0 + 72.0 * std::exp (-hitT / 0.12);
+                    hitPh += f / sr; if (hitPh >= 1.0) hitPh -= 1.0;
+                    const double boom = sk::sin01 (hitPh) * std::exp (-hitT / 0.45) * std::min (1.0, hitT / 0.002);
+                    const double crack = std::exp (-hitT / 0.05);
+                    mL += boom * 1.1 + (mRng1.bip() - mBp1Lp.process (mRng1.bip())) * crack * 0.9;
+                    mR += boom * 1.1 + (mRng2.bip() - mBp1Lp.process (mRng2.bip())) * crack * 0.9;
+                    hitT += 1.0 / sr; if (hitT > 1.6) hitT = -1.0;
+                }
+                if (arrT >= 0.0)   // the arrival: a whoosh that falls through the spectrum, and a soft thump
+                {
+                    const double g = std::min (1.0, arrT / 0.04) * std::exp (-arrT / 0.32);
+                    arrPh += (60.0 * std::exp (-arrT / 0.2)) / sr; if (arrPh >= 1.0) arrPh -= 1.0;
+                    mL += mBp1.process (mRng1.bip()) * 2.0 * g + sk::sin01 (arrPh) * std::exp (-arrT / 0.18) * 0.7;
+                    mR += mBp2.process (mRng2.bip()) * 2.0 * g + sk::sin01 (arrPh) * std::exp (-arrT / 0.18) * 0.7;
+                    arrT += 1.0 / sr; if (arrT > 1.4) arrT = -1.0;
+                }
+                const double lv = riseAmt * 0.35;
+                bus.add (mL * lv, bedL);
+                bus.add (mR * lv, bedR);
+                madeM = 0.5 * (mL + mR) * lv;
+            }
+
+
             // the rooms: ours, and the realm's tail
             double o[8], rl, rr;
             roomVerb.processMulti (y * roomSend, o, rl, rr);
             spatial.reverb (bus, o, rl, rr);
             double o2[8], ql, qr;
-            realmVerb.processMulti (x * wNow * warpAmt * realmSend(), o2, ql, qr);
+            realmVerb.processMulti (x * wNow * warpAmt * realmSend() + madeM * 0.5, o2, ql, qr);
             spatial.reverb (bus, o2, ql, qr);
 
             bus.scaleAll (outGain);
@@ -271,7 +327,7 @@ namespace prt
 
         void teleport()
         {
-            if (mode < 2 || tpState != 0) return;
+            if (tpState != 0) return;
             tpState = 1; tpT = 0.0; ++teleports;
         }
 
@@ -289,7 +345,13 @@ namespace prt
             else pathU = sk::frac (pathU + dt / std::max (0.1, loopS));
 
             const double hAng = dirR + sk::twoPi * orbit * pathU;
-            const double hx = distM * std::sin (hAng), hy = distM * std::cos (hAng);          // home, spun by Orbit
+            double hx = distM * std::sin (hAng), hy = distM * std::cos (hAng);                // home, spun by Orbit
+            if (tpState >= 3 && wormAmt > 0.01)   // the wormhole: it comes out at the Exit, then drifts home
+            {
+                const double exx = hx + (exitM * std::sin (exitR) - hx) * wormAmt, eyy = hy + (exitM * std::cos (exitR) - hy) * wormAmt;
+                const double e4 = tpState == 3 ? 0.0 : (tpT >= 2.0 ? 1.0 : (tpT / 2.0) * (tpT / 2.0) * (3.0 - 2.0 * (tpT / 2.0)));
+                hx = exx + (hx - exx) * e4; hy = eyy + (hy - eyy) * e4;
+            }
             const double gx = gateM * std::sin (gateR), gy = gateM * std::cos (gateR);        // the gate
             double cPos = crossing, cRealm = crossing, spread = -1.0;
             bool spiral = true;
@@ -298,29 +360,49 @@ namespace prt
                 const double s = 0.5 - 0.5 * std::cos (sk::twoPi * pathU);
                 cPos = cRealm = crossing + (1.0 - crossing) * s;
             }
-            else if (mode >= 2 && tpState != 0)
+            else if (tpState != 0)
             {
                 tpT += dt;
-                if (tpState == 1)   // pulled in, spiralling
+                const double outT = std::max (0.35, 0.5 * pullS);
+                riseU = 0.0; tunT = 0.0;
+                if (tpState == 1)   // pulled in, spiralling: the rise
                 {
-                    const double u = std::min (1.0, tpT / 0.7), e = u * u * u;
+                    const double u = std::min (1.0, tpT / std::max (0.2, pullS)), e = u * u * u;
                     cPos = cRealm = crossing + (1.0 - crossing) * e;
-                    if (u >= 1.0) { tpState = 2; tpT = 0.0; }
+                    riseU = u; tunT = wormAmt * std::pow (u, 1.5);
+                    if (u >= 1.0) { tpState = 2; tpT = 0.0; hitT = 0.0; hitPh = 0.0; riseU = 0.0; }
                 }
-                else if (tpState == 2)   // on the other side
+                else if (tpState == 2)   // on the other side: the tunnel
                 {
                     cPos = cRealm = 1.0; spread = 1.0;
-                    if (tpT >= holdS) { tpState = 3; tpT = 0.0; }
+                    tunT = wormAmt;
+                    if (tpT >= holdS) { tpState = 3; tpT = 0.0; arrT = 0.0; arrPh = 0.0; }
                 }
-                else                     // thrown back out
+                else if (tpState == 3)   // thrown back out: the arrival
                 {
-                    const double u = std::min (1.0, tpT / 0.6), e = 1.0 - (1.0 - u) * (1.0 - u) * (1.0 - u);
+                    const double u = std::min (1.0, tpT / outT), e = 1.0 - (1.0 - u) * (1.0 - u) * (1.0 - u);
                     cPos = crossing + (1.0 - crossing) * (1.0 - e);
                     cRealm = crossing + (1.0 - crossing) * std::max (0.0, 1.0 - tpT / 0.2);
                     spread = std::max (0.0, 1.0 - tpT / 0.2);
+                    tunT = wormAmt * (1.0 - u);
                     spiral = false;
-                    if (u >= 1.0) { tpState = 0; tpT = 0.0; }
+                    if (u >= 1.0) { if (wormAmt > 0.01) { tpState = 4; } else tpState = 0; tpT = 0.0; }
                 }
+                else                     // settling: it came out at the Exit and drifts home
+                {
+                    cPos = cRealm = crossing; spiral = false;
+                    if (tpT >= 2.0) { tpState = 0; tpT = 0.0; }
+                }
+            }
+            else { riseU = 0.0; tunT = 0.0; }
+            // the rise's colour follows the realm; the arrival's whoosh falls through the spectrum
+            {
+                static const double bright[5] = { 0.5, 0.4, 1.4, 0.9, 1.0 };
+                const double rb = bright[realm];
+                const double fc = tpState == 1 ? 250.0 * std::pow (24.0, riseU) * rb : (arrT >= 0.0 ? 5000.0 * std::exp (-arrT / 0.25) * rb + 250.0 : 1500.0);
+                mBp1.bandpass (sr, sk::clampd (fc, 80.0, 14000.0), 1.1); mBp2.bandpass (sr, sk::clampd (fc * 1.07, 80.0, 14000.0), 1.1);
+                riseTone = 0.6 + 0.8 * rb;
+                wormSh.setCents (-900.0 * tunT);
             }
             if (spread < 0.0) spread = 0.4 * cRealm;
 
@@ -334,7 +416,7 @@ namespace prt
             }
             const double tx = gx + (1.0 - cPos) * ox, ty = gy + (1.0 - cPos) * oy;
             if (first) { sx = tx; sy = ty; first = false; }
-            const double k = (mode < 2 || tpState == 0) ? 1.0 - std::exp (-dt / 0.04) : 1.0;   // (dragging glides, the teleport is already smooth)
+            const double k = (tpState == 0) ? 1.0 - std::exp (-dt / 0.04) : 1.0;   // (dragging glides, the teleport is already smooth)
             sx += (tx - sx) * k; sy += (ty - sy) * k;
 
             // ---- how far into the other realm ----
@@ -376,6 +458,14 @@ namespace prt
         double crossing = 0, dirR = -0.785, distM = 5.7, gateR = 0.7, gateM = 7.8, orbit = 0, height = 0, warpAmt = 0.8;
         double loopS = 8, holdS = 1.2, room = 0.25, width = 0.3, outGain = 1;
         double bpm = 120, ppqNow = 0, pathU = 0, tpT = 0;
+        // the crossing's own sound, and the wormhole
+        double pullS = 1.2, riseAmt = 0.6, wormAmt = 0.5, exitR = 1.2, exitM = 5.0;
+        double riseU = 0, riseTone = 1.0, risePh = 0, hitT = -1, hitPh = 0, arrT = -1, arrPh = 0, tunT = 0, tunNow = 0;
+        sk::Rng mRng1, mRng2;
+        sk::Biquad mBp1, mBp2;
+        sk::Lp1 mBp1Lp;
+        sk::Shifter wormSh;
+        sk::Ring wormRing, tunRing;
 
         double crossNow = 0, sx = -4, sy = 4, wTgt = 0, wNow = 0, spreadNow = 0, azNow = 0, distNow = 4;
         double delayTgt = 0, delayNow = 0, gTgt = 1, gNow = 1, airTgt = 0.1, roomSend = 0, lvl = 0, lastBehind = -1;

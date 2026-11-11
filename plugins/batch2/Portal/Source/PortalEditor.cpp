@@ -272,9 +272,11 @@ PortalEditor::PortalEditor (PortalProcessor& p)
     row (0, pOrbit);
     rateRow = row (0, pRate);
     choices (0, pSync, 3);
-    heading (0, "TELEPORT");
+    heading (0, "THE CROSSING");
+    row (0, pPull);
     holdRow = row (0, pHold);
-    button (0, "TELEPORT", [this] { typed.sendCommand (cmdTeleport); });
+    row (0, pRise);
+    button (0, "CROSS THE GATE", [this] { typed.sendCommand (cmdTeleport); });
 
     heading (1, "REALM");
     choices (1, pRealm, 3);
@@ -289,6 +291,10 @@ PortalEditor::PortalEditor (PortalProcessor& p)
     heading (2, "OUR WORLD");
     toggle (2, pDoppler);
     row (2, pWidth);
+    heading (2, "THE WORMHOLE");
+    row (2, pWorm);
+    row (2, pExitDir);
+    row (2, pExitDist);
 
     heading (3, "OUTPUT");
     row (3, pOutput);
@@ -302,7 +308,7 @@ PortalEditor::PortalEditor (PortalProcessor& p)
 void PortalEditor::tick()
 {
     const long mode = std::lround (proc.getParam (pMode));
-    if (holdRow != nullptr) holdRow->setDimmed (mode < 2, "Teleport modes only");
+    (void) mode;   // the crossing works in every mode (the button), and on hits in Teleport on Hits
     if (rateRow != nullptr) rateRow->setDimmed (mode != 1 && std::lround (proc.getParam (pOrbit)) == 0, "needs Orbit or Loop");
 }
 
