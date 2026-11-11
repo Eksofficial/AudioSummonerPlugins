@@ -204,6 +204,36 @@ int main()
         CHECK (a != b, "Suppression target made no difference");
     }
 
+    // 11. 1.1.0: neighbour bleed, the parallel lane, the Eclipse gate
+    {
+        auto v = defaults(); ring (v, { iCorr, iEcho, iVoid, iMany });
+        std::vector<float> a, b;
+        v[pBleed] = 0; { Dsp d; d.prepare (sr); d.setParams (v.data()); run (d, sr, 8.0, 12, &a); }
+        v[pBleed] = 100; { Dsp d; d.prepare (sr); d.setParams (v.data()); run (d, sr, 8.0, 12, &b); }
+        CHECK (a != b, "neighbour bleed did nothing");
+        std::printf ("bleed: 0 vs 100 %s\n", a != b ? "differ" : "SAME");
+
+        auto w = defaults(); ring (w, { iEcho, iVoid });
+        std::vector<float> n0, n1, n2;
+        { Dsp d; d.prepare (sr); d.setParams (w.data()); run (d, sr, 6.0, 13, &n0); }
+        w[pLane0] = (float) (iMany + 1); w[pLane1] = (float) (iDisp + 1);
+        { Dsp d; d.prepare (sr); d.setParams (w.data()); const auto R = run (d, sr, 6.0, 13, &n1); CHECK (! R.bad && R.peak <= ceil, "lane: bad output"); }
+        CHECK (n0 != n1, "the parallel lane did nothing");
+        w[pLane0] = (float) (iEcho + 1); w[pLane1] = (float) (iVoid + 1);        // both already in the ring: ignored
+        { Dsp d; d.prepare (sr); d.setParams (w.data()); run (d, sr, 6.0, 13, &n2); }
+        CHECK (n0 == n2, "a lane Invocation already in the ring was not ignored");
+        std::printf ("lane: adds sound %s, ring duplicates ignored %s\n", n0 != n1 ? "ok" : "NO", n0 == n2 ? "ok" : "NO");
+
+        auto g = defaults(); ring (g, { iVeil, iEcho });
+        g[pSg1Target] = (float) targetIndex (pVlHide); g[pSg1Depth] = 100; g[pSg1Rate] = 90;
+        g[pSg3Rate] = 20;
+        std::vector<float> e0, e1;
+        g[pEclGate] = 0; { Dsp d; d.prepare (sr); d.setParams (g.data()); run (d, sr, 8.0, 14, &e0); }
+        g[pEclGate] = 100; { Dsp d; d.prepare (sr); d.setParams (g.data()); run (d, sr, 8.0, 14, &e1); }
+        CHECK (e0 != e1, "the Eclipse gate did nothing");
+        std::printf ("eclipse gate: %s\n", e0 != e1 ? "ok" : "NO");
+    }
+
     // 10. the full ring's CPU
     {
         Dsp d; d.prepare (sr); auto v = defaults();

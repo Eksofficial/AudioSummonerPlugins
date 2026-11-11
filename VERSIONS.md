@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.2.0 |
 | | | Plate | 1.1.0 |
 | | | Undercroft | 1.0.0 |
-| | | Conflux | 1.0.0 |
+| | | Conflux | 1.1.0 |
 | | | Vessel | 1.0.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.4.0 |
 | Loudmark | 1.1.0 | Sporedom | 1.1.0 |
@@ -66,6 +66,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Conflux 1.1.0: the parallel lane, neighbour bleed, Eclipse gate, the Grimoire (2026-11-11, not built or auditioned yet)
+- **Parallel lane** (new parameters `Lane 1`, `Lane 2`, `Lane Level`): two extra places below the middle of the ring. Their Invocations hear the input on their own, in order, and are added to the ring's sound at Lane Level. An Invocation already standing in the ring is ignored in the lane (and the editor shows it as empty). They take part in Omens, Bindings and Sigils like the others.
+- **Neighbour bleed** (`Neighbour Bleed`, default 25%): each Invocation in the ring is nudged by the average first Omen of its two neighbours, on one control each (Void Depth, Echo Drift, Corruption Drive, Many Unrest, Disturbance Depth, Displacement Depth, Veil Hide, Fragmentation Density, Suppression Restraint), by up to 40% of its range at 100%. 0 keeps them apart.
+- **Eclipse gate** (`Eclipse Gate`, default 0): at 100% the other five Sigils only act while the Eclipse Sigil is open.
+- **The Grimoire**: a GRIMOIRE button opens a browser over the ring: every Manifestation (factory and user), a search box (name or category), categories (Ruin, Choir, Space, Motion, Quiet, User), Starred, and a star to keep favourites (a text file `Conflux-favourites.txt` in the Audio Summoner folder of the user's application data). Click a row to load it. Two presets added: Two Rooms, Eclipsed Choir (16 in all).
+- New parameters were appended (`Lane 1`, `Lane 2`, `Lane Level`, `Neighbour Bleed`, `Eclipse Gate`), so 1.0.0 sessions open as before except that Neighbour Bleed now defaults to 25%.
+- Offline test passes with new groups: bleed 0 vs 100 differ; the lane adds sound and a ring Invocation in the lane is ignored; the Eclipse gate changes a gated Sigil; the earlier groups (every Invocation, all presets, extremes, fuzz, seeds, tail, Bindings, Sigils, Suppression) still pass. Full ring about 1.3 us per sample (about 6% of one core at 48 kHz). The editor was syntax-checked against JUCE 8.0.6, not built or run.
+- Kit unchanged.
 
 ### Conflux 1.0.0 (2026-11-11, new, free; group `alternative`; not built or auditioned yet)
 - **Conflux**: a modular FX plugin of nine occult Invocations on a radial ring of eight places; sound travels clockwise, in and out at the top. **The Void** (reverb that swallows the dry sound; Depth, Hunger, Hold, Bloom, Dark), **The Echo** (delay of ageing ghosts that spawn on hits; Time, Spawn, Lifespan, Drift, Decay), **Corruption** (a transfer curve damaged by the sound; Drive, Rot, Purify, Tone; PURIFY button), **The Many** (a choir of up to 8 voices with personalities), **Disturbance** (a flanger comb with mass, dragged by an outside force), **Displacement** (a phaser that also moves sound between middle and sides), **The Veil** (a filter that conceals the loudest bands), **Fragmentation** (granular from the input or the Echo's ghosts) and **Suppression** (a compressor that restrains the whole Ritual or the effect of one Invocation). An Invocation stands in the ring once; each has its own Mix.

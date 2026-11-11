@@ -162,16 +162,24 @@ ConfluxStage::ConfluxStage (ConfluxProcessor& p) : Stage (p), typed (p) {}
 
 int ConfluxStage::invAt (int place) const
 {
-    const int v = (int) std::lround (param (pSlot0 + place));
+    const int v = (int) std::lround (param (slotParam (place)));
     if (v < 1 || v > kNumInv) return -1;
-    for (int j = 0; j < place; ++j)
-        if ((int) std::lround (param (pSlot0 + j)) == v) return -1;
+    if (place < kSlots)
+    {
+        for (int j = 0; j < place; ++j)
+            if ((int) std::lround (param (slotParam (j))) == v) return -1;
+    }
+    else        // the parallel lane: the ring comes first, then earlier lane places
+    {
+        for (int j = 0; j < place; ++j)
+            if ((int) std::lround (param (slotParam (j))) == v && (j >= kSlots || invAt (j) >= 0)) return -1;
+    }
     return v - 1;
 }
 
 int ConfluxStage::placeOf (int inv) const
 {
-    for (int k = 0; k < kSlots; ++k)
+    for (int k = 0; k < kPlaces; ++k)
         if (invAt (k) == inv) return k;
     return -1;
 }
@@ -187,6 +195,8 @@ const float* ConfluxStage::omenOf (int inv) const
     if (! haveView) return nullptr;
     for (int j = 0; j < kSlots; ++j)
         if (view.slot[j] == inv) return view.omen[j];
+    for (int j = 0; j < kLanes; ++j)
+        if (view.lane[j] == inv) return view.laneOmen[j];
     return nullptr;
 }
 
@@ -204,8 +214,8 @@ juce::Point<float> ConfluxStage::bindMid (int b, juce::Point<float>* a, juce::Po
 
 int ConfluxStage::slotAt (juce::Point<float> p) const
 {
-    for (int k = 0; k < kSlots; ++k)
-        if (p.getDistanceFrom (slotPos (k)) < kNodeR + 5.0f) return k;
+    for (int k = 0; k < kPlaces; ++k)
+        if (p.getDistanceFrom (slotPos (k)) < nodeR (k) + 5.0f) return k;
     return -1;
 }
 
@@ -228,7 +238,7 @@ void ConfluxStage::addMenu (int place)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe, place] (int r)
     {
         if (safe == nullptr || r < 1 || r > kNumInv) return;
-        safe->setParam (pSlot0 + place, (float) r);
+        safe->setParam (safe->slotParam (place), (float) r);
         safe->sel = place;
     });
 }
@@ -240,7 +250,7 @@ void ConfluxStage::removeMenu (int place)
     juce::Component::SafePointer<ConfluxStage> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe, place] (int r)
     {
-        if (safe != nullptr && r == 1) safe->setParam (pSlot0 + place, 0.0f);
+        if (safe != nullptr && r == 1) safe->setParam (safe->slotParam (place), 0.0f);
     });
 }
 
@@ -277,8 +287,8 @@ void ConfluxStage::stageDown (juce::Point<float> p, const juce::MouseEvent& e)
     for (int s = 0; s < kSigils; ++s)
         if (p.getDistanceFrom (sigilPos (s)) < 15.0f)
         {
-            if (sel == 8 + s || e.mods.isPopupMenu()) sigilMenu (s);
-            sel = 8 + s;
+            if (sel == 10 + s || e.mods.isPopupMenu()) sigilMenu (s);
+            sel = 10 + s;
             return;
         }
     const int k = slotAt (p);
@@ -303,9 +313,9 @@ void ConfluxStage::stageUp (juce::Point<float> p, const juce::MouseEvent&)
         const int t = slotAt (p);
         if (t >= 0 && t != dragSlot)
         {
-            const float a = param (pSlot0 + dragSlot), b = param (pSlot0 + t);
-            setParam (pSlot0 + dragSlot, b);
-            setParam (pSlot0 + t, a);
+            const float a = param (slotParam (dragSlot)), b = param (slotParam (t));
+            setParam (slotParam (dragSlot), b);
+            setParam (slotParam (t), a);
             sel = t;
         }
     }
@@ -360,7 +370,7 @@ void ConfluxStage::draw (juce::Graphics& g)
         if (tg < 1) continue;
         const int place = placeOf (Dsp::targetInv (tg - 1));
         if (place < 0) continue;
-        const bool hot = sel == 8 + s || sel == place;
+        const bool hot = sel == 10 + s || sel == place;
         const auto a = sigilPos (s), b = slotPos (place);
         const juce::Point<float> ctrl (c.x + (a.x - c.x) * 0.55f, c.y + (a.y - c.y) * 0.55f);
         juce::Path p;
@@ -417,7 +427,7 @@ void ConfluxStage::draw (juce::Graphics& g)
         const bool on = param (pBind0 + b) > 0.5f;
         juce::Point<float> p0, ctrl, p2;
         const auto mid = bindMid (b, &p0, &ctrl, &p2);
-        const bool hot = hoverBind == b || (sel < 8 && (placeOf (kBindDefs[b].from) == sel || placeOf (kBindDefs[b].to) == sel));
+        const bool hot = hoverBind == b || (sel < kPlaces && (placeOf (kBindDefs[b].from) == sel || placeOf (kBindDefs[b].to) == sel));
         juce::Path path;
         path.startNewSubPath (p0); path.quadraticTo (ctrl, p2);
         g.setColour ((hot ? kVioletHi : kViolet).withAlpha (on ? (hot ? 0.9f : 0.5f) : 0.14f));
@@ -442,7 +452,7 @@ void ConfluxStage::draw (juce::Graphics& g)
     for (int s = 0; s < kSigils; ++s)
     {
         const auto q = sigilPos (s);
-        const bool isSel = sel == 8 + s;
+        const bool isSel = sel == 10 + s;
         const float v = haveView ? view.sig[s] : 0.5f;
         const bool used = (int) std::lround (param (sigTargetParam (s))) > 0 && std::abs (param (sigDepthParam (s))) > 0.5f;
         g.setColour (juce::Colour (0xf00c0914)); g.fillEllipse (q.x - 12.0f, q.y - 12.0f, 24.0f, 24.0f);
@@ -460,20 +470,29 @@ void ConfluxStage::draw (juce::Graphics& g)
 
     // places and Invocations
     const int hotSlot = dragging ? slotAt (dragPos) : -1;
-    for (int k = 0; k < kSlots; ++k)
+    {   // the parallel lane: two places below the middle, joined by a thread
+        const auto a = slotPos (kSlots), b = slotPos (kSlots + 1);
+        g.setColour (kTeal.withAlpha (invAt (kSlots) >= 0 || invAt (kSlots + 1) >= 0 ? 0.5f : 0.15f));
+        g.drawLine (a.x + 15.0f, a.y, b.x - 15.0f, b.y, 1.2f);
+        g.setColour (P.dim.withAlpha (0.8f));
+        g.setFont (cinzel (8.0f).withExtraKerningFactor (0.2f));
+        g.drawText ("PARALLEL", juce::Rectangle<float> (c.x - 40.0f, a.y + 17.0f, 80.0f, 12.0f), juce::Justification::centred, false);
+    }
+    for (int k = 0; k < kPlaces; ++k)
     {
         const auto q = slotPos (k);
         const int inv = invAt (k);
+        const float nr = nodeR (k);
         if (inv < 0)
         {
             g.setColour (P.line.withAlpha (0.9f));
-            g.drawEllipse (q.x - kNodeR, q.y - kNodeR, kNodeR * 2.0f, kNodeR * 2.0f, 1.0f);
+            g.drawEllipse (q.x - nr, q.y - nr, nr * 2.0f, nr * 2.0f, 1.0f);
             g.setColour (P.dim.withAlpha (hotSlot == k ? 1.0f : 0.5f));
             g.drawLine (q.x - 5.0f, q.y, q.x + 5.0f, q.y, 1.2f); g.drawLine (q.x, q.y - 5.0f, q.x, q.y + 5.0f, 1.2f);
             continue;
         }
         const bool isSel = sel == k;
-        const float r = kNodeR * (isSel ? 1.1f : 1.0f);
+        const float r = nr * (isSel ? 1.1f : 1.0f);
         glow (g, q, r * 1.7f, isSel ? kGold : kTeal, isSel ? 0.3f : 0.16f);
         g.setColour (juce::Colour (0xff070b0d)); g.fillEllipse (q.x - r, q.y - r, r * 2.0f, r * 2.0f);
         g.setColour (isSel ? kGold : kGold.withAlpha (0.6f));
@@ -489,7 +508,8 @@ void ConfluxStage::draw (juce::Graphics& g)
         }
         const auto dir = juce::Point<float> (q.x - c.x, q.y - c.y);
         const float len = std::sqrt (dir.x * dir.x + dir.y * dir.y);
-        const juce::Point<float> lp (q.x + dir.x / len * (kNodeR + 20.0f), q.y + dir.y / len * (kNodeR + 15.0f));
+        const juce::Point<float> lp = k < kSlots ? juce::Point<float> (q.x + dir.x / len * (nr + 20.0f), q.y + dir.y / len * (nr + 15.0f))
+                                                 : juce::Point<float> (q.x, q.y + nr + 10.0f);
         g.setColour (isSel ? kGold : P.ink.withAlpha (0.9f));
         g.setFont (cinzel (9.0f).withExtraKerningFactor (0.08f));
         g.drawText (juce::String (kInvNames[inv]).toUpperCase(), juce::Rectangle<float> (lp.x - 45.0f, lp.y - 6.0f, 90.0f, 12.0f), juce::Justification::centred, false);
@@ -521,6 +541,163 @@ void ConfluxStage::draw (juce::Graphics& g)
     }
 }
 
+
+//==============================================================================
+// The Grimoire: every Manifestation, with a search box, categories and favourites (stars).
+// Favourites are kept in a small text file in the user's application data folder.
+namespace
+{
+    class GrimoirePanel : public juce::Component, private juce::ListBoxModel
+    {
+    public:
+        GrimoirePanel (ConfluxProcessor& p, std::function<void()> onClose) : proc (p), close ("CLOSE")
+        {
+            loadFavourites();
+            addAndMakeVisible (search);
+            search.setTextToShowWhenEmpty ("Search the Grimoire", sk::rite::pal().dim);
+            search.setColour (juce::TextEditor::backgroundColourId, sk::rite::pal().panel);
+            search.setColour (juce::TextEditor::textColourId, sk::rite::pal().ink);
+            search.setColour (juce::TextEditor::outlineColourId, sk::rite::pal().line);
+            search.setColour (juce::TextEditor::focusedOutlineColourId, sk::rite::pal().accent);
+            search.onTextChange = [this] { refilter(); };
+            addAndMakeVisible (list);
+            list.setModel (this);
+            list.setRowHeight (28);
+            list.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
+            names = { "All", "Starred" };
+            for (int i = 0; i < kNumCategories; ++i) names.add (kCategoryNames[i]);
+            names.add ("User");
+            for (int i = 0; i < names.size(); ++i)
+            {
+                chips.push_back (std::make_unique<sk::rite::RiteButton> (names[i]));
+                chips.back()->onClick = [this, i] { category = i; refresh(); };
+                addAndMakeVisible (*chips.back());
+            }
+            addAndMakeVisible (close);
+            close.onClick = std::move (onClose);
+            refresh();
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            const auto& P = sk::rite::pal();
+            g.fillAll (P.bg.withAlpha (0.98f));
+            g.setColour (P.line); g.drawRect (getLocalBounds(), 1);
+            g.setColour (P.accent);
+            g.setFont (sk::rite::cinzel (13.0f).withExtraKerningFactor (0.3f));
+            g.drawText ("THE GRIMOIRE", 20, 14, 220, 18, juce::Justification::centredLeft, false);
+            g.setColour (P.dim);
+            g.setFont (sk::rite::mono (9.0f));
+            g.drawText (juce::String (shown.size()) + " MANIFESTATIONS", getWidth() - 240, 16, 150, 14, juce::Justification::centredRight, false);
+        }
+
+        void resized() override
+        {
+            close.setBounds (getWidth() - 20 - 70, 10, 70, 26);
+            search.setBounds (20, 44, getWidth() - 40, 26);
+            const int n = (int) chips.size(), w = (getWidth() - 40 - (n - 1) * 4) / n;
+            for (int i = 0; i < n; ++i) chips[(size_t) i]->setBounds (20 + i * (w + 4), 78, w, 24);
+            list.setBounds (20, 110, getWidth() - 40, getHeight() - 124);
+        }
+
+        void refresh()
+        {
+            for (size_t i = 0; i < chips.size(); ++i) chips[i]->setToggleState ((int) i == category, juce::dontSendNotification);
+            refilter();
+        }
+
+    private:
+        juce::String categoryOf (int index) const
+        {
+            if (proc.isUserPreset (index)) return "User";
+            return juce::isPositiveAndBelow (index, (int) (sizeof (kCategories) / sizeof (kCategories[0]))) ? kCategories[index] : "";
+        }
+
+        void refilter()
+        {
+            shown.clear();
+            const auto q = search.getText().trim().toLowerCase();
+            for (int i = 0; i < proc.numPresets(); ++i)
+            {
+                const auto name = proc.presetName (i);
+                const auto cat = categoryOf (i);
+                if (category == 1 && ! favourites.contains (name)) continue;
+                if (category >= 2 && cat != names[category]) continue;
+                if (q.isNotEmpty() && ! (name.toLowerCase().contains (q) || cat.toLowerCase().contains (q))) continue;
+                shown.push_back (i);
+            }
+            list.updateContent();
+            list.repaint();
+            repaint();
+        }
+
+        int getNumRows() override { return (int) shown.size(); }
+
+        void paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool selected) override
+        {
+            if (row < 0 || row >= (int) shown.size()) return;
+            const auto& P = sk::rite::pal();
+            const int idx = shown[(size_t) row];
+            const bool current = idx == proc.getPresetIndex();
+            const auto name = proc.presetName (idx);
+            if (selected || current) { g.setColour (P.accent.withAlpha (current ? 0.16f : 0.08f)); g.fillRect (0, 0, w, h - 1); }
+            g.setColour (P.line.withAlpha (0.6f)); g.fillRect (0, h - 1, w, 1);
+            const bool fav = favourites.contains (name);
+            juce::Path star;
+            star.addStar ({ 18.0f, (float) h * 0.5f }, 5, 3.6f, 8.0f);
+            g.setColour (fav ? P.accent : P.line); fav ? g.fillPath (star) : g.strokePath (star, juce::PathStrokeType (1.0f));
+            g.setColour (current ? P.accent2 : P.ink);
+            g.setFont (sk::rite::cinzel (12.0f).withExtraKerningFactor (0.06f));
+            g.drawText (name.toUpperCase(), 40, 0, w - 140, h, juce::Justification::centredLeft, false);
+            g.setColour (P.dim);
+            g.setFont (sk::rite::mono (9.0f));
+            g.drawText (categoryOf (idx).toUpperCase(), w - 100, 0, 90, h, juce::Justification::centredRight, false);
+        }
+
+        void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+        {
+            if (row < 0 || row >= (int) shown.size()) return;
+            const int idx = shown[(size_t) row];
+            if (e.x < 34)
+            {
+                const auto name = proc.presetName (idx);
+                if (favourites.contains (name)) favourites.removeString (name); else favourites.add (name);
+                saveFavourites();
+                if (category == 1) refilter(); else list.repaint();
+                return;
+            }
+            proc.applyPreset (idx);
+            list.repaint();
+        }
+
+        static juce::File favouritesFile()
+        {
+            return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Audio Summoner").getChildFile ("Conflux-favourites.txt");
+        }
+        void loadFavourites()
+        {
+            favourites.clear();
+            const auto f = favouritesFile();
+            if (f.existsAsFile()) favourites.addLines (f.loadFileAsString());
+            favourites.removeEmptyStrings();
+        }
+        void saveFavourites() const
+        {
+            const auto f = favouritesFile();
+            if (f.getParentDirectory().createDirectory().wasOk()) f.replaceWithText (favourites.joinIntoString ("\n"));
+        }
+
+        ConfluxProcessor& proc;
+        juce::TextEditor search;
+        juce::ListBox list { "grimoire", nullptr };
+        std::vector<std::unique_ptr<sk::rite::RiteButton>> chips;
+        sk::rite::RiteButton close;
+        juce::StringArray names, favourites;
+        std::vector<int> shown;
+        int category = 0;
+    };
+}
+
 //==============================================================================
 ConfluxEditor::ConfluxEditor (ConfluxProcessor& p)
     : Editor (p, { "Conflux", kAbout, drawMark }), typed (p), stage (p)
@@ -547,11 +724,15 @@ ConfluxEditor::ConfluxEditor (ConfluxProcessor& p)
 
     button ("PURIFY", [this] { typed.sendCommand (cmdPurify); })->setTooltip ("Heal the Corruption at once.");
     button ("SACRAMENT", [this] { showSacraments(); })->setTooltip ("Place a fixed pair or trio of Invocations with their settings.");
+    button ("GRIMOIRE", [this] { showGrimoire(); })->setTooltip ("Search every Manifestation, by name or category, and keep favourites.");
 
     setting (pMix, "Master Mix");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     setting (pSpTarget, "Suppression restrains");
+    setting (pLaneLevel, "Parallel lane level");
+    setting (pBleed, "Neighbour bleed");
+    setting (pEclGate, "Eclipse gates Sigils");
     outputSettings();
     settingsPage();
     for (int s = 0; s < kSigils; ++s) setting (sigTargetParam (s), juce::String (kSigilNames[s]) + " drives");
@@ -567,9 +748,9 @@ void ConfluxEditor::refreshControls()
     for (auto& a : sigNodes) for (auto* n : a) n->setVisible (false);
 
     std::vector<sk::rite::Node*> show;
-    const int inv = stage.sel < 8 ? stage.invAt (stage.sel) : -1;
+    const int inv = stage.sel < kPlaces ? stage.invAt (stage.sel) : -1;
     if (inv >= 0) show = invNodes[(size_t) inv];
-    else if (stage.sel >= 8) { show.push_back (sigNodes[(size_t) (stage.sel - 8)][0]); show.push_back (sigNodes[(size_t) (stage.sel - 8)][1]); }
+    else if (stage.sel >= kPlaces) { show.push_back (sigNodes[(size_t) (stage.sel - kPlaces)][0]); show.push_back (sigNodes[(size_t) (stage.sel - kPlaces)][1]); }
 
     const int w = 84, total = (int) show.size() * w;
     int x = (kW - total) / 2;
@@ -584,21 +765,22 @@ void ConfluxEditor::refreshControls()
 
 void ConfluxEditor::tick()
 {
-    const int key = stage.sel >= 8 ? 1000 + stage.sel : stage.sel * 16 + (stage.invAt (stage.sel) + 1);
+    const int key = stage.sel >= kPlaces ? 1000 + stage.sel : stage.sel * 16 + (stage.invAt (stage.sel) + 1);
     if (key != shownKey) { shownKey = key; refreshControls(); }
 
     if (stage.haveView)
     {
-        const int inv = stage.sel < 8 ? stage.invAt (stage.sel) : -1;
+        const int inv = stage.sel < kPlaces ? stage.invAt (stage.sel) : -1;
         if (inv >= 0)
         {
             float om0 = 0.0f;
             for (int j = 0; j < kSlots; ++j) if (stage.view.slot[j] == inv) om0 = stage.view.omen[j][0];
+            for (int j = 0; j < kLanes; ++j) if (stage.view.lane[j] == inv) om0 = stage.view.laneOmen[j][0];
             for (auto* n : invNodes[(size_t) inv]) { n->lit = om0; n->repaint(); }
         }
-        else if (stage.sel >= 8)
+        else if (stage.sel >= kPlaces)
         {
-            for (auto* n : sigNodes[(size_t) (stage.sel - 8)]) { n->lit = stage.view.sig[stage.sel - 8]; n->repaint(); }
+            for (auto* n : sigNodes[(size_t) (stage.sel - kPlaces)]) { n->lit = stage.view.sig[stage.sel - kPlaces]; n->repaint(); }
         }
     }
 }
@@ -606,9 +788,9 @@ void ConfluxEditor::tick()
 void ConfluxEditor::status (juce::String& s)
 {
     if (stage.hoverText.isNotEmpty()) { s = stage.hoverText; return; }
-    if (stage.sel >= 8)
+    if (stage.sel >= kPlaces)
     {
-        const int sg = stage.sel - 8;
+        const int sg = stage.sel - kPlaces;
         s = juce::String (kSigilNames[sg]) + " drives " + kTargets[(int) std::lround (typed.getParam (sigTargetParam (sg)))];
         return;
     }
@@ -616,6 +798,18 @@ void ConfluxEditor::status (juce::String& s)
     if (inv < 0) { s = "An empty place: click it to call an Invocation"; return; }
     s = juce::String (kInvNames[inv]) + ", " + kInvFns[inv];
     if (stage.haveView && stage.view.suppTarget == inv) s += ", held back by Suppression";
+}
+
+void ConfluxEditor::showGrimoire()
+{
+    if (grimoire == nullptr)
+    {
+        grimoire = std::make_unique<GrimoirePanel> (typed, [this] { grimoire->setVisible (false); });
+        addChildComponent (*grimoire);
+        grimoire->setBounds (stageRect);
+    }
+    grimoire->setVisible (true);
+    grimoire->toFront (true);
 }
 
 void ConfluxEditor::showSacraments()

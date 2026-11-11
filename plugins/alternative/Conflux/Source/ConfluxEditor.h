@@ -3,6 +3,7 @@
 #include "ConfluxProcessor.h"
 #include "SkRite.h"
 #include <array>
+#include <memory>
 #include <vector>
 
 //==============================================================================
@@ -18,16 +19,22 @@ public:
 
     cfx::Dsp::View view {};
     bool haveView = false;
-    int sel = 0;                  // 0..7: a place on the ring; 8..13: a Sigil
+    int sel = 0;                  // 0..7: a place on the ring; 8, 9: the parallel lane; 10..15: a Sigil
     juce::String hoverText;
 
     void setPlain (int index, float value) { setParam (index, value); }
-    int invAt (int place) const;              // the Invocation standing at a place, or -1
+    int invAt (int place) const;              // the Invocation standing at a place (0..9), or -1
+    int slotParam (int place) const { return place < cfx::kSlots ? cfx::pSlot0 + place : cfx::pLane0 + (place - cfx::kSlots); }
     int placeOf (int inv) const;              // the place an Invocation stands at, or -1
 
     static constexpr float kR = 104.0f, kSigR = 158.0f, kNodeR = 18.0f;
     static float slotDeg (int k) { return 30.0f + 300.0f * (float) k / 7.0f; }
-    juce::Point<float> slotPos (int k) const { return sk::rite::onCircle (centre(), kR, slotDeg (k) * sk::rite::kPi / 180.0f); }
+    juce::Point<float> slotPos (int k) const
+    {
+        if (k < cfx::kSlots) return sk::rite::onCircle (centre(), kR, slotDeg (k) * sk::rite::kPi / 180.0f);
+        return sk::rite::onCircle (centre(), 64.0f, (k == cfx::kSlots ? 222.0f : 138.0f) * sk::rite::kPi / 180.0f);   // the two lane places, below the middle
+    }
+    float nodeR (int place) const { return place < cfx::kSlots ? kNodeR : 14.0f; }
     juce::Point<float> sigilPos (int s) const;
 
 private:
@@ -50,7 +57,6 @@ private:
     int dragSlot = -1, hoverBind = -1;
     bool dragging = false;
     juce::Point<float> dragPos, downPos;
-    std::array<float, 8> inLevelSm {};
     float levelSm = 0.0f;
 };
 
@@ -65,6 +71,7 @@ private:
     void status (juce::String& s) override;
     void refreshControls();
     void showSacraments();
+    void showGrimoire();
     void applySacrament (const cfx::Sacrament& s);
 
     ConfluxProcessor& typed;
@@ -72,4 +79,5 @@ private:
     std::array<std::vector<sk::rite::Node*>, cfx::kNumInv> invNodes;
     std::array<std::array<sk::rite::Node*, 2>, cfx::kSigils> sigNodes {};
     int shownKey = -2;
+    std::unique_ptr<juce::Component> grimoire;
 };

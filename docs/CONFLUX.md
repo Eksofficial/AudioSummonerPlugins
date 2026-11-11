@@ -1,4 +1,4 @@
-# Conflux (1.0.0 built; not compiled in CI or auditioned yet)
+# Conflux (1.1.0 built; not compiled in CI or auditioned yet)
 
 The plan below was written first; "As built" at the end lists where the code differs. The UI mockup is `conflux-mockup.html`. Code: `plugins/alternative/Conflux/` (build with the `Build Alternative` workflow).
 
@@ -135,5 +135,6 @@ Rules apply as usual: `VERSION` file and a `VERSIONS.md` row with the first comm
 - **Sacraments**: 8, applied from the SACRAMENT button. They place the parts in the first free run of places (taking them from where they were), set their controls and switch on the Bindings between them. They are not a single slot that can be unpacked.
 - **Sigils**: Heartbeat, Hunger, Whisper, Eclipse, Pact, Tide. Each drives one of 40 controls (the first controls of every Invocation, never a Mix) by Depth (-100 to 100%) at a Rate. Click a Sigil twice on the ring to choose its target. Eclipse is a slow cycle; it does not gate other Sigils yet.
 - **Suppression** restrains the whole Ritual or the effect (output minus input) of one chosen Invocation, with the detector listening to that Invocation's output. Veil to Suppression lowers its threshold by up to 6 dB.
-- **Not in yet**: neighbours bleeding Omens into each other; the parallel lane; a Grimoire browser with search and categories; Tide, Pact and the others reading an Omen by choice (Pact reads the average of all Omens); export / drag-out.
+- **1.1.0 adds** the items that were missing: the **parallel lane** (two places below the middle; Lane Level), **neighbour bleed** (Neighbour Bleed, default 25%), the **Eclipse gate** (Eclipse Gate) and the **Grimoire** browser (GRIMOIRE button: search, categories, favourites). See `VERSIONS.md`.
+- **Still not in**: Tide, Pact and the others reading an Omen by choice (Pact reads the average of all Omens); export / drag-out.
 - **Tested offline** (`tests/conflux_test.cpp`): see `VERSIONS.md`. The editor was syntax-checked against JUCE 8.0.6 and has never been built or run.

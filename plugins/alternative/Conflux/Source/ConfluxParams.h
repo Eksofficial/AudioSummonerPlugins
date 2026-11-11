@@ -12,7 +12,7 @@
 namespace cfx
 {
     enum Inv { iVoid = 0, iEcho, iCorr, iMany, iDist, iDisp, iVeil, iFrag, iSupp, kNumInv };
-    constexpr int kSlots = 8, kSigils = 6, kBinds = 10;
+    constexpr int kSlots = 8, kLanes = 2, kPlaces = kSlots + kLanes, kSigils = 6, kBinds = 10;
 
     enum ParamIndex
     {
@@ -42,6 +42,8 @@ namespace cfx
         pSg3Target, pSg3Depth, pSg3Rate, pSg4Target, pSg4Depth, pSg4Rate, pSg5Target, pSg5Depth, pSg5Rate,
         // master
         pMix, pOutput, pCeiling,
+        // added in 1.1.0: the parallel lane, neighbour bleed, Eclipse gate
+        pLane0, pLane1, pLaneLevel, pBleed, pEclGate,
         kNumParams
     };
 
@@ -77,6 +79,13 @@ namespace cfx
     {
         static const int m[kNumInv] = { pVdMix, pEcMix, pCoMix, pMnMix, pDsMix, pPhMix, pVlMix, pFgMix, -1 };
         return m[inv];
+    }
+
+    // the control a neighbour's Omen nudges (never a Mix, never a delay time)
+    inline int bleedParam (int inv)
+    {
+        static const int b[kNumInv] = { pVdDepth, pEcDrift, pCoDrive, pMnUnrest, pDsDepth, pPhDepth, pVlHide, pFgDensity, pSpRestraint };
+        return b[inv];
     }
 
     // what a Sigil can drive: the first controls of each Invocation (never a Mix); 0 = nothing
@@ -208,6 +217,12 @@ namespace cfx
         sk::cont ("mix",     "Master Mix", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont ("output",  "Output",     -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont ("ceiling", "Ceiling",    -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+
+        sk::choice ("lane1", "Lane 1", kSlotNames, 0),
+        sk::choice ("lane2", "Lane 2", kSlotNames, 0),
+        sk::cont   ("laneLevel", "Lane Level", 0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
+        sk::cont   ("bleed",     "Neighbour Bleed", 0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
+        sk::cont   ("eclGate",   "Eclipse Gate",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline int sigTargetParam (int sigil) { return pSg0Target + sigil * 3; }
@@ -261,10 +276,20 @@ namespace cfx
             { "Starved Gods",      { { pSlot0, sCorr }, { pSlot1, sVoid }, { pSlot2, sSupp }, { pSlot3, sVeil }, { pSlot4, sEmpty },
                                      { pCoDrive, 60 }, { pVdHunger, 90 }, { pVdDepth, 80 }, { pVdHold, 60 }, { pVdMix, 65 }, { pSpTarget, 1 }, { pSpThresh, -22 },
                                      { pSg1Target, 2 }, { pSg1Depth, 70 } } },
+            { "Two Rooms",         { { pSlot0, sCorr }, { pSlot1, sEcho }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
+                                     { pLane0, sMany }, { pLane1, sDisp }, { pLaneLevel, 60 }, { pCoDrive, 35 }, { pCoMix, 60 }, { pVdMix, 40 }, { pMnVoices, 85 }, { pMnMix, 70 } } },
+            { "Eclipsed Choir",    { { pSlot0, sMany }, { pSlot1, sVeil }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty },
+                                     { pEclGate, 100 }, { pSg3Rate, 20 }, { pSg2Target, 16 }, { pSg2Depth, 80 }, { pSg1Target, 27 }, { pSg1Depth, 70 }, { pSg4Target, 3 }, { pSg4Depth, 60 },
+                                     { pMnVoices, 80 }, { pVdDepth, 75 }, { pVdMix, 55 } } },
             { "Open Covenant",     { } },
         };
         return p;
     }
+
+    // the Grimoire's categories, one per factory Manifestation (same order as presets())
+    inline const char* const kCategories[] = { "Ruin", "Choir", "Ruin", "Space", "Choir", "Ruin", "Motion", "Motion", "Space", "Motion", "Quiet", "Choir", "Space", "Space", "Choir", "Quiet" };
+    inline const char* const kCategoryNames[] = { "Ruin", "Choir", "Space", "Motion", "Quiet" };
+    constexpr int kNumCategories = 5;
 
     //==========================================================================
     // Sacraments: fixed pairs or trios of Invocations with their settings. The editor
@@ -353,6 +378,14 @@ namespace cfx
             case pMix:      return "Dry to the whole Ritual.";
             case pOutput:   return "Output level.";
             case pCeiling:  return "Maximum output level (look-ahead limiter).";
+            default: break;
+        }
+        switch (p)
+        {
+            case pLane0: case pLane1: return "A parallel lane: these Invocations process the input on their own and are added to the ring's sound. An Invocation already standing in the ring is ignored here.";
+            case pLaneLevel: return "How loud the parallel lane is added to the ring.";
+            case pBleed: return "How much each Invocation is stirred by the Omens of its neighbours on the ring. 0 keeps them apart.";
+            case pEclGate: return "How much the Eclipse Sigil opens and closes the other five: at 100% they only act while the Eclipse is open.";
             default: break;
         }
         if (p >= pBind0 && p <= pBind9) return kBindDefs[p - pBind0].text;

@@ -647,6 +647,8 @@ namespace cfx
             bool bindOn[kBinds] {};
             float inLevel = 0.0f, outLevel = 0.0f, rot = 0.0f, gr = 0.0f;
             int suppTarget = -1;
+            int lane[kLanes] {};                 // Inv in the parallel lane, or -1
+            float laneOmen[kLanes][2] {};
         };
 
         void prepare (double sampleRate)
@@ -690,25 +692,18 @@ namespace cfx
             {
                 const int inv = order[k];
                 const double il = l, ir = r;
-                switch (inv)
-                {
-                    case iVoid: vd.process (l, r); break;
-                    case iEcho: ec.process (l, r); break;
-                    case iCorr: co.process (l, r); break;
-                    case iMany: mn.process (l, r); break;
-                    case iDist: ds.process (l, r); break;
-                    case iDisp: dp.process (l, r); break;
-                    case iVeil: vl.process (l, r); break;
-                    case iFrag: fg.process (l, r); break;
-                    default:    // Suppression
-                        if (! suppTargeted) { const double g = sp.step (std::max (std::abs (l), std::abs (r))); l *= g; r *= g; }
-                        break;
-                }
+                runInv (inv, l, r, suppTargeted);
                 if (suppTargeted && inv == suppInv)
                 {
                     const double g = sp.step (std::max (std::abs (l), std::abs (r)));
                     l = il + (l - il) * g; r = ir + (r - ir) * g;
                 }
+            }
+            if (nLane > 0)                       // the parallel lane hears the input and is added to the ring
+            {
+                double ll = inL, lr = inR;
+                for (int k = 0; k < nLane; ++k) runInv (laneOrder[k], ll, lr, false);
+                l += ll * laneLevel; r += lr * laneLevel;
             }
 
             const double mixW = mix;
@@ -727,6 +722,12 @@ namespace cfx
                 const int inv = order[k];
                 v.slot[k] = inv;
                 v.omen[k][0] = (float) omenOf (inv, 0); v.omen[k][1] = (float) omenOf (inv, 1);
+            }
+            for (int i = 0; i < kLanes; ++i)
+            {
+                v.lane[i] = i < nLane ? laneOrder[i] : -1;
+                v.laneOmen[i][0] = i < nLane ? (float) omenOf (laneOrder[i], 0) : 0.0f;
+                v.laneOmen[i][1] = i < nLane ? (float) omenOf (laneOrder[i], 1) : 0.0f;
             }
             for (int i = 0; i < kSigils; ++i)
             {
@@ -750,6 +751,24 @@ namespace cfx
         }
 
     private:
+        inline void runInv (int inv, double& l, double& r, bool targeted)
+        {
+            switch (inv)
+            {
+                case iVoid: vd.process (l, r); break;
+                case iEcho: ec.process (l, r); break;
+                case iCorr: co.process (l, r); break;
+                case iMany: mn.process (l, r); break;
+                case iDist: ds.process (l, r); break;
+                case iDisp: dp.process (l, r); break;
+                case iVeil: vl.process (l, r); break;
+                case iFrag: fg.process (l, r); break;
+                default:    // Suppression acts on everything that passes it unless it is restraining one Invocation
+                    if (! targeted) { const double g = sp.step (std::max (std::abs (l), std::abs (r))); l *= g; r *= g; }
+                    break;
+            }
+        }
+
         double omenOf (int inv, int k) const
         {
             switch (inv)
@@ -777,6 +796,13 @@ namespace cfx
                 if (v < 1 || v > kNumInv || used[v - 1]) continue;
                 used[v - 1] = true; order[nOrder++] = v - 1;
             }
+            nLane = 0;
+            for (int s = 0; s < kLanes; ++s)
+            {
+                const int v = (int) std::lround (prm[(size_t) (pLane0 + s)]);
+                if (v < 1 || v > kNumInv || used[v - 1]) continue;
+                used[v - 1] = true; laneOrder[nLane++] = v - 1;
+            }
             for (int i = 0; i < kNumInv; ++i) present[i] = used[i];
 
             // effective parameters: the settings plus what the Sigils push
@@ -786,11 +812,14 @@ namespace cfx
             for (int k = 0; k < nOrder; ++k) omenAvg += omenOf (order[k], 0);
             omenAvg = nOrder > 0 ? omenAvg / nOrder : 0.0;
             for (int s = 0; s < kSigils; ++s)
+                sig[(size_t) s].update (s, dt, prm[(size_t) sigRateParam (s)] * 0.01, inEnv.v, omenAvg, bpm, ppq, playingNow);
+            // the Eclipse opens and closes the other five
+            const double eclGate = prm[(size_t) pEclGate] * 0.01;
+            const double gateAmt = 1.0 - eclGate * (1.0 - sig[3].v);
+            for (int s = 0; s < kSigils; ++s)
             {
-                const double rate = prm[(size_t) sigRateParam (s)] * 0.01;
-                sig[(size_t) s].update (s, dt, rate, inEnv.v, omenAvg, bpm, ppq, playingNow);
                 const int t = (int) std::lround (prm[(size_t) sigTargetParam (s)]);
-                const double depth = prm[(size_t) sigDepthParam (s)] * 0.01;
+                const double depth = prm[(size_t) sigDepthParam (s)] * 0.01 * (s == 3 ? 1.0 : gateAmt);
                 if (t > 0 && t <= kNumTargets && depth != 0.0)
                 {
                     const int p = kTargetParam[t - 1];
@@ -798,6 +827,18 @@ namespace cfx
                     e[p] = clampd (e[p] + depth * (2.0 * sig[(size_t) s].v - 1.0) * 0.5 * (I.hi - I.lo), I.lo, I.hi);
                 }
             }
+            // neighbours on the ring stir each other's Omens in
+            const double bleed = prm[(size_t) pBleed] * 0.01;
+            if (bleed > 0.0 && nOrder > 1)
+                for (int k = 0; k < nOrder; ++k)
+                {
+                    double sum = 0.0; int n = 0;
+                    if (k > 0) { sum += omenOf (order[k - 1], 0); ++n; }
+                    if (k + 1 < nOrder) { sum += omenOf (order[k + 1], 0); ++n; }
+                    const int p = bleedParam (order[k]);
+                    const auto& I = kParams[p];
+                    e[p] = clampd (e[p] + (sum / n - 0.5) * bleed * 0.4 * (I.hi - I.lo), I.lo, I.hi);
+                }
 
             // Bindings: both Invocations must be in the ring
             for (int b = 0; b < kBinds; ++b)
@@ -817,12 +858,15 @@ namespace cfx
             // Suppression's target
             const int t = (int) std::lround (e[pSpTarget]);
             suppInv = t - 1;
-            suppTargeted = t >= 1 && suppInv >= 0 && suppInv < iSupp && present[suppInv];
+            bool suppInMain = false;
+            for (int k = 0; k < nOrder; ++k) if (order[k] == iSupp) suppInMain = true;
+            suppTargeted = suppInMain && t >= 1 && suppInv >= 0 && suppInv < iSupp && present[suppInv];
 
             vd.control (e); ec.control (e); co.control (e); mn.control (e); ds.control (e);
             dp.control (e); vl.control (e); fg.control (e); sp.control (e);
 
             mix = nrm (e, pMix);
+            laneLevel = nrm (e, pLaneLevel);
             outGain = dbToLin (e[pOutput]) * 0.9;
             limiter.setCeiling (dbToLin (e[pCeiling]));
         }
@@ -831,8 +875,9 @@ namespace cfx
         bool playingNow = false;
         std::array<float, kNumParams> prm {};
         double e[kNumParams] {};
-        int order[kSlots] {};
-        int nOrder = 0, ctl = 0, suppInv = -1;
+        int order[kSlots] {}, laneOrder[kLanes] {};
+        double laneLevel = 0.7;
+        int nLane = 0, nOrder = 0, ctl = 0, suppInv = -1;
         bool present[kNumInv] {}, bindActive[kBinds] {}, suppTargeted = false;
         VoidInv vd; EchoInv ec; CorrInv co; ManyInv mn; DistInv ds; DispInv dp; VeilInv vl; FragInv fg; SuppInv sp;
         std::array<Sigil, kSigils> sig;
