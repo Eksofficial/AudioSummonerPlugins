@@ -539,6 +539,31 @@ namespace cfx
                 addMod (e, p, d * x * (kParams[p].hi - kParams[p].lo));
             }
 
+            // the step Patterns: independent of any Invocation. One can lend its steps to the Stammer, the Halt or the Tremor
+            // (replacing that effect's own sequence), or push any control up and down with its steps.
+            {
+                static const double kStepBeats[6] = { 1.0, 0.5, 0.25, 0.125, 1.0 / 3.0, 1.0 / 6.0 };
+                for (int j = 0; j < kPatterns; ++j)
+                {
+                    const int drive = (int) std::lround (prm[(size_t) patParam (j, 1)]);
+                    const int mask = (int) std::lround (prm[(size_t) patParam (j, 0)]) & 0xffff;
+                    const double sb = kStepBeats[std::max (0, std::min (5, (int) std::lround (prm[(size_t) patParam (j, 4)])))];
+                    const int step = (int) std::floor (clk.beat / sb) & 15;
+                    const double goal = ((mask >> step) & 1) ? 1.0 : 0.0;
+                    const double sm = prm[(size_t) patParam (j, 5)] * 0.01;
+                    patS[j] += (goal - patS[j]) * (sm < 0.01 ? 1.0 : 1.0 - std::exp (-dt / (0.002 + 0.12 * sm)));
+                    if (drive == 1) { e[pStUseSeq] = 1.0; e[pStLen] = 0.0; e[pStSeq0] = mask; }
+                    else if (drive == 2) { e[pHtUseSeq] = 1.0; e[pHtSeq] = mask; }
+                    else if (drive == 3) { e[pTrUseSeq] = 1.0; e[pTrSeq] = mask; }
+                    else if (drive == 4)
+                    {
+                        const int p = targetParamOf (prm[(size_t) patParam (j, 2)]);
+                        const double d = prm[(size_t) patParam (j, 3)] * 0.01;
+                        if (p >= 0 && d != 0.0) addMod (e, p, d * patS[j] * (kParams[p].hi - kParams[p].lo));
+                    }
+                }
+            }
+
             // Sigils (their rate as modulated on the previous tick)
             double omenAvg = 0.0;
             for (int k = 0; k < nOrder; ++k) omenAvg += omenOf (order[k], 0);
@@ -675,7 +700,7 @@ namespace cfx
         HaltInv ht; StammerInv st; RendInv rd; StillInv sl; ClangInv cl; AetherInv ae; OrbitInv orb; TremorInv tr; ResonInv rs; GateInv gt;
         std::array<Sigil, kSigils> sig;
         double sigRateMod[kSigils] {};
-        double macroS[kMacros] {}, padXS = 0.5, padYS = 0.5;
+        double macroS[kMacros] {}, padXS = 0.5, padYS = 0.5, patS[kPatterns] {};
         bool smoothedInit = true;
         sk::Biquad eqL[6];
         bool eqOn[3] {}, panOn = false, widthOn = false;

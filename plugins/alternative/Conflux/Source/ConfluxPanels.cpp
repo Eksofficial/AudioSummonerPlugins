@@ -856,43 +856,42 @@ namespace
         juce::Path path, fillPath;
     };
 
-    // a row of clickable steps: a 16-bit mask (or the Stammer's four) with a playhead locked to the beat
+    // A step Pattern: 16 clickable steps with a playhead locked to the beat. It belongs to no Invocation: choose what it
+    // drives (the Stammer's, the Halt's or the Tremor's steps, or any control) and how long a step is.
     class StepRow : public juce::Component
     {
     public:
-        enum Kind { stammer, halt, tremor };
-
-        StepRow (ConfluxProcessor& p, Kind k)
-            : proc (p), kind (k),
-              use (p, k == stammer ? pStUseSeq : (k == halt ? pHtUseSeq : pTrUseSeq), "Use", L::kVioletHi, false)
+        StepRow (ConfluxProcessor& p, int pattern)
+            : proc (p), pat (pattern),
+              drive (p, patParam (pattern, 1), L::kVioletHi),
+              div (p, patParam (pattern, 4), L::kVioletHi),
+              tgt (p, patParam (pattern, 2), L::kViolet),
+              depth (p, patParam (pattern, 3), "", L::kViolet, Dial::mini)
         {
-            addAndMakeVisible (use);
-            use.setBounds (0, 17, 50, 16);
-            if (kind == stammer)
-            {
-                len = std::make_unique<ChoiceBox> (p, pStLen, L::kVioletHi, " steps");
-                addAndMakeVisible (*len);
-                len->setBounds (54, 16, 74, 18);
-            }
+            addAndMakeVisible (drive); addAndMakeVisible (div); addAndMakeVisible (tgt); addAndMakeVisible (depth);
+            drive.setBounds (0, 16, 104, 18);
+            div.setBounds (108, 16, 52, 18);
+            tgt.setBounds (166, 16, 128, 18);
+            depth.setBounds (298, 10, 80, 26);
+            tgt.setTooltip ("The control this Pattern pushes up and down with its steps.");
+            drive.setTooltip ("What this Pattern drives: Off, the Stammer's steps, the Halt's stops, the Tremor's shape, or any control.");
+            div.setTooltip ("The length of one step, as a beat division.");
+            refreshVisibility();
         }
 
-        void setBeat (double beatPosNow, float beatPhase) { beatPosition = beatPosNow; phase = beatPhase; }
+        void setBeat (double beatPosNow, float beatPhase) { beatPosition = beatPosNow; phase = beatPhase; refreshVisibility(); }
 
         void paint (Graphics& g) override
         {
             const float tt = (float) nowSeconds();
-            const bool on = pint (proc, kind == stammer ? pStUseSeq : (kind == halt ? pHtUseSeq : pTrUseSeq)) != 0;
+            const bool on = pint (proc, patParam (pat, 1)) != 0;
             g.setColour (on ? L::kVioletHi : L::kDim);
             g.setFont (titleFont (11.0f, 0.14f));
-            g.drawText (kind == stammer ? "THE STAMMER" : (kind == halt ? "THE HALT" : "TREMOR"), 0, 1, 132, 14, juce::Justification::centredLeft, false);
-            g.setColour (L::kDim.withAlpha (0.8f));
-            g.setFont (monoFont (8.5f));
-            if (kind != stammer) g.drawText (kind == halt ? "stops the tape" : "chops the level", 58, 17, 112, 16, juce::Justification::centredLeft, false);
-            else g.drawText ("repeats", 132, 17, 40, 16, juce::Justification::centredLeft, false);
+            g.drawText ("PATTERN " + juce::String (pat + 1), 0, 1, 132, 14, juce::Justification::centredLeft, false);
 
-            const int n = steps();
+            const int n = 16;
             const auto area = stepsArea();
-            const float cw = area.getWidth() / (float) n, gap = n > 32 ? 1.0f : 3.0f;
+            const float cw = area.getWidth() / (float) n, gap = 3.0f;
             const int cur = (int) std::floor (beatPosition / stepBeats()) % n;
             const float alpha = on ? 1.0f : 0.5f;
             for (int i = 0; i < n; ++i)
@@ -905,7 +904,7 @@ namespace
                 {
                     g.setGradientFill (juce::ColourGradient (L::kViolet.withAlpha (0.75f * alpha), c.getX(), c.getY(), L::kViolet.darker (0.8f).withAlpha (0.55f * alpha), c.getX(), c.getBottom(), false));
                     g.fillRoundedRectangle (c, 2.5f);
-                    if (n <= 32) glowAt (g, c.getCentre(), cw * 0.9f, L::kVioletHi, 0.10f * alpha);
+                    glowAt (g, c.getCentre(), cw * 0.9f, L::kVioletHi, 0.10f * alpha);
                     g.setColour (L::kVioletHi.withAlpha (0.9f * alpha));
                 }
                 else
@@ -944,34 +943,37 @@ namespace
         void mouseUp (const juce::MouseEvent&) override { lastStep = -1; }
 
     private:
-        int steps() const { return kind == stammer ? 16 * (1 + juce::jlimit (0, 3, pint (proc, pStLen))) : 16; }
+        void refreshVisibility()
+        {
+            const bool control = pint (proc, patParam (pat, 1)) == 4;
+            if (tgt.isVisible() != control) { tgt.setVisible (control); depth.setVisible (control); }
+        }
         double stepBeats() const
         {
-            if (kind != stammer) return 0.25;
             static const double b[6] = { 1.0, 0.5, 0.25, 0.125, 1.0 / 3.0, 1.0 / 6.0 };
-            return b[juce::jlimit (0, 5, pint (proc, pStDiv))];
+            return b[juce::jlimit (0, 5, pint (proc, patParam (pat, 4)))];
         }
-        Rf stepsArea() const { return Rf (176.0f, 6.0f, (float) getWidth() - 176.0f, (float) getHeight() - 10.0f); }
+        Rf stepsArea() const { return Rf (386.0f, 6.0f, (float) getWidth() - 386.0f, (float) getHeight() - 10.0f); }
         int stepAt (Pt p) const
         {
             const auto a = stepsArea();
             if (p.x < a.getX() || p.x >= a.getRight() || p.y < 0.0f || p.y > (float) getHeight()) return -1;
-            return juce::jlimit (0, steps() - 1, (int) ((p.x - a.getX()) / a.getWidth() * (float) steps()));
+            return juce::jlimit (0, 15, (int) ((p.x - a.getX()) / a.getWidth() * 16.0f));
         }
-        int maskParam (int step) const { return kind == stammer ? pStSeq0 + step / 16 : (kind == halt ? pHtSeq : pTrSeq); }
-        bool bit (int step) const { return ((pint (proc, maskParam (step)) >> (step % 16)) & 1) != 0; }
+        bool bit (int step) const { return ((pint (proc, patParam (pat, 0)) >> step) & 1) != 0; }
         void setBit (int step, bool v)
         {
-            int m = pint (proc, maskParam (step));
-            if (v) m |= (1 << (step % 16)); else m &= ~(1 << (step % 16));
-            setParam (proc, maskParam (step), (float) juce::jlimit (0, 65535, m));
+            int m = pint (proc, patParam (pat, 0));
+            if (v) m |= (1 << step); else m &= ~(1 << step);
+            setParam (proc, patParam (pat, 0), (float) juce::jlimit (0, 65535, m));
             repaint();
         }
 
         ConfluxProcessor& proc;
-        Kind kind;
-        Lamp use;
-        std::unique_ptr<ChoiceBox> len;
+        int pat;
+        ChoiceBox drive, div;
+        TargetBox tgt;
+        Dial depth;
         double beatPosition = 0.0;
         float phase = 0.0f;
         bool paintOn = true;
@@ -991,7 +993,7 @@ namespace
             }
             for (int i = 0; i < 3; ++i)
             {
-                rows[(size_t) i] = std::make_unique<StepRow> (p, (StepRow::Kind) i);
+                rows[(size_t) i] = std::make_unique<StepRow> (p, i);
                 addAndMakeVisible (*rows[(size_t) i]);
                 rows[(size_t) i]->setBounds (0, 388 + i * 37, kW, 34);
             }

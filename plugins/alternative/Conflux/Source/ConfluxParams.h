@@ -278,6 +278,24 @@ namespace cfx
         {
             // the rest, by id
             const char* id = kParams[p].id;
+            if (std::strcmp (id, "pat1Mask") == 0) return "The 16 steps of Pattern 1: click or drag to light them.";
+            if (std::strcmp (id, "pat1Drive") == 0) return "What Pattern 1 drives: Off, the Stammer's steps, the Halt's stops, the Tremor's shape, or any control.";
+            if (std::strcmp (id, "pat1Target") == 0) return "The control Pattern 1 pushes up and down with its steps.";
+            if (std::strcmp (id, "pat1Depth") == 0) return "How far Pattern 1 pushes that control on a lit step.";
+            if (std::strcmp (id, "pat1Div") == 0) return "The length of one step of Pattern 1, as a beat division.";
+            if (std::strcmp (id, "pat1Smooth") == 0) return "Rounds the edges of Pattern 1's steps, so a control glides instead of jumping.";
+            if (std::strcmp (id, "pat2Mask") == 0) return "The 16 steps of Pattern 2: click or drag to light them.";
+            if (std::strcmp (id, "pat2Drive") == 0) return "What Pattern 2 drives: Off, the Stammer's steps, the Halt's stops, the Tremor's shape, or any control.";
+            if (std::strcmp (id, "pat2Target") == 0) return "The control Pattern 2 pushes up and down with its steps.";
+            if (std::strcmp (id, "pat2Depth") == 0) return "How far Pattern 2 pushes that control on a lit step.";
+            if (std::strcmp (id, "pat2Div") == 0) return "The length of one step of Pattern 2, as a beat division.";
+            if (std::strcmp (id, "pat2Smooth") == 0) return "Rounds the edges of Pattern 2's steps, so a control glides instead of jumping.";
+            if (std::strcmp (id, "pat3Mask") == 0) return "The 16 steps of Pattern 3: click or drag to light them.";
+            if (std::strcmp (id, "pat3Drive") == 0) return "What Pattern 3 drives: Off, the Stammer's steps, the Halt's stops, the Tremor's shape, or any control.";
+            if (std::strcmp (id, "pat3Target") == 0) return "The control Pattern 3 pushes up and down with its steps.";
+            if (std::strcmp (id, "pat3Depth") == 0) return "How far Pattern 3 pushes that control on a lit step.";
+            if (std::strcmp (id, "pat3Div") == 0) return "The length of one step of Pattern 3, as a beat division.";
+            if (std::strcmp (id, "pat3Smooth") == 0) return "Rounds the edges of Pattern 3's steps, so a control glides instead of jumping.";
             if (std::strcmp (id, "lane3") == 0) return "A fourth place in the parallel lane.";
             if (std::strcmp (id, "echoSync") == 0) return "Free, or the Echo's time locked to a beat division of the tempo.";
             if (std::strcmp (id, "corrMode") == 0) return "How Decay breaks the sound: Curve (a soft saturation), Bits (a lost-bits crush), Circuit (an overdriven circuit), Fold (a wavefolder) or Mangle (all of them, unevenly).";

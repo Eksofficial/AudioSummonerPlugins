@@ -45,6 +45,8 @@ namespace cfx
     inline const char* const kScaleNames[] = { "Minor", "Major", "Dorian", "Fifths", "Whole Tone", "Chromatic" };
     inline const char* const kDecayModes[] = { "Curve", "Bits", "Circuit", "Fold", "Mangle" };
     inline const char* const kHaltModes[] = { "Manual", "Tape Stop", "Reverse", "Fwd-Rev" };
+    inline const char* const kPatDrives[] = { "Off", "Stammer steps", "Halt stops", "Tremor shape", "Any control" };
+    constexpr int kPatterns = 3, kPatFields = 6;
     inline const char* const kStamDivs[] = { "1/4", "1/8", "1/16", "1/32", "1/8T", "1/16T" };
     inline const char* const kStamTrigs[] = { "Always", "On Hits", "Switch" };
     inline const char* const kStamLens[] = { "16", "32", "48", "64" };
@@ -190,6 +192,10 @@ namespace cfx
         pPd2D, pPd2Axis, pPd3T, pPd3D, pPd3Axis, pPd4T, pPd4D, pPd4Axis,
         pMasLow, pMasMid, pMasHigh, pMasMidFreq, pMasPan, pMasWidth, pLink, pSyncHost,
         pBpm, pLaneLevel, pBleed, pEclGate, pMix, pOutput, pCeiling,
+        // 1.7: three step Patterns, independent of any Invocation
+        pPt0Mask, pPt0Drive, pPt0Target, pPt0Depth, pPt0Div, pPt0Smooth,
+        pPt1Mask, pPt1Drive, pPt1Target, pPt1Depth, pPt1Div, pPt1Smooth,
+        pPt2Mask, pPt2Drive, pPt2Target, pPt2Depth, pPt2Div, pPt2Smooth,
         kNumParams
     };
 
@@ -604,9 +610,29 @@ namespace cfx
         sk::cont ("mix",     "Master Mix", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),   // pMix
         sk::cont ("output",  "Output",     -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),   // pOutput
         sk::cont ("ceiling", "Ceiling",    -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),   // pCeiling
+        // the three step Patterns: a 16-step mask, what it drives, the target and depth when it drives a control, the step length, and a smoothing of the edges
+        hidden (sk::cont ("pat1Mask", "Pattern 1 Steps", 0.0f, 65535.0f, 1.0f, 0.0f, 0, "")),   // pPt0Mask
+        sk::choice ("pat1Drive", "Pattern 1 Drives", kPatDrives, 0),   // pPt0Drive
+        sk::choice ("pat1Target", "Pattern 1 Target", kTargets, 0),   // pPt0Target
+        sk::cont ("pat1Depth", "Pattern 1 Depth", -100.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pPt0Depth
+        sk::choice ("pat1Div", "Pattern 1 Step", kStamDivs, 2),   // pPt0Div
+        sk::cont ("pat1Smooth", "Pattern 1 Smooth", 0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),   // pPt0Smooth
+        hidden (sk::cont ("pat2Mask", "Pattern 2 Steps", 0.0f, 65535.0f, 1.0f, 0.0f, 0, "")),   // pPt1Mask
+        sk::choice ("pat2Drive", "Pattern 2 Drives", kPatDrives, 0),   // pPt1Drive
+        sk::choice ("pat2Target", "Pattern 2 Target", kTargets, 0),   // pPt1Target
+        sk::cont ("pat2Depth", "Pattern 2 Depth", -100.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pPt1Depth
+        sk::choice ("pat2Div", "Pattern 2 Step", kStamDivs, 2),   // pPt1Div
+        sk::cont ("pat2Smooth", "Pattern 2 Smooth", 0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),   // pPt1Smooth
+        hidden (sk::cont ("pat3Mask", "Pattern 3 Steps", 0.0f, 65535.0f, 1.0f, 0.0f, 0, "")),   // pPt2Mask
+        sk::choice ("pat3Drive", "Pattern 3 Drives", kPatDrives, 0),   // pPt2Drive
+        sk::choice ("pat3Target", "Pattern 3 Target", kTargets, 0),   // pPt2Target
+        sk::cont ("pat3Depth", "Pattern 3 Depth", -100.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pPt2Depth
+        sk::choice ("pat3Div", "Pattern 3 Step", kStamDivs, 2),   // pPt2Div
+        sk::cont ("pat3Smooth", "Pattern 3 Smooth", 0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),   // pPt2Smooth
     };
 
     // ---- accessors ----
+    inline int patParam (int pattern, int field) { return pPt0Mask + pattern * kPatFields + field; }   // fields: 0 mask, 1 drive, 2 target, 3 depth, 4 step, 5 smooth
     inline int sigTargetParam (int sigil, int k = 0) { return pSg0T1 + sigil * (pSg1T1 - pSg0T1) + k * 2; }
     inline int sigDepthParam  (int sigil, int k = 0) { return pSg0D1 + sigil * (pSg1T1 - pSg0T1) + k * 2; }
     inline int sigRateParam   (int sigil) { return pSg0Rate + sigil * (pSg1T1 - pSg0T1); }

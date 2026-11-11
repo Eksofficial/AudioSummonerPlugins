@@ -554,6 +554,26 @@ int main()
         std::printf ("full ring (12) + lane (3): %.2f us/sample = %.1f %% of one core at 48 kHz\n", R.us, R.us * SR / 1.0e6 * 100.0);
     }
 
+    // 10. step Patterns: independent of the effects; they drive a control, or lend their steps to Halt / Stammer / Tremor
+    {
+        auto v = defaults(); ring (v, { iVeil });
+        v[pVlHide] = 20; v[pPt0Mask] = 0x00ff; v[pPt0Drive] = 4; v[pPt0Target] = (float) targetIndex (pVlHide); v[pPt0Depth] = 50; v[pPt0Div] = 2; v[pPt0Smooth] = 0;
+        v[pBpm] = 120; v[pSyncHost] = 0;
+        Dsp d; d.prepare (SR); d.setParams (v.data());
+        double out[8], lo = 1e9, hi = -1e9;
+        for (long i = 0; i < (long) (4.0 * SR); ++i) { d.process (0.0, 0.0, out); if (i > (long) SR) { lo = std::min (lo, d.effective (pVlHide)); hi = std::max (hi, d.effective (pVlHide)); } }
+        std::printf ("pattern on a control: Veil Hide swings %.1f .. %.1f (base 20, depth 50)\n", lo, hi);
+        CHECK (lo < 21.0 && hi > 60.0, "pattern does not move its control (%.1f..%.1f)", lo, hi);
+        auto w = defaults(); ring (w, { iHalt, iStammer, iTremor });
+        w[pPt0Mask] = 0x1234; w[pPt0Drive] = 2; w[pPt1Mask] = 0x4321; w[pPt1Drive] = 1; w[pPt2Mask] = 0x0f0f; w[pPt2Drive] = 3;
+        Dsp d2; d2.prepare (SR); d2.setParams (w.data());
+        for (long i = 0; i < (long) (0.5 * SR); ++i) d2.process (0.0, 0.0, out);
+        CHECK ((int) d2.effective (pHtSeq) == 0x1234 && (int) d2.effective (pHtUseSeq) == 1, "Halt did not take pattern 1");
+        CHECK ((int) d2.effective (pStSeq0) == 0x4321 && (int) d2.effective (pStUseSeq) == 1 && (int) d2.effective (pStLen) == 0, "Stammer did not take pattern 2");
+        CHECK ((int) d2.effective (pTrSeq) == 0x0f0f && (int) d2.effective (pTrUseSeq) == 1, "Tremor did not take pattern 3");
+        std::printf ("patterns lend their steps to Halt, Stammer and Tremor: ok\n");
+    }
+
     std::printf (fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;
 }

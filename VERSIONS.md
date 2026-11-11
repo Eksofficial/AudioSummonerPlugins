@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.3.0 |
 | | | Plate | 1.1.0 |
 | | | Undercroft | 1.1.0 |
-| | | Conflux | 1.6.0 |
+| | | Conflux | 1.7.0 |
 | | | Vessel | 1.1.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.5.0 |
 | Loudmark | 1.2.0 | Sporedom | 1.2.0 |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Conflux 1.7.0**: the three step rows in the Sigils tab are now **Patterns**, independent of any Invocation (18 new parameters): each has 16 steps, a step length, and chooses what it drives: Off, the Stammer's steps, the Halt's stops, the Tremor's shape, or **any control** (target and depth, with smoothing). The old per-effect sequences still work when a Pattern is Off, so earlier presets are unchanged. New test group 10 passes (a Pattern swings Veil Hide 20 to 70; Patterns lend their steps to Halt, Stammer and Tremor). Editor not compiled.
 - **Harbinger 1.3.0**: the window opens twice as large (kit trait). The rework into a synth and sample tool (click a layer to edit its source: filtered noise, saw or square, a dropped sample; new macro knobs; no tabs) is not started: it is a design job and waits for your answer to the proposal at the end of the session notes.
 - **Conjure 1.5.0**: the window opens twice as large (kit trait); the preset name no longer goes stale or glitches when the preset changes (the editor now repaints the bar whenever the name changes); a **Play** button in the header, on every page; on the Layers page a play button beside each layer plays that layer alone (new engine event 41; new test `tests/t_solo.cpp`: each layer alone is quieter than all of them). The redo of the knobs and layouts of the other pages is not started: it needs your direction (see the end of the session notes). Engine test passes; the editor was not compiled.
 - **Conflux 1.6.0**: review pass, part 2: a **Sigil Famine** (was Hunger) and **Augur** (was Omen) so no Sigil shares a name with an Omen; every Sigil card has a hover text saying what it does; the target menus list only the Invocations that are loaded (plus the one a control already drives); the four Macros and the pad now point at things by default (Wreck: Decay Drive and Rot, Morph: Disturbance Depth and Veil Hide, Mangle: Fragmentation Density and Rend Tear, Drown: Void Mix and Depth; the pad: Void Mix, Echo Mix, Many Mix, Disturbance Depth, Veil Hide), with the pad at rest in the corner so a fresh Ritual sounds the same; the knob glow is about a third as strong; **the bottom line is live**: it names the selected Invocation, says whether it stands in a place on the ring (in series) or in the lane (in parallel) and shows its two Omens with their live values, shows the Sigils' values, the Macros and the pad, and the level and tempo. Hover texts explain Place against Lane. Still open: the three step patterns (Stammer, Halt, Tremor) are not decoupled yet (need your call), the cleaner-sound pass is by numbers only (not auditioned).
