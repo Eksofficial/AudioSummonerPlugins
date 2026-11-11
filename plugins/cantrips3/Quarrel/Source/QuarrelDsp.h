@@ -24,7 +24,7 @@ namespace qrl
     class Dsp
     {
     public:
-        static constexpr int kProj = 6, kImp = 8, kModes = 6;
+        static constexpr int kProj = 6, kImp = 8, kModes = 16;
 
         struct View
         {
@@ -388,7 +388,16 @@ namespace qrl
             i.on = true;
             const double ringK = 0.5 + 1.8 * prm[pRing] * 0.01;
             const double fk = p.sizeK * (1.0 + 0.1 * rng.bip());
-            auto m = [&] (double f, double d, double a) { addMode (i, f * fk * (1.0 + 0.04 * rng.bip()), d, a, 0, ringK); };
+            // each resonance is a cluster, not a pure tone: the main mode plus two inharmonic neighbours that die faster,
+            // so an impact is a dense knock instead of a beep. Hard, ringing things (metal) keep their long decays.
+            const bool ringing = mat == iMetal || mat == iShield;
+            auto m = [&] (double f, double d, double a)
+            {
+                const double ff = f * fk * (1.0 + 0.04 * rng.bip());
+                addMode (i, ff, d, a, 0, ringK);
+                addMode (i, ff * (1.38 + 0.25 * rng.uni()), d * (ringing ? 0.7 : 0.45), a * 0.55, 0, ringK);
+                addMode (i, ff * (2.1 + 0.6 * rng.uni()), d * (ringing ? 0.5 : 0.3), a * 0.3, 0, ringK);
+            };
             switch (mat)
             {
                 case iWood:   m (180, 0.08, 1.0); m (420, 0.05, 0.6); m (760, 0.03, 0.35); i.nLp = 3000; i.nAmp = 0.6; i.nDec = 0.012; i.tF = 95; i.tFk = 0.9995; i.tAmp = 0.9; i.tDec = 0.05; break;
@@ -427,7 +436,7 @@ namespace qrl
             if (i.nEnv > 1.0e-4)
             {
                 i.nS = i.nS * i.nLp + rng.bip() * (1.0 - i.nLp);
-                y += i.nS * i.nEnv * i.nAmp * 3.0;
+                y += i.nS * i.nEnv * i.nAmp * 4.2;   // (more broadband transient: the knock)
                 i.nEnv *= i.nDec;
                 i.nLp = std::min (0.9995, 1.0 - (1.0 - i.nLp) * i.nSweep);
             }

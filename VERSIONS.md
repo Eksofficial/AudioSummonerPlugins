@@ -52,7 +52,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Wayfarer | 1.1.0 |
 | | | Alembic | 1.1.0 |
 | | | Distance | 1.0.0 |
-| | | Quarrel | 1.2.0 |
+| | | Quarrel | 1.3.0 |
 | | | Plate | 1.1.0 |
 | | | Undercroft | 1.1.0 |
 | | | Conflux | 1.4.0 |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Quarrel 1.3.0**: impacts reworked: each resonance is now a cluster of three inharmonic modes (instead of one pure tone, which beeped), with a stronger broadband knock; up to 16 modes per impact. Offline test passes; how it sounds is for your ears.
 - **Congregation 1.4.0**: Your Voice is low and creepy: everyone sings at least an octave under the recording and nobody above it (before, the recording stayed near its own pitch, which made imported samples thin and high). Offline test passes.
 - **Masonry 1.3.0**: an **ALL WALLS...** button sets all six surfaces to one material; 10 more room presets (Stone Stairwell, Library, Dungeon Cell, Chapel, Ship's Hold, Bathhouse, Cathedral Nave, Padded Booth, Warehouse, Marble Bath). Masonry has no openings or coupled room, so the Hollow changes for those (coupled room in the top view, sound in the chamber, opening echoes) do not apply; if you want them in Masonry as early reflections, say so. The editor was not compiled.
 - **Hollow 1.2.0**: the top view now draws the coupled room beside the main one, with the doorway, the openings' gaps with arrows going out, and S / L markers (where the sound is made, where you listen); new switch **Sound In Chamber** (parameter `sourceRoom`): the sound is made in the coupled room and you listen from the main room, hearing it through the doorway; **openings add echoes**: open doors and windows throw back one echo per speaker (courtyard slapback, canyon late and far, forest close, open air faint), scaled by Openness and the outside level, faded when the type changes; the duplicated Axis, Occupancy and Open knobs are gone from the bottom strip (they stay in their panels); an **ALL WALLS...** button sets all six surfaces to one material; 11 more presets (Chapel Behind the Door, Party Next Door, Open Doors Courtyard, Window on the Canyon, Forest Cabin, Stone Stairwell, Library, Dungeon Cell, Throne Room, Ship's Hold, Bathhouse). Tests: existing engine test passes; new `tests/hollow_new_test.cpp` checks the echoes, the chamber source, and that switching it live does not click. The editor changes were not compiled.
