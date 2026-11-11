@@ -25,9 +25,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.0 | Gauntlet | 1.7.0 |
+| QuickSolo71 | 1.3.0 | Gauntlet | 1.7.1 |
 | Upmix71 | 1.4.0 | Castbound | 1.5.0 |
-| Matterize | 1.3.1 | Leviathan | 1.7.0 |
+| Matterize | 1.3.2 | Leviathan | 1.7.0 |
 | Warband | 1.6.0 | Loot | 1.4.0 |
 | Beastiary | 1.5.0 | Lich | 1.9.0 |
 | Siegecraft | 1.12.0 | | |
@@ -40,24 +40,24 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.2.0 |
 | | | Polymorph | 1.9.0 |
 | Descent | 1.4.0 | SirLongbody | 1.4.0 |
-| Legion | 2.6.0 | Corruption | 1.6.0 |
-| Inferno | 1.4.0 | Congregation | 1.7.0 |
-| Liturgy | 1.3.0 | Ono | 1.5.0 |
-| Harbinger | 1.7.0 | Grindstone | 1.5.0 |
-| | | Tongues | 1.5.0 |
-| | | Ouroboros | 1.6.0 |
-| | | Farcall | 1.7.0 |
-| | | Penrose | 1.4.0 |
-| | | Changeling | 1.5.0 |
+| Legion | 2.6.0 | Corruption | 1.6.1 |
+| Inferno | 1.4.0 | Congregation | 1.7.1 |
+| Liturgy | 1.3.0 | Ono | 1.5.1 |
+| Harbinger | 1.7.0 | Grindstone | 1.5.1 |
+| | | Tongues | 1.5.1 |
+| | | Ouroboros | 1.6.1 |
+| | | Farcall | 1.7.1 |
+| | | Penrose | 1.4.1 |
+| | | Changeling | 1.5.1 |
 | | | Wayfarer | 1.2.1 |
 | | | Alembic | 1.2.0 |
 | | | Distance | 1.2.0 |
-| | | Quarrel | 1.6.0 |
-| | | Plate | 1.5.0 |
-| | | Undercroft | 1.4.0 |
-| | | Conflux | 1.10.0 |
-| | | Vessel | 1.4.0 |
-| DownmixCheck | 1.2.0 | Behemoth | 1.7.0 |
+| | | Quarrel | 1.6.1 |
+| | | Plate | 1.5.1 |
+| | | Undercroft | 1.4.1 |
+| | | Conflux | 1.10.1 |
+| | | Vessel | 1.4.1 |
+| DownmixCheck | 1.2.0 | Behemoth | 1.7.1 |
 | Loudmark | 1.3.0 | Sporedom | 1.3.1 |
 | Masonry | 1.5.0 | | |
 | Hollow | 1.3.0 | | |
@@ -66,6 +66,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### UI review fixes 2 (2026-11-11, pushed; not built or auditioned yet)
+- **Behemoth 1.7.1**: fixed a hang in the scene render. `hash2` multiplied signed ints (overflow, undefined behaviour); an optimised build never left the star loop. It now uses unsigned arithmetic (same values).
+- **Rites (Changeling 1.5.1, Conflux 1.10.1, Congregation 1.7.1, Corruption 1.6.1, Farcall 1.7.1, Grindstone 1.5.1, Ono 1.5.1, Ouroboros 1.6.1, Penrose 1.4.1, Plate 1.5.1, Quarrel 1.6.1, Tongues 1.5.1, Undercroft 1.4.1, Vessel 1.4.1)**: `SkRite.h`: main buttons 12.5 px with less tracking (were 11.5), the status line 11 px (was 10).
+- **Conflux**: the title fits and shrinks instead of hiding behind the tabs (it showed as "CONFLU"). **Tongues**: the language blurb is two short lines between the lower knobs instead of one long line behind them.
+- **Matterize 1.3.2**: the credit line starts right of the Delta button.
+- **Gauntlet 1.7.1**: the highway baseline stops at x 424, short of the right HUD column.
 
 ### UI review fixes (2026-11-11, pushed; not built or auditioned yet)
 Found with renders of every editor (tools/uishot, docs/UI_REVIEW.md).

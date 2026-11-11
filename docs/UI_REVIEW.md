@@ -47,3 +47,10 @@ Nothing here touches DSP, parameters or presets: only layout, drawing and labels
 | Rite palette: panel #1a1316, line #3a2a26, ink #e8dfcd, dim #a8977c (system tokens); accents unchanged | SkRite.h (`Palette`) | all Rites look slightly warmer |
 | Cantrip kit: four rows use a 19 px pitch (3 rows unchanged) | SkCantrip.h `resized` | Gnomicide, GoblinGate |
 | Sieve label width 108; Sporedom SEASON label; Wayfarer row labels and half-size long values | each editor | that plugin |
+
+## Fixes 2 (2026-11-11), not re-rendered
+| Change | Files |
+|---|---|
+| Behemoth hash2 unsigned (undefined behaviour made an optimised build hang) | BehemothEditor.cpp |
+| Rite main buttons 12.5 px (was 11.5, wide tracking), status line 11 px | SkRite.h |
+| Conflux title fitted; Tongues blurb two lines; Matterize credit right of Delta; Gauntlet baseline stops at x 424 | ConfluxEditor.cpp, TonguesEditor.cpp, MatterizeEditor.cpp, GauntletEditor.cpp |

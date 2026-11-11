@@ -675,7 +675,7 @@ void GauntletStage::drawNotes (juce::Graphics& g)
 void GauntletStage::drawLine (juce::Graphics& g)
 {
     const int n = lanesShown();
-    const float x0 = laneEdge (0, 1.0f) - 8.0f, x1 = laneEdge (n, 1.0f) + 8.0f;
+    const float x0 = laneEdge (0, 1.0f) - 8.0f, x1 = juce::jmin (laneEdge (n, 1.0f) + 8.0f, 424.0f);   // stop short of the right HUD column (x 430)
     const float pulse = 0.75f + 0.25f * beatPulse;
     g.setColour (pal.gold.withAlpha (0.12f * pulse + 0.15f * ascAmt));
     g.fillRect (x0, kLineY - 2.5f, x1 - x0, 5.0f);

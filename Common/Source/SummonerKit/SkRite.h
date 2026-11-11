@@ -201,7 +201,7 @@ namespace sk::rite
             g.drawRoundedRectangle (b, 4.0f, on ? 1.8f : 1.2f);
             if (on || over) glow (g, b.getCentre(), b.getWidth() * 0.55f, P.glow, on ? 0.12f : 0.06f);
             g.setColour (on || over ? P.ink : P.accent2.withAlpha (0.85f));
-            g.setFont (cinzel (11.5f).withExtraKerningFactor (0.14f));
+            g.setFont (cinzel (12.5f).withExtraKerningFactor (0.08f));   // was 11.5 with wide tracking: bigger and easier to read
             g.drawFittedText (getButtonText().toUpperCase(), b.toNearestInt().reduced (6, 0), juce::Justification::centred, 1, 0.75f);
             if (busy)
             {
@@ -769,7 +769,7 @@ namespace sk::rite
             juce::String st;
             status (st);
             g.setColour (P.dim);
-            g.setFont (mono (10.0f));
+            g.setFont (mono (11.0f));
             g.drawText (st.toUpperCase(), 18, 543, kW - 36, 14, juce::Justification::centredLeft, false);
             g.setColour (P.line);
             g.fillRect (18, 574, kW - 36, 1);

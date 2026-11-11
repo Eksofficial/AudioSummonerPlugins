@@ -121,7 +121,7 @@
    "findings": [
     [
      "polish",
-     "The highway baseline ends right against the LATENCY readout in the right HUD column."
+     "FIXED, not re-rendered yet: baseline stops short of the right HUD column."
     ],
     [
      "read",
@@ -259,7 +259,7 @@
    "findings": [
     [
      "bug",
-     "The title is clipped to \"CONFLU\": the page tabs (RITUAL, SIGILS, PERFORM, GRIMOIRE, MASTER) start before the title ends."
+     "FIXED, not re-rendered yet: title fits and shrinks if needed."
     ],
     [
      "read",
@@ -297,7 +297,7 @@
     ],
     [
      "polish",
-     "MODE: ROLL and RESET ROLLS are the only two buttons; their text is small and letterspaced, harder to read than the ring labels."
+     "Partly fixed, not re-rendered yet: Rite main buttons and the status line are larger (SkRite.h). MODE: ROLL and RESET ROLLS are the only two buttons; their text is small and letterspaced, harder to read than the ring labels."
     ],
     [
      "idea",
@@ -314,7 +314,7 @@
     ],
     [
      "read",
-     "Footer lines (the chord names) are about 8 px and dim."
+     "Partly fixed, not re-rendered yet: Rite main buttons and the status line are larger (SkRite.h). Footer lines (the chord names) are about 8 px and dim."
     ],
     [
      "idea",
@@ -348,7 +348,7 @@
     ],
     [
      "polish",
-     "The GO button is wide and plain; its label is the same size as the ring labels."
+     "Partly fixed, not re-rendered yet: Rite main buttons and the status line are larger (SkRite.h). The GO button is wide and plain; its label is the same size as the ring labels."
     ],
     [
      "idea",
@@ -378,7 +378,7 @@
     ],
     [
      "read",
-     "The state buttons (SPAWN, HIT, DEATH, ATTACK LIGHT, ATTACK STRONG, IDLE) are tiny; ATTACK LIGHT and ATTACK STRONG nearly fill their cells."
+     "Partly fixed, not re-rendered yet: Rite main buttons and the status line are larger (SkRite.h). The state buttons (SPAWN, HIT, DEATH, ATTACK LIGHT, ATTACK STRONG, IDLE) are tiny; ATTACK LIGHT and ATTACK STRONG nearly fill their cells."
     ],
     [
      "idea",
@@ -447,7 +447,7 @@
     ],
     [
      "bug",
-     "The tablet grid of empty boxes covers the label \"OPEN AND FL...\" under the ring; the text is clipped by the tiles."
+     "FIXED, not re-rendered yet: the blurb is two short lines between the lower knobs."
     ],
     [
      "idea",
@@ -591,7 +591,7 @@
    "findings": [
     [
      "bug",
-     "The DELTA button at the bottom left sits on the credit line (\"...Made by Audio Summoner\")."
+     "FIXED, not re-rendered yet: credit line starts right of the button."
     ],
     [
      "read",
@@ -692,7 +692,7 @@
    "findings": [
     [
      "bug",
-     "The harness could not render it: BehemothScene::render stayed busy for over 60 s (CPU spent in the scene render, not waiting). Either the scene loop never ends, or it is very slow. Needs a look before anyone opens it in a DAW."
+     "FIXED, not re-rendered yet: signed integer overflow in hash2 (undefined behaviour) made an optimised build loop forever in the star loop; now unsigned. It renders in the harness again (not yet viewed)."
     ]
    ]
   }
