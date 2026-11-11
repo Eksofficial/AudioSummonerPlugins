@@ -956,6 +956,86 @@ void HarbingerSoundButtons::resized()
 }
 
 //==============================================================================
+// The Synth layers
+//==============================================================================
+HarbingerSynthPanel::HarbingerSynthPanel (HarbingerProcessor& p) : proc (p)
+{
+    static const char* const names[hrb::kSynths] = { "A", "B", "C", "D" };
+    for (int k = 0; k < kSynths; ++k)
+    {
+        chips[k].setButtonText (names[k]);
+        chips[k].setClickingTogglesState (false);
+        chips[k].onClick = [this, k] { select (k); };
+        chips[k].setTooltip ("Synth layer " + juce::String (names[k]) + ": your own sound design in the render.");
+        addAndMakeVisible (chips[k]);
+    }
+    for (int i = 0; i < 3; ++i) { combos[(size_t) i] = std::make_unique<juce::ComboBox>(); addAndMakeVisible (*combos[(size_t) i]); }
+    select (0);
+}
+
+void HarbingerSynthPanel::select (int k)
+{
+    layer = juce::jlimit (0, kSynths - 1, k);
+    for (int i = 0; i < kSynths; ++i) chips[i].setToggleState (i == layer, juce::dontSendNotification);
+    static const int cf[3] = { sfSource, sfWhen, sfFilter };
+    for (int i = 0; i < 3; ++i)
+    {
+        comboAtt[(size_t) i].reset();
+        auto& cb = combo (i);
+        cb.clear (juce::dontSendNotification);
+        const auto& in = proc.info (synParam (layer, cf[i]));
+        for (int c = 0; c < in.numChoices; ++c) cb.addItem (juce::String (in.choices[c]), c + 1);
+        if (auto* prm = proc.state->getParameter (in.id))
+            comboAtt[(size_t) i] = std::make_unique<juce::ComboBoxParameterAttachment> (*prm, cb);
+        cb.setTooltip (i == 0 ? "What this layer is made of: noise, a saw, a square, or your own sound (load one on the HIT page)."
+                      : i == 1 ? "Build: it rises to the hit. Hit: it starts with the hit and dies away over its time."
+                               : "A filter that sweeps from the start cutoff to the end cutoff over the layer.");
+    }
+    rows.clear(); rowField.clear();
+    static const struct { int field; const char* label; } f[8] = {
+        { sfLevel, "Level" }, { sfPitch1, "Pitch start" }, { sfPitch2, "Pitch end" }, { sfCut1, "Cutoff start" },
+        { sfCut2, "Cutoff end" }, { sfRes, "Resonance" }, { sfAngle, "Angle" }, { sfTime, "Time (Hit)" } };
+    for (auto& e : f)
+    {
+        rows.push_back (std::make_unique<sk::ui::Row> (proc, synParam (layer, e.field), e.label));
+        rowField.push_back (e.field);
+        addAndMakeVisible (*rows.back());
+    }
+    resized();
+    update();
+    repaint();
+}
+
+void HarbingerSynthPanel::resized()
+{
+    const int w = getWidth();
+    const int cw = (w - 3 * 4) / 4;
+    for (int k = 0; k < kSynths; ++k) chips[k].setBounds (k * (cw + 4), 0, cw, 20);
+    const int bw = (w - 8) / 3;
+    for (int i = 0; i < 3; ++i) combo (i).setBounds (i * (bw + 4), 24, bw, 22);
+    int y = 49;
+    for (auto& r : rows) { r->setBounds (0, y, w, 20); y += 20; }
+}
+
+void HarbingerSynthPanel::paint (juce::Graphics&) {}
+
+void HarbingerSynthPanel::update()
+{
+    const int src = juce::roundToInt (proc.getParam (synParam (layer, sfSource)));
+    const int flt = juce::roundToInt (proc.getParam (synParam (layer, sfFilter)));
+    const int when = juce::roundToInt (proc.getParam (synParam (layer, sfWhen)));
+    for (size_t i = 0; i < rows.size(); ++i)
+    {
+        const int f = rowField[i];
+        bool used = src > 0;
+        if (f == sfPitch1 || f == sfPitch2) used = used && (src == 2 || src == 3);
+        if (f == sfCut1 || f == sfCut2 || f == sfRes) used = used && flt > 0;
+        if (f == sfTime) used = used && when == 1;
+        rows[i]->setAlpha (used ? 1.0f : 0.4f);
+    }
+}
+
+//==============================================================================
 // The route controls
 //==============================================================================
 HarbingerRoutePanel::HarbingerRoutePanel (HarbingerProcessor& p, HarbingerMap& m, std::shared_ptr<hrbui::Selection> s)
@@ -1110,7 +1190,7 @@ void HarbingerRoutePanel::paint (juce::Graphics& g)
 //==============================================================================
 HarbingerEditor::HarbingerEditor (HarbingerProcessor& p)
     : Editor (p, { "Har", "binger", "the rise before the impact, placed in the room around you",
-                   "HARBINGER", "RISE AND IMPACT DESIGNER", { "BUILD", "HIT", "TAIL", "SPACE", "OUTPUT" }, sk::ui::Emblem::comet, 1, "BOOK IV" }),
+                   "HARBINGER", "RISE AND IMPACT DESIGNER", { "BUILD", "HIT", "TAIL", "SPACE", "OUTPUT", "SYNTH" }, sk::ui::Emblem::comet, 1, "BOOK IV" }),
       typed (p), map (p, *selection), sound (p), set (p)
 {
     setMap (map);
@@ -1194,6 +1274,14 @@ HarbingerEditor::HarbingerEditor (HarbingerProcessor& p)
     addBar (4);
     outputSection (4);
 
+    // SYNTH: four layers of your own sound design (noise, saw, square or your sound), filtered and pitched over the build or after the hit
+    heading (5, "SYNTH LAYERS");
+    {
+        auto sp = std::make_unique<HarbingerSynthPanel> (p);
+        synthPanel = sp.get();
+        custom (5, std::move (sp), 214);
+    }
+
     finish();
 }
 
@@ -1239,6 +1327,7 @@ void HarbingerEditor::tick()
     }
     if (barsRow != nullptr) barsRow->setDimmed (! inBars, "Length unit: Seconds");
     if (routePanel != nullptr && routePanel->isShowing()) routePanel->update();
+    if (synthPanel != nullptr && synthPanel->isShowing()) synthPanel->update();
     if (msgTicks > 0) --msgTicks;
 }
 

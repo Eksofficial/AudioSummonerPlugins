@@ -10,6 +10,12 @@ namespace hrb
     // Editable routes (1.1): the layers that can be steered round the room. Each one has
     // Motion, Start / End angle, Start / End distance and Width. Sub swell and Boom have a Width only.
     constexpr int kRoutes = 8, kRouteFields = 6;
+    // Synth layers (1.4): your own sound design in the render. Fields: source, when, level, filter, cutoff start, cutoff end, resonance, pitch start, pitch end, angle, time
+    constexpr int kSynths = 4, kSynFields = 11;
+    enum SynField { sfSource, sfWhen, sfLevel, sfFilter, sfCut1, sfCut2, sfRes, sfPitch1, sfPitch2, sfAngle, sfTime };
+    inline const char* const kSynSources[] = { "Off", "Noise", "Saw", "Square", "Your sound" };
+    inline const char* const kSynWhens[]   = { "Build (rises to the hit)", "Hit (decays after it)" };
+    inline const char* const kSynFilters[] = { "Off", "Low-pass", "Band-pass", "High-pass" };
     enum RouteId { rtNoise, rtShep, rtPulse, rtRev, rtScrape, rtCrack, rtBody, rtTail };
     enum RouteField { fMotion, fStartAz, fEndAz, fStartDist, fEndDist, fWidth };
 
@@ -32,10 +38,13 @@ namespace hrb
         pRouteFirst,                                            // 8 routes x 6 fields (appended in 1.1; defaults = the composed behaviour)
         pSubWidth = pRouteFirst + kRoutes * kRouteFields,       // front width of the sub swell
         pBoomWidth,                                             // front width of the boom
+        pSynFirst,                                              // 1.4: four Synth layers x 11 fields
+        pSynLast = pSynFirst + kSynths * kSynFields - 1,
         kNumParams
     };
 
     constexpr int routeParam (int route, int field) { return pRouteFirst + route * kRouteFields + field; }
+    constexpr int synParam (int layer, int field) { return pSynFirst + layer * kSynFields + field; }
 
     enum Command { cmdPlay = 0, cmdArm = 1, cmdStop = 2 };
 
@@ -112,6 +121,50 @@ namespace hrb
         sk::cont ("tail_width", "Tail width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont ("sub_width", "Sub swell width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont ("boom_width", "Boom width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::choice ("synA_source", "Synth A source", kSynSources, 0),
+        sk::choice ("synA_when", "Synth A when", kSynWhens, 0),
+        sk::cont ("synA_level", "Synth A level", -36.0f, 6.0f, 0.5f, -10.0f, 1, "dB"),
+        sk::choice ("synA_filter", "Synth A filter", kSynFilters, 1),
+        sk::cont ("synA_cut1", "Synth A cutoff start", 40.0f, 16000.0f, 1.0f, 300.0f, 0, "Hz", 1000.0f),
+        sk::cont ("synA_cut2", "Synth A cutoff end", 40.0f, 16000.0f, 1.0f, 6000.0f, 0, "Hz", 1000.0f),
+        sk::cont ("synA_res", "Synth A resonance", 0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
+        sk::cont ("synA_pitch1", "Synth A pitch start", 20.0f, 2000.0f, 1.0f, 110.0f, 0, "Hz", 300.0f),
+        sk::cont ("synA_pitch2", "Synth A pitch end", 20.0f, 2000.0f, 1.0f, 440.0f, 0, "Hz", 300.0f),
+        sk::cont ("synA_angle", "Synth A angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont ("synA_time", "Synth A time", 0.1f, 8.0f, 0.01f, 1.5f, 2, "s", 1.5f),
+        sk::choice ("synB_source", "Synth B source", kSynSources, 0),
+        sk::choice ("synB_when", "Synth B when", kSynWhens, 0),
+        sk::cont ("synB_level", "Synth B level", -36.0f, 6.0f, 0.5f, -10.0f, 1, "dB"),
+        sk::choice ("synB_filter", "Synth B filter", kSynFilters, 1),
+        sk::cont ("synB_cut1", "Synth B cutoff start", 40.0f, 16000.0f, 1.0f, 300.0f, 0, "Hz", 1000.0f),
+        sk::cont ("synB_cut2", "Synth B cutoff end", 40.0f, 16000.0f, 1.0f, 6000.0f, 0, "Hz", 1000.0f),
+        sk::cont ("synB_res", "Synth B resonance", 0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
+        sk::cont ("synB_pitch1", "Synth B pitch start", 20.0f, 2000.0f, 1.0f, 110.0f, 0, "Hz", 300.0f),
+        sk::cont ("synB_pitch2", "Synth B pitch end", 20.0f, 2000.0f, 1.0f, 440.0f, 0, "Hz", 300.0f),
+        sk::cont ("synB_angle", "Synth B angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont ("synB_time", "Synth B time", 0.1f, 8.0f, 0.01f, 1.5f, 2, "s", 1.5f),
+        sk::choice ("synC_source", "Synth C source", kSynSources, 0),
+        sk::choice ("synC_when", "Synth C when", kSynWhens, 0),
+        sk::cont ("synC_level", "Synth C level", -36.0f, 6.0f, 0.5f, -10.0f, 1, "dB"),
+        sk::choice ("synC_filter", "Synth C filter", kSynFilters, 1),
+        sk::cont ("synC_cut1", "Synth C cutoff start", 40.0f, 16000.0f, 1.0f, 300.0f, 0, "Hz", 1000.0f),
+        sk::cont ("synC_cut2", "Synth C cutoff end", 40.0f, 16000.0f, 1.0f, 6000.0f, 0, "Hz", 1000.0f),
+        sk::cont ("synC_res", "Synth C resonance", 0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
+        sk::cont ("synC_pitch1", "Synth C pitch start", 20.0f, 2000.0f, 1.0f, 110.0f, 0, "Hz", 300.0f),
+        sk::cont ("synC_pitch2", "Synth C pitch end", 20.0f, 2000.0f, 1.0f, 440.0f, 0, "Hz", 300.0f),
+        sk::cont ("synC_angle", "Synth C angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont ("synC_time", "Synth C time", 0.1f, 8.0f, 0.01f, 1.5f, 2, "s", 1.5f),
+        sk::choice ("synD_source", "Synth D source", kSynSources, 0),
+        sk::choice ("synD_when", "Synth D when", kSynWhens, 0),
+        sk::cont ("synD_level", "Synth D level", -36.0f, 6.0f, 0.5f, -10.0f, 1, "dB"),
+        sk::choice ("synD_filter", "Synth D filter", kSynFilters, 1),
+        sk::cont ("synD_cut1", "Synth D cutoff start", 40.0f, 16000.0f, 1.0f, 300.0f, 0, "Hz", 1000.0f),
+        sk::cont ("synD_cut2", "Synth D cutoff end", 40.0f, 16000.0f, 1.0f, 6000.0f, 0, "Hz", 1000.0f),
+        sk::cont ("synD_res", "Synth D resonance", 0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
+        sk::cont ("synD_pitch1", "Synth D pitch start", 20.0f, 2000.0f, 1.0f, 110.0f, 0, "Hz", 300.0f),
+        sk::cont ("synD_pitch2", "Synth D pitch end", 20.0f, 2000.0f, 1.0f, 440.0f, 0, "Hz", 300.0f),
+        sk::cont ("synD_angle", "Synth D angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont ("synD_time", "Synth D time", 0.1f, 8.0f, 0.01f, 1.5f, 2, "s", 1.5f),
     };
     static_assert (sizeof (kParams) / sizeof (kParams[0]) == kNumParams, "parameter table and enum disagree");
 
@@ -135,6 +188,14 @@ namespace hrb
             { "Two Bars Epic",    { { pCharacter, 4 }, { pLenMode, 1 }, { pBars, 2 }, { pIntensity, 85 }, { pWeight, 70 }, { pTail, 4.0f }, { pGap, 0.2f } } },
             { "Glass Cathedral",  { { pCharacter, 2 }, { pSeconds, 7.0f }, { pIntensity, 60 }, { pBright, 50 }, { pWeight, 35 }, { pTail, 11.0f }, { pGap, 0.45f } } },
             { "Subterranean",     { { pCharacter, 5 }, { pSeconds, 15.0f }, { pIntensity, 75 }, { pBright, -60 }, { pWeight, 100 }, { pTail, 8.0f }, { pGap, 0.6f } } },
+            // ---- 1.4: Synth layers
+            { "Saw Riser",        { { pSeconds, 6.0f }, { pIntensity, 65 }, { pTail, 4.0f }, { synParam (0, sfSource), 2 }, { synParam (0, sfFilter), 1 }, { synParam (0, sfCut1), 250 }, { synParam (0, sfCut2), 9000 },
+                                    { synParam (0, sfPitch1), 82 }, { synParam (0, sfPitch2), 330 }, { synParam (0, sfLevel), -8 } } },
+            { "Dark Square Swell", { { pSeconds, 8.0f }, { pIntensity, 60 }, { pBright, -30 }, { synParam (0, sfSource), 3 }, { synParam (0, sfFilter), 1 }, { synParam (0, sfCut1), 120 }, { synParam (0, sfCut2), 2500 },
+                                    { synParam (0, sfPitch1), 55 }, { synParam (0, sfPitch2), 110 }, { synParam (0, sfLevel), -9 }, { synParam (1, sfSource), 1 }, { synParam (1, sfFilter), 2 }, { synParam (1, sfCut1), 400 }, { synParam (1, sfCut2), 5000 }, { synParam (1, sfLevel), -14 } } },
+            { "Noise Wash In, Boom Out", { { pSeconds, 5.0f }, { pWeight, 75 }, { synParam (0, sfSource), 1 }, { synParam (0, sfFilter), 2 }, { synParam (0, sfCut1), 300 }, { synParam (0, sfCut2), 7000 }, { synParam (0, sfRes), 55 }, { synParam (0, sfLevel), -8 },
+                                    { synParam (1, sfSource), 2 }, { synParam (1, sfWhen), 1 }, { synParam (1, sfFilter), 1 }, { synParam (1, sfCut1), 4000 }, { synParam (1, sfCut2), 200 }, { synParam (1, sfPitch1), 55 }, { synParam (1, sfPitch2), 30 }, { synParam (1, sfTime), 2.5f }, { synParam (1, sfLevel), -8 } } },
+            { "Your Sound, Filtered Rise", { { pSeconds, 6.0f }, { pOwn, 50 }, { synParam (0, sfSource), 4 }, { synParam (0, sfFilter), 1 }, { synParam (0, sfCut1), 200 }, { synParam (0, sfCut2), 12000 }, { synParam (0, sfLevel), -6 } } },
         };
         return p;
     }

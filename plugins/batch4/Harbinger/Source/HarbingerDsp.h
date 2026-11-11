@@ -39,9 +39,9 @@ namespace hrb
     using sk::Bus;
     using sk::clampd;
 
-    enum Layer { LNoise, LShep, LRev, LPulse, LSub, LScrape, LInhale, LBoom, LCrack, LBody, LTail, LOwn, kLayers };
+    enum Layer { LNoise, LShep, LRev, LPulse, LSub, LScrape, LInhale, LBoom, LCrack, LBody, LTail, LOwn, LSyn0, LSyn1, LSyn2, LSyn3, kLayers };
     inline const char* const kLayerNames[kLayers] = { "Noise sweep", "Shepard rise", "Reverse swell", "Pulses", "Sub swell", "Scrape",
-                                                      "Inhale", "Boom", "Crack", "Body", "Tail", "Own sound" };
+                                                      "Inhale", "Boom", "Crack", "Body", "Tail", "Own sound", "Synth A", "Synth B", "Synth C", "Synth D" };
 
     struct CharDef
     {
@@ -161,6 +161,9 @@ namespace hrb
         double lfeAmt = 0.5;
         int character = 0;
         unsigned int seed = 1;
+        // the Synth layers: your own sound design in the render
+        struct Syn { int source = 0, when = 0, filter = 1; double level = 0.3, cut1 = 300, cut2 = 6000, res = 0.25, p1 = 110, p2 = 440, angle = 0, time = 1.5; };
+        Syn syn[kSynths];
     };
 
     // bpm: the host tempo (for Length in bars)
@@ -180,6 +183,20 @@ namespace hrb
         s.spread = clampd (p[pSpread] * 0.01, 0.0, 1.0);
         s.ownMix = clampd (p[pOwn] * 0.01, 0.0, 1.0);
         s.routes = routesFromParams (p);
+        for (int k = 0; k < kSynths; ++k)
+        {
+            auto& y = s.syn[k];
+            auto f = [&] (int field) { return (double) p[synParam (k, field)]; };
+            y.source = std::max (0, std::min (4, (int) std::lround (f (sfSource))));
+            y.when = f (sfWhen) > 0.5 ? 1 : 0;
+            y.level = sk::dbToLin (f (sfLevel)) * 0.5;
+            y.filter = std::max (0, std::min (3, (int) std::lround (f (sfFilter))));
+            y.cut1 = clampd (f (sfCut1), 40.0, 16000.0); y.cut2 = clampd (f (sfCut2), 40.0, 16000.0);
+            y.res = clampd (f (sfRes) * 0.01, 0.0, 1.0);
+            y.p1 = clampd (f (sfPitch1), 20.0, 2000.0); y.p2 = clampd (f (sfPitch2), 20.0, 2000.0);
+            y.angle = f (sfAngle) * 3.14159265358979 / 180.0;
+            y.time = clampd (f (sfTime), 0.1, 8.0);
+        }
         s.lfeAmt = lfeAmt;
         s.seed = seed;
         return s;
@@ -310,6 +327,7 @@ namespace hrb
             revR = pReadyR;
 
             sp = s;
+            for (int k = 0; k < kSynths; ++k) { syn[k].ph = 0.0; syn[k].ic1 = syn[k].ic2 = 0.0; syn[k].pos = 0.0; syn[k].rng.seed (s.seed * 31u + (unsigned) k * 7919u + 5u); }
             ch = &kChars[s.character];
             const CharDef& c = *ch;
             L = std::max (8, (int) std::lround (s.lengthSec * sr));
@@ -380,6 +398,8 @@ namespace hrb
             ownP = own; ownN = own != nullptr ? ownLength : 0;
             ownG = ownN > 0 ? s.ownMix * std::min(4.0, 0.7 / std::max (0.05, (double) ownPeak)) * 0.8 : 0.0;
             spatial.place (panOwn, 0.0, 0.0, 1.0, 1.0);
+            ownPk = ownPeak;
+            for (int k = 0; k < kSynths; ++k) placeAz (syn[k].pan, s.syn[k].angle);
             lfeA.reset(); lfeB.reset(); lfeAcc = 0.0;
             for (auto& a : lv) for (auto& x : a) x = 0.0;
             active = true;
@@ -677,6 +697,13 @@ namespace hrb
             const CharDef& c = *ch;
             const int nv = bus.n;
             const double kA = 0.006;
+            // Synth layers set to Build: they rise to the hit
+            {
+                const double ub = clampd ((double) i / Lb, 0.0, 1.0);
+                for (int k = 0; k < kSynths; ++k)
+                    if (sp.syn[k].source > 0 && sp.syn[k].when == 0)
+                        add (LSyn0 + k, synSample (k, ub) * sp.syn[k].level * ub * ub * gate * iG, syn[k].pan);
+            }
             // noise sweep
             if (nEnv > 0.0)
                 for (int s = 0; s < 2; ++s)
@@ -864,6 +891,15 @@ namespace hrb
             const double hG = hg;
             double send = 0.0;
 
+            // Synth layers set to Hit: they start with the hit and die away over their time
+            for (int k = 0; k < kSynths; ++k)
+                if (sp.syn[k].source > 0 && sp.syn[k].when == 1)
+                {
+                    const double u = clampd (t / sp.syn[k].time, 0.0, 1.0);
+                    const double env = std::exp (-4.6 * u) * std::min (1.0, (tauI + 1) / (0.002 * sr)) * (t < sp.syn[k].time * 1.5 ? 1.0 : 0.0);
+                    if (env > 1.0e-4) add (LSyn0 + k, synSample (k, u) * sp.syn[k].level * env * hG, syn[k].pan);
+                }
+
             // boom: pitch-dropping sine + harmonics. front L / R in quadrature, and the LFE
             {
                 boomF = boomFEnd + (boomF - boomFEnd) * boomFDecay;
@@ -1012,6 +1048,47 @@ namespace hrb
         double tailW[sk::MaxV] = {};
         double tailG = 1.0;
         sk::Biquad sendHp;
+        // Synth layers
+        struct SynState { double ph = 0.0, ic1 = 0.0, ic2 = 0.0, pos = 0.0; sk::Rng rng; Pan pan; };
+        SynState syn[kSynths];
+        float ownPk = 1.0f;
+        static inline double polyBlep (double t, double dt)
+        {
+            if (t < dt) { t /= dt; return t + t - t * t - 1.0; }
+            if (t > 1.0 - dt) { t = (t - 1.0) / dt; return t * t + t + t + 1.0; }
+            return 0.0;
+        }
+        // one sample of Synth layer k at progress u (0..1) with the pitch / cutoff swept along u
+        inline double synSample (int k, double u)
+        {
+            const auto& y = sp.syn[k];
+            auto& s = syn[k];
+            double x = 0.0;
+            if (y.source == 1) x = s.rng.bip();
+            else if (y.source == 2 || y.source == 3)
+            {
+                const double f = y.p1 * std::pow (y.p2 / y.p1, clampd (u, 0.0, 1.0)), dt = std::min (0.45, f / sr);
+                s.ph += dt; if (s.ph >= 1.0) s.ph -= 1.0;
+                if (y.source == 2) x = 2.0 * s.ph - 1.0 - polyBlep (s.ph, dt);
+                else { x = s.ph < 0.5 ? 1.0 : -1.0; x += polyBlep (s.ph, dt); x -= polyBlep (std::fmod (s.ph + 0.5, 1.0), dt); x *= 0.8; }
+            }
+            else if (y.source == 4)
+            {
+                if (ownP == nullptr || ownN <= 0) return 0.0;
+                const int idx = (int) s.pos; s.pos += 1.0; if (s.pos >= ownN) s.pos = 0.0;
+                x = ownP[idx] / std::max(0.05f, ownPk);
+            }
+            if (y.filter > 0)
+            {
+                const double fc = y.cut1 * std::pow (y.cut2 / y.cut1, clampd (u, 0.0, 1.0));
+                const double g = std::tan (3.14159265358979 * clampd (fc, 20.0, sr * 0.45) / sr), kq = 2.0 - 1.9 * y.res;
+                const double a1 = 1.0 / (1.0 + g * (g + kq)), a2 = g * a1, a3 = g * a2;
+                const double v3 = x - s.ic2, v1 = a1 * s.ic1 + a2 * v3, v2 = s.ic2 + a2 * s.ic1 + a3 * v3;
+                s.ic1 = 2.0 * v1 - s.ic1; s.ic2 = 2.0 * v2 - s.ic2;
+                x = y.filter == 1 ? v2 : (y.filter == 2 ? kq * v1 : x - kq * v1 - v2);
+            }
+            return x;
+        }
         const float* ownP = nullptr;
         int ownN = 0;
         double ownG = 0.0;

@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 2.5.0 | Corruption | 1.3.0 |
 | Inferno | 1.3.0 | Congregation | 1.4.0 |
 | Liturgy | 1.2.1 | Ono | 1.2.0 |
-| Harbinger | 1.3.0 | Grindstone | 1.2.0 |
+| Harbinger | 1.4.0 | Grindstone | 1.2.0 |
 | | | Tongues | 1.2.0 |
 | | | Ouroboros | 1.3.0 |
 | | | Farcall | 1.3.0 |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Harbinger 1.4.0**: first step towards a synth and sample tool: **four Synth layers** (A to D, 44 new parameters) in the render, each with a source (noise, saw, square or your own sound), when it plays (rises to the hit, or starts with it and dies away), a low, band or high-pass filter that sweeps between two cutoffs, a pitch that glides between two frequencies, an angle round you, a level and a time; a new SYNTH tab with the four layers and their controls; four presets. New test `tests/t_synth.cpp` (every source, timing and filter makes sound, is bounded, your sound plays, the render repeats); the old engine test passes. Not done: clicking a layer in the timeline does not open its settings yet, the macro knobs and the buttons and tabs are not redone. The editor was not compiled.
 - **Conflux 1.7.0**: the three step rows in the Sigils tab are now **Patterns**, independent of any Invocation (18 new parameters): each has 16 steps, a step length, and chooses what it drives: Off, the Stammer's steps, the Halt's stops, the Tremor's shape, or **any control** (target and depth, with smoothing). The old per-effect sequences still work when a Pattern is Off, so earlier presets are unchanged. New test group 10 passes (a Pattern swings Veil Hide 20 to 70; Patterns lend their steps to Halt, Stammer and Tremor). Editor not compiled.
 - **Harbinger 1.3.0**: the window opens twice as large (kit trait). The rework into a synth and sample tool (click a layer to edit its source: filtered noise, saw or square, a dropped sample; new macro knobs; no tabs) is not started: it is a design job and waits for your answer to the proposal at the end of the session notes.
 - **Conjure 1.5.0**: the window opens twice as large (kit trait); the preset name no longer goes stale or glitches when the preset changes (the editor now repaints the bar whenever the name changes); a **Play** button in the header, on every page; on the Layers page a play button beside each layer plays that layer alone (new engine event 41; new test `tests/t_solo.cpp`: each layer alone is quieter than all of them). The redo of the knobs and layouts of the other pages is not started: it needs your direction (see the end of the session notes). Engine test passes; the editor was not compiled.

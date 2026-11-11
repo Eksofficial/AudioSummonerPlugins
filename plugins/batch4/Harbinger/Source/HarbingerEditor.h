@@ -265,6 +265,30 @@ private:
 };
 
 //==============================================================================
+// The Synth layers: four layers of your own sound design in the render. Pick A to D, then choose the source
+// (noise, saw, square or your own sound), when it plays (rises to the hit, or decays after it), the filter
+// that sweeps over it, the pitch it glides through, where it sits round you, and how loud.
+class HarbingerSynthPanel : public juce::Component
+{
+public:
+    explicit HarbingerSynthPanel (HarbingerProcessor& p);
+    void resized() override;
+    void paint (juce::Graphics& g) override;
+    void update();                       // dim what the chosen source does not use
+private:
+    void select (int layer);
+    juce::ComboBox& combo (int i) { return *combos[(size_t) i]; }
+
+    HarbingerProcessor& proc;
+    int layer = 0;
+    juce::TextButton chips[hrb::kSynths];
+    std::unique_ptr<juce::ComboBox> combos[3];
+    std::unique_ptr<juce::ComboBoxParameterAttachment> comboAtt[3];
+    std::vector<std::unique_ptr<sk::ui::Row>> rows;
+    std::vector<int> rowField;
+};
+
+//==============================================================================
 // Length in bars: sits over the Length knob while Length unit is Bars.
 class HarbingerBarsKnob : public sk::ui::Knob
 {
@@ -293,6 +317,7 @@ private:
     HarbingerSound sound;
     HarbingerRenders set;
     std::vector<HarbingerActionBar*> bars;
+    HarbingerSynthPanel* synthPanel = nullptr;
     HarbingerRoutePanel* routePanel = nullptr;
     sk::ui::Knob* lengthKnob = nullptr;
     std::unique_ptr<HarbingerBarsKnob> barsKnob;
