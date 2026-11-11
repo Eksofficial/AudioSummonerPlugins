@@ -183,6 +183,7 @@ namespace bhm
             smoothD = sk::timeCoef (0.008, fd);
             smoothF = sk::timeCoef (0.008, sr);
             freqC = sk::timeCoef (0.014, fd);
+            purC = sk::timeCoef (0.03, fd);
             gritDecay = sk::timeCoef (0.120, fd);
             gritAttack = sk::timeCoef (0.001, fd);
             viewDecay = sk::timeCoef (0.4, fd);
@@ -205,7 +206,7 @@ namespace bhm
             pos = 0; rel = 1.0; sum = (double) lockLen; dryPeak = 0.0; dEnv = gEnv = 0.0;
             limiter.reset();
             delta.reset();
-            dcX = dcY = 0.0; fNum = fDen = 0.0;
+            dcX = dcY = 0.0; fNum = fDen = 0.0; pur = 1.0;
             fEst = std::sqrt (std::max (tRange, 40.0) * 40.0);
             pux = 1.0; puy = 0.0;
             cnt = 0;
@@ -394,6 +395,10 @@ namespace bhm
                 fNum = freqC * fNum + (1.0 - freqC) * a2 * fi;
                 fDen = freqC * fDen + (1.0 - freqC) * a2;
                 if (fDen > 1.0e-16) fEst = sk::clampd (fNum / fDen, kFcMin / kCut, std::max (range, kFcMin + 1.0));
+                // purity: how steadily the phase turns. A single note turns at one rate; a chord, a mix or noise wobbles, and the
+                // octave-down of a wobbling phase is a rumble, so the added notes are held back by how unsteady it is (1.5)
+                const double dev = std::abs (fi - fEst) / (0.25 * fEst + 4.0);
+                pur += (std::exp (-dev * dev) - pur) * purC;
             }
 
             // the new notes: the same phasor with its angle multiplied or divided
@@ -403,7 +408,7 @@ namespace bhm
             half1.process (ux, uy, w1x, w1y);
             half2.process (w1x, w1y, w2x, w2y);
 
-            const double amp = a * a2 / (a2 + gate * gate);   // gated amplitude
+            const double amp = a * a2 / (a2 + gate * gate) * pur;   // gated amplitude (and held back while the pitch is unsteady)
 
             // Low Fold: a sub that would land under the Floor (a 48 Hz kick, a bass E) is faded out and its
             // weight moves to the notes that can be heard: the octave up and the fifth above the pitch
@@ -417,7 +422,7 @@ namespace bhm
             // Sustain: the sub holds the note's peak level (slowly released) instead of following it down
             susRef = std::max (a, susRef * susDecay);
             const double gateF = a2 / (a2 + gate * gate);
-            const double ampSub = cSus > 1.0e-3 ? std::pow (susRef, cSus) * std::pow (a, 1.0 - cSus) * gateF : amp;
+            const double ampSub = cSus > 1.0e-3 ? std::pow (susRef, cSus) * std::pow (a, 1.0 - cSus) * gateF * pur : amp;
 
             // Wobble: flutter, and now and then a stumble at the start of a note (a seeded generator: renders repeat)
             double wob = 1.0;
@@ -491,6 +496,7 @@ namespace bhm
         sk::Limiter limiter;
         sk::Delta delta;
 
+        double pur = 1.0, purC = 0.001;
         double tRange = 160.0, cRange = 160.0, gate = 0.001, slack = 2.0;
         bool lockOn = true;
         double tWeight = 0.9, tSub = 0.8, tDeep = 0.4, tUp = 0.25, tBite = 0.0, tGrit = 0.2, tOut = 1.0, tDry = 1.0;
