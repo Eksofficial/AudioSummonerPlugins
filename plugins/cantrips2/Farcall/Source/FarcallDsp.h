@@ -20,6 +20,7 @@
 #include "SkSpatial.h"
 #include "SkCapture.h"
 #include "FarcallParams.h"
+#include "../../../batch1/Haunt/Source/HauntDsp.h"   // the haunted place is Haunt's engine, simplified
 #include <array>
 #include <cmath>
 
@@ -60,6 +61,7 @@ namespace fcl
             tapRing.init ((int) (sr * 0.05));
             wobRing.init ((int) (sr * 0.03));
             dopRing.init ((int) (sr * 1.0) + 64);
+            haunt.prepare (sr);
             pipeRing.init ((int) (sr * 0.03));
             envOut.set (sr, 0.01, 0.15);
             envIn.set (sr, 0.005, 0.2);
@@ -69,7 +71,7 @@ namespace fcl
 
         void reset()
         {
-            dopRing.clear(); moving = false; held = false; dopNow = 0.0; motionSide = 0.0; goPrev = false;
+            haunt.reset(); dopRing.clear(); moving = false; held = false; dopNow = 0.0; motionSide = 0.0; goPrev = false;
             sendRing.clear(); echoRing.clear(); pipeRing.clear(); tapRing.clear(); wobRing.clear();
             for (auto& b : airLp) b.reset();
             for (auto& b : barLp) b.reset();
@@ -89,10 +91,11 @@ namespace fcl
         void setOutput (sk::OutMode m, double lfe)
         {
             spatial.setLfe (lfe);
+            haunt.setOutput (m, lfe);
             if (m != spatial.mode()) spatial.setMode (m);
         }
 
-        void regenerate (unsigned int) {}
+        void regenerate (unsigned int s) { haunt.regenerate (s * 5u + 11u); }
 
         void command (int c)
         {
@@ -204,6 +207,13 @@ namespace fcl
             bus.add (oL, panL);
             bus.add (oR, panR);
             spatial.render (bus, out);
+            if (hauntOn)   // the haunted place: Haunt's engine hears what you hear, and its wet sound is added
+            {
+                double ho[8] = {};
+                const double hin = 0.5 * (oL + oR);
+                haunt.process (hin, hin, ho);
+                for (int c = 0; c < spatial.outputs(); ++c) out[c] += ho[c];
+            }
             limiter.process (out, spatial.outputs());
             const double ol = std::abs (out[0]) + std::abs (out[1]);
             outLvl = std::max (outLvl * 0.9996, ol);
@@ -345,6 +355,20 @@ namespace fcl
             const double th = (0.5 + sideNow * 0.5) * sk::pi * 0.5;   // equal power pan, 0.5 = centre
             panGl = std::cos (th) * 1.4142; panGr = std::sin (th) * 1.4142;
 
+            // the haunted place (Haunt, simplified): a place, echoes, whispers, a presence and a weather bed; only its wet sound is used
+            {
+                const int hp = std::max (0, std::min (6, (int) std::lround (P (pHaunt))));
+                hauntOn = hp > 0;
+                if (hauntOn)
+                {
+                    float w[hnt::kNumParams];
+                    for (int i = 0; i < hnt::kNumParams; ++i) w[i] = hnt::kParams[i].def;
+                    w[hnt::pSpace] = (float) (hp - 1); w[hnt::pDirect] = 0.0f; w[hnt::pRoom] = 80.0f;
+                    w[hnt::pEchoes] = (float) P (pHEchoes); w[hnt::pWhispers] = (float) P (pHWhispers); w[hnt::pPresence] = (float) P (pHPresence);
+                    w[hnt::pWeather] = (float) P (pHWeather);
+                    haunt.setParams (w);
+                }
+            }
             gainT = sk::dbToLin (P (pOutput));
             limiter.setCeiling (sk::dbToLin (P (pCeiling)));
             gainS += (gainT - gainS) * (snap ? 1.0 : 0.3);
@@ -368,6 +392,8 @@ namespace fcl
         int mKind = 0;
         double mT = 0.0, mDur = 1.0, mFar = 0.0, mClose = 2.0, motionSide = 0.0, dopTgt = 0.0, dopNow = 0.0, heldMetres = 0.0, heldSide = 0.0, heldKnob = 0.0;
         sk::Ring dopRing;
+        hnt::Dsp haunt;
+        bool hauntOn = false;
         double dirG = 1.0, wetG = 0.0, echoG = 0.0, tapG1 = 0.0, tapG2 = 0.0, wobDepth = 0.0;
         double panGl = 1.0, panGr = 1.0, gainT = 1.0, gainS = 1.0;
         std::array<double, kBar> pw {};

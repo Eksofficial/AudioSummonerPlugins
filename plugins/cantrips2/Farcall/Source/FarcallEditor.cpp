@@ -42,7 +42,7 @@ namespace
         "Barrier puts something in the way: a Wall (dull, quieter, a muffled room), a Corner (only the bent sound arrives: dull, off to one side, with "
         "reflections and more of the place), Water (very dark, a slow wobble, a low resonance), Glass (a window: the lows are lost, the thin highs ring) or a Pipe (hollow and tinny, with a metallic ring). Amount is how thick, how tight, how deep. The barrier fades "
         "in and out, so the dials can be automated.\n\n"
-        "It works live on the track, and you can drop a file on the field to hear it through the place (PLAY SOUND in the settings plays it again). GO sends the sound along a path: Approach, Recede or Pass By (chosen in the settings), from where the Distance dial is, at the Speed you set, with true Doppler and a pan that sweeps on a pass; Closest is how near it gets. Automate Go to start it at a set point. "
+        "It works live on the track, and you can drop a file on the field to hear it through the place (PLAY SOUND in the settings plays it again). GO sends the sound along a path: Approach, Recede or Pass By (chosen in the settings), from where the Distance dial is, at the Speed you set, with true Doppler and a pan that sweeps on a pass; Closest is how near it gets. Automate Go to start it at a set point. Haunt (in the settings) adds a haunted place to the sound: a crypt, a cathedral, a cave, a flooded tunnel, catacombs or an abyss, with echoes, whispers, a presence and an optional bed of weather. "
         "In the background it renders the sound Near, Mid, Far, through a Wall, around a Corner and under Water, plus the dial as it is now. "
         "With Match levels (in the settings) every take comes out at the loudness of the original, so your game engine does the fading with its own curve. "
         "Drag the set out of the chip into your DAW or your game's project.";
@@ -391,6 +391,12 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
     setting (pSpeed, "Speed");
     setting (pClosest, "Closest");
     setting (pDoppler, "Doppler");
+    settingsPage();
+    setting (pHaunt, "Haunted place");
+    setting (pHEchoes, "Echoes");
+    setting (pHWhispers, "Whispers");
+    setting (pHPresence, "Presence");
+    setting (pHWeather, "Weather");
     settingsPage();
     setting (pMatch, "Match levels");
     setting (pOutput, "Output");

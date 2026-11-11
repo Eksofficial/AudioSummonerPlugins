@@ -20,6 +20,8 @@ namespace fcl
         pOutput, pCeiling,
         // 2.0: motion (merged from Distance)
         pMotion, pSpeed, pClosest, pDoppler, pGo,
+        // 1.4: Haunt folded in (simplified): a haunted place, echoes, whispers, a presence and a weather bed
+        pHaunt, pHEchoes, pHWhispers, pHPresence, pHWeather,
         kNumParams
     };
 
@@ -29,6 +31,7 @@ namespace fcl
     inline const char* const kTakeNames[kTakes] = { "1 Near", "2 Mid", "3 Far", "4 Wall", "5 Corner", "6 Water" };
 
     inline const char* const kSpaces[]   = { "Open Field", "Forest", "Canyon", "Hall", "Cave" };
+    inline const char* const kHaunts[]   = { "Off", "Crypt", "Cathedral", "Cave", "Flooded Tunnel", "Catacombs", "Abyss" };
     inline const char* const kMotions[]  = { "Still", "Approach", "Recede", "Pass By" };
     inline const char* const kBarriers[] = { "Open", "Wall", "Corner", "Water", "Glass", "Pipe" };
 
@@ -49,6 +52,11 @@ namespace fcl
         sk::cont ("closest",  "Closest",  0.5f, 40.0f, 0.1f, 3.0f, 1, "m", 6.0f),
         sk::cont ("doppler",  "Doppler",  0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::toggle ("go",     "Go", false),
+        sk::choice ("haunt",     "Haunt",          kHaunts, 0),
+        sk::cont ("hEchoes",     "Haunt Echoes",   0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
+        sk::cont ("hWhispers",   "Haunt Whispers", 0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
+        sk::cont ("hPresence",   "Haunt Presence", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont ("hWeather",    "Haunt Weather",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -76,6 +84,11 @@ namespace fcl
             { "Bullet Whizz",        { { pDistance, 25 }, { pRange, 200 }, { pMotion, 3 }, { pSpeed, 340 }, { pClosest, 2 }, { pAir, 20 }, { pRoom, 15 } } },
             { "Monster Closing In",  { { pDistance, 80 }, { pRange, 120 }, { pMotion, 1 }, { pSpeed, 4 }, { pClosest, 2 }, { pSpace, 4 }, { pRoom, 60 }, { pAir, 55 } } },
             { "Behind the Wall, Moving", { { pDistance, 20 }, { pRange, 40 }, { pMotion, 3 }, { pSpeed, 3 }, { pClosest, 2 }, { pBarrier, 1 }, { pAmount, 75 }, { pSpace, 3 } } },
+            { "Crypt Across the Field",  { { pDistance, 35 }, { pRange, 120 }, { pHaunt, 1 }, { pHEchoes, 30 }, { pHWhispers, 25 }, { pHPresence, 30 }, { pRoom, 20 } } },
+            { "Cathedral Far Away",      { { pDistance, 60 }, { pRange, 300 }, { pHaunt, 2 }, { pHEchoes, 35 }, { pHWhispers, 15 }, { pHPresence, 20 }, { pAir, 55 } } },
+            { "Something in the Cave",   { { pDistance, 25 }, { pRange, 80 }, { pSpace, 4 }, { pHaunt, 3 }, { pHEchoes, 45 }, { pHWhispers, 20 }, { pHPresence, 55 } } },
+            { "Voices in the Catacombs", { { pDistance, 20 }, { pRange, 60 }, { pBarrier, 2 }, { pAmount, 55 }, { pHaunt, 5 }, { pHEchoes, 50 }, { pHWhispers, 60 }, { pHPresence, 25 } } },
+            { "The Abyss, in a Storm",   { { pDistance, 50 }, { pRange, 400 }, { pHaunt, 6 }, { pHEchoes, 40 }, { pHWhispers, 10 }, { pHPresence, 20 }, { pHWeather, 55 } } },
         };
         return p;
     }
@@ -84,6 +97,11 @@ namespace fcl
     {
         switch (i)
         {
+            case pHaunt: return "Adds a haunted place to the sound: a crypt, a cathedral, a cave, a flooded tunnel, catacombs or an abyss, with drifting echoes, whispers and a presence. Off leaves Farcall as it was.";
+            case pHEchoes: return "Drifting echoes that answer the sound inside the haunted place.";
+            case pHWhispers: return "A soft, smeared, whispered copy of the sound that trails behind it.";
+            case pHPresence: return "Something else in the place that follows the sound, an octave below, now and then coming closer.";
+            case pHWeather: return "A bed of wind, rain and far thunder under everything, to hide the seams of the place. 0 is off.";
             case pMotion: return "What the sound does when you press GO: Approach (from the Distance dial's spot to Closest), Recede (back out), or Pass By (along a straight line that passes you at Closest, sweeping across the stereo field). Still does nothing.";
             case pSpeed: return "How fast it travels, in metres per second (a walk is 1.5, a car 20, a bullet 340).";
             case pClosest: return "How close it gets to you: where Approach ends, and how near a Pass By goes.";

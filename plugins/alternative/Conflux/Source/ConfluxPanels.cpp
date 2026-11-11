@@ -1326,7 +1326,7 @@ namespace
         Colour col;
     };
 
-    // The Grimoire: every Manifestation with a search box, categories and favourites (stars), each with its own little
+    // The Grimoire: every Manifestation categories and favourites (stars), each with its own little
     // living glyph. Favourites are kept in a small text file in the user's application data folder.
     class GrimoirePanel : public PanelBase, private juce::ListBoxModel
     {
@@ -1335,7 +1335,7 @@ namespace
         {
             loadFavourites();
             proc.refreshUserPresets();
-            addAndMakeVisible (search);
+            // (no search box: the categories and favourites are enough)
             search.setTextToShowWhenEmpty ("Search the Grimoire", L::kDim);
             search.setColour (juce::TextEditor::backgroundColourId, Colour (0xff0b1114));
             search.setColour (juce::TextEditor::textColourId, L::kInk);
@@ -1364,7 +1364,7 @@ namespace
             saveButton.setTooltip ("Keep the current settings as your own Manifestation.");
             saveButton.onClick = [this] { promptSave(); };
 
-            search.setBounds (186, 0, 330, 28);
+            search.setBounds (0, 0, 0, 0);
             saveButton.setBounds (526, 0, 90, 28);
             int x = 0;
             for (auto& c : chips) { const int w = 86; c->setBounds (x, 38, w, 24); x += w + 6; }

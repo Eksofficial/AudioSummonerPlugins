@@ -31,7 +31,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Warband | 1.5.0 | Loot | 1.2.0 |
 | Beastiary | 1.4.0 | Lich | 1.7.0 |
 | Siegecraft | 1.11.0 | | |
-| Haunt | 1.3.0 | Portal | 1.4.0 |
+| Haunt | 1.3.1 | Portal | 1.4.0 |
 | Incant | 1.2.0 | Gnomicide | 1.4.0 |
 | Hearth | 1.4.0 | Mimic | 1.6.0 |
 | Weathercaller | 1.3.1 | Bonecrawl | 1.7.0 |
@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.4.1 | Grindstone | 1.2.0 |
 | | | Tongues | 1.2.0 |
 | | | Ouroboros | 1.3.0 |
-| | | Farcall | 1.3.1 |
+| | | Farcall | 1.4.0 |
 | | | Penrose | 1.1.0 |
 | | | Changeling | 1.2.0 |
 | | | Wayfarer | 1.1.0 |
@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.3.0 |
 | | | Plate | 1.1.0 |
 | | | Undercroft | 1.1.0 |
-| | | Conflux | 1.7.0 |
+| | | Conflux | 1.7.1 |
 | | | Vessel | 1.1.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.6.0 |
 | Loudmark | 1.2.0 | Sporedom | 1.2.0 |
@@ -68,6 +68,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Conflux 1.7.1**: the Grimoire (preset browser) has no search box either; categories and favourites remain.
+- **Haunt 1.3.1**: retired from the build (folded into Farcall 1.4.0, simplified). The source stays; Farcall includes its engine.
+- **Farcall 1.4.0**: **Haunt is folded in** (simplified): new parameters Haunt (Off, Crypt, Cathedral, Cave, Flooded Tunnel, Catacombs, Abyss), Echoes, Whispers, Presence and Weather. Haunt's engine hears what you hear and only its wet sound is added; Off leaves Farcall as it was (the weather bed is Weathercaller's engine through Haunt). Five new presets. New test `tests/t_fcl_haunt.cpp` (every place adds a tail that Off lacks, bounded, finite); the motion test still passes. Syntax-checked against JUCE.
 - **Portal 1.4.0**: the crossing makes its own sound and a wormhole (new parameters Pull Time, Crossing Sound, Wormhole, Exit Direction, Exit Distance). Press CROSS THE GATE (any mode, or Teleport on Hits): a **rise** (a swelling band of noise and a climbing tone, coloured by the realm) as the sound is pulled in, a **hit** (a falling boom and a crack, with the realm's tail) as it crosses, and an **arrival** (a whoosh falling through the spectrum and a thump) as it comes out. The **wormhole**: while it crosses the sound is pitched down, smeared and sent round a short tunnel, and it comes out at the Exit direction and distance, then drifts home over two seconds. Seven new presets. New test `tests/t_cross.cpp` (every realm: each part sounds, nothing is added when Crossing Sound is 0 and there is no input, bounded with input; the exit lands where set; hits trigger crossings). Syntax-checked against JUCE; not listened to.
 - **Harbinger 1.4.1**: clicking a layer in a timeline on any page now takes you to that layer's settings (its route on the SPACE page). Syntax-checked against JUCE 8.0.6.
 - **Loot 1.2.0**: the first two pages are reorganised so nothing is crowded or empty: LOOT now holds Kind, Tuning, Trigger with PLAY, and Another Take (Seed and RESEED); LAYERS holds Sub, Retro, your sound and your own layers; both have a short note saying what the big knobs do. This is a layout guess made without seeing the window: send a screenshot if it is still wrong.

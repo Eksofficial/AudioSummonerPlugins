@@ -15,10 +15,6 @@ on:
         description: 'Siegecraft'
         type: boolean
         default: false
-      haunt:
-        description: 'Haunt'
-        type: boolean
-        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -42,14 +38,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Siegecraft
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  haunt:
-    if: ${{ inputs.haunt }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Haunt
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
