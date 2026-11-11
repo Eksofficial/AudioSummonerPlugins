@@ -1,0 +1,94 @@
+{
+ "families": {
+  "kit": {
+   "name": "Kit editor",
+   "window": "900 \u00d7 624",
+   "palette": [
+    "#120d0f",
+    "#1a1316",
+    "#3a2a26",
+    "#d9622e",
+    "#c9a46a",
+    "#4fa99a",
+    "#9c6ce4"
+   ],
+   "match": "Mostly. Grimoire fonts and grimoire::col are used; Classic is Warband's palette exactly.",
+   "gaps": [
+    "17 plugins override the accent, 17 different colours; the system has one accent plus accent-2 and accent-3.",
+    "Frame 900 \u00d7 624 with a 20 px inset (system: 584/660, 16 px).",
+    "Book ring knob is a flat disc with an arc, not the 24-tick engraved dial.",
+    "19-95 literal colours per editor (ink and game art excepted)."
+   ]
+  },
+  "rite": {
+   "name": "Rite",
+   "window": "560 \u00d7 612",
+   "palette": [
+    "#0b080c",
+    "#15101a",
+    "#3a2f3e",
+    "#c9a46a",
+    "#7fc4b5",
+    "#c0503f",
+    "#8e6fd4"
+   ],
+   "match": "No. Its own violet-tinted palette and Cinzel for everything.",
+   "gaps": [
+    "Ground #0b080c / #15101a / #3a2f3e against soot #120d0f / #1a1316 / #3a2a26.",
+    "Cinzel Bold for labels and a system monospace for values; the system keeps Cinzel for brand marks.",
+    "No Classic | Grimoire switch, credit line or Bypass, undo, redo in the header.",
+    "13 plugins, 13 accents."
+   ]
+  },
+  "cantrip": {
+   "name": "Cantrip",
+   "window": "480 \u00d7 420",
+   "palette": [
+    "#1b140d",
+    "#2a1f14",
+    "#4a3a22",
+    "#d9a441",
+    "#a8d870",
+    "#e05a4a"
+   ],
+   "match": "No, by design: a pixel scene, a 5\u00d77 bitmap font and its own palette.",
+   "gaps": [
+    "No Grimoire fonts, switch or credit line. Intentional identity; incompatible with the tokens.",
+    "Preset names are fitted to the chip at half size when long (fixed 2026-11)."
+   ]
+  },
+  "own": {
+   "name": "Own code",
+   "window": "varies",
+   "palette": [
+    "#120d0f",
+    "#1a1316",
+    "#3a2a26",
+    "#d9622e",
+    "#e8dfcd"
+   ],
+   "match": "Yes. Matterize and Warband are the source of the system.",
+   "gaps": [
+    "Warband and Matterize keep their own art and widgets (WarbandUI.h, MatterizeUI.h).",
+    "Hollow, Masonry, Loudmark, Pan71 and Downmix Check share FabUI.h and use grimoire:: helpers."
+   ]
+  },
+  "conjure": {
+   "name": "Conjure",
+   "window": "1040 \u00d7 700",
+   "palette": [
+    "#2a1612",
+    "#281812",
+    "#3a2a26",
+    "#d9622e",
+    "#c9a46a"
+   ],
+   "match": "Mostly. Grimoire fonts and col::; own window and a gold or violet accent that follows Magic.",
+   "gaps": [
+    "Backdrop gradient and card colours are literals close to the tokens.",
+    "No Classic switch."
+   ]
+  }
+ },
+ "plugins": {}
+}
