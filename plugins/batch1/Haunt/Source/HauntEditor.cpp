@@ -365,6 +365,12 @@ HauntEditor::HauntEditor (HauntProcessor& p)
     row (2, pReverse);
     row (2, pWail);
 
+    heading (3, "WEATHER (OPTIONAL BED)");
+    row (3, pWeather, "Amount");
+    row (3, pWeatherWind);
+    row (3, pWeatherRain);
+    row (3, pWeatherThunder);
+    button (3, "STRIKE", [this] { proc.sendCommand (cmdStrike); });
     heading (3, "MIX");
     row (3, pDirect);
     row (3, pRoom);

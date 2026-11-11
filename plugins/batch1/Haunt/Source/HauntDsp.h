@@ -25,6 +25,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "HauntParams.h"
+#include "../../Weathercaller/Source/WeathercallerDsp.h"   // the weather bed is Weathercaller's engine
 #include <array>
 
 namespace hnt
@@ -67,6 +68,7 @@ namespace hnt
         void prepare (double sampleRate)
         {
             sr = sampleRate;
+            weather.prepare (sr);
             erRing.init ((int) (sr * 1.0));
             echoRing.init ((int) (sr * 5.6));
             whRing.init ((int) (sr * 7.6));
@@ -121,7 +123,7 @@ namespace hnt
             revRing.clear(); wailRing.clear(); presItd.clear();
             for (auto* o : allObjs()) o->reset();
             for (auto& a : presDiff) a.clear();
-            reverb.reset(); limiter.reset();
+            reverb.reset(); limiter.reset(); weather.reset();
             for (auto& d : drips) d.on = false;
             for (auto& r : revs) r.on = false;
             inEnv.v = 0.0; refPeak = 0.0; excite = 0.0; revCool = 0.0; wasLoud = false;
@@ -133,6 +135,7 @@ namespace hnt
 
         void setOutput (sk::OutMode m, double lfe)
         {
+            weather.setOutput (m, lfe);
             spatial.setLfe (lfe);
             if (m != spatial.mode())
             {
@@ -150,10 +153,11 @@ namespace hnt
             rng.seed (newSeed);
             sk::Rng r; r.seed (newSeed);
             for (auto& e : echoes) { e.lfoPh = r.uni(); e.lfo2Ph = r.uni(); }
+            weather.regenerate (newSeed * 7u + 3u);
             dirty = true;
         }
 
-        void command (int) {}
+        void command (int c) { if (c == cmdStrike) weather.command (wth::cmdStrike); }
 
         void setParams (const float* v)
         {
@@ -188,6 +192,18 @@ namespace hnt
             wailAmt  = v[pWail] / 100.0;
             presCents = v[pPresPitch] * 100.0;
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
+
+            // the weather bed: Weathercaller's engine on its default settings, with Wind, Rain and Thunder
+            weatherAmt = v[pWeather] / 100.0;
+            {
+                float w[wth::kNumParams];
+                for (int i = 0; i < wth::kNumParams; ++i) w[i] = wth::kParams[i].def;
+                w[wth::pSource] = 0.0f; w[wth::pDry] = 0.0f; w[wth::pLevel] = -3.0f;
+                w[wth::pWind] = v[pWeatherWind]; w[wth::pRain] = v[pWeatherRain]; w[wth::pThunder] = v[pWeatherThunder];
+                static const int kShelterFor[6] = { 5, 5, 4, 3, 4, 4 };   // stone hall, stone hall, deep cave, cave mouth, deep cave, deep cave
+                w[wth::pShelter] = (float) kShelterFor[std::max (0, std::min (5, (int) std::floor (v[pSpace] + 0.5f)))];
+                weather.setParams (w);
+            }
 
             // the space
             const double damp = S.dampHz * (1.0 - 0.65 * dark);
@@ -299,12 +315,14 @@ namespace hnt
             {
                 // breathy noise: its own slow flutter, like air through teeth
                 const double air = 0.55 + 0.9 * whAirNow;
+                whExc += (whRng.bip() - whExc) * 0.3;   // low-passed noise (about 2.5 kHz corner)
+                const double exc = whExc * 2.2;
                 for (int b = 0; b < NV; ++b)
                 {
                     const double env = vEnv[(size_t) b].process (anaBp[(size_t) b].process (x));
-                    wh += synBp[(size_t) b].process (whRng.bip()) * env * vGain[(size_t) b];
+                    wh += synBp[(size_t) b].process (exc) * env * vGain[(size_t) b];
                 }
-                wh *= 10.0 * air;
+                wh *= 5.0 * air;   // (1.3: about half as loud, and the noise is darker, so it whispers instead of hissing)
                 wh -= whHp.process (wh);
             }
             whRing.push (wh);
@@ -453,6 +471,12 @@ namespace hnt
             else room.add (dsrc * directK, srcPan);
 
             spatial.render (room, out);
+            if (weatherAmt > 0.001)
+            {
+                double wo[8] = {};
+                weather.process (0.0, 0.0, wo);
+                for (int c = 0; c < spatial.outputs(); ++c) out[c] += wo[c] * weatherAmt;
+            }
             limiter.process (out, spatial.outputs());
         }
 
@@ -755,7 +779,10 @@ namespace hnt
         sk::Rng rng, whRng, dripRng;
         sk::Drift presDrift, presSpin, unrestDrift;
         std::array<Echo, NE> echoes {};
+        wth::Dsp weather;
+        double weatherAmt = 0.0;
         std::array<Whisper, NW> whTaps {};
+        double whExc = 0.0;
         std::array<Drip, ND> drips {};
         std::array<double, NW> whTapRatio { 1.0, 1.37, 1.83 };
         std::array<float, kNumParams> last {};

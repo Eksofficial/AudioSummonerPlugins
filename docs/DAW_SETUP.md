@@ -24,8 +24,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Pan71 | Spatial, Surround | 7.1 panner by angle and distance, with orbit and fly-by motion |
 | Beastiary | Pitch Shift, Modulation | One growl becomes a pack of creatures: size, snarl, breath, howl |
 | Siegecraft | Spatial, Generator | A battle you walk through, built from your own sounds |
-| Haunt | Reverb, Delay | Eerie living spaces: crypts and caves with drifting echoes and whispers |
-| Weathercaller | Generator, Spatial | Wind, rain and thunder storms, synthesised or made from your sound |
+| Haunt | Reverb, Delay | Eerie living spaces: crypts and caves with drifting echoes, whispers and an optional bed of wind, rain and thunder |
 | Castbound | Generator, Reverb | One sound becomes a whole spell effect, rendered to drag out |
 | Gauntlet | Modulation, Delay, Distortion | A chain of four playable effect rites |
 | Leviathan | Filter, Reverb, Modulation | Underwater effect: depth, pressure, sonar and a creature of the deep |

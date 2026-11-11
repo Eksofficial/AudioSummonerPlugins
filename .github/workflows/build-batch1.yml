@@ -19,10 +19,6 @@ on:
         description: 'Haunt'
         type: boolean
         default: false
-      weathercaller:
-        description: 'Weathercaller'
-        type: boolean
-        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -57,10 +53,3 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  weathercaller:
-    if: ${{ inputs.weathercaller }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Weathercaller
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}

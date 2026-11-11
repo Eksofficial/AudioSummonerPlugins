@@ -37,7 +37,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/standalones/Hollow/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch1/Beastiary/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch1/Siegecraft/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch1/Haunt/plugin.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch1/Weathercaller/plugin.cmake)
 # Batch II
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch2/Gauntlet/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch2/Castbound/plugin.cmake)

@@ -14,8 +14,12 @@ namespace hnt
         pPresence, pPresenceSpeed, pApproach,
         pDrips, pSrcDist, pSrcAngle, pDirect, pRoom, pCeiling,
         pReverse, pWail, pPresPitch,
+        // 1.3: the weather (Weathercaller's engine, folded in), a bed that hides the reverb's seams
+        pWeather, pWeatherWind, pWeatherRain, pWeatherThunder,
         kNumParams
     };
+
+    enum Command { cmdStrike = 0 };
 
     inline const char* const kSpaces[] = { "Crypt", "Cathedral", "Cave", "Flooded Tunnel", "Catacombs", "Abyss" };
 
@@ -44,6 +48,10 @@ namespace hnt
         sk::cont ("reverse",       "Reverse Ghosts",   0.0f, 100.0f, 1.0f,  30.0f, 0, "%"),
         sk::cont ("wail",          "Wail",             0.0f, 100.0f, 1.0f,  20.0f, 0, "%"),
         sk::cont ("presPitch",     "Presence Pitch", -24.0f,   0.0f, 0.5f, -12.0f, 1, "st"),
+        sk::cont ("weather",       "Weather",          0.0f, 100.0f, 1.0f,   0.0f, 0, "%"),
+        sk::cont ("weatherWind",   "Wind",             0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
+        sk::cont ("weatherRain",   "Rain",             0.0f, 100.0f, 1.0f,  30.0f, 0, "%"),
+        sk::cont ("weatherThunder", "Thunder",         0.0f, 100.0f, 1.0f,  15.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -81,6 +89,9 @@ namespace hnt
             { "The Thing Behind You", { { pSpace, 0 }, { pSize, 75 }, { pDecay, 1400 }, { pDarkness, 55 }, { pEchoes, 10 }, { pWhispers, 50 }, { pWhisperDelay, 0.4f }, { pPresence, 100 }, { pPresenceSpeed, 10 }, { pApproach, 100 }, { pPresPitch, -19 }, { pSrcDist, 2 } } },
             { "Endless Descent", { { pSpace, 5 }, { pSize, 180 }, { pDecay, 18000 }, { pDarkness, 75 }, { pUnrest, 80 }, { pEchoes, 55 }, { pEchoTime, 2.4f }, { pDrift, 95 }, { pEchoFb, 70 }, { pWhispers, 30 }, { pWhisperDelay, 3.5f }, { pPresence, 60 }, { pReverse, 70 }, { pWail, 35 }, { pPresPitch, -24 }, { pRoom, 90 } } },
             { "Haunted Nursery", { { pSpace, 0 }, { pSize, 60 }, { pDecay, 1200 }, { pDarkness, 20 }, { pUnrest, 45 }, { pEchoes, 30 }, { pEchoTime, 0.45f }, { pDrift, 70 }, { pWhispers, 60 }, { pWhisperDelay, 0.9f }, { pPresence, 25 }, { pReverse, 40 }, { pWail, 50 }, { pPresPitch, -5 }, { pSrcDist, 4 } } },
+            { "Storm Over the Crypt", { { pSpace, 0 }, { pDecay, 1800 }, { pEchoes, 20 }, { pWhispers, 10 }, { pPresence, 25 }, { pWeather, 55 }, { pWeatherWind, 70 }, { pWeatherRain, 55 }, { pWeatherThunder, 40 } } },
+            { "Wind in the Abyss",    { { pSpace, 5 }, { pDecay, 12000 }, { pDarkness, 55 }, { pWhispers, 10 }, { pWeather, 45 }, { pWeatherWind, 90 }, { pWeatherRain, 0 }, { pWeatherThunder, 0 } } },
+            { "Rain on the Cathedral", { { pSpace, 1 }, { pDecay, 4200 }, { pEchoes, 20 }, { pWhispers, 10 }, { pWeather, 40 }, { pWeatherWind, 20 }, { pWeatherRain, 85 }, { pWeatherThunder, 15 } } },
         };
         return p;
     }
@@ -112,6 +123,10 @@ namespace hnt
             case pCeiling: return "Maximum output level (look-ahead limiter).";
             case pReverse: return "Your phrases come back backwards, swelling out of the dark.";
             case pWail: return "A wavering \"oooo\" an octave above your sound, high above the room.";
+            case pWeather: return "An optional bed of weather (wind, rain, far thunder) under everything: it sits in the same place as the reverb and covers its seams. 0 is off.";
+            case pWeatherWind: return "How much wind is in the weather bed.";
+            case pWeatherRain: return "How much rain is in the weather bed.";
+            case pWeatherThunder: return "How much far-off thunder is in the weather bed (the STRIKE button calls one).";
             case pPresPitch: return "How far below your sound the presence sings.";
             default: return "";
         }

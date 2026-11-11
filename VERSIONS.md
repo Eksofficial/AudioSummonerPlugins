@@ -31,10 +31,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Warband | 1.5.0 | Loot | 1.1.0 |
 | Beastiary | 1.4.0 | Lich | 1.7.0 |
 | Siegecraft | 1.10.0 | | |
-| Haunt | 1.2.0 | Portal | 1.3.0 |
+| Haunt | 1.3.0 | Portal | 1.3.0 |
 | Incant | 1.2.0 | Gnomicide | 1.4.0 |
 | Hearth | 1.4.0 | Mimic | 1.6.0 |
-| Weathercaller | 1.3.0 | Bonecrawl | 1.7.0 |
+| Weathercaller | 1.3.1 | Bonecrawl | 1.7.0 |
 | | | ItsComing | 1.2.0 |
 | | | GoblinGate | 1.3.0 |
 | | | Bramble | 1.1.0 |
@@ -68,6 +68,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Weathercaller 1.3.1**: retired from the build (folded into Haunt 1.3.0 as the optional weather bed). The source stays in the repo; Haunt includes its engine.
+- **Haunt 1.3.0**: **Weathercaller is folded in** as an optional weather bed (new parameters Weather, Wind, Rain, Thunder and a STRIKE button; Weather 0 is off and the reverb is as before): it is Weathercaller's engine on its default settings, its shelter follows the Space, and it hides the seams of the tail. Three presets use it (Storm Over the Crypt, Wind in the Abyss, Rain on the Cathedral). **Whispers are quieter and darker**: the noise vocoder is about half as loud and its noise is low-passed, so they whisper instead of hissing. New offline smoke test (all presets, and the weather bed makes sound with no input and nothing when off).
 - **Distance 1.0.1**: retired from the build (merged into Farcall 1.3.0: Motion, GO, Doppler). The source stays in the repo.
 - **Farcall 1.3.0**: Distance is merged into it: the confusing SWEEP button is replaced by **GO**, which sends the sound along a path (new parameters Motion: Still / Approach / Recede / Pass By, Speed in m/s, Closest, Doppler, and an automatable Go switch); the Distance dial is where the path starts, Pass By sweeps the pan, and the pitch bends with true Doppler from the changing distance; the sound stays where the path ended until you move the dial. Seven motion presets (Car Approaching, Car Passing By, Footsteps Leaving, Train Passing, Bullet Whizz, Monster Closing In, Behind the Wall, Moving). Tests: existing test passes; new `tests/t_fcl_motion.cpp` (approach gets louder with +8.7% pitch at 30 m/s, recede -8.7%, Doppler off keeps pitch, pass by sweeps L to R). Editor not compiled.
 - **Vessel 1.1.0**: the liquid reacts more: hot bands pour in 1.4x harder, Speed defaults to 50%, and the water in the editor shimmers with the level. The always-on ripple I tried broke the neutral-is-transparent check, so ripples still come only from Storm. Offline test (18 groups) passes; the editor was not compiled.
