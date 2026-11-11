@@ -12,7 +12,7 @@ namespace
     void quarrelPalette()
     {
         auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff0d0c0a);
+        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
         P.panel = juce::Colour (0xff1d1a14);
         P.line = juce::Colour (0xff463e30);
         P.ink = juce::Colour (0xfff6efe0);

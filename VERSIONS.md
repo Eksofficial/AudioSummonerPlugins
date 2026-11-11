@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.0 | Gauntlet | 1.6.1 |
-| Upmix71 | 1.3.0 | Castbound | 1.4.1 |
-| Matterize | 1.3.1 | Leviathan | 1.6.1 |
-| Warband | 1.5.0 | Loot | 1.3.1 |
-| Beastiary | 1.4.0 | Lich | 1.8.1 |
+| QuickSolo71 | 1.3.0 | Gauntlet | 1.6.2 |
+| Upmix71 | 1.3.0 | Castbound | 1.4.2 |
+| Matterize | 1.3.1 | Leviathan | 1.6.2 |
+| Warband | 1.5.0 | Loot | 1.3.2 |
+| Beastiary | 1.4.0 | Lich | 1.8.2 |
 | Siegecraft | 1.11.0 | | |
-| Haunt | 1.3.1 | Portal | 1.5.1 |
+| Haunt | 1.3.1 | Portal | 1.5.2 |
 | Incant | 1.2.0 | Gnomicide | 1.4.0 |
 | Hearth | 1.4.0 | Mimic | 1.6.0 |
 | Weathercaller | 1.3.1 | Bonecrawl | 1.7.0 |
@@ -39,24 +39,24 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | GoblinGate | 1.3.0 |
 | | | Bramble | 1.1.0 |
 | | | Polymorph | 1.8.0 |
-| Descent | 1.3.2 | SirLongbody | 1.3.0 |
-| Legion | 2.5.0 | Corruption | 1.3.0 |
-| Inferno | 1.3.2 | Congregation | 1.4.0 |
-| Liturgy | 1.2.1 | Ono | 1.2.0 |
-| Harbinger | 1.6.0 | Grindstone | 1.2.0 |
-| | | Tongues | 1.2.0 |
-| | | Ouroboros | 1.3.0 |
-| | | Farcall | 1.4.0 |
-| | | Penrose | 1.1.0 |
-| | | Changeling | 1.2.0 |
+| Descent | 1.3.3 | SirLongbody | 1.3.0 |
+| Legion | 2.5.0 | Corruption | 1.4.0 |
+| Inferno | 1.3.3 | Congregation | 1.5.0 |
+| Liturgy | 1.2.1 | Ono | 1.3.0 |
+| Harbinger | 1.6.1 | Grindstone | 1.3.0 |
+| | | Tongues | 1.3.0 |
+| | | Ouroboros | 1.4.0 |
+| | | Farcall | 1.5.0 |
+| | | Penrose | 1.2.0 |
+| | | Changeling | 1.3.0 |
 | | | Wayfarer | 1.1.0 |
 | | | Alembic | 1.1.0 |
-| | | Distance | 1.0.1 |
-| | | Quarrel | 1.3.0 |
-| | | Plate | 1.2.0 |
-| | | Undercroft | 1.1.0 |
-| | | Conflux | 1.7.1 |
-| | | Vessel | 1.1.0 |
+| | | Distance | 1.1.0 |
+| | | Quarrel | 1.4.0 |
+| | | Plate | 1.3.0 |
+| | | Undercroft | 1.2.0 |
+| | | Conflux | 1.8.0 |
+| | | Vessel | 1.2.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.6.0 |
 | Loudmark | 1.2.0 | Sporedom | 1.2.0 |
 | Masonry | 1.4.0 | | |
@@ -68,6 +68,30 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Harbinger 1.6.1**: the Book ring knob gets the design system's 24 outer ticks.
+- **Inferno 1.3.3**: the Book ring knob gets the design system's 24 outer ticks.
+- **Descent 1.3.3**: the Book ring knob gets the design system's 24 outer ticks.
+- **Portal 1.5.2**: the Book ring knob gets the design system's 24 outer ticks.
+- **Loot 1.3.2**: the Book ring knob gets the design system's 24 outer ticks.
+- **Lich 1.8.2**: the Book ring knob gets the design system's 24 outer ticks.
+- **Leviathan 1.6.2**: the Book ring knob gets the design system's 24 outer ticks.
+- **Gauntlet 1.6.2**: the Book ring knob gets the design system's 24 outer ticks.
+- **Castbound 1.4.2**: the Book ring knob gets the design system's 24 outer ticks.
+- **Distance 1.1.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
+- **Tongues 1.3.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
+- **Undercroft 1.2.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
+- **Quarrel 1.4.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
+- **Plate 1.3.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
+- **Penrose 1.2.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
+- **Ouroboros 1.4.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
+- **Ono 1.3.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
+- **Grindstone 1.3.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
+- **Farcall 1.5.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
+- **Corruption 1.4.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
+- **Congregation 1.5.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
+- **Changeling 1.3.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
+- **Vessel 1.2.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
+- **Conflux 1.8.0**: Rite look: IM Fell English SC and Spectral replace Cinzel and the system mono; the window ground is the shared soot colour (accents and the rest of the palette stay unique); the credit line (Made by Audio Summoner...) at the foot. Syntax-checked only.
 - **Harbinger 1.6.0**: layer list and inspector: the LAYERS tab lists all fourteen layers (ten lanes, four Synth layers) as chips; click one and the inspector under it shows its route (lanes) or its sound design (Synth). The SYNTH tab is gone (it lives in the inspector); the status line names Synth layers. The timelines on BUILD, HIT and TAIL are unchanged. Syntax-checked only, not viewed.
 - **Harbinger 1.5.1**: the SPACE tab is now LAYERS: the layer list (the lanes) with the chosen layer's route as its inspector; ring sweep matches the design system. A full list-plus-inspector rebuild is not done (the timeline already lists and selects layers). Syntax-checked only.
 - **Conjure 1.6.1**: cards use the design system's 2px radius; the Chain page gets a card; ring sweep matches the design system. Syntax-checked only.

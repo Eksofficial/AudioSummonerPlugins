@@ -459,6 +459,14 @@ namespace sk::ui
         constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;   // the design system's 288 degree sweep
         pos = juce::jlimit (0.0f, 1.0f, pos);
         const float a = a0 + pos * (a1 - a0), ar = r + 3.0f;
+        // 24 outer ticks, as the design system's engraved dial (the value arc sits just inside them)
+        for (int i = 0; i < 24; ++i)
+        {
+            const float ta = juce::MathConstants<float>::twoPi * (float) i / 24.0f;
+            const float t0 = r + 8.0f, t1 = t0 + (i % 6 == 0 ? 4.0f : 2.5f);
+            g.setColour (skc::border.brighter (0.2f));
+            g.drawLine (c.x + t0 * std::sin (ta), c.y - t0 * std::cos (ta), c.x + t1 * std::sin (ta), c.y - t1 * std::cos (ta), 1.0f);
+        }
         g.setColour (skc::panel);
         g.fillEllipse (c.x - r + 4.0f, c.y - r + 4.0f, (r - 4.0f) * 2.0f, (r - 4.0f) * 2.0f);
         g.setColour (skc::line.withAlpha (0.7f));

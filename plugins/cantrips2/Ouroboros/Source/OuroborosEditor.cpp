@@ -11,7 +11,7 @@ namespace
     void ouroborosPalette()
     {
         auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff080c09);
+        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
         P.panel = juce::Colour (0xff111a14);
         P.line = juce::Colour (0xff2b4033);
         P.ink = juce::Colour (0xffeaf0e4);

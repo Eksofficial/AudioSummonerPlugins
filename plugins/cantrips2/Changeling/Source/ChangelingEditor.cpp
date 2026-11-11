@@ -11,7 +11,7 @@ namespace
     void changelingPalette()
     {
         auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff060b0d);
+        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
         P.panel = juce::Colour (0xff10201f);
         P.line = juce::Colour (0xff27403f);
         P.ink = juce::Colour (0xffe6f2ea);

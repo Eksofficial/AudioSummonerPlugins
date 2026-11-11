@@ -11,7 +11,7 @@ namespace
     void penrosePalette()
     {
         auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff090a14);
+        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
         P.panel = juce::Colour (0xff141729);
         P.line = juce::Colour (0xff30365a);
         P.ink = juce::Colour (0xffeceaff);

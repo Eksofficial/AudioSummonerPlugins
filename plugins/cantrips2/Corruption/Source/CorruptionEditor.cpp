@@ -11,7 +11,7 @@ namespace
     void corruptionPalette()
     {
         auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff09060d);
+        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
         P.panel = juce::Colour (0xff1b1122);
         P.line = juce::Colour (0xff3d2d48);
         P.ink = juce::Colour (0xfff0e6dc);

@@ -12,7 +12,7 @@ namespace
     void onoPalette()
     {
         auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff0e0a0a);
+        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
         P.panel = juce::Colour (0xff1d1411);
         P.line = juce::Colour (0xff463128);
         P.ink = juce::Colour (0xfff1e6d6);

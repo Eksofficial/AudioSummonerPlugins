@@ -40,7 +40,7 @@ namespace cfx::look
     inline void applyPalette()
     {
         auto& P = sk::rite::pal();
-        P.bg = kBg; P.panel = juce::Colour (0xff0e1618); P.line = kLine; P.ink = kInk; P.dim = kDim;
+        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system) P.panel = juce::Colour (0xff0e1618); P.line = kLine; P.ink = kInk; P.dim = kDim;
         P.accent = kGold; P.accent2 = kGoldHi; P.glow = kTeal;
     }
 

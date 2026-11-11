@@ -11,7 +11,7 @@ namespace
     void farcallPalette()
     {
         auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff070b0e);
+        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
         P.panel = juce::Colour (0xff111a20);
         P.line = juce::Colour (0xff2c3e49);
         P.ink = juce::Colour (0xffe8eef0);

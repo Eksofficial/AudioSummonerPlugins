@@ -20,7 +20,7 @@ namespace sk::rite
     //==========================================================================
     struct Palette
     {
-        juce::Colour bg { 0xff0b080c }, panel { 0xff15101a }, line { 0xff3a2f3e }, ink { 0xffeee3d4 }, dim { 0xff9a8a98 },
+        juce::Colour bg { 0xff120d0f }, panel { 0xff15101a }, line { 0xff3a2f3e }, ink { 0xffeee3d4 }, dim { 0xff9a8a98 },
                      accent { 0xffe0482f }, accent2 { 0xffefe3cf }, glow { 0xffff7a4a };
     };
     inline Palette& pal() { static Palette p; return p; }
@@ -28,18 +28,13 @@ namespace sk::rite
     constexpr float kPi = juce::MathConstants<float>::pi;
     constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
 
-    inline juce::Font cinzel (float height)
-    {
-       #if SK_HAS_CINZEL
-        static const juce::Typeface::Ptr face = juce::Typeface::createSystemTypefaceFor (SkFonts::CinzelBold_ttf, (size_t) SkFonts::CinzelBold_ttfSize);
-        if (face != nullptr) return juce::Font (juce::FontOptions (face).withHeight (height));
-       #endif
-        return juce::Font (juce::FontOptions ("Georgia", height, juce::Font::bold));
-    }
+    // Rites use the shared Summoner fonts (docs/design-system): IM Fell English SC for labels and titles,
+    // Spectral for values. (cinzel() and mono() keep their names; the plugins call them everywhere.)
+    inline juce::Font cinzel (float height) { return grimoire::display (height * 1.12f); }
 
     inline juce::Font mono (float height, float kern = 0.08f)
     {
-        return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), height, juce::Font::plain)).withExtraKerningFactor (kern);
+        return grimoire::body (height + 1.0f).withExtraKerningFactor (kern * 0.4f);
     }
 
     // A point on a circle: 0 is straight up, angles run clockwise (radians).
@@ -742,6 +737,8 @@ namespace sk::rite
             g.fillRect (getLocalBounds());
             g.setColour (P.line.withAlpha (0.7f));
             g.drawRect (getLocalBounds(), 1);
+
+            grimoire::credit (g, juce::Rectangle<float> (18.0f, (float) kH - 24.0f, (float) kW - 36.0f, 16.0f), P.dim.withAlpha (0.8f));
 
             // the mark, eyebrow and title
             const juce::Rectangle<float> markR (18.0f, 12.0f, 36.0f, 36.0f);

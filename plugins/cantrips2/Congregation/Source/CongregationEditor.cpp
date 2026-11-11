@@ -11,7 +11,7 @@ namespace
     void congregationPalette()
     {
         auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff0b0907);
+        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
         P.panel = juce::Colour (0xff1c140d);
         P.line = juce::Colour (0xff453529);
         P.ink = juce::Colour (0xfff3e5c8);

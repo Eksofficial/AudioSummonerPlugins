@@ -11,7 +11,7 @@ namespace
     void vesselPalette()
     {
         auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff0b0809);
+        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
         P.panel = juce::Colour (0xff1a1012);
         P.line = juce::Colour (0xff3f2b2b);
         P.ink = juce::Colour (0xfff3e6dd);

@@ -11,7 +11,7 @@ namespace
     void distancePalette()
     {
         auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff070d12);
+        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
         P.panel = juce::Colour (0xff101c25);
         P.line = juce::Colour (0xff27414f);
         P.ink = juce::Colour (0xffe6f4fa);

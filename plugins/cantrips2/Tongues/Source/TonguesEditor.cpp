@@ -12,7 +12,7 @@ namespace
     void tonguesPalette()
     {
         auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff0a0912);
+        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
         P.panel = juce::Colour (0xff171428);
         P.line = juce::Colour (0xff3a3355);
         P.ink = juce::Colour (0xffece6f6);
