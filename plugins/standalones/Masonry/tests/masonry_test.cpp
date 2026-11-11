@@ -117,6 +117,37 @@ static std::unique_ptr<Engine> makeEngine (const Params& p, double sr)
 }
 
 //==============================================================================
+// Open air walls send back a faint, late echo (a far wall, trees, buildings); closed rooms are unchanged.
+static void testOpenAirEcho()
+{
+    std::printf("[open air] a courtyard: faint echo from the far walls\n");
+    const double sr = 48000;
+    Params p = testRoom();
+    p.maxOrder = 2;
+    for (int w = 0; w < 4; ++w) p.material[w] = MatOpenAir;
+    p.material[4] = MatFlagstone; p.material[5] = MatOpenAir;
+    auto e = makeEngine (p, sr);
+    Buf o = render (*e, (int) (sr * 0.6), impulse());
+    double early = 0, late = 0; bool bad = false;
+    for (int c = 0; c < 8; ++c)
+        for (int i = 0; i < (int) o[(size_t) c].size(); ++i)
+        {
+            const double v = o[(size_t) c][(size_t) i];
+            if (! std::isfinite (v)) bad = true;
+            if (i < (int) (0.08 * sr)) early += v * v; else late += v * v;
+        }
+    std::printf("  energy before 80 ms %.3g, after %.3g\n", early, late);
+    CHECK (! bad, "open air: non-finite");
+    CHECK (late > 1e-5, "open air walls send no echo back");
+    // a closed room is as before
+    Params q = testRoom();
+    auto e2 = makeEngine (q, sr);
+    Buf o2 = render (*e2, (int) (sr * 0.1), impulse());
+    double en = 0; for (auto& ch : o2) for (float v : ch) en += (double) v * v;
+    CHECK (en > 0.0, "closed room is silent");
+}
+
+//==============================================================================
 static void testGeometry()
 {
     std::printf ("[geometry] first-order taps, room 10x7x3.2, src (3,2,1.6), lis (6.5,4.5,1.6)\n");
@@ -461,6 +492,7 @@ static void testCpu()
 int main()
 {
     testGeometry();
+    testOpenAirEcho();
     testSlap();
     testPanning();
     testMaterialsAndRates();

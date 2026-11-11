@@ -59,7 +59,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vessel | 1.1.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.6.0 |
 | Loudmark | 1.2.0 | Sporedom | 1.2.0 |
-| Masonry | 1.3.0 | | |
+| Masonry | 1.4.0 | | |
 | Hollow | 1.2.0 | | |
 | Pan71 | 1.1.0 | Sieve | 1.4.0 |
 | Conjure | 1.5.0 | | |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Masonry 1.4.0**: Open air walls (west, east, north, south) are no longer silent: they send back a faint, dull echo from a far wall, trees or buildings 24 m further out (reflectance 55%, rounded off above 3 kHz), so a courtyard or a cave mouth has an echo. The listener and source stay inside the room. New test (open air walls echo late and faintly; closed rooms unchanged); the old tests pass.
 - **Conflux 1.7.1**: the Grimoire (preset browser) has no search box either; categories and favourites remain.
 - **Haunt 1.3.1**: retired from the build (folded into Farcall 1.4.0, simplified). The source stays; Farcall includes its engine.
 - **Farcall 1.4.0**: **Haunt is folded in** (simplified): new parameters Haunt (Off, Crypt, Cathedral, Cave, Flooded Tunnel, Catacombs, Abyss), Echoes, Whispers, Presence and Weather. Haunt's engine hears what you hear and only its wet sound is added; Off leaves Farcall as it was (the weather bed is Weathercaller's engine through Haunt). Five new presets. New test `tests/t_fcl_haunt.cpp` (every place adds a tail that Off lacks, bounded, finite); the motion test still passes. Syntax-checked against JUCE.

@@ -140,7 +140,7 @@ namespace detail
             { "Glass",         0.92f, 12000.f },
             { "Flagstone",     0.90f,  8000.f },
             { "Vaulted stone", 0.95f,  6500.f },
-            { "Open air",      0.00f, 20000.f },
+            { "Open air",      0.55f,  3000.f },   // (1.4: a far wall, buildings, trees or a cliff: a faint dull echo, see computeRoomTargets)
             { "Carpet",        0.35f,  1400.f },
             { "Metal",         0.97f, 16000.f },
             { "Earth",         0.60f,  2500.f },
@@ -696,6 +696,15 @@ private:
             lo[a] = wallJit_[2 * a] * 0.015f * dims[a];
             hi[a] = dims[a] + wallJit_[2 * a + 1] * 0.015f * dims[a];
         }
+        // Open air walls (west, east, north, south) are not silent: a far wall, trees or buildings 24 m further out send back
+        // a faint, dull echo. The listener and source stay inside the room; only the images see the far walls.
+        float loI[3] = { lo[0], lo[1], lo[2] }, hiI[3] = { hi[0], hi[1], hi[2] };
+        constexpr float kFarM = 24.f;
+        for (int a = 0; a < 2; ++a)
+        {
+            if (p_.material[2 * a] == MatOpenAir)     loI[a] -= kFarM;
+            if (p_.material[2 * a + 1] == MatOpenAir) hiI[a] += kFarM;
+        }
         auto clampIn = [&] (float* v) { for (int a = 0; a < 3; ++a) v[a] = std::clamp (v[a], lo[a] + 0.05f, hi[a] - 0.05f); };
         float lis[3] = { p_.lisX * S, p_.lisY * S, p_.lisZ * S };
         clampIn (lis);
@@ -737,9 +746,9 @@ private:
                 if (im.order > p_.maxOrder) continue;
                 const float rp = imgRefl_[j], fsum = imgIfc_[j];
                 if (rp <= 0.f) continue;
-                const float vx = imgCoord (lo[0], hi[0], sb[0], im.n[0]) - lis[0];
-                const float vy = imgCoord (lo[1], hi[1], sb[1], im.n[1]) - lis[1];
-                const float vz = imgCoord (lo[2], hi[2], sb[2], im.n[2]) - lis[2];
+                const float vx = imgCoord (loI[0], hiI[0], sb[0], im.n[0]) - lis[0];
+                const float vy = imgCoord (loI[1], hiI[1], sb[1], im.n[1]) - lis[1];
+                const float vz = imgCoord (loI[2], hiI[2], sb[2], im.n[2]) - lis[2];
                 const float hd = std::sqrt (vx * vx + vy * vy);
                 const float dd = std::max (0.01f, std::sqrt (hd * hd + vz * vz));
                 const float exMs = std::max (0.f, dd - dv) / kSpeedOfSound * 1000.f;
