@@ -218,16 +218,17 @@ private:
     SpeakerView spk;
 
     // bottom strip (small) and the big feature knobs
-    FabKnob kSize, kPre, kOnset, kTail, kLow, kHigh, kAxisS, kOccS, kOpenS, kMix, kOut;
+    FabKnob kSize, kPre, kOnset, kTail, kLow, kHigh, kMix, kOut;
     FabKnob kOpen, kAxis, kOcc;
     HlMiniSlider mW, mD, mH, mSize;
     HlMiniSlider mCSize, mCDecay, mDoorway, mCLevel;
     HlMiniSlider mOpenSpeed, mOutLevel;
-    FabSwitch sChamber, sPreview;
+    FabSwitch sChamber, sSource, sPreview;
     std::unique_ptr<HlChoice> mats[6];
     HlChoice chamberMat, outsideType;
     HlTextButton saveButton { "SAVE ROOM" }, loadButton { "LOAD ROOM" }, lastButton { "USE LAST ROOM" };
-    HlTextButton optionsButton { "OPTIONS" };
+    HlTextButton optionsButton { "OPTIONS" }, allWallsButton { "ALL WALLS..." };
+    void pickAllWalls();
 
     sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
     sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };

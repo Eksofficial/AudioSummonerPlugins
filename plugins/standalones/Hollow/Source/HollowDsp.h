@@ -136,6 +136,7 @@ struct Params
     float chamberDecay = 1.0f;       // 0.25..4 multiplies the chamber's RT
     float doorway = 0.5f;            // 0..1 aperture (0 = closed, no exchange)
     float chamberLevelDb = -6.0f;    // -60..+12 dB direct chamber level (<= -60 = only heard through the main room)
+    int   sourceChamber = 0;         // 1: the sound is made in the coupled chamber and you listen in the main room (needs chamberOn)
 
     // ---- tail shape ----
     float axisAmount = 0.5f;         // 0..1 isotropic -> fully axis-weighted
@@ -548,6 +549,7 @@ public:
     {
         if (! prepared_) return;
         main_.clearAudio(); ch_.clearAudio(); ext_.clearAudio();
+        srcMix_ = 0.f; echoG_ = 0.f; for (float& x : echoLp_) x = 0.f;
         std::fill (histL_.begin(), histL_.end(), 0.f);
         std::fill (histR_.begin(), histR_.end(), 0.f);
         std::fill (histM_.begin(), histM_.end(), 0.f);
@@ -581,6 +583,7 @@ public:
         q.outsideType = std::clamp (q.outsideType, 0, kNumOutsideTypes - 1);
         q.outsideLevelDb = fin (q.outsideLevelDb, 0.f, -60.f, 12.f);
         q.chamberOn = q.chamberOn ? 1 : 0;
+        q.sourceChamber = (q.sourceChamber && q.chamberOn) ? 1 : 0;
         q.chamberSize = fin (q.chamberSize, 2.f, 0.05f, 4.f);
         q.chamberMaterial = std::clamp (q.chamberMaterial, 0, sk::room::kNumMaterials - 1);
         q.chamberDecay = fin (q.chamberDecay, 1.f, 0.25f, 4.f);
@@ -888,7 +891,8 @@ private:
         const float chL = dbToLin (p_.chamberLevelDb);
         const float outL = dbToLin (p_.outsideLevelDb) * dbToLin (o.levelDb);
         gMain_.t = std::sqrt (kLn60 * D1 / 7.f) * tail;
-        gCh_.t   = chOn ? std::sqrt (kLn60 * D2 / 7.f * V / Vc) * chL * tail : 0.f;
+        // with the sound made in the chamber, you are in the main room: the chamber itself is heard less, mostly through the doorway
+        gCh_.t   = chOn ? std::sqrt (kLn60 * D2 / 7.f * V / Vc) * chL * tail * (p_.sourceChamber ? 0.4f : 1.f) : 0.f;
         gExt_.t  = std::sqrt (kLn60 * Dx / 7.f) * outL * extFade_;
         extIn_.t = std::sqrt (openEff_);
         trim_.t  = std::pow (10.f, p_.trimDb / 20.f);
@@ -1037,7 +1041,23 @@ private:
         quiet (main_.maxAbsY(), mainQuiet_);
         quiet (chRun_ ? ch_.maxAbsY() : 0.f, chQuiet_);
         quiet (extRun_ ? ext_.maxAbsY() : 0.f, extQuiet_);
-        const bool chWant = p_.chamberOn && (kap12_.t > 0.f || kap12_.s2 > 0.f);
+        {
+            static const float kEchoMs[kNumOutsideTypes][kSpk] = {
+                { 19.f, 27.f, 34.f, 41.f, 23.f, 52.f, 31.f },     // courtyard: slapback off the far walls
+                { 48.f, 62.f, 75.f, 56.f, 69.f, 44.f, 72.f },     // canyon: late, distant
+                {  7.f, 12.f, 17.f, 22.f, 10.f, 28.f, 15.f },     // forest: close trees
+                { 30.f, 38.f, 46.f, 34.f, 42.f, 26.f, 50.f } };   // open air: faint and far
+            const int ty = std::clamp (extType_, 0, kNumOutsideTypes - 1);
+            // a new outside type fades the echoes out, changes their delays while silent, and fades them back in (no clicks)
+            if (ty != echoTy_ && echoG_ < 1.0e-4f)
+            {
+                echoTy_ = ty;
+                for (int sp = 0; sp < kSpk; ++sp) echoD_[sp] = (uint32_t) std::lround (kEchoMs[ty][sp] * 0.001 * sr_);
+            }
+            echoT_ = (ty != echoTy_ || p_.outsideLevelDb <= -59.f) ? 0.f : std::sqrt (std::max (0.f, openEff_)) * dbToLin (p_.outsideLevelDb) * dbToLin (outside (ty).levelDb) * 0.6f;
+        }
+        srcT_ = (p_.chamberOn && p_.sourceChamber) ? 1.f : 0.f;
+        const bool chWant = p_.chamberOn && (kap12_.t > 0.f || kap12_.s2 > 0.f || srcT_ > 0.f || srcMix_ > 0.001f);
         if (chWant) chRun_ = true;
         else if (chRun_ && kap12_.s2 == 0.f && gCh_.s2 == 0.f && chQuiet_ >= quietNeed) { chRun_ = false; ch_.clearAudio(); s2Prev_ = 0; }
         const bool extWant = extIn_.t > 0.f || extIn_.s2 > 0.f;
@@ -1098,14 +1118,18 @@ private:
             const float lam = fading ? std::min (1.f, (float) (sampleCount_ + j - injFadeStart_) * lamInv) : 0.f;
             if (st < 1.f) injM = inj (HM, 0u, lam);
             if (st > 0.f) { injL = inj (HL, 0u, lam); injR = inj (HR, 0u, lam); }
+            echoHw_ = hw_;
             hw_ = (hw_ + 1u) & histMask_;
             // exterior: the mono injection, delayed by the outside pre-delay
             injRing_[irw_] = st <= 0.f ? injM : (st >= 1.f ? 0.5f * (injL + injR) : injM);
             if (runExt) injX = injRing_[(irw_ - xPre) & irMask_];
             irw_ = (irw_ + 1u) & irMask_;
 
-            // main
-            const float mono = (1.f - st) * injM, sl = st * injL, sr = st * injR;
+            // main (the sound goes to the chamber instead when it is made there)
+            srcMix_ += (srcT_ - srcMix_) * 0.002f;
+            const float inMain = 1.f - srcMix_;
+            const float injC = st <= 0.f ? injM : (st >= 1.f ? 0.5f * (injL + injR) : injM);
+            const float mono = inMain * (1.f - st) * injM, sl = inMain * st * injL, sr = inMain * st * injR;
             const float back = kap21_.at (kf) * s2Prev_;
             for (int l = 0; l < kMainLines; ++l)
                 main_.in[l] = mono * bM_[l] + sl * bL_[l] + sr * bR_[l] + back * v1_[l];
@@ -1129,7 +1153,7 @@ private:
                 float s1 = 0;
                 for (int l = 0; l < kMainLines; ++l) s1 += u1_[l] * main_.tw[l] * main_.y[l];
                 const float fwd = kap12_.at (kf) * s1;
-                for (int l = 0; l < kSideLines; ++l) ch_.in[l] = fwd * v2_[l];
+                for (int l = 0; l < kSideLines; ++l) ch_.in[l] = fwd * v2_[l] + srcMix_ * 1.6f * injC * bX_[l];
                 ch_.tick (kf, co_);
                 float s2 = 0;
                 float yw[kSideLines];
@@ -1156,6 +1180,18 @@ private:
                     float acc = 0;
                     for (int l = 0; l < kSideLines; ++l) acc += hS_[(s + 3) % kSpk][l] * yw[l];
                     bus[s] += g * acc;
+                }
+            }
+
+            // the openings' echoes: the raw sound thrown back from outside, one tap per speaker
+            echoG_ += (echoT_ - echoG_) * 0.002f;
+            if (echoG_ > 1.0e-5f)
+            {
+                for (int sp = 0; sp < kSpk; ++sp)
+                {
+                    const float e = HM[(echoHw_ - echoD_[sp]) & m] * ((sp & 1) ? -1.f : 1.f);
+                    echoLp_[sp] += (e - echoLp_[sp]) * 0.45f;   // outside air takes the highs
+                    bus[sp] += echoLp_[sp] * echoG_;
                 }
             }
 
@@ -1357,6 +1393,10 @@ private:
     int64_t injFadeStart_ = 0;
     int injFadeLen_ = 1024;
 
+    // open doors and windows also throw back discrete echoes from outside (1.2): one tap per speaker, each a different delay
+    uint32_t echoD_[detail::kSpk] {}, echoHw_ = 0; int echoTy_ = -1;
+    float echoT_ = 0.f, echoG_ = 0.f, echoLp_[detail::kSpk] {};
+    float srcT_ = 0.f, srcMix_ = 0.f;   // sound made in the chamber: target and smoothed share
     detail::Ramp gMain_, gCh_, gExt_, extIn_, kap12_, kap21_, trim_, lfe_, stereo_, mixC_, mixS_;
     detail::Ramp* gl_[11] = { &gMain_, &gCh_, &gExt_, &extIn_, &kap12_, &kap21_, &trim_, &lfe_, &stereo_, &mixC_, &mixS_ };
     detail::Ramp wSpk_[detail::kSpk][3];

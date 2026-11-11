@@ -20,6 +20,7 @@ namespace hp
         Axis, LowDecay, HighDecay, PreDelay, Onset, StereoIn,
         TailLevel, LfeSend, Trim,
         Mix, Preview,
+        SourceRoom,
         Count
     };
 
@@ -30,7 +31,8 @@ namespace hp
         "chamberOn", "chamberSize", "chamberMaterial", "chamberDecay", "doorway", "chamberLevelDb",
         "axisAmount", "lowDecayMult", "highDecayMult", "preDelayMs", "onsetMs", "stereoIn",
         "tailLevelDb", "lfeSend", "trimDb",
-        "mix", "preview"
+        "mix", "preview",
+        "sourceRoom"
     };
 }
 

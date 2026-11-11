@@ -21,7 +21,7 @@ namespace
         hp::MatW, hp::MatE, hp::MatN, hp::MatS, hp::MatFloor, hp::MatCeil,
         hp::Occupancy, hp::Openness, hp::OpenSpeed, hp::OutsideType, hp::OutsideLevel,
         hp::ChamberOn, hp::ChamberSize, hp::ChamberMat, hp::ChamberDecay, hp::Doorway, hp::ChamberLevel,
-        hp::Axis, hp::LowDecay, hp::HighDecay, hp::PreDelay, hp::Onset, hp::TailLevel
+        hp::Axis, hp::LowDecay, hp::HighDecay, hp::PreDelay, hp::Onset, hp::TailLevel, hp::SourceRoom
     };
     constexpr int numPresetIdx = (int) (sizeof (presetIdx) / sizeof (presetIdx[0]));
 
@@ -39,6 +39,7 @@ namespace
         v[hp::ChamberOn] = (float) p.chamberOn; v[hp::ChamberSize] = p.chamberSize; v[hp::ChamberMat] = (float) p.chamberMaterial;
         v[hp::ChamberDecay] = p.chamberDecay; v[hp::Doorway] = p.doorway; v[hp::ChamberLevel] = p.chamberLevelDb;
         v[hp::Axis] = p.axisAmount; v[hp::LowDecay] = p.lowDecayMult; v[hp::HighDecay] = p.highDecayMult;
+        v[hp::SourceRoom] = (float) p.sourceChamber;
         v[hp::PreDelay] = p.preDelayMs; v[hp::Onset] = p.onsetMs; v[hp::TailLevel] = p.tailLevelDb;
     }
 
@@ -100,6 +101,36 @@ namespace
                 .occupancy = 0.8f;
             room ("Empty Tavern", 9.0f, 7.0f, 3.0f, MatWood, MatWood, MatPlaster, MatTapestry, MatWood, MatWood, 9, 6.f, 20.f, 0.3f)
                 .occupancy = 0.0f;
+            // ---- 1.2: more rooms, openings with echoes, sound from the coupled room
+            {
+                auto& p = room ("Chapel Behind the Door", 16.0f, 28.0f, 10.0f, MatStone, MatStone, MatStone, MatStone, MatFlagstone, MatStone, 3, 18.f, 60.f, 0.5f);
+                p.chamberOn = 1; p.sourceChamber = 1; p.chamberSize = 0.25f; p.chamberMaterial = MatVaultedStone; p.chamberDecay = 1.3f; p.doorway = 0.3f; p.chamberLevelDb = -10.f;
+            }
+            {
+                auto& p = room ("Party Next Door", 9.0f, 7.0f, 3.0f, MatPlaster, MatPlaster, MatPlaster, MatPlaster, MatCarpet, MatPlaster, 9, 6.f, 20.f, 0.3f);
+                p.chamberOn = 1; p.sourceChamber = 1; p.chamberSize = 1.5f; p.chamberMaterial = MatWood; p.chamberDecay = 1.0f; p.doorway = 0.2f; p.chamberLevelDb = -14.f; p.occupancy = 0.3f;
+            }
+            {
+                auto& p = room ("Open Doors, Courtyard", 10.0f, 8.0f, 3.5f, MatPlaster, MatPlaster, MatStone, MatPlaster, MatFlagstone, MatWood, 6, 8.f, 30.f, 0.3f);
+                p.openness = 0.6f; p.openSpeed = 0.5f; p.outsideType = hollow::OutsideCourtyard; p.outsideLevelDb = 2.f;
+            }
+            {
+                auto& p = room ("Window on the Canyon", 8.0f, 6.0f, 3.0f, MatStone, MatStone, MatStone, MatStone, MatFlagstone, MatWood, 12, 6.f, 25.f, 0.3f);
+                p.openness = 0.5f; p.outsideType = hollow::OutsideCanyon; p.outsideLevelDb = 3.f;
+            }
+            {
+                auto& p = room ("Forest Cabin", 5.0f, 4.0f, 2.6f, MatWood, MatWood, MatWood, MatWood, MatWood, MatWood, 2, 2.f, 10.f, 0.2f);
+                p.openness = 0.4f; p.outsideType = hollow::OutsideForest; p.outsideLevelDb = 0.f;
+            }
+            room ("Stone Stairwell", 3.5f, 3.5f, 14.0f, MatStone, MatStone, MatStone, MatStone, MatFlagstone, MatStone, 8, 5.f, 25.f, 0.9f);
+            room ("Library", 14.0f, 10.0f, 5.0f, MatWood, MatWood, MatWood, MatPlaster, MatCarpet, MatWood, 15, 8.f, 30.f, 0.3f).occupancy = 0.2f;
+            room ("Dungeon Cell", 3.0f, 3.0f, 2.5f, MatStone, MatStone, MatStone, MatMetal, MatEarth, MatStone, 17, 3.f, 12.f, 0.2f);
+            {
+                auto& p = room ("Throne Room", 20.0f, 34.0f, 12.0f, MatStone, MatStone, MatTapestry, MatStone, MatFlagstone, MatVaultedStone, 19, 22.f, 70.f, 0.6f);
+                p.highDecayMult = 0.85f; p.occupancy = 0.15f;
+            }
+            room ("Ship's Hold", 8.0f, 26.0f, 4.0f, MatWood, MatWood, MatWood, MatWood, MatWood, MatWood, 23, 6.f, 25.f, 0.8f);
+            room ("Bathhouse", 12.0f, 14.0f, 6.0f, MatFlagstone, MatFlagstone, MatStone, MatStone, MatWater, MatVaultedStone, 27, 12.f, 45.f, 0.4f);
             return L;
         }();
         return list;
@@ -192,6 +223,7 @@ juce::String HollowAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "chamberSize") return "Volume of the second room against the main room (same shape). 0.25 is a small side room, 4 is a huge space behind.";
     if (id == "chamberMaterial") return "Material of every surface of the second room. " + materials;
     if (id == "chamberDecay") return "Makes the second room ring longer (above 1) or shorter (below 1) than its materials say.";
+    if (id == "sourceRoom")  return "SOUND IN THE COUPLED ROOM: the sound is made in the second room and you listen from the main room. You hear it through the doorway: muffled and late, as if behind a door. Needs the coupled room on.";
     if (id == "doorway")     return "How wide the doorway between the two rooms is. 0 is a closed wall (the rooms do not talk to each other), 1 is a wide arch.";
     if (id == "chamberLevelDb") return "How loudly the second room is heard directly, in dB. At the bottom you only hear it through the main room.";
     if (id == "axisAmount")  return "ANISOTROPY: how much the room's shape matters. 0 is a perfectly even, diffuse room. Higher, each direction rings on its own: a long corridor rings front and back, a wide room rings left and right, a tall tower rings high and low. The X, Y, Z numbers show the share of each direction.";
@@ -287,6 +319,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout HollowAudioProcessor::create
 
     addF (hp::Mix, "Mix", 0.0f, 100.0f, 1.0f, 35.0f, "%");
     addB (hp::Preview, "Headphone Preview", false);
+    addB (hp::SourceRoom, "Sound In Coupled Room", false);
 
     return layout;
 }
@@ -331,7 +364,7 @@ hollow::Params HollowAudioProcessor::readParams() const
     p.chamberOn = n (hp::ChamberOn); p.chamberSize = f (hp::ChamberSize); p.chamberMaterial = n (hp::ChamberMat);
     p.chamberDecay = f (hp::ChamberDecay); p.doorway = f (hp::Doorway); p.chamberLevelDb = f (hp::ChamberLevel);
     p.axisAmount = f (hp::Axis); p.lowDecayMult = f (hp::LowDecay); p.highDecayMult = f (hp::HighDecay);
-    p.preDelayMs = f (hp::PreDelay); p.onsetMs = f (hp::Onset); p.stereoIn = n (hp::StereoIn);
+    p.sourceChamber = n (hp::SourceRoom); p.preDelayMs = f (hp::PreDelay); p.onsetMs = f (hp::Onset); p.stereoIn = n (hp::StereoIn);
     p.tailLevelDb = f (hp::TailLevel); p.lfeSend = f (hp::LfeSend);
     p.trimDb = 0.0f;   // the output trim is applied here, to dry and tail together
     return p;
