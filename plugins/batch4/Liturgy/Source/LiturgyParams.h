@@ -112,7 +112,7 @@ namespace ltg
             case pScale:       return "What is sung on the root: Drone (the root alone), Fifth, Octaves, Minor Chord, or a tight Cluster.";
             case pIntone:      return "How hard the pitch is locked. 100 is dead on the note, flat as a machine. Lower, the chant leans and wanders a few semitones with your rhythm.";
             case pVocoder:     return "The vocoder voice: your speech shapes 20 bands of a chant stack tuned to the root, so it speaks in your words, on one note.";
-            case pCant:        return "The invented machine speech: made-up syllables (vowel pairs and consonant bursts) fired by your rhythm and intoned on the root. It speaks in your cadence without words.";
+            case pCant:        return "The invented machine speech: made-up syllables (vowel pairs and a nasal hum) fired by your rhythm and intoned on the root. It speaks in your cadence without words.";
             case pChoir:       return "A quiet sustained choir on the root chord. It swells with your voice and fades behind it.";
             case pCarrier:     return "What the vocoder sings with: Stacked Saws (hard), Choir Pulses (nasal, vocal), Square Drone (hollow) or Comb Noise (pitched hiss).";
             case pDetune:      return "How far the stacked voices spread around the root, in cents.";

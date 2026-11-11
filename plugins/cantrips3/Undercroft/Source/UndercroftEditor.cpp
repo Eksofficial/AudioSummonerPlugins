@@ -35,13 +35,11 @@ namespace
     }
 
     const char* const kAbout =
-        "Undercroft is a place that should be empty, and is not. It is a cult's catacomb stretched out into something endless and dim, in three parts.\n\n"
-        "The place: six chambers (Crypt, Nave, Cistern, Catacomb, Ossuary and the Between, a vast empty hum), each with its own hall, walls and cold drone. Hall is the reverb on your sound, Dim darkens the walls, "
-        "Drone is the air of the place. Wrongness is how far it has gone off: the hall wobbles, the drone beats against itself a hair out of tune, and every so often the air goes missing.\n\n"
-        "The presences: footsteps on stone, doors (a slow creak, then a thud), something dragged, chanting through the walls, always somewhere else in the dark. Presence is how loud, Activity how often, "
-        "Footsteps, Doors, Dragging and Murmur how much of each. Nearness is how close: far is faint, dull and mostly echo, near is clear. Creep walks them slowly closer and lets them fall back, and they never quite arrive.\n\n"
-        "The slip: SLIP (or double-click the circle, or automate Slip) dives the sound under a swelling pressure, muffled and ducked, pops, and comes up in the Slip To chamber. Switch it off to slip back. Slip Time is how long it takes.\n\n"
-        "The same Seed and settings always make the same happenings. Use it on a bus under a scene, or on one sound to send it somewhere it should not be.";
+        "Undercroft puts your sound in a cult's catacomb stretched out into something endless and dim. It makes no sounds of its own: only your sound, in a place.\n\n"
+        "The place: six chambers (Crypt, Nave, Cistern, Catacomb, Ossuary and the Between, a vast empty hum), each with its own hall and walls. Hall is the reverb on your sound, Dim darkens the walls. "
+        "Wrongness is how far it has gone off: the hall wobbles and every so often the air goes missing.\n\n"
+        "The slip: SLIP (or double-click the circle, or automate Slip) dives the sound under, muffled and ducked, and comes up in the Slip To chamber. Switch it off to slip back. Slip Time is how long it takes.\n\n"
+        "Use it on a bus under a scene, or on one sound to send it somewhere it should not be.";
 }
 
 juce::AudioProcessorEditor* UndercroftTraits::createEditor (sk::SkProcessorBase& p)
@@ -60,7 +58,7 @@ void UndercroftStage::toggleSlip()
 
 void UndercroftStage::stageWheel (juce::Point<float>, const juce::MouseWheelDetails& w)
 {
-    setParam (pNear, param (pNear) + w.deltaY * 20.0f);
+    setParam (pHall, param (pHall) + w.deltaY * 20.0f);
 }
 
 void UndercroftStage::update (float)
@@ -200,10 +198,9 @@ UndercroftEditor::UndercroftEditor (UndercroftProcessor& p)
 {
     setStage (stage);
 
-    static const struct { int param; const char* label; } dials[9] = {
-        { pHall, "Hall" }, { pDim, "Dim" }, { pDrone, "Drone" }, { pWrong, "Wrongness" }, { pPresence, "Presence" },
-        { pNear, "Nearness" }, { pCreep, "Creep" }, { pActivity, "Activity" }, { pDry, "Dry" } };
-    for (int i = 0; i < 9; ++i) nodes9[(size_t) i] = node (dials[i].param, dials[i].label, 40.0f * (float) i);
+    static const struct { int param; const char* label; } dials[4] = {
+        { pHall, "Hall" }, { pDim, "Dim" }, { pWrong, "Wrongness" }, { pDry, "Dry" } };
+    for (int i = 0; i < 4; ++i) nodes9[(size_t) i] = node (dials[i].param, dials[i].label, 90.0f * (float) i);
 
     slipButton = button ("SLIP", [this] { toggleSlip(); });
     slipButton->setTooltip ("Slip through the floor into the Slip To chamber, and press again to slip back (double-click the circle too).");
@@ -212,12 +209,6 @@ UndercroftEditor::UndercroftEditor (UndercroftProcessor& p)
     setting (pChamber, "Chamber");
     setting (pSlipTo, "Slip to");
     setting (pSlipTime, "Slip time");
-    setting (pSteps, "Footsteps");
-    setting (pDoors, "Doors");
-    setting (pDrag, "Dragging");
-    setting (pMurmur, "Murmur");
-    setting (pWidth, "Width");
-    setting (pSeed, "Seed");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();
@@ -250,10 +241,8 @@ void UndercroftEditor::tick()
         slipButton->setToggleState (typed.getParam (pSlip) > 0.5f, juce::dontSendNotification);
     if (stage.haveView)
     {
-        nodes9[3]->lit = stage.view.wrong;
-        nodes9[5]->lit = stage.view.nearEff;
-        nodes9[2]->lit = juce::jlimit (0.0f, 1.0f, stage.view.hum * 0.6f);
-        for (auto* n : { nodes9[2], nodes9[3], nodes9[5] }) n->repaint();
+        nodes9[2]->lit = stage.view.wrong;
+        nodes9[2]->repaint();
     }
 }
 
@@ -262,8 +251,5 @@ void UndercroftEditor::status (juce::String& s)
     if (! stage.haveView) { s = "Put it on a track and play something, or just listen"; return; }
     const auto& v = stage.view;
     if (v.slipU >= 0.0f) { s = v.slipU < 0.5f ? "Slipping down..." : "Coming up somewhere else..."; return; }
-    if (typed.getParam (pPresence) < 1.0f) { s = "An empty place"; return; }
-    static const char* kinds[] = { "footsteps", "a door", "something dragged", "chanting" };
-    if (v.lastKind >= 0 && v.lastAge < 4.0f) s = juce::String ("Somewhere: ") + kinds[juce::jlimit (0, 3, v.lastKind)];
-    else s = juce::String (v.happenings) + " happenings so far";
+    s = juce::String (kChambers[juce::jlimit (0, kNumChambers - 1, juce::roundToInt (typed.getParam (pChamber)))]);
 }

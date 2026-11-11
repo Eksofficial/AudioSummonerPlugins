@@ -32,7 +32,7 @@ namespace our
     class LoopBuilder
     {
     public:
-        struct Spec { double lengthSec = 0.0, start = 0.0, seam = 0.25, match = 0.6, smear = 0.25; int climb = 0, reach = 6; };
+        struct Spec { double end = 1.0, start = 0.0, seam = 0.25, match = 0.6, smear = 0.25; int climb = 0, reach = 6; };
 
         void prepare (int maxSamples)
         {
@@ -48,12 +48,15 @@ namespace our
             src = source; n = length; sr = sampleRate; sp = spec;
             ok = false; progress = 0.0f; score = 0.0; N = X = s = 0; shepNow = false;
             if (n < 512 || n > (int) out.size() || src == nullptr) { state = 4; return; }
-            int T = spec.lengthSec > 0.0 ? std::min (n, (int) (spec.lengthSec * sr)) : n;
+            // Start and End are places in the sound (fractions): the loop plays from Start and returns to it at End
+            const int s0 = std::max (0, std::min (n - 512, (int) std::lround (std::max (0.0, std::min (1.0, spec.start)) * n)));
+            int e0 = (int) std::lround (std::max (0.0, std::min (1.0, spec.end)) * n);
+            e0 = std::max (e0, s0 + std::max (256, n / 20));
+            const int T = std::max (128, std::min (n - s0, e0 - s0));
             X = std::max (64, std::min ((int) (spec.seam * T), std::min (T, n) / 2));
             X = std::min (X, n / 3);
-            Nmax = std::max (X * 2, std::min (T, n - X));
-            const int slack = std::max (0, n - X - Nmax);
-            s = (int) std::lround (std::max (0.0, std::min (1.0, spec.start)) * slack);
+            Nmax = std::max (X * 2, std::min (T, n - X - s0));
+            s = std::max (0, std::min (s0, n - X * 3));
             const int r = (int) (Nmax * (0.02 + 0.28 * std::max (0.0, std::min (1.0, spec.match))));
             Nhi = std::min (n - X - s, Nmax + r / 3);
             Nlo = std::max (X * 2, Nmax - r);
@@ -435,15 +438,14 @@ namespace our
             snap = false;
 
             // does the loop need building?
-            const int li = std::max (0, std::min (6, (int) std::lround (P (pLength))));
-            const long long key = (long long) li * 1000000007LL + (long long) (P (pStart) * 7) * 100003LL + (long long) (P (pSeam) * 13) * 1009LL
+            const long long key = (long long) (P (pEnd) * 11) * 1000000007LL + (long long) (P (pStart) * 7) * 100003LL + (long long) (P (pSeam) * 13) * 1009LL
                                 + (long long) (P (pMatch) * 3) * 31LL + (long long) (P (pSmear) * 5) + (long long) memVersion * 7919LL
                                 + (long long) (std::lround (P (pClimb)) + 20) * 104729LL + (long long) std::lround (P (pReach)) * 1299721LL;
             const bool soundOk = mMeta.size() >= 3 && mMeta[0] >= 512.0f && ! capture.recording;
             if (soundOk && (! keyValid || key != lastKey))
             {
                 LoopBuilder::Spec sp;
-                sp.lengthSec = kLengthSec[li]; sp.start = P (pStart) * 0.01; sp.seam = P (pSeam) * 0.01; sp.match = P (pMatch) * 0.01; sp.smear = P (pSmear) * 0.01;
+                sp.end = P (pEnd) * 0.01; sp.start = P (pStart) * 0.01; sp.seam = P (pSeam) * 0.01; sp.match = P (pMatch) * 0.01; sp.smear = P (pSmear) * 0.01;
                 sp.climb = (int) std::lround (P (pClimb)); sp.reach = (int) std::lround (P (pReach));
                 builder.begin (mAudio.data(), std::min (cap, (int) mMeta[0]), sr, sp);
                 building = true; lastKey = key; keyValid = true;

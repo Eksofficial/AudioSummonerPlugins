@@ -33,7 +33,7 @@ int main()
             our::LoopBuilder::Spec sp;
             const double len[] = { 0, 2, 4, 0, 1, 2 }; const double seam[] = { .25, .25, .4, .1, .5, .05 };
             const double match[] = { .6, 1, .3, 1, .8, 0 }; const double smear[] = { .25, 0, 1, .5, .3, 0 };
-            sp.lengthSec = len[cfg]; sp.seam = seam[cfg]; sp.match = match[cfg]; sp.smear = smear[cfg]; sp.start = cfg == 5 ? 0.5 : 0.0;
+            sp.end = len[cfg] > 0 ? len[cfg] / (kind == 2 ? 4.2 : 6.0) : 1.0; sp.seam = seam[cfg]; sp.match = match[cfg]; sp.smear = smear[cfg]; sp.start = cfg == 5 ? 0.5 : 0.0;
             auto t0 = std::chrono::steady_clock::now();
             b.begin (a.data(), (int) a.size(), sr, sp); b.run();
             const double ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
@@ -80,7 +80,7 @@ int main()
     for (int kind : { 0, 1, 3 })
     {
         auto a = make (kind, sr, 6.0);
-        our::LoopBuilder::Spec sp; sp.lengthSec = 4; sp.seam = 0.3; sp.match = 0.9; sp.smear = 0.3;
+        our::LoopBuilder::Spec sp; sp.end = 4.0 / 6.0; sp.seam = 0.3; sp.match = 0.9; sp.smear = 0.3;
         our::LoopBuilder plain; plain.prepare ((int) (30 * sr)); plain.begin (a.data(), (int) a.size(), sr, sp); plain.run();
         for (int climb : { 1, 2, -2, 5 })
         {

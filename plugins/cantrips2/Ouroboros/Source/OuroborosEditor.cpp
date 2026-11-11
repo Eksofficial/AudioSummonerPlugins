@@ -33,8 +33,7 @@ namespace
 
     const char* const kAbout =
         "Ouroboros turns any sound into a seamless loop: the serpent that bites its own tail.\n\n"
-        "ARM INPUT and play something (or drop a file on the ring), and your sound is drawn round the ring. Ouroboros takes a stretch of it (Length: the whole "
-        "sound, or 1 to 30 s; Start: where from) and hunts for the best place to join its tail to its head: it compares the sound at every candidate length "
+        "ARM INPUT and play something (or drop a file on the ring), and your sound is drawn round the ring. Ouroboros takes a stretch of it (Start: where the loop begins; End: where it goes back to the start) and hunts for the best place to join its tail to its head: it compares the sound at every candidate length "
         "with the start of the loop, widely (Match) and then sample by sample. The join (Seam: how long it is) fades the head into the tail's continuation, "
         "matching their levels, with an equal-gain law when they agree and an equal-power law when they don't. Smear blurs the join in time with a few grains "
         "(never at its two ends), so a hit or a word at the seam melts instead of repeating.\n\n"
@@ -211,7 +210,7 @@ OuroborosEditor::OuroborosEditor (OuroborosProcessor& p)
           LoopBuilder b;
           b.prepare (len);
           LoopBuilder::Spec sp;
-          sp.lengthSec = kLengthSec[juce::jlimit (0, 6, juce::roundToInt (s.params[(size_t) pLength]))];
+          sp.end = s.params[(size_t) pEnd] * 0.01;
           sp.start = s.params[(size_t) pStart] * 0.01; sp.seam = s.params[(size_t) pSeam] * 0.01;
           sp.match = s.params[(size_t) pMatch] * 0.01; sp.smear = s.params[(size_t) pSmear] * 0.01;
           sp.climb = juce::roundToInt (s.params[(size_t) pClimb]); sp.reach = juce::roundToInt (s.params[(size_t) pReach]);
@@ -233,7 +232,7 @@ OuroborosEditor::OuroborosEditor (OuroborosProcessor& p)
 
     // six dials on the ring, 60 degrees apart
     static const struct { int param; const char* label; } dials[6] = {
-        { pLength, "Length" }, { pStart, "Start" }, { pSeam, "Seam" }, { pMatch, "Match" }, { pSmear, "Smear" }, { pClimb, "Climb" } };
+        { pEnd, "End" }, { pStart, "Start" }, { pSeam, "Seam" }, { pMatch, "Match" }, { pSmear, "Smear" }, { pClimb, "Climb" } };
     for (int i = 0; i < 6; ++i) nodes6[(size_t) i] = node (dials[i].param, dials[i].label, 60.0f * (float) i);
 
     armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });

@@ -44,5 +44,5 @@ private:
     UndercroftProcessor& typed;
     UndercroftStage stage;
     sk::rite::RiteButton* slipButton = nullptr;
-    std::array<sk::rite::Node*, 9> nodes9 {};
+    std::array<sk::rite::Node*, 4> nodes9 {};
 };

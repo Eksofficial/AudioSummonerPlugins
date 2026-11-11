@@ -9,7 +9,7 @@
 //             drone or pitched comb-noise) tuned to Root + Scale, with Detune
 //             and Unison
 //   Cant      an invented machine speech: seeded syllables (vowel formant pairs
-//             and consonant bursts) fired by your syllable rhythm, intoned on
+//             and a nasal hum, no noise bursts) fired by your syllable rhythm, intoned on
 //             the root, speaking at your Cadence without any words
 //   Rite Choir a quiet, sustained formant choir on the root chord, gated by
 //             your voice
@@ -507,14 +507,8 @@ namespace ltg
             conTimer = (int) (cur->consMs * 0.001 * sr);
             conSvfQ = 1.2;
             conEnv = 0.0;
-            switch (cur->cons)
-            {
-                case 1: conEnv = 1.0; conGain = 1.4; conSvfQ = 1.3; break;
-                case 2: conEnv = 1.0; conGain = 0.9; conSvfQ = 0.8; break;
-                case 4: conEnv = 1.0; conGain = 2.0; conSvfQ = 4.0; break;
-                case 5: conEnv = 0.6; conGain = 0.7; conSvfQ = 0.9; break;
-                default: break;
-            }
+            // no noise bursts (the struck, snare-like sounds): the consonants are only the nasal hum
+            conEnv = 0.0;
             const double tau = std::max (0.001, cur->consMs * 0.001 / 3.0);
             conDecay = std::exp (-1.0 / (tau * sr));
             cConC = svfCoef (cur->consFc, conSvfQ, sr);

@@ -42,10 +42,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Descent | 1.3.0 | SirLongbody | 1.3.0 |
 | Legion | 2.4.0 | Corruption | 1.3.0 |
 | Inferno | 1.3.0 | Congregation | 1.3.0 |
-| Liturgy | 1.2.0 | Ono | 1.2.0 |
+| Liturgy | 1.2.1 | Ono | 1.2.0 |
 | Harbinger | 1.2.0 | Grindstone | 1.2.0 |
 | | | Tongues | 1.2.0 |
-| | | Ouroboros | 1.2.0 |
+| | | Ouroboros | 1.3.0 |
 | | | Farcall | 1.2.0 |
 | | | Penrose | 1.1.0 |
 | | | Changeling | 1.1.0 |
@@ -54,7 +54,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Distance | 1.0.0 |
 | | | Quarrel | 1.2.0 |
 | | | Plate | 1.1.0 |
-| | | Undercroft | 1.0.0 |
+| | | Undercroft | 1.1.0 |
 | | | Conflux | 1.4.0 |
 | | | Vessel | 1.0.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.4.0 |
@@ -66,6 +66,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Liturgy 1.2.1**: Cant no longer fires noise bursts (the struck, snare-like sounds); only the vowels and the nasal hum are left. Offline test passes.
+- **Undercroft 1.1.0**: no generated sounds: the drone, footsteps, doors, dragging, murmur (Presence, Nearness, Creep, Activity) and the slip's pressure and pop are removed, with Width and Seed; it is now only the chambers, Hall, Dim, Wrongness and Slip on your sound. Silent input stays silent in every chamber and preset (new test). Three presets that were only presences are removed.
+- **Ouroboros 1.3.0**: Length is replaced by **End**: the place in the sound (5 to 100%, default 100) where the loop goes back to its start; Start is now an absolute place too. Presets converted. Offline test passes.
 
 ### Review pass 1 (2026-11-11, not built or auditioned yet)
 - **Retired from the build** (source kept in `plugins/`, removed from `CMakeLists.txt`, the build workflows, descriptions, REAPER tags and `docs/DAW_SETUP.md`): Alembic, Hearth, Incant, Inferno, ItsComing, Polymorph.

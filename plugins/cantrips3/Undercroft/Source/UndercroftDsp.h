@@ -86,9 +86,7 @@ namespace ucr
 
         void setParams (const float* v)
         {
-            const bool newSeed = v[pSeed] != prm[pSeed];
-            for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i];
-            if (newSeed) reseed();
+                        for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i];
         }
 
         //======================================================================
@@ -127,7 +125,7 @@ namespace ucr
                 droneLpL += (aL - droneLpL) * droneC; droneLpR += (aR - droneLpR) * droneC;
                 const double g = droneG * wetGate * slipG * driftNow;
                 aL = droneLpL * g; aR = droneLpR * g;
-                const double mono = 0.5 * (aL + aR), w = prm[pWidth] * 0.01;
+                const double mono = 0.5 * (aL + aR), w = 0.7;
                 bus.add (mono + (aL - mono) * w, panBedL);
                 bus.add (mono + (aR - mono) * w, panBedR);
             }
@@ -145,7 +143,7 @@ namespace ucr
                 const double p = std::sin (sk::twoPi * pressPh) * pressure * 0.5 + pBrown * pressure * 3.0
                                + std::sin (sk::twoPi * popPh) * popEnv * 0.5;
                 popEnv *= popDec;
-                bus.add (p * 0.25, panCentre);
+                (void) p;   // no generated sounds: the slip is only the dive, the muffling and the new chamber
             }
 
             // the hall: your sound, the presences, a little of the drone
@@ -212,7 +210,7 @@ namespace ucr
             sk::Pan pan;
         };
 
-        void reseed() { rng.seed (1u + (unsigned) std::lround (prm[pSeed]) * 2654435761u); }
+        void reseed() { rng.seed (1u + (unsigned) 1 * 2654435761u); }
 
         void rebuildPans()
         {
@@ -229,12 +227,12 @@ namespace ucr
             if (e == nullptr) return;
             *e = Ev{};
             e->on = true; e->kind = kind;
-            const double width = prm[pWidth] * 0.01;
+            const double width = 0.7;
             e->az = std::max (-1.4, std::min (1.4, rng.bip() * (0.3 + 1.0 * width)));
             e->nearV = std::max (0.02, std::min (0.9, nearEff * (0.85 + 0.3 * rng.uni())));
             spatial.placePan (e->pan, e->az, 0.0, std::sin (e->az));
             static const double kg[kNumKinds] = { 0.65, 0.7, 1.0, 0.7 };
-            e->gain = prm[pPresence] * 0.01 * (0.08 + 0.92 * std::pow (e->nearV, 1.4)) * kg[kind];
+            e->gain = 0.0 * (0.08 + 0.92 * std::pow (e->nearV, 1.4)) * kg[kind];
             e->lpC = sk::lpCoef ((kind == kMurmur ? 700.0 : 500.0) + 9000.0 * e->nearV, sr);
             e->send = 0.95 - 0.6 * e->nearV;
             ++happenings; lastKind = kind; lastAge = 0.0;
@@ -396,7 +394,7 @@ namespace ucr
 
             hallOut = P (pHall) * 0.01 * 1.1;
             dryG = P (pDry) * 0.01;
-            droneG = P (pDrone) * 0.01 * 0.09;
+            droneG = 0.0;   // no generated sounds: this is only a place for your sound
             beatRatio = 0.006 + 0.03 * w + 0.008 * std::sin (clock * 0.21);
             beatAmt = (0.05 + 0.6 * w);
             driftNow = 0.8 + 0.2 * std::sin (clock * 0.45) + 0.1 * std::sin (clock * 1.3);
@@ -414,7 +412,7 @@ namespace ucr
             }
 
             // nearness, and the creep that never arrives
-            const double near = std::min (0.85, P (pNear) * 0.01), creep = P (pCreep) * 0.01;
+            const double near = 0.0, creep = 0.0;
             if (creep > 0.0)
             {
                 creepPh += dt / (150.0 - 130.0 * creep);
@@ -425,12 +423,12 @@ namespace ucr
             nearEff = near + (0.88 - near) * creepShape;
 
             // happenings
-            const double pres = P (pPresence) * 0.01;
+            const double pres = 0.0;
             if (pres > 0.01 && ! slipping)
             {
-                const double wts[kNumKinds] = { P (pSteps), P (pDoors), P (pDrag), P (pMurmur) };
+                const double wts[kNumKinds] = { 0, 0, 0, 0 };
                 const double sum = wts[0] + wts[1] + wts[2] + wts[3];
-                const double rate = (0.03 + 0.5 * P (pActivity) * 0.01) * (0.6 + nearEff);
+                const double rate = 0.03 * (0.6 + nearEff);
                 if (sum > 1.0 && rng.uni() < rate * dt)
                 {
                     double r = rng.uni() * sum; int k = 0;
