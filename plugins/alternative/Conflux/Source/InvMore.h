@@ -138,7 +138,7 @@ namespace cfx
         sk::Shifter shL, shR;
         double sr = 48000.0, preS = 960.0, inGain = 0.01, riseG = 0.5, shine = 0.5, width = 1.0, mix = 0.4, fb = 0.0;
         double envS = 0.0, envT = 0.0, dither = 1.0e-16;
-        double ratio = 2.0, hpS = 0.0, fbLp = 0.0, hpC = 0.03, lpC = 0.4;
+        double riseN = 0.5, ratio = 2.0, hpS = 0.0, fbLp = 0.0, hpC = 0.03, lpC = 0.4;
 
         void prepare (double s)
         {
@@ -161,7 +161,7 @@ namespace cfx
             static const double iv[4] = { 2.0, 1.5, 3.0, 4.0 };
             ratio = iv[std::max (0, std::min (3, (int) std::lround (e[pAeInterval])))];
             shL.setRatio (ratio); shR.setRatio (ratio);
-            riseG = clampd (nrm (e, pAeRise) + riseAdd, 0.0, 1.0) * 0.5;
+            riseN = clampd (nrm (e, pAeRise) + riseAdd, 0.0, 1.0); riseG = riseN * 0.75;
             shine = nrm (e, pAeShine); mix = nrm (e, pAeMix);
             width = 1.5 * nrm (e, pAeWidth);
             preS = e[pAePre] * 0.001 * sr;
@@ -169,7 +169,7 @@ namespace cfx
             const double rt60 = 0.6 * std::pow (25.0, dec);                 // 0.6 s .. 15 s
             fdn.set (size, rt60, 16000.0 * std::pow (0.1, nrm (e, pAeDark)), 1.0);
             // lines of length scale `size` lose more per second when short: the energy of the tail response still goes as rt60 * sr
-            inGain = 0.7 / std::sqrt (0.26 * std::pow (rt60, 0.6) * std::pow (0.6 / size, 0.6));
+            inGain = 0.45 / std::sqrt (0.26 * std::pow (rt60, 0.6) * std::pow (0.6 / size, 0.6));
         }
         inline void process (double& l, double& r)
         {
@@ -187,7 +187,8 @@ namespace cfx
             fb = std::tanh (fbLp);
             envS += (std::abs (sL) + std::abs (sR) - envS) * 0.0005;
             envT += (std::abs (tl) + std::abs (tr) - envT) * 0.0005;
-            double wl = tl * (1.0 - 0.35 * shine) + sL * shine * 1.1, wr = tr * (1.0 - 0.35 * shine) + sR * shine * 1.1;
+            const double sg = shine * (0.4 + 0.6 * riseN);          // Rise also lifts the shifted tail in the output
+            double wl = tl * (1.0 - 0.35 * shine) + sL * sg * 1.1, wr = tr * (1.0 - 0.35 * shine) + sR * sg * 1.1;
             const double md = 0.5 * (wl + wr), sd = 0.5 * (wl - wr) * width;
             wl = (md + sd) * 1.4; wr = (md - sd) * 1.4;
             l = l * (1.0 - mix) + wl * mix;

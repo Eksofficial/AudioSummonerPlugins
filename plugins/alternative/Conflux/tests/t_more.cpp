@@ -804,6 +804,14 @@ static void testStability()
         CHECK (t60 > 0 && t60 <= 60.0, "Aether iv%d size%g: tail not below -60 dB within 60 s", c.iv, c.size);
         INFO ("  Aether interval %d size %3.0f tone %d riseAdd %.0f: sustained rms %.3f peak %.2f, -60 dB after %.1f s, end %.0f dB", c.iv, c.size, c.tone, c.riseAdd, ref, pk, t60, endDb);
     }
+    {   // Rise changes the sound
+        auto wet = [&] (double rise) { std::unique_ptr<AetherInv> m (mk<AetherInv>()); P p; p[pAeRise] = rise; p[pAeMix] = 100; Clock c = mkClk(); Vec o;
+            run (*m, p, c, (long) (8 * SR), [] (long i, double& l, double& r) { l = r = i < 48000 * 3 ? 0.3 * std::sin (sk::twoPi * 330.0 * i / SR) : 0.0; }, &o); return o; };
+        const Vec a = wet (0), b = wet (100); double d = 0; for (size_t i = 0; i < a.size(); ++i) d += (a[i] - b[i]) * (a[i] - b[i]);
+        const double rm = rmsOf (a, 0, (long) a.size()), rd = std::sqrt (d / (double) a.size());
+        CHECK (rm > 0.02 && rd > 0.1 * rm, "Aether Rise: wet rms %g, Rise 0 vs 100 differ by %g", rm, rd);
+        INFO ("  Aether Mix 100 wet rms %.3f (%.1f dB re 0.3 tone); Rise 0 vs 100 differ by %.3f rms", rm, dbOf (rm / 0.212), rd);
+    }
     // Resonators: maximum Ring and Excite, every body, loud noise with hits, exciteIn 1, then silence
     for (int body = 0; body < 3; ++body)
     {
@@ -1477,7 +1485,7 @@ static void testSync()
 static const int kNewParams[] = { pEcSync, pCoMode, pCoBias, pMnHarm, pMnKey, pMnScale, pMnDetune, pDsSync, pPhSync, pFgReverse, pFgFreeze, pFgScramble };
 
 template <class N, class O>
-static void regress (const char* name)
+static void regress (const char* name, bool skipGap = false)
 {
     double worstRel = -999, worstAbs = 0;
     for (int set = 0; set < 4; ++set)
@@ -1498,8 +1506,9 @@ static void regress (const char* name)
             double l, r; s.next (l, r);
             double al = l, ar = r, bl = l, br = r;
             a->process (al, ar); b->process (bl, br);
+            if (skipGap && (std::fmod ((double) i / SR, 6.0) > 4.5 || std::fmod ((double) i / SR, 6.0) < 0.05)) continue;      // Decay: silence in = silence out is new in 1.4.0
             num += (al - bl) * (al - bl) + (ar - br) * (ar - br); den += bl * bl + br * br;
-            worstAbs = std::max (worstAbs, std::max (std::abs (al - bl), std::abs (ar - br)));
+            if (std::max (std::abs (al - bl), std::abs (ar - br)) > worstAbs) { worstAbs = std::max (std::abs (al - bl), std::abs (ar - br)); if (getenv ("DBG")) std::printf ("set %d t=%.3f in=%.4f\n", set, i / SR, l); }
         }
         worstRel = std::max (worstRel, num > 0 ? 10.0 * std::log10 (num / std::max (den, 1e-30)) : -300.0);
     }
@@ -1596,7 +1605,7 @@ int main()
     INFO ("[regression against the 1.1.1 modules]");
     regress<VoidInv, oldcfx::VoidInv> ("Void");
     regress<EchoInv, oldcfx::EchoInv> ("Echo");
-    regress<CorrInv, oldcfx::CorrInv> ("Decay (Curve)");
+    regress<CorrInv, oldcfx::CorrInv> ("Decay (Curve)", true);
     regress<ManyInv, oldcfx::ManyInv> ("Many");
     regress<DistInv, oldcfx::DistInv> ("Disturbance");
     regress<DispInv, oldcfx::DispInv> ("Displacement");

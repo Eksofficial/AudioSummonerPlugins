@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.2.0 |
 | | | Plate | 1.1.0 |
 | | | Undercroft | 1.0.0 |
-| | | Conflux | 1.1.1 |
+| | | Conflux | 1.4.0 |
 | | | Vessel | 1.0.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.4.0 |
 | Loudmark | 1.1.0 | Sporedom | 1.1.0 |
@@ -66,6 +66,24 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Conflux 1.4.0: Clang, Aether, Orbit, Tremor, Resonators, Gate (2026-11-11, not built or auditioned yet)
+- Six new Invocations: **Clang** (a ring modulator whose carrier is a struck bell: partials, colour, spread, decay; the Echo's ghosts can bend its pitch), **Aether** (shimmer reverb: an Fdn8 tail with a pitch shifter in its loop; Octave, Fifth, Octave + Fifth, Two Octaves; stable at Rise 100), **Orbit** (auto-pan, free or synced, four shapes), **Tremor** (tremolo, free or synced, four shapes, stereo offset, a 16-step pattern), **Resonators** (eight tuned resonators in a key and scale, three bodies: Bell, Chamber, Strings, struck by hits) and **Gate** (hold, release, range, up to 2 ms look-ahead, detector high-pass, flip, linked detector; the plugin reports the look-ahead as latency).
+- Existing Invocations: **Decay** gets five modes (Curve, Bits, Circuit, Fold, Mangle) with Bias, Crush and Fold, and is silent for silent input in every mode (a rot offset used to leak through); **The Many** gets Harmonise (voices follow a key and scale), Key, Scale and Detune; **Fragmentation** gets Reverse, Freeze and Scramble; **The Echo**, **Disturbance** and **Displacement** can sync to the tempo.
+- Ten more Bindings (22 in all, see 1.2.0), 14 new presets (30 in all) and 4 more Sacraments (12). Tests: `tests/t_more.cpp` 212 checks pass (stability of Aether and Resonators at maximum, Orbit period exact at the tempo, Gate range and look-ahead, regression against the 1.1.1 modules at default settings: bit-identical except Fragmentation at -158 dB and Decay's silent gaps).
+
+### Conflux 1.3.0: The Halt, The Stammer, Rend, Stillness (2026-11-11, not built or auditioned yet)
+- Four time Invocations (a new Time discipline): **The Halt** (tape varispeed on a 2 s buffer: tape stop and wind-up, reverse, forward-reverse, wow and flutter, a 16-step stop pattern), **The Stammer** (stutter: repeats the last slice on the beat, pitch step per repeat, gate, Always / On Hits / Switch, swing, up to 64 steps), **Rend** (a circuit-bent buffer mangler: seven zones, six modes, tear, a DJ scratch head, seeded) and **Stillness** (granular time-stretch 0.25x to 8x with pitch unchanged, freeze, clocked grains).
+- Idle they are bit-exact transparent. Tests (`tests/t_time.cpp`): tape stop falls 1000 Hz to silence in the set time, repeat periods are exact at 93 and 120 bpm, Stillness holds 440 Hz at every stretch, freeze steady for 5 s, all finite at extremes. CPU 0.05 to 0.5 us per sample each.
+
+### Conflux 1.2.0: the new window, clock, master row, Divination, Sigils (2026-11-11, not built or auditioned yet)
+- **A new window** (880 x 620, scales 0.7x to 2.5x): tabs RITUAL, SIGILS, PERFORM, GRIMOIRE, MASTER; the RITUAL tab has the Codex tray (nineteen Invocations in four disciplines: Space, Time, Matter, Form, with search), a ring of **12 places** plus a **parallel lane of 3**, eight Sigil orbs on the outer ring and a drawer with six dials, a MORE page, Omen bars and the Binding switches. Visuals: an audio-reactive mist, rune rings, comets along the conduit and a pulse on every beat, ignition bursts, ROLL animation, Decay's rot as cracks. The mockup is `docs/conflux2-mockup.html`.
+- **Clock**: tempo from the host (Sync To Host) or a free tempo; Echo, Disturbance, Displacement, Orbit, Tremor, Stammer, Rend, Stillness and the Sigils can lock to a beat division.
+- **Master row** after the ring: 3-band EQ, pan, width (neutral is bit-exact), then Mix, Output, Ceiling. **L/R Link**.
+- **Divination**: ROLL builds a Ritual from the seed (balanced over the disciplines, tame values); the same seed gives the same Ritual.
+- **Sigils**: eight (Omen follows any Omen, Scribe plays a drawn 8-point curve), each drives up to three controls, with shapes (Smooth, Random, Step, Curve) and sync; Sigils can drive other Sigils' rates. **Four macros** (two targets each) and an **X/Y pad** with five destinations. Sequences for the Stammer, Halt and Tremor are saved as hidden parameters.
+- Parameters grow from 93 to 327 (many hidden or automatable as the host likes); the new ones are appended in groups, sessions from 1.1.1 open with the ring and settings intact. Engine tests (`tests/conflux_test.cpp`, 125 checks pass): every Invocation, 30 presets, extremes, fuzz, seeds, tails, all 22 Bindings, Sigils, macros and pad, master row (+5.8 / +/-6 / +5.8 dB, neutral exact), Divination over 200 seeds, latency alignment (Mix 0 equals the input delayed by exactly the reported latency). Full ring plus lane: about 2 us per sample (about 10% of one core at 48 kHz).
+- The editor was syntax-checked against JUCE 8.0.6 and has never been built, linked or looked at.
 
 ### Conflux 1.1.1: Corruption is now Decay (2026-11-11, name only)
 - The Invocation, its controls (Decay Drive, Rot, Purify, Tone, Mix), its Bindings (Decay to Veil, Decay to Echo), Sigil targets, help and the About text are renamed from Corruption to **Decay**. The Echo's own "Decay" control is now **Wither** (so there is one Decay). Parameter IDs are unchanged, so sessions and presets open as before. Sound is identical. The Cantrips II plugin Corruption is not touched.

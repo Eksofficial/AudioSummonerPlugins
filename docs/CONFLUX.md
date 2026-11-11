@@ -1,4 +1,4 @@
-# Conflux (1.1.0 built; not compiled in CI or auditioned yet)
+# Conflux (1.4.0 built; not compiled in CI or auditioned yet)
 
 The plan below was written first; "As built" at the end lists where the code differs. The UI mockup is `conflux-mockup.html`. Code: `plugins/alternative/Conflux/` (build with the `Build Alternative` workflow).
 
@@ -207,3 +207,8 @@ Each step: offline tests as for 1.0.0 (NaN, ceiling, seeds repeat, tails die, CP
 - **CPU**: only Invocations standing in the ring run. The target is a full 15-place ring under 20% of one core at 48 kHz.
 - **Parameter count** (about 205) is large for a VST3; hosts handle it, but automation lists are long. Dials not meant for automation (curve points, sequencer steps) are saved in the session but hidden from the host list.
 - **The UI is the biggest risk** and cannot be built or looked at here. The HTML mockup of the tabs, the Codex tray, the ring and the drawer is `conflux2-mockup.html`; review it before any editor code is written.
+
+## As built (1.2.0 to 1.4.0)
+All of the Conflux 2 plan above is built except where noted. Nineteen Invocations (Spectral was dropped), ring of 12 places + 3 lane places, eight Sigils, four macros, the X/Y pad, tempo sync, master row, Divination, 30 presets and 12 Sacraments. The window is `ConfluxEditor.cpp` / `ConfluxFx.h` (frame, RITUAL, visuals) and `ConfluxPanels.cpp` (SIGILS, PERFORM, GRIMOIRE, MASTER). The engine is `ConfluxDsp.h` with the Invocations in `InvCore.h` (the nine originals), `InvTime.h` and `InvMore.h`; the parameter contract is `ConfluxParamTable.h`.
+- Tests: `tests/conflux_test.cpp` (engine), `t_time.cpp`, `t_more.cpp` (modules). Nothing has been built or auditioned; the editors have only been syntax-checked.
+- Differences from the plan: the Stammer and Halt sequences are on/off per step (no per-step pitch); per-Invocation bypass is not in; clicking a Sigil orb opens the SIGILS tab without jumping to its card; the sequencer playheads count from when the panel opened (the view carries only a 0..1 beat phase); Gate adds up to 2 ms of reported latency while it stands.

@@ -63,7 +63,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Quarrel | Generator | Projectile flyby and impact designer: arrows, bolts, bullets, axes, spells and fireballs with Doppler, pan, crack and a hit |
 | Plate | Generator | Armour, cloth and gear foley generator: plate, mail, leather, coins, chains and keys moving, made from small events |
 | Undercroft | Fx, Spatial, Reverb | A cult catacomb that should be empty: dim halls, unseen footsteps, doors and chanting, and a slip into another chamber |
-| Conflux | Fx, Modulation, Delay, Reverb, Distortion | A modular ritual of nine occult effects on a radial ring: hungry reverb, ageing echoes, rotting distortion, a choir, bent combs and planes, a veil, fragments and suppression, linked by Omens, Bindings and Sigils |
+| Conflux | Fx, Modulation, Delay, Reverb, Distortion | A modular ritual of nineteen occult effects on a radial ring: reverb, ageing echoes, decay, a choir, tape stops, stutters, bells, shimmer and more, linked by Omens, Bindings and Sigils, with tempo sync and a seeded Divination |
 | Vessel | EQ, Dynamics, Distortion | An EQ, a compressor and a transient shaper in one vessel of liquid: the sound fills or drains the spectrum, three zones squash, shape and push loudness, with clipping, sizzle and a storm macro |
 | Liturgy | Fx, Modulation | A deep, cold machine voice intoned on a root note: vocoder, invented machine speech, choir, glitch and metal |
 | Harbinger | Generator, Spatial | Rise-and-impact designer: build, pre-hit gap, hit and tail, composed for stereo, binaural, 5.1 and 7.1 and dragged out as a file |

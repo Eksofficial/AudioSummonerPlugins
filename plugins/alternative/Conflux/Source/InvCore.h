@@ -337,10 +337,13 @@ namespace cfx
             lvl.process (std::max (std::abs (l), std::abs (r)));
             const double xl = l * pre, xr = r * pre;
             spark += ((std::abs (xl) > 1.0 || std::abs (xr) > 1.0 ? 1.0 : 0.0) - spark) * 0.002;
+            // silence in = silence out: the curve of a rotted Decay (and any Bias) is not zero at 0, so below about -66 dB of input
+            // the shaped signal fades out (full level whenever there is sound, so the 1.1.1 curve is unchanged then)
+            const double live = std::min (1.0, lvl.v * 2000.0);
             double yl, yr;
             if (mode == 0 && bias == 0.0)
             {
-                yl = toneL.process (shape (xl) * comp); yr = toneR.process (shape (xr) * comp);     // 1.1.1 path
+                yl = toneL.process (shape (xl) * comp * live); yr = toneR.process (shape (xr) * comp * live);     // 1.1.1 path
             }
             else
             {
@@ -348,7 +351,7 @@ namespace cfx
                 double sl, sr2;
                 if (mode == 0) { sl = shape (xl + bias); sr2 = shape (xr + bias); }
                 else { sl = shapeMode (xl + bias, 0); sr2 = shapeMode (xr + bias, 1); }
-                sl *= comp; sr2 *= comp;
+                sl *= comp * live; sr2 *= comp * live;
                 if (bias != 0.0) { sl = dcBlock (sl, 0); sr2 = dcBlock (sr2, 1); }
                 yl = toneL.process (sl); yr = toneR.process (sr2);
             }

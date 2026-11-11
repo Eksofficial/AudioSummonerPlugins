@@ -51,7 +51,7 @@ set(SUMMONER_DESC_Distance "A sound far away, on the move or behind a barrier: l
 set(SUMMONER_DESC_Quarrel "Projectile flyby and impact designer: arrows, bolts, bullets, axes, spells and fireballs with Doppler, pan, crack and a hit")
 set(SUMMONER_DESC_Plate "Armour, cloth and gear foley generator: plate, mail, leather, coins, chains and keys moving, made from small events")
 set(SUMMONER_DESC_Undercroft "A cult catacomb that should be empty: dim halls, unseen footsteps, doors and chanting, and a slip into another chamber")
-set(SUMMONER_DESC_Conflux "A modular ritual of nine occult effects on a radial ring: hungry reverb, ageing echoes, rotting distortion, a choir, bent combs and planes, a veil, fragments and suppression, linked by Omens, Bindings and Sigils")
+set(SUMMONER_DESC_Conflux "A modular ritual of nineteen occult effects on a radial ring: reverb, ageing echoes, decay, a choir, tape stops, stutters, bells, shimmer and more, linked by Omens, Bindings and Sigils, with tempo sync and a seeded Divination")
 set(SUMMONER_DESC_Vessel "An EQ, a compressor and a transient shaper in one vessel of liquid: the sound fills or drains the spectrum, three zones squash, shape and push loudness, with clipping, sizzle and a storm macro")
 set(SUMMONER_DESC_Liturgy "A deep, cold machine voice intoned on a root note: vocoder, invented machine speech, choir, glitch and metal")
 set(SUMMONER_DESC_Harbinger "Rise-and-impact designer: build, pre-hit gap, hit and tail, composed for stereo, binaural, 5.1 and 7.1 and dragged out as a file")
