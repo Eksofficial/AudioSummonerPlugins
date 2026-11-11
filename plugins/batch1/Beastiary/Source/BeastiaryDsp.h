@@ -124,10 +124,7 @@ namespace bst
             sizeSt    = v[pSize];
             throat    = v[pThroat];
             hunger    = v[pHunger] / 100.0;
-            breath    = v[pBreath] / 100.0;
-            wet       = v[pWet] / 100.0;
-            gutter    = v[pGutter] / 100.0;
-            howl      = v[pHowl] / 100.0;
+            breath = wet = gutter = howl = 0.0;   // removed in 1.4: the pack is only voices circling you
             harmony   = std::max (0, std::min (4, (int) std::lround (v[pHarmony])));
             variety   = v[pVariety];
             wobble    = v[pWobble];

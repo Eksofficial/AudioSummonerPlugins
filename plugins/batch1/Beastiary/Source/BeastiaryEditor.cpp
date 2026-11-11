@@ -246,7 +246,7 @@ void BeastMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pDist
 
 //==============================================================================
 BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
-    : Editor (p, { "Beast", "iary", "one growl, summoned into a pack",
+    : Editor (p, { "Beast", "iary", "a pack circling you",
                    "BEASTIARY", "CREATURE PACK SUMMONER", { "PACK", "CREATURE", "SPACE", "OUTPUT" }, sk::ui::Emblem::claw }),
       map (p)
 {
@@ -255,11 +255,10 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     knob (pPack, "Pack");
     knob (pSize);
     knob (pHunger);
-    knob (pBreath);
+    knob (pDistance);
 
-    // (Pack, Size, Hunger and Breath live on the big knobs only)
+    // (Pack, Size, Hunger and Distance live on the big knobs only)
     heading (0, "THE PACK");
-    row (0, pDistance);
     row (0, pDepth);
     row (0, pGlide);
     row (0, pWidth);
@@ -274,10 +273,6 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     row (1, pVariety);
     choices (1, pHarmony, 3);
     row (1, pWobble);
-    heading (1, "SAVAGERY");
-    row (1, pWet);
-    row (1, pGutter);
-    row (1, pHowl);
 
     heading (2, "LAIR");
     row (2, pReverb);

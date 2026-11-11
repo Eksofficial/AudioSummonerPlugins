@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.3.0 | Castbound | 1.2.0 |
 | Matterize | 1.3.1 | Leviathan | 1.4.0 |
 | Warband | 1.4.0 | Loot | 1.1.0 |
-| Beastiary | 1.3.0 | Lich | 1.6.0 |
+| Beastiary | 1.4.0 | Lich | 1.6.0 |
 | Siegecraft | 1.10.0 | | |
 | Haunt | 1.2.0 | Portal | 1.3.0 |
 | Incant | 1.2.0 | Gnomicide | 1.4.0 |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Beastiary 1.4.0**: simplified into a wolf-circling effect: Breath, Wet Mouth, Gutter and Howl Back (the Savagery group) are removed; Distance is a big knob beside Pack, Size and Hunger; the tagline is "a pack circling you"; 15 new presets, all about circling, stalking, flanking and scattering. New offline test (all presets finite, bounded, repeatable).
 - **Gauntlet 1.5.0**: the Familiar always plays at 100% skill and the player cannot play (strikes, steering and perk offers are ignored); the editor keeps four tabs (CHART, WISP, FIRE, OUT) and drops Run, Play, Fury and Perks. The parameters stay, so old sessions open.
 - **Sieve 1.4.0**: more audible: mud cuts are 1.6x deeper and harsh-spot cuts 1.25x; Clean defaults to 70% and Max Cut to 10 dB (range now 3 to 24 dB). Offline guard tests pass.
 - **QuickSolo71 1.3.0**: the editor goes back to the look before 1.1.0 (big channel buttons, no trim, groups, rename or help overlay); right-click on a channel only mutes it (shown as MUTE); the meters read the input, so channels silenced by a solo or a mute still show their level (they sat at zero). Trim and mute parameters stay for old sessions.
