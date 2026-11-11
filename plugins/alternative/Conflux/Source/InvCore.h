@@ -313,16 +313,16 @@ namespace cfx
                 case 3:   // Fold
                 {
                     const double k = 1.0 + 3.5 * fold * (1.0 + 0.8 * rot);
-                    return sk::sin01 (x * k * 0.25);
+                    return 0.8 * sk::sin01 (x * k * 0.25);
                 }
                 default:  // Mangle
                 {
                     const double lo = (c ? xoR : xoL).process (x), hi = x - lo;
                     envLo[c] = std::abs (lo) > envLo[c] ? eA * envLo[c] + (1.0 - eA) * std::abs (lo) : eR * envLo[c] + (1.0 - eR) * std::abs (lo);
                     envHi[c] = std::abs (hi) > envHi[c] ? eA * envHi[c] + (1.0 - eA) * std::abs (hi) : eR * envHi[c] + (1.0 - eR) * std::abs (hi);
-                    const double yl = std::tanh (lo * dLo / (0.1 + envLo[c] * dLo));
-                    const double yh = std::tanh (hi * dHi / (0.1 + envHi[c] * dHi));
-                    return (yl + yh) * 0.55;
+                    const double yl = std::tanh (lo * dLo / (0.5 + envLo[c] * dLo));
+                    const double yh = std::tanh (hi * dHi / (0.5 + envHi[c] * dHi));
+                    return (yl + yh) * 0.6;
                 }
             }
         }

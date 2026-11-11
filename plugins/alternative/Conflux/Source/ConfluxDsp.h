@@ -155,7 +155,7 @@ namespace cfx
             ht.prepare (sr); st.prepare (sr); rd.prepare (sr); sl.prepare (sr);
             cl.prepare (sr); ae.prepare (sr); orb.prepare (sr); tr.prepare (sr); rs.prepare (sr); gt.prepare (sr);
             limiter.prepare (sr);
-            maxLook = (int) std::ceil (0.002 * sr);
+            maxLook = std::max ((int) std::ceil (0.002 * sr), gt.maxLookSamples());
             gatePad.init (maxLook); otherPad.init (maxLook); dryPad.init (maxLook);
             inEnv.set (sr, 0.005, 0.2); outEnv.set (sr, 0.01, 0.2);
             static const double bandHz[8] = { 60.0, 150.0, 350.0, 800.0, 1800.0, 4000.0, 8000.0, 14000.0 };
@@ -612,7 +612,7 @@ namespace cfx
             sp.concealedIn = B[8] ? vl.omConcealed : 0.0;
             vd.widthSel    = B[9] ? dp.omPlane : 0.5;
             fg.densityAdd  = B[11] ? st.om[1] : 0.0;
-            co.rotAdd      = B[12] ? rd.om[0] : 0.0;
+            co.rotAdd      = B[12] ? rd.om[0] * std::min (1.0, inEnv.v * 8.0) : 0.0;   // a tear adds rot while sound passes (not in silence)
             cl.pitchIn     = B[13] ? ec.omGhosts : 0.0;
             ae.riseAdd     = std::min (1.0, (B[14] ? vd.omHollow : 0.0) + (B[20] ? sl.om[0] : 0.0));
             rs.exciteIn    = B[15] ? cl.ringOut : 0.0;
@@ -646,6 +646,8 @@ namespace cfx
             if (panOn && pan == 0.0 && std::abs (panGL - 1.0) < 1.0e-5 && std::abs (panGR - 1.0) < 1.0e-5) panOn = false;
             widthT = e[pMasWidth] * 0.01;
             if (! widthOn && widthT != 1.0) { widthOn = true; widthG = 1.0; }
+            if (std::abs (widthT - widthG) < 1.0e-4) widthG = widthT;
+            if (std::abs (panTL - panGL) < 1.0e-4 && std::abs (panTR - panGR) < 1.0e-4) { panGL = panTL; panGR = panTR; }
             if (widthOn && widthT == 1.0 && std::abs (widthG - 1.0) < 1.0e-5) widthOn = false;
 
             mix = nrm (e, pMix);

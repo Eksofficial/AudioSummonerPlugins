@@ -180,6 +180,9 @@ namespace cfx::ui
         bool mouseIn = false, dragging = false;
         juce::Point<float> mouse { kCx, kCy }, dragPos, downPos;
         juce::Point<float> parallax;
+        juce::String focusTitle, focusSub;     // what the middle of the ring names while you hover something
+        juce::Colour focusCol { 0xffe4dcc8 };
+        float focusAmt = 0.0f;
 
         juce::Image dot, staticLayer;
         float staticScale = 0.0f;
