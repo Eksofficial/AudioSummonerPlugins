@@ -48,7 +48,7 @@ namespace spdm
     {
         switch (p)
         {
-            case pMix: return "How much of the village's sound is in the mix. The village starts as nothing and slowly adds to your sound as it grows.";
+            case pMix: return "How much of the village's sound is in the mix. The village starts as nothing and slowly adds to your sound as it grows. At 100% your own sound is muted and you hear only what the village adds.";
             case pGrowth: return "How fast the village grows while audio plays. 100% builds the whole village in about an hour of audio. It never grows in silence.";
             case pSeason: return "How long one season lasts, in minutes of playing audio. A year is four seasons: spring is bright, summer dry, autumn warm and wide, winter dark and long-tailed.";
             case pPause: return "Freezes the village: no growth, no new season, no change of mood, so the sound stops changing. The folk keep strolling about.";

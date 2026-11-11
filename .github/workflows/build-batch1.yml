@@ -19,14 +19,6 @@ on:
         description: 'Haunt'
         type: boolean
         default: false
-      incant:
-        description: 'Incant'
-        type: boolean
-        default: false
-      hearth:
-        description: 'Hearth'
-        type: boolean
-        default: false
       weathercaller:
         description: 'Weathercaller'
         type: boolean
@@ -62,22 +54,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Haunt
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  incant:
-    if: ${{ inputs.incant }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Incant
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  hearth:
-    if: ${{ inputs.hearth }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Hearth
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

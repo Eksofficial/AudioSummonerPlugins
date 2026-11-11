@@ -473,7 +473,7 @@ GnomicideEditor::GnomicideEditor (GnomicideProcessor& p)
     bar (pReact);
     bar (pSqueak);
     button ("SMASH", [this] { typed.sendCommand (cmdSmash); });
-    underButton (pHit);
+    bar (pMix);
     // (13 settings don't fit one drawer: two pages)
     settingPage ("Gnomes");
     setting (pChatter);
@@ -483,7 +483,6 @@ GnomicideEditor::GnomicideEditor (GnomicideProcessor& p)
     setting (pDistance);
     setting (pSmashLevel);
     settingPage ("Output");
-    setting (pDry);
     setting (pOutput);
     setting (pCeiling);
     outputSettings();

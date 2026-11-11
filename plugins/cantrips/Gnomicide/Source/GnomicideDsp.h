@@ -130,9 +130,9 @@ namespace gnm
             react    = v[pReact] / 100.0;
             peakThr  = sk::dbToLin (-1.0 - 8.0 * react);
             dist     = v[pDistance] / 100.0;
-            hit      = std::max (0, std::min (4, (int) std::lround (v[pHit])));
+            hit      = 0;
             smashLv  = v[pSmashLevel] / 100.0;
-            dryAmt   = v[pDry] / 100.0;
+            { const double m = v[pMix] / 100.0; dryAmt = std::min (1.0, 2.0 * (1.0 - m)); wetAmt = std::min (1.0, 2.0 * m); }
             outGain  = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
@@ -245,7 +245,7 @@ namespace gnm
             spatial.reverb (bus, o, rl, rr);
             for (int i = 0; i < bus.n; ++i) bus.v[i] = lp[(size_t) i].process (bus.v[i]);
 
-            bus.scaleAll (outGain);
+            bus.scaleAll (outGain * wetAmt);
             bus.dryL = inL * dryAmt;
             bus.dryR = inR * dryAmt;
             spatial.render (bus, out);
@@ -640,7 +640,7 @@ namespace gnm
         std::array<float, kNumParams> last {};
         bool dirty = true, lastSmashParam = false;
         int ctl = 0, holdoff = 0, horde = 40, mood = 1, hit = 0;
-        double squeak = 0.6, chatter = 0.7, babble = 0.35, react = 0.6, dist = 0.3, smashLv = 0.8, dryAmt = 1, outGain = 1;
+        double squeak = 0.6, chatter = 0.7, babble = 0.35, react = 0.6, dist = 0.3, smashLv = 0.8, dryAmt = 1, wetAmt = 1, outGain = 1;
         double mimic = 0.6, moodHold = 0, silentFor = 0, peakThr = 0.5, anger = 0.0;
         int moodNow = 1, afterMood = -1, happies = 0, happyGnome = -1;
         bool swing = true;

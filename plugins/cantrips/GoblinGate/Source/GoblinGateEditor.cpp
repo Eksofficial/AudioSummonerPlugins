@@ -379,9 +379,9 @@ GoblinGateEditor::GoblinGateEditor (GoblinGateProcessor& p)
     bar (pSpeed);
     bar (pWow, "Wow");
     bar (pRamp);
+    bar (pLoop, "Loop");
     armButton = &button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
     placeUnder (chip);
-    setting (pLoop);
     setting (pRampTime);
     setting (pStumble);
     setting (pSilence, "Silence Stop");

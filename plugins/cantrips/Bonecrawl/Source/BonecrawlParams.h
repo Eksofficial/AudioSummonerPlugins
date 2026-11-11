@@ -17,7 +17,7 @@ namespace bcr
         pAmuletT, pAmuletA, pAmuletR,
         pBootsT, pBootsA, pBootsR,
         pHelmT, pHelmA, pHelmR,
-        pMix, pRest, pBattle, pMuteSfx, pOutput, pCeiling,
+        pMix, pRest, pBattle, pOutput, pCeiling,
         kNumParams
     };
     constexpr int kSlots = 5;
@@ -57,8 +57,7 @@ namespace bcr
         sk::choice ("helmRar",    "Helm Rarity",   kRarityNames, 0),
         sk::cont   ("mix",        "Effect",        0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::toggle ("rest",       "Rest at Camp",  false),
-        sk::cont   ("battle",     "Battle Sounds", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
-        sk::toggle ("muteSfx",    "Mute Combat SFX", false),
+        sk::cont   ("battle",     "Battle Sounds", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("output",     "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",    "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
     };
@@ -77,7 +76,7 @@ namespace bcr
             { "Drowned Depths", { { pWeaponT, crush }, { pWeaponA, 35 }, { pWeaponR, 2 }, { pAmuletT, drown }, { pAmuletA, 80 }, { pAmuletR, 4 },
                                   { pHelmT, muffle }, { pHelmA, 50 }, { pHelmR, 3 } } },
             { "Silent Dungeon Crawl", { { pWeaponT, drive }, { pWeaponA, 50 }, { pRingT, chorus }, { pRingA, 45 }, { pBootsT, wide }, { pBootsA, 80 },
-                                        { pMuteSfx, 1.0f }, { pBattle, 0.0f }, { pMix, 90.0f } } },
+                                        { pMix, 90.0f } } },
             { "Berzerker's Frenzy",   { { pWeaponT, stutter }, { pWeaponA, 75 }, { pWeaponR, 4 }, { pBootsT, pitchUp }, { pBootsA, 40 }, { pBootsR, 3 },
                                         { pHelmT, pitchDown }, { pHelmA, 60 }, { pHelmR, 3 }, { pMix, 95.0f } } },
             { "Astral Paladin",       { { pAmuletT, shimmer }, { pAmuletA, 90 }, { pAmuletR, 5 }, { pRingT, tremolo }, { pRingA, 50 }, { pRingR, 3 },
@@ -104,7 +103,6 @@ namespace bcr
             case pMix: return "How much of your gear's effect you hear.";
             case pRest: return "On while you rest at camp (set by the game; camp is only possible when no monster is in the room).";
             case pBattle: return "Level of the fight sounds (swings, hits, loot) while you play. 0: silent dungeon.";
-            case pMuteSfx: return "Mutes all combat sound effects so you only hear the item effect chain on your track.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
             default: return "";

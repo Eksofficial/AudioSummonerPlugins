@@ -19,20 +19,12 @@ on:
         description: 'Bonecrawl'
         type: boolean
         default: false
-      itscoming:
-        description: "It's Coming"
-        type: boolean
-        default: false
       goblingate:
         description: 'Goblin Gate'
         type: boolean
         default: false
       bramble:
         description: 'Bramble'
-        type: boolean
-        default: false
-      polymorph:
-        description: 'Polymorph'
         type: boolean
         default: false
       sirlongbody:
@@ -85,14 +77,6 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  itscoming:
-    if: ${{ inputs.itscoming }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: ItsComing
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
   goblingate:
     if: ${{ inputs.goblingate }}
     uses: ./.github/workflows/build-plugin.yml
@@ -106,14 +90,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Bramble
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  polymorph:
-    if: ${{ inputs.polymorph }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Polymorph
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

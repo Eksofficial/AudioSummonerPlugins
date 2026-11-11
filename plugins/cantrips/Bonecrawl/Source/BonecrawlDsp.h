@@ -110,7 +110,7 @@ namespace bcr
             }
             chain.set (types, amts, bpm, kSlots);
             mix = v[pMix] / 100.0;
-            battle = (v[pMuteSfx] > 0.5f ? 0.0 : v[pBattle] / 100.0);
+            battle = v[pBattle] / 100.0;
             outGain = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             dirty = false;
@@ -231,7 +231,7 @@ namespace bcr
         sk::Rng rng;
         std::array<float, kNumParams> last {};
         bool dirty = true;
-        double mix = 1, battle = 0.5, outGain = 1, lvl = 0, inLvl = 0, peakIn = 0.1;
+        double mix = 1, battle = 0.0, outGain = 1, lvl = 0, inLvl = 0, peakIn = 0.1;
         int holdoff = 0, onsets = 0;
         sk::affix::Chain chain;
         sk::Ring inRing;

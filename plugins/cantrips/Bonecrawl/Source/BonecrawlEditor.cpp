@@ -338,7 +338,6 @@ BonecrawlEditor::BonecrawlEditor (BonecrawlProcessor& p)
     placeUnder (potionButton);
     setting (pMix);
     setting (pBattle, "Battle Sounds");
-    setting (pMuteSfx, "Mute Combat SFX");
     setting (pOutput);
     setting (pCeiling);
     outputSettings();

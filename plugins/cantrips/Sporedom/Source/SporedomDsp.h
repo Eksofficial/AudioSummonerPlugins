@@ -416,7 +416,9 @@ namespace spdm
             guard += (gt - guard) * (1.0 - guardC);
 
             cMix += (tMix - cMix) * kM; cOut += (tOut - cOut) * kM;
-            double io[2] = { (dl * (1.0 - cMix) + (sl * guard + snL + fl) * cMix) * cOut, (dr * (1.0 - cMix) + (sr2 * guard + snR + fr) * cMix) * cOut };
+            // above 70% the serial part (your own sound, changed) fades out, so at 100% only what the village adds is heard
+            const double q = sk::clampd ((cMix - 0.7) / 0.3, 0.0, 1.0), sg = 1.0 - q * q * (3.0 - 2.0 * q);
+            double io[2] = { (dl * (1.0 - cMix) + (sl * guard * sg + snL + fl) * cMix) * cOut, (dr * (1.0 - cMix) + (sr2 * guard * sg + snR + fr) * cMix) * cOut };
             limiter.process (io, 2);
             out[0] = io[0]; out[1] = io[1];
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;

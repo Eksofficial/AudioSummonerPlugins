@@ -25,8 +25,6 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Beastiary | Pitch Shift, Modulation | One growl becomes a pack of creatures: size, snarl, breath, howl |
 | Siegecraft | Spatial, Generator | A battle you walk through, built from your own sounds |
 | Haunt | Reverb, Delay | Eerie living spaces: crypts and caves with drifting echoes and whispers |
-| Incant | Pitch Shift, Reverb | A spoken voice becomes a sorcerer: octaves, ghost double, shimmer |
-| Hearth | Fx, Spatial | Crowd maker and ambience bed that ducks and clears under dialogue: tavern, village, camp, hall or street |
 | Weathercaller | Generator, Spatial | Wind, rain and thunder storms, synthesised or made from your sound |
 | Castbound | Generator, Reverb | One sound becomes a whole spell effect, rendered to drag out |
 | Gauntlet | Modulation, Delay, Distortion | A chain of four playable effect rites |
@@ -36,14 +34,11 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Portal | Spatial, Reverb | 3D panner that carries a sound from our world into another realm |
 | Descent | Modulation, Delay, Distortion | A roguelite where your effect chain is your deck of rites |
 | Legion | Spatial, Generator | An army on the march around you, built from your own sounds |
-| Inferno | Distortion, Reverb | Nine circles of hell as nine effects: stack them on the way down, or run them side by side |
 | Bonecrawl | Distortion, Modulation | A tiny dungeon crawl where the gear you find is the effect |
 | Bramble | Generator | Bush and foliage foley from thousands of tiny leaf contacts |
 | Gnomicide | Pitch Shift, Generator | A horde of tiny gnomes made of your sound |
 | GoblinGate | Pitch Shift | Tape-style pitch and speed change, then drag the sound back out |
-| ItsComing | Reverb, Generator | Your track lost in a labyrinth, with something hunting you |
 | Mimic | Modulation, Distortion | Open chests: every item you find is an effect on your track |
-| Polymorph | Filter, Pitch Shift | Turn your track into animals: formants, bleats, squawks |
 | SirLongbody | Pitch Shift, Tools | Time stretch any sound without changing its pitch |
 | Sporedom | Fx, Modulation | A mushroom village that grows while audio plays: its buildings are your effect chain |
 | Sieve | EQ, Dynamics | Automatic many-band cleaner: unmuddies, tames harshness, adds punch and presence at the same loudness |
@@ -58,7 +53,6 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Penrose | Pitch Shift, Modulation | Make any sound rise or fall forever, like a Shepard tone |
 | Changeling | Fx, Modulation | Repetition killer for game audio: every hit of a repeated one-shot comes out slightly different |
 | Wayfarer | Generator | Footstep generator for games and film: surfaces, footwear and gaits, walking by itself or triggered by your track |
-| Alembic | Generator | Liquid and fire generator: drips, brooks, boils, crackle, campfires and blazes made from many small events |
 | Distance | Fx, Spatial | A sound far away, on the move or behind a barrier: level, air, travel time, true Doppler, pass-bys and gliding occlusion |
 | Quarrel | Generator | Projectile flyby and impact designer: arrows, bolts, bullets, axes, spells and fireballs with Doppler, pan, crack and a hit |
 | Plate | Generator | Armour, cloth and gear foley generator: plate, mail, leather, coins, chains and keys moving, made from small events |

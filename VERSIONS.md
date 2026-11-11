@@ -32,11 +32,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Beastiary | 1.3.0 | Lich | 1.6.0 |
 | Siegecraft | 1.10.0 | | |
 | Haunt | 1.2.0 | Portal | 1.3.0 |
-| Incant | 1.2.0 | Gnomicide | 1.3.0 |
+| Incant | 1.2.0 | Gnomicide | 1.4.0 |
 | Hearth | 1.4.0 | Mimic | 1.6.0 |
-| Weathercaller | 1.3.0 | Bonecrawl | 1.6.0 |
+| Weathercaller | 1.3.0 | Bonecrawl | 1.7.0 |
 | | | ItsComing | 1.2.0 |
-| | | GoblinGate | 1.2.0 |
+| | | GoblinGate | 1.3.0 |
 | | | Bramble | 1.1.0 |
 | | | Polymorph | 1.8.0 |
 | Descent | 1.3.0 | SirLongbody | 1.3.0 |
@@ -58,7 +58,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Conflux | 1.4.0 |
 | | | Vessel | 1.0.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.4.0 |
-| Loudmark | 1.1.0 | Sporedom | 1.1.0 |
+| Loudmark | 1.1.0 | Sporedom | 1.2.0 |
 | Masonry | 1.2.0 | | |
 | Hollow | 1.1.0 | | |
 | Pan71 | 1.1.0 | Sieve | 1.3.0 |
@@ -66,6 +66,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Review pass 1 (2026-11-11, not built or auditioned yet)
+- **Retired from the build** (source kept in `plugins/`, removed from `CMakeLists.txt`, the build workflows, descriptions, REAPER tags and `docs/DAW_SETUP.md`): Alembic, Hearth, Incant, Inferno, ItsComing, Polymorph.
+- **Bonecrawl 1.7.0**: Battle Sounds defaults to 0; the Mute Combat SFX switch is removed (parameter removed, preset "Silent Dungeon Crawl" adjusted).
+- **Gnomicide 1.4.0**: the Hit choice (weapon) is replaced by **Mix** (default 50%: 0 is only your track, 100 only the gnomes, 50 both at full level); Dry is removed; smashes always use the hammer. Preset "Catapult Practice" renamed "Fury Practice".
+- **Sporedom 1.2.0**: above 70% Mix your own (serial) sound fades out, so at 100% only what the village adds is heard.
+- **Goblin Gate 1.3.0**: Loop is a switch on the main page.
 
 ### Conflux 1.4.0: Clang, Aether, Orbit, Tremor, Resonators, Gate (2026-11-11, not built or auditioned yet)
 - Six new Invocations: **Clang** (a ring modulator whose carrier is a struck bell: partials, colour, spread, decay; the Echo's ghosts can bend its pitch), **Aether** (shimmer reverb: an Fdn8 tail with a pitch shifter in its loop; Octave, Fifth, Octave + Fifth, Two Octaves; stable at Rise 100), **Orbit** (auto-pan, free or synced, four shapes), **Tremor** (tremolo, free or synced, four shapes, stereo offset, a 16-step pattern), **Resonators** (eight tuned resonators in a key and scale, three bodies: Bell, Chamber, Strings, struck by hits) and **Gate** (hold, release, range, up to 2 ms look-ahead, detector high-pass, flip, linked detector; the plugin reports the look-ahead as latency).
