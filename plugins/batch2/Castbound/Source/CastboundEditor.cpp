@@ -160,8 +160,8 @@ void CastMap::paint (juce::Graphics& g)
         g.drawEllipse (t.x - 5.0f, t.y - 5.0f, 10.0f, 10.0f, 1.0f);
         g.drawLine (t.x - 16.0f, t.y, t.x + 16.0f, t.y, 1.0f);
         g.drawLine (t.x, t.y - 16.0f, t.x, t.y + 16.0f, 1.0f);
-        g.setFont (skc::sans (9.0f, true));
-        g.drawText (incoming ? "THE CASTER" : "TARGET", juce::Rectangle<float> (t.x - 50.0f, t.y + 14.0f, 100.0f, 12.0f), juce::Justification::centred, false);
+        g.setFont (skc::sans (11.5f, true));
+        g.drawText (incoming ? "THE CASTER" : "TARGET", juce::Rectangle<float> (t.x - 55.0f, t.y + 14.0f, 110.0f, 15.0f), juce::Justification::centred, false);
     }
 
     // charge motes gathering round you
@@ -219,8 +219,8 @@ void CastMap::paint (juce::Graphics& g)
         const auto cr = cardRect();
         g.setColour (skc::rust.withAlpha (0.4f + 0.6f * a));
         g.fillEllipse (cr.getRight() + 8.0f, cr.getY() + 6.0f, 10.0f, 10.0f);
-        g.setFont (skc::sans (9.5f, true));
-        g.drawText (view.recording ? "RECORDING" : "PLAY SOMETHING", juce::Rectangle<float> (cr.getRight() + 22.0f, cr.getY() + 4.0f, 120.0f, 14.0f),
+        g.setFont (skc::sans (11.5f, true));
+        g.drawText (view.recording ? "RECORDING" : "PLAY SOMETHING", juce::Rectangle<float> (cr.getRight() + 22.0f, cr.getY() + 3.0f, 140.0f, 16.0f),
                     juce::Justification::centredLeft, false);
         if (view.recording)
         {
@@ -255,8 +255,8 @@ void CastMap::paint (juce::Graphics& g)
             if (! thin)
             {
                 g.setColour (skc::dim);
-                g.setFont (skc::sans (8.5f, true));
-                g.drawText (s.name, juce::Rectangle<float> (r.getX(), tl.getY() + 23.0f, juce::jmax (40.0f, r.getWidth()), 12.0f), juce::Justification::centredLeft, false);
+                g.setFont (skc::sans (11.0f, true));
+                g.drawText (s.name, juce::Rectangle<float> (r.getX(), tl.getY() + 22.0f, juce::jmax (40.0f, r.getWidth()), 15.0f), juce::Justification::centredLeft, false);
             }
         }
         if (view.active)
@@ -266,7 +266,7 @@ void CastMap::paint (juce::Graphics& g)
             g.fillRect (x - 1.0f, tl.getY() + 2.0f, 2.0f, tl.getHeight() - 4.0f);
         }
         g.setColour (skc::dim);
-        g.setFont (skc::sans (8.5f, true));
+        g.setFont (skc::sans (11.0f, true));
         g.drawText (juce::String (total, 1) + " s", tl.reduced (6.0f, 0.0f).withTrimmedTop (22.0f), juce::Justification::centredRight, false);
     }
 

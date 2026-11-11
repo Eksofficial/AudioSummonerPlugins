@@ -71,6 +71,23 @@ namespace cbd
                                       { pImpactSize, 15 }, { pAura, 40 }, { pAuraTime, 0.9f }, { pDistance, 4 } } },
             { "Curse of the Deep",  { { pElement, 3 }, { pPitch, -14 }, { pPower, 60 }, { pChargeTime, 3.0f }, { pFlight, 40 }, { pFlightTime, 1.6f }, { pImpactSize, 60 },
                                       { pAura, 85 }, { pAuraTime, 7.0f }, { pAngle, 150 } } },
+            // ---- 1.3: more spells
+            { "Arcane Barrage",     { { pElement, 0 }, { pPitch, 4 }, { pPower, 65 }, { pChargeTime, 0.35f }, { pCast, 60 }, { pFlightTime, 0.3f }, { pImpactSize, 30 }, { pAura, 40 }, { pAuraTime, 1.2f }, { pCurve, 55 } } },
+            { "Flame Wave",         { { pElement, 1 }, { pPitch, -5 }, { pPower, 80 }, { pChargeTime, 1.0f }, { pFlight, 85 }, { pFlightTime, 1.4f }, { pImpactSize, 70 }, { pAura, 70 }, { pAuraTime, 4.0f }, { pDistance, 30 }, { pCurve, 0 } } },
+            { "Ice Prison",         { { pElement, 2 }, { pPitch, -2 }, { pPower, 60 }, { pChargeTime, 1.8f }, { pFlight, 20 }, { pFlightTime, 0.4f }, { pImpactSize, 85 }, { pAura, 90 }, { pAuraTime, 6.0f }, { pDistance, 12 } } },
+            { "Blizzard",           { { pElement, 2 }, { pPitch, -6 }, { pPower, 70 }, { pChargeTime, 2.5f }, { pFlight, 0 }, { pImpactSize, 50 }, { pImpact, 50 }, { pAura, 100 }, { pAuraTime, 9.0f }, { pDistance, 20 } } },
+            { "Soul Drain",         { { pElement, 3 }, { pPitch, -10 }, { pPower, 55 }, { pChargeTime, 2.8f }, { pFlight, 55 }, { pFlightTime, 2.0f }, { pImpactSize, 40 }, { pAura, 90 }, { pAuraTime, 6.5f }, { pCurve, -60 }, { pDirection, 1 } } },
+            { "Void Rift",          { { pElement, 3 }, { pPitch, -16 }, { pPower, 90 }, { pChargeTime, 3.5f }, { pFlight, 20 }, { pFlightTime, 0.5f }, { pImpact, 100 }, { pImpactSize, 95 }, { pAura, 80 }, { pAuraTime, 8.0f }, { pDistance, 35 } } },
+            { "Thunderclap",        { { pElement, 4 }, { pPitch, -4 }, { pPower, 100 }, { pChargeTime, 0.3f }, { pFlight, 0 }, { pFlightTime, 0.1f }, { pImpact, 100 }, { pImpactSize, 80 }, { pAura, 45 }, { pAuraTime, 2.5f }, { pDistance, 22 } } },
+            { "Storm Call",         { { pElement, 4 }, { pPitch, -8 }, { pPower, 85 }, { pChargeTime, 3.0f }, { pFlight, 30 }, { pFlightTime, 0.6f }, { pImpactSize, 65 }, { pAura, 95 }, { pAuraTime, 8.0f }, { pDistance, 40 } } },
+            { "Radiant Beam",       { { pElement, 5 }, { pPitch, 2 }, { pPower, 60 }, { pChargeTime, 1.6f }, { pFlight, 90 }, { pFlightTime, 1.8f }, { pImpactSize, 45 }, { pAura, 70 }, { pAuraTime, 4.0f }, { pCurve, 0 } } },
+            { "Divine Shield",      { { pElement, 5 }, { pPitch, 7 }, { pPower, 40 }, { pCharge, 60 }, { pChargeTime, 0.8f }, { pFlight, 0 }, { pImpact, 30 }, { pImpactSize, 20 }, { pAura, 100 }, { pAuraTime, 7.0f }, { pDistance, 2 } } },
+            { "Incoming Frost Nova", { { pElement, 2 }, { pPitch, 0 }, { pPower, 75 }, { pCharge, 30 }, { pChargeTime, 0.5f }, { pDirection, 1 }, { pFlightTime, 0.9f }, { pDistance, 30 }, { pAngle, 60 }, { pImpactSize, 80 }, { pAura, 70 }, { pAuraTime, 4.0f } } },
+            { "Incoming Shadow Curse", { { pElement, 3 }, { pPitch, -9 }, { pPower, 65 }, { pCharge, 40 }, { pChargeTime, 1.2f }, { pDirection, 1 }, { pFlightTime, 1.5f }, { pDistance, 50 }, { pAngle, -80 }, { pCurve, -50 }, { pImpactSize, 55 }, { pAura, 80 }, { pAuraTime, 5.0f } } },
+            { "Quick Zap",          { { pElement, 4 }, { pPitch, 5 }, { pPower, 50 }, { pChargeTime, 0.12f }, { pCast, 40 }, { pFlightTime, 0.15f }, { pImpactSize, 25 }, { pAura, 25 }, { pAuraTime, 0.7f } } },
+            { "Ember Spark",        { { pElement, 1 }, { pPitch, 5 }, { pPower, 35 }, { pChargeTime, 0.3f }, { pFlightTime, 0.4f }, { pImpactSize, 20 }, { pAura, 45 }, { pAuraTime, 1.5f }, { pCurve, 40 } } },
+            { "Summoning Circle",   { { pElement, 0 }, { pPitch, -6 }, { pPower, 70 }, { pChargeTime, 4.0f }, { pFlight, 0 }, { pImpact, 60 }, { pImpactSize, 70 }, { pAura, 100 }, { pAuraTime, 9.0f }, { pDistance, 6 } } },
+            { "Wild Magic",         { { pElement, 0 }, { pPitch, 0 }, { pPower, 100 }, { pChargeTime, 1.0f }, { pFlightTime, 1.2f }, { pImpactSize, 100 }, { pAura, 100 }, { pAuraTime, 5.0f }, { pCurve, 100 }, { pAngle, 90 } } },
         };
         return p;
     }

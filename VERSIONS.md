@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.3.0 | Gauntlet | 1.5.0 |
-| Upmix71 | 1.3.0 | Castbound | 1.2.0 |
+| Upmix71 | 1.3.0 | Castbound | 1.3.0 |
 | Matterize | 1.3.1 | Leviathan | 1.5.0 |
 | Warband | 1.5.0 | Loot | 1.1.0 |
 | Beastiary | 1.4.0 | Lich | 1.7.0 |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Castbound 1.3.0**: easier to read: the stage labels (THE CASTER / TARGET, RECORDING, stage names, length) are about 30% bigger; 16 more spells (31 in all), including Incoming ones. New offline smoke test casts every preset (finite, bounded, repeatable).
 - **Siegecraft 1.11.0**: the window opens twice as large (kit trait `kDefaultUiScale`).
 - **Legion 2.5.0**: the window opens twice as large (new opt-in kit trait `kDefaultUiScale`; saved projects keep their own size, and you can still resize from 70% to 250%).
 - **Weathercaller 1.3.1**: retired from the build (folded into Haunt 1.3.0 as the optional weather bed). The source stays in the repo; Haunt includes its engine.
