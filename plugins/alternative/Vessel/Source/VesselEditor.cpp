@@ -142,7 +142,8 @@ void VesselStage::draw (juce::Graphics& g)
     water.startNewSubPath (tk.getX(), tk.getBottom());
     for (int i = 0; i < Dsp::kN; ++i)
     {
-        const float h = haveView ? view.h[i] : 0.5f;
+        // (plus a live shimmer that follows the level, so the surface is never still while sound plays)
+        const float h = (haveView ? view.h[i] : 0.5f) + 0.012f * levelSm * std::sin (t * 7.0f + (float) i * 0.45f);
         water.lineTo (tk.getX() + ((float) i + 0.5f) / (float) Dsp::kN * tk.getWidth(), tk.getBottom() - juce::jlimit (0.0f, 1.0f, h) * tk.getHeight());
     }
     water.lineTo (tk.getRight(), tk.getBottom());
@@ -152,7 +153,7 @@ void VesselStage::draw (juce::Graphics& g)
     juce::Path surface;
     for (int i = 0; i < Dsp::kN; ++i)
     {
-        const float h = haveView ? view.h[i] : 0.5f;
+        const float h = (haveView ? view.h[i] : 0.5f) + 0.012f * levelSm * std::sin (t * 7.0f + (float) i * 0.45f);
         const float x = tk.getX() + ((float) i + 0.5f) / (float) Dsp::kN * tk.getWidth();
         const float y = tk.getBottom() - juce::jlimit (0.0f, 1.0f, h) * tk.getHeight();
         if (i == 0) surface.startNewSubPath (x, y); else surface.lineTo (x, y);

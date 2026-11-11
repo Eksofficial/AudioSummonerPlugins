@@ -432,7 +432,7 @@ namespace vsl
             const double c2 = (0.02 * (1.0 - focus) + 0.002 * focus) * c2Scale;
             for (int i = 0; i < kN; ++i)
             {
-                inflow[i] = amount * hotCell[i] * r * (0.45 + 0.6 * focus);
+                inflow[i] = amount * hotCell[i] * r * (0.45 + 0.6 * focus) * 1.4;   // (1.1: pours harder, so the water follows the sound)
                 u[i] += storm * 0.0012 * fluxCell[i];                       // Storm: the sound's changes whip up waves
             }
             for (int s = 0; s < 3; ++s)
