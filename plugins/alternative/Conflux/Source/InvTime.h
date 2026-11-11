@@ -244,7 +244,7 @@ namespace cfx
     //  Omens: om[0] = Repeat (phase within the current repeat 0..1, 0 when idle), om[1] = Stack (how many repeats in this burst / 8).
     //
     //  As built: repeats sit on the beat grid (division n starts at beat n * division, so they land exactly on the beat
-    //  at any tempo); a trigger starts playing at once from the matching offset inside the slice. A burst is 8 repeats
+    //  at any tempo); Always / Switch start playing at once from the matching offset inside the slice; On Hits waits for the next division boundary (so the slice contains the hit; the hit itself is heard in the dry). A burst is 8 repeats
     //  (Always / Switch re-capture every 8 repeats), On Hits bursts last about 2 beats (2..8 repeats). Sequence step =
     //  absolute division count mod steps. Switch off ends the burst at the end of the current repeat. While stuttering
     //  the output is dry * (1 - Mix) + stutter * Mix, rests of the sequence are silent stutter (dry * (1 - Mix) remains).
@@ -260,15 +260,15 @@ namespace cfx
             capMax = (int) (1.9 * sr);
             capL.assign ((size_t) capMax + 8, 0.0f); capR.assign ((size_t) capMax + 8, 0.0f);
             envF.set (s, 0.0008, 0.03);
-            slowLp.c = sk::lpCoef (6.0, s);
+            slowLp.c = sk::lpCoef (1.5, s);
             reset();
         }
         void reset()
         {
             rl.clear(); rr.clear();
             std::fill (capL.begin(), capL.end(), 0.0f); std::fill (capR.begin(), capR.end(), 0.0f);
-            active = false; rep = 0; repId = INT64_MIN; capLen = 16; ratio = 1.0; sinceVoice = 1 << 30; repOn = true;
-            act = 0.0; hitCool = 0; phaseNow = 0.0; stackOm = 0.0; om[0] = om[1] = 0.0;
+            active = false; hitPending = false; rep = 0; repId = INT64_MIN; capLen = 16; ratio = 1.0; sinceVoice = 1 << 30; repOn = true;
+            act = 0.0; hitCool = (int) (0.4 * sr); phaseNow = 0.0; stackOm = 0.0; om[0] = om[1] = 0.0;
             envF.v = 0.0; slowLp.s = 0.0; primed = false; hitReps = 4;
         }
         void seed (uint32_t) {}
@@ -328,7 +328,7 @@ namespace cfx
                 bool go = false;
                 if (trig == 0) go = true;
                 else if (trig == 2) go = swOn;
-                else if (hitCool == 0 && fast > 2.2 * slow + 0.02) { go = true; hitCool = (int) (0.15 * sr); }
+                else if (hitCool == 0 && fast > 2.5 * slow + 0.03) { hitPending = true; hitCool = (int) (0.15 * sr); }
                 if (go) start();
             }
 
@@ -366,7 +366,7 @@ namespace cfx
         int trig = 1; bool swOn = false, useSeq = false; int seqLen = 64; unsigned seqW[4] {};
         sk::Ring rl, rr; std::vector<float> capL, capR; int capMax = 0, capLen = 16;
         sk::Env envF; sk::Lp1 slowLp;
-        bool active = false, repOn = true, primed = false; int rep = 0, hitReps = 4, hitCool = 0; long long repId = INT64_MIN;
+        bool active = false, repOn = true, primed = false, hitPending = false; int rep = 0, hitReps = 4, hitCool = 0; long long repId = INT64_MIN;
         double ratio = 1.0, act = 0.0, phaseNow = 0.0, stackOm = 0.0; int sinceVoice = 0;
 
         void capture()
@@ -399,7 +399,11 @@ namespace cfx
         }
         void boundary()
         {
-            if (! active) return;
+            if (! active)
+            {
+                if (trig == 1 && hitPending) { hitPending = false; start(); }   // On Hits: the burst starts on the next repeat boundary, so the slice holds the hit
+                return;
+            }
             ++rep; sinceVoice = 0;
             bool want;
             if (trig == 0) want = true;
@@ -737,7 +741,7 @@ namespace cfx
     //
     //  As built: Hann grains (4..6 overlapping, spawn spacing and source position jittered), levels normalised by the
     //  live window power. The source head moves at 1/stretch of real time inside a 1.5 s window starting
-    //  (grain + Pos * 1.5 s) behind the input (it wraps in that window). Hold above 0.5 stops recording (the cloud then
+    //  (grain + Pos * 1.5 s) behind the input (it wraps in that window). Hold above 0.2 stops recording (the cloud then
     //  sits on the frozen buffer); the wet weight is max(distance of stretch from 1, pitch, hold). Output =
     //  dry * (1 - W * Mix) + cloud * W * Mix.
     struct StillInv
@@ -797,8 +801,8 @@ namespace cfx
             const double inL = l, inR = r;
             hs += (hT - hs) * 0.0003;
             if (hs < 1.0e-5 && hT == 0.0) hs = 0.0;
-            if (! paused && hs > 0.55) paused = true;
-            else if (paused && hs < 0.4) paused = false;
+            if (! paused && hs > 0.2) paused = true;
+            else if (paused && hs < 0.1) paused = false;
             if (! paused) { rl.push (inL); rr.push (inR); }
             mixS += (mix - mixS) * 0.004;
 
@@ -845,6 +849,7 @@ namespace cfx
         }
 
     private:
+        static constexpr int kCorr = 384;
         struct Grain { bool on = false; double lag = 0, r = 1, invLen = 0; int age = 0, len = 1; double gl = 1, gr = 1; };
         double sr = 48000.0;
         sk::Ring rl, rr; sk::Rng rng; std::vector<float> tab; std::array<Grain, 32> gr;
@@ -858,8 +863,32 @@ namespace cfx
             for (auto& x : gr) if (! x.on) { g = &x; break; }
             if (! g) return;
             const int len = std::max (32, (int) Gsamp);
-            double c0 = Lc + rng.bip() * jit;
-            c0 = clampd (c0, (double) len * rat + 8.0, (double) (rl.size - len - 16));
+            const double cLo = (double) len * rat + 8.0, cHi = (double) (rl.size - len - 16);
+            double c0 = clampd (Lc + rng.bip() * jit, cLo, cHi);
+            // WSOLA-like: of a few random candidate positions take the one that continues the youngest grain in phase,
+            // so tonal material sums coherently (steady level) while the position stays random (shimmer, no buzz)
+            const Grain* ref = nullptr;
+            for (const auto& x : gr) if (x.on && x.age + kCorr + 8 < x.len && (! ref || x.age < ref->age)) ref = &x;
+            if (ref && age0 == 0.0)
+            {
+                const double dl = paused ? -rat : 1.0 - rat;
+                float rf[kCorr];
+                for (int k = 0; k < kCorr; ++k) rf[k] = (float) (tdet::readH (rl, ref->lag + dl * k) + tdet::readH (rr, ref->lag + dl * k));
+                double bestS = -1.0e30;
+                for (int cnd = 0; cnd < 10; ++cnd)
+                {
+                    const double c = cnd == 0 ? c0 : clampd (Lc + rng.bip() * jit, cLo, cHi);
+                    double sxy = 0.0, sxx = 1.0e-9;
+                    for (int k = 0; k < kCorr; k += 2)
+                    {
+                        const double lag = c + dl * k;
+                        const double x = tdet::readH (rl, lag) + tdet::readH (rr, lag);
+                        sxy += x * rf[k]; sxx += x * x;
+                    }
+                    const double sc = sxy / std::sqrt (sxx);
+                    if (sc > bestS) { bestS = sc; c0 = c; }
+                }
+            }
             g->on = true; g->len = len; g->invLen = 1.0 / (double) len; g->age = (int) age0; g->r = rat;
             g->lag = c0 + age0 * (paused ? -rat : 1.0 - rat);
             if (g->lag < 2.0) g->lag = 2.0;
