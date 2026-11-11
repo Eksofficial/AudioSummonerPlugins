@@ -280,9 +280,12 @@ namespace sk::rite
             const int idx = proc.getPresetIndex();
             juce::String name = juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom");
             if (proc.presetIsEdited()) name += "*";
+            const float iconW = b.getHeight() - 6.0f;
+            sk::sigilui::draw (g, juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom"),
+                               { b.getX() + 24.0f, b.getY() + 3.0f, iconW, iconW }, P.accent, 1.0f);
             g.setColour (P.ink);
             g.setFont (cinzel (11.0f).withExtraKerningFactor (0.06f));
-            g.drawFittedText (name.toUpperCase(), getLocalBounds().reduced (26, 0), juce::Justification::centred, 1, 0.7f);
+            g.drawFittedText (name.toUpperCase(), getLocalBounds().reduced (26, 0).withTrimmedLeft ((int) iconW + 2), juce::Justification::centred, 1, 0.7f);
         }
 
         void mouseDown (const juce::MouseEvent& e) override
@@ -300,11 +303,11 @@ namespace sk::rite
             const int f = proc.numFactoryPresets(), total = proc.numPresets(), cur = proc.getPresetIndex();
             juce::PopupMenu m;
             m.addSectionHeader ("Presets");
-            for (int i = 0; i < f; ++i) m.addItem (i + 1, proc.presetName (i), true, i == cur);
+            for (int i = 0; i < f; ++i) sk::sigilui::menuItem (m, i + 1, proc.presetName (i), i == cur, pal().accent);
             if (total > f)
             {
                 m.addSectionHeader ("Your presets");
-                for (int i = f; i < total; ++i) m.addItem (i + 1, proc.presetName (i), true, i == cur);
+                for (int i = f; i < total; ++i) sk::sigilui::menuItem (m, i + 1, proc.presetName (i), i == cur, pal().accent);
             }
             m.addSeparator();
             m.addItem (kSave, "Save as new preset...");

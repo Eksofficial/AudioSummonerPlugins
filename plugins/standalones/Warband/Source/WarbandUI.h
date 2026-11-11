@@ -7,6 +7,7 @@
 #include "WarbandProcessor.h"
 #include "Grimoire.h"
 #include "SkMotion.h"
+#include "SkSigilUI.h"
 
 #if __has_include ("BinaryData.h")
  #include "BinaryData.h"
@@ -405,9 +406,12 @@ public:
 
         juce::String name = juce::isPositiveAndBelow (index, proc.numPresets()) ? proc.presetName (index) : juce::String ("Custom");
         if (edited) name << " *";
+        const float iconW = mid.getHeight() - 6.0f;   // the preset's sigil (the same pattern for the same name)
+        sk::sigilui::draw (g, juce::isPositiveAndBelow (index, proc.numPresets()) ? proc.presetName (index) : juce::String ("Custom"),
+                           { mid.getX() + 6.0f, mid.getY() + 3.0f, iconW, iconW }, wt::brass, 1.0f);
         g.setColour (wt::text);
         g.setFont (wt::title (13.0f));
-        g.drawText (name, mid.withTrimmedLeft (12.0f).withTrimmedRight (24.0f), juce::Justification::centredLeft, true);
+        g.drawText (name, mid.withTrimmedLeft (12.0f + iconW).withTrimmedRight (24.0f), juce::Justification::centredLeft, true);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -426,11 +430,11 @@ public:
         juce::PopupMenu menu;
         menu.addSectionHeader ("Factory");
         for (int i = 0; i < wb::kNumPresets; ++i)
-            menu.addItem (i + 1, proc.presetName (i), true, i == cur);
+            sk::sigilui::menuItem (menu, i + 1, proc.presetName (i), i == cur, wt::brass);
         if (total > wb::kNumPresets)
         {
             menu.addSectionHeader ("Your presets");
-            for (int i = wb::kNumPresets; i < total; ++i) menu.addItem (i + 1, proc.presetName (i), true, i == cur);
+            for (int i = wb::kNumPresets; i < total; ++i) sk::sigilui::menuItem (menu, i + 1, proc.presetName (i), i == cur, wt::brass);
         }
         menu.addSeparator();
         menu.addItem (kSaveAs, "Save as new preset...");

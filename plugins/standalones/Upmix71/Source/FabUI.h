@@ -2,6 +2,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <cmath>
+#include "SkSigilUI.h"
 #include <functional>
 #include "Grimoire.h"
 #include "SkMotion.h"
@@ -311,9 +312,11 @@ public:
 
         juce::String name = overrideName.isNotEmpty() ? overrideName : names[index];
         if (edited && overrideName.isEmpty()) name << " *";
+        const float iconW = b.getHeight() - 6.0f;   // the preset's sigil
+        sk::sigilui::draw (g, overrideName.isNotEmpty() ? overrideName : names[index], { b.getX() + 6.0f, b.getY() + 3.0f, iconW, iconW }, acc, 1.0f);
         g.setColour (fab::text);
         g.setFont (grim ? grimoire::display (15.0f) : fab::sans (11.0f, true));
-        g.drawFittedText (name, b.withTrimmedLeft (14.0f).withTrimmedRight (arrowsW + 8.0f).toNearestInt(),
+        g.drawFittedText (name, b.withTrimmedLeft (14.0f + iconW).withTrimmedRight (arrowsW + 8.0f).toNearestInt(),
                           juce::Justification::centredLeft, 1, 0.8f);
     }
 
@@ -331,7 +334,7 @@ public:
         juce::PopupMenu m;
         m.addSectionHeader ("FACTORY PRESETS");
         for (int i = 0; i < n; ++i)
-            m.addItem (i + 1, names[i], true, i == index && overrideName.isEmpty());
+            sk::sigilui::menuItem (m, i + 1, names[i], i == index && overrideName.isEmpty(), grimoire::on() ? grimoire::col::ember : fab::blue);
         if (addExtraItems) addExtraItems (m);
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                          [safe = juce::Component::SafePointer<FabPresetBar> (this)] (int result)

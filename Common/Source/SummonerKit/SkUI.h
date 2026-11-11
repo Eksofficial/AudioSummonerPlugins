@@ -13,6 +13,7 @@
 
 #include "SkLicenseUI.h"
 #include "SkHelp.h"
+#include "SkSigilUI.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <functional>
 #include <cstring>
@@ -943,9 +944,13 @@ namespace sk::ui
 
             juce::String name = juce::isPositiveAndBelow (index, proc.numPresets()) ? skc::tr (proc.presetName (index)) : juce::String ("Custom");
             if (edited) name << " *";
+            // the preset's sigil (Matterize's idea): a few pixels, different for every preset
+            const float iconW = mid.getHeight() - 6.0f;
+            sk::sigilui::draw (g, juce::isPositiveAndBelow (index, proc.numPresets()) ? proc.presetName (index) : juce::String ("Custom"),
+                               { mid.getX() + 6.0f, mid.getY() + 3.0f, iconW, iconW }, skc::brass, 1.0f);
             g.setColour (skc::text);
             g.setFont (skc::title (13.0f));
-            g.drawText (name, mid.withTrimmedLeft (12.0f).withTrimmedRight (24.0f), juce::Justification::centredLeft, true);
+            g.drawText (name, mid.withTrimmedLeft (12.0f + iconW).withTrimmedRight (24.0f), juce::Justification::centredLeft, true);
         }
 
         void mouseDown (const juce::MouseEvent& e) override
@@ -966,11 +971,11 @@ namespace sk::ui
 
             juce::PopupMenu menu;
             menu.addSectionHeader ("Factory");
-            for (int i = 0; i < f; ++i) menu.addItem (i + 1, skc::tr (proc.presetName (i)), true, i == cur);
+            for (int i = 0; i < f; ++i) sk::sigilui::menuItem (menu, i + 1, skc::tr (proc.presetName (i)), i == cur, skc::brass, proc.presetName (i));
             if (total > f)
             {
                 menu.addSectionHeader ("Your presets");
-                for (int i = f; i < total; ++i) menu.addItem (i + 1, skc::tr (proc.presetName (i)), true, i == cur);
+                for (int i = f; i < total; ++i) sk::sigilui::menuItem (menu, i + 1, skc::tr (proc.presetName (i)), i == cur, skc::brass, proc.presetName (i));
             }
             menu.addSeparator();
             menu.addItem (kSaveAs, "Save as new preset...");

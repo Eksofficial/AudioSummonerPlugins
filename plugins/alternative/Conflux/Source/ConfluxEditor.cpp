@@ -2201,6 +2201,8 @@ void ConfluxEditor::paint (juce::Graphics& g)
         g.drawText ("BYPASSED", juce::Rectangle<float> (x, 590.0f, 80.0f, 18.0f), juce::Justification::centredLeft, false);
         x += 80.0f;
     }
+    sk::sigilui::draw (g, juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom"), { x, 590.0f, 18.0f, 18.0f }, P.accent, 1.0f);   // the preset's sigil
+    x += 22.0f;
     g.setColour (P.dim);
     g.drawFittedText (name.toUpperCase(), juce::Rectangle<int> ((int) x, 590, 236 - (int) x, 18), juce::Justification::centredLeft, 1, 0.7f);
     g.setColour (P.ink.withAlpha (0.72f));

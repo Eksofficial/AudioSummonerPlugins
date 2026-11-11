@@ -14,6 +14,7 @@
 #include "ConjureProcessor.h"
 #include <juce_audio_formats/juce_audio_formats.h>   // loading a file for the Feed generator
 #include "Grimoire.h"
+#include "SkSigilUI.h"
 #include "ConjureRune.h"
 #include "ConjureEvolve.h"
 #include "ConjureRender.h"
@@ -868,7 +869,9 @@ namespace
                 g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, 1.0f);
                 g.setColour (gc::fg);
                 g.setFont (skin::cap (16.0f, 0.06f));
-                g.drawText (text ? text() : juce::String(), r.reduced (40.0f, 0.0f), juce::Justification::centred, true);
+                const auto pn = text ? text() : juce::String();
+                sk::sigilui::draw (g, pn.trimCharactersAtEnd (" *"), { r.getX() + 38.0f, r.getY() + 5.0f, r.getHeight() - 10.0f, r.getHeight() - 10.0f }, skin::accent, 1.0f);   // the preset's sigil
+                g.drawText (pn, r.reduced (40.0f, 0.0f).withTrimmedLeft (r.getHeight() - 6.0f), juce::Justification::centred, true);
                 return;
             }
             const float rad = r.getHeight() <= 36.0f ? r.getHeight() * 0.5f : 8.0f;
@@ -1395,7 +1398,7 @@ namespace
                 for (int i = 0; i < proc.numPresets(); ++i)
                 {
                     if (i == proc.numFactoryPresets()) { m.addSeparator(); m.addSectionHeader ("Yours"); }
-                    m.addItem (i + 1, proc.presetName (i), true, i == proc.getPresetIndex());
+                    sk::sigilui::menuItem (m, i + 1, proc.presetName (i), i == proc.getPresetIndex(), skin::accent);
                 }
             };
             presetPick->picked = [this] (int id) { proc.applyPreset (id - 1); };

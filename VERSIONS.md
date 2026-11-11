@@ -25,49 +25,102 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.0 | Gauntlet | 1.6.2 |
-| Upmix71 | 1.3.0 | Castbound | 1.4.2 |
-| Matterize | 1.3.1 | Leviathan | 1.6.2 |
-| Warband | 1.5.0 | Loot | 1.3.2 |
-| Beastiary | 1.4.0 | Lich | 1.8.2 |
-| Siegecraft | 1.11.0 | | |
-| Haunt | 1.3.1 | Portal | 1.5.2 |
-| Incant | 1.2.0 | Gnomicide | 1.4.0 |
-| Hearth | 1.4.0 | Mimic | 1.6.0 |
-| Weathercaller | 1.3.1 | Bonecrawl | 1.7.0 |
-| | | ItsComing | 1.2.0 |
-| | | GoblinGate | 1.3.0 |
-| | | Bramble | 1.1.0 |
-| | | Polymorph | 1.8.0 |
-| Descent | 1.3.3 | SirLongbody | 1.3.0 |
-| Legion | 2.5.0 | Corruption | 1.4.0 |
-| Inferno | 1.3.3 | Congregation | 1.5.0 |
-| Liturgy | 1.2.1 | Ono | 1.3.0 |
-| Harbinger | 1.6.1 | Grindstone | 1.3.0 |
-| | | Tongues | 1.3.0 |
-| | | Ouroboros | 1.4.0 |
-| | | Farcall | 1.5.0 |
-| | | Penrose | 1.2.0 |
-| | | Changeling | 1.3.0 |
-| | | Wayfarer | 1.1.0 |
-| | | Alembic | 1.1.0 |
-| | | Distance | 1.1.0 |
-| | | Quarrel | 1.4.0 |
-| | | Plate | 1.3.0 |
-| | | Undercroft | 1.2.0 |
-| | | Conflux | 1.8.0 |
-| | | Vessel | 1.2.0 |
-| DownmixCheck | 1.1.0 | Behemoth | 1.6.0 |
-| Loudmark | 1.2.0 | Sporedom | 1.2.0 |
-| Masonry | 1.4.0 | | |
-| Hollow | 1.2.0 | | |
-| Pan71 | 1.1.0 | Sieve | 1.4.0 |
-| Conjure | 1.6.1 | | |
+| QuickSolo71 | 1.3.0 | Gauntlet | 1.7.0 |
+| Upmix71 | 1.4.0 | Castbound | 1.5.0 |
+| Matterize | 1.3.1 | Leviathan | 1.7.0 |
+| Warband | 1.6.0 | Loot | 1.4.0 |
+| Beastiary | 1.5.0 | Lich | 1.9.0 |
+| Siegecraft | 1.12.0 | | |
+| Haunt | 1.4.0 | Portal | 1.6.0 |
+| Incant | 1.3.0 | Gnomicide | 1.5.0 |
+| Hearth | 1.5.0 | Mimic | 1.7.0 |
+| Weathercaller | 1.4.0 | Bonecrawl | 1.8.0 |
+| | | ItsComing | 1.3.0 |
+| | | GoblinGate | 1.4.0 |
+| | | Bramble | 1.2.0 |
+| | | Polymorph | 1.9.0 |
+| Descent | 1.4.0 | SirLongbody | 1.4.0 |
+| Legion | 2.6.0 | Corruption | 1.5.0 |
+| Inferno | 1.4.0 | Congregation | 1.6.0 |
+| Liturgy | 1.3.0 | Ono | 1.4.0 |
+| Harbinger | 1.7.0 | Grindstone | 1.4.0 |
+| | | Tongues | 1.4.0 |
+| | | Ouroboros | 1.5.0 |
+| | | Farcall | 1.6.0 |
+| | | Penrose | 1.3.0 |
+| | | Changeling | 1.4.0 |
+| | | Wayfarer | 1.2.0 |
+| | | Alembic | 1.2.0 |
+| | | Distance | 1.2.0 |
+| | | Quarrel | 1.5.0 |
+| | | Plate | 1.4.0 |
+| | | Undercroft | 1.3.0 |
+| | | Conflux | 1.9.0 |
+| | | Vessel | 1.3.0 |
+| DownmixCheck | 1.2.0 | Behemoth | 1.7.0 |
+| Loudmark | 1.3.0 | Sporedom | 1.3.0 |
+| Masonry | 1.5.0 | | |
+| Hollow | 1.3.0 | | |
+| Pan71 | 1.2.0 | Sieve | 1.5.0 |
+| Conjure | 1.7.0 | | |
 
 ## Changelog
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Warband 1.6.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Upmix71 1.4.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Pan71 1.2.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Masonry 1.5.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Loudmark 1.3.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Hollow 1.3.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **DownmixCheck 1.2.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Conjure 1.7.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Undercroft 1.3.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Quarrel 1.5.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Plate 1.4.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Distance 1.2.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Wayfarer 1.2.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Tongues 1.4.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Penrose 1.3.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Ouroboros 1.5.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Ono 1.4.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Grindstone 1.4.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Farcall 1.6.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Corruption 1.5.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Congregation 1.6.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Changeling 1.4.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Alembic 1.2.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Sporedom 1.3.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **SirLongbody 1.4.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Sieve 1.5.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Polymorph 1.9.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Mimic 1.7.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **ItsComing 1.3.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **GoblinGate 1.4.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Gnomicide 1.5.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Bramble 1.2.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Bonecrawl 1.8.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Behemoth 1.7.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Liturgy 1.3.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Harbinger 1.7.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Legion 2.6.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Inferno 1.4.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Descent 1.4.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Portal 1.6.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Loot 1.4.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Lich 1.9.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Leviathan 1.7.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Gauntlet 1.7.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Castbound 1.5.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Weathercaller 1.4.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Siegecraft 1.12.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Incant 1.3.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Hearth 1.5.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Haunt 1.4.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Beastiary 1.5.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Vessel 1.3.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
+- **Conflux 1.9.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.
 - **Harbinger 1.6.1**: the Book ring knob gets the design system's 24 outer ticks.
 - **Inferno 1.3.3**: the Book ring knob gets the design system's 24 outer ticks.
 - **Descent 1.3.3**: the Book ring knob gets the design system's 24 outer ticks.

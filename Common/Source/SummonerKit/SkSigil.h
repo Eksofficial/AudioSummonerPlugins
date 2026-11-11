@@ -4,7 +4,7 @@
 // drawing. Nothing is stored: the pattern is a pure function of the name (FNV-1a into a xorshift), so the
 // same preset name always draws the same sigil. A hollow start node sits in the gap at the top of the ring;
 // a line runs from it to a hub node, spokes fan out from the hub, and a few chords cross between the spokes.
-// Used by Matterize's preset bar.
+// Used by Matterize's preset bar and, via SkSigilUI.h, by every preset bar.
 
 #include <array>
 #include <cmath>

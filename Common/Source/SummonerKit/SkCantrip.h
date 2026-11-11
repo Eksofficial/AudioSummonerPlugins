@@ -519,10 +519,13 @@ namespace sk::cantrip
             name = name.toUpperCase();
             // A name that does not fit at full size is drawn at half size (not cut to "APPRENTIC."); only past that is it cut.
             int sc = 2;
-            if (name.length() > (getWidth() - 44) / 12) sc = 1;
-            const int maxChars = (getWidth() - 44) / (6 * sc);
+            if (name.length() > (getWidth() - 66) / 12) sc = 1;
+            const int maxChars = (getWidth() - 66) / (6 * sc);
             if (name.length() > maxChars) name = name.substring (0, maxChars - 1) + ".";
-            drawText (g, name, (getWidth() - textWidth (name, sc)) / 2, getHeight() / 2 - (sc == 2 ? 7 : 4), sc, P.ink, false);
+            const int iw = getHeight() - 8;
+            sk::sigilui::draw (g, juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom"),
+                               { 22.0f, 4.0f, (float) iw, (float) iw }, P.gold, 1.0f);
+            drawText (g, name, (getWidth() - textWidth (name, sc)) / 2 + iw / 2, getHeight() / 2 - (sc == 2 ? 7 : 4), sc, P.ink, false);
         }
 
         void mouseDown (const juce::MouseEvent& e) override
@@ -540,11 +543,11 @@ namespace sk::cantrip
             const int f = proc.numFactoryPresets(), total = proc.numPresets(), cur = proc.getPresetIndex();
             juce::PopupMenu m;
             m.addSectionHeader ("Presets");
-            for (int i = 0; i < f; ++i) m.addItem (i + 1, proc.presetName (i), true, i == cur);
+            for (int i = 0; i < f; ++i) sk::sigilui::menuItem (m, i + 1, proc.presetName (i), i == cur, pal().gold);
             if (total > f)
             {
                 m.addSectionHeader ("Your presets");
-                for (int i = f; i < total; ++i) m.addItem (i + 1, proc.presetName (i), true, i == cur);
+                for (int i = f; i < total; ++i) sk::sigilui::menuItem (m, i + 1, proc.presetName (i), i == cur, pal().gold);
             }
             m.addSeparator();
             m.addItem (kSave, "Save as new preset...");
