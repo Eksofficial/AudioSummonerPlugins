@@ -95,6 +95,27 @@ namespace
             room ("Glass Atrium", 16.0f, 16.0f, 10.0f, 8.0f, 4.0f, 8.0f, 11.0f,
                   MatGlass, MatGlass, MatGlass, MatGlass, MatFlagstone, MatGlass, 700.f, 110.f, 0.2f, 5, 0.f);
 
+            room ("Stone Stairwell", 3.5f, 3.5f, 14.0f, 1.8f, 1.2f, 1.8f, 2.4f,
+                  MatStone, MatStone, MatStone, MatStone, MatFlagstone, MatStone, 1000.f, 100.f, 0.3f, 8, 0.f);
+            room ("Library", 14.0f, 10.0f, 5.0f, 7.0f, 3.0f, 7.0f, 7.0f,
+                  MatWood, MatWood, MatWood, MatPlaster, MatCarpet, MatWood, 350.f, 95.f, 0.5f, 15, 0.f);
+            room ("Dungeon Cell", 3.0f, 3.0f, 2.5f, 1.5f, 0.8f, 1.5f, 2.2f,
+                  MatStone, MatStone, MatStone, MatMetal, MatEarth, MatStone, 300.f, 100.f, 0.2f, 17, 0.f);
+            room ("Chapel", 8.0f, 18.0f, 9.0f, 4.0f, 3.0f, 4.0f, 13.0f,
+                  MatStone, MatStone, MatStone, MatStone, MatFlagstone, MatVaultedStone, 1400.f, 105.f, 0.35f, 31, 8.f);
+            room ("Ship's Hold", 8.0f, 26.0f, 4.0f, 4.0f, 6.0f, 4.0f, 19.0f,
+                  MatWood, MatWood, MatWood, MatWood, MatWood, MatWood, 450.f, 100.f, 0.4f, 23, 0.f);
+            room ("Bathhouse", 12.0f, 14.0f, 6.0f, 6.0f, 4.0f, 6.0f, 10.0f,
+                  MatFlagstone, MatFlagstone, MatStone, MatStone, MatWater, MatVaultedStone, 900.f, 105.f, 0.3f, 27, 0.f);
+            room ("Cathedral Nave", 24.0f, 60.0f, 25.0f, 12.0f, 8.0f, 12.0f, 44.0f,
+                  MatStone, MatStone, MatStone, MatStone, MatFlagstone, MatVaultedStone, 1800.f, 105.f, 0.4f, 5, 30.f);
+            room ("Padded Booth", 2.5f, 2.5f, 2.3f, 1.2f, 0.8f, 1.2f, 1.7f,
+                  MatTapestry, MatTapestry, MatTapestry, MatTapestry, MatCarpet, MatTapestry, 100.f, 100.f, 0.2f, 33, 0.f);
+            room ("Warehouse", 30.0f, 50.0f, 9.0f, 15.0f, 10.0f, 15.0f, 36.0f,
+                  MatMetal, MatMetal, MatMetal, MatMetal, MatFlagstone, MatMetal, 1100.f, 100.f, 0.35f, 37, 10.f);
+            room ("Marble Bath", 6.0f, 9.0f, 4.0f, 3.0f, 2.0f, 3.0f, 6.5f,
+                  MatGlass, MatGlass, MatFlagstone, MatFlagstone, MatFlagstone, MatGlass, 900.f, 110.f, 0.25f, 41, 0.f);
+
             slap ("Canyon Slap",  120.0f, false, 4, -4.0f, 2.5f, 3500.f, 0.6f, true, 165.0f, -10.0f);
             slap ("Castle Slap",   45.0f, false, 4, -3.0f, 1.0f, 5000.f, 0.4f, true,  78.0f,  -9.0f);
             slap ("Street Slap",   25.0f, true,  4, -6.0f, 1.0f, 7000.f, 0.5f, false, 60.0f,  -9.0f);   // tempo-synced 1/8

@@ -295,6 +295,8 @@ private:
     std::unique_ptr<ChoiceButton> mats[6];
     ChoiceButton noteButton;
     MsTextButton optionsButton { "OPTIONS" };
+    MsTextButton allWallsButton { "ALL WALLS..." };
+    void pickAllWalls();
     MsTextButton saveRoomButton { "SAVE ROOM" }, loadRoomButton { "LOAD ROOM" }, lastRoomButton { "USE LAST ROOM" };
     std::unique_ptr<juce::FileChooser> chooser;
     juce::File lastFolder = roomfiles::defaultFolder();

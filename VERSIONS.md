@@ -59,7 +59,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vessel | 1.0.0 |
 | DownmixCheck | 1.1.0 | Behemoth | 1.4.0 |
 | Loudmark | 1.2.0 | Sporedom | 1.2.0 |
-| Masonry | 1.2.0 | | |
+| Masonry | 1.3.0 | | |
 | Hollow | 1.2.0 | | |
 | Pan71 | 1.1.0 | Sieve | 1.4.0 |
 | Conjure | 1.4.0 | | |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Masonry 1.3.0**: an **ALL WALLS...** button sets all six surfaces to one material; 10 more room presets (Stone Stairwell, Library, Dungeon Cell, Chapel, Ship's Hold, Bathhouse, Cathedral Nave, Padded Booth, Warehouse, Marble Bath). Masonry has no openings or coupled room, so the Hollow changes for those (coupled room in the top view, sound in the chamber, opening echoes) do not apply; if you want them in Masonry as early reflections, say so. The editor was not compiled.
 - **Hollow 1.2.0**: the top view now draws the coupled room beside the main one, with the doorway, the openings' gaps with arrows going out, and S / L markers (where the sound is made, where you listen); new switch **Sound In Chamber** (parameter `sourceRoom`): the sound is made in the coupled room and you listen from the main room, hearing it through the doorway; **openings add echoes**: open doors and windows throw back one echo per speaker (courtyard slapback, canyon late and far, forest close, open air faint), scaled by Openness and the outside level, faded when the type changes; the duplicated Axis, Occupancy and Open knobs are gone from the bottom strip (they stay in their panels); an **ALL WALLS...** button sets all six surfaces to one material; 11 more presets (Chapel Behind the Door, Party Next Door, Open Doors Courtyard, Window on the Canyon, Forest Cabin, Stone Stairwell, Library, Dungeon Cell, Throne Room, Ship's Hold, Bathhouse). Tests: existing engine test passes; new `tests/hollow_new_test.cpp` checks the echoes, the chamber source, and that switching it live does not click. The editor changes were not compiled.
 - **Leviathan 1.5.0**: the window is reduced to three tabs (WATER, LIFE, OUTPUT) beside the five big knobs; sonar, answers, encounter, coil, surge, current and space sounds are left to the presets (parameters unchanged); 15 more presets (39 in all). New offline smoke test (all presets finite, bounded, repeatable).
 - **Warband 1.5.0**: 20 more presets (51 in all): Night Watch Muster, Whispering Host, Roaring Stands, Small Mob, Gate Assault, Cavalry Thunder, Dwarven Hall Chant, Goblin Rabble, Distant Drums of Men, Sacred Procession, Pirate Crew, Rain-Soaked Camp, Cultists at Prayer, Border Patrol, Beast Riders, Rooftop Rebels, Cheering Village, Frozen March, Phantom Legion Close, Hordes Beyond the Hills. Made as variations of the existing ones. The polish pass (smoothing, click-free bypass) is not started. Art unchanged.

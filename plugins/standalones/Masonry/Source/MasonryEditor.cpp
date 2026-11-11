@@ -738,8 +738,10 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     optionsButton.onClick = [this] { showOptions(); };
     optionsButton.setTooltip ("Extra settings: centre speaker, stereo sources, number of bounces, LFE send.");
 
-    for (auto* b : { &saveRoomButton, &loadRoomButton, &lastRoomButton })
+    for (auto* b : { &saveRoomButton, &loadRoomButton, &lastRoomButton, &allWallsButton })
         addChildComponent (*b);
+    allWallsButton.onClick = [this] { pickAllWalls(); };
+    allWallsButton.setTooltip ("Sets all six surfaces (four walls, floor and ceiling) to one material in one go. You can still change any of them after.");
     saveRoomButton.onClick = [this] { saveRoom(); };
     loadRoomButton.onClick = [this] { loadRoom(); };
     lastRoomButton.onClick = [this] { useLastRoom(); };
@@ -934,7 +936,7 @@ void MasonryAudioProcessorEditor::applyModeLayout()
     for (auto* k : { &kSDist, &kSLevel, &kSRep, &kSTone, &kSWidth })
         k->setVisible (shownSlap);
     for (auto& m : mats) m->setVisible (! shownSlap);
-    for (auto* b : { &saveRoomButton, &loadRoomButton, &lastRoomButton }) b->setVisible (! shownSlap);
+    for (auto* b : { &saveRoomButton, &loadRoomButton, &lastRoomButton, &allWallsButton }) b->setVisible (! shownSlap);
     for (auto* c : std::initializer_list<juce::Component*> { &moveSwitch, &sLoop, &sDoppler, &mSpeed, &mRadius })
         c->setVisible (! shownSlap);
     for (auto* c : std::initializer_list<juce::Component*> { &sSync, &sSlap2, &mS2Dist, &mS2Level, &noteButton })
@@ -943,6 +945,24 @@ void MasonryAudioProcessorEditor::applyModeLayout()
     optionsButton.setVisible (true);
     resized();
     repaint();
+}
+
+void MasonryAudioProcessorEditor::pickAllWalls()
+{
+    juce::PopupMenu m;
+    for (int i = 0; i < masonry::Engine::numMaterials(); ++i) m.addItem (i + 1, masonry::Engine::materialName (i));
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&allWallsButton),
+                     [safe = juce::Component::SafePointer<MasonryAudioProcessorEditor> (this)] (int r)
+                     {
+                         if (safe == nullptr || r <= 0) return;
+                         for (const char* id : { "matW", "matE", "matN", "matS", "matFloor", "matCeil" })
+                             if (auto* prm = safe->proc.apvts.getParameter (id))
+                             {
+                                 prm->beginChangeGesture();
+                                 prm->setValueNotifyingHost (prm->convertTo0to1 ((float) (r - 1)));
+                                 prm->endChangeGesture();
+                             }
+                     });
 }
 
 void MasonryAudioProcessorEditor::resized()
@@ -974,6 +994,7 @@ void MasonryAudioProcessorEditor::resized()
     // panel A / B (Room: surfaces + moving source; Slapback: echo timing + second wall)
     for (int i = 0; i < 6; ++i)
         mats[i]->setBounds ((int) panelA.getX() + 12 + (i % 3) * 82, (int) panelA.getY() + 23 + (i / 3) * 29, 78, 27);
+    allWallsButton.setBounds ((int) panelA.getX() + 170, (int) panelA.getY() + 3, 88, 16);
     saveRoomButton.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 83, 70, 17);
     loadRoomButton.setBounds ((int) panelA.getX() + 88, (int) panelA.getY() + 83, 70, 17);
     lastRoomButton.setBounds ((int) panelA.getX() + 164, (int) panelA.getY() + 83, 94, 17);
