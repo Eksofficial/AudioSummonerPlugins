@@ -228,6 +228,7 @@ namespace conjure
                 case 1: assignFactory (ia, ib); break;
                 case 2: noteOn (std::max (0, std::min (127, ia)), std::max (1, std::min (127, ib))); break;
                 case 3: noteOff (std::max (0, std::min (127, ia))); break;
+                case 41: if (ia >= 0 && ia < kLayers) { eng.soloLayer = ia; noteOn (std::max (0, std::min (127, ib)), 100); eng.soloLayer = -1; } break;   // audition one layer alone (a = layer, b = note); end it with a note off
                 case 4: if (ia >= 0 && ia < kChainMax) { us.chain.snap[ia] = false; us.chain.idx[ia] = clampPreset (ib); dirty = true; } break;
                 case 5: if (ia >= 0 && ia < kChainMax) { stepField (us.chain.step[ia], ib, c); dirty = true; } break;
                 case 6: us.chain.n = std::max (0, std::min (kChainMax, ia)); dirty = true; break;

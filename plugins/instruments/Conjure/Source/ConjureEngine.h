@@ -591,6 +591,7 @@ namespace conjure
     class Engine
     {
     public:
+        int soloLayer = -1;      // >= 0: only that layer sounds (the editor's per-layer play button); -1: all
         Engine() = default;
 
         void prepare (double sampleRate)
@@ -672,6 +673,7 @@ namespace conjure
             bool tailFx = false;
             for (int i = 0; i < kLayers; ++i)
             {
+                if (soloLayer >= 0 && i != soloLayer) { v.lay[(size_t) i].on = false; continue; }   // auditioning one layer alone
                 v.lay[(size_t) i].start (p.layer[i], seed, i, semis, intensity, p);
                 if (v.lay[(size_t) i].on)
                 {

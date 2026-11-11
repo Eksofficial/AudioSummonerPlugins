@@ -1291,6 +1291,14 @@ namespace
             proc.postEvent (2, (float) note, 100.0f);
             juce::Timer::callAfterDelay (ms, [this, note, safe = juce::Component::SafePointer<Content> (this)] { if (safe != nullptr) proc.postEvent (3, (float) note); });
         }
+        // plays one layer alone (the Layers page), or everything (the header Play button)
+        void playLayer (int layer, int ms = 450)
+        {
+            const bool kit = proc.getParam (pMode) > 0.5f;
+            const int note = kit ? (int) std::lround (proc.getParam (pKitLow)) : (int) std::lround (proc.getParam (pRoot));
+            proc.postEvent (41, (float) layer, (float) note);
+            juce::Timer::callAfterDelay (ms, [this, note, safe = juce::Component::SafePointer<Content> (this)] { if (safe != nullptr) proc.postEvent (3, (float) note); });
+        }
         void hover (const juce::String& s) { if (s != helpText) { helpText = s; repaint (0, kH - 30, kW, 30); } }
 
         Knob* pk (int pg, int param, const juce::String& label, bool big = false)
@@ -1389,7 +1397,9 @@ namespace
             };
             prev->flat = next->flat = true;
             presetPick->pill = true;
-            headerWidgets = { prev, presetPick, next, save };
+            auto* playBtn = make<Btn> (-1, juce::String ("Play"), true);
+            playBtn->onClick = [this] { playNote (400); };
+            headerWidgets = { prev, presetPick, next, save, playBtn };
             prev->toFront (false); next->toFront (false);   // (the arrows sit on the ends of the preset bar)
             for (int i = 0; i < kPages; ++i)
             {
@@ -1548,6 +1558,9 @@ namespace
                 auto* b = make<Btn> (1, juce::String (kRoles[l]));
                 b->onClick = [this, l] { selectLayer (l); };
                 layerTabs.push_back (b);
+                auto* pb2 = make<Btn> (1, juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xb6")));
+                pb2->onClick = [this, l] { playLayer (l); };
+                layerPlay.push_back (pb2);
             }
             struct K { int k; const char* name; };
             const K knobs[] = { { lLevel, "Level" }, { lPan, "Pan" }, { lDelay, "Delay" }, { lLength, "Length" }, { lAttack, "Attack" }, { lCurve, "Curve" },
@@ -2231,6 +2244,7 @@ namespace
             headerWidgets[0]->setBounds (334, 18, 34, 34);
             headerWidgets[2]->setBounds (696, 18, 34, 34);
             headerWidgets[3]->setBounds (752, 18, 82, 34);
+            headerWidgets[4]->setBounds (842, 18, 82, 34);   // Play: on every page
             for (int i = 0, x = 24; i < kPages; ++i)
             {
                 const int w = Tab::widthFor (kPageNames[i]);
@@ -2267,7 +2281,11 @@ namespace
             }
             else if (page == 1)
             {
-                for (int i = 0; i < (int) layerTabs.size(); ++i) layerTabs[(size_t) i]->setBounds (20 + i * 130, 120, 124, 30);
+                for (int i = 0; i < (int) layerTabs.size(); ++i)
+                {
+                    layerTabs[(size_t) i]->setBounds (20 + i * 130, 120, 94, 30);
+                    layerPlay[(size_t) i]->setBounds (20 + i * 130 + 96, 120, 28, 30);   // plays this layer alone
+                }
                 layerGen->setBounds (548, 118, 180, 34);
                 layerKey->setBounds (736, 120, 100, 30);
                 feedRec->setBounds (844, 120, 80, 30);
@@ -2484,6 +2502,11 @@ namespace
                 hover (resultText);
             }
             refreshAll();
+            if (presetPick != nullptr && presetPick->text)   // the preset name always shows the current sound (it used to go stale)
+            {
+                const auto t = presetPick->text();
+                if (t != lastPresetText) { lastPresetText = t; presetPick->repaint(); if (auto* par = presetPick->getParentComponent()) par->repaint (presetPick->getBounds()); }
+            }
             if (page == 0) { eraChips->repaint(); modeChips->repaint(); events->repaint(); }
             if (haveView)
             {
@@ -2640,7 +2663,9 @@ namespace
         std::vector<Bind> binds;
         std::vector<Btn*> tabs;
         std::vector<juce::Component*> headerWidgets;
+        std::vector<Btn*> layerPlay;
         Pick* presetPick = nullptr;
+        juce::String lastPresetText;
 
         Dsp::View lastView {};
         bool haveView = false;

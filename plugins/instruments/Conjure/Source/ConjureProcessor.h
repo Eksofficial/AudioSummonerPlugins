@@ -10,6 +10,7 @@ struct ConjureTraits
     static constexpr int kNumParams = conjure::kNumParams;
     static constexpr bool hasMemory = true;      // one slot: the Feed sample
     static constexpr bool isInstrument = true;
+    static constexpr float kDefaultUiScale = 2.0f;   // opens twice as large
     static constexpr int kCeilingParam = conjure::pCeiling;
     static const sk::ParamInfo* params() { return conjure::params(); }
     static const std::vector<sk::Preset>& presets() { return conjure::presets(); }
