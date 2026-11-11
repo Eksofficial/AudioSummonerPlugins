@@ -66,9 +66,9 @@ namespace
         {
             const juce::Rectangle<float> r (x, y, w, h);
             g.setGradientFill (juce::ColourGradient (juce::Colour (0x8c281812), 0.0f, y, juce::Colour (0x8c140b09), 0.0f, y + h, false));
-            g.fillRoundedRectangle (r, 5.0f);
+            g.fillRoundedRectangle (r, 2.0f);   // radius-sharp (docs/design-system)
             g.setColour (gc::bone.withAlpha (0.16f));
-            g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.0f);
+            g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
         }
         // a section heading: diamond, small caps, and a rule that fades out (y is the top)
         inline void heading (juce::Graphics& g, const juce::String& text, float x, float y, float w, juce::Colour c = gc::ember)
@@ -1195,6 +1195,7 @@ namespace
             }
             else if (page == 4)
             {
+                skin::card (g, 12.0f, 150.0f, 1016.0f, 516.0f);
                 g.setColour (gc::muted);
                 g.setFont (grimoire::italic (13.0f));
                 g.drawFittedText (chainKey < 0 ? "A chain plays more sounds after the main one: a chest opens (creak), clicks (latch), then coins sparkle. "

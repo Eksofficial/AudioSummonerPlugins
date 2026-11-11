@@ -1190,7 +1190,7 @@ void HarbingerRoutePanel::paint (juce::Graphics& g)
 //==============================================================================
 HarbingerEditor::HarbingerEditor (HarbingerProcessor& p)
     : Editor (p, { "Har", "binger", "the rise before the impact, placed in the room around you",
-                   "HARBINGER", "RISE AND IMPACT DESIGNER", { "BUILD", "HIT", "TAIL", "SPACE", "OUTPUT", "SYNTH" }, sk::ui::Emblem::comet, 1, "BOOK IV" }),
+                   "HARBINGER", "RISE AND IMPACT DESIGNER", { "BUILD", "HIT", "TAIL", "LAYERS", "OUTPUT", "SYNTH" }, sk::ui::Emblem::comet, 1, "BOOK IV" }),
       typed (p), map (p, *selection), sound (p), set (p)
 {
     setMap (map);
@@ -1255,7 +1255,7 @@ HarbingerEditor::HarbingerEditor (HarbingerProcessor& p)
     row (2, pSpread);
     note (2, "The tail has a different reverb line in every speaker and opens wide. Spread sets how wide.", 2);
 
-    // SPACE: Spread, the layers, and the route of the chosen one (the map is drawn larger)
+    // LAYERS (was SPACE): Spread, the layer list (the lanes), and the inspector: the route of the chosen layer (the map is drawn larger)
     row (3, pSpread);
     addTimeline (3, -1);
     {

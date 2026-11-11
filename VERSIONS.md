@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.0 | Gauntlet | 1.6.0 |
-| Upmix71 | 1.3.0 | Castbound | 1.4.0 |
-| Matterize | 1.3.1 | Leviathan | 1.6.0 |
-| Warband | 1.5.0 | Loot | 1.3.0 |
-| Beastiary | 1.4.0 | Lich | 1.8.0 |
+| QuickSolo71 | 1.3.0 | Gauntlet | 1.6.1 |
+| Upmix71 | 1.3.0 | Castbound | 1.4.1 |
+| Matterize | 1.3.1 | Leviathan | 1.6.1 |
+| Warband | 1.5.0 | Loot | 1.3.1 |
+| Beastiary | 1.4.0 | Lich | 1.8.1 |
 | Siegecraft | 1.11.0 | | |
-| Haunt | 1.3.1 | Portal | 1.5.0 |
+| Haunt | 1.3.1 | Portal | 1.5.1 |
 | Incant | 1.2.0 | Gnomicide | 1.4.0 |
 | Hearth | 1.4.0 | Mimic | 1.6.0 |
 | Weathercaller | 1.3.1 | Bonecrawl | 1.7.0 |
@@ -39,11 +39,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | GoblinGate | 1.3.0 |
 | | | Bramble | 1.1.0 |
 | | | Polymorph | 1.8.0 |
-| Descent | 1.3.1 | SirLongbody | 1.3.0 |
+| Descent | 1.3.2 | SirLongbody | 1.3.0 |
 | Legion | 2.5.0 | Corruption | 1.3.0 |
-| Inferno | 1.3.1 | Congregation | 1.4.0 |
+| Inferno | 1.3.2 | Congregation | 1.4.0 |
 | Liturgy | 1.2.1 | Ono | 1.2.0 |
-| Harbinger | 1.5.0 | Grindstone | 1.2.0 |
+| Harbinger | 1.5.1 | Grindstone | 1.2.0 |
 | | | Tongues | 1.2.0 |
 | | | Ouroboros | 1.3.0 |
 | | | Farcall | 1.4.0 |
@@ -62,12 +62,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.4.0 | | |
 | Hollow | 1.2.0 | | |
 | Pan71 | 1.1.0 | Sieve | 1.4.0 |
-| Conjure | 1.6.0 | | |
+| Conjure | 1.6.1 | | |
 
 ## Changelog
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Harbinger 1.5.1**: the SPACE tab is now LAYERS: the layer list (the lanes) with the chosen layer's route as its inspector; ring sweep matches the design system. A full list-plus-inspector rebuild is not done (the timeline already lists and selects layers). Syntax-checked only.
+- **Conjure 1.6.1**: cards use the design system's 2px radius; the Chain page gets a card; ring sweep matches the design system. Syntax-checked only.
+- **Inferno 1.3.2**: ring knob sweep matches the design system (288 degrees).
+- **Descent 1.3.2**: ring knob sweep matches the design system (288 degrees).
+- **Portal 1.5.1**: ring knob sweep matches the design system (288 degrees).
+- **Loot 1.3.1**: ring knob sweep matches the design system (288 degrees).
+- **Lich 1.8.1**: ring knob sweep matches the design system (288 degrees).
+- **Leviathan 1.6.1**: ring knob sweep matches the design system (288 degrees).
+- **Gauntlet 1.6.1**: ring knob sweep matches the design system (288 degrees).
+- **Castbound 1.4.1**: ring knob sweep matches the design system (288 degrees).
 - **Conjure 1.6.0**: cards: Layers, Vary, RTPC, Mod, Switch and Render pages now sit their sections on dark rounded cards (the Book look; ember accent, ring knobs already). Layout of the controls inside is unchanged. Syntax-checked only, not viewed.
 - **Harbinger 1.5.0**: ring knobs replace the gem knobs in the Book frame; the knob row is taller (map 340, knobs 124). Opt-out: none, shared kit.
 - **Inferno 1.3.1**: ring knobs replace the gem knobs in the Book frame; the knob row is taller (map 340, knobs 124). Opt-out: none, shared kit.
