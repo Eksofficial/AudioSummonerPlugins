@@ -141,14 +141,14 @@ namespace
 
     const char* const kAbout =
         "Conflux is a Ritual: eight places stand round a ring and the sound travels clockwise, in at the top and out at the top. "
-        "Nine Invocations can stand in the ring, once each: The Void (reverb), The Echo (delay), Corruption (distortion), The Many (chorus), "
+        "Nine Invocations can stand in the ring, once each: The Void (reverb), The Echo (delay), Decay (distortion), The Many (chorus), "
         "Disturbance (flanger), Displacement (phaser), The Veil (filter), Fragmentation (granular) and Suppression (compressor).\n\n"
         "Click an empty place to call an Invocation, drag one to another place to swap, right-click one to send it away. Click an Invocation to turn its dials. "
         "The two small arcs round each one are its Omens, two live values it publishes.\n\n"
         "A violet thread joins two Invocations when both stand in the ring and a Binding links them (click its diamond to switch it): "
-        "the Echo's repeats fall deeper into the Void as they age, Corruption's rot eats the Veil's highs, and so on. The six Sigils on the outer ring "
+        "the Echo's repeats fall deeper into the Void as they age, Decay's rot eats the Veil's highs, and so on. The six Sigils on the outer ring "
         "each push one control up and down: click one, then click it again to choose what it drives.\n\n"
-        "SACRAMENT places a fixed pair of Invocations with their settings. PURIFY heals the Corruption at once.";
+        "SACRAMENT places a fixed pair of Invocations with their settings. PURIFY heals the Decay at once.";
 }
 
 juce::AudioProcessorEditor* ConfluxTraits::createEditor (sk::SkProcessorBase& p)
@@ -722,7 +722,7 @@ ConfluxEditor::ConfluxEditor (ConfluxProcessor& p)
         sigNodes[(size_t) s][1]->setVisible (false);
     }
 
-    button ("PURIFY", [this] { typed.sendCommand (cmdPurify); })->setTooltip ("Heal the Corruption at once.");
+    button ("PURIFY", [this] { typed.sendCommand (cmdPurify); })->setTooltip ("Heal the Decay at once.");
     button ("SACRAMENT", [this] { showSacraments(); })->setTooltip ("Place a fixed pair or trio of Invocations with their settings.");
     button ("GRIMOIRE", [this] { showGrimoire(); })->setTooltip ("Search every Manifestation, by name or category, and keep favourites.");
 

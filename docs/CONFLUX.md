@@ -11,7 +11,7 @@ No pack opening, no Altar, no Essence (dropped). Everything is available from th
 ## Decisions so far
 - Radial layout: the ring order is the signal order.
 - All nine Invocations and all Sigils are available; none are unlocked.
-- New engines, plain C++, kit-based. The Cantrips Corruption is untouched; Conflux's Corruption is a fresh engine (name kept, sound differs).
+- New engines, plain C++, kit-based. Conflux's Decay (was Corruption) is a fresh engine; the Cantrips II plugin Corruption is untouched.
 - Kit changes: none planned. Conflux lives in its own folder and only uses kit blocks (`SkDsp.h`, `SkProcessor.h`, `SkRite.h` palette, `SkSigil.h`, `SkDelta.h`).
 - Folder: `plugins/batch5/Conflux/` (new group `batch5`; needs a workflow `build-batch5.yml`, `workflow_dispatch` only).
 
@@ -43,7 +43,7 @@ Each Invocation publishes two values per block (smoothed, 0..1):
 |---|---|
 | The Void | Hollow (tail energy), Hunger (how much it is eating the dry) |
 | The Echo | Ghosts (live repeat count), Age (mean age of the repeats) |
-| Corruption | Rot (accumulated damage), Spark (instant clipping) |
+| Decay | Rot (accumulated damage), Spark (instant clipping) |
 | The Many | Crowd (voice count), Unrest (how far the voices drift) |
 | Disturbance | Bend (comb displacement), Pull (force applied) |
 | Displacement | Plane (which plane is loudest), Drift (sweep position) |
@@ -59,7 +59,7 @@ Each must be cool by itself and publish its Omens.
 
 1. **The Void (reverb).** Hungry, not washy. It swallows the dry signal, holds the tail, and the tail can bloom backwards toward the source. Built on `Fdn8` with an inverse-gain stage and a ducking path. Controls: Depth, Hunger, Hold, Bloom (reverse amount), Dark.
 2. **The Echo (delay).** Each repeat is a ghost that ages: pitch drift (`Shifter`), dulling (`Lp1`), decay into noise. Repeats spawn from transients only, so it plays rhythmically. A fixed ghost pool (no allocation). Controls: Time (free/sync), Spawn threshold, Lifespan, Drift, Decay-to-noise.
-3. **Corruption (distortion).** The curve is damaged by the signal: a wavetable transfer curve that is mutated by Rot, which builds with level over time. Purify (a button or a bindable trigger) resets it. Controls: Drive, Rot rate, Purify, Tone.
+3. **Decay (distortion).** The curve is damaged by the signal: a wavetable transfer curve that is mutated by Rot, which builds with level over time. Purify (a button or a bindable trigger) resets it. Controls: Drive, Rot rate, Purify, Tone.
 4. **The Many (chorus).** A choir of up to 8 voices with personalities: some drift, some lag, some pull ahead. Voice count follows input density. Controls: Voices, Unrest, Spread, Lag.
 5. **Disturbance (flanger).** A comb whose delay is dragged by an outside force (an Omen or a Sigil) with inertia, so it bends like it is being pulled. Controls: Depth, Mass (inertia), Pull amount, Feedback (limited).
 6. **Displacement (phaser).** Allpass stages that move sound between planes (M, S, L, R): the sweep also relocates the sound in space. Controls: Stages, Rate/Pull, Planes, Depth.
@@ -73,12 +73,12 @@ Drawing a Conduit between two Invocations switches on a special reaction. Other 
 | Pair | Reaction |
 |---|---|
 | Echo -> Void | each repeat falls deeper into the Void as it ages |
-| Corruption -> Veil | Rot eats the Veil's top end over time |
+| Decay -> Veil | Rot eats the Veil's top end over time |
 | Fragmentation -> The Many | each grain becomes a voice |
 | Suppression -> Void | the Void inhales when the dry signal is loud |
 | Echo -> Fragmentation | grains are taken from the live ghosts |
 | Void -> Disturbance | Hollow pulls the comb |
-| Corruption -> Echo | ghosts inherit the damage and rot faster |
+| Decay -> Echo | ghosts inherit the damage and rot faster |
 | The Many -> Displacement | the choir spreads across the planes |
 | Veil -> Suppression | the concealed bands are what Suppression restrains |
 | Displacement -> Void | the plane the sound sits in sets the Void's width |
@@ -94,7 +94,7 @@ Up to 6 Sigils on an outer ring; each binds to any number of parameters.
 - **Tide:** a tempo-synced slow wave (the only plain LFO-like one).
 
 ## Sacraments
-Named fixed sub-chains (2-3 Invocations, preset connections, 1-2 macros). v1 ships about 8, for example *Drowned Cathedral* (Echo + Void), *Rotting Choir* (Corruption + The Many), *Shattered Veil* (Fragmentation + Veil). Dropped on the ring they act as one slot and can be unpacked into their parts.
+Named fixed sub-chains (2-3 Invocations, preset connections, 1-2 macros). v1 ships about 8, for example *Drowned Cathedral* (Echo + Void), *Rotting Choir* (Decay + The Many), *Shattered Veil* (Fragmentation + Veil). Dropped on the ring they act as one slot and can be unpacked into their parts.
 
 ## Manifestations and the Grimoire
 - A Manifestation = the whole Ritual (ring, Invocation settings, Bindings, Sigils, seed). Stored with `SkProcessor` presets plus the Ritual as `extra` state (`saveExtra` / `loadExtra`).
@@ -141,7 +141,9 @@ Rules apply as usual: `VERSION` file and a `VERSIONS.md` row with the first comm
 
 # Conflux 2: the plan (approved ideas, not started)
 
-Inspired by Tape Fiasco 2 (25 algorithms, four time engines, drawn-curve modulators, sequencers, an X/Y pad). Goal: twenty Invocations that are each unusual on their own and talk to each other through Omens, without the window turning into a rack.
+Names: Corruption is now **Decay** everywhere in Conflux (the Echo's old "Decay" control is **Wither**). The Cantrips II plugin Corruption is unchanged. Spectral and any FFT work are dropped, leaving nineteen Invocations.
+
+Inspired by Tape Fiasco 2 (25 algorithms, four time engines, drawn-curve modulators, sequencers, an X/Y pad). Goal: nineteen Invocations that are each unusual on their own and talk to each other through Omens, without the window turning into a rack.
 
 ## What is added
 **Four time Invocations** (a new discipline: Time)
@@ -152,7 +154,7 @@ Inspired by Tape Fiasco 2 (25 algorithms, four time engines, drawn-curve modulat
 | **Rend** | circuit-bent buffer mangler: 7 zones, 6 modes (reverse chunk, skip, tear, bit-shift, pitch drop, freeze), plus a DJ scratch mode driven by a Sigil or the X/Y pad | Zone, Mode, Tear, Scratch, Rate, Mix | Tear, Scratch |
 | **Stillness** | granular time-stretch and freeze of a rolling buffer, pitch independent (0.25x to 8x), grain size clocked to the host | Stretch, Freeze, Grain, Smear, Pitch, Mix | Hold, Smear |
 
-**Seven more Invocations from Tape Fiasco 2's list**
+**Six more Invocations from Tape Fiasco 2's list**
 | Invocation | Discipline | What it is | Omens |
 |---|---|---|---|
 | **Clang** | Matter | ring modulator whose carrier is a bell: harmonic or inharmonic partials, tuned by note, optionally following the Echo | Ring, Pitch |
@@ -160,13 +162,12 @@ Inspired by Tape Fiasco 2 (25 algorithms, four time engines, drawn-curve modulat
 | **Orbit** | Space | auto-pan that circles the sound: rate (synced), width, shape, phase offset | Angle, Sweep |
 | **Tremor** | Form | tremolo: sine / square / saw / random shapes, synced, stereo offset, chopped by hits | Pulse, Depth |
 | **Resonators** | Matter | eight tuned resonators in three bodies (Bell, Chamber, Strings) in a chosen key and scale; they ring when the sound hits them | Ring, Glow |
-| **Spectral** | Form | frequency-domain filter (FFT): tilt, notch comb, whisper (random phase), robot (zero phase), bin freeze; latency reported to the host | Bins, Hold |
 | **Gate** | Matter | gate with hold, release, 2 ms look-ahead and range; a target for Suppression | Open, Chatter |
 
 **Changes to existing Invocations**
 - Fragmentation: Reverse (probability), Freeze, Scramble (shuffle the grain order).
 - The Many: Harmonise (voices follow a key and scale: possession, a second voice) via the kit's `Shifter`.
-- Corruption: Mode (Curve, Bits, Circuit, Fold, Mangle): the damaged curve stays; bit-crusher, circuit-bend, west-coast wavefolder and a 2-band squash join it as modes of the same Invocation.
+- Decay: Mode (Curve, Bits, Circuit, Fold, Mangle): the damaged curve stays; bit-crusher, circuit-bend, west-coast wavefolder and a 2-band squash join it as modes of the same Invocation.
 - Echo, Many, Displacement, Tremor, Orbit, Stammer, Gate, Stillness: rate or time can be free or synced (beat divisions, triplets, dotted).
 
 **Control**
@@ -179,30 +180,30 @@ Inspired by Tape Fiasco 2 (25 algorithms, four time engines, drawn-curve modulat
 - **Sacraments**: 8 shipped (keep the current ones), plus user-made ones (save the selected neighbours as a named Sacrament) and unpack.
 
 ## The UI problem, and the answer
-With twenty Invocations a single ring of dials becomes a rack. The plan keeps the ring as the one picture and moves everything else behind it.
+With nineteen Invocations a single ring of dials becomes a rack. The plan keeps the ring as the one picture and moves everything else behind it.
 
 1. **One ring, many drawers.** The Covenant is a bigger window of its own (about 880 x 620, scalable like the other Rites) with tabs along the top: **RITUAL** (the ring), **SIGILS** (modulators, curves, sequencers), **PERFORM** (macros, X/Y), **GRIMOIRE** (browser), **MASTER**. Only RITUAL needs to be understood to start.
-2. **The Codex tray.** The twenty Invocations are not all drawn. A tray on the left lists them under four disciplines (**Space**: Void, Aether, Orbit, Echo; **Time**: Halt, Stammer, Rend, Stillness, Fragmentation; **Matter**: Corruption, Clang, Resonators, Gate, Suppression; **Form**: The Many, Disturbance, Displacement, Veil, Tremor, Spectral). Drag one onto a free place. Each discipline has its own colour (Space teal, Time violet, Matter gold, Form bone) used on the node ring, thread and glyph, so a Ritual reads at a glance. The tray has a search box and shows what already stands in the ring. This replaces the one flat "call an Invocation" menu.
-3. **The ring holds 12 places and 3 lane places.** Fifteen of the twenty stand at once. An Invocation still appears once (each has its own fixed parameters), but you can swap freely. Empty places are faint, so a small Ritual looks calm.
+2. **The Codex tray.** The nineteen Invocations are not all drawn. A tray on the left lists them under four disciplines (**Space**: Void, Aether, Orbit, Echo; **Time**: Halt, Stammer, Rend, Stillness, Fragmentation; **Matter**: Decay, Clang, Resonators, Gate, Suppression; **Form**: The Many, Disturbance, Displacement, Veil, Tremor). Drag one onto a free place. Each discipline has its own colour (Space teal, Time violet, Matter gold, Form bone) used on the node ring, thread and glyph, so a Ritual reads at a glance. The tray has a search box and shows what already stands in the ring. This replaces the one flat "call an Invocation" menu.
+3. **The ring holds 12 places and 3 lane places.** Fifteen of the nineteen stand at once. An Invocation still appears once (each has its own fixed parameters), but you can swap freely. Empty places are faint, so a small Ritual looks calm.
 4. **Detail drawer, not a crowd of dials.** Clicking a node opens its drawer along the bottom: the six main dials, then a **MORE** page for the advanced ones. A drawer shows only the selected Invocation, plus its Omens and Bindings. Nothing else is drawn.
 5. **Bindings as a list when it gets busy.** The ring draws only the Bindings of the selected node in full, and the others as faint threads. A **BINDINGS** panel in the drawer lists them with switches. A generic **Omen link** lets any Omen drive any control (the Omen Sigil), so the curated pair table stays at about 22 reactions and you can patch the rest.
 6. **Labels and zoom.** Names only on the selected node, the hovered node, and (for a small Ritual) all of them. The ring scales with the window. A minimap strip shows the whole ring if the window is made small.
 7. **Quiet by default.** Everything advanced (sequencers, curve editor, the X/Y destinations) lives in the SIGILS and PERFORM tabs, not on RITUAL.
-8. **Performance and automation.** All parameters are automatable but named by Invocation ("Halt: Speed"). The drawer's dial pages match the host's list. Roughly 215 parameters in all.
+8. **Performance and automation.** All parameters are automatable but named by Invocation ("Halt: Speed"). The drawer's dial pages match the host's list. Roughly 205 parameters in all.
 
 Frame choice: the Rite `Editor` has a fixed 560 x 612 size. Conflux gets its own frame class (still using the Rite `Node`, `RiteButton`, `Chip`, `Row` and `Window`-style scaling) in its own folder; **no kit change** is planned.
 
 ## New Bindings (about 12 more, to about 22)
-Halt to Void (the slowing sound pulls the Void tight), Stammer to Fragmentation (each repeat feeds a grain), Rend to Corruption (a tear adds rot), Clang from Echo (ghosts set its pitch), Aether from Void (Hollow feeds the rise), Resonators from Clang (the bell rings the chamber), Orbit from Displacement (the plane sets the angle), Tremor from Heartbeat (the pulse sets the rate), Gate from Suppression (what it holds back, the Gate closes), Spectral from Veil (the Veil's concealed bands become the bins it freezes), Stillness from Echo (the ghosts are what it holds), Many to Orbit (the choir spreads around you).
+Halt to Void (the slowing sound pulls the Void tight), Stammer to Fragmentation (each repeat feeds a grain), Rend to Decay (a tear adds rot), Clang from Echo (ghosts set its pitch), Aether from Void (Hollow feeds the rise), Resonators from Clang (the bell rings the chamber), Orbit from Displacement (the plane sets the angle), Tremor from Heartbeat (the pulse sets the rate), Gate from Suppression (what it holds back, the Gate closes), Stillness from Echo (the ghosts are what it holds), Many to Orbit (the choir spreads around you).
 
 ## Build steps
 1. **1.2.0: the frame and the control.** Own window with tabs, the Codex tray, 12 + 3 places, tempo clock, master row, Divination, the Sigil upgrade (eight Sigils, three targets, shapes, curves), macros and X/Y. Existing nine Invocations only. Offline tests for the clock, master row, Divination and Sigils.
 2. **1.3.0: the time Invocations.** The Halt, The Stammer, Rend, Stillness with sequencers. Tests: buffers (no click, no runaway), sync accuracy to the beat, stop and wind-up timing, freeze holds level.
-3. **1.4.0: the rest.** Clang, Aether, Orbit, Tremor, Resonators, Spectral, Gate; the changes to Fragmentation, The Many and Corruption; the new Bindings, presets (about 30 in all) and Sacraments. Tests: Spectral perfect reconstruction at neutral and reported latency, resonator stability, all combinations in a fuzz run.
+3. **1.4.0: the rest.** Clang, Aether, Orbit, Tremor, Resonators, Gate; the changes to Fragmentation, The Many and Decay; the new Bindings, presets (about 30 in all) and Sacraments. Tests: resonator stability, gate timing, all combinations in a fuzz run.
 Each step: offline tests as for 1.0.0 (NaN, ceiling, seeds repeat, tails die, CPU), a syntax check of the editor against JUCE (no build), a `VERSIONS.md` entry, and a push to `main`.
 
 ## Risks
-- **Spectral** is the only module that needs an FFT and reports latency; if the host mishandles latency changes, it will be made a fixed-latency mode.
+- **No FFT and no added latency**: Spectral (the frequency-domain filter) was dropped, so every Invocation is zero-latency except the look-ahead limiter and Gate's 2 ms look-ahead.
 - **CPU**: only Invocations standing in the ring run. The target is a full 15-place ring under 20% of one core at 48 kHz.
-- **Parameter count** (about 215) is large for a VST3; hosts handle it, but automation lists are long. Dials not meant for automation (curve points, sequencer steps) are saved in the session but hidden from the host list.
-- **The UI is the biggest risk** and cannot be built or looked at here. I will make a new HTML mockup of the tabs and the Codex tray before writing any editor code, so you can see it first.
+- **Parameter count** (about 205) is large for a VST3; hosts handle it, but automation lists are long. Dials not meant for automation (curve points, sequencer steps) are saved in the session but hidden from the host list.
+- **The UI is the biggest risk** and cannot be built or looked at here. The HTML mockup of the tabs, the Codex tray, the ring and the drawer is `conflux2-mockup.html`; review it before any editor code is written.

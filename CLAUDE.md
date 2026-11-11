@@ -41,7 +41,7 @@ before opening its headers; open only the parts a task needs.
 - Docs in `docs/`: `NEW_PLUGINS.md` (Batch I: Beastiary, Siegecraft, Haunt,
   Incant, Hearth, Weathercaller), `BATCH2_PLUGINS.md`, `BATCH3_PLUGINS.md`
   (Descent, Legion, Inferno), `BATCH4_PLUGINS.md` (Liturgy, Harbinger), `DAW_SETUP.md` (VST3 categories, descriptions, REAPER tags file, Live tags), `STANDALONES.md` (Downmix Check, Loudmark, Masonry, Pan71, Hollow, Ambience Bed), `CONJURE.md` (Conjure, the instrument: plan, decisions and status), `CANTRIPS.md` (the small ones, and Cantrips II:
-  Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall, Penrose, Changeling, Wayfarer, Alembic, and Cantrips III: Distance, Quarrel, Plate, Undercroft), `KIT.md`, `CONFLUX.md` (Conflux, the modular ritual host: plan and what was built; `conflux-mockup.html` is its UI mockup), `REWORK_GAUNTLET_DESCENT.md` (designs for Gauntlet 1.3 and Descent 1.2; built, not compiled yet). `VERSIONS.md` (versions and
+  Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall, Penrose, Changeling, Wayfarer, Alembic, and Cantrips III: Distance, Quarrel, Plate, Undercroft), `KIT.md`, `CONFLUX.md` (Conflux, the modular ritual host: plan and what was built; `conflux-mockup.html` is its UI mockup, `conflux2-mockup.html` the planned Conflux 2 window), `REWORK_GAUNTLET_DESCENT.md` (designs for Gauntlet 1.3 and Descent 1.2; built, not compiled yet). `VERSIONS.md` (versions and
   changelog) stays at root. The React studio app lives in `web/`.
 - Plugins live in `plugins/<group>/<Plugin>/`; groups: `standalones`,
   `batch1`, `batch2`, `batch3`, `batch4`, `cantrips`, `cantrips2`, `cantrips3`, `alternative` (Conflux, Vessel), `instruments`.

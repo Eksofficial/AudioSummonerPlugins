@@ -21,7 +21,7 @@ namespace cfx
         pVdDepth, pVdHunger, pVdHold, pVdBloom, pVdDark, pVdMix,
         // The Echo (delay)
         pEcTime, pEcSpawn, pEcLife, pEcDrift, pEcDecay, pEcMix,
-        // Corruption (distortion)
+        // Decay (distortion)
         pCoDrive, pCoRot, pCoPurify, pCoTone, pCoMix,
         // The Many (chorus)
         pMnVoices, pMnUnrest, pMnSpread, pMnLag, pMnMix,
@@ -50,14 +50,14 @@ namespace cfx
     enum Command { cmdPurify = 0 };
 
     // slot value 0 = empty, otherwise Inv + 1
-    inline const char* const kSlotNames[] = { "Empty", "The Void", "The Echo", "Corruption", "The Many", "Disturbance",
+    inline const char* const kSlotNames[] = { "Empty", "The Void", "The Echo", "Decay", "The Many", "Disturbance",
                                               "Displacement", "The Veil", "Fragmentation", "Suppression" };
-    inline const char* const kInvNames[kNumInv]  = { "The Void", "The Echo", "Corruption", "The Many", "Disturbance",
+    inline const char* const kInvNames[kNumInv]  = { "The Void", "The Echo", "Decay", "The Many", "Disturbance",
                                                       "Displacement", "The Veil", "Fragmentation", "Suppression" };
     inline const char* const kInvFns[kNumInv]    = { "Reverb", "Delay", "Distortion", "Chorus", "Flanger",
                                                       "Phaser", "Filter", "Granular", "Compressor" };
     inline const char* const kInvKeys[kNumInv]   = { "void", "echo", "corr", "many", "dist", "disp", "veil", "frag", "supp" };
-    inline const char* const kSuppTargets[] = { "Whole Ritual", "The Void", "The Echo", "Corruption", "The Many",
+    inline const char* const kSuppTargets[] = { "Whole Ritual", "The Void", "The Echo", "Decay", "The Many",
                                                 "Disturbance", "Displacement", "The Veil", "Fragmentation" };
     inline const char* const kSigilNames[kSigils] = { "Heartbeat", "Hunger", "Whisper", "Eclipse", "Pact", "Tide" };
 
@@ -103,8 +103,8 @@ namespace cfx
     inline const char* const kTargets[kNumTargets + 1] = {
         "None",
         "Void: Depth", "Void: Hunger", "Void: Hold", "Void: Bloom", "Void: Dark",
-        "Echo: Time", "Echo: Spawn", "Echo: Lifespan", "Echo: Drift", "Echo: Decay",
-        "Corruption: Drive", "Corruption: Rot", "Corruption: Purify", "Corruption: Tone",
+        "Echo: Time", "Echo: Spawn", "Echo: Lifespan", "Echo: Drift", "Echo: Wither",
+        "Decay: Drive", "Decay: Rot", "Decay: Purify", "Decay: Tone",
         "Many: Voices", "Many: Unrest", "Many: Spread", "Many: Lag",
         "Disturbance: Depth", "Disturbance: Mass", "Disturbance: Pull", "Disturbance: Feedback",
         "Displacement: Stages", "Displacement: Rate", "Displacement: Planes", "Displacement: Depth",
@@ -116,12 +116,12 @@ namespace cfx
     struct BindDef { int from, to; const char* name; const char* text; };
     inline const BindDef kBindDefs[kBinds] = {
         { iEcho, iVoid, "Echo to Void",                 "Each repeat falls deeper into the Void as it ages." },
-        { iCorr, iVeil, "Corruption to Veil",           "Rot eats the Veil's top end over time." },
+        { iCorr, iVeil, "Decay to Veil",           "Rot eats the Veil's top end over time." },
         { iFrag, iMany, "Fragmentation to The Many",    "Every grain stirs another voice and adds to the unrest." },
         { iSupp, iVoid, "Suppression to Void",          "The Void inhales whenever the restrained sound is loud." },
         { iEcho, iFrag, "Echo to Fragmentation",        "Grains are taken from the live ghosts." },
         { iVoid, iDist, "Void to Disturbance",          "Hollow pulls the comb." },
-        { iCorr, iEcho, "Corruption to Echo",           "Ghosts inherit the damage and rot faster." },
+        { iCorr, iEcho, "Decay to Echo",           "Ghosts inherit the damage and rot faster." },
         { iMany, iDisp, "The Many to Displacement",     "The choir spreads across the planes." },
         { iVeil, iSupp, "Veil to Suppression",          "What the Veil conceals, Suppression restrains harder." },
         { iDisp, iVoid, "Displacement to Void",         "The plane the sound sits in sets the Void's width." },
@@ -149,14 +149,14 @@ namespace cfx
         sk::cont ("echoSpawn",  "Echo Spawn",   0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
         sk::cont ("echoLife",   "Echo Lifespan", 0.0f, 100.0f, 1.0f, 55.0f, 0, "%"),
         sk::cont ("echoDrift",  "Echo Drift",   0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
-        sk::cont ("echoDecay",  "Echo Decay",   0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont ("echoDecay",  "Echo Wither",   0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
         sk::cont ("echoMix",    "Echo Mix",     0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
 
-        sk::cont ("corrDrive",  "Corruption Drive",  0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
-        sk::cont ("corrRot",    "Corruption Rot",    0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
-        sk::cont ("corrPurify", "Corruption Purify", 0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
-        sk::cont ("corrTone",   "Corruption Tone",   0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
-        sk::cont ("corrMix",    "Corruption Mix",    0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("corrDrive",  "Decay Drive",  0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont ("corrRot",    "Decay Rot",    0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
+        sk::cont ("corrPurify", "Decay Purify", 0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
+        sk::cont ("corrTone",   "Decay Tone",   0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont ("corrMix",    "Decay Mix",    0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
 
         sk::cont ("manyVoices", "Many Voices", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
         sk::cont ("manyUnrest", "Many Unrest", 0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
@@ -197,12 +197,12 @@ namespace cfx
         sk::choice ("suppTarget",    "Suppression Target",    kSuppTargets, 0),
 
         sk::toggle ("bindEchoVoid",   "Bind Echo to Void", true),
-        sk::toggle ("bindCorrVeil",   "Bind Corruption to Veil", true),
+        sk::toggle ("bindCorrVeil",   "Bind Decay to Veil", true),
         sk::toggle ("bindFragMany",   "Bind Fragmentation to Many", true),
         sk::toggle ("bindSuppVoid",   "Bind Suppression to Void", true),
         sk::toggle ("bindEchoFrag",   "Bind Echo to Fragmentation", true),
         sk::toggle ("bindVoidDist",   "Bind Void to Disturbance", true),
-        sk::toggle ("bindCorrEcho",   "Bind Corruption to Echo", true),
+        sk::toggle ("bindCorrEcho",   "Bind Decay to Echo", true),
         sk::toggle ("bindManyDisp",   "Bind Many to Displacement", true),
         sk::toggle ("bindVeilSupp",   "Bind Veil to Suppression", true),
         sk::toggle ("bindDispVoid",   "Bind Displacement to Void", true),
@@ -342,7 +342,7 @@ namespace cfx
             case pCoRot:    return "How fast the curve rots while sound passes through. The more it rots the more broken the sound.";
             case pCoPurify: return "How fast the rot heals when the sound is quiet. The PURIFY button heals it at once.";
             case pCoTone:   return "The highs left after the damage.";
-            case pCoMix:    return "Dry to Corruption.";
+            case pCoMix:    return "Dry to Decay.";
             case pMnVoices: return "How many voices there are. The number also follows how much is going on in the sound.";
             case pMnUnrest: return "How much the voices drift and argue with each other.";
             case pMnSpread: return "How far across the stereo field the voices stand.";

@@ -101,7 +101,7 @@ namespace cfx
         double sr = 48000.0, win = 1440.0;
         double Tcur = 15000.0, Tt = 15000.0, fb = 0.5, drift = 0.2, decayN = 0.3, spawnN = 0.3, mix = 0.4, lifeS = 3.0;
         double gate = 1.0, holdoff = 0.0, winLeft = 0.0, ts = 10.0, envOut = 0.0;
-        double rotIn = 0.0;                                   // from the Corruption Binding
+        double rotIn = 0.0;                                   // from the Decay Binding
         double omGhosts = 0.0, omAge = 0.0;
 
         void prepare (double s)
@@ -178,7 +178,7 @@ namespace cfx
     };
 
     //==========================================================================
-    // Corruption (distortion): the transfer curve is damaged by the sound that passes through it.
+    // Decay (distortion): the transfer curve is damaged by the sound that passes through it.
     struct CorrInv
     {
         static constexpr int NT = 129;
@@ -427,7 +427,7 @@ namespace cfx
         sk::Biquad band[NB], peakL[NB], peakR[NB], shelfL, shelfR, lpL, lpR, lp2L, lp2R;
         sk::Env env[NB];
         double sr = 48000.0, cut[NB] {}, lastCut[NB] {}, hideN = 0.5, focusN = 0.6, mix = 1.0, aperture = 0.7, colour = 0.5;
-        double rotIn = 0.0;                                     // from the Corruption Binding
+        double rotIn = 0.0;                                     // from the Decay Binding
         double omConcealed = 0.0, omAperture = 0.7;
         static constexpr double fc[NB] = { 120.0, 300.0, 700.0, 1600.0, 3600.0, 8000.0 };
 
