@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.0 | Gauntlet | 1.5.0 |
-| Upmix71 | 1.3.0 | Castbound | 1.3.0 |
-| Matterize | 1.3.1 | Leviathan | 1.5.0 |
-| Warband | 1.5.0 | Loot | 1.2.0 |
-| Beastiary | 1.4.0 | Lich | 1.7.0 |
+| QuickSolo71 | 1.3.0 | Gauntlet | 1.6.0 |
+| Upmix71 | 1.3.0 | Castbound | 1.4.0 |
+| Matterize | 1.3.1 | Leviathan | 1.6.0 |
+| Warband | 1.5.0 | Loot | 1.3.0 |
+| Beastiary | 1.4.0 | Lich | 1.8.0 |
 | Siegecraft | 1.11.0 | | |
-| Haunt | 1.3.1 | Portal | 1.4.0 |
+| Haunt | 1.3.1 | Portal | 1.5.0 |
 | Incant | 1.2.0 | Gnomicide | 1.4.0 |
 | Hearth | 1.4.0 | Mimic | 1.6.0 |
 | Weathercaller | 1.3.1 | Bonecrawl | 1.7.0 |
@@ -39,11 +39,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | GoblinGate | 1.3.0 |
 | | | Bramble | 1.1.0 |
 | | | Polymorph | 1.8.0 |
-| Descent | 1.3.0 | SirLongbody | 1.3.0 |
+| Descent | 1.3.1 | SirLongbody | 1.3.0 |
 | Legion | 2.5.0 | Corruption | 1.3.0 |
-| Inferno | 1.3.0 | Congregation | 1.4.0 |
+| Inferno | 1.3.1 | Congregation | 1.4.0 |
 | Liturgy | 1.2.1 | Ono | 1.2.0 |
-| Harbinger | 1.4.1 | Grindstone | 1.2.0 |
+| Harbinger | 1.5.0 | Grindstone | 1.2.0 |
 | | | Tongues | 1.2.0 |
 | | | Ouroboros | 1.3.0 |
 | | | Farcall | 1.4.0 |
@@ -68,6 +68,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Harbinger 1.5.0**: ring knobs replace the gem knobs in the Book frame; the knob row is taller (map 340, knobs 124). Opt-out: none, shared kit.
+- **Inferno 1.3.1**: ring knobs replace the gem knobs in the Book frame; the knob row is taller (map 340, knobs 124). Opt-out: none, shared kit.
+- **Descent 1.3.1**: ring knobs replace the gem knobs in the Book frame; the knob row is taller (map 340, knobs 124). Opt-out: none, shared kit.
+- **Portal 1.5.0**: ring knobs replace the gem knobs in the Book frame; the knob row is taller (map 340, knobs 124). Opt-out: none, shared kit.
+- **Loot 1.3.0**: ring knobs replace the gem knobs in the Book frame; the knob row is taller (map 340, knobs 124). Opt-out: none, shared kit.
+- **Lich 1.8.0**: ring knobs replace the gem knobs in the Book frame; the knob row is taller (map 340, knobs 124). Opt-out: none, shared kit.
+- **Leviathan 1.6.0**: ring knobs replace the gem knobs in the Book frame; the knob row is taller (map 340, knobs 124). Opt-out: none, shared kit.
+- **Gauntlet 1.6.0**: ring knobs replace the gem knobs in the Book frame; the knob row is taller (map 340, knobs 124). Opt-out: none, shared kit.
+- **Castbound 1.4.0**: ring knobs replace the gem knobs in the Book frame; the knob row is taller (map 340, knobs 124). Opt-out: none, shared kit.
 - **Plate 1.2.0**: **sample based, if you want it**: three banks of up to four of your own recordings (LOAD CONTACTS, LOAD RUSTLE and LOAD CREAKS in the settings, CLEAR MY SOUNDS to go back) play instead of the synthesised sound: contacts are played at a pitch and level set by Weight, Effort and the gear; rustle is played as grains of your recordings under the movement; creaks are played whole. New parameter Your Sounds (default 100%) blends between your sounds and the built-in ones (0 is exactly as before; a bank with nothing loaded always uses the built-in sound). Your sounds are saved with the session and used in the exported variations. New test `tests/t_samples.cpp` (each bank is heard, Your Sounds 0 is the old sound, finite and bounded); the old test passes. Syntax-checked against JUCE. No recordings ship with it.
 - **Masonry 1.4.0**: Open air walls (west, east, north, south) are no longer silent: they send back a faint, dull echo from a far wall, trees or buildings 24 m further out (reflectance 55%, rounded off above 3 kHz), so a courtyard or a cave mouth has an echo. The listener and source stay inside the room. New test (open air walls echo late and faintly; closed rooms unchanged); the old tests pass.
 - **Conflux 1.7.1**: the Grimoire (preset browser) has no search box either; categories and favourites remain.

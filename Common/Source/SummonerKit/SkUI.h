@@ -453,6 +453,37 @@ namespace sk::ui
     }
 
     // Batch II gem knob: a faceted octagon inside a ring of pips that light up.
+    // Ring knob (Book II/III/IV frame): a thin value arc round a dark disc, a bead on the arc, the pointer inside.
+    inline void ringKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot)
+    {
+        constexpr float a0 = juce::MathConstants<float>::pi * 1.25f, a1 = juce::MathConstants<float>::pi * 2.75f;
+        pos = juce::jlimit (0.0f, 1.0f, pos);
+        const float a = a0 + pos * (a1 - a0), ar = r + 3.0f;
+        g.setColour (skc::panel);
+        g.fillEllipse (c.x - r + 4.0f, c.y - r + 4.0f, (r - 4.0f) * 2.0f, (r - 4.0f) * 2.0f);
+        g.setColour (skc::line.withAlpha (0.7f));
+        g.drawEllipse (c.x - r + 4.0f, c.y - r + 4.0f, (r - 4.0f) * 2.0f, (r - 4.0f) * 2.0f, 1.0f);
+        juce::Path track, val;
+        track.addCentredArc (c.x, c.y, ar, ar, 0.0f, a0, a1, true);
+        g.setColour (skc::border);
+        g.strokePath (track, juce::PathStrokeType (3.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        if (pos > 0.002f)
+        {
+            val.addCentredArc (c.x, c.y, ar, ar, 0.0f, a0, a, true);
+            g.setColour ((hot ? skc::brass.brighter (0.25f) : skc::brass).withAlpha (0.25f));
+            g.strokePath (val, juce::PathStrokeType (7.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour (hot ? skc::brass.brighter (0.25f) : skc::brass);
+            g.strokePath (val, juce::PathStrokeType (3.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        g.setColour (skc::text);
+        g.fillEllipse (c.x + ar * std::sin (a) - 3.5f, c.y - ar * std::cos (a) - 3.5f, 7.0f, 7.0f);
+        g.setColour (skc::bg);
+        g.drawEllipse (c.x + ar * std::sin (a) - 3.5f, c.y - ar * std::cos (a) - 3.5f, 7.0f, 7.0f, 1.2f);
+        g.setColour (skc::text.withAlpha (0.9f));
+        g.drawLine (c.x + (r - 4.0f) * 0.30f * std::sin (a), c.y - (r - 4.0f) * 0.30f * std::cos (a),
+                    c.x + (r - 4.0f) * 0.72f * std::sin (a), c.y - (r - 4.0f) * 0.72f * std::cos (a), 2.0f);
+    }
+
     inline void gemKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot)
     {
         constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;
@@ -635,7 +666,7 @@ namespace sk::ui
 
             if (skc::codex)
             {
-                gemKnob (g, c, r, pos, hot);
+                ringKnob (g, c, r, pos, hot);
                 return;
             }
 
@@ -1497,8 +1528,8 @@ namespace sk::ui
         static constexpr int knobH = 108, pagesY = 64 + knobH + 42, pagesH = 536 - pagesY;
         // Batch II codex frame: pages on the left, the map on the right, gem knobs under the map
         static inline const juce::Rectangle<int> cxPanel { 20, 64, 302, 472 };
-        static inline const juce::Rectangle<int> cxMap   { 340, 64, 540, 360 };
-        static inline const juce::Rectangle<int> cxKnobs { 340, 432, 540, 104 };
+        static inline const juce::Rectangle<int> cxMap   { 340, 64, 540, 340 };
+        static inline const juce::Rectangle<int> cxKnobs { 340, 412, 540, 124 };
 
         Editor (SkProcessorBase& p, EditorSpec s)
             : proc (p), spec (std::move (s)), presetBar (p)
