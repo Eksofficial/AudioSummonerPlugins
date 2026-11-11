@@ -188,6 +188,7 @@ juce::Rectangle<float> GauntletStage::offerLater() const { return { kCx - 46.0f,
 // Input
 void GauntletStage::strike (int lane, bool down)
 {
+    return;   // the Familiar plays; the player does not
     if (lane < 0 || lane >= kAllLanes) return;
     typed.postEvent (evStrike, (float) lane, down ? 1.0f : 0.0f);
 }
@@ -1117,7 +1118,7 @@ void GauntletRunPanel::paint (juce::Graphics& g)
 GauntletEditor::GauntletEditor (GauntletProcessor& p)
     : Editor (p, { "Gaunt", "let", "a rhythm run on your own track",
                    "GAUNTLET", "A RHYTHM RUN ON YOUR OWN TRACK",
-                   { "RUN", "CHART", "PLAY", "WISP", "FIRE", "FURY", "PERKS", "OUT" }, sk::ui::Emblem::rune, 1 }),
+                   { "CHART", "WISP", "FIRE", "OUT" }, sk::ui::Emblem::rune, 1 }),
       typed (p), stage (p)
 {
     setMap (stage);
@@ -1126,98 +1127,60 @@ GauntletEditor::GauntletEditor (GauntletProcessor& p)
     knob (pFsMix, "Well");
     knob (pCdMix, "Brazier");
     knob (pDcMix, "Bones");
-    knob (pSkill, "Familiar");
     knob (pMix, "Dry/Wet");
     knob (pOutput, "Output");
 
-    // RUN
-    heading (0, "TAKES");
-    custom (0, std::make_unique<GauntletTakes> (p), GauntletTakes::kHeight);
-    heading (0, "THE RUN");
-    custom (0, std::make_unique<GauntletRunPanel> (p), GauntletRunPanel::kHeight);
-
     // CHART
-    heading (1, "LOOKAHEAD");
-    choices (1, pLookahead, 4);
-    toggle (1, pPredict, "Prediction (zero latency)");
-    heading (1, "SENSITIVITY");
-    row (1, pSensWisp, "Wisp");
-    row (1, pSensWell, "Well");
-    row (1, pSensBrazier, "Brazier");
-    row (1, pSensBones, "Bones");
-    heading (1, "BANDS");
-    row (1, pEdgeWisp, "Wisp above");
-    row (1, pEdgeWell, "Well above");
-    row (1, pEdgeBrazier, "Brazier below");
-    row (1, pEdgeBones, "Bones around");
-
-    // PLAY
-    heading (2, "THE FAMILIAR");
-    toggle (2, pFamiliar, "Familiar plays");
-    row (2, pSkill, "Skill");
-    heading (2, "YOU");
-    row (2, pOffset, "Input Offset");
-    heading (2, "TAKE");
-    choices (2, pTake, 4);
-    note (2, "Keys D F J K strike the four lanes as the rings reach the gold line (click the map first so it hears the keys); "
-             "a click on a lane strikes too. Hold for held notes. Drag on the Well lane, or right-drag anywhere, to steer its path. "
-             "Space strikes the ??? lane while the Hungering Rune is awake. If your strikes land late, raise Input Offset.", 6);
+    heading (0, "LOOKAHEAD");
+    choices (0, pLookahead, 4);
+    toggle (0, pPredict, "Prediction (zero latency)");
+    heading (0, "SENSITIVITY");
+    row (0, pSensWisp, "Wisp");
+    row (0, pSensWell, "Well");
+    row (0, pSensBrazier, "Brazier");
+    row (0, pSensBones, "Bones");
+    heading (0, "BANDS");
+    row (0, pEdgeWisp, "Wisp above");
+    row (0, pEdgeWell, "Well above");
+    row (0, pEdgeBrazier, "Brazier below");
+    row (0, pEdgeBones, "Bones around");
+    note (0, "The Familiar plays the run for you, perfectly: it finds the hits in your track and strikes them on the four lanes. "
+             "Sensitivity and the bands decide which hits go to which lane.", 3);
 
     // WISP (Wisp and Well)
-    heading (3, "WISP (ECHO)");
-    toggle (3, pRcSync, "Sync to Tempo");
-    choices (3, pRcDiv, 4);
-    row (3, pRcEcho, "Echo (free)");
-    row (3, pRcGrain);
-    row (3, pRcFeedback, "Feedback");
-    row (3, pRcTone, "Tone");
-    row (3, pRcMix, "Mix");
-    heading (3, "WELL (FILTER)");
-    choices (3, pFsType, 3);
-    row (3, pFsDepth);
-    row (3, pFsRes);
-    row (3, pFsMix, "Mix");
+    heading (1, "WISP (ECHO)");
+    toggle (1, pRcSync, "Sync to Tempo");
+    choices (1, pRcDiv, 4);
+    row (1, pRcEcho, "Echo (free)");
+    row (1, pRcGrain);
+    row (1, pRcFeedback, "Feedback");
+    row (1, pRcTone, "Tone");
+    row (1, pRcMix, "Mix");
+    heading (1, "WELL (FILTER)");
+    choices (1, pFsType, 3);
+    row (1, pFsDepth);
+    row (1, pFsRes);
+    row (1, pFsMix, "Mix");
 
     // FIRE (Brazier and Bones)
-    heading (4, "BRAZIER (HEAT)");
-    row (4, pCdHeat);
-    row (4, pCdBoil);
-    row (4, pCdCool);
-    row (4, pCdTone, "Tone");
-    row (4, pCdMix, "Mix");
-    heading (4, "BONES (STUTTER)");
-    row (4, pDcSmooth);
-    row (4, pDcMix, "Mix");
-    note (4, "Heat picks the Brazier's tier: tube, fuzz, wavefold, bitcrush; too much and it chokes. Three Bones strikes in a row "
-             "cast a rune (reverse, ratchet, tape stop, pitch dive), chosen by the pattern you played.", 3);
-
-    // FURY
-    heading (5, "FURY LAYERS");
-    toggle (5, pFuryWidth);
-    toggle (5, pFuryBloom);
-    toggle (5, pFuryDrive);
-    toggle (5, pFuryHalo);
-    toggle (5, pAscension);
-    toggle (5, pFall);
-    row (5, pToneMove);
-    note (5, "Every 6 hits in a row climb one streak tier (up to 8). Tier 2 widens, 3 blooms into reverb, 4 adds a parallel "
-             "drive, 6 an octave halo, 8 is Ascension: all lanes strike together for 8 beats. A broken streak falls.", 4);
-
-    // PERKS
-    heading (6, "PERKS");
-    for (int k = 0; k < kNumPerks; ++k) toggle (6, pPerkGhost + k);
-    heading (6, "??? (THE HUNGERING RUNE)");
-    row (6, pRnEat, "Devour");
-    row (6, pRnMix, "Mix");
-    note (6, "Perks are won after cleared rounds (or switched on here). They are parameters, so renders hear them.", 2);
+    heading (2, "BRAZIER (HEAT)");
+    row (2, pCdHeat);
+    row (2, pCdBoil);
+    row (2, pCdCool);
+    row (2, pCdTone, "Tone");
+    row (2, pCdMix, "Mix");
+    heading (2, "BONES (STUTTER)");
+    row (2, pDcSmooth);
+    row (2, pDcMix, "Mix");
+    note (2, "Heat picks the Brazier's tier: tube, fuzz, wavefold, bitcrush; too much and it chokes.", 2);
 
     // OUT
-    heading (7, "OUTPUT");
-    row (7, pWidth);
-    row (7, pMix);
-    row (7, pOutput);
-    row (7, pCeiling);
-    outputSection (7);
+    heading (3, "OUTPUT");
+    row (3, pWidth);
+    row (3, pMix);
+    row (3, pOutput);
+    row (3, pCeiling);
+    outputSection (3);
 
     finish();
 }
@@ -1229,7 +1192,6 @@ void GauntletEditor::footer (juce::StringArray& labels, juce::StringArray& value
     labels.add ("TEMPO"); values.add (have ? juce::String (juce::roundToInt (v.bpm)) + " BPM" : "-");
     const double sr = juce::jmax (1.0, typed.engineSampleRate());
     labels.add ("LATENCY"); values.add (have ? juce::String (juce::roundToInt (v.latency * 1000.0 / sr)) + " ms" : "-");
-    labels.add ("TAKE"); values.add (juce::String (kRoman[juce::jlimit (0, 3, (int) std::lround (typed.getParam (pTake)))]));
-    rightLabel = "SCORE";
-    rightValue = have ? fmtNum (v.score) : juce::String ("0");
+    rightLabel = "LANES";
+    rightValue = "4";
 }

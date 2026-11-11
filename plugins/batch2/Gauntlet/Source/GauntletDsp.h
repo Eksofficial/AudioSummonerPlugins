@@ -170,8 +170,8 @@ namespace gnt
             const StepCtx cx = ctx();
             switch (type)
             {
-                case evStrike:       cond.playerStrike ((int) std::lround (a), b > 0.5f, board, cx); break;
-                case evSteer:        cond.playerSteer (sk::clampd (a, 0.0, 1.0), b > 0.5f, cx); break;
+                case evStrike:       break; // (player strikes are ignored) cond.playerStrike ((int) std::lround (a), b > 0.5f, board, cx); break;
+                case evSteer:        break; // (the player does not steer)
                 case evPickPerk:     cond.run.pick ((int) std::lround (a)); break;
                 case evDismissOffer: cond.run.dismissOffer(); break;
                 case evTakeRecord:   cond.setRecord (a > 0.5f, cx); break;
@@ -284,8 +284,8 @@ namespace gnt
             wisp0.ghostPerk = (perks & (1u << perkGhostEcho)) != 0;
             wisp0.tidePerk = (perks & (1u << perkPitchTide)) != 0;
 
-            familiar = v[pFamiliar] > 0.5f;
-            skill = v[pSkill] / 100.0;
+            familiar = true;     // the Familiar always plays, at full skill; the player does not
+            skill = 1.0;
             offsetS = v[pOffset] * 0.001;
             take = std::max (0, std::min (TakeBank::kTakes - 1, (int) std::lround (v[pTake])));
 

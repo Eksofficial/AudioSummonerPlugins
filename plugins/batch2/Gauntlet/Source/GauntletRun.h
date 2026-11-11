@@ -510,7 +510,7 @@ namespace gnt
                     offer[(size_t) offerCount++] = cand[k];
                     cand[k] = cand[--nc];
                 }
-                offerOpen = offerCount > 0;
+                offerOpen = false;   // no perk offers: the player does not play
             }
         }
 
