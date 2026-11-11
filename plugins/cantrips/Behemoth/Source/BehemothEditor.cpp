@@ -157,19 +157,11 @@ BehemothEditor::BehemothEditor (BehemothProcessor& p)
     bar (pDeep);
     button ("HEAR THE WEIGHT", [this] { typed.setParamFromUi (pSubOnly, typed.getParam (pSubOnly) > 0.5f ? 0.0f : 1.0f); });
     underButton (pRange);
-    settingPage ("Notes");
+    // (simplified in 1.5: Bite, Shape, Sustain, Wobble, Drive, Floor, Low Fold, Gate and Phase are set by the presets and no longer shown)
+    settingPage ("Tone");
     setting (pUp);
-    setting (pBite);
     setting (pGrit);
-    setting (pShape);
-    setting (pSustain);
-    setting (pWobble);
-    setting (pDrive);
     setting (pRange);
-    setting (pFloor);
-    setting (pFold);
-    setting (pGate);
-    setting (pPhase);
     settingPage ("Output");
     setting (pLock);
     setting (pSubOnly);

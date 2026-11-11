@@ -23,7 +23,7 @@ namespace bhm
         sk::cont   ("deep",    "Deep",       0.0f, 150.0f, 1.0f, 40.0f, 0, "%"),
         sk::cont   ("up",      "Octave Up",  0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
         sk::cont   ("bite",    "Bite",       0.0f, 100.0f, 1.0f, 0.0f,  0, "%"),
-        sk::cont   ("grit",    "Grit",       0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
+        sk::cont   ("grit",    "Grit",       0.0f, 100.0f, 1.0f, 10.0f, 0, "%"),
         sk::cont   ("range",   "Range",      50.0f, 500.0f, 1.0f, 160.0f, 0, "Hz", 160.0f),
         sk::cont   ("floor",   "Floor",      20.0f, 60.0f, 1.0f, 24.0f, 0, "Hz"),
         sk::cont   ("fold",    "Low Fold",   0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),

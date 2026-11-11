@@ -57,7 +57,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.1.0 |
 | | | Conflux | 1.4.0 |
 | | | Vessel | 1.0.0 |
-| DownmixCheck | 1.1.0 | Behemoth | 1.4.0 |
+| DownmixCheck | 1.1.0 | Behemoth | 1.5.0 |
 | Loudmark | 1.2.0 | Sporedom | 1.2.0 |
 | Masonry | 1.3.0 | | |
 | Hollow | 1.2.0 | | |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Behemoth 1.5.0**: simplified: only Octave Up, Grit and Range (Tone page) and Level Lock, Weight Only, Delta, Output, Ceiling (Output page) are shown beside Weight, Sub and Deep; Bite, Shape, Sustain, Wobble, Drive, Floor, Low Fold, Gate and Phase are set by the presets only (parameters unchanged); Grit defaults to 10%. The engine itself is unchanged (its 75 offline checks pass): if it still sounds bad, tell me on what kind of material (voice, kick, mix) so I can work on that case.
 - **Quarrel 1.3.0**: impacts reworked: each resonance is now a cluster of three inharmonic modes (instead of one pure tone, which beeped), with a stronger broadband knock; up to 16 modes per impact. Offline test passes; how it sounds is for your ears.
 - **Congregation 1.4.0**: Your Voice is low and creepy: everyone sings at least an octave under the recording and nobody above it (before, the recording stayed near its own pitch, which made imported samples thin and high). Offline test passes.
 - **Masonry 1.3.0**: an **ALL WALLS...** button sets all six surfaces to one material; 10 more room presets (Stone Stairwell, Library, Dungeon Cell, Chapel, Ship's Hold, Bathhouse, Cathedral Nave, Padded Booth, Warehouse, Marble Bath). Masonry has no openings or coupled room, so the Hollow changes for those (coupled room in the top view, sound in the chamber, opening echoes) do not apply; if you want them in Masonry as early reflections, say so. The editor was not compiled.
