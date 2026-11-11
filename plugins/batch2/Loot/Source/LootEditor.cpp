@@ -360,19 +360,26 @@ LootEditor::LootEditor (LootProcessor& p)
     knob (pSparkle);
     knob (pShimmer);
 
+    // LOOT: what it is, how it is tuned, how it is played, and a way to get another take
     heading (0, "KIND");
     choices (0, pKind, 4);
     // (Rarity, Speed, Chime, Sparkle and Shine live on the big knobs only)
+    note (0, "Kind is what the pickup is. The big knobs under the map set how rare it feels (Rarity), how fast it plays (Speed), and how much "
+             "Chime, Sparkle and Shimmer are in it.", 4);
     heading (0, "TUNING");
     row (0, pRoot);
     heading (0, "TRIGGER");
     choices (0, pTrigger, 2);
     button (0, "PLAY", [this] { typed.sendCommand (cmdPlay); });
+    heading (0, "ANOTHER TAKE");
+    row (0, pSeed);
+    button (0, "RESEED", [this] { typed.reroll(); });
 
-    heading (1, "LAYERS");
-    row (1, pSeed);
+    // LAYERS: the extra layers, and your own sounds
+    heading (1, "EXTRA LAYERS");
     row (1, pSub);
     row (1, pRetro);
+    note (1, "Sub adds a low thump under the pickup. Retro turns it into an 8-bit chirp.", 2);
     heading (1, "YOUR SOUND");
     button (1, "LOAD SOUND...", [this] { map.browse(); });
     button (1, "ARM: NEXT INPUT HIT", [this] { typed.sendCommand (cmdArm); });
@@ -390,7 +397,6 @@ LootEditor::LootEditor (LootProcessor& p)
     row (2, pOutput);
     row (2, pCeiling);
     outputSection (2);
-    button (2, "RESEED", [this] { typed.reroll(); });
 
     finish();
 }

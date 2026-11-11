@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.3.0 | Gauntlet | 1.5.0 |
 | Upmix71 | 1.3.0 | Castbound | 1.3.0 |
 | Matterize | 1.3.1 | Leviathan | 1.5.0 |
-| Warband | 1.5.0 | Loot | 1.1.0 |
+| Warband | 1.5.0 | Loot | 1.2.0 |
 | Beastiary | 1.4.0 | Lich | 1.7.0 |
 | Siegecraft | 1.11.0 | | |
 | Haunt | 1.3.0 | Portal | 1.3.0 |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Loot 1.2.0**: the first two pages are reorganised so nothing is crowded or empty: LOOT now holds Kind, Tuning, Trigger with PLAY, and Another Take (Seed and RESEED); LAYERS holds Sub, Retro, your sound and your own layers; both have a short note saying what the big knobs do. This is a layout guess made without seeing the window: send a screenshot if it is still wrong.
 - **Farcall 1.3.1**: fixed a compile error found by a syntax check of all 28 editors changed in this review pass against JUCE 8.0.6 (the Motion settings used a drawer call the Rite editor does not have). That was the only error; nothing was linked or run.
 - **Behemoth 1.6.0**: engine change aimed at the rumble: a **purity** measure (how steadily the tracked phase turns) now holds the added notes back while the pitch is unsteady (a chord, a full mix, noise), so only a clear single note gets a sub; a pure tone is unchanged. All 75 offline checks pass; whether this fixes what you heard is for your ears (tell me what material).
 - **Harbinger 1.4.0**: first step towards a synth and sample tool: **four Synth layers** (A to D, 44 new parameters) in the render, each with a source (noise, saw, square or your own sound), when it plays (rises to the hit, or starts with it and dies away), a low, band or high-pass filter that sweeps between two cutoffs, a pitch that glides between two frequencies, an angle round you, a level and a time; a new SYNTH tab with the four layers and their controls; four presets. New test `tests/t_synth.cpp` (every source, timing and filter makes sound, is bounded, your sound plays, the render repeats); the old engine test passes. Not done: clicking a layer in the timeline does not open its settings yet, the macro knobs and the buttons and tabs are not redone. The editor was not compiled.
