@@ -387,12 +387,11 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
         msgTicks = 30;
     };
 
-    settingPage ("Motion");
     setting (pMotion, "Motion");
     setting (pSpeed, "Speed");
     setting (pClosest, "Closest");
     setting (pDoppler, "Doppler");
-    settingPage ("Output");
+    settingsPage();
     setting (pMatch, "Match levels");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");

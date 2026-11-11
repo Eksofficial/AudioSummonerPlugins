@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.4.0 | Grindstone | 1.2.0 |
 | | | Tongues | 1.2.0 |
 | | | Ouroboros | 1.3.0 |
-| | | Farcall | 1.3.0 |
+| | | Farcall | 1.3.1 |
 | | | Penrose | 1.1.0 |
 | | | Changeling | 1.2.0 |
 | | | Wayfarer | 1.1.0 |
@@ -68,6 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
+- **Farcall 1.3.1**: fixed a compile error found by a syntax check of all 28 editors changed in this review pass against JUCE 8.0.6 (the Motion settings used a drawer call the Rite editor does not have). That was the only error; nothing was linked or run.
 - **Behemoth 1.6.0**: engine change aimed at the rumble: a **purity** measure (how steadily the tracked phase turns) now holds the added notes back while the pitch is unsteady (a chord, a full mix, noise), so only a clear single note gets a sub; a pure tone is unchanged. All 75 offline checks pass; whether this fixes what you heard is for your ears (tell me what material).
 - **Harbinger 1.4.0**: first step towards a synth and sample tool: **four Synth layers** (A to D, 44 new parameters) in the render, each with a source (noise, saw, square or your own sound), when it plays (rises to the hit, or starts with it and dies away), a low, band or high-pass filter that sweeps between two cutoffs, a pitch that glides between two frequencies, an angle round you, a level and a time; a new SYNTH tab with the four layers and their controls; four presets. New test `tests/t_synth.cpp` (every source, timing and filter makes sound, is bounded, your sound plays, the render repeats); the old engine test passes. Not done: clicking a layer in the timeline does not open its settings yet, the macro knobs and the buttons and tabs are not redone. The editor was not compiled.
 - **Conflux 1.7.0**: the three step rows in the Sigils tab are now **Patterns**, independent of any Invocation (18 new parameters): each has 16 steps, a step length, and chooses what it drives: Off, the Stammer's steps, the Halt's stops, the Tremor's shape, or **any control** (target and depth, with smoothing). The old per-effect sequences still work when a Pattern is Off, so earlier presets are unchanged. New test group 10 passes (a Pattern swings Veil Hide 20 to 70; Patterns lend their steps to Halt, Stammer and Tremor). Editor not compiled.
