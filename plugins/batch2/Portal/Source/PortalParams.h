@@ -15,16 +15,26 @@ namespace prt
         pDoppler, pRoom, pWidth, pOutput, pCeiling,
         // 1.4: the crossing makes its own sound, and comes out somewhere else
         pPull, pRise, pWorm, pExitDir, pExitDist,
+        // 1.6: Crossing as a transition (one-shot automation, your sound, render and drag out)
+        pTLen, pTUnit, pTBars, pTCurve, pTDir, pStartHost, pSource, pSoundLoop, pRenderBin,
         kNumParams
     };
 
-    enum Command { cmdTeleport = 0 };
+    // cmdCross is the same command as cmdTeleport: the one CROSS button plays the transition in Transition mode
+    // and the teleport in the other modes.
+    enum Command { cmdTeleport = 0, cmdCross = 0, cmdArm = 1 };
 
     // Hold: Crossing is where you set it. Loop: it swings in and out by itself.
     // Teleport: pulled in, held, thrown back (on the button, or on every input hit).
-    inline const char* const kModes[]    = { "Hold", "Loop", "Teleport", "Teleport on Hits" };
+    inline const char* const kModes[]    = { "Hold", "Loop", "Teleport", "Teleport on Hits", "Transition" };
     inline const char* const kRealms[]   = { "Void", "Drowned", "Ethereal", "Burning", "Mirror" };
     inline const char* const kSyncs[]    = { "Free", "1 Bar", "2 Bars", "4 Bars", "8 Bars", "16 Bars" };
+    inline const char* const kLenUnits[] = { "Seconds", "Bars" };
+    inline const char* const kCurves[]   = { "Linear", "Ease In", "Ease Out", "S-Curve", "Slam" };
+    inline const char* const kTDirs[]    = { "To the other world", "Back to our world", "There and back" };
+    inline const char* const kSources[]  = { "Input", "Your sound" };
+
+    inline sk::ParamInfo hidden (sk::ParamInfo p) { p.automatable = false; return p; }
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -51,7 +61,66 @@ namespace prt
         sk::cont   ("worm",       "Wormhole",      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("exitDir",    "Exit Direction", -180.0f, 180.0f, 1.0f, 70.0f, 0, "deg"),
         sk::cont   ("exitDist",   "Exit Distance", 0.4f, 28.0f, 0.01f, 5.0f, 2, "m", 6.0f),
+        // 1.6: the transition (appended: sessions saved before still load)
+        sk::cont   ("tlen",       "Transition Length", 0.5f, 30.0f, 0.01f, 4.0f, 2, "s", 6.0f),
+        sk::choice ("tunit",      "Length Unit",   kLenUnits, 0),
+        sk::cont   ("tbars",      "Bars",          1.0f, 16.0f, 1.0f, 4.0f, 0, "bars"),
+        sk::choice ("tcurve",     "Curve",         kCurves, 3),
+        sk::choice ("tdir",       "Transition Direction", kTDirs, 0),
+        sk::toggle ("starthost",  "Start with Host", false),
+        sk::choice ("source",     "Source",        kSources, 0),
+        sk::toggle ("soundloop",  "Loop Sound",    true),
+        hidden (sk::toggle ("renderbin", "Render Binaural", false)),   // set only on the copy that is rendered for the drag-out chip
     };
+
+    //==========================================================================
+    // The transition, shared by the engine and the map so they always agree.
+    // Seconds of the whole transition (Bars use the host tempo, four beats to a bar).
+    inline double transitionSeconds (double lenS, int unit, double bars, double bpm)
+    {
+        return unit == 1 ? bars * 240.0 / (bpm > 1.0 ? bpm : 120.0) : lenS;
+    }
+
+    // One leg's shape: 0 at the start, 1 at the end.
+    inline double curveShape (int curve, double u)
+    {
+        u = u < 0.0 ? 0.0 : (u > 1.0 ? 1.0 : u);
+        switch (curve)
+        {
+            case 1:  return u * u;                              // ease in
+            case 2:  return 1.0 - (1.0 - u) * (1.0 - u);        // ease out
+            case 3:  return u * u * (3.0 - 2.0 * u);            // s-curve
+            case 4:                                             // slam: a slow build, then sudden
+            {
+                const double k = 0.82;
+                if (u < k) { const double w = u / k; return 0.18 * w * w * w; }
+                const double w = (u - k) / (1.0 - k);
+                return 0.18 + 0.82 * (1.0 - (1.0 - w) * (1.0 - w));
+            }
+            default: return u;
+        }
+    }
+
+    // Crossing (0 = our side, 1 = the far side) at u (0..1) through the transition.
+    // leg: 0 going across, 1 resting on the far side, 2 coming back.
+    struct TrPoint { double s; int leg; };
+    inline TrPoint transitionShape (int dir, int curve, double u, double holdFrac)
+    {
+        u = u < 0.0 ? 0.0 : (u > 1.0 ? 1.0 : u);
+        if (dir == 0) return { curveShape (curve, u), 0 };
+        if (dir == 1) return { 1.0 - curveShape (curve, u), 2 };
+        const double h = holdFrac < 0.0 ? 0.0 : (holdFrac > 0.9 ? 0.9 : holdFrac), m = (1.0 - h) * 0.5;
+        if (u < m)     return { curveShape (curve, u / m), 0 };
+        if (u < m + h) return { 1.0, 1 };
+        return { 1.0 - curveShape (curve, (u - m - h) / m), 2 };
+    }
+
+    // How much of the length There and back spends on the far side (Time Inside, at most 80 %).
+    inline double transitionHoldFrac (double holdS, double lenS)
+    {
+        const double f = holdS / (lenS > 0.05 ? lenS : 0.05);
+        return f > 0.8 ? 0.8 : f;
+    }
 
     inline const std::vector<sk::Preset>& presets()
     {
@@ -92,6 +161,15 @@ namespace prt
             { "Mirror Wormhole",       { { pRealm, 4 }, { pPull, 1.2f }, { pHold, 1.2f }, { pRise, 55 }, { pWorm, 90 }, { pExitDir, -150 }, { pExitDist, 9 } } },
             { "Arrive Behind You",     { { pRealm, 0 }, { pPull, 1.0f }, { pHold, 0.6f }, { pRise, 65 }, { pWorm, 100 }, { pExitDir, 180 }, { pExitDist, 1.2f }, { pGateDist, 10 } } },
             { "Stinger on Every Hit",  { { pMode, 3 }, { pRealm, 2 }, { pPull, 0.5f }, { pHold, 0.3f }, { pRise, 55 }, { pWorm, 35 }, { pExitDir, 90 }, { pExitDist, 4 } } },
+            // ---- 1.6: transitions (press CROSS, or drag the render to your track)
+            { "Gate Slam",             { { pMode, 4 }, { pRealm, 0 }, { pTLen, 2.5f }, { pTCurve, 4 }, { pTDir, 0 }, { pRise, 85 }, { pWorm, 20 }, { pGateDir, 0 }, { pGateDist, 6 }, { pWarp, 100 } } },
+            { "Burning Riser",         { { pMode, 4 }, { pRealm, 3 }, { pTLen, 6 }, { pTCurve, 1 }, { pTDir, 0 }, { pRise, 90 }, { pWorm, 0 }, { pGateDir, 20 }, { pGateDist, 5 }, { pWarp, 100 }, { pRoom, 15 } } },
+            { "Drowned Cut",           { { pMode, 4 }, { pRealm, 1 }, { pTLen, 1.2f }, { pTCurve, 3 }, { pTDir, 0 }, { pRise, 40 }, { pWorm, 30 }, { pGateDir, -30 }, { pGateDist, 7 }, { pWarp, 100 } } },
+            { "Mirror Flip",           { { pMode, 4 }, { pRealm, 4 }, { pTLen, 3 }, { pTCurve, 3 }, { pTDir, 2 }, { pHold, 0.8f }, { pRise, 55 }, { pWorm, 40 }, { pGateDir, 60 }, { pGateDist, 4 }, { pWarp, 100 } } },
+            { "Void Fade Out",         { { pMode, 4 }, { pRealm, 0 }, { pTLen, 8 }, { pTCurve, 2 }, { pTDir, 0 }, { pRise, 0 }, { pWorm, 0 }, { pGateDir, 0 }, { pGateDist, 12 }, { pWarp, 100 }, { pRoom, 40 } } },
+            { "There and Back",        { { pMode, 4 }, { pRealm, 2 }, { pTLen, 6 }, { pTCurve, 3 }, { pTDir, 2 }, { pHold, 1.5f }, { pRise, 60 }, { pWorm, 35 }, { pGateDir, 0 }, { pGateDist, 6 }, { pHeight, 20 } } },
+            { "Return to the Light",   { { pMode, 4 }, { pRealm, 0 }, { pTLen, 3 }, { pTCurve, 4 }, { pTDir, 1 }, { pRise, 70 }, { pWorm, 25 }, { pGateDir, 0 }, { pGateDist, 8 }, { pWarp, 100 } } },
+            { "Eight Bar Ascent",      { { pMode, 4 }, { pRealm, 2 }, { pTUnit, 1 }, { pTBars, 8 }, { pTCurve, 1 }, { pTDir, 0 }, { pRise, 80 }, { pWorm, 0 }, { pGateDir, 0 }, { pGateDist, 4 }, { pHeight, 40 }, { pWarp, 100 } } },
         };
         return p;
     }
@@ -100,8 +178,8 @@ namespace prt
     {
         switch (p)
         {
-            case pCrossing: return "How far across you are: 0 is our world, 100 is deep in the other realm, with the sound pulled in to the gate. Automate it.";
-            case pMode: return "Hold: Crossing stays where you set it. Loop: the sound swings in and out by itself. Teleport: pulled into the gate, held, thrown back (button, or on every input hit).";
+            case pCrossing: return "How far across you are: 0 is our world, 100 is deep in the other realm, with the sound pulled in to the gate. Automate it. In Transition mode it is the near side the transition starts from or comes back to.";
+            case pMode: return "Hold: Crossing stays where you set it. Loop: the sound swings in and out by itself. Teleport: pulled into the gate, held, thrown back (button, or on every input hit). Transition: CROSS plays one crossing of the length and curve you choose, and the result can be dragged out to your DAW.";
             case pRealm: return "What's on the other side of the gate. Crossing warps the sound.";
             case pWarp: return "How strongly the other realm changes the sound.";
             case pDir: return "Where the sound is: 0 ahead, negative left, positive right, 180 behind (drag it on the map).";
@@ -112,12 +190,21 @@ namespace prt
             case pOrbit: return "Spin the sound around you: whole turns per Loop Time (negative = the other way).";
             case pRate: return "How long one loop takes: the Orbit turns and the Loop mode swing (when not synced).";
             case pSync: return "Lock the loop to the host's tempo.";
-            case pHold: return "Teleport: how long the sound stays on the other side.";
+            case pHold: return "Teleport: how long the sound stays on the other side. Transition, There and back: how long it rests on the far side (at most 80 % of the length).";
             case pPull: return "How long the pull into the gate takes (the rise). The way back out takes half as long.";
             case pRise: return "How loud the sound the crossing makes is: a rise as it is pulled in, a hit as it crosses, and an arrival as it comes out. 0 is none (only your sound moves).";
             case pWorm: return "The wormhole: inside the crossing your sound is pitched down, smeared and sent round a tunnel; and it comes out at the Exit instead of where it went in, then drifts home. 0 is no tunnel and the same place.";
             case pExitDir: return "Where the sound comes out of the gate (0 ahead, 180 behind). Scaled by Wormhole.";
             case pExitDist: return "How far away it comes out. Scaled by Wormhole.";
+            case pTLen: return "How long the transition takes, in seconds (when Length Unit is Seconds).";
+            case pTUnit: return "Measure the transition in seconds or in bars of the host tempo (120 BPM when the host does not say).";
+            case pTBars: return "Bars of the host tempo the transition lasts (four beats to a bar), when Length Unit is Bars.";
+            case pTCurve: return "How Crossing moves: Linear; Ease In (slow start); Ease Out (slow end); S-Curve (slow at both ends); Slam (a slow build, then sudden).";
+            case pTDir: return "To the other world: 0 to 100 %. Back to our world: 100 to 0 %. There and back: across, rest on the far side for Time Inside, and back. Afterwards Crossing rests at the end value.";
+            case pStartHost: return "Start the transition by itself every time the host starts playing (Transition mode).";
+            case pSource: return "What goes through the gate in Transition mode: the track's input, or Your sound (drop a file on the map, or ARM and play it). The drag-out render always uses Your sound, or the built-in drone.";
+            case pSoundLoop: return "Your sound repeats while the transition runs, so a short sound lasts all the way across. Off: it plays once.";
+            case pRenderBin: return "";
             case pDoppler: return "Pitch bends as the sound flies towards or away from you.";
             case pRoom: return "How much of our world's room you hear (more as the sound gets farther away).";
             case pWidth: return "Keeps a stereo input wide instead of one point.";

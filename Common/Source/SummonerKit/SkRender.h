@@ -493,6 +493,9 @@ namespace sk::render
                 });
         }
 
+        // Something the render depends on that is not a parameter changed (the host tempo, the output layout): render again.
+        void touch() { dirty = true; quiet = 0; }
+
         bool hasSound() const { return hasOwn; }
         juce::String soundName() const
         {

@@ -161,6 +161,17 @@ flame; Mirror is backwards shards, metallic, with its side of the room flipped.
 **Teleport** (pulled into the gate, held for **Time Inside**, thrown back out;
 on the button) or **Teleport on Hits** (on every input hit). **Orbit** spins
 the sound around you, in whole turns per Loop Time, in any mode.
+**Transition** (a fifth Mode): CROSS plays Crossing as a one-shot event of a
+chosen **Length** (seconds, or **Bars** of the host tempo; 120 BPM when unknown),
+**Curve** (Linear, Ease In, Ease Out, S-Curve, Slam) and **Direction** (to the
+other world, back, or there and back, resting **Time Inside** on the far side).
+The Crossing sound (rise, hit, arrival) follows it. Afterwards Crossing rests at the
+end value (the Crossing knob is the near side). **Start with Host** begins it
+whenever the host starts. The sound is the input, or **Your sound** (Source: a
+dropped file, LOAD, or ARM; the built-in drone otherwise; Loop Sound repeats it
+across the transition). The map's **DRAG TRANSITION TO DAW** chip renders Your
+sound through the engine with the transition (stereo file, binaural when
+Headphones is on), like Castbound and Loot. Test: `Portal/tests/t_transition.cpp`.
 
 ## Renders
 Drag-out renders go to `Audio Summoner/Renders/<Plugin>` next to the presets

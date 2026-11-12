@@ -31,7 +31,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Warband | 1.6.1 | Loot | 1.6.0 |
 | Beastiary | 1.7.0 | Lich | 1.11.2 |
 | Siegecraft | 1.13.2 | | |
-| Haunt | 1.4.1 | Portal | 1.7.1 |
+| Haunt | 1.4.1 | Portal | 1.8.0 |
 | Incant | 1.3.1 | Gnomicide | 1.6.1 |
 | Hearth | 1.5.1 | Mimic | 1.8.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.9.1 |
@@ -65,6 +65,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.8.1 | | |
 
 ## Changelog
+
+### Portal 1.8.0: the crossing as a transition (2026-11-12, not built or auditioned yet)
+- **Mode "Transition"** (appended as the fifth Mode; the old four are unchanged): CROSS (the old teleport button, same command) plays a one-shot crossing over **Transition Length** (0.5 to 30 s, or 1 to 16 **Bars** of the host tempo) along a **Curve** (Linear, Ease In, Ease Out, S-Curve, Slam) in a **Direction** (To the other world, Back to our world, There and back; **Time Inside** is the hold for There and back, capped at 80 % of the length). The spiral, realm colour, air, doppler, room, Crossing Sound and Wormhole all follow Crossing. After it ends Crossing rests at the end value.
+- **Your sound:** a new **Source** (Input or Your sound) and **Loop Sound**. Your sound is a memory slot (drop a file on the map, click the card, or ARM; a finished ARM recording starts the crossing), saved with the session; the built-in fallback is a 2 s seamless drone. **Start with Host** runs the crossing when the host starts playing.
+- **Drag-out:** a "DRAG TRANSITION TO DAW" chip renders your sound (or the drone) through Portal with the transition parameters (stereo; binaural when Headphones is on; 5.1 and 7.1 files are not possible with the kit's WAV writer; 60 s cap including the tail).
+- **Window:** five tabs (CROSSING, PORTAL, WORLD, SOUND, OUTPUT); the map's top row is the sound card, the drag chip and one CROSS button, with a curve plot and the length along the bottom. 8 new presets: Gate Slam, Burning Riser, Drowned Cut, Mirror Flip, Void Fade Out, There and Back, Return to the Light, Eight Bar Ascent.
+- New parameters, all appended: `tlen`, `tunit`, `tbars`, `tcurve`, `tdir`, `starthost`, `source`, `soundloop`, `renderbin` (hidden, render only). Sessions and presets load as before. Kit: `OneShot::touch()` in `SkRender.h` (three lines, nothing else changes). Offline tests `tests/t_transition.cpp` (75 runs: 5 realms, 5 curves, 3 directions; no NaN, end values, lengths, seeds, presets) and the old `t_cross.cpp` pass.
 
 ### Harbinger 1.10.0: mute, solo and level per layer; four calmer pages (2026-11-12, not built or auditioned yet)
 - **Mute, Solo and Level for all 14 layers** (10 lanes and Synths A to D): 42 new parameters appended after `synD_time` (`noise_mute`, `noise_solo`, `noise_level` ... `synD_level`; Level -24 to +6 dB). If anything is soloed only the soloed layers sound (solo beats mute); a solo on a Synth whose source is Off is ignored; the gap wash and Own sound are silent under any solo. Muting skips no random draws, so the other layers are bit-identical with and without a mute (tested over all 14 layers in stereo and 7.1). The render, the audition and the dragged file all honour them. Existing parameter ids and order are unchanged, so sessions load.
