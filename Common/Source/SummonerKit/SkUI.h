@@ -1917,7 +1917,7 @@ namespace sk::ui
             const int w = (plateRect.getWidth() - (n - 1) * kPosterGap) / n;
             cu.x = cu.count * (w + kPosterGap);
             cu.w = w;
-            cu.y = art ? 78 : 34;
+            cu.y = art ? 74 : 34;
             ++cu.count;
             pages[(size_t) page].addPoster (name, subtitle, cu.x, w, posterPageH(), std::move (art));
         }
@@ -1926,10 +1926,10 @@ namespace sk::ui
         {
             auto& cu = posterCur[(size_t) page];
             auto k = std::make_unique<Knob> (proc, param, label);
-            const int h = diameter + 43;
-            k->setBounds (cu.x + 10, cu.y + 8, cu.w - 20, h);
+            const int h = diameter + 40;
+            k->setBounds (cu.x + 10, cu.y + 2, cu.w - 20, h);
             pages[(size_t) page].addAndMakeVisible (*k);
-            cu.y += h + 10;
+            cu.y += h + 6;
             auto* raw = k.get();
             posterOwned.push_back (std::move (k));
             return raw;
@@ -2066,7 +2066,7 @@ namespace sk::ui
             {
                 auto& cu = posterCur[(size_t) page];
                 int hh = h, adv = advance;
-                if (auto* r = dynamic_cast<Row*> (c.get())) { r->setStacked (true); hh = 32; adv = 36; }
+                if (auto* r = dynamic_cast<Row*> (c.get())) { r->setStacked (true); hh = 30; adv = 33; }
                 else if (auto* n = dynamic_cast<Note*> (c.get())) { hh = n->heightFor (cu.w - 20); adv = hh + 4; }
                 c->setBounds (cu.x + 10, cu.y, cu.w - 20, hh);
                 pg.addAndMakeVisible (*c);

@@ -30,16 +30,18 @@ BeastMap::BeastMap (BeastiaryProcessor& p) : MapBase (p), typed (p)
     setMouseCursor (juce::MouseCursor::UpDownLeftRightResizeCursor);
 }
 
-juce::Point<float> BeastMap::centre() const { return { getWidth() * 0.5f, getHeight() * 0.53f }; }
+// The plate is 860 x 212: option lists stand left and right, the pack plot fills the middle (a top view ellipse).
+namespace { constexpr float kRx = 175.0f, kRy = 88.0f; }
+
+juce::Point<float> BeastMap::centre() const { return { getWidth() * 0.5f, 108.0f }; }
 
 juce::Point<float> BeastMap::toScreen (float xm, float ym) const
 {
     const auto c = centre();
-    const float maxR = getHeight() * 0.47f - 8.0f;
     const float r = std::hypot (xm, ym);
     if (r < 1.0e-4f) return c;
-    const float rp = maxR * std::sqrt (juce::jmin (r, maxMetres) / maxMetres);
-    return { c.x + xm / r * rp, c.y - ym / r * rp };
+    const float rp = std::sqrt (juce::jmin (r, maxMetres) / maxMetres);
+    return { c.x + xm / r * rp * kRx, c.y - ym / r * rp * kRy };
 }
 
 void BeastMap::tick()
@@ -93,53 +95,25 @@ void BeastMap::tick()
     }
 }
 
-void BeastMap::drawBeast (juce::Graphics& g, int i, juce::Point<float> p, float h, float s, float a, float alpha, bool flying)
+void BeastMap::drawBeast (juce::Graphics& g, int i, juce::Point<float> p, float s, float a, float alpha)
 {
-    const auto tf = juce::AffineTransform::rotation (h).translated (p.x, p.y);
+    // a creature seen from above: a dark body and a pair of eyes that glow as it answers
+    const float k = juce::jlimit (0.6f, 1.5f, s / 6.5f);
+    const juce::Rectangle<float> body (p.x - 9.0f * k, p.y - 5.0f * k, 18.0f * k, 10.0f * k);
+    g.setColour (skc::bg.darker (0.4f).withAlpha (alpha));
+    g.fillEllipse (body);
+    g.setColour (skc::border.brighter (0.3f).withAlpha (alpha * 0.9f));
+    g.drawEllipse (body, 1.0f);
 
-    if (flying)
-    {
-        // shadow on the ground below, then the flyer with flapping wings
-        juce::Path shadow;
-        shadow.addEllipse (-s * 2.2f, -s * 0.8f, s * 4.4f, s * 1.6f);
-        g.setColour (juce::Colours::black.withAlpha (0.35f * alpha));
-        g.fillPath (shadow, juce::AffineTransform::rotation (h).translated (p.x + 10.0f, p.y + 14.0f));
-
-        const float flap = 0.35f + 0.65f * std::abs (std::sin ((float) time * (3.0f + 0.2f * (float) (i % 5)) + (float) i));
-        juce::Path wings;
-        wings.startNewSubPath (0.0f, -s * 0.4f);
-        wings.quadraticTo (-s * 2.0f, -s * 1.6f * flap, -s * 3.6f * flap, s * 0.3f);
-        wings.quadraticTo (-s * 1.6f, s * 0.1f, 0.0f, s * 0.6f);
-        wings.quadraticTo (s * 1.6f, s * 0.1f, s * 3.6f * flap, s * 0.3f);
-        wings.quadraticTo (s * 2.0f, -s * 1.6f * flap, 0.0f, -s * 0.4f);
-        wings.closeSubPath();
-        g.setColour (skc::rust.withAlpha (0.55f * alpha));
-        g.fillPath (wings, tf);
-    }
-
-    juce::Path body;
-    body.addEllipse (-s * 0.85f, -s * 0.6f, s * 1.7f, s * 2.6f);
-    juce::Path head;
-    head.addTriangle (-s * 0.75f, -s * 0.5f, s * 0.75f, -s * 0.5f, 0.0f, -s * 2.1f);
-    // ears
-    head.addTriangle (-s * 0.7f, -s * 0.9f, -s * 0.25f, -s * 1.0f, -s * 0.8f, -s * 1.6f);
-    head.addTriangle (s * 0.7f, -s * 0.9f, s * 0.25f, -s * 1.0f, s * 0.8f, -s * 1.6f);
-
-    const juce::Colour bodyCol = grimoire::on() ? skc::steel.darker (0.35f) : skc::steel.darker (0.2f);
-    g.setColour (bodyCol.withAlpha (alpha * (0.55f + 0.35f * a)));
-    g.fillPath (body, tf);
-    g.fillPath (head, tf);
-
-    // eyes glow as the creature answers
-    const juce::Point<float> e1 = juce::Point<float> (-s * 0.3f, -s * 1.15f).transformedBy (tf);
-    const juce::Point<float> e2 = juce::Point<float> ( s * 0.3f, -s * 1.15f).transformedBy (tf);
+    const juce::Point<float> e1 (p.x - 3.4f * k, p.y - 1.0f * k), e2 (p.x + 3.4f * k, p.y - 1.0f * k);
     if (a > 0.05f)
     {
-        glow (g, e1, s * (1.0f + 2.5f * a), skc::brass, 0.55f * a * alpha);
-        glow (g, e2, s * (1.0f + 2.5f * a), skc::brass, 0.55f * a * alpha);
+        glow (g, e1, k * (4.0f + 8.0f * a), skc::brass, 0.55f * a * alpha);
+        glow (g, e2, k * (4.0f + 8.0f * a), skc::brass, 0.55f * a * alpha);
     }
-    g.setColour (skc::spark.withAlpha (alpha * (0.25f + 0.75f * a)));
-    const float er = juce::jmax (1.0f, s * 0.2f);
+    const float breathe = 0.5f + 0.5f * std::sin ((float) time * 2.4f + (float) i * 1.9f);
+    g.setColour (skc::spark.withAlpha (juce::jlimit (0.0f, 1.0f, alpha * (0.5f + 0.25f * breathe + 0.5f * a))));
+    const float er = 1.5f * k;
     g.fillEllipse (e1.x - er, e1.y - er, er * 2.0f, er * 2.0f);
     g.fillEllipse (e2.x - er, e2.y - er, er * 2.0f, er * 2.0f);
 }
@@ -147,37 +121,56 @@ void BeastMap::drawBeast (juce::Graphics& g, int i, juce::Point<float> p, float 
 void BeastMap::paint (juce::Graphics& g)
 {
     beginClip (g);
-    grid (g);
     const auto c = centre();
-    const float maxR = getHeight() * 0.47f - 8.0f;
     const bool brood = view.formation == 4;
 
-    // ground: scattered grass tufts / bones, fixed
-    juce::Random tr (5150);
-    for (int i = 0; i < 60; ++i)
+    // a warm pool of light under the plot
     {
-        const float x = tr.nextFloat() * (float) getWidth(), y = tr.nextFloat() * (float) getHeight();
-        const float s = 2.0f + tr.nextFloat() * 3.0f;
-        g.setColour (skc::tree.withAlpha (0.55f));
-        g.drawLine (x, y, x - s * 0.5f, y - s, 1.0f);
-        g.drawLine (x, y, x + s * 0.4f, y - s * 1.1f, 1.0f);
+        const auto glowC = skc::grimoireAccent().glow;
+        g.setGradientFill (juce::ColourGradient (glowC.withAlpha (0.8f), c.x, c.y, glowC.withAlpha (0.0f), c.x + kRx + 20.0f, c.y, true));
+        g.fillEllipse (c.x - kRx - 15.0f, c.y - kRy - 10.0f, (kRx + 15.0f) * 2.0f, (kRy + 10.0f) * 2.0f);
     }
 
-    // distance rings
+    // cross hairs, then the distance rings as ellipses
+    {
+        const float dots[] = { 1.0f, 5.0f };
+        g.setColour (skc::border.withAlpha (0.55f));
+        g.drawDashedLine (juce::Line<float> (c.x, 18.0f, c.x, (float) getHeight() - 6.0f), dots, 2, 1.0f);
+        g.drawDashedLine (juce::Line<float> (c.x - kRx - 12.0f, c.y, c.x + kRx + 12.0f, c.y), dots, 2, 1.0f);
+    }
     for (float m : { 5.0f, 15.0f, 40.0f, 100.0f })
     {
-        const float r = maxR * std::sqrt (m / maxMetres);
-        dashedRing (g, c, r, 0.22f - m / 1200.0f);
-        ringLabel (g, { c.x + r * 0.71f + 4.0f, c.y - r * 0.71f }, juce::String (juce::roundToInt (m)) + " M");
+        const float f = std::sqrt (m / maxMetres);
+        juce::Path e, dashed;
+        e.addEllipse (c.x - kRx * f, c.y - kRy * f, kRx * f * 2.0f, kRy * f * 2.0f);
+        const float dashes[] = { 4.0f, 5.0f };
+        juce::PathStrokeType (1.0f).createDashedStroke (dashed, e, dashes, 2);
+        g.setColour (skc::brass.withAlpha (0.22f - m / 1200.0f));
+        g.fillPath (dashed);
+        ringLabel (g, { c.x + kRx * f * 0.71f + 4.0f, c.y - kRy * f * 0.71f }, juce::String (juce::roundToInt (m)) + " M");
+    }
+    g.setColour (skc::brass.withAlpha (0.5f));
+    g.setFont (grimoire::on() ? grimoire::display (11.0f) : skc::title (9.5f));
+    g.drawText ("FRONT", juce::Rectangle<float> (c.x - 40.0f, 5.0f, 80.0f, 14.0f), juce::Justification::centred, false);
+
+    // overhead: the flyers keep to an arch above you
+    if (brood)
+    {
+        juce::Path arch, dashed;
+        arch.addCentredArc (c.x, c.y - 14.0f, 70.0f, 30.0f, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, true);
+        const float dashes[] = { 2.0f, 4.0f };
+        juce::PathStrokeType (1.0f).createDashedStroke (dashed, arch, dashes, 2);
+        g.setColour (skc::brass.withAlpha (0.55f));
+        g.fillPath (dashed);
     }
 
     // follow pulse: the hunting ring tightens with your input
     if (haveView)
     {
         const float distM = view.dist * (1.0f - 0.5f * param (pFollow) / 100.0f * juce::jmin (pulse, 1.0f));
-        const float r = maxR * std::sqrt (juce::jmin (distM, maxMetres) / maxMetres);
+        const float f = std::sqrt (juce::jmin (distM, maxMetres) / maxMetres);
         g.setColour (skc::rust.withAlpha (0.10f + 0.35f * pulse));
-        g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 1.0f + 2.0f * pulse);
+        g.drawEllipse (c.x - kRx * f, c.y - kRy * f, kRx * f * 2.0f, kRy * f * 2.0f, 1.0f + 2.0f * pulse);
     }
 
     // paw prints
@@ -213,22 +206,47 @@ void BeastMap::paint (juce::Graphics& g)
             if (b.gain < 0.01f) continue;
             const float r = std::hypot (b.x, b.y);
             const float near = 1.0f - juce::jlimit (0.0f, 1.0f, std::sqrt (r / maxMetres));
-            const float scale = (4.6f + 2.6f * juce::jlimit (0.0f, 2.0f, -b.size)) * (0.55f + 0.55f * near) * (b.size > 0.5f ? 0.7f : 1.0f);
+            float scale = (4.6f + 2.6f * juce::jlimit (0.0f, 2.0f, -b.size)) * (0.55f + 0.55f * near) * (b.size > 0.5f ? 0.7f : 1.0f);
+            if (brood) scale *= 0.8f;
             const float a = act[(size_t) i];
-            if (a > 0.08f) glow (g, shown[(size_t) i], scale * (3.0f + 4.0f * a), skc::brass, 0.25f * a * b.gain);
-            drawBeast (g, i, shown[(size_t) i], heading[(size_t) i], scale, a, b.gain, brood);
+            auto at = shown[(size_t) i];
+            if (brood) at.y -= 14.0f;
+            if (a > 0.08f) glow (g, at, scale * (3.0f + 4.0f * a), skc::brass, 0.25f * a * b.gain);
+            drawBeast (g, i, at, scale, a, b.gain);
         }
     }
 
-    drawListener (g, c);
+    // you: a bright point in a gold ring
+    g.setColour (skc::brass.withAlpha (0.8f));
+    g.drawEllipse (c.x - 10.0f, c.y - 10.0f, 20.0f, 20.0f, 0.8f);
+    if (inNow > 0.02f)
+    {
+        const float pr = 12.0f + 18.0f * inNow;
+        g.setColour (skc::brass.withAlpha (0.45f * inNow));
+        g.drawEllipse (c.x - pr, c.y - pr, pr * 2.0f, pr * 2.0f, 1.2f);
+    }
+    g.setColour (skc::text);
+    g.fillEllipse (c.x - 5.0f, c.y - 5.0f, 10.0f, 10.0f);
 
-    // legend and hint
-    legend (g, { 12.0f, 12.0f }, { { skc::steel.darker (0.2f), 3.5f, false, juce::String (kFormations[juce::jlimit (0, 5, view.formation)]) + (brood ? " overhead" : "") },
-                                   { skc::spark, 2.0f, false, "Eyes light as each answers" } });
-    infoBox (g, { (float) getWidth() - 214.0f, 12.0f, 202.0f, 24.0f }, "Drag: up/down distance, sideways prowl");
+    // the read-out, bottom left
+    {
+        const int n = juce::roundToInt (param (pPack));
+        const juce::String line = juce::String (n) + (n == 1 ? " creature, " : " creatures, ")
+                                + juce::String (kFormations[juce::jlimit (0, 5, juce::roundToInt (param (pFormation)))]).toLowerCase()
+                                + ", " + juce::String (param (pDistance), 1) + " m away";
+        g.setColour (skc::text.withAlpha (0.85f));
+        g.setFont (grimoire::on() ? grimoire::display (12.5f) : skc::sans (10.5f));
+        g.drawFittedText (line, juce::Rectangle<int> (20, getHeight() - 30, 230, 18), juce::Justification::centredLeft, 1, 0.8f);
+    }
+
+    // the hint, bottom centre
+    g.setColour (skc::dim);
+    g.setFont (grimoire::on() ? grimoire::italic (12.0f) : skc::sans (10.0f));
+    g.drawFittedText ("Drag the plate: up and down for distance,\nsideways for prowl.",
+                      juce::Rectangle<int> ((int) c.x - 170, getHeight() - 38, 340, 34), juce::Justification::centredBottom, 2, 0.8f);
 
     if (! haveView || proc.getEnvFrameCount() == 0)
-        infoBox (g, { c.x - 130.0f, c.y + 52.0f, 260.0f, 24.0f }, "Feed it a growl, roar or screech");
+        infoBox (g, { c.x - 130.0f, 26.0f, 260.0f, 22.0f }, "Feed it a growl, roar or screech");
 
     endClip (g);
 }
@@ -244,56 +262,284 @@ void BeastMap::mouseDrag (const juce::MouseEvent& e)
 void BeastMap::mouseUp (const juce::MouseEvent&) { dragEnd(); }
 void BeastMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pDistance, pProwl }); }
 
+
+//==============================================================================
+void BeastCaption::paint (juce::Graphics& g)
+{
+    g.setColour (skc::brass);
+    g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.18f));
+    g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
+}
+
+void BeastGear::paintButton (juce::Graphics& g, bool over, bool down)
+{
+    const auto c = getLocalBounds().toFloat().getCentre();
+    const auto col = down ? skc::text : (over ? skc::text.withAlpha (0.9f) : skc::brass);
+    g.setColour (col);
+    for (int i = 0; i < 8; ++i)
+    {
+        const float a = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
+        g.drawLine (c.x + 6.0f * std::sin (a), c.y - 6.0f * std::cos (a), c.x + 9.0f * std::sin (a), c.y - 9.0f * std::cos (a), 2.4f);
+    }
+    g.drawEllipse (c.x - 6.0f, c.y - 6.0f, 12.0f, 12.0f, 1.6f);
+    g.drawEllipse (c.x - 2.5f, c.y - 2.5f, 5.0f, 5.0f, 1.2f);
+}
+
+//==============================================================================
+namespace
+{
+    using sk::ui::Knob;
+    using sk::ui::Row;
+
+    // One card's controls, laid out to fit under the picture: a dial, stacked rows, an optional note.
+    class CardBody : public juce::Component
+    {
+    public:
+        CardBody (sk::SkProcessorBase& p, int dialParam, std::vector<std::pair<int, juce::String>> rowsIn, const juce::String& noteText)
+        {
+            knob = std::make_unique<Knob> (p, dialParam, juce::String());
+            addAndMakeVisible (*knob);
+            for (auto& r : rowsIn)
+            {
+                rows.push_back (std::make_unique<Row> (p, r.first, r.second));
+                rows.back()->setStacked (true);
+                addAndMakeVisible (*rows.back());
+            }
+            if (noteText.isNotEmpty())
+            {
+                note = std::make_unique<sk::ui::Note> (noteText);
+                addAndMakeVisible (*note);
+            }
+        }
+
+        void resized() override
+        {
+            constexpr int knobH = 80, rowH = 30, adv = 33;
+            knob->setBounds (0, 0, getWidth(), knobH);
+            int y = knobH;
+            for (auto& r : rows) { r->setBounds (0, y, getWidth(), rowH); y += adv; }
+            if (note != nullptr) note->setBounds (0, y, getWidth(), juce::jmin (note->heightFor (getWidth()), getHeight() - y));
+        }
+
+    private:
+        std::unique_ptr<Knob> knob;
+        std::vector<std::unique_ptr<Row>> rows;
+        std::unique_ptr<sk::ui::Note> note;
+    };
+
+    // The small pictures at the top of the cards (viewBox 150 x 46), reading a few parameters.
+    void drawArt (int which, juce::Graphics& g, juce::Rectangle<float> box, sk::SkProcessorBase& p)
+    {
+        const float s = box.getHeight() / 46.0f;
+        g.addTransform (juce::AffineTransform::scale (s).translated (box.getCentreX() - 75.0f * s, box.getY()));
+        const auto gold = skc::brass, dimGold = skc::brass.withAlpha (0.45f);
+        constexpr float halfPi = juce::MathConstants<float>::halfPi;
+
+        switch (which)
+        {
+            case 0:   // eyes: one pair per creature (up to nine)
+            {
+                static const float pos[9][2] = { { 20, 30 }, { 48, 16 }, { 75, 32 }, { 102, 14 }, { 128, 30 }, { 60, 38 }, { 112, 38 }, { 35, 10 }, { 90, 40 } };
+                const int n = juce::jlimit (1, 9, juce::roundToInt (p.getParam (pPack)));
+                for (int i = 0; i < n; ++i)
+                {
+                    g.setColour (skc::spark.withAlpha (0.5f + 0.2f * (float) (i % 3)));
+                    g.fillEllipse (pos[i][0] - 4.0f - 1.8f, pos[i][1] - 1.8f, 3.6f, 3.6f);
+                    g.fillEllipse (pos[i][0] + 4.0f - 1.8f, pos[i][1] - 1.8f, 3.6f, 3.6f);
+                }
+                break;
+            }
+            case 1:   // jagged teeth, sharper with Hunger
+            {
+                const float amp = 5.0f + 6.0f * p.getParam (pHunger) / 100.0f;
+                juce::Path z;
+                for (int i = 0; i <= 10; ++i)
+                {
+                    const float x = 10.0f + 12.0f * (float) i, y = 26.0f + ((i % 2) ? amp : -amp);
+                    if (i == 0) z.startNewSubPath (x, y); else z.lineTo (x, y);
+                }
+                g.setColour (dimGold);
+                g.drawLine (10.0f, 30.0f, 130.0f, 30.0f, 1.0f);
+                g.setColour (gold);
+                g.strokePath (z, juce::PathStrokeType (1.4f, juce::PathStrokeType::mitered));
+                break;
+            }
+            case 2:   // the orbit: rings and six dots, closer or further with Distance, turned by Prowl
+            {
+                const float f = 0.5f + 0.5f * std::sqrt (juce::jlimit (0.0f, 1.0f, (p.getParam (pDistance) - 1.0f) / 119.0f));
+                g.setColour (dimGold);
+                g.drawEllipse (75.0f - 58.0f, 25.0f - 17.5f, 116.0f, 35.0f, 1.0f);
+                g.drawEllipse (75.0f - 30.0f, 25.0f - 10.0f, 60.0f, 20.0f, 1.0f);
+                g.setColour (skc::text);
+                g.fillEllipse (72.0f, 22.0f, 6.0f, 6.0f);
+                g.setColour (skc::rust);
+                const float ph = p.getParam (pProwl) * 0.006f;
+                for (int k = 0; k < 6; ++k)
+                {
+                    const float a = (float) k / 6.0f * juce::MathConstants<float>::twoPi + ph;
+                    g.fillEllipse (75.0f + 58.0f * f * std::cos (a) - 2.4f, 25.0f + 17.5f * f * std::sin (a) - 2.4f, 4.8f, 4.8f);
+                }
+                break;
+            }
+            case 3:   // arches
+            {
+                auto arch = [&] (float cx, float baseY, float topY, float rx, float ry, juce::Colour col)
+                {
+                    juce::Path a;
+                    a.startNewSubPath (cx - rx, baseY);
+                    a.lineTo (cx - rx, topY);
+                    a.addCentredArc (cx, topY, rx, ry, 0.0f, -halfPi, halfPi, false);
+                    a.lineTo (cx + rx, baseY);
+                    g.setColour (col);
+                    g.strokePath (a, juce::PathStrokeType (1.0f));
+                };
+                arch (50.0f, 44.0f, 26.0f, 22.0f, 22.0f, gold);
+                arch (50.0f, 44.0f, 30.0f, 10.0f, 12.0f, dimGold);
+                arch (102.0f, 44.0f, 30.0f, 20.0f, 20.0f, skc::brass.withAlpha (0.25f + 0.4f * p.getParam (pReverb) / 100.0f));
+                break;
+            }
+            default:  // the wolf and the moon
+            {
+                g.setColour (gold);
+                g.drawEllipse (104.0f - 9.0f, 16.0f - 9.0f, 18.0f, 18.0f, 1.0f);
+                juce::Path w;
+                w.startNewSubPath (30, 44); w.lineTo (36, 22); w.lineTo (46, 14); w.lineTo (58, 18); w.lineTo (56, 26);
+                w.lineTo (62, 30); w.lineTo (56, 34); w.lineTo (58, 44); w.closeSubPath();
+                g.setColour (skc::bg.darker (0.4f));
+                g.fillPath (w);
+                g.setColour (gold);
+                g.strokePath (w, juce::PathStrokeType (1.0f));
+                juce::Path h1, h2;
+                h1.startNewSubPath (66, 14); h1.quadraticTo (74, 10, 80, 16);
+                h2.startNewSubPath (68, 8);  h2.quadraticTo (82, 0, 94, 10);
+                g.setColour (skc::spark);
+                g.strokePath (h1, juce::PathStrokeType (1.0f));
+                g.setColour (skc::spark.withAlpha (0.6f));
+                g.strokePath (h2, juce::PathStrokeType (1.0f));
+                break;
+            }
+        }
+    }
+
+    // The gear's pop-up: the listening and rendering settings, and the creature personalities.
+    class SettingsPanel : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit SettingsPanel (sk::SkProcessorBase& p) : proc (p)
+        {
+            headphones = std::make_unique<sk::ui::ToggleRow> (p, p.headphonesParam(), "Headphones (Binaural)");
+            lfe = std::make_unique<Row> (p, p.lfeParam(), "LFE Send");
+            lock = std::make_unique<sk::ui::ToggleRow> (p, p.lockParam(), "Lock Randomness (repeatable)");
+            reroll = std::make_unique<sk::ui::TextButton> ("REROLL CREATURES");
+            reroll->onClick = [this] { proc.reroll(); };
+            reroll->setTooltip ("Draw new personalities for the creatures.");
+            int y = 30;
+            for (juce::Component* c : { (juce::Component*) headphones.get(), (juce::Component*) lfe.get(), (juce::Component*) lock.get() })
+            {
+                c->setBounds (14, y, 272, 22);
+                addAndMakeVisible (*c);
+                y += 26;
+            }
+            reroll->setBounds (14, y + 6, 272, 28);
+            addAndMakeVisible (*reroll);
+            setSize (300, y + 6 + 28 + 14);
+            update();
+            sk::motion::decorateSliders (*this);
+            startTimerHz (5);
+        }
+        ~SettingsPanel() override { stopTimer(); }
+
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (skc::panel);
+            g.setColour (skc::brass);
+            g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
+            g.drawText ("LISTENING & RENDERING", 14, 8, 272, 16, juce::Justification::centredLeft, false);
+        }
+
+    private:
+        void timerCallback() override { update(); }
+        void update()
+        {
+            const bool surround = proc.getOutputMode() >= 2;
+            lfe->setDimmed (! surround, "5.1 / 7.1 only");
+            headphones->setAlpha (surround ? 0.4f : 1.0f);
+            headphones->setInterceptsMouseClicks (! surround, ! surround);
+        }
+
+        sk::SkProcessorBase& proc;
+        std::unique_ptr<sk::ui::ToggleRow> headphones, lock;
+        std::unique_ptr<Row> lfe;
+        std::unique_ptr<sk::ui::TextButton> reroll;
+    };
+}
+
 //==============================================================================
 BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     : Editor (p, { "Beast", "iary", "a pack circling you",
-                   "BEASTIARY", "CREATURE PACK SUMMONER", { "PACK", "CREATURE", "SPACE", "OUTPUT" }, sk::ui::Emblem::claw, 2, "BOOK I", 1 }),
+                   "BEASTIARY", "CREATURE PACK SUMMONER", { "PACK" }, sk::ui::Emblem::claw, 3, "BOOK I", 1, 5 }),
       map (p)
 {
     setMap (map);
 
-    knob (pPack, "Pack");
-    knob (pSize);
-    knob (pHunger);
-    knob (pDistance);
+    // the plate: Formation on the left, Harmony on the right, the gear in the corner (plate coordinates)
+    auto list = [this] (int param, int cols, juce::Rectangle<int> r)
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    plate (std::make_unique<BeastCaption> ("FORMATION"), { 20, 14, 200, 18 });
+    list (pFormation, 2, { 20, 38, 200, 99 });
+    plate (std::make_unique<BeastCaption> ("HARMONY"), { 636, 14, 140, 18 });
+    list (pHarmony, 1, { 636, 38, 200, 150 });
+    gear = plate (std::make_unique<BeastGear>(), { 812, 6, 24, 24 });
+    gear->onClick = [this] { openSettings(); };
 
-    // (Pack, Size, Hunger and Distance live on the big knobs only)
-    heading (0, "THE PACK");
+    auto art = [this] (int which)
+    {
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, which] (juce::Graphics& g, juce::Rectangle<float> box)
+                                                                               { drawArt (which, g, box, proc); });
+    };
+    auto body = [this] (int dialParam, std::vector<std::pair<int, juce::String>> rows, const juce::String& noteText)
+    {
+        custom (0, std::make_unique<CardBody> (proc, dialParam, std::move(rows), noteText), 181);   // 78 + 181 + 4 < 308 - 46
+    };
+
+    wideCard (0, "THE PACK", "how many, how big", art (0));
+    body (pPack, { { pSize, {} }, { pThroat, {} }, { pVariety, "Variety" } }, {});
+
+    wideCard (0, "THE HUNGER", "how it sounds", art (1));
+    body (pHunger, { { pWobble, {} }, { pReaction, "Reaction" } }, "Snarl, grit and bite.");
+
+    wideCard (0, "THE HUNT", "where it stands", art (2));
+    row (0, pDistance);
     row (0, pDepth);
-    row (0, pGlide);
-    row (0, pWidth);
-    heading (0, "MOVEMENT");
-    choices (0, pFormation, 3);
     row (0, pProwl);
     row (0, pFollow);
-    row (0, pReaction);
+    row (0, pGlide);
 
-    heading (1, "VOICE");
-    row (1, pThroat);
-    row (1, pVariety);
-    choices (1, pHarmony, 3);
-    row (1, pWobble);
+    wideCard (0, "THE DEN", "what it rings in", art (3));
+    body (pReverb, { { pDecay, "Decay" }, { pAir, {} } }, "Distance sets level and air.");
 
-    heading (2, "LAIR");
-    row (2, pReverb);
-    row (2, pDecay);
-    row (2, pAir);
-
-    heading (3, "OUTPUT");
-    row (3, pLevel);
-    row (3, pDry);
-    row (3, pCeiling);
-    heading (3, "PERSONALITIES");
-    button (3, "REROLL CREATURES", [this] { proc.reroll(); });
-
-    outputSection (3);
+    wideCard (0, "THE HOWL", "what leaves", art (4));
+    body (pLevel, { { pWidth, {} }, { pDry, {} }, { pCeiling, {} } }, {});
 
     finish();
 }
 
+void BeastiaryEditor::openSettings()
+{
+    juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (proc), gear->getBounds(), this);
+}
+
 void BeastiaryEditor::tick()
 {
-
+    // the card pictures follow a few parameters
+    const std::array<float, 5> now { proc.getParam (pPack), proc.getParam (pHunger), proc.getParam (pDistance), proc.getParam (pProwl), proc.getParam (pReverb) };
+    bool changed = false;
+    for (size_t i = 0; i < now.size(); ++i) if (now[i] != lastArt[i]) { lastArt[i] = now[i]; changed = true; }
+    if (changed) repaint (20, kPosterY + 26, 860, 46);
 }
 
 void BeastiaryEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

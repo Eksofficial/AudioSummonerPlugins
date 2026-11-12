@@ -24,7 +24,7 @@ private:
     void tick() override;
     juce::Point<float> centre() const;
     juce::Point<float> toScreen (float xm, float ym) const;
-    void drawBeast (juce::Graphics& g, int i, juce::Point<float> p, float heading, float scale, float act, float alpha, bool flying);
+    void drawBeast (juce::Graphics& g, int i, juce::Point<float> p, float scale, float act, float alpha);
 
     BeastiaryProcessor& typed;
     bst::Dsp::View view {};
@@ -38,6 +38,25 @@ private:
 };
 
 //==============================================================================
+// A small gold caption on the plate (FORMATION, HARMONY); it does not take clicks.
+class BeastCaption : public juce::Component
+{
+public:
+    explicit BeastCaption (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
+    void paint (juce::Graphics& g) override;
+private:
+    juce::String text;
+};
+
+// The gear in the plate's corner.
+class BeastGear : public juce::Button
+{
+public:
+    BeastGear() : juce::Button ("Output settings") { setTooltip ("Headphones (binaural), LFE send, Lock Randomness and Reroll Creatures."); }
+    void paintButton (juce::Graphics& g, bool over, bool down) override;
+};
+
+//==============================================================================
 class BeastiaryEditor : public sk::ui::Editor
 {
 public:
@@ -46,6 +65,9 @@ public:
 private:
     void tick() override;
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+    void openSettings();
 
     BeastMap map;
+    BeastGear* gear = nullptr;
+    std::array<float, 5> lastArt {};
 };

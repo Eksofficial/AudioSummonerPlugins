@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.4.1 | Castbound | 1.8.0 |
 | Matterize | 1.3.1 | Leviathan | 1.8.1 |
 | Warband | 1.6.1 | Loot | 1.6.0 |
-| Beastiary | 1.7.0 | Lich | 1.11.2 |
+| Beastiary | 1.8.0 | Lich | 1.11.2 |
 | Siegecraft | 1.13.2 | | |
 | Haunt | 1.4.1 | Portal | 1.8.0 |
 | Incant | 1.3.1 | Gnomicide | 1.6.1 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.9.0 | | |
 
 ## Changelog
+
+### Beastiary 1.8.0: the wide Hand (2026-11-12, not built or auditioned yet)
+Beastiary is on the kit's wide Hand (`EditorSpec::frame = 3`, the layout of the "Hand in Two Sizes" mockup): a wide plate (860 x 212) with Formation as a list on the left, the pack drawn as a top view in the middle (creatures are dark bodies with a pair of glowing eyes that light as they answer; drag up and down for distance, sideways for prowl, double-click to reset) and Harmony as a list on the right; under it a row of five cards with a small picture each (The Pack, The Hunger, The Hunt, The Den, The Howl). A gear button on the plate opens a popup with Headphones, LFE Send, Lock Randomness and REROLL CREATURES. One page, no tabs. Dials are about 42 px (the cards are tight). No parameters or sound changed. Kit: the wide Hand's card spacing is a little tighter (rows 33 px apart, dial block smaller, picture starts 4 px higher). Look at: Cards I and V against the name foot, the notes of II and IV, the plate glow (the plate is filled by the map, so Beastiary paints its own warm pool), the gear in the gilt corner.
 
 ### Castbound 1.8.0: the wide Hand (2026-11-12, not built or auditioned yet)
 Castbound is the first plugin on the kit's new wide Hand (`EditorSpec::frame = 3`, the layout of the "Hand in Two Sizes" mockup): a wide plate across the top (860 x 212) and a row of six cards under it. **Plate:** Element as a list on the left, the sound card (waveform, click to load, X to forget) with LOAD and BUILT-IN SPARK under it; the casting field in the middle with the stage timeline under it; Direction and Trigger lists, the DRAG SPELL TO DAW chip, CAST and ARM INPUT on the right. **Cards:** The Charge, The Cast, The Flight, The Impact, The Aura, The Seal, each with a small picture in the element's colour, a dial, rows and (where there is room) a note. A gear button on the plate opens a popup with Target Distance, Target Angle, Headphones, LFE Send, Lock Randomness and RESEED; Distance and Angle are still dragged on the field. One page, no tabs. Element colours and the red/cyan fringes are kept. No parameters or sound changed. Look at: the three note cards (Charge, Impact, Aura) against the card foot, the packed left column, the gear icon against the gilt corner.
