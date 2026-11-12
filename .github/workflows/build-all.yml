@@ -1,0 +1,77 @@
+name: Build All
+
+# Every plugin that is in the build (the 46 in CMakeLists.txt), one job each with its own download.
+# Builds only when you ask: Actions tab > "Build All" > Run workflow. Windows always builds;
+# tick macOS and / or Linux to add those too. This workflow is workflow_dispatch only: nothing
+# runs on a push or a pull request. To build just a few plugins, use their group's workflow instead.
+# (When a plugin is added to CMakeLists.txt, add its name to the list below.)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false   # one plugin failing must not stop the others
+      matrix:
+        plugin:
+          - QuickSolo71
+          - Upmix71
+          - Matterize
+          - Warband
+          - DownmixCheck
+          - Loudmark
+          - Masonry
+          - Pan71
+          - Hollow
+          - Beastiary
+          - Siegecraft
+          - Gauntlet
+          - Castbound
+          - Leviathan
+          - Loot
+          - Lich
+          - Portal
+          - Descent
+          - Legion
+          - Liturgy
+          - Harbinger
+          - Gnomicide
+          - Mimic
+          - Bonecrawl
+          - GoblinGate
+          - Bramble
+          - SirLongbody
+          - Behemoth
+          - Sieve
+          - Sporedom
+          - Corruption
+          - Congregation
+          - Ono
+          - Grindstone
+          - Tongues
+          - Ouroboros
+          - Farcall
+          - Penrose
+          - Changeling
+          - Wayfarer
+          - Quarrel
+          - Plate
+          - Undercroft
+          - Conflux
+          - Vessel
+          - Conjure
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: ${{ matrix.plugin }}
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
