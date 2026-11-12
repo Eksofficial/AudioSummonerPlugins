@@ -5,3 +5,4 @@ keys_*.txt
 # web studio
 node_modules/
 dist/
+website/.tmp.html
