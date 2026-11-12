@@ -62,9 +62,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.6.0 | | |
 | Hollow | 1.3.1 | | |
 | Pan71 | 1.2.1 | Sieve | 1.6.1 |
-| Conjure | 1.9.0 | | |
+| Conjure | 1.10.0 | | |
 
 ## Changelog
+
+### Conjure 1.10.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
+- The grand Hand (900 x 624): events, seal, keyboard and a board of 13 module chips with the transport row on the plate; three macro cards (Character, Space, Output) with pictures that follow their settings; a big Craft card that shows the picked module (layers, vary, evolve, chain, rack, lanes, mods, switch, render) with sub-pages. Every control kept (Stop and Panic one click away). Gear popup: headphones, LFE, lock randomness, reseed, plus room size/decay/damping, limiter ceiling, root and kit low key (parameters that had no control before). Editor only; sound unchanged.
 
 ### Harbinger 1.12.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
 - The grand Hand (900 x 624): speaker map and timeline on the plate with a strip of 14 layer chips (name, colour, mute, solo, level bar; click to select), three macro cards (Rise, Hit, Seal) with pictures that follow their settings, and a big Layer card that swaps with the selection (route on the left, the new synth-style sound controls on the right, MORE for the rest). New: STEMS button renders Build, Hit, Tail, Synths and Own sound as separate files you drag out together. The timeline's in-row faders and M/S are gone (they live on the chips and the big card); Start with host, headphones, LFE, lock, trim tail, load/forget sound and Reset all routes are in the gear popup. Fix: the 1.10 mixer Level ids clashed with the Synth design Level ids (synA_level..synD_level used twice); the mixer ones are now synA_mixlevel..synD_mixlevel (they were never auditioned; saved Synth levels keep working). Sound unchanged at defaults.

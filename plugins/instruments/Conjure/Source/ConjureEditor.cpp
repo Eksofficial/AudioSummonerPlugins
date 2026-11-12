@@ -1,12 +1,13 @@
-// Conjure's editor, on the shared Hand frame (sk::ui::Editor, frame 2, Book II, wide page): the kit's header, preset bar,
-// tab strip, cards, ring knobs and hairline sliders. Five tabs, ten views:
-//   SUMMON   event, era, mode, the seal with the six macros, the master row, Spell and Rune codes, Hum-to-sound
-//   SOUND    Layers (four layers, filter, four FX, your Feed sample) | Vary (variation, takes, holding, repeat, audio trigger) | Evolve
-//   CHAIN    Chain (up to five follow-up sounds, or one chain per kit key) | Rack (your own Summoner FX)
-//   CONTROL  Lanes (the eight RTPC lanes and their routes) | Mods (two LFOs, eight mods) | Switches
-//   RENDER   batch, ladder, seamless loop and switch renders to WAV
-// A permanent row at the foot of every tab: PLAY, STOP (stops everything, loops included), LOOP, PANIC and the keyboard.
-// 900 x 624 like the other plugins; the window is made by sk::ui::makeEditor.
+// Conjure's editor, on the GRAND HAND (sk::ui::Editor, frame 3 = the wide Hand, Book II, 900 x 624 made by sk::ui::makeEditor):
+//   THE PLATE (860 x 212)  the event list with Era and Mode, the seal (SUMMON, and the last hit drawn round it), the keyboard and
+//                          the read-out; at the right a board of module chips (STRIKE BODY TAIL TEXTURE | SPELL EVOLVE VARY CHAIN
+//                          RACK | LANES MODS SWITCH RENDER) over the transport (PLAY, STOP, LOOP, PANIC); a gear in the corner.
+//   THE ROW (3 cards of 1 unit + 1 of 2 units): THE CHARACTER (Weight, Sparkle, Grit, Magic), THE SPACE (Size, Decay, Space,
+//                          Occlude), THE OUTPUT (Gain, Tone, Punch, Width), each with a picture that reads all four; and
+//                          THE CRAFT, the module picked on the plate (its sub-pages sit in the small tab row at its head).
+//   THE GEAR (call-out)    Headphones, LFE send, Lock Randomness, RESEED, Ceiling, the room, Root and Kit Low keys.
+// Modules (the big card): the four layers share one view (BASIC | MORE | FX), then Spell, Evolve, Vary, Chain, Rack, Lanes,
+// Mods, Switches and Render, each with its own sub-pages. Nothing changes in the engine, the parameters or the engine commands.
 
 #include "ConjureProcessor.h"
 #include <juce_audio_formats/juce_audio_formats.h>   // loading a file for the Feed generator
@@ -65,7 +66,7 @@ namespace
     };
 
     //==========================================================================
-    // The ten events as a list with a small glyph each. Click one to load its first preset.
+    // The ten events as a list (two columns of five) with a small glyph each. Click one to load its first preset.
     class EventCards : public juce::Component
     {
     public:
@@ -84,10 +85,10 @@ namespace
                 g.fillRoundedRectangle (r, 1.5f);
                 g.setColour (sel ? skc::brass : (hov ? skc::dim : skc::border));
                 g.drawRoundedRectangle (r, 1.5f, 1.0f);
-                glyph (g, i, r.getX() + 15.0f, r.getCentreY(), sel ? skc::bg : (hov ? skc::text : skc::dim));
+                glyph (g, i, r.getX() + 13.0f, r.getCentreY(), sel ? skc::bg : (hov ? skc::text : skc::dim));
                 g.setColour (sel ? skc::bg : skc::text);
-                g.setFont (grimoire::display (13.0f));
-                g.drawText (names[i], r.withTrimmedLeft (32.0f), juce::Justification::centredLeft, false);
+                g.setFont (grimoire::display (12.5f));
+                g.drawFittedText (names[i], r.toNearestInt().withTrimmedLeft (27).withTrimmedRight (2), juce::Justification::centredLeft, 1, 0.8f);
             }
         }
         void mouseMove (const juce::MouseEvent& e) override { const int i = indexAt (e.position); if (i != hover) { hover = i; repaint(); } }
@@ -96,7 +97,11 @@ namespace
 
     private:
         int hover = -1;
-        juce::Rectangle<float> rowRect (int i) const { return { 0.0f, (float) i * 23.0f, (float) getWidth(), 21.0f }; }
+        juce::Rectangle<float> rowRect (int i) const
+        {
+            const float cw = ((float) getWidth() - 4.0f) * 0.5f, pitch = (float) getHeight() / 5.0f;
+            return { (float) (i / 5) * (cw + 4.0f), (float) (i % 5) * pitch, cw, pitch - 3.0f };
+        }
         int indexAt (juce::Point<float> p) const { for (int i = 0; i < 10; ++i) if (rowRect (i).contains (p)) return i; return -1; }
         static void glyph (juce::Graphics& g, int i, float x, float y, juce::Colour c)
         {
@@ -341,58 +346,6 @@ namespace
     };
 
     //==========================================================================
-    // A ring knob (the kit's: a real rotary juce::Slider, drawn by the editor's look) with its name and value below.
-    class Knob : public juce::Component, public juce::TooltipClient
-    {
-    public:
-        explicit Knob (juce::String l = {}) : label (std::move (l))
-        {
-            slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-            slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-            slider.setMouseDragSensitivity (220);
-            slider.onValueChange = [this] { if (onChange) onChange ((float) slider.getValue()); repaint(); };
-            addAndMakeVisible (slider);
-        }
-
-        std::function<void (float)> onChange;
-        juce::String label, help, unit;
-        int decimals = 0;
-        bool signedShow = false;
-
-        void setRange (float lo, float hi, float def, float step = 0.0f, float skewCentre = 0.0f)
-        {
-            slider.setRange (lo, hi, step);
-            if (skewCentre > lo && skewCentre < hi) slider.setSkewFactorFromMidPoint (skewCentre); else slider.setSkewFactor (1.0);
-            slider.setDoubleClickReturnValue (true, def);
-        }
-        void setValue (float v) { slider.setValue (v, juce::dontSendNotification); repaint(); }
-        float getValue() const { return (float) slider.getValue(); }
-        bool isDragging() const { return slider.isMouseButtonDown(); }
-        juce::String getTooltip() override { return help; }
-
-        void resized() override { slider.setBounds (getLocalBounds().withTrimmedTop (5).withHeight (getHeight() - 38).reduced (4, 0)); }
-        void paint (juce::Graphics& g) override
-        {
-            const auto b = getLocalBounds();
-            g.setColour (skc::text);
-            g.setFont (grimoire::display (14.0f));
-            g.drawFittedText (label, b.getX(), b.getBottom() - 32, b.getWidth(), 16, juce::Justification::centred, 1, 0.7f);
-            g.setColour (skc::brass);
-            g.setFont (skc::sans (10.5f, true));
-            g.drawText (valueText ((float) slider.getValue(), decimals, unit, signedShow), b.getX(), b.getBottom() - 16, b.getWidth(), 14, juce::Justification::centred, false);
-        }
-        void mouseMove (const juce::MouseEvent& e) override { setMouseCursor (e.y >= getHeight() - 18 ? juce::MouseCursor::IBeamCursor : juce::MouseCursor::NormalCursor); }
-        void mouseUp (const juce::MouseEvent& e) override
-        {
-            if (e.y >= getHeight() - 18 && e.mouseWasClicked())
-                sk::motion::typeValue (*this, slider, label, [this] (double v) { return juce::String (v, decimals); });
-        }
-
-    private:
-        juce::Slider slider;
-    };
-
-    //==========================================================================
     // A labelled row, the kit's: name, a hairline slider (a real juce::Slider), the value. Also a switch (a pill) or a
     // choice (click steps through it, right-click back) when `toggle` or `choices` is set. `stacked`: name and value above the slider.
     class Bar : public juce::Component, public juce::TooltipClient
@@ -483,7 +436,9 @@ namespace
 
         void mouseEnter (const juce::MouseEvent&) override { hovering = true; repaint(); }
         void mouseExit (const juce::MouseEvent&) override { hovering = false; repaint(); }
-        void mouseMove (const juce::MouseEvent& e) override { setMouseCursor (continuous() && ! stacked && e.x >= getWidth() - valueW ? juce::MouseCursor::IBeamCursor : juce::MouseCursor::NormalCursor); }
+        // the value (click it to type): at the right, on the label line when stacked
+        bool onValueArea (const juce::MouseEvent& e) const { return continuous() && e.x >= getWidth() - valueW && (! stacked || e.y < 15); }
+        void mouseMove (const juce::MouseEvent& e) override { setMouseCursor (onValueArea (e) ? juce::MouseCursor::IBeamCursor : juce::MouseCursor::NormalCursor); }
         void mouseDown (const juce::MouseEvent& e) override
         {
             if (e.mods.isRightButtonDown() && onRightClick && (continuous() || e.x < labelW)) { onRightClick(); return; }
@@ -496,7 +451,7 @@ namespace
         }
         void mouseUp (const juce::MouseEvent& e) override
         {
-            if (continuous() && ! stacked && e.x >= getWidth() - valueW && e.mouseWasClicked() && ! e.mods.isRightButtonDown())
+            if (onValueArea (e) && e.mouseWasClicked() && ! e.mods.isRightButtonDown())
                 sk::motion::typeValue (*this, slider, label, [this] (double v) { return juce::String (v, decimals); });
         }
 
@@ -564,20 +519,23 @@ namespace
         std::function<juce::String()> text;
         std::function<void (juce::PopupMenu&)> build;
         std::function<void (int)> picked;
-        bool dim = false;
+        bool dim = false, stacked = false;       // stacked: the name above the box
         int labelW = -1;
         juce::String getTooltip() override { return help; }
 
         void paint (juce::Graphics& g) override
         {
             const int w = getWidth(), h = getHeight();
-            const int lw = label.isEmpty() ? 0 : (labelW >= 0 ? labelW : juce::jmin (100, w * 4 / 10));
+            const bool st = stacked && label.isNotEmpty();
+            const int lw = (label.isEmpty() || st) ? 0 : (labelW >= 0 ? labelW : juce::jmin (100, w * 4 / 10));
             if (lw > 0)
             {
                 g.setColour (skc::dim); g.setFont (skc::sans (11.5f));
                 g.drawText (label, 0, 0, lw - 6, h, juce::Justification::centredLeft, true);
             }
-            const auto b = juce::Rectangle<float> ((float) lw, 1.0f, (float) (w - lw), (float) h - 2.0f);
+            if (st) { g.setColour (skc::dim); g.setFont (skc::sans (11.5f)); g.drawText (label, 0, 0, w, 15, juce::Justification::centredLeft, true); }
+            const auto b = st ? juce::Rectangle<float> (0.0f, 15.0f, (float) w, (float) h - 16.0f)
+                              : juce::Rectangle<float> ((float) lw, 1.0f, (float) (w - lw), (float) h - 2.0f);
             g.setColour (skc::panel); g.fillRoundedRectangle (b, 1.5f);
             g.setColour (hovering ? skc::dim : skc::border); g.drawRoundedRectangle (b.reduced (0.5f), 1.5f, 1.0f);
             g.setColour (dim ? skc::dim : skc::text); g.setFont (skc::sans (11.5f, true));
@@ -612,10 +570,11 @@ namespace
             if (view == nullptr) return;
             for (int i = 0; i < mSourceCount; ++i)
             {
-                const auto r = juce::Rectangle<float> ((float) (i % 3) * 138.0f, (float) (i / 3) * 32.0f, 130.0f, 28.0f);
-                g.setColour (skc::dim); g.setFont (skc::sans (11.5f));
-                g.drawText (kModSources[i], r.withHeight (15.0f), juce::Justification::centredLeft, false);
-                const auto bar = r.withTrimmedTop (18.0f).withHeight (7.0f);
+                const float cw = (float) getWidth() / 3.0f;
+                const auto r = juce::Rectangle<float> ((float) (i % 3) * cw, (float) (i / 3) * 28.0f, cw - 8.0f, 26.0f);
+                g.setColour (skc::dim); g.setFont (skc::sans (11.0f));
+                g.drawText (kModSources[i], r.withHeight (14.0f), juce::Justification::centredLeft, false);
+                const auto bar = r.withTrimmedTop (16.0f).withHeight (6.0f);
                 g.setColour (skc::border); g.fillRect (bar);
                 const float v = juce::jlimit (-1.0f, 1.0f, view->src[i]);
                 const bool both = i == mRandom || i == mLfo1 || i == mLfo2;
@@ -674,7 +633,7 @@ namespace
                 if (kit)
                 {
                     g.setColour (gc::ink);
-                    g.setFont (grimoire::display (12.0f));
+                    g.setFont (grimoire::display (juce::jmin (12.0f, ww * 0.85f)));
                     g.drawText (juce::String (n - kitLow + 1), k.withTrimmedTop (k.getHeight() - 17.0f), juce::Justification::centred, false);
                 }
                 else if (n % 12 == 0)
@@ -698,7 +657,7 @@ namespace
                     if (inKit (n))
                     {
                         g.setColour (gc::fg);
-                        g.setFont (grimoire::display (11.0f));
+                        g.setFont (grimoire::display (juce::jmin (11.0f, ww * 0.7f)));
                         g.drawText (juce::String (n - kitLow + 1), k.withTrimmedTop (k.getHeight() - 15.0f), juce::Justification::centred, false);
                     }
                 }
@@ -778,10 +737,10 @@ namespace
             g.setColour (current ? acc : skc::border);
             g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, current ? 1.4f : 1.0f);
             g.setColour (skc::dim);
-            g.setFont (grimoire::display (13.0f));
-            g.drawText (juce::String (index + 1), r.reduced (10.0f, 6.0f).withHeight (16.0f), juce::Justification::centredLeft, false);
+            g.setFont (grimoire::display (12.0f));
+            g.drawText (juce::String (index + 1), r.reduced (6.0f, 3.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
             if (! filled) return;
-            auto a = r.reduced (12.0f, 28.0f);
+            auto a = r.reduced (6.0f, 4.0f).withTrimmedTop (16.0f);
             const float bw = a.getWidth() / (float) env.size();
             for (size_t i = 0; i < env.size(); ++i)
             {
@@ -789,14 +748,14 @@ namespace
                 g.setColour (skc::brass.withAlpha (0.4f + 0.6f * h / juce::jmax (1.0f, a.getHeight())));
                 g.fillRect (a.getX() + (float) i * bw, a.getBottom() - h, juce::jmax (1.0f, bw - 1.0f), h);
             }
-            grimoire::star (g, r.getRight() - 16.0f, r.getY() + 14.0f, pinned ? 7.0f : 5.0f, pinned ? skc::alert : skc::border);
+            grimoire::star (g, r.getRight() - 11.0f, r.getY() + 10.0f, pinned ? 6.0f : 4.5f, pinned ? skc::alert : skc::border);
         }
         void mouseEnter (const juce::MouseEvent&) override { hovering = true; repaint(); }
         void mouseExit (const juce::MouseEvent&) override { hovering = false; repaint(); }
         void mouseUp (const juce::MouseEvent& e) override
         {
             if (! filled || ! getLocalBounds().contains (e.getPosition())) return;
-            if (e.mods.isRightButtonDown() || (e.position.x > (float) getWidth() - 30.0f && e.position.y < 28.0f)) { if (onPin) onPin (index); }
+            if (e.mods.isRightButtonDown() || (e.position.x > (float) getWidth() - 24.0f && e.position.y < 20.0f)) { if (onPin) onPin (index); }
             else if (onClick) onClick (index);
         }
 
@@ -805,7 +764,7 @@ namespace
     };
 
     //==========================================================================
-    // The permanent row under every tab: PLAY, STOP, LOOP, PANIC and the keyboard.
+    // The transport on the plate: PLAY, STOP, LOOP, PANIC (the keyboard is a component of its own, placed by the editor).
     class Strip : public juce::Component
     {
     public:
@@ -825,7 +784,6 @@ namespace
             panic.onClick = [this] { if (onPanic) onPanic(); };
             stop.danger = true;
             for (auto* b : { &play, &stop, &loop, &panic }) addAndMakeVisible (b);
-            addAndMakeVisible (keys);
         }
         void tick (bool loopParamOn, bool sounding, bool loopSounding)
         {
@@ -838,23 +796,466 @@ namespace
         }
         void resized() override
         {
+            const int w = (getWidth() - 3 * 4) / 4;
             int x = 0;
-            for (auto* b : { &play, &stop, &loop, &panic }) { b->setBounds (x, 3, 62, 34); x += 66; }
-            keys.setBounds (x + 8, 3, getWidth() - x - 8, 34);
+            for (auto* b : { &play, &stop, &loop, &panic }) { b->setBounds (x, 0, w, getHeight()); x += w + 4; }
         }
     private:
         bool lastLoopSounding = false;
     };
 
     //==========================================================================
-    // All ten views. Each view is a kit Page (cards) holding its widgets; the editor's tab (and a small strip of sub-views
-    // under SOUND, CHAIN and CONTROL) decides which one shows.
+    // A choice as a stepper: the name above, and a box with the current choice between two arrows (the left third steps back,
+    // anywhere else steps on).
+    class ChoiceStep : public juce::Component, public juce::SettableTooltipClient,
+                       private juce::AudioProcessorValueTreeState::Listener, private juce::AsyncUpdater
+    {
+    public:
+        ChoiceStep (sk::SkProcessorBase& p, int paramIndex, const juce::String& labelText)
+            : proc (p), idx (paramIndex), label (labelText)
+        {
+            setTooltip (p.paramHelp (paramIndex));
+            proc.state->addParameterListener (proc.info (idx).id, this);
+        }
+        ~ChoiceStep() override { proc.state->removeParameterListener (proc.info (idx).id, this); cancelPendingUpdate(); }
+
+        void paint (juce::Graphics& g) override
+        {
+            const int n = proc.info (idx).numChoices, cur = juce::jlimit (0, n - 1, (int) std::lround (proc.getParam (idx)));
+            g.setFont (skc::sans (11.0f));
+            g.setColour (skc::dim);
+            g.drawText (skc::tr (label), 0, 0, getWidth(), 14, juce::Justification::centredLeft, true);
+            const auto box = juce::Rectangle<float> (0.0f, 15.0f, (float) getWidth(), (float) getHeight() - 15.0f).reduced (0.5f);
+            g.setColour (skc::bg.withAlpha (0.6f));
+            g.fillRoundedRectangle (box, 3.0f);
+            g.setColour (hover ? skc::brass : skc::border);
+            g.drawRoundedRectangle (box, 3.0f, 1.0f);
+            for (int side = 0; side < 2; ++side)
+            {
+                const float x = side == 0 ? box.getX() + 8.0f : box.getRight() - 8.0f, d = side == 0 ? 1.0f : -1.0f, cy = box.getCentreY();
+                juce::Path ch;
+                ch.startNewSubPath (x + d * 2.5f, cy - 3.5f);
+                ch.lineTo (x - d * 1.5f, cy);
+                ch.lineTo (x + d * 2.5f, cy + 3.5f);
+                g.setColour (hover && ((side == 0) == (hoverX < getWidth() / 3)) ? skc::brass : skc::dim);
+                g.strokePath (ch, juce::PathStrokeType (1.2f));
+            }
+            g.setColour (skc::text);
+            g.setFont (skc::sans (11.0f, true));
+            g.drawFittedText (skc::tr (juce::String (proc.info (idx).choices[cur])), box.toNearestInt().reduced (15, 0), juce::Justification::centred, 1, 0.7f);
+        }
+        void mouseMove (const juce::MouseEvent& e) override { hover = true; hoverX = e.x; repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { hover = false; repaint(); }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            const int n = proc.info (idx).numChoices, cur = (int) std::lround (proc.getParam (idx));
+            const int next = e.x < getWidth() / 3 ? (cur + n - 1) % n : (cur + 1) % n;
+            proc.setParamFromUi (idx, (float) next);
+            repaint();
+        }
+    private:
+        void parameterChanged (const juce::String&, float) override { triggerAsyncUpdate(); }
+        void handleAsyncUpdate() override { repaint(); }
+        sk::SkProcessorBase& proc;
+        int idx;
+        juce::String label;
+        bool hover = false;
+        int hoverX = 0;
+    };
+
+    //==========================================================================
+    // The board of modules on the plate: thirteen chips in three rows. Picking one swaps the big card. A small pip on a chip
+    // says that the module holds something (a chain, routes, mods, a rack effect, a switch override).
+    class Chips : public juce::Component, public juce::TooltipClient
+    {
+    public:
+        static constexpr int kN = 13;
+        std::function<void (int)> onPick;
+        std::function<bool (int)> active;
+        int selected = 0;
+
+        static const char* name (int i)
+        {
+            static const char* const n[kN] = { "STRIKE", "BODY", "TAIL", "TEXTURE", "SPELL", "EVOLVE", "VARY", "CHAIN", "RACK", "LANES", "MODS", "SWITCH", "RENDER" };
+            return n[i];
+        }
+        static const char* tip (int i)
+        {
+            static const char* const t[kN] = {
+                "Strike: the first instant (click, burst, thwack, chip blip, grain crack). Its controls fill THE CRAFT card.",
+                "Body: the main tone (oscillator, FM, chip arp, formant, or your Feed sample).",
+                "Tail: what follows (whoosh, shimmer, rumble).",
+                "Texture: the grit around it (crackle, sparkle, fizz, wind, bubbles, electric).",
+                "Spell: a name becomes a sound, a rune code is the sound as text, and Hum-to-sound.",
+                "Evolve: breed eight new sounds from this one and pick favourites.",
+                "Vary: how each hit differs (variation, takes), holding (gate, loop, choke), auto-repeat and the audio trigger.",
+                "Chain: up to five follow-up sounds after the main one, or one chain per kit key.",
+                "Rack: three slots for your own Summoner FX, after the master.",
+                "Lanes: the eight RTPC lanes (automate them from your host) and where each one goes.",
+                "Mods: two LFOs, and up to eight sources that move parameters.",
+                "Switches: two switches of four states; each state overrides up to eight parameters.",
+                "Render: batch, ladder, seamless loop and switch renders to WAV files." };
+            return t[i];
+        }
+        // (row, column, columns in the row) of a chip
+        static void place (int i, int& row, int& col, int& cols)
+        {
+            if (i < 4) { row = 0; col = i; cols = 4; }
+            else if (i < 9) { row = 1; col = i - 4; cols = 5; }
+            else { row = 2; col = i - 9; cols = 4; }
+        }
+        juce::Rectangle<float> rectOf (int i) const
+        {
+            int row, col, cols;
+            place (i, row, col, cols);
+            const float w = ((float) getWidth() - 3.0f * (float) (cols - 1)) / (float) cols;
+            return { (float) col * (w + 3.0f), (float) row * 48.0f, w, 26.0f };
+        }
+        int indexAt (juce::Point<float> p) const { for (int i = 0; i < kN; ++i) if (rectOf (i).contains (p)) return i; return -1; }
+
+        void paint (juce::Graphics& g) override
+        {
+            for (int i = 0; i < kN; ++i)
+            {
+                const auto r = rectOf (i);
+                const bool sel = i == selected, hov = i == hover;
+                g.setColour (sel ? skc::brass : (hov ? skc::panel.brighter (0.08f) : skc::panel));
+                g.fillRoundedRectangle (r, 2.0f);
+                g.setColour (sel ? skc::brass : (hov ? skc::text : skc::border));
+                g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
+                g.setColour (sel ? skc::bg : (hov ? skc::text : skc::text.withAlpha (0.85f)));
+                g.setFont (skc::sans (9.5f, true).withExtraKerningFactor (0.08f));
+                g.drawFittedText (name (i), r.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.7f);
+                if (active && active (i))
+                {
+                    g.setColour (sel ? skc::bg : skc::spark);
+                    g.fillEllipse (r.getRight() - 7.0f, r.getY() + 3.0f, 4.0f, 4.0f);
+                }
+            }
+        }
+        void mouseMove (const juce::MouseEvent& e) override { const int i = indexAt (e.position); if (i != hover) { hover = i; repaint(); } }
+        void mouseExit (const juce::MouseEvent&) override { hover = -1; repaint(); }
+        void mouseDown (const juce::MouseEvent& e) override { const int i = indexAt (e.position); if (i >= 0 && onPick) onPick (i); }
+        juce::String getTooltip() override { return hover >= 0 ? juce::String (tip (hover)) : juce::String(); }
+
+    private:
+        int hover = -1;
+    };
+
+    //==========================================================================
+    // The plate's own ground: the kit's map frame, with the captions and two dotted rules.
+    class ConjureMap : public ui::MapBase
+    {
+    public:
+        explicit ConjureMap (sk::SkProcessorBase& p) : ui::MapBase (p) {}
+        void paint (juce::Graphics& g) override
+        {
+            beginClip (g);
+            g.setColour (skc::border.withAlpha (0.7f));
+            for (float y = 14.0f; y < 198.0f; y += 4.0f) { g.fillRect (240.0f, y, 1.0f, 1.5f); g.fillRect (578.0f, y, 1.0f, 1.5f); }
+            g.setColour (skc::brass);
+            g.setFont (skc::sans (9.5f, true).withExtraKerningFactor (0.18f));
+            g.drawText ("EVENT", 14, 9, 120, 14, juce::Justification::centredLeft, false);
+            g.drawText ("LAYERS", 584, 9, 120, 14, juce::Justification::centredLeft, false);
+            g.drawText ("MAKE", 584, 57, 120, 14, juce::Justification::centredLeft, false);
+            g.drawText ("CONTROL AND RENDER", 584, 105, 200, 14, juce::Justification::centredLeft, false);
+            endClip (g);
+        }
+    };
+
+    //==========================================================================
+    // One module of the big card (317 x 232): a title and a small tab row at the head, then its controls. Widgets are filed in
+    // groups; the tab picks which group shows. Captions belong to one sub-page or to all.
+    class ModuleView : public juce::Component
+    {
+    public:
+        struct Cap { juce::String text; juce::Rectangle<int> r; int sub; };
+        juce::String title;
+        int sub = 0;
+        std::vector<std::vector<juce::Component*>> groups;
+        std::vector<Btn*> tabBtns;
+        std::vector<Cap> caps;
+
+        void showSub (int k)
+        {
+            sub = groups.empty() ? 0 : juce::jlimit (0, (int) groups.size() - 1, k);
+            for (size_t j = 0; j < groups.size(); ++j)
+                for (auto* c : groups[j]) c->setVisible ((int) j == sub);
+            for (size_t j = 0; j < tabBtns.size(); ++j) { tabBtns[j]->on = (int) j == sub; tabBtns[j]->repaint(); }
+            repaint();
+        }
+        void paint (juce::Graphics& g) override
+        {
+            if (title.isNotEmpty())
+            {
+                g.setColour (skc::text);
+                g.setFont (skin::cap (14.0f, 0.12f));
+                g.drawText (title, 0, 0, 92, 22, juce::Justification::centredLeft, false);
+            }
+            g.setColour (skc::brass.withAlpha (0.35f));
+            g.fillRect (0, 25, getWidth(), 1);
+            g.setColour (skc::brass);
+            g.setFont (skc::sans (9.5f, true).withExtraKerningFactor (0.14f));
+            for (auto& c : caps) if (c.sub < 0 || c.sub == sub) g.drawText (c.text, c.r, juce::Justification::centredLeft, true);
+        }
+    };
+
+    //==========================================================================
+    // A small card's body: a dial (80 high), then three stacked sliders (33 each).
+    class DialStack : public juce::Component
+    {
+    public:
+        DialStack (sk::SkProcessorBase& p, int dialParam, std::initializer_list<std::pair<int, const char*>> rows)
+        {
+            dial = std::make_unique<ui::Knob> (p, dialParam, juce::String());
+            addAndMakeVisible (*dial);
+            for (const auto& r : rows)
+            {
+                auto row = std::make_unique<ui::Row> (p, r.first, juce::String (r.second));
+                row->setStacked (true);
+                addAndMakeVisible (*row);
+                items.push_back (std::move (row));
+            }
+        }
+        void resized() override
+        {
+            dial->setBounds (0, 0, getWidth(), 80);
+            int y = 80;
+            for (auto& r : items) { r->setBounds (0, y, getWidth(), 30); y += 33; }
+        }
+    private:
+        std::unique_ptr<ui::Knob> dial;
+        std::vector<std::unique_ptr<ui::Row>> items;
+    };
+
+    //==========================================================================
+    // The gear: the rarely used settings.
+    class ExtrasPanel : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit ExtrasPanel (sk::SkProcessorBase& p, std::function<void()> onReseed) : proc (p)
+        {
+            headphones = std::make_unique<ui::ToggleRow> (p, p.headphonesParam(), "Headphones (Binaural)");
+            lfe = std::make_unique<ui::Row> (p, p.lfeParam(), "LFE Send");
+            lock = std::make_unique<ui::ToggleRow> (p, p.lockParam(), "Lock Randomness (repeatable)");
+            reroll = std::make_unique<ui::TextButton> ("RESEED");
+            reroll->onClick = std::move (onReseed);
+            reroll->setTooltip ("Draw a new random seed: the takes of Variation and the other random choices (the rune code keeps the seed it was made with).");
+            int y = 30;
+            for (juce::Component* c : { (juce::Component*) headphones.get(), (juce::Component*) lfe.get(), (juce::Component*) lock.get() })
+            {
+                c->setBounds (14, y, 272, 22);
+                addAndMakeVisible (*c);
+                y += 26;
+            }
+            reroll->setBounds (14, y + 2, 272, 26);
+            addAndMakeVisible (*reroll);
+            y += 2 + 26 + 10;
+            caption = y;
+            y += 20;
+            struct Extra { int param; const char* label; };
+            static const Extra extras[] = { { pRoomSize, "Room size" }, { pRoomDecay, "Room decay" }, { pDamp, "Room damping" },
+                                            { pCeiling, "Limiter ceiling" }, { pRoot, "Root key" }, { pKitLow, "Kit low key" } };
+            for (const auto& e : extras)
+            {
+                auto row = std::make_unique<ui::Row> (p, e.param, e.label);
+                row->setBounds (14, y, 272, 22);
+                addAndMakeVisible (*row);
+                rows.push_back (std::move (row));
+                y += 26;
+            }
+            setSize (300, y + 8);
+            update();
+            sk::motion::decorateSliders (*this);
+            startTimerHz (5);
+        }
+        ~ExtrasPanel() override { stopTimer(); }
+
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (skc::panel);
+            g.setColour (skc::brass);
+            g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
+            g.drawText ("LISTENING & RENDERING", 14, 8, 272, 16, juce::Justification::centredLeft, false);
+            g.setFont (skc::sans (9.5f, true).withExtraKerningFactor (0.14f));
+            g.drawText ("ROOM, LIMITER AND KEYS", 14, caption, 272, 16, juce::Justification::centredLeft, false);
+        }
+
+    private:
+        void timerCallback() override { update(); }
+        void update()
+        {
+            const bool surround = proc.getOutputMode() >= 2;
+            lfe->setDimmed (! surround, "5.1 / 7.1 only");
+            headphones->setAlpha (surround ? 0.4f : 1.0f);
+            headphones->setInterceptsMouseClicks (! surround, ! surround);
+        }
+
+        sk::SkProcessorBase& proc;
+        int caption = 0;
+        std::unique_ptr<ui::ToggleRow> headphones, lock;
+        std::unique_ptr<ui::Row> lfe;
+        std::vector<std::unique_ptr<ui::Row>> rows;
+        std::unique_ptr<ui::TextButton> reroll;
+    };
+
+    // the small gear on the plate
+    class GearButton : public juce::Button
+    {
+    public:
+        GearButton() : juce::Button ("extras") {}
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto c = getLocalBounds().toFloat().getCentre();
+            g.setColour (down ? skc::text : (over ? skc::text.withAlpha (0.9f) : skc::brass));
+            for (int i = 0; i < 8; ++i)
+            {
+                const float a = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
+                g.drawLine (c.x + 5.0f * std::sin (a), c.y - 5.0f * std::cos (a), c.x + 7.5f * std::sin (a), c.y - 7.5f * std::cos (a), 2.2f);
+            }
+            g.drawEllipse (c.x - 5.0f, c.y - 5.0f, 10.0f, 10.0f, 1.5f);
+            g.drawEllipse (c.x - 2.0f, c.y - 2.0f, 4.0f, 4.0f, 1.1f);
+        }
+    };
+
+    //==========================================================================
+    // The pictures on the three small cards (viewBox 150 x 46). Deterministic, cheap, in the kit's colours; each reads every
+    // parameter on its card.
+    float n01 (ConjureProcessor& p, int idx)
+    {
+        const auto& in = p.info (idx);
+        return juce::jlimit (0.0f, 1.0f, (p.getParam (idx) - in.lo) / (in.hi - in.lo));
+    }
+    float m11 (ConjureProcessor& p, int idx) { return juce::jlimit (-1.0f, 1.0f, p.getParam (idx) / 100.0f); }   // a macro, -1..1
+    float hsh (int i, float seed) { const float v = std::sin ((float) i * 12.9898f + seed) * 43758.5453f; return v - std::floor (v); }
+
+    void enterArt (juce::Graphics& g, juce::Rectangle<float> box)
+    {
+        const float s = box.getHeight() / 46.0f;
+        g.addTransform (juce::AffineTransform::scale (s).translated (box.getCentreX() - 75.0f * s, box.getY()));
+    }
+
+    // THE CHARACTER: Weight = how fat the hit is, Sparkle = glints over it, Grit = ragged tops, Magic = the halo and the colour
+    void drawCharacterArt (juce::Graphics& g, juce::Rectangle<float> box, ConjureProcessor& p)
+    {
+        enterArt (g, box);
+        const float w = m11 (p, pWeight), sp = m11 (p, pSparkle), gr = m11 (p, pGrit), mg = m11 (p, pMagic);
+        const auto tint = mg >= 0.0f ? skc::brass.interpolatedWith (skc::spark, mg * 0.85f) : skc::brass.interpolatedWith (skc::dim, -mg * 0.8f);
+        const float amp = 10.0f + 9.0f * (0.5f + 0.5f * w), bw = 2.2f + 2.2f * (0.5f + 0.5f * w);
+        constexpr int n = 24;
+        const float x0 = 12.0f, step = (140.0f - x0) / (float) n;
+        g.setColour (skc::border);
+        g.drawLine (x0 - 4.0f, 23.0f, 146.0f, 23.0f, 1.0f);
+        if (std::abs (mg) > 0.05f)
+        {
+            g.setColour (tint.withAlpha (0.35f));
+            const float rr = 3.0f + 10.0f * std::abs (mg);
+            g.drawEllipse (x0 - rr, 23.0f - rr, rr * 2.0f, rr * 2.0f, 1.0f);
+        }
+        for (int i = 0; i < n; ++i)
+        {
+            const float u = (float) i / (float) n;
+            float h = amp * std::exp (-2.6f * u) * (0.72f + 0.28f * std::sin ((float) i * 1.9f + 0.6f));
+            if (gr > 0.0f) h *= 1.0f + gr * 0.7f * (hsh (i, 3.1f) - 0.5f);
+            h = juce::jmax (1.0f, h);
+            g.setColour (tint.withAlpha (0.55f + 0.45f * (1.0f - u)));
+            g.fillRect (x0 + step * (float) i, 23.0f - h, bw, h * 2.0f);
+            if (gr > 0.2f)
+            {
+                g.setColour (skc::text.withAlpha (0.5f * gr));
+                g.fillRect (x0 + step * (float) i, 23.0f - h - 2.0f * gr * hsh (i, 7.7f), 1.2f, 1.2f);
+            }
+        }
+        const int k = juce::roundToInt (2.0f + 6.0f * (0.5f + 0.5f * sp));
+        for (int i = 0; i < k; ++i)
+        {
+            const float x = 30.0f + 108.0f * hsh (i, 1.7f), y = 5.0f + 11.0f * hsh (i, 5.3f), r = 1.6f + 2.4f * (0.5f + 0.5f * sp) * (0.6f + 0.4f * hsh (i, 9.1f));
+            g.setColour (skc::text.withAlpha (0.35f + 0.5f * (0.5f + 0.5f * sp)));
+            g.drawLine (x - r, y, x + r, y, 1.0f);
+            g.drawLine (x, y - r, x, y + r, 1.0f);
+        }
+    }
+
+    // THE SPACE: the dry hit at the left, then the room: Size = how far apart the echoes sit and how tall they are, Decay = how long
+    // they last, Space = how loud the room is, Occlude = a wall in front that dims what is behind it
+    void drawSpaceArt (juce::Graphics& g, juce::Rectangle<float> box, ConjureProcessor& p)
+    {
+        enterArt (g, box);
+        const float size = m11 (p, pSize), dec = m11 (p, pDecay), space = n01 (p, pSpace), occ = n01 (p, pOcclude);
+        const float len = 0.35f + 0.65f * (0.5f + 0.5f * dec), gap = 3.4f + 2.6f * (0.5f + 0.5f * size);
+        const float wet = 5.0f + 17.0f * space, wallX = 52.0f;
+        g.setColour (skc::border);
+        g.drawLine (6.0f, 40.0f, 146.0f, 40.0f, 1.0f);
+        g.setColour (skc::brass);
+        g.fillRect (12.0f, 40.0f - 30.0f, 3.0f, 30.0f);
+        for (int i = 0; i < 40; ++i)
+        {
+            const float x = 20.0f + gap * (float) i;
+            if (x > 144.0f) break;
+            const float u = (float) i / 40.0f / len;
+            if (u >= 1.0f) break;
+            float h = wet * std::exp (-3.0f * u) * (0.7f + 0.3f * hsh (i, 2.3f)) * (0.6f + 0.4f * (0.5f + 0.5f * size));
+            float a = 0.8f;
+            if (x > wallX) { h *= 1.0f - 0.55f * occ; a *= 1.0f - 0.6f * occ; }
+            g.setColour (skc::text.withAlpha (a * 0.8f));
+            g.fillRect (x, 40.0f - juce::jmax (1.0f, h), 1.8f, juce::jmax (1.0f, h));
+        }
+        if (occ > 0.03f)
+        {
+            g.setColour (skc::rust.withAlpha (0.25f + 0.55f * occ));
+            g.fillRect (wallX - 1.0f, 8.0f, 2.0f + 3.0f * occ, 32.0f);
+        }
+    }
+
+    // THE OUTPUT: the tilt line (Tone), a spike at the front (Punch), the whole thing as tall as Gain, and the two speakers (Width)
+    void drawOutputArt (juce::Graphics& g, juce::Rectangle<float> box, ConjureProcessor& p)
+    {
+        enterArt (g, box);
+        const float tone = juce::jlimit (-1.0f, 1.0f, p.getParam (pTilt) / 12.0f), punch = n01 (p, pPunch), width = p.getParam (pWidth) / 200.0f;
+        const float gain = n01 (p, pGain), scale = 0.45f + 0.75f * gain;
+        g.setColour (skc::border);
+        g.drawLine (8.0f, 40.0f, 96.0f, 40.0f, 1.0f);
+        for (int i = 0; i < 16; ++i)
+        {
+            const float u = (float) i / 15.0f;
+            float h = (13.0f + 5.0f * std::sin ((float) i * 0.9f + 1.0f)) * (1.0f + tone * (u - 0.5f) * 1.5f) * scale;
+            if (i < 2) h *= 1.0f + punch * (i == 0 ? 1.1f : 0.5f);
+            h = juce::jlimit (1.0f, 36.0f, h);
+            g.setColour (skc::brass.withAlpha (0.5f + 0.4f * u));
+            g.fillRect (9.0f + 5.4f * (float) i, 40.0f - h, 3.4f, h);
+        }
+        g.setColour (skc::text.withAlpha (0.8f));
+        g.drawLine (8.0f, 23.0f + tone * 10.0f, 96.0f, 23.0f - tone * 10.0f, 1.2f);
+        const float cx = 122.0f, dx = 3.0f + 21.0f * width, r = 3.0f + 3.0f * gain;
+        g.setColour (skc::border);
+        g.drawLine (cx - 24.0f, 30.0f, cx + 24.0f, 30.0f, 1.0f);
+        g.setColour (skc::brass);
+        g.fillEllipse (cx - dx - r, 30.0f - r, r * 2.0f, r * 2.0f);
+        g.fillEllipse (cx + dx - r, 30.0f - r, r * 2.0f, r * 2.0f);
+        g.setColour (skc::dim);
+        g.setFont (skc::sans (8.5f, true));
+        g.drawText ("L", (int) (cx - dx - 6.0f), 10, 12, 10, juce::Justification::centred, false);
+        g.drawText ("R", (int) (cx + dx - 6.0f), 10, 12, 10, juce::Justification::centred, false);
+    }
+
+    //==========================================================================
+    // The module host: all ten views of the big card (317 x 232), and the plate's own widgets (the seal, the event list, the
+    // chips, the transport, the keyboard, the read-out and the Era / Mode steppers, which the editor places on the plate).
     class Host : public juce::Component, private juce::Timer
     {
     public:
-        Strip strip;
+        static constexpr int kPW = 317, kPH = 232;
 
-        explicit Host (ConjureProcessor& p) : proc (p)
+        // plate widgets (children of the editor, placed there)
+        Seal seal;
+        EventCards events;
+        Chips chips;
+        Strip strip;
+        TextBlock readout;
+        ChoiceStep eraStep, modeStep;
+        std::function<void()> onToast;
+
+        explicit Host (ConjureProcessor& p) : eraStep (p, pEra, "Era"), modeStep (p, pMode, "Mode"), proc (p)
         {
             for (auto& v : views) addChildComponent (v);
             buildSummon();
@@ -867,17 +1268,13 @@ namespace
             buildSwitch();
             buildRack();
             buildRender();
-            for (int i = 0; i < 3; ++i)
-            {
-                subBtns[i] = new Btn();
-                owned.add (subBtns[i]);
-                addChildComponent (subBtns[i]);
-                subBtns[i]->onClick = [this, i] { subSel[tab] = i; setTab (tab); };
-            }
             wireStrip();
             layoutAll();
             hideDynamic();
-            setTab (0);
+            for (auto& v : views) v.showSub (0);
+            chips.active = [this] (int i) { return moduleActive (i); };
+            chips.onPick = [this] (int i) { selectModule (i); };
+            selectModule (1);
             startTimerHz (20);
         }
 
@@ -888,39 +1285,22 @@ namespace
             if (worker.joinable()) worker.join();
         }
 
-        // the editor's tab: SUMMON, SOUND, CHAIN, CONTROL, RENDER
-        void setTab (int t)
+        // the chip picked on the plate: 0..3 are the four layers, then Spell, Evolve, Vary, Chain, Rack, Lanes, Mods, Switch, Render
+        void selectModule (int m)
         {
-            static const int tv[5][3] = { { pgSummon, -1, -1 }, { pgLayers, pgVary, pgEvolve }, { pgChain, pgRack, -1 }, { pgRtpc, pgMod, pgSwitch }, { pgRender, -1, -1 } };
-            static const char* const tn[5][3] = { { "", "", "" }, { "LAYERS", "VARY", "EVOLVE" }, { "CHAIN", "RACK", "" }, { "LANES", "MODS", "SWITCHES" }, { "", "", "" } };
-            tab = juce::jlimit (0, 4, t);
-            int n = 0;
-            for (int i = 0; i < 3; ++i) if (tv[tab][i] >= 0) ++n;
-            subSel[tab] = juce::jlimit (0, juce::jmax (0, n - 1), subSel[tab]);
-            for (int i = 0; i < 3; ++i)
-            {
-                subBtns[i]->setVisible (n > 1 && i < n);
-                subBtns[i]->text = tn[tab][i];
-                subBtns[i]->on = i == subSel[tab];
-                subBtns[i]->repaint();
-            }
-            subH = n > 1 ? 32 : 0;
-            showPage (tv[tab][subSel[tab]]);
+            static const int pageOf[Chips::kN] = { pgLayers, pgLayers, pgLayers, pgLayers, pgSummon, pgEvolve, pgVary, pgChain, pgRack, pgRtpc, pgMod, pgSwitch, pgRender };
+            module = juce::jlimit (0, Chips::kN - 1, m);
+            chips.selected = module;
+            chips.repaint();
+            if (module < kLayers) selectLayer (module);
+            showPage (pageOf[module]);
         }
 
-        void resized() override { layoutViews(); }
+        // a short message for the toast over the footer
+        const juce::String& message() const { return msg; }
+        const Dsp::View* viewPtr() const { return haveView ? &lastView : nullptr; }
 
-        void paintOverChildren (juce::Graphics& g) override
-        {
-            if (msg.isEmpty()) return;
-            g.setFont (skc::sans (11.5f));
-            const int w = juce::jmin (getWidth() - 20, 40 + (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), msg));
-            const juce::Rectangle<float> r ((float) (getWidth() - w) * 0.5f, (float) getHeight() - 30.0f, (float) w, 24.0f);
-            g.setColour (skc::bg.withAlpha (0.95f)); g.fillRoundedRectangle (r, 2.0f);
-            g.setColour (skc::brass); g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
-            g.setColour (skc::text);
-            g.drawFittedText (msg, r.toNearestInt().reduced (8, 0), juce::Justification::centred, 1, 0.8f);
-        }
+        void resized() override { for (auto& v : views) v.setBounds (getLocalBounds()); }
 
     private:
         //======================================================================
@@ -933,12 +1313,13 @@ namespace
             return c;
         }
 
-        struct Bind { Knob* knob = nullptr; Bar* bar = nullptr; Pick* pick = nullptr; int param = 0; bool relabel = true; };
+        struct Bind { Bar* bar = nullptr; Pick* pick = nullptr; int param = 0; bool relabel = true; };
 
-        void hover (const juce::String& s)      // a short message at the foot of the page
+        void hover (const juce::String& s, int extraTicks = 0)      // a short message (the toast over the footer)
         {
             if (s.isEmpty()) return;
-            msg = s; msgAge = 0; repaint();
+            msg = s; msgAge = -extraTicks;
+            if (onToast) onToast();
         }
 
         void setParam (int i, float plain)
@@ -993,19 +1374,6 @@ namespace
             strip.keys.context = [this] (int key) { keyMenu (key); };
         }
 
-        Knob* pk (int pg, int param, const juce::String& label)
-        {
-            auto* k = make<Knob> (pg, label);
-            const auto& inf = proc.info (param);
-            k->setRange (inf.lo, inf.hi, inf.def, inf.step >= 1.0f ? 1.0f : 0.01f, inf.skewCentre);
-            k->decimals = inf.decimals; k->unit = inf.unit; k->signedShow = inf.signedDisplay;
-            k->help = proc.paramHelp (param);
-            k->setValue (proc.getParam (param));
-            const int bi = (int) binds.size();
-            binds.push_back ({ k, nullptr, nullptr, param });
-            k->onChange = [this, bi] (float v) { setParam (binds[(size_t) bi].param, v); };
-            return k;
-        }
         Bar* pb (int pg, int param, const juce::String& label)
         {
             auto* b = make<Bar> (pg);
@@ -1016,7 +1384,7 @@ namespace
             b->help = proc.paramHelp (param);
             b->setValue (proc.getParam (param));
             const int bi = (int) binds.size();
-            binds.push_back ({ nullptr, b, nullptr, param });
+            binds.push_back ({ b, nullptr, param });
             b->onChange = [this, bi] (float v) { setParam (binds[(size_t) bi].param, v); };
             return b;
         }
@@ -1024,7 +1392,7 @@ namespace
         {
             auto* p = make<Pick> (pg, label);
             const int bi = (int) binds.size();
-            binds.push_back ({ nullptr, nullptr, p, param });
+            binds.push_back ({ nullptr, p, param });
             p->help = proc.paramHelp (param);
             p->text = [this, bi] { const auto& inf = proc.info (binds[(size_t) bi].param); return juce::String (inf.choices[juce::jlimit (0, inf.numChoices - 1, (int) std::lround (proc.getParam (binds[(size_t) bi].param)))]); };
             p->build = [this, bi, byRole] (juce::PopupMenu& m)
@@ -1052,35 +1420,24 @@ namespace
             b->setRange (0.0f, 1.0f, 0.0f, 1.0f);
             b->help = proc.paramHelp (param);
             const int bi = (int) binds.size();
-            binds.push_back ({ nullptr, b, nullptr, param, false });
+            binds.push_back ({ b, nullptr, param, false });
             b->onChange = [this, bi] (float v) { setParam (binds[(size_t) bi].param, v); };
             return b;
         }
 
-        //-------------------------------------------------------------------- Summon
+        //-------------------------------------------------------------------- Summon: the seal and the event list (on the plate), the Spell view
         void buildSummon()
         {
-            seal = make<Seal> (pgSummon);
-            seal->view = &lastView;
-            seal->haveView = &haveView;
-            seal->macro = [this] (int i) { static const int mp[6] = { pWeight, pSparkle, pGrit, pSize, pDecay, pMagic }; return proc.getParam (mp[i]) / 100.0f; };
+            seal.view = &lastView;
+            seal.haveView = &haveView;
+            seal.macro = [this] (int i) { static const int mp[6] = { pWeight, pSparkle, pGrit, pSize, pDecay, pMagic }; return proc.getParam (mp[i]) / 100.0f; };
             // a Loop sound latches: one click starts it, the next stops it
-            seal->onDown = [this] { const bool loop = proc.getParam (pLoop) > 0.5f; setParam (pTrigger, loop && proc.getParam (pTrigger) > 0.5f ? 0.0f : 1.0f); };
-            seal->onUp = [this] { if (proc.getParam (pLoop) < 0.5f) setParam (pTrigger, 0.0f); };
-            events = make<EventCards> (pgSummon);
-            events->current = [this] { const int i = proc.getPresetIndex() - 1; return (i >= 0 && i < kPresetsPerEvent * evCount) ? i / kPresetsPerEvent : -1; };
-            events->pick = [this] (int e) { proc.applyPreset (eventPreset (e)); playNote(); };
-            eraGrid = new ui::ChoiceGrid (proc, pEra, 3);
-            modeGrid = new ui::ChoiceGrid (proc, pMode, 2);
-            for (auto* gr : { eraGrid, modeGrid }) { owned.add (gr); views[pgSummon].addAndMakeVisible (gr); }
-            const char* mac[6] = { "Weight", "Sparkle", "Grit", "Size", "Decay", "Magic" };
-            const int mp[6] = { pWeight, pSparkle, pGrit, pSize, pDecay, pMagic };
-            for (int i = 0; i < 6; ++i) macroKnobs[i] = pk (pgSummon, mp[i], mac[i]);
-            const char* mas[6] = { "Tone", "Punch", "Space", "Width", "Occlude", "Gain" };
-            const int ma[6] = { pTilt, pPunch, pSpace, pWidth, pOcclude, pGain };
-            for (int i = 0; i < 6; ++i) masterBars[i] = pb (pgSummon, ma[i], mas[i]);
-            readout = make<TextBlock> (pgSummon);
-            readout->plain = true;
+            seal.onDown = [this] { const bool loop = proc.getParam (pLoop) > 0.5f; setParam (pTrigger, loop && proc.getParam (pTrigger) > 0.5f ? 0.0f : 1.0f); };
+            seal.onUp = [this] { if (proc.getParam (pLoop) < 0.5f) setParam (pTrigger, 0.0f); };
+            events.current = [this] { const int i = proc.getPresetIndex() - 1; return (i >= 0 && i < kPresetsPerEvent * evCount) ? i / kPresetsPerEvent : -1; };
+            events.pick = [this] (int e) { proc.applyPreset (eventPreset (e)); playNote(); };
+            readout.plain = true;
+            views[pgSummon].title = "SPELL";
 
             nameBox = make<juce::TextEditor> (pgSummon);
             nameBox->setText ("Fireball of Doom", false);
@@ -1103,14 +1460,17 @@ namespace
             runeBox->setFont (grimoire::body (13.0f));
             runeBox->setTooltip ("The sound as a short code you can paste anywhere. Make writes the code for this sound; Load reads one.");
             auto* make1 = make<Btn> (pgSummon, juce::String ("Make"));
+            make1->help = "Write the code for this sound (and the seed that decides its takes).";
             make1->onClick = [this]
             {
                 const auto v = allParams();
                 runeBox->setText (juce::String (rune::encode (v.data(), proc.currentSeed())), false);       // the seed that decides the takes
             };
             auto* copy = make<Btn> (pgSummon, juce::String ("Copy"));
+            copy->help = "Copy the code to the clipboard.";
             copy->onClick = [this] { juce::SystemClipboard::copyTextToClipboard (runeBox->getText()); hover ("Code copied."); };
             auto* load = make<Btn> (pgSummon, juce::String ("Load"));
+            load->help = "Read the code above and load that sound (and its seed), then play it.";
             load->onClick = [this]
             {
                 std::vector<float> v ((size_t) kNumParams); uint32_t seed = 0;
@@ -1178,15 +1538,10 @@ namespace
         //-------------------------------------------------------------------- Layers
         void buildLayers()
         {
-            for (int l = 0; l < kLayers; ++l)
-            {
-                auto* b = make<Btn> (1, juce::String (kRoles[l]));
-                b->onClick = [this, l] { selectLayer (l); };
-                layerTabs.push_back (b);
-                auto* pb2 = make<Btn> (1, juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xb6")));
-                pb2->onClick = [this, l] { playLayer (l); };
-                layerPlay.push_back (pb2);
-            }
+            layerPlayBtn = make<Btn> (pgLayers, juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xb6")));
+            layerPlayBtn->help = "Play this layer alone.";
+            layerPlayBtn->onClick = [this] { playLayer (layer); };
+            tabsFor (pgLayers, { "BASIC", "MORE", "FX" }, 92);
             struct K { int k; const char* name; };
             const K knobs[] = { { lLevel, "Level" }, { lPan, "Pan" }, { lDelay, "Delay" }, { lLength, "Length" }, { lAttack, "Attack" }, { lCurve, "Curve" },
                                 { lP1, "Control 1" }, { lP2, "Control 2" }, { lPitch, "Pitch" }, { lPenvSemis, "Pitch Env" }, { lPenvMs, "Env Time" },
@@ -1198,6 +1553,7 @@ namespace
             for (int s = 0; s < kFx; ++s)
             {
                 fxPick[s] = pc (1, pfx (0, s, 0), "FX " + juce::String (s + 1));
+                fxPick[s]->labelW = 40;
                 fxBars[s][0] = pb (1, pfx (0, s, 1), "A");
                 fxBars[s][1] = pb (1, pfx (0, s, 2), "B");
                 fxBars[s][2] = pb (1, pfx (0, s, 3), "Mix");
@@ -1274,7 +1630,8 @@ namespace
         void selectLayer (int l)
         {
             layer = l;
-            for (int i = 0; i < (int) layerTabs.size(); ++i) layerTabs[(size_t) i]->on = (i == l);
+            views[pgLayers].title = juce::String (kRoles[l]).toUpperCase();
+            views[pgLayers].repaint();
             // every layer widget keeps its slot in `binds`: move them to this layer
             for (auto& b : binds)
                 if (b.param >= kGlobal)   // a layer parameter
@@ -1292,13 +1649,16 @@ namespace
                           pt (2, pGate, "Gate (hold)"), pt (2, pLoop, "Loop (latch)"), pt (2, pLive, "Live control"), pb (2, pChoke, "Choke group"), pb (2, pTrigVel, "Trigger velocity"),
                           pc (2, pRepeat, "Auto-repeat"), pb (2, pRepRate, "Rate"), pc (2, pRepDiv, "Sync to"), pb (2, pRepJitter, "Jitter"),
                           pt (2, pAudioTrig, "Audio trigger"), pb (2, pTrigThresh, "Threshold") };
+            views[pgVary].title = "VARIATION";
+            tabsFor (pgVary, { "VARY", "HOLD", "AUTO" }, 100);
         }
 
         //-------------------------------------------------------------------- Evolve
         void buildEvolve()
         {
             evolveNote = make<TextBlock> (3);
-            evolveNote->text = "Evolve breeds eight new sounds from this one (from subtle to wild). Click a tile to hear it and load it; the star pins a tile as a second parent, and the next Evolve crosses it with the current sound. Undo in your host brings the old sound back.";
+            evolveNote->plain = true;
+            evolveNote->text = "Eight new sounds bred from this one, from subtle to wild. Click a tile to hear it and load it; its star pins it as a second parent for the next Evolve. Undo in your host brings the old sound back.";
             evolveBtn = make<Btn> (3, juce::String ("EVOLVE"), true);
             evolveBtn->onClick = [this] { evolveNow(); };
             auto* clear = make<Btn> (3, juce::String ("Clear pin"));
@@ -1365,8 +1725,18 @@ namespace
         void buildChain()
         {
             chainNote = make<TextBlock> (4);
+            chainNote->plain = true;
+            views[pgChain].title = "CHAIN";
             chainMinus = make<Btn> (4, juce::String ("-"));
             chainPlus = make<Btn> (4, juce::String ("+"));
+            chainMinus->help = "Remove the last follow-up.";
+            chainPlus->help = "Add a follow-up sound.";
+            for (int i = 0; i < kChainMax; ++i)
+            {
+                chainStep[i] = make<Btn> (4, juce::String (i + 1));
+                chainStep[i]->help = "Edit follow-up " + juce::String (i + 1) + ". Steps that are off are dim; + adds one.";
+                chainStep[i]->onClick = [this, i] { chainSel = i; showChainStep(); };
+            }
             chainMinus->onClick = [this] { setChainLength (chainLength() - 1); };
             chainPlus->onClick = [this] { setChainLength (chainLength() + 1); };
             chainWhich = make<Pick> (4, juce::String ("Chain of"));
@@ -1381,7 +1751,8 @@ namespace
             for (int i = 0; i < kChainMax; ++i)
             {
                 auto& row = chainRows[i];
-                row.pick = make<Pick> (4, "Follow-up " + juce::String (i + 1));
+                row.pick = make<Pick> (4, "Step " + juce::String (i + 1));
+                row.pick->labelW = 50;
                 row.pick->text = [this, i]
                 {
                     if (chainKey >= 0) { const int k = lastView.kc.step[chainKey][i].slot; return "Kit key " + juce::String (k + 1) + ": " + kitKeyName (k); }
@@ -1433,6 +1804,8 @@ namespace
         //-------------------------------------------------------------------- RTPC
         void buildRtpc()
         {
+            views[pgRtpc].title = "LANES";
+            tabsFor (pgRtpc, { "LEVELS", "ROUTES" }, 82);
             for (int k = 0; k < kLanes; ++k)
             {
                 auto* kn = pb (5, laneParam (k), laneName (k));
@@ -1442,6 +1815,7 @@ namespace
                 laneKnobs.push_back (kn);
             }
             routeHint = make<TextBlock> (5);
+            routeHint->plain = true;
             routeHint->text = "No routes yet. Press + Route to send a lane (automate it from your host) to any parameter.";
             addRoute = make<Btn> (5, juce::String ("+ Route"));
             addRoute->onClick = [this]
@@ -1521,10 +1895,13 @@ namespace
         //-------------------------------------------------------------------- Mod
         void buildMod()
         {
+            views[pgMod].title = "MODS";
+            tabsFor (pgMod, { "LFOS", "LIST" }, 70);
             lfoItems = { pb (pgMod, pLfo1Rate, "LFO 1 rate"), pc (pgMod, pLfo1Shape, "LFO 1 shape"), pb (pgMod, pLfo2Rate, "LFO 2 rate"), pc (pgMod, pLfo2Shape, "LFO 2 shape") };
             meters = make<SourceMeters> (pgMod);
             meters->view = &lastView;
             modHint = make<TextBlock> (pgMod);
+            modHint->plain = true;
             modHint->text = "No mods yet. Press + Mod to let a source (velocity, an LFO, the input level) move any parameter.";
             addMod = make<Btn> (pgMod, juce::String ("+ Mod"));
             addMod->onClick = [this]
@@ -1578,8 +1955,9 @@ namespace
         //-------------------------------------------------------------------- Switch
         void buildSwitch()
         {
-            switchNote = make<TextBlock> (pgSwitch);
-            switchNote->text = "A switch has four states; each state replaces up to eight parameters (a generator, an FX, a macro...). Pick the state with the buttons (or automate Switch A / B). Learn: press it, change the sound until this state is right, press it again; the changes become the state's overrides and the sound goes back to how it was. Names fills all four states with a starting point made from the current sound.";
+            views[pgSwitch].title = "SWITCHES";
+            tabsFor (pgSwitch, { "A", "B" }, 100);
+            const juce::String switchHelp = "A switch has four states; each state replaces up to eight parameters (a generator, an FX, a macro...). Pick the state with the buttons (or automate Switch A / B). Learn: press it, change the sound until this state is right, press it again; the changes become the state's overrides and the sound goes back to how it was. Names fills all four states with a starting point made from the current sound.";
             for (int sw = 0; sw < kSwitches; ++sw)
             {
                 auto& col = swCols[sw];
@@ -1598,8 +1976,10 @@ namespace
                 {
                     col.state[st] = make<Btn> (pgSwitch, juce::String());
                     col.state[st]->onClick = [this, sw, st] { setParam (pSwitchA + sw, (float) st); };
+                    col.state[st]->help = "Use this state of the switch (you can also automate Switch A / B from your host). " + switchHelp;
                 }
                 col.learn = make<Btn> (pgSwitch, juce::String ("Learn"));
+                col.learn->help = switchHelp;
                 col.learn->onClick = [this, sw] { learnSwitch (sw); };
                 for (int i = 0; i < kSwOver; ++i)
                 {
@@ -1670,12 +2050,15 @@ namespace
         //-------------------------------------------------------------------- Rack
         void buildRack()
         {
+            views[pgRack].title = "RACK";
+            tabsFor (pgRack, { "SLOT 1", "SLOT 2", "SLOT 3" }, 62);
             rackHint = make<TextBlock> (pgRack);
+            rackHint->plain = true;
             rackHint->text = "Pick one of your Summoner FX in a slot. Its controls appear here. The Rack processes the front pair only.";
             for (int s = 0; s < rack::kSlots; ++s)
             {
                 auto& col = rackCols[s];
-                col.entry = make<Pick> (pgRack, "Slot " + juce::String (s + 1));
+                col.entry = make<Pick> (pgRack, juce::String());
                 col.entry->text = [this, s] { const int e = lastView.rack.entry[s]; return e >= 0 ? juce::String (rack::entries()[e].name) : juce::String ("Empty"); };
                 col.entry->build = [this, s] (juce::PopupMenu& m)
                 {
@@ -1688,8 +2071,8 @@ namespace
                     }
                 };
                 col.entry->picked = [this, s] (int id) { proc.postEvent (10, (float) s, id == 1 ? -1.0f : (float) (id - 100)); };
-                col.preset = make<Pick> (pgRack, "Preset");
-                col.preset->text = [] { return juce::String ("Load a preset..."); };
+                col.preset = make<Pick> (pgRack, juce::String());
+                col.preset->text = [] { return juce::String ("Preset..."); };
                 col.preset->build = [this, s] (juce::PopupMenu& m)
                 {
                     const int e = lastView.rack.entry[s];
@@ -1789,10 +2172,11 @@ namespace
             loopBtn->onClick = [this] { startRender (2, 0); };
             switchBtn = make<Btn> (pgRender, juce::String ("SWITCHES"), true);
             switchBtn->onClick = [this] { startRender (3, 0); };
-            captionName = make<TextBlock> (pgRender); captionName->plain = true; captionName->text = "File name ({name}, {nn} = take number)";
-            captionSound = make<TextBlock> (pgRender); captionSound->plain = true; captionSound->text = "Sound name";
+            captionName = make<TextBlock> (pgRender); captionName->plain = true; captionName->text = "File name ({nn} = take)";
+            captionSound = make<TextBlock> (pgRender); captionSound->plain = true; captionSound->text = "Sound name ({name})";
             renderProgress = make<ProgressBar> (pgRender); renderProgress->value = &progress;
-            renderStatus = make<TextBlock> (pgRender); renderStatus->plain = true;
+            views[pgRender].title = "RENDER";
+            tabsFor (pgRender, { "BATCH", "FORMAT", "OTHER" }, 92);
         }
 
         std::string currentExtra() const
@@ -1863,219 +2247,280 @@ namespace
         {
             page = p;
             for (int i = 0; i < kViews; ++i) views[(size_t) i].setVisible (i == p);
-            layoutViews();
             refreshAll();
             if (haveView) timerCallback();
             repaint();
         }
 
-        void layoutViews()
+        // a sub-page tab changed
+        void subChanged()
         {
-            for (int i = 0; i < 3; ++i) subBtns[i]->setBounds (i * 118, 0, 112, 24);
-            for (auto& v : views) v.setBounds (0, subH, 860, 432 - subH);
+            hideDynamic();
+            refreshAll();
+            if (haveView) timerCallback();
         }
 
-        void card (int v, const juce::String& name, int x, int y, int w, int h) { views[(size_t) v].addCard (name, x, y, w, h); }
-        static void at (juce::Component* c, int x, int y, int w, int h) { c->setBounds (x, y, w, h); }
-
-        // every widget has its place once; nothing moves between views
-        void layoutAll()
+        // the small tab row of a view: one tab per sub-page, drawn after the title
+        void tabsFor (int pg, std::initializer_list<const char*> names, int x0)
         {
-            //---------------- SUMMON (860 x 432): event / era / mode | seal, macros, master | spell, rune code, last hit
-            card (pgSummon, "EVENT", 0, 0, 170, 266);
-            card (pgSummon, "ERA", 0, 272, 170, 82);
-            card (pgSummon, "MODE", 0, 360, 170, 57);
-            card (pgSummon, "MACROS", 178, 180, 504, 134);
-            card (pgSummon, "MASTER", 178, 320, 504, 108);
-            card (pgSummon, "SPELL", 690, 0, 170, 122);
-            card (pgSummon, "RUNE CODE", 690, 128, 170, 126);
-            card (pgSummon, "LAST HIT", 690, 260, 170, 86);
-            at (events, 8, 30, 154, 230);
-            at (eraGrid, 8, 300, 154, 50);
-            at (modeGrid, 8, 388, 154, 25);
-            at (seal, 178, 0, 504, 176);
-            for (int i = 0; i < 6; ++i) at (macroKnobs[i], 186 + i * 81, 210, 81, 104);
-            for (int i = 0; i < 6; ++i)
+            auto& v = views[(size_t) pg];
+            v.groups.assign (names.size(), {});
+            int x = x0, i = 0;
+            for (auto* n : names)
             {
-                masterBars[i]->labelW = 66; masterBars[i]->valueW = 56;
-                at (masterBars[i], 188 + (i / 3) * 244, 350 + (i % 3) * 26, 236, 22);
+                auto* b = make<Btn> (pg, juce::String (n));
+                const int w = (int) std::ceil (juce::GlyphArrangement::getStringWidth (grimoire::display (12.5f), juce::String (n))) + 18;
+                b->setBounds (x, 0, w, 22);
+                b->onClick = [this, pg, i] { views[(size_t) pg].showSub (i); subChanged(); };
+                v.tabBtns.push_back (b);
+                x += w + 4;
+                ++i;
             }
-            at (nameBox, 698, 30, 154, 26);
-            at (summonButtons[0], 698, 60, 154, 26);
-            at (humBtn, 698, 90, 154, 26);
-            at (runeBox, 698, 156, 154, 66);
-            at (summonButtons[2], 698, 226, 48, 24);      // Copy
-            at (summonButtons[3], 751, 226, 48, 24);      // Load
-            at (summonButtons[1], 804, 226, 48, 24);      // Make
-            at (readout, 698, 288, 154, 54);
-            nameBox->setIndents (8, 4);
-            runeBox->setIndents (6, 4);
+        }
+        // widgets of one sub-page
+        void grp (int pg, int k, std::initializer_list<juce::Component*> cs)
+        {
+            auto& v = views[(size_t) pg];
+            if ((int) v.groups.size() <= k) v.groups.resize ((size_t) k + 1);
+            for (auto* c : cs) v.groups[(size_t) k].push_back (c);
+        }
+        void cap (int pg, int sub, const juce::String& text, int x, int y, int w) { views[(size_t) pg].caps.push_back ({ text, { x, y, w, 14 }, sub }); }
 
-            //---------------- LAYERS (860 x 400)
-            card (pgLayers, "LAYER", 0, 0, 860, 222);
-            card (pgLayers, "EFFECTS", 0, 228, 860, 142);
-            for (int i = 0; i < (int) layerTabs.size(); ++i)
-            {
-                at (layerTabs[(size_t) i], 10 + i * 140, 30, 100, 26);
-                at (layerPlay[(size_t) i], 10 + i * 140 + 104, 30, 30, 26);
-            }
-            at (feedRec, 680, 30, 80, 26);
-            at (feedLoad, 766, 30, 84, 26);
-            const int colX[3] = { 10, 295, 580 };
-            auto cellAt = [&] (juce::Component* c, int col, int row) { at (c, colX[col], 62 + row * 26, 270, 22); };
-            for (int i = 0; i < 6; ++i) cellAt (layerKnobs[(size_t) i].knob, 0, i);
-            cellAt (layerGen, 1, 0);
-            for (int i = 0; i < 5; ++i) cellAt (layerKnobs[(size_t) (6 + i)].knob, 1, i + 1);
-            cellAt (layerFType, 2, 0);
-            for (int i = 0; i < 4; ++i) cellAt (layerKnobs[(size_t) (11 + i)].knob, 2, i + 1);
-            cellAt (layerKey, 2, 5);
-            for (int s = 0; s < kFx; ++s)
-            {
-                const int y = 258 + s * 28;
-                at (fxPick[s], 10, y, 250, 22);
-                for (int k = 0; k < 3; ++k) fxBars[s][k]->labelW = k == 2 ? 36 : 26;
-                at (fxBars[s][0], 270, y, 186, 22);
-                at (fxBars[s][1], 466, y, 186, 22);
-                at (fxBars[s][2], 662, y, 188, 22);
-            }
+        static void at (juce::Component* c, int x, int y, int w, int h) { c->setBounds (x, y, w, h); }
+        Bar* lk (int local) { for (auto& k : layerKnobs) if (k.local == local) return k.knob; return nullptr; }
 
-            //---------------- VARY
-            card (pgVary, "VARIATION", 0, 0, 420, 162);
-            card (pgVary, "TAKES", 0, 168, 420, 110);
-            card (pgVary, "HOLDING", 430, 0, 430, 162);
-            card (pgVary, "AUTO-REPEAT", 430, 168, 430, 136);
-            card (pgVary, "AUDIO TRIGGER", 430, 310, 430, 84);
-            for (int i = 0; i < 5; ++i) at (varyItems[i], 10, 30 + i * 26, 400, 22);
-            for (int i = 0; i < 3; ++i) at (varyItems[5 + i], 10, 198 + i * 26, 400, 22);
-            for (int i = 0; i < 5; ++i) at (varyItems[8 + i], 440, 30 + i * 26, 410, 22);
-            for (int i = 0; i < 4; ++i) at (varyItems[13 + i], 440, 198 + i * 26, 410, 22);
-            for (int i = 0; i < 2; ++i) at (varyItems[17 + i], 440, 340 + i * 26, 410, 22);
-
-            //---------------- EVOLVE
-            card (pgEvolve, "EVOLVE", 0, 0, 860, 396);
-            at (evolveButtons[0], 10, 30, 150, 26);
-            at (evolveButtons[1], 170, 30, 110, 26);
-            at (evolveNote, 10, 62, 840, 34);
-            for (int i = 0; i < 8; ++i) at (tiles[(size_t) i], 10 + (i % 4) * 210, 100 + (i / 4) * 146, 205, 140);
-
-            //---------------- CHAIN
-            card (pgChain, "CHAIN", 0, 0, 860, 392);
-            at (chainMinus, 10, 30, 34, 26);
-            at (chainPlus, 50, 30, 34, 26);
-            at (chainWhich, 96, 30, 420, 26);
-            at (chainNote, 10, 62, 840, 34);
+        // Show only the chain step being edited (the five steps share one place)
+        void showChainStep()
+        {
+            chainSel = juce::jlimit (0, (int) kChainMax - 1, chainSel);
             for (int i = 0; i < kChainMax; ++i)
             {
-                const int y = 102 + i * 46;
                 auto& r = chainRows[i];
-                at (r.pick, 10, y + 14, 270, 22);
-                at (r.delay, 290, y, 135, 36); at (r.semis, 435, y, 135, 36); at (r.gain, 580, y, 135, 36); at (r.chance, 725, y, 125, 36);
+                for (auto* c : { (juce::Component*) r.pick, (juce::Component*) r.delay, (juce::Component*) r.semis, (juce::Component*) r.gain, (juce::Component*) r.chance })
+                    c->setVisible (i == chainSel);
+                chainStep[i]->on = (i == chainSel);
+                chainStep[i]->repaint();
+            }
+        }
+
+        // every widget has its place once; nothing moves between views. Coordinates are in the big card (317 x 232): the head
+        // (title, tabs) is the top 25 px, the body starts at y = 30.
+        void layoutAll()
+        {
+            constexpr int W = kPW, C1 = 0, C2 = 163, CW = 154;
+
+            //---------------- SPELL: a name, Hum, a rune code
+            cap (pgSummon, -1, "A NAME BECOMES A SOUND", 0, 30, W);
+            at (nameBox, 0, 46, 226, 26);
+            at (summonButtons[0], 232, 46, 85, 26);                 // Cast
+            nameBox->setIndents (8, 4);
+            cap (pgSummon, -1, "HUM-TO-SOUND", 0, 82, W);
+            at (humBtn, 0, 98, W, 26);
+            cap (pgSummon, -1, "RUNE CODE: THE SOUND AS TEXT", 0, 134, W);
+            at (runeBox, 0, 150, W, 48);
+            runeBox->setIndents (6, 4);
+            at (summonButtons[1], 0, 204, 100, 24);                 // Make
+            at (summonButtons[2], 108, 204, 100, 24);               // Copy
+            at (summonButtons[3], 217, 204, 100, 24);               // Load
+
+            //---------------- LAYER: BASIC | MORE | FX
+            at (layerPlayBtn, W - 30, 0, 30, 22);
+            for (auto& k : layerKnobs) k.knob->stacked = true;
+            layerGen->stacked = layerFType->stacked = true;
+            layerGen->label = "Generator"; layerFType->label = "Filter";
+            auto cell = [&] (juce::Component* c, int col, int row) { at (c, col == 0 ? C1 : C2, 30 + row * 33, CW, c == layerGen || c == layerFType ? 32 : 31); };
+            // BASIC: what it is, and how it is filtered
+            cell (layerGen, 0, 0); cell (lk (lP1), 0, 1); cell (lk (lP2), 0, 2); cell (lk (lPitch), 0, 3); cell (lk (lLevel), 0, 4); cell (lk (lPan), 0, 5);
+            cell (layerFType, 1, 0); cell (lk (lCutoff), 1, 1); cell (lk (lRes), 1, 2); cell (lk (lLength), 1, 3); cell (lk (lAttack), 1, 4); cell (lk (lDelay), 1, 5);
+            grp (pgLayers, 0, { layerGen, lk (lP1), lk (lP2), lk (lPitch), lk (lLevel), lk (lPan), layerFType, lk (lCutoff), lk (lRes), lk (lLength), lk (lAttack), lk (lDelay) });
+            // MORE: the curves, the pitch and filter envelopes, key follow, the Feed sample
+            cell (lk (lCurve), 0, 0); cell (lk (lPenvSemis), 0, 1); cell (lk (lPenvMs), 0, 2);
+            at (layerKey, C1, 30 + 3 * 33 + 4, CW, 22);
+            cell (lk (lFenv), 1, 0); cell (lk (lDepth), 1, 1);
+            cap (pgLayers, 1, "FEED: YOUR OWN SAMPLE", C2, 30 + 2 * 33 + 6, CW);
+            at (feedRec, C2, 30 + 2 * 33 + 22, 74, 26);
+            at (feedLoad, C2 + 80, 30 + 2 * 33 + 22, 74, 26);
+            grp (pgLayers, 1, { lk (lCurve), lk (lPenvSemis), lk (lPenvMs), layerKey, lk (lFenv), lk (lDepth), feedRec, feedLoad });
+            // FX: four slots of two lines (the effect and its mix, then A and B)
+            for (int s = 0; s < kFx; ++s)
+            {
+                const int y = 30 + s * 50;
+                for (int k = 0; k < 2; ++k) fxBars[s][k]->labelW = 22;
+                fxBars[s][2]->labelW = 34;
+                for (int k = 0; k < 3; ++k) fxBars[s][k]->valueW = 42;
+                at (fxPick[s], 0, y, 154, 22);
+                at (fxBars[s][2], 160, y, 157, 22);
+                at (fxBars[s][0], 0, y + 24, 154, 22);
+                at (fxBars[s][1], 160, y + 24, 157, 22);
+                grp (pgLayers, 2, { fxPick[s], fxBars[s][0], fxBars[s][1], fxBars[s][2] });
             }
 
-            //---------------- RACK (three slots; the controls scroll)
+            //---------------- VARY: VARY | HOLD | AUTO
+            for (int i = 0; i < 8; ++i) at (varyItems[(size_t) i], 0, 30 + i * 25, W, 22);
+            for (int i = 0; i < 5; ++i) at (varyItems[(size_t) (8 + i)], 0, 30 + i * 25, W, 22);
+            for (int i = 0; i < 6; ++i) at (varyItems[(size_t) (13 + i)], 0, 30 + i * 25, W, 22);
+            for (int i = 0; i < 8; ++i) grp (pgVary, 0, { varyItems[(size_t) i] });
+            for (int i = 8; i < 13; ++i) grp (pgVary, 1, { varyItems[(size_t) i] });
+            for (int i = 13; i < 19; ++i) grp (pgVary, 2, { varyItems[(size_t) i] });
+
+            //---------------- EVOLVE: the button, the pin, eight tiles, a note (no title: the buttons stand at the head)
+            at (evolveButtons[0], 0, 0, 120, 22);
+            at (evolveButtons[1], 128, 0, 90, 22);
+            for (int i = 0; i < 8; ++i) at (tiles[(size_t) i], (i % 4) * 81, 31 + (i / 4) * 70, 74, 64);
+            at (evolveNote, 0, 170, W, 60);
+
+            //---------------- CHAIN: length, which chain, the five steps, the step being edited
+            at (chainMinus, W - 66, 0, 32, 22);
+            at (chainPlus, W - 30, 0, 30, 22);
+            at (chainWhich, 0, 30, W, 22);
+            for (int i = 0; i < kChainMax; ++i) at (chainStep[i], i * 65, 58, 57, 24);
+            for (int i = 0; i < kChainMax; ++i)
+            {
+                auto& r = chainRows[i];
+                at (r.pick, 0, 88, W, 22);
+                at (r.delay, C1, 116, CW, 31); at (r.semis, C2, 116, CW, 31);
+                at (r.gain, C1, 149, CW, 31); at (r.chance, C2, 149, CW, 31);
+            }
+            at (chainNote, 0, 184, W, 46);
+            showChainStep();
+
+            //---------------- RACK: three slots (the controls scroll)
             rackHint->centred = true;
-            at (rackHint, 10, 140, 840, 100);
+            at (rackHint, 0, 86, W, 80);
             for (int s = 0; s < rack::kSlots; ++s)
             {
-                card (pgRack, "SLOT " + juce::String (s + 1), s * 290, 0, 280, 396);
                 auto& c = rackCols[s];
-                at (c.entry, s * 290 + 10, 30, 260, 22);
-                at (c.preset, s * 290 + 10, 56, 260, 22);
+                at (c.entry, 0, 31, 204, 22);
+                at (c.preset, 210, 31, 107, 22);
                 views[pgRack].addAndMakeVisible (rackVp[s]);
                 rackVp[s].setViewedComponent (&rackBox[s], false);
                 rackVp[s].setScrollBarsShown (true, false);
                 rackVp[s].setScrollBarThickness (8);
-                at (&rackVp[s], s * 290 + 6, 84, 268, 306);
-                rackBox[s].setSize (250, rack::kMaxParams * 24);
+                at (&rackVp[s], 0, 58, W, 172);
+                rackBox[s].setSize (W - 10, rack::kMaxParams * 24);
                 for (int i = 0; i < rack::kMaxParams; ++i)
                 {
                     rackBox[s].addAndMakeVisible (c.bars[i]);
                     c.bars[i]->labelW = 100; c.bars[i]->valueW = 56;
-                    at (c.bars[i], 0, i * 24, 246, 22);
+                    at (c.bars[i], 0, i * 24, W - 14, 22);
                 }
+                grp (pgRack, s, { c.entry, c.preset, &rackVp[s] });
             }
+            views[pgRack].addAndMakeVisible (*rackHint);        // (on top of the viewports)
+            rackHint->toFront (false);
 
-            //---------------- LANES and routes
-            card (pgRtpc, "LANES", 0, 0, 860, 68);
-            card (pgRtpc, "ROUTES: WHERE EACH LANE GOES", 0, 74, 860, 326);
-            for (int k = 0; k < kLanes; ++k) at (laneKnobs[(size_t) k], 10 + k * 105, 28, 98, 36);
-            at (addRoute, 750, 78, 100, 20);
-            routeHint->centred = true;
-            at (routeHint, 10, 150, 840, 100);
+            //---------------- LANES: LEVELS (eight lanes) | ROUTES
+            for (int k = 0; k < kLanes; ++k)
+            {
+                at (laneKnobs[(size_t) k], (k / 4) * C2, 30 + (k % 4) * 34, CW, 31);
+                grp (pgRtpc, 0, { laneKnobs[(size_t) k] });
+            }
+            cap (pgRtpc, 0, "AUTOMATE THE LANES FROM YOUR HOST (RTPC 1-8)", 0, 172, W);
+            cap (pgRtpc, 0, "RIGHT-CLICK A NAME TO RENAME THE LANE", 0, 188, W);
+            at (addRoute, W - 80, 0, 80, 22);
             views[pgRtpc].addAndMakeVisible (routeVp);
             routeVp.setViewedComponent (&routeBox, false);
             routeVp.setScrollBarsShown (true, false);
             routeVp.setScrollBarThickness (8);
-            at (&routeVp, 6, 104, 848, 292);
-            routeBox.setSize (830, kRoutes * 24);
+            at (&routeVp, 0, 30, W, 200);
+            routeBox.setSize (W - 10, kRoutes * 52);
             for (int i = 0; i < kRoutes; ++i)
             {
                 auto& r = routeRows[i];
                 for (auto* c : { (juce::Component*) r.lane, (juce::Component*) r.target, (juce::Component*) r.lo, (juce::Component*) r.hi, (juce::Component*) r.curve, (juce::Component*) r.remove })
                     routeBox.addAndMakeVisible (c);
-                const int y = i * 24;
-                r.lo->labelW = 40; r.hi->labelW = 28; r.lo->valueW = r.hi->valueW = 42;
-                at (r.lane, 4, y, 70, 22); at (r.target, 80, y, 230, 22); at (r.lo, 316, y, 160, 22); at (r.hi, 482, y, 150, 22);
-                at (r.curve, 640, y, 130, 22); at (r.remove, 776, y, 40, 22);
+                const int y = i * 52;
+                r.lo->labelW = 34; r.hi->labelW = 22; r.lo->valueW = r.hi->valueW = 40;
+                at (r.lane, 0, y, 58, 22); at (r.target, 62, y, 150, 22); at (r.curve, 216, y, 87, 22);
+                at (r.lo, 0, y + 24, 138, 22); at (r.hi, 142, y + 24, 127, 22); at (r.remove, 273, y + 24, 30, 22);
             }
+            routeHint->centred = true;
+            at (routeHint, 0, 80, W, 60);
+            views[pgRtpc].addAndMakeVisible (*routeHint);
+            grp (pgRtpc, 1, { addRoute, &routeVp });
 
-            //---------------- MODS
-            card (pgMod, "LFOS", 0, 0, 420, 130);
-            card (pgMod, "SOURCES RIGHT NOW", 430, 0, 430, 130);
-            card (pgMod, "MODS: A SOURCE MOVES A PARAMETER", 0, 136, 860, 264);
-            for (int i = 0; i < 4; ++i) at (lfoItems[(size_t) i], 10, 30 + i * 24, 400, 22);
-            at (meters, 440, 32, 410, 96);
-            at (addMod, 750, 140, 100, 20);
-            modHint->centred = true;
-            at (modHint, 10, 200, 840, 100);
+            //---------------- MODS: LFOS (two LFOs and the sources) | LIST
+            for (int i = 0; i < 4; ++i) at (lfoItems[(size_t) i], 0, 30 + i * 25, W, 22);
+            cap (pgMod, 0, "SOURCES RIGHT NOW", 0, 134, W);
+            at (meters, 0, 150, W, 82);
+            grp (pgMod, 0, { lfoItems[0], lfoItems[1], lfoItems[2], lfoItems[3], meters });
+            at (addMod, W - 80, 0, 80, 22);
+            views[pgMod].addAndMakeVisible (modVp);
+            modVp.setViewedComponent (&modBox, false);
+            modVp.setScrollBarsShown (true, false);
+            modVp.setScrollBarThickness (8);
+            at (&modVp, 0, 30, W, 200);
+            modBox.setSize (W - 10, kMods * 52);
             for (int i = 0; i < kMods; ++i)
             {
-                const int y = 168 + i * 28;
                 auto& r = modRows[i];
-                r.amount->labelW = 62;
-                at (r.source, 10, y, 130, 22); at (r.target, 146, y, 300, 22); at (r.amount, 452, y, 262, 22); at (r.curve, 720, y, 90, 22); at (r.remove, 816, y, 34, 22);
+                for (auto* c : { (juce::Component*) r.source, (juce::Component*) r.target, (juce::Component*) r.amount, (juce::Component*) r.curve, (juce::Component*) r.remove })
+                    modBox.addAndMakeVisible (c);
+                const int y = i * 52;
+                r.amount->labelW = 56;
+                at (r.source, 0, y, 96, 22); at (r.target, 100, y, 163, 22); at (r.remove, 269, y, 34, 22);
+                at (r.amount, 0, y + 24, 196, 22); at (r.curve, 202, y + 24, 101, 22);
             }
+            modHint->centred = true;
+            at (modHint, 0, 80, W, 60);
+            views[pgMod].addAndMakeVisible (*modHint);
+            grp (pgMod, 1, { addMod, &modVp });
 
-            //---------------- SWITCHES
+            //---------------- SWITCHES: A | B (names and Learn, four states, eight overrides that scroll)
             for (int sw = 0; sw < kSwitches; ++sw)
             {
                 auto& c = swCols[sw];
-                const int x = sw * 430;
-                card (pgSwitch, sw == 0 ? "SWITCH A" : "SWITCH B", x, 0, 430, 316);
-                at (c.names, x + 10, 30, 210, 22);
-                at (c.learn, x + 330, 29, 90, 24);
-                for (int st = 0; st < kSwStates; ++st) at (c.state[st], x + 10 + st * 104, 58, 100, 24);
+                at (c.names, 0, 30, 205, 22);
+                at (c.learn, 211, 30, 106, 22);
+                for (int st = 0; st < kSwStates; ++st) at (c.state[st], st * 80, 58, 77, 24);
+                views[pgSwitch].addAndMakeVisible (swVp[sw]);
+                swVp[sw].setViewedComponent (&swBox[sw], false);
+                swVp[sw].setScrollBarsShown (true, false);
+                swVp[sw].setScrollBarThickness (8);
+                at (&swVp[sw], 0, 88, W, 142);
+                swBox[sw].setSize (W - 10, kSwOver * 24);
                 for (int i = 0; i < kSwOver; ++i)
                 {
-                    at (c.rows[i].target, x + 10, 90 + i * 28, 190, 22);
-                    at (c.rows[i].value, x + 206, 90 + i * 28, 214, 22);
+                    swBox[sw].addAndMakeVisible (c.rows[i].target);
+                    swBox[sw].addAndMakeVisible (c.rows[i].value);
+                    at (c.rows[i].target, 0, i * 24, 128, 22);
+                    at (c.rows[i].value, 132, i * 24, W - 10 - 132, 22);
                 }
+                grp (pgSwitch, sw, { c.names, c.learn, c.state[0], c.state[1], c.state[2], c.state[3], &swVp[sw] });
             }
-            at (switchNote, 4, 322, 852, 74);
 
-            //---------------- RENDER
-            card (pgRender, "BATCH RENDER", 0, 0, 860, 232);
-            card (pgRender, "LADDER: ONE LANE AT 0 / 25 / 50 / 75 / 100 %", 0, 238, 420, 122);
-            card (pgRender, "SEAMLESS LOOP, AND EVERY SWITCH STATE", 430, 238, 430, 122);
-            at (folderBtn, 10, 30, 840, 24);
-            at (captionName, 10, 58, 410, 16); at (captionSound, 440, 58, 410, 16);
-            at (nameTemplate, 10, 76, 410, 26); at (soundName, 440, 76, 410, 26);
+            //---------------- RENDER: BATCH | FORMAT | OTHER (the progress bar and Cancel stay in view)
+            at (cancelBtn, W - 90, 188, 90, 26);
+            at (renderProgress, 0, 222, W, 8);
+            // BATCH
+            at (folderBtn, 0, 30, W, 24);
+            at (captionName, C1, 58, CW, 14); at (captionSound, C2, 58, CW, 14);
+            at (nameTemplate, C1, 73, CW, 26); at (soundName, C2, 73, CW, 26);
             Bar* rb[5] = { knobCount, knobSeed, knobPeak, knobTrim, knobFade };
-            for (int i = 0; i < 3; ++i) at (rb[i], 10, 110 + i * 26, 270, 22);
-            for (int i = 0; i < 2; ++i) at (rb[3 + i], 295, 110 + i * 26, 270, 22);
-            at (renderPicks[0], 580, 110, 270, 22); at (renderPicks[1], 580, 136, 270, 22); at (renderPicks[2], 580, 162, 270, 22); at (renderPicks[3], 295, 162, 270, 22);
-            for (auto* p : renderPicks) p->labelW = 90;
-            at (renderBtn, 10, 194, 200, 30);
-            at (cancelBtn, 220, 194, 100, 30);
-            at (renderProgress, 332, 204, 518, 10);
-            at (ladderLane, 10, 270, 400, 22);
-            at (ladderBtn, 10, 300, 200, 30);
-            at (knobLoopLen, 440, 270, 410, 22);
-            at (knobLoopFade, 440, 296, 410, 22);
-            at (loopBtn, 440, 324, 200, 28);
-            at (switchBtn, 650, 324, 200, 28);
-            ladderLane->labelW = 60;
-            at (renderStatus, 4, 366, 852, 56);
+            for (auto* b : rb) b->stacked = true;
+            at (rb[0], C1, 106, CW, 31); at (rb[1], C2, 106, CW, 31);
+            at (renderBtn, 0, 150, 200, 30);
+            nameTemplate->setIndents (6, 4); soundName->setIndents (6, 4);
+            grp (pgRender, 0, { folderBtn, captionName, captionSound, nameTemplate, soundName, rb[0], rb[1], renderBtn });
+            // FORMAT
+            for (auto* p : renderPicks) p->stacked = true;
+            renderPicks[0]->label = "Sample rate"; renderPicks[1]->label = "Bit depth"; renderPicks[2]->label = "Channels"; renderPicks[3]->label = "Level";
+            at (renderPicks[0], C1, 30, CW, 32); at (renderPicks[1], C2, 30, CW, 32);
+            at (renderPicks[2], C1, 63, CW, 32); at (renderPicks[3], C2, 63, CW, 32);
+            at (rb[2], C1, 96, CW, 31); at (rb[3], C2, 96, CW, 31);
+            at (rb[4], C1, 129, CW, 31);
+            grp (pgRender, 1, { renderPicks[0], renderPicks[1], renderPicks[2], renderPicks[3], rb[2], rb[3], rb[4] });
+            // OTHER: ladder, loop, switches
+            cap (pgRender, 2, "LADDER: ONE LANE AT 0 / 25 / 50 / 75 / 100 %", 0, 30, W);
+            ladderLane->labelW = 40;
+            at (ladderLane, C1, 48, CW, 26);
+            at (ladderBtn, C2, 48, CW, 26);
+            cap (pgRender, 2, "SEAMLESS LOOP, AND EVERY SWITCH STATE", 0, 92, W);
+            knobLoopLen->stacked = knobLoopFade->stacked = true;
+            at (knobLoopLen, C1, 110, CW, 31); at (knobLoopFade, C2, 110, CW, 31);
+            at (loopBtn, C1, 148, CW, 28);
+            at (switchBtn, C2, 148, CW, 28);
+            grp (pgRender, 2, { ladderLane, ladderBtn, knobLoopLen, knobLoopFade, loopBtn, switchBtn });
         }
 
         // what a view shows only when the engine says so starts hidden
@@ -2094,6 +2539,8 @@ namespace
             }
             for (auto& c : swCols) for (auto& r : c.rows) r.value->setVisible (false);
             cancelBtn->setVisible (false);
+            addRoute->setVisible (false);
+            addMod->setVisible (false);
         }
 
         //======================================================================
@@ -2102,7 +2549,6 @@ namespace
             for (auto& b : binds)
             {
                 const float v = proc.getParam (b.param);
-                if (b.knob != nullptr && ! b.knob->isDragging()) { b.knob->setValue (v); if (b.param >= kGlobal) b.knob->label = layerLabel (b.param); b.knob->help = proc.paramHelp (b.param); }
                 if (b.bar != nullptr && ! b.bar->isDragging())
                 {
                     b.bar->setValue (v);
@@ -2132,13 +2578,13 @@ namespace
             }
             if (proc.isRecording())
                 hover ("Recording... " + juce::String (proc.recordedSeconds(), 1) + (recFor == 2 ? " s. Make your sound, then press Stop (the first 6 seconds are kept)." : " s. Hum, sing or tap, then press Stop."));
-            if (seal != nullptr) seal->loopOn = haveView && lastView.loopOn;
+            seal.loopOn = haveView && lastView.loopOn;
             if (juce::SpinLock::ScopedTryLockType l (resultLock); l.isLocked() && pendingResult.isNotEmpty())
             {
                 resultText = pendingResult; pendingResult = {};
-                hover (resultText);
+                hover (resultText, 160);
             }
-            if (msg.isNotEmpty() && ++msgAge > 100 && ! proc.isRecording()) { msg = {}; repaint(); }
+            if (msg.isNotEmpty() && ++msgAge > 100 && ! proc.isRecording()) { msg = {}; if (onToast) onToast(); }
             refreshAll();
             strip.tick (proc.getParam (pLoop) > 0.5f, haveView && lastView.voices > 0, haveView && lastView.loopOn);
             if (haveView)
@@ -2146,21 +2592,23 @@ namespace
                 strip.keys.kit = proc.getParam (pMode) > 0.5f;
                 strip.keys.kitLow = (int) std::lround (proc.getParam (pKitLow));
             }
-            if (page == pgSummon)
-            {
-                events->repaint();
-                if (haveView) readout->set ("take " + juce::String (lastView.take) + "\nvoices " + juce::String (lastView.voices) + "\nseed " + juce::String ((int) lastView.seed)
-                                            + (lastView.loopOn ? "\nLOOP playing" : juce::String()));
-            }
-            // pages fed by the engine's state
-            if (page == 4 && haveView)
+            // the plate
+            events.repaint();
+            chips.repaint();
+            eraStep.repaint();
+            modeStep.repaint();
+            if (haveView) readout.set ("take " + juce::String (lastView.take) + "\nvoices " + juce::String (lastView.voices) + "\nseed " + juce::String ((int) lastView.seed)
+                                       + (lastView.loopOn ? "\nLOOP playing" : juce::String()));
+            // the big card, by module
+            auto& cv = views[(size_t) page];
+            if (page == pgChain && haveView)
             {
                 chainWhich->repaint();
                 if (chainNoteFor != chainKey)
                 {
                     chainNoteFor = chainKey;
-                    chainNote->set (chainKey < 0 ? "A chain plays more sounds after the main one: a chest opens (creak), clicks (latch), then coins sparkle. Each follow-up is any preset or a snapshot of the current sound. This chain plays in Chromatic mode."
-                                                 : "Kit mode: this key's own chain. Each follow-up is another kit key, played after a delay (a follow-up does not start its own chain).");
+                    chainNote->set (chainKey < 0 ? "More sounds after the main one: a chest creaks, latches, coins sparkle. Each follow-up is a preset or a snapshot of this sound (Chromatic mode)."
+                                                 : "Kit mode: this key's own chain. Each follow-up is another kit key played after a delay (it does not start its own chain).");
                 }
                 for (int i = 0; i < kChainMax; ++i)
                 {
@@ -2168,6 +2616,7 @@ namespace
                     const bool live = i < chainLength();
                     for (auto* c : { (juce::Component*) r.pick, (juce::Component*) r.delay, (juce::Component*) r.semis, (juce::Component*) r.gain, (juce::Component*) r.chance })
                         c->setAlpha (live ? 1.0f : 0.4f);
+                    if (chainStep[i]->getAlpha() != (live ? 1.0f : 0.45f)) chainStep[i]->setAlpha (live ? 1.0f : 0.45f);
                     const ChainStep& cs = chainStepShown (i);
                     if (! r.delay->isDragging()) r.delay->setValue (cs.delayMs);
                     if (! r.semis->isDragging()) r.semis->setValue (cs.semis);
@@ -2176,9 +2625,10 @@ namespace
                     r.pick->repaint();
                 }
             }
-            if (page == 5 && haveView)
+            if (page == pgRtpc && haveView)
             {
                 for (int k = 0; k < kLanes; ++k) laneKnobs[(size_t) k]->label = laneName (k);
+                const bool routesShown = cv.sub == 1;
                 for (int i = 0; i < kRoutes; ++i)
                 {
                     auto& r = routeRows[i];
@@ -2191,10 +2641,12 @@ namespace
                         r.lane->repaint(); r.target->repaint(); r.curve->repaint();
                     }
                 }
-                addRoute->setVisible (lastView.routeN < kRoutes);
+                addRoute->setVisible (routesShown && lastView.routeN < kRoutes);
+                routeHint->setVisible (routesShown && lastView.routeN == 0);
             }
             if (page == pgMod && haveView)
             {
+                const bool listShown = cv.sub == 1;
                 for (int i = 0; i < kMods; ++i)
                 {
                     auto& r = modRows[i];
@@ -2207,8 +2659,9 @@ namespace
                         r.source->repaint(); r.target->repaint(); r.curve->repaint();
                     }
                 }
-                addMod->setVisible (lastView.mods.n < kMods);
-                meters->repaint();
+                addMod->setVisible (listShown && lastView.mods.n < kMods);
+                modHint->setVisible (listShown && lastView.mods.n == 0);
+                if (! listShown) meters->repaint();
             }
             if (page == pgSwitch && haveView)
             {
@@ -2240,8 +2693,6 @@ namespace
                     }
                 }
             }
-            if (page == 5 && haveView) routeHint->setVisible (lastView.routeN == 0);
-            if (page == pgMod && haveView) modHint->setVisible (lastView.mods.n == 0);
             if (page == pgRack && haveView)
             {
                 bool anyRack = false;
@@ -2252,7 +2703,7 @@ namespace
                     auto& c = rackCols[s];
                     const int e = lastView.rack.entry[s];
                     c.entry->repaint();
-                    c.preset->setVisible (e >= 0);
+                    c.preset->setVisible (e >= 0 && cv.sub == s);
                     for (int i = 0; i < rack::kMaxParams; ++i)
                     {
                         auto* b = c.bars[i];
@@ -2275,41 +2726,46 @@ namespace
                 for (auto* b : { renderBtn, ladderBtn, loopBtn, switchBtn }) { b->setEnabled (! running.load()); b->setAlpha (running.load() ? 0.4f : 1.0f); }
                 cancelBtn->setVisible (running.load());
                 renderProgress->repaint();
-                renderStatus->set (resultText);
+            }
+        }
+
+        // a pip on a chip: the module holds something
+        bool moduleActive (int i) const
+        {
+            if (! haveView) return false;
+            switch (i)
+            {
+                case 7:  return lastView.chainN > 0;
+                case 8:  { for (int s = 0; s < rack::kSlots; ++s) if (lastView.rack.entry[s] >= 0) return true; return false; }
+                case 9:  return lastView.routeN > 0;
+                case 10: return lastView.mods.n > 0;
+                case 11: { for (int sw = 0; sw < kSwitches; ++sw) for (int st = 0; st < kSwStates; ++st) for (int k = 0; k < kSwOver; ++k) if (lastView.sw.o[sw][st][k].param >= 0) return true; return false; }
+                default: return false;
             }
         }
 
         //======================================================================
         ConjureProcessor& proc;
-        int page = 0, layer = 1, tab = 0, subH = 0, msgAge = 0;
-        int subSel[5] = {};
+        int page = 0, layer = 1, module = 1, msgAge = 0;
         juce::String msg;
-        std::array<ui::Page, kViews> views;
-        juce::Viewport routeVp, rackVp[rack::kSlots];
-        juce::Component routeBox, rackBox[rack::kSlots];
+        std::array<ModuleView, kViews> views;
+        juce::Viewport routeVp, modVp, rackVp[rack::kSlots], swVp[kSwitches];
+        juce::Component routeBox, modBox, rackBox[rack::kSlots], swBox[kSwitches];
         juce::OwnedArray<juce::Component> owned;
         std::vector<Bind> binds;
-        std::vector<Btn*> layerPlay;
-        Btn* subBtns[3] = {};
 
         Dsp::View lastView {};
         bool haveView = false;
 
-        // Summon
-        Seal* seal = nullptr;
-        EventCards* events = nullptr;
-        ui::ChoiceGrid *eraGrid = nullptr, *modeGrid = nullptr;
-        Knob* macroKnobs[6] = {};
-        Bar* masterBars[6] = {};
-        TextBlock *readout = nullptr, *routeHint = nullptr, *modHint = nullptr, *rackHint = nullptr, *evolveNote = nullptr, *chainNote = nullptr,
-                  *switchNote = nullptr, *captionName = nullptr, *captionSound = nullptr, *renderStatus = nullptr;
+        // Spell
+        TextBlock *routeHint = nullptr, *modHint = nullptr, *rackHint = nullptr, *evolveNote = nullptr, *chainNote = nullptr,
+                  *captionName = nullptr, *captionSound = nullptr;
         juce::TextEditor *nameBox = nullptr, *runeBox = nullptr;
         std::vector<Btn*> summonButtons;
         Btn* humBtn = nullptr;
         int recFor = 0;                       // who is recording the input: 0 nobody, 1 Hum, 2 the Feed sample
         // Layers
-        Btn *feedRec = nullptr, *feedLoad = nullptr;
-        std::vector<Btn*> layerTabs;
+        Btn *feedRec = nullptr, *feedLoad = nullptr, *layerPlayBtn = nullptr;
         struct LK { Bar* knob; int local; };
         std::vector<LK> layerKnobs;
         Pick *layerGen = nullptr, *layerFType = nullptr;
@@ -2326,7 +2782,8 @@ namespace
         int pinned = -1;
         std::unique_ptr<Engine> evoEngine;
         // Chain
-        Btn *chainMinus = nullptr, *chainPlus = nullptr;
+        Btn *chainMinus = nullptr, *chainPlus = nullptr, *chainStep[kChainMax] = {};
+        int chainSel = 0;
         Pick* chainWhich = nullptr;
         int chainKey = -1;                    // -1: the Chromatic chain; 0..15: that kit key's chain
         int chainNoteFor = -2;
@@ -2372,17 +2829,107 @@ namespace
     public:
         explicit ConjureEditor (ConjureProcessor& p)
             : Editor (p, { "Con", "jure", "sounds for games, summoned", "CONJURE", "SOUNDS FOR GAMES",
-                           { "SUMMON", "SOUND", "CHAIN", "CONTROL", "RENDER" }, sk::ui::Emblem::rune, 2, "BOOK II", 2, true }),
-              host (p)
+                           { "CONJURE" }, sk::ui::Emblem::rune, 3, "BOOK II", 2, 5 }),
+              typed (p), map (p)
         {
-            setHost (host);
-            setStrip (host.strip);
-            onTab = [this] (int t) { host.setTab (t); };
+            setMap (map);
+
+            // ---- the cards of the row (74 px of header and picture, a 179 px body, a 46 px foot). The module host comes first
+            // so that the plate's widgets exist, but the big card is the last one of the row.
+            auto art = [this] (void (*fn) (juce::Graphics&, juce::Rectangle<float>, ConjureProcessor&))
+            {
+                return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, fn] (juce::Graphics& g, juce::Rectangle<float> box) { fn (g, box, typed); });
+            };
+
+            wideCard (0, "THE CHARACTER", "weight, glint and bite", art (drawCharacterArt));
+            custom (0, std::make_unique<DialStack> (p, pWeight, std::initializer_list<std::pair<int, const char*>> { { pSparkle, "Sparkle" }, { pGrit, "Grit" }, { pMagic, "Magic" } }), 179);
+
+            wideCard (0, "THE SPACE", "how big it rings", art (drawSpaceArt));
+            custom (0, std::make_unique<DialStack> (p, pSize, std::initializer_list<std::pair<int, const char*>> { { pDecay, "Decay" }, { pSpace, "Space" }, { pOcclude, "Occlude" } }), 179);
+
+            wideCard (0, "THE OUTPUT", "tone, punch, level", art (drawOutputArt));
+            custom (0, std::make_unique<DialStack> (p, pGain, std::initializer_list<std::pair<int, const char*>> { { pTilt, "Tone" }, { pPunch, "Punch" }, { pWidth, "Width" } }), 179);
+
+            // the big card takes two units: the module picked on the plate
+            wideCard (0, "THE CRAFT", "pick a part on the plate", {}, 2);
+            host = custom (0, std::make_unique<Host> (p), Host::kPH);
+            host->setBounds (host->getBounds().withY (26).withHeight (Host::kPH));
+
+            // ---- the plate (860 x 212): Event, Era and Mode at the left; the seal, the read-out and the keyboard in the middle;
+            // the chips and the transport at the right; the gear in the corner
+            put (host->events, { 14, 28, 224, 135 });
+            put (host->eraStep, { 14, 172, 108, 34 });
+            put (host->modeStep, { 130, 172, 108, 34 });
+            put (host->seal, { 244, 0, 330, 176 });
+            put (host->readout, { 248, 36, 80, 62 });
+            put (host->strip.keys, { 250, 178, 320, 28 });
+            put (host->chips, { 584, 24, 262, 122 });
+            put (host->strip, { 584, 170, 262, 30 });
+            gear = std::make_unique<GearButton>();
+            gear->setTooltip ("More: headphones (binaural), LFE send, Lock Randomness, RESEED, the room, the limiter ceiling and the keys.");
+            gear->onClick = [this] { openExtras(); };
+            put (*gear, { 836, 1, 20, 17 });
+
+            host->onToast = [this] { repaint (0, 584, kW, 40); };
             finish();
+            host->selectModule (1);
+        }
+
+    protected:
+        void tick() override
+        {
+            if (host != nullptr && (host->message().isNotEmpty() || hadMessage))
+            {
+                hadMessage = host->message().isNotEmpty();
+                repaint (0, 584, kW, 40);
+            }
+        }
+
+        void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override
+        {
+            static const char* const names[10] = { "Hit", "Pickup", "Cast", "Creature", "UI", "Door", "Explosion", "Whoosh", "Power-up", "Fail" };
+            const int i = proc.getPresetIndex() - 1;
+            const bool ev = i >= 0 && i < kPresetsPerEvent * evCount;
+            labels.add ("EVENT"); values.add (ev ? names[i / kPresetsPerEvent] : "custom");
+            labels.add ("ERA");   values.add (fmt (pEra));
+            labels.add ("MODE");  values.add (fmt (pMode));
+            rightLabel = "VOICES";
+            const auto* v = host != nullptr ? host->viewPtr() : nullptr;
+            rightValue = v != nullptr ? juce::String (v->voices) : juce::String ("0");
+        }
+
+        void paintOverChildren (juce::Graphics& g) override
+        {
+            if (host == nullptr || host->message().isEmpty()) return;
+            const auto& msg = host->message();
+            g.setFont (skc::sans (11.5f));
+            const int w = juce::jmin (kW - 40, 40 + (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), msg));
+            const juce::Rectangle<float> r ((float) (kW - w) * 0.5f, 592.0f, (float) w, 26.0f);
+            g.setColour (skc::bg.withAlpha (0.96f)); g.fillRoundedRectangle (r, 2.0f);
+            g.setColour (skc::brass); g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
+            g.setColour (skc::text);
+            g.drawFittedText (msg, r.toNearestInt().reduced (8, 0), juce::Justification::centred, 1, 0.8f);
         }
 
     private:
-        Host host;
+        // a plate widget the host owns: placed in the plate's own coordinates
+        void put (juce::Component& c, juce::Rectangle<int> r)
+        {
+            c.setBounds (r.translated (plateRect.getX(), plateRect.getY()));
+            addAndMakeVisible (c);
+        }
+
+        void openExtras()
+        {
+            if (gear == nullptr) return;
+            juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (proc, [this] { proc.reroll(); }), gear->getBounds(), this);
+        }
+
+        ConjureProcessor& typed;
+        ConjureMap map;
+        Host* host = nullptr;
+        std::unique_ptr<GearButton> gear;
+        bool hadMessage = false;
     };
 }
 
