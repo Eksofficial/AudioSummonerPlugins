@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.3.0 | Gauntlet | 1.9.0 |
-| Upmix71 | 1.4.1 | Castbound | 1.8.0 |
+| Upmix71 | 1.4.1 | Castbound | 1.8.1 |
 | Matterize | 1.3.1 | Leviathan | 1.8.1 |
 | Warband | 1.6.1 | Loot | 1.6.0 |
 | Beastiary | 1.8.1 | Lich | 1.11.2 |
