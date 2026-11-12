@@ -2479,6 +2479,7 @@ namespace sk::ui
 
             // footer (the wide Hand puts it in one line with the credit, under the cards)
             const int fy = skc::wideHand ? 592 : footY;
+            const int fo = skc::wideHand ? 6 : 10;   // (the wide Hand lifts its footer row off the frame)
             if (! skc::wideHand) g.fillRect (20, footY, kW - 40, 1);
             g.setFont (skc::sans (11.0f));
             juce::StringArray labels, values;
@@ -2488,10 +2489,10 @@ namespace sk::ui
             for (int i = 0; i < labels.size() && x < (skc::wideHand ? 290 : 410); ++i)
             {
                 g.setColour (skc::dim);
-                g.drawText (labels[i], x, fy + 10, 200, 22, juce::Justification::centredLeft, false);
+                g.drawText (labels[i], x, fy + fo, 200, 22, juce::Justification::centredLeft, false);
                 const int lw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), labels[i]);
                 g.setColour (skc::text);
-                g.drawText (values[i], x + lw + 6, fy + 10, 120, 22, juce::Justification::centredLeft, false);
+                g.drawText (values[i], x + lw + 6, fy + fo, 120, 22, juce::Justification::centredLeft, false);
                 const int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), values[i]);
                 x += lw + 6 + vw + 18;
             }
@@ -2500,7 +2501,7 @@ namespace sk::ui
                 static const char* names[4] = { "STEREO", "BINAURAL", "5.1", "7.1" };
                 const juce::String fmtName = names[juce::jlimit (0, 3, proc.getOutputMode())];
                 const float badgeX = wide ? (float) (kW - 20 - 62) : 586.0f;   // (a wide page keeps the footer band for its strip)
-                const juce::Rectangle<float> badge (badgeX, (float) fy + 12.0f, 62.0f, 18.0f);
+                const juce::Rectangle<float> badge (badgeX, (float) fy + fo + 2.0f, 62.0f, 18.0f);
                 g.setColour (skc::brass.withAlpha (0.15f));
                 g.fillRoundedRectangle (badge, 3.0f);
                 g.setColour (skc::brass);
@@ -2523,9 +2524,9 @@ namespace sk::ui
             {
                 const int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), rv) + 1;
                 g.setColour (skc::brass);
-                g.drawText (rv, kW - 20 - vw, fy + 10, vw, 22, juce::Justification::centredRight, false);
+                g.drawText (rv, kW - 20 - vw, fy + fo, vw, 22, juce::Justification::centredRight, false);
                 g.setColour (skc::dim);
-                g.drawText (rl, kW - 20 - vw - 126, fy + 10, 120, 22, juce::Justification::centredRight, false);
+                g.drawText (rl, kW - 20 - vw - 126, fy + fo, 120, 22, juce::Justification::centredRight, false);
             }
 
             grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 30.0f, (float) kW - 40.0f, 18.0f), skc::dim.withAlpha (0.8f),
