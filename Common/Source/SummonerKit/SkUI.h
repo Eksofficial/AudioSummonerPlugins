@@ -47,6 +47,9 @@ namespace skc
     // Set by editors on the Hand frame (EditorSpec::frame = 2): the Codex layout with every heading drawn as a card.
     // bookNo (1 to 4) makes each book's cards, corners, seal and ribbon slightly different from the others.
     inline bool hand = false;
+    // Set by editors on the wide Hand (EditorSpec::frame = 3): the map is a wide plate across the top and the cards stand in
+    // a row under it, each with a numeral, a small picture, its controls and its name along the foot.
+    inline bool wideHand = false;
     inline int bookNo = 2;
 
     inline Palette& classic()
@@ -815,17 +818,24 @@ namespace sk::ui
         }
 
         // click the value to type it
+        bool onValue (const juce::MouseEvent& e) const { return e.x >= getWidth() - valueW && (! stacked || e.y < 16); }
         void mouseMove (const juce::MouseEvent& e) override
         {
-            setMouseCursor (! dimmed && e.x >= getWidth() - valueW ? juce::MouseCursor::IBeamCursor : juce::MouseCursor::NormalCursor);
+            setMouseCursor (! dimmed && onValue (e) ? juce::MouseCursor::IBeamCursor : juce::MouseCursor::NormalCursor);
         }
         void mouseUp (const juce::MouseEvent& e) override
         {
-            if (! dimmed && e.x >= getWidth() - valueW && e.mouseWasClicked())
+            if (! dimmed && onValue (e) && e.mouseWasClicked())
                 sk::motion::typeValue (*this, slider, skc::tr (label), [this] (double v) { return juce::String (v, info.decimals); });
         }
 
-        void resized() override { slider.setBounds (labelW, 0, getWidth() - labelW - valueW - 6, getHeight()); }
+        // the wide Hand's narrow cards: the label and the value on one line, the slider under them
+        void setStacked (bool st) { if (st != stacked) { stacked = st; resized(); repaint(); } }
+        void resized() override
+        {
+            if (stacked) slider.setBounds (0, 15, getWidth(), juce::jmax (8, getHeight() - 15));
+            else slider.setBounds (labelW, 0, getWidth() - labelW - valueW - 6, getHeight());
+        }
         void setLabel (const juce::String& t) { if (t != label) { label = t; repaint(); } }
 
         void setDimmed (bool shouldDim, const juce::String& why = {})
@@ -840,6 +850,24 @@ namespace sk::ui
 
         void paint (juce::Graphics& g) override
         {
+            if (stacked)
+            {
+                g.setFont (skc::sans (11.5f));
+                g.setColour (skc::dim);
+                g.drawText (skc::tr (label), 0, 0, getWidth() - valueW, 15, juce::Justification::centredLeft, true);
+                g.setColour (skc::text);
+                if (dimmed && note.isNotEmpty())
+                {
+                    g.setFont (skc::sans (10.5f));
+                    g.drawFittedText (skc::tr (note), getWidth() - valueW - 20, 0, valueW + 20, 15, juce::Justification::centredRight, 1, 0.7f);
+                }
+                else
+                {
+                    g.setFont (skc::sans (11.5f, true));
+                    g.drawText (skc::formatValue (info, slider.getValue()), getWidth() - valueW, 0, valueW, 15, juce::Justification::centredRight, false);
+                }
+                return;
+            }
             g.setFont (skc::sans (11.5f));
             g.setColour (skc::dim);
             g.drawText (skc::tr (label), 0, 0, labelW - 6, getHeight(), juce::Justification::centredLeft, true);
@@ -863,7 +891,7 @@ namespace sk::ui
         static constexpr int labelW = 100, valueW = 58;
         const ParamInfo& info;
         juce::String label, note;
-        bool dimmed = false;
+        bool dimmed = false, stacked = false;
         std::unique_ptr<juce::SliderParameterAttachment> attachment;
     };
 
@@ -941,10 +969,32 @@ namespace sk::ui
             }
         }
 
+        // the wide Hand's option list: a diamond, the name and a hairline under each, instead of buttons
+        void setListStyle (bool on) { if (on != listStyle) { listStyle = on; repaint(); } }
+
         void paint (juce::Graphics& g) override
         {
             const int sel = current();
             const int n = proc.info (idx).numChoices;
+            if (listStyle)
+            {
+                for (int i = 0; i < n; ++i)
+                {
+                    const auto r = cell (i).toFloat();
+                    const bool on = i == sel;
+                    const auto c = juce::Point<float> (r.getX() + 8.0f, r.getCentreY());
+                    juce::Path d;
+                    d.addQuadrilateral (c.x, c.y - 4.0f, c.x + 4.0f, c.y, c.x, c.y + 4.0f, c.x - 4.0f, c.y);
+                    if (on) { g.setColour (skc::brass.withAlpha (0.35f)); g.fillEllipse (c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f); g.setColour (skc::brass); g.fillPath (d); }
+                    else { g.setColour (i == hover ? skc::dim : skc::border); g.strokePath (d, juce::PathStrokeType (1.0f)); }
+                    g.setColour (on ? skc::text : (i == hover ? skc::text.withAlpha (0.8f) : skc::dim));
+                    g.setFont (grimoire::on() ? grimoire::display (14.0f) : skc::sans (11.5f, on));
+                    g.drawFittedText (skc::tr (proc.info (idx).choices[i]), r.withTrimmedLeft (22.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+                    g.setColour (skc::border.withAlpha (0.7f));
+                    g.fillRect (r.getX() + 2.0f, r.getBottom() - 1.0f, r.getWidth() - 4.0f, 1.0f);
+                }
+                return;
+            }
             for (int i = 0; i < n; ++i)
             {
                 const auto r = cell (i).toFloat().reduced (2.0f);
@@ -998,6 +1048,7 @@ namespace sk::ui
 
         SkProcessorBase& proc;
         int idx, cols, hover = -1;
+        bool listStyle = false;
         juce::String note;
     };
 
@@ -1271,6 +1322,15 @@ namespace sk::ui
     {
     public:
         explicit Note (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
+        // the height the text needs at this width (the wide Hand's narrow cards)
+        int heightFor (int w) const
+        {
+            juce::AttributedString a;
+            a.append (text, grimoire::on() ? grimoire::italic (12.5f) : skc::sans (10.5f), skc::dim);
+            juce::TextLayout tl;
+            tl.createLayout (a, (float) juce::jmax (20, w - 4));
+            return (int) std::ceil (tl.getHeight()) + 2;
+        }
         void paint (juce::Graphics& g) override
         {
             g.setColour (skc::dim);
@@ -1293,6 +1353,13 @@ namespace sk::ui
         void addCard (const juce::String& name, int x, int y, int w, int h, int headerH = 26) { cards.push_back ({ name, y, y + h, headerH, x, w }); }
         void endCard (int y) { if (! cards.empty() && cards.back().y1 < 0) cards.back().y1 = y + 2; }
         void clearCards() { cards.clear(); }
+        // The wide Hand: a card of a row, full height, with a picture at the top and its name along the foot
+        void addPoster (const juce::String& name, const juce::String& sub, int x, int w, int h,
+                        std::function<void (juce::Graphics&, juce::Rectangle<float>)> art)
+        {
+            Card c { name, 0, h, 26, x, w, sub, std::move (art), true };
+            cards.push_back (std::move (c));
+        }
 
         void paint (juce::Graphics& g) override
         {
@@ -1337,10 +1404,78 @@ namespace sk::ui
         }
 
     private:
-        struct Card { juce::String name; int y0, y1, hdr, x, w; };
+        struct Card
+        {
+            juce::String name; int y0, y1, hdr, x, w;
+            juce::String sub;                                                   // the wide Hand: the line under the name
+            std::function<void (juce::Graphics&, juce::Rectangle<float>)> art;   // the wide Hand: the small picture
+            bool poster = false;
+        };
+
+        void paintPoster (juce::Graphics& g, const Card& c, int number)
+        {
+            const bool gr = grimoire::on();
+            const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (1.0f);
+            juce::Path p;
+            switch (skc::bookNo)
+            {
+                case 1:  p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 6.0f); break;
+                case 3:  p.addRectangle (r); break;
+                case 4:  p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 22.0f, 22.0f, true, false, false, true); break;
+                default: p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 40.0f, 40.0f, true, true, false, false); break;
+            }
+            const auto top = gr ? skc::panel.interpolatedWith (bookTint(), 0.5f) : skc::panel.brighter (0.04f);
+            g.setGradientFill (juce::ColourGradient (top, 0.0f, r.getY(), skc::panel.darker (0.3f), 0.0f, r.getBottom(), false));
+            g.fillPath (p);
+            g.setColour (skc::border);
+            g.strokePath (p, juce::PathStrokeType (1.0f));
+            if (skc::bookNo == 3) { g.setColour (skc::border.withAlpha (0.6f)); g.drawRect (r.reduced (3.0f), 1.0f); }
+            // pip, numeral, pip
+            const float cx = r.getCentreX(), ny = r.getY() + (skc::bookNo == 2 ? 15.0f : 13.0f);
+            const auto num = romanNumeral (number);
+            const juce::Font nf = gr ? grimoire::display (13.0f) : skc::title (10.5f);
+            const float nw = juce::GlyphArrangement::getStringWidth (nf, num);
+            bookPip (g, { cx - nw * 0.5f - 10.0f, ny }, 6.0f, skc::brass);
+            bookPip (g, { cx + nw * 0.5f + 10.0f, ny }, 6.0f, skc::brass);
+            g.setFont (nf);
+            g.setColour (skc::brass);
+            g.drawText (num, juce::Rectangle<float> (cx - 30.0f, ny - 8.0f, 60.0f, 16.0f), juce::Justification::centred, false);
+            // the picture
+            if (c.art)
+            {
+                const auto box = juce::Rectangle<float> (r.getX() + 8.0f, r.getY() + 26.0f, r.getWidth() - 16.0f, 44.0f);
+                g.setGradientFill (juce::ColourGradient (skc::bg.interpolatedWith (skc::panel, 0.4f), box.getCentreX(), box.getBottom(),
+                                                         skc::bg.darker (0.3f), box.getX(), box.getY(), true));
+                g.fillRect (box);
+                {
+                    juce::Graphics::ScopedSaveState ss (g);
+                    g.reduceClipRegion (box.toNearestInt());
+                    c.art (g, box);
+                }
+                g.setColour (skc::border);
+                g.drawRect (box, 1.0f);
+            }
+            // the name along the foot
+            {
+                juce::Graphics::ScopedSaveState ss (g);
+                g.reduceClipRegion (p);
+                const auto foot = juce::Rectangle<float> (r.getX(), r.getBottom() - 46.0f, r.getWidth(), 46.0f);
+                g.setColour (skc::bg.withAlpha (0.9f));
+                g.fillRect (foot);
+                g.setColour (skc::border);
+                g.fillRect (foot.getX(), foot.getY(), foot.getWidth(), 1.0f);
+                g.setColour (skc::text);
+                g.setFont (gr ? grimoire::display (15.0f) : skc::title (11.5f).withExtraKerningFactor (0.1f));
+                g.drawFittedText (skc::tr (c.name).toUpperCase(), foot.withTrimmedTop (4.0f).withHeight (22.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                g.setColour (skc::dim);
+                g.setFont (gr ? grimoire::italic (12.0f) : skc::sans (9.5f));
+                g.drawFittedText (skc::tr (c.sub), foot.withTrimmedTop (26.0f).withHeight (16.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
+            }
+        }
 
         void paintCard (juce::Graphics& g, const Card& c, int number)
         {
+            if (c.poster) { paintPoster (g, c, number); return; }
             const bool gr = grimoire::on();
             const auto r = juce::Rectangle<float> (1.0f + (float) c.x, (float) c.y0, (float) (c.w > 0 ? c.w : getWidth()) - 2.0f, (float) juce::jmax (30, c.y1 - c.y0));
             juce::Path p;
@@ -1633,9 +1768,10 @@ namespace sk::ui
         juce::String classicTitle, classicTagline;
         juce::StringArray tabs;   // up to 8 (the tab strip divides the panel: six need short names, seven or eight squeeze them)
         Emblem emblem = Emblem::none;
-        int frame = 0;            // 0 = war table (the original plugins), 1 = Batch II codex, 2 = the Hand (the codex with cards)
+        int frame = 0;            // 0 = war table (the original plugins), 1 = Batch II codex, 2 = the Hand (the codex with cards), 3 = the wide Hand (a wide plate, a row of cards)
         juce::String book = "BOOK II";   // the codex ribbon (Batch III: "BOOK III")
         int bookNo = 2;                  // 1 to 4: which book's look the Hand frame (frame 2) wears
+        int wideCards = 5;               // the wide Hand (frame 3): how many cards stand in the row under the plate
         // Opt-in (frames 1 and 2): a wide page. No map and no knob altar: the tab strip runs across the whole window, the
         // plugin's own `setHost()` component fills the area under it (860 x 432, laid out with `Page::addCard` cards), and
         // `setStrip()` gives it a permanent row at the foot of the window (760 x 40). `onTab` says which tab was chosen.
@@ -1698,12 +1834,16 @@ namespace sk::ui
         static inline const juce::Rectangle<int> cxWide  { 20, 64, 860, 472 };
         static inline const juce::Rectangle<int> wideHost { 20, 104, 860, 432 };
         static inline const juce::Rectangle<int> wideStrip { 20, 550, 760, 40 };
+        // the wide Hand (EditorSpec::frame = 3): a wide plate on top, a row of cards under it
+        static inline const juce::Rectangle<int> plateRect { 20, 62, 860, 212 };
+        static constexpr int kPosterGap = 9, kPosterY = 282, kPosterH = 308;
 
         Editor (SkProcessorBase& p, EditorSpec s)
             : proc (p), spec (std::move (s)), presetBar (p)
         {
-            skc::codex = spec.frame == 1 || spec.frame == 2;
-            skc::hand = spec.frame == 2;
+            skc::codex = spec.frame == 1 || spec.frame == 2 || spec.frame == 3;
+            skc::hand = spec.frame == 2 || spec.frame == 3;
+            skc::wideHand = spec.frame == 3;
             skc::bookNo = juce::jlimit (1, 4, spec.bookNo);
             wide = spec.widePage && (spec.frame == 1 || spec.frame == 2);
             licenseButton.onClick = [this]
@@ -1766,6 +1906,46 @@ namespace sk::ui
         // Building helpers for derived editors (call in the constructor).
         void setMap (juce::Component& m) { map = &m; addAndMakeVisible (m); }
 
+        // ---- the wide Hand (frame 3) ----
+        // A card of the row: its name and subtitle along the foot, an optional small picture at the top (draw into the rectangle).
+        // The rows, choices, toggles, notes and buttons added next stand in this card, stacked; dial() puts a dial in it.
+        void wideCard (int page, const juce::String& name, const juce::String& subtitle,
+                       std::function<void (juce::Graphics&, juce::Rectangle<float>)> art = {})
+        {
+            auto& cu = posterCur[(size_t) page];
+            const int n = juce::jmax (1, spec.wideCards);
+            const int w = (plateRect.getWidth() - (n - 1) * kPosterGap) / n;
+            cu.x = cu.count * (w + kPosterGap);
+            cu.w = w;
+            cu.y = art ? 78 : 34;
+            ++cu.count;
+            pages[(size_t) page].addPoster (name, subtitle, cu.x, w, posterPageH(), std::move (art));
+        }
+
+        Knob* dial (int page, int param, const juce::String& label = {}, int diameter = 56)
+        {
+            auto& cu = posterCur[(size_t) page];
+            auto k = std::make_unique<Knob> (proc, param, label);
+            const int h = diameter + 43;
+            k->setBounds (cu.x + 10, cu.y + 8, cu.w - 20, h);
+            pages[(size_t) page].addAndMakeVisible (*k);
+            cu.y += h + 10;
+            auto* raw = k.get();
+            posterOwned.push_back (std::move (k));
+            return raw;
+        }
+
+        // anything on the plate (the map): option lists, captions ... `r` is in the plate's own coordinates. Add after setMap().
+        template <class C>
+        C* plate (std::unique_ptr<C> c, juce::Rectangle<int> r)
+        {
+            c->setBounds (r.translated (plateRect.getX(), plateRect.getY()));
+            addAndMakeVisible (*c);
+            auto* raw = c.get();
+            owned.push_back (std::unique_ptr<juce::Component> (c.release()));
+            return raw;
+        }
+
         // Wide page only: the plugin's own area under the tabs (wideHost) and its permanent row (wideStrip)
         void setHost (juce::Component& c) { host = &c; addAndMakeVisible (c); }
         void setStrip (juce::Component& c) { strip = &c; addAndMakeVisible (c); }
@@ -1774,6 +1954,7 @@ namespace sk::ui
         void heading (int page, const juce::String& text)
         {
             auto& pg = pages[(size_t) page];
+            if (skc::wideHand) { wideCard (page, text, {}); return; }
             if (skc::hand)
             {
                 handItems[(size_t) page].push_back ({ nullptr, text, 0, 0, true });
@@ -1881,6 +2062,19 @@ namespace sk::ui
         C* place (int page, std::unique_ptr<C> c, int h, int advance, bool insideCard = true)
         {
             auto& pg = pages[(size_t) page];
+            if (skc::wideHand)
+            {
+                auto& cu = posterCur[(size_t) page];
+                int hh = h, adv = advance;
+                if (auto* r = dynamic_cast<Row*> (c.get())) { r->setStacked (true); hh = 32; adv = 36; }
+                else if (auto* n = dynamic_cast<Note*> (c.get())) { hh = n->heightFor (cu.w - 20); adv = hh + 4; }
+                c->setBounds (cu.x + 10, cu.y, cu.w - 20, hh);
+                pg.addAndMakeVisible (*c);
+                cu.y += adv;
+                auto* raw = c.get();
+                owned.push_back (std::unique_ptr<juce::Component> (c.release()));
+                return raw;
+            }
             const int inset = skc::hand && insideCard ? 10 : 0;   // the Hand frame keeps rows inside their card (a plugin's own panel keeps the full width)
             c->setBounds (inset, pg.cursor, panelRect.getWidth() - 2 * inset, h);
             pg.addAndMakeVisible (*c);
@@ -2057,6 +2251,21 @@ namespace sk::ui
             undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
             styleSwitch.setBounds (430, footY + 9, 140, 24);
 
+            if (skc::wideHand)
+            {
+                if (map != nullptr) map->setBounds (plateRect);
+                const int th = posterTabsH();
+                const int tabW = juce::jmin (110, plateRect.getWidth() / juce::jmax (1, numTabs));
+                for (int i = 0; i < numTabs; ++i)
+                {
+                    tabs[(size_t) i]->setVisible (numTabs > 1);
+                    tabs[(size_t) i]->setBounds (plateRect.getX() + i * tabW, kPosterY - 2, tabW, 22);
+                }
+                for (auto& page : pages)
+                    page.setBounds (plateRect.getX(), kPosterY + th, plateRect.getWidth(), posterPageH());
+                return;
+            }
+
             if (skc::codex)
             {
                 if (wide)
@@ -2111,8 +2320,9 @@ namespace sk::ui
                 g.fillRect (r);
                 // the glow comes up from behind the map
                 const auto glowC = skc::hand ? skc::grimoireAccent().glow.interpolatedWith (bookTint(), 0.35f) : skc::grimoireAccent().glow;
-                g.setGradientFill (juce::ColourGradient (glowC.withAlpha (0.95f), (float) cxMap.getCentreX(), (float) cxMap.getCentreY(),
-                                                         glowC.withAlpha (0.0f), (float) cxMap.getCentreX() + 470.0f, (float) cxMap.getCentreY(), true));
+                const auto mr = skc::wideHand ? plateRect : cxMap;
+                g.setGradientFill (juce::ColourGradient (glowC.withAlpha (0.95f), (float) mr.getCentreX(), (float) mr.getCentreY(),
+                                                         glowC.withAlpha (0.0f), (float) mr.getCentreX() + 470.0f, (float) mr.getCentreY(), true));
                 g.fillRect (r);
             }
             else
@@ -2196,6 +2406,11 @@ namespace sk::ui
                 }
             }
             // a hairline under the bookmark tabs
+            if (skc::wideHand)
+            {
+                bookCorners (g, plateRect.toFloat().expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);   // the plate's gilt corners
+                return;
+            }
             g.setColour (skc::brass.withAlpha (0.6f));
             g.fillRect (cxPanel.getX(), cxPanel.getY() + 28, wide ? cxWide.getWidth() : cxPanel.getWidth(), 1);
         }
@@ -2262,20 +2477,21 @@ namespace sk::ui
             g.setColour (skc::border);
             if (! skc::codex) g.fillRect (panelRect.getX(), tabsY + 27, panelRect.getWidth(), 1);
 
-            // footer
-            g.fillRect (20, footY, kW - 40, 1);
+            // footer (the wide Hand puts it in one line with the credit, under the cards)
+            const int fy = skc::wideHand ? 592 : footY;
+            if (! skc::wideHand) g.fillRect (20, footY, kW - 40, 1);
             g.setFont (skc::sans (11.0f));
             juce::StringArray labels, values;
             juce::String rl, rv;
             footer (labels, values, rl, rv);
             int x = 20;
-            for (int i = 0; i < labels.size() && x < 410; ++i)
+            for (int i = 0; i < labels.size() && x < (skc::wideHand ? 290 : 410); ++i)
             {
                 g.setColour (skc::dim);
-                g.drawText (labels[i], x, footY + 10, 200, 22, juce::Justification::centredLeft, false);
+                g.drawText (labels[i], x, fy + 10, 200, 22, juce::Justification::centredLeft, false);
                 const int lw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), labels[i]);
                 g.setColour (skc::text);
-                g.drawText (values[i], x + lw + 6, footY + 10, 120, 22, juce::Justification::centredLeft, false);
+                g.drawText (values[i], x + lw + 6, fy + 10, 120, 22, juce::Justification::centredLeft, false);
                 const int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), values[i]);
                 x += lw + 6 + vw + 18;
             }
@@ -2284,7 +2500,7 @@ namespace sk::ui
                 static const char* names[4] = { "STEREO", "BINAURAL", "5.1", "7.1" };
                 const juce::String fmtName = names[juce::jlimit (0, 3, proc.getOutputMode())];
                 const float badgeX = wide ? (float) (kW - 20 - 62) : 586.0f;   // (a wide page keeps the footer band for its strip)
-                const juce::Rectangle<float> badge (badgeX, (float) footY + 12.0f, 62.0f, 18.0f);
+                const juce::Rectangle<float> badge (badgeX, (float) fy + 12.0f, 62.0f, 18.0f);
                 g.setColour (skc::brass.withAlpha (0.15f));
                 g.fillRoundedRectangle (badge, 3.0f);
                 g.setColour (skc::brass);
@@ -2307,9 +2523,9 @@ namespace sk::ui
             {
                 const int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), rv) + 1;
                 g.setColour (skc::brass);
-                g.drawText (rv, kW - 20 - vw, footY + 10, vw, 22, juce::Justification::centredRight, false);
+                g.drawText (rv, kW - 20 - vw, fy + 10, vw, 22, juce::Justification::centredRight, false);
                 g.setColour (skc::dim);
-                g.drawText (rl, kW - 20 - vw - 126, footY + 10, 120, 22, juce::Justification::centredRight, false);
+                g.drawText (rl, kW - 20 - vw - 126, fy + 10, 120, 22, juce::Justification::centredRight, false);
             }
 
             grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 30.0f, (float) kW - 40.0f, 18.0f), skc::dim.withAlpha (0.8f),
@@ -2344,6 +2560,11 @@ namespace sk::ui
         struct HandItem { juce::Component* c; juce::String name; int h, adv; bool inside; };   // c == nullptr: a card heading
         std::array<std::vector<HandItem>, maxTabs> handItems;
         static constexpr int kHandPageH = 432;
+        struct PosterCur { int x = 0, w = 0, y = 0, count = 0; };
+        std::array<PosterCur, maxTabs> posterCur;
+        std::vector<std::unique_ptr<juce::Component>> posterOwned;
+        int posterTabsH() const { return numTabs > 1 ? 24 : 0; }
+        int posterPageH() const { return kPosterH - posterTabsH(); }
         std::vector<std::unique_ptr<Knob>> knobs;
         std::vector<std::unique_ptr<juce::Component>> owned;
         std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;
