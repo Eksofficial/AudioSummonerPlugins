@@ -7,8 +7,9 @@
 //==============================================================================
 // The casting field, from above: you in the middle, the target where you drag
 // it, the flight path, the spell flying, and the five stages on a timeline.
-// Drop a sound anywhere on it to bind it to the spell; drag the scroll out to
-// your DAW to take the finished spell with you.
+// Drop a sound anywhere on it to bind it to the spell. A single row along the
+// top holds the sound card (waveform, click to load), the scroll to drag out to
+// your DAW, and CAST; arming the input is on the SPELL page.
 class CastMap : public sk::ui::MapBase, public juce::FileDragAndDropTarget
 {
 public:
@@ -31,6 +32,7 @@ public:
     void browse();
     void forget();
     juce::String soundLabel() const;
+    int armState() const { return view.recording ? 2 : (view.armed ? 1 : 0); }
 
 private:
     void tick() override;
@@ -45,7 +47,7 @@ private:
     cbd::Dsp::View view {};
     bool haveView = false;
     sk::render::OneShot<CastboundProcessor, cbd::Dsp> shot;
-    sk::ui::TextButton castButton { "CAST" }, armButton { "ARM INPUT" };
+    sk::ui::TextButton castButton { "CAST" };
     bool dropping = false, cardHover = false, draggingTarget = false;
     juce::String error;
     float errorAge = 9.0f;
@@ -65,7 +67,10 @@ public:
     explicit CastboundEditor (CastboundProcessor& p);
 
 private:
+    void tick() override;
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
     CastboundProcessor& typed;
     CastMap map;
+    sk::ui::TextButton* armPageButton = nullptr;
+    int lastEl = -1, lastArm = -1;
 };

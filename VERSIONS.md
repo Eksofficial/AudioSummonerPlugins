@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.3.0 | Gauntlet | 1.9.0 |
-| Upmix71 | 1.4.1 | Castbound | 1.6.1 |
+| Upmix71 | 1.4.1 | Castbound | 1.7.0 |
 | Matterize | 1.3.1 | Leviathan | 1.8.1 |
 | Warband | 1.6.1 | Loot | 1.5.1 |
 | Beastiary | 1.7.0 | Lich | 1.11.2 |
@@ -65,6 +65,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.8.0 | | |
 
 ## Changelog
+
+### Castbound 1.7.0: the window follows the Element; the map is clear (2026-11-12, not built or auditioned yet)
+- **Colour**: the single blue is gone. Each Element has its own four colours (Arcane violet and cyan, Fire ember and gold, Frost ice and lilac, Shadow indigo and magenta, Storm yellow-white and violet, Holy pale gold and rose) and the whole window re-tints when you change it (checked every 10 Hz). On the map, a thin red and cyan ghost (about 1 px either side, low alpha) sits behind the spell trail, target, projectile, impact rings and the stage timeline: a light chromatic aberration. Not applied to the big knob arcs or the title (kit code). Two Castbound windows open at once share the colours and take turns re-tinting; the popup menus keep the tint from when the window opened.
+- **Layout**: ARM INPUT is gone from the map (the SPELL page's "ARM: RECORD FROM THE TRACK" is the one arm button and now shows the armed and recording state). One row along the top of the map holds the sound's waveform card (click to load, X to forget, drop a sound), the DRAG SPELL TO DAW chip and a single CAST button; nothing sits over the field. No parameters or sound changed.
 
 ### Beastiary 1.7.0, Gauntlet 1.9.0: twice the presets (2026-11-12, not built or auditioned yet)
 - **Beastiary 1.7.0**: 15 new presets (30 in all): Rat Swarm, Titan of the Deep, Behemoth Herd, Choir of Beasts, Fifths of the Fen, Dissonant Horde, Rooftop Watchers, Pack at the Gate, Whispering Dens, Night Hunt, Howling Cliffs, Gnashing Legion, Kennel of Imps, Wolf Under the Moon, Ghost Pack Overhead. Every formation and harmony is now used. The offline test renders all 30 with no NaN and repeating seeds.
