@@ -136,7 +136,7 @@ function head(p, kind) {
   return `<header><div class="eyebrow"><i></i>Audio Summoner<i></i></div><h1>${esc(p.name)}</h1><h2>${kind}</h2><p class="tag">${inline(p.tagline)}</p></header>${statsHtml(p.stats || [])}`;
 }
 function sectionHtml(sec, n) {
-  let h = `<section><h3><span>${ROMAN[n]}</span> ${inline(sec.title)}</h3>`;
+  let h = `<section>${sec.title ? `<h3><span>${ROMAN[n]}</span> ${inline(sec.title)}</h3>` : ''}`;
   (sec.paras || []).forEach(t => { h += `<p>${inline(t)}</p>`; });
   if (sec.steps) h += `<ol>${sec.steps.map(t => `<li>${inline(t)}</li>`).join('')}</ol>`;
   if (sec.bullets) h += `<ul>${sec.bullets.map(t => `<li>${inline(t)}</li>`).join('')}</ul>`;
@@ -148,8 +148,9 @@ function sectionHtml(sec, n) {
 function manualHtml(p, coverB64, shotB64) {
   const fig = shotB64 ? `<figure><img src="data:image/png;base64,${shotB64}"><figcaption>${inline(p.caption || p.name)}</figcaption></figure>`
                       : `<figure class="coverfig"><img src="data:image/png;base64,${coverB64}"><figcaption>${inline(p.caption || p.name)}</figcaption></figure>`;
-  return pageHtml(p.name + ' manual', head(p, 'User Manual') + fig + p.sections.map((s, i) => sectionHtml(s, i + 1)).join(''), p.name + ' · User Manual · audiosummoner.com');
+  return pageHtml(p.name + ' manual', head(p, 'User Manual') + fig + numbered(p.sections), p.name + ' · User Manual · audiosummoner.com');
 }
+function numbered(list) { let n = 0; return list.map(s => sectionHtml(s, s.title ? ++n : n)).join(''); }
 function readmeSections(p) {
   const r = p.readme || {}; const out = [];
   out.push({ title: 'What it is', paras: [r.intro || p.tagline] });
@@ -159,7 +160,7 @@ function readmeSections(p) {
   out.push({ title: 'More', paras: [`The full manual is in ${p.name}_Manual.pdf. Questions and updates: audiosummoner.com.`] });
   return out;
 }
-function readmeHtml(p) { return pageHtml(p.name + ' readme', head(p, 'ReadMe') + readmeSections(p).map((s, i) => sectionHtml(s, i + 1)).join(''), p.name + ' · ReadMe · audiosummoner.com'); }
+function readmeHtml(p) { return pageHtml(p.name + ' readme', head(p, 'ReadMe') + numbered(readmeSections(p)), p.name + ' · ReadMe · audiosummoner.com'); }
 function readmeMd(p) {
   const sec = readmeSections(p); let m = `# ${p.name}\n\n*${p.tagline}*\n\n`;
   if (p.stats) m += p.stats.map(([a, b]) => `**${a}** ${b}`).join(' · ') + '\n\n';

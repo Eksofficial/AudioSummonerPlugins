@@ -1,0 +1,291 @@
+{
+ "name": "Masonry",
+ "tagline": "The walls around the sound, summoned: early reflections from a room you build, or one clean echo off a distant wall.",
+ "stats": [
+  [
+   "8",
+   "outputs (7.1)"
+  ],
+  [
+   "24",
+   "presets"
+  ],
+  [
+   "0 ms",
+   "latency"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Masonry: the room, traced from walls to speakers",
+ "cover": {
+  "motif": "room",
+  "seed": 4
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Masonry gives a sound the part of a space that tells the ear how big the room is and where you stand. It builds a box-shaped room, places a source and a listener in it, and traces the bounces off the walls, floor and ceiling. Each bounce arrives from the right direction.",
+    "It has two modes. **Room** renders early reflections from the room geometry and a material on each of the six surfaces. **Slapback** renders one clean echo off a distant wall, like a canyon, a castle or a street, with repeats and an optional second wall.",
+    "Masonry makes the early reflections only. For the long tail, use its partner **Hollow**. The two share the same room through a **.room file**: save a room in one, load it in the other."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "paras": [
+    "**Windows:** copy **Masonry.vst3** into C:\\Program Files\\Common Files\\VST3, then rescan plugins in your DAW. Put it on a track that can output **7.1**, or 5.1. A stereo track works too, as a headphone preview. The input is a mono or stereo source."
+   ],
+   "steps": [
+    "Insert Masonry on a 7.1 track (or a send that feeds one) and play a dry sound, such as a footstep or a voice.",
+    "Open the preset menu at the top and pick **Stone Corridor**. The echogram and the room plan fill in.",
+    "Turn **Mix** up and down. At 50 % the dry sound and the reflections are both at natural level.",
+    "Drag the source dot and the listener dot on the plan, and click a wall to change its material.",
+    "Monitor in 5.1 or 7.1, or switch on **Headphone Preview** (bottom right) to hear the surround result on headphones."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Mono or stereo input",
+    "Source position",
+    "Image-source reflections",
+    "Wall materials",
+    "Pan to 8 speakers",
+    "Mix with dry",
+    "Output"
+   ],
+   "paras": [
+    "The input becomes one source, or two sources one metre apart if Stereo sources is on. Masonry works out where each reflection comes from, how late and how loud, and pans it to that speaker. Materials make bounces darker and quieter. The result is mixed with the dry sound.",
+    "In **Slapback** mode the room controls are replaced by the echo controls. The second-wall controls dim until **2nd wall** is on. The note menu is off until **Sync** is on, and the Distance knob dims while Sync is on. The movement controls dim when the source is Still."
+   ]
+  },
+  {
+   "title": "The controls: Room",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Size",
+      "0.25–4 x (1)",
+      "Scales the whole room, source and listener together. 2 means a room twice as large, with twice the delays."
+     ],
+     [
+      "Distance",
+      "0.25–4 x (1)",
+      "Scales the gap between source and listener. More is further away, with a smaller direct sound."
+     ],
+     [
+      "Pre-delay",
+      "0–250 ms (0)",
+      "Moves the whole reflection pattern later. Also in Slapback."
+     ],
+     [
+      "Fade-out",
+      "10–3000 ms (400)",
+      "How long the reflections last. Full level for the first half, then a taper to nothing."
+     ],
+     [
+      "Reflect",
+      "0–200 % (100)",
+      "Level of the reflections against the direct sound. 100 % is the physical level."
+     ],
+     [
+      "Diffuse",
+      "0–1 (0.30)",
+      "Roughens the walls with small random delay and level changes. 0 is a perfect room."
+     ],
+     [
+      "Seed",
+      "0–999 (1)",
+      "The random layout of the roughness. The same seed always sounds the same. 0 is the exact geometry."
+     ],
+     [
+      "Surfaces",
+      "12 materials",
+      "One menu each for West, East, North, South, Floor and Ceiling: Stone, Wood, Plaster, Tapestry, Glass, Flagstone, Vaulted stone, Open air, Carpet, Metal, Earth, Water. ALL WALLS... sets all six at once."
+     ],
+     [
+      "Room plan",
+      "2–60 m, height 2–30 m",
+      "Drag the listener and source dots, and drag a wall to resize the room. Drag the Floor or Ceiling chip to change the height. You face north, the top of the plan."
+     ],
+     [
+      "Echogram",
+      "Delay against level",
+      "Each stem is one reflection, coloured by wall. Hover for wall, delay and angle. Drag a first-order stem to move its wall. The RANGE button sets the time axis."
+     ],
+     [
+      "Move",
+      "Still / Line / Orbit / Figure-8 / Path",
+      "Moves the source while the audio plays. All reflections glide with it. Line runs between A and B, which you drag on the plan."
+     ],
+     [
+      "Speed",
+      "0.1–40 m/s (2)",
+      "How fast the source moves."
+     ],
+     [
+      "Radius",
+      "0.1–30 m (2)",
+      "Radius of the Orbit, or half the width of the Figure-8."
+     ],
+     [
+      "Loop",
+      "On / off (on)",
+      "On repeats the movement (Line goes back and forth). Off makes one pass, then stops."
+     ],
+     [
+      "Doppler",
+      "On / off (off)",
+      "Off: the delay glides with no audible pitch change. On: the physical pitch shift of a passing source."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The controls: Slapback",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Distance (wall)",
+      "2–170 m (25)",
+      "Distance to the wall. The echo comes 2 x distance / 343 m/s later, so 34.3 m is 200 ms. Drag a wall in the strip to set it."
+     ],
+     [
+      "Sync, note",
+      "1/16T to 1/2D (1/8)",
+      "Sync takes the echo time from the host tempo and the note value instead of the distance."
+     ],
+     [
+      "Level",
+      "-60 to +6 dB (-3)",
+      "Level of the first echo."
+     ],
+     [
+      "Repeats",
+      "0–6 (1)",
+      "Echoes after the first, each quieter. The last sits 30 dB down. 0 is a single echo."
+     ],
+     [
+      "Tone",
+      "1000–16000 Hz (6000)",
+      "Brightness. Each repeat is darker than the one before."
+     ],
+     [
+      "Width",
+      "0–1 (0.50)",
+      "Echoes alternate left and right and walk round the room. 0 puts them all in the centre."
+     ],
+     [
+      "2nd wall, Dist, Level",
+      "on/off (off); 2–170 m (60); -60 to +6 dB (-9)",
+      "Adds a second, further wall with its own echoes, drawn teal."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The controls: output and extras",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Mode, preset bar",
+      "Room / Slapback; 24 presets",
+      "Mode switches the engine with a short crossfade. The arrows undo and redo every control except the headphone preview."
+     ],
+     [
+      "Mix",
+      "0–100 % (50)",
+      "At 50 % dry and reflections are at natural level. Above 50 % the dry fades out. 100 % is reflections only, for a send."
+     ],
+     [
+      "Output",
+      "-24 to +12 dB (0)",
+      "Overall level, dry and reflections together."
+     ],
+     [
+      "Headphone Preview",
+      "On / off",
+      "Renders all speakers binaurally to outputs 1 and 2, for checking. Always on with a stereo output."
+     ],
+     [
+      "OPTIONS",
+      "menu",
+      "Centre speaker on/off (on); Stereo sources (off); bounces up to 1, 2 or 3 (3); LFE send 0, 25, 50 or 100 % (0)."
+     ],
+     [
+      "SAVE ROOM, LOAD ROOM, USE LAST ROOM",
+      "*.room file",
+      "Share the room with Hollow. See below."
+     ],
+     [
+      "Classic / Grimoire",
+      "switch",
+      "Two looks for the same window. A ? button shows help; hover any control for a tooltip."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "Masonry has **24 factory presets**: 19 rooms (Stone Corridor, Crypt, Courtyard, Tavern, Throne Hall, Chapel, Cathedral Nave, Padded Booth and more), 3 slapbacks (Canyon, Castle, Street) and 2 moving sources (Moving Footsteps, Flyby). Presets set the room and echo, not Mix, Output, Stereo sources, Centre or the headphone preview."
+   ],
+   "bullets": [
+    "Start from a preset, then change the surfaces. Swapping stone for tapestry shows what a material does faster than any knob.",
+    "Use **Mix** near 100 % on a send, and keep the dry sound on the original track.",
+    "Set Diffuse to 0 and Seed to 0 to hear the exact geometry. Raise Diffuse for a less metallic, more natural room.",
+    "Use **Moving Footsteps** on footsteps and **Flyby** on passes. Turn Doppler on only for the pitch shift.",
+    "For a tail, send the same room to Hollow: SAVE ROOM here, then USE LAST ROOM in Hollow."
+   ],
+   "note": "Saved user presets keep the room and extras, but not Mix, Output or the headphone preview."
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Room file:** the .room text file holds the size, source and listener positions, six materials and the seed. Masonry and Hollow read and write the same format. SAVE ROOM also writes LastRoom.room in the Audio Summoner app-data folder, which USE LAST ROOM loads from either plugin. Loading changes only the room, as one undo step.",
+    "**Licence:** free, no key. **Latency:** 0 ms. **CPU:** light. Every control is automatable; settings are saved with the project.",
+    "**Layouts:** mono or stereo input (the first two channels are used). Outputs: 7.1 (L R C LFE Lb Rb Ls Rs), 5.1 (sides and rears share the surrounds) or stereo (always the headphone preview)."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Masonry builds the early reflections of a box-shaped room from its size, materials and the positions of source and listener, and pans them to a 7.1 output. A Slapback mode gives one clean echo off a distant wall.",
+  "install": [
+   "Copy Masonry.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Masonry on a 7.1 (or 5.1) track, or on a stereo track for a headphone preview."
+  ],
+  "quickstart": [
+   "Pick the Stone Corridor preset.",
+   "Play a dry sound and set Mix to taste.",
+   "Drag the source and listener dots, and click a wall to change its material.",
+   "Switch Mode to Slapback for a single echo off a distant wall.",
+   "SAVE ROOM to share the room with Hollow."
+  ],
+  "notes": [
+   "Free, no licence key.",
+   "Zero latency. 24 factory presets.",
+   "Outputs 7.1, 5.1 or stereo (stereo is always the headphone preview).",
+   "Shares its .room file with Hollow, which adds the late tail.",
+   "Hover any control for a tooltip."
+  ]
+ }
+}

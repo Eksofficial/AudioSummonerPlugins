@@ -1,0 +1,356 @@
+{
+ "name": "Warband",
+ "tagline": "One voice, summoned into an army: a battle cry, a chant or a crowd, multiplied into a host of up to 128 voices, placed in a real outdoor space.",
+ "stats": [
+  [
+   "128",
+   "voices"
+  ],
+  [
+   "51",
+   "presets"
+  ],
+  [
+   "Stereo – 7.1",
+   "output formats"
+  ],
+  [
+   "Licence key",
+   "removes the pauses"
+  ]
+ ],
+ "caption": "Warband with the Thousand Strong preset: each dot on the map is a voice",
+ "cover": {
+  "motif": "army",
+  "seed": 21
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Warband turns one performance into an army. Every voice gets its own pitch, timing, place in the ranks, tone and grit, and the army stands at a distance you choose, with air, trees, outdoor reverb and a hillside echo between you and it. Add giants, high voices, a swarm, a murmuring crowd bed and chanting groups, shape it with two EQs and Tame, and place it around you in surround or on headphones."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Warband.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put Warband on a track as an **insert effect**, with a single voice on it: a shout, a war cry, a chant, a line of dialogue. Inputs: mono, stereo, 5.1, 7.1. Outputs: stereo, 5.1, 7.1. The track sets the format, shown at the top of the window.",
+    "Pick the **War Party** preset, play the track, then change **Army Size** and drag the map up and down to move the army away."
+   ],
+   "paras": [
+    "On the map (the army from above, you at the bottom) each dot is a voice. Drag up and down for distance, sideways for width, double-click to reset. Tabs: ARMY, VOICES, SPACE, OUTPUT, TONE. With Surround Wrap above 0 in 5.1, 7.1 or binaural, the map shows the army around you."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your voice",
+    "Pre EQ",
+    "The voices",
+    "Layers and swarm",
+    "Distance and space",
+    "Crowd bed",
+    "Post EQ, Tame, Squash",
+    "Ceiling limiter"
+   ],
+   "paras": [
+    "Your sound goes through the Pre EQ and is copied into voices, each with its own timing, pitch and tone. Layers are added and the army is placed at its distance with forest, air, reverb and echo. The crowd bed joins, then Post EQ, Tame and Crowd Squash. Your dry sound bypasses that chain and is added before the limiter.",
+    "Band Spread needs 2+ Bands, and Chant Lock and Chant Groups need Chant Timing; they dim otherwise. With Chant Timing on, the Timing Shape buttons no longer set the order."
+   ]
+  },
+  {
+   "title": "The controls: Army and Voices",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Army Size",
+      "1–128 (24)",
+      "How many voices are in the army."
+     ],
+     [
+      "Mass",
+      "0–100 % (0)",
+      "Makes the army feel bigger than its voice count: thicker, more swarm and murmur."
+     ],
+     [
+      "Distance",
+      "0–200 m (30)",
+      "How far away the army stands. Further is quieter, darker and later."
+     ],
+     [
+      "Depth of Ranks",
+      "0–120 m (45)",
+      "How deep the ranks go behind the front."
+     ],
+     [
+      "Width",
+      "0–100 % (85)",
+      "How wide the army spreads left and right."
+     ],
+     [
+      "Bands",
+      "1–8 (1)",
+      "Splits the army into separate bands standing apart."
+     ],
+     [
+      "Band Spread",
+      "0–100 % (60)",
+      "How far apart the bands stand."
+     ],
+     [
+      "Timing Spread",
+      "0–1500 ms",
+      "How spread out in time the voices answer. Group Spacing while Chant Timing is on."
+     ],
+     [
+      "Timing Shape",
+      "6 shapes",
+      "Order of answers: Even, Stragglers, Ranks, Sweep, Waves, Scatter. Default Even."
+     ],
+     [
+      "Chant Timing",
+      "Off / On",
+      "The army chants in groups in time, instead of answering freely."
+     ],
+     [
+      "Chant Lock",
+      "0–100 % (70)",
+      "How tightly each chant group stays together."
+     ],
+     [
+      "Chant Groups",
+      "1–6 (3)",
+      "How many groups chant in turn."
+     ],
+     [
+      "Pitch Spread",
+      "0–120 ct",
+      "How much the voices differ in pitch from one another."
+     ],
+     [
+      "Tone Variation",
+      "0–100 % (70)",
+      "How much the voices differ in tone and level."
+     ],
+     [
+      "Wobble",
+      "0–50 ct (15)",
+      "Slow pitch wobble on every voice."
+     ],
+     [
+      "Voice Size",
+      "±12 st",
+      "Tilts every voice darker and bigger, or lighter and smaller."
+     ],
+     [
+      "Grit",
+      "0–100 % (15)",
+      "Roughness and drive on the voices."
+     ],
+     [
+      "Deep Voices",
+      "0–100 % (25)",
+      "Share of voices an octave lower."
+     ],
+     [
+      "Giants",
+      "0–100 % (0)",
+      "Giants an octave down at the back of the army, with their own rumble."
+     ],
+     [
+      "Octave Up",
+      "0–100 % (0)",
+      "High voices an octave up."
+     ],
+     [
+      "Swarm",
+      "0–120 % (0)",
+      "Detuned, wandering copies of the whole army spread across the field."
+     ],
+     [
+      "Swarm Depth",
+      "1–15 ms (6)",
+      "How far the swarm copies wander in time."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The controls: Space, Output and Tone",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Reverb",
+      "0–100 % (12)",
+      "Amount of the outdoor reverb."
+     ],
+     [
+      "Decay",
+      "0.3–6 s (1)",
+      "Length of the outdoor reverb."
+     ],
+     [
+      "Forest Density",
+      "0–100 % (40)",
+      "Trees between you and the army: duller, more scattered."
+     ],
+     [
+      "Air Damping",
+      "0–100 % (60)",
+      "How much distance dulls the highs, in the voices, reverb and echo."
+     ],
+     [
+      "Echo",
+      "0–100 % (0)",
+      "Echo back from the hillsides."
+     ],
+     [
+      "Echo Time",
+      "100–500 ms",
+      "Time before the hillside echo comes back."
+     ],
+     [
+      "Echo Feedback",
+      "0–80 % (35)",
+      "How many times the hillside echo repeats."
+     ],
+     [
+      "Murmur",
+      "0–100 % (0)",
+      "A low, continuous babble of the crowd underneath."
+     ],
+     [
+      "Murmur Spread",
+      "0–100 % (50)",
+      "How long and spread out the murmur is."
+     ],
+     [
+      "Smear",
+      "0–100 % (0)",
+      "Blurs the army into a softer, more diffuse mass."
+     ],
+     [
+      "Crowd Squash",
+      "0–100 % (0)",
+      "Evens out the crowd so quiet and loud moments sit closer together."
+     ],
+     [
+      "Squash Makeup",
+      "±12 dB",
+      "Level after Crowd Squash."
+     ],
+     [
+      "Army Level",
+      "−24–12 dB",
+      "Level of the army."
+     ],
+     [
+      "Dry",
+      "0–100 % (10)",
+      "Your original sound mixed in."
+     ],
+     [
+      "Ceiling",
+      "−12–0 dB",
+      "Maximum output level (look-ahead limiter). Default −1. Presets leave it alone."
+     ],
+     [
+      "Headphones (Binaural)",
+      "Off / On",
+      "Renders the army around your head. Stereo outputs only."
+     ],
+     [
+      "LFE Send",
+      "0–100 % (30)",
+      "How much low end goes to the LFE (sub) channel in 5.1 and 7.1."
+     ],
+     [
+      "Surround Wrap",
+      "0–100 % (30)",
+      "In surround and binaural, how far the army wraps around you."
+     ],
+     [
+      "Lock Randomness",
+      "Off / On",
+      "Every playback from the same point renders the same, so bounces match."
+     ],
+     [
+      "Tame",
+      "0–100 % (60)",
+      "Holds back lows that pile up and highs that get sharp, only while they do. 0 is off."
+     ],
+     [
+      "Pre EQ Low / Mid / High",
+      "±12 dB",
+      "EQ on what the army hears (your input): shelf at 220 Hz, mid near 1 kHz, shelf at 4.5 kHz. Cut lows for less boom, highs for less sibilance."
+     ],
+     [
+      "Post EQ Low / Mid / High",
+      "±12 dB",
+      "The same three bands on the army itself, not your dry sound."
+     ],
+     [
+      "Voice Scatter",
+      "0–30 ms (6)",
+      "A few ms of delay per voice, so voices together do not phase or comb."
+     ]
+    ]
+   },
+   "paras": [
+    "The last eight rows and **Ceiling** are not changed by presets. **Reroll Voices** (OUTPUT tab) gives every voice a new character and the bands a new layout."
+   ]
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "**51 factory presets**: Skirmish Band, War Party, Thousand Strong, Giants of the Mountain, Chanting Host, Tavern Crowd, Ghost Army, Orc Horde, Distant Thousands and more; **Init** is the plain default. Click the name for the menu or use the arrows. **Save as new preset…** keeps yours in %APPDATA%\\Audio Summoner\\Presets\\Warband as small files you can copy. Undo and Redo: Ctrl/Cmd + Z (add Shift to redo)."
+   ],
+   "bullets": [
+    "Distance does most of the work. Push it past 100 m, then add Echo and a little Murmur.",
+    "Sibilant army? Lower Pre EQ High or raise Tame. Boomy? Lower Pre EQ Low.",
+    "For a chant, turn Chant Timing on, set Chant Groups, and raise Chant Lock so each group lands together."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Latency:** about 1.5 ms (limiter look-ahead), reported to the host. Tail up to 8 s.",
+    "**Channels:** a mono input plays as both channels. Binaural is for stereo outputs. **Bypass** does not click. Every control can be automated.",
+    "**Saved with the project:** settings, preset, random seed (the army returns the same) and window size (70 to 250 %). A Classic | Grimoire switch changes the look.",
+    "**Licence:** works fully before activation, but from 45 seconds in the output goes silent for 5 seconds in every 50. Click UNLICENSED - ENTER KEY (bottom left), paste your key (AS-…), click Activate. It is checked offline and saved in %APPDATA%\\Audio Summoner\\License\\keys.txt, shared by all plugins. An everything key also unlocks it; the bundle of six does not.",
+    "**Support:** info@audiosummoner.com."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Warband turns one voice into an army of up to 128 voices, placed at a distance in a real outdoor space. Use it for battle cries, chants and crowds.",
+  "install": [
+   "Copy Warband.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Warband on a track in stereo, 5.1 or 7.1."
+  ],
+  "quickstart": [
+   "Put a single shout or chant on the track.",
+   "Pick the War Party preset.",
+   "Change Army Size, then drag the map to move the army.",
+   "Add Echo and Murmur for a distant host, or Chant Timing for chants."
+  ],
+  "notes": [
+   "51 factory presets. Your own can be saved and copied between computers.",
+   "Latency is about 1.5 ms. Surround and binaural modes included.",
+   "Needs a licence key to remove the 5 second pause every 50 seconds."
+  ]
+ }
+}

@@ -1,0 +1,38 @@
+# Siegecraft
+
+*A battle you walk through, built from your own sounds: shield walls, arrows, cavalry and siege fire around you.*
+
+**9** banks of your sounds · **4** regiments on the map · **32** presets · **Licence key** unlicensed copies mute 5 s in 50
+
+## What it is
+
+Siegecraft builds a battle that never repeats from your own sounds and lets you walk through it. Four regiments, drums, horns and a roaring crowd act on their own around you.
+
+
+## Install
+
+1. Copy Siegecraft.vst3 into C:\Program Files\Common Files\VST3.
+2. Rescan plugins in your DAW.
+3. Insert it on a stereo track (5.1 and 7.1 outputs work too).
+
+## First minute
+
+1. Choose the preset The Battle Unfolds.
+2. Press YOUR SOUNDS... and drop sound files on the Steel, Voices and Crowd rows.
+3. Press play and raise Fury.
+4. Drag a regiment on the map, or set Walk Time to walk the route.
+
+## Good to know
+
+- It makes no sounds of its own: a bank with nothing in it is silent.
+- Build From Input fills empty slots from your track. Loaded sounds always come first.
+- About 1.5 ms of latency.
+- Licence key needed. Without one the sound mutes for 5 s every 50 s.
+- Turn on Lock Randomness before you bounce.
+
+## More
+
+The full manual is in Siegecraft_Manual.pdf. Questions and updates: audiosummoner.com.
+
+
+Audio Summoner · audiosummoner.com

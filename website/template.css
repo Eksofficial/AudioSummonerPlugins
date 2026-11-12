@@ -7,9 +7,9 @@
 *{box-sizing:border-box}
 html{background:var(--bg);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;background:radial-gradient(ellipse at 50% 0%,#241410,var(--bg) 55%);color:var(--ink);font:400 10.6pt/1.5 "Spectral",Georgia,serif}
-.frame{position:fixed;inset:-0.3in -0.4in -0.45in -0.4in;border:1px solid #5a2c1c;pointer-events:none}
-.corner{position:fixed;color:var(--orange);font-size:11pt;line-height:1}
-.corner.tl{left:-0.47in;top:-0.38in}.corner.tr{right:-0.47in;top:-0.38in}.corner.bl{left:-0.47in;bottom:-0.55in}.corner.br{right:-0.47in;bottom:-0.55in}
+.frame{display:none;position:fixed;inset:-0.3in -0.4in -0.45in -0.4in;border:1px solid #5a2c1c;pointer-events:none}
+.corner{display:none;position:fixed;color:var(--orange);font-size:11pt;line-height:1}
+.corner.tl{left:-0.47in;top:-0.38in}.corner.tr{right:-0.47in;top:-0.38in}.corner.bl{display:none}.corner.br{display:none}
 header{text-align:center;margin-bottom:12pt}
 .eyebrow{display:flex;align-items:center;justify-content:center;gap:10pt;font:8.5pt "IMFellSC";letter-spacing:.26em;color:var(--dim);text-transform:uppercase}
 .eyebrow i{display:block;width:70pt;height:1px;background:#4a3a30}

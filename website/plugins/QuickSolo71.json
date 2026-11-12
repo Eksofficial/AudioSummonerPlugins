@@ -1,0 +1,154 @@
+{
+ "name": "QuickSolo71",
+ "tagline": "One click to hear any speaker of a 7.1 mix on its own, and one key to bring them all back.",
+ "stats": [
+  [
+   "8",
+   "speakers"
+  ],
+  [
+   "1",
+   "click to solo"
+  ],
+  [
+   "0",
+   "samples of latency"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "QuickSolo71 with Centre and LFE soloed, in the Grimoire style",
+ "cover": {
+  "motif": "solo",
+  "seed": 5
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "QuickSolo71 is a one-click solo for the eight speakers of a 7.1 mix. Put it on a 7.1 track or bus, click a speaker, and you hear only that speaker. Click more to hear several at once.",
+    "Use it to check what each speaker is doing: whether the centre carries the dialogue, what ends up in the LFE, or how a surround effect moves around the room. With no solo active, all eight channels pass through at the same level, with no added latency."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Windows: copy **QuickSolo71.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
+    "Put QuickSolo71 on a 7.1 track or bus, as the last insert, so you hear exactly what leaves that track. On your 7.1 master it checks the whole mix.",
+    "It needs 8 channels in and 8 out (7.1 or 8 discrete channels). It will not load on stereo or 5.1 tracks.",
+    "First test: play a 7.1 mix and press **3**. You should hear the centre alone. Press **4** as well to add the LFE, then **0** to bring everything back."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "8 channels in",
+    "Meters read input",
+    "Solo / mute decide",
+    "4 ms fade",
+    "8 channels out"
+   ],
+   "paras": [
+    "The meters read the signal arriving at the plugin, so a speaker silenced by a solo or a mute still shows what is on it. While any speaker is soloed, the other buttons dim and those speakers are silent. A muted speaker stays silent even if it is soloed."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "One window, eight speaker buttons in a row, a Clear button and a mode label above. Each button shows a Roman numeral, the speaker name, its key and a level strip."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Speaker buttons (L, R, C, LFE, Lb, Rb, Ls, Rs)",
+      "off / on",
+      "Lit means soloed. While any button is lit, only the lit speakers play. Keys 1 to 8 press them. Button 1 is always channel 1, so if your DAW orders 7.1 differently the names may not match the speakers."
+     ],
+     [
+      "Right-click a button",
+      "off / on",
+      "Mutes that speaker (the button shows \"muted\" in Grimoire, MUTE in Classic). Right-click again to unmute."
+     ],
+     [
+      "Level strip",
+      "-60 dB to 0 dB",
+      "A thin meter on the right of each button. It turns brighter near full scale and falls back over about half a second."
+     ],
+     [
+      "Clear (0)",
+      "button",
+      "Un-solos everything. It lights while any solo is active. Key 0 does the same."
+     ],
+     [
+      "Mode label (top right)",
+      "Multi / Exclusive",
+      "Click it to switch what a plain click does. Multi (default): a click adds or removes that speaker, Shift+click solos only it. Exclusive: a click solos only that speaker (click it again to un-solo), Shift+click adds or removes."
+     ],
+     [
+      "Classic | Grimoire",
+      "two styles",
+      "Switch at the bottom right. Changes the look only, and is shared by all standalone Audio Summoner plugins."
+     ],
+     [
+      "Window size",
+      "420 x 200 to 1400 x 700",
+      "Drag the bottom-right corner. Default 540 x 244. Saved with your project."
+     ]
+    ]
+   },
+   "note": "Keys work when the window has focus. Clicking the window gives it focus."
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are no presets. The state is simply which speakers are soloed or muted, and the click mode."
+   ],
+   "bullets": [
+    "Is the dialogue in the centre? Press 3: you should hear clear dialogue and little else.",
+    "What is in the sub? Press 4: only low rumble and impacts belong there.",
+    "Follow a moving effect: in Exclusive mode, step through 1 to 8 while it plays and watch the meters.",
+    "Silence one speaker without soloing the rest: right-click it.",
+    "Each solo and mute is a plugin parameter (Solo L to Solo Rs, Mute L to Mute Rs), so you can automate a speaker-by-speaker demo."
+   ],
+   "note": "Before you bounce, press 0 and check nothing is muted. QuickSolo71 stays in the signal path, so whatever is soloed or muted is what gets rendered."
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Latency:** none. The plugin reports no latency and no tail.",
+    "**Channels:** 8 in, 8 out, 7.1 or discrete, the same on both sides. Stereo and 5.1 are not supported.",
+    "**Clicks:** every solo or mute change fades over about 4 ms.",
+    "**CPU:** negligible. It only applies gain and reads meters.",
+    "**Saved with the project:** solos, mutes, click mode and window size.",
+    "**Trim parameters:** the plugin still contains a hidden Trim per speaker (-12 to +12 dB, default 0). It has no control in the window and exists so old sessions load the same.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "QuickSolo71 is a one-click solo for the eight speakers of a 7.1 mix. Click a speaker to hear only that speaker, click more to hear several.",
+  "install": [
+   "Copy QuickSolo71.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Put it as the last insert on a 7.1 (8 channel) track or bus."
+  ],
+  "quickstart": [
+   "Play a 7.1 mix through the track.",
+   "Press 3 to hear the centre alone, then 4 to add the LFE.",
+   "Right-click a speaker to mute it.",
+   "Press 0 (Clear) to bring everything back before you bounce."
+  ],
+  "notes": [
+   "Needs 8 channels in and out. It will not load on stereo or 5.1.",
+   "Zero latency; changes fade over about 4 ms.",
+   "Free, no licence key. Multi mode: click adds, Shift+click solos one."
+  ]
+ }
+}

@@ -1,0 +1,245 @@
+{
+ "name": "Loudmark",
+ "tagline": "A loudness meter that also sets the level: read the standard, press Measure, land on the number.",
+ "stats": [
+  [
+   "18",
+   "loudness specs"
+  ],
+  [
+   "1–8",
+   "channels, mono to 7.1"
+  ],
+  [
+   "3.4 ms",
+   "latency at 48 kHz"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Loudmark",
+ "cover": {
+  "motif": "meter",
+  "seed": 17
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Loudmark measures loudness the way broadcasters and streaming services do (ITU-R BS.1770-4 and EBU R128) and tells you plainly whether your clip passes. It shows momentary, short-term and integrated loudness, loudness range and true peak, and a large PASS, OVER or UNDER badge with the reason.",
+    "It can also fix the level. In **Match** mode it measures a whole clip once and applies one exact gain behind a true-peak limiter. In **Ride** mode a slow automatic rider steers toward the target for live or unknown material. In **Meter** mode the audio is not touched at all.",
+    "It is made for game and film sound: pick the spec you deliver to, check the number, and get on with the next asset."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "paras": [
+    "**Windows:** copy **Loudmark.vst3** into C:\\Program Files\\Common Files\\VST3, then rescan plugins in your DAW. Put it **last on the track or on the master**, after every plugin that changes level, so it measures what you will actually export. Loudmark runs on mono, stereo, 5.1 and 7.1 tracks. The input and output layout must match."
+   ],
+   "steps": [
+    "Insert Loudmark last in the chain and leave the mode on **Meter**.",
+    "Open the spec bar at the top and choose a spec, for example **EBU R128** or **Streaming**. Target, Ceiling and Tolerance follow it.",
+    "Play your whole clip or mix. The INTEGRATED column fills after 400 ms of signal. The badge says WAITING until then.",
+    "Read the badge. If it says OVER or UNDER, the text below it gives the reason and the gain needed is shown at the bottom.",
+    "Switch the mode to **Match**, press **MEASURE**, play the whole clip, then press **STOP**. The gain is stored and applied. Play again to check: the badge should now say PASS."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Input",
+    "K-weighting and gating",
+    "Measure (Match) or rider (Ride)",
+    "Pre-gain",
+    "True-peak limiter",
+    "Output",
+    "Meters and verdict"
+   ],
+   "paras": [
+    "The input is measured first. Match mode uses that reading to work out one fixed gain. Ride mode uses it to steer a slow rider. The pre-gain is applied, then a lookahead true-peak limiter holds the ceiling. The meters and the verdict read the **output**, so they show what you will hear and export.",
+    "In Meter mode (and with Bypass on) the signal is delayed and otherwise bit-exact. The limiter is off in Meter mode and also while a Match measurement is running. The **MEASURE** and **RESET METERS** buttons and the gain readouts matter in Match mode. The MEASURE button only appears there, and the limiter column reads \"off\" in Meter mode."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "Top bar and mode strip first, then the three spec knobs and the mode panel. Double-click a knob to return it to the EBU R128 value. Hold Shift for fine steps."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Spec bar (arrows and menu)",
+      "18 specs",
+      "The standard to check against. Picking one sets Target, Ceiling and Tolerance. Editing any of those three switches the spec to Custom. Default: EBU R128."
+     ],
+     [
+      "? button",
+      "",
+      "Opens the help text. Every control and meter also has a hover tooltip."
+     ],
+     [
+      "Classic | Grimoire",
+      "2 looks",
+      "Switches the window style. Sound is not affected."
+     ],
+     [
+      "Bypass",
+      "off / on",
+      "Plays the audio untouched, as Meter mode, with the same delay, so nothing shifts when you toggle it."
+     ],
+     [
+      "Mode",
+      "Meter / Match / Ride",
+      "Meter: pass-through, read only. Match: measure the clip, then one fixed gain plus the limiter. Ride: slow automatic gain (up to 12 dB) plus the limiter. Default: Meter."
+     ],
+     [
+      "Target",
+      "−40 to −5 LUFS, step 0.1 (default −23)",
+      "The integrated loudness you aim for. Match lands the clip here. Ride steers toward it."
+     ],
+     [
+      "Ceiling",
+      "−12 to 0 dBTP, step 0.1 (default −1)",
+      "True-peak limit. The limiter keeps the output under it in Match and Ride. Meter only reports."
+     ],
+     [
+      "Tolerance",
+      "0.1 to 6 LU, step 0.1 (default 0.5)",
+      "How far integrated loudness may be from the target and still PASS (plus or minus)."
+     ],
+     [
+      "MEASURE / STOP",
+      "Match mode only",
+      "Press, play the whole clip or mix, press again. The needed gain is stored and applied. While running, the button shows the elapsed time."
+     ],
+     [
+      "RESET METERS",
+      "button",
+      "Clears integrated loudness, LRA, peak hold and the history graph. In Match mode it also clears the stored gain."
+     ],
+     [
+      "Gain needed",
+      "dB readout",
+      "Target minus the current integrated loudness. Shows -- until an integrated value exists."
+     ],
+     [
+      "Applied",
+      "dB readout",
+      "The gain being applied now: the stored Match gain or the current Ride gain."
+     ]
+    ]
+   }
+  },
+  {
+   "paras": [
+    "Six meter columns, the verdict and the history graph. Hover any of them for a tooltip."
+   ],
+   "table": {
+    "cols": [
+     "Meter",
+     "Scale",
+     "What it shows"
+    ],
+    "rows": [
+     [
+      "Momentary",
+      "−60 to 0 LUFS",
+      "Loudness over a 400 ms window. A line marks the target."
+     ],
+     [
+      "Short-term",
+      "−60 to 0 LUFS",
+      "Loudness over a 3 s window. A line marks the target."
+     ],
+     [
+      "Integrated",
+      "−60 to 0 LUFS",
+      "Gated loudness since the last reset (BS.1770-4). It is the number the spec judges. Green when inside tolerance, amber when outside. The foot shows the difference from the target in LU."
+     ],
+     [
+      "True peak",
+      "−40 to 0 dBTP",
+      "Current value, with a tick for the highest since reset. A line marks the ceiling. The bar turns red above it."
+     ],
+     [
+      "LRA",
+      "0 to 20 LU",
+      "Loudness range (EBU Tech 3342). Reads 0 until 3 seconds are measured."
+     ],
+     [
+      "Limiter GR",
+      "0 to 12 dB",
+      "Gain reduction by the limiter, held briefly so you can read it. Zero in Meter mode and while measuring."
+     ],
+     [
+      "Badge and reason",
+      "PASS / OVER / UNDER",
+      "PASS needs integrated loudness within tolerance and a true peak that never passed the ceiling. Otherwise it says which one failed and by how much."
+     ],
+     [
+      "History graph",
+      "last 2 minutes",
+      "Momentary (thin) and short-term (bold) loudness while the window is open, with a dashed target line."
+     ]
+    ]
+   },
+   "title": "The display"
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "Loudmark has no presets of its own. The **spec bar** is the preset list: 18 entries. The first six are EBU R128 (−23 LUFS, −1 dBTP, ±0.5 LU), ATSC A/85 (−24, −2, ±2), Console / TV game (−24, −1, ±2), Handheld / mobile (−16, −1, ±2), Streaming (−14, −1, ±1) and Custom. Twelve more follow, such as Apple Music / Sound Check, Podcast / spoken word, Netflix (dialogue-gated), Film mix / dub stage, Audiobook (ACX approx.), Quiet game (dynamic, −26) and Loud master (−9)."
+   ],
+   "bullets": [
+    "Match needs the **whole** clip. Measure a short piece and the gain will be wrong for the rest.",
+    "Measure before you apply. After STOP, play the clip again and read the badge: that second pass is the proof.",
+    "If a target needs more headroom than the ceiling allows, the limiter cannot add loudness. The clip then reads under target and the reason says \"Limiter-limited\". Lower the target or raise the ceiling, or lower the peaks upstream.",
+    "Use Ride for live play and music with no fixed end. It moves slowly (down over 1.5 s, up over 4 s) and holds still on silence.",
+    "Press RESET METERS before each new asset, or the integrated value mixes the two.",
+    "The Netflix and Film specs are the dialogue-gated numbers, but Loudmark measures the whole programme, not dialogue only. Treat them as a guide."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Latency:** constant in every mode, about 3.4 ms at 48 kHz (161 samples), reported to the host. Bypass keeps the same delay.",
+    "**Channels:** mono, stereo, 5.1, 7.1 and 7.1 SDDS. Input and output must be the same layout. Channels are weighted per BS.1770-4 and the LFE is not counted. The 7.1 rear surrounds are weighted like the side surrounds (1.41), a little stricter than the standard.",
+    "**Accuracy:** loudness is K-weighted and gated per BS.1770-4. True peak is measured with 4× oversampling.",
+    "**CPU:** light. Nothing is oversampled on the audio path.",
+    "**Automation:** spec, target, ceiling, tolerance, mode and bypass can be automated. Measure, Reset and the stored gain are not parameters.",
+    "**Saved with the project:** the six parameters and the window size. Measured values, the history graph and the stored Match gain start fresh when the project loads, so measure again.",
+    "**Licence:** free. No key needed."
+   ],
+   "note": "Loudmark reads loudness; it does not judge taste. The number is the law, the mix is yours."
+  }
+ ],
+ "readme": {
+  "intro": "Loudmark is a loudness meter and auto-matcher for BS.1770-4 and EBU R128, from mono to 7.1. It shows momentary, short-term and integrated loudness, LRA and true peak, and tells you PASS, OVER or UNDER.",
+  "install": [
+   "Copy Loudmark.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Loudmark last on the track or master, with matching input and output layouts."
+  ],
+  "quickstart": [
+   "Pick a spec in the bar at the top, for example EBU R128.",
+   "Play the whole clip in Meter mode and read the badge.",
+   "Switch to Match and press MEASURE.",
+   "Play the whole clip, then press STOP. The gain is applied.",
+   "Play again and check for PASS."
+  ],
+  "notes": [
+   "Free, no licence key.",
+   "Constant latency of about 3.4 ms at 48 kHz in every mode.",
+   "Meter mode and Bypass leave the audio untouched.",
+   "Measured values and the stored Match gain are not saved with the project.",
+   "Hover any control for a tooltip."
+  ]
+ }
+}

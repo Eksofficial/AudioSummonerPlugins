@@ -1,0 +1,315 @@
+{
+ "name": "Hollow",
+ "tagline": "The late tail of a room you build: size and stone decide how long it rings, doors and chambers bend it.",
+ "stats": [
+  [
+   "8",
+   "outputs, 7.1"
+  ],
+  [
+   "12",
+   "wall materials"
+  ],
+  [
+   "25",
+   "presets"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Hollow, the late tail of a room",
+ "cover": {
+  "motif": "hollow",
+  "seed": 8
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Hollow is a surround reverb tail for sound design and games. You do not set a decay time. You set the room: its size, the material of each wall, the floor and the ceiling. The decay in the lows, mids and highs follows from that. A stone vault rings long and bright. A tapestry room dies fast and dark.",
+    "It makes the **tail only**. Pair it with Masonry, which makes the early reflections. Both share one .room file.",
+    "Four things a plain reverb lacks: a **coupled room** (two decay slopes), **openings** (doors and windows that shorten the tail and let an outside echo in), **anisotropy** (a corridor rings along its length) and **occupancy** (people and furniture soak up sound)."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "paras": [
+    "**Windows:** copy Hollow.vst3 into C:\\Program Files\\Common Files\\VST3, then rescan in your DAW. Hollow needs a track with a **7.1**, **5.1** or **stereo** output (stereo plays the headphone preview). Use it as an insert, or on a send with Mix at 100 %. The input can be mono or stereo."
+   ],
+   "steps": [
+    "Put Hollow on a track with a surround output and play a dry sound through it: a voice, a footstep, a door slam.",
+    "Choose the **Cathedral** preset and listen to the tail. Then try **Crypt** and **Tavern**: the same sound, shorter each time.",
+    "Pick **Hall with Chapel**. Turn Doorway down to 0 and back up: the second slope vanishes and returns.",
+    "Pick **Door Ajar** and move Openness. The tail gets shorter and drier as the door opens.",
+    "No surround monitoring? Switch on Headphone Preview."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your sound",
+    "Pre-delay",
+    "Onset (fade-in)",
+    "Room tail: size, walls, axes",
+    "Coupled room",
+    "Openings and outside",
+    "8 decorrelated outputs",
+    "Mix and Output"
+   ],
+   "paras": [
+    "Axis, Low decay and High decay reshape the room's decay. The eight outputs are decorrelated, so the tail does not collapse to a point. The dry sound goes to front L and R only. Chamber controls dim while Chamber on is off, Outside level dims while Openness is 0, and Headphone preview is disabled on a stereo output. Live displays show the decay curve, a top view, reverb times and the speakers."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Preset bar",
+      "25 presets",
+      "Click for the list and your own presets, or step with the arrows. Undo and Redo cover every control but Headphone Preview. ? opens the help. Classic | Grimoire switches the look."
+     ],
+     [
+      "Options",
+      "Stereo input, LFE send, Seed",
+      "Rarely used settings, see the last rows of the tail table."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The room",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Width",
+      "2 to 60 m (default 12)",
+      "West to east. A bigger room rings longer."
+     ],
+     [
+      "Depth",
+      "2 to 60 m (default 9)",
+      "North to south. You face north, the top of the sketch."
+     ],
+     [
+      "Height",
+      "2 to 30 m (default 4)",
+      "A tall room rings slowly between floor and ceiling."
+     ],
+     [
+      "Size",
+      "0.25 to 4 x (default 1)",
+      "Scales the whole room. 2 is twice as large, with a longer, slower tail."
+     ],
+     [
+      "West / East / North / South / Floor / Ceiling",
+      "12 materials: Stone, Wood, Plaster, Tapestry, Glass, Flagstone, Vaulted stone, Open air, Carpet, Metal, Earth, Water",
+      "Vaulted stone and Metal ring longest. Tapestry, Carpet and Earth are short and dark. Open air returns nothing."
+     ],
+     [
+      "All walls...",
+      "12 materials",
+      "Sets all six surfaces to one material."
+     ],
+     [
+      "Save room / Load room / Use last room",
+      "",
+      "Writes or reads a .room file. Saving also sets the last room that Masonry and Hollow share. Loading is one undo step."
+     ],
+     [
+      "Occupancy",
+      "0 to 1 (default 0)",
+      "People and furniture absorb mids and highs: a full room is shorter and duller."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Coupled room, openings and tail shape",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Chamber on",
+      "off / on (default off)",
+      "A second room joined by a doorway. The decay gets two slopes: fast, then slow."
+     ],
+     [
+      "Sound in chamber",
+      "off / on",
+      "The sound is made in the second room and heard through the doorway. Needs Chamber on."
+     ],
+     [
+      "Chamber material",
+      "12 materials (default Stone)",
+      "The material of every surface of the second room."
+     ],
+     [
+      "Chamber size",
+      "0.05 to 4 x (default 2)",
+      "Volume of the second room against the main room, same shape."
+     ],
+     [
+      "Chamber decay",
+      "0.25 to 4 x (default 1)",
+      "Makes the second room ring longer or shorter than its material says."
+     ],
+     [
+      "Doorway",
+      "0 to 1 (default 0.5)",
+      "0 is a closed wall, 1 a wide arch."
+     ],
+     [
+      "Chamber level",
+      "-60 to +12 dB (default -6)",
+      "How loudly the second room is heard directly. At -60 you hear it only through the main room."
+     ],
+     [
+      "Openness",
+      "0 to 1 (default 0)",
+      "Doors and windows open (up to a third of each wall). The tail gets shorter and drier, and an outside tail fades in."
+     ],
+     [
+      "Outside type",
+      "Courtyard, Canyon, Forest, Open air",
+      "Courtyard: medium, bright slap. Canyon: long and late. Forest: short, dark. Open air: thin, faint."
+     ],
+     [
+      "Open speed",
+      "0.05 to 5 s (default 0.5)",
+      "Time for the openings to go from closed to open. Automating Openness will not click."
+     ],
+     [
+      "Outside level",
+      "-60 to +12 dB (default 0)",
+      "Level of the outside sound. It grows with Openness. At -60 it is off."
+     ],
+     [
+      "Axis amount",
+      "0 to 1 (default 0.5)",
+      "0 is an even, diffuse room. Higher, each axis rings on its own: a corridor along its length, a tower up and down."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The tail and the output",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Pre-delay",
+      "0 to 500 ms (default 10)",
+      "Time before the tail starts. Keeps the dry sound clear."
+     ],
+     [
+      "Onset",
+      "0 to 300 ms (default 40)",
+      "How long the tail takes to build up after the pre-delay. 0 starts at once."
+     ],
+     [
+      "Tail",
+      "-60 to +12 dB (default 0)",
+      "Level of the tail, main room and second room together. At -60 it is off."
+     ],
+     [
+      "Low decay",
+      "0.25 to 4 x (default 1)",
+      "Makes the lows (below 250 Hz) ring longer or shorter than the walls say."
+     ],
+     [
+      "High decay",
+      "0.25 to 4 x (default 1)",
+      "Makes the highs (above 4 kHz) ring longer or shorter than the walls say."
+     ],
+     [
+      "Mix",
+      "0 to 100 % (default 35)",
+      "At 50 % dry and tail are both at full level. Above that the dry sound fades out. 100 % is tail only, for a send."
+     ],
+     [
+      "Output",
+      "-24 to +12 dB (default 0)",
+      "Overall level, dry and tail together."
+     ],
+     [
+      "Headphone preview",
+      "off / on",
+      "Renders all speakers binaurally to outputs 1 and 2. For checking only; turn it off to render. Always on with a stereo output."
+     ],
+     [
+      "Options: Stereo input",
+      "off / on (default off)",
+      "Off: left and right are mixed into one source. On: they feed different parts of the tail and keep a wide image."
+     ],
+     [
+      "Options: LFE send",
+      "0, 25, 50, 100 % (default 0)",
+      "Share of the low end of the tail sent to the LFE channel. 0 keeps it silent."
+     ],
+     [
+      "Options: Seed",
+      "0 to 999 (default 1)",
+      "The random layout of the tail. The same number always sounds the same. The menu picks another at random."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets, tips and notes",
+   "paras": [
+    "There are **25 factory presets**, for example Tavern, Cathedral, Crypt, Cave with Back Chamber, Door Ajar, Chapel Behind the Door, Window on the Canyon, Throne Room and Bathhouse. You can save your own from the preset bar. They keep the room and its features, plus Output, LFE send and Stereo input, but not Mix."
+   ],
+   "bullets": [
+    "Build the room in Masonry, save it, then press **Use last room** in Hollow. Early reflections and tail match.",
+    "Automate **Openness** to open a door on screen. Open speed keeps it smooth.",
+    "If the tail has a ring or flutter you dislike, change the **Seed** first.",
+    "On a send set Mix to 100 %. As an insert, 30 to 40 % is a good start.",
+    "**Channels:** inputs of 1 to 8 channels are accepted; the first two are used. Outputs are 8, 6 (5.1) or 2 (headphone preview).",
+    "**Automation:** every control; the project keeps all controls and the preset.",
+    "**Latency:** zero. **Licence:** free, no key."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Hollow is a surround reverb tail built from a room you describe: its size and the material of each wall decide how long and how bright it rings. It pairs with Masonry, which makes the early reflections of the same room.",
+  "install": [
+   "Copy Hollow.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Put Hollow on a track with a 7.1, 5.1 or stereo output."
+  ],
+  "quickstart": [
+   "Choose the Cathedral preset and play a dry sound.",
+   "Try Crypt and Tavern for shorter rooms.",
+   "Change a wall material, or press All walls.",
+   "Open Openness to let an outside echo in.",
+   "Set Mix to 100 % when you use it on a send."
+  ],
+  "notes": [
+   "Tail only. Use Masonry for early reflections.",
+   "Save and load .room files to share a room with Masonry.",
+   "Zero latency, free, no key.",
+   "On a stereo output you hear the headphone preview."
+  ]
+ }
+}

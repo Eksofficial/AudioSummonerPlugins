@@ -1,0 +1,251 @@
+{
+ "name": "Beastiary",
+ "tagline": "One growl, roar or screech becomes a pack of creatures circling you.",
+ "stats": [
+  [
+   "32",
+   "creatures at most"
+  ],
+  [
+   "6",
+   "formations"
+  ],
+  [
+   "30",
+   "presets"
+  ],
+  [
+   "Licence key",
+   "works unkeyed, mutes"
+  ]
+ ],
+ "caption": "Beastiary, the wide Hand: formation list, pack map, harmony list and five cards",
+ "cover": {
+  "motif": "beast",
+  "seed": 12
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Beastiary turns one voice into a pack. Feed it a growl, a roar or a screech and up to 32 creatures answer you. Each has its own size, its own pitch, its own reaction time and its own path around you.",
+    "The pack really moves. Distance sets level, air absorption and time of flight, so a creature that runs past you bends in pitch. When you are loud, the pack closes in and moves faster. It is made for monsters, creatures and sound design for games and film."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Windows: copy **Beastiary.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
+    "Put Beastiary as an insert on the track with the voice you want to multiply. Mono, stereo, 5.1 and 7.1 inputs work. The output can be stereo, 5.1 or 7.1.",
+    "Feed it one clear sound at a time: a growl, a roar, a screech. Dry voices and short calls work best. Most presets have Dry at 0 %, so you hear only the pack.",
+    "First test: load **Wolves Circling** and play a growl. Raise **Pack Size** and watch the dark bodies on the map multiply. Drag the map up and down to change the distance. Then switch **Formation** to Flank and then Behind."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your voice",
+    "Pack of creatures",
+    "Formation moves them",
+    "Distance and air",
+    "Den reverb",
+    "Level, Dry, Ceiling",
+    "Stereo, binaural or surround"
+   ],
+   "paras": [
+    "Each creature is a pitch-shifted copy of your voice with its own size, delay, grit and place on the map. The pack is placed around you by the Formation, then each creature is made quieter and duller by its distance and sent into the shared reverb. At the end a look-ahead limiter holds the Ceiling.",
+    "In the Formation list the choice Brood puts the pack overhead, with an extra height cue. LFE Send in the gear popup is dimmed unless the output is 5.1 or 7.1. Headphones (Binaural) is dimmed on a surround output."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "The window is a wide plate with five cards under it. On the plate, **Formation** is a list on the left, the map is in the middle and **Harmony** is a list on the right. The small gear in the plate corner opens the listening settings. The top bar holds the preset menu with its arrows, Undo, Redo and BYPASS. Each card (The Pack, The Hunger, The Hunt, The Den, The Howl) has a small picture that follows its settings."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Plate · Formation",
+      "Circle, Stalk, Flank, Behind, Brood, Scatter (default Circle)",
+      "How the pack arranges itself: circling, stalking ahead, flanking, behind you, flying overhead (Brood) or scattered."
+     ],
+     [
+      "Plate · Harmony",
+      "Random, Octaves, Fifths, Minor, Dissonant (default Random)",
+      "Random gives every creature its own size. The others lock the sizes to those intervals, so the pack sings as a choir of beasts."
+     ],
+     [
+      "Plate · The map",
+      "drag; double-click resets",
+      "Up and down set Distance, sideways sets Prowl. Creatures show where the engine has them, and their eyes light as they answer."
+     ],
+     [
+      "The Pack · Pack Size",
+      "1–32 (default 6)",
+      "How many creatures are in the pack."
+     ],
+     [
+      "The Pack · Size",
+      "−24 to +12 st (default −5)",
+      "Pitch and body of every creature together. Down is a huge beast, up is a small one."
+     ],
+     [
+      "The Pack · Throat",
+      "−12 to +12 st (default 0)",
+      "Chest and throat resonance without changing pitch. Down is a bigger chest, up is a narrower snout."
+     ],
+     [
+      "The Pack · Size Variety",
+      "0–1200 cents (default 350)",
+      "How different the creatures are in size from one another. 0 makes them all the same."
+     ],
+     [
+      "The Hunger · Hunger",
+      "0–100 % (default 35)",
+      "Aggression: snarl flutter, grit and a biting presence peak."
+     ],
+     [
+      "The Hunger · Vibrato",
+      "0–150 cents (default 25)",
+      "Pitch vibrato on every creature, each at its own rate."
+     ],
+     [
+      "The Hunger · Reaction Spread",
+      "0–1500 ms (default 220)",
+      "How long the creatures take to answer you. Each has its own delay, so a larger value spreads the pack in time."
+     ],
+     [
+      "The Hunt · Distance",
+      "1–120 m (default 12)",
+      "How far the pack is. Far away is much quieter and duller."
+     ],
+     [
+      "The Hunt · Pack Depth",
+      "0–60 m (default 14)",
+      "How spread out the pack is in distance, from a tight group to a long line."
+     ],
+     [
+      "The Hunt · Prowl",
+      "0–100 % (default 35)",
+      "How restlessly the creatures move around."
+     ],
+     [
+      "The Hunt · Follow Input",
+      "0–100 % (default 50)",
+      "How much your loudness draws the pack in and speeds it up."
+     ],
+     [
+      "The Hunt · Move Time",
+      "0–10 s (default 1)",
+      "How long Distance and Pack Depth take to reach a new value. The pack moves while they do."
+     ],
+     [
+      "The Den · Reverb",
+      "0–100 % (default 18)",
+      "Amount of the lair reverb."
+     ],
+     [
+      "The Den · Reverb Decay",
+      "0.3–6 s (default 1.4)",
+      "Length of the reverb."
+     ],
+     [
+      "The Den · Air Damping",
+      "0–100 % (default 50)",
+      "How much distance dulls the highs. It also darkens the reverb."
+     ],
+     [
+      "The Howl · Pack Level",
+      "−24 to +12 dB (default 0)",
+      "Level of the pack."
+     ],
+     [
+      "The Howl · Width",
+      "0–100 % (default 100)",
+      "How wide the pack spreads left and right."
+     ],
+     [
+      "The Howl · Dry",
+      "0–100 % (default 0)",
+      "Your original sound mixed in."
+     ],
+     [
+      "The Howl · Ceiling",
+      "−12 to 0 dB (default −1)",
+      "Maximum output level, held by a look-ahead limiter. Presets never change it."
+     ],
+     [
+      "Gear popup · Headphones (Binaural)",
+      "off / on",
+      "On a stereo output, renders the pack through virtual speakers with a head model, so Behind and Brood read as behind and above you. For headphones only."
+     ],
+     [
+      "Gear popup · LFE Send",
+      "slider",
+      "Feeds a low-passed mix to the LFE channel. Active only on a 5.1 or 7.1 output."
+     ],
+     [
+      "Gear popup · Lock Randomness",
+      "off / on",
+      "Every play restarts from the same state, so each bounce matches the last."
+     ],
+     [
+      "Gear popup · Reroll Creatures",
+      "button",
+      "Draws new personalities for the creatures."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are 30 factory presets, from Init to named packs. A few: Wolves Circling, Lone Wolf, Stalking Pack, Dire Wolves, Hellhounds, Rat Swarm, Titan of the Deep, Behemoth Herd, Choir of Beasts, Dissonant Horde, Night Hunt, Howling Cliffs, Gnashing Legion and Ghost Pack Overhead. Click the preset name for the menu, use the arrows to step through, and choose Save as new preset to keep your own."
+   ],
+   "bullets": [
+    "**Start with one voice.** Set Pack Size to 1 and Size Variety to 0 (as in Lone Wolf) to learn what Size and Throat do, then grow the pack.",
+    "**Big or small.** Size down to −24 with Throat down makes a giant (Titan of the Deep). Size up with Pack Size at 32 makes a swarm (Rat Swarm).",
+    "**A choir.** Set Harmony to Octaves, Fifths or Minor with Size Variety at 0 and a long Reverb Decay for a choir of beasts (Wolf Choir, Choir of Beasts).",
+    "**Far away.** Raise Distance and Pack Depth, lower Follow Input, add Reverb and Air Damping, and raise Pack Level to make up the level (Distant Pack, Howling Cliffs).",
+    "**On a clip, use Dry.** For a pack that answers a live voice in a mix, raise Dry and lower Pack Level (Pack at the Gate).",
+    "**Headphones.** Turn on Headphones (Binaural) in the gear popup to hear Behind and Brood properly. Turn it off for speakers."
+   ],
+   "note": "Presets set every setting except Ceiling, Headphones, LFE Send and Lock Randomness."
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Latency:** the look-ahead limiter adds 1.5 ms, which the plugin reports to the host. The pack's own delays are part of the effect, set by Reaction Spread and Distance.",
+    "**Tail:** the plugin asks the host for an 8 second tail, so reverb and answers ring out after you stop.",
+    "**Channels:** input mono, stereo, 5.1 or 7.1 (a surround input is folded to one signal for the engine). Output stereo, 5.1 or 7.1, and the pack is placed on the true angles of the speakers.",
+    "**Automation:** every control on the plate and cards is an automatable parameter. The random personalities are saved with the project, so a session reopens sounding the same.",
+    "**CPU:** it grows with Pack Size. Lower the pack if a busy session struggles.",
+    "**Licence:** Beastiary needs a licence key. Without one it works fully, but every 50 seconds the sound goes silent for 5 seconds. Click the licence button in the top bar to enter your key. The key is checked offline."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Beastiary turns one growl, roar or screech into a pack of up to 32 creatures circling you. They differ in size, answer at different times, move in formations and follow how loud you are.",
+  "install": [
+   "Windows: copy Beastiary.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Put Beastiary as an insert on a mono, stereo, 5.1 or 7.1 track."
+  ],
+  "quickstart": [
+   "Load the preset Wolves Circling.",
+   "Play a growl or a roar through the track.",
+   "Raise Pack Size and change Formation on the plate.",
+   "Drag the map up and down for distance, sideways for prowl."
+  ],
+  "notes": [
+   "Needs a licence key. Without one it works fully but mutes for 5 seconds in every 50.",
+   "Output is stereo, 5.1 or 7.1. Use Headphones (Binaural) in the gear popup for a headphone mix.",
+   "Latency is 1.5 ms. The tail is 8 seconds."
+  ]
+ }
+}
