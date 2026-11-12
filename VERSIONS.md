@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.3.1 | Leviathan | 1.9.0 |
 | Warband | 1.6.1 | Loot | 1.7.0 |
 | Beastiary | 1.9.0 | Lich | 1.11.2 |
-| Siegecraft | 1.13.2 | | |
+| Siegecraft | 1.14.0 | | |
 | Haunt | 1.4.1 | Portal | 1.8.0 |
 | Incant | 1.3.1 | Gnomicide | 1.6.1 |
 | Hearth | 1.5.1 | Mimic | 1.8.1 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.9.0 | | |
 
 ## Changelog
+
+### Siegecraft 1.14.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
+- The wide Hand: battle map reflowed onto the plate with Battle Flow and Route lists, six cards (Lines, Fury, Host, March, Field, Spoils) whose pictures follow their settings; places, route length, drums on tempo and output options in the gear popup, sound banks in a Your Sounds popup. Every control kept except that Journey no longer dims while Walk Time is above 0, and the first run no longer opens on the sounds tab. Editor only; sound unchanged.
 
 ### Gauntlet 1.10.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
 - The wide Hand: the highway stage reflowed onto the plate, six cards (Wisp, Well, Brazier, Bones, Eye, Seal) whose pictures follow their settings; echo timing, Well type, Fire tone, output options in the gear popup, sensitivities and bands behind a Sensitivity button on the Eye card. Every control kept. Editor only; sound unchanged.

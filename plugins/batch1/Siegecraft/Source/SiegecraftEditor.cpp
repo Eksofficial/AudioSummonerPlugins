@@ -6,6 +6,8 @@ using namespace sgc;
 namespace
 {
     constexpr float maxMetres = 480.0f;
+    constexpr float kx = 1.8f;       // the field is wider than tall: metres to the side count 1.8 times as far on screen
+    constexpr float kBehind = 0.4f;  // ... and what is behind you is squeezed into the little room under you
 
     const char* const kUnitNames[kUnits] = { "SHIELD WALL", "ARCHERS", "CAVALRY", "SIEGE" };
     const char* const kUnitInitial = "WACS";
@@ -51,11 +53,19 @@ SiegeMap::SiegeMap (SiegecraftProcessor& p) : MapBase (p), typed (p)
 
 void SiegeMap::resized() {}
 
-juce::Point<float> SiegeMap::listener() const { return { getWidth() * 0.5f, getHeight() - 92.0f }; }
+// a small gold caption on the plate (BATTLE FLOW, ROUTE)
+void SiegeMap::caption (juce::Graphics& g, const juce::String& t, float x, float y)
+{
+    g.setColour (skc::brass);
+    g.setFont (grimoire::on() ? grimoire::display (13.0f).withExtraKerningFactor (0.1f) : skc::title (10.5f));
+    g.drawText (t, juce::Rectangle<float> (x, y, 140.0f, 18.0f), juce::Justification::centredLeft, false);
+}
+
+juce::Point<float> SiegeMap::listener() const { return { getWidth() * 0.5f, 128.0f }; }
 
 float SiegeMap::radiusFor (float m) const
 {
-    const float maxR = listener().y - 30.0f;
+    const float maxR = listener().y - 22.0f;
     return maxR * std::sqrt (juce::jlimit (0.0f, maxMetres, m) / maxMetres);
 }
 
@@ -65,7 +75,7 @@ juce::Point<float> SiegeMap::toScreen (float xm, float ym) const
     const float r = std::hypot (xm, ym);
     if (r < 1.0e-4f) return l;
     const float rp = radiusFor (r);
-    return { l.x + xm / r * rp * 1.15f, l.y - ym / r * rp };
+    return { l.x + xm / r * rp * kx, l.y - ym / r * rp * (ym < 0.0f ? kBehind : 1.0f) };
 }
 
 void SiegeMap::tick()
@@ -97,12 +107,12 @@ void SiegeMap::paint (juce::Graphics& g)
     {
         const float r = radiusFor (m);
         juce::Path arc, dashed;
-        arc.addCentredArc (l.x, l.y, r * 1.15f, r, 0.0f, -1.5f, 1.5f, true);
+        arc.addCentredArc (l.x, l.y, r * kx, r, 0.0f, -1.5f, 1.5f, true);
         const float dashes[] = { 4.0f, 5.0f };
         juce::PathStrokeType (1.0f).createDashedStroke (dashed, arc, dashes, 2);
         g.setColour (skc::brass.withAlpha (0.2f - m / 3000.0f));
         g.fillPath (dashed);
-        ringLabel (g, { l.x + std::sin (1.3f) * r * 1.15f + 4.0f, l.y - std::cos (1.3f) * r - 6.0f }, juce::String (juce::roundToInt (m)) + " M");
+        ringLabel (g, { l.x + std::sin (1.3f) * r * kx + 4.0f, l.y - std::cos (1.3f) * r - 6.0f }, juce::String (juce::roundToInt (m)) + " M");
     }
 
     // your route through the battlefield
@@ -135,7 +145,7 @@ void SiegeMap::paint (juce::Graphics& g)
         const float rr = radiusFor (d);
         const float half = 0.12f + 1.1f * spread;
         juce::Path arc;
-        arc.addCentredArc (l.x, l.y, rr * 1.15f, rr, 0.0f, bear - half, bear + half, true);
+        arc.addCentredArc (l.x, l.y, rr * kx, rr, 0.0f, bear - half, bear + half, true);
         g.setColour (c.withAlpha (0.3f * a));
         g.strokePath (arc, juce::PathStrokeType (2.0f + 5.0f * lv));
         const auto p = toScreen (d * std::sin (bear), d * std::cos (bear));
@@ -161,8 +171,11 @@ void SiegeMap::paint (juce::Graphics& g)
         }
         g.setColour (skc::text.withAlpha (a));
         g.setFont (skc::sans (9.0f, true));
-        g.drawText (juce::String (kUnitNames[u]) + (lv > 0.0f ? " " + juce::String (juce::roundToInt (d)) + " M" : " (off)"),
-                    juce::Rectangle<float> (p.x - 60.0f, p.y + 11.0f, 120.0f, 12.0f), juce::Justification::centred, false);
+        const juce::String nm = juce::String (kUnitNames[u]) + (lv > 0.0f ? " " + juce::String (juce::roundToInt (d)) + " M" : " (off)");
+        if (p.y > 150.0f)   // low on the plate (behind you): the name stands beside the regiment, clear of the sounds strip
+            g.drawText (nm, juce::Rectangle<float> (p.x + 12.0f, p.y - 6.0f, 120.0f, 12.0f), juce::Justification::centredLeft, false);
+        else
+            g.drawText (nm, juce::Rectangle<float> (p.x - 60.0f, p.y + 11.0f, 120.0f, 12.0f), juce::Justification::centred, false);
     }
 
     // siege fire: flash on the horizon and the sound wave rolling toward you
@@ -277,63 +290,80 @@ void SiegeMap::paint (juce::Graphics& g)
 
     drawListener (g, you, haveView ? view.heading : 0.0f);
 
-    // surge gauge
+    // left column (under the Battle Flow list): the wave, Fury and the tide
     {
-        const juce::Rectangle<float> gauge (b.getRight() - 26.0f, 54.0f, 8.0f, 150.0f);
-        g.setColour (skc::bg.withAlpha (0.82f));
-        g.fillRoundedRectangle (gauge.expanded (6.0f, 18.0f).withTrimmedBottom (-4.0f), 5.0f);
-        g.setColour (skc::border);
-        g.drawRoundedRectangle (gauge, 3.0f, 1.0f);
-        const float h = gauge.getHeight() * juce::jlimit (0.0f, 1.0f, iNow / 1.4f);
-        g.setColour (skc::brass);
-        g.fillRoundedRectangle (gauge.withTop (gauge.getBottom() - h), 3.0f);
-        g.setColour (skc::dim);
-        g.setFont (skc::sans (8.5f, true));
-        g.drawText ("FURY", juce::Rectangle<float> (gauge.getX() - 12.0f, gauge.getY() - 16.0f, 32.0f, 12.0f), juce::Justification::centred, false);
-        const float tideV = haveView ? view.tide : 0.0f;
-        g.setColour (tideV > 0.05f ? skc::spark : (tideV < -0.05f ? skc::steel : skc::dim));
-        g.drawText ("TIDE " + juce::String (tideV > 0.0f ? "+" : "") + juce::String (juce::roundToInt (tideV * 100.0f)),
-                    juce::Rectangle<float> (gauge.getX() - 22.0f, gauge.getBottom() + 4.0f, 52.0f, 12.0f), juce::Justification::centred, false);
-
-        // the wave: where the battle is in its arc (Battle Flow: Waves), and the drums, horns and roar
+        const auto fontCap = skc::sans (8.5f, true);
+        caption (g, "BATTLE FLOW", 18.0f, 8.0f);
         if (haveView && view.flow == 1)
         {
             const int ph = juce::jlimit (0, 4, view.phase);
             g.setColour (ph == phClash ? skc::spark : (ph == phLull ? skc::steel : skc::brass));
-            g.drawText (kPhaseNames[ph], juce::Rectangle<float> (gauge.getX() - 30.0f, gauge.getBottom() + 18.0f, 68.0f, 12.0f), juce::Justification::centred, false);
-            const juce::Rectangle<float> bar (gauge.getX() - 22.0f, gauge.getBottom() + 33.0f, 52.0f, 3.0f);
+            g.setFont (fontCap);
+            g.drawText (kPhaseNames[ph], juce::Rectangle<float> (18.0f, 82.0f, 100.0f, 12.0f), juce::Justification::centredLeft, false);
+            const juce::Rectangle<float> bar (18.0f, 96.0f, 168.0f, 3.0f);
             g.setColour (skc::border);
             g.fillRect (bar);
             g.setColour (skc::brass);
             g.fillRect (bar.withWidth (bar.getWidth() * juce::jlimit (0.0f, 1.0f, view.phaseU)));
         }
+        g.setFont (fontCap);
+        g.setColour (skc::dim);
+        g.drawText ("FURY", juce::Rectangle<float> (18.0f, 112.0f, 40.0f, 12.0f), juce::Justification::centredLeft, false);
+        const juce::Rectangle<float> gauge (58.0f, 115.0f, 128.0f, 7.0f);
+        g.setColour (skc::bg.withAlpha (0.82f));
+        g.fillRoundedRectangle (gauge.expanded (2.0f), 3.0f);
+        g.setColour (skc::border);
+        g.drawRoundedRectangle (gauge, 3.0f, 1.0f);
+        g.setColour (skc::brass);
+        g.fillRoundedRectangle (gauge.withWidth (gauge.getWidth() * juce::jlimit (0.0f, 1.0f, iNow / 1.4f)), 3.0f);
+        const float tideV = haveView ? view.tide : 0.0f;
+        g.setColour (tideV > 0.05f ? skc::spark : (tideV < -0.05f ? skc::steel : skc::dim));
+        g.drawText ("TIDE " + juce::String (tideV > 0.0f ? "+" : "") + juce::String (juce::roundToInt (tideV * 100.0f)),
+                    juce::Rectangle<float> (18.0f, 128.0f, 100.0f, 12.0f), juce::Justification::centredLeft, false);
+        g.setColour (skc::dim);
+        g.setFont (skc::sans (9.5f));
+        g.drawFittedText ("Drag a regiment, or YOU along the dotted route. Double-click resets.", juce::Rectangle<int> (18, 148, 172, 28), juce::Justification::topLeft, 2, 0.9f);
+    }
+
+    // right column (under the Route list): the drums, the horns and the roar
+    {
+        caption (g, "ROUTE", 680.0f, 8.0f);
         if (haveView)
         {
-            const float y0 = gauge.getBottom() + 42.0f;
             const char* const labels[3] = { "DRUMS", "HORNS", "ROAR" };
             const float vals[3] = { view.drum, view.horn, view.roar };
+            g.setFont (skc::sans (8.5f, true));
             for (int k = 0; k < 3; ++k)
             {
-                g.setColour ((k == 0 ? skc::rust : (k == 1 ? skc::brass : skc::text)).withAlpha (0.3f + 0.7f * juce::jlimit (0.0f, 1.0f, vals[k])));
-                g.drawText (labels[k], juce::Rectangle<float> (gauge.getX() - 22.0f, y0 + 12.0f * k, 52.0f, 12.0f), juce::Justification::centred, false);
+                const float y = 114.0f + 15.0f * (float) k;
+                const float v = juce::jlimit (0.0f, 1.0f, vals[k]);
+                const auto c = k == 0 ? skc::rust : (k == 1 ? skc::brass : skc::text);
+                g.setColour (c.withAlpha (0.4f + 0.6f * v));
+                g.drawText (labels[k], juce::Rectangle<float> (680.0f, y, 46.0f, 12.0f), juce::Justification::centredLeft, false);
+                const juce::Rectangle<float> bar (728.0f, y + 3.0f, 114.0f, 5.0f);
+                g.setColour (skc::border);
+                g.fillRect (bar);
+                g.setColour (c.withAlpha (0.9f));
+                g.fillRect (bar.withWidth (bar.getWidth() * v));
             }
         }
     }
 
-    // your sounds, bank by bank
+    // your sounds, bank by bank (click: the sounds panel)
     {
-        const juce::Rectangle<float> strip (12.0f, b.getBottom() - 46.0f, b.getWidth() - 24.0f, 36.0f);
+        const auto strip = stripRect();
         g.setColour (skc::bg.withAlpha (0.85f));
         g.fillRoundedRectangle (strip, 6.0f);
         int have = 0, built = 0;
-        const float tw = (strip.getWidth() - 96.0f - 70.0f) / (float) Dsp::SLOTS;
+        const float x0 = strip.getX() + 84.0f;
+        const float tw = (strip.getWidth() - 84.0f - 6.0f) / (float) Dsp::SLOTS;
         const juce::Colour bankColour[kBanks] = { skc::spark, skc::text, skc::steel, skc::brass, skc::rust, skc::alert, skc::rust, skc::brass, skc::steel };
         for (int bk = 0; bk < kBanks; ++bk)
             for (int k = 0; k < kBankCount[bk]; ++k)
             {
                 const int s = kBankFirst[bk] + k;
                 const float len = view.slotLen[(size_t) s];
-                const auto tile = juce::Rectangle<float> (strip.getX() + 90.0f + s * tw, strip.getY() + 7.0f, tw - 2.0f, 22.0f);
+                const auto tile = juce::Rectangle<float> (x0 + s * tw, strip.getY() + 5.0f, tw - 1.5f, 18.0f);
                 g.setColour (skc::panel);
                 g.fillRoundedRectangle (tile, 2.0f);
                 if (len > 0.001f)
@@ -343,36 +373,30 @@ void SiegeMap::paint (juce::Graphics& g)
                     const auto c = bankColour[bk].withAlpha (view.slotFlag[(size_t) s] == 2 ? 0.45f : 0.85f);   // built from your input: paler
                     const float h = tile.getHeight() * juce::jlimit (0.25f, 1.0f, len / 1.5f);
                     g.setColour (c);
-                    g.fillRoundedRectangle (tile.withSizeKeepingCentre (tile.getWidth() - 4.0f, h), 1.5f);
+                    g.fillRoundedRectangle (tile.withSizeKeepingCentre (tile.getWidth() - 3.0f, h), 1.5f);
                 }
                 g.setColour (skc::border);
                 g.drawRoundedRectangle (tile, 2.0f, 1.0f);
             }
         g.setColour (skc::text);
-        g.setFont (skc::title (10.5f));
-        g.drawText ("YOUR SOUNDS", juce::Rectangle<float> (strip.getX() + 10.0f, strip.getY() + 4.0f, 80.0f, 14.0f), juce::Justification::centredLeft, false);
+        g.setFont (skc::title (9.5f));
+        g.drawText ("YOUR SOUNDS", juce::Rectangle<float> (strip.getX() + 8.0f, strip.getY() + 3.0f, 78.0f, 12.0f), juce::Justification::centredLeft, false);
         g.setColour (skc::dim);
         g.setFont (skc::sans (8.5f));
-        g.drawText (built > 0 ? juce::String (have - built) + " loaded, " + juce::String (built) + " input" : juce::String (have) + " of " + juce::String (Dsp::SLOTS) + " loaded",
-                    juce::Rectangle<float> (strip.getX() + 10.0f, strip.getY() + 18.0f, 80.0f, 12.0f), juce::Justification::centredLeft, false);
+        g.drawText (built > 0 ? juce::String (have - built) + " + " + juce::String (built) + " input" : juce::String (have) + " of " + juce::String (Dsp::SLOTS),
+                    juce::Rectangle<float> (strip.getX() + 8.0f, strip.getY() + 14.0f, 78.0f, 11.0f), juce::Justification::centredLeft, false);
 
         // Siegecraft makes no sounds of its own: say so until it has some
         if (have == 0 && view.fromInput)
-            infoBox (g, { 12.0f, 44.0f, b.getWidth() - 60.0f, 84.0f },
-                     "LISTENING. Play sound into Siegecraft's track and it builds the battle from what it hears: hits become "
-                     "steel, impacts, hooves, drums and siege booms; voices become soldiers, horns and the crowd's roar; noise becomes "
-                     "arrows in flight. Or load your own on the SOUNDS tab (they always come first). Then drag the regiments on the map "
-                     "to place them and drag YOU along the dotted route.", false);
+            infoBox (g, { 236.0f, 58.0f, 388.0f, 40.0f },
+                     "LISTENING. Play sound into this track and Siegecraft builds the battle from what it hears, or load your own with YOUR SOUNDS.", false);
         else if (have == 0)
-            infoBox (g, { 12.0f, 44.0f, b.getWidth() - 60.0f, 84.0f },
-                     "BRING YOUR OWN SOUNDS (or turn Build From Input on, on the SOUNDS tab). Siegecraft makes none itself. "
-                     "Load files into each bank on the SOUNDS tab: Steel, Flight, Impacts, Hooves, Siege, Voices, Drums, Horns, Crowd "
-                     "(an empty bank stays silent). Then drag the regiments on the map to place them.", false);
+            infoBox (g, { 236.0f, 58.0f, 388.0f, 40.0f },
+                     "Siegecraft makes no sounds of its own. Open YOUR SOUNDS to load files into each bank, or turn on Build From Input.", false);
     }
 
-    legend (g, { 12.0f, 12.0f }, { { skc::spark, 3.0f, false, "Steel" }, { skc::text, 1.5f, false, "Arrows" },
+    legend (g, { 265.0f, 3.0f }, { { skc::spark, 3.0f, false, "Steel" }, { skc::text, 1.5f, false, "Arrows" },
                                    { skc::brass, 3.0f, false, "Hooves" }, { skc::rust, 4.0f, false, "Siege fire" }, { skc::dim, 1.5f, false, "Clamor" } });
-    infoBox (g, { b.getRight() - 250.0f, 12.0f, 210.0f, 24.0f }, "Drag a regiment, or YOU along the route (double-click: reset)");
 
     endClip (g);
 }
@@ -393,6 +417,11 @@ int SiegeMap::unitAt (juce::Point<float> pos) const
 
 void SiegeMap::mouseDown (const juce::MouseEvent& e)
 {
+    if (stripRect().contains (e.position))
+    {
+        if (onSounds) onSounds();
+        return;
+    }
     if (param (pWalk) < 0.5f && e.position.getDistanceFrom (youPos()) < 24.0f)
     {
         active = -2;   // you: slide along your route
@@ -424,8 +453,10 @@ void SiegeMap::mouseDrag (const juce::MouseEvent& e)
     }
     if (active < 0) return;
     const auto l = listener();
-    const float x = (e.position.x - l.x) / 1.15f, y = l.y - e.position.y;
-    const float maxR = listener().y - 30.0f;
+    const float x = (e.position.x - l.x) / kx;
+    float y = l.y - e.position.y;
+    if (y < 0.0f) y /= kBehind;   // (what is behind you is squeezed on screen)
+    const float maxR = listener().y - 22.0f;
     const float frac = juce::jlimit (0.0f, 1.0f, std::hypot (x, y) / maxR);
     dragSet (unitDist (active), maxMetres * frac * frac);
     dragSet (unitBear (active), std::atan2 (x, y) * 180.0f / juce::MathConstants<float>::pi);
@@ -433,89 +464,478 @@ void SiegeMap::mouseDrag (const juce::MouseEvent& e)
 
 void SiegeMap::mouseUp (const juce::MouseEvent&) { dragEnd(); active = -1; }
 
+void SiegeMap::mouseMove (const juce::MouseEvent& e)
+{
+    setMouseCursor (stripRect().contains (e.position) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::UpDownLeftRightResizeCursor);
+}
+
 void SiegeMap::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (stripRect().contains (e.position)) return;
     if (e.position.getDistanceFrom (youPos()) < 24.0f) { resetParams ({ pJourney }); return; }
     const int u = unitAt (e.position);
     resetParams ({ unitDist (u), unitBear (u) });
 }
 
 //==============================================================================
-SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
-    : Editor (p, { "Siege", "craft", "a battle you walk through",
-                   "SIEGECRAFT", "BATTLE GENERATOR", { "BATTLE", "HOST", "PLACES", "MARCH", "SOUNDS", "OUTPUT" }, sk::ui::Emblem::swords, 2, "BOOK I", 1 }),
-      typed (p), map (p)
+namespace
 {
-    setMap (map);
+    using sk::ui::Row;
+    using sk::ui::ToggleRow;
 
-    // (Fury, Journey, Tide and Spread live on the big knobs only)
-    knob (pFury);
-    knob (pJourney);
-    knob (pTide);
-    knob (pSpread);
+    float norm (float v, float lo, float hi) { return juce::jlimit (0.0f, 1.0f, (v - lo) / (hi - lo)); }
 
-    heading (0, "REGIMENTS (0 = ABSENT)");
-    row (0, pWall);
-    row (0, pArchers);
-    row (0, pCavalry);
-    row (0, pSiege);
-    heading (0, "THE FIGHT");
-    row (0, pSwell);
-    choices (0, pFlow, 2);
-    waveRow = row (0, pWaveLen);
-    note (0, "Drag a regiment on the map to place it. Fury is how fierce they all are; in Waves the battle musters, clashes, rages, falters and falls quiet, again and again.", 3);
-    button (0, "NEW BATTLE (RESEED)", [this] { proc.reroll(); });
-
-    heading (1, "THE HOST");
-    row (1, pCries);
-    row (1, pRoar);
-    row (1, pDrums);
-    row (1, pHorns);
-    toggle (1, pDrumSync);
-    heading (1, "EVERY PLAY IS DIFFERENT");
-    row (1, pPitchSpread);
-    row (1, pVariation);
-    note (1, "All of it is made from the sounds you load on the SOUNDS tab: Voices, Crowd, Drums and Horns, each played from where it is on the field. An empty bank is silent.", 3);
-
-    for (int u = 0; u < kUnits; ++u)
+    // The small pictures at the top of the cards (viewBox 150 x 46; the middle 120 shows), each reading every parameter on its card.
+    void drawArt (int which, juce::Graphics& g, juce::Rectangle<float> box, sk::SkProcessorBase& p)
     {
-        heading (2, kUnitNames[u]);
-        row (2, unitDist (u));
-        row (2, unitBear (u));
+        const float s = box.getHeight() / 46.0f;
+        g.addTransform (juce::AffineTransform::scale (s).translated (box.getCentreX() - 75.0f * s, box.getY()));
+        const auto pv = [&p] (int i) { return p.getParam (i); };
+        const auto gold = skc::brass, dimGold = skc::brass.withAlpha (0.45f);
+        constexpr float twoPi = juce::MathConstants<float>::twoPi;
+
+        switch (which)
+        {
+            case 0:   // THE LINES: a shield, an arrow, a lance and a shell; each stands taller and brighter with its regiment's level
+            {
+                g.setColour (skc::border);
+                g.drawLine (16.0f, 42.5f, 134.0f, 42.5f, 1.0f);
+                for (int u = 0; u < kUnits; ++u)
+                {
+                    const float lv = pv (unitLevel (u)) / 100.0f;
+                    const float cx = 28.0f + 31.0f * (float) u, base = 42.0f, h = lv > 0.0f ? 8.0f + 30.0f * lv : 5.0f;
+                    const auto col = unitColour (u).withAlpha (lv > 0.0f ? 0.4f + 0.6f * lv : 0.25f);
+                    g.setColour (col);
+                    if (u == uWall)
+                    {
+                        juce::Path sh;
+                        sh.startNewSubPath (cx - 8.0f, base - h); sh.lineTo (cx + 8.0f, base - h); sh.lineTo (cx + 8.0f, base - h * 0.45f);
+                        sh.lineTo (cx, base); sh.lineTo (cx - 8.0f, base - h * 0.45f); sh.closeSubPath();
+                        g.setColour (col.withMultipliedAlpha (0.3f));
+                        g.fillPath (sh);
+                        g.setColour (col);
+                        g.strokePath (sh, juce::PathStrokeType (1.3f));
+                    }
+                    else if (u == uArchers)
+                    {
+                        juce::Path hd;
+                        hd.addTriangle (cx - 3.5f, base - h + 6.0f, cx, base - h, cx + 3.5f, base - h + 6.0f);
+                        g.drawLine (cx, base, cx, base - h + 3.0f, 1.4f);
+                        g.fillPath (hd);
+                    }
+                    else if (u == uCavalry)
+                    {
+                        g.drawLine (cx - 7.0f, base, cx + 7.0f, base - h, 1.6f);
+                        g.fillEllipse (cx - 9.0f, base - 3.0f, 4.0f, 4.0f);
+                    }
+                    else
+                    {
+                        const float r = 2.5f + 3.5f * lv;
+                        g.setColour (col.withMultipliedAlpha (0.45f));
+                        g.drawLine (cx, base, cx, base - h + r, 1.0f);
+                        g.setColour (col);
+                        g.fillEllipse (cx - r, base - h - r + 2.0f, r * 2.0f, r * 2.0f);
+                    }
+                }
+                break;
+            }
+            case 1:   // THE FURY: a wave; Fury is its height, Swell dips its middle, Wave Length its cycles, Spread the band round it
+            {
+                const float fury = pv (pFury) / 100.0f, swell = pv (pSwell) / 100.0f, spread = pv (pSpread) / 100.0f;
+                const float cycles = 5.5f - 4.0f * norm (pv (pWaveLen), 20.0f, 240.0f), amp = 3.0f + 17.0f * fury, half = 2.0f + 9.0f * spread;
+                g.setColour (dimGold.withAlpha (0.12f));
+                g.fillRect (16.0f, 23.0f - half, 118.0f, half * 2.0f);
+                g.setColour (dimGold);
+                const float dots[] = { 2.0f, 3.0f };
+                g.drawDashedLine (juce::Line<float> (16.0f, 23.0f - half, 134.0f, 23.0f - half), dots, 2, 1.0f);
+                g.drawDashedLine (juce::Line<float> (16.0f, 23.0f + half, 134.0f, 23.0f + half), dots, 2, 1.0f);
+                juce::Path w;
+                for (int i = 0; i <= 59; ++i)
+                {
+                    const float u = (float) i / 59.0f, env = 1.0f - 0.65f * swell * (0.5f - 0.5f * std::cos (twoPi * 1.5f * u));
+                    const float x = 16.0f + 118.0f * u, y = 23.0f - amp * env * std::sin (twoPi * cycles * u);
+                    if (i == 0) w.startNewSubPath (x, y); else w.lineTo (x, y);
+                }
+                g.setColour (gold.withAlpha (0.55f + 0.45f * fury));
+                g.strokePath (w, juce::PathStrokeType (1.6f));
+                break;
+            }
+            case 2:   // THE HOST: a voice, a roar, a drum and a horn, each louder with its own level
+            {
+                const float cries = pv (pCries) / 100.0f, roar = pv (pRoar) / 100.0f, drums = pv (pDrums) / 100.0f, horns = pv (pHorns) / 100.0f;
+                // cries: a ring opening out
+                g.setColour (skc::text.withAlpha (0.3f + 0.7f * cries));
+                const float rc = 3.0f + 8.0f * cries;
+                g.drawEllipse (28.0f - rc, 24.0f - rc, rc * 2.0f, rc * 2.0f, 1.3f);
+                g.fillEllipse (26.0f, 22.0f, 4.0f, 4.0f);
+                // roar: arcs rolling out
+                for (int k = 0; k < 3; ++k)
+                {
+                    juce::Path a;
+                    a.addCentredArc (59.0f, 38.0f, 7.0f + 8.0f * (float) k, 7.0f + 8.0f * (float) k, 0.0f, -1.0f, 1.0f, true);
+                    g.setColour (skc::text.withAlpha (0.12f + 0.88f * juce::jlimit (0.0f, 1.0f, roar * 3.0f - (float) k)));
+                    g.strokePath (a, juce::PathStrokeType (1.4f));
+                }
+                // drums: a drum and its sticks
+                const float dc = 90.0f, da = 0.35f + 0.65f * drums;
+                g.setColour (skc::rust.withAlpha (da * 0.35f));
+                g.fillRect (dc - 9.0f, 29.0f, 18.0f, 11.0f);
+                g.setColour (skc::rust.withAlpha (da));
+                g.drawRect (dc - 9.0f, 29.0f, 18.0f, 11.0f, 1.2f);
+                g.drawEllipse (dc - 9.0f, 26.0f, 18.0f, 6.0f, 1.2f);
+                const float st = 5.0f + 9.0f * drums;
+                g.drawLine (dc - 7.0f, 26.0f - st, dc - 1.0f, 28.0f, 1.4f);
+                g.drawLine (dc + 7.0f, 26.0f - st, dc + 1.0f, 28.0f, 1.4f);
+                // horns: a horn and its call
+                const float ha = 0.35f + 0.65f * horns;
+                juce::Path hn;
+                hn.startNewSubPath (113.0f, 34.0f); hn.lineTo (122.0f, 32.0f); hn.lineTo (129.0f, 25.0f); hn.lineTo (129.0f, 39.0f); hn.lineTo (122.0f, 34.0f);
+                hn.closeSubPath();
+                g.setColour (gold.withAlpha (ha * 0.3f));
+                g.fillPath (hn);
+                g.setColour (gold.withAlpha (ha));
+                g.strokePath (hn, juce::PathStrokeType (1.2f));
+                for (int k = 0; k < 3; ++k)
+                {
+                    juce::Path a;
+                    a.addCentredArc (129.0f, 32.0f, 3.0f + 3.0f * (float) k, 4.0f + 4.0f * (float) k, 0.0f, 0.5f, 2.6f, true);
+                    g.setColour (gold.withAlpha (0.1f + 0.9f * juce::jlimit (0.0f, 1.0f, horns * 3.0f - (float) k)));
+                    g.strokePath (a, juce::PathStrokeType (1.0f));
+                }
+                break;
+            }
+            case 3:   // THE MARCH: you on the dotted route (Journey), footfalls behind you (Walk Time), the front moving (Tide) and rippling (Ebb)
+            {
+                const float j = pv (pJourney) / 100.0f, walk = pv (pWalk), tide = pv (pTide) / 100.0f, ebb = pv (pEbb) / 100.0f;
+                auto P = [] (float u) { return juce::Point<float> (20.0f + 110.0f * u, 40.0f - 30.0f * std::sqrt (u)); };
+                for (int i = 0; i <= 28; ++i)
+                {
+                    const float u = (float) i / 28.0f, a = u <= j ? 0.8f : 0.3f;
+                    g.setColour (gold.withAlpha (a));
+                    const auto q = P (u);
+                    g.fillEllipse (q.x - 0.9f, q.y - 0.9f, 1.8f, 1.8f);
+                }
+                // the front: a line across the route, nearer you with a negative Tide, rippling with Ebb
+                {
+                    const float fu = juce::jlimit (0.1f, 0.97f, 0.72f - 0.26f * tide);
+                    const auto c = P (fu);
+                    const juce::Point<float> t (110.0f, -15.0f / std::sqrt (juce::jmax (fu, 0.05f)));
+                    const float len = t.getDistanceFromOrigin();
+                    const juce::Point<float> tn = t / len, nn (-tn.y, tn.x);
+                    const float rip = 0.8f + 4.0f * ebb;
+                    juce::Path fr;
+                    for (int i = 0; i <= 8; ++i)
+                    {
+                        const float k = ((float) i / 8.0f - 0.5f) * 30.0f, o = (i % 2 ? rip : -rip);
+                        const auto q = c + nn * k + tn * o;
+                        if (i == 0) fr.startNewSubPath (q); else fr.lineTo (q);
+                    }
+                    g.setColour (skc::rust.withAlpha (0.85f));
+                    g.strokePath (fr, juce::PathStrokeType (1.5f));
+                }
+                // footfalls behind you, more of them the shorter the Walk Time (a long walk is slow; 0 = you stand where Journey puts you)
+                if (walk > 0.5f)
+                {
+                    const int n = 1 + juce::roundToInt (3.0f * (1.0f - norm (walk, 0.0f, 120.0f)));
+                    for (int k = 1; k <= n; ++k)
+                    {
+                        const auto q = P (juce::jmax (0.0f, j - 0.05f * (float) k));
+                        g.setColour (skc::text.withAlpha (0.6f - 0.12f * (float) k));
+                        g.fillEllipse (q.x - 1.6f, q.y + 3.0f, 3.2f, 2.2f);
+                    }
+                }
+                const auto y = P (j);
+                juce::Path you;
+                you.addTriangle (-4.5f, 4.0f, 4.5f, 4.0f, 0.0f, -5.0f);
+                g.setColour (skc::text);
+                g.fillPath (you, juce::AffineTransform::translation (y.x, y.y));
+                break;
+            }
+            case 4:   // THE FIELD: soldiers on a ladder of pitch (Pitch Spread) and wobble (Variation), in the rings of the room (Reverb, Decay)
+            {
+                const float rv = pv (pReverb) / 100.0f, dec = norm (pv (pDecay), 0.3f, 6.0f), ps = pv (pPitchSpread) / 100.0f, var = pv (pVariation) / 100.0f;
+                for (int k = 0; k < 3; ++k)
+                {
+                    const float rx = (12.0f + 16.0f * (float) k) * (0.55f + 0.9f * dec);
+                    g.setColour (gold.withAlpha (0.06f + rv * (0.7f - 0.2f * (float) k)));
+                    g.drawEllipse (75.0f - rx, 24.0f - rx * 0.42f, rx * 2.0f, rx * 0.84f, 1.0f);
+                }
+                for (int i = 0; i < 7; ++i)
+                {
+                    const float x = 28.0f + 15.5f * (float) i + var * 4.0f * std::sin ((float) i * 2.4f + 0.5f);
+                    const float y = 25.0f - 14.0f * ps * ((float) (i - 3) / 3.0f), r = 1.7f + 1.5f * var * (0.5f + 0.5f * std::sin ((float) i * 1.7f));
+                    g.setColour (skc::dim.withAlpha (0.5f));
+                    g.drawLine (28.0f + 15.5f * (float) i, 42.0f, x, y, 1.0f);
+                    g.setColour (i % 2 ? skc::text : skc::spark);
+                    g.fillEllipse (x - r, y - r, r * 2.0f, r * 2.0f);
+                }
+                break;
+            }
+            default:  // THE SPOILS: the seal grows with Battle Level, the dry lines with Dry, the bars rise to the Ceiling line
+            {
+                const float lv = norm (pv (pLevel), -24.0f, 12.0f), dry = pv (pDry) / 100.0f, ce = norm (pv (pCeiling), -12.0f, 0.0f);
+                g.setColour (gold);
+                const float rr = 8.0f + 12.0f * lv;
+                g.drawEllipse (75.0f - rr, 23.0f - rr, rr * 2.0f, rr * 2.0f, 1.0f + 0.8f * lv);
+                g.setColour (skc::border);
+                g.drawLine (63.0f, 23.0f, 87.0f, 23.0f, 1.0f);
+                g.drawLine (75.0f, 11.0f, 75.0f, 35.0f, 1.0f);
+                g.setColour (skc::dim.withAlpha (0.25f + 0.75f * dry));
+                for (float y : { 14.0f, 22.0f, 30.0f })
+                    g.drawLine (20.0f, y, 24.0f + 26.0f * dry, y, 1.2f);
+                const float base = 40.0f, cy = 40.0f - (8.0f + 28.0f * ce);
+                for (int i = 0; i < 3; ++i)
+                {
+                    const float h = (6.0f + 28.0f * lv) * (i == 1 ? 1.0f : (i == 0 ? 0.7f : 0.85f));
+                    const float top = juce::jmax (cy, base - h), x = 104.0f + (float) i * 9.0f;
+                    g.setColour (skc::brass.withAlpha (base - h < cy ? 1.0f : 0.7f));
+                    g.fillRect (x, top, 6.0f, base - top);
+                }
+                g.setColour (skc::alert.withAlpha (0.8f));
+                g.drawLine (100.0f, cy, 134.0f, cy, 1.0f);
+                break;
+            }
+        }
     }
 
-    heading (3, "JOURNEY: YOU WALK THE BATTLE");
-    choices (3, pRoute, 3);
-    row (3, pReach);
-    row (3, pWalk);
-    journeyRow = row (3, pJourney);
-    heading (3, "TIDE: THE FRONT MOVES");
-    row (3, pTide);
-    row (3, pEbb);
-    note (3, "The regiments stay where they are and you walk past them: drag YOU along the dotted route, automate Journey, or set a Walk Time. Tide pushes the whole battle toward you (+) or away (-); Ebb lets it surge and fall back by itself.", 5);
+    // the small gear in the plate's corner
+    class GearButton : public juce::Button
+    {
+    public:
+        GearButton() : juce::Button ("extras") {}
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto b = getLocalBounds().toFloat().reduced (3.0f);
+            const auto c = b.getCentre();
+            const float r = b.getWidth() * 0.5f;
+            g.setColour (down || over ? skc::text : skc::brass);
+            for (int i = 0; i < 8; ++i)
+            {
+                const float a = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
+                g.drawLine (c.x + std::cos (a) * r * 0.7f, c.y + std::sin (a) * r * 0.7f, c.x + std::cos (a) * r, c.y + std::sin (a) * r, 2.2f);
+            }
+            g.drawEllipse (c.x - r * 0.68f, c.y - r * 0.68f, r * 1.36f, r * 1.36f, 1.4f);
+            g.drawEllipse (c.x - r * 0.26f, c.y - r * 0.26f, r * 0.52f, r * 0.52f, 1.2f);
+        }
+    };
 
-    toggle (4, pFromInput);
+    void panelHeading (juce::Graphics& g, const juce::String& t, int x, int y, int w)
+    {
+        g.setColour (skc::brass);
+        g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.12f));
+        g.drawText (t, x, y, w, 16, juce::Justification::centredLeft, false);
+    }
+
+    // What the old PLACES, MARCH, HOST and OUTPUT pages kept out of the cards: each regiment's exact distance and bearing,
+    // the route length, Drums on Tempo, the listening settings and the reseed.
+    class ExtrasPanel : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit ExtrasPanel (SiegecraftProcessor& p)
+            : proc (p), reach (p, pReach, "Route Length"), sync (p, pDrumSync, "Drums on Tempo"),
+              phones (p, p.headphonesParam(), "Headphones (Binaural)"), lfe (p, p.lfeParam(), "LFE Send"),
+              lock (p, p.lockParam(), "Lock Randomness (repeatable)"), reseed ("NEW BATTLE (RESEED)")
+        {
+            for (int u = 0; u < kUnits; ++u)
+            {
+                places.push_back (std::make_unique<Row> (p, unitDist (u), juce::String()));
+                places.push_back (std::make_unique<Row> (p, unitBear (u), juce::String()));
+            }
+            reseed.onClick = [&p] { p.reroll(); };
+            reseed.setTooltip ("Roll a new battle: new random choices for every sound.");
+            for (auto& r : places) addAndMakeVisible (*r);
+            for (juce::Component* c : { (juce::Component*) &reach, (juce::Component*) &sync, (juce::Component*) &phones,
+                                        (juce::Component*) &lfe, (juce::Component*) &lock, (juce::Component*) &reseed })
+                addAndMakeVisible (c);
+            setSize (582, 250);
+            timerCallback();
+            sk::motion::decorateSliders (*this);
+            startTimerHz (5);
+        }
+        ~ExtrasPanel() override { stopTimer(); }
+
+        void resized() override
+        {
+            int y = 30;
+            for (auto& r : places) { r->setBounds (12, y, 272, 22); y += 26; }
+            y = 30;
+            reach.setBounds (298, y, 272, 22);  y += 26;
+            sync.setBounds (298, y, 272, 22);   y += 26 + 30;
+            phones.setBounds (298, y, 272, 22); y += 26;
+            lfe.setBounds (298, y, 272, 22);    y += 26;
+            lock.setBounds (298, y, 272, 22);   y += 28;
+            reseed.setBounds (298, y, 272, 28);
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (skc::panel);
+            panelHeading (g, "PLACES (OR DRAG THEM ON THE MAP)", 12, 8, 272);
+            panelHeading (g, "ROUTE AND DRUMS", 298, 8, 272);
+            panelHeading (g, "LISTENING & RENDERING", 298, 90, 272);
+        }
+
+    private:
+        void timerCallback() override
+        {
+            const bool surround = proc.getOutputMode() >= 2;
+            lfe.setDimmed (! surround, "5.1 / 7.1 only");
+            phones.setAlpha (surround ? 0.4f : 1.0f);
+            phones.setInterceptsMouseClicks (! surround, ! surround);
+        }
+
+        SiegecraftProcessor& proc;
+        std::vector<std::unique_ptr<Row>> places;
+        Row reach;
+        ToggleRow sync, phones;
+        Row lfe;
+        ToggleRow lock;
+        sk::ui::TextButton reseed;
+    };
+
+    std::vector<sk::ui::BankDef> bankDefs()
     {
         std::vector<sk::ui::BankDef> defs;
         for (int bk = 0; bk < kBanks; ++bk) defs.push_back ({ kBankNames[bk], kBankFirst[bk], kBankCount[bk] });
-        auto b = std::make_unique<sk::ui::SoundBank<SiegecraftProcessor>> (p, defs, kSlotSeconds);
-        bank = b.get();
-        custom (4, std::move (b), 9 * 24);
+        return defs;
     }
-    note (4, "Build From Input fills the empty slots from what plays into the track and keeps renewing them. Drop files on a row or a tile to use your own: they always come first.", 2);
 
-    heading (5, "SPACE");
-    row (5, pReverb);
-    row (5, pDecay);
-    heading (5, "OUTPUT");
-    row (5, pLevel);
-    row (5, pDry);
-    row (5, pCeiling);
+    // What the old SOUNDS page held: Build From Input and the nine banks of your own sounds.
+    class SoundsPanel : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit SoundsPanel (SiegecraftProcessor& p)
+            : typed (p), fromInput (p, pFromInput, "Build From Input"), bank (p, bankDefs(), kSlotSeconds),
+              note ("Build From Input fills the empty slots from what plays into the track and keeps renewing them. Drop files on a row or a tile to use your own: they always come first.")
+        {
+            addAndMakeVisible (fromInput);
+            addAndMakeVisible (bank);
+            addAndMakeVisible (note);
+            constexpr int w = 560;
+            noteH = note.heightFor (w - 24);
+            setSize (w, 10 + 22 + 8 + 9 * 24 + 8 + noteH + 10);
+            update();
+            sk::motion::decorateSliders (*this);
+            startTimerHz (10);
+        }
+        ~SoundsPanel() override { stopTimer(); }
 
-    outputSection (5);
+        void resized() override
+        {
+            fromInput.setBounds (12, 10, getWidth() - 24, 22);
+            bank.setBounds (12, 40, getWidth() - 24, 9 * 24);
+            note.setBounds (12, 40 + 9 * 24 + 8, getWidth() - 24, noteH);
+        }
+        void paint (juce::Graphics& g) override { g.fillAll (skc::panel); }
+
+    private:
+        void timerCallback() override { update(); }
+        void update()
+        {
+            sgc::Dsp::View v;
+            if (! typed.copyView (v)) return;
+            std::vector<float> lens ((size_t) Dsp::SLOTS);
+            std::vector<bool> forged ((size_t) Dsp::SLOTS);
+            for (int i = 0; i < Dsp::SLOTS; ++i) { lens[(size_t) i] = v.slotLen[(size_t) i]; forged[(size_t) i] = v.slotFlag[(size_t) i] == 2; }
+            bank.setLengths (lens);
+            bank.setForged (forged);
+        }
+
+        SiegecraftProcessor& typed;
+        ToggleRow fromInput;
+        sk::ui::SoundBank<SiegecraftProcessor> bank;
+        sk::ui::Note note;
+        int noteH = 30;
+    };
+}
+
+//==============================================================================
+SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
+    : Editor (p, { "Siege", "craft", "a battle you walk through",
+                   "SIEGECRAFT", "BATTLE GENERATOR", { "BATTLE" }, sk::ui::Emblem::swords, 3, "BOOK I", 1, 6 }),
+      typed (p), map (p)
+{
+    setMap (map);
+    map.onSounds = [this] { openSounds(); };
+
+    // ---- the plate (860 x 212): Battle Flow on the left, Route on the right, the sounds button and the gear (plate coordinates)
+    auto list = [this] (int param, int cols, juce::Rectangle<int> r)
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    list (pFlow, 1, { 14, 28, 176, 50 });
+    list (pRoute, 1, { 672, 28, 172, 75 });
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("YOUR SOUNDS...");
+        b->setTooltip ("Load your own sounds into the nine banks, and Build From Input (the old SOUNDS tab). Siegecraft makes no sounds of its own.");
+        b->onClick = [this] { openSounds(); };
+        soundsButton = plate (std::move (b), { 672, 172, 172, 28 });
+    }
+    {
+        auto gear = std::make_unique<GearButton>();
+        gear->setTooltip ("More: each regiment's exact distance and bearing, route length, Drums on Tempo, headphones (binaural), LFE send, lock randomness and RESEED.");
+        gear->onClick = [this] { openExtras(); };
+        gearButton = plate (std::move (gear), { 822, 4, 24, 24 });
+    }
+
+    // ---- the row of six cards
+    constexpr int d = 46;
+    auto art = [this] (int which)
+    {
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, which] (juce::Graphics& g, juce::Rectangle<float> box)
+                                                                               { drawArt (which, g, box, proc); });
+    };
+
+    wideCard (0, "THE LINES", "who stands where", art (0));
+    dial (0, pWall, "Shield Wall", d);
+    row (0, pArchers, "Archers");
+    row (0, pCavalry, "Cavalry");
+    row (0, pSiege, "Siege");
+
+    wideCard (0, "THE FURY", "how fierce it rages", art (1));
+    dial (0, pFury, "Fury", d);
+    row (0, pSwell, "Swell");
+    row (0, pSpread, "Spread");
+    waveRow = row (0, pWaveLen, "Wave Length");
+
+    wideCard (0, "THE HOST", "voice, drum and horn", art (2));
+    dial (0, pRoar, "Army Roar", d);
+    row (0, pCries, "Cries");
+    row (0, pDrums, "Drums");
+    row (0, pHorns, "Horns");
+
+    wideCard (0, "THE MARCH", "you walk the battle", art (3));
+    dial (0, pJourney, "Journey", d);
+    row (0, pWalk, "Walk Time");
+    row (0, pTide, "Tide");
+    row (0, pEbb, "Ebb");
+
+    wideCard (0, "THE FIELD", "echo and variety", art (4));
+    dial (0, pReverb, "Reverb", d);
+    row (0, pDecay, "Decay");
+    row (0, pPitchSpread, "Pitch Spread");
+    row (0, pVariation, "Variation");
+
+    wideCard (0, "THE SPOILS", "what you carry off", art (5));
+    dial (0, pLevel, "Battle Level", d);
+    row (0, pDry, "Dry");
+    row (0, pCeiling, "Ceiling");
 
     finish();
-    if (sk::ui::memoryEmpty (p)) selectTab (4);   // nothing loaded yet: open on the SOUNDS tab
+}
+
+void SiegecraftEditor::openExtras()
+{
+    if (gearButton == nullptr) return;
+    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), gearButton->getBounds(), this);
+}
+
+void SiegecraftEditor::openSounds()
+{
+    if (soundsButton == nullptr || soundsBox != nullptr) return;
+    soundsBox = &juce::CallOutBox::launchAsynchronously (std::make_unique<SoundsPanel> (typed), soundsButton->getBounds(), this);
 }
 
 bool SiegecraftEditor::isInterestedInFileDrag (const juce::StringArray& files)
@@ -523,25 +943,12 @@ bool SiegecraftEditor::isInterestedInFileDrag (const juce::StringArray& files)
     for (auto& f : files) if (sk::render::isAudioFile (f)) return true;
     return false;
 }
-void SiegecraftEditor::fileDragEnter (const juce::StringArray&, int, int) { selectTab (4); }
+void SiegecraftEditor::fileDragEnter (const juce::StringArray&, int, int) { openSounds(); }
 
 void SiegecraftEditor::tick()
 {
-    if (journeyRow != nullptr) journeyRow->setDimmed (proc.getParam (pWalk) >= 0.5f, "walking by itself");
+    // (Wave Length only matters in Waves)
     if (waveRow != nullptr) waveRow->setDimmed (proc.getParam (pFlow) < 0.5f, "Endless");
-    if (bank != nullptr)
-    {
-        sgc::Dsp::View v;
-        if (typed.copyView (v))
-        {
-            std::vector<float> lens ((size_t) Dsp::SLOTS);
-            for (int i = 0; i < Dsp::SLOTS; ++i) lens[(size_t) i] = v.slotLen[(size_t) i];
-            bank->setLengths (lens);
-            std::vector<bool> forged ((size_t) Dsp::SLOTS);
-            for (int i = 0; i < Dsp::SLOTS; ++i) forged[(size_t) i] = v.slotFlag[(size_t) i] == 2;
-            bank->setForged (forged);
-        }
-    }
 }
 
 void SiegecraftEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
