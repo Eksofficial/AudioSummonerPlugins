@@ -31,7 +31,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Warband | 1.6.1 | Loot | 1.7.0 |
 | Beastiary | 1.9.0 | Lich | 1.11.2 |
 | Siegecraft | 1.14.0 | | |
-| Haunt | 1.4.1 | Portal | 1.8.0 |
+| Haunt | 1.4.1 | Portal | 1.9.0 |
 | Incant | 1.3.1 | Gnomicide | 1.6.1 |
 | Hearth | 1.5.1 | Mimic | 1.8.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.9.1 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.9.0 | | |
 
 ## Changelog
+
+### Portal 1.9.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
+- The wide Hand: arena, transition curve and Mode/Realm lists on the plate, six cards (Sound, Gate, Orbit, Passage, Crossing, Seal) whose pictures follow their settings; two gear popups (listening and exit options; transition options: unit, source, loop sound, start with host). Every control kept. Editor only; sound unchanged.
 
 ### Inferno 1.6.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
 - The wide Hand (still out of the build): pit, spell and mod views reflowed onto the plate with Mode and Tempo lists, six cards (Fall, three circle cards with on/off chips, Web, Return) whose pictures follow their settings; the eight routing amounts behind a Routings button, Lock and Reseed in the gear popup. Every control kept. Editor only; sound unchanged.

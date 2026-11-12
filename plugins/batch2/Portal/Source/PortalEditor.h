@@ -7,10 +7,12 @@
 //==============================================================================
 // Our world from above: you in the middle, the gate where you put it, the
 // sound wherever it is. Drag the sound to move it, drag the gate to move it.
-// A single row along the top holds the sound card (waveform, click to load; drop
-// a file anywhere), the scroll to drag the rendered transition out to your DAW,
-// and CROSS. At the bottom: the transition's curve (with a playhead while it
-// runs) and a bar showing how far across you are (Crossing).
+// It is the plate of the wide Hand (860 x 212): the left column holds the sound card
+// (waveform, click to load; drop a file anywhere) with LOAD / BUILT-IN DRONE under it, and the
+// Mode list (placed by the editor); the arena is in the middle (x 214 to 474); right of it the
+// transition's curve (with a playhead while it runs), the Crossing bar and the exact numbers of the
+// sound and the gate; the right column holds the Realm list (editor), the scroll to drag the
+// rendered transition out to your DAW, CROSS and ARM INPUT.
 class PortalMap : public sk::ui::MapBase, public juce::FileDragAndDropTarget
 {
 public:
@@ -37,7 +39,7 @@ public:
 
 private:
     void tick() override;
-    juce::Rectangle<float> cardRect() const { return { 12.0f, 12.0f, 250.0f, 54.0f }; }
+    juce::Rectangle<float> cardRect() const { return { 14.0f, 6.0f, 192.0f, 46.0f }; }
     juce::Rectangle<float> arenaRect() const;
     juce::Rectangle<float> plotRect() const;
     void drawTransition (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour col);
@@ -53,7 +55,8 @@ private:
     prt::Dsp::View view {};
     bool haveView = false;
     sk::render::OneShot<PortalProcessor, prt::Dsp> shot;
-    sk::ui::TextButton crossButton { "CROSS" };
+    sk::ui::TextButton crossButton { "CROSS" }, armButton { "ARM INPUT" }, loadButton { "LOAD..." }, droneButton { "BUILT-IN DRONE" };
+    int lastArmState = -1;
     bool dropping = false, cardHover = false;
     juce::String error;
     float errorAge = 9.0f, renderedBpm = 0.0f;
@@ -72,12 +75,13 @@ public:
 private:
     void tick() override;
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+    void openExtras (bool transition);
     PortalProcessor& typed;
     PortalMap map;
     sk::ui::Row* holdRow = nullptr;
     sk::ui::Row* rateRow = nullptr;
-    sk::ui::Row* lenRow = nullptr;
     sk::ui::Row* barsRow = nullptr;
-    sk::ui::TextButton* armPageButton = nullptr;
-    int lastArm = -1;
+    sk::ui::Knob* lenDial = nullptr;
+    juce::Component* gearA = nullptr;   // wormhole exit, listening, reseed
+    juce::Component* gearB = nullptr;   // the transition's options
 };
