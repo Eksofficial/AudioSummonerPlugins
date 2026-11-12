@@ -20,6 +20,9 @@ Every colour token has a **Grimoire** value (the default look in every plugin), 
 - **Layout (Warband, 900 × 584).** A live map (540 × 432 at x = 20, y = 64) on the left; a right panel with five tabs (ARMY, VOICES, SPACE, OUTPUT, TONE; 26px tall, pages 36px below) of slider rows (22px) and toggles, a six-way ShapeGrid and a Re-roll button. Header at y = 18, 30px tall: undo, redo, Bypass (66), help (26) and the preset bar (270, right-aligned). Footer: licence button at the left, style switch in the middle.
 - **Motion.** Knobs glide to new values and glow while hovered or dragged (`SkMotion.h`). Nothing else animates.
 
+## Stone and bronze (opt-in material)
+`stone`, `stone-hi`, `stone-lo`, `bronze`, `bronze-hi`, `bronze-deep` and `amber` are a second material for plugins that opt in (`SkStone.h`; first user: Leviathan): carved dark stone, aged bronze lines, engraved grooves, amber light only where a value is live. The stone grain is a procedural placeholder. Existing plugins are unchanged.
+
 ## Colour usage rules
 - Text is `fg` on `bg`, `bg-raised` or `bg-glow`; labels are `muted`. Text on a filled `accent` is `ink`.
 - Value arcs use `accent`; tracks use `line` (right panel) or `panel-track` (left).
