@@ -1288,8 +1288,9 @@ namespace sk::ui
         int cursor = 0;
 
         // The Hand frame: every heading starts a card that runs to the next one
-        void startCard (const juce::String& name, int y) { endCard (y); cards.push_back ({ name, y, -1 }); }
+        void startCard (const juce::String& name, int y, int headerH = 26) { endCard (y); cards.push_back ({ name, y, -1, headerH }); }
         void endCard (int y) { if (! cards.empty() && cards.back().y1 < 0) cards.back().y1 = y + 2; }
+        void clearCards() { cards.clear(); }
 
         void paint (juce::Graphics& g) override
         {
@@ -1334,7 +1335,7 @@ namespace sk::ui
         }
 
     private:
-        struct Card { juce::String name; int y0, y1; };
+        struct Card { juce::String name; int y0, y1, hdr; };
 
         void paintCard (juce::Graphics& g, const Card& c, int number)
         {
@@ -1359,7 +1360,7 @@ namespace sk::ui
                 g.drawRect (r.reduced (3.0f), 1.0f);
             }
             // header: pip, numeral, name, hairline
-            const float hy = r.getY() + 12.0f;
+            const float hy = r.getY() + (float) c.hdr * 0.5f - 1.0f;
             const float x0 = r.getX() + (skc::bookNo == 2 ? 14.0f : 10.0f);
             bookPip (g, { x0 + 3.0f, hy }, 6.0f, skc::brass);
             const juce::Font f = gr ? grimoire::display (13.0f) : skc::title (10.5f);
@@ -1373,7 +1374,7 @@ namespace sk::ui
             g.setColour (skc::text);
             g.drawFittedText (t, juce::Rectangle<float> (nx, hy - 8.0f, r.getRight() - nx - 8.0f, 16.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
             g.setColour (skc::brass.withAlpha (0.35f));
-            g.fillRect (r.getX() + 8.0f, r.getY() + 23.0f, r.getWidth() - 16.0f, 1.0f);
+            g.fillRect (r.getX() + 8.0f, r.getY() + (float) c.hdr - 3.0f, r.getWidth() - 16.0f, 1.0f);
         }
 
         std::vector<std::pair<juce::String, int>> headings;
@@ -1759,6 +1760,7 @@ namespace sk::ui
             auto& pg = pages[(size_t) page];
             if (skc::hand)
             {
+                handItems[(size_t) page].push_back ({ nullptr, text, 0, 0, true });
                 pg.endCard (pg.cursor);
                 if (pg.cursor > 0) pg.cursor += 6;
                 pg.startCard (text, pg.cursor);
@@ -1832,7 +1834,13 @@ namespace sk::ui
 
         void finish()
         {
-            if (skc::hand) for (auto& pg : pages) pg.endCard (pg.cursor);
+            if (skc::hand)
+                for (int i = 0; i < maxTabs; ++i)
+                {
+                    auto& pg = pages[(size_t) i];
+                    pg.endCard (pg.cursor);
+                    if (pg.cursor > kHandPageH) tightenPage (i);
+                }
             ambient.toBack();
             showTab (0);
             setSize (kW, kH);
@@ -1860,11 +1868,55 @@ namespace sk::ui
             const int inset = skc::hand && insideCard ? 10 : 0;   // the Hand frame keeps rows inside their card (a plugin's own panel keeps the full width)
             c->setBounds (inset, pg.cursor, panelRect.getWidth() - 2 * inset, h);
             pg.addAndMakeVisible (*c);
+            if (skc::hand) handItems[(size_t) page].push_back ({ c.get(), {}, h, advance, insideCard });
             pg.cursor += advance;
             jassert (pg.cursor <= ((skc::codex || knobs.empty()) ? 440 : pagesH + 4));
             auto* raw = c.get();
             owned.push_back (std::unique_ptr<juce::Component> (c.release()));
             return raw;
+        }
+
+        // A Hand page whose cards are taller than the page (Lich's OUT, say) squeezes its card headers, gaps and row
+        // spacing a little, one step at a time, until it fits; the rows keep their height.
+        void tightenPage (int index)
+        {
+            auto& pg = pages[(size_t) index];
+            const auto& items = handItems[(size_t) index];
+            struct Level { int hdr, gap, shave; };
+            static const Level levels[] = { { 24, 4, 1 }, { 22, 3, 2 }, { 22, 2, 3 } };
+            auto spacing = [] (const HandItem& it, const Level& L) { return juce::jmax (it.h + 1, it.adv - L.shave); };
+            auto total = [&] (const Level& L)
+            {
+                int y = 0;
+                for (auto& it : items)
+                {
+                    if (it.c == nullptr) { if (y > 0) y += L.gap; y += L.hdr; }
+                    else y += spacing (it, L);
+                }
+                return y + 2;
+            };
+            const Level* use = &levels[2];
+            for (auto& L : levels) if (total (L) <= kHandPageH) { use = &L; break; }
+            pg.clearCards();
+            int y = 0;
+            for (auto& it : items)
+            {
+                if (it.c == nullptr)
+                {
+                    pg.endCard (y);
+                    if (y > 0) y += use->gap;
+                    pg.startCard (it.name, y, use->hdr);
+                    y += use->hdr;
+                }
+                else
+                {
+                    const int inset = it.inside ? 10 : 0;
+                    it.c->setBounds (inset, y, panelRect.getWidth() - 2 * inset, it.h);
+                    y += spacing (it, *use);
+                }
+            }
+            pg.endCard (y);
+            pg.cursor = y;
         }
 
         void showTab (int index)
@@ -2253,6 +2305,9 @@ namespace sk::ui
         int numTabs = 1;
         std::array<std::unique_ptr<TextButton>, maxTabs> tabs;
         std::array<Page, maxTabs> pages;
+        struct HandItem { juce::Component* c; juce::String name; int h, adv; bool inside; };   // c == nullptr: a card heading
+        std::array<std::vector<HandItem>, maxTabs> handItems;
+        static constexpr int kHandPageH = 432;
         std::vector<std::unique_ptr<Knob>> knobs;
         std::vector<std::unique_ptr<juce::Component>> owned;
         std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;

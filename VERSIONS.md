@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.4.1 | Castbound | 1.6.1 |
 | Matterize | 1.3.1 | Leviathan | 1.8.1 |
 | Warband | 1.6.1 | Loot | 1.5.1 |
-| Beastiary | 1.6.1 | Lich | 1.11.1 |
+| Beastiary | 1.6.1 | Lich | 1.11.2 |
 | Siegecraft | 1.13.1 | | |
 | Haunt | 1.4.1 | Portal | 1.7.1 |
 | Incant | 1.3.1 | Gnomicide | 1.6.1 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.8.0 | | |
 
 ## Changelog
+
+### Lich 1.11.2: the OUT page fits (2026-11-12, not built or auditioned yet)
+Kit (Hand frame only): a page whose cards are taller than the page now squeezes its card headers, gaps and row spacing in up to three steps until it fits (rows keep their height). Pages that already fit are unchanged. Lich's OUT page (INPUT, CLEAN INPUT, OUTPUT, LISTENING) was cut off at the bottom. Other Hand pages that overflowed are fixed the same way.
 
 ### Standalones: build fix (2026-11-12)
 `FabUI.h` (shared by Upmix71, Masonry, Pan71, Loudmark, DownmixCheck and Hollow) and `WarbandUI.h` included `"SkSigilUI.h"` with no folder, which only compiled where the kit folder happened to be on the include path (Hollow). Now `"SummonerKit/SkSigilUI.h"`, like every other kit include in the standalones. Fixes the Windows build error "Cannot open include file: 'SkSigilUI.h'" in Masonry and DownmixCheck. No behaviour change.
