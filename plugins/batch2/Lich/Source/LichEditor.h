@@ -6,14 +6,19 @@
 #include <vector>
 
 //==============================================================================
-// What you've become, cut in wood: a cowled figure in black ink and one vermilion,
-// standing between hatched hills in a halo of runes. Its eye opens with your voice and
-// burns with the rasp, its fur bristles with the growl, the Dead are rings of runes,
-// and rot chips it all away. Drag up and down for pitch, sideways for rot.
+// The plate of the grand Hand (860 x 212): the creature list on the left, the scene in the middle, the signal chain on the right.
+// What you've become, cut in wood: a cowled figure in black ink and one vermilion, standing between hatched hills in a halo of
+// runes. Its eye opens with your voice and burns with the rasp, its fur bristles with the growl, the Dead are rings of runes,
+// the Doubles stand beside it as ghosts, and rot chips it all away. Drag up and down for pitch, sideways for rot.
 class LichMap : public sk::ui::MapBase
 {
 public:
     explicit LichMap (LichProcessor& p);
+
+    // plate coordinates: the creature list's backing, the scene (the part you drag), the chain's panel
+    static inline const juce::Rectangle<int> listPanel  { 8, 8, 164, 196 };
+    static inline const juce::Rectangle<int> sceneRect  { 176, 0, 262, 212 };
+    static inline const juce::Rectangle<int> chainPanel { 442, 8, 410, 196 };
 
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
@@ -24,6 +29,7 @@ public:
 private:
     void tick() override;
     void buildArt();
+    void paintScene (juce::Graphics& g);
     void drawField (juce::Graphics& g);
     void drawHalo (juce::Graphics& g, juce::Point<float> c, float scale, float alpha, float spin, float chip);
     void drawFigure (juce::Graphics& g, juce::Point<float> c, float s, int creature, float alpha);
@@ -36,9 +42,9 @@ private:
     bool haveView = false;
     float jaw = 0.0f, eyes = 0.0f, haloAngle = 0.0f, bristle = 0.0f, barkS = 0.0f;
 
-    // the scene's strokes, built once for the size of the map
+    // the scene's strokes, built once for the size of the plate
     int artW = 0, artH = 0;
-    float groundY = 0.0f;
+    float groundY = 0.0f, sc = 1.0f;   // sc: the scene's scale (the old map was 340 high)
     juce::Path hillL, hillR;
     std::vector<Blade> grass;
     std::array<juce::Path, 12> haloGroup;
@@ -46,21 +52,48 @@ private:
 };
 
 //==============================================================================
-// The signal chain at a glance (the CHAIN tab): the input, the creature, the twelve modules with how much of each is
-// on, and the output. Click a row to go to its page.
+// The signal chain on the plate: the input, the creature, then the twelve modules in order with how much of each is on.
+// Click a stage to open it in the big card; click a module's dot to switch it on or off (off = its amount at zero).
 class LichChain : public juce::Component, private juce::Timer
 {
 public:
-    LichChain (sk::SkProcessorBase& p, std::function<void (int)> goToTab) : proc (p), go (std::move (goToTab)) { startTimerHz (8); }
+    LichChain (sk::SkProcessorBase& p, std::function<void (int)> onSelect) : proc (p), select (std::move (onSelect)) { startTimerHz (8); }
+
+    static constexpr int kStages = 14;   // 0 = input, 1 = creature, 2 to 13 = the twelve modules
+
+    void setSelected (int s) { if (s != sel) { sel = s; repaint(); } }
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
-    void mouseMove (const juce::MouseEvent& e) override { setMouseCursor (rowAt (e.y) >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); }
-    static constexpr int kRowH = 22, kRows = 15;
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseExit (const juce::MouseEvent&) override { setHover (-1, false); }
+
 private:
     void timerCallback() override { if (isShowing()) repaint(); }
-    int rowAt (int y) const { const int r = y / kRowH; return r >= 0 && r < kRows ? r : -1; }
+    juce::Rectangle<float> chipRect (int stage) const;
+    juce::Rectangle<float> powerRect (int stage) const;
+    int stageAt (juce::Point<float> p) const;
+    void setHover (int stage, bool power);
+    void togglePower (int module);
+
     sk::SkProcessorBase& proc;
-    std::function<void (int)> go;
+    std::function<void (int)> select;
+    int sel = 2, hover = -1;
+    bool hoverPower = false;
+    std::array<float, 12> memory {};   // the amount a module had before it was switched off
+    float memorySecond = 0.0f;
+};
+
+//==============================================================================
+// The big card's body: one pane of controls per stage (the input, the creature, the twelve modules), the chosen one shown.
+class LichStageCard : public juce::Component
+{
+public:
+    explicit LichStageCard (LichProcessor& p);
+    void show (int stage);
+    void resized() override;
+
+private:
+    std::vector<std::unique_ptr<juce::Component>> panes;
 };
 
 //==============================================================================
@@ -71,6 +104,13 @@ public:
 
 private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+    void selectStage (int stage);
+    void openExtras();
+
     LichProcessor& typed;
     LichMap map;
+    LichChain* chain = nullptr;
+    LichStageCard* stageCard = nullptr;
+    juce::Component* gear = nullptr;
+    int stage = 2;
 };

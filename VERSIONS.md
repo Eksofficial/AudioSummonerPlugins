@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.4.1 | Castbound | 1.9.0 |
 | Matterize | 1.3.1 | Leviathan | 1.9.0 |
 | Warband | 1.6.1 | Loot | 1.7.0 |
-| Beastiary | 1.9.0 | Lich | 1.11.2 |
+| Beastiary | 1.9.0 | Lich | 1.12.0 |
 | Siegecraft | 1.14.0 | | |
 | Haunt | 1.4.1 | Portal | 1.9.0 |
 | Incant | 1.3.1 | Gnomicide | 1.6.1 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.9.0 | | |
 
 ## Changelog
+
+### Lich 1.12.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
+- The grand Hand (900 x 624): creature list, skull and a twelve-module signal chain (click to select, power dot to switch on/off) on the plate; three macro cards (Voice, Rot, Output) with pictures that follow their settings and a big Spell card that shows the selected module's controls; headphones, LFE, lock and reseed in the gear popup. Every control kept. Skull drag is a little more sensitive. Editor only; sound unchanged.
 
 ### Legion 2.8.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
 - The wide Hand: field on the plate with Formation, Mood and Environment lists and Scene pills, six cards (Host, March, Ranks, Foe, Din, Seal) whose pictures follow their settings; campaign, walk, charge, air, banners (new bearing sliders) and listening in a gear popup, sound bank in a Sounds popup. Every control kept. Editor only; sound unchanged.
