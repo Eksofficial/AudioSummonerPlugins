@@ -20,6 +20,7 @@ public:
 
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
+    void mouseMove (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
@@ -33,6 +34,11 @@ private:
     static constexpr int NBan = lgn::Dsp::NBan;
 
     void tick() override;
+    // the field on the plate (the wide Hand's 860 x 212): its rectangle, size, and a plate point in the field's own coordinates
+    juce::Rectangle<float> fieldRect() const;
+    float fW() const;
+    float fH() const;
+    juce::Point<float> inField (juce::Point<float> p) const;
     juce::Point<float> centre() const;
     float maxRadius() const;
     float pxPerM() const;
@@ -67,10 +73,28 @@ private:
 
     int dragBanner = -1;                // -1 = dragging the field
     bool dragFoe = false;
+    bool gesturing = false;             // a mouse gesture began on the field
     bool dragLocked = false;            // you have walked away from the start: the field can't be dragged
     std::array<float, NBan> bearing0 {};
     float dist0 = 15.0f;
     std::vector<int> gestureIds;
+};
+
+//==============================================================================
+// The SOUNDS button's pop-up: the bank of sounds (drop files on a row or a tile), Build From Input and the three sound
+// rows. It is what the old SOUNDS tab held.
+class LegionSounds : public juce::Component
+{
+public:
+    explicit LegionSounds (LegionProcessor& p);
+    void paint (juce::Graphics& g) override;
+    void resized() override;
+    sk::ui::SoundBank<LegionProcessor>& soundBank() { return bank; }
+
+private:
+    sk::ui::ToggleRow fromInput;
+    sk::ui::SoundBank<LegionProcessor> bank;
+    sk::ui::Row weight, pitchSpread, variation;
 };
 
 //==============================================================================
@@ -79,20 +103,22 @@ class LegionEditor : public sk::ui::Editor, public juce::FileDragAndDropTarget
 public:
     explicit LegionEditor (LegionProcessor& p);
 
-    // files dragged over the window open the SOUNDS tab; drop them on a row or a tile there
+    // files dragged over the window open the SOUNDS pop-up; drop them on a row or a tile there
     bool isInterestedInFileDrag (const juce::StringArray& files) override;
     void fileDragEnter (const juce::StringArray& files, int x, int y) override;
     void filesDropped (const juce::StringArray&, int, int) override {}
 
 private:
-    static constexpr int kSoundsTab = 6;
-
     void tick() override;
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+    void openMore();
+    void openSounds();
 
+    LegionProcessor& typed;
     LegionMap map;
     sk::ui::TextButton* listenButton = nullptr;
-    sk::ui::Row* journeyRow = nullptr;
-    sk::ui::SoundBank<LegionProcessor>* bank = nullptr;
-    bool wantFold = false;
+    juce::Component* gearButton = nullptr;
+    juce::Component* soundsButton = nullptr;
+    juce::Component::SafePointer<LegionSounds> sounds;
+    bool wantFold = false, askedSounds = false;
 };

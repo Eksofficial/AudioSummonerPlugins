@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.3.1 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.5.1 |
-| Legion | 2.7.2 | Corruption | 1.6.0 |
+| Legion | 2.8.0 | Corruption | 1.6.0 |
 | Inferno | 1.6.0 | Congregation | 1.7.0 |
 | Liturgy | 1.5.0 | Ono | 1.5.0 |
 | Harbinger | 1.11.0 | Grindstone | 1.5.0 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.9.0 | | |
 
 ## Changelog
+
+### Legion 2.8.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
+- The wide Hand: field on the plate with Formation, Mood and Environment lists and Scene pills, six cards (Host, March, Ranks, Foe, Din, Seal) whose pictures follow their settings; campaign, walk, charge, air, banners (new bearing sliders) and listening in a gear popup, sound bank in a Sounds popup. Every control kept. Editor only; sound unchanged.
 
 ### Portal 1.9.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
 - The wide Hand: arena, transition curve and Mode/Realm lists on the plate, six cards (Sound, Gate, Orbit, Passage, Crossing, Seal) whose pictures follow their settings; two gear popups (listening and exit options; transition options: unit, source, loop sound, start with host). Every control kept. Editor only; sound unchanged.
