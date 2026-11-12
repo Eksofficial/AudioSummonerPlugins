@@ -25,11 +25,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.0 | Gauntlet | 1.8.1 |
+| QuickSolo71 | 1.3.0 | Gauntlet | 1.9.0 |
 | Upmix71 | 1.4.1 | Castbound | 1.6.1 |
 | Matterize | 1.3.1 | Leviathan | 1.8.1 |
 | Warband | 1.6.1 | Loot | 1.5.1 |
-| Beastiary | 1.6.1 | Lich | 1.11.2 |
+| Beastiary | 1.7.0 | Lich | 1.11.2 |
 | Siegecraft | 1.13.1 | | |
 | Haunt | 1.4.1 | Portal | 1.7.1 |
 | Incant | 1.3.1 | Gnomicide | 1.6.1 |
@@ -65,6 +65,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.8.0 | | |
 
 ## Changelog
+
+### Beastiary 1.7.0, Gauntlet 1.9.0: twice the presets (2026-11-12, not built or auditioned yet)
+- **Beastiary 1.7.0**: 15 new presets (30 in all): Rat Swarm, Titan of the Deep, Behemoth Herd, Choir of Beasts, Fifths of the Fen, Dissonant Horde, Rooftop Watchers, Pack at the Gate, Whispering Dens, Night Hunt, Howling Cliffs, Gnashing Legion, Kennel of Imps, Wolf Under the Moon, Ghost Pack Overhead. Every formation and harmony is now used. The offline test renders all 30 with no NaN and repeating seeds.
+- **Gauntlet 1.9.0**: 21 new presets (38 in all): one lane at a time, subtle and dense hit detection, band splits for bass, vocal, drum bus and full mix, and some extreme and themed ones. None sets Lookahead or Prediction, so loading a preset never changes the reported latency (the rule the existing presets follow). Not run offline: Gauntlet has no engine test.
 
 ### Lich 1.11.2: the OUT page fits (2026-11-12, not built or auditioned yet)
 Kit (Hand frame only): a page whose cards are taller than the page now squeezes its card headers, gaps and row spacing in up to three steps until it fits (rows keep their height). Pages that already fit are unchanged. Lich's OUT page (INPUT, CLEAN INPUT, OUTPUT, LISTENING) was cut off at the bottom. Other Hand pages that overflowed are fixed the same way.

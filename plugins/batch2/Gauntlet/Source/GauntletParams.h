@@ -162,6 +162,29 @@ namespace gnt
             { "The Hungering Maw", { { pPerkRune, 1 }, { pRnMix, 70 }, { pRnEat, 60 }, { pCdHeat, 25 }, { pCdBoil, 40 } } },
             { "Void Devourer",    { { pPerkRune, 1 }, { pRnMix, 85 }, { pRnEat, 100 }, { pRcMix, 30 } } },
             { "The Complete Rite", { { pPerkRune, 1 }, { pRnMix, 40 }, { pRcDiv, 3 }, { pRcMix, 35 }, { pFsDepth, 60 }, { pFsRes, 40 }, { pCdHeat, 15 } } },
+            // second set: one lane at a time, hit detection, band splits, themes
+            // (the new ones follow the same rule: no Lookahead or Prediction, so loading one never changes the reported latency)
+            { "Wisp Cathedral",   { { pRcMix, 90 }, { pRcFeedback, 78 }, { pRcGrain, 600 }, { pRcDiv, 2 }, { pRcTone, -15 }, { pFsMix, 0 }, { pCdMix, 0 }, { pDcMix, 0 }, { pPerkGhost, 1 }, { pMix, 70 } } },
+            { "Well of Glass",    { { pFsType, 1 }, { pFsDepth, 90 }, { pFsRes, 75 }, { pFsMix, 100 }, { pRcMix, 0 }, { pCdMix, 0 }, { pDcMix, 0 }, { pPerkChoir, 1 } } },
+            { "Brazier Only",     { { pCdHeat, 30 }, { pCdBoil, 65 }, { pCdCool, 14 }, { pCdTone, 20 }, { pCdMix, 100 }, { pRcMix, 0 }, { pFsMix, 0 }, { pDcMix, 0 } } },
+            { "Stutter Engine",   { { pDcMix, 100 }, { pDcSmooth, 0.8f }, { pPerkDouble, 1 }, { pPerkBoneEcho, 1 }, { pRcMix, 0 }, { pFsMix, 0 }, { pCdMix, 0 }, { pSensBones, 75 } } },
+            { "Light Touch",      { { pRcMix, 20 }, { pFsMix, 40 }, { pFsRes, 25 }, { pCdMix, 30 }, { pDcMix, 30 }, { pSkill, 70 }, { pFuryDrive, 0 }, { pFuryHalo, 0 }, { pMix, 40 } } },
+            { "Everything Hit",   { { pSensWisp, 90 }, { pSensWell, 80 }, { pSensBrazier, 90 }, { pSensBones, 90 }, { pSkill, 90 }, { pRcMix, 50 }, { pRcFeedback, 55 }, { pCdHeat, 12 }, { pCdBoil, 55 } } },
+            { "Sparse Omens",     { { pSensWisp, 20 }, { pSensWell, 25 }, { pSensBrazier, 25 }, { pSensBones, 20 }, { pSkill, 40 }, { pRcMix, 65 }, { pRcFeedback, 60 }, { pRcGrain, 500 }, { pFsMix, 70 } } },
+            { "Low Tide",         { { pEdgeBrazier, 100 }, { pEdgeWell, 200 }, { pEdgeBones, 600 }, { pEdgeWisp, 4000 }, { pSensBrazier, 75 }, { pCdHeat, 20 }, { pCdBoil, 60 }, { pCdCool, 16 }, { pCdTone, -30 }, { pFsType, 0 }, { pFsDepth, 80 }, { pRcMix, 25 } } },
+            { "Speaking Stones",  { { pEdgeBones, 1800 }, { pEdgeWell, 700 }, { pEdgeWisp, 9000 }, { pEdgeBrazier, 120 }, { pSensBones, 65 }, { pFsType, 1 }, { pFsDepth, 55 }, { pFsRes, 50 }, { pRcMix, 35 }, { pRcTone, 20 }, { pCdMix, 40 }, { pDcMix, 60 }, { pWidth, 110 } } },
+            { "Drum Bus Pyre",    { { pEdgeBrazier, 180 }, { pEdgeBones, 1400 }, { pEdgeWisp, 8000 }, { pSensBrazier, 70 }, { pSensBones, 70 }, { pSensWisp, 65 }, { pCdHeat, 28 }, { pCdBoil, 70 }, { pCdCool, 10 }, { pPerkKiln, 1 }, { pDcMix, 80 }, { pRcMix, 30 }, { pFsMix, 40 }, { pMix, 85 } } },
+            { "Wide Procession",  { { pEdgeWisp, 6000 }, { pEdgeWell, 350 }, { pEdgeBrazier, 140 }, { pEdgeBones, 1000 }, { pRcMix, 50 }, { pRcDiv, 3 }, { pFsMix, 70 }, { pCdMix, 70 }, { pDcMix, 70 }, { pWidth, 130 }, { pFuryWidth, 1 } } },
+            { "Quick Eyes",       { { pSensWisp, 60 }, { pSensBones, 60 }, { pSensBrazier, 60 }, { pRcDiv, 6 }, { pRcGrain, 120 }, { pRcFeedback, 35 }, { pRcMix, 45 }, { pDcMix, 90 }, { pDcSmooth, 1.5f } } },
+            { "Oracle",           { { pSkill, 80 }, { pRcMix, 55 }, { pRcFeedback, 55 }, { pFsMix, 70 }, { pFsRes, 55 }, { pCdHeat, 10 }, { pDcMix, 70 } } },
+            { "Scorched Choir",   { { pCdHeat, 40 }, { pCdBoil, 80 }, { pCdCool, 24 }, { pCdTone, 30 }, { pPerkEmber, 1 }, { pPerkChoir, 1 }, { pFsType, 1 }, { pFsRes, 65 }, { pRcMix, 30 }, { pFuryDrive, 1 } } },
+            { "Crypt Whisper",    { { pRcDiv, 1 }, { pRcGrain, 800 }, { pRcFeedback, 70 }, { pRcTone, -45 }, { pRcMix, 70 }, { pFsType, 0 }, { pFsDepth, 90 }, { pFsRes, 55 }, { pFsMix, 80 }, { pCdMix, 20 }, { pDcMix, 25 }, { pPerkGhost, 1 }, { pWidth, 120 }, { pMix, 75 } } },
+            { "Wall of Fire",     { { pCdHeat, 55 }, { pCdBoil, 90 }, { pCdCool, 30 }, { pCdTone, 10 }, { pPerkKiln, 1 }, { pPerkEmber, 1 }, { pRcMix, 20 }, { pFsMix, 30 }, { pDcMix, 50 }, { pFuryDrive, 1 }, { pOutput, -3 }, { pMix, 100 } } },
+            { "Shatter Glass",    { { pDcMix, 100 }, { pDcSmooth, 0.5f }, { pPerkDouble, 1 }, { pRcDiv, 6 }, { pRcGrain, 40 }, { pRcFeedback, 20 }, { pRcTone, 60 }, { pRcMix, 60 }, { pEdgeWisp, 11000 }, { pSensWisp, 80 }, { pFsType, 2 }, { pFsDepth, 60 }, { pFsRes, 70 }, { pCdMix, 30 } } },
+            { "Dry Ghosts",       { { pMix, 30 }, { pRcMix, 70 }, { pRcFeedback, 60 }, { pFsMix, 60 }, { pFsRes, 50 }, { pCdMix, 40 }, { pDcMix, 60 }, { pPerkGhost, 1 } } },
+            { "Vocal Haunt",      { { pEdgeWell, 500 }, { pEdgeBones, 1600 }, { pEdgeWisp, 8000 }, { pEdgeBrazier, 160 }, { pSensWell, 70 }, { pSensWisp, 55 }, { pSensBrazier, 25 }, { pFsType, 1 }, { pFsDepth, 50 }, { pFsRes, 40 }, { pRcDiv, 3 }, { pRcFeedback, 50 }, { pRcMix, 50 }, { pCdMix, 20 }, { pDcMix, 30 }, { pPerkChoir, 1 }, { pMix, 60 } } },
+            { "Full Mix Rite",    { { pSensWisp, 55 }, { pSensWell, 55 }, { pSensBrazier, 55 }, { pSensBones, 55 }, { pRcMix, 45 }, { pRcFeedback, 50 }, { pFsRes, 45 }, { pCdHeat, 8 }, { pDcMix, 80 }, { pSkill, 75 }, { pMix, 80 } } },
+            { "Final Toll",       { { pRcDiv, 0 }, { pRcGrain, 1500 }, { pRcFeedback, 85 }, { pRcTone, -35 }, { pRcMix, 80 }, { pCdHeat, 35 }, { pCdBoil, 75 }, { pPerkGhost, 1 }, { pPerkLongFury, 1 }, { pPerkRune, 1 }, { pRnMix, 50 }, { pRnEat, 70 }, { pOutput, -2 } } },
         };
         return p;
     }
