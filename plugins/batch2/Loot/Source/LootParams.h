@@ -14,7 +14,7 @@ namespace lot
         kNumParams
     };
 
-    enum Command { cmdPlay = 0, cmdArm, cmdForget };
+    enum Command { cmdPlay = 0, cmdArm, cmdForget, cmdArmChime, cmdArmSparkle, cmdArmShine };
 
     inline const char* const kKinds[]    = { "Coin", "Gem", "Level Up", "Menu", "Power-Up", "Heal", "Unlock", "Error" };
     inline const char* const kRarities[] = { "Common", "Uncommon", "Rare", "Epic", "Legendary" };

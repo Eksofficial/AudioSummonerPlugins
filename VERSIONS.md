@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.3.0 | Gauntlet | 1.9.0 |
 | Upmix71 | 1.4.1 | Castbound | 1.7.0 |
 | Matterize | 1.3.1 | Leviathan | 1.8.1 |
-| Warband | 1.6.1 | Loot | 1.5.1 |
+| Warband | 1.6.1 | Loot | 1.6.0 |
 | Beastiary | 1.7.0 | Lich | 1.11.2 |
 | Siegecraft | 1.13.2 | | |
 | Haunt | 1.4.1 | Portal | 1.7.1 |
@@ -65,6 +65,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.8.1 | | |
 
 ## Changelog
+
+### Loot 1.6.0: the window follows the Kind; record your own layers (2026-11-12, not built or auditioned yet)
+- **Colour**: the single yellow is gone; each Kind has its own four colours (Coin gold and cream, Gem cyan and violet, Level Up emerald and lime, Menu silver-blue, Power-Up magenta and orange, Heal rose and mint, Unlock amber and teal, Error red and orange) and the window re-tints when you change it. The loot card keeps the Rarity colour. A light red and cyan fringe (about 1 px, low alpha) sits behind the card outline, the kind icon, the note curve and its diamonds.
+- **Layout**: ARM INPUT is gone from the map; one row along the top holds the sound card, the DRAG LOOT TO DAW chip and a single PLAY button, and the note staircase starts clear below it. While armed or recording, the sound card says so (and which layer).
+- **Your own layers**: the three file-loading buttons are replaced by "ARM: CHIME", "ARM: SPARKLE" and "ARM: SHINE": arm one and the next sound on the input is recorded into exactly that layer (new commands `cmdArmChime`, `cmdArmSparkle`, `cmdArmShine`); arming it again cancels; right-click (or shift/ctrl-click) returns it to the built-in sound. Each shows ARMED, RECORDING or RECORDED. Lock Randomness still blocks recording. Layers no longer load files from the buttons. Sessions and presets are unchanged.
 
 ### Harbinger 1.9.3: overlapping and cut-off text (2026-11-12, not built or auditioned yet)
 - The timeline header labels ("BUILD 8.0 S", "HIT", "TAIL 4.0 S") no longer overlap: each takes the longest wording that fits its own span and is clipped to it.

@@ -27,6 +27,10 @@ public:
     void browse();
     void forget();
     juce::String soundLabel() const;
+    // the capture: 0 idle, 1 armed, 2 recording; and which slot it will fill (0 main sound, 1 chime, 2 sparkle, 3 shine)
+    int armState() const { return view.recording ? 2 : (view.armed ? 1 : 0); }
+    int armSlot() const { return view.armSlot; }
+    bool slotLoaded (int slot) const { return slot >= 0 && slot < 4 && view.slotLoaded[(size_t) slot]; }
     // the layers' own sounds: 1 chime, 2 sparkle, 3 shine
     void browseSlot (int slot);
     void forgetSlot (int slot) { shot.forgetSlot (slot); repaint(); }
@@ -44,7 +48,8 @@ private:
     lot::Dsp::View view {};
     bool haveView = false;
     sk::render::OneShot<LootProcessor, lot::Dsp> shot;
-    sk::ui::TextButton playButton { "PLAY" }, armButton { "ARM INPUT" };
+    sk::ui::TextButton playButton { "PLAY" };
+    int lastCaps = -1, layerCaps = 0;
     bool dropping = false, cardHover = false, lootHover = false;
     juce::String error;
     float errorAge = 9.0f, burst = 0.0f;
@@ -63,8 +68,18 @@ public:
 private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
     void tick() override;
-    void layerMenu (int slot);
+    void armLayer (int slot);
+    void layerTexts (int st);
+    // remembers a right-click (or shift/ctrl-click) on a layer button, which resets it
+    struct ResetWatcher : juce::MouseListener
+    {
+        void mouseDown (const juce::MouseEvent& e) override { flag = e.mods.isPopupMenu() || e.mods.isShiftDown() || e.mods.isCtrlDown(); }
+        bool flag = false;
+    };
     LootProcessor& typed;
     LootMap map;
+    ResetWatcher watcher;
     std::array<sk::ui::TextButton*, 4> layerButtons {};
+    sk::ui::TextButton* armPageButton = nullptr;
+    int lastEl = -1, lastArm = -1, lastArmSlot = -1, lastLoaded = -1;
 };

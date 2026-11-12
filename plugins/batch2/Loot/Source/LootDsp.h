@@ -37,6 +37,7 @@ namespace lot
         {
             bool active = false, armed = false, recording = false, usingStarter = true;
             int kind = 0, rarity = 2, numNotes = 0, current = -1, playCount = 0, memVersion = 0;
+            int armSlot = 0, captures = 0, lastCapSlot = 0;   // which memory slot an armed capture will fill; recordings so far; the slot of the last one
             bool chord = false;
             std::array<float, MAXN> notes {};
             float t = 0, step = 0.07f, sampleSeconds = 0, level = 0, sparkle = 0;
@@ -119,8 +120,17 @@ namespace lot
         void command (int c)
         {
             if (c == cmdPlay) startPlay();
-            else if (c == cmdArm) { armed = ! armed; recording = false; }
+            else if (c == cmdArm) armFor (0);
+            else if (c >= cmdArmChime && c <= cmdArmShine) armFor (c - cmdArmChime + 1);
             else if (c == cmdForget) { if (mMeta.size() >= 3) { mMeta[0] = mMeta[1] = mMeta[2] = 0.0f; ++memVersion; } }
+        }
+
+        // Arm the capture for a memory slot (0 your sound, 1 chime, 2 sparkle, 3 shine).
+        // Arming the slot that is already armed cancels; another slot just re-aims it.
+        void armFor (int slot)
+        {
+            if (armed && capSlot == slot) { armed = false; recording = false; return; }
+            armed = true; recording = false; capSlot = slot;
         }
 
         // ---- your sound (saved with the session) ----
@@ -302,6 +312,7 @@ namespace lot
             vw.numNotes = pattern (kind, rarity, vw.notes, vw.chord);
             vw.current = playT >= 0 ? nextNote - 1 : -1;
             vw.playCount = playCount; vw.memVersion = memVersion;
+            vw.armSlot = capSlot; vw.captures = captures; vw.lastCapSlot = lastCapSlot;
             vw.t = playT >= 0 ? (float) (playT / sr) : 0.0f;
             vw.step = (float) step;
             vw.sampleSeconds = (float) (seedLen() / sr);
@@ -553,7 +564,7 @@ namespace lot
         void writeRec (double x)
         {
             if (recLen >= cap) return;
-            mAudio[(size_t) recLen++] = (float) x;
+            mAudio[(size_t) (capSlot * cap + recLen++)] = (float) x;
             recPeak = std::max (recPeak, std::abs (x));
         }
 
@@ -570,10 +581,12 @@ namespace lot
                 recording = false;
                 armed = false;
                 const int n = std::max (0, recLen - quiet);
-                for (int i = 0; i < 64 && i < n; ++i) mAudio[(size_t) (n - 1 - i)] *= (float) (i / 64.0);   // fade the end
-                mMeta[0] = (float) n;
-                mMeta[1] = (float) recPeak;
-                mMeta[2] = 1.0f;
+                for (int i = 0; i < 64 && i < n; ++i) mAudio[(size_t) (capSlot * cap + n - 1 - i)] *= (float) (i / 64.0);   // fade the end
+                mMeta[(size_t) (capSlot * 3)] = (float) n;
+                mMeta[(size_t) (capSlot * 3 + 1)] = (float) recPeak;
+                mMeta[(size_t) (capSlot * 3 + 2)] = 1.0f;
+                lastCapSlot = capSlot;
+                ++captures;
                 ++memVersion;
                 updateSeedGain();
                 startPlay();   // play it straight back as loot
@@ -587,7 +600,7 @@ namespace lot
         sk::Rng rng;
         sk::Env fastEnv, slowEnv, recEnv;
         sk::Ring preRing;
-        int holdoff = 0, recLen = 0, quiet = 0, memVersion = 0, playCount = 0;
+        int holdoff = 0, recLen = 0, quiet = 0, memVersion = 0, playCount = 0, capSlot = 0, captures = 0, lastCapSlot = 0;
         double recPeak = 0.0;
         bool armed = false, recording = false, captureAllowed = true, inputTrig = false, dirty = true, chord = false;
         std::array<float, kNumParams> last {};
