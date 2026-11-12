@@ -44,6 +44,10 @@ namespace skc
 
     // Set by Batch II editors: the Codex frame (see the top of this file).
     inline bool codex = false;
+    // Set by editors on the Hand frame (EditorSpec::frame = 2): the Codex layout with every heading drawn as a card.
+    // bookNo (1 to 4) makes each book's cards, corners, seal and ribbon slightly different from the others.
+    inline bool hand = false;
+    inline int bookNo = 2;
 
     inline Palette& classic()
     {
@@ -562,6 +566,93 @@ namespace sk::ui
         };
         diamond (x0 + len + 5.0f, y0 + th * 0.5f); diamond (x1 - len - 5.0f, y0 + th * 0.5f);
         diamond (x0 + len + 5.0f, y1 - th * 0.5f); diamond (x1 - len - 5.0f, y1 - th * 0.5f);
+    }
+
+    //==========================================================================
+    // The Hand frame (EditorSpec::frame = 2). Each book differs a little from the others:
+    //   Book I   oxblood soot, blood wax, plain corners, round pips, square ribbon end
+    //   Book II  slate soot, gold wax, corners with a dot, diamond pips, arched cards, swallow-tail ribbon
+    //   Book III olive soot, ember wax, double corners, triangle pips, square cards, pointed ribbon
+    //   Book IV  violet soot, bone wax, diamond corners, leaf pips, leaf-cornered cards, deep notch ribbon
+    inline juce::Colour bookTint()
+    {
+        switch (skc::bookNo)
+        {
+            case 1:  return juce::Colour (0xff3a1a14);
+            case 3:  return juce::Colour (0xff2c2a14);
+            case 4:  return juce::Colour (0xff321a38);
+            default: return juce::Colour (0xff23202a);
+        }
+    }
+
+    // the wax of the seal and the ribbon (Grimoire style; Classic keeps its brass)
+    inline juce::Colour waxColour()
+    {
+        if (! grimoire::on()) return skc::brass;
+        switch (skc::bookNo)
+        {
+            case 1:  return juce::Colour (0xffc0503f);
+            case 3:  return juce::Colour (0xffd9622e);
+            case 4:  return skc::text;
+            default: return skc::brass;
+        }
+    }
+
+    inline void bookCorners (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c, float len = 12.0f, float th = 1.5f)
+    {
+        g.setColour (c);
+        const float x0 = r.getX(), y0 = r.getY(), x1 = r.getRight(), y1 = r.getBottom();
+        const int bk = skc::bookNo;
+        if (bk == 4) len *= 0.6f;
+        auto arms = [&] (float x, float y, float dx, float dy, float l)
+        {
+            g.drawLine (x, y, x + dx * l, y, th);
+            g.drawLine (x, y, x, y + dy * l, th);
+        };
+        arms (x0, y0, 1.0f, 1.0f, len);  arms (x1, y0, -1.0f, 1.0f, len);
+        arms (x0, y1, 1.0f, -1.0f, len); arms (x1, y1, -1.0f, -1.0f, len);
+        const juce::Point<float> pts[4] = { { x0, y0 }, { x1, y0 }, { x0, y1 }, { x1, y1 } };
+        const float sx[4] = { 1.0f, -1.0f, 1.0f, -1.0f }, sy[4] = { 1.0f, 1.0f, -1.0f, -1.0f };
+        for (int i = 0; i < 4; ++i)
+        {
+            const auto p = pts[i];
+            if (bk == 2)
+                g.fillRect (p.x + sx[i] * 4.0f - 1.5f, p.y + sy[i] * 4.0f - 1.5f, 3.0f, 3.0f);
+            else if (bk == 3)
+            {
+                const float l2 = juce::jmax (4.0f, len - 5.0f);
+                g.drawLine (p.x + sx[i] * 3.5f, p.y + sy[i] * 3.5f, p.x + sx[i] * (3.5f + l2), p.y + sy[i] * 3.5f, 1.0f);
+                g.drawLine (p.x + sx[i] * 3.5f, p.y + sy[i] * 3.5f, p.x + sx[i] * 3.5f, p.y + sy[i] * (3.5f + l2), 1.0f);
+            }
+            else if (bk == 4)
+            {
+                juce::Path d;
+                d.addQuadrilateral (p.x, p.y - 4.5f, p.x + 4.5f, p.y, p.x, p.y + 4.5f, p.x - 4.5f, p.y);
+                g.fillPath (d);
+            }
+        }
+    }
+
+    inline juce::String romanNumeral (int n)
+    {
+        static const char* r[] = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X" };
+        return r[juce::jlimit (0, 9, n - 1)];
+    }
+
+    // a small pip: the book's mark, drawn left of a card's numeral
+    inline void bookPip (juce::Graphics& g, juce::Point<float> c, float s, juce::Colour col)
+    {
+        g.setColour (col);
+        juce::Path p;
+        switch (skc::bookNo)
+        {
+            case 1:  g.fillEllipse (c.x - s * 0.5f, c.y - s * 0.5f, s, s); return;
+            case 3:  p.addTriangle (c.x, c.y - s * 0.6f, c.x + s * 0.6f, c.y + s * 0.5f, c.x - s * 0.6f, c.y + s * 0.5f); break;
+            case 4:  p.addQuadrilateral (c.x - s * 0.6f, c.y, c.x, c.y - s * 0.6f, c.x + s * 0.6f, c.y, c.x, c.y + s * 0.6f);
+                     p.applyTransform (juce::AffineTransform::scale (1.0f, 0.75f, c.x, c.y)); break;
+            default: p.addQuadrilateral (c.x - s * 0.6f, c.y, c.x, c.y - s * 0.6f, c.x + s * 0.6f, c.y, c.x, c.y + s * 0.6f); break;
+        }
+        g.fillPath (p);
     }
 
     //==========================================================================
@@ -1196,8 +1287,17 @@ namespace sk::ui
         void addHeading (const juce::String& text, int y) { headings.push_back ({ text, y }); }
         int cursor = 0;
 
+        // The Hand frame: every heading starts a card that runs to the next one
+        void startCard (const juce::String& name, int y) { endCard (y); cards.push_back ({ name, y, -1 }); }
+        void endCard (int y) { if (! cards.empty() && cards.back().y1 < 0) cards.back().y1 = y + 2; }
+
         void paint (juce::Graphics& g) override
         {
+            if (skc::hand)
+            {
+                for (size_t i = 0; i < cards.size(); ++i) paintCard (g, cards[i], (int) i + 1);
+                return;
+            }
             for (auto& h0 : headings)
             {
                 const std::pair<juce::String, int> h { skc::tr (h0.first), h0.second };
@@ -1234,7 +1334,50 @@ namespace sk::ui
         }
 
     private:
+        struct Card { juce::String name; int y0, y1; };
+
+        void paintCard (juce::Graphics& g, const Card& c, int number)
+        {
+            const bool gr = grimoire::on();
+            const auto r = juce::Rectangle<float> (1.0f, (float) c.y0, (float) getWidth() - 2.0f, (float) juce::jmax (30, c.y1 - c.y0));
+            juce::Path p;
+            switch (skc::bookNo)
+            {
+                case 1:  p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 3.0f); break;
+                case 3:  p.addRectangle (r); break;
+                case 4:  p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 14.0f, 14.0f, true, false, false, true); break;
+                default: p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 12.0f, 12.0f, true, true, false, false); break;
+            }
+            const auto top = gr ? skc::panel.interpolatedWith (bookTint(), 0.5f) : skc::panel.brighter (0.04f);
+            g.setGradientFill (juce::ColourGradient (top, 0.0f, r.getY(), skc::panel.darker (0.25f), 0.0f, r.getBottom(), false));
+            g.fillPath (p);
+            g.setColour (skc::border);
+            g.strokePath (p, juce::PathStrokeType (1.0f));
+            if (skc::bookNo == 3)
+            {
+                g.setColour (skc::border.withAlpha (0.6f));
+                g.drawRect (r.reduced (3.0f), 1.0f);
+            }
+            // header: pip, numeral, name, hairline
+            const float hy = r.getY() + 12.0f;
+            const float x0 = r.getX() + (skc::bookNo == 2 ? 14.0f : 10.0f);
+            bookPip (g, { x0 + 3.0f, hy }, 6.0f, skc::brass);
+            const juce::Font f = gr ? grimoire::display (13.0f) : skc::title (10.5f);
+            g.setFont (f);
+            g.setColour (skc::brass);
+            const auto num = romanNumeral (number);
+            g.drawText (num, juce::Rectangle<float> (x0 + 12.0f, hy - 8.0f, 30.0f, 16.0f), juce::Justification::centredLeft, false);
+            const float nx = x0 + 12.0f + juce::GlyphArrangement::getStringWidth (f, num) + 8.0f;
+            const juce::String raw = skc::tr (c.name);
+            const juce::String t = gr ? raw.toLowerCase().substring (0, 1).toUpperCase() + raw.toLowerCase().substring (1) : raw;
+            g.setColour (skc::text);
+            g.drawFittedText (t, juce::Rectangle<float> (nx, hy - 8.0f, r.getRight() - nx - 8.0f, 16.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+            g.setColour (skc::brass.withAlpha (0.35f));
+            g.fillRect (r.getX() + 8.0f, r.getY() + 23.0f, r.getWidth() - 16.0f, 1.0f);
+        }
+
         std::vector<std::pair<juce::String, int>> headings;
+        std::vector<Card> cards;
     };
 
     //==========================================================================
@@ -1487,8 +1630,9 @@ namespace sk::ui
         juce::String classicTitle, classicTagline;
         juce::StringArray tabs;   // up to 8 (the tab strip divides the panel: six need short names, seven or eight squeeze them)
         Emblem emblem = Emblem::none;
-        int frame = 0;            // 0 = war table (the original plugins), 1 = Batch II codex
+        int frame = 0;            // 0 = war table (the original plugins), 1 = Batch II codex, 2 = the Hand (the codex with cards)
         juce::String book = "BOOK II";   // the codex ribbon (Batch III: "BOOK III")
+        int bookNo = 2;                  // 1 to 4: which book's look the Hand frame (frame 2) wears
     };
 
     // The shared editor frame (Warband's layout, with a sigil-knob strip).
@@ -1547,7 +1691,9 @@ namespace sk::ui
         Editor (SkProcessorBase& p, EditorSpec s)
             : proc (p), spec (std::move (s)), presetBar (p)
         {
-            skc::codex = spec.frame == 1;
+            skc::codex = spec.frame == 1 || spec.frame == 2;
+            skc::hand = spec.frame == 2;
+            skc::bookNo = juce::jlimit (1, 4, spec.bookNo);
             licenseButton.onClick = [this]
             {
                 sk::lic::showDialog (*this, juce::String (proc.getName()),
@@ -1609,6 +1755,14 @@ namespace sk::ui
         void heading (int page, const juce::String& text)
         {
             auto& pg = pages[(size_t) page];
+            if (skc::hand)
+            {
+                pg.endCard (pg.cursor);
+                if (pg.cursor > 0) pg.cursor += 6;
+                pg.startCard (text, pg.cursor);
+                pg.cursor += 26;
+                return;
+            }
             if (pg.cursor > 0) pg.cursor += 6;
             pg.addHeading (text, pg.cursor);
             pg.cursor += 24;
@@ -1643,7 +1797,7 @@ namespace sk::ui
 
         // any component of the plugin's own on a page (owned by the editor)
         template <class C>
-        C* custom (int page, std::unique_ptr<C> c, int h) { return place (page, std::move (c), h, h + 4); }
+        C* custom (int page, std::unique_ptr<C> c, int h) { return place (page, std::move (c), h, h + 4, false); }
 
         TextButton* button (int page, const juce::String& text, std::function<void()> onClick)
         {
@@ -1676,6 +1830,7 @@ namespace sk::ui
 
         void finish()
         {
+            if (skc::hand) for (auto& pg : pages) pg.endCard (pg.cursor);
             ambient.toBack();
             showTab (0);
             setSize (kW, kH);
@@ -1697,10 +1852,11 @@ namespace sk::ui
 
     private:
         template <class C>
-        C* place (int page, std::unique_ptr<C> c, int h, int advance)
+        C* place (int page, std::unique_ptr<C> c, int h, int advance, bool insideCard = true)
         {
             auto& pg = pages[(size_t) page];
-            c->setBounds (0, pg.cursor, panelRect.getWidth(), h);
+            const int inset = skc::hand && insideCard ? 10 : 0;   // the Hand frame keeps rows inside their card (a plugin's own panel keeps the full width)
+            c->setBounds (inset, pg.cursor, panelRect.getWidth() - 2 * inset, h);
             pg.addAndMakeVisible (*c);
             pg.cursor += advance;
             jassert (pg.cursor <= ((skc::codex || knobs.empty()) ? 440 : pagesH + 4));
@@ -1868,7 +2024,7 @@ namespace sk::ui
                 g.setColour (grimoire::col::bg);
                 g.fillRect (r);
                 // the glow comes up from behind the map
-                const auto glowC = skc::grimoireAccent().glow;
+                const auto glowC = skc::hand ? skc::grimoireAccent().glow.interpolatedWith (bookTint(), 0.35f) : skc::grimoireAccent().glow;
                 g.setGradientFill (juce::ColourGradient (glowC.withAlpha (0.95f), (float) cxMap.getCentreX(), (float) cxMap.getCentreY(),
                                                          glowC.withAlpha (0.0f), (float) cxMap.getCentreX() + 470.0f, (float) cxMap.getCentreY(), true));
                 g.fillRect (r);
@@ -1879,15 +2035,17 @@ namespace sk::ui
             // a gilt inner frame round the whole window
             g.setColour (skc::border.withAlpha (0.7f));
             g.drawRect (r.reduced (6.5f), 1.0f);
-            giltCorners (g, r.reduced (6.0f), skc::brass.withAlpha (0.8f), 18.0f, 1.5f);
+            if (skc::hand) bookCorners (g, r.reduced (6.0f), skc::brass.withAlpha (0.8f), 18.0f, 1.5f);
+            else giltCorners (g, r.reduced (6.0f), skc::brass.withAlpha (0.8f), 18.0f, 1.5f);
 
             // the seal: the emblem inside a double ring, "II" on its rim
             const juce::Point<float> sc (42.0f, 33.0f);
             g.setColour (skc::panel);
             g.fillEllipse (sc.x - 21.0f, sc.y - 21.0f, 42.0f, 42.0f);
-            g.setColour (skc::brass);
+            const auto wax = skc::hand ? waxColour() : skc::brass;
+            g.setColour (wax);
             g.drawEllipse (sc.x - 21.0f, sc.y - 21.0f, 42.0f, 42.0f, 1.4f);
-            g.setColour (skc::brass.withAlpha (0.5f));
+            g.setColour (wax.withAlpha (0.5f));
             g.drawEllipse (sc.x - 17.0f, sc.y - 17.0f, 34.0f, 34.0f, 0.8f);
             drawEmblem (g, spec.emblem, { sc.x - 11.0f, sc.y - 11.0f, 22.0f, 22.0f }, skc::brass);
 
@@ -1920,13 +2078,15 @@ namespace sk::ui
             juce::Path rp;
             rp.startNewSubPath (rib.getX(), rib.getY());
             rp.lineTo (rib.getRight(), rib.getY());
-            rp.lineTo (rib.getRight() - 5.0f, rib.getCentreY());
+            const float notch = ! skc::hand ? 5.0f : (skc::bookNo == 1 ? 0.0f : skc::bookNo == 3 ? -6.0f : skc::bookNo == 4 ? 9.0f : 5.0f);
+            if (notch != 0.0f) rp.lineTo (rib.getRight() - notch, rib.getCentreY());
             rp.lineTo (rib.getRight(), rib.getBottom());
             rp.lineTo (rib.getX(), rib.getBottom());
             rp.closeSubPath();
-            g.setColour (skc::brass.withAlpha (0.2f));
+            const auto ribC = skc::hand ? waxColour() : skc::brass;
+            g.setColour (ribC.withAlpha (0.2f));
             g.fillPath (rp);
-            g.setColour (skc::brass);
+            g.setColour (ribC);
             g.strokePath (rp, juce::PathStrokeType (1.0f));
             g.setFont (skc::sans (8.5f, true).withExtraKerningFactor (0.15f));
             g.drawText (spec.book, rib.withTrimmedRight (5.0f), juce::Justification::centred, false);
@@ -1939,7 +2099,8 @@ namespace sk::ui
                 g.fillRoundedRectangle (kr, 3.0f);
                 g.setColour (skc::border);
                 g.drawRoundedRectangle (kr.reduced (0.5f), 3.0f, 1.0f);
-                giltCorners (g, kr.reduced (1.0f), skc::brass.withAlpha (0.7f), 9.0f, 1.2f);
+                if (skc::hand) bookCorners (g, kr.reduced (1.0f), skc::brass.withAlpha (0.7f), 9.0f, 1.2f);
+                else giltCorners (g, kr.reduced (1.0f), skc::brass.withAlpha (0.7f), 9.0f, 1.2f);
                 const int nk = (int) knobs.size();
                 g.setColour (skc::border);
                 for (int i = 1; i < nk; ++i)

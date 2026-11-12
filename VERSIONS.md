@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.0 | Gauntlet | 1.7.0 |
-| Upmix71 | 1.4.0 | Castbound | 1.5.0 |
-| Matterize | 1.3.1 | Leviathan | 1.7.0 |
-| Warband | 1.6.0 | Loot | 1.4.0 |
-| Beastiary | 1.5.0 | Lich | 1.9.0 |
-| Siegecraft | 1.12.0 | | |
-| Haunt | 1.4.0 | Portal | 1.6.0 |
+| QuickSolo71 | 1.3.0 | Gauntlet | 1.8.0 |
+| Upmix71 | 1.4.0 | Castbound | 1.6.0 |
+| Matterize | 1.3.1 | Leviathan | 1.8.0 |
+| Warband | 1.6.0 | Loot | 1.5.0 |
+| Beastiary | 1.6.0 | Lich | 1.10.0 |
+| Siegecraft | 1.13.0 | | |
+| Haunt | 1.4.0 | Portal | 1.7.0 |
 | Incant | 1.3.0 | Gnomicide | 1.5.0 |
 | Hearth | 1.5.0 | Mimic | 1.7.0 |
 | Weathercaller | 1.4.0 | Bonecrawl | 1.8.0 |
@@ -42,8 +42,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Descent | 1.4.0 | SirLongbody | 1.4.0 |
 | Legion | 2.6.0 | Corruption | 1.5.0 |
 | Inferno | 1.4.0 | Congregation | 1.6.0 |
-| Liturgy | 1.3.0 | Ono | 1.4.0 |
-| Harbinger | 1.7.0 | Grindstone | 1.4.0 |
+| Liturgy | 1.4.0 | Ono | 1.4.0 |
+| Harbinger | 1.8.0 | Grindstone | 1.4.0 |
 | | | Tongues | 1.4.0 |
 | | | Ouroboros | 1.5.0 |
 | | | Farcall | 1.6.0 |
@@ -65,6 +65,21 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.7.0 | | |
 
 ## Changelog
+
+### The Hand: Book I, II and IV windows (2026-11-12, not built or auditioned yet)
+Kit: a new editor frame, `EditorSpec::frame = 2` ("the Hand"), opt-in; frames 0 and 1 are untouched (Descent, Inferno and every other plugin look the same). It is the Codex layout (pages left, map right, ring knobs under the map) with every heading drawn as a numbered card (pip, roman numeral, name, hairline) instead of a dotted rule, and rows kept inside their card. A plugin's own panels (`custom()`) keep the full page width. `EditorSpec::bookNo` (1 to 4) makes each book slightly different: page tone, wax colour of the seal and ribbon, ribbon end, gilt corners, card shape and pip.
+| Book | Tone | Wax | Ribbon end | Corners | Cards | Pip |
+|---|---|---|---|---|---|---|
+| I | oxblood soot | blood | square | plain | small radius | round |
+| II | slate soot | gold | swallow-tail | with a dot | arched top | diamond |
+| III | olive soot | ember | pointed | double | square, double rule | triangle |
+| IV | violet soot | bone | deep notch | diamonds | leaf corners | leaf |
+(Book III is reserved; Descent and Inferno stay on frame 1 for now.)
+- **Book II, frame 2**: Gauntlet 1.8.0, Castbound 1.6.0, Leviathan 1.8.0, Loot 1.5.0, Lich 1.10.0, Portal 1.7.0 (ribbon "BOOK II").
+- **Book I, frame 2**: Beastiary 1.6.0, Siegecraft 1.13.0 (were the war table; the map is now 540 x 340 beside the pages, the knobs sit under it). Audition the maps.
+- **Book IV, frame 2**: Liturgy 1.4.0 (was the war table), Harbinger 1.8.0 (ribbon "BOOK IV").
+- Only the window changed: no parameters, presets or sound. Syntax-checked against JUCE 8.0.6; not built, not auditioned.
+
 Newest first.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)

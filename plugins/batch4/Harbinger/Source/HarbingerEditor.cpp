@@ -1277,7 +1277,7 @@ void HarbingerInspector::update()
 //==============================================================================
 HarbingerEditor::HarbingerEditor (HarbingerProcessor& p)
     : Editor (p, { "Har", "binger", "the rise before the impact, placed in the room around you",
-                   "HARBINGER", "RISE AND IMPACT DESIGNER", { "BUILD", "HIT", "TAIL", "LAYERS", "OUTPUT" }, sk::ui::Emblem::comet, 1, "BOOK IV" }),
+                   "HARBINGER", "RISE AND IMPACT DESIGNER", { "BUILD", "HIT", "TAIL", "LAYERS", "OUTPUT" }, sk::ui::Emblem::comet, 2, "BOOK IV", 4 }),
       typed (p), map (p, *selection), sound (p), set (p)
 {
     setMap (map);

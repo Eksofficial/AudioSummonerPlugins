@@ -1118,7 +1118,7 @@ void GauntletRunPanel::paint (juce::Graphics& g)
 GauntletEditor::GauntletEditor (GauntletProcessor& p)
     : Editor (p, { "Gaunt", "let", "a rhythm run on your own track",
                    "GAUNTLET", "A RHYTHM RUN ON YOUR OWN TRACK",
-                   { "CHART", "WISP", "FIRE", "OUT" }, sk::ui::Emblem::rune, 1 }),
+                   { "CHART", "WISP", "FIRE", "OUT" }, sk::ui::Emblem::rune, 2, "BOOK II", 2 }),
       typed (p), stage (p)
 {
     setMap (stage);

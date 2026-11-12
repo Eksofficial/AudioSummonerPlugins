@@ -236,7 +236,7 @@ void LiturgyMap::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheel
 //==============================================================================
 LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     : Editor (p, { "Litur", "gy", "a cold machine voice, intoned on one note",
-                   "LITURGY", "MACHINE CHOIR", { "VOICE", "CANT", "GLITCH", "DEPTH", "CHAMBER", "OUTPUT" }, sk::ui::Emblem::eye }),
+                   "LITURGY", "MACHINE CHOIR", { "VOICE", "CANT", "GLITCH", "DEPTH", "CHAMBER", "OUTPUT" }, sk::ui::Emblem::eye, 2, "BOOK IV", 4 }),
       map (p)
 {
     setMap (map);

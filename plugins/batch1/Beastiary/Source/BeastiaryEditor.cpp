@@ -247,7 +247,7 @@ void BeastMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pDist
 //==============================================================================
 BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     : Editor (p, { "Beast", "iary", "a pack circling you",
-                   "BEASTIARY", "CREATURE PACK SUMMONER", { "PACK", "CREATURE", "SPACE", "OUTPUT" }, sk::ui::Emblem::claw }),
+                   "BEASTIARY", "CREATURE PACK SUMMONER", { "PACK", "CREATURE", "SPACE", "OUTPUT" }, sk::ui::Emblem::claw, 2, "BOOK I", 1 }),
       map (p)
 {
     setMap (map);

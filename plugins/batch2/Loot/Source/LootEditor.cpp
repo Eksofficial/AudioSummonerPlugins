@@ -349,7 +349,7 @@ void LootMap::mouseExit (const juce::MouseEvent&) { cardHover = lootHover = fals
 //==============================================================================
 LootEditor::LootEditor (LootProcessor& p)
     : Editor (p, { "Lo", "ot", "any short sound becomes loot",
-                   "LOOT", "PICKUP AND UI SOUNDS", { "LOOT", "LAYERS", "OUTPUT" }, sk::ui::Emblem::gem, 1 }),
+                   "LOOT", "PICKUP AND UI SOUNDS", { "LOOT", "LAYERS", "OUTPUT" }, sk::ui::Emblem::gem, 2, "BOOK II", 2 }),
       typed (p), map (p)
 {
     setMap (map);

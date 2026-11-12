@@ -443,7 +443,7 @@ void SiegeMap::mouseDoubleClick (const juce::MouseEvent& e)
 //==============================================================================
 SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     : Editor (p, { "Siege", "craft", "a battle you walk through",
-                   "SIEGECRAFT", "BATTLE GENERATOR", { "BATTLE", "HOST", "PLACES", "MARCH", "SOUNDS", "OUTPUT" }, sk::ui::Emblem::swords }),
+                   "SIEGECRAFT", "BATTLE GENERATOR", { "BATTLE", "HOST", "PLACES", "MARCH", "SOUNDS", "OUTPUT" }, sk::ui::Emblem::swords, 2, "BOOK I", 1 }),
       typed (p), map (p)
 {
     setMap (map);
