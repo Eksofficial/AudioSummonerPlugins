@@ -44,6 +44,8 @@ namespace skc
 
     // Set by Batch II editors: the Codex frame (see the top of this file).
     inline bool codex = false;
+    // Set by editors with frame 2: the Book II chassis (modules, jacks and cables, a glass for the map). Implies codex.
+    inline bool chassis = false;
 
     inline Palette& classic()
     {
@@ -1058,6 +1060,30 @@ namespace sk::ui
         {
             const auto b = getLocalBounds().toFloat().reduced (0.5f);
             const bool on = getToggleState();
+            if (tab && skc::chassis)
+            {
+                // Book II chassis: the tab is a module strip. The page it opens sits under it.
+                const auto r = b.reduced (0.5f);
+                g.setColour (on ? skc::panel.brighter (0.10f) : skc::panel.interpolatedWith (skc::bg, 0.35f));
+                g.fillRoundedRectangle (r, 3.0f);
+                g.setColour (on ? skc::brass.withAlpha (0.8f) : (over ? skc::line : skc::border));
+                g.drawRoundedRectangle (r, 3.0f, 1.0f);
+                g.setColour (on ? skc::text : (over ? skc::text : skc::dim));
+                g.setFont (grimoire::display (14.5f));
+                g.drawFittedText (getButtonText(), r.toNearestInt().withTrimmedLeft (22).withTrimmedRight (34), juce::Justification::centredLeft, 1, 0.8f);
+                juce::Path chev;   // opens down when this module is the open one, points right otherwise
+                const float cx = r.getRight() - 30.0f, cy = r.getCentreY();
+                if (on) chev.addTriangle (cx - 4.0f, cy - 2.0f, cx + 4.0f, cy - 2.0f, cx, cy + 3.0f);
+                else    chev.addTriangle (cx - 2.0f, cy - 4.0f, cx - 2.0f, cy + 4.0f, cx + 3.0f, cy);
+                g.setColour (on ? skc::brass : skc::dim);
+                g.fillPath (chev);
+                const float lx = r.getRight() - 12.0f;   // the LED
+                g.setColour (on ? skc::brass.withAlpha (0.25f) : juce::Colours::transparentBlack);
+                g.fillEllipse (lx - 6.0f, cy - 6.0f, 12.0f, 12.0f);
+                g.setColour (on ? skc::brass : skc::border);
+                g.fillEllipse (lx - 2.5f, cy - 2.5f, 5.0f, 5.0f);
+                return;
+            }
             if (tab && skc::codex)
             {
                 // Batch II bookmark tabs
@@ -1311,6 +1337,18 @@ namespace sk::ui
                 g.setColour (skc::brass.withAlpha (0.4f * outSm));
                 g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), skc::codex ? 3.0f : 10.0f, 2.0f);
             }
+            if (skc::chassis)
+            {
+                // the glass: a hairline edge with a shadow falling in from the top and the sides
+                const auto b = getLocalBounds().toFloat();
+                g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.45f), 0.0f, 0.0f, juce::Colours::transparentBlack, 0.0f, 22.0f, false));
+                g.fillRect (b.withHeight (22.0f));
+                g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.28f), 0.0f, 0.0f, juce::Colours::transparentBlack, 14.0f, 0.0f, false));
+                g.fillRect (b.withWidth (14.0f));
+                g.setColour (skc::border);
+                g.drawRoundedRectangle (b.reduced (0.5f), 5.0f, 1.0f);
+                return;
+            }
             if (skc::codex)
             {
                 const auto b = getLocalBounds().toFloat();
@@ -1547,7 +1585,9 @@ namespace sk::ui
         Editor (SkProcessorBase& p, EditorSpec s)
             : proc (p), spec (std::move (s)), presetBar (p)
         {
-            skc::codex = spec.frame == 1;
+            skc::codex = spec.frame >= 1;
+            skc::chassis = spec.frame == 2;
+            if (skc::chassis) grimoire::currentRef() = grimoire::Style::grimoire;   // the chassis is always Dusk (not saved: the Classic / Grimoire choice of other plugins is left alone)
             licenseButton.onClick = [this]
             {
                 sk::lic::showDialog (*this, juce::String (proc.getName()),
@@ -1572,7 +1612,8 @@ namespace sk::ui
             sk::motion::currentLook() = sk::motion::lookFor (proc.getName());   // this plugin's animated graphics (see SkMotion.h)
             ambient.setLook (sk::motion::currentLook());
             addAndMakeVisible (ambient);   // (first: it sits behind everything)
-            addAndMakeVisible (styleSwitch);
+            addChildComponent (styleSwitch);
+            styleSwitch.setVisible (! skc::chassis);
             addAndMakeVisible (presetBar);
             helpButton.accent = [] { return skc::brass; };
             helpButton.ink    = [] { return skc::text; };
@@ -1589,7 +1630,15 @@ namespace sk::ui
                 tabs[(size_t) i] = std::make_unique<TextButton> (spec.tabs[i], true);
                 tabs[(size_t) i]->onClick = [this, i] { showTab (i); };
                 addAndMakeVisible (*tabs[(size_t) i]);
-                addChildComponent (pages[(size_t) i]);
+                if (skc::chassis)
+                {
+                    addChildComponent (viewports[(size_t) i]);
+                    viewports[(size_t) i].setViewedComponent (&pages[(size_t) i], false);
+                    viewports[(size_t) i].setScrollBarsShown (true, false);
+                    viewports[(size_t) i].setScrollBarThickness (6);
+                    pages[(size_t) i].setVisible (true);
+                }
+                else addChildComponent (pages[(size_t) i]);
             }
 
             presetBar.onSelect = [this] (int i) { proc.applyPreset (i); presetBar.setState (i, false); };
@@ -1711,6 +1760,19 @@ namespace sk::ui
 
         void showTab (int index)
         {
+            if (skc::chassis)
+            {
+                activeTab = index;
+                for (int i = 0; i < numTabs; ++i)
+                {
+                    tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
+                    viewports[(size_t) i].setVisible (i == index);
+                }
+                started = true;
+                layoutChassis();
+                repaint();
+                return;
+            }
             for (int i = 0; i < numTabs; ++i)
             {
                 tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
@@ -1834,6 +1896,7 @@ namespace sk::ui
                     for (int i = 0; i < nk; ++i)
                         knobs[(size_t) i]->setBounds (cxKnobs.getX() + i * kw, cxKnobs.getY(), kw, cxKnobs.getHeight());
                 }
+                if (skc::chassis) { layoutChassis(); return; }
                 const int tabW = cxPanel.getWidth() / numTabs;
                 for (int i = 0; i < numTabs; ++i)
                     tabs[(size_t) i]->setBounds (cxPanel.getX() + i * tabW, cxPanel.getY(), tabW, 28);
@@ -1860,6 +1923,79 @@ namespace sk::ui
                 page.setBounds (panelRect.getX(), tabsY + 36, panelRect.getWidth(), panelRect.getBottom() - tabsY - 36);
         }
 
+        // ---- Book II chassis (frame 2) ----
+        // The pages become modules: one strip per page down the left, the open one showing its controls under its strip
+        // (scrolling if there are more than fit). Each strip has an In and an Out jack on its left edge; cables run Out -> next In.
+        static constexpr int chX = 24, chW = 302, chTop = 64, chBottom = 536, chHead = 28, chGap = 5;
+
+        void layoutChassis()
+        {
+            int y = chTop;
+            for (int i = 0; i < numTabs; ++i)
+            {
+                tabs[(size_t) i]->setBounds (chX, y, chW, chHead);
+                modTop[(size_t) i] = y;
+                y += chHead;
+                modBottom[(size_t) i] = y;
+                bodyRect[(size_t) i] = {};
+                pages[(size_t) i].setSize (chW, juce::jmax (40, pages[(size_t) i].cursor + 4));
+                if (i == activeTab)
+                {
+                    const int later = (numTabs - 1 - i) * (chHead + chGap);
+                    const int room = chBottom - y - later;   // (a gap after the card, then the strips below it, end exactly at chBottom)
+                    const int h = juce::jmax (40, room - 8);   // the open module fills what the other strips leave, so the column ends level with the knob row
+                    bodyRect[(size_t) i] = { chX, y, chW, h + 8 };
+                    viewports[(size_t) i].setBounds (chX, y + 4, chW + 8, h);   // 8 px wider than the card: the scroll bar sits in the gap, not over the controls
+                    viewports[(size_t) i].getVerticalScrollBar().setColour (juce::ScrollBar::thumbColourId, skc::line);
+                    y += h + 8;
+                    modBottom[(size_t) i] = y;
+                }
+                y += chGap;
+            }
+        }
+
+        void paintChassisModules (juce::Graphics& g)
+        {
+            // the open module's card
+            for (int i = 0; i < numTabs; ++i)
+            {
+                const auto br = bodyRect[(size_t) i].toFloat();
+                if (br.isEmpty()) continue;
+                g.setColour (skc::panel);
+                g.fillRoundedRectangle (br, 3.0f);
+                g.setColour (skc::border);
+                g.drawRoundedRectangle (br.reduced (0.5f), 3.0f, 1.0f);
+                g.setColour (juce::Colours::white.withAlpha (0.04f));
+                g.fillRect (br.getX() + 3.0f, br.getY() + 1.0f, br.getWidth() - 6.0f, 1.0f);
+            }
+            // jacks and cables (drawn under the strips' left edge, which the jacks overlap)
+            const float jx = (float) chX;
+            for (int i = 0; i < numTabs; ++i)
+            {
+                const float yIn = (float) modTop[(size_t) i] + 9.0f, yOut = (float) modBottom[(size_t) i] - 9.0f;
+                if (i < numTabs - 1)
+                {
+                    const float yn = (float) modTop[(size_t) i + 1] + 9.0f, bow = jx - 17.0f - (float) (i % 2) * 3.0f;
+                    juce::Path c;
+                    c.startNewSubPath (jx, yOut);
+                    c.cubicTo (bow, yOut + 8.0f, bow, yn - 8.0f, jx, yn);
+                    g.setColour (skc::bg);
+                    g.strokePath (c, juce::PathStrokeType (5.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                    g.setColour ((i == activeTab || i + 1 == activeTab) ? skc::brass.withAlpha (0.85f) : skc::line);
+                    g.strokePath (c, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                }
+                for (float y : { yIn, yOut })
+                {
+                    g.setColour (skc::bg);
+                    g.fillEllipse (jx - 7.0f, y - 7.0f, 14.0f, 14.0f);
+                    g.setColour (i == activeTab ? skc::brass : skc::border);
+                    g.drawEllipse (jx - 6.5f, y - 6.5f, 13.0f, 13.0f, 1.2f);
+                    g.setColour (i == activeTab ? skc::brass : skc::dim.withAlpha (0.6f));
+                    g.fillEllipse (jx - 2.5f, y - 2.5f, 5.0f, 5.0f);
+                }
+            }
+        }
+
         void paintCodexChrome (juce::Graphics& g)
         {
             const auto r = getLocalBounds().toFloat();
@@ -1876,10 +2012,21 @@ namespace sk::ui
             else
                 g.fillAll (skc::bg);
 
+            if (skc::chassis)
+            {
+                // the chassis: one hairline plate with soft corners and a light top edge
+                g.setColour (skc::border.withAlpha (0.8f));
+                g.drawRoundedRectangle (r.reduced (5.5f), 10.0f, 1.0f);
+                g.setColour (juce::Colours::white.withAlpha (0.05f));
+                g.fillRect (16.0f, 7.0f, r.getWidth() - 32.0f, 1.0f);
+            }
+            else
+            {
             // a gilt inner frame round the whole window
             g.setColour (skc::border.withAlpha (0.7f));
             g.drawRect (r.reduced (6.5f), 1.0f);
             giltCorners (g, r.reduced (6.0f), skc::brass.withAlpha (0.8f), 18.0f, 1.5f);
+            }
 
             // the seal: the emblem inside a double ring, "II" on its rim
             const juce::Point<float> sc (42.0f, 33.0f);
@@ -1939,7 +2086,7 @@ namespace sk::ui
                 g.fillRoundedRectangle (kr, 3.0f);
                 g.setColour (skc::border);
                 g.drawRoundedRectangle (kr.reduced (0.5f), 3.0f, 1.0f);
-                giltCorners (g, kr.reduced (1.0f), skc::brass.withAlpha (0.7f), 9.0f, 1.2f);
+                if (! skc::chassis) giltCorners (g, kr.reduced (1.0f), skc::brass.withAlpha (0.7f), 9.0f, 1.2f);
                 const int nk = (int) knobs.size();
                 g.setColour (skc::border);
                 for (int i = 1; i < nk; ++i)
@@ -1948,6 +2095,7 @@ namespace sk::ui
                     for (float y = kr.getY() + 14.0f; y < kr.getBottom() - 14.0f; y += 4.0f) g.fillRect (x, y, 1.0f, 1.5f);
                 }
             }
+            if (skc::chassis) { paintChassisModules (g); return; }
             // a hairline under the bookmark tabs
             g.setColour (skc::brass.withAlpha (0.6f));
             g.fillRect (cxPanel.getX(), cxPanel.getY() + 28, cxPanel.getWidth(), 1);
@@ -2090,6 +2238,10 @@ namespace sk::ui
         int numTabs = 1;
         std::array<std::unique_ptr<TextButton>, maxTabs> tabs;
         std::array<Page, maxTabs> pages;
+        std::array<juce::Viewport, maxTabs> viewports;   // chassis only: each page scrolls inside its module
+        std::array<int, maxTabs> modTop {}, modBottom {};
+        std::array<juce::Rectangle<int>, maxTabs> bodyRect;
+        int activeTab = 0;
         std::vector<std::unique_ptr<Knob>> knobs;
         std::vector<std::unique_ptr<juce::Component>> owned;
         std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;

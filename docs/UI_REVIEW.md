@@ -64,3 +64,6 @@ Nothing here touches DSP, parameters or presets: only layout, drawing and labels
 | Wayfarer black band | Not a design problem: the ground is textured (WayfarerEditor.cpp); the band is the first frame before the scene is built. Check in a DAW |
 | Legion 8 tabs | Kept: the labels already shrink to fit. A second tab row costs 28 px of the left page. Revisit with the Book II rebuild |
 | Portal / kit primary button, Leviathan balance, Harbinger density | Folded into the Book II redesign (docs/BOOK_II_REDESIGN.md) rather than patched one by one |
+
+## Book II chassis (2026-11-12)
+Built as frame 2 in SkUI.h and applied to Gauntlet, Castbound, Leviathan, Lich, Loot, Portal. Revert: set the frame argument back to 1 in each editor (the frame code is opt-in and can stay).

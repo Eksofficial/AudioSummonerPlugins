@@ -1,6 +1,6 @@
-# Book II redesign: the chassis (concept, 2026-11-12)
+# Book II redesign: the chassis (built 2026-11-12)
 
-Concept and a live mockup only: `docs/book2-redesign-mockup.html` (also published as an artifact). No C++ changed. The reference feel is a soft, tactile, light "rack": pale lavender chassis, white knobs, dark navy module headers with power buttons, M and S, in and out jacks with patch cables, and dark glass displays set into the plates.
+**Status: built.** The decisions below were made (Dusk only, the same knobs as the other plugins, cables on every Book II plugin, no new font, Legion/Siegecraft/Harbinger untouched). It is `EditorSpec::frame = 2` in `SkUI.h`; Gauntlet, Castbound, Leviathan, Lich, Loot and Portal use it. The first mockup (`book2-redesign-mockup.html`, Pale) went further than that toward the reference and is kept only as the concept. The reference feel is a soft, tactile, light "rack": pale lavender chassis, white knobs, dark navy module headers with power buttons, M and S, in and out jacks with patch cables, and dark glass displays set into the plates.
 
 ## Philosophy
 1. **The glass is the magic.** One dark glass per plugin holds its own picture (Gauntlet's highway, Castbound's target field, Leviathan's sea). The rest of the window is calm.
@@ -38,3 +38,16 @@ Concept and a live mockup only: `docs/book2-redesign-mockup.html` (also publishe
 2. Cables: only where stages really feed each other (Gauntlet, Castbound), or drawn on every Book II plugin as flow decoration?
 3. Do Legion, Siegecraft (the war-table frame) and Harbinger (Book IV) stay as they are? This redesign only touches the six Book II plugins.
 4. A new sans font in the kit: yes or no.
+
+## Decisions (2026-11-12)
+1. Always Dusk, the same sigil knobs as every other plugin; the styles are merged (modules, jacks and cables, a glass, on the Grimoire soot with hairlines).
+2. Cables on every Book II plugin.
+3. Legion, Siegecraft and Harbinger: not yet.
+4. No new font: IM Fell SC and Spectral everywhere.
+
+## How it is built (SkUI.h)
+- `skc::chassis` (set from `spec.frame == 2`), `Editor::layoutChassis()`, `paintChassisModules()`.
+- Each tab is a module strip (`TextButton` tab branch): name, an arrow, an LED. The page sits in a `Viewport` under it.
+- Left column x 24..326, y 64..536; strips 28 px, gaps 5 px; the open module fills what is left.
+- The glass: `MapBase::endClip` draws the hairline edge and the falling shadow; gilt corners are skipped.
+- Not done yet: per-module Power, Mute and Solo (they need a parameter each), and the one-accent rule (each plugin keeps its accent).

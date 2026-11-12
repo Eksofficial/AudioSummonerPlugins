@@ -499,7 +499,7 @@ void LichMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pPitch
 //==============================================================================
 LichEditor::LichEditor (LichProcessor& p)
     : Editor (p, { "Li", "ch", "your voice, undead",
-                   "LICH", "UNDEAD VOICE", { "BODY", "VOICES", "SPELLS", "BEYOND", "GAME", "OUT" }, sk::ui::Emblem::eye, 1 }),
+                   "LICH", "UNDEAD VOICE", { "BODY", "VOICES", "SPELLS", "BEYOND", "GAME", "OUT" }, sk::ui::Emblem::eye, 2 }),   // frame 2: the Book II chassis
       typed (p), map (p)
 {
     setMap (map);

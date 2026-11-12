@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.0 | Gauntlet | 1.7.1 |
-| Upmix71 | 1.4.0 | Castbound | 1.5.0 |
-| Matterize | 1.3.2 | Leviathan | 1.7.0 |
-| Warband | 1.6.0 | Loot | 1.4.0 |
-| Beastiary | 1.5.0 | Lich | 1.9.0 |
+| QuickSolo71 | 1.3.0 | Gauntlet | 1.8.0 |
+| Upmix71 | 1.4.0 | Castbound | 1.6.0 |
+| Matterize | 1.3.2 | Leviathan | 1.8.0 |
+| Warband | 1.6.0 | Loot | 1.5.0 |
+| Beastiary | 1.5.0 | Lich | 1.10.0 |
 | Siegecraft | 1.12.0 | | |
-| Haunt | 1.4.0 | Portal | 1.6.0 |
+| Haunt | 1.4.0 | Portal | 1.7.0 |
 | Incant | 1.3.0 | Gnomicide | 1.5.1 |
 | Hearth | 1.5.0 | Mimic | 1.7.0 |
 | Weathercaller | 1.4.0 | Bonecrawl | 1.8.0 |
@@ -66,6 +66,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### Book II chassis (Gauntlet 1.8.0, Castbound 1.6.0, Leviathan 1.8.0, Lich 1.10.0, Loot 1.5.0, Portal 1.7.0) (2026-11-12, pushed; rendered in the harness, not auditioned)
+- Book II is rebuilt as a chassis (`EditorSpec::frame = 2`, opt-in in `SkUI.h`, always Dusk): the bookmark tabs become module strips down the left, each with an In and an Out jack on its edge and cables between them; the open module shows its controls under its strip (scrolling if they do not fit) and fills the column down to the knob row. The map is the glass (a hairline edge with a shadow falling in from the top and left). The gilt frame and corners are gone: a hairline plate. Same sigil knobs, fonts and colours as the other plugins; the Classic | Grimoire switch is hidden (not saved: the choice for other plugins is left alone).
+- Pages, parameters and presets unchanged. Frames 0 and 1 (war table, Codex) are untouched. Design: `docs/BOOK_II_REDESIGN.md`.
 
 ### UI review: design calls (2026-11-11, pushed; not built or auditioned yet)
 - **Sieve 1.5.2**: the empty picture before any sound shows a faint example (a hump taken out, a ring lifted) and "PLAY SOUND TO SEE IT WORK".
