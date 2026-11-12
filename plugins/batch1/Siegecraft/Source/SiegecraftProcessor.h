@@ -10,7 +10,6 @@ struct SiegecraftTraits
     static constexpr int kNumParams = sgc::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::siegecraft;
     static constexpr bool hasMemory = true;   // your sounds are saved with the session
-    static constexpr float kDefaultUiScale = 2.0f;   // opens twice as large
     static constexpr int kCeilingParam = sgc::pCeiling;
     static const sk::ParamInfo* params() { return sgc::kParams; }
     static const std::vector<sk::Preset>& presets() { return sgc::presets(); }

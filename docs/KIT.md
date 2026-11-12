@@ -85,7 +85,7 @@ engine).
 ## Plugins by type
 - Kit, war-table frame: Beastiary, Siegecraft, Haunt, Incant, Hearth,
   Weathercaller (Batch I; licensed).
-- Kit, Hand frame (`frame = 2`): Gauntlet, Castbound, Leviathan, Loot, Lich, Portal (Batch II, book 2); Beastiary, Siegecraft (Batch I, book 1); Descent, Legion, Inferno (Batch III, book 3); Liturgy, Harbinger (Batch IV, book 4). (Frame 1, the plain Codex, is now unused.)
+- Kit, Hand frame (`frame = 2`): Gauntlet, Castbound, Leviathan, Loot, Lich, Portal (Batch II, book 2); Beastiary, Siegecraft (Batch I, book 1); Legion, Inferno (Batch III, book 3); Liturgy, Harbinger (Batch IV, book 4). (Frame 1, the plain Codex, is now unused.)
 - Kit, cantrips: Gnomicide, Mimic, Bonecrawl, It's Coming, Goblin Gate,
   Bramble, Polymorph, Sir Longbody, Behemoth, Sieve, Sporedom.
 - Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall, Penrose, Changeling.

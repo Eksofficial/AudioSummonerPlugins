@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.3.1 | Leviathan | 1.8.1 |
 | Warband | 1.6.1 | Loot | 1.5.1 |
 | Beastiary | 1.7.0 | Lich | 1.11.2 |
-| Siegecraft | 1.13.1 | | |
+| Siegecraft | 1.13.2 | | |
 | Haunt | 1.4.1 | Portal | 1.7.1 |
 | Incant | 1.3.1 | Gnomicide | 1.6.1 |
 | Hearth | 1.5.1 | Mimic | 1.8.1 |
@@ -39,11 +39,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | GoblinGate | 1.5.1 |
 | | | Bramble | 1.3.1 |
 | | | Polymorph | 1.10.1 |
-| Descent | 1.5.1 | SirLongbody | 1.5.1 |
-| Legion | 2.7.1 | Corruption | 1.6.0 |
+| | | SirLongbody | 1.5.1 |
+| Legion | 2.7.2 | Corruption | 1.6.0 |
 | Inferno | 1.5.1 | Congregation | 1.7.0 |
 | Liturgy | 1.4.1 | Ono | 1.5.0 |
-| Harbinger | 1.9.1 | Grindstone | 1.5.0 |
+| Harbinger | 1.9.2 | Grindstone | 1.5.0 |
 | | | Tongues | 1.5.0 |
 | | | Ouroboros | 1.6.0 |
 | | | Farcall | 1.7.0 |
@@ -55,16 +55,23 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.6.0 |
 | | | Plate | 1.5.0 |
 | | | Undercroft | 1.4.0 |
-| | | Conflux | 1.10.1 |
+| | | Conflux | 1.10.2 |
 | | | Vessel | 1.4.0 |
 | DownmixCheck | 1.2.1 | Behemoth | 1.8.1 |
 | Loudmark | 1.3.1 | Sporedom | 1.4.1 |
 | Masonry | 1.5.1 | | |
 | Hollow | 1.3.1 | | |
 | Pan71 | 1.2.1 | Sieve | 1.6.1 |
-| Conjure | 1.8.0 | | |
+| Conjure | 1.8.1 | | |
 
 ## Changelog
+
+### Every plugin opens at the same size (2026-11-12)
+Conflux, Siegecraft, Legion, Harbinger and Conjure opened at twice their design size (`kDefaultUiScale = 2.0`); that default is gone, so every plugin opens at its design size (900 x 624 for the kit's big plugins). Projects that saved a size keep it, and you can still resize any window. Conflux (880 x 620) and Conjure (1040 x 700) have their own design sizes.
+- Conflux 1.10.2, Siegecraft 1.13.2, Legion 2.7.2, Conjure 1.8.1 Harbinger 1.9.2.
+
+### Descent removed (2026-11-12)
+Descent is dropped: its folder, its CMake line, its workflow input and job, its description, its REAPER and DAW_SETUP lines and its section in `BATCH3_PLUGINS.md` are gone (the source is in the git history). Book III is now Legion and Inferno (Inferno is out of the build). Build All now lists 45 plugins.
 
 ### Castbound 1.7.0: the window follows the Element; the map is clear (2026-11-12, not built or auditioned yet)
 - **Colour**: the single blue is gone. Each Element has its own four colours (Arcane violet and cyan, Fire ember and gold, Frost ice and lilac, Shadow indigo and magenta, Storm yellow-white and violet, Holy pale gold and rose) and the whole window re-tints when you change it (checked every 10 Hz). On the map, a thin red and cyan ghost (about 1 px either side, low alpha) sits behind the spell trail, target, projectile, impact rings and the stage timeline: a light chromatic aberration. Not applied to the big knob arcs or the title (kit code). Two Castbound windows open at once share the colours and take turns re-tinting; the popup menus keep the tint from when the window opened.

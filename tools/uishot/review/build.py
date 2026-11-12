@@ -10,7 +10,7 @@ os.makedirs(out + '/img', exist_ok=True)
 
 FAMILY = {}
 for fam, names in {
-  'kit': 'Beastiary Siegecraft Castbound Gauntlet Leviathan Lich Loot Portal Descent Legion Harbinger Liturgy Haunt Hearth Incant Inferno Weathercaller',
+  'kit': 'Beastiary Siegecraft Castbound Gauntlet Leviathan Lich Loot Portal Legion Harbinger Liturgy Haunt Hearth Incant Inferno Weathercaller',
   'rite': 'Conflux Vessel Changeling Congregation Corruption Farcall Grindstone Ono Ouroboros Penrose Plate Quarrel Undercroft Tongues Distance',
   'cantrip': 'Behemoth Bonecrawl Bramble Gnomicide GoblinGate Mimic Sieve SirLongbody Sporedom Wayfarer Alembic ItsComing Polymorph',
   'own': 'Matterize Warband Upmix71 Hollow Masonry Loudmark Pan71 DownmixCheck QuickSolo71',

@@ -444,7 +444,6 @@ namespace sk::motion
         if (is ("Loot"))          return { Style::stars,   20, 1.0f, 0.0f, false };    // glints on gold
         if (is ("Lich"))          return { Style::orbit,   14, 0.6f, 0.45f, false };   // souls circling
         if (is ("Portal"))        return { Style::orbit,   22, 1.5f, 0.1f, false };    // a swirl
-        if (is ("Descent"))       return { Style::ash,     20, 0.9f, 0.1f, false };    // ash falling down the stairs
         if (is ("Inferno"))       return { Style::embers,  26, 1.4f, 0.0f, false };    // rising fire
         if (is ("Legion"))        return { Style::dust,    18, 1.4f, 0.1f, false };    // dust of an army
         if (is ("Liturgy"))       return { Style::wisps,    6, 0.6f, 0.2f, false };    // incense

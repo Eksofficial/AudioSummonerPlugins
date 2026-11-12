@@ -6,7 +6,7 @@ The batch mark. Each book keeps the same ink, type, dials and sliders and change
 
 | | Book I | Book II | Book III | Book IV |
 |---|---|---|---|---|
-| Plugins | Beastiary, Siegecraft | Gauntlet, Castbound, Leviathan, Loot, Lich, Portal | Descent, Legion, Inferno | Liturgy, Harbinger |
+| Plugins | Beastiary, Siegecraft | Gauntlet, Castbound, Leviathan, Loot, Lich, Portal | Legion, Inferno | Liturgy, Harbinger |
 | `tint` (Grimoire) | `#3a1a14` oxblood | `#23202a` slate | `#2c2a14` olive | `#321a38` violet |
 | Wax (seal and ribbon) | `#c0503f` blood | `accent` brass | `#d9622e` ember | `fg` bone |
 | Ribbon end | square | swallow-tail | pointed | deep notch |

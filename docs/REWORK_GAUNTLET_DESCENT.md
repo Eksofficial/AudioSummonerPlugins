@@ -1,3 +1,5 @@
+> Descent was dropped on 2026-11-12; only the Gauntlet part of this file is live.
+
 # Rework designs: Gauntlet 2.0 and Descent 2.0
 
 Status: design only, nothing built. Both are rewritten **in place** (same
