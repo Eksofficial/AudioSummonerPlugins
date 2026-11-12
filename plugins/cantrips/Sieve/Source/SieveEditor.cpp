@@ -55,6 +55,21 @@ void SieveScene::render (sk::cantrip::Pix& px)
     const int base = 72;
     for (int x = 4; x < W - 4; ++x) px.set (x, base, rgb (0x4a6a74));
 
+    // before any sound arrives the picture is empty: show a faint example (a muddy hump taken out, a ring lifted) so it is clear what it does
+    bool idle = true;
+    for (int b = 0; b < Dsp::NB; ++b) if (level[(size_t) b] > 0.02f || std::abs (gain[(size_t) b]) > 0.1f) idle = false;
+    if (idle)
+    {
+        for (int b = 0; b < Dsp::NB; ++b)
+        {
+            const int x = 8 + b * 8;
+            const int lh = (int) std::lround ((0.34f + 0.2f * std::sin ((float) b * 0.55f)) * 54.0f);
+            px.rect (x, 122 - lh, 6, lh, rgb (0x15262d));
+            if (b >= 5 && b <= 9) px.rect (x, base + 1, 6, 4 + (b == 7 ? 8 : (b == 6 || b == 8 ? 5 : 0)), rgb (0x4a2a1c));
+            if (b == 17 || b == 18) px.rect (x, base - 10, 6, 10, rgb (0x4a4426));
+        }
+        px.text ("PLAY SOUND TO SEE IT WORK", 36, 40, rgb (0x3f5560));
+    }
     for (int b = 0; b < Dsp::NB; ++b)
     {
         const int x = 8 + b * 8;

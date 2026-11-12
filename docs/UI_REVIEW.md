@@ -54,3 +54,13 @@ Nothing here touches DSP, parameters or presets: only layout, drawing and labels
 | Behemoth hash2 unsigned (undefined behaviour made an optimised build hang) | BehemothEditor.cpp |
 | Rite main buttons 12.5 px (was 11.5, wide tracking), status line 11 px | SkRite.h |
 | Conflux title fitted; Tongues blurb two lines; Matterize credit right of Delta; Gauntlet baseline stops at x 424 | ConfluxEditor.cpp, TonguesEditor.cpp, MatterizeEditor.cpp, GauntletEditor.cpp |
+
+## Design calls (2026-11-11)
+| Finding | Call |
+|---|---|
+| Sieve empty display | Done: faint example plus a hint line (SieveEditor.cpp) |
+| Corruption sun too bright | Done: 28% darker (CorruptionEditor.cpp) |
+| Vessel gauge markings | Not done: the liquid height has no defined dB scale; labels would be false. Needs the DSP to say what the height means |
+| Wayfarer black band | Not a design problem: the ground is textured (WayfarerEditor.cpp); the band is the first frame before the scene is built. Check in a DAW |
+| Legion 8 tabs | Kept: the labels already shrink to fit. A second tab row costs 28 px of the left page. Revisit with the Book II rebuild |
+| Portal / kit primary button, Leviathan balance, Harbinger density | Folded into the Book II redesign (docs/BOOK_II_REDESIGN.md) rather than patched one by one |

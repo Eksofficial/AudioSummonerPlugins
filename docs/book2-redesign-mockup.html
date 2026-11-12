@@ -1,0 +1,269 @@
+<title>Book II Redesign</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=IM+Fell+English+SC&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Concept: a calm, tactile chassis with dark glass set into it. The page is the review surface; the artboard is the plugin.
+   Page tokens are neutral; the artboard carries two themes (Pale, taken from the reference; Dusk, the Grimoire soot with ember). */
+:root{--pg:#101318;--pg2:#171b22;--pgline:#2a303b;--pgfg:#e4e8ef;--pgmuted:#98a1b1;--pgaccent:#8f7cff;color-scheme:dark}
+*{box-sizing:border-box}
+html{background:var(--pg)}
+body{margin:0;background:var(--pg);color:var(--pgfg);font:400 15px/1.55 "DM Sans",system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 64px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:34px} h2{font-size:21px} h3{font-size:16px}
+p{margin:0;max-width:70ch;color:var(--pgmuted)}
+.lead{color:var(--pgfg);font-size:17px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:var(--pg2);border:1px solid var(--pgline);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.card b{font-weight:600;color:var(--pgfg)}
+.tools{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--pgline);border-radius:8px;overflow:hidden}
+.seg button{background:var(--pg2);border:0;padding:6px 14px;color:var(--pgmuted);cursor:pointer;font:inherit}
+.seg button[aria-pressed=true]{background:var(--pgaccent);color:#0c0a18}
+:focus-visible{outline:2px solid var(--pgaccent);outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--pgline);vertical-align:top}
+th{color:var(--pgmuted);font-weight:500}
+.scroll{overflow-x:auto}
+.stage{overflow:auto;padding:10px 0}
+/* ---------------- the artboard (900 x 624, scaled by --s) ---------------- */
+.board{--s:1;width:calc(900px*var(--s));height:calc(624px*var(--s));position:relative;margin:0 auto}
+.plug{position:absolute;left:0;top:0;width:900px;height:624px;transform:scale(var(--s));transform-origin:0 0;border-radius:18px;overflow:hidden;font-family:"DM Sans",system-ui,sans-serif;
+  background:var(--c-chassis);color:var(--c-text);box-shadow:0 30px 60px rgba(0,0,0,.45),inset 0 1px 0 var(--c-hi)}
+.plug[data-theme=pale]{--c-ground:#b9cbdd;--c-chassis:#e9eff8;--c-plate:#d5e0f1;--c-plate2:#e2eaf6;--c-hi:#fff;--c-shadow:rgba(120,140,180,.38);--c-text:#46537a;--c-dim:#7d89ab;--c-head:#2a2e4a;--c-headtext:#e8ecff;--c-accent:#7a5cff;--c-accent2:#35c2a8;--c-glass:#0f1328;--c-glass2:#1a2040;--c-knob1:#ffffff;--c-knob2:#d9e0ef;--c-track:#2a2e4a;--c-line:#c3d0e6}
+.plug[data-theme=dusk]{--c-ground:#0c0809;--c-chassis:#1a1316;--c-plate:#241a1d;--c-plate2:#2b2024;--c-hi:rgba(255,255,255,.06);--c-shadow:rgba(0,0,0,.55);--c-text:#e8dfcd;--c-dim:#a8977c;--c-head:#120d0f;--c-headtext:#e8dfcd;--c-accent:#d9622e;--c-accent2:#c9a46a;--c-glass:#0b0708;--c-glass2:#1d1210;--c-knob1:#efe6d4;--c-knob2:#a99d86;--c-track:#3a2a26;--c-line:#3a2a26}
+.plug .hd{position:absolute;left:0;right:0;top:0;height:64px;display:flex;align-items:center;gap:14px;padding:0 20px 0 24px}
+.seal{width:40px;height:40px;flex:none}
+.name{font:400 25px "IM Fell English SC",Georgia,serif;letter-spacing:.04em;color:var(--c-head)}
+.plug[data-theme=dusk] .name{color:var(--c-text)}
+.book{font:500 10px "DM Sans";letter-spacing:.18em;color:var(--c-dim);text-transform:uppercase;margin-top:6px}
+.pill{background:var(--c-plate);border-radius:12px;padding:8px 14px;box-shadow:inset 0 2px 4px var(--c-shadow),0 1px 0 var(--c-hi);color:var(--c-text);display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.preset{flex:1;max-width:300px;margin-left:12px;font-size:14px}
+.hbtn{width:34px;height:34px;border-radius:10px;background:var(--c-plate2);box-shadow:0 3px 6px var(--c-shadow),inset 0 1px 0 var(--c-hi);display:grid;place-items:center;font-size:14px;color:var(--c-text);border:0;cursor:pointer}
+.hbtn.on{background:var(--c-accent);color:#fff}
+.byp{width:auto;padding:0 14px;font-weight:600;font-size:12px;letter-spacing:.08em}
+.mods{position:absolute;left:0;top:64px;width:566px;bottom:34px;padding:6px 14px 0 52px;display:flex;flex-direction:column;gap:10px}
+.mod{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:14px;background:var(--c-plate2);box-shadow:0 6px 14px var(--c-shadow),inset 0 1px 0 var(--c-hi);overflow:hidden;position:relative;transition:opacity .2s}
+.mod.off{opacity:.5} .mod.dim{opacity:.4}
+.mh{height:34px;display:flex;align-items:center;gap:8px;padding:0 8px 0 6px;background:var(--c-head);color:var(--c-headtext)}
+.pw{width:24px;height:24px;border-radius:7px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);display:grid;place-items:center;cursor:pointer;color:var(--c-headtext);font-size:12px;padding:0}
+.pw.on{background:var(--c-accent);border-color:transparent}
+.mt{font-size:14px;font-weight:500;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt small{opacity:.6;font-weight:400;margin-left:8px;font-size:12px}
+.ms{display:flex;gap:4px}
+.ms button{width:24px;height:24px;border-radius:7px;border:0;background:rgba(255,255,255,.1);color:var(--c-headtext);font:600 11px "DM Sans";cursor:pointer;padding:0}
+.ms button[aria-pressed=true]{background:var(--c-accent);color:#fff}
+.mb{flex:1;min-height:0;display:flex;align-items:center;gap:6px;padding:6px 10px}
+.knob{display:flex;flex-direction:column;align-items:center;gap:1px;width:76px;flex:none;cursor:ns-resize;user-select:none;touch-action:none}
+.well{width:60px;height:56px;border-radius:12px;background:var(--c-plate);box-shadow:inset 0 2px 5px var(--c-shadow),0 1px 0 var(--c-hi);display:grid;place-items:center}
+.knob svg{width:52px;height:52px;overflow:visible}
+.kl{font-size:12px;color:var(--c-text)}
+.kv{font:400 10px "JetBrains Mono",monospace;color:var(--c-dim);height:12px}
+.led{position:absolute;right:6px;top:5px;width:7px;height:7px;border-radius:50%;background:var(--c-accent2);box-shadow:0 0 6px var(--c-accent2)}
+.mg{flex:1;min-width:0;height:100%;border-radius:10px;background:var(--c-glass);box-shadow:inset 0 2px 8px rgba(0,0,0,.6),0 1px 0 var(--c-hi);overflow:hidden;margin-left:4px}
+.mg svg{width:100%;height:100%;display:block}
+.rail{position:absolute;left:0;top:64px;width:54px;bottom:34px;pointer-events:none}
+.rail svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.right{position:absolute;right:16px;top:70px;width:300px;bottom:34px;display:flex;flex-direction:column;gap:10px}
+.glass{flex:1;min-height:0;border-radius:14px;background:radial-gradient(120% 90% at 50% 0%,var(--c-glass2),var(--c-glass));box-shadow:inset 0 2px 10px rgba(0,0,0,.7),0 1px 0 var(--c-hi),0 6px 14px var(--c-shadow);position:relative;overflow:hidden}
+.glass svg{position:absolute;inset:0;width:100%;height:100%}
+.gt{position:absolute;left:12px;top:9px;font:400 10px "JetBrains Mono",monospace;color:#8f9bd1;letter-spacing:.1em;text-transform:uppercase}
+.master{height:132px;border-radius:14px;background:var(--c-plate2);box-shadow:0 6px 14px var(--c-shadow),inset 0 1px 0 var(--c-hi);padding:8px 10px;display:flex;align-items:center;gap:4px;position:relative}
+.master .knob{width:64px}
+.tog{display:flex;flex-direction:column;align-items:center;gap:3px;width:42px;cursor:pointer;border:0;background:none;padding:0;color:var(--c-text);font:400 11px "DM Sans"}
+.tog i{width:22px;height:46px;border-radius:11px;background:var(--c-plate);box-shadow:inset 0 2px 5px var(--c-shadow);position:relative}
+.tog i::after{content:"";position:absolute;left:2px;right:2px;top:2px;height:22px;border-radius:10px;background:linear-gradient(var(--c-knob1),var(--c-knob2));box-shadow:0 2px 4px var(--c-shadow);transition:transform .15s}
+.tog[aria-pressed=true] i{background:var(--c-accent)} .tog[aria-pressed=true] i::after{transform:translateY(20px)}
+.ft{position:absolute;left:0;right:0;bottom:0;height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:11px;white-space:pre;color:var(--c-dim)}
+.ft em{font:italic 11px "IM Fell English SC",Georgia,serif;letter-spacing:.02em}
+.sw{display:flex;gap:2px;background:var(--c-plate);border-radius:8px;padding:2px;box-shadow:inset 0 1px 3px var(--c-shadow)}
+.sw span{padding:2px 8px;border-radius:6px;font-size:11px}
+.sw span.on{background:var(--c-accent);color:#fff}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:10px">
+    <h1>Book II, rebuilt as a chassis</h1>
+    <p class="lead">Book II is now a pale, tactile chassis with a dark glass set into it. The glass carries the plugin's own picture (the highway, the target, the sea). Everything you operate sits on calm plates around it, as modules you can switch, mute and solo.</p>
+  </header>
+
+  <section class="grid3" aria-label="Philosophy">
+    <div class="card"><h3>1. The glass is the magic</h3><p>One dark glass per plugin holds the signature picture. The rest of the window is quiet, so the picture reads first and the controls never fight it.</p></div>
+    <div class="card"><h3>2. A chain you can see</h3><p>Pages become modules: a strip with power, name, mute and solo, four knobs and a small glass. Stages that feed each other are patched with cables, so signal flow is on screen.</p></div>
+    <div class="card"><h3>3. One knob, one grammar</h3><p>Every control is a soft knob, a tall switch or a pill. Drag a knob and its value shows; nothing hides on a tab, and nothing is smaller than 11 px.</p></div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:14px" aria-label="Live mockup">
+    <div class="tools">
+      <div class="seg" id="plugSeg" role="group" aria-label="Plugin"></div>
+      <div class="seg" id="themeSeg" role="group" aria-label="Chassis"></div>
+      <span style="color:var(--pgmuted);font-size:13px">Drag a knob up and down. Power, M and S work. The cables follow the modules.</span>
+    </div>
+    <div class="stage"><div class="board" id="board"></div></div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2>What changes from today</h2>
+    <div class="scroll"><table>
+      <tr><th></th><th>Book II today</th><th>Book II chassis</th></tr>
+      <tr><td>Philosophy</td><td>A grimoire: pages left, a map right, gilt corners.</td><td>An instrument: a chassis, a glass, and modules.</td></tr>
+      <tr><td>Navigation</td><td>4 to 8 bookmark tabs per plugin; controls change under them.</td><td>No tabs. Each stage is a module on screen; a small set of master controls sits under the glass.</td></tr>
+      <tr><td>Signal flow</td><td>Implied by page order.</td><td>Jacks and cables between modules; power, mute and solo per stage.</td></tr>
+      <tr><td>Type</td><td>8 to 9 px labels, dim on dark.</td><td>12 px labels, 10 px mono values (only while touched), on 4.5:1 contrast plates.</td></tr>
+      <tr><td>Colour</td><td>Per-plugin accent on soot.</td><td>One chassis, one accent, one second colour for LEDs. Dusk keeps the Grimoire soot and ember for anyone who wants it.</td></tr>
+      <tr><td>Depth</td><td>Hairlines only.</td><td>Soft raised plates and inset wells, drawn once into cached images (not painted per frame).</td></tr>
+      <tr><td>Window</td><td>900 × 624.</td><td>900 × 624 kept; scales in half steps like the Cantrips.</td></tr>
+    </table></div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2>Where each Book II plugin lands</h2>
+    <div class="scroll"><table>
+      <tr><th>Plugin</th><th>Modules (left)</th><th>Glass (right)</th><th>Master row</th></tr>
+      <tr><td>Gauntlet</td><td>Wisp, Well, Brazier, Bones (one module per lane: power, strength, band, mix)</td><td>The highway, notes, streak HUD</td><td>Familiar, Dry/Wet, Output; Prediction and Lock as switches</td></tr>
+      <tr><td>Castbound</td><td>Element, Your sound, Casting, Path (four modules)</td><td>The target field and the charge / flight / aura strip</td><td>Power, Charge, Flight, Impact, Aura become the module knobs; Output and Mix stay</td></tr>
+      <tr><td>Leviathan</td><td>Water, Life, Encounter, Space</td><td>The sea, the creature, the depth scale</td><td>Submerge, Depth, Muffle moves to Water; Output and Mix stay</td></tr>
+      <tr><td>Loot</td><td>Kind, Layers, Tuning, Trigger</td><td>The card and its curve</td><td>Rarity, Step, Chime, Sparkle, Shine as the module knobs</td></tr>
+      <tr><td>Lich</td><td>Body, Voices, Spells, Beyond</td><td>The rune field and the cone</td><td>Pitch, Throat, Growl, Doubles, Dead</td></tr>
+      <tr><td>Portal</td><td>Mode, Motion, Teleport, The crossing</td><td>The gate and the two realms</td><td>Crossing, Warp, Height, Room, Loop</td></tr>
+    </table></div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2>What it costs to build</h2>
+    <div class="grid3">
+      <div class="card"><b>A new, opt-in frame</b><p>A second Codex frame in the kit (<code>SkBook2.h</code>): Module, Jack and cable, Glass, SoftKnob, SoftSwitch. Existing plugins stay as they are until each is ported.</p></div>
+      <div class="card"><b>One font</b><p>A clean sans (DM Sans, SIL OFL) added to <code>Common/Fonts</code> for labels. IM Fell SC stays for the name and seal.</p></div>
+      <div class="card"><b>Paint cost</b><p>Soft shadows are drawn once into images at each size, not every frame, so the live glass keeps its budget.</p></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const CFG = {
+ gauntlet:{name:'Gauntlet', glass:'highway', gtitle:'highway', preset:'Init', mods:[
+   {t:'Wisp',s:'echo throws · highs',k:[['Strength',.55,'55 %'],['Band',.7,'7000 Hz'],['Mix',1,'100 %'],['Throw',.4,'1/8']],g:'echo'},
+   {t:'Well',s:'resonant sweep · sustain',k:[['Depth',.75,'75 %'],['Resonance',.4,'40 %'],['Strength',.5,'50 %'],['Band',.3,'300 Hz']],g:'sweep'},
+   {t:'Brazier',s:'heat · lows',k:[['Heat',.5,'tube'],['Drive',.45,'45 %'],['Below',.3,'150 Hz'],['Mix',1,'100 %']],g:'heat'},
+   {t:'Bones',s:'stutter · mids',k:[['Rate',.5,'1/16'],['Strength',.5,'50 %'],['Around',.55,'1000 Hz'],['Mix',1,'100 %']],g:'gate'}],
+   master:[['Familiar',.6,'60 %'],['Dry/Wet',1,'100 %'],['Output',.5,'0.0 dB']], togs:['Prediction','Lock'], foot:['TEMPO  120','LATENCY  1 beat','SCORE  0']},
+ castbound:{name:'Castbound', glass:'target', gtitle:'target field', preset:'Arcane Bolt', mods:[
+   {t:'Element',s:'arcane',k:[['Pitch',.5,'0 st'],['Tone',.6,'60 %'],['Heat',.3,'30 %'],['Mix',1,'100 %']],g:'sweep'},
+   {t:'Your sound',s:'built-in spark',k:[['Start',0,'0 ms'],['Length',.6,'0.6 s'],['Gain',.7,'-3 dB'],['Fade',.2,'20 ms']],g:'echo'},
+   {t:'Casting',s:'button',k:[['Power',.6,'60 %'],['Charge',.5,'1.2 s'],['Flight',.4,'0.8 s'],['Impact',.6,'60 %']],g:'heat'},
+   {t:'Path',s:'drag the target',k:[['Distance',.4,'20 m'],['Bearing',.5,'0°'],['Aura',.5,'2.5 s'],['Width',.8,'80 %']],g:'gate'}],
+   master:[['Dry/Wet',1,'100 %'],['Output',.5,'0.0 dB'],['Ceiling',.9,'-1 dB']], togs:['Input hits','Lock'], foot:['ELEMENT  Arcane','SOUND  Built-in spark','SPELL  ready']},
+ leviathan:{name:'Leviathan', glass:'sea', gtitle:'the abyss', preset:'The Abyss', mods:[
+   {t:'Water',s:'pressure',k:[['Submerge',1,'100 %'],['Depth',.4,'20 m'],['Muffle',.6,'60 %'],['Pump',.3,'30 %']],g:'sweep'},
+   {t:'Life',s:'whales · creature',k:[['Whales',.3,'30 %'],['Creature',.4,'40 %'],['Tail',.3,'3.0 s'],['Call',.5,'50 %']],g:'echo'},
+   {t:'Encounter',s:'call a whale',k:[['Size',.6,'60 %'],['Distance',.5,'50 m'],['Pitch',.4,'-4 st'],['Mix',.8,'80 %']],g:'heat'},
+   {t:'Space',s:'the abyss',k:[['Room',.7,'70 %'],['Decay',.6,'3.0 s'],['Dark',.4,'40 %'],['Width',.9,'90 %']],g:'gate'}],
+   master:[['Dry/Wet',1,'100 %'],['Output',.5,'0.0 dB'],['Ceiling',.9,'-1 dB']], togs:['Lock','Binaural'], foot:['DEPTH  20 m','SPACE  The Abyss','CREATURE  Drowned Choir']}
+};
+const SEAL = c => `<svg class="seal" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="${c}" stroke-width="1.6"/><circle cx="20" cy="20" r="12.5" fill="none" stroke="${c}" stroke-width="1" stroke-dasharray="2 3"/><path d="M20 10 L27 28 H13 Z" fill="none" stroke="${c}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+function art(kind, w, h){
+  const g = (id, a, b) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+  if (kind === 'echo') return `<svg viewBox="0 0 220 70" preserveAspectRatio="none"><path d="M0 44 C20 10 40 60 70 34 S120 4 150 36 S200 60 220 30" fill="none" style="stroke:var(--c-accent)" stroke-width="2"/><path d="M0 50 C20 30 50 62 80 46 S130 26 160 46 S205 56 220 44" fill="none" stroke="#35c2a8" stroke-width="1.5" opacity=".9"/><path d="M0 56 C30 52 60 58 90 54 S160 50 220 54" fill="none" stroke="#f2e45c" stroke-width="1.2" opacity=".8"/></svg>`;
+  if (kind === 'sweep') return `<svg viewBox="0 0 220 70" preserveAspectRatio="none"><path d="M0 58 C30 58 40 20 70 20 S110 52 140 30 S190 8 220 10" fill="none" style="stroke:var(--c-accent)" stroke-width="2"/><path d="M0 66 L220 66" stroke="#2f3763" stroke-width="1"/><circle cx="140" cy="30" r="3" fill="#f2e45c"/></svg>`;
+  if (kind === 'heat') return `<svg viewBox="0 0 220 70" preserveAspectRatio="none"><path d="M10 60 L60 60 Q70 10 90 10 T130 60 L210 60" fill="none" stroke="#ff7a5c" stroke-width="2"/><path d="M10 60 L60 60 Q70 30 90 30 T130 60" fill="rgba(255,122,92,.18)" stroke="none"/></svg>`;
+  return `<svg viewBox="0 0 220 70" preserveAspectRatio="none"><path d="M0 60 L40 60 L40 20 L70 20 L70 60 L110 60 L110 30 L150 30 L150 60 L190 60 L190 14 L220 14" fill="none" style="stroke:var(--c-accent)" stroke-width="2"/><path d="M40 20 H70 V60 H40Z" fill="rgba(122,92,255,.2)"/></svg>`;
+}
+function glassBig(kind){
+  if (kind === 'highway'){
+    const lanes = ['#9fb4ff','#6fe0c8','#ff9a6a','#f2e45c'];
+    let s = `<svg viewBox="0 0 300 330"><defs><radialGradient id="gl" cx=".5" cy=".3" r=".7"><stop offset="0" stop-color="#f2c26a" stop-opacity=".28"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><rect width="300" height="330" fill="url(#gl)"/>`;
+    s += `<path d="M70 30 L230 30 L285 250 L15 250 Z" fill="none" stroke="#3a4276" stroke-width="1"/>`;
+    for (let i = 1; i < 4; i++) s += `<path d="M${70+i*40} 30 L${15+i*67.5} 250" stroke="#2f3763" stroke-width="1"/>`;
+    const notes=[[0,.2],[1,.45],[2,.7],[3,.3],[1,.85],[2,.15],[0,.6]];
+    notes.forEach(([l,d])=>{const y=30+d*220,x0=70+l*40+20+(d*(15+l*67.5+33.75-70-l*40-20)),r=3+d*6;s+=`<circle cx="${x0}" cy="${y}" r="${r}" fill="none" stroke="${lanes[l]}" stroke-width="2"/>`});
+    s += `<path d="M10 250 L290 250" stroke="#f2c26a" stroke-width="3"/>`;
+    lanes.forEach((c,i)=>{s+=`<circle cx="${52+i*65}" cy="292" r="14" fill="none" stroke="${c}" stroke-width="1.5"/><text x="${52+i*65}" y="297" text-anchor="middle" fill="${c}" font-family="JetBrains Mono" font-size="12">${'DFJK'[i]}</text>`});
+    s += `<text x="12" y="48" fill="#8f9bd1" font-family="JetBrains Mono" font-size="9">STREAK 0   FURY 1/8   AHEAD 1 BEAT</text></svg>`; return s;
+  }
+  if (kind === 'target'){
+    let s = `<svg viewBox="0 0 300 330"><g fill="none" stroke="#3a4276">`;
+    [40,80,120,150].forEach(r=>s+=`<circle cx="150" cy="190" r="${r}" stroke-dasharray="${r<100?'':'3 5'}"/>`);
+    s += `</g><path d="M150 190 C170 150 210 120 232 80" style="stroke:var(--c-accent)" stroke-width="2" fill="none" stroke-dasharray="4 5"/><circle cx="232" cy="80" r="12" fill="none" stroke="#f2c26a" stroke-width="2"/><circle cx="232" cy="80" r="3" fill="#f2c26a"/><path d="M150 176 L160 198 H140Z" fill="#7a5cff"/><text x="150" y="220" text-anchor="middle" fill="#8f9bd1" font-family="JetBrains Mono" font-size="9">YOU</text><rect x="20" y="296" width="260" height="8" rx="4" fill="#232a55"/><rect x="20" y="296" width="90" height="8" rx="4" fill="#7a5cff"/><rect x="110" y="296" width="70" height="8" rx="4" fill="#35c2a8"/><rect x="180" y="296" width="60" height="8" rx="4" fill="#f2c26a"/></svg>`; return s;
+  }
+  return `<svg viewBox="0 0 300 330"><defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c6f86"/><stop offset=".7" stop-color="#0d2c46"/><stop offset="1" stop-color="#07111f"/></linearGradient></defs><rect width="300" height="330" fill="url(#sea)" opacity=".85"/><path d="M0 40 C40 30 80 50 120 40 S220 30 300 42" fill="none" stroke="#8fe0f0" stroke-width="1.5" opacity=".7"/><path d="M60 190 C90 150 170 150 210 185 C230 200 250 190 262 178 C262 200 245 222 220 222 C170 235 100 232 60 190Z" fill="#06121e" opacity=".9"/><circle cx="104" cy="186" r="2.2" fill="#8fe0f0"/><g stroke="#2d6f8a" stroke-width="1"><path d="M12 80H40M12 140H40M12 200H40M12 260H40"/></g><g fill="#7fb7c9" font-family="JetBrains Mono" font-size="9"><text x="44" y="83">0 m</text><text x="44" y="143">50</text><text x="44" y="203">100</text><text x="44" y="263">200</text></g></svg>`;
+}
+function knobSVG(v){
+  const a0=135, sp=270, cx=26, cy=26, r=22, pt=(f,rr=r)=>{const a=(a0+sp*f)*Math.PI/180;return[cx+rr*Math.cos(a),cy+rr*Math.sin(a)]};
+  const [sx,sy]=pt(0),[ex,ey]=pt(1),[vx,vy]=pt(v),big=sp*v>180?1:0,[ix,iy]=pt(v,11),[ox,oy]=pt(v,17);
+  return `<svg viewBox="0 0 52 52"><defs><radialGradient id="kb" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="var(--c-knob1)"/><stop offset="1" stop-color="var(--c-knob2)"/></radialGradient></defs>
+  <path d="M${sx} ${sy}A${r} ${r} 0 1 1 ${ex} ${ey}" fill="none" stroke="var(--c-track)" stroke-width="3" stroke-linecap="round"/>
+  ${v>0.005?`<path d="M${sx} ${sy}A${r} ${r} 0 ${big} 1 ${vx} ${vy}" fill="none" stroke="var(--c-accent)" stroke-width="3" stroke-linecap="round"/>`:''}
+  <circle cx="${cx}" cy="${cy}" r="16" fill="url(#kb)" style="filter:drop-shadow(0 3px 3px var(--c-shadow))"/>
+  <line x1="${ix}" y1="${iy}" x2="${ox}" y2="${oy}" stroke="var(--c-accent)" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+}
+const state = {plug:'gauntlet', theme:'pale', mute:{}, solo:{}, off:{}};
+function mk(h){const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild}
+function build(){
+  const c = CFG[state.plug], board = document.getElementById('board');
+  const dark = state.theme === 'dusk';
+  board.innerHTML = '';
+  const plug = mk(`<div class="plug" data-theme="${state.theme}">
+    <div class="hd">${SEAL(dark ? '#d9622e' : '#2a2e4a')}<div><div class="name">${c.name}</div><div class="book">Book II</div></div>
+      <div class="pill preset"><span>${c.preset}</span><span>⌄</span></div><span style="flex:1"></span>
+      <button class="hbtn" aria-label="Undo">↶</button><button class="hbtn" aria-label="Redo">↷</button><button class="hbtn byp" aria-pressed="false">BYPASS</button><button class="hbtn" aria-label="Help">?</button></div>
+    <div class="rail"><svg id="cables"></svg></div>
+    <div class="mods" id="mods"></div>
+    <div class="right"><div class="glass"><div class="gt">${c.gtitle}</div>${glassBig(c.glass)}</div><div class="master" id="master"></div></div>
+    <div class="ft"><span>${c.foot.join('     ')}</span><div class="sw"><span class="${dark?'':'on'}">Pale</span><span class="${dark?'on':''}">Dusk</span></div><em>Made by Audio Summoner, with the help of AI | v2.0</em></div></div>`);
+  board.append(plug);
+  const mods = plug.querySelector('#mods');
+  c.mods.forEach((m, i) => {
+    const el = mk(`<div class="mod" data-i="${i}"><i class="led"></i><div class="mh"><button class="pw on" aria-label="Power ${m.t}" aria-pressed="true">⏻</button><div class="mt">${m.t}<small>${m.s}</small></div><div class="ms"><button aria-pressed="false" data-m="M" aria-label="Mute ${m.t}">M</button><button aria-pressed="false" data-m="S" aria-label="Solo ${m.t}">S</button></div></div><div class="mb"></div></div>`);
+    const mb = el.querySelector('.mb');
+    m.k.forEach(k => mb.append(knobEl(k)));
+    const gl = mk(`<div class="mg">${art(m.g)}</div>`); mb.append(gl);
+    el.querySelector('.pw').onclick = e => { state.off[i] = !state.off[i]; e.currentTarget.classList.toggle('on', !state.off[i]); e.currentTarget.setAttribute('aria-pressed', String(!state.off[i])); refresh(plug); };
+    el.querySelectorAll('.ms button').forEach(b => b.onclick = () => { const k = b.dataset.m === 'M' ? state.mute : state.solo; k[i] = !k[i]; b.setAttribute('aria-pressed', String(!!k[i])); refresh(plug); });
+    mods.append(el);
+  });
+  const master = plug.querySelector('#master');
+  c.master.forEach(k => master.append(knobEl(k)));
+  c.togs.forEach(t => { const b = mk(`<button class="tog" aria-pressed="false"><i></i>${t}</button>`); b.onclick = () => b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); master.append(b); });
+  plug.querySelector('.byp').onclick = e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', String(on)); e.currentTarget.classList.toggle('on', on); };
+  plug.querySelectorAll('.sw span').forEach((s, i) => s.onclick = () => { state.theme = i ? 'dusk' : 'pale'; syncSeg(); build(); });
+  refresh(plug); requestAnimationFrame(() => cables(plug)); scale();
+}
+function knobEl([label, v, txt]){
+  const el = mk(`<div class="knob" tabindex="0" role="slider" aria-label="${label}" aria-valuemin="0" aria-valuemax="1" aria-valuenow="${v}"><div class="well">${knobSVG(v)}</div><div class="kl">${label}</div><div class="kv">${txt}</div></div>`);
+  let val = v, y0 = 0, v0 = 0;
+  const set = n => { val = Math.max(0, Math.min(1, n)); el.querySelector('.well').innerHTML = knobSVG(val); el.setAttribute('aria-valuenow', val.toFixed(2)); el.querySelector('.kv').textContent = Math.round(val * 100) + ' %'; };
+  el.addEventListener('pointerdown', e => { y0 = e.clientY; v0 = val; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', e => { if (el.hasPointerCapture(e.pointerId)) set(v0 + (y0 - e.clientY) / (150 * (parseFloat(getComputedStyle(document.querySelector('.plug')).transform.split(',')[0].slice(7)) || 1))); });
+  el.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowRight') set(val + .05); if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') set(val - .05); });
+  return el;
+}
+function refresh(plug){
+  const any = Object.values(state.solo).some(Boolean);
+  plug.querySelectorAll('.mod').forEach(m => { const i = m.dataset.i; m.classList.toggle('off', !!state.off[i] || !!state.mute[i]); m.classList.toggle('dim', any && !state.solo[i] && !state.off[i]); m.querySelector('.led').style.opacity = state.off[i] || state.mute[i] ? .25 : 1; });
+  cables(plug);
+}
+function cables(plug){
+  const svg = plug.querySelector('#cables'), base = plug.querySelector('.rail').getBoundingClientRect(), sc = base.width / 54 || 1;
+  const mods = [...plug.querySelectorAll('.mod')], dark = state.theme === 'dusk';
+  const pos = m => { const r = m.getBoundingClientRect(); return { top: (r.top - base.top) / sc, h: r.height / sc }; };
+  let out = '';
+  const jack = (y, on) => `<circle cx="34" cy="${y}" r="9" fill="${dark?'#241a1d':'#e2eaf6'}" style="filter:drop-shadow(0 2px 3px var(--c-shadow))"/><circle cx="34" cy="${y}" r="5.5" fill="${on?(dark?'#3a2a26':'#2a2e4a'):'#8a93ad'}"/>`;
+  const cableC = dark ? '#c9a46a' : '#3d3470';
+  mods.forEach((m, i) => {
+    const p = pos(m), yi = p.top + 20, yo = p.top + p.h - 22, live = !(state.off[m.dataset.i] || state.mute[m.dataset.i]);
+    out += jack(yi, live) + jack(yo, live);
+    if (i < mods.length - 1) { const q = pos(mods[i + 1]), yn = q.top + 20, ex = 5 + (i % 2) * 5;
+      out += `<path d="M34 ${yo} C${ex} ${yo+10}, ${ex} ${yn-10}, 34 ${yn}" fill="none" stroke="${cableC}" stroke-width="4.5" stroke-linecap="round" opacity="${live?1:.35}" style="filter:drop-shadow(0 3px 3px var(--c-shadow))"/>`; }
+  });
+  svg.setAttribute('viewBox', `0 0 54 ${base.height / sc}`); svg.innerHTML = out;
+}
+function syncSeg(){
+  const ps = document.getElementById('plugSeg'), ts = document.getElementById('themeSeg');
+  ps.replaceChildren(...Object.entries(CFG).map(([k, v]) => { const b = mk(`<button aria-pressed="${state.plug === k}">${v.name}</button>`); b.onclick = () => { state.plug = k; state.mute = {}; state.solo = {}; state.off = {}; syncSeg(); build(); }; return b; }));
+  ts.replaceChildren(...[['pale', 'Pale chassis'], ['dusk', 'Dusk (Grimoire)']].map(([k, n]) => { const b = mk(`<button aria-pressed="${state.theme === k}">${n}</button>`); b.onclick = () => { state.theme = k; syncSeg(); build(); }; return b; }));
+}
+function scale(){ const b = document.getElementById('board'), w = Math.min(900, b.parentElement.clientWidth - 4); b.style.setProperty('--s', (w / 900).toFixed(3)); const p = document.querySelector('.plug'); if (p) cables(p); }
+addEventListener('resize', scale);
+syncSeg(); build();
+</script>

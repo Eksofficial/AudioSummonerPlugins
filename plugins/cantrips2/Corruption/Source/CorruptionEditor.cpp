@@ -136,7 +136,7 @@ void CorruptionStage::draw (juce::Graphics& g)
     // the sun, and the dark disc that eats it
     const float e = juce::jlimit (0.0f, 1.0f, cn / 0.84f);
     const float ease = e * e * (3.0f - 2.0f * e);
-    const auto sunCol = bone.interpolatedWith (sick, juce::jlimit (0.0f, 1.0f, wSm[0] * 0.8f));
+    const auto sunCol = bone.darker (0.28f).interpolatedWith (sick, juce::jlimit (0.0f, 1.0f, wSm[0] * 0.8f));   // a little softer: it was the brightest thing on any Rite
     glow (g, c, Re * 2.4f, P.glow, (0.30f - 0.2f * ease) + 0.25f * levelSm);
     g.setGradientFill (juce::ColourGradient (sunCol, c.x - Re * 0.3f, c.y - Re * 0.3f, sunCol.darker (0.55f), c.x + Re, c.y + Re, true));
     g.fillEllipse (c.x - Re, c.y - Re, Re * 2.0f, Re * 2.0f);

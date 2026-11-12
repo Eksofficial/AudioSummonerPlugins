@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.2.0 |
 | | | Polymorph | 1.9.0 |
 | Descent | 1.4.0 | SirLongbody | 1.4.0 |
-| Legion | 2.6.0 | Corruption | 1.6.1 |
+| Legion | 2.6.0 | Corruption | 1.6.2 |
 | Inferno | 1.4.0 | Congregation | 1.7.1 |
 | Liturgy | 1.3.0 | Ono | 1.5.1 |
 | Harbinger | 1.7.0 | Grindstone | 1.5.1 |
@@ -61,11 +61,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Loudmark | 1.3.0 | Sporedom | 1.3.1 |
 | Masonry | 1.5.0 | | |
 | Hollow | 1.3.0 | | |
-| Pan71 | 1.2.0 | Sieve | 1.5.1 |
+| Pan71 | 1.2.0 | Sieve | 1.5.2 |
 | Conjure | 1.7.0 | | |
 
 ## Changelog
 Newest first.
+
+### UI review: design calls (2026-11-11, pushed; not built or auditioned yet)
+- **Sieve 1.5.2**: the empty picture before any sound shows a faint example (a hump taken out, a ring lifted) and "PLAY SOUND TO SEE IT WORK".
+- **Corruption 1.6.2**: the sun is a little softer (bone darkened by 28%).
+- Decided against, with reasons (docs/UI_REVIEW.md): Vessel axis marks (the surface has no defined dB scale, so a label would be wrong), Wayfarer ground texture (the ground is already textured; the black band in the render is the first frame before the scene is built), Legion 8 tabs (kept as eight, see below), Portal's primary button (kit-wide change), Leviathan page balance.
 
 ### Descent out of the build (2026-11-11)
 - Descent is no longer built: its include is gone from `CMakeLists.txt`, its input and job from `build-batch3.yml`, its line from `Common/descriptions.cmake` and `docs/DAW_SETUP.md`. The source stays in `plugins/batch3/Descent` (version stays 1.2.2).
