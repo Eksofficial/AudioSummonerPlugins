@@ -61,6 +61,136 @@ namespace
         g.setFont (sk::rite::cinzel (9.5f).withExtraKerningFactor (0.22f));
         g.drawText (text, juce::Rectangle<float> (12.0f, y + 3.0f, w - 24.0f, 12.0f), juce::Justification::centredLeft, false);
     }
+
+    // ---- the grand Hand's look, copied from the kit's wide Hand (SkUI.h bookCorners / paintPoster) because the kit's own helpers
+    // belong to its Editor frame ----
+    const juce::Colour kEdge { 0xff2a3b3d };
+
+    juce::Path chamfered (juce::Rectangle<float> r, float k)
+    {
+        juce::Path p;
+        p.startNewSubPath (r.getX() + k, r.getY());
+        p.lineTo (r.getRight() - k, r.getY());  p.lineTo (r.getRight(), r.getY() + k);
+        p.lineTo (r.getRight(), r.getBottom() - k);  p.lineTo (r.getRight() - k, r.getBottom());
+        p.lineTo (r.getX() + k, r.getBottom());  p.lineTo (r.getX(), r.getBottom() - k);
+        p.lineTo (r.getX(), r.getY() + k);
+        p.closeSubPath();
+        return p;
+    }
+
+    // gilt corners with the family's corner dot
+    void goldCorners (juce::Graphics& g, juce::Rectangle<float> r, float len = 14.0f, float th = 1.4f)
+    {
+        g.setColour (look::kGold.withAlpha (0.75f));
+        for (int i = 0; i < 4; ++i)
+        {
+            const float x = (i & 1) ? r.getRight() : r.getX(), y = (i & 2) ? r.getBottom() : r.getY();
+            const float dx = (i & 1) ? -1.0f : 1.0f, dy = (i & 2) ? -1.0f : 1.0f;
+            g.drawLine (x, y, x + dx * len, y, th);
+            g.drawLine (x, y, x, y + dy * len, th);
+            g.fillRect (x + dx * len * 0.33f - 1.5f, y + dy * len * 0.33f - 1.5f, 3.0f, 3.0f);
+        }
+    }
+
+    // the plate: a framed panel with gold corners
+    void plateFrame (juce::Graphics& g, juce::Rectangle<float> r, float cornerOut = 3.0f)
+    {
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff0b1215), 0.0f, r.getY(), juce::Colour (0xff091013), 0.0f, r.getBottom(), false));
+        g.fillRect (r);
+        g.setColour (kEdge);
+        g.drawRect (r.reduced (0.5f), 1.0f);
+        goldCorners (g, r.expanded (cornerOut));
+    }
+
+    void caption (juce::Graphics& g, const juce::String& text, float x, float y, float w = 120.0f, juce::Justification j = juce::Justification::centredLeft)
+    {
+        g.setColour (look::kGold);
+        g.setFont (sk::rite::cinzel (9.0f).withExtraKerningFactor (0.22f));
+        g.drawText (text, juce::Rectangle<float> (x, y, w, 12.0f), j, false);
+    }
+
+    constexpr float kArtTop = 26.0f, kArtH = 44.0f, kFootH = 44.0f;
+
+    // A card of the row: chamfered frame, the Roman numeral between two pips, an optional picture box (returned), the name
+    // and subtitle along the foot. `foot` false leaves the lower part to the caller (the big card).
+    juce::Rectangle<float> paintCard (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& numeral, bool art, bool foot,
+                                      const juce::String& name, const juce::String& sub)
+    {
+        r = r.reduced (0.5f);
+        const auto p = chamfered (r, 5.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff101a1d), 0.0f, r.getY(), juce::Colour (0xff0b1215), 0.0f, r.getBottom(), false));
+        g.fillPath (p);
+        g.setColour (kEdge);
+        g.strokePath (p, juce::PathStrokeType (1.0f));
+        const float cx = r.getCentreX(), ny = r.getY() + 13.0f;
+        const auto nf = sk::rite::cinzel (10.0f).withExtraKerningFactor (0.2f);
+        const float nw = juce::GlyphArrangement::getStringWidth (nf, numeral);
+        g.setColour (look::kGold);
+        for (int side = -1; side <= 1; side += 2)
+            g.fillPath (fx::diamond (3.0f), juce::AffineTransform::translation (cx + (float) side * (nw * 0.5f + 11.0f), ny));
+        g.setFont (nf);
+        g.drawText (numeral, juce::Rectangle<float> (cx - 30.0f, ny - 8.0f, 60.0f, 16.0f), juce::Justification::centred, false);
+        juce::Rectangle<float> box;
+        if (art)
+        {
+            box = { r.getX() + 8.0f, r.getY() + kArtTop, r.getWidth() - 16.0f, kArtH };
+            g.setColour (juce::Colour (0xff080d10));
+            g.fillRect (box);
+            g.setColour (juce::Colour (0xff1f2c2e));
+            g.drawRect (box, 1.0f);
+        }
+        if (foot)
+        {
+            juce::Graphics::ScopedSaveState ss (g);
+            g.reduceClipRegion (p);
+            const juce::Rectangle<float> f (r.getX(), r.getBottom() - kFootH, r.getWidth(), kFootH);
+            g.setColour (look::kBg.withAlpha (0.9f));
+            g.fillRect (f);
+            g.setColour (kEdge);
+            g.fillRect (f.getX(), f.getY(), f.getWidth(), 1.0f);
+            g.setColour (look::kInk);
+            g.setFont (sk::rite::cinzel (13.0f).withExtraKerningFactor (0.1f));
+            g.drawFittedText (name.toUpperCase(), f.withTrimmedTop (4.0f).withHeight (22.0f).reduced (6.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+            g.setColour (look::kDim);
+            g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::italic)));
+            g.drawFittedText (sub, f.withTrimmedTop (26.0f).withHeight (16.0f).reduced (6.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
+        }
+        return box;
+    }
+
+    // a small pill for a Binding: on = lit violet with a gold dot, off = dim outline
+    void paintChip (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& text, bool on, bool hot, bool dashed, float alpha = 1.0f)
+    {
+        g.setColour ((on ? juce::Colour (0xff120f1f) : juce::Colour (0xff0b1114)).withAlpha (alpha));
+        g.fillRect (r);
+        g.setColour ((on ? look::kViolet.withAlpha (hot ? 1.0f : 0.7f) : (hot ? look::kGold : kEdge)).withAlpha (alpha));
+        if (dashed)
+        {
+            const float dl[2] = { 3.0f, 2.0f };
+            juce::Path pth;
+            pth.addRectangle (r.reduced (0.5f));
+            juce::Path out;
+            juce::PathStrokeType (1.0f).createDashedStroke (out, pth, dl, 2);
+            g.fillPath (out);
+        }
+        else g.drawRect (r.reduced (0.5f), 1.0f);
+        g.setColour ((on ? look::kVioletHi : (hot ? look::kGold : look::kDim)).withAlpha (alpha));
+        g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::italic)));
+        g.drawText (text, r.reduced (6.0f, 0.0f), juce::Justification::centredLeft, false);
+    }
+
+    float chipWidth (const juce::String& text)
+    {
+        return std::ceil (juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (10.5f, juce::Font::italic)), text)) + 14.0f;
+    }
+
+    // a path polyline through points, for pictures
+    int countBindingsOn (ConfluxProcessor& pr)
+    {
+        int n = 0;
+        for (int b = 0; b < kBinds; ++b) if (pr.getParam (pBind0 + b) > 0.5f) ++n;
+        return n;
+    }
 }
 
 //==============================================================================
@@ -188,23 +318,43 @@ void Pick::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetail
 }
 
 //==============================================================================
+// A slider for the cards
+Bar::Bar (ConfluxProcessor& p, int param, juce::String label)
+    : info (p.info (param)), name (std::move (label))
+{
+    setSliderStyle (juce::Slider::LinearBar);
+    setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    setTooltip (p.paramHelp (param));
+    att = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), *this, nullptr);
+    setDoubleClickReturnValue (true, info.def);
+}
+
+void Bar::paint (juce::Graphics& g)
+{
+    const auto& P = sk::rite::pal();
+    const auto b = getLocalBounds().toFloat();
+    const bool hot = isMouseOverOrDragging();
+    g.setColour (hot ? P.ink : P.dim);
+    g.setFont (body (11.5f));
+    g.drawText (name, juce::Rectangle<float> (0.0f, 0.0f, b.getWidth() * 0.55f, 14.0f), juce::Justification::centredLeft, true);
+    g.setColour (hot ? P.ink : P.accent2);
+    g.setFont (sk::rite::mono (10.0f, 0.0f));
+    g.drawText (skc::formatValue (info, (float) getValue()), juce::Rectangle<float> (b.getWidth() * 0.4f, 0.0f, b.getWidth() * 0.6f, 14.0f), juce::Justification::centredRight, false);
+    const float x0 = 4.0f, x1 = b.getWidth() - 4.0f, y = 22.0f;
+    const float n = juce::jlimit (0.0f, 1.0f, (float) valueToProportionOfLength (getValue()));
+    g.setColour (P.line);
+    g.fillRect (x0, y - 1.5f, x1 - x0, 3.0f);
+    g.setColour (P.accent);
+    g.fillRect (x0, y - 1.5f, (x1 - x0) * n, 3.0f);
+    g.setColour (hot ? P.accent2 : P.accent);
+    g.fillPath (fx::diamond (4.5f), juce::AffineTransform::translation (x0 + (x1 - x0) * n, y));
+}
+
+//==============================================================================
 // The Codex
 Codex::Codex (RitualPanel& p) : panel (p)
 {
-    const auto& P = sk::rite::pal();
     // (no search box: the Codex only lists the nineteen Invocations)
-    search.setTextToShowWhenEmpty ("Search the Codex", P.dim);
-    search.setFont (body (13.0f));
-    search.setColour (juce::TextEditor::backgroundColourId, P.bg.withAlpha (0.85f));
-    search.setColour (juce::TextEditor::textColourId, P.ink);
-    search.setColour (juce::TextEditor::outlineColourId, P.line);
-    search.setColour (juce::TextEditor::focusedOutlineColourId, P.accent);
-    search.setColour (juce::TextEditor::highlightColourId, P.accent.withAlpha (0.3f));
-    search.setColour (juce::CaretComponent::caretColourId, P.accent);
-    search.setIndents (8, 5);
-    search.setTooltip ("Search by name, function (reverb, delay...) or discipline.");
-    search.onTextChange = [this] { rebuild(); repaint(); };
-    search.onEscapeKey = [this] { search.clear(); rebuild(); repaint(); };
     rebuild();
 }
 
@@ -223,18 +373,18 @@ void Codex::rebuild()
         bool any = false;
         for (int inv = 0; inv < kNumInv; ++inv) if (look::disciplineOf (inv) == d && matches (inv)) any = true;
         if (! any) continue;
-        entries.push_back ({ 0, d, -1, y, 22.0f });
-        y += 22.0f;
+        entries.push_back ({ 0, d, -1, y, 17.0f });
+        y += 17.0f;
         for (int inv = 0; inv < kNumInv; ++inv)
-            if (look::disciplineOf (inv) == d && matches (inv)) { entries.push_back ({ 1, d, inv, y, 30.0f }); y += 30.0f; }
-        y += 4.0f;
+            if (look::disciplineOf (inv) == d && matches (inv)) { entries.push_back ({ 1, d, inv, y, 21.0f }); y += 21.0f; }
+        y += 3.0f;
     }
-    contentH = y + 6.0f;
+    contentH = y;
     target = juce::jlimit (0.0f, maxScroll(), target);
     hover = -1;
 }
 
-void Codex::resized() {}
+void Codex::resized() { target = juce::jlimit (0.0f, maxScroll(), target); }
 
 void Codex::frame (float dt)
 {
@@ -256,100 +406,84 @@ int Codex::entryAt (juce::Point<float> p) const
 void Codex::paint (juce::Graphics& g)
 {
     const auto& P = sk::rite::pal();
-    const auto b = getLocalBounds().toFloat().reduced (0.5f);
     const float w = (float) getWidth();
-    g.setColour (look::kPanel.withAlpha (0.9f));
-    g.fillRoundedRectangle (b, 5.0f);
-    g.setColour (P.line);
-    g.drawRoundedRectangle (b, 5.0f, 1.0f);
-
-    g.setColour (P.dim);
-    g.setFont (sk::rite::cinzel (10.5f).withExtraKerningFactor (0.22f));
-    g.drawText ("THE CODEX", juce::Rectangle<float> (12.0f, 8.0f, 120.0f, 16.0f), juce::Justification::centredLeft, false);
-    g.setFont (sk::rite::mono (9.5f));
-    g.drawText (juce::String (panel.lay.nRing + panel.lay.nLane) + " / " + juce::String (kPlaces), juce::Rectangle<float> (w - 70.0f, 8.0f, 58.0f, 16.0f), juce::Justification::centredRight, false);
-
     const auto area = listArea();
+    juce::Graphics::ScopedSaveState ss (g);
+    g.reduceClipRegion (area.toNearestInt());
+
+    // each discipline is a card (chamfered corners, a hairline in the discipline's colour)
     {
-        juce::Graphics::ScopedSaveState ss (g);
-        g.reduceClipRegion (area.toNearestInt());
-        int placedD[4] = {}, totalD[4] = {};
-        for (int inv = 0; inv < kNumInv; ++inv) { ++totalD[look::disciplineOf (inv)]; if (panel.lay.at[inv] >= 0) ++placedD[look::disciplineOf (inv)]; }
-
-        // each discipline is a card (the family's card shape: chamfered corners, a hairline in the discipline's colour)
+        int first = -1;
+        for (size_t i = 0; i <= entries.size(); ++i)
         {
-            int first = -1;
-            for (size_t i = 0; i <= entries.size(); ++i)
+            if (i < entries.size() && entries[i].kind != 0) continue;
+            if (first >= 0)
             {
-                if (i < entries.size() && entries[i].kind != 0) continue;
-                if (first >= 0)
-                {
-                    const float y0 = area.getY() + entries[(size_t) first].y - scroll, y1 = area.getY() + entries[i - 1].y + entries[i - 1].h - scroll + 1.0f;
-                    const float x0 = 3.0f, x1 = w - 3.0f, k = 3.0f;
-                    juce::Path card;
-                    card.startNewSubPath (x0 + k, y0); card.lineTo (x1 - k, y0); card.lineTo (x1, y0 + k); card.lineTo (x1, y1 - k); card.lineTo (x1 - k, y1);
-                    card.lineTo (x0 + k, y1); card.lineTo (x0, y1 - k); card.lineTo (x0, y0 + k); card.closeSubPath();
-                    g.setColour (juce::Colours::white.withAlpha (0.025f));
-                    g.fillPath (card);
-                    g.setColour (look::disciplineColour (entries[(size_t) first].disc).withAlpha (0.28f));
-                    g.strokePath (card, juce::PathStrokeType (1.0f));
-                }
-                first = i < entries.size() ? (int) i : -1;
+                const float y0 = area.getY() + entries[(size_t) first].y - scroll, y1 = area.getY() + entries[i - 1].y + entries[i - 1].h - scroll + 1.0f;
+                const auto card = chamfered ({ 1.0f, y0, w - 7.0f, y1 - y0 }, 3.0f);
+                g.setColour (juce::Colours::white.withAlpha (0.025f));
+                g.fillPath (card);
+                g.setColour (look::disciplineColour (entries[(size_t) first].disc).withAlpha (0.28f));
+                g.strokePath (card, juce::PathStrokeType (1.0f));
             }
+            first = i < entries.size() ? (int) i : -1;
         }
+    }
 
-        for (size_t i = 0; i < entries.size(); ++i)
+    for (size_t i = 0; i < entries.size(); ++i)
+    {
+        const auto& e = entries[i];
+        const float y = area.getY() + e.y - scroll;
+        if (y + e.h < area.getY() || y > area.getBottom()) continue;
+        const auto col = look::disciplineColour (e.disc);
+        if (e.kind == 0)
         {
-            const auto& e = entries[i];
-            const float y = area.getY() + e.y - scroll;
-            if (y + e.h < area.getY() || y > area.getBottom()) continue;
-            const auto col = look::disciplineColour (e.disc);
-            if (e.kind == 0)
-            {
-                g.setColour (col);
-                g.fillPath (fx::diamond (3.5f), juce::AffineTransform::translation (16.0f, y + 12.0f));
-                g.setFont (sk::rite::cinzel (10.0f).withExtraKerningFactor (0.2f));
-                g.drawText (juce::String (kDisciplines[e.disc]).toUpperCase(), juce::Rectangle<float> (26.0f, y + 4.0f, 110.0f, 16.0f), juce::Justification::centredLeft, false);
-                g.setColour (P.dim);
-                g.setFont (sk::rite::mono (9.0f));
-                g.drawText (juce::String (placedD[e.disc]) + " / " + juce::String (totalD[e.disc]), juce::Rectangle<float> (w - 60.0f, y + 4.0f, 48.0f, 16.0f), juce::Justification::centredRight, false);
-                continue;
-            }
-            const int inv = e.inv;
-            const int at = panel.lay.at[inv];
-            const bool placed = at >= 0, isSel = panel.selInv == inv, hov = hover == (int) i;
-            if (isSel)
-            {
-                g.setColour (look::kGold.withAlpha (0.10f));
-                g.fillRect (2.0f, y, w - 4.0f, e.h);
-                g.setColour (look::kGold);
-                g.fillRect (2.0f, y + 2.0f, 3.0f, e.h - 4.0f);
-            }
-            else if (hov)
-            {
-                g.setColour (juce::Colours::white.withAlpha (0.04f));
-                g.fillRect (2.0f, y, w - 4.0f, e.h);
-            }
-            const float alpha = (placed && ! isSel) ? (hov ? 0.8f : 0.55f) : 1.0f;
-            const juce::Point<float> gc (21.0f, y + 15.0f);
-            const float breath = 0.5f + 0.5f * std::sin (t * 1.4f + (float) inv * 0.9f);
-            if (placed || hov) sk::rite::glow (g, gc, 15.0f, col, (placed ? 0.12f + 0.08f * breath : 0.0f) + (hov ? 0.1f : 0.0f));
-            fx::drawGlyph (g, inv, gc, 8.5f, col, alpha * (0.8f + 0.2f * breath), (hov ? t * 1.2f : std::sin (t * 0.5f + (float) inv) * 0.15f));
-            g.setColour ((isSel ? look::kGoldHi : P.ink).withAlpha (alpha));
-            g.setFont (sk::rite::cinzel (10.5f).withExtraKerningFactor (0.05f));
-            g.drawFittedText (juce::String (kInvNames[inv]).toUpperCase(), juce::Rectangle<int> (36, (int) y + 3, (int) w - 36 - 34, 14), juce::Justification::centredLeft, 1, 0.75f);
-            g.setColour (P.dim.withAlpha (alpha));
-            g.setFont (body (11.5f));
-            g.drawText (kInvFns[inv], juce::Rectangle<float> (36.0f, y + 16.0f, w - 70.0f, 13.0f), juce::Justification::centredLeft, true);
-            g.setColour (placed ? col.withAlpha (alpha) : (panel.pending >= 0 ? look::kGold : P.dim));
-            g.setFont (sk::rite::mono (10.0f));
-            g.drawText (placed ? placeTag (at) : juce::String ("+"), juce::Rectangle<float> (w - 40.0f, y, 30.0f, e.h), juce::Justification::centredRight, false);
+            int placed = 0, total = 0;
+            for (int inv = 0; inv < kNumInv; ++inv) if (look::disciplineOf (inv) == e.disc) { ++total; if (panel.lay.at[inv] >= 0) ++placed; }
+            g.setColour (col);
+            g.fillPath (fx::diamond (3.0f), juce::AffineTransform::translation (13.0f, y + 8.5f));
+            g.setFont (sk::rite::cinzel (9.0f).withExtraKerningFactor (0.2f));
+            g.drawText (juce::String (kDisciplines[e.disc]).toUpperCase(), juce::Rectangle<float> (22.0f, y + 2.0f, 110.0f, 13.0f), juce::Justification::centredLeft, false);
+            g.setColour (P.dim);
+            g.setFont (sk::rite::mono (8.5f));
+            g.drawText (juce::String (placed) + " / " + juce::String (total), juce::Rectangle<float> (w - 66.0f, y + 2.0f, 54.0f, 13.0f), juce::Justification::centredRight, false);
+            continue;
         }
+        const int inv = e.inv;
+        const int at = panel.lay.at[inv];
+        const bool placed = at >= 0, isSel = panel.selInv == inv, hov = hover == (int) i;
+        if (isSel)
+        {
+            g.setColour (look::kGold.withAlpha (0.10f));
+            g.fillRect (2.0f, y, w - 9.0f, e.h);
+            g.setColour (look::kGold);
+            g.fillRect (2.0f, y + 2.0f, 2.0f, e.h - 4.0f);
+        }
+        else if (hov)
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.04f));
+            g.fillRect (2.0f, y, w - 9.0f, e.h);
+        }
+        // used ones are lit, the others are dim
+        const float alpha = placed ? 1.0f : (hov ? 0.9f : 0.62f);
+        const juce::Point<float> gc (14.0f, y + e.h * 0.5f);
+        const float breath = 0.5f + 0.5f * std::sin (t * 1.4f + (float) inv * 0.9f);
+        if (placed || hov) sk::rite::glow (g, gc, 11.0f, col, (placed ? 0.12f + 0.08f * breath : 0.0f) + (hov ? 0.1f : 0.0f));
+        fx::drawGlyph (g, inv, gc, 6.0f, col, alpha * (placed ? 0.8f + 0.2f * breath : 0.9f), (hov ? t * 1.2f : std::sin (t * 0.5f + (float) inv) * 0.15f));
+        g.setColour ((isSel ? look::kGoldHi : (placed ? P.ink : P.dim)).withAlpha (placed ? 1.0f : alpha));
+        g.setFont (sk::rite::cinzel (10.0f).withExtraKerningFactor (0.05f));
+        g.drawFittedText (juce::String (kInvNames[inv]).toUpperCase(), juce::Rectangle<int> (27, (int) y, 98, (int) e.h), juce::Justification::centredLeft, 1, 0.7f);
+        g.setColour (P.dim.withAlpha (0.55f + 0.3f * (placed ? 1.0f : 0.0f)));
+        g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::italic)));
+        g.drawFittedText (kInvFns[inv], juce::Rectangle<int> (127, (int) y, (int) w - 127 - 30, (int) e.h), juce::Justification::centredLeft, 1, 0.75f);
+        g.setColour (placed ? col : (panel.pending >= 0 ? look::kGold : P.dim));
+        g.setFont (sk::rite::mono (9.0f));
+        g.drawText (placed ? placeTag (at) : juce::String ("+"), juce::Rectangle<float> (w - 36.0f, y, 26.0f, e.h), juce::Justification::centredRight, false);
     }
     // the scrollbar
     if (contentH > area.getHeight())
     {
-        const float h = area.getHeight() * area.getHeight() / contentH;
+        const float h = juce::jmax (14.0f, area.getHeight() * area.getHeight() / contentH);
         const float y = area.getY() + (area.getHeight() - h) * (scroll / juce::jmax (1.0f, maxScroll()));
         g.setColour (P.line);
         g.fillRoundedRectangle (w - 5.0f, area.getY(), 2.0f, area.getHeight(), 1.0f);
@@ -431,12 +565,6 @@ Ring::Ring (RitualPanel& p) : panel (p)
     for (auto& c : comets) c = juce::jlimit (0.0f, 0.999f, c);
 }
 
-juce::Point<float> Ring::sigilPos (int s) const
-{
-    const float d = 32.0f + (float) s * 296.0f / 7.0f + 3.5f * std::sin (time * 0.09f + (float) s * 0.8f);
-    return fx::polar (centre(), kSigR + 2.0f * std::sin (time * 0.31f + (float) s * 1.3f), fx::deg (d));
-}
-
 int Ring::sigilTargetInv (int s, int k) const
 {
     if (panel.live())
@@ -466,7 +594,7 @@ juce::Point<float> Ring::bindMid (int b, juce::Point<float>& a, juce::Point<floa
 int Ring::placeAt (juce::Point<float> p) const
 {
     for (int k = 0; k < kPlaces; ++k)
-        if (p.getDistanceFrom (placePos (k)) < nodeR (k) + 6.0f) return k;
+        if (p.getDistanceFrom (placePos (k)) < nodeR (k) + 8.0f) return k;
     return -1;
 }
 
@@ -477,7 +605,7 @@ int Ring::bindAt (juce::Point<float> p) const
     {
         if (! bindPresent (b)) continue;
         juce::Point<float> a, q, z;
-        if (p.getDistanceFrom (bindMid (b, a, q, z)) < 7.5f)
+        if (p.getDistanceFrom (bindMid (b, a, q, z)) < 10.0f)
         {
             const bool hot = panel.selInv == kBindDefs[b].from || panel.selInv == kBindDefs[b].to;
             if (hot) return b;
@@ -485,13 +613,6 @@ int Ring::bindAt (juce::Point<float> p) const
         }
     }
     return best;
-}
-
-int Ring::sigilAt (juce::Point<float> p) const
-{
-    for (int s = 0; s < kSigils; ++s)
-        if (p.getDistanceFrom (sigilPos (s)) < 15.0f) return s;
-    return -1;
 }
 
 //------------------------------------------------------------------------------
@@ -788,12 +909,6 @@ void Ring::buildStatic (float scale)
     g.strokePath (conduit, juce::PathStrokeType (11.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     g.setColour (look::kTeal.withAlpha (0.10f));
     g.strokePath (conduit, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    g.setColour (look::kGold.withAlpha (0.14f));
-    for (int i = 0; i < 120; ++i)
-    {
-        const auto q = fx::polar (c, kSigR, kTwoPi * (float) i / 120.0f);
-        g.fillEllipse (q.x - 0.6f, q.y - 0.6f, 1.2f, 1.2f);
-    }
     g.setColour (look::kTeal.withAlpha (0.08f));
     g.strokePath (laneArc, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     for (float d : { 18.5f, 341.5f })
@@ -803,7 +918,6 @@ void Ring::buildStatic (float scale)
     }
     g.setColour (look::kLine.withAlpha (0.55f));
     g.drawEllipse (c.x - 102.0f, c.y - 102.0f, 204.0f, 204.0f, 0.7f);
-    g.drawEllipse (c.x - 178.0f, c.y - 178.0f, 356.0f, 356.0f, 0.7f);
 }
 
 void Ring::label (juce::Graphics& g, const juce::String& s, juce::Point<float> at, juce::Colour c, float h, float w)
@@ -903,7 +1017,7 @@ void Ring::drawConduit (juce::Graphics& g)
             g.setColour (head.withAlpha (a));
             g.fillEllipse (p.x - 1.1f, p.y - 1.1f, 2.2f, 2.2f);
         }
-    label (g, "PARALLEL LANE", { c.x, c.y + 102.0f }, look::kDim.withAlpha (0.85f), 9.0f);
+    label (g, "PARALLEL LANE", { c.x, c.y + 98.0f }, look::kDim.withAlpha (0.85f), 12.5f, 190.0f);
 
     // the beat pulses: a bright head with a long tail
     for (const auto& pu : pulses)
@@ -1009,69 +1123,19 @@ void Ring::drawBindings (juce::Graphics& g)
 
 void Ring::drawSigils (juce::Graphics& g)
 {
-    const auto c = centre();
-    const bool byp = panel.bypassed();
-    for (int s = 0; s < kSigils; ++s)
+    // The Sigils stand in their own list on the plate; here the selected one shows what it reaches:
+    // a violet halo round each Invocation it drives (it breathes with the Sigil's value).
+    const int s = juce::jlimit (0, kSigils - 1, panel.selSigil);
+    const float sm = sigSm[(size_t) s];
+    for (int k = 0; k < 3; ++k)
     {
-        const auto p = sigilPos (s);
-        const float sm = sigSm[(size_t) s];
-        bool used = false;
-        for (int k = 0; k < 3; ++k)
-            if ((int) std::lround (panel.proc.getParam (sigTargetParam (s, k))) > 0 && std::abs (panel.proc.getParam (sigDepthParam (s, k))) > 0.5f) used = true;
-        const bool hov = hoverSigil == s;
-
-        // threads into the targets, with sparks thrown along them
-        const juce::Point<float> ctrl (c.x + (p.x - c.x) * 0.55f, c.y + (p.y - c.y) * 0.55f);
-        for (int k = 0; k < 3; ++k)
-        {
-            const int ti = sigilTargetInv (s, k);
-            if (ti < 0 || panel.lay.at[ti] < 0 || nfx[(size_t) ti].birth < 0.2f) continue;
-            const auto np = nfx[(size_t) ti].pos;
-            const bool hot = panel.selInv == ti || hov;
-            tmp.clear();
-            tmp.startNewSubPath (p);
-            tmp.quadraticTo (ctrl, np);
-            g.setColour (look::kViolet.withAlpha (hot ? 0.55f : 0.13f));
-            g.strokePath (tmp, juce::PathStrokeType (hot ? 1.3f : 0.9f));
-            if (byp) continue;
-            for (int i = 0; i < 3; ++i)
-            {
-                const float u = std::fmod (time * (0.3f + 0.6f * sm) + (float) i / 3.0f + (float) s * 0.17f + (float) k * 0.31f, 1.0f);
-                const float al = (0.15f + 0.85f * sm) * (hot ? 1.0f : 0.5f) * std::sin (u * kPi);
-                for (int tlen = 2; tlen >= 0; --tlen)
-                {
-                    const auto pt = fx::quad (p, ctrl, np, juce::jmax (0.0f, u - (float) tlen * 0.025f));
-                    const float r = 1.3f - 0.3f * (float) tlen;
-                    g.setColour (look::kVioletHi.withAlpha (al * (1.0f - 0.3f * (float) tlen)));
-                    g.fillEllipse (pt.x - r, pt.y - r, r * 2.0f, r * 2.0f);
-                }
-                const auto hp = fx::quad (p, ctrl, np, u);
-                fx::soft (g, dot, hp.x, hp.y, 4.5f, look::kViolet.withAlpha (al * 0.5f));
-            }
-        }
-
-        // the orb
-        fx::soft (g, dot, p.x, p.y, 22.0f, look::kViolet.withAlpha ((used ? 0.10f + 0.35f * sm : 0.04f) + (hov ? 0.12f : 0.0f)));
-        g.setColour (juce::Colour (0xf20c0914));
-        g.fillEllipse (p.x - 11.0f, p.y - 11.0f, 22.0f, 22.0f);
-        g.setColour ((hov ? look::kVioletHi : look::kViolet).withAlpha (used || hov ? 0.95f : 0.45f));
-        g.drawEllipse (p.x - 11.0f, p.y - 11.0f, 22.0f, 22.0f, hov ? 1.8f : 1.1f);
-        g.setColour (look::kViolet.withAlpha (0.18f));
-        g.drawEllipse (p.x - 14.5f, p.y - 14.5f, 29.0f, 29.0f, 1.0f);
-        sk::rite::arc (g, p, 14.5f, 0.0f, kTwoPi * juce::jlimit (0.01f, 1.0f, sm), look::kVioletHi.withAlpha (used ? 0.9f : 0.35f), 1.8f);
-        if (used)
-        {
-            const float ra = time * (0.4f + 0.8f * sm) + (float) s;
-            for (int i = 0; i < 8; ++i)
-            {
-                const float a = ra + kTwoPi * (float) i / 8.0f;
-                g.setColour (look::kViolet.withAlpha (0.45f));
-                g.drawLine (juce::Line<float> (fx::polar (p, 17.0f, a), fx::polar (p, 19.0f, a)), 0.8f);
-            }
-        }
-        g.setColour (hov || used ? look::kVioletHi : look::kViolet);
-        g.setFont (sk::rite::cinzel (11.0f));
-        g.drawText (juce::String::charToString ((juce::juce_wchar) kSigilNames[s][0]), juce::Rectangle<float> (p.x - 10.0f, p.y - 7.0f, 20.0f, 14.0f), juce::Justification::centred, false);
+        const int ti = sigilTargetInv (s, k);
+        if (ti < 0 || panel.lay.at[ti] < 0 || nfx[(size_t) ti].birth < 0.2f) continue;
+        const auto np = nfx[(size_t) ti].pos;
+        const float r = nodeR (panel.lay.at[ti]) + 12.0f + 2.0f * sm;
+        fx::soft (g, dot, np.x, np.y, r * 1.6f, look::kViolet.withAlpha (0.10f + 0.25f * sm));
+        g.setColour (look::kVioletHi.withAlpha (0.35f + 0.5f * sm));
+        g.drawEllipse (np.x - r, np.y - r, r * 2.0f, r * 2.0f, 1.2f);
     }
 }
 
@@ -1179,9 +1243,9 @@ void Ring::drawNode (juce::Graphics& g, int k, int inv, juce::Point<float> p, fl
     if (f.lift > 0.05f)
     {
         g.setColour (look::kDim.withAlpha (f.lift * a));
-        g.setFont (sk::rite::mono (9.0f));
+        g.setFont (sk::rite::mono (13.0f));
         const auto lp = k < kSlots ? fx::polar (centre(), kR - baseR - 15.0f, fx::deg (placeDeg (k))) : juce::Point<float> (p.x, p.y - baseR - 15.0f);
-        g.drawText (placeTag (k), juce::Rectangle<float> (lp.x - 14.0f, lp.y - 6.0f, 28.0f, 12.0f), juce::Justification::centred, false);
+        g.drawText (placeTag (k), juce::Rectangle<float> (lp.x - 16.0f, lp.y - 8.0f, 32.0f, 16.0f), juce::Justification::centred, false);
     }
 }
 
@@ -1200,7 +1264,7 @@ void Ring::drawMarkers (juce::Graphics& g)
         g.fillPath (dia4, tr);
         g.setColour (look::kGold);
         g.strokePath (dia4, juce::PathStrokeType (1.3f), tr);
-        label (g, names[i], fx::polar (c, kR + 16.0f, fx::deg (dg[i] + (i == 0 ? 3.0f : -3.0f))), look::kGold, 9.5f, 40.0f);
+        label (g, names[i], fx::polar (c, kR + 19.0f, fx::deg (dg[i] + (i == 0 ? 4.0f : -4.0f))), look::kGold, 13.0f, 50.0f);
     }
 }
 
@@ -1216,32 +1280,33 @@ void Ring::drawMiddle (juce::Graphics& g)
         g.setColour (col);
         g.drawText (s, juce::Rectangle<float> (x - w * 0.5f, y - h * 0.5f, w, h), juce::Justification::centred, false);
     };
+    // (the ring is drawn at kS of its size, so its text is set about 1.4 times larger than it would be at full size)
     if (base > 0.01f)
     {
-        text ("SEED " + juce::String (panel.seed()), c.x, c.y - 64.0f, 140.0f, 12.0f, sk::rite::mono (9.0f), look::kDim.withAlpha (0.75f * base));
-        text ("RITUAL", c.x, c.y - 47.0f, 160.0f, 18.0f, sk::rite::cinzel (14.5f).withExtraKerningFactor (0.3f), look::kInk.withAlpha (0.92f * base));
-        text (juce::String (L.nRing) + " OF " + juce::String (kSlots) + " PLACES", c.x, c.y - 29.0f, 160.0f, 12.0f, sk::rite::mono (9.5f), look::kDim.withAlpha (base));
-        text (juce::String (L.nLane) + " OF 3 IN THE LANE", c.x, c.y - 17.0f, 160.0f, 12.0f, sk::rite::mono (9.5f), look::kDim.withAlpha (base));
+        text ("SEED " + juce::String (panel.seed()), c.x, c.y - 66.0f, 160.0f, 14.0f, sk::rite::mono (12.0f), look::kDim.withAlpha (0.75f * base));
+        text ("RITUAL", c.x, c.y - 46.0f, 190.0f, 24.0f, sk::rite::cinzel (19.0f).withExtraKerningFactor (0.3f), look::kInk.withAlpha (0.92f * base));
+        text (juce::String (L.nRing) + " OF " + juce::String (kSlots) + " PLACES", c.x, c.y - 27.0f, 190.0f, 14.0f, sk::rite::mono (12.0f), look::kDim.withAlpha (base));
+        text (juce::String (L.nLane) + " OF 3 IN THE LANE", c.x, c.y - 13.0f, 190.0f, 14.0f, sk::rite::mono (12.0f), look::kDim.withAlpha (base));
     }
     if (focusAmt > 0.01f)
     {
-        text (focusTitle.toUpperCase(), c.x, c.y - 46.0f, 190.0f, 18.0f, sk::rite::cinzel (13.5f).withExtraKerningFactor (0.12f), focusCol.withAlpha (focusAmt));
-        g.setFont (body (12.0f));
+        text (focusTitle.toUpperCase(), c.x, c.y - 46.0f, 230.0f, 22.0f, sk::rite::cinzel (17.0f).withExtraKerningFactor (0.12f), focusCol.withAlpha (focusAmt));
+        g.setFont (body (14.0f));
         g.setColour (look::kInk.withAlpha (0.85f * focusAmt));
-        g.drawFittedText (focusSub, juce::Rectangle<int> ((int) c.x - 82, (int) c.y - 36, 164, 30), juce::Justification::centredTop, 2, 0.85f);
+        g.drawFittedText (focusSub, juce::Rectangle<int> ((int) c.x - 100, (int) c.y - 34, 200, 34), juce::Justification::centredTop, 2, 0.8f);
     }
     // tempo and level
     const float bpm = lv ? panel.view().bpm : panel.proc.getParam (pBpm);
     juce::String lvl = "-- DB";
     if (lv) lvl = juce::String (juce::roundToInt (20.0f * std::log10 (juce::jmax (1.0e-4f, outLevel)))) + " DB";
     const bool playing = lv && panel.view().playing;
-    text (juce::String (juce::roundToInt (bpm)) + " BPM  " + (playing ? "HOST" : "FREE") + "  " + lvl, c.x, c.y + 1.0f, 170.0f, 12.0f,
-          sk::rite::mono (9.5f), (playing ? look::kGoldHi : juce::Colour (0xff8fd8cc)).withAlpha (0.85f));
+    text (juce::String (juce::roundToInt (bpm)) + " BPM  " + (playing ? "HOST" : "FREE") + "  " + lvl, c.x, c.y + 8.0f, 200.0f, 14.0f,
+          sk::rite::mono (12.0f), (playing ? look::kGoldHi : juce::Colour (0xff8fd8cc)).withAlpha (0.85f));
     const float ph = lv ? fx::clamp01 (panel.view().beat) : lastBeat;
     for (int i = 0; i < 4; ++i)
     {
         const bool cur = (beatCount % 4) == i;
-        const float x = c.x - 15.0f + (float) i * 10.0f, y = c.y + 14.0f;
+        const float x = c.x - 15.0f + (float) i * 10.0f, y = c.y + 22.0f;
         const float a = cur ? 0.35f + 0.65f * (1.0f - ph) * (1.0f - ph) : 0.22f;
         if (cur) fx::soft (g, dot, x, y, 6.0f, look::kGold.withAlpha (0.5f * a));
         g.setColour ((cur ? look::kGoldHi : look::kDim).withAlpha (a));
@@ -1324,8 +1389,7 @@ void Ring::paint (juce::Graphics& g)
 void Ring::updateHover()
 {
     hoverBind = bindAt (mouse);
-    hoverSigil = hoverBind >= 0 ? -1 : sigilAt (mouse);
-    hoverPlace = (hoverBind >= 0 || hoverSigil >= 0) ? -1 : placeAt (mouse);
+    hoverPlace = hoverBind >= 0 ? -1 : placeAt (mouse);
     juce::String h;
     focusTitle = {}; focusSub = {};
     const auto& L = panel.lay;
@@ -1335,18 +1399,6 @@ void Ring::updateHover()
         const bool on = panel.proc.getParam (pBind0 + hoverBind) > 0.5f;
         h = juce::String (d.name) + (on ? " (on, click to switch it off): " : " (off, click to switch it on): ") + d.text;
         focusTitle = d.name; focusSub = d.text; focusCol = on ? look::kGoldHi : look::kDim;
-    }
-    else if (hoverSigil >= 0)
-    {
-        juce::StringArray tg;
-        for (int k = 0; k < 3; ++k)
-        {
-            const int t = (int) std::lround (panel.proc.getParam (sigTargetParam (hoverSigil, k)));
-            if (t >= 1 && t <= kNumTargets) tg.add (kTargets[t]);
-        }
-        const auto drives = tg.isEmpty() ? juce::String ("drives nothing yet") : "drives " + tg.joinIntoString (", ");
-        h = juce::String (kSigilNames[hoverSigil]) + " " + drives + ". Click to open the Sigils.";
-        focusTitle = kSigilNames[hoverSigil]; focusSub = drives; focusCol = look::kVioletHi;
     }
     else if (hoverPlace >= 0)
     {
@@ -1369,7 +1421,7 @@ void Ring::updateHover()
         else if (mouse.getDistanceFrom (fx::polar (c, kR, fx::deg (kInDeg + kArcDeg))) < 12.0f) h = "OUT: the Ritual and its parallel lane leave here for the master row.";
     }
     panel.hint = h;
-    const bool clickable = hoverBind >= 0 || hoverSigil >= 0 || hoverPlace >= 0;
+    const bool clickable = hoverBind >= 0 || hoverPlace >= 0;
     setMouseCursor (clickable ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
 }
 
@@ -1383,7 +1435,7 @@ void Ring::mouseMove (const juce::MouseEvent& e)
 void Ring::mouseExit (const juce::MouseEvent&)
 {
     mouseIn = false;
-    hoverPlace = hoverBind = hoverSigil = -1;
+    hoverPlace = hoverBind = -1;
     focusTitle = {};
     panel.hint = {};
 }
@@ -1420,7 +1472,6 @@ void Ring::mouseDown (const juce::MouseEvent& e)
     }
     const int b = bindAt (e.position);
     if (b >= 0) { panel.toggleParam (pBind0 + b); updateHover(); return; }
-    if (sigilAt (e.position) >= 0) { panel.openSigils(); return; }
     const int k = placeAt (e.position);
     if (k < 0) return;
     if (panel.lay.inv[k] >= 0)
@@ -1451,7 +1502,422 @@ void Ring::mouseUp (const juce::MouseEvent& e)
 }
 
 //==============================================================================
-// The drawer
+// The Sigils on the plate
+SigilList::SigilList (RitualPanel& p) : panel (p)
+{
+    for (auto& h : hist) h.fill (0.5f);
+}
+
+void SigilList::frame (float)
+{
+    if ((++tickNo & 1) != 0) return;     // 20 samples a second
+    head = (head + 1) % kHist;
+    const bool lv = panel.live();
+    for (int s = 0; s < kSigils; ++s)
+        hist[(size_t) s][(size_t) head] = lv ? fx::clamp01 (panel.view().sig[s]) : 0.5f;
+    repaint();
+}
+
+void SigilList::paint (juce::Graphics& g)
+{
+    const auto& P = sk::rite::pal();
+    const float w = (float) getWidth();
+    for (int s = 0; s < kSigils; ++s)
+    {
+        const float y = (float) (s * kRowH);
+        const bool sel = panel.selSigil == s, hov = hover == s;
+        bool usedS = false;
+        for (int k = 0; k < 3; ++k)
+            if ((int) std::lround (panel.proc.getParam (sigTargetParam (s, k))) > 0 && std::abs (panel.proc.getParam (sigDepthParam (s, k))) > 0.5f) usedS = true;
+        if (sel)
+        {
+            g.setColour (look::kGold.withAlpha (0.08f));
+            g.fillRect (0.0f, y, w, (float) kRowH);
+            g.setColour (look::kGold);
+            g.fillRect (0.0f, y + 2.0f, 2.0f, (float) kRowH - 4.0f);
+        }
+        else if (hov)
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.04f));
+            g.fillRect (0.0f, y, w, (float) kRowH);
+        }
+        g.setColour (juce::Colour (0xff16232a));
+        g.fillRect (0.0f, y + (float) kRowH - 1.0f, w, 1.0f);
+
+        g.setColour (sel ? look::kGold : (usedS ? P.ink : P.dim));
+        g.setFont (sk::rite::cinzel (9.5f).withExtraKerningFactor (0.06f));
+        g.drawFittedText (juce::String (kSigilNames[s]).toUpperCase(), juce::Rectangle<int> (7, (int) y, 76, kRowH), juce::Justification::centredLeft, 1, 0.75f);
+
+        // the live trace (the last 1.8 seconds of the Sigil's value)
+        const juce::Rectangle<float> tr (88.0f, y + 3.0f, w - 88.0f - 46.0f, (float) kRowH - 7.0f);
+        juce::Path pth;
+        for (int i = 0; i < kHist; ++i)
+        {
+            const float v = hist[(size_t) s][(size_t) ((head + 1 + i) % kHist)];
+            const float px = tr.getX() + tr.getWidth() * (float) i / (float) (kHist - 1), py = tr.getBottom() - tr.getHeight() * v;
+            if (i == 0) pth.startNewSubPath (px, py); else pth.lineTo (px, py);
+        }
+        g.setColour ((sel ? look::kGold : (usedS ? juce::Colour (0xff6fa59f) : P.dim)).withAlpha (usedS || sel ? 0.95f : 0.5f));
+        g.strokePath (pth, juce::PathStrokeType (1.1f));
+
+        // the depth of its first target
+        juce::String d = "--";
+        for (int k = 0; k < 3; ++k)
+            if ((int) std::lround (panel.proc.getParam (sigTargetParam (s, k))) > 0)
+            {
+                const int v = (int) std::lround (panel.proc.getParam (sigDepthParam (s, k)));
+                d = (v > 0 ? "+" : "") + juce::String (v) + "%";
+                break;
+            }
+        g.setColour (sel ? look::kGold : P.dim);
+        g.setFont (sk::rite::mono (9.5f, 0.0f));
+        g.drawText (d, juce::Rectangle<float> (w - 44.0f, y, 40.0f, (float) kRowH), juce::Justification::centredRight, false);
+    }
+}
+
+juce::String SigilList::getTooltip() { return hover >= 0 ? juce::String (kSigilDesc[hover]) : juce::String(); }
+
+void SigilList::mouseMove (const juce::MouseEvent& e)
+{
+    const int r = rowAt (e.position);
+    if (r != hover) { hover = r; repaint(); }
+    setMouseCursor (r >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    if (r < 0) { panel.hint = {}; return; }
+    juce::StringArray tg;
+    for (int k = 0; k < 3; ++k)
+    {
+        const int t = (int) std::lround (panel.proc.getParam (sigTargetParam (r, k)));
+        if (t >= 1 && t <= kNumTargets) tg.add (kTargets[t]);
+    }
+    panel.hint = juce::String (kSigilNames[r]) + (tg.isEmpty() ? juce::String (" drives nothing yet") : " drives " + tg.joinIntoString (", "))
+               + ". Click to select it (card II shows it); double-click to open the Sigils page.";
+}
+
+void SigilList::mouseExit (const juce::MouseEvent&) { hover = -1; panel.hint = {}; repaint(); }
+
+void SigilList::mouseDown (const juce::MouseEvent& e)
+{
+    const int r = rowAt (e.position);
+    if (r >= 0) { panel.selSigil = r; repaint(); }
+}
+
+void SigilList::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    const int r = rowAt (e.position);
+    if (r >= 0) { panel.selSigil = r; panel.openSigils(); }
+}
+
+//==============================================================================
+// The active Bindings
+int RitualPanel::activeBindings() const { return countBindingsOn (proc); }
+
+void BindStrip::frame (float)
+{
+    juce::uint32 h = 17u;
+    for (int b = 0; b < kBinds; ++b)
+    {
+        const bool on = panel.proc.getParam (pBind0 + b) > 0.5f && panel.lay.at[kBindDefs[b].from] >= 0 && panel.lay.at[kBindDefs[b].to] >= 0;
+        h = h * 31u + (on ? 1u : 0u);
+    }
+    if (h != sig) { sig = h; hover = -1; repaint(); }
+}
+
+void BindStrip::layout (std::vector<Chip>& out) const
+{
+    std::vector<int> act;
+    for (int b = 0; b < kBinds; ++b)
+        if (panel.proc.getParam (pBind0 + b) > 0.5f && panel.lay.at[kBindDefs[b].from] >= 0 && panel.lay.at[kBindDefs[b].to] >= 0) act.push_back (b);
+    const float W = (float) getWidth(), rowH = 14.0f, gap = 4.0f;
+    for (int m = (int) act.size(); m >= 0; --m)
+    {
+        out.clear();
+        float x = 0.0f;
+        int row = 0;
+        bool ok = true;
+        auto put = [&] (const juce::String& text, int bind, int kind)
+        {
+            const float cw = juce::jmin (W, chipWidth (text));
+            if (x > 0.0f && x + cw > W) { ++row; x = 0.0f; }
+            if (row >= 2) { ok = false; return; }
+            out.push_back ({ { x, (float) row * (rowH + 3.0f), cw, rowH }, bind, kind, text });
+            x += cw + gap;
+        };
+        for (int i = 0; i < m && ok; ++i) put (kBindDefs[act[(size_t) i]].name, act[(size_t) i], 0);
+        if (ok && m < (int) act.size()) put ("+" + juce::String ((int) act.size() - m) + " more", -1, 1);
+        if (ok) put ("+ draw a thread", -1, 2);
+        if (ok) return;
+    }
+}
+
+void BindStrip::paint (juce::Graphics& g)
+{
+    std::vector<Chip> chips;
+    layout (chips);
+    for (size_t i = 0; i < chips.size(); ++i)
+        paintChip (g, chips[i].r, chips[i].text, chips[i].kind == 0, (int) i == hover, chips[i].kind == 2);
+}
+
+void BindStrip::menu()
+{
+    juce::PopupMenu m;
+    m.addSectionHeader ("Bindings: switch a reaction on or off");
+    for (int b = 0; b < kBinds; ++b)
+    {
+        const bool present = panel.lay.at[kBindDefs[b].from] >= 0 && panel.lay.at[kBindDefs[b].to] >= 0;
+        m.addItem (b + 1, juce::String (kBindDefs[b].name) + (present ? "" : "  (waits)"), true, panel.proc.getParam (pBind0 + b) > 0.5f);
+    }
+    juce::Component::SafePointer<BindStrip> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe] (int r)
+    {
+        if (safe != nullptr && r > 0) { safe->panel.toggleParam (pBind0 + r - 1); safe->repaint(); }
+    });
+}
+
+juce::String BindStrip::getTooltip()
+{
+    std::vector<Chip> chips;
+    layout (chips);
+    if (! juce::isPositiveAndBelow (hover, (int) chips.size())) return {};
+    const auto& c = chips[(size_t) hover];
+    if (c.kind == 0) return juce::String (kBindDefs[c.bind].text) + " Click to switch it off.";
+    return "Every Binding: switch any reaction on or off. A Binding waits until both of its Invocations stand in the Ritual.";
+}
+
+void BindStrip::mouseMove (const juce::MouseEvent& e)
+{
+    std::vector<Chip> chips;
+    layout (chips);
+    int h = -1;
+    for (size_t i = 0; i < chips.size(); ++i) if (chips[i].r.contains (e.position)) h = (int) i;
+    if (h != hover) { hover = h; repaint(); }
+    setMouseCursor (h >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    panel.hint = h >= 0 && chips[(size_t) h].kind == 0 ? juce::String (kBindDefs[chips[(size_t) h].bind].name) + ": " + kBindDefs[chips[(size_t) h].bind].text + " (on, click to switch it off)" : juce::String();
+}
+
+void BindStrip::mouseExit (const juce::MouseEvent&) { hover = -1; panel.hint = {}; repaint(); }
+
+void BindStrip::mouseDown (const juce::MouseEvent& e)
+{
+    std::vector<Chip> chips;
+    layout (chips);
+    for (const auto& c : chips)
+        if (c.r.contains (e.position))
+        {
+            if (c.kind == 0) { panel.toggleParam (pBind0 + c.bind); repaint(); }
+            else menu();
+            return;
+        }
+}
+
+//==============================================================================
+// Card I: the Ritual
+RitualCard::RitualCard (RitualPanel& p)
+    : panel (p), mix (p.proc, pMix, "Mix"), out (p.proc, pOutput, "Output"), ceil (p.proc, pCeiling, "Ceiling")
+{
+    addAndMakeVisible (mix);
+    addAndMakeVisible (out);
+    addAndMakeVisible (ceil);
+    addAndMakeVisible (open);
+    open.setButtonText ("OPEN MASTER");
+    open.setTooltip ("The MASTER page: the 3-band EQ, pan, width, tempo and the L/R link.");
+    open.onClick = [this] { panel.openMaster(); };
+}
+
+void RitualCard::resized()
+{
+    const int w = getWidth();
+    mix.setBounds (10, 78, w - 20, 80);
+    out.setBounds (14, 164, w - 28, 30);
+    ceil.setBounds (14, 198, w - 28, 30);
+    open.setBounds (10, 234, w - 20, 22);
+}
+
+void RitualCard::frame (float)
+{
+    mix.lit = panel.live() ? fx::clamp01 (panel.view().outLevel) * 0.6f : 0.0f;
+    if ((juce::Time::getMillisecondCounter() / 50) % 2 == 0) repaint();
+}
+
+void RitualCard::paint (juce::Graphics& g)
+{
+    const auto box = paintCard (g, getLocalBounds().toFloat(), "I", true, true, "The Ritual", "mix, output, ceiling");
+    juce::Graphics::ScopedSaveState ss (g);
+    g.reduceClipRegion (box.toNearestInt());
+    const auto& pr = panel.proc;
+    const float mixN = fx::clamp01 (pr.getParam (pMix) / 100.0f);
+    const float outN = fx::clamp01 ((pr.getParam (pOutput) + 24.0f) / 36.0f);
+    const float ceilN = fx::clamp01 ((pr.getParam (pCeiling) + 12.0f) / 12.0f);
+    const float lv = panel.live() ? fx::clamp01 (panel.view().outLevel) : 0.0f;
+    const auto c = box.getCentre();
+    // the wet ring grows with Mix; the inner ring is the Output
+    sk::rite::glow (g, c, 40.0f, look::kGold, 0.05f + 0.2f * lv);
+    g.setColour (look::kGold.withAlpha (0.85f));
+    g.drawEllipse (c.x - (14.0f + 50.0f * mixN), c.y - (5.0f + 12.0f * mixN), 2.0f * (14.0f + 50.0f * mixN), 2.0f * (5.0f + 12.0f * mixN), 1.3f);
+    g.setColour (look::kTeal.withAlpha (0.6f));
+    g.drawEllipse (c.x - (6.0f + 22.0f * outN), c.y - (2.5f + 6.0f * outN), 2.0f * (6.0f + 22.0f * outN), 2.0f * (2.5f + 6.0f * outN), 1.0f);
+    g.fillEllipse (c.x - 1.5f, c.y - 1.5f, 3.0f, 3.0f);
+    // the Ceiling: a red dashed line, high at 0 dB and low at -12 dB
+    const float cy = box.getBottom() - 6.0f - ceilN * (box.getHeight() - 12.0f);
+    g.setColour (juce::Colour (0xffc4553a));
+    for (float x = box.getX() + 4.0f; x < box.getRight() - 4.0f; x += 7.0f) g.fillRect (x, cy, 4.0f, 1.2f);
+}
+
+//==============================================================================
+// Card II: the selected Sigil
+SigilMini::SigilMini (RitualPanel& p) : panel (p)
+{
+    addAndMakeVisible (open);
+    open.setButtonText ("OPEN SIGILS");
+    open.setTooltip ("The SIGILS page: every Sigil's targets, shape, sync, Augur source and Scribe curve, and the three step Patterns.");
+    open.onClick = [this] { panel.openSigils(); };
+}
+
+void SigilMini::show()
+{
+    const int s = juce::jlimit (0, kSigils - 1, panel.selSigil);
+    if (depth[(size_t) s] == nullptr)
+    {
+        depth[(size_t) s] = std::make_unique<sk::rite::Node> (panel.proc, sigDepthParam (s, 0), "Depth");
+        rate[(size_t) s] = std::make_unique<Bar> (panel.proc, sigRateParam (s), "Rate");
+        addChildComponent (*depth[(size_t) s]);
+        addChildComponent (*rate[(size_t) s]);
+    }
+    for (int i = 0; i < kSigils; ++i)
+    {
+        if (depth[(size_t) i] != nullptr) depth[(size_t) i]->setVisible (i == s);
+        if (rate[(size_t) i] != nullptr) rate[(size_t) i]->setVisible (i == s);
+    }
+    resized();
+    shown = s;
+    setTooltip (kSigilDesc[s]);
+    repaint();
+}
+
+void SigilMini::resized()
+{
+    const int w = getWidth(), s = juce::jlimit (0, kSigils - 1, panel.selSigil);
+    if (depth[(size_t) s] != nullptr)
+    {
+        depth[(size_t) s]->setBounds (10, 78, w - 20, 80);
+        rate[(size_t) s]->setBounds (14, 164, w - 28, 30);
+    }
+    open.setBounds (10, 238, w - 20, 20);
+}
+
+void SigilMini::frame (float dt)
+{
+    t += dt;
+    if (shown != panel.selSigil) show();
+    const int s = juce::jlimit (0, kSigils - 1, panel.selSigil);
+    if (depth[(size_t) s] != nullptr) depth[(size_t) s]->lit = panel.live() ? fx::clamp01 (panel.view().sig[s]) : 0.0f;
+    if ((juce::Time::getMillisecondCounter() / 50) % 2 == 0) repaint();
+}
+
+void SigilMini::paint (juce::Graphics& g)
+{
+    const int s = juce::jlimit (0, kSigils - 1, panel.selSigil);
+    const auto box = paintCard (g, getLocalBounds().toFloat(), "II", true, true, "The Sigil", juce::String (kSigilNames[s]).toLowerCase());
+    {
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (box.toNearestInt());
+        const float depthV = (float) panel.proc.getParam (sigDepthParam (s, 0)) / 100.0f;
+        const float rateN = fx::clamp01 ((float) panel.proc.getParam (sigRateParam (s)) / 100.0f);
+        const float live = panel.live() ? fx::clamp01 (panel.view().sig[s]) : 0.5f;
+        const float mid = box.getCentreY(), amp = (box.getHeight() * 0.5f - 5.0f) * juce::jlimit (-1.0f, 1.0f, depthV);
+        const float f = 0.05f + 0.1f * rateN;
+        g.setColour (look::kLine);
+        g.fillRect (box.getX(), mid, box.getWidth(), 1.0f);
+        juce::Path p;
+        for (float x = 0.0f; x <= box.getWidth(); x += 3.0f)
+        {
+            const float u = x * f + t * (0.6f + 2.0f * rateN);
+            float v;
+            switch (s)
+            {
+                case 0: v = std::exp (-std::fmod (u * 0.5f, 3.0f) * 1.6f) * 2.0f - 1.0f; break;                    // a pulse that falls
+                case 1: v = 1.0f - 2.0f * std::fmod (u * 0.12f, 1.0f); break;                                      // a slow ramp
+                case 2: v = std::sin (u * 0.9f) * std::sin (u * 0.37f + 1.3f); break;                              // a wander
+                case 3: v = std::sin (u * 0.35f); break;                                                           // a slow swell
+                case 4: v = std::sin (u * 0.6f) * (0.5f + 0.5f * std::sin (u * 0.13f)); break;                     // follows a level
+                case 5: v = std::sin (u * 0.7f); break;                                                            // a wave
+                case 6: v = (float) ((int) (std::sin (u * 0.5f) * 3.0f)) / 3.0f; break;                            // steps
+                default: v = 2.0f * std::fabs (2.0f * (u * 0.1f - std::floor (u * 0.1f + 0.5f))) - 1.0f; break;    // a drawn curve
+            }
+            const float px = box.getX() + x, py = mid - v * amp;
+            if (x == 0.0f) p.startNewSubPath (px, py); else p.lineTo (px, py);
+        }
+        g.setColour (look::kGold);
+        g.strokePath (p, juce::PathStrokeType (1.4f));
+        // the Sigil's live value, as a dot on the right
+        sk::rite::glow (g, { box.getRight() - 8.0f, box.getBottom() - 4.0f - live * (box.getHeight() - 8.0f) }, 8.0f, look::kVioletHi, 0.5f);
+        g.setColour (look::kVioletHi);
+        g.fillEllipse (box.getRight() - 10.0f, box.getBottom() - 6.0f - live * (box.getHeight() - 8.0f), 4.0f, 4.0f);
+    }
+    // what it drives
+    juce::StringArray tg;
+    for (int k = 0; k < 3; ++k)
+    {
+        const int tv = (int) std::lround (panel.proc.getParam (sigTargetParam (s, k)));
+        if (tv >= 1 && tv <= kNumTargets) tg.add (kTargets[tv]);
+    }
+    g.setColour (look::kDim);
+    g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::italic)));
+    g.drawFittedText (tg.isEmpty() ? juce::String ("Drives nothing yet. Choose its targets on the SIGILS page.") : "Drives " + tg.joinIntoString (", ") + ".",
+                      juce::Rectangle<int> (10, 196, getWidth() - 20, 40), juce::Justification::topLeft, 3, 0.9f);
+}
+
+//==============================================================================
+// Card III: the Macros
+MacroCard::MacroCard (RitualPanel& p) : panel (p)
+{
+    for (int m = 0; m < kMacros; ++m)
+    {
+        dial[(size_t) m] = std::make_unique<sk::rite::Node> (p.proc, macroParam (m), kMacroNames[m]);
+        addAndMakeVisible (*dial[(size_t) m]);
+    }
+    addAndMakeVisible (open);
+    open.setButtonText ("OPEN PERFORM");
+    open.setTooltip ("The PERFORM page: what each macro drives, and the X/Y pad.");
+    open.onClick = [this] { panel.openPerform(); };
+}
+
+void MacroCard::resized()
+{
+    const int w = getWidth(), cell = (w - 12) / 2;
+    for (int m = 0; m < kMacros; ++m)
+        dial[(size_t) m]->setBounds (6 + (m % 2) * cell, 78 + (m / 2) * 80, cell, 80);
+    open.setBounds (10, 238, w - 20, 20);
+}
+
+void MacroCard::frame (float)
+{
+    for (int m = 0; m < kMacros; ++m) dial[(size_t) m]->lit = panel.live() ? fx::clamp01 (panel.view().macro[m]) : 0.0f;
+    if ((juce::Time::getMillisecondCounter() / 50) % 2 == 0) repaint();
+}
+
+void MacroCard::paint (juce::Graphics& g)
+{
+    const auto box = paintCard (g, getLocalBounds().toFloat(), "III", true, true, "The Macros", "four hands on the Ritual");
+    juce::Graphics::ScopedSaveState ss (g);
+    g.reduceClipRegion (box.toNearestInt());
+    // four columns, one per macro: the value as the control has it, and as the engine sees it
+    const float cw = box.getWidth() / (float) kMacros;
+    for (int m = 0; m < kMacros; ++m)
+    {
+        const float v = fx::clamp01 ((float) panel.proc.getParam (macroParam (m)) / 100.0f);
+        const float live = panel.live() ? fx::clamp01 (panel.view().macro[m]) : v;
+        const float x = box.getX() + cw * ((float) m + 0.5f);
+        g.setColour (look::kLine);
+        g.fillRect (x - 1.0f, box.getY() + 5.0f, 2.0f, box.getHeight() - 10.0f);
+        g.setColour (look::kGold);
+        g.fillRect (x - 5.0f, box.getBottom() - 5.0f - v * (box.getHeight() - 10.0f), 10.0f, 2.0f);
+        g.setColour (look::kTeal.withAlpha (0.8f));
+        g.fillPath (fx::diamond (3.0f), juce::AffineTransform::translation (x, box.getBottom() - 5.0f - live * (box.getHeight() - 10.0f)));
+    }
+}
+
+//==============================================================================
+// The big card: the selected place
 Drawer::Drawer (RitualPanel& p) : panel (p)
 {
     for (auto* b : { &moreBtn, &awayBtn, &purifyBtn }) addChildComponent (*b);
@@ -1508,27 +1974,28 @@ void Drawer::place()
             if (kBindDefs[b].from == inv || kBindDefs[b].to == inv) rows[(size_t) nRows++] = b;
     if (inv < 0) return;
 
+    // two rows of three dials (at most six on a page), 80 px each, under the header
     auto& list = more ? moreCtl[(size_t) inv] : mainCtl[(size_t) inv];
     const float cw = (float) (getWidth() - 14) / 3.0f;
     for (size_t i = 0; i < list.size(); ++i)
     {
         const int col = (int) i % 3, row = (int) i / 3;
-        list[i].comp->setBounds (juce::roundToInt (7.0f + (float) col * cw), 100 + row * 82, juce::roundToInt (cw), 80);
+        list[i].comp->setBounds (juce::roundToInt (7.0f + (float) col * cw), 66 + row * 80, juce::roundToInt (cw), 80);
         list[i].comp->setVisible (true);
     }
     int x = 10;
-    const int y = 268;
+    const int y = 230;
     if (kControls[inv].nx > 0)
     {
         moreBtn.setButtonText (more ? "BACK" : "MORE");
-        moreBtn.setBounds (x, y, 62, 24);
+        moreBtn.setBounds (x, y, 62, 22);
         moreBtn.setVisible (true);
         x += 66;
     }
-    awayBtn.setBounds (x, y, 98, 24);
+    awayBtn.setBounds (x, y, 98, 22);
     awayBtn.setVisible (true);
     x += 102;
-    if (inv == iCorr) { purifyBtn.setBounds (x, y, getWidth() - 10 - x, 24); purifyBtn.setVisible (true); }
+    if (inv == iCorr) { purifyBtn.setBounds (x, y, getWidth() - 10 - x, 22); purifyBtn.setVisible (true); }
 }
 
 void Drawer::frame (float dt)
@@ -1547,105 +2014,129 @@ void Drawer::frame (float dt)
     if ((++frameNo & 1) == 0) repaint();
 }
 
-int Drawer::bindRowAt (juce::Point<float> p) const
+// the Bindings this Invocation is in, as chips (at most three rows); what does not fit becomes "+n more"
+void Drawer::layoutChips (std::vector<Chip>& out) const
 {
-    const float rh = nRows > 5 ? 16.0f : 18.0f;
-    if (panel.selInv < 0 || p.y < bindTop() || p.x < 8.0f) return -1;
-    const int i = (int) ((p.y - bindTop()) / rh);
-    return i < nRows ? i : -1;
+    const float x0 = 74.0f, W = (float) getWidth() - x0 - 10.0f, rowH = 14.0f, top = 258.0f;
+    for (int m = nRows; m >= 0; --m)
+    {
+        out.clear();
+        float x = 0.0f;
+        int row = 0;
+        bool ok = true;
+        auto put = [&] (const juce::String& text, int bind, int kind)
+        {
+            const float cw = juce::jmin (W, chipWidth (text));
+            if (x > 0.0f && x + cw > W) { ++row; x = 0.0f; }
+            if (row >= 3) { ok = false; return; }
+            out.push_back ({ { x0 + x, top + (float) row * (rowH + 3.0f), cw, rowH }, bind, kind, text });
+            x += cw + 4.0f;
+        };
+        for (int i = 0; i < m && ok; ++i) put (kBindDefs[rows[(size_t) i]].name, rows[(size_t) i], 0);
+        if (ok && m < nRows) put ("+" + juce::String (nRows - m) + " more", -1, 1);
+        if (ok) return;
+    }
+}
+
+void Drawer::bindMenu()
+{
+    juce::PopupMenu m;
+    m.addSectionHeader ("Bindings of " + juce::String (kInvNames[panel.selInv]));
+    for (int i = 0; i < nRows; ++i)
+    {
+        const auto& d = kBindDefs[rows[(size_t) i]];
+        const int other = d.from == panel.selInv ? d.to : d.from;
+        m.addItem (rows[(size_t) i] + 1, juce::String (d.name) + (panel.lay.at[other] >= 0 ? "" : "  (waits)"), true, panel.proc.getParam (pBind0 + rows[(size_t) i]) > 0.5f);
+    }
+    juce::Component::SafePointer<Drawer> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe] (int r)
+    {
+        if (safe != nullptr && r > 0) { safe->panel.toggleParam (pBind0 + r - 1); safe->repaint(); }
+    });
 }
 
 void Drawer::paint (juce::Graphics& g)
 {
     const auto& P = sk::rite::pal();
-    const auto b = getLocalBounds().toFloat().reduced (0.5f);
     const float w = (float) getWidth();
     const int inv = panel.selInv;
     const auto col = inv >= 0 ? look::invColour (inv) : look::kGold;
-    g.setColour (look::kPanel.withAlpha (0.92f));
-    g.fillRoundedRectangle (b, 5.0f);
+    paintCard (g, getLocalBounds().toFloat(), "IV", false, false, {}, {});
     {
-        juce::ColourGradient gr (col.withAlpha (0.11f + 0.06f * om[0]), b.getX(), b.getY(), col.withAlpha (0.0f), b.getX(), b.getY() + 130.0f, false);
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (chamfered (getLocalBounds().toFloat().reduced (0.5f), 5.0f));
+        juce::ColourGradient gr (col.withAlpha (0.10f + 0.06f * om[0]), 0.0f, 0.0f, col.withAlpha (0.0f), 0.0f, 90.0f, false);
         g.setGradientFill (gr);
-        g.fillRoundedRectangle (b.withHeight (130.0f), 5.0f);
+        g.fillRect (0.0f, 0.0f, w, 90.0f);
     }
-    g.setColour (P.line);
-    g.drawRoundedRectangle (b, 5.0f, 1.0f);
 
     if (inv < 0)
     {
         const bool empty = panel.selPlace >= 0;
         g.setColour (P.accent);
         g.setFont (sk::rite::cinzel (16.0f).withExtraKerningFactor (0.08f));
-        g.drawText (empty ? "AN EMPTY PLACE" : "THE RITUAL", juce::Rectangle<float> (14.0f, 16.0f, w - 28.0f, 22.0f), juce::Justification::centredLeft, false);
+        g.drawText (empty ? "AN EMPTY PLACE" : "THE RITUAL", juce::Rectangle<float> (14.0f, 26.0f, w - 28.0f, 22.0f), juce::Justification::centredLeft, false);
         if (empty)
         {
             g.setColour (P.dim);
             g.setFont (sk::rite::mono (9.5f, 0.14f));
-            g.drawText (placeLong (panel.selPlace).toUpperCase() + (panel.selPlace < kSlots ? " ON THE RING" : ""), juce::Rectangle<float> (14.0f, 40.0f, w - 28.0f, 12.0f), juce::Justification::centredLeft, false);
+            g.drawText (placeLong (panel.selPlace).toUpperCase() + (panel.selPlace < kSlots ? " ON THE RING" : " IN THE LANE"), juce::Rectangle<float> (14.0f, 50.0f, w - 28.0f, 12.0f), juce::Justification::centredLeft, false);
         }
         g.setColour (P.ink.withAlpha (0.9f));
         g.setFont (body (13.0f));
         const juce::String txt = empty
-            ? (panel.pending == panel.selPlace ? juce::String ("Armed. The next Invocation you choose in the Codex will stand here.")
-                                               : juce::String ("Choose an Invocation from the Codex and it will stand here, or in the first free place."))
+            ? (panel.pending == panel.selPlace ? juce::String ("Armed. The next Invocation you choose in the Codex, on the left of the plate, will stand here.")
+                                               : juce::String ("Choose an Invocation from the Codex, on the left of the plate, and it will stand here, or in the first free place."))
             : juce::String ("Sound enters at IN and travels clockwise through every Invocation to OUT. The parallel lane hears the input on its own and is summed in at the end.");
-        g.drawFittedText (txt, juce::Rectangle<int> (14, 60, (int) w - 28, 70), juce::Justification::topLeft, 5, 0.9f);
-        section (g, "THE FOUR DISCIPLINES", 146.0f, w);
+        g.drawFittedText (txt, juce::Rectangle<int> (14, 68, (int) w - 28, 50), juce::Justification::topLeft, 4, 0.9f);
+        section (g, "THE FOUR DISCIPLINES", 122.0f, w);
         for (int d = 0; d < 4; ++d)
         {
             int placed = 0, total = 0;
             for (int i = 0; i < kNumInv; ++i) if (look::disciplineOf (i) == d) { ++total; if (panel.lay.at[i] >= 0) ++placed; }
-            const float y = 168.0f + (float) d * 24.0f;
+            const float y = 142.0f + (float) d * 20.0f;
             const auto dc = look::disciplineColour (d);
             g.setColour (dc);
-            g.fillPath (fx::diamond (4.0f), juce::AffineTransform::translation (20.0f, y + 8.0f));
-            g.setFont (sk::rite::cinzel (11.0f).withExtraKerningFactor (0.18f));
+            g.fillPath (fx::diamond (3.5f), juce::AffineTransform::translation (20.0f, y + 8.0f));
+            g.setFont (sk::rite::cinzel (10.5f).withExtraKerningFactor (0.18f));
             g.drawText (juce::String (kDisciplines[d]).toUpperCase(), juce::Rectangle<float> (32.0f, y, 120.0f, 16.0f), juce::Justification::centredLeft, false);
             g.setColour (P.dim);
             g.setFont (sk::rite::mono (9.5f));
             g.drawText (juce::String (placed) + " / " + juce::String (total), juce::Rectangle<float> (w - 70.0f, y, 56.0f, 16.0f), juce::Justification::centredRight, false);
         }
-        section (g, "HOW IT WORKS", 272.0f, w);
+        section (g, "HOW IT WORKS", 232.0f, w);
         g.setColour (P.ink.withAlpha (0.8f));
-        g.setFont (body (12.5f));
+        g.setFont (body (11.5f));
         g.drawFittedText ("Nineteen Invocations, each standing once: eight places on the ring, three in the lane. Click one to open it here; drag it to swap places; right-click to send it away. "
-                          "Violet threads are Bindings: click a diamond to switch one. The orbs on the outer ring are the Sigils; ROLL divines a new Ritual from the seed.",
-                          juce::Rectangle<int> (14, 292, (int) w - 28, 190), juce::Justification::topLeft, 12, 0.9f);
+                          "Violet threads are Bindings: click a diamond to switch one. ROLL divines a new Ritual from the seed.",
+                          juce::Rectangle<int> (14, 250, (int) w - 28, 54), juce::Justification::topLeft, 4, 0.85f);
         return;
     }
 
-    // header
-    const juce::Point<float> gc (30.0f, 32.0f);
+    // header: glyph, tag, name, plain function; the two Omens on the right
+    const juce::Point<float> gc (30.0f, 44.0f);
     sk::rite::glow (g, gc, 30.0f, col, 0.16f + 0.25f * om[0] + 0.4f * purifyFlash);
-    fx::drawGlyph (g, inv, gc, 16.0f, col, 1.0f, std::sin (t * 0.4f) * 0.1f);
+    fx::drawGlyph (g, inv, gc, 15.0f, col, 1.0f, std::sin (t * 0.4f) * 0.1f);
+    const float ox = w - 152.0f;
     g.setColour (col);
     g.setFont (sk::rite::mono (9.5f, 0.12f));
-    g.drawText (juce::String (kDisciplines[look::disciplineOf (inv)]).toUpperCase() + "  .  " + juce::String (kInvFns[inv]).toUpperCase(),
-                juce::Rectangle<float> (56.0f, 12.0f, w - 64.0f, 12.0f), juce::Justification::centredLeft, false);
+    g.drawText (juce::String (kDisciplines[look::disciplineOf (inv)]).toUpperCase() + "  .  " + (panel.selPlace >= 0 ? (panel.selPlace < kSlots ? "PLACE " + juce::String (panel.selPlace + 1) : "LANE " + juce::String (panel.selPlace - kSlots + 1)) : juce::String()),
+                juce::Rectangle<float> (54.0f, 24.0f, ox - 58.0f, 12.0f), juce::Justification::centredLeft, false);
     g.setColour (P.accent);
-    g.setFont (sk::rite::cinzel (17.0f).withExtraKerningFactor (0.06f));
-    g.drawFittedText (juce::String (kInvNames[inv]).toUpperCase(), juce::Rectangle<int> (56, 24, (int) w - 56 - 40, 24), juce::Justification::centredLeft, 1, 0.6f);
-    if (panel.selPlace >= 0)
-    {
-        g.setColour (P.dim);
-        g.setFont (sk::rite::mono (10.0f));
-        g.drawText (placeTag (panel.selPlace), juce::Rectangle<float> (w - 42.0f, 28.0f, 32.0f, 16.0f), juce::Justification::centredRight, false);
-    }
-    g.setColour (P.ink.withAlpha (0.88f));
-    g.setFont (body (12.5f));
-    g.drawFittedText (kLore[inv], juce::Rectangle<int> (12, 54, (int) w - 24, 44), juce::Justification::topLeft, 3, 0.9f);
+    g.setFont (sk::rite::cinzel (15.0f).withExtraKerningFactor (0.05f));
+    g.drawFittedText (juce::String (kInvNames[inv]).toUpperCase(), juce::Rectangle<int> (54, 36, (int) ox - 58, 18), juce::Justification::centredLeft, 1, 0.65f);
+    g.setColour (P.dim);
+    g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::italic)));
+    g.drawText (kInvFns[inv], juce::Rectangle<float> (54.0f, 52.0f, ox - 58.0f, 13.0f), juce::Justification::centredLeft, true);
 
-    // Omens
-    section (g, "OMENS", 298.0f, w);
     for (int k = 0; k < 2; ++k)
     {
-        const float y = 314.0f + (float) k * 16.0f;
+        const float y = 30.0f + (float) k * 18.0f;
         const auto oc = k == 0 ? look::kViolet : look::kGold;
         g.setColour (P.ink.withAlpha (0.85f));
-        g.setFont (body (12.0f));
-        g.drawText (kOmenNames[inv][k], juce::Rectangle<float> (12.0f, y, 72.0f, 14.0f), juce::Justification::centredLeft, true);
-        const juce::Rectangle<float> tr (86.0f, y + 5.0f, w - 86.0f - 40.0f, 5.0f);
+        g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::italic)));
+        g.drawText (kOmenNames[inv][k], juce::Rectangle<float> (ox, y, 56.0f, 14.0f), juce::Justification::centredLeft, true);
+        const juce::Rectangle<float> tr (ox + 58.0f, y + 5.0f, 66.0f, 5.0f);
         g.setColour (juce::Colour (0xff1a1426));
         g.fillRect (tr);
         const float fw = tr.getWidth() * fx::clamp01 (om[k]);
@@ -1656,97 +2147,138 @@ void Drawer::paint (juce::Graphics& g)
             sk::rite::glow (g, { tr.getX() + fw, tr.getCentreY() }, 7.0f, oc, 0.6f);
         }
         g.setColour (P.dim);
-        g.setFont (sk::rite::mono (9.5f));
-        g.drawText (juce::String (juce::roundToInt (om[k] * 100.0f)), juce::Rectangle<float> (w - 38.0f, y, 26.0f, 14.0f), juce::Justification::centredRight, false);
+        g.setFont (sk::rite::mono (9.0f));
+        g.drawText (juce::String (juce::roundToInt (om[k] * 100.0f)), juce::Rectangle<float> (ox + 126.0f, y, 24.0f, 14.0f), juce::Justification::centredRight, false);
+    }
+
+    // the Sigils reaching in, to the right of the buttons
+    {
+        juce::StringArray sg;
+        for (int s = 0; s < kSigils; ++s)
+            for (int k = 0; k < 3; ++k)
+            {
+                const int tv = (int) std::lround (panel.proc.getParam (sigTargetParam (s, k)));
+                if (tv >= 1 && tv <= kNumTargets && targetInv (tv - 1) == inv) { sg.addIfNotAlreadyThere (kSigilNames[s]); break; }
+            }
+        if (inv != iCorr)
+        {
+            const float sx = (kControls[inv].nx > 0 ? 180.0f : 114.0f);
+            g.setColour (sg.isEmpty() ? P.dim : look::kVioletHi);
+            g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::italic)));
+            g.drawFittedText (sg.isEmpty() ? juce::String ("No Sigil reaches in yet.") : "Sigils: " + sg.joinIntoString (", "),
+                              juce::Rectangle<int> ((int) sx, 230, (int) (w - sx - 10.0f), 22), juce::Justification::centredRight, 1, 0.75f);
+        }
     }
 
     // Bindings
-    section (g, "BINDINGS", 348.0f, w);
-    const float rh = nRows > 5 ? 16.0f : 18.0f;
-    for (int i = 0; i < nRows; ++i)
-    {
-        const int bi = rows[(size_t) i];
-        const auto& d = kBindDefs[bi];
-        const int other = d.from == inv ? d.to : d.from;
-        const bool present = panel.lay.at[other] >= 0, on = panel.proc.getParam (pBind0 + bi) > 0.5f;
-        const float y = bindTop() + (float) i * rh;
-        if (hoverRow == i) { g.setColour (juce::Colours::white.withAlpha (0.04f)); g.fillRect (6.0f, y, w - 12.0f, rh); }
-        const juce::Rectangle<float> sw (12.0f, y + (rh - 12.0f) * 0.5f, 26.0f, 12.0f);
-        const float al = present ? 1.0f : 0.45f;
-        g.setColour (P.bg);
-        g.fillRoundedRectangle (sw, 6.0f);
-        g.setColour ((on ? P.accent : P.line.brighter (0.3f)).withAlpha (al));
-        g.drawRoundedRectangle (sw, 6.0f, 1.1f);
-        const float kx = on ? sw.getRight() - 6.0f : sw.getX() + 6.0f;
-        if (on && present) sk::rite::glow (g, { kx, sw.getCentreY() }, 9.0f, P.accent, 0.5f);
-        g.setColour ((on ? P.accent : P.dim).withAlpha (al));
-        g.fillEllipse (kx - 4.0f, sw.getCentreY() - 4.0f, 8.0f, 8.0f);
-        g.setColour (present ? (on ? P.accent : P.ink.withAlpha (0.7f)) : P.dim.withAlpha (0.5f));
-        g.setFont (sk::rite::cinzel (10.0f).withExtraKerningFactor (0.04f));
-        g.drawFittedText (juce::String (d.name).toUpperCase(), juce::Rectangle<int> (44, (int) y, (int) w - 54, (int) rh), juce::Justification::centredLeft, 1, 0.7f);
-    }
-    float y = bindTop();
+    g.setColour (look::kGold.withAlpha (0.85f));
+    g.setFont (sk::rite::cinzel (8.5f).withExtraKerningFactor (0.2f));
+    g.drawText ("BINDINGS", juce::Rectangle<float> (10.0f, 258.0f, 62.0f, 14.0f), juce::Justification::centredLeft, false);
     if (nRows == 0)
     {
         g.setColour (P.dim);
-        g.setFont (body (12.0f));
-        g.drawFittedText ("No Binding of its own. It still publishes its Omens to the Sigils and its neighbours.", juce::Rectangle<int> (12, (int) y, (int) w - 24, 32), juce::Justification::topLeft, 2, 0.9f);
-        y += 36.0f;
+        g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::italic)));
+        g.drawFittedText ("No Binding of its own. It still publishes its Omens to the Sigils and its neighbours.", juce::Rectangle<int> (74, 257, (int) w - 84, 44), juce::Justification::topLeft, 3, 0.85f);
     }
-    else y += (float) nRows * rh + 6.0f;
-
-    // Sigils reaching in
-    juce::StringArray sg;
-    for (int s = 0; s < kSigils; ++s)
-        for (int k = 0; k < 3; ++k)
+    std::vector<Chip> chips;
+    layoutChips (chips);
+    for (size_t i = 0; i < chips.size(); ++i)
+    {
+        const auto& c = chips[i];
+        bool on = false, present = true;
+        if (c.kind == 0)
         {
-            const int tv = (int) std::lround (panel.proc.getParam (sigTargetParam (s, k)));
-            if (tv >= 1 && tv <= kNumTargets && targetInv (tv - 1) == inv) { sg.addIfNotAlreadyThere (kSigilNames[s]); break; }
+            const auto& d = kBindDefs[c.bind];
+            const int other = d.from == inv ? d.to : d.from;
+            present = panel.lay.at[other] >= 0;
+            on = panel.proc.getParam (pBind0 + c.bind) > 0.5f;
         }
-    y = juce::jmin (y, 462.0f);
-    section (g, "SIGILS REACHING IN", y, w);
-    g.setColour (sg.isEmpty() ? P.dim : look::kVioletHi);
-    g.setFont (body (12.0f));
-    g.drawFittedText (sg.isEmpty() ? juce::String ("None yet: choose one on the SIGILS tab.") : sg.joinIntoString (", "),
-                      juce::Rectangle<int> (12, (int) y + 15, (int) w - 24, 18), juce::Justification::centredLeft, 1, 0.8f);
+        paintChip (g, c.r, c.text, on, (int) i == hoverChip, false, present ? 1.0f : 0.5f);
+    }
 }
 
 void Drawer::mouseMove (const juce::MouseEvent& e)
 {
-    const int r = bindRowAt (e.position);
-    if (r != hoverRow) { hoverRow = r; repaint(); }
-    setMouseCursor (r >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
-    if (r < 0) { panel.hint = {}; return; }
-    const auto& d = kBindDefs[rows[(size_t) r]];
-    const int other = d.from == panel.selInv ? d.to : d.from;
-    panel.hint = juce::String (d.name) + ": " + d.text + (panel.lay.at[other] >= 0 ? juce::String() : " (" + juce::String (kInvNames[other]) + " is not in the Ritual, so it waits.)");
+    std::vector<Chip> chips;
+    layoutChips (chips);
+    int h = -1;
+    for (size_t i = 0; i < chips.size(); ++i) if (chips[i].r.contains (e.position)) h = (int) i;
+    if (h != hoverChip) { hoverChip = h; repaint(); }
+    setMouseCursor (h >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    if (h >= 0 && chips[(size_t) h].kind == 0)
+    {
+        const auto& d = kBindDefs[chips[(size_t) h].bind];
+        const int other = d.from == panel.selInv ? d.to : d.from;
+        panel.hint = juce::String (d.name) + ": " + d.text + (panel.lay.at[other] >= 0 ? juce::String() : " (" + juce::String (kInvNames[other]) + " is not in the Ritual, so it waits.)");
+    }
+    else if (h < 0 && panel.selInv >= 0 && e.position.y < 66.0f) panel.hint = kLore[panel.selInv];
+    else panel.hint = {};
 }
 
-void Drawer::mouseExit (const juce::MouseEvent&) { hoverRow = -1; panel.hint = {}; repaint(); }
+void Drawer::mouseExit (const juce::MouseEvent&) { hoverChip = -1; panel.hint = {}; repaint(); }
 
 void Drawer::mouseDown (const juce::MouseEvent& e)
 {
-    const int r = bindRowAt (e.position);
-    if (r >= 0) { panel.toggleParam (pBind0 + rows[(size_t) r]); repaint(); }
+    std::vector<Chip> chips;
+    layoutChips (chips);
+    for (const auto& c : chips)
+        if (c.r.contains (e.position))
+        {
+            if (c.kind == 0) { panel.toggleParam (pBind0 + c.bind); repaint(); }
+            else bindMenu();
+            return;
+        }
 }
 
 //==============================================================================
 RitualPanel::RitualPanel (ConfluxProcessor& p, ConfluxEditor& e)
-    : proc (p), editor (e), codex (*this), ring (*this), drawer (*this)
+    : proc (p), editor (e), codex (*this), ring (*this), sigils (*this), binds (*this),
+      cardRitual (*this), cardSigil (*this), cardMacro (*this), drawer (*this)
 {
     lay.read (proc);
     for (int k = 0; k < kPlaces; ++k)
         if (lay.inv[k] >= 0) { selPlace = k; selInv = lay.inv[k]; break; }
-    addAndMakeVisible (ring);
     addAndMakeVisible (codex);
+    ringHost.setInterceptsMouseClicks (false, true);
+    addAndMakeVisible (ringHost);
+    ringHost.addAndMakeVisible (ring);
+    addAndMakeVisible (sigils);
+    addAndMakeVisible (binds);
+    addAndMakeVisible (cardRitual);
+    addAndMakeVisible (cardSigil);
+    addAndMakeVisible (cardMacro);
     addAndMakeVisible (drawer);
 }
 
+// Geometry (RitualPanel is the 860 x 528 page at 20, 62): the plate is 860 x 212 at the top, the cards (308 high) start at y 220.
 void RitualPanel::resized()
 {
-    codex.setBounds (0, 0, 188, 500);
-    ring.setBounds (196, 0, 404, 500);
-    drawer.setBounds (604, 0, 236, 500);
+    codex.setBounds (8, 24, 224, 184);
+    ringHost.setBounds (236, 0, 330, 212);
+    ring.setBounds (0, 0, 404, 500);
+    ring.setTransform (juce::AffineTransform::scale (Ring::kS).translated (165.0f - Ring::kCx * Ring::kS, 108.0f - Ring::kCy * Ring::kS));
+    sigils.setBounds (574, 24, 278, SigilList::kRowH * kSigils);
+    binds.setBounds (574, 178, 278, 31);
+    cardRitual.setBounds (0, 220, 165, 308);
+    cardSigil.setBounds (174, 220, 165, 308);
+    cardMacro.setBounds (348, 220, 165, 308);
+    drawer.setBounds (522, 220, 338, 308);
+}
+
+void RitualPanel::paint (juce::Graphics& g)
+{
+    const juce::Rectangle<float> plate (0.0f, 0.0f, 860.0f, 212.0f);
+    plateFrame (g, plate, 0.0f);
+    g.setColour (juce::Colour (0xff16232a));
+    g.fillRect (234.0f, 14.0f, 1.0f, 184.0f);
+    g.fillRect (570.0f, 14.0f, 1.0f, 184.0f);
+    caption (g, "CODEX", 12.0f, 9.0f);
+    g.setColour (look::kDim);
+    g.setFont (sk::rite::mono (9.0f));
+    g.drawText (juce::String (lay.nRing + lay.nLane) + " / " + juce::String (kPlaces), juce::Rectangle<float> (150.0f, 9.0f, 74.0f, 12.0f), juce::Justification::centredRight, false);
+    caption (g, "THE RING", 244.0f, 9.0f);
+    caption (g, "SIGILS", 582.0f, 9.0f);
+    caption (g, "BINDINGS", 582.0f, 163.0f);
 }
 
 const View& RitualPanel::view() const { return editor.getView(); }
@@ -1777,6 +2309,11 @@ void RitualPanel::frame (float dt)
     else if (selPlace >= 0 && lay.inv[selPlace] >= 0) selInv = lay.inv[selPlace];
     ring.frame (dt);
     codex.frame (dt);
+    sigils.frame (dt);
+    binds.frame (dt);
+    cardRitual.frame (dt);
+    cardSigil.frame (dt);
+    cardMacro.frame (dt);
     drawer.frame (dt);
 }
 
@@ -1866,6 +2403,8 @@ void RitualPanel::toggleParam (int param)
 }
 
 void RitualPanel::openSigils() { editor.showTab (1); }
+void RitualPanel::openPerform() { editor.showTab (2); }
+void RitualPanel::openMaster() { editor.showTab (4); }
 
 void RitualPanel::onRoll()
 {
@@ -1887,7 +2426,7 @@ ConfluxEditor::ConfluxEditor (ConfluxProcessor& p) : proc (p), tips (this, 600),
     tabs[0] = ritual.get();
     for (int i = 0; i < 4; ++i) tabs[(size_t) i + 1] = others[(size_t) i].get();
     for (auto* t2 : tabs)
-        if (t2 != nullptr) { addChildComponent (*t2); t2->setBounds (kContent); }
+        if (t2 != nullptr) { addChildComponent (*t2); t2->setBounds (t2 == ritual.get() ? kPlate : kContent); }
     tabs[0]->setVisible (true);
 
     addAndMakeVisible (chip);
@@ -1930,9 +2469,9 @@ ConfluxEditor::~ConfluxEditor()
 
 void ConfluxEditor::resized()
 {
-    chip.setBounds (588, 18, 160, 30);
-    rollBtn.setBounds (754, 18, 52, 30);
-    seedBox.setBounds (810, 19, 50, 28);
+    chip.setBounds (608, 18, 160, 30);
+    rollBtn.setBounds (774, 18, 52, 30);
+    seedBox.setBounds (830, 19, 50, 28);
 }
 
 bool ConfluxEditor::isBypassed() const
@@ -2026,13 +2565,12 @@ juce::String ConfluxEditor::statusLine() const
             const bool inLane = ritual->selPlace >= kSlots;
             // what it is, where it stands (a place on the ring vs the lane), and its two live Omens
             return juce::String (kInvNames[inv]) + " (" + kInvFns[inv] + ") " + (inLane
-                       ? "stands in lane " + juce::String (ritual->selPlace - kSlots + 1) + ": it hears the dry input on its own, beside the ring, and is added at Lane Level."
+                       ? "stands in lane " + juce::String (ritual->selPlace - kSlots + 1) + ": it hears the dry input beside the ring, added at Lane Level."
                        : "stands at place " + juce::String (ritual->selPlace + 1) + " on the ring: the sound passes through it in order.")
                  + "  Omens (live): " + kOmenNames[inv][0] + " " + pct (ritual->omen (inv, 0)) + ", " + kOmenNames[inv][1] + " " + pct (ritual->omen (inv, 1)) + ".";
         }
         if (ritual->pending >= 0) return "Armed: choose an Invocation from the Codex to place it at " + placeLong (ritual->pending) + ".";
-        return juce::String (ritual->lay.nRing) + " of " + juce::String (kSlots) + " places and " + juce::String (ritual->lay.nLane) + " of " + juce::String (kLanes)
-             + " lane spots used. Places are on the ring (in series, clockwise); lanes run beside it (in parallel). Click an Invocation to open it, or an empty spot to fill it.";
+        return "Places on the ring run in series, clockwise; lane spots run beside it in parallel. Click an Invocation to open it, or an empty spot to fill it.";
     }
     if (tab == 1)
     {
@@ -2116,7 +2654,7 @@ void ConfluxEditor::timerCallback()
         const auto st = statusLine();
         const int idx = proc.getPresetIndex();
         const auto left = juce::String (isBypassed() ? "1" : "0") + (juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom")) + (proc.presetIsEdited() ? "*" : "");
-        if (st != lastStatus || left != lastLeft) { lastStatus = st; lastLeft = left; repaint (0, 580, kW, 40); }
+        if (st != lastStatus || left != lastLeft) { lastStatus = st; lastLeft = left; repaint (0, 592, kW, 32); }
     }
     if ((frameNo % 6) == 0) chip.repaint();
 }
@@ -2135,30 +2673,10 @@ void ConfluxEditor::buildBackground (float scale)
     };
     radial (juce::Colour (0xff122020).withAlpha (0.8f), (float) kW * 0.5f, 0.0f, 340.0f);
     radial (juce::Colour (0xff1d1035).withAlpha (0.55f), (float) kW * 0.92f, (float) kH, 420.0f);
-    radial (juce::Colour (0xff0f2a28).withAlpha (0.35f), 418.0f, 322.0f, 320.0f);
+    radial (juce::Colour (0xff0f2a28).withAlpha (0.35f), 428.0f, 322.0f, 320.0f);
     g.setColour (look::kBg.withAlpha (0.5f));
-    g.fillRect (0, 0, kW, 64);
-    g.fillRect (0, 580, kW, 40);
-    {
-        juce::ColourGradient line (look::kGold.withAlpha (0.0f), 20.0f, 0.0f, look::kGold.withAlpha (0.0f), (float) kW - 20.0f, 0.0f, false);
-        line.addColour (0.5, look::kGold.withAlpha (0.4f));
-        g.setGradientFill (line);
-        g.fillRect (20.0f, 64.0f, (float) kW - 40.0f, 1.0f);
-    }
-    g.setColour (look::kLine);
-    g.fillRect (20, 582, kW - 40, 1);
-    // gold brackets at the corners of the content area
-    g.setColour (look::kGold.withAlpha (0.3f));
-    const auto r = kContent.toFloat().expanded (6.0f);
-    const float L = 12.0f;
-    for (int i = 0; i < 4; ++i)
-    {
-        const float x = (i & 1) ? r.getRight() : r.getX(), y = (i & 2) ? r.getBottom() : r.getY();
-        const float dx = (i & 1) ? -L : L, dy = (i & 2) ? -L : L;
-        g.drawLine (x, y, x + dx, y, 1.0f);
-        g.drawLine (x, y, x, y + dy, 1.0f);
-        g.fillRect (x + dx * 0.33f - 1.5f, y + dy * 0.33f - 1.5f, 3.0f, 3.0f);   // the family's corner dot
-    }
+    g.fillRect (0, 0, kW, 58);
+    g.fillRect (0, 592, kW, 32);
     g.setColour (look::kLine.withAlpha (0.8f));
     g.drawRect (0, 0, kW, kH, 1);
 }
@@ -2212,31 +2730,29 @@ void ConfluxEditor::paint (juce::Graphics& g)
     g.setColour (look::kGoldHi);
     g.fillPath (fx::diamond (2.8f), juce::AffineTransform::translation (ux, 50.0f));
 
-    // footer: the Manifestation, the status line, the version
-    const int idx = proc.getPresetIndex();
-    juce::String name = juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom");
-    if (proc.presetIsEdited()) name += "*";
-    float x = 20.0f;
-    g.setFont (sk::rite::cinzel (10.0f).withExtraKerningFactor (0.12f));
-    if (isBypassed())
+    // the other four pages stand in one framed plate (RITUAL draws its own plate and cards)
+    if (tab != 0) plateFrame (g, kPlate.toFloat());
+
+    // footer: counts (ring, lane, Sigil, Bindings), the status / hover line, the credit line
     {
-        g.setColour (juce::Colour (0xffe0603a));
-        g.drawText ("BYPASSED", juce::Rectangle<float> (x, 590.0f, 80.0f, 18.0f), juce::Justification::centredLeft, false);
-        x += 80.0f;
-    }
-    sk::sigilui::draw (g, juce::isPositiveAndBelow (idx, proc.numPresets()) ? proc.presetName (idx) : juce::String ("Custom"), { x, 590.0f, 18.0f, 18.0f }, P.accent, 1.0f);   // the preset's sigil
-    x += 22.0f;
-    g.setColour (P.dim);
-    g.drawFittedText (name.toUpperCase(), juce::Rectangle<int> ((int) x, 590, 236 - (int) x, 18), juce::Justification::centredLeft, 1, 0.7f);
-    g.setColour (P.ink.withAlpha (0.72f));
-    g.setFont (body (12.0f));
-    g.drawFittedText (statusLine(), juce::Rectangle<int> (244, 586, 530, 28), juce::Justification::centred, 2, 0.85f);
-    {
-        const juce::Rectangle<float> vr ((float) kW - 20.0f - 70.0f, 590.0f, 70.0f, 18.0f);
+        const auto& L = ritual->lay;
+        juce::String left = "RING " + juce::String (L.nRing) + " OF " + juce::String (kSlots) + "   .   LANE " + juce::String (L.nLane) + " OF " + juce::String (kLanes)
+                          + "   .   SIGIL " + juce::String (kSigilNames[juce::jlimit (0, kSigils - 1, ritual->selSigil)]).toUpperCase()
+                          + "   .   BINDINGS " + juce::String (ritual->activeBindings());
+        float x = 22.0f;
+        g.setFont (sk::rite::cinzel (9.5f).withExtraKerningFactor (0.1f));
+        if (isBypassed())
+        {
+            g.setColour (juce::Colour (0xffe0603a));
+            g.drawText ("BYPASSED", juce::Rectangle<float> (x, 594.0f, 70.0f, 14.0f), juce::Justification::centredLeft, false);
+            x += 72.0f;
+        }
         g.setColour (P.dim);
-        g.setFont (sk::rite::cinzel (9.0f));
-        g.drawText (brand::versionLabel(), vr, juce::Justification::centredRight, false);
-        brand::mark (brand::versionTag, vr);
+        g.drawText (left, juce::Rectangle<float> (x, 594.0f, 520.0f - x, 14.0f), juce::Justification::centredLeft, false);
+        grimoire::credit (g, juce::Rectangle<float> (500.0f, 593.0f, 380.0f, 16.0f), P.dim.withAlpha (0.8f), juce::Justification::centredRight);
+        g.setColour (P.ink.withAlpha (0.72f));
+        g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::italic)));
+        g.drawFittedText (statusLine(), juce::Rectangle<int> (22, 608, kW - 44, 14), juce::Justification::centredLeft, 1, 0.8f);
     }
 }
 

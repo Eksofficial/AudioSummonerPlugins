@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.6.0 |
 | | | Plate | 1.5.0 |
 | | | Undercroft | 1.4.0 |
-| | | Conflux | 1.10.3 |
+| | | Conflux | 1.11.0 |
 | | | Vessel | 1.4.0 |
 | DownmixCheck | 1.2.1 | Behemoth | 1.8.1 |
 | Loudmark | 1.3.1 | Sporedom | 1.4.1 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.1 | | |
 
 ## Changelog
+
+### Conflux 1.11.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
+- The grand Hand (900 x 624): the Ritual tab has a Codex list of all 19 Invocations (grouped by discipline), the ring (8 places + 3 lane places, drawn smaller), 8 Sigil rows with live traces and Binding chips on the plate; three cards (Ritual, Sigil, Macros) with pictures that follow their settings, and a big card for the selected Invocation (controls, Omens, Bindings, Sigils reaching in). Sigils, Perform, Grimoire and Master tabs stay, in a framed plate. Window is now 900 x 624. Every control kept; no new controls (no on/off per place). Editor only; sound unchanged.
 
 ### Farcall, Conjure patch: retired plugins moved to `retired/` (2026-11-12)
 - Haunt, Hearth, Incant, Weathercaller, Inferno, Polymorph, ItsComing, Alembic and Distance moved to `retired/` (never built; see its README). Farcall's and Conjure's include paths now point there. No behaviour change.

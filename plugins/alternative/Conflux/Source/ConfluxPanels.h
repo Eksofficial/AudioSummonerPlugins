@@ -1,7 +1,7 @@
 #pragma once
 
 // The four secondary tabs of the Conflux window. Each is a juce::Component the window puts in the content area
-// (840 x 500, at 20,76 in a window of 880 x 620). The window calls tick() about 30 times a second while the panel
+// (840 x 500, at 30,76 in a window of 900 x 624, inside a framed plate). The window calls tick() about 30 times a second while the panel
 // is visible. Implemented in ConfluxPanels.cpp.
 
 #include "ConfluxProcessor.h"

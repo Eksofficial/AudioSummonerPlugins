@@ -34,6 +34,19 @@ namespace
 
     inline void glowAt (Graphics& g, Pt p, float radius, Colour c, float alpha) { sk::rite::glow (g, p, radius, c, alpha); }
 
+    // the grand Hand's card shape: chamfered corners (the same as the cards on the RITUAL page)
+    inline juce::Path chamferPath (Rf r, float k)
+    {
+        juce::Path p;
+        p.startNewSubPath (r.getX() + k, r.getY());
+        p.lineTo (r.getRight() - k, r.getY());  p.lineTo (r.getRight(), r.getY() + k);
+        p.lineTo (r.getRight(), r.getBottom() - k);  p.lineTo (r.getRight() - k, r.getBottom());
+        p.lineTo (r.getX() + k, r.getBottom());  p.lineTo (r.getX(), r.getBottom() - k);
+        p.lineTo (r.getX(), r.getY() + k);
+        p.closeSubPath();
+        return p;
+    }
+
     inline Colour kRed()  { return Colour (0xffc9573f); }
     inline Colour kBlue() { return Colour (0xff6fa8d8); }
 
@@ -666,10 +679,11 @@ namespace
             const float tt = (float) nowSeconds();
             const auto b = getLocalBounds().toFloat().reduced (0.5f);
             g.setGradientFill (juce::ColourGradient (Colour (0xff10161a), 0.0f, 0.0f, Colour (0xff0b0f13), 0.0f, (float) kCardH, false));
-            g.fillRoundedRectangle (b, 5.0f);
+            const auto cardPath = chamferPath (b, 5.0f);
+            g.fillPath (cardPath);
             glowAt (g, { b.getRight() - 14.0f, 14.0f }, 70.0f, L::kViolet, 0.04f + 0.14f * val);
             g.setColour (L::kLine.interpolatedWith (L::kViolet, 0.25f + 0.55f * val));
-            g.drawRoundedRectangle (b, 5.0f, 1.0f);
+            g.strokePath (cardPath, juce::PathStrokeType (1.0f));
 
             // header: the Sigil's own glyph (turning slowly), its name, the orb and the number
             drawSeedGlyph (g, hashString (kSigilNames[s]), { 16.0f, 14.0f }, 7.0f, L::kVioletHi, 0.55f + 0.4f * val, tt * 0.25f);
@@ -1907,10 +1921,11 @@ namespace
             const auto b = getLocalBounds().toFloat();
             const float tt = (float) nowSeconds();
             g.setGradientFill (juce::ColourGradient (Colour (0xff0b1215), 0.0f, 0.0f, Colour (0xff090d10), 0.0f, b.getHeight(), false));
-            g.fillRoundedRectangle (b, 5.0f);
+            const auto cardPath = chamferPath (b.reduced (0.5f), 5.0f);
+            g.fillPath (cardPath);
             glowAt (g, { 200.0f, b.getCentreY() }, 120.0f, L::kGold, 0.04f + 0.06f * pulse);
             g.setColour (L::kLine);
-            g.drawRoundedRectangle (b.reduced (0.5f), 5.0f, 1.0f);
+            g.strokePath (cardPath, juce::PathStrokeType (1.0f));
 
             g.setColour (L::kGoldHi);
             g.setFont (monoFont (26.0f));
