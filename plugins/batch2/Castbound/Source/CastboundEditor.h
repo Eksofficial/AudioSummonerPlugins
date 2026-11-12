@@ -7,9 +7,12 @@
 //==============================================================================
 // The casting field, from above: you in the middle, the target where you drag
 // it, the flight path, the spell flying, and the five stages on a timeline.
-// Drop a sound anywhere on it to bind it to the spell. A single row along the
-// top holds the sound card (waveform, click to load), the scroll to drag out to
-// your DAW, and CAST; arming the input is on the SPELL page.
+// Drop a sound anywhere on it to bind it to the spell. It is the plate of the wide
+// Hand (860 x 212): the left column holds the sound card (waveform, click to load)
+// with LOAD / BUILT-IN SPARK under it, the field and the timeline sit in the middle
+// (x 238 to 678), the right column holds the scroll to drag out to your DAW, CAST
+// and ARM INPUT. The option lists (Element, Direction, Trigger) are placed on the
+// plate by the editor.
 class CastMap : public sk::ui::MapBase, public juce::FileDragAndDropTarget
 {
 public:
@@ -36,10 +39,11 @@ public:
 
 private:
     void tick() override;
-    juce::Rectangle<float> cardRect() const { return { 12.0f, 12.0f, 250.0f, 54.0f }; }
+    juce::Rectangle<float> cardRect() const { return { 14.0f, 112.0f, 208.0f, 46.0f }; }
     juce::Rectangle<float> arenaRect() const;
     juce::Rectangle<float> timelineRect() const;
-    float radius() const;
+    float radiusX() const;
+    float radiusY() const;
     juce::Point<float> toScreen (double xm, double ym) const;
     void showError (const juce::String& e) { error = e; errorAge = 0.0f; }
 
@@ -47,7 +51,8 @@ private:
     cbd::Dsp::View view {};
     bool haveView = false;
     sk::render::OneShot<CastboundProcessor, cbd::Dsp> shot;
-    sk::ui::TextButton castButton { "CAST" };
+    sk::ui::TextButton castButton { "CAST" }, armButton { "ARM INPUT" }, loadButton { "LOAD..." }, sparkButton { "BUILT-IN SPARK" };
+    int lastArmState = -1;
     bool dropping = false, cardHover = false, draggingTarget = false;
     juce::String error;
     float errorAge = 9.0f;
@@ -71,6 +76,8 @@ private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
     CastboundProcessor& typed;
     CastMap map;
-    sk::ui::TextButton* armPageButton = nullptr;
-    int lastEl = -1, lastArm = -1;
+    juce::Colour elementTint() const;
+    void openExtras();
+    int lastEl = -1;
+    juce::Component* gearButton = nullptr;
 };

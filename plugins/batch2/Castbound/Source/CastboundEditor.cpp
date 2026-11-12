@@ -55,6 +55,180 @@ namespace
     constexpr float kGhostA = 0.2f;
 
     constexpr float kMaxM = 80.0f;
+
+    // ---- the small pictures of the cards (the mockup's 150 x 46 drawings, scaled into the card's picture box)
+    struct Art
+    {
+        juce::Rectangle<float> r; float sx, sy;
+        Art (juce::Rectangle<float> box) : r (box), sx (box.getWidth() / 150.0f), sy (box.getHeight() / 46.0f) {}
+        juce::Point<float> at (float x, float y) const { return { r.getX() + x * sx, r.getY() + y * sy }; }
+        void dot (juce::Graphics& g, float x, float y, float rad) const { const auto p = at (x, y); g.fillEllipse (p.x - rad * sx, p.y - rad * sy, rad * 2.0f * sx, rad * 2.0f * sy); }
+        void ring (juce::Graphics& g, float x, float y, float rx, float ry, float w = 1.0f) const
+        { const auto p = at (x, y); g.drawEllipse (p.x - rx * sx, p.y - ry * sy, rx * 2.0f * sx, ry * 2.0f * sy, w); }
+    };
+
+    void artCharge (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c)
+    {
+        const Art a (box);
+        g.setColour (c);
+        a.ring (g, 75, 23, 5, 5);
+        for (int i = 0; i < 8; ++i)
+        {
+            const float t = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
+            a.dot (g, 75.0f + 32.0f * std::cos (t), 23.0f + 17.0f * std::sin (t), 1.8f);
+        }
+    }
+
+    void artCast (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c)
+    {
+        const Art a (box);
+        g.setColour (c);
+        for (int i = 0; i < 8; ++i)
+        {
+            const float t = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
+            g.drawLine (juce::Line<float> (a.at (75.0f + 8.0f * std::cos (t), 23.0f + 8.0f * std::sin (t)), a.at (75.0f + 28.0f * std::cos (t), 23.0f + 17.0f * std::sin (t))), 1.1f);
+        }
+        a.dot (g, 75, 23, 5);
+    }
+
+    void artFlight (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c)
+    {
+        const Art a (box);
+        juce::Path p, dashed;
+        p.startNewSubPath (a.at (16, 38));
+        p.quadraticTo (a.at (75, -8), a.at (134, 30));
+        const float dashes[] = { 3.0f, 4.0f };
+        juce::PathStrokeType (1.1f).createDashedStroke (dashed, p, dashes, 2);
+        g.setColour (c);
+        g.fillPath (dashed);
+        a.dot (g, 134, 30, 4);
+        g.setColour (juce::Colour (0xffe8dfcd));
+        a.dot (g, 16, 38, 3);
+    }
+
+    void artImpact (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c)
+    {
+        const Art a (box);
+        static const float pts[][2] = { { 75, 3 }, { 83, 17 }, { 98, 10 }, { 92, 24 }, { 108, 28 }, { 92, 33 }, { 99, 44 }, { 82, 38 },
+                                        { 75, 46 }, { 68, 38 }, { 51, 44 }, { 58, 33 }, { 42, 28 }, { 58, 24 }, { 52, 10 }, { 67, 17 } };
+        juce::Path p;
+        for (int i = 0; i < 16; ++i) { if (i == 0) p.startNewSubPath (a.at (pts[i][0], pts[i][1])); else p.lineTo (a.at (pts[i][0], pts[i][1])); }
+        p.closeSubPath();
+        g.setColour (c);
+        g.strokePath (p, juce::PathStrokeType (1.1f, juce::PathStrokeType::curved));
+    }
+
+    void artAura (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c)
+    {
+        const Art a (box);
+        g.setColour (c);
+        a.ring (g, 75, 23, 14, 8);
+        g.setColour (c.withAlpha (0.7f));
+        a.ring (g, 75, 23, 30, 14);
+        g.setColour (c.withAlpha (0.4f));
+        a.ring (g, 75, 23, 52, 20);
+        g.setColour (c);
+        a.dot (g, 75, 23, 2.4f);
+    }
+
+    void artSeal (juce::Graphics& g, juce::Rectangle<float> box)
+    {
+        const Art a (box);
+        g.setColour (skc::brass);
+        a.ring (g, 75, 23, 16, 16);
+        g.setColour (skc::border);
+        g.drawLine (juce::Line<float> (a.at (63, 23), a.at (87, 23)), 1.0f);
+        g.drawLine (juce::Line<float> (a.at (75, 11), a.at (75, 35)), 1.0f);
+        for (float y : { 14.0f, 22.0f, 30.0f })
+        {
+            g.drawLine (juce::Line<float> (a.at (20, y), a.at (y == 22.0f ? 40.0f : 46.0f, y)), 1.0f);
+            g.drawLine (juce::Line<float> (a.at (y == 22.0f ? 110.0f : 104.0f, y), a.at (130, y)), 1.0f);
+        }
+    }
+
+    // a small gold caption on the plate (ELEMENT, DIRECTION, TRIGGER): paints text, takes no clicks
+    class Caption : public juce::Component
+    {
+    public:
+        explicit Caption (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (skc::brass);
+            g.setFont (grimoire::on() ? grimoire::display (13.0f).withExtraKerningFactor (0.1f) : skc::title (10.5f));
+            g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
+        }
+    private:
+        juce::String text;
+    };
+
+    // the small gear in the plate's corner: opens the extras (output page of the old window)
+    class GearButton : public juce::Button
+    {
+    public:
+        GearButton() : juce::Button ("extras") {}
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto b = getLocalBounds().toFloat().reduced (3.0f);
+            const auto c = b.getCentre();
+            const float r = b.getWidth() * 0.5f;
+            g.setColour (down || over ? skc::text : skc::brass);
+            for (int i = 0; i < 8; ++i)
+            {
+                const float a = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
+                g.drawLine (c.x + std::cos (a) * r * 0.7f, c.y + std::sin (a) * r * 0.7f, c.x + std::cos (a) * r, c.y + std::sin (a) * r, 2.2f);
+            }
+            g.drawEllipse (c.x - r * 0.68f, c.y - r * 0.68f, r * 1.36f, r * 1.36f, 1.4f);
+            g.drawEllipse (c.x - r * 0.26f, c.y - r * 0.26f, r * 0.52f, r * 0.52f, 1.2f);
+        }
+    };
+
+    // what the old OUTPUT page held, in a call-out: headphones, LFE send, lock randomness, reseed, and the target's exact numbers
+    class ExtrasPanel : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit ExtrasPanel (CastboundProcessor& p)
+            : proc (p), distance (p, pDistance, "Distance"), angle (p, pAngle, "Angle"),
+              phones (p, p.headphonesParam(), "Headphones (Binaural)"), lfe (p, p.lfeParam(), "LFE Send"),
+              lock (p, p.lockParam(), "Lock Randomness (repeatable)"), reseed ("RESEED")
+        {
+            reseed.onClick = [&p] { p.reroll(); };
+            reseed.setTooltip ("Roll new random grains and flutter for the spell.");
+            for (juce::Component* c : { (juce::Component*) &distance, (juce::Component*) &angle, (juce::Component*) &phones,
+                                        (juce::Component*) &lfe, (juce::Component*) &lock, (juce::Component*) &reseed })
+                addAndMakeVisible (c);
+            setSize (320, 10 + 26 * 5 + 28 + 10);
+            timerCallback();
+            startTimerHz (5);
+        }
+        void resized() override
+        {
+            int y = 10;
+            for (juce::Component* c : { (juce::Component*) &distance, (juce::Component*) &angle, (juce::Component*) &phones,
+                                        (juce::Component*) &lfe, (juce::Component*) &lock })
+            {
+                c->setBounds (10, y, getWidth() - 20, 22);
+                y += 26;
+            }
+            reseed.setBounds (10, y, getWidth() - 20, 28);
+        }
+        void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
+
+    private:
+        void timerCallback() override
+        {
+            // the same rule as the kit's output section: LFE and Headphones only matter in some output modes
+            const bool surround = proc.getOutputMode() >= 2;
+            lfe.setDimmed (! surround, "5.1 / 7.1 only");
+            phones.setAlpha (surround ? 0.4f : 1.0f);
+            phones.setInterceptsMouseClicks (! surround, ! surround);
+        }
+        CastboundProcessor& proc;
+        sk::ui::Row distance, angle;
+        sk::ui::ToggleRow phones;
+        sk::ui::Row lfe;
+        sk::ui::ToggleRow lock;
+        sk::ui::TextButton reseed;
+    };
 }
 
 juce::AudioProcessorEditor* CastboundTraits::createEditor (sk::SkProcessorBase& p)
@@ -70,8 +244,17 @@ CastMap::CastMap (CastboundProcessor& p)
       shot (p, "Castbound", cmdCast, Dsp::kMaxSeconds, [] (std::vector<float>& v) { v[(size_t) pDry] = 0.0f; v[(size_t) pTrigger] = 0.0f; })
 {
     castButton.onClick = [this] { typed.sendCommand (cmdCast); };
-    castButton.setTooltip ("Cast the spell now. (ARM: RECORD FROM THE TRACK is on the SPELL page.)");
+    castButton.setTooltip ("Cast the spell now.");
     addAndMakeVisible (castButton);
+    armButton.onClick = [this] { typed.sendCommand (cmdArm); };
+    armButton.setTooltip ("Arm, then play something on the track: it is recorded as your sound and cast. Click again to cancel.");
+    addAndMakeVisible (armButton);
+    loadButton.onClick = [this] { browse(); };
+    loadButton.setTooltip ("Load a sound file as your sound (or drop one anywhere on the field).");
+    addAndMakeVisible (loadButton);
+    sparkButton.onClick = [this] { forget(); };
+    sparkButton.setTooltip ("Forget your sound and use the built-in spark.");
+    addAndMakeVisible (sparkButton);
     shot.chip.readyText = "DRAG SPELL TO DAW";
     shot.chip.busyText = "BINDING SPELL...";
     addAndMakeVisible (shot.chip);
@@ -79,23 +262,28 @@ CastMap::CastMap (CastboundProcessor& p)
 
 void CastMap::resized()
 {
-    // one tidy row along the top: the sound card (left), the scroll to drag out, and CAST in the corner
-    const int cx = getWidth() - 12 - 96;
-    castButton.setBounds (cx, 10, 96, 54);
-    shot.chip.setBounds (cx - 8 - 154, 10, 154, 54);
+    // plate coordinates (860 x 212). Left column: sound card (see cardRect), LOAD / SPARK under it.
+    loadButton.setBounds (14, 162, 98, 22);
+    sparkButton.setBounds (118, 162, 104, 22);
+    // right column (x 686 to 850): the scroll to drag out, then CAST and ARM INPUT side by side
+    shot.chip.setBounds (686, 148, 164, 24);
+    castButton.setBounds (686, 178, 79, 26);
+    armButton.setBounds (771, 178, 79, 26);
 }
 
-juce::Rectangle<float> CastMap::arenaRect() const { return { 12.0f, 72.0f, (float) getWidth() - 24.0f, (float) getHeight() - 72.0f - 60.0f }; }
-juce::Rectangle<float> CastMap::timelineRect() const { return { 12.0f, (float) getHeight() - 52.0f, (float) getWidth() - 24.0f, 40.0f }; }
-float CastMap::radius() const { const auto a = arenaRect(); return juce::jmin (a.getWidth() * 0.5f, a.getHeight() * 0.5f) - 10.0f; }
+// the field: the top view ellipse in the middle of the plate; the timeline strip under it
+juce::Rectangle<float> CastMap::arenaRect() const { return { 238.0f, 4.0f, 440.0f, 172.0f }; }
+juce::Rectangle<float> CastMap::timelineRect() const { return { 238.0f, 180.0f, 440.0f, 26.0f }; }
+float CastMap::radiusX() const { return arenaRect().getWidth() * 0.5f - 24.0f; }
+float CastMap::radiusY() const { return arenaRect().getHeight() * 0.5f - 12.0f; }
 
 juce::Point<float> CastMap::toScreen (double xm, double ym) const
 {
     const auto c = arenaRect().getCentre();
     const double d = std::hypot (xm, ym);
     const double az = std::atan2 (xm, ym);
-    const float r = radius() * (float) (std::log1p (d / 3.0) / std::log1p (kMaxM / 3.0));
-    return { c.x + r * (float) std::sin (az), c.y - r * (float) std::cos (az) };
+    const float f = (float) (std::log1p (d / 3.0) / std::log1p (kMaxM / 3.0));
+    return { c.x + radiusX() * f * (float) std::sin (az), c.y - radiusY() * f * (float) std::cos (az) };
 }
 
 juce::String CastMap::soundLabel() const { return shot.hasSound() ? shot.soundName() : juce::String ("Built-in spark"); }
@@ -106,6 +294,14 @@ void CastMap::tick()
     shot.poll (view.memVersion);
     if (haveView) shot.pollCaptures (view.captures);
     errorAge += 1.0f / 30.0f;
+
+    const int ast = armState();
+    if (ast != lastArmState)
+    {
+        lastArmState = ast;
+        armButton.setButtonText (ast == 2 ? "RECORDING" : (ast == 1 ? "DISARM" : "ARM INPUT"));
+        armButton.setToggleState (ast != 0, juce::dontSendNotification);
+    }
 
     // the orb's trail
     if (view.active && view.stage >= 1 && view.stage <= 2)
@@ -147,18 +343,33 @@ void CastMap::paint (juce::Graphics& g)
     grid (g, 30.0f, 0.03f);
     const auto a = arenaRect();
     const auto c = a.getCentre();
-    const float R = radius();
+    const float RX = radiusX(), RY = radiusY();
     const int el = elementIndex (param (pElement));
     const auto ec = elementColour (el);
     const bool incoming = param (pDirection) > 0.5f;
 
-    // distance rings
+    // everything on the field stays inside it (the ripples and glows would run over the option lists)
+    g.saveState();
+    g.reduceClipRegion (a.toNearestInt());
+
+    // distance rings (ellipses: it is the view from above, squashed like the mockup) and the cross hairs
     for (float m : { 5.0f, 20.0f, 80.0f })
     {
-        const float r = R * (float) (std::log1p (m / 3.0) / std::log1p (kMaxM / 3.0));
-        dashedRing (g, c, r, 0.18f);
-        ringLabel (g, { c.x + r * 0.71f + 3.0f, c.y - r * 0.71f }, juce::String ((int) m) + " m");
+        const float f = (float) (std::log1p (m / 3.0) / std::log1p (kMaxM / 3.0));
+        juce::Path ring, dashedRingPath;
+        ring.addEllipse (c.x - RX * f, c.y - RY * f, RX * f * 2.0f, RY * f * 2.0f);
+        const float rd[] = { 4.0f, 5.0f };
+        juce::PathStrokeType (1.0f).createDashedStroke (dashedRingPath, ring, rd, 2);
+        g.setColour (skc::brass.withAlpha (m > 50.0f ? 0.3f : 0.18f));
+        g.fillPath (dashedRingPath);
+        ringLabel (g, { c.x + RX * f * 0.71f + 3.0f, c.y - RY * f * 0.71f }, juce::String ((int) m) + " m");
     }
+    g.setColour (skc::brass.withAlpha (0.12f));
+    for (float x = c.x - RX; x <= c.x + RX; x += 7.0f) g.fillRect (x, c.y, 1.5f, 1.0f);
+    for (float y = c.y - RY - 6.0f; y <= c.y + RY + 6.0f; y += 7.0f) g.fillRect (c.x, y, 1.0f, 1.5f);
+    g.setColour (skc::dim);
+    g.setFont (skc::sans (9.5f, true));
+    g.drawText ("FRONT", juce::Rectangle<float> (c.x - 40.0f, a.getY() + 1.0f, 80.0f, 12.0f), juce::Justification::centred, false);
 
     // the path
     const double dist = param (pDistance), ang = param (pAngle), curve = param (pCurve) / 100.0;
@@ -216,7 +427,7 @@ void CastMap::paint (juce::Graphics& g)
     for (auto& m : motes)
         if (m.life > 0.0f)
         {
-            const juce::Point<float> p (c.x + std::cos (m.a) * m.r, c.y + std::sin (m.a) * m.r);
+            const juce::Point<float> p (c.x + std::cos (m.a) * m.r, c.y + std::sin (m.a) * m.r * 0.6f);
             g.setColour (ec.withAlpha (0.8f * m.life));
             g.fillEllipse (p.x - 1.5f, p.y - 1.5f, 3.0f, 3.0f);
         }
@@ -251,14 +462,17 @@ void CastMap::paint (juce::Graphics& g)
         {
             const float r = 8.0f + (impactAge * 90.0f) * (1.0f + 0.4f * (float) i);
             g.setColour (kWarmGhost.withAlpha (0.3f * k));
-            g.drawEllipse (impactAt.x - r - 1.0f, impactAt.y - r, r * 2.0f, r * 2.0f, 2.0f);
+            g.drawEllipse (impactAt.x - r - 1.0f, impactAt.y - r * 0.6f, r * 2.0f, r * 1.2f, 2.0f);
             g.setColour (kCoolGhost.withAlpha (0.3f * k));
-            g.drawEllipse (impactAt.x - r + 1.0f, impactAt.y - r, r * 2.0f, r * 2.0f, 2.0f);
+            g.drawEllipse (impactAt.x - r + 1.0f, impactAt.y - r * 0.6f, r * 2.0f, r * 1.2f, 2.0f);
             g.setColour (ec.withAlpha (0.5f * k));
-            g.drawEllipse (impactAt.x - r, impactAt.y - r, r * 2.0f, r * 2.0f, 2.0f);
+            g.drawEllipse (impactAt.x - r, impactAt.y - r * 0.6f, r * 2.0f, r * 1.2f, 2.0f);
         }
         if (view.active) glow (g, impactAt, 30.0f + 40.0f * view.stageLevel[4], ec, 0.15f + 0.45f * juce::jmax (view.stageLevel[3], view.stageLevel[4]));
     }
+    if (! shot.hasSound() && ! view.active && errorAge >= 4.0f)
+        infoBox (g, { a.getX() + 6.0f, a.getBottom() - 24.0f, 230.0f, 20.0f }, "Drag on the field to move the target", false);
+    g.restoreState();
 
     // the sound card
     sk::render::drawSoundCard (g, cardRect(), shot.wave(), shot.soundName(), shot.soundSeconds(), shot.hasSound(), cardHover, dropping, "Built-in spark");
@@ -289,7 +503,7 @@ void CastMap::paint (juce::Graphics& g)
         }
     }
 
-    // the timeline: charge, cast, flight, impact, aura
+    // the timeline strip: charge, cast, flight, impact, aura (to scale in time; the cast and the impact are the thin marks on top)
     {
         const auto tl = timelineRect();
         const float tc = param (pCharge) > 0.5f ? param (pChargeTime) : 0.0f;
@@ -299,45 +513,52 @@ void CastMap::paint (juce::Graphics& g)
         struct Seg { float t0, t1; const char* name; int stage; };
         const Seg segs[5] = { { 0.0f, tc, "CHARGE", 0 }, { tc, tc + juce::jmin (0.15f, tf), "CAST", 1 }, { tc, tc + tf, "FLIGHT", 2 },
                               { tc + tf, tc + tf + juce::jmin (0.4f, ta), "IMPACT", 3 }, { tc + tf, tc + tf + ta, "AURA", 4 } };
-        g.setColour (skc::bg.withAlpha (0.8f));
-        g.fillRoundedRectangle (tl, 3.0f);
+        g.setColour (skc::bg.withAlpha (0.85f));
+        g.fillRect (tl);
         for (int i : { 0, 2, 4, 1, 3 })
         {
             const auto& s = segs[i];
             if (s.t1 - s.t0 <= 0.0001f) continue;
             const bool thin = i == 1 || i == 3;
-            const juce::Rectangle<float> r (xAt (s.t0), tl.getY() + (thin ? 4.0f : 10.0f), juce::jmax (3.0f, xAt (s.t1) - xAt (s.t0)), thin ? 8.0f : 12.0f);
+            const juce::Rectangle<float> r (xAt (s.t0), tl.getY() + (thin ? 2.0f : 8.0f), juce::jmax (3.0f, xAt (s.t1) - xAt (s.t0)), thin ? 6.0f : 16.0f);
             const float lv = view.active ? view.stageLevel[(size_t) s.stage] : 0.0f;
             const float lvlParam = param (i == 0 ? pCharge : (i == 1 ? pCast : (i == 2 ? pFlight : (i == 3 ? pImpact : pAura)))) / 100.0f;
             const juce::Colour tint = thin ? skc::steel : (i == 0 ? ec.darker (0.5f) : (i == 2 ? ec : ec.brighter (0.5f).withMultipliedSaturation (0.6f)));
             g.setColour (kWarmGhost.withAlpha (0.14f));
-            g.fillRoundedRectangle (r.translated (-1.0f, 0.0f), 2.0f);
+            g.fillRect (r.translated (-1.0f, 0.0f));
             g.setColour (kCoolGhost.withAlpha (0.14f));
-            g.fillRoundedRectangle (r.translated (1.0f, 0.0f), 2.0f);
+            g.fillRect (r.translated (1.0f, 0.0f));
             g.setColour (tint.withAlpha (0.2f + 0.5f * lvlParam + 0.3f * lv));
-            g.fillRoundedRectangle (r, 2.0f);
+            g.fillRect (r);
             if (! thin)
             {
-                g.setColour (skc::dim);
-                g.setFont (skc::sans (11.0f, true));
-                g.drawText (s.name, juce::Rectangle<float> (r.getX(), tl.getY() + 22.0f, juce::jmax (40.0f, r.getWidth()), 15.0f), juce::Justification::centredLeft, false);
+                const auto f = skc::sans (10.5f, true);
+                if (juce::GlyphArrangement::getStringWidth (f, s.name) + 8.0f < r.getWidth())
+                {
+                    g.setColour (skc::text.withAlpha (0.9f));
+                    g.setFont (f);
+                    g.drawText (s.name, r, juce::Justification::centred, false);
+                }
             }
         }
         if (view.active)
         {
             const float x = xAt (view.t);
             g.setColour (skc::spark);
-            g.fillRect (x - 1.0f, tl.getY() + 2.0f, 2.0f, tl.getHeight() - 4.0f);
+            g.fillRect (x - 1.0f, tl.getY() + 1.0f, 2.0f, tl.getHeight() - 2.0f);
         }
-        g.setColour (skc::dim);
-        g.setFont (skc::sans (11.0f, true));
-        g.drawText (juce::String (total, 1) + " s", tl.reduced (6.0f, 0.0f).withTrimmedTop (22.0f), juce::Justification::centredRight, false);
+        g.setColour (skc::border);
+        g.drawRect (tl, 1.0f);
+
+        // the readout under the sound buttons: "Fire, 25.0 m at 15 deg, 4.5 s"
+        const juce::String rd = juce::String (kElements[el]) + ", " + juce::String (param (pDistance), 1) + " m at " + juce::String ((int) std::lround (ang)) + " deg, " + juce::String (total, 1) + " s";
+        g.setColour (skc::text);
+        g.setFont (grimoire::on() ? grimoire::italic (12.5f) : skc::sans (10.5f));
+        g.drawFittedText (rd, juce::Rectangle<int> (14, 188, 208, 18), juce::Justification::centredLeft, 1, 0.8f);
     }
 
     if (errorAge < 4.0f)
-        infoBox (g, { cardRect().getX(), cardRect().getBottom() + 6.0f, 300.0f, 22.0f }, error, false);
-    else if (! shot.hasSound() && ! view.active)
-        infoBox (g, { a.getX() + 6.0f, a.getBottom() - 28.0f, 230.0f, 22.0f }, "Drag on the field to move the target", false);
+        infoBox (g, { a.getX() + 6.0f, a.getBottom() - 24.0f, 300.0f, 20.0f }, error, false);
     endClip (g);
 
     if (dropping)
@@ -398,9 +619,9 @@ void CastMap::mouseDrag (const juce::MouseEvent& e)
 {
     if (! draggingTarget) return;
     const auto c = arenaRect().getCentre();
-    const float dx = e.position.x - c.x, dy = c.y - e.position.y;
-    const float r = juce::jlimit (0.0f, radius(), std::hypot (dx, dy));
-    const double m = 3.0 * (std::exp ((double) r / radius() * std::log1p (kMaxM / 3.0)) - 1.0);
+    const float dx = (e.position.x - c.x) / radiusX(), dy = (c.y - e.position.y) / radiusY();   // the field is an ellipse: normalise
+    const float f = juce::jlimit (0.0f, 1.0f, std::hypot (dx, dy));
+    const double m = 3.0 * (std::exp ((double) f * std::log1p (kMaxM / 3.0)) - 1.0);
     dragSet (pDistance, (float) m);
     dragSet (pAngle, juce::radiansToDegrees (std::atan2 (dx, dy)));
 }
@@ -425,62 +646,77 @@ void CastMap::mouseDoubleClick (const juce::MouseEvent& e)
 //==============================================================================
 CastboundEditor::CastboundEditor (CastboundProcessor& p)
     : Editor (p, { "Cast", "bound", "one sound becomes a whole spell",
-                   "CASTBOUND", "SPELL BUILDER", { "SPELL", "STAGES", "PATH", "OUTPUT" }, sk::ui::Emblem::comet, 2, "BOOK II", 2 }),
+                   "CASTBOUND", "SPELL BUILDER", { "SPELL" }, sk::ui::Emblem::comet, 3, "BOOK II", 2, 6 }),
       typed (p), map (p)
 {
     setMap (map);
 
-    knob (pPower);
-    knob (pChargeTime, "Charge");
-    knob (pFlightTime, "Flight");
-    knob (pImpactSize, "Impact");
-    knob (pAuraTime, "Aura");
+    // ---- the plate: option lists and captions (plate coordinates, 860 x 212)
+    auto list = [this] (int param, int cols, juce::Rectangle<int> r)
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    plate (std::make_unique<Caption> ("ELEMENT"),   { 18, 6, 200, 18 });
+    list (pElement, 2, { 14, 24, 208, 84 });                              // two columns of three: Arcane Fire / Frost Shadow / Storm Holy
+    plate (std::make_unique<Caption> ("DIRECTION"), { 690, 6, 130, 18 });
+    list (pDirection, 1, { 686, 24, 164, 48 });
+    plate (std::make_unique<Caption> ("TRIGGER"),   { 690, 78, 150, 18 });
+    list (pTrigger, 1, { 686, 94, 164, 48 });
+    {
+        auto gear = std::make_unique<GearButton>();
+        gear->setTooltip ("More: the target's exact distance and angle, headphones (binaural), LFE send, lock randomness and RESEED.");
+        gear->onClick = [this] { openExtras(); };
+        gearButton = plate (std::move (gear), { 830, 5, 22, 22 });
+    }
 
-    heading (0, "ELEMENT");
-    choices (0, pElement, 3);
-    heading (0, "YOUR SOUND");
-    row (0, pPitch);   // (Power lives on its big knob only)
-    button (0, "LOAD SOUND...", [this] { map.browse(); });
-    armPageButton = button (0, "ARM: RECORD FROM THE TRACK", [this] { typed.sendCommand (cmdArm); });
-    armPageButton->setTooltip ("Arm, then play something on the track: it is recorded as your sound and cast. Click again to cancel.");
-    button (0, "USE THE BUILT-IN SPARK", [this] { map.forget(); });
-    heading (0, "CASTING");
-    choices (0, pTrigger, 2);
-    button (0, "CAST", [this] { typed.sendCommand (cmdCast); });
+    // ---- the row of six cards (78 px header and picture, dial = diameter + 53, rows 36, notes measured, 46 px foot, card 308)
+    constexpr int d = 46;
+    auto el = [this] { return elementColour (elementIndex (typed.getParam (pElement))); };
+    // keeps a note out of the card's foot (the foot starts 46 px above the card's end)
+    auto limited = [] (sk::ui::Note* n) { if (n != nullptr) n->setBounds (n->getBounds().withBottom (juce::jmin (n->getBottom(), 258))); };
 
-    heading (1, "CHARGE");
-    row (1, pCharge, "Level");
-    row (1, pChargeTime, "Time");
-    heading (1, "CAST");
-    row (1, pCast, "Level");
-    heading (1, "PROJECTILE");
-    row (1, pFlight, "Level");
-    row (1, pFlightTime, "Flight Time");
-    heading (1, "IMPACT");
-    row (1, pImpact, "Level");
-    row (1, pImpactSize, "Size");
-    heading (1, "AURA");
-    row (1, pAura, "Level");
-    row (1, pAuraTime, "Time");
+    wideCard (0, "THE CHARGE", "gathering", [el] (juce::Graphics& g, juce::Rectangle<float> r) { artCharge (g, r, el()); });
+    dial (0, pCharge, "Charge", d);
+    row (0, pChargeTime, "Time");
+    limited (note (0, "Grains of your sound gather round you, rising.", 3));
 
-    heading (2, "DIRECTION");
-    choices (2, pDirection, 2);
-    heading (2, "TARGET");
-    row (2, pDistance, "Distance");
-    row (2, pAngle, "Angle");
-    row (2, pCurve);
+    wideCard (0, "THE CAST", "your sound, whole", [el] (juce::Graphics& g, juce::Rectangle<float> r) { artCast (g, r, el()); });
+    dial (0, pCast, "Cast", d);
+    row (0, pPitch, "Pitch");
+    row (0, pPower, "Power");
 
-    heading (3, "OUTPUT");
-    row (3, pDry);
-    row (3, pOutput);
-    row (3, pCeiling);
-    outputSection (3);
-    button (3, "RESEED", [this] { typed.reroll(); });
+    wideCard (0, "THE FLIGHT", "it flies", [el] (juce::Graphics& g, juce::Rectangle<float> r) { artFlight (g, r, el()); });
+    dial (0, pFlight, "Projectile", d);
+    row (0, pFlightTime, "Time");
+    row (0, pCurve, "Curve");   // (no room for the mockup's note under two rows)
+
+    wideCard (0, "THE IMPACT", "it lands", [el] (juce::Graphics& g, juce::Rectangle<float> r) { artImpact (g, r, el()); });
+    dial (0, pImpact, "Impact", d);
+    row (0, pImpactSize, "Size");
+    limited (note (0, "Slowed and driven, with a body thump and a crack.", 3));
+
+    wideCard (0, "THE AURA", "what lingers", [el] (juce::Graphics& g, juce::Rectangle<float> r) { artAura (g, r, el()); });
+    dial (0, pAura, "Aura", d);
+    row (0, pAuraTime, "Time");
+    limited (note (0, "Shimmer and the element's texture, cut from your sound.", 3));
+
+    wideCard (0, "THE SEAL", "what leaves", [] (juce::Graphics& g, juce::Rectangle<float> r) { artSeal (g, r); });
+    dial (0, pOutput, "Spell Level", d);
+    row (0, pDry, "Dry Input");
+    row (0, pCeiling, "Ceiling");
 
     finish();
     lastEl = elementIndex (typed.getParam (pElement));
     applyElement (lastEl);
     repaintAll (*this);
+}
+
+void CastboundEditor::openExtras()
+{
+    if (gearButton == nullptr) return;
+    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), gearButton->getBounds(), this);
 }
 
 void CastboundEditor::tick()
@@ -492,13 +728,6 @@ void CastboundEditor::tick()
         lastEl = el;
         applyElement (el);
         repaintAll (*this);
-    }
-    const int st = map.armState();
-    if (st != lastArm)
-    {
-        lastArm = st;
-        armPageButton->setButtonText (st == 2 ? "RECORDING..." : (st == 1 ? "ARMED... CLICK TO CANCEL" : "ARM: RECORD FROM THE TRACK"));
-        armPageButton->setToggleState (st != 0, juce::dontSendNotification);
     }
 }
 

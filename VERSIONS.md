@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.3.0 | Gauntlet | 1.9.0 |
-| Upmix71 | 1.4.1 | Castbound | 1.7.0 |
+| Upmix71 | 1.4.1 | Castbound | 1.8.0 |
 | Matterize | 1.3.1 | Leviathan | 1.8.1 |
 | Warband | 1.6.1 | Loot | 1.6.0 |
 | Beastiary | 1.7.0 | Lich | 1.11.2 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.9.0 | | |
 
 ## Changelog
+
+### Castbound 1.8.0: the wide Hand (2026-11-12, not built or auditioned yet)
+Castbound is the first plugin on the kit's new wide Hand (`EditorSpec::frame = 3`, the layout of the "Hand in Two Sizes" mockup): a wide plate across the top (860 x 212) and a row of six cards under it. **Plate:** Element as a list on the left, the sound card (waveform, click to load, X to forget) with LOAD and BUILT-IN SPARK under it; the casting field in the middle with the stage timeline under it; Direction and Trigger lists, the DRAG SPELL TO DAW chip, CAST and ARM INPUT on the right. **Cards:** The Charge, The Cast, The Flight, The Impact, The Aura, The Seal, each with a small picture in the element's colour, a dial, rows and (where there is room) a note. A gear button on the plate opens a popup with Target Distance, Target Angle, Headphones, LFE Send, Lock Randomness and RESEED; Distance and Angle are still dragged on the field. One page, no tabs. Element colours and the red/cyan fringes are kept. No parameters or sound changed. Look at: the three note cards (Charge, Impact, Aura) against the card foot, the packed left column, the gear icon against the gilt corner.
 
 ### Conjure 1.9.0: the shared window, STOP and PANIC (2026-11-12, not built or auditioned yet)
 - **On the Hand frame** (the kit's editor, book II, 900 x 624 at scale 1.0, like the other plugins): the kit's text sizes, ring knobs, hairline sliders and choice grids replace Conjure's own widgets. The ten tabs are five: SUMMON (event list, era, mode, the seal and six macro knobs, master row, spell box, rune code, last hit), SOUND (LAYERS, VARY, EVOLVE as views), CHAIN (CHAIN, RACK), CONTROL (LANES, MODS, SWITCHES) and RENDER. Every control is bound to the same parameter as before; no parameter ids or saved state changed. Hover help is now tooltips; status messages are a short toast at the foot of the page.
