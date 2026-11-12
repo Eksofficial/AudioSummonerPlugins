@@ -4,8 +4,8 @@ using namespace gnt;
 
 namespace
 {
-    // map geometry (the Codex map is 540 x 360)
-    constexpr float kCx = 275.0f, kLineY = 284.0f, kTopY = 20.0f, kDepth = 1.6f;
+    // map geometry (the wide Hand's plate is 860 x 212; the highway stands in the middle, the HUD in the four side columns)
+    constexpr float kLineY = 146.0f, kTopY = 12.0f, kDepth = 1.6f;
     constexpr int kLaneKeys[kAllLanes] = { 'D', 'F', 'J', 'K', ' ' };
     const char* const kKeyNames[kAllLanes] = { "D", "F", "J", "K", "SPC" };
     const char* const kResultNames[4] = { "PERFECT", "GOOD", "LATE", "MISS" };
@@ -152,12 +152,12 @@ float GauntletStage::yAt (float t) const
 
 float GauntletStage::laneX (int lane, float s) const
 {
-    return kCx + ((float) lane + 0.5f - (float) lanesShown() * 0.5f) * laneWidth() * s;
+    return cx() + ((float) lane + 0.5f - (float) lanesShown() * 0.5f) * laneWidth() * s;
 }
 
 float GauntletStage::laneEdge (int edge, float s) const
 {
-    return kCx + ((float) edge - (float) lanesShown() * 0.5f) * laneWidth() * s;
+    return cx() + ((float) edge - (float) lanesShown() * 0.5f) * laneWidth() * s;
 }
 
 juce::Point<float> GauntletStage::notePos (int lane, float t) const
@@ -171,18 +171,18 @@ int GauntletStage::laneAt (juce::Point<float> p) const
     const float s1 = depthScale (1.0f);
     const float s = p.y >= kLineY ? 1.0f : 1.0f - (kLineY - p.y) * (1.0f - s1) / (kLineY - kTopY);
     const int n = lanesShown();
-    const int l = (int) std::floor ((p.x - kCx) / (laneWidth() * juce::jmax (0.05f, s)) + (float) n * 0.5f);
+    const int l = (int) std::floor ((p.x - cx()) / (laneWidth() * juce::jmax (0.05f, s)) + (float) n * 0.5f);
     return l >= 0 && l < n ? l : -1;
 }
 
 juce::Rectangle<float> GauntletStage::offerCard (int slot) const
 {
     const int n = juce::jlimit (1, 3, view.offerCount);
-    const float w = 100.0f, gap = 6.0f, x0 = kCx - ((float) n * w + (float) (n - 1) * gap) * 0.5f;
+    const float w = 100.0f, gap = 6.0f, x0 = cx() - ((float) n * w + (float) (n - 1) * gap) * 0.5f;
     return { x0 + (float) slot * (w + gap), 42.0f, w, 116.0f };
 }
 
-juce::Rectangle<float> GauntletStage::offerLater() const { return { kCx - 46.0f, 164.0f, 92.0f, 17.0f }; }
+juce::Rectangle<float> GauntletStage::offerLater() const { return { cx() - 46.0f, 164.0f, 92.0f, 17.0f }; }
 
 //==============================================================================
 // Input
@@ -315,10 +315,10 @@ juce::String GauntletStage::getTooltip()
         for (int i = 0; i < view.offerCount; ++i)
             if (offerCard (i).contains (mouse) && view.offer[(size_t) i] >= 0)
                 return juce::String (kPerkNames[view.offer[(size_t) i]]) + ": " + kPerkText[view.offer[(size_t) i]] + " Click (or press " + juce::String (i + 1) + ") to take it.";
-    if (mouse.x < 132.0f)
+    if (mouse.x < 230.0f)
         return "The run: your streak, Fury tier and score. Below it, this round's trial (rounds are 8 bars): clear it and choose a perk. "
                "Three rounds at 90 % or more wake the Hungering Rune.";
-    if (mouse.x > 424.0f)
+    if (mouse.x > (float) getWidth() - 230.0f)
         return "Fury layers: each fills toward the streak tier that switches it on (the FURY page turns them off). Then the lanes: "
                "Brazier heat, Bones runes (three strikes cast one), the Well's path, the Wisp echoes, the Tone. At the bottom, the take.";
     return "Strike the rings as they reach the gold line: keys D F J K (click the window first) or click a lane. Hold for held notes. "
@@ -495,7 +495,7 @@ void GauntletStage::paint (juce::Graphics& g)
     // Ascension: the floor lights up from the line
     if (ascAmt > 0.01f)
     {
-        g.setGradientFill (juce::ColourGradient (pal.gold.withAlpha (0.22f * ascAmt), kCx, kLineY, pal.gold.withAlpha (0.0f), kCx + 330.0f, kLineY, true));
+        g.setGradientFill (juce::ColourGradient (pal.gold.withAlpha (0.22f * ascAmt), cx(), kLineY, pal.gold.withAlpha (0.0f), cx() + 330.0f, kLineY, true));
         g.fillRect (b);
     }
 
@@ -505,7 +505,7 @@ void GauntletStage::paint (juce::Graphics& g)
         lz.gold = pal.gold.interpolatedWith (pal.hot, 0.55f * ascAmt).interpolatedWith (pal.hudDim, 0.6f * fallAmt);
         lz.amber = pal.amber.interpolatedWith (pal.hudDim, 0.5f * fallAmt);
         const float shrink = 1.0f - 0.2f * fallAmt;
-        const juce::Rectangle<float> area (kCx - 150.0f * shrink, 8.0f + 20.0f * fallAmt, 300.0f * shrink, 280.0f * shrink);
+        const juce::Rectangle<float> area (cx() - 150.0f * shrink, 6.0f + 14.0f * fallAmt, 300.0f * shrink, 190.0f * shrink);
         ink::drawLorenz (g, lorenz, area, lz, sprites, q, levelNow, &scratch);
     }
 
@@ -540,10 +540,10 @@ void GauntletStage::paint (juce::Graphics& g)
     if (! haveView)
     {
         g.setColour (juce::Colours::black.withAlpha (0.55f));   // backing: the Lorenz trail runs through here
-        g.fillRoundedRectangle (juce::Rectangle<float> (kCx - 62.0f, 138.0f, 124.0f, 20.0f), 4.0f);
+        g.fillRoundedRectangle (juce::Rectangle<float> (cx() - 62.0f, 80.0f, 124.0f, 20.0f), 4.0f);
         g.setColour (pal.hudDim);
         g.setFont (ink::hudFont (10.0f));
-        g.drawText ("waiting for audio", juce::Rectangle<float> (kCx - 100.0f, 140.0f, 200.0f, 16.0f), juce::Justification::centred, false);
+        g.drawText ("waiting for audio", juce::Rectangle<float> (cx() - 100.0f, 82.0f, 200.0f, 16.0f), juce::Justification::centred, false);
     }
 
     endClip (g);
@@ -686,10 +686,10 @@ void GauntletStage::drawLine (juce::Graphics& g)
     for (int l = 0; l < n; ++l)
     {
         const auto c = laneCol[(size_t) l];
-        const juce::Point<float> d (laneX (l, 1.0f), kLineY + 31.0f);
-        const float r = 12.5f;
+        const juce::Point<float> d (laneX (l, 1.0f), kLineY + 22.0f);
+        const float r = 11.0f;
         const bool down = view.down[(size_t) l] || keyHeld[(size_t) l];
-        ink::glow (g, sprites.glow, d.x, d.y, 30.0f, c.withAlpha (0.45f * view.meter[(size_t) l] + (down ? 0.25f : 0.0f)));
+        ink::glow (g, sprites.glow, d.x, d.y, 26.0f, c.withAlpha (0.45f * view.meter[(size_t) l] + (down ? 0.25f : 0.0f)));
         g.setColour (pal.bg.withAlpha (0.85f));
         g.fillEllipse (d.x - r, d.y - r, r * 2.0f, r * 2.0f);
         if (down) { g.setColour (c.withAlpha (0.35f)); g.fillEllipse (d.x - r, d.y - r, r * 2.0f, r * 2.0f); }
@@ -701,12 +701,12 @@ void GauntletStage::drawLine (juce::Graphics& g)
 
         g.setColour (pal.hudDim);
         g.setFont (ink::hudFont (8.0f).withExtraKerningFactor (0.3f));
-        g.drawText (juce::String (kLaneNames[l]).toUpperCase(), juce::Rectangle<float> (d.x - 36.0f, d.y + 14.0f, 72.0f, 11.0f), juce::Justification::centred, false);
+        g.drawText (juce::String (kLaneNames[l]).toUpperCase(), juce::Rectangle<float> (d.x - 36.0f, d.y + 12.0f, 72.0f, 11.0f), juce::Justification::centred, false);
         const int own = view.owner[(size_t) l];
         const char* ownName = own == Conductor::ownPlayer ? "YOU" : own == Conductor::ownTake ? "TAKE" : own == Conductor::ownFamiliar ? "FAMILIAR" : "";
         g.setColour (own == Conductor::ownPlayer ? pal.hot : (own == Conductor::ownTake ? pal.gold : pal.hudDim.withAlpha (0.7f)));
         g.setFont (ink::hudFont (7.0f).withExtraKerningFactor (0.2f));
-        g.drawText (ownName, juce::Rectangle<float> (d.x - 36.0f, d.y + 25.0f, 72.0f, 9.0f), juce::Justification::centred, false);
+        g.drawText (ownName, juce::Rectangle<float> (d.x - 36.0f, d.y + 22.0f, 72.0f, 9.0f), juce::Justification::centred, false);
     }
 }
 
@@ -730,10 +730,9 @@ void GauntletStage::drawResults (juce::Graphics& g)
 
 void GauntletStage::drawLeftHud (juce::Graphics& g)
 {
+    // two columns left of the highway: the run (x 12) and the equations; the round and its trial (x 122)
     const auto eq = ink::lorenzHud (lorenz);
     juce::StringArray lines;
-    for (int i = 1; i <= 3 && i < eq.size(); ++i) lines.add (eq[i]);
-    lines.add (utf8 ("\xcf\x81 ") + juce::String (rhoNow, 1) + "   v " + juce::String (speedNow, 2));
     lines.add ("STREAK|" + juce::String (view.streak));
     lines.add ("FURY|" + juce::String (view.tier) + " / 8");
     lines.add ("SCORE|" + fmtNum (view.score));
@@ -742,47 +741,53 @@ void GauntletStage::drawLeftHud (juce::Graphics& g)
     const int li = juce::jlimit (0, 3, (int) std::lround (param (pLookahead)));
     lines.add ("AHEAD|" + (view.predicting ? juce::String ("PREDICT") : juce::String (kLookahead[li]).toUpperCase()) + (view.lookaheadPending ? "*" : ""));
     lines.add ("FAMILIAR|" + (param (pFamiliar) > 0.5f ? juce::String (juce::roundToInt (param (pSkill))) + "%" : juce::String ("OFF")));
-    ink::drawHudText (g, { 12.0f, 12.0f, 108.0f, 200.0f }, lines, pal, 8.5f, 0.9f);
+    ink::drawHudText (g, { 12.0f, 12.0f, 104.0f, 100.0f }, lines, pal, 8.5f, 0.9f);
+
+    juce::StringArray eqLines;
+    for (int i = 1; i <= 3 && i < eq.size(); ++i) eqLines.add (eq[i]);
+    eqLines.add (utf8 ("\xcf\x81 ") + juce::String (rhoNow, 1) + "   v " + juce::String (speedNow, 2));
+    ink::drawHudText (g, { 12.0f, 124.0f, 104.0f, 70.0f }, eqLines, pal, 7.5f, 0.7f);
 
     // the round and its trial
-    float y = 222.0f;
+    const float x = 124.0f, w = 100.0f;
+    float y = 12.0f;
     if (view.round < 0) return;
     g.setFont (ink::hudFont (7.5f).withExtraKerningFactor (0.25f));
     if (view.boss)
     {
         g.setColour (laneCol[laneRune]);
-        g.drawText ("THE RUNE HUNGERS", juce::Rectangle<float> (12.0f, y, 108.0f, 10.0f), juce::Justification::centredLeft, false);
+        g.drawText ("THE RUNE HUNGERS", juce::Rectangle<float> (x, y, w, 10.0f), juce::Justification::centredLeft, false);
         g.setColour (laneCol[laneRune].withAlpha (0.25f));
-        g.fillRect (12.0f, y + 12.0f, 108.0f, 2.0f);
+        g.fillRect (x, y + 12.0f, w, 2.0f);
         g.setColour (laneCol[laneRune]);
-        g.fillRect (12.0f, y + 12.0f, 108.0f * juce::jlimit (0.0f, 1.0f, view.hunger), 2.0f);
+        g.fillRect (x, y + 12.0f, w * juce::jlimit (0.0f, 1.0f, view.hunger), 2.0f);
         y += 18.0f;
     }
     g.setColour (pal.hudDim);
-    g.drawText ("ROUND " + juce::String (view.round + 1) + "   BAR " + juce::String (juce::jlimit (1, 8, 1 + (int) (view.roundPos * 8.0f))) + "/8",
-                juce::Rectangle<float> (12.0f, y, 108.0f, 10.0f), juce::Justification::centredLeft, false);
+    g.drawText ("ROUND " + juce::String (view.round + 1) + "  BAR " + juce::String (juce::jlimit (1, 8, 1 + (int) (view.roundPos * 8.0f))) + "/8",
+                juce::Rectangle<float> (x, y, w, 10.0f), juce::Justification::centredLeft, false);
     g.setColour (view.trialFailed ? pal.hudDim : pal.hud);
-    g.setFont (ink::hudFont (8.5f));
+    g.setFont (ink::hudFont (8.0f));
     g.drawFittedText ("TRIAL " + trialText (view.trialKind, view.trialLane, view.trialTarget, view.trialTotal),
-                      juce::Rectangle<float> (12.0f, y + 12.0f, 108.0f, 24.0f).toNearestInt(), juce::Justification::topLeft, 2, 0.85f);
+                      juce::Rectangle<float> (x, y + 12.0f, w, 36.0f).toNearestInt(), juce::Justification::topLeft, 3, 0.85f);
     const float frac = view.trialTarget > 0 ? juce::jlimit (0.0f, 1.0f, (float) view.trialCount / (float) view.trialTarget) : 0.0f;
     g.setColour (pal.hudDim.withAlpha (0.3f));
-    g.fillRect (12.0f, y + 40.0f, 108.0f, 2.0f);
+    g.fillRect (x, y + 52.0f, w, 2.0f);
     g.setColour (view.trialFailed ? juce::Colour (0xff8a3a2a) : (view.trialDone ? pal.hot : pal.amber));
-    g.fillRect (12.0f, y + 40.0f, 108.0f * frac, 2.0f);
+    g.fillRect (x, y + 52.0f, w * frac, 2.0f);
     g.setColour (pal.hudDim);
     g.setFont (ink::hudFont (7.5f));
-    g.drawText (juce::String (view.trialCount) + " / " + juce::String (view.trialTarget) + (view.trialDone ? "   DONE" : view.trialFailed ? "   FAILED" : ""),
-                juce::Rectangle<float> (12.0f, y + 45.0f, 108.0f, 10.0f), juce::Justification::centredLeft, false);
+    g.drawText (juce::String (view.trialCount) + " / " + juce::String (view.trialTarget) + (view.trialDone ? "  DONE" : view.trialFailed ? "  FAILED" : ""),
+                juce::Rectangle<float> (x, y + 57.0f, w, 10.0f), juce::Justification::centredLeft, false);
     if (view.roundsEnded > 0)
-        g.drawText ("LAST " + stars (view.lastStars) + "  " + juce::String (juce::roundToInt (view.lastAcc * 100.0f)) + "%",
-                    juce::Rectangle<float> (12.0f, y + 58.0f, 108.0f, 10.0f), juce::Justification::centredLeft, false);
+        g.drawText ("LAST " + stars (view.lastStars) + " " + juce::String (juce::roundToInt (view.lastAcc * 100.0f)) + "%",
+                    juce::Rectangle<float> (x, y + 70.0f, w, 10.0f), juce::Justification::centredLeft, false);
 }
 
 void GauntletStage::drawRightHud (juce::Graphics& g)
 {
-    const float x = 430.0f, w = 98.0f;
-    float y = 14.0f;
+    // two columns right of the highway: Fury layers and the take (x 632); the lanes' state (x 742; the gear sits above x 830)
+    float x = 632.0f, w = 100.0f, y = 14.0f;
     auto label = [&] (const juce::String& t, const juce::String& v, juce::Colour vc)
     {
         g.setFont (ink::hudFont (7.0f).withExtraKerningFactor (0.25f));
@@ -798,11 +803,15 @@ void GauntletStage::drawRightHud (juce::Graphics& g)
         g.setColour (c);
         g.fillRect (x, yy, w * juce::jlimit (0.0f, 1.0f, frac), 2.0f);
     };
+    auto title = [&] (const char* t)
+    {
+        g.setFont (ink::hudFont (8.0f).withExtraKerningFactor (0.4f));
+        g.setColour (pal.hud.withAlpha (0.85f));
+        g.drawText (t, juce::Rectangle<float> (x, y, w, 11.0f), juce::Justification::centredLeft, false);
+        y += 16.0f;
+    };
 
-    g.setFont (ink::hudFont (8.0f).withExtraKerningFactor (0.4f));
-    g.setColour (pal.hud.withAlpha (0.85f));
-    g.drawText ("FURY LAYERS", juce::Rectangle<float> (x, y, w, 11.0f), juce::Justification::centredLeft, false);
-    y += 16.0f;
+    title ("FURY LAYERS");
     struct Layer { const char* name; int tier, param; };
     static const Layer layers[] = { { "WIDTH", 2, pFuryWidth }, { "BLOOM", 3, pFuryBloom }, { "DRIVE", 4, pFuryDrive },
                                     { "HALO", 6, pFuryHalo }, { "ASCEND", 8, pAscension } };
@@ -816,7 +825,25 @@ void GauntletStage::drawRightHud (juce::Graphics& g)
         y += 16.0f;
     }
 
-    y += 8.0f;
+    // the take, under the layers
+    y += 10.0f;
+    {
+        const int t = juce::jlimit (0, 3, view.take);
+        juce::String st = view.recording ? utf8 ("\xe2\x97\x8f REC") : view.recArmed ? "ARMED" : (view.takeSize[(size_t) t] > 0 ? "PLAY" : "EMPTY");
+        const bool blinkOn = ! view.recording || std::fmod (clock, 0.8f) < 0.5f;
+        label ("TAKE " + juce::String (kRoman[t]), blinkOn ? st : juce::String(), view.recording ? juce::Colour (0xffff4a3a) : pal.hud);
+        y += 12.0f;
+        const double sr = juce::jmax (1.0, typed.engineSampleRate());
+        label ("LATENCY", juce::String (juce::roundToInt (view.latency * 1000.0 / sr)) + " ms", pal.hud);
+        y += 12.0f;
+        int owned = 0;
+        for (int p = 0; p < kNumPerks; ++p) if (view.perks & (1u << p)) ++owned;
+        label ("PERKS", juce::String (owned), pal.hud);
+    }
+
+    // the lanes
+    x = 742.0f; w = 82.0f; y = 14.0f;
+    title ("LANES");
     // Brazier
     {
         const bool choke = view.overheat && std::fmod (clock, 0.3f) < 0.15f;
@@ -855,22 +882,7 @@ void GauntletStage::drawRightHud (juce::Graphics& g)
         const float c = x + w * 0.5f, e = c + w * 0.5f * juce::jlimit (-1.0f, 1.0f, view.tone);
         g.setColour (pal.gold);
         g.fillRect (juce::jmin (c, e), y + 10.0f, std::abs (e - c), 2.0f);
-        y += 17.0f;
     }
-
-    // the take, at the bottom
-    y = juce::jmax (y + 6.0f, 270.0f);
-    const int t = juce::jlimit (0, 3, view.take);
-    juce::String st = view.recording ? utf8 ("\xe2\x97\x8f REC") : view.recArmed ? "ARMED" : (view.takeSize[(size_t) t] > 0 ? "PLAY" : "EMPTY");
-    const bool blinkOn = ! view.recording || std::fmod (clock, 0.8f) < 0.5f;
-    label ("TAKE " + juce::String (kRoman[t]), blinkOn ? st : juce::String(), view.recording ? juce::Colour (0xffff4a3a) : pal.hud);
-    y += 12.0f;
-    const double sr = juce::jmax (1.0, typed.engineSampleRate());
-    label ("LATENCY", juce::String (juce::roundToInt (view.latency * 1000.0 / sr)) + " ms", pal.hud);
-    y += 12.0f;
-    int owned = 0;
-    for (int p = 0; p < kNumPerks; ++p) if (view.perks & (1u << p)) ++owned;
-    label ("PERKS", juce::String (owned), pal.hud);
 }
 
 void GauntletStage::drawBanner (juce::Graphics& g)
@@ -880,8 +892,8 @@ void GauntletStage::drawBanner (juce::Graphics& g)
     const bool asc = bannerText.startsWith ("A S C");
     const float size = asc ? 17.0f + 2.0f * beatPulse : 14.0f;
     const auto f = ink::hudFont (size).withExtraKerningFactor (asc ? 0.25f : 0.45f);
-    const juce::Rectangle<float> r (kCx - 200.0f, 112.0f - (asc ? 0.0f : bannerAge * 6.0f), 400.0f, 26.0f);
-    ink::glow (g, sprites.glow, kCx, r.getCentreY(), 120.0f, bannerCol.withAlpha (0.12f * a));
+    const juce::Rectangle<float> r (cx() - 200.0f, 62.0f - (asc ? 0.0f : bannerAge * 6.0f), 400.0f, 26.0f);
+    ink::glow (g, sprites.glow, cx(), r.getCentreY(), 120.0f, bannerCol.withAlpha (0.12f * a));
     g.setColour (bannerCol.withAlpha (a));
     g.setFont (f);
     g.drawText (bannerText, r, juce::Justification::centred, false);
@@ -889,7 +901,7 @@ void GauntletStage::drawBanner (juce::Graphics& g)
 
 void GauntletStage::drawOffer (juce::Graphics& g)
 {
-    const juce::Rectangle<float> box (kCx - 168.0f, 18.0f, 336.0f, 170.0f);
+    const juce::Rectangle<float> box (cx() - 168.0f, 18.0f, 336.0f, 170.0f);
     g.setColour (pal.bg.withAlpha (0.78f));
     g.fillRoundedRectangle (box, 3.0f);
     g.setColour (pal.gold.withAlpha (0.5f));
@@ -1115,74 +1127,419 @@ void GauntletRunPanel::paint (juce::Graphics& g)
 }
 
 //==============================================================================
+namespace
+{
+    // ---- the small pictures of the cards (150 x 46 drawings scaled into the card's picture box). Each reads every
+    // parameter of its card, so it follows the dials and rows; nothing here is random or animated.
+    struct Art
+    {
+        juce::Rectangle<float> r; float sx, sy;
+        Art (juce::Rectangle<float> box) : r (box), sx (box.getWidth() / 150.0f), sy (box.getHeight() / 46.0f) {}
+        juce::Point<float> at (float x, float y) const { return { r.getX() + x * sx, r.getY() + y * sy }; }
+        void dot (juce::Graphics& g, float x, float y, float rad) const { const auto p = at (x, y); g.fillEllipse (p.x - rad * sx, p.y - rad * sy, rad * 2.0f * sx, rad * 2.0f * sy); }
+        void ring (juce::Graphics& g, float x, float y, float rx, float ry, float w = 1.0f) const
+        { const auto p = at (x, y); g.drawEllipse (p.x - rx * sx, p.y - ry * sy, rx * 2.0f * sx, ry * 2.0f * sy, w); }
+        void line (juce::Graphics& g, float x0, float y0, float x1, float y1, float w = 1.0f) const { g.drawLine (juce::Line<float> (at (x0, y0), at (x1, y1)), w); }
+    };
+
+    // a parameter as 0..1 of its range
+    float nrm (GauntletProcessor& p, int idx)
+    {
+        const auto& i = p.info (idx);
+        return juce::jlimit (0.0f, 1.0f, (p.getParam (idx) - i.lo) / juce::jmax (1.0e-6f, i.hi - i.lo));
+    }
+
+    // WISP: a strike, then its echoes: Mix is how bright, Feedback how many and how slowly they fade, Throw how far apart, Tone their colour
+    void artWisp (juce::Graphics& g, juce::Rectangle<float> box, GauntletProcessor& p)
+    {
+        const Art a (box);
+        const float mix = nrm (p, pRcMix), fb = nrm (p, pRcFeedback), gr = std::sqrt (nrm (p, pRcGrain));
+        const float tone = p.getParam (pRcTone) / 100.0f;
+        const float gap = 9.0f + 20.0f * gr, keep = 0.35f + 0.6f * fb;
+        const juce::Colour base = tone < 0.0f ? skc::brass.interpolatedWith (skc::dim, -tone * 0.7f) : skc::brass.interpolatedWith (skc::spark, tone * 0.8f);
+        const float al = 0.25f + 0.75f * mix;
+        a.line (g, 8.0f, 40.0f, 144.0f, 40.0f, 1.0f);
+        g.setColour (skc::spark.withAlpha (0.35f + 0.65f * al));
+        a.line (g, 14.0f, 40.0f, 14.0f, 6.0f, 1.4f);
+        a.dot (g, 14.0f, 6.0f, 3.6f);
+        float amp = 1.0f;
+        for (int k = 1; k < 12; ++k)
+        {
+            const float x = 14.0f + gap * (float) k;
+            amp *= keep;
+            if (x > 144.0f || amp < 0.05f) break;
+            const float h = 4.0f + 30.0f * amp;
+            g.setColour (base.withAlpha (al * (0.35f + 0.65f * amp)));
+            a.line (g, x, 40.0f, x, 40.0f - h, 1.2f);
+            a.dot (g, x, 40.0f - h, 1.4f + 2.2f * amp);
+            g.setColour (base.withAlpha (al * 0.4f * amp));
+            a.ring (g, x, 40.0f - h, 3.0f + 5.0f * amp, 3.0f + 5.0f * amp, 0.8f);
+        }
+    }
+
+    // WELL: the filter's curve: type (low, band, high), where the sweep starts (Depth), the peak (Resonance), brightness (Mix)
+    void artWell (juce::Graphics& g, juce::Rectangle<float> box, GauntletProcessor& p)
+    {
+        const Art a (box);
+        const int type = juce::jlimit (0, 2, (int) std::lround (p.getParam (pFsType)));
+        const float depth = nrm (p, pFsDepth), res = nrm (p, pFsRes), mix = nrm (p, pFsMix);
+        const float fc = 0.82f - 0.6f * depth;   // a deeper sweep starts darker
+        const float q = 0.04f + 0.1f * (1.0f - res);
+        const float al = 0.3f + 0.7f * mix;
+        juce::Path curve, fill;
+        constexpr int N = 56;
+        for (int i = 0; i <= N; ++i)
+        {
+            const float u = 0.03f + 0.94f * (float) i / (float) N;
+            const float lo = 1.0f / std::sqrt (1.0f + std::pow (u / fc, 4.0f));
+            const float hi = 1.0f / std::sqrt (1.0f + std::pow (fc / u, 4.0f));
+            float m = type == 0 ? lo : (type == 2 ? hi : lo * hi * 1.6f);
+            m += res * 0.9f * std::exp (-std::pow ((u - fc) / q * 0.5f, 2.0f)) * (type == 1 ? 0.8f : 1.0f);
+            const auto pt = a.at (10.0f + 130.0f * u, 42.0f - 30.0f * juce::jlimit (0.0f, 1.0f, m / 1.7f));
+            if (i == 0) { curve.startNewSubPath (pt); fill.startNewSubPath (a.at (10.0f + 130.0f * u, 42.0f)); fill.lineTo (pt); }
+            else { curve.lineTo (pt); fill.lineTo (pt); }
+        }
+        fill.lineTo (a.at (10.0f + 130.0f * 0.97f, 42.0f));
+        fill.closeSubPath();
+        g.setColour (skc::steel.withAlpha (0.16f * al));
+        g.fillPath (fill);
+        g.setColour (skc::dim.withAlpha (0.6f));
+        a.line (g, 8.0f, 42.0f, 142.0f, 42.0f, 0.8f);
+        g.setColour (skc::steel.withAlpha (al));
+        g.strokePath (curve, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
+        const float dashes[] = { 2.0f, 3.0f };
+        juce::Path v, d;
+        v.startNewSubPath (a.at (10.0f + 130.0f * fc, 6.0f));
+        v.lineTo (a.at (10.0f + 130.0f * fc, 42.0f));
+        juce::PathStrokeType (0.9f).createDashedStroke (d, v, dashes, 2);
+        g.setColour (skc::brass.withAlpha (0.7f * al));
+        g.fillPath (d);
+    }
+
+    // BRAZIER: flames: Heat is the base height, Overheat how many tongues and how ragged, Cooling the length of the ember trail, Mix the glow
+    void artBrazier (juce::Graphics& g, juce::Rectangle<float> box, GauntletProcessor& p)
+    {
+        const Art a (box);
+        const float heat = nrm (p, pCdHeat), boil = nrm (p, pCdBoil), cool = std::sqrt (nrm (p, pCdCool)), mix = nrm (p, pCdMix);
+        const float al = 0.3f + 0.7f * mix;
+        const int tongues = 3 + (int) std::lround (boil * 4.0f);
+        const float span = 78.0f, x0 = 75.0f - span * 0.5f, tw = span / (float) tongues;
+        a.line (g, x0 - 6.0f, 43.0f, x0 + span + 6.0f, 43.0f, 1.4f);
+        for (int i = 0; i < tongues; ++i)
+        {
+            const float mid = (float) i / (float) (tongues - 1) * 2.0f - 1.0f;   // -1 .. 1
+            const float rag = 0.5f + 0.5f * std::sin ((float) i * 2.3f + 0.7f);   // fixed ragged look
+            const float h = (8.0f + 22.0f * (0.25f + 0.75f * heat) * (1.0f - 0.45f * mid * mid)) * (1.0f - boil * 0.35f * rag + boil * 0.25f);
+            const float cx = x0 + tw * ((float) i + 0.5f);
+            juce::Path f;
+            f.startNewSubPath (a.at (cx - tw * 0.55f, 42.0f));
+            f.quadraticTo (a.at (cx - tw * 0.1f, 42.0f - h * 0.55f), a.at (cx + tw * 0.15f * (rag - 0.5f), 42.0f - h));
+            f.quadraticTo (a.at (cx + tw * 0.1f, 42.0f - h * 0.5f), a.at (cx + tw * 0.55f, 42.0f));
+            f.closeSubPath();
+            g.setColour (skc::alert.withAlpha (0.22f * al));
+            g.fillPath (f);
+            g.setColour (skc::alert.withAlpha (al));
+            g.strokePath (f, juce::PathStrokeType (1.1f, juce::PathStrokeType::curved));
+            g.setColour (skc::spark.withAlpha (0.6f * al));
+            a.dot (g, cx, 41.0f - h * 0.22f, 1.5f);
+        }
+        const int embers = 2 + (int) std::lround (cool * 9.0f);   // a longer cool-down leaves more embers hanging
+        for (int k = 0; k < embers; ++k)
+        {
+            const float t = (float) k / (float) juce::jmax (1, embers - 1);
+            const float ex = 28.0f + 94.0f * (0.5f + 0.5f * std::sin ((float) k * 2.7f + 1.1f));
+            const float ey = 30.0f - 24.0f * t * (0.4f + 0.6f * cool);
+            g.setColour (skc::brass.withAlpha (al * (0.8f - 0.55f * t)));
+            a.dot (g, ex, ey, 1.3f);
+        }
+    }
+
+    // BONES: slices of the sound: Smoothing is the slant of each slice's edges, Mix how solid they are
+    void artBones (juce::Graphics& g, juce::Rectangle<float> box, GauntletProcessor& p)
+    {
+        const Art a (box);
+        const float sm = std::sqrt (nrm (p, pDcSmooth)), mix = nrm (p, pDcMix);
+        const float al = 0.3f + 0.7f * mix;
+        const float fade = 0.5f + 7.5f * sm;
+        static const float hs[6] = { 18.0f, 30.0f, 12.0f, 34.0f, 22.0f, 28.0f };
+        const float w = 18.0f, gap = 4.0f, x0 = 75.0f - (6.0f * w + 5.0f * gap) * 0.5f;
+        for (int i = 0; i < 6; ++i)
+        {
+            const float x = x0 + (float) i * (w + gap), h = hs[i] * 0.5f;
+            juce::Path s;
+            s.startNewSubPath (a.at (x, 23.0f + h));
+            s.lineTo (a.at (x + fade, 23.0f - h));
+            s.lineTo (a.at (x + w - fade, 23.0f - h));
+            s.lineTo (a.at (x + w, 23.0f + h));
+            s.closeSubPath();
+            g.setColour (skc::text.withAlpha (0.14f * al));
+            g.fillPath (s);
+            g.setColour (skc::text.withAlpha (0.8f * al));
+            g.strokePath (s, juce::PathStrokeType (1.0f, juce::PathStrokeType::curved));
+        }
+        g.setColour (skc::dim.withAlpha (0.6f));
+        a.line (g, 8.0f, 23.0f, 142.0f, 23.0f, 0.6f);
+    }
+
+    // EYE: the strike line and the window ahead of it: Lookahead sets the window, Prediction draws the notes as ghosts
+    void artEye (juce::Graphics& g, juce::Rectangle<float> box, GauntletProcessor& p)
+    {
+        const Art a (box);
+        const int la = juce::jlimit (0, 3, (int) std::lround (p.getParam (pLookahead)));
+        const bool pred = p.getParam (pPredict) > 0.5f;
+        static const float widths[4] = { 30.0f, 52.0f, 86.0f, 124.0f };
+        const float x0 = 16.0f, x1 = x0 + widths[la];
+        const int beats = (int) kLookBeats[la] < 1 ? 1 : (int) kLookBeats[la];
+        juce::Path win;
+        win.addRectangle (a.r.withLeft (a.at (x0, 0.0f).x).withRight (a.at (x1, 0.0f).x).reduced (0.0f, 4.0f * a.sy));
+        g.setColour (skc::brass.withAlpha (pred ? 0.06f : 0.14f));
+        g.fillPath (win);
+        g.setColour (skc::brass.withAlpha (0.8f));
+        if (pred)
+        {
+            const float dashes[] = { 3.0f, 3.0f };
+            juce::Path o, d;
+            o.addRectangle (a.r.withLeft (a.at (x0, 0.0f).x).withRight (a.at (x1, 0.0f).x).reduced (0.0f, 4.0f * a.sy));
+            juce::PathStrokeType (1.0f).createDashedStroke (d, o, dashes, 2);
+            g.fillPath (d);
+        }
+        else
+            g.drawRect (a.r.withLeft (a.at (x0, 0.0f).x).withRight (a.at (x1, 0.0f).x).reduced (0.0f, 4.0f * a.sy), 1.0f);
+        for (int b = 1; b <= beats; ++b)   // a tick for each beat in the window (half a beat shows none)
+        {
+            const float x = x0 + (x1 - x0) * (float) b / (float) juce::jmax (1, beats);
+            g.setColour (skc::dim.withAlpha (0.7f));
+            a.line (g, x, 36.0f, x, 42.0f, 1.0f);
+        }
+        static const float pos[5] = { 0.18f, 0.37f, 0.55f, 0.74f, 0.9f };
+        static const float row[5] = { 14.0f, 27.0f, 17.0f, 29.0f, 15.0f };
+        for (int i = 0; i < 5; ++i)
+        {
+            const float x = x0 + (x1 - x0) * pos[i];
+            g.setColour ((pred ? skc::dim : skc::spark).withAlpha (pred ? 0.8f : 1.0f));
+            if (pred) a.ring (g, x, row[i], 3.0f, 3.0f, 1.0f);
+            else a.dot (g, x, row[i], 3.0f);
+        }
+        g.setColour (skc::spark);
+        a.line (g, x0, 3.0f, x0, 43.0f, 1.6f);
+        g.setColour (skc::brass.withAlpha (0.5f));
+        a.line (g, x1 + 4.0f, 23.0f, 146.0f, 23.0f, 0.8f);
+    }
+
+    // SEAL: Output is how tall the two peaks stand, Ceiling the line that stops them, Width how far apart they are, Dry/Wet the ring's fill
+    void artSeal (juce::Graphics& g, juce::Rectangle<float> box, GauntletProcessor& p)
+    {
+        const Art a (box);
+        const float out = nrm (p, pOutput), wid = nrm (p, pWidth), mix = nrm (p, pMix), ceil = nrm (p, pCeiling);
+        const float cyl = 42.0f - 34.0f * (0.15f + 0.85f * ceil);
+        const float spread = 20.0f + 46.0f * wid;
+        for (int s = -1; s <= 1; s += 2)
+        {
+            const float x = 75.0f + (float) s * spread, h = juce::jmin (3.0f + 36.0f * out, 42.0f - cyl + 0.0f);
+            g.setColour (skc::brass.withAlpha (0.2f));
+            g.fillRect (a.at (x - 5.0f, 42.0f - h).x, a.at (x - 5.0f, 42.0f - h).y, 10.0f * a.sx, h * a.sy);
+            g.setColour (skc::brass);
+            g.drawRect (a.at (x - 5.0f, 42.0f - h).x, a.at (x - 5.0f, 42.0f - h).y, 10.0f * a.sx, h * a.sy, 1.0f);
+        }
+        g.setColour (skc::alert.withAlpha (0.8f));
+        a.line (g, 8.0f, cyl, 142.0f, cyl, 1.0f);
+        const auto c = a.at (75.0f, 26.0f);
+        const float rr = 12.0f * a.sy;
+        g.setColour (skc::border);
+        g.drawEllipse (c.x - rr, c.y - rr, rr * 2.0f, rr * 2.0f, 1.0f);
+        juce::Path arc;
+        arc.addCentredArc (c.x, c.y, rr, rr, 0.0f, 0.0f, juce::MathConstants<float>::twoPi * juce::jmax (0.02f, mix), true);
+        g.setColour (skc::spark);
+        g.strokePath (arc, juce::PathStrokeType (2.0f));
+    }
+
+    // the small gear in the plate's corner: opens the extras
+    class GearButton : public juce::Button
+    {
+    public:
+        GearButton() : juce::Button ("extras") {}
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto b = getLocalBounds().toFloat().reduced (3.0f);
+            const auto c = b.getCentre();
+            const float r = b.getWidth() * 0.5f;
+            g.setColour (down || over ? skc::text : skc::brass);
+            for (int i = 0; i < 8; ++i)
+            {
+                const float a = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
+                g.drawLine (c.x + std::cos (a) * r * 0.7f, c.y + std::sin (a) * r * 0.7f, c.x + std::cos (a) * r, c.y + std::sin (a) * r, 2.2f);
+            }
+            g.drawEllipse (c.x - r * 0.68f, c.y - r * 0.68f, r * 1.36f, r * 1.36f, 1.4f);
+            g.drawEllipse (c.x - r * 0.26f, c.y - r * 0.26f, r * 0.52f, r * 0.52f, 1.2f);
+        }
+    };
+
+    // A call-out of stacked controls under small gold headings (the gear's extras, and the chart's sensitivities and bands).
+    // The Listening rows keep the kit's output-section rule: LFE and Headphones only matter in some output modes.
+    class Sheet : public juce::Component, private juce::Timer
+    {
+    public:
+        enum Kind { head, rowK, toggleK, choiceK };
+        struct Item { Kind kind; int param; juce::String label; int cols; };
+
+        Sheet (GauntletProcessor& p, const std::vector<Item>& items, bool listening) : proc (p)
+        {
+            int y = 10;
+            auto add = [this] (std::unique_ptr<juce::Component> c) { auto* r = c.get(); addAndMakeVisible (*r); parts.push_back (std::move (c)); return r; };
+            for (const auto& it : items)
+            {
+                switch (it.kind)
+                {
+                    case head:    heads.push_back ({ y, it.label }); y += 22; break;
+                    case rowK:    add (std::make_unique<sk::ui::Row> (p, it.param, it.label))->setBounds (10, y, kW - 20, 22); y += 26; break;
+                    case toggleK: add (std::make_unique<sk::ui::ToggleRow> (p, it.param, it.label))->setBounds (10, y, kW - 20, 22); y += 26; break;
+                    case choiceK:
+                    {
+                        const int n = p.info (it.param).numChoices, h = 25 * ((n + it.cols - 1) / it.cols);
+                        add (std::make_unique<sk::ui::ChoiceGrid> (p, it.param, it.cols))->setBounds (10, y, kW - 20, h);
+                        y += h + 6;
+                        break;
+                    }
+                }
+            }
+            if (listening)
+            {
+                heads.push_back ({ y, "LISTENING" }); y += 22;
+                phones = static_cast<sk::ui::ToggleRow*> (add (std::make_unique<sk::ui::ToggleRow> (p, p.headphonesParam(), "Headphones (Binaural)")));
+                phones->setBounds (10, y, kW - 20, 22); y += 26;
+                lfe = static_cast<sk::ui::Row*> (add (std::make_unique<sk::ui::Row> (p, p.lfeParam(), "LFE Send")));
+                lfe->setBounds (10, y, kW - 20, 22); y += 26;
+                add (std::make_unique<sk::ui::ToggleRow> (p, p.lockParam(), "Lock Randomness (repeatable)"))->setBounds (10, y, kW - 20, 22); y += 26;
+                timerCallback();
+                startTimerHz (5);
+            }
+            setSize (kW, y + 6);
+        }
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (skc::bg);
+            for (const auto& h : heads)
+            {
+                g.setColour (skc::brass);
+                g.setFont (grimoire::on() ? grimoire::display (13.0f).withExtraKerningFactor (0.1f) : skc::title (10.5f));
+                g.drawText (h.second, juce::Rectangle<int> (12, h.first, kW - 24, 18), juce::Justification::centredLeft, false);
+            }
+        }
+
+    private:
+        static constexpr int kW = 320;
+        void timerCallback() override
+        {
+            const bool surround = proc.getOutputMode() >= 2;
+            lfe->setDimmed (! surround, "5.1 / 7.1 only");
+            phones->setAlpha (surround ? 0.4f : 1.0f);
+            phones->setInterceptsMouseClicks (! surround, ! surround);
+        }
+        GauntletProcessor& proc;
+        std::vector<std::unique_ptr<juce::Component>> parts;
+        std::vector<std::pair<int, juce::String>> heads;
+        sk::ui::ToggleRow* phones = nullptr;
+        sk::ui::Row* lfe = nullptr;
+    };
+}
+
+//==============================================================================
 GauntletEditor::GauntletEditor (GauntletProcessor& p)
     : Editor (p, { "Gaunt", "let", "a rhythm run on your own track",
-                   "GAUNTLET", "A RHYTHM RUN ON YOUR OWN TRACK",
-                   { "CHART", "WISP", "FIRE", "OUT" }, sk::ui::Emblem::rune, 2, "BOOK II", 2 }),
+                   "GAUNTLET", "A RHYTHM RUN ON YOUR OWN TRACK", { "RUN" }, sk::ui::Emblem::rune, 3, "BOOK II", 2, 6 }),
       typed (p), stage (p)
 {
     setMap (stage);
 
-    knob (pRcMix, "Wisp");
-    knob (pFsMix, "Well");
-    knob (pCdMix, "Brazier");
-    knob (pDcMix, "Bones");
-    knob (pMix, "Dry/Wet");
-    knob (pOutput, "Output");
+    // the gear in the plate's corner (plate coordinates): what the old WISP, FIRE and OUT pages held that the cards have no room for
+    {
+        auto gear = std::make_unique<GearButton>();
+        gear->setTooltip ("More: the Wisp's timing (sync, note, free time), the Well's filter type, the Brazier's tone, headphones, LFE send and lock randomness.");
+        gear->onClick = [this] { openExtras(); };
+        gearButton = plate (std::move (gear), { 830, 5, 22, 22 });
+    }
 
-    // CHART
-    heading (0, "LOOKAHEAD");
-    choices (0, pLookahead, 4);
-    toggle (0, pPredict, "Prediction (zero latency)");
-    heading (0, "SENSITIVITY");
-    row (0, pSensWisp, "Wisp");
-    row (0, pSensWell, "Well");
-    row (0, pSensBrazier, "Brazier");
-    row (0, pSensBones, "Bones");
-    heading (0, "BANDS");
-    row (0, pEdgeWisp, "Wisp above");
-    row (0, pEdgeWell, "Well above");
-    row (0, pEdgeBrazier, "Brazier below");
-    row (0, pEdgeBones, "Bones around");
-    note (0, "The Familiar plays the run for you, perfectly: it finds the hits in your track and strikes them on the four lanes. "
-             "Sensitivity and the bands decide which hits go to which lane.", 3);
+    // ---- the row of six cards (78 px header and picture, dial = diameter + 46, rows 33, 46 px foot, card 308)
+    auto art = [this] (void (*draw) (juce::Graphics&, juce::Rectangle<float>, GauntletProcessor&))
+    {
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, draw] (juce::Graphics& g, juce::Rectangle<float> r) { draw (g, r, typed); });
+    };
+    // keeps a note out of the card's foot (the foot starts 46 px above the card's end)
+    auto limited = [] (sk::ui::Note* n) { if (n != nullptr) n->setBounds (n->getBounds().withBottom (juce::jmin (n->getBottom(), 258))); };
 
-    // WISP (Wisp and Well)
-    heading (1, "WISP (ECHO)");
-    toggle (1, pRcSync, "Sync to Tempo");
-    choices (1, pRcDiv, 4);
-    row (1, pRcEcho, "Echo (free)");
-    row (1, pRcGrain);
-    row (1, pRcFeedback, "Feedback");
-    row (1, pRcTone, "Tone");
-    row (1, pRcMix, "Mix");
-    heading (1, "WELL (FILTER)");
-    choices (1, pFsType, 3);
-    row (1, pFsDepth);
-    row (1, pFsRes);
-    row (1, pFsMix, "Mix");
+    wideCard (0, "THE WISP", "echoes that follow", art (artWisp));
+    dial (0, pRcMix, "Wisp", 40);
+    row (0, pRcFeedback, "Feedback");
+    row (0, pRcGrain, "Throw");
+    row (0, pRcTone, "Tone");
 
-    // FIRE (Brazier and Bones)
-    heading (2, "BRAZIER (HEAT)");
-    row (2, pCdHeat);
-    row (2, pCdBoil);
-    row (2, pCdCool);
-    row (2, pCdTone, "Tone");
-    row (2, pCdMix, "Mix");
-    heading (2, "BONES (STUTTER)");
-    row (2, pDcSmooth);
-    row (2, pDcMix, "Mix");
-    note (2, "Heat picks the Brazier's tier: tube, fuzz, wavefold, bitcrush; too much and it chokes.", 2);
+    wideCard (0, "THE WELL", "a sweep that drowns", art (artWell));
+    dial (0, pFsMix, "Well", 40);
+    row (0, pFsDepth, "Depth");
+    row (0, pFsRes, "Resonance");
+    limited (note (0, "Low, band or high-pass: the gear.", 3));
 
-    // OUT
-    heading (3, "OUTPUT");
-    row (3, pWidth);
-    row (3, pMix);
-    row (3, pOutput);
-    row (3, pCeiling);
-    outputSection (3);
+    wideCard (0, "THE BRAZIER", "heat that bites", art (artBrazier));
+    dial (0, pCdMix, "Brazier", 40);
+    row (0, pCdHeat, "Heat");
+    row (0, pCdBoil, "Overheat");
+    row (0, pCdCool, "Cooling");
+
+    wideCard (0, "THE BONES", "slices that stutter", art (artBones));
+    dial (0, pDcMix, "Bones", 46);
+    row (0, pDcSmooth, "Smoothing");
+    limited (note (0, "Three strikes cast a rune.", 3));
+
+    wideCard (0, "THE EYE", "what it sees coming", art (artEye));
+    dial (0, pLookahead, "Lookahead", 46);
+    toggle (0, pPredict, "Predict");
+    {
+        auto* chart = button (0, "SENSITIVITY", {});
+        chart->onClick = [this, chart] { openChart (chart); };
+        chart->setTooltip ("How easily hits become notes on each lane, and the frequency band each lane listens to.");
+    }
+
+    wideCard (0, "THE SEAL", "what leaves", art (artSeal));
+    dial (0, pOutput, "Output", 40);
+    row (0, pWidth, "Width");
+    row (0, pMix, "Dry/Wet");
+    row (0, pCeiling, "Ceiling");
 
     finish();
+}
+
+void GauntletEditor::openExtras()
+{
+    if (gearButton == nullptr) return;
+    using S = Sheet;
+    std::vector<S::Item> items {
+        { S::head, 0, "WISP TIMING", 0 },
+        { S::toggleK, pRcSync, "Sync to Tempo", 0 },
+        { S::choiceK, pRcDiv, {}, 4 },
+        { S::rowK, pRcEcho, "Echo (free)", 0 },
+        { S::head, 0, "WELL", 0 },
+        { S::choiceK, pFsType, {}, 3 },
+        { S::head, 0, "BRAZIER", 0 },
+        { S::rowK, pCdTone, "Tone", 0 } };
+    juce::CallOutBox::launchAsynchronously (std::make_unique<Sheet> (typed, items, true), gearButton->getBounds(), this);
+}
+
+void GauntletEditor::openChart (juce::Component* anchor)
+{
+    if (anchor == nullptr) return;
+    using S = Sheet;
+    std::vector<S::Item> items {
+        { S::head, 0, "SENSITIVITY", 0 },
+        { S::rowK, pSensWisp, "Wisp", 0 },
+        { S::rowK, pSensWell, "Well", 0 },
+        { S::rowK, pSensBrazier, "Brazier", 0 },
+        { S::rowK, pSensBones, "Bones", 0 },
+        { S::head, 0, "BANDS", 0 },
+        { S::rowK, pEdgeWisp, "Wisp above", 0 },
+        { S::rowK, pEdgeWell, "Well above", 0 },
+        { S::rowK, pEdgeBrazier, "Brazier below", 0 },
+        { S::rowK, pEdgeBones, "Bones around", 0 } };
+    juce::CallOutBox::launchAsynchronously (std::make_unique<Sheet> (typed, items, false), getLocalArea (anchor, anchor->getLocalBounds()), this);
 }
 
 void GauntletEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

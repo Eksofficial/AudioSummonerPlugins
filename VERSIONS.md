@@ -25,7 +25,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.0 | Gauntlet | 1.9.0 |
+| QuickSolo71 | 1.3.0 | Gauntlet | 1.10.0 |
 | Upmix71 | 1.4.1 | Castbound | 1.9.0 |
 | Matterize | 1.3.1 | Leviathan | 1.9.0 |
 | Warband | 1.6.1 | Loot | 1.7.0 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.9.0 | | |
 
 ## Changelog
+
+### Gauntlet 1.10.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
+- The wide Hand: the highway stage reflowed onto the plate, six cards (Wisp, Well, Brazier, Bones, Eye, Seal) whose pictures follow their settings; echo timing, Well type, Fire tone, output options in the gear popup, sensitivities and bands behind a Sensitivity button on the Eye card. Every control kept. Editor only; sound unchanged.
 
 ### Loot 1.7.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
 - The wide Hand: Kind and Trigger lists, sound card, loot card and note ladder on the plate, three layer-arm buttons (Chime, Sparkle, Shine; right-click resets), four cards (Find, Body, Glint, Seal) whose pictures follow their settings; Width, Headphones, LFE, Lock and Reseed in the gear popup. Every control kept. Editor only; sound unchanged.

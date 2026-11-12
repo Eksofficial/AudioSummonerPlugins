@@ -12,11 +12,13 @@
 // round), clicks strike too, a drag on the Well lane steers its path. After
 // a cleared round the perk offer opens over the highway.
 //
-// The pages: RUN (takes, bests, perks owned), CHART, PLAY (who plays), WISP
-// (Wisp and Well), FIRE (Brazier and Bones), FURY, PERKS, OUT. The takes and
-// best scores are saved by the kit's extra-state hook (Dsp::saveExtra), so the
-// editor only acknowledges the engine's journal every frame (recording stops
-// when nobody acknowledges it for a second).
+// The window is the wide Hand (frame 3): the Stage fills the 860 x 212 plate (the HUD in
+// four side columns, the highway in the middle), under it six cards: Wisp, Well, Brazier,
+// Bones, Eye (lookahead, prediction, and a call-out for sensitivities and bands) and Seal
+// (output). The gear in the plate's corner holds the Wisp's timing, the Well's filter type,
+// the Brazier's tone and the listening options. The takes and best scores are saved by the
+// kit's extra-state hook (Dsp::saveExtra), so the editor only acknowledges the engine's
+// journal every frame (recording stops when nobody acknowledges it for a second).
 
 #include "GauntletProcessor.h"
 #include "SkUI.h"
@@ -47,7 +49,8 @@ private:
 
     // geometry (map pixels)
     int lanesShown() const { return view.boss ? gnt::kAllLanes : gnt::kLanes; }
-    float laneWidth() const { return lanesShown() == 5 ? 60.0f : 75.0f; }
+    float laneWidth() const { return lanesShown() == 5 ? 76.0f : 90.0f; }
+    float cx() const { return (float) getWidth() * 0.5f; }
     float depthScale (float t) const;                       // t = beats ahead / lookahead (0 = the line)
     float yAt (float t) const;
     float laneX (int lane, float s) const;                  // lane centre at perspective scale s
@@ -175,6 +178,9 @@ public:
 
 private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+    void openExtras();
+    void openChart (juce::Component* anchor);
     GauntletProcessor& typed;
     GauntletStage stage;
+    juce::Component* gearButton = nullptr;
 };
