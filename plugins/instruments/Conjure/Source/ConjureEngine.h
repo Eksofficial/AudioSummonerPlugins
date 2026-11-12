@@ -621,6 +621,7 @@ namespace conjure
             for (auto& h : heldS) h = 0.0;
             takeCounter = 0; takeRng.seed (baseSeed); nPend = 0;
             chokeDecay = sk::timeCoef (0.004, sr);
+            stopDecay = sk::timeCoef (0.006, sr);
             masterApplied = false;         // the reverb is back at its defaults: set it again at the next hit
         }
 
@@ -752,6 +753,29 @@ namespace conjure
         {
             for (const auto& v : voices) if (v.active && v.held && v.loop) return true;
             return false;
+        }
+        // Lets go of every Loop sound (the host stopped): they end the way a note-off ends a Gate sound.
+        void stopLoops()
+        {
+            for (auto& v : voices) if (v.active && v.held && v.loop) release (v);
+        }
+        // STOP: everything that sounds fades out in a few milliseconds (Loop and Gate sounds, one-shots and their tails
+        // in the voices), and chain steps still waiting are dropped. The shared reverb tail is left to ring out.
+        void stopAll()
+        {
+            nPend = 0;
+            pool.releaseAll();
+            for (auto& v : voices)
+                if (v.active) { v.held = false; v.chokeC = std::min (v.chokeC, stopDecay); }
+        }
+        // PANIC: as STOP, but at once, and the reverb is cleared too.
+        void panic()
+        {
+            stopAll();
+            for (auto& v : voices) v.active = false;
+            pool.reset();
+            fdn = fdnInit;
+            masterApplied = false;      // set again at the next hit, as after reset()
         }
 
         // kit contract (see SkInstrument.h)
@@ -1003,7 +1027,7 @@ namespace conjure
         int masterSlotIdx = 0;
         bool kit = false; sk::inst::KeyMap keys {}; int rootNote = 60;
         uint32_t baseSeed = 1u, takeCounter = 0;
-        double chokeDecay = 0.99, glide = 0.002;
+        double chokeDecay = 0.99, stopDecay = 0.99, glide = 0.002;
         sk::Fdn8 fdn, fdnInit;
         sk::Limiter lim, limRear;
         sk::Biquad tiltLo[4], tiltHi[4];

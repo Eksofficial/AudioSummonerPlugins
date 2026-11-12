@@ -62,9 +62,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.6.0 | | |
 | Hollow | 1.3.1 | | |
 | Pan71 | 1.2.1 | Sieve | 1.6.1 |
-| Conjure | 1.8.1 | | |
+| Conjure | 1.9.0 | | |
 
 ## Changelog
+
+### Conjure 1.9.0: the shared window, STOP and PANIC (2026-11-12, not built or auditioned yet)
+- **On the Hand frame** (the kit's editor, book II, 900 x 624 at scale 1.0, like the other plugins): the kit's text sizes, ring knobs, hairline sliders and choice grids replace Conjure's own widgets. The ten tabs are five: SUMMON (event list, era, mode, the seal and six macro knobs, master row, spell box, rune code, last hit), SOUND (LAYERS, VARY, EVOLVE as views), CHAIN (CHAIN, RACK), CONTROL (LANES, MODS, SWITCHES) and RENDER. Every control is bound to the same parameter as before; no parameter ids or saved state changed. Hover help is now tooltips; status messages are a short toast at the foot of the page.
+- **A permanent transport row** at the foot of every tab: PLAY (audition; in Loop mode a second press ends the loop), STOP (fades every voice out in about 6 ms: loops, gate sounds, one-shots, waiting chain steps, held keys; the shared reverb tail rings out), LOOP (the Loop parameter, shows LOOPING while one is held), PANIC (cuts every voice and resets the reverb), and the keyboard. New engine commands 24 (stop) and 25 (panic); 23 (all notes off) stays. When the host stops, held Loop sounds are released.
+- **Kit (opt-in, nothing else changes):** `EditorSpec::widePage` (the tab strip spans the window; no map or knob altar; `setHost()` gives an 860 x 432 area under the tabs; `setStrip()` a permanent 700 x 40 footer row; `onTab()`), and `Page::addCard (name, x, y, w, h)`.
+- Offline test `tests/t_stop.cpp` (STOP, PANIC and host stop on all five loop presets, plus a one-shot STOP) passes. Not looked at on screen: the densest views (SOUND > LAYERS, CONTROL > MODS), the toast position, the Master card sits at the bottom edge of the SUMMON page.
 
 ### Portal 1.8.0: the crossing as a transition (2026-11-12, not built or auditioned yet)
 - **Mode "Transition"** (appended as the fifth Mode; the old four are unchanged): CROSS (the old teleport button, same command) plays a one-shot crossing over **Transition Length** (0.5 to 30 s, or 1 to 16 **Bars** of the host tempo) along a **Curve** (Linear, Ease In, Ease Out, S-Curve, Slam) in a **Direction** (To the other world, Back to our world, There and back; **Time Inside** is the hold for There and back, capped at 80 % of the length). The spiral, realm colour, air, doppler, room, Crossing Sound and Wormhole all follow Crossing. After it ends Crossing rests at the end value.

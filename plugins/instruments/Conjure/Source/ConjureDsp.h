@@ -189,7 +189,12 @@ namespace conjure
             surroundCh = mode == sk::OutMode::surround71 ? 8 : (mode == sk::OutMode::surround51 ? 6 : 2);
             lfeAmt = lfe;
         }
-        void setTransport (double bpmIn, double ppqIn, bool playingIn) { bpm = bpmIn > 1.0 ? bpmIn : 120.0; ppq = ppqIn; playing = playingIn; }
+        void setTransport (double bpmIn, double ppqIn, bool playingIn)
+        {
+            bpm = bpmIn > 1.0 ? bpmIn : 120.0; ppq = ppqIn;
+            if (playing && ! playingIn) { eng.stopLoops(); }     // the host stopped: a Loop sound would otherwise drone on (its note-off is ignored)
+            playing = playingIn;
+        }
         int getLatencySamples() const { return eng.latency() + rackFx.latency(); }
         int maxLatencySamples() const { return eng.latency() + rackFx.maxLatency(); }
         void command (int c) { if (c >= 100 && c < 100 + kKitKeys) assignCurrent (c - 100); }
@@ -297,6 +302,8 @@ namespace conjure
                     }
                     break;
                 case 23: allOff(); break;
+                case 24: stopAll(); break;      // the editor's STOP: everything fades out, loops included
+                case 25: stopAll(); eng.panic(); break;   // PANIC: at once, reverb cleared
                 default: break;
             }
         }
@@ -545,6 +552,11 @@ namespace conjure
                 repNote = -1;
                 for (int n = 127; n >= 0; --n) if (heldBits[n >> 6] & (1ull << (n & 63))) { repNote = n; break; }
             }
+        }
+        void stopAll()
+        {
+            eng.stopAll();
+            heldBits[0] = heldBits[1] = 0; repNote = -1;
         }
         void allOff()
         {

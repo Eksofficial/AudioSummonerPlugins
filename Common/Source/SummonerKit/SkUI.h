@@ -1288,7 +1288,9 @@ namespace sk::ui
         int cursor = 0;
 
         // The Hand frame: every heading starts a card that runs to the next one
-        void startCard (const juce::String& name, int y, int headerH = 26) { endCard (y); cards.push_back ({ name, y, -1, headerH }); }
+        void startCard (const juce::String& name, int y, int headerH = 26) { endCard (y); cards.push_back ({ name, y, -1, headerH, 0, -1 }); }
+        // A card of its own place and size (a wide page, EditorSpec::widePage, lays cards out in columns)
+        void addCard (const juce::String& name, int x, int y, int w, int h, int headerH = 26) { cards.push_back ({ name, y, y + h, headerH, x, w }); }
         void endCard (int y) { if (! cards.empty() && cards.back().y1 < 0) cards.back().y1 = y + 2; }
         void clearCards() { cards.clear(); }
 
@@ -1335,12 +1337,12 @@ namespace sk::ui
         }
 
     private:
-        struct Card { juce::String name; int y0, y1, hdr; };
+        struct Card { juce::String name; int y0, y1, hdr, x, w; };
 
         void paintCard (juce::Graphics& g, const Card& c, int number)
         {
             const bool gr = grimoire::on();
-            const auto r = juce::Rectangle<float> (1.0f, (float) c.y0, (float) getWidth() - 2.0f, (float) juce::jmax (30, c.y1 - c.y0));
+            const auto r = juce::Rectangle<float> (1.0f + (float) c.x, (float) c.y0, (float) (c.w > 0 ? c.w : getWidth()) - 2.0f, (float) juce::jmax (30, c.y1 - c.y0));
             juce::Path p;
             switch (skc::bookNo)
             {
@@ -1634,6 +1636,10 @@ namespace sk::ui
         int frame = 0;            // 0 = war table (the original plugins), 1 = Batch II codex, 2 = the Hand (the codex with cards)
         juce::String book = "BOOK II";   // the codex ribbon (Batch III: "BOOK III")
         int bookNo = 2;                  // 1 to 4: which book's look the Hand frame (frame 2) wears
+        // Opt-in (frames 1 and 2): a wide page. No map and no knob altar: the tab strip runs across the whole window, the
+        // plugin's own `setHost()` component fills the area under it (860 x 432, laid out with `Page::addCard` cards), and
+        // `setStrip()` gives it a permanent row at the foot of the window (760 x 40). `onTab` says which tab was chosen.
+        bool widePage = false;
     };
 
     // The shared editor frame (Warband's layout, with a sigil-knob strip).
@@ -1688,6 +1694,10 @@ namespace sk::ui
         static inline const juce::Rectangle<int> cxPanel { 20, 64, 302, 472 };
         static inline const juce::Rectangle<int> cxMap   { 340, 64, 540, 340 };
         static inline const juce::Rectangle<int> cxKnobs { 340, 412, 540, 124 };
+        // wide page (EditorSpec::widePage): the tab strip and the plugin's host area span the window; the strip sits in the footer band
+        static inline const juce::Rectangle<int> cxWide  { 20, 64, 860, 472 };
+        static inline const juce::Rectangle<int> wideHost { 20, 104, 860, 432 };
+        static inline const juce::Rectangle<int> wideStrip { 20, 550, 760, 40 };
 
         Editor (SkProcessorBase& p, EditorSpec s)
             : proc (p), spec (std::move (s)), presetBar (p)
@@ -1695,6 +1705,7 @@ namespace sk::ui
             skc::codex = spec.frame == 1 || spec.frame == 2;
             skc::hand = spec.frame == 2;
             skc::bookNo = juce::jlimit (1, 4, spec.bookNo);
+            wide = spec.widePage && (spec.frame == 1 || spec.frame == 2);
             licenseButton.onClick = [this]
             {
                 sk::lic::showDialog (*this, juce::String (proc.getName()),
@@ -1754,6 +1765,11 @@ namespace sk::ui
         //======================================================================
         // Building helpers for derived editors (call in the constructor).
         void setMap (juce::Component& m) { map = &m; addAndMakeVisible (m); }
+
+        // Wide page only: the plugin's own area under the tabs (wideHost) and its permanent row (wideStrip)
+        void setHost (juce::Component& c) { host = &c; addAndMakeVisible (c); }
+        void setStrip (juce::Component& c) { strip = &c; addAndMakeVisible (c); }
+        std::function<void (int)> onTab;
 
         void heading (int page, const juce::String& text)
         {
@@ -1921,6 +1937,13 @@ namespace sk::ui
 
         void showTab (int index)
         {
+            if (wide)
+            {
+                for (int i = 0; i < numTabs; ++i) tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
+                started = true;
+                if (onTab) onTab (index);
+                return;
+            }
             for (int i = 0; i < numTabs; ++i)
             {
                 tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
@@ -2036,6 +2059,15 @@ namespace sk::ui
 
             if (skc::codex)
             {
+                if (wide)
+                {
+                    const int tw = cxWide.getWidth() / numTabs;
+                    for (int i = 0; i < numTabs; ++i)
+                        tabs[(size_t) i]->setBounds (cxWide.getX() + i * tw, cxWide.getY(), i == numTabs - 1 ? cxWide.getRight() - (cxWide.getX() + i * tw) : tw, 28);
+                    if (host != nullptr) host->setBounds (wideHost);
+                    if (strip != nullptr) strip->setBounds (wideStrip);
+                    return;
+                }
                 if (map != nullptr) map->setBounds (cxMap);
                 const int nk = (int) knobs.size();
                 if (nk > 0)
@@ -2165,7 +2197,7 @@ namespace sk::ui
             }
             // a hairline under the bookmark tabs
             g.setColour (skc::brass.withAlpha (0.6f));
-            g.fillRect (cxPanel.getX(), cxPanel.getY() + 28, cxPanel.getWidth(), 1);
+            g.fillRect (cxPanel.getX(), cxPanel.getY() + 28, wide ? cxWide.getWidth() : cxPanel.getWidth(), 1);
         }
 
         void paint (juce::Graphics& g) override
@@ -2251,7 +2283,8 @@ namespace sk::ui
                 // the output format the host has given us
                 static const char* names[4] = { "STEREO", "BINAURAL", "5.1", "7.1" };
                 const juce::String fmtName = names[juce::jlimit (0, 3, proc.getOutputMode())];
-                const juce::Rectangle<float> badge (586.0f, (float) footY + 12.0f, 62.0f, 18.0f);
+                const float badgeX = wide ? (float) (kW - 20 - 62) : 586.0f;   // (a wide page keeps the footer band for its strip)
+                const juce::Rectangle<float> badge (badgeX, (float) footY + 12.0f, 62.0f, 18.0f);
                 g.setColour (skc::brass.withAlpha (0.15f));
                 g.fillRoundedRectangle (badge, 3.0f);
                 g.setColour (skc::brass);
@@ -2261,7 +2294,7 @@ namespace sk::ui
                 if (locked())
                 {
                     // a small padlock: renders repeat exactly
-                    const float lx = badge.getRight() + 10.0f, ly = badge.getY() + 3.0f;
+                    const float lx = wide ? badge.getX() - 74.0f : badge.getRight() + 10.0f, ly = badge.getY() + 3.0f;
                     juce::Path shackle;
                     shackle.addCentredArc (lx + 4.0f, ly + 5.0f, 3.0f, 3.5f, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, true);
                     g.strokePath (shackle, juce::PathStrokeType (1.3f));
@@ -2301,6 +2334,9 @@ namespace sk::ui
         bool started = false;
         int touchTicks = 0;
         juce::Component* map = nullptr;
+        juce::Component* host = nullptr;
+        juce::Component* strip = nullptr;
+        bool wide = false;
         static constexpr int maxTabs = 8;
         int numTabs = 1;
         std::array<std::unique_ptr<TextButton>, maxTabs> tabs;
