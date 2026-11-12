@@ -927,7 +927,7 @@ void LegionMap::mouseDoubleClick (const juce::MouseEvent& e)
 //==============================================================================
 LegionEditor::LegionEditor (LegionProcessor& p)
     : Editor (p, { "Leg", "ion", "an army on the march, and you in the middle of it",
-                   "LEGION", "ARMY MARCH SIMULATOR", { "ARMY", "CAMPAIGN", "FOE", "MARCH", "WALK", "MIX", "SOUNDS", "OUTPUT" }, sk::ui::Emblem::banner }),
+                   "LEGION", "ARMY MARCH SIMULATOR", { "ARMY", "CAMPAIGN", "FOE", "MARCH", "WALK", "MIX", "SOUNDS", "OUTPUT" }, sk::ui::Emblem::banner, 2, "BOOK III", 3 }),
       map (p)
 {
     setMap (map);

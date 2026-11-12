@@ -602,7 +602,7 @@ void InfernoMap::paintMod (juce::Graphics& g)
 //==============================================================================
 InfernoEditor::InfernoEditor (InfernoProcessor& p)
     : Editor (p, { "Inf", "erno", "nine circles, one descent",
-                   "INFERNO", "I NOVE CERCHI DELLA DISCESA", { "DESCENT", "CIRCLES", "LEVELS", "MOD", "OUTPUT" }, sk::ui::Emblem::circles, 1, "BOOK III" }),
+                   "INFERNO", "I NOVE CERCHI DELLA DISCESA", { "DESCENT", "CIRCLES", "LEVELS", "MOD", "OUTPUT" }, sk::ui::Emblem::circles, 2, "BOOK III", 3 }),
       typed (p), map (p)
 {
     setMap (map);

@@ -1950,7 +1950,7 @@ void UnlockPanel::paint (juce::Graphics& g)
 //==============================================================================
 DescentEditor::DescentEditor (DescentProcessor& p)
     : Editor (p, { "Des", "cent", "a roguelite: the enemies curse your sound, the chain you build is the cure",
-                   "DESCENT", "ROGUELITE EFFECT CHAIN", { "CHAIN", "RELICS", "RUN", "UNLOCKS", "OUTPUT" }, sk::ui::Emblem::stairs, 1, "BOOK III" }),
+                   "DESCENT", "ROGUELITE EFFECT CHAIN", { "CHAIN", "RELICS", "RUN", "UNLOCKS", "OUTPUT" }, sk::ui::Emblem::stairs, 2, "BOOK III", 3 }),
       typed (p), game (p), pit (p, game)
 {
     setMap (pit);

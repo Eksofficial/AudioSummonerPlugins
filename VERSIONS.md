@@ -39,9 +39,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | GoblinGate | 1.4.0 |
 | | | Bramble | 1.2.0 |
 | | | Polymorph | 1.9.0 |
-| Descent | 1.4.0 | SirLongbody | 1.4.0 |
-| Legion | 2.6.0 | Corruption | 1.5.0 |
-| Inferno | 1.4.0 | Congregation | 1.6.0 |
+| Descent | 1.5.0 | SirLongbody | 1.4.0 |
+| Legion | 2.7.0 | Corruption | 1.5.0 |
+| Inferno | 1.5.0 | Congregation | 1.6.0 |
 | Liturgy | 1.4.0 | Ono | 1.4.0 |
 | Harbinger | 1.8.0 | Grindstone | 1.4.0 |
 | | | Tongues | 1.4.0 |
@@ -66,7 +66,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
-### The Hand: Book I, II and IV windows (2026-11-12, not built or auditioned yet)
+### The Hand: Book I, II, III and IV windows (2026-11-12, not built or auditioned yet)
 Kit: a new editor frame, `EditorSpec::frame = 2` ("the Hand"), opt-in; frames 0 and 1 are untouched (Descent, Inferno and every other plugin look the same). It is the Codex layout (pages left, map right, ring knobs under the map) with every heading drawn as a numbered card (pip, roman numeral, name, hairline) instead of a dotted rule, and rows kept inside their card. A plugin's own panels (`custom()`) keep the full page width. `EditorSpec::bookNo` (1 to 4) makes each book slightly different: page tone, wax colour of the seal and ribbon, ribbon end, gilt corners, card shape and pip.
 | Book | Tone | Wax | Ribbon end | Corners | Cards | Pip |
 |---|---|---|---|---|---|---|
@@ -74,7 +74,7 @@ Kit: a new editor frame, `EditorSpec::frame = 2` ("the Hand"), opt-in; frames 0 
 | II | slate soot | gold | swallow-tail | with a dot | arched top | diamond |
 | III | olive soot | ember | pointed | double | square, double rule | triangle |
 | IV | violet soot | bone | deep notch | diamonds | leaf corners | leaf |
-(Book III is reserved; Descent and Inferno stay on frame 1 for now.)
+- **Book III, frame 2**: Descent 1.5.0, Inferno 1.5.0 (out of the build, source kept), Legion 2.7.0 (was the war table; its map is now 540 x 340 beside the pages). Descent's pages are mostly its own panels, so only its OUTPUT page shows cards. Ribbon "BOOK III".
 - **Book II, frame 2**: Gauntlet 1.8.0, Castbound 1.6.0, Leviathan 1.8.0, Loot 1.5.0, Lich 1.10.0, Portal 1.7.0 (ribbon "BOOK II").
 - **Book I, frame 2**: Beastiary 1.6.0, Siegecraft 1.13.0 (were the war table; the map is now 540 x 340 beside the pages, the knobs sit under it). Audition the maps.
 - **Book IV, frame 2**: Liturgy 1.4.0 (was the war table), Harbinger 1.8.0 (ribbon "BOOK IV").
