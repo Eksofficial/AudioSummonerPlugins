@@ -19,6 +19,14 @@ namespace hrb
     enum RouteId { rtNoise, rtShep, rtPulse, rtRev, rtScrape, rtCrack, rtBody, rtTail };
     enum RouteField { fMotion, fStartAz, fEndAz, fStartDist, fEndDist, fWidth };
 
+    // Mixer (1.5): Mute / Solo / Level for the ten lanes and the four Synth layers.
+    constexpr int kMixLayers = 14;
+    enum MixField { mxMute, mxSolo, mxLevel };
+    // mix layer order: Noise sweep, Shepard rise, Pulses, Reverse swell, Sub swell, Scrape, Boom, Crack, Body, Tail, Synth A..D
+    inline const char* const kMixNames[kMixLayers] = { "Noise sweep", "Shepard rise", "Pulses", "Reverse swell", "Sub swell", "Scrape", "Boom", "Crack", "Body", "Tail", "Synth A", "Synth B", "Synth C", "Synth D" };
+    inline const char* const kMixIds[kMixLayers]   = { "noise", "shep", "pulse", "rev", "sub", "scrape", "boom", "crack", "body", "tail", "synA", "synB", "synC", "synD" };
+    constexpr float kMixLevelLo = -24.0f, kMixLevelHi = 6.0f;
+
     enum ParamIndex
     {
         pCharacter,     // which kind of rise and impact
@@ -40,11 +48,25 @@ namespace hrb
         pBoomWidth,                                             // front width of the boom
         pSynFirst,                                              // 1.4: four Synth layers x 11 fields
         pSynLast = pSynFirst + kSynths * kSynFields - 1,
+        pMixFirst,                                              // 1.5: Mute x 14 layers, Solo x 14, Level x 14 (appended; presets leave Mute / Solo alone)
+        pMixKeepLast = pMixFirst + 2 * kMixLayers - 1,          // the last Solo
+        pMixLast = pMixFirst + 3 * kMixLayers - 1,
         kNumParams
     };
 
     constexpr int routeParam (int route, int field) { return pRouteFirst + route * kRouteFields + field; }
     constexpr int synParam (int layer, int field) { return pSynFirst + layer * kSynFields + field; }
+    constexpr int mixParam (int layer, int field) { return pMixFirst + field * kMixLayers + layer; }
+
+    // Solo wins over mute. A solo on a Synth layer whose source is Off is ignored (it would silence everything).
+    inline bool mixSoloCounts (const float* p, int layer) { return p[mixParam (layer, mxSolo)] > 0.5f && (layer < kRoutes + 2 || p[synParam (layer - (kRoutes + 2), sfSource)] > 0.5f); }
+    inline bool mixAnySolo (const float* p) { for (int l = 0; l < kMixLayers; ++l) if (mixSoloCounts (p, l)) return true; return false; }
+    // is this layer heard (not muted, and either nothing is soloed or it is)
+    inline bool mixAudible (const float* p, int layer)
+    {
+        if (mixAnySolo (p)) return mixSoloCounts (p, layer);
+        return p[mixParam (layer, mxMute)] < 0.5f;
+    }
 
     enum Command { cmdPlay = 0, cmdArm = 1, cmdStop = 2 };
 
@@ -165,6 +187,48 @@ namespace hrb
         sk::cont ("synD_pitch2", "Synth D pitch end", 20.0f, 2000.0f, 1.0f, 440.0f, 0, "Hz", 300.0f),
         sk::cont ("synD_angle", "Synth D angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
         sk::cont ("synD_time", "Synth D time", 0.1f, 8.0f, 0.01f, 1.5f, 2, "s", 1.5f),
+        sk::toggle ("noise_mute", "Noise sweep mute", false),
+        sk::toggle ("shep_mute", "Shepard rise mute", false),
+        sk::toggle ("pulse_mute", "Pulses mute", false),
+        sk::toggle ("rev_mute", "Reverse swell mute", false),
+        sk::toggle ("sub_mute", "Sub swell mute", false),
+        sk::toggle ("scrape_mute", "Scrape mute", false),
+        sk::toggle ("boom_mute", "Boom mute", false),
+        sk::toggle ("crack_mute", "Crack mute", false),
+        sk::toggle ("body_mute", "Body mute", false),
+        sk::toggle ("tail_mute", "Tail mute", false),
+        sk::toggle ("synA_mute", "Synth A mute", false),
+        sk::toggle ("synB_mute", "Synth B mute", false),
+        sk::toggle ("synC_mute", "Synth C mute", false),
+        sk::toggle ("synD_mute", "Synth D mute", false),
+        sk::toggle ("noise_solo", "Noise sweep solo", false),
+        sk::toggle ("shep_solo", "Shepard rise solo", false),
+        sk::toggle ("pulse_solo", "Pulses solo", false),
+        sk::toggle ("rev_solo", "Reverse swell solo", false),
+        sk::toggle ("sub_solo", "Sub swell solo", false),
+        sk::toggle ("scrape_solo", "Scrape solo", false),
+        sk::toggle ("boom_solo", "Boom solo", false),
+        sk::toggle ("crack_solo", "Crack solo", false),
+        sk::toggle ("body_solo", "Body solo", false),
+        sk::toggle ("tail_solo", "Tail solo", false),
+        sk::toggle ("synA_solo", "Synth A solo", false),
+        sk::toggle ("synB_solo", "Synth B solo", false),
+        sk::toggle ("synC_solo", "Synth C solo", false),
+        sk::toggle ("synD_solo", "Synth D solo", false),
+        sk::cont ("noise_level", "Noise sweep level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("shep_level", "Shepard rise level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("pulse_level", "Pulses level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("rev_level", "Reverse swell level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("sub_level", "Sub swell level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("scrape_level", "Scrape level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("boom_level", "Boom level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("crack_level", "Crack level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("body_level", "Body level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("tail_level", "Tail level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("synA_level", "Synth A level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("synB_level", "Synth B level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("synC_level", "Synth C level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("synD_level", "Synth D level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
     };
     static_assert (sizeof (kParams) / sizeof (kParams[0]) == kNumParams, "parameter table and enum disagree");
 
@@ -240,9 +304,14 @@ namespace hrb
                 default: break;
             }
         }
-        switch (i)
+        if (i >= pMixFirst && i <= pMixLast)
         {
-            default:         return "";
+            const int l = (i - pMixFirst) % kMixLayers, f = (i - pMixFirst) / kMixLayers;
+            if (f == mxMute)  return "Silence this layer. Nothing else changes: the other layers sound exactly the same. A solo anywhere overrides mute. Presets leave Mute alone.";
+            if (f == mxSolo)  return "Hear only the soloed layers (click S again to un-solo; shift-click clears every solo and mute). Solo wins over mute. A Synth layer whose source is Off cannot be soloed. Presets leave Solo alone.";
+            (void) l;
+            return "Level of this layer in the mix, -24 to +6 dB. Presets set it back to 0 dB.";
         }
+        return "";
     }
 }

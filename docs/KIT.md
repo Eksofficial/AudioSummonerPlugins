@@ -37,7 +37,7 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 
 ## Traits (in `<Plugin>Processor.h`)
 `Dsp`, `View`, `kNumParams`, `hasMemory`, `kCeilingParam` (presets leave it
-alone, -1 none), `params()`, `presets()`, `name()`, `tailSeconds()`,
+alone, -1 none), optional `kKeepFirst` / `kKeepLast` (a run of parameters presets leave alone: Harbinger's Mute / Solo), `params()`, `presets()`, `name()`, `tailSeconds()`,
 `createEditor()`, optional `help(i)`, optional `product` (licensed; omit = free).
 
 ## Dsp contract (plain C++, no JUCE)

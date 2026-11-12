@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 2.7.2 | Corruption | 1.6.0 |
 | Inferno | 1.5.1 | Congregation | 1.7.0 |
 | Liturgy | 1.4.1 | Ono | 1.5.0 |
-| Harbinger | 1.9.3 | Grindstone | 1.5.0 |
+| Harbinger | 1.10.0 | Grindstone | 1.5.0 |
 | | | Tongues | 1.5.0 |
 | | | Ouroboros | 1.6.0 |
 | | | Farcall | 1.7.0 |
@@ -65,6 +65,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.8.1 | | |
 
 ## Changelog
+
+### Harbinger 1.10.0: mute, solo and level per layer; four calmer pages (2026-11-12, not built or auditioned yet)
+- **Mute, Solo and Level for all 14 layers** (10 lanes and Synths A to D): 42 new parameters appended after `synD_time` (`noise_mute`, `noise_solo`, `noise_level` ... `synD_level`; Level -24 to +6 dB). If anything is soloed only the soloed layers sound (solo beats mute); a solo on a Synth whose source is Off is ignored; the gap wash and Own sound are silent under any solo. Muting skips no random draws, so the other layers are bit-identical with and without a mute (tested over all 14 layers in stereo and 7.1). The render, the audition and the dragged file all honour them. Existing parameter ids and order are unchanged, so sessions load.
+- **Kit (opt-in, nothing else changes):** `kKeepFirst` / `kKeepLast` in a plugin's Traits name a run of parameters that presets leave alone. Harbinger uses it so loading a preset keeps your Mute and Solo; Level goes back to 0 dB.
+- **Pages**: RISE (Character, Length and Gap, Surround), LAYERS (the timeline with M, S and a level slider on every row, a CLEAR button, and the chosen layer's Level), ROUTE (the route or Synth design for the chosen layer), SOUND (own sound, file and output, listening). HIT and TAIL are gone (their one control each now lives elsewhere); nothing was removed. One action row (AUDITION, ARM INPUT, NEW SEED, the drag chip) sits along the top of the map on every page; the map has only a one-line caption; five knobs (Length, Intensity, Brightness, Weight, Tail). RESET ALL leaves mute, solo and level alone.
+- New offline test `tests/t_mix.cpp` (about 30 s): mute equals the render without that layer, solo isolates, level -6 dB is x0.501, seeds repeat, no NaN.
 
 ### Masonry 1.6.0: the surfaces matter; the room plan is interactive (2026-11-12, not built or auditioned yet)
 - **Surfaces**: checked offline (12 x 9 x 4 m room, order 3). The wiring was right, but the material table was too narrow: Stone, Glass, Metal, Plaster, Flagstone and the like were within about 1 dB of each other, and a single wall is only one tap in about 60. New table (reflectance and cutoff): Wood 0.66 at 3.2 kHz, Tapestry 0.22 at 700 Hz, Carpet 0.16 at 600 Hz, Earth 0.42 at 1.4 kHz, Metal 1.0, Glass 0.90, Stone 0.92 at 8 kHz; Wood and Glass also lose bass (high-pass at 140 and 260 Hz) and each material has a scatter value that sets how much it smears its reflection. All walls Carpet is now about -29 dB against Stone (-8.5 dB for Wood, +3 dB for Metal); one wall changed moves its own reflection by 13 to 15 dB but the whole output by only 0.4 to 1.1 dB, which is physical. Parameter ids and ranges are unchanged. Presets with Wood, Tapestry, Carpet or Earth are darker and quieter than before.

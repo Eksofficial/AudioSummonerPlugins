@@ -153,8 +153,15 @@ namespace hrb
 
     //==========================================================================
     // Everything a render depends on, from the parameters.
+    // mixer layer (0..13, see kMixNames) -> engine layer
+    inline constexpr int kMixToLayer[kMixLayers] = { LNoise, LShep, LPulse, LRev, LSub, LScrape, LBoom, LCrack, LBody, LTail, LSyn0, LSyn1, LSyn2, LSyn3 };
+
     struct Spec
     {
+        // per engine layer: 0 = silent (muted, or not soloed while something is), else the Level as a linear gain.
+        // Inhale (the gap's wash) and Own sound are not on the mixer: they sound unless a solo is on.
+        double mix[kLayers];
+        Spec() { for (auto& m : mix) m = 1.0; }
         Routes routes;
         double lengthSec = 8.0, gapSec = 0.35, tailSec = 4.0;
         double intensity = 0.75, bright = 0.0, weight = 0.6, spread = 1.0, ownMix = 0.7;
@@ -197,6 +204,11 @@ namespace hrb
             y.angle = f (sfAngle) * 3.14159265358979 / 180.0;
             y.time = clampd (f (sfTime), 0.1, 8.0);
         }
+        // mixer: Mute / Solo / Level
+        const bool anySolo = mixAnySolo (p);
+        if (anySolo) { s.mix[LInhale] = 0.0; s.mix[LOwn] = 0.0; }
+        for (int l = 0; l < kMixLayers; ++l)
+            s.mix[kMixToLayer[l]] = mixAudible (p, l) ? sk::dbToLin (clampd (p[mixParam (l, mxLevel)], kMixLevelLo, kMixLevelHi)) : 0.0;
         s.lfeAmt = lfeAmt;
         s.seed = seed;
         return s;
@@ -213,6 +225,8 @@ namespace hrb
         void prepare (double sampleRate)
         {
             sr = sampleRate;
+            gK = 1.0 - std::exp (-1.0 / (0.01 * sr));
+            for (int l = 0; l < kLayers; ++l) gT[l] = gS[l] = 1.0;
             spatial.prepare (sr);
             spatial.setLfe (0.0);
             revCap = (int) (kRevMaxSec * sr) + 16;
@@ -402,8 +416,16 @@ namespace hrb
             for (int k = 0; k < kSynths; ++k) placeAz (syn[k].pan, s.syn[k].angle);
             lfeA.reset(); lfeB.reset(); lfeAcc = 0.0;
             for (auto& a : lv) for (auto& x : a) x = 0.0;
+            setMix (s, true);
             active = true;
             return true;
+        }
+
+        // Mute / Solo / Level: the gain of each layer. Silences the layer's output only (every random draw and every
+        // filter still runs), so the other layers are bit-identical with and without it. Live changes glide (10 ms).
+        void setMix (const Spec& s, bool snapNow)
+        {
+            for (int l = 0; l < kLayers; ++l) { gT[l] = s.mix[l]; if (snapNow) gS[l] = gT[l]; }
         }
 
         void stop() { active = false; }
@@ -429,6 +451,8 @@ namespace hrb
             if (! active) return;
             if (--ctl <= 0) { ctl = kCtl; control(); }
             const int i = n;
+            for (int l = 0; l < kLayers; ++l)
+                if (gS[l] != gT[l]) { gS[l] += (gT[l] - gS[l]) * gK; if (std::abs (gT[l] - gS[l]) < 1.0e-5) gS[l] = gT[l]; }
             spatial.begin (bus);
             lfeAcc = 0.0;
             double gate = 0.0;
@@ -477,7 +501,8 @@ namespace hrb
 
         inline void add (int layer, double s, const Pan& p)
         {
-            if (! ((layerMask >> layer) & 1u)) return;
+            if (! ((layerMask >> layer) & 1u) || gS[layer] <= 0.0) return;
+            s *= gS[layer];
             const int nv = bus.n;
             for (int i = 0; i < nv; ++i)
             {
@@ -489,7 +514,8 @@ namespace hrb
         }
         inline void addV (int layer, int v, double x)
         {
-            if (! ((layerMask >> layer) & 1u)) return;
+            if (! ((layerMask >> layer) & 1u) || gS[layer] <= 0.0) return;
+            x *= gS[layer];
             bus.v[v] += x;
             const double a = std::abs (x);
             if (a > lv[layer][v]) lv[layer][v] = a;
@@ -767,7 +793,7 @@ namespace hrb
                 const double h2 = 0.3 * sk::sin01 (2.0 * subPh), h2c = 0.3 * sk::sin01 (2.0 * subPh + 0.5);
                 add (LSub, (s1 + h2) * subG * gate, panSubL);
                 add (LSub, (c1 + h2c) * subG * gate, panSubR);
-                if ((layerMask >> LSub) & 1u) lfeAcc += s1 * subG * gate * 1.4;
+                if ((layerMask >> LSub) & 1u) lfeAcc += s1 * subG * gate * 1.4 * gS[LSub];
             }
         }
 
@@ -912,7 +938,7 @@ namespace hrb
                 const double h3 = 0.12 * sk::sin01 (3.0 * boomPh);
                 add (LBoom, (s1 + h2 + h3) * A, panBoomL);
                 add (LBoom, (c1 + h2c + h3) * A, panBoomR);
-                if ((layerMask >> LBoom) & 1u) lfeAcc += s1 * A * 1.4;
+                if ((layerMask >> LBoom) & 1u) lfeAcc += s1 * A * 1.4 * gS[LBoom];
                 send += (s1 + h2) * A * 0.12;
             }
             // crack: independent noise in every front speaker, plus a brief surround pressure burst
@@ -998,6 +1024,7 @@ namespace hrb
         int cls[sk::MaxV] = {}, sideSign[sk::MaxV] = {};
         bool isCtr[sk::MaxV] = {};
         double lv[kLayers][sk::MaxV] = {};
+        double gT[kLayers] = {}, gS[kLayers] = {}, gK = 0.002;     // layer gains: target, smoothed, glide
 
         // prep (reverse swell)
         Spec pSpec; unsigned int pKey = 0, pReadyKey = 0;
@@ -1249,6 +1276,7 @@ namespace hrb
             limiter.setCeiling (sk::dbToLin (prm[pCeiling]));
             const Spec s = specFromParams (prm.data(), bpm, seed, lfeAmt);
             effLen = s.lengthSec; effGap = s.gapSec; effTail = s.tailSec;
+            core.setMix (s, false);          // Mute / Solo / Level apply to what is playing now, too
             // keep the reverse swell ready for what is set now
             if (! core.prepReadyFor (s) && ! core.prepBusy()) core.beginPrep (s);
             if (core.prepBusy()) core.stepPrep (3072);

@@ -10,6 +10,7 @@ struct HarbingerTraits
     static constexpr int kNumParams = hrb::kNumParams;
     static constexpr bool hasMemory = true;   // your own sound is saved with the session
     static constexpr int kCeilingParam = hrb::pCeiling;
+    static constexpr int kKeepFirst = hrb::pMixFirst, kKeepLast = hrb::pMixKeepLast;   // presets leave Mute and Solo alone (Level goes back to 0 dB)
     static const sk::ParamInfo* params() { return hrb::kParams; }
     static const std::vector<sk::Preset>& presets() { return hrb::presets(); }
     static const char* name() { return "Harbinger"; }

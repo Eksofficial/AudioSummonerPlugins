@@ -223,14 +223,13 @@ HarbingerMap::HarbingerMap (HarbingerProcessor& p, hrbui::Selection& s) : MapBas
 
 juce::Point<float> HarbingerMap::centre() const
 {
-    const float w = (float) getWidth(), h = (float) getHeight();
-    return large ? juce::Point<float> (w * 0.5f, h * 0.52f) : juce::Point<float> (185.0f, h * 0.52f);
+    // the action row sits above the ring, the one-line caption below it
+    return { (float) getWidth() * 0.5f, 72.0f + radius() };
 }
 
 float HarbingerMap::radius() const
 {
-    const float h = (float) getHeight();
-    return large ? juce::jmin (152.0f, h * 0.5f - 38.0f) : juce::jmin (128.0f, h * 0.5f - 44.0f);
+    return juce::jlimit (60.0f, 128.0f, ((float) getHeight() - 112.0f) / 1.87f);
 }
 
 juce::Point<float> HarbingerMap::at (double az, double dist) const
@@ -268,13 +267,6 @@ void HarbingerMap::routeEnds (int route, juce::Point<float>& s, juce::Point<floa
     const auto& spec = routes.r[route];
     s = at (spec.sAz, spec.sD);
     e = at (spec.eAz, spec.eD);
-}
-
-int HarbingerMap::laneAtKey (juce::Point<float> p) const
-{
-    if (large || p.x < 348.0f) return -1;
-    const int i = (int) std::floor ((p.y - 36.0f) / 24.0f);
-    return juce::isPositiveAndBelow (i, kLanes) ? i : -1;
 }
 
 int HarbingerMap::handleAt (juce::Point<float> p) const
@@ -460,7 +452,7 @@ void HarbingerMap::drawRoom (juce::Graphics& g)
                 g.setColour (col.withAlpha (0.18f));
                 g.strokePath (pathOf (l, 0.0), juce::PathStrokeType (7.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             }
-            g.setColour (col.withAlpha (isSel ? 0.95f : (edited ? 0.55f : 0.30f)));
+            g.setColour (col.withAlpha ((isSel ? 0.95f : (edited ? 0.55f : 0.30f)) * (mixAudible (pv.data(), l) ? 1.0f : 0.35f)));
             g.strokePath (pathOf (l, 0.0), juce::PathStrokeType (isSel ? 2.4f : 1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
 
@@ -528,92 +520,49 @@ void HarbingerMap::drawRoom (juce::Graphics& g)
             g.setColour (col.withAlpha (0.9f));
             g.drawEllipse (p.x - 15.0f, p.y - 15.0f, 30.0f, 30.0f, 2.0f);
         }
-        g.setColour (col.withAlpha (0.8f));
-        g.setFont (skc::sans (10.0f, true));
-        g.drawText ("FRONT PAIR + LFE ONLY", juce::Rectangle<float> (c.x - 90.0f, c.y - R * 0.42f, 180.0f, 14.0f), juce::Justification::centred, false);
     }
 
     drawListener (g, c);
 }
 
-void HarbingerMap::drawKey (juce::Graphics& g)
+// One line under the ring: the chosen layer, what it does, and its two ends (nothing is stacked over the ring).
+void HarbingerMap::drawCaption (juce::Graphics& g)
 {
-    const float x0 = 350.0f;
-    g.setColour (skc::dim);
-    g.setFont (skc::sans (9.5f, true).withExtraKerningFactor (0.15f));
-    g.drawText ("LAYERS", juce::Rectangle<float> (x0, 14.0f, 120.0f, 14.0f), juce::Justification::centredLeft, false);
-    for (int l = 0; l < kLanes; ++l)
-    {
-        const float y = 36.0f + 24.0f * (float) l;
-        const bool isSel = l == sel.lane;
-        const auto col = hrbui::laneColour (l);
-        const juce::Rectangle<float> row (x0 - 6.0f, y, 188.0f, 23.0f);
-        if (isSel)
-        {
-            g.setColour (col.withAlpha (0.16f));
-            g.fillRoundedRectangle (row, 3.0f);
-            g.setColour (col.withAlpha (0.7f));
-            g.drawRoundedRectangle (row.reduced (0.5f), 3.0f, 1.0f);
-        }
-        const float lit = dotLvl[l];
-        g.setColour (col.withAlpha (0.5f + 0.5f * lit));
-        g.fillEllipse (x0 + 2.0f, y + 7.0f, 9.0f, 9.0f);
-        g.setColour (isSel ? skc::text : skc::dim);
-        g.setFont (skc::sans (10.5f, isSel));
-        g.drawText (kLane[l].name, juce::Rectangle<float> (x0 + 17.0f, y, 82.0f, 23.0f), juce::Justification::centredLeft, true);
-        const int r = kLane[l].route;
-        g.setColour ((r >= 0 && routes.r[r].motion != 0) ? col : skc::dim.withAlpha (0.7f));
-        g.setFont (skc::sans (9.0f, r >= 0 && routes.r[r].motion != 0));
-        g.drawText (r >= 0 ? kMotionShort[routes.r[r].motion] : "front", juce::Rectangle<float> (x0 + 98.0f, y, 78.0f, 23.0f), juce::Justification::centredRight, true);
-        // its level, a thin line under the name
-        g.setColour (col.withAlpha (0.8f));
-        g.fillRect (x0 + 17.0f, y + 20.0f, 60.0f * juce::jmin (1.0f, lit), 1.5f);
-    }
-}
-
-void HarbingerMap::drawReadout (juce::Graphics& g)
-{
+    const bool syn = sel.synth >= 0;
     const int cur = sel.lane;
     const int r = kLane[cur].route;
-    const auto col = hrbui::laneColour (cur);
-    juce::Rectangle<float> box = large ? juce::Rectangle<float> (8.0f, 8.0f, 156.0f, 98.0f) : juce::Rectangle<float> (344.0f, 279.0f, 188.0f, 58.0f);
-    g.setColour (skc::bg.withAlpha (0.88f));
-    g.fillRoundedRectangle (box, 5.0f);
-    g.setColour (col.withAlpha (0.6f));
-    g.drawRoundedRectangle (box.reduced (0.5f), 5.0f, 1.0f);
+    const int mixI = syn ? kLanes + sel.synth : cur;
+    const auto col = hrbui::layerColour (mixI);
+    const juce::Rectangle<float> box (10.0f, (float) getHeight() - 26.0f, (float) getWidth() - 20.0f, 20.0f);
+    g.setColour (skc::bg.withAlpha (0.85f));
+    g.fillRoundedRectangle (box, 4.0f);
+    g.setColour (col.withAlpha (0.55f));
+    g.drawRoundedRectangle (box.reduced (0.5f), 4.0f, 1.0f);
+    g.fillEllipse (box.getX() + 8.0f, box.getCentreY() - 4.0f, 8.0f, 8.0f);
 
-    auto line = [&] (float y, const juce::String& t, bool strong)
+    auto put = [&] (float x, float w, const juce::String& t, bool strong, juce::Justification j = juce::Justification::centredLeft)
     {
         g.setColour (strong ? skc::text : skc::dim);
-        g.setFont (skc::sans (strong ? 10.5f : 9.5f, strong));
-        g.drawText (t, juce::Rectangle<float> (box.getX() + 8.0f, box.getY() + y, box.getWidth() - 12.0f, 14.0f), juce::Justification::centredLeft, true);
+        g.setFont (skc::sans (strong ? 11.0f : 10.5f, strong));
+        g.drawText (t, juce::Rectangle<float> (box.getX() + x, box.getY(), w, box.getHeight()), j, true);
     };
+    if (syn)
+    {
+        put (22.0f, 120.0f, "SYNTH " + juce::String::charToString ((juce::juce_wchar) ('A' + sel.synth)), true);
+        put (146.0f, 370.0f, "angle " + degrees (pv[(size_t) synParam (sel.synth, sfAngle)]) + "   (sound design on the ROUTE page)", false);
+        return;
+    }
+    put (22.0f, 130.0f, juce::String (kLane[cur].name).toUpperCase(), true);
     if (r < 0)
     {
-        line (4.0f, juce::String (kLane[cur].name).toUpperCase() + "   FRONT L / R + LFE", true);
-        line (large ? 20.0f : 17.0f, "WIDTH  " + percent (pv[(size_t) kLane[cur].widthParam]), false);
-        if (large) line (36.0f, "Not routable round the room:", false), line (50.0f, "only narrowed toward the centre.", false);
-        else line (30.0f, "Narrowed toward the centre only.", false);
+        put (156.0f, 360.0f, "front pair + LFE only   width " + percent (pv[(size_t) kLane[cur].widthParam]), false);
         return;
     }
     const auto& spec = routes.r[r];
-    line (4.0f, juce::String (kLane[cur].name).toUpperCase() + "   " + juce::String (kMotions[spec.motion]).toUpperCase(), true);
-    const auto sTxt = "START  " + degrees ((float) (spec.sAz * 180.0 / kPi)) + "   " + percent ((float) spec.sD * 100.0f);
-    const auto wTxt = "WIDTH " + percent ((float) spec.width * 100.0f);
-    const auto eTxt = "END     " + degrees ((float) (spec.eAz * 180.0 / kPi)) + "   " + percent ((float) spec.eD * 100.0f);
-    if (large)
-    {
-        line (20.0f, sTxt, false);
-        line (34.0f, eTxt, false);
-        line (48.0f, wTxt, false);
-        if (spec.motion == 0) line (64.0f, "Auto: the composed route.", false), line (78.0f, "Drag S or E to take it over.", false);
-    }
-    else
-    {
-        line (17.0f, sTxt + "   " + wTxt, false);
-        line (30.0f, eTxt, false);
-        if (spec.motion == 0) line (43.0f, "Auto. Drag S or E to take over.", false);
-    }
+    put (156.0f, 100.0f, juce::String (kMotions[spec.motion]).toUpperCase(), true);
+    put (256.0f, 250.0f, "S " + degrees ((float) (spec.sAz * 180.0 / kPi)) + " " + percent ((float) spec.sD * 100.0f)
+                          + "    E " + degrees ((float) (spec.eAz * 180.0 / kPi)) + " " + percent ((float) spec.eD * 100.0f), false);
+    if (spec.motion == 0) put (0.0f, box.getWidth() - 8.0f, "drag S or E", false, juce::Justification::centredRight);
 }
 
 void HarbingerMap::paint (juce::Graphics& g)
@@ -621,14 +570,7 @@ void HarbingerMap::paint (juce::Graphics& g)
     beginClip (g);
     grid (g, 36.0f, 0.04f);
     drawRoom (g);
-    if (! large) drawKey (g);
-    drawReadout (g);
-
-    // hint and the hit flash
-    if (! large)
-        infoBox (g, { 8.0f, (float) getHeight() - 38.0f, 330.0f, 30.0f }, "Select a layer, then drag its S (start) and E (end). Double-click to reset it.", false);
-    else
-        infoBox (g, { (float) getWidth() - 232.0f, 8.0f, 222.0f, 42.0f }, "Drag S (start) and E (end) of the selected layer: angle round you, and distance (out at the speakers, or towards you).", false);
+    drawCaption (g);
     if (flash > 0.02f)
     {
         g.setColour (skc::spark.withAlpha (0.10f * flash));
@@ -666,9 +608,6 @@ void HarbingerMap::mouseDown (const juce::MouseEvent& e)
 {
     dragHandle = 0;
     if (e.mods.isPopupMenu()) return;
-    const int kl = laneAtKey (e.position);
-    if (kl >= 0) { sel.set (kl); return; }
-
     const int h = handleAt (e.position);
     if (h != 0)
     {
@@ -704,22 +643,74 @@ void HarbingerMap::mouseUp (const juce::MouseEvent&)
 void HarbingerMap::mouseDoubleClick (const juce::MouseEvent& e)
 {
     if (! onReset) return;
-    const int kl = laneAtKey (e.position);
-    if (kl >= 0) { onReset (kl); return; }
     if (handleAt (e.position) != 0) { onReset (sel.lane); return; }
     const int pl = laneNearPath (e.position);
     if (pl >= 0) { sel.set (pl); onReset (pl); }
 }
 
 //==============================================================================
-// The timeline
+// Mute / Solo (shared by the timeline, the layer strip and CLEAR)
 //==============================================================================
-HarbingerTimeline::HarbingerTimeline (HarbingerProcessor& p, HarbingerMap& m, std::shared_ptr<hrbui::Selection> s, int highlight)
-    : typed (p), map (m), keep (s), sel (*s), section (highlight)
+juce::Colour hrbui::layerColour (int i)
+{
+    return i < kLanes ? laneColour (i) : skc::brass.brighter (0.3f);
+}
+
+namespace
+{
+    bool isOn (HarbingerProcessor& p, int i, int field) { return p.getParam (mixParam (i, field)) > 0.5f; }
+}
+
+bool hrbui::soloCounts (HarbingerProcessor& p, int i)
+{
+    return i < kLanes ? isOn (p, i, mxSolo) : (isOn (p, i, mxSolo) && p.getParam (synParam (i - kLanes, sfSource)) > 0.5f);
+}
+
+bool hrbui::anyMixSet (HarbingerProcessor& p)
+{
+    for (int i = 0; i < kMixLayers; ++i) if (isOn (p, i, mxSolo) || isOn (p, i, mxMute)) return true;
+    return false;
+}
+
+void hrbui::clearMix (HarbingerProcessor& p)
+{
+    for (int i = 0; i < kMixLayers; ++i)
+        for (int f : { mxMute, mxSolo })
+            if (isOn (p, i, f)) p.setParamFromUi (mixParam (i, f), 0.0f);
+}
+
+void hrbui::toggleMute (HarbingerProcessor& p, int i, bool clearAll)
+{
+    if (clearAll) { clearMix (p); return; }
+    p.setParamFromUi (mixParam (i, mxMute), isOn (p, i, mxMute) ? 0.0f : 1.0f);
+}
+
+void hrbui::toggleSolo (HarbingerProcessor& p, int i, bool clearAll)
+{
+    if (clearAll) { clearMix (p); return; }
+    if (i >= kLanes && p.getParam (synParam (i - kLanes, sfSource)) < 0.5f) return;      // an Off synth has nothing to solo
+    p.setParamFromUi (mixParam (i, mxSolo), isOn (p, i, mxSolo) ? 0.0f : 1.0f);
+}
+
+//==============================================================================
+// The timeline: one row per layer (the ten lanes, then the four Synth layers) with M and S buttons
+// and a small level fader, across Build / Gap / Hit / Tail. This is the layer list.
+//==============================================================================
+namespace
+{
+    constexpr float kTlHead = 22.0f, kTlRow = 18.0f;
+    constexpr float kTlM = 88.0f, kTlS = 107.0f, kTlBtn = 17.0f;
+    constexpr float kTlBar = 130.0f, kTlBarW = 106.0f;
+    constexpr float kTlFad = 244.0f, kTlFadW = 50.0f;
+}
+
+HarbingerTimeline::HarbingerTimeline (HarbingerProcessor& p, HarbingerMap& m, std::shared_ptr<hrbui::Selection> s)
+    : typed (p), map (m), keep (s), sel (*s)
 {
     sel.addChangeListener (this);
     startTimerHz (24);
-    setTooltip ("One lane per layer across Build, Gap, Hit and Tail. Click a lane to select it; its route is on the speaker map. Double-click resets its route.");
+    setTooltip ("One row per layer. Click a row to choose it (its route shows on the map). M mutes it, S solos it (click again to un-solo), the slider is its level. "
+                "Shift-click M or S, or CLEAR, clears every solo and mute. Double-click a row to reset its route.");
 }
 
 HarbingerTimeline::~HarbingerTimeline()
@@ -728,22 +719,71 @@ HarbingerTimeline::~HarbingerTimeline()
     sel.removeChangeListener (this);
 }
 
-int HarbingerTimeline::laneAt (juce::Point<int> p) const
+int HarbingerTimeline::rowAt (juce::Point<int> p) const
 {
-    const int i = (p.y - 22) / 15;
-    return p.y >= 22 && i < kLanes ? i : -1;
+    const int i = (int) std::floor (((float) p.y - kTlHead) / kTlRow);
+    return p.y >= (int) kTlHead && i < kMixLayers ? i : -1;
+}
+
+juce::Rectangle<float> HarbingerTimeline::faderRect (int i) const
+{
+    return { kTlFad, kTlHead + kTlRow * (float) i + 3.0f, kTlFadW, kTlRow - 6.0f };
+}
+
+void HarbingerTimeline::setLevelFrom (int i, float x)
+{
+    const float f = juce::jlimit (0.0f, 1.0f, (x - kTlFad) / kTlFadW);
+    float db = kMixLevelLo + f * (kMixLevelHi - kMixLevelLo);
+    if (std::abs (db) < 0.9f) db = 0.0f;                         // snaps to 0 dB
+    const auto& in = typed.info (mixParam (i, mxLevel));
+    if (auto* prm = typed.state->getParameter (in.id)) prm->setValueNotifyingHost (prm->convertTo0to1 (std::round (db * 2.0f) * 0.5f));
 }
 
 void HarbingerTimeline::mouseDown (const juce::MouseEvent& e)
 {
-    const int l = laneAt (e.getPosition());
-    if (l >= 0) sel.set (l);
+    dragLayer = -1;
+    const auto pt = e.getPosition();
+    if (pt.y < (int) kTlHead)
+    {
+        if (pt.x >= (int) kTlFad && hrbui::anyMixSet (typed)) hrbui::clearMix (typed);     // CLEAR
+        return;
+    }
+    const int i = rowAt (pt);
+    if (i < 0) return;
+    const float x = (float) pt.x;
+    if (x >= kTlM && x < kTlM + kTlBtn) { hrbui::toggleMute (typed, i, e.mods.isShiftDown()); return; }
+    if (x >= kTlS && x < kTlS + kTlBtn) { hrbui::toggleSolo (typed, i, e.mods.isShiftDown()); return; }
+    if (x >= kTlFad - 3.0f)
+    {
+        dragLayer = i;
+        if (auto* prm = typed.state->getParameter (typed.info (mixParam (i, mxLevel)).id)) prm->beginChangeGesture();
+        setLevelFrom (i, x);
+        return;
+    }
+    if (i < hrbui::kLanes) sel.set (i); else sel.setSynth (i - hrbui::kLanes);
+}
+
+void HarbingerTimeline::mouseDrag (const juce::MouseEvent& e)
+{
+    if (dragLayer >= 0) setLevelFrom (dragLayer, (float) e.getPosition().x);
+}
+
+void HarbingerTimeline::mouseUp (const juce::MouseEvent&)
+{
+    if (dragLayer >= 0)
+        if (auto* prm = typed.state->getParameter (typed.info (mixParam (dragLayer, mxLevel)).id)) prm->endChangeGesture();
+    dragLayer = -1;
 }
 
 void HarbingerTimeline::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    const int l = laneAt (e.getPosition());
-    if (l >= 0 && onReset) onReset (l);
+    const auto pt = e.getPosition();
+    const int i = rowAt (pt);
+    if (i < 0) return;
+    const float x = (float) pt.x;
+    if (x >= kTlFad - 3.0f) { typed.setParamFromUi (mixParam (i, mxLevel), 0.0f); return; }       // back to 0 dB
+    if (x >= kTlM && x < kTlS + kTlBtn) return;
+    if (i < hrbui::kLanes && onReset) onReset (i);
 }
 
 void HarbingerTimeline::paint (juce::Graphics& g)
@@ -757,7 +797,12 @@ void HarbingerTimeline::paint (juce::Graphics& g)
     const auto& cd = kChars[juce::jlimit (0, 5, juce::roundToInt (typed.getParam (pCharacter)))];
     const float weight = typed.getParam (pWeight) * 0.01f;
 
-    const float barX = 82.0f, barW = 140.0f, spkX = 227.0f, W = (float) getWidth();
+    std::array<float, kNumParams> pv;
+    for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = typed.getParam (i);
+    const bool anySolo = mixAnySolo (pv.data());
+    const bool anySet = hrbui::anyMixSet (typed);
+
+    const float barX = kTlBar, barW = kTlBarW, W = (float) getWidth();
     constexpr float fBuild = 0.58f, fHit = 0.62f;
     auto frac = [&] (float t)
     {
@@ -766,139 +811,208 @@ void HarbingerTimeline::paint (juce::Graphics& g)
         return fHit + (1.0f - fHit) * juce::jmin (1.0f, (t - len) / juce::jmax (0.1f, tail));
     };
     auto X = [&] (float f) { return barX + barW * f; };
+    const float yBottom = kTlHead + kTlRow * (float) kMixLayers;
 
-    // header: the sections
-    g.setFont (skc::sans (9.0f, true).withExtraKerningFactor (0.12f));
-    // each label takes the longest wording that fits its span (never over the HIT mark)
-    auto cap = [&] (float x0, float x1, std::initializer_list<juce::String> options, bool on)
-    {
-        const auto font = g.getCurrentFont();
-        juce::String pick = *(options.end() - 1);
-        for (const auto& o : options)
-            if (juce::GlyphArrangement::getStringWidth (font, o) <= x1 - x0 - 2.0f) { pick = o; break; }
-        g.setColour (on ? skc::brass : skc::dim);
-        g.drawText (pick, juce::Rectangle<float> (x0, 1.0f, x1 - x0, 16.0f), juce::Justification::centred, true);
-    };
+    // header: the sections, and CLEAR
+    g.setFont (skc::sans (9.5f, true).withExtraKerningFactor (0.1f));
     {
         const float xh0 = X (fHit);
         const juce::String lenS (len, len < 10.0f ? 1 : 0), tailS (tail, 1);
-        cap (X (0.0f), xh0 - 13.0f, { "BUILD " + lenS + " S", "BUILD " + lenS, "BUILD" }, section == 0);
-        cap (xh0 + 13.0f, spkX - 2.0f, { "TAIL " + tailS + " S", "TAIL " + tailS, "TAIL" }, section == 2);
-    }
-    {
-        // the band of the section this page is about
-        float f0 = 0.0f, f1 = 0.0f;
-        if (section == 0) { f0 = 0.0f; f1 = fHit; }
-        else if (section == 1) { f0 = fHit - 0.03f; f1 = fHit + 0.2f; }
-        else if (section == 2) { f0 = fHit + 0.2f; f1 = 1.0f; }
-        if (f1 > f0)
+        auto cap = [&] (float x0, float x1, std::initializer_list<juce::String> options)
         {
-            g.setColour (skc::brass.withAlpha (0.09f));
-            g.fillRect (X (f0), 18.0f, X (f1) - X (f0), 15.0f * (float) kLanes + 4.0f);
-            g.setColour (skc::brass.withAlpha (0.5f));
-            g.fillRect (X (f0), 17.0f, X (f1) - X (f0), 1.0f);
+            const auto font = g.getCurrentFont();
+            juce::String pick = *(options.end() - 1);
+            for (const auto& o : options)
+                if (juce::GlyphArrangement::getStringWidth (font, o) <= x1 - x0 - 2.0f) { pick = o; break; }
+            g.setColour (skc::dim);
+            g.drawText (pick, juce::Rectangle<float> (x0, 1.0f, x1 - x0, 16.0f), juce::Justification::centred, true);
+        };
+        cap (X (0.0f), xh0 - 13.0f, { "BUILD " + lenS + " S", "BUILD " + lenS, "BUILD" });
+        cap (xh0 + 13.0f, barX + barW + 6.0f, { "TAIL", "T" });
+        g.setColour (anySet ? skc::brass : skc::dim.withAlpha (0.4f));
+        g.drawText ("CLEAR", juce::Rectangle<float> (kTlFad, 1.0f, kTlFadW, 16.0f), juce::Justification::centred, false);
+        if (anySet)
+        {
+            g.setColour (skc::brass.withAlpha (0.6f));
+            g.drawRoundedRectangle (juce::Rectangle<float> (kTlFad + 2.0f, 2.0f, kTlFadW - 4.0f, 15.0f), 3.0f, 1.0f);
         }
     }
     g.setColour (skc::border);
-    g.fillRect (barX, 17.0f, barW, 1.0f);
+    g.fillRect (0.0f, 19.0f, W, 1.0f);
 
     const float mix[kLanes] = { (float) cd.noise, (float) cd.shep, (float) cd.pulse, (float) cd.rev, (float) cd.sub, (float) cd.scrape,
                                 (float) cd.boom, (float) cd.crack, (float) cd.body, (float) cd.tail };
     const float revSec = juce::jmin (Lb, 4.0f);
-    for (int i = 0; i < kLanes; ++i)
+    for (int i = 0; i < kMixLayers; ++i)
     {
-        const float y0 = 22.0f + 15.0f * (float) i;
-        const bool isSel = i == sel.lane;
-        const auto col = hrbui::laneColour (i);
+        const bool isSyn = i >= kLanes;
+        const int k = i - kLanes;
+        const float y0 = kTlHead + kTlRow * (float) i;
+        const bool isSel = isSyn ? sel.synth == k : (sel.synth < 0 && sel.lane == i);
+        const auto col = hrbui::layerColour (i);
+        const bool heard = mixAudible (pv.data(), i);
+        const bool muted = pv[(size_t) mixParam (i, mxMute)] > 0.5f;
+        const bool soloed = mixSoloCounts (pv.data(), i);
+        const float dim = heard ? 1.0f : 0.38f;
+        const int src = isSyn ? juce::roundToInt (pv[(size_t) synParam (k, sfSource)]) : 1;
+
+        if (soloed)
+        {
+            g.setColour (skc::brass.withAlpha (0.14f));
+            g.fillRect (0.0f, y0, W, kTlRow);
+        }
         if (isSel)
         {
-            g.setColour (col.withAlpha (0.15f));
-            g.fillRect (0.0f, y0, W, 15.0f);
-            g.setColour (col);
-            g.fillRect (0.0f, y0 + 1.0f, 2.5f, 13.0f);
+            g.setColour (col.withAlpha (0.15f * dim + 0.05f));
+            g.fillRect (0.0f, y0, W, kTlRow);
+            g.setColour (col.withAlpha (dim));
+            g.fillRect (0.0f, y0 + 1.0f, 2.5f, kTlRow - 2.0f);
         }
         else if (i & 1)
         {
             g.setColour (skc::bg.withAlpha (0.3f));
-            g.fillRect (0.0f, y0, W, 15.0f);
+            g.fillRect (0.0f, y0, W, kTlRow);
+        }
+        if (i == kLanes)
+        {
+            g.setColour (skc::border);
+            g.fillRect (0.0f, y0, W, 1.0f);
         }
 
         // the layer over time (schematic: how it grows or dies away)
-        float fa = 0.0f, fb = fBuild;
-        int shape = 0;
-        switch (i)
+        if (src > 0)
         {
-            case 0: shape = 0; break;                                                    // noise
-            case 1: shape = 1; break;                                                    // shepard
-            case 2: shape = 2; break;                                                    // pulse
-            case 3: shape = 3; fa = fBuild * (1.0f - revSec / Lb); break;               // reverse swell
-            case 4: shape = 4; break;                                                    // sub
-            case 5: shape = 5; break;                                                    // scrape
-            case 6: shape = 6; fa = fHit; fb = fHit + (1.0f - fHit) * juce::jmin (1.0f, 1.6f / juce::jmax (0.1f, tail)); break;
-            case 7: shape = 7; fa = fHit; fb = fHit + (1.0f - fHit) * juce::jmin (1.0f, 0.3f / juce::jmax (0.1f, tail)); break;
-            case 8: shape = 8; fa = fHit; fb = fHit + (1.0f - fHit) * juce::jmin (1.0f, (0.6f + 1.8f * weight) / juce::jmax (0.1f, tail)); break;
-            default: shape = 9; fa = fHit; fb = 1.0f; break;
-        }
-        juce::Path env;
-        const int steps = 30;
-        for (int k = 0; k <= steps; ++k)
-        {
-            const float s = (float) k / (float) steps;
-            float e = 0.0f;
-            switch (shape)
+            float fa = 0.0f, fb = fBuild;
+            int shape = 0;
+            switch (i)
             {
-                case 0: e = 0.03f + 0.97f * s * s; break;
-                case 1: e = 0.15f + 0.85f * std::pow (s, 1.1f); break;
-                case 2: e = 0.25f + 0.75f * std::pow (s, 1.3f); break;
-                case 3: e = std::pow (s, 1.1f); break;
-                case 4: e = std::pow (s, 2.2f); break;
-                case 5: e = std::pow (s, 1.5f); break;
-                case 6: e = std::exp (-3.0f * s); break;
-                case 7: e = std::exp (-4.0f * s); break;
-                case 8: e = std::exp (-2.2f * s); break;
-                default: e = (s < 0.08f ? s / 0.08f : std::exp (-1.6f * (s - 0.08f))) * (s > 0.9f ? (1.0f - s) * 10.0f : 1.0f); break;
+                case 0: shape = 0; break;
+                case 1: shape = 1; break;
+                case 2: shape = 2; break;
+                case 3: shape = 3; fa = fBuild * (1.0f - revSec / Lb); break;
+                case 4: shape = 4; break;
+                case 5: shape = 5; break;
+                case 6: shape = 6; fa = fHit; fb = fHit + (1.0f - fHit) * juce::jmin (1.0f, 1.6f / juce::jmax (0.1f, tail)); break;
+                case 7: shape = 7; fa = fHit; fb = fHit + (1.0f - fHit) * juce::jmin (1.0f, 0.3f / juce::jmax (0.1f, tail)); break;
+                case 8: shape = 8; fa = fHit; fb = fHit + (1.0f - fHit) * juce::jmin (1.0f, (0.6f + 1.8f * weight) / juce::jmax (0.1f, tail)); break;
+                case 9: shape = 9; fa = fHit; fb = 1.0f; break;
+                default:
+                    if (pv[(size_t) synParam (k, sfWhen)] > 0.5f)
+                    {
+                        shape = 6; fa = fHit;
+                        fb = fHit + (1.0f - fHit) * juce::jmin (1.0f, 1.5f * pv[(size_t) synParam (k, sfTime)] / juce::jmax (0.1f, tail));
+                    }
+                    else shape = 10;
+                    break;
             }
-            const float x = X (fa + (fb - fa) * s), y = y0 + 13.5f - 11.0f * juce::jlimit (0.0f, 1.0f, e);
-            if (k == 0) { env.startNewSubPath (x, y0 + 13.5f); env.lineTo (x, y); } else env.lineTo (x, y);
+            juce::Path env;
+            const int steps = 30;
+            for (int j = 0; j <= steps; ++j)
+            {
+                const float s = (float) j / (float) steps;
+                float e = 0.0f;
+                switch (shape)
+                {
+                    case 0: e = 0.03f + 0.97f * s * s; break;
+                    case 1: e = 0.15f + 0.85f * std::pow (s, 1.1f); break;
+                    case 2: e = 0.25f + 0.75f * std::pow (s, 1.3f); break;
+                    case 3: e = std::pow (s, 1.1f); break;
+                    case 4: e = std::pow (s, 2.2f); break;
+                    case 5: e = std::pow (s, 1.5f); break;
+                    case 6: e = std::exp (-3.0f * s); break;
+                    case 7: e = std::exp (-4.0f * s); break;
+                    case 8: e = std::exp (-2.2f * s); break;
+                    case 10: e = s * s; break;
+                    default: e = (s < 0.08f ? s / 0.08f : std::exp (-1.6f * (s - 0.08f))) * (s > 0.9f ? (1.0f - s) * 10.0f : 1.0f); break;
+                }
+                const float x = X (fa + (fb - fa) * s), y = y0 + kTlRow - 2.5f - 11.0f * juce::jlimit (0.0f, 1.0f, e);
+                if (j == 0) { env.startNewSubPath (x, y0 + kTlRow - 2.5f); env.lineTo (x, y); } else env.lineTo (x, y);
+            }
+            env.lineTo (X (fb), y0 + kTlRow - 2.5f);
+            env.closeSubPath();
+            const float m = isSyn ? 0.6f : juce::jlimit (0.12f, 1.0f, mix[i]);
+            g.setColour (col.withAlpha ((0.18f + 0.42f * m) * dim));
+            g.fillPath (env);
+            g.setColour (col.withAlpha ((0.35f + 0.5f * m) * dim));
+            g.strokePath (env, juce::PathStrokeType (0.8f));
         }
-        env.lineTo (X (fb), y0 + 13.5f);
-        env.closeSubPath();
-        const float m = juce::jlimit (0.12f, 1.0f, mix[i]);
-        g.setColour (col.withAlpha (0.18f + 0.42f * m));
-        g.fillPath (env);
-        g.setColour (col.withAlpha (0.35f + 0.5f * m));
-        g.strokePath (env, juce::PathStrokeType (0.8f));
 
-        // its name (bright while it sounds), a mark when its route is edited, and the speakers it uses
-        const float live = have && v.playing ? juce::jmin (1.0f, [&] { float mx = 0.0f; for (int s = 0; s < sk::MaxV; ++s) mx = juce::jmax (mx, v.layer[kLane[i].layer][s]); return mx * 3.0f; }()) : 0.0f;
-        g.setColour ((isSel ? skc::text : skc::dim).interpolatedWith (skc::text, live));
-        g.setFont (skc::sans (9.5f, isSel));
-        g.drawText (kLane[i].name, juce::Rectangle<float> (6.0f, y0, 76.0f, 15.0f), juce::Justification::centredLeft, true);
-        if (kLane[i].route >= 0 && typed.getParam (routeParam (kLane[i].route, fMotion)) > 0.5f)
+        // its name (bright while it sounds), a mark when its route is edited
+        float live = 0.0f;
+        if (have && v.playing)
+        {
+            float mx = 0.0f;
+            const int eng = isSyn ? LSyn0 + k : kLane[i].layer;
+            for (int s = 0; s < sk::MaxV; ++s) mx = juce::jmax (mx, v.layer[eng][s]);
+            live = juce::jmin (1.0f, mx * 3.0f);
+        }
+        g.setColour (col.withAlpha (dim));
+        g.fillEllipse (6.0f, y0 + 6.0f, 6.0f, 6.0f);
+        g.setColour ((isSel ? skc::text : skc::dim).interpolatedWith (skc::text, live).withMultipliedAlpha (heard ? 1.0f : 0.55f));
+        g.setFont (skc::sans (10.5f, isSel));
+        g.drawText (isSyn ? "Synth " + juce::String::charToString ((juce::juce_wchar) ('A' + k)) : juce::String (kLane[i].name),
+                    juce::Rectangle<float> (16.0f, y0, kTlM - 18.0f, kTlRow), juce::Justification::centredLeft, true);
+        if (! isSyn && kLane[i].route >= 0 && pv[(size_t) routeParam (kLane[i].route, fMotion)] > 0.5f)
         {
             g.setColour (col);
-            g.fillEllipse (barX - 6.0f, y0 + 6.0f, 3.5f, 3.5f);
+            g.fillEllipse (barX - 6.0f, y0 + 7.0f, 3.5f, 3.5f);
         }
-        g.setColour (isSel ? col : skc::dim.withAlpha (0.85f));
-        g.setFont (skc::sans (8.0f, isSel));
-        g.drawText (map.speakersOf (i), juce::Rectangle<float> (spkX, y0, W - spkX - 2.0f, 15.0f), juce::Justification::centredLeft, true);
+        if (isSyn && src == 0)
+        {
+            g.setColour (skc::dim.withAlpha (0.7f));
+            g.setFont (skc::sans (9.5f));
+            g.drawText ("off", juce::Rectangle<float> (barX, y0, 60.0f, kTlRow), juce::Justification::centredLeft, false);
+        }
+
+        // M and S
+        auto button = [&] (float bx, const char* label, bool on, bool usable)
+        {
+            const juce::Rectangle<float> b (bx, y0 + 1.5f, kTlBtn, kTlRow - 3.0f);
+            g.setColour (on ? skc::brass : skc::panel.withAlpha (usable ? 1.0f : 0.5f));
+            g.fillRoundedRectangle (b, 3.0f);
+            g.setColour (on ? skc::brass : skc::border.withAlpha (usable ? 1.0f : 0.5f));
+            g.drawRoundedRectangle (b.reduced (0.5f), 3.0f, 1.0f);
+            g.setColour (on ? skc::bg : skc::dim.withAlpha (usable ? 1.0f : 0.5f));
+            g.setFont (skc::sans (10.5f, true));
+            g.drawText (label, b, juce::Justification::centred, false);
+        };
+        button (kTlM, "M", muted, true);
+        button (kTlS, "S", soloed, ! (isSyn && src == 0));
+
+        // level fader: a thin line, 0 dB tick, a small diamond
+        {
+            const auto fr = faderRect (i);
+            const float lv = juce::jlimit (kMixLevelLo, kMixLevelHi, pv[(size_t) mixParam (i, mxLevel)]);
+            const float f = (lv - kMixLevelLo) / (kMixLevelHi - kMixLevelLo);
+            const float f0 = (0.0f - kMixLevelLo) / (kMixLevelHi - kMixLevelLo);
+            const float cy = fr.getCentreY();
+            g.setColour (skc::border);
+            g.fillRect (fr.getX(), cy - 0.75f, fr.getWidth(), 1.5f);
+            g.setColour (skc::dim);
+            g.fillRect (fr.getX() + fr.getWidth() * f0 - 0.5f, cy - 4.0f, 1.0f, 8.0f);
+            g.setColour (col.withAlpha (0.55f * dim + 0.2f));
+            g.fillRect (juce::jmin (fr.getX() + fr.getWidth() * f0, fr.getX() + fr.getWidth() * f), cy - 1.0f, std::abs (f - f0) * fr.getWidth(), 2.0f);
+            const float tx = fr.getX() + fr.getWidth() * f;
+            juce::Path d;
+            d.addQuadrilateral (tx, cy - 5.0f, tx + 4.0f, cy, tx, cy + 5.0f, tx - 4.0f, cy);
+            g.setColour ((std::abs (lv) > 0.05f ? skc::brass : skc::text).withAlpha (heard ? 1.0f : 0.5f));
+            g.fillPath (d);
+        }
     }
 
     // the hit
     {
         const float xh = X (fHit);
-        const float yb = 22.0f + 15.0f * (float) kLanes;
         const float fl = map.hitFlash();
         g.setColour (skc::spark.withAlpha (0.25f + 0.6f * fl));
-        g.fillRect (xh - 0.5f, 16.0f, 1.5f + 1.5f * fl, yb - 16.0f);
-        g.setFont (skc::sans (8.5f, true));
+        g.fillRect (xh - 0.5f, 16.0f, 1.5f + 1.5f * fl, yBottom - 16.0f);
+        g.setFont (skc::sans (9.5f, true));
         g.setColour (skc::spark);
         g.drawText ("HIT", juce::Rectangle<float> (xh - 12.0f, 1.0f, 24.0f, 14.0f), juce::Justification::centred, false);
-        // the gap, the dark notch before it
         if (gap > 0.0f)
         {
             g.setColour (skc::bg.withAlpha (0.55f));
-            g.fillRect (X (fBuild), 18.0f, X (fHit) - X (fBuild), yb - 18.0f);
+            g.fillRect (X (fBuild), 20.0f, X (fHit) - X (fBuild), yBottom - 20.0f);
         }
     }
     // the playhead
@@ -907,16 +1021,50 @@ void HarbingerTimeline::paint (juce::Graphics& g)
         const float t = v.play * (len + tail);
         const float x = X (frac (t));
         g.setColour (skc::brass.withAlpha (0.25f));
-        g.fillRect (x - 2.5f, 17.0f, 5.0f, 15.0f * (float) kLanes + 5.0f);
+        g.fillRect (x - 2.5f, 17.0f, 5.0f, yBottom - 17.0f);
         g.setColour (skc::spark);
-        g.fillRect (x - 0.75f, 17.0f, 1.5f, 15.0f * (float) kLanes + 5.0f);
+        g.fillRect (x - 0.75f, 17.0f, 1.5f, yBottom - 17.0f);
     }
     // building the reverse swell
     if (have && v.prep < 0.999f)
     {
         g.setColour (skc::brass);
-        g.fillRect (barX, 17.0f, barW * v.prep, 1.5f);
+        g.fillRect (barX, 18.0f, barW * v.prep, 1.5f);
     }
+    juce::ignoreUnused (anySolo);
+}
+
+//==============================================================================
+// The selected layer: its level (big), and a way to its route / sound design
+//==============================================================================
+HarbingerLayerStrip::HarbingerLayerStrip (HarbingerProcessor& p, std::shared_ptr<hrbui::Selection> s, std::function<void()> openRoute)
+    : keep (s), sel (*s)
+{
+    for (int i = 0; i < kMixLayers; ++i)
+    {
+        rows[(size_t) i] = std::make_unique<sk::ui::Row> (p, mixParam (i, mxLevel), "Level");
+        addChildComponent (*rows[(size_t) i]);
+    }
+    go.onClick = std::move (openRoute);
+    go.setTooltip ("Open the chosen layer's route (or sound design) on the ROUTE page.");
+    addAndMakeVisible (go);
+    sel.addChangeListener (this);
+    refresh();
+}
+
+HarbingerLayerStrip::~HarbingerLayerStrip() { sel.removeChangeListener (this); }
+
+void HarbingerLayerStrip::refresh()
+{
+    const int cur = sel.synth >= 0 ? hrbui::kLanes + sel.synth : sel.lane;
+    for (int i = 0; i < kMixLayers; ++i) rows[(size_t) i]->setVisible (i == cur);
+    go.setButtonText ((sel.synth >= 0 ? "SYNTH " + juce::String::charToString ((juce::juce_wchar) ('A' + sel.synth)) : juce::String (kLane[sel.lane].name).toUpperCase()) + "  >");
+}
+
+void HarbingerLayerStrip::resized()
+{
+    for (auto& r : rows) r->setBounds (10, 0, getWidth() - 20, 22);
+    go.setBounds (10, 28, getWidth() - 20, 28);
 }
 
 //==============================================================================
@@ -937,17 +1085,19 @@ HarbingerActionBar::HarbingerActionBar (std::function<void()> onAudition, std::f
     chip.file = std::move (file);
     chip.busy = std::move (busy);
     chip.onDragged = std::move (dragged);
-    chip.setTooltip ("Drag the rendered rise and hit (stereo, binaural, 5.1 or 7.1, see File format on the OUTPUT page) into your DAW or game project. Right-click to save a copy.");
+    chip.setTooltip ("Drag the rendered rise and hit (stereo, binaural, 5.1 or 7.1, see File format on the SOUND page) into your DAW or game project. Right-click to save a copy.");
     addAndMakeVisible (chip);
 }
 
 void HarbingerActionBar::resized()
 {
-    const int w = (getWidth() - 8) / 3;
-    audition.setBounds (0, 0, w, 28);
-    arm.setBounds (w + 4, 0, w, 28);
-    seed.setBounds (2 * (w + 4), 0, getWidth() - 2 * (w + 4), 28);
-    chip.setBounds (0, 32, getWidth(), 28);
+    // one row, on every page: AUDITION, ARM INPUT, NEW SEED, and the chip to drag the render out
+    const int gap = 4, bw = 104, sw = 92;
+    audition.setBounds (0, 0, bw, getHeight());
+    arm.setBounds (bw + gap, 0, bw, getHeight());
+    seed.setBounds (2 * (bw + gap), 0, sw, getHeight());
+    const int cx = 2 * (bw + gap) + sw + gap;
+    chip.setBounds (cx, 0, getWidth() - cx, getHeight());
 }
 
 void HarbingerActionBar::update (const Dsp::View& v)
@@ -1009,7 +1159,7 @@ void HarbingerSynthPanel::select (int k)
         for (int c = 0; c < in.numChoices; ++c) cb.addItem (juce::String (in.choices[c]), c + 1);
         if (auto* prm = proc.state->getParameter (in.id))
             comboAtt[(size_t) i] = std::make_unique<juce::ComboBoxParameterAttachment> (*prm, cb);
-        cb.setTooltip (i == 0 ? "What this layer is made of: noise, a saw, a square, or your own sound (load one on the HIT page)."
+        cb.setTooltip (i == 0 ? "What this layer is made of: noise, a saw, a square, or your own sound (load one on the SOUND page)."
                       : i == 1 ? "Build: it rises to the hit. Hit: it starts with the hit and dies away over its time."
                                : "A filter that sweeps from the start cutoff to the end cutoff over the layer.");
     }
@@ -1118,7 +1268,7 @@ void HarbingerRoutePanel::resetLane (HarbingerProcessor& p, int lane)
 
 void HarbingerRoutePanel::resetAll (HarbingerProcessor& p)
 {
-    for (int i = pRouteFirst; i < kNumParams; ++i) p.setParamFromUi (i, p.info (i).def);
+    for (int i = pRouteFirst; i < pMixFirst; ++i) p.setParamFromUi (i, p.info (i).def);   // (the mixer, Mute / Solo / Level, is not part of the routes)
 }
 
 void HarbingerRoutePanel::refresh()
@@ -1216,73 +1366,8 @@ void HarbingerRoutePanel::paint (juce::Graphics& g)
 }
 
 //==============================================================================
-// The layer list and the inspector
+// The inspector
 //==============================================================================
-HarbingerLayerList::HarbingerLayerList (std::shared_ptr<hrbui::Selection> s) : keep (s), sel (*s) { sel.addChangeListener (this); }
-HarbingerLayerList::~HarbingerLayerList() { sel.removeChangeListener (this); }
-
-juce::Rectangle<int> HarbingerLayerList::chip (int i) const
-{
-    const int w = (getWidth() - 4) / 2;
-    return { (i % 2) * (w + 4), (i / 2) * kRowH, w, kRowH - 3 };
-}
-
-int HarbingerLayerList::chipAt (juce::Point<int> p) const
-{
-    for (int i = 0; i < hrbui::kLanes + kSynths; ++i) if (chip (i).contains (p)) return i;
-    return -1;
-}
-
-void HarbingerLayerList::mouseDown (const juce::MouseEvent& e)
-{
-    const int i = chipAt (e.getPosition());
-    if (i < 0) return;
-    if (i < hrbui::kLanes) sel.set (i); else sel.setSynth (i - hrbui::kLanes);
-}
-
-void HarbingerLayerList::mouseMove (const juce::MouseEvent& e) { setHover (chipAt (e.getPosition())); }
-
-void HarbingerLayerList::paint (juce::Graphics& g)
-{
-    for (int i = 0; i < hrbui::kLanes + kSynths; ++i)
-    {
-        const auto r = chip (i).toFloat();
-        const bool isSyn = i >= hrbui::kLanes;
-        const bool on = isSyn ? sel.synth == i - hrbui::kLanes : (sel.synth < 0 && sel.lane == i);
-        const auto col = isSyn ? skc::brass.brighter (0.3f) : hrbui::laneColour (i);
-        if (skc::hand)
-        {
-            // the Hand frame: each layer is a small card of the book (Book IV: leaf corners), its colour along the top, the chosen one raised
-            const auto c = r.translated (0.0f, on ? -1.0f : 0.0f);
-            juce::Path p;
-            p.addRoundedRectangle (c.getX(), c.getY(), c.getWidth(), c.getHeight(), 7.0f, 7.0f, true, false, false, true);
-            g.setGradientFill (juce::ColourGradient (skc::panel.interpolatedWith (sk::ui::bookTint(), 0.5f), 0.0f, c.getY(),
-                                                     skc::panel.darker (0.25f), 0.0f, c.getBottom(), false));
-            g.fillPath (p);
-            if (on || hover == i) { g.setColour (col.withAlpha (on ? 0.22f : 0.1f)); g.fillPath (p); }
-            g.setColour (on ? skc::brass : skc::border);
-            g.strokePath (p, juce::PathStrokeType (on ? 1.5f : 1.0f));
-            g.setColour (col);
-            g.fillRect (c.getX() + 8.0f, c.getY() + 2.5f, c.getWidth() - 16.0f, 2.0f);
-            g.setColour (on ? skc::text : skc::dim);
-            g.setFont (skc::sans (11.5f, on));
-            g.drawText (isSyn ? "Synth " + juce::String::charToString ((juce::juce_wchar) ('A' + i - hrbui::kLanes)) : juce::String (hrbui::kLane[i].name),
-                        c.withTrimmedLeft (10.0f).withTrimmedTop (3.0f).withTrimmedRight (3.0f), juce::Justification::centredLeft, true);
-            continue;
-        }
-        g.setColour (on ? skc::brass.withAlpha (0.16f) : (hover == i ? skc::panel.brighter (0.15f) : skc::panel));
-        g.fillRoundedRectangle (r, 2.0f);
-        g.setColour (on ? skc::brass : skc::border);
-        g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
-        g.setColour (col);
-        g.fillEllipse (r.getX() + 7.0f, r.getCentreY() - 3.5f, 7.0f, 7.0f);
-        g.setColour (on ? skc::text : skc::dim);
-        g.setFont (skc::sans (11.5f, on));
-        g.drawText (isSyn ? "Synth " + juce::String::charToString ((juce::juce_wchar) ('A' + i - hrbui::kLanes)) : juce::String (hrbui::kLane[i].name),
-                    r.withTrimmedLeft (20.0f).withTrimmedRight (3.0f), juce::Justification::centredLeft, true);
-    }
-}
-
 HarbingerInspector::HarbingerInspector (std::shared_ptr<hrbui::Selection> s, std::unique_ptr<HarbingerRoutePanel> r, std::unique_ptr<HarbingerSynthPanel> y)
     : keep (s), sel (*s), route (std::move (r)), synth (std::move (y))
 {
@@ -1298,7 +1383,17 @@ HarbingerInspector::~HarbingerInspector() { sel.removeChangeListener (this); }
 void HarbingerInspector::resized()
 {
     route->setBounds (getLocalBounds());
-    synth->setBounds (getLocalBounds());
+    synth->setBounds (getLocalBounds().withTrimmedTop (24));
+}
+
+void HarbingerInspector::paint (juce::Graphics& g)
+{
+    if (sel.synth < 0) return;       // a lane's route panel draws its own title
+    g.setColour (hrbui::layerColour (hrbui::kLanes + sel.synth));
+    g.fillEllipse (2.0f, 6.0f, 9.0f, 9.0f);
+    g.setColour (skc::text);
+    g.setFont (grimoire::on() ? grimoire::display (14.0f) : skc::title (11.0f));
+    g.drawText ("SYNTH " + juce::String::charToString ((juce::juce_wchar) ('A' + sel.synth)), 17, 0, getWidth() - 20, 20, juce::Justification::centredLeft, false);
 }
 
 void HarbingerInspector::apply()
@@ -1307,6 +1402,7 @@ void HarbingerInspector::apply()
     if (syn) synth->select (sel.synth);
     route->setVisible (! syn);
     synth->setVisible (syn);
+    repaint();
 }
 
 void HarbingerInspector::update()
@@ -1319,11 +1415,22 @@ void HarbingerInspector::update()
 //==============================================================================
 HarbingerEditor::HarbingerEditor (HarbingerProcessor& p)
     : Editor (p, { "Har", "binger", "the rise before the impact, placed in the room around you",
-                   "HARBINGER", "RISE AND IMPACT DESIGNER", { "BUILD", "HIT", "TAIL", "LAYERS", "OUTPUT" }, sk::ui::Emblem::comet, 2, "BOOK IV", 4 }),
+                   "HARBINGER", "RISE AND IMPACT DESIGNER", { "RISE", "LAYERS", "ROUTE", "SOUND" }, sk::ui::Emblem::comet, 2, "BOOK IV", 4 }),
       typed (p), map (p, *selection), sound (p), set (p)
 {
     setMap (map);
     map.onReset = [this] (int lane) { HarbingerRoutePanel::resetLane (typed, lane); };
+
+    // AUDITION / ARM INPUT / NEW SEED / the drag chip: one row along the top of the map, so it is on every page
+    actionBar = std::make_unique<HarbingerActionBar> (
+        [this] { typed.sendCommand (cmdPlay); },
+        [this] { typed.sendCommand (cmdArm); },
+        [this] { typed.reroll(); },
+        [this] { const auto f = set.files(); return f.empty() ? juce::File() : f[0]; },
+        [this] { return set.busy(); },
+        [this] (const juce::File& f) { set.keep ({ f }); });
+    map.addAndMakeVisible (*actionBar);
+    actionBar->setBounds (10, 6, 520, 28);
 
     // the macro strip, under the map and on every page
     lengthKnob = knob (pSeconds, "Length");
@@ -1331,81 +1438,50 @@ HarbingerEditor::HarbingerEditor (HarbingerProcessor& p)
     knob (pBright, "Brightness");
     knob (pWeight);
     knob (pTail);
-    knob (pGap, "Gap");
-    knob (pSpread);
     barsKnob = std::make_unique<HarbingerBarsKnob> (p);
     lengthKnob->addChildComponent (*barsKnob);
 
-    auto addTimeline = [this, &p] (int page, int section)
-    {
-        auto t = std::make_unique<HarbingerTimeline> (p, map, selection, section);
-        t->onReset = [this] (int lane) { HarbingerRoutePanel::resetLane (typed, lane); };
-        custom (page, std::move (t), 176);
-    };
-    auto addBar = [this] (int page)
-    {
-        auto b = std::make_unique<HarbingerActionBar> (
-            [this] { typed.sendCommand (cmdPlay); },
-            [this] { typed.sendCommand (cmdArm); },
-            [this] { typed.reroll(); },
-            [this] { const auto f = set.files(); return f.empty() ? juce::File() : f[0]; },
-            [this] { return set.busy(); },
-            [this] (const juce::File& f) { set.keep ({ f }); });
-        bars.push_back (b.get());
-        custom (page, std::move (b), 62);
-    };
-
-    // BUILD: the rise
-    addTimeline (0, 0);
-    addBar (0);
+    // RISE: what kind of rise, how it is timed, how wide it is
+    heading (0, "CHARACTER");
     choices (0, pCharacter, 3);
+    heading (0, "LENGTH & GAP");
     choices (0, pLenMode, 2);
-    barsRow = row (0, pBars, "Bars");
     row (0, pGap, "Pre-hit gap");
-    row (0, pSubWidth, "Sub swell width");
+    heading (0, "SURROUND");
+    row (0, pSpread);
 
-    // HIT: boom, crack, body and your own sound
-    addTimeline (1, 1);
-    addBar (1);
-    choices (1, pCharacter, 3);
-    heading (1, "YOUR SOUND IN THE HIT");
-    row (1, pOwn);
-    custom (1, std::make_unique<HarbingerSoundButtons> (
-        [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); },
-        [this] { sound.forget(); }), 28);
-    row (1, pBoomWidth, "Boom width");
+    // LAYERS: the main working page. One row per layer: choose, mute, solo, level.
+    heading (1, "LAYERS");
+    {
+        auto t = std::make_unique<HarbingerTimeline> (p, map, selection);
+        t->onReset = [this] (int lane) { HarbingerRoutePanel::resetLane (typed, lane); };
+        custom (1, std::move (t), (int) (22 + 18 * hrb::kMixLayers + 2));
+    }
+    heading (1, "CHOSEN LAYER");
+    custom (1, std::make_unique<HarbingerLayerStrip> (p, selection, [this] { selectTab (2); }), 58);
 
-    // TAIL
-    addTimeline (2, 2);
-    addBar (2);
-    choices (2, pCharacter, 3);
-    heading (2, "THE TAIL");
-    row (2, pTail);
-    row (2, pSpread);
-    note (2, "The tail has a different reverb line in every speaker and opens wide. Spread sets how wide.", 2);
-
-    // LAYERS: Spread, the layer list (ten lanes and four Synth layers), and the inspector for the chosen one
-    row (3, pSpread);
-    custom (3, std::make_unique<HarbingerLayerList> (selection), HarbingerLayerList::kRows * HarbingerLayerList::kRowH);
+    // ROUTE: the chosen layer's route (a lane) or sound design (a Synth layer)
+    heading (2, "ROUTE & SOUND DESIGN");
     {
         auto rp = std::make_unique<HarbingerRoutePanel> (p, map, selection);
         routePanel = rp.get();
         auto in = std::make_unique<HarbingerInspector> (selection, std::move (rp), std::make_unique<HarbingerSynthPanel> (p));
         inspector = in.get();
-        custom (3, std::move (in), 214);
+        custom (2, std::move (in), 262);
     }
 
-    // OUTPUT
-    heading (4, "RENDER & OUTPUT");
-    choices (4, pFormat, 3);
-    row (4, pOutput);
-    row (4, pCeiling);
-    row (4, pOwn);
-    toggle (4, pFollow);
-    addBar (4);
-    outputSection (4);
-
-    selection->addChangeListener (this);
+    // SOUND: your own sound, the file, listening
+    heading (3, "YOUR SOUND IN THE HIT");
+    row (3, pOwn);
+    custom (3, std::make_unique<HarbingerSoundButtons> (
+        [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); },
+        [this] { sound.forget(); }), 28);
+    heading (3, "FILE & OUTPUT");
+    choices (3, pFormat, 3);
+    row (3, pOutput);
+    row (3, pCeiling);
+    toggle (3, pFollow);
+    outputSection (3);
 
     finish();
 }
@@ -1431,8 +1507,6 @@ void HarbingerEditor::filesDropped (const juce::StringArray& files, int, int)
 
 void HarbingerEditor::tick()
 {
-    map.setLarge (routePanel != nullptr && routePanel->isShowing());
-
     if (map.hasView())
     {
         const auto& v = map.current();
@@ -1440,7 +1514,7 @@ void HarbingerEditor::tick()
         if (lastCaptures >= 0 && v.captures != lastCaptures) sound.captured();
         lastCaptures = v.captures;
         set.poll (changed, v.mode, v.bpm);
-        for (auto* b : bars) b->update (v);
+        if (actionBar != nullptr) actionBar->update (v);
     }
 
     // the Length knob becomes Bars while Length unit is Bars
@@ -1450,7 +1524,6 @@ void HarbingerEditor::tick()
         if (barsKnob->getBounds() != lengthKnob->getLocalBounds()) barsKnob->setBounds (lengthKnob->getLocalBounds());
         if (barsKnob->isVisible() != inBars) barsKnob->setVisible (inBars);
     }
-    if (barsRow != nullptr) barsRow->setDimmed (! inBars, "in Seconds");
     if (inspector != nullptr && inspector->isShowing()) inspector->update();
     if (msgTicks > 0) --msgTicks;
 }
