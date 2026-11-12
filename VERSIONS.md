@@ -32,14 +32,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Beastiary | 1.6.0 | Lich | 1.10.0 |
 | Siegecraft | 1.13.0 | | |
 | Haunt | 1.4.0 | Portal | 1.7.0 |
-| Incant | 1.3.0 | Gnomicide | 1.5.0 |
-| Hearth | 1.5.0 | Mimic | 1.7.0 |
-| Weathercaller | 1.4.0 | Bonecrawl | 1.8.0 |
-| | | ItsComing | 1.3.0 |
-| | | GoblinGate | 1.4.0 |
-| | | Bramble | 1.2.0 |
-| | | Polymorph | 1.9.0 |
-| Descent | 1.5.0 | SirLongbody | 1.4.0 |
+| Incant | 1.3.0 | Gnomicide | 1.6.0 |
+| Hearth | 1.5.0 | Mimic | 1.8.0 |
+| Weathercaller | 1.4.0 | Bonecrawl | 1.9.0 |
+| | | ItsComing | 1.4.0 |
+| | | GoblinGate | 1.5.0 |
+| | | Bramble | 1.3.0 |
+| | | Polymorph | 1.10.0 |
+| Descent | 1.5.0 | SirLongbody | 1.5.0 |
 | Legion | 2.7.0 | Corruption | 1.5.0 |
 | Inferno | 1.5.0 | Congregation | 1.6.0 |
 | Liturgy | 1.4.0 | Ono | 1.4.0 |
@@ -49,22 +49,26 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Farcall | 1.6.0 |
 | | | Penrose | 1.3.0 |
 | | | Changeling | 1.4.0 |
-| | | Wayfarer | 1.2.0 |
-| | | Alembic | 1.2.0 |
+| | | Wayfarer | 1.3.0 |
+| | | Alembic | 1.3.0 |
 | | | Distance | 1.2.0 |
 | | | Quarrel | 1.5.0 |
 | | | Plate | 1.4.0 |
 | | | Undercroft | 1.3.0 |
 | | | Conflux | 1.9.0 |
 | | | Vessel | 1.3.0 |
-| DownmixCheck | 1.2.0 | Behemoth | 1.7.0 |
-| Loudmark | 1.3.0 | Sporedom | 1.3.0 |
+| DownmixCheck | 1.2.0 | Behemoth | 1.8.0 |
+| Loudmark | 1.3.0 | Sporedom | 1.4.0 |
 | Masonry | 1.5.0 | | |
 | Hollow | 1.3.0 | | |
-| Pan71 | 1.2.0 | Sieve | 1.5.0 |
+| Pan71 | 1.2.0 | Sieve | 1.6.0 |
 | Conjure | 1.7.0 | | |
 
 ## Changelog
+
+### Cantrips: the family marks and a drawer of cards (2026-11-12, not built or auditioned yet)
+Kit (`SkCantrip.h`): the pixel scene, the controls under it and the window size are unchanged. Around them: a pixel-square dot in each gilt corner, a faint gold wax fill in the seal. The settings drawer (the gear) now groups its rows in cards with chamfered pixel corners, a small gold diamond, a roman numeral and the name in the pixel font. A page's rows share one card named after the page ("SETTINGS" when there are no pages); a cantrip can split them with the new opt-in `settingGroup (name)`, which none uses yet. Rites (`SkRite.h`) keep their ritual circle and are untouched.
+- Behemoth 1.8.0, Bonecrawl 1.9.0, Bramble 1.3.0, Gnomicide 1.6.0, GoblinGate 1.5.0, ItsComing 1.4.0, Mimic 1.8.0, Polymorph 1.10.0, Sieve 1.6.0, SirLongbody 1.5.0, Sporedom 1.4.0, Alembic 1.3.0, Wayfarer 1.3.0.
 
 ### The Hand: Book I, II, III and IV windows (2026-11-12, not built or auditioned yet)
 Kit: a new editor frame, `EditorSpec::frame = 2` ("the Hand"), opt-in; frames 0 and 1 are untouched (Descent, Inferno and every other plugin look the same). It is the Codex layout (pages left, map right, ring knobs under the map) with every heading drawn as a numbered card (pip, roman numeral, name, hairline) instead of a dotted rule, and rows kept inside their card. A plugin's own panels (`custom()`) keep the full page width. `EditorSpec::bookNo` (1 to 4) makes each book slightly different: page tone, wax colour of the seal and ribbon, ribbon end, gilt corners, card shape and pip.

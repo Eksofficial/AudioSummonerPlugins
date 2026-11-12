@@ -5,6 +5,9 @@ The look shared by Audio Summoner's VST3 plugins, taken from Matterize, Warband 
 ## Three themes, one set of tokens
 Every colour token has a **Grimoire** value (the default look in every plugin), and most also have **Classic** (Matterize: graphite and navy, a light left panel, blue accents) or **Warband Classic** (Warband: warm brown ground, brass, parchment text and steel-blue). Plugins switch at run time with the Classic | Grimoire switch, so use the token names, never hex values. Design in Grimoire first. A token with no value in a theme falls back to Grimoire.
 
+## Frames and books (2026-11-12)
+The kit's big plugins use the **Hand frame** (`components/HandFrame`): the Codex layout with every heading drawn as a numbered **Card**, wearing one of four **Books** (`components/Book`) that set the page tone, the wax of the seal and ribbon, the corners, the card shape and the pip. Books I to IV cover Beastiary and Siegecraft; Gauntlet, Castbound, Leviathan, Loot, Lich and Portal; Descent, Legion and Inferno; Liturgy and Harbinger. The Hand is designed in Grimoire; Classic falls back to plain brass and no tint. Cantrips keep their pixel scene and window and take only the book marks and a drawer of cards. Warband and Matterize keep their own windows.
+
 ## Content fundamentals
 - Plain, short labels in small caps: MATTER, SQUASH, PUSH, CEILING. Values carry units (`60 %`, `1.5 ms`, `-6.0 dB`, `12.4 kHz`).
 - Names are ritual or fantasy words (Warband, Conflux, Vessel, Siegecraft) and presets read like places or armies (Orc Horde, Siege Below the Walls).

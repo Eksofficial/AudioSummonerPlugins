@@ -695,6 +695,8 @@ namespace sk::cantrip
         // the drawer then shows tabs instead of "SETTINGS", and each page's
         // buttons sit under its rows. Cantrips that never call it look the same.
         void settingPage (const juce::String& name) { drawer.addPage (name); }
+        // opt-in: the rows added after this go in a new card in the drawer with this name (without it, a page's rows share one card)
+        void settingGroup (const juce::String& name) { drawer.addGroup (name); }
         void outputSettings()
         {
             setting (proc.lockParam(), "Lock random");
@@ -728,9 +730,13 @@ namespace sk::cantrip
             g.fillRect (kW - c, 0, c, 2); g.fillRect (kW - 2, 0, 2, c);
             g.fillRect (0, kH - 2, c, 2); g.fillRect (0, kH - c, 2, c);
             g.fillRect (kW - c, kH - 2, c, 2); g.fillRect (kW - 2, kH - c, 2, c);
+            // the family detail (Book II's corner dot), as one pixel square
+            g.fillRect (6, 6, 3, 3); g.fillRect (kW - 9, 6, 3, 3); g.fillRect (6, kH - 9, 3, 3); g.fillRect (kW - 9, kH - 9, 3, 3);
 
             // the seal
             const juce::Rectangle<float> seal (16.0f, 9.0f, 34.0f, 34.0f);
+            g.setColour (P.gold.withAlpha (0.14f));   // gold wax
+            g.fillEllipse (seal.reduced (1.0f));
             g.setColour (P.gold);
             g.drawEllipse (seal.reduced (1.0f), 1.6f);
             g.drawEllipse (seal.reduced (4.5f), 1.0f);
@@ -821,6 +827,10 @@ namespace sk::cantrip
         // The settings drawer (over the scene).
         struct Drawer : public juce::Component
         {
+            struct Group { juce::String name; size_t firstRow; };
+            struct CardRect { juce::String name; int y0, y1; };
+            std::vector<Group> groups;
+            std::vector<CardRect> cardRects;
             Drawer() { addAndMakeVisible (close); }
             Bar* add (SkProcessorBase& p, int param, const juce::String& label)
             {
@@ -848,6 +858,7 @@ namespace sk::cantrip
                 resized();
             }
             void addPage (const juce::String& name) { pages.add (name); resized(); }
+            void addGroup (const juce::String& name) { groups.push_back ({ name, rowComps.size() }); }
             int currentPage() const { return juce::jmax (0, pages.size() - 1); }
 
             void repaintBars() { for (auto* b : rowComps) b->repaint(); }
@@ -855,6 +866,7 @@ namespace sk::cantrip
             {
                 const auto& P = pal();
                 g.fillAll (P.panel.withAlpha (0.96f));
+                for (size_t i = 0; i < cardRects.size(); ++i) paintCard (g, cardRects[i], (int) i + 1);
                 if (pages.isEmpty()) { drawText (g, "SETTINGS", 14, 12, 2, P.gold); return; }
                 int x = 14;
                 for (int i = 0; i < pages.size(); ++i)
@@ -865,6 +877,27 @@ namespace sk::cantrip
                     if (i == shown) { g.setColour (P.gold); g.fillRect (x, 29, w, 2); }
                     x += w + 18;
                 }
+            }
+            // a group of rows in a card: chamfered pixel corners, a gold diamond, the numeral and the name
+            void paintCard (juce::Graphics& g, const CardRect& c, int number)
+            {
+                const auto& P = pal();
+                const float x0 = 10.0f, x1 = (float) getWidth() - 10.0f, y0 = (float) c.y0, y1 = (float) c.y1, k = 3.0f;
+                juce::Path p;
+                p.startNewSubPath (x0 + k, y0); p.lineTo (x1 - k, y0); p.lineTo (x1, y0 + k); p.lineTo (x1, y1 - k); p.lineTo (x1 - k, y1);
+                p.lineTo (x0 + k, y1); p.lineTo (x0, y1 - k); p.lineTo (x0, y0 + k); p.closeSubPath();
+                g.setGradientFill (juce::ColourGradient (P.panel.brighter (0.12f), 0.0f, y0, P.panel.darker (0.25f), 0.0f, y1, false));
+                g.fillPath (p);
+                g.setColour (P.edge);
+                g.strokePath (p, juce::PathStrokeType (1.0f));
+                const int hx = (int) x0 + 10, hy = c.y0 + 7;
+                g.setColour (P.gold);
+                g.fillRect (hx + 2, hy, 2, 6); g.fillRect (hx, hy + 2, 6, 2);   // the pip: a small plus-shaped diamond
+                const auto num = sk::ui::romanNumeral (number);
+                drawText (g, num, hx + 12, hy - 1, 2, P.gold);
+                drawText (g, c.name.toUpperCase(), hx + 12 + textWidth (num, 2) + 8, hy - 1, 2, P.ink);
+                g.setColour (P.gold.withAlpha (0.35f));
+                g.fillRect ((int) x0 + 8, c.y0 + 21, (int) (x1 - x0) - 16, 1);
             }
             void mouseDown (const juce::MouseEvent& e) override
             {
@@ -880,27 +913,39 @@ namespace sk::cantrip
             void resized() override
             {
                 close.setBounds (getWidth() - 34, 8, 26, 26);
-                if (pages.isEmpty())
-                {
-                    int y = 40;
-                    for (auto* b : rowComps) { b->setBounds (14, y, getWidth() - 28, 22); y += 25; }
-                    int x = getWidth() - 34 - 8;
-                    for (auto& b : buttons) { x -= 110; b->setBounds (x, 6, 104, 28); x -= 6; }
-                    return;
-                }
+                cardRects.clear();
+                const bool paged = ! pages.isEmpty();
                 int y = 40;
                 for (size_t i = 0; i < rowComps.size(); ++i)
                 {
-                    const bool on = rowPage[i] == shown;
+                    const bool on = ! paged || rowPage[i] == shown;
                     rowComps[i]->setVisible (on);
-                    if (on) { rowComps[i]->setBounds (14, y, getWidth() - 28, 22); y += 25; }
+                    if (! on) continue;
+                    // a group starts at its first row; a page (or the drawer) with no groups is one card
+                    const Group* start = nullptr;
+                    for (auto& gr : groups) if (gr.firstRow == i) start = &gr;
+                    if (cardRects.empty() || start != nullptr)
+                    {
+                        if (! cardRects.empty()) { cardRects.back().y1 = y + 2; y += 8; }
+                        cardRects.push_back ({ start != nullptr ? start->name : (paged ? pages[shown] : juce::String ("SETTINGS")), y, y });
+                        y += 26;
+                    }
+                    rowComps[i]->setBounds (22, y, getWidth() - 44, 22);
+                    y += 25;
+                }
+                if (! cardRects.empty()) cardRects.back().y1 = y + 2;
+                if (! paged)
+                {
+                    int x = getWidth() - 34 - 8;
+                    for (auto& b : buttons) { x -= 110; b->setBounds (x, 6, 104, 28); x -= 6; }
+                    return;
                 }
                 int x = 14;
                 for (size_t i = 0; i < buttons.size(); ++i)
                 {
                     const bool on = buttonPage[i] == shown;
                     buttons[i]->setVisible (on);
-                    if (on) { buttons[i]->setBounds (x, y + 6, 130, 28); x += 136; }
+                    if (on) { buttons[i]->setBounds (x, y + 8, 130, 28); x += 136; }
                 }
             }
             IconButton close { "Close", 'X' };
