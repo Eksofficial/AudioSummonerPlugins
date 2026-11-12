@@ -116,6 +116,7 @@ namespace
                 const float sx = k % 2 ? -1.0f : 1.0f, sy = k / 2 ? -1.0f : 1.0f;
                 juce::Path p; p.startNewSubPath (x, y + sy * L); p.lineTo (x, y); p.lineTo (x + sx * L, y);
                 g.strokePath (p, juce::PathStrokeType (1.6f));
+                g.fillRect (x + sx * 5.0f - 1.5f, y + sy * 5.0f - 1.5f, 3.0f, 3.0f);   // the family's corner dot
             }
             // a hairline under the tabs
             g.setGradientFill (juce::ColourGradient (gc::bone.withAlpha (0.5f), 28.0f, 0.0f, gc::bone.withAlpha (0.5f), r.getRight() - 28.0f, 0.0f, false));

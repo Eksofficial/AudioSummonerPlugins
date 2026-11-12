@@ -29,7 +29,7 @@ juce_add_binary_data(SummonerKitFonts
 add_library(SummonerKit INTERFACE)
 target_include_directories(SummonerKit INTERFACE ${CMAKE_CURRENT_LIST_DIR}/Source/SummonerKit)
 target_link_libraries(SummonerKit INTERFACE AudioSummonerCommon SummonerKitFonts)
-target_compile_definitions(SummonerKit INTERFACE GRIMOIRE_DEFAULT_STYLE=1)
+target_compile_definitions(SummonerKit INTERFACE GRIMOIRE_DEFAULT_STYLE=1 GRIMOIRE_NO_CLASSIC=1)   # (the standalones link AudioSummonerCommon only and keep Classic)
 
 # Plugin descriptions (SUMMONER_DESC_<Name>), used by every plugin.cmake.
 include(${CMAKE_CURRENT_LIST_DIR}/descriptions.cmake)

@@ -14,6 +14,6 @@ The batch mark. Each book keeps the same ink, type, dials and sliders and change
 | Cards | 3px radius | arched top | square, double rule | leaf corners |
 | Pip | round | diamond | triangle | leaf |
 
-**Rules.** The tint is mixed into the glow at 35% and into card tops at 50%, never used as a flat fill. Wax applies only in Grimoire; Classic keeps brass. Do not add a fifth book without a new batch: cantrips and rites keep their own window and their own marks.
+**Rules.** The tint is mixed into the glow at 35% and into card tops at 50%, never used as a flat fill. Wax applies only in Grimoire (the kit plugins have no Classic). Do not add a fifth book without a new batch: cantrips and rites keep their own window and their own marks.
 
 **Code.** `bookTint()`, `waxColour()`, `bookCorners()`, `bookPip()` in `SkUI.h`; ribbon and seal in `Editor::paintCodexChrome`.

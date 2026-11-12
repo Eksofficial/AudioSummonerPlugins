@@ -740,11 +740,26 @@ namespace sk::rite
             g.fillRect (getLocalBounds());
             g.setColour (P.line.withAlpha (0.7f));
             g.drawRect (getLocalBounds(), 1);
+            // the family's gilt corners with their dot (the circle itself is unchanged)
+            {
+                g.setColour (P.accent.withAlpha (0.8f));
+                const float L = 16.0f, m = 6.0f, w = (float) kW, h = (float) kH;
+                const float xs[2] = { m, w - m }, ys[2] = { m, h - m };
+                for (int i = 0; i < 4; ++i)
+                {
+                    const float x = xs[i & 1], y = ys[i >> 1], dx = (i & 1) ? -1.0f : 1.0f, dy = (i >> 1) ? -1.0f : 1.0f;
+                    g.drawLine (x, y, x + dx * L, y, 1.5f);
+                    g.drawLine (x, y, x, y + dy * L, 1.5f);
+                    g.fillRect (x + dx * 4.0f - 1.5f, y + dy * 4.0f - 1.5f, 3.0f, 3.0f);
+                }
+            }
 
             grimoire::credit (g, juce::Rectangle<float> (18.0f, (float) kH - 24.0f, (float) kW - 36.0f, 16.0f), P.dim.withAlpha (0.8f));
 
             // the mark, eyebrow and title
             const juce::Rectangle<float> markR (18.0f, 12.0f, 36.0f, 36.0f);
+            g.setColour (P.accent.withAlpha (0.14f));   // wax
+            g.fillEllipse (markR.reduced (1.0f));
             g.setColour (P.accent);
             g.drawEllipse (markR.reduced (1.0f), 1.3f);
             tickRing (g, markR.getCentre(), 15.5f, 24, 2.2f, P.accent.withAlpha (0.55f), 0.0f, 6, 0.9f);
@@ -829,8 +844,25 @@ namespace sk::rite
                 g.drawRect (getLocalBounds(), 1);
                 g.setColour (P.accent);
                 g.setFont (cinzel (13.0f).withExtraKerningFactor (0.3f));
-                g.drawText (pages.size() > 1 ? "SETTINGS  " + juce::String (page + 1) + " / " + juce::String ((int) pages.size()) : juce::String ("SETTINGS"),
-                            20, 14, 200, 18, juce::Justification::centredLeft, false);
+                if (pages.size() > 1)
+                    g.drawText (juce::String (page + 1) + " / " + juce::String ((int) pages.size()), 20, 14, 200, 18, juce::Justification::centredLeft, false);
+                // the settings are a card: chamfered corners, a diamond, a numeral, the name, a hairline
+                const float x0 = 12.0f, x1 = (float) getWidth() - 12.0f, y0 = 44.0f, y1 = (float) cardBottom, k = 4.0f;
+                juce::Path card;
+                card.startNewSubPath (x0 + k, y0); card.lineTo (x1 - k, y0); card.lineTo (x1, y0 + k); card.lineTo (x1, y1 - k); card.lineTo (x1 - k, y1);
+                card.lineTo (x0 + k, y1); card.lineTo (x0, y1 - k); card.lineTo (x0, y0 + k); card.closeSubPath();
+                g.setGradientFill (juce::ColourGradient (P.panel.brighter (0.1f), 0.0f, y0, P.panel.darker (0.2f), 0.0f, y1, false));
+                g.fillPath (card);
+                g.setColour (P.line);
+                g.strokePath (card, juce::PathStrokeType (1.0f));
+                juce::Path d;
+                d.addQuadrilateral (x0 + 16.0f, y0 + 13.0f - 3.5f, x0 + 16.0f + 3.5f, y0 + 13.0f, x0 + 16.0f, y0 + 13.0f + 3.5f, x0 + 16.0f - 3.5f, y0 + 13.0f);
+                g.setColour (P.accent);
+                g.fillPath (d);
+                g.setFont (cinzel (11.0f).withExtraKerningFactor (0.2f));
+                g.drawText (juce::String (page == 0 ? "I   SETTINGS" : "II   MORE SETTINGS"), juce::Rectangle<float> (x0 + 28.0f, y0 + 4.0f, 240.0f, 18.0f), juce::Justification::centredLeft, false);
+                g.setColour (P.accent.withAlpha (0.35f));
+                g.fillRect (x0 + 8.0f, y0 + 25.0f, x1 - x0 - 16.0f, 1.0f);
             }
             void resized() override
             {
@@ -838,21 +870,27 @@ namespace sk::rite
                 more.setVisible (pages.size() > 1);
                 more.setButtonText (page + 1 < (int) pages.size() ? "MORE" : "BACK");
                 more.setBounds (getWidth() - 40 - 8 - 84, 12, 84, 26);
-                int y = 52;
+                // the rows of this page, inside the card (a long page tightens its row spacing to fit)
+                const int n = (int) pages[(size_t) page].size();
+                const int bspace = (page == 0 && ! btns.empty()) ? 48 : 0;
+                const int pitch = juce::jlimit (23, 30, (getHeight() - 44 - 26 - 10 - bspace) / juce::jmax (1, n)), rh = pitch >= 28 ? 24 : 22;
+                int y = 44 + 26;
                 for (int pi = 0; pi < (int) pages.size(); ++pi)
                     for (auto* c : pages[(size_t) pi])
                     {
                         c->setVisible (pi == page);
-                        if (pi == page) { c->setBounds (20, y, getWidth() - 40, 24); y += 30; }
+                        if (pi == page) { c->setBounds (26, y, getWidth() - 52, rh); y += pitch; }
                     }
+                cardBottom = y + 2;
                 int x = 20;
-                for (auto* b : btns) { b->setVisible (page == 0); b->setBounds (x, y + 8, 150, 34); x += 158; }
+                for (auto* b : btns) { b->setVisible (page == 0); b->setBounds (x, cardBottom + 8, 150, 34); x += 158; }
             }
             Glyph close { Glyph::close };
             RiteButton more { "MORE" };
             std::vector<std::vector<juce::Component*>> pages { {} };
             std::vector<juce::Component*> btns;
             int page = 0;
+            int cardBottom = 100;
         };
 
         struct About : public juce::Component

@@ -64,6 +64,14 @@ namespace grimoire
         return o;
     }
 
+   #ifdef GRIMOIRE_NO_CLASSIC
+    // The kit's plugins (everything except the standalones) have no Classic style: always Grimoire, nothing read or saved.
+    inline Style& currentRef()
+    {
+        static Style s = Style::grimoire;
+        return s;
+    }
+   #else
     inline Style& currentRef()
     {
         static Style s = []
@@ -73,6 +81,7 @@ namespace grimoire
         }();
         return s;
     }
+   #endif
 
     inline bool on() { return currentRef() == Style::grimoire; }
 
@@ -91,6 +100,10 @@ namespace grimoire
 
     inline void setStyle (Style s)
     {
+       #ifdef GRIMOIRE_NO_CLASSIC
+        juce::ignoreUnused (s);
+        return;
+       #endif
         currentRef() = s;
         juce::PropertiesFile f (settingsOptions());
         f.setValue ("uiStyle", (int) s);

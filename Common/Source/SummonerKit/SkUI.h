@@ -1718,7 +1718,9 @@ namespace sk::ui
             sk::motion::currentLook() = sk::motion::lookFor (proc.getName());   // this plugin's animated graphics (see SkMotion.h)
             ambient.setLook (sk::motion::currentLook());
             addAndMakeVisible (ambient);   // (first: it sits behind everything)
-            addAndMakeVisible (styleSwitch);
+           #ifndef GRIMOIRE_NO_CLASSIC
+            addAndMakeVisible (styleSwitch);   // (kit plugins have no Classic style)
+           #endif
             addAndMakeVisible (presetBar);
             helpButton.accent = [] { return skc::brass; };
             helpButton.ink    = [] { return skc::text; };

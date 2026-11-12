@@ -6,7 +6,7 @@ The window for the kit's big plugins (`EditorSpec::frame = 2`): the Codex layout
 
 **What is shared with the Codex.** Everything except the cards and the book details: tabs, map, knob altar, footer.
 
-**Where it is used.** Books I to IV, 17 plugins (see Book). Warband, Matterize and the other own-code plugins keep their own windows. The cantrip window (`SkCantrip.h`) keeps its pixel scene, rows and button and takes only a corner dot, a gold wax seal and a drawer of cards (pixel-chamfered, gold diamond, numeral, pixel-font name). Rites keep their ritual circle.
+**Where it is used.** Books I to IV, 17 plugins (see Book). Warband, Matterize and the other own-code plugins keep their own windows. The cantrip window (`SkCantrip.h`) keeps its pixel scene, rows and button and takes only a corner dot, a gold wax seal and a drawer of cards (pixel-chamfered, gold diamond, numeral, pixel-font name). Rites (`SkRite.h`) keep their ritual circle and take the corner dot, the wax mark and a drawer card.
 
 **Known limits.** Maps are 540 × 340: a map with fixed pixel positions needs checking at that size (Beastiary, Siegecraft, Legion and Liturgy used to be 540 × 472). A wide plate above the cards was tried in mockups and rejected because the existing maps are not resizable.
 

@@ -25,46 +25,53 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.0 | Gauntlet | 1.8.0 |
-| Upmix71 | 1.4.0 | Castbound | 1.6.0 |
-| Matterize | 1.3.1 | Leviathan | 1.8.0 |
-| Warband | 1.6.0 | Loot | 1.5.0 |
-| Beastiary | 1.6.0 | Lich | 1.11.0 |
-| Siegecraft | 1.13.0 | | |
-| Haunt | 1.4.0 | Portal | 1.7.0 |
-| Incant | 1.3.0 | Gnomicide | 1.6.0 |
-| Hearth | 1.5.0 | Mimic | 1.8.0 |
-| Weathercaller | 1.4.0 | Bonecrawl | 1.9.0 |
-| | | ItsComing | 1.4.0 |
-| | | GoblinGate | 1.5.0 |
-| | | Bramble | 1.3.0 |
-| | | Polymorph | 1.10.0 |
-| Descent | 1.5.0 | SirLongbody | 1.5.0 |
-| Legion | 2.7.0 | Corruption | 1.5.0 |
-| Inferno | 1.5.0 | Congregation | 1.6.0 |
-| Liturgy | 1.4.0 | Ono | 1.4.0 |
-| Harbinger | 1.9.0 | Grindstone | 1.4.0 |
-| | | Tongues | 1.4.0 |
-| | | Ouroboros | 1.5.0 |
-| | | Farcall | 1.6.0 |
-| | | Penrose | 1.3.0 |
-| | | Changeling | 1.4.0 |
-| | | Wayfarer | 1.3.0 |
-| | | Alembic | 1.3.0 |
-| | | Distance | 1.2.0 |
-| | | Quarrel | 1.5.0 |
-| | | Plate | 1.4.0 |
-| | | Undercroft | 1.3.0 |
-| | | Conflux | 1.10.0 |
-| | | Vessel | 1.3.0 |
-| DownmixCheck | 1.2.0 | Behemoth | 1.8.0 |
-| Loudmark | 1.3.0 | Sporedom | 1.4.0 |
+| QuickSolo71 | 1.3.0 | Gauntlet | 1.8.1 |
+| Upmix71 | 1.4.0 | Castbound | 1.6.1 |
+| Matterize | 1.3.1 | Leviathan | 1.8.1 |
+| Warband | 1.6.0 | Loot | 1.5.1 |
+| Beastiary | 1.6.1 | Lich | 1.11.1 |
+| Siegecraft | 1.13.1 | | |
+| Haunt | 1.4.1 | Portal | 1.7.1 |
+| Incant | 1.3.1 | Gnomicide | 1.6.1 |
+| Hearth | 1.5.1 | Mimic | 1.8.1 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.9.1 |
+| | | ItsComing | 1.4.1 |
+| | | GoblinGate | 1.5.1 |
+| | | Bramble | 1.3.1 |
+| | | Polymorph | 1.10.1 |
+| Descent | 1.5.1 | SirLongbody | 1.5.1 |
+| Legion | 2.7.1 | Corruption | 1.6.0 |
+| Inferno | 1.5.1 | Congregation | 1.7.0 |
+| Liturgy | 1.4.1 | Ono | 1.5.0 |
+| Harbinger | 1.9.1 | Grindstone | 1.5.0 |
+| | | Tongues | 1.5.0 |
+| | | Ouroboros | 1.6.0 |
+| | | Farcall | 1.7.0 |
+| | | Penrose | 1.4.0 |
+| | | Changeling | 1.5.0 |
+| | | Wayfarer | 1.3.1 |
+| | | Alembic | 1.3.1 |
+| | | Distance | 1.3.0 |
+| | | Quarrel | 1.6.0 |
+| | | Plate | 1.5.0 |
+| | | Undercroft | 1.4.0 |
+| | | Conflux | 1.10.1 |
+| | | Vessel | 1.4.0 |
+| DownmixCheck | 1.2.0 | Behemoth | 1.8.1 |
+| Loudmark | 1.3.0 | Sporedom | 1.4.1 |
 | Masonry | 1.5.0 | | |
 | Hollow | 1.3.0 | | |
-| Pan71 | 1.2.0 | Sieve | 1.6.0 |
-| Conjure | 1.7.0 | | |
+| Pan71 | 1.2.0 | Sieve | 1.6.1 |
+| Conjure | 1.8.0 | | |
 
 ## Changelog
+
+### Kit plugins: no Classic style; the Rites and Conjure get the family marks (2026-11-12, not built or auditioned yet)
+- **No Classic in the kit plugins.** Every plugin built on the Summoner Kit (everything except the standalones) now opens in Grimoire only: `GRIMOIRE_NO_CLASSIC` is defined for the `SummonerKit` target, so the style is always Grimoire, nothing is read from or saved to the shared settings file, and the "Classic | Grimoire" switch is not shown. The standalones (Warband, Matterize, Upmix71, QuickSolo71, DownmixCheck, Loudmark, Masonry, Pan71, Hollow) link `AudioSummonerCommon` only and keep Classic. The Classic code is still in the source but unreachable in the kit plugins; a later cleanup can delete it.
+- **Rites** (`SkRite.h`: Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall, Penrose, Changeling, Distance, Plate, Quarrel, Undercroft, Vessel): the ritual circle is unchanged. Around it: gilt corners with the family's dot, a faint wax fill in the mark, and the settings drawer's rows now sit in a card (chamfered corners, diamond, numeral, name, hairline; a long page tightens its row spacing to fit).
+- **Conjure**: the family's corner dot on its gilt frame; nothing else changed.
+- Versions: plugins already bumped today get a patch bump; the Rites, Vessel and Conjure a minor bump.
+- Conflux 1.10.1, Vessel 1.4.0, Beastiary 1.6.1, Haunt 1.4.1, Hearth 1.5.1, Incant 1.3.1, Siegecraft 1.13.1, Weathercaller 1.4.1, Castbound 1.6.1, Gauntlet 1.8.1, Leviathan 1.8.1, Lich 1.11.1, Loot 1.5.1, Portal 1.7.1, Descent 1.5.1, Inferno 1.5.1, Legion 2.7.1, Harbinger 1.9.1, Liturgy 1.4.1, Behemoth 1.8.1, Bonecrawl 1.9.1, Bramble 1.3.1, Gnomicide 1.6.1, GoblinGate 1.5.1, ItsComing 1.4.1, Mimic 1.8.1, Polymorph 1.10.1, Sieve 1.6.1, SirLongbody 1.5.1, Sporedom 1.4.1, Alembic 1.3.1, Changeling 1.5.0, Congregation 1.7.0, Corruption 1.6.0, Farcall 1.7.0, Grindstone 1.5.0, Ono 1.5.0, Ouroboros 1.6.0, Penrose 1.4.0, Tongues 1.5.0, Wayfarer 1.3.1, Distance 1.3.0, Plate 1.5.0, Quarrel 1.6.0, Undercroft 1.4.0, Conjure 1.8.0.
 
 ### Conflux 1.10.0: the family marks, lightly (2026-11-12, not built or auditioned yet)
 Conflux keeps its own window (the ritual ring, the teal and violet ground, the gold line): it is a different kind of window from the kit's, so it does not take the Hand frame. Two small changes: each discipline in the Codex tray is now a card (chamfered corners, a hairline in the discipline's colour), and the gold brackets round the content area carry the family's corner dot. No parameters or sound changed.

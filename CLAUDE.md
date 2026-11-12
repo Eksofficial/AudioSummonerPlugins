@@ -38,7 +38,7 @@ before opening its headers; open only the parts a task needs.
 
 - Vessel (EQ + compressor + transient shaper in one liquid vessel, with Storm; loudness side after BOOM Library Uberloud; group `alternative`, docs in `CANTRIPS.md`): 1.0.0 written (engine tested offline; editor syntax-checked only). To do: a first build, Link, then audition. It overlaps Sieve at high Focus.
 
-- The Hand (2026-11-12): Books I to IV (Beastiary, Siegecraft; Gauntlet, Castbound, Leviathan, Loot, Lich, Portal; Descent, Legion, Inferno; Liturgy, Harbinger) are on `frame = 2` (cards, per-book details; see VERSIONS.md "The Hand"). Syntax-checked only. To audition: the Book I and IV maps now sit at 540 x 340 (they were 540 x 472). Cantrips (pixel scene kept; corner dot, wax seal, drawer cards) and Conflux (tray cards only) done. Harbinger layer chips are Book IV cards; Lich has a CHAIN tab.
+- The Hand (2026-11-12): Books I to IV (Beastiary, Siegecraft; Gauntlet, Castbound, Leviathan, Loot, Lich, Portal; Descent, Legion, Inferno; Liturgy, Harbinger) are on `frame = 2` (cards, per-book details; see VERSIONS.md "The Hand"). Syntax-checked only. To audition: the Book I and IV maps now sit at 540 x 340 (they were 540 x 472). Cantrips (pixel scene kept; corner dot, wax seal, drawer cards) and Conflux (tray cards only) done. Harbinger layer chips are Book IV cards; Lich has a CHAIN tab. Rites and Conjure have the family marks; Classic is gone from every kit plugin (standalones keep it).
 
 ## Where things are
 - UI look: `docs/design-system/README.md` (tokens in `tokens.json`, a page per control in `components/`). Read it before any editor or UI work and use its token names. Don't restyle existing plugins unprompted.

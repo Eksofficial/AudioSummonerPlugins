@@ -3,6 +3,8 @@
 The look shared by Audio Summoner's VST3 plugins, taken from Matterize, Warband and `Common/Source/Grimoire.h`. Sounds, summoned by hand: a dark, engraved, occult-instrument look in near-black soot, bone-white text and ember accents.
 
 ## Three themes, one set of tokens
+_Update 2026-11-12: the kit plugins (everything except the standalones) have no Classic style and open in Grimoire only. Classic and Warband Classic remain for Matterize, Warband and the other standalones._
+
 Every colour token has a **Grimoire** value (the default look in every plugin), and most also have **Classic** (Matterize: graphite and navy, a light left panel, blue accents) or **Warband Classic** (Warband: warm brown ground, brass, parchment text and steel-blue). Plugins switch at run time with the Classic | Grimoire switch, so use the token names, never hex values. Design in Grimoire first. A token with no value in a theme falls back to Grimoire.
 
 ## Frames and books (2026-11-12)
