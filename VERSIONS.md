@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.3.0 | Gauntlet | 1.9.0 |
 | Upmix71 | 1.4.1 | Castbound | 1.9.0 |
 | Matterize | 1.3.1 | Leviathan | 1.9.0 |
-| Warband | 1.6.1 | Loot | 1.6.0 |
+| Warband | 1.6.1 | Loot | 1.7.0 |
 | Beastiary | 1.9.0 | Lich | 1.11.2 |
 | Siegecraft | 1.13.2 | | |
 | Haunt | 1.4.1 | Portal | 1.8.0 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.9.0 | | |
 
 ## Changelog
+
+### Loot 1.7.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
+- The wide Hand: Kind and Trigger lists, sound card, loot card and note ladder on the plate, three layer-arm buttons (Chime, Sparkle, Shine; right-click resets), four cards (Find, Body, Glint, Seal) whose pictures follow their settings; Width, Headphones, LFE, Lock and Reseed in the gear popup. Every control kept. Editor only; sound unchanged.
 
 ### Leviathan 1.9.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
 - The wide Hand: sea plate with Space and Creature lists, five cards (Dive, Water, Song, Beast, Seal) whose pictures follow every setting on them; Headphones, LFE, Lock and Reseed in the gear popup. Every control kept. Editor only; sound unchanged.

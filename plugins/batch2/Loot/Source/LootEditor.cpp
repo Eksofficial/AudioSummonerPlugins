@@ -62,6 +62,212 @@ namespace
                                     juce::Colour (0xffb763ff), juce::Colour (0xffffa63a) };
         return c[juce::jlimit (0, 4, r)];
     }
+
+    // ---- the small pictures of the cards (150 x 46 drawings, scaled into the card's picture box)
+    struct Art
+    {
+        juce::Rectangle<float> r; float sx, sy;
+        Art (juce::Rectangle<float> box) : r (box), sx (box.getWidth() / 150.0f), sy (box.getHeight() / 46.0f) {}
+        juce::Point<float> at (float x, float y) const { return { r.getX() + x * sx, r.getY() + y * sy }; }
+        void dot (juce::Graphics& g, float x, float y, float rad) const { const auto p = at (x, y); g.fillEllipse (p.x - rad * sx, p.y - rad * sy, rad * 2.0f * sx, rad * 2.0f * sy); }
+        void ring (juce::Graphics& g, float x, float y, float rx, float ry, float w = 1.0f) const
+        { const auto p = at (x, y); g.drawEllipse (p.x - rx * sx, p.y - ry * sy, rx * 2.0f * sx, ry * 2.0f * sy, w); }
+        void diamond (juce::Graphics& g, float x, float y, float rad, bool fill) const
+        {
+            juce::Path d;
+            d.addQuadrilateral (at (x, y - rad).x, at (x, y - rad).y, at (x + rad * 0.8f, y).x, at (x + rad * 0.8f, y).y,
+                                at (x, y + rad).x, at (x, y + rad).y, at (x - rad * 0.8f, y).x, at (x - rad * 0.8f, y).y);
+            if (fill) g.fillPath (d); else g.strokePath (d, juce::PathStrokeType (1.1f));
+        }
+    };
+
+    float unit (float v, float lo, float hi) { return juce::jlimit (0.0f, 1.0f, (v - lo) / (hi - lo)); }
+
+    // THE FIND (Rarity, Root, Step): the notes it climbs. More notes and bigger gems with rarity, the whole climb sits higher or lower
+    // with the Root, and the notes spread wider with a slower Step.
+    void artFind (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour rc, int rarity, float root, float step)
+    {
+        const Art a (box);
+        const int n = 2 + rarity;                                   // 2 to 6
+        const float sp = 8.0f + 14.0f * unit (step, 20.0f, 220.0f);   // 8 to 22
+        const float x0 = 75.0f - (float) (n - 1) * sp * 0.5f;
+        const float lift = root * 0.9f;                             // +-12 semitones is about +-11 px
+        g.setColour (skc::border);
+        a.dot (g, 6, 23 - lift, 1.5f);                              // the root, as a mark at the edge
+        g.setColour (skc::line.withAlpha (0.6f));
+        g.drawLine (juce::Line<float> (a.at (8, 23 - lift), a.at (142, 23 - lift)), 1.0f);
+        juce::Path climb;
+        for (int i = 0; i < n; ++i)
+        {
+            const auto p = a.at (x0 + (float) i * sp, juce::jlimit (6.0f, 41.0f, 34.0f - lift - (float) i * (22.0f / (float) n)));
+            if (i == 0) climb.startNewSubPath (p); else climb.lineTo (p);
+        }
+        g.setColour (rc.withAlpha (0.45f));
+        g.strokePath (climb, juce::PathStrokeType (1.1f));
+        for (int i = 0; i < n; ++i)
+        {
+            g.setColour (rc);
+            a.diamond (g, x0 + (float) i * sp, juce::jlimit (6.0f, 41.0f, 34.0f - lift - (float) i * (22.0f / (float) n)), 3.0f + 0.5f * (float) rarity, i == n - 1);
+        }
+    }
+
+    // THE BODY (Your Sound, Thump, 8-Bit): a wave that grows with your sound, squares off with 8-Bit, over a low thump disc
+    void artBody (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c, juce::Colour c2, float seed, float sub, float retro)
+    {
+        const Art a (box);
+        const float r = 3.0f + 14.0f * sub / 100.0f;
+        g.setColour (c2.withAlpha (0.15f + 0.35f * sub / 100.0f));
+        a.dot (g, 28, 23, r);
+        const float amp = 3.0f + 17.0f * seed / 100.0f;
+        const float q = retro / 100.0f;
+        juce::Path w;
+        for (int i = 0; i <= 60; ++i)
+        {
+            const float x = 8.0f + 134.0f * (float) i / 60.0f;
+            const float s = std::sin ((float) i / 60.0f * juce::MathConstants<float>::twoPi * 2.5f) * std::exp (-1.4f * (float) i / 60.0f);
+            const float steps = 3.0f;
+            const float sq = std::round (s * steps) / steps;       // 3 steps each way: a chip-tune stairway
+            const auto p = a.at (x, 23.0f - amp * (s + (sq - s) * q));
+            if (i == 0) w.startNewSubPath (p); else w.lineTo (p);
+        }
+        g.setColour (c);
+        g.strokePath (w, juce::PathStrokeType (1.3f));
+    }
+
+    // THE GLINT (Sparkle, Chime, Shine): stars come out with Sparkle, ripples ring out with Chime, a glow swells with Shine
+    void artGlint (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c, juce::Colour c2, float sparkle, float chime, float shine)
+    {
+        const Art a (box);
+        const float sh = shine / 100.0f;
+        g.setColour (c2.withAlpha (0.10f + 0.40f * sh));
+        a.dot (g, 75, 23, 5.0f + 15.0f * sh);
+        const float ch = chime / 100.0f * 3.0f;
+        for (int k = 0; k < 3; ++k)
+        {
+            const float al = juce::jlimit (0.0f, 1.0f, ch - (float) k);
+            g.setColour (c.withAlpha (0.8f * al));
+            a.ring (g, 75, 23, 12.0f + 14.0f * (float) k, 8.0f + 6.0f * (float) k, 1.0f);
+        }
+        static const float pos[8][2] = { { 75, 23 }, { 40, 12 }, { 110, 34 }, { 112, 11 }, { 38, 35 }, { 58, 38 }, { 94, 8 }, { 20, 23 } };
+        const float sp = sparkle / 100.0f * 8.0f;
+        for (int i = 0; i < 8; ++i)
+        {
+            const float al = juce::jlimit (0.0f, 1.0f, sp - (float) i);
+            if (al <= 0.0f) continue;
+            const auto p = a.at (pos[i][0], pos[i][1]);
+            grimoire::star (g, p.x, p.y, (2.0f + 2.5f * sh + (i == 0 ? 1.5f : 0.0f)) * al + 0.5f, c.brighter (0.4f).withAlpha (0.4f + 0.6f * al));
+        }
+    }
+
+    // THE SEAL (Loot Level, Dry Input, Ceiling): a level bar to the loot's level, the ceiling as a post (the part past it turns red),
+    // and a thin bar for how much of your input stays
+    void artSeal (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c, float level, float dry, float ceil)
+    {
+        const Art a (box);
+        const float x0 = 12.0f, w = 126.0f;
+        const float lx = x0 + w * unit (level, -24.0f, 12.0f);
+        const float cx = x0 + w * unit (ceil, -24.0f, 12.0f);
+        g.setColour (skc::bg.brighter (0.15f));
+        g.fillRect (juce::Rectangle<float> (a.at (x0, 9), a.at (x0 + w, 23)));
+        g.setColour (c.withAlpha (0.85f));
+        g.fillRect (juce::Rectangle<float> (a.at (x0, 9), a.at (juce::jmin (lx, cx), 23)));
+        if (lx > cx)
+        {
+            g.setColour (skc::alert.withAlpha (0.85f));
+            g.fillRect (juce::Rectangle<float> (a.at (cx, 9), a.at (lx, 23)));
+        }
+        g.setColour (skc::brass);
+        g.drawLine (juce::Line<float> (a.at (cx, 4), a.at (cx, 28)), 1.6f);
+        g.setColour (skc::border);
+        g.drawRect (juce::Rectangle<float> (a.at (x0, 9), a.at (x0 + w, 23)), 1.0f);
+        g.setColour (skc::bg.brighter (0.15f));
+        g.fillRect (juce::Rectangle<float> (a.at (x0, 35), a.at (x0 + w, 39)));
+        g.setColour (skc::dim);
+        g.fillRect (juce::Rectangle<float> (a.at (x0, 35), a.at (x0 + w * dry / 100.0f, 39)));
+    }
+
+    // a small gold caption on the plate (TRIGGER, OWN LAYERS): paints text, takes no clicks
+    class Caption : public juce::Component
+    {
+    public:
+        explicit Caption (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (skc::brass);
+            g.setFont (grimoire::on() ? grimoire::display (13.0f).withExtraKerningFactor (0.1f) : skc::title (10.5f));
+            g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
+        }
+    private:
+        juce::String text;
+    };
+
+    // the small gear in the plate's corner: opens the extras (the old OUTPUT page and the RESEED button)
+    class GearButton : public juce::Button
+    {
+    public:
+        GearButton() : juce::Button ("extras") {}
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto b = getLocalBounds().toFloat().reduced (3.0f);
+            const auto c = b.getCentre();
+            const float r = b.getWidth() * 0.5f;
+            g.setColour (down || over ? skc::text : skc::brass);
+            for (int i = 0; i < 8; ++i)
+            {
+                const float a = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
+                g.drawLine (c.x + std::cos (a) * r * 0.7f, c.y + std::sin (a) * r * 0.7f, c.x + std::cos (a) * r, c.y + std::sin (a) * r, 2.2f);
+            }
+            g.drawEllipse (c.x - r * 0.68f, c.y - r * 0.68f, r * 1.36f, r * 1.36f, 1.4f);
+            g.drawEllipse (c.x - r * 0.26f, c.y - r * 0.26f, r * 0.52f, r * 0.52f, 1.2f);
+        }
+    };
+
+    // what the old OUTPUT page held, in a call-out: Width, headphones, LFE send, lock randomness, plus RESEED
+    class ExtrasPanel : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit ExtrasPanel (LootProcessor& p)
+            : proc (p), width (p, pWidth, "Width"),
+              phones (p, p.headphonesParam(), "Headphones (Binaural)"), lfe (p, p.lfeParam(), "LFE Send"),
+              lock (p, p.lockParam(), "Lock Randomness (repeatable)"), reseed ("RESEED")
+        {
+            reseed.onClick = [&p] { p.reroll(); };
+            reseed.setTooltip ("Roll another take: new random grains and flutter for the loot.");
+            for (juce::Component* c : { (juce::Component*) &width, (juce::Component*) &phones, (juce::Component*) &lfe,
+                                        (juce::Component*) &lock, (juce::Component*) &reseed })
+                addAndMakeVisible (c);
+            setSize (320, 10 + 26 * 4 + 28 + 10);
+            timerCallback();
+            startTimerHz (5);
+        }
+        void resized() override
+        {
+            int y = 10;
+            for (juce::Component* c : { (juce::Component*) &width, (juce::Component*) &phones, (juce::Component*) &lfe, (juce::Component*) &lock })
+            {
+                c->setBounds (10, y, getWidth() - 20, 22);
+                y += 26;
+            }
+            reseed.setBounds (10, y, getWidth() - 20, 28);
+        }
+        void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
+
+    private:
+        void timerCallback() override
+        {
+            // the same rule as the kit's output section: LFE and Headphones only matter in some output modes
+            const bool surround = proc.getOutputMode() >= 2;
+            lfe.setDimmed (! surround, "5.1 / 7.1 only");
+            phones.setAlpha (surround ? 0.4f : 1.0f);
+            phones.setInterceptsMouseClicks (! surround, ! surround);
+        }
+        LootProcessor& proc;
+        sk::ui::Row width;
+        sk::ui::ToggleRow phones;
+        sk::ui::Row lfe;
+        sk::ui::ToggleRow lock;
+        sk::ui::TextButton reseed;
+    };
 }
 
 juce::AudioProcessorEditor* LootTraits::createEditor (sk::SkProcessorBase& p)
@@ -77,8 +283,28 @@ LootMap::LootMap (LootProcessor& p)
       shot (p, "Loot", cmdPlay, Dsp::kMaxSeconds, [] (std::vector<float>& v) { v[(size_t) pDry] = 0.0f; v[(size_t) pTrigger] = 0.0f; })
 {
     playButton.onClick = [this] { typed.sendCommand (cmdPlay); };
-    playButton.setTooltip ("Play the loot now. (ARM: NEXT INPUT HIT, to record your own sound, is on the LAYERS page.)");
+    playButton.setTooltip ("Play the loot now.");
     addAndMakeVisible (playButton);
+    armButton.onClick = [this] { typed.sendCommand (cmdArm); };
+    armButton.setTooltip ("Arm, then hit the input: that hit is recorded as your sound. Click again to cancel. (Off while Lock Randomness is on.)");
+    addAndMakeVisible (armButton);
+    loadButton.onClick = [this] { browse(); };
+    loadButton.setTooltip ("Load a sound file as your sound (or drop one anywhere on the plate).");
+    addAndMakeVisible (loadButton);
+    tinkButton.onClick = [this] { forget(); };
+    tinkButton.setTooltip ("Forget your sound and use the built-in tink.");
+    addAndMakeVisible (tinkButton);
+    static const char* names[4] = { "", "CHIME", "SPARKLE", "SHINE" };
+    for (int i = 1; i <= 3; ++i)
+    {
+        layerButtons[(size_t) i] = std::make_unique<sk::ui::TextButton> (names[i]);
+        auto& b = *layerButtons[(size_t) i];
+        b.onClick = [this, i] { armLayer (i); };
+        b.addMouseListener (&watcher, false);
+        b.setTooltip (juce::String ("Arm, then hit the input: that hit is recorded and replaces the ") + juce::String (names[i]).toLowerCase()
+                      + " layer's built-in sound. Click again to cancel. Right-click (or shift-click) goes back to the built-in sound.");
+        addAndMakeVisible (b);
+    }
     shot.chip.readyText = "DRAG LOOT TO DAW";
     shot.chip.busyText = "MINTING...";
     addAndMakeVisible (shot.chip);
@@ -86,21 +312,21 @@ LootMap::LootMap (LootProcessor& p)
 
 void LootMap::resized()
 {
-    // one tidy row along the top: the sound card (left), the scroll to drag out, and PLAY in the corner
-    const int px = getWidth() - 12 - 96;
-    playButton.setBounds (px, 10, 96, 54);
-    shot.chip.setBounds (px - 8 - 154, 10, 154, 54);
+    // plate coordinates (860 x 212). Left column: sound card (see cardRect), LOAD / TINK under it.
+    loadButton.setBounds (14, 182, 98, 22);
+    tinkButton.setBounds (118, 182, 104, 22);
+    // right column (x 686 to 850): the scroll to drag out, PLAY and ARM INPUT, then the three layer recorders
+    shot.chip.setBounds (686, 78, 164, 24);
+    playButton.setBounds (686, 106, 79, 26);
+    armButton.setBounds (771, 106, 79, 26);
+    layerButtons[1]->setBounds (686, 154, 48, 24);
+    layerButtons[2]->setBounds (737, 154, 62, 24);
+    layerButtons[3]->setBounds (802, 154, 48, 24);
 }
 
-juce::Rectangle<float> LootMap::lootCard() const
-{
-    return juce::Rectangle<float> (150.0f, 188.0f).withCentre ({ 102.0f, (float) getHeight() * 0.5f + 34.0f });
-}
+juce::Rectangle<float> LootMap::lootCard() const { return { 244.0f, 12.0f, 136.0f, 188.0f }; }
 
-juce::Rectangle<float> LootMap::ladderRect() const
-{
-    return { 200.0f, 82.0f, (float) getWidth() - 214.0f, (float) getHeight() - 96.0f };
-}
+juce::Rectangle<float> LootMap::ladderRect() const { return { 398.0f, 8.0f, 276.0f, 196.0f }; }
 
 juce::String LootMap::soundLabel() const { return shot.hasSound() ? shot.soundName() : juce::String ("Built-in tink"); }
 
@@ -120,6 +346,20 @@ void LootMap::tick()
         shot.pollCaptures (view.captures - layerCaps);
     }
     errorAge += 1.0f / 30.0f;
+
+    // the buttons follow the capture
+    const int st = armState(), slot = armSlot();
+    int loaded = 0;
+    for (int i = 0; i < 4; ++i) loaded |= (slotLoaded (i) ? 1 : 0) << i;
+    if (st != lastArm || slot != lastArmSlot || loaded != lastLoaded)
+    {
+        lastArm = st; lastArmSlot = slot; lastLoaded = loaded;
+        const bool mainArm = st != 0 && slot == 0;
+        armButton.setButtonText (mainArm ? (st == 2 ? "RECORDING" : "DISARM") : "ARM INPUT");
+        armButton.setToggleState (mainArm, juce::dontSendNotification);
+        layerTexts (st);
+        repaint();
+    }
 
     if (view.playCount != lastPlay) { lastPlay = view.playCount; burst = 1.0f; }
     burst *= 0.92f;
@@ -219,7 +459,9 @@ void LootMap::paint (juce::Graphics& g)
     const int rarity = juce::jlimit (0, 4, (int) std::lround (param (pRarity)));
     const auto rc = rarityColour (rarity);
 
-    // the loot card
+    // the loot card, the ladder and the sparkles stay in the middle of the plate (the glow would run over the option lists)
+    g.saveState();
+    g.reduceClipRegion (juce::Rectangle<int> (232, 0, 448, getHeight()));
     const auto card = lootCard();
     glow (g, card.getCentre(), card.getWidth() * (0.7f + 0.5f * burst), rc, 0.1f + 0.35f * burst + 0.08f * (float) rarity);
     g.setColour (skc::panel);
@@ -322,6 +564,19 @@ void LootMap::paint (juce::Graphics& g)
         {
             grimoire::star (g, s.x, s.y, 2.0f + 3.0f * s.life, rc.brighter (0.4f).withAlpha (s.life));
         }
+    g.restoreState();
+
+    // which of the three layers hold your own sound: a lit diamond under its button
+    for (int i = 1; i <= 3; ++i)
+    {
+        const auto bb = layerButtons[(size_t) i]->getBounds().toFloat();
+        const bool on = slotLoaded (i);
+        juce::Path d;
+        d.addQuadrilateral (bb.getCentreX(), bb.getBottom() + 4.0f, bb.getCentreX() + 4.0f, bb.getBottom() + 8.0f,
+                            bb.getCentreX(), bb.getBottom() + 12.0f, bb.getCentreX() - 4.0f, bb.getBottom() + 8.0f);
+        if (on) { g.setColour (rc); g.fillPath (d); }
+        else { g.setColour (skc::border); g.strokePath (d, juce::PathStrokeType (1.0f)); }
+    }
 
     // the sound card
     sk::render::drawSoundCard (g, cardRect(), shot.wave(), shot.soundName(), shot.soundSeconds(), shot.hasSound(), cardHover, dropping, "Built-in tink");
@@ -345,12 +600,12 @@ void LootMap::paint (juce::Graphics& g)
         g.fillEllipse (lr.getX() + 6.0f, lr.getCentreY() - 4.0f, 8.0f, 8.0f);
         g.setColour (skc::text);
         g.setFont (skc::sans (11.0f, true));
-        g.drawText ((view.recording ? juce::String ("RECORDING") : juce::String ("ARMED: HIT THE INPUT")) + targets[juce::jlimit (0, 3, view.armSlot)],
-                    lr.withTrimmedLeft (20.0f), juce::Justification::centredLeft, false);
+        g.drawFittedText ((view.recording ? juce::String ("RECORDING") : juce::String ("ARMED: HIT THE INPUT")) + targets[juce::jlimit (0, 3, view.armSlot)],
+                          lr.withTrimmedLeft (20.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
     }
 
     if (errorAge < 4.0f)
-        infoBox (g, { cardRect().getX(), cardRect().getBottom() + 6.0f, 300.0f, 22.0f }, error, false);
+        infoBox (g, { 398.0f, 6.0f, 276.0f, 22.0f }, error, false);
     endClip (g);
 
     if (dropping)
@@ -361,6 +616,31 @@ void LootMap::paint (juce::Graphics& g)
 }
 
 //==============================================================================
+void LootMap::armLayer (int slot)
+{
+    if (watcher.flag)   // right-click or shift-click: back to the built-in sound
+    {
+        watcher.flag = false;
+        forgetSlot (slot);
+        lastLoaded = -1;
+        return;
+    }
+    typed.sendCommand (cmdArmChime + slot - 1);
+}
+
+void LootMap::layerTexts (int st)
+{
+    static const char* names[4] = { "", "CHIME", "SPARKLE", "SHINE" };
+    for (int i = 1; i <= 3; ++i)
+    {
+        auto& b = *layerButtons[(size_t) i];
+        const bool mine = st != 0 && armSlot() == i;
+        const juce::String t = mine ? (st == 2 ? "REC..." : "ARMED") : juce::String (names[i]);
+        if (b.getButtonText() != t) b.setButtonText (t);
+        b.setToggleState (mine, juce::dontSendNotification);
+    }
+}
+
 void LootMap::browse()
 {
     shot.browse ([safe = juce::Component::SafePointer<LootMap> (this)] (const juce::String& err)
@@ -422,58 +702,58 @@ void LootMap::mouseExit (const juce::MouseEvent&) { cardHover = lootHover = fals
 //==============================================================================
 LootEditor::LootEditor (LootProcessor& p)
     : Editor (p, { "Lo", "ot", "any short sound becomes loot",
-                   "LOOT", "PICKUP AND UI SOUNDS", { "LOOT", "LAYERS", "OUTPUT" }, sk::ui::Emblem::gem, 2, "BOOK II", 2 }),
+                   "LOOT", "PICKUP AND UI SOUNDS", { "LOOT" }, sk::ui::Emblem::gem, 3, "BOOK II", 2, 4 }),
       typed (p), map (p)
 {
     setMap (map);
 
-    knob (pRarity);
-    knob (pSpeed);
-    knob (pChime);
-    knob (pSparkle);
-    knob (pShimmer);
-
-    // LOOT: what it is, how it is tuned, how it is played, and a way to get another take
-    heading (0, "KIND");
-    choices (0, pKind, 4);
-    // (Rarity, Speed, Chime, Sparkle and Shine live on the big knobs only)
-    note (0, "Kind is what the pickup is. The big knobs under the map set how rare it feels (Rarity), how fast it plays (Speed), and how much "
-             "Chime, Sparkle and Shimmer are in it.", 4);
-    heading (0, "TUNING");
-    row (0, pRoot);
-    heading (0, "TRIGGER");
-    choices (0, pTrigger, 2);
-    button (0, "PLAY", [this] { typed.sendCommand (cmdPlay); });
-    heading (0, "ANOTHER TAKE");
-    row (0, pSeed);
-    button (0, "RESEED", [this] { typed.reroll(); });
-
-    // LAYERS: the extra layers, and your own sounds
-    heading (1, "EXTRA LAYERS");
-    row (1, pSub);
-    row (1, pRetro);
-    note (1, "Sub adds a low thump under the pickup. Retro turns it into an 8-bit chirp.", 2);
-    heading (1, "YOUR SOUND");
-    button (1, "LOAD SOUND...", [this] { map.browse(); });
-    armPageButton = button (1, "ARM: NEXT INPUT HIT", [this] { typed.sendCommand (cmdArm); });
-    armPageButton->setTooltip ("Arm, then hit the input: that hit is recorded as your sound. Click again to cancel. (Off while Lock Randomness is on.)");
-    button (1, "USE THE BUILT-IN TINK", [this] { map.forget(); });
-    heading (1, "YOUR OWN LAYERS");
-    static const char* armNames[4] = { "", "ARM: CHIME", "ARM: SPARKLE", "ARM: SHINE" };
-    for (int i = 1; i <= 3; ++i)
+    // ---- the plate: option lists and captions (plate coordinates, 860 x 212)
+    auto list = [this] (int param, int cols, juce::Rectangle<int> r)
     {
-        layerButtons[(size_t) i] = button (1, armNames[i], [this, i] { armLayer (i); });
-        layerButtons[(size_t) i]->addMouseListener (&watcher, false);
-        layerButtons[(size_t) i]->setTooltip ("Arm, then hit the input: that hit is recorded and replaces this layer's built-in sound. "
-                                              "Click again to cancel. Right-click (or shift-click) goes back to the built-in sound.");
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    plate (std::make_unique<Caption> ("KIND"),   { 18, 6, 200, 18 });
+    list (pKind, 2, { 14, 24, 208, 104 });                                  // two columns of four: Coin Gem / Level Up Menu / Power-Up Heal / Unlock Error
+    plate (std::make_unique<Caption> ("TRIGGER"), { 690, 6, 130, 18 });
+    list (pTrigger, 1, { 686, 24, 164, 48 });
+    plate (std::make_unique<Caption> ("OWN LAYERS"), { 690, 134, 150, 18 });
+    {
+        auto gear = std::make_unique<GearButton>();
+        gear->setTooltip ("More: Width, headphones (binaural), LFE send, lock randomness and RESEED (another take).");
+        gear->onClick = [this] { openExtras(); };
+        gearButton = plate (std::move (gear), { 830, 5, 22, 22 });
     }
 
-    heading (2, "OUTPUT");
-    row (2, pWidth);
-    row (2, pDry);
-    row (2, pOutput);
-    row (2, pCeiling);
-    outputSection (2);
+    // ---- the row of four cards (78 px header and picture, dial = diameter + 46, rows 33, 46 px foot, card 308)
+    constexpr int d = 56;
+    auto P = [this] (int i) { return typed.getParam (i); };
+    auto kc = [this] { return kindLook (kindIndex (typed.getParam (pKind))); };
+
+    wideCard (0, "THE FIND", "what it is worth", [P] (juce::Graphics& g, juce::Rectangle<float> r)
+              { const int ra = juce::jlimit (0, 4, juce::roundToInt (P (pRarity))); artFind (g, r, rarityColour (ra), ra, P (pRoot), P (pSpeed)); });
+    dial (0, pRarity, "Rarity", d);
+    row (0, pRoot, "Root");
+    row (0, pSpeed, "Step");
+
+    wideCard (0, "THE BODY", "your sound", [P, kc] (juce::Graphics& g, juce::Rectangle<float> r)
+              { const auto l = kc(); artBody (g, r, l.accent, l.second, P (pSeed), P (pSub), P (pRetro)); });
+    dial (0, pSeed, "Your Sound", d);
+    row (0, pSub, "Thump");
+    row (0, pRetro, "8-Bit");
+
+    wideCard (0, "THE GLINT", "chime and shine", [P, kc] (juce::Graphics& g, juce::Rectangle<float> r)
+              { const auto l = kc(); artGlint (g, r, l.accent, l.second, P (pSparkle), P (pChime), P (pShimmer)); });
+    dial (0, pSparkle, "Sparkle", d);
+    row (0, pChime, "Chime");
+    row (0, pShimmer, "Shine");
+
+    wideCard (0, "THE SEAL", "what leaves", [P, kc] (juce::Graphics& g, juce::Rectangle<float> r)
+              { artSeal (g, r, kc().accent, P (pOutput), P (pDry), P (pCeiling)); });
+    dial (0, pOutput, "Loot Level", d);
+    row (0, pDry, "Dry Input");
+    row (0, pCeiling, "Ceiling");
 
     finish();
     lastEl = kindIndex (typed.getParam (pKind));
@@ -481,35 +761,10 @@ LootEditor::LootEditor (LootProcessor& p)
     repaintAll (*this);
 }
 
-void LootEditor::armLayer (int slot)
+void LootEditor::openExtras()
 {
-    if (watcher.flag)   // right-click or shift-click: back to the built-in sound
-    {
-        watcher.flag = false;
-        map.forgetSlot (slot);
-        lastLoaded = -1;
-        return;
-    }
-    typed.sendCommand (cmdArmChime + slot - 1);
-}
-
-void LootEditor::layerTexts (int st)
-{
-    static const char* names[4] = { "", "CHIME", "SPARKLE", "SHINE" };
-    for (int i = 1; i <= 3; ++i)
-    {
-        const bool mine = st != 0 && map.armSlot() == i;
-        juce::String t;
-        if (mine) t = st == 2 ? "RECORDING..." : "ARMED, PLAY A SOUND";
-        else if (map.slotLoaded (i))
-        {
-            const auto n = map.slotName (i);
-            t = juce::String (names[i]) + ": " + (n.isNotEmpty() && n != "Recorded" ? n.toUpperCase().substring (0, 18) : juce::String ("RECORDED"));
-        }
-        else t = juce::String ("ARM: ") + names[i];
-        if (layerButtons[(size_t) i]->getButtonText() != t) layerButtons[(size_t) i]->setButtonText (t);
-        layerButtons[(size_t) i]->setToggleState (mine, juce::dontSendNotification);
-    }
+    if (gearButton == nullptr) return;
+    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), gearButton->getBounds(), this);
 }
 
 void LootEditor::tick()
@@ -522,18 +777,6 @@ void LootEditor::tick()
         applyKind (k);
         repaintAll (*this);
     }
-    const int st = map.armState();
-    const int slot = map.armSlot();
-    int loaded = 0;
-    for (int i = 0; i < 4; ++i) loaded |= (map.slotLoaded (i) ? 1 : 0) << i;
-    if (st != lastArm || slot != lastArmSlot || loaded != lastLoaded)
-    {
-        lastArm = st; lastArmSlot = slot; lastLoaded = loaded;
-        const bool main = st != 0 && slot == 0;
-        armPageButton->setButtonText (st != 0 && main ? (st == 2 ? "RECORDING..." : "ARMED... CLICK TO CANCEL") : "ARM: NEXT INPUT HIT");
-        armPageButton->setToggleState (main, juce::dontSendNotification);
-    }
-    layerTexts (st);
 }
 
 void LootEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
