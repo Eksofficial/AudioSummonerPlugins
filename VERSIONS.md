@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.5.0 |
 | | | Plate | 1.4.0 |
 | | | Undercroft | 1.3.0 |
-| | | Conflux | 1.9.0 |
+| | | Conflux | 1.10.0 |
 | | | Vessel | 1.3.0 |
 | DownmixCheck | 1.2.0 | Behemoth | 1.8.0 |
 | Loudmark | 1.3.0 | Sporedom | 1.4.0 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.7.0 | | |
 
 ## Changelog
+
+### Conflux 1.10.0: the family marks, lightly (2026-11-12, not built or auditioned yet)
+Conflux keeps its own window (the ritual ring, the teal and violet ground, the gold line): it is a different kind of window from the kit's, so it does not take the Hand frame. Two small changes: each discipline in the Codex tray is now a card (chamfered corners, a hairline in the discipline's colour), and the gold brackets round the content area carry the family's corner dot. No parameters or sound changed.
 
 ### Lich 1.11.0, Harbinger 1.9.0: the layers as a hand (2026-11-12, not built or auditioned yet)
 - **Lich 1.11.0**: a new CHAIN tab (the seventh): the signal chain at a glance, with the input, the creature, the twelve modules (Growl, Sub, Doubles, Harmony, Spirit, Chorus, Tremble, Hex, Grave Echo, Second Voice, Pre-whisper, Possession) each with a dot, an amount bar and its value or "off", then Mix and Output. Click a row to jump to the page that holds it. No parameters changed.

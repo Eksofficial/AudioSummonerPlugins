@@ -276,6 +276,28 @@ void Codex::paint (juce::Graphics& g)
         int placedD[4] = {}, totalD[4] = {};
         for (int inv = 0; inv < kNumInv; ++inv) { ++totalD[look::disciplineOf (inv)]; if (panel.lay.at[inv] >= 0) ++placedD[look::disciplineOf (inv)]; }
 
+        // each discipline is a card (the family's card shape: chamfered corners, a hairline in the discipline's colour)
+        {
+            int first = -1;
+            for (size_t i = 0; i <= entries.size(); ++i)
+            {
+                if (i < entries.size() && entries[i].kind != 0) continue;
+                if (first >= 0)
+                {
+                    const float y0 = area.getY() + entries[(size_t) first].y - scroll, y1 = area.getY() + entries[i - 1].y + entries[i - 1].h - scroll + 1.0f;
+                    const float x0 = 3.0f, x1 = w - 3.0f, k = 3.0f;
+                    juce::Path card;
+                    card.startNewSubPath (x0 + k, y0); card.lineTo (x1 - k, y0); card.lineTo (x1, y0 + k); card.lineTo (x1, y1 - k); card.lineTo (x1 - k, y1);
+                    card.lineTo (x0 + k, y1); card.lineTo (x0, y1 - k); card.lineTo (x0, y0 + k); card.closeSubPath();
+                    g.setColour (juce::Colours::white.withAlpha (0.025f));
+                    g.fillPath (card);
+                    g.setColour (look::disciplineColour (entries[(size_t) first].disc).withAlpha (0.28f));
+                    g.strokePath (card, juce::PathStrokeType (1.0f));
+                }
+                first = i < entries.size() ? (int) i : -1;
+            }
+        }
+
         for (size_t i = 0; i < entries.size(); ++i)
         {
             const auto& e = entries[i];
@@ -2135,6 +2157,7 @@ void ConfluxEditor::buildBackground (float scale)
         const float dx = (i & 1) ? -L : L, dy = (i & 2) ? -L : L;
         g.drawLine (x, y, x + dx, y, 1.0f);
         g.drawLine (x, y, x, y + dy, 1.0f);
+        g.fillRect (x + dx * 0.33f - 1.5f, y + dy * 0.33f - 1.5f, 3.0f, 3.0f);   // the family's corner dot
     }
     g.setColour (look::kLine.withAlpha (0.8f));
     g.drawRect (0, 0, kW, kH, 1);
