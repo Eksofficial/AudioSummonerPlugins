@@ -2213,6 +2213,8 @@ namespace sk::ui
             return false;
         }
 
+        double lastParamSum = 0.0;
+
         void timerCallback() override
         {
             trackUndo();
@@ -2226,6 +2228,13 @@ namespace sk::ui
                 headphonesRow->setInterceptsMouseClicks (! surround, ! surround);
             }
             tick();
+            if (skc::wideHand)
+            {
+                // the pictures on the cards follow the settings: repaint the row when any value moved
+                double sum = 0.0;
+                for (int i = 0; i < proc.numParams(); ++i) sum += (double) proc.getParam (i) * (1.0 + 0.0001 * (double) i);
+                if (sum != lastParamSum) { lastParamSum = sum; repaint (0, kPosterY - 4, kW, kH - kPosterY + 4); }
+            }
             repaint (0, footY - 6, kW, kH - footY + 6);
         }
 
