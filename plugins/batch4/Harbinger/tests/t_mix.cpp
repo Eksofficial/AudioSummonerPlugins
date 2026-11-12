@@ -7,7 +7,7 @@ static const double SR = 48000.0;
 static int fails = 0;
 #define CHECK(c, ...) do { if (! (c)) { ++fails; std::printf ("FAIL: "); std::printf (__VA_ARGS__); std::printf ("\n"); } } while (0)
 
-static_assert (mixParam (0, mxMute) == pMixFirst && mixParam (kMixLayers - 1, mxSolo) == pMixKeepLast && mixParam (kMixLayers - 1, mxLevel) == pMixLast && pMixLast == kNumParams - 1, "mixer params");
+static_assert (mixParam (0, mxMute) == pMixFirst && mixParam (kMixLayers - 1, mxSolo) == pMixKeepLast && mixParam (kMixLayers - 1, mxLevel) == pMixLast, "mixer params");
 
 static std::vector<float> defaults() { std::vector<float> p ((size_t) kNumParams); for (int i = 0; i < kNumParams; ++i) p[(size_t) i] = kParams[i].def; return p; }
 static RenderOut render (const std::vector<float>& p, unsigned int mask = ~0u) { RenderOut r; renderFile (p, 7, SR, 0, 120.0, {}, {}, nullptr, r, mask); return r; }

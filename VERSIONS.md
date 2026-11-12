@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 2.7.2 | Corruption | 1.6.0 |
 | Inferno | 1.5.1 | Congregation | 1.7.0 |
 | Liturgy | 1.4.1 | Ono | 1.5.0 |
-| Harbinger | 1.10.0 | Grindstone | 1.5.0 |
+| Harbinger | 1.11.0 | Grindstone | 1.5.0 |
 | | | Tongues | 1.5.0 |
 | | | Ouroboros | 1.6.0 |
 | | | Farcall | 1.7.0 |
@@ -84,6 +84,10 @@ Castbound is the first plugin on the kit's new wide Hand (`EditorSpec::frame = 3
 - **Drag-out:** a "DRAG TRANSITION TO DAW" chip renders your sound (or the drone) through Portal with the transition parameters (stereo; binaural when Headphones is on; 5.1 and 7.1 files are not possible with the kit's WAV writer; 60 s cap including the tail).
 - **Window:** five tabs (CROSSING, PORTAL, WORLD, SOUND, OUTPUT); the map's top row is the sound card, the drag chip and one CROSS button, with a curve plot and the length along the bottom. 8 new presets: Gate Slam, Burning Riser, Drowned Cut, Mirror Flip, Void Fade Out, There and Back, Return to the Light, Eight Bar Ascent.
 - New parameters, all appended: `tlen`, `tunit`, `tbars`, `tcurve`, `tdir`, `starthost`, `source`, `soundloop`, `renderbin` (hidden, render only). Sessions and presets load as before. Kit: `OneShot::touch()` in `SkRender.h` (three lines, nothing else changes). Offline tests `tests/t_transition.cpp` (75 runs: 5 realms, 5 curves, 3 directions; no NaN, end values, lengths, seeds, presets) and the old `t_cross.cpp` pass.
+
+### Harbinger 1.11.0: synth-style generators, build shapes per Character, Hit kinds, loudness target (2026-11-12, engine only, no screens yet, not built or auditioned)
+- **Engine:** every lane has its own synth-style parameters (defaults are bit-identical to 1.10), each Character has its own build shape (Cinematic unchanged; the other five now build differently, so their renders change), a Hit kind (Slam is the default), and a loudness target with final limiter and tail trim (`HarbingerLoud.h`).
+- **Tests:** `t_golden` (every Character bit-identical with the new shapes off; Cinematic identical with them on), `t_shapes`, `t_design`, `t_loud`, `t_mix`; `t_harbinger` runs with the 1.0.0 shapes. The pages for these controls come next.
 
 ### Harbinger 1.10.0: mute, solo and level per layer; four calmer pages (2026-11-12, not built or auditioned yet)
 - **Mute, Solo and Level for all 14 layers** (10 lanes and Synths A to D): 42 new parameters appended after `synD_time` (`noise_mute`, `noise_solo`, `noise_level` ... `synD_level`; Level -24 to +6 dB). If anything is soloed only the soloed layers sound (solo beats mute); a solo on a Synth whose source is Off is ignored; the gap wash and Own sound are silent under any solo. Muting skips no random draws, so the other layers are bit-identical with and without a mute (tested over all 14 layers in stereo and 7.1). The render, the audition and the dragged file all honour them. Existing parameter ids and order are unchanged, so sessions load.

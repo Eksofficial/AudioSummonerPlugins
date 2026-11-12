@@ -26,6 +26,7 @@
 #include "SkShepard.h"
 #include "SkCapture.h"
 #include "HarbingerParams.h"
+#include "HarbingerLoud.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -156,6 +157,99 @@ namespace hrb
     // mixer layer (0..13, see kMixNames) -> engine layer
     inline constexpr int kMixToLayer[kMixLayers] = { LNoise, LShep, LPulse, LRev, LSub, LScrape, LBoom, LCrack, LBody, LTail, LSyn0, LSyn1, LSyn2, LSyn3 };
 
+    // The generator design (1.6): every lane's synth-like settings. Defaults = the composed 1.5 sound exactly.
+    // Offsets are added to / scales multiplied with the Character's own values, so 0 / 1.0 change nothing.
+    struct Design
+    {
+        double nColor = 0, nCut1 = 0, nCut2 = 0, nRes = 0, nCurve = 0, nOrbit = 0, nDrive = 0;                  // noise sweep (colour -1..1, oct, oct, -1..1 ...)
+        int shV = 6; double shSpacing = 1, shClimb = 1, shWave = 0, shAccel = 0, shTilt = 0, shPartner = 1, shInterval = 0;
+        int puKind = 0; double puR1 = 0, puR2 = 0, puCurve = 0, puPitch = 0, puDecay = 1, puDrop = 2, puDrive = 0;
+        double rvSize = 1.5, rvDecay = 1, rvLen = 1, rvTone = 0, rvDamp = 0, rvThump = 1, rvPitch = 60, rvCurve = 0;
+        double sbF1 = 32, sbF2 = 54, sbCurve = 1.5, sbRise = 0, sbHarm = 1, sbShape = 0, sbDrive = 0;
+        double scPitch = 0, scClimb = 1, scGrit = 0, scSpeed = 0, scRes = 1, scMetal = 1, scGate = 1, scDrive = 0;
+        double bmF1 = 0, bmF2 = 0, bmDropT = 1, bmDecay = 1, bmClick = 0, bmHarm = 1, bmSat = 0;
+        double crLen = 1, crBright = 0, crColor = 0, crSnap = 0, crBody = 1, crBurst = 1, crDrive = 0;
+        int bdMat = 0, bdModes = 10; double bdPitch = 0, bdDecay = 1, bdDamp = 1, bdStretch = 1, bdBlend = 0, bdSoft = 0;
+        double tlSize = 1, tlDecay = 1, tlDamp = 0, tlPre = 0, tlDiffuse = 0.55, tlHpf = 140, tlMod = 1, tlBloom = 1;
+        // from the Hit kind (not parameters of their own)
+        int hitKind = 0;
+        double bmLevel = 1, crLevel = 1, bdLevel = 1, tlLevel = 1, lfeMul = 1, stinger = 0;
+    };
+
+    inline Design designFromParams (const float* p)
+    {
+        Design d;
+        auto f = [&] (int i) { return (double) p[i]; };
+        auto pc = [&] (int i) { return f (i) / 100.0; };
+        auto ci = [] (double v, int lo, int hi) { return std::max (lo, std::min (hi, (int) std::lround (v))); };
+        d.nColor = pc (pNoiseColor); d.nCut1 = f (pNoiseCut1); d.nCut2 = f (pNoiseCut2); d.nRes = pc (pNoiseRes); d.nCurve = pc (pNoiseCurve); d.nOrbit = pc (pNoiseOrbit); d.nDrive = pc (pNoiseDrive);
+        d.shV = ci (f (pShepVoices), 3, 8); d.shSpacing = pc (pShepSpacing); d.shClimb = pc (pShepClimb); d.shWave = pc (pShepWave); d.shAccel = pc (pShepAccel);
+        d.shTilt = pc (pShepTilt); d.shPartner = pc (pShepPartner); d.shInterval = f (pShepInterval);
+        d.puKind = ci (f (pPulseKind), 0, 4); d.puR1 = f (pPulseRate1); d.puR2 = f (pPulseRate2); d.puCurve = pc (pPulseCurve); d.puPitch = f (pPulsePitch);
+        d.puDecay = pc (pPulseDecay); d.puDrop = f (pPulseDrop); d.puDrive = pc (pPulseDrive);
+        d.rvSize = f (pRevSize); d.rvDecay = pc (pRevDecay); d.rvLen = pc (pRevLength); d.rvTone = f (pRevTone); d.rvDamp = f (pRevDamp);
+        d.rvThump = pc (pRevThump); d.rvPitch = f (pRevPitch); d.rvCurve = pc (pRevCurve);
+        d.sbF1 = f (pSubF1); d.sbF2 = f (pSubF2); d.sbCurve = f (pSubCurve); d.sbRise = pc (pSubRise); d.sbHarm = pc (pSubHarm); d.sbShape = pc (pSubShape); d.sbDrive = pc (pSubDrive);
+        d.scPitch = f (pScrapePitch); d.scClimb = pc (pScrapeClimb); d.scGrit = pc (pScrapeGrit); d.scSpeed = pc (pScrapeSpeed); d.scRes = pc (pScrapeRes);
+        d.scMetal = pc (pScrapeMetal); d.scGate = pc (pScrapeGate); d.scDrive = pc (pScrapeDrive);
+        d.bmF1 = f (pBoomF1); d.bmF2 = f (pBoomF2); d.bmDropT = pc (pBoomDropTime); d.bmDecay = pc (pBoomDecay); d.bmClick = pc (pBoomClick); d.bmHarm = pc (pBoomHarm); d.bmSat = pc (pBoomSat);
+        d.crLen = pc (pCrackLen); d.crBright = f (pCrackBright); d.crColor = pc (pCrackColor); d.crSnap = pc (pCrackSnap); d.crBody = pc (pCrackBody); d.crBurst = pc (pCrackBurst); d.crDrive = pc (pCrackDrive);
+        d.bdMat = ci (f (pBodyMaterial), 0, 4); d.bdPitch = f (pBodyPitch); d.bdDecay = pc (pBodyDecay); d.bdDamp = pc (pBodyDamp); d.bdStretch = pc (pBodyStretch);
+        d.bdBlend = pc (pBodyBlend); d.bdSoft = pc (pBodySoft); d.bdModes = ci (f (pBodyModes), 2, 10);
+        d.tlSize = pc (pTailSize); d.tlDecay = pc (pTailDecay); d.tlDamp = f (pTailDamp); d.tlPre = f (pTailPre); d.tlDiffuse = pc (pTailDiffuse);
+        d.tlHpf = f (pTailHpf); d.tlMod = pc (pTailMod); d.tlBloom = pc (pTailBloom);
+        d.hitKind = ci (f (pHitKind), 0, 4);
+        return d;
+    }
+
+    // Hit kind: re-balances the hit by changing the effective design values (Slam changes nothing).
+    inline void applyHitKind (Design& d)
+    {
+        switch (d.hitKind)
+        {
+            case 1:     // Impact: shorter, punchier, more crack, less sub
+                d.bmLevel *= 0.8; d.bmDecay *= 0.5; d.bmDropT *= 0.6; d.bmF1 += 3.0; d.bmClick = std::max (d.bmClick, 0.3);
+                d.crLevel *= 1.5; d.crLen *= 1.2; d.crSnap = std::max (d.crSnap, 0.5); d.bdLevel *= 0.8; d.bdDecay *= 0.6; d.tlLevel *= 0.8; d.lfeMul *= 0.6;
+                break;
+            case 2:     // Rumble: long, low, little crack, a long body
+                d.bmF1 -= 5.0; d.bmF2 -= 3.0; d.bmDecay *= 2.4; d.bmDropT *= 1.8; d.bmHarm *= 0.5; d.crLevel *= 0.25; d.crLen *= 0.8;
+                d.bdDecay *= 2.2; d.bdPitch -= 5.0; d.bdLevel *= 1.1; d.tlDecay *= 1.2; d.tlLevel *= 1.1; d.lfeMul *= 1.2;
+                break;
+            case 3:     // Stinger: a high, bright, metallic ring over a short boom
+                d.bmLevel *= 0.7; d.bmDecay *= 0.45; d.bmDropT *= 0.6; d.bmF1 += 7.0; d.bmF2 += 5.0; if (d.bdMat == 0) d.bdMat = 2;   // Metal
+                d.bdPitch += 7.0; d.bdDecay *= 0.8; d.crBright += 0.4; d.crLevel *= 1.2; d.stinger = 1.0; d.tlLevel *= 1.1; d.lfeMul *= 0.6;
+                break;
+            case 4:     // Silence then drop: a dry gap, then a heavy sub drop and no crack
+                d.crLevel = 0.0; d.crBurst = 0.0; d.bmLevel *= 1.3; d.bmF1 += 7.0; d.bmF2 -= 3.0; d.bmDropT *= 2.0; d.bmDecay *= 1.4;
+                d.bmSat = std::max (d.bmSat, 0.35); d.bdLevel *= 0.6; d.bdPitch -= 3.0; d.tlLevel *= 0.6; d.lfeMul *= 1.4;
+                break;
+            default: break;
+        }
+    }
+
+    // what each build shape does to the hit (on top of the Hit kind): Horror's boom is lower and wrong, Fantasy opens with a chime,
+    // Sci-fi's edges are harder, Bass Drop's drop is heavier. (Cinematic and Epic Drums keep the composed hit.)
+    inline void applyShape (Design& d, int shape)
+    {
+        switch (shape)
+        {
+            case 1: d.bmF1 -= 3.0; d.bmF2 -= 2.0; d.bmDecay *= 1.2; d.bmHarm *= 1.3; d.crBody *= 0.7; break;
+            case 2: d.stinger = std::max (d.stinger, 0.8); d.crBright += 0.2; break;
+            case 3: d.bmSat = std::max (d.bmSat, 0.3); d.crSnap = std::max (d.crSnap, 0.3); break;
+            case 5: d.bmLevel *= 1.2; d.bmDropT *= 1.8; d.bmDecay *= 1.3; d.bmSat = std::max (d.bmSat, 0.2); d.bdLevel *= 0.7; d.crLevel *= 0.8; d.lfeMul *= 1.2; break;
+            default: break;
+        }
+    }
+
+    // saturation: tanh, normalised so a full-scale input stays full scale. d 0..1 (0 = bypass, never called)
+    inline double driveSat (double x, double d) { const double g = 1.0 + 7.0 * d; return std::tanh (g * x) / std::tanh (g); }
+    // the same around a reference level (for signals that are not normalised)
+    inline double driveRef (double x, double ref, double d) { if (d <= 0.0 || ref < 1.0e-9) return x; return ref * driveSat (x / ref, d); }
+
+    // Build shapes (1.6): Horror, Fantasy, Sci-fi, Epic Drums and Bass Drop each shape the rise differently (Cinematic is the reference and never changes).
+    // Tests set this to get the 1.5 sound of every Character back, to prove that nothing else moved.
+    inline bool gLegacyShapes = false;
+
     struct Spec
     {
         // per engine layer: 0 = silent (muted, or not soloed while something is), else the Level as a linear gain.
@@ -167,10 +261,13 @@ namespace hrb
         double intensity = 0.75, bright = 0.0, weight = 0.6, spread = 1.0, ownMix = 0.7;
         double lfeAmt = 0.5;
         int character = 0;
+        int shape = 0;                  // the build shape: the Character's index, or 0 (Cinematic: none)
+        double gridBpm = 120.0;         // Epic Drums: the tempo of the hit grid (the host's in Bars mode, 120 in Seconds mode)
         unsigned int seed = 1;
         // the Synth layers: your own sound design in the render
         struct Syn { int source = 0, when = 0, filter = 1; double level = 0.3, cut1 = 300, cut2 = 6000, res = 0.25, p1 = 110, p2 = 440, angle = 0, time = 1.5; };
         Syn syn[kSynths];
+        Design design;
     };
 
     // bpm: the host tempo (for Length in bars)
@@ -178,6 +275,8 @@ namespace hrb
     {
         Spec s;
         s.character = std::max (0, std::min (5, (int) std::lround (p[pCharacter])));
+        s.shape = gLegacyShapes ? 0 : s.character;
+        s.gridBpm = p[pLenMode] > 0.5f ? std::max (20.0, std::min (400.0, bpm)) : 120.0;
         if (p[pLenMode] > 0.5f) s.lengthSec = std::round (p[pBars]) * 4.0 * 60.0 / std::max (20.0, std::min (400.0, bpm));
         else s.lengthSec = p[pSeconds];
         s.lengthSec = clampd (s.lengthSec, 0.5, 30.0);
@@ -190,6 +289,10 @@ namespace hrb
         s.spread = clampd (p[pSpread] * 0.01, 0.0, 1.0);
         s.ownMix = clampd (p[pOwn] * 0.01, 0.0, 1.0);
         s.routes = routesFromParams (p);
+        s.design = designFromParams (p);
+        if (s.design.hitKind == 4) s.gapSec = std::min (std::max (s.gapSec, 0.12), s.lengthSec * 0.6);      // Silence then drop: always a gap
+        applyHitKind (s.design);
+        applyShape (s.design, s.shape);
         for (int k = 0; k < kSynths; ++k)
         {
             auto& y = s.syn[k];
@@ -215,12 +318,20 @@ namespace hrb
     }
 
     //==========================================================================
+    // noise colour: c -1..1 (0 = white, never called), lp is a per-source state
+    inline double colourise (double x, double c, double& lp)
+    {
+        lp += 0.12 * (x - lp);
+        if (c < 0.0) return (1.0 + c) * x + (-c) * lp * 3.5;      // towards pink / brown (the low-passed noise, level-matched)
+        return (1.0 - c) * x + c * (x - lp) * 1.05;               // towards blue / thin
+    }
+
     class Core
     {
     public:
         static constexpr int kCtl = 32;
         static constexpr double kRevMaxSec = 4.0;
-        static constexpr int kPulseVoices = 10, kShepV = 6, kModes = 10;
+        static constexpr int kPulseVoices = 10, kShepMax = 8, kModes = 10, kXV = 8, kMaxHits = 512;
 
         void prepare (double sampleRate)
         {
@@ -233,6 +344,7 @@ namespace hrb
             revPlay.assign ((size_t) (8 * revCap), 0.0f);
             revPrep.assign ((size_t) (8 * revCap), 0.0f);
             fdnT.prepare (sr, 2.5, 99u);
+            preBuf.assign ((size_t) (0.26 * sr) + 8, 0.0);
             fdnR.prepare (sr, 2.5, 77u);
             lfeA.lowpass (sr, 100.0, 0.7071); lfeB.lowpass (sr, 100.0, 0.7071);
             sendHp.highpass (sr, 140.0, 0.7071);
@@ -260,6 +372,8 @@ namespace hrb
             unsigned int h = 2166136261u;
             auto mix = [&h] (double v) { const long long q = (long long) std::llround (v * 1000.0); h = (h ^ (unsigned int) (q & 0xffffffff)) * 16777619u; h = (h ^ (unsigned int) (q >> 32)) * 16777619u; };
             mix (s.character); mix (lenSecEff); mix (s.gapSec); mix (s.bright); mix (s.seed); mix (s.weight);
+            const Design& d = s.design;
+            mix (d.rvSize); mix (d.rvDecay); mix (d.rvLen); mix (d.rvTone); mix (d.rvDamp); mix (d.rvThump); mix (d.rvPitch);
             return h;
         }
 
@@ -268,18 +382,20 @@ namespace hrb
             pSpec = s;
             pKey = prepKey (s, s.lengthSec);
             const int Lb = std::max (1, (int) std::lround ((s.lengthSec - s.gapSec) * sr));
-            pR = std::max (2048, std::min (Lb, (int) (kRevMaxSec * sr)));
+            const Design& D = s.design;
+            const int LbRev = D.rvLen >= 0.9999 ? Lb : std::max (1, (int) std::lround (Lb * D.rvLen));
+            pR = std::max (2048, std::min (LbRev, (int) (kRevMaxSec * sr)));
             pPos = 0;
             const CharDef& c = kChars[s.character];
-            const double rt = std::max (0.25, pR / sr * 0.72);
+            const double rt = std::max (0.25, pR / sr * 0.72 * D.rvDecay);
             fdnR.prepare (sr, 2.5, 77u + s.seed % 1000u);
-            fdnR.set (1.5, rt, clampd (c.revDamp * std::pow (2.0, s.bright * 0.5), 1500.0, 16000.0), 1.0);
+            fdnR.set (D.rvSize, rt, clampd (c.revDamp * std::pow (2.0, s.bright * 0.5 + D.rvDamp), 1500.0, 16000.0), 1.0);
             fdnR.setDiffusion (0.6);
             pRng.seed (s.seed * 7919u + 13u);
             // exciter: a noise burst (cymbal bright, or a dark rumble) with a low thump
             pEx.reset();
-            if (c.revHp > 0) pEx.highpass (sr, c.revHp * std::pow (2.0, s.bright * 0.6), 0.7071);
-            else pEx.lowpass (sr, -c.revHp * std::pow (2.0, s.bright * 0.6), 0.7071);
+            if (c.revHp > 0) pEx.highpass (sr, c.revHp * std::pow (2.0, s.bright * 0.6 + D.rvTone), 0.7071);
+            else pEx.lowpass (sr, -c.revHp * std::pow (2.0, s.bright * 0.6 + D.rvTone), 0.7071);
             pTh = 0.0;
             pPrepKeyReady = false;
             pBusy = true;
@@ -297,7 +413,7 @@ namespace hrb
                 const double t = pPos / sr;
                 if (t < 0.04) x += pEx.process (pRng.bip()) * (1.0 - t / 0.04) * 1.6;
                 else pEx.process (0.0);
-                x += std::sin (sk::twoPi * (60.0 + 40.0 * std::exp (-t * 30.0)) * t) * std::exp (-t / 0.12) * 0.7 * (0.4 + pSpec.weight);
+                x += std::sin (sk::twoPi * (pSpec.design.rvPitch + 40.0 * std::exp (-t * 30.0)) * t) * std::exp (-t / 0.12) * 0.7 * (0.4 + pSpec.weight) * pSpec.design.rvThump;
                 (void) c;
                 double o[8], l, r;
                 fdnR.processMulti (x * 0.5, o, l, r);
@@ -341,6 +457,7 @@ namespace hrb
             revR = pReadyR;
 
             sp = s;
+            const Design& D = sp.design;
             for (int k = 0; k < kSynths; ++k) { syn[k].ph = 0.0; syn[k].ic1 = syn[k].ic2 = 0.0; syn[k].pos = 0.0; syn[k].rng.seed (s.seed * 31u + (unsigned) k * 7919u + 5u); }
             ch = &kChars[s.character];
             const CharDef& c = *ch;
@@ -375,14 +492,16 @@ namespace hrb
             for (auto& p : curN) p = Pan(); for (auto& p : tgtN) p = Pan();
             snapN = true;
             // Shepard
-            for (int k = 0; k < 2 * kShepV; ++k) { shPh[k] = seedR.uni(); shAmp[k] = 0.0; shAmpT[k] = 0.0; shF[k] = 100.0; curS[k] = Pan(); tgtS[k] = Pan(); }
+            for (int k = 0; k < 2 * kShepMax; ++k) { shPh[k] = 0.0; shAmp[k] = 0.0; shAmpT[k] = 0.0; shF[k] = 100.0; curS[k] = Pan(); tgtS[k] = Pan(); }
+            for (int d = 0; d < 12; ++d) shPh[d < 6 ? d : kShepMax + (d - 6)] = seedR.uni();      // (the same twelve draws as ever, in the same order)
+            for (int k = 6; k < kShepMax; ++k) { shPh[k] = std::fmod (0.618034 * (k + 1), 1.0); shPh[kShepMax + k] = std::fmod (0.381966 * (k + 1), 1.0); }
             snapS = true;
             // pulses
             for (auto& v : pv) v.on = false;
             pPhase = 0.9; pCount = 0;
             // scrape
             const double sr6[4] = { 1.0, 2.32, 3.97, 6.11 };
-            for (int i = 0; i < 4; ++i) { scRatio[i] = sr6[i]; scRes[i].reset(); }
+            for (int i = 0; i < 4; ++i) { scRatio[i] = D.scMetal == 1.0 ? sr6[i] : 1.0 + (sr6[i] - 1.0) * D.scMetal; scRes[i].reset(); }
             scPh = seedR.uni() * 6.28; scDrift.set (sr / kCtl, 0.8); scDrift.v = 0.5; scDrift.target = 0.5; scDrift.timer = 0.0;
             scMod = 0.0; curSc = Pan(); tgtSc = Pan(); snapSc = true;
             // sub
@@ -393,25 +512,48 @@ namespace hrb
             for (auto& l : lpIn) l.s = 0.0; for (auto& l : lpIn) l.c = sk::lpCoef (1800.0 * bf, sr);
             // hit
             boomPh = 0.0; boomA = 0.0; boomAtt = 1.0;
-            boomF = c.boomF0 * std::pow (2.0, -0.35 * s.weight); boomFEnd = c.boomF1 * std::pow (2.0, -0.25 * s.weight);
-            boomFDecay = std::exp (-1.0 / ((0.06 + 0.09 * s.weight) * sr));
-            boomADecay = std::exp (-1.0 / ((0.28 + 0.9 * s.weight) * c.boomDecay * sr));
+            boomF = c.boomF0 * std::pow (2.0, -0.35 * s.weight) * std::pow (2.0, D.bmF1 / 12.0); boomFEnd = c.boomF1 * std::pow (2.0, -0.25 * s.weight) * std::pow (2.0, D.bmF2 / 12.0);
+            boomFDecay = std::exp (-1.0 / ((0.06 + 0.09 * s.weight) * D.bmDropT * sr));
+            boomADecay = std::exp (-1.0 / ((0.28 + 0.9 * s.weight) * c.boomDecay * D.bmDecay * sr));
+            boomPh2 = 0.0;
+            for (int k = 0; k < kXV; ++k) { xPh[k] = std::fmod (0.7071 * (k + 1), 1.0); xAmp[k] = 0.0; xAmpT[k] = 0.0; xF[k] = 200.0; xW2[k] = 0.0; xCur[k] = Pan(); xTgt[k] = Pan(); }
+            snapX = true;
+            for (int k = 0; k < 2; ++k) { nHold[k] = 0.0; nCnt[k] = 0; }
+            for (int k = 0; k < sk::MaxV; ++k) { crHold[k] = 0.0; crCnt[k] = 0; }
+            buildHitGrid (s);
+            clkE = 1.0; clkLp = 0.0; clkRng.seed (s.seed * 40503u + 99u); exLp = 0.0;
+            clkD = std::exp (-1.0 / (0.0015 * sr));
+            {
+                static const double rat[6] = { 1.0, 1.47, 2.09, 2.56, 3.19, 3.87 }, dcy[6] = { 1.3, 1.1, 0.9, 0.7, 0.55, 0.4 };
+                const double base = 2300.0 * std::pow (2.0, s.bright * 0.5);
+                for (int m = 0; m < 6; ++m)
+                {
+                    const double rr = std::exp (-6.9078 / (dcy[m] * sr));
+                    stingRes[m].set (sr, std::min (base * rat[m], 0.44 * sr), dcy[m], 0.1 / (2.0 * (1.0 - rr)) / (1.0 + 0.3 * m));      // (an impulse excites it, so the gain undoes the resonator's noise normalisation)
+                    stingRes[m].reset();
+                }
+            }
             boomAmp = 1.0;
-            crackE1 = 1.0; crackE2 = 1.0; crackD1 = std::exp (-1.0 / ((0.007 + 0.006 * (1 - bf * 0.3 + 0.3)) * sr));
-            crackD2 = std::exp (-1.0 / (0.055 * sr)); presE = 1.0; presD = std::exp (-1.0 / (0.09 * sr));
-            for (auto& l : lpCr) { l.s = 0.0; l.c = sk::lpCoef (1800.0 * bf, sr); }
+            crackE1 = 1.0; crackE2 = 1.0; crackD1 = std::exp (-1.0 / ((0.007 + 0.006 * (1 - bf * 0.3 + 0.3)) * D.crLen * sr));
+            crackD2 = std::exp (-1.0 / (0.055 * D.crLen * sr)); crackE0 = 1.0; crackD0 = std::exp (-1.0 / (0.0006 * sr)); presE = 1.0; presD = std::exp (-1.0 / (0.09 * sr));
+            for (auto& l : lpCr) { l.s = 0.0; l.c = sk::lpCoef (1800.0 * bf * std::pow (2.0, D.crBright), sr); }
+            for (auto& l : crTilt) l = 0.0;
+            for (auto& l : nTilt) l = 0.0;
             for (auto& l : lpPr) { l.s = 0.0; l.c = sk::lpCoef (380.0, sr); }
             buildBody (s);
             // tail
-            fdnT.prepare (sr, 2.5, 99u + s.seed % 1000u);
-            fdnT.set (c.tailSize * (0.8 + 0.3 * std::min (1.0, s.tailSec / 6.0)), std::max (0.3, s.tailSec * 0.85), clampd (c.tailDamp * std::pow (2.0, s.bright * 0.7), 1500.0, 18000.0), 1.0);
-            fdnT.setDiffusion (0.55);
+            fdnT.prepare (sr, D.tlSize > 1.0 ? 3.8 : 2.5, 99u + s.seed % 1000u);      // (a bigger ring only when asked: it would change the last bit of the delay reads)
+            fdnT.set (c.tailSize * (0.8 + 0.3 * std::min (1.0, s.tailSec / 6.0)) * D.tlSize, std::max (0.3, s.tailSec * 0.85 * D.tlDecay), clampd (c.tailDamp * std::pow (2.0, s.bright * 0.7 + D.tlDamp), 1500.0, 18000.0), 1.0 * D.tlMod);
+            fdnT.setDiffusion (D.tlDiffuse);
+            sendHp.highpass (sr, D.tlHpf, 0.7071);
             sendHp.reset();
-            tailG = c.tail * (0.5 + 0.5 * s.intensity) * 0.9;
+            std::fill (preBuf.begin(), preBuf.end(), 0.0); prePos = 0; preN = std::min ((int) preBuf.size() - 2, (int) std::lround (D.tlPre * 0.001 * sr));
+            tailG = c.tail * (0.5 + 0.5 * s.intensity) * 0.9 * D.tlLevel;
             // own sound
             ownP = own; ownN = own != nullptr ? ownLength : 0;
             ownG = ownN > 0 ? s.ownMix * std::min(4.0, 0.7 / std::max (0.05, (double) ownPeak)) * 0.8 : 0.0;
             spatial.place (panOwn, 0.0, 0.0, 1.0, 1.0);
+            for (int m = 0; m < 6; ++m) placeAz (stingPan[m], ((m & 1) ? 1.0 : -1.0) * (0.2 + 0.2 * m));
             ownPk = ownPeak;
             for (int k = 0; k < kSynths; ++k) placeAz (syn[k].pan, s.syn[k].angle);
             lfeA.reset(); lfeB.reset(); lfeAcc = 0.0;
@@ -442,6 +584,9 @@ namespace hrb
         {
             for (int l = 0; l < kLayers; ++l) for (int v = 0; v < sk::MaxV; ++v) out[l][v] = (float) lv[l][v];
         }
+        // Epic Drums: the hit grid of this render (sample positions in the build)
+        int gridHits() const { return nHits; }
+        int gridPos (int k) const { return hitPos[k]; }
         int phaseNow() const { return ! active ? 0 : (n < Lb ? 0 : (n < H ? 1 : (n < H + (int) (0.25 * sr) ? 2 : 3))); }
 
         //======================================================================
@@ -459,7 +604,7 @@ namespace hrb
             if (i < Lb) gate = 1.0;
             else if (i < Lb + fadeD) { const double x = 1.0 - (double) (i - Lb) / fadeD; gate = x * x * (3.0 - 2.0 * x); }
             if (gate > 0.0) build (i, gate);
-            if (G >= (int) (0.02 * sr) && i >= Lb + fadeD && i < H) inhale (i);
+            if (G >= (int) (0.02 * sr) && i >= Lb + fadeD && i < H && sp.design.hitKind != 4 && sp.shape != 5) inhale (i);
             if (i >= H) hit (i - H);
             spatial.render (bus, out);
             if (outputs() > 2 && ! spatial.binaural())
@@ -477,7 +622,7 @@ namespace hrb
         struct PulseVoice
         {
             bool on = false; int kind = 0;
-            double ph = 0, ph2 = 0, f = 100, fEnd = 100, fStep = 1, f2 = 200, env = 1, envStep = 1, amp = 1, hp = 0, age = 0;
+            double ph = 0, ph2 = 0, f = 100, fEnd = 100, fStep = 1, f2 = 200, env = 1, envStep = 1, amp = 1, hp = 0, age = 0, drive = 0;
             Pan pan;
         };
 
@@ -603,12 +748,15 @@ namespace hrb
             const int nv = bus.n > 0 ? bus.n : spatial.channels();
             for (int l = 0; l < kLayers; ++l) for (int v = 0; v < sk::MaxV; ++v) lv[l][v] *= 0.9;
             const CharDef& c = *ch;
+            const Design& D = sp.design;
             const double u = clampd ((double) n / Lb, 0.0, 1.0);
             const double spr = 0.15 + 0.85 * sprd;
+            const int sh = sp.shape;                 // the build shape (0 = Cinematic: none)
+            const double tNow = (double) n / sr;
 
             // ---- noise sweep: two sources orbit, the orbit tightens and converges on the front
             {
-                const double orbF = (0.10 + 3.2 * std::pow (u, 2.2)) * c.orbit;
+                const double orbF = (0.10 + 3.2 * std::pow (u, 2.2)) * c.orbit * std::pow (2.0, D.nOrbit * 1.5);
                 orbPh += sk::twoPi * orbF * kCtl / sr;
                 const double r = std::max (0.05, (1.0 - std::pow (u, 2.2)) * spr);
                 const double k = 1.6 * (1.0 - r);
@@ -619,44 +767,66 @@ namespace hrb
                     const double az = std::atan2 (r * wA[rtNoise] * std::sin (ph), k + r * wA[rtNoise] * std::cos (ph) + 1.0e-6);
                     placeAz (tgtN[s], az);
                 }
-                const double fc = c.nLo * std::pow (c.nHi / c.nLo, std::pow (u, 1.6)) * std::pow (2.0, 0.0);
-                const double q = c.qLo + (c.qHi - c.qLo) * std::pow (u, 1.3);
+                const double nLo = c.nLo * std::pow (2.0, D.nCut1), nHi = c.nHi * std::pow (2.0, D.nCut2);
+                const double curveE = 1.6 * std::pow (2.0, D.nCurve);
+                double uf = u, stepEnv = 1.0, sweep = std::pow (uf, curveE);
+                if (sh == 3)            // Sci-fi: the cutoff moves in steps, each step re-opens and decays like a sequenced filter
+                {
+                    const double steps = clampd (std::round (sp.lengthSec * 2.5), 8.0, 20.0), xs = u * steps;
+                    uf = std::floor (xs) / steps; stepEnv = 0.6 + 0.4 * (1.0 - (xs - std::floor (xs)));
+                    sweep = std::pow (uf, curveE);
+                }
+                else if (sh == 5) sweep = std::pow (1.0 - u, curveE);                      // Bass Drop: the filter closes
+                else if (sh == 1) sweep = 0.82 * sweep;                                    // Horror: it never fully opens ...
+                double fc = nLo * std::pow (nHi / nLo, sweep);
+                if (sh == 1) fc *= std::pow (2.0, 0.4 * u * std::sin (sk::twoPi * 0.7 * tNow));      // ... and wobbles
+                const double q = (c.qLo + (c.qHi - c.qLo) * std::pow (u, 1.3)) * std::pow (2.0, D.nRes * 1.5);
                 nG = sk::shep::Svf::gOf (fc, sr);
                 nK = 1.0 / q;
                 nComp = std::min (30.0, std::sqrt (sr * q / (sk::pi * std::max (50.0, fc))));
                 nEnv = (0.03 + 0.97 * std::pow (u, 2.0)) * c.noise * iG * 0.12;
+                if (sh == 3) nEnv *= stepEnv;
+                if (sh == 5) nEnv *= 1.5 - 0.9 * u;                                        // (loud early, dying away as the filter closes)
                 if (snapN) { curN[0] = tgtN[0]; curN[1] = tgtN[1]; snapN = false; }
             }
             // ---- Shepard rise: wide in the surrounds / rears, narrowing to the front
             {
-                const double U = c.sClimb * std::pow (u, 1.35);
-                sk::shep::Voice vv[kShepV];
-                sk::shep::layout (U, kShepV, c.sNarrow, 0.0, vv);
+                double U = c.sClimb * D.shClimb * std::pow (u, 1.35 * std::pow (2.0, D.shAccel) * (sh == 5 ? 1.45 : 1.0));
+                if (sh == 2) U = std::floor (U * 4.0 + 0.5) / 4.0;                         // Fantasy: climbs in minor-third steps
+                else if (sh == 3) U = std::floor (U * 6.0) / 6.0;                          // Sci-fi: whole-tone steps
+                else if (sh == 1) U += 0.14 * u * std::sin (sk::twoPi * 0.31 * tNow);      // Horror: the climb wavers
+                const int V = D.shV;
+                sk::shep::Voice vv[kShepMax];
+                sk::shep::layout (U, V, c.sNarrow, 0.0, vv);
+                const double partner = c.sPartner > 0.0 ? c.sPartner * std::pow (2.0, D.shInterval / 12.0) : (D.shInterval != 0.0 ? std::pow (2.0, D.shInterval / 12.0) : 0.0);
+                sawAmt = D.shWave >= 0.0 ? c.sSaw + (1.2 - c.sSaw) * D.shWave : c.sSaw * (1.0 + D.shWave);
                 const double w = std::pow (1.0 - u, 1.3) * spr * wA[rtShep];
-                const double lvl = (0.15 + 0.85 * std::pow (u, 1.1)) * c.shep * iG * 0.30;
-                for (int k = 0; k < kShepV; ++k)
+                const double lvl = (0.15 + 0.85 * std::pow (u, 1.1)) * c.shep * iG * 0.30 * (sh == 5 ? 1.6 : 1.0);
+                for (int k = 0; k < kShepMax; ++k)
                 {
-                    const double f = c.sBase * std::pow (2.0, vv[k].oct);
+                    if (k >= V) { shAmpT[k] = 0.0; shAmpT[k + kShepMax] = 0.0; continue; }
+                    const double f = c.sBase * std::pow (2.0, vv[k].oct * D.shSpacing);
+                    const double tilt = std::pow (2.0, D.shTilt * vv[k].oct * 0.5);
                     const double side = (k & 1) ? 1.0 : -1.0;
                     const double widthK = w * (0.6 + 0.4 * (double) (k % 3) / 2.0);
                     const double az = side * (0.25 + (2.75 - 0.25) * widthK);
                     const double off = side * (0.6 + 0.4 * (double) (k % 3) / 2.0);
-                    shF[k] = f; shAmpT[k] = vv[k].amp * lvl;
+                    shF[k] = f; shAmpT[k] = vv[k].amp * lvl * tilt;
                     if (rc[rtShep]) routedPan (tgtS[k], rtShep, u, off, spr); else placeAz (tgtS[k], az);
-                    if (c.sPartner > 0.0)
+                    if (partner > 0.0)
                     {
-                        shF[k + kShepV] = f * c.sPartner; shAmpT[k + kShepV] = vv[k].amp * lvl * 0.6;
-                        if (rc[rtShep]) routedPan (tgtS[k + kShepV], rtShep, u, -off * (0.8 + 0.2 * std::sin (u * 3.0 + k)), spr);
-                        else placeAz (tgtS[k + kShepV], -az * (0.8 + 0.2 * std::sin (u * 3.0 + k)));
+                        shF[k + kShepMax] = f * partner; shAmpT[k + kShepMax] = vv[k].amp * lvl * tilt * 0.6 * D.shPartner;
+                        if (rc[rtShep]) routedPan (tgtS[k + kShepMax], rtShep, u, -off * (0.8 + 0.2 * std::sin (u * 3.0 + k)), spr);
+                        else placeAz (tgtS[k + kShepMax], -az * (0.8 + 0.2 * std::sin (u * 3.0 + k)));
                     }
-                    else shAmpT[k + kShepV] = 0.0;
+                    else shAmpT[k + kShepMax] = 0.0;
                 }
-                if (snapS) { for (int k = 0; k < 2 * kShepV; ++k) curS[k] = tgtS[k]; snapS = false; }
+                if (snapS) { for (int k = 0; k < 2 * kShepMax; ++k) curS[k] = tgtS[k]; snapS = false; }
             }
             // ---- reverse swell envelope, pulses' rate
             {
                 const double j = (double) (n - revStart);
-                revEnv = (j > 0 && revR > 0) ? std::pow (clampd (j / revR, 0.0, 1.0), 1.1) * c.rev * iG * 1.5 : 0.0;
+                revEnv = (j > 0 && revR > 0) ? std::pow (clampd (j / revR, 0.0, 1.0), 1.1 * std::pow (2.0, D.rvCurve)) * c.rev * iG * 1.5 : 0.0;
                 if (n < revStart) revEnv = 0.0;
                 // speaker weights: sides and rears carry it, the front keeps a little (Spread widens)
                 for (int v = 0; v < nv; ++v)
@@ -674,30 +844,75 @@ namespace hrb
                     for (int v = 0; v < nv; ++v) ref[v] = spatial.stereo() ? 1.0 : revW[v];
                     lobeWeights (rtRev, revR > 0 ? clampd ((double) (n - revStart) / revR, 0.0, 1.0) : 0.0, spr, ref, revW, nv);
                 }
-                pRate = c.pR0 * std::pow (c.pR1 * (0.7 + 0.6 * sprd) / c.pR0, std::pow (u, 1.1));
+                const double r0 = c.pR0 * std::pow (2.0, D.puR1), r1 = c.pR1 * std::pow (2.0, D.puR2);
+                pRate = r0 * std::pow (r1 * (0.7 + 0.6 * sprd) / r0, std::pow (u, 1.1 * std::pow (2.0, D.puCurve)));
+                if (sh == 2) pRate = stairs (pRate, 3.0);                                  // Fantasy: arpeggio speeds in third-octave steps
+                else if (sh == 3) pRate = stairs (pRate, 2.0);                             // Sci-fi: sequencer speeds in half-octave steps
                 pGain = (0.25 + 0.75 * std::pow (u, 1.3)) * c.pulse * iG * 1.0 / (1.0 + pRate * 0.04);
             }
             // ---- scrape
             {
-                const double rate = 1.0 + 11.0 * std::pow (u, 1.8);
+                const double rate = (1.0 + 11.0 * std::pow (u, 1.8)) * std::pow (2.0, D.scSpeed * 1.5);
                 scPh += sk::twoPi * rate * kCtl / sr;
                 const double d = scDrift.process (rSc, 1);
                 const double m = std::max (0.0, std::sin (scPh)); scMod = m * m * (0.35 + 0.65 * d);
-                const double f = 700.0 * std::pow (3.2, u) * bf;
-                for (int i = 0; i < 4; ++i) scRes[i].set (sr, f * scRatio[i], 0.09, 0.5 / (2.0 * (1.0 - std::exp (-6.9078 / (0.09 * sr)))) * (i == 0 ? 0.04 : 0.025));
+                if (D.scGate < 1.0) scMod = 1.0 - D.scGate * (1.0 - scMod);
+                const double f = 700.0 * std::pow (3.2, u * D.scClimb) * bf * std::pow (2.0, D.scPitch / 12.0);
+                const double scDec = 0.09 * D.scRes;
+                for (int i = 0; i < 4; ++i) scRes[i].set (sr, f * scRatio[i], scDec, 0.5 / (2.0 * (1.0 - std::exp (-6.9078 / (scDec * sr)))) * (i == 0 ? 0.04 : 0.025));
                 const double az = 1.9 * std::sin (scPh * 0.37 + 1.0) * (1.0 - 0.6 * u) * (0.2 + 0.8 * sprd) * wA[rtScrape];
                 if (rc[rtScrape]) routedPan (tgtSc, rtScrape, u, std::sin (scPh * 0.37 + 1.0), spr); else placeAz (tgtSc, az);
                 scG = std::pow (u, 1.5) * c.scrape * iG * 1.5;
                 if (snapSc) { curSc = tgtSc; snapSc = false; }
             }
             // ---- sub swell
-            subF = 32.0 + 22.0 * std::pow (u, 1.5);
-            subG = std::pow (u, 2.2) * c.sub * iG * 1.0 * 0.55;
+            subF = D.sbF1 + (D.sbF2 - D.sbF1) * std::pow (u, D.sbCurve);
+            subG = std::pow (u, 2.2 * std::pow (2.0, D.sbRise)) * c.sub * iG * 1.0 * 0.55;
+            if (sh == 5) { subF *= std::pow (2.0, 0.6 * u); subG = std::pow (u, 1.6 * std::pow (2.0, D.sbRise)) * c.sub * iG * 0.55 * 1.5; }     // Bass Drop: the sub leads the build
+            // ---- build-shape voices
+            for (int k = 0; k < kXV; ++k) xAmpT[k] = 0.0;
+            if (sh == 1)            // Horror: a cluster of detuned voices drifts upward, the cluster tightens, a tritone and a minor ninth join at the top
+            {
+                const double f0 = c.sBase * std::pow (2.0, c.sClimb * 0.45 * std::pow (u, 1.5));
+                const double lv = c.shep * iG * 0.20 * (0.1 + 0.9 * std::pow (u, 1.3));
+                for (int k = 0; k < 6; ++k)
+                {
+                    const double cents = (k - 2.5) * (6.0 + 55.0 * u * u) + 18.0 * u * std::sin (sk::twoPi * (0.13 + 0.07 * k) * tNow + k);
+                    xF[k] = f0 * std::pow (2.0, cents / 1200.0); xAmpT[k] = lv; xW2[k] = 0.35;
+                    placeAz (xTgt[k], ((k & 1) ? 1.0 : -1.0) * (2.7 - 1.9 * u) * (0.55 + 0.09 * k) * spr);
+                }
+                const double x = clampd ((u - 0.78) / 0.2, 0.0, 1.0), dis = x * x * (3.0 - 2.0 * x);
+                xF[6] = f0 * 1.41421; xF[7] = f0 * 2.11892; xAmpT[6] = xAmpT[7] = lv * 1.2 * dis; xW2[6] = xW2[7] = 0.5;
+                placeAz (xTgt[6], -0.5 * spr); placeAz (xTgt[7], 0.5 * spr);
+            }
+            else if (sh == 2)       // Fantasy: sustained bell partials shimmer over the arpeggio, the root stepping up the scale
+            {
+                static const int root[6] = { 0, 4, 7, 12, 16, 19 };
+                static const double rat[6] = { 1.0, 2.0, 2.76, 3.0, 4.07, 5.4 };
+                const double base = 523.25 * std::pow (2.0, root[std::min (5, (int) (u * 6.0))] / 12.0);
+                for (int k = 0; k < 6; ++k)
+                {
+                    xF[k] = base * rat[k] * std::pow (2.0, ((k & 1) ? 6.0 : -6.0) / 1200.0);
+                    xAmpT[k] = c.shep * iG * 0.05 * std::pow (u, 1.2) * (0.5 + 0.5 * std::sin (sk::twoPi * (4.2 + 0.8 * k) * tNow + k)) * (k >= 3 ? 0.6 : 1.0);
+                    xW2[k] = 0.0;
+                    placeAz (xTgt[k], ((k & 1) ? 1.0 : -1.0) * (0.5 + 0.4 * k) * spr);
+                }
+            }
+            else if (sh == 5)       // Bass Drop: a riser sweeps up three octaves, late
+            {
+                for (int k = 0; k < 4; ++k)
+                {
+                    xF[k] = 55.0 * std::pow (2.0, 3.0 * std::pow (u, 2.2)) * std::pow (2.0, (k - 1.5) * 8.0 / 1200.0);
+                    xAmpT[k] = iG * 0.14 * std::pow (u, 2.4); xW2[k] = 0.5;
+                    placeAz (xTgt[k], (k - 1.5) * 0.35 * spr);
+                }
+            }
+            if (snapX) { for (int k = 0; k < kXV; ++k) xCur[k] = xTgt[k]; snapX = false; }
             // ---- tail opening
             if (n >= H)
             {
                 const double t = (double) (n - H) / sr;
-                const double o = clampd (t / (0.15 * sp.tailSec + 0.25), 0.0, 1.0);
+                const double o = clampd (t / ((0.15 * sp.tailSec + 0.25) * D.tlBloom), 0.0, 1.0);
                 const double open = o * o * (3.0 - 2.0 * o);
                 for (int v = 0; v < nv; ++v)
                 {
@@ -720,7 +935,7 @@ namespace hrb
         //======================================================================
         void build (int i, double gate)
         {
-            const CharDef& c = *ch;
+            const Design& D = sp.design;
             const int nv = bus.n;
             const double kA = 0.006;
             // Synth layers set to Build: they rise to the hit
@@ -735,19 +950,37 @@ namespace hrb
                 for (int s = 0; s < 2; ++s)
                 {
                     sk::approach (curN[s], tgtN[s], kA, nv);
-                    const double y = svf[s].bp (rN[s].bip(), nG, nK) * nComp * nEnv * gate;
+                    double x = rN[s].bip();
+                    if (sp.shape == 3)          // Sci-fi: bit-crushed noise (sample-and-hold, 3 bits), cleaner as the build nears the hit
+                    {
+                        const int hold = 1 + (int) (3.0 * (1.0 - (double) i / Lb));
+                        if (nCnt[s]++ % hold == 0) nHold[s] = std::round (x * 4.0) / 4.0;
+                        x = nHold[s];
+                    }
+                    if (D.nColor != 0.0) x = colourise (x, D.nColor, nTilt[s]);
+                    double y = svf[s].bp (x, nG, nK) * nComp * nEnv * gate;
+                    if (D.nDrive > 0.0) y = driveRef (y, nEnv, D.nDrive);
                     add (LNoise, y, curN[s]);
                 }
             // Shepard
-            for (int k = 0; k < 2 * kShepV; ++k)
+            for (int k = 0; k < 2 * kShepMax; ++k)
             {
                 shAmp[k] += (shAmpT[k] - shAmp[k]) * 0.04;
                 if (shAmp[k] < 1.0e-5) continue;
                 sk::approach (curS[k], tgtS[k], kA, nv);
                 shPh[k] += shF[k] / sr; if (shPh[k] >= 1.0) shPh[k] -= 1.0;
                 double s = sk::sin01 (shPh[k]);
-                if (shF[k] * 3.0 < 0.45 * sr) s += c.sSaw * (0.5 * sk::sin01 (2.0 * shPh[k]) + 0.33 * sk::sin01 (3.0 * shPh[k]));
+                if (shF[k] * 3.0 < 0.45 * sr) s += sawAmt * (0.5 * sk::sin01 (2.0 * shPh[k]) + 0.33 * sk::sin01 (3.0 * shPh[k]));
                 add (LShep, s * shAmp[k] * gate, curS[k]);
+            }
+            // build-shape voices
+            for (int k = 0; k < kXV; ++k)
+            {
+                xAmp[k] += (xAmpT[k] - xAmp[k]) * 0.04;
+                if (xAmp[k] < 1.0e-5) continue;
+                sk::approach (xCur[k], xTgt[k], kA, nv);
+                xPh[k] += xF[k] / sr; if (xPh[k] >= 1.0) xPh[k] -= 1.0;
+                add (LShep, (sk::sin01 (xPh[k]) + xW2[k] * sk::sin01 (2.0 * xPh[k])) * xAmp[k] * gate, xCur[k]);
             }
             // reverse swell
             if (revEnv > 0.0)
@@ -769,10 +1002,17 @@ namespace hrb
                 }
             }
             // pulses
-            if (pGain > 0.0)
+            if (pGain > 0.0 || sp.shape == 4)
             {
-                pPhase += pRate / sr;
-                if (pPhase >= 1.0) { pPhase -= 1.0; triggerPulse (clampd ((double) i / Lb, 0.0, 1.0)); }
+                if (sp.shape == 4)
+                {
+                    while (hitIdx < nHits && hitPos[hitIdx] <= i) { triggerPulse (clampd ((double) i / Lb, 0.0, 1.0), hitVel[hitIdx], hitAcc[hitIdx]); ++hitIdx; }
+                }
+                else
+                {
+                    pPhase += pRate / sr;
+                    if (pPhase >= 1.0) { pPhase -= 1.0; triggerPulse (clampd ((double) i / Lb, 0.0, 1.0)); }
+                }
                 for (auto& v : pv)
                     if (v.on) { const double s = pulseSample (v); add (LPulse, s * gate, v.pan); }
             }
@@ -780,9 +1020,12 @@ namespace hrb
             if (scG > 0.0)
             {
                 sk::approach (curSc, tgtSc, kA, nv);
-                const double x = rSc.bip() * scMod;
+                double x = rSc.bip();
+                if (D.scGrit > 0.0) x = (1.0 - D.scGrit) * x + D.scGrit * 1.5 * x * x * x;
+                x *= scMod;
                 double y = 0.0;
                 for (int m = 0; m < 4; ++m) y += scRes[m].process (x);
+                if (D.scDrive > 0.0) y = driveRef (y, 0.3, D.scDrive);
                 add (LScrape, y * scG * gate, curSc);
             }
             // sub swell: front L / R in quadrature + LFE
@@ -790,35 +1033,112 @@ namespace hrb
             {
                 subPh += subF / sr; if (subPh >= 1.0) subPh -= 1.0;
                 const double s1 = sk::sin01 (subPh), c1 = sk::sin01 (subPh + 0.25);
-                const double h2 = 0.3 * sk::sin01 (2.0 * subPh), h2c = 0.3 * sk::sin01 (2.0 * subPh + 0.5);
-                add (LSub, (s1 + h2) * subG * gate, panSubL);
-                add (LSub, (c1 + h2c) * subG * gate, panSubR);
+                const double h2 = 0.3 * D.sbHarm * sk::sin01 (2.0 * subPh), h2c = 0.3 * D.sbHarm * sk::sin01 (2.0 * subPh + 0.5);
+                double aL = s1 + h2, aR = c1 + h2c;
+                if (D.sbShape > 0.0)
+                {
+                    aL += D.sbShape * (0.33 * sk::sin01 (3.0 * subPh) + 0.2 * sk::sin01 (5.0 * subPh));
+                    aR += D.sbShape * (0.33 * sk::sin01 (3.0 * subPh + 0.75) + 0.2 * sk::sin01 (5.0 * subPh + 1.25));
+                }
+                if (D.sbDrive > 0.0) { aL = driveSat (aL, D.sbDrive) * 0.8; aR = driveSat (aR, D.sbDrive) * 0.8; }
+                add (LSub, aL * subG * gate, panSubL);
+                add (LSub, aR * subG * gate, panSubR);
                 if ((layerMask >> LSub) & 1u) lfeAcc += s1 * subG * gate * 1.4 * gS[LSub];
             }
         }
 
-        void triggerPulse (double u)
+        // Epic Drums: a hit every bar that adds a hit each bar (1, 2, 3 ... up to 8 across the bar), then an accelerating roll in the last bar.
+        // The grid is counted back from the end of the build, so the roll lands on the hit; bars are the host tempo in Bars mode, 120 BPM in Seconds mode.
+        void buildHitGrid (const Spec& s)
+        {
+            nHits = 0; hitIdx = 0;
+            if (s.shape != 4) return;
+            const double bar = 4.0 * 60.0 / s.gridBpm, endT = (double) Lb / sr;
+            const int nBars = std::max (1, (int) std::ceil (endT / bar - 1.0e-9));
+            auto put = [&] (double tt, double vel, bool acc)
+            {
+                if (tt < -1.0e-9 || tt > endT - 0.03 || nHits >= kMaxHits) return;
+                hitPos[nHits] = (int) std::lround (std::max (0.0, tt) * sr); hitVel[nHits] = (float) vel; hitAcc[nHits] = acc; ++nHits;
+            };
+            for (int j = 0; j < nBars; ++j)
+            {
+                const double b0 = endT - (double) (nBars - j) * bar;
+                if (j == nBars - 1)
+                {
+                    const int N = 12;
+                    for (int q = 0; q < N; ++q)
+                    {
+                        const double x = 1.0 - (double) q / N, tt = endT - bar * x * x;
+                        put (tt, (0.35 + 0.65 * std::pow (std::max (0.0, tt) / endT, 1.2)) * (0.85 + 0.3 * q / N), q == 0);
+                    }
+                }
+                else
+                {
+                    const int cnt = std::min (j + 1, 8);
+                    for (int m = 0; m < cnt; ++m)
+                    {
+                        const double tt = b0 + m * bar / cnt;
+                        put (tt, 0.35 + 0.65 * std::pow (std::max (0.0, tt) / endT, 1.2), m == 0);
+                    }
+                }
+            }
+        }
+
+        // Sci-fi: the crack's noise held for 3 samples and rounded to 3 bits
+        inline double crushNoise (double x, int v)
+        {
+            if (crCnt[v]++ % 3 == 0) crHold[v] = std::round (x * 4.0) / 4.0;
+            return crHold[v];
+        }
+
+        static inline double stairs (double r, double perOct) { return std::pow (2.0, std::floor (std::log2 (std::max (1.0e-6, r)) * perOct + 0.5) / perOct); }
+
+        void triggerPulse (double u, double vel = -1.0, bool accent = false)
         {
             const CharDef& c = *ch;
+            const Design& D = sp.design;
             PulseVoice* v = nullptr;
             for (auto& x : pv) if (! x.on) { v = &x; break; }
             if (v == nullptr) { v = &pv[(size_t) (pCount % kPulseVoices)]; }
             ++pCount;
             *v = PulseVoice();
-            v->on = true; v->kind = c.pKind; v->amp = pGain * (0.85 + 0.3 * rP.uni());
+            const int shp = sp.shape;
+            v->on = true; v->kind = D.puKind > 0 ? D.puKind - 1 : (shp == 2 ? 6 : (shp == 3 ? 4 : (shp == 4 ? 5 : c.pKind)));
+            v->amp = vel > 0.0 ? vel * c.pulse * iG * 0.9 : pGain * (0.85 + 0.3 * rP.uni());
+            if (accent && vel < 0.0) v->amp *= 1.3;
             const double side = (pCount & 1) ? 1.0 : -1.0;
             const double az = side * (sk::pi * 0.88 * std::pow (1.0 - u, 1.2) * (0.2 + 0.8 * sprd) + 0.2 * (0.3 + 0.7 * sprd));
             if (rc[rtPulse]) routedPan (v->pan, rtPulse, u, side, 0.15 + 0.85 * sprd);
             else placeAz (v->pan, az * wA[rtPulse]);
             v->env = 1.0;
+            const double pF = (c.pF > 0.0 ? c.pF : 110.0) * std::pow (2.0, D.puPitch / 12.0);
+            v->drive = D.puDrive;
             switch (v->kind)
             {
-                case 0: v->f = c.pF * 2.0 * (0.9 + 0.2 * rP.uni()); v->fEnd = c.pF * (0.9 + 0.2 * rP.uni());
-                        v->fStep = std::exp (-1.0 / (0.02 * sr)); v->envStep = std::exp (-1.0 / (0.12 * sr)); break;
-                case 1: v->envStep = std::exp (-1.0 / (0.016 * sr)); break;
+                case 0: v->f = pF * D.puDrop * (0.9 + 0.2 * rP.uni()); v->fEnd = pF * (0.9 + 0.2 * rP.uni());
+                        v->fStep = std::exp (-1.0 / (0.02 * sr)); v->envStep = std::exp (-1.0 / (0.12 * D.puDecay * sr)); break;
+                case 1: v->envStep = std::exp (-1.0 / (0.016 * D.puDecay * sr)); break;
                 case 2: { static const double sc[5] = { 0, 3, 7, 10, 12 };
-                          v->f = c.sBase * 2.0 * std::pow (2.0, (sc[rP.below (5)] / 12.0) + u * 1.5); v->envStep = std::exp (-1.0 / (0.07 * sr)); v->fEnd = v->f; v->fStep = 1.0; break; }
-                default: v->f = c.pF * (0.9 + 0.2 * rP.uni()); v->f2 = v->f * 1.93; v->envStep = std::exp (-1.0 / (0.06 * sr)); break;
+                          v->f = c.sBase * 2.0 * std::pow (2.0, (sc[rP.below (5)] / 12.0) + u * 1.5) * std::pow (2.0, D.puPitch / 12.0); v->envStep = std::exp (-1.0 / (0.07 * D.puDecay * sr)); v->fEnd = v->f; v->fStep = 1.0; break; }
+                case 4:     // Sci-fi: a sequenced, bit-crushed blip (a minor-pentatonic pattern that climbs two octaves)
+                {
+                    static const int seq[8] = { 0, 0, 7, 3, 12, 7, 10, 3 };
+                    const int oct = std::min (2, (int) (u * 3.0));
+                    v->f = 110.0 * std::pow (2.0, (seq[pCount & 7] + 12 * oct) / 12.0) * std::pow (2.0, D.puPitch / 12.0);
+                    if ((pCount & 3) == 0) v->amp *= 1.3;
+                    v->envStep = std::exp (-1.0 / (0.05 * D.puDecay * sr)); break;
+                }
+                case 5:     // Epic Drums: a big drum (the bar downbeats are deeper and longer)
+                    v->f = pF * (accent ? 0.8 : 1.15) * D.puDrop * 1.1; v->fEnd = pF * (accent ? 0.8 : 1.15);
+                    v->fStep = std::exp (-1.0 / (0.035 * sr)); v->envStep = std::exp (-1.0 / ((accent ? 0.30 : 0.18) * D.puDecay * sr)); break;
+                case 6:     // Fantasy: a bell arpeggio up a pentatonic scale, stepping up over the build
+                {
+                    static const int deg[5] = { 0, 2, 4, 7, 9 };
+                    const int idx = std::max (0, std::min (14, (int) (u * 15.0) + rP.below (3) - 1));
+                    v->f = 330.0 * std::pow (2.0, (12 * (idx / 5) + deg[idx % 5]) / 12.0) * std::pow (2.0, D.puPitch / 12.0);
+                    v->f2 = v->f * 2.76; v->envStep = std::exp (-1.0 / (0.42 * D.puDecay * sr)); break;
+                }
+                default: v->f = pF * (0.9 + 0.2 * rP.uni()); v->f2 = v->f * 1.93; v->envStep = std::exp (-1.0 / (0.06 * D.puDecay * sr)); break;
             }
         }
 
@@ -839,6 +1159,24 @@ namespace hrb
                     v.ph += v.f / sr; if (v.ph >= 1.0) v.ph -= 1.0;
                     s = sk::sin01 (v.ph) + 0.3 * sk::sin01 (2.0 * v.ph);
                     break;
+                case 4:
+                {
+                    v.ph += v.f / sr; if (v.ph >= 1.0) v.ph -= 1.0;
+                    if (((int) v.age & 3) == 0) v.hp = std::round ((2.0 * v.ph - 1.0) * 4.0) / 4.0;      // 4-sample hold, ~3 bit
+                    s = v.hp * 0.8;
+                    break;
+                }
+                case 5:
+                    v.f = v.fEnd + (v.f - v.fEnd) * v.fStep;
+                    v.ph += v.f / sr; if (v.ph >= 1.0) v.ph -= 1.0;
+                    s = sk::sin01 (v.ph) * 1.1 + 0.25 * sk::sin01 (2.0 * v.ph) + (v.age < 0.006 * sr ? rP.bip() * 0.5 * (1.0 - v.age / (0.006 * sr)) : 0.0);
+                    break;
+                case 6:
+                    v.ph += v.f / sr; if (v.ph >= 1.0) v.ph -= 1.0;
+                    v.ph2 += v.f2 / sr; if (v.ph2 >= 1.0) v.ph2 -= 1.0;
+                    v.hp += 5.4 * v.f / sr; if (v.hp >= 1.0) v.hp -= std::floor (v.hp);
+                    s = sk::sin01 (v.ph) * 0.8 + sk::sin01 (v.ph2) * 0.35 + sk::sin01 (v.hp) * 0.15;
+                    break;
                 default:
                     v.ph += v.f / sr; if (v.ph >= 1.0) v.ph -= 1.0;
                     v.ph2 += v.f2 / sr; if (v.ph2 >= 1.0) v.ph2 -= 1.0;
@@ -846,6 +1184,7 @@ namespace hrb
                     break;
             }
             s *= v.env * att * v.amp;
+            if (v.drive > 0.0) s = driveRef (s, v.amp, v.drive);
             v.env *= v.envStep;
             if (v.env < 1.0e-4) v.on = false;
             return s;
@@ -865,7 +1204,7 @@ namespace hrb
             for (int v = 0; v < nv; ++v)
             {
                 const double x = rIn[v].bip();
-                const double hpv = x - lpIn[v].process (x);
+                const double hpv = sp.shape == 1 ? lpIn[v].process (x) * 2.2 : x - lpIn[v].process (x);      // (Horror: a dark rumble instead of the bright wash)
                 addV (LInhale, v, hpv * amp * (isCtr[v] ? 0.5 : 1.0));
             }
         }
@@ -880,20 +1219,25 @@ namespace hrb
                 { 1, 1.59, 2.14, 2.30, 2.65, 2.92, 3.16, 3.5, 4.06, 4.15 },
                 { 1, 2.32, 4.25, 6.63, 9.38, 12.5, 16.0, 3.1, 7.7, 20.0 } };
             static const double decay[4] = { 1.1, 2.4, 0.55, 2.8 };
-            const int kd = std::max (0, std::min (3, c.bKind));
+            const Design& D = s.design;
+            const int kd = D.bdMat > 0 ? D.bdMat - 1 : std::max (0, std::min (3, c.bKind));
+            const int kd2 = (kd + 1) & 3;
             bodyMax = 0.0;
             const bool bodyCustom = rc[rtBody];
-            const double f0 = c.bF0 * std::pow (2.0, s.bright * 0.35 - 0.25 * s.weight);
+            const double f0 = c.bF0 * std::pow (2.0, s.bright * 0.35 - 0.25 * s.weight + D.bdPitch / 12.0);
             for (int m = 0; m < kModes; ++m)
             {
-                const double f = f0 * ratio[kd][m] * (1.0 + 0.02 * rStr.bip());
-                const double dec = decay[kd] * (0.5 + 1.0 * s.weight) / (1.0 + 0.35 * m) * (0.9 + 0.2 * rStr.uni());
+                double rt = ratio[kd][m], dk = decay[kd];
+                if (D.bdBlend > 0.0) { rt = rt * (1.0 - D.bdBlend) + ratio[kd2][m] * D.bdBlend; dk = dk * (1.0 - D.bdBlend) + decay[kd2] * D.bdBlend; }
+                if (D.bdStretch != 1.0) rt = std::pow (rt, D.bdStretch);
+                const double f = f0 * rt * (1.0 + 0.02 * rStr.bip());
+                const double dec = dk * (0.5 + 1.0 * s.weight) * D.bdDecay / (1.0 + 0.35 * D.bdDamp * m) * (0.9 + 0.2 * rStr.uni());
                 const double r = std::exp (-6.9078 / (std::max (dec, 0.001) * sr));
-                const double gm = 2.0 * (1.0 / (1.0 + 0.4 * m)) * c.body;
+                const double gm = 2.0 * (1.0 / (1.0 + 0.4 * m)) * c.body * D.bdLevel;
                 bodyRes[m].set (sr, std::min (f, 0.44 * sr), dec, gm);
                 (void) r;
                 bodyRes[m].reset();
-                bodyMax = std::max (bodyMax, dec);
+                if (m < D.bdModes) bodyMax = std::max (bodyMax, dec);
                 double az;
                 if (m == 0) az = 0.0;
                 else if ((m & 1) == 0) az = ((m / 2) & 1 ? 1.0 : -1.0) * (0.2 + 0.1 * m);
@@ -912,6 +1256,7 @@ namespace hrb
         void hit (int tauI)
         {
             const CharDef& c = *ch;
+            const Design& D = sp.design;
             const int nv = bus.n;
             const double t = tauI / sr;
             const double hG = hg;
@@ -932,13 +1277,29 @@ namespace hrb
                 boomPh += boomF / sr; if (boomPh >= 1.0) boomPh -= 1.0;
                 boomAtt = std::min (1.0, (tauI + 1) / (0.0015 * sr));
                 boomA = tauI == 0 ? 1.0 : boomA * boomADecay;
-                const double A = boomA * boomAtt * c.boom * (0.45 + 0.85 * sp.weight) * hG * 0.5;
+                const double A = boomA * boomAtt * c.boom * (0.45 + 0.85 * sp.weight) * hG * 0.5 * D.bmLevel;
                 const double s1 = sk::sin01 (boomPh), c1 = sk::sin01 (boomPh + 0.25);
-                const double h2 = 0.3 * sk::sin01 (2.0 * boomPh + 0.1), h2c = 0.3 * sk::sin01 (2.0 * boomPh + 0.6);
-                const double h3 = 0.12 * sk::sin01 (3.0 * boomPh);
-                add (LBoom, (s1 + h2 + h3) * A, panBoomL);
-                add (LBoom, (c1 + h2c + h3) * A, panBoomR);
-                if ((layerMask >> LBoom) & 1u) lfeAcc += s1 * A * 1.4 * gS[LBoom];
+                const double h2 = 0.3 * D.bmHarm * sk::sin01 (2.0 * boomPh + 0.1), h2c = 0.3 * D.bmHarm * sk::sin01 (2.0 * boomPh + 0.6);
+                const double h3 = 0.12 * D.bmHarm * sk::sin01 (3.0 * boomPh);
+                double bL = s1 + h2 + h3, bR = c1 + h2c + h3;
+                if (sp.shape == 1)       // Horror: a second boom a semitone down: it beats against the first
+                {
+                    boomPh2 += boomF * 0.9439 / sr; if (boomPh2 >= 1.0) boomPh2 -= 1.0;
+                    bL += 0.6 * sk::sin01 (boomPh2); bR += 0.6 * sk::sin01 (boomPh2 + 0.25);
+                }
+                if (D.bmSat > 0.0) { bL = driveSat (bL, D.bmSat) * 0.85; bR = driveSat (bR, D.bmSat) * 0.85; }
+                add (LBoom, bL * A, panBoomL);
+                add (LBoom, bR * A, panBoomR);
+                if (D.bmClick > 0.0 && tauI < (int) (0.02 * sr))
+                {
+                    clkE = tauI == 0 ? 1.0 : clkE * clkD;
+                    const double x = clkRng.bip();
+                    clkLp += (x - clkLp) * 0.35;                      // a bright-ish tick, not hiss
+                    const double ck = (clkLp - 0.0 * x) * clkE * D.bmClick * c.boom * hG * 0.5 * 1.6;
+                    add (LBoom, ck, panBoomL); add (LBoom, ck, panBoomR);
+                    send += ck * 0.2;
+                }
+                if ((layerMask >> LBoom) & 1u) lfeAcc += s1 * A * 1.4 * D.lfeMul * gS[LBoom];
                 send += (s1 + h2) * A * 0.12;
             }
             // crack: independent noise in every front speaker, plus a brief surround pressure burst
@@ -946,43 +1307,66 @@ namespace hrb
                 crackE1 = tauI == 0 ? 1.0 : crackE1 * crackD1;
                 crackE2 = tauI == 0 ? 1.0 : crackE2 * crackD2;
                 presE = tauI == 0 ? 1.0 : presE * presD;
-                const double env = crackE1 + 0.3 * crackE2;
-                const double cg = c.crack * hG * 0.9;
+                crackE0 = tauI == 0 ? 1.0 : crackE0 * crackD0;
+                double env = crackE1 + 0.3 * D.crBody * crackE2;
+                if (D.crSnap > 0.0) env += D.crSnap * 1.5 * crackE0;
+                const double cg = c.crack * hG * 0.9 * D.crLevel;
                 double mono = 0.0;
                 int nf = 0;
                 for (int v = 0; v < nv; ++v)
                 {
                     if (rc[rtCrack])
                     {
-                        const double x = rCr[v].bip();
-                        const double y = (x - lpCr[v].process (x)) * env * cg * crackW[v];
+                        double x = rCr[v].bip();
+                        if (sp.shape == 3 && t < 0.25) x = crushNoise (x, v);
+                        if (D.crColor != 0.0) x = colourise (x, D.crColor, crTilt[v]);
+                        double y = (x - lpCr[v].process (x)) * env * cg * crackW[v];
+                        if (D.crDrive > 0.0) y = driveRef (y, env * cg * crackW[v], D.crDrive);
                         addV (LCrack, v, y);
                         mono += y;
                         if (crackW[v] > 0.25) ++nf;
                     }
                     else if (cls[v] == 0)
                     {
-                        const double x = rCr[v].bip();
-                        const double y = (x - lpCr[v].process (x)) * env * cg * (isCtr[v] ? 1.0 : 0.85);
+                        double x = rCr[v].bip();
+                        if (sp.shape == 3 && t < 0.25) x = crushNoise (x, v);
+                        if (D.crColor != 0.0) x = colourise (x, D.crColor, crTilt[v]);
+                        double y = (x - lpCr[v].process (x)) * env * cg * (isCtr[v] ? 1.0 : 0.85);
+                        if (D.crDrive > 0.0) y = driveRef (y, env * cg * (isCtr[v] ? 1.0 : 0.85), D.crDrive);
                         addV (LCrack, v, y);
                         mono += y; ++nf;
                     }
                     else if (presE > 1.0e-3 && ! spatial.stereo())
                     {
                         const double x = rPr[v].bip();
-                        addV (LCrack, v, lpPr[v].process (x) * presE * cg * 1.6 * (0.3 + 0.7 * sprd) * wA[rtCrack]);
+                        addV (LCrack, v, lpPr[v].process (x) * presE * cg * 1.6 * (0.3 + 0.7 * sprd) * wA[rtCrack] * D.crBurst);
                     }
                 }
                 send += mono * 0.7 / std::sqrt (std::max (1, nf));
+            }
+            // stinger: a high metallic ring on top (Hit kind Stinger, and the Fantasy chime)
+            if (D.stinger > 0.0 && t < 1.6)
+            {
+                const double ex = tauI == 0 ? 1.0 : (tauI < (int) (0.001 * sr) ? 0.4 : 0.0);
+                double sm = 0.0;
+                for (int m = 0; m < 6; ++m)
+                {
+                    const double y = stingRes[m].process (ex) * D.stinger * c.crack * hG * 0.9;
+                    add (LCrack, y, stingPan[m]);
+                    sm += y;
+                }
+                send += sm * 0.3;
             }
             // body
             if (t < bodyMax)
             {
                 double ex = 0.0;
                 if (t < 0.004) ex = rBody.bip() * (1.0 - t / 0.004) * hG;
+                if (D.bdSoft > 0.0) { exLp += (ex - exLp) * (1.0 - 0.95 * D.bdSoft); ex = exLp * (1.0 + 2.0 * D.bdSoft); }
                 double bm = 0.0;
                 for (int m = 0; m < kModes; ++m)
                 {
+                    if (m >= D.bdModes) break;
                     const double y = bodyRes[m].process (ex);
                     if (rc[rtBody]) { sk::approach (bodyCur[m], bodyTgt[m], 0.006, nv); add (LBody, y, bodyCur[m]); }
                     else add (LBody, y, bodyPan[m]);
@@ -999,7 +1383,14 @@ namespace hrb
             }
             // tail
             {
-                const double x = sendHp.process (send);
+                double x = sendHp.process (send);
+                if (preN > 0)
+                {
+                    preBuf[(size_t) prePos] = x;
+                    int rd = prePos - preN; if (rd < 0) rd += (int) preBuf.size();
+                    x = preBuf[(size_t) rd];
+                    if (++prePos >= (int) preBuf.size()) prePos = 0;
+                }
                 double o[8], oL, oR;
                 fdnT.processMulti (x * tailG * 7.0, o, oL, oR);
                 if (spatial.stereo())
@@ -1043,8 +1434,8 @@ namespace hrb
         double orbPh = 0, nG = 0.1, nK = 1.0, nComp = 1.0, nEnv = 0.0;
         bool snapN = true, snapS = true, snapSc = true;
         // Shepard
-        double shPh[2 * kShepV] = {}, shAmp[2 * kShepV] = {}, shAmpT[2 * kShepV] = {}, shF[2 * kShepV] = {};
-        Pan curS[2 * kShepV], tgtS[2 * kShepV];
+        double shPh[2 * kShepMax] = {}, shAmp[2 * kShepMax] = {}, shAmpT[2 * kShepMax] = {}, shF[2 * kShepMax] = {};
+        Pan curS[2 * kShepMax], tgtS[2 * kShepMax];
         // reverse
         double revEnv = 0.0, revW[sk::MaxV] = {};
         // pulses
@@ -1067,7 +1458,26 @@ namespace hrb
         sk::Lp1 lpIn[sk::MaxV];
         // hit
         double boomPh = 0, boomA = 0, boomAtt = 1, boomF = 80, boomFEnd = 30, boomFDecay = 0.999, boomADecay = 0.9999, boomAmp = 1;
-        double crackE1 = 1, crackE2 = 1, crackD1 = 0.99, crackD2 = 0.999, presE = 1, presD = 0.999;
+        double crackE1 = 1, crackE2 = 1, crackD1 = 0.99, crackD2 = 0.999, presE = 1, presD = 0.999, crackE0 = 1, crackD0 = 0.99;
+        double clkE = 1, clkD = 0.999, clkLp = 0, exLp = 0;
+        Rng clkRng;
+        double crTilt[sk::MaxV] = {}, nTilt[2] = {};
+        double sawAmt = 0.5;
+        sk::Resonator stingRes[6];
+        Pan stingPan[6];
+        double boomPh2 = 0;
+        // build-shape voices (Horror's cluster, Fantasy's shimmer, Bass Drop's riser): a small additive bank on the Shepard layer
+        double xPh[kXV] = {}, xF[kXV] = {}, xAmp[kXV] = {}, xAmpT[kXV] = {}, xW2[kXV] = {};
+        Pan xCur[kXV], xTgt[kXV];
+        bool snapX = true;
+        // Epic Drums: the hit grid (sample positions, velocity, accent), built when the render starts
+        int hitPos[kMaxHits] = {}; float hitVel[kMaxHits] = {}; bool hitAcc[kMaxHits] = {};
+        int nHits = 0, hitIdx = 0;
+        // Sci-fi: bit-crushed noise and crack
+        double nHold[2] = {}; int nCnt[2] = {};
+        double crHold[sk::MaxV] = {}; int crCnt[sk::MaxV] = {};
+        std::vector<double> preBuf;
+        int prePos = 0, preN = 0;
         sk::Lp1 lpCr[sk::MaxV], lpPr[sk::MaxV];
         sk::Resonator bodyRes[kModes];
         Pan bodyPan[kModes];
@@ -1178,6 +1588,9 @@ namespace hrb
 
         void regenerate (unsigned int s) { seed = s; }
 
+        // Loudness target (1.6): the live audition uses the gain a finished render found (RenderOut::loudGain); 0 clears it (Output is used again).
+        void setLoudGain (double lin) { loudGain = lin; }
+
         void setTransport (double b, double /*ppq*/, bool isPlaying)
         {
             bpm = b;
@@ -1272,7 +1685,7 @@ namespace hrb
 
         void control()
         {
-            gainT = sk::dbToLin (prm[pOutput]);
+            gainT = (loudGain > 0.0 && prm[pLoudTarget] > 0.5f) ? loudGain : sk::dbToLin (prm[pOutput]);
             limiter.setCeiling (sk::dbToLin (prm[pCeiling]));
             const Spec s = specFromParams (prm.data(), bpm, seed, lfeAmt);
             effLen = s.lengthSec; effGap = s.gapSec; effTail = s.tailSec;
@@ -1290,7 +1703,7 @@ namespace hrb
         }
 
         double sr = 48000.0, bpm = 120.0, lfeAmt = 0.3, effLen = 8.0, effGap = 0.3, effTail = 4.0;
-        double gainT = 1.0, gainS = 1.0, inLvl = 0.0, fadeG = 1.0;
+        double gainT = 1.0, gainS = 1.0, inLvl = 0.0, fadeG = 1.0, loudGain = 0.0;
         unsigned int seed = 20240917u;
         int cap = 480000, ctl = 0, memVersion = 0;
         bool snap = true, playing = false, stopping = false, wantPlay = false, captureAllowed = true, hostPlaying = false;
@@ -1312,6 +1725,9 @@ namespace hrb
         std::vector<std::vector<float>> ch;     // in file order (WAV: L R C LFE then 5.1 Ls Rs, or 7.1 Lsr Rsr Lss Rss)
         int hit = 0, build = 0, gap = 0, length = 0;
         double rate = 48000.0;
+        // 1.6 loudness: the gain (linear, on top of the fixed 0.8 trim) that landed the render on the target, what it measured, and whether the limiter held it back
+        double loudGain = 1.0, lufs = -200.0, peakLin = 0.0;
+        bool limited = false;
         sk::OutMode mode = sk::OutMode::stereo;
         std::vector<float> lay[kLayers];        // unused (reserved)
     };
@@ -1347,9 +1763,12 @@ namespace hrb
 
         sk::Limiter lim;
         lim.prepare (sr);
-        lim.setCeiling (sk::dbToLin (params[pCeiling]));
+        const double ceilLin = sk::dbToLin (params[pCeiling]);
+        lim.setCeiling (ceilLin);
         const int lat = lim.latency();
-        const double gain = 0.8 * sk::dbToLin (params[pOutput]);
+        const int target = std::max (0, std::min (5, (int) std::lround (params[pLoudTarget])));
+        const bool trim = params[pTailTrim] > 0.5f;
+        const double gain = 0.8 * (target > 0 ? 1.0 : sk::dbToLin (params[pOutput]));
         const int nOut = std::max (2, core->outputs());
         const int total = core->total();
         ro.ch.assign ((size_t) nOut, std::vector<float>());
@@ -1359,6 +1778,68 @@ namespace hrb
         static const int map71[8] = { 0, 1, 2, 3, 6, 7, 4, 5 };
         const int* map = nOut == 8 ? map71 : map51;
         double o[8];
+        if (target > 0 || trim)
+        {
+            // the loudness / trim path: render the whole thing first, find the gain, then limit
+            std::vector<std::vector<float>> raw ((size_t) nOut);
+            for (auto& c : raw) c.reserve ((size_t) total);
+            for (int i = 0; i < total; ++i)
+            {
+                if ((i & 4095) == 0 && cancel != nullptr && cancel->load()) return false;
+                core->process (o);
+                for (int c = 0; c < nOut; ++c) raw[(size_t) c].push_back ((float) (o[nOut > 2 ? map[c] : c] * gain));
+            }
+            const int len = total;
+            auto limitPass = [&] (double g, std::vector<std::vector<float>>& out)
+            {
+                sk::Limiter l2; l2.prepare (sr); l2.setCeiling (ceilLin);
+                out.assign ((size_t) nOut, std::vector<float> ((size_t) len, 0.0f));
+                double io[8];
+                for (int i = 0; i < len + lat; ++i)
+                {
+                    for (int c = 0; c < nOut; ++c) io[c] = i < len ? (double) raw[(size_t) c][(size_t) i] * g : 0.0;
+                    l2.process (io, nOut);
+                    if (i >= lat) for (int c = 0; c < nOut; ++c) out[(size_t) c][(size_t) (i - lat)] = (float) io[c];
+                }
+            };
+            double g = 1.0;
+            std::vector<std::vector<float>> out;
+            if (target > 0)
+            {
+                const double tv = loud::targetValue (target);
+                const double rawPeak = loud::samplePeak (raw);
+                if (rawPeak > 1.0e-9)
+                {
+                    if (loud::isPeak (target)) g = std::min (sk::dbToLin (tv), ceilLin) / rawPeak;
+                    else
+                    {
+                        // integrated loudness: aim with the unlimited measure, then correct by what the limiter did, until it lands
+                        const double l0 = loud::integrated (raw, sr);
+                        double gdb = l0 > -150.0 ? tv - l0 : 0.0, bestG = 1.0, bestErr = 1.0e9, prevLm = -1.0e9, prevG = 1.0;
+                        for (int it = 0; it < 16; ++it)
+                        {
+                            g = sk::dbToLin (std::min (gdb, 80.0));
+                            limitPass (g, out);
+                            const double lm = loud::integrated (out, sr), err = tv - lm;
+                            if (std::abs (err) < bestErr) { bestErr = std::abs (err); bestG = g; }
+                            if (std::abs (err) < 0.03) break;
+                            if (err > 0.0 && it > 0 && g > prevG && lm - prevLm < 0.08) { bestG = prevG; break; }      // the ceiling is holding it: more gain adds no loudness
+                            prevLm = lm; prevG = g;
+                            gdb += err;
+                        }
+                        g = bestG;
+                    }
+                }
+            }
+            limitPass (g, out);
+            // (the trim comes last: what it removes is more than 60 dB under the peak, far below the loudness gates)
+            ro.length = trim ? loud::trimTail (out, sr, std::min (total, ro.hit + (int) (0.1 * sr))) : len;
+            ro.ch = std::move (out);
+            ro.loudGain = g;
+            ro.lufs = loud::integrated (ro.ch, sr); ro.peakLin = loud::samplePeak (ro.ch);
+            ro.limited = ro.peakLin >= ceilLin * 0.995;
+            return true;
+        }
         for (int i = 0; i < total + lat; ++i)
         {
             if ((i & 4095) == 0 && cancel != nullptr && cancel->load()) return false;

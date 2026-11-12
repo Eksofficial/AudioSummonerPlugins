@@ -51,6 +51,23 @@ namespace hrb
         pMixFirst,                                              // 1.5: Mute x 14 layers, Solo x 14, Level x 14 (appended; presets leave Mute / Solo alone)
         pMixKeepLast = pMixFirst + 2 * kMixLayers - 1,          // the last Solo
         pMixLast = pMixFirst + 3 * kMixLayers - 1,
+        // ---- 1.6: generator design (a synth page per lane: Source, Filter, Envelope, Movement, Drive). Every default reproduces
+        // the composed 1.5 sound exactly; most are offsets / scales relative to the Character's own value. Presets reset them.
+        pDesignFirst,
+        pNoiseColor = pDesignFirst, pNoiseCut1, pNoiseCut2, pNoiseRes, pNoiseCurve, pNoiseOrbit, pNoiseDrive,
+        pShepVoices, pShepSpacing, pShepClimb, pShepWave, pShepAccel, pShepTilt, pShepPartner, pShepInterval,
+        pPulseKind, pPulseRate1, pPulseRate2, pPulseCurve, pPulsePitch, pPulseDecay, pPulseDrop, pPulseDrive,
+        pRevSize, pRevDecay, pRevLength, pRevTone, pRevDamp, pRevThump, pRevPitch, pRevCurve,
+        pSubF1, pSubF2, pSubCurve, pSubRise, pSubHarm, pSubShape, pSubDrive,
+        pScrapePitch, pScrapeClimb, pScrapeGrit, pScrapeSpeed, pScrapeRes, pScrapeMetal, pScrapeGate, pScrapeDrive,
+        pBoomF1, pBoomF2, pBoomDropTime, pBoomDecay, pBoomClick, pBoomHarm, pBoomSat,
+        pCrackLen, pCrackBright, pCrackColor, pCrackSnap, pCrackBody, pCrackBurst, pCrackDrive,
+        pBodyMaterial, pBodyPitch, pBodyDecay, pBodyDamp, pBodyStretch, pBodyBlend, pBodySoft, pBodyModes,
+        pTailSize, pTailDecay, pTailDamp, pTailPre, pTailDiffuse, pTailHpf, pTailMod, pTailBloom,
+        pDesignLast = pTailBloom,
+        pHitKind,       // 1.6: Slam / Impact / Rumble / Stinger / Silence then drop
+        pLoudTarget,    // 1.6: Off / Peak -1 / Peak -3 / -14 LUFS / -16 LUFS / -23 LUFS (offline render and the dragged file)
+        pTailTrim,      // 1.6: cut the file where the tail has fallen 60 dB below the peak, with a short fade
         kNumParams
     };
 
@@ -71,6 +88,10 @@ namespace hrb
     enum Command { cmdPlay = 0, cmdArm = 1, cmdStop = 2 };
 
     inline const char* const kCharacters[] = { "Cinematic", "Horror", "Fantasy", "Sci-fi", "Epic Drums", "Bass Drop" };
+    inline const char* const kPulseKinds[]  = { "Character", "Thump", "Tick", "Pitched", "Bell" };
+    inline const char* const kBodyMaterials[] = { "Character", "Stone", "Metal", "Drum", "Glass" };
+    inline const char* const kHitKinds[]    = { "Slam", "Impact", "Rumble", "Stinger", "Silence then drop" };
+    inline const char* const kLoudTargets[] = { "Off", "Peak -1 dBFS", "Peak -3 dBFS", "-14 LUFS", "-16 LUFS", "-23 LUFS" };
     inline const char* const kLenModes[]   = { "Seconds", "Bars" };
     inline const char* const kFormats[]    = { "Auto (track)", "Stereo", "Binaural", "5.1", "7.1" };
     inline const char* const kMotions[]    = { "Auto", "Static", "Orbit cw", "Orbit ccw", "Converge", "Diverge", "Front-to-back", "Back-to-front" };
@@ -229,6 +250,86 @@ namespace hrb
         sk::cont ("synB_level", "Synth B level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
         sk::cont ("synC_level", "Synth C level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
         sk::cont ("synD_level", "Synth D level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        // ---- generator design (1.6)
+        sk::cont ("noise_color", "Noise colour", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("noise_cut1", "Noise start cutoff", -3.0f, 3.0f, 0.05f, 0.0f, 2, "oct"),
+        sk::cont ("noise_cut2", "Noise end cutoff", -3.0f, 3.0f, 0.05f, 0.0f, 2, "oct"),
+        sk::cont ("noise_res", "Noise resonance", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("noise_curve", "Noise sweep curve", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("noise_orbit", "Noise orbit speed", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("noise_drive", "Noise drive", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("shep_voices", "Shepard voices", 3.0f, 8.0f, 1.0f, 6.0f, 0, ""),
+        sk::cont ("shep_spacing", "Shepard octave spacing", 50.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("shep_climb", "Shepard climb", 0.0f, 300.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("shep_wave", "Shepard waveform", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("shep_accel", "Shepard acceleration", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("shep_tilt", "Shepard brightness", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("shep_partner", "Shepard partner level", 0.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("shep_interval", "Shepard partner interval", -12.0f, 12.0f, 1.0f, 0.0f, 0, "st"),
+        sk::choice ("pulse_kind", "Pulses sound", kPulseKinds, 0),
+        sk::cont ("pulse_rate1", "Pulses start rate", -3.0f, 3.0f, 0.05f, 0.0f, 2, "oct"),
+        sk::cont ("pulse_rate2", "Pulses end rate", -3.0f, 3.0f, 0.05f, 0.0f, 2, "oct"),
+        sk::cont ("pulse_curve", "Pulses acceleration", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("pulse_pitch", "Pulses pitch", -24.0f, 24.0f, 1.0f, 0.0f, 0, "st"),
+        sk::cont ("pulse_decay", "Pulses decay", 20.0f, 400.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("pulse_drop", "Pulses pitch drop", 1.0f, 4.0f, 0.05f, 2.0f, 2, "x"),
+        sk::cont ("pulse_drive", "Pulses drive", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("rev_size", "Reverse swell size", 0.5f, 2.5f, 0.05f, 1.5f, 2, "x"),
+        sk::cont ("rev_decay", "Reverse swell decay", 25.0f, 300.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("rev_length", "Reverse swell length", 25.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("rev_tone", "Reverse swell tone", -3.0f, 3.0f, 0.05f, 0.0f, 2, "oct"),
+        sk::cont ("rev_damp", "Reverse swell damping", -3.0f, 3.0f, 0.05f, 0.0f, 2, "oct"),
+        sk::cont ("rev_thump", "Reverse swell thump", 0.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("rev_pitch", "Reverse swell thump pitch", 30.0f, 120.0f, 1.0f, 60.0f, 0, "Hz"),
+        sk::cont ("rev_curve", "Reverse swell curve", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("sub_f1", "Sub start frequency", 20.0f, 90.0f, 1.0f, 32.0f, 0, "Hz"),
+        sk::cont ("sub_f2", "Sub end frequency", 20.0f, 140.0f, 1.0f, 54.0f, 0, "Hz"),
+        sk::cont ("sub_curve", "Sub glide curve", 0.5f, 4.0f, 0.05f, 1.5f, 2, "x"),
+        sk::cont ("sub_rise", "Sub swell curve", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("sub_harm", "Sub harmonics", 0.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("sub_shape", "Sub wave shape", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("sub_drive", "Sub drive", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("scrape_pitch", "Scrape pitch", -24.0f, 24.0f, 1.0f, 0.0f, 0, "st"),
+        sk::cont ("scrape_climb", "Scrape climb", 0.0f, 300.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("scrape_grit", "Scrape grit", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("scrape_speed", "Scrape speed", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("scrape_res", "Scrape resonance", 20.0f, 400.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("scrape_metal", "Scrape metal", 0.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("scrape_gate", "Scrape chatter", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("scrape_drive", "Scrape drive", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("boom_f1", "Boom start pitch", -24.0f, 24.0f, 1.0f, 0.0f, 0, "st"),
+        sk::cont ("boom_f2", "Boom end pitch", -24.0f, 24.0f, 1.0f, 0.0f, 0, "st"),
+        sk::cont ("boom_droptime", "Boom drop time", 25.0f, 400.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("boom_decay", "Boom decay", 25.0f, 400.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("boom_click", "Boom click", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("boom_harm", "Boom harmonics", 0.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("boom_sat", "Boom saturation", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("crack_len", "Crack length", 25.0f, 400.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("crack_bright", "Crack brightness", -3.0f, 3.0f, 0.05f, 0.0f, 2, "oct"),
+        sk::cont ("crack_color", "Crack noise colour", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("crack_snap", "Crack snap", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("crack_body", "Crack body", 0.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("crack_burst", "Crack surround burst", 0.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("crack_drive", "Crack drive", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("body_material", "Body material", kBodyMaterials, 0),
+        sk::cont ("body_pitch", "Body tuning", -24.0f, 24.0f, 1.0f, 0.0f, 0, "st"),
+        sk::cont ("body_decay", "Body decay", 25.0f, 400.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("body_damp", "Body damping", 0.0f, 300.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("body_stretch", "Body mode stretch", 50.0f, 150.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("body_blend", "Body material mix", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("body_soft", "Body mallet softness", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("body_modes", "Body modes", 2.0f, 10.0f, 1.0f, 10.0f, 0, ""),
+        sk::cont ("tail_size", "Tail size", 50.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("tail_decay", "Tail decay", 25.0f, 300.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("tail_damp", "Tail damping", -3.0f, 3.0f, 0.05f, 0.0f, 2, "oct"),
+        sk::cont ("tail_predelay", "Tail pre-delay", 0.0f, 250.0f, 1.0f, 0.0f, 0, "ms"),
+        sk::cont ("tail_diffuse", "Tail diffusion", 0.0f, 75.0f, 1.0f, 55.0f, 0, "%"),
+        sk::cont ("tail_hpf", "Tail low cut", 40.0f, 600.0f, 1.0f, 140.0f, 0, "Hz", 140.0f),
+        sk::cont ("tail_mod", "Tail movement", 0.0f, 300.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("tail_bloom", "Tail bloom time", 25.0f, 400.0f, 1.0f, 100.0f, 0, "%"),
+        sk::choice ("hit_kind", "Hit kind", kHitKinds, 0),
+        sk::choice ("loud_target", "Loudness target", kLoudTargets, 0),
+        sk::toggle ("tail_trim", "Trim tail", false),
     };
     static_assert (sizeof (kParams) / sizeof (kParams[0]) == kNumParams, "parameter table and enum disagree");
 
@@ -268,7 +369,10 @@ namespace hrb
     {
         switch (i)
         {
-            case pCharacter: return "The kind of rise and impact: Cinematic, Horror, Fantasy, Sci-fi, Epic Drums or Bass Drop. It sets which layers carry the build and what the hit is made of.";
+            case pCharacter: return "The kind of rise and impact. It sets which layers carry the build, the shape of the build and what the hit is made of. "
+                                    "Cinematic: a smooth, accelerating rise. Horror: a build that never resolves: detuned cluster voices drift upward and a dissonance joins at the top, then the hit is low and wrong. "
+                                    "Fantasy: a shimmering stepped rise with bell arpeggios and a chime on top of the hit. Sci-fi: stepped filter sweeps and sequenced, bit-crushed pulses. "
+                                    "Epic Drums: a drum that adds a hit every bar and rolls into the hit (host tempo in Bars mode, 120 BPM in Seconds mode). Bass Drop: a sub-led build with the filter closing and a riser, then true silence and a heavy drop.";
             case pLenMode:   return "Length in seconds, or in bars of the host tempo (4/4).";
             case pSeconds:   return "Time from the start to the hit (0.5 to 30 s). The hit lands exactly here.";
             case pBars:      return "Time from the start to the hit in bars of the host tempo (4/4). Used when Length unit is Bars.";
@@ -285,6 +389,85 @@ namespace hrb
             case pCeiling:   return "Maximum output level (look-ahead limiter).";
             case pSubWidth:  return "Front width of the sub swell. The sub and the boom live in the front left / right and the LFE only; they cannot be routed round the room, only narrowed towards the centre.";
             case pBoomWidth: return "Front width of the boom. The sub and the boom live in the front left / right and the LFE only; they cannot be routed round the room, only narrowed towards the centre.";
+            case pNoiseColor: return "Colour of the noise that is swept: negative is darker (pink, brown), 0 is the composed white noise, positive is brighter and thinner.";
+            case pNoiseCut1: return "Where the filter sweep starts, in octaves from the Character's own start (0 = as composed).";
+            case pNoiseCut2: return "Where the filter sweep ends at the hit, in octaves from the Character's own end (0 = as composed).";
+            case pNoiseRes: return "Resonance (Q) of the sweeping band-pass. 0 is as composed; higher whistles, lower is a plain wash.";
+            case pNoiseCurve: return "Shape of the sweep over time. 0 is as composed; positive stays low and opens late, negative opens early.";
+            case pNoiseOrbit: return "How fast the two noise sources circle you as the build speeds up (0 = as composed).";
+            case pNoiseDrive: return "Saturation on the swept noise: thicker, harder, more compressed.";
+            case pShepVoices: return "How many octave-spaced voices make the endless rise (3 to 8). More is smoother and denser.";
+            case pShepSpacing: return "Distance between the voices in octaves (100 % = one octave). Smaller is a tighter chord, larger a hollow one.";
+            case pShepClimb: return "How many octaves the rise climbs over the build (100 % = as composed, 0 % holds still).";
+            case pShepWave: return "Waveform: negative towards a pure sine, positive towards a bright saw-like buzz (0 = as composed).";
+            case pShepAccel: return "How the climb speeds up. Positive stays slow and rushes at the end, negative climbs early (0 = as composed).";
+            case pShepTilt: return "Brightness of the rise: positive favours the high voices, negative the low ones.";
+            case pShepPartner: return "Level of the second voice a fixed interval above each voice (the fifth, the minor second ...). 0 removes it; Characters without a partner get one when Interval is not 0.";
+            case pShepInterval: return "Moves the partner voice by semitones from the Character's own interval.";
+            case pPulseKind: return "The sound of each pulse: Character (as composed), Thump, Tick, Pitched or Bell.";
+            case pPulseRate1: return "Pulse rate at the start of the build, in octaves from the Character's own (0 = as composed). Epic Drums follows the tempo grid instead.";
+            case pPulseRate2: return "Pulse rate just before the hit, in octaves from the Character's own (0 = as composed).";
+            case pPulseCurve: return "How the pulse rate accelerates. Positive stays slow and rushes at the end, negative speeds up early.";
+            case pPulsePitch: return "Pitch of the pulses in semitones from the Character's own.";
+            case pPulseDecay: return "Length of each pulse: short ticks to long booms.";
+            case pPulseDrop: return "How far a thump falls in pitch (2 x = one octave, as composed).";
+            case pPulseDrive: return "Saturation on the pulses.";
+            case pRevSize: return "Room size of the reverb the reverse swell is made from (1.5 = as composed).";
+            case pRevDecay: return "How long that reverb rings before it is reversed: longer is a slower, smoother swell.";
+            case pRevLength: return "How much of the build the swell covers, counted back from the hit (100 % = the whole build, up to 4 s).";
+            case pRevTone: return "Colour of the burst the swell is made from, in octaves (negative is a dark rumble, positive a cymbal hiss).";
+            case pRevDamp: return "Brightness of the reverb, in octaves from the Character's own: lower is darker and duller.";
+            case pRevThump: return "Level of the low thump inside the swell.";
+            case pRevPitch: return "Pitch of the low thump inside the swell (60 Hz as composed).";
+            case pRevCurve: return "Shape of the swell's rise. Positive stays quiet and surges at the end, negative swells early.";
+            case pSubF1: return "Pitch of the sub swell at the start of the build.";
+            case pSubF2: return "Pitch of the sub swell at the hit.";
+            case pSubCurve: return "How the sub glides from the start to the end pitch: above 1 stays low and climbs late.";
+            case pSubRise: return "How the sub swell grows. Positive stays quiet and surges at the end, negative swells early.";
+            case pSubHarm: return "Level of the second harmonic: more makes the sub audible on small speakers.";
+            case pSubShape: return "Wave shape: 0 is a sine, higher adds odd harmonics towards a square-ish growl.";
+            case pSubDrive: return "Saturation on the sub swell.";
+            case pScrapePitch: return "Pitch of the scrape in semitones from the Character's own.";
+            case pScrapeClimb: return "How far the scrape rises in pitch over the build (100 % = as composed, 0 % stays put).";
+            case pScrapeGrit: return "Roughness of the scraping noise: higher is spikier, like stone or gravel.";
+            case pScrapeSpeed: return "How fast the stroke chatters as the build speeds up (0 = as composed).";
+            case pScrapeRes: return "How long the metal rings after each grain: higher is a singing scrape, lower a dry rasp.";
+            case pScrapeMetal: return "How inharmonic the metal is: 0 is one clean note, 100 % as composed, 200 % clangy.";
+            case pScrapeGate: return "How much the scrape stops and starts: 100 % chatters as composed, 0 % is a continuous drone.";
+            case pScrapeDrive: return "Saturation on the scrape.";
+            case pBoomF1: return "Starting pitch of the boom's drop, in semitones from the Character's own (Weight still moves it).";
+            case pBoomF2: return "Where the boom's pitch settles, in semitones from the Character's own.";
+            case pBoomDropTime: return "How quickly the pitch falls from start to end: lower is a sharper punch, higher a long slide.";
+            case pBoomDecay: return "How long the boom rings: shorter is a tight thud, longer a lingering rumble.";
+            case pBoomClick: return "A short beater click at the very start of the boom.";
+            case pBoomHarm: return "Level of the boom's upper harmonics: lower is a pure sub, higher a harder knock.";
+            case pBoomSat: return "Saturation on the boom: warmer and louder at the low end.";
+            case pCrackLen: return "How long the crack lasts: short snaps to a long splash.";
+            case pCrackBright: return "Brightness of the crack, in octaves from the composed colour.";
+            case pCrackColor: return "Colour of the crack's noise: negative is darker and rounder, positive is thin and hissy.";
+            case pCrackSnap: return "A very short, sharp click on top of the crack.";
+            case pCrackBody: return "Level of the slower second half of the crack (the splash behind the snap).";
+            case pCrackBurst: return "Level of the pressure burst in the surround speakers that goes with the crack.";
+            case pCrackDrive: return "Saturation on the crack.";
+            case pBodyMaterial: return "What the body is struck from: Character (as composed), Stone, Metal, Drum or Glass.";
+            case pBodyPitch: return "Tuning of the body in semitones from the Character's own.";
+            case pBodyDecay: return "How long the body rings.";
+            case pBodyDamp: return "How quickly the higher modes die away: higher is a duller, shorter body, lower a ringing metallic one.";
+            case pBodyStretch: return "Stretches or squeezes the spacing of the modes: below 100 % is more harmonic, above is more bell-like and out of tune.";
+            case pBodyBlend: return "Mixes in the next material along (Stone to Metal to Drum to Glass to Stone) for hybrid sounds.";
+            case pBodySoft: return "Softness of the mallet: higher is a muffled thump, 0 is the composed hard strike.";
+            case pBodyModes: return "How many resonant modes ring (2 to 10): fewer is simpler and cleaner.";
+            case pTailSize: return "Size of the reverb room that carries the tail.";
+            case pTailDecay: return "How long the room rings, as a share of the Tail length.";
+            case pTailDamp: return "Brightness of the tail, in octaves from the Character's own: lower is darker.";
+            case pTailPre: return "Delay before the tail starts after the hit.";
+            case pTailDiffuse: return "How smeared the echoes are: low is grainy, high is a smooth wash.";
+            case pTailHpf: return "Low cut on what feeds the tail (keeps the sub out of the reverb).";
+            case pTailMod: return "Movement of the reverb lines: more is shimmering and lush, 0 is static.";
+            case pTailBloom: return "How slowly the tail opens from the front to the whole room.";
+            case pHitKind: return "The kind of hit: Slam (as composed), Impact (shorter and punchier, more crack, less sub), Rumble (long, low, little crack), Stinger (a high metallic ring over a short boom) or Silence then drop (a short dry silence, then a heavy sub drop with no crack).";
+            case pLoudTarget: return "Level the finished render lands on: a peak level or an integrated loudness (ITU-R BS.1770, gated). The look-ahead limiter stays at the Ceiling, so the file never goes above it. Off keeps the Output control. With a target, Output is not used.";
+            case pTailTrim: return "Cut the file where the tail has fallen 60 dB below its peak and fade the end out over 50 ms, so the file has no dead air.";
             default: break;
         }
         if (i >= pRouteFirst && i < pSubWidth)

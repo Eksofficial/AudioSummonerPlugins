@@ -70,6 +70,7 @@ static std::vector<float> ownSound (double sr)
 
 int main()
 {
+    gLegacyShapes = true;   // the 1.0.0 hashes are for the original Character builds; the new shapes are checked in t_shapes and t_golden
     int fails = 0;
     auto fail = [&] (const char* what, const char* ctx) { printf ("  FAIL %s  [%s]\n", what, ctx); ++fails; };
     const char* modeNames[] = { "stereo", "binaural", "5.1", "7.1" };
