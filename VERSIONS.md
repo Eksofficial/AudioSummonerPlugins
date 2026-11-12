@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 2.7.2 | Corruption | 1.6.0 |
 | Inferno | 1.5.1 | Congregation | 1.7.0 |
 | Liturgy | 1.4.1 | Ono | 1.5.0 |
-| Harbinger | 1.9.2 | Grindstone | 1.5.0 |
+| Harbinger | 1.9.3 | Grindstone | 1.5.0 |
 | | | Tongues | 1.5.0 |
 | | | Ouroboros | 1.6.0 |
 | | | Farcall | 1.7.0 |
@@ -65,6 +65,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.8.1 | | |
 
 ## Changelog
+
+### Harbinger 1.9.3: overlapping and cut-off text (2026-11-12, not built or auditioned yet)
+- The timeline header labels ("BUILD 8.0 S", "HIT", "TAIL 4.0 S") no longer overlap: each takes the longest wording that fits its own span and is clipped to it.
+- The dimmed Bars row's note is shorter ("in Seconds") so it no longer runs into the slider.
+- The map's readout box (layer, route, start, end, width) is no longer cut by the bottom of the map: it is placed inside the map and the layer list rows are 1 px closer. On the large map the box is narrower and taller, so its Auto note is not truncated.
+- The layer list's mode tags ("Auto", "front") are right-aligned with a margin inside the selected row, and names are clipped before the tag.
+- Nothing else changed: no parameters, routes or sound.
 
 ### Every plugin opens at the same size (2026-11-12)
 Conflux, Siegecraft, Legion, Harbinger and Conjure opened at twice their design size (`kDefaultUiScale = 2.0`); that default is gone, so every plugin opens at its design size (900 x 624 for the kit's big plugins). Projects that saved a size keep it, and you can still resize any window. Conflux (880 x 620) and Conjure (1040 x 700) have their own design sizes.

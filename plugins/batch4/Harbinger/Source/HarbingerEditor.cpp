@@ -273,7 +273,7 @@ void HarbingerMap::routeEnds (int route, juce::Point<float>& s, juce::Point<floa
 int HarbingerMap::laneAtKey (juce::Point<float> p) const
 {
     if (large || p.x < 348.0f) return -1;
-    const int i = (int) std::floor ((p.y - 36.0f) / 25.0f);
+    const int i = (int) std::floor ((p.y - 36.0f) / 24.0f);
     return juce::isPositiveAndBelow (i, kLanes) ? i : -1;
 }
 
@@ -544,7 +544,7 @@ void HarbingerMap::drawKey (juce::Graphics& g)
     g.drawText ("LAYERS", juce::Rectangle<float> (x0, 14.0f, 120.0f, 14.0f), juce::Justification::centredLeft, false);
     for (int l = 0; l < kLanes; ++l)
     {
-        const float y = 36.0f + 25.0f * (float) l;
+        const float y = 36.0f + 24.0f * (float) l;
         const bool isSel = l == sel.lane;
         const auto col = hrbui::laneColour (l);
         const juce::Rectangle<float> row (x0 - 6.0f, y, 188.0f, 23.0f);
@@ -560,11 +560,11 @@ void HarbingerMap::drawKey (juce::Graphics& g)
         g.fillEllipse (x0 + 2.0f, y + 7.0f, 9.0f, 9.0f);
         g.setColour (isSel ? skc::text : skc::dim);
         g.setFont (skc::sans (10.5f, isSel));
-        g.drawText (kLane[l].name, juce::Rectangle<float> (x0 + 17.0f, y, 96.0f, 23.0f), juce::Justification::centredLeft, false);
+        g.drawText (kLane[l].name, juce::Rectangle<float> (x0 + 17.0f, y, 82.0f, 23.0f), juce::Justification::centredLeft, true);
         const int r = kLane[l].route;
         g.setColour ((r >= 0 && routes.r[r].motion != 0) ? col : skc::dim.withAlpha (0.7f));
         g.setFont (skc::sans (9.0f, r >= 0 && routes.r[r].motion != 0));
-        g.drawText (r >= 0 ? kMotionShort[routes.r[r].motion] : "front", juce::Rectangle<float> (x0 + 112.0f, y, 70.0f, 23.0f), juce::Justification::centredRight, false);
+        g.drawText (r >= 0 ? kMotionShort[routes.r[r].motion] : "front", juce::Rectangle<float> (x0 + 98.0f, y, 78.0f, 23.0f), juce::Justification::centredRight, true);
         // its level, a thin line under the name
         g.setColour (col.withAlpha (0.8f));
         g.fillRect (x0 + 17.0f, y + 20.0f, 60.0f * juce::jmin (1.0f, lit), 1.5f);
@@ -576,7 +576,7 @@ void HarbingerMap::drawReadout (juce::Graphics& g)
     const int cur = sel.lane;
     const int r = kLane[cur].route;
     const auto col = hrbui::laneColour (cur);
-    juce::Rectangle<float> box = large ? juce::Rectangle<float> (10.0f, 10.0f, 172.0f, 92.0f) : juce::Rectangle<float> (344.0f, 296.0f, 188.0f, 58.0f);
+    juce::Rectangle<float> box = large ? juce::Rectangle<float> (8.0f, 8.0f, 156.0f, 98.0f) : juce::Rectangle<float> (344.0f, 279.0f, 188.0f, 58.0f);
     g.setColour (skc::bg.withAlpha (0.88f));
     g.fillRoundedRectangle (box, 5.0f);
     g.setColour (col.withAlpha (0.6f));
@@ -591,16 +591,29 @@ void HarbingerMap::drawReadout (juce::Graphics& g)
     if (r < 0)
     {
         line (4.0f, juce::String (kLane[cur].name).toUpperCase() + "   FRONT L / R + LFE", true);
-        line (20.0f, "WIDTH  " + percent (pv[(size_t) kLane[cur].widthParam]), false);
+        line (large ? 20.0f : 17.0f, "WIDTH  " + percent (pv[(size_t) kLane[cur].widthParam]), false);
         if (large) line (36.0f, "Not routable round the room:", false), line (50.0f, "only narrowed toward the centre.", false);
-        else line (36.0f, "Narrowed toward the centre only.", false);
+        else line (30.0f, "Narrowed toward the centre only.", false);
         return;
     }
     const auto& spec = routes.r[r];
     line (4.0f, juce::String (kLane[cur].name).toUpperCase() + "   " + juce::String (kMotions[spec.motion]).toUpperCase(), true);
-    line (20.0f, "START  " + degrees ((float) (spec.sAz * 180.0 / kPi)) + "   " + percent ((float) spec.sD * 100.0f) + "   WIDTH " + percent ((float) spec.width * 100.0f), false);
-    line (34.0f, "END     " + degrees ((float) (spec.eAz * 180.0 / kPi)) + "   " + percent ((float) spec.eD * 100.0f), false);
-    if (spec.motion == 0) line (large ? 52.0f : 44.0f, large ? "Auto: the composed route. Drag S or E to take it over." : "Auto. Drag S or E to take over.", false);
+    const auto sTxt = "START  " + degrees ((float) (spec.sAz * 180.0 / kPi)) + "   " + percent ((float) spec.sD * 100.0f);
+    const auto wTxt = "WIDTH " + percent ((float) spec.width * 100.0f);
+    const auto eTxt = "END     " + degrees ((float) (spec.eAz * 180.0 / kPi)) + "   " + percent ((float) spec.eD * 100.0f);
+    if (large)
+    {
+        line (20.0f, sTxt, false);
+        line (34.0f, eTxt, false);
+        line (48.0f, wTxt, false);
+        if (spec.motion == 0) line (64.0f, "Auto: the composed route.", false), line (78.0f, "Drag S or E to take it over.", false);
+    }
+    else
+    {
+        line (17.0f, sTxt + "   " + wTxt, false);
+        line (30.0f, eTxt, false);
+        if (spec.motion == 0) line (43.0f, "Auto. Drag S or E to take over.", false);
+    }
 }
 
 void HarbingerMap::paint (juce::Graphics& g)
@@ -756,13 +769,22 @@ void HarbingerTimeline::paint (juce::Graphics& g)
 
     // header: the sections
     g.setFont (skc::sans (9.0f, true).withExtraKerningFactor (0.12f));
-    auto cap = [&] (float f0, float f1, const juce::String& t, bool on)
+    // each label takes the longest wording that fits its span (never over the HIT mark)
+    auto cap = [&] (float x0, float x1, std::initializer_list<juce::String> options, bool on)
     {
+        const auto font = g.getCurrentFont();
+        juce::String pick = *(options.end() - 1);
+        for (const auto& o : options)
+            if (juce::GlyphArrangement::getStringWidth (font, o) <= x1 - x0 - 2.0f) { pick = o; break; }
         g.setColour (on ? skc::brass : skc::dim);
-        g.drawText (t, juce::Rectangle<float> (X (f0), 1.0f, X (f1) - X (f0), 16.0f), juce::Justification::centred, false);
+        g.drawText (pick, juce::Rectangle<float> (x0, 1.0f, x1 - x0, 16.0f), juce::Justification::centred, true);
     };
-    cap (0.0f, fBuild, "BUILD " + juce::String (len, len < 10.0f ? 1 : 0) + " S", section == 0);
-    cap (fHit, 1.0f, "TAIL " + juce::String (tail, 1) + " S", section == 2);
+    {
+        const float xh0 = X (fHit);
+        const juce::String lenS (len, len < 10.0f ? 1 : 0), tailS (tail, 1);
+        cap (X (0.0f), xh0 - 13.0f, { "BUILD " + lenS + " S", "BUILD " + lenS, "BUILD" }, section == 0);
+        cap (xh0 + 13.0f, spkX - 2.0f, { "TAIL " + tailS + " S", "TAIL " + tailS, "TAIL" }, section == 2);
+    }
     {
         // the band of the section this page is about
         float f0 = 0.0f, f1 = 0.0f;
@@ -871,7 +893,7 @@ void HarbingerTimeline::paint (juce::Graphics& g)
         g.fillRect (xh - 0.5f, 16.0f, 1.5f + 1.5f * fl, yb - 16.0f);
         g.setFont (skc::sans (8.5f, true));
         g.setColour (skc::spark);
-        g.drawText ("HIT", juce::Rectangle<float> (xh - 14.0f, 1.0f, 28.0f, 14.0f), juce::Justification::centred, false);
+        g.drawText ("HIT", juce::Rectangle<float> (xh - 12.0f, 1.0f, 24.0f, 14.0f), juce::Justification::centred, false);
         // the gap, the dark notch before it
         if (gap > 0.0f)
         {
@@ -1428,7 +1450,7 @@ void HarbingerEditor::tick()
         if (barsKnob->getBounds() != lengthKnob->getLocalBounds()) barsKnob->setBounds (lengthKnob->getLocalBounds());
         if (barsKnob->isVisible() != inBars) barsKnob->setVisible (inBars);
     }
-    if (barsRow != nullptr) barsRow->setDimmed (! inBars, "Length unit: Seconds");
+    if (barsRow != nullptr) barsRow->setDimmed (! inBars, "in Seconds");
     if (inspector != nullptr && inspector->isShowing()) inspector->update();
     if (msgTicks > 0) --msgTicks;
 }
