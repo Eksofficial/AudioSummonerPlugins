@@ -14,7 +14,7 @@
 //  SPELL  the wiring: the input, the nine circles and the output on a ring. In Spell mode tap a node, then
 //         another, to draw (or erase) a line; in the other modes it shows the wiring Descent or Abyss implies.
 //  MOD    modulation: six sources on the left, five targets on the right, live values on both. Tap a source,
-//         then a target, to wire them; set the amounts on the MOD page.
+//         then a target, to wire them; set the amounts with ROUTINGS on THE WEB card.
 // The labels follow the style: Grimoire is English, Classic is Italian.
 class InfernoMap : public sk::ui::MapBase
 {
@@ -36,6 +36,7 @@ private:
     void paintPit (juce::Graphics& g);
     void paintSpell (juce::Graphics& g);
     void paintMod (juce::Graphics& g);
+    void hint (juce::Graphics& g, const juce::String& text);
     float depthAt (juce::Point<float> p) const;
     int circleAt (juce::Point<float> p) const;
     juce::Path ringPath (int i) const;
@@ -63,6 +64,25 @@ private:
 };
 
 //==============================================================================
+// A small gold caption on the plate (MODE, TEMPO); it does not take clicks.
+class InfernoCaption : public juce::Component
+{
+public:
+    explicit InfernoCaption (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
+    void paint (juce::Graphics& g) override;
+private:
+    juce::String text;
+};
+
+// The gear in the plate's corner: Lock Randomness and RESEED.
+class InfernoGear : public juce::Button
+{
+public:
+    InfernoGear() : juce::Button ("Output settings") { setTooltip ("Lock Randomness (repeatable) and RESEED."); }
+    void paintButton (juce::Graphics& g, bool over, bool down) override;
+};
+
+//==============================================================================
 class InfernoEditor : public sk::ui::Editor
 {
 public:
@@ -70,8 +90,10 @@ public:
 
 private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
-    void tick() override;
+    void openSettings();
+    void openRoutings();
     InfernoProcessor& typed;
     InfernoMap map;
-    std::array<sk::ui::Row*, inf::kModSlots> modRows {};
+    juce::Component* gearButton = nullptr;
+    sk::ui::TextButton* routingsButton = nullptr;
 };

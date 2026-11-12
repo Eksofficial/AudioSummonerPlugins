@@ -41,7 +41,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.5.1 |
 | Legion | 2.7.2 | Corruption | 1.6.0 |
-| Inferno | 1.5.1 | Congregation | 1.7.0 |
+| Inferno | 1.6.0 | Congregation | 1.7.0 |
 | Liturgy | 1.5.0 | Ono | 1.5.0 |
 | Harbinger | 1.11.0 | Grindstone | 1.5.0 |
 | | | Tongues | 1.5.0 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.9.0 | | |
 
 ## Changelog
+
+### Inferno 1.6.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
+- The wide Hand (still out of the build): pit, spell and mod views reflowed onto the plate with Mode and Tempo lists, six cards (Fall, three circle cards with on/off chips, Web, Return) whose pictures follow their settings; the eight routing amounts behind a Routings button, Lock and Reseed in the gear popup. Every control kept. Editor only; sound unchanged.
 
 ### Liturgy 1.5.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
 - The wide Hand: gearwork reflowed onto the plate with Scale, Glitch Sync, Carrier and Room lists and an Awakening slider, six cards (Note, Chant, Cant, Metal, Glitch, Vault) whose pictures follow their settings; Delta Solo and output options in the gear popup. Every control kept. Editor only; sound unchanged.

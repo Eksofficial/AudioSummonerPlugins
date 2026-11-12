@@ -35,7 +35,7 @@ namespace
 
     constexpr float kRing = 0.1f;      // each circle takes a tenth of the rim's radius
     constexpr float kAspect = 0.6f;    // seen at an angle
-    constexpr float kShift = 9.0f;     // each circle lies this many pixels lower
+    constexpr float kShift = 5.0f;     // each circle lies this many pixels lower (the plate is only 212 high)
 }
 
 juce::AudioProcessorEditor* InfernoTraits::createEditor (sk::SkProcessorBase& p)
@@ -86,12 +86,12 @@ void InfernoMap::tick()
 juce::Point<float> InfernoMap::centreOf (float d) const
 {
     const auto c = getLocalBounds().toFloat().getCentre();
-    return { c.x, c.y - 4.0f * kShift + d * kShift };
+    return { c.x, c.y - 12.0f + d * kShift };
 }
 
 float InfernoMap::radiusOf (float d) const
 {
-    const float rim = juce::jmin ((float) getWidth() * 0.5f - 18.0f, ((float) getHeight() * 0.5f - 22.0f) / kAspect);
+    const float rim = juce::jmin ((float) getWidth() * 0.5f - 18.0f, ((float) getHeight() * 0.5f - 24.0f) / kAspect);
     return rim * (1.0f - kRing * d);
 }
 
@@ -125,6 +125,17 @@ void InfernoMap::paint (juce::Graphics& g)
         case View::mod:   paintMod (g);   break;
         default:          paintPit (g);   break;
     }
+}
+
+// the how-to, in the plate's left column (under the Mode list)
+void InfernoMap::hint (juce::Graphics& g, const juce::String& text)
+{
+    const juce::Rectangle<float> r (10.0f, 104.0f, 186.0f, 58.0f);
+    g.setColour (skc::bg.withAlpha (0.82f));
+    g.fillRoundedRectangle (r, 6.0f);
+    g.setColour (skc::dim);
+    g.setFont (skc::sans (10.0f));
+    g.drawFittedText (text, r.toNearestInt().reduced (8, 2), juce::Justification::centredLeft, 4, 0.8f);
 }
 
 void InfernoMap::paintPit (juce::Graphics& g)
@@ -206,12 +217,11 @@ void InfernoMap::paintPit (juce::Graphics& g)
     // readout: depth, and the mode
     g.setColour (skc::dim);
     g.setFont (skc::sans (9.0f, true));
-    g.drawText (skc::tr ("DEPTH") + "  " + juce::String (depth, 1), juce::Rectangle<float> (b.getX() + 12.0f, b.getBottom() - 24.0f, 160.0f, 12.0f), juce::Justification::centredLeft, false);
-    g.drawText (skc::tr (kModes[juce::jlimit (0, 2, (int) std::lround (param (pMode)))]).toUpperCase(), juce::Rectangle<float> (b.getRight() - 172.0f, b.getBottom() - 24.0f, 160.0f, 12.0f), juce::Justification::centredRight, false);
+    g.drawText (skc::tr ("DEPTH") + "  " + juce::String (depth, 1), juce::Rectangle<float> (b.getX() + 12.0f, b.getBottom() - 22.0f, 160.0f, 12.0f), juce::Justification::centredLeft, false);
+    g.drawText (skc::tr (kModes[juce::jlimit (0, 2, (int) std::lround (param (pMode)))]).toUpperCase(), juce::Rectangle<float> (b.getRight() - 172.0f, b.getBottom() - 22.0f, 160.0f, 12.0f), juce::Justification::centredRight, false);
 
-    infoBox (g, { 12.0f, 8.0f, 300.0f, 30.0f },
-             grim ? "Drag to descend  -  right-click a ring to switch its circle off"
-                  : "Trascina per scendere  -  clic destro su un anello per spegnere il cerchio", false);
+    hint (g, grim ? "Drag to descend. Right-click (or Ctrl-click) a ring to switch its circle off."
+                  : "Trascina per scendere. Clic destro su un anello per spegnere il cerchio.");
     endClip (g);
 }
 
@@ -269,8 +279,8 @@ InfernoMap::NodeSpot InfernoMap::spellSpot (int node) const
     // eleven places round the ellipse: the input at the top, the output at the bottom
     const int slot = node == 0 ? 0 : (node <= 5 ? node : (node == 10 ? 6 : node + 1));
     const float a = -juce::MathConstants<float>::halfPi + (float) slot * juce::MathConstants<float>::twoPi / 11.0f;
-    const float rx = juce::jmin ((float) getWidth() * 0.30f, 170.0f), ry = (float) getHeight() * 0.33f;
-    const float cx = (float) getWidth() * 0.5f, cy = (float) getHeight() * 0.54f;
+    const float rx = juce::jmin ((float) getWidth() * 0.30f, 170.0f), ry = (float) getHeight() * 0.31f;
+    const float cx = (float) getWidth() * 0.5f, cy = (float) getHeight() * 0.52f;
     return { { cx + std::cos (a) * rx, cy + std::sin (a) * ry }, a };
 }
 
@@ -282,8 +292,8 @@ InfernoMap::NodeSpot InfernoMap::modSpot (int node) const
     const float span = (juce::MathConstants<float>::pi - 0.7f) / (float) (src ? 5 : 4);
     const float a = src ? -juce::MathConstants<float>::halfPi - 0.35f - (float) k * span
                         : -juce::MathConstants<float>::halfPi + 0.35f + (float) k * span;
-    const float rx = juce::jmin ((float) getWidth() * 0.27f, 150.0f), ry = (float) getHeight() * 0.33f;
-    const float cx = (float) getWidth() * 0.5f, cy = (float) getHeight() * 0.54f;
+    const float rx = juce::jmin ((float) getWidth() * 0.27f, 150.0f), ry = (float) getHeight() * 0.31f;
+    const float cx = (float) getWidth() * 0.5f, cy = (float) getHeight() * 0.52f;
     return { { cx + std::cos (a) * rx, cy + std::sin (a) * ry }, a };
 }
 
@@ -507,13 +517,12 @@ void InfernoMap::paintSpell (juce::Graphics& g)
                        : "niente tra entrata e uscita: il segnale passa secco";
         g.setColour (skc::dim);
         g.setFont (skc::sans (9.0f, true));
-        g.drawFittedText (run, juce::Rectangle<int> (12, getHeight() - 38, getWidth() - 200, 26), juce::Justification::centredLeft, 2, 0.8f);
+        g.drawFittedText (run, juce::Rectangle<int> (12, getHeight() - 42, 200, 30), juce::Justification::centredLeft, 3, 0.8f);
     }
-    infoBox (g, { 12.0f, 8.0f, 300.0f, 30.0f },
-             spellMode ? (grim ? "Tap a node, then another, to draw a line (again to erase it)"
-                               : "Tocca un nodo, poi un altro, per tracciare una linea (di nuovo per cancellarla)")
-                       : (grim ? "This is the wiring this mode implies. EDIT AS SPELL to draw your own"
-                               : "Questo è il percorso di questo modo. MODIFICA COME INCANTO per disegnare il tuo"), false);
+    hint (g, spellMode ? (grim ? "Tap a node, then another, to draw a line (again to erase it)."
+                               : "Tocca un nodo, poi un altro, per tracciare una linea (di nuovo per cancellarla).")
+                       : (grim ? "The wiring this mode implies. EDIT AS SPELL to draw your own."
+                               : "Il percorso di questo modo. MODIFICA COME INCANTO per disegnarne uno tuo."));
     endClip (g);
 }
 
@@ -592,70 +601,401 @@ void InfernoMap::paintMod (juce::Graphics& g)
 
     g.setColour (skc::dim);
     g.setFont (skc::sans (9.0f, true));
-    g.drawText (juce::String (used) + " / " + juce::String (kModSlots), juce::Rectangle<float> (12.0f, (float) getHeight() - 26.0f, 120.0f, 12.0f), juce::Justification::centredLeft, false);
-    infoBox (g, { 12.0f, 8.0f, 300.0f, 30.0f },
-             grim ? "Tap a source, then a target (again to remove). Set the amounts on the MOD page"
-                  : "Tocca una sorgente, poi un bersaglio (di nuovo per toglierlo). Le quantità sono nella pagina MOD", false);
+    g.drawText (juce::String (used) + " / " + juce::String (kModSlots), juce::Rectangle<float> (12.0f, (float) getHeight() - 22.0f, 120.0f, 12.0f), juce::Justification::centredLeft, false);
+    hint (g, grim ? "Tap a source, then a target (again to remove). Set the amounts with ROUTINGS on THE WEB card."
+                  : "Tocca una sorgente, poi un bersaglio (di nuovo per toglierlo). Le quantità: COLLEGAMENTI.");
     endClip (g);
+}
+
+//==============================================================================
+void InfernoCaption::paint (juce::Graphics& g)
+{
+    g.setColour (skc::brass);
+    g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
+    g.drawText (skc::tr (text), getLocalBounds(), juce::Justification::centredLeft, false);
+}
+
+void InfernoGear::paintButton (juce::Graphics& g, bool over, bool down)
+{
+    const auto b = getLocalBounds().toFloat().reduced (3.0f);
+    const auto c = b.getCentre();
+    const float r = b.getWidth() * 0.5f;
+    g.setColour (down || over ? skc::text : skc::brass);
+    for (int i = 0; i < 8; ++i)
+    {
+        const float a = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
+        g.drawLine (c.x + std::cos (a) * r * 0.7f, c.y + std::sin (a) * r * 0.7f, c.x + std::cos (a) * r, c.y + std::sin (a) * r, 2.2f);
+    }
+    g.drawEllipse (c.x - r * 0.68f, c.y - r * 0.68f, r * 1.36f, r * 1.36f, 1.4f);
+    g.drawEllipse (c.x - r * 0.26f, c.y - r * 0.26f, r * 0.52f, r * 0.52f, 1.2f);
+}
+
+//==============================================================================
+namespace
+{
+    using sk::ui::Row;
+
+    // The pictures and chips use the kit's colours only: the circles run from brass (the shallow ones) to rust (the deep ones).
+    juce::Colour ringTint (int i) { return skc::brass.interpolatedWith (skc::rust, (float) juce::jlimit (0, kCircles - 1, i) / (float) (kCircles - 1)); }
+
+    // Three on/off chips, one per circle of a card (the numerals; click to switch the circle on or off).
+    class CircleChips : public juce::Component
+    {
+    public:
+        CircleChips (sk::SkProcessorBase& p, int first) : c0 (first)
+        {
+            for (int k = 0; k < 3; ++k)
+            {
+                chips[(size_t) k] = std::make_unique<Chip> (c0 + k);
+                chips[(size_t) k]->setTooltip (juce::String (kCircleNames[c0 + k]) + ": " + p.paramHelp (pOn (c0 + k)));
+                chips[(size_t) k]->setClickingTogglesState (true);
+                addAndMakeVisible (*chips[(size_t) k]);
+                atts[(size_t) k] = std::make_unique<juce::ButtonParameterAttachment> (*p.state->getParameter (p.info (pOn (c0 + k)).id),
+                                                                                       *chips[(size_t) k], nullptr);
+                chips[(size_t) k]->onStateChange = [c = chips[(size_t) k].get()] { c->repaint(); };
+            }
+        }
+
+        void resized() override
+        {
+            const int gap = 4, w = (getWidth() - 2 * gap) / 3;
+            for (int k = 0; k < 3; ++k) chips[(size_t) k]->setBounds (k * (w + gap), 0, w, getHeight());
+        }
+
+    private:
+        struct Chip : public juce::Button
+        {
+            explicit Chip (int circle) : juce::Button ("circle"), idx (circle) {}
+            void paintButton (juce::Graphics& g, bool over, bool) override
+            {
+                const auto b = getLocalBounds().toFloat().reduced (0.5f);
+                const bool on = getToggleState();
+                const auto t = ringTint (idx);
+                g.setColour (on ? t.withAlpha (over ? 0.5f : 0.35f) : skc::panel);
+                g.fillRoundedRectangle (b, 4.0f);
+                g.setColour (on ? t : (over ? skc::dim : skc::border));
+                g.drawRoundedRectangle (b, 4.0f, 1.0f);
+                g.setColour (on ? skc::text : skc::dim);
+                g.setFont (skc::sans (11.5f, true));
+                g.drawText (kRoman[idx], b, juce::Justification::centred, false);
+                if (! on)
+                {
+                    g.setColour (skc::dim.withAlpha (0.8f));
+                    g.fillRect (b.getCentreX() - 7.0f, b.getCentreY() + 1.0f, 14.0f, 1.0f);
+                }
+            }
+            int idx;
+        };
+
+        int c0;
+        std::array<std::unique_ptr<Chip>, 3> chips;
+        std::array<std::unique_ptr<juce::ButtonParameterAttachment>, 3> atts;
+    };
+
+    // The small pictures at the top of the cards (viewBox 150 x 46). Each reads every parameter on its card.
+    // Deterministic: the same values always draw the same picture.
+    void drawArt (int which, juce::Graphics& g, juce::Rectangle<float> box, sk::SkProcessorBase& p)
+    {
+        const float s = juce::jmin (box.getWidth() / 150.0f, box.getHeight() / 46.0f);
+        g.addTransform (juce::AffineTransform::scale (s).translated (box.getCentreX() - 75.0f * s, box.getCentreY() - 23.0f * s));
+        const auto gold = skc::brass, dimGold = skc::brass.withAlpha (0.4f);
+        constexpr float twoPi = juce::MathConstants<float>::twoPi;
+        auto n01 = [&p] (int idx) { const auto& in = p.info (idx); return juce::jlimit (0.0f, 1.0f, (p.getParam (idx) - in.lo) / (in.hi - in.lo)); };
+        auto hsh = [] (int i, float seed) { const float v = std::sin ((float) i * 12.9898f + seed) * 43758.5453f; return v - std::floor (v); };
+
+        if (which == 0)   // the pit in miniature: Depth = how many rings are lit and where the ember is, Fall Time = its tail, Torment = ragged rims
+        {
+            const float dep = p.getParam (pDepth), fa = std::sqrt (n01 (pFall)), to = n01 (pTorment);
+            auto ringAt = [] (float d, float& cy, float& rx) { rx = 56.0f * (1.0f - 0.1f * d); cy = 22.0f + 1.4f * d; };
+            for (int i = 0; i < kCircles; ++i)
+            {
+                float cy, rx;
+                ringAt ((float) i, cy, rx);
+                juce::Path r;
+                constexpr int seg = 28;
+                for (int k = 0; k < seg; ++k)
+                {
+                    const float a = (float) k / (float) seg * twoPi;
+                    const float j = 1.0f + to * 0.14f * (hsh (i * 31 + k, 3.0f) * 2.0f - 1.0f);
+                    const auto pt = juce::Point<float> (75.0f + rx * j * std::cos (a), cy + rx * 0.34f * j * std::sin (a));
+                    if (k == 0) r.startNewSubPath (pt); else r.lineTo (pt);
+                }
+                r.closeSubPath();
+                const float lit = juce::jlimit (0.0f, 1.0f, dep - (float) i);
+                g.setColour ((lit > 0.0f ? ringTint (i) : dimGold).withAlpha (lit > 0.0f ? 0.35f + 0.6f * lit : 0.25f));
+                g.strokePath (r, juce::PathStrokeType (lit > 0.0f ? 1.3f : 0.8f));
+            }
+            const int tail = 2 + juce::roundToInt (9.0f * fa);
+            for (int j = tail; j >= 0; --j)
+            {
+                const float d = juce::jlimit (0.0f, 9.0f, dep - 0.35f * (float) j);
+                float cy, rx;
+                ringAt (d, cy, rx);
+                const float a = 1.1f - 0.55f * (float) j;
+                const float u = 1.0f - (float) j / (float) (tail + 1);
+                g.setColour (skc::spark.withAlpha (0.2f + 0.8f * u * u));
+                const float rr = j == 0 ? 3.0f : 0.8f + 1.4f * u;
+                g.fillEllipse (75.0f + rx * std::cos (a) - rr, cy + rx * 0.34f * std::sin (a) - rr, rr * 2.0f, rr * 2.0f);
+            }
+            if (to > 0.05f)   // sparks round the ember
+            {
+                float cy, rx;
+                ringAt (juce::jlimit (0.0f, 9.0f, dep), cy, rx);
+                const auto e = juce::Point<float> (75.0f + rx * std::cos (1.1f), cy + rx * 0.34f * std::sin (1.1f));
+                g.setColour (skc::rust.withAlpha (0.4f + 0.5f * to));
+                for (int k = 0; k < 2 + juce::roundToInt (6.0f * to); ++k)
+                {
+                    const float a = hsh (k, 8.0f) * twoPi, r = 5.0f + 6.0f * to * hsh (k, 2.0f);
+                    g.fillRect (e.x + r * std::cos (a), e.y + r * std::sin (a) * 0.7f, 1.4f, 1.4f);
+                }
+            }
+        }
+        else if (which >= 1 && which <= 3)   // three circles: a flame in each bowl; the Level sets its height, the chip lights it or leaves it dead
+        {
+            const int c0 = (which - 1) * 3;
+            for (int k = 0; k < 3; ++k)
+            {
+                const int i = c0 + k;
+                const float lv = p.getParam (pLvl (i)) / 100.0f, x = 28.0f + 47.0f * (float) k;
+                const bool on = p.getParam (pOn (i)) > 0.5f;
+                const auto t = ringTint (i);
+                g.setColour (on ? t.withAlpha (0.6f) : skc::dim.withAlpha (0.4f));
+                g.drawEllipse (x - 19.0f, 36.0f, 38.0f, 8.0f, 1.0f);
+                if (on)
+                {
+                    const float h = 4.0f + 28.0f * lv, tx = x + (hsh (i, 4.0f) - 0.5f) * 5.0f;
+                    juce::Path f;
+                    f.startNewSubPath (x - 10.0f, 40.0f);
+                    f.quadraticTo (x - 13.0f, 40.0f - h * 0.55f, tx, 40.0f - h);
+                    f.quadraticTo (x + 13.0f, 40.0f - h * 0.55f, x + 10.0f, 40.0f);
+                    f.closeSubPath();
+                    g.setColour (t.withAlpha (0.2f + 0.45f * lv));
+                    g.fillPath (f);
+                    g.setColour (t.withAlpha (0.55f + 0.45f * lv));
+                    g.strokePath (f, juce::PathStrokeType (0.9f + 0.7f * lv));
+                    g.setColour (skc::spark.withAlpha (0.3f + 0.6f * lv));
+                    g.fillEllipse (x - 2.0f, 38.0f - h * 0.35f, 4.0f, 4.0f);
+                }
+                else
+                {
+                    juce::Path f;
+                    f.startNewSubPath (x - 10.0f, 40.0f);
+                    f.quadraticTo (x - 13.0f, 40.0f - 7.0f, x, 40.0f - 13.0f);
+                    f.quadraticTo (x + 13.0f, 40.0f - 7.0f, x + 10.0f, 40.0f);
+                    const float dashes[] = { 2.0f, 3.0f };
+                    juce::Path d;
+                    juce::PathStrokeType (0.9f).createDashedStroke (d, f, dashes, 2);
+                    g.setColour (skc::dim.withAlpha (0.5f));
+                    g.fillPath (d);
+                    g.drawLine (x - 5.0f, 22.0f, x + 5.0f, 32.0f, 1.0f);
+                }
+            }
+        }
+        else if (which == 4)   // the web: LFO 1 (sine) and LFO 2 (triangle) faster with their rates; below, the eight routings as bars
+        {
+            const float r1 = n01 (pLfo1), r2 = n01 (pLfo2);
+            const float c1 = 1.0f + 5.0f * std::sqrt (r1), c2 = 1.0f + 5.0f * std::sqrt (r2);
+            juce::Path a, b;
+            for (int i = 0; i <= 60; ++i)
+            {
+                const float u = (float) i / 60.0f, x = 8.0f + 134.0f * u;
+                const float y1 = 9.0f - 5.0f * std::sin (u * c1 * twoPi);
+                const float ph = std::fmod (u * c2, 1.0f), tri = ph < 0.5f ? 4.0f * ph - 1.0f : 3.0f - 4.0f * ph;
+                const float y2 = 22.0f - 5.0f * tri;
+                if (i == 0) { a.startNewSubPath (x, y1); b.startNewSubPath (x, y2); } else { a.lineTo (x, y1); b.lineTo (x, y2); }
+            }
+            g.setColour (gold);
+            g.strokePath (a, juce::PathStrokeType (1.2f));
+            g.setColour (skc::steel);
+            g.strokePath (b, juce::PathStrokeType (1.2f));
+            g.setColour (skc::border);
+            g.drawLine (8.0f, 38.0f, 142.0f, 38.0f, 1.0f);
+            const juce::Colour srcCol[] = { dimGold, gold, skc::steel, skc::text, skc::rust, skc::spark, skc::alert };
+            for (int k = 0; k < kModSlots; ++k)
+            {
+                const int src = juce::jlimit (0, kModSrcCount, juce::roundToInt (p.getParam (pModSrc (k))));
+                const int dst = juce::jlimit (0, kModDstCount - 1, juce::roundToInt (p.getParam (pModDst (k))));
+                const float amt = p.getParam (pModAmt (k)) / 100.0f, x = 22.0f + 15.0f * (float) k;
+                if (src == 0 || std::abs (amt) < 0.01f)
+                {
+                    g.setColour (skc::dim.withAlpha (0.5f));
+                    g.fillRect (x - 3.0f, 37.5f, 6.0f, 1.0f);
+                    continue;
+                }
+                g.setColour (srcCol[src].withAlpha (0.9f));
+                const float h = 7.0f * std::abs (amt);
+                g.fillRect (x - 3.0f, amt > 0.0f ? 38.0f - h : 38.0f, 6.0f, h);
+                g.setColour (skc::text.withAlpha (0.8f));
+                g.fillRect (x - 1.0f, 28.0f + 1.4f * (float) dst, 2.0f, 1.5f);   // the target, as a pip: higher = Depth, lower = Levels
+            }
+        }
+        else   // the return: Output = how tall the bars stand, Mix = dry lines giving way to wet bars, Ceiling = the line that cuts them
+        {
+            const float lv = n01 (pOutput), mx = n01 (pMix), ce = n01 (pCeiling);
+            g.setColour (skc::border);
+            g.drawLine (75.0f, 8.0f, 75.0f, 40.0f, 1.0f);
+            for (float y : { 14.0f, 22.0f, 30.0f })
+            {
+                g.setColour (skc::dim.withAlpha (0.2f + 0.8f * (1.0f - mx)));
+                g.drawLine (22.0f, y, 22.0f + 4.0f + 36.0f * (1.0f - mx), y, 1.3f);
+            }
+            const float base = 41.0f, cy = 41.0f - (8.0f + 30.0f * ce);
+            for (int i = 0; i < 4; ++i)
+            {
+                const float h = (5.0f + 30.0f * lv) * (i == 1 ? 1.0f : (i == 0 ? 0.65f : (i == 2 ? 0.85f : 0.5f)));
+                const float top = juce::jmax (cy, base - h), x = 86.0f + 14.0f * (float) i;
+                g.setColour (gold.withAlpha ((0.25f + 0.75f * mx) * (base - h < cy ? 1.0f : 0.75f)));
+                g.fillRect (juce::Rectangle<float> (x, top, 8.0f, base - top));
+            }
+            g.setColour (skc::alert.withAlpha (0.85f));
+            g.drawLine (82.0f, cy, 144.0f, cy, 1.0f);
+        }
+    }
+
+    // The gear's pop-up: the options you rarely touch (render and repeatability).
+    class SettingsPanel : public juce::Component
+    {
+    public:
+        explicit SettingsPanel (InfernoProcessor& p) : proc (p), lock (p, p.lockParam(), "Lock Randomness (repeatable)"), reseed ("RESEED")
+        {
+            reseed.onClick = [this] { proc.reroll(); };
+            reseed.setTooltip ("Draw new random timing for the circles.");
+            lock.setBounds (14, 30, 272, 22);
+            reseed.setBounds (14, 60, 272, 28);
+            addAndMakeVisible (lock);
+            addAndMakeVisible (reseed);
+            setSize (300, 102);
+            sk::motion::decorateSliders (*this);
+        }
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (skc::panel);
+            g.setColour (skc::brass);
+            g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
+            g.drawText (skc::tr ("OUTPUT & RENDERING"), 14, 8, 272, 16, juce::Justification::centredLeft, false);
+        }
+    private:
+        InfernoProcessor& proc;
+        sk::ui::ToggleRow lock;
+        sk::ui::TextButton reseed;
+    };
+
+    // The routings' amounts (the old MOD page): each row says what it connects, empty ones are dimmed.
+    class RoutingsPanel : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit RoutingsPanel (InfernoProcessor& p) : proc (p)
+        {
+            for (int k = 0; k < kModSlots; ++k)
+            {
+                rows[(size_t) k] = std::make_unique<Row> (p, pModAmt (k), juce::String());
+                rows[(size_t) k]->setBounds (14, 30 + 26 * k, 292, 22);
+                addAndMakeVisible (*rows[(size_t) k]);
+            }
+            setSize (320, 30 + 26 * kModSlots + 10);
+            update();
+            sk::motion::decorateSliders (*this);
+            startTimerHz (5);
+        }
+        ~RoutingsPanel() override { stopTimer(); }
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (skc::panel);
+            g.setColour (skc::brass);
+            g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
+            g.drawText (skc::tr ("ROUTINGS"), 14, 8, 292, 16, juce::Justification::centredLeft, false);
+        }
+    private:
+        void timerCallback() override { update(); }
+        void update()
+        {
+            for (int k = 0; k < kModSlots; ++k)
+            {
+                const int s = juce::jlimit (0, kModSrcCount, (int) std::lround (proc.getParam (pModSrc (k))));
+                const int d = juce::jlimit (0, kModDstCount - 1, (int) std::lround (proc.getParam (pModDst (k))));
+                rows[(size_t) k]->setLabel (s <= 0 ? skc::tr ("empty") : skc::tr (kModSources[s]) + ">" + skc::tr (kModDests[d]));
+                rows[(size_t) k]->setDimmed (s <= 0);
+            }
+        }
+        InfernoProcessor& proc;
+        std::array<std::unique_ptr<Row>, kModSlots> rows;
+    };
 }
 
 //==============================================================================
 InfernoEditor::InfernoEditor (InfernoProcessor& p)
     : Editor (p, { "Inf", "erno", "nine circles, one descent",
-                   "INFERNO", "I NOVE CERCHI DELLA DISCESA", { "DESCENT", "CIRCLES", "LEVELS", "MOD", "OUTPUT" }, sk::ui::Emblem::circles, 2, "BOOK III", 3 }),
+                   "INFERNO", "I NOVE CERCHI DELLA DISCESA", { "DESCENT" }, sk::ui::Emblem::circles, 3, "BOOK III", 3, 6 }),
       typed (p), map (p)
 {
     setMap (map);
 
-    knob (pDepth);
-    knob (pFall);
-    knob (pTorment);
-    knob (pMix);
-    knob (pOutput);
+    // ---- the plate (860 x 212): the Mode list on the left under the gear, the Tempo Sync list on the right
+    auto list = [this] (int param, int cols, juce::Rectangle<int> r)
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    plate (std::make_unique<InfernoCaption> ("MODE"), { 18, 6, 120, 18 });
+    list (pMode, 1, { 10, 26, 150, 66 });
+    {
+        auto gear = std::make_unique<InfernoGear>();
+        gear->onClick = [this] { openSettings(); };
+        gearButton = plate (std::move (gear), { 168, 5, 22, 22 });
+    }
+    plate (std::make_unique<InfernoCaption> ("TEMPO"), { 738, 42, 110, 18 });
+    list (pSync, 1, { 734, 62, 116, 110 });
 
-    heading (0, "THE FALL");
-    choices (0, pMode, 3);
-    row (0, pDepth);
-    row (0, pFall);
-    row (0, pTorment);
-    row (0, pMix);
-    heading (0, "TEMPO");
-    choices (0, pSync, 3);
+    // ---- the row of six cards (74 px header and picture, dial = diameter + 40, rows 33, 46 px foot, card 308)
+    constexpr int d = 46;
+    auto art = [this] (int which)
+    {
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, which] (juce::Graphics& g, juce::Rectangle<float> box)
+                                                                               { drawArt (which, g, box, proc); });
+    };
+    auto circles = [&] (int c0, const juce::String& name, const juce::String& sub, int which)
+    {
+        wideCard (0, name, sub, art (which));
+        dial (0, pLvl (c0), kCircleNames[c0], d);
+        custom (0, std::make_unique<CircleChips> (proc, c0), 24);
+        row (0, pLvl (c0 + 1), kCircleNames[c0 + 1]);
+        row (0, pLvl (c0 + 2), kCircleNames[c0 + 2]);
+    };
 
-    heading (1, "THE NINE CIRCLES");
-    for (int i = 0; i < kCircles; ++i) toggle (1, pOn (i));
+    wideCard (0, "THE FALL", "how far down", art (0));
+    dial (0, pDepth, "Depth", d);
+    row (0, pFall, "Fall Time");
+    row (0, pTorment, "Torment");
 
-    heading (2, "HOW MUCH OF EACH");
-    for (int i = 0; i < kCircles; ++i) row (2, pLvl (i));
+    circles (0, "UPPER CIRCLES", "Limbo to Gluttony", 1);
+    circles (3, "MIDDLE CIRCLES", "Greed to Heresy", 2);
+    circles (6, "LOWER CIRCLES", "Violence to Treachery", 3);
 
-    heading (3, "ROUTINGS");
-    for (int k = 0; k < kModSlots; ++k) modRows[(size_t) k] = row (3, pModAmt (k));
-    heading (3, "LFOS");
-    row (3, pLfo1);
-    row (3, pLfo2);
+    wideCard (0, "THE WEB", "what moves it", art (4));
+    dial (0, pLfo1, "LFO 1 Rate", d);
+    row (0, pLfo2, "LFO 2 Rate");
+    routingsButton = button (0, "ROUTINGS", [this] { openRoutings(); });
+    routingsButton->setTooltip ("The eight modulation routings and how far each one moves its target. Draw the routings themselves on the map's MOD view.");
 
-    heading (4, "OUTPUT");
-    row (4, pOutput);
-    row (4, pCeiling);
-    heading (4, "OUTPUT & RENDERING");
-    toggle (4, proc.lockParam(), "Lock Randomness (repeatable)");
-    button (4, "RESEED", [this] { typed.reroll(); });
+    wideCard (0, "THE RETURN", "what leaves", art (5));
+    dial (0, pOutput, "Output", d);
+    row (0, pMix, "Mix");
+    row (0, pCeiling, "Ceiling");
 
     finish();
 }
 
-void InfernoEditor::tick()
+void InfernoEditor::openSettings()
 {
-    // each routing's row says what it connects (empty ones are dimmed)
-    for (int k = 0; k < kModSlots; ++k)
-    {
-        auto* r = modRows[(size_t) k];
-        if (r == nullptr) continue;
-        const int s = juce::jlimit (0, kModSrcCount, (int) std::lround (proc.getParam (pModSrc (k))));
-        const int d = juce::jlimit (0, kModDstCount - 1, (int) std::lround (proc.getParam (pModDst (k))));
-        r->setLabel (s <= 0 ? skc::tr ("empty") : skc::tr (kModSources[s]) + ">" + skc::tr (kModDests[d]));
-        r->setDimmed (s <= 0);
-    }
+    if (gearButton != nullptr)
+        juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (typed), gearButton->getBounds(), this);
+}
+
+void InfernoEditor::openRoutings()
+{
+    if (routingsButton != nullptr)
+        juce::CallOutBox::launchAsynchronously (std::make_unique<RoutingsPanel> (typed), getLocalArea (nullptr, routingsButton->getScreenBounds()), this);
 }
 
 void InfernoEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
