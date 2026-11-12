@@ -8,6 +8,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
 #include <vector>
+#include "SkText.h"
 
 namespace sk::extra
 {
@@ -18,7 +19,7 @@ namespace sk::extra
     // What a processor keeps for its editor (saved with the project).
     struct EditorState
     {
-        float uiScale = 1.0f;
+        float uiScale = sk::kDefaultUiScale;
         std::vector<std::vector<float>> undoStack, redoStack;
         std::vector<float> undoSnap;
         juce::String userPreset;   // the user preset last loaded ("" = none)
@@ -30,7 +31,7 @@ namespace sk::extra
         }
         void load (juce::ValueTree& st)
         {
-            uiScale = juce::jlimit (0.7f, 2.5f, (float) (double) st.getProperty ("uiScale", 1.0));
+            uiScale = juce::jlimit (0.7f, 2.5f, (float) (double) st.getProperty ("uiScale", (double) sk::kDefaultUiScale));
             userPreset = st.getProperty ("userPresetName", "").toString();
             st.removeProperty ("uiScale", nullptr);
             st.removeProperty ("userPresetName", nullptr);
@@ -346,7 +347,7 @@ namespace sk::extra
         void paint (juce::Graphics& g) override
         {
             g.setColour (colour().withAlpha (isMouseOver() ? 1.0f : 0.75f));
-            g.setFont (juce::FontOptions (11.0f).withStyle ("Bold"));
+            g.setFont (juce::FontOptions (11.0f * sk::kTextScale).withStyle ("Bold"));
             g.drawText ("More from Audio Summoner  >", getLocalBounds(), juce::Justification::centredRight, false);
         }
         void mouseEnter (const juce::MouseEvent&) override { repaint(); }

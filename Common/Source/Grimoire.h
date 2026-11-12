@@ -13,6 +13,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_data_structures/juce_data_structures.h>
 #include "Brand.h"
+#include "SkText.h"
 #include <cmath>
 #include <functional>
 
@@ -132,6 +133,7 @@ namespace grimoire
 
     inline juce::Font fontFrom (const juce::Typeface::Ptr& t, float height, const char* fallback, bool italic = false)
     {
+        height *= sk::kTextScale;   // SkText.h: all text is 10% larger
         if (t != nullptr)
             return juce::Font (juce::FontOptions (t).withHeight (height));
         return juce::Font (juce::FontOptions (fallback, height, italic ? juce::Font::italic : juce::Font::plain));

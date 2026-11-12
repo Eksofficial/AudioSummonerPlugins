@@ -47,7 +47,7 @@ public:
         g.setColour (acc);
         g.drawRoundedRectangle (b, 4.0f, 1.0f);
         g.setFont (fab::sans (10.5f, true));
-        g.drawText (getButtonText(), b, juce::Justification::centred, false);
+        g.drawFittedText (getButtonText(), b.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
     }
 };
 
@@ -116,7 +116,7 @@ public:
         for (int i = 0; i < names.size(); ++i)
         {
             g.setColour (i == index ? fab::text : fab::dim);
-            g.drawText (names[i], juce::Rectangle<float> (b.getX() + seg * (float) i, b.getY(), seg, b.getHeight()), juce::Justification::centred, false);
+            g.drawFittedText (names[i], juce::Rectangle<float> (b.getX() + seg * (float) i, b.getY(), seg, b.getHeight()).reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
         }
     }
     void mouseDown (const juce::MouseEvent& e) override

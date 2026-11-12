@@ -573,8 +573,8 @@ void MatterizeAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawText ("MATTERIZE", leftPanel.getX() + 58, leftPanel.getY() + 22, 170, 22, juce::Justification::centredLeft, false);
         g.setColour (mzui::lightDim);
         g.setFont (mzui::sans (9.0f, true).withExtraKerningFactor (0.12f));
-        g.drawText ("PUNCH  /  CRUNCH  /  SUB", leftPanel.getX() + 58, leftPanel.getY() + 42, 180, 12,
-                    juce::Justification::centredLeft, false);
+        g.drawFittedText ("PUNCH  /  CRUNCH  /  SUB", leftPanel.getX() + 58, leftPanel.getY() + 42, 184, 14,
+                          juce::Justification::centredLeft, 1, 0.8f);   // larger text: fitted, not clipped
     }
 
     // Right panel
@@ -622,8 +622,8 @@ void MatterizeAudioProcessorEditor::paintGrimoire (juce::Graphics& g)
         grimoire::title (g, "Matter", "ize", juce::Rectangle<float> (r.getX() + 46.0f, r.getY() + 10.0f, 190.0f, 34.0f), 28.0f);
         g.setColour (gc::muted);
         g.setFont (grimoire::italic (15.0f));
-        g.drawText ("punch, crunch and sub, summoned", juce::Rectangle<float> (r.getX() + 22.0f, r.getY() + 41.0f, 210.0f, 18.0f),
-                    juce::Justification::centredLeft, false);
+        g.drawFittedText ("punch, crunch and sub, summoned", juce::Rectangle<float> (r.getX() + 22.0f, r.getY() + 41.0f, 214.0f, 20.0f).toNearestInt(),
+                          juce::Justification::centredLeft, 1, 0.8f);   // larger text: fitted, not clipped
         grimoire::ornament (g, r.getX() + 20.0f, r.getRight() - 20.0f, r.getBottom() - 92.0f);
     }
 

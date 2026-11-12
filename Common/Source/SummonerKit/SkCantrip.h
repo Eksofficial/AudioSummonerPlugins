@@ -23,6 +23,7 @@ namespace sk::cantrip
     {
        #if SK_HAS_CINZEL
         static const juce::Typeface::Ptr face = juce::Typeface::createSystemTypefaceFor (SkFonts::CinzelBold_ttf, (size_t) SkFonts::CinzelBold_ttfSize);
+        height *= sk::kTextScale;   // SkText.h (the pixel scene's own font is not scaled)
         if (face != nullptr) return juce::Font (juce::FontOptions (face).withHeight (height));
        #endif
         return juce::Font (juce::FontOptions ("Georgia", height, juce::Font::bold));

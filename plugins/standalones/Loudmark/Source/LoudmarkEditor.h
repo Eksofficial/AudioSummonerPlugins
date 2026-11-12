@@ -23,7 +23,7 @@ public:
         g.setColour (acc);
         g.drawRoundedRectangle (b, 5.0f, big ? 1.6f : 1.0f);
         g.setFont (fab::sans (big ? 15.0f : 10.5f, true));
-        g.drawText (getButtonText(), b, juce::Justification::centred, false);
+        fab::fitText (g, getButtonText(), b.reduced (3.0f, 0.0f), juce::Justification::centred);
     }
 };
 
@@ -56,7 +56,7 @@ public:
         for (int i = 0; i < names.size(); ++i)
         {
             g.setColour (i == index ? fab::text : fab::dim);
-            g.drawText (names[i], juce::Rectangle<float> (b.getX() + seg * (float) i, b.getY(), seg, b.getHeight()), juce::Justification::centred, false);
+            fab::fitText (g, names[i], juce::Rectangle<float> (b.getX() + seg * (float) i, b.getY(), seg, b.getHeight()).reduced (2.0f, 0.0f), juce::Justification::centred);
         }
     }
 

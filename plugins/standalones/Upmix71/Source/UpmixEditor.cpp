@@ -377,8 +377,8 @@ void Upmix71AudioProcessorEditor::drawSpeaker (juce::Graphics& g, int ch, bool g
     const juce::String name (Upmix71AudioProcessor::channelNames[ch]);
     g.setColour (soloed ? fab::solo : (dimmed ? fab::dimText : fab::text));
     g.setFont (fab::sans (name.length() > 2 ? 9.0f : 10.0f, true));
-    g.drawText (name, juce::Rectangle<float> (c.x - 20.0f, c.y - 10.0f, 40.0f, 20.0f),
-                juce::Justification::centred, false);
+    fab::fitText (g, name, juce::Rectangle<float> (c.x - 20.0f, c.y - 10.0f, 40.0f, 20.0f),
+                juce::Justification::centred);
 }
 
 void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
@@ -466,15 +466,15 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
     // Display captions
     g.setColour (fab::dim);
     g.setFont (fab::caps (9.0f));
-    g.drawText ("SOUND FIELD", juce::Rectangle<float> (displayRect.getX() + 16.0f, displayRect.getY() + 8.0f, 200.0f, 16.0f),
-                juce::Justification::centredLeft, false);
+    fab::fitText (g, "SOUND FIELD", juce::Rectangle<float> (displayRect.getX() + 16.0f, displayRect.getY() + 8.0f, 200.0f, 16.0f),
+                juce::Justification::centredLeft);
 
     g.setFont (fab::sans (9.0f));
     if (grimoire::on()) g.setFont (grimoire::italic (14.0f));
-    g.drawText (grimoire::on() ? "Click speakers to solo or unsolo them, Shift+click to solo only one"
+    fab::fitText (g, grimoire::on() ? "Click speakers to solo or unsolo them, Shift+click to solo only one"
                                : "Click speakers to solo / unsolo   //   Shift+click solos only one",
-                juce::Rectangle<float> (displayRect.getX() + 16.0f, displayRect.getBottom() - 24.0f, 360.0f, 16.0f),
-                juce::Justification::centredLeft, false);
+                juce::Rectangle<float> (displayRect.getX() + 16.0f, displayRect.getBottom() - 24.0f, 540.0f, 16.0f),
+                juce::Justification::centredLeft);
 
     // Speakers: glow underneath first, then bodies
     for (int ch = 0; ch < Upmix71AudioProcessor::numOut; ++ch)
@@ -491,8 +491,8 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
 
         g.setColour (fab::amber);
         g.setFont (fab::caps (10.0f));
-        g.drawText (juce::String (grDb, 1) + " dB", juce::Rectangle<float> (gx - 60.0f, gy - 8.0f, 60.0f, 16.0f),
-                    juce::Justification::centredRight, false);
+        fab::fitText (g, juce::String (grDb, 1) + " dB", juce::Rectangle<float> (gx - 60.0f, gy - 8.0f, 60.0f, 16.0f),
+                    juce::Justification::centredRight);
 
         const juce::Rectangle<float> barR (gx - 160.0f, gy - 4.0f, 90.0f, 8.0f);
         g.setColour (fab::barBg);
@@ -505,8 +505,8 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
 
         g.setColour (fab::dim);
         g.setFont (fab::caps (9.0f));
-        g.drawText ("LIMITER", juce::Rectangle<float> (gx - 230.0f, gy - 8.0f, 62.0f, 16.0f),
-                    juce::Justification::centredRight, false);
+        fab::fitText (g, "LIMITER", juce::Rectangle<float> (gx - 230.0f, gy - 8.0f, 62.0f, 16.0f),
+                    juce::Justification::centredRight);
     }
 
     // Clear solo pill
@@ -516,7 +516,7 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (fab::solo);
         g.drawRoundedRectangle (r.reduced (0.5f), 12.0f, 1.0f);
         g.setFont (fab::caps (9.0f));
-        g.drawText ("CLEAR SOLO", r, juce::Justification::centred, false);
+        fab::fitText (g, "CLEAR SOLO", r, juce::Justification::centred);
     }
 
     // ---------- Bottom strip ----------
@@ -550,8 +550,8 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
 
         g.setColour (s.col.interpolatedWith (fab::dim, 0.35f));
         g.setFont (fab::caps (9.0f));
-        g.drawText (s.name, juce::Rectangle<float> (x0, stripRect.getY() + 10.0f, x1 - x0, 16.0f),
-                    juce::Justification::centred, false);
+        fab::fitText (g, s.name, juce::Rectangle<float> (x0, stripRect.getY() + 10.0f, x1 - x0, 16.0f),
+                    juce::Justification::centred);
 
         g.setColour (s.col.interpolatedWith (fab::strip, 0.62f));
         g.fillRect (x0, stripRect.getY() + 30.0f, x1 - x0, 1.0f);

@@ -27,7 +27,7 @@ namespace
     {
         g.setColour (fab::dim);
         g.setFont (fab::caps (9.0f));
-        g.drawText (t, r, juce::Justification::centredLeft, false);
+        g.drawFittedText (t, r.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     }
 
     juce::String msText (float ms)
@@ -134,7 +134,7 @@ void EchogramView::paint (juce::Graphics& g)
     g.setColour (fab::text);
     g.fillRect (xOf (0.0f) - 1.0f, p.getY(), 2.0f, p.getHeight());
     g.setFont (fab::caps (8.0f));
-    g.drawText ("DIRECT", juce::Rectangle<float> (xOf (0.0f) + 4.0f, p.getY() - 12.0f, 50.0f, 12.0f), juce::Justification::centredLeft, false);
+    g.drawFittedText ("DIRECT", juce::Rectangle<float> (xOf (0.0f) + 4.0f, p.getY() - 12.0f, 50.0f, 12.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
 
     // stems (a hovered / selected wall lights its stems and quiets the other walls')
     const int fw = (! slap && focus != nullptr) ? focus->shown() : -1;
@@ -176,7 +176,7 @@ void EchogramView::paint (juce::Graphics& g)
         {
             g.setColour (masonrySurfaceColour (s));
             g.fillEllipse (x, 24.0f, 7.0f, 7.0f);
-            const float w = 10.0f + 6.5f * (float) juce::String (nm[s]).length();
+            const float w = 10.0f + 6.5f * sk::kTextScale * (float) juce::String (nm[s]).length();
             if (s == fw)
             {
                 g.setColour (masonrySurfaceColour (s).withAlpha (0.25f));
@@ -199,7 +199,7 @@ void EchogramView::paint (juce::Graphics& g)
         g.setColour (fab::text);
         g.setFont (fab::caps (8.5f));
         const float cur = slap ? slapRange : roomRange;
-        g.drawText ("RANGE  " + (cur <= 0.0f ? juce::String ("AUTO (") + msText (range) + ")" : msText (cur)) + "  v", r, juce::Justification::centred, false);
+        g.drawFittedText ("RANGE  " + (cur <= 0.0f ? juce::String ("AUTO (") + msText (range) + ")" : msText (cur)) + "  v", r.reduced (3.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
     }
 
     if (! slap && proc.raw (mp::Move) > 0.5f)
@@ -530,7 +530,7 @@ void PlanView::paint (juce::Graphics& g)
             g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, on ? 1.6f : 1.0f);
             g.setColour (on ? fab::text : fab::dim);
             g.setFont (fab::caps (8.0f));
-            g.drawText (nm[w - 4], r, juce::Justification::centred, false);
+            g.drawFittedText (nm[w - 4], r.toNearestInt(), juce::Justification::centred, 1, 0.7f);
         }
         g.setColour (fab::dim);
         g.setFont (fab::sans (9.0f));
@@ -1268,8 +1268,8 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
     g.setFont (fab::sans (9.0f));
     if (shownSlap)
     {
-        g.drawText (proc.raw (mp::SlapSync) > 0.5f ? "tempo " + juce::String (proc.hostBpm(), 1) + " bpm" : "set by the wall distance",
-                    juce::Rectangle<float> (panelA.getX() + 144.0f, panelA.getY() + 60.0f, 116.0f, 24.0f), juce::Justification::centredLeft, false);
+        g.drawFittedText (proc.raw (mp::SlapSync) > 0.5f ? "tempo " + juce::String (proc.hostBpm(), 1) + " bpm" : "set by the wall distance",
+                    juce::Rectangle<float> (panelA.getX() + 144.0f, panelA.getY() + 60.0f, 116.0f, 24.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
         g.drawText ("the second wall adds its own echoes, drawn teal",
                     juce::Rectangle<float> (panelB.getX() + 12.0f, panelB.getY() + 86.0f, 300.0f, 14.0f), juce::Justification::centredLeft, false);
     }
@@ -1296,7 +1296,7 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
             lines.add ("taps " + juce::String (view.numTaps));
         }
         for (int i = 0; i < lines.size(); ++i)
-            g.drawText (lines[i], juce::Rectangle<float> (x, y + 13.0f * (float) i, 120.0f, 13.0f), juce::Justification::centredLeft, false);
+            g.drawFittedText (lines[i], juce::Rectangle<float> (x, y + 13.0f * (float) i, 120.0f, 13.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
 
         // output meters (the 8 speakers, wet only)
         for (int i = 0; i < 8; ++i)
@@ -1331,7 +1331,7 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
         const float x1 = xs + cell * (float) (s.start + s.count) - 8.0f;
         g.setColour (s.col.interpolatedWith (fab::dim, 0.35f));
         g.setFont (fab::caps (9.0f));
-        g.drawText (s.name, juce::Rectangle<float> (x0, stripRect.getY() + 10.0f, x1 - x0, 16.0f), juce::Justification::centred, false);
+        g.drawFittedText (s.name, juce::Rectangle<float> (x0, stripRect.getY() + 10.0f, x1 - x0, 16.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
         g.setColour (s.col.interpolatedWith (fab::strip, 0.62f));
         g.fillRect (x0, stripRect.getY() + 30.0f, x1 - x0, 1.0f);
     }

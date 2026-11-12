@@ -280,7 +280,7 @@ void SketchView::paint (juce::Graphics& g)
     g.setFont (fab::sans (9.0f));
     g.setColour (fab::dim);
     g.drawText (juce::String (view.roomW, 1) + " x " + juce::String (view.roomD, 1) + " x " + juce::String (view.roomH, 1) + " m",
-                juce::Rectangle<float> (10.0f, b.getBottom() - 18.0f, 100.0f, 12.0f), juce::Justification::centredLeft, false);
+                juce::Rectangle<float> (10.0f, b.getBottom() - 18.0f, 150.0f, 12.0f), juce::Justification::centredLeft, false);
     g.setColour (hollowSurfaceColour (4));
     g.fillRect (b.getRight() - 62.0f, b.getBottom() - 15.0f, 6.0f, 6.0f);
     g.setColour (hollowSurfaceColour (5));
@@ -308,7 +308,7 @@ void RtView::paint (juce::Graphics& g)
     {
         g.setColour (fab::dim);
         g.setFont (fab::caps (8.5f));
-        g.drawText (label, juce::Rectangle<float> (12.0f, y, 66.0f, 13.0f), juce::Justification::centredLeft, false);
+        fab::fitText (g, label, juce::Rectangle<float> (12.0f, y, 66.0f, 13.0f), juce::Justification::centredLeft);
         if (on && value > 0.0f)
         {
             const juce::Rectangle<float> bar (80.0f, y + 4.0f, 42.0f, 5.0f);
@@ -318,7 +318,7 @@ void RtView::paint (juce::Graphics& g)
             g.fillRoundedRectangle (bar.withWidth (std::max (2.0f, bar.getWidth() * juce::jlimit (0.0f, 1.0f, value / maxRt))), 2.0f);
             g.setColour (fab::text);
             g.setFont (fab::sans (10.0f, true));
-            g.drawText (secText (value), juce::Rectangle<float> (b.getRight() - 52.0f, y, 42.0f, 13.0f), juce::Justification::centredRight, false);
+            fab::fitText (g, secText (value), juce::Rectangle<float> (b.getRight() - 52.0f, y, 42.0f, 13.0f), juce::Justification::centredRight);
         }
         else
         {
@@ -721,8 +721,8 @@ void HollowAudioProcessorEditor::resized()
     // coupled room
     {
         const int x = (int) couplePanel.getX(), y = (int) couplePanel.getY();
-        sChamber.setBounds (x + 12, y + 24, 172, 18);
-        sSource.setBounds (x + 12, y + 44, 172, 18);
+        sChamber.setBounds (x + 12, y + 24, 186, 18);
+        sSource.setBounds (x + 12, y + 44, 186, 18);
         chamberMat.setBounds (x + 12, y + 64, 172, 30);
         mCSize.setBounds (x + 200, y + 28, 196, 28);   mCDecay.setBounds (x + 408, y + 28, 196, 28);
         mDoorway.setBounds (x + 200, y + 62, 196, 28); mCLevel.setBounds (x + 408, y + 62, 196, 28);
@@ -813,8 +813,8 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
         const float x = openPanel.getX() + 118.0f, y = openPanel.getY() + 122.0f;
         g.setColour (fab::text);
         g.setFont (fab::sans (10.0f, true));
-        g.drawText ("open " + juce::String (view.openArea, 1) + " m2  (" + juce::String ((int) std::lround (view.eff_open * 100.0f)) + "% now)",
-                    juce::Rectangle<float> (x, y, 152.0f, 14.0f), juce::Justification::centredLeft, false);
+        fab::fitText (g, "open " + juce::String (view.openArea, 1) + " m2  (" + juce::String ((int) std::lround (view.eff_open * 100.0f)) + "% now)",
+                    juce::Rectangle<float> (x, y, 152.0f, 14.0f), juce::Justification::centredLeft);
     }
 
     // anisotropy readout
@@ -822,19 +822,19 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
         const float x = anisoPanel.getX() + 114.0f, y = anisoPanel.getY() + 30.0f;
         g.setColour (fab::dim);
         g.setFont (fab::sans (9.0f));
-        g.drawText ("share of the tail", juce::Rectangle<float> (x, y, 78.0f, 12.0f), juce::Justification::centredLeft, false);
+        fab::fitText (g, "share of the tail", juce::Rectangle<float> (x, y, 78.0f, 12.0f), juce::Justification::centredLeft);
         const char* names[3] = { "X  W-E", "Y  N-S", "Z  up", };
         for (int i = 0; i < 3; ++i)
         {
             g.setColour (fab::text);
             g.setFont (fab::sans (10.0f, true));
-            g.drawText (juce::String (names[i]) + "  " + juce::String ((int) std::lround (view.axisWeight[i] * 100.0f)) + "%",
-                        juce::Rectangle<float> (x, y + 18.0f + 15.0f * (float) i, 80.0f, 14.0f), juce::Justification::centredLeft, false);
+            fab::fitText (g, juce::String (names[i]) + "  " + juce::String ((int) std::lround (view.axisWeight[i] * 100.0f)) + "%",
+                        juce::Rectangle<float> (x, y + 18.0f + 15.0f * (float) i, 80.0f, 14.0f), juce::Justification::centredLeft);
         }
         g.setColour (fab::dim);
         g.setFont (fab::sans (9.0f));
-        g.drawFittedText ("0 = even room. More: each direction rings on its own.",
-                          juce::Rectangle<float> (x, y + 68.0f, 78.0f, 40.0f).toNearestInt(), juce::Justification::topLeft, 4, 0.9f);
+        g.drawFittedText ("0 = even room. More: each axis rings alone.",
+                          juce::Rectangle<float> (x, y + 64.0f, 78.0f, 46.0f).toNearestInt(), juce::Justification::topLeft, 4, 0.9f);
     }
 
     // ---------- Bottom strip ----------

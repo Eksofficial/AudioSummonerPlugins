@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "SkText.h"
 
 namespace
 {
@@ -79,7 +80,7 @@ void QuickSolo71AudioProcessorEditor::paintClassic (juce::Graphics& g)
 
     // Title and mode text
     g.setColour (juce::Colour::fromFloatRGBA (0.85f, 0.85f, 0.90f, 1.0f));
-    g.setFont (14.0f);
+    g.setFont (14.0f * sk::kTextScale);
     g.drawText ("Quick Channel Solo 7.1", juce::Rectangle<float> (margin + 3.0f, 6.0f, 200.0f, 22.0f),
                 juce::Justification::centredLeft, false);
 
@@ -120,7 +121,7 @@ void QuickSolo71AudioProcessorEditor::paintClassic (juce::Graphics& g)
             g.setColour (juce::Colour::fromFloatRGBA (0.85f, 0.20f, 0.20f, 0.35f));
             g.fillRoundedRectangle (r, 4.0f);
             g.setColour (juce::Colour::fromFloatRGBA (0.95f, 0.30f, 0.25f, 1.0f));
-            g.setFont (13.0f);
+            g.setFont (13.0f * sk::kTextScale);
             g.drawText ("MUTE", r.withTrimmedRight (12.0f).withHeight (22.0f).translated (0.0f, 4.0f), juce::Justification::centred, false);
         }
 
@@ -128,12 +129,12 @@ void QuickSolo71AudioProcessorEditor::paintClassic (juce::Graphics& g)
         const auto textArea = r.withTrimmedRight (12.0f);
         g.setColour (on ? juce::Colour::fromFloatRGBA (0.10f, 0.10f, 0.10f, 1.0f)
                         : juce::Colour::fromFloatRGBA (0.90f, 0.90f, 0.95f, 1.0f));
-        g.setFont (26.0f);
-        g.drawText (QuickSolo71AudioProcessor::channelNames[ch], textArea,
-                    juce::Justification::centred, false);
+        g.setFont (26.0f * sk::kTextScale);
+        g.drawFittedText (QuickSolo71AudioProcessor::channelNames[ch], textArea.toNearestInt(),
+                          juce::Justification::centred, 1, 0.6f);
 
         // Key hint
-        g.setFont (13.0f);
+        g.setFont (13.0f * sk::kTextScale);
         g.drawText (juce::String (ch + 1), textArea.withTrimmedTop (textArea.getHeight() - 26.0f),
                     juce::Justification::centred, false);
     }
@@ -144,7 +145,7 @@ void QuickSolo71AudioProcessorEditor::paintClassic (juce::Graphics& g)
                      : juce::Colour::fromFloatRGBA (0.20f, 0.20f, 0.24f, 1.0f));
     g.fillRoundedRectangle (cb, 4.0f);
     g.setColour (juce::Colour::fromFloatRGBA (0.95f, 0.95f, 0.95f, 1.0f));
-    g.setFont (14.0f);
+    g.setFont (14.0f * sk::kTextScale);
     g.drawText ("CLEAR (0)", cb, juce::Justification::centred, false);
 
     // Help text

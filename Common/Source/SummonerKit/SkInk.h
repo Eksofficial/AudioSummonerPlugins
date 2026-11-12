@@ -837,7 +837,7 @@ namespace ink
     // Returns the height used. Lines that do not fit are dropped.
     inline juce::Font hudFont (float height)
     {
-        return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), height, juce::Font::plain));
+        return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), height * sk::kTextScale, juce::Font::plain));
     }
 
     inline float drawHudText (juce::Graphics& g, juce::Rectangle<float> area, const juce::StringArray& lines,

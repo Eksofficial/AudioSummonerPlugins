@@ -398,8 +398,8 @@ void PanFieldView::paint (juce::Graphics& g)
 
     g.setColour (fab::dim);
     g.setFont (fab::sans (9.0f));
-    g.drawText ("drag: angle and distance   shift: angle only   double-click: reset",
-                juce::Rectangle<float> (14.0f, b.getBottom() - 20.0f, b.getWidth() - 100.0f, 12.0f), juce::Justification::centredLeft, false);
+    fab::fitText (g, "drag: angle and distance   shift: angle only   double-click: reset",
+                juce::Rectangle<float> (14.0f, b.getBottom() - 20.0f, b.getWidth() - 100.0f, 12.0f), juce::Justification::centredLeft);
 }
 
 //==============================================================================
@@ -731,7 +731,7 @@ void PanAudioProcessorEditor::paint (juce::Graphics& g)
             g.fillRect (r.getX() - 2.0f, r.getBottom() - r.getHeight() * fg - 1.0f, r.getWidth() + 4.0f, 2.0f);
             g.setColour (fab::dim);
             g.setFont (fab::caps (8.0f));
-            g.drawText (names[c], juce::Rectangle<float> (x - 7.0f, r.getBottom() + 3.0f, 28.0f, 12.0f), juce::Justification::centred, false);
+            fab::fitText (g, names[c], juce::Rectangle<float> (x - 7.0f, r.getBottom() + 3.0f, 28.0f, 12.0f), juce::Justification::centred);
         }
 
         // readouts
@@ -741,7 +741,7 @@ void PanAudioProcessorEditor::paint (juce::Graphics& g)
         {
             g.setColour (fab::dim);
             g.setFont (fab::caps (8.0f));
-            g.drawText (label, juce::Rectangle<float> (x, y, 50.0f, 14.0f), juce::Justification::centredLeft, false);
+            fab::fitText (g, label, juce::Rectangle<float> (x, y, 56.0f, 14.0f), juce::Justification::centredLeft);
             g.setColour (fab::text);
             g.setFont (fab::sans (10.0f));
             g.drawText (val, juce::Rectangle<float> (x + 44.0f, y, w - 44.0f, 14.0f), juce::Justification::centredRight, false);
@@ -771,7 +771,7 @@ void PanAudioProcessorEditor::paint (juce::Graphics& g)
             }
             g.setColour (view.moving ? fab::text : fab::dim);
             g.setFont (fab::caps (8.0f));
-            g.drawText (view.moving ? "MOVING" : "STOPPED", juce::Rectangle<float> (rx - 136.0f, panelMot.getY() + 6.0f, 72.0f, 14.0f), juce::Justification::centredRight, false);
+            fab::fitText (g, view.moving ? "MOVING" : "STOPPED", juce::Rectangle<float> (rx - 136.0f, panelMot.getY() + 6.0f, 72.0f, 14.0f), juce::Justification::centredRight);
         }
 
         // hints where a mode has no extra controls
@@ -782,13 +782,13 @@ void PanAudioProcessorEditor::paint (juce::Graphics& g)
         {
             g.setColour (fab::dim);
             g.setFont (fab::sans (9.5f));
-            g.drawText (hint, juce::Rectangle<float> (panelMot.getX() + 12.0f, panelMot.getY() + 122.0f, 372.0f, 28.0f), juce::Justification::centredLeft, false);
+            g.drawFittedText (hint, juce::Rectangle<float> (panelMot.getX() + 12.0f, panelMot.getY() + 122.0f, 372.0f, 28.0f).toNearestInt(), juce::Justification::centredLeft, 2, 0.9f);
         }
         else if (mode == pan71::ModeLine)
         {
             g.setColour (fab::dim);
             g.setFont (fab::sans (9.0f));
-            g.drawText ("a straight line from A to B: it passes closer to you mid-way", juce::Rectangle<float> (panelMot.getX() + 12.0f, panelMot.getY() + 150.0f, 372.0f, 12.0f), juce::Justification::centredLeft, false);
+            fab::fitText (g, "a straight line from A to B: it passes closer to you mid-way", juce::Rectangle<float> (panelMot.getX() + 12.0f, panelMot.getY() + 150.0f, 372.0f, 12.0f), juce::Justification::centredLeft);
         }
     }
 

@@ -97,7 +97,7 @@ namespace skc
     {
         if (grimoire::on())
             return grimoire::body (height + 2.0f, bold);
-        const juce::Font f (juce::FontOptions { height });
+        const juce::Font f (juce::FontOptions { height * sk::kTextScale });
         return bold ? f.boldened() : f;
     }
 
@@ -109,9 +109,9 @@ namespace skc
         static const juce::Typeface::Ptr face = juce::Typeface::createSystemTypefaceFor (SkFonts::CinzelBold_ttf,
                                                                                         (size_t) SkFonts::CinzelBold_ttfSize);
         if (face != nullptr)
-            return juce::Font (juce::FontOptions (face).withHeight (height));
+            return juce::Font (juce::FontOptions (face).withHeight (height * sk::kTextScale));
        #endif
-        return juce::Font (juce::FontOptions ("Georgia", height, juce::Font::bold));
+        return juce::Font (juce::FontOptions ("Georgia", height * sk::kTextScale, juce::Font::bold));
     }
 
     // Opt-in text hook: a plugin that sets `translate` (Inferno: the Classic style is Italian, Grimoire

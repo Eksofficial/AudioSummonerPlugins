@@ -49,7 +49,7 @@ namespace
     {
         g.setColour (fab::dim);
         g.setFont (fab::caps (9.0f));
-        g.drawText (t, r, j, false);
+        g.drawFittedText (t, r.toNearestInt(), j, 1, 0.8f);
     }
 }
 
@@ -417,7 +417,7 @@ void DownmixCheckAudioProcessorEditor::drawGuardReadout (juce::Graphics& g)
     g.drawFittedText (bass ? "Lows of the seven main channels are moved to the LFE (at -10 dB) below the crossover."
                            : "LFE is left as it is. Choose Speakers to check a bass-managed system.",
                       juce::Rectangle<float> (guardRect.getX() + 16.0f, guardRect.getY() + 78.0f, 176.0f, 56.0f).toNearestInt(),
-                      juce::Justification::topLeft, 4, 1.0f);
+                      juce::Justification::topLeft, 4, 0.9f);
 }
 
 void DownmixCheckAudioProcessorEditor::paint (juce::Graphics& g)
@@ -478,7 +478,7 @@ void DownmixCheckAudioProcessorEditor::paint (juce::Graphics& g)
             const float x1 = r.getX() + (float) (cell * (s.start + s.count)) - 12.0f;
             g.setColour (s.col.interpolatedWith (fab::dim, 0.35f));
             g.setFont (fab::caps (9.0f));
-            g.drawText (s.name, juce::Rectangle<float> (x0, r.getY() + 10.0f, x1 - x0, 16.0f), juce::Justification::centred, false);
+            g.drawFittedText (s.name, juce::Rectangle<float> (x0, r.getY() + 10.0f, x1 - x0, 16.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
             g.setColour (s.col.interpolatedWith (fab::strip, 0.62f));
             g.fillRect (x0, r.getY() + 30.0f, x1 - x0, 1.0f);
         }

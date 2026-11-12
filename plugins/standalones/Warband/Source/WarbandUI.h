@@ -6,6 +6,7 @@
 #include "WarbandParams.h"
 #include "WarbandProcessor.h"
 #include "Grimoire.h"
+#include "SkText.h"
 #include "SkMotion.h"
 #include "SummonerKit/SkSigilUI.h"
 
@@ -48,7 +49,7 @@ namespace wt
     {
         if (grimoire::on())
             return grimoire::body (height + 2.0f, bold);
-        const juce::FontOptions opts (height);
+        const juce::FontOptions opts (height * sk::kTextScale);
         const juce::Font f (opts);
         return bold ? f.boldened() : f;
     }
@@ -62,10 +63,20 @@ namespace wt
         static const juce::Typeface::Ptr face = juce::Typeface::createSystemTypefaceFor (BinaryData::CinzelBold_ttf,
                                                                                         (size_t) BinaryData::CinzelBold_ttfSize);
         if (face != nullptr)
-            return juce::Font (juce::FontOptions (face).withHeight (height));
+            return juce::Font (juce::FontOptions (face).withHeight (height * sk::kTextScale));
        #endif
-        const juce::FontOptions opts ("Georgia", height, juce::Font::bold);
+        const juce::FontOptions opts ("Georgia", height * sk::kTextScale, juce::Font::bold);
         return juce::Font (opts);
+    }
+
+    // Single-line text that squeezes horizontally (down to 80%) instead of being cut off in a fixed box.
+    inline void fitText (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, juce::Justification j)
+    {
+        g.drawFittedText (t, r.toNearestInt(), j, 1, 0.8f);
+    }
+    inline void fitText (juce::Graphics& g, const juce::String& t, int x, int y, int w, int h, juce::Justification j)
+    {
+        g.drawFittedText (t, x, y, w, h, j, 1, 0.8f);
     }
 
     inline juce::String formatValue (int idx, double v)
@@ -208,7 +219,7 @@ public:
     {
         g.setFont (wt::sans (11.5f));
         g.setColour (wt::dim);
-        g.drawText (label, 0, 0, labelW - 6, getHeight(), juce::Justification::centredLeft, true);
+        wt::fitText (g, label, 0, 0, labelW - 6, getHeight(), juce::Justification::centredLeft);
 
         g.setColour (wt::text);
         g.setFont (wt::sans (11.5f, true));
@@ -219,8 +230,8 @@ public:
         }
         else
         {
-            g.drawText (wt::formatValue (idx, slider.getValue()), getWidth() - valueW, 0, valueW, getHeight(),
-                        juce::Justification::centredRight, false);
+            wt::fitText (g, wt::formatValue (idx, slider.getValue()), getWidth() - valueW, 0, valueW, getHeight(),
+                        juce::Justification::centredRight);
         }
     }
 
@@ -255,7 +266,7 @@ public:
     {
         g.setFont (wt::sans (11.5f));
         g.setColour (wt::dim);
-        g.drawText (label, 0, 0, getWidth() - 60, getHeight(), juce::Justification::centredLeft, true);
+        wt::fitText (g, label, 0, 0, getWidth() - 60, getHeight(), juce::Justification::centredLeft);
     }
 
 private:
@@ -317,7 +328,7 @@ public:
             g.drawRoundedRectangle (r, 4.0f, 1.0f);
             g.setColour (on ? wt::bg : wt::dim);
             g.setFont (wt::sans (10.5f, on));
-            g.drawText (wb::kShapeNames[i], r, juce::Justification::centred, false);
+            wt::fitText (g, wb::kShapeNames[i], r, juce::Justification::centred);
         }
 
         if (note.isNotEmpty())
@@ -411,7 +422,7 @@ public:
                            { mid.getX() + 6.0f, mid.getY() + 3.0f, iconW, iconW }, wt::brass, 1.0f);
         g.setColour (wt::text);
         g.setFont (wt::title (13.0f));
-        g.drawText (name, mid.withTrimmedLeft (12.0f + iconW).withTrimmedRight (24.0f), juce::Justification::centredLeft, true);
+        wt::fitText (g, name, mid.withTrimmedLeft (12.0f + iconW).withTrimmedRight (24.0f), juce::Justification::centredLeft);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -549,7 +560,7 @@ public:
         {
             g.setColour (on ? wt::brass : (over ? wt::text : wt::dim));
             g.setFont (wt::title (11.5f));
-            g.drawText (getButtonText(), b, juce::Justification::centred, false);
+            wt::fitText (g, getButtonText(), b, juce::Justification::centred);
             if (on)
                 g.fillRect (b.getCentreX() - 14.0f, b.getBottom() - 2.0f, 28.0f, 2.0f);
             return;
@@ -561,7 +572,7 @@ public:
         g.drawRoundedRectangle (b, 6.0f, 1.0f);
         g.setColour (on ? wt::alert : wt::brass);
         g.setFont (wt::sans (11.0f, true));
-        g.drawText (getButtonText(), b, juce::Justification::centred, false);
+        wt::fitText (g, getButtonText(), b, juce::Justification::centred);
     }
 
 private:

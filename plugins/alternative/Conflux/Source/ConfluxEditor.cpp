@@ -51,7 +51,7 @@ namespace
         return s;
     }
 
-    juce::Font body (float h) { return juce::Font (juce::FontOptions (h)); }
+    juce::Font body (float h) { return juce::Font (juce::FontOptions (h * sk::kTextScale)); }
 
     void section (juce::Graphics& g, const juce::String& text, float y, float w)
     {
@@ -152,7 +152,7 @@ namespace
             g.setFont (sk::rite::cinzel (13.0f).withExtraKerningFactor (0.1f));
             g.drawFittedText (name.toUpperCase(), f.withTrimmedTop (4.0f).withHeight (22.0f).reduced (6.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
             g.setColour (look::kDim);
-            g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::italic)));
+            g.setFont (juce::Font (juce::FontOptions (11.0f * sk::kTextScale, juce::Font::italic)));
             g.drawFittedText (sub, f.withTrimmedTop (26.0f).withHeight (16.0f).reduced (6.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
         }
         return box;
@@ -175,13 +175,13 @@ namespace
         }
         else g.drawRect (r.reduced (0.5f), 1.0f);
         g.setColour ((on ? look::kVioletHi : (hot ? look::kGold : look::kDim)).withAlpha (alpha));
-        g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::italic)));
+        g.setFont (juce::Font (juce::FontOptions (10.5f * sk::kTextScale, juce::Font::italic)));
         g.drawText (text, r.reduced (6.0f, 0.0f), juce::Justification::centredLeft, false);
     }
 
     float chipWidth (const juce::String& text)
     {
-        return std::ceil (juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (10.5f, juce::Font::italic)), text)) + 14.0f;
+        return std::ceil (juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (10.5f * sk::kTextScale, juce::Font::italic)), text)) + 14.0f;
     }
 
     // a path polyline through points, for pictures
@@ -474,7 +474,7 @@ void Codex::paint (juce::Graphics& g)
         g.setFont (sk::rite::cinzel (10.0f).withExtraKerningFactor (0.05f));
         g.drawFittedText (juce::String (kInvNames[inv]).toUpperCase(), juce::Rectangle<int> (27, (int) y, 98, (int) e.h), juce::Justification::centredLeft, 1, 0.7f);
         g.setColour (P.dim.withAlpha (0.55f + 0.3f * (placed ? 1.0f : 0.0f)));
-        g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::italic)));
+        g.setFont (juce::Font (juce::FontOptions (10.5f * sk::kTextScale, juce::Font::italic)));
         g.drawFittedText (kInvFns[inv], juce::Rectangle<int> (127, (int) y, (int) w - 127 - 30, (int) e.h), juce::Justification::centredLeft, 1, 0.75f);
         g.setColour (placed ? col : (panel.pending >= 0 ? look::kGold : P.dim));
         g.setFont (sk::rite::mono (9.0f));
@@ -1861,7 +1861,7 @@ void SigilMini::paint (juce::Graphics& g)
         if (tv >= 1 && tv <= kNumTargets) tg.add (kTargets[tv]);
     }
     g.setColour (look::kDim);
-    g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::italic)));
+    g.setFont (juce::Font (juce::FontOptions (11.0f * sk::kTextScale, juce::Font::italic)));
     g.drawFittedText (tg.isEmpty() ? juce::String ("Drives nothing yet. Choose its targets on the SIGILS page.") : "Drives " + tg.joinIntoString (", ") + ".",
                       juce::Rectangle<int> (10, 196, getWidth() - 20, 40), juce::Justification::topLeft, 3, 0.9f);
 }
@@ -2126,7 +2126,7 @@ void Drawer::paint (juce::Graphics& g)
     g.setFont (sk::rite::cinzel (15.0f).withExtraKerningFactor (0.05f));
     g.drawFittedText (juce::String (kInvNames[inv]).toUpperCase(), juce::Rectangle<int> (54, 36, (int) ox - 58, 18), juce::Justification::centredLeft, 1, 0.65f);
     g.setColour (P.dim);
-    g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::italic)));
+    g.setFont (juce::Font (juce::FontOptions (11.0f * sk::kTextScale, juce::Font::italic)));
     g.drawText (kInvFns[inv], juce::Rectangle<float> (54.0f, 52.0f, ox - 58.0f, 13.0f), juce::Justification::centredLeft, true);
 
     for (int k = 0; k < 2; ++k)
@@ -2134,7 +2134,7 @@ void Drawer::paint (juce::Graphics& g)
         const float y = 30.0f + (float) k * 18.0f;
         const auto oc = k == 0 ? look::kViolet : look::kGold;
         g.setColour (P.ink.withAlpha (0.85f));
-        g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::italic)));
+        g.setFont (juce::Font (juce::FontOptions (11.0f * sk::kTextScale, juce::Font::italic)));
         g.drawText (kOmenNames[inv][k], juce::Rectangle<float> (ox, y, 56.0f, 14.0f), juce::Justification::centredLeft, true);
         const juce::Rectangle<float> tr (ox + 58.0f, y + 5.0f, 66.0f, 5.0f);
         g.setColour (juce::Colour (0xff1a1426));
@@ -2164,7 +2164,7 @@ void Drawer::paint (juce::Graphics& g)
         {
             const float sx = (kControls[inv].nx > 0 ? 180.0f : 114.0f);
             g.setColour (sg.isEmpty() ? P.dim : look::kVioletHi);
-            g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::italic)));
+            g.setFont (juce::Font (juce::FontOptions (11.0f * sk::kTextScale, juce::Font::italic)));
             g.drawFittedText (sg.isEmpty() ? juce::String ("No Sigil reaches in yet.") : "Sigils: " + sg.joinIntoString (", "),
                               juce::Rectangle<int> ((int) sx, 230, (int) (w - sx - 10.0f), 22), juce::Justification::centredRight, 1, 0.75f);
         }
@@ -2177,7 +2177,7 @@ void Drawer::paint (juce::Graphics& g)
     if (nRows == 0)
     {
         g.setColour (P.dim);
-        g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::italic)));
+        g.setFont (juce::Font (juce::FontOptions (11.0f * sk::kTextScale, juce::Font::italic)));
         g.drawFittedText ("No Binding of its own. It still publishes its Omens to the Sigils and its neighbours.", juce::Rectangle<int> (74, 257, (int) w - 84, 44), juce::Justification::topLeft, 3, 0.85f);
     }
     std::vector<Chip> chips;
@@ -2751,7 +2751,7 @@ void ConfluxEditor::paint (juce::Graphics& g)
         g.drawText (left, juce::Rectangle<float> (x, 594.0f, 520.0f - x, 14.0f), juce::Justification::centredLeft, false);
         grimoire::credit (g, juce::Rectangle<float> (500.0f, 593.0f, 380.0f, 16.0f), P.dim.withAlpha (0.8f), juce::Justification::centredRight);
         g.setColour (P.ink.withAlpha (0.72f));
-        g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::italic)));
+        g.setFont (juce::Font (juce::FontOptions (11.0f * sk::kTextScale, juce::Font::italic)));
         g.drawFittedText (statusLine(), juce::Rectangle<int> (22, 608, kW - 44, 14), juce::Justification::centredLeft, 1, 0.8f);
     }
 }

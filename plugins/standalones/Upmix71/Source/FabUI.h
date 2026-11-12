@@ -6,6 +6,7 @@
 #include <functional>
 #include "Grimoire.h"
 #include "SkMotion.h"
+#include "SkText.h"
 
 // Palette: graphite "Classic" or the Audio Summoner "Grimoire" style.
 // These are switched at run time by fab::applyStyle().
@@ -49,9 +50,15 @@ namespace fab
     {
         if (grimoire::on())
             return grimoire::body (height + 2.0f, bold);
-        const juce::FontOptions opts (height);
+        const juce::FontOptions opts (height * sk::kTextScale);
         const juce::Font f (opts);
         return bold ? f.boldened() : f;
+    }
+
+    // Single-line text that squeezes horizontally (down to 80%) instead of being cut off in a fixed box.
+    inline void fitText (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, juce::Justification j)
+    {
+        g.drawFittedText (t, r.toNearestInt(), j, 1, 0.8f);
     }
 
     // Small-caps labels: bold sans in Classic, engraved small caps in Grimoire
@@ -91,8 +98,8 @@ public:
         // Label
         g.setColour (fab::dim);
         g.setFont (fab::caps (10.0f));
-        g.drawText (label, juce::Rectangle<float> (0.0f, 0.0f, w, 20.0f),
-                    juce::Justification::centred, false);
+        fab::fitText (g, label, juce::Rectangle<float> (0.0f, 0.0f, w, 20.0f),
+                    juce::Justification::centred);
 
         const auto mo        = sk::motion::animate (*this, (float) valueToProportionOfLength (getValue()), 0.002f);   // glides, glows, rings
         const float pos      = mo.v;
@@ -182,8 +189,8 @@ public:
 
         g.setColour (fab::dim);
         g.setFont (fab::caps (9.0f));
-        g.drawText (getButtonText(), b.withTrimmedRight (pillW + 12.0f),
-                    juce::Justification::centredRight, false);
+        fab::fitText (g, getButtonText(), b.withTrimmedRight (pillW + 12.0f),
+                    juce::Justification::centredRight);
 
         if (grimoire::on())
         {
@@ -241,8 +248,8 @@ public:
         for (int i = 0; i < 2; ++i)
         {
             g.setColour (i == index ? fab::text : fab::dim);
-            g.drawText (i == 0 ? nameA : nameB, juce::Rectangle<float> (b.getX() + half * (float) i, b.getY(), half, b.getHeight()),
-                        juce::Justification::centred, false);
+            fab::fitText (g, i == 0 ? nameA : nameB, juce::Rectangle<float> (b.getX() + half * (float) i, b.getY(), half, b.getHeight()),
+                        juce::Justification::centred);
         }
     }
 

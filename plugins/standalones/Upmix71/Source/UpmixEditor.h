@@ -22,7 +22,7 @@ public:
         g.setColour (acc);
         g.drawRoundedRectangle (b, 4.0f, 1.0f);
         g.setFont (fab::sans (10.5f, true));
-        g.drawText (getButtonText(), b, juce::Justification::centred, false);
+        fab::fitText (g, getButtonText(), b, juce::Justification::centred);
     }
 };
 

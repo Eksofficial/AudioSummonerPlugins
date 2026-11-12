@@ -905,7 +905,7 @@ namespace sk::rite
                 g.setFont (cinzel (13.0f).withExtraKerningFactor (0.3f));
                 g.drawText ("ABOUT THIS RITE", 20, 14, 300, 18, juce::Justification::centredLeft, false);
                 g.setColour (P.ink);
-                g.setFont (juce::Font (juce::FontOptions (14.5f)));
+                g.setFont (juce::Font (juce::FontOptions (14.5f * sk::kTextScale)));
                 g.drawFittedText (text, getLocalBounds().reduced (20).withTrimmedTop (30), juce::Justification::topLeft, 18);
             }
             void mouseDown (const juce::MouseEvent&) override { setVisible (false); }

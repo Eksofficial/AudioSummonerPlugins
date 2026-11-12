@@ -359,8 +359,8 @@ void WtMap::paintWrap (juce::Graphics& g)
         g.drawDashedLine (juce::Line<float> (c.x, c.y - 30.0f, c.x, c.y - r), dash, 2, 1.0f);
         g.setColour (wt::text);
         g.setFont (wt::sans (9.5f, true));
-        g.drawText ("DISTANCE " + metres (distM), juce::Rectangle<float> (c.x + 8.0f, c.y - (30.0f + r) * 0.5f - 6.0f, 120.0f, 12.0f),
-                    juce::Justification::centredLeft, false);
+        wt::fitText (g, "DISTANCE " + metres (distM), juce::Rectangle<float> (c.x + 8.0f, c.y - (30.0f + r) * 0.5f - 6.0f, 120.0f, 12.0f),
+                    juce::Justification::centredLeft);
     }
 
     // you, in the middle of it
@@ -412,7 +412,7 @@ void WtMap::paintWrap (juce::Graphics& g)
             if (ring) g.drawEllipse (x, leg.getCentreY() - r, r * 2.0f, r * 2.0f, 1.6f);
             else g.fillEllipse (x, leg.getCentreY() - r, r * 2.0f, r * 2.0f);
             g.setColour (wt::dim);
-            g.drawText (t, juce::Rectangle<float> (x + r * 2.0f + 5.0f, leg.getY(), 50.0f, leg.getHeight()), juce::Justification::centredLeft, false);
+            wt::fitText (g, t, juce::Rectangle<float> (x + r * 2.0f + 5.0f, leg.getY(), 50.0f, leg.getHeight()), juce::Justification::centredLeft);
             x += r * 2.0f + 5.0f + juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t) + 12.0f;
         };
         item (wt::text, 3.0f, false, "Voice");
@@ -424,14 +424,14 @@ void WtMap::paintWrap (juce::Graphics& g)
         g.setColour (wt::bg.withAlpha (0.82f));
         g.fillRoundedRectangle (hint, 6.0f);
         g.setColour (wt::dim);
-        g.drawText ("Drag: up/down distance, sideways width", hint, juce::Justification::centred, false);
+        wt::fitText (g, "Drag: up/down distance, sideways width", hint, juce::Justification::centred);
 
         const juce::Rectangle<float> wl (12.0f, b.getBottom() - 36.0f, 150.0f, 24.0f);
         g.setColour (wt::bg.withAlpha (0.82f));
         g.fillRoundedRectangle (wl, 6.0f);
         g.setColour (wt::brass);
         g.setFont (wt::sans (9.5f, true));
-        g.drawText ("SURROUND WRAP " + juce::String (juce::roundToInt (proc.getParam (wb::pWrap))) + " %", wl, juce::Justification::centred, false);
+        wt::fitText (g, "SURROUND WRAP " + juce::String (juce::roundToInt (proc.getParam (wb::pWrap))) + " %", wl, juce::Justification::centred);
     }
 
     g.restoreState();
@@ -584,8 +584,8 @@ void WtMap::paintFront (juce::Graphics& g)
         g.drawDashedLine (juce::Line<float> (l.x, l.y - 14.0f, l.x, frontY + 8.0f), dash, 2, 1.0f);
         g.setColour (wt::text);
         g.setFont (wt::sans (9.5f, true));
-        g.drawText ("DISTANCE " + metres (distM), juce::Rectangle<float> (l.x + 8.0f, (l.y + frontY) * 0.5f - 6.0f, 120.0f, 12.0f),
-                    juce::Justification::centredLeft, false);
+        wt::fitText (g, "DISTANCE " + metres (distM), juce::Rectangle<float> (l.x + 8.0f, (l.y + frontY) * 0.5f - 6.0f, 120.0f, 12.0f),
+                    juce::Justification::centredLeft);
 
         const float depthM = proc.getParam (wb::pDepth);
         g.setColour (wt::brass);
@@ -595,8 +595,8 @@ void WtMap::paintFront (juce::Graphics& g)
         g.saveState();
         g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, 24.0f, (backY + frontY) * 0.5f));
         g.setFont (wt::sans (9.0f, true));
-        g.drawText ("DEPTH " + metres (depthM), juce::Rectangle<float> (24.0f - 60.0f, (backY + frontY) * 0.5f - 6.0f, 120.0f, 12.0f),
-                    juce::Justification::centred, false);
+        wt::fitText (g, "DEPTH " + metres (depthM), juce::Rectangle<float> (24.0f - 60.0f, (backY + frontY) * 0.5f - 6.0f, 120.0f, 12.0f),
+                    juce::Justification::centred);
         g.restoreState();
     }
 
@@ -650,7 +650,7 @@ void WtMap::paintFront (juce::Graphics& g)
             if (ring) g.drawEllipse (x, leg.getCentreY() - r, r * 2.0f, r * 2.0f, 1.6f);
             else g.fillEllipse (x, leg.getCentreY() - r, r * 2.0f, r * 2.0f);
             g.setColour (wt::dim);
-            g.drawText (t, juce::Rectangle<float> (x + r * 2.0f + 5.0f, leg.getY(), 50.0f, leg.getHeight()), juce::Justification::centredLeft, false);
+            wt::fitText (g, t, juce::Rectangle<float> (x + r * 2.0f + 5.0f, leg.getY(), 50.0f, leg.getHeight()), juce::Justification::centredLeft);
             x += r * 2.0f + 5.0f + juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t) + 12.0f;
         };
         item (wt::text, 3.0f, false, "Voice");
@@ -662,7 +662,7 @@ void WtMap::paintFront (juce::Graphics& g)
         g.setColour (wt::bg.withAlpha (0.82f));
         g.fillRoundedRectangle (hint, 6.0f);
         g.setColour (wt::dim);
-        g.drawText ("Drag: up/down distance, sideways width", hint, juce::Justification::centred, false);
+        wt::fitText (g, "Drag: up/down distance, sideways width", hint, juce::Justification::centred);
     }
 
     g.restoreState();
@@ -1041,17 +1041,17 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
         grimoire::title (g, "War", "band", juce::Rectangle<float> (20.0f, 12.0f, 200.0f, 40.0f), 32.0f);
         g.setColour (wt::dim);
         g.setFont (grimoire::italic (16.0f));
-        g.drawText ("one voice, summoned into an army", 158, 22, 260, 24, juce::Justification::centredLeft, false);
+        wt::fitText (g, "one voice, summoned into an army", 158, 22, 260, 24, juce::Justification::centredLeft);
     }
     else
     {
         g.fillAll (wt::bg);
         g.setColour (wt::brass);
-        g.setFont (wt::title (24.0f).withExtraKerningFactor (0.18f));
-        g.drawText ("WARBAND", 20, 14, 200, 36, juce::Justification::centredLeft, false);
+        g.setFont (wt::title (24.0f).withExtraKerningFactor (0.18f).withHorizontalScale (0.92f));
+        wt::fitText (g, "WARBAND", 20, 14, 200, 36, juce::Justification::centredLeft);
         g.setColour (wt::dim);
-        g.setFont (wt::sans (10.0f).withExtraKerningFactor (0.22f));
-        g.drawText ("ARMY VOICE MULTIPLIER", 178, 27, 220, 16, juce::Justification::centredLeft, false);
+        g.setFont (wt::sans (10.0f).withExtraKerningFactor (0.22f).withHorizontalScale (0.92f));
+        wt::fitText (g, "ARMY VOICE MULTIPLIER", 178, 27, 220, 16, juce::Justification::centredLeft);
     }
 
     // output format badge (and a padlock while Lock Randomness is on)
@@ -1064,8 +1064,8 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawRoundedRectangle (badge.reduced (0.5f), 3.0f, 1.0f);
         const bool locked = proc.getParam (wb::pLock) > 0.5f;
         g.setFont (wt::sans (9.5f, true));
-        g.drawText (names[juce::jlimit (0, 3, proc.getOutputMode())], badge.withTrimmedRight (locked ? 14.0f : 0.0f),
-                    juce::Justification::centred, false);
+        wt::fitText (g, names[juce::jlimit (0, 3, proc.getOutputMode())], badge.withTrimmedRight (locked ? 14.0f : 0.0f),
+                    juce::Justification::centred);
         if (locked)
         {
             const float lx = badge.getRight() - 14.0f, ly = badge.getY() + 3.0f;
@@ -1085,10 +1085,10 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     auto item = [&g] (const juce::String& label, const juce::String& value, int x)
     {
         g.setColour (wt::dim);
-        g.drawText (label, x, footY + 10, 200, 22, juce::Justification::centredLeft, false);
+        wt::fitText (g, label, x, footY + 10, 200, 22, juce::Justification::centredLeft);
         const int lw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), label);
         g.setColour (wt::text);
-        g.drawText (value, x + lw + 6, footY + 10, 120, 22, juce::Justification::centredLeft, false);
+        wt::fitText (g, value, x + lw + 6, footY + 10, 120, 22, juce::Justification::centredLeft);
     };
     item ("DRY", wt::formatValue (wb::pDry, proc.getParam (wb::pDry)), 20);
     item ("ARMY LEVEL", wt::formatValue (wb::pLevel, proc.getParam (wb::pLevel)), 110);
@@ -1102,9 +1102,9 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     if (up > 0)    voices << " + " << up << " high";
     const int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), voices) + 1;
     g.setColour (wt::brass);
-    g.drawText (voices, kW - 20 - vw, footY + 10, vw, 22, juce::Justification::centredRight, false);
+    wt::fitText (g, voices, kW - 20 - vw, footY + 10, vw, 22, juce::Justification::centredRight);
     g.setColour (wt::dim);
-    g.drawText ("VOICES", kW - 20 - vw - 66, footY + 10, 60, 22, juce::Justification::centredRight, false);
+    wt::fitText (g, "VOICES", kW - 20 - vw - 66, footY + 10, 60, 22, juce::Justification::centredRight);
 
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 30.0f, (float) kW - 40.0f, 18.0f), wt::dim.withAlpha (0.8f),
                       juce::Justification::centred);

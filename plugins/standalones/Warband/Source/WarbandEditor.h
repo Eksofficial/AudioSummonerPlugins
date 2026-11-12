@@ -82,7 +82,7 @@ public:
         {
             g.setColour (wt::brass);
             g.setFont (wt::title (11.0f));
-            g.drawText (h.first, 0, h.second, getWidth(), 16, juce::Justification::centredLeft, false);
+            wt::fitText (g, h.first, 0, h.second, getWidth(), 16, juce::Justification::centredLeft);
             g.setColour (wt::border);
             g.fillRect (0, h.second + 17, getWidth(), 1);
         }

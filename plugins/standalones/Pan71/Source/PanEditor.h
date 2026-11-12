@@ -24,7 +24,7 @@ public:
         g.setColour (acc);
         g.drawRoundedRectangle (b, 4.0f, 1.0f);
         g.setFont (fab::sans (10.5f, true));
-        g.drawText (getButtonText(), b, juce::Justification::centred, false);
+        fab::fitText (g, getButtonText(), b.reduced (3.0f, 0.0f), juce::Justification::centred);
     }
 };
 
@@ -43,12 +43,15 @@ public:
         const auto b = getLocalBounds().toFloat();
         const auto mo = sk::motion::animate (*this, (float) valueToProportionOfLength (getValue()), 0.002f);   // glides, glows
         const float pos = mo.v;
+        const auto valueText = juce::String (getValue(), decimals) + suffix;
+        const auto valueFont = fab::sans (10.0f, true);
+        const float valueW = juce::GlyphArrangement::getStringWidth (valueFont, valueText) + 6.0f;
         g.setColour (fab::dim);
         g.setFont (fab::caps (9.0f));
-        g.drawText (label, b.withHeight (14.0f), juce::Justification::centredLeft, false);
+        fab::fitText (g, label, b.withHeight (14.0f).withTrimmedRight (valueW), juce::Justification::centredLeft);   // label gives way to the value
         g.setColour (fab::text);
-        g.setFont (fab::sans (10.0f, true));
-        g.drawText (juce::String (getValue(), decimals) + suffix, b.withHeight (14.0f), juce::Justification::centredRight, false);
+        g.setFont (valueFont);
+        g.drawText (valueText, b.withHeight (14.0f), juce::Justification::centredRight, false);
         const float y = b.getBottom() - 7.0f, x0 = b.getX() + 4.0f, x1 = b.getRight() - 4.0f;
         g.setColour (fab::track);
         g.fillRoundedRectangle (x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
@@ -93,7 +96,7 @@ public:
         for (int i = 0; i < names.size(); ++i)
         {
             g.setColour (i == index ? fab::text : fab::dim);
-            g.drawText (names[i], juce::Rectangle<float> (b.getX() + seg * (float) i, b.getY(), seg, b.getHeight()), juce::Justification::centred, false);
+            fab::fitText (g, names[i], juce::Rectangle<float> (b.getX() + seg * (float) i, b.getY(), seg, b.getHeight()).reduced (2.0f, 0.0f), juce::Justification::centred);
         }
     }
     void mouseDown (const juce::MouseEvent& e) override

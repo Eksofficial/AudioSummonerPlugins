@@ -431,7 +431,7 @@ void WarbandAudioProcessor::setStateInformation (const void* data, int sizeInByt
     if (xml != nullptr && xml->hasTagName (apvts.state.getType()))
     {
         auto tree = juce::ValueTree::fromXml (*xml);
-        uiScale = juce::jlimit (0.7f, 2.5f, (float) (double) tree.getProperty ("uiScale", 1.0));
+        uiScale = juce::jlimit (0.7f, 2.5f, (float) (double) tree.getProperty ("uiScale", 1.15));
         tree.removeProperty ("uiScale", nullptr);
         apvts.replaceState (tree);
         undoStack.clear(); redoStack.clear(); undoSnap.clear();

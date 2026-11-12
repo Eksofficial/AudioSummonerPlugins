@@ -41,7 +41,7 @@ public:
             g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, on ? 1.5f : 1.0f);
             g.setColour (on ? fab::text : fab::dim);
             g.setFont (fab::sans (fontPx, true));
-            g.drawText (names[i], r, juce::Justification::centred, false);
+            g.drawFittedText (names[i], r.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
         }
     }
 

@@ -210,7 +210,7 @@ void LoudmarkAudioProcessorEditor::drawColumn (juce::Graphics& g, juce::Rectangl
 {
     g.setColour (fab::dim);
     g.setFont (fab::caps (10.0f));
-    g.drawText (label, col.withHeight (16.0f).translated (0.0f, 6.0f), juce::Justification::centred, false);
+    fab::fitText (g, label, col.withHeight (16.0f).translated (0.0f, 6.0f), juce::Justification::centred);
     g.setColour (fab::text);
     g.setFont (fab::sans (23.0f, true));
     g.drawText (value, col.withHeight (32.0f).translated (0.0f, 22.0f), juce::Justification::centred, false);
@@ -332,8 +332,8 @@ void LoudmarkAudioProcessorEditor::paint (juce::Graphics& g)
     // ---------- spec line ----------
     g.setColour (fab::dim);
     g.setFont (fab::sans (12.0f, true));
-    g.drawText ("TARGET " + juce::String (target, 1) + " LUFS    CEILING " + juce::String (ceil, 1) + " dBTP    TOLERANCE +/-" + juce::String (tol, 1) + " LU",
-                juce::Rectangle<float> (300.0f, 50.0f, 586.0f, 26.0f), juce::Justification::centredRight, false);
+    fab::fitText (g, "TARGET " + juce::String (target, 1) + " LUFS    CEILING " + juce::String (ceil, 1) + " dBTP    TOLERANCE +/-" + juce::String (tol, 1) + " LU",
+                juce::Rectangle<float> (292.0f, 50.0f, 594.0f, 26.0f), juce::Justification::centredRight);
 
     // ---------- meters ----------
     g.setGradientFill (juce::ColourGradient (fab::displayTop, 0.0f, displayRect.getY(), fab::displayBot, 0.0f, displayRect.getBottom(), false));
@@ -417,7 +417,7 @@ void LoudmarkAudioProcessorEditor::paint (juce::Graphics& g)
         if (ro.measuring) st = "Measuring input: " + dbStr (ro.measuredLufs) + " LUFS so far";
         else if (ro.measuredLufs > -70.0f) st = "Measured " + dbStr (ro.measuredLufs) + " LUFS, stored gain " + signedStr (ro.storedGainDb) + " dB";
         else st = "Nothing measured yet";
-        g.drawText (st, juce::Rectangle<float> (676.0f, 478.0f, 200.0f, 16.0f), juce::Justification::centred, false);
+        fab::fitText (g, st, juce::Rectangle<float> (676.0f, 478.0f, 200.0f, 16.0f), juce::Justification::centred);
     }
 
     g.setColour (fab::dim);

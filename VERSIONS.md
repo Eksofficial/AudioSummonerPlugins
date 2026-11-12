@@ -25,46 +25,49 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.0 | Gauntlet | 1.10.0 |
-| Upmix71 | 1.4.1 | Castbound | 1.9.0 |
-| Matterize | 1.3.1 | Leviathan | 1.9.0 |
-| Warband | 1.6.1 | Loot | 1.7.0 |
-| Beastiary | 1.9.0 | Lich | 1.12.0 |
-| Siegecraft | 1.14.0 | | |
-| Haunt | 1.4.1 | Portal | 1.9.0 |
-| Incant | 1.3.1 | Gnomicide | 1.6.1 |
-| Hearth | 1.5.1 | Mimic | 1.8.1 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.9.1 |
+| QuickSolo71 | 1.3.1 | Gauntlet | 1.10.1 |
+| Upmix71 | 1.4.2 | Castbound | 1.9.1 |
+| Matterize | 1.3.2 | Leviathan | 1.9.1 |
+| Warband | 1.6.2 | Loot | 1.7.1 |
+| Beastiary | 1.9.1 | Lich | 1.12.1 |
+| Siegecraft | 1.14.1 | | |
+| Haunt | 1.4.1 | Portal | 1.9.1 |
+| Incant | 1.3.1 | Gnomicide | 1.6.2 |
+| Hearth | 1.5.1 | Mimic | 1.8.2 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.9.2 |
 | | | ItsComing | 1.4.1 |
-| | | GoblinGate | 1.5.1 |
-| | | Bramble | 1.3.1 |
+| | | GoblinGate | 1.5.2 |
+| | | Bramble | 1.3.2 |
 | | | Polymorph | 1.10.1 |
-| | | SirLongbody | 1.5.1 |
-| Legion | 2.8.0 | Corruption | 1.6.0 |
-| Inferno | 1.6.0 | Congregation | 1.7.0 |
-| Liturgy | 1.5.0 | Ono | 1.5.0 |
-| Harbinger | 1.12.0 | Grindstone | 1.5.0 |
-| | | Tongues | 1.5.0 |
-| | | Ouroboros | 1.6.0 |
-| | | Farcall | 1.7.1 |
-| | | Penrose | 1.4.0 |
-| | | Changeling | 1.5.0 |
-| | | Wayfarer | 1.3.1 |
+| | | SirLongbody | 1.5.2 |
+| Legion | 2.8.1 | Corruption | 1.6.1 |
+| Inferno | 1.6.0 | Congregation | 1.7.1 |
+| Liturgy | 1.5.1 | Ono | 1.5.1 |
+| Harbinger | 1.12.1 | Grindstone | 1.5.1 |
+| | | Tongues | 1.5.1 |
+| | | Ouroboros | 1.6.1 |
+| | | Farcall | 1.7.2 |
+| | | Penrose | 1.4.1 |
+| | | Changeling | 1.5.1 |
+| | | Wayfarer | 1.3.2 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.6.0 |
-| | | Plate | 1.5.0 |
-| | | Undercroft | 1.4.0 |
-| | | Conflux | 1.11.0 |
-| | | Vessel | 1.4.0 |
-| DownmixCheck | 1.2.1 | Behemoth | 1.8.1 |
-| Loudmark | 1.3.1 | Sporedom | 1.4.1 |
-| Masonry | 1.6.0 | | |
-| Hollow | 1.3.1 | | |
-| Pan71 | 1.2.1 | Sieve | 1.6.1 |
-| Conjure | 1.10.1 | | |
+| | | Quarrel | 1.6.1 |
+| | | Plate | 1.5.1 |
+| | | Undercroft | 1.4.1 |
+| | | Conflux | 1.11.1 |
+| | | Vessel | 1.4.1 |
+| DownmixCheck | 1.2.2 | Behemoth | 1.8.2 |
+| Loudmark | 1.3.2 | Sporedom | 1.4.2 |
+| Masonry | 1.6.1 | | |
+| Hollow | 1.3.2 | | |
+| Pan71 | 1.2.2 | Sieve | 1.6.2 |
+| Conjure | 1.10.2 | | |
 
 ## Changelog
+
+### Every plugin, patch: text 10% bigger, windows open 15% larger (2026-11-12, not built or seen)
+- `Common/Source/SkText.h` has two numbers: `kTextScale = 1.10` (all text, kit and standalones; cantrip pixel-scene text is left alone) and `kDefaultUiScale = 1.15` (every window opens that much larger than its design size; projects that saved a size keep it). Fixed-width text in the standalones now squeezes to fit (`fab::fitText`, `drawFittedText`) instead of clipping. Layout is otherwise unchanged. The kit plugins' tightest rows (9 to 10 px labels) may clip at the larger size: send screenshots and I will fix them in one batch.
 
 ### Conflux 1.11.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
 - The grand Hand (900 x 624): the Ritual tab has a Codex list of all 19 Invocations (grouped by discipline), the ring (8 places + 3 lane places, drawn smaller), 8 Sigil rows with live traces and Binding chips on the plate; three cards (Ritual, Sigil, Macros) with pictures that follow their settings, and a big card for the selected Invocation (controls, Omens, Bindings, Sigils reaching in). Sigils, Perform, Grimoire and Master tabs stay, in a framed plate. Window is now 900 x 624. Every control kept; no new controls (no on/off per place). Editor only; sound unchanged.

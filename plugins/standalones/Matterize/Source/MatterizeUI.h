@@ -5,6 +5,7 @@
 #include <cstring>
 #include <cmath>
 #include "MatterizeParams.h"
+#include "SkText.h"
 #include "Grimoire.h"
 #include "SkMotion.h"
 #include "SummonerKit/SkSigil.h"
@@ -48,7 +49,7 @@ namespace mzui
     {
         if (grimoire::on())
             return grimoire::body (height + 2.0f, bold);
-        const juce::FontOptions opts (height);
+        const juce::FontOptions opts (height * sk::kTextScale);
         const juce::Font f (opts);
         return bold ? f.boldened() : f;
     }
@@ -94,6 +95,8 @@ public:
     }
 
     juce::Font getPopupMenuFont() override { return mzui::sans (13.0f); }
+    juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override   // the Delta button: JUCE's default size times sk::kTextScale
+    { return juce::Font (juce::FontOptions (juce::jmin (16.0f, (float) buttonHeight * 0.6f) * sk::kTextScale)); }
 };
 
 //==============================================================================

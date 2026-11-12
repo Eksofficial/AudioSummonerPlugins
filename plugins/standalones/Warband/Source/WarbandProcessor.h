@@ -80,7 +80,7 @@ public:
     }
     void recheckLicense() { licensed.store (sk::lic::isLicensed (sk::lic::warband)); }
 
-    float uiScale = 1.0f;                       // the editor's size, remembered with the project
+    float uiScale = 1.15f;                       // the editor's size, remembered with the project
     std::vector<std::vector<float>> undoStack, redoStack;   // Undo / Redo of what you do in the editor
     std::vector<float> undoSnap;
 

@@ -47,6 +47,7 @@
 #include <utility>
 #include <vector>
 #include "SkParams.h"
+#include "SkText.h"
 #include "SkSpatial.h"
 #include "SkLicense.h"
 #include "../SkMotion.h"
@@ -75,7 +76,7 @@ namespace sk
         using juce::AudioProcessor::AudioProcessor;
 
         juce::AudioProcessorValueTreeState* state = nullptr;
-        float uiScale = 1.0f;                     // the editor's size, remembered with the project
+        float uiScale = sk::kDefaultUiScale;                     // the editor's size, remembered with the project
 
         // Licensing (offline keys): unlicensed copies work, but go silent for
         // 5 seconds every 50 seconds.
