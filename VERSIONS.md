@@ -25,7 +25,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.0 | Gauntlet | 1.8.0 |
+| QuickSolo71 | 1.3.0 | Gauntlet | 1.9.0 |
 | Upmix71 | 1.4.0 | Castbound | 1.6.0 |
 | Matterize | 1.3.2 | Leviathan | 1.8.0 |
 | Warband | 1.6.0 | Loot | 1.5.0 |
@@ -66,6 +66,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 Newest first.
+
+### The rack, frame 3 (Gauntlet 1.9.0) (2026-11-12, pushed; rendered in the harness, not auditioned)
+- New opt-in frame in `SkUI.h` (`EditorSpec::frame = 3`, 1140 x 680, always Dusk): the plugin is a rack. `addModule (name, sub, colour)` and `moduleKnob (module, param, label)` give one row per module (header with LED, name and slot number, four sigil knobs in the module's colour, a small glass drawn by the plugin's `paintModuleGlass`); the map is the big glass on the right with the master knobs under it; the old pages (tabs) sit behind a SETTINGS button.
+- **Leylines** instead of cables: from each module's Out jack to the next module's In jack a glow, a dark bed and a coloured core (the two modules' colours) carry motes of light that flow down it, faster and brighter with the sound, standing still with animation off.
+- Power, M and S are not drawn: they need a parameter behind each.
+- **Gauntlet 1.9.0**: four lane modules (Wisp, Well, Brazier, Bones: Sensitivity, band, character, Mix) with a small glass each; Familiar, Width, Dry/Wet and Output under the highway; the old CHART, WISP, FIRE and OUT pages behind SETTINGS. Frames 0 to 2 are unchanged.
 
 ### Book II chassis (Gauntlet 1.8.0, Castbound 1.6.0, Leviathan 1.8.0, Lich 1.10.0, Loot 1.5.0, Portal 1.7.0) (2026-11-12, pushed; rendered in the harness, not auditioned)
 - Book II is rebuilt as a chassis (`EditorSpec::frame = 2`, opt-in in `SkUI.h`, always Dusk): the bookmark tabs become module strips down the left, each with an In and an Out jack on its edge and cables between them; the open module shows its controls under its strip (scrolling if they do not fit) and fills the column down to the knob row. The map is the glass (a hairline edge with a shadow falling in from the top and left). The gilt frame and corners are gone: a hairline plate. Same sigil knobs, fonts and colours as the other plugins; the Classic | Grimoire switch is hidden (not saved: the choice for other plugins is left alone).

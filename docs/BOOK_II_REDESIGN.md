@@ -51,3 +51,6 @@
 - Left column x 24..326, y 64..536; strips 28 px, gaps 5 px; the open module fills what is left.
 - The glass: `MapBase::endClip` draws the hairline edge and the falling shadow; gilt corners are skipped.
 - Not done yet: per-module Power, Mute and Solo (they need a parameter each), and the one-accent rule (each plugin keeps its accent).
+
+## The rack (frame 3, 2026-11-12)
+Chosen from the alternatives canvas: modules with a small glass each, a big glass for the plugin's picture, and a master panel. The cables are **leylines**: flowing mana (a glow, a dark bed, a coloured core, motes of light that travel down it and speed up with the sound). Built in `SkUI.h` (`Leylines`, `addModule`, `moduleKnob`, `paintModuleGlass`); Gauntlet is the first plugin on it. Frame 2 (the chassis) stays for Castbound, Leviathan, Lich, Loot and Portal until they are ported.
