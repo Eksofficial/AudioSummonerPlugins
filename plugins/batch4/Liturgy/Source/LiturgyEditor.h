@@ -11,6 +11,8 @@
 // vocoder bands are lit as short radial bars, each cant syllable flashes the
 // small gears in ember, and a glitch tears slices across the ring.
 // Drag up and down on it to turn Awakening; double-click resets it.
+// It is the plate of the wide Hand (860 x 212): the gears sit in the middle on an
+// ellipse (x 230 to 650), the option lists stand left and right.
 class LiturgyMap : public sk::ui::MapBase
 {
 public:
@@ -38,6 +40,25 @@ private:
 };
 
 //==============================================================================
+// A small gold caption on the plate (SCALE, CARRIER ...); it does not take clicks.
+class LiturgyCaption : public juce::Component
+{
+public:
+    explicit LiturgyCaption (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
+    void paint (juce::Graphics& g) override;
+private:
+    juce::String text;
+};
+
+// The gear in the plate's corner: the rarely used options.
+class LiturgyGear : public juce::Button
+{
+public:
+    LiturgyGear() : juce::Button ("More") { setTooltip ("Delta Solo, headphones (binaural), LFE send and Lock Randomness."); }
+    void paintButton (juce::Graphics& g, bool over, bool down) override;
+};
+
+//==============================================================================
 class LiturgyEditor : public sk::ui::Editor
 {
 public:
@@ -46,5 +67,8 @@ public:
 private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
 
+    void openSettings();
+
     LiturgyMap map;
+    LiturgyGear* gear = nullptr;
 };

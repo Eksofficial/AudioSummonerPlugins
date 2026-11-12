@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.5.1 |
 | Legion | 2.7.2 | Corruption | 1.6.0 |
 | Inferno | 1.5.1 | Congregation | 1.7.0 |
-| Liturgy | 1.4.1 | Ono | 1.5.0 |
+| Liturgy | 1.5.0 | Ono | 1.5.0 |
 | Harbinger | 1.11.0 | Grindstone | 1.5.0 |
 | | | Tongues | 1.5.0 |
 | | | Ouroboros | 1.6.0 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.9.0 | | |
 
 ## Changelog
+
+### Liturgy 1.5.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
+- The wide Hand: gearwork reflowed onto the plate with Scale, Glitch Sync, Carrier and Room lists and an Awakening slider, six cards (Note, Chant, Cant, Metal, Glitch, Vault) whose pictures follow their settings; Delta Solo and output options in the gear popup. Every control kept. Editor only; sound unchanged.
 
 ### Siegecraft 1.14.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
 - The wide Hand: battle map reflowed onto the plate with Battle Flow and Route lists, six cards (Lines, Fury, Host, March, Field, Spoils) whose pictures follow their settings; places, route length, drums on tempo and output options in the gear popup, sound banks in a Your Sounds popup. Every control kept except that Journey no longer dims while Walk Time is above 0, and the first run no longer opens on the sounds tab. Editor only; sound unchanged.
