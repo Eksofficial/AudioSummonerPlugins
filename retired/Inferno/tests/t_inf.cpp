@@ -1,5 +1,5 @@
 // Offline test for Inferno's engine: every preset, both modes, each circle alone, a depth sweep.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch3/Inferno/Source plugins/batch3/Inferno/tests/t_inf.cpp -o /tmp/t_inf
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Inferno/Source retired/Inferno/tests/t_inf.cpp -o /tmp/t_inf
 #include "InfernoDsp.h"
 #include <chrono>
 #include <string>

@@ -1,5 +1,5 @@
 // Offline check: every preset puts its own creatures in the paddock, the same for any seed; finite output; CPU.
-// g++ -std=c++17 -O2 -I Common/Source -I Common/Source/SummonerKit -I plugins/cantrips/Polymorph/Source plugins/cantrips/Polymorph/tests/t_presets.cpp
+// g++ -std=c++17 -O2 -I Common/Source -I Common/Source/SummonerKit -I retired/Polymorph/Source retired/Polymorph/tests/t_presets.cpp
 #include "PolymorphDsp.h"
 #include <chrono>
 #include <cstdio>

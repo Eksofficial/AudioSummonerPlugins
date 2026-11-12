@@ -25,8 +25,8 @@
 #include "../../../cantrips/Bonecrawl/Source/BonecrawlDsp.h"
 #include "../../../cantrips/Sieve/Source/SieveDsp.h"
 #include "../../../cantrips/Behemoth/Source/BehemothDsp.h"
-#include "../../../cantrips/Polymorph/Source/PolymorphDsp.h"
-#include "../../../cantrips/ItsComing/Source/ItsComingDsp.h"
+#include "../../../retired/Polymorph/Source/PolymorphDsp.h"
+#include "../../../retired/ItsComing/Source/ItsComingDsp.h"
 
 namespace conjure { namespace rack
 {

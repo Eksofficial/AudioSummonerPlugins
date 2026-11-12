@@ -20,7 +20,7 @@
 #include "SkSpatial.h"
 #include "SkCapture.h"
 #include "FarcallParams.h"
-#include "../../../batch1/Haunt/Source/HauntDsp.h"   // the haunted place is Haunt's engine, simplified
+#include "../../../retired/Haunt/Source/HauntDsp.h"   // the haunted place is Haunt's engine, simplified
 #include <array>
 #include <cmath>
 

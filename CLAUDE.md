@@ -30,7 +30,7 @@ before opening its headers; open only the parts a task needs.
 - Keep answers short; list only what I need to act on.
 
 ## Open items
-- Review pass (2026-11-11): Alembic, Hearth, Incant, Inferno, ItsComing and Polymorph are out of the build (source kept); Distance is merged into Farcall, Haunt into Farcall and Weathercaller into Haunt (all out of the build, source still included by Farcall). Waiting on: samples for Legion/Siegecraft/Plate (Plate takes your own recordings now), the window mockups (published artifact; Book II option A chosen) before the shared UI is rebuilt. Ignored for now: Legion arm input, Tongues. See VERSIONS.md "Review pass 1 and 2".
+- Review pass (2026-11-11): Alembic, Hearth, Incant, Inferno, ItsComing, Polymorph, Distance, Haunt and Weathercaller are retired: they live in `retired/` (see its README), in no CMake line or workflow. Farcall still includes Haunt's and Weathercaller's engines and Conjure's rack includes Polymorph's and ItsComing's. Waiting on: samples for Legion/Siegecraft/Plate (Plate takes your own recordings now), the window mockups (published artifact; Book II option A chosen) before the shared UI is rebuilt. Ignored for now: Legion arm input, Tongues. See VERSIONS.md "Review pass 1 and 2".
 - Bonecrawl and It's Coming may become paid (they'd need license products;
   never commit keys).
 - Warband polish pass offered (parameter smoothing, click-free bypass and
@@ -47,7 +47,7 @@ before opening its headers; open only the parts a task needs.
   (Legion, Inferno), `BATCH4_PLUGINS.md` (Liturgy, Harbinger), `DAW_SETUP.md` (VST3 categories, descriptions, REAPER tags file, Live tags), `STANDALONES.md` (Downmix Check, Loudmark, Masonry, Pan71, Hollow, Ambience Bed), `CONJURE.md` (Conjure, the instrument: plan, decisions and status), `CANTRIPS.md` (the small ones, and Cantrips II:
   Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall, Penrose, Changeling, Wayfarer, Alembic, and Cantrips III: Distance, Quarrel, Plate, Undercroft), `KIT.md`, `CONFLUX.md` (Conflux, the modular ritual host: plan and what was built; `conflux-mockup.html` is its UI mockup, `conflux2-mockup.html` the planned Conflux 2 window), `REWORK_GAUNTLET_DESCENT.md` (designs for Gauntlet 1.3 and Descent 1.2; built, not compiled yet). `VERSIONS.md` (versions and
   changelog) stays at root. The React studio app lives in `web/`.
-- Plugins live in `plugins/<group>/<Plugin>/`; groups: `standalones`,
+- Retired plugins live in `retired/<Plugin>/` (never built). Plugins live in `plugins/<group>/<Plugin>/`; groups: `standalones`,
   `batch1`, `batch2`, `batch3`, `batch4`, `cantrips`, `cantrips2`, `cantrips3`, `alternative` (Conflux, Vessel), `instruments`.
 - Each plugin: `plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`

@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.12.0 | Grindstone | 1.5.0 |
 | | | Tongues | 1.5.0 |
 | | | Ouroboros | 1.6.0 |
-| | | Farcall | 1.7.0 |
+| | | Farcall | 1.7.1 |
 | | | Penrose | 1.4.0 |
 | | | Changeling | 1.5.0 |
 | | | Wayfarer | 1.3.1 |
@@ -62,9 +62,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.6.0 | | |
 | Hollow | 1.3.1 | | |
 | Pan71 | 1.2.1 | Sieve | 1.6.1 |
-| Conjure | 1.10.0 | | |
+| Conjure | 1.10.1 | | |
 
 ## Changelog
+
+### Farcall, Conjure patch: retired plugins moved to `retired/` (2026-11-12)
+- Haunt, Hearth, Incant, Weathercaller, Inferno, Polymorph, ItsComing, Alembic and Distance moved to `retired/` (never built; see its README). Farcall's and Conjure's include paths now point there. No behaviour change.
 
 ### Conjure 1.10.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
 - The grand Hand (900 x 624): events, seal, keyboard and a board of 13 module chips with the transport row on the plate; three macro cards (Character, Space, Output) with pictures that follow their settings; a big Craft card that shows the picked module (layers, vary, evolve, chain, rack, lanes, mods, switch, render) with sub-pages. Every control kept (Stop and Panic one click away). Gear popup: headphones, LFE, lock randomness, reseed, plus room size/decay/damping, limiter ceiling, root and kit low key (parameters that had no control before). Editor only; sound unchanged.
@@ -587,7 +590,7 @@ The v2 list in `docs/CONJURE.md` (all but paid Rack entries and real VST3 hostin
 - New plugin (free, Batch III, Codex frame): nine circles of processing (Limbo, Lust, Gluttony, Greed, Wrath, Heresy, Violence, Fraud, Treachery). **Descent** stacks them as you go down (Depth 0 to 9), **Abyss** runs all nine side by side with Depth tilting the blend from shallow to deep. Torment, Fall Time, Mix, Output, Ceiling, an on/off and a Level per circle, 20 presets. Details in `docs/BATCH3_PLUGINS.md`.
 - **Languages**: Grimoire is English, Classic is Italian (labels, choices, tabs, headings, buttons, preset names, help, the map), switching with the style.
 - Kit (`SkUI.h`, opt-in, no other plugin changes): `skc::translate` text hook and `Emblem::circles`. Plugins that leave the hook null paint exactly as before, so no other version is bumped.
-- Offline test (`plugins/batch3/Inferno/tests/t_inf.cpp`): every preset and each circle alone in both modes finite, peaks under 1, seeds repeat; about 3.7 % of one core at 48 kHz with all nine running (9 % at 96 kHz). The editor could not be compiled here (no JUCE): the first CI build is its first compile.
+- Offline test (`retired/Inferno/tests/t_inf.cpp`): every preset and each circle alone in both modes finite, peaks under 1, seeds repeat; about 3.7 % of one core at 48 kHz with all nine running (9 % at 96 kHz). The editor could not be compiled here (no JUCE): the first CI build is its first compile.
 
 ### Sporedom 1.0.0 (2026-11-06, not built or auditioned yet)
 - New cantrip (free): a village of mushroom folk that grows only while audio plays; its buildings are the effect chain. Full village (35 buildings, 21 folk) after about an hour of audio at Growth 100% (25-400%); silence and audio under -58 dB never move it; **Pause Village** freezes everything that changes the sound (bit-identical parameters), the folk keep strolling on screen.
@@ -837,7 +840,7 @@ Engine rebuild (step 1 of the Lich rework; UI and game features come next). Offl
 - **Presets now change the creatures.** New **Flock** parameter (drawer): Pasture (a balanced mix), Bullfrogs, Henhouse, Woolly, Snail Trail, Pigsty, Dragons (about three in four of one species, so the herd bonus is on), or Random. A fixed flock is the same creatures in the same places for any seed, so presets repeat. Choosing a flock (or a preset) lays it out; a zap or Backfire changes creatures until a flock is chosen again. Every preset sets one; two new presets (Woolly Choir, Random Zoo). Old sessions open on Pasture (they were random before).
 - **Stronger and more distinct voices**: sheep bleat deeper and nasal, hens stutter (bok-bok gate) with a squawk formant and higher pitch, snails go two octaves down with a wet low resonance, pigs get a lot more drive and a bigger snort filter, drakes sizzle more; every voice is level-matched so no species is the quiet one. Vocalize defaults to 80 (was 65), and the presets are clearer.
 - **Legend strip** along the top: the six species in their colour with what each does (WAVER, SUB, CHOP, DRAG, GRIT, SHINE), dimmed when not in the paddock. Each creature has a coloured **aura** that grows when it calls and glows brightest in the herd.
-- Help texts and the ? panel rewritten to say what each creature does. Offline tests: `plugins/cantrips/Polymorph/tests/t_presets.cpp`.
+- Help texts and the ? panel rewritten to say what each creature does. Offline tests: `retired/Polymorph/tests/t_presets.cpp`.
 
 ### Siegecraft 1.4.0, Legion 1.1.0 (2026-11-02, pushed; not built or auditioned yet)
 Movement and realism pass: "the panning isn't realistic, there is not enough feeling of movement". New parameters only (old sessions still open); sound changes, so MINOR.

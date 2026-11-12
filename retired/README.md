@@ -1,0 +1,19 @@
+# Retired plugins
+
+Source kept, **not built**. Nothing in this folder is listed in `CMakeLists.txt` or in any workflow, so none of it can be built by accident.
+
+| Folder | Was | Why it is here |
+|---|---|---|
+| Alembic | Cantrips II | review pass 2026-11-11 |
+| Hearth | Book I | review pass |
+| Incant | Book I | review pass |
+| Inferno | Book III | review pass (its editor is already on the wide Hand) |
+| ItsComing | cantrip | review pass; its engine is still used by Conjure's rack |
+| Polymorph | cantrip | review pass; its engine is still used by Conjure's rack |
+| Distance | Cantrips III | merged into Farcall |
+| Haunt | Book I | merged into Farcall; Farcall includes its engine |
+| Weathercaller | Book I | merged into Haunt; Haunt includes its engine |
+
+**Engines that live plugins still include** (do not delete them): `Haunt/Source/HauntDsp.h` and `Weathercaller/Source/WeathercallerDsp.h` (Farcall), `Polymorph/Source/PolymorphDsp.h` and `ItsComing/Source/ItsComingDsp.h` (Conjure's rack).
+
+**To bring one back:** `git mv retired/<Name> plugins/<group>/<Name>`, add its line to `CMakeLists.txt`, an input to its group's workflow, a row in `VERSIONS.md`, and fix the include paths in Farcall or Conjure if it is one of the four engines above. Offline tests still compile with the commands in their first line (paths in those lines now start `retired/`).

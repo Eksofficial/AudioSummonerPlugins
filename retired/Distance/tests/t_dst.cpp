@@ -1,4 +1,4 @@
-// Offline test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Distance/Source plugins/cantrips3/Distance/tests/t_dst.cpp
+// Offline test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Distance/Source retired/Distance/tests/t_dst.cpp
 #include <memory>
 #include <cstdio>
 #include <chrono>

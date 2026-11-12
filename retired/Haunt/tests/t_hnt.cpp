@@ -1,4 +1,4 @@
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch1/Haunt/Source plugins/batch1/Haunt/tests/t_hnt.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Haunt/Source retired/Haunt/tests/t_hnt.cpp
 // Every preset renders a voice-like input: finite, bounded, audible, repeatable.
 #include <cstdio>
 #include <cmath>

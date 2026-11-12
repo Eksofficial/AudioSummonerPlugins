@@ -1,4 +1,4 @@
-// Offline test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips2/Alembic/Source plugins/cantrips2/Alembic/tests/t_alembic.cpp -o <out>
+// Offline test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Alembic/Source retired/Alembic/tests/t_alembic.cpp -o <out>
 #include <memory>
 #include <cstdio>
 #include <chrono>
