@@ -3,6 +3,10 @@
 #include UISHOT_PROC_H
 #include <iostream>
 
+// screenshots for the website show the licensed look: no 'UNLICENSED' button (only kit plugins have the flag)
+template <class P> auto markLicensed (P& p, int) -> decltype (p.licensed.store (true), void()) { p.licensed.store (true); }
+template <class P> void markLicensed (P&, long) {}
+
 static void shot (juce::AudioProcessor& p, const juce::File& out, const juce::String& tag)
 {
     std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
@@ -24,6 +28,7 @@ int main (int argc, char** argv)
     juce::File out = argc > 1 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]) : juce::File::getCurrentWorkingDirectory();
     out.createDirectory();
     UISHOT_PROC proc;
+    markLicensed (proc, 0);
     shot (proc, out, "");
     for (int i = 2; i < argc; ++i)
     {
