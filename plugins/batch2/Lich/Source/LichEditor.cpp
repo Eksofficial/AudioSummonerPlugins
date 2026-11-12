@@ -499,7 +499,7 @@ void LichMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pPitch
 //==============================================================================
 LichEditor::LichEditor (LichProcessor& p)
     : Editor (p, { "Li", "ch", "your voice, undead",
-                   "LICH", "UNDEAD VOICE", { "BODY", "VOICES", "SPELLS", "BEYOND", "GAME", "OUT" }, sk::ui::Emblem::eye, 2, "BOOK II", 2 }),
+                   "LICH", "UNDEAD VOICE", { "BODY", "VOICES", "SPELLS", "BEYOND", "GAME", "OUT", "CHAIN" }, sk::ui::Emblem::eye, 2, "BOOK II", 2 }),
       typed (p), map (p)
 {
     setMap (map);
@@ -509,6 +509,8 @@ LichEditor::LichEditor (LichProcessor& p)
     knob (pGrowl);
     knob (pDoubles);
     knob (pDead, "Dead");
+
+    custom (6, std::make_unique<LichChain> (p, [this] (int t) { selectTab (t); }), LichChain::kRows * LichChain::kRowH + 4);
 
     heading (0, "CREATURE");
     choices (0, pCreature, 3);
@@ -594,6 +596,87 @@ LichEditor::LichEditor (LichProcessor& p)
     button (5, "RESEED", [this] { typed.reroll(); });
 
     finish();
+}
+
+namespace
+{
+    struct ChainRow { const char* name; int param; int tab; };
+    // the twelve modules in signal order, the page each lives on, and the parameter that says how much of it is on
+    const ChainRow kChain[] = {
+        { "Growl", pGrowl, 0 }, { "Sub", pSub, 1 }, { "Doubles", pDoubles, 1 }, { "Harmony", pHarmony, 1 }, { "Spirit", pSpirit, 1 },
+        { "Chorus", pChorus, 2 }, { "Tremble", pTremble, 2 }, { "Hex", pHex, 2 }, { "Grave Echo", pEcho, 2 },
+        { "Second Voice", pSecondLevel, 3 }, { "Pre-whisper", pPreWhisper, 3 }, { "Possession", pPossess, 3 }
+    };
+}
+
+void LichChain::paint (juce::Graphics& g)
+{
+    const auto W = (float) getWidth();
+    auto text = [&] (const juce::String& t, float x, float y, float w, bool right, juce::Colour c, bool bold)
+    {
+        g.setColour (c);
+        g.setFont (skc::sans (11.5f, bold));
+        g.drawText (t, juce::Rectangle<float> (x, y, w, (float) kRowH), right ? juce::Justification::centredRight : juce::Justification::centredLeft, true);
+    };
+    auto choiceName = [&] (int param) -> juce::String
+    {
+        const auto& inf = proc.info (param);
+        const int i = juce::jlimit (0, juce::jmax (0, inf.numChoices - 1), (int) std::lround (proc.getParam (param)));
+        return inf.choices != nullptr ? juce::String (inf.choices[i]) : juce::String();
+    };
+    // the line the chain hangs on
+    g.setColour (skc::border);
+    g.fillRect (13.0f, 8.0f, 1.0f, (float) (kRows * kRowH) - 16.0f);
+    auto dot = [&] (int row, bool on, juce::Colour c)
+    {
+        const float cy = (float) (row * kRowH) + kRowH * 0.5f;
+        g.setColour (on ? c : skc::panel);
+        g.fillEllipse (9.0f, cy - 4.5f, 9.0f, 9.0f);
+        g.setColour (c);
+        g.drawEllipse (9.5f, cy - 4.0f, 8.0f, 8.0f, 1.0f);
+    };
+    int row = 0;
+    dot (row, true, skc::text);
+    text ("Input", 26.0f, 0.0f, 80.0f, false, skc::dim, false);
+    text (choiceName (pInput), 110.0f, 0.0f, W - 116.0f, true, skc::text, true);
+    row = 1;
+    dot (row, true, skc::brass);
+    text ("Creature", 26.0f, (float) kRowH, 80.0f, false, skc::dim, false);
+    text (choiceName (pCreature), 110.0f, (float) kRowH, W - 116.0f, true, skc::text, true);
+    for (int i = 0; i < 12; ++i)
+    {
+        row = 2 + i;
+        const auto& m = kChain[i];
+        const auto& inf = proc.info (m.param);
+        const float v = proc.getParam (m.param);
+        float amount = juce::jlimit (0.0f, 1.0f, (v - inf.lo) / (inf.hi - inf.lo));
+        if (m.param == pSecondLevel && (int) std::lround (proc.getParam (pSecond)) == 0) amount = 0.0f;   // no second voice
+        const bool on = amount > 0.001f;
+        const float y = (float) (row * kRowH);
+        dot (row, on, skc::brass);
+        text (m.name, 26.0f, y, 94.0f, false, on ? skc::text : skc::dim, on);
+        const juce::Rectangle<float> track (124.0f, y + kRowH * 0.5f - 3.0f, W - 124.0f - 62.0f, 6.0f);
+        g.setColour (skc::panel);
+        g.fillRect (track);
+        g.setColour (on ? skc::brass : skc::border);
+        g.fillRect (track.withWidth (juce::jmax (on ? 2.0f : 0.0f, track.getWidth() * amount)));
+        juce::String val = on ? (m.param == pSecondLevel ? choiceName (pSecond) : skc::formatValue (inf, v)) : juce::String ("off");
+        text (val, W - 60.0f, y, 58.0f, true, on ? skc::text : skc::dim, false);
+    }
+    row = 14;
+    dot (row, true, skc::text);
+    text ("Mix", 26.0f, (float) (row * kRowH), 40.0f, false, skc::dim, false);
+    text (skc::formatValue (proc.info (pMix), proc.getParam (pMix)) + "  out  " + skc::formatValue (proc.info (pOutput), proc.getParam (pOutput)),
+          70.0f, (float) (row * kRowH), W - 76.0f, true, skc::text, true);
+}
+
+void LichChain::mouseDown (const juce::MouseEvent& e)
+{
+    const int r = rowAt (e.y);
+    if (r < 0 || ! go) return;
+    if (r == 0 || r == 14) go (5);          // input, mix and output
+    else if (r == 1) go (0);                // the creature
+    else go (kChain[r - 2].tab);
 }
 
 void LichEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

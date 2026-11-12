@@ -46,6 +46,24 @@ private:
 };
 
 //==============================================================================
+// The signal chain at a glance (the CHAIN tab): the input, the creature, the twelve modules with how much of each is
+// on, and the output. Click a row to go to its page.
+class LichChain : public juce::Component, private juce::Timer
+{
+public:
+    LichChain (sk::SkProcessorBase& p, std::function<void (int)> goToTab) : proc (p), go (std::move (goToTab)) { startTimerHz (8); }
+    void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseMove (const juce::MouseEvent& e) override { setMouseCursor (rowAt (e.y) >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); }
+    static constexpr int kRowH = 22, kRows = 15;
+private:
+    void timerCallback() override { if (isShowing()) repaint(); }
+    int rowAt (int y) const { const int r = y / kRowH; return r >= 0 && r < kRows ? r : -1; }
+    sk::SkProcessorBase& proc;
+    std::function<void (int)> go;
+};
+
+//==============================================================================
 class LichEditor : public sk::ui::Editor
 {
 public:

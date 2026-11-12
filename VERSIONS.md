@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.4.0 | Castbound | 1.6.0 |
 | Matterize | 1.3.1 | Leviathan | 1.8.0 |
 | Warband | 1.6.0 | Loot | 1.5.0 |
-| Beastiary | 1.6.0 | Lich | 1.10.0 |
+| Beastiary | 1.6.0 | Lich | 1.11.0 |
 | Siegecraft | 1.13.0 | | |
 | Haunt | 1.4.0 | Portal | 1.7.0 |
 | Incant | 1.3.0 | Gnomicide | 1.6.0 |
@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 2.7.0 | Corruption | 1.5.0 |
 | Inferno | 1.5.0 | Congregation | 1.6.0 |
 | Liturgy | 1.4.0 | Ono | 1.4.0 |
-| Harbinger | 1.8.0 | Grindstone | 1.4.0 |
+| Harbinger | 1.9.0 | Grindstone | 1.4.0 |
 | | | Tongues | 1.4.0 |
 | | | Ouroboros | 1.5.0 |
 | | | Farcall | 1.6.0 |
@@ -65,6 +65,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.7.0 | | |
 
 ## Changelog
+
+### Lich 1.11.0, Harbinger 1.9.0: the layers as a hand (2026-11-12, not built or auditioned yet)
+- **Lich 1.11.0**: a new CHAIN tab (the seventh): the signal chain at a glance, with the input, the creature, the twelve modules (Growl, Sub, Doubles, Harmony, Spirit, Chorus, Tremble, Hex, Grave Echo, Second Voice, Pre-whisper, Possession) each with a dot, an amount bar and its value or "off", then Mix and Output. Click a row to jump to the page that holds it. No parameters changed.
+- **Harbinger 1.9.0**: on the LAYERS page, the layer list's chips are small cards of Book IV (leaf corners, the layer's colour along the top, the chosen one raised) in the Hand frame; the Classic and Codex looks are unchanged. The inspector under it is unchanged.
+- Not done: the big "selected layer" card and the wide macro row of the mockups, which need the maps and pages re-laid out.
 
 ### Cantrips: the family marks and a drawer of cards (2026-11-12, not built or auditioned yet)
 Kit (`SkCantrip.h`): the pixel scene, the controls under it and the window size are unchanged. Around them: a pixel-square dot in each gilt corner, a faint gold wax fill in the seal. The settings drawer (the gear) now groups its rows in cards with chamfered pixel corners, a small gold diamond, a roman numeral and the name in the pixel font. A page's rows share one card named after the page ("SETTINGS" when there are no pages); a cantrip can split them with the new opt-in `settingGroup (name)`, which none uses yet. Rites (`SkRite.h`) keep their ritual circle and are untouched.

@@ -1228,6 +1228,26 @@ void HarbingerLayerList::paint (juce::Graphics& g)
         const bool isSyn = i >= hrbui::kLanes;
         const bool on = isSyn ? sel.synth == i - hrbui::kLanes : (sel.synth < 0 && sel.lane == i);
         const auto col = isSyn ? skc::brass.brighter (0.3f) : hrbui::laneColour (i);
+        if (skc::hand)
+        {
+            // the Hand frame: each layer is a small card of the book (Book IV: leaf corners), its colour along the top, the chosen one raised
+            const auto c = r.translated (0.0f, on ? -1.0f : 0.0f);
+            juce::Path p;
+            p.addRoundedRectangle (c.getX(), c.getY(), c.getWidth(), c.getHeight(), 7.0f, 7.0f, true, false, false, true);
+            g.setGradientFill (juce::ColourGradient (skc::panel.interpolatedWith (sk::ui::bookTint(), 0.5f), 0.0f, c.getY(),
+                                                     skc::panel.darker (0.25f), 0.0f, c.getBottom(), false));
+            g.fillPath (p);
+            if (on || hover == i) { g.setColour (col.withAlpha (on ? 0.22f : 0.1f)); g.fillPath (p); }
+            g.setColour (on ? skc::brass : skc::border);
+            g.strokePath (p, juce::PathStrokeType (on ? 1.5f : 1.0f));
+            g.setColour (col);
+            g.fillRect (c.getX() + 8.0f, c.getY() + 2.5f, c.getWidth() - 16.0f, 2.0f);
+            g.setColour (on ? skc::text : skc::dim);
+            g.setFont (skc::sans (11.5f, on));
+            g.drawText (isSyn ? "Synth " + juce::String::charToString ((juce::juce_wchar) ('A' + i - hrbui::kLanes)) : juce::String (hrbui::kLane[i].name),
+                        c.withTrimmedLeft (10.0f).withTrimmedTop (3.0f).withTrimmedRight (3.0f), juce::Justification::centredLeft, true);
+            continue;
+        }
         g.setColour (on ? skc::brass.withAlpha (0.16f) : (hover == i ? skc::panel.brighter (0.15f) : skc::panel));
         g.fillRoundedRectangle (r, 2.0f);
         g.setColour (on ? skc::brass : skc::border);
