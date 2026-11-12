@@ -2190,7 +2190,7 @@ void ConfluxEditor::paint (juce::Graphics& g)
     g.setFont (sk::rite::cinzel (8.5f).withExtraKerningFactor (0.3f));
     g.drawText ("AUDIO SUMMONER", juce::Rectangle<float> (60.0f, 13.0f, 130.0f, 11.0f), juce::Justification::centredLeft, false);
     brand::mark (brand::name, { 60.0f, 12.0f, 110.0f, 13.0f });
-    g.setFont (sk::rite::cinzel (21.0f).withExtraKerningFactor (0.3f));
+    g.setFont (sk::rite::cinzel (19.0f).withExtraKerningFactor (0.16f));   // (fits between the mark and the tabs, which start at x = 190)
     g.setColour (look::kGold);
     g.drawText ("CONFLUX", juce::Rectangle<float> (59.0f, 25.0f, 132.0f, 26.0f), juce::Justification::centredLeft, false);
     g.setColour (look::kGoldHi.withAlpha (0.18f + 0.14f * std::sin (t * 0.8f)));

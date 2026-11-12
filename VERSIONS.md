@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.6.0 |
 | | | Plate | 1.5.0 |
 | | | Undercroft | 1.4.0 |
-| | | Conflux | 1.10.2 |
+| | | Conflux | 1.10.3 |
 | | | Vessel | 1.4.0 |
 | DownmixCheck | 1.2.1 | Behemoth | 1.8.1 |
 | Loudmark | 1.3.1 | Sporedom | 1.4.1 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.8.1 | | |
 
 ## Changelog
+
+### Conflux 1.10.3: the title fits (2026-11-12, not built or auditioned yet)
+"CONFLUX" was cut off after "CONFLU" (its box ran into the tabs, which start at x = 190). The title is a little smaller with less letter-spacing so it fits between the mark and the tabs.
 
 ### Loot 1.6.0: the window follows the Kind; record your own layers (2026-11-12, not built or auditioned yet)
 - **Colour**: the single yellow is gone; each Kind has its own four colours (Coin gold and cream, Gem cyan and violet, Level Up emerald and lime, Menu silver-blue, Power-Up magenta and orange, Heal rose and mint, Unlock amber and teal, Error red and orange) and the window re-tints when you change it. The loot card keeps the Rarity colour. A light red and cyan fringe (about 1 px, low alpha) sits behind the card outline, the kind icon, the note curve and its diamonds.
