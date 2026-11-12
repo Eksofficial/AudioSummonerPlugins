@@ -1910,15 +1910,17 @@ namespace sk::ui
         // A card of the row: its name and subtitle along the foot, an optional small picture at the top (draw into the rectangle).
         // The rows, choices, toggles, notes and buttons added next stand in this card, stacked; dial() puts a dial in it.
         void wideCard (int page, const juce::String& name, const juce::String& subtitle,
-                       std::function<void (juce::Graphics&, juce::Rectangle<float>)> art = {})
+                       std::function<void (juce::Graphics&, juce::Rectangle<float>)> art = {}, int span = 1)
         {
+            // `span` = how many of the row's units the card takes (spec.wideCards counts units): the grand layout's big card takes two
             auto& cu = posterCur[(size_t) page];
             const int n = juce::jmax (1, spec.wideCards);
-            const int w = (plateRect.getWidth() - (n - 1) * kPosterGap) / n;
-            cu.x = cu.count * (w + kPosterGap);
+            const int unit = (plateRect.getWidth() - (n - 1) * kPosterGap) / n;
+            const int w = unit * span + kPosterGap * (span - 1);
+            cu.x = cu.count * (unit + kPosterGap);
             cu.w = w;
             cu.y = art ? 74 : 34;
-            ++cu.count;
+            cu.count += span;
             pages[(size_t) page].addPoster (name, subtitle, cu.x, w, posterPageH(), std::move (art));
         }
 
