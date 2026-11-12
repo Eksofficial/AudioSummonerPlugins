@@ -21,8 +21,10 @@ public:
 
 private:
     void tick() override;
-    float surfaceY() const { return 46.0f; }
-    float floorY() const { return (float) getHeight() - 40.0f; }
+    float surfaceY() const { return 30.0f; }
+    float floorY() const { return (float) getHeight() - 22.0f; }
+    static constexpr float fieldL = 190.0f, fieldR = 670.0f;
+    float fieldCx() const { return 0.5f * (fieldL + fieldR); }
     float yForDepth (float d) const;
     float depthForY (float y) const;
     void drawFloor (juce::Graphics& g, int space);
@@ -33,6 +35,7 @@ private:
     bool haveView = false;
     float depthShown = 20.0f;
     int lastPings = 0;
+    bool dragging = false;
 };
 
 //==============================================================================
@@ -43,6 +46,8 @@ public:
 
 private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+    void openExtras();
     LeviathanProcessor& typed;
     LeviMap map;
+    juce::Component* gearButton = nullptr;
 };

@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.3.0 | Gauntlet | 1.9.0 |
 | Upmix71 | 1.4.1 | Castbound | 1.9.0 |
-| Matterize | 1.3.1 | Leviathan | 1.8.1 |
+| Matterize | 1.3.1 | Leviathan | 1.9.0 |
 | Warband | 1.6.1 | Loot | 1.6.0 |
 | Beastiary | 1.9.0 | Lich | 1.11.2 |
 | Siegecraft | 1.13.2 | | |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.9.0 | | |
 
 ## Changelog
+
+### Leviathan 1.9.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
+- The wide Hand: sea plate with Space and Creature lists, five cards (Dive, Water, Song, Beast, Seal) whose pictures follow every setting on them; Headphones, LFE, Lock and Reseed in the gear popup. Every control kept. Editor only; sound unchanged.
 
 ### Beastiary 1.9.0, Castbound 1.9.0: card pictures follow the settings (2026-11-12, not built)
 - Every picture on the wide Hand cards now reacts to all the parameters on its card (Beastiary: eyes, teeth, orbit, arches, howl; Castbound: charge spiral, rays, flight arc, impact star, aura ripples, seal). Kit repaints the card row when any parameter moves. A control-by-control check against the previous editors found nothing lost. Editor only; sound unchanged.

@@ -16,6 +16,207 @@ namespace
     }
 
     constexpr float kMaxDepth = 200.0f;
+
+    // ---- the small pictures of the cards (150 x 46 drawings scaled into the card's picture box); each follows its card's settings
+    struct Art
+    {
+        juce::Rectangle<float> r; float sx, sy;
+        Art (juce::Rectangle<float> box) : r (box), sx (box.getWidth() / 150.0f), sy (box.getHeight() / 46.0f) {}
+        juce::Point<float> at (float x, float y) const { return { r.getX() + x * sx, r.getY() + y * sy }; }
+        void dot (juce::Graphics& g, float x, float y, float rad) const { const auto p = at (x, y); g.fillEllipse (p.x - rad * sx, p.y - rad * sy, rad * 2.0f * sx, rad * 2.0f * sy); }
+        void ring (juce::Graphics& g, float x, float y, float rx, float ry, float w = 1.0f) const
+        { const auto p = at (x, y); g.drawEllipse (p.x - rx * sx, p.y - ry * sy, rx * 2.0f * sx, ry * 2.0f * sy, w); }
+        void line (juce::Graphics& g, float x0, float y0, float x1, float y1, float w = 1.0f) const { g.drawLine (juce::Line<float> (at (x0, y0), at (x1, y1)), w); }
+    };
+
+    float norm01 (LeviathanProcessor& p, int idx) { return juce::jlimit (0.0f, 1.0f, (p.getParam (idx) - kParams[idx].lo) / (kParams[idx].hi - kParams[idx].lo)); }
+
+    // THE DIVE: the waterline, you above or below it at your depth, the squeeze of the pressure round you
+    void artDive (juce::Graphics& g, juce::Rectangle<float> box, LeviathanProcessor& p)
+    {
+        const Art a (box);
+        const float sub = norm01 (p, pSubmerge), dep = std::log1p (p.getParam (pDepth)) / std::log1p (kMaxDepth), pr = norm01 (p, pPressure);
+        const float wl = 9.0f;
+        g.setColour (skc::steel.withAlpha (0.05f + 0.25f * sub));
+        g.fillRect (juce::Rectangle<float> (a.at (8, wl), a.at (142, 46)));
+        juce::Path w;
+        w.startNewSubPath (a.at (8, wl));
+        for (int i = 1; i <= 24; ++i) w.lineTo (a.at (8.0f + 134.0f * (float) i / 24.0f, wl + 1.6f * std::sin ((float) i * 0.9f)));
+        g.setColour (skc::spark.withAlpha (0.8f));
+        g.strokePath (w, juce::PathStrokeType (1.0f));
+        const float y = sub < 0.5f ? 2.0f : wl + 6.0f + 28.0f * dep;
+        const float half = 26.0f - 14.0f * pr;   // the brackets close in with the pump
+        g.setColour (skc::brass.withAlpha (0.35f + 0.5f * pr));
+        for (int s = -1; s <= 1; s += 2)
+        {
+            a.line (g, 75.0f + s * half, y - 5.0f, 75.0f + s * half, y + 5.0f, 1.1f);
+            a.line (g, 75.0f + s * half, y - 5.0f, 75.0f + s * (half - 4.0f), y - 5.0f, 1.1f);
+            a.line (g, 75.0f + s * half, y + 5.0f, 75.0f + s * (half - 4.0f), y + 5.0f, 1.1f);
+        }
+        g.setColour (skc::brass);
+        a.dot (g, 75, juce::jlimit (2.0f, 42.0f, y), 3.2f);
+    }
+
+    // THE WATER: a trace that loses its sparkle with the muffle, and a tail that lengthens with the reverb
+    void artWater (juce::Graphics& g, juce::Rectangle<float> box, LeviathanProcessor& p)
+    {
+        const Art a (box);
+        const float mu = norm01 (p, pMuffle), tl = std::log (p.getParam (pTail) / 0.4f) / std::log (14.0f / 0.4f);
+        juce::Path w;
+        for (int i = 0; i <= 50; ++i)
+        {
+            const float u = (float) i / 50.0f, x = 10.0f + 60.0f * u;
+            const float y = 23.0f - 12.0f * (std::sin (u * 14.0f) * 0.7f + (1.0f - mu) * 0.5f * std::sin (u * 61.0f)) * (1.0f - 0.35f * mu);
+            if (i == 0) w.startNewSubPath (a.at (x, y)); else w.lineTo (a.at (x, y));
+        }
+        g.setColour (skc::spark.withAlpha (0.9f - 0.35f * mu));
+        g.strokePath (w, juce::PathStrokeType (1.1f));
+        const int bars = 5 + (int) std::lround (14.0f * tl);   // the tail: bars dying away, longer the longer the tail
+        g.setColour (skc::brass);
+        for (int i = 0; i < bars; ++i)
+        {
+            const float u = (float) i / (float) juce::jmax (1, bars - 1), h = 16.0f * std::pow (1.0f - u, 1.4f) + 1.5f;
+            g.setOpacity (0.9f - 0.6f * u);
+            a.line (g, 76.0f + 62.0f * (float) i / 19.0f, 23.0f - h, 76.0f + 62.0f * (float) i / 19.0f, 23.0f + h, 1.2f);
+        }
+    }
+
+    // THE SONG: the whale, drawn bolder and its song rippling further the more it sings
+    void artSong (juce::Graphics& g, juce::Rectangle<float> box, LeviathanProcessor& p)
+    {
+        const Art a (box);
+        const float wh = norm01 (p, pWhale);
+        juce::Path body;
+        body.addEllipse (a.at (44, 18).x, a.at (44, 18).y, 62.0f * a.sx, 14.0f * a.sy);
+        body.startNewSubPath (a.at (46, 25)); body.lineTo (a.at (30, 16)); body.lineTo (a.at (32, 26)); body.lineTo (a.at (30, 36)); body.closeSubPath();
+        g.setColour (skc::spark.withAlpha (0.25f + 0.65f * wh));
+        g.strokePath (body, juce::PathStrokeType (1.1f));
+        const int n = 1 + (int) std::lround (wh * 3.0f);
+        for (int k = 1; k <= n; ++k)
+        {
+            g.setColour (skc::brass.withAlpha (0.2f + 0.6f * wh * (1.0f - 0.18f * (float) k)));
+            a.ring (g, 106.0f, 24.0f, 8.0f * (float) k, 5.0f * (float) k, 1.0f);
+        }
+    }
+
+    // THE BEAST: you on the left, its eye at the distance, glowing as loud as its level
+    void artBeast (juce::Graphics& g, juce::Rectangle<float> box, LeviathanProcessor& p)
+    {
+        const Art a (box);
+        const float lv = norm01 (p, pCreatureLevel);
+        const float dn = std::log1p (p.getParam (pCreatureDist)) / std::log1p (500.0f);   // 0.3 near .. 1 far
+        const float ex = 40.0f + 90.0f * dn, er = 11.0f - 6.0f * dn;
+        g.setColour (skc::steel.withAlpha (0.5f));
+        for (float x = 20.0f; x < ex - er - 4.0f; x += 7.0f) a.line (g, x, 23, x + 3.0f, 23, 1.0f);
+        g.setColour (skc::spark);
+        a.dot (g, 14, 23, 2.5f);
+        g.setColour (skc::alert.withAlpha (0.05f + 0.25f * lv));
+        a.dot (g, ex, 23, er * 1.7f);
+        g.setColour (skc::steel.withAlpha (0.4f + 0.5f * lv));
+        a.ring (g, ex, 23, er, er * 0.6f, 1.3f);
+        g.setColour (skc::alert.withAlpha (0.35f + 0.65f * lv));
+        a.dot (g, ex, 23, er * 0.2f * (0.6f + 0.8f * lv));
+    }
+
+    // THE SEAL: the stereo field (width), the dry sound in its middle, and the ceiling drawn over it
+    void artSeal (juce::Graphics& g, juce::Rectangle<float> box, LeviathanProcessor& p)
+    {
+        const Art a (box);
+        const float wd = norm01 (p, pWidth), dr = norm01 (p, pDry), ce = norm01 (p, pCeiling);   // ce: 0 = -12 dB, 1 = 0 dB
+        const float cy = 12.0f + 8.0f * (1.0f - ce);
+        g.setColour (skc::alert.withAlpha (0.7f));
+        for (float x = 14.0f; x < 136.0f; x += 8.0f) a.line (g, x, cy, x + 4.0f, cy, 1.1f);
+        const float rx = 10.0f + 56.0f * wd;
+        g.setColour (skc::brass.withAlpha (0.8f));
+        a.ring (g, 75, 33, rx, 9, 1.2f);
+        g.setColour (skc::spark.withAlpha (0.08f + 0.6f * dr));
+        a.dot (g, 75, 33, 5);
+        g.setColour (skc::brass.withAlpha (0.5f));
+        a.line (g, 75.0f - rx, 33, 75.0f - rx + 4.0f, 33, 1.5f);
+        a.line (g, 75.0f + rx - 4.0f, 33, 75.0f + rx, 33, 1.5f);
+    }
+
+    // a small gold caption on the plate (SPACE, CREATURE): paints text, takes no clicks
+    class Caption : public juce::Component
+    {
+    public:
+        explicit Caption (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (skc::brass);
+            g.setFont (grimoire::on() ? grimoire::display (13.0f).withExtraKerningFactor (0.1f) : skc::title (10.5f));
+            g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
+        }
+    private:
+        juce::String text;
+    };
+
+    // the small gear in the plate's corner: opens the extras (what the old OUTPUT page held besides Width, Dry and Ceiling)
+    class GearButton : public juce::Button
+    {
+    public:
+        GearButton() : juce::Button ("extras") {}
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto b = getLocalBounds().toFloat().reduced (3.0f);
+            const auto c = b.getCentre();
+            const float r = b.getWidth() * 0.5f;
+            g.setColour (down || over ? skc::text : skc::brass);
+            for (int i = 0; i < 8; ++i)
+            {
+                const float a = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
+                g.drawLine (c.x + std::cos (a) * r * 0.7f, c.y + std::sin (a) * r * 0.7f, c.x + std::cos (a) * r, c.y + std::sin (a) * r, 2.2f);
+            }
+            g.drawEllipse (c.x - r * 0.68f, c.y - r * 0.68f, r * 1.36f, r * 1.36f, 1.4f);
+            g.drawEllipse (c.x - r * 0.26f, c.y - r * 0.26f, r * 0.52f, r * 0.52f, 1.2f);
+        }
+    };
+
+    // headphones, LFE send, lock randomness and reseed
+    class ExtrasPanel : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit ExtrasPanel (LeviathanProcessor& p)
+            : proc (p), phones (p, p.headphonesParam(), "Headphones (Binaural)"), lfe (p, p.lfeParam(), "LFE Send"),
+              lock (p, p.lockParam(), "Lock Randomness (repeatable)"), reseed ("RESEED")
+        {
+            reseed.onClick = [&p] { p.reroll(); };
+            reseed.setTooltip ("Roll new random detail for the water and the creatures.");
+            for (juce::Component* c : { (juce::Component*) &phones, (juce::Component*) &lfe, (juce::Component*) &lock, (juce::Component*) &reseed })
+                addAndMakeVisible (c);
+            setSize (320, 10 + 26 * 3 + 28 + 10);
+            timerCallback();
+            sk::motion::decorateSliders (*this);
+            startTimerHz (5);
+        }
+        ~ExtrasPanel() override { stopTimer(); }
+        void resized() override
+        {
+            int y = 10;
+            for (juce::Component* c : { (juce::Component*) &phones, (juce::Component*) &lfe, (juce::Component*) &lock })
+            {
+                c->setBounds (10, y, getWidth() - 20, 22);
+                y += 26;
+            }
+            reseed.setBounds (10, y, getWidth() - 20, 28);
+        }
+        void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
+
+    private:
+        void timerCallback() override
+        {
+            // the same rule as the kit's output section: LFE and Headphones only matter in some output modes
+            const bool surround = proc.getOutputMode() >= 2;
+            lfe.setDimmed (! surround, "5.1 / 7.1 only");
+            phones.setAlpha (surround ? 0.4f : 1.0f);
+            phones.setInterceptsMouseClicks (! surround, ! surround);
+        }
+        LeviathanProcessor& proc;
+        sk::ui::ToggleRow phones;
+        sk::ui::Row lfe;
+        sk::ui::ToggleRow lock;
+        sk::ui::TextButton reseed;
+    };
 }
 
 juce::AudioProcessorEditor* LeviathanTraits::createEditor (sk::SkProcessorBase& p)
@@ -32,13 +233,13 @@ LeviMap::LeviMap (LeviathanProcessor& p) : MapBase (p), typed (p)
 
 float LeviMap::yForDepth (float d) const
 {
-    const float top = surfaceY() + 14.0f, bot = floorY() - 22.0f;
+    const float top = surfaceY() + 12.0f, bot = floorY() - 14.0f;
     return top + (bot - top) * std::log1p (juce::jlimit (0.0f, kMaxDepth, d)) / std::log1p (kMaxDepth);
 }
 
 float LeviMap::depthForY (float y) const
 {
-    const float top = surfaceY() + 14.0f, bot = floorY() - 22.0f;
+    const float top = surfaceY() + 12.0f, bot = floorY() - 14.0f;
     const float u = juce::jlimit (0.0f, 1.0f, (y - top) / (bot - top));
     return std::expm1 (u * std::log1p (kMaxDepth));
 }
@@ -69,7 +270,7 @@ void LeviMap::drawFloor (juce::Graphics& g, int space)
                 const float x = 30.0f + (w - 60.0f) * (float) k / 8.0f + 10.0f * std::sin ((float) k * 7.3f);
                 juce::Path s;
                 s.startNewSubPath (x, fy + 4.0f);
-                const float h = 120.0f + 60.0f * std::sin ((float) k * 2.1f);
+                const float h = 60.0f + 28.0f * std::sin ((float) k * 2.1f);
                 for (int i = 1; i <= 8; ++i)
                 {
                     const float u = (float) i / 8.0f;
@@ -82,8 +283,8 @@ void LeviMap::drawFloor (juce::Graphics& g, int space)
         case 2:   // trench walls
         {
             juce::Path l, r;
-            l.startNewSubPath (0.0f, surfaceY() + 60.0f); l.lineTo (w * 0.22f, fy - 40.0f); l.lineTo (w * 0.36f, (float) getHeight()); l.lineTo (0.0f, (float) getHeight()); l.closeSubPath();
-            r.startNewSubPath (w, surfaceY() + 80.0f); r.lineTo (w * 0.8f, fy - 30.0f); r.lineTo (w * 0.64f, (float) getHeight()); r.lineTo (w, (float) getHeight()); r.closeSubPath();
+            l.startNewSubPath (0.0f, surfaceY() + 40.0f); l.lineTo (w * 0.22f, fy - 24.0f); l.lineTo (w * 0.36f, (float) getHeight()); l.lineTo (0.0f, (float) getHeight()); l.closeSubPath();
+            r.startNewSubPath (w, surfaceY() + 50.0f); r.lineTo (w * 0.8f, fy - 20.0f); r.lineTo (w * 0.64f, (float) getHeight()); r.lineTo (w, (float) getHeight()); r.closeSubPath();
             g.setColour (skc::bg.withAlpha (0.85f));
             g.fillPath (l); g.fillPath (r);
             break;
@@ -92,17 +293,17 @@ void LeviMap::drawFloor (juce::Graphics& g, int space)
         {
             const float x = w * 0.66f;
             juce::Path hull;
-            hull.startNewSubPath (x - 90.0f, fy - 30.0f);
-            hull.lineTo (x + 80.0f, fy - 44.0f);
-            hull.quadraticTo (x + 70.0f, fy, x + 30.0f, fy + 4.0f);
-            hull.lineTo (x - 70.0f, fy + 4.0f);
+            hull.startNewSubPath (x - 70.0f, fy - 20.0f);
+            hull.lineTo (x + 60.0f, fy - 30.0f);
+            hull.quadraticTo (x + 52.0f, fy, x + 24.0f, fy + 4.0f);
+            hull.lineTo (x - 54.0f, fy + 4.0f);
             hull.closeSubPath();
             g.setColour (skc::panel.brighter (0.2f));
             g.fillPath (hull);
             g.setColour (skc::line);
             g.strokePath (hull, juce::PathStrokeType (1.5f));
-            g.drawLine (x - 10.0f, fy - 38.0f, x + 20.0f, fy - 150.0f, 3.0f);   // broken mast
-            g.drawLine (x + 5.0f, fy - 100.0f, x + 44.0f, fy - 92.0f, 2.0f);
+            g.drawLine (x - 8.0f, fy - 26.0f, x + 14.0f, fy - 96.0f, 3.0f);   // broken mast
+            g.drawLine (x + 2.0f, fy - 66.0f, x + 32.0f, fy - 60.0f, 2.0f);
             break;
         }
         default: break;
@@ -216,7 +417,7 @@ void LeviMap::paint (juce::Graphics& g)
     {
         const float x = b.getWidth() * ((float) k + 0.5f) / 6.0f + 20.0f * std::sin ((float) time * 0.3f + (float) k);
         juce::Path ray;
-        ray.addTriangle (x - 8.0f, sy, x + 8.0f, sy, x + 40.0f, sy + 200.0f);
+        ray.addTriangle (x - 8.0f, sy, x + 8.0f, sy, x + 40.0f, sy + 150.0f);
         g.setColour (skc::spark.withAlpha (0.035f));
         g.fillPath (ray);
     }
@@ -254,12 +455,12 @@ void LeviMap::paint (juce::Graphics& g)
     {
         const float y = yForDepth (d);
         g.setColour (skc::line.withAlpha (0.6f));
-        g.fillRect (12.0f, y, 8.0f, 1.0f);
+        g.fillRect (fieldL + 8.0f, y, 8.0f, 1.0f);
         g.setColour (skc::dim);
-        g.drawText (juce::String ((int) d) + " m", juce::Rectangle<float> (24.0f, y - 6.0f, 50.0f, 12.0f), juce::Justification::centredLeft, false);
+        g.drawText (juce::String ((int) d) + " m", juce::Rectangle<float> (fieldL + 20.0f, y - 6.0f, 50.0f, 12.0f), juce::Justification::centredLeft, false);
     }
 
-    const float cx = b.getCentreX();
+    const float cx = fieldCx(), halfW = 0.5f * (fieldR - fieldL);
     const float youY = sub < 0.5f ? sy - 18.0f : yForDepth (depthShown);
     const juce::Point<float> you (cx, youY);
 
@@ -282,14 +483,14 @@ void LeviMap::paint (juce::Graphics& g)
     if (haveView && view.creature > 0)
     {
         const float d = view.creatureDist;
-        const float hx = std::sin (view.creatureAz) * (b.getWidth() * 0.5f - 60.0f) * juce::jlimit (0.15f, 1.0f, std::log1p (d) / std::log1p (500.0f) * 1.25f);
+        const float hx = std::sin (view.creatureAz) * (halfW - 40.0f) * juce::jlimit (0.15f, 1.0f, std::log1p (d) / std::log1p (500.0f) * 1.25f);
         float y = youY;
-        if (view.creature == 4) y = floorY() - 46.0f;
-        else if (view.creature == 2) y = juce::jmin (floorY() - 30.0f, youY + 60.0f + 20.0f * std::sin ((float) time * 0.2f));
-        else if (view.creature == 3) y = juce::jmax (sy + 30.0f, youY - 40.0f);
-        else y = youY + 30.0f * std::cos (view.creatureAz);
-        if (view.encMode == 2) y = juce::jmap (juce::jlimit (0.0f, 1.0f, (view.prox - 0.3f) / 0.7f), y, sy + 30.0f);   // it rises to the surface
-        const float scale = juce::jlimit (0.35f, 1.4f, 60.0f / (d + 20.0f) + 0.35f);
+        if (view.creature == 4) y = floorY() - 34.0f;
+        else if (view.creature == 2) y = juce::jmin (floorY() - 24.0f, youY + 40.0f + 14.0f * std::sin ((float) time * 0.2f));
+        else if (view.creature == 3) y = juce::jmax (sy + 20.0f, youY - 30.0f);
+        else y = youY + 20.0f * std::cos (view.creatureAz);
+        if (view.encMode == 2) y = juce::jmap (juce::jlimit (0.0f, 1.0f, (view.prox - 0.3f) / 0.7f), y, sy + 22.0f);   // it rises to the surface
+        const float scale = juce::jlimit (0.3f, 0.9f, 60.0f / (d + 20.0f) + 0.3f);
         const float facing = std::cos (view.creatureAz * 0.5f + (float) time * 0.01f) > 0.0f ? -1.0f : 1.0f;
         drawCreature (g, view.creature, { cx + hx, y }, scale, view.creatureCall, facing);
     }
@@ -298,12 +499,12 @@ void LeviMap::paint (juce::Graphics& g)
     if (haveView && view.surge > 0.02f)
     {
         g.setColour (skc::spark.withAlpha (0.5f * view.surge));
-        g.fillRect (0.0f, sy - 2.0f, b.getWidth(), 4.0f);
+        g.fillRect (fieldL, sy - 2.0f, fieldR - fieldL, 4.0f);
         for (int r = 1; r <= 3; ++r)
         {
-            const float rr = (1.0f - view.surge) * 160.0f * (float) r + 10.0f;
+            const float rr = (1.0f - view.surge) * 90.0f * (float) r + 10.0f;
             g.setColour (skc::spark.withAlpha (0.4f * view.surge / (float) r));
-            g.drawEllipse (cx + std::sin (view.creatureAz) * 120.0f - rr, sy - rr * 0.12f, rr * 2.0f, rr * 0.24f, 1.2f);
+            g.drawEllipse (cx + std::sin (view.creatureAz) * 100.0f - rr, sy - rr * 0.12f, rr * 2.0f, rr * 0.24f, 1.2f);
         }
     }
 
@@ -313,8 +514,8 @@ void LeviMap::paint (juce::Graphics& g)
         {
             const float lv = view.whaleLevel[(size_t) k];
             if (lv <= 0.01f) continue;
-            const float wx = cx + std::sin (view.whaleAz[(size_t) k]) * (b.getWidth() * 0.5f - 50.0f);
-            const float wy = juce::jmin (floorY() - 40.0f, youY + 50.0f + 18.0f * (float) k) + 6.0f * std::sin ((float) time * 0.3f + (float) k);
+            const float wx = cx + std::sin (view.whaleAz[(size_t) k]) * (halfW - 50.0f);
+            const float wy = juce::jmin (floorY() - 24.0f, youY + 30.0f + 14.0f * (float) k) + 6.0f * std::sin ((float) time * 0.3f + (float) k);
             const float dir = std::sin (view.whaleAz[(size_t) k]) > 0.0f ? -1.0f : 1.0f;
             juce::Path w;
             w.addEllipse (wx - 34.0f, wy - 7.0f, 68.0f, 14.0f);
@@ -336,7 +537,7 @@ void LeviMap::paint (juce::Graphics& g)
     // the siren: a pale light drifting above you
     if (haveView && view.sirenLevel > 0.01f)
     {
-        const juce::Point<float> sp (cx + std::sin (view.sirenAz) * 150.0f, juce::jmax (sy + 24.0f, youY - 70.0f) + 5.0f * std::sin ((float) time * 0.8f));
+        const juce::Point<float> sp (cx + std::sin (view.sirenAz) * 140.0f, juce::jmax (sy + 18.0f, youY - 50.0f) + 5.0f * std::sin ((float) time * 0.8f));
         glow (g, sp, 26.0f, juce::Colour (0xffcfe8ff), 0.15f + 0.4f * view.sirenLevel);
         g.setColour (juce::Colour (0xffeaf6ff).withAlpha (0.4f + 0.5f * view.sirenLevel));
         g.fillEllipse (sp.x - 2.5f, sp.y - 2.5f, 5.0f, 5.0f);
@@ -368,22 +569,24 @@ void LeviMap::paint (juce::Graphics& g)
     // readouts
     g.setColour (skc::text);
     g.setFont (skc::title (16.0f));
-    g.drawText ((depthShown < 10.0f ? juce::String (depthShown, 1) : juce::String (juce::roundToInt (depthShown))) + " m", juce::Rectangle<float> (b.getRight() - 120.0f, sy + 10.0f, 108.0f, 22.0f),
+    g.drawText ((depthShown < 10.0f ? juce::String (depthShown, 1) : juce::String (juce::roundToInt (depthShown))) + " m", juce::Rectangle<float> (fieldR - 120.0f, sy + 6.0f, 108.0f, 22.0f),
                 juce::Justification::centredRight, false);
     g.setColour (skc::dim);
     g.setFont (skc::sans (9.5f, true));
     if (haveView && view.creature > 0)
         g.drawText (juce::String (kCreatures[view.creature]).toUpperCase() + "  " + juce::String (juce::roundToInt (view.creatureDist)) + " m"
                         + (view.encMode == 2 ? juce::String ("  -  ") + kStages[view.stage] : juce::String()),
-                    juce::Rectangle<float> (b.getRight() - 220.0f, sy + 32.0f, 208.0f, 12.0f), juce::Justification::centredRight, false);
-    g.drawText (juce::String (kSpaces[space]).toUpperCase(), juce::Rectangle<float> (b.getRight() - 220.0f, floorY() + 14.0f, 208.0f, 12.0f),
+                    juce::Rectangle<float> (fieldR - 220.0f, sy + 28.0f, 208.0f, 12.0f), juce::Justification::centredRight, false);
+    g.drawText (juce::String (kSpaces[space]).toUpperCase(), juce::Rectangle<float> (fieldR - 220.0f, floorY() + 5.0f, 208.0f, 12.0f),
                 juce::Justification::centredRight, false);
-    infoBox (g, { 12.0f, 10.0f, 270.0f, 22.0f }, "Drag up/down: dive  -  sideways: creature distance", false);
+    infoBox (g, { fieldL + 8.0f, 4.0f, 270.0f, 20.0f }, "Drag up/down: dive  -  sideways: creature distance", false);
     endClip (g);
 }
 
 void LeviMap::mouseDown (const juce::MouseEvent& e)
 {
+    dragging = e.position.x >= fieldL && e.position.x <= fieldR;
+    if (! dragging) return;
     dragStart = e.position;
     dragBegin (pDepth, pCreatureDist);
     dragSet (pDepth, depthForY (e.position.y));
@@ -391,50 +594,88 @@ void LeviMap::mouseDown (const juce::MouseEvent& e)
 
 void LeviMap::mouseDrag (const juce::MouseEvent& e)
 {
+    if (! dragging) return;
     dragSet (pDepth, depthForY (e.position.y));
     dragSet (pCreatureDist, dragH0 * std::pow (2.0f, (e.position.x - dragStart.x) / 120.0f));
 }
 
-void LeviMap::mouseUp (const juce::MouseEvent&) { dragEnd(); }
-void LeviMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pDepth, pCreatureDist }); }
+void LeviMap::mouseUp (const juce::MouseEvent&) { if (dragging) dragEnd(); dragging = false; }
+void LeviMap::mouseDoubleClick (const juce::MouseEvent& e) { if (e.position.x >= fieldL && e.position.x <= fieldR) resetParams ({ pDepth, pCreatureDist }); }
 
 //==============================================================================
 LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
     : Editor (p, { "Levia", "than", "one sound below the surface",
-                   "LEVIATHAN", "UNDERWATER WORLD", { "WATER", "LIFE", "OUTPUT" }, sk::ui::Emblem::tentacle, 2, "BOOK II", 2 }),
+                   "LEVIATHAN", "UNDERWATER WORLD", { "SEA" }, sk::ui::Emblem::tentacle, 3, "BOOK II", 2 }),
       typed (p), map (p)
 {
     setMap (map);
 
-    knob (pSubmerge);
-    knob (pDepth);
-    knob (pMuffle);
-    knob (pWhale, "Whales");
-    knob (pCreatureLevel, "Creature");
+    // ---- the plate (860 x 212): the sea in the middle; Space and the whale's call on the left, Creature and its calls on the right
+    auto list = [this] (int param, int cols, juce::Rectangle<int> r)
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    auto pbutton = [this] (const juce::String& text, std::function<void()> fn, juce::Rectangle<int> r)
+    {
+        auto b = std::make_unique<sk::ui::TextButton> (text);
+        b->onClick = std::move (fn);
+        plate (std::move (b), r);
+    };
+    plate (std::make_unique<Caption> ("SPACE"), { 18, 6, 150, 18 });
+    list (pSpace, 1, { 14, 24, 164, 125 });
+    plate (std::make_unique<Caption> ("CREATURE"), { 690, 6, 130, 18 });
+    list (pCreature, 1, { 686, 24, 164, 125 });
+    pbutton ("CALL IT", [this] { typed.sendCommand (cmdCall); }, { 686, 154, 79, 24 });
+    pbutton ("SUMMON",  [this] { typed.sendCommand (cmdRise); }, { 771, 154, 79, 24 });
+    {
+        auto gear = std::make_unique<GearButton>();
+        gear->setTooltip ("More: headphones (binaural), LFE send, lock randomness and RESEED.");
+        gear->onClick = [this] { openExtras(); };
+        gearButton = plate (std::move (gear), { 830, 5, 22, 22 });
+    }
 
-    // (Submerge, Depth, Muffle, Whales and Creature live on the big knobs; the tabs hold the few that are left.
-    //  Sonar, answers, the encounter and the rest are set by the presets.)
-    heading (0, "THE WATER");
-    choices (0, pSpace, 3);
+    // ---- the row of five cards (dial = diameter + 53 from the 78 px header and picture; rows 33; the card's foot starts at 262)
+    constexpr int d = 46;
+    auto limited = [] (sk::ui::Note* n) { if (n != nullptr) n->setBounds (n->getBounds().withBottom (juce::jmin (n->getBottom(), 258))); };
+    auto art = [this] (void (*f) (juce::Graphics&, juce::Rectangle<float>, LeviathanProcessor&))
+    {
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, f] (juce::Graphics& g, juce::Rectangle<float> box) { f (g, box, typed); });
+    };
+
+    wideCard (0, "THE DIVE", "how far under", art (artDive));
+    dial (0, pSubmerge, "Submerge", d);
+    row (0, pDepth);
+    row (0, pPressure, "Pressure");
+
+    wideCard (0, "THE WATER", "what it does to you", art (artWater));
+    dial (0, pMuffle, "Muffle", d);
     row (0, pTail);
-    row (0, pPressure);
+    limited (note (0, "The place it rings in is chosen on the left.", 3));
+
+    wideCard (0, "THE SONG", "far-off voices", art (artSong));
+    dial (0, pWhale, "Whales", d);
     button (0, "CALL A WHALE", [this] { typed.sendCommand (cmdWhale); });
+    button (0, "PING", [this] { typed.sendCommand (cmdPing); });
 
-    heading (1, "THE CREATURE");
-    choices (1, pCreature, 3);
-    row (1, pCreatureDist, "Distance");
-    button (1, "CALL IT", [this] { typed.sendCommand (cmdCall); });
-    button (1, "SUMMON", [this] { typed.sendCommand (cmdRise); });
-    button (1, "PING", [this] { typed.sendCommand (cmdPing); });
+    wideCard (0, "THE BEAST", "what answers", art (artBeast));
+    dial (0, pCreatureLevel, "Creature", d);
+    row (0, pCreatureDist, "Distance");
+    limited (note (0, "Which one, and calling it up, on the right.", 3));
 
-    heading (2, "OUTPUT");
-    row (2, pWidth);
-    row (2, pDry);
-    row (2, pCeiling);
-    outputSection (2);
-    button (2, "RESEED", [this] { typed.reroll(); });
+    wideCard (0, "THE SEAL", "what leaves", art (artSeal));
+    dial (0, pWidth, "Width", d);
+    row (0, pDry);
+    row (0, pCeiling);
 
     finish();
+}
+
+void LeviathanEditor::openExtras()
+{
+    if (gearButton == nullptr) return;
+    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), gearButton->getBounds(), this);
 }
 
 void LeviathanEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
