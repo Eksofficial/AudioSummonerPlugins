@@ -6,3 +6,4 @@ keys_*.txt
 node_modules/
 dist/
 website/.tmp.html
+website/_zip/
