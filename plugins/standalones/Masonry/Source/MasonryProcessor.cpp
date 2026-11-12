@@ -194,11 +194,11 @@ sk::extra::ParamSet MasonryAudioProcessor::undoParams()
 juce::String MasonryAudioProcessor::paramHelp (const juce::String& id) const
 {
     static const juce::String materials =
-        "Materials: Stone (hard, bright, loses a little level). Wood (warmer, darker). Plaster (smooth, slightly dull). "
-        "Tapestry (soft: absorbs most of the level and all the highs). Glass (very bright and reflective). Flagstone (hard floor, a touch darker than stone). "
-        "Vaulted stone (the most reflective, a darker ring). Open air (reflects nothing: no echo from that surface). "
-        "Carpet (soaks up almost everything above the low mids). Metal (the brightest and loudest reflections). "
-        "Earth (soft ground, dark). Water (bright, almost like glass).";
+        "Materials: Stone (hard and bright, the reference). Wood (about 4 dB quieter per bounce, darker, thin in the bass). Plaster (smooth, slightly dull). "
+        "Tapestry (soft: about 12 dB quieter per bounce and almost no highs, a muffled smear). Glass (bright, but thin in the bass, crisp and clean). Flagstone (hard floor, a touch darker than stone). "
+        "Vaulted stone (the most reflective, a darker ring). Open air (no wall: only a faint, dull echo from far away). "
+        "Carpet (the most absorbent: about 15 dB quieter per bounce, dull and muffled). Metal (the brightest and loudest, a hard clean ring). "
+        "Earth (soft ground, about 7 dB quieter per bounce, dark). Water (bright, almost like glass).";
 
     if (id == "mode")        return "Room: early reflections of a box-shaped room around you (the sound of the walls, without a reverb tail). Slapback: a clean echo off a distant wall, like a canyon, a castle or a street.";
     if (id == "preDelayMs")  return "Extra time before every reflection or echo. Moves the whole pattern later, away from the dry sound.";

@@ -59,12 +59,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vessel | 1.4.0 |
 | DownmixCheck | 1.2.1 | Behemoth | 1.8.1 |
 | Loudmark | 1.3.1 | Sporedom | 1.4.1 |
-| Masonry | 1.5.1 | | |
+| Masonry | 1.6.0 | | |
 | Hollow | 1.3.1 | | |
 | Pan71 | 1.2.1 | Sieve | 1.6.1 |
 | Conjure | 1.8.1 | | |
 
 ## Changelog
+
+### Masonry 1.6.0: the surfaces matter; the room plan is interactive (2026-11-12, not built or auditioned yet)
+- **Surfaces**: checked offline (12 x 9 x 4 m room, order 3). The wiring was right, but the material table was too narrow: Stone, Glass, Metal, Plaster, Flagstone and the like were within about 1 dB of each other, and a single wall is only one tap in about 60. New table (reflectance and cutoff): Wood 0.66 at 3.2 kHz, Tapestry 0.22 at 700 Hz, Carpet 0.16 at 600 Hz, Earth 0.42 at 1.4 kHz, Metal 1.0, Glass 0.90, Stone 0.92 at 8 kHz; Wood and Glass also lose bass (high-pass at 140 and 260 Hz) and each material has a scatter value that sets how much it smears its reflection. All walls Carpet is now about -29 dB against Stone (-8.5 dB for Wood, +3 dB for Metal); one wall changed moves its own reflection by 13 to 15 dB but the whole output by only 0.4 to 1.1 dB, which is physical. Parameter ids and ranges are unchanged. Presets with Wood, Tapestry, Carpet or Earth are darker and quieter than before.
+- **Room plan**: hovering a wall lights it, its Surfaces tile and its stems in the plot (and the other way round); clicking a wall selects it and opens its material menu (right-click opens it at once); dragging a wall resizes the room (W/E walls change width, N/S walls depth) with a live W x D x H readout; Floor and Ceiling chips under the plan open their menus and drag up and down to change the height; the legend outlines the selected wall. Undo covers a drag as one step.
+- Masonry's own offline test still passes; CPU unchanged (about 4% of a core).
 
 ### Conflux 1.10.3: the title fits (2026-11-12, not built or auditioned yet)
 "CONFLUX" was cut off after "CONFLU" (its box ran into the tabs, which start at x = 190). The title is a little smaller with less letter-spacing so it fits between the mark and the tabs.

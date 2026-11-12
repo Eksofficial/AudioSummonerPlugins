@@ -136,7 +136,8 @@ void EchogramView::paint (juce::Graphics& g)
     g.setFont (fab::caps (8.0f));
     g.drawText ("DIRECT", juce::Rectangle<float> (xOf (0.0f) + 4.0f, p.getY() - 12.0f, 50.0f, 12.0f), juce::Justification::centredLeft, false);
 
-    // stems
+    // stems (a hovered / selected wall lights its stems and quiets the other walls')
+    const int fw = (! slap && focus != nullptr) ? focus->shown() : -1;
     for (int i = 0; i < view.numTaps; ++i)
     {
         const auto& t = view.taps[i];
@@ -145,8 +146,11 @@ void EchogramView::paint (juce::Graphics& g)
                                     ? fab::teal : fab::amber)
                               : masonrySurfaceColour (t.surface >= 0 ? t.surface : 6);
         const float x = xOf (t.delayMs), y = yOf (t.levelDb);
-        const bool hot = i == hover || (i == dragTapIdx);
-        g.setColour (c.withAlpha (t.surface == 6 ? 0.55f : 0.9f));
+        const bool lit = fw >= 0 && t.surface == fw;
+        const bool hot = i == hover || (i == dragTapIdx) || lit;
+        float alpha = t.surface == 6 ? 0.55f : 0.9f;
+        if (fw >= 0 && ! lit) alpha *= 0.4f;
+        g.setColour (c.withAlpha (alpha));
         g.fillRect (x - (hot ? 2.0f : 1.25f), y, hot ? 4.0f : 2.5f, p.getBottom() - y);
         g.fillEllipse (x - (hot ? 5.0f : 3.5f), y - (hot ? 5.0f : 3.5f), hot ? 10.0f : 7.0f, hot ? 10.0f : 7.0f);
     }
@@ -156,6 +160,7 @@ void EchogramView::paint (juce::Graphics& g)
     {
         const auto& t = view.taps[hover];
         juce::String s = t.surface >= 0 ? juce::String (surfaceNames[t.surface]) : "Echo " + juce::String (t.order);
+        if (t.surface >= 0 && t.surface <= 5 && materialOf) s << " - " << materialOf (t.surface);
         if (t.surface >= 0) s << " (order " << t.order << ")";
         s << "   " << msText (t.delayMs) << "   " << juce::String (t.levelDb, 1) << " dB   from " << angleText (t.angleDeg);
         g.setColour (fab::text);
@@ -172,7 +177,14 @@ void EchogramView::paint (juce::Graphics& g)
             g.setColour (masonrySurfaceColour (s));
             g.fillEllipse (x, 24.0f, 7.0f, 7.0f);
             const float w = 10.0f + 6.5f * (float) juce::String (nm[s]).length();
-            g.setColour (fab::dim);
+            if (s == fw)
+            {
+                g.setColour (masonrySurfaceColour (s).withAlpha (0.25f));
+                g.fillRoundedRectangle (x - 4.0f, 19.0f, w + 12.0f, 17.0f, 4.0f);
+                g.setColour (masonrySurfaceColour (s));
+                g.drawRoundedRectangle (x - 4.0f, 19.0f, w + 12.0f, 17.0f, 4.0f, 1.2f);
+            }
+            g.setColour (s == fw ? fab::text : fab::dim);
             g.drawText (nm[s], juce::Rectangle<float> (x + 10.0f, 21.0f, w, 13.0f), juce::Justification::centredLeft, false);
             x += w + 14.0f;
         }
@@ -203,6 +215,8 @@ void EchogramView::mouseMove (const juce::MouseEvent& e)
     if (dragTapIdx >= 0) return;
     const int h = rangeButton().contains (e.position) ? -1 : tapAt (e.position);
     if (h != hover) { hover = h; repaint(); }
+    if (focus != nullptr)
+        focus->hover = (h >= 0 && ! slapMode() && view.taps[h].surface >= 0 && view.taps[h].surface <= 5) ? view.taps[h].surface : -1;
     const bool canDrag = h >= 0 && dragKind (view.taps[h]) != 0;
     setMouseCursor (rangeButton().contains (e.position) ? juce::MouseCursor::PointingHandCursor
                     : canDrag ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
@@ -419,6 +433,8 @@ void PlanView::paint (juce::Graphics& g)
     g.setColour (fab::body.withAlpha (0.45f));
     g.fillRect (room);
 
+    const int fw = focus != nullptr ? focus->shown() : -1;   // hovered / selected surface
+
     // first-order rays: source -> wall -> listener
     {
         const float sx = view.srcX, sy = view.srcY, lx = view.lisX, ly = view.lisY;
@@ -430,9 +446,11 @@ void PlanView::paint (juce::Graphics& g)
             const float px = ix + (lx - ix) * u, py = iy + (ly - iy) * u;
             if (px < -0.01f || px > W + 0.01f || py < -0.01f || py > D + 0.01f) return;
             const auto s0 = toPx (t, sx, sy), p0 = toPx (t, px, py), l0 = toPx (t, lx, ly);
-            g.setColour (masonrySurfaceColour (surfIdx).withAlpha (0.55f));
-            g.drawLine (s0.x, s0.y, p0.x, p0.y, 1.0f);
-            g.drawLine (p0.x, p0.y, l0.x, l0.y, 1.0f);
+            const bool on = surfIdx == fw;
+            g.setColour (masonrySurfaceColour (surfIdx).withAlpha (on ? 1.0f : (fw >= 0 ? 0.25f : 0.55f)));
+            g.drawLine (s0.x, s0.y, p0.x, p0.y, on ? 2.0f : 1.0f);
+            g.drawLine (p0.x, p0.y, l0.x, l0.y, on ? 2.0f : 1.0f);
+            if (on) g.fillEllipse (p0.x - 3.5f, p0.y - 3.5f, 7.0f, 7.0f);   // the reflection point, like the stem's dot
         };
         ray (0, -sx, sy, true, 0.0f);
         ray (1, 2.0f * W - sx, sy, true, W);
@@ -481,10 +499,44 @@ void PlanView::paint (juce::Graphics& g)
     }
 
     // walls
-    g.setColour (masonrySurfaceColour (0)); g.fillRoundedRectangle (tl.x - 2.0f, tl.y, 4.0f, br.y - tl.y, 2.0f);
-    g.setColour (masonrySurfaceColour (1)); g.fillRoundedRectangle (br.x - 2.0f, tl.y, 4.0f, br.y - tl.y, 2.0f);
-    g.setColour (masonrySurfaceColour (2)); g.fillRoundedRectangle (tl.x, tl.y - 2.0f, br.x - tl.x, 4.0f, 2.0f);
-    g.setColour (masonrySurfaceColour (3)); g.fillRoundedRectangle (tl.x, br.y - 2.0f, br.x - tl.x, 4.0f, 2.0f);
+    {
+        auto wallBar = [&] (int w, juce::Rectangle<float> r)
+        {
+            const bool on = w == fw;
+            if (on)
+            {
+                g.setColour (masonrySurfaceColour (w).withAlpha (0.3f));
+                g.fillRoundedRectangle (r.expanded (r.getWidth() < r.getHeight() ? 3.0f : 0.0f, r.getWidth() < r.getHeight() ? 0.0f : 3.0f), 4.0f);
+            }
+            g.setColour (on ? masonrySurfaceColour (w).brighter (0.3f) : masonrySurfaceColour (w));
+            g.fillRoundedRectangle (on ? r.expanded (r.getWidth() < r.getHeight() ? 1.0f : 0.0f, r.getWidth() < r.getHeight() ? 0.0f : 1.0f) : r, 2.0f);
+        };
+        wallBar (0, { tl.x - 2.0f, tl.y, 4.0f, br.y - tl.y });
+        wallBar (1, { br.x - 2.0f, tl.y, 4.0f, br.y - tl.y });
+        wallBar (2, { tl.x, tl.y - 2.0f, br.x - tl.x, 4.0f });
+        wallBar (3, { tl.x, br.y - 2.0f, br.x - tl.x, 4.0f });
+    }
+
+    // floor / ceiling chips (the plan is a top view, so these two live under it)
+    {
+        const char* nm[2] = { "FLOOR", "CEILING" };
+        for (int w = 4; w <= 5; ++w)
+        {
+            const auto r = chipRect (w);
+            const bool on = w == fw;
+            g.setColour (masonrySurfaceColour (w).withAlpha (on ? 0.4f : 0.15f));
+            g.fillRoundedRectangle (r, 4.0f);
+            g.setColour (masonrySurfaceColour (w).withAlpha (on ? 1.0f : 0.7f));
+            g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, on ? 1.6f : 1.0f);
+            g.setColour (on ? fab::text : fab::dim);
+            g.setFont (fab::caps (8.0f));
+            g.drawText (nm[w - 4], r, juce::Justification::centred, false);
+        }
+        g.setColour (fab::dim);
+        g.setFont (fab::sans (9.0f));
+        g.drawText ("H " + juce::String (proc.raw (mp::RoomH) * proc.raw (mp::Size), 1) + " m",
+                    juce::Rectangle<float> (152.0f, chipRect (4).getY(), 70.0f, 14.0f), juce::Justification::centredLeft, false);
+    }
 
     // handles: Line ends A and B, or the source centre
     auto ring = [&] (juce::Point<float> p, const char* txt)
@@ -531,10 +583,53 @@ void PlanView::paint (juce::Graphics& g)
         g.fillEllipse (s.x - 5.0f, s.y - 5.0f, 10.0f, 10.0f);
     }
 
-    g.setColour (fab::dim);
-    g.setFont (fab::sans (9.0f));
-    g.drawText ("drag the listener, the source" + juce::String (mm == masonry::MoveLine ? " ends A and B" : " dot"),
-                juce::Rectangle<float> (12.0f, b.getBottom() - 18.0f, b.getWidth() - 24.0f, 12.0f), juce::Justification::centred, false);
+    {
+        const bool busy = fw >= 0 || wallDrag >= 0;
+        g.setFont (fab::sans (9.0f));
+        g.setColour (busy ? fab::text : fab::dim);
+        const juce::String l1 = fw >= 0 ? juce::String (surfaceNames[fw]) + (materialOf ? ": " + materialOf (fw) : juce::String())
+                                        : "drag the listener, the source" + juce::String (mm == masonry::MoveLine ? " ends A and B" : " dot");
+        g.drawText (l1, juce::Rectangle<float> (12.0f, b.getBottom() - 30.0f, b.getWidth() - 24.0f, 12.0f), juce::Justification::centred, false);
+        g.setColour (busy ? acc : fab::dim);
+        g.drawText (busy ? dimsText() : juce::String ("or a wall (click it for its material)"),
+                    juce::Rectangle<float> (12.0f, b.getBottom() - 18.0f, b.getWidth() - 24.0f, 12.0f), juce::Justification::centred, false);
+    }
+}
+
+juce::String PlanView::dimsText() const
+{
+    const float S = proc.raw (mp::Size);
+    return juce::String (proc.raw (mp::RoomW) * S, 1) + " x " + juce::String (proc.raw (mp::RoomD) * S, 1) + " x "
+         + juce::String (proc.raw (mp::RoomH) * S, 1) + " m  (W x D x H)";
+}
+
+// Which surface is under p: a plan wall (0..3), or the Floor (4) / Ceiling (5) chip. Not in Slapback mode.
+int PlanView::hitWall (juce::Point<float> p) const
+{
+    if (slapMode()) return -1;
+    for (int w = 4; w <= 5; ++w)
+        if (chipRect (w).expanded (1.0f).contains (p)) return w;
+    const auto t = xf();
+    const auto tl = toPx (t, 0.0f, 0.0f), br = toPx (t, view.roomW, view.roomD);
+    constexpr float tol = 6.0f;
+    int best = -1;
+    float bd = tol + 0.01f;
+    auto test = [&] (int w, float d, float along, float lo, float hi)
+    {
+        if (along < lo - tol || along > hi + tol) return;
+        d = std::abs (d);
+        if (d < bd) { bd = d; best = w; }
+    };
+    test (0, p.x - tl.x, p.y, tl.y, br.y);
+    test (1, p.x - br.x, p.y, tl.y, br.y);
+    test (2, p.y - tl.y, p.x, tl.x, br.x);
+    test (3, p.y - br.y, p.x, tl.x, br.x);
+    return best;
+}
+
+void PlanView::setFocusHover (int w)
+{
+    if (focus != nullptr && focus->hover != w) { focus->hover = w; repaint(); }
 }
 
 int PlanView::hitRoom (juce::Point<float> p) const
@@ -573,8 +668,24 @@ void PlanView::mouseMove (const juce::MouseEvent& e)
 {
     if (slapMode())
         setMouseCursor (hitSlap (e.position) > 0 ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
+    else if (hitRoom (e.position) >= 0)
+    {
+        setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+        setFocusHover (-1);
+    }
     else
-        setMouseCursor (hitRoom (e.position) >= 0 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
+    {
+        const int w = hitWall (e.position);
+        setMouseCursor (w < 0 ? juce::MouseCursor::NormalCursor
+                        : w == 0 || w == 1 ? juce::MouseCursor::LeftRightResizeCursor
+                        : w == 2 || w == 3 ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::PointingHandCursor);
+        setFocusHover (w);
+    }
+}
+
+void PlanView::mouseExit (const juce::MouseEvent&)
+{
+    if (wallDrag < 0) setFocusHover (-1);
 }
 
 void PlanView::beginGesture (std::initializer_list<int> idx)
@@ -606,6 +717,50 @@ void PlanView::mouseDown (const juce::MouseEvent& e)
     else if (drag == 1) beginGesture ({ mp::LineAx, mp::LineAy });
     else if (drag == 2) beginGesture ({ mp::LineBx, mp::LineBy });
     else if (drag == 3) beginGesture ({ mp::SrcX, mp::SrcY });
+    if (drag >= 0) return;
+
+    const int w = hitWall (e.position);
+    if (focus != nullptr) focus->selected = w;   // a click on nothing deselects
+    if (w < 0) { repaint(); return; }
+    if (e.mods.isPopupMenu())                     // right-click: the material menu straight away
+    {
+        if (onWallMenu) onWallMenu (w, juce::Rectangle<int> (localPointToGlobal (e.position.toInt()), localPointToGlobal (e.position.toInt())).expanded (1));
+        repaint();
+        return;
+    }
+    wallDrag = w; wallMoved = false; downPos = e.position; dragScale = xf().s;
+    for (int k = 0; k < mp::Count; ++k) startVal[k] = proc.raw (k);
+    setFocusHover (w);
+    repaint();
+}
+
+// Wall drag: the wall follows the pointer by changing the room-size parameter of its axis (W / E: Width, N / S: Depth,
+// Ceiling / Floor chips: Height, 0.08 m per pixel), within the parameter's own range. Metres per pixel use the scale
+// frozen at mouse-down (the plan re-fits as the room changes) divided by Size. The West, North and Floor walls sit at 0
+// in the engine, so dragging them also shifts the listener, source and Line ends along that axis (the room "grows
+// round them"); every position is clamped inside the new room and always computed from its value at mouse-down, so
+// dragging back restores it.
+void PlanView::applyWallDrag (const juce::MouseEvent& e)
+{
+    const int a = wallDrag / 2;
+    const bool high = (wallDrag % 2) == 1;
+    const float S = std::max (0.25f, startVal[mp::Size]);
+    float grow;   // parameter metres
+    if (a == 0)      grow = (e.position.x - downPos.x) * (high ? 1.0f : -1.0f) / std::max (1.0f, dragScale) / S;
+    else if (a == 1) grow = (e.position.y - downPos.y) * (high ? 1.0f : -1.0f) / std::max (1.0f, dragScale) / S;
+    else             grow = (e.position.y - downPos.y) * (high ? -0.08f : 0.08f);
+
+    const int dimI = mp::RoomW + a;
+    const auto rg = proc.param (dimI)->getNormalisableRange();
+    const float dim0 = startVal[dimI];
+    const float newDim = juce::jlimit (rg.start, rg.end, dim0 + grow);
+    const float shift = high ? 0.0f : newDim - dim0;
+    setParam (dimI, newDim);
+    std::vector<int> pos;
+    if (a == 0) pos = { mp::SrcX, mp::LisX, mp::LineAx, mp::LineBx };
+    else if (a == 1) pos = { mp::SrcY, mp::LisY, mp::LineAy, mp::LineBy };
+    else pos = { mp::SrcZ, mp::LisZ };
+    for (int i : pos) setParam (i, juce::jlimit (0.0f, newDim, startVal[i] + shift));
 }
 
 // Plan drag mapping (pixels -> scene metres -> parameter metres):
@@ -615,6 +770,21 @@ void PlanView::mouseDown (const juce::MouseEvent& e)
 //   the dragged position is mapped back with scene = listener + (target - listener) / Distance.
 void PlanView::mouseDrag (const juce::MouseEvent& e)
 {
+    if (wallDrag >= 0)
+    {
+        if (! wallMoved)
+        {
+            if (e.position.getDistanceFrom (downPos) < 3.0f) return;   // still a click
+            wallMoved = true;
+            const int a = wallDrag / 2;
+            if (a == 0) beginGesture ({ mp::RoomW, mp::SrcX, mp::LisX, mp::LineAx, mp::LineBx });
+            else if (a == 1) beginGesture ({ mp::RoomD, mp::SrcY, mp::LisY, mp::LineAy, mp::LineBy });
+            else beginGesture ({ mp::RoomH, mp::SrcZ, mp::LisZ });
+        }
+        applyWallDrag (e);
+        repaint();
+        return;
+    }
     if (drag < 0) return;
     if (slapMode())
     {
@@ -639,8 +809,22 @@ void PlanView::mouseDrag (const juce::MouseEvent& e)
     else if (drag == 3) { setParam (mp::SrcX, cx); setParam (mp::SrcY, cy); }
 }
 
-void PlanView::mouseUp (const juce::MouseEvent&)
+void PlanView::mouseUp (const juce::MouseEvent& e)
 {
+    if (wallDrag >= 0)
+    {
+        const int w = wallDrag;
+        const bool moved = wallMoved;
+        wallDrag = -1; wallMoved = false;
+        endGestures();
+        if (! moved && onWallMenu)   // a plain click: select the wall and open its material menu right there
+        {
+            const auto g = localPointToGlobal (e.position.toInt());
+            onWallMenu (w, juce::Rectangle<int> (g.x, g.y, 1, 1).expanded (1));
+        }
+        repaint();
+        return;
+    }
     endGestures();
     drag = -1;
 }
@@ -688,9 +872,17 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
         {
             mats[i] = std::make_unique<ChoiceButton> (p.apvts, ids[i], matNames, caps[i], i);
             mats[i]->setTooltip (p.paramHelp (ids[i]));
+            mats[i]->focus = &wallFocus;
             addAndMakeVisible (*mats[i]);
         }
     }
+    echo.focus = plan.focus = &wallFocus;
+    echo.materialOf = plan.materialOf = [this] (int w) { return mats[(size_t) juce::jlimit (0, 5, w)]->materialName(); };
+    plan.onWallMenu = [this] (int w, juce::Rectangle<int> screenArea)
+    {
+        wallFocus.selected = w;
+        mats[(size_t) w]->showMenu (&screenArea);
+    };
 
     undoButton.onClick = [this] { undo.step (true); };
     redoButton.onClick = [this] { undo.step (false); };
@@ -726,7 +918,7 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     addAndMakeVisible (echo);
     addAndMakeVisible (plan);
     echo.setTooltip ("Every reflection as a stem: delay across, level up. Hover for details. Drag a wall's stem sideways to move that wall (Room), or the first echo to change the wall distance (Slapback).");
-    plan.setTooltip ("Top-down plan of the room, north up. Walls are coloured like their stems. Drag the listener and the source.");
+    plan.setTooltip ("Top-down plan of the room, north up. Walls are coloured like their stems. Drag the listener and the source. Hover a wall to light it up (and its tile and stems); click it, or right-click, for its material; drag it to resize the room.");
 
     for (auto* k : { &kSize, &kDist, &kPre, &kFade, &kReflect, &kDiffuse, &kSeed, &kMix, &kOut, &kSDist, &kSLevel, &kSRep, &kSTone, &kSWidth })
         addChildComponent (*k);
@@ -916,6 +1108,12 @@ void MasonryAudioProcessorEditor::timerCallback()
         repaint (panelA.toNearestInt());
     }
 
+    const int focusKey = wallFocus.hover * 8 + wallFocus.selected;
+    if (focusKey != lastFocusKey)
+    {
+        lastFocusKey = focusKey;
+        for (auto& m : mats) m->repaint();
+    }
     echo.repaint();
     plan.repaint();
     repaint (panelC.toNearestInt());

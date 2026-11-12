@@ -25,6 +25,14 @@ inline juce::Colour masonrySurfaceColour (int s)
     }
 }
 
+// Which wall (0 West, 1 East, 2 North, 3 South, 4 Floor, 5 Ceiling) the pointer is over / the user picked. Shared by the
+// room plan, the echogram legend and the Surfaces tiles. Purely visual: nothing here is saved.
+struct WallFocus
+{
+    int hover = -1, selected = -1;
+    int shown() const { return hover >= 0 ? hover : selected; }
+};
+
 // A plain text button in the Fab style.
 class MsTextButton : public juce::Button
 {
@@ -138,10 +146,11 @@ public:
     {
         const auto b = getLocalBounds().toFloat().reduced (0.5f);
         const bool over = isMouseOver();
-        g.setColour (over ? fab::pillOff.brighter (0.08f) : fab::pillOff);
+        const bool lit = focus != nullptr && surface >= 0 && focus->shown() == surface;   // its wall is hovered / selected elsewhere
+        g.setColour (over || lit ? fab::pillOff.brighter (0.08f) : fab::pillOff);
         g.fillRoundedRectangle (b, 5.0f);
-        g.setColour (isEnabled() ? (over ? fab::dim : fab::border) : fab::faint);
-        g.drawRoundedRectangle (b, 5.0f, 1.0f);
+        g.setColour (lit ? masonrySurfaceColour (surface) : (isEnabled() ? (over ? fab::dim : fab::border) : fab::faint));
+        g.drawRoundedRectangle (b, 5.0f, lit ? 1.8f : 1.0f);
         auto inner = b.reduced (6.0f, 2.0f);
         if (surface >= 0)
         {
@@ -161,10 +170,21 @@ public:
     }
     void mouseDown (const juce::MouseEvent&) override
     {
+        if (focus != nullptr && surface >= 0) focus->selected = surface;
+        showMenu();
+    }
+    void mouseEnter (const juce::MouseEvent&) override { if (focus != nullptr && surface >= 0) focus->hover = surface; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override  { if (focus != nullptr && focus->hover == surface) focus->hover = -1; repaint(); }
+
+    // Opens the choice menu: under the button, or at screenArea (screen coordinates) when given (the room plan opens it at the wall).
+    void showMenu (const juce::Rectangle<int>* screenArea = nullptr)
+    {
         if (! isEnabled()) return;
         juce::PopupMenu m;
         for (int i = 0; i < names.size(); ++i) m.addItem (i + 1, names[i], true, i == index);
-        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
+        auto opts = juce::PopupMenu::Options();
+        opts = screenArea != nullptr ? opts.withTargetScreenArea (*screenArea) : opts.withTargetComponent (this);
+        m.showMenuAsync (opts,
                          [safe = juce::Component::SafePointer<ChoiceButton> (this)] (int r)
                          {
                              if (safe == nullptr || r <= 0) return;
@@ -173,6 +193,9 @@ public:
                              safe->repaint();
                          });
     }
+    WallFocus* focus = nullptr;
+    int materialIndex() const { return index; }
+    juce::String materialName() const { return names[juce::jlimit (0, names.size() - 1, index)]; }
 private:
     juce::StringArray names;
     juce::String caption;
@@ -188,10 +211,12 @@ public:
     EchogramView (MasonryAudioProcessor& p, const masonry::View& v) : proc (p), view (v) {}
     void paint (juce::Graphics&) override;
     void mouseMove (const juce::MouseEvent&) override;
-    void mouseExit (const juce::MouseEvent&) override { hover = -1; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { hover = -1; if (focus != nullptr) focus->hover = -1; repaint(); }
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    WallFocus* focus = nullptr;
+    std::function<juce::String (int)> materialOf;   // wall -> material name (for the readout)
 
 private:
     bool slapMode() const { return proc.raw (mp::Mode) > 0.5f; }
@@ -224,13 +249,28 @@ public:
     PlanView (MasonryAudioProcessor& p, const masonry::View& v) : proc (p), view (v) {}
     void paint (juce::Graphics&) override;
     void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
 
+    WallFocus* focus = nullptr;
+    std::function<void (int wall, juce::Rectangle<int> screenArea)> onWallMenu;   // open that surface's material menu there
+    std::function<juce::String (int)> materialOf;                                  // wall -> material name
+
 private:
     bool slapMode() const { return proc.raw (mp::Mode) > 0.5f; }
-    juce::Rectangle<float> area() const { return getLocalBounds().toFloat().withTrimmedLeft (16.0f).withTrimmedRight (16.0f).withTrimmedTop (34.0f).withTrimmedBottom (28.0f); }
+    juce::Rectangle<float> area() const { return getLocalBounds().toFloat().withTrimmedLeft (16.0f).withTrimmedRight (16.0f).withTrimmedTop (34.0f).withTrimmedBottom (50.0f); }
+    juce::Rectangle<float> chipRect (int wall) const   // Floor (4) and Ceiling (5) chips under the plan
+    {
+        const auto b = getLocalBounds().toFloat();
+        return wall == 4 ? juce::Rectangle<float> (16.0f, b.getBottom() - 46.0f, 58.0f, 14.0f)
+                         : juce::Rectangle<float> (80.0f, b.getBottom() - 46.0f, 66.0f, 14.0f);
+    }
+    int  hitWall (juce::Point<float> p) const;   // 0..3 plan walls, 4 floor chip, 5 ceiling chip, -1
+    void applyWallDrag (const juce::MouseEvent& e);
+    void setFocusHover (int w);
+    juce::String dimsText() const;
     struct Xf { float ox, oy, s; };
     Xf xf() const;
     juce::Point<float> toPx (const Xf& t, float x, float y) const { return { t.ox + x * t.s, t.oy + y * t.s }; }
@@ -247,6 +287,13 @@ private:
     const masonry::View& view;
     int drag = -1;
     std::vector<juce::RangedAudioParameter*> touched;
+
+    // wall drag (the room resizes through the room-size parameters; positions are kept inside)
+    int wallDrag = -1;
+    bool wallMoved = false;
+    juce::Point<float> downPos;
+    float dragScale = 1.0f;          // pixels per scene metre at mouse-down (frozen so the live re-fit of the plan cannot feed back)
+    float startVal[mp::Count] = {};
 };
 
 //==============================================================================
@@ -308,6 +355,8 @@ private:
     sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
     sk::extra::StoreLink storeLink { [] { return grimoire::on() ? grimoire::col::ember : fab::blue; } };
     sk::extra::UndoTracker undo;
+    WallFocus wallFocus;
+    int lastFocusKey = -2;
     sk::help::Button helpButton;
     sk::help::TooltipWindow tooltips { this, 650 };
     grimoire::StyleSwitch styleSwitch;

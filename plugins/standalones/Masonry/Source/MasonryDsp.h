@@ -129,22 +129,25 @@ namespace detail
 {
     constexpr float kPi = 3.14159265358979f;
 
-    struct MaterialInfo { const char* name; float reflectance; float cutoffHz; };
+    // Per surface: pressure reflectance per bounce, a one-pole low-pass cutoff per bounce (soft surfaces lose the highs),
+    // a one-pole high-pass per bounce (panel / pane surfaces lose the bass) and a scatter (0..1, 0.5 = Stone) that scales how
+    // much a wall smears its reflection with the diffuse micro-echoes. (1.5: wider spread so each material is plainly audible.)
+    struct MaterialInfo { const char* name; float reflectance; float cutoffHz; float hpHz; float scatter; };
     inline const MaterialInfo& material (int i)
     {
         static const MaterialInfo t[kNumMaterials] = {
-            { "Stone",         0.92f,  9000.f },
-            { "Wood",          0.82f,  5000.f },
-            { "Plaster",       0.88f,  7000.f },
-            { "Tapestry",      0.45f,  1600.f },
-            { "Glass",         0.92f, 12000.f },
-            { "Flagstone",     0.90f,  8000.f },
-            { "Vaulted stone", 0.95f,  6500.f },
-            { "Open air",      0.55f,  3000.f },   // (1.4: a far wall, buildings, trees or a cliff: a faint dull echo, see computeRoomTargets)
-            { "Carpet",        0.35f,  1400.f },
-            { "Metal",         0.97f, 16000.f },
-            { "Earth",         0.60f,  2500.f },
-            { "Water",         0.95f, 11000.f },
+            { "Stone",         0.92f,  8000.f,   0.f, 0.50f },
+            { "Wood",          0.66f,  3200.f, 140.f, 0.60f },
+            { "Plaster",       0.84f,  6000.f,   0.f, 0.35f },
+            { "Tapestry",      0.22f,   700.f,   0.f, 0.90f },
+            { "Glass",         0.90f, 14000.f, 260.f, 0.10f },
+            { "Flagstone",     0.90f,  7000.f,   0.f, 0.60f },
+            { "Vaulted stone", 0.95f,  6000.f,   0.f, 0.30f },
+            { "Open air",      0.55f,  3000.f,   0.f, 0.80f },   // (1.4: a far wall, buildings, trees or a cliff: a faint dull echo, see computeRoomTargets)
+            { "Carpet",        0.16f,   600.f,   0.f, 0.90f },
+            { "Metal",         1.00f, 20000.f,   0.f, 0.05f },
+            { "Earth",         0.42f,  1400.f,   0.f, 0.80f },
+            { "Water",         0.95f, 11000.f,   0.f, 0.10f },
         };
         return t[std::clamp (i, 0, kNumMaterials - 1)];
     }
@@ -664,21 +667,30 @@ private:
             pathPerim_ = std::max (s, 1e-3);
         }
         // per-image material constants and diffusion level jitter (change only on param edits)
-        float refl[6], ifc[6];
+        float refl[6], ifc[6], ihp[6], scat[6];
         for (int w = 0; w < 6; ++w)
         {
             const auto& m = detail::material (p_.material[w]);
             refl[w] = m.reflectance;
             ifc[w] = 1.f / (m.cutoffHz * m.cutoffHz);
+            ihp[w] = m.hpHz * m.hpHz;
+            scat[w] = m.scatter;
         }
         const auto& tab = detail::images();
         for (int j = 0; j < detail::kNumImg; ++j)
         {
             const auto& im = tab.img[j];
-            float rp = 1.f, fsum = 0.f;
+            float rp = 1.f, fsum = 0.f, hsum = 0.f, ssum = 0.f; int nh = 0;
             for (int w = 0; w < 6; ++w)
-                if (im.hits[w]) { rp *= im.hits[w] == 1 ? refl[w] : refl[w] * refl[w]; fsum += (float) im.hits[w] * ifc[w]; }
-            imgRefl_[j] = rp; imgIfc_[j] = fsum;
+                if (im.hits[w])
+                {
+                    rp *= im.hits[w] == 1 ? refl[w] : refl[w] * refl[w];
+                    fsum += (float) im.hits[w] * ifc[w];
+                    hsum += (float) im.hits[w] * ihp[w];
+                    ssum += (float) im.hits[w] * scat[w]; nh += im.hits[w];
+                }
+            imgRefl_[j] = rp; imgIfc_[j] = fsum; imgHp_[j] = std::sqrt (hsum);
+            imgScat_[j] = nh > 0 ? ssum / (float) nh : 0.5f;
         }
         for (int i = 0; i < kRoomMain; ++i) jitGain_[i] = std::exp (uL_[i] * p_.diffuse * 0.23f);
         computeRoomTargets();
@@ -791,15 +803,16 @@ private:
             s.tDelay = msToSamples (vDelayMs_[si]);
             panRing (az_[si], h_[si], useC, s.tPan);
             s.tLp = lpCoef (ifcTot_[si]);
-            s.tHp = 0.f;
+            s.tHp = imgHp_[si % kNumImg] > 0.f ? hpCoef (imgHp_[si % kNumImg]) : 0.f;   // per-material bass loss
             // diffusion micro-tap on order 1-2 taps: a second read 1.5..12 ms later
             // through the same filter/pan, at 0.2..0.45 x diffuse of the tap level
             const int j = si % kNumImg;
             if (dif > 0.f && j < kNumImgLow)
             {
-                const float off = 1.5f + 5.25f * (uMo_[si] + 1.f);
+                const float sc = imgScat_[j];                       // 0.5 (Stone) leaves the smear as it was
+                const float off = (1.5f + 5.25f * (uMo_[si] + 1.f)) * (0.6f + 0.8f * sc);
                 const float fw = fadeWindow (ex_[si], F);
-                s.tMix = fw > 0.f ? dif * (0.2f + 0.125f * (uMl_[si] + 1.f)) * fadeWindow (ex_[si] + off, F) / fw : 0.f;
+                s.tMix = fw > 0.f ? dif * (0.2f + 0.125f * (uMl_[si] + 1.f)) * (0.4f + 1.2f * sc) * fadeWindow (ex_[si] + off, F) / fw : 0.f;
                 s.tOff = off * 0.001 * sr_;
             }
             else s.tMix = 0.f;
@@ -1155,7 +1168,7 @@ private:
 
     // per-slot geometry scratch / view info
     float lvl_[kRoomMain] = {}, lvl0_[kRoomMain] = {}, ex_[kRoomMain] = {}, h_[kRoomMain] = {}, az_[kRoomMain] = {}, ifcTot_[kRoomMain] = {}, score_[kRoomMain] = {};
-    float vx_[kRoomMain] = {}, vy_[kRoomMain] = {}, jitGain_[kRoomMain] = {}, imgRefl_[detail::kNumImg] = {}, imgIfc_[detail::kNumImg] = {};
+    float vx_[kRoomMain] = {}, vy_[kRoomMain] = {}, jitGain_[kRoomMain] = {}, imgRefl_[detail::kNumImg] = {}, imgIfc_[detail::kNumImg] = {}, imgHp_[detail::kNumImg] = {}, imgScat_[detail::kNumImg] = {};
     int cand_[kRoomMain] = {}, vSurf_[kRoomMain] = {}, vOrder_[kRoomMain] = {};
     bool selected_[kRoomMain] = {};
     float vDelayMs_[kNumSlots] = {}, vLevel_[kNumSlots] = {}, vAzS_[kSlap] = {};
