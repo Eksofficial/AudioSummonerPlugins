@@ -7,6 +7,10 @@ name: Build Batch III
 on:
   workflow_dispatch:
     inputs:
+      descent:
+        description: 'Descent'
+        type: boolean
+        default: false
       legion:
         description: 'Legion'
         type: boolean
@@ -21,6 +25,14 @@ on:
         default: false
 
 jobs:
+  descent:
+    if: ${{ inputs.descent }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Descent
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
   legion:
     if: ${{ inputs.legion }}
     uses: ./.github/workflows/build-plugin.yml

@@ -175,7 +175,6 @@ public:
 
 private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
-    void paintModuleGlass (juce::Graphics& g, juce::Rectangle<float> r, int mod) override;
     GauntletProcessor& typed;
     GauntletStage stage;
 };

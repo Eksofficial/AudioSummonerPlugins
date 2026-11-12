@@ -45,6 +45,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch2/Lich/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch2/Portal/plugin.cmake)
 
 # Batch III
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch3/Descent/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch3/Legion/plugin.cmake)
 
 # Batch IV

@@ -401,7 +401,7 @@ void LeviMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pDepth
 //==============================================================================
 LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
     : Editor (p, { "Levia", "than", "one sound below the surface",
-                   "LEVIATHAN", "UNDERWATER WORLD", { "WATER", "LIFE", "OUTPUT" }, sk::ui::Emblem::tentacle, 2 }),   // frame 2: the Book II chassis
+                   "LEVIATHAN", "UNDERWATER WORLD", { "WATER", "LIFE", "OUTPUT" }, sk::ui::Emblem::tentacle, 1 }),
       typed (p), map (p)
 {
     setMap (map);

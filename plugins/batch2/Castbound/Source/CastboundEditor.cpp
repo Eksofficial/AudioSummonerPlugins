@@ -361,7 +361,7 @@ void CastMap::mouseDoubleClick (const juce::MouseEvent& e)
 //==============================================================================
 CastboundEditor::CastboundEditor (CastboundProcessor& p)
     : Editor (p, { "Cast", "bound", "one sound becomes a whole spell",
-                   "CASTBOUND", "SPELL BUILDER", { "SPELL", "STAGES", "PATH", "OUTPUT" }, sk::ui::Emblem::comet, 2 }),   // frame 2: the Book II chassis
+                   "CASTBOUND", "SPELL BUILDER", { "SPELL", "STAGES", "PATH", "OUTPUT" }, sk::ui::Emblem::comet, 1 }),
       typed (p), map (p)
 {
     setMap (map);

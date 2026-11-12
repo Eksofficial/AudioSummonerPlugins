@@ -2167,11 +2167,11 @@ void ConfluxEditor::paint (juce::Graphics& g)
     g.setFont (sk::rite::cinzel (8.5f).withExtraKerningFactor (0.3f));
     g.drawText ("AUDIO SUMMONER", juce::Rectangle<float> (60.0f, 13.0f, 130.0f, 11.0f), juce::Justification::centredLeft, false);
     brand::mark (brand::name, { 60.0f, 12.0f, 110.0f, 13.0f });
-    g.setFont (sk::rite::cinzel (21.0f).withExtraKerningFactor (0.12f));   // the shared label font is wider than Cinzel: less tracking, and it shrinks rather than hide behind the tabs
+    g.setFont (sk::rite::cinzel (21.0f).withExtraKerningFactor (0.3f));
     g.setColour (look::kGold);
-    g.drawFittedText ("CONFLUX", juce::Rectangle<int> (59, 25, 126, 26), juce::Justification::centredLeft, 1, 0.7f);
+    g.drawText ("CONFLUX", juce::Rectangle<float> (59.0f, 25.0f, 132.0f, 26.0f), juce::Justification::centredLeft, false);
     g.setColour (look::kGoldHi.withAlpha (0.18f + 0.14f * std::sin (t * 0.8f)));
-    g.drawFittedText ("CONFLUX", juce::Rectangle<int> (59, 25, 126, 26), juce::Justification::centredLeft, 1, 0.7f);
+    g.drawText ("CONFLUX", juce::Rectangle<float> (59.0f, 25.0f, 132.0f, 26.0f), juce::Justification::centredLeft, false);
 
     // tabs and the sliding underline
     static const char* const names[5] = { "RITUAL", "SIGILS", "PERFORM", "GRIMOIRE", "MASTER" };

@@ -47,14 +47,6 @@ namespace grimoire
         inline const juce::Colour ink      { 0xff1a0e08 };
         inline const juce::Colour bone     { 0xffc9a46a };   // second accent (old gold)
         inline const juce::Colour blood    { 0xffa8463c };   // third accent
-        // Stone and bronze (opt-in material, SkStone.h): carved dark stone, aged bronze, restrained amber light.
-        inline const juce::Colour stone      { 0xff221c1f };
-        inline const juce::Colour stoneHi    { 0xff3b3337 };   // lit stone
-        inline const juce::Colour stoneLo    { 0xff0f0b0c };   // stone in shadow, grooves
-        inline const juce::Colour bronze     { 0xffb8743f };   // edges, engraved lines
-        inline const juce::Colour bronzeHi   { 0xffe0955a };   // lit bronze
-        inline const juce::Colour bronzeDeep { 0xff5f3820 };   // bronze in shadow
-        inline const juce::Colour amber      { 0xffff9a4a };   // light: glows, the lit part of a groove
     }
 
     //==========================================================================

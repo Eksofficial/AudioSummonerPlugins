@@ -44,10 +44,6 @@ namespace skc
 
     // Set by Batch II editors: the Codex frame (see the top of this file).
     inline bool codex = false;
-    // Set by editors with frame 2: the Book II chassis (modules, jacks and cables, a glass for the map). Implies codex.
-    inline bool chassis = false;
-    // Set by editors with frame 3: the rack (module rows with knobs, jacks and leylines, a glass for the map). Implies codex.
-    inline bool rack = false;
 
     inline Palette& classic()
     {
@@ -669,21 +665,12 @@ namespace sk::ui
         void drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float, float, juce::Slider& s) override
         {
             const auto c = juce::Rectangle<float> ((float) x, (float) y, (float) w, (float) h).getCentre();
-            const bool compact = (bool) s.getProperties().getWithDefault ("compact", false);   // a rack module's knob: smaller ring, own colour
-            juce::Colour acc = skc::brass;
-            if (s.getProperties().contains ("accent")) acc = juce::Colour ((juce::uint32) (int) s.getProperties()["accent"]);
-            const float r = (float) juce::jmin (w, h) * 0.5f - (compact ? 7.0f : 12.0f);
+            const float r = (float) juce::jmin (w, h) * 0.5f - 12.0f;
             const bool hot = s.isMouseOverOrDragging();
             {
                 const auto mo = sk::motion::animate (s, pos, 0.002f);
                 pos = mo.v;
-                sk::motion::drawHalo (g, c, r + 4.0f, acc, mo.hot, mo.flash);
-            }
-
-            if (skc::rack)
-            {
-                grimoire::sigilKnob (g, c, r, pos, hot, ! compact, acc);
-                return;
+                sk::motion::drawHalo (g, c, r + 4.0f, skc::brass, mo.hot, mo.flash);
             }
 
             if (skc::codex)
@@ -1071,30 +1058,6 @@ namespace sk::ui
         {
             const auto b = getLocalBounds().toFloat().reduced (0.5f);
             const bool on = getToggleState();
-            if (tab && skc::chassis)
-            {
-                // Book II chassis: the tab is a module strip. The page it opens sits under it.
-                const auto r = b.reduced (0.5f);
-                g.setColour (on ? skc::panel.brighter (0.10f) : skc::panel.interpolatedWith (skc::bg, 0.35f));
-                g.fillRoundedRectangle (r, 3.0f);
-                g.setColour (on ? skc::brass.withAlpha (0.8f) : (over ? skc::line : skc::border));
-                g.drawRoundedRectangle (r, 3.0f, 1.0f);
-                g.setColour (on ? skc::text : (over ? skc::text : skc::dim));
-                g.setFont (grimoire::display (14.5f));
-                g.drawFittedText (getButtonText(), r.toNearestInt().withTrimmedLeft (22).withTrimmedRight (34), juce::Justification::centredLeft, 1, 0.8f);
-                juce::Path chev;   // opens down when this module is the open one, points right otherwise
-                const float cx = r.getRight() - 30.0f, cy = r.getCentreY();
-                if (on) chev.addTriangle (cx - 4.0f, cy - 2.0f, cx + 4.0f, cy - 2.0f, cx, cy + 3.0f);
-                else    chev.addTriangle (cx - 2.0f, cy - 4.0f, cx - 2.0f, cy + 4.0f, cx + 3.0f, cy);
-                g.setColour (on ? skc::brass : skc::dim);
-                g.fillPath (chev);
-                const float lx = r.getRight() - 12.0f;   // the LED
-                g.setColour (on ? skc::brass.withAlpha (0.25f) : juce::Colours::transparentBlack);
-                g.fillEllipse (lx - 6.0f, cy - 6.0f, 12.0f, 12.0f);
-                g.setColour (on ? skc::brass : skc::border);
-                g.fillEllipse (lx - 2.5f, cy - 2.5f, 5.0f, 5.0f);
-                return;
-            }
             if (tab && skc::codex)
             {
                 // Batch II bookmark tabs
@@ -1181,43 +1144,19 @@ namespace sk::ui
         // click the value to type it
         void mouseMove (const juce::MouseEvent& e) override
         {
-            setMouseCursor (e.y >= getHeight() - (compact ? 14 : 18) ? juce::MouseCursor::IBeamCursor : juce::MouseCursor::NormalCursor);
+            setMouseCursor (e.y >= getHeight() - 18 ? juce::MouseCursor::IBeamCursor : juce::MouseCursor::NormalCursor);
         }
         void mouseUp (const juce::MouseEvent& e) override
         {
-            if (e.y >= getHeight() - (compact ? 14 : 18) && e.mouseWasClicked())
+            if (e.y >= getHeight() - 18 && e.mouseWasClicked())
                 sk::motion::typeValue (*this, slider, skc::tr (label), [this] (double v) { return juce::String (v, info.decimals); });
         }
 
-        // Opt-in (rack modules): a smaller dial in the module's own colour, with the label and value tucked under it.
-        void setCompact (juce::Colour accent)
-        {
-            compact = true;
-            accentColour = accent;
-            slider.getProperties().set ("compact", true);
-            slider.getProperties().set ("accent", (int) accent.getARGB());
-            resized();
-        }
-
-        void resized() override
-        {
-            if (compact) slider.setBounds (getLocalBounds().withTrimmedBottom (28));
-            else slider.setBounds (getLocalBounds().withTrimmedTop (5).withHeight (getHeight() - 38).reduced (4, 0));
-        }
+        void resized() override { slider.setBounds (getLocalBounds().withTrimmedTop (5).withHeight (getHeight() - 38).reduced (4, 0)); }
 
         void paint (juce::Graphics& g) override
         {
             const auto b = getLocalBounds();
-            if (compact)
-            {
-                g.setColour (skc::text);
-                g.setFont (grimoire::display (13.0f).withExtraKerningFactor (0.04f));
-                g.drawFittedText (skc::tr (label), b.getX(), b.getBottom() - 28, b.getWidth(), 14, juce::Justification::centred, 1, 0.7f);
-                g.setColour (accentColour);
-                g.setFont (skc::sans (10.0f, true));
-                g.drawText (skc::formatValue (info, slider.getValue()), b.getX(), b.getBottom() - 14, b.getWidth(), 13, juce::Justification::centred, false);
-                return;
-            }
             g.setColour (skc::text);
             g.setFont (grimoire::on() ? grimoire::display (14.0f) : skc::title (10.5f));
             g.drawFittedText (skc::tr (label), b.getX(), b.getBottom() - 32, b.getWidth(), 16, juce::Justification::centred, 1, 0.7f);
@@ -1230,8 +1169,6 @@ namespace sk::ui
         juce::Slider slider;
 
     private:
-        bool compact = false;
-        juce::Colour accentColour;
         const ParamInfo& info;
         juce::String label;
         std::unique_ptr<juce::SliderParameterAttachment> attachment;
@@ -1373,18 +1310,6 @@ namespace sk::ui
                 // the frame warms with the output level
                 g.setColour (skc::brass.withAlpha (0.4f * outSm));
                 g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), skc::codex ? 3.0f : 10.0f, 2.0f);
-            }
-            if (skc::chassis || skc::rack)
-            {
-                // the glass: a hairline edge with a shadow falling in from the top and the sides
-                const auto b = getLocalBounds().toFloat();
-                g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.45f), 0.0f, 0.0f, juce::Colours::transparentBlack, 0.0f, 22.0f, false));
-                g.fillRect (b.withHeight (22.0f));
-                g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.28f), 0.0f, 0.0f, juce::Colours::transparentBlack, 14.0f, 0.0f, false));
-                g.fillRect (b.withWidth (14.0f));
-                g.setColour (skc::border);
-                g.drawRoundedRectangle (b.reduced (0.5f), 5.0f, 1.0f);
-                return;
             }
             if (skc::codex)
             {
@@ -1562,77 +1487,8 @@ namespace sk::ui
         juce::String classicTitle, classicTagline;
         juce::StringArray tabs;   // up to 8 (the tab strip divides the panel: six need short names, seven or eight squeeze them)
         Emblem emblem = Emblem::none;
-        int frame = 0;            // 0 = war table (the original plugins), 1 = Batch II codex, 2 = Book II chassis, 3 = the rack
+        int frame = 0;            // 0 = war table (the original plugins), 1 = Batch II codex
         juce::String book = "BOOK II";   // the codex ribbon (Batch III: "BOOK III")
-    };
-
-    // The leylines of the rack: mana flowing from each module's Out jack to the next one's In jack. A soft glow, a dark bed and a
-    // coloured core run along each curve, and motes of light travel down it, faster and brighter with the sound. With
-    // animation off (SkMotion) the motes stand still.
-    class Leylines : public juce::Component, private juce::Timer
-    {
-    public:
-        struct Link { juce::Point<float> from, to; juce::Colour a, b; };
-
-        explicit Leylines (std::function<float()> levelFn) : level (std::move (levelFn))
-        {
-            setInterceptsMouseClicks (false, false);
-            setOpaque (false);
-            startTimerHz (30);
-        }
-        ~Leylines() override { stopTimer(); }
-
-        void setLinks (std::vector<Link> l) { links = std::move (l); repaint(); }
-
-        void paint (juce::Graphics& g) override
-        {
-            const float lv = level != nullptr ? juce::jlimit (0.0f, 1.0f, level()) : 0.0f;
-            int idx = 0;
-            for (const auto& l : links)
-            {
-                const float bow = 8.0f + (float) (idx % 2) * 5.0f;
-                juce::Path p;
-                p.startNewSubPath (l.from);
-                p.cubicTo (bow, l.from.y + 12.0f, bow, l.to.y - 12.0f, l.to.x, l.to.y);
-                const auto mid = l.a.interpolatedWith (l.b, 0.5f);
-
-                g.setColour (mid.withAlpha (0.10f + 0.16f * lv));   // the glow
-                g.strokePath (p, juce::PathStrokeType (11.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-                g.setColour (skc::bg);                                // the bed
-                g.strokePath (p, juce::PathStrokeType (4.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-                g.setGradientFill (juce::ColourGradient (l.a.withAlpha (0.55f + 0.4f * lv), l.from, l.b.withAlpha (0.55f + 0.4f * lv), l.to, false));
-                g.strokePath (p, juce::PathStrokeType (2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-
-                const float len = p.getLength();
-                constexpr int motes = 6;
-                for (int k = 0; k < motes; ++k)
-                {
-                    const float t = std::fmod (phase + (float) k / (float) motes + 0.17f * (float) idx, 1.0f);
-                    const auto pt = p.getPointAlongPath (t * len);
-                    const float a = std::sin (t * juce::MathConstants<float>::pi);
-                    const float rr = 2.4f + 1.6f * lv;
-                    const auto c = mid.interpolatedWith (skc::spark, 0.55f);
-                    g.setGradientFill (juce::ColourGradient (c.withAlpha (0.55f * a), pt.x, pt.y, c.withAlpha (0.0f), pt.x + rr * 3.2f, pt.y, true));
-                    g.fillEllipse (pt.x - rr * 3.2f, pt.y - rr * 3.2f, rr * 6.4f, rr * 6.4f);
-                    g.setColour (skc::spark.withAlpha (0.9f * a));
-                    g.fillEllipse (pt.x - rr * 0.5f, pt.y - rr * 0.5f, rr, rr);
-                }
-                ++idx;
-            }
-        }
-
-    private:
-        void timerCallback() override
-        {
-            if (! sk::motion::on() || links.empty()) return;
-            const float lv = level != nullptr ? juce::jlimit (0.0f, 1.0f, level()) : 0.0f;
-            phase = std::fmod (phase + (0.30f + 0.9f * lv) / 30.0f, 1.0f);
-            repaint();
-        }
-
-        std::function<float()> level;
-        std::vector<Link> links;
-        float phase = 0.0f;
     };
 
     // The shared editor frame (Warband's layout, with a sigil-knob strip).
@@ -1680,9 +1536,6 @@ namespace sk::ui
     {
     public:
         static constexpr int kW = 900, kH = 624, footY = 546;
-        static constexpr int rkW = 1140, rkH = 680;   // the rack (frame 3) is a larger window
-        int W() const { return skc::rack ? rkW : kW; }
-        int H() const { return skc::rack ? rkH : kH; }
         static inline const juce::Rectangle<int> mapRect   { 20, 64, 540, 472 };
         static inline const juce::Rectangle<int> panelRect { 578, 64, 302, 472 };
         static constexpr int knobH = 108, pagesY = 64 + knobH + 42, pagesH = 536 - pagesY;
@@ -1694,10 +1547,7 @@ namespace sk::ui
         Editor (SkProcessorBase& p, EditorSpec s)
             : proc (p), spec (std::move (s)), presetBar (p)
         {
-            skc::codex = spec.frame >= 1;
-            skc::chassis = spec.frame == 2;
-            skc::rack = spec.frame == 3;
-            if (skc::chassis || skc::rack) grimoire::currentRef() = grimoire::Style::grimoire;   // the chassis is always Dusk (not saved: the Classic / Grimoire choice of other plugins is left alone)
+            skc::codex = spec.frame == 1;
             licenseButton.onClick = [this]
             {
                 sk::lic::showDialog (*this, juce::String (proc.getName()),
@@ -1722,16 +1572,7 @@ namespace sk::ui
             sk::motion::currentLook() = sk::motion::lookFor (proc.getName());   // this plugin's animated graphics (see SkMotion.h)
             ambient.setLook (sk::motion::currentLook());
             addAndMakeVisible (ambient);   // (first: it sits behind everything)
-            addChildComponent (styleSwitch);
-            styleSwitch.setVisible (! (skc::chassis || skc::rack));
-            if (skc::rack)
-            {
-                leylines = std::make_unique<Leylines> ([this] { return juce::jlimit (0.0f, 1.0f, std::sqrt (proc.envAgo (0.0f, true)) * 1.4f); });
-                addAndMakeVisible (*leylines);
-                addAndMakeVisible (settingsButton);
-                settingsButton.onClick = [this] { setSettingsOpen (! settingsOpen); };
-                settingsButton.setTooltip ("The other controls of this plugin: pages of sliders and switches.");
-            }
+            addAndMakeVisible (styleSwitch);
             addAndMakeVisible (presetBar);
             helpButton.accent = [] { return skc::brass; };
             helpButton.ink    = [] { return skc::text; };
@@ -1748,15 +1589,7 @@ namespace sk::ui
                 tabs[(size_t) i] = std::make_unique<TextButton> (spec.tabs[i], true);
                 tabs[(size_t) i]->onClick = [this, i] { showTab (i); };
                 addAndMakeVisible (*tabs[(size_t) i]);
-                if (skc::chassis)
-                {
-                    addChildComponent (viewports[(size_t) i]);
-                    viewports[(size_t) i].setViewedComponent (&pages[(size_t) i], false);
-                    viewports[(size_t) i].setScrollBarsShown (true, false);
-                    viewports[(size_t) i].setScrollBarThickness (6);
-                    pages[(size_t) i].setVisible (true);
-                }
-                else addChildComponent (pages[(size_t) i]);
+                addChildComponent (pages[(size_t) i]);
             }
 
             presetBar.onSelect = [this] (int i) { proc.applyPreset (i); presetBar.setState (i, false); };
@@ -1827,48 +1660,6 @@ namespace sk::ui
             return knobs.back().get();
         }
 
-        // ---- frame 3, the rack: modules (a row each: name, four or so knobs, a small glass) ----
-        struct RackModule
-        {
-            juce::String name, sub;
-            juce::Colour colour;
-            std::vector<std::unique_ptr<Knob>> knobs;
-            juce::Rectangle<int> rect, glass;
-        };
-
-        int addModule (const juce::String& name, const juce::String& sub, juce::Colour colour)
-        {
-            auto m = std::make_unique<RackModule>();
-            m->name = name; m->sub = sub; m->colour = colour;
-            rackMods.push_back (std::move (m));
-            return (int) rackMods.size() - 1;
-        }
-
-        Knob* moduleKnob (int mod, int param, const juce::String& label = {})
-        {
-            auto k = std::make_unique<Knob> (proc, param, label);
-            k->setCompact (rackMods[(size_t) mod]->colour);
-            addAndMakeVisible (*k);
-            rackMods[(size_t) mod]->knobs.push_back (std::move (k));
-            return rackMods[(size_t) mod]->knobs.back().get();
-        }
-
-        // The pages (tabs) of a rack plugin sit behind the SETTINGS button.
-        void setSettingsOpen (bool open)
-        {
-            settingsOpen = open;
-            settingsButton.setButtonText (open ? "MODULES" : "SETTINGS");
-            for (auto& m : rackMods) for (auto& k : m->knobs) k->setVisible (! open);
-            for (int i = 0; i < numTabs; ++i)
-            {
-                tabs[(size_t) i]->setVisible (open);
-                pages[(size_t) i].setVisible (open && i == rackTab);
-            }
-            if (leylines != nullptr) leylines->setVisible (! open);
-            layoutRack();
-            repaint();
-        }
-
         // The shared "Listening" controls: headphones (binaural) and the LFE send.
         void outputSection (int page)
         {
@@ -1887,8 +1678,7 @@ namespace sk::ui
         {
             ambient.toBack();
             showTab (0);
-            if (skc::rack) setSettingsOpen (false);
-            setSize (W(), H());
+            setSize (kW, kH);
             sk::motion::decorateSliders (*this);   // shift = fine control on every slider
             startTimerHz (10);
         }
@@ -1896,8 +1686,6 @@ namespace sk::ui
     protected:
         // Per-plugin hooks
         virtual void tick() {}
-        // frame 3: draw the small glass of module `mod` into `r`
-        virtual void paintModuleGlass (juce::Graphics& g, juce::Rectangle<float> r, int mod) { juce::ignoreUnused (g, r, mod); }
         virtual void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
         {
             juce::ignoreUnused (labels, values, rightLabel, rightValue);
@@ -1923,31 +1711,6 @@ namespace sk::ui
 
         void showTab (int index)
         {
-            if (skc::rack)
-            {
-                rackTab = index;
-                for (int i = 0; i < numTabs; ++i)
-                {
-                    tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
-                    pages[(size_t) i].setAlpha (1.0f);
-                    pages[(size_t) i].setVisible (settingsOpen && i == index);
-                }
-                started = true;
-                return;
-            }
-            if (skc::chassis)
-            {
-                activeTab = index;
-                for (int i = 0; i < numTabs; ++i)
-                {
-                    tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
-                    viewports[(size_t) i].setVisible (i == index);
-                }
-                started = true;
-                layoutChassis();
-                repaint();
-                return;
-            }
             for (int i = 0; i < numTabs; ++i)
             {
                 tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
@@ -2036,7 +1799,7 @@ namespace sk::ui
                 headphonesRow->setInterceptsMouseClicks (! surround, ! surround);
             }
             tick();
-            if (skc::rack) repaint(); else repaint (0, footY - 6, kW, kH - footY + 6);
+            repaint (0, footY - 6, kW, kH - footY + 6);
         }
 
         void styleChanged() override
@@ -2053,15 +1816,13 @@ namespace sk::ui
         {
             ambient.setBounds (getLocalBounds());
             ambient.setGlow (skc::codex ? juce::Point<float> (42.0f, 33.0f) : juce::Point<float> (33.0f, 30.0f), 44.0f);
-            presetBar.setBounds (W() - 20 - 270, 18, 270, 30);
-            helpButton.setBounds (W() - 20 - 270 - 4 - 26, 20, 26, 26);
+            presetBar.setBounds (kW - 20 - 270, 18, 270, 30);
+            helpButton.setBounds (kW - 20 - 270 - 4 - 26, 20, 26, 26);
             bypassButton.setBounds (helpButton.getX() - 6 - 66, 18, 66, 30);
             redoButton.setBounds (bypassButton.getX() - 8 - 30, 18, 30, 30);
-            licenseButton.setBounds (20, H() - 33, 200, 22);
+            licenseButton.setBounds (20, kH - 33, 200, 22);
             undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
             styleSwitch.setBounds (430, footY + 9, 140, 24);
-
-            if (skc::rack) { layoutRack(); return; }
 
             if (skc::codex)
             {
@@ -2073,7 +1834,6 @@ namespace sk::ui
                     for (int i = 0; i < nk; ++i)
                         knobs[(size_t) i]->setBounds (cxKnobs.getX() + i * kw, cxKnobs.getY(), kw, cxKnobs.getHeight());
                 }
-                if (skc::chassis) { layoutChassis(); return; }
                 const int tabW = cxPanel.getWidth() / numTabs;
                 for (int i = 0; i < numTabs; ++i)
                     tabs[(size_t) i]->setBounds (cxPanel.getX() + i * tabW, cxPanel.getY(), tabW, 28);
@@ -2100,210 +1860,6 @@ namespace sk::ui
                 page.setBounds (panelRect.getX(), tabsY + 36, panelRect.getWidth(), panelRect.getBottom() - tabsY - 36);
         }
 
-        // ---- the rack (frame 3) ----
-        static constexpr int rkModX = 48, rkModTop = 76, rkModH = 112, rkModStep = 122, rkModW = 520;
-
-        void layoutRack()
-        {
-            if (map != nullptr) map->setBounds (584, 76, 540, 340);
-            const int nk = (int) knobs.size();
-            for (int i = 0; i < nk; ++i)
-                knobs[(size_t) i]->setBounds (584 + i * (540 / nk), 436, 540 / nk, 124);
-
-            const int nm = (int) rackMods.size();
-            std::vector<Leylines::Link> links;
-            for (int i = 0; i < nm; ++i)
-            {
-                auto& m = *rackMods[(size_t) i];
-                m.rect = { rkModX, rkModTop + i * rkModStep, rkModW, rkModH };
-                const int kn = (int) m.knobs.size();
-                for (int j = 0; j < kn; ++j)
-                    m.knobs[(size_t) j]->setBounds (m.rect.getX() + 14 + j * 84, m.rect.getY() + 34, 84, 76);
-                const int gx = m.rect.getX() + 14 + kn * 84 + 8;
-                m.glass = { gx, m.rect.getY() + 40, m.rect.getRight() - 12 - gx, 64 };
-                if (i + 1 < nm)
-                    links.push_back ({ { (float) rkModX, (float) (m.rect.getY() + 84 - 60) }, { (float) rkModX, (float) (rkModTop + (i + 1) * rkModStep + 40 - 60) },
-                                      m.colour, rackMods[(size_t) i + 1]->colour });
-            }
-            if (leylines != nullptr) { leylines->setBounds (0, 60, 64, 520); leylines->setLinks (std::move (links)); }
-
-            const int tabW = 320 / juce::jmax (1, numTabs);
-            for (int i = 0; i < numTabs; ++i)
-                tabs[(size_t) i]->setBounds (rkModX + i * tabW, rkModTop, tabW, 28);
-            for (auto& page : pages)
-                page.setBounds (rkModX, rkModTop + 40, 320, 440);
-            settingsButton.setBounds (rkModX, 566, 130, 28);
-            licenseButton.setBounds (190, 568, 200, 22);
-        }
-
-        void paintRackModules (juce::Graphics& g)
-        {
-            const auto jack = [&] (float x, float y, juce::Colour c)
-            {
-                g.setColour (skc::bg.darker (0.6f));
-                g.fillEllipse (x - 8.0f, y - 8.0f, 16.0f, 16.0f);
-                g.setColour (c.interpolatedWith (skc::line, 0.4f));
-                g.drawEllipse (x - 7.5f, y - 7.5f, 15.0f, 15.0f, 1.4f);
-                g.setColour (c.withAlpha (0.85f));
-                g.fillEllipse (x - 2.5f, y - 2.5f, 5.0f, 5.0f);
-            };
-
-            if (! knobs.empty())   // the master plate under the glass
-            {
-                const auto kr = juce::Rectangle<float> (584.0f, 430.0f, 540.0f, 136.0f);
-                g.setColour (skc::panel);
-                g.fillRoundedRectangle (kr, 4.0f);
-                g.setColour (skc::border);
-                g.drawRoundedRectangle (kr.reduced (0.5f), 4.0f, 1.0f);
-                const int nk = (int) knobs.size();
-                g.setColour (skc::border);
-                for (int i = 1; i < nk; ++i)
-                {
-                    const float x = kr.getX() + kr.getWidth() * (float) i / (float) nk;
-                    for (float y = kr.getY() + 14.0f; y < kr.getBottom() - 14.0f; y += 4.0f) g.fillRect (x, y, 1.0f, 1.5f);
-                }
-            }
-
-            if (settingsOpen)
-            {
-                const auto pr = juce::Rectangle<float> ((float) rkModX, (float) rkModTop, 320.0f, 480.0f);
-                g.setColour (skc::panel);
-                g.fillRoundedRectangle (pr, 4.0f);
-                g.setColour (skc::border);
-                g.drawRoundedRectangle (pr.reduced (0.5f), 4.0f, 1.0f);
-                g.setColour (skc::brass.withAlpha (0.6f));
-                g.fillRect (rkModX, rkModTop + 28, 320, 1);
-                return;
-            }
-
-            for (const auto& mp : rackMods)
-            {
-                const auto& m = *mp;
-                const int mi = (int) (&mp - rackMods.data());
-                const auto rc = m.rect.toFloat();
-                g.setGradientFill (juce::ColourGradient (skc::panel.brighter (0.05f), rc.getX(), rc.getY(), skc::bg.interpolatedWith (skc::panel, 0.5f), rc.getX(), rc.getBottom(), false));
-                g.fillRoundedRectangle (rc, 4.0f);
-                g.setColour (grimoire::col::bone.withAlpha (0.26f));
-                g.drawRoundedRectangle (rc.reduced (0.5f), 4.0f, 1.0f);
-                g.setColour (skc::bg.darker (0.3f));   // the header strip
-                g.fillRoundedRectangle (rc.getX() + 1.0f, rc.getY() + 1.0f, rc.getWidth() - 2.0f, 32.0f, 3.0f);
-                g.setColour (grimoire::col::bone.withAlpha (0.18f));
-                g.fillRect (rc.getX() + 1.0f, rc.getY() + 33.0f, rc.getWidth() - 2.0f, 1.0f);
-
-                g.setColour (m.colour.withAlpha (0.25f));   // the LED
-                g.fillEllipse (rc.getX() + 20.0f, rc.getY() + 8.0f, 16.0f, 16.0f);
-                g.setColour (m.colour);
-                g.fillEllipse (rc.getX() + 25.0f, rc.getY() + 13.0f, 6.0f, 6.0f);
-                const auto nf = grimoire::display (16.0f).withExtraKerningFactor (0.1f);
-                g.setFont (nf);
-                g.setColour (m.colour);
-                g.drawText (skc::tr (m.name), (int) rc.getX() + 44, (int) rc.getY() + 4, 200, 24, juce::Justification::centredLeft, false);
-                const int nw = (int) juce::GlyphArrangement::getStringWidth (nf, skc::tr (m.name));
-                g.setFont (grimoire::italic (13.0f));
-                g.setColour (skc::dim);
-                g.drawText (skc::tr (m.sub), (int) rc.getX() + 44 + nw + 12, (int) rc.getY() + 4, 260, 24, juce::Justification::centredLeft, false);
-                const juce::Rectangle<float> badge (rc.getRight() - 34.0f, rc.getY() + 6.0f, 22.0f, 22.0f);
-                g.setColour (grimoire::col::bone.withAlpha (0.2f));
-                g.fillRoundedRectangle (badge, 3.0f);
-                g.setColour (grimoire::col::bone.withAlpha (0.65f));
-                g.drawRoundedRectangle (badge.reduced (0.5f), 3.0f, 1.0f);
-                g.setColour (grimoire::col::bone.brighter (0.2f));
-                g.setFont (grimoire::display (13.0f));
-                g.drawText (juce::String (mi + 1), badge, juce::Justification::centred, false);
-
-                if (m.glass.getWidth() > 50)   // the small glass
-                {
-                    const auto gr = m.glass.toFloat();
-                    g.setColour (juce::Colour (0xff09070a));
-                    g.fillRoundedRectangle (gr, 5.0f);
-                    g.saveState();
-                    g.reduceClipRegion (m.glass);
-                    paintModuleGlass (g, gr, mi);
-                    g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.55f), gr.getX(), gr.getY(), juce::Colours::transparentBlack, gr.getX(), gr.getY() + 14.0f, false));
-                    g.fillRect (gr.withHeight (14.0f));
-                    g.restoreState();
-                    g.setColour (grimoire::col::bone.withAlpha (0.3f));
-                    g.drawRoundedRectangle (gr.reduced (0.5f), 5.0f, 1.0f);
-                }
-
-                jack ((float) rkModX, rc.getY() + 40.0f, m.colour);   // the jacks on the edge
-                jack ((float) rkModX, rc.getY() + 84.0f, m.colour);
-            }
-        }
-
-        // ---- Book II chassis (frame 2) ----
-        // The pages become modules: one strip per page down the left, the open one showing its controls under its strip
-        // (scrolling if there are more than fit). Each strip has an In and an Out jack on its left edge; cables run Out -> next In.
-        static constexpr int chX = 24, chW = 302, chTop = 64, chBottom = 536, chHead = 28, chGap = 5;
-
-        void layoutChassis()
-        {
-            int y = chTop;
-            for (int i = 0; i < numTabs; ++i)
-            {
-                tabs[(size_t) i]->setBounds (chX, y, chW, chHead);
-                modTop[(size_t) i] = y;
-                y += chHead;
-                modBottom[(size_t) i] = y;
-                bodyRect[(size_t) i] = {};
-                pages[(size_t) i].setSize (chW, juce::jmax (40, pages[(size_t) i].cursor + 4));
-                if (i == activeTab)
-                {
-                    const int later = (numTabs - 1 - i) * (chHead + chGap);
-                    const int room = chBottom - y - later;   // (a gap after the card, then the strips below it, end exactly at chBottom)
-                    const int h = juce::jmax (40, room - 8);   // the open module fills what the other strips leave, so the column ends level with the knob row
-                    bodyRect[(size_t) i] = { chX, y, chW, h + 8 };
-                    viewports[(size_t) i].setBounds (chX, y + 4, chW + 8, h);   // 8 px wider than the card: the scroll bar sits in the gap, not over the controls
-                    viewports[(size_t) i].getVerticalScrollBar().setColour (juce::ScrollBar::thumbColourId, skc::line);
-                    y += h + 8;
-                    modBottom[(size_t) i] = y;
-                }
-                y += chGap;
-            }
-        }
-
-        void paintChassisModules (juce::Graphics& g)
-        {
-            // the open module's card
-            for (int i = 0; i < numTabs; ++i)
-            {
-                const auto br = bodyRect[(size_t) i].toFloat();
-                if (br.isEmpty()) continue;
-                g.setColour (skc::panel);
-                g.fillRoundedRectangle (br, 3.0f);
-                g.setColour (skc::border);
-                g.drawRoundedRectangle (br.reduced (0.5f), 3.0f, 1.0f);
-                g.setColour (juce::Colours::white.withAlpha (0.04f));
-                g.fillRect (br.getX() + 3.0f, br.getY() + 1.0f, br.getWidth() - 6.0f, 1.0f);
-            }
-            // jacks and cables (drawn under the strips' left edge, which the jacks overlap)
-            const float jx = (float) chX;
-            for (int i = 0; i < numTabs; ++i)
-            {
-                const float yIn = (float) modTop[(size_t) i] + 9.0f, yOut = (float) modBottom[(size_t) i] - 9.0f;
-                if (i < numTabs - 1)
-                {
-                    const float yn = (float) modTop[(size_t) i + 1] + 9.0f, bow = jx - 17.0f - (float) (i % 2) * 3.0f;
-                    juce::Path c;
-                    c.startNewSubPath (jx, yOut);
-                    c.cubicTo (bow, yOut + 8.0f, bow, yn - 8.0f, jx, yn);
-                    g.setColour (skc::bg);
-                    g.strokePath (c, juce::PathStrokeType (5.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-                    g.setColour ((i == activeTab || i + 1 == activeTab) ? skc::brass.withAlpha (0.85f) : skc::line);
-                    g.strokePath (c, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-                }
-                for (float y : { yIn, yOut })
-                {
-                    g.setColour (skc::bg);
-                    g.fillEllipse (jx - 7.0f, y - 7.0f, 14.0f, 14.0f);
-                    g.setColour (i == activeTab ? skc::brass : skc::border);
-                    g.drawEllipse (jx - 6.5f, y - 6.5f, 13.0f, 13.0f, 1.2f);
-                    g.setColour (i == activeTab ? skc::brass : skc::dim.withAlpha (0.6f));
-                    g.fillEllipse (jx - 2.5f, y - 2.5f, 5.0f, 5.0f);
-                }
-            }
-        }
-
         void paintCodexChrome (juce::Graphics& g)
         {
             const auto r = getLocalBounds().toFloat();
@@ -2313,29 +1869,17 @@ namespace sk::ui
                 g.fillRect (r);
                 // the glow comes up from behind the map
                 const auto glowC = skc::grimoireAccent().glow;
-                const auto glowBox = skc::rack ? juce::Rectangle<int> (584, 76, 540, 340) : cxMap;
-                g.setGradientFill (juce::ColourGradient (glowC.withAlpha (0.95f), (float) glowBox.getCentreX(), (float) glowBox.getCentreY(),
-                                                         glowC.withAlpha (0.0f), (float) glowBox.getCentreX() + 470.0f, (float) glowBox.getCentreY(), true));
+                g.setGradientFill (juce::ColourGradient (glowC.withAlpha (0.95f), (float) cxMap.getCentreX(), (float) cxMap.getCentreY(),
+                                                         glowC.withAlpha (0.0f), (float) cxMap.getCentreX() + 470.0f, (float) cxMap.getCentreY(), true));
                 g.fillRect (r);
             }
             else
                 g.fillAll (skc::bg);
 
-            if (skc::chassis || skc::rack)
-            {
-                // the chassis: one hairline plate with soft corners and a light top edge
-                g.setColour (skc::border.withAlpha (0.8f));
-                g.drawRoundedRectangle (r.reduced (5.5f), 10.0f, 1.0f);
-                g.setColour (juce::Colours::white.withAlpha (0.05f));
-                g.fillRect (16.0f, 7.0f, r.getWidth() - 32.0f, 1.0f);
-            }
-            else
-            {
             // a gilt inner frame round the whole window
             g.setColour (skc::border.withAlpha (0.7f));
             g.drawRect (r.reduced (6.5f), 1.0f);
             giltCorners (g, r.reduced (6.0f), skc::brass.withAlpha (0.8f), 18.0f, 1.5f);
-            }
 
             // the seal: the emblem inside a double ring, "II" on its rim
             const juce::Point<float> sc (42.0f, 33.0f);
@@ -2388,14 +1932,14 @@ namespace sk::ui
             g.drawText (spec.book, rib.withTrimmedRight (5.0f), juce::Justification::centred, false);
 
             // the gem-knob altar under the map
-            if (! knobs.empty() && ! skc::rack)
+            if (! knobs.empty())
             {
                 const auto kr = cxKnobs.toFloat();
                 g.setColour (skc::panel);
                 g.fillRoundedRectangle (kr, 3.0f);
                 g.setColour (skc::border);
                 g.drawRoundedRectangle (kr.reduced (0.5f), 3.0f, 1.0f);
-                if (! skc::chassis) giltCorners (g, kr.reduced (1.0f), skc::brass.withAlpha (0.7f), 9.0f, 1.2f);
+                giltCorners (g, kr.reduced (1.0f), skc::brass.withAlpha (0.7f), 9.0f, 1.2f);
                 const int nk = (int) knobs.size();
                 g.setColour (skc::border);
                 for (int i = 1; i < nk; ++i)
@@ -2404,8 +1948,6 @@ namespace sk::ui
                     for (float y = kr.getY() + 14.0f; y < kr.getBottom() - 14.0f; y += 4.0f) g.fillRect (x, y, 1.0f, 1.5f);
                 }
             }
-            if (skc::rack) { paintRackModules (g); return; }
-            if (skc::chassis) { paintChassisModules (g); return; }
             // a hairline under the bookmark tabs
             g.setColour (skc::brass.withAlpha (0.6f));
             g.fillRect (cxPanel.getX(), cxPanel.getY() + 28, cxPanel.getWidth(), 1);
@@ -2474,8 +2016,7 @@ namespace sk::ui
             if (! skc::codex) g.fillRect (panelRect.getX(), tabsY + 27, panelRect.getWidth(), 1);
 
             // footer
-            const int fy = skc::rack ? rkH - 78 : footY;   // the footer line
-            g.fillRect (20, fy, W() - 40, 1);
+            g.fillRect (20, footY, kW - 40, 1);
             g.setFont (skc::sans (11.0f));
             juce::StringArray labels, values;
             juce::String rl, rv;
@@ -2484,10 +2025,10 @@ namespace sk::ui
             for (int i = 0; i < labels.size() && x < 410; ++i)
             {
                 g.setColour (skc::dim);
-                g.drawText (labels[i], x, fy + 10, 200, 22, juce::Justification::centredLeft, false);
+                g.drawText (labels[i], x, footY + 10, 200, 22, juce::Justification::centredLeft, false);
                 const int lw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), labels[i]);
                 g.setColour (skc::text);
-                g.drawText (values[i], x + lw + 6, fy + 10, 120, 22, juce::Justification::centredLeft, false);
+                g.drawText (values[i], x + lw + 6, footY + 10, 120, 22, juce::Justification::centredLeft, false);
                 const int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), values[i]);
                 x += lw + 6 + vw + 18;
             }
@@ -2495,7 +2036,7 @@ namespace sk::ui
                 // the output format the host has given us
                 static const char* names[4] = { "STEREO", "BINAURAL", "5.1", "7.1" };
                 const juce::String fmtName = names[juce::jlimit (0, 3, proc.getOutputMode())];
-                const juce::Rectangle<float> badge (skc::rack ? 584.0f : 586.0f, (float) fy + 12.0f, 62.0f, 18.0f);
+                const juce::Rectangle<float> badge (586.0f, (float) footY + 12.0f, 62.0f, 18.0f);
                 g.setColour (skc::brass.withAlpha (0.15f));
                 g.fillRoundedRectangle (badge, 3.0f);
                 g.setColour (skc::brass);
@@ -2518,12 +2059,12 @@ namespace sk::ui
             {
                 const int vw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), rv) + 1;
                 g.setColour (skc::brass);
-                g.drawText (rv, W() - 20 - vw, fy + 10, vw, 22, juce::Justification::centredRight, false);
+                g.drawText (rv, kW - 20 - vw, footY + 10, vw, 22, juce::Justification::centredRight, false);
                 g.setColour (skc::dim);
-                g.drawText (rl, W() - 20 - vw - 126, fy + 10, 120, 22, juce::Justification::centredRight, false);
+                g.drawText (rl, kW - 20 - vw - 126, footY + 10, 120, 22, juce::Justification::centredRight, false);
             }
 
-            grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) H() - 30.0f, (float) W() - 40.0f, 18.0f), skc::dim.withAlpha (0.8f),
+            grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 30.0f, (float) kW - 40.0f, 18.0f), skc::dim.withAlpha (0.8f),
                               juce::Justification::centred);
         }
 
@@ -2549,15 +2090,6 @@ namespace sk::ui
         int numTabs = 1;
         std::array<std::unique_ptr<TextButton>, maxTabs> tabs;
         std::array<Page, maxTabs> pages;
-        std::array<juce::Viewport, maxTabs> viewports;   // chassis only: each page scrolls inside its module
-        std::vector<std::unique_ptr<RackModule>> rackMods;   // rack only
-        std::unique_ptr<Leylines> leylines;
-        TextButton settingsButton { "SETTINGS" };
-        bool settingsOpen = false;
-        int rackTab = 0;
-        std::array<int, maxTabs> modTop {}, modBottom {};
-        std::array<juce::Rectangle<int>, maxTabs> bodyRect;
-        int activeTab = 0;
         std::vector<std::unique_ptr<Knob>> knobs;
         std::vector<std::unique_ptr<juce::Component>> owned;
         std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;
@@ -2604,8 +2136,6 @@ namespace sk::ui
     template <class E, class P>
     juce::AudioProcessorEditor* makeEditor (P& p)
     {
-        auto c = std::make_unique<E> (p);
-        const int w = c->getWidth() > 0 ? c->getWidth() : Editor::kW, h = c->getHeight() > 0 ? c->getHeight() : Editor::kH;   // (a rack is larger)
-        return new ScaledEditor (p, std::move (c), w, h);
+        return new ScaledEditor (p, std::make_unique<E> (p), Editor::kW, Editor::kH);
     }
 }

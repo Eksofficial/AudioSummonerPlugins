@@ -492,8 +492,7 @@ void TonguesStage::draw (juce::Graphics& g)
     // readout
     g.setColour (P.accent);
     g.setFont (cinzel (10.0f).withExtraKerningFactor (0.3f));
-    // two short lines between the lower knobs (one 300 px line ran behind them and was cut, "OPEN AND FL...")
-    g.drawFittedText (juce::String (kLanguageBlurb[lang]).toUpperCase(), juce::Rectangle<int> ((int) c.x - 60, (int) c.y + 119, 120, 26), juce::Justification::centred, 2, 0.8f);
+    g.drawText (juce::String (kLanguageBlurb[lang]).toUpperCase(), juce::Rectangle<float> (c.x - 150.0f, c.y + 124.0f, 300.0f, 14.0f), juce::Justification::centred, false);
 
     if (set.busy())
     {

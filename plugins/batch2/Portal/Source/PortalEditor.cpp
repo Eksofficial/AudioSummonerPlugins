@@ -255,7 +255,7 @@ void PortalMap::mouseDoubleClick (const juce::MouseEvent& e)
 //==============================================================================
 PortalEditor::PortalEditor (PortalProcessor& p)
     : Editor (p, { "Por", "tal", "cross from our world into another",
-                   "PORTAL", "SPATIAL PANNER", { "CROSSING", "PORTAL", "WORLD", "OUTPUT" }, sk::ui::Emblem::portal, 2 }),   // frame 2: the Book II chassis
+                   "PORTAL", "SPATIAL PANNER", { "CROSSING", "PORTAL", "WORLD", "OUTPUT" }, sk::ui::Emblem::portal, 1 }),
       typed (p), map (p)
 {
     setMap (map);

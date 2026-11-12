@@ -709,9 +709,7 @@ namespace sk::cantrip
             drawer.setBounds (sceneRect.withBottom (kH - 30));   // (over the scene and the controls)
             about.setBounds (sceneRect);
             const int top = sceneRect.getBottom() + 10;
-            // up to three rows use 24 px pitch; a fourth would run into the footer, so four rows tighten to 19 px
-            const int pitch = rows.size() > 3 ? 19 : 24, rowH = rows.size() > 3 ? 18 : 22;
-            for (size_t i = 0; i < rows.size(); ++i) rows[i]->setBounds (16, top + (int) i * pitch, 262, rowH);
+            for (size_t i = 0; i < rows.size(); ++i) rows[i]->setBounds (16, top + (int) i * 24, 262, 22);
             big.setBounds (294, top, 170, 40);
             if (under != nullptr) under->setBounds (294, top + 48, 170, 22);
             if (underComp != nullptr) underComp->setBounds (294, top + 48, 170, 22);

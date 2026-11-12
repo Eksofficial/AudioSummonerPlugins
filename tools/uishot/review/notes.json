@@ -32,11 +32,12 @@
     "#c0503f",
     "#8e6fd4"
    ],
-   "match": "Mostly, since the Rite look pass: IM Fell English SC and Spectral, shared ground, credit line, and now the token panel, line, text and dim colours.",
+   "match": "No. Its own violet-tinted palette and Cinzel for everything.",
    "gaps": [
-    "13+ plugins, 13+ different accents (the system has one plus two group colours).",
-    "No Bypass, undo, redo or Classic | Grimoire switch; the header has a preset chip, gear and help only.",
-    "Window 560 \u00d7 612 (Conflux 1760 \u00d7 1240)."
+    "Ground #0b080c / #15101a / #3a2f3e against soot #120d0f / #1a1316 / #3a2a26.",
+    "Cinzel Bold for labels and a system monospace for values; the system keeps Cinzel for brand marks.",
+    "No Classic | Grimoire switch, credit line or Bypass, undo, redo in the header.",
+    "13 plugins, 13 accents."
    ]
   },
   "cantrip": {
@@ -121,7 +122,7 @@
    "findings": [
     [
      "polish",
-     "FIXED, not re-rendered yet: baseline stops short of the right HUD column."
+     "The highway baseline ends right against the LATENCY readout in the right HUD column."
     ],
     [
      "read",
@@ -259,7 +260,7 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: title fits and shrinks if needed."
+     "The title is clipped to \"CONFLU\": the page tabs (RITUAL, SIGILS, PERFORM, GRIMOIRE, MASTER) start before the title ends."
     ],
     [
      "read",
@@ -276,7 +277,7 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: STEREO and the credit line no longer overlap (footer up 3 px, credit on its own line). SkRite.h."
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
     ],
     [
      "polish",
@@ -284,7 +285,7 @@
     ],
     [
      "idea",
-     "Fonts, ground and now the panel, line, text and dim colours are on the Summoner UI tokens (SkRite.h); each Rite keeps its own accent. Still different from the system: no Bypass, undo, redo or Classic | Grimoire switch in the header. (Not re-rendered yet.)"
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
     ]
    ]
   },
@@ -293,15 +294,15 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: STEREO and the credit line no longer overlap (footer up 3 px, credit on its own line). SkRite.h."
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
     ],
     [
      "polish",
-     "Partly fixed, not re-rendered yet: Rite main buttons and the status line are larger (SkRite.h). MODE: ROLL and RESET ROLLS are the only two buttons; their text is small and letterspaced, harder to read than the ring labels."
+     "MODE: ROLL and RESET ROLLS are the only two buttons; their text is small and letterspaced, harder to read than the ring labels."
     ],
     [
      "idea",
-     "Fonts, ground and now the panel, line, text and dim colours are on the Summoner UI tokens (SkRite.h); each Rite keeps its own accent. Still different from the system: no Bypass, undo, redo or Classic | Grimoire switch in the header. (Not re-rendered yet.)"
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
     ]
    ]
   },
@@ -310,15 +311,15 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: STEREO and the credit line no longer overlap (footer up 3 px, credit on its own line). SkRite.h."
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
     ],
     [
      "read",
-     "Partly fixed, not re-rendered yet: Rite main buttons and the status line are larger (SkRite.h). Footer lines (the chord names) are about 8 px and dim."
+     "Footer lines (the chord names) are about 8 px and dim."
     ],
     [
      "idea",
-     "Fonts, ground and now the panel, line, text and dim colours are on the Summoner UI tokens (SkRite.h); each Rite keeps its own accent. Still different from the system: no Bypass, undo, redo or Classic | Grimoire switch in the header. (Not re-rendered yet.)"
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
     ]
    ]
   },
@@ -327,7 +328,7 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: STEREO and the credit line no longer overlap (footer up 3 px, credit on its own line). SkRite.h."
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
     ],
     [
      "polish",
@@ -335,7 +336,7 @@
     ],
     [
      "idea",
-     "Fonts, ground and now the panel, line, text and dim colours are on the Summoner UI tokens (SkRite.h); each Rite keeps its own accent. Still different from the system: no Bypass, undo, redo or Classic | Grimoire switch in the header. (Not re-rendered yet.)"
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
     ]
    ]
   },
@@ -344,15 +345,15 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: STEREO and the credit line no longer overlap (footer up 3 px, credit on its own line). SkRite.h."
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
     ],
     [
      "polish",
-     "Partly fixed, not re-rendered yet: Rite main buttons and the status line are larger (SkRite.h). The GO button is wide and plain; its label is the same size as the ring labels."
+     "The GO button is wide and plain; its label is the same size as the ring labels."
     ],
     [
      "idea",
-     "Fonts, ground and now the panel, line, text and dim colours are on the Summoner UI tokens (SkRite.h); each Rite keeps its own accent. Still different from the system: no Bypass, undo, redo or Classic | Grimoire switch in the header. (Not re-rendered yet.)"
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
     ]
    ]
   },
@@ -361,11 +362,11 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: STEREO and the credit line no longer overlap (footer up 3 px, credit on its own line). SkRite.h."
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
     ],
     [
      "idea",
-     "Fonts, ground and now the panel, line, text and dim colours are on the Summoner UI tokens (SkRite.h); each Rite keeps its own accent. Still different from the system: no Bypass, undo, redo or Classic | Grimoire switch in the header. (Not re-rendered yet.)"
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
     ]
    ]
   },
@@ -374,15 +375,15 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: STEREO and the credit line no longer overlap (footer up 3 px, credit on its own line). SkRite.h."
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
     ],
     [
      "read",
-     "Partly fixed, not re-rendered yet: Rite main buttons and the status line are larger (SkRite.h). The state buttons (SPAWN, HIT, DEATH, ATTACK LIGHT, ATTACK STRONG, IDLE) are tiny; ATTACK LIGHT and ATTACK STRONG nearly fill their cells."
+     "The state buttons (SPAWN, HIT, DEATH, ATTACK LIGHT, ATTACK STRONG, IDLE) are tiny; ATTACK LIGHT and ATTACK STRONG nearly fill their cells."
     ],
     [
      "idea",
-     "Fonts, ground and now the panel, line, text and dim colours are on the Summoner UI tokens (SkRite.h); each Rite keeps its own accent. Still different from the system: no Bypass, undo, redo or Classic | Grimoire switch in the header. (Not re-rendered yet.)"
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
     ]
    ]
   },
@@ -391,11 +392,11 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: STEREO and the credit line no longer overlap (footer up 3 px, credit on its own line). SkRite.h."
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
     ],
     [
      "idea",
-     "Fonts, ground and now the panel, line, text and dim colours are on the Summoner UI tokens (SkRite.h); each Rite keeps its own accent. Still different from the system: no Bypass, undo, redo or Classic | Grimoire switch in the header. (Not re-rendered yet.)"
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
     ]
    ]
   },
@@ -404,11 +405,11 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: STEREO and the credit line no longer overlap (footer up 3 px, credit on its own line). SkRite.h."
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
     ],
     [
      "idea",
-     "Fonts, ground and now the panel, line, text and dim colours are on the Summoner UI tokens (SkRite.h); each Rite keeps its own accent. Still different from the system: no Bypass, undo, redo or Classic | Grimoire switch in the header. (Not re-rendered yet.)"
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
     ]
    ]
   },
@@ -417,11 +418,11 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: STEREO and the credit line no longer overlap (footer up 3 px, credit on its own line). SkRite.h."
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
     ],
     [
      "idea",
-     "Fonts, ground and now the panel, line, text and dim colours are on the Summoner UI tokens (SkRite.h); each Rite keeps its own accent. Still different from the system: no Bypass, undo, redo or Classic | Grimoire switch in the header. (Not re-rendered yet.)"
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
     ]
    ]
   },
@@ -430,11 +431,11 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: STEREO and the credit line no longer overlap (footer up 3 px, credit on its own line). SkRite.h."
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
     ],
     [
      "idea",
-     "Fonts, ground and now the panel, line, text and dim colours are on the Summoner UI tokens (SkRite.h); each Rite keeps its own accent. Still different from the system: no Bypass, undo, redo or Classic | Grimoire switch in the header. (Not re-rendered yet.)"
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
     ]
    ]
   },
@@ -443,15 +444,15 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: STEREO and the credit line no longer overlap (footer up 3 px, credit on its own line). SkRite.h."
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
     ],
     [
      "bug",
-     "FIXED, not re-rendered yet: the blurb is two short lines between the lower knobs."
+     "The tablet grid of empty boxes covers the label \"OPEN AND FL...\" under the ring; the text is clipped by the tiles."
     ],
     [
      "idea",
-     "Fonts, ground and now the panel, line, text and dim colours are on the Summoner UI tokens (SkRite.h); each Rite keeps its own accent. Still different from the system: no Bypass, undo, redo or Classic | Grimoire switch in the header. (Not re-rendered yet.)"
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
     ]
    ]
   },
@@ -460,11 +461,11 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: STEREO and the credit line no longer overlap (footer up 3 px, credit on its own line). SkRite.h."
+     "The STEREO label at the bottom right is drawn on top of the credit line (\"Made by Audio Summoner...\"). Shared by every Rite: one fix in SkRite.h (move the credit left, or the STEREO tag up)."
     ],
     [
      "idea",
-     "Fonts, ground and now the panel, line, text and dim colours are on the Summoner UI tokens (SkRite.h); each Rite keeps its own accent. Still different from the system: no Bypass, undo, redo or Classic | Grimoire switch in the header. (Not re-rendered yet.)"
+     "Rite is the biggest gap from the system: violet-tinted ground (#0b080c / #15101a) instead of soot (#120d0f / #1a1316), Cinzel Bold for every label instead of IM Fell SC, and no Bypass, undo, redo or Classic | Grimoire switch. One change in SkRite.h pal() and the label font moves all 15 Rites onto the tokens, keeping each Rite's accent. Try it in the Design lab."
     ]
    ]
   },
@@ -495,7 +496,7 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: four rows now use a 19 px pitch so the last row clears the footer (SkCantrip.h)."
+     "Four control rows do not fit: the MIX row prints over the \"PRESET: GARDEN PARTY\" footer line."
     ],
     [
      "polish",
@@ -508,7 +509,7 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: four rows now use a 19 px pitch so the last row clears the footer (SkCantrip.h)."
+     "Four control rows do not fit: the LOOP row prints over the \"NO SOUND YET\" footer line."
     ],
     [
      "read",
@@ -530,7 +531,7 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: label width 108 gives a gap before the bar."
+     "PRESENCE label touches its bar (no gap) on the third row."
     ],
     [
      "read",
@@ -552,7 +553,7 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: the row label is now SEASON (the parameter name \"Season Length\" ran into the bar)."
+     "SEASON label touches its bar; the label and bar run together."
     ],
     [
      "read",
@@ -565,7 +566,7 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: wider label (108) and long values like LEATHER BOOT draw at half size. GAIT row not changed."
+     "FOOTWEAR and GAIT rows: the selector text (LEATHER BOOT, WALK OFF) runs into the arrow glyphs and the row label; the rows look broken."
     ],
     [
      "polish",
@@ -591,7 +592,7 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: credit line starts right of the button."
+     "The DELTA button at the bottom left sits on the credit line (\"...Made by Audio Summoner\")."
     ],
     [
      "read",
@@ -692,7 +693,7 @@
    "findings": [
     [
      "bug",
-     "FIXED, not re-rendered yet: signed integer overflow in hash2 (undefined behaviour) made an optimised build loop forever in the star loop; now unsigned. It renders in the harness again (not yet viewed)."
+     "The harness could not render it: BehemothScene::render stayed busy for over 60 s (CPU spent in the scene render, not waiting). Either the scene loop never ends, or it is very slow. Needs a look before anyone opens it in a DAW."
     ]
    ]
   }

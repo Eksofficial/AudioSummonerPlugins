@@ -675,7 +675,7 @@ void GauntletStage::drawNotes (juce::Graphics& g)
 void GauntletStage::drawLine (juce::Graphics& g)
 {
     const int n = lanesShown();
-    const float x0 = laneEdge (0, 1.0f) - 8.0f, x1 = juce::jmin (laneEdge (n, 1.0f) + 8.0f, 424.0f);   // stop short of the right HUD column (x 430)
+    const float x0 = laneEdge (0, 1.0f) - 8.0f, x1 = laneEdge (n, 1.0f) + 8.0f;
     const float pulse = 0.75f + 0.25f * beatPulse;
     g.setColour (pal.gold.withAlpha (0.12f * pulse + 0.15f * ascAmt));
     g.fillRect (x0, kLineY - 2.5f, x1 - x0, 5.0f);
@@ -1118,24 +1118,15 @@ void GauntletRunPanel::paint (juce::Graphics& g)
 GauntletEditor::GauntletEditor (GauntletProcessor& p)
     : Editor (p, { "Gaunt", "let", "a rhythm run on your own track",
                    "GAUNTLET", "A RHYTHM RUN ON YOUR OWN TRACK",
-                   { "CHART", "WISP", "FIRE", "OUT" }, sk::ui::Emblem::rune, 3, "THE RACK" }),   // frame 3: the rack
+                   { "CHART", "WISP", "FIRE", "OUT" }, sk::ui::Emblem::rune, 1 }),
       typed (p), stage (p)
 {
     setMap (stage);
 
-    // the rack: one module per lane (what it hears, where, its own character, how much), and the master knobs under the highway
-    {
-        const auto wisp = addModule ("WISP", "echo throws, from the highs", juce::Colour (0xffe8dfcd));
-        moduleKnob (wisp, pSensWisp, "Sensitivity");  moduleKnob (wisp, pEdgeWisp, "Above");  moduleKnob (wisp, pRcFeedback, "Feedback");  moduleKnob (wisp, pRcMix, "Mix");
-        const auto well = addModule ("WELL", "a sweep on what is held", juce::Colour (0xffc9a46a));
-        moduleKnob (well, pSensWell, "Sensitivity");  moduleKnob (well, pEdgeWell, "Above");  moduleKnob (well, pFsDepth, "Depth");  moduleKnob (well, pFsMix, "Mix");
-        const auto brazier = addModule ("BRAZIER", "heat from the lows", juce::Colour (0xffd9622e));
-        moduleKnob (brazier, pSensBrazier, "Sensitivity");  moduleKnob (brazier, pEdgeBrazier, "Below");  moduleKnob (brazier, pCdHeat, "Heat");  moduleKnob (brazier, pCdMix, "Mix");
-        const auto bones = addModule ("BONES", "stutter from the mids", juce::Colour (0xffc0503f));
-        moduleKnob (bones, pSensBones, "Sensitivity");  moduleKnob (bones, pEdgeBones, "Around");  moduleKnob (bones, pDcSmooth, "Smooth");  moduleKnob (bones, pDcMix, "Mix");
-    }
-    knob (pSkill, "Familiar");
-    knob (pWidth, "Width");
+    knob (pRcMix, "Wisp");
+    knob (pFsMix, "Well");
+    knob (pCdMix, "Brazier");
+    knob (pDcMix, "Bones");
     knob (pMix, "Dry/Wet");
     knob (pOutput, "Output");
 
@@ -1203,71 +1194,4 @@ void GauntletEditor::footer (juce::StringArray& labels, juce::StringArray& value
     labels.add ("LATENCY"); values.add (have ? juce::String (juce::roundToInt (v.latency * 1000.0 / sr)) + " ms" : "-");
     rightLabel = "LANES";
     rightValue = "4";
-}
-
-// The small glass of each lane module: a picture of what the lane does (drawn from its own knobs).
-void GauntletEditor::paintModuleGlass (juce::Graphics& g, juce::Rectangle<float> r, int mod)
-{
-    const auto in = r.reduced (8.0f, 8.0f);
-    const auto amount = [this] (int pi) { const auto& i = typed.info (pi); return juce::jlimit (0.0f, 1.0f, (typed.getParam (pi) - i.lo) / juce::jmax (1.0e-6f, i.hi - i.lo)); };
-    static const juce::uint32 cols[4] = { 0xffe8dfcd, 0xffc9a46a, 0xffd9622e, 0xffc0503f };
-    const juce::Colour c (cols[juce::jlimit (0, 3, mod)]);
-    juce::Path p;
-    switch (mod)
-    {
-        case 0:   // echoes: each throw is quieter than the last (feedback)
-        {
-            const float fb = amount (pRcFeedback) * 0.85f + 0.1f;
-            float a = 1.0f;
-            for (int k = 0; k < 6; ++k)
-            {
-                const float x = in.getX() + in.getWidth() * (0.06f + 0.16f * (float) k);
-                g.setColour (c.withAlpha (0.35f + 0.6f * a));
-                g.fillRoundedRectangle (x, in.getBottom() - in.getHeight() * a, 5.0f, in.getHeight() * a, 2.0f);
-                a *= fb;
-            }
-            break;
-        }
-        case 1:   // a sweep (depth)
-        {
-            const float d = amount (pFsDepth);
-            p.startNewSubPath (in.getX(), in.getBottom());
-            for (int k = 0; k <= 24; ++k)
-            {
-                const float t = (float) k / 24.0f;
-                p.lineTo (in.getX() + t * in.getWidth(), in.getBottom() - in.getHeight() * (0.2f + 0.7f * d * std::sin (t * juce::MathConstants<float>::pi * 1.4f + 0.4f) * 0.5f + 0.35f * t));
-            }
-            g.setColour (c);
-            g.strokePath (p, juce::PathStrokeType (2.0f));
-            break;
-        }
-        case 2:   // heat: a bump that grows with the heat tier
-        {
-            const float h = 0.25f + 0.7f * amount (pCdHeat);
-            p.startNewSubPath (in.getX(), in.getBottom());
-            p.cubicTo (in.getX() + in.getWidth() * 0.3f, in.getBottom(), in.getX() + in.getWidth() * 0.3f, in.getBottom() - in.getHeight() * h,
-                       in.getCentreX(), in.getBottom() - in.getHeight() * h);
-            p.cubicTo (in.getX() + in.getWidth() * 0.7f, in.getBottom() - in.getHeight() * h, in.getX() + in.getWidth() * 0.7f, in.getBottom(), in.getRight(), in.getBottom());
-            g.setColour (c.withAlpha (0.18f));
-            g.fillPath (p);
-            g.setColour (c);
-            g.strokePath (p, juce::PathStrokeType (2.0f));
-            break;
-        }
-        default:  // stutter: a gate
-        {
-            p.startNewSubPath (in.getX(), in.getBottom());
-            const float hs[6] = { 0.9f, 0.0f, 0.6f, 0.0f, 0.8f, 0.3f };
-            for (int k = 0; k < 6; ++k)
-            {
-                const float x0 = in.getX() + in.getWidth() * (float) k / 6.0f, x1 = in.getX() + in.getWidth() * (float) (k + 1) / 6.0f;
-                const float y = in.getBottom() - in.getHeight() * (hs[k] > 0.0f ? hs[k] : 0.0f);
-                p.lineTo (x0, y);
-                p.lineTo (x1, y);
-            }
-            g.setColour (c);
-            g.strokePath (p, juce::PathStrokeType (2.0f));
-            break;
-        }
-    }
 }

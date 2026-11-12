@@ -25,77 +25,47 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.0 | Gauntlet | 1.9.0 |
-| Upmix71 | 1.4.0 | Castbound | 1.6.0 |
-| Matterize | 1.3.2 | Leviathan | 1.8.0 |
-| Warband | 1.6.0 | Loot | 1.5.0 |
-| Beastiary | 1.5.0 | Lich | 1.10.0 |
+| QuickSolo71 | 1.3.0 | Gauntlet | 1.7.0 |
+| Upmix71 | 1.4.0 | Castbound | 1.5.0 |
+| Matterize | 1.3.1 | Leviathan | 1.7.0 |
+| Warband | 1.6.0 | Loot | 1.4.0 |
+| Beastiary | 1.5.0 | Lich | 1.9.0 |
 | Siegecraft | 1.12.0 | | |
-| Haunt | 1.4.0 | Portal | 1.7.0 |
-| Incant | 1.3.0 | Gnomicide | 1.5.1 |
+| Haunt | 1.4.0 | Portal | 1.6.0 |
+| Incant | 1.3.0 | Gnomicide | 1.5.0 |
 | Hearth | 1.5.0 | Mimic | 1.7.0 |
 | Weathercaller | 1.4.0 | Bonecrawl | 1.8.0 |
 | | | ItsComing | 1.3.0 |
-| | | GoblinGate | 1.4.1 |
+| | | GoblinGate | 1.4.0 |
 | | | Bramble | 1.2.0 |
 | | | Polymorph | 1.9.0 |
 | Descent | 1.4.0 | SirLongbody | 1.4.0 |
-| Legion | 2.6.0 | Corruption | 1.6.2 |
-| Inferno | 1.4.0 | Congregation | 1.7.1 |
-| Liturgy | 1.3.0 | Ono | 1.5.1 |
-| Harbinger | 1.7.0 | Grindstone | 1.5.1 |
-| | | Tongues | 1.5.1 |
-| | | Ouroboros | 1.6.1 |
-| | | Farcall | 1.7.1 |
-| | | Penrose | 1.4.1 |
-| | | Changeling | 1.5.1 |
-| | | Wayfarer | 1.2.1 |
+| Legion | 2.6.0 | Corruption | 1.5.0 |
+| Inferno | 1.4.0 | Congregation | 1.6.0 |
+| Liturgy | 1.3.0 | Ono | 1.4.0 |
+| Harbinger | 1.7.0 | Grindstone | 1.4.0 |
+| | | Tongues | 1.4.0 |
+| | | Ouroboros | 1.5.0 |
+| | | Farcall | 1.6.0 |
+| | | Penrose | 1.3.0 |
+| | | Changeling | 1.4.0 |
+| | | Wayfarer | 1.2.0 |
 | | | Alembic | 1.2.0 |
 | | | Distance | 1.2.0 |
-| | | Quarrel | 1.6.1 |
-| | | Plate | 1.5.1 |
-| | | Undercroft | 1.4.1 |
-| | | Conflux | 1.10.1 |
-| | | Vessel | 1.4.1 |
-| DownmixCheck | 1.2.0 | Behemoth | 1.7.1 |
-| Loudmark | 1.3.0 | Sporedom | 1.3.1 |
+| | | Quarrel | 1.5.0 |
+| | | Plate | 1.4.0 |
+| | | Undercroft | 1.3.0 |
+| | | Conflux | 1.9.0 |
+| | | Vessel | 1.3.0 |
+| DownmixCheck | 1.2.0 | Behemoth | 1.7.0 |
+| Loudmark | 1.3.0 | Sporedom | 1.3.0 |
 | Masonry | 1.5.0 | | |
 | Hollow | 1.3.0 | | |
-| Pan71 | 1.2.0 | Sieve | 1.5.2 |
+| Pan71 | 1.2.0 | Sieve | 1.5.0 |
 | Conjure | 1.7.0 | | |
 
 ## Changelog
 Newest first.
-
-### The rack, frame 3 (Gauntlet 1.9.0) (2026-11-12, pushed; rendered in the harness, not auditioned)
-- New opt-in frame in `SkUI.h` (`EditorSpec::frame = 3`, 1140 x 680, always Dusk): the plugin is a rack. `addModule (name, sub, colour)` and `moduleKnob (module, param, label)` give one row per module (header with LED, name and slot number, four sigil knobs in the module's colour, a small glass drawn by the plugin's `paintModuleGlass`); the map is the big glass on the right with the master knobs under it; the old pages (tabs) sit behind a SETTINGS button.
-- **Leylines** instead of cables: from each module's Out jack to the next module's In jack a glow, a dark bed and a coloured core (the two modules' colours) carry motes of light that flow down it, faster and brighter with the sound, standing still with animation off.
-- Power, M and S are not drawn: they need a parameter behind each.
-- **Gauntlet 1.9.0**: four lane modules (Wisp, Well, Brazier, Bones: Sensitivity, band, character, Mix) with a small glass each; Familiar, Width, Dry/Wet and Output under the highway; the old CHART, WISP, FIRE and OUT pages behind SETTINGS. Frames 0 to 2 are unchanged.
-
-### Book II chassis (Gauntlet 1.8.0, Castbound 1.6.0, Leviathan 1.8.0, Lich 1.10.0, Loot 1.5.0, Portal 1.7.0) (2026-11-12, pushed; rendered in the harness, not auditioned)
-- Book II is rebuilt as a chassis (`EditorSpec::frame = 2`, opt-in in `SkUI.h`, always Dusk): the bookmark tabs become module strips down the left, each with an In and an Out jack on its edge and cables between them; the open module shows its controls under its strip (scrolling if they do not fit) and fills the column down to the knob row. The map is the glass (a hairline edge with a shadow falling in from the top and left). The gilt frame and corners are gone: a hairline plate. Same sigil knobs, fonts and colours as the other plugins; the Classic | Grimoire switch is hidden (not saved: the choice for other plugins is left alone).
-- Pages, parameters and presets unchanged. Frames 0 and 1 (war table, Codex) are untouched. Design: `docs/BOOK_II_REDESIGN.md`.
-
-### UI review: design calls (2026-11-11, pushed; not built or auditioned yet)
-- **Sieve 1.5.2**: the empty picture before any sound shows a faint example (a hump taken out, a ring lifted) and "PLAY SOUND TO SEE IT WORK".
-- **Corruption 1.6.2**: the sun is a little softer (bone darkened by 28%).
-- Decided against, with reasons (docs/UI_REVIEW.md): Vessel axis marks (the surface has no defined dB scale, so a label would be wrong), Wayfarer ground texture (the ground is already textured; the black band in the render is the first frame before the scene is built), Legion 8 tabs (kept as eight, see below), Portal's primary button (kit-wide change), Leviathan page balance.
-
-### Descent out of the build (2026-11-11)
-- Descent is no longer built: its include is gone from `CMakeLists.txt`, its input and job from `build-batch3.yml`, its line from `Common/descriptions.cmake` and `docs/DAW_SETUP.md`. The source stays in `plugins/batch3/Descent` (version stays 1.2.2).
-
-### UI review fixes 2 (2026-11-11, pushed; not built or auditioned yet)
-- **Behemoth 1.7.1**: fixed a hang in the scene render. `hash2` multiplied signed ints (overflow, undefined behaviour); an optimised build never left the star loop. It now uses unsigned arithmetic (same values).
-- **Rites (Changeling 1.5.1, Conflux 1.10.1, Congregation 1.7.1, Corruption 1.6.1, Farcall 1.7.1, Grindstone 1.5.1, Ono 1.5.1, Ouroboros 1.6.1, Penrose 1.4.1, Plate 1.5.1, Quarrel 1.6.1, Tongues 1.5.1, Undercroft 1.4.1, Vessel 1.4.1)**: `SkRite.h`: main buttons 12.5 px with less tracking (were 11.5), the status line 11 px (was 10).
-- **Conflux**: the title fits and shrinks instead of hiding behind the tabs (it showed as "CONFLU"). **Tongues**: the language blurb is two short lines between the lower knobs instead of one long line behind them.
-- **Matterize 1.3.2**: the credit line starts right of the Delta button.
-- **Gauntlet 1.7.1**: the highway baseline stops at x 424, short of the right HUD column.
-
-### UI review fixes (2026-11-11, pushed; not built or auditioned yet)
-Found with renders of every editor (tools/uishot, docs/UI_REVIEW.md).
-- **Rites (Changeling 1.5.0, Conflux 1.10.0, Congregation 1.7.0, Corruption 1.6.0, Farcall 1.7.0, Grindstone 1.5.0, Ono 1.5.0, Ouroboros 1.6.0, Penrose 1.4.0, Plate 1.5.0, Quarrel 1.6.0, Tongues 1.5.0, Undercroft 1.4.0, Vessel 1.4.0)**: the STEREO tag no longer sits on the credit line (footer moved up 3 px; the credit has its own line under it). The shared palette moves to the Summoner UI tokens: panel #1a1316 (bg-raised), line #3a2a26, text #e8dfcd (fg), dim #a8977c (muted). Each Rite keeps its own accent. `SkRite.h` only.
-- **Cantrips (Gnomicide 1.5.1, GoblinGate 1.4.1, Sieve 1.5.1, Sporedom 1.3.1, Wayfarer 1.2.1)**: kit `SkCantrip.h`: four control rows now use a 19 px pitch so the fourth no longer prints over the footer (three rows are unchanged; Gnomicide and GoblinGate have four). Sieve: PRESENCE has a gap before its bar. Sporedom: the season row says SEASON instead of running "Season Length" into the bar. Wayfarer: the Surface, Footwear rows have a wider label and a long value (LEATHER BOOT) is drawn at half size.
 
 ### Review pass 2 (2026-11-11, not built or auditioned yet)
 - **Warband 1.6.0**: a small sigil beside the preset name in the preset bar and in its menu, different for every preset (Matterize's idea, now shared; Sigil from SkSigil.h, drawn by SkSigilUI.h). Syntax-checked only.

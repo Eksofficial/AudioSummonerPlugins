@@ -58,9 +58,3 @@ foreach(l ${ROOT_LINES})
         uishot_add(${CMAKE_MATCH_2} ${CMAKE_MATCH_1})
     endif()
 endforeach()
-
-# A sheet of the stone and bronze controls, no plugin involved: uishot_StoneSheet <out_dir>
-add_executable(uishot_StoneSheet stonesheet.cpp)
-target_compile_definitions(uishot_StoneSheet PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1)
-target_include_directories(uishot_StoneSheet PRIVATE ${ROOT}/Common/Source/SummonerKit)
-target_link_libraries(uishot_StoneSheet PRIVATE AudioSummonerCommon juce::juce_audio_utils juce::juce_recommended_config_flags)
