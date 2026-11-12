@@ -335,27 +335,43 @@ namespace
         const auto gold = skc::brass, dimGold = skc::brass.withAlpha (0.45f);
         constexpr float halfPi = juce::MathConstants<float>::halfPi;
 
+        // every parameter on the card moves something; all deterministic (a fixed hash, no random state)
+        auto n01 = [&p] (int idx) { const auto& in = p.info (idx); return juce::jlimit (0.0f, 1.0f, (p.getParam (idx) - in.lo) / (in.hi - in.lo)); };
+        auto hsh = [] (int i, float seed) { const float v = std::sin ((float) i * 12.9898f + seed) * 43758.5453f; return v - std::floor (v); };
+
         switch (which)
         {
-            case 0:   // eyes: one pair per creature (up to nine)
+            case 0:   // the pack: Pack Size = how many pairs of eyes, Size = how big, Throat = how tall, Variety = how unequal
             {
-                static const float pos[9][2] = { { 20, 30 }, { 48, 16 }, { 75, 32 }, { 102, 14 }, { 128, 30 }, { 60, 38 }, { 112, 38 }, { 35, 10 }, { 90, 40 } };
-                const int n = juce::jlimit (1, 9, juce::roundToInt (p.getParam (pPack)));
+                const int n = juce::jlimit (1, 32, juce::roundToInt (p.getParam (pPack)));
+                const float sz = 0.6f + 0.9f * n01 (pSize);
+                const float tall = 1.0f + 0.9f * (n01 (pThroat) - 0.5f) * 2.0f * 0.5f;
+                const float var = n01 (pVariety);
+                const float crowd = n > 12 ? 0.75f : 1.0f;
                 for (int i = 0; i < n; ++i)
                 {
+                    const float x = 10.0f + hsh (i, 1.0f) * 130.0f, y = 7.0f + hsh (i, 7.0f) * 32.0f;
+                    const float k = sz * crowd * (1.0f + var * 0.8f * (hsh (i, 3.0f) * 2.0f - 1.0f));
+                    const float rw = 1.8f * k, rh = rw * tall, gap = 4.0f * k;
                     g.setColour (skc::spark.withAlpha (0.5f + 0.2f * (float) (i % 3)));
-                    g.fillEllipse (pos[i][0] - 4.0f - 1.8f, pos[i][1] - 1.8f, 3.6f, 3.6f);
-                    g.fillEllipse (pos[i][0] + 4.0f - 1.8f, pos[i][1] - 1.8f, 3.6f, 3.6f);
+                    g.fillEllipse (x - gap - rw, y - rh, rw * 2.0f, rh * 2.0f);
+                    g.fillEllipse (x + gap - rw, y - rh, rw * 2.0f, rh * 2.0f);
                 }
                 break;
             }
-            case 1:   // jagged teeth, sharper with Hunger
+            case 1:   // jagged teeth: Hunger = sharper and more of them, Vibrato = the line wavers, Reaction = ragged, uneven
             {
-                const float amp = 5.0f + 6.0f * p.getParam (pHunger) / 100.0f;
+                const float hu = n01 (pHunger), wob = n01 (pWobble), rag = n01 (pReaction);
+                const float amp = 4.0f + 7.0f * hu;
+                const int segs = 8 + juce::roundToInt (8.0f * hu);
+                const float dx = 120.0f / (float) segs;
                 juce::Path z;
-                for (int i = 0; i <= 10; ++i)
+                for (int i = 0; i <= segs; ++i)
                 {
-                    const float x = 10.0f + 12.0f * (float) i, y = 26.0f + ((i % 2) ? amp : -amp);
+                    const float jx = (i == 0 || i == segs) ? 0.0f : (hsh (i, 2.0f) - 0.5f) * dx * 0.8f * rag;
+                    const float a = amp * (1.0f - 0.6f * rag * hsh (i, 5.0f));
+                    const float x = 10.0f + dx * (float) i + jx;
+                    const float y = 26.0f + ((i % 2) ? a : -a) + 3.0f * wob * std::sin ((float) i * 0.9f + 0.5f);
                     if (i == 0) z.startNewSubPath (x, y); else z.lineTo (x, y);
                 }
                 g.setColour (dimGold);
@@ -364,25 +380,50 @@ namespace
                 g.strokePath (z, juce::PathStrokeType (1.4f, juce::PathStrokeType::mitered));
                 break;
             }
-            case 2:   // the orbit: rings and six dots, closer or further with Distance, turned by Prowl
-            {
+            case 2:   // the orbit: Distance = ring size, Depth = dots scatter inward, Prowl = turn and trailing arcs,
+            {         // Follow = the tightening ring, Move Time = ghosts lagging behind the leader
                 const float f = 0.5f + 0.5f * std::sqrt (juce::jlimit (0.0f, 1.0f, (p.getParam (pDistance) - 1.0f) / 119.0f));
+                const float dep = n01 (pDepth), pr = n01 (pProwl), fo = n01 (pFollow), gl = n01 (pGlide);
                 g.setColour (dimGold);
                 g.drawEllipse (75.0f - 58.0f, 25.0f - 17.5f, 116.0f, 35.0f, 1.0f);
                 g.drawEllipse (75.0f - 30.0f, 25.0f - 10.0f, 60.0f, 20.0f, 1.0f);
+                const float rf = f * (1.0f - 0.45f * fo);
+                g.setColour (skc::rust.withAlpha (0.15f + 0.6f * fo));
+                g.drawEllipse (75.0f - 58.0f * rf, 25.0f - 17.5f * rf, 116.0f * rf, 35.0f * rf, 1.0f);
                 g.setColour (skc::text);
                 g.fillEllipse (72.0f, 22.0f, 6.0f, 6.0f);
-                g.setColour (skc::rust);
-                const float ph = p.getParam (pProwl) * 0.006f;
+                const float ph = pr * 0.6f;
+                auto at = [&] (int k, float a) { const float r = f * (1.0f - 0.35f * dep * hsh (k, 9.0f));
+                                                 return juce::Point<float> (75.0f + 58.0f * r * std::cos (a), 25.0f + 17.5f * r * std::sin (a)); };
                 for (int k = 0; k < 6; ++k)
                 {
                     const float a = (float) k / 6.0f * juce::MathConstants<float>::twoPi + ph;
-                    g.fillEllipse (75.0f + 58.0f * f * std::cos (a) - 2.4f, 25.0f + 17.5f * f * std::sin (a) - 2.4f, 4.8f, 4.8f);
+                    const auto d = at (k, a);
+                    if (pr > 0.03f)
+                    {
+                        juce::Path tr;
+                        for (int j = 0; j <= 4; ++j)
+                        {
+                            const auto q = at (k, a - pr * 0.8f * (float) j / 4.0f);
+                            if (j == 0) tr.startNewSubPath (q); else tr.lineTo (q);
+                        }
+                        g.setColour (skc::rust.withAlpha (0.45f));
+                        g.strokePath (tr, juce::PathStrokeType (1.0f));
+                    }
+                    g.setColour (skc::rust);
+                    g.fillEllipse (d.x - 2.4f, d.y - 2.4f, 4.8f, 4.8f);
+                }
+                for (int j = 1; j <= 3; ++j)   // ghosts of the leader, further back with a longer Move Time
+                {
+                    const auto q = at (0, ph - gl * 0.5f * (float) j);
+                    g.setColour (skc::dim.withAlpha (0.55f - 0.15f * (float) j));
+                    g.fillEllipse (q.x - 2.0f, q.y - 2.0f, 4.0f, 4.0f);
                 }
                 break;
             }
-            case 3:   // arches
+            case 3:   // arches: Decay = how big the room, Reverb = how many echoes and how strong, Air Damping = how fast they fade and dull
             {
+                const float rv = n01 (pReverb), dn = std::sqrt (n01 (pDecay)), air = n01 (pAir);
                 auto arch = [&] (float cx, float baseY, float topY, float rx, float ry, juce::Colour col)
                 {
                     juce::Path a;
@@ -393,29 +434,51 @@ namespace
                     g.setColour (col);
                     g.strokePath (a, juce::PathStrokeType (1.0f));
                 };
-                arch (50.0f, 44.0f, 26.0f, 22.0f, 22.0f, gold);
-                arch (50.0f, 44.0f, 30.0f, 10.0f, 12.0f, dimGold);
-                arch (102.0f, 44.0f, 30.0f, 20.0f, 20.0f, skc::brass.withAlpha (0.25f + 0.4f * p.getParam (pReverb) / 100.0f));
+                const float rx = 11.0f + 11.0f * dn, leg = 14.0f + 6.0f * dn;
+                arch (40.0f, 44.0f, 44.0f - leg, rx, rx, gold.withAlpha (1.0f - 0.45f * air));
+                arch (40.0f, 44.0f, 44.0f - leg + 4.0f, rx * 0.45f, rx * 0.55f, dimGold);
+                const int echoes = 2 + juce::roundToInt (2.0f * dn);
+                for (int i = 0; i < echoes; ++i)
+                {
+                    const float er = (8.0f + 4.5f * (float) i) * (0.7f + 0.3f * dn);
+                    const float al = (0.12f + 0.7f * rv) * juce::jmax (0.0f, 1.0f - (0.12f + 0.25f * air) * (float) i * (float) i * 0.5f - 0.08f * (float) i);
+                    arch (108.0f, 44.0f, 44.0f - 10.0f, er, er, skc::brass.withAlpha (juce::jlimit (0.0f, 1.0f, al)));
+                }
                 break;
             }
-            default:  // the wolf and the moon
-            {
-                g.setColour (gold);
-                g.drawEllipse (104.0f - 9.0f, 16.0f - 9.0f, 18.0f, 18.0f, 1.0f);
+            default:  // the wolf and the moon: Level = moon size, Width = how far the howl fans, Dry = how solid the wolf,
+            {         // Ceiling = a lid that clips the howl and the moon
+                const float lv = n01 (pLevel), wd = n01 (pWidth), dry = n01 (pDry), cl = n01 (pCeiling);
+                const float ceilY = 1.0f + 10.0f * (1.0f - cl);
+                const float mr = 5.0f + 5.0f * lv;
+                if (cl < 0.995f)
+                {
+                    g.setColour (skc::rust.withAlpha (0.55f));
+                    const float dashes[] = { 3.0f, 3.0f };
+                    g.drawDashedLine (juce::Line<float> (58.0f, ceilY, 146.0f, ceilY), dashes, 2, 1.0f);
+                }
+                {
+                    juce::Graphics::ScopedSaveState ss (g);
+                    g.reduceClipRegion (juce::Rectangle<int> (0, juce::roundToInt (ceilY), 150, 46));
+                    g.setColour (gold.withAlpha (0.4f + 0.6f * lv));
+                    g.drawEllipse (104.0f - mr, 16.0f - mr, mr * 2.0f, mr * 2.0f, 1.0f);
+                    const float sx = 0.35f + 0.65f * wd, hy = 0.6f + 0.4f * wd;
+                    const auto howl = juce::AffineTransform::scale (sx, hy, 62.0f, 20.0f);
+                    juce::Path h1, h2;
+                    h1.startNewSubPath (66, 14); h1.quadraticTo (74, 10, 80, 16);
+                    h2.startNewSubPath (68, 8);  h2.quadraticTo (82, 0, 94, 10);
+                    g.setColour (skc::spark.withAlpha (1.0f - 0.5f * dry));
+                    g.strokePath (h1, juce::PathStrokeType (1.0f), howl);
+                    g.setColour (skc::spark.withAlpha (0.6f * (1.0f - 0.5f * dry)));
+                    g.strokePath (h2, juce::PathStrokeType (1.0f), howl);
+                }
                 juce::Path w;
                 w.startNewSubPath (30, 44); w.lineTo (36, 22); w.lineTo (46, 14); w.lineTo (58, 18); w.lineTo (56, 26);
                 w.lineTo (62, 30); w.lineTo (56, 34); w.lineTo (58, 44); w.closeSubPath();
                 g.setColour (skc::bg.darker (0.4f));
                 g.fillPath (w);
-                g.setColour (gold);
-                g.strokePath (w, juce::PathStrokeType (1.0f));
-                juce::Path h1, h2;
-                h1.startNewSubPath (66, 14); h1.quadraticTo (74, 10, 80, 16);
-                h2.startNewSubPath (68, 8);  h2.quadraticTo (82, 0, 94, 10);
-                g.setColour (skc::spark);
-                g.strokePath (h1, juce::PathStrokeType (1.0f));
-                g.setColour (skc::spark.withAlpha (0.6f));
-                g.strokePath (h2, juce::PathStrokeType (1.0f));
+                g.setColour (gold.withAlpha (0.35f + 0.65f * dry));
+                g.strokePath (w, juce::PathStrokeType (1.0f + dry));
                 break;
             }
         }

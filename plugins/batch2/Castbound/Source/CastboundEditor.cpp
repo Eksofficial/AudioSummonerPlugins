@@ -67,83 +67,142 @@ namespace
         { const auto p = at (x, y); g.drawEllipse (p.x - rx * sx, p.y - ry * sy, rx * 2.0f * sx, ry * 2.0f * sy, w); }
     };
 
-    void artCharge (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c)
+    // Every picture reads the card's parameters live (pv (index) = the current value) and is deterministic:
+    // the same values always draw the same picture.
+    using PV = std::function<float (int)>;
+
+    float norm (float v, float lo, float hi) { return juce::jlimit (0.0f, 1.0f, (v - lo) / (hi - lo)); }
+
+    // Charge (level, time): grains gather in a spiral; more charge = more, bigger, brighter grains and a fuller core;
+    // a longer charge pulls the spiral in tighter
+    void artCharge (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c, const PV& pv)
     {
         const Art a (box);
-        g.setColour (c);
-        a.ring (g, 75, 23, 5, 5);
-        for (int i = 0; i < 8; ++i)
+        const float lv = pv (pCharge) / 100.0f, tn = std::sqrt (norm (pv (pChargeTime), 0.1f, 4.0f));
+        const int n = 4 + (int) std::lround (lv * 14.0f);
+        const float R = 38.0f - 16.0f * tn;
+        g.setColour (c.withAlpha (0.3f + 0.7f * lv));
+        a.ring (g, 75, 23, 3.0f + 4.0f * lv, 3.0f + 4.0f * lv, 1.0f + 0.6f * lv);
+        for (int i = 0; i < n; ++i)
         {
-            const float t = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
-            a.dot (g, 75.0f + 32.0f * std::cos (t), 23.0f + 17.0f * std::sin (t), 1.8f);
+            const float u = (float) i / (float) n;
+            const float t = u * juce::MathConstants<float>::twoPi * 1.5f;
+            const float k = 1.0f - 0.4f * u;
+            g.setColour (c.withAlpha ((0.25f + 0.75f * lv) * (1.0f - 0.35f * u)));
+            a.dot (g, 75.0f + R * k * std::cos (t), 23.0f + R * 0.55f * k * std::sin (t), 1.0f + 1.2f * lv);
         }
     }
 
-    void artCast (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c)
+    // Cast (level), Pitch, Power: the rays are longer and thicker with Power, brighter with the level, more and finer
+    // with a higher Pitch; the core swells with the level
+    void artCast (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c, const PV& pv)
     {
         const Art a (box);
-        g.setColour (c);
-        for (int i = 0; i < 8; ++i)
+        const float lv = pv (pCast) / 100.0f, pw = pv (pPower) / 100.0f, pt = norm (pv (pPitch), -24.0f, 12.0f);
+        const int n = 6 + (int) std::lround (pt * 10.0f);
+        const float len = 14.0f + 26.0f * pw;
+        g.setColour (c.withAlpha (0.25f + 0.75f * lv));
+        for (int i = 0; i < n; ++i)
         {
-            const float t = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
-            g.drawLine (juce::Line<float> (a.at (75.0f + 8.0f * std::cos (t), 23.0f + 8.0f * std::sin (t)), a.at (75.0f + 28.0f * std::cos (t), 23.0f + 17.0f * std::sin (t))), 1.1f);
+            const float t = ((float) i + 0.5f) / (float) n * juce::MathConstants<float>::twoPi;
+            const float cs = std::cos (t), sn = std::sin (t);
+            g.drawLine (juce::Line<float> (a.at (75.0f + 7.0f * cs, 23.0f + 7.0f * sn), a.at (75.0f + len * cs, 23.0f + len * 0.6f * sn)), (1.7f - 0.7f * pt) * (0.7f + 0.8f * pw));
         }
-        a.dot (g, 75, 23, 5);
+        g.setColour (c.withAlpha (0.4f + 0.6f * lv));
+        a.dot (g, 75, 23, 2.0f + 4.0f * lv);
     }
 
-    void artFlight (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c)
+    // Projectile (level), Time, Curve: the arc bends up or down with the Curve (flat at 0) and runs longer with the Time;
+    // the level sets the orb's size and the weight of the trail
+    void artFlight (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c, const PV& pv)
     {
         const Art a (box);
+        const float lv = pv (pFlight) / 100.0f, tn = norm (pv (pFlightTime), 0.1f, 3.0f), cv = pv (pCurve) / 100.0f;
+        const float x0 = 16.0f, y0 = 36.0f, x1 = x0 + 118.0f * (0.35f + 0.65f * tn), y1 = 30.0f;
         juce::Path p, dashed;
-        p.startNewSubPath (a.at (16, 38));
-        p.quadraticTo (a.at (75, -8), a.at (134, 30));
+        p.startNewSubPath (a.at (x0, y0));
+        p.quadraticTo (a.at ((x0 + x1) * 0.5f, (y0 + y1) * 0.5f - 52.0f * cv), a.at (x1, y1));
         const float dashes[] = { 3.0f, 4.0f };
-        juce::PathStrokeType (1.1f).createDashedStroke (dashed, p, dashes, 2);
-        g.setColour (c);
+        juce::PathStrokeType (0.8f + 1.6f * lv).createDashedStroke (dashed, p, dashes, 2);
+        g.saveState();
+        g.reduceClipRegion (box.toNearestInt());
+        g.setColour (c.withAlpha (0.4f + 0.6f * lv));
         g.fillPath (dashed);
-        a.dot (g, 134, 30, 4);
+        a.dot (g, x1, y1, 1.8f + 3.4f * lv);
         g.setColour (juce::Colour (0xffe8dfcd));
-        a.dot (g, 16, 38, 3);
+        a.dot (g, x0, y0, 3);
+        g.restoreState();
     }
 
-    void artImpact (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c)
+    // Impact (level), Size: the star grows, and gains spikes, with the Size; the level makes the outline heavier,
+    // brighter and filled
+    void artImpact (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c, const PV& pv)
     {
         const Art a (box);
-        static const float pts[][2] = { { 75, 3 }, { 83, 17 }, { 98, 10 }, { 92, 24 }, { 108, 28 }, { 92, 33 }, { 99, 44 }, { 82, 38 },
-                                        { 75, 46 }, { 68, 38 }, { 51, 44 }, { 58, 33 }, { 42, 28 }, { 58, 24 }, { 52, 10 }, { 67, 17 } };
+        const float lv = pv (pImpact) / 100.0f, sz = pv (pImpactSize) / 100.0f;
+        const int spikes = 6 + (int) std::lround (sz * 4.0f);
+        const float ro = 10.0f + 30.0f * sz, ri = ro * 0.45f;
         juce::Path p;
-        for (int i = 0; i < 16; ++i) { if (i == 0) p.startNewSubPath (a.at (pts[i][0], pts[i][1])); else p.lineTo (a.at (pts[i][0], pts[i][1])); }
+        for (int i = 0; i < spikes * 2; ++i)
+        {
+            const float t = (float) i / (float) (spikes * 2) * juce::MathConstants<float>::twoPi - juce::MathConstants<float>::halfPi;
+            const float r = (i & 1) ? ri : ro;
+            const auto pt = a.at (75.0f + r * std::cos (t), 23.0f + r * 0.55f * std::sin (t) * 1.4f);
+            if (i == 0) p.startNewSubPath (pt); else p.lineTo (pt);
+        }
         p.closeSubPath();
-        g.setColour (c);
-        g.strokePath (p, juce::PathStrokeType (1.1f, juce::PathStrokeType::curved));
+        g.setColour (c.withAlpha (0.45f * lv));
+        g.fillPath (p);
+        g.setColour (c.withAlpha (0.35f + 0.65f * lv));
+        g.strokePath (p, juce::PathStrokeType (0.8f + 1.0f * lv, juce::PathStrokeType::curved));
     }
 
-    void artAura (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c)
+    // Aura (level), Time: ripples spread wider and more of them with the Time; the level sets how bright and thick they
+    // are and how strong the centre is
+    void artAura (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c, const PV& pv)
     {
         const Art a (box);
-        g.setColour (c);
-        a.ring (g, 75, 23, 14, 8);
-        g.setColour (c.withAlpha (0.7f));
-        a.ring (g, 75, 23, 30, 14);
-        g.setColour (c.withAlpha (0.4f));
-        a.ring (g, 75, 23, 52, 20);
-        g.setColour (c);
-        a.dot (g, 75, 23, 2.4f);
+        const float lv = pv (pAura) / 100.0f, tn = std::sqrt (norm (pv (pAuraTime), 0.3f, 10.0f));
+        const int n = 2 + (int) std::lround (tn * 3.0f);
+        const float maxR = 24.0f + 48.0f * tn;
+        for (int i = 0; i < n; ++i)
+        {
+            const float u = (float) (i + 1) / (float) n;
+            g.setColour (c.withAlpha ((0.15f + 0.85f * lv) * (1.0f - 0.65f * (u - 1.0f / (float) n))));
+            a.ring (g, 75, 23, 6.0f + (maxR - 6.0f) * u, (6.0f + (maxR - 6.0f) * u) * 0.45f, 0.8f + 0.8f * lv);
+        }
+        g.setColour (c.withAlpha (0.35f + 0.65f * lv));
+        a.dot (g, 75, 23, 1.2f + 2.6f * lv);
     }
 
-    void artSeal (juce::Graphics& g, juce::Rectangle<float> box)
+    // Spell Level, Dry Input, Ceiling: the seal swells with the level, the lines on its left are the dry sound (longer =
+    // more), and on its right three bars rise with the level and are cut flat at the ceiling line
+    void artSeal (juce::Graphics& g, juce::Rectangle<float> box, const PV& pv)
     {
         const Art a (box);
+        const float lv = norm (pv (pOutput), -24.0f, 12.0f), dry = pv (pDry) / 100.0f, ce = norm (pv (pCeiling), -12.0f, 0.0f);
         g.setColour (skc::brass);
-        a.ring (g, 75, 23, 16, 16);
+        a.ring (g, 75, 23, 8.0f + 12.0f * lv, 8.0f + 12.0f * lv, 1.0f + 0.8f * lv);
         g.setColour (skc::border);
         g.drawLine (juce::Line<float> (a.at (63, 23), a.at (87, 23)), 1.0f);
         g.drawLine (juce::Line<float> (a.at (75, 11), a.at (75, 35)), 1.0f);
+        // dry
+        g.setColour (skc::dim.withAlpha (0.25f + 0.75f * dry));
         for (float y : { 14.0f, 22.0f, 30.0f })
+            g.drawLine (juce::Line<float> (a.at (20, y), a.at (20.0f + 4.0f + 26.0f * dry, y)), 1.2f);
+        // bars under the ceiling line (the line sits higher the nearer the ceiling is to 0 dB)
+        const float base = 40.0f, cy = 40.0f - (8.0f + 28.0f * ce);
+        for (int i = 0; i < 3; ++i)
         {
-            g.drawLine (juce::Line<float> (a.at (20, y), a.at (y == 22.0f ? 40.0f : 46.0f, y)), 1.0f);
-            g.drawLine (juce::Line<float> (a.at (y == 22.0f ? 110.0f : 104.0f, y), a.at (130, y)), 1.0f);
+            const float h = (6.0f + 28.0f * lv) * (i == 1 ? 1.0f : (i == 0 ? 0.7f : 0.85f));
+            const float top = juce::jmax (cy, base - h);
+            const float x = 104.0f + (float) i * 9.0f;
+            const auto p0 = a.at (x, top), p1 = a.at (x + 6.0f, base);
+            g.setColour (skc::brass.withAlpha (base - h < cy ? 1.0f : 0.7f));
+            g.fillRect (juce::Rectangle<float> (p0, p1));
         }
+        g.setColour (skc::alert.withAlpha (0.8f));
+        g.drawLine (juce::Line<float> (a.at (100, cy), a.at (134, cy)), 1.0f);
     }
 
     // a small gold caption on the plate (ELEMENT, DIRECTION, TRIGGER): paints text, takes no clicks
@@ -674,35 +733,36 @@ CastboundEditor::CastboundEditor (CastboundProcessor& p)
     // ---- the row of six cards (78 px header and picture, dial = diameter + 53, rows 36, notes measured, 46 px foot, card 308)
     constexpr int d = 46;
     auto el = [this] { return elementColour (elementIndex (typed.getParam (pElement))); };
+    const PV pv = [this] (int i) { return typed.getParam (i); };
     // keeps a note out of the card's foot (the foot starts 46 px above the card's end)
     auto limited = [] (sk::ui::Note* n) { if (n != nullptr) n->setBounds (n->getBounds().withBottom (juce::jmin (n->getBottom(), 258))); };
 
-    wideCard (0, "THE CHARGE", "gathering", [el] (juce::Graphics& g, juce::Rectangle<float> r) { artCharge (g, r, el()); });
+    wideCard (0, "THE CHARGE", "gathering", [el, pv] (juce::Graphics& g, juce::Rectangle<float> r) { artCharge (g, r, el(), pv); });
     dial (0, pCharge, "Charge", d);
     row (0, pChargeTime, "Time");
     limited (note (0, "Grains of your sound gather round you, rising.", 3));
 
-    wideCard (0, "THE CAST", "your sound, whole", [el] (juce::Graphics& g, juce::Rectangle<float> r) { artCast (g, r, el()); });
+    wideCard (0, "THE CAST", "your sound, whole", [el, pv] (juce::Graphics& g, juce::Rectangle<float> r) { artCast (g, r, el(), pv); });
     dial (0, pCast, "Cast", d);
     row (0, pPitch, "Pitch");
     row (0, pPower, "Power");
 
-    wideCard (0, "THE FLIGHT", "it flies", [el] (juce::Graphics& g, juce::Rectangle<float> r) { artFlight (g, r, el()); });
+    wideCard (0, "THE FLIGHT", "it flies", [el, pv] (juce::Graphics& g, juce::Rectangle<float> r) { artFlight (g, r, el(), pv); });
     dial (0, pFlight, "Projectile", d);
     row (0, pFlightTime, "Time");
     row (0, pCurve, "Curve");   // (no room for the mockup's note under two rows)
 
-    wideCard (0, "THE IMPACT", "it lands", [el] (juce::Graphics& g, juce::Rectangle<float> r) { artImpact (g, r, el()); });
+    wideCard (0, "THE IMPACT", "it lands", [el, pv] (juce::Graphics& g, juce::Rectangle<float> r) { artImpact (g, r, el(), pv); });
     dial (0, pImpact, "Impact", d);
     row (0, pImpactSize, "Size");
     limited (note (0, "Slowed and driven, with a body thump and a crack.", 3));
 
-    wideCard (0, "THE AURA", "what lingers", [el] (juce::Graphics& g, juce::Rectangle<float> r) { artAura (g, r, el()); });
+    wideCard (0, "THE AURA", "what lingers", [el, pv] (juce::Graphics& g, juce::Rectangle<float> r) { artAura (g, r, el(), pv); });
     dial (0, pAura, "Aura", d);
     row (0, pAuraTime, "Time");
     limited (note (0, "Shimmer and the element's texture, cut from your sound.", 3));
 
-    wideCard (0, "THE SEAL", "what leaves", [] (juce::Graphics& g, juce::Rectangle<float> r) { artSeal (g, r); });
+    wideCard (0, "THE SEAL", "what leaves", [pv] (juce::Graphics& g, juce::Rectangle<float> r) { artSeal (g, r, pv); });
     dial (0, pOutput, "Spell Level", d);
     row (0, pDry, "Dry Input");
     row (0, pCeiling, "Ceiling");
