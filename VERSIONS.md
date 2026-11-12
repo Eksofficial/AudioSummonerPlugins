@@ -26,9 +26,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.3.0 | Gauntlet | 1.8.1 |
-| Upmix71 | 1.4.0 | Castbound | 1.6.1 |
+| Upmix71 | 1.4.1 | Castbound | 1.6.1 |
 | Matterize | 1.3.1 | Leviathan | 1.8.1 |
-| Warband | 1.6.0 | Loot | 1.5.1 |
+| Warband | 1.6.1 | Loot | 1.5.1 |
 | Beastiary | 1.6.1 | Lich | 1.11.1 |
 | Siegecraft | 1.13.1 | | |
 | Haunt | 1.4.1 | Portal | 1.7.1 |
@@ -57,14 +57,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.4.0 |
 | | | Conflux | 1.10.1 |
 | | | Vessel | 1.4.0 |
-| DownmixCheck | 1.2.0 | Behemoth | 1.8.1 |
-| Loudmark | 1.3.0 | Sporedom | 1.4.1 |
-| Masonry | 1.5.0 | | |
-| Hollow | 1.3.0 | | |
-| Pan71 | 1.2.0 | Sieve | 1.6.1 |
+| DownmixCheck | 1.2.1 | Behemoth | 1.8.1 |
+| Loudmark | 1.3.1 | Sporedom | 1.4.1 |
+| Masonry | 1.5.1 | | |
+| Hollow | 1.3.1 | | |
+| Pan71 | 1.2.1 | Sieve | 1.6.1 |
 | Conjure | 1.8.0 | | |
 
 ## Changelog
+
+### Standalones: build fix (2026-11-12)
+`FabUI.h` (shared by Upmix71, Masonry, Pan71, Loudmark, DownmixCheck and Hollow) and `WarbandUI.h` included `"SkSigilUI.h"` with no folder, which only compiled where the kit folder happened to be on the include path (Hollow). Now `"SummonerKit/SkSigilUI.h"`, like every other kit include in the standalones. Fixes the Windows build error "Cannot open include file: 'SkSigilUI.h'" in Masonry and DownmixCheck. No behaviour change.
+- Upmix71 1.4.1, Masonry 1.5.1, Pan71 1.2.1, Loudmark 1.3.1, DownmixCheck 1.2.1, Hollow 1.3.1, Warband 1.6.1.
 
 ### Kit plugins: no Classic style; the Rites and Conjure get the family marks (2026-11-12, not built or auditioned yet)
 - **No Classic in the kit plugins.** Every plugin built on the Summoner Kit (everything except the standalones) now opens in Grimoire only: `GRIMOIRE_NO_CLASSIC` is defined for the `SummonerKit` target, so the style is always Grimoire, nothing is read from or saved to the shared settings file, and the "Classic | Grimoire" switch is not shown. The standalones (Warband, Matterize, Upmix71, QuickSolo71, DownmixCheck, Loudmark, Masonry, Pan71, Hollow) link `AudioSummonerCommon` only and keep Classic. The Classic code is still in the source but unreachable in the kit plugins; a later cleanup can delete it.

@@ -2,7 +2,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <cmath>
-#include "SkSigilUI.h"
+#include "SummonerKit/SkSigilUI.h"
 #include <functional>
 #include "Grimoire.h"
 #include "SkMotion.h"

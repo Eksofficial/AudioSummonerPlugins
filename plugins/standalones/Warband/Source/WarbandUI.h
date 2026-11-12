@@ -7,7 +7,7 @@
 #include "WarbandProcessor.h"
 #include "Grimoire.h"
 #include "SkMotion.h"
-#include "SkSigilUI.h"
+#include "SummonerKit/SkSigilUI.h"
 
 #if __has_include ("BinaryData.h")
  #include "BinaryData.h"
