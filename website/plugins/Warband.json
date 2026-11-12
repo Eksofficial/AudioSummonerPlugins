@@ -71,37 +71,37 @@
     "rows": [
      [
       "Army Size",
-      "1–128 (24)",
+      "1–128",
       "How many voices are in the army."
      ],
      [
       "Mass",
-      "0–100 % (0)",
+      "0–100 %",
       "Makes the army feel bigger than its voice count: thicker, more swarm and murmur."
      ],
      [
       "Distance",
-      "0–200 m (30)",
+      "0–200 m",
       "How far away the army stands. Further is quieter, darker and later."
      ],
      [
       "Depth of Ranks",
-      "0–120 m (45)",
+      "0–120 m",
       "How deep the ranks go behind the front."
      ],
      [
       "Width",
-      "0–100 % (85)",
+      "0–100 %",
       "How wide the army spreads left and right."
      ],
      [
       "Bands",
-      "1–8 (1)",
+      "1–8",
       "Splits the army into separate bands standing apart."
      ],
      [
       "Band Spread",
-      "0–100 % (60)",
+      "0–100 %",
       "How far apart the bands stand."
      ],
      [
@@ -121,12 +121,12 @@
      ],
      [
       "Chant Lock",
-      "0–100 % (70)",
+      "0–100 %",
       "How tightly each chant group stays together."
      ],
      [
       "Chant Groups",
-      "1–6 (3)",
+      "1–6",
       "How many groups chant in turn."
      ],
      [
@@ -136,12 +136,12 @@
      ],
      [
       "Tone Variation",
-      "0–100 % (70)",
+      "0–100 %",
       "How much the voices differ in tone and level."
      ],
      [
       "Wobble",
-      "0–50 ct (15)",
+      "0–50 ct",
       "Slow pitch wobble on every voice."
      ],
      [
@@ -151,36 +151,39 @@
      ],
      [
       "Grit",
-      "0–100 % (15)",
+      "0–100 %",
       "Roughness and drive on the voices."
      ],
      [
       "Deep Voices",
-      "0–100 % (25)",
+      "0–100 %",
       "Share of voices an octave lower."
      ],
      [
       "Giants",
-      "0–100 % (0)",
+      "0–100 %",
       "Giants an octave down at the back of the army, with their own rumble."
      ],
      [
       "Octave Up",
-      "0–100 % (0)",
+      "0–100 %",
       "High voices an octave up."
      ],
      [
       "Swarm",
-      "0–120 % (0)",
+      "0–120 %",
       "Detuned, wandering copies of the whole army spread across the field."
      ],
      [
       "Swarm Depth",
-      "1–15 ms (6)",
+      "1–15 ms",
       "How far the swarm copies wander in time."
      ]
     ]
-   }
+   },
+   "paras": [
+    "Defaults are those of the Init preset. Army Size 24, Distance 30 m, Width 85 %, Timing Spread 90 ms and Dry 10 % are good places to begin."
+   ]
   },
   {
    "title": "The controls: Space, Output and Tone",
@@ -193,27 +196,27 @@
     "rows": [
      [
       "Reverb",
-      "0–100 % (12)",
+      "0–100 %",
       "Amount of the outdoor reverb."
      ],
      [
       "Decay",
-      "0.3–6 s (1)",
+      "0.3–6 s",
       "Length of the outdoor reverb."
      ],
      [
       "Forest Density",
-      "0–100 % (40)",
+      "0–100 %",
       "Trees between you and the army: duller, more scattered."
      ],
      [
       "Air Damping",
-      "0–100 % (60)",
+      "0–100 %",
       "How much distance dulls the highs, in the voices, reverb and echo."
      ],
      [
       "Echo",
-      "0–100 % (0)",
+      "0–100 %",
       "Echo back from the hillsides."
      ],
      [
@@ -223,27 +226,27 @@
      ],
      [
       "Echo Feedback",
-      "0–80 % (35)",
+      "0–80 %",
       "How many times the hillside echo repeats."
      ],
      [
       "Murmur",
-      "0–100 % (0)",
+      "0–100 %",
       "A low, continuous babble of the crowd underneath."
      ],
      [
       "Murmur Spread",
-      "0–100 % (50)",
+      "0–100 %",
       "How long and spread out the murmur is."
      ],
      [
       "Smear",
-      "0–100 % (0)",
+      "0–100 %",
       "Blurs the army into a softer, more diffuse mass."
      ],
      [
       "Crowd Squash",
-      "0–100 % (0)",
+      "0–100 %",
       "Evens out the crowd so quiet and loud moments sit closer together."
      ],
      [
@@ -258,13 +261,13 @@
      ],
      [
       "Dry",
-      "0–100 % (10)",
+      "0–100 %",
       "Your original sound mixed in."
      ],
      [
       "Ceiling",
       "−12–0 dB",
-      "Maximum output level (look-ahead limiter). Default −1. Presets leave it alone."
+      "Maximum output level (look-ahead limiter). Presets leave it alone."
      ],
      [
       "Headphones (Binaural)",
@@ -273,12 +276,12 @@
      ],
      [
       "LFE Send",
-      "0–100 % (30)",
+      "0–100 %",
       "How much low end goes to the LFE (sub) channel in 5.1 and 7.1."
      ],
      [
       "Surround Wrap",
-      "0–100 % (30)",
+      "0–100 %",
       "In surround and binaural, how far the army wraps around you."
      ],
      [
@@ -288,7 +291,7 @@
      ],
      [
       "Tame",
-      "0–100 % (60)",
+      "0–100 %",
       "Holds back lows that pile up and highs that get sharp, only while they do. 0 is off."
      ],
      [
@@ -303,13 +306,13 @@
      ],
      [
       "Voice Scatter",
-      "0–30 ms (6)",
+      "0–30 ms",
       "A few ms of delay per voice, so voices together do not phase or comb."
      ]
     ]
    },
    "paras": [
-    "The last eight rows and **Ceiling** are not changed by presets. **Reroll Voices** (OUTPUT tab) gives every voice a new character and the bands a new layout."
+    "The last eight rows and **Ceiling** (default −1 dB) are not changed by presets; their defaults are Tame 60 %, LFE Send 30 %, Surround Wrap 30 %, Voice Scatter 6 ms, EQs 0 dB, the rest off. **Reroll Voices** (OUTPUT tab) gives every voice a new character and the bands a new layout."
    ]
   },
   {
