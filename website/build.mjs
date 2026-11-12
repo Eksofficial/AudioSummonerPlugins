@@ -187,11 +187,22 @@ for (const name of names) {
   const dir = path.join(here, 'out', name); fs.mkdirSync(dir, { recursive: true });
   const page = await ctx.newPage();
   await page.setContent(`<body style="margin:0;background:${BG}">${coverSvg(p.cover || { motif: 'wave' })}</body>`);
-  const coverPath = path.join(dir, `${name}_Cover.png`);
-  await page.screenshot({ path: coverPath, clip: { x: 0, y: 0, width: 1024, height: 1024 } });
-  const coverB64 = fs.readFileSync(coverPath).toString('base64');
   const shot = path.join(here, 'screens', name + '.png');
   const shotB64 = fs.existsSync(shot) ? fs.readFileSync(shot).toString('base64') : null;
+  // the emblem (ring and motif) is always made; it is the cover when there is no screenshot yet
+  const emblemPath = path.join(dir, `${name}_Emblem.png`);
+  await page.screenshot({ path: emblemPath, clip: { x: 0, y: 0, width: 1024, height: 1024 } });
+  const coverB64 = fs.readFileSync(emblemPath).toString('base64');
+  const coverPath = path.join(dir, `${name}_Cover.png`);
+  if (shotB64) {
+    // the cover shows the plugin: its window on the dark ground with the faint rings, 1600 x 1000
+    const big = await ctx.newPage(); await big.setViewportSize({ width: 1600, height: 1000 });
+    await big.setContent(`<body style="margin:0;width:1600px;height:1000px;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#2a1710 0%,#150e0d 45%,#0e0909 100%)">
+      <svg style="position:absolute;inset:0" width="1600" height="1000" viewBox="0 0 1600 1000"><g fill="none" stroke="#8a3a22" stroke-opacity=".38" stroke-width="1.5"><circle cx="800" cy="520" r="640"/><circle cx="800" cy="520" r="470"/></g></svg>
+      <img src="data:image/png;base64,${shotB64}" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:1340px;max-height:800px;box-shadow:0 30px 90px rgba(0,0,0,.75)"></body>`);
+    await big.screenshot({ path: coverPath, clip: { x: 0, y: 0, width: 1600, height: 1000 } });
+    await big.close();
+  } else fs.copyFileSync(emblemPath, coverPath);
   const pdfOpts = { preferCSSPageSize: true, printBackground: true, displayHeaderFooter: false,
     headerTemplate: '<span></span>',
     footerTemplate: `<div style="width:100%;text-align:center;font-family:Georgia,serif;font-style:italic;font-size:8.5px;color:#9a8a78"><span>${esc(p.name)} · User Manual · audiosummoner.com · </span><span class="pageNumber"></span></div>` };
