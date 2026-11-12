@@ -11,7 +11,7 @@
 
 //==============================================================================
 // The ten layers as the editor shows them: one lane each on the timeline, one
-// key entry and one path on the speaker map. Build lanes first, then the hit.
+// chip in the hand and one path on the speaker map. Build lanes first, then the hit.
 namespace hrbui
 {
     struct Lane
@@ -38,13 +38,18 @@ namespace hrbui
         { "Tail",          hrb::LTail,   hrb::rtTail,   -1, 2 },
     };
 
-    // the selected layer, shared by the timeline, the map and the route controls
+    // the fourteen layers of the hand, in the mixer order (hrb::kMixNames)
+    inline const char* const kShort[hrb::kMixLayers] = { "noise", "shep", "pulse", "rev", "sub", "scrape", "boom", "crack", "body", "tail", "synA", "synB", "synC", "synD" };
+
+    // the selected layer, shared by the timeline, the map, the hand and the big card
     struct Selection : public juce::ChangeBroadcaster
     {
         int lane = 0;
-        int synth = -1;      // 0..kSynths-1 when a Synth layer is chosen in the layer list (the lane stays as it was), else -1
+        int synth = -1;      // 0..kSynths-1 when a Synth layer is chosen (the lane stays as it was), else -1
         void set (int l) { l = juce::jlimit (0, kLanes - 1, l); if (l != lane || synth >= 0) { lane = l; synth = -1; sendChangeMessage(); } }
         void setSynth (int k) { k = juce::jlimit (0, hrb::kSynths - 1, k); if (k != synth) { synth = k; sendChangeMessage(); } }
+        int index() const { return synth >= 0 ? kLanes + synth : lane; }                      // 0..13, the mixer order
+        void setIndex (int i) { if (i < kLanes) set (i); else setSynth (i - kLanes); }
     };
 
     // the 7 speakers of the room the map draws (whatever the output layout, the map folds onto these)
@@ -62,13 +67,18 @@ namespace hrbui
     void clearMix (HarbingerProcessor& p);
     void toggleMute (HarbingerProcessor& p, int layer, bool clearAll);
     void toggleSolo (HarbingerProcessor& p, int layer, bool clearAll);
+
+    // routes: pick a Motion (Front-to-back and Back-to-front also set the handles), put a lane or every lane back on its composed route
+    void setMotion (HarbingerProcessor& p, int route, int motion);
+    void resetLane (HarbingerProcessor& p, int lane);
+    void resetAll (HarbingerProcessor& p);
 }
 
 //==============================================================================
 // Renders the whole sound to a multichannel file in the background whenever the
 // settings (routes included), the seed, the sound or the track's layout change,
 // and keeps the newest few for the chip to drag out (renders you never dragged
-// are deleted when the window closes).
+// are deleted when the window closes). STEMS renders one file per layer group on request.
 class HarbingerRenders
 {
 public:
@@ -82,16 +92,30 @@ public:
     bool busy() const { return renderer.busy() || dirty; }
     int channels() const { const juce::ScopedLock sl (session->lock); return session->channels; }
 
+    // Stems: Build, Hit, Tail, Synths and (with a sound loaded) Your sound, each a file of the same layout as the main render.
+    // They skip the loudness target and the tail trim, and use a 0 dB ceiling, so they add up to the mix.
+    void requestStems (int autoMode, double bpm);
+    std::vector<juce::File> stems() const { const juce::ScopedLock sl (session->lock); return session->stems; }
+    bool stemsBusy() const { return stemRenderer.busy(); }
+    bool stemsFresh (int autoMode, double bpm) const;       // the files on hand are for the settings as they are now
+
 private:
-    struct Session { juce::CriticalSection lock; juce::StringArray written, kept; std::vector<juce::File> latest; int channels = 0; };
+    struct Session
+    {
+        juce::CriticalSection lock;
+        juce::StringArray written, kept, stemWritten;
+        std::vector<juce::File> latest, stems;
+        int channels = 0;
+        juce::uint64 stemHash = 0;
+    };
     juce::uint64 hash (int autoMode, double bpm) const;
     void request (int autoMode, double bpm);
 
     HarbingerProcessor& proc;
-    sk::render::Renderer renderer;
+    sk::render::Renderer renderer, stemRenderer;
     std::shared_ptr<Session> session = std::make_shared<Session>();
     bool dirty = true;
-    int quiet = 0, renderCount = 0;
+    int quiet = 0, renderCount = 0, stemCount = 0, soundGen = 0;
     juce::uint64 lastHash = 0;
 };
 
@@ -123,8 +147,9 @@ private:
 // The speaker map: a circular 7.1 room (L C R Ls Rs Lb Rb, and the LFE), you in
 // the middle. Every layer's route is drawn from the same maths the engine uses,
 // with a dot per layer that moves with what the engine is playing. Select a layer
-// (click its path, its key entry or its timeline lane) and drag its START and END
+// (click its path, its chip or its timeline lane) and drag its START and END
 // handles: angle round you, and distance (out at the speakers, or towards you).
+// It is the left half of the plate (400 x 170): the action buttons stand over its left edge, the caption on its right.
 class HarbingerMap : public sk::ui::MapBase
 {
 public:
@@ -183,9 +208,9 @@ private:
 };
 
 //==============================================================================
-// One row per layer (the ten lanes, then the four Synth layers) across Build / Gap / Hit / Tail, with a moving
-// playhead, M and S buttons and a small level fader on every row, and CLEAR. Click a row to choose its layer.
-// The timeline is schematic: the build, the gap and the tail each get a fixed share of the width.
+// The rise timeline (450 x 170): one thin row per layer (the ten lanes, then the four Synth layers) across Build / Gap / Hit / Tail,
+// with a moving playhead and CLEAR. Click a row to choose its layer, double-click to reset its route. The timeline is schematic:
+// the build, the gap and the tail each get a fixed share of the width. Mute, Solo and Level stand on the chips and the big card.
 class HarbingerTimeline : public juce::Component, public juce::SettableTooltipClient, private juce::Timer, private juce::ChangeListener
 {
 public:
@@ -194,8 +219,6 @@ public:
 
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
-    void mouseDrag (const juce::MouseEvent& e) override;
-    void mouseUp (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
     std::function<void (int)> onReset;
 
@@ -203,18 +226,64 @@ private:
     void timerCallback() override { if (isShowing()) repaint(); }
     void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint(); }
     int rowAt (juce::Point<int> p) const;
-    juce::Rectangle<float> faderRect (int row) const;
-    void setLevelFrom (int row, float x);
+    float rowH() const;
 
     HarbingerProcessor& typed;
     HarbingerMap& map;
     std::shared_ptr<hrbui::Selection> keep;     // (the editor's members go before its pages do)
     hrbui::Selection& sel;
-    int dragLayer = -1;
 };
 
 //==============================================================================
-// AUDITION, ARM INPUT, NEW SEED, and the chip to drag the rendered file out: one row along the top of the map.
+// The hand: fourteen small cards along the foot of the plate, one per layer. Click one to choose its layer (it lifts and takes a ring);
+// M and S mute and solo it; the small bar shows what it is playing.
+class HarbingerHand : public juce::Component, public juce::SettableTooltipClient, private juce::Timer, private juce::ChangeListener
+{
+public:
+    HarbingerHand (HarbingerProcessor& p, HarbingerMap& m, std::shared_ptr<hrbui::Selection> s);
+    ~HarbingerHand() override;
+
+    void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
+    std::function<void (int)> onReset;
+
+private:
+    void timerCallback() override { if (isShowing()) repaint(); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint(); }
+    juce::Rectangle<float> chipRect (int i) const;
+    int chipAt (juce::Point<float> p) const;
+
+    HarbingerProcessor& typed;
+    HarbingerMap& map;
+    std::shared_ptr<hrbui::Selection> keep;
+    hrbui::Selection& sel;
+};
+
+//==============================================================================
+// STEMS: click to render one file per layer group (Build, Hit, Tail, Synths, Your sound), then drag them all into the DAW.
+class HarbingerStemChip : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    std::function<void()> render;                              // start the background render
+    std::function<std::vector<juce::File>()> files;
+    std::function<bool()> busy, fresh;
+    std::function<void (const std::vector<juce::File>&)> onDragged;
+
+    HarbingerStemChip();
+    void paint (juce::Graphics& g) override;
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+
+private:
+    bool ready() const { return fresh && fresh() && files && ! files().empty(); }
+    bool dragging = false;
+};
+
+// AUDITION, ARM INPUT, NEW SEED, the chip to drag the rendered file out, and STEMS: one column over the left edge of the map.
 class HarbingerActionBar : public juce::Component
 {
 public:
@@ -222,128 +291,121 @@ public:
                         std::function<juce::File()> file, std::function<bool()> busy, std::function<void (const juce::File&)> dragged);
     void resized() override;
     void update (const hrb::Dsp::View& v);
+    HarbingerStemChip stems;
 
 private:
     sk::ui::TextButton audition { "AUDITION" }, arm { "ARM INPUT" }, seed { "NEW SEED" };
     sk::render::DragChip chip;
 };
 
-// LOAD FILE / FORGET SOUND side by side
-class HarbingerSoundButtons : public juce::Component
+//==============================================================================
+// The plate (860 x 212): the speaker map on the left, the rise timeline on the right, the hand of fourteen layer cards along the foot.
+class HarbingerPlate : public juce::Component
 {
 public:
-    HarbingerSoundButtons (std::function<void()> onLoad, std::function<void()> onForget);
+    HarbingerPlate (HarbingerProcessor& p, std::shared_ptr<hrbui::Selection> s);
+    void setActions (std::unique_ptr<HarbingerActionBar> a);
     void resized() override;
-private:
-    sk::ui::TextButton load { "LOAD FILE" }, forget { "FORGET SOUND" };
+
+    HarbingerMap map;
+    HarbingerTimeline timeline;
+    HarbingerHand hand;
+    std::unique_ptr<HarbingerActionBar> actions;
 };
 
 //==============================================================================
-// The selected layer's route: Motion, the START / END angle and distance, Width,
-// and RESET ROUTE / RESET ALL. Sub swell and Boom only have a front Width.
-class HarbingerRoutePanel : public juce::Component, private juce::ChangeListener
+// A labelled choice on one line: the name, and a drop-down for the options. Follows its parameter, or (custom) calls back so the editor can do more.
+class HarbingerPick : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    HarbingerRoutePanel (HarbingerProcessor& p, HarbingerMap& m, std::shared_ptr<hrbui::Selection> s);
-    ~HarbingerRoutePanel() override;
-
+    HarbingerPick (HarbingerProcessor& p, int param, const juce::String& label, std::vector<juce::String> names = {},
+                   std::function<void (int)> onPick = {}, int labelWidth = 60);
     void resized() override;
     void paint (juce::Graphics& g) override;
-    void mouseDown (const juce::MouseEvent& e) override;
-    void mouseMove (const juce::MouseEvent& e) override;
-    void update();                                  // from the editor's timer: dim what the chosen Motion does not use
-    void mouseExit (const juce::MouseEvent&) override { setHover (-1); }
-
-    static void setMotion (HarbingerProcessor& p, int route, int motion);
-    static void resetLane (HarbingerProcessor& p, int lane);
-    static void resetAll (HarbingerProcessor& p);
+    void sync();                         // a custom pick follows its parameter (automation, the map's handles)
+    void setDimmed (bool d) { setAlpha (d ? 0.4f : 1.0f); }
 
 private:
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
-    void refresh();
-    juce::Rectangle<int> chip (int i) const;
-    int chipAt (juce::Point<int> p) const;
-    void setHover (int i) { if (i != hover) { hover = i; repaint(); } }
+    HarbingerProcessor& proc;
+    int idx;
+    juce::String label;
+    int labelW;
+    juce::ComboBox box;
+    std::unique_ptr<juce::ComboBoxParameterAttachment> att;
+};
+
+// Length in seconds, or in bars while Length unit is Bars (one slot, two sliders)
+class HarbingerLengthCell : public juce::Component
+{
+public:
+    explicit HarbingerLengthCell (HarbingerProcessor& p);
+    void resized() override;
+    void update();
+private:
+    HarbingerProcessor& proc;
+    sk::ui::Row seconds, bars;
+};
+
+// A small square button (M, S, MORE, RESET)
+class HarbingerMini : public juce::Button
+{
+public:
+    explicit HarbingerMini (const juce::String& t) : juce::Button (t) {}
+    void paintButton (juce::Graphics& g, bool over, bool down) override;
+    bool lit = false;
+    juce::Colour tint;
+};
+
+//==============================================================================
+// The big card: the chosen layer only. Its name and colour, Mute / Solo, then two columns: Level and route (or the Synth's source),
+// and the layer's sound design (a MORE toggle swaps in the rarely used settings). Swaps its content when the selection changes.
+class HarbingerLayerCard : public juce::Component, private juce::ChangeListener
+{
+public:
+    HarbingerLayerCard (HarbingerProcessor& p, HarbingerMap& m, std::shared_ptr<hrbui::Selection> s);
+    ~HarbingerLayerCard() override;
+    void resized() override;
+    void paint (juce::Graphics& g) override;
+    void update();                                  // from the editor's timer: dim what the chosen Motion or source does not use, follow the buttons
+
+    static constexpr int kTitleH = 24, kCell = 27, kCaptionH = 13;
+
+private:
+    struct Page
+    {
+        bool built = false;
+        std::vector<std::unique_ptr<juce::Component>> owned;
+        std::vector<juce::Component*> left, right, more;
+        std::vector<sk::ui::Row*> routeRows;        // lane: Start angle, End angle, Start distance, End distance
+        std::vector<sk::ui::Row*> synRows;          // Synth: Pitch start, Pitch end, Cutoff start, Cutoff end, Resonance, Time
+        HarbingerPick* motion = nullptr;
+        sk::ui::Row* copyRow = nullptr;
+    };
+
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { apply(); }
+    void apply();
+    void build (int layer);
+    void layoutPage();
+    template <class C> C* own (Page& pg, std::unique_ptr<C> c);
+    int heightOf (juce::Component* c) const;
 
     HarbingerProcessor& typed;
     HarbingerMap& map;
     std::shared_ptr<hrbui::Selection> keep;
     hrbui::Selection& sel;
-    int hover = -1;
-    std::vector<std::unique_ptr<sk::ui::Row>> rows[hrb::kRoutes];     // start angle, end angle, start dist, end dist, width
-    std::unique_ptr<sk::ui::Row> frontRows[2];                         // Sub swell, Boom
-    sk::ui::TextButton resetRoute { "RESET ROUTE" }, resetEvery { "RESET ALL" };
+    std::array<Page, hrb::kMixLayers> pages;
+    int shown = -1;
+    bool showMore = false;
+    HarbingerMini mute { "M" }, solo { "S" }, moreBtn { "MORE" }, resetBtn { "RESET" };
 };
 
 //==============================================================================
-// The Synth layers: four layers of your own sound design in the render. Pick A to D, then choose the source
-// (noise, saw, square or your own sound), when it plays (rises to the hit, or decays after it), the filter
-// that sweeps over it, the pitch it glides through, where it sits round you, and how loud.
-class HarbingerSynthPanel : public juce::Component
+// The gear's callout: listening, rendering and the rarely used settings.
+class HarbingerGear : public juce::Button
 {
 public:
-    explicit HarbingerSynthPanel (HarbingerProcessor& p);
-    void resized() override;
-    void paint (juce::Graphics& g) override;
-    void update();                       // dim what the chosen source does not use
-    void select (int layer);
-    void hideChips();                    // the layer list picks the layer instead
-private:
-    juce::ComboBox& combo (int i) { return *combos[(size_t) i]; }
-
-    HarbingerProcessor& proc;
-    int layer = 0;
-    bool chipsOff = false;
-    juce::TextButton chips[hrb::kSynths];
-    std::unique_ptr<juce::ComboBox> combos[3];
-    std::unique_ptr<juce::ComboBoxParameterAttachment> comboAtt[3];
-    std::vector<std::unique_ptr<sk::ui::Row>> rows;
-    std::vector<int> rowField;
-};
-
-//==============================================================================
-// The chosen layer on the LAYERS page: its Level, and a button to its route (a lane) or sound design (a Synth layer).
-class HarbingerLayerStrip : public juce::Component, private juce::ChangeListener
-{
-public:
-    HarbingerLayerStrip (HarbingerProcessor& p, std::shared_ptr<hrbui::Selection> s, std::function<void()> openRoute);
-    ~HarbingerLayerStrip() override;
-    void resized() override;
-private:
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
-    void refresh();
-    std::shared_ptr<hrbui::Selection> keep;
-    hrbui::Selection& sel;
-    std::unique_ptr<sk::ui::Row> rows[hrb::kMixLayers];
-    sk::ui::TextButton go { "" };
-};
-
-// The inspector (ROUTE page): the route panel for a lane, the sound-design panel for a Synth layer.
-class HarbingerInspector : public juce::Component, private juce::ChangeListener
-{
-public:
-    HarbingerInspector (std::shared_ptr<hrbui::Selection> s, std::unique_ptr<HarbingerRoutePanel> r, std::unique_ptr<HarbingerSynthPanel> y);
-    ~HarbingerInspector() override;
-    void resized() override;
-    void paint (juce::Graphics& g) override;
-    void update();
-    HarbingerRoutePanel& routePanel() { return *route; }
-private:
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { apply(); }
-    void apply();
-    std::shared_ptr<hrbui::Selection> keep;
-    hrbui::Selection& sel;
-    std::unique_ptr<HarbingerRoutePanel> route;
-    std::unique_ptr<HarbingerSynthPanel> synth;
-};
-
-//==============================================================================
-// Length in bars: sits over the Length knob while Length unit is Bars.
-class HarbingerBarsKnob : public sk::ui::Knob
-{
-public:
-    HarbingerBarsKnob (HarbingerProcessor& p) : Knob (p, hrb::pBars, "Length (bars)") {}
-    void paint (juce::Graphics& g) override { g.fillAll (skc::panel); Knob::paint (g); }
+    HarbingerGear() : juce::Button ("Settings") { setTooltip ("Headphones (binaural), LFE send, Lock Randomness, Start with host, Trim tail, your own sound (load or forget it) and reset every route."); }
+    void paintButton (juce::Graphics& g, bool over, bool down) override;
 };
 
 //==============================================================================
@@ -360,17 +422,18 @@ public:
 private:
     void tick() override;
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+    void openSettings();
 
     HarbingerProcessor& typed;
     std::shared_ptr<hrbui::Selection> selection = std::make_shared<hrbui::Selection>();
-    HarbingerMap map;
+    HarbingerPlate board;
     HarbingerSound sound;
     HarbingerRenders set;
-    std::unique_ptr<HarbingerActionBar> actionBar;      // a child of the map (it goes first)
-    HarbingerInspector* inspector = nullptr;
-    HarbingerRoutePanel* routePanel = nullptr;
-    sk::ui::Knob* lengthKnob = nullptr;
-    std::unique_ptr<HarbingerBarsKnob> barsKnob;
+    HarbingerGear* gear = nullptr;
+    HarbingerLayerCard* layerCard = nullptr;
+    HarbingerLengthCell* lengthCell = nullptr;
+    HarbingerPick* lenUnit = nullptr;
+    sk::ui::Row* outputRow = nullptr;
     int lastCaptures = -1;
     juce::String msg;
     int msgTicks = 0;

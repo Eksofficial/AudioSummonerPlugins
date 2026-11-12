@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 2.8.0 | Corruption | 1.6.0 |
 | Inferno | 1.6.0 | Congregation | 1.7.0 |
 | Liturgy | 1.5.0 | Ono | 1.5.0 |
-| Harbinger | 1.11.0 | Grindstone | 1.5.0 |
+| Harbinger | 1.12.0 | Grindstone | 1.5.0 |
 | | | Tongues | 1.5.0 |
 | | | Ouroboros | 1.6.0 |
 | | | Farcall | 1.7.0 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.9.0 | | |
 
 ## Changelog
+
+### Harbinger 1.12.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
+- The grand Hand (900 x 624): speaker map and timeline on the plate with a strip of 14 layer chips (name, colour, mute, solo, level bar; click to select), three macro cards (Rise, Hit, Seal) with pictures that follow their settings, and a big Layer card that swaps with the selection (route on the left, the new synth-style sound controls on the right, MORE for the rest). New: STEMS button renders Build, Hit, Tail, Synths and Own sound as separate files you drag out together. The timeline's in-row faders and M/S are gone (they live on the chips and the big card); Start with host, headphones, LFE, lock, trim tail, load/forget sound and Reset all routes are in the gear popup. Fix: the 1.10 mixer Level ids clashed with the Synth design Level ids (synA_level..synD_level used twice); the mixer ones are now synA_mixlevel..synD_mixlevel (they were never auditioned; saved Synth levels keep working). Sound unchanged at defaults.
 
 ### Lich 1.12.0: wide Hand and reactive card pictures (2026-11-12, not built or seen)
 - The grand Hand (900 x 624): creature list, skull and a twelve-module signal chain (click to select, power dot to switch on/off) on the plate; three macro cards (Voice, Rot, Output) with pictures that follow their settings and a big Spell card that shows the selected module's controls; headphones, LFE, lock and reseed in the gear popup. Every control kept. Skull drag is a little more sensitive. Editor only; sound unchanged.
