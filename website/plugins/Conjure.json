@@ -1,0 +1,452 @@
+{
+ "name": "Conjure",
+ "tagline": "Sounds for games, summoned: play an event on a key and get a four-layer sound effect, ready to tweak, vary and render.",
+ "stats": [
+  [
+   "4",
+   "layers per sound"
+  ],
+  [
+   "19",
+   "generators"
+  ],
+  [
+   "66",
+   "presets"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Conjure with the Hit Metal preset",
+ "cover": {
+  "motif": "wave",
+  "seed": 61
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Conjure is a **VST3 instrument** for sound effects, not notes. Pick an event (Hit, Pickup, Cast, Creature, UI, Door, Explosion, Whoosh, Power-up or Fail), press a key, and a short effect plays. It is made for game sound design: variations, loops, game-style control lanes and batch rendering to WAV are built in.",
+    "Every sound has **four layers**: **Strike** (the first instant), **Body** (the main tone), **Tail** (what follows) and **Texture** (the grit around it). Each layer has a generator, a filter, envelopes, pitch and four small effects. Conjure makes the sounds itself. The one sample-based generator is **Feed**, which plays a sound you record or load. The plate holds the event list, the summon seal and a keyboard; three small cards hold broad tone controls; one big card, **The Craft**, shows the module you pick."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Conjure.vst3** into C:\\Program Files\\Common Files\\VST3 and rescan plugins in your DAW.",
+    "Load Conjure on an **instrument track** (MIDI in). It has no audio input unless you switch the optional input on in your host.",
+    "Press **PLAY** or click the **SUMMON** seal to hear the sound. Play MIDI notes to hear it at other pitches.",
+    "Click an event, or pick a preset, then pick a layer (STRIKE, BODY, TAIL, TEXTURE) to change its generator and controls.",
+    "To make files for a game, open **RENDER**, choose a folder and press **RENDER**."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "MIDI key",
+    "4 layers",
+    "Layer effects",
+    "Macros and Era",
+    "Tone, Punch, Room, Width",
+    "Limiter",
+    "Output"
+   ],
+   "paras": [
+    "Each key press starts one sound. The four layers play together, then the master section adds **Tone**, **Punch**, a shared room (**Space**), **Width** and **Occlude**, and a look-ahead limiter at the **Ceiling**. For every hit, the order is: the sound as set, **lane** routes, **mods**, the six **macros**, then **Era**. Macros and Era never change the layer controls underneath.",
+    "**Polyphony:** 8 sounds at once; when all are busy the oldest is taken. Sounds in the same **Choke group** cut each other off. **Outputs:** stereo, 5.1 or 7.1 (the centre stays silent; a layer's **Depth** sends it to the rear). Velocity sets how hard the hit is, and a key plays the sound at that pitch, measured from the **Root key** (60)."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "**Header:** undo, redo, **BYPASS**, **?**, preset arrows and the preset chip. The footer shows event, Era, Mode, output layout and sounding voices."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "EVENT list",
+      "10 events",
+      "Hit, Pickup, Cast, Creature, UI, Door, Explosion, Whoosh, Power-up, Fail. Click one to load and play it."
+     ],
+     [
+      "Era",
+      "6 (Native)",
+      "Native, 8-Bit (square, crunchy), 16-Bit and 32-Bit (lo-fi), Modern (tight, clean), Cinematic (huge, wide). Re-skins the whole sound."
+     ],
+     [
+      "SUMMON seal, keyboard",
+      "click or hold",
+      "Play the sound. Holding the seal holds a Gate sound. With Loop on, click starts and click stops."
+     ],
+     [
+      "Chips",
+      "11",
+      "STRIKE, BODY, TAIL, TEXTURE, SPELL, EVOLVE, VARY, CHAIN, LANES, MODS, RENDER pick what The Craft card shows. A dot on CHAIN, LANES or MODS means it holds something."
+     ],
+     [
+      "PLAY, STOP, LOOP, PANIC",
+      "buttons",
+      "Play the sound; fade everything out; toggle Loop (latch); cut everything and clear the room."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The three small cards",
+   "paras": [
+    "Six macros (Weight, Sparkle, Grit, Magic, Size, Decay) go from −100 to +100 %, 0 neutral. They change the whole sound and can be automated."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Weight (Character)",
+      "−100 to +100 % (0)",
+      "Heavier: lower body and tail, more warmth, softer click. Negative: lighter and brighter."
+     ],
+     [
+      "Sparkle, Grit, Magic",
+      "−100 to +100 % (0)",
+      "Sparkle: more shine, brighter filters. Grit: drive and bit crush (negative: softer, darker). Magic: shimmer, smear and more space."
+     ],
+     [
+      "Size (Space), Decay",
+      "−100 to +100 % (0)",
+      "Size: longer, lower, bigger room. Decay: how long everything and the room ring."
+     ],
+     [
+      "Space, Occlude",
+      "0–100 % (0)",
+      "How much goes to the shared room; muffling, as if far away or behind a wall."
+     ],
+     [
+      "Gain (Output)",
+      "−24 to +12 dB (0)",
+      "Level of the whole sound."
+     ],
+     [
+      "Tone",
+      "−12 to +12 dB (0)",
+      "Positive is warmer, negative brighter."
+     ],
+     [
+      "Punch, Width",
+      "0–100 % (0), 0–200 % (100)",
+      "Punch: sharper attacks. Width: 0 is mono, 200 % extra wide."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The Craft card: layers",
+   "paras": [
+    "Pick a layer chip. The card has tabs **BASIC**, **MORE** and **FX**, and a ▶ button that plays that layer alone. The **Generator** menu leads with Click, Burst, Thwack, Osc, FM, Formant, Whoosh, Shimmer, Rumble, Sparkle, Wind and Electric; **More generators** holds Blip, Crack, Arp, Dust, Fizz, Bubbles and Feed."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Generator",
+      "19 + Off",
+      "What the layer plays."
+     ],
+     [
+      "Control 1, Control 2",
+      "0–100 % (50)",
+      "The generator's two character controls. With Feed: where the sample starts, and how far each hit strays."
+     ],
+     [
+      "Pitch",
+      "±48 st (0)",
+      "Layer pitch, added to the key."
+     ],
+     [
+      "Level, Pan",
+      "0–100 % (80), ±100 % (0)",
+      "Layer level and left-right position."
+     ],
+     [
+      "Filter",
+      "4 types (Off)",
+      "Off, Low-pass, High-pass, Band-pass."
+     ],
+     [
+      "Cutoff, Resonance",
+      "20–20,000 Hz (8000), 0–100 % (30)",
+      "Filter frequency and emphasis."
+     ],
+     [
+      "Length",
+      "4–8000 ms (300)",
+      "How long the layer lasts."
+     ],
+     [
+      "Attack, Delay",
+      "0.2–2000 ms (1), 0–2000 ms (0)",
+      "Fade-in, and a later start."
+     ],
+     [
+      "Curve (MORE)",
+      "0.3–8 (2)",
+      "Fade-out shape: low is a long tail, high a sharp drop."
+     ],
+     [
+      "Pitch Env, Env Time (MORE)",
+      "±48 st (0), 1–2000 ms (60)",
+      "Pitch starts away from the note and glides back."
+     ],
+     [
+      "Key follow (MORE)",
+      "on / off (on)",
+      "Pitch follows the key."
+     ],
+     [
+      "Filter Env (MORE)",
+      "±4 oct (0)",
+      "How far the filter sweeps."
+     ],
+     [
+      "Depth (MORE)",
+      "0–100 % (0)",
+      "Surround only: how far behind you the layer sits."
+     ],
+     [
+      "Record, Load file (MORE)",
+      "buttons",
+      "Feed: record the plugin's input or load a wav, aif, flac, ogg or mp3 (first 6 seconds kept). The layer switches to Feed."
+     ],
+     [
+      "FX 1 to FX 4 (FX tab)",
+      "8 effects",
+      "Off, Drive, Crush, Ring, Pitch, Comb, Chop, Smear, Slap. Each has Mix (0–100 %, default 100) and A and B (0–100 %, default 50) whose meaning depends on the effect."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The Craft card: the other modules",
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "SPELL: name, **Cast**",
+      "text",
+      "A name becomes a sound (the same name always gives the same one)."
+     ],
+     [
+      "SPELL: **Record hum**",
+      "button",
+      "Hum, sing or tap into the plugin's input, press Stop, and Conjure builds a sound from the pitch and loudness."
+     ],
+     [
+      "SPELL: rune code",
+      "text, 3 buttons",
+      "The sound as a short code (CNJ...). **Make** writes it, **Copy** copies it, **Load** reads one and plays it."
+     ],
+     [
+      "EVOLVE",
+      "2 buttons",
+      "**EVOLVE** breeds eight new sounds from this one. Click a tile to hear and load it; its star pins it as a second parent. **Clear pin** removes the pin."
+     ],
+     [
+      "VARY: Pitch, Timing, Tone, Level, Swap",
+      "0–100 %",
+      "Defaults 15, 10, 15, 10, 0. How much each hit differs. Swap is the chance that a layer plays another generator of its kind."
+     ],
+     [
+      "VARY: Take mode, Takes",
+      "4 (No-repeat), 1–32 (8)",
+      "Random, No-repeat, Sequence or Locked; how many takes there are (Locked take, 1–32, picks the one that plays)."
+     ],
+     [
+      "HOLD: Gate",
+      "on / off (off)",
+      "The sound is held while the key is down."
+     ],
+     [
+      "HOLD: Loop (latch)",
+      "on / off (off)",
+      "The sound keeps going; the same key stops it."
+     ],
+     [
+      "HOLD: Live, Choke, Trigger vel.",
+      "on (on), 0–8 (0), 1–127 (100)",
+      "Live: a held sound follows lanes and mods. Choke group: same non-zero group cuts each other off. Trigger velocity: hardness of the Trigger parameter."
+     ],
+     [
+      "AUTO: Auto-repeat, Sync to",
+      "Off, Free, Sync",
+      "Repeats the sound while a key is held, at a rate (Free) or on the host tempo (Sync, 1/1 to 1/32, default 1/8)."
+     ],
+     [
+      "AUTO: Rate, Jitter",
+      "0.2–30 Hz (4), 0–100 % (0)",
+      "Repeat speed in Free mode; random timing."
+     ],
+     [
+      "AUTO: Audio trigger, Threshold",
+      "off, −60 to 0 dB (−24)",
+      "Plays the sound when the audio input has a sharp start (harder input, harder hit)."
+     ],
+     [
+      "CHAIN: **−**, **+**, steps 1–5",
+      "0 to 5",
+      "Up to five follow-up sounds (a preset or a snapshot of this sound) after the main one."
+     ],
+     [
+      "CHAIN: Delay, Pitch, Level, Chance",
+      "1–4000 ms, ±36 st, −36 to +12 dB, 0–1",
+      "When a follow-up starts, how it is pitched, how loud, and how likely it is to play."
+     ],
+     [
+      "LANES: eight levels",
+      "0–100 % (0)",
+      "Game-style controls (RTPC 1–8) to automate from your host. Right-click a name to rename."
+     ],
+     [
+      "LANES: **+ Route**",
+      "up to 16",
+      "Lane, target parameter, from and to (0–1), curve (Linear, Slow start, Fast start, Smooth, Steps), **x** to remove."
+     ],
+     [
+      "MODS: LFO 1, LFO 2",
+      "0.02–30 Hz",
+      "Rate (1 and 0.25 Hz) and shape (Sine, Triangle, Ramp, Square, Random). Meters show every source."
+     ],
+     [
+      "MODS: **+ Mod**",
+      "up to 8",
+      "Source (Velocity, Note, Random, Take, Beat, Combo, LFO 1, LFO 2, Input) moves a target by −100 to +100 % along a curve."
+     ],
+     [
+      "RENDER: folder, names, Takes, Seed",
+      "1–64 (8), 1–9999 (1)",
+      "Where files go, the name ({name}_{nn}) and how many takes. Peak −12 to 0 dB (−1), Trim at −90 to −30 dB (−60), Fade out 0–300 ms (15)."
+     ],
+     [
+      "RENDER: format",
+      "4 menus",
+      "Sample rate 44.1, 48 (default), 96 kHz; bit depth 16, 24 (default), 32f; Stereo, Mono, 5.1 or 7.1; Normalise or As played."
+     ],
+     [
+      "RENDER: **RENDER**, **Cancel**",
+      "buttons",
+      "Writes the batch with a manifest.csv."
+     ],
+     [
+      "RENDER: Lane, **RENDER LADDER**",
+      "Lane 1–8",
+      "One lane at 0, 25, 50, 75, 100 % as files, with a json."
+     ],
+     [
+      "RENDER: **RENDER LOOP**",
+      "4 s, 250 ms",
+      "Seamless loops with loop markers. Loop length 0.5–30 s, Crossfade 10–2000 ms."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The gear popup",
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Headphones (Binaural)",
+      "on / off",
+      "Places sources around your head. Stereo outputs only."
+     ],
+     [
+      "LFE Send",
+      "percent",
+      "Low end to the LFE channel (5.1, 7.1 only)."
+     ],
+     [
+      "Lock Randomness, RESEED",
+      "toggle, button",
+      "Lock makes every playback repeat exactly. RESEED draws a new random seed."
+     ],
+     [
+      "Room size, decay, damping",
+      "50 %, 1.4 s, 6000 Hz",
+      "0–100 %, 0.2–8 s, 1000–16,000 Hz. The shared room that Space feeds."
+     ],
+     [
+      "Limiter ceiling",
+      "−12 to 0 dB (−1)",
+      "Highest output level."
+     ],
+     [
+      "Root key",
+      "0–108 (60)",
+      "The key that plays the sound at its own pitch."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "Conjure has **66 factory presets**: Init, the ten events with five variations each (for example Hit, Hit Heavy, Hit Small, Hit Metal, Hit Tight, Hit Distant), and five loops (Loop Engine, Hum, Wind, Aura, Fire). They are starting points: tune them by ear."
+   ],
+   "bullets": [
+    "Start with an event, then use **Weight**, **Size** and **Grit** before you open the layers.",
+    "Press **EVOLVE** and click tiles until something surprises you. Pin a tile you like and evolve again to breed from two sounds.",
+    "Keep **Vary** around 10–20 % so repeated hits do not sound identical, and set **Takes** to the number of files you want to render."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Licence:** free, no key needed. **Instrument:** MIDI in, notes and velocity (pitch bend and controllers are not used). **Input:** none by default; the optional input serves Record hum, Feed recording, Audio trigger and the Input mod source.",
+    "**Latency:** about 1.5 ms (look-ahead limiter). **Tail:** up to 8 seconds. **CPU:** light for a typical hit; the worst case (8 sounds, all effect slots) is a few tens of percent of one core in an offline test.",
+    "**Automation:** the macros, Era, Vary amounts, Take mode, Trigger, the eight lanes, Switch A and B, Auto-repeat, and the master controls. Layer controls are saved but not in the host's list; automate them through lanes, mods or routes.",
+    "**Older sessions:** Kit mode opens as Chromatic. A rack effect or switch override saved before still plays but cannot be edited."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Conjure is a sound-effects instrument for game sound design. Press a key to play an event (Hit, Pickup, Cast, Creature, UI, Door, Explosion, Whoosh, Power-up, Fail), a sound made of four layers that you can shape, vary, loop and render to WAV.",
+  "install": [
+   "Copy Conjure.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Load Conjure on an instrument track (MIDI in)."
+  ],
+  "quickstart": [
+   "Press PLAY, or play a MIDI key, to hear the sound.",
+   "Click an event, or pick one of the 66 presets.",
+   "Turn Weight, Size and Space on the small cards.",
+   "Pick a layer chip (STRIKE, BODY, TAIL, TEXTURE) to change its generator, filter and effects.",
+   "Use EVOLVE for new ideas, VARY for takes, and RENDER to write WAV files."
+  ],
+  "notes": [
+   "Free, no key needed. Up to 8 sounds at once. Stereo, 5.1 or 7.1 output.",
+   "Four layers, 19 generators, four effect slots on each layer.",
+   "No audio input by default. Enable the optional input for Record hum, Feed recording and Audio trigger.",
+   "Short latency (about 1.5 ms) and a tail of up to 8 seconds."
+  ]
+ }
+}
