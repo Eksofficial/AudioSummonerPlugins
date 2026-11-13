@@ -13,11 +13,15 @@ namespace bst
         pReverb, pDecay, pAir, pLevel, pDry, pCeiling,
         pGlide,
         pHarmony,
+        pAnswer, pCharge, pFlyTime, pFlyPath, pRush, pFly,   // 1.10: all off by default
         kNumParams
     };
 
+    enum Command { cmdRush = 0, cmdFly };
+
     inline const char* const kFormations[] = { "Circle", "Stalk", "Flank", "Behind", "Brood", "Scatter" };
     inline const char* const kHarmonies[]  = { "Random", "Octaves", "Fifths", "Minor", "Dissonant" };
+    inline const char* const kFlyPaths[]   = { "L to R", "R to L", "Over you" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -42,6 +46,12 @@ namespace bst
         sk::cont ("ceiling",   "Ceiling",       -12.0f,    0.0f, 0.1f,  -1.0f, 1, "dB"),
         sk::cont ("glide",     "Move Time",       0.0f,   10.0f, 0.05f,  1.0f, 2, "s", 2.0f),
         sk::choice ("harmony", "Harmony",         kHarmonies, 0),
+        sk::cont   ("answer",  "Answer Each Other", 0.0f, 100.0f, 1.0f,   0.0f, 0, "%"),
+        sk::cont   ("charge",  "Charge / Flee", -100.0f,  100.0f, 1.0f,   0.0f, 0, "%"),
+        sk::cont   ("flyTime", "Fly-by Time",       0.5f,    8.0f, 0.1f,   2.5f, 1, "s", 2.5f),
+        sk::choice ("flyPath", "Fly-by Path",     kFlyPaths, 0),
+        sk::toggle ("rush",    "Charge Cue",      false),
+        sk::toggle ("fly",     "Fly-by",          false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -132,6 +142,12 @@ namespace bst
             case pCeiling: return "Maximum output level (look-ahead limiter).";
             case pGlide: return "How long Distance and Pack Depth take to reach a new value; the pack moves with them.";
             case pHarmony: return "How the creatures' sizes relate: Random, or locked to Octaves, Fifths, a Minor chord or Dissonant intervals (a choir of beasts).";
+            case pAnswer: return "After you stop, the creatures answer your last note one after another, each starting a little after the one before. 0 is off.";
+            case pCharge: return "What a loud sound does to the pack: right, they charge in and speed up; left, they flee away. 0 is off, and Follow Input still works as before.";
+            case pFlyTime: return "How long the pack takes to run past you for a Fly-by.";
+            case pFlyPath: return "Which way the pack runs past: left to right, right to left, or from in front to behind you.";
+            case pRush: return "Automate this to send the pack rushing at you (or away, if Charge / Flee is below 0) on cue. It fires when the switch turns on.";
+            case pFly: return "Automate this to send the pack running past you on cue. It fires when the switch turns on.";
             default: return "";
         }
     }

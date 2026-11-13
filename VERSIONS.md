@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.4.3 | Castbound | 1.9.3 |
 | Matterize | 1.3.3 | Leviathan | 1.9.3 |
 | Warband | 1.6.3 | Loot | 1.7.3 |
-| Beastiary | 1.9.3 | Lich | 1.12.3 |
+| Beastiary | 1.10.0 | Lich | 1.12.3 |
 | Siegecraft | 1.14.3 | | |
 | Haunt | 1.4.1 | Portal | 1.9.3 |
 | Incant | 1.3.1 | Gnomicide | 1.6.3 |
@@ -65,6 +65,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.4 | | |
 
 ## Changelog
+
+### Beastiary 1.10.0: Answer Each Other, Charge / Flee and Fly-by (2026-11-13, not built or auditioned yet)
+- Three new behaviours, all **off by default** (existing sessions and presets sound exactly the same: the 30 presets render bit-identical to 1.9.3 in the offline test). They live in the gear pop-up under PACK BEHAVIOUR.
+- **Answer Each Other** (0 to 100 %): after you stop, the creatures answer your last note one after another, each starting a little after the one before; the answers thin out and fade along the chain. Uses the Howl Back machinery from 1.3 (removed in 1.4), now with a faster end-of-call detector.
+- **Charge / Flee** (-100 to 100 %): a loud sound pulls the pack in and speeds it up (right) or sends it away (left); 0 is off and Follow Input still works as before. **Charge Cue** (automatable switch, and a CHARGE NOW button) fires a one-shot rush, toward you or away if Charge / Flee is below 0 (a plain Charge Cue with 0 rushes in).
+- **Fly-by**: an automatable **Fly-by** switch (and a FLY-BY NOW button) sends the whole pack running past you, staggered, with a stronger doppler. **Fly-by Time** (0.5 to 8 s) and **Fly-by Path** (L to R, R to L, Over you). The switch fires when it turns on, never at load.
+- New params appended at the end (Answer, Charge, FlyTime, FlyPath, Rush, Fly). Offline tests: `plugins/batch1/Beastiary/tests/t_bst_extras.cpp` (every mode finite and bounded, each feature audible only when on, repeatable, stereo/binaural/5.1/7.1) and the existing `t_bst.cpp`; 32 creatures with everything on is about 12 % of real time. Editor syntax not checked (no JUCE here).
 
 ### Hand plugins, Hollow, Loudmark, Pan71, Behemoth, patch: layout fixes found by the first real renders (2026-11-13)
 - First headless renders of the editors (tools/uishot) fixed: the licence button on the Hand layouts moved from the footer to the header ('UNLICENSED', left of Undo); Siegecraft's map labels and note no longer overlap; Hollow, Loudmark and Pan71 text that collided at the larger text size; **Behemoth's picture could hang the plugin** (a signed integer overflow in its pixel hash that GCC at -O3 turned into an endless loop; now unsigned).

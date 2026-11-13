@@ -505,7 +505,34 @@ namespace
             }
             reroll->setBounds (14, y + 6, 272, 28);
             addAndMakeVisible (*reroll);
-            setSize (300, y + 6 + 28 + 14);
+
+            // the pack's extra behaviours (all off by default)
+            extrasY = y + 6 + 28 + 14;
+            answer = std::make_unique<Row> (p, pAnswer, "Answer Each Other");
+            charge = std::make_unique<Row> (p, pCharge, "Charge / Flee");
+            flyTime = std::make_unique<Row> (p, pFlyTime, "Fly-by Time");
+            flyPath = std::make_unique<sk::ui::ChoiceGrid> (p, pFlyPath, 3);
+            chargeNow = std::make_unique<sk::ui::TextButton> ("CHARGE NOW");
+            chargeNow->onClick = [this] { proc.sendCommand (cmdRush); };
+            chargeNow->setTooltip ("Send the pack rushing at you now (away, if Charge / Flee is below 0). Automate the Charge Cue switch to do it on cue.");
+            flyNow = std::make_unique<sk::ui::TextButton> ("FLY-BY NOW");
+            flyNow->onClick = [this] { proc.sendCommand (cmdFly); };
+            flyNow->setTooltip ("Send the pack running past you now. Automate the Fly-by switch to do it on cue.");
+            int y2 = extrasY + 24;
+            for (juce::Component* c : { (juce::Component*) answer.get(), (juce::Component*) charge.get(), (juce::Component*) flyTime.get() })
+            {
+                c->setBounds (14, y2, 272, 22);
+                addAndMakeVisible (*c);
+                y2 += 26;
+            }
+            flyPath->setBounds (14, y2, 272, 26);
+            addAndMakeVisible (*flyPath);
+            y2 += 26 + 8;
+            chargeNow->setBounds (14, y2, 132, 28);
+            flyNow->setBounds (154, y2, 132, 28);
+            addAndMakeVisible (*chargeNow);
+            addAndMakeVisible (*flyNow);
+            setSize (300, y2 + 28 + 14);
             update();
             sk::motion::decorateSliders (*this);
             startTimerHz (5);
@@ -518,6 +545,7 @@ namespace
             g.setColour (skc::brass);
             g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
             g.drawText ("LISTENING & RENDERING", 14, 8, 272, 16, juce::Justification::centredLeft, false);
+            g.drawText ("PACK BEHAVIOUR (OFF BY DEFAULT)", 14, extrasY, 272, 16, juce::Justification::centredLeft, false);
         }
 
     private:
@@ -533,7 +561,10 @@ namespace
         sk::SkProcessorBase& proc;
         std::unique_ptr<sk::ui::ToggleRow> headphones, lock;
         std::unique_ptr<Row> lfe;
-        std::unique_ptr<sk::ui::TextButton> reroll;
+        std::unique_ptr<sk::ui::TextButton> reroll, chargeNow, flyNow;
+        std::unique_ptr<Row> answer, charge, flyTime;
+        std::unique_ptr<sk::ui::ChoiceGrid> flyPath;
+        int extrasY = 150;
     };
 }
 

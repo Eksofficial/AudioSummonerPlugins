@@ -17,6 +17,12 @@
 //             own pitch
 //   Harmony - creature sizes locked to octaves, fifths, a minor chord or
 //             dissonant intervals instead of random
+//   Answer  - (1.10, off by default) after your call the creatures answer your
+//             last note one after another, each a little after the one before
+//   Charge / Flee - (1.10, off by default) a loud sound pulls the pack in and
+//             speeds it up, or sends it away; a cue switch does it on demand
+//   Fly-by  - (1.10, off by default) on a cue the pack runs past you, with a
+//             stronger doppler
 // The pack physically moves around the listener (formations), and follows the
 // input: when you are loud they close in and move faster. Distance gives
 // level, air absorption, time of flight (so motion has real doppler) and a
@@ -25,6 +31,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "BeastiaryParams.h"
+#include <algorithm>
 #include <array>
 
 namespace bst
@@ -69,6 +76,7 @@ namespace bst
             limiter.reset();
             for (auto& c : beasts) resetBeast (c);
             ctl = 0; refPeak = 0.0; ambRef = 0.0; orbit = 0.0; glideP = 1.0; talking = false; talkT = 0.0;
+            rushAge = -1.0; flyAge = -1.0; chNow = 0.0; chScale = 1.0;
             snap = true; dirty = true;
             if (! traitsMade) regenerate (seed);
         }
@@ -111,7 +119,11 @@ namespace bst
             dirty = true;
         }
 
-        void command (int) {}
+        void command (int c)
+        {
+            if (c == cmdRush) startRush();
+            if (c == cmdFly)  startFly();
+        }
 
         void setParams (const float* v)
         {
@@ -125,6 +137,15 @@ namespace bst
             throat    = v[pThroat];
             hunger    = v[pHunger] / 100.0;
             breath = wet = gutter = howl = 0.0;   // removed in 1.4: the pack is only voices circling you
+            answer    = v[pAnswer] / 100.0;
+            charge    = v[pCharge] / 100.0;
+            flyTime   = v[pFlyTime];
+            flyPath   = std::max (0, std::min (2, (int) std::lround (v[pFlyPath])));
+            {
+                const bool r = v[pRush] > 0.5f, f = v[pFly] > 0.5f;
+                if (cuesPrimed) { if (r && ! lastRush) startRush(); if (f && ! lastFly) startFly(); }
+                lastRush = r; lastFly = f; cuesPrimed = true;
+            }
             harmony   = std::max (0, std::min (4, (int) std::lround (v[pHarmony])));
             variety   = v[pVariety];
             wobble    = v[pWobble];
@@ -314,7 +335,7 @@ namespace bst
             sk::Shifter hsh;
             int hWait = 0, hLeft = 0, hLen = 1;
             double hDelay = 0, hAmp = 0, hCents = 0, hGlide = 0;
-            double big = 0;
+            double big = 0, flyOff = 0;
             double lvl = 0, tLvl = 0, send = 0.3;
             sk::Pan cur { { 1.0, 1.0 } }, tgt { { 1.0, 1.0 } };
             sk::Rng rng, lrng;
@@ -390,15 +411,23 @@ namespace bst
             return sets[harmony][i % n[harmony]] * 100.0 + c.rPitch * std::min (variety, 300.0) * 0.08;
         }
 
-        // Each creature freezes the end of your call and howls it back.
-        void startHowls()
+        // Answer Each Other: each creature freezes the end of your call and howls it
+        // back, one after another (each starts a little after the one before it,
+        // and the answers thin out and fade along the chain).
+        void startAnswers()
         {
-            for (int i = 0; i < nActive; ++i)
+            std::array<int, NB> order {};
+            int n = 0;
+            for (int i = 0; i < nActive; ++i) if (beasts[(size_t) i].hLeft <= 0) order[(size_t) n++] = i;
+            std::sort (order.begin(), order.begin() + n, [this] (int a, int b) { return beasts[(size_t) a].rHowl < beasts[(size_t) b].rHowl; });
+            double chain = 0.0;
+            for (int k = 0; k < n; ++k)
             {
-                auto& c = beasts[(size_t) i];
-                if (c.lrng.uni() > 0.35 + 0.65 * howl) continue;   // not all of them answer
-                const double wait = c.rTime * reaction * 0.001 + 0.12 + 0.5 * c.rHowl;
-                const double len = 1.0 + 1.6 * c.lrng.uni() + 0.8 * c.big;
+                auto& c = beasts[(size_t) order[(size_t) k]];
+                if (c.lrng.uni() > 0.30 + 0.70 * answer) continue;   // not all of them answer
+                const double wait = c.rTime * reaction * 0.0005 + 0.12 + chain;
+                chain += 0.12 + 0.45 * c.lrng.uni();
+                const double len = 0.8 + 1.4 * c.lrng.uni() + 0.7 * c.big;
                 c.hWait = (int) (wait * sr);
                 c.hLen = c.hLeft = (int) (len * sr);
                 // the end of your call: just before the last moment you were loud
@@ -406,9 +435,21 @@ namespace bst
                 c.hCents = c.baseCents + (c.lrng.uni() < 0.3 ? 1200.0 : 0.0) * (c.big < 0.3 ? 1.0 : 0.0);
                 c.hGlide = -(250.0 + 500.0 * c.lrng.uni()) / len;
                 c.hsh.setCents (c.hCents);
-                c.hAmp = howl * 2.0 * (0.7 + 0.5 * c.lrng.uni());
+                c.hAmp = answer * 1.6 * (0.75 + 0.35 * c.lrng.uni()) * (1.0 - 0.45 * (double) k / (double) std::max (1, n));
             }
         }
+
+        // Charge cue: a one-shot rush (toward you, or away if Charge / Flee is below 0).
+        void startRush() { rushAge = 0.0; }
+
+        // Fly-by: the pack runs past you, staggered, with its own faster doppler.
+        void startFly()
+        {
+            flyAge = 0.0; flyDur = std::max (0.5, flyTime);
+            for (auto& c : beasts) c.flyOff = c.rTime * 0.35 * flyDur;
+        }
+
+        static double smooth01 (double x) { x = x < 0.0 ? 0.0 : (x > 1.0 ? 1.0 : x); return x * x * (3.0 - 2.0 * x); }
 
         void updateOverhead()
         {
@@ -421,7 +462,7 @@ namespace bst
         // Where a creature wants to be for the current formation.
         void placeHome (Beast& c, int i, double e)
         {
-            const double R = std::max (1.0, (distNow + depthNow * c.rRad) * (1.0 - 0.5 * follow * std::min (e, 1.0)));
+            const double R = std::max (1.0, (distNow + depthNow * c.rRad) * (1.0 - 0.5 * follow * std::min (e, 1.0)) * chScale);
             const double n = std::max (1, nActive);
             double th = 0.0, r = R;
             switch (formation)
@@ -471,7 +512,21 @@ namespace bst
             const double eNow = refPeak > 1.0e-4 ? eIn / refPeak : 0.0;
             excite += (eNow - excite) * (eNow > excite ? 0.25 : 0.05);
 
-            const double spd = 1.0 + 1.5 * follow * excite;
+            // Charge / Flee, and the Charge cue (all zero unless switched on)
+            double rushE = 0.0;
+            if (rushAge >= 0.0)
+            {
+                rushAge += dt;
+                rushE = rushAge < 0.15 ? smooth01 (rushAge / 0.15) : rushAge < 0.65 ? 1.0 : smooth01 (1.0 - (rushAge - 0.65) / 1.6);
+                if (rushAge > 2.3) rushAge = -1.0;
+            }
+            const double chT = charge * excite + (charge < 0.0 ? -1.0 : 1.0) * (charge == 0.0 ? 0.8 : std::abs (charge)) * rushE;
+            chNow += (chT - chNow) * (std::abs (chT) > std::abs (chNow) ? 0.3 : 0.06);
+            chScale = chNow > 0.0 ? std::max (0.25, 1.0 - 0.65 * chNow) : 1.0 - 1.8 * chNow;
+            if (flyAge >= 0.0) { flyAge += dt; if (flyAge > flyDur * 1.35 + 0.1) flyAge = -1.0; }
+            const double dLim = flyAge >= 0.0 ? 0.12 : 0.03;
+
+            const double spd = (1.0 + 1.5 * follow * excite) * (1.0 + 2.0 * std::abs (chNow));
             orbit += dt * (0.05 + 0.55 * prowl) * spd;
             if (orbit > sk::twoPi) orbit -= sk::twoPi;
 
@@ -498,9 +553,23 @@ namespace bst
                 c.phase += dt * (0.05 + 0.6 * prowl) * c.rSpeed * spd;
                 c.wTimer -= dt;
                 placeHome (c, i, excite);
+                bool flying = false;
+                if (flyAge >= 0.0)
+                {
+                    const double u = (flyAge - c.flyOff) / flyDur;
+                    if (u >= 0.0 && u <= 1.0)
+                    {
+                        const double X0 = sk::clampd (distNow * 2.5, 40.0, 80.0), s = (u * 2.0 - 1.0) * X0;
+                        const double pass = 1.5 + 2.5 * c.rRad;   // closest approach in metres
+                        if (flyPath == 0)      { c.x =  s;  c.y = pass; }
+                        else if (flyPath == 1) { c.x = -s;  c.y = pass; }
+                        else                   { c.x = (c.rAng - 0.5) * 3.0; c.y = -s; }
+                        flying = true;
+                    }
+                }
                 const double dx = c.tx - c.x, dy = c.ty - c.y, dd = std::hypot (dx, dy);
                 const double step = std::min (dd, vmax * c.rSpeed * dt);
-                if (dd > 1.0e-6) { c.x += dx / dd * step; c.y += dy / dd * step; }
+                if (! flying && dd > 1.0e-6) { c.x += dx / dd * step; c.y += dy / dd * step; }
 
                 const double r = std::max (0.7, std::hypot (c.x, c.y));
                 const double rear = sk::clampd (-c.y / r, 0.0, 1.0);
@@ -519,7 +588,7 @@ namespace bst
                 else
                 {
                     c.duck = std::max (0.0, c.duck - 0.08);
-                    c.delayStep = sk::clampd (diff / kCtl, -0.03, 0.03);
+                    c.delayStep = sk::clampd (diff / kCtl, -dLim, dLim);
                 }
 
                 // pitch with vibrato and a little snarl jitter
@@ -575,11 +644,12 @@ namespace bst
 
             // Howl Back: you were calling and you stopped: they answer with your last note
             sinceLoud += dt;
-            if (refPeak > 1.0e-3 && eIn > refPeak * 0.35) { if (! talking) talkT = 0.0; talking = true; talkT += dt; sinceLoud = 0.0; }
-            else if (talking && eIn < refPeak * 0.08)
+            const bool voiced = (sampleCount - lastVoiced) < (long long) (0.22 * sr);   // a peak in the last 0.22 s
+            if (refPeak > 1.0e-3 && eIn > refPeak * 0.35 && voiced) { if (! talking) talkT = 0.0; talking = true; talkT += dt; sinceLoud = 0.0; }
+            else if (talking && ! voiced)
             {
                 talking = false;
-                if (howl > 0.001 && talkT > 0.25) startHowls();
+                if (answer > 0.001 && talkT > 0.25) startAnswers();
             }
         }
 
@@ -602,6 +672,9 @@ namespace bst
         int nActive = 6, formation = 0;
         double sizeSt = -5, throat = 0, hunger = 0.35, breath = 0.3, wet = 0.25, gutter = 0.2, howl = 0.3, variety = 350, wobble = 25, reaction = 220;
         int harmony = 0;
+        double answer = 0.0, charge = 0.0, flyTime = 2.5, rushAge = -1.0, flyAge = -1.0, flyDur = 2.5, chNow = 0.0, chScale = 1.0;
+        int flyPath = 0;
+        bool lastRush = false, lastFly = false, cuesPrimed = false;
         bool talking = false;
         double talkT = 0.0, sinceLoud = 0.0;
         long long sampleCount = 0, lastVoiced = 0;

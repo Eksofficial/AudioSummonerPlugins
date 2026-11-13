@@ -52,7 +52,7 @@ private:
 class BeastGear : public juce::Button
 {
 public:
-    BeastGear() : juce::Button ("Output settings") { setTooltip ("Headphones (binaural), LFE send, Lock Randomness and Reroll Creatures."); }
+    BeastGear() : juce::Button ("Output settings") { setTooltip ("Headphones (binaural), LFE send, Lock Randomness, Reroll Creatures, and the pack's extras: Answer Each Other, Charge / Flee and Fly-by."); }
     void paintButton (juce::Graphics& g, bool over, bool down) override;
 };
 
