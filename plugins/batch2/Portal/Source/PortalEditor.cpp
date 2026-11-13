@@ -471,28 +471,26 @@ namespace
         sk::ui::TextButton reseed;
     };
 
-    // The gear by the transition: its unit, what crosses, whether the sound loops, and starting with the host
+    // The gear by the transition: its unit, and starting with the host
     class TransitionPanel : public juce::Component
     {
     public:
         explicit TransitionPanel (PortalProcessor& p)
-            : unit (p, pTUnit, "Length Unit"), source (p, pSource, "What Crosses"), loop (p, pSoundLoop, "Loop Sound"), host (p, pStartHost, "Start with Host")
+            : unit (p, pTUnit, "Length Unit"), host (p, pStartHost, "Start with Host")
         {
-            for (juce::Component* c : { (juce::Component*) &unit, (juce::Component*) &source, (juce::Component*) &loop, (juce::Component*) &host })
+            for (juce::Component* c : { (juce::Component*) &unit, (juce::Component*) &host })
                 addAndMakeVisible (c);
-            setSize (300, 10 + 34 * 2 + 26 * 2 + 10);
+            setSize (300, 10 + 34 + 26 + 10);
         }
         void resized() override
         {
             unit.setBounds (10, 10, getWidth() - 20, 30);
-            source.setBounds (10, 44, getWidth() - 20, 30);
-            loop.setBounds (10, 78, getWidth() - 20, 22);
-            host.setBounds (10, 104, getWidth() - 20, 22);
+            host.setBounds (10, 44, getWidth() - 20, 22);
         }
         void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
     private:
-        ChoiceStep unit, source;
-        sk::ui::ToggleRow loop, host;
+        ChoiceStep unit;
+        sk::ui::ToggleRow host;
     };
 }
 
@@ -504,54 +502,22 @@ juce::AudioProcessorEditor* PortalTraits::createEditor (sk::SkProcessorBase& p)
 
 //==============================================================================
 PortalMap::PortalMap (PortalProcessor& p)
-    : MapBase (p), typed (p),
-      shot (p, "Portal", cmdCross, Dsp::kMaxSeconds, [this] (std::vector<float>& v)
-      {
-          // the render is always a transition of Your sound (or the built-in drone), by the length, curve and direction set here
-          v[(size_t) pMode] = 4.0f; v[(size_t) pSource] = 1.0f; v[(size_t) pStartHost] = 0.0f;
-          if (v[(size_t) pTUnit] > 0.5f)   // bars: the host tempo, written down as seconds (the render has no host)
-          {
-              const double bpm = haveView && view.bpm > 1.0f ? (double) view.bpm : 120.0;
-              v[(size_t) pTLen] = (float) juce::jmin (50.0, transitionSeconds (v[(size_t) pTLen], 1, v[(size_t) pTBars], bpm));
-              v[(size_t) pTUnit] = 0.0f;
-          }
-          v[(size_t) pRenderBin] = typed.getOutputMode() == (int) sk::OutMode::binaural ? 1.0f : 0.0f;   // (the file is stereo: headphones render binaural)
-      })
+    : MapBase (p), typed (p)
 {
     crossButton.onClick = [this] { typed.sendCommand (cmdCross); };
-    armButton.onClick = [this] { typed.sendCommand (cmdArm); };
-    armButton.setTooltip ("Arm, then play something on the track: it is recorded as your sound and crosses. Click again to cancel.");
-    addAndMakeVisible (armButton);
-    loadButton.onClick = [this] { browse(); };
-    loadButton.setTooltip ("Load a sound file as your sound (or drop one anywhere on the map).");
-    addAndMakeVisible (loadButton);
-    droneButton.onClick = [this] { forget(); };
-    droneButton.setTooltip ("Forget your sound and use the built-in drone.");
-    addAndMakeVisible (droneButton);
     crossButton.setTooltip ("Cross the gate now: in Transition mode this plays the transition (length, curve and direction on the CROSSING page); in the other modes it teleports.");
     addAndMakeVisible (crossButton);
-    shot.chip.readyText = "DRAG TRANSITION TO DAW";
-    shot.chip.busyText = "OPENING THE GATE...";
-    shot.chip.setTooltip ("Drag this onto a track in your DAW: Your sound (or the built-in drone) rendered through the gate with the transition. Right-click to save a copy.");
-    addAndMakeVisible (shot.chip);
 }
 
 void PortalMap::resized()
 {
-    // plate coordinates (860 x 212). Left column: the sound card (see cardRect), LOAD and BUILT-IN DRONE under it.
-    loadButton.setBounds (14, 57, 72, 22);
-    droneButton.setBounds (90, 57, 116, 22);
-    // right column (x 686 to 850): the scroll to drag out, then CROSS and ARM INPUT side by side
-    shot.chip.setBounds (686, 138, 164, 24);
-    crossButton.setBounds (686, 170, 79, 26);
-    armButton.setBounds (771, 170, 79, 26);
+    // plate coordinates (860 x 212). Right column (x 686 to 850): CROSS
+    crossButton.setBounds (686, 170, 164, 26);
 }
 
 // the arena is the middle of the plate; the transition curve and the Crossing bar stand to its right
 juce::Rectangle<float> PortalMap::arenaRect() const { return { 214.0f, 4.0f, 260.0f, 204.0f }; }
 juce::Rectangle<float> PortalMap::plotRect() const { return { 482.0f, 6.0f, 196.0f, 118.0f }; }
-
-juce::String PortalMap::soundLabel() const { return shot.hasSound() ? shot.soundName() : juce::String ("Built-in drone"); }
 
 // (a gentle curve, so the space near you gets more room)
 juce::Point<float> PortalMap::toScreen (double x, double y) const
@@ -596,23 +562,7 @@ bool PortalMap::onPortal (juce::Point<float> p) const
 void PortalMap::tick()
 {
     haveView = typed.copyView (view) || haveView;
-    shot.poll (view.memVersion);
-    if (haveView) shot.pollCaptures (view.captures);
     errorAge += 1.0f / 30.0f;
-    const int ast = armState();
-    if (ast != lastArmState)
-    {
-        lastArmState = ast;
-        armButton.setButtonText (ast == 2 ? "RECORDING" : (ast == 1 ? "DISARM" : "ARM INPUT"));
-        armButton.setToggleState (ast != 0, juce::dontSendNotification);
-    }
-    // what the render depends on besides the parameters: the host tempo (Bars) and the headphones
-    if (haveView)
-    {
-        const int out = typed.getOutputMode();
-        const bool bars = param (pTUnit) > 0.5f;
-        if (out != renderedOut || (bars && std::abs (view.bpm - renderedBpm) > 0.01f)) { renderedOut = out; renderedBpm = view.bpm; shot.touch(); }
-    }
     for (int k = (int) trail.size() - 1; k > 0; --k) trail[(size_t) k] = trail[(size_t) (k - 1)];
     trail[0] = toScreen (view.x, view.y);
     trailN = juce::jmin ((int) trail.size(), trailN + 1);
@@ -769,43 +719,10 @@ void PortalMap::paint (juce::Graphics& g)
                     juce::Rectangle<float> (bar.getX() + 46.0f, 186.0f, 100.0f, 14.0f), juce::Justification::centredLeft, false);
     }
 
-    // the sound card (waveform, drop a file or click), and the recording status when armed
-    sk::render::drawSoundCard (g, cardRect(), shot.wave(), shot.soundName(), shot.soundSeconds(), shot.hasSound(), cardHover, dropping, "Built-in drone");
-    if (shot.hasSound())
-    {
-        const auto x = cardRect().removeFromRight (18.0f).removeFromTop (18.0f).reduced (4.0f);
-        g.setColour (cardHover ? skc::text : skc::dim);
-        g.drawLine (x.getX(), x.getY(), x.getRight(), x.getBottom(), 1.3f);
-        g.drawLine (x.getRight(), x.getY(), x.getX(), x.getBottom(), 1.3f);
-    }
-    if (view.armed || view.recording)
-    {
-        const float al = 0.5f + 0.5f * std::sin ((float) time * 6.0f);
-        const auto cr = cardRect();
-        const auto lr = cr.reduced (2.0f).removeFromBottom (18.0f);
-        g.setColour (skc::bg);
-        g.fillRect (lr);
-        g.setColour (skc::rust.withAlpha (0.4f + 0.6f * al));
-        g.fillEllipse (lr.getX() + 6.0f, lr.getCentreY() - 4.0f, 8.0f, 8.0f);
-        g.setColour (skc::text);
-        g.setFont (skc::sans (10.5f, true));
-        g.drawFittedText (view.recording ? "RECORDING" : "ARMED: PLAY ON THE TRACK", lr.withTrimmedLeft (20.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
-        if (view.recording)
-        {
-            g.setColour (skc::rust.withAlpha (0.8f));
-            g.fillRect (cr.getX(), cr.getBottom() + 2.0f, cr.getWidth() * view.recProgress, 2.0f);
-        }
-    }
     endClip (g);
-
-    if (dropping)
-    {
-        g.setColour (skc::alert.withAlpha (0.08f));
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), 3.0f);
-    }
 }
 
-// Crossing against time for the chosen length, curve and direction (what CROSS plays and the drag-out chip renders).
+// Crossing against time for the chosen length, curve and direction (what CROSS plays).
 void PortalMap::drawTransition (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour col)
 {
     const int mode = juce::jlimit (0, 4, (int) std::lround (param (pMode)));
@@ -871,13 +788,6 @@ void PortalMap::drawTransition (juce::Graphics& g, juce::Rectangle<float> r, juc
 
 void PortalMap::mouseDown (const juce::MouseEvent& e)
 {
-    if (cardRect().contains (e.position))
-    {
-        const auto x = cardRect().removeFromRight (18.0f).removeFromTop (18.0f);
-        if (shot.hasSound() && x.contains (e.position)) forget();
-        else browse();
-        return;
-    }
     if (! arenaRect().contains (e.position)) return;
     if (onPortal (e.position))
     {
@@ -905,44 +815,11 @@ void PortalMap::mouseUp (const juce::MouseEvent&) { if (dragging != dragNone) dr
 
 void PortalMap::mouseMove (const juce::MouseEvent& e)
 {
-    const bool h = cardRect().contains (e.position);
-    if (h != cardHover) { cardHover = h; repaint(); }
-    setMouseCursor (h ? juce::MouseCursor::PointingHandCursor
-                      : (! arenaRect().contains (e.position) ? juce::MouseCursor::NormalCursor
-                         : (onPortal (e.position) ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::CrosshairCursor)));
+    setMouseCursor (! arenaRect().contains (e.position) ? juce::MouseCursor::NormalCursor
+                    : (onPortal (e.position) ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::CrosshairCursor));
 }
 
-void PortalMap::mouseExit (const juce::MouseEvent&) { cardHover = false; repaint(); }
-
-//==============================================================================
-void PortalMap::browse()
-{
-    shot.browse ([safe = juce::Component::SafePointer<PortalMap> (this)] (const juce::String& err)
-    {
-        if (safe != nullptr && err.isNotEmpty()) safe->showError (err);
-    });
-}
-
-void PortalMap::forget() { shot.forget(); repaint(); }
-
-bool PortalMap::isInterestedInFileDrag (const juce::StringArray& files)
-{
-    for (auto& f : files) if (sk::render::isAudioFile (f)) return true;
-    return false;
-}
-
-void PortalMap::filesDropped (const juce::StringArray& files, int, int)
-{
-    dropping = false;
-    for (auto& f : files)
-        if (sk::render::isAudioFile (f))
-        {
-            juce::String err;
-            if (! shot.load (juce::File (f), err)) showError (err);
-            break;
-        }
-    repaint();
-}
+void PortalMap::mouseExit (const juce::MouseEvent&) {}
 
 void PortalMap::mouseDoubleClick (const juce::MouseEvent& e)
 {
@@ -1048,7 +925,7 @@ void PortalEditor::footer (juce::StringArray& labels, juce::StringArray& values,
 {
     labels.add ("MODE");  values.add (fmt (pMode));
     labels.add ("REALM"); values.add (fmt (pRealm));
-    labels.add ("SOUND"); values.add (map.soundLabel().substring (0, 14));
+    labels.add ("GATE");  values.add (fmt (pGateDist));
     Dsp::View v;
     const bool have = typed.copyView (v);
     rightLabel = "CROSSING";

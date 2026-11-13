@@ -25,14 +25,11 @@
 //               input hit). Orbit spins the sound around you in any mode.
 //               Transition: CROSS starts a one-shot automation of Crossing
 //               (a length in seconds or bars, a curve, a direction: to the other
-//               world, back, or there and back). The sound is the input, or
-//               Your sound (memory slot 0: a dropped file, ARM, or the built-in
-//               drone), which the render for the drag-out chip plays through the
-//               same engine. Afterwards Crossing rests at the end value.
+//               world, back, or there and back). It crosses the input (Portal
+//               is a real-time effect). Afterwards Crossing rests at the end value.
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
-#include "SkCapture.h"
 #include "PortalParams.h"
 #include <array>
 
@@ -46,14 +43,11 @@ namespace prt
             float x = 0, y = 4, warp = 0, level = 0, az = 0, dist = 4, cross = 0;
             int realm = 0, tpState = 0, teleports = 0;
             float tpT = 0;
-            // the transition and your sound
-            bool trActive = false, armed = false, recording = false, usingStarter = true;
-            int trLeg = 0, memVersion = 0, captures = 0, transitions = 0;
-            float trU = 0, trLen = 4, bpm = 120, recProgress = 0;
+            // the transition
+            bool trActive = false;
+            int trLeg = 0, transitions = 0;
+            float trU = 0, trLen = 4, bpm = 120;
         };
-
-        static constexpr double kMaxSeconds = 10.0;   // the longest sound of your own
-        static constexpr int SLOTS = 1;
 
         //======================================================================
         void prepare (double sampleRate)
@@ -84,11 +78,6 @@ namespace prt
             combLp.c = sk::lpCoef (5000.0, sr);
             mBp1Lp.c = sk::lpCoef (3000.0, sr); mRng1.seed (101u); mRng2.seed (202u);
             roomVerb.set (1.1, 1.0, 6500.0, 0.4);
-            cap = (int) (kMaxSeconds * sr);
-            mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
-            mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
-            makeStarter();
-            capture.prepare (sr, 6.0);
             wormRing.init ((int) (0.3 * sr)); tunRing.init ((int) (0.1 * sr));
             wormSh.setWindow (0.07 * sr); wormSh.setCents (0.0);
             reset();
@@ -101,8 +90,8 @@ namespace prt
             for (auto* f : { &voidLp1, &voidLp2, &drownLp, &drownBp, &etherHp, &burnBp, &shelfF }) f->reset();
             wormRing.clear(); tunRing.clear(); riseU = 0; hitT = arrT = -1.0; tunNow = tunT = 0.0; mBp1.reset(); mBp2.reset();
             tpState = 0; tpT = 0; holdoff = 0; ctl = 0; first = true;
-            trActive = false; trHasRun = false; trT = 0; trLegPrev = -1; soundOn = false; soundStop = false; pendingStart = false;
-            tailN = quietN = 0; lvl = 0; capture.reset();
+            trActive = false; trHasRun = false; trT = 0; trLegPrev = -1; pendingStart = false;
+            tailN = quietN = 0; lvl = 0;
             dirty = true;
         }
 
@@ -128,32 +117,13 @@ namespace prt
         // CROSS: in Transition mode it plays the transition, in the others the teleport (the button works in every mode)
         void command (int c)
         {
-            if (c == cmdCross) { if (mode == 4) startTransition (source == 1); else teleport(); }
-            else if (c == cmdArm) capture.toggle();
+            if (c == cmdCross) { if (mode == 4) startTransition(); else teleport(); }
         }
 
-        // ---- your sound (saved with the session) ----
-        int memSlots() const { return SLOTS; }
-        int memSlotCap() const { return cap; }
-        std::vector<float>& memAudio() { return mAudio; }
-        std::vector<float>& memMeta() { return mMeta; }
-        void setCaptureAllowed (bool b) { captureAllowed = b; }
-        void memorySwapped()
-        {
-            if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
-            {
-                mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
-                mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
-            }
-            playPos = 0;
-            ++memVersion;
-        }
-        bool usingStarter() const { return mMeta.size() < 3 || mMeta[0] < 64.0f; }
-
-        // For offline renders: true once the transition, your sound and the realm's tail have all finished.
+        // true once the transition and the realm's tail have all finished.
         bool finished() const
         {
-            return transitions > 0 && ! trActive && ! soundOn && hitT < 0.0 && arrT < 0.0
+            return transitions > 0 && ! trActive && hitT < 0.0 && arrT < 0.0
                 && (quietN > (int) (0.25 * sr) || tailN > (int) (8.0 * sr));
         }
 
@@ -166,7 +136,7 @@ namespace prt
             if (! changed && ! dirty) return;
 
             mode     = std::max (0, std::min (4, (int) std::lround (v[pMode])));
-            if (mode != 4) { trActive = false; soundOn = false; trHasRun = false; }
+            if (mode != 4) { trActive = false; trHasRun = false; }
             crossing = v[pCrossing] / 100.0;
             dirR     = v[pDir] * sk::pi / 180.0;
             distM    = v[pDist];
@@ -184,8 +154,7 @@ namespace prt
             tLenP    = v[pTLen]; tUnit = v[pTUnit] > 0.5f ? 1 : 0; tBars = std::round (v[pTBars]);
             tCurve   = std::max (0, std::min (4, (int) std::lround (v[pTCurve])));
             tDir     = std::max (0, std::min (2, (int) std::lround (v[pTDir])));
-            startHost = v[pStartHost] > 0.5f; source = v[pSource] > 0.5f ? 1 : 0; soundLoop = v[pSoundLoop] > 0.5f;
-            if ((v[pRenderBin] > 0.5f) != renderBin) { renderBin = v[pRenderBin] > 0.5f; applyMode(); }
+            startHost = v[pStartHost] > 0.5f;
             doppler  = v[pDoppler] > 0.5f;
             room     = v[pRoom] / 100.0;
             width    = v[pWidth] / 100.0;
@@ -212,21 +181,10 @@ namespace prt
             const double mid0 = 0.5 * (inL + inR), side0 = 0.5 * (inL - inR);
             if (hostPlaying) ppqNow += bpm / 60.0 / sr;
 
-            // ARM INPUT: the next thing you play becomes your sound (and, in Transition mode, crosses)
-            if ((capture.armed || capture.recording) && capture.process (mid0, captureAllowed, mAudio.data(), mMeta.data(), cap))
-            {
-                ++memVersion;
-                if (mode == 4) startTransition (true);
-            }
-            if (pendingStart) { pendingStart = false; if (mode == 4) startTransition (source == 1); }
+            if (pendingStart) { pendingStart = false; if (mode == 4) startTransition(); }
 
-            // what goes through the gate: the input, or (Transition mode) your sound
-            double mid = mid0, side = side0;
-            if (mode == 4)
-            {
-                if (soundOn) { mid = nextSound(); side = 0.0; }
-                else if (source == 1) mid = side = 0.0;
-            }
+            // what goes through the gate: the input (Portal is a real-time effect)
+            const double mid = mid0, side = side0;
 
             const double f = fastEnv.process (mid0), s = slowEnv.process (mid0);
             if (holdoff > 0) --holdoff;
@@ -328,7 +286,7 @@ namespace prt
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
             lvl = lvlEnv.process (out[0] + out[1]);
-            if (trActive || soundOn) tailN = 0; else ++tailN;
+            if (trActive) tailN = 0; else ++tailN;
             if (lvl < 3.0e-4) ++quietN; else quietN = 0;
         }
 
@@ -345,9 +303,6 @@ namespace prt
             vw.trActive = trActive; vw.trLen = (float) (trActive ? trLen : transitionSeconds (tLenP, tUnit, tBars, bpm));
             vw.trU = trActive ? (float) std::min (1.0, trT / std::max (0.05, trLen)) : (trHasRun ? 1.0f : 0.0f);
             vw.trLeg = trLegPrev; vw.transitions = transitions; vw.bpm = (float) bpm;
-            vw.memVersion = memVersion; vw.usingStarter = usingStarter();
-            vw.armed = capture.armed; vw.recording = capture.recording;
-            vw.captures = capture.captures; vw.recProgress = capture.progress();
         }
 
     private:
@@ -410,67 +365,17 @@ namespace prt
 
         void applyMode()
         {
-            const sk::OutMode m = renderBin ? sk::OutMode::binaural : reqMode;
+            const sk::OutMode m = reqMode;
             if (m != spatial.mode()) { spatial.setMode (m); obj.reset(); dirty = true; }
         }
 
-        //======================================================================
-        // The built-in sound for the transition: a dark chord drone whose partials are whole multiples of 0.5 Hz,
-        // so the two seconds loop without a seam.
-        void makeStarter()
-        {
-            const int n = (int) (2.0 * sr);
-            starter.assign ((size_t) n, 0.0f);
-            static const int   k[8] = { 220, 221, 330, 440, 439, 555, 660, 880 };
-            static const double a[8] = { 1.0, 0.7, 0.55, 0.6, 0.45, 0.3, 0.28, 0.12 };
-            double pk = 1.0e-9;
-            for (int i = 0; i < n; ++i)
-            {
-                double x = 0.0;
-                for (int j = 0; j < 8; ++j) x += a[j] * std::sin (sk::twoPi * (double) k[j] * (double) i / (double) n);
-                starter[(size_t) i] = (float) x;
-                pk = std::max (pk, std::abs (x));
-            }
-            for (auto& v : starter) v = (float) (v / pk * 0.7);
-        }
-
-        // The next sample of your sound (or the drone), looped while the transition runs if Loop Sound is on.
-        inline double nextSound()
-        {
-            const bool own = ! usingStarter();
-            const float* d = own ? mAudio.data() : starter.data();
-            const int n = own ? std::max (1, std::min ((int) mMeta[0], cap)) : (int) starter.size();
-            const double gain = own && mMeta.size() >= 2 && mMeta[1] > 0.01f ? std::min (4.0, 0.7 / (double) mMeta[1]) : 1.0;
-            const int xf = own ? std::min ((int) (0.04 * sr), n / 4) : 0;   // (the drone is already seamless)
-            if (playPos >= n) playPos = 0;
-            double x = d[playPos];
-            if (soundLoop && xf > 0 && playPos >= n - xf)
-            {
-                const double u = (double) (playPos - (n - xf)) / (double) xf;
-                x = x * std::cos (u * 1.5707963) + d[playPos - (n - xf)] * std::sin (u * 1.5707963);
-            }
-            if (++playPos >= n)
-            {
-                if (soundLoop) playPos = xf;
-                else soundOn = false;
-            }
-            if (soundStop)
-            {
-                soundG -= 1.0 / (0.03 * sr);
-                if (soundG <= 0.0) { soundG = 0.0; soundOn = false; soundStop = false; }
-            }
-            return x * gain * soundG;
-        }
-
-        void startTransition (bool useSound)
+        void startTransition()
         {
             trLen = std::max (0.2, transitionSeconds (tLenP, tUnit, tBars, bpm));
             trHold = transitionHoldFrac (holdS, trLen);
             trDirRun = tDir; trCurveRun = tCurve; trHome = crossing;
             trT = 0.0; trActive = true; trLegPrev = -1; ++transitions;
             hitT = arrT = -1.0;
-            if (useSound) { soundOn = true; soundStop = false; soundG = 1.0; playPos = 0; }
-            else soundOn = false;
         }
 
         // Crossing through the transition; called from control() every kCtl samples.
@@ -497,7 +402,6 @@ namespace prt
                     trRest = trDirRun == 0 ? 1.0 : 0.0;
                     if (trDirRun == 0 && riseAmt > 0.001) { hitT = 0.0; hitPh = 0.0; }
                     riseU = 0.0; tunT = 0.0;
-                    if (soundLoop && soundOn) soundStop = true;   // (a sound that plays once finishes by itself)
                     s = trRest;
                 }
             }
@@ -657,14 +561,11 @@ namespace prt
         sk::Ring wormRing, tunRing;
 
         // the transition, and your sound
-        int cap = 480000, tUnit = 0, tCurve = 3, tDir = 0, source = 0, trLegPrev = -1, trDirRun = 0, trCurveRun = 3;
-        int transitions = 0, memVersion = 0, tailN = 0, quietN = 0, playPos = 0;
-        bool trActive = false, trHasRun = false, startHost = false, pendingStart = false, soundLoop = true, soundOn = false, soundStop = false;
-        bool renderBin = false, captureAllowed = true;
-        double tLenP = 4, tBars = 4, trT = 0, trLen = 4, trHold = 0, trHome = 0, trRest = 0, soundG = 1.0;
+        int tUnit = 0, tCurve = 3, tDir = 0, trLegPrev = -1, trDirRun = 0, trCurveRun = 3;
+        int transitions = 0, tailN = 0, quietN = 0;
+        bool trActive = false, trHasRun = false, startHost = false, pendingStart = false;
+        double tLenP = 4, tBars = 4, trT = 0, trLen = 4, trHold = 0, trHome = 0, trRest = 0;
         sk::OutMode reqMode = sk::OutMode::stereo;
-        std::vector<float> mAudio, mMeta, starter;
-        sk::Capture capture;
 
         double crossNow = 0, sx = -4, sy = 4, wTgt = 0, wNow = 0, spreadNow = 0, azNow = 0, distNow = 4;
         double delayTgt = 0, delayNow = 0, gTgt = 1, gNow = 1, airTgt = 0.1, roomSend = 0, lvl = 0, lastBehind = -1;

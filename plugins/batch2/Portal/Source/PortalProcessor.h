@@ -8,7 +8,7 @@ struct PortalTraits
     using Dsp  = prt::Dsp;
     using View = prt::Dsp::View;
     static constexpr int kNumParams = prt::kNumParams;
-    static constexpr bool hasMemory = true;   // your sound (a dropped file or ARM) is saved with the session
+    static constexpr bool hasMemory = false;   // (1.10: a real-time effect: no recorded or loaded sound)
     static constexpr int kCeilingParam = prt::pCeiling;
     static const sk::ParamInfo* params() { return prt::kParams; }
     static const std::vector<sk::Preset>& presets() { return prt::presets(); }

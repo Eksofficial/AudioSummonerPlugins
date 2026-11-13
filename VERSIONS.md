@@ -31,7 +31,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Warband | 1.6.3 | Loot | 1.8.0 |
 | Beastiary | 1.10.0 | Lich | 1.12.3 |
 | Siegecraft | 1.14.3 | | |
-| Haunt | 1.4.1 | Portal | 1.9.3 |
+| Haunt | 1.4.1 | Portal | 1.10.0 |
 | Incant | 1.3.1 | Gnomicide | 1.6.3 |
 | Hearth | 1.5.1 | Mimic | 1.8.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.9.3 |
@@ -65,6 +65,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.4 | | |
 
 ## Changelog
+
+### Portal 1.10.0: a real-time effect only (2026-11-13, not built or seen)
+- Removed **ARM INPUT**, **LOAD...**, **BUILT-IN DRONE**, the sound card and the **DRAG TRANSITION TO DAW** chip. Portal now only crosses what plays on the track. Removed the parameters Source, Loop Sound and the hidden Render Binaural, and the stored sound (`hasMemory` is off). Sessions made before still open (the three parameters are ignored).
+- The map's left column is free now (the realm rework in the next Portal version uses it). The footer shows the gate distance instead of the sound name.
+- Offline tests (`tests/t_transition.cpp` now feeds a chord as the track; `t_cross.cpp` unchanged) pass. Editor not compiled (no JUCE here).
 
 ### Loot 1.8.0: RESET LAYERS button, 15 more presets (2026-11-13, not built or seen)
 - **RESET LAYERS** (right column under Chime / Sparkle / Shine): removes every sound you recorded or loaded into the three layers and returns them to their built-in sounds; dimmed while none holds your own sound. (Right-click or shift-click on one layer still resets just that one.)

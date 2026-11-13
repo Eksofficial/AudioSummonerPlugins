@@ -15,14 +15,14 @@ namespace prt
         pDoppler, pRoom, pWidth, pOutput, pCeiling,
         // 1.4: the crossing makes its own sound, and comes out somewhere else
         pPull, pRise, pWorm, pExitDir, pExitDist,
-        // 1.6: Crossing as a transition (one-shot automation, your sound, render and drag out)
-        pTLen, pTUnit, pTBars, pTCurve, pTDir, pStartHost, pSource, pSoundLoop, pRenderBin,
+        // 1.6: Crossing as a transition (one-shot automation)
+        pTLen, pTUnit, pTBars, pTCurve, pTDir, pStartHost,
         kNumParams
     };
 
     // cmdCross is the same command as cmdTeleport: the one CROSS button plays the transition in Transition mode
     // and the teleport in the other modes.
-    enum Command { cmdTeleport = 0, cmdCross = 0, cmdArm = 1 };
+    enum Command { cmdTeleport = 0, cmdCross = 0 };
 
     // Hold: Crossing is where you set it. Loop: it swings in and out by itself.
     // Teleport: pulled in, held, thrown back (on the button, or on every input hit).
@@ -32,7 +32,6 @@ namespace prt
     inline const char* const kLenUnits[] = { "Seconds", "Bars" };
     inline const char* const kCurves[]   = { "Linear", "Ease In", "Ease Out", "S-Curve", "Slam" };
     inline const char* const kTDirs[]    = { "To the other world", "Back to our world", "There and back" };
-    inline const char* const kSources[]  = { "Input", "Your sound" };
 
     inline sk::ParamInfo hidden (sk::ParamInfo p) { p.automatable = false; return p; }
 
@@ -68,9 +67,6 @@ namespace prt
         sk::choice ("tcurve",     "Curve",         kCurves, 3),
         sk::choice ("tdir",       "Transition Direction", kTDirs, 0),
         sk::toggle ("starthost",  "Start with Host", false),
-        sk::choice ("source",     "Source",        kSources, 0),
-        sk::toggle ("soundloop",  "Loop Sound",    true),
-        hidden (sk::toggle ("renderbin", "Render Binaural", false)),   // set only on the copy that is rendered for the drag-out chip
     };
 
     //==========================================================================
@@ -161,7 +157,7 @@ namespace prt
             { "Mirror Wormhole",       { { pRealm, 4 }, { pPull, 1.2f }, { pHold, 1.2f }, { pRise, 55 }, { pWorm, 90 }, { pExitDir, -150 }, { pExitDist, 9 } } },
             { "Arrive Behind You",     { { pRealm, 0 }, { pPull, 1.0f }, { pHold, 0.6f }, { pRise, 65 }, { pWorm, 100 }, { pExitDir, 180 }, { pExitDist, 1.2f }, { pGateDist, 10 } } },
             { "Stinger on Every Hit",  { { pMode, 3 }, { pRealm, 2 }, { pPull, 0.5f }, { pHold, 0.3f }, { pRise, 55 }, { pWorm, 35 }, { pExitDir, 90 }, { pExitDist, 4 } } },
-            // ---- 1.6: transitions (press CROSS, or drag the render to your track)
+            // ---- 1.6: transitions (press CROSS, or automate it)
             { "Gate Slam",             { { pMode, 4 }, { pRealm, 0 }, { pTLen, 2.5f }, { pTCurve, 4 }, { pTDir, 0 }, { pRise, 85 }, { pWorm, 20 }, { pGateDir, 0 }, { pGateDist, 6 }, { pWarp, 100 } } },
             { "Burning Riser",         { { pMode, 4 }, { pRealm, 3 }, { pTLen, 6 }, { pTCurve, 1 }, { pTDir, 0 }, { pRise, 90 }, { pWorm, 0 }, { pGateDir, 20 }, { pGateDist, 5 }, { pWarp, 100 }, { pRoom, 15 } } },
             { "Drowned Cut",           { { pMode, 4 }, { pRealm, 1 }, { pTLen, 1.2f }, { pTCurve, 3 }, { pTDir, 0 }, { pRise, 40 }, { pWorm, 30 }, { pGateDir, -30 }, { pGateDist, 7 }, { pWarp, 100 } } },
@@ -179,7 +175,7 @@ namespace prt
         switch (p)
         {
             case pCrossing: return "How far across you are: 0 is our world, 100 is deep in the other realm, with the sound pulled in to the gate. Automate it. In Transition mode it is the near side the transition starts from or comes back to.";
-            case pMode: return "Hold: Crossing stays where you set it. Loop: the sound swings in and out by itself. Teleport: pulled into the gate, held, thrown back (button, or on every input hit). Transition: CROSS plays one crossing of the length and curve you choose, and the result can be dragged out to your DAW.";
+            case pMode: return "Hold: Crossing stays where you set it. Loop: the sound swings in and out by itself. Teleport: pulled into the gate, held, thrown back (button, or on every input hit). Transition: CROSS (or the host starting) plays one crossing of the length and curve you choose, on whatever is playing through the track.";
             case pRealm: return "What's on the other side of the gate. Crossing warps the sound.";
             case pWarp: return "How strongly the other realm changes the sound.";
             case pDir: return "Where the sound is: 0 ahead, negative left, positive right, 180 behind (drag it on the map).";
@@ -202,9 +198,6 @@ namespace prt
             case pTCurve: return "How Crossing moves: Linear; Ease In (slow start); Ease Out (slow end); S-Curve (slow at both ends); Slam (a slow build, then sudden).";
             case pTDir: return "To the other world: 0 to 100 %. Back to our world: 100 to 0 %. There and back: across, rest on the far side for Time Inside, and back. Afterwards Crossing rests at the end value.";
             case pStartHost: return "Start the transition by itself every time the host starts playing (Transition mode).";
-            case pSource: return "What goes through the gate in Transition mode: the track's input, or Your sound (drop a file on the map, or ARM and play it). The drag-out render always uses Your sound, or the built-in drone.";
-            case pSoundLoop: return "Your sound repeats while the transition runs, so a short sound lasts all the way across. Off: it plays once.";
-            case pRenderBin: return "";
             case pDoppler: return "Pitch bends as the sound flies towards or away from you.";
             case pRoom: return "How much of our world's room you hear (more as the sound gets farther away).";
             case pWidth: return "Keeps a stereo input wide instead of one point.";

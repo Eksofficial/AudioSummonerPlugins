@@ -167,11 +167,9 @@ chosen **Length** (seconds, or **Bars** of the host tempo; 120 BPM when unknown)
 other world, back, or there and back, resting **Time Inside** on the far side).
 The Crossing sound (rise, hit, arrival) follows it. Afterwards Crossing rests at the
 end value (the Crossing knob is the near side). **Start with Host** begins it
-whenever the host starts. The sound is the input, or **Your sound** (Source: a
-dropped file, LOAD, or ARM; the built-in drone otherwise; Loop Sound repeats it
-across the transition). The map's **DRAG TRANSITION TO DAW** chip renders Your
-sound through the engine with the transition (stereo file, binaural when
-Headphones is on), like Castbound and Loot. Test: `Portal/tests/t_transition.cpp`.
+whenever the host starts. Portal is a real-time effect (1.10): it crosses whatever
+plays on the track. There is no ARM, LOAD, own sound or drag-out render any more.
+Test: `Portal/tests/t_transition.cpp` (a test chord stands in for the track).
 
 ## Renders
 Drag-out renders go to `Audio Summoner/Renders/<Plugin>` next to the presets

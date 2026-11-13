@@ -21,20 +21,13 @@ struct Out
     double plateauT = 0;   // seconds spent with cross > 0.999 while the transition runs
 };
 
-// like sk::render::renderOneShot, but keeps the view too
-static Out render (std::vector<float> p, unsigned seed, double maxSec = 60.0, const std::vector<float>* mem = nullptr, double bpm = 120.0,
+// renders a transition over a test chord, keeping the view too
+static Out render (std::vector<float> p, unsigned seed, double maxSec = 60.0, double bpm = 120.0,
                    sk::OutMode om = sk::OutMode::stereo)
 {
     Out r;
     auto d = std::make_unique<Dsp>();
     d->prepare (SR); d->regenerate (seed);
-    if (mem != nullptr)
-    {
-        auto& a = d->memAudio(); auto& m = d->memMeta();
-        for (size_t i = 0; i < mem->size(); ++i) a[i] = (*mem)[i];
-        m[0] = (float) mem->size(); m[1] = 0.8f; m[2] = 1.0f;
-        d->memorySwapped();
-    }
     d->setOutput (om, 0.0);
     d->setTransport (bpm, 0.0, false);
     d->setParams (p.data());
@@ -47,7 +40,9 @@ static Out render (std::vector<float> p, unsigned seed, double maxSec = 60.0, co
     {
         if ((i & 1023) == 0) d->setParams (p.data());
         double o[8];
-        d->process (0.0, 0.0, o);
+        // Portal is a real-time effect: a dark chord stands in for the track, played for the first 5 s
+        const double t = i / SR, in = t < 5.0 ? 0.25 * (std::sin (6.2831853 * 220.0 * t) + 0.7 * std::sin (6.2831853 * 330.0 * t) + 0.5 * std::sin (6.2831853 * 440.0 * t)) : 0.0;
+        d->process (in, in, o);
         if (! std::isfinite (o[0]) || ! std::isfinite (o[1])) r.bad = true;
         r.peak = std::max (r.peak, std::max (std::abs (o[0]), std::abs (o[1])));
         if (i >= lat) { r.L.push_back ((float) o[0]); r.R.push_back ((float) o[1]); }
@@ -100,7 +95,7 @@ int main()
             {
                 auto p = defaults();
                 p[pMode] = 4; p[pRealm] = (float) realm; p[pTCurve] = (float) curve; p[pTDir] = (float) dir;
-                p[pSource] = 1; p[pTLen] = 3.0f; p[pHold] = 0.6f; p[pRise] = 70; p[pWorm] = 40;
+                p[pTLen] = 3.0f; p[pHold] = 0.6f; p[pRise] = 70; p[pWorm] = 40;
                 auto a = render (p, 7);
                 ++runs; totalAudio += a.L.size() / SR; worstPeak = std::max (worstPeak, a.peak);
                 const double expEnd = dir == 0 ? 1.0 : 0.0;
@@ -126,7 +121,7 @@ int main()
     for (int realm : { 1, 3, 4 })
     {
         auto p = defaults();
-        p[pMode] = 4; p[pRealm] = (float) realm; p[pSource] = 1; p[pTLen] = 2.0f; p[pTDir] = 2;
+        p[pMode] = 4; p[pRealm] = (float) realm; p[pTLen] = 2.0f; p[pTDir] = 2;
         auto a = render (p, 42), b = render (p, 42), c = render (p, 43);
         CHECK (a.L == b.L && a.R == b.R, "same seed differs (realm %d)", realm);
         if (realm == 3) CHECK (a.L != c.L, "different seeds should differ for the flame");
@@ -134,7 +129,7 @@ int main()
 
     // ---- rest values with a non-zero Crossing home ----
     {
-        auto p = defaults(); p[pMode] = 4; p[pSource] = 1; p[pTLen] = 1.0f; p[pCrossing] = 20; p[pTDir] = 1;
+        auto p = defaults(); p[pMode] = 4; p[pTLen] = 1.0f; p[pCrossing] = 20; p[pTDir] = 1;
         auto a = render (p, 1);
         CHECK (std::abs (a.crossAtEnd - 0.2) < 0.02, "back rests at the Crossing home (0.2): %.3f", a.crossAtEnd);
     }
@@ -142,38 +137,22 @@ int main()
     // ---- Bars use the host tempo ----
     for (double bpm : { 100.0, 140.0 })
     {
-        auto p = defaults(); p[pMode] = 4; p[pSource] = 1; p[pTUnit] = 1; p[pTBars] = 2;
-        auto a = render (p, 1, 60.0, nullptr, bpm);
+        auto p = defaults(); p[pMode] = 4; p[pTUnit] = 1; p[pTBars] = 2;
+        auto a = render (p, 1, 60.0, bpm);
         const double want = 2 * 240.0 / bpm;
         CHECK (std::abs (a.trEndTime - want) < 0.05, "2 bars at %.0f BPM: %.3f s, wanted %.3f", bpm, a.trEndTime, want);
     }
     {   // 30 s, the longest in seconds
-        auto p = defaults(); p[pMode] = 4; p[pSource] = 1; p[pTLen] = 30.0f; p[pRealm] = 0;
+        auto p = defaults(); p[pMode] = 4; p[pTLen] = 30.0f; p[pRealm] = 0;
         auto a = render (p, 1);
         CHECK (a.finished && ! a.bad && std::abs (a.trEndTime - 30.0) < 0.05 && a.peak < 1.0, "30 s transition: end %.2f finished %d peak %.2f", a.trEndTime, (int) a.finished, a.peak);
         std::printf ("30 s void transition: %.1f s rendered, ends at %.2f s, peak %.2f\n", a.seconds, a.trEndTime, a.peak);
     }
 
-    // ---- your sound: a short click, looped / once ----
-    {
-        std::vector<float> click ((size_t) (0.3 * SR));
-        for (size_t i = 0; i < click.size(); ++i) click[i] = (float) (0.8 * std::sin (6.2831853 * 440.0 * i / SR) * std::exp (-(double) i / (0.05 * SR)));
-        for (int loop = 0; loop < 2; ++loop)
-        {
-            auto p = defaults(); p[pMode] = 4; p[pSource] = 1; p[pTLen] = 3.0f; p[pSoundLoop] = (float) loop; p[pRealm] = 2;
-            auto a = render (p, 3, 60.0, &click);
-            // where does the dry-ish sound happen: count energy in the last second of the transition
-            double e = 0; for (size_t i = (size_t) (2.0 * SR); i < (size_t) (3.0 * SR) && i < a.L.size(); ++i) e += a.L[i] * a.L[i];
-            CHECK (! a.bad && a.finished, "your sound (loop %d) ok", loop);
-            std::printf ("your sound, loop %d: %.1f s, energy in last second %.4f\n", loop, a.seconds, e);
-            if (loop) CHECK (e > 0.01, "looped sound should still be heard at 2-3 s");
-        }
-    }
-
     // ---- host start, the CROSS command, and the other modes unchanged ----
     {
         Dsp d; d.prepare (SR); d.regenerate (1); d.setOutput (sk::OutMode::stereo, 0);
-        auto p = defaults(); p[pMode] = 4; p[pStartHost] = 1; p[pTLen] = 1.0f; p[pSource] = 0;
+        auto p = defaults(); p[pMode] = 4; p[pStartHost] = 1; p[pTLen] = 1.0f;
         d.setParams (p.data());
         double o[8]; Dsp::View v;
         d.setTransport (120, 0, false);
@@ -198,7 +177,7 @@ int main()
         d.fillView (v); CHECK (v.tpState != 0 && v.transitions == 2, "CROSS in Teleport mode teleports (tpState %d)", v.tpState);
     }
 
-    // ---- live input through the transition (Source = Input), idle rest values ----
+    // ---- live input through the transition, idle rest values ----
     {
         Dsp d; d.prepare (SR); d.regenerate (1); d.setOutput (sk::OutMode::stereo, 0);
         auto p = defaults(); p[pMode] = 4; p[pTDir] = 1; p[pTLen] = 1.0f;
@@ -209,50 +188,14 @@ int main()
         d.command (cmdCross);
         for (int i = 0; i < 96000; ++i) { d.process (0.3 * std::sin (i * 0.05), 0.3 * std::sin (i * 0.05), o); pk = std::max (pk, std::abs (o[0])); if (! std::isfinite (o[0])) bad = true; }
         d.fillView (v); CHECK (v.cross < 0.01 && ! bad && pk < 1.0, "live back: end %.3f peak %.3f", v.cross, pk);
-        // Source = Input is not muted, Source = Your sound with nothing playing is
-        double eS[2];
-        for (int src = 0; src < 2; ++src)
-        {
-            Dsp d2; d2.prepare (SR); d2.regenerate (1); d2.setOutput (sk::OutMode::stereo, 0);
-            auto q = defaults(); q[pMode] = 4; q[pSource] = (float) src; d2.setParams (q.data());
-            double e = 0; for (int i = 0; i < 24000; ++i) { d2.process (0.3 * std::sin (i * 0.05), 0.3 * std::sin (i * 0.05), o); e += std::abs (o[0]); }
-            eS[src] = e;
-        }
-        CHECK (eS[0] > 100.0 && eS[1] < 1.0, "Source: input passes (%.1f), Your sound mutes it while idle (%.3f)", eS[0], eS[1]);
     }
 
-    // ---- ARM: record the next sound, then it crosses ----
-    {
-        Dsp d; d.prepare (SR); d.regenerate (1); d.setOutput (sk::OutMode::stereo, 0);
-        auto p = defaults(); p[pMode] = 4; p[pTLen] = 1.0f;
-        d.setParams (p.data());
-        double o[8]; Dsp::View v;
-        d.command (cmdArm);
-        for (int i = 0; i < 24000; ++i) d.process (0.0, 0.0, o);
-        d.fillView (v); CHECK (v.armed && ! v.recording, "armed, waiting");
-        for (int i = 0; i < 24000; ++i) { const double x = 0.6 * std::sin (i * 0.1) * std::exp (-i / 6000.0); d.process (x, x, o); }
-        d.fillView (v); CHECK (v.recording || v.captures > 0, "recording started");
-        for (int i = 0; i < 48000; ++i) d.process (0.0, 0.0, o);
-        d.fillView (v);
-        CHECK (v.captures == 1 && ! v.usingStarter && v.transitions == 1, "captured (%d), sound is now ours (%d), crossing started (%d)", v.captures, (int) ! v.usingStarter, v.transitions);
-    }
-
-    // ---- binaural render, and the rendered output with the render copy's params ----
-    {
-        auto p = defaults(); p[pMode] = 4; p[pSource] = 1; p[pTLen] = 2.0f; p[pRenderBin] = 1; p[pRealm] = 3;
-        auto a = render (p, 5, 60.0, nullptr, 120.0, sk::OutMode::stereo);
-        CHECK (! a.bad && a.finished && a.peak < 1.0, "binaural render: bad %d finished %d peak %.2f", (int) a.bad, (int) a.finished, a.peak);
-        p[pRenderBin] = 0; auto s = render (p, 5);
-        CHECK (a.L != s.L, "binaural differs from stereo");
-    }
-
-    // ---- every factory preset that uses Transition mode, rendered the way the drag-out chip does ----
+    // ---- every factory preset that uses Transition mode ----
     for (auto& pr : presets())
     {
         auto p = presetValues (pr, kParams, kNumParams);
         if ((int) std::lround (p[pMode]) != 4) continue;
         if (p[pTUnit] > 0.5f) { p[pTLen] = (float) transitionSeconds (p[pTLen], 1, p[pTBars], 120.0); p[pTUnit] = 0; }
-        p[pSource] = 1;
         auto a = render (p, 11);
         double rms = 0; for (float x : a.L) rms += x * x; rms = std::sqrt (rms / std::max<size_t> (1, a.L.size()));
         std::printf ("preset %-20s %5.1f s long, ends at %.2f, peak %.2f, rms %.3f\n", pr.name, a.L.size() / SR, a.crossAtEnd, a.peak, rms);
