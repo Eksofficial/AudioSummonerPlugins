@@ -11,7 +11,7 @@
    "look-ahead, plus the limiter"
   ],
   [
-   "11",
+   "16",
    "presets, Behemoth included"
   ],
   [
@@ -143,7 +143,7 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "There are 11 presets: **Behemoth** (the defaults), Subtle Weight, Boom Maker, Monster Voice, Thick Bass, 808 Hammer, Earthquake, Cinematic Hit, Dragon Growl, Small Speaker Fix and Only The Floor (weight only). Click the preset chip for the menu, or save your own with *Save as new preset…*."
+    "There are 16 presets: **Behemoth** (the defaults), Subtle Weight, Boom Maker, Monster Voice, Thick Bass, 808 Hammer, Earthquake, Cinematic Hit, Dragon Growl, Small Speaker Fix, Only The Floor (weight only), Slam, Meteor Impact, Concrete Boom, Gore Hit and Cinematic Hammer (the last five use the Slam stage). Click the preset chip for the menu, or save your own with *Save as new preset…*."
    ],
    "bullets": [
     "Tune **Range** first, with HEAR THE WEIGHT on. A sub an octave too high means Range is catching an overtone: lower it.",
@@ -180,7 +180,7 @@
   "notes": [
    "Best on one note at a time. Chords and full mixes give a rumble, not a sub.",
    "Mono or stereo in, stereo out. 4 ms look-ahead plus the limiter, reported to the host.",
-   "11 presets. Free, no key needed.",
+   "16 presets. Free, no key needed.",
    "Delta Solo plays only what Behemoth changes."
   ]
  }

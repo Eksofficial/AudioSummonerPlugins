@@ -1,7 +1,7 @@
 {
  "name": "Penrose",
  "tagline": "Make any sound rise forever, or fall forever, like a staircase that never reaches the top.",
- "stats": [["15", "presets"], ["3–8", "octave stair"], ["52 ms", "latency"], ["Free", "no key needed"]],
+ "stats": [["16", "presets"], ["3–8", "octave stair"], ["52 ms", "latency"], ["Free", "no key needed"]],
  "caption": "Penrose with the Sweep the Noise preset",
  "cover": { "motif": "wave", "seed": 71 },
  "sections": [
@@ -66,7 +66,7 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "Penrose has **15 factory presets**: Barber Pole, Endless Riser, Sinking Feeling, Cathedral Stair, Sweep the Noise, Notch Ladder, Hybrid Spire, Locked to the Bar, Slow Vertigo, Ghost Stair, Up and Down, Rising Echoes, A Hint of Climb, Siren Tower, Dark Descent and Glass Staircase. Each shows its own small sigil in the preset chip. You can also save your own presets from the chip."
+    "Penrose has **16 presets**: Barber Pole, Endless Riser, Sinking Feeling, Cathedral Stair, Sweep the Noise, Notch Ladder, Hybrid Spire, Locked to the Bar, Slow Vertigo, Ghost Stair, Up and Down, Rising Echoes, A Hint of Climb, Siren Tower, Dark Descent and Glass Staircase. Each shows its own small sigil in the preset chip. You can also save your own presets from the chip."
    ],
    "bullets": [
     "On pads, voices and held notes use the Stack (Weave 0). On drums, noise and cymbals use the Sweep (Weave 100): the hits stay in place.",
@@ -106,7 +106,7 @@
    "Open the gear drawer for Direction, Sync to tempo and the filter and grain settings."
   ],
   "notes": [
-   "Free, no key needed. 15 factory presets.",
+   "Free, no key needed. 16 presets.",
    "About 52 ms of latency, reported to the host, and a tail of up to 3 seconds.",
    "With Sync to tempo on, the climb repeats exactly every time the song does."
   ]

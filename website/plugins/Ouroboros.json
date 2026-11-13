@@ -4,7 +4,7 @@
  "stats": [
   ["30 s", "longest sound it can take"],
   ["6", "dials on the ring"],
-  ["16", "presets, Whole, Joined included"],
+  ["17", "presets, Whole, Joined included"],
   ["Free", "no key needed"]
  ],
  "caption": "Ouroboros with the Machine Pulse preset, before a sound is loaded",
@@ -62,7 +62,7 @@
      ["ARM INPUT", "button", "Arm, then play something on the track: it is recorded as your sound and looped. Shows ARMED... then RECORDING. Click again to cancel."],
      ["AUDITION", "button", "Plays the loop on the track; again to stop. Shows a busy state while the loop is being built."],
      ["Chip: DRAG THE LOOP", "drag", "Drag the finished loop into your DAW or game project. It reads BINDING LOOP... while it renders. Right-click to save a copy."],
-     ["Preset chip, arrows", "16 presets", "Pick or step through presets, or save your own. A small sigil shows beside the name."],
+     ["Preset chip, arrows", "17 presets", "Pick or step through presets, or save your own. A small sigil shows beside the name."],
      ["Gear / ?", "buttons", "Opens the settings drawer / the About text."],
      ["Ghost (drawer)", "0–100 % (0)", "Mixes in a second copy of the loop half a loop away, so the join is never alone and a hit or word at the seam is doubled."],
      ["Pass input (drawer)", "off / on (off)", "The track passes through while you audition. Off, only the loop is heard."],
@@ -77,7 +77,7 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "There are 16 presets: **Whole, Joined** (the defaults), Ambience Bed, Engine Hum, Wind Loop, Machine Pulse, Choir Sustain, Crowd Murmur, Rain Bed, Quick Hit Loop, Long Drone, Tight Seam, Invisible Seam, From the Middle, **Breathing Bed**, **Seasick Drone**, **Ghost Loop** and **Slow Tide**. The last four use Breathe and Ghost. Click the preset chip for the menu, or save your own."
+    "There are 17 presets: **Whole, Joined** (the defaults), Ambience Bed, Engine Hum, Wind Loop, Machine Pulse, Choir Sustain, Crowd Murmur, Rain Bed, Quick Hit Loop, Long Drone, Tight Seam, Invisible Seam, From the Middle, **Breathing Bed**, **Seasick Drone**, **Ghost Loop** and **Slow Tide**. The last four use Breathe and Ghost. Click the preset chip for the menu, or save your own."
    ],
    "bullets": [
     "Steady sounds loop best: wind, rain, hum, room tone, crowds, drones.",
@@ -117,7 +117,7 @@
    "Steady sounds loop best. Hits and one-shots cannot really be looped.",
    "Pass input is off by default: you hear only the loop.",
    "Up to 30 seconds of sound. 1.5 ms latency, reported to the host.",
-   "16 presets. Free, no key needed."
+   "17 presets. Free, no key needed."
   ]
  }
 }

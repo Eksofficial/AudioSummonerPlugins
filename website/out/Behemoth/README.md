@@ -2,7 +2,7 @@
 
 *Weight for any sound, made from the sound itself: notes an octave and two below, locked to its pitch, and no louder.*
 
-**3** notes added: −2, −1 and +1 octave · **4 ms** look-ahead, plus the limiter · **11** presets, Behemoth included · **Free** no key needed
+**3** notes added: −2, −1 and +1 octave · **4 ms** look-ahead, plus the limiter · **16** presets, Behemoth included · **Free** no key needed
 
 ## What it is
 
@@ -26,7 +26,7 @@ Behemoth adds weight to any sound: notes one and two octaves below and one above
 
 - Best on one note at a time. Chords and full mixes give a rumble, not a sub.
 - Mono or stereo in, stereo out. 4 ms look-ahead plus the limiter, reported to the host.
-- 11 presets. Free, no key needed.
+- 16 presets. Free, no key needed.
 - Delta Solo plays only what Behemoth changes.
 
 ## More
