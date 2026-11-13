@@ -22,6 +22,8 @@ namespace fcl
         pMotion, pSpeed, pClosest, pDoppler, pGo,
         // 1.4: Haunt folded in (simplified): a haunted place, echoes, whispers, a presence and a weather bed
         pHaunt, pHEchoes, pHWhispers, pHPresence, pHWeather,
+        // 2.1: the field itself
+        pGround, pScatter,
         kNumParams
     };
 
@@ -57,6 +59,8 @@ namespace fcl
         sk::cont ("hWhispers",   "Haunt Whispers", 0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
         sk::cont ("hPresence",   "Haunt Presence", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
         sk::cont ("hWeather",    "Haunt Weather",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("ground",      "Ground",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("scatter",     "Scatter",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -89,6 +93,10 @@ namespace fcl
             { "Something in the Cave",   { { pDistance, 25 }, { pRange, 80 }, { pSpace, 4 }, { pHaunt, 3 }, { pHEchoes, 45 }, { pHWhispers, 20 }, { pHPresence, 55 } } },
             { "Voices in the Catacombs", { { pDistance, 20 }, { pRange, 60 }, { pBarrier, 2 }, { pAmount, 55 }, { pHaunt, 5 }, { pHEchoes, 50 }, { pHWhispers, 60 }, { pHPresence, 25 } } },
             { "The Abyss, in a Storm",   { { pDistance, 50 }, { pRange, 400 }, { pHaunt, 6 }, { pHEchoes, 40 }, { pHWhispers, 10 }, { pHPresence, 20 }, { pHWeather, 55 } } },
+            { "Open Ground, Far",        { { pDistance, 65 }, { pRange, 300 }, { pAir, 45 }, { pRoom, 30 }, { pGround, 70 }, { pScatter, 40 } } },
+            { "Heat Haze Horn",          { { pDistance, 85 }, { pRange, 700 }, { pAir, 55 }, { pRoom, 40 }, { pSpace, 2 }, { pGround, 50 }, { pScatter, 85 } } },
+            { "Wind on the Field",       { { pDistance, 55 }, { pRange, 250 }, { pSpace, 1 }, { pRoom, 45 }, { pGround, 40 }, { pScatter, 100 } } },
+            { "Car Passing, Open Road",  { { pDistance, 40 }, { pRange, 300 }, { pMotion, 3 }, { pSpeed, 24 }, { pClosest, 5 }, { pAir, 35 }, { pRoom, 25 }, { pGround, 60 }, { pScatter, 25 } } },
         };
         return p;
     }
@@ -97,6 +105,8 @@ namespace fcl
     {
         switch (i)
         {
+            case pGround: return "The sound that bounces off the grass arrives a hair behind the direct sound and out of phase, so the highs get the hollow, swept comb of a sound heard across open ground. Stronger the farther away it is. 0 is off.";
+            case pScatter: return "Wind and heat bend the sound on its way: a slow, uneven flutter in the level that grows with the distance. It makes far sounds feel like they are crossing real air. 0 is off.";
             case pHaunt: return "Adds a haunted place to the sound: a crypt, a cathedral, a cave, a flooded tunnel, catacombs or an abyss, with drifting echoes, whispers and a presence. Off leaves Farcall as it was.";
             case pHEchoes: return "Drifting echoes that answer the sound inside the haunted place.";
             case pHWhispers: return "A soft, smeared, whispered copy of the sound that trails behind it.";

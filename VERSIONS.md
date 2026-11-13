@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.13.0 | Grindstone | 1.5.2 |
 | | | Tongues | 1.5.2 |
 | | | Ouroboros | 1.7.0 |
-| | | Farcall | 1.7.3 |
+| | | Farcall | 1.8.0 |
 | | | Penrose | 1.4.2 |
 | | | Changeling | 1.5.2 |
 | | | Wayfarer | 1.4.0 |
@@ -65,6 +65,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Farcall 1.8.0: the field itself, and the hidden settings on the ring (2026-11-13, not built or seen)
+- **Ground** (0 to 100): the ground reflection, a hair late and out of phase, so the highs get the swept comb of a sound heard across open grass, stronger with distance. **Scatter** (0 to 100): wind and heat flutter the whole sound (the place with it) unevenly, more the farther away it is. Both default 0 (old sound bit-identical: all 25 old presets); 4 new presets. Test `tests/t_fcl_field.cpp`.
+- **On the ring now:** Motion, Speed and Haunted (the haunted place) are dials on the ring with the old seven (ten, 36 degrees apart). Closest, Doppler, Ground and Scatter are on the first settings page; Echoes, Whispers, Presence and Weather on the second. Editor not compiled: the ten 84 px dials may touch, send a screenshot.
+- Still free-standing: GO, drag the set, drop a sound. Needs your ears for Ground and Scatter at 100 to 700 m.
 
 ### Portal 1.11.0: three stranger realms and Strange (2026-11-13, not built or seen)
 - **Realms 6 to 8:** Shattered (grains of the sound thrown at random pitches and places, then bit-crushed), Inverted (the spectrum turned upside down: lows cut, a ringing modulation, an inharmonic echo) and Dreaming (a warbling tape drift, a shadow at a quarter-second, a very long soft tail). The realm list is two columns now; each has its own colour and portal swirl.

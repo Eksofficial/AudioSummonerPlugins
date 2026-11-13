@@ -60,7 +60,7 @@ private:
     sk::rite::TakeSet<FarcallProcessor> set;
     sk::rite::DragSet chip;
     sk::rite::RiteButton* goButton = nullptr;
-    std::array<sk::rite::Node*, 7> nodes7 {};
+    std::array<sk::rite::Node*, 10> nodes7 {};
     int lastCaptures = -1;
     juce::String msg;
     int msgTicks = 0;

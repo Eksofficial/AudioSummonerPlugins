@@ -466,6 +466,8 @@ of the chip.
   **Near, Mid, Far, through a Wall, around a Corner, under Water**, and as the dial is now. With **Match levels** (drawer) every take is brought to the
   loudness of the original, so your game engine's own distance curve does the fading. Drag the set out of the chip.
 
+**1.8:** *Ground* (the grass-bounce comb) and *Scatter* (wind and heat flutter) make the field itself sound like a field; Motion, Speed and Haunted moved from the settings onto the ring.
+
 ## Penrose - make any sound rise, or fall, forever
 (Shown as PENROSE; 1.0.0; free.) Put it on a track: whatever plays seems to climb and climb and never get any higher, like a Shepard tone.
 A stair of 3 to 8 voices an octave apart climbs together; the loudest are in the middle of the climb and the ones at its ends are silent, so as a

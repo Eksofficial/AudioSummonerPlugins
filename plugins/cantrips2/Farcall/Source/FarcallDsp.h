@@ -80,7 +80,7 @@ namespace fcl
             rev.reset(); limiter.reset(); capture.reset();
             envOut.v = envIn.v = 0.0;
             playing = false; playPos = 0; tailQuiet = 0; sinceEnd = 0;
-            wobPh1 = wobPh2 = 0.0; ctl = 0; outLvl = inLvl = 0.0;
+            wobPh1 = wobPh2 = 0.0; groundG = scatG = 0.0; groundD = 0.001; scPh1 = scPh2 = scPh3 = 0.0; ctl = 0; outLvl = inLvl = 0.0;
             dcS.fill (0.0);
             lastSpace = -1;
             snap = true;
@@ -160,11 +160,21 @@ namespace fcl
             dopRing.push (x);
             if (dopNow > 1.0e-6) x = dopRing.read (dopNow * sr);
             inLvl = envIn.process (x);
+            if (scatG > 1.0e-4)     // 2.1 Scatter: gusts and heat bend the sound as it crosses the field: a slow, uneven flutter that grows with the distance
+            {
+                scPh1 += 1.3 / sr; if (scPh1 >= 1.0) scPh1 -= 1.0;
+                scPh2 += 3.7 / sr; if (scPh2 >= 1.0) scPh2 -= 1.0;
+                scPh3 += 0.41 / sr; if (scPh3 >= 1.0) scPh3 -= 1.0;
+                const double m = 0.5 * std::sin (sk::twoPi * scPh1) + 0.3 * std::sin (sk::twoPi * scPh2 + 1.7) + 0.4 * std::sin (sk::twoPi * scPh3 + 0.4);
+                x *= 1.0 - scatG * (0.5 + 0.5 * std::max (-1.0, std::min (1.0, m)));
+            }
 
             // ---- direct sound: air, then the corner's reflections, the water's wobble ----
             double d = airLp[1].process (airLp[0].process (x));
             tapRing.push (d);
             d += tapRing.read (0.0053 * sr) * tapG1 + tapRing.read (0.0091 * sr) * tapG2;
+            if (groundG > 1.0e-4)   // 2.1 Ground: the sound that bounces off the ground arrives a hair late and out of phase, so a comb walks through the highs as it moves
+                d -= tapRing.read (groundD * sr) * groundG;
             wobRing.push (d);
             wobPh1 += 0.7 / sr; if (wobPh1 >= 1.0) wobPh1 -= 1.0;
             wobPh2 += 1.9 / sr; if (wobPh2 >= 1.0) wobPh2 -= 1.0;
@@ -306,6 +316,14 @@ namespace fcl
             airLp[0].lowpass (sr, airCut, 0.7071);
             airLp[1].lowpass (sr, airCut * 1.15, 0.7071);
             const double dg = sk::distanceGain (metres, 8.0, 0.9);
+            {
+                const double gr = P (pGround) * 0.01, sc = P (pScatter) * 0.01;
+                const double far = metres / (metres + 6.0);
+                groundG += (gr * 0.7 * far - groundG) * (snap ? 1.0 : 0.3);
+                const double dlTgt = sk::clampd (5.1 / std::max (2.0, metres) / 343.0 + 0.0004, 0.0004, 0.0045);
+                groundD += (dlTgt - groundD) * (snap ? 1.0 : 0.1);
+                scatG += (sc * 0.55 * std::min (1.0, metres / 150.0) - scatG) * (snap ? 1.0 : 0.3);
+            }
 
             // the place
             static const double sz[5]  = { 0.5, 0.8, 2.0, 1.4, 1.8 };
@@ -398,6 +416,7 @@ namespace fcl
         double panGl = 1.0, panGr = 1.0, gainT = 1.0, gainS = 1.0;
         std::array<double, kBar> pw {};
         double pipeG = 0.0, pipeD = 150.0;
+        double groundG = 0.0, groundD = 0.001, scatG = 0.0, scPh1 = 0.0, scPh2 = 0.0, scPh3 = 0.0;
 
         double wobPh1 = 0.0, wobPh2 = 0.0, outLvl = 0.0, inLvl = 0.0, dcC = 0.999;
         std::array<double, 2> dcS {};
