@@ -1,8 +1,10 @@
 #pragma once
 
 #include "DownmixProcessor.h"
+#include "DownmixVerdict.h"
 #include "../../Upmix71/Source/FabUI.h"   // look and feel shared with Upmix71 (fab::, FabKnob, FabSwitch, FabPresetBar)
 #include "SummonerKit/SkHelp.h"
+#include <array>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -67,6 +69,25 @@ private:
     int index = 0, hover = -1;
 };
 
+// A small amber button that applies one fix of the verdict (1.3)
+class DmxFixButton : public juce::Button
+{
+public:
+    DmxFixButton() : juce::Button ("fix") {}
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        const auto r = getLocalBounds().toFloat().reduced (0.5f);
+        if (grimoire::on()) { grimoire::button (g, r, getButtonText(), true, over, 10.0f); return; }
+        g.setColour (down ? fab::amber.withAlpha (0.55f) : (over ? fab::amber.withAlpha (0.35f) : fab::pillOff));
+        g.fillRoundedRectangle (r, 5.0f);
+        g.setColour (fab::amber);
+        g.drawRoundedRectangle (r, 5.0f, 1.0f);
+        g.setColour (fab::text);
+        g.setFont (fab::sans (10.0f, true));
+        g.drawFittedText (getButtonText(), getLocalBounds().reduced (4, 0), juce::Justification::centred, 1, 0.7f);
+    }
+};
+
 class DownmixCheckAudioProcessorEditor : public juce::Component,
                                          private juce::Timer,
                                          private grimoire::Listener
@@ -90,6 +111,8 @@ private:
     void styleChanged() override;
     void bindSegment (DmxSegment& seg, const char* id, std::unique_ptr<juce::ParameterAttachment>& att);
     int flagAt (juce::Point<float> p) const;   // -1 if none
+    void applyFix (int row, int slot);
+    void updateVerdict();
     void drawMeters (juce::Graphics&);
     void drawAnalysis (juce::Graphics&);
     void drawGuardReadout (juce::Graphics&);
@@ -97,6 +120,8 @@ private:
     DownmixCheckAudioProcessor& proc;
     dmx::Analysis an;
     int hoverFlag = -1;
+    dmx::Verdict verdict;
+    std::array<DmxFixButton, 6> fixButtons;   // three issue rows, two fixes each
 
     DmxSegment listenSeg, coefSeg, bassSeg;
     FabKnob kCentre, kSide, kRear, kLfeFold, kTrim, kXover, kCeiling;

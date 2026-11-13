@@ -57,7 +57,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.5.0 |
 | | | Conflux | 1.11.2 |
 | | | Vessel | 1.5.0 |
-| DownmixCheck | 1.2.3 | Behemoth | 1.9.1 |
+| DownmixCheck | 1.3.0 | Behemoth | 1.9.1 |
 | Loudmark | 1.4.0 | | |
 | Masonry | 1.7.0 | | |
 | Hollow | 1.4.0 | | |
@@ -65,6 +65,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Downmix Check 1.3.0: a plain verdict with fix buttons (2026-11-13, not built or seen)
+- The ANALYSIS panel now starts with the verdict for the mode you are listening to: **ALL CLEAR**, **WORTH A LOOK** or **N PROBLEMS TO FIX**, then one line per issue in plain words (the clip peak in dBFS, the correlation and the channels that cancel, how many dB the mono sum loses, a lost LFE, a quiet fold-down), each with up to two **buttons that apply the fix in the plugin**: NORMALISE, TRIM -n dB / +n dB, FLIP LFE, FOLD LFE IN, DOLBY STYLE, SURROUNDS -9 dB (custom coefficients). Problems with no fix in the plugin say so ("fix it in your mix"). The four numbers stay, smaller; the four lights and the tip text are replaced by the verdict.
+- The logic is plain C++ in `DownmixVerdict.h` (`makeVerdict`, `fixTargets`) with `tests/verdict_test.cpp` (13 checks: all clear, each issue and the fixes it offers, fixes that are already applied are not offered again, several problems at once). The engine and `downmix_test.cpp` are unchanged. Editor not compiled (no JUCE here).
 
 ### Lich 1.13.0: Bark removed, Creature bypass, Clarity and the Slam stage (2026-11-13, not built or seen)
 - **Bark is gone** (the Bark stepper, its Intensity, the FIRE button and the parameters); the six game presets that used it (Minion Attack, Elite Pain, Boss Death, Colossal Roar, Distant Banshee Alert, Gremlin Taunt) keep their creature settings without it. The gesture code stays dormant in the engine. Sessions that stored Bark simply ignore it.

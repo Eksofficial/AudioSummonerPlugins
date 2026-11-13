@@ -66,10 +66,10 @@ public:
                           "normalise", "bassMode", "xoverHz", "lfeCeilingDb", "lfeLowpass", "lfePolarity", "lfeMute", "outputTrimDb" } };
     }
     juce::String paramHelp (const juce::String& id) const;
+    dmx::Params buildParams() const;   // the settings as the engine sees them (the editor's fix buttons read it too)
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
-    dmx::Params buildParams() const;
 
     dmx::Engine engine;
     std::atomic<int> currentPreset { 0 };
