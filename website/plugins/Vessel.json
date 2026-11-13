@@ -1,0 +1,130 @@
+{
+ "name": "Vessel",
+ "tagline": "An EQ, a compressor and a transient shaper sharing one vessel of liquid you can watch, and pour by hand.",
+ "stats": [["19", "presets"], ["7", "liquids"], ["0 ms", "latency"], ["Free", "no key needed"]],
+ "caption": "Vessel with the Just Comp: Glue preset (Mead)",
+ "cover": { "motif": "wave", "seed": 29 },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Vessel does three jobs in one window: it evens out the **tone** like an EQ, **squashes** like a compressor, and **shapes the hits** like a transient shaper. All three share one picture, a vessel of liquid. The vessel is the spectrum, low frequencies on the left and high on the right. The height of the liquid is the gain at that frequency. Under it, bars show how far each band sits above or below what it is compared with, and a gold line shows the EQ being applied.",
+    "You can use all three jobs together or switch two of them off by turning their knobs to zero. The **Tone** EQ listens to your sound and decides for itself which bands are too loud. You do not place bands by hand. You can also play the liquid with the mouse: pour, scoop, stir and level it."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Vessel.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put Vessel as an insert on a stereo track or bus that has sound playing: a voice, a guitar, a drum bus. It is an effect, so it needs audio.",
+    "Start playback and open the preset menu. Try **Just EQ: Tame Harshness**, **Just Comp: Glue** or **Loud Voice** to hear each job.",
+    "Press **HEAR CHANGE** to listen to only what Vessel adds or takes away. It is a quick way to hear what a setting is really doing. Press it again to go back.",
+    "Turn **Remove / Add** left to take things away or right to add. It is the one control to try first."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": ["Your sound", "Tone (the EQ)", "Three zones", "Heat and Sizzle", "Ceiling", "Mix and Output"],
+   "paras": [
+    "**Tone** looks at 32 or 64 bands across the spectrum and works out which ones are hot. It drains those bands, or fills them, and the result drives a chain of peaking filters. The liquid then goes to three **zones** split at two crossover frequencies. In each zone, **Loudness** pushes the sound into **Squash** (compression), **Splash** and **Pool** (attack and sustain) and **Hush** (a gentle expander). **Heat** and **Sizzle** add grit and air, the **Ceiling** holds the top, then **Mix** blends with your dry sound and **Output** sets the level.",
+    "**Liquid** sets how all this moves and breathes. **Storm** pushes everything at once. **Remove / Add** sits on top of the other controls and leans the whole thing one way or the other.",
+    "With every dynamics control at zero, the three-zone part is skipped and only Tone, Heat and the rest are left. With Tone at zero as well and no Heat, Sizzle or Remove / Add, the sound passes through unchanged."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "**On the main window:** eleven dials around a ring, the vessel with its strip in the middle, two buttons (**HEAR CHANGE** and **LEVEL IT**) and a status line. Along the top are the preset chip with arrows, a gear button for the settings drawer and a **?** help button. The footer shows the preset name and the output format (STEREO). Drag a dial up or down, or left and right, and double-click it for its default. The Liquid dial steps through its seven choices.",
+    "**In the vessel:** drag in the liquid to pour. Hold **Shift** to scoop, hold **Alt** (or right-drag) to stir. Double-click to level it. The three numbers above the vessel show the gain of each zone in dB, and brighten when a zone is moving by more than half a decibel. When a band stands out, the status line names the hottest one (for example, Hottest 3.2 kHz +6 dB)."
+   ],
+   "table": {
+    "cols": ["Control", "Range (default)", "What it does"],
+    "rows": [
+     ["Tone", "−100 to +100 % (−40)", "Which way the water goes. Left of centre drains the bands that are too loud (tames them). Right of centre fills them (emphasizes what already stands out). 0 is no tone shaping. Shown as Tame / Emphasize in the host."],
+     ["Focus", "0–100 % (50)", "What counts as loud. Low: loud against the whole sound, which evens out the tone. High: loud against its neighbours, so only narrow spikes and ringing move."],
+     ["Liquid", "7 choices (Font)", "What fills the vessel. **Font**: quick and clean. **Chrism**: smooth and slow. **Mead**: thick glue. **Quicksilver**: hard and instant. **Elixir**: light and sparkling. **Ichor**: narrow, dark spikes. **Pitch**: barely moves. It sets how the Tone water moves and how fast the zones squash and let go. The vessel changes colour to match."],
+     ["Loudness", "0–100 % (0)", "Pushes each zone into the squash and fills the tank, so the sound gets louder without the peaks running away. The push is capped at +22 dB per zone, and the Ceiling holds the top. The dial glows with how hard the push is."],
+     ["Squash", "0–100 % (0)", "Compression, zone by zone. 0 is none, 100 is about 10 to 1. How fast it grabs and lets go comes from the Liquid. The dial glows as the zones press down."],
+     ["Splash", "−100 to +100 % (0)", "Transient shaper, the attack. Up lifts the front of each hit, down softens it. It does not depend on level."],
+     ["Pool", "−100 to +100 % (0)", "Transient shaper, the sustain. Up lifts the tail after each hit, down tightens it."],
+     ["Hush", "0–100 % (0)", "Quiet zones slowly drain away, like a gentle denoiser. 0 is off."],
+     ["Heat", "0–100 % (0)", "Clipping at the end that adds harmonics and grit without making the sound louder. It is level-matched for a typical signal. More Heat clips earlier."],
+     ["Storm", "0–100 % (0)", "One knob that pushes everything: more tone, more squash, more loudness, more heat, a faster and wilder tank, and the sound's changes whip up waves on the surface. Rain falls in the vessel as it goes up. 0 does nothing."],
+     ["Remove / Add", "−100 to +100 % (0)", "One control for the direction. Left **removes**: it tames loud bands, drains quiet debris and squashes a little. Right **adds**: it emphasizes what stands out, lifts the quiet bands and adds loudness and air. 0 is neutral. It works on top of the other controls."],
+     ["HEAR CHANGE", "button (off)", "Plays only what Vessel adds or removes (processed minus original). The button reads HEARING CHANGE while on."],
+     ["LEVEL IT", "button", "Levels the liquid back to flat. Double-clicking in the vessel does the same."],
+     ["Mix (drawer)", "0–100 % (100)", "Dry to processed."],
+     ["Output (drawer)", "−24 to +12 dB (0)", "Output level."],
+     ["Ceiling (drawer)", "−12 to 0 dB (−0.3)", "The highest the output may go. A soft clip that is transparent below about 90 % of it."],
+     ["Speed (drawer)", "0–100 % (50)", "How fast the Tone water follows the sound and returns to flat when it goes quiet."],
+     ["Range (drawer)", "3–18 dB (12)", "The most the tank can cut or boost any one band."],
+     ["Tone threshold (drawer)", "0–12 dB (3)", "How far a band must stand above or below what it is compared with before the water moves."],
+     ["Bands (drawer)", "32 or 64 (32)", "32 bands (about a third of an octave each) or 64 (finer, a little more CPU)."],
+     ["Lift cool bands (drawer)", "on / off (off)", "The quiet bands rise a little as the loud ones drain, and the reverse when emphasizing."],
+     ["Squash threshold (drawer)", "−48 to 0 dB (−18)", "Where Squash starts, measured after Loudness has pushed the zone."],
+     ["Zone 1 / 2 / 3 push (drawer)", "−12 to +12 dB (0)", "Pushes that zone harder (or less) into the dynamics. Zone 1 is the lows, zone 3 the highs."],
+     ["Heat style (drawer)", "Ember, Brand, Chalice (Ember)", "**Ember**: soft and warm. **Brand**: hard and aggressive. **Chalice**: lopsided, with even harmonics for a thicker, warmer sound."],
+     ["Sizzle (drawer)", "0–100 % (0)", "Adds air and fizz. Only the highs (above about 4 kHz) are saturated and the new harmonics are added back, so the low end stays clean."],
+     ["Zone 1 | 2 (drawer)", "60–1000 Hz (250)", "Where the lows end and the mids begin. Also a wall in the tank."],
+     ["Zone 2 | 3 (drawer)", "1000–10000 Hz (2500)", "Where the mids end and the highs begin. Also a wall in the tank."],
+     ["Extra wall (drawer)", "0–20000 Hz (0)", "An extra wall in the tank at this frequency. 0 is none. It only affects the Tone water."],
+     ["Walls in the vessel (drawer)", "on / off (on)", "Walls at the two zone crossovers. Water inside a bucket evens out, so a bucket reacts to its whole region."],
+     ["Wall height (drawer)", "55–100 % (90)", "How tall the walls are. Water above a wall spills into the next bucket, which limits how far one region can rise."],
+     ["Wall leak (drawer)", "0–100 % (12)", "How fast neighbouring buckets trade water through a gap at the foot of the wall. 0 is sealed."],
+     ["Lock random (drawer)", "on / off", "Present on every Summoner plugin. Vessel has no random part, so it changes nothing here."],
+     ["? (top right)", "button", "Opens the help text. Hover over a control for a short tip."]
+    ]
+   }
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are 19 presets, picked from the chip at the top or with its arrows. The first, **Vessel**, is the default state. **Just EQ:** Tame Harshness, Ring Remover, Even Out Bus. **Just Comp:** Glue, Level It. **Just Transients:** Snap, Sustain. **Loud:** Loud Voice, Loud Guitar Solo, Quicksilver Slam, Mead Bus. **Playing:** Elixir Air, Living Pad, The Pitch, Storm Front, The Vessel Overflows. **Remove / Add on its own:** Take Away, Give Life. Each preset has its own small sigil beside its name."
+   ],
+   "bullets": [
+    "Each job on its own: set the other knobs to zero and Vessel is only an EQ, only a compressor or only a transient shaper.",
+    "Use **HEAR CHANGE** while you set Tone. If you can hear the thing you wanted gone, you are on the right track.",
+    "For a ringing note or a harsh spike, raise **Focus** and lower **Tone**. For a muddy or uneven mix bus, lower Focus and use a gentle Tone.",
+    "Pick a **Liquid** before you fine-tune Squash. Mead and Chrism are slow and glue-like. Quicksilver and Font are quick.",
+    "Pour a little water in the vessel by hand to see how the walls and the leak keep their buckets apart.",
+    "For loudness, try Loud Voice or Loud Guitar Solo, then watch the **Ceiling**. Turn **Heat** up in small steps.",
+    "**Storm** is fun at the end of a build-up. Automate it."
+   ],
+   "note": "Vessel has not been auditioned in a DAW yet. If a setting pumps or swirls when Tone is pushed, ease Tone, raise Focus or slow the Speed."
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** stereo in and out is the normal setup. The plugin also accepts mono, 5.1 and 7.1 input and output layouts, but it works on a left and right pair only.",
+    "**Latency:** none. It reports zero to the host, so it is fine while tracking.",
+    "**Tail:** it tells the host to expect a tail of 0.1 seconds.",
+    "**CPU:** light. About 1 % of a core for Tone alone, 2 to 4 % with everything on (the higher figure with 64 bands), measured offline.",
+    "**Automation:** all the controls above can be automated.",
+    "**Saved with the project:** the control settings and the preset.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Vessel is an EQ, a compressor and a transient shaper that share one vessel of liquid. The tone EQ finds the loud bands itself, three zones squash and shape the hits, and you can pour the liquid by hand.",
+  "install": [
+   "Copy Vessel.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Vessel on a stereo track or bus that carries audio."
+  ],
+  "quickstart": [
+   "Start playback and open the preset menu. Try Just EQ: Tame Harshness, Just Comp: Glue or Loud Voice.",
+   "Press HEAR CHANGE to listen to only what Vessel adds or removes.",
+   "Turn Remove / Add left to take things away, right to add.",
+   "Pick a Liquid: it sets how quick or thick everything feels.",
+   "Drag in the liquid to pour, hold Shift to scoop, hold Alt to stir, and double-click to level it."
+  ],
+  "notes": [
+   "Free, no key needed. 19 factory presets and seven liquids.",
+   "Zero latency, so it is safe to use while tracking. Reports a 0.1 second tail.",
+   "Each job (EQ, compressor, transient shaper) works alone when you set the others to zero.",
+   "Not auditioned in a DAW yet."
+  ]
+ }
+}

@@ -1,0 +1,120 @@
+{
+ "name": "Grindstone",
+ "tagline": "Walk through a sound with your hand: a tiny slice under a flame keeps playing, and moths can turn it into a drone.",
+ "stats": [["30 s", "of stored sound"], ["18", "presets"], ["12", "moths"], ["Free", "no key needed"]],
+ "caption": "Grindstone with the Backwards Walk preset, before a sound is loaded",
+ "cover": { "motif": "wave", "seed": 21 },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Grindstone is a scrubber. You give it a sound, and the sound is drawn round a ring with a small flame on it. The flame is the **playhead**. Drag round the ring and the tiny slice of sound under the flame keeps playing, so you can go through the sound slowly, quickly, backwards, or stand still on one instant of it. Move at exactly the sound's own speed and you hear it as it was recorded.",
+    "Three ideas sit on top of that. **Pitch** shifts the slice without changing how fast you move. **Moths** (up to 12) each play their own long, soft slice near the playhead, so a held instant turns into an evolving drone. **Stairs** build an endless rise (or fall), like a Shepard tone, out of the slice. The little lights inside the ring are the voices of that stack climbing their spiral."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Grindstone.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put Grindstone as an insert on a track. It makes its sound from a stored recording, so you first give it one.",
+    "Press **ARM INPUT**, then play something on the track (a hit, a word, a phrase). Recording starts on the first sound and stops when you go quiet, or after 30 seconds. Or drop an audio file on the ring, or use **LOAD FILE** in the settings drawer (gear button).",
+    "Drag round the ring, or turn **Position**, and listen to the slice under the flame. Press **RUN** to let the playhead move by itself."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": ["Stored sound (up to 30 s)", "Playhead + Glide", "Slice + Pitch", "Moths / Stairs", "Pass input (optional)", "Output", "Ceiling limiter"],
+   "paras": [
+    "The sound you recorded or loaded is kept as mono. The playhead reads it at the **Position** (plus the motor when **Run** is on), smoothed by **Glide**. The slice under the playhead is played back in overlapping short grains at the **Pitch** ratio. **Moths** add extra long, soft streams that wander through the sound, and **Stairs** swap the plain slice for a stack of climbing copies. All of it is placed in the stereo field, then passed through **Output** and a look-ahead limiter at the **Ceiling**.",
+    "Grindstone does not process your track by default. Your track is only heard if you switch on **Pass input**. Until a sound is stored (or armed and recorded), it is silent."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "**On the main window:** nine dials sit round the ring (Position at the top, then clockwise Slice, Pitch, Moths, Wander, Glide, Speed, Stairs, Climb). In the middle you see the time in seconds and the state: SCRUBBING, RUNNING, CLIMBING or FALLING, with the pitch shift. Below are three buttons and a status line. A preset chip (arrows and a small sigil), a gear button for the settings drawer and a **?** help button sit at the top. You can also drag round the ring itself or use the mouse wheel over it to move the playhead."
+   ],
+   "table": {
+    "cols": ["Control", "Range (default)", "What it does"],
+    "rows": [
+     ["Position", "0–100 % (0)", "The playhead: where in the sound you are. Drag round the ring to move it. Dragging stops at the two ends of the sound."],
+     ["Slice", "10–400 ms (60)", "How big the slice is that keeps playing. Small is gritty and exact, large is smooth and soft."],
+     ["Pitch", "−24 to +24 st (0)", "Pitch shift of the slice, independent of how fast you move through the sound."],
+     ["Moths", "0–100 % (0)", "How many moths gather round the flame, from none to all 12, and how much they turn the slice into a drone."],
+     ["Wander", "0–100 % (35)", "How far the moths wander through the sound away from the playhead, up to 1.5 seconds each way."],
+     ["Glide", "0–500 ms (40)", "How smoothly the playhead follows your movements and automation."],
+     ["Speed", "−200 to +200 % (100)", "The motor's speed when Run is on. 100 % is the sound at its own speed, 0 is frozen, negative is backwards."],
+     ["Stairs", "0–100 % (0)", "How much of the endless-rise stack replaces the plain slice. 0 is off, 100 is only the stack."],
+     ["Climb", "−24 to +24 st/s (+6)", "How fast the stack climbs, in semitones per second. 12 is an octave every second. Negative falls forever."],
+     ["ARM INPUT", "button", "Arms recording: the next sound on the track is stored as your sound. The button reads ARMED... while waiting and RECORDING while it records. Click again to cancel."],
+     ["RUN", "button (off)", "The motor: the playhead moves by itself from Position at Speed. Turning it off returns to Position."],
+     ["NEW MOTHS", "button", "Releases a different swarm: new paths, places and breaths."],
+     ["Preset chip", "18 presets", "Arrows step through the presets, or click the name for the list."],
+     ["Reach (drawer)", "3–8 oct (6)", "How tall the stairs stack is, one voice per octave. Taller is smoother and harder to place."],
+     ["Pass input (drawer)", "on / off (off)", "Lets your track through alongside the Grindstone sound."],
+     ["Output (drawer)", "−24 to +12 dB (0)", "Output level."],
+     ["Ceiling (drawer)", "−12 to 0 dB (−1)", "The most the output can reach (look-ahead limiter)."],
+     ["Lock random (drawer)", "on / off", "Makes the moths repeat from the same start every time, so renders and bounces match. While on, the stored sound is also frozen: ARM INPUT will not replace it."],
+     ["LOAD FILE (drawer)", "button", "Opens a file to use as your sound (wav, aif, flac, ogg, mp3, m4a, caf, wma)."],
+     ["FORGET SOUND (drawer)", "button", "Clears the stored sound."],
+     ["?", "button", "Opens the help text."]
+    ]
+   }
+  },
+  {
+   "title": "Moths, Stairs and the motor",
+   "paras": [
+    "**Moths:** each moth plays long, soft slices near the playhead on its own slow path (**Wander**), a little detuned, in its own place in the stereo field, breathing in and out. They hover on the ring where they read. Stand still on one instant and the sound becomes a drone.",
+    "**Stairs:** a stack of copies of the slice, an octave apart, all climbing together at **Climb** semitones per second. The copies at the top fade out as new ones fade in at the bottom, so it seems to go up forever. At 0 % nothing changes. Stand still on one instant, turn Stairs up, and that instant rises without end.",
+    "**Run:** the motor moves the playhead from Position at the **Speed** you set. Use 100 % for the sound at its own speed, a small value for a slow reading, or a negative value to walk backwards."
+   ]
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "Grindstone has **18 presets**: Scrub, Tape Head, Frozen Moment, Slow Reading, Backwards Walk, Moth Drone, Candle Swarm, Low Hive, Choir of Wings, Octave Down Scrub, Chipmunk Reader, Drift Through, Grit Stutter, Endless Tone, Endless Rise, Falling Forever, Stairwell Drone and Half a Staircase. Any control a preset does not name goes back to its default. A preset changes settings only: it keeps your stored sound."
+   ],
+   "bullets": [
+    "Record something with a clear shape first: a drum hit, a word, a chord. Then scrub it.",
+    "For a frozen drone, stand on one spot, raise **Slice**, raise **Moths** and raise **Glide**.",
+    "Small **Slice** values (about 20 ms) sound gritty and stuttering; large ones sound soft.",
+    "Try **Endless Rise** or **Falling Forever** on a held note, then change **Climb**.",
+    "Use **Speed** of 100 % with **Run** on to hear the sound as recorded, then add **Pitch**.",
+    "Turn on **Lock random** before you bounce, so the moths match what you heard."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** the main output can be stereo, 5.1 or 7.1, with a mono, stereo, 5.1 or 7.1 input. The sound is stored as mono and the recording takes the left and right input as a mix.",
+    "**Stored sound:** up to 30 seconds. It is saved with your project, along with the settings. Loaded files are made mono, and leading silence is trimmed.",
+    "**Latency:** 1.5 ms, reported to the host (the look-ahead limiter only).",
+    "**Tail:** the plugin asks the host for a 3 second tail.",
+    "**CPU:** light. More moths and a taller stack use more.",
+    "**Automation:** every dial and toggle can be automated, including Position and Run.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Grindstone lets you walk through a sound with your hand. A tiny slice under a flame keeps playing as you drag round a ring, and moths or endless stairs can turn it into a drone.",
+  "install": [
+   "Copy Grindstone.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Grindstone on a track."
+  ],
+  "quickstart": [
+   "Press ARM INPUT and play something on the track, or drop an audio file on the ring.",
+   "Drag round the ring to move the playhead through the sound.",
+   "Set Slice for gritty or soft, and Pitch to shift it.",
+   "Press RUN for a motor, or raise Moths or Stairs for a drone or an endless rise."
+  ],
+  "notes": [
+   "Free, no key needed. 18 presets. Stores up to 30 seconds of sound, saved with the project.",
+   "It is silent until a sound is stored. Your track is heard only with Pass input on.",
+   "Turn on Lock random (gear button) before you bounce, so the moths repeat.",
+   "Reports 1.5 ms latency to the host and asks for a 3 second tail."
+  ]
+ }
+}

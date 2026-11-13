@@ -1,0 +1,123 @@
+{
+ "name": "ONO",
+ "tagline": "Creature voices for games: pick who speaks and what it does, and get a set of takes to drag into your project.",
+ "stats": [["10", "creatures"], ["6", "sounds"], ["17", "presets"], ["Free", "no key needed"]],
+ "caption": "ONO with the Goblin Mob preset (Goblin, Attack Strong)",
+ "cover": { "motif": "beast", "seed": 62 },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "ONO makes creature voices: roars, grunts, snarls and breath, for games, films and sound design. You pick **who** is speaking from a ring of ten creatures, and **what it does** from six sounds. A moment later you have up to eight different takes. Click a take to hear it, then drag the whole set out of the plugin as WAV files.",
+    "It is a sound maker, not an effect. It does not process your track. The only sound it plays is the take you click. It does not pitch-shift a recording: it writes a voice from scratch and speaks it through a throat of the size you choose, so a bigger troll has a longer throat, not a slowed-down sample.",
+    "You can also let a creature re-speak **your own** performance. Grunt or speak into the track, or drop a sound file on the circle, and the creature says it with its own voice, keeping your timing."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **ONO.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put ONO on any track. Stereo is the normal setup. It is listed as a generator, but it needs no MIDI.",
+    "Click a creature on the ring, then a sound under it. After a short pause the takes appear as eight small cards inside the circle, and the first one plays.",
+    "Click a card to hear another take. Press **SUMMON** for a fresh batch of the same creature and sound.",
+    "When you like the set, drag the **DRAG THE TAKES** chip at the bottom right into your DAW or game project. Each take arrives as a mono 24-bit WAV."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": ["Creature + sound", "Drawn gesture", "Throat and voice", "Takes (1 to 8)", "Click to audition", "Output + limiter"],
+   "paras": [
+    "Each sound type is a drawn gesture over time: how the pitch moves, how loud it is, how hard the creature is pushing, how much is voiced and which vowel. A Hit is short and has a punch. A Spawn is long and rises. The creature gives the voice its throat size, pitch range, grit and breath. The dials then change that voice.",
+    "Every take is rolled with its own length and pitch, spread evenly across the range, so a set always covers short to long and low to high. **Pitch Spread** sets how far apart the pitches are and **Variation** sets how different the takes are in timing, vowel, throat and effort.",
+    "In **Your Voice** mode the plugin reads the pitch, loudness and voiced or unvoiced parts of your sound, and the creature re-speaks it with the sound type's loudness shape, pitch gesture and length. Your timing and a little of your intonation are kept.",
+    "Takes are rendered in the background, a moment after you stop changing a setting, and written as WAV files in your user data folder under Audio Summoner / Renders / ONO. They are also stored in the plugin so they can be clicked again and come back when you reopen the project. The audition plays through **Output** and a look-ahead limiter at the **Ceiling**, centred in the stereo field."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "**On the window:** the title and a preset chip (with a small sigil that is different for every preset) sit at the top, with a gear button for the settings drawer and a **?** help button. Under it are the source switch (top left), the circle with the ten creatures on its ring, six dials in the corners, the six sound buttons, a button row (SUMMON, ARM INPUT and the drag chip) and a status line. The footer shows the current preset and the output layout."
+   ],
+   "table": {
+    "cols": ["Control", "Range (default)", "What it does"],
+    "rows": [
+     ["Creature (the ring)", "10 creatures (Troll)", "Click a sigil on the ring: Undead, Troll, Goblin, Orc, Ogre, Demon, Wraith, Beast, Dragon or Gargoyle. It sets the throat size, pitch range, grit and breath. The chosen creature fills the middle, and its eye opens with the sound."],
+     ["Sound (under the circle)", "6 sounds (Spawn)", "Spawn (it rises into the world), Hit (a grunt of pain), Death (its last breath), Attack Light (a quick snarl), Attack Strong (a wound-up roar) or Idle (breathing, waiting)."],
+     ["Auto Voice / Your Voice", "switch (Auto Voice)", "Auto Voice: the plugin performs the sound itself. Your Voice: the creature re-speaks your own sound. Presets never change this switch. Dropping or loading a file switches it to Your Voice for you."],
+     ["Size", "0–100 % (50)", "Bigger is a longer throat and a lower voice. Smaller is higher and tighter."],
+     ["Pitch", "−12 to +12 st (0)", "Moves every take up or down, in semitones. It also moves the throat size a little."],
+     ["Spread", "0–100 % (50)", "(Pitch Spread.) How far apart the pitches of the takes are. At 100 % the takes reach about 4.5 semitones each way in Auto Voice and 12 each way in Your Voice."],
+     ["Length", "0–100 % (50)", "Shorter or longer takes overall. A full turn either way changes the length by about 1.5 times."],
+     ["Rasp", "0–100 % (50)", "Grit: rough pitch, doubled periods (the roar), and saturation."],
+     ["Body", "0–100 % (50)", "Chest resonance, and a second, lower voice under big creatures."],
+     ["SUMMON", "button", "Renders a fresh batch for the same settings, then plays the first take."],
+     ["ARM INPUT", "button", "Arm it, then grunt or play something on the track. It starts at the first sound (with a few milliseconds from before it, to keep the attack), stops when you go quiet or after 8 seconds, and becomes your performance. The button reads ARMED... and RECORDING while it works. Click again to cancel."],
+     ["Take cards", "up to 8", "Click one to hear it. Clicking the figure in the middle plays the last take you chose."],
+     ["DRAG THE TAKES (chip)", "drag", "Drag every take as a mono 24-bit WAV into your DAW or game project. Right-click it to save copies. It reads SUMMONING... while the takes render."],
+     ["Preset chip", "17 presets", "< and > step through the presets. Click the name for the list and for saving your own preset (Save as new preset, and Delete for your own)."],
+     ["Gear and ? buttons", "buttons", "The gear opens the settings drawer. The ? opens a short help page."],
+     ["Drop a sound", "drag and drop", "Drop an audio file (wav, aif, flac, ogg, mp3, m4a) on the circle to have it re-spoken. At most 10 seconds are used."],
+     ["Takes (drawer)", "1–8 (8)", "How many takes to render."],
+     ["Breath (drawer)", "0–100 % (50)", "Air in the voice."],
+     ["Variation (drawer)", "0–100 % (60)", "How different every take is from the next: timing, vowel, throat and effort."],
+     ["Output (drawer)", "−24 to +12 dB (0)", "Level of the audition. It does not change the WAV files."],
+     ["Ceiling (drawer)", "−12 to 0 dB (−1)", "The most the audition can reach (look-ahead limiter). Presets leave it alone. It does not change the WAV files."],
+     ["Lock random (drawer)", "on / off", "Keeps the recorded performance as it is: while it is on, ARM INPUT does not replace it."],
+     ["LOAD FILE (drawer)", "button", "Pick an audio file to be re-spoken, as if you had dropped it."],
+     ["FORGET VOICE (drawer)", "button", "Clears your performance."]
+    ]
+   }
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "ONO has **17** presets: Cave Troll, Hill Troll Small, Bridge Troll, Goblin Scout, Goblin Mob, Grave Walker, Rotting Husk, Warchief, Ogre Slam, Pit Demon, Banshee Ghost, Dire Wolf, Elder Wyrm, Wyrmling, Stone Gargoyle, Quiet Lair and Death Throes. Each sets a creature, a sound and a few dials, and every dial it does not name goes back to its default (including Takes, back to 8). A preset never changes the Auto Voice / Your Voice switch or the Ceiling."
+   ],
+   "bullets": [
+    "Start from a preset that is close, then change **Size** first. It changes the character the most.",
+    "Make a whole sound set from one creature: use SUMMON on each of the six sounds and drag each set out in turn.",
+    "Use **Pitch Spread** and **Variation** for sets that repeat in a game: more of both gives takes that feel different on every hit.",
+    "For your own voice, do the sound type you want. A short grunt for a Hit or Attack Light, a long breath for Idle, and keep the sound close to the microphone with little noise.",
+    "Turn **Rasp** up for demons, undead and gargoyles. Turn **Breath** up for wraiths and the dead.",
+    "Turn **Body** up for ogres and dragons: the second, lower voice makes them feel big.",
+    "Turn **Lock random** on once you have a performance you want to keep, so a stray ARM INPUT cannot replace it."
+   ],
+   "note": "The presets were written from the engine's settings and have not all been auditioned yet."
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** inputs can be mono, stereo, 5.1 or 7.1. The output can be stereo, 5.1 or 7.1. The track's own sound is not passed through: you only hear the take you click.",
+    "**Latency:** about 1.5 ms (the limiter), reported to the host.",
+    "**Tail:** the plugin tells the host to expect 0.5 seconds of tail.",
+    "**CPU:** the takes are rendered in the background, so the audio thread stays light. A big batch can take a few seconds to appear.",
+    "**Files:** takes are written to your user data folder, Audio Summoner / Renders / ONO. While the plugin is open, only the newest few sets that never went to your DAW are kept. Dragged ones are kept.",
+    "**Saved with the project:** all settings, your performance, the takes and the batch number.",
+    "**Automation:** the creature, sound, source, Size, Pitch, Pitch Spread, Length, Rasp, Breath, Body, Variation, Takes, Output and Ceiling are parameters your host can see.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "ONO makes creature voices for games: pick one of ten creatures and one of six sounds, and get up to eight different takes to drag into your project as WAV files.",
+  "install": [
+   "Copy ONO.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert ONO on any track."
+  ],
+  "quickstart": [
+   "Click a creature on the ring and a sound under the circle. The takes appear as small cards.",
+   "Click a card to hear a take. Press SUMMON for a fresh batch.",
+   "Turn Size, Pitch, Rasp and Body to shape the voice.",
+   "Drag the DRAG THE TAKES chip into your DAW or game project (mono 24-bit WAVs).",
+   "For your own voice: switch to Your Voice, press ARM INPUT and grunt, or drop a sound file on the circle."
+  ],
+  "notes": [
+   "Free, no key needed. 17 presets.",
+   "It writes the voice from scratch; it is not a pitch shifter.",
+   "The track's sound is not passed through: you only hear the take you click.",
+   "Takes are saved in your user data folder (Audio Summoner / Renders / ONO)."
+  ]
+ }
+}

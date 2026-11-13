@@ -173,7 +173,7 @@ namespace sk::rite
 
             g.setColour (hot ? P.ink : P.dim);
             g.setFont (cinzel (10.0f).withExtraKerningFactor (0.1f));
-            g.drawText (name.toUpperCase(), juce::Rectangle<float> (0.0f, 64.0f, b.getWidth(), 14.0f), juce::Justification::centred, false);
+            g.drawFittedText (name.toUpperCase(), juce::Rectangle<float> (0.0f, 64.0f, b.getWidth(), 14.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
         }
 
     private:
@@ -787,13 +787,13 @@ namespace sk::rite
             g.setFont (mono (10.0f));
             g.drawText (st.toUpperCase(), 18, 543, kW - 36, 14, juce::Justification::centredLeft, false);
             g.setColour (P.line);
-            g.fillRect (18, 574, kW - 36, 1);
+            g.fillRect (18, 566, kW - 36, 1);
             juce::String left, right;
             footer (left, right);
             g.setColour (P.dim);
             g.setFont (cinzel (10.0f).withExtraKerningFactor (0.12f));
-            g.drawText (left.toUpperCase(), 18, 581, 320, 16, juce::Justification::centredLeft, false);
-            g.drawText (right.toUpperCase(), kW - 18 - 200, 581, 200, 16, juce::Justification::centredRight, false);
+            g.drawText (left.toUpperCase(), 18, 570, 320, 16, juce::Justification::centredLeft, false);
+            g.drawText (right.toUpperCase(), kW - 18 - 200, 570, 200, 16, juce::Justification::centredRight, false);
         }
 
     protected:
@@ -817,7 +817,7 @@ namespace sk::rite
         {
             tick();
             repaint (0, 538, kW, 24);
-            repaint (0, kH - 36, kW, 36);
+            repaint (0, kH - 48, kW, 48);
             chip.repaint();
             if (dragSet != nullptr) dragSet->repaint();
             for (auto& b : buttons) if (b->busy) b->repaint();

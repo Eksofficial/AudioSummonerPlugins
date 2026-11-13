@@ -262,7 +262,7 @@ void FarcallStage::draw (juce::Graphics& g)
                 juce::Rectangle<float> (c.x - 60.0f, c.y + 100.0f, 120.0f, 22.0f), juce::Justification::centred, false);
     g.setColour (P.accent);
     g.setFont (cinzel (10.0f).withExtraKerningFactor (0.3f));
-    const int bar = juce::jlimit (0, 3, juce::roundToInt (param (pBarrier)));
+    const int bar = juce::jlimit (0, 5, juce::roundToInt (param (pBarrier)));
     g.drawText ((juce::String (kSpaces[juce::jlimit (0, 4, juce::roundToInt (param (pSpace)))]) + (bar > 0 ? "  -  " + juce::String (kBarriers[bar]) : juce::String())).toUpperCase(),
                 juce::Rectangle<float> (c.x - 120.0f, c.y + 122.0f, 240.0f, 14.0f), juce::Justification::centred, false);
     if (dropping)

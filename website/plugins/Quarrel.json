@@ -1,0 +1,131 @@
+{
+ "name": "Quarrel",
+ "tagline": "Arrows, bullets and fireballs that fly past your head and hit something, made as sound.",
+ "stats": [["8", "projectiles"], ["14", "presets"], ["7", "impacts"], ["Free", "no key needed"]],
+ "caption": "Quarrel with the Ricochet preset",
+ "cover": { "motif": "pan", "seed": 71 },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Quarrel is a sound-effect maker for things that fly. You pick a projectile (an arrow, a crossbow bolt, a bullet, a thrown axe, a spear, a spell bolt, a fireball or a throwing star), say how fast and how far it flies and how close it passes, and press **FIRE**. You hear it whistle past you and then hit a target: wood, flesh, stone, metal, a shield, water or the ground.",
+    "The window is a map seen from above. You are the small triangle in the middle and the way ahead is up the page. Each shot is a glowing dot that leaves a trail, and a faint dashed line shows where the next shot will go. The pitch change as it passes (Doppler), the loudness, the dullness with distance and the pan all follow the real position of the shot. A projectile faster than sound (over 343 m/s) gets a sharp crack as it goes by.",
+    "You can fire by hand, from the hits on a track, or again and again. You can also drag finished sound files out of the window and into your DAW or a game project."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Quarrel.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put Quarrel on a stereo track (or a 5.1 or 7.1 one). It makes its own sound, so the track can be empty. Add it as an insert, then press **FIRE** with playback stopped or running.",
+    "Press **FIRE**, or click the map. Press **NEXT PROJECTILE** to change what flies. Pick one of the 14 presets with the arrows beside the preset name.",
+    "Set **Speed**, **Range** and **Closest** until the pass feels right. Open the gear button to choose the **Path** and the **Impact**.",
+    "To use it on a song, set **Trigger** (in the gear drawer) to Repeat or Input Hits, or automate **Fire** to a point in your project."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": ["Fire", "Flight sound", "Doppler and position", "Crack", "Impact", "Output", "Ceiling limiter"],
+   "paras": [
+    "When a shot fires, Quarrel builds its flight sound from noise and a tone that suit the projectile: the whistle of an arrow, the snap of a bullet, a tumbling axe, the roar of a fireball. The sound is then played through a moving delay, which gives true Doppler. It gets louder as it nears, duller as it goes away, and it pans along its path. A fast shot adds its crack as it passes the closest point.",
+    "When the path ends, the impact sound is made. It reaches you after its own travel time, so a far-away hit comes later than the flight. Up to six shots can fly at once. Everything goes through **Output** and a look-ahead limiter at the **Ceiling**. Your own track is mixed in at the **Dry** level (it is off by default)."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "**On the main window:** nine dials around the map, the FIRE and NEXT PROJECTILE buttons and the DRAG VARIATIONS chip. A preset chip, a gear button for the settings drawer and a **?** help button sit at the top. The map shows the projectile name and its speed (with SUPERSONIC above 343 m/s). A line under the buttons shows what Quarrel is doing, and the footer shows the preset and the output format. Scroll the mouse wheel over the map to change Speed.",
+    "**In the gear drawer:** two pages of rows. The first page has Projectile, Path, Impact, Trigger, Repeat every, Sensitivity, Seed, Variations, Length, Output and Ceiling. The second page has Height, Doppler, Dry and Lock random."
+   ],
+   "table": {
+    "cols": ["Control", "Range (default)", "What it does"],
+    "rows": [
+     ["Speed (dial)", "10–1000 m/s (70)", "How fast it flies. Faster is shorter, higher and more shifted by Doppler. Above about 343 m/s a crack goes with it."],
+     ["Range (dial)", "10–300 m (60)", "How far it travels. A crossing path covers this much sideways. Toward and Away cover it in depth."],
+     ["Closest (dial)", "1–40 m (4.0)", "How near it comes to you: the sideways distance when it crosses, or the distance it ends at (Toward) or starts at (Away)."],
+     ["Size (dial)", "0–100 % (40)", "Small and thin to big and heavy. A bigger projectile is lower and has more body."],
+     ["Spin (dial)", "0–100 % (30)", "How much it tumbles or whirls: the swish of a spinning axe or star, a quiver in an arrow."],
+     ["Crack (dial)", "0–100 % (40)", "The snap as a fast projectile passes. It is strongest above the speed of sound and does nothing below it."],
+     ["Impact (dial)", "0–100 % (70)", "How loud the impact is. This is the Impact Level setting."],
+     ["Ring (dial)", "0–100 % (40)", "How long the impact rings or splashes afterward."],
+     ["Variation (dial)", "0–100 % (35)", "How much each shot differs: speed, tone, size, spin and path. The same seed and settings always give the same shots."],
+     ["FIRE", "button", "Fires one shot. Clicking the map does the same."],
+     ["NEXT PROJECTILE", "button", "Steps to the next projectile in the list and wraps around after the last one."],
+     ["DRAG VARIATIONS", "chip", "Shows RENDERING... while it works in the background. When ready, drag it into your DAW or a folder to drop one WAV file per variation. Right-click to save copies."],
+     ["Projectile (drawer)", "8 choices (Arrow)", "Arrow, Crossbow Bolt, Bullet, Thrown Axe, Spear, Spell Bolt, Fireball or Throwing Star."],
+     ["Path (drawer)", "4 choices (Left to Right)", "Left to Right, Right to Left, Toward You or Away From You. The impact is where the path ends."],
+     ["Impact (drawer)", "8 choices (Wood)", "None, Wood, Flesh, Stone, Metal, Shield, Water or Ground. None leaves just the flight."],
+     ["Trigger (drawer)", "3 choices (Fire Button)", "Fire Button: fire by hand or by the Fire switch. Input Hits: every hit on the track fires a shot. Repeat: fire again and again while the song plays."],
+     ["Repeat every (drawer)", "0.3–8 s (2.0)", "Seconds between shots in Repeat mode, with some looseness. Fast rates overlap, up to six at once."],
+     ["Sensitivity (drawer)", "0–100 % (50)", "Input Hits: how quiet a hit can be and still fire."],
+     ["Seed (drawer)", "1–9999 (1)", "The random seed. The same seed and settings always give the same shot sequence."],
+     ["Variations (drawer)", "1–10 (5)", "How many files the DRAG VARIATIONS chip renders, each with its own seed (the seed plus one for each file)."],
+     ["Length (drawer)", "2–30 s (8)", "The length of each exported file. The quiet end is trimmed and faded."],
+     ["Output (drawer)", "−24 to +12 dB (0)", "Output level."],
+     ["Ceiling (drawer)", "−12 to 0 dB (−1)", "The most the output can reach (look-ahead limiter)."],
+     ["Height (drawer, page 2)", "0–20 m (1.5)", "How high it flies above your ears. In headphone (binaural) output a high pass sounds overhead."],
+     ["Doppler (drawer, page 2)", "0–100 % (100)", "The pitch change as it passes. 0 turns it off."],
+     ["Dry (drawer, page 2)", "0–100 % (0)", "Level of your own track in the output."],
+     ["Lock random (drawer, page 2)", "on / off", "Makes the random parts repeat from the same start every time you play, so renders and bounces match."],
+     ["Fire (not on screen)", "switch", "A switch your DAW can automate. The shot fires when it turns on."]
+    ]
+   }
+  },
+  {
+   "title": "Triggers and export",
+   "paras": [
+    "**Fire Button** shoots when you press FIRE, click the map or turn on the automatable Fire switch. **Input Hits** listens to the track and fires a shot on every hit that is loud enough (set by **Sensitivity**, at least 0.08 seconds apart). Raise **Dry** if you also want to hear the track. **Repeat** fires every **Repeat every** seconds, with a little looseness that grows with **Variation**, while the song plays or the Fire switch is on.",
+    "**Exporting files:** a moment after you stop changing a setting, Quarrel renders **Variations** files in the background. Variation 1 uses your seed and each next file uses the next seed, so any file can be made again by typing its seed back in. Each file is one shot (in Repeat mode, the repeating sequence for **Length** seconds), stereo, with the impact left to ring out and the quiet end trimmed. Drag the chip out to drop all the files. Your track is not part of the export."
+   ]
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are 14 factory presets: Arrow Past Your Ear, Volley Incoming, Crossbow Bolt, Bullet Crack, Ricochet, Thrown Axe, Javelin, Spell Bolt, Fireball, Shuriken Volley, Shield Block, Splash Down, Cannonball Overhead and Magic Missile Swarm. A preset sets the projectile, path, speed, range, impact and the other sound settings it needs."
+   ],
+   "bullets": [
+    "Press **FIRE** over a quiet track or use Repeat with Variation up to make a whole volley that never repeats.",
+    "For an arrow that just misses you, set a small **Closest** and a slow **Speed**. For a distant shot, raise **Closest** and **Range**.",
+    "Raise **Speed** above 343 m/s to get **SUPERSONIC** on the map and the crack. **Crack** sets how strong it is.",
+    "Turn **Doppler** down if a very fast pass sounds too bendy, or to 0 for a flat flyby.",
+    "Use **Height** with headphone (binaural) output for shots that go over your head.",
+    "Choose **Impact: None** to get only the flight, or raise **Ring** for a long ring after metal and stone.",
+    "Turn on **Lock random** before you bounce, so the render matches what you heard."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** the output can be stereo, 5.1 or 7.1, with a mono, stereo, 5.1 or 7.1 input. The shots are placed around you in 5.1 and 7.1. The footer shows the current output format.",
+    "**Latency:** reported to the host. It is the 1.5 ms look-ahead limiter only.",
+    "**Tail:** the plugin tells the host to expect a tail of 3 seconds.",
+    "**CPU:** light. Six shots at once in 7.1 take only a few percent of one core.",
+    "**Automation:** every setting and the Fire switch can be automated.",
+    "**Saved with the project:** all settings, including Lock random.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Quarrel makes arrows, bolts, bullets, thrown axes, spears, spell bolts, fireballs and throwing stars fly past you with true Doppler, and hit wood, flesh, stone, metal, a shield, water or the ground.",
+  "install": [
+   "Copy Quarrel.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Quarrel on a stereo, 5.1 or 7.1 track. It makes its own sound."
+  ],
+  "quickstart": [
+   "Press FIRE, or click the map.",
+   "Press NEXT PROJECTILE, or pick one of the 14 presets.",
+   "Set Speed, Range and Closest. Open the gear drawer for Path and Impact.",
+   "Set Trigger to Repeat or Input Hits to use it with a song.",
+   "Drag the DRAG VARIATIONS chip into your DAW or game project to get WAV files."
+  ],
+  "notes": [
+   "Free, no key needed. 8 projectiles, 7 impacts, 4 paths, 14 presets.",
+   "A projectile over 343 m/s gets a crack as it passes.",
+   "Turn on Lock random in the drawer before you bounce.",
+   "Reports a 1.5 ms latency and asks for a 3 second tail."
+  ]
+ }
+}

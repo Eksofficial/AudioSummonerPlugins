@@ -2278,7 +2278,7 @@ int Drawer::controlAt (juce::Point<int> p) const
     return -1;
 }
 
-void Drawer::itemDragMoved (const SourceDetails& d)
+void Drawer::itemDragMove (const SourceDetails& d)
 {
     const int hit = controlAt (d.localPosition);
     if (hit != dropParam) { dropParam = hit; repaint(); }

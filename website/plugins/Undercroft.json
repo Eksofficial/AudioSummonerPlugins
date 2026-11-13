@@ -1,0 +1,121 @@
+{
+ "name": "Undercroft",
+ "tagline": "Put your sound in a catacomb that goes on too long, then slip through the floor into somewhere worse.",
+ "stats": [["6", "chambers"], ["8", "dials"], ["17", "presets"], ["Free", "no key needed"]],
+ "caption": "Undercroft with the Ossuary Hush preset",
+ "cover": { "motif": "room", "seed": 61 },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Undercroft puts your sound in a place: a cult's catacomb stretched out into something endless and dim. It makes no sounds of its own. There are no footsteps, doors or voices added. It is only **your** sound, in a hall that is slightly wrong.",
+    "There are six **chambers**: Crypt, Nave, Cistern, Catacomb, Ossuary and The Between (a vast, empty, dim space). Each has its own hall size, tail and walls. **Hall** sets how much reverb you hear, **Dim** darkens the walls, and **Wrongness** makes the hall wobble and now and then makes the air go missing for a moment.",
+    "Four weird dials (**Ghost Choir**, **Backwards**, **Warp**, **Stuck**) are all off until you turn them up. The **slip** dives the sound down, muffled, under a swelling pressure and brings it up in a different chamber. It is made for scene changes, and you can automate it."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Undercroft.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put Undercroft as an insert on a track or bus that has sound running through it: a voice, a pad, a scene bed. It is an effect, so it needs audio to work on.",
+    "Start playback. Pick a preset from the chip at the top, or press **NEXT CHAMBER** to walk through the six places.",
+    "Set **Hall** and **Dim** to taste, then bring **Wrongness** up until it feels off. Press **SLIP** to dive into the Slip To chamber, and press it again to come back."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": ["Your track", "Weird dials", "Chamber hall", "Walls (Dim)", "Dry + hall", "Output", "Ceiling limiter"],
+   "paras": [
+    "Your sound feeds the chamber's hall. **Ghost Choir** and **Backwards** add their own ghosts and swells into the hall, **Warp** bends the pitch on the way in, and **Stuck** now and then holds the tail up. **Dry** is the level of your own sound, mixed with the hall at the output. **Hall** is how loud the hall is.",
+    "A slip ducks and darkens the sound, adds a swelling pressure and a pop, and comes up in the Slip To chamber over **Slip Time**. The hall is ducked for a moment whenever the chamber changes, so changing chambers does not click. At the end, **Output** sets the level and a look-ahead limiter holds the **Ceiling**.",
+    "Silent input stays silent in every chamber and preset."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "**On the main window:** a ring of eight dials round a sigil (an eye in a triangle in a circle) with the chamber name below it. The word under the name says HERE, or SOMEWHERE ELSE while you are slipped. The candles round the ring gutter as Wrongness goes up. During a slip the dark closes in over the circle like an iris, then opens again. Under the ring are the **SLIP** and **NEXT CHAMBER** buttons and a status line. A preset chip with a sigil, arrows, a gear button for the settings drawer and a **?** help button sit at the top. The footer shows the preset and the output layout (STEREO, 5.1 or 7.1)."
+   ],
+   "table": {
+    "cols": ["Control", "Range (default)", "What it does"],
+    "rows": [
+     ["Hall", "0–100 % (60)", "How much of the chamber's reverb there is. Mouse wheel over the circle changes it too."],
+     ["Dim", "0–100 % (40)", "Light to dark: the walls swallow more of the high end as it goes up."],
+     ["Wrongness", "0–100 % (15)", "How wrong the place feels. The hall wobbles, and now and then the air goes missing for a moment. The dial glows with it."],
+     ["Dry", "0–100 % (100)", "Level of your own sound. Lower it to hear more of the place and less of the source."],
+     ["Ghost Choir", "0–100 % (0)", "Two ghosts of your sound, a fifth above and an octave below, drifting out of tune, sung into the walls."],
+     ["Backwards", "0–100 % (0)", "Your sound comes back backwards: swells that rise out of the walls before the echo."],
+     ["Warp", "0–100 % (0)", "The place bends. Your sound drifts and bends in pitch on its way into the hall, like a tape of the room that is not quite flat."],
+     ["Stuck", "0–100 % (0)", "Now and then the hall sticks. The tail refuses to die for a few seconds and swells, then lets go."],
+     ["SLIP", "button / switch", "Slip through the floor into the Slip To chamber. Press again to slip back. Double-clicking the circle does the same, and the Slip parameter can be automated."],
+     ["NEXT CHAMBER", "button", "Moves to the next of the six chambers, then wraps round to the first."],
+     ["Chamber (drawer)", "6 chambers (Crypt)", "The place you are in: Crypt, Nave, Cistern, Catacomb, Ossuary or The Between."],
+     ["Slip to (drawer)", "6 chambers (The Between)", "The chamber you slip into when Slip is on."],
+     ["Slip time (drawer)", "1–12 s (4)", "How long a slip takes."],
+     ["Output (drawer)", "−24 to +12 dB (0)", "Output level."],
+     ["Ceiling (drawer)", "−12 to 0 dB (−1)", "The most the output can reach (look-ahead limiter)."],
+     ["Lock random (drawer)", "on / off", "Makes the random parts of the sound (the air going missing, the sticking tail) repeat from the same start every time you play, so renders and bounces match."],
+     ["Preset chip", "17 presets", "Opens the preset list. The arrows step through it. Each preset has its own small sigil."],
+     ["? (help)", "button", "Opens a short explanation of the plugin. Hover over a control for its help text."]
+    ]
+   }
+  },
+  {
+   "title": "The six chambers",
+   "paras": [
+    "Each chamber has its own hall size, tail and walls, so Hall and Dim mean something a little different in each. **Crypt** is the small, close one. **Nave** is long and ceremonial. **Cistern** is drowned and heavy. **Catacomb** is a maze of stone. **Ossuary** is bone-lined and hushed. **The Between** is a vast dim emptiness, and the most unsettling place to put a voice.",
+    "**The slip:** with Slip off, you are in the chamber chosen by Chamber. Turn Slip on and the sound ducks and goes dark under a swelling pressure, there is a pop, and it comes up in the Slip To chamber over Slip Time. The status line says *Slipping down...* and then *Coming up somewhere else...*. Turn Slip off and you slip back to your first chamber.",
+    "Because Slip is a parameter, you can automate it for a scene cut, or use the slip presets and let a project start already slipped."
+   ]
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "Undercroft has **17 factory presets**. The first six are the chambers themselves (Empty Crypt, Processional Nave, Drowned Cistern, Catacomb Watch, Ossuary Hush, The Between). Wrong Catacomb and Wrong Hall turn Wrongness up. Slip Into the Between and Slip Into the Cistern start with Slip on. Vigil is a gentle, slightly wrong crypt. The last six use the weird dials: Ghost Nave, Backwards Crypt, Warped Cistern, Stuck in the Between, Choir in the Walls and Everything Is Wrong."
+   ],
+   "bullets": [
+    "Use it on a bus under a scene, or on one sound to send it somewhere it should not be.",
+    "Lower **Dry** and raise **Hall** to hear a source as if it were far off in the dark.",
+    "**Wrongness** is subtle at first. Push it past 60 % and listen for the air dropping out.",
+    "Turn on one weird dial at a time. Ghost Choir and Backwards work well on voices, Warp on pads, and Stuck on short hits.",
+    "Automate **Slip** for a scene cut, and use Slip Time to set how long the cut takes.",
+    "Dim at 55 % or more makes the chambers feel like they are underground.",
+    "Turn on **Lock random** in the drawer before you bounce, so the render matches what you heard."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** the main output can be stereo, 5.1 or 7.1, with a mono, stereo, 5.1 or 7.1 input. The footer shows the output layout.",
+    "**Latency:** reported to the host. It is the look-ahead limiter only, about 1.5 ms.",
+    "**Tail:** the plugin tells the host to expect a tail of up to 10 seconds, for the hall and the sticking tail.",
+    "**CPU:** moderate. The hall is a multi-line reverb.",
+    "**Automation:** Chamber, Slip To, Slip, Slip Time, Hall, Dim, Wrongness, Dry, Output, Ceiling, Ghost Choir, Backwards, Warp and Stuck can all be automated.",
+    "**Older sessions:** projects made before the four weird dials existed open with them at 0, so they sound as they did.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Undercroft puts your sound in a cult's catacomb stretched into something endless and dim. Six chambers, a hall that goes slightly wrong, four weird dials, and a slip through the floor.",
+  "install": [
+   "Copy Undercroft.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Undercroft on a track or bus that carries audio."
+  ],
+  "quickstart": [
+   "Start playback and pick a preset, or press NEXT CHAMBER.",
+   "Set Hall and Dim, then raise Wrongness until the place feels off.",
+   "Turn up one of Ghost Choir, Backwards, Warp or Stuck for something stranger.",
+   "Press SLIP to dive into the Slip To chamber, and again to come back.",
+   "Open the gear button to set Slip to, Slip time, Output and Ceiling."
+  ],
+  "notes": [
+   "Free, no key needed. 17 factory presets.",
+   "It makes no sounds of its own: only your sound, in a place.",
+   "Slip can be automated for scene cuts. Turn on Lock random before you bounce.",
+   "Reports about 1.5 ms of latency and asks for up to a 10 second tail."
+  ]
+ }
+}

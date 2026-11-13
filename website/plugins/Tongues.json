@@ -1,0 +1,116 @@
+{
+ "name": "Tongues",
+ "tagline": "Say a few words, and a goblin, a dwarf or a dragon answers in a language that never existed.",
+ "stats": [["7", "languages"], ["8", "takes per batch"], ["19", "presets"], ["Free", "no key needed"]],
+ "caption": "Tongues with the Orc Warchief preset",
+ "cover": { "motif": "wave", "seed": 33 },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Tongues turns your voice into the chatter of the people of a game. You speak (or drop in a sound), pick a language, and a moment later you have up to eight **takes**: each one is you re-spoken in an invented tongue, with your timing, your rhythm and your melody, but with different made-up syllables every time.",
+    "It is not a pitch shifter and it does not turn your words into other words. Tongues listens to when you speak, how loud and how high, and builds a new voice from that. Every loudness peak becomes a syllable with a vowel from the language. Every breathy or hissy stretch becomes one of the language's consonants. There are seven languages: **Elvish**, **Dwarvish**, **Orcish**, **Goblin**, **Draconic**, **Spirit** and **Critter**."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Tongues.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put Tongues as an insert on a stereo track. Stereo or mono in, stereo out is the normal setup.",
+    "Press **ARM INPUT**, start playback and say something into the track (a line of speech works best). Tongues starts recording on your first sound and stops when you go quiet, or after 8 seconds. Or drag an audio file onto the tablets.",
+    "A moment later the takes appear as cards under the ring and the first one plays. Click a card to hear it again. Click a language tablet to change the language.",
+    "Drag the **DRAG THE TAKES** chip into your DAW or game project to get the takes as mono 24-bit WAV files."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": ["Your speech", "Analysis", "Language voice", "Takes (cards)", "Output", "Ceiling limiter"],
+   "paras": [
+    "Tongues does not process your track live. Your speech is recorded once (up to 8 seconds from ARM INPUT, up to 10 seconds from a file). It is analysed for pitch, loudness and which parts are voiced. The takes are then rendered in the background as audio, a moment after you last changed anything.",
+    "The plugin's output is silent until you play a take. Clicking a card plays it through **Output** and a look-ahead limiter set by **Ceiling**. Your original track is not passed through, so Tongues is meant as a tool for making sounds to keep, not an effect to leave on a mix."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "**On the main window:** seven dials sit on a ring around the language tablets. The seven language tablets are in the middle, with a mouth that opens while a take plays, and under them the eight take cards. At the foot are the **ARM INPUT** and **SUMMON** buttons and the take chip. A preset chip with arrows and a small sigil, a gear button for the settings drawer and a **?** help button sit at the top. A line under the buttons tells you what to do next, and the footer shows the preset."
+   ],
+   "table": {
+    "cols": ["Control", "Range (default)", "What it does"],
+    "rows": [
+     ["Language tablets", "Elvish, Dwarvish, Orcish, Goblin, Draconic, Spirit, Critter (Elvish)", "Click one to choose the language. A short line under the cards describes it: soft, open and flowing; low, round and guttural; harsh, flat and barked; high, nasal and quick; slow, vast and hissing; whispered, hollow, half-heard; tiny, bright and bubbly. Changing language plays the first take when it is ready."],
+     ["Size", "0–100 % (50)", "The size of the speaker: a longer throat and a lower voice, or a smaller, higher one."],
+     ["Pitch", "−12 to +12 st (0)", "Shifts the whole voice up or down, in semitones."],
+     ["Lilt", "0–100 % (50)", "How much of your speech melody is kept. 50 % is as you said it, 0 % is flat, 100 % is sing-song."],
+     ["Mumble", "0–100 % (30)", "From crisp syllables to mumbling and slurring them together."],
+     ["Rasp", "0–100 % (50)", "Grit in the voice: jitter, rough edges, saturation."],
+     ["Chirp", "0–100 % (0)", "Turns syllables into short pitched blips with a gap after each, every one on its own note, like the babble of characters in cosy games. 0 % is speech as it is, 100 % is all blips."],
+     ["Variety", "0–100 % (70)", "How different the takes are from each other. At 0 every take says the same thing, at 100 each says something else."],
+     ["Take cards", "8 cards", "Each card shows the shape of its take. Click one to hear it, and a line moves across it as it plays. Cards stay empty if fewer takes are asked for in the drawer."],
+     ["ARM INPUT", "button", "Arms recording. The next sound on the track is recorded as your speech (it starts on the first sound and stops when you go quiet, up to 8 seconds). The button reads RECORDING and then ARMED... while it works. Click again to cancel."],
+     ["SUMMON", "button", "Makes a fresh batch of takes from the same speech and settings, with new syllables, and plays the first."],
+     ["Take chip", "DRAG THE TAKES", "Drag it into your DAW or game project to drop all the takes in as mono 24-bit WAV files. It reads SPEAKING... while takes are being made. Right-click for more, such as saving copies."],
+     ["Drop on the tablets", "audio file", "Drop a WAV, AIFF, FLAC, OGG, MP3 or M4A file on the tablets to use it as your speech instead of recording. Files are cut to 10 seconds."],
+     ["Takes (drawer)", "1–8 (6)", "How many takes to make in each batch."],
+     ["Output (drawer)", "−24 to +12 dB (0)", "Output level. Changing it does not re-render the takes."],
+     ["Ceiling (drawer)", "−12 to 0 dB (−1)", "The most the output can reach (look-ahead limiter)."],
+     ["Lock random (drawer)", "on / off", "Makes the random parts repeat from the same start, and keeps the recorded speech as it is: arming will not replace it while it is on."],
+     ["LOAD FILE (drawer)", "button", "Choose an audio file to use as your speech."],
+     ["FORGET SPEECH (drawer)", "button", "Throws away the stored speech and the takes in memory."],
+     ["Preset arrows and menu", "19 presets", "Step through or pick a preset. Each has its own small sigil."]
+    ]
+   }
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are 19 factory presets. Elvish: **Elven Courtier** (the default settings), **Elven Whisper**, **Crowd Babble**. Dwarvish: **Dwarf Foreman**, **Dwarf Tavern Song**. Orcish: **Orc Warchief**, **Orc Grunt Chatter**, **Orc Barks**. Goblin: **Goblin Haggler**, **Goblin Gossip**, **Goblin Blips**. Draconic: **Dragon Speech**, **Elder Wyrm**. Spirit: **Ghost Murmur**, **Voices in the Wall**, **Monotone Cultist**. Critter: **Critter Chatter**, **Village Gossip**, **Tiny Elder**.",
+    "A preset changes the language and the dials. It keeps your speech, so you can step through all of them on one recording."
+   ],
+   "bullets": [
+    "Speak clearly and with some rhythm. The more distinct the loud and quiet parts, the more syllables you get.",
+    "Short phrases of two to five seconds make the most natural takes.",
+    "Press **SUMMON** until a take sounds right, then drag it out. Takes are kept as files until you close the editor, unless you have dragged them out.",
+    "For game dialogue, make a batch per speaker and name the files after the character.",
+    "Raise **Variety** for a crowd or a group of different speakers. Drop it to 0 to get the same line again and again.",
+    "Try **Chirp** at 100 % with Critter for a babbling villager, or lower for a half-spoken half-blipped voice.",
+    "For a monotone chant, set **Lilt** to 0 %. For a sing-song voice, push it to 100 %."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** the output can be stereo, 5.1 or 7.1, and the input mono, stereo, 5.1 or 7.1. The takes are mono and play in the centre of the stereo output, and your speech is recorded from the mix of the left and right inputs.",
+    "**Latency:** about 1.5 ms (the limiter), reported to the host.",
+    "**Tail:** the plugin tells the host to expect a tail of 0.5 seconds.",
+    "**CPU:** low while playing. Rendering a batch of takes runs in the background, takes a second or two and does not interrupt audio.",
+    "**Saved with the project:** your speech and the takes are stored in the project, along with the settings and the batch number.",
+    "**Automation:** every dial, the language, Takes, Output and Ceiling can be automated, but each change re-renders the takes, so automate with care.",
+    "**Files:** the WAV files are written to a Tongues folder in the plugin's render folder and named with the language and the take number.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Tongues re-speaks your voice in an invented language (Elvish, Dwarvish, Orcish, Goblin, Draconic, Spirit or Critter), for the chatter of the people of a game. You get up to eight different takes to drag out as WAV files.",
+  "install": [
+   "Copy Tongues.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Tongues on a stereo track."
+  ],
+  "quickstart": [
+   "Press ARM INPUT, start playback and say something (or drop an audio file on the tablets).",
+   "Wait a moment: the takes appear as cards and the first one plays.",
+   "Click a language tablet and turn Size, Lilt, Mumble, Rasp, Chirp and Variety to taste.",
+   "Click a card to hear a take, or SUMMON for a fresh batch.",
+   "Drag the DRAG THE TAKES chip into your DAW or project to get the takes as WAV files."
+  ],
+  "notes": [
+   "Free, no key needed. 19 factory presets.",
+   "The plugin is silent until you click a take: it does not process your track live.",
+   "Takes are mono 24-bit WAV files. Use the gear button for the number of takes (1 to 8), Output, Ceiling and Lock random.",
+   "Reports about 1.5 ms of latency and a 0.5 second tail to the host."
+  ]
+ }
+}

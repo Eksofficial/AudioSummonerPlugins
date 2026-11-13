@@ -1,0 +1,120 @@
+{
+ "name": "Corruption",
+ "tagline": "Drag the eclipse and take any sound from clean to cursed, one stage at a time.",
+ "stats": [["5", "corruption stages"], ["13", "presets"], ["7", "stage files per sound"], ["Free", "no key needed"]],
+ "caption": "Corruption with the The Hunger Below preset",
+ "cover": { "motif": "hollow", "seed": 41 },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Corruption is an effect that ruins a sound on purpose, in order. One big dial, the **eclipse** in the middle of the window, runs from clean to cursed. As it turns, your sound passes through five stages: **Wither**, **Whisper**, **Rot**, **Hunger** and **Void**. Each stage is strongest at its own point on the dial and fades in and out around it, and a stage you have passed stays a little.",
+    "It works live on your track. You can also drop a sound file on the eclipse to hear that sound through the corruption instead, and the plugin quietly renders it at every stage so you can drag the files out into your DAW or your game project. That makes it handy for game audio: crossfade the stage files with a game variable and the world rots as the player goes deeper."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Corruption.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put Corruption as an insert on a track or bus that has sound running through it: a voice, a pad, a drum loop. Stereo in, stereo out is the normal setup.",
+    "Start playback. Drag up and down on the **eclipse** (or use the mouse wheel over it) and listen to the sound change. The readout under the sun shows the dial in percent and the name of the stage you are in.",
+    "Try a preset from the bar at the top, then set how hard each stage hits with the dials on the ring, and use **Clean Bleed** to decide how much of the clean sound survives at the end."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": ["Your track or bound sound", "Wither", "Whisper", "Rot", "Hunger", "Void", "Clean Bleed mix", "Output", "Ceiling limiter"],
+   "paras": [
+    "The **Corruption** dial decides how far along the five stages you are. Dial positions 20, 40, 60, 80 and 100 % are the centres of Wither, Whisper, Rot, Hunger and Void. The five stage dials on the ring scale how hard each stage hits when the dial reaches it. **Clean Bleed** then keeps some of your clean sound in the mix at full corruption, so the sound is never simply gone. Everything goes through **Output** and a look-ahead limiter at the **Ceiling**.",
+    "When you bind a sound, it is played through the same chain. With no sound bound, the status line reminds you that Corruption still works on the track live."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "**On the main window:** the eclipse and its readout in the middle, the five stage dials and Clean Bleed on the ring, a preset bar (arrows, name and menu), a gear button for settings, a **?** button that explains the plugin, and the drag chip at the lower right. A status line and a footer sit at the bottom. The footer shows the preset name and the output mode (Stereo, 5.1 or 7.1)."
+   ],
+   "table": {
+    "cols": ["Control", "Range (default)", "What it does"],
+    "rows": [
+     ["Corruption (the eclipse)", "0–100 % (45)", "Clean to cursed. Drag up and down on the eclipse, or use the wheel. The sun is eaten by a dark disc as it goes up."],
+     ["Wither", "0–100 % (85)", "Stage 1: how hard the sound ages. Tape wow, a sagging pitch and the highs dying."],
+     ["Whisper", "0–100 % (85)", "Stage 2: a ghost voice made of your sound's own spectrum, whispered in breath and wide around you."],
+     ["Rot", "0–100 % (85)", "Stage 3: bit and sample decay, dropouts and a crackle that only comes with sound."],
+     ["Hunger", "0–100 % (85)", "Stage 4: your sound dragged two octaves down into a many-throated, growling, breathing voice in a black room, while the clean sound turns dull and far."],
+     ["Void", "0–100 % (85)", "Stage 5: an eclipse gates the sound, it swells backwards and a huge cavern swallows the rest."],
+     ["Clean Bleed", "0–100 % (25)", "How much of your clean sound is left at full corruption. It fades in as the dial goes up, so low dial settings are not affected."],
+     ["Preset bar", "13 presets", "Left and right arrows step through the presets. Click the name for the list. Each preset has its own small sigil."],
+     ["Gear button", "button", "Opens the settings: Delta Solo, Output, Ceiling, Lock random and three buttons (below)."],
+     ["? button", "button", "Opens a short explanation of the plugin. Hovering a control also shows a tip."],
+     ["Drag chip (DRAG THE STAGES)", "drag", "Shows BINDING STAGES... while the files render. When ready, drag it into your DAW or game project to drop the sound at every stage (Clean and I to V) plus the dial as it is now. Right-click to save copies to a folder."],
+     ["Eclipse drop zone", "audio file", "Drop a sound file (wav, aif, aiff, flac, ogg, mp3, m4a) on the eclipse. It is bound, plays through the corruption at once, and the stage files are rendered."],
+     ["Delta Solo (settings)", "on / off (off)", "Plays only what the plugin changes: the corrupted sound minus the original, lined up in time. Presets leave it alone."],
+     ["Output (settings)", "−24 to +12 dB (0)", "Output level."],
+     ["Ceiling (settings)", "−12 to 0 dB (−1)", "The most the output can reach (look-ahead limiter)."],
+     ["Lock random (settings)", "on / off", "Makes the random parts repeat the same way every playback from the same point, so renders and bounces match."],
+     ["PLAY SOUND (settings)", "button", "Plays the bound sound through the corruption again."],
+     ["LOAD FILE (settings)", "button", "Opens a file chooser to bind a sound, as an alternative to dropping it."],
+     ["FORGET SOUND (settings)", "button", "Removes the bound sound, so only the live track is corrupted."]
+    ]
+   }
+  },
+  {
+   "title": "The five stages and the stage files",
+   "paras": [
+    "**Wither** (20 %): the sound ages. **Whisper** (40 %): a ghost voice made of your sound's own spectrum. **Rot** (60 %): it crumbles. **Hunger** (80 %): something vast answers from below. **Void** (100 %): it is eaten. The ring in the picture lights as the dial passes each stage, and each stage has its own animation: breath orbiting the sun for Whisper, falling crumbs for Rot, things drawn inward for Hunger and ripples out of the dark for Void.",
+    "**Binding a sound:** drop a file on the eclipse or press LOAD FILE in the settings. A bound sound can be up to 10 seconds long, and it is saved with your project. The status line shows its name, its length and whether the stages are ready.",
+    "**The stage files:** a moment after you stop changing anything, Corruption renders your bound sound as seven files: Clean, stages I to V (each at 20 % steps of the dial) and the dial as it is now. The stages are matched to the loudness of the clean one (within a limit), so they crossfade evenly. Drag the chip to take them. Sets that you never dragged out are deleted when the window closes."
+   ]
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are 13 factory presets: Cursed Relic (the default settings), First Whisper, Dying Light, Rotting Shrine, The Hunger Below, Void Choir, Plague Bell, Eclipse, Whisper Network, Hollow King, Slow Decay, Total Corruption and Barely Touched. They change the dial, the stage dials and Clean Bleed. They leave Delta Solo alone."
+   ],
+   "bullets": [
+    "Automate **Corruption** over a scene to rot a sound over time. The stage dials set the character, the dial sets the moment.",
+    "Use low settings (Barely Touched, First Whisper) as a gentle haunting on a voice or a pad.",
+    "Raise **Clean Bleed** if the sound loses its identity, lower it for total ruin. Total Corruption sets it to 0.",
+    "Turn a stage dial to 0 to take that stage out of the journey without changing the others.",
+    "Use **Delta Solo** to hear exactly what Corruption adds to your sound.",
+    "For games, bind a short sound and drag the stage files into your middleware, then crossfade them with a game variable.",
+    "Turn on **Lock random** before you bounce so the render matches what you heard."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** the main output can be stereo, 5.1 or 7.1, with a mono, stereo, 5.1 or 7.1 input.",
+    "**Latency:** reported to the host. It is the look-ahead limiter only, about 1.5 milliseconds.",
+    "**Tail:** the plugin tells the host to expect a tail of up to 8 seconds, for the Hunger and Void rooms.",
+    "**CPU:** moderate. The Whisper, Hunger and Void stages cost the most, and the stage files are rendered in the background.",
+    "**Automation:** Corruption, the five stage dials, Clean Bleed, Output, Ceiling and Delta Solo can be automated.",
+    "**Saved with the project:** your bound sound (up to 10 seconds) and its name are saved with the session.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Corruption takes any sound from clean to cursed in five stages: Wither, Whisper, Rot, Hunger and Void. Drag the eclipse, shape each stage, and drag the stage files out for your game.",
+  "install": [
+   "Copy Corruption.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Corruption on a track or bus that carries audio."
+  ],
+  "quickstart": [
+   "Start playback and drag up and down on the eclipse.",
+   "Pick a preset from the bar at the top.",
+   "Set each stage with the dials on the ring, and Clean Bleed for how much clean sound is left.",
+   "Optionally drop a sound file on the eclipse to hear it through the corruption.",
+   "Drag the chip at the lower right into your DAW or game project to take the sound at every stage."
+  ],
+  "notes": [
+   "Free, no key needed. 13 factory presets.",
+   "A bound sound can be up to 10 seconds. The stage files (Clean, I to V and the current dial) are rendered in the background.",
+   "Turn on Lock random in the settings (gear button) before you bounce.",
+   "Reports about 1.5 ms of latency to the host and asks for up to an 8 second tail."
+  ]
+ }
+}

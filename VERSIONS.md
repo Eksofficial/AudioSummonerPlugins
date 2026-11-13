@@ -40,23 +40,23 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.3.3 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.5.3 |
-| Legion | 2.9.0 | Corruption | 1.6.2 |
-| Inferno | 1.6.0 | Congregation | 1.7.2 |
-| Liturgy | 1.6.1 | Ono | 1.5.2 |
-| Harbinger | 1.13.0 | Grindstone | 1.5.2 |
-| | | Tongues | 1.5.2 |
-| | | Ouroboros | 1.7.0 |
-| | | Farcall | 1.8.0 |
-| | | Penrose | 1.4.2 |
-| | | Changeling | 1.5.2 |
+| Legion | 2.9.0 | Corruption | 1.6.3 |
+| Inferno | 1.6.0 | Congregation | 1.7.3 |
+| Liturgy | 1.6.1 | Ono | 1.5.3 |
+| Harbinger | 1.13.0 | Grindstone | 1.5.3 |
+| | | Tongues | 1.5.3 |
+| | | Ouroboros | 1.7.1 |
+| | | Farcall | 1.8.1 |
+| | | Penrose | 1.4.3 |
+| | | Changeling | 1.5.3 |
 | | | Wayfarer | 1.4.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.7.0 |
-| | | Plate | 1.5.2 |
-| | | Undercroft | 1.5.0 |
-| | | Conflux | 1.12.0 |
-| | | Vessel | 1.5.0 |
+| | | Quarrel | 1.7.1 |
+| | | Plate | 1.5.3 |
+| | | Undercroft | 1.5.1 |
+| | | Conflux | 1.12.1 |
+| | | Vessel | 1.5.1 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.1 |
 | Loudmark | 1.4.0 | | |
 | Masonry | 1.7.0 | | |
@@ -65,6 +65,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.0 | | |
 
 ## Changelog
+
+### Rites (Conflux, Vessel, Changeling, Congregation, Corruption, Farcall, Grindstone, Ono, Ouroboros, Penrose, Tongues, Plate, Quarrel, Undercroft), patch: footer and label fixes found in real renders (2026-11-13)
+- Kit `SkRite.h`: the footer (preset name, output mode) moved up so the right-hand output label no longer overprints the credit line; node labels now shrink to fit their slot (Clean Bleed, Remove / Add, Ghost Choir, Approach were clipped). No sound change.
+- Conflux: fixed a compile error in the 1.12.0 drag-a-Sigil code (`itemDragMove`, the JUCE callback name). Farcall: the barrier readout showed Glass and Pipe as Water (index clamped to 3, now 5).
 
 ### Liturgy 1.6.1: cards I and IV fit their fourth row (2026-11-13)
 - Found in a real render: Voice and Might sat under the card title because the Intone and Metal dials were too tall. Both dials are now the smaller size; sound unchanged.

@@ -323,8 +323,8 @@ namespace cfx::ui
         void paintOverChildren (juce::Graphics& g) override;
         // 1.11: a Sigil dragged from the plate or card II lands on one of the selected place's controls and starts moving it
         bool isInterestedInDragSource (const SourceDetails& d) override { return d.description.toString().startsWith ("sigil:"); }
-        void itemDragEnter (const SourceDetails& d) override { dragSigil = d.description.toString().substring (6).getIntValue(); itemDragMoved (d); }
-        void itemDragMoved (const SourceDetails& d) override;
+        void itemDragEnter (const SourceDetails& d) override { dragSigil = d.description.toString().substring (6).getIntValue(); itemDragMove (d); }
+        void itemDragMove (const SourceDetails& d) override;
         void itemDragExit (const SourceDetails&) override { dragSigil = -1; dropParam = -1; repaint(); }
         void itemDropped (const SourceDetails& d) override;
 
