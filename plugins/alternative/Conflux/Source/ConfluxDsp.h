@@ -548,13 +548,35 @@ namespace cfx
                     const int drive = (int) std::lround (prm[(size_t) patParam (j, 1)]);
                     const int mask = (int) std::lround (prm[(size_t) patParam (j, 0)]) & 0xffff;
                     const double sb = kStepBeats[std::max (0, std::min (5, (int) std::lround (prm[(size_t) patParam (j, 4)])))];
-                    const int step = (int) std::floor (clk.beat / sb) & 15;
-                    const double goal = ((mask >> step) & 1) ? 1.0 : 0.0;
+                    const double pos = clk.beat / sb;
+                    const long absStep = (long) std::floor (pos);
+                    const int len = std::max (1, std::min (16, (int) std::lround (prm[(size_t) patExtraParam (j, 0)])));
+                    const int rot = std::max (0, std::min (15, (int) std::lround (prm[(size_t) patExtraParam (j, 1)])));
+                    const double chance = prm[(size_t) patExtraParam (j, 2)] * 0.01;
+                    const int shape = std::max (0, std::min (3, (int) std::lround (prm[(size_t) patExtraParam (j, 3)])));
+                    const int step = (int) (((absStep % len) + len) % len);
+                    const int idx = (step + len - (rot % len)) % len;
+                    double lit = ((mask >> idx) & 1) ? 1.0 : 0.0;
+                    if (lit > 0.0 && chance < 0.9999)   // a fixed hash of the step number: a chance that repeats the same way each time the song plays
+                    {
+                        unsigned h = (unsigned) (absStep * 2654435761L) ^ (unsigned) (j * 40503 + 977);
+                        h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+                        if ((double) (h & 0xffff) / 65536.0 >= chance) lit = 0.0;
+                    }
+                    const double u = pos - (double) absStep;
+                    const double sh = shape == 0 ? 1.0 : (shape == 1 ? u : (shape == 2 ? 1.0 - u : (u < 0.25 ? 1.0 : 0.0)));
+                    const double goal = lit * sh;
                     const double sm = prm[(size_t) patParam (j, 5)] * 0.01;
                     patS[j] += (goal - patS[j]) * (sm < 0.01 ? 1.0 : 1.0 - std::exp (-dt / (0.002 + 0.12 * sm)));
-                    if (drive == 1) { e[pStUseSeq] = 1.0; e[pStLen] = 0.0; e[pStSeq0] = mask; }
-                    else if (drive == 2) { e[pHtUseSeq] = 1.0; e[pHtSeq] = mask; }
-                    else if (drive == 3) { e[pTrUseSeq] = 1.0; e[pTrSeq] = mask; }
+                    int lent = mask;   // (the Stammer, Halt and Tremor play 16 steps of their own: Length and Rotate reshape what is lent to them)
+                    if (len < 16 || rot != 0)
+                    {
+                        lent = 0;
+                        for (int s = 0; s < 16; ++s) if ((mask >> ((((s % len) + len) - (rot % len)) % len)) & 1) lent |= 1 << s;
+                    }
+                    if (drive == 1) { e[pStUseSeq] = 1.0; e[pStLen] = 0.0; e[pStSeq0] = lent; }
+                    else if (drive == 2) { e[pHtUseSeq] = 1.0; e[pHtSeq] = lent; }
+                    else if (drive == 3) { e[pTrUseSeq] = 1.0; e[pTrSeq] = lent; }
                     else if (drive == 4)
                     {
                         const int p = targetParamOf (prm[(size_t) patParam (j, 2)]);

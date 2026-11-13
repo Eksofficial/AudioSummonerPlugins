@@ -880,9 +880,16 @@ namespace
               drive (p, patParam (pattern, 1), L::kVioletHi),
               div (p, patParam (pattern, 4), L::kVioletHi),
               tgt (p, patParam (pattern, 2), L::kViolet),
-              depth (p, patParam (pattern, 3), "", L::kViolet, Dial::mini)
+              depth (p, patParam (pattern, 3), "", L::kViolet, Dial::mini),
+              lenD (p, patExtraParam (pattern, 0), "", L::kVioletHi, Dial::mini),
+              rotD (p, patExtraParam (pattern, 1), "", L::kVioletHi, Dial::mini),
+              chanceD (p, patExtraParam (pattern, 2), "", L::kVioletHi, Dial::mini),
+              shapeB (p, patExtraParam (pattern, 3), L::kVioletHi)
         {
             addAndMakeVisible (drive); addAndMakeVisible (div); addAndMakeVisible (tgt); addAndMakeVisible (depth);
+            addAndMakeVisible (lenD); addAndMakeVisible (rotD); addAndMakeVisible (chanceD); addAndMakeVisible (shapeB);   // (1.11)
+            lenD.setBounds (640, 10, 50, 26); rotD.setBounds (690, 10, 50, 26); chanceD.setBounds (740, 10, 50, 26);
+            shapeB.setBounds (794, 16, 46, 18);
             drive.setBounds (0, 16, 104, 18);
             div.setBounds (108, 16, 52, 18);
             tgt.setBounds (166, 16, 128, 18);
@@ -904,14 +911,23 @@ namespace
             g.drawText ("PATTERN " + juce::String (pat + 1), 0, 1, 132, 14, juce::Justification::centredLeft, false);
 
             const int n = 16;
+            const int plen = juce::jlimit (1, 16, pint (proc, patExtraParam (pat, 0)));
+            g.setFont (titleFont (7.5f, 0.1f));
+            g.setColour (L::kDim);
+            g.drawText ("LENGTH", 640, 0, 50, 9, juce::Justification::centred, false);
+            g.drawText ("ROTATE", 690, 0, 50, 9, juce::Justification::centred, false);
+            g.drawText ("CHANCE", 740, 0, 50, 9, juce::Justification::centred, false);
+            g.drawText ("SHAPE", 794, 4, 46, 9, juce::Justification::centred, false);
             const auto area = stepsArea();
             const float cw = area.getWidth() / (float) n, gap = 3.0f;
-            const int cur = (int) std::floor (beatPosition / stepBeats()) % n;
-            const float alpha = on ? 1.0f : 0.5f;
+            const int cur = (((int) std::floor (beatPosition / stepBeats()) % plen) + plen) % plen;
+            const int rot = pint (proc, patExtraParam (pat, 1));
+            const float alpha0 = on ? 1.0f : 0.5f;
             for (int i = 0; i < n; ++i)
             {
+                const float alpha = i < plen ? alpha0 : alpha0 * 0.3f;   // steps past the Length do not play
                 Rf c (area.getX() + cw * (float) i + gap * 0.5f, area.getY(), cw - gap, area.getHeight());
-                const bool lit = bit (i);
+                const bool lit = i < plen && bit (((i + plen) - (rot % plen)) % plen);
                 const bool here = i == cur;
                 const bool groupStart = (i % 4) == 0;
                 if (lit)
@@ -939,20 +955,51 @@ namespace
             }
         }
 
+        // right-click: Clear, Fill, Dice (a random pattern), Euclid (hits spread evenly over the Length)
+        void menu()
+        {
+            juce::PopupMenu m;
+            m.addItem (1, "Clear"); m.addItem (2, "Fill"); m.addItem (3, "Dice: a new random pattern");
+            m.addSeparator();
+            for (int k = 2; k <= 9; ++k) m.addItem (10 + k, "Euclid: " + juce::String (k) + " hits over the Length");
+            m.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<StepRow> (this)] (int r)
+            {
+                if (safe == nullptr || r == 0) return;
+                auto& self = *safe;
+                const int len = juce::jlimit (1, 16, pint (self.proc, patExtraParam (self.pat, 0)));
+                int mask = 0;
+                if (r == 2) mask = 0xffff;
+                else if (r == 3)
+                {
+                    juce::Random rnd (juce::Time::currentTimeMillis());
+                    for (int i = 0; i < len; ++i) if (rnd.nextFloat() < 0.4f) mask |= 1 << i;
+                    if (mask == 0) mask = 1;
+                }
+                else if (r >= 12)
+                {
+                    const int k = juce::jmin (r - 10, len);
+                    for (int i = 0; i < len; ++i) if ((i + 1) * k / len - i * k / len >= 1) mask |= 1 << i;
+                }
+                setParam (self.proc, patParam (self.pat, 0), (float) juce::jlimit (0, 65535, mask));
+                self.repaint();
+            });
+        }
+
         void mouseDown (const juce::MouseEvent& e) override
         {
+            if (e.mods.isPopupMenu()) { menu(); return; }
             const int i = stepAt (e.position);
-            if (i < 0) return;
-            paintOn = ! bit (i);
+            if (i < 0 || i >= curLen()) return;
+            paintOn = ! bit (maskIdx (i));
             lastStep = i;
-            setBit (i, paintOn);
+            setBit (maskIdx (i), paintOn);
         }
         void mouseDrag (const juce::MouseEvent& e) override
         {
             const int i = stepAt (e.position);
-            if (i < 0 || i == lastStep) return;
+            if (i < 0 || i >= curLen() || i == lastStep) return;
             lastStep = i;
-            if (bit (i) != paintOn) setBit (i, paintOn);
+            if (bit (maskIdx (i)) != paintOn) setBit (maskIdx (i), paintOn);
         }
         void mouseUp (const juce::MouseEvent&) override { lastStep = -1; }
 
@@ -967,13 +1014,15 @@ namespace
             static const double b[6] = { 1.0, 0.5, 0.25, 0.125, 1.0 / 3.0, 1.0 / 6.0 };
             return b[juce::jlimit (0, 5, pint (proc, patParam (pat, 4)))];
         }
-        Rf stepsArea() const { return Rf (386.0f, 6.0f, (float) getWidth() - 386.0f, (float) getHeight() - 10.0f); }
+        Rf stepsArea() const { return Rf (386.0f, 6.0f, 250.0f, (float) getHeight() - 10.0f); }
         int stepAt (Pt p) const
         {
             const auto a = stepsArea();
             if (p.x < a.getX() || p.x >= a.getRight() || p.y < 0.0f || p.y > (float) getHeight()) return -1;
             return juce::jlimit (0, 15, (int) ((p.x - a.getX()) / a.getWidth() * 16.0f));
         }
+        int curLen() const { return juce::jlimit (1, 16, pint (proc, patExtraParam (pat, 0))); }
+        int maskIdx (int shown) const { const int n = curLen(); return ((shown + n) - (pint (proc, patExtraParam (pat, 1)) % n)) % n; }   // the shown step -> the stored one (Rotate)
         bool bit (int step) const { return ((pint (proc, patParam (pat, 0)) >> step) & 1) != 0; }
         void setBit (int step, bool v)
         {
@@ -987,7 +1036,8 @@ namespace
         int pat;
         ChoiceBox drive, div;
         TargetBox tgt;
-        Dial depth;
+        Dial depth, lenD, rotD, chanceD;
+        ChoiceBox shapeB;
         double beatPosition = 0.0;
         float phase = 0.0f;
         bool paintOn = true;

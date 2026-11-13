@@ -1601,6 +1601,50 @@ void SigilList::mouseDown (const juce::MouseEvent& e)
     if (r >= 0) { panel.selSigil = r; repaint(); }
 }
 
+namespace
+{
+    // a small flag that follows the pointer while a Sigil is dragged
+    juce::Image sigilDragImage (int s)
+    {
+        juce::Image img (juce::Image::ARGB, 120, 22, true);
+        juce::Graphics g (img);
+        g.setColour (look::kViolet.withAlpha (0.85f));
+        g.fillRoundedRectangle (0.5f, 0.5f, 119.0f, 21.0f, 4.0f);
+        g.setColour (look::kGoldHi);
+        g.drawRoundedRectangle (0.5f, 0.5f, 119.0f, 21.0f, 4.0f, 1.2f);
+        g.setColour (juce::Colours::white);
+        g.setFont (sk::rite::cinzel (10.0f).withExtraKerningFactor (0.1f));
+        g.drawText (juce::String (kSigilNames[juce::jlimit (0, kSigils - 1, s)]).toUpperCase(), 0, 0, 120, 22, juce::Justification::centred, false);
+        return img;
+    }
+    void startSigilDrag (juce::Component* from, int s)
+    {
+        if (auto* c = juce::DragAndDropContainer::findParentDragContainerFor (from))
+            if (! c->isDragAndDropActive())
+            {
+                const juce::Point<int> off (-10, -11);
+                c->startDragging ("sigil:" + juce::String (s), from, juce::ScaledImage (sigilDragImage (s)), false, &off);
+            }
+    }
+    void setPlain (ConfluxProcessor& proc, int idx, float val)
+    {
+        const auto& in = proc.info (idx);
+        if (auto* rp = proc.state->getParameter (in.id))
+        {
+            rp->beginChangeGesture();
+            rp->setValueNotifyingHost (rp->convertTo0to1 (juce::jlimit (in.lo, in.hi, val)));
+            rp->endChangeGesture();
+        }
+    }
+}
+
+void SigilList::mouseDrag (const juce::MouseEvent& e)
+{
+    if (e.getDistanceFromDragStart() < 6) return;
+    const int r = rowAt (e.getMouseDownPosition().toFloat());
+    if (r >= 0) startSigilDrag (this, r);
+}
+
 void SigilList::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const int r = rowAt (e.position);
@@ -1813,6 +1857,11 @@ void SigilMini::frame (float dt)
     if ((juce::Time::getMillisecondCounter() / 50) % 2 == 0) repaint();
 }
 
+void SigilMini::mouseDrag (const juce::MouseEvent& e)
+{
+    if (e.getDistanceFromDragStart() >= 6) startSigilDrag (this, juce::jlimit (0, kSigils - 1, panel.selSigil));
+}
+
 void SigilMini::paint (juce::Graphics& g)
 {
     const int s = juce::jlimit (0, kSigils - 1, panel.selSigil);
@@ -1934,6 +1983,7 @@ void Drawer::build (int inv)
     auto add = [this] (std::vector<Ctl>& v, int param)
     {
         Ctl c;
+        c.param = param;
         if (kParams[param].kind == 0)
         {
             auto n = std::make_unique<sk::rite::Node> (panel.proc, param, shortLabel (param));
@@ -2217,6 +2267,60 @@ void Drawer::mouseMove (const juce::MouseEvent& e)
 
 void Drawer::mouseExit (const juce::MouseEvent&) { hoverChip = -1; panel.hint = {}; repaint(); }
 
+int Drawer::controlAt (juce::Point<int> p) const
+{
+    const int inv = panel.selInv;
+    if (inv < 0) return -1;
+    for (const auto* v : { &mainCtl[(size_t) inv], &moreCtl[(size_t) inv] })
+        for (const auto& c : *v)
+            if (c.comp != nullptr && c.comp->isVisible() && c.node != nullptr && c.comp->getBounds().contains (p) && targetIndex (c.param) > 0)
+                return c.param;
+    return -1;
+}
+
+void Drawer::itemDragMoved (const SourceDetails& d)
+{
+    const int hit = controlAt (d.localPosition);
+    if (hit != dropParam) { dropParam = hit; repaint(); }
+    panel.hint = dropParam >= 0 ? "Drop: " + juce::String (kSigilNames[juce::jlimit (0, kSigils - 1, dragSigil)]) + " will move " + juce::String (kParams[dropParam].name) + "."
+                                : "Drag a Sigil onto one of this place's dials to make it move that control.";
+}
+
+void Drawer::itemDropped (const SourceDetails& d)
+{
+    const int s = juce::jlimit (0, kSigils - 1, d.description.toString().substring (6).getIntValue());
+    const int param = controlAt (d.localPosition);
+    dragSigil = -1; dropParam = -1;
+    panel.hint = {};
+    repaint();
+    if (param < 0) return;
+    const int ti = targetIndex (param);
+    int slot = -1;
+    for (int k = 0; k < 3 && slot < 0; ++k)
+        if ((int) std::lround (panel.proc.getParam (sigTargetParam (s, k))) == ti) slot = k;      // already bound: keep it, restore a usable depth
+    for (int k = 0; k < 3 && slot < 0; ++k)
+        if ((int) std::lround (panel.proc.getParam (sigTargetParam (s, k))) == 0) slot = k;      // the first free target
+    if (slot < 0) slot = 2;                                                                    // all three taken: the last one is replaced
+    setPlain (panel.proc, sigTargetParam (s, slot), (float) ti);
+    if (std::abs (panel.proc.getParam (sigDepthParam (s, slot))) < 5.0f) setPlain (panel.proc, sigDepthParam (s, slot), 50.0f);
+    panel.selSigil = s;
+}
+
+void Drawer::paintOverChildren (juce::Graphics& g)
+{
+    if (dragSigil < 0 || panel.selInv < 0) return;
+    const int inv = panel.selInv;
+    for (const auto* v : { &mainCtl[(size_t) inv], &moreCtl[(size_t) inv] })
+        for (const auto& c : *v)
+            if (c.comp != nullptr && c.comp->isVisible() && c.node != nullptr && targetIndex (c.param) > 0)
+            {
+                const bool hot = c.param == dropParam;
+                g.setColour (look::kViolet.withAlpha (hot ? 0.9f : 0.35f));
+                g.drawRoundedRectangle (c.comp->getBounds().toFloat().reduced (2.0f), 6.0f, hot ? 2.2f : 1.0f);
+                if (hot) { g.setColour (look::kViolet.withAlpha (0.18f)); g.fillRoundedRectangle (c.comp->getBounds().toFloat().reduced (2.0f), 6.0f); }
+            }
+}
+
 void Drawer::mouseDown (const juce::MouseEvent& e)
 {
     std::vector<Chip> chips;
@@ -2404,7 +2508,7 @@ void RitualPanel::toggleParam (int param)
 
 void RitualPanel::openSigils() { editor.showTab (1); }
 void RitualPanel::openPerform() { editor.showTab (2); }
-void RitualPanel::openMaster() { editor.showTab (4); }
+void RitualPanel::openMaster() { editor.showTab (3); }
 
 void RitualPanel::onRoll()
 {
@@ -2421,10 +2525,9 @@ ConfluxEditor::ConfluxEditor (ConfluxProcessor& p) : proc (p), tips (this, 600),
     ritual = std::make_unique<RitualPanel> (p, *this);
     others[0] = makeSigilsPanel (p);
     others[1] = makePerformPanel (p);
-    others[2] = makeGrimoirePanel (p);
-    others[3] = makeMasterPanel (p);
+    others[2] = makeMasterPanel (p);   // (1.11: the Grimoire tab is gone; the Codex on the Ritual page loads Manifestations)
     tabs[0] = ritual.get();
-    for (int i = 0; i < 4; ++i) tabs[(size_t) i + 1] = others[(size_t) i].get();
+    for (int i = 0; i < 3; ++i) tabs[(size_t) i + 1] = others[(size_t) i].get();
     for (auto* t2 : tabs)
         if (t2 != nullptr) { addChildComponent (*t2); t2->setBounds (t2 == ritual.get() ? kPlate : kContent); }
     tabs[0]->setVisible (true);
@@ -2483,7 +2586,7 @@ bool ConfluxEditor::isBypassed() const
 int ConfluxEditor::tabAt (juce::Point<float> p) const
 {
     if (p.y < 12.0f || p.y > 56.0f) return -1;
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < 4; ++i)
         if (p.x >= tabX (i) && p.x < tabX (i) + 78.0f) return i;
     return -1;
 }
@@ -2506,7 +2609,7 @@ void ConfluxEditor::mouseDown (const juce::MouseEvent& e)
 
 void ConfluxEditor::showTab (int i)
 {
-    if (i < 0 || i > 4 || i == tab || tabs[(size_t) i] == nullptr) return;
+    if (i < 0 || i > 3 || i == tab || tabs[(size_t) i] == nullptr) return;
     if (prevTab >= 0 && tabs[(size_t) prevTab] != nullptr)
     {
         auto* o = tabs[(size_t) prevTab];
@@ -2582,8 +2685,6 @@ juce::String ConfluxEditor::statusLine() const
         return "Macros: " + juce::String (kMacroNames[0]) + " " + pct (view.macro[0]) + ", " + kMacroNames[1] + " " + pct (view.macro[1]) + ", " + kMacroNames[2] + " "
              + pct (view.macro[2]) + ", " + kMacroNames[3] + " " + pct (view.macro[3]) + ".  Pad X " + pct (view.padX) + ", Y " + pct (view.padY)
              + ". Each macro and the pad move the controls you assign to them (hover a dial to see what it does).";
-    if (tab == 3)
-        return juce::String ("Every Manifestation (factory and yours). Click one to load it; the star keeps it among your favourites.");
     return "The master row after the ring: EQ, pan, width, then Mix, Output and the Ceiling (a limiter). Level now "
          + pct (view.outLevel) + ", tempo " + juce::String (juce::roundToInt (view.bpm)) + " BPM" + (view.playing ? " (host playing)." : ".");
 }
@@ -2638,7 +2739,7 @@ void ConfluxEditor::timerCallback()
     if (otherTick >= 1.0f / 30.0f)
     {
         otherTick = 0.0f;
-        for (int i = 1; i < 5; ++i)
+        for (int i = 1; i < 4; ++i)
             if (tabs[(size_t) i] != nullptr && tabs[(size_t) i]->isVisible()) tabs[(size_t) i]->tick();
     }
 
@@ -2715,9 +2816,9 @@ void ConfluxEditor::paint (juce::Graphics& g)
     g.drawText ("CONFLUX", juce::Rectangle<float> (59.0f, 25.0f, 132.0f, 26.0f), juce::Justification::centredLeft, false);
 
     // tabs and the sliding underline
-    static const char* const names[5] = { "RITUAL", "SIGILS", "PERFORM", "GRIMOIRE", "MASTER" };
+    static const char* const names[4] = { "RITUAL", "SIGILS", "PERFORM", "MASTER" };
     g.setFont (sk::rite::cinzel (11.5f).withExtraKerningFactor (0.18f));
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < 4; ++i)
     {
         const auto col = tabs[(size_t) i] == nullptr ? P.dim.withAlpha (0.4f) : (i == tab ? look::kGold : (i == hoverTab ? P.ink : P.dim));
         g.setColour (col);

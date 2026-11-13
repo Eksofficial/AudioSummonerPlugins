@@ -278,6 +278,18 @@ namespace cfx
         {
             // the rest, by id
             const char* id = kParams[p].id;
+            if (std::strcmp (id, "pat1Len") == 0) return "How many of the 16 steps Pattern 1 plays before it starts over (1 to 16): 12 makes a pattern that drifts against the bar.";
+            if (std::strcmp (id, "pat1Rot") == 0) return "Slides Pattern 1's steps along, so the same pattern starts later.";
+            if (std::strcmp (id, "pat1Chance") == 0) return "The chance that each lit step of Pattern 1 actually plays (the same chances every run of the song). 100 plays them all.";
+            if (std::strcmp (id, "pat1Shape") == 0) return "The shape of a lit step of Pattern 1: Gate (flat), Rise, Fall or a short Pulse. Only for a Pattern that drives a control.";
+            if (std::strcmp (id, "pat2Len") == 0) return "How many of the 16 steps Pattern 2 plays before it starts over (1 to 16): 12 makes a pattern that drifts against the bar.";
+            if (std::strcmp (id, "pat2Rot") == 0) return "Slides Pattern 2's steps along, so the same pattern starts later.";
+            if (std::strcmp (id, "pat2Chance") == 0) return "The chance that each lit step of Pattern 2 actually plays (the same chances every run of the song). 100 plays them all.";
+            if (std::strcmp (id, "pat2Shape") == 0) return "The shape of a lit step of Pattern 2: Gate (flat), Rise, Fall or a short Pulse. Only for a Pattern that drives a control.";
+            if (std::strcmp (id, "pat3Len") == 0) return "How many of the 16 steps Pattern 3 plays before it starts over (1 to 16): 12 makes a pattern that drifts against the bar.";
+            if (std::strcmp (id, "pat3Rot") == 0) return "Slides Pattern 3's steps along, so the same pattern starts later.";
+            if (std::strcmp (id, "pat3Chance") == 0) return "The chance that each lit step of Pattern 3 actually plays (the same chances every run of the song). 100 plays them all.";
+            if (std::strcmp (id, "pat3Shape") == 0) return "The shape of a lit step of Pattern 3: Gate (flat), Rise, Fall or a short Pulse. Only for a Pattern that drives a control.";
             if (std::strcmp (id, "pat1Mask") == 0) return "The 16 steps of Pattern 1: click or drag to light them.";
             if (std::strcmp (id, "pat1Drive") == 0) return "What Pattern 1 drives: Off, the Stammer's steps, the Halt's stops, the Tremor's shape, or any control.";
             if (std::strcmp (id, "pat1Target") == 0) return "The control Pattern 1 pushes up and down with its steps.";

@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.7.0 |
 | | | Plate | 1.5.2 |
 | | | Undercroft | 1.5.0 |
-| | | Conflux | 1.11.2 |
+| | | Conflux | 1.12.0 |
 | | | Vessel | 1.5.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.1 |
 | Loudmark | 1.4.0 | | |
@@ -65,6 +65,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Conflux 1.12.0: drag a Sigil onto a dial, no Grimoire, reworked Patterns (2026-11-13, not built or seen)
+- **Drag a Sigil onto a control.** Drag a Sigil from the list on the Ritual plate (or from card II) onto any continuous dial of the selected place (card IV): the dials a Sigil can move light up, the one under the pointer glows, and dropping binds the Sigil to it (the first free target slot of its three, depth 50 % if it had none; if all three are taken the last is replaced; a bound dial keeps its depth). Hold on a dial to read what it will do in the status line.
+- **The Grimoire tab is gone.** Four tabs now: RITUAL, SIGILS, PERFORM, MASTER. Manifestations load from the Codex on the Ritual page and the preset chip as before. (The panel's code is still in `ConfluxPanels.cpp`, unused.)
+- **The three 16-step Patterns reworked** (SIGILS page): each gets **Length** (1 to 16: a 12-step pattern drifts against the bar), **Rotate**, **Chance** (a fixed hash per step, so a song repeats the same way every run) and **Shape** (Gate, Rise, Fall, Pulse; for a Pattern driving a control). Right-click the steps for Clear, Fill, Dice (random) or Euclid (2 to 9 hits over the Length). Length and Rotate also reshape the steps a Pattern lends to the Stammer, Halt and Tremor. Steps past the Length are dimmed; clicks edit the step you see.
+- Defaults (16, 0, 100, Gate) leave every old session bit-identical (53 factory and pattern setups hash-checked). Test `tests/t_patterns.cpp`; `conflux_test.cpp` all passed. Editor not compiled: the drag code, the new controls on the pattern rows (steps now 250 px wide) and the four-tab header need a screenshot.
 
 ### Farcall 1.8.0: the field itself, and the hidden settings on the ring (2026-11-13, not built or seen)
 - **Ground** (0 to 100): the ground reflection, a hair late and out of phase, so the highs get the swept comb of a sound heard across open grass, stronger with distance. **Scatter** (0 to 100): wind and heat flutter the whole sound (the place with it) unevenly, more the farther away it is. Both default 0 (old sound bit-identical: all 25 old presets); 4 new presets. Test `tests/t_fcl_field.cpp`.

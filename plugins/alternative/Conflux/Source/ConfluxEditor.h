@@ -1,11 +1,11 @@
 #pragma once
 
 // The Conflux window (the grand Hand): 900 x 624 logical pixels like every plugin, scaled smoothly (0.7x to 2.5x).
-//   Header   CONFLUX, five tabs (RITUAL, SIGILS, PERFORM, GRIMOIRE, MASTER) with a sliding underline,
+//   Header   CONFLUX, four tabs (RITUAL, SIGILS, PERFORM, MASTER) with a sliding underline,
 //            the preset chip, ROLL and the Divination seed.
 //   RITUAL   a plate (860 x 212 at 20, 62): the Codex list | the ring | the Sigils list and Bindings; under it a row of
 //            cards (y 282 to 590): I the Ritual, II the selected Sigil, III the Macros, and the big IV, the selected place.
-//   Others   SIGILS, PERFORM, GRIMOIRE and MASTER (ConfluxPanels.h, 840 x 500) stand inside a framed plate of the same
+//   Others   SIGILS, PERFORM and MASTER (ConfluxPanels.h, 840 x 500) stand inside a framed plate of the same
 //            size as the RITUAL page (860 x 528). Panels slide and cross-fade when you switch.
 //   Footer   ring / lane / Sigil / Binding counts, the status / hover line, the credit line.
 // Everything live comes from the View (ConfluxView.h), copied about 40 times a second; with no View yet
@@ -224,6 +224,7 @@ namespace cfx::ui
         void mouseExit (const juce::MouseEvent&) override;
         void mouseDown (const juce::MouseEvent& e) override;
         void mouseDoubleClick (const juce::MouseEvent& e) override;
+        void mouseDrag (const juce::MouseEvent& e) override;   // 1.11: drag a Sigil onto a control of the selected place to bind it
         juce::String getTooltip() override;
         static constexpr int kRowH = 17, kHist = 36;
 
@@ -280,6 +281,7 @@ namespace cfx::ui
         void frame (float dt);
         void paint (juce::Graphics& g) override;
         void resized() override;
+        void mouseDrag (const juce::MouseEvent& e) override;   // 1.11: drag the shown Sigil onto a control
     private:
         void show();
         RitualPanel& panel;
@@ -307,7 +309,7 @@ namespace cfx::ui
     //==========================================================================
     // IV, the big card: the selected place's Invocation (glyph, tag, name, its controls in two rows of three, its Mix,
     // its two live Omens, the Bindings it is in, the Sigils reaching in). An empty place shows the message pointing at the Codex.
-    class Drawer : public juce::Component
+    class Drawer : public juce::Component, public juce::DragAndDropTarget
     {
     public:
         explicit Drawer (RitualPanel& p);
@@ -318,9 +320,18 @@ namespace cfx::ui
         void mouseMove (const juce::MouseEvent& e) override;
         void mouseExit (const juce::MouseEvent&) override;
         void mouseDown (const juce::MouseEvent& e) override;
+        void paintOverChildren (juce::Graphics& g) override;
+        // 1.11: a Sigil dragged from the plate or card II lands on one of the selected place's controls and starts moving it
+        bool isInterestedInDragSource (const SourceDetails& d) override { return d.description.toString().startsWith ("sigil:"); }
+        void itemDragEnter (const SourceDetails& d) override { dragSigil = d.description.toString().substring (6).getIntValue(); itemDragMoved (d); }
+        void itemDragMoved (const SourceDetails& d) override;
+        void itemDragExit (const SourceDetails&) override { dragSigil = -1; dropParam = -1; repaint(); }
+        void itemDropped (const SourceDetails& d) override;
 
     private:
-        struct Ctl { std::unique_ptr<juce::Component> comp; sk::rite::Node* node = nullptr; Pick* pick = nullptr; };
+        struct Ctl { std::unique_ptr<juce::Component> comp; sk::rite::Node* node = nullptr; Pick* pick = nullptr; int param = -1; };
+        int controlAt (juce::Point<int> p) const;      // the continuous control of the shown place under p (a Sigil can move it), or -1
+        int dragSigil = -1, dropParam = -1;
         struct Chip { juce::Rectangle<float> r; int bind = -1; int kind = 0; juce::String text; };   // kind 0 a Binding, 1 "+n more"
         void build (int inv);
         void place();
@@ -388,7 +399,7 @@ namespace cfx::ui
     };
 
     //==========================================================================
-    class ConfluxEditor : public juce::Component, private juce::Timer
+    class ConfluxEditor : public juce::Component, public juce::DragAndDropContainer, private juce::Timer
     {
     public:
         explicit ConfluxEditor (ConfluxProcessor& p);
@@ -423,8 +434,8 @@ namespace cfx::ui
         sk::rite::RiteButton rollBtn { "ROLL" };
         juce::TextEditor seedBox;
         std::unique_ptr<RitualPanel> ritual;
-        std::array<std::unique_ptr<ConfluxPanel>, 4> others;
-        std::array<ConfluxPanel*, 5> tabs {};
+        std::array<std::unique_ptr<ConfluxPanel>, 3> others;
+        std::array<ConfluxPanel*, 4> tabs {};
 
         View view {};
         bool haveView = false;

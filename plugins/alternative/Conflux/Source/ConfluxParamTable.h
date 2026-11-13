@@ -45,6 +45,7 @@ namespace cfx
     inline const char* const kScaleNames[] = { "Minor", "Major", "Dorian", "Fifths", "Whole Tone", "Chromatic" };
     inline const char* const kDecayModes[] = { "Curve", "Bits", "Circuit", "Fold", "Mangle" };
     inline const char* const kHaltModes[] = { "Manual", "Tape Stop", "Reverse", "Fwd-Rev" };
+    inline const char* const kPatShapes[] = { "Gate", "Rise", "Fall", "Pulse" };
     inline const char* const kPatDrives[] = { "Off", "Stammer steps", "Halt stops", "Tremor shape", "Any control" };
     constexpr int kPatterns = 3, kPatFields = 6;
     inline const char* const kStamDivs[] = { "1/4", "1/8", "1/16", "1/32", "1/8T", "1/16T" };
@@ -196,6 +197,10 @@ namespace cfx
         pPt0Mask, pPt0Drive, pPt0Target, pPt0Depth, pPt0Div, pPt0Smooth,
         pPt1Mask, pPt1Drive, pPt1Target, pPt1Depth, pPt1Div, pPt1Smooth,
         pPt2Mask, pPt2Drive, pPt2Target, pPt2Depth, pPt2Div, pPt2Smooth,
+        // 1.11: each Pattern gets a Length, a Rotation, a Chance and a Shape (four each; defaults leave the old Patterns as they were)
+        pPx0Len, pPx0Rot, pPx0Chance, pPx0Shape,
+        pPx1Len, pPx1Rot, pPx1Chance, pPx1Shape,
+        pPx2Len, pPx2Rot, pPx2Chance, pPx2Shape,
         kNumParams
     };
 
@@ -629,10 +634,23 @@ namespace cfx
         sk::cont ("pat3Depth", "Pattern 3 Depth", -100.0f, 100.0f, 1.0f, 50.0f, 0, "%"),   // pPt2Depth
         sk::choice ("pat3Div", "Pattern 3 Step", kStamDivs, 2),   // pPt2Div
         sk::cont ("pat3Smooth", "Pattern 3 Smooth", 0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),   // pPt2Smooth
+        sk::cont ("pat1Len", "Pattern 1 Length", 1.0f, 16.0f, 1.0f, 16.0f, 0, "steps"),   // pPx0Len
+        sk::cont ("pat1Rot", "Pattern 1 Rotate", 0.0f, 15.0f, 1.0f, 0.0f, 0, "steps"),   // pPx0Rot
+        sk::cont ("pat1Chance", "Pattern 1 Chance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),   // pPx0Chance
+        sk::choice ("pat1Shape", "Pattern 1 Shape", kPatShapes, 0),   // pPx0Shape
+        sk::cont ("pat2Len", "Pattern 2 Length", 1.0f, 16.0f, 1.0f, 16.0f, 0, "steps"),   // pPx1Len
+        sk::cont ("pat2Rot", "Pattern 2 Rotate", 0.0f, 15.0f, 1.0f, 0.0f, 0, "steps"),   // pPx1Rot
+        sk::cont ("pat2Chance", "Pattern 2 Chance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),   // pPx1Chance
+        sk::choice ("pat2Shape", "Pattern 2 Shape", kPatShapes, 0),   // pPx1Shape
+        sk::cont ("pat3Len", "Pattern 3 Length", 1.0f, 16.0f, 1.0f, 16.0f, 0, "steps"),   // pPx2Len
+        sk::cont ("pat3Rot", "Pattern 3 Rotate", 0.0f, 15.0f, 1.0f, 0.0f, 0, "steps"),   // pPx2Rot
+        sk::cont ("pat3Chance", "Pattern 3 Chance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),   // pPx2Chance
+        sk::choice ("pat3Shape", "Pattern 3 Shape", kPatShapes, 0),   // pPx2Shape
     };
 
     // ---- accessors ----
     inline int patParam (int pattern, int field) { return pPt0Mask + pattern * kPatFields + field; }   // fields: 0 mask, 1 drive, 2 target, 3 depth, 4 step, 5 smooth
+    inline int patExtraParam (int pattern, int field) { return pPx0Len + pattern * 4 + field; }   // fields: 0 length, 1 rotate, 2 chance, 3 shape
     inline int sigTargetParam (int sigil, int k = 0) { return pSg0T1 + sigil * (pSg1T1 - pSg0T1) + k * 2; }
     inline int sigDepthParam  (int sigil, int k = 0) { return pSg0D1 + sigil * (pSg1T1 - pSg0T1) + k * 2; }
     inline int sigRateParam   (int sigil) { return pSg0Rate + sigil * (pSg1T1 - pSg0T1); }
