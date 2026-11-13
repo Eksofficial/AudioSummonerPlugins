@@ -298,5 +298,6 @@
    "Presets switch between Upmix and Bed mode. Your own presets live in %APPDATA%\\Audio Summoner\\Presets\\Upmix71.",
    "Works fully before activation, with a 5 second silence every 50 seconds. A licence key (AS-...) removes it."
   ]
- }
+ },
+ "display": "Upmix 7.1"
 }

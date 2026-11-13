@@ -1,98 +1,285 @@
 {
  "name": "DownmixCheck",
  "tagline": "Fold the 7.1 bed into every smaller room, and see what is lost on the way.",
- "stats": [["4","listen modes"],["4","warning lights"],["8","presets"],["Free","no key needed"]],
+ "stats": [
+  [
+   "4",
+   "listen modes"
+  ],
+  [
+   "4",
+   "warning lights"
+  ],
+  [
+   "8",
+   "presets"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
  "caption": "Downmix Check",
- "cover": { "motif": "fold", "seed": 13 },
+ "cover": {
+  "motif": "fold",
+  "seed": 13
+ },
  "sections": [
-  { "title": "What it is", "paras": [
+  {
+   "title": "What it is",
+   "paras": [
     "Downmix Check sits on a 7.1 bus and shows what your mix becomes on smaller systems. You can listen to the 7.1 as it is, or folded down to 5.1, stereo or mono. The meters and four warning lights read all four versions at once, whichever one you hear.",
     "It also holds an **LFE guard**: bass management, a 120 Hz low-pass, a ceiling limiter, polarity, mute and an optional LFE fold-in. Use it to find phase collapse, mono loss, clip risk and a dropped LFE before a player finds them for you."
-  ]},
-  { "title": "Getting started", "paras": [
+   ]
+  },
+  {
+   "title": "Getting started",
+   "paras": [
     "**Windows:** copy **DownmixCheck.vst3** into **C:\\Program Files\\Common Files\\VST3**, then rescan plug-ins in your DAW. It is listed as Downmix Check."
-  ], "steps": [
+   ],
+   "steps": [
     "Put it on a 7.1 track or bus, last in the chain, so it hears the final mix. It needs a 7.1 layout on input and output (8 channels). Other layouts are refused.",
     "Check that your DAW uses the usual 7.1 order: L, R, C, LFE, side pair, rear pair.",
     "Load the preset **Check stereo** and play the loudest part of the mix.",
     "Watch the four lights. Hover a light to read what it tests.",
     "Switch Listen as to **MONO**, then back to **7.1**, and compare. Leave the plug-in on bypass or remove it before you bounce."
-  ]},
-  { "title": "How the sound flows", "flow": ["7.1 in","Bass mgmt","LFE low-pass","1 ms look-ahead + LFE ceiling","Polarity / mute","Fold-down","Normalise","Output trim"],
-    "paras": [
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "7.1 in",
+    "Bass mgmt",
+    "LFE low-pass",
+    "1 ms look-ahead + LFE ceiling",
+    "Polarity / mute",
+    "Fold-down",
+    "Normalise",
+    "Output trim"
+   ],
+   "paras": [
     "The analysis reads the signal after the guard, for all four modes at once. The Custom centre, side and rear knobs are dimmed unless the coefficient set is **CUSTOM**. LFE level is dimmed while Fold LFE in is off, and Crossover is dimmed while Bass management is off."
-  ]},
-  { "title": "The controls: top bar and listening", "table": { "cols": ["Control","Range","What it does"], "rows": [
-    ["Preset bar","8 presets","Click for the list and your own presets. The arrows step through. Edited settings are marked."],
-    ["?","","Help overlay."],
-    ["Undo / Redo","","Steps through your changes (Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z)."],
-    ["Style switch","Classic / Grimoire","Changes the look of the window only."],
-    ["Bypass","Off / On","Plays the plain 7.1 with the guard neutral (no bass management, low-pass, polarity, mute or trim; ceiling at 0 dB). The analysis keeps running and the delay stays the same."],
-    ["Listen as","7.1 / 5.1 / Stereo / Mono","What you hear. Captions: full bed, film mix, TV / laptop, single speaker. Switching crossfades."],
-    ["Fold-down coefficients","ITU / Loud / Dolby / Custom","ITU: centre, sides and rears all at -3 dB. Loud: surrounds at -1.5 dB. Dolby style: surrounds at -6 dB. Custom: your own three values."]
-  ]}},
-  { "title": "The controls: fold and output", "table": { "cols": ["Control","Range","What it does"], "rows": [
-    ["Centre","-60 to +6 dB, default -3","Custom only. Centre into left and right. -60 turns it off."],
-    ["Side","-60 to +6 dB, default -3","Custom only. Side surrounds into the front pair. -60 turns it off."],
-    ["Rear","-60 to +6 dB, default -3","Custom only. Rear surrounds added to the sides before the fold. -60 turns it off."],
-    ["LFE level","-30 to +10 dB, default 0","Level of the LFE inside the stereo and mono fold, when Fold LFE in is on."],
-    ["Trim","-24 to +12 dB, default 0","Overall level of what you hear."],
-    ["Fold LFE in","Off / On","Adds the LFE (after the guard) to the stereo and mono fold. Most downmixes leave it out, so this shows what it would add."],
-    ["Normalise","Off / On","Lowers the fold-down just enough that it cannot clip, so you can compare it with the 7.1 at a safe level."]
-  ]}},
-  { "title": "The controls: LFE guard", "table": { "cols": ["Control","Range","What it does"], "rows": [
-    ["Bass management","Off / Speakers","Speakers: the lows of the seven main channels go to the LFE (at -10 dB) below the crossover and are removed from the mains, as a bass-managed system does."],
-    ["Crossover","60 to 120 Hz, default 80","Bass management frequency."],
-    ["Ceiling","-24 to 0 dB, default -3","Maximum LFE level (look-ahead limiter). The gain-reduction bar shows how much it turns down."],
-    ["LFE low-pass 120 Hz","Off / On","Low-passes the LFE at 120 Hz, the usual limit for that channel."],
-    ["Invert LFE","Off / On","Flips the LFE polarity, to see whether it fights the main speakers."],
-    ["Mute LFE","Off / On","Silences the LFE, to hear a system with no subwoofer."]
-  ]}},
-  { "title": "The displays", "table": { "cols": ["Display","What it shows"], "rows": [
-    ["Input levels","Peak and RMS of all eight channels, with the peak in dB under each name. An amber name cancels against another channel in this fold-down."],
-    ["Level loss","How much quieter the chosen fold is than the 7.1 (amber below -6 dB)."],
-    ["Correlation","Left against right of the fold. Below -0.3 lights Phase collapse."],
-    ["Mono collapse","Drop when the fold is summed to mono. More than 6 dB lights Mono loss."],
-    ["Fold peak","Peak of the un-normalised fold. Over 0 dBFS lights Clip risk."],
-    ["LFE lost","Lights when the LFE has signal (above -50 dB RMS) but the fold leaves it out."],
-    ["LFE bars","LFE gain reduction and LFE RMS level."]
-  ]}},
-  { "title": "Presets and tips", "paras": [
+   ]
+  },
+  {
+   "title": "The controls: top bar and listening",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Preset bar",
+      "8 presets",
+      "Click for the list and your own presets. The arrows step through. Edited settings are marked."
+     ],
+     [
+      "?",
+      "",
+      "Help overlay."
+     ],
+     [
+      "Undo / Redo",
+      "",
+      "Steps through your changes (Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z)."
+     ],
+     [
+      "Style switch",
+      "Classic / Grimoire",
+      "Changes the look of the window only."
+     ],
+     [
+      "Bypass",
+      "Off / On",
+      "Plays the plain 7.1 with the guard neutral (no bass management, low-pass, polarity, mute or trim; ceiling at 0 dB). The analysis keeps running and the delay stays the same."
+     ],
+     [
+      "Listen as",
+      "7.1 / 5.1 / Stereo / Mono",
+      "What you hear. Captions: full bed, film mix, TV / laptop, single speaker. Switching crossfades."
+     ],
+     [
+      "Fold-down coefficients",
+      "ITU / Loud / Dolby / Custom",
+      "ITU: centre, sides and rears all at -3 dB. Loud: surrounds at -1.5 dB. Dolby style: surrounds at -6 dB. Custom: your own three values."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The controls: fold and output",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Centre",
+      "-60 to +6 dB, default -3",
+      "Custom only. Centre into left and right. -60 turns it off."
+     ],
+     [
+      "Side",
+      "-60 to +6 dB, default -3",
+      "Custom only. Side surrounds into the front pair. -60 turns it off."
+     ],
+     [
+      "Rear",
+      "-60 to +6 dB, default -3",
+      "Custom only. Rear surrounds added to the sides before the fold. -60 turns it off."
+     ],
+     [
+      "LFE level",
+      "-30 to +10 dB, default 0",
+      "Level of the LFE inside the stereo and mono fold, when Fold LFE in is on."
+     ],
+     [
+      "Trim",
+      "-24 to +12 dB, default 0",
+      "Overall level of what you hear."
+     ],
+     [
+      "Fold LFE in",
+      "Off / On",
+      "Adds the LFE (after the guard) to the stereo and mono fold. Most downmixes leave it out, so this shows what it would add."
+     ],
+     [
+      "Normalise",
+      "Off / On",
+      "Lowers the fold-down just enough that it cannot clip, so you can compare it with the 7.1 at a safe level."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The controls: LFE guard",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Bass management",
+      "Off / Speakers",
+      "Speakers: the lows of the seven main channels go to the LFE (at -10 dB) below the crossover and are removed from the mains, as a bass-managed system does."
+     ],
+     [
+      "Crossover",
+      "60 to 120 Hz, default 80",
+      "Bass management frequency."
+     ],
+     [
+      "Ceiling",
+      "-24 to 0 dB, default -3",
+      "Maximum LFE level (look-ahead limiter). The gain-reduction bar shows how much it turns down."
+     ],
+     [
+      "LFE low-pass 120 Hz",
+      "Off / On",
+      "Low-passes the LFE at 120 Hz, the usual limit for that channel."
+     ],
+     [
+      "Invert LFE",
+      "Off / On",
+      "Flips the LFE polarity, to see whether it fights the main speakers."
+     ],
+     [
+      "Mute LFE",
+      "Off / On",
+      "Silences the LFE, to hear a system with no subwoofer."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The displays",
+   "table": {
+    "cols": [
+     "Display",
+     "What it shows"
+    ],
+    "rows": [
+     [
+      "Input levels",
+      "Peak and RMS of all eight channels, with the peak in dB under each name. An amber name cancels against another channel in this fold-down."
+     ],
+     [
+      "Level loss",
+      "How much quieter the chosen fold is than the 7.1 (amber below -6 dB)."
+     ],
+     [
+      "Correlation",
+      "Left against right of the fold. Below -0.3 lights Phase collapse."
+     ],
+     [
+      "Mono collapse",
+      "Drop when the fold is summed to mono. More than 6 dB lights Mono loss."
+     ],
+     [
+      "Fold peak",
+      "Peak of the un-normalised fold. Over 0 dBFS lights Clip risk."
+     ],
+     [
+      "LFE lost",
+      "Lights when the LFE has signal (above -50 dB RMS) but the fold leaves it out."
+     ],
+     [
+      "LFE bars",
+      "LFE gain reduction and LFE RMS level."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
     "There are 8 presets: Flat 7.1, Check stereo, Check mono, Console 5.1, Small speakers (bass managed), LFE safe, Stereo with loud surrounds, and Stereo with LFE (normalised). Your own presets are kept in the same list."
-  ], "bullets": [
+   ],
+   "bullets": [
     "Check the mono fold first. If Mono loss lights, wide or out-of-phase layers are cancelling.",
     "Try all three fixed coefficient sets. A mix that survives ITU and Dolby style is safe.",
     "If Clip risk lights, turn on Normalise to compare at a safe level, then pull the surrounds down in the mix.",
     "Use Small speakers to hear a bass-managed system, then LFE safe to keep the sub channel under control.",
     "Use Invert LFE and Mute LFE to find a sub that fights the mains.",
     "Check for the amber names on the meters. They point to the channel pair that cancels."
-  ]},
-  { "title": "Good to know", "bullets": [
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
     "**Latency:** 1 ms (48 samples at 48 kHz), the same in every mode, reported to the host.",
     "**Channels:** 8 in, 8 out, 7.1 only. The 5.1 fold plays on the L, R, C, LFE and side channels. The rears stay silent. Stereo and mono play on L and R.",
     "**CPU:** light. Analysis runs on all four folds at all times.",
     "**Automation:** all settings can be automated. Mode changes crossfade without clicks.",
     "**Saved:** all settings, the preset and the window size are saved with the project. Free, no key needed."
-  ]}
+   ]
+  }
  ],
  "readme": {
   "intro": "Downmix Check folds a 7.1 mix down to 5.1, stereo and mono, and flags phase collapse, mono loss, clip risk and a lost LFE. It includes an LFE guard with bass management and a ceiling limiter.",
   "install": [
-    "Copy DownmixCheck.vst3 into C:\\Program Files\\Common Files\\VST3.",
-    "Rescan plug-ins in your DAW.",
-    "Insert Downmix Check last on a 7.1 track or bus."
+   "Copy DownmixCheck.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plug-ins in your DAW.",
+   "Insert Downmix Check last on a 7.1 track or bus."
   ],
   "quickstart": [
-    "Load the preset Check stereo.",
-    "Play the loudest part of the mix.",
-    "Watch the four lights and hover them for what they test.",
-    "Switch Listen as to Mono and compare with 7.1."
+   "Load the preset Check stereo.",
+   "Play the loudest part of the mix.",
+   "Watch the four lights and hover them for what they test.",
+   "Switch Listen as to Mono and compare with 7.1."
   ],
   "notes": [
-    "7.1 only: 8 channels in and out.",
-    "Latency is 1 ms in every mode.",
-    "Turn Bypass on or remove it before you bounce.",
-    "Free, no licence key."
+   "7.1 only: 8 channels in and out.",
+   "Latency is 1 ms in every mode.",
+   "Turn Bypass on or remove it before you bounce.",
+   "Free, no licence key."
   ]
- }
+ },
+ "display": "Downmix Check"
 }

@@ -7,3 +7,4 @@ node_modules/
 dist/
 website/.tmp.html
 website/_zip/
+website/.tmp-*.html

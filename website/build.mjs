@@ -133,7 +133,7 @@ const css = fs.readFileSync(path.join(here, 'template.css'), 'utf8').replace(/\{
 function statsHtml(st) { return `<div class="stats">${st.map(([a, b]) => `<div><b>${inline(a)}</b><span>${inline(b)}</span></div>`).join('')}</div>`; }
 function pageHtml(title, body, foot) { return `<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><style>${css}:root{--foot:"${foot} · "}</style><div class="frame"></div><div class="corner tl">✦</div><div class="corner tr">✦</div><div class="corner bl">✦</div><div class="corner br">✦</div><main>${body}</main>`; }
 function head(p, kind) {
-  return `<header><div class="eyebrow"><i></i>Audio Summoner<i></i></div><h1>${esc(p.name)}</h1><h2>${kind}</h2><p class="tag">${inline(p.tagline)}</p></header>${statsHtml(p.stats || [])}`;
+  return `<header><div class="eyebrow"><i></i>Audio Summoner<i></i></div><h1>${esc(p.display || p.name)}</h1><h2>${kind}</h2><p class="tag">${inline(p.tagline)}</p></header>${statsHtml(p.stats || [])}`;
 }
 function sectionHtml(sec, n) {
   let h = `<section>${sec.title ? `<h3><span>${ROMAN[n]}</span> ${inline(sec.title)}</h3>` : ''}`;
@@ -148,7 +148,7 @@ function sectionHtml(sec, n) {
 function manualHtml(p, coverB64, shotB64) {
   const fig = shotB64 ? `<figure><img src="data:image/png;base64,${shotB64}"><figcaption>${inline(p.caption || p.name)}</figcaption></figure>`
                       : `<figure class="coverfig"><img src="data:image/png;base64,${coverB64}"><figcaption>${inline(p.caption || p.name)}</figcaption></figure>`;
-  return pageHtml(p.name + ' manual', head(p, 'User Manual') + fig + numbered(p.sections), p.name + ' · User Manual · audiosummoner.com');
+  return pageHtml(p.name + ' manual', head(p, 'User Manual') + fig + numbered(p.sections), (p.display || p.name) + ' · User Manual · audiosummoner.com');
 }
 function numbered(list) { let n = 0; return list.map(s => sectionHtml(s, s.title ? ++n : n)).join(''); }
 function readmeSections(p) {
@@ -160,7 +160,7 @@ function readmeSections(p) {
   out.push({ title: 'More', paras: [`The full manual is in ${p.name}_Manual.pdf. Questions and updates: audiosummoner.com.`] });
   return out;
 }
-function readmeHtml(p) { return pageHtml(p.name + ' readme', head(p, 'ReadMe') + numbered(readmeSections(p)), p.name + ' · ReadMe · audiosummoner.com'); }
+function readmeHtml(p) { return pageHtml(p.name + ' readme', head(p, 'ReadMe') + numbered(readmeSections(p)), (p.display || p.name) + ' · ReadMe · audiosummoner.com'); }
 function readmeMd(p) {
   const sec = readmeSections(p); let m = `# ${p.name}\n\n*${p.tagline}*\n\n`;
   if (p.stats) m += p.stats.map(([a, b]) => `**${a}** ${b}`).join(' · ') + '\n\n';
@@ -175,7 +175,7 @@ function readmeMd(p) {
 }
 
 // pages are loaded from a file so the local fonts are allowed
-const tmpHtml = path.join(here, '.tmp.html');
+const tmpHtml = path.join(here, '.tmp-' + process.pid + '.html');
 async function show(page, html) { fs.writeFileSync(tmpHtml, html); await page.goto('file://' + tmpHtml, { waitUntil: 'load' }); }
 // ------------------------------------------------------------------ run
 const only = process.argv[2];

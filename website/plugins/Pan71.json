@@ -2,13 +2,28 @@
  "name": "Pan71",
  "tagline": "Place any sound on the ring around you, then set it moving: orbit, sweep, fly past or wander.",
  "stats": [
-  ["7.1", "or 5.1 out"],
-  ["6", "motion modes"],
-  ["14", "presets"],
-  ["Free", "no key needed"]
+  [
+   "7.1",
+   "or 5.1 out"
+  ],
+  [
+   "6",
+   "motion modes"
+  ],
+  [
+   "14",
+   "presets"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
  ],
  "caption": "Pan 7.1 (cover shown, no screenshot yet)",
- "cover": { "motif": "pan", "seed": 6 },
+ "cover": {
+  "motif": "pan",
+  "seed": 6
+ },
  "sections": [
   {
    "title": "What it is",
@@ -31,7 +46,16 @@
   },
   {
    "title": "How the sound flows",
-   "flow": ["Mono or stereo in", "Motion adds to Angle and Distance", "Pan onto the ring (Spread, Focus, Width)", "Distance level and air", "Optional travel delay", "LFE send", "Mix with dry and Output", "7.1, 5.1 or headphone preview"],
+   "flow": [
+    "Mono or stereo in",
+    "Motion adds to Angle and Distance",
+    "Pan onto the ring (Spread, Focus, Width)",
+    "Distance level and air",
+    "Optional travel delay",
+    "LFE send",
+    "Mix with dry and Output",
+    "7.1, 5.1 or headphone preview"
+   ],
    "paras": [
     "Controls dim when they do not apply. Speed is dimmed for Wander and while Sync is on. Phase, Sync and Loop are dimmed for Still and Wander. Direction is dimmed unless Motion is Orbit. Doppler is dimmed until Delay is on, the Distance Spread amount until Distance Spread is on, the cycle menu until Sync is on, and Width on a mono input. Headphone Preview is greyed out when the track output is stereo, because stereo output is always the preview."
    ]
@@ -39,57 +63,201 @@
   {
    "title": "The controls",
    "table": {
-    "cols": ["Control", "Range", "What it does"],
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
     "rows": [
-     ["Field", "drag", "Top-down view, you in the middle facing up. Drag the source for Angle and Distance. Hold Shift to change only the angle. Double-click resets. With Line or Sweep, drag the A and B markers."],
-     ["Angle", "-180 to 180 deg (0)", "Where the sound sits. 0 is front, +90 your right, -90 your left, 180 behind. Motion is added to it."],
-     ["Dist", "0 to 1 (0.3)", "How far away. Further is quieter and duller, and later with Delay on. Motion is added to it."],
-     ["Spread", "0 to 1 (0)", "0 is a point between two speakers. 1 is the whole ring evenly."],
-     ["Focus", "0 to 1 (0)", "Snaps to the nearest speaker. 1 uses one speaker at a time."],
-     ["Width", "0 to 180 deg (60)", "Stereo input only. Sets the angle between the left and right sources, centred on Angle."],
-     ["LFE Send", "0 to 1 (0)", "Sends the input below 120 Hz to the LFE. It follows distance level and Output, not the angle."],
-     ["Rolloff", "0 to 24 dB (6)", "Level lost per doubling of distance beyond the reference distance. 6 is natural."],
-     ["Mix", "0 to 100 % (100)", "100 is the panned sound only. Lower values add the dry input to front L and R."],
-     ["Output", "-24 to +12 dB (0)", "Overall level of the panned and dry sound together."]
+     [
+      "Field",
+      "drag",
+      "Top-down view, you in the middle facing up. Drag the source for Angle and Distance. Hold Shift to change only the angle. Double-click resets. With Line or Sweep, drag the A and B markers."
+     ],
+     [
+      "Angle",
+      "-180 to 180 deg (0)",
+      "Where the sound sits. 0 is front, +90 your right, -90 your left, 180 behind. Motion is added to it."
+     ],
+     [
+      "Dist",
+      "0 to 1 (0.3)",
+      "How far away. Further is quieter and duller, and later with Delay on. Motion is added to it."
+     ],
+     [
+      "Spread",
+      "0 to 1 (0)",
+      "0 is a point between two speakers. 1 is the whole ring evenly."
+     ],
+     [
+      "Focus",
+      "0 to 1 (0)",
+      "Snaps to the nearest speaker. 1 uses one speaker at a time."
+     ],
+     [
+      "Width",
+      "0 to 180 deg (60)",
+      "Stereo input only. Sets the angle between the left and right sources, centred on Angle."
+     ],
+     [
+      "LFE Send",
+      "0 to 1 (0)",
+      "Sends the input below 120 Hz to the LFE. It follows distance level and Output, not the angle."
+     ],
+     [
+      "Rolloff",
+      "0 to 24 dB (6)",
+      "Level lost per doubling of distance beyond the reference distance. 6 is natural."
+     ],
+     [
+      "Mix",
+      "0 to 100 % (100)",
+      "100 is the panned sound only. Lower values add the dry input to front L and R."
+     ],
+     [
+      "Output",
+      "-24 to +12 dB (0)",
+      "Overall level of the panned and dry sound together."
+     ]
     ]
    }
   },
   {
    "title": "Motion panel",
    "table": {
-    "cols": ["Control", "Range", "What it does"],
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
     "rows": [
-     ["Mode", "Still, Line, Orbit, Fig-8, Wander, Sweep", "Still stays put. Line crosses from A to B and passes closer to you mid-way. Orbit is a circle. Fig-8 is a figure of eight. Wander is a random walk. Sweep is an arc between A and B."],
-     ["Speed", "1 to 720 deg/s (45)", "Orbit and Fig-8: one lap takes 360 divided by this. Line and Sweep: how fast it crosses. Not used by Wander or with Sync."],
-     ["Sync", "off / on", "One cycle takes a set number of beats of the host tempo and follows the song position."],
-     ["Cycle", "0.25 to 16 beats (4)", "Menu: 0.25, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16. Active when Sync is on."],
-     ["Phase", "0 to 1 (0)", "Start point within the cycle."],
-     ["Loop", "off / on (on)", "On repeats. Off plays once and stops where it ends. Use Restart to run it again."],
-     ["CW / CCW", "clockwise, anticlockwise (CW)", "Orbit direction, seen from above."],
-     ["A / B from angle", "-180 to 180 deg (-45 / 45)", "Line and Sweep end points, relative to Angle."],
-     ["Angle swing", "0 to 180 deg (60)", "Fig-8 only. How far it swings left and right."],
-     ["Dist swing", "0 to 1 (0.2)", "Fig-8 only. How far it swings in and out."],
-     ["Amount", "0 to 180 deg (45)", "Wander only. How far it strays from Angle."],
-     ["Rate", "0.01 to 10 Hz (0.5)", "Wander only. How often it picks a new direction."],
-     ["Seed", "0 to 999 (1)", "Wander only. The same seed always gives the same path."],
-     ["Restart", "button", "Starts the movement again from its beginning."],
-     ["Restart on play", "off / on (off)", "Restarts the movement each time the host starts playing."]
+     [
+      "Mode",
+      "Still, Line, Orbit, Fig-8, Wander, Sweep",
+      "Still stays put. Line crosses from A to B and passes closer to you mid-way. Orbit is a circle. Fig-8 is a figure of eight. Wander is a random walk. Sweep is an arc between A and B."
+     ],
+     [
+      "Speed",
+      "1 to 720 deg/s (45)",
+      "Orbit and Fig-8: one lap takes 360 divided by this. Line and Sweep: how fast it crosses. Not used by Wander or with Sync."
+     ],
+     [
+      "Sync",
+      "off / on",
+      "One cycle takes a set number of beats of the host tempo and follows the song position."
+     ],
+     [
+      "Cycle",
+      "0.25 to 16 beats (4)",
+      "Menu: 0.25, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16. Active when Sync is on."
+     ],
+     [
+      "Phase",
+      "0 to 1 (0)",
+      "Start point within the cycle."
+     ],
+     [
+      "Loop",
+      "off / on (on)",
+      "On repeats. Off plays once and stops where it ends. Use Restart to run it again."
+     ],
+     [
+      "CW / CCW",
+      "clockwise, anticlockwise (CW)",
+      "Orbit direction, seen from above."
+     ],
+     [
+      "A / B from angle",
+      "-180 to 180 deg (-45 / 45)",
+      "Line and Sweep end points, relative to Angle."
+     ],
+     [
+      "Angle swing",
+      "0 to 180 deg (60)",
+      "Fig-8 only. How far it swings left and right."
+     ],
+     [
+      "Dist swing",
+      "0 to 1 (0.2)",
+      "Fig-8 only. How far it swings in and out."
+     ],
+     [
+      "Amount",
+      "0 to 180 deg (45)",
+      "Wander only. How far it strays from Angle."
+     ],
+     [
+      "Rate",
+      "0.01 to 10 Hz (0.5)",
+      "Wander only. How often it picks a new direction."
+     ],
+     [
+      "Seed",
+      "0 to 999 (1)",
+      "Wander only. The same seed always gives the same path."
+     ],
+     [
+      "Restart",
+      "button",
+      "Starts the movement again from its beginning."
+     ],
+     [
+      "Restart on play",
+      "off / on (off)",
+      "Restarts the movement each time the host starts playing."
+     ]
     ]
    }
   },
   {
    "title": "Options panel and footer",
    "table": {
-    "cols": ["Control", "Range", "What it does"],
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
     "rows": [
-     ["Centre", "off / on (on)", "Off leaves the centre speaker silent and makes the front a phantom centre between L and R."],
-     ["Delay", "off / on (off)", "Adds travel time at 343 m/s, so 34 m is 100 ms. Switching crossfades."],
-     ["Doppler", "off / on (off)", "Needs Delay. On, a moving source rises and falls in pitch. Off, the delay glides with no audible pitch change."],
-     ["Dist Spread", "off / on (off)", "Distance changes the width: near is wide and diffuse, far is narrow."],
-     ["Dist Spread amount", "0 to 1 (0.5)", "How strongly distance changes Spread."],
-     ["Distance setup", "button", "Opens Max distance 1 to 300 m (30), Reference distance 0.1 to 10 m (1), Level floor -96 to 0 dB (-60) and Air absorption 0 to 1 (1)."],
-     ["Headphone Preview", "off / on (off)", "Renders all speakers binaurally to outputs 1 and 2. For checking only, turn it off to render."],
-     ["Header", "", "Preset menu with arrows, your own presets, a help button, undo and redo, and a Classic or Grimoire look switch. Hover any control for a tip. The readout shows angle, distance, level, delay and air."]
+     [
+      "Centre",
+      "off / on (on)",
+      "Off leaves the centre speaker silent and makes the front a phantom centre between L and R."
+     ],
+     [
+      "Delay",
+      "off / on (off)",
+      "Adds travel time at 343 m/s, so 34 m is 100 ms. Switching crossfades."
+     ],
+     [
+      "Doppler",
+      "off / on (off)",
+      "Needs Delay. On, a moving source rises and falls in pitch. Off, the delay glides with no audible pitch change."
+     ],
+     [
+      "Dist Spread",
+      "off / on (off)",
+      "Distance changes the width: near is wide and diffuse, far is narrow."
+     ],
+     [
+      "Dist Spread amount",
+      "0 to 1 (0.5)",
+      "How strongly distance changes Spread."
+     ],
+     [
+      "Distance setup",
+      "button",
+      "Opens Max distance 1 to 300 m (30), Reference distance 0.1 to 10 m (1), Level floor -96 to 0 dB (-60) and Air absorption 0 to 1 (1)."
+     ],
+     [
+      "Headphone Preview",
+      "off / on (off)",
+      "Renders all speakers binaurally to outputs 1 and 2. For checking only, turn it off to render."
+     ],
+     [
+      "Header",
+      "",
+      "Preset menu with arrows, your own presets, a help button, undo and redo, and a Classic or Grimoire look switch. Hover any control for a tip. The readout shows angle, distance, level, delay and air."
+     ]
     ]
    }
   },
@@ -136,5 +304,6 @@
    "Output order is L R C LFE Lb Rb Ls Rs.",
    "Turn Headphone Preview off before rendering."
   ]
- }
+ },
+ "display": "Pan 7.1"
 }
