@@ -728,8 +728,8 @@ void HollowAudioProcessorEditor::resized()
         sChamber.setBounds (x + 12, y + 24, 186, 18);
         sSource.setBounds (x + 12, y + 44, 186, 18);
         chamberMat.setBounds (x + 12, y + 64, 172, 30);
-        mCSize.setBounds (x + 200, y + 28, 196, 28);   mCDecay.setBounds (x + 408, y + 28, 196, 28);
-        mDoorway.setBounds (x + 200, y + 62, 196, 28); mCLevel.setBounds (x + 408, y + 62, 196, 28);
+        mCSize.setBounds (x + 212, y + 28, 188, 28);   mCDecay.setBounds (x + 416, y + 28, 188, 28);
+        mDoorway.setBounds (x + 212, y + 62, 188, 28); mCLevel.setBounds (x + 416, y + 62, 188, 28);
     }
 
     // openings

@@ -59,12 +59,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vessel | 1.5.1 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
-| Masonry | 1.7.0 | | |
-| Hollow | 1.4.0 | | |
+| Masonry | 1.7.1 | | |
+| Hollow | 1.4.1 | | |
 | Pan71 | 1.2.4 | Sieve | 1.6.3 |
 | Conjure | 1.12.0 | | |
 
 ## Changelog
+
+### Masonry, Hollow, patch: label crowding fixed (2026-11-13)
+- Masonry: the twelve-knob strip's labels shrink to fit their slot (Exaggerate no longer cut off), and the echogram title no longer touches its legend row. Hollow: the Coupled Room sliders sit clear of the Chamber buttons. `FabUI.h` knob labels gained an opt-in minimum scale (other standalones unchanged). No sound change.
 
 ### Behemoth, Gnomicide, Goblin Gate, Loot, patch: layout fixes found in real renders (2026-11-13)
 - Kit `SkCantrip.h`: a cantrip with four or more rows (Behemoth with Slam, Gnomicide, Goblin Gate) now uses tighter rows so the last one no longer runs into the footer line. Loot: RESET LAYERS moved down so it no longer covers the 'layer holds your sound' diamonds. No sound change.

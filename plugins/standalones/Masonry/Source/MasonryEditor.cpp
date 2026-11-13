@@ -108,7 +108,7 @@ void EchogramView::paint (juce::Graphics& g)
     const bool slap = slapMode();
     const float range = rangeMs();
 
-    caption (g, slap ? "ECHOES  -  DELAY AGAINST LEVEL" : "REFLECTIONS  -  DELAY AGAINST LEVEL", { 16.0f, 8.0f, 260.0f, 16.0f });
+    caption (g, slap ? "ECHOES  -  DELAY AGAINST LEVEL" : "REFLECTIONS  -  DELAY AGAINST LEVEL", { 16.0f, 3.0f, 260.0f, 14.0f });
 
     // grid
     g.setFont (fab::sans (9.0f));
@@ -1179,7 +1179,7 @@ void MasonryAudioProcessorEditor::resized()
     else
     {
         FabKnob* knobs[12] = { &kSize, &kDist, &kPre, &kFade, &kReflect, &kExag, &kBright, &kGiant, &kDiffuse, &kSeed, &kMix, &kOut };
-        for (int i = 0; i < 12; ++i) knobs[i]->setBounds (16 + 69 * i, y, 69, h);   // (1.7: twelve knobs in the strip)
+        for (int i = 0; i < 12; ++i) { knobs[i]->labelMinScale = 0.6f; knobs[i]->setBounds (16 + 69 * i, y, 69, h); }   // (1.7: twelve knobs in the strip)
     }
 
     echo.setBounds (echoRect);

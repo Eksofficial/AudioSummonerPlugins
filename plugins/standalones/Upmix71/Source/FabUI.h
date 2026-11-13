@@ -56,9 +56,9 @@ namespace fab
     }
 
     // Single-line text that squeezes horizontally (down to 80%) instead of being cut off in a fixed box.
-    inline void fitText (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, juce::Justification j)
+    inline void fitText (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, juce::Justification j, float minScale = 0.8f)
     {
-        g.drawFittedText (t, r.toNearestInt(), j, 1, 0.8f);
+        g.drawFittedText (t, r.toNearestInt(), j, 1, minScale);
     }
 
     // Small-caps labels: bold sans in Classic, engraved small caps in Grimoire
@@ -98,8 +98,8 @@ public:
         // Label
         g.setColour (fab::dim);
         g.setFont (fab::caps (10.0f));
-        fab::fitText (g, label, juce::Rectangle<float> (0.0f, 0.0f, w, 20.0f),
-                    juce::Justification::centred);
+        fab::fitText (g, label, juce::Rectangle<float> (0.0f, 0.0f, w, 20.0f).reduced (labelMinScale < 0.8f ? 5.0f : 0.0f, 0.0f),
+                    juce::Justification::centred, labelMinScale);
 
         const auto mo        = sk::motion::animate (*this, (float) valueToProportionOfLength (getValue()), 0.002f);   // glides, glows, rings
         const float pos      = mo.v;
@@ -163,6 +163,9 @@ private:
     static constexpr float endA   = juce::MathConstants<float>::pi * 2.8f;
 
     juce::String label, suffix;
+public:
+    float labelMinScale = 0.8f;   // a crowded strip lets its labels shrink further
+private:
     int decimals;
     const juce::Colour* accentRef;   // follows the style switch
 };
