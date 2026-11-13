@@ -1,0 +1,335 @@
+{
+ "name": "Conflux",
+ "tagline": "Nineteen occult effects on one ring: place them, tie them together and let living Sigils move them.",
+ "stats": [
+  [
+   "19",
+   "Invocations"
+  ],
+  [
+   "8",
+   "Sigils"
+  ],
+  [
+   "50",
+   "presets"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Conflux with the Cathedral of Ash preset (Ritual page)",
+ "cover": {
+  "motif": "solo",
+  "seed": 61
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Conflux is a modular effect built around a ring. You call effects, named **Invocations**, onto eight places on the ring. Sound enters at the top, travels clockwise through every Invocation in turn, and leaves at the top. Three more places in a **parallel lane** run beside the ring and are added to its sound. The set of Invocations you have called is your **Ritual**.",
+    "There are nineteen Invocations in four disciplines. **Space**: The Void (reverb), The Echo (delay), Aether (shimmer), Orbit (auto-pan). **Time**: Fragmentation (granular), The Halt (tape stop), The Stammer (stutter), Rend (buffer mangler), Stillness (stretch and freeze). **Matter**: Decay (distortion), Suppression (compressor), Clang (ring mod), Resonators (tuned bodies), Gate. **Form**: The Many (chorus), Disturbance (flanger), Displacement (phaser), The Veil (filter), Tremor (tremolo).",
+    "The Invocations talk to each other. Each publishes two live values, called **Omens**, and 22 **Bindings** link pairs (for example Echo to Void: each repeat falls deeper into the Void). Eight **Sigils** are movers you drag onto dials; three step **Patterns**, four **Macros** and an X/Y pad give hands-on control. The window has four pages: RITUAL, SIGILS, PERFORM and MASTER."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Conflux.vst3** into C:\\Program Files\\Common Files\\VST3 and rescan plugins in your DAW.",
+    "Insert Conflux on a track or bus that carries audio. It is an effect, so it needs sound running through it.",
+    "On the RITUAL page, pick a preset from the chip at the top right (arrows step through them), or press **ROLL** to have a seed build a new Ritual for you.",
+    "To build your own: click an Invocation in the **Codex** (left) to call it into the next free place, or right-click an empty place on the ring and choose one. Click a place on the ring to open that Invocation in card IV and set its dials.",
+    "Use **Mix** on card I to blend the whole Ritual with your dry sound, then set **Output** and **Ceiling**."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your track",
+    "Ring places 1 to 8, clockwise",
+    "Parallel lane added",
+    "Master EQ, pan, width",
+    "Mix with dry",
+    "Output",
+    "Ceiling limiter"
+   ],
+   "paras": [
+    "Each Invocation on the ring has its own **Mix** (Suppression has none) that blends its effect with what reaches it. The ring is in series, so **order matters**: Decay before The Void sounds different from The Void before Decay. Lane Invocations hear your input on their own and are added beside the ring at the Lane Level. An Invocation can stand in the ring only once, and calling one that is already there just selects it.",
+    "**Neighbours bleed:** each Invocation is gently stirred by the Omens of its neighbours, so rearranging changes the sound as well as the order. After the ring come the master EQ, pan and width, the master **Mix**, **Output**, and a look-ahead limiter at the **Ceiling**."
+   ]
+  },
+  {
+   "title": "The Ritual page",
+   "paras": [
+    "**Top bar:** the Audio Summoner logo and CONFLUX name, four tabs (RITUAL, SIGILS, PERFORM, MASTER), then the preset chip with arrows, a **ROLL** button and the **seed** box. ROLL builds a new Ritual from the seed number (4 to 9 Invocations on the ring, 0 to 3 in the lane, Bindings and Sigils set up) and moves on to the next seed. The same seed always gives the same Ritual. You can type a seed in the box and press Return. A roll leaves the master EQ, Mix, Output, Ceiling and tempo alone and is one undo step.",
+    "**Plate (upper half):** the **Codex** lists the Invocations under their four disciplines with a count such as 1/4 for each group (how many stand) and 3/11 for all places in use. Click a row to call it or, if it already stands, to select it. **The Ring** shows IN and OUT at the top, eight places, and the PARALLEL LANE below with three places. Click a place to open it, drag an Invocation to another place to swap, right-click for Send away (or, on an empty place, a list to call from). Click a thread between two Invocations to switch that Binding on or off. The centre shows the seed, how many places are filled, the tempo (HOST or FREE) and the output level. **Sigils** lists the eight Sigils with a live value each; click to select, or drag one onto a dial. **Bindings** lists those that are on; click a chip to switch it off, or the dashed \"+ draw a thread\" chip for a menu of all 22."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Card I: Mix, Output, Ceiling",
+      "0–100 % (100); −24 to +12 dB (0); −12 to 0 dB (−1)",
+      "The whole Ritual against your dry sound; output level; the most the output can reach (look-ahead limiter). OPEN MASTER goes to the MASTER page."
+     ],
+     [
+      "Card II: Depth, Rate",
+      "−100 to +100 % (0); 0–100 % (50)",
+      "For the selected Sigil: how far it pushes its first target, and how fast it moves (0.02 to 20 Hz when free). The card draws its wave and names what it drives. OPEN SIGILS goes to the SIGILS page."
+     ],
+     [
+      "Card III: Wreck, Morph, Mangle, Drown",
+      "0–100 % (0)",
+      "Four macro dials, each moving two controls at once (set on PERFORM). Defaults: Wreck = Decay Drive and Rot, Morph = Disturbance Depth and Veil Hide, Mangle = Fragmentation Density and Rend Tear, Drown = Void Mix and Depth. OPEN PERFORM goes to the PERFORM page."
+     ],
+     [
+      "Card IV: the selected Invocation",
+      "six dials (see below)",
+      "Shows its name, plain function, discipline and place, its two Omens as live bars, the dials, and its Bindings. With nothing selected it explains the four disciplines."
+     ],
+     [
+      "MORE / BACK, SEND AWAY, PURIFY",
+      "buttons",
+      "MORE swaps the main dials for the extra ones (where there are any). SEND AWAY removes the Invocation (same as right-click on the ring). PURIFY (Decay only) heals its rot at once."
+     ],
+     [
+      "Bindings chips (card IV)",
+      "on / off",
+      "The Bindings this Invocation belongs to. Click to switch one. A Binding whose partner is not in the Ritual waits."
+     ],
+     [
+      "Footer",
+      "",
+      "Counts for ring, lane, selected Sigil and active Bindings; a line explaining whatever you point at; BYPASSED when the host bypasses the plugin."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The Invocations: controls and ranges",
+   "paras": [
+    "Dials are 0–100 % unless a range is shown. **(more)** marks the extra controls behind the MORE button. Every dial has a hover text. These pages were described from the code only."
+   ],
+   "table": {
+    "cols": [
+     "Invocation",
+     "Controls",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "The Void (reverb)",
+      "Depth, Hunger, Hold, Bloom, Dark, Mix",
+      "A reverb that swallows the dry sound. Hunger eats the source while it is loud, Hold keeps the tail, Bloom swells it in from afar, Dark absorbs highs."
+     ],
+     [
+      "The Echo (delay)",
+      "Time 40–1500 ms, Spawn, Lifespan, Drift, Wither, Mix; (more) Sync",
+      "Repeats are ghosts that age: they spawn from hits (Spawn 0 echoes everything), drift in pitch, dull and break into noise. Sync locks Time to the tempo."
+     ],
+     [
+      "Aether (shimmer)",
+      "Rise, Shine, Decay, Size, Dark, Mix; (more) Interval (Octave, Fifth, Octave + Fifth, Two Octaves), Pre-delay 0–200 ms, Width",
+      "A shimmer reverb whose tail rises in pitch."
+     ],
+     [
+      "Orbit (auto-pan)",
+      "Rate 0.05–10 Hz, Sync, Width, Shape (Sine, Triangle, Square, Random), Phase, Mix; (more) Smooth, Offset −100 to 100 %",
+      "Circles the sound around you."
+     ],
+     [
+      "Fragmentation (granular)",
+      "Source, Size, Density, Scatter, Pitch −12 to +12 st, Mix; (more) Reverse, Freeze (switch), Scramble",
+      "Grains from the passing sound (Source 0) or the Echo's ghosts (100)."
+     ],
+     [
+      "The Halt (tape stop)",
+      "Speed −100 to 100 %, Stop Time 0.05–4 s, Mode (Manual, Tape Stop, Reverse, Fwd-Rev), Wow, Flutter, Mix; (more) Stop switch, Wind-up Time 0.05–4 s, Use Sequence",
+      "Tape varispeed on a short buffer: stops, winds up, reverses, wobbles. The Stop switch can be automated."
+     ],
+     [
+      "The Stammer (stutter)",
+      "Division (1/4, 1/8, 1/16, 1/32, 1/8T, 1/16T), Slice 10–100 %, Pitch Step −12 to +12 st, Gate, Trigger (Always, On Hits, Switch), Mix; (more) Switch, Swing, Use Sequence",
+      "Repeats the last slice rhythmically; Trigger sets what starts it. (An older Steps choice, 16 to 64, is saved but has no dial.)"
+     ],
+     [
+      "Rend (buffer mangler)",
+      "Zone 1–7, Mode (Reverse, Skip, Tear, Bit Shift, Pitch Drop, Freeze), Tear, Scratch −100 to 100 %, Rate, Mix; (more) Bit Shift, Smear, Sync",
+      "Tears the last two seconds apart. Scratch drags a read head like a DJ."
+     ],
+     [
+      "Stillness (stretch and freeze)",
+      "Stretch 0.25–8x, Freeze (switch), Grain 10–400 ms, Smear, Pitch −12 to +12 st, Mix; (more) Sync, Position, Width",
+      "Stretches or freezes the recent sound without changing its pitch."
+     ],
+     [
+      "Decay (distortion)",
+      "Drive, Rot, Purify, Tone, Mix; (more) Mode (Curve, Bits, Circuit, Fold, Mangle), Bias −100 to 100 %, Crush, Fold",
+      "A curve the sound damages: Rot builds with level, Purify heals it when quiet, the PURIFY button heals it at once."
+     ],
+     [
+      "Suppression (compressor)",
+      "Threshold −40 to 0 dB, Ratio 1–20:1, Attack 0.1–100 ms, Release 20–1000 ms, Restraint, Target",
+      "Restrains the whole Ritual, or only the effect of one of The Void, Echo, Decay, The Many, Disturbance, Displacement, Veil or Fragmentation."
+     ],
+     [
+      "Clang (ring mod)",
+      "Tune 0–127 (note), Partials 1–8, Colour, Follow, Decay, Mix; (more) Fine −50 to 50 ct, Spread, Strike",
+      "A ring modulator whose carrier is a struck bell. Follow lets the Echo's ghosts bend its pitch."
+     ],
+     [
+      "Resonators",
+      "Body (Bell, Chamber, Strings), Key (C to B), Scale (Minor, Major, Dorian, Fifths, Whole Tone, Chromatic), Ring, Damp, Mix; (more) Spread, Detune, Excite",
+      "Eight tuned bodies that ring when the sound hits them."
+     ],
+     [
+      "Gate",
+      "Threshold −60 to 0 dB, Hold 0–500 ms, Release 5–1000 ms, Range −60 to 0 dB, Look, Mix; (more) Filter 20–2000 Hz, Flip (switch)",
+      "A gate with a short look-ahead. Flip cuts the loud and passes the quiet."
+     ],
+     [
+      "The Many (chorus)",
+      "Voices, Unrest, Spread, Lag, Mix; (more) Harmonise, Key, Scale, Detune",
+      "A choir of drifting voices. Harmonise tunes them to a key and scale."
+     ],
+     [
+      "Disturbance (flanger)",
+      "Depth, Mass, Pull, Feedback −100 to 100 %, Mix; (more) Sync",
+      "A comb dragged by an outside force (a Sigil or the Void's Hollow). Mass sets how heavy it feels."
+     ],
+     [
+      "Displacement (phaser)",
+      "Stages, Rate, Planes, Depth, Mix; (more) Sync",
+      "A phaser whose sweep also moves sound between middle and sides."
+     ],
+     [
+      "The Veil (filter)",
+      "Aperture, Hide, Colour, Focus, Mix",
+      "Conceals the loudest parts of the sound. Mix defaults to 100 %."
+     ],
+     [
+      "Tremor (tremolo)",
+      "Rate 0.1–20 Hz, Sync, Depth, Shape (Sine, Square, Saw, Random), Offset, Mix; (more) Smooth, Use Sequence",
+      "Tremolo with a stereo offset. It can follow a 16-step pattern."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Sigils, Patterns, Macros, Pad and Master",
+   "paras": [
+    "**SIGILS page:** a card for each of the eight Sigils, then three Patterns. **PERFORM page:** four Macros and the X/Y pad. **MASTER page:** EQ, meters, stereo and tempo. These pages are described from the code, not from a screenshot."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Sigils",
+      "",
+      "Heartbeat follows your loudness (up on hits). Famine builds in silence and drains while sound plays. Whisper drifts to random new values. Eclipse is a slow swell; with Eclipse Gate raised the other Sigils act only while it is open. Pact follows your loudness plus the Omens. Tide is a steady wave. Augur follows one chosen Omen (its Reads choice: Auto or any one). Scribe plays a curve of 8 points you draw (drag points, double-click to centre)."
+     ],
+     [
+      "Sigil Shape, Sync, Rate, targets",
+      "Shape: Smooth, Random, Step, Curve; Rate 0–100 % (50); 3 targets (of 90 controls), depth −100 to +100 % (0)",
+      "How the Sigil moves, whether it is locked to the tempo (Free, 1/1, 1/2, 1/4, 1/8, 1/16, 1/32, triplets 1/4T, 1/8T, 1/16T, dotted 1/4., 1/8.), how fast, and what it moves and how far. Targets include Sigil rates and master EQ, Pan and Width. Or drag a Sigil from the Ritual plate onto a lit dial (depth 50 % if it had none)."
+     ],
+     [
+      "Patterns 1 to 3: steps",
+      "16 steps",
+      "Click or drag to light steps. Right-click: Clear, Fill, Dice, or Euclid (2 to 9 hits over the Length)."
+     ],
+     [
+      "Pattern: Drives, Step, Smooth",
+      "Off, Stammer steps, Halt stops, Tremor shape, Any control; 1/4 to 1/16T (1/16); 0–100 % (20)",
+      "What the Pattern controls, how long one step is (1/4, 1/8, 1/16, 1/32, 1/8T, 1/16T), and how much the edges are rounded. With Any control a target and depth (−100 to 100 %, 50) appear."
+     ],
+     [
+      "Pattern: Length, Rotate, Chance, Shape",
+      "1–16 steps (16); 0–15 (0); 0–100 % (100); Gate, Rise, Fall, Pulse",
+      "A 12-step Pattern drifts against the bar. Chance is a fixed pattern per step, so the song repeats the same way each run. Shape is for Patterns driving a control."
+     ],
+     [
+      "Macros: Wreck, Morph, Mangle, Drown",
+      "0–100 % (0)",
+      "Each has two targets with depths (−100 to 100 %). Defaults are on the Ritual page above."
+     ],
+     [
+      "X/Y pad",
+      "X, Y 0–100 %",
+      "Drag to play, double-click to centre. Five destinations, each with a target, an axis (X, Y, X + Y) and a depth (−100 to 100 %)."
+     ],
+     [
+      "Master EQ: Low, Mid, High, Mid Frequency",
+      "−12 to +12 dB (0); 200–5000 Hz (1000)",
+      "Low shelf at 120 Hz, high shelf at 6 kHz and a mid bell. Drag the points in the EQ picture."
+     ],
+     [
+      "Pan, Width, L/R Link",
+      "−100 to 100 % (0); 0–200 % (100); on (on)",
+      "Moves or widens the whole Ritual after the ring. Link keeps left and right together for stereo-aware Invocations. Mix, Output and Ceiling are repeated here with level meters."
+     ],
+     [
+      "Tempo, Sync to Host",
+      "40–240 BPM (120); on / off (on)",
+      "The free tempo is used when Sync to Host is off. A strip shows the tempo, four beats and the bar."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "Conflux has **50 factory presets** (called Manifestations), starting with **Init** (an empty ring), plus your own saved ones. A preset holds the whole Ritual: places, dials, Bindings, Sigils, Macros and pad. Examples to start from: The Drowned Hours, Cathedral of Ash, Tape Funeral, Bell Foundry, Glass Ascension, Soft Choir Hall, Still Water."
+   ],
+   "bullets": [
+    "Start with two or three Invocations. Echo, Void and Veil already make a big space.",
+    "Reorder to change the sound: drag an Invocation to another place and listen.",
+    "Press ROLL until something interesting appears, then change the dials. Note the seed to come back to it.",
+    "Bind a slow Sigil (Whisper, Tide or Eclipse) to a Mix or Depth dial to make a static sound breathe.",
+    "If a Binding is on but silent, its partner Invocation is missing from the ring: it waits."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** stereo, 5.1 or 7.1 output with a mono, stereo, 5.1 or 7.1 input.",
+    "**Latency:** the limiter's look-ahead, plus up to 2 ms while Gate stands in the Ritual. The plugin reports it to the host.",
+    "**Tail:** the plugin asks the host for a tail of up to 12 seconds, for the Void, Echo and Aether.",
+    "**Automation:** most dials, switches and choices are automatable. Pattern steps, step sequences and Scribe curve points are saved but hidden from the host list. Lane Level (default 70 %), Neighbour Bleed (25 %) and Eclipse Gate (0 %) have no control in the window: they can only be set through the host's parameter list.",
+    "**Saved with the project:** every parameter (ring and lane places, Sigils, Patterns, Macros, pad, seed). Seeded parts repeat from the same start, and the same Divination seed gives the same Ritual.",
+    "**CPU:** only Invocations that stand in the Ritual run. Granular, shimmer and stretch cost the most.",
+    "**Sacraments** (fixed groups) exist in the code but are not reachable from the window. **Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Conflux is a modular effect for secret rites. Call up to eight of nineteen Invocations onto a ring (plus three in a parallel lane), let eight Sigils move their dials, and tie them together with 22 Bindings.",
+  "install": [
+   "Copy Conflux.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Conflux on a track or bus that carries audio."
+  ],
+  "quickstart": [
+   "Pick a preset from the chip at the top, or press ROLL for a Ritual built from the seed.",
+   "Click an Invocation in the Codex to call it onto the ring. Click a place to open its dials.",
+   "Drag a Sigil from the list onto a dial to make it move.",
+   "Set Mix, Output and Ceiling on card I.",
+   "Use the SIGILS, PERFORM and MASTER tabs for Patterns, Macros, the X/Y pad, EQ and tempo."
+  ],
+  "notes": [
+   "Free, no key needed. 50 factory presets, four pages (RITUAL, SIGILS, PERFORM, MASTER).",
+   "Sound travels clockwise round the ring, so order matters.",
+   "Many Invocations follow the host tempo (Echo, Orbit, Tremor, Stammer, Rend, Stillness and more).",
+   "Reports the limiter's look-ahead as latency (plus up to 2 ms with Gate) and asks for up to a 12 second tail."
+  ]
+ }
+}
