@@ -17,7 +17,7 @@ namespace
     const juce::Rectangle<float> occPanel    (802.0f, 416.0f, 124.0f, 144.0f);
     const juce::Rectangle<float> stripRect   (14.0f, 568.0f, 912.0f, 132.0f);
 
-    constexpr int kStripKnobs = 8;   // (Axis, Occupancy and Openness live in their panels only)
+    constexpr int kStripKnobs = 11;   // (Axis, Occupancy and Openness live in their panels only)
     constexpr float kKnobScale = 0.8f;
 
     void drawDisplay (juce::Graphics& g, juce::Rectangle<float> r)
@@ -383,6 +383,9 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
       kPre    ("PRE-DELAY",  " ms", 1, fab::blue),
       kOnset  ("ONSET",      " ms", 0, fab::blue),
       kTail   ("TAIL",       " dB", 1, fab::teal),
+      kDecay  ("DECAY",      " x",  2, fab::teal),
+      kBright ("BRIGHTNESS", "",    0, fab::teal),
+      kEndless("ENDLESS",    "",    2, fab::teal),
       kLow    ("LOW DECAY",  " x",  2, fab::teal),
       kHigh   ("HIGH DECAY", " x",  2, fab::teal),
       kMix    ("MIX",        " %",  0, fab::amber),
@@ -459,7 +462,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     rt.setTooltip ("Reverb time (how long the tail takes to fall by 60 dB) in the low, mid and high bands, along each axis, in the chamber and outside.");
     spk.setTooltip ("The tail in the seven speakers, live. The dry sound is not shown.");
 
-    for (auto* k : { &kSize, &kPre, &kOnset, &kTail, &kLow, &kHigh, &kMix, &kOut })
+    for (auto* k : { &kSize, &kPre, &kOnset, &kTail, &kDecay, &kBright, &kEndless, &kLow, &kHigh, &kMix, &kOut })
     {
         k->setScale (kKnobScale);
         addAndMakeVisible (*k);
@@ -486,6 +489,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     auto sl = [&] (const char* id, juce::Slider& c) { sliderAtts.push_back (std::make_unique<SliderAtt> (s, id, c)); };
     auto bt = [&] (const char* id, juce::Button& c) { buttonAtts.push_back (std::make_unique<ButtonAtt> (s, id, c)); };
     sl ("sizeScale", kSize); sl ("preDelayMs", kPre); sl ("onsetMs", kOnset); sl ("tailLevelDb", kTail);
+    sl ("decayMult", kDecay); sl ("brightness", kBright); sl ("endless", kEndless);
     sl ("lowDecayMult", kLow); sl ("highDecayMult", kHigh); sl ("mix", kMix); sl ("trimDb", kOut);
     sl ("openness", kOpen); sl ("axisAmount", kAxis); sl ("occupancy", kOcc);
     sl ("roomW", mW); sl ("roomD", mD); sl ("roomH", mH); sl ("sizeScale", mSize);
@@ -495,6 +499,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
 
     const std::pair<juce::Component*, const char*> helps[] = {
         { &kSize, "sizeScale" }, { &kPre, "preDelayMs" }, { &kOnset, "onsetMs" }, { &kTail, "tailLevelDb" },
+        { &kDecay, "decayMult" }, { &kBright, "brightness" }, { &kEndless, "endless" },
         { &kLow, "lowDecayMult" }, { &kHigh, "highDecayMult" },
         { &kMix, "mix" }, { &kOut, "trimDb" },
         { &kOpen, "openness" }, { &kAxis, "axisAmount" }, { &kOcc, "occupancy" },
@@ -509,6 +514,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     const hollow::Params d;
     kSize.setDoubleClickReturnValue (true, d.sizeScale);   kPre.setDoubleClickReturnValue (true, d.preDelayMs);
     kOnset.setDoubleClickReturnValue (true, d.onsetMs);    kTail.setDoubleClickReturnValue (true, d.tailLevelDb);
+    kDecay.setDoubleClickReturnValue (true, d.decayMult); kBright.setDoubleClickReturnValue (true, d.brightness); kEndless.setDoubleClickReturnValue (true, d.endless);
     kLow.setDoubleClickReturnValue (true, d.lowDecayMult); kHigh.setDoubleClickReturnValue (true, d.highDecayMult);
     kAxis.setDoubleClickReturnValue (true, d.axisAmount);
     kOcc.setDoubleClickReturnValue (true, d.occupancy);
@@ -684,7 +690,7 @@ void HollowAudioProcessorEditor::resized()
     // bottom strip
     {
         const float cell = stripRect.getWidth() / (float) kStripKnobs;
-        FabKnob* knobs[kStripKnobs] = { &kSize, &kPre, &kOnset, &kTail, &kLow, &kHigh, &kMix, &kOut };
+        FabKnob* knobs[kStripKnobs] = { &kSize, &kPre, &kOnset, &kTail, &kDecay, &kBright, &kEndless, &kLow, &kHigh, &kMix, &kOut };
         for (int i = 0; i < kStripKnobs; ++i)
             knobs[i]->setBounds ((int) std::round (stripRect.getX() + cell * (float) i), (int) stripRect.getY() + 30,
                                  (int) std::round (cell), (int) std::round (120.0f * kKnobScale));

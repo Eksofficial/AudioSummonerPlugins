@@ -60,11 +60,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.2.3 | Behemoth | 1.8.4 |
 | Loudmark | 1.4.0 | | |
 | Masonry | 1.6.2 | | |
-| Hollow | 1.3.4 | | |
+| Hollow | 1.4.0 | | |
 | Pan71 | 1.2.4 | Sieve | 1.6.3 |
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Hollow 1.4.0: cinematic overrides on top of the physical model (2026-11-13, not built or seen)
+- Three new controls in the bottom strip (the strip has 11 knobs now), all neutral at their defaults so every old room and session is unchanged: **DECAY** (0.25 to 4 x, the whole tail rings longer or shorter than the room says, like a reverb's decay dial), **BRIGHTNESS** (-100 to +100: darker = the highs die sooner and the lows ring on, brighter = the highs ring and the lows die sooner; the mid band is untouched) and **ENDLESS** (0 to 100 %: every decay up to 6 times longer and the 30 s cap lifts to 120 s, for a hall that never really ends). They multiply the physical reverb times, so the room, its materials, openings, anisotropy and the chamber still decide the shape. Low and High Decay stay as they were.
+- Offline (`tests/hollow_cinema_test.cpp`): defaults are bit-identical; Decay x0.5 and x2 scale all three bands exactly; Brightness at the ends moves the high and low reverb times the right ways with the mid unchanged; Endless is up to 120 s and a huge hard hall at the maximum is capped; the longest settings stay finite over 20 s. `hollow_test.cpp` and `hollow_new_test.cpp` still pass. Editor not compiled (no JUCE here). Please tell me which settings still do not behave like you expect from a film or a game.
 
 ### Quarrel 1.7.0: richer flybys and impacts (2026-11-13, not built or auditioned yet)
 - **Flybys**: the whistle of an arrow, bolt, spear and star is now turbulent (its pitch wanders a little, its level flutters in gusts, it has an overtone, and it lifts with the speed) instead of a steady sine; arrows and bolts get a fast shallow fletching buzz; a bullet gets a thin falling zip riding on its hiss. Spell Bolt, Axe and Fireball keep their old voices.

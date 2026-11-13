@@ -142,6 +142,10 @@ struct Params
     float axisAmount = 0.5f;         // 0..1 isotropic -> fully axis-weighted
     float lowDecayMult = 1.0f;       // 0.25..4 RT multiplier below 250 Hz
     float highDecayMult = 1.0f;      // 0.25..4 RT multiplier above 4 kHz
+    // 1.4: cinematic overrides on top of the physical model (all neutral at their defaults)
+    float decayMult = 1.0f;          // 0.25..4 RT multiplier for the whole tail, whatever the walls say
+    float brightness = 0.0f;         // -100..100: darker (highs die sooner, lows ring) .. brighter (highs ring, lows die sooner)
+    float endless = 0.0f;            // 0..1: stretches every decay up to 6x and lifts the 30 s cap to 120 s
     float preDelayMs = 10.0f;        // 0..500 ms
     float onsetMs = 40.0f;           // 0..300 ms tail fade-in after the pre-delay
     int   stereoIn = 0;              // 0: (L+R)/2 mono feed. 1: L and R feed different lines
@@ -592,6 +596,9 @@ public:
         q.axisAmount = fin (q.axisAmount, 0.5f, 0.f, 1.f);
         q.lowDecayMult = fin (q.lowDecayMult, 1.f, 0.25f, 4.f);
         q.highDecayMult = fin (q.highDecayMult, 1.f, 0.25f, 4.f);
+        q.decayMult = fin (q.decayMult, 1.f, 0.25f, 4.f);
+        q.brightness = fin (q.brightness, 0.f, -100.f, 100.f);
+        q.endless = fin (q.endless, 0.f, 0.f, 1.f);
         q.preDelayMs = fin (q.preDelayMs, 10.f, 0.f, 500.f);
         q.onsetMs = fin (q.onsetMs, 40.f, 0.f, 300.f);
         q.stereoIn = q.stereoIn ? 1 : 0;
@@ -798,7 +805,11 @@ private:
                 alpha[s][b] = s < 4 ? (1.f - fOpen) * a0 + fOpen : a0;
             }
 
-        const float mult[3] = { p_.lowDecayMult, 1.f, p_.highDecayMult };
+        // 1.4: the cinematic overrides (decayMult, brightness, endless) multiply the physical RT; at their defaults nothing changes
+        const float br = p_.brightness * 0.01f, endlessK = 1.f + 5.f * p_.endless, rtCap = 30.f + 90.f * p_.endless;
+        const float mult[3] = { p_.lowDecayMult * p_.decayMult * endlessK * std::pow (2.f, -1.0f * br),
+                                p_.decayMult * endlessK,
+                                p_.highDecayMult * p_.decayMult * endlessK * std::pow (2.f, 1.5f * br) };
         float rate[3], Amid = 1.f, lossMid = 0.f;
         for (int b = 0; b < 3; ++b)
         {
@@ -806,7 +817,7 @@ private:
             for (int s = 0; s < 6; ++s) A += area[s] * alpha[s][b];
             const float ab = std::min (A / S, 0.98f);
             const float loss = c / (4.f * V) * (-S * std::log (1.f - ab));
-            const float rt = std::clamp (kLn60 / (loss + c * kAirM[b]) * mult[b], 0.05f, 30.f);
+            const float rt = std::clamp (kLn60 / (loss + c * kAirM[b]) * mult[b], 0.05f, rtCap);
             rate[b] = kLn60 / rt;
             mo_.rt60[b] = rt;
             if (b == 1) { Amid = A; lossMid = loss; }

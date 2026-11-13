@@ -221,7 +221,7 @@ private:
     SpeakerView spk;
 
     // bottom strip (small) and the big feature knobs
-    FabKnob kSize, kPre, kOnset, kTail, kLow, kHigh, kMix, kOut;
+    FabKnob kSize, kPre, kOnset, kTail, kDecay, kBright, kEndless, kLow, kHigh, kMix, kOut;
     FabKnob kOpen, kAxis, kOcc;
     HlMiniSlider mW, mD, mH, mSize;
     HlMiniSlider mCSize, mCDecay, mDoorway, mCLevel;

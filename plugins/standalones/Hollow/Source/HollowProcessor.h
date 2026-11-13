@@ -21,6 +21,7 @@ namespace hp
         TailLevel, LfeSend, Trim,
         Mix, Preview,
         SourceRoom,
+        Decay, Bright, Endless,   // 1.4: cinematic overrides
         Count
     };
 
@@ -32,7 +33,8 @@ namespace hp
         "axisAmount", "lowDecayMult", "highDecayMult", "preDelayMs", "onsetMs", "stereoIn",
         "tailLevelDb", "lfeSend", "trimDb",
         "mix", "preview",
-        "sourceRoom"
+        "sourceRoom",
+        "decayMult", "brightness", "endless"
     };
 }
 

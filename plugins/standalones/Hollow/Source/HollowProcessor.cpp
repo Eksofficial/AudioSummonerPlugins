@@ -229,6 +229,9 @@ juce::String HollowAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "axisAmount")  return "ANISOTROPY: how much the room's shape matters. 0 is a perfectly even, diffuse room. Higher, each direction rings on its own: a long corridor rings front and back, a wide room rings left and right, a tall tower rings high and low. The X, Y, Z numbers show the share of each direction.";
     if (id == "lowDecayMult") return "Makes the lows (below 250 Hz) ring longer (above 1) or shorter (below 1) than the walls say.";
     if (id == "highDecayMult") return "Makes the highs (above 4 kHz) ring longer (above 1) or shorter (below 1) than the walls say.";
+    if (id == "decayMult")   return "DECAY: makes the whole tail ring longer (above 1) or shorter (below 1) than the room and its walls say, like turning a reverb's decay dial. 1 is the physical room.";
+    if (id == "brightness")  return "BRIGHTNESS: darker to the left (the highs die sooner, the lows ring on), brighter to the right (the highs ring, the lows die sooner). 0 is what the walls say.";
+    if (id == "endless")     return "ENDLESS: stretches every decay up to six times and lets it ring for up to two minutes. For a hall that never really ends. 0 is off.";
     if (id == "preDelayMs")  return "Time before the tail starts, in ms. A longer pre-delay keeps the dry sound clear of the tail.";
     if (id == "onsetMs")     return "How long the tail takes to build up after the pre-delay, in ms. 0 starts at once; a long onset swells in.";
     if (id == "stereoIn")    return "Off: left and right are mixed into one source feeding the tail. On: left and right feed different parts of the tail, which keeps a wide stereo image.";
@@ -309,6 +312,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout HollowAudioProcessor::create
     addF (hp::Axis, "Axis Amount", 0.0f, 1.0f, 0.01f, d.axisAmount, "");
     addF (hp::LowDecay, "Low Decay", 0.25f, 4.0f, 0.01f, d.lowDecayMult, "x", 1.0f);
     addF (hp::HighDecay, "High Decay", 0.25f, 4.0f, 0.01f, d.highDecayMult, "x", 1.0f);
+    addF (hp::Decay, "Decay", 0.25f, 4.0f, 0.01f, d.decayMult, "x", 1.0f);
+    addF (hp::Bright, "Brightness", -100.0f, 100.0f, 1.0f, d.brightness, "");
+    addF (hp::Endless, "Endless", 0.0f, 1.0f, 0.01f, d.endless, "");
     addF (hp::PreDelay, "Pre-delay", 0.0f, 500.0f, 0.1f, d.preDelayMs, "ms", 60.0f);
     addF (hp::Onset, "Onset", 0.0f, 300.0f, 0.1f, d.onsetMs, "ms", 60.0f);
     addB (hp::StereoIn, "Stereo Input", d.stereoIn != 0);
@@ -364,6 +370,7 @@ hollow::Params HollowAudioProcessor::readParams() const
     p.chamberOn = n (hp::ChamberOn); p.chamberSize = f (hp::ChamberSize); p.chamberMaterial = n (hp::ChamberMat);
     p.chamberDecay = f (hp::ChamberDecay); p.doorway = f (hp::Doorway); p.chamberLevelDb = f (hp::ChamberLevel);
     p.axisAmount = f (hp::Axis); p.lowDecayMult = f (hp::LowDecay); p.highDecayMult = f (hp::HighDecay);
+    p.decayMult = f (hp::Decay); p.brightness = f (hp::Bright); p.endless = f (hp::Endless);
     p.sourceChamber = n (hp::SourceRoom); p.preDelayMs = f (hp::PreDelay); p.onsetMs = f (hp::Onset); p.stereoIn = n (hp::StereoIn);
     p.tailLevelDb = f (hp::TailLevel); p.lfeSend = f (hp::LfeSend);
     p.trimDb = 0.0f;   // the output trim is applied here, to dry and tail together

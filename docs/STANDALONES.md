@@ -27,7 +27,7 @@ The late tail of the same room (wet-only, 2 in / 8 out, free). Decay time per ba
 - **Openings**: **Openness** (doors and windows) shortens the room's decay and fades in an exterior tail (Courtyard, Canyon, Forest, Open air); **Open speed** slews it so automation does not click.
 - **Anisotropy**: decay differs along x, y and z, so in a long corridor the tail rings front to back and little side to side (Axis amount blends this in).
 - **Occupancy**: people and furniture add absorption.
-Also Size, Pre-delay, **Onset** (the tail fades in after Masonry's early reflections), Tail level, low / high decay tilt, LFE send, Mix. The energy-decay-curve display shows the double slope. The eight outputs are decorrelated with velvet noise (correlation under 0.2). Use Masonry for the early reflections and Hollow for the tail; **USE LAST ROOM** in either loads the room the other saved.
+Also (1.4, cinematic overrides, all neutral by default): **Decay** (x0.25 to x4 on the whole tail), **Brightness** (darker to brighter tail) and **Endless** (decays up to 6x longer, up to 120 s). Also Size, Pre-delay, **Onset** (the tail fades in after Masonry's early reflections), Tail level, low / high decay tilt, LFE send, Mix. The energy-decay-curve display shows the double slope. The eight outputs are decorrelated with velvet noise (correlation under 0.2). Use Masonry for the early reflections and Hollow for the tail; **USE LAST ROOM** in either loads the room the other saved.
 Engine: `HollowDsp.h` (namespace `hollow`); room file: `Common/Source/SummonerKit/SkRoom.h` (`AudioSummonerRoom 1`, `key=value` lines, materials by name). Tests: `tests/hollow_test.cpp`, `tests/room_test.cpp`.
 
 ## Pan71
