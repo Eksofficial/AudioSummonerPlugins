@@ -60,6 +60,7 @@ namespace
         "(quiet debris drains away). HEAT adds grit without adding volume; SIZZLE adds air to the highs. The ceiling holds the top.\n\n"
         "LIQUID is what fills the vessel and decides how everything moves and breathes: Font (quick, clean), Chrism (smooth), Mead (thick glue), Quicksilver (hard and instant), "
         "Elixir (light and quick), Ichor (narrow spikes) and Pitch (barely moves).\n\n"
+        "REMOVE / ADD is one control for the direction: left takes things away (tames what is too loud, drains debris, a little squash), right adds them (emphasizes, lifts the quiet bands, loudness and air). The middle does nothing.\n\n"
         "STORM pushes everything at once, and the sound's changes whip up waves on the surface.\n\n"
         "Play it by hand: drag in the water to pour, hold Shift to scoop, hold Alt (or right-drag) to stir, double-click to level it. "
         "Walls split the vessel into buckets that keep their own level; set them in the settings.";
@@ -252,10 +253,11 @@ VesselEditor::VesselEditor (VesselProcessor& p)
 {
     setStage (stage);
 
-    static const struct { int param; const char* label; } d[10] = {
+    static const struct { int param; const char* label; } d[11] = {
         { pAmount, "Tone" }, { pFocus, "Focus" }, { pLiquid, "Liquid" }, { pLoudness, "Loudness" }, { pSquash, "Squash" },
-        { pSplash, "Splash" }, { pPool, "Pool" }, { pHush, "Hush" }, { pHeat, "Heat" }, { pStorm, "Storm" } };
-    for (int i = 0; i < 10; ++i) dials[(size_t) i] = node (d[i].param, d[i].label, 36.0f * (float) i);
+        { pSplash, "Splash" }, { pPool, "Pool" }, { pHush, "Hush" }, { pHeat, "Heat" }, { pStorm, "Storm" },
+        { pTake, "Remove / Add" } };   // 1.5: the master: left removes, right adds
+    for (int i = 0; i < 11; ++i) dials[(size_t) i] = node (d[i].param, d[i].label, (360.0f / 11.0f) * (float) i);
 
     hearButton = button ("HEAR CHANGE", [this]
     {

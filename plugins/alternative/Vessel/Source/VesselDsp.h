@@ -92,14 +92,17 @@ namespace vsl
 
             // Storm pushes everything toward its limit
             const double S = prm[pStorm] * 0.01; storm = S;
-            amount = clampd (prm[pAmount] * 0.01 * (1.0 + 1.5 * S), -1.0, 1.0);
+            // Remove / Add (1.5): -1 removes (tame, hush, a little squash), +1 adds (emphasize, lift, loudness, air); 0 changes nothing
+            const double K = prm[pTake] * 0.01, kr = K < 0.0 ? -K : 0.0, ka = K > 0.0 ? K : 0.0;
+            amount = clampd ((prm[pAmount] + 85.0 * K) * 0.01 * (1.0 + 1.5 * S), -1.0, 1.0);
             focus = prm[pFocus] * 0.01; thr = prm[pThreshold];
             range = prm[pRange] + 6.0 * S;
             const double sp = prm[pSpeed] * 0.01; speed = sp + (1.0 - sp) * 0.5 * S;
             dampScale = lq.dampMul * (1.0 - 0.6 * S); c2Scale = lq.c2Mul; speedScale = lq.speedMul;
-            lift = prm[pLift] > 0.5f; rim = prm[pWallHeight] * 0.01; leak = prm[pWallLeak] * 0.01;
+            lift = prm[pLift] > 0.5f || ka > 0.3; rim = prm[pWallHeight] * 0.01; leak = prm[pWallLeak] * 0.01;
 
-            const double ld = prm[pLoudness] * 0.01, sq = prm[pSquash] * 0.01, ht = prm[pHeat] * 0.01, sz = prm[pSizzle] * 0.01;
+            const double ld = clampd (prm[pLoudness] * 0.01 + 0.45 * ka, 0.0, 1.0), sq = clampd (prm[pSquash] * 0.01 + 0.2 * kr, 0.0, 1.0), ht = prm[pHeat] * 0.01,
+                         sz = clampd (prm[pSizzle] * 0.01 + 0.25 * ka, 0.0, 1.0);
             loud = ld + (1.0 - ld) * 0.5 * S;
             squash = sq + (1.0 - sq) * 0.6 * S;
             heat = ht + (1.0 - ht) * 0.7 * S;
@@ -107,7 +110,7 @@ namespace vsl
             style = std::max (0, std::min (2, (int) std::lround (prm[pHeatStyle])));
             heatT = 1.0 / (1.0 + 3.0 * heat);
             makeup = 1.0 + kMakeup[style] * heat;
-            splash = prm[pSplash] * 0.01; pool = prm[pPool] * 0.01; hush = prm[pHush] * 0.01;
+            splash = prm[pSplash] * 0.01; pool = prm[pPool] * 0.01; hush = clampd (prm[pHush] * 0.01 + 0.6 * kr, 0.0, 1.0);
             thrDyn = prm[pDynThresh];
             ratio = 1.0 + squash * 9.0;
             for (int z = 0; z < 3; ++z)

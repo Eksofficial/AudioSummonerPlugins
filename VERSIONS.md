@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.5.2 |
 | | | Undercroft | 1.5.0 |
 | | | Conflux | 1.11.2 |
-| | | Vessel | 1.4.2 |
+| | | Vessel | 1.5.0 |
 | DownmixCheck | 1.2.3 | Behemoth | 1.8.4 |
 | Loudmark | 1.4.0 | | |
 | Masonry | 1.6.2 | | |
@@ -65,6 +65,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Vessel 1.5.0: Remove / Add master control (2026-11-13, not built or seen)
+- One bipolar **Remove / Add** (-100 to +100 %, default 0, an 11th dial on the ring and a parameter): **left removes** (Tone leans toward Tame by up to 85 points, Hush +60 %, Squash +20 %), **right adds** (Tone leans toward Emphasize by up to 85, Lift Cool Bands switches on past +30, Loudness +45 %, Sizzle +25 %). 0 changes nothing: the output is bit-identical to 1.4.2 with the same settings. It works on top of the other controls. Two presets: Take Away, Give Life.
+- Test `tests/t_take.cpp`: 0 is exact; on pink noise with a standing-out 1 kHz tone, -100 drains the tone by 4 dB and +100 fills it by 12 dB and is 2 dB louder overall; -50 sits between; silence stays silent. `t_vsl.cpp` still passes. Editor not compiled (no JUCE here).
 
 ### Harbinger 1.12.4, patch: CLEAR SOUND button and a clearer timeline (2026-11-13, not built or seen)
 - A visible **CLEAR SOUND** button joins the action column (AUDITION, ARM INPUT, CLEAR SOUND, NEW SEED, the drag chip, STEMS); it removes the sound you recorded or loaded and is dimmed when there is none. (The gear's FORGET SOUND is still there.)

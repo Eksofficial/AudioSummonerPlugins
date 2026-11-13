@@ -48,6 +48,6 @@ private:
 
     VesselProcessor& typed;
     VesselStage stage;
-    std::array<sk::rite::Node*, 10> dials {};
+    std::array<sk::rite::Node*, 11> dials {};
     sk::rite::RiteButton* hearButton = nullptr;
 };

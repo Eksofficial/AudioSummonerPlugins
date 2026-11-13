@@ -16,6 +16,7 @@ namespace vsl
         pLoudness, pSquash, pDynThresh, pSplash, pPool, pHush, pLow, pMid, pHigh,
         // Finish
         pHeat, pHeatStyle, pSizzle, pStorm, pMix, pOutput, pCeiling, pListen,
+        pTake,   // 1.5: the master Remove <-> Add
         kNumParams
     };
 
@@ -83,6 +84,7 @@ namespace vsl
         sk::cont   ("output",    "Output",      -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",   "Ceiling",     -12.0f, 0.0f, 0.1f, -0.3f, 1, "dB"),
         sk::toggle ("listen",    "Hear Change", false),
+        sk::cont   ("take",      "Remove / Add", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -109,6 +111,9 @@ namespace vsl
             { "The Pitch",                 { { pAmount, -50 }, { pFocus, 40 }, { pSquash, 30 }, { pLiquid, 6 }, { pSpeed, 10 } } },
             { "Storm Front",             { { pAmount, 20 }, { pStorm, 55 }, { pLiquid, 0 }, { pLoudness, 25 }, { pSquash, 25 } } },
             { "The Vessel Overflows",              { { pAmount, 0 }, { pStorm, 100 }, { pLiquid, 3 }, { pHeat, 20 } } },
+            // the master Remove / Add on its own
+            { "Take Away",               { { pAmount, 0 }, { pTake, -60 }, { pFocus, 70 }, { pLiquid, 1 } } },
+            { "Give Life",               { { pAmount, 0 }, { pTake, 55 }, { pFocus, 55 }, { pLiquid, 4 }, { pSpeed, 40 } } },
         };
         return p;
     }
@@ -145,6 +150,7 @@ namespace vsl
             case pOutput: return "Output level.";
             case pCeiling: return "The highest the output may go (a soft clip that is transparent below about 90% of it).";
             case pListen: return "Plays only what Vessel adds or removes (processed minus original).";
+            case pTake: return "One control for the direction: left REMOVES (tames loud bands, drains quiet debris, a little squash), right ADDS (emphasizes what stands out, lifts quiet bands, adds loudness and air). 0 is neutral. It works on top of the other controls.";
             default: return "";
         }
     }
