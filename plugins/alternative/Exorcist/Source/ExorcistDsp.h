@@ -324,7 +324,7 @@ namespace exo
             cPkDecay = std::exp (-1.0 / (0.03 * sr));
             sinceVoicedMin = std::max (1, (int) std::lround (0.08 / hopSec));
             breathMinFrames = std::max (2, (int) std::lround (0.12 / hopSec));
-            humGateFrames = (int) std::lround (0.2 / hopSec); presOnFrames = (int) std::lround (0.5 / hopSec); presOffFrames = (int) std::lround (1.0 / hopSec);
+            humGateFrames = (int) std::lround (0.2 / hopSec); presOnFrames = (int) std::lround (0.25 / hopSec); presOffFrames = (int) std::lround (1.0 / hopSec);
             rampStep = 1.0 / (0.02 * sr);
             goC = 1.0 - std::exp (-1.0 / (0.01 * sr));
             hdC = 1.0 - std::exp (-1.0 / (0.07 * sr));
@@ -905,7 +905,7 @@ namespace exo
                 if (F.plosX <= 0.0) lfAvgDb = lfAvgDb < -119.0 ? F.lfDb : lfAvgDb + 0.1 * (F.lfDb - lfAvgDb);
             }
             F.breathCand = vt->breathOn && slValid && ! F.voiced && F.ps < vt->voicedThr
-                        && F.E > F.floorE * 3.98 && F.Edb < sl + vt->breathRelDb
+                        && F.E > F.floorE * 2.0 && F.Edb < sl + vt->breathRelDb
                         && F.hfDb < F.brbDb - 3.0 && brE > 0.4 * F.E && sinceVoiced >= sinceVoicedMin;
 
             // 3. noise profile: a tracker that follows the noise where the frame looks like noise, held
