@@ -283,8 +283,7 @@ static Result run (const std::vector<Sig>& in, const std::vector<float>& p, doub
             r.verdict = keeper.update (r.view, p.data(), 0.1);
         }
     }
-    r.cpu = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / (total / sr);
-    d->fillView (r.view);
+    r.cpu = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / (total / sr);   // r.view is the one the last verdict saw
     (void) fixP;
     return r;
 }

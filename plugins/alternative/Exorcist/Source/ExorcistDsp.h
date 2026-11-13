@@ -280,8 +280,9 @@ namespace exo
             LAl = (int) std::lround (0.002 * sr);
             ND = N + D * H;
             latency = LAc + ND + LAl;
-            clkMaxLen = (int) std::lround (0.002 * sr);
+            clkMaxLen = (int) std::lround (0.0015 * sr);   // longest click; with pre, post and 28 samples after it fits in LAc
             clkPre = std::max (2, (int) std::lround (0.0003 * sr));
+            clkPost = std::max (4, (int) std::lround (0.00025 * sr));
             fft.init (N);
             win.assign ((size_t) N, 0.0);
             for (int n = 0; n < N; ++n) win[(size_t) n] = std::sqrt (0.5 - 0.5 * std::cos (2 * kPi * n / N));
@@ -567,7 +568,7 @@ namespace exo
             const VoiceType& t = kVoiceTypes[voiceType];
             vt = &t;
             auto bin = [this] (double f) { return std::clamp ((int) std::lround (f * N / sr), 0, K - 1); };
-            bE0 = bin (100.0); bE1 = bin (std::min (10000.0, 0.45 * sr));
+            bE0 = bin (100.0); bE1 = bin (std::min (10000.0, 0.45 * sr)); bF0 = bin (300.0);
             bLf0 = bin (20.0); bLf1 = std::max (bLf0, bin (t.plosHz));
             bMid0 = bin (300.0); bMid1 = bin (3000.0);
             bEss0 = bin (t.essHz / 1.7); bEss1 = bin (std::min (t.essHz * 1.7, 0.45 * sr));
@@ -624,7 +625,7 @@ namespace exo
             decInB.reset(); decOut.reset();
             Ls = Lt = -120.0; evInit = false;
             lfAvgDb = -120.0;
-            floorOutDb = -120.0;
+            floorOutDb = -120.0; floorOutP = 0.0;
         }
 
         void resetAudioState()
@@ -704,7 +705,7 @@ namespace exo
                 if (a < std::max (3.0 * cMF, 0.05 * cPeak)) ++cBelow; else cBelow = 0;
                 if (cBelow >= 16)
                 {
-                    const long long end = now - 16 + 6;
+                    const long long end = now - 16 + clkPost;
                     const double ratio = std::min (cPeak / cMF, cPeak / (kClickPeakK * cPkF + 1e-30));
                     const double Kr = Ka * (1.5 - 0.6 * clickAmt);
                     const bool fix = clickAmt > 0.0 && ratio >= Kr && nRep < 8;
@@ -727,7 +728,7 @@ namespace exo
         void repair (const Rep& r)
         {
             const int len = (int) (r.b - r.a);
-            if (len <= 0 || len > clkMaxLen + 16) return;
+            if (len <= 0 || len > clkMaxLen + clkPre + clkPost || r.at - r.a >= LAc) return;
             constexpr int P = 24;
             const int L = arCtx, R = P + 4, tot = L + len + R;
             if (tot > (int) arBuf.size()) return;
@@ -746,13 +747,13 @@ namespace exo
                 };
                 if (peakCtx < 1e-9) { linear(); continue; }
                 // over loud speech an AR guess can miss a glottal pulse: there the click's high band is
-                // cut instead (a linear-phase low-pass at 3 kHz over the gap, faded in and out)
+                // cut instead (a zero-phase low-pass at 3 kHz over the gap, faded in and out)
                 double ctx = 0; for (int i = 0; i < L; ++i) ctx += buf[i] * buf[i];
                 ctx = std::sqrt (ctx / L);
                 if (ctx > 0.1 * r.peak)
                 {
                     // zero-phase 4th-order low-pass (forward, then backward over an odd reflection of the end)
-                    const int pad = 64, T = tot + pad, ramp = std::min (6, len / 3);
+                    const int pad = 64, T = tot + pad, ramp = std::min (4, len / 4);
                     for (int i = 0; i < tot; ++i) f[i] = buf[i];
                     for (int k = 1; k <= pad; ++k) f[tot - 1 + k] = 2.0 * buf[tot - 1] - buf[std::max (0, tot - 1 - k)];
                     Bq q1 = lpA, q2 = lpB;
@@ -1187,7 +1188,7 @@ namespace exo
             if (pgr < 1e-6) pgr = 0.0;
 
             // total gain, applied to every pair (real, symmetric: the pair stays separable)
-            double eOut = 0, eRt = 0, nRt = 0, nrSum = 0, roomSum = 0; int nrN = 0;
+            double eOut = 0, eFl = 0, eRt = 0, nRt = 0, nrSum = 0, roomSum = 0; int nrN = 0;
             const int b200 = std::clamp ((int) std::lround (200.0 * N / sr), 0, K - 1), b8k = std::clamp ((int) std::lround (8000.0 * N / sr), 0, K - 1);
             for (int k = 0; k < K; ++k)
             {
@@ -1195,6 +1196,7 @@ namespace exo
                 const double g = tot > 0.0 ? std::pow (10.0, -tot / 20.0) : 1.0;
                 G[(size_t) k] = g;
                 if (k >= bE0 && k <= bE1) eOut += Pu[k] * g * g;
+                if (k >= bF0 && k <= bE1) eFl += Pu[k] * g * g;
                 if (k >= bRt0 && k <= bRt1) { eRt += Pu[k] * g * g; nRt += Nz[(size_t) k] * g * g; }
                 if (k >= b200 && k <= b8k) { nrSum += nrRed[(size_t) k]; roomSum += roomRed[(size_t) k]; ++nrN; }
             }
@@ -1237,7 +1239,7 @@ namespace exo
             evLin = evGainDb == 0.0 ? 1.0 : std::pow (10.0, evGainDb / 20.0);
 
             // ANALYSIS of frame u
-            analyseFrame (F, eoDb, cN * eRt, cN * nRt);
+            analyseFrame (F, eoDb, cN * eFl, cN * eRt, cN * nRt);
             View& v = an.v;
             v.meter[mHum] = (float) (v.humNotched > 0 ? depthDb : 0.0);
             v.meter[mHiss] = nrN ? (float) (nrSum / nrN) : 0.0f;
@@ -1251,11 +1253,18 @@ namespace exo
             v.meter[mClicks] = (float) repairsRecent;
         }
 
-        void analyseFrame (const Feat& F, double eoDb, double eRt, double nRt)
+        void analyseFrame (const Feat& F, double eoDb, double eFl, double eRt, double nRt)
         {
             View& v = an.v;
-            const double outDb = eoDb + 20.0 * std::log10 (std::max (1e-9, go * evLin));
-            if (F.quiet && noiseFrames > 10) floorOutDb = floorOutDb < -119.0 ? outDb : floorOutDb + 0.05 * (outDb - floorOutDb);
+            const double gdb = 20.0 * std::log10 (std::max (1e-9, go * evLin));
+            const double outDb = eoDb + gdb;
+            // the hiss floor (300 Hz..10 kHz, so hum is judged on its own), averaged as power over quiet frames
+            if (F.quiet && noiseFrames > 10)
+            {
+                const double pw = eFl * std::pow (10.0, gdb / 10.0);
+                floorOutP = floorOutP <= 0.0 ? pw : floorOutP + 0.02 * (pw - floorOutP);
+                floorOutDb = dbp (floorOutP);
+            }
             if (noiseFrames > 0) decOut.push (dbp (eRt), dbp (nRt), hopSec);
 
             // harsh S
@@ -1305,7 +1314,7 @@ namespace exo
                 }
             }
 
-            v.floorInDb = (float) F.floorDb;
+            v.floorInDb = (float) dbp (bandE (Nz.data(), bF0, bE1));
             v.floorOutDb = (float) floorOutDb;
             v.speechDb = slValid ? (float) sl : -120.0f;
             const double rtI = decInB.rt();
@@ -1352,7 +1361,7 @@ namespace exo
 
         double sr = 48000.0, hopSec = 256.0 / 48000.0, cN = 1.0;
         int N = 1024, H = 256, K = 513, LAc = 144, LAl = 96, ND = 1536, latency = 1776;
-        int clkMaxLen = 96, clkPre = 14;
+        int clkMaxLen = 96, clkPre = 14, clkPost = 12;
         Fft fft;
         std::vector<double> win;
         int rawMask = 0, clkMask = 0, dryMask = 0, limMask = 0;
@@ -1376,7 +1385,7 @@ namespace exo
         int mains = 0, humHarm = 8, voiceType = 0;
         bool natural = true, roomEarly = false, listen = false, bandsReady = false;
         const VoiceType* vt = &kVoiceTypes[0];
-        int bE0 = 0, bE1 = 0, bLf0 = 0, bLf1 = 0, bMid0 = 0, bMid1 = 0, bEss0 = 0, bEss1 = 0, bBr0 = 0, bBr1 = 0, bHf0 = 0, bHf1 = 0, bRt0 = 0, bRt1 = 0;
+        int bE0 = 0, bE1 = 0, bF0 = 0, bLf0 = 0, bLf1 = 0, bMid0 = 0, bMid1 = 0, bEss0 = 0, bEss1 = 0, bBr0 = 0, bBr1 = 0, bHf0 = 0, bHf1 = 0, bRt0 = 0, bRt1 = 0;
         int bandLo[4] = {}, bandHi[4] = {};
 
         // smoothing state
@@ -1402,7 +1411,7 @@ namespace exo
         // detectors
         Voicing voicing;
         Feat feat[8];
-        double sl = -120.0, peakRecent = -120.0, lfAvgDb = -120.0, floorOutDb = -120.0;
+        double sl = -120.0, peakRecent = -120.0, lfAvgDb = -120.0, floorOutDb = -120.0, floorOutP = 0.0;
         bool slValid = false;
         int sinceVoiced = 1000, sinceActive = 1000, sinceVoicedMin = 15, breathMinFrames = 22, presOnFrames = 94, presOffFrames = 188, humGateFrames = 38;
         Decay decIn[4], decInB, decOut;
