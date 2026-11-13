@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.5.3 |
 | Legion | 2.9.0 | Corruption | 1.6.2 |
 | Inferno | 1.6.0 | Congregation | 1.7.2 |
-| Liturgy | 1.5.3 | Ono | 1.5.2 |
+| Liturgy | 1.6.0 | Ono | 1.5.2 |
 | Harbinger | 1.12.4 | Grindstone | 1.5.2 |
 | | | Tongues | 1.5.2 |
 | | | Ouroboros | 1.7.0 |
@@ -65,6 +65,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Liturgy 1.6.0: voice types and Might (2026-11-13, not built or seen)
+- **Voice Type** (Any, Low Voice, High Voice, Child / Falsetto, Whisper): moves the 20 vocoder bands to suit the speaker (Low reaches down to 55 Hz, Child starts at 170 Hz and reaches 10.5 kHz), adds breath to the carrier and lowers the gate for Whisper. Any is the old layout.
+- **Might** (0 to 100): the kit's Slam stage (three-band squash, punch, crunch, push) on the machine voice only, plus more sub weight. Level stays matched to the input. 0 is off.
+- All 16 old presets render bit-identical (hash check); 5 new presets. Tests: `tests/t_voice_might.cpp` (no NaN, live switching safe). Editor: Voice row in THE NOTE, Might row in THE METAL; syntax not compiled. Needs your ears on a deep male, a female, a child and a whisper.
 
 ### Legion 2.9.0, Siegecraft 1.15.0: less writing on the map, and a map you can blow up (2026-11-13, not built or seen)
 - **Much less text on the plate.** The distance labels, the legend, the foe's two-line label, the campaign strip's names, the pace and place line, the hint boxes, the walk and tide box (Legion) and the TIDE, DRUMS, HORNS, ROAR words and the hint sentence (Siegecraft) now show only when the map is blown up. Small, Legion keeps the scene name, the listening note and a one-line "no sounds yet" note; Siegecraft keeps the caption, the wave phase, the Fury gauge and "No sounds yet: click to load."

@@ -11,6 +11,8 @@ A deep, cold machine voice for games and film: ancient machine intelligences, in
 - Editor (1.1.0): map of a centre gear (AWAKE) with four small gears and twelve vocoder-band bars; pages VOICE, CANT, GLITCH, DEPTH, CHAMBER, OUTPUT.
 - Engine trims are set by RMS, not by ear.
 
+**1.6:** *Voice Type* retunes the vocoder bands for low, high, child and whispered voices (Any is the original). *Might* adds the kit Slam stage and sub weight to the machine voice only.
+
 ## Harbinger - rise and impact
 Makes the rise and the impact for trailers, games and film. One render is Build, an optional Pre-hit gap, the Hit and the Tail; the hit lands exactly at **Length** (seconds, or bars of the host tempo).
 - Ring: Character (Cinematic, Horror, Fantasy, Sci-fi, Epic Drums, Bass Drop), Length, Intensity, Weight, Tail, Spread. Drawer: Brightness, Pre-hit gap, Length unit and Bars, Own sound (ARM INPUT or a dropped file layered into the hit), File format, Start with host, Output, Ceiling, NEW SEED.

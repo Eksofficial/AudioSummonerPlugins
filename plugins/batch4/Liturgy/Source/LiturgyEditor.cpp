@@ -531,6 +531,7 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     dial (0, pIntone, "Intone", 62);
     row (0, pRoot);
     row (0, pOctave);
+    row (0, pVoice, "Voice");
 
     wideCard (0, "THE CHANT", "voices on one note", art (1));
     dial (0, pVocoder, "Vocoder", 46);
@@ -548,6 +549,7 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     dial (0, pMetal, "Metal", 62);
     row (0, pDepth);
     row (0, pCrush);
+    row (0, pMight);
 
     wideCard (0, "THE GLITCH", "the data tears", art (4));
     dial (0, pGlitch, "Glitch", 62);

@@ -24,6 +24,7 @@
 // engine allocates nothing in process(), and one seed always gives the same
 // sound.
 
+#include "SkSlam.h"
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkDelta.h"
@@ -141,14 +142,9 @@ namespace ltg
             spatial.place (panL, -0.4, 0.0, 1.0, 0.0);
             spatial.place (panR, 0.4, 0.0, 0.0, 1.0);
 
-            for (int b = 0; b < kBands; ++b)
-            {
-                fc[(size_t) b] = 70.0 * std::pow (8500.0 / 70.0, (double) b / (double) (kBands - 1));
-                anBp[(size_t) b].bandpass (sr, fc[(size_t) b], 4.5);
-                for (int c = 0; c < 2; ++c) carBp[(size_t) c][(size_t) b].bandpass (sr, fc[(size_t) b], 4.5);
-                bandEnv[(size_t) b].set (sr, 0.003, 0.03);
-                wn[(size_t) b] = 0.65 * ss (3500.0, 6500.0, fc[(size_t) b]);
-            }
+            tuneBands (0);
+            for (int b = 0; b < kBands; ++b) bandEnv[(size_t) b].set (sr, 0.003, 0.03);
+            slam.prepare (sr);
             envFast.set (sr, 0.002, 0.03);
             envSlow.set (sr, 0.02, 0.2);
             peakC = sk::timeCoef (1.5, sr);
@@ -177,6 +173,7 @@ namespace ltg
 
         void reset()
         {
+            slam.reset();
             for (auto& b : anBp) b.reset();
             for (auto& c : carBp) for (auto& b : c) b.reset();
             for (auto& e : bandEnv) e.v = 0.0;
@@ -430,6 +427,8 @@ namespace ltg
                 bL += (crushL - bL) * k; bR += (crushR - bR) * k;
             }
 
+            slam.process (bL, bR);   // 1.6 Might (skipped exactly at 0)
+
             //---------------- level match ----------------
             pin += (m * m - pin) * pK;
             pw += (0.5 * (bL * bL + bR * bR) - pw) * pK;
@@ -490,6 +489,23 @@ namespace ltg
         static constexpr int kCtl = 32;
         // engine trims, calibrated offline so each voice alone sits near the level of the input
         static constexpr double kTrimV = 1.5, kTrimC = 1.0, kTrimH = 1.0, kTrimD = 0.35, kRevIn = 0.3;
+
+        // 1.6: the voice type moves the 20 bands (and the breath in the carrier) to suit the speaker. 0 is the original layout.
+        void tuneBands (int v)
+        {
+            static constexpr double lo[5]  = { 70.0, 55.0, 110.0, 170.0, 90.0 };
+            static constexpr double hi[5]  = { 8500.0, 7000.0, 9500.0, 10500.0, 9000.0 };
+            static constexpr double wmx[5] = { 0.65, 0.65, 0.7, 0.75, 0.9 };
+            static constexpr double wfl[5] = { 0.0, 0.0, 0.0, 0.0, 0.35 };
+            voiceApplied = v;
+            for (int b = 0; b < kBands; ++b)
+            {
+                fc[(size_t) b] = lo[v] * std::pow (hi[v] / lo[v], (double) b / (double) (kBands - 1));
+                anBp[(size_t) b].bandpass (sr, fc[(size_t) b], 4.5);
+                for (int c = 0; c < 2; ++c) carBp[(size_t) c][(size_t) b].bandpass (sr, fc[(size_t) b], 4.5);
+                wn[(size_t) b] = std::max (wfl[v], wmx[v] * ss (3500.0, 6500.0, fc[(size_t) b]));
+            }
+        }
 
         void seedStreams()
         {
@@ -632,7 +648,8 @@ namespace ltg
             put (rV, ss (0.0, 0.55, A) * sVoc);
             put (rC, ss (0.2, 0.8, A) * sCant);
             put (rH, ss (0.4, 1.0, A) * sChoir * 0.55);
-            put (rD, wFx * sDepth);
+            sMight += ((P (pMight) * 0.01) - sMight) * k;
+            put (rD, wFx * std::min (1.5, sDepth + 0.4 * sMight));
             put (rMetal, wFx * sMetal);
             put (rCrush, wFx * sCrush);
             put (rChamber, wFx * sChamber * 0.8);
@@ -651,7 +668,14 @@ namespace ltg
             gRel = 1.0 - sk::timeCoef (0.004, sr);
 
             limiter.setCeiling (sk::dbToLin (P (pCeiling)));
-            gateLin = sk::dbToLin (P (pGate));
+            {
+                static constexpr double gateOff[5] = { 0.0, 0.0, -2.0, -4.0, -8.0 };
+                const int vt = juceClampInt ((int) std::lround (P (pVoice)), 0, 4);
+                if (vt != voiceApplied) tuneBands (vt);
+                gateLin = sk::dbToLin (P (pGate) + gateOff[vt]);
+                const double mt = sMight * wFx;
+                slam.set (mt * 0.8, mt * 0.7, mt * 0.5, mt);
+            }
             carrierType = juceClampInt ((int) std::lround (P (pCarrier)), 0, 3);
 
             // the note
@@ -863,6 +887,9 @@ namespace ltg
         double crushL = 0.0, crushR = 0.0, crushPh = 0.0, crushStep = 1.0, crushLevels = 32768.0;
 
         // level match
+        sk::Slam slam;
+        int voiceApplied = 0;
+        double sMight = 0.0;
         double pin = 0.0, pw = 0.0, pK = 0.0005, agc = 1.0;
 
         // glitch

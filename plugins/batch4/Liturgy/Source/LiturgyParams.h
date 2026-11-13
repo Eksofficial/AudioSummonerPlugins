@@ -19,6 +19,7 @@ namespace ltg
         pChamber, pRoom,
         pMix, pOutput, pCeiling,
         pDelta,                                       // hear only what the plugin changes
+        pVoice, pMight,                               // 1.6: voice type, and a Slam-style push for a stronger sound
         kNumParams
     };
 
@@ -29,6 +30,7 @@ namespace ltg
     inline const char* const kCarriers[] = { "Stacked Saws", "Choir Pulses", "Square Drone", "Comb Noise" };
     inline const char* const kSyncs[]    = { "Free", "1/4", "1/8", "1/16", "1/32" };
     inline const char* const kRooms[]    = { "Chamber", "Cathedral" };
+    inline const char* const kVoices[]   = { "Any", "Low Voice", "High Voice", "Child / Falsetto", "Whisper" };
 
     // note lengths in beats for the sync choices (0 = free)
     inline constexpr double kSyncBeats[] = { 0.0, 1.0, 0.5, 0.25, 0.125 };
@@ -61,6 +63,8 @@ namespace ltg
         sk::cont   ("output",   "Output",      -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",  "Ceiling",     -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::toggle ("delta",    "Delta Solo",  false),
+        sk::choice ("voice",    "Voice Type",  kVoices, 0),
+        sk::cont   ("might",    "Might",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -98,6 +102,11 @@ namespace ltg
                                       { pUnison, 7 }, { pDetune, 22 }, { pDepth, 30 }, { pMetal, 5 }, { pGlitch, 0 }, { pChamber, 60 }, { pRoom, 1 } } },
             { "Last Transmission",  { { pRoot, 4 }, { pOctave, 3 }, { pScale, 1 }, { pIntone, 78 }, { pAwakening, 50 }, { pCarrier, 3 }, { pVocoder, 90 }, { pCant, 50 }, { pChoir, 15 },
                                       { pDepth, 5 }, { pCrush, 55 }, { pGlitch, 60 }, { pGlitchRate, 4.0f }, { pGlitchChance, 55 }, { pChamber, 25 }, { pMix, 90 } } },
+            { "Deep Cantor",        { { pRoot, 0 }, { pOctave, 1 }, { pScale, 2 }, { pIntone, 100 }, { pVoice, 1 }, { pVocoder, 70 }, { pCant, 60 }, { pChoir, 40 }, { pDepth, 60 }, { pMetal, 35 }, { pMight, 55 }, { pChamber, 30 } } },
+            { "Bright Acolyte",     { { pRoot, 7 }, { pOctave, 3 }, { pScale, 1 }, { pIntone, 95 }, { pVoice, 2 }, { pVocoder, 75 }, { pCant, 35 }, { pChoir, 55 }, { pDepth, 20 }, { pMetal, 25 }, { pMight, 25 }, { pChamber, 45 }, { pRoom, 1 } } },
+            { "Small Voice Furnace",{ { pRoot, 4 }, { pOctave, 2 }, { pScale, 3 }, { pIntone, 100 }, { pVoice, 3 }, { pAwakening, 85 }, { pCarrier, 1 }, { pVocoder, 80 }, { pCant, 30 }, { pChoir, 60 }, { pDepth, 50 }, { pMight, 70 }, { pChamber, 40 } } },
+            { "Breath Machine",     { { pRoot, 9 }, { pOctave, 2 }, { pScale, 0 }, { pIntone, 90 }, { pVoice, 4 }, { pAwakening, 80 }, { pCarrier, 3 }, { pVocoder, 85 }, { pCant, 20 }, { pChoir, 25 }, { pMetal, 30 }, { pMight, 40 }, { pChamber, 50 }, { pRoom, 1 } } },
+            { "Juggernaut Rite",    { { pRoot, 2 }, { pOctave, 1 }, { pScale, 3 }, { pIntone, 100 }, { pAwakening, 100 }, { pVocoder, 85 }, { pCant, 70 }, { pChoir, 70 }, { pUnison, 7 }, { pDetune, 35 }, { pDepth, 80 }, { pMetal, 60 }, { pMight, 100 }, { pGlitch, 25 }, { pChamber, 45 }, { pRoom, 1 } } },
         };
         return p;
     }
@@ -132,6 +141,8 @@ namespace ltg
             case pOutput:      return "Output level.";
             case pCeiling:     return "Maximum output level (look-ahead limiter).";
             case pDelta:       return "Plays only what the plugin is changing: the machine voice minus your original, lined up in time. Whatever it leaves alone is silent.";
+            case pVoice:       return "Who is speaking. Any is the original layout. Low Voice reaches deeper, High Voice and Child / Falsetto move the 20 vocoder bands up so a small voice still comes out clear, and Whisper adds breath to the carrier and lowers the gate so an unvoiced voice still speaks.";
+            case pMight:       return "A stronger machine: the three-band squash, punch and crunch of the Slam stage, plus more sub weight under the voice. It only changes the machine voice, and the level stays matched to your input. 0 is off.";
             default:           return "";
         }
     }
