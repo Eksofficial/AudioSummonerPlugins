@@ -1,0 +1,204 @@
+{
+ "name": "GoblinGate",
+ "tagline": "Tape-pitch any sound, then drag it back out: speed and pitch move together, three octaves either way.",
+ "stats": [
+  [
+   "±36 st",
+   "tape speed range"
+  ],
+  [
+   "30 s",
+   "longest sound"
+  ],
+  [
+   "17",
+   "presets, Init included"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Goblin Gate with the Half Speed (-12) preset",
+ "cover": {
+  "motif": "meter",
+  "seed": 55
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Goblin Gate pitches a sound down or up the way a tape or a record does. Speed and pitch move together, so -12 st plays at half speed, an octave lower and twice as long. Nothing is stretched or smeared by a pitch-shifter.",
+    "It is a **cantrip**: it does not process your track live. You give it a sound, set the speed, listen, and **drag the rendered file** into your DAW. The sound comes from the audio you play through it (**ARM INPUT**), from a file you drop on the gate, or from **LOAD FILE**. The window is a small pixel scene of a goblin gate, a few control rows, one big button and a scroll to drag."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **GoblinGate.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put Goblin Gate as an insert on a mono or stereo track (or bus) that carries the sound you want to pitch. The track plays through it unchanged until you choose otherwise.",
+    "Press **ARM INPUT**, then play the sound. The next sound is recorded; it stops when you press the button again, after a silence, or at 30 seconds. Or drop an audio file on the gate.",
+    "Pick the **Half Speed (-12)** preset, or drag the wheel. Click the gate to listen.",
+    "Drag the **DRAG TO DAW** scroll under the button onto a track."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your track",
+    "ARM INPUT / drop a file",
+    "Sound in memory (stereo)",
+    "Tape speed + Wow",
+    "Stumbles + Ramp",
+    "Level",
+    "Limiter at Ceiling",
+    "Click to listen",
+    "Drag to DAW"
+   ],
+   "paras": [
+    "The tape reads your sound through a band-limited interpolator that widens when it plays faster, so speeding up does not alias. The listening and the dragged file run the same code with the same seed, so they match sample for sample. The file is a stereo 24-bit WAV at the recorded sample rate.",
+    "Your track passes through to the output at the **Track** level. Level and Ceiling apply to the sound and to the dragged file. With no sound yet, the scroll reads NO SOUND."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "**The scene.** The **wheel** is the tape speed. Drag it up or down (whole semitones; hold Shift for fine steps) or scroll over the scene. The higher the speed, the higher the portcullis rises and the more goblins run out, faster. Nearly shut, they crawl under one at a time. **Click the gate** to listen, and click again to stop. **Click a goblin** to trip it (+8 % Stumbles). **Right-click** one to steady it (-8 %). The strip along the bottom of the scene shows your sound as a tape; the top line shows the speed as a ratio and in semitones."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Speed",
+      "-36 to +36 st (-12)",
+      "Tape speed. Pitch and time move together. -12 is half speed, +12 double. Also the wheel."
+     ],
+     [
+      "Wow",
+      "0–100 % (0)",
+      "A worn tape's slow wobble and fast shimmer (wow and flutter). 0 is perfectly clean."
+     ],
+     [
+      "Ramp",
+      "None, Tape Start, Tape Stop, Start + Stop (None)",
+      "Tape Start spins up to speed. Tape Stop slows to a halt exactly at the end. Or both."
+     ],
+     [
+      "Loop",
+      "Off / On (Off)",
+      "The tape loops once around instead of stopping at the end. The dragged file is one loop long."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The drawer",
+   "paras": [
+    "Open it with the gear at the top right. The question mark is the help text."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Ramp Time",
+      "0.05–4 s (0.8)",
+      "How long Tape Start takes to spin up and Tape Stop to slow down."
+     ],
+     [
+      "Stumbles",
+      "0–100 % (0)",
+      "The tape catches: short drags in speed, and above 50 % some dropouts too."
+     ],
+     [
+      "Silence Stop",
+      "0.3–5 s (1.5)",
+      "While recording, stop after this much silence."
+     ],
+     [
+      "Level",
+      "-24 to +12 dB (0)",
+      "Level of the sound, also in the dragged file."
+     ],
+     [
+      "Track",
+      "0–100 % (100)",
+      "Your track passing through, under the sound when you listen."
+     ],
+     [
+      "Ceiling",
+      "-12 to 0 dB (-0.3)",
+      "Maximum level of the sound (look-ahead limiter), also in the dragged file."
+     ],
+     [
+      "Lock random",
+      "Off / On (Off)",
+      "Wow and Stumbles use a seed. With Lock on, every playback from the same point sounds exactly the same."
+     ],
+     [
+      "FORGET",
+      "button",
+      "Throws away the sound in memory."
+     ],
+     [
+      "LOAD FILE",
+      "button",
+      "Loads a wav, aif, flac, ogg, mp3 or m4a file, kept exactly as it is."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are 17 presets: **Init** (Speed -12) and 16 more. Speed presets: Half Speed (-12), Quarter Speed (-24), Eighth Speed (-36), Fifth Down (-7), Fourth Down (-5), Minor Third Down (-3), Whole Tone Down (-2), Double Speed (+12) and Goblin Chatter (+19). Tape character: Warped Cassette, Old Reel, Broken Walkman. Ramps: Tape Stop, Tape Start, Power Cut and Spin Up, Spin Down."
+   ],
+   "bullets": [
+    "Record a one-shot (a hit, a voice, a riser), then try -12 and -24 for weight. Layer the dragged file under the original.",
+    "Use whole semitones to stay in key: -7 is a fifth down, -5 a fourth down. Hold Shift on the wheel for fine detune.",
+    "**Tape Stop** with a Ramp Time of 1 to 2 s makes a classic power-down. Use a speed of 0 to stop from normal speed.",
+    "Small Wow (10–30 %) with a little Stumbles gives worn-cassette life without ruining the sound.",
+    "Turn Track down to 0 when you only want to hear the pitched sound while auditioning."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** mono or stereo in, stereo out. A mono sound plays on both sides.",
+    "**Length:** a recording or file is cut to its first 30 seconds, otherwise untrimmed, so the render lines up in your DAW.",
+    "**Latency:** the 1.5 ms limiter look-ahead is reported to the host. CPU is low.",
+    "**Automation:** all knobs, Ramp, Loop and Lock random can be automated.",
+    "**Saved with the project:** all settings and the sound in memory.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Goblin Gate pitches any sound down or up like tape, speed and pitch together, up to three octaves either way. Record or drop a sound, set the speed, then drag the rendered file into your DAW.",
+  "install": [
+   "Copy GoblinGate.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Goblin Gate on a mono or stereo track that carries the sound."
+  ],
+  "quickstart": [
+   "Press ARM INPUT and play the sound (or drop a file on the gate).",
+   "Pick Half Speed (-12) or drag the wheel.",
+   "Click the gate to listen.",
+   "Drag the DRAG TO DAW scroll onto a track."
+  ],
+  "notes": [
+   "Sounds are up to 30 seconds. Output is a stereo 24-bit WAV.",
+   "17 presets (Init plus 16). Free, no key needed.",
+   "Wow and Stumbles are random; Lock random makes them repeat.",
+   "Your sound is saved with the project."
+  ]
+ }
+}

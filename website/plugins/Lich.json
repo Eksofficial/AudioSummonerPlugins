@@ -28,25 +28,24 @@
   {
    "title": "What it is",
    "paras": [
-    "Lich turns a voice into a creature. Pick one of twelve: Ghoul, Wraith, Lich, Banshee, Revenant, Demon, Dragon, Orc, Goblin, Insectoid, Eldritch or Construct. Each has its own throat, growl, voices of the dead and decay. Your pitch is tracked and every pulse of your voice is re-spoken, so shifts stay clean.",
-    "On top of the creature you can stack a growl, a sub voice, doubles, a harmony, a ghost an octave up, chorus, tremble, ring modulation, echoes, a second creature, backwards whispers and possession. It also has reactions for games (barks, tiers, sizes, distance, rooms and idle breathing). It is made for monsters, NPCs and voice-over sound design."
+    "Lich turns a voice into a creature. Pick one of twelve: Ghoul, Wraith, Lich, Banshee, Revenant, Demon, Dragon, Orc, Goblin, Insectoid, Eldritch or Construct. Your pitch is tracked and every pulse of your voice is re-spoken, so shifts stay clean.",
+    "On top you can stack a growl, sub, doubles, harmony, chorus, ring modulation, echoes, a second creature, backwards whispers and possession, plus game reactions (barks, tiers, sizes, distance, rooms, idle breathing). It is made for monsters, NPCs and voice-over."
    ]
   },
   {
    "title": "Getting started",
    "steps": [
     "Windows: copy **Lich.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
-    "Put Lich as an insert on the track with the voice. Mono, stereo, 5.1 and 7.1 inputs work. The output can be stereo, 5.1 or 7.1. Feed it one voice at a time, dry and close.",
+    "Put Lich as an insert on the track with the voice. Mono, stereo, 5.1 and 7.1 inputs work; the output can be stereo, 5.1 or 7.1. Feed it one dry voice.",
     "Load the preset **Undead: Ancient Tomb Lich** and speak or play a dialogue line through it.",
-    "Drag the skull on the plate: up and down changes **Pitch**, sideways changes **Rot**. Double-click the skull to reset both.",
-    "Click the creature names on the left of the plate to change who you are. Click a module on the chain to open it in the big **Spell** card, and click its small dot to switch it on or off."
+    "Drag the skull: up and down changes **Pitch**, sideways changes **Rot**. Double-click resets both.",
+    "Click a creature name on the left to change who you are. Click a module on the chain to open it in the **Spell** card; its dot switches it on or off."
    ]
   },
   {
    "title": "How the sound flows",
    "flow": [
-    "Input",
-    "Gate, De-Ess",
+    "Input, Gate, De-Ess",
     "Pitch tracking",
     "Creature voice",
     "Growl",
@@ -73,11 +72,6 @@
      "What it does"
     ],
     "rows": [
-     [
-      "Plate · Creature",
-      "12 names (Lich)",
-      "Who you become. Each creature has its own skull, throat, growl, voices of the dead and decay."
-     ],
      [
       "Plate · The skull",
       "drag; double-click resets",
