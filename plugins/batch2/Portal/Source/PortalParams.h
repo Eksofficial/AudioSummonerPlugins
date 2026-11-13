@@ -17,6 +17,7 @@ namespace prt
         pPull, pRise, pWorm, pExitDir, pExitDist,
         // 1.6: Crossing as a transition (one-shot automation)
         pTLen, pTUnit, pTBars, pTCurve, pTDir, pStartHost,
+        pStrange,                                     // 1.11: how torn the realm is (new realms are choices 5 to 7)
         kNumParams
     };
 
@@ -27,7 +28,7 @@ namespace prt
     // Hold: Crossing is where you set it. Loop: it swings in and out by itself.
     // Teleport: pulled in, held, thrown back (on the button, or on every input hit).
     inline const char* const kModes[]    = { "Hold", "Loop", "Teleport", "Teleport on Hits", "Transition" };
-    inline const char* const kRealms[]   = { "Void", "Drowned", "Ethereal", "Burning", "Mirror" };
+    inline const char* const kRealms[]   = { "Void", "Drowned", "Ethereal", "Burning", "Mirror", "Shattered", "Inverted", "Dreaming" };
     inline const char* const kSyncs[]    = { "Free", "1 Bar", "2 Bars", "4 Bars", "8 Bars", "16 Bars" };
     inline const char* const kLenUnits[] = { "Seconds", "Bars" };
     inline const char* const kCurves[]   = { "Linear", "Ease In", "Ease Out", "S-Curve", "Slam" };
@@ -67,6 +68,7 @@ namespace prt
         sk::choice ("tcurve",     "Curve",         kCurves, 3),
         sk::choice ("tdir",       "Transition Direction", kTDirs, 0),
         sk::toggle ("starthost",  "Start with Host", false),
+        sk::cont   ("strange",    "Strange",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     //==========================================================================
@@ -166,6 +168,17 @@ namespace prt
             { "There and Back",        { { pMode, 4 }, { pRealm, 2 }, { pTLen, 6 }, { pTCurve, 3 }, { pTDir, 2 }, { pHold, 1.5f }, { pRise, 60 }, { pWorm, 35 }, { pGateDir, 0 }, { pGateDist, 6 }, { pHeight, 20 } } },
             { "Return to the Light",   { { pMode, 4 }, { pRealm, 0 }, { pTLen, 3 }, { pTCurve, 4 }, { pTDir, 1 }, { pRise, 70 }, { pWorm, 25 }, { pGateDir, 0 }, { pGateDist, 8 }, { pWarp, 100 } } },
             { "Eight Bar Ascent",      { { pMode, 4 }, { pRealm, 2 }, { pTUnit, 1 }, { pTBars, 8 }, { pTCurve, 1 }, { pTDir, 0 }, { pRise, 80 }, { pWorm, 0 }, { pGateDir, 0 }, { pGateDist, 4 }, { pHeight, 40 }, { pWarp, 100 } } },
+            // 1.11: the three new realms, and Strange
+            { "Shattered Gate",        { { pCrossing, 100 }, { pRealm, 5 }, { pGateDir, 30 }, { pGateDist, 5 }, { pWarp, 100 }, { pRoom, 20 } } },
+            { "Shattered Orbit",       { { pCrossing, 80 }, { pRealm, 5 }, { pOrbit, 2 }, { pRate, 7 }, { pGateDist, 4 }, { pWarp, 90 }, { pStrange, 35 } } },
+            { "Upside Down",           { { pCrossing, 100 }, { pRealm, 6 }, { pGateDir, 150 }, { pGateDist, 6 }, { pWarp, 100 }, { pStrange, 20 } } },
+            { "Inverted Teleport",     { { pMode, 2 }, { pRealm, 6 }, { pHold, 1.6f }, { pGateDir, 0 }, { pGateDist, 7 }, { pWarp, 100 } } },
+            { "Lucid Dream",           { { pCrossing, 100 }, { pRealm, 7 }, { pGateDir, 0 }, { pGateDist, 8 }, { pHeight, 25 }, { pWarp, 100 }, { pRoom, 40 } } },
+            { "Dream Loop",            { { pMode, 1 }, { pRealm, 7 }, { pRate, 14 }, { pGateDist, 6 }, { pWarp, 100 }, { pStrange, 30 } } },
+            { "Wrong Void",            { { pCrossing, 100 }, { pRealm, 0 }, { pGateDist, 9 }, { pWarp, 100 }, { pStrange, 80 } } },
+            { "Strange Fire",          { { pCrossing, 100 }, { pRealm, 3 }, { pGateDir, 22 }, { pGateDist, 5 }, { pWarp, 100 }, { pStrange, 70 } } },
+            { "Bell Water",            { { pCrossing, 100 }, { pRealm, 1 }, { pGateDir, 180 }, { pGateDist, 4 }, { pWarp, 100 }, { pStrange, 100 } } },
+            { "Glass Transition",      { { pMode, 4 }, { pRealm, 5 }, { pTLen, 3 }, { pTCurve, 3 }, { pTDir, 2 }, { pHold, 0.8f }, { pRise, 60 }, { pWorm, 40 }, { pGateDist, 6 }, { pWarp, 100 }, { pStrange, 40 } } },
         };
         return p;
     }
@@ -177,6 +190,7 @@ namespace prt
             case pCrossing: return "How far across you are: 0 is our world, 100 is deep in the other realm, with the sound pulled in to the gate. Automate it. In Transition mode it is the near side the transition starts from or comes back to.";
             case pMode: return "Hold: Crossing stays where you set it. Loop: the sound swings in and out by itself. Teleport: pulled into the gate, held, thrown back (button, or on every input hit). Transition: CROSS (or the host starting) plays one crossing of the length and curve you choose, on whatever is playing through the track.";
             case pRealm: return "What's on the other side of the gate. Crossing warps the sound.";
+            case pStrange: return "Tears whatever the realm is doing: a slipping, drifting tape and a wandering ring modulator that turn the sound inharmonic and bell-like. Works in every realm. 0 is off.";
             case pWarp: return "How strongly the other realm changes the sound.";
             case pDir: return "Where the sound is: 0 ahead, negative left, positive right, 180 behind (drag it on the map).";
             case pDist: return "How far away the sound is.";

@@ -57,6 +57,9 @@ namespace prt
             sideRing.init ((int) (0.2 * sr) + 64);
             realmRing.init ((int) (0.3 * sr));
             wobRing.init ((int) (0.02 * sr));
+            strRing.init ((int) (0.1 * sr));
+            invHp.highpass (sr, 1800.0, 0.7071);
+            dreamLp.c = sk::lpCoef (3500.0, sr);
             combRing.init ((int) (0.01 * sr));
             voidSh.setWindow (0.06 * sr);  voidSh.setCents (-500.0);
             etherSh.setWindow (0.08 * sr); etherSh.setCents (1200.0);
@@ -85,7 +88,7 @@ namespace prt
 
         void reset()
         {
-            flight.clear(); sideRing.clear(); realmRing.clear(); wobRing.clear(); combRing.clear();
+            flight.clear(); sideRing.clear(); realmRing.clear(); wobRing.clear(); strRing.clear(); combRing.clear();
             roomVerb.reset(); realmVerb.reset(); limiter.reset(); obj.reset();
             for (auto* f : { &voidLp1, &voidLp2, &drownLp, &drownBp, &etherHp, &burnBp, &shelfF }) f->reset();
             wormRing.clear(); tunRing.clear(); riseU = 0; hitT = arrT = -1.0; tunNow = tunT = 0.0; mBp1.reset(); mBp2.reset();
@@ -141,10 +144,11 @@ namespace prt
             dirR     = v[pDir] * sk::pi / 180.0;
             distM    = v[pDist];
             height   = v[pHeight] * sk::pi / 180.0;
-            const int newRealm = std::max (0, std::min (4, (int) std::lround (v[pRealm])));
+            const int newRealm = std::max (0, std::min (7, (int) std::lround (v[pRealm])));
             gateR    = v[pGateDir] * sk::pi / 180.0;
             gateM    = v[pGateDist];
             warpAmt  = v[pWarp] / 100.0;
+            strange  = v[pStrange] * 0.01;
             orbit    = std::round (v[pOrbit]);
             loopS    = v[pRate];
             sync     = std::max (0, std::min (5, (int) std::lround (v[pSync])));
@@ -169,7 +173,10 @@ namespace prt
                     case 1:  realmVerb.set (1.8, 3.2, 900.0, 1.5);  break;   // drowned
                     case 2:  realmVerb.set (2.4, 7.0, 10000.0, 1.0); break;  // ethereal
                     case 3:  realmVerb.set (1.2, 1.6, 4500.0, 0.6); break;   // burning
-                    default: realmVerb.set (1.0, 2.2, 7000.0, 0.3); break;   // mirror
+                    case 4:  realmVerb.set (1.0, 2.2, 7000.0, 0.3); break;   // mirror
+                    case 5:  realmVerb.set (0.7, 1.4, 8500.0, 0.2); break;   // shattered: a short glassy room
+                    case 6:  realmVerb.set (2.0, 5.5, 2400.0, 1.2); break;   // inverted
+                    default: realmVerb.set (2.8, 11.0, 3200.0, 0.9); break;  // dreaming: very long, soft
                 }
             }
             dirty = false;
@@ -308,12 +315,36 @@ namespace prt
     private:
         static constexpr int kCtl = 32;
 
-        double warpGain() const { static const double g[5] = { 1.1, 1.3, 0.9, 0.8, 1.0 }; return g[realm]; }
-        double realmSend() const { static const double g[5] = { 1.0, 0.5, 0.9, 0.3, 0.5 }; return g[realm]; }
+        double warpGain() const { static const double g[8] = { 1.1, 1.3, 0.9, 0.8, 1.0, 0.95, 1.0, 1.0 }; return g[realm]; }
+        double realmSend() const { static const double g[8] = { 1.0, 0.5, 0.9, 0.3, 0.5, 0.4, 0.8, 1.1 }; return g[realm]; }
 
         void realmIdle (double x) { realmRing.push (x); }
 
         inline double realmSample (double x)
+        {
+            const double r = realmBase (x);
+            if (strange < 1.0e-3) return r;
+            return strangeStage (r);
+        }
+
+        // 1.11 Strange: whatever the realm is doing, it is torn further. A drifting, tearing delay (a tape that is slipping), then a ring modulator
+        // whose pitch wanders 60 to 560 Hz, so the sound turns inharmonic and bell-like. Blended with the amount; 0 skips it.
+        inline double strangeStage (double s)
+        {
+            strRing.push (s);
+            strPh1 += 0.17 / sr; if (strPh1 >= 1.0) strPh1 -= 1.0;
+            strPh2 += 0.31 / sr; if (strPh2 >= 1.0) strPh2 -= 1.0;
+            strPh3 += 0.23 / sr; if (strPh3 >= 1.0) strPh3 -= 1.0;
+            const double d = 2.0 + (0.012 + 0.03 * strange) * sr * (0.5 + 0.5 * std::sin (sk::twoPi * strPh1) * std::sin (sk::twoPi * strPh2 * 1.37 + 1.0));
+            const double sh = strRing.read (d);
+            const double f = 60.0 + 500.0 * (0.5 + 0.5 * std::sin (sk::twoPi * strPh3));
+            rmPh += f / sr; if (rmPh >= 1.0) rmPh -= 1.0;
+            const double rm = sh * std::sin (sk::twoPi * rmPh);
+            const double k = strange;
+            return s * (1.0 - 0.6 * k) + k * (0.9 * rm + 0.5 * sh);
+        }
+
+        inline double realmBase (double x)
         {
             realmRing.push (x);
             switch (realm)
@@ -345,6 +376,49 @@ namespace prt
                     const double b = burnBp.process (h);
                     const double sat = std::tanh ((b + 0.15 * b * b) * 4.0) * 0.45 + std::tanh (h * 1.6) * 0.45;
                     return sat * (0.7 + 0.3 * flick) * 1.3;
+                }
+                case 5:   // shattered: grains of the sound, thrown at random pitches and places, then crushed
+                {
+                    double acc = 0.0;
+                    for (auto& g : grains)
+                    {
+                        if (! g.on)
+                        {
+                            if (--g.wait > 0) continue;
+                            static const double ratios[8] = { 0.5, 0.75, 1.0, 1.5, 2.0, 1.335, 0.667, 2.67 };
+                            g.r = ratios[rng.below (8)];
+                            g.len = (0.03 + 0.07 * rng.uni()) * sr;
+                            g.d0 = 8.0 + g.len * std::max (0.0, g.r - 1.0) + rng.uni() * 0.1 * sr;
+                            g.pos = 0.0; g.on = true;
+                            g.pan = rng.bip();
+                        }
+                        const double u = g.pos / g.len;
+                        acc += realmRing.read (g.d0 + (1.0 - g.r) * g.pos) * sk::hann01 (u);
+                        g.pos += 1.0;
+                        if (g.pos >= g.len) { g.on = false; g.wait = 1 + (int) (rng.uni() * 0.06 * sr); }
+                    }
+                    shPh += 1.0; if (shPh >= 5.0) { shPh -= 5.0; shHold = std::round (acc * 24.0) / 24.0; }   // about 9.6 kHz, 5 bits
+                    return shHold * 0.9 + x * 0.1;
+                }
+                case 6:   // inverted: the spectrum turned upside down, the lows cut and the highs ringing, with a long inharmonic echo
+                {
+                    invPh += 83.0 / sr; if (invPh >= 1.0) invPh -= 1.0;
+                    const double hp = invHp.process (x);
+                    const double rmv = hp * std::sin (sk::twoPi * invPh) * 3.0;
+                    const double fb = combRing.read (0.0071 * sr);
+                    const double y = rmv * 1.3 + combLp.process (fb) * 0.7;
+                    combRing.push (y);
+                    return y * 1.1;
+                }
+                case 7:   // dreaming: slow warbling tape-stop drift, a half-speed shadow and a soft echo
+                {
+                    dreamPh += 0.21 / sr; if (dreamPh >= 1.0) dreamPh -= 1.0;
+                    dreamPh2 += 0.037 / sr; if (dreamPh2 >= 1.0) dreamPh2 -= 1.0;
+                    const double dl = 0.012 * sr * (1.0 + std::sin (sk::twoPi * dreamPh)) + 0.05 * sr * (0.5 + 0.5 * std::sin (sk::twoPi * dreamPh2)) + 2.0;
+                    const double w = realmRing.read (dl);
+                    const double echo = realmRing.read (0.27 * sr);
+                    const double dn = dreamLp.process (w * 0.8 + echo * 0.5);
+                    return dn * 0.95;
                 }
                 default:  // mirror: backwards in shards, through a metal comb
                 {
@@ -490,7 +564,7 @@ namespace prt
             else { riseU = 0.0; tunT = 0.0; }
             // the rise's colour follows the realm; the arrival's whoosh falls through the spectrum
             {
-                static const double bright[5] = { 0.5, 0.4, 1.4, 0.9, 1.0 };
+                static const double bright[8] = { 0.5, 0.4, 1.4, 0.9, 1.0, 1.3, 0.7, 0.45 };
                 const double rb = bright[realm];
                 const double fc = (tpState == 1 || (mode == 4 && riseU > 0.0)) ? 250.0 * std::pow (24.0, riseU) * rb : (arrT >= 0.0 ? 5000.0 * std::exp (-arrT / 0.25) * rb + 250.0 : 1500.0);
                 mBp1.bandpass (sr, sk::clampd (fc, 80.0, 14000.0), 1.1); mBp2.bandpass (sr, sk::clampd (fc * 1.07, 80.0, 14000.0), 1.1);
@@ -575,6 +649,13 @@ namespace prt
         sk::Env fastEnv, slowEnv, lvlEnv;
         sk::Drift hazeDrift;
         sk::Shifter voidSh, etherSh;
+        // 1.11: the new realms and Strange
+        struct Grain { bool on = false; double r = 1.0, len = 1.0, d0 = 0.0, pos = 0.0, pan = 0.0; int wait = 1; };
+        std::array<Grain, 4> grains;
+        sk::Ring strRing;
+        sk::Biquad invHp;
+        sk::Lp1 dreamLp;
+        double strange = 0.0, strPh1 = 0, strPh2 = 0, strPh3 = 0, rmPh = 0, shPh = 0, shHold = 0, invPh = 0, dreamPh = 0, dreamPh2 = 0;
         sk::Biquad voidLp1, voidLp2, drownLp, drownBp, etherHp, burnBp, shelfF;
         double wobPh = 0, hazePh = 0, hazeNow = 0, mirPh = 0;
         // the flame's flicker

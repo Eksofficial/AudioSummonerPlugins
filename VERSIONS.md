@@ -31,7 +31,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Warband | 1.6.3 | Loot | 1.8.0 |
 | Beastiary | 1.10.0 | Lich | 1.13.0 |
 | Siegecraft | 1.15.0 | | |
-| Haunt | 1.4.1 | Portal | 1.10.0 |
+| Haunt | 1.4.1 | Portal | 1.11.0 |
 | Incant | 1.3.1 | Gnomicide | 1.6.3 |
 | Hearth | 1.5.1 | Mimic | 1.8.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.9.3 |
@@ -65,6 +65,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Portal 1.11.0: three stranger realms and Strange (2026-11-13, not built or seen)
+- **Realms 6 to 8:** Shattered (grains of the sound thrown at random pitches and places, then bit-crushed), Inverted (the spectrum turned upside down: lows cut, a ringing modulation, an inharmonic echo) and Dreaming (a warbling tape drift, a shadow at a quarter-second, a very long soft tail). The realm list is two columns now; each has its own colour and portal swirl.
+- **Strange** (0 to 100, under the realm list): works in every realm, old and new: a slipping, drifting tape plus a ring modulator wandering 60 to 560 Hz, so the sound goes inharmonic and bell-like. 0 is off.
+- All 40 old presets render bit-identical (hash check, 40 old presets); 10 new presets. Test `tests/t_realms.cpp` (every realm x Strange: no NaN, repeatable, about 3 to 5 % CPU). Editor not compiled; send a screenshot of the plate. Needs your ears: these are meant to be strange.
 
 ### Harbinger 1.13.0: Thick (2026-11-13, not built or seen)
 - **Thick** (0 to 100, in THE HIT): a master stage on the whole render, live and in the dragged file: a linked parallel squash (8:1) brought back under the original, warm saturation of everything under 300 Hz, and a low shelf. About +5 dB RMS at 100 under the same peaks, so it sounds fuller and more cinematic, not just louder. 0 is the old sound (all 38 golden hashes bit-identical). Stems are exported without it so they still add up.

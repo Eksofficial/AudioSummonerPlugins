@@ -172,6 +172,8 @@ whenever the host starts. Portal is a real-time effect (1.10): it crosses whatev
 plays on the track. There is no ARM, LOAD, own sound or drag-out render any more.
 Test: `Portal/tests/t_transition.cpp` (a test chord stands in for the track).
 
+**1.11:** three more realms (Shattered, Inverted, Dreaming) and *Strange*, which tears any realm with a drifting tape and a wandering ring modulator. 0 is the old sound.
+
 ## Renders
 Drag-out renders go to `Audio Summoner/Renders/<Plugin>` next to the presets
 folder. Only the newest few are kept while the window is open, and when it

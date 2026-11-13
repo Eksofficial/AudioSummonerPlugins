@@ -17,9 +17,10 @@ namespace
 
     juce::Colour realmColour (int r)
     {
-        const juce::Colour c[5] = { juce::Colour (0xff8a5cff), juce::Colour (0xff3fc8c0), juce::Colour (0xfff0e6b0),
-                                    juce::Colour (0xffff6a2a), juce::Colour (0xffc8d2e0) };
-        return c[juce::jlimit (0, 4, r)];
+        const juce::Colour c[8] = { juce::Colour (0xff8a5cff), juce::Colour (0xff3fc8c0), juce::Colour (0xfff0e6b0),
+                                    juce::Colour (0xffff6a2a), juce::Colour (0xffc8d2e0), juce::Colour (0xffe84a8a),
+                                    juce::Colour (0xff9aff5a), juce::Colour (0xff7aa0ff) };
+        return c[juce::jlimit (0, 7, r)];
     }
 
     constexpr double kMaxM = 28.0;
@@ -590,7 +591,7 @@ void PortalMap::drawPortal (juce::Graphics& g, juce::Point<float> c, float r, in
         for (int i = 0; i <= 30; ++i)
         {
             const float t = (float) i / 30.0f;
-            const float a = (float) time * (realm == 4 ? -0.8f : 1.1f) + (float) arm * 2.094f + t * 5.0f;
+            const float a = (float) time * (realm == 4 || realm == 6 ? -0.8f : (realm == 5 ? 2.4f : 1.1f)) + (float) arm * 2.094f + t * 5.0f;
             const float rr = r * 0.82f * (1.0f - t);
             const auto q = juce::Point<float> (c.x + std::cos (a) * rr, c.y + std::sin (a) * rr * 0.92f);
             if (i == 0) s.startNewSubPath (q); else s.lineTo (q);
@@ -608,7 +609,7 @@ void PortalMap::paint (juce::Graphics& g)
     grid (g, 30.0f, 0.03f);
     const auto arena = arenaRect();
     const auto c = arena.getCentre();
-    const int realm = juce::jlimit (0, 4, (int) std::lround (param (pRealm)));
+    const int realm = juce::jlimit (0, 7, (int) std::lround (param (pRealm)));
     const int mode = juce::jlimit (0, 4, (int) std::lround (param (pMode)));
     const auto col = realmColour (realm);
 
@@ -846,7 +847,12 @@ PortalEditor::PortalEditor (PortalProcessor& p)
     plate (std::make_unique<Caption> ("MODE"),  { 18, 84, 150, 18 });
     list (pMode, { 14, 102, 192, 105 });
     plate (std::make_unique<Caption> ("REALM"), { 690, 6, 130, 18 });
-    list (pRealm, { 686, 24, 164, 105 });
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pRealm, 2);   // (1.11: eight realms, two columns)
+        cg->setListStyle (true);
+        plate (std::move (cg), { 686, 24, 164, 105 });
+    }
+    plate (std::make_unique<sk::ui::Row> (proc, pStrange, "Strange"), { 686, 138, 164, 22 });
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("More: where the wormhole lets the sound out (exit direction and distance), headphones (binaural), LFE send, lock randomness and RESEED.");
