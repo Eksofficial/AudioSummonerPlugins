@@ -7,6 +7,16 @@
 template <class P> auto markLicensed (P& p, int) -> decltype (p.licensed.store (true), void()) { p.licensed.store (true); }
 template <class P> void markLicensed (P&, long) {}
 
+static void hideUnlicensed (juce::Component& c)   // website shots show the licensed look: hide the 'UNLICENSED' button
+{
+    for (auto* ch : c.getChildren())
+    {
+        if (auto* t = dynamic_cast<juce::SettableTooltipClient*> (ch))   // the licence button is the one whose tooltip says the copy isn't activated
+            if (t->getTooltip().startsWith ("This copy isn't activated")) ch->setVisible (false);
+        hideUnlicensed (*ch);
+    }
+}
+
 static void shot (juce::AudioProcessor& p, const juce::File& out, const juce::String& tag)
 {
     std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
@@ -14,6 +24,8 @@ static void shot (juce::AudioProcessor& p, const juce::File& out, const juce::St
     ed->setVisible (true);
     // let timers / first paints run
     juce::MessageManager::getInstance()->runDispatchLoopUntil (250);
+    hideUnlicensed (*ed);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
     auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
     auto f = out.getChildFile (juce::String (UISHOT_NAME) + tag + ".png");
     juce::FileOutputStream os (f);
