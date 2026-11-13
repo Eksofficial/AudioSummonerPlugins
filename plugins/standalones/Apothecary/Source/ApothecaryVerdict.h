@@ -39,8 +39,8 @@ inline constexpr IssueRule kRules[kNumIssueKinds] = {
     { "Thin",              6.0f, 99.0f, 1.5f, false }, // missing low end (dB under)
     { "Dull",              7.0f, 99.0f, 1.5f, false }, // missing top (dB under)
     { "Squashed",          0.0f, 99.0f, 0.7f, false }, // 6 - crest factor (dB)
-    { "Mono collapse",     3.0f,  6.0f, 1.0f, false }, // -fold to mono (dB)
-    { "Fold-down cancel",  3.0f,  6.0f, 1.0f, false }, // -fold to stereo (dB)
+    { "Mono collapse",     3.0f,  6.0f, 1.0f, false }, // -fold to mono (dB), or 0.6 x the worst pair's own loss
+    { "Fold-down cancel",  3.0f,  6.0f, 1.0f, false }, // same for the 5.1/7.1 -> stereo fold
     { "Out of phase",      0.2f, 99.0f, 0.1f, false }, // -front correlation
     { "Hot LFE",           6.0f, 10.0f, 1.5f, true  }, // LFE vs the mains' low end (dB)
     { "LFE highs",       -15.0f, -8.0f, 2.0f, true  }, // LFE energy above 200 Hz vs the LFE (dB)
@@ -156,8 +156,8 @@ private:
             case kIssueThin:         return -0.5f * (d[bSub] + d[bBass]);
             case kIssueDull:         return -0.5f * (d[bBrilliance] + d[bAir]);
             case kIssueSquashed:     return t.shortTerm > -40.0f ? 6.0f - t.crestDb : kNa;
-            case kIssueMonoCollapse: return lay.nCh >= 2 ? -t.foldMonoDb : kNa;
-            case kIssueFoldCancel:   return surround ? -t.foldStereoDb : kNa;
+            case kIssueMonoCollapse: return lay.nCh >= 2 ? std::max (-t.foldMonoDb, -0.6f * t.foldMonoPairDb) : kNa;
+            case kIssueFoldCancel:   return surround ? std::max (-t.foldStereoDb, -0.6f * t.foldStereoPairDb) : kNa;
             case kIssuePhasey:       return lay.nCh >= 2 ? -t.frontCorr : kNa;
             case kIssueLfeHot:       return (surround && t.lfeRmsDb > -70.0f) ? t.lfeVsMainsDb : kNa;
             case kIssueLfeHighs:     return (surround && t.lfeRmsDb > -60.0f) ? t.lfeHighDb : kNa;
@@ -185,6 +185,9 @@ private:
     }
 
     static float round05 (float x) { return std::round (x * 2.0f) * 0.5f; }
+    // how much an EQ fix cuts for a band that is m dB over: a bell or shelf moves the 10-band reading
+    // by less than its own gain, so a little more than the excess (1.3 x (m - 1.5)), 1..6 dB
+    static float fixCut (float m) { return std::min (6.0f, round05 (std::max (1.0f, 1.3f * (m - 1.5f)))); }
 
     // where a spectral bump sits: parabola through the band and its neighbours (in log frequency)
     static float peakFreq (const float* d, int b)
@@ -214,7 +217,7 @@ private:
         const float f = std::min (hi, std::max (lo, peakFreq (t.bandDevDb, b)));
         is.freqHz = f;
         int gr[4]; const int ng = groupsFor (t, b, gr);
-        const float cut = round05 (std::max (1.0f, (is.amount - 2.0f) * 0.8f));
+        const float cut = fixCut (is.amount);
         float shownCut = 0.0f;
         for (int k = 0; k < ng; ++k)
         {
@@ -266,7 +269,7 @@ private:
                 std::snprintf (s, S, "Rumble below 35 Hz, %.0f dB over", is.amount);
                 is.freqHz = 25.0f;
                 const float cur = p[pRumbleHp];
-                const float nv = cur < 10.0f ? 30.0f : std::min (60.0f, cur + 10.0f);
+                const float nv = cur < 10.0f ? (is.amount > 10.0f ? 40.0f : 30.0f) : std::min (60.0f, cur + 10.0f);
                 if (nv > cur + 0.5f) f.add (pRumbleHp, nv);
                 char lb[40]; std::snprintf (lb, sizeof lb, "Rumble filter %.0f Hz", nv); done (lb); break;
             }
@@ -276,7 +279,7 @@ private:
                 is.freqHz = peakFreq (t.bandDevDb, b);
                 std::snprintf (s, S, "Boomy low end around %s, %.0f dB over", hz (is.freqHz), is.amount);
                 int gr[4]; const int ng = groupsFor (t, b, gr);
-                const float cut = round05 (std::max (1.0f, (is.amount - 2.0f) * 0.8f));
+                const float cut = fixCut (is.amount);
                 for (int k = 0; k < ng; ++k)
                 {
                     const int g = gr[k];
@@ -327,10 +330,12 @@ private:
                     f.add (pSurFlip, (float) (cur ^ (sg == gSides ? 1 : 2)));
                     done (sg == gSides ? "Flip side surrounds" : "Flip rear surrounds");
                 }
-                else if (a == chL && b == chR && t.frontLowCorr < 0.0f && p[pMonoBass] < 120.0f)
+                else if (a == chL && b == chR && t.frontLowCorr < 0.0f && p[pMonoBass] < 200.0f)
                 {
                     std::snprintf (s, S, "L and R bass cancel in mono (%.0f dB)", db);
-                    f.add (pMonoBass, 120); done ("Mono bass 120 Hz");
+                    const float hzv = is.amount > 6.0f ? 200.0f : 150.0f;
+                    f.add (pMonoBass, std::max (p[pMonoBass], hzv));
+                    char lb[40]; std::snprintf (lb, sizeof lb, "Mono bass %.0f Hz", std::max (p[pMonoBass], hzv)); done (lb);
                 }
                 else if (a >= 0)
                     std::snprintf (s, S, "%s and %s cancel in the %s downmix (%.0f dB): check their polarity", chName (a), chName (b), mono ? "mono" : "stereo", db);
@@ -364,7 +369,13 @@ private:
                 done ("LFE limit -3 dB"); break;
             case kIssueDialogue:
                 std::snprintf (s, S, "Dialogue buried: centre %.0f dB under the rest at 1-4 kHz", is.amount);
-                if (p[pDlgLift] < 60.0f) { f.add (pDlgLift, 60); done ("Dialogue lift 60 %"); }
+                if (p[pDlgLift] < 60.0f && is.amount > 3.0f && p[gp (gCentre, gfTrim)] < 6.0f)
+                {
+                    const float up = std::min (4.0f, round05 (is.amount - 2.0f));
+                    f.add (pDlgLift, 60); f.add (gp (gCentre, gfTrim), std::min (6.0f, p[gp (gCentre, gfTrim)] + up));
+                    char lb[40]; std::snprintf (lb, sizeof lb, "Dialogue lift 60 %%, centre +%.1f", up); done (lb);
+                }
+                else if (p[pDlgLift] < 60.0f) { f.add (pDlgLift, 60); done ("Dialogue lift 60 %"); }
                 else if (p[gp (gCentre, gfTrim)] < 6.0f) { f.add (gp (gCentre, gfTrim), std::min (6.0f, p[gp (gCentre, gfTrim)] + 2.0f)); done ("Centre +2 dB"); }
                 break;
             case kIssueLoud:

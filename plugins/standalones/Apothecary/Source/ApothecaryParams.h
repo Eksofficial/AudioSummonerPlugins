@@ -184,7 +184,7 @@ inline const Preset kPresets[] =
     { "LFE Safe", 5, { { pLfeLowpass, 120 }, { pLfeLimit, 1 }, { pLfeCeiling, -6 }, { gp (gLfe, gfSens), -12 }, { gp (gLfe, gfTrim), -1.5f } } },
     { "Cinema Stem", 6, { { pSpecOn, 1 }, { pSpec, kSpecCinema }, { pTarget, -27 }, { pCeiling, -2 }, { pSpecLfeCeil, -2 }, { pDlgLift, 40 } } },
     { "Mono-Safe Low End", 3, { { pMonoBass, 120 }, { pFrontWidth, 95 }, { pRumbleHp, 25 } } },
-    { "Warm Glue", 7, { { pWeight, 25 }, { pGlueRatio, 2.0f }, { pGlueThresh, -22 }, { pGlueAttack, 30 }, { pGlueRelease, 400 }, { gp (gFront, gfHighDb), -1.0f }, { gp (gFront, gfHighHz), 9000 } } },
+    { "Warm Glue", 8, { { pGlueMakeup, 2.0f }, { pWeight, 25 }, { pGlueRatio, 2.0f }, { pGlueThresh, -22 }, { pGlueAttack, 30 }, { pGlueRelease, 400 }, { gp (gFront, gfHighDb), -1.0f }, { gp (gFront, gfHighHz), 9000 } } },
     { "Air Lift", 3, { { pAir, 50 }, { pRumbleHp, 25 }, { pTilt, 0.5f } } },
 };
 #undef APO_ALLMAIN

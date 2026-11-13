@@ -1,0 +1,147 @@
+#pragma once
+
+// Exorcist parameter table, voice types, presets and help.
+// Six cards (I THE HUM .. VI THE VOICE) plus the plate (Voice type, Listen) and the gear (Output, Harmonics).
+
+#include "SkParams.h"
+
+namespace exo
+{
+    enum ParamIndex
+    {
+        // I THE HUM
+        pHumDepth, pHumMains, pHumHarmonics,
+        // II THE HISS
+        pHissReduce, pHissFloor, pKeepAir,
+        // III THE BREATH
+        pBreathReduce, pBreathNatural, pMouthClicks,
+        // IV THE TEETH
+        pDeEss, pDePlosive,
+        // V THE ROOM
+        pRoomReduce, pRoomMode,
+        // VI THE VOICE
+        pEvenOut, pCeiling,
+        // the plate and the gear
+        pVoiceType, pListen, pOutput,
+        kNumParams
+    };
+
+    inline const char* const kMainsNames[] = { "Auto", "50 Hz", "60 Hz" };
+    inline const char* const kRoomModeNames[] = { "Tail", "Early" };
+    inline const char* const kVoiceNames[] = { "Warm male", "Bright female", "Child", "Whisper", "Creature" };
+    constexpr int kNumVoiceTypes = 5;
+
+    // A voice type sets the detectors and bands (not a parameter value of its own).
+    struct VoiceType
+    {
+        const char* name;
+        double essHz;        // de-ess centre (band = centre / 1.7 .. centre * 1.7)
+        double essThrDb;     // harsh when the S band is this far above the speech level
+        double essMul;       // 0 = no de-ess
+        double plosHz;       // de-plosive band top (pop band 20 Hz .. this)
+        double plosThrDb;    // extra margin a pop must clear
+        double breathLo, breathHi;  // breath band
+        double breathRelDb;  // a breath is at least this far below the speech level
+        bool   breathOn;     // false: breaths are neither found nor removed
+        double humBwHz;      // notch bandwidth at the fundamental (wider at higher harmonics)
+        double nrBeta;       // over-subtraction
+        double nrAlpha;      // decision-directed smoothing (higher = calmer, slower)
+        double nrMul;        // scales the reduction (careful voices < 1)
+        double clickK;       // click: HF peak this many times the local level
+        double voicedThr;    // pitch strength above which a frame is voiced
+        double airHz;        // Keep air starts here
+    };
+    inline const VoiceType kVoiceTypes[kNumVoiceTypes] =
+    {
+        { "Warm male",     5500.0, -6.0, 1.0, 100.0, 0.0, 250.0, 3000.0,  -9.0, true,  2.5, 1.5, 0.980, 1.00, 10.0, 0.50, 8000.0 },
+        { "Bright female", 7000.0, -4.0, 1.0, 150.0, 0.0, 350.0, 4000.0,  -9.0, true,  3.0, 1.5, 0.980, 1.00, 10.0, 0.50, 9000.0 },
+        { "Child",         8000.0, -3.0, 1.0, 180.0, 1.0, 400.0, 4500.0,  -9.0, true,  3.5, 1.4, 0.980, 1.00, 11.0, 0.50, 10000.0 },
+        { "Whisper",       6000.0, -8.0, 1.0, 120.0, 0.0, 300.0, 4000.0,  -9.0, false, 3.0, 1.0, 0.985, 0.70, 12.0, 0.50, 8000.0 },
+        { "Creature",      4500.0, 99.0, 0.0,  80.0, 4.0, 200.0, 2500.0, -16.0, true,  3.0, 1.3, 0.980, 1.00, 16.0, 0.35, 7000.0 },
+    };
+
+    inline const sk::ParamInfo kParams[kNumParams] =
+    {
+        sk::cont   ("humDepth",     "Hum Depth",       0.0f, 100.0f, 1.0f, 80.0f, 0, "%"),
+        sk::choice ("humMains",     "Hum Mains",       kMainsNames, 0),
+        sk::cont   ("humHarmonics", "Hum Harmonics",   1.0f, 8.0f, 1.0f, 8.0f, 0, ""),
+
+        sk::cont   ("hissReduce",   "Hiss Reduce",     0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("hissFloor",    "Floor",           0.0f, 40.0f, 0.5f, 15.0f, 1, "dB"),
+        sk::cont   ("keepAir",      "Keep Air",        0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+
+        sk::cont   ("breathReduce", "Breath Reduce",   0.0f, 30.0f, 0.5f, 10.0f, 1, "dB"),
+        sk::toggle ("breathNatural","Natural",         true),
+        sk::cont   ("mouthClicks",  "Mouth Clicks",    0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+
+        sk::cont   ("deEss",        "De-ess",          0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont   ("dePlosive",    "De-plosive",      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+
+        sk::cont   ("roomReduce",   "Room Reduce",     0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
+        sk::choice ("roomMode",     "Tail / Early",    kRoomModeNames, 0),
+
+        sk::cont   ("evenOut",      "Level Even-out",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("ceiling",      "Ceiling",         -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+
+        sk::choice ("voiceType",    "Voice Type",      kVoiceNames, 0),
+        sk::toggle ("listen",       "Listen: What I Removed", false),
+        sk::cont   ("output",       "Output",          -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+    };
+
+    inline const std::vector<sk::Preset>& presets()
+    {
+        static const std::vector<sk::Preset> p =
+        {
+            { "Exorcist",            {} },
+            { "Just Listen",         { { pHumDepth, 0 }, { pHissReduce, 0 }, { pBreathReduce, 0 }, { pMouthClicks, 0 }, { pDeEss, 0 }, { pDePlosive, 0 }, { pRoomReduce, 0 } } },
+            { "Clean Take",          { { pHissReduce, 30 }, { pHissFloor, 10 }, { pBreathReduce, 6 }, { pMouthClicks, 40 }, { pDeEss, 25 }, { pDePlosive, 40 }, { pRoomReduce, 0 } } },
+            { "Gentle Touch",        { { pHumDepth, 60 }, { pHissReduce, 25 }, { pHissFloor, 8 }, { pBreathReduce, 5 }, { pDeEss, 20 }, { pDePlosive, 30 }, { pRoomReduce, 0 }, { pKeepAir, 50 } } },
+            { "Noisy Room Fix",      { { pHissReduce, 75 }, { pHissFloor, 24 }, { pKeepAir, 20 }, { pRoomReduce, 50 } } },
+            { "Mic Hum Fix",         { { pHumDepth, 100 }, { pHumHarmonics, 8 }, { pHissReduce, 30 } } },
+            { "Hum 50 Hz (Europe)",  { { pHumDepth, 100 }, { pHumMains, 1 } } },
+            { "Hum 60 Hz (Americas)",{ { pHumDepth, 100 }, { pHumMains, 2 } } },
+            { "Sibilant Voice",      { { pVoiceType, 1 }, { pDeEss, 75 } } },
+            { "Breathy Whisper",     { { pVoiceType, 3 }, { pBreathReduce, 0 }, { pHissReduce, 35 }, { pHissFloor, 10 }, { pKeepAir, 60 }, { pDeEss, 20 }, { pDePlosive, 30 } } },
+            { "Creature Mutter",     { { pVoiceType, 4 }, { pHissReduce, 40 }, { pDeEss, 0 }, { pMouthClicks, 20 }, { pDePlosive, 30 }, { pBreathReduce, 4 } } },
+            { "Phone Line",          { { pHumDepth, 100 }, { pHissReduce, 85 }, { pHissFloor, 30 }, { pKeepAir, 0 }, { pRoomReduce, 40 }, { pEvenOut, 50 } } },
+            { "Narrator",            { { pHissReduce, 45 }, { pBreathReduce, 14 }, { pMouthClicks, 60 }, { pDeEss, 45 }, { pDePlosive, 60 }, { pRoomReduce, 10 }, { pEvenOut, 40 } } },
+            { "Game Barks",          { { pBreathReduce, 18 }, { pBreathNatural, 0 }, { pMouthClicks, 70 }, { pDeEss, 50 }, { pEvenOut, 60 } } },
+            { "Lip Smack Remover",   { { pMouthClicks, 90 } } },
+            { "Pop Shield",          { { pDePlosive, 90 } } },
+            { "Dry the Room",        { { pRoomReduce, 70 }, { pRoomMode, 0 } } },
+            { "Early Reflections",   { { pRoomReduce, 50 }, { pRoomMode, 1 } } },
+            { "Warm Male VO",        { { pVoiceType, 0 }, { pDeEss, 35 }, { pDePlosive, 65 }, { pBreathReduce, 12 } } },
+            { "Bright Female VO",    { { pVoiceType, 1 }, { pDeEss, 55 }, { pBreathReduce, 12 }, { pHissReduce, 50 } } },
+            { "Child Actor",         { { pVoiceType, 2 }, { pDeEss, 50 }, { pBreathReduce, 8 } } },
+            { "Field ADR",           { { pHumDepth, 90 }, { pHissReduce, 70 }, { pHissFloor, 22 }, { pMouthClicks, 60 }, { pRoomReduce, 40 }, { pEvenOut, 30 } } },
+            { "Full Exorcism",       { { pHumDepth, 100 }, { pHissReduce, 80 }, { pHissFloor, 30 }, { pBreathReduce, 18 }, { pBreathNatural, 0 }, { pMouthClicks, 80 }, { pDeEss, 70 }, { pDePlosive, 80 }, { pRoomReduce, 60 }, { pEvenOut, 50 } } },
+        };
+        return p;
+    }
+
+    inline const char* help (int p)
+    {
+        switch (p)
+        {
+            case pHumDepth: return "How deep the hum notches go (100% is about 48 dB). The notches only sit on the mains hum Exorcist has found (or on every harmonic when Mains is set by hand), are a few Hz wide and do not touch the voice's low end. 0 is off.";
+            case pHumMains: return "Auto finds 50 or 60 Hz hum by itself and follows its drift. 50 Hz or 60 Hz forces the notches onto that mains and every harmonic up to Harmonics.";
+            case pHumHarmonics: return "How many harmonics of the hum may be notched (1 = the fundamental only, 8 = up to 400 or 480 Hz).";
+            case pHissReduce: return "Spectral noise reduction. Exorcist keeps learning the noise from the quietest parts of the take and takes it away under the voice. 0 is off.";
+            case pHissFloor: return "The most the noise reduction may take away. Lower keeps more of the room tone and never sounds underwater.";
+            case pKeepAir: return "Leaves part of the noise above about 8 kHz (the voice's air) untouched, so the top does not go dull.";
+            case pBreathReduce: return "How much quieter breaths between phrases become. Voiced speech is never touched. 0 is off.";
+            case pBreathNatural: return "Keeps a soft trace of every breath (it never drops below about 36 dB under the voice) and fades more slowly, so the read still breathes.";
+            case pMouthClicks: return "Finds mouth clicks, lip smacks and digital ticks (short bright spikes) and rebuilds the few milliseconds under each from the sound around it. Higher catches softer clicks. 0 is off.";
+            case pDeEss: return "Turns down harsh S and SH sounds only when they jump out above the voice (the band follows the Voice type). 100% brings every S down to the threshold.";
+            case pDePlosive: return "Ducks the low thump (below 100 to 180 Hz) of P and B pops, only while a pop lasts.";
+            case pRoomReduce: return "Gently takes away the room's reverb in the gaps after words, from the decay Exorcist measures. Dry recordings are left alone. 0 is off.";
+            case pRoomMode: return "Tail: only the late reverb (from about 50 ms after each sound). Early: also the early reflections (from about 16 ms), a little more boxy-room removal.";
+            case pEvenOut: return "Slowly evens out loud and quiet lines so the read sits at one level (up to 9 dB either way). It only moves while someone speaks, so the noise never pumps up in pauses. 0 is off.";
+            case pCeiling: return "A look-ahead limiter at the end: the output never goes above this.";
+            case pVoiceType: return "Who is speaking: sets the de-ess band, the breath and pop bands, the hum notch width and how careful the noise reduction is. Whisper never removes breaths (a whisper is breath). Creature relaxes every detector and does no de-essing.";
+            case pListen: return "Plays only what Exorcist takes away (the input minus the output, time-aligned), to check nothing of the voice is being removed.";
+            case pOutput: return "Output level, before the ceiling.";
+            default: return "";
+        }
+    }
+}

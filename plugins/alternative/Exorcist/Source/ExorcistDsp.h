@@ -1,0 +1,1361 @@
+#pragma once
+
+// Exorcist engine: recorded-voice cleanup for game and film voice-over. Plain C++17, no JUCE.
+//
+// Signal path (every channel the same, detection linked over all channels):
+//   input -> CLICKS (look-ahead LAc: HF spike detector on the channel mean, AR interpolation
+//            of the few ms under each click, in every channel)
+//         -> HUM (narrow notch bank on the tracked 50/60 Hz mains and up to 8 harmonics)
+//         -> STFT (N = 1024 at 44.1/48 kHz, hop N/4, sqrt-Hann; D = 2 frames of decision look-ahead):
+//            HISS (decision-directed Wiener, learned noise profile, Floor, Keep air),
+//            ROOM (late-reverb estimate from the measured decay), BREATH (whole-frame gain),
+//            TEETH (de-ess band, de-plosive low band)
+//         -> LEVEL (slow evener on voiced frames) -> Output -> look-ahead limiter (LAl) at Ceiling
+// Latency (constant, reported): LAc + N + D * N/4 + LAl (1776 samples = 37 ms at 48 kHz).
+// Listen outputs input minus output (time-aligned, before the evener and output gain).
+// With every amount at 0 the output is the input delayed by the latency, bit for bit.
+
+#include "SkSpatial.h"
+#include "ExorcistAnalysis.h"
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <memory>
+#include <vector>
+
+namespace exo
+{
+    constexpr double kPi = 3.14159265358979323846;
+    constexpr int MaxCh = 8;
+
+    inline int nextPow2 (int v) { int p = 1; while (p < v) p <<= 1; return p; }
+    inline double dbp (double power) { return 10.0 * std::log10 (power + 1e-15); }
+
+    // radix-2 complex FFT (unscaled inverse)
+    struct Fft
+    {
+        int n = 0;
+        std::vector<double> c, s;
+        std::vector<int> rev;
+        void init (int size)
+        {
+            n = size;
+            c.assign ((size_t) n / 2, 0.0); s.assign ((size_t) n / 2, 0.0);
+            for (int k = 0; k < n / 2; ++k) { c[(size_t) k] = std::cos (2.0 * kPi * k / n); s[(size_t) k] = std::sin (2.0 * kPi * k / n); }
+            int bits = 0; while ((1 << bits) < n) ++bits;
+            rev.assign ((size_t) n, 0);
+            for (int i = 0; i < n; ++i) { int r = 0; for (int b = 0; b < bits; ++b) if ((i >> b) & 1) r |= 1 << (bits - 1 - b); rev[(size_t) i] = r; }
+        }
+        void run (double* re, double* im, bool inverse) const
+        {
+            for (int i = 0; i < n; ++i) { const int j = rev[(size_t) i]; if (j > i) { std::swap (re[i], re[j]); std::swap (im[i], im[j]); } }
+            for (int len = 2; len <= n; len <<= 1)
+            {
+                const int half = len / 2, step = n / len;
+                for (int i = 0; i < n; i += len)
+                    for (int k = 0; k < half; ++k)
+                    {
+                        const double wr = c[(size_t) (k * step)], wi = inverse ? s[(size_t) (k * step)] : -s[(size_t) (k * step)];
+                        const int a = i + k, b = a + half;
+                        const double tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+                        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+                    }
+            }
+        }
+    };
+
+    // biquad, transposed direct form II
+    struct Bq
+    {
+        double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+        inline double run (double x) { const double y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; }
+        void reset() { z1 = z2 = 0; }
+        void setLp (double sr, double f, double q = 0.70710678)
+        {
+            const double w = 2 * kPi * f / sr, cw = std::cos (w), al = std::sin (w) / (2 * q), a0 = 1 + al;
+            b0 = (1 - cw) / 2 / a0; b1 = (1 - cw) / a0; b2 = b0; a1 = -2 * cw / a0; a2 = (1 - al) / a0;
+        }
+        void setHp (double sr, double f, double q = 0.70710678)
+        {
+            const double w = 2 * kPi * f / sr, cw = std::cos (w), al = std::sin (w) / (2 * q), a0 = 1 + al;
+            b0 = (1 + cw) / 2 / a0; b1 = -(1 + cw) / a0; b2 = b0; a1 = -2 * cw / a0; a2 = (1 - al) / a0;
+        }
+        // band-pass with 0 dB at the centre (x - d * bp(x) is a notch of depth 1 - d)
+        void setBp (double sr, double f, double bwHz)
+        {
+            const double w = 2 * kPi * f / sr, cw = std::cos (w), q = f / std::max (0.1, bwHz), al = std::sin (w) / (2 * q), a0 = 1 + al;
+            b0 = al / a0; b1 = 0; b2 = -al / a0; a1 = -2 * cw / a0; a2 = (1 - al) / a0;
+        }
+    };
+
+    // complex demodulator: x * e^(-jwn), two one-pole low-passes
+    struct Demod
+    {
+        double pr = 1, pi = 0, rr = 1, ri = 0, s1r = 0, s1i = 0, s2r = 0, s2i = 0;
+        void tune (double f, double fs) { rr = std::cos (2 * kPi * f / fs); ri = -std::sin (2 * kPi * f / fs); }
+        inline void push (double x, double c)
+        {
+            const double nr = pr * rr - pi * ri, ni = pr * ri + pi * rr; pr = nr; pi = ni;
+            s1r += c * (x * pr - s1r); s1i += c * (x * pi - s1i);
+            s2r += c * (s1r - s2r);    s2i += c * (s1i - s2i);
+        }
+        void renorm() { const double m = 1.0 / std::sqrt (pr * pr + pi * pi); pr *= m; pi *= m; }
+        double pow() const { return s2r * s2r + s2i * s2i; }   // a sine of amplitude A gives A^2 / 4
+    };
+
+    // hum meter: 50 and 60 Hz, 8 harmonics, each with two side probes (+-7 Hz), at about 6 kHz
+    struct HumMeter
+    {
+        static constexpr int NH = 8;
+        Bq lp1, lp2;
+        int dec = 8, cnt = 0, rn = 0;
+        double fsd = 6000.0, c = 0.0;
+        double base[2] = { 50.0, 60.0 }, off[2] = { 0.0, 0.0 };
+        Demod d[2][NH][3];
+        void prepare (double sr)
+        {
+            dec = std::max (1, (int) std::lround (sr / 6000.0));
+            fsd = sr / dec;
+            lp1.setLp (sr, 1000.0, 0.5412); lp2.setLp (sr, 1000.0, 1.3066);
+            c = 1.0 - std::exp (-2 * kPi * 1.5 / fsd);
+            reset();
+        }
+        void reset()
+        {
+            lp1.reset(); lp2.reset(); cnt = 0; rn = 0;
+            for (auto& b : d) for (auto& h : b) for (auto& x : h) x = Demod{};
+            off[0] = off[1] = 0.0;
+            tune (0); tune (1);
+        }
+        void tune (int b)
+        {
+            for (int h = 0; h < NH; ++h)
+            {
+                const double f = (h + 1) * (base[b] + off[b]);
+                d[b][h][0].tune (f, fsd); d[b][h][1].tune (f - 7.0, fsd); d[b][h][2].tune (f + 7.0, fsd);
+            }
+        }
+        inline void push (double x)
+        {
+            const double y = lp2.run (lp1.run (x));
+            if (++cnt < dec) return;
+            cnt = 0;
+            for (auto& b : d) for (auto& h : b) for (auto& m : h) m.push (y, c);
+            if (++rn >= 256) { rn = 0; for (auto& b : d) for (auto& h : b) for (auto& m : h) m.renorm(); }
+        }
+    };
+
+    // free-decay segments of a band level (dB per frame) -> reverb time
+    struct Decay
+    {
+        bool tracking = false;
+        double ys = -120.0, prev = -120.0, peak = 0.0, low = 0.0, fitHi = 0.0, fitLo = 0.0;
+        int k = 0, n = 0;
+        double st = 0, sy = 0, stt = 0, sty = 0;
+        double rtLog = 0.0;
+        int segs = 0;
+        void reset() { *this = Decay{}; }
+        void push (double y, double floorDb, double hopSec)
+        {
+            ys = 0.5 * ys + 0.5 * y;
+            if (! tracking && prev > floorDb + 20.0 && ys < prev - 0.3)
+            {
+                tracking = true; peak = prev; low = ys; k = 0; n = 0; st = sy = stt = sty = 0; fitHi = -1e9; fitLo = 1e9;
+            }
+            if (tracking)
+            {
+                ++k;
+                const bool rising = ys > low + 2.0, atFloor = ys < floorDb + 6.0;
+                if (! rising && ! atFloor && k < 600)
+                {
+                    low = std::min (low, ys);
+                    if (peak - ys >= 8.0) { st += k; sy += ys; stt += (double) k * k; sty += k * ys; ++n; fitHi = std::max (fitHi, ys); fitLo = std::min (fitLo, ys); }
+                }
+                else
+                {
+                    if (n >= 6 && fitHi - fitLo >= 6.0)
+                    {
+                        const double den = n * stt - st * st;
+                        if (den > 0)
+                        {
+                            const double slope = (n * sty - st * sy) / den;   // dB per frame
+                            if (slope < 0)
+                            {
+                                const double rt = -60.0 / (slope / hopSec);
+                                if (rt >= 0.08 && rt <= 4.0)
+                                {
+                                    const double lr = std::log (rt);
+                                    rtLog = segs == 0 ? lr : rtLog + 0.15 * (lr - rtLog);
+                                    ++segs;
+                                }
+                            }
+                        }
+                    }
+                    tracking = false;
+                }
+            }
+            prev = ys;
+        }
+        double rt() const { return segs >= 2 ? std::exp (rtLog) : 0.0; }
+    };
+
+    // pitch strength (normalised autocorrelation) of the channel mean at about 12 kHz
+    struct Voicing
+    {
+        int dec = 4, cnt = 0, W = 240, lagMin = 24, lagMax = 200, mask = 2047;
+        double fsv = 12000.0;
+        Bq hp, lp1, lp2, notch[8];
+        bool nOn[8] = {};
+        std::vector<double> ring;
+        long long count = 0;
+        void prepare (double sr)
+        {
+            dec = std::max (1, (int) std::lround (sr / 12000.0));
+            fsv = sr / dec;
+            hp.setHp (sr, 70.0);
+            lp1.setLp (sr, 0.36 * fsv, 0.5412); lp2.setLp (sr, 0.36 * fsv, 1.3066);
+            ring.assign (2048, 0.0); mask = 2047;
+            W = (int) std::lround (0.02 * fsv);
+            lagMin = (int) (fsv / 500.0); lagMax = (int) std::ceil (fsv / 60.0);
+            reset();
+        }
+        void reset()
+        {
+            hp.reset(); lp1.reset(); lp2.reset(); for (auto& b : notch) b.reset();
+            std::fill (ring.begin(), ring.end(), 0.0); count = 0; cnt = 0;
+        }
+        inline void push (double x)
+        {
+            double y = x;
+            for (int h = 0; h < 8; ++h) if (nOn[h]) y -= notch[h].run (y);
+            y = lp2.run (lp1.run (hp.run (y)));
+            if (++cnt >= dec) { cnt = 0; ring[(size_t) (count & mask)] = y; ++count; }
+        }
+        double strength (long long centreFull) const
+        {
+            long long e = centreFull / dec + W / 2;
+            if (e > count) e = count;
+            const long long s = e - W;
+            if (s - lagMax < count - 2000 || s < lagMax) return 0.0;
+            auto X = [this] (long long i) { return ring[(size_t) (i & mask)]; };
+            double e1 = 0; for (long long i = s; i < e; ++i) e1 += X (i) * X (i);
+            if (e1 < 1e-18) return 0.0;
+            double e2 = 0; for (long long i = s - lagMin; i < e - lagMin; ++i) e2 += X (i) * X (i);
+            double best = 0;
+            for (int tau = lagMin; tau <= lagMax; ++tau)
+            {
+                double num = 0; for (long long i = s; i < e; ++i) num += X (i) * X (i - tau);
+                const double r = num / std::sqrt (e1 * e2 + 1e-30);
+                best = std::max (best, r);
+                // slide the lagged energy one step further back
+                e2 += X (s - tau - 1) * X (s - tau - 1) - X (e - tau - 1) * X (e - tau - 1);
+                if (e2 < 0) e2 = 0;
+            }
+            return best;
+        }
+    };
+
+    //==========================================================================
+    class Dsp
+    {
+    public:
+        using View = exo::View;
+        static constexpr int D = 2;              // decision look-ahead, frames
+
+        // commands (proc.command)
+        enum Command { cmdResetAnalysis = 0, cmdRelearnNoise = 1 };
+
+        Dsp() { for (int i = 0; i < kNumParams; ++i) last[i] = -1e30f; }
+
+        void prepare (double sampleRate)
+        {
+            sr = sampleRate;
+            N = sr <= 50000.0 ? 1024 : (sr <= 100000.0 ? 2048 : 4096);
+            H = N / 4; K = N / 2 + 1;
+            hopSec = H / sr;
+            LAc = (int) std::lround (0.003 * sr);
+            LAl = (int) std::lround (0.002 * sr);
+            ND = N + D * H;
+            latency = LAc + ND + LAl;
+            clkMaxLen = (int) std::lround (0.002 * sr);
+            clkPre = std::max (2, (int) std::lround (0.0003 * sr));
+            fft.init (N);
+            win.assign ((size_t) N, 0.0);
+            for (int n = 0; n < N; ++n) win[(size_t) n] = std::sqrt (0.5 - 0.5 * std::cos (2 * kPi * n / N));
+            cN = 4.0 / ((double) N * N);
+
+            rawMask = nextPow2 (LAc + ND + 2) - 1;
+            clkMask = nextPow2 (LAc + arCtx + clkMaxLen + 64) - 1;
+            dryMask = nextPow2 (ND + 2) - 1;
+            limMask = nextPow2 (LAl + 2) - 1;
+            for (int c = 0; c < MaxCh; ++c)
+            {
+                raw[c].assign ((size_t) rawMask + 1, 0.0);
+                clk[c].assign ((size_t) clkMaxLen * 0 + clkMask + 1, 0.0);
+                dry[c].assign ((size_t) dryMask + 1, 0.0);
+                inBuf[c].assign ((size_t) N, 0.0);
+                ola[c].assign ((size_t) N, 0.0);
+                outHop[c].assign ((size_t) H, 0.0);
+                lim[c].assign ((size_t) limMask + 1, 0.0);
+            }
+            specRe.assign ((size_t) 4 * 4 * N, 0.0); specIm.assign ((size_t) 4 * 4 * N, 0.0);
+            tmpRe.assign ((size_t) N, 0.0); tmpIm.assign ((size_t) N, 0.0);
+            Pring.assign ((size_t) 4 * K, 0.0); Phist.assign ((size_t) 16 * K, 0.0);
+            for (auto* v : { &Sm, &Nz, &Gp, &gamP, &nrRed, &roomRed, &red, &red2, &pre, &G, &airW, &wEss, &wPlos, &rtOfBinBand })
+                v->assign ((size_t) K + 1, 0.0);
+            dqV.assign ((size_t) limMask + 2, 0.0); dqI.assign ((size_t) limMask + 2, 0);
+            mHist.assign ((size_t) limMask + 1, 1.0);
+            an.prepare (hopSec);
+            an.v.latency = latency;
+            humIn.prepare (sr); humOut.prepare (sr);
+            voicing.prepare (sr);
+            chp1.setHp (sr, 3500.0, 0.5412); chp2.setHp (sr, 3500.0, 1.3066);
+            cMc = 1.0 / (0.005 * sr);
+            sinceVoicedMin = std::max (1, (int) std::lround (0.08 / hopSec));
+            breathMinFrames = std::max (2, (int) std::lround (0.12 / hopSec));
+            for (int i = 0; i < kNumParams; ++i) last[i] = -1e30f;
+            reset();
+        }
+
+        void reset()
+        {
+            for (int c = 0; c < MaxCh; ++c)
+            {
+                std::fill (raw[c].begin(), raw[c].end(), 0.0); std::fill (clk[c].begin(), clk[c].end(), 0.0);
+                std::fill (dry[c].begin(), dry[c].end(), 0.0); std::fill (inBuf[c].begin(), inBuf[c].end(), 0.0);
+                std::fill (ola[c].begin(), ola[c].end(), 0.0); std::fill (outHop[c].begin(), outHop[c].end(), 0.0);
+                std::fill (lim[c].begin(), lim[c].end(), 0.0);
+                for (auto& b : notch[c]) b.reset();
+            }
+            resetLearned();
+            resetAudioState();
+            an.reset();
+            an.v.latency = latency;
+        }
+
+        int getLatencySamples() const { return latency; }
+        void setOutput (sk::OutMode m, double) { outMode = m; }
+        void regenerate (unsigned int) {}
+        void command (int c)
+        {
+            if (c == cmdResetAnalysis) { an.reset(); an.v.latency = latency; an.v.voiceType = voiceType; }
+            else if (c == cmdRelearnNoise) noiseFrames = 0;
+        }
+
+        void setParams (const float* v)
+        {
+            bool changed = false;
+            for (int i = 0; i < kNumParams; ++i) if (v[i] != last[i]) { changed = true; break; }
+            if (! changed) return;
+            auto ch = [&] (int i) { return v[i] != last[i]; };
+            if (ch (pMouthClicks)) an.resetRemain (kClicks);
+            if (ch (pBreathReduce) || ch (pBreathNatural)) an.resetRemain (kBreaths);
+            if (ch (pDeEss)) an.resetRemain (kHarshS);
+            if (ch (pDePlosive)) an.resetRemain (kPlosives);
+            if (ch (pVoiceType)) { an.resetRemain (kClicks); an.resetRemain (kBreaths); an.resetRemain (kHarshS); an.resetRemain (kPlosives); }
+            for (int i = 0; i < kNumParams; ++i) last[i] = v[i];
+
+            depthT = 1.0 - std::pow (10.0, -0.48 * v[pHumDepth] / 20.0);
+            if (v[pHumDepth] <= 0.0f) depthT = 0.0;
+            depthDb = 0.48 * v[pHumDepth];
+            mains = (int) std::lround (v[pHumMains]);
+            humHarm = std::clamp ((int) std::lround (v[pHumHarmonics]), 1, 8);
+            hissT = v[pHissReduce] / 100.0;
+            floorDbP = v[pHissFloor];
+            keepAir = v[pKeepAir] / 100.0;
+            breathDbP = v[pBreathReduce];
+            natural = v[pBreathNatural] > 0.5f;
+            clickAmt = v[pMouthClicks] / 100.0;
+            essT = v[pDeEss] / 100.0;
+            plosT = v[pDePlosive] / 100.0;
+            roomT = v[pRoomReduce] / 100.0;
+            roomEarly = v[pRoomMode] > 0.5f;
+            evenT = v[pEvenOut] / 100.0;
+            ceilLin = std::pow (10.0, v[pCeiling] / 20.0);
+            if (v[pCeiling] >= 0.0f) ceilLin = 1.0;
+            listen = v[pListen] > 0.5f;
+            outT = v[pOutput] == 0.0f ? 1.0 : std::pow (10.0, v[pOutput] / 20.0);
+            const int vt = std::clamp ((int) std::lround (v[pVoiceType]), 0, kNumVoiceTypes - 1);
+            if (vt != voiceType || ! bandsReady) { voiceType = vt; setBands(); }
+            setAir();
+            an.v.voiceType = voiceType;
+            an.v.listening = listen;
+        }
+
+        // the kit's stereo entry
+        inline void process (double inL, double inR, double* out)
+        {
+            const double in[MaxCh] = { inL, inR, 0, 0, 0, 0, 0, 0 };
+            processMulti (in, 2, out);
+        }
+
+        // every input channel in kit order (L R C LFE Ls Rs Lsr Rsr); numIn = 1, 2, 6 or 8
+        inline void processMulti (const double* in, int numIn, double* out)
+        {
+            const int want = numIn <= 2 ? 2 : (numIn <= 6 ? 6 : 8);
+            if (want != nch) setChannels (want);
+            double x[MaxCh];
+            for (int c = 0; c < nch; ++c) x[c] = in[c];
+            if (numIn == 1) x[1] = x[0];
+
+            // raw input (for Listen) and the channel mean (detectors)
+            const int rw = (int) (now & rawMask);
+            double mono = 0;
+            for (int c = 0; c < nch; ++c) { raw[c][(size_t) rw] = x[c]; mono += x[c]; }
+            mono /= nch;
+            humIn.push (mono);
+
+            // CLICKS
+            clickDetect (mono);
+            const int cw = (int) (now & clkMask);
+            for (int c = 0; c < nch; ++c) clk[c][(size_t) cw] = x[c];
+            while (nRep > 0 && rep[0].at <= now)
+            {
+                repair (rep[0]);
+                for (int i = 1; i < nRep; ++i) rep[i - 1] = rep[i];
+                --nRep;
+            }
+            const int cr = (int) ((now - LAc) & clkMask);
+            double xc[MaxCh], mc = 0;
+            for (int c = 0; c < nch; ++c) { xc[c] = clk[c][(size_t) cr]; mc += xc[c]; }
+            voicing.push (mc / nch);
+
+            // HUM
+            for (int h = 0; h < 8; ++h)
+            {
+                if (hd[h] != hdT[h])
+                {
+                    if (hd[h] == 0.0) for (int c = 0; c < nch; ++c) notch[c][h].reset();
+                    hd[h] += (hdT[h] - hd[h]) * hdC;
+                    if (std::abs (hdT[h] - hd[h]) < 1e-7) hd[h] = hdT[h];
+                }
+                if (hd[h] != 0.0)
+                    for (int c = 0; c < nch; ++c) xc[c] -= hd[h] * notch[c][h].run (xc[c]);
+            }
+
+            // STFT input, and the same signal delayed by the STFT latency
+            for (int c = 0; c < nch; ++c) { inBuf[c][(size_t) inPos] = xc[c]; dry[c][(size_t) (now & dryMask)] = xc[c]; }
+            inPos = (inPos + 1) & (N - 1);
+
+            double y[MaxCh];
+            const int dr = (int) ((now - ND) & dryMask);
+            for (int c = 0; c < nch; ++c)
+            {
+                const double d = dry[c][(size_t) dr];
+                y[c] = wS == 0.0 ? d : d + wS * (outHop[c][(size_t) hopPos] - d);
+            }
+            if (wS != wST) { wS += wST > wS ? rampStep : -rampStep; if (wS < 0.0) wS = 0.0; if (wS > 1.0) wS = 1.0; if (std::abs (wS - wST) < rampStep) wS = wST; }
+
+            // LEVEL, Output, Listen
+            double ge = 1.0;
+            if (evPrevLin != 1.0 || evLin != 1.0) ge = evPrevLin + (evLin - evPrevLin) * (hopPos + 1) / (double) H;
+            if (go != outT) { go += (outT - go) * goC; if (std::abs (outT - go) < 1e-9) go = outT; }
+            const double gy = ge * go;
+            const int rr = (int) ((now - LAc - ND) & rawMask);
+            double z[MaxCh];
+            for (int c = 0; c < nch; ++c)
+            {
+                z[c] = gy == 1.0 ? y[c] : y[c] * gy;
+                if (wL != 0.0)
+                {
+                    const double rem = (raw[c][(size_t) rr] - y[c]) * go;
+                    z[c] += wL * (rem - z[c]);
+                }
+            }
+            const double wLT = listen ? 1.0 : 0.0;
+            if (wL != wLT) { wL += wLT > wL ? rampStep : -rampStep; if (wL < 0.0) wL = 0.0; if (wL > 1.0) wL = 1.0; }
+
+            // look-ahead limiter (linked)
+            double pk = 0; for (int c = 0; c < nch; ++c) pk = std::max (pk, std::abs (z[c]));
+            const double r = pk > ceilLin ? ceilLin / pk : 1.0;
+            const double g = limiterGain (r);
+            const int lw = (int) (now & limMask), lr = (int) ((now - LAl) & limMask);
+            double o[MaxCh];
+            for (int c = 0; c < nch; ++c)
+            {
+                lim[c][(size_t) lw] = z[c];
+                o[c] = g == 1.0 ? lim[c][(size_t) lr] : lim[c][(size_t) lr] * g;
+            }
+            outMeterMono = 0; for (int c = 0; c < nch; ++c) outMeterMono += o[c];
+            humOut.push (outMeterMono / nch);
+
+            for (int c = 0; c < sk::MaxOut; ++c) out[c] = 0.0;
+            if (outMode == sk::OutMode::stereo || outMode == sk::OutMode::binaural)
+            {
+                if (nch == 2) { out[0] = o[0]; out[1] = o[1]; }
+                else
+                {
+                    const double k = 0.70710678;
+                    out[0] = o[0] + k * o[2] + k * o[4] + (nch > 6 ? k * o[6] : 0.0);
+                    out[1] = o[1] + k * o[2] + k * o[5] + (nch > 6 ? k * o[7] : 0.0);
+                }
+            }
+            else if (outMode == sk::OutMode::surround51 && nch == 8)
+            {
+                for (int c = 0; c < 6; ++c) out[c] = o[c];
+                out[4] += 0.70710678 * o[6]; out[5] += 0.70710678 * o[7];
+            }
+            else
+                for (int c = 0; c < nch; ++c) out[c] = o[c];
+
+            if (++hopPos >= H) { hopPos = 0; doHop(); }
+            ++now;
+        }
+
+        void fillView (View& v) const
+        {
+            v = an.v;
+            v.sExcessDb = an.recentValue (kHarshS, false);
+            v.plosStrengthDb = an.recentValue (kPlosives, false);
+            v.breathRelDb = an.recentValue (kBreaths, true);
+        }
+
+        // For offline renders: clears the audio path but keeps what was learned
+        // (noise profile, hum lock, speech level, room decay), so a second pass starts clean.
+        void restartKeepLearning()
+        {
+            for (int c = 0; c < MaxCh; ++c)
+            {
+                std::fill (raw[c].begin(), raw[c].end(), 0.0); std::fill (clk[c].begin(), clk[c].end(), 0.0);
+                std::fill (dry[c].begin(), dry[c].end(), 0.0); std::fill (inBuf[c].begin(), inBuf[c].end(), 0.0);
+                std::fill (ola[c].begin(), ola[c].end(), 0.0); std::fill (outHop[c].begin(), outHop[c].end(), 0.0);
+                std::fill (lim[c].begin(), lim[c].end(), 0.0);
+                for (auto& b : notch[c]) b.reset();
+            }
+            resetAudioState();
+            an.reset(); an.v.latency = latency; an.v.voiceType = voiceType;
+        }
+
+        int fftSize() const { return N; }
+        double hopSeconds() const { return hopSec; }
+        int channels() const { return nch; }
+
+    private:
+        //======================================================================
+        void setChannels (int n)
+        {
+            nch = n; nPairs = (n + 1) / 2;
+            for (int c = 0; c < MaxCh; ++c)
+            {
+                std::fill (raw[c].begin(), raw[c].end(), 0.0); std::fill (clk[c].begin(), clk[c].end(), 0.0);
+                std::fill (dry[c].begin(), dry[c].end(), 0.0); std::fill (inBuf[c].begin(), inBuf[c].end(), 0.0);
+                std::fill (ola[c].begin(), ola[c].end(), 0.0); std::fill (outHop[c].begin(), outHop[c].end(), 0.0);
+                std::fill (lim[c].begin(), lim[c].end(), 0.0);
+                for (auto& b : notch[c]) b.reset();
+            }
+        }
+
+        // Bands (bins) from the voice type
+        void setBands()
+        {
+            const VoiceType& t = kVoiceTypes[voiceType];
+            vt = &t;
+            auto bin = [this] (double f) { return std::clamp ((int) std::lround (f * N / sr), 0, K - 1); };
+            bE0 = bin (100.0); bE1 = bin (std::min (10000.0, 0.45 * sr));
+            bLf0 = bin (20.0); bLf1 = std::max (bLf0, bin (t.plosHz));
+            bMid0 = bin (300.0); bMid1 = bin (3000.0);
+            bEss0 = bin (t.essHz / 1.7); bEss1 = bin (std::min (t.essHz * 1.7, 0.45 * sr));
+            bBr0 = bin (t.breathLo); bBr1 = bin (t.breathHi);
+            bHf0 = bin (4000.0); bHf1 = bin (std::min (10000.0, 0.45 * sr));
+            bRt0 = bin (500.0); bRt1 = bin (4000.0);
+            const double edges[5] = { 250.0, 1000.0, 2000.0, 4000.0, 8000.0 };
+            for (int b = 0; b < 4; ++b) { bandLo[b] = bin (edges[b]); bandHi[b] = bin (std::min (edges[b + 1], 0.45 * sr)); }
+            // de-ess weights: flat in the band with one-third-octave raised-cosine skirts
+            for (int k = 0; k < K; ++k)
+            {
+                const double f = k * sr / N;
+                const double lo = t.essHz / 1.7, hi = t.essHz * 1.7;
+                double w = 0;
+                if (f >= lo && f <= hi) w = 1;
+                else if (f < lo && f > lo / 1.26) w = 0.5 - 0.5 * std::cos (kPi * std::log (f / (lo / 1.26)) / std::log (1.26));
+                else if (f > hi && f < hi * 1.26) w = 0.5 + 0.5 * std::cos (kPi * std::log (f / hi) / std::log (1.26));
+                wEss[(size_t) k] = w;
+                // de-plosive: flat to plosHz, raised-cosine skirt to 2 x plosHz
+                double wp = 0;
+                if (f <= t.plosHz) wp = 1;
+                else if (f < 2 * t.plosHz) wp = 0.5 + 0.5 * std::cos (kPi * std::log2 (f / t.plosHz));
+                wPlos[(size_t) k] = wp;
+                rtOfBinBand[(size_t) k] = f < 1000.0 ? 0 : (f < 2000.0 ? 1 : (f < 4000.0 ? 2 : 3));
+            }
+            bandsReady = true;
+            humCoefsDirty = true;
+        }
+        void setAir()
+        {
+            if (vt == nullptr) return;
+            for (int k = 0; k < K; ++k)
+            {
+                const double f = k * sr / N, a0 = vt->airHz, a1 = vt->airHz * 1.5;
+                const double ramp = f <= a0 ? 0.0 : (f >= a1 ? 1.0 : (f - a0) / (a1 - a0));
+                airW[(size_t) k] = 1.0 - keepAir * ramp;
+            }
+        }
+
+        void resetLearned()
+        {
+            std::fill (Nz.begin(), Nz.end(), 0.0); std::fill (Sm.begin(), Sm.end(), 0.0);
+            noiseFrames = 0;
+            humIn.reset(); humOut.reset();
+            for (auto& s : hsIn) s = HumStats{};
+            for (auto& s : hsOut) s = HumStats{};
+            humBase = 0; gateFrames = 0;
+            for (auto& a : accR) a = 0; for (auto& a : accI) a = 0; for (auto& a : prvR) a = 0; for (auto& a : prvI) a = 0;
+            sl = -120.0; slValid = false;
+            for (auto& d : decIn) d.reset();
+            decInB.reset(); decOut.reset();
+            Ls = Lt = -120.0; evInit = false;
+            lfAvgDb = -120.0;
+            floorOutDb = -120.0;
+        }
+
+        void resetAudioState()
+        {
+            std::fill (specRe.begin(), specRe.end(), 0.0); std::fill (specIm.begin(), specIm.end(), 0.0);
+            std::fill (Pring.begin(), Pring.end(), 0.0); std::fill (Phist.begin(), Phist.end(), 0.0);
+            std::fill (Gp.begin(), Gp.end(), 1.0); std::fill (gamP.begin(), gamP.end(), 1.0);
+            std::fill (nrRed.begin(), nrRed.end(), 0.0); std::fill (roomRed.begin(), roomRed.end(), 0.0);
+            for (auto& f : feat) f = Feat{};
+            now = 0; inPos = 0; hopPos = 0; frameCount = 0;
+            for (auto& h : hd) h = 0.0;
+            for (auto& h : hdT) h = 0.0;
+            voicing.reset();
+            chp1.reset(); chp2.reset(); cState = 0; cM = 1e-10; cCool = 0; nRep = 0;
+            hissA = breathA = essA = plosA = roomA = 0.0;
+            wS = wST = 0.0; wL = listen ? 1.0 : 0.0;
+            bgr = egr = pgr = 0.0;
+            evGainDb = 0.0; evLin = evPrevLin = 1.0; go = outT;
+            gL = 1.0; dqH = dqT = 0; redSum = 0.0; redCount = 0; mPos = 0;
+            std::fill (mHist.begin(), mHist.end(), 1.0);
+            sOn = pOn = bOn = false; sinceVoiced = 1000; sinceActive = 1000;
+            peakRecent = -120.0;
+            repairsRecent = 0.0;
+        }
+
+        //======================================================================
+        // limiter: min over the last LAl + 1 required gains, then their moving average (never above any of them)
+        inline double limiterGain (double r)
+        {
+            const int Lw = LAl + 1, cap = limMask + 2;
+            while (dqH != dqT && dqV[(size_t) ((dqT - 1 + cap) % cap)] >= r) dqT = (dqT - 1 + cap) % cap;
+            dqV[(size_t) dqT] = r; dqI[(size_t) dqT] = now; dqT = (dqT + 1) % cap;
+            while (dqI[(size_t) dqH] <= now - Lw) dqH = (dqH + 1) % cap;
+            const double m = dqV[(size_t) dqH];
+            const double old = mHist[(size_t) mPos];
+            mHist[(size_t) mPos] = m; mPos = (mPos + 1) % Lw;
+            if (old < 1.0) { redSum -= 1.0 - old; --redCount; }
+            if (m < 1.0) { redSum += 1.0 - m; ++redCount; }
+            if (redCount == 0) redSum = 0.0;
+            const double avg = redCount == 0 ? 1.0 : 1.0 - redSum / Lw;
+            if (avg <= gL) gL = avg;
+            else
+            {
+                gL += (avg - gL) * limRel;
+                if (avg >= 1.0 && 1.0 - gL < 1e-7) gL = 1.0;
+                if (gL > avg) gL = avg;
+            }
+            return gL;
+        }
+
+        //======================================================================
+        // CLICKS: 4th-order high-pass of the channel mean against a robust running level
+        inline void clickDetect (double mono)
+        {
+            const double e = chp2.run (chp1.run (mono));
+            const double a = std::abs (e);
+            const double Ka = vt != nullptr ? vt->clickK : 10.0;
+            if (cState == 0)
+            {
+                if (cCool > 0) --cCool;
+                if (cCool == 0 && a > Ka * cM && a > kClickAbs)
+                {
+                    cState = 1; cStart = now - clkPre; cPeak = a; cMF = cM; cBelow = 0;
+                }
+                else
+                {
+                    cM += cMc * (std::min (a, 3.0 * cM) - cM);
+                    if (cM < 1e-10) cM = 1e-10;
+                }
+            }
+            else
+            {
+                cPeak = std::max (cPeak, a);
+                if (a < std::max (3.0 * cMF, 0.05 * cPeak)) ++cBelow; else cBelow = 0;
+                if (cBelow >= 16)
+                {
+                    const long long end = now - 16 + 6;
+                    const double ratio = cPeak / cMF;
+                    const double Kr = Ka * (1.5 - 0.6 * clickAmt);
+                    const bool fix = clickAmt > 0.0 && ratio >= Kr && nRep < 8;
+                    if (fix) { rep[nRep++] = { cStart, end, end + 16 }; repairsRecent += 1.0; }
+                    an.addEvent (kClicks, ! fix, (float) (20.0 * std::log10 (ratio)));
+                    cState = 0; cCool = (int) (0.002 * sr);
+                }
+                else if (now - cStart > clkMaxLen + 16 + clkPre)
+                {
+                    cM = std::max (cM, cPeak / Ka);    // not a click: a sound starting
+                    cState = 0; cCool = (int) (0.005 * sr);
+                }
+            }
+        }
+
+        struct Rep { long long a, b, at; };
+
+        // AR (order 12) prediction from both sides, cross-faded over the gap, in every channel
+        void repair (const Rep& r)
+        {
+            const int len = (int) (r.b - r.a);
+            if (len <= 0 || len > clkMaxLen + 16) return;
+            constexpr int P = 12;
+            const int L = arCtx, R = 16, tot = L + len + R;
+            double buf[600], f[600], b[600];
+            if (tot > 600) return;
+            for (int c = 0; c < nch; ++c)
+            {
+                auto& rg = clk[c];
+                for (int i = 0; i < tot; ++i) buf[i] = rg[(size_t) ((r.a - L + i) & clkMask)];
+                // autocorrelation of the left context, Levinson-Durbin
+                double rc[P + 1], A[P + 1] = {}, tmpA[P + 1];
+                for (int l = 0; l <= P; ++l) { double s = 0; for (int i = l; i < L; ++i) s += buf[i] * buf[i - l]; rc[l] = s; }
+                double peakCtx = 0; for (int i = 0; i < L; ++i) peakCtx = std::max (peakCtx, std::abs (buf[i]));
+                for (int i = L + len; i < tot; ++i) peakCtx = std::max (peakCtx, std::abs (buf[i]));
+                const double x0 = buf[L - 1], x1 = buf[L + len];
+                if (rc[0] < 1e-20)
+                {
+                    for (int i = 0; i < len; ++i) rg[(size_t) ((r.a + i) & clkMask)] = x0 + (x1 - x0) * (i + 1) / (len + 1);
+                    continue;
+                }
+                rc[0] *= 1.0 + 1e-3;
+                double err = rc[0];
+                bool ok = true;
+                for (int i = 1; i <= P; ++i)
+                {
+                    double acc = rc[i];
+                    for (int j = 1; j < i; ++j) acc -= A[j] * rc[i - j];
+                    const double k = acc / err;
+                    if (! (std::abs (k) < 1.0)) { ok = false; break; }
+                    for (int j = 1; j < i; ++j) tmpA[j] = A[j] - k * A[i - j];
+                    for (int j = 1; j < i; ++j) A[j] = tmpA[j];
+                    A[i] = k;
+                    err *= 1.0 - k * k;
+                }
+                if (! ok)
+                {
+                    for (int i = 0; i < len; ++i) rg[(size_t) ((r.a + i) & clkMask)] = x0 + (x1 - x0) * (i + 1) / (len + 1);
+                    continue;
+                }
+                for (int i = 0; i < tot; ++i) { f[i] = buf[i]; b[i] = buf[i]; }
+                for (int n = L; n < L + len; ++n) { double s = 0; for (int j = 1; j <= P; ++j) s += A[j] * f[n - j]; f[n] = s; }
+                for (int n = L + len - 1; n >= L; --n) { double s = 0; for (int j = 1; j <= P; ++j) s += A[j] * b[n + j]; b[n] = s; }
+                const double lim2 = 2.0 * peakCtx + 1e-9;
+                for (int i = 0; i < len; ++i)
+                {
+                    const double w = 0.5 + 0.5 * std::cos (kPi * (i + 1) / (len + 1));
+                    const double v = std::clamp (w * f[L + i] + (1.0 - w) * b[L + i], -lim2, lim2);
+                    rg[(size_t) ((r.a + i) & clkMask)] = v;
+                }
+            }
+        }
+
+        //======================================================================
+        struct Feat
+        {
+            double E = 0, Edb = -120, lfDb = -120, midDb = -120, essDb = -120, brbDb = -120, hfDb = -120, floorE = 0, floorDb = -120;
+            double ps = 0, essX = -99, plosX = -99, slAt = -120;
+            bool active = false, quiet = false, voiced = false, breathCand = false;
+        };
+        struct HumStats { double C[2][8] = {}, S[2][8] = {}; bool pres[2][8] = {}; };
+
+        double bandE (const double* P, int a, int b) const { double s = 0; for (int k = a; k <= b; ++k) s += P[k]; return cN * s; }
+
+        void doHop()
+        {
+            const long long t = frameCount++;
+            const int slot = (int) (t & 3);
+            const double tiny = 1e-20;
+
+            // smoothed amounts (per frame)
+            auto sm = [] (double& a, double target) { a += (target - a) * 0.3; if (std::abs (target - a) < 1e-4) a = target; };
+            sm (hissA, hissT); sm (breathA, vt->breathOn ? breathDbP : 0.0); sm (essA, essT * vt->essMul); sm (plosA, plosT); sm (roomA, roomT);
+            wST = (hissT > 0 || (breathDbP > 0 && vt->breathOn) || (essT > 0 && vt->essMul > 0) || plosT > 0 || roomT > 0) ? 1.0 : 0.0;
+            if (hissA > 0 || breathA > 0 || essA > 0 || plosA > 0 || roomA > 0) { if (wST == 0.0 && wS == 0.0) wST = 0.0; }
+
+            // 1. FFT of the newest frame, every channel pair
+            for (int p = 0; p < nPairs; ++p)
+            {
+                double* re = &specRe[(size_t) ((slot * 4 + p) * N)];
+                double* im = &specIm[(size_t) ((slot * 4 + p) * N)];
+                const int ca = 2 * p, cb = 2 * p + 1;
+                for (int n = 0; n < N; ++n)
+                {
+                    const int idx = (inPos + n) & (N - 1);
+                    re[n] = win[(size_t) n] * inBuf[ca][(size_t) idx];
+                    im[n] = cb < nch ? win[(size_t) n] * inBuf[cb][(size_t) idx] : 0.0;
+                }
+                fft.run (re, im, false);
+            }
+            double* P = &Pring[(size_t) (slot * K)];
+            for (int k = 0; k < K; ++k)
+            {
+                double acc = 0;
+                const int kk = (N - k) & (N - 1);
+                for (int p = 0; p < nPairs; ++p)
+                {
+                    const double* re = &specRe[(size_t) ((slot * 4 + p) * N)];
+                    const double* im = &specIm[(size_t) ((slot * 4 + p) * N)];
+                    acc += 0.5 * (re[k] * re[k] + im[k] * im[k] + re[kk] * re[kk] + im[kk] * im[kk]);
+                }
+                P[k] = acc / nch;
+            }
+
+            // 2. features of frame t
+            Feat& F = feat[t & 7];
+            F = Feat{};
+            F.E = bandE (P, bE0, bE1); F.Edb = dbp (F.E);
+            F.lfDb = dbp (bandE (P, bLf0, bLf1)); F.midDb = dbp (bandE (P, bMid0, bMid1));
+            F.essDb = dbp (bandE (P, bEss0, bEss1));
+            const double brE = bandE (P, bBr0, bBr1);
+            F.brbDb = dbp (brE); F.hfDb = dbp (bandE (P, bHf0, bHf1));
+            F.floorE = bandE (Nz.data(), bE0, bE1); F.floorDb = dbp (F.floorE);
+            const bool learned = noiseFrames > 0;
+            F.active = learned && F.E > F.floorE * 7.94;          // 9 dB over the floor
+            F.quiet = ! learned || F.E < F.floorE * 2.51;         // within 4 dB of it
+            if (F.E > F.floorE * 3.98 || ! learned) F.ps = voicing.strength ((long long) (now + 1 - N / 2));
+            F.voiced = F.active && F.ps > vt->voicedThr;
+            sinceVoiced = F.voiced ? 0 : sinceVoiced + 1;
+            sinceActive = F.active ? 0 : sinceActive + 1;
+            if (F.voiced)
+            {
+                if (! slValid) { sl = F.Edb; slValid = true; }
+                else if (F.Edb > sl - 25.0) sl += 0.03 * (F.Edb - sl);
+            }
+            F.slAt = sl;
+            peakRecent = std::max (F.Edb, peakRecent - 10.0 * hopSec);
+            if (slValid && vt->essMul > 0 && F.essDb > F.midDb - 3.0 && F.active)
+                F.essX = F.essDb - (sl + vt->essThrDb);
+            {
+                const double ref = slValid ? sl : -40.0;
+                const double x = std::min ({ F.lfDb - (F.midDb + 6.0 + vt->plosThrDb), F.lfDb - (lfAvgDb + 9.0 + vt->plosThrDb), F.lfDb - (ref - 15.0) });
+                F.plosX = F.active ? x : -99.0;
+                if (F.plosX <= 0.0) lfAvgDb = lfAvgDb < -119.0 ? F.lfDb : lfAvgDb + 0.1 * (F.lfDb - lfAvgDb);
+            }
+            F.breathCand = vt->breathOn && slValid && ! F.voiced && F.ps < vt->voicedThr
+                        && F.E > F.floorE * 3.98 && F.Edb < sl + vt->breathRelDb
+                        && F.hfDb < F.brbDb - 3.0 && brE > 0.4 * F.E && sinceVoiced >= sinceVoicedMin;
+
+            // 3. noise profile (continuous, slow; learns most where the take is quiet)
+            {
+                const double up = noiseFrames < (long long) (0.5 / hopSec) ? 0.1 : hopSec / 0.5;
+                const double creep = std::pow (10.0, (F.voiced ? 0.5 : 2.0) * hopSec / 10.0);
+                for (int k = 0; k < K; ++k)
+                {
+                    if (noiseFrames == 0) { Sm[(size_t) k] = P[k]; Nz[(size_t) k] = P[k] * kNoiseBias; continue; }
+                    double& s = Sm[(size_t) k];
+                    s = 0.7 * s + 0.3 * P[k];
+                    const double est = s * kNoiseBias;
+                    double& nz = Nz[(size_t) k];
+                    if (est < 0.3 * nz) nz = 0.7 * nz + 0.3 * est;
+                    else if (est < 3.0 * nz) nz += up * (est - nz);
+                    else nz *= creep;
+                    if (nz < 1e-24) nz = 1e-24;
+                }
+                ++noiseFrames;
+            }
+
+            // 4. hum: statistics in the quiet parts, mains choice, drift, notches
+            humHop (! F.active && sinceActive >= 20);
+
+            // 5. room decay (input)
+            if (learned)
+            {
+                for (int b = 0; b < 4; ++b) decIn[b].push (dbp (bandE (P, bandLo[b], bandHi[b])), dbp (bandE (Nz.data(), bandLo[b], bandHi[b])), hopSec);
+                decInB.push (dbp (bandE (P, bRt0, bRt1)), dbp (bandE (Nz.data(), bRt0, bRt1)), hopSec);
+            }
+
+            // 6. frame u = t - D: gains, synthesis
+            if (t >= D) processFrame (t - D, t);
+            for (int c = 0; c < nch; ++c)
+            {
+                auto& o = ola[c];
+                for (int n = 0; n < H; ++n) outHop[c][(size_t) n] = o[(size_t) n];
+                std::copy (o.begin() + H, o.end(), o.begin());
+                std::fill (o.end() - H, o.end(), 0.0);
+            }
+            (void) tiny;
+        }
+
+        void humHop (bool gate)
+        {
+            const double cH = 1.0 - std::exp (-hopSec / 0.6);
+            auto upd = [&] (HumStats& s, const HumMeter& m)
+            {
+                for (int b = 0; b < 2; ++b)
+                    for (int h = 0; h < 8; ++h)
+                    {
+                        s.C[b][h] += cH * (m.d[b][h][0].pow() - s.C[b][h]);
+                        s.S[b][h] += cH * (0.5 * (m.d[b][h][1].pow() + m.d[b][h][2].pow()) - s.S[b][h]);
+                    }
+            };
+            HumStats& si = hsIn[0];
+            HumStats& so = hsOut[0];
+            if (gate) { upd (si, humIn); upd (so, humOut); ++gateFrames; }
+            if (gate && gateFrames > 40)
+                for (int b = 0; b < 2; ++b)
+                    for (int h = 0; h < 8; ++h)
+                    {
+                        const double ratio = si.C[b][h] / (si.S[b][h] + 1e-30);
+                        bool& pr = si.pres[b][h];
+                        if (pr) { if (ratio < 4.0) pr = false; }
+                        else if (ratio > 15.85 && si.C[b][h] > 1e-11) pr = true;
+                    }
+            double score[2] = { 0, 0 };
+            for (int b = 0; b < 2; ++b) for (int h = 0; h < 8; ++h) if (si.pres[b][h]) score[b] += si.C[b][h];
+            int nb = humBase;
+            if (mains == 1) nb = 1;
+            else if (mains == 2) nb = 2;
+            else
+            {
+                if (humBase == 0) { if (score[0] > 0 || score[1] > 0) nb = score[0] >= score[1] ? 1 : 2; }
+                else
+                {
+                    const int cur = humBase - 1, oth = 1 - cur;
+                    if (score[cur] <= 0 && score[oth] <= 0) nb = 0;
+                    else if (score[oth] > 4.0 * score[cur]) nb = oth + 1;
+                }
+            }
+            if (nb != humBase) { humBase = nb; humCoefsDirty = true; for (auto& a : accR) a = 0; for (auto& a : accI) a = 0; }
+
+            // drift: phase advance of each found harmonic between frames
+            if (humBase != 0)
+            {
+                const int b = humBase - 1;
+                double wsum = 0, dsum = 0;
+                for (int h = 0; h < 8; ++h)
+                {
+                    const Demod& dm = humIn.d[b][h][0];
+                    const double pr = dm.s2r * prvR[h] + dm.s2i * prvI[h], pi = dm.s2i * prvR[h] - dm.s2r * prvI[h];
+                    prvR[h] = dm.s2r; prvI[h] = dm.s2i;
+                    if (! gate || ! si.pres[b][h]) continue;
+                    accR[h] += 0.2 * (pr - accR[h]); accI[h] += 0.2 * (pi - accI[h]);
+                    const double w = std::sqrt (accR[h] * accR[h] + accI[h] * accI[h]);
+                    if (w <= 0) continue;
+                    dsum += w * std::atan2 (accI[h], accR[h]) / (2 * kPi * (h + 1) * hopSec);
+                    wsum += w;
+                }
+                if (wsum > 0)
+                {
+                    const double resid = dsum / wsum;
+                    const double nOff = std::clamp (humIn.off[b] + 0.1 * resid, -0.8, 0.8);
+                    if (std::abs (nOff - humIn.off[b]) > 1e-5)
+                    {
+                        humIn.off[b] = nOff; humIn.tune (b);
+                        humOut.off[b] = nOff; humOut.tune (b);
+                        humCoefsDirty = true;
+                    }
+                }
+            }
+
+            // notch targets and coefficients
+            int found = 0, top = 0, notched = 0;
+            double lvl = 0, over = 0, overOut = 0;
+            const int b = humBase - 1;
+            const double f0 = humBase == 0 ? 0.0 : humIn.base[b] + humIn.off[b];
+            for (int h = 0; h < 8; ++h)
+            {
+                const bool pres = humBase != 0 && si.pres[b][h];
+                if (pres)
+                {
+                    ++found; top = h + 1;
+                    lvl += 2.0 * si.C[b][h];
+                    over = std::max (over, si.C[b][h] / (si.S[b][h] + 1e-30));
+                    overOut = std::max (overOut, so.C[b][h] / (so.S[b][h] + 1e-30));
+                }
+                const bool act = humBase != 0 && h < humHarm && (mains != 0 || pres);
+                hdT[h] = act ? depthT : 0.0;
+                if (act && depthT > 0) ++notched;
+                voicing.nOn[h] = pres;
+            }
+            if (humCoefsDirty && humBase != 0)
+            {
+                for (int h = 0; h < 8; ++h)
+                {
+                    const double f = (h + 1) * f0, bw = vt->humBwHz * (1.0 + 0.12 * h);
+                    if (f >= 0.45 * sr) { hdT[h] = 0.0; continue; }
+                    for (int c = 0; c < MaxCh; ++c)
+                    {
+                        const double z1 = notch[c][h].z1, z2 = notch[c][h].z2;
+                        notch[c][h].setBp (sr, f, bw);
+                        notch[c][h].z1 = z1; notch[c][h].z2 = z2;
+                    }
+                    voicing.notch[h].setBp (sr, f, bw);
+                }
+                humCoefsDirty = false;
+            }
+            View& v = an.v;
+            v.humBase = humBase == 0 ? 0 : (humBase == 1 ? 50 : 60);
+            v.humHz = (float) f0;
+            v.humFound = found; v.humTop = top; v.humNotched = notched;
+            v.humLevelDb = found ? (float) dbp (lvl) : -120.0f;
+            v.humOverDb = found ? (float) (10.0 * std::log10 (over)) : 0.0f;
+            v.humRemainDb = found ? (float) (10.0 * std::log10 (std::max (1.0, overOut))) : 0.0f;
+        }
+
+        void processFrame (long long u, long long t)
+        {
+            const Feat& F = feat[u & 7];
+            const double* Pu = &Pring[(size_t) ((u & 3) * K)];
+            const VoiceType& T = *vt;
+
+            // HISS: decision-directed Wiener on the learned profile
+            const double beta = T.nrBeta, alpha = T.nrAlpha, xiMin = 0.0031623;   // -25 dB
+            const double amt = hissA * T.nrMul;
+            for (int k = 0; k < K; ++k)
+            {
+                const double gamma = Pu[k] / (beta * Nz[(size_t) k] + 1e-30);
+                double xi = alpha * Gp[(size_t) k] * Gp[(size_t) k] * gamP[(size_t) k] + (1.0 - alpha) * std::max (gamma - 1.0, 0.0);
+                if (xi < xiMin) xi = xiMin;
+                const double g = xi / (1.0 + xi);
+                Gp[(size_t) k] = g; gamP[(size_t) k] = std::min (gamma, 1e6);
+                red[(size_t) k] = amt > 0 ? std::min (-20.0 * std::log10 (g) * amt * airW[(size_t) k], floorDbP) : 0.0;
+            }
+            smoothFreq (red, red2);
+            for (int k = 0; k < K; ++k)
+            {
+                double& s = nrRed[(size_t) k];
+                const double target = red2[(size_t) k];
+                s += (target - s) * (target > s ? 0.5 : 0.8);
+                if (s < 1e-6) s = 0.0;
+            }
+
+            // ROOM: late reverb = the power Td ago, decayed by the measured RT, minus the noise
+            const int Td = std::max (1, (int) std::lround ((roomEarly ? 0.016 : 0.05) / hopSec));
+            if (roomA > 0 && u >= Td)
+            {
+                const double* Ph = &Phist[(size_t) (((u - Td) & 15) * K)];
+                const double mu = roomEarly ? 0.8 : 1.0, cap = (roomEarly ? 8.0 : 12.0) * roomA;
+                const bool strong = F.Edb > peakRecent - 6.0;
+                double rtb[4], gate[4];
+                for (int b = 0; b < 4; ++b)
+                {
+                    double rt = decIn[b].rt();
+                    if (rt <= 0) rt = decInB.rt();
+                    if (rt <= 0) rt = 0.2;
+                    rtb[b] = rt;
+                    gate[b] = std::clamp ((rt - 0.3) / 0.25, 0.0, 1.0);
+                }
+                for (int k = 0; k < K; ++k)
+                {
+                    const int b = (int) rtOfBinBand[(size_t) k];
+                    double r = 0;
+                    if (gate[b] > 0 && Pu[k] < 0.9 * Ph[k])
+                    {
+                        const double lam = std::exp (-13.8 * Td * hopSec / rtb[b]) * std::max (Ph[k] - Nz[(size_t) k], 0.0);
+                        const double g = std::max (1.0 - mu * lam / (Pu[k] + 1e-30), 0.06);
+                        r = std::min (-20.0 * std::log10 (g) * roomA * gate[b], cap);
+                        if (strong) r = std::min (r, 3.0);
+                    }
+                    red[(size_t) k] = r;
+                }
+                smoothFreq (red, red2);
+                for (int k = 0; k < K; ++k)
+                {
+                    double& s = roomRed[(size_t) k];
+                    const double target = red2[(size_t) k];
+                    s += (target - s) * (target > s ? 0.4 : 0.7);
+                    if (s < 1e-6) s = 0.0;
+                }
+            }
+            else
+                for (int k = 0; k < K; ++k) { double& s = roomRed[(size_t) k]; s *= 0.3; if (s < 1e-6) s = 0.0; }
+
+            // BREATH (whole frame), never while voiced speech is near
+            bool voicedAhead = false;
+            for (long long i = u + 1; i <= t; ++i) voicedAhead |= feat[i & 7].voiced;
+            const bool cand = F.breathCand && ! voicedAhead;
+            double bT = cand ? breathA : 0.0;
+            if (natural && cand) bT = std::min (bT, std::max (0.0, F.Edb - (sl - 36.0)));
+            if (bT > bgr) bgr = std::min (bT, bgr + (natural ? 1.0 : 2.0));
+            else bgr = std::max (bT, bgr - 6.0);
+            if (bgr < 1e-6) bgr = 0.0;
+
+            // TEETH: de-ess and de-plosive, attack from the look-ahead
+            double xs = -99, xp = -99;
+            for (long long i = std::max (0LL, u - 1); i <= t; ++i) { xs = std::max (xs, feat[i & 7].essX); xp = std::max (xp, feat[i & 7].plosX); }
+            const double eT = std::min (18.0, essA * std::max (0.0, xs));
+            egr = eT >= egr ? eT : std::max (eT, egr - 1.5);
+            if (egr < 1e-6) egr = 0.0;
+            const double pT = xp > 0 ? std::min (30.0, plosA * (xp + 8.0)) : 0.0;
+            pgr = pT >= pgr ? pT : std::max (pT, pgr - 1.0);
+            if (pgr < 1e-6) pgr = 0.0;
+
+            // total gain, applied to every pair (real, symmetric: the pair stays separable)
+            double eOut = 0, nrSum = 0, roomSum = 0; int nrN = 0;
+            const int b200 = std::clamp ((int) std::lround (200.0 * N / sr), 0, K - 1), b8k = std::clamp ((int) std::lround (8000.0 * N / sr), 0, K - 1);
+            for (int k = 0; k < K; ++k)
+            {
+                const double tot = std::min (60.0, nrRed[(size_t) k] + roomRed[(size_t) k] + bgr + egr * wEss[(size_t) k] + pgr * wPlos[(size_t) k]);
+                const double g = tot > 0.0 ? std::pow (10.0, -tot / 20.0) : 1.0;
+                G[(size_t) k] = g;
+                if (k >= bE0 && k <= bE1) eOut += Pu[k] * g * g;
+                if (k >= b200 && k <= b8k) { nrSum += nrRed[(size_t) k]; roomSum += roomRed[(size_t) k]; ++nrN; }
+            }
+            eOut *= cN;
+            for (int p = 0; p < nPairs; ++p)
+            {
+                const double* sre = &specRe[(size_t) (((u & 3) * 4 + p) * N)];
+                const double* sim = &specIm[(size_t) (((u & 3) * 4 + p) * N)];
+                double* re = tmpRe.data(); double* im = tmpIm.data();
+                for (int k = 0; k < N; ++k)
+                {
+                    const double g = G[(size_t) (k <= N / 2 ? k : N - k)];
+                    re[k] = sre[k] * g; im[k] = sim[k] * g;
+                }
+                fft.run (re, im, true);
+                const double sc = 0.5 / N;
+                const int ca = 2 * p, cb = 2 * p + 1;
+                for (int n = 0; n < N; ++n)
+                {
+                    const double w = win[(size_t) n] * sc;
+                    ola[ca][(size_t) n] += re[n] * w;
+                    if (cb < nch) ola[cb][(size_t) n] += im[n] * w;
+                }
+            }
+            std::copy (Pu, Pu + K, &Phist[(size_t) ((u & 15) * K)]);
+
+            // LEVEL: slow evener on voiced frames (frozen in pauses)
+            const double eoDb = dbp (eOut);
+            if (F.voiced)
+            {
+                if (! evInit) { Ls = Lt = eoDb; evInit = true; }
+                Ls += (1.0 - std::exp (-hopSec / 0.4)) * (eoDb - Ls);
+                Lt += (1.0 - std::exp (-hopSec / 6.0)) * (Ls - Lt);
+                evTarget = evenT * std::clamp (Lt - Ls, -9.0, 9.0);
+            }
+            if (evenT <= 0.0) evTarget = 0.0;
+            evGainDb += (1.0 - std::exp (-hopSec / 0.25)) * (evTarget - evGainDb);
+            if (std::abs (evGainDb - evTarget) < 1e-4 && evTarget == 0.0) evGainDb = 0.0;
+            evPrevLin = evLin;
+            evLin = evGainDb == 0.0 ? 1.0 : std::pow (10.0, evGainDb / 20.0);
+
+            // ANALYSIS of frame u
+            analyseFrame (F, eOut, eoDb);
+            View& v = an.v;
+            v.meter[mHum] = (float) (v.humNotched > 0 ? depthDb : 0.0);
+            v.meter[mHiss] = nrN ? (float) (nrSum / nrN) : 0.0f;
+            v.meter[mBreath] = (float) bgr;
+            v.meter[mEss] = (float) egr;
+            v.meter[mPlosive] = (float) pgr;
+            v.meter[mRoom] = nrN ? (float) (roomSum / nrN) : 0.0f;
+            v.meter[mEven] = (float) evGainDb;
+            v.meter[mLimit] = (float) (-20.0 * std::log10 (std::max (gL, 1e-6)));
+            repairsRecent *= std::exp (-hopSec / 1.0);
+            v.meter[mClicks] = (float) repairsRecent;
+        }
+
+        void analyseFrame (const Feat& F, double eOut, double eoDb)
+        {
+            View& v = an.v;
+            const double outDb = eoDb + 20.0 * std::log10 (std::max (1e-9, go * evLin));
+            if (F.quiet && noiseFrames > 10) floorOutDb = floorOutDb < -119.0 ? outDb : floorOutDb + 0.05 * (outDb - floorOutDb);
+            if (noiseFrames > 0) decOut.push (dbp (eOut), F.floorDb, hopSec);
+
+            // harsh S
+            {
+                const double x = F.essX, res = x - egr;
+                if (x > 0)
+                {
+                    if (! sOn) { sOn = true; sLen = 0; sMaxX = -99; sMaxRes = -99; }
+                    ++sLen; sGap = 0; sMaxX = std::max (sMaxX, x); sMaxRes = std::max (sMaxRes, res);
+                }
+                else if (sOn && ++sGap >= 3)
+                {
+                    if (sLen >= 4) an.addEvent (kHarshS, sMaxRes > 1.5, (float) sMaxX);
+                    sOn = false;
+                }
+            }
+            // plosives
+            {
+                const double x = F.plosX, res = x - pgr;
+                if (x > 0)
+                {
+                    if (! pOn) { pOn = true; pLen = 0; pMaxX = -99; pMaxRes = -99; }
+                    ++pLen; pGap = 0; pMaxX = std::max (pMaxX, x); pMaxRes = std::max (pMaxRes, res);
+                }
+                else if (pOn && ++pGap >= 4)
+                {
+                    if (pLen >= 2) an.addEvent (kPlosives, pMaxRes > 2.0, (float) pMaxX);
+                    pOn = false;
+                }
+            }
+            // breaths
+            {
+                if (F.breathCand)
+                {
+                    if (! bOn) { bOn = true; bLen = 0; bE = 0; bEo = 0; bGap = 0; }
+                    ++bLen; bGap = 0; bE += F.E; bEo += F.E * std::pow (10.0, -bgr / 10.0);
+                }
+                else if (bOn && ++bGap > 2)
+                {
+                    if (bLen >= breathMinFrames)
+                    {
+                        const double inRel = dbp (bE / bLen) - sl, outRel = dbp (bEo / bLen) - sl;
+                        an.addEvent (kBreaths, outRel > -30.0, (float) inRel);
+                    }
+                    bOn = false;
+                }
+            }
+
+            v.floorInDb = (float) F.floorDb;
+            v.floorOutDb = (float) floorOutDb;
+            v.speechDb = slValid ? (float) sl : -120.0f;
+            const double rtI = decInB.rt();
+            v.rtIn = (float) rtI; v.rtOut = (float) decOut.rt(); v.rtSegments = decInB.segs;
+            for (int k = 0; k < kNumKinds; ++k) v.heard[k].value = (float) v.heard[k].recent;
+            v.heard[kHum].count = v.humFound; v.heard[kHum].value = v.humHz;
+            v.heard[kHiss].value = v.floorInDb;
+            v.heard[kRoom].value = v.rtIn;
+            for (int k = 0; k < kNumKinds; ++k) v.heard[k].found = foundRaw (v, k);
+
+            uint16_t marks = 0;
+            if (v.heard[kHum].found) { marks |= 1u << kHum; if (v.humRemainDb > VerdictRules::humOnDb) marks |= 1u << (8 + kHum); }
+            if (v.heard[kHiss].found && F.quiet) { marks |= 1u << kHiss; if (v.floorOutDb > VerdictRules::floorOnDb) marks |= 1u << (8 + kHiss); }
+            if (v.heard[kRoom].found && ! F.active && sinceActive < (int) (0.5 / hopSec)) { marks |= 1u << kRoom; if (v.rtOut > VerdictRules::rtOn) marks |= 1u << (8 + kRoom); }
+            an.column ((float) F.Edb, (float) outDb, (float) F.floorDb, marks);
+            an.tick();
+        }
+
+        // smoothing over frequency, wider at the top (about constant in ERB)
+        void smoothFreq (const std::vector<double>& in, std::vector<double>& out)
+        {
+            pre[0] = 0;
+            for (int k = 0; k < K; ++k) pre[(size_t) k + 1 - 1 + 1 - 1] = 0;   // (keeps the size; filled below)
+            double acc = 0;
+            for (int k = 0; k < K; ++k) { acc += in[(size_t) k]; pre[(size_t) k] = acc; }
+            for (int k = 0; k < K; ++k)
+            {
+                const int w = 1 + k / 48;
+                const int a = std::max (0, k - w), b = std::min (K - 1, k + w);
+                const double s = pre[(size_t) b] - (a > 0 ? pre[(size_t) a - 1] : 0.0);
+                out[(size_t) k] = s / (b - a + 1);
+            }
+        }
+
+        //======================================================================
+        static constexpr double kNoiseBias = 1.12;   // smoothed-power median -> mean (fitted offline on white and pink noise)
+        static constexpr double kClickAbs = 5e-4;    // -66 dBFS: nothing quieter is a click
+        static constexpr int arCtx = 192;
+
+        double sr = 48000.0, hopSec = 256.0 / 48000.0, cN = 1.0;
+        int N = 1024, H = 256, K = 513, LAc = 144, LAl = 96, ND = 1536, latency = 1776;
+        int clkMaxLen = 96, clkPre = 14;
+        Fft fft;
+        std::vector<double> win;
+        int rawMask = 0, clkMask = 0, dryMask = 0, limMask = 0;
+        std::vector<double> raw[MaxCh], clk[MaxCh], dry[MaxCh], inBuf[MaxCh], ola[MaxCh], outHop[MaxCh], lim[MaxCh];
+        std::vector<double> specRe, specIm, tmpRe, tmpIm, Pring, Phist;
+        std::vector<double> Sm, Nz, Gp, gamP, nrRed, roomRed, red, red2, pre, G, airW, wEss, wPlos, rtOfBinBand;
+        std::vector<double> dqV, mHist;
+        std::vector<long long> dqI;
+        int dqH = 0, dqT = 0, mPos = 0, redCount = 0;
+        double redSum = 0.0, gL = 1.0, limRel = 0.0004;
+
+        long long now = 0, frameCount = 0, noiseFrames = 0;
+        int inPos = 0, hopPos = 0;
+        int nch = 2, nPairs = 1;
+        sk::OutMode outMode = sk::OutMode::stereo;
+
+        // parameters
+        float last[kNumParams];
+        double depthT = 0, depthDb = 0, hissT = 0, floorDbP = 15, keepAir = 0.3, breathDbP = 0, clickAmt = 0, essT = 0, plosT = 0, roomT = 0, evenT = 0;
+        double ceilLin = 1.0, outT = 1.0;
+        int mains = 0, humHarm = 8, voiceType = 0;
+        bool natural = true, roomEarly = false, listen = false, bandsReady = false;
+        const VoiceType* vt = &kVoiceTypes[0];
+        int bE0 = 0, bE1 = 0, bLf0 = 0, bLf1 = 0, bMid0 = 0, bMid1 = 0, bEss0 = 0, bEss1 = 0, bBr0 = 0, bBr1 = 0, bHf0 = 0, bHf1 = 0, bRt0 = 0, bRt1 = 0;
+        int bandLo[4] = {}, bandHi[4] = {};
+
+        // smoothing state
+        double hissA = 0, breathA = 0, essA = 0, plosA = 0, roomA = 0;
+        double wS = 0, wST = 0, wL = 0, go = 1.0;
+        const double rampStep = 1.0 / 960.0;    // 20 ms at 48 kHz (per sample)
+        const double goC = 0.002;
+        double bgr = 0, egr = 0, pgr = 0;
+        double evGainDb = 0, evTarget = 0, evLin = 1.0, evPrevLin = 1.0, Ls = -120, Lt = -120;
+        bool evInit = false;
+
+        // hum
+        HumMeter humIn, humOut;
+        HumStats hsIn[1], hsOut[1];
+        int humBase = 0;            // 0 none, 1 = 50 Hz, 2 = 60 Hz
+        long long gateFrames = 0;
+        double accR[8] = {}, accI[8] = {}, prvR[8] = {}, prvI[8] = {};
+        Bq notch[MaxCh][8];
+        double hd[8] = {}, hdT[8] = {};
+        const double hdC = 0.0003;  // about 70 ms at 48 kHz
+        bool humCoefsDirty = true;
+        double outMeterMono = 0;
+
+        // detectors
+        Voicing voicing;
+        Feat feat[8];
+        double sl = -120.0, peakRecent = -120.0, lfAvgDb = -120.0, floorOutDb = -120.0;
+        bool slValid = false;
+        int sinceVoiced = 1000, sinceActive = 1000, sinceVoicedMin = 15, breathMinFrames = 22;
+        Decay decIn[4], decInB, decOut;
+
+        // clicks
+        Bq chp1, chp2;
+        int cState = 0, cBelow = 0, cCool = 0;
+        long long cStart = 0;
+        double cM = 1e-10, cMF = 0, cPeak = 0, cMc = 0.004, repairsRecent = 0;
+        Rep rep[8];
+        int nRep = 0;
+
+        // events
+        bool sOn = false, pOn = false, bOn = false;
+        int sLen = 0, sGap = 0, pLen = 0, pGap = 0, bLen = 0, bGap = 0;
+        double sMaxX = 0, sMaxRes = 0, pMaxX = 0, pMaxRes = 0, bE = 0, bEo = 0;
+
+        Analysis an;
+    };
+
+    //==========================================================================
+    // Offline render of a whole take (the Render Clean chip): a first pass learns the noise,
+    // the hum, the speech level and the room; a second pass renders from that state, so the
+    // start of the take is as clean as the rest. The latency is removed: out has the same
+    // length as in. removed = true renders what was taken away instead.
+    // in / out: channels x samples (1, 2, 6 or 8 channels; kit order for surround).
+    inline bool renderTake (const float* params, const std::vector<std::vector<float>>& in, double sampleRate, bool removed,
+                            std::vector<std::vector<float>>& out, const std::atomic<bool>* cancel = nullptr)
+    {
+        const int nc = (int) in.size();
+        if (nc < 1 || nc > MaxCh) return false;
+        const long long n = (long long) in[0].size();
+        auto d = std::make_unique<Dsp>();
+        d->prepare (sampleRate);
+        float p[kNumParams];
+        for (int i = 0; i < kNumParams; ++i) p[i] = params[i];
+        p[pListen] = removed ? 1.0f : 0.0f;
+        d->setParams (p);
+        d->setOutput (nc >= 8 ? sk::OutMode::surround71 : (nc >= 6 ? sk::OutMode::surround51 : sk::OutMode::stereo), 0.0);
+        double x[MaxCh], o[sk::MaxOut];
+        for (long long i = 0; i < n; ++i)
+        {
+            for (int c = 0; c < MaxCh; ++c) x[c] = c < nc ? (double) in[(size_t) c][(size_t) i] : 0.0;
+            d->processMulti (x, nc, o);
+            if (cancel != nullptr && (i & 65535) == 0 && cancel->load()) return false;
+        }
+        d->restartKeepLearning();
+        const int lat = d->getLatencySamples();
+        out.assign ((size_t) nc, std::vector<float> ((size_t) n, 0.0f));
+        for (long long i = 0; i < n + lat; ++i)
+        {
+            for (int c = 0; c < MaxCh; ++c) x[c] = (c < nc && i < n) ? (double) in[(size_t) c][(size_t) i] : 0.0;
+            d->processMulti (x, nc, o);
+            const long long j = i - lat;
+            if (j >= 0) for (int c = 0; c < nc; ++c) out[(size_t) c][(size_t) j] = (float) o[nc == 1 ? 0 : c];
+            if (cancel != nullptr && (i & 65535) == 0 && cancel->load()) return false;
+        }
+        return true;
+    }
+}

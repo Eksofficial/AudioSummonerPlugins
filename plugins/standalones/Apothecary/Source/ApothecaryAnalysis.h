@@ -74,6 +74,8 @@ inline double db2lin (double db) { return std::pow (10.0, db / 20.0); }
 inline float lin2db (double g) { return g > 1.0e-6 ? (float) (20.0 * std::log10 (g)) : kSilenceDb; }
 inline float pow2db (double p) { return p > 1.0e-12 ? (float) (10.0 * std::log10 (p)) : kSilenceDb; }
 inline double flushTiny (double v) { return std::fabs (v) < 1.0e-25 ? 0.0 : v; }
+// rational tanh (Pade), exact +-1 from |x| = 3 on; used by the saturators
+inline double fastTanh (double x) { x = std::min (3.0, std::max (-3.0, x)); const double x2 = x * x; return x * (27.0 + x2) / (27.0 + 9.0 * x2); }
 
 struct BQ { double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0; };
 struct BQS
@@ -370,16 +372,18 @@ public:
         p = (p + 1 == kTaps) ? 0 : p + 1;
         pos[(size_t) c] = p;
         const float* wv = b + p;
-        float y0 = 0, y1 = 0, y2 = 0, y3 = 0;
+        static const Transposed t (h);
+        float y[4] = { 0, 0, 0, 0 };
         for (int m = 0; m < kTaps; ++m)
         {
             const float v = wv[m];
-            y0 += h[0][m] * v; y1 += h[1][m] * v; y2 += h[2][m] * v; y3 += h[3][m] * v;
+            for (int q = 0; q < 4; ++q) y[q] += t.h[m][q] * v;
         }
-        const float pk = std::max (std::max (std::fabs (y0), std::fabs (y1)), std::max (std::fabs (y2), std::fabs (y3)));
+        const float pk = std::max (std::max (std::fabs (y[0]), std::fabs (y[1])), std::max (std::fabs (y[2]), std::fabs (y[3])));
         return std::max (pk, std::max (std::fabs (wv[5]), std::fabs (wv[6])));
     }
 private:
+    struct Transposed { float h[kTaps][4]; explicit Transposed (const float (&s)[4][kTaps]) { for (int m = 0; m < kTaps; ++m) for (int q = 0; q < 4; ++q) h[m][q] = s[q][m]; } };
     int numCh = 0;
     std::vector<float> hist;
     std::vector<int> pos;
@@ -427,6 +431,7 @@ struct TapAnalysis
     float foldMonoDb = 0.0f;          // -> mono (stereo: (L+R)*0.707), same measure; 0 for mono input
     int foldStereoPairA = -1, foldStereoPairB = -1; // the pair that cancels most in the stereo fold
     int foldMonoPairA = -1, foldMonoPairB = -1;
+    float foldStereoPairDb = 0.0f, foldMonoPairDb = 0.0f; // what the worst pair keeps of its own two channels' sum (dB; < 0 = they cancel)
     float channelRmsDb[kMaxCh];
     // faults
     float dcDb = kSilenceDb; int dcChannel = -1;
@@ -458,6 +463,7 @@ public:
             if (b == bAir) band[b] = dsp::highpass (fs, f1, 0.7071);
             else { const double fc = std::sqrt (f1 * f2); band[b] = dsp::bandpass (fs, fc, std::max (0.6, fc / (f2 - f1))); }
         }
+        for (int b = 0; b < kNumBands; ++b) { cb0[b] = band[b].b0; cb1[b] = band[b].b1; cb2[b] = band[b].b2; ca1[b] = band[b].a1; ca2[b] = band[b].a2; }
         // pink calibration: integral of |H|^2 over ln f
         double tot = 0.0;
         for (int b = 0; b < kNumBands; ++b)
@@ -479,7 +485,7 @@ public:
         aBand = 1.0 - std::exp (-sub / 2.5);
         aCov = 1.0 - std::exp (-sub / 1.5);
         aRate = 1.0 - std::exp (-sub / 5.0);
-        aDc = 1.0 - std::exp (-1.0 / (0.5 * fs));
+        aDc = 1.0 - std::exp (-1.0 / (2.0 * fs));
         holdSubs = 200; fallPerSub = std::pow (10.0, -20.0 * sub / 20.0);
         reset();
     }
@@ -487,7 +493,7 @@ public:
     void reset()
     {
         loud.resetAll(); tp.reset();
-        for (auto& c : bs) for (auto& s : c) s.reset();
+        std::memset (bz1, 0, sizeof bz1); std::memset (bz2, 0, sizeof bz2);
         for (auto& s : lowS) s.reset();
         lfeS.reset();
         std::memset (accBand, 0, sizeof accBand); std::memset (accCov, 0, sizeof accCov); std::memset (accLow, 0, sizeof accLow);
@@ -655,16 +661,17 @@ private:
             wLo[chL] = 1; wLo[chC] = h; wLo[chLs] = h;
             wRo[chR] = 1; wRo[chC] = h; wRo[chRs] = h;
             if (L.nCh == 8) { wLo[chLsr] = h; wRo[chRsr] = h; }
-            evalFold (wLo, wRo, 2, a.foldStereoDb, a.foldStereoPairA, a.foldStereoPairB);
+            evalFold (wLo, wRo, 2, a.foldStereoDb, a.foldStereoPairA, a.foldStereoPairB, a.foldStereoPairDb);
         }
         else { wLo[chL] = 1; wRo[chR] = 1; }
         double wM[kMaxCh];
         for (int c = 0; c < kMaxCh; ++c) wM[c] = h * (wLo[c] + wRo[c]);
-        evalFold (wM, nullptr, 1, a.foldMonoDb, a.foldMonoPairA, a.foldMonoPairB);
+        evalFold (wM, nullptr, 1, a.foldMonoDb, a.foldMonoPairA, a.foldMonoPairB, a.foldMonoPairDb);
     }
 
-    void evalFold (const double* w0, const double* w1, int nOut, float& db, int& pa, int& pb) const
+    void evalFold (const double* w0, const double* w1, int nOut, float& db, int& pa, int& pb, float& pairDb) const
     {
+        pairDb = 0.0f;
         double P = 0.0, Pexp = 0.0, worst = 0.0;
         pa = pb = -1;
         for (int o = 0; o < nOut; ++o)
@@ -683,7 +690,10 @@ private:
             }
         if (Pexp < 1.0e-14) { db = 0.0f; pa = pb = -1; return; }
         db = std::max (-60.0f, dsp::pow2db (std::max (P, 1.0e-6 * Pexp) / Pexp));
-        if (worst > -0.05 * Pexp) pa = pb = -1; // nothing meaningful cancels
+        if (worst > -0.05 * Pexp) { pa = pb = -1; return; } // nothing meaningful cancels
+        double own = 0.0;
+        for (int o = 0; o < nOut; ++o) { const double* w = o == 0 ? w0 : w1; own += w[pa] * w[pa] * sCov[pa][pa] + w[pb] * w[pb] * sCov[pb][pb]; }
+        if (own > 1.0e-14) pairDb = std::max (-60.0f, dsp::pow2db (std::max (1.0e-6 * own, own + worst) / own));
     }
 
     void run (const float* const* x, int off, int k)
@@ -717,15 +727,21 @@ private:
             }
             subPk = std::max (subPk, pk);
             const int g = L.group[c];
-            for (int b = 0; b < kNumBands; ++b)
+            // all bands of one sample side by side (independent lanes: vectorises)
+            double z1[kNumBands], z2[kNumBands], e[kNumBands] = {};
+            for (int b = 0; b < kNumBands; ++b) { z1[b] = bz1[c][b]; z2[b] = bz2[c][b]; }
+            for (int i = 0; i < k; ++i)
             {
-                dsp::BQS st = bs[c][b];
-                const dsp::BQ co = band[b];
-                double e = 0.0;
-                for (int i = 0; i < k; ++i) { const double y = st.tick (co, s[i]); e += y * y; }
-                st.flush(); bs[c][b] = st;
-                accBand[g][b] += e;
+                const double xin = s[i];
+                for (int b = 0; b < kNumBands; ++b)
+                {
+                    const double y = cb0[b] * xin + z1[b];
+                    z1[b] = cb1[b] * xin - ca1[b] * y + z2[b];
+                    z2[b] = cb2[b] * xin - ca2[b] * y;
+                    e[b] += y * y;
+                }
             }
+            for (int b = 0; b < kNumBands; ++b) { bz1[c][b] = dsp::flushTiny (z1[b]); bz2[c][b] = dsp::flushTiny (z2[b]); accBand[g][b] += e[b]; }
         }
         // covariance of the mains
         for (int ii = 0; ii < L.nMain; ++ii)
@@ -763,7 +779,7 @@ private:
         bool finite = std::isfinite (tot);
         if (! finite)
         {
-            for (auto& c : bs) for (auto& s : c) s.reset();
+            std::memset (bz1, 0, sizeof bz1); std::memset (bz2, 0, sizeof bz2);
             for (auto& s : lowS) s.reset();
             lfeS.reset();
         }
@@ -809,7 +825,9 @@ private:
     lm::Analyzer loud;
     lm::TruePeak tp;
     dsp::BQ band[kNumBands], lowLp, lfeHp;
-    dsp::BQS bs[kMaxCh][kNumBands], lowS[2], lfeS;
+    dsp::BQS lowS[2], lfeS;
+    double cb0[kNumBands] = {}, cb1[kNumBands] = {}, cb2[kNumBands] = {}, ca1[kNumBands] = {}, ca2[kNumBands] = {};
+    double bz1[kMaxCh][kNumBands] = {}, bz2[kMaxCh][kNumBands] = {};
     double pinkRef[kNumBands] = {}, pinkRefDb[kNumBands] = {};
     double aBand = 0.004, aCov = 0.007, aRate = 0.002, aDc = 0.0001, fallPerSub = 0.977;
     int holdSubs = 200;

@@ -200,7 +200,7 @@ public:
         dlgLp = dsp::lowpass (fs, 4000.0, 0.7071);
         punchFa = std::exp (-1.0 / (0.0005 * fs)); punchFr = std::exp (-1.0 / (0.015 * fs));
         punchSa = std::exp (-1.0 / (0.025 * fs));  punchSr = std::exp (-1.0 / (0.15 * fs));
-        punchAvg = std::exp (-1.0 / (1.0 * fs));
+        punchAvg4 = std::exp (-4.0 / (1.0 * fs));
         glueRmsA = std::exp (-1.0 / (0.005 * fs));
         reset();
     }
@@ -209,6 +209,7 @@ public:
     {
         preTap.reset(); postTap.reset(); riderAn.resetAll(); lim.reset();
         std::fill (dry.begin(), dry.end(), 0.0f); dryPos = 0;
+        std::memset (fin, 0, sizeof fin); std::memset (fout, 0, sizeof fout); fifoPos = 0;
         resetTone(); resetMacros(); resetGlue(); resetSpace(); resetDialogue(); resetLfe();
         const float* v = pv;
         rumbleMix.reset (v[pRumbleHp] >= 10.0f ? 1.0 : 0.0); rumbleHz.reset (std::max (10.0f, v[pRumbleHp]));
@@ -237,7 +238,7 @@ public:
         resetDyn();
     }
 
-    int getLatencySamples() const { return lim.latency(); }
+    int getLatencySamples() const { return lim.latency() + kSub; }
     const Layout& layout() const { return lay; }
     double sampleRate() const { return fs; }
 
@@ -256,72 +257,91 @@ public:
     bool readAnalysis (Analysis& out) { return tb.read (out); }
     void resetMeters() { cmdReset.store (true); }
 
+    // Audio is processed on a fixed 32-sample grid (an internal FIFO), so the result does not
+    // depend on the host's block size; this adds kSub samples to the latency.
     void process (float* const* ch, int n)
     {
         if (n <= 0) return;
-        if (cmdReset.exchange (false)) { preTap.clearStats(); postTap.clearStats(); outLoudAvg = -120.0; avgGrDb = 0.0; }
-        preTap.process (ch, n);
-        updateTargets();
-
-        float in[kMaxCh], out[kMaxCh];
-        double blockMin = 1.0;
-        for (int off = 0; off < n; off += kSub)
+        int i = 0;
+        while (i < n)
         {
-            const int len = std::min (kSub, n - off);
-            for (int c = 0; c < nCh; ++c) { const float* s = ch[c] + off; double* d = w[c]; for (int i = 0; i < len; ++i) d[i] = s[i]; }
-
-            stageTone (len);
-            stageMacros (len);
-            stageGlue (len);
-            stageSpace (len);
-            stageDialogue (len);
-            stageLfe (len);
-            stageRider (len);
-
-            // output trim + rider gain, limiter, bypass crossfade
-            const bool specOn = pv[pSpecOn] > 0.5f, busOn = pv[pBusLimit] > 0.5f;
-            double ceil = 0.0;
-            if (specOn && busOn) ceil = std::min (pv[pCeiling], pv[pBusCeiling]);
-            else if (specOn) ceil = pv[pCeiling];
-            else ceil = pv[pBusCeiling];
-            const double thr = dsp::db2lin (ceil - kLimiterMarginDb);
-            double lceil = 0.0; bool lfeOn = false;
-            if (pv[pLfeLimit] > 0.5f) { lceil = pv[pLfeCeiling]; lfeOn = true; }
-            if (specOn) { lceil = lfeOn ? std::min ((double) pv[pSpecLfeCeil], lceil) : pv[pSpecLfeCeil]; lfeOn = true; }
-            const double thrL = dsp::db2lin (lceil - kLimiterMarginDb);
-            const double gT = dsp::db2lin (rideDb + pv[pOutput]);
-            const double bT = pv[pBypass] > 0.5f ? 1.0 : 0.0;
-            const int D = lim.latency();
-            for (int i = 0; i < len; ++i)
+            const int k = std::min (n - i, kSub - fifoPos);
+            for (int c = 0; c < nCh; ++c)
             {
-                if (gPre != gT) { gPre = gT + (gPre - gT) * preCoef; if (std::fabs (gPre - gT) < 1.0e-9) gPre = gT; }
-                if (gPre == 1.0) for (int c = 0; c < nCh; ++c) in[c] = (float) w[c][i];
-                else for (int c = 0; c < nCh; ++c) in[c] = (float) (w[c][i] * gPre);
-                lim.step (in, out, thr, specOn || busOn, thrL, lfeOn);
-                blockMin = std::min (blockMin, lim.mainGain());
-                minLfeGr = std::min (minLfeGr, lim.lfeGain());
-                if (bypassMix != bT) { bypassMix += bT > bypassMix ? bypassStep : -bypassStep; if (std::fabs (bypassMix - bT) < bypassStep) bypassMix = bT; }
-                for (int c = 0; c < nCh; ++c)
-                {
-                    float* dl = &dry[(size_t) c * (size_t) D];
-                    const float d = dl[dryPos];
-                    dl[dryPos] = ch[c][off + i];
-                    if (bypassMix == 0.0) ch[c][off + i] = out[c];
-                    else if (bypassMix == 1.0) ch[c][off + i] = d;
-                    else ch[c][off + i] = (float) (out[c] + (d - out[c]) * bypassMix);
-                }
-                dryPos = (dryPos + 1 == D) ? 0 : dryPos + 1;
+                float* x = ch[c] + i;
+                float* fi = fin[c] + fifoPos;
+                const float* fo = fout[c] + fifoPos;
+                for (int j = 0; j < k; ++j) { const float v = x[j]; x[j] = fo[j]; fi[j] = v; }
             }
+            fifoPos += k; i += k;
+            if (fifoPos == kSub) { processChunk(); fifoPos = 0; }
         }
-
-        minGr = std::min (minGr, blockMin);
-        postTap.process (ch, n);
-        updateSpecReport (n, blockMin);
-        publishCount += n;
-        if (publishCount >= publishEvery) { publishCount = 0; publish(); }
     }
 
 private:
+    void processChunk()
+    {
+        const int len = kSub;
+        if (cmdReset.exchange (false)) { preTap.clearStats(); postTap.clearStats(); outLoudAvg = -120.0; avgGrDb = 0.0; }
+        const float* inPtr[kMaxCh];
+        float* outPtr[kMaxCh];
+        for (int c = 0; c < nCh; ++c) { inPtr[c] = fin[c]; outPtr[c] = fout[c]; }
+        preTap.process (inPtr, len);
+        updateTargets();
+        for (int c = 0; c < nCh; ++c) { const float* s = fin[c]; double* d = w[c]; for (int i = 0; i < len; ++i) d[i] = s[i]; }
+
+        stageTone (len);
+        stageMacros (len);
+        stageGlue (len);
+        stageSpace (len);
+        stageDialogue (len);
+        stageLfe (len);
+        stageRider (len);
+
+        // output trim + rider gain, limiter, bypass crossfade
+        float in[kMaxCh], out[kMaxCh];
+        double blockMin = 1.0;
+        const bool specOn = pv[pSpecOn] > 0.5f, busOn = pv[pBusLimit] > 0.5f;
+        double ceil = 0.0;
+        if (specOn && busOn) ceil = std::min (pv[pCeiling], pv[pBusCeiling]);
+        else if (specOn) ceil = pv[pCeiling];
+        else ceil = pv[pBusCeiling];
+        const double thr = dsp::db2lin (ceil - kLimiterMarginDb);
+        double lceil = 0.0; bool lfeOn = false;
+        if (pv[pLfeLimit] > 0.5f) { lceil = pv[pLfeCeiling]; lfeOn = true; }
+        if (specOn) { lceil = lfeOn ? std::min ((double) pv[pSpecLfeCeil], lceil) : pv[pSpecLfeCeil]; lfeOn = true; }
+        const double thrL = dsp::db2lin (lceil - kLimiterMarginDb);
+        const double gT = dsp::db2lin (rideDb + pv[pOutput]);
+        const double bT = pv[pBypass] > 0.5f ? 1.0 : 0.0;
+        const int D = lim.latency();
+        for (int i = 0; i < len; ++i)
+        {
+            if (gPre != gT) { gPre = gT + (gPre - gT) * preCoef; if (std::fabs (gPre - gT) < 1.0e-9) gPre = gT; }
+            if (gPre == 1.0) for (int c = 0; c < nCh; ++c) in[c] = (float) w[c][i];
+            else for (int c = 0; c < nCh; ++c) in[c] = (float) (w[c][i] * gPre);
+            lim.step (in, out, thr, specOn || busOn, thrL, lfeOn);
+            blockMin = std::min (blockMin, lim.mainGain());
+            minLfeGr = std::min (minLfeGr, lim.lfeGain());
+            if (bypassMix != bT) { bypassMix += bT > bypassMix ? bypassStep : -bypassStep; if (std::fabs (bypassMix - bT) < bypassStep) bypassMix = bT; }
+            for (int c = 0; c < nCh; ++c)
+            {
+                float* dl = &dry[(size_t) c * (size_t) D];
+                const float d = dl[dryPos];
+                dl[dryPos] = fin[c][i];
+                if (bypassMix == 0.0) fout[c][i] = out[c];
+                else if (bypassMix == 1.0) fout[c][i] = d;
+                else fout[c][i] = (float) (out[c] + (d - out[c]) * bypassMix);
+            }
+            dryPos = (dryPos + 1 == D) ? 0 : dryPos + 1;
+        }
+
+        minGr = std::min (minGr, blockMin);
+        postTap.process (outPtr, len);
+        updateSpecReport (len, blockMin);
+        publishCount += len;
+        if (publishCount >= publishEvery) { publishCount = 0; publish(); }
+    }
+
     // ------------------------------------------------------------------ targets
     float groupTarget (int g, int f) const
     {
@@ -372,7 +392,7 @@ private:
     void resetTone()
     {
         for (auto& c : toneS) for (auto& s : c) s.reset();
-        for (auto& s : rumbleS) s.reset();
+        for (auto& c : rumbleS) for (auto& s : c) s.reset();
         for (auto& s : tiltS) s.reset();
         for (int g = 0; g < kNumGroups; ++g) for (int k = 0; k < 4; ++k) toneOn[g][k] = false;
         rumbleOn = tiltOn = false;
@@ -383,9 +403,9 @@ private:
         // global: rumble high-pass (crossfaded in), tilt
         if (rumbleHz.step (aSm, 0.01)) rumbleDirty = true;
         const double rm0 = rumbleMix.v; rumbleMix.step (aSmFast, 1.0e-4); const double rm1 = rumbleMix.v;
-        if (rumbleDirty) { rumbleC = dsp::highpass (fs, rumbleHz.v, 0.7071); rumbleDirty = false; }
+        if (rumbleDirty) { rumbleC[0] = dsp::highpass (fs, rumbleHz.v, 0.5411961); rumbleC[1] = dsp::highpass (fs, rumbleHz.v, 1.3065630); rumbleDirty = false; }
         const bool rOn = ! (rm0 == 0.0 && rm1 == 0.0);
-        if (! rOn && rumbleOn) for (auto& s : rumbleS) s.reset();
+        if (! rOn && rumbleOn) for (auto& c : rumbleS) for (auto& s : c) s.reset();
         rumbleOn = rOn;
         if (tilt.step (aSm, 1.0e-4)) tiltDirty = true;
         const bool tOn = tilt.v != 0.0;
@@ -428,8 +448,8 @@ private:
                     if (rOn)
                     {
                         const double d = (rm1 - rm0) / len;
-                        for (int i = 0; i < len; ++i) { const double h = rumbleS[c].tick (rumbleC, x[i]); x[i] += (rm0 + d * (i + 1)) * (h - x[i]); }
-                        rumbleS[c].flush();
+                        for (int i = 0; i < len; ++i) { const double h = rumbleS[c][1].tick (rumbleC[1], rumbleS[c][0].tick (rumbleC[0], x[i])); x[i] += (rm0 + d * (i + 1)) * (h - x[i]); }
+                        rumbleS[c][0].flush(); rumbleS[c][1].flush();
                     }
                     if (tOn) { tiltS[c].run (tiltC, x, len); for (int i = 0; i < len; ++i) x[i] *= tiltG; }
                 }
@@ -448,7 +468,7 @@ private:
         for (auto& o : bloomHp) o.reset();
         for (auto& o : satDc) o.reset();
         for (auto& d : deco) d.reset();
-        envF = envS = 0.0; envAvgDb = -60.0;
+        envF = envS = 0.0; envAvgDb = -60.0; punchPrev = punchNext = 1.0;
         pinS = poutS = 0.0; compPrimed = false;
     }
 
@@ -496,7 +516,7 @@ private:
                 for (int i = 0; i < len; ++i)
                 {
                     const double b = macS[c][2].tick (satLp, x[i]);
-                    const double h = satDc[c].hp (std::tanh (2.5 * b) * 0.4 - b + 0.25 * b * b);
+                    const double h = satDc[c].hp (dsp::fastTanh (2.5 * b) * 0.4 - b + 0.25 * b * b);
                     x[i] += (m0[0] + d * (i + 1)) * h;
                 }
                 macS[c][2].flush(); satDc[c].flush();
@@ -516,7 +536,7 @@ private:
                 for (int i = 0; i < len; ++i)
                 {
                     const double hb = macS[c][4].tick (excHp1, x[i]);
-                    const double h = macS[c][5].tick (excHp2, std::tanh (8.0 * hb) * 0.125 - hb + 0.5 * hb * hb);
+                    const double h = macS[c][5].tick (excHp2, dsp::fastTanh (8.0 * hb) * 0.125 - hb + 0.5 * hb * hb);
                     x[i] += (m0[1] + d * (i + 1)) * 2.0 * h;
                 }
                 macS[c][4].flush(); macS[c][5].flush();
@@ -570,15 +590,20 @@ private:
                 for (int k = 0; k < lay.nMain; ++k) pk = std::max (pk, std::fabs (w[lay.mains[k]][i]));
                 envF = pk > envF ? pk + (envF - pk) * punchFa : pk + (envF - pk) * punchFr;
                 envS = pk > envS ? pk + (envS - pk) * punchSa : pk + (envS - pk) * punchSr;
-                const double sDb = 20.0 * std::log10 (envS + 1.0e-9);
-                envAvgDb = sDb + (envAvgDb - sDb) * punchAvg;
-                const double pp = m0[3] + d * (i + 1);
-                const double trans = std::min (12.0, std::max (0.0, 20.0 * std::log10 ((envF + 1.0e-9) / (envS + 1.0e-9))));
-                const double over = sDb - (envAvgDb - 6.0);
-                const double gc = over > 0.0 ? std::pow (10.0, -0.75 * over / 20.0) : 1.0; // 4:1 above the running level - 6 dB
-                const double k2 = 0.5 * pp;
-                const double g = std::pow (10.0, 0.6 * pp * trans / 20.0) * (1.0 + k2 * 2.0 * gc) / (1.0 + k2 * 2.0);
-                punchMax = std::max (punchMax, g);
+                if ((i & 3) == 0) // gain computer at a quarter rate, interpolated
+                {
+                    const double sDb = 20.0 * std::log10 (envS + 1.0e-9);
+                    envAvgDb = sDb + (envAvgDb - sDb) * punchAvg4;
+                    const double pp = m0[3] + d * (i + 4);
+                    const double trans = std::min (12.0, std::max (0.0, 20.0 * std::log10 ((envF + 1.0e-9) / (envS + 1.0e-9))));
+                    const double over = sDb - (envAvgDb - 6.0);
+                    const double gc = over > 0.0 ? std::pow (10.0, -0.75 * over / 20.0) : 1.0; // 4:1 above the running level - 6 dB
+                    const double k2 = 0.5 * pp;
+                    punchPrev = punchNext;
+                    punchNext = std::pow (10.0, 0.6 * pp * trans / 20.0) * (1.0 + k2 * 2.0 * gc) / (1.0 + k2 * 2.0);
+                    punchMax = std::max (punchMax, punchNext);
+                }
+                const double g = punchPrev + (punchNext - punchPrev) * ((i & 3) + 1) * 0.25;
                 for (int k = 0; k < lay.nMain; ++k) w[lay.mains[k]][i] *= g;
             }
         }
@@ -606,6 +631,7 @@ private:
         for (auto& r : glueRms) r = 0.0;
         for (auto& g : grOwn) g = 0.0;
         grShared = 0.0; glueOn = false;
+        for (int g = 0; g < kNumGroups; ++g) gmPrev[g] = gmNext[g] = 1.0;
     }
 
     static double gainComputer (double lvl, double thr, double ratio)
@@ -632,34 +658,42 @@ private:
         const double mk1 = glueMakeup.v, mx1 = glueMix.v;
         double sens[kNumGroups], depth[kNumGroups];
         for (int g = 0; g < kNumGroups; ++g) { sens[g] = gs[g][gfSens].v; depth[g] = gs[g][gfDepth].v; }
+        const double att4 = glueAtt * glueAtt * glueAtt * glueAtt, rel4 = glueRel * glueRel * glueRel * glueRel;
         for (int i = 0; i < len; ++i)
         {
-            const double fr = (i + 1.0) / len;
-            const double mk = mk0 + (mk1 - mk0) * fr, mx = mx0 + (mx1 - mx0) * fr;
-            double shared = -200.0;
-            double lvl[kNumGroups];
             for (int g = 0; g < kNumGroups; ++g)
             {
                 if (! lay.groupPresent[g]) continue;
                 double m = 0.0;
                 for (int c = 0; c < nCh; ++c) if (lay.group[c] == g) m = std::max (m, w[c][i] * w[c][i]);
                 glueRms[g] = m + (glueRms[g] - m) * glueRmsA;
-                lvl[g] = 10.0 * std::log10 (glueRms[g] + 1.0e-20) + 3.0 + sens[g]; // +3: RMS of a sine reads as its peak
-                if (depth[g] > 0.0) shared = std::max (shared, lvl[g]);
             }
-            const double tS = gainComputer (shared, thr, ratio);
-            grShared = tS < grShared ? tS + (grShared - tS) * glueAtt : tS + (grShared - tS) * glueRel;
-            for (int g = 0; g < kNumGroups; ++g)
+            if ((i & 3) == 0) // gain computer at a quarter rate, interpolated
             {
-                if (! lay.groupPresent[g]) continue;
-                const double t = gainComputer (lvl[g], thr, ratio);
-                grOwn[g] = t < grOwn[g] ? t + (grOwn[g] - t) * glueAtt : t + (grOwn[g] - t) * glueRel;
-                const double gr = depth[g] * (link * grShared + (1.0 - link) * grOwn[g]);
-                glueMin[g] = std::min (glueMin[g], gr);
-                const double gl = std::pow (10.0, (gr + mk) / 20.0);
-                const double gm = 1.0 + mx * (gl - 1.0);
-                for (int c = 0; c < nCh; ++c) if (lay.group[c] == g) w[c][i] *= gm;
+                const double fr = (i + 4.0) / len;
+                const double mk = mk0 + (mk1 - mk0) * fr, mx = mx0 + (mx1 - mx0) * fr;
+                double shared = -200.0, lvl[kNumGroups] = {};
+                for (int g = 0; g < kNumGroups; ++g)
+                {
+                    if (! lay.groupPresent[g]) continue;
+                    lvl[g] = 10.0 * std::log10 (glueRms[g] + 1.0e-20) + 3.0 + sens[g]; // +3: RMS of a sine reads as its peak
+                    if (depth[g] > 0.0) shared = std::max (shared, lvl[g]);
+                }
+                const double tS = gainComputer (shared, thr, ratio);
+                grShared = tS < grShared ? tS + (grShared - tS) * att4 : tS + (grShared - tS) * rel4;
+                for (int g = 0; g < kNumGroups; ++g)
+                {
+                    if (! lay.groupPresent[g]) continue;
+                    const double t = gainComputer (lvl[g], thr, ratio);
+                    grOwn[g] = t < grOwn[g] ? t + (grOwn[g] - t) * att4 : t + (grOwn[g] - t) * rel4;
+                    const double gr = depth[g] * (link * grShared + (1.0 - link) * grOwn[g]);
+                    glueMin[g] = std::min (glueMin[g], gr);
+                    gmPrev[g] = gmNext[g];
+                    gmNext[g] = 1.0 + mx * (std::pow (10.0, (gr + mk) / 20.0) - 1.0);
+                }
             }
+            const double fq = ((i & 3) + 1) * 0.25;
+            for (int c = 0; c < nCh; ++c) { const int g = lay.group[c]; w[c][i] *= gmPrev[g] + (gmNext[g] - gmPrev[g]) * fq; }
         }
         grShared = dsp::flushTiny (grShared);
         for (auto& g : grOwn) g = dsp::flushTiny (g);
@@ -823,7 +857,7 @@ private:
                 if (std::fabs (corrDb) < 1.0e-4) corrDb = 0.0;
             }
             if (riderInit) { riderAn.resetAll(); riderInit = false; }
-            specState = kSpecOff; sinceSpecOn = 0.0;
+            specState = kSpecOff; sinceSpecOn = 0.0; outPowAvg = 0.0;
             return;
         }
         float buf[kMaxCh][kSub];
@@ -849,13 +883,19 @@ private:
         if (! riderInit) { riderPow = mp; riderInit = true; }
         else riderPow += (mp - riderPow) * (1.0 - std::exp (-0.01 / tau));
         // slow correction for what the limiter and the averaging take away (output short-term vs target)
-        const double outSt = postTap.shortTermLufs();
-        if (bypassMix == 0.0 && sinceSpecOn > 3.0 && outSt > tgt - 20.0)
-            corrDb = std::min (4.0, std::max (-3.0, corrDb + (tgt - outSt) * (0.01 / 8.0)));
+        const double outM = postTap.momentaryLufs();
+        if (bypassMix == 0.0 && sinceSpecOn > 2.0 && outM > tgt - 20.0)
+        {
+            const double mp2 = std::pow (10.0, (outM + 0.691) / 10.0);
+            outPowAvg = outPowAvg <= 0.0 ? mp2 : outPowAvg + (mp2 - outPowAvg) * (1.0 - std::exp (-0.01 / 4.0));
+            if (sinceSpecOn > 4.0)
+                corrDb = std::min (4.0, std::max (-3.0, corrDb + (tgt - lm::lufsFromPower (outPowAvg)) * (0.01 / 12.0)));
+        }
         const double range = pv[pRiderRange];
-        const double raw = tgt - lm::lufsFromPower (riderPow) + corrDb;
+        const double need = tgt - lm::lufsFromPower (riderPow);
+        const double raw = need + corrDb;
         const double want = std::min (range, std::max (-range, raw));
-        riderAtLimit = std::fabs (raw) > range + 0.5;
+        riderAtLimit = std::fabs (need) > range + 0.5; // the material itself is out of the rider's range
         const double k = std::exp (-0.01 / (want < rideDb ? kAtt[speed] : kRel[speed]));
         rideDb = want + (rideDb - want) * k;
     }
@@ -880,7 +920,7 @@ private:
     {
         Analysis& a = tb.back();
         a.serial = ++serial;
-        a.numChannels = nCh; a.sampleRate = fs; a.latencySamples = lim.latency();
+        a.numChannels = nCh; a.sampleRate = fs; a.latencySamples = getLatencySamples();
         preTap.fill (a.pre);
         postTap.fill (a.post);
         SpecReport& s = a.spec;
@@ -892,7 +932,15 @@ private:
         s.outLoudness = (float) std::max (-120.0, outLoudAvg);
         s.outIntegrated = a.post.integrated; s.outLra = a.post.lra; s.outMaxTpDb = a.post.maxTruePeakDb;
         s.riderAtLimit = riderAtLimit && specState == kSpecRiding;
-        s.headroomNeededDb = (pv[pSpecOn] > 0.5f && specState == kSpecRiding && avgGrDb < -3.0) ? (float) (-avgGrDb - 3.0) : 0.0f;
+        // headroom: the limiter works hard (average GR past 3 dB) or, settled and not pinned by the
+        // rider range, the output still sits under the target: both mean the ceiling is too low for it
+        s.headroomNeededDb = 0.0f;
+        if (pv[pSpecOn] > 0.5f && specState == kSpecRiding && sinceSpecOn > 10.0)
+        {
+            const double crush = std::max (0.0, -avgGrDb - 3.0);
+            const double shortfall = riderAtLimit ? 0.0 : std::max (0.0, (double) (s.target - s.outLoudness) - s.tolerance);
+            s.headroomNeededDb = (float) (std::round ((crush + shortfall) * 10.0) / 10.0);
+        }
         s.onTarget = pv[pSpecOn] > 0.5f && std::fabs (s.outLoudness - s.target) <= s.tolerance && s.outMaxTpDb <= s.ceiling + 0.05f;
         Dynamics& d = a.dyn;
         for (int g = 0; g < kNumGroups; ++g) d.glueGrDb[g] = (float) glueMin[g];
@@ -908,6 +956,8 @@ private:
     int nCh = 2;
     float pv[kNumParams];
     double w[kMaxCh][kSub] = {};
+    float fin[kMaxCh][kSub] = {}, fout[kMaxCh][kSub] = {};
+    int fifoPos = 0;
 
     TapAnalyzer preTap, postTap;
     lm::Analyzer riderAn;
@@ -921,8 +971,8 @@ private:
 
     // tone
     detail::Sm rumbleMix, rumbleHz, tilt, gs[kNumGroups][kGF], pol[kNumGroups];
-    dsp::BQ rumbleC, tiltC, toneC[kNumGroups][4];
-    dsp::BQS rumbleS[kMaxCh], tiltS[kMaxCh], toneS[kMaxCh][4];
+    dsp::BQ rumbleC[2], tiltC, toneC[kNumGroups][4];
+    dsp::BQS rumbleS[kMaxCh][2], tiltS[kMaxCh], toneS[kMaxCh][4];
     double tiltG = 1.0;
     bool toneOn[kNumGroups][4] = {}, toneDirty[kNumGroups] = {}, rumbleOn = false, tiltOn = false, rumbleDirty = true, tiltDirty = true;
 
@@ -935,11 +985,12 @@ private:
     dsp::BQS kS[kMaxCh][2], kS2[kMaxCh][2], macS[kMaxCh][6];
     detail::OnePole bloomHp[5], satDc[kMaxCh];
     detail::Decorrelator deco[6];
-    double envF = 0, envS = 0, envAvgDb = -60, punchFa = 0, punchFr = 0, punchSa = 0, punchSr = 0, punchAvg = 0;
+    double envF = 0, envS = 0, envAvgDb = -60, punchFa = 0, punchFr = 0, punchSa = 0, punchSr = 0, punchAvg4 = 0, punchPrev = 1, punchNext = 1;
     double pinS = 0, poutS = 0, compDbNow = 0;
 
     // glue
     detail::Sm glueThr, glueRatio, glueMakeup, glueLink, glueMix;
+    double gmPrev[kNumGroups] = { 1, 1, 1, 1, 1 }, gmNext[kNumGroups] = { 1, 1, 1, 1, 1 };
     double glueRms[kNumGroups] = {}, grOwn[kNumGroups] = {}, grShared = 0.0, glueAtt = 0.99, glueRel = 0.999, glueRmsA = 0.99;
     bool glueOn = false;
 
@@ -962,7 +1013,7 @@ private:
     bool redirOn = false, lfeLpOn = false, redirDirty = true, lfeLpDirty = true;
 
     // spec master
-    double rideDb = 0, corrDb = 0, riderPow = 0, gPre = 1.0, outLoudAvg = -120, avgGrDb = 0, sinceSpecOn = 0;
+    double outPowAvg = 0, rideDb = 0, corrDb = 0, riderPow = 0, gPre = 1.0, outLoudAvg = -120, avgGrDb = 0, sinceSpecOn = 0;
     bool riderInit = false, riderAtLimit = false;
     int specState = kSpecOff;
 
