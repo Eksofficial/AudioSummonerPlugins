@@ -290,6 +290,9 @@ namespace exo
             rawMask = nextPow2 (LAc + ND + 2) - 1;
             arCtx = std::min (1920, (int) std::lround (0.01 * sr));
             arBuf.assign ((size_t) (arCtx + clkMaxLen + 64), 0.0); arF = arBuf; arB = arBuf;
+            arRhs.assign ((size_t) clkMaxLen + 64, 0.0); arBand.assign ((size_t) (clkMaxLen + 64) * 25, 0.0);
+            arF.assign (arBuf.size() + 80, 0.0);
+            lpA.setLp (sr, 3000.0, 0.5412); lpB.setLp (sr, 3000.0, 1.3066);
             clkMask = nextPow2 (LAc + arCtx + clkMaxLen + 64) - 1;
             dryMask = nextPow2 (ND + 2) - 1;
             limMask = nextPow2 (LAl + 2) - 1;
@@ -306,13 +309,15 @@ namespace exo
             specRe.assign ((size_t) 4 * 4 * N, 0.0); specIm.assign ((size_t) 4 * 4 * N, 0.0);
             tmpRe.assign ((size_t) N, 0.0); tmpIm.assign ((size_t) N, 0.0);
             Pring.assign ((size_t) 4 * K, 0.0); Phist.assign ((size_t) 16 * K, 0.0);
-            for (auto* v : { &Sm, &Nz, &Gp, &gamP, &nrRed, &roomRed, &red, &red2, &pre, &G, &airW, &wEss, &wPlos, &rtOfBinBand })
+            msMin.assign ((size_t) (K + 1) * kMsSubs, 0.0);
+            msSubFrames = std::max (1, (int) std::lround (1.5 / kMsSubs / hopSec));
+            for (auto* v : { &Sm, &Sm2, &Nz, &Gp, &gamP, &nrRed, &roomRed, &red, &red2, &pre, &G, &airW, &wEss, &wPlos, &rtOfBinBand })
                 v->assign ((size_t) K + 1, 0.0);
             dqV.assign ((size_t) limMask + 2, 0.0); dqI.assign ((size_t) limMask + 2, 0);
             mHist.assign ((size_t) limMask + 1, 1.0);
             an.prepare (hopSec);
             an.v.latency = latency;
-            humIn.prepare (sr); humOut.prepare (sr);
+            humIn.prepare (sr);
             voicing.prepare (sr);
             chp1.setHp (sr, 3500.0, 0.5412); chp2.setHp (sr, 3500.0, 1.3066);
             cMc = 1.0 / (0.005 * sr);
@@ -487,8 +492,6 @@ namespace exo
                 lim[c][(size_t) lw] = z[c];
                 o[c] = g == 1.0 ? lim[c][(size_t) lr] : lim[c][(size_t) lr] * g;
             }
-            outMeterMono = 0; for (int c = 0; c < nch; ++c) outMeterMono += o[c];
-            humOut.push (outMeterMono / nch);
 
             for (int c = 0; c < sk::MaxOut; ++c) out[c] = 0.0;
             if (outMode == sk::OutMode::stereo || outMode == sk::OutMode::binaural)
@@ -606,11 +609,11 @@ namespace exo
 
         void resetLearned()
         {
-            std::fill (Nz.begin(), Nz.end(), 0.0); std::fill (Sm.begin(), Sm.end(), 0.0);
+            std::fill (Nz.begin(), Nz.end(), 0.0); std::fill (Sm.begin(), Sm.end(), 0.0); std::fill (Sm2.begin(), Sm2.end(), 0.0);
+            std::fill (msMin.begin(), msMin.end(), 0.0); msCount = 0; msSlot = 0;
             noiseFrames = 0;
-            humIn.reset(); humOut.reset();
+            humIn.reset();
             for (auto& s : hsIn) s = HumStats{};
-            for (auto& s : hsOut) s = HumStats{};
             humBase = 0; gateFrames = 0;
             for (auto& a : accR) a = 0;
             for (auto& a : accI) a = 0;
@@ -705,7 +708,7 @@ namespace exo
                     const double ratio = std::min (cPeak / cMF, cPeak / (kClickPeakK * cPkF + 1e-30));
                     const double Kr = Ka * (1.5 - 0.6 * clickAmt);
                     const bool fix = clickAmt > 0.0 && ratio >= Kr && nRep < 8;
-                    if (fix) { rep[nRep++] = { cStart, end, end + 28 }; repairsRecent += 1.0; }
+                    if (fix) { rep[nRep++] = { cStart, end, end + 28, cPeak }; repairsRecent += 1.0; }
                     an.addEvent (kClicks, ! fix, (float) (20.0 * std::log10 (ratio)));
                     cState = 0; cCool = (int) (0.002 * sr);
                 }
@@ -718,9 +721,9 @@ namespace exo
             }
         }
 
-        struct Rep { long long a, b, at; };
+        struct Rep { long long a, b, at; double peak; };
 
-        // AR (order 12) prediction from both sides, cross-faded over the gap, in every channel
+        // AR (order 24, least squares on the 10 ms before) and least-squares interpolation of the gap, in every channel
         void repair (const Rep& r)
         {
             const int len = (int) (r.b - r.a);
@@ -733,46 +736,88 @@ namespace exo
             {
                 auto& rg = clk[c];
                 for (int i = 0; i < tot; ++i) buf[i] = rg[(size_t) ((r.a - L + i) & clkMask)];
-                // autocorrelation of the left context, Levinson-Durbin
-                double rc[P + 1], A[P + 1] = {}, tmpA[P + 1];
-                for (int l = 0; l <= P; ++l) { double s = 0; for (int i = l; i < L; ++i) s += buf[i] * buf[i - l]; rc[l] = s; }
+                // least squares (covariance method) on the left context, solved by Cholesky
                 double peakCtx = 0; for (int i = 0; i < L; ++i) peakCtx = std::max (peakCtx, std::abs (buf[i]));
                 for (int i = L + len; i < tot; ++i) peakCtx = std::max (peakCtx, std::abs (buf[i]));
                 const double x0 = buf[L - 1], x1 = buf[L + len];
-                if (rc[0] < 1e-20)
+                auto linear = [&]
                 {
                     for (int i = 0; i < len; ++i) rg[(size_t) ((r.a + i) & clkMask)] = x0 + (x1 - x0) * (i + 1) / (len + 1);
+                };
+                if (peakCtx < 1e-9) { linear(); continue; }
+                // over loud speech an AR guess can miss a glottal pulse: there the click's high band is
+                // cut instead (a linear-phase low-pass at 3 kHz over the gap, faded in and out)
+                double ctx = 0; for (int i = 0; i < L; ++i) ctx += buf[i] * buf[i];
+                ctx = std::sqrt (ctx / L);
+                if (ctx > 0.1 * r.peak)
+                {
+                    // zero-phase 4th-order low-pass (forward, then backward over an odd reflection of the end)
+                    const int pad = 64, T = tot + pad, ramp = std::min (6, len / 3);
+                    for (int i = 0; i < tot; ++i) f[i] = buf[i];
+                    for (int k = 1; k <= pad; ++k) f[tot - 1 + k] = 2.0 * buf[tot - 1] - buf[std::max (0, tot - 1 - k)];
+                    Bq q1 = lpA, q2 = lpB;
+                    for (int i = 0; i < T; ++i) f[i] = q2.run (q1.run (f[i]));
+                    q1.reset(); q2.reset();
+                    for (int i = 0; i < 16; ++i) { q2.run (q1.run (f[T - 1])); }
+                    for (int i = T - 1; i >= 0; --i) f[i] = q2.run (q1.run (f[i]));
+                    for (int i = 0; i < len; ++i)
+                    {
+                        const int nn = L + i;
+                        const double w = i < ramp ? (i + 1.0) / (ramp + 1.0) : (i >= len - ramp ? (len - i) / (ramp + 1.0) : 1.0);
+                        rg[(size_t) ((r.a + i) & clkMask)] = buf[nn] + w * (f[nn] - buf[nn]);
+                    }
                     continue;
                 }
-                rc[0] *= 1.0 + 1e-5;
-                double err = rc[0];
-                bool ok = true;
+                double phi[P + 1][P + 1];
+                for (int j = 0; j <= P; ++j) { double sum = 0; for (int n = P; n < L; ++n) sum += buf[n] * buf[n - j]; phi[0][j] = sum; }
                 for (int i = 1; i <= P; ++i)
+                    for (int j = i; j <= P; ++j)
+                        phi[i][j] = phi[i - 1][j - 1] + buf[P - i] * buf[P - j] - buf[L - i] * buf[L - j];
+                double M[P][P], A[P + 1] = {}, y[P];
+                double tr = 0; for (int i = 1; i <= P; ++i) tr += phi[i][i];
+                const double reg = 1e-7 * tr / P + 1e-30;
+                for (int i = 0; i < P; ++i) for (int j = 0; j <= i; ++j) M[i][j] = phi[j + 1][i + 1] + (i == j ? reg : 0.0);
+                bool ok = true;
+                for (int i = 0; i < P && ok; ++i)       // Cholesky, lower triangle in place
                 {
-                    double acc = rc[i];
-                    for (int j = 1; j < i; ++j) acc -= A[j] * rc[i - j];
-                    const double k = acc / err;
-                    if (! (std::abs (k) < 1.0)) { ok = false; break; }
-                    for (int j = 1; j < i; ++j) tmpA[j] = A[j] - k * A[i - j];
-                    for (int j = 1; j < i; ++j) A[j] = tmpA[j];
-                    A[i] = k;
-                    err *= 1.0 - k * k;
+                    for (int j = 0; j <= i; ++j)
+                    {
+                        double sum = M[i][j];
+                        for (int k = 0; k < j; ++k) sum -= M[i][k] * M[j][k];
+                        if (i == j) { if (! (sum > 0)) { ok = false; break; } M[i][i] = std::sqrt (sum); }
+                        else M[i][j] = sum / M[j][j];
+                    }
                 }
-                if (! ok)
-                {
-                    for (int i = 0; i < len; ++i) rg[(size_t) ((r.a + i) & clkMask)] = x0 + (x1 - x0) * (i + 1) / (len + 1);
-                    continue;
-                }
-                for (int i = 0; i < tot; ++i) { f[i] = buf[i]; b[i] = buf[i]; }
-                for (int n = L; n < L + len; ++n) { double s = 0; for (int j = 1; j <= P; ++j) s += A[j] * f[n - j]; f[n] = s; }
-                for (int n = L + len - 1; n >= L; --n) { double s = 0; for (int j = 1; j <= P; ++j) s += A[j] * b[n + j]; b[n] = s; }
+                if (! ok) { linear(); continue; }
+                for (int i = 0; i < P; ++i) { double sum = phi[0][i + 1]; for (int k = 0; k < i; ++k) sum -= M[i][k] * y[k]; y[i] = sum / M[i][i]; }
+                for (int i = P - 1; i >= 0; --i) { double sum = y[i]; for (int k = i + 1; k < P; ++k) sum -= M[k][i] * A[k + 1]; A[i + 1] = sum / M[i][i]; }
+                // least-squares AR interpolation (LSAR): the missing samples that make the
+                // prediction error over the gap (and P samples after it) smallest
+                double cf[P + 1]; cf[0] = 1.0; for (int j = 1; j <= P; ++j) cf[j] = -A[j];
+                double Rr[P + 1];
+                for (int d = 0; d <= P; ++d) { double sum = 0; for (int m = 0; m + d <= P; ++m) sum += cf[m] * cf[m + d]; Rr[d] = sum; }
+                for (int i = 0; i < len; ++i) f[L + i] = 0.0;
+                for (int i = 0; i < L; ++i) f[i] = buf[i];
+                for (int i = L + len; i < tot; ++i) f[i] = buf[i];
+                for (int nn = L; nn < L + len + P; ++nn) { double sum = 0; for (int m = 0; m <= P; ++m) sum += cf[m] * f[nn - m]; b[nn] = sum; }   // error with the gap at 0
+                double* rhs = arRhs.data(); double* Lb = arBand.data();
+                for (int i = 0; i < len; ++i) { double sum = 0; for (int m = 0; m <= P; ++m) sum += cf[m] * b[L + i + m]; rhs[i] = -sum; }
+                // banded Cholesky of the Toeplitz matrix R(|i - j|)
+                const double dreg = Rr[0] * 1e-9 + 1e-30;
+                auto LB = [&] (int i, int j) -> double& { return Lb[(size_t) i * (P + 1) + (size_t) (i - j)]; };
+                for (int i = 0; i < len && ok; ++i)
+                    for (int j = std::max (0, i - P); j <= i; ++j)
+                    {
+                        double sum = (i - j <= P ? Rr[i - j] : 0.0) + (i == j ? dreg : 0.0);
+                        for (int k = std::max (0, i - P); k < j; ++k) sum -= LB (i, k) * LB (j, k);
+                        if (i == j) { if (! (sum > 0)) { ok = false; break; } LB (i, i) = std::sqrt (sum); }
+                        else LB (i, j) = sum / LB (j, j);
+                    }
+                if (! ok) { linear(); continue; }
+                for (int i = 0; i < len; ++i) { double sum = rhs[i]; for (int k = std::max (0, i - P); k < i; ++k) sum -= LB (i, k) * rhs[k]; rhs[i] = sum / LB (i, i); }
+                for (int i = len - 1; i >= 0; --i) { double sum = rhs[i]; for (int k = i + 1; k <= std::min (len - 1, i + P); ++k) sum -= LB (k, i) * rhs[k]; rhs[i] = sum / LB (i, i); }
                 const double lim2 = 2.0 * peakCtx + 1e-9;
-                for (int i = 0; i < len; ++i)
-                {
-                    const double w = 0.5 + 0.5 * std::cos (kPi * (i + 1) / (len + 1));
-                    const double v = std::clamp (w * f[L + i] + (1.0 - w) * b[L + i], -lim2, lim2);
-                    rg[(size_t) ((r.a + i) & clkMask)] = v;
-                }
+                for (int i = 0; i < len; ++i) rg[(size_t) ((r.a + i) & clkMask)] = std::clamp (rhs[i], -lim2, lim2);
             }
         }
 
@@ -841,13 +886,16 @@ namespace exo
             F.voiced = F.active && F.ps > vt->voicedThr;
             sinceVoiced = F.voiced ? 0 : sinceVoiced + 1;
             sinceActive = F.active ? 0 : sinceActive + 1;
-            if (F.voiced)
+            // speech level: voiced frames, and any active frame near the level (reverberant or rough
+            // voices are not always voiced); rises faster than it falls, so quiet sounds barely pull it
+            // (and only frames near the recent peak: a decaying tail must not drag it down)
+            peakRecent = std::max (F.Edb, peakRecent - 10.0 * hopSec);
+            if ((F.voiced || (F.active && slValid && F.Edb > sl - 10.0)) && F.Edb > peakRecent - 20.0)
             {
                 if (! slValid) { sl = F.Edb; slValid = true; }
-                else if (F.Edb > sl - 25.0) sl += 0.03 * (F.Edb - sl);
+                else if (F.Edb > sl - 15.0) sl += (F.Edb > sl ? 0.05 : 0.01) * (F.Edb - sl);
             }
             F.slAt = sl;
-            peakRecent = std::max (F.Edb, peakRecent - 10.0 * hopSec);
             if (slValid && vt->essMul > 0 && F.essDb > F.midDb - 3.0 && F.active)
                 F.essX = F.essDb - (sl + vt->essThrDb);
             {
@@ -860,24 +908,40 @@ namespace exo
                         && F.E > F.floorE * 3.98 && F.Edb < sl + vt->breathRelDb
                         && F.hfDb < F.brbDb - 3.0 && brE > 0.4 * F.E && sinceVoiced >= sinceVoicedMin;
 
-            // 3. noise profile (continuous, slow; learns most where the take is quiet).
+            // 3. noise profile: a tracker that follows the noise where the frame looks like noise, held
+            // under a minimum-statistics bound (the lowest smoothed power of the last 1.5 s), so speech
+            // that never stops (reverberant, rough or whispered voices) cannot pull the profile up.
             // The first half second after the first sound is learned outright.
             if (t >= 4 && (noiseFrames > 0 || F.E > 1e-16))
             {
                 const bool warm = noiseFrames < (long long) (0.5 / hopSec);
                 const double up = warm ? 0.1 : hopSec / 0.5;
-                const double creep = std::pow (10.0, (F.voiced ? 0.5 : 6.0) * hopSec / 10.0);
+                const double creep = std::pow (10.0, 6.0 * hopSec / 10.0);
+                const bool newSub = ++msCount >= msSubFrames;
+                if (newSub) { msCount = 0; msSlot = (msSlot + 1) % kMsSubs; }
                 for (int k = 0; k < K; ++k)
                 {
                     double& s = Sm[(size_t) k];
+                    double& s2 = Sm2[(size_t) k];
                     double& nz = Nz[(size_t) k];
-                    if (noiseFrames == 0) { s = P[k]; nz = std::max (1e-24, P[k] * kNoiseBias); continue; }
+                    double* mins = &msMin[(size_t) k * kMsSubs];
+                    if (noiseFrames == 0)
+                    {
+                        s = s2 = P[k]; nz = std::max (1e-24, P[k] * kNoiseBias);
+                        for (int q = 0; q < kMsSubs; ++q) mins[q] = P[k];
+                        continue;
+                    }
                     s = 0.7 * s + 0.3 * P[k];
+                    s2 = 0.85 * s2 + 0.15 * P[k];
+                    if (newSub) mins[msSlot] = s2; else mins[msSlot] = std::min (mins[msSlot], s2);
+                    double mn = mins[0]; for (int q = 1; q < kMsSubs; ++q) mn = std::min (mn, mins[q]);
+                    const double cap = mn * kMinStatBias;
                     const double est = s * kNoiseBias;
                     if (warm) nz += up * (est - nz);
                     else if (est < 0.3 * nz) nz = 0.7 * nz + 0.3 * est;
                     else if (est < 3.0 * nz) nz += up * (est - nz);
                     else nz *= creep;
+                    if (! warm && nz > cap) nz = std::max (cap, 0.0);
                     if (nz < 1e-24) nz = 1e-24;
                 }
                 ++noiseFrames;
@@ -920,8 +984,7 @@ namespace exo
                     }
             };
             HumStats& si = hsIn[0];
-            HumStats& so = hsOut[0];
-            if (gate) { upd (si, humIn); upd (so, humOut); ++si.n; ++so.n; ++gateFrames; }
+            if (gate) { upd (si, humIn); ++si.n; ++gateFrames; }
             if (gate && gateFrames > 40)
                 for (int b = 0; b < 2; ++b)
                     for (int h = 0; h < 8; ++h)
@@ -953,7 +1016,7 @@ namespace exo
                 humBase = nb; humCoefsDirty = true;
                 for (auto& a : accR) a = 0;
                 for (auto& a : accI) a = 0;
-                for (int q = 0; q < 2; ++q) if (q != humBase - 1 && humIn.off[q] != 0.0) { humIn.off[q] = humOut.off[q] = 0.0; humIn.tune (q); humOut.tune (q); }
+                for (int q = 0; q < 2; ++q) if (q != humBase - 1 && humIn.off[q] != 0.0) { humIn.off[q] = 0.0; humIn.tune (q); }
             }
 
             // drift: phase advance of each found harmonic between frames
@@ -980,7 +1043,6 @@ namespace exo
                     if (std::abs (nOff - humIn.off[b]) > 1e-5)
                     {
                         humIn.off[b] = nOff; humIn.tune (b);
-                        humOut.off[b] = nOff; humOut.tune (b);
                         humCoefsDirty = true;
                     }
                 }
@@ -988,7 +1050,7 @@ namespace exo
 
             // notch targets and coefficients
             int found = 0, top = 0, notched = 0;
-            double lvl = 0, over = 0, overOut = 0;
+            double lvl = 0, over = 0, remain = 0;
             const int b = humBase - 1;
             const double f0 = humBase == 0 ? 0.0 : humIn.base[b] + humIn.off[b];
             for (int h = 0; h < 8; ++h)
@@ -999,7 +1061,6 @@ namespace exo
                     ++found; top = h + 1;
                     lvl += 2.0 * si.C[b][h];
                     over = std::max (over, si.C[b][h] / (si.S[b][h] + 1e-30));
-                    overOut = std::max (overOut, so.C[b][h] / (so.S[b][h] + 1e-30));
                 }
                 const bool act = humBase != 0 && h < humHarm && (mains != 0 || pres);
                 hdT[h] = act ? depthT : 0.0;
@@ -1029,7 +1090,12 @@ namespace exo
             v.humLevelDb = found ? (float) dbp (lvl) : -120.0f;
             // narrow-band ratios (3 Hz) turned into "above the noise in a 100 Hz band" (what the ear compares)
             v.humOverDb = found ? (float) std::max (0.0, 10.0 * std::log10 (over) - kHumCbDb) : 0.0f;
-            v.humRemainDb = found ? (float) std::max (0.0, 10.0 * std::log10 (std::max (1.0, overOut)) - kHumCbDb) : 0.0f;
+            // what is left: each found harmonic's excess minus the notch on it (the noise reduction takes
+            // the hum and the floor down together, so it does not change how far the hum stands out)
+            for (int h = 0; h < 8 && humBase != 0; ++h)
+                if (si.pres[b][h])
+                    remain = std::max (remain, 10.0 * std::log10 (si.C[b][h] / (si.S[b][h] + 1e-30)) - kHumCbDb - (hdT[h] > 0.0 ? depthDb : 0.0));
+            v.humRemainDb = found ? (float) std::max (0.0, remain) : 0.0f;
         }
 
         void processFrame (long long u, long long t)
@@ -1064,7 +1130,7 @@ namespace exo
             if (roomA > 0 && u >= Td)
             {
                 const double* Ph = &Phist[(size_t) (((u - Td) & 15) * K)];
-                const double mu = roomEarly ? 0.8 : 1.0, cap = (roomEarly ? 8.0 : 12.0) * roomA;
+                const double mu = roomEarly ? 1.2 : 1.6, cap = (roomEarly ? 9.0 : 14.0) * roomA;
                 const bool strong = F.Edb > peakRecent - 6.0;
                 double rtb[4], gate[4];
                 for (int b = 0; b < 4; ++b)
@@ -1106,8 +1172,8 @@ namespace exo
             const bool cand = F.breathCand && ! voicedAhead;
             double bT = cand ? breathA : 0.0;
             if (natural && cand) bT = std::min (bT, std::max (0.0, F.Edb - (sl - 36.0)));
-            if (bT > bgr) bgr = std::min (bT, bgr + (natural ? 1.0 : 2.0));
-            else bgr = std::max (bT, bgr - 6.0);
+            if (bT > bgr) bgr = std::min (bT, bgr + (natural ? 2.0 : 3.0));
+            else bgr = std::max (bT, bgr - (voicedAhead ? 6.0 : 1.5));   // speech coming: let go at once
             if (bgr < 1e-6) bgr = 0.0;
 
             // TEETH: de-ess and de-plosive, attack from the look-ahead
@@ -1224,15 +1290,16 @@ namespace exo
             {
                 if (F.breathCand)
                 {
-                    if (! bOn) { bOn = true; bLen = 0; bE = 0; bEo = 0; bGap = 0; }
-                    ++bLen; bGap = 0; bE += F.E; bEo += F.E * std::pow (10.0, -bgr / 10.0);
+                    if (! bOn) { bOn = true; bLen = 0; bE = -120.0; bEo = -120.0; bGap = 0; }
+                    ++bLen; bGap = 0;
+                    if (F.Edb > bE) { bE = F.Edb; bEo = F.Edb - bgr; }   // judged at its loudest frame
                 }
                 else if (bOn && ++bGap > 2)
                 {
                     if (bLen >= breathMinFrames)
                     {
-                        const double inRel = dbp (bE / bLen) - sl, outRel = dbp (bEo / bLen) - sl;
-                        an.addEvent (kBreaths, outRel > -30.0, (float) inRel);
+                        const double inRel = bE - sl, outRel = bEo - sl;
+                        an.addEvent (kBreaths, outRel > VerdictRules::breathLoudRelDb, (float) inRel);
                     }
                     bOn = false;
                 }
@@ -1272,11 +1339,15 @@ namespace exo
         }
 
         //======================================================================
-        static constexpr double kNoiseBias = 1.12;   // smoothed-power median -> mean (fitted offline on white and pink noise)
+        static constexpr double kNoiseBias = 1.3;    // tracker -> mean noise power (fitted offline on white and pink noise: within 0.1 dB)
+        static constexpr double kMinStatBias = 4.0;  // 1.5 s minimum of the smoothed power (4.6 dB under the mean) x 4: a bound 1.4 dB over the mean
+        static constexpr int kMsSubs = 8;
+        int msSubFrames = 35, msCount = 0, msSlot = 0;
         static constexpr double kClickAbs = 5e-4;    // -66 dBFS: nothing quieter is a click
-        static constexpr double kClickPeakK = 0.33;  // x clickK: how far over the recent peaks (3.3 x for clickK 10)
+        static constexpr double kClickPeakK = 0.22;  // x clickK: how far over the recent peaks (2.2 x for clickK 10)
         int arCtx = 480;                             // AR context: 10 ms
-        std::vector<double> arBuf, arF, arB;
+        std::vector<double> arBuf, arF, arB, arRhs, arBand;
+        Bq lpA, lpB;
         static constexpr double kHumCbDb = 15.2;     // 10 log10 (100 Hz / 3 Hz)
 
         double sr = 48000.0, hopSec = 256.0 / 48000.0, cN = 1.0;
@@ -1287,7 +1358,7 @@ namespace exo
         int rawMask = 0, clkMask = 0, dryMask = 0, limMask = 0;
         std::vector<double> raw[MaxCh], clk[MaxCh], dry[MaxCh], inBuf[MaxCh], ola[MaxCh], outHop[MaxCh], lim[MaxCh];
         std::vector<double> specRe, specIm, tmpRe, tmpIm, Pring, Phist;
-        std::vector<double> Sm, Nz, Gp, gamP, nrRed, roomRed, red, red2, pre, G, airW, wEss, wPlos, rtOfBinBand;
+        std::vector<double> Sm, Sm2, msMin, Nz, Gp, gamP, nrRed, roomRed, red, red2, pre, G, airW, wEss, wPlos, rtOfBinBand;
         std::vector<double> dqV, mHist;
         std::vector<long long> dqI;
         int dqH = 0, dqT = 0, mPos = 0, redCount = 0;
@@ -1318,8 +1389,8 @@ namespace exo
         bool evInit = false;
 
         // hum
-        HumMeter humIn, humOut;
-        HumStats hsIn[1], hsOut[1];
+        HumMeter humIn;
+        HumStats hsIn[1];
         int humBase = 0;            // 0 none, 1 = 50 Hz, 2 = 60 Hz
         long long gateFrames = 0;
         double accR[8] = {}, accI[8] = {}, prvR[8] = {}, prvI[8] = {};
@@ -1327,7 +1398,6 @@ namespace exo
         double hd[8] = {}, hdT[8] = {};
         double hdC = 0.0003;        // about 70 ms
         bool humCoefsDirty = true;
-        double outMeterMono = 0;
 
         // detectors
         Voicing voicing;

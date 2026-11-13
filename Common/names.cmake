@@ -1,7 +1,7 @@
 # The name each plugin shows in a host's browser: '<Name> - <Category>' (JUCE PLUGIN_NAME). The file name (PRODUCT_NAME) and the
 # plugin's identity (VST3 class id, from the manufacturer and plugin codes) do not change, so presets, automation and the
 # workflows are unaffected. To rename one, edit its line here. Categories: Pitch, Voice, Time, Mod, Multi, Dist, Dynamics, EQ,
-# Reverb, Spatial, Surround, Meter, Tool, Loop, Gen, Foley, Sub, Synth.
+# Reverb, Spatial, Surround, Meter, Mix, Tool, Loop, Gen, Foley, Sub, Synth.
 set(SUMMONER_NAME_QuickSolo71 "QuickSolo71 - Tool")
 set(SUMMONER_NAME_Upmix71 "Upmix71 - Surround")
 set(SUMMONER_NAME_Matterize "Matterize - Dist")
@@ -11,6 +11,7 @@ set(SUMMONER_NAME_Loudmark "Loudmark - Meter")
 set(SUMMONER_NAME_Masonry "Masonry - Reverb")
 set(SUMMONER_NAME_Hollow "Hollow - Reverb")
 set(SUMMONER_NAME_Pan71 "Pan71 - Spatial")
+set(SUMMONER_NAME_Apothecary "Apothecary - Mix")
 set(SUMMONER_NAME_Beastiary "Beastiary - Pitch")
 set(SUMMONER_NAME_Siegecraft "Siegecraft - Spatial")
 set(SUMMONER_NAME_Gauntlet "Gauntlet - Multi")

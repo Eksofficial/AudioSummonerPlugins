@@ -32,6 +32,9 @@
 // Optional: maxLatencySamples(): the engine's latency may change at run time
 // (getLatencySamples() is checked every block, never above this); the host
 // is told on the message thread.
+// Optional: processMulti (const double* in, int numIn, double* out): the engine gets every
+// input channel in kit order (L R C LFE Ls Rs Lsr Rsr; numIn = 1, 2, 6 or 8) instead of the
+// stereo fold, and process() is not called (Exorcist: per-channel cleanup with linked detection).
 // Optional: std::string saveExtra() const and bool loadExtra (const std::string&):
 // engine state of its own (Gauntlet's takes) saved with the session. saveExtra()
 // runs on the message thread under memoryLock (the audio thread only try-enters
@@ -197,6 +200,11 @@ namespace sk
     template <class D, class = void> struct HasMidi : std::false_type {};
     template <class D>
     struct HasMidi<D, std::void_t<decltype (std::declval<D&>().midiEvent (0, 1, 0, 0))>> : std::true_type {};
+
+    // Does the engine take every input channel itself? (optional Dsp::processMulti (in, numIn, out))
+    template <class D, class = void> struct HasProcessMulti : std::false_type {};
+    template <class D>
+    struct HasProcessMulti<D, std::void_t<decltype (std::declval<D&>().processMulti ((const double*) nullptr, 2, (double*) nullptr))>> : std::true_type {};
 
     template <class X> bool licensedFor()
     {
@@ -439,12 +447,21 @@ namespace sk
                 for (int c = 0; c < inUse; ++c) in[c] = ch[c][i];
                 if (inUse == 1) in[1] = in[0];
 
-                // what the engine hears: the input folded to left/right
-                double inL = 0.0, inR = 0.0;
-                for (int c = 0; c < juce::jmax (2, inUse); ++c) { inL += in[c] * inFoldL[c]; inR += in[c] * inFoldR[c]; }
-
                 double out[sk::MaxOut];
-                dsp.process (inL, inR, out);
+                if constexpr (HasProcessMulti<Dsp>::value)
+                {
+                    // every input channel, in the engine's order
+                    double inK[sk::MaxOut] = {};
+                    for (int c = 0; c < inUse; ++c) if (inKit[c] >= 0) inK[inKit[c]] = in[c];
+                    dsp.processMulti (inK, inUse, out);
+                }
+                else
+                {
+                    // what the engine hears: the input folded to left/right
+                    double inL = 0.0, inR = 0.0;
+                    for (int c = 0; c < juce::jmax (2, inUse); ++c) { inL += in[c] * inFoldL[c]; inR += in[c] * inFoldR[c]; }
+                    dsp.process (inL, inR, out);
+                }
 
                 const float w = wetSmooth.getNextValue();
                 const float dg = presetDip.next();
@@ -999,6 +1016,19 @@ namespace sk
                 for (int k = 0; k < sk::MaxOut; ++k)
                     if (const int idx = outSet.getChannelIndexForType (types[k]); idx >= 0 && idx < sk::MaxOut) outInternal[idx] = k;
 
+            // host input channel -> engine order (for engines with processMulti)
+            for (auto& k : inKit) k = -1;
+            if (inSet.size() <= 2) { inKit[0] = 0; inKit[1] = 1; }
+            else
+            {
+                const CS::ChannelType inTypes[sk::MaxOut] = { CS::left, CS::right, CS::centre, CS::LFE,
+                                                             inSet.size() >= 8 ? CS::leftSurroundSide : CS::leftSurround,
+                                                             inSet.size() >= 8 ? CS::rightSurroundSide : CS::rightSurround,
+                                                             CS::leftSurroundRear, CS::rightSurroundRear };
+                for (int k = 0; k < sk::MaxOut; ++k)
+                    if (const int idx = inSet.getChannelIndexForType (inTypes[k]); idx >= 0 && idx < sk::MaxOut) inKit[idx] = k;
+            }
+
             for (int c = 0; c < sk::MaxOut; ++c) inFoldL[c] = inFoldR[c] = 0.0;
             if (inSet.size() <= 2) { inFoldL[0] = 1.0; inFoldR[1] = 1.0; }
             else
@@ -1050,6 +1080,7 @@ namespace sk
         mutable int editedCacheIndex = -1, editedCacheGen = -1;
         std::array<std::atomic<float>*, N + 3> raw {};
         int outInternal[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
+        int inKit[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
         double inFoldL[sk::MaxOut] = { 1.0 }, inFoldR[sk::MaxOut] = { 0.0, 1.0 };
         int layoutOutCh = 2, layoutInCh = 2;
         juce::AudioParameterBool* bypassParam = nullptr;

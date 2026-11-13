@@ -221,6 +221,7 @@ namespace exo
         static constexpr int   clicksOn = 2, sOn = 3, breathsOn = 2, plosOn = 1;   // remaining events (last 30 s)
         static constexpr float rtFound = 0.40f, rtOn = 0.50f, rtOff = 0.40f;   // seconds
         static constexpr float targetFloorDb = -63.0f;                   // what the hiss fix aims for
+        static constexpr float breathLoudRelDb = -30.0f;                 // a breath peaking above this (against the speech level) is loud
         static constexpr float breathTargetRelDb = -33.0f;               // breath fix aims a breath this far under the voice
     };
 

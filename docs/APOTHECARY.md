@@ -2,7 +2,7 @@
 
 A mix-bus insert for game, film and music mixes: a **mix doctor** with four angles in one signal path, each usable on its own. Mono, stereo, 5.1 and 7.1, in = out. Free standalone (own code, no Summoner Kit DSP), browser name "Apothecary - Mix".
 
-Status 1.0.0: engine, analysis, verdict, parameters and processor written; the engine is tested offline (`plugins/standalones/Apothecary/tests/apothecary_test.cpp`, all passing); the processor is syntax-checked only and uses JUCE's generic editor until the real editor exists. Nothing has been auditioned. Not yet in CMake (needs `plugin.cmake`, a `CMakeLists.txt` line, a workflow input, VST3 categories, a description).
+Status 1.0.0: engine, analysis, verdict, parameters and processor written; the engine is tested offline (`plugins/standalones/Apothecary/tests/apothecary_test.cpp`, all passing); the editor (`ApothecaryEditor.h/.cpp`) is written and seen in headless renders (tools/uishot), not yet in a VST3 build. In CMake and the standalones workflow. Nothing has been auditioned.
 
 | File | What |
 |---|---|
@@ -142,7 +142,7 @@ Processor (`ApothecaryAudioProcessor`, message thread):
 - `const apo::Analysis& getAnalysis()`: refreshed by the processor's 10 Hz timer (do not read the engine directly: the triple buffer has one reader).
 - `const apo::Verdict& getVerdict()`; `void applyFix (int issueIndex)` (one undo step, tells the tracker); `void resetMeters()`.
 - `void applyPreset (int)`, `getNumPrograms()`, `getProgramName (int)`, `getCurrentProgram()`; `juce::String paramHelp (id)`; `float value (apo::ParamIndex)`; `int engineChannels()` (1, 2, 6 or 8: which groups exist, `apo::Layout::make (n)`).
-- `createEditor()` returns a `GenericAudioProcessorEditor` for now; replace with the real editor (in a `ScaledWindow`, as the other standalones).
+- `createEditor()` returns `ApothecaryAudioProcessorEditor` in a `ScaledWindow` (design 1000 x 770). Layout: header; DOCTOR and BALANCE; METERS, MACROS, SPEC MASTER; GLUE and one strip per group present (EDIT: the group's 13 controls and its EQ curve); the bus / LFE / space row with MORE (Rumble Filter, Tilt, Surround Balance, Dialogue Depth, polarity).
 
 Engine (`apo::ApothecaryDsp`, for tests and the processor): `prepare (sampleRate, numChannels)`, `reset()`, `setParams (const float* values)` (audio thread, kNumParams values), `process (float* const* ch, int n)` (engine order), `getLatencySamples()`, `readAnalysis (Analysis&)` (one reader), `resetMeters()` (any thread), `layout()`.
 

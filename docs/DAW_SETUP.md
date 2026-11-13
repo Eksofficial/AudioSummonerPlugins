@@ -22,6 +22,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Masonry | Reverb, Delay, Spatial | Early reflections and slapback from room geometry, panned in 7.1 |
 | Hollow | Reverb, Spatial | Room reverb tail from geometry: coupled rooms, open doors, corridors |
 | Pan71 | Spatial, Surround | 7.1 panner by angle and distance, with orbit and fly-by motion |
+| Apothecary | Mastering, Dynamics, Analyzer | Mix doctor for game, film and music buses: fixes, spec master, macros, mono to 7.1 |
 | Beastiary | Pitch Shift, Modulation | One growl becomes a pack of creatures: size, snarl, breath, howl |
 | Siegecraft | Spatial, Generator | A battle you walk through, built from your own sounds |
 | Castbound | Generator, Reverb | One sound becomes a whole spell effect, rendered to drag out |

@@ -44,7 +44,7 @@ before opening its headers; open only the parts a task needs.
 - UI look: `docs/design-system/README.md` (tokens in `tokens.json`, a page per control in `components/`). Read it before any editor or UI work and use its token names. Don't restyle existing plugins unprompted.
 - Docs in `docs/`: `NEW_PLUGINS.md` (Batch I: Beastiary, Siegecraft, Haunt,
   Incant, Hearth, Weathercaller), `BATCH2_PLUGINS.md`, `BATCH3_PLUGINS.md`
-  (Legion, Inferno), `BATCH4_PLUGINS.md` (Liturgy, Harbinger), `DAW_SETUP.md` (VST3 categories, descriptions, REAPER tags file, Live tags), `STANDALONES.md` (Downmix Check, Loudmark, Masonry, Pan71, Hollow, Ambience Bed), `CONJURE.md` (Conjure, the instrument: plan, decisions and status), `CANTRIPS.md` (the small ones, and Cantrips II:
+  (Legion, Inferno), `BATCH4_PLUGINS.md` (Liturgy, Harbinger), `DAW_SETUP.md` (VST3 categories, descriptions, REAPER tags file, Live tags), `STANDALONES.md` (Downmix Check, Loudmark, Apothecary, Masonry, Pan71, Hollow, Ambience Bed), `APOTHECARY.md` (Apothecary - Mix), `CONJURE.md` (Conjure, the instrument: plan, decisions and status), `CANTRIPS.md` (the small ones, and Cantrips II:
   Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall, Penrose, Changeling, Wayfarer, Alembic, and Cantrips III: Distance, Quarrel, Plate, Undercroft), `KIT.md`, `CONFLUX.md` (Conflux, the modular ritual host: plan and what was built; `conflux-mockup.html` is its UI mockup, `conflux2-mockup.html` the planned Conflux 2 window), `REWORK_GAUNTLET_DESCENT.md` (designs for Gauntlet 1.3 and Descent 1.2; built, not compiled yet). `VERSIONS.md` (versions and
   changelog) stays at root. The React studio app lives in `web/`.
 - Retired plugins live in `retired/<Plugin>/` (never built). Plugins live in `plugins/<group>/<Plugin>/`; groups: `standalones`,
@@ -53,6 +53,6 @@ before opening its headers; open only the parts a task needs.
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`
   (traits), `*Editor.h/.cpp` (UI). Add a plugin: its folder, a line in
   `CMakeLists.txt`, an input in its group's `.github/workflows/build-<group>.yml`, a `VERSIONS.md` row, its doc section, its VST3 categories and a line in `Common/descriptions.cmake` (see `docs/DAW_SETUP.md`).
-- Warband, Upmix71, Matterize, QuickSolo71, DownmixCheck, Loudmark, Masonry, Pan71 and Hollow do not use the kit and have their
+- Warband, Upmix71, Matterize, QuickSolo71, DownmixCheck, Loudmark, Masonry, Pan71, Hollow and Apothecary do not use the kit and have their
   own code (Warband's `WarbandUI.h`, `WarbandDsp.h`).
 - `tools/keygen.py`: license key generator (never run it with real secrets here).

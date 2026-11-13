@@ -97,6 +97,9 @@ public:
 
         float m[kNumIssueKinds];
         for (int k = 0; k < kNumIssueKinds; ++k) m[k] = measure (k, A, p);
+        // a rule that cannot be measured right now (no speech, no LFE) keeps showing its last reading while it fades out
+        float mShown[kNumIssueKinds];
+        for (int k = 0; k < kNumIssueKinds; ++k) { if (m[k] > -1.0e8f) lastM[k] = m[k]; mShown[k] = m[k] > -1.0e8f ? m[k] : lastM[k]; }
         for (int k = 0; k < kNumIssueKinds; ++k) track (k, m[k], dt);
         if (shown[kIssueMonoCollapse] > 0) shown[kIssuePhasey] = 0;
 
@@ -107,10 +110,10 @@ public:
             if (shown[k] == 0) continue;
             Issue& is = all[na++];
             is = Issue{};
-            is.kind = k; is.level = shown[k]; is.amount = m[k];
+            is.kind = k; is.level = shown[k]; is.amount = mShown[k];
             const IssueRule& r = kRules[k];
-            if (is.level == 2) is.severity = 2.0f + std::max (0.0f, m[k] - r.problem) / std::max (1.0f, r.problem - r.look);
-            else is.severity = 1.0f + std::min (0.99f, std::max (0.0f, m[k] - r.look) / std::max (0.1f, r.problem - r.look));
+            if (is.level == 2) is.severity = 2.0f + std::max (0.0f, mShown[k] - r.problem) / std::max (1.0f, r.problem - r.look);
+            else is.severity = 1.0f + std::min (0.99f, std::max (0.0f, mShown[k] - r.look) / std::max (0.1f, r.problem - r.look));
             is.severity = std::min (10.0f, is.severity);
             describe (is, A, p);
         }
@@ -412,6 +415,7 @@ private:
     bool everValid = false;
     int shown[kNumIssueKinds] = {};
     double up[kNumIssueKinds] = {}, down[kNumIssueKinds] = {}, suppressUntil[kNumIssueKinds] = {};
+    float lastM[kNumIssueKinds] = {};
 };
 
 // AUTO mode (off by default): one small, bounded step from the worst auto-safe fix. The processor

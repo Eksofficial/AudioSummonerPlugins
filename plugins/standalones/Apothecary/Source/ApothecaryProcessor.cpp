@@ -1,4 +1,5 @@
 #include "ApothecaryProcessor.h"
+#include "ApothecaryEditor.h"
 #include "SummonerKit/SkStandalone.h"
 #include <cmath>
 
@@ -225,8 +226,8 @@ void ApothecaryAudioProcessor::handleAsyncUpdate()
 
 juce::AudioProcessorEditor* ApothecaryAudioProcessor::createEditor()
 {
-    // Placeholder until ApothecaryEditor exists (see docs/APOTHECARY.md, "What the editor shows").
-    return new juce::GenericAudioProcessorEditor (*this);
+    return new sk::extra::ScaledWindow (*this, std::make_unique<ApothecaryAudioProcessorEditor> (*this),
+                                        ApothecaryAudioProcessorEditor::designW, ApothecaryAudioProcessorEditor::designH, editorState.uiScale);
 }
 
 void ApothecaryAudioProcessor::getStateInformation (juce::MemoryBlock& destData)

@@ -8,6 +8,7 @@ set(SUMMONER_DESC_QuickSolo71 "7.1 channel solo utility: listen to any speaker o
 set(SUMMONER_DESC_DownmixCheck "Hear and measure a 7.1 mix folded to 5.1, stereo and mono, with LFE guard")
 set(SUMMONER_DESC_Loudmark "Loudness meter and matcher (EBU R128, ATSC, game, streaming), true peak")
 set(SUMMONER_DESC_Masonry "Early reflections and slapback from room geometry, panned in 7.1")
+set(SUMMONER_DESC_Apothecary "Mix doctor for game, film and music buses: fixes, spec master, macros, mono to 7.1")
 set(SUMMONER_DESC_Hollow "Room reverb tail from geometry: coupled rooms, open doors, corridors")
 set(SUMMONER_DESC_Pan71 "7.1 panner by angle and distance, with orbit and fly-by motion")
 set(SUMMONER_DESC_Beastiary "One growl becomes a pack of creatures: size, snarl, breath, howl")
