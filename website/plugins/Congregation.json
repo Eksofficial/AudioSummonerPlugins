@@ -1,0 +1,130 @@
+{
+ "name": "Congregation",
+ "tagline": "A cult in a box: up to 32 hooded voices whispering, murmuring and chanting around you, in the key of your score.",
+ "stats": [["32", "voices"], ["15", "presets"], ["64 s", "seamless loops"], ["Free", "no key needed"]],
+ "caption": "Congregation with the preset The Congregation Wakes",
+ "cover": { "motif": "army", "seed": 61 },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Congregation is a crowd of hooded believers standing around you. You choose how many (1 to 32), the key and the scale they sing in, and how far away they stand. Each person has their own voice, breath, place and distance, so the crowd never sounds like one copied voice.",
+    "**Fervour** moves them one by one from a **whisper** (breath only), through a **murmur** (half-heard syllables), to a **chant** (held notes with vibrato). Because they change one at a time, it never snaps. The whole crowd also breathes in and out together on a slow cycle, a little out of step with each other.",
+    "It makes its own sound, so it plays by itself on any track, and your own sound passes through it. You can also press **BIND LOOP** to render a seamless loop to drag into your DAW or game project, or drop in a recording of a voice and let the congregation sing *that*."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Congregation.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put Congregation as an insert on a track or bus. It does not need any input: start playback and the congregation begins to sing. Your own track, if there is one, plays through unchanged.",
+    "Set **Key** and **Scale** to match your score, then turn **Fervour** up from a whisper to a chant.",
+    "Use **Distance** to push them away into the room, and **Faithful** to change how many there are. Press **REROLL** if you want a different crowd.",
+    "Press **BIND LOOP**, wait a moment, then drag the **DRAG THE LOOP** chip into your DAW to keep a seamless loop."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": ["Faithful voices", "Fervour: whisper, murmur, chant", "Swell cycle", "Distance and room", "Spatial placement", "Dry mix + Level", "Ceiling limiter"],
+   "paras": [
+    "Every person makes a voice from a sawtooth and some breath through three vowel filters, on a note picked from your Key and Scale. Fervour decides how much of each person is breath, murmur or chant. The Swell and Cadence controls make the whole crowd rise and fall together.",
+    "**Distance** sets each person's level, brightness, how much room reverb they get and how far around you they stand. The spatial stage then places them in stereo, or around you in 5.1 and 7.1. Your track (the **Dry** control) is added, then **Level**, then a look-ahead limiter at the **Ceiling**.",
+    "If you load **Your Voice**, the people sing the recording instead of the invented voices (by the amount you set). See Your Voice below."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "**On the main window:** a ring of nine dials around a circle that shows the crowd. Each hooded figure is drawn where the engine really puts them (the top is in front of you), with a candle that flares when they sing. You stand in the middle. Two rings show the breath of the rite and a sweeping hand shows the Cadence. At the top: the preset name with previous and next arrows, a **gear** button for the settings drawer and a **?** help button. Under the circle: **REROLL**, **BIND LOOP** and the loop chip. A line under them tells you the key and scale, whether they are whispering, murmuring or chanting, how many are faithful, and the loop length. The footer shows the preset name and the output format.",
+    "You can also **drag up and down on the circle** to change Fervour, and use the **mouse wheel** on the circle to change Faithful."
+   ],
+   "table": {
+    "cols": ["Control", "Range (default)", "What it does"],
+    "rows": [
+     ["Faithful", "1–32 (12)", "How many are in the congregation. Each has their own voice, place and breath."],
+     ["Fervour", "0–100 % (55)", "From whisper, through murmur, to full chant. Voices change one by one. The status line says whispering below 25 %, murmuring below 60 %, and chanting above."],
+     ["Distance", "0–100 % (35)", "Near: bright, dry and all around you. Far: dull, quiet and drowned in the room."],
+     ["Discord", "0–100 % (25)", "How out of tune they are, and how far they stray from the scale. Low is a drilled choir, high is a bad omen."],
+     ["Key", "C to B, 12 keys (D)", "The key they chant in."],
+     ["Scale", "Open Fifths, Minor, Phrygian, Dirge, Cluster (Open Fifths)", "The notes they pick from and wander between."],
+     ["Vowel", "0–100 % (25)", "What they chant, from open to closed: A, O, U, E, I. Does not apply to Your Voice."],
+     ["Cadence", "4–40 s (14)", "How long one swell of the rite takes. Everyone breathes in time, and a little out of it."],
+     ["Swell", "0–100 % (55)", "How deep the swells are. 0 is a steady drone. 100 is a tide that nearly falls silent between."],
+     ["REROLL", "button", "A different congregation: new voices, places and rhythms."],
+     ["BIND LOOP", "button", "Renders a seamless loop of the length set in the drawer. It uses the current settings and your loaded voice, with no dry sound."],
+     ["DRAG THE LOOP", "chip", "Shows BINDING LOOP... while it renders. When ready, drag it into your DAW or game project. Right-click to save a copy."],
+     ["Preset arrows and name", "15 presets", "Step through the presets, or click the name to pick one. Each preset has its own small sigil."],
+     ["Gear (settings drawer)", "button", "Opens the settings below."],
+     ["? (help)", "button", "Opens a short description of the plugin."],
+     ["Loop (drawer)", "8 s, 16 s, 32 s, 64 s (16 s)", "Length of the loop BIND LOOP renders. Click to cycle through the four."],
+     ["LOAD VOICE (drawer)", "button", "Pick a recording of a voice for the congregation to sing. You can also drop an audio file on the circle."],
+     ["FORGET VOICE (drawer)", "button", "Removes the voice and goes back to the invented voices."],
+     ["Your voice (drawer)", "0–100 % (100)", "With a voice loaded: how much of the chant is your voice. 0 is the invented voices alone."],
+     ["Follow input (drawer)", "0–100 % (0)", "The congregation follows your track: at 100 % it is silent until your sound plays, and swells and falls with it. The opposite of Hush. A loop render ignores it."],
+     ["Hush (drawer)", "0–100 % (0)", "The congregation falls quiet when your track is loud and returns when it stops."],
+     ["Dry (drawer)", "0–100 % (100)", "How much of your own sound passes through."],
+     ["Level (drawer)", "−24 to +12 dB (0)", "Level of the congregation."],
+     ["Ceiling (drawer)", "−12 to 0 dB (−1)", "Maximum output level (look-ahead limiter). Presets do not change it."],
+     ["Lock random (drawer)", "on / off", "Makes the random parts repeat from the same start every time you play, so bounces match."]
+    ]
+   }
+  },
+  {
+   "title": "Your Voice",
+   "paras": [
+    "Drop a recording of a voice on the circle, or press **LOAD VOICE** in the drawer. Congregation listens to it in small background steps, finds the steadiest, most voiced stretch (about 0.8 seconds), and turns it into a seamless loop. Every person then sings that loop on their own note of the key, a little detuned, from a breath of their own. The voices always sit at least an octave under the recording, so they come out low.",
+    "Whisper stays breath, murmur is your voice in syllables, and chant is it held. Fervour, Swell, Cadence, Distance, Discord, Key and Scale all work as before. **Vowel does not apply**: your voice brings its own. A held vowel, a hum or an \"ah\" works best, but a few seconds of anyone speaking or singing will do. The recording is saved with your project (up to 20 seconds), and BIND LOOP renders with it. A ring of the voice's peaks is drawn around your heart in the middle of the circle."
+   ]
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are 15 factory presets: Midnight Mass (the defaults), Vigil, Cellar Murmur, Whispered Oath, The Congregation Wakes, Distant Chant, Dirge of the Hollow, Cluster Dread, Crowd at the Gate, Choir in the Walls, Fervent Hymn, The Last Few, Behind the Door, Your Voice, Choir and Your Voice, Hushed. Presets do not change the Ceiling. The two Your Voice presets set Your voice to 100 % and need a recording loaded to sing it."
+   ],
+   "bullets": [
+    "Set **Key** and **Scale** to your score first. Then Fervour is the main mood control.",
+    "For dread, try **Cluster** or **Dirge** with high **Discord**. For a clean choir, keep Discord low and pick **Open Fifths**.",
+    "Raise **Distance** to push the crowd behind a door. Lower it to put them in the room with you.",
+    "Long **Cadence** with high **Swell** gives slow tides. Short Cadence with low Swell gives a restless crowd.",
+    "**Faithful** at 1 to 3 gives a few lone voices. 32 gives a mob.",
+    "Use **Follow input** to make them answer your track. Use **Hush** to make them step back when your track gets loud.",
+    "Turn on **Lock random** before a bounce, so the render matches what you heard. **REROLL** gives you another crowd if you do not like this one.",
+    "Try a one-second recording of your own hum in **Your Voice**."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** output can be stereo, 5.1 or 7.1. Input can be mono, stereo, 5.1 or 7.1. In 5.1 and 7.1 the congregation is placed around you. The loop chip always renders a stereo file.",
+    "**Headphones (Binaural):** on stereo, the host's parameter list has a *Headphones (Binaural)* switch that places them around your head. It is not shown on the plugin window. 5.1 and 7.1 also have an *LFE Send* parameter, also host-only.",
+    "**Latency:** about 1.5 ms, from the look-ahead limiter. It is reported to the host, and your dry sound is delayed to match.",
+    "**Tail:** the plugin tells the host to expect a tail of 6 seconds.",
+    "**Saved with the project:** all settings and your loaded voice.",
+    "**BIND LOOP** loops are written as WAV files. Keep the ones you like by dragging them out; only the last three loops are kept otherwise.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Congregation is a crowd of up to 32 hooded voices whispering, murmuring and chanting around you, in the key and scale you choose. Render seamless loops or play it live.",
+  "install": [
+   "Copy Congregation.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Congregation on a track or bus. It makes its own sound, so no input is needed."
+  ],
+  "quickstart": [
+   "Start playback and set Key and Scale to match your score.",
+   "Turn Fervour from a whisper up to a chant.",
+   "Set Distance to place them near or far, and Faithful to choose how many.",
+   "Press BIND LOOP, then drag the loop chip into your DAW.",
+   "Drop a voice recording on the circle to make them sing it."
+  ],
+  "notes": [
+   "Free, no key needed. 15 factory presets.",
+   "Loops are 8, 16, 32 or 64 seconds long and seamless. Set the length in the drawer (gear button).",
+   "Stereo, 5.1 and 7.1 output. Reports about 1.5 ms latency and a 6 second tail.",
+   "Turn on Lock random in the drawer before you bounce."
+  ]
+ }
+}
