@@ -45,7 +45,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Liturgy | 1.5.3 | Ono | 1.5.2 |
 | Harbinger | 1.12.4 | Grindstone | 1.5.2 |
 | | | Tongues | 1.5.2 |
-| | | Ouroboros | 1.6.2 |
+| | | Ouroboros | 1.7.0 |
 | | | Farcall | 1.7.3 |
 | | | Penrose | 1.4.2 |
 | | | Changeling | 1.5.2 |
@@ -65,6 +65,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Ouroboros 1.7.0: Climb replaced by Breathe and Ghost (2026-11-13, not built or seen)
+- **Climb** (the Shepard rise) and **Reach** are gone. In their place: **Breathe** (0 to 100 %): the loop sways like something alive, a slow swell of pitch and time with exactly one breath per pass (up to 35 ms), so it still joins perfectly; **Ghost** (0 to 100 %): a second copy half a loop away is mixed in, so the join is never alone. Both are applied to the finished loop and are periodic in the loop length, so the join stays a join. 0 and 0 give exactly the old plain loop (bit-identical).
+- The dial on the ring that was Climb is Breathe; Ghost is in the settings drawer. The presets Endless Riser, Falling Forever, Slow Ascent and Tight Spiral are replaced by Breathing Bed, Seasick Drone, Ghost Loop and Slow Tide. (Removing parameters before the first release: MINOR.)
+- Offline (`tests/t_our.cpp`): for a tone, noise and a chord, every Breathe / Ghost setting keeps the length, is finite, keeps the level within about 3 dB, wraps cleanly (jump at the join under 2x the typical step), differs from the plain loop, and 0 / 0 is exact; the live engine builds and plays (0.5 % of a core for 30 s). Editor not compiled (no JUCE here).
 
 ### Vessel 1.5.0: Remove / Add master control (2026-11-13, not built or seen)
 - One bipolar **Remove / Add** (-100 to +100 %, default 0, an 11th dial on the ring and a parameter): **left removes** (Tone leans toward Tame by up to 85 points, Hush +60 %, Squash +20 %), **right adds** (Tone leans toward Emphasize by up to 85, Lift Cool Bands switches on past +30, Loudness +45 %, Sizzle +25 %). 0 changes nothing: the output is bit-identical to 1.4.2 with the same settings. It works on top of the other controls. Two presets: Take Away, Give Life.

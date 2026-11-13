@@ -40,9 +40,8 @@ namespace
         "AUDITION plays the loop on the track (double-click the ring too); the middle shows its length and how well the join matches. Match widens the search, "
         "and the loop can come out a little different from the length you asked for. The loop is rendered in the background as you change things: drag it out "
         "of the chip into your DAW or your game's project.\n\n"
-        "Climb turns the loop into an endless rise, like the Shepard tone: a stack of copies of the loop an octave apart (Reach: how many octaves tall) that climb "
-        "this many octaves over one pass of the loop, the top ones fading out as new ones fade in at the bottom. It is rendered so the end runs straight into the "
-        "start, so the loop seems to rise (or, negative, fall) forever. 0 is off, and then the loop is exactly as before.";
+        "Breathe makes the loop sway like something alive: a slow swell of pitch and time with exactly one breath per pass, so it still joins perfectly. "
+        "Ghost mixes in a second copy of the loop half a loop away, so the join is never alone. Both are 0 by default, and then the loop is exactly as before.";
 }
 
 juce::AudioProcessorEditor* OuroborosTraits::createEditor (sk::SkProcessorBase& p)
@@ -177,12 +176,12 @@ void OuroborosStage::draw (juce::Graphics& g)
         }
         else if (view.hasSound) q = "BINDING THE LOOP";
         g.drawText (q, juce::Rectangle<float> (c.x - 100.0f, c.y + 6.0f, 200.0f, 14.0f), juce::Justification::centred, false);
-        const int climb = juce::roundToInt (param (pClimb));
-        if (climb != 0 && view.hasLoop)
+        const int breathe = juce::roundToInt (param (pBreathe)), ghost = juce::roundToInt (param (pGhost));
+        if ((breathe != 0 || ghost != 0) && view.hasLoop)
         {
             g.setColour (P.accent2.withAlpha (0.85f));
             g.setFont (cinzel (9.5f).withExtraKerningFactor (0.25f));
-            g.drawText (juce::String (climb > 0 ? "ENDLESS RISE  +" : "ENDLESS FALL  -") + juce::String (std::abs (climb)) + " OCT PER LOOP",
+            g.drawText (juce::String (breathe != 0 ? "BREATHES " + juce::String (breathe) + "%" : juce::String()) + (breathe != 0 && ghost != 0 ? "  -  " : "") + (ghost != 0 ? "GHOST " + juce::String (ghost) + "%" : juce::String()),
                         juce::Rectangle<float> (c.x - 110.0f, c.y + 22.0f, 220.0f, 14.0f), juce::Justification::centred, false);
         }
     }
@@ -213,7 +212,7 @@ OuroborosEditor::OuroborosEditor (OuroborosProcessor& p)
           sp.end = s.params[(size_t) pEnd] * 0.01;
           sp.start = s.params[(size_t) pStart] * 0.01; sp.seam = s.params[(size_t) pSeam] * 0.01;
           sp.match = s.params[(size_t) pMatch] * 0.01; sp.smear = s.params[(size_t) pSmear] * 0.01;
-          sp.climb = juce::roundToInt (s.params[(size_t) pClimb]); sp.reach = juce::roundToInt (s.params[(size_t) pReach]);
+          sp.breathe = s.params[(size_t) pBreathe] * 0.01; sp.ghost = s.params[(size_t) pGhost] * 0.01;
           b.begin (rs.data(), len, s.rate, sp);
           while (! b.step (400000)) if (cancel.load()) return false;
           if (! b.good()) return false;
@@ -232,7 +231,7 @@ OuroborosEditor::OuroborosEditor (OuroborosProcessor& p)
 
     // six dials on the ring, 60 degrees apart
     static const struct { int param; const char* label; } dials[6] = {
-        { pEnd, "End" }, { pStart, "Start" }, { pSeam, "Seam" }, { pMatch, "Match" }, { pSmear, "Smear" }, { pClimb, "Climb" } };
+        { pEnd, "End" }, { pStart, "Start" }, { pSeam, "Seam" }, { pMatch, "Match" }, { pSmear, "Smear" }, { pBreathe, "Breathe" } };
     for (int i = 0; i < 6; ++i) nodes6[(size_t) i] = node (dials[i].param, dials[i].label, 60.0f * (float) i);
 
     armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
@@ -256,7 +255,7 @@ OuroborosEditor::OuroborosEditor (OuroborosProcessor& p)
         msgTicks = 30;
     };
 
-    setting (pReach, "Reach");
+    setting (pGhost, "Ghost");
     setting (pPass, "Pass input");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
@@ -281,7 +280,7 @@ void OuroborosEditor::tick()
         playButton->busy = v.build < 0.999f;
         playButton->repaint();
         nodes6[2]->lit = v.join;
-        nodes6[5]->lit = std::abs (typed.getParam (pClimb)) > 0.5f ? 0.7f : 0.0f;
+        nodes6[5]->lit = typed.getParam (pBreathe) > 0.5f || typed.getParam (pGhost) > 0.5f ? 0.7f : 0.0f;
         nodes6[2]->repaint();
         nodes6[5]->repaint();
     }

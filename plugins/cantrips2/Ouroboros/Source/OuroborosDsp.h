@@ -21,7 +21,6 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkCapture.h"
-#include "SkShepard.h"
 #include "OuroborosParams.h"
 #include <algorithm>
 #include <array>
@@ -32,7 +31,7 @@ namespace our
     class LoopBuilder
     {
     public:
-        struct Spec { double end = 1.0, start = 0.0, seam = 0.25, match = 0.6, smear = 0.25; int climb = 0, reach = 6; };
+        struct Spec { double end = 1.0, start = 0.0, seam = 0.25, match = 0.6, smear = 0.25; double breathe = 0.0, ghost = 0.0; };
 
         void prepare (int maxSamples)
         {
@@ -46,7 +45,7 @@ namespace our
         void begin (const float* source, int length, double sampleRate, const Spec& spec)
         {
             src = source; n = length; sr = sampleRate; sp = spec;
-            ok = false; progress = 0.0f; score = 0.0; N = X = s = 0; shepNow = false;
+            ok = false; progress = 0.0f; score = 0.0; N = X = s = 0;
             if (n < 512 || n > (int) out.size() || src == nullptr) { state = 4; return; }
             // Start and End are places in the sound (fractions): the loop plays from Start and returns to it at End
             const int s0 = std::max (0, std::min (n - 512, (int) std::lround (std::max (0.0, std::min (1.0, spec.start)) * n)));
@@ -120,33 +119,11 @@ namespace our
                 }
                 else if (state == 3)       // build the loop
                 {
-                  if (! shepNow)
-                  {
                     const int stop = std::min (N, bPos + 16384);
                     for (; bPos < stop; ++bPos) out[(size_t) bPos] = sample (bPos);
                     budget -= 16384 * 3;
-                    progress = 0.7f + (sp.climb != 0 ? 0.15f : 0.3f) * (float) bPos / (float) std::max (1, N);
-                    if (bPos >= N)
-                    {
-                        if (sp.climb != 0)       // then the endless rise
-                        {
-                            sk::shep::LoopRender::Spec rs;
-                            rs.cycles = sp.climb; rs.reach = sp.reach; rs.narrow = 0.35; rs.grainMs = 90.0;
-                            rend.begin (out.data(), N, sr, rs, sh.data());
-                            shepNow = true;
-                        }
-                        else { state = 4; ok = true; progress = 1.0f; }
-                    }
-                  }
-                  else                     // the Shepard climb over the finished loop
-                  {
-                    const long long w = std::max<long long> (1, rend.workPerHop());
-                    const int hops = (int) std::max<long long> (1, std::min<long long> (1 << 20, budget / w));
-                    const bool fin = rend.step (hops);
-                    budget -= (int) std::min<long long> (budget, (long long) hops * w);
-                    progress = 0.85f + 0.15f * rend.progress();
-                    if (fin) { std::swap (out, sh); shepNow = false; state = 4; ok = true; progress = 1.0f; }
-                  }
+                    progress = 0.7f + 0.3f * (float) bPos / (float) std::max (1, N);
+                    if (bPos >= N) { finish(); state = 4; ok = true; progress = 1.0f; }
                 }
             }
             return state >= 4;
@@ -166,7 +143,37 @@ namespace our
 
     private:
         std::vector<float> sh;
-        sk::shep::LoopRender rend;
+
+        // Breathe and Ghost (1.7): both are periodic in the loop length, so the join stays a join.
+        double circ (const std::vector<float>& v, double pos) const
+        {
+            const double L = (double) N;
+            pos = std::fmod (pos, L); if (pos < 0.0) pos += L;
+            const int i0 = (int) pos, i1 = (i0 + 1) % N;
+            const double fr = pos - i0;
+            return v[(size_t) i0] * (1.0 - fr) + v[(size_t) i1] * fr;
+        }
+        void finish()
+        {
+            if (N < 64) return;
+            if (sp.breathe > 0.0)
+            {
+                const double D = std::max (0.0, std::min (1.0, sp.breathe)) * 0.035 * sr;   // up to 35 ms of swell
+                for (int i = 0; i < N; ++i)
+                {
+                    const double ph = 6.283185307179586 * (double) i / (double) N;
+                    sh[(size_t) i] = (float) circ (out, (double) i - D * (std::sin (ph) + 0.35 * std::sin (2.0 * ph + 0.7)));
+                }
+                std::copy (sh.begin(), sh.begin() + N, out.begin());
+            }
+            if (sp.ghost > 0.0)
+            {
+                const double g = std::max (0.0, std::min (1.0, sp.ghost)) * 0.8, k = 1.0 / std::sqrt (1.0 + g * g);
+                const int off = N / 2;
+                for (int i = 0; i < N; ++i) sh[(size_t) i] = (float) ((out[(size_t) i] + g * out[(size_t) ((i + off) % N)]) * k);
+                std::copy (sh.begin(), sh.begin() + N, out.begin());
+            }
+        }
         static constexpr int kDec = 32;
         static constexpr int kTop = 3;
         struct Cand { double score; int n; };
@@ -281,7 +288,7 @@ namespace our
         double sr = 48000.0, fineBest = -2.0, corr = 0.0, gainT = 1.0, eh = 0.0, em = 0.0, et = 0.0, emt = 0.0, envC = 0.01;
         double score = 0.0;
         float progress = 0.0f;
-        bool ok = false, shepNow = false;
+        bool ok = false;
         Spec sp;
         std::vector<float> ds;
         std::array<Cand, kTop> cand {};
@@ -440,13 +447,13 @@ namespace our
             // does the loop need building?
             const long long key = (long long) (P (pEnd) * 11) * 1000000007LL + (long long) (P (pStart) * 7) * 100003LL + (long long) (P (pSeam) * 13) * 1009LL
                                 + (long long) (P (pMatch) * 3) * 31LL + (long long) (P (pSmear) * 5) + (long long) memVersion * 7919LL
-                                + (long long) (std::lround (P (pClimb)) + 20) * 104729LL + (long long) std::lround (P (pReach)) * 1299721LL;
+                                + (long long) std::lround (P (pBreathe)) * 104729LL + (long long) std::lround (P (pGhost)) * 1299721LL;
             const bool soundOk = mMeta.size() >= 3 && mMeta[0] >= 512.0f && ! capture.recording;
             if (soundOk && (! keyValid || key != lastKey))
             {
                 LoopBuilder::Spec sp;
                 sp.end = P (pEnd) * 0.01; sp.start = P (pStart) * 0.01; sp.seam = P (pSeam) * 0.01; sp.match = P (pMatch) * 0.01; sp.smear = P (pSmear) * 0.01;
-                sp.climb = (int) std::lround (P (pClimb)); sp.reach = (int) std::lround (P (pReach));
+                sp.breathe = P (pBreathe) * 0.01; sp.ghost = P (pGhost) * 0.01;
                 builder.begin (mAudio.data(), std::min (cap, (int) mMeta[0]), sr, sp);
                 building = true; lastKey = key; keyValid = true;
             }

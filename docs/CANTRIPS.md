@@ -452,9 +452,7 @@ of the chip.
 - How it works: a coarse correlation search on a decimated copy, then a fine one at full rate, finds where the sound at the end best continues
   into the start; the head is faded into the tail's continuation with a correlation-adaptive law (equal gain when they agree, equal power when they
   don't), levels matched. Sample-exact wrap. Hits and one-shots with nothing sustained cannot be looped, and the join score says so.
-- **Climb** (-8 to 8 octaves per pass of the loop; 0 = off) and **Reach** (3 to 8, in the settings): the finished loop is re-rendered as a
-  Shepard climb, in a circle, so the end runs straight into the start and the loop seems to rise (or, negative, fall) forever. The same length and
-  loudness as the plain loop; the audition and the dragged-out file both have it. With Climb at 0 the loop is exactly as before.
+- **Breathe** (0 to 100 %) and **Ghost** (0 to 100 %, in the settings), replacing Climb and Reach in 1.7: the finished loop breathes (a slow swell of pitch and time, one breath per pass, up to 35 ms) and/or gets a second copy half a loop away mixed in. Both are periodic in the loop length, so the join stays a join; same length as the plain loop; the audition and the dragged-out file both have it. At 0 / 0 the loop is exactly as before.
 
 ## Farcall - a sound at a distance, behind a wall, around a corner or under water
 (Shown as FARCALL; 1.1.2; free.) A bell stands out on the field and you stand at the middle: **drag the bell** out or in to set the distance.
