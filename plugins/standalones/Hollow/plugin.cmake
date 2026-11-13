@@ -9,6 +9,7 @@ juce_add_plugin(Hollow
     PLUGIN_CODE Hllw
     FORMATS VST3
     PRODUCT_NAME "Hollow"
+    PLUGIN_NAME "${SUMMONER_NAME_Hollow}"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE

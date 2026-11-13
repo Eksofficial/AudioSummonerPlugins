@@ -33,6 +33,8 @@ target_compile_definitions(SummonerKit INTERFACE GRIMOIRE_DEFAULT_STYLE=1 GRIMOI
 
 # Plugin descriptions (SUMMONER_DESC_<Name>), used by every plugin.cmake.
 include(${CMAKE_CURRENT_LIST_DIR}/descriptions.cmake)
+# The browser name of each plugin, 'Name - Category'.
+include(${CMAKE_CURRENT_LIST_DIR}/names.cmake)
 
 # summoner_version(<Name> <out var>): the plugin's version from plugins/<group>/<Name>/VERSION
 # (one line, e.g. 1.0.0). Every plugin has one; see VERSIONS.md.
@@ -66,6 +68,7 @@ function(summoner_add_plugin NAME CODE CATEGORY)
         PLUGIN_CODE ${CODE}
         FORMATS VST3
         PRODUCT_NAME "${NAME}"
+        PLUGIN_NAME "${SUMMONER_NAME_${NAME}}"
         IS_SYNTH FALSE
         NEEDS_MIDI_INPUT FALSE
         NEEDS_MIDI_OUTPUT FALSE
@@ -106,6 +109,7 @@ function(summoner_add_instrument NAME CODE CATEGORY)
         PLUGIN_CODE ${CODE}
         FORMATS VST3
         PRODUCT_NAME "${NAME}"
+        PLUGIN_NAME "${SUMMONER_NAME_${NAME}}"
         IS_SYNTH TRUE
         NEEDS_MIDI_INPUT TRUE
         NEEDS_MIDI_OUTPUT FALSE

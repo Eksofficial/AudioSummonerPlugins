@@ -9,6 +9,7 @@ juce_add_plugin(Masonry
     PLUGIN_CODE Msnr
     FORMATS VST3
     PRODUCT_NAME "Masonry"
+    PLUGIN_NAME "${SUMMONER_NAME_Masonry}"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE

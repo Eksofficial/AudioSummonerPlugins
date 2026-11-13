@@ -9,6 +9,7 @@ juce_add_plugin(DownmixCheck
     PLUGIN_CODE DmxC
     FORMATS VST3
     PRODUCT_NAME "Downmix Check"
+    PLUGIN_NAME "${SUMMONER_NAME_DownmixCheck}"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE

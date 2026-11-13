@@ -58,3 +58,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Liturgy | Fx, Modulation | A deep, cold machine voice intoned on a root note: vocoder, invented machine speech, choir, glitch and metal |
 | Harbinger | Generator, Spatial | Rise-and-impact designer: build, pre-hit gap, hit and tail, composed for stereo, binaural, 5.1 and 7.1 and dragged out as a file |
 | Conjure | Synth (Instrument) | Sound-effects instrument for game audio: layered one-shots and loops with seeded variation, RTPC lanes, switches and batch render |
+
+
+## Browser names
+Every plugin is listed as `Name - Category` (for example `Lich - Pitch`). The names are in `Common/names.cmake`; change a line there to rename one. The `.vst3` file names and the plugin ids are unchanged. In REAPER, projects that already used a plugin may need it re-pointed once after a rescan.

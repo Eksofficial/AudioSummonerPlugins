@@ -25,46 +25,49 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.1 | Gauntlet | 1.10.1 |
-| Upmix71 | 1.4.2 | Castbound | 1.9.1 |
-| Matterize | 1.3.2 | Leviathan | 1.9.1 |
-| Warband | 1.6.2 | Loot | 1.7.1 |
-| Beastiary | 1.9.1 | Lich | 1.12.1 |
-| Siegecraft | 1.14.1 | | |
-| Haunt | 1.4.1 | Portal | 1.9.1 |
-| Incant | 1.3.1 | Gnomicide | 1.6.2 |
-| Hearth | 1.5.1 | Mimic | 1.8.2 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.9.2 |
+| QuickSolo71 | 1.3.2 | Gauntlet | 1.10.2 |
+| Upmix71 | 1.4.3 | Castbound | 1.9.2 |
+| Matterize | 1.3.3 | Leviathan | 1.9.2 |
+| Warband | 1.6.3 | Loot | 1.7.2 |
+| Beastiary | 1.9.2 | Lich | 1.12.2 |
+| Siegecraft | 1.14.2 | | |
+| Haunt | 1.4.1 | Portal | 1.9.2 |
+| Incant | 1.3.1 | Gnomicide | 1.6.3 |
+| Hearth | 1.5.1 | Mimic | 1.8.3 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.9.3 |
 | | | ItsComing | 1.4.1 |
-| | | GoblinGate | 1.5.2 |
-| | | Bramble | 1.3.2 |
+| | | GoblinGate | 1.5.3 |
+| | | Bramble | 1.3.3 |
 | | | Polymorph | 1.10.1 |
-| | | SirLongbody | 1.5.2 |
-| Legion | 2.8.1 | Corruption | 1.6.1 |
-| Inferno | 1.6.0 | Congregation | 1.7.1 |
-| Liturgy | 1.5.1 | Ono | 1.5.1 |
-| Harbinger | 1.12.1 | Grindstone | 1.5.1 |
-| | | Tongues | 1.5.1 |
-| | | Ouroboros | 1.6.1 |
-| | | Farcall | 1.7.2 |
-| | | Penrose | 1.4.1 |
-| | | Changeling | 1.5.1 |
-| | | Wayfarer | 1.3.2 |
+| | | SirLongbody | 1.5.3 |
+| Legion | 2.8.2 | Corruption | 1.6.2 |
+| Inferno | 1.6.0 | Congregation | 1.7.2 |
+| Liturgy | 1.5.2 | Ono | 1.5.2 |
+| Harbinger | 1.12.2 | Grindstone | 1.5.2 |
+| | | Tongues | 1.5.2 |
+| | | Ouroboros | 1.6.2 |
+| | | Farcall | 1.7.3 |
+| | | Penrose | 1.4.2 |
+| | | Changeling | 1.5.2 |
+| | | Wayfarer | 1.3.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.6.1 |
-| | | Plate | 1.5.1 |
-| | | Undercroft | 1.4.1 |
-| | | Conflux | 1.11.1 |
-| | | Vessel | 1.4.1 |
-| DownmixCheck | 1.2.2 | Behemoth | 1.8.2 |
-| Loudmark | 1.3.2 | Sporedom | 1.4.2 |
-| Masonry | 1.6.1 | | |
-| Hollow | 1.3.2 | | |
-| Pan71 | 1.2.2 | Sieve | 1.6.2 |
-| Conjure | 1.10.2 | | |
+| | | Quarrel | 1.6.2 |
+| | | Plate | 1.5.2 |
+| | | Undercroft | 1.4.2 |
+| | | Conflux | 1.11.2 |
+| | | Vessel | 1.4.2 |
+| DownmixCheck | 1.2.3 | Behemoth | 1.8.3 |
+| Loudmark | 1.3.3 | Sporedom | 1.4.3 |
+| Masonry | 1.6.2 | | |
+| Hollow | 1.3.3 | | |
+| Pan71 | 1.2.3 | Sieve | 1.6.3 |
+| Conjure | 1.10.3 | | |
 
 ## Changelog
+
+### Every plugin, patch: browser names 'Name - Category' (2026-11-13)
+- Each plugin now shows as `Name - Category` in a host's plugin browser (for example `Lich - Pitch`, `Conflux - Multi`, `Downmix Check - Meter`). The names live in one file, `Common/names.cmake` (JUCE `PLUGIN_NAME`). The file name (`Lich.vst3`), the VST3 class id and the saved state do not change, so presets and automation load as before. A host that matches plugins by their name (REAPER: projects and FX chains that already use one) may show it as missing until you re-point it or rescan.
 
 ### Every plugin, patch: text 10% bigger, windows open 15% larger (2026-11-12, not built or seen)
 - `Common/Source/SkText.h` has two numbers: `kTextScale = 1.10` (all text, kit and standalones; cantrip pixel-scene text is left alone) and `kDefaultUiScale = 1.15` (every window opens that much larger than its design size; projects that saved a size keep it). Fixed-width text in the standalones now squeezes to fit (`fab::fitText`, `drawFittedText`) instead of clipping. Layout is otherwise unchanged. The kit plugins' tightest rows (9 to 10 px labels) may clip at the larger size: send screenshots and I will fix them in one batch.

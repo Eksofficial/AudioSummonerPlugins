@@ -9,6 +9,7 @@ juce_add_plugin(Loudmark
     PLUGIN_CODE Lmrk
     FORMATS VST3
     PRODUCT_NAME "Loudmark"
+    PLUGIN_NAME "${SUMMONER_NAME_Loudmark}"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE

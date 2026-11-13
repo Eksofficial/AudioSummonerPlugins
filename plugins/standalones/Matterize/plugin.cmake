@@ -9,6 +9,7 @@ juce_add_plugin(Matterize
     PLUGIN_CODE Mtrz
     FORMATS VST3
     PRODUCT_NAME "Matterize"
+    PLUGIN_NAME "${SUMMONER_NAME_Matterize}"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE

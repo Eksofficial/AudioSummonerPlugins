@@ -13,6 +13,7 @@ juce_add_plugin(Warband
     PLUGIN_CODE Wrbd
     FORMATS VST3
     PRODUCT_NAME "Warband"
+    PLUGIN_NAME "${SUMMONER_NAME_Warband}"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
