@@ -21,6 +21,7 @@ Siegecraft builds a battle that never repeats from your own sounds and lets you 
 2. Press YOUR SOUNDS... and drop sound files on the Steel, Voices and Crowd rows.
 3. Press play and raise Fury.
 4. Drag a regiment on the map, or set Walk Time to walk the route.
+5. Press the expand button in the map's corner for the full map.
 
 ## Good to know
 

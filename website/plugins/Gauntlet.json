@@ -1,7 +1,7 @@
 {
  "name": "Gauntlet",
  "tagline": "A rhythm run on your own track: strike the hits as they fall, and each strike throws an effect onto that exact hit.",
- "stats": [["4", "lanes"], ["38", "presets, Init incl."], ["8×", "Fury tiers"], ["Free", "no key needed"]],
+ "stats": [["4", "lanes"], ["46", "presets, Init incl."], ["8×", "Fury tiers"], ["Free", "no key needed"]],
  "caption": "Gauntlet: the highway stage over its six cards",
  "cover": { "motif": "solo", "seed": 33 },
  "sections": [
@@ -25,9 +25,9 @@
   },
   {
    "title": "How the sound flows",
-   "flow": ["Your track", "Chart finds hits", "Lookahead delay", "Well", "Brazier", "Bones", "Wisp", "Fury layers", "Dry / Wet + Width", "Output + limiter"],
+   "flow": ["Your track", "Chart finds hits", "Lookahead delay", "Well", "Brazier", "Bones", "Wisp", "Fury layers", "Time + colour", "Dry / Wet + Width", "Output + limiter"],
    "paras": [
-    "The chart sees the hits in your input before you hear them. The audio is delayed by the **Lookahead** so the notes can fall toward you in time. A strike is judged against the note at the line (Perfect, Good or Late) and throws its lane's gesture onto that hit. Fury and the final blend come last.",
+    "The chart sees the hits in your input before you hear them. The audio is delayed by the **Lookahead** so the notes can fall toward you in time. A strike is judged against the note at the line (Perfect, Good or Late) and throws its lane's gesture onto that hit. Fury comes next; then the time and colour controls (Ease In, Relax, Wet Tilt, Duck, Drift) shape what the effects add, and the final blend comes last.",
     "The ??? lane appears only in a boss round. In the gear popup, LFE Send is dimmed unless the output is 5.1 or 7.1, and Headphones is dimmed on surround output."
    ]
   },
@@ -74,7 +74,7 @@
   {
    "title": "The gear",
    "paras": [
-    "The small gear in the plate's top right corner opens a popup with what the cards have no room for."
+    "The small gear in the plate's top right corner opens a popup with what the cards have no room for. The last six rows (under TIME AND COLOUR, WET SIGNAL) act on everything the effects add, not on your own delayed sound. All at 0 sounds exactly like the older Gauntlet."
    ],
    "table": {
     "cols": ["Control", "Range (default)", "What it does"],
@@ -86,7 +86,13 @@
      ["Brazier Tone", "−100 to +100 % (0)", "Darker or brighter fire."],
      ["Headphones (Binaural)", "Off / On", "Binaural output. Dimmed with 5.1 or 7.1 output."],
      ["LFE Send", "level", "Bass sent to the LFE channel. 5.1 and 7.1 only."],
-     ["Lock Randomness", "Off / On", "Makes the random parts repeat, so a render matches the next."]
+     ["Lock Randomness", "Off / On", "Makes the random parts repeat, so a render matches the next."],
+     ["Ease In", "0–8 s (0)", "After a quiet stretch the effects rise over this long instead of at once. 0 is instant."],
+     ["Relax", "0–100 % (0)", "The effects sink by up to 18 dB the longer they have been playing, and return after a quiet moment or when the transport restarts. 0 is off."],
+     ["Relax Time", "2–90 s (16)", "How long Relax takes to sink the effects."],
+     ["Wet Tilt", "−100 to +100 % (0)", "The colour of everything the effects add: darker to the left, brighter to the right. Your own sound is untouched."],
+     ["Duck", "0–100 % (0)", "The effects dip under your own hits and come back between them, like a pump."],
+     ["Drift", "0–100 % (0)", "The effects wander slowly from side to side across the stereo field."]
     ]
    },
    "paras": [
@@ -96,7 +102,7 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "There are 38 presets: **Init** and 37 more. Presets are lane mixes and colours. They never touch the lookahead or Prediction, so loading one never changes the latency. Some names: The Coven, Echo Hall, Meat Grinder, Glitch Run, Drowned Well, Rising Dark, Swarm of Wisps, Wisp Cathedral, Brazier Only, Stutter Engine, Drum Bus Pyre, Oracle, Wall of Fire, Vocal Haunt, Final Toll.",
+    "There are 46 presets: **Init** and 45 more. Presets are lane mixes and colours, and the last eight use the time and colour controls in the gear. They never touch the lookahead or Prediction, so loading one never changes the latency. Some names: The Coven, Echo Hall, Meat Grinder, Glitch Run, Drowned Well, Rising Dark, Swarm of Wisps, Wisp Cathedral, Brazier Only, Stutter Engine, Drum Bus Pyre, Oracle, Wall of Fire, Vocal Haunt, Slow Burn, Breathing Ghosts, Drowning Pad, Pumping Pyre, Glass Rain, Tidal Stutter, The Long Descent, Held Breath, Final Toll.",
     "Click the preset name for the menu, or step with the arrows. **Save as new preset…** keeps your own."
    ],
    "bullets": [
@@ -105,6 +111,7 @@
     "Point the bands at your material. For a drum bus, **Drum Bus Pyre** is a start. For vocals, **Vocal Haunt**.",
     "Do not want to play? Leave the Familiar on and raise or lower its skill. **Gentle Familiar** and **Oracle** lean on it.",
     "A longer Lookahead gives you more warning and more latency. **Predict** gives none, but needs a repeating pattern.",
+    "For effects that change over a song, try **Slow Burn**, **The Long Descent** (Ease In and Relax) or **Pumping Pyre** (Duck).",
     "Set **Ceiling** to −1 dB or lower for anything that will be encoded."
    ]
   },
@@ -138,7 +145,7 @@
   "notes": [
    "Free, no key needed. Output stereo, 5.1 or 7.1.",
    "The Lookahead is reported to the host as latency. Predict gives zero latency.",
-   "38 presets (Init plus 37). Presets never change the Lookahead.",
+   "46 presets (Init plus 45). Presets never change the Lookahead.",
    "Start the host transport: Gauntlet needs tempo and position."
   ]
  }

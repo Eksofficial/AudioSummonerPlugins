@@ -1,14 +1,14 @@
 {
  "name": "DownmixCheck",
- "tagline": "Fold the 7.1 bed into every smaller room, and see what is lost on the way.",
+ "tagline": "Fold the 7.1 bed into every smaller room, and get a plain verdict on what is lost.",
  "stats": [
   [
    "4",
    "listen modes"
   ],
   [
-   "4",
-   "warning lights"
+   "7",
+   "one-click fixes"
   ],
   [
    "8",
@@ -28,7 +28,7 @@
   {
    "title": "What it is",
    "paras": [
-    "Downmix Check sits on a 7.1 bus and shows what your mix becomes on smaller systems. You can listen to the 7.1 as it is, or folded down to 5.1, stereo or mono. The meters and four warning lights read all four versions at once, whichever one you hear.",
+    "Downmix Check sits on a 7.1 bus and shows what your mix becomes on smaller systems. You can listen to the 7.1 as it is, or folded down to 5.1, stereo or mono. The meters read all four versions at once; the verdict tells you about the one you hear, in plain words, with buttons that apply the fix.",
     "It also holds an **LFE guard**: bass management, a 120 Hz low-pass, a ceiling limiter, polarity, mute and an optional LFE fold-in. Use it to find phase collapse, mono loss, clip risk and a dropped LFE before a player finds them for you."
    ]
   },
@@ -41,7 +41,7 @@
     "Put it on a 7.1 track or bus, last in the chain, so it hears the final mix. It needs a 7.1 layout on input and output (8 channels). Other layouts are refused.",
     "Check that your DAW uses the usual 7.1 order: L, R, C, LFE, side pair, rear pair.",
     "Load the preset **Check stereo** and play the loudest part of the mix.",
-    "Watch the four lights. Hover a light to read what it tests.",
+    "Read the verdict at the top of the Analysis panel: ALL CLEAR, WORTH A LOOK or N PROBLEMS TO FIX. Each problem has up to two buttons that apply the fix.",
     "Switch Listen as to **MONO**, then back to **7.1**, and compare. Leave the plug-in on bypass or remove it before you bounce."
    ]
   },
@@ -58,7 +58,7 @@
     "Output trim"
    ],
    "paras": [
-    "The analysis reads the signal after the guard, for all four modes at once. The Custom centre, side and rear knobs are dimmed unless the coefficient set is **CUSTOM**. LFE level is dimmed while Fold LFE in is off, and Crossover is dimmed while Bass management is off."
+    "The analysis reads the signal after the guard, for all four modes at once; the verdict shows the mode you are listening to. The Custom centre, side and rear knobs are dimmed unless the coefficient set is **CUSTOM**. LFE level is dimmed while Fold LFE in is off, and Crossover is dimmed while Bass management is off."
    ]
   },
   {
@@ -206,28 +206,36 @@
     ],
     "rows": [
      [
+      "Verdict",
+      "ALL CLEAR (green), WORTH A LOOK (amber) or N PROBLEMS TO FIX (orange) for the mode you listen to, then one plain line per problem (up to three shown, with a +n more count): clip peak in dBFS, correlation and the channels that cancel, dB lost in mono, lost LFE, a quiet fold-down, or cancelling channels."
+     ],
+     [
+      "Fix buttons",
+      "Up to two per problem, applied in the plugin: NORMALISE, TRIM -n dB, TRIM +n dB, FOLD LFE IN, FLIP LFE, DOLBY STYLE, SURROUNDS -9 dB (Custom coefficients, side and rear). A fix already applied is not offered again. Problems with no fix here say so: fix it in your mix."
+     ],
+     [
       "Input levels",
       "Peak and RMS of all eight channels, with the peak in dB under each name. An amber name cancels against another channel in this fold-down."
      ],
      [
       "Level loss",
-      "How much quieter the chosen fold is than the 7.1 (amber below -6 dB)."
+      "How much quieter the chosen fold is than the 7.1 (amber below -6 dB). The four numbers sit above the verdict."
      ],
      [
       "Correlation",
-      "Left against right of the fold. Below -0.3 lights Phase collapse."
+      "Left against right of the fold. Below -0.3 reports Phase collapse."
      ],
      [
       "Mono collapse",
-      "Drop when the fold is summed to mono. More than 6 dB lights Mono loss."
+      "Drop when the fold is summed to mono. More than 6 dB reports Mono loss."
      ],
      [
       "Fold peak",
-      "Peak of the un-normalised fold. Over 0 dBFS lights Clip risk."
+      "Peak of the un-normalised fold. Over 0 dBFS reports Clip risk."
      ],
      [
       "LFE lost",
-      "Lights when the LFE has signal (above -50 dB RMS) but the fold leaves it out."
+      "Reported when the LFE has signal (above -50 dB RMS) but the fold leaves it out."
      ],
      [
       "LFE bars",
@@ -242,9 +250,9 @@
     "There are 8 presets: Flat 7.1, Check stereo, Check mono, Console 5.1, Small speakers (bass managed), LFE safe, Stereo with loud surrounds, and Stereo with LFE (normalised). Your own presets are kept in the same list."
    ],
    "bullets": [
-    "Check the mono fold first. If Mono loss lights, wide or out-of-phase layers are cancelling.",
+    "Check the mono fold first. If the verdict reports Mono loss, wide or out-of-phase layers are cancelling.",
     "Try all three fixed coefficient sets. A mix that survives ITU and Dolby style is safe.",
-    "If Clip risk lights, turn on Normalise to compare at a safe level, then pull the surrounds down in the mix.",
+    "If it reports Clip risk, press NORMALISE or TRIM to compare at a safe level, then pull the surrounds down in the mix.",
     "Use Small speakers to hear a bass-managed system, then LFE safe to keep the sub channel under control.",
     "Use Invert LFE and Mute LFE to find a sub that fights the mains.",
     "Check for the amber names on the meters. They point to the channel pair that cancels."
@@ -262,7 +270,7 @@
   }
  ],
  "readme": {
-  "intro": "Downmix Check folds a 7.1 mix down to 5.1, stereo and mono, and flags phase collapse, mono loss, clip risk and a lost LFE. It includes an LFE guard with bass management and a ceiling limiter.",
+  "intro": "Downmix Check folds a 7.1 mix down to 5.1, stereo and mono, and gives a plain verdict on phase collapse, mono loss, clip risk and a lost LFE, with fix buttons. It includes an LFE guard with bass management and a ceiling limiter.",
   "install": [
    "Copy DownmixCheck.vst3 into C:\\Program Files\\Common Files\\VST3.",
    "Rescan plug-ins in your DAW.",
@@ -271,7 +279,7 @@
   "quickstart": [
    "Load the preset Check stereo.",
    "Play the loudest part of the mix.",
-   "Watch the four lights and hover them for what they test.",
+   "Read the verdict and press a fix button if one is offered.",
    "Switch Listen as to Mono and compare with 7.1."
   ],
   "notes": [

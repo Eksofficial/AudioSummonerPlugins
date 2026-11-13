@@ -6,7 +6,7 @@
 
 ## What it is
 
-Lich turns a voice into a creature: ghoul, wraith, demon, dragon and seven more. Your pitch is tracked, then a chain of twelve modules adds growls, doubles, harmony, echoes, rot and possession.
+Lich turns a voice into a creature: ghoul, wraith, demon, dragon and seven more. Your pitch is tracked, then a chain of twelve modules adds growls, doubles, harmony, echoes, rot and possession. Creature and Clarity blend your own voice back in.
 
 
 ## Install
@@ -28,6 +28,7 @@ Lich turns a voice into a creature: ghoul, wraith, demon, dragon and seven more.
 - Latency is about 41 ms. Pre-whisper adds about 0.4 s while it is on, and your DAW compensates.
 - Output is stereo, 5.1 or 7.1. Headphones (Binaural) is in the gear popup.
 - 48 presets (Init plus 47).
+- Optional Slam stage (gear popup): Slam, Squash, Punch, Crunch.
 
 ## More
 

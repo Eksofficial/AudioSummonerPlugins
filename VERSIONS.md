@@ -28,15 +28,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.3.2 | Gauntlet | 1.11.0 |
 | Upmix71 | 1.4.3 | Castbound | 1.9.3 |
 | Matterize | 1.3.3 | Leviathan | 1.9.3 |
-| Warband | 1.6.3 | Loot | 1.8.0 |
+| Warband | 1.6.3 | Loot | 1.8.1 |
 | Beastiary | 1.10.0 | Lich | 1.13.0 |
 | Siegecraft | 1.15.0 | | |
 | Haunt | 1.4.1 | Portal | 1.11.0 |
-| Incant | 1.3.1 | Gnomicide | 1.6.3 |
+| Incant | 1.3.1 | Gnomicide | 1.6.4 |
 | Hearth | 1.5.1 | Mimic | 1.8.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.9.3 |
 | | | ItsComing | 1.4.1 |
-| | | GoblinGate | 1.5.3 |
+| | | GoblinGate | 1.5.4 |
 | | | Bramble | 1.3.3 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.5.3 |
@@ -57,7 +57,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.5.1 |
 | | | Conflux | 1.12.1 |
 | | | Vessel | 1.5.1 |
-| DownmixCheck | 1.3.0 | Behemoth | 1.9.1 |
+| DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
 | Masonry | 1.7.0 | | |
 | Hollow | 1.4.0 | | |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.0 | | |
 
 ## Changelog
+
+### Behemoth, Gnomicide, Goblin Gate, Loot, patch: layout fixes found in real renders (2026-11-13)
+- Kit `SkCantrip.h`: a cantrip with four or more rows (Behemoth with Slam, Gnomicide, Goblin Gate) now uses tighter rows so the last one no longer runs into the footer line. Loot: RESET LAYERS moved down so it no longer covers the 'layer holds your sound' diamonds. No sound change.
 
 ### Rites (Conflux, Vessel, Changeling, Congregation, Corruption, Farcall, Grindstone, Ono, Ouroboros, Penrose, Tongues, Plate, Quarrel, Undercroft), patch: footer and label fixes found in real renders (2026-11-13)
 - Kit `SkRite.h`: the footer (preset name, output mode) moved up so the right-hand output label no longer overprints the credit line; node labels now shrink to fit their slot (Clean Bleed, Remove / Add, Ghost Choir, Approach were clipped). No sound change.

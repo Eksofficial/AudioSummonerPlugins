@@ -29,7 +29,7 @@
    "title": "What it is",
    "paras": [
     "Lich turns a voice into a creature. Pick one of twelve: Ghoul, Wraith, Lich, Banshee, Revenant, Demon, Dragon, Orc, Goblin, Insectoid, Eldritch or Construct. Your pitch is tracked and every pulse of your voice is re-spoken, so shifts stay clean.",
-    "On top you can stack a growl, sub, doubles, harmony, chorus, ring modulation, echoes, a second creature, backwards whispers and possession, plus game reactions (barks, tiers, sizes, distance, rooms, idle breathing). It is made for monsters, NPCs and voice-over."
+    "On top you can stack a growl, sub, doubles, harmony, chorus, ring modulation, echoes, a second creature, backwards whispers and possession, plus game reactions (variation, tiers, sizes, distance, rooms, idle breathing). Creature and Clarity let your own voice back in, and a Slam stage can make it hit hard. It is made for monsters, NPCs and voice-over."
    ]
   },
   {
@@ -47,17 +47,17 @@
    "flow": [
     "Input, Gate, De-Ess",
     "Pitch tracking",
-    "Creature voice",
+    "Creature voice, Clarity",
     "Growl",
     "Sub, Doubles, Harmony, Spirit",
     "The Dead, Spells",
     "Second Voice, Pre-whisper, Possession",
-    "Rot",
+    "Rot, Slam",
     "Mix, Output, Ceiling"
    ],
    "paras": [
     "After the Input and the Creature come twelve modules in order, left to right and top to bottom: Growl, Sub, Doubles, Harmony, Spirit, Chorus, Tremble, Hex, Grave Echo, Second Voice, Pre-whisper, Possession. A module at zero is dimmed and says *off*. Its dot switches it off and remembers the amount.",
-    "Idle needs no input. A look-ahead limiter holds the Ceiling at the end. In the gear popup, LFE Send is dimmed unless the output is 5.1 or 7.1, and Headphones is dimmed on a surround output."
+    "Idle needs no input. Creature fades from the creature to your own voice (0 % bypasses the creature, the modules still work), and Clarity brings your consonants back over it. The optional Slam stage (gear popup) acts on the finished output. A look-ahead limiter holds the Ceiling at the end. In the gear popup, LFE Send is dimmed unless the output is 5.1 or 7.1, and Headphones is dimmed on a surround output."
    ]
   },
   {
@@ -143,9 +143,9 @@
       "Each new phrase after a short silence is a slightly different take: pitch, throat and growl are re-rolled."
      ],
      [
-      "Spell · Bark, FIRE, Intensity",
-      "Off, Attack, Pain, Death, Alert, Taunt (Off) · 0–100 % (70)",
-      "A game reaction at the start of each phrase, or when you press FIRE."
+      "Spell · Creature, Clarity",
+      "0–100 % (100) · 0–100 % (0)",
+      "Creature crossfades between the creature and your own voice; at 0 the creature is bypassed and your voice goes through while the other modules keep working. Clarity returns your own consonants (above about 2.4 kHz) over the creature so words stay clear."
      ],
      [
       "Spell · Room, Distance",
@@ -216,6 +216,11 @@
       "Gear · Lock Randomness, RESEED",
       "off / on · button",
       "Lock makes every play restart from the same state, so bounces match. RESEED draws a new random seed for doubles and Variation."
+     ],
+     [
+      "Gear · Slam, Squash, Punch, Crunch",
+      "0–100 % (0) each",
+      "Slam is the one-knob version: it raises the other three together and pushes into the ceiling. Squash is a three-band compressor, Punch keeps the front of each word, Crunch adds an edge. At 0 the stage is skipped."
      ]
     ]
    }
@@ -228,7 +233,8 @@
    "bullets": [
     "**Feed it a dry voice.** Reverb and noise in the input confuse the pitch tracking. Raise **Gate** if breaths or room tone turn into monsters.",
     "**Big or small.** Move **Throat** with **Pitch**: both down for a giant, both up for a small thing. Use **Size** for the same in one step.",
-    "**For games.** Set a **Bark**, raise **Variation** so each line differs, and use **Lock Randomness** when you need identical bounces."
+    "**For games.** Raise **Variation** so each line differs, set **Size** and **Tier**, and use **Lock Randomness** when you need identical bounces.",
+    "**Keep the words.** Raise **Clarity**, or lower **Creature** to let your own voice through while the layers stay."
    ]
   },
   {
@@ -244,7 +250,7 @@
   }
  ],
  "readme": {
-  "intro": "Lich turns a voice into a creature: ghoul, wraith, demon, dragon and seven more. Your pitch is tracked, then a chain of twelve modules adds growls, doubles, harmony, echoes, rot and possession.",
+  "intro": "Lich turns a voice into a creature: ghoul, wraith, demon, dragon and seven more. Your pitch is tracked, then a chain of twelve modules adds growls, doubles, harmony, echoes, rot and possession. Creature and Clarity blend your own voice back in.",
   "install": [
    "Windows: copy Lich.vst3 into C:\\Program Files\\Common Files\\VST3.",
    "Rescan plugins in your DAW.",
@@ -260,7 +266,8 @@
    "Free, no key needed.",
    "Latency is about 41 ms. Pre-whisper adds about 0.4 s while it is on, and your DAW compensates.",
    "Output is stereo, 5.1 or 7.1. Headphones (Binaural) is in the gear popup.",
-   "48 presets (Init plus 47)."
+   "48 presets (Init plus 47).",
+   "Optional Slam stage (gear popup): Slam, Squash, Punch, Crunch."
   ]
  }
 }

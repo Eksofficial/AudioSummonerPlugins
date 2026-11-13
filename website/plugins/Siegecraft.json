@@ -19,7 +19,7 @@
    "unlicensed copies mute 5 s in 50"
   ]
  ],
- "caption": "Siegecraft, the battle map and its six cards",
+ "caption": "Siegecraft, the battle map and its six cards (map shown small)",
  "cover": {
   "motif": "siege",
   "seed": 15
@@ -38,7 +38,7 @@
     "Windows: copy **Siegecraft.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
     "Put Siegecraft on a stereo track as an insert. Mono, stereo, 5.1 and 7.1 inputs are accepted; the output may be stereo, 5.1 or 7.1. The track can be silent: the battle plays by itself.",
     "First test: choose the preset **The Battle Unfolds**, then press **YOUR SOUNDS...**. Drop a few sound files on the Steel row, the Voices row and the Crowd row, then close the popup.",
-    "Press play. The map shows each sound as it happens. Raise **Fury** to make the whole battle fiercer, or drag a regiment on the map to move it.",
+    "Press play. The map shows each sound as it happens. Raise **Fury** to make the whole battle fiercer, or drag a regiment on the map to move it. The small map shows only the essentials; press the expand button in its corner for the full map with distances, legend and gauges.",
     "Or leave **Build From Input** on and play drums, hits and voices into the track. Siegecraft builds its banks from what it hears."
    ]
   },
@@ -61,7 +61,7 @@
   {
    "title": "The controls",
    "paras": [
-    "The window is a plate over a row of six cards. On the plate: the battle map, **Battle Flow** (Endless or Waves, default Waves) on the left and **Route** (Advance, Flank Left, Flank Right) on the right. Drag a regiment to set its distance and bearing; drag YOU along the dotted route to set Journey (not while Walk Time is above 0); double-click resets. **Endless** rages on with Swell. **Waves** repeats muster, clash, melee, falter and lull. **YOUR SOUNDS...** (or clicking the map's sound strip, or dropping files on the window) opens the banks. The gear opens the extras below."
+    "The window is a plate over a row of six cards. On the plate: the battle map, **Battle Flow** (Endless or Waves, default Waves) on the left and **Route** (Advance, Flank Left, Flank Right) on the right. Drag a regiment to set its distance and bearing; drag YOU along the dotted route to set Journey (not while Walk Time is above 0); double-click resets. **Endless** rages on with Swell. **Waves** repeats muster, clash, melee, falter and lull. **YOUR SOUNDS...** (or clicking the map's sound strip, or dropping files on the window) opens the banks. The gear opens the extras below, and the button beside it blows the map up to fill the window (and back)."
    ],
    "table": {
     "cols": [
@@ -262,7 +262,8 @@
     "For a story, use Waves and set Wave Length to the length of your cue.",
     "To walk the front, set Route and Walk Time, or automate Journey. Tide pushes the fight toward or away.",
     "For a distant war, raise the distances, add Reverb and Decay and lift Battle Level (try War in the Far Hills).",
-    "Turn on Lock Randomness before you bounce so playback repeats."
+    "Turn on Lock Randomness before you bounce so playback repeats.",
+    "Press the expand button in the map's corner to read distances, the colour legend, Tide, and the drums, horns and roar meters."
    ],
    "note": "Undo and Redo (Ctrl/Cmd + Z) step back through what you did in the window, not host automation."
   },
@@ -289,7 +290,8 @@
    "Choose the preset The Battle Unfolds.",
    "Press YOUR SOUNDS... and drop sound files on the Steel, Voices and Crowd rows.",
    "Press play and raise Fury.",
-   "Drag a regiment on the map, or set Walk Time to walk the route."
+   "Drag a regiment on the map, or set Walk Time to walk the route.",
+   "Press the expand button in the map's corner for the full map."
   ],
   "notes": [
    "It makes no sounds of its own: a bank with nothing in it is silent.",

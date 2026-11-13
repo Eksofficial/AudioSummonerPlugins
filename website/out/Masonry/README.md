@@ -20,12 +20,14 @@ Masonry builds the early reflections of a box-shaped room from its size, materia
 1. Pick the Stone Corridor preset.
 2. Play a dry sound and set Mix to taste.
 3. Drag the source and listener dots, and click a wall to change its material.
-4. Switch Mode to Slapback for a single echo off a distant wall.
-5. SAVE ROOM to share the room with Hollow.
+4. Try Giant, Exaggerate and Brightness to make the room bigger, clearer or darker.
+5. Switch Mode to Slapback for a single echo off a distant wall.
+6. SAVE ROOM to share the room with Hollow.
 
 ## Good to know
 
 - Free, no licence key.
+- Exaggerate, Brightness and Giant bend the room beyond physics; twelve ready-made .room files load in Masonry and Hollow.
 - Zero latency. 24 factory presets.
 - Outputs 7.1, 5.1 or stereo (stereo is always the headphone preview).
 - Shares its .room file with Hollow, which adds the late tail.

@@ -1,6 +1,6 @@
 {
  "name": "Behemoth",
- "tagline": "Weight for any sound, made from the sound itself: notes an octave and two below, locked to its pitch, and no louder.",
+ "tagline": "Weight for any sound, made from the sound itself: notes an octave and two below, locked to its pitch, and no louder. Or, with Slam, a hit that lands like a wall.",
  "stats": [
   [
    "3",
@@ -29,7 +29,7 @@
    "title": "What it is",
    "paras": [
     "Behemoth is a live effect that makes a sound heavier. Put it on a boom, a voice, a bass or a hit. It follows the pitch of the sound and adds a note one octave below (**Sub**), one two octaves below (**Deep**) and, for small speakers, one octave above (**Octave Up**).",
-    "Nothing is sampled. The new notes are made from your own sound's phase, so a falling boom drags its sub down with it and vibrato stays vibrato. **Level Lock** holds the added weight back whenever it would push your peaks higher: heavier, not louder. It works best on one note at a time; chords and full mixes give a rumble, not a sub."
+    "Nothing is sampled. The new notes are made from your own sound's phase, so a falling boom drags its sub down with it and vibrato stays vibrato. **Level Lock** holds the added weight back whenever it would push your peaks higher: heavier, not louder. It works best on one note at a time; chords and full mixes give a rumble, not a sub. Added in 1.9: **Slam**, a one-knob stage that squashes, punches and crunches the finished sound and pushes it into the ceiling, so a boom hits like a wall. At 0 it is skipped exactly."
    ]
   },
   {
@@ -39,7 +39,7 @@
     "Rescan plugins in your DAW.",
     "Put Behemoth as an insert on a mono or stereo track with one clear sound: a boom, a kick, a bass, a voice. Not a full mix.",
     "Pick **Boom Maker** (or **Monster Voice**, **Thick Bass**). Set **Range**, under the big button, to the highest pitch to follow: booms 100 Hz, bass 150, male voice 250 to 300, female voice 400 or more.",
-    "Press **HEAR THE WEIGHT** to hear only the added notes, then again to return. Raise **Weight** until it is heavy enough."
+    "Press **HEAR THE WEIGHT** to hear only the added notes, then again to return. Raise **Weight** until it is heavy enough. For a harder hit, raise **Slam** last."
    ]
   },
   {
@@ -52,17 +52,18 @@
     "Grit",
     "Level Lock",
     "Add to dry",
+    "Slam stage",
     "Output + limiter"
    ],
    "paras": [
-    "The input is analysed as one mono signal. Your sound is delayed by 4 ms so Level Lock can look ahead; the added notes are mixed in equally on both channels. A built-in gate and a steadiness check hold the weight back for hiss, noise and chords.",
+    "The input is analysed as one mono signal. Your sound is delayed by 4 ms so Level Lock can look ahead; the added notes are mixed in equally on both channels. A built-in gate and a steadiness check hold the weight back for hiss, noise and chords. After the Output trim, the Slam stage (three-band squash, Punch, Crunch and a push into the ceiling) works on the finished stereo sound before the limiter.",
     "The scene shows the pitch it follows and the Sub and Deep notes; the giant's eyes and the ground follow the added weight. DELTA or WEIGHT ONLY appears while either is on."
    ]
   },
   {
    "title": "The controls",
    "paras": [
-    "The window is 480 × 420: preset chip, gear (settings drawer) and **?** at the top; three bars and the big button below the scene. The drawer has two pages, Tone and Output.",
+    "The window is 480 × 420: preset chip, gear (settings drawer) and **?** at the top; four bars (Weight, Sub, Deep, Slam) and the big button below the scene, with Range under the button. The drawer has three pages: Tone, Slam and Output.",
     "**Not on screen:** Bite, Shape, Sustain, Wobble, Drive, Floor, Low Fold, Gate and Phase are set by the presets only. **The footer** shows the pitch it hears and whether Level Lock is holding weight back, in dB."
    ],
    "table": {
@@ -88,6 +89,11 @@
       "The note two octaves below. Felt more than heard; needs a system that reaches below 40 Hz."
      ],
      [
+      "Slam",
+      "0–100 % (0)",
+      "One control for intensity: raises Squash, Punch and Crunch together and pushes the level up to about 10 dB into the ceiling. 0 is the old Behemoth; the ceiling still holds the top."
+     ],
+     [
       "HEAR THE WEIGHT",
       "button",
       "Plays only the added notes, to tune Range. Same as Weight Only in the drawer."
@@ -106,6 +112,21 @@
       "Grit (Tone)",
       "0–100 % (10)",
       "Saturates the low notes so they carry harmonics: more edge and presence."
+     ],
+     [
+      "Squash (Slam)",
+      "0–100 % (0)",
+      "A three-band compressor (low, middle, high) so a hit gets dense and heavy, not just louder."
+     ],
+     [
+      "Punch (Slam)",
+      "0–100 % (0)",
+      "Pushes the front of each hit forward so the squash does not flatten the attack."
+     ],
+     [
+      "Crunch (Slam)",
+      "0–100 % (0)",
+      "An aggressive edge on the middle."
      ],
      [
       "Level Lock (Output)",
@@ -149,6 +170,7 @@
     "Tune **Range** first, with HEAR THE WEIGHT on. A sub an octave too high means Range is catching an overtone: lower it.",
     "For small speakers raise **Octave Up** and **Grit**.",
     "Keep **Level Lock** high for heavier without losing headroom; lower it for a bigger, louder boom.",
+    "For a hit that lands like a wall, set Weight, Sub and Deep first, then raise **Slam**. Use Squash, Punch and Crunch in the drawer to shape it by hand.",
     "Press **Delta Solo** to hear what Behemoth adds, then trim Sub, Deep and Grit.",
     "One source at a time: the kick or bass track, not the bus."
    ]
@@ -157,7 +179,7 @@
    "title": "Good to know",
    "bullets": [
     "**Channels:** mono or stereo in, stereo out. Stereo is analysed as mono; the weight is the same in both channels. Surround layouts are accepted but only left and right carry sound.",
-    "**Latency:** 4 ms look-ahead plus the limiter, reported to the host; bypass stays in time.",
+    "**Latency:** 4 ms look-ahead plus the limiter, reported to the host; bypass stays in time. The Slam stage adds none.",
     "**CPU:** light, about 1 % of a core. **Automation:** every parameter.",
     "**Saved:** all settings and the preset. The same sound always gives the same result.",
     "**Licence:** free, no key needed."
@@ -165,7 +187,7 @@
   }
  ],
  "readme": {
-  "intro": "Behemoth adds weight to any sound: notes one and two octaves below and one above, made from the sound's own pitch, level and shape. Level Lock keeps it heavier, not louder.",
+  "intro": "Behemoth adds weight to any sound: notes one and two octaves below and one above, made from the sound's own pitch, level and shape. Level Lock keeps it heavier, not louder. Slam makes it hit hard.",
   "install": [
    "Copy Behemoth.vst3 into C:\\Program Files\\Common Files\\VST3.",
    "Rescan plugins in your DAW.",
@@ -175,13 +197,13 @@
    "Pick the Boom Maker preset.",
    "Set Range to the highest pitch to follow (booms 100 Hz, bass 150, voices 250 to 300).",
    "Press HEAR THE WEIGHT to hear only the added notes, then press it again.",
-   "Raise Weight, Sub and Deep until it is heavy enough."
+   "Raise Weight, Sub and Deep until it is heavy enough; raise Slam for a harder hit."
   ],
   "notes": [
    "Best on one note at a time. Chords and full mixes give a rumble, not a sub.",
    "Mono or stereo in, stereo out. 4 ms look-ahead plus the limiter, reported to the host.",
    "16 presets. Free, no key needed.",
-   "Delta Solo plays only what Behemoth changes."
+   "Delta Solo plays only what Behemoth changes. Slam, Squash, Punch and Crunch are all 0 by default (off)."
   ]
  }
 }

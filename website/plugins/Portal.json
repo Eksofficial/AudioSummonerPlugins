@@ -3,7 +3,7 @@
  "tagline": "A sound that moves between two worlds: pan it round you, then pull it through a gate into another realm.",
  "stats": [
   [
-   "5",
+   "8",
    "realms behind the gate"
   ],
   [
@@ -11,7 +11,7 @@
    "modes, Transition included"
   ],
   [
-   "40",
+   "50",
    "presets, Init included"
   ],
   [
@@ -19,7 +19,7 @@
    "no key needed"
   ]
  ],
- "caption": "Portal with the Gate Slam preset",
+ "caption": "Portal with the Ethereal Orbit preset",
  "cover": {
   "motif": "pan",
   "seed": 41
@@ -29,8 +29,8 @@
    "title": "What it is",
    "paras": [
     "Portal is a 3D panner with a gate. You place a sound by direction, height and distance, with air, true Doppler and a little room. The result can be stereo, binaural headphones, 5.1 or 7.1.",
-    "A **Gate** stands somewhere in the room. **Crossing** says how far across you are: 0 % is our world, 100 % is deep in another **Realm**, with the sound pulled in to the gate. The realms are Void, Drowned, Ethereal, Burning and Mirror.",
-    "**Mode** decides what moves Crossing. In **Transition** mode one press of CROSS plays a single crossing of a length and curve you choose. You can drag that crossing out of the window as an audio file and drop it on your track."
+    "A **Gate** stands somewhere in the room. **Crossing** says how far across you are: 0 % is our world, 100 % is deep in another **Realm**, with the sound pulled in to the gate. The realms are Void, Drowned, Ethereal, Burning, Mirror, Shattered, Inverted and Dreaming. **Strange** tears whatever the realm is doing.",
+    "**Mode** decides what moves Crossing. In **Transition** mode one press of CROSS (or the host starting) plays a single crossing of a length and curve you choose, on whatever plays through the track. Portal is a real-time effect: it only crosses the sound on the track."
    ]
   },
   {
@@ -48,14 +48,14 @@
     "Your sound",
     "Place (direction, height, distance)",
     "Air + Doppler",
-    "The other realm",
+    "The other realm (+ Strange)",
     "Crossing sound + Wormhole",
     "Our World room",
     "Stereo / binaural / 5.1 / 7.1",
     "Limiter"
    ],
    "paras": [
-    "The sound is placed first. As Crossing rises, the realm takes over: it changes the sound itself and adds its own tail, and the sound spirals in to the gate. The Crossing sound (a rise, a hit and an arrival) and the Wormhole are added on top. At the end a look-ahead limiter holds the Ceiling.",
+    "The sound is placed first. As Crossing rises, the realm takes over: it changes the sound itself and adds its own tail, and the sound spirals in to the gate. Strange adds a slipping tape and a wandering ring modulator on top, in any realm. The Crossing sound (a rise, a hit and an arrival) and the Wormhole are added after that. At the end a look-ahead limiter holds the Ceiling.",
     "Some rows dim and say why: *needs Orbit* (Loop Time, when Orbit is 0 and the mode is not Loop), *needs Teleport* (Time Inside), *in seconds* (Bars), and *5.1 / 7.1 only* (LFE Send)."
    ]
   },
@@ -78,13 +78,13 @@
      ],
      [
       "Realm (list)",
-      "Void · Drowned · Ethereal · Burning · Mirror (Void)",
-      "What is on the other side: Void (dark, swallowed), Drowned (muffled), Ethereal (shimmer), Burning (heat haze), Mirror (backwards shards)."
+      "Void · Drowned · Ethereal · Burning · Mirror · Shattered · Inverted · Dreaming (Void)",
+      "What is on the other side: Void (dark, swallowed), Drowned (muffled), Ethereal (shimmer), Burning (heat haze), Mirror (backwards shards), Shattered (grains thrown at random pitches and places, then bit-crushed), Inverted (the spectrum turned upside down: lows cut, ringing, inharmonic echo), Dreaming (warbling tape drift, a shadow echo and a very long soft tail)."
      ],
      [
-      "Sound card",
-      "LOAD · BUILT-IN DRONE · ARM INPUT",
-      "Your own sound: load a file, drop one on the arena, or ARM and play it on the track. Up to 10 s. Built-in drone forgets it."
+      "Strange",
+      "0–100 % (0)",
+      "Under the realm list. Tears whatever the realm is doing with a slipping, drifting tape and a wandering ring modulator, so the sound turns inharmonic and bell-like. Works in every realm. 0 is off."
      ],
      [
       "Gear (Realm)",
@@ -221,26 +221,27 @@
      [
       "Gear (Crossing)",
       "popup",
-      "Length Unit (Seconds or Bars), What Crosses (Input or Your sound), Loop Sound (on) and Start with Host (off)."
+      "Length Unit (Seconds or Bars) and Start with Host (off)."
      ]
     ]
    },
    "paras": [
     "**Along the top:** Bypass, undo and redo, the preset bar and the help button. **Headphones** renders binaural and works with stereo output only. **LFE Send** (default 30 %) sets how much of the low end goes to the sub channel in 5.1 and 7.1. **Lock Randomness** makes the grains and flutter repeat exactly. **RESEED** rolls new ones. These last three are not part of presets.",
-    "**CROSS** plays the transition in Transition mode and the teleport in the other modes. **DRAG TRANSITION TO DAW** renders Your sound (or the built-in drone) through the gate with the length, curve and direction you set, and lets you drag the file onto a track. With Headphones on, the file is binaural."
+    "**CROSS** plays the transition in Transition mode and the teleport in the other modes."
    ]
   },
   {
    "title": "Presets and tips",
    "paras": [
-    "There are 40 presets: **Init** and 39 more, in groups: panning (Whisper in Your Ear, Behind You, Fly-By, Slow Orbit Overhead), realms (Into the Void, Drowned Gate, Through the Fire, Mirror Walk, Heaven's Door), crossings with their own sound (Void Crossing, Arrive Behind You, Stinger on Every Hit) and transitions (Gate Slam, Burning Riser, Drowned Cut, Mirror Flip, Void Fade Out, There and Back, Return to the Light, Eight Bar Ascent).",
+    "There are 50 presets: **Init** and 49 more, in groups: panning (Whisper in Your Ear, Behind You, Fly-By, Slow Orbit Overhead), realms (Into the Void, Drowned Gate, Through the Fire, Mirror Walk, Heaven's Door), crossings with their own sound (Void Crossing, Arrive Behind You, Stinger on Every Hit), transitions (Gate Slam, Burning Riser, Drowned Cut, Mirror Flip, Void Fade Out, There and Back, Return to the Light, Eight Bar Ascent) and the new realms and Strange (Shattered Gate, Upside Down, Lucid Dream, Dream Loop, Wrong Void, Strange Fire, Bell Water, Glass Transition).",
     "Click the preset name for the menu, or step with the arrows. Save as new keeps your own."
    ],
    "bullets": [
-    "For a riser into a scene change, use **Transition** with **Ease In** or **Slam**. Set the length in **Bars** so it ends on the bar line, then drag the render onto the track.",
+    "For a riser into a scene change, use **Transition** with **Ease In** or **Slam**. Set the length in **Bars** so it ends on the bar line.",
     "Switch on **Start with Host** (the Crossing gear) to replay the transition every time you press play. This runs in Transition mode.",
     "Use **There and back** with **Time Inside** for a short dip into another world and a return.",
-    "Set **Wormhole** to 100 % with an Exit behind you (180°) and the sound arrives at your back."
+    "Set **Wormhole** to 100 % with an Exit behind you (180°) and the sound arrives at your back.",
+    "Turn **Strange** up in any realm for bell-like, wrong-sounding versions: Bell Water is Drowned with Strange at 100 %."
    ],
    "note": "Presets set everything except Ceiling, Headphones, LFE Send and Lock Randomness."
   },
@@ -249,14 +250,14 @@
    "bullets": [
     "**Latency:** the look-ahead limiter adds 1.5 ms, reported to the host.",
     "**Channels:** input mono, stereo, 5.1 or 7.1. Output stereo, 5.1 or 7.1. Headphones (binaural) applies to stereo output.",
-    "**Automation:** all the controls above can be automated, Crossing most of all. The render switch used for the drag-out is hidden and cannot be automated.",
-    "**Saved with the project:** all settings, the preset, and Your sound (a dropped or armed file), so the session reopens the same.",
+    "**Automation:** all the controls above can be automated, Crossing most of all.",
+    "**Saved with the project:** all settings and the preset. Portal does not store any sound; it crosses what plays on the track.",
     "**Licence:** free, no key needed."
    ]
   }
  ],
  "readme": {
-  "intro": "Portal is a 3D panner with a gate to other realms. It places a sound round you in stereo, binaural, 5.1 or 7.1 and pulls it through the gate into Void, Drowned, Ethereal, Burning or Mirror.",
+  "intro": "Portal is a 3D panner with a gate to other realms. It places a sound round you in stereo, binaural, 5.1 or 7.1 and pulls it through the gate into Void, Drowned, Ethereal, Burning, Mirror, Shattered, Inverted or Dreaming.",
   "install": [
    "Copy Portal.vst3 into C:\\Program Files\\Common Files\\VST3.",
    "Rescan plugins in your DAW.",
@@ -266,13 +267,13 @@
    "Pick the Gate Slam preset.",
    "Press CROSS: the sound is pulled through the gate.",
    "Change the Realm, the Curve and the Length.",
-   "Drag the DRAG TRANSITION TO DAW chip onto a track to keep the crossing as audio."
+   "Turn Strange up to tear the realm's sound apart."
   ],
   "notes": [
    "Mono or stereo in, stereo, 5.1 or 7.1 out. Free, no key needed.",
-   "40 presets, Init included. Five modes: Hold, Loop, Teleport, Teleport on Hits, Transition.",
+   "50 presets, Init included. Five modes: Hold, Loop, Teleport, Teleport on Hits, Transition.",
    "Reports 1.5 ms of latency to the host.",
-   "Your own sound (a file, or ARM) is saved with the project."
+   "A real-time effect: it processes what plays on the track."
   ]
  }
 }

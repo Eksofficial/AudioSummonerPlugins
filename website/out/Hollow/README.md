@@ -21,7 +21,8 @@ Hollow is a surround reverb tail built from a room you describe: its size and th
 2. Try Crypt and Tavern for shorter rooms.
 3. Change a wall material, or press All walls.
 4. Open Openness to let an outside echo in.
-5. Set Mix to 100 % when you use it on a send.
+5. Turn Decay or Endless up for a longer, filmic tail; Brightness darkens or brightens it.
+6. Set Mix to 100 % when you use it on a send.
 
 ## Good to know
 

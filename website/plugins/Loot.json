@@ -1,8 +1,8 @@
 {
  "name": "Loot",
  "tagline": "Any short sound becomes loot: a coin, a gem, a level-up or a menu blip, climbing a ladder of notes.",
- "stats": [["8", "kinds of loot"], ["5", "rarities"], ["14", "presets, Init included"], ["Free", "no key needed"]],
- "caption": "Loot with the Rare Gem preset",
+ "stats": [["8", "kinds of loot"], ["5", "rarities"], ["33", "presets, Init included"], ["Free", "no key needed"]],
+ "caption": "Loot with the Legendary Drop preset",
  "cover": { "motif": "impact", "seed": 39 },
  "sections": [
   {
@@ -35,7 +35,7 @@
   {
    "title": "The controls",
    "paras": [
-    "**The plate (top).** The **Kind** list is on the left, with the loot card and the note ladder to its right. The ladder shows each note, a CHORD mark when the Rarity ends on a chord, and the count and step time. The sound card holds your sound: click it or press PLAY to hear the loot. Drop a file on it to load one, and click its small cross to forget the sound. **LOAD** opens a file picker. **TINK** goes back to the built-in tink. **ARM INPUT** and the three layer buttons record from the input. The right side holds **PLAY**, the **Trigger** list, the layer buttons and the gear."
+    "**The plate (top).** The **Kind** list is on the left, with the loot card and the note ladder to its right. The ladder shows each note, a CHORD mark when the Rarity ends on a chord, and the count and step time. The sound card holds your sound: click it or press PLAY to hear the loot. Drop a file on it to load one, and click its small cross to forget the sound. **LOAD** opens a file picker. **TINK** goes back to the built-in tink. **ARM INPUT** and the three layer buttons record from the input. The right side holds the **Trigger** list, **PLAY**, **ARM INPUT**, the three layer buttons under OWN LAYERS, **RESET LAYERS** and the gear."
    ],
    "table": {
     "cols": ["Control", "Range (default)", "What it does"],
@@ -46,6 +46,7 @@
      ["ARM INPUT", "button", "Arms the input. The next hit is recorded as your sound. Click again to cancel."],
      ["LOAD · TINK", "buttons", "Load a sound file (or drop one on the plate) · forget your sound and use the built-in tink."],
      ["Chime · Sparkle · Shine (layer buttons)", "buttons", "Arm the input to record that layer from your own hit. Right-click or shift-click puts the built-in sound back. A lit diamond below a button means the layer holds your sound."],
+     ["RESET LAYERS", "button", "Removes the sounds you recorded or loaded into Chime, Sparkle and Shine and goes back to their built-in sounds. Dimmed while no layer holds your own sound."],
      ["Gear popup: Width", "0–150 % (100)", "How wide the notes spread."],
      ["Gear popup: Headphones (Binaural)", "on / off", "Binaural mix for headphones. Dimmed on a surround output."],
      ["Gear popup: LFE Send", "5.1 and 7.1 output only", "The LFE send, for a 5.1 or 7.1 output."],
@@ -83,13 +84,13 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "There are 14 presets: **Init** and 13 for pickups and menus. Among them: Coin Pickup, Coin Purse, Rare Gem, Legendary Drop, Level Up, Menu Select, Menu Confirm, Power-Up, Healing Potion, Chest Unlock, Can't Do That, 8-Bit Coin and 8-Bit Level Up. Click the preset name for the menu, step with the arrows, and use **Save as new preset…** to keep your own. Presets set every control except Ceiling, Headphones, LFE Send and Lock Randomness."
+    "There are 33 presets: **Init** and 32 for pickups, rewards and menus, several for each Kind. Among them: Coin Pickup, Rare Gem, Legendary Drop, Level Up, Menu Select, Power-Up, Healing Potion, Chest Unlock, Can't Do That, 8-Bit Coin, Tiny Blip, Gold Hoard, Cursed Coin, Crystal Shard, Dragon Gem, Skill Unlocked, Boss Defeated, Shield Up, Mana Potion, Vault Door, Access Denied and 8-Bit Error. Click the preset name for the menu, step with the arrows, and use **Save as new preset…** to keep your own. Presets set every control except Ceiling, Headphones, LFE Send and Lock Randomness."
    ],
    "bullets": [
     "Load your own sound first (a click, a pluck, a voice grunt). Every Kind then sounds like that sound, not the tink.",
     "Use **Rarity** for importance: Common for the hundredth coin, Legendary for the rare drop. It is faster than changing many knobs.",
     "Short sounds work best. A sound longer than 3 seconds is cut to 3 seconds.",
-    "Record your own Chime, Sparkle or Shine with the layer buttons. A voice \"ting\" in the Chime layer gives a character no synth gives.",
+    "Record your own Chime, Sparkle or Shine with the layer buttons, and press **RESET LAYERS** to drop all three at once. A voice \"ting\" in the Chime layer gives a character no synth gives.",
     "Raise **8-Bit** with a slower **Step** for retro games (8-Bit Coin). Lower **Thump** for UI sounds.",
     "For a sound bank, turn on **Lock Randomness** so every render is the same, or press **RESEED** to look for a take you like."
    ]
@@ -123,7 +124,7 @@
   "notes": [
    "Free, no key needed.",
    "Latency is 1.5 ms. The tail is 10 seconds.",
-   "14 presets (Init plus 13). Chime, Sparkle and Shine can each hold your own sound.",
+   "33 presets (Init plus 32). Chime, Sparkle and Shine can each hold your own sound.",
    "Your sound is saved with the project."
   ]
  }

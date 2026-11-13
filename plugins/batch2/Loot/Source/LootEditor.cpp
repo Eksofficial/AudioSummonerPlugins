@@ -325,7 +325,7 @@ void LootMap::resized()
     layerButtons[1]->setBounds (686, 154, 48, 24);
     layerButtons[2]->setBounds (737, 154, 62, 24);
     layerButtons[3]->setBounds (802, 154, 48, 24);
-    resetLayersButton.setBounds (686, 182, 164, 22);
+    resetLayersButton.setBounds (686, 192, 164, 18);
 }
 
 juce::Rectangle<float> LootMap::lootCard() const { return { 244.0f, 12.0f, 136.0f, 188.0f }; }

@@ -53,13 +53,14 @@
     "Pre-delay",
     "Onset (fade-in)",
     "Room tail: size, walls, axes",
+    "Decay, Brightness, Endless",
     "Coupled room",
     "Openings and outside",
     "8 decorrelated outputs",
     "Mix and Output"
    ],
    "paras": [
-    "Axis, Low decay and High decay reshape the room's decay. The eight outputs are decorrelated, so the tail does not collapse to a point. The dry sound goes to front L and R only. Chamber controls dim while Chamber on is off, Outside level dims while Openness is 0, and Headphone preview is disabled on a stereo output. Live displays show the decay curve, a top view, reverb times and the speakers."
+    "Axis, Low decay, High decay and the three cinematic controls (Decay, Brightness, Endless) reshape the room's decay. The eight outputs are decorrelated, so the tail does not collapse to a point. The dry sound goes to front L and R only. Chamber controls dim while Chamber on is off, Outside level dims while Openness is 0, and Headphone preview is disabled on a stereo output. Live displays show the decay curve, a top view, reverb times and the speakers."
    ]
   },
   {
@@ -233,6 +234,21 @@
       "Level of the tail, main room and second room together. At -60 it is off."
      ],
      [
+      "Decay",
+      "0.25 to 4 x (default 1)",
+      "Makes the whole tail ring longer or shorter than the room and walls say, like a reverb's decay dial. 1 is the physical room."
+     ],
+     [
+      "Brightness",
+      "-100 to +100 (default 0)",
+      "Left: darker, the highs die sooner and the lows ring on. Right: brighter, the highs ring and the lows die sooner. The mids are untouched."
+     ],
+     [
+      "Endless",
+      "0 to 1 (default 0)",
+      "Stretches every decay up to 6 times and lifts the longest tail from 30 s to 120 s, for a hall that never really ends. 0 is off."
+     ],
+     [
       "Low decay",
       "0.25 to 4 x (default 1)",
       "Makes the lows (below 250 Hz) ring longer or shorter than the walls say."
@@ -283,11 +299,12 @@
    "bullets": [
     "Build the room in Masonry, save it, then press **Use last room** in Hollow. Early reflections and tail match.",
     "Automate **Openness** to open a door on screen. Open speed keeps it smooth.",
+    "For a film hall, raise **Decay** or **Endless** and pull **Brightness** down: the room still shapes the tail, but it rings as long as the scene needs.",
     "If the tail has a ring or flutter you dislike, change the **Seed** first.",
     "On a send set Mix to 100 %. As an insert, 30 to 40 % is a good start.",
     "**Channels:** inputs of 1 to 8 channels are accepted; the first two are used. Outputs are 8, 6 (5.1) or 2 (headphone preview).",
     "**Automation:** every control; the project keeps all controls and the preset.",
-    "**Latency:** zero. **Licence:** free, no key."
+    "**Latency:** zero. **Licence:** free, no key. Decay, Brightness and Endless are not stored in presets: they keep the value you set."
    ]
   }
  ],
@@ -303,6 +320,7 @@
    "Try Crypt and Tavern for shorter rooms.",
    "Change a wall material, or press All walls.",
    "Open Openness to let an outside echo in.",
+   "Turn Decay or Endless up for a longer, filmic tail; Brightness darkens or brightens it.",
    "Set Mix to 100 % when you use it on a send."
   ],
   "notes": [

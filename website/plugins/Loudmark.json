@@ -29,7 +29,7 @@
    "title": "What it is",
    "paras": [
     "Loudmark measures loudness the way broadcasters and streaming services do (ITU-R BS.1770-4 and EBU R128) and tells you plainly whether your clip passes. It shows momentary, short-term and integrated loudness, loudness range and true peak, and a large PASS, OVER or UNDER badge with the reason.",
-    "It can also fix the level. In **Match** mode it measures a whole clip once and applies one exact gain behind a true-peak limiter. In **Ride** mode a slow automatic rider steers toward the target for live or unknown material. In **Meter** mode the audio is not touched at all.",
+    "It can also fix the level. In **Match** mode it measures a whole clip once and applies one exact gain behind a true-peak limiter. In **Ride** mode a fairly quick automatic rider steers toward the target for live or unknown material. In **Meter** mode the audio is not touched at all.",
     "It is made for game and film sound: pick the spec you deliver to, check the number, and get on with the next asset."
    ]
   },
@@ -58,7 +58,7 @@
     "Meters and verdict"
    ],
    "paras": [
-    "The input is measured first. Match mode uses that reading to work out one fixed gain. Ride mode uses it to steer a slow rider. The pre-gain is applied, then a lookahead true-peak limiter holds the ceiling. The meters and the verdict read the **output**, so they show what you will hear and export.",
+    "The input is measured first. Match mode uses that reading to work out one fixed gain. Ride mode uses it to steer the rider. The pre-gain is applied, then a lookahead true-peak limiter holds the ceiling. The meters and the verdict read the **output**, so they show what you will hear and export.",
     "In Meter mode (and with Bypass on) the signal is delayed and otherwise bit-exact. The limiter is off in Meter mode and also while a Match measurement is running. The **MEASURE** and **RESET METERS** buttons and the gain readouts matter in Match mode. The MEASURE button only appears there, and the limiter column reads \"off\" in Meter mode."
    ]
   },
@@ -97,7 +97,7 @@
      [
       "Mode",
       "Meter / Match / Ride",
-      "Meter: pass-through, read only. Match: measure the clip, then one fixed gain plus the limiter. Ride: slow automatic gain (up to 12 dB) plus the limiter. Default: Meter."
+      "Meter: pass-through, read only. Match: measure the clip, then one fixed gain plus the limiter. Ride: automatic gain (up to 12 dB, about 0.8 s down and 2.2 s up) plus the limiter. Default: Meter."
      ],
      [
       "Target",
@@ -122,7 +122,7 @@
      [
       "RESET METERS",
       "button",
-      "Clears integrated loudness, LRA, peak hold and the history graph. In Match mode it also clears the stored gain."
+      "Clears integrated loudness, LRA, peak hold, the average and max readings and the history graph. In Match mode it also clears the stored gain."
      ],
      [
       "Gain needed",
@@ -151,12 +151,12 @@
      [
       "Momentary",
       "−60 to 0 LUFS",
-      "Loudness over a 400 ms window. A line marks the target."
+      "Loudness over a 400 ms window. A line marks the target. Under the bar, AVG and MAX show the average and highest momentary reading since the last reset (silence below −70 LUFS is left out)."
      ],
      [
       "Short-term",
       "−60 to 0 LUFS",
-      "Loudness over a 3 s window. A line marks the target."
+      "Loudness over a 3 s window. A line marks the target. Under the bar, AVG and MAX show the average and highest short-term reading since the last reset (silence below −70 LUFS is left out)."
      ],
      [
       "Integrated",
@@ -201,7 +201,8 @@
     "Match needs the **whole** clip. Measure a short piece and the gain will be wrong for the rest.",
     "Measure before you apply. After STOP, play the clip again and read the badge: that second pass is the proof.",
     "If a target needs more headroom than the ceiling allows, the limiter cannot add loudness. The clip then reads under target and the reason says \"Limiter-limited\". Lower the target or raise the ceiling, or lower the peaks upstream.",
-    "Use Ride for live play and music with no fixed end. It moves slowly (down over 1.5 s, up over 4 s) and holds still on silence.",
+    "Use Ride for live play and music with no fixed end. It moves fairly quickly (down over about 0.8 s, up over about 2.2 s) and holds still on silence.",
+    "The AVG and MAX readings under Momentary and Short-term count only signal above −70 LUFS, and clear with RESET METERS. AVG is a power average, so it sits a little above a plain average of the dB numbers.",
     "Press RESET METERS before each new asset, or the integrated value mixes the two.",
     "The Netflix and Film specs are the dialogue-gated numbers, but Loudmark measures the whole programme, not dialogue only. Treat them as a guide."
    ]

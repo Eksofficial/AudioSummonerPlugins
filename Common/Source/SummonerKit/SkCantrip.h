@@ -711,8 +711,10 @@ namespace sk::cantrip
             if (scene != nullptr) scene->setBounds (sceneRect);
             drawer.setBounds (sceneRect.withBottom (kH - 30));   // (over the scene and the controls)
             about.setBounds (sceneRect);
-            const int top = sceneRect.getBottom() + 10;
-            for (size_t i = 0; i < rows.size(); ++i) rows[i]->setBounds (16, top + (int) i * 24, 262, 22);
+            // four or more rows would run into the footer line: tighter rows start a little higher
+            const bool tight = rows.size() > 3;
+            const int top = sceneRect.getBottom() + (tight ? 6 : 10), pitch = tight ? 19 : 24, rowH = tight ? 18 : 22;
+            for (size_t i = 0; i < rows.size(); ++i) rows[i]->setBounds (16, top + (int) i * pitch, 262, rowH);
             big.setBounds (294, top, 170, 40);
             if (under != nullptr) under->setBounds (294, top + 48, 170, 22);
             if (underComp != nullptr) underComp->setBounds (294, top + 48, 170, 22);

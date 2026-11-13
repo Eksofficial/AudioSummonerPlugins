@@ -2,7 +2,7 @@
 
 *A rhythm run on your own track: strike the hits as they fall, and each strike throws an effect onto that exact hit.*
 
-**4** lanes · **38** presets, Init incl. · **8×** Fury tiers · **Free** no key needed
+**4** lanes · **46** presets, Init incl. · **8×** Fury tiers · **Free** no key needed
 
 ## What it is
 
@@ -27,7 +27,7 @@ Gauntlet is a rhythm run played on your own track. It finds the hits, sends them
 
 - Free, no key needed. Output stereo, 5.1 or 7.1.
 - The Lookahead is reported to the host as latency. Predict gives zero latency.
-- 38 presets (Init plus 37). Presets never change the Lookahead.
+- 46 presets (Init plus 45). Presets never change the Lookahead.
 - Start the host transport: Gauntlet needs tempo and position.
 
 ## More

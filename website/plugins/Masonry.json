@@ -28,7 +28,7 @@
   {
    "title": "What it is",
    "paras": [
-    "Masonry gives a sound the part of a space that tells the ear how big the room is and where you stand. It builds a box-shaped room, places a source and a listener in it, and traces the bounces off the walls, floor and ceiling. Each bounce arrives from the right direction.",
+    "Masonry gives a sound the part of a space that tells the ear how big the room is and where you stand. It builds a box-shaped room, places a source and a listener in it, and traces the bounces off the walls, floor and ceiling. Each bounce arrives from the right direction. Three artistic controls, **Exaggerate**, **Brightness** and **Giant**, bend the physics when you want a bigger or clearer room.",
     "It has two modes. **Room** renders early reflections from the room geometry and a material on each of the six surfaces. **Slapback** renders one clean echo off a distant wall, like a canyon, a castle or a street, with repeats and an optional second wall.",
     "Masonry makes the early reflections only. For the long tail, use its partner **Hollow**. The two share the same room through a **.room file**: save a room in one, load it in the other."
    ]
@@ -52,14 +52,14 @@
     "Mono or stereo input",
     "Source position",
     "Image-source reflections",
-    "Wall materials",
+    "Wall materials, Exaggerate, Brightness",
     "Pan to 8 speakers",
     "Mix with dry",
     "Output"
    ],
    "paras": [
-    "The input becomes one source, or two sources one metre apart if Stereo sources is on. Masonry works out where each reflection comes from, how late and how loud, and pans it to that speaker. Materials make bounces darker and quieter. The result is mixed with the dry sound.",
-    "In **Slapback** mode the room controls are replaced by the echo controls. The second-wall controls dim until **2nd wall** is on. The note menu is off until **Sync** is on, and the Distance knob dims while Sync is on. The movement controls dim when the source is Still."
+    "The input becomes one source, or two sources one metre apart if Stereo sources is on. Masonry works out where each reflection comes from, how late and how loud, and pans it to that speaker. Materials make bounces darker and quieter. Giant stretches the delays, Exaggerate lifts the quiet bounces and Brightness moves their filters. The result is mixed with the dry sound.",
+    "In **Slapback** mode the room controls (including Exaggerate, Brightness and Giant) are replaced by the echo controls. The second-wall controls dim until **2nd wall** is on. The note menu is off until **Sync** is on, and the Distance knob dims while Sync is on. The movement controls dim when the source is Still."
    ]
   },
   {
@@ -95,6 +95,21 @@
       "Reflect",
       "0–200 % (100)",
       "Level of the reflections against the direct sound. 100 % is the physical level."
+     ],
+     [
+      "Exaggerate",
+      "0–1 (0)",
+      "Makes the room more obvious than physics says. The quiet reflections are lifted most and everything a little, so even a small or soft room reads as a space. 0 is the physical room."
+     ],
+     [
+      "Brightness",
+      "-100 to +100 (0)",
+      "Darker to the left, brighter to the right. Moves every reflection's filter cutoff, on top of what the materials and the air do."
+     ],
+     [
+      "Giant",
+      "1–10 x (1)",
+      "Stretches every reflection's delay, so the same room sounds that many times bigger: an impossible hall or canyon. Levels and the Fade-out window stay as set."
      ],
      [
       "Diffuse",
@@ -246,21 +261,23 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "Masonry has **24 factory presets**: 19 rooms (Stone Corridor, Crypt, Courtyard, Tavern, Throne Hall, Chapel, Cathedral Nave, Padded Booth and more), 3 slapbacks (Canyon, Castle, Street) and 2 moving sources (Moving Footsteps, Flyby). Presets set the room and echo, not Mix, Output, Stereo sources, Centre or the headphone preview."
+    "Masonry has **24 factory presets**: 19 rooms (Stone Corridor, Crypt, Courtyard, Tavern, Throne Hall, Chapel, Cathedral Nave, Padded Booth and more), 3 slapbacks (Canyon, Castle, Street) and 2 moving sources (Moving Footsteps, Flyby). Presets set the room and echo, not Mix, Output, Stereo sources, Centre or the headphone preview. Presets do not touch Exaggerate, Brightness or Giant: they stay where you set them."
    ],
    "bullets": [
     "Start from a preset, then change the surfaces. Swapping stone for tapestry shows what a material does faster than any knob.",
     "Use **Mix** near 100 % on a send, and keep the dry sound on the original track.",
     "Set Diffuse to 0 and Seed to 0 to hear the exact geometry. Raise Diffuse for a less metallic, more natural room.",
+    "Use **Giant** for an impossible space: 3–5 x turns the Cellar into a hall. Add a little **Exaggerate** when a small, soft room needs to read as a space, and **Brightness** to darken or open the reflections.",
     "Use **Moving Footsteps** on footsteps and **Flyby** on passes. Turn Doppler on only for the pitch shift.",
     "For a tail, send the same room to Hollow: SAVE ROOM here, then USE LAST ROOM in Hollow."
    ],
-   "note": "Saved user presets keep the room and extras, but not Mix, Output or the headphone preview."
+   "note": "Saved user presets keep the room, Output and the extras, but not Mix, Exaggerate, Brightness, Giant or the headphone preview."
   },
   {
    "title": "Good to know",
    "bullets": [
     "**Room file:** the .room text file holds the size, source and listener positions, six materials and the seed. Masonry and Hollow read and write the same format. SAVE ROOM also writes LastRoom.room in the Audio Summoner app-data folder, which USE LAST ROOM loads from either plugin. Loading changes only the room, as one undo step.",
+    "**Ready-made rooms:** twelve .room files (Closet, Tiled Bathroom, Stone Crypt, Dungeon, Bunker, Sewer Pipe, Wooden Hall, Throne Room, Cathedral, Warehouse, Canyon, Forest Clearing) are in the project's docs/rooms folder. Masonry and Hollow both load them, so the early reflections and the tail are one space.",
     "**Licence:** free, no key. **Latency:** 0 ms. **CPU:** light. Every control is automatable; settings are saved with the project.",
     "**Layouts:** mono or stereo input (the first two channels are used). Outputs: 7.1 (L R C LFE Lb Rb Ls Rs), 5.1 (sides and rears share the surrounds) or stereo (always the headphone preview)."
    ]
@@ -277,11 +294,13 @@
    "Pick the Stone Corridor preset.",
    "Play a dry sound and set Mix to taste.",
    "Drag the source and listener dots, and click a wall to change its material.",
+   "Try Giant, Exaggerate and Brightness to make the room bigger, clearer or darker.",
    "Switch Mode to Slapback for a single echo off a distant wall.",
    "SAVE ROOM to share the room with Hollow."
   ],
   "notes": [
    "Free, no licence key.",
+   "Exaggerate, Brightness and Giant bend the room beyond physics; twelve ready-made .room files load in Masonry and Hollow.",
    "Zero latency. 24 factory presets.",
    "Outputs 7.1, 5.1 or stereo (stereo is always the headphone preview).",
    "Shares its .room file with Hollow, which adds the late tail.",

@@ -1,12 +1,12 @@
 # DownmixCheck
 
-*Fold the 7.1 bed into every smaller room, and see what is lost on the way.*
+*Fold the 7.1 bed into every smaller room, and get a plain verdict on what is lost.*
 
-**4** listen modes · **4** warning lights · **8** presets · **Free** no key needed
+**4** listen modes · **7** one-click fixes · **8** presets · **Free** no key needed
 
 ## What it is
 
-Downmix Check folds a 7.1 mix down to 5.1, stereo and mono, and flags phase collapse, mono loss, clip risk and a lost LFE. It includes an LFE guard with bass management and a ceiling limiter.
+Downmix Check folds a 7.1 mix down to 5.1, stereo and mono, and gives a plain verdict on phase collapse, mono loss, clip risk and a lost LFE, with fix buttons. It includes an LFE guard with bass management and a ceiling limiter.
 
 
 ## Install
@@ -19,7 +19,7 @@ Downmix Check folds a 7.1 mix down to 5.1, stereo and mono, and flags phase coll
 
 1. Load the preset Check stereo.
 2. Play the loudest part of the mix.
-3. Watch the four lights and hover them for what they test.
+3. Read the verdict and press a fix button if one is offered.
 4. Switch Listen as to Mono and compare with 7.1.
 
 ## Good to know
