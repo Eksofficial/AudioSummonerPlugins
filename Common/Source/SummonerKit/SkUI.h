@@ -1520,11 +1520,76 @@ namespace sk::ui
 
     //==========================================================================
     // Base for every map: ground, auto-ranging levels, the listener and boxes.
+    // Opt-in (a map calls enableExpand() in its constructor): a small button on the map blows it up to fill the editor, and shrinks it back.
+    // The Editor lays an expanded map out over the whole window (see mapBoundsFor).
+    class ExpandButton : public juce::Button
+    {
+    public:
+        ExpandButton() : juce::Button ("Expand map")
+        {
+            setTooltip ("Blow the map up to fill the window; press again to shrink it back.");
+        }
+        bool expanded = false;
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto r = getLocalBounds().toFloat().reduced (1.0f);
+            g.setColour (skc::bg.withAlpha (over ? 0.95f : 0.78f));
+            g.fillRoundedRectangle (r, 4.0f);
+            g.setColour (over || down ? skc::text : skc::brass);
+            g.drawRoundedRectangle (r, 4.0f, 1.0f);
+            const float c = 5.0f, a = 4.0f;
+            const auto q = r.reduced (4.5f);
+            juce::Path p;
+            if (! expanded)   // corners pointing out
+            {
+                p.startNewSubPath (q.getRight() - a, q.getY()); p.lineTo (q.getRight(), q.getY()); p.lineTo (q.getRight(), q.getY() + a);
+                p.startNewSubPath (q.getX() + a, q.getBottom()); p.lineTo (q.getX(), q.getBottom()); p.lineTo (q.getX(), q.getBottom() - a);
+                p.startNewSubPath (q.getRight(), q.getY()); p.lineTo (q.getCentreX() + 1.0f, q.getCentreY() - 1.0f);
+                p.startNewSubPath (q.getX(), q.getBottom()); p.lineTo (q.getCentreX() - 1.0f, q.getCentreY() + 1.0f);
+            }
+            else              // corners pointing in
+            {
+                p.startNewSubPath (q.getRight() - a - c, q.getY() + c); p.lineTo (q.getRight() - c, q.getY() + c); p.lineTo (q.getRight() - c, q.getY() + a + c);
+                p.startNewSubPath (q.getX() + a + c, q.getBottom() - c); p.lineTo (q.getX() + c, q.getBottom() - c); p.lineTo (q.getX() + c, q.getBottom() - a - c);
+            }
+            g.strokePath (p, juce::PathStrokeType (1.4f));
+        }
+    };
+
     class MapBase : public juce::Component, protected juce::Timer
     {
     public:
         explicit MapBase (SkProcessorBase& p) : proc (p) { motes.seed (0xA11CE5u, sk::motion::currentLook().style); startTimerHz (30); }
         ~MapBase() override { stopTimer(); }
+
+        // the map can be blown up to fill the editor (call from the constructor)
+        void enableExpand()
+        {
+            addAndMakeVisible (expandBtn);
+            expandBtn.onClick = [this] { setExpanded (! expanded); };
+        }
+        bool isExpanded() const { return expanded; }
+        void setExpanded (bool on)
+        {
+            if (on == expanded) return;
+            expanded = on;
+            expandBtn.expanded = on;
+            getProperties().set ("skExpanded", on);
+            if (on) toFront (false); else toBack();   // (shrunk, the map goes back under the lists on the plate)
+            if (auto* parent = getParentComponent()) parent->resized();   // the editor lays an expanded map over the whole window
+            resized();
+            expandBtn.toFront (false);
+            repaint();
+        }
+        void resized() override { if (expandBtn.isShowing() || expandBtn.getParentComponent() == this) expandBtn.setBounds (expandSpot()); }
+
+    protected:
+        // where the expand button sits in the map's own coordinates (the top right corner by default)
+        virtual juce::Rectangle<int> expandSpot() const { return { getWidth() - 28, 6, 22, 22 }; }
+        bool expanded = false;
+        ExpandButton expandBtn;
+
+    public:
 
     protected:
         void timerCallback() override
@@ -1906,6 +1971,11 @@ namespace sk::ui
         //======================================================================
         // Building helpers for derived editors (call in the constructor).
         void setMap (juce::Component& m) { map = &m; addAndMakeVisible (m); }
+        // an expanded map (see MapBase::enableExpand) fills the window below the header
+        juce::Rectangle<int> mapBoundsFor (juce::Rectangle<int> normal) const
+        {
+            return map != nullptr && (bool) map->getProperties().getWithDefault ("skExpanded", false) ? getLocalBounds().withTrimmedTop (58).reduced (10, 6) : normal;
+        }
 
         // ---- the wide Hand (frame 3) ----
         // A card of the row: its name and subtitle along the foot, an optional small picture at the top (draw into the rectangle).
@@ -2266,7 +2336,7 @@ namespace sk::ui
 
             if (skc::wideHand)
             {
-                if (map != nullptr) map->setBounds (plateRect);
+                if (map != nullptr) map->setBounds (mapBoundsFor (plateRect));
                 const int th = posterTabsH();
                 const int tabW = juce::jmin (110, plateRect.getWidth() / juce::jmax (1, numTabs));
                 for (int i = 0; i < numTabs; ++i)

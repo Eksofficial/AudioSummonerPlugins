@@ -47,11 +47,12 @@ juce::Point<float> SiegeMap::youPos() const { return haveView ? toScreen (view.l
 
 SiegeMap::SiegeMap (SiegecraftProcessor& p) : MapBase (p), typed (p)
 {
+    enableExpand();
     lastType.fill (-1);
     setMouseCursor (juce::MouseCursor::UpDownLeftRightResizeCursor);
 }
 
-void SiegeMap::resized() {}
+void SiegeMap::resized() { MapBase::resized(); }
 
 // a small gold caption on the plate (BATTLE FLOW, ROUTE)
 void SiegeMap::caption (juce::Graphics& g, const juce::String& t, float x, float y)
@@ -61,7 +62,7 @@ void SiegeMap::caption (juce::Graphics& g, const juce::String& t, float x, float
     g.drawText (t, juce::Rectangle<float> (x, y, 140.0f, 18.0f), juce::Justification::centredLeft, false);
 }
 
-juce::Point<float> SiegeMap::listener() const { return { getWidth() * 0.5f, 128.0f }; }
+juce::Point<float> SiegeMap::listener() const { return { getWidth() * 0.5f, expanded ? getHeight() * 0.62f : 128.0f }; }
 
 float SiegeMap::radiusFor (float m) const
 {
@@ -124,7 +125,7 @@ void SiegeMap::paint (juce::Graphics& g)
         const juce::Rectangle<float> rl (l.x + r * kx + 2.0f, l.y + 1.0f, 30.0f, 10.0f);
         g.setColour (skc::dim.withAlpha (0.8f));
         g.setFont (skc::sans (8.0f, true));
-        g.drawText (juce::String (juce::roundToInt (m)) + " M", rl, juce::Justification::centredLeft, false);
+        if (expanded) g.drawText (juce::String (juce::roundToInt (m)) + " M", rl, juce::Justification::centredLeft, false);   // (distances only when the map is blown up)
         occ.push_back (rl.expanded (1.0f));
     }
 
@@ -375,11 +376,11 @@ void SiegeMap::paint (juce::Graphics& g)
         g.fillRoundedRectangle (gauge.withWidth (gauge.getWidth() * juce::jlimit (0.0f, 1.0f, iNow / 1.4f)), 3.0f);
         const float tideV = haveView ? view.tide : 0.0f;
         g.setColour (tideV > 0.05f ? skc::spark : (tideV < -0.05f ? skc::steel : skc::dim));
-        g.drawText ("TIDE " + juce::String (tideV > 0.0f ? "+" : "") + juce::String (juce::roundToInt (tideV * 100.0f)),
+        if (expanded) g.drawText ("TIDE " + juce::String (tideV > 0.0f ? "+" : "") + juce::String (juce::roundToInt (tideV * 100.0f)),
                     juce::Rectangle<float> (18.0f, 128.0f, 100.0f, 12.0f), juce::Justification::centredLeft, false);
         g.setColour (skc::dim);
         g.setFont (skc::sans (9.5f));
-        g.drawFittedText ("Drag a regiment, or YOU along the dotted route. Double-click resets.", juce::Rectangle<int> (18, 148, 172, 28), juce::Justification::topLeft, 2, 0.9f);
+        if (expanded) g.drawFittedText ("Drag a regiment, or YOU along the dotted route. Double-click resets.", juce::Rectangle<int> (18, 148, 172, 28), juce::Justification::topLeft, 2, 0.9f);
     }
 
     // right column (under the Route list): the drums, the horns and the roar
@@ -396,7 +397,7 @@ void SiegeMap::paint (juce::Graphics& g)
                 const float v = juce::jlimit (0.0f, 1.0f, vals[k]);
                 const auto c = k == 0 ? skc::rust : (k == 1 ? skc::brass : skc::text);
                 g.setColour (c.withAlpha (0.4f + 0.6f * v));
-                g.drawText (labels[k], juce::Rectangle<float> (680.0f, y, 46.0f, 12.0f), juce::Justification::centredLeft, false);
+                if (expanded) g.drawText (labels[k], juce::Rectangle<float> (680.0f, y, 46.0f, 12.0f), juce::Justification::centredLeft, false);
                 const juce::Rectangle<float> bar (728.0f, y + 3.0f, 114.0f, 5.0f);
                 g.setColour (skc::border);
                 g.fillRect (bar);
@@ -451,13 +452,15 @@ void SiegeMap::paint (juce::Graphics& g)
             g.fillRoundedRectangle (hint, 3.0f);
             g.setColour (skc::dim);
             g.setFont (skc::sans (8.5f));
-            g.drawFittedText (view.fromInput ? "Listening: play sound into this track and Siegecraft builds the battle from it. Or click to load your own."
+            g.drawFittedText (! expanded ? "No sounds yet: click to load."
+                            : view.fromInput ? "Listening: play sound into this track and Siegecraft builds the battle from it. Or click to load your own."
                                              : "Siegecraft makes no sounds of its own. Click here to load files, or turn on Build From Input.",
                               hint.toNearestInt().reduced (6, 0), juce::Justification::centredLeft, 2, 0.8f);
         }
     }
 
-    legend (g, { 265.0f, 3.0f }, { { skc::spark, 3.0f, false, "Steel" }, { skc::text, 1.5f, false, "Arrows" },
+    if (expanded)
+    legend (g, { (float) getWidth() * 0.5f - 165.0f, 3.0f }, { { skc::spark, 3.0f, false, "Steel" }, { skc::text, 1.5f, false, "Arrows" },
                                    { skc::brass, 3.0f, false, "Hooves" }, { skc::rust, 4.0f, false, "Siege fire" }, { skc::dim, 1.5f, false, "Clamor" } });
 
     endClip (g);

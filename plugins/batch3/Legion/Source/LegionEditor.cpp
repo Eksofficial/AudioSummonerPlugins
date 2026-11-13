@@ -77,11 +77,17 @@ juce::AudioProcessorEditor* LegionTraits::createEditor (sk::SkProcessorBase& p)
 }
 
 //==============================================================================
-LegionMap::LegionMap (LegionProcessor& p) : MapBase (p), typed (p) {}
+LegionMap::LegionMap (LegionProcessor& p) : MapBase (p), typed (p) { enableExpand(); }
+
+juce::Rectangle<int> LegionMap::expandSpot() const
+{
+    const auto f = fieldRect();
+    return { (int) f.getRight() - 28, (int) f.getY() + 6, 22, 22 };
+}
 
 // The map is the plate of the wide Hand (860 x 212). The field sits in the middle (the option lists stand either side of it,
 // the scene buttons under it) and everything in it is drawn in the field's own coordinates (its top left is 0, 0).
-juce::Rectangle<float> LegionMap::fieldRect() const { return { 232.0f, 4.0f, 398.0f, 172.0f }; }
+juce::Rectangle<float> LegionMap::fieldRect() const { return expanded ? getLocalBounds().toFloat() : juce::Rectangle<float> { 232.0f, 4.0f, 398.0f, 172.0f }; }
 float LegionMap::fW() const { return fieldRect().getWidth(); }
 float LegionMap::fH() const { return fieldRect().getHeight(); }
 juce::Point<float> LegionMap::inField (juce::Point<float> p) const { return p - fieldRect().getPosition(); }
@@ -553,13 +559,17 @@ void LegionMap::drawStatus (juce::Graphics& g)
     // what is happening, top centre: the scene, the pace, the place
     {
         juce::String t = juce::String (kScenes[juce::jlimit (0, kSceneCount - 1, scene)]).toUpperCase();
-        juce::String rest = "   " + juce::String (juce::roundToInt (haveView ? view.spm : param (pSpeed))) + " STEPS/MIN   "
-                          + juce::String (kEnvironments[env]).toUpperCase();
-        if (haveView && view.fight > 0.05f) rest += "   FIGHTING " + juce::String (juce::roundToInt (view.fight * 100.0f)) + "%";
-        else if (haveView && view.contact > 0.3f) rest += "   THE LINES HAVE MET";
-        if (haveView && view.cry > 0.3f) rest += "   CHANTING";
-        if (haveView && scene == sCamp && view.camp < 0.95f) rest += "   MAKING CAMP";
-        else if (haveView && scene != sCamp && view.camp > 0.05f) rest += "   STRIKING CAMP";
+        juce::String rest;
+        if (expanded)   // the pace, the place and what is going on: only when the map is blown up
+        {
+            rest = "   " + juce::String (juce::roundToInt (haveView ? view.spm : param (pSpeed))) + " STEPS/MIN   "
+                 + juce::String (kEnvironments[env]).toUpperCase();
+            if (haveView && view.fight > 0.05f) rest += "   FIGHTING " + juce::String (juce::roundToInt (view.fight * 100.0f)) + "%";
+            else if (haveView && view.contact > 0.3f) rest += "   THE LINES HAVE MET";
+            if (haveView && view.cry > 0.3f) rest += "   CHANTING";
+            if (haveView && scene == sCamp && view.camp < 0.95f) rest += "   MAKING CAMP";
+            else if (haveView && scene != sCamp && view.camp > 0.05f) rest += "   STRIKING CAMP";
+        }
         g.setFont (skc::sans (10.0f, true));
         const float tw = juce::jmin (w - 8.0f, juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t + rest) + 34.0f);
         const juce::Rectangle<float> r (w * 0.5f - tw * 0.5f, 5.0f, tw, 22.0f);
@@ -575,7 +585,7 @@ void LegionMap::drawStatus (juce::Graphics& g)
     }
 
     // the foe's label, by its banner
-    if (haveView && view.foeVis > 0.15f)
+    if (expanded && haveView && view.foeVis > 0.15f)
     {
         const auto fp = foePoint();
         const juce::String l1 = "THE FOE   " + juce::String (view.foeSoldiers);
@@ -628,7 +638,7 @@ void LegionMap::drawStatus (juce::Graphics& g)
             const bool now = i == view.leg;
             g.setColour (sceneCol (view.legScene[(size_t) i]).withAlpha (now ? 0.95f : 0.55f));
             g.fillRect (seg);
-            if (seg.getWidth() > 34.0f)
+            if (expanded && seg.getWidth() > 34.0f)
             {
                 g.setColour (skc::text.withAlpha (now ? 1.0f : 0.7f));
                 g.drawFittedText (juce::String (kScenes[juce::jlimit (0, kSceneCount - 1, (int) view.legScene[(size_t) i])]).toUpperCase(),
@@ -647,16 +657,16 @@ void LegionMap::drawStatus (juce::Graphics& g)
         auto mmss = [] (float t) { const int s = juce::jmax (0, (int) t); return juce::String (s / 60) + ":" + juce::String (s % 60).paddedLeft ('0', 2); };
         g.setColour (skc::dim);
         g.setFont (skc::sans (8.5f, true));
-        g.drawText ("CAMPAIGN: " + juce::String (kArcs[juce::jlimit (0, kArcCount - 1, view.arc)]).toUpperCase()
+        if (expanded) g.drawText ("CAMPAIGN: " + juce::String (kArcs[juce::jlimit (0, kArcCount - 1, view.arc)]).toUpperCase()
                         + (view.taken ? "   (SCENE TAKEN BY HAND)" : juce::String()),
                     juce::Rectangle<float> (strip.getX(), bar.getY() - 12.0f, strip.getWidth() * 0.7f, 11.0f), juce::Justification::centredLeft, false);
-        g.drawText (mmss (view.campaignT) + " / " + mmss (len),
+        if (expanded) g.drawText (mmss (view.campaignT) + " / " + mmss (len),
                     juce::Rectangle<float> (strip.getRight() - 120.0f, bar.getY() - 12.0f, 120.0f, 11.0f), juce::Justification::centredRight, false);
     }
     const bool campaignOn = haveView && view.arc > 0 && view.legs > 0 && view.campaignLen > 1.0f;
 
     // the key, bottom left (the campaign strip takes its place while a campaign runs)
-    if (! campaignOn)
+    if (expanded && ! campaignOn)
         legend (g, { 8.0f, h - 30.0f }, { { bannerColour (0), 4.0f, false, "your army" },
                                           { foeColour, 4.0f, false, "the foe (wedge: where you hear it)" },
                                           { skc::spark, 2.5f, false, "lit: stepping" } });
@@ -719,7 +729,7 @@ void LegionMap::paint (juce::Graphics& g)
         const float r = toRadius (m);
         if (r < 40.0f || r > maxRadius() * 1.05f) continue;
         dashedRing (g, c, r, 0.16f);
-        ringLabel (g, { c.x + r * 0.71f + 4.0f, c.y - r * 0.71f }, juce::String (juce::roundToInt (m)) + " M");
+        if (expanded) ringLabel (g, { c.x + r * 0.71f + 4.0f, c.y - r * 0.71f }, juce::String (juce::roundToInt (m)) + " M");   // (labels only when the map is blown up)
     }
 
     drawSpeakers (g, c);
@@ -824,8 +834,9 @@ void LegionMap::paint (juce::Graphics& g)
     drawListener (g, c);
     drawStatus (g);
 
-    infoBox (g, { fW() - 190.0f, 32.0f, 184.0f, 34.0f },
-             "Drag a banner to aim it, the foe's to place it.\nDrag the field: distance and wheel.");
+    if (expanded)
+        infoBox (g, { fW() - 190.0f, 36.0f, 184.0f, 34.0f },
+                 "Drag a banner to aim it, the foe's to place it.\nDrag the field: distance and wheel.");
 
     if (haveView && view.foldListen)
         infoBox (g, { c.x - 110.0f, fH() - 60.0f, 220.0f, 24.0f }, "LISTENING TO THE FOLD-DOWN");
@@ -835,7 +846,9 @@ void LegionMap::paint (juce::Graphics& g)
     {
         int have = 0;
         for (auto len : view.slotLen) if (len > 0.0f) ++have;
-        if (have == 0)
+        if (have == 0 && ! expanded)
+            infoBox (g, { 8.0f, 32.0f, fW() - 16.0f, 22.0f }, "No sounds yet: press SOUNDS (or blow the map up to read more).", false);
+        else if (have == 0)
             infoBox (g, { 8.0f, 40.0f, fW() - 16.0f, 46.0f },
                      view.fromInput
                         ? juce::String ("LISTENING. Play sound into Legion's track and it builds its army from what it hears "
@@ -850,7 +863,7 @@ void LegionMap::paint (juce::Graphics& g)
     {
         const bool away = std::abs (view.lx) + std::abs (view.ly) > 0.5f;
         const bool tided = std::abs (view.tide) > 0.04f;
-        if (away || tided)
+        if (expanded && (away || tided))
         {
             const juce::String t = (away ? "WALKED " + juce::String (juce::roundToInt (std::hypot (view.lx, view.ly))) + " M" : juce::String())
                                  + (away && tided ? "   " : "")

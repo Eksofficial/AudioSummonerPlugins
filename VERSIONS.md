@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.3.3 | Leviathan | 1.9.3 |
 | Warband | 1.6.3 | Loot | 1.8.0 |
 | Beastiary | 1.10.0 | Lich | 1.13.0 |
-| Siegecraft | 1.14.3 | | |
+| Siegecraft | 1.15.0 | | |
 | Haunt | 1.4.1 | Portal | 1.10.0 |
 | Incant | 1.3.1 | Gnomicide | 1.6.3 |
 | Hearth | 1.5.1 | Mimic | 1.8.3 |
@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.3.3 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.5.3 |
-| Legion | 2.8.3 | Corruption | 1.6.2 |
+| Legion | 2.9.0 | Corruption | 1.6.2 |
 | Inferno | 1.6.0 | Congregation | 1.7.2 |
 | Liturgy | 1.5.3 | Ono | 1.5.2 |
 | Harbinger | 1.12.4 | Grindstone | 1.5.2 |
@@ -65,6 +65,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Legion 2.9.0, Siegecraft 1.15.0: less writing on the map, and a map you can blow up (2026-11-13, not built or seen)
+- **Much less text on the plate.** The distance labels, the legend, the foe's two-line label, the campaign strip's names, the pace and place line, the hint boxes, the walk and tide box (Legion) and the TIDE, DRUMS, HORNS, ROAR words and the hint sentence (Siegecraft) now show only when the map is blown up. Small, Legion keeps the scene name, the listening note and a one-line "no sounds yet" note; Siegecraft keeps the caption, the wave phase, the Fury gauge and "No sounds yet: click to load."
+- **A button in the map's corner blows the map up to fill the window** (everything below the header), with all the writing, and the same button shrinks it back. In Legion the field grows to the whole map; in Siegecraft you stand lower and the rings grow. Everything still works in either size (drag banners, regiments, the route).
+- Kit (opt-in, nothing else changes): `sk::ui::MapBase::enableExpand()` adds the button and `isExpanded()`; the wide Hand editor lays an expanded map over the whole window (`mapBoundsFor`) and shrinks it back under the lists. Only these two plugins call it. Editors not compiled (no JUCE here): brace and bracket counts balance, but please send a screenshot of both sizes.
 
 ### Gauntlet 1.11.0: layers that change over time, and colour (2026-11-13, not built or seen)
 - The Familiar plays perfectly, so every effect sat at full strength for ever and arrived at once. Six new controls act on **everything the effects add** (the chain output minus your own delayed sound), in the gear's pop-up under TIME AND COLOUR; all 0 gives exactly the old Gauntlet (the 38 older presets render bit-identical to 1.10.3): **Ease In** (0 to 8 s: after a quiet stretch the effects rise over this long instead of at once), **Relax** (0 to 100 %, with **Relax Time** 2 to 90 s: the layers sink by up to 18 dB the longer they have been playing, and return after a quiet moment or when the transport restarts), **Wet Tilt** (the effects darker or brighter by up to 9 dB each way, your sound untouched), **Duck** (the effects dip under your own hits and come back between them, like a pump) and **Drift** (the effects wander slowly from side to side).

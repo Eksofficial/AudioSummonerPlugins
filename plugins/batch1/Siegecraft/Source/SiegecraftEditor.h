@@ -27,7 +27,8 @@ public:
     std::function<void()> onSounds;   // a click on the sounds strip
 
 private:
-    juce::Rectangle<float> stripRect() const { return { 232.0f, 178.0f, 396.0f, 28.0f }; }
+    // (1.15: when the map is blown up the sounds strip stands at the bottom, centred)
+    juce::Rectangle<float> stripRect() const { return expanded ? juce::Rectangle<float> { (float) getWidth() * 0.5f - 198.0f, (float) getHeight() - 40.0f, 396.0f, 28.0f } : juce::Rectangle<float> { 232.0f, 178.0f, 396.0f, 28.0f }; }
     int unitAt (juce::Point<float> pos) const;
     juce::Point<float> youPos() const;
     void caption (juce::Graphics& g, const juce::String& t, float x, float y);

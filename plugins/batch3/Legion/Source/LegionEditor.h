@@ -27,6 +27,8 @@ public:
 
     const lgn::Dsp::View& current() const { return view; }
     bool hasView() const { return haveView; }
+    // 2.9: the map has little writing on the plate; blow it up (the button in the field's corner) for all of it
+    juce::Rectangle<int> expandSpot() const override;
 
 private:
     static constexpr int NE = lgn::Dsp::NE;
