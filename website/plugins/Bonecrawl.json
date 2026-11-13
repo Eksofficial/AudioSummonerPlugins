@@ -1,15 +1,35 @@
 {
  "name": "Bonecrawl",
  "tagline": "A little dungeon crawl on your track: the five pieces of gear your cultist wears are the effect you hear.",
- "stats": [["5", "gear slots"], ["15", "effects"], ["8", "presets"], ["Free", "no key needed"]],
+ "stats": [
+  [
+   "5",
+   "gear slots"
+  ],
+  [
+   "15",
+   "effects"
+  ],
+  [
+   "8",
+   "presets"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
  "caption": "Bonecrawl, a cultist fighting in the crypt",
- "cover": { "motif": "beast", "seed": 52 },
+ "cover": {
+  "motif": "beast",
+  "seed": 52
+ },
  "sections": [
   {
    "title": "What it is",
    "paras": [
     "Bonecrawl is an effect that plays like a game. A hooded cultist fights on their own in a torch-lit crypt. Monsters come with your track: louder parts send more of them, and hits send skeletons. Loot drops, you equip it, and the gear changes how your track sounds.",
-    "Each of the five slots (Weapon, Ring, Amulet, Boots, Helm) holds one effect, such as drive, echo or reverb. Rarer gear sounds stronger and also makes the cultist stronger. Your sound changes only when you equip something. The fight itself can be heard too, through the **Battle Sounds** level, and it is off by default. It is not a sound generator: it processes the audio you send it, and it renders no files."
+    "Each of the five slots (Weapon, Ring, Amulet, Boots, Helm) holds one effect, such as drive, echo or reverb. Rarer gear sounds stronger and also makes the cultist stronger. Your sound changes only when you equip something. The fight can be heard too, through **Battle Sounds** (off by default). Bonecrawl processes the audio you send it and renders no files."
    ]
   },
   {
@@ -24,42 +44,102 @@
   },
   {
    "title": "How the sound flows",
-   "flow": ["Your track", "Weapon", "Ring", "Amulet", "Boots", "Helm", "Effect blend", "Output", "Ceiling limiter"],
+   "flow": [
+    "Your track",
+    "Weapon",
+    "Ring",
+    "Amulet",
+    "Boots",
+    "Helm",
+    "Effect blend",
+    "Output",
+    "Ceiling limiter"
+   ],
    "paras": [
-    "The five effects act together as one chain. Your track also drives the game: its loudness and its hits decide how many monsters arrive. The fight sounds are mixed in at the Battle Sounds level, placed in a stone room and made partly from your own track (bone clatter, growls, chimes for loot, coins).",
-    "If two slots hold the same effect, the stronger one wins and they do not add up. **Rest at Camp** is available only when no monster is in the room, and the button says so while the room is not clear. Nothing in the window is dimmed otherwise."
+    "The five effects act as one chain. Your track also drives the game: its loudness and hits decide how many monsters arrive. The fight sounds are mixed in at the Battle Sounds level, placed in a stone room and partly made from your own track.",
+    "If two slots hold the same effect, the stronger one wins; they do not add up. **Rest at Camp** works only when no monster is in the room, and the button says so while the room is not clear."
    ]
   },
   {
    "title": "The window",
    "paras": [
-    "**The scene** fills the top. Nothing in it needs clicking during the fight. At camp, three stalls can be clicked: the **merchant** sells a potion, the **chest** gambles for a gear piece (Uncommon or better, and your bag must be empty), and the **anvil** raises one worn piece by a rarity. Prices rise with the floor.",
-    "**Controls under the scene:** a row with your level and experience bar, the **gear row** (five slots and the bag, with tooltips that show each piece and its effect), a row with gold and health, the big **REST AT CAMP** button and a **POTION** button (heals half your health; the cultist also drinks one when low, and you carry at most five). Right-click a worn piece to reroll its effect and strength for gold.",
-    "**Top bar:** the preset chip, the **gear** button for the drawer and the **?** button for help. The footer shows the depth, your best depth, the kills and the output mode."
+    "**At camp,** three stalls can be clicked in the scene: the **merchant** sells a potion, the **chest** gambles for a gear piece (Uncommon or better; your bag must be empty) and the **anvil** raises one worn piece a rarity. Prices rise with the floor.",
+    "**Under the scene:** level and experience, the **gear row** (five slots and the bag; tooltips show each piece), gold and health, the big **REST AT CAMP** button and **POTION** (heals half; you carry five at most, and the cultist drinks one when low). Right-click a worn piece to reroll it for gold. The **gear** button in the top bar opens the drawer; **?** opens help."
    ]
   },
   {
    "title": "The controls",
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
     "rows": [
-     ["Weapon", "Drive, Crush, Ring or Stutter (Drive, 15 %)", "Weapons distort, bit-crush, ring-modulate or chop the track on the beat."],
-     ["Ring", "Echo, Reverse, Tremolo or Chorus (none)", "Rings add a synced echo, a backward glimpse, a synced tremolo or a doubled chorus."],
-     ["Amulet", "Reverb, Shimmer or Drown (none)", "Amulets add a room, an octave-up shimmer or an underwater wobble."],
-     ["Boots", "Wide, Pitch Up, Chorus or Tremolo (none)", "Boots widen the image, raise the pitch (+3, +5, +7 or +12 semitones, set by strength), double or tremble the track."],
-     ["Helm", "Muffle, Pitch Down or Crush (none)", "Helms close the top end, lower the pitch (−3 to −12 semitones) or crush."],
-     ["Amount (each slot)", "0–100 % (0; Weapon 15)", "How strong that piece's effect is. A gear piece's rarity sets the range it rolls in, from 15–35 % (Common) up to 70–100 % (Mythic)."],
-     ["Rarity (each slot)", "Common to Mythic (Common)", "Stored with the gear. Rarer gear also hits harder and takes more punishment."],
-     ["Effect", "0–100 % (100)", "How much of the gear's effect you hear. In the gear drawer."],
-     ["Battle Sounds", "0–100 % (0)", "Level of the fight sounds: swings, hits, deaths, loot, coins. At 0 the dungeon is silent. In the gear drawer."],
-     ["Output", "−24 to +12 dB (0)", "Output level. In the gear drawer."],
-     ["Ceiling", "−12 to 0 dB (−1)", "The most the output can reach (look-ahead limiter). In the gear drawer."],
-     ["Lock random", "On / off", "The shared repeatable-randomness switch. In the gear drawer."],
-     ["Rest at Camp", "On / off (off)", "Set by the big button. Camp heals you fast and opens the stalls. It is stored as a parameter, so it can be automated."]
-    }
+     [
+      "Weapon",
+      "Drive, Crush, Ring or Stutter (Drive, 15 %)",
+      "Weapons distort, bit-crush, ring-modulate or chop the track on the beat."
+     ],
+     [
+      "Ring",
+      "Echo, Reverse, Tremolo or Chorus (none)",
+      "Rings add a synced echo, a backward glimpse, a synced tremolo or a doubled chorus."
+     ],
+     [
+      "Amulet",
+      "Reverb, Shimmer or Drown (none)",
+      "Amulets add a room, an octave-up shimmer or an underwater wobble."
+     ],
+     [
+      "Boots",
+      "Wide, Pitch Up, Chorus or Tremolo (none)",
+      "Boots widen the image, raise the pitch (+3, +5, +7 or +12 semitones, set by strength), double or tremble the track."
+     ],
+     [
+      "Helm",
+      "Muffle, Pitch Down or Crush (none)",
+      "Helms close the top end, lower the pitch (−3 to −12 semitones) or crush."
+     ],
+     [
+      "Amount (each slot)",
+      "0–100 % (0; Weapon 15)",
+      "How strong that piece's effect is. A gear piece's rarity sets the range it rolls in, from 15–35 % (Common) up to 70–100 % (Mythic)."
+     ],
+     [
+      "Rarity (each slot)",
+      "Common to Mythic (Common)",
+      "Stored with the gear. Rarer gear also hits harder and takes more punishment."
+     ],
+     [
+      "Effect",
+      "0–100 % (100)",
+      "How much of the gear's effect you hear. In the gear drawer."
+     ],
+     [
+      "Battle Sounds",
+      "0–100 % (0)",
+      "Level of the fight sounds: swings, hits, deaths, loot, coins. At 0 the dungeon is silent. In the gear drawer."
+     ],
+     [
+      "Output",
+      "−24 to +12 dB (0)",
+      "Output level. In the gear drawer."
+     ],
+     [
+      "Ceiling",
+      "−12 to 0 dB (−1)",
+      "The most the output can reach (look-ahead limiter). In the gear drawer."
+     ],
+     [
+      "Rest at Camp",
+      "On / off (off)",
+      "Set by the big button. Camp heals you fast and opens the stalls. It is stored as a parameter."
+     ]
+    ]
    },
    "paras": [
-    "**The gear drawer** (the gear button) also holds the output options (Stereo, Binaural, 5.1, 7.1) and two buttons. **New Run** starts over. **Restore Run Progress** brings back the last saved run and gear if a project or preset change replaced them."
+    "**The gear drawer** (the gear button) holds Effect, Battle Sounds, Output, Ceiling, Lock random, the output options (Stereo, Binaural, 5.1, 7.1) and two buttons. **New Run** starts over. **Restore Run Progress** reloads the last automatic snapshot of your run and gear."
    ]
   },
   {
@@ -71,7 +151,6 @@
     "Want only the effect? Keep **Battle Sounds** at 0, the default. The preset **Silent Dungeon Crawl** is made for this.",
     "Wear a different effect in each slot. Two of the same do not stack, so variety sounds bigger than repeats.",
     "Upgrade at the anvil, or reroll a piece, when you like an effect but want it stronger or different.",
-    "Gear lasts. If you are only after one sound, equip it, then leave the game to run or rest at camp.",
     "Lower **Effect** to blend the gear with your dry track instead of turning the amounts down.",
     "Send louder, busier music to climb faster. A quiet track sends few monsters."
    ],
@@ -83,7 +162,7 @@
     "**Channels:** mono or stereo in, stereo, 5.1 or 7.1 out. The fight sounds are placed around the room in surround.",
     "**Latency:** reported to the host. It is the 1.5 ms look-ahead of the ceiling limiter.",
     "**CPU:** light. The sounds of the fight are made live and reuse your own track.",
-    "**Automation:** all gear, Effect, Rest, Battle Sounds, Output and Ceiling can be automated. Pitch and echo settings change in steps, not smoothly.",
+    "**Automation:** every gear parameter, Effect, Rest at Camp, Battle Sounds, Output and Ceiling are host parameters and can be automated. Pitch and echo settings change in steps, not smoothly.",
     "**Saved with the project:** the gear, the settings and the run (level, gold, depth, bag).",
     "**Licence:** free, no key needed."
    ]

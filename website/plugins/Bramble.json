@@ -28,9 +28,8 @@
   {
    "title": "What it is",
    "paras": [
-    "Bramble makes the sound of a bush for games and film. Your track is only a trigger: the bush makes the sound. Every leaf contact is a very short click through its own small resonance, scattered in time, many faint and a few clear. It is never filtered noise. Dry leaves crackle, grass blades swish, pine needles tick and reed stems knock.",
-    "On top of the leaves sit creaking branches and snapping twigs. There are three modes: **Sway** (the bush in the wind), **Brush Through** (someone pushing through) and **Impact** (something lands in it). The window is a small pixel clearing that reacts to the sound. Bramble also renders its own variations in the background, so you can drag finished files into your DAW.",
-    "You can drop in a short recording of real leaves. Its grains then replace the synthesised contacts."
+    "Bramble makes the sound of a bush for games and film. Your track is only a trigger: the bush makes the sound. Every leaf contact is a very short click through its own small resonance, scattered in time, many faint and a few clear. It is never filtered noise.",
+    "On top sit creaking branches and snapping twigs. The modes are **Sway** (the bush in the wind), **Brush Through** (someone pushing through) and **Impact** (something lands in it). Bramble renders its own variations in the background, so you can drag finished files into your DAW. You can also drop in a short recording of real leaves: its grains replace the synthesised contacts."
    ]
   },
   {
@@ -38,9 +37,8 @@
    "steps": [
     "Copy **Bramble.vst3** into C:\\Program Files\\Common Files\\VST3.",
     "Rescan plugins in your DAW.",
-    "Put Bramble on a stereo track. Mono also loads. It makes sound by itself, so the track can be empty. In Brush Through or Impact you can also feed it a footstep track as a trigger.",
-    "Pick a preset. **Garden Shrub** is the default; **Gentle Breeze** is a calm first test. Press play: in Sway mode the bush sways on its own.",
-    "Press the big button (**GUST** in Sway) or click the bush. Then try **Mode** and **Bush** in the two rows above the button.",
+    "Put Bramble on a stereo track. It makes sound by itself, so the track can be empty. In Brush Through or Impact you can feed it a footstep track as a trigger.",
+    "Pick **Gentle Breeze** and press play: in Sway mode the bush sways on its own. Press the big button (**GUST**) or click the bush.",
     "A moment after your last change, the box under the button says **DRAG 5 LOOPS**. Drag it onto a track to place all the files at once."
    ]
   },
@@ -56,14 +54,13 @@
     "Ceiling"
    ],
    "paras": [
-    "In Sway the wind runs by itself and the leaves and creaks follow its gusts. In Brush Through and Impact the bush is quiet until something sets it off: the big button, the **Rustle** switch (automate it to hit a spot in your song) or, with **Trigger: Input Hits**, every hit on the track. Brush Through and Impact are clean one-shots. The wind only blows in Sway.",
-    "The third row on the main screen follows the mode: **Wind** in Sway, **Force** in Brush Through, **Impact** in Impact."
+    "In Sway the wind runs by itself and the leaves and creaks follow its gusts. In Brush Through and Impact the bush is quiet until the big button, the **Rustle** switch (automate it) or, with **Trigger: Input Hits**, a hit on the track sets it off. The wind only blows in Sway."
    ]
   },
   {
    "title": "The controls",
    "paras": [
-    "**On the main screen:** the preset chip, the gear (opens the drawer; pages **Bush**, **Motion**, **Export**, **Output**) and the **?** help button. Under the scene: **Bush** and **Mode** (click the left or right half to step), a row that follows the mode (**Wind**, **Force** or **Impact**), **SEED** (Shift steps by 100), the big button and the export box. Rows after Seed are in the drawer."
+    "**On the main screen:** the preset chip, the gear (opens the drawer: **Bush**, **Motion**, **Export**, **Output**; it also has LOAD LEAVES, BUILT-IN, NEW SEED, RENDER AGAIN and SAVE ALL) and **?** help. Under the scene: **Bush** and **Mode** (click the left or right half to step), a row that follows the mode, **SEED**, the big button and the export box."
    ],
    "table": {
     "cols": [
@@ -81,11 +78,6 @@
       "Mode",
       "Sway · Brush Through · Impact (Sway)",
       "Wind in the bush, someone pushing through, or something landing in it."
-     ],
-     [
-      "Button",
-      "GUST · PUSH THROUGH · DROP IT",
-      "Sets the mode off now: a strong gust, a walk through, or a drop. Also: click the bush."
      ],
      [
       "Rustle",
@@ -110,22 +102,17 @@
      [
       "Snap",
       "0–100 % (30)",
-      "Twigs breaking. High values let a big branch go now and then, with a thump and a shower of leaves."
+      "Twigs breaking. High values let a big branch go now and then."
      ],
      [
       "Recording",
       "0–100 % (100)",
-      "With leaves loaded: how many contacts come from your recording."
+      "How many contacts come from your own leaf recording."
      ],
      [
       "Width · Distance",
       "0–100 % (70 · 15)",
       "How wide the bush sounds; right next to you, or across the clearing."
-     ],
-     [
-      "LOAD LEAVES · BUILT-IN",
-      "buttons",
-      "Choose a leaf recording, or go back to the synthesised leaves."
      ],
      [
       "Wind · Air",
@@ -153,11 +140,6 @@
       "How many files the export renders; the length of each Sway loop."
      ],
      [
-      "NEW SEED · RENDER AGAIN · SAVE ALL...",
-      "buttons",
-      "A random seed; render the set again; save all files into a folder."
-     ],
-     [
       "Dry · Output · Ceiling",
       "0–100 % (100) · −24 to +12 dB (0) · −12 to 0 dB (−1)",
       "Your own track's level; output level; highest live level (look-ahead limiter)."
@@ -173,26 +155,21 @@
   {
    "title": "Presets, export and tips",
    "paras": [
-    "There are 15 presets. Sway: **Garden Shrub** (the default), Gentle Breeze, Hedge in a Gale, Meadow Grass, Autumn Bramble, Pine in a Storm, Reed Bed. Brush Through: Sneaking Through, Running Through, Wading the Grass, Crunching Dead Brush, Footsteps in Leaves. Impact: Pinecone Drop, Rock Thrown In, Body in the Bushes.",
-    "**Export:** a moment after any change, Bramble renders every variation in the background as a stereo 24-bit WAV, at the engine's sample rate. Sway gives seamless loops of Loop Length seconds. The other modes give one-shots that run until the sound is quiet. Variation N uses seed + N − 1 and the file name carries its seed, so any variation can be made again. Right-click the box to save them into a folder, show the renders folder (%APPDATA%\\Audio Summoner\\Renders\\Bramble) or render again. Files you never dragged out or saved are deleted when the window closes."
+    "15 presets. Sway: **Garden Shrub** (default), Gentle Breeze, Hedge in a Gale, Meadow Grass, Autumn Bramble, Pine in a Storm, Reed Bed. Brush Through: Sneaking Through, Running Through, Wading the Grass, Crunching Dead Brush, Footsteps in Leaves. Impact: Pinecone Drop, Rock Thrown In, Body in the Bushes.",
+    "**Export:** a moment after any change, Bramble renders every variation in the background as a stereo 24-bit WAV. Sway gives seamless loops; the other modes give one-shots that run until quiet. Variation N uses seed + N − 1 and the file name carries its seed. Right-click the box to save into a folder, show the renders folder (%APPDATA%\\Audio Summoner\\Renders\\Bramble) or render again. Files never dragged out or saved are deleted when the window closes."
    ],
    "bullets": [
-    "Start with the **Bush** and a preset, then use **Amount**, **Leaf Size** and **Dryness** to fine-tune.",
     "For a footstep track, use Brush Through with **Trigger: Input Hits**, as the Footsteps in Leaves preset does. Lower **Sensitivity** if quiet steps are missed.",
-    "Raise **Distance** and lower **Width** for a bush across the clearing.",
-    "Drop in a short leaf recording (the window accepts audio files) and keep **Recording** at 100 % for the most realistic result.",
-    "For a game, leave Dry at 0 and drag the rendered loops out instead of recording the live output. Change **Seed** for another take."
+    "Raise **Distance** and lower **Width** for a bush across the clearing."
    ]
   },
   {
    "title": "Good to know",
    "bullets": [
-    "**Channels:** stereo output (5.1 and 7.1 also load). The input is optional and is used as a trigger and for the Dry level. The export is always stereo.",
-    "**Latency:** reported to the host (the limiter's look-ahead). The dry signal is delayed to match.",
-    "**CPU:** low to moderate. The export renders on a background thread and does not stop the live sound.",
-    "**Automation:** every control can be automated, including Rustle.",
-    "**Saved with the project:** all settings, the current preset and your leaf recording (up to 12 seconds).",
-    "**Licence:** free, no key needed."
+    "**Channels:** stereo output (5.1 and 7.1 also load). The input is optional: a trigger, and the Dry level. The export is always stereo.",
+    "**Latency:** reported to the host (the limiter's look-ahead); the dry signal is delayed to match. **CPU:** low to moderate; the export runs on a background thread.",
+    "**Automation:** every control, including Rustle.",
+    "**Saved with the project:** all settings, the preset and your leaf recording (up to 12 s). **Licence:** free, no key needed."
    ]
   }
  ],

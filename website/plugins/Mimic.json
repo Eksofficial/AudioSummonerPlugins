@@ -1,0 +1,110 @@
+{
+ "name": "Mimic",
+ "tagline": "Open chests, wear what you find: every item is an effect on your track, and some chests bite.",
+ "stats": [["15", "effect types"], ["6", "rarities"], ["4", "chests"], ["Free", "no key needed"]],
+ "caption": "Mimic with a Rare item worn from a Gilded chest",
+ "cover": { "motif": "fold", "seed": 56 },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Mimic is a small effect that plays like a loot game. You press **OPEN**, a chest trembles and bursts, and the item inside becomes the effect on your track. A Common item carries one gentle effect. A Mythic item carries four strong ones.",
+    "Each item has up to four **affixes**. An affix is one effect with an amount: Echo, Reverb, Pitch Up, Pitch Down, Crush, Drive, Muffle, Shimmer, Chorus, Tremolo, Stutter, Reverse, Drown, Wide or Ring. Items are rolled to stay mixable, and **Effect** sets how much of the item you hear. The window is small, with a pixel-art scene on top that reacts to the sound."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Mimic.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put Mimic as an insert on a stereo track or bus that has sound running through it: a loop, a voice, a pad. It is an effect, so it needs audio to work on. Stereo in, stereo out is the normal setup.",
+    "Start playback and press **OPEN**. Wait for the show: the chest trembles, then the fanfare plays over your track.",
+    "Listen to the item you now wear. Turn **Effect** down if it is too much. Press **+** in the stash row to keep the item, then open more chests."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": ["Your track", "Worn item + stash stack", "Effect mix", "Mimic bite", "Fanfare", "Output", "Ceiling limiter"],
+   "paras": [
+    "The worn item and any stacked stash items are merged into one effect chain. **Effect** blends that chain with your dry track. The fanfare (bells, rumble, coins) is added on top at the **Fanfare** level, with some room reverb. When a mimic is biting, your track is chewed in time with the host tempo until you beat it. Everything goes through **Output** and a look-ahead limiter at the **Ceiling**.",
+    "Echo is tempo-synced and follows the host tempo. If the stash is empty and no item is worn, Mimic passes your sound through unchanged."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "**On the main window:** the scene (the chest; click it when it is a mimic), two bars, the stash row, the OPEN button and a pity counter. A preset chip, a gear button for the settings drawer and a **?** help button sit at the top. The footer shows the preset and how many affix and rarity combinations you have found, out of 90."
+   ],
+   "table": {
+    "cols": ["Control", "Range (default)", "What it does"],
+    "rows": [
+     ["Effect", "0–100 % (100)", "How much of the worn item's effect you hear. 0 is your dry track."],
+     ["Fanfare", "0–100 % (70)", "Level of the chest sounds: rumble, creaks, bells, thump, shine and coins."],
+     ["OPEN", "button", "Opens a random chest. Ignored while a chest is still trembling or a mimic is biting."],
+     ["Stash row", "6 slots", "Kept items. **+** keeps what you wear. Click an item to stack it on what you wear, or take it off the stack. Drag to reorder. Right-click: stack, solo, wear or throw away. Click **STASH** to solo what you wear."],
+     ["Pity", "0–20", "Counts chests since your last Epic or better. At 20 the chest is guaranteed to hold an Epic or better."],
+     ["Output (drawer)", "−24 to +12 dB (0)", "Output level."],
+     ["Ceiling (drawer)", "−12 to 0 dB (−1)", "The most the output can reach (look-ahead limiter)."],
+     ["Lock random (drawer)", "on / off", "Makes the random parts of the sound (chewing, creaks, coins) repeat from the same start every time you play, so renders and bounces match."],
+     ["RESET (drawer)", "button", "Empties the stash, the pity counter and the found list, and takes off the worn item."]
+    ]
+   }
+  },
+  {
+   "title": "Chests, rarity and the stash",
+   "paras": [
+    "**Chests** are picked at random when you press OPEN, and each leans toward a family of effects. **Wooden** (most common): echoes, muffle, tremolo, drive, chorus, reverb, wide. **Iron**: crush, ring, stutter, drive, echo, muffle, tremolo. **Gilded**: shimmer, reverb, chorus, wide, pitch up, echo, drown, with better odds. **Cursed**: reverse, drown, pitch down, crush, ring, reverb, stutter. Cursed has bigger rewards and more mimics.",
+    "**Rarity** runs Common, Uncommon, Rare, Epic, Legendary, Mythic. Rarer items carry more affixes (one for Common, up to four for Mythic) and stronger amounts. The trembling is longer and the fanfare bigger the rarer the item is.",
+    "**Mimics:** sometimes the chest is a mimic and bites. Your track is chewed until you click the chest enough times. Then it gives up a Rare or better item. If you ignore it, it leaves after about 12 seconds and you get nothing.",
+    "**Stacking:** stacked stash items add their affixes on top of the worn item. Two of the same affix add up but never pass full strength. **Solo** plays one stash item alone, or the worn item alone, to compare them."
+   ]
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "Mimic has no factory presets. The item you wear *is* the sound. The worn item, the stack and the Effect, Fanfare, Output and Ceiling settings are saved with your project, and the stash, pity counter and found list are saved in the plugin state."
+   ],
+   "bullets": [
+    "Open chests while your track plays. You hear each item on the real material at once.",
+    "Press **+** on anything you like before the next OPEN. A new item replaces the worn one, and the old one goes to the stash if it was not empty.",
+    "Stack two or three stash items to build your own chain, then trim with **Effect**.",
+    "Use **Solo** to find out which item in a stack is doing what.",
+    "Turn **Fanfare** down to 0 for a quiet audition, or keep it up for the show.",
+    "Turn on **Lock random** before you bounce, so the render matches what you heard."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** the main output can be stereo, 5.1 or 7.1, with a mono, stereo, 5.1 or 7.1 input. The effect itself works on a stereo pair.",
+    "**Latency:** reported to the host. It is the look-ahead limiter only, so it is short.",
+    "**Tail:** the plugin tells the host to expect a tail of up to 8 seconds, for the echo, reverb and fanfare.",
+    "**CPU:** light to moderate. Pitch, Shimmer and Reverb items cost the most.",
+    "**Automation:** Effect, Fanfare, Output, Ceiling, the worn item (rarity, affixes, amounts, seed) and the stack amounts can be automated.",
+    "**Saved with the project:** the worn item, the stack, the stash, the pity counter and the found list.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Mimic is a small loot-game effect. Open chests, wear what you find, and each item becomes a chain of up to four effects on your track.",
+  "install": [
+   "Copy Mimic.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Mimic on a stereo track or bus that carries audio."
+  ],
+  "quickstart": [
+   "Start playback and press OPEN.",
+   "Listen to the item you now wear and set Effect to taste.",
+   "Press + in the stash row to keep an item.",
+   "Click stash items to stack them, or right-click to solo one.",
+   "If the chest is a mimic, click it until it gives up."
+  ],
+  "notes": [
+   "Free, no key needed. No factory presets: the item is the sound.",
+   "Four chests, six rarities, 15 effect types. Echo follows the host tempo.",
+   "Turn on Lock random in the drawer (gear button) before you bounce.",
+   "Reports a short latency to the host and asks for up to an 8 second tail."
+  ]
+ }
+}

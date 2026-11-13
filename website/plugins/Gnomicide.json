@@ -1,9 +1,29 @@
 {
  "name": "Gnomicide",
  "tagline": "A horde of tiny gnomes made of your sound: they chatter, repeat what you say, panic at your peaks, and sometimes get smashed.",
- "stats": [["1–200", "gnomes"], ["12", "presets"], ["5", "moods"], ["Free", "no key needed"]],
+ "stats": [
+  [
+   "1–200",
+   "gnomes"
+  ],
+  [
+   "12",
+   "presets"
+  ],
+  [
+   "5",
+   "moods"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
  "caption": "Gnomicide with the Garden Party preset",
- "cover": { "motif": "fold", "seed": 54 },
+ "cover": {
+  "motif": "fold",
+  "seed": 54
+ },
  "sections": [
   {
    "title": "What it is",
@@ -18,49 +38,127 @@
     "Copy **Gnomicide.vst3** into C:\\Program Files\\Common Files\\VST3.",
     "Rescan plugins in your DAW.",
     "Put Gnomicide as an insert on a mono or stereo track or bus. Speech, drums and music all work. The output is stereo (or 5.1 / 7.1 if the track is).",
-    "Pick **Garden Party** and play the track. The gnomes start talking over it.",
-    "Press **SMASH**, or right-click a gnome in the garden. Then click a gnome (left button) to make it happy.",
-    "Try **Parrot Gnomes** on a voice, and **Only Babble** on drums."
+    "Pick **Garden Party** and play the track. Press **SMASH**, or right-click a gnome. Click a gnome to make it happy.",
+    "Try **Parrot Gnomes** on a voice and **Only Babble** on drums."
    ]
   },
   {
    "title": "How the sound flows",
-   "flow": ["Your track", "Last 2.6 s kept", "Gnome grains", "Vowels + babble", "Mood + Mimic", "Smash + garden", "Mix", "Limiter"],
+   "flow": [
+    "Your track",
+    "Last 2.6 s kept",
+    "Gnome grains",
+    "Vowels + babble",
+    "Mood + Mimic",
+    "Smash + garden",
+    "Mix",
+    "Limiter"
+   ],
    "paras": [
     "Your track is listened to in mono and the last 2.6 seconds are kept. Each gnome takes pieces of it and plays them fast, with its own voice, pitch and place in the stereo field. **Mood** sets how they talk. Peaks and clicks can change the mood for a few seconds, then they settle back.",
-    "The gnomes go through a small garden (**Distance** sets how far away they are), then are mixed with your track and held under the **Ceiling** by a 1.5 ms look-ahead limiter. Nothing dims in this window. **Moods Change**, when off, keeps the mood fixed to the Mood setting."
+    "The gnomes go through a small garden (**Distance** sets how far away they are), are mixed with your track, and are held under the **Ceiling** by a 1.5 ms look-ahead limiter. Nothing dims in this window."
    ]
   },
   {
    "title": "The controls",
    "paras": [
-    "The window is 480 x 420. The garden is on top. Under it are four bars (Horde, React, Squeak, Mix) and the big **SMASH** button. The preset chip is at the top, then the gear (**\\***) for the settings drawer and **?** for a short help text."
+    "The window is 480 x 420: the garden on top, four bars (Horde, React, Squeak, Mix) and the big **SMASH** button. At the top are the preset chip, the gear button for the drawer and **?** for help.",
+    "**In the garden:** click a gnome to make it happy; right-click one to smash it. The three mushrooms scatter the gnomes. The footer shows the gnome count and the mood."
    ],
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
     "rows": [
-     ["Horde", "1–200 (40)", "How many gnomes, from one small friend to a stampede."],
-     ["React", "0–100 % (60)", "How easily peaks scare them. Only a sharp, sudden peak counts: about −1 dB at 1 %, −9 dB at 100 %. At 0 % nothing scares them. After a scare they ignore peaks for 1.2 s."],
-     ["Squeak", "0–100 % (60)", "How small they are: higher, thinner voices."],
-     ["Mix", "0–100 % (50)", "Your track against the gnomes. 50 % is both at full level, 0 % only your track, 100 % only the gnomes."],
-     ["SMASH", "button", "Drops a hammer on a random gnome: a squeak, the hit, shards, the gasps (a furious mob cheers), and last the hat lands with its little bell. Sometimes it survives and limps off."],
-     ["Chatter (drawer)", "0–100 % (70)", "How loud and busy the gnomes are."],
-     ["Mimic (drawer)", "0–100 % (60)", "How much they say what your track says: your last phrase, played back in pieces, tiny and very high."],
-     ["Babble (drawer)", "0–100 % (35)", "Your sound chopped into gnome talk, or gnome babble shaped by your sound. Best for drums and music."],
-     ["Moods Change (drawer)", "on / off (on)", "The mood follows events: peaks make them panic, a smash makes a big mob furious (a small one panics), clicking makes them happy, long silence makes them curious."],
-     ["Distance (drawer)", "0–100 % (30)", "Gnomes at your feet, or far across the garden: quieter, darker and more reverb."],
-     ["Smash Level (drawer)", "0–100 % (80)", "How loud the smash is."],
-     ["Output (drawer)", "−24–+12 dB (0)", "Output level."],
-     ["Ceiling (drawer)", "−12–0 dB (−1)", "The most the output can reach (look-ahead limiter)."],
-     ["Lock random (drawer)", "on / off (off)", "On: playing from the same point gives the same gnome talk every time."],
-     ["RESEED (drawer)", "button", "Rolls a new random seed, so the gnomes talk differently."],
-     ["Mood", "Curious, Mischief, Panic, Fury, Joy (Mischief)", "Their temper: Curious is slow and asking, Mischief giggles, Panic is fast and squeaky, Fury shouts, Joy cheers. Set by presets or host automation."],
-     ["Smash", "switch (off)", "Automate this switch to smash at the same spot every time. It smashes when it turns on."]
+     [
+      "Horde",
+      "1–200 (40)",
+      "How many gnomes, from one small friend to a stampede."
+     ],
+     [
+      "React",
+      "0–100 % (60)",
+      "How easily peaks scare them. Only a sharp, sudden peak counts: about −1 dB at 1 %, −9 dB at 100 %. At 0 % nothing scares them. After a scare they ignore peaks for 1.2 s."
+     ],
+     [
+      "Squeak",
+      "0–100 % (60)",
+      "How small they are: higher, thinner voices."
+     ],
+     [
+      "Mix",
+      "0–100 % (50)",
+      "Your track against the gnomes. 50 % is both at full level, 0 % only your track, 100 % only the gnomes."
+     ],
+     [
+      "SMASH",
+      "button",
+      "Drops a hammer on a random gnome: a squeak, the hit, shards, gasps, and last the hat lands with its little bell. Sometimes it survives."
+     ],
+     [
+      "Chatter (drawer)",
+      "0–100 % (70)",
+      "How loud and busy the gnomes are."
+     ],
+     [
+      "Mimic (drawer)",
+      "0–100 % (60)",
+      "How much they say what your track says: your last phrase, played back in pieces, tiny and very high."
+     ],
+     [
+      "Babble (drawer)",
+      "0–100 % (35)",
+      "Your sound chopped into gnome talk, or gnome babble shaped by your sound. Best for drums and music."
+     ],
+     [
+      "Moods Change (drawer)",
+      "on / off (on)",
+      "The mood follows events: peaks make them panic, a smash makes a big mob furious (a small one panics), clicking makes them happy, long silence makes them curious."
+     ],
+     [
+      "Distance (drawer)",
+      "0–100 % (30)",
+      "Gnomes at your feet, or far across the garden: quieter, darker and more reverb."
+     ],
+     [
+      "Smash Level (drawer)",
+      "0–100 % (80)",
+      "How loud the smash is."
+     ],
+     [
+      "Output (drawer)",
+      "−24–+12 dB (0)",
+      "Output level."
+     ],
+     [
+      "Ceiling (drawer)",
+      "−12–0 dB (−1)",
+      "The most the output can reach (look-ahead limiter)."
+     ],
+     [
+      "Lock random (drawer)",
+      "on / off (off)",
+      "On: playing from the same point gives the same gnome talk every time."
+     ],
+     [
+      "RESEED (drawer)",
+      "button",
+      "Rolls a new random seed, so the gnomes talk differently."
+     ],
+     [
+      "Mood",
+      "Curious, Mischief, Panic, Fury, Joy (Mischief)",
+      "Their temper: Curious is slow and asking, Mischief giggles, Panic is fast and squeaky, Fury shouts, Joy cheers. Set by presets or host automation."
+     ],
+     [
+      "Smash",
+      "switch (off)",
+      "Automate this switch to smash at the same spot every time. It smashes when it turns on."
+     ]
     ]
-   },
-   "paras": [
-    "**In the garden:** click a gnome to make it happy (a heart, a giggle, and the ones nearby cheer). Right-click a gnome to smash that one. The three mushrooms scatter the gnomes when clicked. The footer shows the gnome count and the current mood, and how many have been smashed."
-   ]
+   }
   },
   {
    "title": "Presets and tips",
@@ -72,8 +170,7 @@
     "For drums and music, raise **Babble**. Only Babble with Mix at 100 % gives gnome talk that follows your rhythm.",
     "Keep **React** moderate on dynamic material, or the gnomes will scatter all the time. Set it to 0 for a crowd that never panics.",
     "Raise **Distance** for a village far away, and lower **Mix** to hear them under your track.",
-    "Automate **Smash** on the beat you want it. With Lock random on, the same smash happens at the same place every time.",
-    "Turn on **Lock random** before you bounce, so a re-render matches what you heard."
+    "Automate **Smash** to hit the same spot every time. Turn on **Lock random** before you bounce."
    ]
   },
   {
@@ -82,11 +179,8 @@
     "**It plays live.** Gnomicide does not render a file. It processes the audio in real time as the track plays.",
     "**Channels:** mono or stereo in, stereo out. With a 5.1 or 7.1 track the gnomes are placed around you. Your track is listened to as a mono sum.",
     "**Latency:** about 1.5 ms (the limiter look-ahead), reported to the host. Bypass stays in time.",
-    "**CPU:** low to moderate. It grows a little with Horde.",
     "**Automation:** every setting can be automated, including the Smash switch.",
-    "**Saved with the project:** all settings, the current preset and the random seed. Lock random makes playback repeat.",
-    "**Tail:** about 5 seconds, so the host lets the last smash ring out.",
-    "**Licence:** free, no key needed."
+    "**Saved with the project:** all settings and the current preset. **Licence:** free, no key needed."
    ]
   }
  ],

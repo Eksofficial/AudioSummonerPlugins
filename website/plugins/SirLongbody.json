@@ -1,0 +1,211 @@
+{
+ "name": "SirLongbody",
+ "tagline": "Roll any sound out long or squeeze it short, and the pitch stays exactly where it was.",
+ "stats": [
+  [
+   "0.25–8×",
+   "stretch range"
+  ],
+  [
+   "30 s",
+   "longest capture"
+  ],
+  [
+   "16",
+   "presets, Init included"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Sir Longbody with the Four Dachshunds preset",
+ "cover": {
+  "motif": "siege",
+  "seed": 58
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Sir Longbody changes the length of a sound and keeps its pitch. A hit becomes a long rumble, a word becomes a slow groan, a pad becomes a frozen hall. You can also go the other way and squeeze a sound to a quarter of its length. It is the mirror image of Goblin Gate, which moves pitch and speed together.",
+    "It is a **cantrip**: it does not process your track live. It records a sound (or loads a file), renders the stretched version, plays it on request and lets you **drag the result into your DAW** as an audio file. The window is a pixel-art hall with a ball of dough, a rolling pin and an oven."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **SirLongbody.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put Sir Longbody as an insert on a mono or stereo track (or bus) that carries the sound you want to stretch. It only needs to hear the track while it records.",
+    "Pick the **Four Dachshunds (4x)** preset.",
+    "Press **ARM INPUT**, then play your track. The next sound is recorded; the button reads RECORDING while it does. Press it again to stop, or let it stop after a silence.",
+    "Click the **oven** to listen. The first time at a new setting the dough needs a moment to rise. Then **drag the scroll** (DRAG TO DAW) into an audio track."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your track",
+    "Record or load",
+    "Find the attacks",
+    "Stretch",
+    "Smear + Wag",
+    "Level + Ceiling",
+    "Oven / scroll"
+   ],
+   "paras": [
+    "The recording is kept in memory in stereo. Sir Longbody finds the attacks and keeps them at their own speed (Keep Attacks), then stretches what is held between them with a phase vocoder, using a long window for the lows and a short one for the highs. For a single clear voice or instrument it can switch to pitch-synchronous grains instead (Single Voice). The whole still comes out exactly Stretch times as long.",
+    "The oven and the dragged file are the same render. After a change the new version is made a moment later, and while it plays it slides in at the same place. The scroll reads NO SOUND until there is one and STRETCHING... while a new version is made."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Stretch",
+      "0.25–8× (2)",
+      "How long the sound becomes. The pitch never changes. Drag the rolling pin (it clicks onto 0.25, 0.5, 1, 2, 4 and 8× when close; hold Shift for fine steps), scroll over the scene (Shift: finer), or use the Stretch bar."
+     ],
+     [
+      "Smear",
+      "0–100 % (0)",
+      "From clean to ghostly. Scatters the phases and grain positions toward random, so long stretches turn washed out and floating."
+     ],
+     [
+      "Wag",
+      "0–100 % (0)",
+      "A speed wobble. The sound also sways left and right and swells a little, so you hear it on a held note. The pitch never moves."
+     ],
+     [
+      "ARM INPUT",
+      "button",
+      "Records the next sound from the track (stereo, up to 30 s). Press again to stop, or while it records to finish early."
+     ],
+     [
+      "Oven",
+      "click",
+      "Plays or stops the stretched sound. Needs a sound first."
+     ],
+     [
+      "DRAG TO DAW",
+      "button",
+      "Drag the stretched sound out as a stereo 24-bit WAV. Right-click to save a copy."
+     ]
+    ]
+   },
+   "paras": [
+    "**The drawer** (the * button in the top bar) holds the rest:"
+   ]
+  },
+  {
+   "title": "The drawer",
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Keep Attacks",
+      "0–100 % (100)",
+      "Drum hits, plucks and consonants play at their own speed, so only what is held between them is stretched. 0 stretches everything."
+     ],
+     [
+      "Single Voice",
+      "Auto / Off / Always (Auto)",
+      "Auto uses pitch-synchronous grains when the sound is one clear voice or instrument. Off never does. Always uses them on any sound."
+     ],
+     [
+      "Silence Stop",
+      "0.3–5 s (1.5)",
+      "While recording, how long a silence ends the capture. A capture also ends at 30 s."
+     ],
+     [
+      "Level",
+      "−24 to +12 dB (0)",
+      "Level of the stretched sound, in the dragged file too."
+     ],
+     [
+      "Track",
+      "0–100 % (100)",
+      "Your track passing through under the sound when you listen."
+     ],
+     [
+      "Ceiling",
+      "−12–0 dB (−0.3)",
+      "Maximum output level (look-ahead limiter), in the dragged file too. Presets leave it alone."
+     ],
+     [
+      "Lock random",
+      "off / on (off)",
+      "On: each time the host starts playing, the engine restarts from the same state."
+     ],
+     [
+      "LOAD FILE",
+      "button",
+      "Choose an audio file (wav, aif, flac, ogg, mp3, m4a) instead of recording."
+     ],
+     [
+      "FORGET",
+      "button",
+      "Throws the current sound away."
+     ]
+    ]
+   },
+   "paras": [
+    "You can also **drop a file on the hall**. It is kept exactly as it is (no trimming), so it lines up again in your DAW; a file longer than 30 s is cut to the first 30 s. A mono file plays on both sides. The footer shows the sound's name and its length before and after, for example 3.2 s > 12.8 s. The **?** button shows a short help."
+   ]
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are 16 presets: **Init** and 15 that set Stretch, and sometimes Smear, Wag, Keep Attacks or Single Voice. Among them: Squeeze (0.5x), Tight Squeeze (0.25x), Double Length (2x), Longest Boy (8x), Slow Voice (3x), Held Note (6x), Drum Stretch (2x), Ghost Hound (4x), Washed Out (8x), Frozen Cathedral, Tail Wag (2x) and Excited Hound (3x). You can save your own with the preset chip at the top."
+   ],
+   "bullets": [
+    "Stretch a **single hit** (a boom, a slam, a roar) to 3 to 8× for a long cinematic tail.",
+    "For drums and plucks keep **Keep Attacks** at 100 %. For pads and drones turn it to 0 and use **Smear**.",
+    "**Slow Voice** sets Single Voice to Always, which is the cleanest choice for one voice or one instrument.",
+    "Turn **Smear** up beyond 50 % at 4× or more for floating textures (Frozen Cathedral is the extreme)."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** mono, stereo, 5.1 or 7.1 in; stereo, 5.1 or 7.1 out. The sound is recorded and played in stereo, on the first two channels.",
+    "**Latency:** reported to the host. It is the limiter's look-ahead.",
+    "**CPU:** the stretch is rendered in the background, not in the audio thread. Long sounds at high settings can take a moment to render.",
+    "**Dragged files:** WAV, 24-bit stereo at the host sample rate, in %APPDATA%\\Audio Summoner\\Renders\\Sir Longbody. Files you never dragged are cleaned up (only the newest few are kept while the window is open); files you dragged are kept.",
+    "**Saved with the project:** all settings, the preset and the recorded or loaded sound itself. Parameters can be automated, but each change makes a new render.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Sir Longbody stretches or squeezes any sound, from a quarter to eight times its length, without changing its pitch. Record it from your track or load a file, then drag the result into your DAW.",
+  "install": [
+   "Copy SirLongbody.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Sir Longbody on a mono or stereo track that carries the sound."
+  ],
+  "quickstart": [
+   "Pick the Four Dachshunds (4x) preset.",
+   "Press ARM INPUT and play your track: the next sound is recorded (up to 30 s).",
+   "Click the oven to listen. Drag the rolling pin to change the length.",
+   "Drag the DRAG TO DAW scroll into an audio track."
+  ],
+  "notes": [
+   "Free, no key needed.",
+   "Smear makes long stretches ghostly; Wag sways the speed; Keep Attacks protects hits.",
+   "16 presets (Init plus 15). The recorded sound is saved with your project.",
+   "Dragged files are 24-bit stereo WAVs in %APPDATA%\\Audio Summoner\\Renders\\Sir Longbody."
+  ]
+ }
+}

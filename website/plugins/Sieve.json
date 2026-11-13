@@ -1,0 +1,207 @@
+{
+ "name": "Sieve",
+ "tagline": "An automatic cleaner: it finds what sticks out of the sound and moves only that.",
+ "stats": [
+  [
+   "24",
+   "bands plus narrow spots"
+  ],
+  [
+   "≈44 ms",
+   "delay, reported to the host"
+  ],
+  [
+   "11",
+   "presets, Sieve included"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Sieve with the default Sieve preset",
+ "cover": {
+  "motif": "meter",
+  "seed": 57
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Sieve is a live cleaner for one source or a small group: a vocal, a bass, a drum bus. It looks at the sound in 24 bands and in thousands of narrow spots, and turns down only what stands out from its surroundings: muddy humps in the low-mids, ringing resonances and sharp spikes higher up. Everything else is left alone.",
+    "It also sharpens attacks (**Punch**), lifts 1 to 4 kHz in proportion to how much it cleaned (**Presence**), and keeps the loudness the same as the input. **Heat** turns what was removed into thick, clean harmonics. Sieve is a small plugin (a *cantrip*): one window, three bars, one big button and a settings drawer."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Sieve.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put Sieve as an insert on a mono or stereo track or bus. It works best on a single source or a small group. Your DAW compensates its delay.",
+    "Pick **Show Me The Mud** and play the sound: you hear only what Sieve takes out. Move **Clean** and watch the picture; what hangs below the line is being removed.",
+    "Pick the **Sieve** preset (or switch **HEAR REMOVED** off), then set **Punch** and **Presence** to taste."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Input",
+    "Mid / side STFT",
+    "24 bands + spots",
+    "Find humps and spikes",
+    "Cut (Max Cut)",
+    "Punch + Presence",
+    "Heat",
+    "Match loudness",
+    "Limiter"
+   ],
+   "paras": [
+    "Sieve works in overlapping windows and sets a real gain for each narrow bin. It never changes phase, so it cannot comb. With every control at zero it passes the input, only delayed. Stereo is handled as mid and side with the same gain on both, so the image does not move.",
+    "A hump is a band louder than its neighbours 1.5 octaves either side; it is cut in about 40 ms and released over 0.25 s. A spike is a single spot above the local average, cut for as long as it sticks out."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "**On the window.** The picture has 24 columns from 20 Hz to 20 kHz. The dim column is the band's level. Orange below the line is being taken out; gold above it is being lifted. Three bars sit under the picture, with the big button and the Heat bar on the right. At the top: the preset chip, the **\\*** button (settings) and the **?** button (help). The foot reads \"Cleaning n %\" and \"Level match n dB\"."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Clean",
+      "0–100 % (70)",
+      "How much mud and harshness is taken out. Only what stands out from its surroundings is moved."
+     ],
+     [
+      "Punch",
+      "0–100 % (30)",
+      "Lifts a band when it suddenly gets louder and eases it as it dies away: sharper attacks, shorter tails."
+     ],
+     [
+      "Presence",
+      "0–100 % (35)",
+      "Lifts 1–4 kHz, more the more it has cleaned, so the sound comes forward without getting louder overall."
+     ],
+     [
+      "HEAR REMOVED",
+      "button (off)",
+      "Plays only what is being taken out. The best way to set Clean and Sensitivity."
+     ],
+     [
+      "Heat",
+      "0–100 % (0)",
+      "Takes what was removed (150 Hz–7 kHz), saturates it and adds it back. Past the point where cutting would turn dull, it gets thicker instead."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The settings drawer",
+   "paras": [
+    "Press **\\*** at the top. Two pages, **Tone** and **Output**."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Mono Below",
+      "0–200 Hz (90)",
+      "Everything below this pitch is made mono: a tighter low end and more room at the sides. 0 is off."
+     ],
+     [
+      "Narrow",
+      "0–100 % (20)",
+      "Narrows the stereo width of the muddy low-mids, in proportion to how muddy they are."
+     ],
+     [
+      "Max Cut",
+      "3–24 dB (10)",
+      "The most any one band or spot can be turned down. Low is natural; high is for effect, especially with Heat."
+     ],
+     [
+      "Sensitivity",
+      "0–100 % (50)",
+      "How easily it decides something is a problem. Low touches only obvious bumps and spikes."
+     ],
+     [
+      "Speed",
+      "0–100 % (50)",
+      "How fast it reacts. Slow is smooth and transparent; fast follows every change."
+     ],
+     [
+      "Match Loudness",
+      "on / off (on)",
+      "Keeps the A-weighted level of the output the same as the input."
+     ],
+     [
+      "Delta Solo",
+      "on / off (off)",
+      "Plays only what Sieve changes: output minus input, lined up in time. Unlike Hear Removed it includes Punch, Presence and Heat, not just the cuts."
+     ],
+     [
+      "Output",
+      "−24 to +12 dB (0)",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "−12 to 0 dB (−1)",
+      "The most the output can reach (look-ahead limiter)."
+     ]
+    ]
+   },
+   "note": "The drawer also ends with a Lock random switch shared by the whole Cantrip family; Sieve has nothing random to lock."
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are 11 presets: **Sieve** (the defaults), Light Polish, Unmuddy Bass, Tame Harshness, Vocal Forward, Drum Punch, Smaller Closer, Tight Mix Bus, Heat Wave, Extreme Debris and Show Me The Mud. Choosing a preset leaves **Ceiling** and **Delta Solo** where they are."
+   ],
+   "bullets": [
+    "Tune with **HEAR REMOVED** on. If you hear a voice or a note, not mud, lower Clean or Sensitivity.",
+    "For a bass or a kick, try **Unmuddy Bass**: more Mono Below and Narrow keep the low end centred and tight.",
+    "For a harsh vocal or cymbal, raise **Sensitivity** and keep **Max Cut** moderate. Slower Speed is more transparent.",
+    "For effect, raise **Heat** with **Max Cut** at 12 dB or more. Try **Heat Wave**, then **Extreme Debris**."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** mono or stereo on a track is the tested use. Sieve processes stereo as mid and side. Use mono or stereo.",
+    "**Latency:** about 2100 samples (44 ms at 48 kHz, 48 ms at 44.1 kHz), reported to the host. Not for monitoring while you record.",
+    "**Saved with the project:** all settings and the current preset, and the window size. The window can be dragged larger, up to three times.",
+    "**Licence:** free, no key needed. **CPU:** moderate. Every control can be automated."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Sieve is an automatic cleaner for one source or a small group. It finds muddy humps, ringing resonances and harsh spikes and moves only what stands out, then adds punch and presence at the same loudness.",
+  "install": [
+   "Copy Sieve.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Sieve on a mono or stereo track or bus."
+  ],
+  "quickstart": [
+   "Pick the Show Me The Mud preset and play the sound: you hear only what is taken out.",
+   "Move Clean and Sensitivity (in the drawer, press *) until it is mud, not music.",
+   "Switch HEAR REMOVED off and set Punch and Presence to taste.",
+   "Raise Heat for a thicker, more aggressive version."
+  ],
+  "notes": [
+   "Free, no key needed. Mono or stereo.",
+   "About 44 ms of delay at 48 kHz, reported to the host.",
+   "11 presets. Presets leave Ceiling and Delta Solo alone.",
+   "Delta Solo plays only what Sieve changes.",
+   "Not yet auditioned in a DAW; tune from listening."
+  ]
+ }
+}
