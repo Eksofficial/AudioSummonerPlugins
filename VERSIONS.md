@@ -62,9 +62,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.7.1 | | |
 | Hollow | 1.4.1 | | |
 | Pan71 | 1.2.4 | Sieve | 1.6.3 |
-| Conjure | 1.12.0 | | |
+| Conjure | 1.12.1 | | |
 
 ## Changelog
+
+### Conjure 1.12.1: Windows build fix (2026-11-13)
+- ConjureEditor.cpp: the delayed note-off in playNote and playLayer used a nested init-capture of `this` that MSVC reads as the outer lambda (errors C2440, C2119, C2660 in the Windows build). The inner lambda now reuses the outer SafePointer. No behaviour change.
 
 ### Masonry, Hollow, patch: label crowding fixed (2026-11-13)
 - Masonry: the twelve-knob strip's labels shrink to fit their slot (Exaggerate no longer cut off), and the echogram title no longer touches its legend row. Hollow: the Coupled Room sliders sit clear of the Chamber buttons. `FabUI.h` knob labels gained an opt-in minimum scale (other standalones unchanged). No sound change.

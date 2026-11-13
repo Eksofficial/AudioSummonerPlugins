@@ -1352,7 +1352,7 @@ namespace
             {
                 if (safe == nullptr) return;
                 proc.postEvent (2, (float) note, 100.0f);
-                juce::Timer::callAfterDelay (ms, [this, note, safe2 = juce::Component::SafePointer<Host> (this)] { if (safe2 != nullptr) proc.postEvent (3, (float) note); });
+                juce::Timer::callAfterDelay (ms, [note, safe] { if (safe != nullptr) safe->proc.postEvent (3, (float) note); });   // (the outer SafePointer is reused: MSVC reads `this` in a nested init-capture as the outer lambda)
             });
         }
         static constexpr int kSettleMs = 90;
@@ -1365,7 +1365,7 @@ namespace
             {
                 if (safe == nullptr) return;
                 proc.postEvent (41, (float) layer, (float) note);
-                juce::Timer::callAfterDelay (ms, [this, note, safe2 = juce::Component::SafePointer<Host> (this)] { if (safe2 != nullptr) proc.postEvent (3, (float) note); });
+                juce::Timer::callAfterDelay (ms, [note, safe] { if (safe != nullptr) safe->proc.postEvent (3, (float) note); });   // (the outer SafePointer is reused: MSVC reads `this` in a nested init-capture as the outer lambda)
             });
         }
 
