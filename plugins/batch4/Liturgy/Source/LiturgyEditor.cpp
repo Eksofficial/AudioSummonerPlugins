@@ -528,7 +528,7 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
 
     // ---- the row of six cards (74 px header and picture, dial = diameter + 46, rows 33, last row ends by 262)
     wideCard (0, "THE NOTE", "where it sings", art (0));
-    dial (0, pIntone, "Intone", 62);
+    dial (0, pIntone, "Intone", 46);
     row (0, pRoot);
     row (0, pOctave);
     row (0, pVoice, "Voice");
@@ -546,7 +546,7 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     button (0, "REROLL", [this] { proc.reroll(); })->setTooltip ("Draw new made-up syllables for the Cant.");
 
     wideCard (0, "THE METAL", "weight and ring", art (3));
-    dial (0, pMetal, "Metal", 62);
+    dial (0, pMetal, "Metal", 46);
     row (0, pDepth);
     row (0, pCrush);
     row (0, pMight);

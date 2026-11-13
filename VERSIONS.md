@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.5.3 |
 | Legion | 2.9.0 | Corruption | 1.6.2 |
 | Inferno | 1.6.0 | Congregation | 1.7.2 |
-| Liturgy | 1.6.0 | Ono | 1.5.2 |
+| Liturgy | 1.6.1 | Ono | 1.5.2 |
 | Harbinger | 1.13.0 | Grindstone | 1.5.2 |
 | | | Tongues | 1.5.2 |
 | | | Ouroboros | 1.7.0 |
@@ -65,6 +65,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.0 | | |
 
 ## Changelog
+
+### Liturgy 1.6.1: cards I and IV fit their fourth row (2026-11-13)
+- Found in a real render: Voice and Might sat under the card title because the Intone and Metal dials were too tall. Both dials are now the smaller size; sound unchanged.
 
 ### Conjure 1.12.0: no Rack, no Switches, no Kit mode (2026-11-13, not built or seen)
 - The RACK and SWITCH chips are gone (eleven chips now: four layers, then Spell, Evolve, Vary, Chain, Lanes, Mods, Render, in three rows like Conflux's plate). Their pages are no longer reachable; the engine code stays so old sessions still load, but a rack effect or switch override saved in an old session is not editable (the rack effects still sound).
