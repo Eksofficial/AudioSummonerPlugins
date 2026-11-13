@@ -1,0 +1,547 @@
+// Offline test for Apothecary - Mix (ApothecaryDsp.h, ApothecaryAnalysis.h, ApothecaryVerdict.h). No JUCE.
+// Build and run from the repo root:
+//   g++ -std=c++17 -O2 -I plugins/standalones/Apothecary/Source plugins/standalones/Apothecary/tests/apothecary_test.cpp -o apothecary_test && ./apothecary_test
+#include "ApothecaryDsp.h"
+#include "ApothecaryVerdict.h"
+
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <memory>
+#include <vector>
+
+using namespace apo;
+static int failures = 0;
+static const double FS = 48000.0;
+
+static void check (bool ok, const char* what, double got, const char* want)
+{
+    std::printf ("  [%s] %-58s %10.3f  (%s)\n", ok ? " ok " : "FAIL", what, got, want);
+    if (! ok) ++failures;
+}
+
+using Buf = std::vector<std::vector<float>>;
+static Buf makeBuf (int ch, size_t n) { return Buf ((size_t) ch, std::vector<float> (n, 0.0f)); }
+
+struct Rng { uint32_t s; explicit Rng (uint32_t seed) : s (seed * 2654435761u + 12345u) {} double u() { s = s * 1664525u + 1013904223u; return (s >> 8) * (1.0 / 8388608.0) - 1.0; } };
+
+// pink noise (Paul Kellet), roughly unit-free; the caller sets the level
+struct Pink
+{
+    Rng r; double b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    explicit Pink (uint32_t seed) : r (seed) {}
+    double next()
+    {
+        const double w = r.u();
+        b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.96900 * b2 + w * 0.1538520;
+        b3 = 0.86650 * b3 + w * 0.3104856; b4 = 0.55000 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.0168980;
+        const double o = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362; b6 = w * 0.115926;
+        return o * 0.11;
+    }
+};
+
+// "balanced" music-like bed: pink, high-passed at 30 Hz, a gentle 1-pole roll-off above 8 kHz
+struct Balanced
+{
+    Pink p; dsp::BQ hp; dsp::BQS hs; double lp = 0, a;
+    explicit Balanced (uint32_t seed) : p (seed), hp (dsp::highpass (FS, 30.0, 0.7071)), a (std::exp (-2 * dsp::kPi * 8000.0 / FS)) {}
+    double next() { const double x = hs.tick (hp, p.next()); lp = x + (lp - x) * a; return lp * 1.6; }
+};
+
+static double dynEnv (size_t i, uint32_t seed) // slow dynamics: phrases +-6 dB and some dips
+{
+    const double t = (double) i / FS;
+    return std::pow (10.0, (4.0 * std::sin (2 * dsp::kPi * 0.13 * t + seed) + 2.5 * std::sin (2 * dsp::kPi * 0.71 * t)) / 20.0);
+}
+
+static Buf stereoBed (double seconds, double gainDb, uint32_t seed, bool dynamics = true)
+{
+    const size_t n = (size_t) (seconds * FS);
+    Buf b = makeBuf (2, n);
+    Balanced a (seed), c (seed + 7), d (seed + 13);
+    const double g = std::pow (10.0, gainDb / 20.0);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const double e = dynamics ? dynEnv (i, seed) : 1.0, cm = c.next();
+        b[0][i] = (float) (g * e * (0.8 * a.next() + 0.6 * cm));
+        b[1][i] = (float) (g * e * (0.8 * d.next() + 0.6 * cm));
+    }
+    return b;
+}
+
+// a 5.1 / 7.1 film-like bed: correlated fronts, a speaking centre, quieter surrounds, an LFE
+static Buf surroundBed (int nCh, double seconds, uint32_t seed, double centreDb = -6.0, double lfeDb = -16.0)
+{
+    const size_t n = (size_t) (seconds * FS);
+    Buf b = makeBuf (nCh, n);
+    Balanced fl (seed), fr (seed + 1), fc (seed + 2), sl (seed + 3), sr (seed + 4), rl (seed + 5), rr (seed + 6);
+    Pink sp (seed + 9), lf (seed + 11);
+    dsp::BQ shp = dsp::highpass (FS, 300.0, 0.7071), slp = dsp::lowpass (FS, 3400.0, 0.7071), llp = dsp::lowpass (FS, 80.0, 0.7071);
+    dsp::BQS s1, s2, l1, l2;
+    const double gc = std::pow (10.0, centreDb / 20.0), gl = std::pow (10.0, lfeDb / 20.0), gs = std::pow (10.0, -8.0 / 20.0);
+    const double gb = std::pow (10.0, -14.0 / 20.0);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const double t = (double) i / FS, e = dynEnv (i, seed);
+        const double syl = std::pow (std::max (0.0, std::sin (2 * dsp::kPi * 3.7 * t)), 2.0) * (std::fmod (t, 2.3) < 1.9 ? 1.0 : 0.05);
+        const double cm = fc.next();
+        b[0][i] = (float) (gb * e * (0.8 * fl.next() + 0.6 * cm));
+        b[1][i] = (float) (gb * e * (0.8 * fr.next() + 0.6 * cm));
+        b[2][i] = (float) (gc * 2.5 * syl * s2.tick (slp, s1.tick (shp, sp.next())) * 3.0);
+        b[3][i] = (float) (gl * e * l2.tick (llp, l1.tick (llp, lf.next())) * 6.0);
+        b[4][i] = (float) (gb * gs * e * sl.next());
+        b[5][i] = (float) (gb * gs * e * sr.next());
+        if (nCh == 8) { b[6][i] = (float) (gb * gs * e * rl.next()); b[7][i] = (float) (gb * gs * e * rr.next()); }
+    }
+    return b;
+}
+
+static Buf bedFor (int nCh, double seconds, uint32_t seed, double gainDb = -14.0)
+{
+    if (nCh == 1) { Buf s = stereoBed (seconds, gainDb, seed); Buf m = makeBuf (1, s[0].size()); for (size_t i = 0; i < s[0].size(); ++i) m[0][i] = 0.7f * (s[0][i] + s[1][i]); return m; }
+    if (nCh == 2) return stereoBed (seconds, gainDb, seed);
+    return surroundBed (nCh, seconds, seed);
+}
+
+static void filterChannel (std::vector<float>& x, const dsp::BQ& c) { dsp::BQS s; for (auto& v : x) v = (float) s.tick (c, v); }
+
+// process in varying block sizes; returns false on NaN/inf
+static bool run (ApothecaryDsp& d, Buf& b, const float* params, size_t from = 0, size_t to = (size_t) -1, int block = 512)
+{
+    const int nCh = (int) b.size();
+    to = std::min (to, b[0].size());
+    std::vector<float*> p ((size_t) nCh);
+    size_t pos = from; int k = 0;
+    while (pos < to)
+    {
+        const int len = (int) std::min<size_t> (to - pos, (size_t) (block - (k++ % 4) * 61));
+        for (int c = 0; c < nCh; ++c) p[(size_t) c] = b[(size_t) c].data() + pos;
+        d.setParams (params);
+        d.process (p.data(), len);
+        pos += (size_t) len;
+    }
+    for (int c = 0; c < nCh; ++c) for (size_t i = from; i < to; ++i) if (! std::isfinite (b[(size_t) c][i])) return false;
+    return true;
+}
+
+// independent meters for checks
+static double integratedOf (const Buf& b, size_t from, size_t to)
+{
+    lm::Analyzer an; float w[kMaxCh]; lm::loudnessWeights (Layout::make ((int) b.size()), w);
+    an.prepare (FS, (int) b.size(), w, false);
+    std::vector<const float*> p (b.size());
+    for (size_t c = 0; c < b.size(); ++c) p[c] = b[c].data() + from;
+    an.process (p.data(), 0, (int) (to - from));
+    return an.integratedLufs();
+}
+static double maxTruePeakDb (const Buf& b, size_t from)
+{
+    lm::TruePeak tp; tp.prepare ((int) b.size());
+    float m = 0.0f;
+    for (size_t i = from; i < b[0].size(); ++i) for (size_t c = 0; c < b.size(); ++c) m = std::max (m, tp.push ((int) c, b[c][i]));
+    return 20.0 * std::log10 (std::max (1.0e-9f, m));
+}
+
+static void defaults (float* v) { defaultValues (v); }
+
+// ===========================================================================================
+static void testTable()
+{
+    std::printf ("Parameter table and presets\n");
+    bool ok = true;
+    for (int p = 0; p < kNumParams; ++p)
+    {
+        const auto& i = kParams[p];
+        if (! (i.lo < i.hi) || i.def < i.lo || i.def > i.hi || ! i.help || ! i.help[0]) ok = false;
+        for (int q = 0; q < p; ++q) if (std::strcmp (kParams[q].id, i.id) == 0) ok = false;
+    }
+    check (ok, "ids unique, defaults in range, help text everywhere", kNumParams, "params");
+    bool pok = true;
+    for (int i = 0; i < kNumPresets; ++i)
+        for (int k = 0; k < kPresets[i].n; ++k)
+        {
+            const auto& e = kPresets[i].v[k];
+            if (e.p < 0 || e.p >= kNumParams || e.v < kParams[e.p].lo || e.v > kParams[e.p].hi) pok = false;
+            for (int j = 0; j < k; ++j) if (kPresets[i].v[j].p == e.p) pok = false;
+        }
+    for (int i = 0; i < kNumPresets; ++i) for (int k = kPresets[i].n; k < 28; ++k) if (kPresets[i].v[k].p != 0 || kPresets[i].v[k].v != 0) pok = false;
+    check (pok && kNumPresets >= 16, "presets: values in range, no duplicates, counts right", kNumPresets, ">= 16");
+}
+
+static void testTransparencyAndLatency()
+{
+    std::printf ("Default transparency, latency, NaN (1 / 2 / 6 / 8 channels)\n");
+    float v[kNumParams]; defaults (v);
+    int lat0 = -1;
+    for (int nCh : { 1, 2, 6, 8 })
+    {
+        auto d = std::make_unique<ApothecaryDsp>();
+        d->prepare (FS, nCh);
+        const int D = d->getLatencySamples();
+        if (lat0 < 0) lat0 = D;
+        Buf in = bedFor (nCh, 4.0, 3, -10.0);
+        Buf out = in;
+        const bool fin = run (*d, out, v);
+        size_t diff = 0;
+        for (int c = 0; c < nCh; ++c) for (size_t i = (size_t) D; i < in[0].size(); ++i) if (out[(size_t) c][i] != in[(size_t) c][i - (size_t) D]) ++diff;
+        char what[96]; std::snprintf (what, sizeof what, "%d ch: output == input delayed %d samples, bit for bit", nCh, D);
+        check (diff == 0 && fin, what, (double) diff, "differing samples = 0");
+        check (D == lat0, "  latency the same for every layout", D, "samples");
+    }
+    // latency constant over every preset and over toggling the Spec Master
+    auto d = std::make_unique<ApothecaryDsp>(); d->prepare (FS, 8);
+    const int D = d->getLatencySamples();
+    bool same = true;
+    for (int i = 0; i < kNumPresets; ++i) { float pv[kNumParams]; presetValues (i, nullptr, pv); d->setParams (pv); if (d->getLatencySamples() != D) same = false; }
+    check (same, "latency constant over presets (ms)", D * 1000.0 / FS, "3.6 ms at 48 kHz");
+}
+
+static void testPresetsAllLayouts()
+{
+    std::printf ("Every preset on every layout: NaN, level, determinism\n");
+    for (int nCh : { 1, 2, 6, 8 })
+    {
+        int bad = 0; double worstLvl = 0.0; int nonDet = 0;
+        for (int i = 0; i < kNumPresets; ++i)
+        {
+            float pv[kNumParams]; presetValues (i, nullptr, pv);
+            Buf in = bedFor (nCh, 6.0, 5, -16.0);
+            Buf a = in, b = in;
+            auto d1 = std::make_unique<ApothecaryDsp>(); d1->prepare (FS, nCh);
+            auto d2 = std::make_unique<ApothecaryDsp>(); d2->prepare (FS, nCh);
+            if (! run (*d1, a, pv)) ++bad;
+            run (*d2, b, pv, 0, (size_t) -1, 333);
+            for (int c = 0; c < nCh; ++c) if (std::memcmp (a[(size_t) c].data(), b[(size_t) c].data(), a[0].size() * 4) != 0) { ++nonDet; break; }
+            const double li = integratedOf (in, 48000, in[0].size()), lo = integratedOf (a, 48000, a[0].size());
+            if (std::fabs (lo - li) > std::fabs (worstLvl) && pv[pSpecOn] < 0.5f) worstLvl = lo - li;
+            if (pv[pSpecOn] > 0.5f && std::fabs (lo - pv[pTarget]) > 3.0) { std::printf ("    %s: %.1f LUFS vs target %.1f (short clip)\n", kPresets[i].name, lo, pv[pTarget]); }
+        }
+        char w1[80]; std::snprintf (w1, sizeof w1, "%d ch: all %d presets finite", nCh, kNumPresets);
+        check (bad == 0, w1, bad, "0 bad");
+        std::snprintf (w1, sizeof w1, "%d ch: same output for different block sizes", nCh);
+        check (nonDet == 0, w1, nonDet, "0 differ");
+        std::snprintf (w1, sizeof w1, "%d ch: worst loudness change, non-spec presets (LU)", nCh);
+        check (std::fabs (worstLvl) < 4.0, w1, worstLvl, "|x| < 4");
+    }
+}
+
+static void testCpu()
+{
+    std::printf ("CPU (7.1, 48 kHz, 512-sample blocks)\n");
+    float pv[kNumParams]; defaults (pv);
+    pv[pWeight] = 50; pv[pAir] = 50; pv[pDepth] = 50; pv[pPunch] = 50; pv[pRumbleHp] = 30; pv[pTilt] = 1;
+    pv[pGlueRatio] = 2; pv[pGlueLink] = 60; pv[pFrontWidth] = 120; pv[pSurWidth] = 90; pv[pSurBalance] = 1; pv[pMonoBass] = 100;
+    pv[pDlgLift] = 60; pv[pLfeLowpass] = 120; pv[pBassRedirect] = 80; pv[pLfeLimit] = 1; pv[pSpecOn] = 1; pv[pTarget] = -16;
+    for (int g = 0; g < kNumGroups; ++g) { pv[gp (g, gfLowDb)] = 1; pv[gp (g, gfB1Db)] = -2; pv[gp (g, gfB2Db)] = -1; pv[gp (g, gfHighDb)] = 1; }
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        float v[kNumParams]; if (pass == 0) defaults (v); else std::memcpy (v, pv, sizeof v);
+        Buf b = surroundBed (8, 20.0, 9);
+        auto d = std::make_unique<ApothecaryDsp>(); d->prepare (FS, 8);
+        const auto t0 = std::chrono::steady_clock::now();
+        run (*d, b, v, 0, (size_t) -1, 512);
+        const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+        const double pct = 100.0 * s / 20.0;
+        check (pct < 10.0, pass == 0 ? "defaults (analysis only): % of one core" : "everything on: % of one core", pct, "< 10 %");
+    }
+}
+
+static void testBypass()
+{
+    std::printf ("Bypass (click-free, exact once settled)\n");
+    float pv[kNumParams]; presetValues (8, nullptr, pv); // Weight and Air
+    pv[pGlueRatio] = 3; pv[pOutput] = 6; // make the wet clearly different
+    auto d = std::make_unique<ApothecaryDsp>(); d->prepare (FS, 2);
+    const int D = d->getLatencySamples();
+    Buf in = stereoBed (6.0, -18.0, 4, false);
+    Buf out = in;
+    const size_t sw = (size_t) (3.0 * FS);
+    run (*d, out, pv, 0, sw);
+    pv[pBypass] = 1;
+    run (*d, out, pv, sw, out[0].size());
+    size_t diff = 0;
+    for (int c = 0; c < 2; ++c) for (size_t i = sw + (size_t) (0.03 * FS); i < out[0].size(); ++i) if (out[(size_t) c][i] != in[(size_t) c][i - (size_t) D]) ++diff;
+    check (diff == 0, "bypassed: output == delayed input after 30 ms", (double) diff, "0 differ");
+    // click: biggest step around the switch vs the biggest step elsewhere
+    double stepSw = 0, stepAll = 0;
+    for (size_t i = 1; i < out[0].size(); ++i)
+    {
+        const double s = std::fabs (out[0][i] - out[0][i - 1]);
+        if (i > sw - 200 && i < sw + 2000) stepSw = std::max (stepSw, s); else stepAll = std::max (stepAll, s);
+    }
+    check (stepSw <= 1.2 * stepAll, "largest step at the switch / largest elsewhere", stepSw / stepAll, "<= 1.2");
+}
+
+static void testSpecMaster()
+{
+    std::printf ("Spec Master: lands on every target, never over the TP ceiling (60 s pink with dynamics)\n");
+    for (int si = 0; si < kNumSpecs; ++si)
+        for (int nCh : { 2, 6 })
+            for (double inDb : { -32.0, -8.0 })
+            {
+                float pv[kNumParams]; defaults (pv);
+                const Spec& s = kSpecs[si];
+                pv[pSpecOn] = 1; pv[pSpec] = (float) si; pv[pTarget] = si == kSpecCustom ? -20.0f : s.target;
+                pv[pCeiling] = s.ceiling; pv[pMaxLra] = s.maxLra; pv[pSpecLfeCeil] = s.lfeCeiling;
+                Buf b = nCh == 2 ? stereoBed (60.0, inDb, 21) : surroundBed (6, 60.0, 21);
+                if (nCh == 6) { const double g = std::pow (10.0, (inDb + 14.0) / 20.0); for (auto& c : b) for (auto& x : c) x = (float) (x * g); }
+                auto d = std::make_unique<ApothecaryDsp>(); d->prepare (FS, nCh);
+                run (*d, b, pv);
+                const double I = integratedOf (b, (size_t) (30 * FS), b[0].size());
+                const double tp = maxTruePeakDb (b, 0);
+                Analysis a; d->readAnalysis (a);
+                char w[120];
+                std::snprintf (w, sizeof w, "%-26s %dch in %+3.0f: I(last 30 s) - target", s.name, nCh, inDb);
+                const bool met = a.spec.headroomNeededDb <= 0.0f && ! a.spec.riderAtLimit;
+                check (! met || std::fabs (I - pv[pTarget]) <= 1.0, w, I - pv[pTarget], met ? "+-1 LU" : "not met: reported");
+                if (! met) std::printf ("        reported: needs %.1f dB headroom, rider at limit %d, rider %+.1f dB\n", a.spec.headroomNeededDb, (int) a.spec.riderAtLimit, a.spec.riderGainDb);
+                std::snprintf (w, sizeof w, "  max true peak - ceiling (dB)");
+                check (tp <= pv[pCeiling] + 1.0e-3, w, tp - pv[pCeiling], "<= 0");
+            }
+    // an impossible target is reported
+    {
+        float pv[kNumParams]; defaults (pv);
+        pv[pSpecOn] = 1; pv[pSpec] = kSpecCustom; pv[pTarget] = -6; pv[pCeiling] = -3;
+        Buf b = stereoBed (40.0, -14.0, 22);
+        auto d = std::make_unique<ApothecaryDsp>(); d->prepare (FS, 2);
+        run (*d, b, pv);
+        Analysis a; d->readAnalysis (a);
+        check (a.spec.headroomNeededDb > 1.0f, "-6 LUFS under -3 dBTP: 'needs N dB more headroom'", a.spec.headroomNeededDb, "> 1 dB");
+        check (maxTruePeakDb (b, 0) <= -3.0 + 1.0e-3, "  and still under the ceiling", maxTruePeakDb (b, 0), "<= -3");
+    }
+}
+
+static void testMacros()
+{
+    std::printf ("Macros: same loudness at 100 %% (+-1 LU)\n");
+    for (int nCh : { 2, 6 })
+        for (int m = -1; m < 4; ++m)
+        {
+            float pv[kNumParams]; defaults (pv);
+            if (m < 0) { pv[pWeight] = pv[pAir] = pv[pDepth] = pv[pPunch] = 100; }
+            else pv[pWeight + m] = 100;
+            Buf in = bedFor (nCh, 20.0, 31, -18.0);
+            Buf out = in;
+            auto d = std::make_unique<ApothecaryDsp>(); d->prepare (FS, nCh);
+            const bool fin = run (*d, out, pv);
+            const double li = integratedOf (in, (size_t) (3 * FS), in[0].size()), lo = integratedOf (out, (size_t) (3 * FS), out[0].size());
+            // and it does something
+            double diff = 0, ref = 0;
+            const int D = d->getLatencySamples();
+            for (size_t i = (size_t) (3 * FS); i < in[0].size(); ++i) { const double e = out[0][i] - in[0][i - (size_t) D]; diff += e * e; ref += (double) in[0][i] * in[0][i]; }
+            char w[96]; std::snprintf (w, sizeof w, "%d ch %-6s 100 %%: loudness change (LU); change energy %.0f dB", nCh, m < 0 ? "all" : kParams[pWeight + m].name, 10 * std::log10 (diff / ref + 1e-12));
+            check (fin && std::fabs (lo - li) <= 1.0 && diff / ref > 1.0e-4, w, lo - li, "+-1, and audible");
+        }
+}
+
+// ---- doctor ---------------------------------------------------------------------------------
+struct DoctorRun
+{
+    std::unique_ptr<ApothecaryDsp> d = std::make_unique<ApothecaryDsp>();
+    VerdictTracker vt;
+    Analysis a;
+    float pv[kNumParams];
+    explicit DoctorRun (int nCh) { d->prepare (FS, nCh); defaults (pv); }
+    // runs the buffer in 100 ms steps, updating the verdict
+    const Verdict& play (Buf& b, size_t from, size_t to)
+    {
+        const size_t step = (size_t) (0.1 * FS);
+        for (size_t p = from; p < to; p += step)
+        {
+            run (*d, b, pv, p, std::min (to, p + step));
+            d->readAnalysis (a);
+            vt.update (a, pv, 0.1);
+        }
+        return vt.current();
+    }
+    const Issue* find (int kind) const { const Verdict& v = vt.current(); for (int i = 0; i < v.n; ++i) if (v.issue[i].kind == kind) return &v.issue[i]; return nullptr; }
+    void apply (const Issue& is) { for (int k = 0; k < is.fix.n; ++k) pv[is.fix.ch[k].param] = is.fix.ch[k].value; vt.fixApplied (is.kind); }
+};
+
+static float issueMeasure (const Analysis& a, int kind)
+{
+    switch (kind)
+    {
+        case kIssueMud: return a.post.bandDevDb[bMud];
+        case kIssueHarsh: return a.post.bandDevDb[bHarsh];
+        case kIssueSibilance: return a.post.bandDevDb[bSibilance];
+        case kIssueFoldCancel: return -a.post.foldStereoDb;
+        case kIssueMonoCollapse: return -a.post.foldMonoDb;
+        case kIssueLfeHot: return a.post.lfeVsMainsDb;
+        case kIssueLfeHighs: return a.post.lfeHighDb;
+        case kIssueDialogue: return -a.post.dialogueDb;
+        case kIssueDc: return a.post.dcDb;
+        case kIssueRumble: return a.post.bandDevDb[bRumble];
+        case kIssueOvers: return a.post.truePeakDb;
+        case kIssueBoom: return std::max (a.post.bandDevDb[bSub], a.post.bandDevDb[bBass]);
+        default: return 0.0f;
+    }
+}
+
+static void printVerdict (const Verdict& v)
+{
+    std::printf ("      -> %s", v.headline);
+    for (int i = 0; i < v.n; ++i) std::printf (" | %s (sev %.1f%s%s)", v.issue[i].text, v.issue[i].severity, v.issue[i].hasFix ? ", fix: " : "", v.issue[i].hasFix ? v.issue[i].fix.label : "");
+    std::printf ("\n");
+}
+
+static void doctorCase (const char* name, int nCh, Buf b, int kind, bool fixExpected = true)
+{
+    DoctorRun r (nCh);
+    const size_t half = b[0].size() / 2;
+    const Verdict v1 = r.play (b, 0, half);
+    const Issue* is = r.find (kind);
+    char w[110]; std::snprintf (w, sizeof w, "%s: '%s' found (severity)", name, kRules[kind].name);
+    check (is != nullptr, w, is ? is->severity : 0.0, "listed");
+    printVerdict (v1);
+    if (! is) return;
+    const float before = issueMeasure (r.a, kind);
+    if (! is->hasFix) { check (! fixExpected, "  no automatic fix offered", 0, fixExpected ? "expected one" : "as designed"); return; }
+    const Issue copy = *is;
+    r.apply (copy);
+    r.apply (copy); // idempotent: twice is the same as once
+    const Verdict& v2 = r.play (b, half, b[0].size());
+    const float after = issueMeasure (r.a, kind);
+    std::snprintf (w, sizeof w, "  after '%s': measure %.1f -> %.1f, still listed", copy.fix.label, before, after);
+    const bool better = (kind == kIssueDc || kind == kIssueOvers || kind == kIssueLfeHighs || kind == kIssueLfeHot) ? after < before - 3.0f : after < before - 1.0f;
+    check (better && r.find (kind) == nullptr, w, r.find (kind) ? 1 : 0, "measure better, 0 = gone");
+    printVerdict (v2);
+}
+
+static void testDoctor()
+{
+    std::printf ("Doctor: verdicts on synthetic problems, fixes reduce them\n");
+    const double S = 24.0;
+    // well balanced
+    for (int nCh : { 2, 6, 8 })
+    {
+        DoctorRun r (nCh);
+        Buf b = nCh == 2 ? stereoBed (S, -14.0, 41) : surroundBed (nCh, S, 41);
+        const Verdict& v = r.play (b, 0, b[0].size());
+        char w[80]; std::snprintf (w, sizeof w, "%d ch well-balanced bed: ALL CLEAR (level)", nCh);
+        check (v.level == 0 && ! v.listening, w, v.level, "0");
+        printVerdict (v);
+        if (nCh == 6)
+        {
+            std::printf ("      bands dev:"); for (int k = 0; k < kNumBands; ++k) std::printf (" %+.1f", r.a.post.bandDevDb[k]);
+            std::printf ("  dlg %+.1f lfe %+.1f lfeHi %.1f foldS %.1f foldM %.1f crest %.1f\n", r.a.post.dialogueDb, r.a.post.lfeVsMainsDb, r.a.post.lfeHighDb, r.a.post.foldStereoDb, r.a.post.foldMonoDb, r.a.post.crestDb);
+        }
+    }
+    // flicker: the verdict must not change on a steady signal
+    {
+        DoctorRun r (2);
+        Buf b = stereoBed (30.0, -14.0, 42);
+        filterChannel (b[0], dsp::peaking (FS, 250, 1.0, 6.0)); filterChannel (b[1], dsp::peaking (FS, 250, 1.0, 6.0));
+        int changes = 0, last = -1;
+        const size_t step = (size_t) (0.1 * FS);
+        for (size_t p = 0; p < b[0].size(); p += step)
+        {
+            r.play (b, p, std::min (b[0].size(), p + step));
+            const int sig = r.vt.current().level * 100 + r.vt.current().n;
+            if (p > 10 * FS && sig != last && last >= 0) ++changes;
+            if (p > 10 * FS) last = sig;
+        }
+        check (changes == 0, "borderline mud (+6 dB bell): verdict changes after 10 s", changes, "0");
+    }
+    auto bell = [] (Buf b, double f, double q, double db) { for (auto& c : b) filterChannel (c, dsp::peaking (FS, f, q, db)); return b; };
+    doctorCase ("muddy stereo", 2, bell (stereoBed (S, -14.0, 43), 250, 1.0, 10.0), kIssueMud);
+    doctorCase ("harsh stereo", 2, bell (stereoBed (S, -14.0, 44), 3500, 1.2, 10.0), kIssueHarsh);
+    doctorCase ("sibilant stereo", 2, bell (stereoBed (S, -14.0, 45), 7000, 2.0, 13.0), kIssueSibilance);
+    {
+        Buf b = stereoBed (S, -14.0, 46);
+        for (auto& c : b) for (auto& x : c) x += 0.02f;
+        doctorCase ("DC offset (+0.02)", 2, b, kIssueDc);
+    }
+    {
+        Buf b = stereoBed (S, -14.0, 47);
+        Pink rr (99); dsp::BQ lp = dsp::lowpass (FS, 22, 0.7071); dsp::BQS s1, s2;
+        for (size_t i = 0; i < b[0].size(); ++i) { const float r = (float) (s2.tick (lp, s1.tick (lp, rr.next())) * 6.0); b[0][i] += r; b[1][i] += r; }
+        doctorCase ("rumble", 2, b, kIssueRumble);
+    }
+    {
+        Buf b = stereoBed (S, -14.0, 48);
+        for (auto& c : b) for (auto& x : c) { x *= 5.0f; x = std::max (-0.5f, std::min (0.5f, x)); }
+        DoctorRun r (2);
+        r.play (b, 0, b[0].size());
+        const Issue* is = r.find (kIssueInputClipped);
+        check (is != nullptr && is->level == 2, "clipped input: 'Input clipped' is a problem (flat tops/s)", r.a.pre.flatTopsPerSec, "listed, level 2");
+        printVerdict (r.vt.current());
+    }
+    {
+        Buf b = stereoBed (S, -6.0, 49); // hot: true-peak overs
+        for (auto& c : b) for (auto& x : c) x *= 1.6f;
+        doctorCase ("overs (peaks over 0 dBTP)", 2, b, kIssueOvers);
+    }
+    {
+        Buf b = surroundBed (6, S, 50);
+        for (size_t i = 0; i < b[0].size(); ++i) { b[4][i] = -b[0][i]; b[5][i] = -b[1][i]; }
+        doctorCase ("5.1 anti-phase surrounds", 6, b, kIssueFoldCancel);
+    }
+    {
+        Buf b = surroundBed (8, S, 51);
+        for (size_t i = 0; i < b[0].size(); ++i) { b[6][i] = -0.9f * b[0][i]; b[7][i] = -0.9f * b[1][i]; }
+        doctorCase ("7.1 anti-phase rears", 8, b, kIssueFoldCancel);
+    }
+    {
+        Buf b = stereoBed (S, -14.0, 52);
+        dsp::BQ lp = dsp::lowpass (FS, 120, 0.7071); dsp::BQS s0, s1;
+        for (size_t i = 0; i < b[0].size(); ++i) { const double lo = s0.tick (lp, b[0][i]) - s1.tick (lp, b[1][i]); (void) lo; }
+        // bass in anti-phase between L and R
+        Balanced bs (77); dsp::BQS q1, q2;
+        for (size_t i = 0; i < b[0].size(); ++i) { const float x = (float) (q2.tick (lp, q1.tick (lp, bs.next())) * 2.5 * 0.2); b[0][i] = 0.3f * b[0][i] + x; b[1][i] = 0.3f * b[1][i] - x; }
+        doctorCase ("stereo bass in anti-phase", 2, b, kIssueMonoCollapse);
+    }
+    doctorCase ("5.1 hot LFE", 6, surroundBed (6, S, 53, -6.0, 2.0), kIssueLfeHot);
+    {
+        Buf b = surroundBed (6, S, 54);
+        Pink wn (5); for (size_t i = 0; i < b[0].size(); ++i) b[3][i] = (float) (wn.next() * 0.25);
+        doctorCase ("5.1 full-range LFE", 6, b, kIssueLfeHighs);
+    }
+    doctorCase ("5.1 buried centre", 6, surroundBed (6, S, 55, -30.0), kIssueDialogue);
+}
+
+static void testAuto()
+{
+    std::printf ("Auto doctor: off by default changes nothing; on, bounded steps\n");
+    float pv[kNumParams]; defaults (pv);
+    check (pv[pAuto] == 0.0f, "auto is off by default", pv[pAuto], "0");
+    DoctorRun r (2);
+    Buf b = stereoBed (60.0, -14.0, 61);
+    for (auto& c : b) filterChannel (c, dsp::peaking (FS, 250, 1.0, 10.0));
+    const size_t step = (size_t) (0.1 * FS);
+    float worstStep = 0.0f; int steps = 0;
+    for (size_t p = 0, k = 0; p < b[0].size(); p += step, ++k)
+    {
+        r.play (b, p, std::min (b[0].size(), p + step));
+        if (k % 60 == 59)
+        {
+            ParamChange ch[12]; int kind = -1;
+            const int n = autoStep (r.vt.current(), r.pv, ch, 12, &kind);
+            for (int i = 0; i < n; ++i)
+            {
+                if (kParams[ch[i].param].unit[0] == 'd') worstStep = std::max (worstStep, std::fabs (ch[i].value - r.pv[ch[i].param]));
+                r.pv[ch[i].param] = ch[i].value;
+            }
+            if (n > 0) ++steps;
+        }
+    }
+    check (worstStep <= 1.0f && steps > 0, "auto: largest EQ step (dB)", worstStep, "<= 1, and it acted");
+    check (r.pv[gp (gFront, gfB1Db)] >= -6.0f, "auto: front low-mid bell stays within the doctor's -6 dB", r.pv[gp (gFront, gfB1Db)], ">= -6");
+    check (r.a.post.bandDevDb[bMud] < 4.0f, "auto: mud after 60 s (dB over)", r.a.post.bandDevDb[bMud], "< 4");
+}
+
+int main()
+{
+    testTable();
+    testTransparencyAndLatency();
+    testBypass();
+    testPresetsAllLayouts();
+    testCpu();
+    testMacros();
+    testSpecMaster();
+    testDoctor();
+    testAuto();
+    std::printf ("\n%s (%d failure%s)\n", failures == 0 ? "ALL PASSED" : "FAILURES", failures, failures == 1 ? "" : "s");
+    return failures == 0 ? 0 : 1;
+}
