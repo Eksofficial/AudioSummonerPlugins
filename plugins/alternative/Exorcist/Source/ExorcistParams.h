@@ -70,12 +70,12 @@ namespace exo
         sk::cont   ("hissFloor",    "Floor",           0.0f, 40.0f, 0.5f, 15.0f, 1, "dB"),
         sk::cont   ("keepAir",      "Keep Air",        0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
 
-        sk::cont   ("breathReduce", "Breath Reduce",   0.0f, 30.0f, 0.5f, 10.0f, 1, "dB"),
+        sk::cont   ("breathReduce", "Breath Reduce",   0.0f, 30.0f, 0.5f, 18.0f, 1, "dB"),
         sk::toggle ("breathNatural","Natural",         true),
         sk::cont   ("mouthClicks",  "Mouth Clicks",    0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
 
-        sk::cont   ("deEss",        "De-ess",          0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
-        sk::cont   ("dePlosive",    "De-plosive",      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("deEss",        "De-ess",          0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
+        sk::cont   ("dePlosive",    "De-plosive",      0.0f, 100.0f, 1.0f, 75.0f, 0, "%"),
 
         sk::cont   ("roomReduce",   "Room Reduce",     0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
         sk::choice ("roomMode",     "Tail / Early",    kRoomModeNames, 0),
@@ -114,7 +114,7 @@ namespace exo
             { "Bright Female VO",    { { pVoiceType, 1 }, { pDeEss, 55 }, { pBreathReduce, 12 }, { pHissReduce, 50 } } },
             { "Child Actor",         { { pVoiceType, 2 }, { pDeEss, 50 }, { pBreathReduce, 8 } } },
             { "Field ADR",           { { pHumDepth, 90 }, { pHissReduce, 70 }, { pHissFloor, 22 }, { pMouthClicks, 60 }, { pRoomReduce, 40 }, { pEvenOut, 30 } } },
-            { "Full Exorcism",       { { pHumDepth, 100 }, { pHissReduce, 80 }, { pHissFloor, 30 }, { pBreathReduce, 18 }, { pBreathNatural, 0 }, { pMouthClicks, 80 }, { pDeEss, 70 }, { pDePlosive, 80 }, { pRoomReduce, 60 }, { pEvenOut, 50 } } },
+            { "Full Exorcism",       { { pHumDepth, 100 }, { pHissReduce, 80 }, { pHissFloor, 30 }, { pBreathReduce, 24 }, { pBreathNatural, 0 }, { pMouthClicks, 80 }, { pDeEss, 80 }, { pDePlosive, 85 }, { pRoomReduce, 60 }, { pEvenOut, 50 } } },
         };
         return p;
     }

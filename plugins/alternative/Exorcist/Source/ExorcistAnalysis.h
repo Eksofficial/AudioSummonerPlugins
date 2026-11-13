@@ -221,8 +221,8 @@ namespace exo
         static constexpr int   clicksOn = 2, sOn = 3, breathsOn = 2, plosOn = 1;   // remaining events (last 30 s)
         static constexpr float rtFound = 0.40f, rtOn = 0.50f, rtOff = 0.40f;   // seconds
         static constexpr float targetFloorDb = -63.0f;                   // what the hiss fix aims for
-        static constexpr float breathLoudRelDb = -30.0f;                 // a breath peaking above this (against the speech level) is loud
-        static constexpr float breathTargetRelDb = -33.0f;               // breath fix aims a breath this far under the voice
+        static constexpr float breathLoudRelDb = -24.0f;                 // a breath peaking above this (against the speech level) is loud
+        static constexpr float breathTargetRelDb = -27.0f;               // breath fix aims a breath this far under the voice
     };
 
     // Is each haunting in the take (input side)? Same rules the What it hears list shows.
@@ -280,9 +280,9 @@ namespace exo
                 break;
             case kHarshS:
             {
-                // GR = deEss x excess, so the residual is excess x (1 - deEss): bring the 80th percentile to 1 dB
-                const float x = std::max (1.5f, v.sExcessDb);
-                set (pDeEss, std::max (p[pDeEss], std::ceil (100.0f * (1.0f - 1.0f / x)) + 5.0f));
+                // GR = deEss x excess, so the residual is excess x (1 - deEss): bring the 80th percentile to 2 dB
+                const float x = std::max (3.0f, v.sExcessDb);
+                set (pDeEss, std::max (p[pDeEss], std::ceil (100.0f * (1.0f - 2.0f / x)) + 5.0f));
                 std::snprintf (label, labelSize, "More de-ess");
                 break;
             }
@@ -338,7 +338,14 @@ namespace exo
                     default: break;
                 }
                 if (on) { tBad[k] += dt; tGood[k] = 0.0; if (tBad[k] >= VerdictRules::onHold) bad[k] = true; }
-                else if (off) { tGood[k] += dt; tBad[k] = 0.0; if (tGood[k] >= VerdictRules::offHold) bad[k] = false; }
+                else if (off)
+                {
+                    // a measured level (hum, floor, room) that is back under its off threshold clears at once,
+                    // so a line never shows a number that is already fine; counts clear after offHold
+                    const bool level = k == kHum || k == kHiss || k == kRoom;
+                    tGood[k] += dt; tBad[k] = 0.0;
+                    if (level || tGood[k] >= VerdictRules::offHold) bad[k] = false;
+                }
                 else { tBad[k] = 0.0; tGood[k] = 0.0; }
             }
 

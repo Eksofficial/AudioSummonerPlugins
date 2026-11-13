@@ -57,6 +57,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.5.1 |
 | | | Conflux | 1.12.1 |
 | | | Vessel | 1.5.1 |
+| | | Exorcist | 1.0.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
 | Apothecary | 1.0.0 | | |
@@ -66,6 +67,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.1 | | |
 
 ## Changelog
+
+### Exorcist 1.0.0: new voice cleanup plugin, engine only (2026-11-13, not built; no editor yet)
+- New kit plugin "Exorcist - Voice" (`plugins/alternative/Exorcist`, design and editor API in `docs/EXORCIST.md`): recorded-voice cleanup for game and film VO. Hum notches on tracked 50/60 Hz mains (8 harmonics), spectral hiss reduction with a learned profile, Floor and Keep air, mouth-click repair (LSAR / band cut), breath reduction (Natural), de-ess and de-plosive, light dereverb (Tail / Early), slow level evener, look-ahead ceiling; Voice type (Warm male, Bright female, Child, Whisper, Creature); Listen to what is removed; `renderTake()` for the Render Clean chip. 18 parameters, 23 presets. Mono, stereo, 5.1, 7.1 with linked detection. Latency 1776 samples at 48 kHz, bit-exact with every amount at 0.
+- Analysis and verdict (`ExorcistAnalysis.h`): counts and levels per haunting, a 25 s take picture with marks, ALL CLEAN / HAUNTED / N HAUNTINGS REMAIN with up to five lines and idempotent fixes.
+- Offline test `tests/t_exo.cpp`: 97 checks pass (transparency, latency, layouts, CPU about 2 % stereo, each module, clean voice ALL CLEAN, counts, fixes, presets, 44.1/96 kHz, render, parameter jumps).
+- Kit (opt-in, no other plugin changes): `SkProcessor` calls an engine's optional `processMulti (in, numIn, out)` with every input channel in kit order instead of the stereo fold.
 
 ### Conjure 1.12.1: Windows build fix (2026-11-13)
 - ConjureEditor.cpp: the delayed note-off in playNote and playLayer used a nested init-capture of `this` that MSVC reads as the outer lambda (errors C2440, C2119, C2660 in the Windows build). The inner lambda now reuses the outer SafePointer. No behaviour change.

@@ -1275,12 +1275,12 @@ namespace exo
             View& v = an.v;
             const double gdb = 20.0 * std::log10 (std::max (1e-9, go * evLin));
             const double outDb = eoDb + gdb;
-            // the hiss floor (300 Hz..10 kHz, so hum is judged on its own), averaged as power over quiet frames
-            if (F.quiet && noiseFrames > 10)
+            // the hiss floor (300 Hz..10 kHz, so hum is judged on its own), averaged in dB over frames that
+            // are only noise (within 1.5 dB of the learned floor: no breath edge or click tail)
+            if (F.E < F.floorE * 1.4 && noiseFrames > 10)
             {
-                const double pw = eFl * std::pow (10.0, gdb / 10.0);
-                floorOutP = floorOutP <= 0.0 ? pw : floorOutP + 0.02 * (pw - floorOutP);
-                floorOutDb = dbp (floorOutP);
+                const double d = dbp (eFl) + gdb;
+                floorOutDb = floorOutDb < -119.0 ? d : floorOutDb + 0.05 * (d - floorOutDb);
             }
             if (noiseFrames > 0) decOut.push (dbp (eRt), dbp (nRt), hopSec);
 
@@ -1294,7 +1294,7 @@ namespace exo
                 }
                 else if (sOn && ++sGap >= 3)
                 {
-                    if (sLen >= 4 && sMaxX >= 2.0) an.addEvent (kHarshS, sMaxRes > 1.5, (float) sMaxX);
+                    if (sLen >= 4 && sMaxX >= 2.0) an.addEvent (kHarshS, sMaxRes > 3.0, (float) sMaxX);
                     sOn = false;
                 }
             }
