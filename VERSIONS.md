@@ -25,7 +25,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.2 | Gauntlet | 1.10.3 |
+| QuickSolo71 | 1.3.2 | Gauntlet | 1.11.0 |
 | Upmix71 | 1.4.3 | Castbound | 1.9.3 |
 | Matterize | 1.3.3 | Leviathan | 1.9.3 |
 | Warband | 1.6.3 | Loot | 1.8.0 |
@@ -65,6 +65,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Gauntlet 1.11.0: layers that change over time, and colour (2026-11-13, not built or seen)
+- The Familiar plays perfectly, so every effect sat at full strength for ever and arrived at once. Six new controls act on **everything the effects add** (the chain output minus your own delayed sound), in the gear's pop-up under TIME AND COLOUR; all 0 gives exactly the old Gauntlet (the 38 older presets render bit-identical to 1.10.3): **Ease In** (0 to 8 s: after a quiet stretch the effects rise over this long instead of at once), **Relax** (0 to 100 %, with **Relax Time** 2 to 90 s: the layers sink by up to 18 dB the longer they have been playing, and return after a quiet moment or when the transport restarts), **Wet Tilt** (the effects darker or brighter by up to 9 dB each way, your sound untouched), **Duck** (the effects dip under your own hits and come back between them, like a pump) and **Drift** (the effects wander slowly from side to side).
+- Eight new presets that use them, so the presets stop sounding alike: Slow Burn, Breathing Ghosts, Drowning Pad, Pumping Pyre, Glass Rain, Tidal Stutter, The Long Descent, Held Breath (46 in all).
+- New offline test `tests/t_gnt.cpp` (there was none): every preset finite and bounded; Ease In 6 s brings the first seconds in at 12 % of the plain wet level and matches it later; Relax 100 over 8 s is 14 % of plain after 24 s and hardly touches the first seconds; Tilt, Duck and Drift each move what they should; everything at the extremes stays bounded. The editor change (six rows in the gear's pop-up) is not compiled (no JUCE here).
 
 ### Downmix Check 1.3.0: a plain verdict with fix buttons (2026-11-13, not built or seen)
 - The ANALYSIS panel now starts with the verdict for the mode you are listening to: **ALL CLEAR**, **WORTH A LOOK** or **N PROBLEMS TO FIX**, then one line per issue in plain words (the clip peak in dBFS, the correlation and the channels that cancel, how many dB the mono sum loses, a lost LFE, a quiet fold-down), each with up to two **buttons that apply the fix in the plugin**: NORMALISE, TRIM -n dB / +n dB, FLIP LFE, FOLD LFE IN, DOLBY STYLE, SURROUNDS -9 dB (custom coefficients). Problems with no fix in the plugin say so ("fix it in your mix"). The four numbers stay, smaller; the four lights and the tip text are replaced by the verdict.

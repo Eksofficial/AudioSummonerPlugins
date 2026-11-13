@@ -44,6 +44,8 @@ namespace gnt
         pRnEat, pRnMix,
         // Output
         pWidth, pMix, pOutput, pCeiling,
+        // 1.11: time and colour on the whole wet signal (all 0 = the old Gauntlet)
+        pEaseIn, pRelax, pRelaxTime, pTilt, pDuck, pDrift,
         kNumParams
     };
 
@@ -136,6 +138,12 @@ namespace gnt
         sk::cont   ("mix",        "Dry/Wet",           0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",     "Output",            -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",    "Ceiling",           -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::cont   ("easeIn",     "Ease In",           0.0f, 8.0f, 0.05f, 0.0f, 2, "s", 2.0f),
+        sk::cont   ("relax",      "Relax",             0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("relaxTime",  "Relax Time",        2.0f, 90.0f, 0.5f, 16.0f, 1, "s", 16.0f),
+        sk::cont   ("tilt",       "Wet Tilt",          -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("duck",       "Duck",              0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("drift",      "Drift",             0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     // Presets are lane mixes (how loud each lane's gestures are, and their
@@ -184,6 +192,15 @@ namespace gnt
             { "Dry Ghosts",       { { pMix, 30 }, { pRcMix, 70 }, { pRcFeedback, 60 }, { pFsMix, 60 }, { pFsRes, 50 }, { pCdMix, 40 }, { pDcMix, 60 }, { pPerkGhost, 1 } } },
             { "Vocal Haunt",      { { pEdgeWell, 500 }, { pEdgeBones, 1600 }, { pEdgeWisp, 8000 }, { pEdgeBrazier, 160 }, { pSensWell, 70 }, { pSensWisp, 55 }, { pSensBrazier, 25 }, { pFsType, 1 }, { pFsDepth, 50 }, { pFsRes, 40 }, { pRcDiv, 3 }, { pRcFeedback, 50 }, { pRcMix, 50 }, { pCdMix, 20 }, { pDcMix, 30 }, { pPerkChoir, 1 }, { pMix, 60 } } },
             { "Full Mix Rite",    { { pSensWisp, 55 }, { pSensWell, 55 }, { pSensBrazier, 55 }, { pSensBones, 55 }, { pRcMix, 45 }, { pRcFeedback, 50 }, { pFsRes, 45 }, { pCdHeat, 8 }, { pDcMix, 80 }, { pSkill, 75 }, { pMix, 80 } } },
+            // 1.11: time and colour: every layer now changes slowly, over the song, and in colour, so the presets stop sounding alike
+            { "Slow Burn",        { { pEaseIn, 4.0f }, { pRelax, 55 }, { pRelaxTime, 24 }, { pCdHeat, 22 }, { pCdBoil, 65 }, { pCdCool, 20 }, { pRcMix, 35 }, { pTilt, -35 } } },
+            { "Breathing Ghosts", { { pEaseIn, 1.5f }, { pRelax, 40 }, { pRelaxTime, 10 }, { pDuck, 60 }, { pRcMix, 75 }, { pRcFeedback, 62 }, { pRcGrain, 360 }, { pRcDiv, 3 }, { pFsMix, 50 }, { pDrift, 40 } } },
+            { "Drowning Pad",     { { pEaseIn, 6.0f }, { pRelax, 25 }, { pRelaxTime, 30 }, { pTilt, -60 }, { pFsMix, 100 }, { pFsDepth, 90 }, { pFsRes, 62 }, { pPerkChoir, 1 }, { pRcMix, 30 }, { pCdMix, 0 }, { pDcMix, 0 }, { pDrift, 30 } } },
+            { "Pumping Pyre",     { { pDuck, 85 }, { pCdHeat, 30 }, { pCdBoil, 70 }, { pCdMix, 100 }, { pTilt, 25 }, { pRcMix, 20 }, { pEaseIn, 0.5f } } },
+            { "Glass Rain",       { { pTilt, 80 }, { pRcDiv, 6 }, { pRcGrain, 60 }, { pRcFeedback, 45 }, { pRcTone, 55 }, { pRcMix, 80 }, { pFsMix, 0 }, { pCdMix, 0 }, { pDcMix, 30 }, { pDrift, 70 }, { pEaseIn, 2.5f }, { pRelax, 45 }, { pRelaxTime, 12 } } },
+            { "Tidal Stutter",    { { pDcMix, 100 }, { pDcSmooth, 2.5f }, { pDuck, 55 }, { pDrift, 85 }, { pRcMix, 25 }, { pRelax, 35 }, { pRelaxTime, 8 }, { pEaseIn, 1.0f } } },
+            { "The Long Descent", { { pEaseIn, 8.0f }, { pRelax, 90 }, { pRelaxTime, 60 }, { pRcMix, 55 }, { pRcFeedback, 70 }, { pRcGrain, 700 }, { pFsMix, 70 }, { pFsDepth, 85 }, { pCdHeat, 20 }, { pCdBoil, 80 }, { pTilt, -45 } } },
+            { "Held Breath",      { { pEaseIn, 3.0f }, { pRelax, 70 }, { pRelaxTime, 6 }, { pDuck, 30 }, { pCdMix, 40 }, { pRcMix, 40 }, { pFsMix, 60 }, { pDcMix, 50 }, { pMix, 60 } } },
             { "Final Toll",       { { pRcDiv, 0 }, { pRcGrain, 1500 }, { pRcFeedback, 85 }, { pRcTone, -35 }, { pRcMix, 80 }, { pCdHeat, 35 }, { pCdBoil, 75 }, { pPerkGhost, 1 }, { pPerkLongFury, 1 }, { pPerkRune, 1 }, { pRnMix, 50 }, { pRnEat, 70 }, { pOutput, -2 } } },
         };
         return p;
@@ -244,6 +261,12 @@ namespace gnt
             case pPerkRune: return "The Hungering Rune: it bites on every Perfect and growls with the streak.";
             case pRnEat: return "How hard the Hungering Rune eats the sound when you fall behind it.";
             case pRnMix: return "How much of the Hungering Rune you hear.";
+            case pEaseIn: return "How slowly the effects come in. After a quiet stretch the whole wet signal rises over this long instead of at once. 0 is instant, as before.";
+            case pRelax: return "Lowers the layers over time. While the Familiar plays perfectly, the effects would stay at full strength for ever; with Relax they sink (by up to 18 dB) the longer they have been playing, and come back after a quiet moment or when the transport restarts. 0 is off.";
+            case pRelaxTime: return "How long Relax takes to sink the layers (most of it is done after about three times this).";
+            case pTilt: return "The colour of everything the effects add: darker to the left, brighter to the right. Your own sound is untouched.";
+            case pDuck: return "The effects get out of the way of your own sound: they dip when it hits and come back between hits, like a pump.";
+            case pDrift: return "The effects drift slowly from side to side across the stereo field.";
             case pWidth: return "Stereo width of the whole chain.";
             case pMix: return "Dry input against the whole chain.";
             case pOutput: return "Output level.";

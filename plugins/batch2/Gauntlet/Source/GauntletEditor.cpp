@@ -1520,7 +1520,14 @@ void GauntletEditor::openExtras()
         { S::head, 0, "WELL", 0 },
         { S::choiceK, pFsType, {}, 3 },
         { S::head, 0, "BRAZIER", 0 },
-        { S::rowK, pCdTone, "Tone", 0 } };
+        { S::rowK, pCdTone, "Tone", 0 },
+        { S::head, 0, "TIME AND COLOUR (WET SIGNAL)", 0 },
+        { S::rowK, pEaseIn, "Ease In", 0 },
+        { S::rowK, pRelax, "Relax", 0 },
+        { S::rowK, pRelaxTime, "Relax Time", 0 },
+        { S::rowK, pTilt, "Tilt", 0 },
+        { S::rowK, pDuck, "Duck", 0 },
+        { S::rowK, pDrift, "Drift", 0 } };
     juce::CallOutBox::launchAsynchronously (std::make_unique<Sheet> (typed, items, true), gearButton->getBounds(), this);
 }
 

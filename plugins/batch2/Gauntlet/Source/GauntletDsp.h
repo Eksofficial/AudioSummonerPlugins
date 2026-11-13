@@ -119,6 +119,7 @@ namespace gnt
             limiter.reset();
             cond.reset (seed);
             n = 0; anchorN = 0; anchorBeat = 0.0; hostPlaying = false; everPlayed = false;
+            wetAge = 0.0; wetQuiet = 10.0; wEnv = 0.0; dEnv = 0.0; tiltLpL = tiltLpR = 0.0; driftPh = 0.0; gEase = 1.0; gRelax = 1.0;
             steerOn = false; steerVal = 0.5;
             downAt.fill (0);
             ctlCount = 0;
@@ -290,6 +291,9 @@ namespace gnt
             take = std::max (0, std::min (TakeBank::kTakes - 1, (int) std::lround (v[pTake])));
 
             width = v[pWidth] / 100.0;
+            easeSec = v[pEaseIn]; relaxAmt = v[pRelax] / 100.0; relaxSec = std::max (2.0, (double) v[pRelaxTime]);
+            tiltAmt = v[pTilt] / 100.0; duckAmt = v[pDuck] / 100.0; driftAmt = v[pDrift] / 100.0;
+            timeActive = easeSec > 0.001 || relaxAmt > 0.001 || std::abs (tiltAmt) > 0.001 || duckAmt > 0.001 || driftAmt > 0.001;
             mainMix = v[pMix] / 100.0;
             outGain = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
@@ -319,6 +323,8 @@ namespace gnt
             wisp.process (l, r);
             rune.process (l, r);
             fury.process (l, r);
+
+            if (timeActive) shapeWet (dl, dr, l, r);   // 1.11: Ease In, Relax, Tilt, Duck, Drift on what the effects add
 
             l = dl + (l - dl) * mainMix;
             r = dr + (r - dr) * mainMix;
@@ -615,6 +621,53 @@ namespace gnt
         int take = 0;
         unsigned perks = 0;
         double width = 1.0, mainMix = 1.0, outGain = 1.0;
+        // 1.11: time and colour on the wet signal
+        bool timeActive = false;
+        double easeSec = 0.0, relaxAmt = 0.0, relaxSec = 16.0, tiltAmt = 0.0, duckAmt = 0.0, driftAmt = 0.0;
+        double wetAge = 0.0, wetQuiet = 10.0, wEnv = 0.0, dEnv = 0.0, tiltLpL = 0.0, tiltLpR = 0.0, driftPh = 0.0, gEase = 1.0, gRelax = 1.0;
+
+        // What the effects add (the chain output minus your own delayed sound) is shaped before it is mixed in: it eases in after a quiet
+        // stretch, sinks the longer it has been playing, is tilted dark or bright, ducks under your own hits, and drifts across the field.
+        inline void shapeWet (double dl, double dr, double& l, double& r)
+        {
+            double wl = l - dl, wr = r - dr;
+            const double a = 0.5 * (std::abs (wl) + std::abs (wr));
+            wEnv += (a - wEnv) * (a > wEnv ? 0.01 : 0.0004);
+            // time: once per control block (16 samples)
+            if ((n & (kCtl - 1)) == 0)
+            {
+                const double dt = kCtl / sr;
+                if (wEnv < 2.0e-4) { wetQuiet += dt; if (wetQuiet > 1.5) wetAge = 0.0; }
+                else { wetQuiet = 0.0; wetAge += dt; }
+                if (everPlayed && ! hostPlaying) wetAge = 0.0;
+                const double u = easeSec > 0.001 ? std::min (1.0, wetAge / easeSec) : 1.0;
+                const double te = u * u * (3.0 - 2.0 * u);
+                const double tr = relaxAmt > 0.001 ? std::pow (10.0, -18.0 * relaxAmt * (1.0 - std::exp (-wetAge / relaxSec)) / 20.0) : 1.0;
+                gEase += (te - gEase) * 0.02; gRelax += (tr - gRelax) * 0.02;
+            }
+            double g = gEase * gRelax;
+            if (duckAmt > 0.001)
+            {
+                const double d = std::max (std::abs (dl), std::abs (dr));
+                dEnv += (d - dEnv) * (d > dEnv ? 0.02 : 0.0005);
+                g *= 1.0 - duckAmt * 0.85 * std::min (1.0, dEnv * 4.0);
+            }
+            wl *= g; wr *= g;
+            if (std::abs (tiltAmt) > 0.001)
+            {
+                const double k = 0.12;   // about 1.3 kHz at 44.1 to 48 kHz
+                tiltLpL += (wl - tiltLpL) * k; tiltLpR += (wr - tiltLpR) * k;
+                const double gl = std::pow (10.0, -tiltAmt * 9.0 / 20.0), gh = std::pow (10.0, tiltAmt * 9.0 / 20.0);
+                wl = tiltLpL * gl + (wl - tiltLpL) * gh; wr = tiltLpR * gl + (wr - tiltLpR) * gh;
+            }
+            if (driftAmt > 0.001)
+            {
+                driftPh += 0.17 / sr; if (driftPh >= 1.0) driftPh -= 1.0;
+                const double s = std::sin (6.283185307179586 * driftPh) * driftAmt * 0.7;
+                wl *= 1.0 - s; wr *= 1.0 + s;
+            }
+            l = dl + wl; r = dr + wr;
+        }
 
         // staged restore (loadExtra)
         long long stBestSong = 0, stBestRound = 0;
