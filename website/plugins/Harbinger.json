@@ -1,0 +1,400 @@
+{
+ "name": "Harbinger",
+ "tagline": "The rise before the impact, placed in the room around you: build, silent gasp, hit and tail, made for stereo, binaural, 5.1 and 7.1.",
+ "stats": [
+  [
+   "14",
+   "layers: 10 composed, 4 synths"
+  ],
+  [
+   "6",
+   "characters"
+  ],
+  [
+   "22",
+   "presets"
+  ],
+  [
+   "Free",
+   "no licence key needed"
+  ]
+ ],
+ "caption": "Harbinger with the Sci-fi Charge preset: the speaker map, the layer timeline, the hand of layers and the four cards",
+ "cover": {
+  "motif": "impact",
+  "seed": 14
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Harbinger composes one riser-and-hit sound effect for trailers, games and film. One render is the **Build** (the rise), an optional **Pre-hit gap** (a short silent gasp), the **Hit** and the **Tail**. The hit lands exactly at the **Length** you set, counted in seconds or in bars of your host tempo.",
+    "**It is a generator, not an effect on your sound.** It makes its own noise sweeps, tones, pulses, booms and reverb. Whatever plays into the track is not passed through. Press **AUDITION** to hear the render on the track, or drag the finished render out as an audio file with the **DRAG THE HIT** chip. You can also layer one sound of your own into the hit (recorded with **ARM INPUT**, or loaded from a file).",
+    "The surround is composed, not copied: each layer has its own route round the room (an orbiting noise sweep, a rise that narrows to the front, pulses that travel from back to front, a reverse swell with a different line in each speaker, a sub on the front pair plus a separate LFE, a crack with a burst in the surround speakers, and a tail that opens to the whole room)."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Windows: copy **Harbinger.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
+    "Put Harbinger on a track as an insert. Mono, stereo, 5.1 and 7.1 inputs are accepted; the output may be stereo, 5.1 or 7.1.",
+    "Pick a **Character** on THE RISE card, set the **Length** and press **AUDITION**. Press it again (it reads STOP) to stop.",
+    "Shape it: **Intensity** and **Pre-hit gap** on THE RISE, **Weight**, **Brightness**, **Tail** and **Thick** on THE HIT.",
+    "Click a layer in the row of small cards (or in the timeline) to see where it travels on the speaker map and to edit it on the big card, THE LAYER.",
+    "When you like it, set **Format** on THE SEAL if you do not want the track's own layout, then drag the **DRAG THE HIT** chip into your DAW or game project. **STEMS** does the same with one file per layer group."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Build: 6 layers + 4 synths",
+    "Pre-hit gap",
+    "Hit: boom, crack, body",
+    "Your own sound",
+    "Tail: 8-line room",
+    "Thick",
+    "Level or loudness target",
+    "Ceiling limiter"
+   ],
+   "paras": [
+    "The Character decides which layers carry the build and what the hit is made of. Every layer has its own level, mute and solo, and (apart from the sub and boom) its own route on the speaker map. **Thick** is a master stage on the whole render. The Output level, or a Loudness target if you chose one, comes next, then a look-ahead limiter at the **Ceiling**.",
+    "The rest of the render is the same wherever you hear it: AUDITION, the dragged file and the stems come from the same engine. Use **Lock Randomness** (in the gear popup) if you want every render from the same settings to be identical, and **NEW SEED** for a different Harbinger with the same settings."
+   ]
+  },
+  {
+   "title": "The window",
+   "paras": [
+    "The top bar has undo and redo, **BYPASS**, **?** help, and the preset name with arrows. Under it, on the left, a column of six buttons sits over the **speaker map** (a ring seen from above with you at YOU, the speakers round it and a small LFE box). On the right is the **timeline**: one row per layer, the build to the left of the **HIT** line and the **TAIL** after it, with a **CLEAR** word that undoes every solo and mute, and the **gear** in the corner.",
+    "Under them is a row of fourteen small cards, one per layer, each with a **M** (mute) and **S** (solo) button, then the four big cards, numbered I to IV. The footer shows the FILE (composing, or the file name), the SOUND you loaded, the chosen LAYER, the output layout (STEREO in the picture) and the layer's ROUTE.",
+    "On the map, drag a layer's **START** or **END** handle to change where it travels; double-click to reset that route. Clicking a row in the timeline or a small card only chooses the layer: nothing plays and nothing changes."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "AUDITION / STOP",
+      "button",
+      "Plays the whole rise and hit on the track. It reads PREPARING... for a moment while the render is made."
+     ],
+     [
+      "ARM INPUT",
+      "button",
+      "Arm it, then play something into the track: it is recorded (up to 10 seconds) and layered into the hit. Click again to cancel. It reads ARMED... then RECORDING."
+     ],
+     [
+      "CLEAR SOUND",
+      "button",
+      "Removes the sound you recorded or loaded. Dimmed when there is none."
+     ],
+     [
+      "NEW SEED",
+      "button",
+      "A different Harbinger: new noise, tones, ticks and tail. Lock Randomness keeps one."
+     ],
+     [
+      "DRAG THE HIT",
+      "chip",
+      "The rendered file (it reads COMPOSING... while it is made). Drag it into your DAW or game project; right-click to save a copy."
+     ],
+     [
+      "STEMS",
+      "chip",
+      "Click to render one file each for Build, Hit, Tail, Synths and (if loaded) your own sound; it then reads DRAG STEMS. They skip the loudness target and the tail trim, so together they add up to the mix. Right-click to render again or show the folder."
+     ],
+     [
+      "Timeline",
+      "14 rows",
+      "Pick a layer by clicking its row; double-click to reset its route. CLEAR undoes every solo and mute."
+     ],
+     [
+      "Layer cards: M, S",
+      "per layer",
+      "Mute silences the layer; Solo lets only the soloed layers be heard (solo wins over mute). Shift-click clears all. Presets leave mute and solo alone. A synth whose source is Off cannot be soloed."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The four cards",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Character",
+      "6 (Cinematic)",
+      "Cinematic: a smooth accelerating rise. Horror: a build that never resolves, then a low wrong hit. Fantasy: a shimmering stepped rise with bells and a chime on the hit. Sci-fi: stepped filter sweeps and bit-crushed pulses. Epic Drums: a drum adds a hit every bar and rolls into the hit. Bass Drop: a sub-led build, true silence, a heavy drop."
+     ],
+     [
+      "Length unit, Length",
+      "Seconds / Bars, 0.5–30 s (8) or 1–16 bars (4)",
+      "Time from the start to the hit. Bars follow the host tempo in 4/4. Epic Drums uses 120 BPM in Seconds."
+     ],
+     [
+      "Pre-hit gap",
+      "0–1.5 s (0.35)",
+      "The silent gasp before the hit: the build cuts, a short reverse wash pulls in, then silence, then the hit. 0 runs the build straight into the hit."
+     ],
+     [
+      "Intensity",
+      "0–100 % (75)",
+      "How big, dense and loud: the build gets thicker and the hit harder."
+     ],
+     [
+      "Hit kind",
+      "5 (Slam)",
+      "Slam (as composed), Impact (shorter, punchier, more crack, less sub), Rumble (long, low, little crack), Stinger (a high metallic ring over a short boom), Silent drop (a short dry silence, then a heavy sub drop with no crack)."
+     ],
+     [
+      "Weight",
+      "0–100 % (60)",
+      "How deep and long the boom is and how much body the hit has."
+     ],
+     [
+      "Brightness",
+      "-100–100 % (0)",
+      "Dark to bright: the colour of the noise, the crack, the metal and the tail."
+     ],
+     [
+      "Tail",
+      "0.5–12 s (4)",
+      "How long the hit rings after it lands. The file ends at the end of the tail."
+     ],
+     [
+      "Own sound",
+      "0–100 % (70)",
+      "Level of your own sound layered into the hit. Nothing happens without one."
+     ],
+     [
+      "Thick",
+      "0–100 % (0)",
+      "Makes the whole render thicker and more cinematic: a parallel squash, warm saturation of the low end and a low shelf. It adds weight, not length. 0 is the composed sound."
+     ],
+     [
+      "Format",
+      "Auto, Stereo, Binaural, 5.1, 7.1 (Auto)",
+      "Channel layout of the file you drag out. Auto follows the track's layout (or Headphones)."
+     ],
+     [
+      "Loudness",
+      "Off, Peak -1, Peak -3, -14, -16, -23 LUFS",
+      "The level the finished render lands on (a peak, or an integrated loudness). The limiter still holds the Ceiling. With a target, Output is not used."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB (-1)",
+      "The maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Output",
+      "-24–12 dB (0)",
+      "Output level of the sound and the file."
+     ],
+     [
+      "Surround",
+      "0–100 % (100)",
+      "How wide and active the surround is: the orbits, the rise from the rear, the wide reverse swell and the opening tail. Low is a front-focused hit."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The layer card (THE LAYER)",
+   "paras": [
+    "The big fourth card shows the layer you chose, with its name, a tag (composed route, your route, front pair + LFE, or the synth's source) and its own **M** and **S**. Its left column is **LEVEL & ROUTE** (or **LEVEL & WIDTH** for the sub and the boom); its right column is **SOUND**. The **RESET** button puts that layer back on its composed route; **MORE** swaps the right column for a longer list, **BASIC** swaps it back.",
+    "**The ten composed layers:** Noise sweep, Shepard rise, Pulses, Reverse swell, Sub swell, Scrape (the build); Boom, Crack, Body (the hit); Tail. **Four synths** (A to D) sit beside them and start off. Each layer's Level goes -24 to +6 dB (0)."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Level",
+      "-24–6 dB (0)",
+      "The layer's level in the mix. Presets set it back to 0 dB."
+     ],
+     [
+      "Motion",
+      "8 (Auto)",
+      "How the layer travels between Start and End: Auto (as composed), Static, Orbit cw, Orbit ccw, Converge, Diverge, Front-to-back, Back-to-front. The angle and distance rows are dimmed until you pick a Motion."
+     ],
+     [
+      "Start angle, End angle",
+      "-180–180 deg",
+      "Where the layer starts and ends round you: 0 ahead, plus to the right, 180 behind. Also dragged on the map."
+     ],
+     [
+      "Start distance, End distance",
+      "0–100 %",
+      "100 % is out in the speakers (a point); towards 0 % it spreads wide around you."
+     ],
+     [
+      "Width",
+      "0–100 % (100)",
+      "How wide the layer spreads round its route; lower pulls it to the front. The sub and boom have a Front width only (they live in the front pair and the LFE)."
+     ],
+     [
+      "Noise sweep sound",
+      "",
+      "**Colour, Start cutoff, End cutoff, Resonance, Drive**; more: ** Sweep curve, Orbit speed** (range -100–100 %, +-3 oct, 0–100 %). The colour of the swept noise, where the filter sweep starts and ends, how sharply it whistles, how hard it is pushed, how the sweep is shaped, and how fast the two noise sources circle you."
+     ],
+     [
+      "Shepard rise sound",
+      "",
+      "**Voices, Climb, Waveform, Brightness, Partner level**; more: ** Octave spacing, Acceleration, Partner interval** (range 3–8 voices, 0–300 %, -100–100 %). The endless rise: how many voices, how far it climbs, sine to saw, bright or dark, a second voice a fixed interval above, voice spacing, how the climb speeds up, and the partner's shift in semitones."
+     ],
+     [
+      "Pulses sound",
+      "",
+      "**Sound, Start rate, End rate, Pitch, Decay**; more: ** Acceleration, Pitch drop, Drive** (range Character, Thump, Tick, Pitched, Bell). What each pulse sounds like, how fast they go at the start and end, their pitch and length, how they accelerate, how far a thump falls and how hard it is driven."
+     ],
+     [
+      "Reverse swell sound",
+      "",
+      "**Size, Decay, Length, Tone, Thump**; more: ** Damping, Thump pitch, Swell curve** (range 0.5–2.5x, 25–300 %). The reverb the swell is made from (reversed), how much of the build it covers, its colour, a low thump inside it, its darkness, the thump's pitch (30–120 Hz) and the swell's shape."
+     ],
+     [
+      "Sub swell sound",
+      "",
+      "**Start pitch, End pitch, Harmonics, Wave shape, Drive**; more: ** Glide curve, Swell curve** (range 20–90 Hz, 20–140 Hz). The pitch the sub starts and ends on, its second harmonic (audible on small speakers), sine to squarish, saturation and how it glides and grows."
+     ],
+     [
+      "Scrape sound",
+      "",
+      "**Pitch, Climb, Grit, Metal, Chatter**; more: ** Speed, Resonance, Drive** (range -24–24 st, 0–300 %). The scraping metal: its pitch, how far it climbs, how rough, how clangy, how much it stops and starts, how fast it chatters, how long it rings, and its saturation."
+     ],
+     [
+      "Boom sound",
+      "",
+      "**Start pitch, End pitch, Decay, Click, Saturation**; more: ** Drop time, Harmonics** (range -24–24 st, 25–400 %). The boom's pitch drop, how long it rings, a beater click at the start, warmth, how quickly the pitch falls and how much upper harmonic it has."
+     ],
+     [
+      "Crack sound",
+      "",
+      "**Length, Brightness, Snap, Body, Drive**; more: ** Noise colour, Surround burst** (range 25–400 %, +-3 oct). The crack on the hit: how long it lasts, its brightness, a sharp click on top, the splash behind it, saturation, the noise colour and the pressure burst in the surround speakers."
+     ],
+     [
+      "Body sound",
+      "",
+      "**Material, Tuning, Decay, Damping, Mallet**; more: ** Mode stretch, Material mix, Modes** (range Character, Stone, Metal, Drum, Glass; 2–10 modes). What the body is struck from, its tuning and ring, how fast the highs die, mallet softness, how bell-like the modes are, a blend with the next material, and how many modes ring."
+     ],
+     [
+      "Tail sound",
+      "",
+      "**Size, Decay, Damping, Pre-delay, Movement**; more: ** Diffusion, Low cut, Bloom time** (range 50–200 %, 0–250 ms, 0–75 %, 40–600 Hz). The reverb room that carries the tail: its size, how long it rings, its darkness, delay before it starts, shimmer, smoothness, the low cut on what feeds it, and how slowly it opens to the whole room."
+     ],
+     [
+      "Synth A to D (source)",
+      "",
+      "**Source, When, Filter, Angle, Mix level** (range Off, Noise, Saw, Square, Your sound; Build / Hit; Off, Low-pass, Band-pass, High-pass). A simple synth layer. Build rises to the hit; Hit starts with it and dies away. The filter sweeps between two cutoffs; the angle is where it sits round you."
+     ],
+     [
+      "Synth A to D (sound)",
+      "",
+      "**Level, Pitch start, Pitch end, Cutoff start, Cutoff end, Resonance; Time** (range -36–6 dB (-10), 20–2000 Hz, 40–16000 Hz, 0–100 %, 0.1–8 s (1.5)). Level of the synth, its pitch glide (Saw and Square only), its filter sweep and resonance (needs a filter), and for Hit synths how long they last. Unused rows are dimmed."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The gear popup",
+   "paras": [
+    "The gear in the timeline's corner opens a small panel called LISTENING & RENDERING. All of it is automatable except the buttons."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Headphones (Binaural)",
+      "off / on",
+      "Stereo output only: hear the surround as binaural. It is dimmed on 5.1 and 7.1."
+     ],
+     [
+      "LFE Send",
+      "0–100 %",
+      "How much goes to the LFE channel. 5.1 and 7.1 only (dimmed on stereo)."
+     ],
+     [
+      "Lock Randomness (repeatable)",
+      "off / on",
+      "Every render from the same settings is the same."
+     ],
+     [
+      "Start with host",
+      "off / on (off)",
+      "Starts the sound when the host starts playing and stops it when the host stops."
+     ],
+     [
+      "Trim tail (no dead air)",
+      "off / on (off)",
+      "Cuts the file where the tail has fallen 60 dB below its peak and fades the end over 50 ms."
+     ],
+     [
+      "LOAD FILE, FORGET SOUND",
+      "buttons",
+      "Load a sound file to layer into the hit (you can also drop a file on the window: wav, aif, aiff, flac, ogg, mp3, m4a; up to 10 s kept), or remove it. The panel shows its name."
+     ],
+     [
+      "RESET ALL ROUTES, CLEAR M / S",
+      "buttons",
+      "Put every layer back on its composed route (mute, solo and level stay); undo every solo and mute."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "22 factory presets, plus your own (save, save over, delete in the preset menu). They include Cinematic Hit, Horror Stinger, Epic Drum Rise, Bass Drop, Sci-fi Charge, Fantasy Doom, Slow Dread, Short Impact, Trailer Slam, Rise on the Bar (Bars mode), Subterranean, four synth presets (Saw Riser, Dark Square Swell, Noise Wash In, Boom Out, Your Sound, Filtered Rise) and two with Thick (Trailer Thick, Dark Thick Stinger). Loading a preset keeps your mutes and solos."
+   ],
+   "bullets": [
+    "For a hit that lands on a bar, switch Length unit to Bars. The hit then lands exactly on the bar, whatever the tempo.",
+    "A longer Pre-hit gap (0.4 to 0.9 s) makes a bigger hit; 0 runs the build straight in.",
+    "For a trailer slam, raise Weight and Thick. To layer your own sound, ARM INPUT, play it into the track, then raise Own sound.",
+    "Turn on Lock Randomness before you bounce, so the file is the same each time."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Latency:** about 1.5 ms (limiter look-ahead). **Tail:** 12 seconds, reported to the host.",
+    "**Channels:** mono, stereo, 5.1 or 7.1 in; stereo, 5.1 or 7.1 out. The input is not passed through; it is only used to record your own sound. The 7.1 file order is L R C LFE Lsr Rsr Lss Rss.",
+    "**Automation, saving, licence:** every control is automatable; settings and your own sound are saved with the project. Harbinger is free: no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Harbinger composes a rise-and-impact effect (build, silent gasp, hit, tail) for trailers, games and film, placed round the room in stereo, binaural, 5.1 or 7.1. It is a generator: it makes its own sound, and you drag the finished file out.",
+  "install": [
+   "Copy Harbinger.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert it on a track (stereo, 5.1 or 7.1 output)."
+  ],
+  "quickstart": [
+   "Pick a Character and a Length, then press AUDITION.",
+   "Shape it with Intensity, Pre-hit gap, Weight, Brightness, Tail and Thick.",
+   "Click a layer to see its route on the speaker map and edit it on THE LAYER card.",
+   "Drag DRAG THE HIT (or STEMS) into your DAW or game project."
+  ],
+  "notes": [
+   "It makes its own sound; your track's audio is not passed through. ARM INPUT records one sound to layer into the hit.",
+   "About 1.5 ms of latency, 12 s tail.",
+   "Free: no licence key needed.",
+   "Turn on Lock Randomness before you bounce. Check the 7.1 channel order in your DAW."
+  ]
+ }
+}
