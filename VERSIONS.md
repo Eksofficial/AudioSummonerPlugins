@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 2.8.3 | Corruption | 1.6.2 |
 | Inferno | 1.6.0 | Congregation | 1.7.2 |
 | Liturgy | 1.5.3 | Ono | 1.5.2 |
-| Harbinger | 1.12.3 | Grindstone | 1.5.2 |
+| Harbinger | 1.12.4 | Grindstone | 1.5.2 |
 | | | Tongues | 1.5.2 |
 | | | Ouroboros | 1.6.2 |
 | | | Farcall | 1.7.3 |
@@ -65,6 +65,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Harbinger 1.12.4, patch: CLEAR SOUND button and a clearer timeline (2026-11-13, not built or seen)
+- A visible **CLEAR SOUND** button joins the action column (AUDITION, ARM INPUT, CLEAR SOUND, NEW SEED, the drag chip, STEMS); it removes the sound you recorded or loaded and is dimmed when there is none. (The gear's FORGET SOUND is still there.)
+- The timeline header now says **CLICK A ROW TO PICK A LAYER** (when it fits) and its tooltip says that clicking only chooses the layer (its route on the map, its controls on the big card): nothing is played or changed. Editor only.
 
 ### Undercroft 1.5.0: no more clicks, and four weird controls (2026-11-13, not built or seen)
 - **Clicks fixed** (found with `tests/t_ucr_click.cpp`, which measures spikes in the second difference of the output): changing Chamber, a Slip, and moving Dim / Wrongness used to click (the worst spike was about 160 times the steady sound for a chamber change, 115 for a slip). Causes: the hall's lines were re-timed while still sounding, the slip's pop reset the hall while its output was still audible, the slip's hall boost stepped, and Dim / Wrongness stepped the hall every few milliseconds. Now the hall ducks (about 20 ms), is changed and cleared while silent, and comes back; the boost and Dim / Wrongness are smoothed. The worst spike is now about 6 times the steady sound for a chamber change and 2 for a slip (inaudible).

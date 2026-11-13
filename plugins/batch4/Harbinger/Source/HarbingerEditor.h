@@ -292,9 +292,11 @@ public:
     void resized() override;
     void update (const hrb::Dsp::View& v);
     HarbingerStemChip stems;
+    std::function<void()> onClearSound;       // CLEAR SOUND: forget the sound you recorded or loaded
+    std::function<bool()> hasSound;           // (the button is dimmed while there is none)
 
 private:
-    sk::ui::TextButton audition { "AUDITION" }, arm { "ARM INPUT" }, seed { "NEW SEED" };
+    sk::ui::TextButton audition { "AUDITION" }, arm { "ARM INPUT" }, seed { "NEW SEED" }, clearSound { "CLEAR SOUND" };
     sk::render::DragChip chip;
 };
 

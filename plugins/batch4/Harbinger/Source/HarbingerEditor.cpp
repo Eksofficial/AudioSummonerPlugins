@@ -813,7 +813,7 @@ HarbingerTimeline::HarbingerTimeline (HarbingerProcessor& p, HarbingerMap& m, st
 {
     sel.addChangeListener (this);
     startTimerHz (24);
-    setTooltip ("The rise over time, one row per layer. Click a row to choose its layer (its route shows on the map, its settings on the big card). "
+    setTooltip ("The rise over time, one row per layer. Clicking a row only CHOOSES that layer: its route shows on the map and its controls open on the big card. Nothing is played or changed. "
                 "Double-click a row to reset its route. CLEAR undoes every solo and mute.");
 }
 
@@ -897,7 +897,7 @@ void HarbingerTimeline::paint (juce::Graphics& g)
             g.drawText (pick, juce::Rectangle<float> (x0, 1.0f, x1 - x0, 16.0f), juce::Justification::centred, true);
         };
         const float clearX = W - kClearFromRight;
-        cap (X (0.0f), xh0 - 13.0f, { "BUILD " + lenS + " S", "BUILD " + lenS, "BUILD" });
+        cap (X (0.0f), xh0 - 13.0f, { "BUILD " + lenS + " S  -  CLICK A ROW TO PICK A LAYER", "BUILD " + lenS + " S", "BUILD " + lenS, "BUILD" });
         cap (xh0 + 13.0f, clearX - 4.0f, { "TAIL " + tailS + " S", "TAIL", "T" });
         g.setColour (anySet ? skc::brass : skc::dim.withAlpha (0.4f));
         g.drawText ("CLEAR", juce::Rectangle<float> (clearX, 1.0f, kClearW, 16.0f), juce::Justification::centred, false);
@@ -1314,6 +1314,9 @@ HarbingerActionBar::HarbingerActionBar (std::function<void()> onAudition, std::f
     addAndMakeVisible (audition);
     addAndMakeVisible (arm);
     addAndMakeVisible (seed);
+    clearSound.onClick = [this] { if (onClearSound) onClearSound(); };
+    clearSound.setTooltip ("Remove your own sound (recorded with ARM INPUT, or dropped on the window) from the hit. Dimmed when there is none.");
+    addAndMakeVisible (clearSound);
     chip.readyText = "DRAG THE HIT";
     chip.busyText = "COMPOSING...";
     chip.file = std::move (file);
@@ -1326,10 +1329,10 @@ HarbingerActionBar::HarbingerActionBar (std::function<void()> onAudition, std::f
 
 void HarbingerActionBar::resized()
 {
-    // one column: AUDITION, ARM INPUT, NEW SEED, the chip to drag the render out, STEMS
-    constexpr int n = 5, gap = 4;
+    // one column: AUDITION, ARM INPUT, CLEAR SOUND, NEW SEED, the chip to drag the render out, STEMS
+    constexpr int n = 6, gap = 3;
     const int h = (getHeight() - gap * (n - 1)) / n;
-    juce::Component* col[n] = { &audition, &arm, &seed, &chip, &stems };
+    juce::Component* col[n] = { &audition, &arm, &clearSound, &seed, &chip, &stems };
     for (int k = 0; k < n; ++k) col[k]->setBounds (0, k * (h + gap), getWidth(), h);
 }
 
@@ -1338,6 +1341,7 @@ void HarbingerActionBar::update (const Dsp::View& v)
     arm.setToggleState (v.armed || v.recording, juce::dontSendNotification);
     const juce::String a = v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT");
     if (arm.getButtonText() != a) arm.setButtonText (a);
+    clearSound.setEnabled (hasSound && hasSound());
     audition.setToggleState (v.playing, juce::dontSendNotification);
     const juce::String p = v.prep < 0.999f && ! v.playing ? "PREPARING..." : (v.playing ? "STOP" : "AUDITION");
     if (audition.getButtonText() != p) audition.setButtonText (p);
@@ -2088,6 +2092,8 @@ HarbingerEditor::HarbingerEditor (HarbingerProcessor& p)
         [this] { const auto f = set.files(); return f.empty() ? juce::File() : f[0]; },
         [this] { return set.busy(); },
         [this] (const juce::File& f) { set.keep ({ f }); });
+    bar->onClearSound = [this] { sound.forget(); msg = "Your sound was removed from the hit."; msgTicks = 30; };
+    bar->hasSound = [this] { return sound.hasSound(); };
     auto mode = [this] { return board.map.hasView() ? board.map.current().mode : 0; };
     auto bpm = [this] { return board.map.hasView() ? (double) board.map.current().bpm : 120.0; };
     bar->stems.render = [this, mode, bpm] { set.requestStems (mode(), bpm()); };
