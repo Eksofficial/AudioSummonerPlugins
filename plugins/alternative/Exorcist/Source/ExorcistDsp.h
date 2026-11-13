@@ -89,22 +89,24 @@ namespace exo
         }
     };
 
-    // complex demodulator: x * e^(-jwn), two one-pole low-passes
+    // complex demodulator: x * e^(-jwn), four one-pole low-passes (about 3 Hz wide)
     struct Demod
     {
-        double pr = 1, pi = 0, rr = 1, ri = 0, s1r = 0, s1i = 0, s2r = 0, s2i = 0;
+        double pr = 1, pi = 0, rr = 1, ri = 0, s1r = 0, s1i = 0, s3r = 0, s3i = 0, s4r = 0, s4i = 0, s2r = 0, s2i = 0;
         void tune (double f, double fs) { rr = std::cos (2 * kPi * f / fs); ri = -std::sin (2 * kPi * f / fs); }
         inline void push (double x, double c)
         {
             const double nr = pr * rr - pi * ri, ni = pr * ri + pi * rr; pr = nr; pi = ni;
             s1r += c * (x * pr - s1r); s1i += c * (x * pi - s1i);
-            s2r += c * (s1r - s2r);    s2i += c * (s1i - s2i);
+            s3r += c * (s1r - s3r);    s3i += c * (s1i - s3i);
+            s4r += c * (s3r - s4r);    s4i += c * (s3i - s4i);
+            s2r += c * (s4r - s2r);    s2i += c * (s4i - s2i);
         }
         void renorm() { const double m = 1.0 / std::sqrt (pr * pr + pi * pi); pr *= m; pi *= m; }
         double pow() const { return s2r * s2r + s2i * s2i; }   // a sine of amplitude A gives A^2 / 4
     };
 
-    // hum meter: 50 and 60 Hz, 8 harmonics, each with two side probes (+-7 Hz), at about 6 kHz
+    // hum meter: 50 and 60 Hz, 8 harmonics, each with two side probes (+-15 Hz), at about 6 kHz
     struct HumMeter
     {
         static constexpr int NH = 8;
@@ -118,7 +120,7 @@ namespace exo
             dec = std::max (1, (int) std::lround (sr / 6000.0));
             fsd = sr / dec;
             lp1.setLp (sr, 1000.0, 0.5412); lp2.setLp (sr, 1000.0, 1.3066);
-            c = 1.0 - std::exp (-2 * kPi * 1.5 / fsd);
+            c = 1.0 - std::exp (-2 * kPi * 3.0 / fsd);
             reset();
         }
         void reset()
@@ -133,7 +135,7 @@ namespace exo
             for (int h = 0; h < NH; ++h)
             {
                 const double f = (h + 1) * (base[b] + off[b]);
-                d[b][h][0].tune (f, fsd); d[b][h][1].tune (f - 7.0, fsd); d[b][h][2].tune (f + 7.0, fsd);
+                d[b][h][0].tune (f, fsd); d[b][h][1].tune (f - 15.0, fsd); d[b][h][2].tune (f + 15.0, fsd);
             }
         }
         inline void push (double x)
@@ -286,6 +288,8 @@ namespace exo
             cN = 4.0 / ((double) N * N);
 
             rawMask = nextPow2 (LAc + ND + 2) - 1;
+            arCtx = std::min (1920, (int) std::lround (0.01 * sr));
+            arBuf.assign ((size_t) (arCtx + clkMaxLen + 64), 0.0); arF = arBuf; arB = arBuf;
             clkMask = nextPow2 (LAc + arCtx + clkMaxLen + 64) - 1;
             dryMask = nextPow2 (ND + 2) - 1;
             limMask = nextPow2 (LAl + 2) - 1;
@@ -315,6 +319,7 @@ namespace exo
             cPkDecay = std::exp (-1.0 / (0.03 * sr));
             sinceVoicedMin = std::max (1, (int) std::lround (0.08 / hopSec));
             breathMinFrames = std::max (2, (int) std::lround (0.12 / hopSec));
+            humGateFrames = (int) std::lround (0.2 / hopSec); presOnFrames = (int) std::lround (0.5 / hopSec); presOffFrames = (int) std::lround (1.0 / hopSec);
             rampStep = 1.0 / (0.02 * sr);
             goC = 1.0 - std::exp (-1.0 / (0.01 * sr));
             hdC = 1.0 - std::exp (-1.0 / (0.07 * sr));
@@ -399,11 +404,10 @@ namespace exo
         // every input channel in kit order (L R C LFE Ls Rs Lsr Rsr); numIn = 1, 2, 6 or 8
         inline void processMulti (const double* in, int numIn, double* out)
         {
-            const int want = numIn <= 2 ? 2 : (numIn <= 6 ? 6 : 8);
+            const int want = numIn <= 1 ? 1 : (numIn <= 2 ? 2 : (numIn <= 6 ? 6 : 8));
             if (want != nch) setChannels (want);
             double x[MaxCh];
             for (int c = 0; c < nch; ++c) x[c] = in[c];
-            if (numIn == 1) x[1] = x[0];
 
             // raw input (for Listen) and the channel mean (detectors)
             const int rw = (int) (now & rawMask);
@@ -489,7 +493,8 @@ namespace exo
             for (int c = 0; c < sk::MaxOut; ++c) out[c] = 0.0;
             if (outMode == sk::OutMode::stereo || outMode == sk::OutMode::binaural)
             {
-                if (nch == 2) { out[0] = o[0]; out[1] = o[1]; }
+                if (nch == 1) { out[0] = out[1] = o[0]; }
+                else if (nch == 2) { out[0] = o[0]; out[1] = o[1]; }
                 else
                 {
                     const double k = 0.70710678;
@@ -502,6 +507,7 @@ namespace exo
                 for (int c = 0; c < 6; ++c) out[c] = o[c];
                 out[4] += 0.70710678 * o[6]; out[5] += 0.70710678 * o[7];
             }
+            else if (nch == 1) { out[0] = out[1] = o[0]; }
             else
                 for (int c = 0; c < nch; ++c) out[c] = o[c];
 
@@ -699,7 +705,7 @@ namespace exo
                     const double ratio = std::min (cPeak / cMF, cPeak / (kClickPeakK * cPkF + 1e-30));
                     const double Kr = Ka * (1.5 - 0.6 * clickAmt);
                     const bool fix = clickAmt > 0.0 && ratio >= Kr && nRep < 8;
-                    if (fix) { rep[nRep++] = { cStart, end, end + 16 }; repairsRecent += 1.0; }
+                    if (fix) { rep[nRep++] = { cStart, end, end + 28 }; repairsRecent += 1.0; }
                     an.addEvent (kClicks, ! fix, (float) (20.0 * std::log10 (ratio)));
                     cState = 0; cCool = (int) (0.002 * sr);
                 }
@@ -719,10 +725,10 @@ namespace exo
         {
             const int len = (int) (r.b - r.a);
             if (len <= 0 || len > clkMaxLen + 16) return;
-            constexpr int P = 12;
-            const int L = arCtx, R = 16, tot = L + len + R;
-            double buf[600], f[600], b[600];
-            if (tot > 600) return;
+            constexpr int P = 24;
+            const int L = arCtx, R = P + 4, tot = L + len + R;
+            if (tot > (int) arBuf.size()) return;
+            double* buf = arBuf.data(); double* f = arF.data(); double* b = arB.data();
             for (int c = 0; c < nch; ++c)
             {
                 auto& rg = clk[c];
@@ -738,7 +744,7 @@ namespace exo
                     for (int i = 0; i < len; ++i) rg[(size_t) ((r.a + i) & clkMask)] = x0 + (x1 - x0) * (i + 1) / (len + 1);
                     continue;
                 }
-                rc[0] *= 1.0 + 1e-3;
+                rc[0] *= 1.0 + 1e-5;
                 double err = rc[0];
                 bool ok = true;
                 for (int i = 1; i <= P; ++i)
@@ -777,7 +783,7 @@ namespace exo
             double ps = 0, essX = -99, plosX = -99, slAt = -120;
             bool active = false, quiet = false, voiced = false, breathCand = false;
         };
-        struct HumStats { double C[2][8] = {}, S[2][8] = {}; bool pres[2][8] = {}; };
+        struct HumStats { double C[2][8] = {}, S[2][8] = {}, lC[2][8] = {}, lS[2][8] = {}; bool pres[2][8] = {}; int hold[2][8] = {}; long long n = 0; };
 
         double bandE (const double* P, int a, int b) const { double s = 0; for (int k = a; k <= b; ++k) s += P[k]; return cN * s; }
 
@@ -878,7 +884,7 @@ namespace exo
             }
 
             // 4. hum: statistics in the quiet parts, mains choice, drift, notches
-            humHop (! F.active && sinceActive >= 20);
+            humHop (! F.active && sinceActive >= humGateFrames);
 
             // 5. room decay (input)
             if (learned)
@@ -900,27 +906,32 @@ namespace exo
 
         void humHop (bool gate)
         {
-            const double cH = 1.0 - std::exp (-hopSec / 0.6);
+            const double cH = 1.0 - std::exp (-hopSec / 1.0);
             auto upd = [&] (HumStats& s, const HumMeter& m)
             {
                 for (int b = 0; b < 2; ++b)
                     for (int h = 0; h < 8; ++h)
                     {
-                        s.C[b][h] += cH * (m.d[b][h][0].pow() - s.C[b][h]);
-                        s.S[b][h] += cH * (0.5 * (m.d[b][h][1].pow() + m.d[b][h][2].pow()) - s.S[b][h]);
+                        // averaged in dB (a geometric mean): a stray loud moment cannot fake or hide a hum
+                        const double lc = std::log (m.d[b][h][0].pow() + 1e-30), ls = std::log (0.5 * (m.d[b][h][1].pow() + m.d[b][h][2].pow()) + 1e-30);
+                        s.lC[b][h] = s.n == 0 ? lc : s.lC[b][h] + cH * (lc - s.lC[b][h]);
+                        s.lS[b][h] = s.n == 0 ? ls : s.lS[b][h] + cH * (ls - s.lS[b][h]);
+                        s.C[b][h] = std::exp (s.lC[b][h]); s.S[b][h] = std::exp (s.lS[b][h]);
                     }
             };
             HumStats& si = hsIn[0];
             HumStats& so = hsOut[0];
-            if (gate) { upd (si, humIn); upd (so, humOut); ++gateFrames; }
+            if (gate) { upd (si, humIn); upd (so, humOut); ++si.n; ++so.n; ++gateFrames; }
             if (gate && gateFrames > 40)
                 for (int b = 0; b < 2; ++b)
                     for (int h = 0; h < 8; ++h)
                     {
                         const double ratio = si.C[b][h] / (si.S[b][h] + 1e-30);
                         bool& pr = si.pres[b][h];
-                        if (pr) { if (ratio < 4.0) pr = false; }
-                        else if (ratio > 15.85 && si.C[b][h] > 1e-11) pr = true;
+                        int& hold = si.hold[b][h];
+                        const bool want = pr ? ratio >= 8.0 : (ratio > 100.0 && si.C[b][h] > 1e-12);
+                        hold = want == pr ? 0 : hold + 1;
+                        if (hold >= (pr ? presOffFrames : presOnFrames)) { pr = want; hold = 0; }
                     }
             double score[2] = { 0, 0 };
             for (int b = 0; b < 2; ++b) for (int h = 0; h < 8; ++h) if (si.pres[b][h]) score[b] += si.C[b][h];
@@ -965,7 +976,7 @@ namespace exo
                 if (wsum > 0)
                 {
                     const double resid = dsum / wsum;
-                    const double nOff = std::clamp (humIn.off[b] + 0.005 * resid, -0.8, 0.8);
+                    const double nOff = std::clamp (humIn.off[b] + 0.012 * resid, -0.8, 0.8);
                     if (std::abs (nOff - humIn.off[b]) > 1e-5)
                     {
                         humIn.off[b] = nOff; humIn.tune (b);
@@ -1016,8 +1027,9 @@ namespace exo
             v.humHz = (float) f0;
             v.humFound = found; v.humTop = top; v.humNotched = notched;
             v.humLevelDb = found ? (float) dbp (lvl) : -120.0f;
-            v.humOverDb = found ? (float) (10.0 * std::log10 (over)) : 0.0f;
-            v.humRemainDb = found ? (float) (10.0 * std::log10 (std::max (1.0, overOut))) : 0.0f;
+            // narrow-band ratios (3 Hz) turned into "above the noise in a 100 Hz band" (what the ear compares)
+            v.humOverDb = found ? (float) std::max (0.0, 10.0 * std::log10 (over) - kHumCbDb) : 0.0f;
+            v.humRemainDb = found ? (float) std::max (0.0, 10.0 * std::log10 (std::max (1.0, overOut)) - kHumCbDb) : 0.0f;
         }
 
         void processFrame (long long u, long long t)
@@ -1190,7 +1202,7 @@ namespace exo
                 }
                 else if (sOn && ++sGap >= 3)
                 {
-                    if (sLen >= 4) an.addEvent (kHarshS, sMaxRes > 1.5, (float) sMaxX);
+                    if (sLen >= 4 && sMaxX >= 2.0) an.addEvent (kHarshS, sMaxRes > 1.5, (float) sMaxX);
                     sOn = false;
                 }
             }
@@ -1263,7 +1275,9 @@ namespace exo
         static constexpr double kNoiseBias = 1.12;   // smoothed-power median -> mean (fitted offline on white and pink noise)
         static constexpr double kClickAbs = 5e-4;    // -66 dBFS: nothing quieter is a click
         static constexpr double kClickPeakK = 0.33;  // x clickK: how far over the recent peaks (3.3 x for clickK 10)
-        static constexpr int arCtx = 192;
+        int arCtx = 480;                             // AR context: 10 ms
+        std::vector<double> arBuf, arF, arB;
+        static constexpr double kHumCbDb = 15.2;     // 10 log10 (100 Hz / 3 Hz)
 
         double sr = 48000.0, hopSec = 256.0 / 48000.0, cN = 1.0;
         int N = 1024, H = 256, K = 513, LAc = 144, LAl = 96, ND = 1536, latency = 1776;
@@ -1320,7 +1334,7 @@ namespace exo
         Feat feat[8];
         double sl = -120.0, peakRecent = -120.0, lfAvgDb = -120.0, floorOutDb = -120.0;
         bool slValid = false;
-        int sinceVoiced = 1000, sinceActive = 1000, sinceVoicedMin = 15, breathMinFrames = 22;
+        int sinceVoiced = 1000, sinceActive = 1000, sinceVoicedMin = 15, breathMinFrames = 22, presOnFrames = 94, presOffFrames = 188, humGateFrames = 38;
         Decay decIn[4], decInB, decOut;
 
         // clicks

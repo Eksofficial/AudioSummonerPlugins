@@ -214,7 +214,8 @@ namespace exo
     {
         static constexpr double readySeconds = 3.0;    // before this, "LISTENING..."
         static constexpr double onHold = 1.0, offHold = 2.0;   // seconds a condition must hold to switch
-        static constexpr float humOnDb = 10.0f, humOffDb = 6.0f;       // hum still above its neighbourhood (output)
+        static constexpr float humOnDb = 10.0f, humOffDb = 6.0f;       // hum still above the noise in a 100 Hz band (output)
+        static constexpr float humFoundDb = 3.0f;                        // hum counted as found (input, same measure)
         static constexpr float floorOnDb = -58.0f, floorOffDb = -62.0f; // output noise floor
         static constexpr float floorFoundDb = -60.0f;                    // input floor counted as hiss found
         static constexpr int   clicksOn = 2, sOn = 3, breathsOn = 2, plosOn = 1;   // remaining events (last 30 s)
@@ -228,7 +229,7 @@ namespace exo
     {
         switch (k)
         {
-            case kHum:      return v.humBase != 0 && v.humFound > 0;
+            case kHum:      return v.humBase != 0 && v.humFound > 0 && v.humOverDb >= VerdictRules::humFoundDb;
             case kHiss:     return v.floorInDb > VerdictRules::floorFoundDb;
             case kClicks:   return v.heard[kClicks].recent > 0;
             case kBreaths:  return v.heard[kBreaths].recent > 0;
