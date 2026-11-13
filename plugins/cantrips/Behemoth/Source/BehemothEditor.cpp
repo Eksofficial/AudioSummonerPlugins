@@ -20,7 +20,7 @@ namespace
         return 0xff000000u | (ch (16) << 16) | (ch (8) << 8) | ch (0);
     }
 
-    uint32_t hash2 (int x, int y) { uint32_t h = (uint32_t) (x * 73856093) ^ (uint32_t) (y * 19349663); h ^= h >> 13; h *= 0x5bd1e995u; return h ^ (h >> 15); }
+    uint32_t hash2 (int x, int y) { uint32_t h = (uint32_t) x * 73856093u ^ (uint32_t) y * 19349663u; h ^= h >> 13; h *= 0x5bd1e995u; return h ^ (h >> 15); }
 }
 
 juce::AudioProcessorEditor* BehemothTraits::createEditor (sk::SkProcessorBase& p)

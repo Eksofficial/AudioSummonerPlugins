@@ -1852,6 +1852,7 @@ namespace sk::ui
                                      [this] (const juce::String& k) { return proc.activateLicense (k); },
                                      [this] { licenseButton.setVisible (false); });
             };
+            if (skc::wideHand) licenseButton.setButtonText ("UNLICENSED");
             licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
             proc.recheckLicense();
             addChildComponent (licenseButton);
@@ -2258,7 +2259,8 @@ namespace sk::ui
             helpButton.setBounds (kW - 20 - 270 - 4 - 26, 20, 26, 26);
             bypassButton.setBounds (helpButton.getX() - 6 - 66, 18, 66, 30);
             redoButton.setBounds (bypassButton.getX() - 8 - 30, 18, 30, 30);
-            licenseButton.setBounds (20, kH - 33, 200, 22);
+            if (skc::wideHand) licenseButton.setBounds (redoButton.getX() - 4 - 30 - 4 - 140, 22, 140, 22);   // the wide Hand's footer is full: the licence button sits in the header
+            else licenseButton.setBounds (20, kH - 33, 200, 22);
             undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
             styleSwitch.setBounds (430, footY + 9, 140, 24);
 

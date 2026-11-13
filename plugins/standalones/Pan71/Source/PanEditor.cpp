@@ -599,7 +599,7 @@ void PanAudioProcessorEditor::timerCallback()
 
     field.repaint();
     repaint (panelSpk.toNearestInt());
-    repaint (juce::Rectangle<int> ((int) panelMot.getRight() - 150, (int) panelMot.getY() + 2, 140, 22));
+    repaint (juce::Rectangle<int> ((int) panelMot.getRight() - 170, (int) panelMot.getY() + 2, 160, 22));
 }
 
 void PanAudioProcessorEditor::styleChanged()
@@ -637,11 +637,11 @@ void PanAudioProcessorEditor::resized()
     const int mx = (int) panelMot.getX() + 12, my = (int) panelMot.getY();
     modeSeg.setBounds (mx, my + 26, 372, 22);
     mSpeed.setBounds (mx, my + 54, 176, 28);
-    sSync.setBounds (mx + 184, my + 58, 112, 20);
-    beatsMenu.setBounds (mx + 300, my + 54, 72, 28);
+    sSync.setBounds (mx + 184, my + 58, 108, 20);
+    beatsMenu.setBounds (mx + 304, my + 54, 68, 28);
     mPhase.setBounds (mx, my + 86, 176, 28);
-    sLoop.setBounds (mx + 184, my + 90, 112, 20);
-    dirSeg.setBounds (mx + 300, my + 89, 72, 22);
+    sLoop.setBounds (mx + 184, my + 90, 108, 20);
+    dirSeg.setBounds (mx + 304, my + 89, 68, 22);
     for (auto* c : { &mF8Angle, &mPathA })
         c->setBounds (mx, my + 122, 176, 28);
     for (auto* c : { &mF8Dist, &mPathB })
@@ -654,12 +654,12 @@ void PanAudioProcessorEditor::resized()
 
     // options panel
     const int ox = (int) panelOpt.getX() + 12, oy = (int) panelOpt.getY();
-    sCentre.setBounds (ox, oy + 26, 124, 20);
-    sDelay.setBounds (ox + 124, oy + 26, 124, 20);
-    sDoppler.setBounds (ox + 248, oy + 26, 124, 20);
-    sDistSpread.setBounds (ox, oy + 48, 150, 24);
-    mSpreadAmt.setBounds (ox + 160, oy + 44, 100, 28);
-    distButton.setBounds (ox + 268, oy + 47, 104, 22);
+    sCentre.setBounds (ox - 4, oy + 24, 118, 20);
+    sDelay.setBounds (ox + 122, oy + 24, 112, 20);
+    sDoppler.setBounds (ox + 242, oy + 24, 134, 20);
+    sDistSpread.setBounds (ox - 4, oy + 49, 150, 22);
+    mSpreadAmt.setBounds (ox + 156, oy + 48, 92, 24);
+    distButton.setBounds (ox + 256, oy + 49, 120, 22);
 
     // knob strip
     for (int i = 0; i < 9; ++i)
@@ -771,7 +771,7 @@ void PanAudioProcessorEditor::paint (juce::Graphics& g)
             }
             g.setColour (view.moving ? fab::text : fab::dim);
             g.setFont (fab::caps (8.0f));
-            fab::fitText (g, view.moving ? "MOVING" : "STOPPED", juce::Rectangle<float> (rx - 136.0f, panelMot.getY() + 6.0f, 72.0f, 14.0f), juce::Justification::centredRight);
+            fab::fitText (g, view.moving ? "MOVING" : "STOPPED", juce::Rectangle<float> (rx - 148.0f, panelMot.getY() + 6.0f, 76.0f, 14.0f), juce::Justification::centredRight);
         }
 
         // hints where a mode has no extra controls

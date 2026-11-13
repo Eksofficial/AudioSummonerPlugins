@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.2 | Gauntlet | 1.10.2 |
-| Upmix71 | 1.4.3 | Castbound | 1.9.2 |
-| Matterize | 1.3.3 | Leviathan | 1.9.2 |
-| Warband | 1.6.3 | Loot | 1.7.2 |
-| Beastiary | 1.9.2 | Lich | 1.12.2 |
-| Siegecraft | 1.14.2 | | |
-| Haunt | 1.4.1 | Portal | 1.9.2 |
+| QuickSolo71 | 1.3.2 | Gauntlet | 1.10.3 |
+| Upmix71 | 1.4.3 | Castbound | 1.9.3 |
+| Matterize | 1.3.3 | Leviathan | 1.9.3 |
+| Warband | 1.6.3 | Loot | 1.7.3 |
+| Beastiary | 1.9.3 | Lich | 1.12.3 |
+| Siegecraft | 1.14.3 | | |
+| Haunt | 1.4.1 | Portal | 1.9.3 |
 | Incant | 1.3.1 | Gnomicide | 1.6.3 |
 | Hearth | 1.5.1 | Mimic | 1.8.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.9.3 |
@@ -40,10 +40,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.3.3 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.5.3 |
-| Legion | 2.8.2 | Corruption | 1.6.2 |
+| Legion | 2.8.3 | Corruption | 1.6.2 |
 | Inferno | 1.6.0 | Congregation | 1.7.2 |
-| Liturgy | 1.5.2 | Ono | 1.5.2 |
-| Harbinger | 1.12.2 | Grindstone | 1.5.2 |
+| Liturgy | 1.5.3 | Ono | 1.5.2 |
+| Harbinger | 1.12.3 | Grindstone | 1.5.2 |
 | | | Tongues | 1.5.2 |
 | | | Ouroboros | 1.6.2 |
 | | | Farcall | 1.7.3 |
@@ -57,14 +57,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.4.2 |
 | | | Conflux | 1.11.2 |
 | | | Vessel | 1.4.2 |
-| DownmixCheck | 1.2.3 | Behemoth | 1.8.3 |
-| Loudmark | 1.3.3 | Sporedom | 1.4.3 |
+| DownmixCheck | 1.2.3 | Behemoth | 1.8.4 |
+| Loudmark | 1.3.4 | Sporedom | 1.4.3 |
 | Masonry | 1.6.2 | | |
-| Hollow | 1.3.3 | | |
-| Pan71 | 1.2.3 | Sieve | 1.6.3 |
-| Conjure | 1.10.3 | | |
+| Hollow | 1.3.4 | | |
+| Pan71 | 1.2.4 | Sieve | 1.6.3 |
+| Conjure | 1.10.4 | | |
 
 ## Changelog
+
+### Hand plugins, Hollow, Loudmark, Pan71, Behemoth, patch: layout fixes found by the first real renders (2026-11-13)
+- First headless renders of the editors (tools/uishot) fixed: the licence button on the Hand layouts moved from the footer to the header ('UNLICENSED', left of Undo); Siegecraft's map labels and note no longer overlap; Hollow, Loudmark and Pan71 text that collided at the larger text size; **Behemoth's picture could hang the plugin** (a signed integer overflow in its pixel hash that GCC at -O3 turned into an endless loop; now unsigned).
 
 ### Every plugin, patch: browser names 'Name - Category' (2026-11-13)
 - Each plugin now shows as `Name - Category` in a host's plugin browser (for example `Lich - Pitch`, `Conflux - Multi`, `Downmix Check - Meter`). The names live in one file, `Common/names.cmake` (JUCE `PLUGIN_NAME`). The file name (`Lich.vst3`), the VST3 class id and the saved state do not change, so presets and automation load as before. A host that matches plugins by their name (REAPER: projects and FX chains that already use one) may show it as missing until you re-point it or rescan.

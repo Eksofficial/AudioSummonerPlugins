@@ -210,7 +210,7 @@ void LoudmarkAudioProcessorEditor::drawColumn (juce::Graphics& g, juce::Rectangl
 {
     g.setColour (fab::dim);
     g.setFont (fab::caps (10.0f));
-    fab::fitText (g, label, col.withHeight (16.0f).translated (0.0f, 6.0f), juce::Justification::centred);
+    fab::fitText (g, label, col.reduced (4.0f, 0.0f).withHeight (16.0f).translated (0.0f, 6.0f), juce::Justification::centred);
     g.setColour (fab::text);
     g.setFont (fab::sans (23.0f, true));
     g.drawText (value, col.withHeight (32.0f).translated (0.0f, 22.0f), juce::Justification::centred, false);
@@ -350,9 +350,9 @@ void LoudmarkAudioProcessorEditor::paint (juce::Graphics& g)
     const bool tpOver = ro.maxTruePeakDb > ceil + 1.0e-4f;
     const bool tpNow = ro.truePeakDb > ceil + 1.0e-4f;
 
-    drawColumn (g, colRect (0), "MOMENTARY", dbStr (ro.momentary), "LUFS", frac01 (ro.momentary, lufsLo, lufsHi), acc, tM, 0.0f, "");
-    drawColumn (g, colRect (1), "SHORT-TERM", dbStr (ro.shortTerm), "LUFS", frac01 (ro.shortTerm, lufsLo, lufsHi), acc, tM, 0.0f, "");
-    drawColumn (g, colRect (2), "INTEGRATED", dbStr (ro.integrated), "LUFS", haveInt ? frac01 (ro.integrated, lufsLo, lufsHi) : 0.0f,
+    drawColumn (g, colRect (0), "MOMENT.", dbStr (ro.momentary), "LUFS", frac01 (ro.momentary, lufsLo, lufsHi), acc, tM, 0.0f, "");
+    drawColumn (g, colRect (1), "SHORT", dbStr (ro.shortTerm), "LUFS", frac01 (ro.shortTerm, lufsLo, lufsHi), acc, tM, 0.0f, "");
+    drawColumn (g, colRect (2), "INTEGR.", dbStr (ro.integrated), "LUFS", haveInt ? frac01 (ro.integrated, lufsLo, lufsHi) : 0.0f,
                 intCol, tM, tT, haveInt ? signedStr (ro.integrated - target) + " LU" : "");
     drawColumn (g, colRect (3), "TRUE PEAK", dbStr (ro.truePeakDb), "dBTP", frac01 (ro.truePeakDb, tpLo, tpHi),
                 tpNow ? badColour() : acc, frac01 (ceil, tpLo, tpHi), 0.0f,

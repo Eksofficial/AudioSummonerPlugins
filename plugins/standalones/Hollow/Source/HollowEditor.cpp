@@ -66,10 +66,8 @@ void EdcView::paint (juce::Graphics& g)
         g.setColour (db == 0 || db == -60 ? fab::border : fab::faint);
         g.drawHorizontalLine ((int) std::round (y), plot.getX(), plot.getRight());
         g.setColour (fab::dim);
-        g.drawText (juce::String (db), juce::Rectangle<float> (plot.getX() - 40.0f, y - 7.0f, 34.0f, 14.0f), juce::Justification::centredRight, false);
+        g.drawText (db == 0 ? juce::String ("0 dB") : juce::String (db), juce::Rectangle<float> (plot.getX() - 42.0f, y - 7.0f, 36.0f, 14.0f), juce::Justification::centredRight, false);
     }
-    g.setColour (fab::dim);
-    g.drawText ("dB", juce::Rectangle<float> (4.0f, plot.getY() - 20.0f, 30.0f, 12.0f), juce::Justification::centredLeft, false);
 
     if (! (secs > 0.01f) || ! std::isfinite (secs))
         return;
@@ -269,25 +267,25 @@ void SketchView::paint (juce::Graphics& g)
     // north marker
     g.setColour (fab::dim);
     g.setFont (fab::caps (9.0f));
-    g.drawText ("N", juce::Rectangle<float> (c.x - 8.0f, room.getY() - 15.0f, 16.0f, 12.0f), juce::Justification::centred, false);
+    g.drawText ("N", juce::Rectangle<float> (b.getRight() - 30.0f, 8.0f, 16.0f, 16.0f), juce::Justification::centred, false);
 
     // weights, size and the floor / ceiling colours
     g.setFont (fab::sans (9.5f, true));
     g.setColour (fab::text);
     const auto pct = [] (float w) { return juce::String ((int) std::lround (w * 100.0f)) + "%"; };
     g.drawText ("X " + pct (wx) + "   Y " + pct (wy) + "   Z " + pct (wz),
-                juce::Rectangle<float> (8.0f, b.getBottom() - 32.0f, b.getWidth() - 16.0f, 13.0f), juce::Justification::centred, false);
+                juce::Rectangle<float> (8.0f, b.getBottom() - 38.0f, b.getWidth() - 16.0f, 16.0f), juce::Justification::centred, false);
     g.setFont (fab::sans (9.0f));
     g.setColour (fab::dim);
     g.drawText (juce::String (view.roomW, 1) + " x " + juce::String (view.roomD, 1) + " x " + juce::String (view.roomH, 1) + " m",
-                juce::Rectangle<float> (10.0f, b.getBottom() - 18.0f, 150.0f, 12.0f), juce::Justification::centredLeft, false);
+                juce::Rectangle<float> (10.0f, b.getBottom() - 21.0f, 150.0f, 16.0f), juce::Justification::centredLeft, false);
     g.setColour (hollowSurfaceColour (4));
-    g.fillRect (b.getRight() - 62.0f, b.getBottom() - 15.0f, 6.0f, 6.0f);
+    g.fillRect (b.getRight() - 70.0f, b.getBottom() - 16.0f, 6.0f, 6.0f);
     g.setColour (hollowSurfaceColour (5));
-    g.fillRect (b.getRight() - 32.0f, b.getBottom() - 15.0f, 6.0f, 6.0f);
+    g.fillRect (b.getRight() - 36.0f, b.getBottom() - 16.0f, 6.0f, 6.0f);
     g.setColour (fab::dim);
-    g.drawText ("fl", juce::Rectangle<float> (b.getRight() - 54.0f, b.getBottom() - 18.0f, 20.0f, 12.0f), juce::Justification::centredLeft, false);
-    g.drawText ("ce", juce::Rectangle<float> (b.getRight() - 24.0f, b.getBottom() - 18.0f, 20.0f, 12.0f), juce::Justification::centredLeft, false);
+    g.drawText ("fl", juce::Rectangle<float> (b.getRight() - 62.0f, b.getBottom() - 21.0f, 22.0f, 16.0f), juce::Justification::centredLeft, false);
+    g.drawText ("ce", juce::Rectangle<float> (b.getRight() - 28.0f, b.getBottom() - 21.0f, 22.0f, 16.0f), juce::Justification::centredLeft, false);
 }
 
 //==============================================================================
@@ -303,15 +301,15 @@ void RtView::paint (juce::Graphics& g)
     for (float v : { view.rt60[0], view.rt60[1], view.rt60[2], view.rtAxis[0], view.rtAxis[1], view.rtAxis[2], view.rtChamber, view.rtExterior })
         if (std::isfinite (v)) maxRt = std::max (maxRt, v);
 
-    float y = 26.0f;
+    float y = 24.0f;
     auto row = [&] (const char* label, float value, juce::Colour col, bool on = true)
     {
         g.setColour (fab::dim);
         g.setFont (fab::caps (8.5f));
-        fab::fitText (g, label, juce::Rectangle<float> (12.0f, y, 66.0f, 13.0f), juce::Justification::centredLeft);
+        fab::fitText (g, label, juce::Rectangle<float> (12.0f, y, 70.0f, 13.0f), juce::Justification::centredLeft);
         if (on && value > 0.0f)
         {
-            const juce::Rectangle<float> bar (80.0f, y + 4.0f, 42.0f, 5.0f);
+            const juce::Rectangle<float> bar (88.0f, y + 4.0f, 40.0f, 5.0f);
             g.setColour (fab::barBg);
             g.fillRoundedRectangle (bar, 2.0f);
             g.setColour (col);
@@ -332,18 +330,18 @@ void RtView::paint (juce::Graphics& g)
     row ("LOW <250",  view.rt60[0], mainColour());
     row ("MID 1k",    view.rt60[1], mainColour());
     row ("HIGH >4k",  view.rt60[2], mainColour());
-    y += 4.0f;
+    y += 3.0f;
     row ("AXIS X",    view.rtAxis[0], fab::teal);
     row ("AXIS Y",    view.rtAxis[1], fab::teal);
     row ("AXIS Z",    view.rtAxis[2], fab::teal);
-    y += 4.0f;
+    y += 3.0f;
     row ("CHAMBER",   view.rtChamber, chamberColour(), view.rtChamber > 0.0f);
     row ("OUTSIDE",   view.rtExterior, outsideColour(), view.eff_open > 0.003f && view.exteriorDb > -100.0f);
 
     g.setColour (fab::dim);
     g.setFont (fab::sans (9.0f));
     g.drawText (juce::String (view.volume, 0) + " m3,  free path " + juce::String (view.meanFreePath, 1) + " m",
-                juce::Rectangle<float> (10.0f, b.getBottom() - 16.0f, b.getWidth() - 20.0f, 12.0f), juce::Justification::centredLeft, false);
+                juce::Rectangle<float> (10.0f, b.getBottom() - 17.0f, b.getWidth() - 20.0f, 14.0f), juce::Justification::centredLeft, false);
 }
 
 //==============================================================================
@@ -712,7 +710,7 @@ void HollowAudioProcessorEditor::resized()
         mH.setBounds (x, y + 58, 128, 28);       mSize.setBounds (x + 140, y + 58, 128, 28);
         for (int i = 0; i < 6; ++i)
             mats[i]->setBounds (x + (i % 3) * 92, y + 108 + (i / 3) * 38, 88, 34);
-        allWallsButton.setBounds (x, y + 88, 268, 18);
+        allWallsButton.setBounds (x + 92, y + 88, 176, 18);
         saveButton.setBounds (x, y + 194, 80, 20);
         loadButton.setBounds (x + 86, y + 194, 80, 20);
         lastButton.setBounds (x + 172, y + 194, 96, 20);
@@ -792,9 +790,9 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setFont (fab::sans (9.0f));
     g.setColour (fab::dim);
-    g.drawText ("WALL MATERIALS", juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 92.0f, 200.0f, 14.0f),
+    g.drawText ("WALL MATERIALS", juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 91.0f, 84.0f, 14.0f),
                 juce::Justification::centredLeft, false);
-    g.drawText ("ROOM LINK  (with Masonry)", juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 178.0f, 200.0f, 14.0f),
+    g.drawText ("ROOM LINK  (with Masonry)", juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 181.0f, 200.0f, 13.0f),
                 juce::Justification::centredLeft, false);
     if (statusText.isNotEmpty())
     {

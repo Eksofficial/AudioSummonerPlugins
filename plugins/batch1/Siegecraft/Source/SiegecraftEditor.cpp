@@ -65,7 +65,7 @@ juce::Point<float> SiegeMap::listener() const { return { getWidth() * 0.5f, 128.
 
 float SiegeMap::radiusFor (float m) const
 {
-    const float maxR = listener().y - 22.0f;
+    const float maxR = listener().y - 36.0f;   // leaves the legend row clear above the outer ring
     return maxR * std::sqrt (juce::jlimit (0.0f, maxMetres, m) / maxMetres);
 }
 
@@ -102,6 +102,14 @@ void SiegeMap::paint (juce::Graphics& g)
     const auto you = youPos();               // where you are now
     const auto b = getLocalBounds().toFloat();
 
+    // boxes the regiment names keep clear of
+    std::vector<juce::Rectangle<float>> occ;
+    occ.push_back (juce::Rectangle<float> (you.x - 34.0f, you.y - 34.0f, 68.0f, 68.0f));
+    occ.push_back (stripRect().expanded (3.0f));
+    occ.push_back ({ 230.0f, 0.0f, 400.0f, 29.0f });            // the legend row
+    occ.push_back ({ 0.0f, 0.0f, 200.0f, b.getHeight() });      // the left column
+    occ.push_back ({ b.getWidth() - 190.0f, 0.0f, 190.0f, b.getHeight() });   // the right column
+
     // distance rings
     for (float m : { 25.0f, 60.0f, 120.0f, 240.0f, 400.0f })
     {
@@ -112,7 +120,12 @@ void SiegeMap::paint (juce::Graphics& g)
         juce::PathStrokeType (1.0f).createDashedStroke (dashed, arc, dashes, 2);
         g.setColour (skc::brass.withAlpha (0.2f - m / 3000.0f));
         g.fillPath (dashed);
-        ringLabel (g, { l.x + std::sin (1.3f) * r * kx + 4.0f, l.y - std::cos (1.3f) * r - 6.0f }, juce::String (juce::roundToInt (m)) + " M");
+        // distances read along one edge: the horizontal line to your right, just under each ring's end
+        const juce::Rectangle<float> rl (l.x + r * kx + 2.0f, l.y + 1.0f, 30.0f, 10.0f);
+        g.setColour (skc::dim.withAlpha (0.8f));
+        g.setFont (skc::sans (8.0f, true));
+        g.drawText (juce::String (juce::roundToInt (m)) + " M", rl, juce::Justification::centredLeft, false);
+        occ.push_back (rl.expanded (1.0f));
     }
 
     // your route through the battlefield
@@ -169,13 +182,57 @@ void SiegeMap::paint (juce::Graphics& g)
             g.setColour (c.withAlpha (0.9f));
             g.fillEllipse (gp.x - 3.0f, gp.y - 3.0f, 6.0f, 6.0f);
         }
-        g.setColour (skc::text.withAlpha (a));
-        g.setFont (skc::sans (9.0f, true));
-        const juce::String nm = juce::String (kUnitNames[u]) + (lv > 0.0f ? " " + juce::String (juce::roundToInt (d)) + " M" : " (off)");
-        if (p.y > 150.0f)   // low on the plate (behind you): the name stands beside the regiment, clear of the sounds strip
-            g.drawText (nm, juce::Rectangle<float> (p.x + 12.0f, p.y - 6.0f, 120.0f, 12.0f), juce::Justification::centredLeft, false);
-        else
-            g.drawText (nm, juce::Rectangle<float> (p.x - 60.0f, p.y + 11.0f, 120.0f, 12.0f), juce::Justification::centred, false);
+    }
+
+    // the regiment names, each on the side where there is room (name first, its distance small beneath when it fits)
+    {
+        std::array<juce::Point<float>, kUnits> dots;
+        for (int u = 0; u < kUnits; ++u)
+        {
+            const float d = param (unitDist (u));
+            const float bear = param (unitBear (u)) * juce::MathConstants<float>::pi / 180.0f;
+            dots[(size_t) u] = toScreen (d * std::sin (bear), d * std::cos (bear));
+            occ.push_back (juce::Rectangle<float> (dots[(size_t) u].x - 11.0f, dots[(size_t) u].y - 11.0f, 22.0f, 22.0f));
+        }
+        const auto field = b.reduced (3.0f);
+        for (int u = 0; u < kUnits; ++u)
+        {
+            const auto p = dots[(size_t) u];
+            const float lv = param (unitLevel (u)) / 100.0f;
+            const float a = lv > 0.0f ? 1.0f : 0.35f;
+            const juce::String name (kUnitNames[u]);
+            const juce::String sub = lv > 0.0f ? juce::String (juce::roundToInt (param (unitDist (u)))) + " M" : juce::String ("off");
+            const float w = juce::GlyphArrangement::getStringWidth (skc::sans (9.0f, true), name) + 6.0f;
+            juce::Rectangle<float> pick;
+            int side = 0;
+            bool two = false, found = false;
+            for (int pass = 0; pass < 2 && ! found; ++pass)
+                for (int c = 0; c < 4 && ! found; ++c)
+                {
+                    const float h = pass == 0 ? 22.0f : 12.0f;
+                    juce::Rectangle<float> r;
+                    if (c == 0)      r = { p.x + 12.0f, p.y - h * 0.5f, w, h };
+                    else if (c == 1) r = { p.x - 12.0f - w, p.y - h * 0.5f, w, h };
+                    else if (c == 2) r = { p.x - w * 0.5f, p.y + 11.0f, w, h };
+                    else             r = { p.x - w * 0.5f, p.y - 11.0f - h, w, h };
+                    bool ok = field.contains (r);
+                    for (const auto& o : occ) if (ok && o.intersects (r)) ok = false;
+                    if (ok) { pick = r; side = c; two = pass == 0; found = true; }
+                }
+            if (! found) { pick = { p.x + 12.0f, p.y - 6.0f, w, 12.0f }; side = 0; two = false; }
+            if (pick.getRight() > field.getRight()) pick.setX (field.getRight() - pick.getWidth());
+            occ.push_back (pick);
+            const auto just = side == 0 ? juce::Justification::centredLeft : (side == 1 ? juce::Justification::centredRight : juce::Justification::centred);
+            g.setColour (skc::text.withAlpha (a));
+            g.setFont (skc::sans (9.0f, true));
+            g.drawText (name, pick.withHeight (12.0f), just, false);
+            if (two)
+            {
+                g.setColour (skc::dim.withAlpha (a));
+                g.setFont (skc::sans (8.0f));
+                g.drawText (sub, pick.withTrimmedTop (11.0f), just, false);
+            }
+        }
     }
 
     // siege fire: flash on the horizon and the sound wave rolling toward you
@@ -386,13 +443,18 @@ void SiegeMap::paint (juce::Graphics& g)
         g.drawText (built > 0 ? juce::String (have - built) + " + " + juce::String (built) + " input" : juce::String (have) + " of " + juce::String (Dsp::SLOTS),
                     juce::Rectangle<float> (strip.getX() + 8.0f, strip.getY() + 14.0f, 78.0f, 11.0f), juce::Justification::centredLeft, false);
 
-        // Siegecraft makes no sounds of its own: say so until it has some
-        if (have == 0 && view.fromInput)
-            infoBox (g, { 236.0f, 58.0f, 388.0f, 40.0f },
-                     "LISTENING. Play sound into this track and Siegecraft builds the battle from what it hears, or load your own with YOUR SOUNDS.", false);
-        else if (have == 0)
-            infoBox (g, { 236.0f, 58.0f, 388.0f, 40.0f },
-                     "Siegecraft makes no sounds of its own. Open YOUR SOUNDS to load files into each bank, or turn on Build From Input.", false);
+        // Siegecraft makes no sounds of its own: say so in the strip until it has some
+        if (have == 0)
+        {
+            const auto hint = strip.withTrimmedLeft (84.0f).reduced (3.0f, 3.0f);
+            g.setColour (skc::bg.withAlpha (0.92f));
+            g.fillRoundedRectangle (hint, 3.0f);
+            g.setColour (skc::dim);
+            g.setFont (skc::sans (8.5f));
+            g.drawFittedText (view.fromInput ? "Listening: play sound into this track and Siegecraft builds the battle from it. Or click to load your own."
+                                             : "Siegecraft makes no sounds of its own. Click here to load files, or turn on Build From Input.",
+                              hint.toNearestInt().reduced (6, 0), juce::Justification::centredLeft, 2, 0.8f);
+        }
     }
 
     legend (g, { 265.0f, 3.0f }, { { skc::spark, 3.0f, false, "Steel" }, { skc::text, 1.5f, false, "Arrows" },
@@ -456,7 +518,7 @@ void SiegeMap::mouseDrag (const juce::MouseEvent& e)
     const float x = (e.position.x - l.x) / kx;
     float y = l.y - e.position.y;
     if (y < 0.0f) y /= kBehind;   // (what is behind you is squeezed on screen)
-    const float maxR = listener().y - 22.0f;
+    const float maxR = listener().y - 36.0f;
     const float frac = juce::jlimit (0.0f, 1.0f, std::hypot (x, y) / maxR);
     dragSet (unitDist (active), maxMetres * frac * frac);
     dragSet (unitBear (active), std::atan2 (x, y) * 180.0f / juce::MathConstants<float>::pi);
