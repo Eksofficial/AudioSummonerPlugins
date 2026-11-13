@@ -286,9 +286,9 @@ namespace exo
             }
             case kPlosives:
             {
-                // GR = dePlosive x (strength + 6), residual must be under 3 dB
+                // GR = dePlosive x (strength + 8), the residual must be under 2 dB
                 const float s = std::max (4.0f, v.plosStrengthDb);
-                set (pDePlosive, std::max (p[pDePlosive], std::ceil (100.0f * (s - 2.0f) / (s + 6.0f)) + 5.0f));
+                set (pDePlosive, std::max (p[pDePlosive], std::ceil (100.0f * (s - 1.5f) / (s + 8.0f)) + 5.0f));
                 std::snprintf (label, labelSize, "Duck the pops");
                 break;
             }

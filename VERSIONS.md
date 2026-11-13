@@ -59,6 +59,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vessel | 1.5.1 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
+| Apothecary | 1.0.0 | | |
 | Masonry | 1.7.1 | | |
 | Hollow | 1.4.1 | | |
 | Pan71 | 1.2.4 | Sieve | 1.6.3 |
@@ -192,6 +193,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ### Loot 1.8.0: RESET LAYERS button, 15 more presets (2026-11-13, not built or seen)
 - **RESET LAYERS** (right column under Chime / Sparkle / Shine): removes every sound you recorded or loaded into the three layers and returns them to their built-in sounds; dimmed while none holds your own sound. (Right-click or shift-click on one layer still resets just that one.)
 - **15 new presets** (28 in all, Init included): Tiny Blip, Gold Hoard, Cursed Coin, Crystal Shard, Dragon Gem, Skill Unlocked, Boss Defeated, Menu Back, Toggle Click, Speed Boost, Shield Up, Mana Potion, Full Heal, Lockpick Success, Vault Door, Access Denied, Wrong Answer, 8-Bit Chest, 8-Bit Error (every one rendered offline: finite, audible, peak under 1). Engine unchanged.
+
+### Apothecary 1.0.0: new standalone mix doctor (2026-11-13, not built or seen)
+- New plugin "Apothecary - Mix" (`plugins/standalones/Apothecary`, design in `docs/APOTHECARY.md`): mono / stereo / 5.1 / 7.1 bus insert with a DOCTOR (analysis, verdict, one-press fixes, optional slow Auto), a surround bus chain (per-group tone, linked glue, width, dialogue lift, LFE management), a SPEC MASTER (rider + true-peak limiter for 8 specs and Custom) and four same-loudness macros (Weight, Air, Depth, Punch). 20 presets. Transparent at defaults (bit-exact, 193 samples latency at 48 kHz).
+- Engine, analysis, verdict and parameters tested offline (`tests/apothecary_test.cpp`, all passing); processor syntax-checked only, with JUCE's generic editor until the real editor is written. Not wired into CMake yet.
 
 ### Loudmark 1.4.0: average and max readings, quicker Ride (2026-11-13, not built or seen)
 - The MOMENT. and SHORT columns now show the **average and the max** of what the meter read since the last RESET METERS (average is a power mean in LUFS; silence under -70 LUFS is left out). Editor only; the engine is unchanged apart from Ride.

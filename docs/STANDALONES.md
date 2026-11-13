@@ -14,6 +14,9 @@ Loudness meter and auto-matcher (BS.1770-4 / EBU R128, 1/2/6/8 channels). Meters
 - **Ride**: gain rider (down over 0.8 s, up over 2.2 s, +-12 dB), freezes on silence. The MOMENT. and SHORT columns show the average and max since RESET METERS.
 About 3 ms latency. Engine: `LoudmarkDsp.h` (namespace `loudmark`). Test: `tests/loudmark_test.cpp`. 7.1 rears are weighted 1.41 like the sides (strict BS.1770-4 would use 1.0; `setRearSurroundsWeighted(false)`).
 
+## Apothecary - Mix
+Mix doctor for game, film and music buses (mono, stereo, 5.1, 7.1, in = out): a verdict with one-press fixes, a surround bus chain, a Spec Master (loudness rider + true-peak limiter) and four same-loudness macros. Transparent at defaults. Design, parameters and editor brief: `docs/APOTHECARY.md`. Engine: `ApothecaryDsp.h` (namespace `apo`). Test: `tests/apothecary_test.cpp`.
+
 ## Masonry
 Early reflections and slapback from room geometry: the part of a space that tells the ear how big it is and where you stand. Free, stereo in, 7.1 (or 5.1, stereo, headphone preview) out, wet engine with Mix, zero latency.
 - **ROOM**: a shoebox room (2 to 60 m per side), source and listener positions, a material per surface (Stone, Wood, Plaster, Tapestry, Glass, Flagstone, Vaulted stone, Open air, Carpet, Metal, Earth, Water). Image-source reflections up to order 3 (strongest 64 kept), delay = excess path over the direct sound, level = 1/distance times the material's reflectance, darker with each soft bounce. Each reflection is panned to the speaker it arrives from. The **echogram** (delay against level, coloured by wall) is the main view: hover a stem for its wall, delay and angle, drag a first-order stem to move that wall. Size and Distance macros, Pre-delay, Fade-out, Reflect, Diffuse, Seed (same seed, same room).

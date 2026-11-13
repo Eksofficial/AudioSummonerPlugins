@@ -240,7 +240,8 @@ static void testRates()
         for (int c = 0; c < 6; ++c) for (size_t i = (size_t) D; i < in[0].size(); ++i) if (out[(size_t) c][i] != in[(size_t) c][i - (size_t) D]) ++diff;
         char w[80]; std::snprintf (w, sizeof w, "%.0f Hz: transparent (latency %d samples)", sr, D);
         check (diff == 0, w, (double) diff, "0 differ");
-        for (int i = 0; i < kNumPresets; ++i) presetValues (i, nullptr, v), v[pWeight] = 80, v[pAir] = 80, v[pDepth] = 80, v[pPunch] = 80;
+        presetValues (kNumPresets - 1, nullptr, v);
+        v[pWeight] = 80; v[pAir] = 80; v[pDepth] = 80; v[pPunch] = 80;
         v[pRumbleHp] = 30; v[pMonoBass] = 120; v[pBassRedirect] = 80; v[pLfeLowpass] = 120; v[pGlueRatio] = 3; v[pSpecOn] = 1; v[pDlgLift] = 80;
         auto d2 = std::make_unique<ApothecaryDsp>(); d2->prepare (sr, 6);
         Buf b = surroundBed (6, 3.0, 8);

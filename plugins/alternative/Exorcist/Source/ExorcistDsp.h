@@ -292,7 +292,7 @@ namespace exo
             for (int c = 0; c < MaxCh; ++c)
             {
                 raw[c].assign ((size_t) rawMask + 1, 0.0);
-                clk[c].assign ((size_t) clkMaxLen * 0 + clkMask + 1, 0.0);
+                clk[c].assign ((size_t) clkMask + 1, 0.0);
                 dry[c].assign ((size_t) dryMask + 1, 0.0);
                 inBuf[c].assign ((size_t) N, 0.0);
                 ola[c].assign ((size_t) N, 0.0);
@@ -312,8 +312,14 @@ namespace exo
             voicing.prepare (sr);
             chp1.setHp (sr, 3500.0, 0.5412); chp2.setHp (sr, 3500.0, 1.3066);
             cMc = 1.0 / (0.005 * sr);
+            cPkDecay = std::exp (-1.0 / (0.03 * sr));
             sinceVoicedMin = std::max (1, (int) std::lround (0.08 / hopSec));
             breathMinFrames = std::max (2, (int) std::lround (0.12 / hopSec));
+            rampStep = 1.0 / (0.02 * sr);
+            goC = 1.0 - std::exp (-1.0 / (0.01 * sr));
+            hdC = 1.0 - std::exp (-1.0 / (0.07 * sr));
+            limRel = 1.0 - std::exp (-1.0 / (0.08 * sr));
+            vt = &kVoiceTypes[voiceType]; setBands(); setAir();
             for (int i = 0; i < kNumParams; ++i) last[i] = -1e30f;
             reset();
         }
@@ -600,7 +606,10 @@ namespace exo
             for (auto& s : hsIn) s = HumStats{};
             for (auto& s : hsOut) s = HumStats{};
             humBase = 0; gateFrames = 0;
-            for (auto& a : accR) a = 0; for (auto& a : accI) a = 0; for (auto& a : prvR) a = 0; for (auto& a : prvI) a = 0;
+            for (auto& a : accR) a = 0;
+            for (auto& a : accI) a = 0;
+            for (auto& a : prvR) a = 0;
+            for (auto& a : prvI) a = 0;
             sl = -120.0; slValid = false;
             for (auto& d : decIn) d.reset();
             decInB.reset(); decOut.reset();
@@ -620,7 +629,7 @@ namespace exo
             for (auto& h : hd) h = 0.0;
             for (auto& h : hdT) h = 0.0;
             voicing.reset();
-            chp1.reset(); chp2.reset(); cState = 0; cM = 1e-10; cCool = 0; nRep = 0;
+            chp1.reset(); chp2.reset(); cState = 0; cM = 1e-10; cPk = 0; cCool = 0; nRep = 0;
             hissA = breathA = essA = plosA = roomA = 0.0;
             wS = wST = 0.0; wL = listen ? 1.0 : 0.0;
             bgr = egr = pgr = 0.0;
@@ -667,14 +676,17 @@ namespace exo
             if (cState == 0)
             {
                 if (cCool > 0) --cCool;
-                if (cCool == 0 && a > Ka * cM && a > kClickAbs)
+                // a click stands out against the mean level AND against the recent peaks
+                // (so the glottal pulses of voiced speech, which repeat, never count)
+                if (cCool == 0 && a > Ka * cM && a > kClickPeakK * Ka * cPk && a > kClickAbs)
                 {
-                    cState = 1; cStart = now - clkPre; cPeak = a; cMF = cM; cBelow = 0;
+                    cState = 1; cStart = now - clkPre; cPeak = a; cMF = cM; cPkF = cPk; cBelow = 0;
                 }
                 else
                 {
                     cM += cMc * (std::min (a, 3.0 * cM) - cM);
                     if (cM < 1e-10) cM = 1e-10;
+                    cPk = std::max (a, cPk * cPkDecay);
                 }
             }
             else
@@ -684,7 +696,7 @@ namespace exo
                 if (cBelow >= 16)
                 {
                     const long long end = now - 16 + 6;
-                    const double ratio = cPeak / cMF;
+                    const double ratio = std::min (cPeak / cMF, cPeak / (kClickPeakK * cPkF + 1e-30));
                     const double Kr = Ka * (1.5 - 0.6 * clickAmt);
                     const bool fix = clickAmt > 0.0 && ratio >= Kr && nRep < 8;
                     if (fix) { rep[nRep++] = { cStart, end, end + 16 }; repairsRecent += 1.0; }
@@ -694,6 +706,7 @@ namespace exo
                 else if (now - cStart > clkMaxLen + 16 + clkPre)
                 {
                     cM = std::max (cM, cPeak / Ka);    // not a click: a sound starting
+                    cPk = std::max (cPk, cPeak);
                     cState = 0; cCool = (int) (0.005 * sr);
                 }
             }
@@ -772,13 +785,11 @@ namespace exo
         {
             const long long t = frameCount++;
             const int slot = (int) (t & 3);
-            const double tiny = 1e-20;
 
             // smoothed amounts (per frame)
             auto sm = [] (double& a, double target) { a += (target - a) * 0.3; if (std::abs (target - a) < 1e-4) a = target; };
             sm (hissA, hissT); sm (breathA, vt->breathOn ? breathDbP : 0.0); sm (essA, essT * vt->essMul); sm (plosA, plosT); sm (roomA, roomT);
             wST = (hissT > 0 || (breathDbP > 0 && vt->breathOn) || (essT > 0 && vt->essMul > 0) || plosT > 0 || roomT > 0) ? 1.0 : 0.0;
-            if (hissA > 0 || breathA > 0 || essA > 0 || plosA > 0 || roomA > 0) { if (wST == 0.0 && wS == 0.0) wST = 0.0; }
 
             // 1. FFT of the newest frame, every channel pair
             for (int p = 0; p < nPairs; ++p)
@@ -843,18 +854,22 @@ namespace exo
                         && F.E > F.floorE * 3.98 && F.Edb < sl + vt->breathRelDb
                         && F.hfDb < F.brbDb - 3.0 && brE > 0.4 * F.E && sinceVoiced >= sinceVoicedMin;
 
-            // 3. noise profile (continuous, slow; learns most where the take is quiet)
+            // 3. noise profile (continuous, slow; learns most where the take is quiet).
+            // The first half second after the first sound is learned outright.
+            if (t >= 4 && (noiseFrames > 0 || F.E > 1e-16))
             {
-                const double up = noiseFrames < (long long) (0.5 / hopSec) ? 0.1 : hopSec / 0.5;
-                const double creep = std::pow (10.0, (F.voiced ? 0.5 : 2.0) * hopSec / 10.0);
+                const bool warm = noiseFrames < (long long) (0.5 / hopSec);
+                const double up = warm ? 0.1 : hopSec / 0.5;
+                const double creep = std::pow (10.0, (F.voiced ? 0.5 : 6.0) * hopSec / 10.0);
                 for (int k = 0; k < K; ++k)
                 {
-                    if (noiseFrames == 0) { Sm[(size_t) k] = P[k]; Nz[(size_t) k] = P[k] * kNoiseBias; continue; }
                     double& s = Sm[(size_t) k];
+                    double& nz = Nz[(size_t) k];
+                    if (noiseFrames == 0) { s = P[k]; nz = std::max (1e-24, P[k] * kNoiseBias); continue; }
                     s = 0.7 * s + 0.3 * P[k];
                     const double est = s * kNoiseBias;
-                    double& nz = Nz[(size_t) k];
-                    if (est < 0.3 * nz) nz = 0.7 * nz + 0.3 * est;
+                    if (warm) nz += up * (est - nz);
+                    else if (est < 0.3 * nz) nz = 0.7 * nz + 0.3 * est;
                     else if (est < 3.0 * nz) nz += up * (est - nz);
                     else nz *= creep;
                     if (nz < 1e-24) nz = 1e-24;
@@ -881,7 +896,6 @@ namespace exo
                 std::copy (o.begin() + H, o.end(), o.begin());
                 std::fill (o.end() - H, o.end(), 0.0);
             }
-            (void) tiny;
         }
 
         void humHop (bool gate)
@@ -923,7 +937,13 @@ namespace exo
                     else if (score[oth] > 4.0 * score[cur]) nb = oth + 1;
                 }
             }
-            if (nb != humBase) { humBase = nb; humCoefsDirty = true; for (auto& a : accR) a = 0; for (auto& a : accI) a = 0; }
+            if (nb != humBase)
+            {
+                humBase = nb; humCoefsDirty = true;
+                for (auto& a : accR) a = 0;
+                for (auto& a : accI) a = 0;
+                for (int q = 0; q < 2; ++q) if (q != humBase - 1 && humIn.off[q] != 0.0) { humIn.off[q] = humOut.off[q] = 0.0; humIn.tune (q); humOut.tune (q); }
+            }
 
             // drift: phase advance of each found harmonic between frames
             if (humBase != 0)
@@ -936,7 +956,7 @@ namespace exo
                     const double pr = dm.s2r * prvR[h] + dm.s2i * prvI[h], pi = dm.s2i * prvR[h] - dm.s2r * prvI[h];
                     prvR[h] = dm.s2r; prvI[h] = dm.s2i;
                     if (! gate || ! si.pres[b][h]) continue;
-                    accR[h] += 0.2 * (pr - accR[h]); accI[h] += 0.2 * (pi - accI[h]);
+                    accR[h] += 0.05 * (pr - accR[h]); accI[h] += 0.05 * (pi - accI[h]);
                     const double w = std::sqrt (accR[h] * accR[h] + accI[h] * accI[h]);
                     if (w <= 0) continue;
                     dsum += w * std::atan2 (accI[h], accR[h]) / (2 * kPi * (h + 1) * hopSec);
@@ -945,7 +965,7 @@ namespace exo
                 if (wsum > 0)
                 {
                     const double resid = dsum / wsum;
-                    const double nOff = std::clamp (humIn.off[b] + 0.1 * resid, -0.8, 0.8);
+                    const double nOff = std::clamp (humIn.off[b] + 0.005 * resid, -0.8, 0.8);
                     if (std::abs (nOff - humIn.off[b]) > 1e-5)
                     {
                         humIn.off[b] = nOff; humIn.tune (b);
@@ -1089,7 +1109,7 @@ namespace exo
             if (pgr < 1e-6) pgr = 0.0;
 
             // total gain, applied to every pair (real, symmetric: the pair stays separable)
-            double eOut = 0, nrSum = 0, roomSum = 0; int nrN = 0;
+            double eOut = 0, eRt = 0, nRt = 0, nrSum = 0, roomSum = 0; int nrN = 0;
             const int b200 = std::clamp ((int) std::lround (200.0 * N / sr), 0, K - 1), b8k = std::clamp ((int) std::lround (8000.0 * N / sr), 0, K - 1);
             for (int k = 0; k < K; ++k)
             {
@@ -1097,6 +1117,7 @@ namespace exo
                 const double g = tot > 0.0 ? std::pow (10.0, -tot / 20.0) : 1.0;
                 G[(size_t) k] = g;
                 if (k >= bE0 && k <= bE1) eOut += Pu[k] * g * g;
+                if (k >= bRt0 && k <= bRt1) { eRt += Pu[k] * g * g; nRt += Nz[(size_t) k] * g * g; }
                 if (k >= b200 && k <= b8k) { nrSum += nrRed[(size_t) k]; roomSum += roomRed[(size_t) k]; ++nrN; }
             }
             eOut *= cN;
@@ -1138,7 +1159,7 @@ namespace exo
             evLin = evGainDb == 0.0 ? 1.0 : std::pow (10.0, evGainDb / 20.0);
 
             // ANALYSIS of frame u
-            analyseFrame (F, eOut, eoDb);
+            analyseFrame (F, eoDb, cN * eRt, cN * nRt);
             View& v = an.v;
             v.meter[mHum] = (float) (v.humNotched > 0 ? depthDb : 0.0);
             v.meter[mHiss] = nrN ? (float) (nrSum / nrN) : 0.0f;
@@ -1152,12 +1173,12 @@ namespace exo
             v.meter[mClicks] = (float) repairsRecent;
         }
 
-        void analyseFrame (const Feat& F, double eOut, double eoDb)
+        void analyseFrame (const Feat& F, double eoDb, double eRt, double nRt)
         {
             View& v = an.v;
             const double outDb = eoDb + 20.0 * std::log10 (std::max (1e-9, go * evLin));
             if (F.quiet && noiseFrames > 10) floorOutDb = floorOutDb < -119.0 ? outDb : floorOutDb + 0.05 * (outDb - floorOutDb);
-            if (noiseFrames > 0) decOut.push (dbp (eOut), F.floorDb, hopSec);
+            if (noiseFrames > 0) decOut.push (dbp (eRt), dbp (nRt), hopSec);
 
             // harsh S
             {
@@ -1227,8 +1248,6 @@ namespace exo
         // smoothing over frequency, wider at the top (about constant in ERB)
         void smoothFreq (const std::vector<double>& in, std::vector<double>& out)
         {
-            pre[0] = 0;
-            for (int k = 0; k < K; ++k) pre[(size_t) k + 1 - 1 + 1 - 1] = 0;   // (keeps the size; filled below)
             double acc = 0;
             for (int k = 0; k < K; ++k) { acc += in[(size_t) k]; pre[(size_t) k] = acc; }
             for (int k = 0; k < K; ++k)
@@ -1243,6 +1262,7 @@ namespace exo
         //======================================================================
         static constexpr double kNoiseBias = 1.12;   // smoothed-power median -> mean (fitted offline on white and pink noise)
         static constexpr double kClickAbs = 5e-4;    // -66 dBFS: nothing quieter is a click
+        static constexpr double kClickPeakK = 0.33;  // x clickK: how far over the recent peaks (3.3 x for clickK 10)
         static constexpr int arCtx = 192;
 
         double sr = 48000.0, hopSec = 256.0 / 48000.0, cN = 1.0;
@@ -1277,8 +1297,8 @@ namespace exo
         // smoothing state
         double hissA = 0, breathA = 0, essA = 0, plosA = 0, roomA = 0;
         double wS = 0, wST = 0, wL = 0, go = 1.0;
-        const double rampStep = 1.0 / 960.0;    // 20 ms at 48 kHz (per sample)
-        const double goC = 0.002;
+        double rampStep = 1.0 / 960.0;          // 20 ms (per sample)
+        double goC = 0.002;
         double bgr = 0, egr = 0, pgr = 0;
         double evGainDb = 0, evTarget = 0, evLin = 1.0, evPrevLin = 1.0, Ls = -120, Lt = -120;
         bool evInit = false;
@@ -1291,7 +1311,7 @@ namespace exo
         double accR[8] = {}, accI[8] = {}, prvR[8] = {}, prvI[8] = {};
         Bq notch[MaxCh][8];
         double hd[8] = {}, hdT[8] = {};
-        const double hdC = 0.0003;  // about 70 ms at 48 kHz
+        double hdC = 0.0003;        // about 70 ms
         bool humCoefsDirty = true;
         double outMeterMono = 0;
 
@@ -1307,7 +1327,7 @@ namespace exo
         Bq chp1, chp2;
         int cState = 0, cBelow = 0, cCool = 0;
         long long cStart = 0;
-        double cM = 1e-10, cMF = 0, cPeak = 0, cMc = 0.004, repairsRecent = 0;
+        double cM = 1e-10, cMF = 0, cPeak = 0, cMc = 0.004, repairsRecent = 0, cPk = 0, cPkF = 0, cPkDecay = 0.999;
         Rep rep[8];
         int nRep = 0;
 
