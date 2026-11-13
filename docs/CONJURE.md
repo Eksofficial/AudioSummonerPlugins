@@ -141,3 +141,6 @@ Tests: `tests/t_v2.cpp`. Parameters: 190. Extra state: `conjure-kit 5`.
 6. **Feed**: one sample for the whole plugin; a sample per layer or per kit key, and loop points inside the sample, would need more memory slots.
 7. **Auto-repeat on the grid** (start on the next division instead of at the key press).
 8. **Listening pass**: macro tables, the 35 new presets, the switch templates and the loop presets' levels are untuned.
+
+## 1.11
+The Generator menu leads with twelve essential generators; seven others sit under "More generators". Sound unchanged.

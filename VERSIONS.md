@@ -62,9 +62,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.7.0 | | |
 | Hollow | 1.4.0 | | |
 | Pan71 | 1.2.4 | Sieve | 1.6.3 |
-| Conjure | 1.10.5 | | |
+| Conjure | 1.11.0 | | |
 
 ## Changelog
+
+### Conjure 1.11.0: a simpler Generator menu (2026-11-13, not built or seen)
+- The layer's Generator menu now leads with twelve essential generators (Click, Burst, Thwack, Osc, FM, Formant, Whoosh, Shimmer, Rumble, Sparkle, Wind, Electric) under their four roles; the other seven (Blip, Crack, Arp, Dust, Fizz, Bubbles, Feed) wait under "More generators". The one a layer plays now always shows. Sound, parameters and presets are unchanged. Editor not compiled.
+- Only the first part of the Conjure rework. The deeper "reworked possibilities" (what Conjure can do beyond the layer stack) was never specified and is not started: tell me what you want (for instance: fewer layer FX types, or Rune / Evolve / Hum reworked) and I will do it.
 
 ### Conflux 1.12.0: drag a Sigil onto a dial, no Grimoire, reworked Patterns (2026-11-13, not built or seen)
 - **Drag a Sigil onto a control.** Drag a Sigil from the list on the Ritual plate (or from card II) onto any continuous dial of the selected place (card IV): the dials a Sigil can move light up, the one under the pointer glows, and dropping binds the Sigil to it (the first free target slot of its three, depth 50 % if it had none; if all three are taken the last is replaced; a bound dial keeps its depth). Hold on a dial to read what it will do in the status line.

@@ -1411,8 +1411,11 @@ namespace
                 const auto& inf = proc.info (binds[(size_t) bi].param);
                 const int cur = (int) std::lround (proc.getParam (binds[(size_t) bi].param));
                 int lastRole = -1;
+                juce::PopupMenu more;   // 1.11: the menu leads with twelve essential generators; the other seven wait under "More generators" (what a layer plays now always shows)
+                static const bool essential[gCount] = { true, true, true, true, false, false, true, true, false, true, true, true, true, false, true, false, true, false, true, false };
                 for (int i = 0; i < inf.numChoices; ++i)
                 {
+                    if (byRole && i > 0 && i < gCount && ! essential[i] && i != cur) { more.addItem (i + 1, inf.choices[i], true, false); continue; }
                     if (byRole && i > 0)
                     {
                         const int role = (int) roleOf (i);
@@ -1420,6 +1423,7 @@ namespace
                     }
                     m.addItem (i + 1, inf.choices[i], true, i == cur);
                 }
+                if (more.getNumItems() > 0) { m.addSeparator(); m.addSubMenu ("More generators", more); }
             };
             p->picked = [this, bi] (int id) { setParam (binds[(size_t) bi].param, (float) (id - 1)); };
             return p;
