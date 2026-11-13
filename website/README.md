@@ -1,6 +1,6 @@
 # Website assets
 
-For every plugin: a 1024 x 1024 **cover** (PNG), a **User Manual** (PDF, US Letter, 2 to 4 pages) and a **ReadMe** (PDF + README.md).
+For every plugin: a 1024 x 1024 **cover** (PNG), a **User Manual** (PDF, US Letter, 2 to 4 pages) and a **ReadMe** (README.md only, no PDF).
 
 ```
 NODE_PATH=$(npm root -g) node website/build.mjs            # all plugins with a website/plugins/<Name>.json

@@ -1,7 +1,7 @@
 // Website assets for every plugin: a 1024 x 1024 cover (PNG), a User Manual (PDF) and a ReadMe (PDF + README.md).
 //   node website/build.mjs            all plugins that have website/plugins/<Name>.json
 //   node website/build.mjs Matterize  one plugin
-// Output: website/out/<Name>/<Name>_Cover.png, <Name>_Manual.pdf, <Name>_ReadMe.pdf, README.md
+// Output: website/out/<Name>/<Name>_Cover.png, <Name>_Manual.pdf, README.md
 // Content lives in website/plugins/<Name>.json (see website/README.md). Screenshots (optional) in website/screens/<Name>.png.
 // Needs Playwright (Chromium) only; no plugin builds.
 import fs from 'fs';
@@ -209,10 +209,6 @@ for (const name of names) {
   await show(page, manualHtml(p, coverB64, shotB64));
   await page.evaluate(() => document.fonts.ready);
   await page.pdf({ ...pdfOpts, path: path.join(dir, `${name}_Manual.pdf`) });
-  await show(page, readmeHtml(p));
-  await page.evaluate(() => document.fonts.ready);
-  await page.pdf({ ...pdfOpts, path: path.join(dir, `${name}_ReadMe.pdf`),
-    footerTemplate: pdfOpts.footerTemplate.replace('User Manual', 'ReadMe') });
   fs.writeFileSync(path.join(dir, 'README.md'), readmeMd(p));
   await page.close();
   console.log('built', name);
