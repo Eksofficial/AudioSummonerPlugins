@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.4.3 | Castbound | 1.9.3 |
 | Matterize | 1.3.3 | Leviathan | 1.9.3 |
 | Warband | 1.6.3 | Loot | 1.8.0 |
-| Beastiary | 1.10.0 | Lich | 1.12.3 |
+| Beastiary | 1.10.0 | Lich | 1.13.0 |
 | Siegecraft | 1.14.3 | | |
 | Haunt | 1.4.1 | Portal | 1.10.0 |
 | Incant | 1.3.1 | Gnomicide | 1.6.3 |
@@ -57,7 +57,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.5.0 |
 | | | Conflux | 1.11.2 |
 | | | Vessel | 1.5.0 |
-| DownmixCheck | 1.2.3 | Behemoth | 1.9.0 |
+| DownmixCheck | 1.2.3 | Behemoth | 1.9.1 |
 | Loudmark | 1.4.0 | | |
 | Masonry | 1.7.0 | | |
 | Hollow | 1.4.0 | | |
@@ -65,6 +65,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Lich 1.13.0: Bark removed, Creature bypass, Clarity and the Slam stage (2026-11-13, not built or seen)
+- **Bark is gone** (the Bark stepper, its Intensity, the FIRE button and the parameters); the six game presets that used it (Minion Attack, Elite Pain, Boss Death, Colossal Roar, Distant Banshee Alert, Gremlin Taunt) keep their creature settings without it. The gesture code stays dormant in the engine. Sessions that stored Bark simply ignore it.
+- **Creature** (0 to 100 %, default 100, on the Creature page): a crossfade between the creature voice and your own voice (latency aligned) in front of the layers. At 0 the creature is **bypassed** and your own voice goes through, while Sub, Doubles, The Dead, Spells, the Second Voice and the rest keep working, so you can A/B it or keep your words and add only the creature's layers.
+- **Clarity** (0 to 100 %, default 0, same page): your own consonants (everything above about 2.4 kHz) come back over the creature, so words stay understandable instead of dissolving into the creature.
+- **Slam, Squash, Punch and Crunch** (in the gear's pop-up, all 0): the Matterize-style stage now shared as the kit's opt-in `SkSlam.h` (three-band squash, punch, crunch, a push into the ceiling; after Behemoth 1.9), applied to the finished stereo output before the ceiling. At 0 it is skipped exactly.
+- Offline: the 36 presets that never used Bark render bit-identical to 1.12.3; `tests/t_lch_new.cpp`: Creature 0 passes your voice through (best-lag correlation 1.0) and 100 does not (0.02); Clarity 100 raises the energy of a fricative by 1.5 times; Slam 100 is 2.5 times louder in RMS with a crest factor of 1.5 (from 3.7) and under the ceiling; Slam 0 is exactly the plain creature; all 12 creatures at the extremes are finite. `t_lch.cpp` still passes. Editor not compiled (no JUCE here).
+
+### Behemoth 1.9.1, patch: the slam stage moved to the kit (2026-11-13)
+- The Slam stage is now `sk::Slam` in the kit's new `SkSlam.h` (used by Lich 1.13 too); Behemoth's sound is unchanged (offline: bit-identical).
 
 ### Behemoth 1.9.0: Slam, Squash, Punch and Crunch (2026-11-13, not built or auditioned yet)
 - Behemoth could only add weight and held the level back; it could not hit hard. A **Matterize-style stage** now sits after the Output trim and before the ceiling: a three-band squash (low below 140 Hz, mid to 2.4 kHz, high above; ratio up to 10:1 with the peak height kept, so it gets denser, not quieter), **Punch** (the front of each hit, detected on the mid and high so a steady bass does not ripple), **Crunch** (an asymmetric saturation of the middle with its DC always taken out) and a soft push into the ceiling. **Slam** (0 to 100 %) is the one-knob version: it raises Squash (to 90 % of the Slam amount), Punch (70 %) and Crunch (60 %) together and pushes the level up to about +10 dB into the ceiling. **Squash**, **Punch** and **Crunch** are also on their own page. All at 0 is exactly the old Behemoth (the 11 older presets render bit-identical).

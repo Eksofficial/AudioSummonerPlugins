@@ -29,6 +29,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkSlam.h"
 #include "LichParams.h"
 #include <array>
 #include <cmath>
@@ -441,6 +442,8 @@ namespace lch
             for (auto& l : deadTone) l.c = sk::lpCoef (4500.0, sr);
             for (auto& l : rotLp) l.c = sk::lpCoef (16000.0, sr);
             tracker.prepare (sr);
+            clHp.highpass (sr, 2400.0, 0.7071);
+            slam.prepare (sr);
             bank.prepare (sr);
             hissW.prepare (sr);
             preW.prepare (sr);
@@ -460,6 +463,7 @@ namespace lch
             for (auto* f : { &tiltLo, &tiltHi, &hp, &lp, &secHp, &secLp }) f->reset();
             idleBp.reset(); idleBp2.reset(); purrLp.s = 0.0;
             for (auto& l : distLp) l.s = 0.0;
+            clHp.reset(); slam.reset();
             gestOn = false; fireBark = false; gP = gT = gG = gR = 0.0; silentT = 10.0; idleG = 0.0; distS = 0.0;
             varPitch = varThroat = varGrowl = 0.0;
             snap = true; wgS = dgS = 0.0; dynS = 0.0; lvlSlow = 0.0; onsetHold = 0;
@@ -491,7 +495,7 @@ namespace lch
 
         void regenerate (unsigned int newSeed) { rng.seed (newSeed); }
 
-        void command (int c) { if (c == cmdRestore) rotRamp = 0.0; else if (c == cmdBark) fireBark = true; }
+        void command (int c) { if (c == cmdRestore) rotRamp = 0.0; }
 
         //======================================================================
         void setParams (const float* v)
@@ -507,8 +511,9 @@ namespace lch
             sizeIdx  = std::max (0, std::min (3, (int) std::lround (v[pSize])));
             tier     = std::max (0, std::min (2, (int) std::lround (v[pTier])));
             vary     = v[pVary] / 100.0;
-            bark     = std::max (0, std::min (5, (int) std::lround (v[pBark])));
-            barkAmt  = v[pBarkAmt] / 100.0;
+            bark = 0; barkAmt = 0.0;   // (1.13: Bark was removed; the gesture code below stays dormant)
+            creatureAmt = v[pCreatureAmt] / 100.0; clarity = v[pClarity] / 100.0;
+            slam.set (v[pSquash] / 100.0, v[pPunch] / 100.0, v[pCrunch] / 100.0, v[pSlam] / 100.0);
             tDist    = v[pDistance] / 100.0;
             roomIdx = std::max (0, std::min (4, (int) std::lround (v[pEnv])));
             idleType = std::max (0, std::min (4, (int) std::lround (v[pIdle])));
@@ -757,6 +762,9 @@ namespace lch
             }
 
             // the voice so far feeds the chorus, the doubles and the echo
+            // 1.13: Creature (a crossfade to your own voice, latency-aligned) and Clarity (your own consonants over the top)
+            if (creatureAmt < 1.0) v += (0.5 * (dL + dR) - v) * (1.0 - creatureAmt);
+            if (clarity > 0.001) v += clHp.process (0.5 * (dL + dR)) * clarity * 0.9;
             fxRing.push (v);
             double wL = 0.0, wR = 0.0;
 
@@ -847,6 +855,7 @@ namespace lch
             if (distS > 0.001) for (int i = 0; i < no && i < (int) distLp.size(); ++i) out[i] = distLp[(size_t) i].process (out[i]);
             out[0] += dL * dgS;
             out[1] += dR * dgS;
+            if (no >= 2) slam.process (out[0], out[1]);   // 1.13: Squash, Punch, Crunch and Slam (skipped when all are 0)
             limiter.process (out, no);
             outLvl = std::max (outLvl * 0.9997, std::abs (out[0]) + std::abs (out[1]));
             jawNow = jawEnv.process (v);
@@ -1400,6 +1409,9 @@ namespace lch
         struct Tone { double f[3] { 260, 920, 2200 }, g[3] { 15, 9, 11 }, tilt = -4, rib0 = 7.2, rib1 = 11.5, lp = 8500, hp = 40; } tn;
         int subOct = 1, dblCount = 4, interval = 1;
         double width = 0.7, mix = 1, outGain = 1;
+        double creatureAmt = 1.0, clarity = 0.0;
+        sk::Biquad clHp;
+        sk::Slam slam;
         double rotRamp = 1.0, rotNow = 0.0;
 
         // clean input and auto level

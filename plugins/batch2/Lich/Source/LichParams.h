@@ -21,11 +21,13 @@ namespace lch
         // 1.4: what you feed it
         pInput,
         // 1.5: for games
-        pVary, pBark, pBarkAmt, pSize, pTier, pDistance, pEnv, pIdle, pIdleLevel,
+        pVary, pSize, pTier, pDistance, pEnv, pIdle, pIdleLevel,
+        // 1.13: the creature can be switched out, clarity, and the Matterize-style slam stage
+        pCreatureAmt, pClarity, pSquash, pPunch, pCrunch, pSlam,
         kNumParams
     };
 
-    enum Command { cmdRestore = 0, cmdBark = 1 };
+    enum Command { cmdRestore = 0 };
 
     inline constexpr int kNumCreatures = 12;
     inline const char* const kCreatures[]  = { "Ghoul", "Wraith", "Lich", "Banshee", "Revenant", "Demon",
@@ -36,7 +38,6 @@ namespace lch
     inline const char* const kSubOcts[]    = { "-1 Oct", "-2 Oct" };
     inline const char* const kIntervals[]  = { "-Octave", "-Fifth", "Tritone", "Minor 3rd", "Fifth", "Octave" };
     inline constexpr double kIntervalCents[] = { -1200.0, -700.0, -600.0, 300.0, 700.0, 1200.0 };
-    inline const char* const kBarks[]      = { "Off", "Attack", "Pain", "Death", "Alert", "Taunt" };
     inline const char* const kSizes[]      = { "Small", "Medium", "Large", "Colossal" };
     inline const char* const kTiers[]      = { "Minion", "Elite", "Boss" };
     inline const char* const kEnvs[]       = { "Tomb", "Cave", "Hall", "Forest", "Open" };
@@ -90,14 +91,18 @@ namespace lch
         sk::cont   ("possess",  "Possession",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::choice ("input",    "Input",       kInputs, 0),
         sk::cont   ("vary",     "Variation",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-        sk::choice ("bark",     "Bark",        kBarks, 0),
-        sk::cont   ("barkAmt",  "Bark Intensity", 0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::choice ("size",     "Size",        kSizes, 1),
         sk::choice ("tier",     "Tier",        kTiers, 0),
         sk::cont   ("distance", "Distance",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::choice ("env",      "Environment", kEnvs, 0),
         sk::choice ("idle",     "Idle",        kIdles, 0),
         sk::cont   ("idleLvl",  "Idle Level",  0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("creatureAmt", "Creature", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("clarity",  "Clarity",     0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("squash",   "Squash",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("punch",    "Punch",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("crunch",   "Crunch",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("slam",     "Slam",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     // Voices that sound right on a plain dry voice, by family.
@@ -174,15 +179,15 @@ namespace lch
             { "Clean: Possessed Child",       { { pCreature, 1 }, { pPitch, 6 }, { pThroat, 5 }, { pRasp, 0 }, { pDead, 30 }, { pSecond, 5 }, { pSecondPitch, -7 }, { pSecondLevel, 30 } } },
             // ---- Game: reactions, tiers, places
             { "Game: Minion Attack",          { { pCreature, 7 }, { pPitch, -3 }, { pThroat, -3 }, { pRasp, 45 }, { pGrowl, 45 }, { pGrowlType, 1 },
-                                                { pBark, 1 }, { pBarkAmt, 80 }, { pVary, 55 }, { pEnv, 2 } } },
-            { "Game: Elite Pain",             { { pCreature, 4 }, { pPitch, -2 }, { pRasp, 40 }, { pTier, 1 }, { pBark, 2 }, { pBarkAmt, 80 }, { pVary, 45 }, { pEnv, 0 } } },
-            { "Game: Boss Death",             { { pCreature, 5 }, { pSize, 3 }, { pTier, 2 }, { pBark, 3 }, { pBarkAmt, 90 }, { pGrowl, 55 }, { pGrowlType, 2 },
+                                                { pVary, 55 }, { pEnv, 2 } } },
+            { "Game: Elite Pain",             { { pCreature, 4 }, { pPitch, -2 }, { pRasp, 40 }, { pTier, 1 }, { pVary, 45 }, { pEnv, 0 } } },
+            { "Game: Boss Death",             { { pCreature, 5 }, { pSize, 3 }, { pTier, 2 }, { pGrowl, 55 }, { pGrowlType, 2 },
                                                 { pEnv, 1 }, { pEcho, 20 }, { pEchoTime, 420 } } },
-            { "Game: Colossal Roar",          { { pCreature, 6 }, { pSize, 3 }, { pGrowl, 65 }, { pGrowlType, 2 }, { pBark, 1 }, { pBarkAmt, 90 }, { pVary, 35 }, { pEnv, 1 } } },
+            { "Game: Colossal Roar",          { { pCreature, 6 }, { pSize, 3 }, { pGrowl, 65 }, { pGrowlType, 2 }, { pVary, 35 }, { pEnv, 1 } } },
             { "Game: Cave Troll Snoring",     { { pCreature, 7 }, { pSize, 2 }, { pIdle, 4 }, { pIdleLevel, 65 }, { pEnv, 1 }, { pGrowl, 30 }, { pGrowlType, 3 } } },
             { "Game: Crypt Breather",         { { pCreature, 0 }, { pIdle, 2 }, { pIdleLevel, 55 }, { pEnv, 0 }, { pDistance, 25 }, { pRot, 30 } } },
-            { "Game: Distant Banshee Alert",  { { pCreature, 3 }, { pBark, 4 }, { pBarkAmt, 75 }, { pDistance, 70 }, { pEnv, 3 }, { pSpirit, 40 } } },
-            { "Game: Gremlin Taunt",          { { pCreature, 8 }, { pSize, 0 }, { pBark, 5 }, { pBarkAmt, 70 }, { pVary, 70 }, { pEnv, 2 }, { pDoubles, 30 }, { pDoubleCount, 3 } } },
+            { "Game: Distant Banshee Alert",  { { pCreature, 3 }, { pDistance, 70 }, { pEnv, 3 }, { pSpirit, 40 } } },
+            { "Game: Gremlin Taunt",          { { pCreature, 8 }, { pSize, 0 }, { pVary, 70 }, { pEnv, 2 }, { pDoubles, 30 }, { pDoubleCount, 3 } } },
             { "Game: Cat-Thing Purr",         { { pCreature, 0 }, { pSize, 0 }, { pIdle, 3 }, { pIdleLevel, 60 }, { pEnv, 4 }, { pDistance, 10 } } },
         };
         return p;
@@ -233,14 +238,18 @@ namespace lch
             case pPossess: return "Possession: sudden pitch jumps, octave drops and stuttering syllables, more and wilder the higher it is.";
             case pInput: return "Voice: your pitch is tracked and every pulse of your voice is re-spoken (the cleanest shifts). Instrument: for anything that is not a single voice (drums, chords, effects); plain overlapping grains, and Throat uses its spectral shifter.";
             case pVary: return "Every new phrase (after a short silence) is a slightly different take: pitch, throat and growl are re-rolled. Re-seed to change the sequence. Off: every take is the same.";
-            case pBark: return "A game reaction that plays at the start of each phrase (or when you press FIRE): Attack (a sharp upward snap), Pain (a yelp that shakes), Death (a long dive that rots away), Alert (a rise and hold), Taunt (a slow mocking wobble).";
-            case pBarkAmt: return "How strong the bark gesture is.";
             case pSize: return "How big the creature is: moves pitch and throat together and adds weight. Medium leaves your settings alone.";
             case pTier: return "How dangerous: Elite adds weight and the dead; Boss also layers doubles, a harmony and a second, lower voice.";
             case pDistance: return "How far away it is: quieter and duller, and more of what you hear is the room.";
             case pEnv: return "The room: Tomb (cold stone), Cave (huge, dark), Hall (short and tight), Forest (soft and diffuse), Open (almost no room).";
             case pIdle: return "Breath, Wheeze, Purr or Snore while you are silent, so the creature is alive when it is not speaking. It goes through the same throat and chest. Needs no input.";
             case pIdleLevel: return "How loud the idle sound is.";
+            case pCreatureAmt: return "How much of the creature voice you hear, against your own voice. 100% is the creature; 0% bypasses the creature voice completely (your own voice goes through) while the layers around it (Sub, Doubles, The Dead, Spells and the rest) keep working. A way to A/B it, or to keep your own words and add only the creature's layers.";
+            case pClarity: return "Keeps your words understandable: brings your own consonants (the s, t, k and f sounds, everything above about 2.4 kHz) back over the creature. The creature voice alone can swallow speech; this puts the edges of the words back. 0 is off.";
+            case pSquash: return "Squashes the low, middle and high of the creature separately (a three-band compressor, after Matterize), so it gets dense and heavy instead of just louder. 0 is off. Slam raises it too.";
+            case pPunch: return "Pushes the front of every word forward so the squash does not flatten the attacks. 0 is off. Slam raises it too.";
+            case pCrunch: return "Adds a crunchy, aggressive edge to the middle of the voice, like Matterize's Crunch. 0 is off. Slam raises it too.";
+            case pSlam: return "One control for intensity: it raises Squash, Punch and Crunch together and pushes the sound into the ceiling, so the creature hits like a wall. 0 is off. The ceiling still holds the top.";
             default: return "";
         }
     }

@@ -502,7 +502,6 @@ void LichMap::paintScene (juce::Graphics& g)
         if (view.gated) st = "GATED";
         else if (view.f0 > 0.0f) st = juce::String ((int) std::lround (view.f0)) + " Hz";
         if (view.idle > 0.05f) st = juce::String (kIdles[juce::jlimit (0, 4, (int) std::lround (param (pIdle)))]).toUpperCase();
-        if (view.barkKind > 0 && barkS > 0.05f) st = juce::String (kBarks[juce::jlimit (0, 5, view.barkKind)]).toUpperCase();
         if (view.possessed > 0.3f) st = "POSSESSED";
         if (st.isNotEmpty())
             tag (st, { b.getRight() - 154.0f, b.getBottom() - 34.0f, 146.0f, 13.0f }, juce::Justification::centredRight);
@@ -836,7 +835,15 @@ namespace
             const int nh = latency.heightFor (272);
             latency.setBounds (14, y, 272, nh);
             addAndMakeVisible (latency);
-            setSize (300, y + nh + 12);
+            // 1.13: the Matterize-style slam stage
+            slamY = y + nh + 12;
+            slamRows[0] = std::make_unique<Row> (p, pSlam, "Slam");
+            slamRows[1] = std::make_unique<Row> (p, pSquash, "Squash");
+            slamRows[2] = std::make_unique<Row> (p, pPunch, "Punch");
+            slamRows[3] = std::make_unique<Row> (p, pCrunch, "Crunch");
+            int sy = slamY + 22;
+            for (auto& r : slamRows) { r->setBounds (14, sy, 272, 22); addAndMakeVisible (*r); sy += 26; }
+            setSize (300, sy + 8);
             update();
             sk::motion::decorateSliders (*this);
             startTimerHz (5);
@@ -849,6 +856,7 @@ namespace
             g.setColour (skc::brass);
             g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
             g.drawText ("LISTENING & RENDERING", 14, 8, 272, 16, juce::Justification::centredLeft, false);
+            g.drawText ("SLAM (OFF BY DEFAULT)", 14, slamY, 272, 16, juce::Justification::centredLeft, false);
         }
 
     private:
@@ -866,6 +874,8 @@ namespace
         std::unique_ptr<Row> lfe;
         std::unique_ptr<sk::ui::TextButton> reroll;
         sk::ui::Note latency;
+        std::array<std::unique_ptr<Row>, 4> slamRows;
+        int slamY = 200;
     };
 
     //==========================================================================
@@ -1187,9 +1197,8 @@ LichStageCard::LichStageCard (LichProcessor& typed)
                 L.stepper (pSize, "Size");
                 L.stepper (pTier, "Tier");
                 L.slider (pVary, "Variation");
-                L.stepper (pBark, "Bark", 0, 98, 0);
-                L.button ("FIRE", [&typed] { typed.sendCommand (cmdBark); }, 104, 48, 6, 24, 33);
-                L.slider (pBarkAmt, "Bark Intensity");
+                L.slider (pCreatureAmt, "Creature");   // 1.13: 0 bypasses the creature voice
+                L.slider (pClarity, "Clarity");        // 1.13: your own consonants back over the creature
                 R.stepper (pEnv, "Room");
                 R.slider (pDistance);
                 R.stepper (pIdle, "Idle");
@@ -1243,7 +1252,7 @@ LichEditor::LichEditor (LichProcessor& p)
     chain = plate (std::make_unique<LichChain> (proc, [this] (int s) { selectStage (s); }), LichMap::chainPanel);
     {
         auto* gr = plate (std::make_unique<LichGear>(), { 826, 14, 22, 22 });
-        gr->setTooltip ("More: headphones (binaural), LFE send, lock randomness, RESEED, and the latency note.");
+        gr->setTooltip ("More: headphones (binaural), LFE send, lock randomness, RESEED, the latency note, and the Slam stage (Slam, Squash, Punch, Crunch).");
         gr->onClick = [this] { openExtras(); };
         gear = gr;
     }

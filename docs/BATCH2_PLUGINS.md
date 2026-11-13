@@ -96,6 +96,7 @@ shine rings it out after the last note.
 Click the card or **PLAY**; drag **DRAG LOOT TO DAW** out like Castbound.
 
 ## Lich - your voice, undead
+(1.13: Bark removed. **Creature** (0 bypasses the creature voice, your own goes through), **Clarity** (your own consonants back over it) and the Matterize-style **Slam** stage (Slam, Squash, Punch, Crunch, in the gear's pop-up).)
 Pick a **Creature**: Ghoul, Wraith, Lich, Banshee, Revenant, Demon, Dragon,
 Orc/Troll, Goblin, Insectoid (a buzzing voice), Eldritch (many mouths) or
 Construct (a dead monotone, tuned to your pitch). Each has its own throat,
