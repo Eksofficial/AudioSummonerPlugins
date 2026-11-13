@@ -333,7 +333,7 @@ private:
     EchogramView echo;
     PlanView plan;
 
-    FabKnob kSize, kDist, kPre, kFade, kReflect, kDiffuse, kSeed, kMix, kOut;
+    FabKnob kSize, kDist, kPre, kFade, kReflect, kExag, kBright, kGiant, kDiffuse, kSeed, kMix, kOut;
     FabKnob kSDist, kSLevel, kSRep, kSTone, kSWidth;
     FabModeSwitch modeSwitch;
     SegSwitch moveSwitch;

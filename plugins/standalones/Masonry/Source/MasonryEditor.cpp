@@ -840,6 +840,9 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
       kPre     ("PRE-DELAY", " ms", 1, fab::teal),
       kFade    ("FADE-OUT",  " ms", 0, fab::teal),
       kReflect ("REFLECT",   " %",  0, fab::teal),
+      kExag    ("EXAGGERATE", "",   2, fab::teal),
+      kBright  ("BRIGHTNESS", "",   0, fab::teal),
+      kGiant   ("GIANT",     " x",  2, fab::teal),
       kDiffuse ("DIFFUSE",   "",    2, fab::violet),
       kSeed    ("SEED",      "",    0, fab::violet),
       kMix     ("MIX",       " %",  0, fab::amber),
@@ -920,7 +923,7 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     echo.setTooltip ("Every reflection as a stem: delay across, level up. Hover for details. Drag a wall's stem sideways to move that wall (Room), or the first echo to change the wall distance (Slapback).");
     plan.setTooltip ("Top-down plan of the room, north up. Walls are coloured like their stems. Drag the listener and the source. Hover a wall to light it up (and its tile and stems); click it, or right-click, for its material; drag it to resize the room.");
 
-    for (auto* k : { &kSize, &kDist, &kPre, &kFade, &kReflect, &kDiffuse, &kSeed, &kMix, &kOut, &kSDist, &kSLevel, &kSRep, &kSTone, &kSWidth })
+    for (auto* k : { &kSize, &kDist, &kPre, &kFade, &kReflect, &kExag, &kBright, &kGiant, &kDiffuse, &kSeed, &kMix, &kOut, &kSDist, &kSLevel, &kSRep, &kSTone, &kSWidth })
         addChildComponent (*k);
     for (auto* c : std::initializer_list<juce::Component*> { &modeSwitch, &moveSwitch, &sLoop, &sDoppler, &sSync, &sSlap2, &sPreview,
                                                             &mSpeed, &mRadius, &mS2Dist, &mS2Level, &noteButton, &optionsButton })
@@ -944,14 +947,14 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     auto& s = proc.apvts;
     auto sl = [&] (const char* id, juce::Slider& c) { sliderAtts.push_back (std::make_unique<SliderAtt> (s, id, c)); };
     auto bt = [&] (const char* id, juce::Button& c) { buttonAtts.push_back (std::make_unique<ButtonAtt> (s, id, c)); };
-    sl ("sizeScale", kSize); sl ("distScale", kDist); sl ("preDelayMs", kPre); sl ("fadeOutMs", kFade); sl ("reflectPct", kReflect);
+    sl ("sizeScale", kSize); sl ("distScale", kDist); sl ("preDelayMs", kPre); sl ("fadeOutMs", kFade); sl ("reflectPct", kReflect); sl ("exaggerate", kExag); sl ("brightness", kBright); sl ("giant", kGiant);
     sl ("diffuse", kDiffuse); sl ("seed", kSeed); sl ("mix", kMix); sl ("trimDb", kOut);
     sl ("slapDistM", kSDist); sl ("slapLevelDb", kSLevel); sl ("slapRepeats", kSRep); sl ("slapToneHz", kSTone); sl ("slapWidth", kSWidth);
     sl ("moveSpeed", mSpeed); sl ("orbitRadius", mRadius); sl ("slap2DistM", mS2Dist); sl ("slap2LevelDb", mS2Level);
     bt ("moveLoop", sLoop); bt ("doppler", sDoppler); bt ("slapSync", sSync); bt ("slap2On", sSlap2); bt ("preview", sPreview);
 
     const std::pair<juce::Component*, const char*> helps[] = {
-        { &kSize, "sizeScale" }, { &kDist, "distScale" }, { &kPre, "preDelayMs" }, { &kFade, "fadeOutMs" }, { &kReflect, "reflectPct" },
+        { &kSize, "sizeScale" }, { &kDist, "distScale" }, { &kPre, "preDelayMs" }, { &kFade, "fadeOutMs" }, { &kReflect, "reflectPct" }, { &kExag, "exaggerate" }, { &kBright, "brightness" }, { &kGiant, "giant" },
         { &kDiffuse, "diffuse" }, { &kSeed, "seed" }, { &kMix, "mix" }, { &kOut, "trimDb" },
         { &kSDist, "slapDistM" }, { &kSLevel, "slapLevelDb" }, { &kSRep, "slapRepeats" }, { &kSTone, "slapToneHz" }, { &kSWidth, "slapWidth" },
         { &modeSwitch, "mode" }, { &moveSwitch, "moveMode" }, { &sLoop, "moveLoop" }, { &sDoppler, "doppler" }, { &sSync, "slapSync" },
@@ -965,6 +968,7 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     kSize.setDoubleClickReturnValue (true, 1.0);   kDist.setDoubleClickReturnValue (true, 1.0);
     kPre.setDoubleClickReturnValue (true, 0.0);    kFade.setDoubleClickReturnValue (true, d.fadeOutMs);
     kReflect.setDoubleClickReturnValue (true, 100.0); kDiffuse.setDoubleClickReturnValue (true, d.diffuse);
+    kExag.setDoubleClickReturnValue (true, d.exaggerate); kBright.setDoubleClickReturnValue (true, d.brightness); kGiant.setDoubleClickReturnValue (true, d.giant);
     kSeed.setDoubleClickReturnValue (true, 1.0);   kMix.setDoubleClickReturnValue (true, 50.0);
     kOut.setDoubleClickReturnValue (true, 0.0);
     kSDist.setDoubleClickReturnValue (true, d.slapDistM); kSLevel.setDoubleClickReturnValue (true, d.slapLevelDb);
@@ -1129,7 +1133,7 @@ void MasonryAudioProcessorEditor::styleChanged()
 
 void MasonryAudioProcessorEditor::applyModeLayout()
 {
-    for (auto* k : { &kSize, &kDist, &kFade, &kReflect, &kDiffuse, &kSeed })
+    for (auto* k : { &kSize, &kDist, &kFade, &kReflect, &kExag, &kBright, &kGiant, &kDiffuse, &kSeed })
         k->setVisible (! shownSlap);
     for (auto* k : { &kSDist, &kSLevel, &kSRep, &kSTone, &kSWidth })
         k->setVisible (shownSlap);
@@ -1174,8 +1178,8 @@ void MasonryAudioProcessorEditor::resized()
     }
     else
     {
-        FabKnob* knobs[9] = { &kSize, &kDist, &kPre, &kFade, &kReflect, &kDiffuse, &kSeed, &kMix, &kOut };
-        for (int i = 0; i < 9; ++i) knobs[i]->setBounds (16 + 92 * i, y, 92, h);
+        FabKnob* knobs[12] = { &kSize, &kDist, &kPre, &kFade, &kReflect, &kExag, &kBright, &kGiant, &kDiffuse, &kSeed, &kMix, &kOut };
+        for (int i = 0; i < 12; ++i) knobs[i]->setBounds (16 + 69 * i, y, 69, h);   // (1.7: twelve knobs in the strip)
     }
 
     echo.setBounds (echoRect);

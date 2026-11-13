@@ -1,0 +1,20 @@
+AudioSummonerRoom 1
+width=5
+depth=8
+height=2.5999999
+srcX=2.5
+srcY=2
+srcZ=1.60000002
+lisX=2.5
+lisY=6
+lisZ=1.60000002
+sizeScale=1
+seed=1
+matWest=Stone
+matEast=Stone
+matNorth=Stone
+matSouth=Earth
+matFloor=Flagstone
+matCeiling=Stone
+occupancy=0.0500000007
+openness=0

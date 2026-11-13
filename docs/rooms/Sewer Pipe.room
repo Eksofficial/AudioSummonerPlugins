@@ -1,0 +1,20 @@
+AudioSummonerRoom 1
+width=3
+depth=40
+height=3
+srcX=1.5
+srcY=4
+srcZ=1.60000002
+lisX=1.5
+lisY=34
+lisZ=1.60000002
+sizeScale=1
+seed=1
+matWest=Metal
+matEast=Metal
+matNorth=Metal
+matSouth=Metal
+matFloor=Water
+matCeiling=Metal
+occupancy=0
+openness=0

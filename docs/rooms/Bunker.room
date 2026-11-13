@@ -1,0 +1,20 @@
+AudioSummonerRoom 1
+width=8
+depth=14
+height=2.79999995
+srcX=4
+srcY=3
+srcZ=1.60000002
+lisX=4
+lisY=11
+lisZ=1.60000002
+sizeScale=1
+seed=1
+matWest=Plaster
+matEast=Plaster
+matNorth=Plaster
+matSouth=Plaster
+matFloor=Stone
+matCeiling=Plaster
+occupancy=0
+openness=0

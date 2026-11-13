@@ -59,12 +59,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vessel | 1.5.0 |
 | DownmixCheck | 1.2.3 | Behemoth | 1.8.4 |
 | Loudmark | 1.4.0 | | |
-| Masonry | 1.6.2 | | |
+| Masonry | 1.7.0 | | |
 | Hollow | 1.4.0 | | |
 | Pan71 | 1.2.4 | Sieve | 1.6.3 |
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Masonry 1.7.0: Exaggerate, Brightness and Giant, plus twelve ready-made rooms (2026-11-13, not built or seen)
+- Three artistic controls on top of the geometry (the strip now has 12 knobs; all neutral at their defaults, so old rooms and sessions are unchanged): **EXAGGERATE** (0 to 1: the quiet reflections are lifted most and everything a little, so even a small or soft room reads as a space), **BRIGHTNESS** (-100 to +100: darker or brighter reflections by moving every tap's low-pass cutoff up to a factor 2.8, on top of the materials and the air) and **GIANT** (1 to 10 x: stretches every reflection's excess delay, so the same room sounds that many times bigger, an impossible hall or canyon, while the levels and the tail window stay as set).
+- **Twelve ready-made rooms** in `docs/rooms/` (Closet, Tiled Bathroom, Stone Crypt, Dungeon, Bunker, Sewer Pipe, Wooden Hall, Throne Room, Cathedral, Warehouse, Canyon, Forest Clearing): `.room` files that Masonry and Hollow both load, so the early reflections and the tail are the same space. See `docs/rooms/README.md`.
+- Offline (`tests/masonry_cinema_test.cpp`): defaults bit-identical; Giant x3 triples the delays; Exaggerate lifts the quietest eighth of the taps by 10 dB and the loudest by 3 dB; Brightness at the ends moves the high-frequency share down to 0.22 and up to 1.10 from 0.59; the extremes stay finite (peak 0.26). `masonry_test.cpp` still passes. Editor not compiled (no JUCE here).
 
 ### Hollow 1.4.0: cinematic overrides on top of the physical model (2026-11-13, not built or seen)
 - Three new controls in the bottom strip (the strip has 11 knobs now), all neutral at their defaults so every old room and session is unchanged: **DECAY** (0.25 to 4 x, the whole tail rings longer or shorter than the room says, like a reverb's decay dial), **BRIGHTNESS** (-100 to +100: darker = the highs die sooner and the lows ring on, brighter = the highs ring and the lows die sooner; the mid band is untouched) and **ENDLESS** (0 to 100 %: every decay up to 6 times longer and the 30 s cap lifts to 120 s, for a hall that never really ends). They multiply the physical reverb times, so the room, its materials, openings, anisotropy and the chamber still decide the shape. Low and High Decay stay as they were.

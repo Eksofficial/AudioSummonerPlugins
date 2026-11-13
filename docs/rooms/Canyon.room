@@ -1,0 +1,20 @@
+AudioSummonerRoom 1
+width=40
+depth=60
+height=28
+srcX=20
+srcY=10
+srcZ=1.60000002
+lisX=20
+lisY=50
+lisZ=1.60000002
+sizeScale=1
+seed=1
+matWest=Stone
+matEast=Stone
+matNorth=Open air
+matSouth=Open air
+matFloor=Earth
+matCeiling=Open air
+occupancy=0
+openness=0.400000006

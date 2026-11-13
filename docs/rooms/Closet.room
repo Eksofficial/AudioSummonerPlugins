@@ -1,0 +1,20 @@
+AudioSummonerRoom 1
+width=2
+depth=2
+height=2.4000001
+srcX=0.800000012
+srcY=0.400000006
+srcZ=1.60000002
+lisX=0.800000012
+lisY=0.800000012
+lisZ=1.60000002
+sizeScale=1
+seed=1
+matWest=Wood
+matEast=Wood
+matNorth=Tapestry
+matSouth=Tapestry
+matFloor=Carpet
+matCeiling=Plaster
+occupancy=0
+openness=0

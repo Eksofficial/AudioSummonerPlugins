@@ -213,6 +213,9 @@ juce::String MasonryAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "sizeScale")   return "Scales the whole room, the source and the listener together: 1 is as drawn, 2 is a room twice as large, with twice the delays.";
     if (id == "distScale")   return "Scales the distance between the source and you, inside the room: more is further away (a smaller direct sound against the reflections), less is closer.";
     if (id == "fadeOutMs")   return "How long the reflections last. The first half is at full level, then they taper to nothing at this time (counted after the direct sound).";
+    if (id == "exaggerate")  return "EXAGGERATE: makes the room more obvious than physics says. The quiet reflections are lifted most and everything gets a little louder, so even a small or soft room reads as a space. 0 is the physical room.";
+    if (id == "brightness")  return "BRIGHTNESS: darker to the left, brighter to the right. Moves the cutoff of every reflection's filter, on top of what the materials and the air do.";
+    if (id == "giant")       return "GIANT: makes the same room sound that many times bigger by stretching every reflection's delay (up to 10 times), without changing the levels or the tail window. For impossible halls and canyons.";
     if (id == "reflectPct")  return "Level of all reflections against the direct sound. 100% is the physical level of the room.";
     if (id == "diffuse")     return "Roughens the walls: each reflection gets a small random delay and level change, and the first ones get extra small echoes. 0 is a perfect, mathematical room.";
     if (id == "seed")        return "Picks the random layout of the roughness. The same number always sounds the same. 0 is the exact geometry, with no random changes at all; any other number also nudges each wall by up to 1.5%.";
@@ -300,6 +303,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout MasonryAudioProcessor::creat
     addF (mp::Fade,    "Fade-out", 10.0f, 3000.0f, 1.0f, d.fadeOutMs, "ms", 400.0f);
     addF (mp::Reflect, "Reflect",  0.0f, 200.0f, 1.0f, d.reflectPct, "%");
     addF (mp::Diffuse, "Diffuse",  0.0f, 1.0f, 0.01f, d.diffuse, "");
+    addF (mp::Exaggerate, "Exaggerate", 0.0f, 1.0f, 0.01f, d.exaggerate, "");
+    addF (mp::Bright,  "Brightness", -100.0f, 100.0f, 1.0f, d.brightness, "");
+    addF (mp::Giant,   "Giant",    1.0f, 10.0f, 0.01f, d.giant, "x", 2.0f);
     addI (mp::Seed,    "Seed",     0, 999, d.seed);
 
     addC (mp::MatW,     "Material West",    mats, d.material[0]);
@@ -378,6 +384,7 @@ masonry::Params MasonryAudioProcessor::readParams() const
     p.lisX = f (mp::LisX); p.lisY = f (mp::LisY); p.lisZ = f (mp::LisZ);
     p.sizeScale = f (mp::Size); p.distScale = f (mp::Dist);
     p.fadeOutMs = f (mp::Fade); p.reflectPct = f (mp::Reflect); p.diffuse = f (mp::Diffuse);
+    p.exaggerate = f (mp::Exaggerate); p.brightness = f (mp::Bright); p.giant = f (mp::Giant);
     p.seed = n (mp::Seed);
     p.material[0] = n (mp::MatW); p.material[1] = n (mp::MatE); p.material[2] = n (mp::MatN);
     p.material[3] = n (mp::MatS); p.material[4] = n (mp::MatFloor); p.material[5] = n (mp::MatCeil);

@@ -73,6 +73,10 @@ struct Params
     float fadeOutMs     = 400.0f; // 10..3000 ms: tail window on EXCESS delay (pre-delay not counted):
                                   //   full level up to fadeOut/2, raised-cosine taper to zero at fadeOut
     float reflectPct    = 100.0f; // 0..200 %: reflection level
+    // 1.7: artistic controls on top of the geometry (all neutral at their defaults)
+    float exaggerate    = 0.0f;   // 0..1: lifts the quiet reflections most and everything a little, so the room is more obvious than physics says
+    float brightness    = 0.0f;   // -100..100: darker .. brighter reflections (moves every tap's low-pass cutoff by up to a factor 2.8)
+    float giant         = 1.0f;   // 1..10: stretches every reflection's excess delay, so the same room sounds that many times bigger (the tail window stays as set)
     float diffuse       = 0.3f;   // 0..1: seeded per-tap delay/level jitter + sparse micro-taps on order 1-2 taps
     int   seed          = 1;      // any int. 0 = exact geometry (no wall jitter); != 0 = walls jittered up to +-1.5 % each (dims up to ~3 %)
     int   material[6]   = { MatPlaster, MatPlaster, MatPlaster, MatPlaster, MatFlagstone, MatWood }; // W E N S Floor Ceiling, 0..numMaterials()-1
@@ -371,6 +375,9 @@ public:
         q.distScale  = fin (q.distScale, 1.f, 0.25f, 4.f);
         q.fadeOutMs  = fin (q.fadeOutMs, 400.f, 10.f, 3000.f);
         q.reflectPct = fin (q.reflectPct, 100.f, 0.f, 200.f);
+        q.exaggerate = fin (q.exaggerate, 0.f, 0.f, 1.f);
+        q.brightness = fin (q.brightness, 0.f, -100.f, 100.f);
+        q.giant = fin (q.giant, 1.f, 1.f, 10.f);
         q.diffuse    = fin (q.diffuse, 0.f, 0.f, 1.f);
         for (int& m : q.material) m = std::clamp (m, 0, kNumMaterials - 1);
         q.maxOrder      = std::clamp (q.maxOrder, 1, 3);
@@ -766,6 +773,7 @@ private:
                 const float exMs = std::max (0.f, dd - dv) / kSpeedOfSound * 1000.f;
                 const float h = hd / dd;
                 float lin0 = std::min (1.f, direct / dd) * rp * reflGain * (0.85f + 0.15f * h);
+                if (p_.exaggerate > 0.f) lin0 = std::min (1.5f, std::pow (lin0, 1.f - 0.4f * p_.exaggerate) * (1.f + 0.1f * p_.exaggerate));   // quiet taps are lifted most
                 float jit = 0.f;
                 if (dif > 0.f)
                 {
@@ -775,8 +783,13 @@ private:
                 const float lin = lin0 * fadeWindow (exMs, F);
                 lvl_[si] = lin; lvl0_[si] = lin0; ex_[si] = exMs; h_[si] = h;
                 vx_[si] = vx; vy_[si] = vy;
-                vDelayMs_[si] = p_.preDelayMs + exMs + jit;
-                ifcTot_[si] = fsum + dd * 4.0e-10f;   // air: 5 kHz equivalent at 100 m
+                vDelayMs_[si] = p_.preDelayMs + exMs * p_.giant + jit;   // (the tail window above used the real excess delay)
+                {
+                    const float br = p_.brightness * 0.01f;
+                    float ifc = fsum + dd * 4.0e-10f;   // air: 5 kHz equivalent at 100 m
+                    if (br != 0.f) ifc = (ifc + (br < 0.f ? -br * 1.2e-8f : 0.f)) * std::exp2 (-3.f * br);   // cutoff x 2^(1.5 br); darker adds a 9 kHz base to roll off
+                    ifcTot_[si] = ifc;
+                }
                 vSurf_[si] = im.surface; vOrder_[si] = im.order;
                 if (lin > 1e-6f) cand_[nCand++] = si;
             }
