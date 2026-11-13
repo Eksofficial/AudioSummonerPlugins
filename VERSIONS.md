@@ -58,13 +58,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Conflux | 1.11.2 |
 | | | Vessel | 1.4.2 |
 | DownmixCheck | 1.2.3 | Behemoth | 1.8.4 |
-| Loudmark | 1.3.4 | Sporedom | 1.4.3 |
+| Loudmark | 1.3.4 | | |
 | Masonry | 1.6.2 | | |
 | Hollow | 1.3.4 | | |
 | Pan71 | 1.2.4 | Sieve | 1.6.3 |
 | Conjure | 1.10.4 | | |
 
 ## Changelog
+
+### Sporedom: retired (2026-11-13)
+- Moved to `retired/Sporedom` (review note: very boring, does almost nothing). Out of `CMakeLists.txt`, both workflows, names, descriptions, the REAPER tags file and the DAW setup table. Offline test commands in its files now start `retired/`.
 
 ### Beastiary 1.10.0: Answer Each Other, Charge / Flee and Fly-by (2026-11-13, not built or auditioned yet)
 - Three new behaviours, all **off by default** (existing sessions and presets sound exactly the same: the 30 presets render bit-identical to 1.9.3 in the offline test). They live in the gear pop-up under PACK BEHAVIOUR.

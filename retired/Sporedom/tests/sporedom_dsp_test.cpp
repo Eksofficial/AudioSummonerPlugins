@@ -1,5 +1,5 @@
 // Offline test for the Sporedom audio chain and engine (plain C++, no JUCE).
-//   g++ -std=c++17 -O2 -Wall -Wextra -I Common/Source/SummonerKit -I plugins/cantrips/Sporedom/Source plugins/cantrips/Sporedom/tests/sporedom_dsp_test.cpp -o sporedom_dsp_test && ./sporedom_dsp_test
+//   g++ -std=c++17 -O2 -Wall -Wextra -I Common/Source/SummonerKit -I retired/Sporedom/Source retired/Sporedom/tests/sporedom_dsp_test.cpp -o sporedom_dsp_test && ./sporedom_dsp_test
 // Checks: Mix 0 is the input exactly, an empty village is transparent, every building's effect on its own (level,
 // audibility, tails), the village moves only on audio and freezes on Pause (sound parameters bit-identical), a full
 // session stays within a few dB of the input and under the ceiling, cosy vs gloomy, save / restore, season changes

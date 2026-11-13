@@ -39,10 +39,6 @@ on:
         description: 'Sieve'
         type: boolean
         default: false
-      sporedom:
-        description: 'Sporedom'
-        type: boolean
-        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -117,10 +113,3 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  sporedom:
-    if: ${{ inputs.sporedom }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Sporedom
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}

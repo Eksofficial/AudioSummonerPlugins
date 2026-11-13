@@ -1,5 +1,5 @@
 // Offline test for Sporedom's picture (plain C++, no JUCE).
-//   g++ -std=c++17 -O2 -Wall -Wextra -I plugins/cantrips/Sporedom/Source plugins/cantrips/Sporedom/tests/sporedom_art_test.cpp -o sporedom_art_test && ./sporedom_art_test <outdir>
+//   g++ -std=c++17 -O2 -Wall -Wextra -I retired/Sporedom/Source retired/Sporedom/tests/sporedom_art_test.cpp -o sporedom_art_test && ./sporedom_art_test <outdir>
 // Grows a village for an hour, renders frames at several moments, seasons and weathers to <outdir>/*.ppm (convert them with any
 // viewer or PIL), and checks that drawing stays inside the buffer, is deterministic, and is quick enough.
 

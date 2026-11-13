@@ -321,6 +321,7 @@ out of its surroundings. Delay 43 ms (reported to the host). With every control 
   Tight Mix Bus, Heat Wave, Extreme Debris, Show Me The Mud.
 
 ## Sporedom - a mushroom village that grows while your audio plays
+(RETIRED 2026-11-13: moved to `retired/Sporedom`, not built. Kept for reference.)
 A live effect where the village is the effect chain. Mushroom folk build a village (35 buildings in three depth
 layers: far hills, a mid terrace with the farms, the front street with the market), farm eight crops, argue, make
 friends, and go through the seasons. **It only moves while audio plays** (louder than about -58 dB) and the full village
@@ -342,7 +343,7 @@ sound (the folk still stroll about on screen, which is only drawing). The villag
 - Presets: Sporedom, Cosy Hollow, Gloomy Marsh, Quick Village, Slow Burn, Busy Market, Folk Choir, Just A Hint, Long Winters
   (a preset never pauses or resumes the village).
 - Code: `SporedomSim.h` (the village), `SporedomDsp.h` (the chain and engine), `SporedomArt.h` (the picture, plain C++), tests in
-  `plugins/cantrips/Sporedom/tests/`. The scene uses the kit's opt-in custom scene size (448 x 252).
+  `retired/Sporedom/tests/`. The scene uses the kit's opt-in custom scene size (448 x 252).
 - Not heard yet: how much each building colours the sound, how often storms and quarrels happen, and the pace of growth all
   need tuning from listening notes.
 

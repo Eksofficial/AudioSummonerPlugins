@@ -1,5 +1,5 @@
 // Offline test for the Sporedom simulation (plain C++, no JUCE).
-//   g++ -std=c++17 -O2 -Wall -Wextra -I plugins/cantrips/Sporedom/Source plugins/cantrips/Sporedom/tests/sporedom_sim_test.cpp -o sporedom_sim_test && ./sporedom_sim_test
+//   g++ -std=c++17 -O2 -Wall -Wextra -I retired/Sporedom/Source retired/Sporedom/tests/sporedom_sim_test.cpp -o sporedom_sim_test && ./sporedom_sim_test
 // Checks: growth takes about an hour of audio, progress only while audio plays, pause (no steps) freezes everything,
 // determinism, save/load round trip and hostile saves, 12 h stability (bounded values, no deadlock), storms damage
 // and are repaired, seasons, relationships, speed settings, CPU.
