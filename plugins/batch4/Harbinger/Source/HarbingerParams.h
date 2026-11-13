@@ -68,6 +68,7 @@ namespace hrb
         pHitKind,       // 1.6: Slam / Impact / Rumble / Stinger / Silence then drop
         pLoudTarget,    // 1.6: Off / Peak -1 / Peak -3 / -14 LUFS / -16 LUFS / -23 LUFS (offline render and the dragged file)
         pTailTrim,      // 1.6: cut the file where the tail has fallen 60 dB below the peak, with a short fade
+        pThick,         // 1.13: master Thick stage (parallel squash, warm low end, low shelf); 0 = off
         kNumParams
     };
 
@@ -330,6 +331,7 @@ namespace hrb
         sk::choice ("hit_kind", "Hit kind", kHitKinds, 0),
         sk::choice ("loud_target", "Loudness target", kLoudTargets, 0),
         sk::toggle ("tail_trim", "Trim tail", false),
+        sk::cont ("thick", "Thick", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
     static_assert (sizeof (kParams) / sizeof (kParams[0]) == kNumParams, "parameter table and enum disagree");
 
@@ -361,6 +363,8 @@ namespace hrb
             { "Noise Wash In, Boom Out", { { pSeconds, 5.0f }, { pWeight, 75 }, { synParam (0, sfSource), 1 }, { synParam (0, sfFilter), 2 }, { synParam (0, sfCut1), 300 }, { synParam (0, sfCut2), 7000 }, { synParam (0, sfRes), 55 }, { synParam (0, sfLevel), -8 },
                                     { synParam (1, sfSource), 2 }, { synParam (1, sfWhen), 1 }, { synParam (1, sfFilter), 1 }, { synParam (1, sfCut1), 4000 }, { synParam (1, sfCut2), 200 }, { synParam (1, sfPitch1), 55 }, { synParam (1, sfPitch2), 30 }, { synParam (1, sfTime), 2.5f }, { synParam (1, sfLevel), -8 } } },
             { "Your Sound, Filtered Rise", { { pSeconds, 6.0f }, { pOwn, 50 }, { synParam (0, sfSource), 4 }, { synParam (0, sfFilter), 1 }, { synParam (0, sfCut1), 200 }, { synParam (0, sfCut2), 12000 }, { synParam (0, sfLevel), -6 } } },
+            { "Trailer Thick",    { { pCharacter, 0 }, { pSeconds, 6.0f }, { pIntensity, 90 }, { pWeight, 80 }, { pTail, 6.0f }, { pThick, 70 } } },
+            { "Dark Thick Stinger", { { pCharacter, 1 }, { pSeconds, 3.5f }, { pIntensity, 85 }, { pBright, -25 }, { pWeight, 75 }, { pTail, 5.0f }, { pThick, 85 } } },
         };
         return p;
     }
@@ -467,6 +471,7 @@ namespace hrb
             case pTailBloom: return "How slowly the tail opens from the front to the whole room.";
             case pHitKind: return "The kind of hit: Slam (as composed), Impact (shorter and punchier, more crack, less sub), Rumble (long, low, little crack), Stinger (a high metallic ring over a short boom) or Silence then drop (a short dry silence, then a heavy sub drop with no crack).";
             case pLoudTarget: return "Level the finished render lands on: a peak level or an integrated loudness (ITU-R BS.1770, gated). The look-ahead limiter stays at the Ceiling, so the file never goes above it. Off keeps the Output control. With a target, Output is not used.";
+            case pThick: return "Makes the whole render thicker and more cinematic: a parallel squash that fills the gaps, warm saturation of the low end, and a low shelf. It adds weight, not length. 0 is the composed sound.";
             case pTailTrim: return "Cut the file where the tail has fallen 60 dB below its peak and fade the end out over 50 ms, so the file has no dead air.";
             default: break;
         }

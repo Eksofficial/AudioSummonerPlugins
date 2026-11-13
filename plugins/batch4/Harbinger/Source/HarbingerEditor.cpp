@@ -184,6 +184,7 @@ void HarbingerRenders::requestStems (int autoMode, double bpm)
     // so that the stems add up to the mix: no loudness target, no tail trim, a 0 dB ceiling
     snap->params[(size_t) pLoudTarget] = 0.0f;
     snap->params[(size_t) pTailTrim] = 0.0f;
+    snap->params[(size_t) pThick] = 0.0f;
     snap->params[(size_t) pCeiling] = 0.0f;
     snap->seed = proc.currentSeed();
     snap->rate = proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0;
@@ -2131,6 +2132,7 @@ HarbingerEditor::HarbingerEditor (HarbingerProcessor& p)
     row (0, pBright, "Brightness");
     row (0, pTail);
     row (0, pOwn, "Own sound");
+    row (0, pThick);
 
     // III. THE SEAL
     wideCard (0, "THE SEAL", "what leaves", art (drawSealArt));

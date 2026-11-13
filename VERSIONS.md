@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 2.9.0 | Corruption | 1.6.2 |
 | Inferno | 1.6.0 | Congregation | 1.7.2 |
 | Liturgy | 1.6.0 | Ono | 1.5.2 |
-| Harbinger | 1.12.4 | Grindstone | 1.5.2 |
+| Harbinger | 1.13.0 | Grindstone | 1.5.2 |
 | | | Tongues | 1.5.2 |
 | | | Ouroboros | 1.7.0 |
 | | | Farcall | 1.7.3 |
@@ -65,6 +65,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Harbinger 1.13.0: Thick (2026-11-13, not built or seen)
+- **Thick** (0 to 100, in THE HIT): a master stage on the whole render, live and in the dragged file: a linked parallel squash (8:1) brought back under the original, warm saturation of everything under 300 Hz, and a low shelf. About +5 dB RMS at 100 under the same peaks, so it sounds fuller and more cinematic, not just louder. 0 is the old sound (all 38 golden hashes bit-identical). Stems are exported without it so they still add up.
+- Two presets (Trailer Thick, Dark Thick Stinger). Test `tests/t_thick.cpp`. The new row in THE HIT may crowd the card (editor not compiled): send a screenshot. Needs your ears.
 
 ### Liturgy 1.6.0: voice types and Might (2026-11-13, not built or seen)
 - **Voice Type** (Any, Low Voice, High Voice, Child / Falsetto, Whisper): moves the 20 vocoder bands to suit the speaker (Low reaches down to 55 Hz, Child starts at 170 Hz and reaches 10.5 kHz), adds breath to the carrier and lowers the gate for Whisper. Any is the old layout.

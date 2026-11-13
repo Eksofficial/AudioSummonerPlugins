@@ -260,6 +260,7 @@ namespace hrb
         double lengthSec = 8.0, gapSec = 0.35, tailSec = 4.0;
         double intensity = 0.75, bright = 0.0, weight = 0.6, spread = 1.0, ownMix = 0.7;
         double lfeAmt = 0.5;
+        double thick = 0.0, thickWeight = 0.0;      // 1.13: the master Thick stage (0 = off) and a low-end swell
         int character = 0;
         int shape = 0;                  // the build shape: the Character's index, or 0 (Cinematic: none)
         double gridBpm = 120.0;         // Epic Drums: the tempo of the hit grid (the host's in Bars mode, 120 in Seconds mode)
@@ -283,6 +284,7 @@ namespace hrb
         s.gapSec = clampd (p[pGap], 0.0, 1.5);
         s.gapSec = std::min (s.gapSec, s.lengthSec * 0.6);
         s.tailSec = clampd (p[pTail], 0.5, 12.0);
+        s.thick = clampd (p[pThick] * 0.01, 0.0, 1.0);
         s.intensity = clampd (p[pIntensity] * 0.01, 0.0, 1.0);
         s.bright = clampd (p[pBright] * 0.01, -1.0, 1.0);
         s.weight = clampd (p[pWeight] * 0.01, 0.0, 1.0);
@@ -557,6 +559,7 @@ namespace hrb
             ownPk = ownPeak;
             for (int k = 0; k < kSynths; ++k) placeAz (syn[k].pan, s.syn[k].angle);
             lfeA.reset(); lfeB.reset(); lfeAcc = 0.0;
+            thickReset (s.thick);
             for (auto& a : lv) for (auto& x : a) x = 0.0;
             setMix (s, true);
             active = true;
@@ -607,6 +610,7 @@ namespace hrb
             if (G >= (int) (0.02 * sr) && i >= Lb + fadeD && i < H && sp.design.hitKind != 4 && sp.shape != 5) inhale (i);
             if (i >= H) hit (i - H);
             spatial.render (bus, out);
+            if (thickA > 0.0) thickStage (out);
             if (outputs() > 2 && ! spatial.binaural())
                 out[3] = lfeB.process (lfeA.process (lfeAcc)) * lfeGain;
             double fade = 1.0;
@@ -618,6 +622,41 @@ namespace hrb
 
     private:
         using Rng = sk::Rng;
+
+        // 1.13 Thick: the whole mix made denser and heavier, the way a trailer mix is. A linked parallel squash (fast, ~8:1, brought back under the
+        // original), a warm saturation of everything below 300 Hz, and a low shelf, all scaled by the one amount. Level rises a few dB at 100 %; the limiter after it holds the ceiling.
+        void thickReset (double amt)
+        {
+            thickA = amt;
+            thkLp.assign (8, 0.0); thkLp2.assign (8, 0.0); thkSh.assign (8, 0.0);
+            thkEnv = 0.0;
+            thkLpC = sk::lpCoef (300.0, sr); thkShC = sk::lpCoef (140.0, sr);
+            thkAtt = 1.0 - std::exp (-1.0 / (0.003 * sr)); thkRel = 1.0 - std::exp (-1.0 / (0.12 * sr));
+        }
+        inline void thickStage (double* out)
+        {
+            const int nc = std::min (outputs(), 8);
+            double pk = 0.0;
+            for (int c = 0; c < nc; ++c) pk = std::max (pk, std::abs (out[c]));
+            thkEnv += (pk - thkEnv) * (pk > thkEnv ? thkAtt : thkRel);
+            const double thr = 0.1, ratio = 8.0;
+            const double gr = thkEnv > thr ? std::pow (thkEnv / thr, 1.0 / ratio - 1.0) : 1.0;
+            const double mk = 1.0 + 3.5 * thickA;
+            for (int c = 0; c < nc; ++c)
+            {
+                const double x = out[c];
+                thkLp[(size_t) c] += (x - thkLp[(size_t) c]) * thkLpC;
+                thkLp2[(size_t) c] += (thkLp[(size_t) c] - thkLp2[(size_t) c]) * thkLpC;
+                const double lo = thkLp2[(size_t) c];
+                const double warm = std::tanh (3.0 * lo) * 0.33 - lo;          // only the new harmonics of the low end
+                thkSh[(size_t) c] += (x - thkSh[(size_t) c]) * thkShC;
+                const double par = x * gr * mk;
+                const double y = x + thickA * (0.6 * par + 1.4 * warm + 0.45 * thkSh[(size_t) c]);
+                out[c] = y;
+            }
+        }
+        double thickA = 0.0, thkEnv = 0.0, thkLpC = 0.0, thkShC = 0.0, thkAtt = 0.0, thkRel = 0.0;
+        std::vector<double> thkLp, thkLp2, thkSh;
 
         struct PulseVoice
         {
