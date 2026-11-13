@@ -144,6 +144,97 @@ namespace bhm
     };
 
     //==========================================================================
+    // The slam stage (1.9), after Matterize: three-band squash, punch, crunch and a push into the ceiling.
+    // Amounts are smoothed; with every amount at 0 the stage is skipped and the signal is untouched.
+    struct Matter
+    {
+        double sr = 48000.0, aLo = 0.0, aHi = 0.0, atk = 0.0, relLow = 0.0, relMid = 0.0, relHi = 0.0, dcA = 0.0;
+        double lo[2] {}, mLP[2] {}, eLow = 0, eMid = 0, eHigh = 0, gLow = 1, gMid = 1, gHigh = 1, fast = 0, slow = 0, dcX[2] {}, dcY[2] {};
+        double sq = 0, pn = 0, cr = 0, sl = 0, tsq = 0, tpn = 0, tcr = 0, tsl = 0;
+        bool active = false;
+
+        void prepare (double rate)
+        {
+            sr = rate;
+            aLo = 1.0 - std::exp (-sk::twoPi * 140.0 / sr);
+            aHi = 1.0 - std::exp (-sk::twoPi * 2400.0 / sr);
+            atk = 1.0 - std::exp (-1.0 / (0.002 * sr));
+            relLow = 1.0 - std::exp (-1.0 / (0.120 * sr));
+            relMid = 1.0 - std::exp (-1.0 / (0.070 * sr));
+            relHi = 1.0 - std::exp (-1.0 / (0.040 * sr));
+            dcA = std::exp (-sk::twoPi * 8.0 / sr);
+            reset();
+        }
+        void reset()
+        {
+            for (int c = 0; c < 2; ++c) { lo[c] = mLP[c] = 0.0; dcX[c] = dcY[c] = 0.0; }
+            eLow = eMid = eHigh = fast = slow = 0.0; gLow = gMid = gHigh = 1.0; sq = pn = cr = sl = 0.0; active = false;
+        }
+        // squash / punch / crunch / slam in 0..1 (Slam also raises the first three)
+        void set (double squash, double punch, double crunch, double slam)
+        {
+            tsq = std::max (squash, 0.9 * slam); tpn = std::max (punch, 0.7 * slam); tcr = std::max (crunch, 0.6 * slam); tsl = slam;
+        }
+        static double reduce (double env, double thrLin, double ratio)
+        {
+            return env <= thrLin ? 1.0 : std::pow (env / thrLin, 1.0 / ratio - 1.0);
+        }
+        inline void process (double& xl, double& xr)
+        {
+            const double k = 0.0005;
+            sq += (tsq - sq) * k; pn += (tpn - pn) * k; cr += (tcr - cr) * k; sl += (tsl - sl) * k;
+            if (sq < 1.0e-5 && pn < 1.0e-5 && cr < 1.0e-5 && sl < 1.0e-5 && tsq == 0.0 && tpn == 0.0 && tcr == 0.0 && tsl == 0.0)
+            {
+                if (active) { sq = pn = cr = sl = 0.0; active = false; gLow = gMid = gHigh = 1.0; }
+                return;
+            }
+            active = true;
+            double x[2] = { xl, xr }, low[2], mid[2], high[2];
+            for (int c = 0; c < 2; ++c)
+            {
+                lo[c] += (x[c] - lo[c]) * aLo;
+                const double rest = x[c] - lo[c];
+                mLP[c] += (rest - mLP[c]) * aHi;
+                mid[c] = mLP[c]; low[c] = lo[c]; high[c] = rest - mLP[c];
+            }
+            // linked detectors, one per band
+            const double dL = std::max (std::abs (low[0]), std::abs (low[1])), dM = std::max (std::abs (mid[0]), std::abs (mid[1])), dH = std::max (std::abs (high[0]), std::abs (high[1]));
+            eLow += (dL - eLow) * (dL > eLow ? atk : relLow);
+            eMid += (dM - eMid) * (dM > eMid ? atk : relMid);
+            eHigh += (dH - eHigh) * (dH > eHigh ? atk : relHi);
+            const double ratio = 1.0 + 9.0 * sq;
+            const double thrLow = 0.5 - 0.4 * sq, thrMid = 0.45 - 0.35 * sq, thrHi = 0.4 - 0.3 * sq;   // lower thresholds as the amount rises
+            gLow = reduce (std::max (eLow, 1.0e-6), thrLow, ratio);
+            gMid = reduce (std::max (eMid, 1.0e-6), thrMid, ratio);
+            gHigh = reduce (std::max (eHigh, 1.0e-6), thrHi, ratio);
+            // make-up: about 60 % of what the squash takes at the threshold
+            const double mk = std::pow (3.0 / (thrLow + thrMid + thrHi), 0.75 * (1.0 - 1.0 / ratio));   // peaks keep their height, so the squash makes it denser, not quieter
+            // punch: the front of a hit comes forward (fast envelope against slow, never below 1)
+            const double tot = std::max (dM + dH, 1.0e-9);   // (detected on the middle and high only, so a steady bass does not ripple the gain)
+            fast += (tot - fast) * (tot > fast ? 0.5 : 0.01);
+            slow += (tot - slow) * 0.0006;
+            const double punch = 1.0 + pn * 2.2 * std::min (1.5, std::max (0.0, (fast - slow) / (slow + 1.0e-5)));
+            const double push = 1.0 + 2.2 * sl;   // up to about +10 dB into the ceiling
+            for (int c = 0; c < 2; ++c)
+            {
+                double l = low[c] * gLow * mk, m = mid[c] * gMid * mk, h = high[c] * gHigh * mk;
+                // crunch: asymmetric saturation of the middle, with its DC always taken out (so switching it never steps)
+                {
+                    const double s = std::tanh (3.2 * m + 0.9 * m * std::abs (m)) * 0.55;
+                    const double y = m + cr * (s - m);
+                    const double yd = y - dcX[c] + dcA * dcY[c]; dcX[c] = y; dcY[c] = yd;
+                    m = yd;
+                }
+                double y = (l + m + h) * punch * push;
+                // slam: soft clip into the ceiling, blended in with the amount
+                if (sl > 1.0e-4) { const double sc = std::tanh (y * 1.1) / 1.1 * 1.05; y = y + sl * (sc - y); }
+                x[c] = y;
+            }
+            xl = x[0]; xr = x[1];
+        }
+    };
+
+    //==========================================================================
     class Dsp
     {
     public:
@@ -178,6 +269,7 @@ namespace bhm
             envFast = sk::timeCoef (0.030, sr);
             envDecay = sk::timeCoef (0.600, sr);   // the peak is remembered through a boom's tail
             limiter.prepare (sr);
+            matter.prepare (sr);
             delta.prepare (sr);
             dcR = std::exp (-sk::twoPi * 10.0 / fd);
             smoothD = sk::timeCoef (0.008, fd);
@@ -205,6 +297,7 @@ namespace bhm
             std::fill (held.begin(), held.end(), 1.0);
             pos = 0; rel = 1.0; sum = (double) lockLen; dryPeak = 0.0; dEnv = gEnv = 0.0;
             limiter.reset();
+            matter.reset();
             delta.reset();
             dcX = dcY = 0.0; fNum = fDen = 0.0; pur = 1.0;
             fEst = std::sqrt (std::max (tRange, 40.0) * 40.0);
@@ -251,6 +344,7 @@ namespace bhm
             tSus    = v[pSustain] / 100.0;
             tWob    = v[pWobble] / 100.0;
             tDrive  = v[pDrive] / 100.0;
+            matter.set (v[pSquash] / 100.0, v[pPunch] / 100.0, v[pCrunch] / 100.0, v[pSlam] / 100.0);
             tFloor  = v[pFloor];
             tFold   = v[pFold] / 100.0;
             tOut    = sk::dbToLin (v[pOutput]);
@@ -337,6 +431,7 @@ namespace bhm
                 mixL = sL * mk; mixR = sR * mk;
             }
             double io[2] = { mixL * cOut, mixR * cOut };
+            matter.process (io[0], io[1]);   // 1.9: Squash, Punch, Crunch and Slam (skipped when all are 0)
             limiter.process (io, 2);
             delta.process (inL, inR, getLatencySamples(), cOut, io[0], io[1]);
             out[0] = io[0]; out[1] = io[1];
@@ -494,6 +589,7 @@ namespace bhm
         Hilbert hil;
         HalfAngle half1, half2;
         sk::Limiter limiter;
+        Matter matter;
         sk::Delta delta;
 
         double pur = 1.0, purC = 0.001;

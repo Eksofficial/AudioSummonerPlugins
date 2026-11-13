@@ -13,6 +13,7 @@ namespace bhm
         pOutput, pCeiling,
         pDelta,
         pShape, pSustain, pWobble, pDrive,
+        pSquash, pPunch, pCrunch, pSlam,   // 1.9: the Matterize-style slam stage (all 0 = the old Behemoth)
         kNumParams
     };
 
@@ -38,6 +39,10 @@ namespace bhm
         sk::cont   ("sustain", "Sustain",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("wobble",  "Wobble",     0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("drive",   "Drive",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("squash",  "Squash",     0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("punch",   "Punch",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("crunch",  "Crunch",     0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("slam",    "Slam",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -55,6 +60,12 @@ namespace bhm
             { "Dragon Growl",    { { pWeight, 80 }, { pSub, 90 }, { pDeep, 40 }, { pUp, 35 }, { pBite, 40 }, { pGrit, 70 }, { pRange, 280 }, { pFloor, 34 } } },
             { "Small Speaker Fix", { { pWeight, 55 }, { pSub, 20 }, { pDeep, 0 }, { pUp, 70 }, { pBite, 55 }, { pGrit, 30 }, { pRange, 220 }, { pFloor, 50 } } },
             { "Only The Floor",  { { pWeight, 100 }, { pSubOnly, 1 } } },
+            // 1.9: the slam stage
+            { "Slam",            { { pWeight, 85 }, { pSub, 110 }, { pDeep, 60 }, { pUp, 25 }, { pGrit, 35 }, { pSlam, 55 } } },
+            { "Meteor Impact",   { { pWeight, 100 }, { pSub, 120 }, { pDeep, 90 }, { pUp, 20 }, { pBite, 20 }, { pGrit, 45 }, { pRange, 110 }, { pSlam, 80 } } },
+            { "Concrete Boom",   { { pWeight, 90 }, { pSub, 100 }, { pDeep, 70 }, { pRange, 120 }, { pSquash, 85 }, { pPunch, 60 }, { pCrunch, 25 }, { pSlam, 35 } } },
+            { "Gore Hit",        { { pWeight, 70 }, { pSub, 80 }, { pDeep, 30 }, { pUp, 40 }, { pGrit, 60 }, { pBite, 30 }, { pRange, 200 }, { pPunch, 80 }, { pCrunch, 70 }, { pSlam, 65 } } },
+            { "Cinematic Hammer", { { pWeight, 95 }, { pSub, 110 }, { pDeep, 100 }, { pUp, 15 }, { pRange, 100 }, { pSquash, 70 }, { pPunch, 45 }, { pSlam, 90 } } },
         };
         return p;
     }
@@ -79,6 +90,10 @@ namespace bhm
             case pShape: return "The shape of the Sub and Deep notes. 0% is a pure sine (huge on a big system, quiet on a small one). Higher blends in the odd overtones of a square wave, the buzzy synth-like sub of an analog octave pedal, so it is heard on laptops and in a dense mix.";
             case pSustain: return "Holds the Sub and Deep at the level of the note's peak instead of letting them fade with it, for a thick, steady sub (the sub still stops when the sound goes under the Gate). Level Lock can still hold it back.";
             case pWobble: return "Makes the tracking imperfect, like an analog pedal: the sub flutters a little and sometimes stumbles at the start of a note. Always the same for the same sound, so renders repeat.";
+            case pSquash: return "Squashes the low, middle and high of the whole sound separately (a three-band compressor), so a hit gets dense and heavy instead of just louder. 0 is off. Slam raises it too.";
+            case pPunch: return "Pushes the front of every hit forward so the squash does not flatten the attack. 0 is off. Slam raises it too.";
+            case pCrunch: return "Adds a crunchy, aggressive edge to the middle, like Matterize's Crunch. 0 is off. Slam raises it too.";
+            case pSlam: return "One control for intensity: it raises Squash, Punch and Crunch together and pushes the sound into the ceiling, so a boom hits like a wall. 0 is the old Behemoth. The ceiling still holds the top.";
             case pDrive: return "Saturates the dry sound and the new notes together, so they intermodulate like a pedal's circuit. Scaled to the sound's own level: it changes the colour, not the loudness.";
             case pSubOnly: return "Hear only the added weight, to tune Range and Phase.";
             case pOutput: return "Output level.";

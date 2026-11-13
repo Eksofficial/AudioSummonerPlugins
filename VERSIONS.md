@@ -57,7 +57,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.5.0 |
 | | | Conflux | 1.11.2 |
 | | | Vessel | 1.5.0 |
-| DownmixCheck | 1.2.3 | Behemoth | 1.8.4 |
+| DownmixCheck | 1.2.3 | Behemoth | 1.9.0 |
 | Loudmark | 1.4.0 | | |
 | Masonry | 1.7.0 | | |
 | Hollow | 1.4.0 | | |
@@ -65,6 +65,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Behemoth 1.9.0: Slam, Squash, Punch and Crunch (2026-11-13, not built or auditioned yet)
+- Behemoth could only add weight and held the level back; it could not hit hard. A **Matterize-style stage** now sits after the Output trim and before the ceiling: a three-band squash (low below 140 Hz, mid to 2.4 kHz, high above; ratio up to 10:1 with the peak height kept, so it gets denser, not quieter), **Punch** (the front of each hit, detected on the mid and high so a steady bass does not ripple), **Crunch** (an asymmetric saturation of the middle with its DC always taken out) and a soft push into the ceiling. **Slam** (0 to 100 %) is the one-knob version: it raises Squash (to 90 % of the Slam amount), Punch (70 %) and Crunch (60 %) together and pushes the level up to about +10 dB into the ceiling. **Squash**, **Punch** and **Crunch** are also on their own page. All at 0 is exactly the old Behemoth (the 11 older presets render bit-identical).
+- Five new presets: Slam, Meteor Impact, Concrete Boom, Gore Hit, Cinematic Hammer. The main window gets a Slam bar; the Slam page holds Squash, Punch and Crunch.
+- Offline (`tests/t_slam.cpp`): on a falling boom Slam 100 makes it 3.3 times louder in RMS (crest factor 4.3 to 1.5) and on a hit 3.9 times (8.5 to 2.2), under the ceiling (0.89); Squash alone makes it denser; silence stays silent; switching each on and off while playing is smooth; `behemoth_test.cpp` still passes (CPU about 1 % of a core). Not auditioned: please tell me whether it is intense enough or too much.
 
 ### Masonry 1.7.0: Exaggerate, Brightness and Giant, plus twelve ready-made rooms (2026-11-13, not built or seen)
 - Three artistic controls on top of the geometry (the strip now has 12 knobs; all neutral at their defaults, so old rooms and sessions are unchanged): **EXAGGERATE** (0 to 1: the quiet reflections are lifted most and everything a little, so even a small or soft room reads as a space), **BRIGHTNESS** (-100 to +100: darker or brighter reflections by moving every tap's low-pass cutoff up to a factor 2.8, on top of the materials and the air) and **GIANT** (1 to 10 x: stretches every reflection's excess delay, so the same room sounds that many times bigger, an impossible hall or canyon, while the levels and the tail window stay as set).

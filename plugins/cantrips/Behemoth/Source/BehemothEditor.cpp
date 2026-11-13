@@ -155,6 +155,7 @@ BehemothEditor::BehemothEditor (BehemothProcessor& p)
     bar (pWeight);
     bar (pSub);
     bar (pDeep);
+    bar (pSlam);   // 1.9: one control for intensity (Squash, Punch and Crunch together, pushed into the ceiling)
     button ("HEAR THE WEIGHT", [this] { typed.setParamFromUi (pSubOnly, typed.getParam (pSubOnly) > 0.5f ? 0.0f : 1.0f); });
     underButton (pRange);
     // (simplified in 1.5: Bite, Shape, Sustain, Wobble, Drive, Floor, Low Fold, Gate and Phase are set by the presets and no longer shown)
@@ -162,6 +163,10 @@ BehemothEditor::BehemothEditor (BehemothProcessor& p)
     setting (pUp);
     setting (pGrit);
     setting (pRange);
+    settingPage ("Slam");   // 1.9: the three it drives, by hand
+    setting (pSquash);
+    setting (pPunch);
+    setting (pCrunch);
     settingPage ("Output");
     setting (pLock);
     setting (pSubOnly);

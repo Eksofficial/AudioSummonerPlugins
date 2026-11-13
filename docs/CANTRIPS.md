@@ -269,6 +269,7 @@ automatically); both channels share one phase advance so the stereo image holds.
 The audition and the dragged file are the same render. Free (no licence).
 
 ## Behemoth - weight for any sound, made from its own pitch
+(1.9: a Matterize-style stage after the weight: **Slam** (one-knob intensity), **Squash** (three-band compressor), **Punch** and **Crunch**; all 0 is the old Behemoth.)
 A live effect (no capture): put it on a boom, a voice, a bass or a hit and it adds notes an octave and two
 octaves below, and one above, locked to the sound's pitch, level and shape. Nothing is synthesized and nothing
 is sampled: the low band is turned into an analytic signal (amplitude and phase at every sample) and the new
