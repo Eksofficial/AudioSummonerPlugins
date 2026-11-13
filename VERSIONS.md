@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.3.2 | Gauntlet | 1.10.3 |
 | Upmix71 | 1.4.3 | Castbound | 1.9.3 |
 | Matterize | 1.3.3 | Leviathan | 1.9.3 |
-| Warband | 1.6.3 | Loot | 1.7.3 |
+| Warband | 1.6.3 | Loot | 1.8.0 |
 | Beastiary | 1.10.0 | Lich | 1.12.3 |
 | Siegecraft | 1.14.3 | | |
 | Haunt | 1.4.1 | Portal | 1.9.3 |
@@ -65,6 +65,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.4 | | |
 
 ## Changelog
+
+### Loot 1.8.0: RESET LAYERS button, 15 more presets (2026-11-13, not built or seen)
+- **RESET LAYERS** (right column under Chime / Sparkle / Shine): removes every sound you recorded or loaded into the three layers and returns them to their built-in sounds; dimmed while none holds your own sound. (Right-click or shift-click on one layer still resets just that one.)
+- **15 new presets** (28 in all, Init included): Tiny Blip, Gold Hoard, Cursed Coin, Crystal Shard, Dragon Gem, Skill Unlocked, Boss Defeated, Menu Back, Toggle Click, Speed Boost, Shield Up, Mana Potion, Full Heal, Lockpick Success, Vault Door, Access Denied, Wrong Answer, 8-Bit Chest, 8-Bit Error (every one rendered offline: finite, audible, peak under 1). Engine unchanged.
 
 ### Loudmark 1.4.0: average and max readings, quicker Ride (2026-11-13, not built or seen)
 - The MOMENT. and SHORT columns now show the **average and the max** of what the meter read since the last RESET METERS (average is a power mean in LUFS; silence under -70 LUFS is left out). Editor only; the engine is unchanged apart from Ride.

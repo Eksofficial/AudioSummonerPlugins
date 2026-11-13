@@ -294,6 +294,9 @@ LootMap::LootMap (LootProcessor& p)
     tinkButton.onClick = [this] { forget(); };
     tinkButton.setTooltip ("Forget your sound and use the built-in tink.");
     addAndMakeVisible (tinkButton);
+    resetLayersButton.onClick = [this] { for (int i = 1; i <= 3; ++i) forgetSlot (i); lastLoaded = -1; };
+    resetLayersButton.setTooltip ("Remove the sounds you recorded or loaded into the Chime, Sparkle and Shine layers and go back to their built-in sounds.");
+    addAndMakeVisible (resetLayersButton);
     static const char* names[4] = { "", "CHIME", "SPARKLE", "SHINE" };
     for (int i = 1; i <= 3; ++i)
     {
@@ -322,6 +325,7 @@ void LootMap::resized()
     layerButtons[1]->setBounds (686, 154, 48, 24);
     layerButtons[2]->setBounds (737, 154, 62, 24);
     layerButtons[3]->setBounds (802, 154, 48, 24);
+    resetLayersButton.setBounds (686, 182, 164, 22);
 }
 
 juce::Rectangle<float> LootMap::lootCard() const { return { 244.0f, 12.0f, 136.0f, 188.0f }; }
@@ -358,6 +362,7 @@ void LootMap::tick()
         armButton.setButtonText (mainArm ? (st == 2 ? "RECORDING" : "DISARM") : "ARM INPUT");
         armButton.setToggleState (mainArm, juce::dontSendNotification);
         layerTexts (st);
+        resetLayersButton.setEnabled ((loaded & 14) != 0);   // enabled while any layer holds your own sound
         repaint();
     }
 

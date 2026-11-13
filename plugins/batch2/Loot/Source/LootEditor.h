@@ -60,7 +60,7 @@ private:
     lot::Dsp::View view {};
     bool haveView = false;
     sk::render::OneShot<LootProcessor, lot::Dsp> shot;
-    sk::ui::TextButton playButton { "PLAY" }, armButton { "ARM INPUT" }, loadButton { "LOAD..." }, tinkButton { "BUILT-IN TINK" };
+    sk::ui::TextButton playButton { "PLAY" }, armButton { "ARM INPUT" }, loadButton { "LOAD..." }, tinkButton { "BUILT-IN TINK" }, resetLayersButton { "RESET LAYERS" };
     std::array<std::unique_ptr<sk::ui::TextButton>, 4> layerButtons;   // [1] chime, [2] sparkle, [3] shine
     ResetWatcher watcher;
     int lastArm = -1, lastArmSlot = -1, lastLoaded = -1;
