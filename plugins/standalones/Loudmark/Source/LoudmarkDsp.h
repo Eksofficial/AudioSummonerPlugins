@@ -566,8 +566,8 @@ public:
         const double thr = detail::dbToLin ((double) ceiling.load() - kLimiterMarginDb);
         const bool limOn = (md == kModeRide) || (md == kModeMatch && ! meas);
         const double matchLin = detail::dbToLin ((double) storedGainDb.load());
-        const double rideAtt = std::exp (-0.01 / 1.5), rideRel = std::exp (-0.01 / 4.0);
-        const double riderAvg = 1.0 - std::exp (-0.01 / 3.0);
+        const double rideAtt = std::exp (-0.01 / 0.8), rideRel = std::exp (-0.01 / 2.2);   // 1.4: quicker (was 1.5 s down, 4 s up, 3 s average)
+        const double riderAvg = 1.0 - std::exp (-0.01 / 1.6);
         double minGain = 1.0;
         float blockPk = 0.0f;
         float in[kMaxChannels], out[kMaxChannels];

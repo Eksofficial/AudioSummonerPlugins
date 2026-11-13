@@ -10,7 +10,7 @@ Engine: `DownmixDsp.h` (namespace `dmx`). Test: `tests/downmix_test.cpp`.
 Loudness meter and auto-matcher (BS.1770-4 / EBU R128, 1/2/6/8 channels). Meters: momentary, short-term, integrated, LRA, true peak. Specs (target / ceiling / tolerance): EBU R128 -23 / -1 / 0.5, ATSC A/85 -24 / -2 / 2, Console/TV game -24 / -1 / 2, Handheld/mobile -16 / -1 / 2, Streaming -14 / -1 / 1, Custom.
 - **Meter**: passthrough.
 - **Match**: press Measure, play the whole clip or mix, press Stop; one exact gain is applied behind a true-peak limiter. The limiter cannot add loudness, so a target that needs more headroom than the ceiling allows reads under target and fails.
-- **Ride**: slow gain rider (down over 1.5 s, up over 4 s, +-12 dB), freezes on silence.
+- **Ride**: gain rider (down over 0.8 s, up over 2.2 s, +-12 dB), freezes on silence. The MOMENT. and SHORT columns show the average and max since RESET METERS.
 About 3 ms latency. Engine: `LoudmarkDsp.h` (namespace `loudmark`). Test: `tests/loudmark_test.cpp`. 7.1 rears are weighted 1.41 like the sides (strict BS.1770-4 would use 1.0; `setRearSurroundsWeighted(false)`).
 
 ## Masonry

@@ -128,6 +128,10 @@ private:
     // polled state (message thread)
     loudmark::Readout ro;
     float grHeld = 0.0f;
+    // average and max of the momentary and short-term readings since the last RESET METERS (silence below -70 LUFS is left out)
+    float maxM = -120.0f, maxS = -120.0f;
+    double sumMPow = 0.0, sumSPow = 0.0;
+    long nM = 0, nS = 0;
     int tick = 0, epoch = 0, shownMode = -1;
     std::vector<float> histM, histS;   // one point per 0.5 s, newest last
     static constexpr int histMax = 240;

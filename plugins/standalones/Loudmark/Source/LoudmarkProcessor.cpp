@@ -14,7 +14,7 @@ juce::String LoudmarkAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "mode")      return "Meter: audio passes through untouched, you just read the meters. Match: measure the whole clip once, then a fixed gain plus a true-peak limiter lands it on the target. Ride: a slow automatic gain rider (up to 12 dB) plus the limiter, for live or unknown material.";
     if (id == "bypass")    return "Plays the audio untouched (as Meter mode) with the same delay, so nothing shifts when you toggle it.";
     if (id == "measure")   return "Match mode: press, play the whole clip or mix, then press again. The gain needed to hit the target is stored and applied.";
-    if (id == "reset")     return "Clears the integrated loudness, LRA, peak hold and history so you can start again. In Match mode it also clears the stored gain.";
+    if (id == "reset")     return "Clears the integrated loudness, LRA, peak hold, the average and max readings and the history so you can start again. In Match mode it also clears the stored gain.";
     if (id == "momentary") return "Momentary loudness (400 ms window), in LUFS. The line marks the target.";
     if (id == "shortterm") return "Short-term loudness (3 s window), in LUFS. The line marks the target.";
     if (id == "integrated") return "Integrated loudness of everything since the last reset (gated, BS.1770-4), in LUFS. This is the number the spec judges.";

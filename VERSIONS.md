@@ -58,13 +58,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Conflux | 1.11.2 |
 | | | Vessel | 1.4.2 |
 | DownmixCheck | 1.2.3 | Behemoth | 1.8.4 |
-| Loudmark | 1.3.4 | | |
+| Loudmark | 1.4.0 | | |
 | Masonry | 1.6.2 | | |
 | Hollow | 1.3.4 | | |
 | Pan71 | 1.2.4 | Sieve | 1.6.3 |
 | Conjure | 1.10.4 | | |
 
 ## Changelog
+
+### Loudmark 1.4.0: average and max readings, quicker Ride (2026-11-13, not built or seen)
+- The MOMENT. and SHORT columns now show the **average and the max** of what the meter read since the last RESET METERS (average is a power mean in LUFS; silence under -70 LUFS is left out). Editor only; the engine is unchanged apart from Ride.
+- **Ride is quicker**: down over 0.8 s (was 1.5), up over 2.2 s (was 4), averaged over 1.6 s (was 3). Match and Meter unchanged. `tests/loudmark_test.cpp` has two older failures that were there before (a loud-master Match case that the limiter cannot reach, and the pass flag it feeds); no new ones.
 
 ### Sporedom: retired (2026-11-13)
 - Moved to `retired/Sporedom` (review note: very boring, does almost nothing). Out of `CMakeLists.txt`, both workflows, names, descriptions, the REAPER tags file and the DAW setup table. Offline test commands in its files now start `retired/`.

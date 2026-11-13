@@ -180,7 +180,13 @@ void LoudmarkAudioProcessorEditor::timerCallback()
     if (ro.limiterGrDb < grHeld) grHeld = ro.limiterGrDb;
     else grHeld = std::min (0.0f, grHeld + 0.4f);
 
-    if (proc.getResetEpoch() != epoch) { epoch = proc.getResetEpoch(); histM.clear(); histS.clear(); grHeld = 0.0f; }
+    if (proc.getResetEpoch() != epoch)
+    {
+        epoch = proc.getResetEpoch(); histM.clear(); histS.clear(); grHeld = 0.0f;
+        maxM = maxS = -120.0f; sumMPow = sumSPow = 0.0; nM = nS = 0;
+    }
+    if (ro.momentary > -70.0f) { maxM = juce::jmax (maxM, ro.momentary); sumMPow += std::pow (10.0, (ro.momentary + 0.691) / 10.0); ++nM; }
+    if (ro.shortTerm > -70.0f) { maxS = juce::jmax (maxS, ro.shortTerm); sumSPow += std::pow (10.0, (ro.shortTerm + 0.691) / 10.0); ++nS; }
     if (++tick >= 15)
     {
         tick = 0;
@@ -252,7 +258,7 @@ void LoudmarkAudioProcessorEditor::drawColumn (juce::Graphics& g, juce::Rectangl
     }
     g.setColour (fab::dim);
     g.setFont (fab::sans (10.0f));
-    g.drawText (foot, col.withTop (bar.getBottom() + 4.0f).withHeight (24.0f), juce::Justification::centred, false);
+    g.drawFittedText (foot, col.withTop (bar.getBottom() + 2.0f).withHeight (28.0f).toNearestInt(), juce::Justification::centred, 2);
 }
 
 void LoudmarkAudioProcessorEditor::drawHistory (juce::Graphics& g, juce::Rectangle<float> r) const
@@ -350,8 +356,13 @@ void LoudmarkAudioProcessorEditor::paint (juce::Graphics& g)
     const bool tpOver = ro.maxTruePeakDb > ceil + 1.0e-4f;
     const bool tpNow = ro.truePeakDb > ceil + 1.0e-4f;
 
-    drawColumn (g, colRect (0), "MOMENT.", dbStr (ro.momentary), "LUFS", frac01 (ro.momentary, lufsLo, lufsHi), acc, tM, 0.0f, "");
-    drawColumn (g, colRect (1), "SHORT", dbStr (ro.shortTerm), "LUFS", frac01 (ro.shortTerm, lufsLo, lufsHi), acc, tM, 0.0f, "");
+    auto avgMax = [] (long n, double pw, float mx)
+    {
+        if (n <= 0) return juce::String ("AVG  --\nMAX  --");
+        return "AVG " + juce::String ((float) (-0.691 + 10.0 * std::log10 (pw / (double) n)), 1) + "\nMAX " + juce::String (mx, 1);
+    };
+    drawColumn (g, colRect (0), "MOMENT.", dbStr (ro.momentary), "LUFS", frac01 (ro.momentary, lufsLo, lufsHi), acc, tM, 0.0f, avgMax (nM, sumMPow, maxM));
+    drawColumn (g, colRect (1), "SHORT", dbStr (ro.shortTerm), "LUFS", frac01 (ro.shortTerm, lufsLo, lufsHi), acc, tM, 0.0f, avgMax (nS, sumSPow, maxS));
     drawColumn (g, colRect (2), "INTEGR.", dbStr (ro.integrated), "LUFS", haveInt ? frac01 (ro.integrated, lufsLo, lufsHi) : 0.0f,
                 intCol, tM, tT, haveInt ? signedStr (ro.integrated - target) + " LU" : "");
     drawColumn (g, colRect (3), "TRUE PEAK", dbStr (ro.truePeakDb), "dBTP", frac01 (ro.truePeakDb, tpLo, tpHi),
