@@ -62,9 +62,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.7.0 | | |
 | Hollow | 1.4.0 | | |
 | Pan71 | 1.2.4 | Sieve | 1.6.3 |
-| Conjure | 1.11.0 | | |
+| Conjure | 1.12.0 | | |
 
 ## Changelog
+
+### Conjure 1.12.0: no Rack, no Switches, no Kit mode (2026-11-13, not built or seen)
+- The RACK and SWITCH chips are gone (eleven chips now: four layers, then Spell, Evolve, Vary, Chain, Lanes, Mods, Render, in three rows like Conflux's plate). Their pages are no longer reachable; the engine code stays so old sessions still load, but a rack effect or switch override saved in an old session is not editable (the rack effects still sound).
+- Kit mode is gone from the window: the Mode selector, the Kit low key setting, the kit-key numbers and the per-key chain picker. An old session saved in Kit mode opens as Chromatic. The engine's kit code is untouched.
+- Era now has the plate's whole left width. Editor not compiled: send a screenshot.
 
 ### Conjure 1.11.0: a simpler Generator menu (2026-11-13, not built or seen)
 - The layer's Generator menu now leads with twelve essential generators (Click, Burst, Thwack, Osc, FM, Formant, Whoosh, Shimmer, Rumble, Sparkle, Wind, Electric) under their four roles; the other seven (Blip, Crack, Arp, Dust, Fizz, Bubbles, Feed) wait under "More generators". The one a layer plays now always shows. Sound, parameters and presets are unchanged. Editor not compiled.

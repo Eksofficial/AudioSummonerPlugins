@@ -869,14 +869,14 @@ namespace
     class Chips : public juce::Component, public juce::TooltipClient
     {
     public:
-        static constexpr int kN = 13;
+        static constexpr int kN = 11;
         std::function<void (int)> onPick;
         std::function<bool (int)> active;
         int selected = 0;
 
         static const char* name (int i)
         {
-            static const char* const n[kN] = { "STRIKE", "BODY", "TAIL", "TEXTURE", "SPELL", "EVOLVE", "VARY", "CHAIN", "RACK", "LANES", "MODS", "SWITCH", "RENDER" };
+            static const char* const n[kN] = { "STRIKE", "BODY", "TAIL", "TEXTURE", "SPELL", "EVOLVE", "VARY", "CHAIN", "LANES", "MODS", "RENDER" };
             return n[i];
         }
         static const char* tip (int i)
@@ -889,20 +889,18 @@ namespace
                 "Spell: a name becomes a sound, a rune code is the sound as text, and Hum-to-sound.",
                 "Evolve: breed eight new sounds from this one and pick favourites.",
                 "Vary: how each hit differs (variation, takes), holding (gate, loop, choke), auto-repeat and the audio trigger.",
-                "Chain: up to five follow-up sounds after the main one, or one chain per kit key.",
-                "Rack: three slots for your own Summoner FX, after the master.",
+                "Chain: up to five follow-up sounds after the main one.",
                 "Lanes: the eight RTPC lanes (automate them from your host) and where each one goes.",
                 "Mods: two LFOs, and up to eight sources that move parameters.",
-                "Switches: two switches of four states; each state overrides up to eight parameters.",
-                "Render: batch, ladder, seamless loop and switch renders to WAV files." };
+                "Render: batch, ladder and seamless loop renders to WAV files." };
             return t[i];
         }
         // (row, column, columns in the row) of a chip
         static void place (int i, int& row, int& col, int& cols)
         {
             if (i < 4) { row = 0; col = i; cols = 4; }
-            else if (i < 9) { row = 1; col = i - 4; cols = 5; }
-            else { row = 2; col = i - 9; cols = 4; }
+            else if (i < 8) { row = 1; col = i - 4; cols = 4; }
+            else { row = 2; col = i - 8; cols = 3; }
         }
         juce::Rectangle<float> rectOf (int i) const
         {
@@ -1055,7 +1053,7 @@ namespace
             y += 20;
             struct Extra { int param; const char* label; };
             static const Extra extras[] = { { pRoomSize, "Room size" }, { pRoomDecay, "Room decay" }, { pDamp, "Room damping" },
-                                            { pCeiling, "Limiter ceiling" }, { pRoot, "Root key" }, { pKitLow, "Kit low key" } };
+                                            { pCeiling, "Limiter ceiling" }, { pRoot, "Root key" } };
             for (const auto& e : extras)
             {
                 auto row = std::make_unique<ui::Row> (p, e.param, e.label);
@@ -1275,6 +1273,7 @@ namespace
             chips.active = [this] (int i) { return moduleActive (i); };
             chips.onPick = [this] (int i) { selectModule (i); };
             selectModule (1);
+            if (proc.getParam (pMode) > 0.5f) setParam (pMode, 0.0f);   // 1.12: no Kit mode; an old session in Kit mode comes back as Chromatic
             startTimerHz (20);
         }
 
@@ -1285,10 +1284,10 @@ namespace
             if (worker.joinable()) worker.join();
         }
 
-        // the chip picked on the plate: 0..3 are the four layers, then Spell, Evolve, Vary, Chain, Rack, Lanes, Mods, Switch, Render
+        // the chip picked on the plate: 0..3 are the four layers, then Spell, Evolve, Vary, Chain, Lanes, Mods, Render
         void selectModule (int m)
         {
-            static const int pageOf[Chips::kN] = { pgLayers, pgLayers, pgLayers, pgLayers, pgSummon, pgEvolve, pgVary, pgChain, pgRack, pgRtpc, pgMod, pgSwitch, pgRender };
+            static const int pageOf[Chips::kN] = { pgLayers, pgLayers, pgLayers, pgLayers, pgSummon, pgEvolve, pgVary, pgChain, pgRtpc, pgMod, pgRender };
             module = juce::jlimit (0, Chips::kN - 1, m);
             chips.selected = module;
             chips.repaint();
@@ -2387,7 +2386,6 @@ namespace
             //---------------- CHAIN: length, which chain, the five steps, the step being edited
             at (chainMinus, W - 66, 0, 32, 22);
             at (chainPlus, W - 30, 0, 30, 22);
-            at (chainWhich, 0, 30, W, 22);
             for (int i = 0; i < kChainMax; ++i) at (chainStep[i], i * 65, 58, 57, 24);
             for (int i = 0; i < kChainMax; ++i)
             {
@@ -2751,10 +2749,8 @@ namespace
             switch (i)
             {
                 case 7:  return lastView.chainN > 0;
-                case 8:  { for (int s = 0; s < rack::kSlots; ++s) if (lastView.rack.entry[s] >= 0) return true; return false; }
-                case 9:  return lastView.routeN > 0;
-                case 10: return lastView.mods.n > 0;
-                case 11: { for (int sw = 0; sw < kSwitches; ++sw) for (int st = 0; st < kSwStates; ++st) for (int k = 0; k < kSwOver; ++k) if (lastView.sw.o[sw][st][k].param >= 0) return true; return false; }
+                case 8:  return lastView.routeN > 0;
+                case 9:  return lastView.mods.n > 0;
                 default: return false;
             }
         }
@@ -2873,8 +2869,7 @@ namespace
             // ---- the plate (860 x 212): Event, Era and Mode at the left; the seal, the read-out and the keyboard in the middle;
             // the chips and the transport at the right; the gear in the corner
             put (host->events, { 14, 28, 224, 135 });
-            put (host->eraStep, { 14, 172, 108, 34 });
-            put (host->modeStep, { 130, 172, 108, 34 });
+            put (host->eraStep, { 14, 172, 224, 34 });   // (1.12: Kit mode is gone, so Era has the whole width)
             put (host->seal, { 244, 0, 330, 176 });
             put (host->readout, { 248, 36, 80, 62 });
             put (host->strip.keys, { 250, 178, 320, 28 });
