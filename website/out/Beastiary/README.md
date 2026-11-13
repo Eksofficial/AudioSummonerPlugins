@@ -21,6 +21,7 @@ Beastiary turns one growl, roar or screech into a pack of up to 32 creatures cir
 2. Play a growl or a roar through the track.
 3. Raise Pack Size and change Formation on the plate.
 4. Drag the map up and down for distance, sideways for prowl.
+5. Open the gear for Answer Each Other, Charge / Flee and the Fly-by button.
 
 ## Good to know
 
