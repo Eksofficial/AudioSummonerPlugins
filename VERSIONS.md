@@ -62,9 +62,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.6.2 | | |
 | Hollow | 1.3.4 | | |
 | Pan71 | 1.2.4 | Sieve | 1.6.3 |
-| Conjure | 1.10.4 | | |
+| Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Conjure 1.10.5, patch: audition notes wait for the change (2026-11-13, not built or seen)
+- Choosing an event or preset, evolving, a Rune and the other buttons that play a note used to start the note in the same moment as the change, so a hit could play the OLD sound. The editor now starts the audition note 90 ms later (and the layer audition too), after the change has reached the engine. Editor only; the engine is unchanged.
 
 ### Portal 1.10.0: a real-time effect only (2026-11-13, not built or seen)
 - Removed **ARM INPUT**, **LOAD...**, **BUILT-IN DRONE**, the sound card and the **DRAG TRANSITION TO DAW** chip. Portal now only crosses what plays on the track. Removed the parameters Source, Loop Sound and the hidden Render Binaural, and the stored sound (`hasMemory` is off). Sessions made before still open (the three parameters are ignored).

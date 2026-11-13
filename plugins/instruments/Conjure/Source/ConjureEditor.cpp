@@ -1347,16 +1347,27 @@ namespace
         {
             const bool kit = proc.getParam (pMode) > 0.5f;
             const int note = kit ? (int) std::lround (proc.getParam (pKitLow)) : (int) std::lround (proc.getParam (pRoot));
-            proc.postEvent (2, (float) note, 100.0f);
-            juce::Timer::callAfterDelay (ms, [this, note, safe = juce::Component::SafePointer<Host> (this)] { if (safe != nullptr) proc.postEvent (3, (float) note); });
+            // 1.10.5: the note starts a moment after the call, so the preset or setting that was just changed has
+            // reached the engine first (it used to play the old sound for a hit)
+            juce::Timer::callAfterDelay (kSettleMs, [this, note, ms, safe = juce::Component::SafePointer<Host> (this)]
+            {
+                if (safe == nullptr) return;
+                proc.postEvent (2, (float) note, 100.0f);
+                juce::Timer::callAfterDelay (ms, [this, note, safe2 = juce::Component::SafePointer<Host> (this)] { if (safe2 != nullptr) proc.postEvent (3, (float) note); });
+            });
         }
+        static constexpr int kSettleMs = 90;
         // plays one layer alone (the Layers view)
         void playLayer (int layer, int ms = 450)
         {
             const bool kit = proc.getParam (pMode) > 0.5f;
             const int note = kit ? (int) std::lround (proc.getParam (pKitLow)) : (int) std::lround (proc.getParam (pRoot));
-            proc.postEvent (41, (float) layer, (float) note);
-            juce::Timer::callAfterDelay (ms, [this, note, safe = juce::Component::SafePointer<Host> (this)] { if (safe != nullptr) proc.postEvent (3, (float) note); });
+            juce::Timer::callAfterDelay (kSettleMs, [this, layer, note, ms, safe = juce::Component::SafePointer<Host> (this)]
+            {
+                if (safe == nullptr) return;
+                proc.postEvent (41, (float) layer, (float) note);
+                juce::Timer::callAfterDelay (ms, [this, note, safe2 = juce::Component::SafePointer<Host> (this)] { if (safe2 != nullptr) proc.postEvent (3, (float) note); });
+            });
         }
 
         // STOP: Trigger off, then the engine fades every voice out (loops included). PANIC: the same, at once, reverb cleared.
