@@ -1,0 +1,278 @@
+{
+ "name": "Portal",
+ "tagline": "A sound that moves between two worlds: pan it round you, then pull it through a gate into another realm.",
+ "stats": [
+  [
+   "5",
+   "realms behind the gate"
+  ],
+  [
+   "5",
+   "modes, Transition included"
+  ],
+  [
+   "40",
+   "presets, Init included"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Portal with the Gate Slam preset",
+ "cover": {
+  "motif": "pan",
+  "seed": 41
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Portal is a 3D panner with a gate. You place a sound by direction, height and distance, with air, true Doppler and a little room. The result can be stereo, binaural headphones, 5.1 or 7.1.",
+    "A **Gate** stands somewhere in the room. **Crossing** says how far across you are: 0 % is our world, 100 % is deep in another **Realm**, with the sound pulled in to the gate. The realms are Void, Drowned, Ethereal, Burning and Mirror.",
+    "**Mode** decides what moves Crossing. In **Transition** mode one press of CROSS plays a single crossing of a length and curve you choose. You can drag that crossing out of the window as an audio file and drop it on your track."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Portal.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put Portal as an insert on a mono or stereo track (or bus) that carries your sound. Output can be stereo, 5.1 or 7.1.",
+    "Pick the **Gate Slam** preset. It is a Transition: press **CROSS** on the right of the plate and the sound is pulled through the gate in 2.5 seconds."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your sound",
+    "Place (direction, height, distance)",
+    "Air + Doppler",
+    "The other realm",
+    "Crossing sound + Wormhole",
+    "Our World room",
+    "Stereo / binaural / 5.1 / 7.1",
+    "Limiter"
+   ],
+   "paras": [
+    "The sound is placed first. As Crossing rises, the realm takes over: it changes the sound itself and adds its own tail, and the sound spirals in to the gate. The Crossing sound (a rise, a hit and an arrival) and the Wormhole are added on top. At the end a look-ahead limiter holds the Ceiling.",
+    "Some rows dim and say why: *needs Orbit* (Loop Time, when Orbit is 0 and the mode is not Loop), *needs Teleport* (Time Inside), *in seconds* (Bars), and *5.1 / 7.1 only* (LFE Send)."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "The window has a plate on top (the arena, where you drag the sound and the gate, with the transition curve beside it) and a row of six cards. Each card has a picture that follows its settings."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Mode (list)",
+      "Hold · Loop · Teleport · Teleport on Hits · Transition (Hold)",
+      "What moves Crossing. Hold: it stays put. Loop: it swings in and out. Teleport: pulled in, held, thrown back (CROSS, or every hit). Transition: CROSS plays one crossing."
+     ],
+     [
+      "Realm (list)",
+      "Void · Drowned · Ethereal · Burning · Mirror (Void)",
+      "What is on the other side: Void (dark, swallowed), Drowned (muffled), Ethereal (shimmer), Burning (heat haze), Mirror (backwards shards)."
+     ],
+     [
+      "Sound card",
+      "LOAD · BUILT-IN DRONE · ARM INPUT",
+      "Your own sound: load a file, drop one on the arena, or ARM and play it on the track. Up to 10 s. Built-in drone forgets it."
+     ],
+     [
+      "Gear (Realm)",
+      "popup",
+      "Exit Direction (−180–180°, 70) and Exit Distance (0.4–28 m, 5): where the sound comes out of the gate, scaled by Wormhole. Also Headphones (Binaural), LFE Send, Lock Randomness and RESEED."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "The six cards",
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Sound: Distance",
+      "0.4–28 m (5.7)",
+      "How far away the sound is."
+     ],
+     [
+      "Sound: Direction",
+      "−180–180° (−45)",
+      "0 ahead, negative left, positive right, 180 behind."
+     ],
+     [
+      "Sound: Height",
+      "−30–60° (0)",
+      "How high the sound is. Heard in binaural and surround."
+     ],
+     [
+      "Sound: Our World",
+      "0–100 % (25)",
+      "How much of our world's room you hear. More as the sound gets farther away."
+     ],
+     [
+      "Gate: Crossing",
+      "0–100 % (0)",
+      "How far across you are. In Transition mode it is the near side the crossing starts from or returns to."
+     ],
+     [
+      "Gate: Gate Direction",
+      "−180–180° (40)",
+      "Which way the gate stands."
+     ],
+     [
+      "Gate: Gate Distance",
+      "0.4–28 m (7.8)",
+      "How far away the gate is. Crossing pulls the sound toward it."
+     ],
+     [
+      "Gate: Warp",
+      "0–100 % (80)",
+      "How strongly the realm changes the sound."
+     ],
+     [
+      "Orbit: Orbit",
+      "−4–4 turns (0)",
+      "Spins the sound round you, in whole turns per Loop Time. Negative goes the other way. Works in every mode."
+     ],
+     [
+      "Orbit: Loop Time",
+      "0.5–60 s (8)",
+      "One loop: the Orbit turns and the Loop-mode swing, when not synced."
+     ],
+     [
+      "Orbit: Tempo Sync",
+      "Free · 1, 2, 4, 8, 16 Bars (Free)",
+      "Locks the loop to the host tempo."
+     ],
+     [
+      "Orbit: Doppler",
+      "on / off (on)",
+      "Pitch bends as the sound flies toward or away from you."
+     ],
+     [
+      "Passage: Wormhole",
+      "0–100 % (50)",
+      "Inside the crossing the sound is pitched down, smeared and sent round a tunnel. It comes out at the Exit, then drifts home. 0 is no tunnel."
+     ],
+     [
+      "Passage: Crossing Sound",
+      "0–100 % (60)",
+      "How loud the sound the crossing makes is: a rise, a hit and an arrival. 0 is none, only your sound moves."
+     ],
+     [
+      "Passage: Pull Time",
+      "0.3–4 s (1.2)",
+      "How long the pull into the gate takes. The way out takes half as long."
+     ],
+     [
+      "Passage: Time Inside",
+      "0.1–6 s (1.2)",
+      "Teleport: how long the sound stays on the far side. Transition, There and back: how long it rests there (at most 80 % of the length)."
+     ],
+     [
+      "Crossing: Length",
+      "0.5–30 s (4)",
+      "How long the transition takes (when the unit is Seconds)."
+     ],
+     [
+      "Crossing: Curve",
+      "Linear · Ease In · Ease Out · S-Curve · Slam (S-Curve)",
+      "How Crossing moves. Ease In starts slow, Ease Out ends slow, Slam builds slowly and then goes sudden."
+     ],
+     [
+      "Crossing: Direction",
+      "To the far side · Back to ours · There and back (To the far side)",
+      "0 to 100 %, 100 to 0 %, or across, rest and back. Afterwards Crossing rests at the end value."
+     ],
+     [
+      "Crossing: Bars",
+      "1–16 (4)",
+      "Transition length in bars of the host tempo, four beats to a bar (120 BPM if the host gives none). Used when the unit is Bars."
+     ],
+     [
+      "Seal: Output",
+      "−24–12 dB (0)",
+      "Output level."
+     ],
+     [
+      "Seal: Ceiling",
+      "−12–0 dB (−1)",
+      "Highest output level (look-ahead limiter). Presets leave it alone."
+     ],
+     [
+      "Seal: Width",
+      "0–100 % (30)",
+      "Keeps a stereo input wide instead of one point."
+     ],
+     [
+      "Gear (Crossing)",
+      "popup",
+      "Length Unit (Seconds or Bars), What Crosses (Input or Your sound), Loop Sound (on) and Start with Host (off)."
+     ]
+    ]
+   },
+   "paras": [
+    "**Along the top:** Bypass, undo and redo, the preset bar and the help button. **Headphones** renders binaural and works with stereo output only. **LFE Send** (default 30 %) sets how much of the low end goes to the sub channel in 5.1 and 7.1. **Lock Randomness** makes the grains and flutter repeat exactly. **RESEED** rolls new ones. These last three are not part of presets.",
+    "**CROSS** plays the transition in Transition mode and the teleport in the other modes. **DRAG TRANSITION TO DAW** renders Your sound (or the built-in drone) through the gate with the length, curve and direction you set, and lets you drag the file onto a track. With Headphones on, the file is binaural."
+   ]
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are 40 presets: **Init** and 39 more, in groups: panning (Whisper in Your Ear, Behind You, Fly-By, Slow Orbit Overhead), realms (Into the Void, Drowned Gate, Through the Fire, Mirror Walk, Heaven's Door), crossings with their own sound (Void Crossing, Arrive Behind You, Stinger on Every Hit) and transitions (Gate Slam, Burning Riser, Drowned Cut, Mirror Flip, Void Fade Out, There and Back, Return to the Light, Eight Bar Ascent).",
+    "Click the preset name for the menu, or step with the arrows. Save as new keeps your own."
+   ],
+   "bullets": [
+    "For a riser into a scene change, use **Transition** with **Ease In** or **Slam**. Set the length in **Bars** so it ends on the bar line, then drag the render onto the track.",
+    "Switch on **Start with Host** (the Crossing gear) to replay the transition every time you press play. This runs in Transition mode.",
+    "Use **There and back** with **Time Inside** for a short dip into another world and a return.",
+    "Set **Wormhole** to 100 % with an Exit behind you (180°) and the sound arrives at your back."
+   ],
+   "note": "Presets set everything except Ceiling, Headphones, LFE Send and Lock Randomness."
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Latency:** the look-ahead limiter adds 1.5 ms, reported to the host.",
+    "**Channels:** input mono, stereo, 5.1 or 7.1. Output stereo, 5.1 or 7.1. Headphones (binaural) applies to stereo output.",
+    "**Automation:** all the controls above can be automated, Crossing most of all. The render switch used for the drag-out is hidden and cannot be automated.",
+    "**Saved with the project:** all settings, the preset, and Your sound (a dropped or armed file), so the session reopens the same.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Portal is a 3D panner with a gate to other realms. It places a sound round you in stereo, binaural, 5.1 or 7.1 and pulls it through the gate into Void, Drowned, Ethereal, Burning or Mirror.",
+  "install": [
+   "Copy Portal.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Portal on a mono or stereo track that carries your sound."
+  ],
+  "quickstart": [
+   "Pick the Gate Slam preset.",
+   "Press CROSS: the sound is pulled through the gate.",
+   "Change the Realm, the Curve and the Length.",
+   "Drag the DRAG TRANSITION TO DAW chip onto a track to keep the crossing as audio."
+  ],
+  "notes": [
+   "Mono or stereo in, stereo, 5.1 or 7.1 out. Free, no key needed.",
+   "40 presets, Init included. Five modes: Hold, Loop, Teleport, Teleport on Hits, Transition.",
+   "Reports 1.5 ms of latency to the host.",
+   "Your own sound (a file, or ARM) is saved with the project."
+  ]
+ }
+}

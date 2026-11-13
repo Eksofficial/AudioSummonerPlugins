@@ -1,0 +1,120 @@
+{
+ "name": "Castbound",
+ "tagline": "One sound becomes a whole spell: it gathers, is cast, flies, lands and lingers, then drags out as a finished WAV.",
+ "stats": [["6", "elements"], ["5", "spell stages"], ["28", "presets, Init included"], ["Free", "no key needed"]],
+ "caption": "Castbound with its field, element lists and six cards",
+ "cover": { "motif": "pan", "seed": 31 },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Castbound builds a spell effect from one sound of yours: a voice, a click, a hum, a breath. Every layer is cut from that sound, so a different sound makes a different spell. With none loaded, a built-in spark is used.",
+    "A spell has five stages: **Charge**, **Cast**, **Flight**, **Impact** and **Aura**. The **Element** (Arcane, Fire, Frost, Shadow, Storm or Holy) colours all of them. The spell can leave you outward or fly in at you, and it is placed around you in the room. When it sounds right, drag the finished spell out of the window and onto a track as a WAV."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Windows: copy **Castbound.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
+    "Put Castbound on a track as an insert. Mono, stereo, 5.1 and 7.1 inputs are accepted; the output can be stereo, 5.1 or 7.1. The track may be silent: the spell plays from the button.",
+    "First test: pick the preset **Fireball**, then press **CAST**. Watch the timeline under the field and listen to the five stages in turn.",
+    "Make it yours. Press **ARM INPUT** and play or sing one sound on the track. It is recorded and cast at once. Or press **LOAD** (or drop an audio file on the window) to use a file.",
+    "Drag the scroll marked **DRAG SPELL TO DAW** onto a track. That is the finished spell as a WAV. Right-click the scroll to save a copy instead."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": ["Your sound", "Charge", "Cast", "Flight", "Impact", "Aura", "Place in the room", "Ceiling limiter"],
+   "paras": [
+    "Charge gathers grains of your sound round you, rising over a riser. Cast is your sound, whole. Flight is a granular trail that really travels: distance, air and time of flight, so the doppler is true. Impact is slowed and driven, with a body thump and a crack. Aura is a shimmer tail plus the element's own texture, cut from your sound.",
+    "The spell is placed at the target (distance and angle) and passes the ceiling limiter. The track's own sound is mixed in by **Dry Input**. The rendered scroll leaves the dry sound out and refreshes by itself a moment after you change anything.",
+    "Headphones and LFE Send sit in the gear popup. LFE Send dims on a stereo output, and Headphones dims on 5.1 and 7.1."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "The window is a plate on top and a row of six cards below it. The cards show a small picture that follows their settings and takes the colour of the Element."
+   ],
+   "table": {
+    "cols": ["Control", "Range (default)", "What it does"],
+    "rows": [
+     ["Element", "Arcane, Fire, Frost, Shadow, Storm, Holy (Arcane)", "A list on the plate. Colours every stage and re-tints the window."],
+     ["Direction", "Outgoing, Incoming (Outgoing)", "Outgoing: you cast it. Incoming: it flies at you and hits."],
+     ["Trigger", "Cast Button, Input Hits (Cast Button)", "Cast with the button only, or on every hit of the input track."],
+     ["Field", "drag; double-click resets", "Drag on the field to move the target. Double-click it to reset Distance and Angle."],
+     ["The Charge: Charge", "0–100 % (70)", "Level of the gathering cloud and riser."],
+     ["The Charge: Time", "0.1–4 s (1.2)", "How long the spell charges before it is cast."],
+     ["The Cast: Cast", "0–100 % (80)", "Level of your sound as it is released."],
+     ["The Cast: Pitch", "−24 to +12 st (0)", "Transposes your sound in every stage."],
+     ["The Cast: Power", "0–100 % (60)", "Drive, density and weight of the whole spell."],
+     ["The Flight: Projectile", "0–100 % (70)", "Level of the projectile trail."],
+     ["The Flight: Time", "0.1–3 s (0.8)", "How long the spell flies before it lands."],
+     ["The Flight: Curve", "−100 to +100 % (30)", "How much the flight path bends, and to which side."],
+     ["The Impact: Impact", "0–100 % (90)", "Level of the impact."],
+     ["The Impact: Size", "0–100 % (60)", "Lower, longer and heavier impacts."],
+     ["The Aura: Aura", "0–100 % (55)", "Level of the shimmer tail and the element's lingering texture."],
+     ["The Aura: Time", "0.3–10 s (2.5)", "How long the aura rings out."],
+     ["The Seal: Spell Level", "−24 to +12 dB (0)", "Level of the spell."],
+     ["The Seal: Dry Input", "0–100 % (100)", "Level of the track's own sound."],
+     ["The Seal: Ceiling", "−12 to 0 dB (−1)", "Maximum output level (look-ahead limiter). Presets leave it alone."]
+    ]
+   },
+   "paras": [
+    "**Sound card, LOAD and SPARK.** The card at the left shows your sound's waveform and name. Click it or press LOAD to choose a file, or drop one on the field. The small cross on the card, or SPARK, forgets your sound and goes back to the built-in spark.",
+    "**CAST and ARM INPUT** are at the lower right. ARM INPUT waits for the first sound on the track, records until you go quiet (up to 6 s), and casts it. Click again to disarm. Nothing is recorded while Lock Randomness is on.",
+    "**The timeline** under the field shows Charge, Cast, Flight, Impact and Aura to scale in time.",
+    "**The gear** in the plate's corner opens the extras. *Distance* (2–80 m, default 18) and *Angle* (−150 to +150 degrees, default 20; 0 is in front) are the target's exact numbers. *Headphones (Binaural)* renders for headphones on stereo outputs. *LFE Send* feeds the subwoofer on 5.1 and 7.1. *Lock Randomness (repeatable)* makes every cast identical. **RESEED** rolls new random grains and flutter.",
+    "**Along the top:** Bypass, undo and redo (Ctrl/Cmd + Z and Ctrl/Cmd + Shift + Z) and the preset bar."
+   ]
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are 28 presets: **Init** and 27 spells. Among them: Arcane Missile, Fireball, Incoming Fireball, Frost Lance, Shadow Bolt, Chain Lightning, Holy Smite, Healing Light, Meteor Strike, Blink, Curse of the Deep, Blizzard, Void Rift, Thunderclap, Divine Shield, Quick Zap, Summoning Circle and Wild Magic.",
+    "Click the preset name for the menu, or step with the arrows. **Save as new preset…** keeps your own under *Your presets*. They are small .aspreset files in %APPDATA%\\Audio Summoner\\Presets\\Castbound, so you can copy them between computers."
+   ],
+   "bullets": [
+    "Start with the sound, not the knobs. A short, clean hit or a breath gives the clearest stages; a long pad smears them.",
+    "Match the Element to the sound, then fine-tune with **Pitch**. Lower pitch and higher **Size** make heavier magic.",
+    "For a quick zap, shorten **Time** on Charge and Flight. For a ritual, lengthen Charge and Aura.",
+    "Set **Direction** to Incoming and drag the target far out for a spell that arrives from a distance.",
+    "Turn **Lock Randomness** on while you tune, so every cast is the same and changes are easy to hear. Press **RESEED** for a new take.",
+    "Set **Trigger** to Input Hits to cast on every hit of a track, then bounce the result in your DAW."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** inputs mono, stereo, 5.1 or 7.1 (the sound is taken from the left and right mixed together); outputs stereo, 5.1 or 7.1. The spell is placed in whichever layout you use.",
+    "**Latency:** 1.5 ms, from the look-ahead limiter, reported to the host.",
+    "**Your sound:** it is saved with the project. One sound is held at a time, up to 10 seconds.",
+    "**The scroll:** the dragged WAV is the spell alone, without the dry input, and ends when the aura has died away.",
+    "**Automation:** every control on the cards and in the gear popup can be automated, as can Bypass.",
+    "**Saved with the project:** all settings, the current preset, your sound and the window size. The window is resizable from 70 % to 250 %.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Castbound builds a spell from one sound of yours: it gathers, is cast, flies, lands and lingers. Six elements colour every stage, and the finished spell drags out as a WAV.",
+  "install": [
+   "Copy Castbound.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Castbound on a track (mono, stereo, 5.1 or 7.1 in; stereo, 5.1 or 7.1 out)."
+  ],
+  "quickstart": [
+   "Pick the Fireball preset and press CAST.",
+   "Press ARM INPUT and play one sound, or LOAD a file, to make the spell from your own sound.",
+   "Choose an Element and drag on the field to move the target.",
+   "Drag the scroll marked DRAG SPELL TO DAW onto a track."
+  ],
+  "notes": [
+   "Free, no key needed.",
+   "28 presets (Init plus 27). Your own live in %APPDATA%\\Audio Summoner\\Presets\\Castbound.",
+   "Your sound is saved with the project. Without one, a built-in spark is used.",
+   "Lock Randomness makes every cast identical; RESEED rolls a new take.",
+   "Latency is 1.5 ms."
+  ]
+ }
+}

@@ -1,0 +1,272 @@
+{
+ "name": "Lich",
+ "tagline": "Your voice, undead: speak into it and a ghoul, wraith, demon or dragon answers.",
+ "stats": [
+  [
+   "12",
+   "creatures"
+  ],
+  [
+   "12",
+   "chain modules"
+  ],
+  [
+   "48",
+   "presets, Init included"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Lich, the grand Hand: creature list, skull plate, twelve-module chain and the Spell card",
+ "cover": {
+  "motif": "beast",
+  "seed": 37
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Lich turns a voice into a creature. Pick one of twelve: Ghoul, Wraith, Lich, Banshee, Revenant, Demon, Dragon, Orc, Goblin, Insectoid, Eldritch or Construct. Each has its own throat, growl, voices of the dead and decay. Your pitch is tracked and every pulse of your voice is re-spoken, so shifts stay clean.",
+    "On top of the creature you can stack a growl, a sub voice, doubles, a harmony, a ghost an octave up, chorus, tremble, ring modulation, echoes, a second creature, backwards whispers and possession. It also has reactions for games (barks, tiers, sizes, distance, rooms and idle breathing). It is made for monsters, NPCs and voice-over sound design."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Windows: copy **Lich.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
+    "Put Lich as an insert on the track with the voice. Mono, stereo, 5.1 and 7.1 inputs work. The output can be stereo, 5.1 or 7.1. Feed it one voice at a time, dry and close.",
+    "Load the preset **Undead: Ancient Tomb Lich** and speak or play a dialogue line through it.",
+    "Drag the skull on the plate: up and down changes **Pitch**, sideways changes **Rot**. Double-click the skull to reset both.",
+    "Click the creature names on the left of the plate to change who you are. Click a module on the chain to open it in the big **Spell** card, and click its small dot to switch it on or off."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Input",
+    "Gate, De-Ess",
+    "Pitch tracking",
+    "Creature voice",
+    "Growl",
+    "Sub, Doubles, Harmony, Spirit",
+    "The Dead, Spells",
+    "Second Voice, Pre-whisper, Possession",
+    "Rot",
+    "Mix, Output, Ceiling"
+   ],
+   "paras": [
+    "After the Input and the Creature come twelve modules in order, left to right and top to bottom: Growl, Sub, Doubles, Harmony, Spirit, Chorus, Tremble, Hex, Grave Echo, Second Voice, Pre-whisper, Possession. A module at zero is dimmed and says *off*. Its dot switches it off and remembers the amount.",
+    "Idle needs no input. A look-ahead limiter holds the Ceiling at the end. In the gear popup, LFE Send is dimmed unless the output is 5.1 or 7.1, and Headphones is dimmed on a surround output."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "The window is a wide plate with four cards under it. On the plate: the **creature list** on the left, the **skull** in the middle, the **chain** on the right, and a gear for extras in the corner. The top bar holds the preset menu, Undo, Redo and BYPASS. The three small cards (The Voice, The Rot, The Output) have pictures that follow their settings. The big card (The Spell) shows the stage picked on the chain."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Plate · Creature",
+      "12 names (Lich)",
+      "Who you become. Each creature has its own skull, throat, growl, voices of the dead and decay."
+     ],
+     [
+      "Plate · The skull",
+      "drag; double-click resets",
+      "Up and down set Pitch, sideways sets Rot. Its jaw moves with your voice."
+     ],
+     [
+      "The Voice · Pitch",
+      "−24 to +12 st (−5)",
+      "Transposes the voice. The throat moves with it."
+     ],
+     [
+      "The Voice · Throat",
+      "−12 to +12 st (−3)",
+      "Size of the throat alone: down is bigger, up is smaller."
+     ],
+     [
+      "The Voice · Ribcage, Rasp",
+      "0–100 % (35, 15)",
+      "A hollow chest the voice rings in, and grit in the throat."
+     ],
+     [
+      "The Rot · Rot",
+      "0–100 % (6)",
+      "Decay: wow and flutter, dropouts, lost bits and a darker, broken voice."
+     ],
+     [
+      "The Rot · The Dead",
+      "0–100 % (30)",
+      "Four detuned echoes of you around the room."
+     ],
+     [
+      "The Rot · Rot Over Time, RESTORE",
+      "Off, Slow, Fast (Off) · button",
+      "Rot creeps in while you play. RESTORE brings it back."
+     ],
+     [
+      "The Output · Mix",
+      "0–100 % (100)",
+      "Dry voice against the creature."
+     ],
+     [
+      "The Output · Spread",
+      "0–100 % (70)",
+      "How wide the dead, the doubles and the chorus are placed."
+     ],
+     [
+      "The Output · Output, Ceiling",
+      "−24 to +12 dB (0) · −12 to 0 dB (−1)",
+      "Level, and the most it can reach (look-ahead limiter)."
+     ],
+     [
+      "Spell · Input, Auto Level",
+      "Voice, Instrument (Voice) · on",
+      "Voice tracks pitch (cleanest). Instrument suits drums, chords and effects. Auto Level keeps the creature about as loud as you."
+     ],
+     [
+      "Spell · Gate, De-Ess",
+      "−90 to −20 dB (−60) · 0–100 % (40)",
+      "Gate silences quiet input so breaths do not become monsters. De-Ess softens harsh S sounds."
+     ],
+     [
+      "Spell · Size, Tier",
+      "Small to Colossal (Medium) · Minion, Elite, Boss (Minion)",
+      "Size moves pitch and throat together. Tier adds weight and the dead; Boss also adds doubles, a harmony and a lower second voice."
+     ],
+     [
+      "Spell · Variation",
+      "0–100 % (0)",
+      "Each new phrase after a short silence is a slightly different take: pitch, throat and growl are re-rolled."
+     ],
+     [
+      "Spell · Bark, FIRE, Intensity",
+      "Off, Attack, Pain, Death, Alert, Taunt (Off) · 0–100 % (70)",
+      "A game reaction at the start of each phrase, or when you press FIRE."
+     ],
+     [
+      "Spell · Room, Distance",
+      "Tomb, Cave, Hall, Forest, Open (Tomb) · 0–100 % (0)",
+      "The room, and how far away the creature is: quieter, duller, more room."
+     ],
+     [
+      "Spell · Idle, Idle Level",
+      "Off, Breath, Wheeze, Purr, Snore (Off) · 0–100 % (50)",
+      "A breathing sound while you are silent, through the same throat. Needs no input."
+     ],
+     [
+      "Spell · Growl, Type",
+      "0–100 % (0) · Vocal Fry, Death Growl, Roar, Gargle, Hiss (Death Growl)",
+      "A growl inside your words. It follows your pitch and loudness."
+     ],
+     [
+      "Spell · Sub, Octave",
+      "0–100 % (0) · −1 Oct, −2 Oct",
+      "A sub voice under you, following your pitch."
+     ],
+     [
+      "Spell · Doubles, Count, Looseness",
+      "0–100 % (0) · 1–8 (4) · 0–100 % (40)",
+      "Copies of the voice, each a little late, off pitch and in its own place. Looseness runs from a tight double-track to a ragged crowd."
+     ],
+     [
+      "Spell · Harmony, Interval",
+      "0–100 % (0) · −Octave, −Fifth, Tritone, Minor 3rd, Fifth, Octave (−Fifth)",
+      "A second creature voice singing with you at the interval."
+     ],
+     [
+      "Spell · Spirit, Possession",
+      "0–100 % (0) each",
+      "Spirit is an airy ghost an octave up. Possession adds pitch jumps, octave drops and stutters."
+     ],
+     [
+      "Spell · Chorus, Tremble",
+      "0–100 % (0) each · rate 0.05–6 Hz (0.6) · 1–12 Hz (5)",
+      "A slow, wide chorus, and a trembling pitch (vibrato) on top of the creature's own."
+     ],
+     [
+      "Spell · Hex, Tone",
+      "0–100 % (0) · 20–1200 Hz (90)",
+      "Ring modulation. Low tone is a buzzing rattle, high is cold metal."
+     ],
+     [
+      "Spell · Grave Echo, Time, Repeats",
+      "0–100 % (0) · 40–1200 ms (380) · 0–90 % (40)",
+      "Echoes that darken as they repeat."
+     ],
+     [
+      "Spell · Second Voice, Pitch, Level",
+      "Off or a creature (Off) · −24 to +12 st (−12) · 0–100 % (60)",
+      "Another creature under the first, with its own pitch and level."
+     ],
+     [
+      "Spell · Pre-whisper",
+      "0–100 % (0)",
+      "Your words whispered backwards just before you say them. Adds latency."
+     ],
+     [
+      "Gear · Headphones, LFE Send",
+      "off / on · slider",
+      "Binaural render on a stereo output, headphones only. LFE feed on 5.1 or 7.1 only."
+     ],
+     [
+      "Gear · Lock Randomness, RESEED",
+      "off / on · button",
+      "Lock makes every play restart from the same state, so bounces match. RESEED draws a new random seed for doubles and Variation."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are 48 presets: **Init** and 47 voices in families: Undead, Demonic, Beast, Eldritch, Machine, Clean and Game. A few: Undead: The Demilich Crown, Demonic: Archdemon of the Pit, Beast: Abyssal Dragon, Machine: Iron War Golem, Clean: Deep Lich Voice, Game: Boss Death. Click the preset name for the menu, step with the arrows, or Save as new preset."
+   ],
+   "bullets": [
+    "**Feed it a dry voice.** Reverb and noise in the input confuse the pitch tracking. Raise **Gate** if breaths or room tone turn into monsters.",
+    "**Big or small.** Move **Throat** with **Pitch**: both down for a giant, both up for a small thing. Use **Size** for the same in one step.",
+    "**For games.** Set a **Bark**, raise **Variation** so each line differs, and use **Lock Randomness** when you need identical bounces."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Latency:** about 41 ms always (40 ms look-ahead plus the 1.5 ms limiter). Pre-whisper adds about 0.4 s more while it is above 0 %. Both are reported to the host, and the dry signal is delayed to match.",
+    "**Channels:** input mono, stereo, 5.1 or 7.1; output stereo, 5.1 or 7.1.",
+    "**Tail:** 6 seconds, so echoes and the room ring out.",
+    "**Automation:** every control is automatable, as is Bypass. CPU is moderate.",
+    "**Saved with the project:** all settings, the preset and the random seed.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Lich turns a voice into a creature: ghoul, wraith, demon, dragon and seven more. Your pitch is tracked, then a chain of twelve modules adds growls, doubles, harmony, echoes, rot and possession.",
+  "install": [
+   "Windows: copy Lich.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Put Lich as an insert on a mono, stereo, 5.1 or 7.1 track that carries a voice."
+  ],
+  "quickstart": [
+   "Load the preset Undead: Ancient Tomb Lich.",
+   "Speak or play a dialogue line through the track.",
+   "Drag the skull up and down for Pitch, sideways for Rot.",
+   "Click a module on the chain to open it in the Spell card."
+  ],
+  "notes": [
+   "Free, no key needed.",
+   "Latency is about 41 ms. Pre-whisper adds about 0.4 s while it is on, and your DAW compensates.",
+   "Output is stereo, 5.1 or 7.1. Headphones (Binaural) is in the gear popup.",
+   "48 presets (Init plus 47)."
+  ]
+ }
+}

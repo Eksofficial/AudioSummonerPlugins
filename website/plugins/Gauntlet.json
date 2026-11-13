@@ -1,0 +1,145 @@
+{
+ "name": "Gauntlet",
+ "tagline": "A rhythm run on your own track: strike the hits as they fall, and each strike throws an effect onto that exact hit.",
+ "stats": [["4", "lanes"], ["38", "presets, Init incl."], ["8×", "Fury tiers"], ["Free", "no key needed"]],
+ "caption": "Gauntlet: the highway stage over its six cards",
+ "cover": { "motif": "solo", "seed": 33 },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Gauntlet is an effect you play like a game. It listens to the track it sits on, finds the hits and sends them down four lanes of a highway. Each lane is an effect: **Wisp** (echoes, from the highs), **Well** (a resonant filter sweep, from held sound), **Brazier** (heat and distortion, from the lows) and **Bones** (stutter slices, from the mid body).",
+    "Strike a note as it reaches the gold line and that lane's effect lands on that exact hit. A streak climbs the Fury tiers, which add width, reverb, drive and a high halo. Every eight bars is a round with a trial. Clear it and you pick a perk. Lanes nobody plays are played by the **Familiar**, so the plugin always sounds like an effect, with or without you."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Gauntlet.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put Gauntlet as an insert on a track or bus with rhythm in it: drums, a loop, a mix. Mono, stereo, 5.1 and 7.1 inputs work. The output is stereo, 5.1 or 7.1.",
+    "Start the transport. Gauntlet needs the host playing to run the chart and the tempo.",
+    "Pick a preset. **The Coven** or **Full Gauntlet** is a good first test.",
+    "Click the highway once so it hears the keyboard. Strike the lanes with **D F J K**, one key per lane, as the notes reach the gold line. Or click a lane. Hold the key for held notes."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": ["Your track", "Chart finds hits", "Lookahead delay", "Well", "Brazier", "Bones", "Wisp", "Fury layers", "Dry / Wet + Width", "Output + limiter"],
+   "paras": [
+    "The chart sees the hits in your input before you hear them. The audio is delayed by the **Lookahead** so the notes can fall toward you in time. A strike is judged against the note at the line (Perfect, Good or Late) and throws its lane's gesture onto that hit. Fury and the final blend come last.",
+    "The ??? lane appears only in a boss round. In the gear popup, LFE Send is dimmed unless the output is 5.1 or 7.1, and Headphones is dimmed on surround output."
+   ]
+  },
+  {
+   "title": "The window and how to play",
+   "paras": [
+    "**The plate** at the top is the stage. The highway runs down the middle. The left columns show Streak, Fury tier, Score, Round, Best, Ahead (the lookahead) and Familiar, plus the round, its trial and its progress. The right columns show the Fury layers, the Take, Latency, Perks and the lanes' state (Heat, Bones, Well).",
+    "**Playing:** keys **D F J K** strike the four lanes. Hold for held notes. You can also click a lane. Drag on the Well lane, or right-drag anywhere, to steer the Well's path between dark and bright. **Space** strikes the ??? lane in a boss round and is otherwise left to your host's transport. After a cleared round, three perks are offered over the highway: press **1, 2 or 3**, or click one. **Esc** dismisses the offer.",
+    "**The run:** every 6 hits in a row raise the Fury tier, up to 8×. Tier 2 widens the sound, tier 3 adds reverb bloom, tier 4 a parallel drive, tier 6 an octave halo, and tier 8 is Ascension, when all lanes strike together for 8 beats. A broken streak falls like a stopping tape. After three rounds at 90 % accuracy or better, the ??? lane (the Hungering Rune) wakes as a boss in the next round."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": ["Control", "Range (default)", "What it does"],
+    "rows": [
+     ["Wisp (dial)", "0–100 % (55)", "How loud the Wisp lane's echo throws are."],
+     ["Feedback", "0–95 % (45)", "How long a throw keeps echoing."],
+     ["Throw", "20–2000 ms (220)", "How much of the hit each Wisp strike throws into the echoes."],
+     ["Tone (Wisp)", "−100 to +100 % (0)", "Darker or brighter echoes."],
+     ["Well (dial)", "0–100 % (100)", "How much of the Well's sweeps you hear."],
+     ["Depth", "0–100 % (75)", "How dark a Well sweep starts."],
+     ["Resonance", "0–100 % (45)", "Resonance of the sweep. Perfect strikes ring harder."],
+     ["Brazier (dial)", "0–100 % (100)", "How much of the Brazier you hear."],
+     ["Heat", "0–100 % (0)", "Heat the Brazier keeps when nothing stokes it: a little drive all the time."],
+     ["Overheat", "0–100 % (40)", "How soon it overheats (chokes and spits)."],
+     ["Cooling", "2–60 s (8)", "How long the heat takes to fade."],
+     ["Bones (dial)", "0–100 % (100)", "How much of the stutters and runes you hear."],
+     ["Smoothing", "0.5–20 ms (3)", "Fade length at the edges of each Bones slice."],
+     ["Lookahead (dial)", "1/2 Beat, 1 Beat, 2 Beats, 1 Bar (1 Beat)", "How far ahead the plugin sees the hits. The audio is delayed this much."],
+     ["Predict", "Off / On (Off)", "Zero latency: learns the bar-by-bar pattern and shows what is coming from earlier bars. Good for loops, weaker on free material."],
+     ["SENSITIVITY button", "opens a popup", "Sensitivity and band per lane (below)."],
+     ["Output (dial)", "−24 to +12 dB (0)", "Output level."],
+     ["Width", "0–150 % (100)", "Stereo width of the whole chain."],
+     ["Dry/Wet", "0–100 % (100)", "Dry input against the whole chain."],
+     ["Ceiling", "−12 to 0 dB (−1)", "Maximum output level (look-ahead limiter)."]
+    ]
+   },
+   "paras": [
+    "**Cards:** the six cards are The Wisp, The Well, The Brazier, The Bones, The Eye (what it sees coming) and The Seal (what leaves). Each has a small picture that follows its settings.",
+    "**Sensitivity popup (The Eye):** Wisp, Well, Brazier and Bones sensitivities, each 0–100 % (50), say how easily material becomes notes on that lane. Four bands say where each lane listens: **Wisp above** 2000–14000 Hz (7000), **Well above** 120–2000 Hz (300), **Brazier below** 60–400 Hz (150), **Bones around** 300–3000 Hz (1000)."
+   ]
+  },
+  {
+   "title": "The gear",
+   "paras": [
+    "The small gear in the plate's top right corner opens a popup with what the cards have no room for."
+   ],
+   "table": {
+    "cols": ["Control", "Range (default)", "What it does"],
+    "rows": [
+     ["Sync to Tempo", "On / Off (On)", "Wisp echo time as a note value of the host tempo."],
+     ["Echo note", "1/2, 1/4, 1/4 D, 1/8, 1/8 D, 1/8 T, 1/16 (1/8 D)", "The echo spacing when synced."],
+     ["Echo (free)", "20–2000 ms (375)", "The echo spacing when not synced."],
+     ["Well filter type", "Low-pass, Band-pass, High-pass (Low-pass)", "The filter a Well strike sweeps."],
+     ["Brazier Tone", "−100 to +100 % (0)", "Darker or brighter fire."],
+     ["Headphones (Binaural)", "Off / On", "Binaural output. Dimmed with 5.1 or 7.1 output."],
+     ["LFE Send", "level", "Bass sent to the LFE channel. 5.1 and 7.1 only."],
+     ["Lock Randomness", "Off / On", "Makes the random parts repeat, so a render matches the next."]
+    ]
+   },
+   "paras": [
+    "**Along the top:** Bypass, undo and redo (Ctrl/Cmd + Z and Ctrl/Cmd + Shift + Z), the help button and the preset bar. The footer shows the host **Tempo** and the **Latency** in milliseconds."
+   ]
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are 38 presets: **Init** and 37 more. Presets are lane mixes and colours. They never touch the lookahead or Prediction, so loading one never changes the latency. Some names: The Coven, Echo Hall, Meat Grinder, Glitch Run, Drowned Well, Rising Dark, Swarm of Wisps, Wisp Cathedral, Brazier Only, Stutter Engine, Drum Bus Pyre, Oracle, Wall of Fire, Vocal Haunt, Final Toll.",
+    "Click the preset name for the menu, or step with the arrows. **Save as new preset…** keeps your own."
+   ],
+   "bullets": [
+    "Isolate a lane to hear it: **Wisp Cathedral**, **Well of Glass**, **Brazier Only** and **Stutter Engine** each play one lane.",
+    "Too few notes? Raise the lane's sensitivity in the popup. Too busy? Lower it, as in **Sparse Omens**.",
+    "Point the bands at your material. For a drum bus, **Drum Bus Pyre** is a start. For vocals, **Vocal Haunt**.",
+    "Do not want to play? Leave the Familiar on and raise or lower its skill. **Gentle Familiar** and **Oracle** lean on it.",
+    "A longer Lookahead gives you more warning and more latency. **Predict** gives none, but needs a repeating pattern.",
+    "Set **Ceiling** to −1 dB or lower for anything that will be encoded."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Channels:** input mono, stereo, 5.1 or 7.1. Output stereo, 5.1 or 7.1. Headphones gives a binaural stereo mix.",
+    "**Latency:** the Lookahead plus the limiter, reported to the host. A new Lookahead takes effect when the transport stops, shown as an asterisk beside AHEAD. With Predict on, there is no lookahead delay.",
+    "**Transport:** run it with the host playing. Gauntlet reads tempo and position from the host. Tails ring for up to 8 seconds.",
+    "**The Familiar, Familiar Skill, Input Offset, Take, the Fury layers, Tone Swing, the nine perks and the ??? Devour and Mix** are parameters your host can automate. This version has no on-screen control for them. The HUD shows their state. Perks you pick are saved with the project.",
+    "**CPU:** moderate. The highway animation lowers its quality and frame rate by itself if your machine is busy.",
+    "**Saved with the project:** all settings, the preset, takes and best scores, Bypass and the window size. The window is resizable from 70 % to 250 %.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Gauntlet is a rhythm run played on your own track. It finds the hits, sends them down four lanes (Wisp echo, Well filter, Brazier heat, Bones stutter), and each strike throws that lane's effect onto the exact hit.",
+  "install": [
+   "Copy Gauntlet.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Gauntlet on a track or bus with rhythm in it and start the transport."
+  ],
+  "quickstart": [
+   "Pick the Full Gauntlet or The Coven preset.",
+   "Click the highway, then strike the lanes with D F J K as notes reach the gold line.",
+   "Raise a lane's sensitivity (Sensitivity button on The Eye) if it finds too few hits.",
+   "Leave the Familiar on to let it play the lanes you skip.",
+   "Set Ceiling to -1 dB or lower if the sound will be encoded."
+  ],
+  "notes": [
+   "Free, no key needed. Output stereo, 5.1 or 7.1.",
+   "The Lookahead is reported to the host as latency. Predict gives zero latency.",
+   "38 presets (Init plus 37). Presets never change the Lookahead.",
+   "Start the host transport: Gauntlet needs tempo and position."
+  ]
+ }
+}

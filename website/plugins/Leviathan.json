@@ -1,0 +1,305 @@
+{
+ "name": "Leviathan",
+ "tagline": "One sound below the surface: your signal goes under water, and something down there answers it.",
+ "stats": [
+  [
+   "5",
+   "places to ring in"
+  ],
+  [
+   "4",
+   "creatures"
+  ],
+  [
+   "39",
+   "presets, Init included"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Leviathan, the sea map and its five cards",
+ "cover": {
+  "motif": "hollow",
+  "seed": 35
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Leviathan puts whatever you feed it under water, then gives the water a resident. Depth darkens and muffles the sound, a slow pressure pump squeezes it, and the surface makes it wobble. Whales sing your last phrase back from far away, a siren hangs above you, and sonar pings echo back.",
+    "Everything down here is made of your sound. **With no input the sea is still.** Your sound rings the place (the abyss, a kelp forest, a trench, a sunken ship or an ice cave) and it voices the creature: the Drowned Choir, the Leviathan, Whispers or the Deep One. The creature listens for your phrases and answers them."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Windows: copy **Leviathan.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
+    "Put Leviathan on a track as an insert. Mono, stereo, 5.1 and 7.1 inputs are accepted; the output may be stereo, 5.1 or 7.1. Feed it a voice, a pad or a few hits.",
+    "First test: choose the preset **The Abyss**. Play a short phrase and stop. After a moment the Leviathan answers with your phrase in its own voice.",
+    "Drag the sea map up and down to dive, and sideways to move the creature. Press **CALL IT** to make it answer now, or **CALL A WHALE** to hear a whale sing your last phrase.",
+    "Press **SUMMON** to start a World Serpent encounter, then try **Submerge** from 0 to 100 % while the track plays."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your sound",
+    "Submerge + Depth",
+    "Muffle, Pressure, Refraction",
+    "Space + Tail",
+    "Whales, Undertow, Siren",
+    "Sonar",
+    "Creature",
+    "Width + Dry",
+    "Ceiling limiter"
+   ],
+   "paras": [
+    "The water darkens the sound with depth. The place rings and its tail follows. Whales, undertow and siren are made from your sound and added in. The creature repeats your last phrase in its voice, placed in the stereo, binaural, 5.1 or 7.1 field. A look-ahead limiter sits last. **Dry (Above Water)** adds the plain input back in.",
+    "Nothing on screen dims in the main window. In the gear popup, **LFE Send** dims unless the output is 5.1 or 7.1, and **Headphones** dims on 5.1 and 7.1."
+   ]
+  },
+  {
+   "title": "The controls",
+   "paras": [
+    "The window is a plate over a row of five cards. On the plate: the sea in the middle, **Space** as a list on the left, and **Creature** as a list on the right with **CALL IT** and **SUMMON** under it. Drag the sea up and down for **Depth** and sideways for **Creature Distance**; double-click resets both. The gear opens the extras. Each card has a small picture that follows its settings."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Space (list)",
+      "5 places (The Abyss)",
+      "The place your sound rings: The Abyss (a dark wash), Kelp Forest (clicks), Trench (rumble), Sunken Ship (the hull groans), Ice Cave (cracks that ring)."
+     ],
+     [
+      "Creature (list)",
+      "4 + None (Leviathan)",
+      "What lives down here: Drowned Choir, Leviathan, Whispers or Deep One. None leaves the sea empty."
+     ],
+     [
+      "CALL IT",
+      "button",
+      "The creature answers now with your last phrase. Works with no input playing."
+     ],
+     [
+      "SUMMON",
+      "button",
+      "Starts a World Serpent cycle, whatever Encounter is set to."
+     ],
+     [
+      "The Dive: Submerge",
+      "0–100 % (100)",
+      "From above the water to fully below it. Automate it for dives."
+     ],
+     [
+      "Depth",
+      "0–200 m (20)",
+      "How deep you are: deeper is darker and more muffled. Also set by dragging the map."
+     ],
+     [
+      "Pressure",
+      "0–100 % (30)",
+      "Called Pressure Pump in the host. A slow squeeze of level and tone, like pressure on your ears."
+     ],
+     [
+      "The Water: Muffle",
+      "0–100 % (60)",
+      "How much the water dulls the sound."
+     ],
+     [
+      "Tail",
+      "0.4–14 s (3.0)",
+      "Length of the underwater reverb."
+     ],
+     [
+      "The Song: Whales",
+      "0–100 % (30)",
+      "Called Whale Song in the host. Whales sing your last phrase back from far away, drawn out slow, gliding up and down, and another answers."
+     ],
+     [
+      "CALL A WHALE",
+      "button",
+      "A whale sings the last thing you played, even if you have stopped."
+     ],
+     [
+      "PING",
+      "button",
+      "Sends one sonar ping. You hear it when Sonar is above 0, which the presets set."
+     ],
+     [
+      "The Beast: Creature",
+      "0–100 % (40)",
+      "Called Creature Level in the host. How loud the creature is."
+     ],
+     [
+      "Distance",
+      "5–500 m (120)",
+      "Called Creature Distance in the host. How far away it is. Dragging the map sideways sets it."
+     ],
+     [
+      "The Seal: Width",
+      "0–150 % (80)",
+      "Stereo width of the water."
+     ],
+     [
+      "Dry",
+      "0–100 % (0)",
+      "Called Dry (Above Water) in the host. The plain input, as if above the water."
+     ],
+     [
+      "Ceiling",
+      "−12–0 dB (−1)",
+      "Maximum output level (look-ahead limiter). Presets never change it."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Gear popup and preset-only settings",
+   "table": {
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Headphones (Binaural)",
+      "off / on",
+      "Binaural stereo output. Stereo output only."
+     ],
+     [
+      "LFE Send",
+      "0–100 %",
+      "Low end sent to the LFE channel. 5.1 and 7.1 only."
+     ],
+     [
+      "Lock Randomness",
+      "off / on",
+      "Every playback from the same point is the same sea."
+     ],
+     [
+      "RESEED",
+      "button",
+      "Rolls new random detail for the water and the creatures."
+     ],
+     [
+      "Refraction",
+      "0–100 % (35)",
+      "Watery wobble from light bending through the water."
+     ],
+     [
+      "Space Sounds",
+      "0–100 % (40)",
+      "How loud the place answers your sound."
+     ],
+     [
+      "Undertow",
+      "0–100 % (0)",
+      "The current drags your sound: its pitch sags as it pulls and the sound swirls slowly around you."
+     ],
+     [
+      "Siren",
+      "0–100 % (0)",
+      "A ghostly lure an octave above you, shimmering and drifting around you."
+     ],
+     [
+      "Sonar · Every · Range",
+      "0–100 % (0) · 1–12 s (4) · 20–600 m (150)",
+      "Your sound rings a sonar ping and it echoes back. Every is the time between pings, Range how far the echo comes from."
+     ],
+     [
+      "Replies After You",
+      "off / on (on)",
+      "On: the creature waits for you to pause, then answers with your last phrase. Off: it joins in live while you play."
+     ],
+     [
+      "Answer",
+      "Always, Often, Sometimes, Rarely, On Command (Often)",
+      "How often it answers a phrase. It never leaves more than a few phrases unanswered. On Command: only when you press CALL IT."
+     ],
+     [
+      "Encounter",
+      "Lurking, Stalking, World Serpent (Lurking)",
+      "Lurking: it stays where you put it. Stalking: it closes in while you play and drifts off when you stop. World Serpent: a whole cycle from dormant to sinking."
+     ],
+     [
+      "Encounter Length",
+      "10–120 s (40)",
+      "How long a World Serpent cycle lasts. Stages: dormant, stirring, rising, surfacing, coiling, sinking."
+     ],
+     [
+      "Coil",
+      "0–100 % (0)",
+      "The creature circles you and its body trails round you, later and darker."
+     ],
+     [
+      "Surge",
+      "0–100 % (60)",
+      "The surfacing: the water snaps open, the mix ducks, the creature roars louder and the tail blooms."
+     ],
+     [
+      "Current",
+      "0–100 % (30)",
+      "How fast things drift around you."
+     ]
+    ]
+   },
+   "note": "The lower half of this table has no knob in the window. Presets set it, and the host can automate it."
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "There are 39 presets: **Init** and 38 for places and creatures. A few: Just Under, The Abyss, Kelp Forest, The Trench, Sunken Galleon, Under the Ice, Dead Sonar, It Rises Below, Jormungandr Stirs, Whale Road, Sleeping Giant, Ragnarok Tide. Click the preset name for the menu, step with the arrows, and use Save as new preset to keep your own.",
+    "A preset sets every setting except Ceiling, Headphones, LFE Send and Lock Randomness. Any setting a preset does not list returns to its default."
+   ],
+   "bullets": [
+    "**Start with the preset, then ride Depth.** Depth and Muffle make the biggest change. Half Submerged and Calm Surface Below give just a little water.",
+    "**Dive on cue.** Automate Submerge from 0 to 100 % to take a scene under.",
+    "**Play in phrases.** The creature answers your last phrase after a pause. For a single line, set Answer to On Command and press CALL IT.",
+    "**A slow horror cue.** Use It Rises Below and press SUMMON.",
+    "**No creature needed.** Set Creature to None for pure water (Drowning, Whale Road)."
+   ],
+   "note": "Undo and Redo (Ctrl/Cmd + Z) step back through what you did in the window, not host automation."
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "**Latency:** about 1.5 ms (the limiter's look-ahead), reported to the host. Bypass passes the input through, delay-matched.",
+    "**Tail:** a 16 second tail is reported to the host, so the water and the creature ring out.",
+    "**Channels:** input mono, stereo, 5.1 or 7.1 (the engine hears one signal). Output stereo, 5.1 or 7.1, or binaural on stereo.",
+    "**CPU:** moderate and steady.",
+    "**Automation:** every parameter above is automatable, including Bypass and those with no knob in the window.",
+    "**Saved with the project:** all settings, the preset, the random seed and the window size.",
+    "**Licence:** free, no key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Leviathan puts your sound under water and gives the water a resident. A creature, whales, a siren and sonar are all made from what you play.",
+  "install": [
+   "Copy Leviathan.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert it on a mono, stereo, 5.1 or 7.1 track that carries a sound."
+  ],
+  "quickstart": [
+   "Choose the preset The Abyss and play a short phrase.",
+   "Wait for the pause: the creature answers with your phrase.",
+   "Drag the map up and down for Depth, sideways for the creature's distance.",
+   "Press CALL IT, CALL A WHALE or SUMMON for a World Serpent cycle.",
+   "Set Ceiling to -1 dB for anything you will encode."
+  ],
+  "notes": [
+   "Free, no key needed. With no input the sea is still.",
+   "Output stereo (or binaural), 5.1 or 7.1. About 1.5 ms of latency.",
+   "39 presets (Init plus 38). Several settings, such as Answer and Encounter, are set by presets only.",
+   "Lock Randomness in the gear popup makes every playback the same."
+  ]
+ }
+}
