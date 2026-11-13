@@ -1,6 +1,6 @@
-# Conflux (1.4.0 built; not compiled in CI or auditioned yet)
+# Conflux (1.12.x written; not compiled in CI or auditioned yet)
 
-The plan below was written first; "As built" at the end lists where the code differs. The UI mockup is `conflux-mockup.html`. Code: `plugins/alternative/Conflux/` (build with the `Build Alternative` workflow).
+The plan below was written first; "As built" sections list where the code differs; "As built (1.12.x)" at the very end is the current state. The UI mockup is `conflux-mockup.html`. Code: `plugins/alternative/Conflux/` (build with the `Build Alternative` workflow).
 
 A modular FX plugin for a secretive cult and forbidden magic. You build a
 **Ritual** on a radial circle from **Invocations**, tie them with **Conduits**,
@@ -132,10 +132,10 @@ Rules apply as usual: `VERSION` file and a `VERSIONS.md` row with the first comm
 ## As built (1.0.0)
 - **State is all parameters** (88): eight slot choices (the ring), each Invocation's controls and Mix, ten Binding switches, a target / depth / rate for each of six Sigils, and master Mix / Output / Ceiling. No extra state, so presets, automation and Lock Randomness need nothing special. The ring holds each Invocation once.
 - **Manifestations** are the 14 factory presets plus user presets (the preset chip is the Grimoire for now: no search, favourites or categories yet).
-- **Sacraments**: 8, applied from the SACRAMENT button. They place the parts in the first free run of places (taking them from where they were), set their controls and switch on the Bindings between them. They are not a single slot that can be unpacked.
+- **Sacraments** (8 here, 12 later; not applied by the editor since 1.12): they place the parts in the first free run of places (taking them from where they were), set their controls and switch on the Bindings between them. They are not a single slot that can be unpacked.
 - **Sigils**: Heartbeat, Hunger, Whisper, Eclipse, Pact, Tide. Each drives one of 40 controls (the first controls of every Invocation, never a Mix) by Depth (-100 to 100%) at a Rate. Click a Sigil twice on the ring to choose its target. Eclipse is a slow cycle; it does not gate other Sigils yet.
 - **Suppression** restrains the whole Ritual or the effect (output minus input) of one chosen Invocation, with the detector listening to that Invocation's output. Veil to Suppression lowers its threshold by up to 6 dB.
-- **1.1.0 adds** the items that were missing: the **parallel lane** (two places below the middle; Lane Level), **neighbour bleed** (Neighbour Bleed, default 25%), the **Eclipse gate** (Eclipse Gate) and the **Grimoire** browser (GRIMOIRE button: search, categories, favourites). See `VERSIONS.md`.
+- **1.1.0 adds** the items that were missing: the **parallel lane** (two places below the middle; Lane Level), **neighbour bleed** (Neighbour Bleed, default 25%), the **Eclipse gate** (Eclipse Gate) and the **Grimoire** browser (removed again in 1.12). See `VERSIONS.md`.
 - **Still not in**: Tide, Pact and the others reading an Omen by choice (Pact reads the average of all Omens); export / drag-out.
 - **Tested offline** (`tests/conflux_test.cpp`): see `VERSIONS.md`. The editor was syntax-checked against JUCE 8.0.6 and has never been built or run.
 
@@ -182,9 +182,9 @@ Inspired by Tape Fiasco 2 (25 algorithms, four time engines, drawn-curve modulat
 ## The UI problem, and the answer
 With nineteen Invocations a single ring of dials becomes a rack. The plan keeps the ring as the one picture and moves everything else behind it.
 
-1. **One ring, many drawers.** The Covenant is a bigger window of its own (about 880 x 620, scalable like the other Rites) with tabs along the top: **RITUAL** (the ring), **SIGILS** (modulators, curves, sequencers), **PERFORM** (macros, X/Y), **GRIMOIRE** (browser), **MASTER**. Only RITUAL needs to be understood to start.
+1. **One ring, many drawers.** The Covenant is a bigger window of its own (about 880 x 620, scalable like the other Rites) with tabs along the top: **RITUAL** (the ring), **SIGILS** (modulators, curves, sequencers), **PERFORM** (macros, X/Y), **MASTER** (the Grimoire tab was planned here and removed in 1.12). Only RITUAL needs to be understood to start.
 2. **The Codex tray.** The nineteen Invocations are not all drawn. A tray on the left lists them under four disciplines (**Space**: Void, Aether, Orbit, Echo; **Time**: Halt, Stammer, Rend, Stillness, Fragmentation; **Matter**: Decay, Clang, Resonators, Gate, Suppression; **Form**: The Many, Disturbance, Displacement, Veil, Tremor). Drag one onto a free place. Each discipline has its own colour (Space teal, Time violet, Matter gold, Form bone) used on the node ring, thread and glyph, so a Ritual reads at a glance. The tray has a search box and shows what already stands in the ring. This replaces the one flat "call an Invocation" menu.
-3. **The ring holds 12 places and 3 lane places.** Fifteen of the nineteen stand at once. An Invocation still appears once (each has its own fixed parameters), but you can swap freely. Empty places are faint, so a small Ritual looks calm.
+3. **The ring holds 8 places (12 in the first plan; cut to 8 in 1.5) and 3 lane places.** Eleven of the nineteen stand at once. An Invocation still appears once (each has its own fixed parameters), but you can swap freely. Empty places are faint, so a small Ritual looks calm.
 4. **Detail drawer, not a crowd of dials.** Clicking a node opens its drawer along the bottom: the six main dials, then a **MORE** page for the advanced ones. A drawer shows only the selected Invocation, plus its Omens and Bindings. Nothing else is drawn.
 5. **Bindings as a list when it gets busy.** The ring draws only the Bindings of the selected node in full, and the others as faint threads. A **BINDINGS** panel in the drawer lists them with switches. A generic **Omen link** lets any Omen drive any control (the Omen Sigil), so the curated pair table stays at about 22 reactions and you can patch the rest.
 6. **Labels and zoom.** Names only on the selected node, the hovered node, and (for a small Ritual) all of them. The ring scales with the window. A minimap strip shows the whole ring if the window is made small.
@@ -213,5 +213,13 @@ All of the Conflux 2 plan above is built except where noted. Nineteen Invocation
 - Tests: `tests/conflux_test.cpp` (engine), `t_time.cpp`, `t_more.cpp` (modules). Nothing has been built or auditioned; the editors have only been syntax-checked.
 - Differences from the plan: the Stammer and Halt sequences are on/off per step (no per-step pitch); per-Invocation bypass is not in; clicking a Sigil orb opens the SIGILS tab without jumping to its card; the sequencer playheads count from when the panel opened (the view carries only a 0..1 beat phase); Gate adds up to 2 ms of reported latency while it stands.
 
-## 1.12 (2026-11-13)
-Drag a Sigil from the plate onto a dial of the selected place to bind it; the Grimoire tab was removed (four tabs); each of the three Patterns has Length, Rotate, Chance and Shape, with right-click Clear / Fill / Dice / Euclid. Not built or seen yet.
+## As built (1.12.x)
+Current state of 1.12.1 (code: `plugins/alternative/Conflux/Source`; `kSlots = 8`, `kLanes = 3`, `kSigils = 8`, `kBinds = 22` in `ConfluxParamTable.h`). Not built or seen yet.
+- **Ring: 8 places** (`kSlots`) plus a **lane of 3**. The 12-place ring was cut to 8 in 1.5.0 (slot9 to slot12 removed); read "12 places" and "15 at once" above as 8 and 11.
+- **Four tabs**: RITUAL, SIGILS, PERFORM, MASTER. The Grimoire tab (1.1 browser, 1.2 tab) was removed in 1.12.0; its code still sits unused in `ConfluxPanels.cpp`. Manifestations (50 factory presets, starting with Init, plus user ones) load from the Codex on the Ritual page and the preset chip.
+- **Ritual tab is the grand Hand layout** (1.11): a plate (Codex, ring, Sigils, Bindings), three macro cards and a big card IV for the selected place.
+- **Sacraments are not in the editor.** There is no SACRAMENT button; the definitions remain in `ConfluxParams.h` (`sacraments()`) but nothing applies them. They are not a single slot and cannot be unpacked.
+- **Drag a Sigil onto a dial** (1.12): drag from the plate's Sigil list (or card II) onto a continuous dial of the selected place in card IV. It binds to the first free of the Sigil's three targets (depth 50%); if all are taken the last is replaced. Targets can also be set on the SIGILS page.
+- **Parameters with no on-screen control** (host automation only): **Lane Level** (default 70%), **Neighbour Bleed** (25%) and **Eclipse Gate** (0%; above 0 the other Sigils act only while Eclipse is open). They work, but have no dial.
+- **Patterns** (SIGILS page): three, 16 steps each, with Length, Rotate, Chance, Shape (Gate, Rise, Fall, Pulse); right-click Clear / Fill / Dice / Euclid. Each can drive a control or lend its steps to the Stammer, Halt or Tremor.
+- **Facts**: 19 Invocations, 8 Sigils (Heartbeat, Famine, Whisper, Eclipse, Pact, Tide, Augur, Scribe), 22 Bindings, 50 presets, tail up to 12 s (Void, Echo, Aether).
