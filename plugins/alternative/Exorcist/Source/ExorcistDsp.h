@@ -292,7 +292,7 @@ namespace exo
             arCtx = std::min (1920, (int) std::lround (0.01 * sr));
             arBuf.assign ((size_t) (arCtx + clkMaxLen + 64), 0.0); arF = arBuf; arB = arBuf;
             arRhs.assign ((size_t) clkMaxLen + 64, 0.0); arBand.assign ((size_t) (clkMaxLen + 64) * 25, 0.0);
-            arF.assign (arBuf.size() + 80, 0.0);
+            arF.assign (arBuf.size() + 80, 0.0); arE = arF; arFill = arF;
             lpA.setLp (sr, 3000.0, 0.5412); lpB.setLp (sr, 3000.0, 1.3066);
             clkMask = nextPow2 (LAc + arCtx + clkMaxLen + 64) - 1;
             dryMask = nextPow2 (ND + 2) - 1;
@@ -323,6 +323,9 @@ namespace exo
             chp1.setHp (sr, 3500.0, 0.5412); chp2.setHp (sr, 3500.0, 1.3066);
             cMc = 1.0 / (0.005 * sr);
             cPkDecay = std::exp (-1.0 / (0.03 * sr));
+            pulseMin = (int) std::lround (0.0025 * sr); pulseMax = (int) std::lround (0.0125 * sr);
+            hpMask = nextPow2 (pulseMax + clkMaxLen + 64) - 1; hpHist.assign ((size_t) hpMask + 1, 0.0); lfHist = hpHist;
+            clf1.setLp (sr, 1000.0, 0.5412); clf2.setLp (sr, 1000.0, 1.3066);
             sinceVoicedMin = std::max (1, (int) std::lround (0.08 / hopSec));
             breathMinFrames = std::max (2, (int) std::lround (0.12 / hopSec));
             humGateFrames = (int) std::lround (0.2 / hopSec); presOnFrames = (int) std::lround (0.25 / hopSec); presOffFrames = (int) std::lround (1.0 / hopSec);
@@ -639,7 +642,7 @@ namespace exo
             for (auto& h : hd) h = 0.0;
             for (auto& h : hdT) h = 0.0;
             voicing.reset();
-            chp1.reset(); chp2.reset(); cState = 0; cM = 1e-10; cPk = 0; cCool = 0; nRep = 0;
+            chp1.reset(); chp2.reset(); cState = 0; cM = 1e-10; cPk = 0; cCool = 0; nRep = 0; std::fill (hpHist.begin(), hpHist.end(), 0.0); std::fill (lfHist.begin(), lfHist.end(), 0.0); clf1.reset(); clf2.reset();
             hissA = breathA = essA = plosA = roomA = 0.0;
             wS = wST = 0.0; wL = listen ? 1.0 : 0.0;
             bgr = egr = pgr = 0.0;
@@ -682,6 +685,8 @@ namespace exo
         {
             const double e = chp2.run (chp1.run (mono));
             const double a = std::abs (e);
+            hpHist[(size_t) (now & hpMask)] = e;
+            lfHist[(size_t) (now & hpMask)] = clf2.run (clf1.run (mono));
             const double Ka = vt != nullptr ? vt->clickK : 10.0;
             if (cState == 0)
             {
@@ -690,7 +695,7 @@ namespace exo
                 // (so the glottal pulses of voiced speech, which repeat, never count)
                 if (cCool == 0 && a > Ka * cM && a > kClickPeakK * Ka * cPk && a > kClickAbs)
                 {
-                    cState = 1; cStart = now - clkPre; cPeak = a; cMF = cM; cPkF = cPk; cBelow = 0;
+                    cState = 1; cStart = now - clkPre; cPeak = a; cPeakAt = now; cMF = cM; cPkF = cPk; cBelow = 0;
                 }
                 else
                 {
@@ -701,16 +706,27 @@ namespace exo
             }
             else
             {
-                cPeak = std::max (cPeak, a);
-                if (a < std::max (3.0 * cMF, 0.05 * cPeak)) ++cBelow; else cBelow = 0;
+                if (a > cPeak) { cPeak = a; cPeakAt = now; }
+                if (a < std::max ({ 3.0 * cMF, 0.05 * cPeak, 0.8 * cPkF })) ++cBelow; else cBelow = 0;   // back to the level around it (a voice's own pulses included)
                 if (cBelow >= 16)
                 {
                     const long long end = now - 16 + clkPost;
-                    const double ratio = std::min (cPeak / cMF, cPeak / (kClickPeakK * cPkF + 1e-30));
+                    // a voice's pulses repeat: a peak nearly as big one pitch period (2.5 to 12.5 ms) earlier means
+                    // this is the next pulse of a voice getting louder, not a click
+                    double prev = 0;
+                    for (long long q = cPeakAt - pulseMax; q <= cPeakAt - pulseMin; ++q) prev = std::max (prev, std::abs (hpHist[(size_t) (q & hpMask)]));
+                    // and a voice starting brings a big rise of its low band with it; a click is mostly high band
+                    double eHf = 0, eLf = 0, eLfBefore = 0;
+                    for (long long q = cStart; q < end; ++q) { const double h = hpHist[(size_t) (q & hpMask)], l = lfHist[(size_t) (q & hpMask)]; eHf += h * h; eLf += l * l; }
+                    for (long long q = cStart - pulseMax; q < cStart; ++q) { const double l = lfHist[(size_t) (q & hpMask)]; eLfBefore += l * l; }
+                    const double lenR = (double) std::max (1LL, end - cStart);
+                    const bool onset = eLf / lenR > 9.0 * eLfBefore / pulseMax && eLf > 2.0 * eHf;
+                    const bool pulse = cPeak < kPulseRatio * prev || onset;
+                    const double ratio = pulse ? 0.0 : std::min (cPeak / cMF, cPeak / (kClickPeakK * cPkF + 1e-30));
                     const double Kr = Ka * (1.5 - 0.6 * clickAmt);
                     const bool fix = clickAmt > 0.0 && ratio >= Kr && nRep < 8;
                     if (fix) { rep[nRep++] = { cStart, end, end + 28, cPeak }; repairsRecent += 1.0; }
-                    an.addEvent (kClicks, ! fix, (float) (20.0 * std::log10 (ratio)));
+                    if (! pulse) an.addEvent (kClicks, ! fix, (float) (20.0 * std::log10 (ratio)));
                     cState = 0; cCool = (int) (0.002 * sr);
                 }
                 else if (now - cStart > clkMaxLen + 16 + clkPre)
@@ -724,101 +740,102 @@ namespace exo
 
         struct Rep { long long a, b, at; double peak; };
 
-        // AR (order 24, least squares on the 10 ms before) and least-squares interpolation of the gap, in every channel
+        // Click repair, in every channel. In a pause: least-squares AR interpolation (LSAR) of the gap
+        // (AR order 24, least squares on the 10 ms before it). Over loud sound, where an AR guess can miss
+        // a glottal pulse, the click's band is cut instead: a zero-phase 3 kHz low-pass over the gap,
+        // faded in and out (the voice loses its top for about a millisecond).
+        static constexpr int kArOrder = 24;
+
+        // LSAR fill of sig[L .. L + len) from its surroundings; false = could not (caller falls back)
+        bool lsar (const double* sig, int L, int len, int tot, double* fill)
+        {
+            constexpr int P = kArOrder;
+            double* e = arB.data(); double* z = arE.data();
+            double phi[P + 1][P + 1];
+            for (int j = 0; j <= P; ++j) { double sum = 0; for (int n = P; n < L; ++n) sum += sig[n] * sig[n - j]; phi[0][j] = sum; }
+            for (int i = 1; i <= P; ++i)
+                for (int j = i; j <= P; ++j)
+                    phi[i][j] = phi[i - 1][j - 1] + sig[P - i] * sig[P - j] - sig[L - i] * sig[L - j];
+            double M[P][P], A[P + 1] = {}, y[P];
+            double tr = 0; for (int i = 1; i <= P; ++i) tr += phi[i][i];
+            if (! (tr > 1e-24)) return false;
+            const double reg = 1e-7 * tr / P;
+            for (int i = 0; i < P; ++i) for (int j = 0; j <= i; ++j) M[i][j] = phi[j + 1][i + 1] + (i == j ? reg : 0.0);
+            for (int i = 0; i < P; ++i)       // Cholesky, lower triangle in place
+                for (int j = 0; j <= i; ++j)
+                {
+                    double sum = M[i][j];
+                    for (int k = 0; k < j; ++k) sum -= M[i][k] * M[j][k];
+                    if (i == j) { if (! (sum > 0)) return false; M[i][i] = std::sqrt (sum); }
+                    else M[i][j] = sum / M[j][j];
+                }
+            for (int i = 0; i < P; ++i) { double sum = phi[0][i + 1]; for (int k = 0; k < i; ++k) sum -= M[i][k] * y[k]; y[i] = sum / M[i][i]; }
+            for (int i = P - 1; i >= 0; --i) { double sum = y[i]; for (int k = i + 1; k < P; ++k) sum -= M[k][i] * A[k + 1]; A[i + 1] = sum / M[i][i]; }
+            // the missing samples that make the prediction error over the gap (and P after it) smallest
+            double cf[P + 1]; cf[0] = 1.0; for (int j = 1; j <= P; ++j) cf[j] = -A[j];
+            double Rr[P + 1];
+            for (int d = 0; d <= P; ++d) { double sum = 0; for (int m = 0; m + d <= P; ++m) sum += cf[m] * cf[m + d]; Rr[d] = sum; }
+            for (int i = 0; i < tot; ++i) z[i] = (i >= L && i < L + len) ? 0.0 : sig[i];
+            for (int nn = L; nn < L + len + P && nn < tot; ++nn) { double sum = 0; for (int m = 0; m <= P; ++m) sum += cf[m] * z[nn - m]; e[nn] = sum; }
+            double* rhs = arRhs.data(); double* Lb = arBand.data();
+            for (int i = 0; i < len; ++i) { double sum = 0; for (int m = 0; m <= P && L + i + m < tot; ++m) sum += cf[m] * e[L + i + m]; rhs[i] = -sum; }
+            const double dreg = Rr[0] * 1e-9 + 1e-30;
+            auto LB = [&] (int i, int j) -> double& { return Lb[(size_t) i * (P + 1) + (size_t) (i - j)]; };
+            for (int i = 0; i < len; ++i)
+                for (int j = std::max (0, i - P); j <= i; ++j)
+                {
+                    double sum = Rr[i - j] + (i == j ? dreg : 0.0);
+                    for (int k = std::max (0, i - P); k < j; ++k) sum -= LB (i, k) * LB (j, k);
+                    if (i == j) { if (! (sum > 0)) return false; LB (i, i) = std::sqrt (sum); }
+                    else LB (i, j) = sum / LB (j, j);
+                }
+            for (int i = 0; i < len; ++i) { double sum = rhs[i]; for (int k = std::max (0, i - P); k < i; ++k) sum -= LB (i, k) * rhs[k]; rhs[i] = sum / LB (i, i); }
+            for (int i = len - 1; i >= 0; --i) { double sum = rhs[i]; for (int k = i + 1; k <= std::min (len - 1, i + P); ++k) sum -= LB (k, i) * rhs[k]; rhs[i] = sum / LB (i, i); }
+            for (int i = 0; i < len; ++i) fill[i] = rhs[i];
+            return true;
+        }
+
         void repair (const Rep& r)
         {
             const int len = (int) (r.b - r.a);
             if (len <= 0 || len > clkMaxLen + clkPre + clkPost || r.at - r.a >= LAc) return;
-            constexpr int P = 24;
-            const int L = arCtx, R = P + 4, tot = L + len + R;
-            if (tot > (int) arBuf.size()) return;
-            double* buf = arBuf.data(); double* f = arF.data(); double* b = arB.data();
+            const int L = arCtx, R = kArOrder + 4, tot = L + len + R;
+            if (tot + 80 > (int) arF.size()) return;
+            double* buf = arBuf.data(); double* lo = arF.data(); double* fill = arFill.data();
             for (int c = 0; c < nch; ++c)
             {
                 auto& rg = clk[c];
                 for (int i = 0; i < tot; ++i) buf[i] = rg[(size_t) ((r.a - L + i) & clkMask)];
-                // least squares (covariance method) on the left context, solved by Cholesky
                 double peakCtx = 0; for (int i = 0; i < L; ++i) peakCtx = std::max (peakCtx, std::abs (buf[i]));
                 for (int i = L + len; i < tot; ++i) peakCtx = std::max (peakCtx, std::abs (buf[i]));
+                const double lim2 = 2.0 * peakCtx + 1e-9;
                 const double x0 = buf[L - 1], x1 = buf[L + len];
-                auto linear = [&]
-                {
-                    for (int i = 0; i < len; ++i) rg[(size_t) ((r.a + i) & clkMask)] = x0 + (x1 - x0) * (i + 1) / (len + 1);
-                };
-                if (peakCtx < 1e-9) { linear(); continue; }
-                // over loud speech an AR guess can miss a glottal pulse: there the click's high band is
-                // cut instead (a zero-phase low-pass at 3 kHz over the gap, faded in and out)
                 double ctx = 0; for (int i = 0; i < L; ++i) ctx += buf[i] * buf[i];
                 ctx = std::sqrt (ctx / L);
-                if (ctx > 0.1 * r.peak)
+                if (ctx <= 0.1 * r.peak)
                 {
-                    // zero-phase 4th-order low-pass (forward, then backward over an odd reflection of the end)
-                    const int pad = 64, T = tot + pad, ramp = std::min (4, len / 4);
-                    for (int i = 0; i < tot; ++i) f[i] = buf[i];
-                    for (int k = 1; k <= pad; ++k) f[tot - 1 + k] = 2.0 * buf[tot - 1] - buf[std::max (0, tot - 1 - k)];
-                    Bq q1 = lpA, q2 = lpB;
-                    for (int i = 0; i < T; ++i) f[i] = q2.run (q1.run (f[i]));
-                    q1.reset(); q2.reset();
-                    for (int i = 0; i < 16; ++i) { q2.run (q1.run (f[T - 1])); }
-                    for (int i = T - 1; i >= 0; --i) f[i] = q2.run (q1.run (f[i]));
-                    for (int i = 0; i < len; ++i)
-                    {
-                        const int nn = L + i;
-                        const double w = i < ramp ? (i + 1.0) / (ramp + 1.0) : (i >= len - ramp ? (len - i) / (ramp + 1.0) : 1.0);
-                        rg[(size_t) ((r.a + i) & clkMask)] = buf[nn] + w * (f[nn] - buf[nn]);
-                    }
+                    // a pause: interpolate the whole signal
+                    if (! lsar (buf, L, len, tot, fill))
+                        for (int i = 0; i < len; ++i) fill[i] = x0 + (x1 - x0) * (i + 1) / (len + 1);
+                    for (int i = 0; i < len; ++i) rg[(size_t) ((r.a + i) & clkMask)] = std::clamp (fill[i], -lim2, lim2);
                     continue;
                 }
-                double phi[P + 1][P + 1];
-                for (int j = 0; j <= P; ++j) { double sum = 0; for (int n = P; n < L; ++n) sum += buf[n] * buf[n - j]; phi[0][j] = sum; }
-                for (int i = 1; i <= P; ++i)
-                    for (int j = i; j <= P; ++j)
-                        phi[i][j] = phi[i - 1][j - 1] + buf[P - i] * buf[P - j] - buf[L - i] * buf[L - j];
-                double M[P][P], A[P + 1] = {}, y[P];
-                double tr = 0; for (int i = 1; i <= P; ++i) tr += phi[i][i];
-                const double reg = 1e-7 * tr / P + 1e-30;
-                for (int i = 0; i < P; ++i) for (int j = 0; j <= i; ++j) M[i][j] = phi[j + 1][i + 1] + (i == j ? reg : 0.0);
-                bool ok = true;
-                for (int i = 0; i < P && ok; ++i)       // Cholesky, lower triangle in place
+                // loud: zero-phase low-pass (forward, then backward over an odd reflection of the end)
+                const int pad = 64, T = tot + pad, ramp = std::min (4, len / 4);
+                for (int i = 0; i < tot; ++i) lo[i] = buf[i];
+                for (int k = 1; k <= pad; ++k) lo[tot - 1 + k] = 2.0 * buf[tot - 1] - buf[std::max (0, tot - 1 - k)];
+                Bq q1 = lpA, q2 = lpB;
+                for (int i = 0; i < 64; ++i) q2.run (q1.run (2.0 * buf[0] - buf[std::min (tot - 1, 64 - i)]));   // settle on an odd reflection of the start
+                for (int i = 0; i < T; ++i) lo[i] = q2.run (q1.run (lo[i]));
+                q1.reset(); q2.reset();
+                for (int i = 0; i < 16; ++i) q2.run (q1.run (lo[T - 1]));
+                for (int i = T - 1; i >= 0; --i) lo[i] = q2.run (q1.run (lo[i]));
+                for (int i = 0; i < len; ++i)
                 {
-                    for (int j = 0; j <= i; ++j)
-                    {
-                        double sum = M[i][j];
-                        for (int k = 0; k < j; ++k) sum -= M[i][k] * M[j][k];
-                        if (i == j) { if (! (sum > 0)) { ok = false; break; } M[i][i] = std::sqrt (sum); }
-                        else M[i][j] = sum / M[j][j];
-                    }
+                    const int nn = L + i;
+                    const double w = i < ramp ? (i + 1.0) / (ramp + 1.0) : (i >= len - ramp ? (len - i) / (ramp + 1.0) : 1.0);
+                    rg[(size_t) ((r.a + i) & clkMask)] = std::clamp (buf[nn] + w * (lo[nn] - buf[nn]), -lim2, lim2);
                 }
-                if (! ok) { linear(); continue; }
-                for (int i = 0; i < P; ++i) { double sum = phi[0][i + 1]; for (int k = 0; k < i; ++k) sum -= M[i][k] * y[k]; y[i] = sum / M[i][i]; }
-                for (int i = P - 1; i >= 0; --i) { double sum = y[i]; for (int k = i + 1; k < P; ++k) sum -= M[k][i] * A[k + 1]; A[i + 1] = sum / M[i][i]; }
-                // least-squares AR interpolation (LSAR): the missing samples that make the
-                // prediction error over the gap (and P samples after it) smallest
-                double cf[P + 1]; cf[0] = 1.0; for (int j = 1; j <= P; ++j) cf[j] = -A[j];
-                double Rr[P + 1];
-                for (int d = 0; d <= P; ++d) { double sum = 0; for (int m = 0; m + d <= P; ++m) sum += cf[m] * cf[m + d]; Rr[d] = sum; }
-                for (int i = 0; i < len; ++i) f[L + i] = 0.0;
-                for (int i = 0; i < L; ++i) f[i] = buf[i];
-                for (int i = L + len; i < tot; ++i) f[i] = buf[i];
-                for (int nn = L; nn < L + len + P; ++nn) { double sum = 0; for (int m = 0; m <= P; ++m) sum += cf[m] * f[nn - m]; b[nn] = sum; }   // error with the gap at 0
-                double* rhs = arRhs.data(); double* Lb = arBand.data();
-                for (int i = 0; i < len; ++i) { double sum = 0; for (int m = 0; m <= P; ++m) sum += cf[m] * b[L + i + m]; rhs[i] = -sum; }
-                // banded Cholesky of the Toeplitz matrix R(|i - j|)
-                const double dreg = Rr[0] * 1e-9 + 1e-30;
-                auto LB = [&] (int i, int j) -> double& { return Lb[(size_t) i * (P + 1) + (size_t) (i - j)]; };
-                for (int i = 0; i < len && ok; ++i)
-                    for (int j = std::max (0, i - P); j <= i; ++j)
-                    {
-                        double sum = (i - j <= P ? Rr[i - j] : 0.0) + (i == j ? dreg : 0.0);
-                        for (int k = std::max (0, i - P); k < j; ++k) sum -= LB (i, k) * LB (j, k);
-                        if (i == j) { if (! (sum > 0)) { ok = false; break; } LB (i, i) = std::sqrt (sum); }
-                        else LB (i, j) = sum / LB (j, j);
-                    }
-                if (! ok) { linear(); continue; }
-                for (int i = 0; i < len; ++i) { double sum = rhs[i]; for (int k = std::max (0, i - P); k < i; ++k) sum -= LB (i, k) * rhs[k]; rhs[i] = sum / LB (i, i); }
-                for (int i = len - 1; i >= 0; --i) { double sum = rhs[i]; for (int k = i + 1; k <= std::min (len - 1, i + P); ++k) sum -= LB (k, i) * rhs[k]; rhs[i] = sum / LB (i, i); }
-                const double lim2 = 2.0 * peakCtx + 1e-9;
-                for (int i = 0; i < len; ++i) rg[(size_t) ((r.a + i) & clkMask)] = std::clamp (rhs[i], -lim2, lim2);
             }
         }
 
@@ -1353,9 +1370,10 @@ namespace exo
         static constexpr int kMsSubs = 8;
         int msSubFrames = 35, msCount = 0, msSlot = 0;
         static constexpr double kClickAbs = 5e-4;    // -66 dBFS: nothing quieter is a click
+        static constexpr double kPulseRatio = 2.0;   // a click is more than twice any peak one pitch period before it
         static constexpr double kClickPeakK = 0.22;  // x clickK: how far over the recent peaks (2.2 x for clickK 10)
         int arCtx = 480;                             // AR context: 10 ms
-        std::vector<double> arBuf, arF, arB, arRhs, arBand;
+        std::vector<double> arBuf, arF, arB, arE, arFill, arRhs, arBand;
         Bq lpA, lpB;
         static constexpr double kHumCbDb = 15.2;     // 10 log10 (100 Hz / 3 Hz)
 
@@ -1420,6 +1438,10 @@ namespace exo
         Bq chp1, chp2;
         int cState = 0, cBelow = 0, cCool = 0;
         long long cStart = 0;
+        std::vector<double> hpHist, lfHist;
+        Bq clf1, clf2;
+        int hpMask = 1023, pulseMin = 120, pulseMax = 600;
+        long long cPeakAt = 0;
         double cM = 1e-10, cMF = 0, cPeak = 0, cMc = 0.004, repairsRecent = 0, cPk = 0, cPkF = 0, cPkDecay = 0.999;
         Rep rep[8];
         int nRep = 0;
