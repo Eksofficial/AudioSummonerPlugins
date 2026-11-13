@@ -326,10 +326,13 @@ static void printHeard (const View& v)
 }
 
 //==============================================================================
-int main()
+int main (int argc, char** argv)
 {
-    printf ("Exorcist offline test\n");
-    const Take tk = makeVoice (24.0, 125.0, 7);
+    // optional: t_exo <seed> <f0> renders another voice (the defaults are the reported run)
+    const uint32_t seed = argc > 1 ? (uint32_t) std::atoi (argv[1]) : 7u;
+    const double f0 = argc > 2 ? std::atof (argv[2]) : 125.0;
+    printf ("Exorcist offline test (voice seed %u, f0 %.0f Hz)\n", seed, f0);
+    const Take tk = makeVoice (24.0, f0, seed);
     const long n = (long) tk.x.size();
     printf ("  voice: %.1f s, %d syllables, %d phrase gaps, vowel rms %.1f dBFS\n", n / SR, (int) tk.syl.size(), (int) tk.gaps.size(), db (tk.vowelRms));
     Sig clean = tk.x; addWhite (clean, -80.0, 11);
