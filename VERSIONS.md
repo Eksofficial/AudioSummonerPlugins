@@ -52,7 +52,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Wayfarer | 1.4.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.6.2 |
+| | | Quarrel | 1.7.0 |
 | | | Plate | 1.5.2 |
 | | | Undercroft | 1.5.0 |
 | | | Conflux | 1.11.2 |
@@ -65,6 +65,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Quarrel 1.7.0: richer flybys and impacts (2026-11-13, not built or auditioned yet)
+- **Flybys**: the whistle of an arrow, bolt, spear and star is now turbulent (its pitch wanders a little, its level flutters in gusts, it has an overtone, and it lifts with the speed) instead of a steady sine; arrows and bolts get a fast shallow fletching buzz; a bullet gets a thin falling zip riding on its hiss. Spell Bolt, Axe and Fireball keep their old voices.
+- **Impacts**: an arrow, bolt or spear that sticks in wood, flesh or a shield keeps vibrating (a clamped beam: modes at 1, 6.3 and 17.5 times the first, 0.35 s long); stone, wood, ground and metal throw chips and grit a moment later (3 to 9 short ticks over up to 0.45 s); flesh gets a squelch of two short low modes. The impact voice holds 32 modes (was 16).
+- Offline `t_qrl.cpp` still passes (every preset in every output mode, triggers, Doppler, crack, export; 1.7 % of real time for 6 shots in 7.1, peak 0.89, unchanged for the loudest shot). The change is in how it sounds, so please audition arrows into wood and flesh, bullets, and stone chips and tell me which of them are better or worse.
 
 ### Wayfarer 1.4.0: six footwear that really differ (2026-11-13, not built or auditioned yet)
 - The six footwear were too alike (the same click and knock at slightly different pitches). The base table is spread much further apart and every footwear now has its own extra layer: **Barefoot** (a soft skin slap and the toes patting down, almost no click), **Soft Boot** (a dull felt scuff and now and then a cloth rustle), **Leather Boot** (a hard heel crack, the sole creasing on the toe), **Hobnail** (more and brighter nail ticks, nails scraping off the toe, a heavy chink), **Sandal** (the flap: the sole slaps back against the foot 70 to 130 ms later), **Plate Armour** (a deep gong, a longer rattle). Surfaces, gaits, presets and the engine's other layers are unchanged, so every preset still works but the shoes sound different.

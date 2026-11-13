@@ -24,7 +24,7 @@ namespace qrl
     class Dsp
     {
     public:
-        static constexpr int kProj = 6, kImp = 8, kModes = 16;
+        static constexpr int kProj = 6, kImp = 8, kModes = 32;
 
         struct View
         {
@@ -177,7 +177,7 @@ namespace qrl
             bool impacted = false, cracked = false;
             int ctlCount = 0;
             unsigned impactSeed = 1u;
-            double hissLp2 = 0.0;
+            double hissLp2 = 0.0, turb = 0.0, turbLp = 0.0, drift = 0.0, flutterPh = 0.0, zipPh = 0.0;
             sk::Ring ring;
             sk::Biquad bp;
             sk::Pan pan, panT;
@@ -307,7 +307,11 @@ namespace qrl
                 double sum = p.bp.process (n) * td.body * 2.2 + (n - p.hissLp) * td.hiss * 0.6;
                 if (td.tone > 0.0)
                 {
-                    const double f = td.toneHz * p.sizeK * p.f0 * (1.0 + 0.04 * std::sin (p.spinPh * 0.5));
+                    // 1.4: the whistle of air over a shaft is turbulent: its pitch wanders a little and its level flutters
+                    // (the wake sheds in gusts), it has an overtone, and it lifts with the speed. Spell keeps its own tone.
+                    p.drift += (rng.bip() - p.drift) * 0.0008; p.turb += (rng.bip() - p.turb) * 0.004; p.turbLp += (p.turb - p.turbLp) * 0.02;
+                    const double wob = 1.0 + 0.04 * std::sin (p.spinPh * 0.5) + 0.03 * p.drift * (p.type == jSpell ? 0.0 : 1.0);
+                    const double f = td.toneHz * p.sizeK * p.f0 * wob * (p.type == jSpell ? 1.0 : (0.85 + 0.15 * clampd (p.speed / 70.0, 0.4, 3.0)));
                     p.ph += f * dt; p.ph -= std::floor (p.ph);
                     double tone = std::sin (sk::twoPi * p.ph);
                     if (p.type == jSpell)
@@ -315,7 +319,25 @@ namespace qrl
                         p.ph2 += f * 1.5 * dt; p.ph2 -= std::floor (p.ph2);
                         tone = 0.6 * tone + 0.4 * std::sin (sk::twoPi * p.ph2 + 2.0 * std::sin (sk::twoPi * p.ph * 0.5));
                     }
+                    else
+                    {
+                        tone += 0.3 * std::sin (2.0 * sk::twoPi * p.ph + 0.7);
+                        tone *= clampd (0.85 + 24.0 * p.turbLp, 0.3, 1.4);   // (turbLp is small: about +-0.015)
+                    }
                     sum += tone * td.tone;
+                }
+                // 1.4: the fletching of an arrow or bolt flutters (a fast, shallow buzz at the spin rate's multiple)
+                if (p.type == jArrow || p.type == jBolt)
+                {
+                    p.flutterPh += sk::twoPi * (60.0 + 40.0 * p.spin) * dt; if (p.flutterPh > sk::twoPi) p.flutterPh -= sk::twoPi;
+                    sum *= 1.0 + 0.18 * std::sin (p.flutterPh);
+                }
+                // 1.4: a bullet's zip: a thin falling chirp riding on the hiss as it passes
+                if (p.type == jBullet)
+                {
+                    const double uu = clampd (p.t / p.T, 0.0, 1.0);
+                    p.zipPh += sk::twoPi * (4200.0 * p.sizeK * (1.0 - 0.55 * uu)) * dt; if (p.zipPh > sk::twoPi) p.zipPh -= sk::twoPi;
+                    sum += std::sin (p.zipPh) * 0.22 * (0.4 + 0.6 * std::sin (3.14159265 * uu));
                 }
                 if (td.roar > 0.0)
                 {
@@ -409,6 +431,27 @@ namespace qrl
                     for (int b = 0; b < 5; ++b) addMode (i, (400.0 + 1400.0 * rng.uni()) * fk, 0.03 + 0.05 * rng.uni(), 0.3 + 0.3 * rng.uni(), (int) ((0.005 + 0.18 * rng.uni()) * sr), ringK);
                     i.nLp = 4000; i.nAmp = 0.8; i.nDec = 0.14; i.nSweep = 0.99985; i.tF = 160; i.tFk = 0.9996; i.tAmp = 0.6; i.tDec = 0.05; break;
                 default:      m (140, 0.10, 0.3); i.nLp = 900; i.nAmp = 1.0; i.nDec = 0.08; i.tF = 60; i.tFk = 0.99985; i.tAmp = 1.0; i.tDec = 0.12; break;
+            }
+            // 1.4: more to an impact than one knock. A shaft that sticks in wood, flesh or a shield keeps vibrating (a beam: its
+            // second mode is 6.3 times the first); stone, wood and ground throw chips and grit a moment later; flesh squelches.
+            {
+                const bool shaft = p.type == jArrow || p.type == jBolt || p.type == jSpear;
+                if (shaft && (mat == iWood || mat == iFlesh || mat == iShield))
+                {
+                    const double f1 = (mat == iFlesh ? 95.0 : 150.0) * fk * (p.type == jSpear ? 0.6 : 1.0) * (1.0 + 0.15 * rng.bip());
+                    addMode (i, f1, 0.35, 0.55, (int) (0.004 * sr), ringK);
+                    addMode (i, f1 * 6.27, 0.12, 0.25, (int) (0.004 * sr), ringK);
+                    addMode (i, f1 * 17.5, 0.04, 0.1, (int) (0.004 * sr), ringK);
+                }
+                const int chips = mat == iStone ? 7 : (mat == iWood ? 4 : (mat == iGround ? 9 : (mat == iMetal ? 3 : 0)));
+                for (int c = 0; c < chips; ++c)
+                    addMode (i, (mat == iGround ? 900.0 + 2500.0 * rng.uni() : 2200.0 + 7000.0 * rng.uni()) * fk, 0.004 + 0.006 * rng.uni(), 0.18 + 0.3 * rng.uni(),
+                             (int) ((0.012 + (mat == iGround ? 0.45 : 0.25) * rng.uni()) * sr), 1.0);
+                if (mat == iFlesh)
+                {
+                    addMode (i, (240.0 + 220.0 * rng.uni()) * fk, 0.03, 0.4, (int) ((0.008 + 0.03 * rng.uni()) * sr), 1.0);
+                    addMode (i, (130.0 + 80.0 * rng.uni()) * fk, 0.05, 0.35, (int) ((0.02 + 0.05 * rng.uni()) * sr), 1.0);
+                }
             }
             i.nDec = std::exp (-1.0 / (std::max (0.002, i.nDec * ringK) * sr));
             i.tDec = std::exp (-1.0 / (std::max (0.002, i.tDec * ringK) * sr));
