@@ -51,6 +51,8 @@ namespace ucr
             decStep = std::exp (-1.0 / (0.07 * sr));
             decTick = std::exp (-1.0 / (0.006 * sr));
             decThud = std::exp (-1.0 / (0.22 * sr));
+            inRing.init ((int) (0.2 * sr) + 64); revRing.init ((int) (4.2 * sr)); warpRing.init ((int) (0.2 * sr) + 64);
+            for (auto& g : gh) g.setWindow (0.06 * sr);
             reset();
             rebuildPans();
         }
@@ -70,6 +72,10 @@ namespace ucr
             lastAge = 99.0; lastKind = -1; happenings = 0; nearEff = 0.0;
             reseed();
             slipLpHz = 18000.0;
+            swG = 1.0; swTgt = 1.0; swPhase = 0; swPending = -1; hbNow = 1.0;
+            inRing.clear(); revRing.clear(); warpRing.clear();
+            warpPh = warpPh2 = 0.0; ghPh = 0.0; stuckT = 0.0; stuckHold = 3.0; stuckNow = 0.0;
+            for (auto& g : gh) g.phi = 0.0;
         }
 
         int getLatencySamples() const { return limiter.latency(); }
@@ -96,6 +102,8 @@ namespace ucr
             lastAge += 1.0 / sr;
 
             wetGate += (gateT - wetGate) * 0.0015;
+            swG += (swTgt - swG) * (swTgt < swG ? 0.006 : 0.0008);
+            hbNow += (hallBoost - hbNow) * 0.002;   // the hall ducks while a chamber changes, so nothing clicks
             slipG += (slipGT - slipG) * 0.01;
 
             // your sound through the slip's low-pass
@@ -147,10 +155,45 @@ namespace ucr
             }
 
             // the hall: your sound, the presences, a little of the drone
-            const double fin = (0.5 * (dL + dR) * 1.8 + evSend * 1.4 + 0.5 * (aL + aR) * 0.6) * wetGate;
+            // the weird ones: all zero leaves the feed exactly your sound
+            const double inM = 0.5 * (dL + dR);
+            double feedIn = inM, extra = 0.0;
+            inRing.push (inM); revRing.push (inM); warpRing.push (inM);
+            if (warpAmt > 0.001 || ghostAmt > 0.001 || backAmt > 0.001)
+            {
+                if (warpAmt > 0.001)
+                {
+                    warpPh += 0.11 / sr; warpPh -= std::floor (warpPh);
+                    warpPh2 += 0.37 / sr; warpPh2 -= std::floor (warpPh2);
+                    const double dly = (0.03 + warpAmt * (0.028 * std::sin (sk::twoPi * warpPh) + 0.014 * std::sin (sk::twoPi * warpPh2) + 0.04)) * sr;
+                    warpD += (dly - warpD) * 0.0005;
+                    feedIn = warpRing.read (warpD);
+                }
+                if (ghostAmt > 0.001)
+                {
+                    ghPh += 0.23 / sr; ghPh -= std::floor (ghPh);
+                    gh[0].setCents (700.0 + 24.0 * std::sin (sk::twoPi * ghPh));
+                    gh[1].setCents (-1200.0 + 38.0 * std::sin (sk::twoPi * (ghPh * 0.7 + 0.3)));
+                    extra += (gh[0].process (inRing, 1.0) * 0.8 + gh[1].process (inRing, 1.0 + 0.011 * sr) * 0.9) * ghostAmt * 0.9;
+                }
+                if (backAmt > 0.001)
+                {
+                    // two heads reading backwards through the last 2 s, each under its own window
+                    revPh += 1.0 / (1.5 * sr); revPh -= std::floor (revPh);
+                    double rv = 0.0;
+                    for (int h = 0; h < 2; ++h)
+                    {
+                        double ph = revPh + 0.5 * h; ph -= std::floor (ph);
+                        const double w = std::sin (sk::pi * ph);
+                        rv += revRing.read (64.0 + 2.0 * 1.5 * sr * ph) * w * w;
+                    }
+                    extra += rv * backAmt * 1.2;
+                }
+            }
+            const double fin = ((feedIn + extra) * 1.8 + evSend * 1.4 + 0.5 * (aL + aR) * 0.6) * wetGate;
             double ro[8], rl = 0.0, rr = 0.0;
             fdn.processMulti (fin, ro, rl, rr);
-            const double ho = hallOut * hallBoost;
+            const double ho = hallOut * hbNow * swG;
             spatial.reverb (bus, ro, rl * ho, rr * ho);
 
             bus.dryL += dL * dryG;
@@ -332,11 +375,36 @@ namespace ucr
         {
             applied = c;
             const auto& d = chamberDef (c);
-            const double dim = prm[pDim] * 0.01, w = prm[pWrong] * 0.01;
-            fdn.set (d.size, d.rt, d.damp * std::pow (0.25, dim), 1.0 + 6.0 * w);
+            const double dim = dimS, w = wrongS;   // (smoothed in control(): the hall's damping and wobble never jump)
+            fdn.set (d.size, d.rt * (1.0 + 7.0 * stuckNow * stuckAmt) + 24.0 * stuckNow * stuckAmt, d.damp * std::pow (0.25, dim), 1.0 + 6.0 * w + 3.0 * warpAmt);
             droneHz = d.hz;
             droneC = sk::lpCoef (d.bright * (1.3 - 0.8 * dim), sr);
             humG = d.hum;
+        }
+
+        // A chamber change: the hall output ducks (about 10 ms), the chamber is swapped while it is silent, and it comes back.
+        void queueChamber (int c) { swPending = c; swPhase = 1; swTgt = 0.0; }
+        void runSwitch()
+        {
+            if (swPhase == 1 && swG < 0.003) { applyChamber (swPending); fdn.reset(); swPhase = 2; swTgt = 1.0; }
+            else if (swPhase == 2 && swG > 0.97) swPhase = 0;
+        }
+
+        // Stuck: now and then the tail refuses to die for a few seconds (reverb time goes up), then lets go.
+        void runStuck (double dt)
+        {
+            if (stuckAmt <= 0.001) { stuckNow += (0.0 - stuckNow) * 0.05; stuckT = 0.0; }
+            else
+            {
+                stuckHold -= dt;
+                if (stuckT > 0.0) { stuckT -= dt; stuckNow += (1.0 - stuckNow) * 0.02; }
+                else { stuckNow += (0.0 - stuckNow) * 0.02; }
+                if (stuckT <= 0.0 && stuckHold <= 0.0)
+                {
+                    if (rng.uni() < 0.35 + 0.6 * stuckAmt) { stuckT = 1.2 + 2.6 * rng.uni() * (0.5 + stuckAmt); stuckHold = 2.0 + 3.0 * rng.uni(); }
+                    else stuckHold = 1.0 + 2.0 * rng.uni();
+                }
+            }
         }
 
         void control()
@@ -345,6 +413,8 @@ namespace ucr
             const double dt = (double) kCtl / sr;
             const int here = (int) std::lround (P (pChamber)), dest = (int) std::lround (P (pSlipTo));
             const double w = P (pWrong) * 0.01;
+            if (applied < 0) { dimS = P (pDim) * 0.01; wrongS = w; }
+            else { dimS += (P (pDim) * 0.01 - dimS) * 0.006; wrongS += (w - wrongS) * 0.006; }
 
             // the slip
             const bool want = P (pSlip) > 0.5;
@@ -365,8 +435,8 @@ namespace ucr
                     if (! popDone)
                     {
                         popDone = true; there = goingThere;
-                        applyChamber (there ? dest : here);
-                        fdn.reset(); popEnv = 1.0; popPh = 0.0;
+                        queueChamber (there ? dest : here);   // (the hall ducks, changes, and comes back: no reset, so no click)
+                        popEnv = 1.0; popPh = 0.0;
                         popDec = std::exp (-1.0 / (0.04 * sr));
                     }
                     lpHz = 160.0; slipGT = 0.0; pressure = 1.0 - 0.5 * (u - 0.45) / 0.07;
@@ -383,16 +453,20 @@ namespace ucr
             {
                 slipGT = 1.0; pressure = 0.0; hallBoost = 1.0;
                 const int want2 = there ? dest : here;
-                if (want2 != applied) applyChamber (want2);
+                if (applied < 0) applyChamber (want2);
+                else if (want2 != applied && swPhase == 0) queueChamber (want2);
             }
             slipLpHz = lpHz;
             for (auto& b : slipBq) b.lowpass (sr, lpHz, 0.8);
             slipC = sk::lpCoef (lpHz, sr);
 
             // keep the hall tracking Dim and Wrongness
-            if (applied >= 0 && ! slipping) applyChamber (applied);
+            if (applied >= 0 && ! slipping && swPhase == 0) applyChamber (applied);
+            runSwitch();
 
             hallOut = P (pHall) * 0.01 * 1.1;
+            ghostAmt = P (pGhosts) * 0.01; backAmt = P (pBack) * 0.01; warpAmt = P (pWarp) * 0.01; stuckAmt = P (pStuck) * 0.01;
+            runStuck (dt);
             dryG = P (pDry) * 0.01;
             droneG = 0.0;   // no generated sounds: this is only a place for your sound
             beatRatio = 0.006 + 0.03 * w + 0.008 * std::sin (clock * 0.21);
@@ -469,5 +543,13 @@ namespace ucr
         double dph[10] {}, brown = 0.0, brownLp = 0.0, droneLpL = 0.0, droneLpR = 0.0;
         double droneHz = 49.0, droneC = 0.05, humG = 0.4, droneG = 0.0, beatRatio = 0.01, beatAmt = 0.1, driftNow = 1.0;
         double hallOut = 0.6, dryG = 1.0, outGain = 0.8, outLvl = 0.0;
+        // 1.5: click-free chamber changes and the weird ones
+        double swG = 1.0, swTgt = 1.0, hbNow = 1.0, dimS = 0.4, wrongS = 0.15;
+        int swPhase = 0, swPending = -1;
+        sk::Ring inRing, revRing, warpRing;
+        sk::Shifter gh[2];
+        double ghostAmt = 0.0, backAmt = 0.0, warpAmt = 0.0, stuckAmt = 0.0;
+        double warpPh = 0.0, warpPh2 = 0.0, warpD = 0.0, ghPh = 0.0, revPh = 0.0;
+        double stuckT = 0.0, stuckHold = 3.0, stuckNow = 0.0;
     };
 }

@@ -198,9 +198,11 @@ UndercroftEditor::UndercroftEditor (UndercroftProcessor& p)
 {
     setStage (stage);
 
-    static const struct { int param; const char* label; } dials[4] = {
-        { pHall, "Hall" }, { pDim, "Dim" }, { pWrong, "Wrongness" }, { pDry, "Dry" } };
+    static const struct { int param; const char* label; } dials[8] = {
+        { pHall, "Hall" }, { pDim, "Dim" }, { pWrong, "Wrongness" }, { pDry, "Dry" },
+        { pGhosts, "Ghost Choir" }, { pBack, "Backwards" }, { pWarp, "Warp" }, { pStuck, "Stuck" } };
     for (int i = 0; i < 4; ++i) nodes9[(size_t) i] = node (dials[i].param, dials[i].label, 90.0f * (float) i);
+    for (int i = 4; i < 8; ++i) nodes9[(size_t) i] = node (dials[i].param, dials[i].label, 45.0f + 90.0f * (float) (i - 4));   // 1.5: the weird ones, between the first four
 
     slipButton = button ("SLIP", [this] { toggleSlip(); });
     slipButton->setTooltip ("Slip through the floor into the Slip To chamber, and press again to slip back (double-click the circle too).");

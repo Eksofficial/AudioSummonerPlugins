@@ -54,7 +54,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.6.2 |
 | | | Plate | 1.5.2 |
-| | | Undercroft | 1.4.2 |
+| | | Undercroft | 1.5.0 |
 | | | Conflux | 1.11.2 |
 | | | Vessel | 1.4.2 |
 | DownmixCheck | 1.2.3 | Behemoth | 1.8.4 |
@@ -65,6 +65,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Undercroft 1.5.0: no more clicks, and four weird controls (2026-11-13, not built or seen)
+- **Clicks fixed** (found with `tests/t_ucr_click.cpp`, which measures spikes in the second difference of the output): changing Chamber, a Slip, and moving Dim / Wrongness used to click (the worst spike was about 160 times the steady sound for a chamber change, 115 for a slip). Causes: the hall's lines were re-timed while still sounding, the slip's pop reset the hall while its output was still audible, the slip's hall boost stepped, and Dim / Wrongness stepped the hall every few milliseconds. Now the hall ducks (about 20 ms), is changed and cleared while silent, and comes back; the boost and Dim / Wrongness are smoothed. The worst spike is now about 6 times the steady sound for a chamber change and 2 for a slip (inaudible).
+- **Four new controls** (all 0 by default, so the old sound stays; sessions made before still open): **Ghost Choir** (two ghosts of your sound, a fifth up and an octave down, drifting out of tune, sung into the walls), **Backwards** (your sound returns backwards as swells before the echo), **Warp** (your sound bends and drifts in pitch on its way into the hall, and the wobble grows), **Stuck** (the tail sometimes refuses to die for a few seconds, then lets go). Six new presets: Ghost Nave, Backwards Crypt, Warped Cistern, Stuck in the Between, Choir in the Walls, Everything Is Wrong. The editor puts the four dials on the ring between the first four.
+- Offline: every chamber and preset finite and bounded, each new control changes the sound and is finite at 100, everything at 100 with chambers changing stays under 1.2, repeatable. Editor not compiled (no JUCE here).
 
 ### Conjure 1.10.5, patch: audition notes wait for the change (2026-11-13, not built or seen)
 - Choosing an event or preset, evolving, a Rune and the other buttons that play a note used to start the note in the same moment as the change, so a hit could play the OLD sound. The editor now starts the audition note 90 ms later (and the layer audition too), after the change has reached the engine. Editor only; the engine is unchanged.
