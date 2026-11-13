@@ -351,12 +351,13 @@ namespace wyf
             static const Shoe k[kNumFootwear] =
             {
                 //  f0     f1    q    ms   amt   kHz  kMs  kAmt   lp    creak squeak bright
-                {  900, 1800, 1.0, 5.0, 0.40, 140, 14, 0.50, 2800, 0.00, 0.06, 0.35, false, false, false },   // Barefoot
-                { 1000, 2400, 1.2, 4.0, 0.55, 220, 20, 0.50, 4500, 0.12, 0.10, 0.55, false, false, false },   // Soft Boot
-                { 1800, 3800, 1.5, 3.0, 1.00, 420, 28, 0.60, 9000, 0.25, 0.22, 0.90, false, false, false },   // Leather Boot
-                { 1800, 4200, 1.5, 2.5, 0.90, 450, 30, 0.50, 11000, 0.15, 0.10, 1.00, true,  false, false },  // Hobnail
-                { 2200, 5000, 1.0, 2.5, 0.85, 300, 12, 0.45, 12000, 0.00, 0.10, 0.75, false, true,  false },  // Sandal
-                { 1300, 2800, 1.3, 4.0, 0.60, 250, 35, 0.60, 7000, 0.20, 0.15, 0.80, false, false, true  },   // Plate Armour
+                //  1.4: spread much further apart; each one also has its own extra layer (see footwearExtra)
+                {  500, 1100, 0.8, 6.0, 0.12, 120, 16, 0.25, 2000, 0.00, 0.03, 0.25, false, false, false },   // Barefoot: skin, no click
+                {  650, 1500, 0.9, 5.0, 0.40, 190, 22, 0.55, 2800, 0.10, 0.06, 0.45, false, false, false },   // Soft Boot: felt and cloth
+                { 2200, 4200, 1.8, 2.5, 1.00, 480, 26, 0.55, 9500, 0.30, 0.25, 0.95, false, false, false },   // Leather Boot: hard heel crack
+                { 2000, 4800, 1.6, 2.2, 0.45, 520, 34, 0.55, 12000, 0.10, 0.08, 1.00, true,  false, false },  // Hobnail: nails and chink
+                { 1500, 3000, 1.0, 3.0, 0.60, 260, 12, 0.35, 8000, 0.00, 0.08, 0.70, false, true,  false },  // Sandal: flap
+                { 1000, 2200, 1.2, 4.0, 0.50, 210, 42, 0.60, 6500, 0.15, 0.12, 0.75, false, false, true  },   // Plate Armour: gong and rattle
             };
             return k[s];
         }
@@ -687,11 +688,11 @@ namespace wyf
             // hobnails: a few bright ticks, hard ground rings them
             if (H.nails)
             {
-                const int k = 3 + rng.below (4);
+                const int k = 5 + rng.below (5);
                 for (int i = 0; i < k; ++i)
                 {
                     const double f[1] = { rng.range (3500.0, 7000.0) }, d[1] = { rng.range (0.004, 0.009) }, g[1] = { 1.0 };
-                    modalV (voices, delay + (int) (rng.uni() * 0.009 * sr), lane, a * 0.25 * shoeAmt * (S.loose ? 0.3 : 1.0), 1, f, d, g, 9000.0);
+                    modalV (voices, delay + (int) (rng.uni() * 0.009 * sr), lane, a * 0.38 * shoeAmt * (S.loose ? 0.7 : 1.0), 1, f, d, g, 9000.0);
                 }
             }
             // plate armour: a clank and a little jingle
@@ -715,6 +716,52 @@ namespace wyf
                     }
                     // the plates shifting on the straps
                     noiseV (voices, rng.range (1500.0, 4000.0), 1.2, 0.03, 0.003, 0.12, a * 0.06 * shoeAmt, delay + (int) (rng.range (0.0, 0.05) * sr), lane);
+                }
+            }
+            footwearExtra (heel, delay, a, pitch, lane);
+        }
+
+        // 1.4: what makes each footwear itself (the click and knock above are only the base).
+        void footwearExtra (bool heel, int delay, double a, double pitch, int lane)
+        {
+            const Surf& S = surf();
+            const double hard = S.loose ? 0.4 : 1.0;
+            switch (footwear)
+            {
+                case fBarefoot:   // skin: a soft slap, and the toes patting down
+                    noiseV (voices, rng.range (500.0, 1100.0), 0.7, heel ? 0.012 : 0.009, 0.0006, 0.06, a * 0.55 * shoeAmt * (S.loose ? 0.6 : 1.0), delay, lane);
+                    if (! heel) noiseV (voices, rng.range (1800.0, 3200.0), 0.9, 0.006, 0.0004, 0.03, a * 0.12 * shoeAmt, delay + (int) (rng.range (0.004, 0.012) * sr), lane);
+                    break;
+                case fSoft:       // felt and cloth: a dull scuff, now and then a rustle after the step
+                    noiseV (voices, rng.range (350.0, 800.0), 0.8, 0.02, 0.002, 0.07, a * 0.35 * shoeAmt, delay, lane);
+                    if (rng.chance (0.5)) noiseV (voices, rng.range (3000.0, 6000.0), 0.6, 0.05, 0.01, 0.15, a * 0.05 * shoeAmt, delay + (int) (rng.range (0.03, 0.1) * sr), lane);
+                    break;
+                case fLeather:    // a hard heel crack; the sole creases on the toe
+                    if (heel) noiseV (voices, rng.range (3200.0, 5200.0), 2.0, 0.0012, 0.00005, 0.006, a * 0.9 * shoeAmt * (S.loose ? 0.8 : 1.0), delay, lane);
+                    else      noiseV (voices, rng.range (1200.0, 2200.0), 1.2, 0.01, 0.0004, 0.05, a * 0.25 * shoeAmt, delay + (int) (rng.range (0.0, 0.012) * sr), lane);
+                    break;
+                case fHobnail:    // nails scraping off the toe, and a heavy chink
+                {
+                    if (! heel) noiseV (voices, rng.range (4000.0, 8000.0), 2.5, 0.02, 0.001, 0.07, a * 0.18 * shoeAmt * hard, delay + (int) (rng.range (0.01, 0.04) * sr), lane);
+                    const double f[2] = { rng.range (900.0, 1400.0), rng.range (2100.0, 3200.0) }, d[2] = { 0.05, 0.035 }, g[2] = { 1.0, 0.6 };
+                    modalV (voices, delay, lane, a * 0.34 * shoeAmt * (S.loose ? 0.7 : 1.0), 2, f, d, g, 6000.0);
+                    break;
+                }
+                case fSandal:     // the flap: the sole slaps back against the foot a moment later
+                {
+                    const int fl = delay + (int) (rng.range (0.07, 0.13) * sr);
+                    noiseV (voices, rng.range (1400.0, 2600.0), 0.9, 0.014, 0.0004, 0.06, a * 1.0 * shoeAmt, fl, lane);
+                    noiseV (voices, rng.range (600.0, 1100.0), 0.8, 0.025, 0.001, 0.08, a * 0.6 * shoeAmt, fl, lane);
+                    break;
+                }
+                default:          // plate armour: a deep gong of the breastplate and a longer rattle
+                {
+                    const double f[3] = { rng.range (170.0, 260.0) * pitch, rng.range (330.0, 480.0) * pitch, rng.range (620.0, 900.0) * pitch }, d[3] = { 0.3, 0.2, 0.14 }, g[3] = { 1.0, 0.7, 0.5 };
+                    modalV (voices, delay, lane, a * 0.12 * shoeAmt * (S.loose ? 0.6 : 1.0), 3, f, d, g, 2500.0);
+                    const int nr = 4 + rng.below (6);
+                    for (int i = 0; i < nr; ++i)
+                        noiseV (voices, rng.range (2500.0, 6500.0), 2.0, 0.015, 0.0008, 0.05, a * rng.range (0.02, 0.05) * shoeAmt, delay + (int) (rng.range (0.02, 0.3) * sr), lane);
+                    break;
                 }
             }
         }

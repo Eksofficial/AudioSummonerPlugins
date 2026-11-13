@@ -49,7 +49,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Farcall | 1.7.3 |
 | | | Penrose | 1.4.2 |
 | | | Changeling | 1.5.2 |
-| | | Wayfarer | 1.3.3 |
+| | | Wayfarer | 1.4.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.6.2 |
@@ -65,6 +65,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.10.5 | | |
 
 ## Changelog
+
+### Wayfarer 1.4.0: six footwear that really differ (2026-11-13, not built or auditioned yet)
+- The six footwear were too alike (the same click and knock at slightly different pitches). The base table is spread much further apart and every footwear now has its own extra layer: **Barefoot** (a soft skin slap and the toes patting down, almost no click), **Soft Boot** (a dull felt scuff and now and then a cloth rustle), **Leather Boot** (a hard heel crack, the sole creasing on the toe), **Hobnail** (more and brighter nail ticks, nails scraping off the toe, a heavy chink), **Sandal** (the flap: the sole slaps back against the foot 70 to 130 ms later), **Plate Armour** (a deep gong, a longer rattle). Surfaces, gaits, presets and the engine's other layers are unchanged, so every preset still works but the shoes sound different.
+- New offline test `tests/t_footwear.cpp`: same surface, gait and seed, each footwear's octave-band shape and hit shape compared in pairs. The closest pair was 3.3 on wood and 1.6 on dirt before; now 5.8 and 3.6. `t_wayfarer.cpp` still passes (worst CPU 5 % of a core). Not auditioned: please listen and tell me which pairs still feel alike.
 
 ### Ouroboros 1.7.0: Climb replaced by Breathe and Ghost (2026-11-13, not built or seen)
 - **Climb** (the Shepard rise) and **Reach** are gone. In their place: **Breathe** (0 to 100 %): the loop sways like something alive, a slow swell of pitch and time with exactly one breath per pass (up to 35 ms), so it still joins perfectly; **Ghost** (0 to 100 %): a second copy half a loop away is mixed in, so the join is never alone. Both are applied to the finished loop and are periodic in the loop length, so the join stays a join. 0 and 0 give exactly the old plain loop (bit-identical).
