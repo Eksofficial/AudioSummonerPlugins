@@ -1,6 +1,6 @@
 name: Build Alternative
 
-# Alternative (Conflux, the modular ritual host; Vessel, the liquid EQ and dynamics; Exorcist, recorded-voice cleanup). Builds only when you ask: Actions tab >
+# Alternative (Conflux, the modular ritual host; Vessel, the liquid EQ and dynamics; Exorcist, recorded-voice cleanup; Herald, the dialogue rider). Builds only when you ask: Actions tab >
 # "Build Alternative" > Run workflow, tick the plugins you want (Windows always
 # builds), and optionally macOS / Linux. Each ticked plugin is its own job with
 # its own download.
@@ -18,6 +18,10 @@ on:
         default: false
       exorcist:
         description: 'Exorcist'
+        type: boolean
+        default: false
+      herald:
+        description: 'Herald'
         type: boolean
         default: false
       mac:
@@ -51,5 +55,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Exorcist
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  herald:
+    if: ${{ inputs.herald }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Herald
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

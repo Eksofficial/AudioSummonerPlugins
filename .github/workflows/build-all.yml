@@ -69,6 +69,7 @@ jobs:
           - Conflux
           - Vessel
           - Exorcist
+          - Herald
           - Conjure
     uses: ./.github/workflows/build-plugin.yml
     with:

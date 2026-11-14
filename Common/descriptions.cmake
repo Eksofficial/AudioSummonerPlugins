@@ -44,6 +44,7 @@ set(SUMMONER_DESC_Undercroft "A cult catacomb that should be empty: dim halls, u
 set(SUMMONER_DESC_Conflux "A modular ritual of nineteen occult effects on a radial ring: reverb, ageing echoes, decay, a choir, tape stops, stutters, bells, shimmer and more, linked by Omens, Bindings and Sigils, with tempo sync and a seeded Divination")
 set(SUMMONER_DESC_Vessel "An EQ, a compressor and a transient shaper in one vessel of liquid: the sound fills or drains the spectrum, three zones squash, shape and push loudness, with clipping, sizzle and a storm macro")
 set(SUMMONER_DESC_Exorcist "Recorded-voice cleanup for game and film VO: finds hum, hiss, mouth clicks, breaths, harsh S, plosives and room, removes them gently, and says in plain words what is still there, with a fix button for each")
+set(SUMMONER_DESC_Herald "A dialogue rider for game and film voice-over: levels each line of a recording the way an editor sets clip gain, measures speech only, never lifts pauses, keeps a shout louder than a whisper, and tells you in plain words which lines are still off")
 set(SUMMONER_DESC_Liturgy "A deep, cold machine voice intoned on a root note: vocoder, invented machine speech, choir, glitch and metal")
 set(SUMMONER_DESC_Harbinger "Rise-and-impact designer: build, pre-hit gap, hit and tail, composed for stereo, binaural, 5.1 and 7.1 and dragged out as a file")
 set(SUMMONER_DESC_Conjure "Sound-effects instrument for game audio: layered one-shots and loops with seeded variation, RTPC lanes, switches and batch render")

@@ -8,14 +8,14 @@ lifted, and an S or a pop never moves the gain. Live mode decides each line from
 a look-ahead; Scanned mode plays back a map of the lines exactly (also on an
 offline bounce). Kit plugin, group `alternative`, free, VERSION 1.0.0.
 Engine, analysis, parameters and presets are written and tested offline; there
-is no editor yet (planned: wide Hand, `frame = 3`).
+the editor (wide Hand, `frame = 3`) is in `HeraldEditor.h/.cpp`.
 
 Files (`plugins/alternative/Herald/`): `Source/HeraldParams.h` (parameters,
 specs, characters, presets, help), `HeraldDsp.h` (engine, map, `renderTake`),
 `HeraldAnalysis.h` (performance model, View, verdict, fixes),
 `HeraldProcessor.h/.cpp` (traits), `tests/t_hrl.cpp`, `plugin.cmake` (code
 `Hrld`, categories `Dynamics|Tools`; it lists `HeraldEditor.h/.cpp`, which the
-editor adds). Not yet in CMakeLists, workflows, names or descriptions.
+editor adds). Wired into CMakeLists, workflows, names and descriptions.
 
 Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Herald/Source plugins/alternative/Herald/tests/t_hrl.cpp -o t_hrl && ./t_hrl`
 
