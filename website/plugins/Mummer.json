@@ -1,0 +1,233 @@
+{
+ "name": "Mummer",
+ "tagline": "One voice actor becomes a crowd: variant takes of a line, a character at a time, for background and minor characters.",
+ "stats": [
+  [
+   "16",
+   "seeded takes from one line"
+  ],
+  [
+   "15",
+   "characters, Old man to Robot-ish"
+  ],
+  [
+   "27",
+   "presets"
+  ],
+  [
+   "Free",
+   "no licence key needed"
+  ]
+ ],
+ "caption": "Mummer with a line loaded and eight takes ready",
+ "cover": {
+  "motif": "wave",
+  "seed": 61
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Mummer turns **one voice actor into many characters**. Drop or record a voice line and it makes up to 16 variant **takes** of it: each is the chosen character (pitch, vocal tract, speaking rate, breath, tone, intonation, timing and pitch wobble) plus its own small, seeded offset, so a crowd of them does not sound like one person copied. Click a take to hear it, drag it to your DAW as a WAV. Live mode applies the character to the track as an insert.",
+    "**What it is for:** background and minor characters, barks, crowd walla, guards, villagers, merchants, goblins and ogres. **What it is not for: hero close-ups.** It is a phase vocoder, and a phase vocoder always leaves a trace (a little phasiness on held vowels, softer attacks in shifted vowels). Inside about +-4 semitones and +-15 % formant it is believable; beyond that it sounds processed, which is wanted for monsters. A change of gender from one actor (5 to 7 st and 15 to 20 % formant) reads as a different person in a crowd, not in a solo line. Characters are relative to the actor's own voice."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Windows: copy **Mummer.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
+    "Insert Mummer on the actor's track. Drop an audio file on the plate (or on DROP A LINE), or press **ARM INPUT** and play the line (up to 8 seconds).",
+    "Pick a **Character** in the list on the left. The verdict reads your line and says in plain words whether the character will hold up; a fix button moves the control into the believable range.",
+    "The takes appear as cards under the line, with their pitch, formant and rate. Click a card to hear it; drag it onto a track.",
+    "Set **Takes**, **Variation** and **Seed** on the fifth card (the dice rolls a new Seed). The takes follow every change by themselves.",
+    "For a live voice change instead, set Mode to **Live** (latency about 56 ms, reported to the host)."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your line",
+    "Analysis (pitch, voiced, S)",
+    "Pitch and formants",
+    "Pace, breath, tone",
+    "Wobble",
+    "Loudness match",
+    "Ceiling limiter"
+   ],
+   "paras": [
+    "The line is analysed (pitch, which parts are voiced and which are S, T or breath, the vowel colour). A phase vocoder moves the pitch and, separately, the vocal tract; S and T sounds are never pitch-shifted, they only follow the formants by S Follow. Speaking rate stretches vowels and pauses more than consonants. Breath, Tone, Intonation, Jitter and Drift shape the rest. Every take adds its own bounded offset from a low-discrepancy sequence, so all takes differ and all stay in range. Take loudness is matched exactly to your line; a look-ahead limiter holds the Ceiling."
+   ]
+  },
+  {
+   "title": "The window",
+   "paras": [
+    "The **plate** holds the **Character** list (left), **THE LINE** with the verdict and **THE TAKES** (middle), and MODE, ARM INPUT, DROP A LINE, the Seed dice and RENDER TAKES (right). Under it stand six cards whose pictures follow their settings: the vowel envelope and harmonics (Voice), stretched syllables and melody (Pace), harmonics and breath noise (Breath), a wandering pitch line and missed beats (Wobble), a fan of takes (Crowd) and a meter with the ceiling (Out). The footer shows LATENCY, MODE, the takes ready and the Character.",
+    "**The line.** The waveform is gold where the voice is voiced and green where it is S, T or breath. The white line is the pitch; the green dashed line is where the pitch ends up with your Pitch and Intonation. Click the strip to hear the line. **The takes.** Each card shows its pitch, formant and rate; click to play, drag to your DAW as a 24-bit mono WAV, right-click to save a copy, make it the Live Take or stop. The selected card is outlined; the playing card shows a playhead."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Character",
+      "15 names, Custom",
+      "Old man, Old woman, Young man, Young woman, Child, Guard, Villager, Merchant, Goblin, Ogre, Giant, Imp, Ghost-ish, Robot-ish. Picking one sets Pitch, Formant, Rate, Breath, Tone, Intonation, Jitter, Drift, S Follow and Variation (one undo step); every change is relative to your own voice."
+     ],
+     [
+      "Pitch",
+      "-12 to +12 st",
+      "Moves the pitch and keeps the vowels. About 4 st either way stays believable."
+     ],
+     [
+      "Formant",
+      "-30 to +30 %",
+      "Moves the vocal tract without moving the pitch: down is a bigger, darker throat, up a smaller one. About 15 % stays human."
+     ],
+     [
+      "Rate",
+      "0.7 to 1.4 x",
+      "Speaking rate, pitch kept. Vowels and pauses stretch more than consonants. Takes only."
+     ],
+     [
+      "Intonation",
+      "0 to 150 %",
+      "How much speech melody is kept: 0 monotone, 100 as spoken, 150 sing-song."
+     ],
+     [
+      "Breath",
+      "0 to 100 %",
+      "Shaped breath noise in the voiced sounds and softer upper harmonics: older, tired, whispery."
+     ],
+     [
+      "Tone",
+      "-100 to +100 %",
+      "Tilts the tone about 1 kHz (+-4 dB per octave): darker or brighter."
+     ],
+     [
+      "Jitter (Timing Jitter)",
+      "0 to 100 %",
+      "A small timing wobble (at most 12 ms), different in every take, so takes do not line up."
+     ],
+     [
+      "Drift (Pitch Drift)",
+      "0 to 100 %",
+      "A slow, small pitch wander (at most 25 cents), different in every take."
+     ],
+     [
+      "S Follow",
+      "0 to 100 %",
+      "How far S and T sounds follow the formant shift. They are never pitch-shifted: 0 leaves them as recorded."
+     ],
+     [
+      "Variation",
+      "0 to 100 %",
+      "How different the takes are: each gets its own offset in pitch, formants, rate, tone and breath (up to 2 st, 8 %, 10 %, 25 %, 15 at 100 %)."
+     ],
+     [
+      "Seed",
+      "1 to 9999",
+      "Which set of takes you get. The same Seed always gives the same takes. The dice on the plate rolls a new one."
+     ],
+     [
+      "Takes",
+      "1 to 16",
+      "How many variant takes are made."
+     ],
+     [
+      "Match",
+      "on / off",
+      "Keeps every take (and the live output) at your line's speech loudness."
+     ],
+     [
+      "Output",
+      "-12 to +12 dB",
+      "Output level, before the ceiling."
+     ],
+     [
+      "Ceiling",
+      "-12 to 0 dB",
+      "A look-ahead limiter at the end: the output never goes above it."
+     ],
+     [
+      "Live Take",
+      "0 to 16",
+      "Which take the live insert plays the character of: 0 is the character itself, 1 to 16 a take's offsets."
+     ],
+     [
+      "Mode",
+      "Takes, Live",
+      "Takes: the plugin plays the takes you audition and only records the line from the track. Live: the character is applied to the track as it plays."
+     ],
+     [
+      "ARM INPUT",
+      "button",
+      "Record the next thing you play on the track (up to 8 s) as your line."
+     ],
+     [
+      "DROP A LINE",
+      "button",
+      "Drop an audio file on it (or anywhere on the plate), or click to choose one."
+     ],
+     [
+      "RENDER TAKES",
+      "button",
+      "Make the takes now, with a progress fill. They also follow every change a moment after you let go of a control (Takes mode)."
+     ],
+     [
+      "Gear",
+      "menu",
+      "Stop playback, reset the live trackers, clear the takes, forget the line, open a file, and a note on what Mummer is for."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "27 presets: the 14 characters (each sets only what it needs), and crowd sets such as Tavern Walla 8 and 16, Guards Shout, Village Gossip, Goblin Horde, Ogre Grumbles, Market Crowd, Soldiers March, Ghostly Chorus, Children Playing, Doubles (Subtle) and Same Voice, New Take. Crowd presets set Takes, Variation and a Seed."
+   ],
+   "bullets": [
+    "For a crowd, keep Pitch and Formant small and let **Variation** (50 to 90 %) do the work; many takes at a low Variation sound doubled, and the verdict says so.",
+    "For a different person, move Pitch and Formant together (about 3 % formant per semitone). Pitch down with formants up sounds like a puppet.",
+    "If S sounds turn harsh at a high formant shift, lower S Follow.",
+    "Re-roll the Seed until the crowd sounds right: the same Seed always gives the same takes."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "Not for hero close-ups; best on clean, dry speech (no reverb). It is measured on synthetic speech: listen before you trust it.",
+    "Latency in Live mode is 56 ms at 48 kHz (60 ms at 44.1 kHz), reported to the host. Takes mode plays the takes you audition; the track itself is only recorded when you ARM INPUT.",
+    "Rate works on takes only; the live insert keeps the timing.",
+    "Memory: the line and the takes (17 slots of up to 12 s, about 39 MB at 48 kHz) are saved with the session.",
+    "Takes are rendered in the background and kept in a renders folder for dragging out; the oldest are pruned.",
+    "Mono, stereo, 5.1 and 7.1 in; stereo, 5.1 and 7.1 out (surround is voiced from the centre). Free: no licence key needed."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Mummer turns one voice actor into many characters for background and minor NPCs (not hero close-ups): variant takes of a line to drag out, or a live character insert.",
+  "install": [
+   "Copy Mummer.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert it on the actor's track."
+  ],
+  "quickstart": [
+   "Drop an audio file on the plate or press ARM INPUT and play the line.",
+   "Pick a Character and read the verdict.",
+   "Click a take card to hear it; drag it into your DAW.",
+   "Use Takes, Variation and Seed for a crowd."
+  ],
+  "notes": [
+   "Live mode latency is 56 ms at 48 kHz.",
+   "The line and the takes (about 39 MB) are saved with the session.",
+   "Free: no licence key needed."
+  ]
+ }
+}
