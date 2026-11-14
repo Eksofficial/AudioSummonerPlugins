@@ -128,6 +128,11 @@
       "Voice tracks pitch (cleanest). Instrument suits drums, chords and effects. Auto Level keeps the creature about as loud as you."
      ],
      [
+      "Spell · Pitch Tracking",
+      "on, off (on)",
+      "Off turns the pitch detection off (no tracker). Pitch and the voices become fixed shifts from your input, with the same grain engine as Instrument (Input is treated as Instrument), the sub is shifted rather than sung, and the Construct stops locking to its monotone. Same result whatever pitch you play. On is the old behaviour."
+     ],
+     [
       "Spell · Gate, De-Ess",
       "−90 to −20 dB (−60) · 0–100 % (40)",
       "Gate silences quiet input so breaths do not become monsters. De-Ess softens harsh S sounds."
