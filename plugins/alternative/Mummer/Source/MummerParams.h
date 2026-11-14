@@ -1,0 +1,196 @@
+#pragma once
+
+// Mummer parameter table, characters, presets and help.
+// NPC variants: one voice actor becomes many background characters. A recorded line is rendered
+// into N variant TAKES (pitch, formants, speaking rate, breath, tone, timing and pitch wobble, each
+// take a bounded seeded offset of the character), or the character is applied live to the track.
+// See docs/MUMMER.md.
+
+#include "SkParams.h"
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+namespace mum
+{
+    constexpr int kMaxTakes = 16;
+
+    enum ParamIndex
+    {
+        // the character
+        pCharacter,
+        pPitch, pFormant, pRate,
+        pBreath, pTone, pIntonation,
+        pJitter, pDrift, pSFollow,
+        // the takes
+        pVariation, pSeed, pTakes,
+        // the output
+        pMatch, pOutput, pCeiling,
+        // left alone by presets (kKeepFirst .. kKeepLast)
+        pLiveTake, pMode,
+        kNumParams
+    };
+
+    // commands (proc.sendCommand)
+    enum Command { cmdStop = 0, cmdArm = 1, cmdPlaySource = 2, cmdResetLive = 3, cmdTake0 = 4 /* .. 4 + 15: play take 1..16 */ };
+
+    inline const char* const kModeNames[] = { "Takes", "Live" };
+    constexpr int kModeTakes = 0, kModeLive = 1;
+
+    //==========================================================================
+    // Characters: what the editor writes when one is picked (characterFix), and what the presets use.
+    // All are RELATIVE to the actor's own voice.
+    struct Character
+    {
+        const char* name;
+        float pitch, formant, rate, breath, tone, intonation, jitter, drift, sFollow, variation;
+        bool creature;   // meant to sound unnatural: the verdict does not call its pitch / formant "processed"
+    };
+    inline const char* const kCharacterNames[] = { "Old man", "Old woman", "Young man", "Young woman", "Child", "Guard", "Villager",
+                                                   "Merchant", "Goblin", "Ogre", "Giant", "Imp", "Ghost-ish", "Robot-ish", "Custom" };
+    constexpr int kNumCharacters = 15, kCharCustom = 14;
+    inline const Character kCharacters[kNumCharacters] =
+    {
+        //  name            pitch formant rate  breath tone  inton jitter drift sFol var  creature
+        { "Old man",        -1.5f,  -4.0f, 0.86f, 35.0f, -25.0f,  80.0f, 30.0f, 60.0f, 25.0f, 30.0f, false },
+        { "Old woman",       1.5f,   4.0f, 0.88f, 40.0f, -15.0f, 120.0f, 30.0f, 55.0f, 25.0f, 30.0f, false },
+        { "Young man",       1.0f,   3.0f, 1.08f, 10.0f,  15.0f, 100.0f, 15.0f, 10.0f, 25.0f, 30.0f, false },
+        { "Young woman",     4.5f,  14.0f, 1.06f, 25.0f,  20.0f, 115.0f, 15.0f, 10.0f, 25.0f, 30.0f, false },
+        { "Child",           6.5f,  22.0f, 1.12f, 15.0f,  25.0f, 125.0f, 20.0f, 15.0f, 20.0f, 35.0f, false },
+        { "Guard",          -1.0f,  -6.0f, 0.96f,  5.0f,  10.0f,  70.0f, 10.0f,  5.0f, 25.0f, 25.0f, false },
+        { "Villager",        0.0f,   0.0f, 1.00f, 15.0f,   0.0f, 100.0f, 20.0f, 15.0f, 25.0f, 45.0f, false },
+        { "Merchant",        1.0f,   2.0f, 1.15f, 10.0f,  15.0f, 130.0f, 20.0f, 10.0f, 25.0f, 35.0f, false },
+        { "Goblin",          6.0f,  22.0f, 1.20f, 25.0f,  35.0f, 130.0f, 40.0f, 30.0f, 15.0f, 50.0f, true },
+        { "Ogre",           -6.0f, -22.0f, 0.82f, 20.0f, -35.0f,  70.0f, 30.0f, 20.0f, 25.0f, 35.0f, true },
+        { "Giant",          -9.0f, -28.0f, 0.75f, 15.0f, -40.0f,  60.0f, 20.0f, 15.0f, 25.0f, 25.0f, true },
+        { "Imp",             9.0f,  28.0f, 1.30f, 20.0f,  40.0f, 140.0f, 45.0f, 35.0f, 10.0f, 55.0f, true },
+        { "Ghost-ish",      -1.0f,   6.0f, 0.90f, 85.0f, -10.0f,  60.0f, 25.0f, 70.0f, 25.0f, 30.0f, true },
+        { "Robot-ish",       0.0f,  -4.0f, 1.00f,  0.0f,  10.0f,  10.0f,  0.0f,  0.0f, 25.0f, 20.0f, true },
+        { "Custom",          0.0f,   0.0f, 1.00f,  0.0f,   0.0f, 100.0f,  0.0f,  0.0f, 25.0f, 30.0f, false },
+    };
+
+    // Variation ranges at Variation 100 % (each take is offset by up to this, scaled by Variation)
+    constexpr float kVarPitchSt = 2.0f, kVarFormantPct = 8.0f, kVarRate = 0.10f, kVarTonePct = 25.0f, kVarBreath = 15.0f;
+
+    inline const sk::ParamInfo kParams[kNumParams] =
+    {
+        sk::choice ("character", "Character",   kCharacterNames, kCharCustom),
+
+        sk::cont   ("pitch",     "Pitch",       -12.0f, 12.0f, 0.1f, 0.0f, 1, "st"),
+        sk::cont   ("formant",   "Formant",     -30.0f, 30.0f, 0.5f, 0.0f, 1, "%"),
+        sk::cont   ("rate",      "Rate",          0.7f, 1.4f, 0.01f, 1.0f, 2, "x"),
+
+        sk::cont   ("breath",    "Breath",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("tone",      "Tone",       -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("intonation","Intonation",    0.0f, 150.0f, 1.0f, 100.0f, 0, "%"),
+
+        sk::cont   ("jitter",    "Timing Jitter", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("drift",     "Pitch Drift",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("sFollow",   "S Follow",      0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
+
+        sk::cont   ("variation", "Variation",     0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont   ("seed",      "Seed",          1.0f, 9999.0f, 1.0f, 1.0f, 0, ""),
+        sk::cont   ("takes",     "Takes",         1.0f, (float) kMaxTakes, 1.0f, 8.0f, 0, ""),
+
+        sk::toggle ("match",     "Match Loudness", true),
+        sk::cont   ("output",    "Output",       -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("ceiling",   "Ceiling",      -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+
+        sk::cont   ("liveTake",  "Live Take",     0.0f, (float) kMaxTakes, 1.0f, 0.0f, 0, ""),
+        sk::choice ("mode",      "Mode",          kModeNames, kModeTakes),
+    };
+
+    // The parameter values a character writes (editor: one undo step).
+    struct FixTarget { int param; float value; };
+    constexpr int kCharacterFixCount = 11;
+    inline int characterFix (int c, FixTarget* out)
+    {
+        c = std::clamp (c, 0, kNumCharacters - 1);
+        const Character& k = kCharacters[c];
+        int n = 0;
+        out[n++] = { pCharacter, (float) c };
+        if (c == kCharCustom) return n;
+        out[n++] = { pPitch, k.pitch };       out[n++] = { pFormant, k.formant }; out[n++] = { pRate, k.rate };
+        out[n++] = { pBreath, k.breath };     out[n++] = { pTone, k.tone };       out[n++] = { pIntonation, k.intonation };
+        out[n++] = { pJitter, k.jitter };     out[n++] = { pDrift, k.drift };     out[n++] = { pSFollow, k.sFollow };
+        out[n++] = { pVariation, k.variation };
+        return n;
+    }
+
+    // a preset from a character, with a few overrides
+    inline sk::Preset charPreset (const char* name, int c, std::vector<std::pair<int, float>> extra = {})
+    {
+        FixTarget f[kCharacterFixCount];
+        const int n = characterFix (c, f);
+        sk::Preset p { name, {} };
+        for (int i = 0; i < n; ++i) p.values.push_back ({ f[i].param, f[i].value });
+        for (auto& e : extra)
+        {
+            bool done = false;
+            for (auto& v : p.values) if (v.first == e.first) { v.second = e.second; done = true; }
+            if (! done) p.values.push_back (e);
+        }
+        return p;
+    }
+
+    inline const std::vector<sk::Preset>& presets()
+    {
+        static const std::vector<sk::Preset> p =
+        {
+            { "Mummer",              {} },
+            charPreset ("Old Man",            0),
+            charPreset ("Old Woman",          1),
+            charPreset ("Young Man",          2),
+            charPreset ("Young Woman",        3),
+            charPreset ("Child",              4),
+            charPreset ("Town Guard",         5),
+            charPreset ("Villager",           6),
+            charPreset ("Merchant Patter",    7),
+            charPreset ("Goblin",             8),
+            charPreset ("Ogre",               9),
+            charPreset ("Giant",             10),
+            charPreset ("Imp",               11),
+            charPreset ("Ghost-ish",         12),
+            charPreset ("Robot-ish",         13),
+            charPreset ("Tavern Walla 8",     6, { { pTakes, 8 },  { pVariation, 80 }, { pRate, 1.04f }, { pJitter, 35 }, { pSeed, 8 } }),
+            charPreset ("Tavern Walla 16",    6, { { pTakes, 16 }, { pVariation, 90 }, { pRate, 1.04f }, { pJitter, 40 }, { pSeed, 16 } }),
+            charPreset ("Guards Shout",       5, { { pTakes, 6 },  { pVariation, 55 }, { pTone, 25 }, { pRate, 1.0f }, { pJitter, 25 }, { pSeed, 6 } }),
+            charPreset ("Village Gossip",     1, { { pTakes, 8 },  { pVariation, 70 }, { pRate, 1.1f }, { pIntonation, 130 }, { pSeed, 21 } }),
+            charPreset ("Goblin Horde",       8, { { pTakes, 16 }, { pVariation, 85 }, { pSeed, 66 } }),
+            charPreset ("Ogre Grumbles",      9, { { pTakes, 6 },  { pVariation, 50 }, { pRate, 0.78f }, { pSeed, 3 } }),
+            charPreset ("Market Crowd",       7, { { pTakes, 12 }, { pVariation, 90 }, { pPitch, 0.0f }, { pFormant, 0.0f }, { pSeed, 12 } }),
+            charPreset ("Soldiers March",     5, { { pTakes, 8 },  { pVariation, 45 }, { pIntonation, 60 }, { pJitter, 20 }, { pSeed, 44 } }),
+            charPreset ("Ghostly Chorus",    12, { { pTakes, 8 },  { pVariation, 60 }, { pSeed, 13 } }),
+            charPreset ("Children Playing",   4, { { pTakes, 8 },  { pVariation, 70 }, { pSeed, 7 } }),
+            { "Doubles (Subtle)",    { { pVariation, 25 }, { pTakes, 4 }, { pJitter, 20 }, { pDrift, 15 } } },
+            { "Same Voice, New Take",{ { pVariation, 15 }, { pTakes, 8 }, { pJitter, 15 }, { pDrift, 10 }, { pBreath, 5 } } },
+        };
+        return p;
+    }
+
+    inline const char* help (int p)
+    {
+        switch (p)
+        {
+            case pCharacter: return "Who your voice becomes. Picking one sets Pitch, Formant, Rate, Breath, Tone, Intonation, Jitter, Drift, S Follow and Variation; every change is relative to your own voice. Meant for background and minor characters, barks, crowds and monsters, not hero close-ups.";
+            case pPitch: return "Moves the pitch of the voice, keeping its vowels (formants) where they are. About 4 semitones either way stays believable; further sounds processed or like a creature.";
+            case pFormant: return "Moves the vocal tract without moving the pitch: down for a bigger, darker throat, up for a smaller one. About 15 % either way stays human.";
+            case pRate: return "Speaking rate: 0.7x is slower, 1.4x faster. Pitch stays. Vowels stretch more than consonants, the way people talk. Takes only (live insert keeps the timing).";
+            case pBreath: return "Adds breath (shaped noise) in the voiced sounds and softens the upper harmonics: older, tired, whispery.";
+            case pTone: return "Tilts the tone: down is darker and duller, up is brighter and thinner.";
+            case pIntonation: return "How much of the speech melody is kept: 100 % as spoken, 0 % monotone (robotic), 150 % more sing-song.";
+            case pJitter: return "Small, bounded timing wobble (at most 12 ms), different in every take, so takes do not line up.";
+            case pDrift: return "A slow, small pitch wander (at most 25 cents), different in every take: shaky, older, less perfect.";
+            case pSFollow: return "How far the S and T sounds follow the formant shift. They are never pitch-shifted; 0 % leaves them exactly as recorded, 100 % moves them with the formants.";
+            case pVariation: return "How different the takes are from each other: each take gets its own pitch, formant, rate, tone and breath offset, up to 2 st, 8 %, 10 %, 25 % and 15 at 100 %.";
+            case pSeed: return "Which set of takes you get. The same seed always gives the same takes, bit for bit.";
+            case pTakes: return "How many variant takes to render (1 to 16).";
+            case pMatch: return "Keeps the speech loudness of every take (and of the live output) the same as your line.";
+            case pOutput: return "Output level, before the ceiling.";
+            case pCeiling: return "A look-ahead limiter at the end: the output never goes above this.";
+            case pLiveTake: return "Which take the live insert plays the character of: 0 is the character itself, 1 to 16 a take's offsets.";
+            case pMode: return "Takes: the plugin plays the takes you audition (the track is only used to record a line). Live: the character is applied to the track as it plays (latency about 56 ms, reported to the host); takes you audition play on top.";
+            default: return "";
+        }
+    }
+}

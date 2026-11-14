@@ -1,0 +1,22 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "MummerDsp.h"
+
+struct MummerTraits
+{
+    using Dsp  = mum::Dsp;
+    using View = mum::Dsp::View;
+    static constexpr int kNumParams = mum::kNumParams;
+    static constexpr bool hasMemory = true;   // your line (slot 0) and the takes (1..16) are saved with the session
+    static constexpr int kCeilingParam = mum::pCeiling;
+    static constexpr int kKeepFirst = mum::pLiveTake, kKeepLast = mum::pMode;   // presets leave Live Take and Mode alone
+    static const sk::ParamInfo* params() { return mum::kParams; }
+    static const std::vector<sk::Preset>& presets() { return mum::presets(); }
+    static const char* name() { return "Mummer"; }
+    static double tailSeconds() { return 0.1; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return mum::help (i); }
+};
+
+using MummerProcessor = sk::SkProcessor<MummerTraits>;
