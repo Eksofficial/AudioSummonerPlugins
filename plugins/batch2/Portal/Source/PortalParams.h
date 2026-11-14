@@ -57,7 +57,7 @@ namespace prt
         sk::cont   ("output",     "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",    "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::cont   ("pull",       "Pull Time",     0.3f, 4.0f, 0.01f, 1.2f, 2, "s", 1.2f),
-        sk::cont   ("rise",       "Crossing Sound", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont   ("rise",       "Generated Layer", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("worm",       "Wormhole",      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("exitDir",    "Exit Direction", -180.0f, 180.0f, 1.0f, 70.0f, 0, "deg"),
         sk::cont   ("exitDist",   "Exit Distance", 0.4f, 28.0f, 0.01f, 5.0f, 2, "m", 6.0f),
@@ -151,23 +151,23 @@ namespace prt
             { "Heaven's Door",         { { pMode, 2 }, { pRealm, 2 }, { pHold, 3 }, { pGateDir, 0 }, { pGateDist, 7 }, { pHeight, 45 }, { pWarp, 100 } } },
             { "Mirror Stutter",        { { pMode, 3 }, { pRealm, 4 }, { pHold, 0.25f }, { pWarp, 90 } } },
             { "Synced Gate Run",       { { pMode, 1 }, { pRealm, 0 }, { pSync, 3 }, { pDir, -40 }, { pDist, 7 }, { pGateDir, 0 }, { pGateDist, 1 } } },
-            // ---- 1.4: the crossing makes its own sound (press PORTAL, or Teleport on Hits)
-            { "Void Crossing",         { { pRealm, 0 }, { pPull, 1.8f }, { pHold, 1.4f }, { pRise, 70 }, { pWorm, 60 }, { pExitDir, 110 }, { pExitDist, 6 }, { pGateDir, 0 }, { pGateDist, 8 } } },
-            { "Drowned Crossing",      { { pRealm, 1 }, { pPull, 1.5f }, { pHold, 1.6f }, { pRise, 60 }, { pWorm, 55 }, { pExitDir, -120 }, { pExitDist, 5 }, { pGateDir, 20 }, { pGateDist, 7 } } },
-            { "Ethereal Ascension",    { { pRealm, 2 }, { pPull, 2.4f }, { pHold, 1.0f }, { pRise, 75 }, { pWorm, 40 }, { pExitDir, 0 }, { pExitDist, 8 }, { pHeight, 30 }, { pGateDist, 6 } } },
-            { "Burning Gate Slam",     { { pRealm, 3 }, { pPull, 0.7f }, { pHold, 0.8f }, { pRise, 90 }, { pWorm, 45 }, { pExitDir, 160 }, { pExitDist, 4 }, { pGateDir, -15 }, { pGateDist, 6 } } },
-            { "Mirror Wormhole",       { { pRealm, 4 }, { pPull, 1.2f }, { pHold, 1.2f }, { pRise, 55 }, { pWorm, 90 }, { pExitDir, -150 }, { pExitDist, 9 } } },
-            { "Arrive Behind You",     { { pRealm, 0 }, { pPull, 1.0f }, { pHold, 0.6f }, { pRise, 65 }, { pWorm, 100 }, { pExitDir, 180 }, { pExitDist, 1.2f }, { pGateDist, 10 } } },
-            { "Stinger on Every Hit",  { { pMode, 3 }, { pRealm, 2 }, { pPull, 0.5f }, { pHold, 0.3f }, { pRise, 55 }, { pWorm, 35 }, { pExitDir, 90 }, { pExitDist, 4 } } },
+            // ---- 1.4: the crossing sweeps your sound through the gate (press PORTAL, or Teleport on Hits)
+            { "Void Crossing",         { { pRealm, 0 }, { pPull, 1.8f }, { pHold, 1.4f }, { pRise, 0 }, { pWorm, 60 }, { pExitDir, 110 }, { pExitDist, 6 }, { pGateDir, 0 }, { pGateDist, 8 } } },
+            { "Drowned Crossing",      { { pRealm, 1 }, { pPull, 1.5f }, { pHold, 1.6f }, { pRise, 0 }, { pWorm, 55 }, { pExitDir, -120 }, { pExitDist, 5 }, { pGateDir, 20 }, { pGateDist, 7 } } },
+            { "Ethereal Ascension",    { { pRealm, 2 }, { pPull, 2.4f }, { pHold, 1.0f }, { pRise, 0 }, { pWorm, 40 }, { pExitDir, 0 }, { pExitDist, 8 }, { pHeight, 30 }, { pGateDist, 6 } } },
+            { "Burning Gate Slam",     { { pRealm, 3 }, { pPull, 0.7f }, { pHold, 0.8f }, { pRise, 0 }, { pWorm, 45 }, { pExitDir, 160 }, { pExitDist, 4 }, { pGateDir, -15 }, { pGateDist, 6 } } },
+            { "Mirror Wormhole",       { { pRealm, 4 }, { pPull, 1.2f }, { pHold, 1.2f }, { pRise, 0 }, { pWorm, 90 }, { pExitDir, -150 }, { pExitDist, 9 } } },
+            { "Arrive Behind You",     { { pRealm, 0 }, { pPull, 1.0f }, { pHold, 0.6f }, { pRise, 0 }, { pWorm, 100 }, { pExitDir, 180 }, { pExitDist, 1.2f }, { pGateDist, 10 } } },
+            { "Stinger on Every Hit",  { { pMode, 3 }, { pRealm, 2 }, { pPull, 0.5f }, { pHold, 0.3f }, { pRise, 0 }, { pWorm, 35 }, { pExitDir, 90 }, { pExitDist, 4 } } },
             // ---- 1.6: transitions (press CROSS, or automate it)
-            { "Gate Slam",             { { pMode, 4 }, { pRealm, 0 }, { pTLen, 2.5f }, { pTCurve, 4 }, { pTDir, 0 }, { pRise, 85 }, { pWorm, 20 }, { pGateDir, 0 }, { pGateDist, 6 }, { pWarp, 100 } } },
-            { "Burning Riser",         { { pMode, 4 }, { pRealm, 3 }, { pTLen, 6 }, { pTCurve, 1 }, { pTDir, 0 }, { pRise, 90 }, { pWorm, 0 }, { pGateDir, 20 }, { pGateDist, 5 }, { pWarp, 100 }, { pRoom, 15 } } },
-            { "Drowned Cut",           { { pMode, 4 }, { pRealm, 1 }, { pTLen, 1.2f }, { pTCurve, 3 }, { pTDir, 0 }, { pRise, 40 }, { pWorm, 30 }, { pGateDir, -30 }, { pGateDist, 7 }, { pWarp, 100 } } },
-            { "Mirror Flip",           { { pMode, 4 }, { pRealm, 4 }, { pTLen, 3 }, { pTCurve, 3 }, { pTDir, 2 }, { pHold, 0.8f }, { pRise, 55 }, { pWorm, 40 }, { pGateDir, 60 }, { pGateDist, 4 }, { pWarp, 100 } } },
+            { "Gate Slam",             { { pMode, 4 }, { pRealm, 0 }, { pTLen, 2.5f }, { pTCurve, 4 }, { pTDir, 0 }, { pRise, 0 }, { pWorm, 20 }, { pGateDir, 0 }, { pGateDist, 6 }, { pWarp, 100 } } },
+            { "Burning Riser",         { { pMode, 4 }, { pRealm, 3 }, { pTLen, 6 }, { pTCurve, 1 }, { pTDir, 0 }, { pRise, 0 }, { pWorm, 0 }, { pGateDir, 20 }, { pGateDist, 5 }, { pWarp, 100 }, { pRoom, 15 } } },
+            { "Drowned Cut",           { { pMode, 4 }, { pRealm, 1 }, { pTLen, 1.2f }, { pTCurve, 3 }, { pTDir, 0 }, { pRise, 0 }, { pWorm, 30 }, { pGateDir, -30 }, { pGateDist, 7 }, { pWarp, 100 } } },
+            { "Mirror Flip",           { { pMode, 4 }, { pRealm, 4 }, { pTLen, 3 }, { pTCurve, 3 }, { pTDir, 2 }, { pHold, 0.8f }, { pRise, 0 }, { pWorm, 40 }, { pGateDir, 60 }, { pGateDist, 4 }, { pWarp, 100 } } },
             { "Void Fade Out",         { { pMode, 4 }, { pRealm, 0 }, { pTLen, 8 }, { pTCurve, 2 }, { pTDir, 0 }, { pRise, 0 }, { pWorm, 0 }, { pGateDir, 0 }, { pGateDist, 12 }, { pWarp, 100 }, { pRoom, 40 } } },
-            { "There and Back",        { { pMode, 4 }, { pRealm, 2 }, { pTLen, 6 }, { pTCurve, 3 }, { pTDir, 2 }, { pHold, 1.5f }, { pRise, 60 }, { pWorm, 35 }, { pGateDir, 0 }, { pGateDist, 6 }, { pHeight, 20 } } },
-            { "Return to the Light",   { { pMode, 4 }, { pRealm, 0 }, { pTLen, 3 }, { pTCurve, 4 }, { pTDir, 1 }, { pRise, 70 }, { pWorm, 25 }, { pGateDir, 0 }, { pGateDist, 8 }, { pWarp, 100 } } },
-            { "Eight Bar Ascent",      { { pMode, 4 }, { pRealm, 2 }, { pTUnit, 1 }, { pTBars, 8 }, { pTCurve, 1 }, { pTDir, 0 }, { pRise, 80 }, { pWorm, 0 }, { pGateDir, 0 }, { pGateDist, 4 }, { pHeight, 40 }, { pWarp, 100 } } },
+            { "There and Back",        { { pMode, 4 }, { pRealm, 2 }, { pTLen, 6 }, { pTCurve, 3 }, { pTDir, 2 }, { pHold, 1.5f }, { pRise, 0 }, { pWorm, 35 }, { pGateDir, 0 }, { pGateDist, 6 }, { pHeight, 20 } } },
+            { "Return to the Light",   { { pMode, 4 }, { pRealm, 0 }, { pTLen, 3 }, { pTCurve, 4 }, { pTDir, 1 }, { pRise, 0 }, { pWorm, 25 }, { pGateDir, 0 }, { pGateDist, 8 }, { pWarp, 100 } } },
+            { "Eight Bar Ascent",      { { pMode, 4 }, { pRealm, 2 }, { pTUnit, 1 }, { pTBars, 8 }, { pTCurve, 1 }, { pTDir, 0 }, { pRise, 0 }, { pWorm, 0 }, { pGateDir, 0 }, { pGateDist, 4 }, { pHeight, 40 }, { pWarp, 100 } } },
             // 1.11: the three new realms, and Strange
             { "Shattered Gate",        { { pCrossing, 100 }, { pRealm, 5 }, { pGateDir, 30 }, { pGateDist, 5 }, { pWarp, 100 }, { pRoom, 20 } } },
             { "Shattered Orbit",       { { pCrossing, 80 }, { pRealm, 5 }, { pOrbit, 2 }, { pRate, 7 }, { pGateDist, 4 }, { pWarp, 90 }, { pStrange, 35 } } },
@@ -178,7 +178,7 @@ namespace prt
             { "Wrong Void",            { { pCrossing, 100 }, { pRealm, 0 }, { pGateDist, 9 }, { pWarp, 100 }, { pStrange, 80 } } },
             { "Strange Fire",          { { pCrossing, 100 }, { pRealm, 3 }, { pGateDir, 22 }, { pGateDist, 5 }, { pWarp, 100 }, { pStrange, 70 } } },
             { "Bell Water",            { { pCrossing, 100 }, { pRealm, 1 }, { pGateDir, 180 }, { pGateDist, 4 }, { pWarp, 100 }, { pStrange, 100 } } },
-            { "Glass Transition",      { { pMode, 4 }, { pRealm, 5 }, { pTLen, 3 }, { pTCurve, 3 }, { pTDir, 2 }, { pHold, 0.8f }, { pRise, 60 }, { pWorm, 40 }, { pGateDist, 6 }, { pWarp, 100 }, { pStrange, 40 } } },
+            { "Glass Transition",      { { pMode, 4 }, { pRealm, 5 }, { pTLen, 3 }, { pTCurve, 3 }, { pTDir, 2 }, { pHold, 0.8f }, { pRise, 0 }, { pWorm, 40 }, { pGateDist, 6 }, { pWarp, 100 }, { pStrange, 40 } } },
         };
         return p;
     }
@@ -202,7 +202,7 @@ namespace prt
             case pSync: return "Lock the loop to the host's tempo.";
             case pHold: return "Teleport: how long the sound stays on the other side. Transition, There and back: how long it rests on the far side (at most 80 % of the length).";
             case pPull: return "How long the pull into the gate takes (the rise). The way back out takes half as long.";
-            case pRise: return "How loud the sound the crossing makes is: a rise as it is pulled in, a hit as it crosses, and an arrival as it comes out. 0 is none (only your sound moves).";
+            case pRise: return "Off (0) by default: the crossing only transforms your sound (a rising, then falling, resonant sweep of the input, the wormhole, the realm). Raise it to add an optional synthesised layer on top: a noise and tone rise, a boom as it crosses and a whoosh on arrival. Silent input stays silent only at 0.";
             case pWorm: return "The wormhole: inside the crossing your sound is pitched down, smeared and sent round a tunnel; and it comes out at the Exit instead of where it went in, then drifts home. 0 is no tunnel and the same place.";
             case pExitDir: return "Where the sound comes out of the gate (0 ahead, 180 behind). Scaled by Wormhole.";
             case pExitDist: return "How far away it comes out. Scaled by Wormhole.";

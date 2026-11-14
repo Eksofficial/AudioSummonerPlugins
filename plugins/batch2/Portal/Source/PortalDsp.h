@@ -91,7 +91,7 @@ namespace prt
             flight.clear(); sideRing.clear(); realmRing.clear(); wobRing.clear(); strRing.clear(); combRing.clear();
             roomVerb.reset(); realmVerb.reset(); limiter.reset(); obj.reset();
             for (auto* f : { &voidLp1, &voidLp2, &drownLp, &drownBp, &etherHp, &burnBp, &shelfF }) f->reset();
-            wormRing.clear(); tunRing.clear(); riseU = 0; hitT = arrT = -1.0; tunNow = tunT = 0.0; mBp1.reset(); mBp2.reset();
+            wormRing.clear(); tunRing.clear(); riseU = 0; hitT = arrT = -1.0; tunNow = tunT = 0.0; mBp1.reset(); mBp2.reset(); mGen1.reset(); mGen2.reset();
             tpState = 0; tpT = 0; holdoff = 0; ctl = 0; first = true;
             trActive = false; trHasRun = false; trT = 0; trLegPrev = -1; pendingStart = false;
             tailN = quietN = 0; lvl = 0;
@@ -243,20 +243,30 @@ namespace prt
             bus.add (bedS + sd * gNow, bedL);
             bus.add (bedS - sd * gNow, bedR);
 
-            // ---- the crossing's own sound: a rise as it is pulled in, a hit as it crosses, an arrival as it comes out ----
+            // ---- the crossing, from your sound only: as it is pulled in the input is swept through a rising resonance (and as it
+            // comes out, a falling one) into the realm. Nothing is made up: silent in, silent out. The old synthesised rise, hit and
+            // arrival are the opt-in Generated Layer (0 = off).
             double madeM = 0.0;
-            if (riseAmt > 0.001 && (riseU > 0.0 || hitT >= 0.0 || arrT >= 0.0))
+            if (riseU > 0.0 || arrT >= 0.0)
+            {
+                const double g = riseU > 0.0 ? riseU * riseU : std::min (1.0, arrT / 0.04) * std::exp (-arrT / 0.32);
+                const double mL = mBp1.process (y) * 1.6 * g, mR = mBp2.process (y) * 1.6 * g;
+                bus.add (mL * 0.5, bedL);
+                bus.add (mR * 0.5, bedR);
+                madeM = 0.5 * (mL + mR) * 0.5;
+            }
+            if (riseAmt > 0.001 && (riseU > 0.0 || hitT >= 0.0 || arrT >= 0.0))   // Generated Layer (opt-in)
             {
                 double mL = 0.0, mR = 0.0;
-                if (riseU > 0.0)   // the rise: a swelling band of noise and a climbing tone
+                if (riseU > 0.0)   // a swelling band of noise and a climbing tone
                 {
                     const double g = riseU * riseU;
                     risePh += (70.0 * std::pow (10.0, riseU * riseTone)) / sr; if (risePh >= 1.0) risePh -= 1.0;
                     const double tone = sk::sin01 (risePh) * 0.5 + sk::sin01 (2.0 * risePh) * 0.15;
-                    mL += mBp1.process (mRng1.bip()) * 2.4 * g + tone * g * 0.7;
-                    mR += mBp2.process (mRng2.bip()) * 2.4 * g + tone * g * 0.7;
+                    mL += mGen1.process (mRng1.bip()) * 2.4 * g + tone * g * 0.7;
+                    mR += mGen2.process (mRng2.bip()) * 2.4 * g + tone * g * 0.7;
                 }
-                if (hitT >= 0.0)   // the hit: a boom that falls, and a crack
+                if (hitT >= 0.0)   // a boom that falls, and a crack
                 {
                     const double f = 38.0 + 72.0 * std::exp (-hitT / 0.12);
                     hitPh += f / sr; if (hitPh >= 1.0) hitPh -= 1.0;
@@ -266,19 +276,19 @@ namespace prt
                     mR += boom * 1.1 + (mRng2.bip() - mBp1Lp.process (mRng2.bip())) * crack * 0.9;
                     hitT += 1.0 / sr; if (hitT > 1.6) hitT = -1.0;
                 }
-                if (arrT >= 0.0)   // the arrival: a whoosh that falls through the spectrum, and a soft thump
+                if (arrT >= 0.0)   // a whoosh that falls through the spectrum, and a soft thump
                 {
                     const double g = std::min (1.0, arrT / 0.04) * std::exp (-arrT / 0.32);
                     arrPh += (60.0 * std::exp (-arrT / 0.2)) / sr; if (arrPh >= 1.0) arrPh -= 1.0;
-                    mL += mBp1.process (mRng1.bip()) * 2.0 * g + sk::sin01 (arrPh) * std::exp (-arrT / 0.18) * 0.7;
-                    mR += mBp2.process (mRng2.bip()) * 2.0 * g + sk::sin01 (arrPh) * std::exp (-arrT / 0.18) * 0.7;
-                    arrT += 1.0 / sr; if (arrT > 1.4) arrT = -1.0;
+                    mL += mGen1.process (mRng1.bip()) * 2.0 * g + sk::sin01 (arrPh) * std::exp (-arrT / 0.18) * 0.7;
+                    mR += mGen2.process (mRng2.bip()) * 2.0 * g + sk::sin01 (arrPh) * std::exp (-arrT / 0.18) * 0.7;
                 }
                 const double lv = riseAmt * 0.35;
                 bus.add (mL * lv, bedL);
                 bus.add (mR * lv, bedR);
-                madeM = 0.5 * (mL + mR) * lv;
+                madeM += 0.5 * (mL + mR) * lv;
             }
+            if (arrT >= 0.0) { arrT += 1.0 / sr; if (arrT > 1.4) arrT = -1.0; }
 
 
             // the rooms: ours, and the realm's tail
@@ -464,7 +474,7 @@ namespace prt
                 s = pt.s;
                 if (pt.leg != trLegPrev)
                 {
-                    if (pt.leg == 2 && riseAmt > 0.001) { arrT = 0.0; arrPh = 0.0; }                       // coming back: the arrival
+                    if (pt.leg == 2) { arrT = 0.0; arrPh = 0.0; }                       // coming back: the arrival
                     if (trLegPrev == 0 && pt.leg == 1 && riseAmt > 0.001) { hitT = 0.0; hitPh = 0.0; }     // reached the far side: the hit
                     trLegPrev = pt.leg;
                 }
@@ -537,7 +547,7 @@ namespace prt
                     const double u = std::min (1.0, tpT / std::max (0.2, pullS)), e = u * u * u;
                     cPos = cRealm = crossing + (1.0 - crossing) * e;
                     riseU = u; tunT = wormAmt * std::pow (u, 1.5);
-                    if (u >= 1.0) { tpState = 2; tpT = 0.0; hitT = 0.0; hitPh = 0.0; riseU = 0.0; }
+                    if (u >= 1.0) { tpState = 2; tpT = 0.0; if (riseAmt > 0.001) { hitT = 0.0; hitPh = 0.0; } riseU = 0.0; }
                 }
                 else if (tpState == 2)   // on the other side: the tunnel
                 {
@@ -568,6 +578,7 @@ namespace prt
                 const double rb = bright[realm];
                 const double fc = (tpState == 1 || (mode == 4 && riseU > 0.0)) ? 250.0 * std::pow (24.0, riseU) * rb : (arrT >= 0.0 ? 5000.0 * std::exp (-arrT / 0.25) * rb + 250.0 : 1500.0);
                 mBp1.bandpass (sr, sk::clampd (fc, 80.0, 14000.0), 1.1); mBp2.bandpass (sr, sk::clampd (fc * 1.07, 80.0, 14000.0), 1.1);
+                mGen1.bandpass (sr, sk::clampd (fc, 80.0, 14000.0), 1.1); mGen2.bandpass (sr, sk::clampd (fc * 1.07, 80.0, 14000.0), 1.1);
                 riseTone = 0.6 + 0.8 * rb;
                 wormSh.setCents (-900.0 * tunT);
             }
@@ -629,7 +640,7 @@ namespace prt
         double pullS = 1.2, riseAmt = 0.6, wormAmt = 0.5, exitR = 1.2, exitM = 5.0;
         double riseU = 0, riseTone = 1.0, risePh = 0, hitT = -1, hitPh = 0, arrT = -1, arrPh = 0, tunT = 0, tunNow = 0;
         sk::Rng mRng1, mRng2;
-        sk::Biquad mBp1, mBp2;
+        sk::Biquad mBp1, mBp2, mGen1, mGen2;
         sk::Lp1 mBp1Lp;
         sk::Shifter wormSh;
         sk::Ring wormRing, tunRing;
