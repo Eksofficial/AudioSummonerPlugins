@@ -6,8 +6,8 @@
 //                          Occlude), THE OUTPUT (Gain, Tone, Punch, Width), each with a picture that reads all four; and
 //                          THE CRAFT, the module picked on the plate (its sub-pages sit in the small tab row at its head).
 //   THE GEAR (call-out)    Headphones, LFE send, Lock Randomness, RESEED, Ceiling, the room, Root and Kit Low keys.
-// Modules (the big card): the four layers share one view (BASIC | MORE | FX), then Spell, Evolve, Vary, Chain, Rack, Lanes,
-// Mods, Switches and Render, each with its own sub-pages. Nothing changes in the engine, the parameters or the engine commands.
+// Modules (the big card): the four layers share one view (BASIC | MORE | FX), then Spell, Evolve, Vary, Chain, Lanes,
+// Mods and Render, each with its own sub-pages (Rack, Switches and Kit mode were removed from the window in 1.12.0). Nothing changes in the engine, the parameters or the engine commands.
 
 #include "ConjureProcessor.h"
 #include <juce_audio_formats/juce_audio_formats.h>   // loading a file for the Feed generator
@@ -2533,7 +2533,7 @@ namespace
             at (knobLoopLen, C1, 110, CW, 31); at (knobLoopFade, C2, 110, CW, 31);
             at (loopBtn, C1, 148, CW, 28);
             at (switchBtn, C2, 148, CW, 28);
-            grp (pgRender, 2, { ladderLane, ladderBtn, knobLoopLen, knobLoopFade, loopBtn, switchBtn });
+            grp (pgRender, 2, { ladderLane, ladderBtn, knobLoopLen, knobLoopFade, loopBtn });   // (1.12.2: no SWITCHES render, the Switches page is gone)
         }
 
         // what a view shows only when the engine says so starts hidden
@@ -2552,6 +2552,7 @@ namespace
             }
             for (auto& c : swCols) for (auto& r : c.rows) r.value->setVisible (false);
             cancelBtn->setVisible (false);
+            switchBtn->setVisible (false);
             addRoute->setVisible (false);
             addMod->setVisible (false);
         }
@@ -2902,7 +2903,6 @@ namespace
             const bool ev = i >= 0 && i < kPresetsPerEvent * evCount;
             labels.add ("EVENT"); values.add (ev ? names[i / kPresetsPerEvent] : "custom");
             labels.add ("ERA");   values.add (fmt (pEra));
-            labels.add ("MODE");  values.add (fmt (pMode));
             rightLabel = "VOICES";
             const auto* v = host != nullptr ? host->viewPtr() : nullptr;
             rightValue = v != nullptr ? juce::String (v->voices) : juce::String ("0");

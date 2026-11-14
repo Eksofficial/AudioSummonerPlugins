@@ -64,9 +64,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.7.1 | | |
 | Hollow | 1.4.1 | | |
 | Pan71 | 1.2.4 | Sieve | 1.6.3 |
-| Conjure | 1.12.1 | | |
+| Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Conjure 1.12.2: leftovers of the 1.12.0 removals (2026-11-14)
+- The footer no longer shows `MODE` (there is no Kit mode), and the RENDER > OTHER tab no longer has the SWITCHES button (its message pointed to a page that no longer exists). Editor only.
 
 ### Exorcist 1.0.0: new voice cleanup plugin (2026-11-13; editor added 2026-11-14, not built as a VST3 and not auditioned)
 - New kit plugin "Exorcist - Voice" (`plugins/alternative/Exorcist`, design and editor API in `docs/EXORCIST.md`): recorded-voice cleanup for game and film VO. Hum notches on tracked 50/60 Hz mains (8 harmonics), spectral hiss reduction with a learned profile, Floor and Keep air, mouth-click repair (LSAR / band cut), breath reduction (Natural), de-ess and de-plosive, light dereverb (Tail / Early), slow level evener, look-ahead ceiling; Voice type (Warm male, Bright female, Child, Whisper, Creature); Listen to what is removed; `renderTake()` for the Render Clean chip. 18 parameters, 23 presets. Mono, stereo, 5.1, 7.1 with linked detection. Latency 1776 samples at 48 kHz, bit-exact with every amount at 0.

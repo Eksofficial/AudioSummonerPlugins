@@ -2453,7 +2453,9 @@ namespace sk::ui
                 g.setFont (skc::sans (9.5f).withExtraKerningFactor (0.22f));
                 g.drawText (spec.classicTagline, 75, 36, 380, 16, juce::Justification::centredLeft, false);
             }
-            const juce::Rectangle<float> rib (74.0f + tw + 12.0f, 13.0f, 50.0f + 6.0f * (float) juce::jmax (0, spec.book.length() - 7), 16.0f);
+            // the ribbon grows only if the (scaled) text would not fit inside it
+            const float ribTextW = juce::GlyphArrangement::getStringWidth (skc::sans (8.5f, true).withExtraKerningFactor (0.15f), spec.book);
+            const juce::Rectangle<float> rib (74.0f + tw + 12.0f, 13.0f, juce::jmax (50.0f + 6.0f * (float) juce::jmax (0, spec.book.length() - 7), ribTextW + 22.0f), 16.0f);
             juce::Path rp;
             rp.startNewSubPath (rib.getX(), rib.getY());
             rp.lineTo (rib.getRight(), rib.getY());

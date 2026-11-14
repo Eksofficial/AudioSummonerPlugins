@@ -84,7 +84,7 @@ void RoadScene::buildBackdrop (int s)
         { 0xe8eef2, 0xd0dae2, 0xffffff }, { 0x4a3822, 0x3a2a18, 0x5c4630 }, { 0x6c6a68, 0x585654, 0x7c7a76 }, { 0x8a6238, 0x6e4c2a, 0x9c7244 },
         { 0x3a3e44, 0x24282c, 0x50565e }, { 0x6a7078, 0x585e66, 0x7c828c }, { 0x7a7468, 0x5e5a50, 0x908a7c }, { 0xc8c4b8, 0xaaa69a, 0xdcd8cc },
     };
-    const Gd& G = gd[s];
+    const Gd G { rgb (gd[s].a), rgb (gd[s].b), rgb (gd[s].c) };   // the table has no alpha
     for (int y = 84; y < H; ++y)
         for (int x = 0; x < W; ++x)
         {
