@@ -1,7 +1,7 @@
-# Mummer - Voice
+# Masquerade - Voice
 
 NPC variants: one voice actor becomes many characters. Drop or record a voice
-line and Mummer renders N variant TAKES (default 8, up to 16) of it: each take
+line and Masquerade renders N variant TAKES (default 8, up to 16) of it: each take
 is the chosen character (pitch, vocal tract, speaking rate, breath, tone,
 intonation, timing and pitch wobble) plus its own small, seeded offset, so a
 crowd of them does not sound like one person copied. Takes play on request
@@ -20,16 +20,16 @@ ogres, imps). Cross-gender changes from one actor (male to female or back,
 +-5 to 7 st and 15-20 % formant) read as a different person in a crowd, not
 in a solo line. Characters are relative to the actor's own voice.
 
-Files (`plugins/alternative/Mummer/`): `Source/MummerParams.h` (parameters,
-characters, presets, help, `characterFix`), `MummerAnalysis.h` (FFT, pitch,
+Files (`plugins/alternative/Masquerade/`): `Source/MasqueradeParams.h` (parameters,
+characters, presets, help, `characterFix`), `MasqueradeAnalysis.h` (FFT, pitch,
 frame classes, cepstral envelope, `takeSettings`, `analyseLine` and the line
-report, `verdict`), `MummerDsp.h` (the vocoder `Voicer`, the plugin engine
-`Dsp`, `renderTake` / `renderTakes`), `MummerProcessor.h/.cpp` (traits),
+report, `verdict`), `MasqueradeDsp.h` (the vocoder `Voicer`, the plugin engine
+`Dsp`, `renderTake` / `renderTakes`), `MasqueradeProcessor.h/.cpp` (traits),
 `tests/t_mum.cpp`, `plugin.cmake` (code `Mumr`, categories `Pitch Shift|Tools`;
-it lists `MummerEditor.h/.cpp`, which the editor adds). Not yet in CMakeLists,
+it lists `MasqueradeEditor.h/.cpp`, which the editor adds). Not yet in CMakeLists,
 workflows, names or descriptions.
 
-Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Mummer/Source plugins/alternative/Mummer/tests/t_mum.cpp -o /tmp/t_mum && /tmp/t_mum` (about 35 s).
+Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Masquerade/Source plugins/alternative/Masquerade/tests/t_mum.cpp -o /tmp/t_mum && /tmp/t_mum` (about 35 s).
 
 ## Signal path
 
@@ -174,7 +174,7 @@ takes, bit for bit. (16 takes at 60 %: smallest normalised pairwise distance
 The Child and Young woman entries assume an adult male actor; they are past the
 believable range by design and get a "processed" verdict (that is honest).
 
-**Presets** (27; each sets only what it needs): Mummer (defaults), the 14
+**Presets** (27; each sets only what it needs): Masquerade (defaults), the 14
 characters (Old Man, Old Woman, Young Man, Young Woman, Child, Town Guard,
 Villager, Merchant Patter, Goblin, Ogre, Giant, Imp, Ghost-ish, Robot-ish), and
 crowd sets: Tavern Walla 8, Tavern Walla 16, Guards Shout, Village Gossip,
@@ -220,7 +220,7 @@ a creature that is otherwise fine reads A CREATURE (, N NOTES). Up to 6 lines.
 Plain C++ in namespace `mum`.
 
 ```cpp
-// MummerParams.h
+// MasqueradeParams.h
 enum ParamIndex { pCharacter, pPitch, pFormant, pRate, pBreath, pTone, pIntonation, pJitter, pDrift, pSFollow,
                   pVariation, pSeed, pTakes, pMatch, pOutput, pCeiling, pLiveTake, pMode, kNumParams };
 enum Command { cmdStop = 0, cmdArm = 1, cmdPlaySource = 2, cmdResetLive = 3, cmdTake0 = 4 /* + t: play take t+1 (0..15) */ };
@@ -228,7 +228,7 @@ constexpr int kModeTakes = 0, kModeLive = 1, kMaxTakes = 16, kNumCharacters = 15
 struct FixTarget { int param; float value; };
 int characterFix (int c, FixTarget* out /* kCharacterFixCount = 11 */);   // returns the count; one undo step
 
-// MummerAnalysis.h
+// MasqueradeAnalysis.h
 struct TakeSettings { int index; float pitchSt, formantPct, rate, breath, tone, intonation, jitter, drift, sFollow;
                       float offPitch, offFormant, offRate, offTone, offBreath; uint32_t seed; bool match; float outputDb, ceilingDb; };
 TakeSettings takeSettings (const float* params, int take /* 0 = the character, 1..16 */);
@@ -245,7 +245,7 @@ struct VerdictLine { char text[120]; int issue; bool note; int nFix; FixTarget f
 struct Verdict { int state; char headline[48]; VerdictLine line[6]; int n; };   // state -1 none, 0 BELIEVABLE, 1 TO FIX, 2 notes
 Verdict verdict (const LineReport* rep, const float* params, const VerdictRules& = {});
 
-// MummerDsp.h
+// MasqueradeDsp.h
 struct Take { std::vector<float> audio; TakeInfo info; };                       // mono
 bool renderTakes (const float* params, const float* src, int n, double sr, std::vector<Take>& takes,
                   LineReport* repOut = nullptr, const std::atomic<bool>* cancel = nullptr);   // takes 1..Takes

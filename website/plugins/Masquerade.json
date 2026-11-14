@@ -1,5 +1,5 @@
 {
- "name": "Mummer",
+ "name": "Masquerade",
  "tagline": "One voice actor becomes a crowd: variant takes of a line, a character at a time, for background and minor characters.",
  "stats": [
   [
@@ -19,7 +19,7 @@
    "no licence key needed"
   ]
  ],
- "caption": "Mummer with a line loaded and eight takes ready",
+ "caption": "Masquerade with a line loaded and eight takes ready",
  "cover": {
   "motif": "wave",
   "seed": 61
@@ -28,15 +28,15 @@
   {
    "title": "What it is",
    "paras": [
-    "Mummer turns **one voice actor into many characters**. Drop or record a voice line and it makes up to 16 variant **takes** of it: each is the chosen character (pitch, vocal tract, speaking rate, breath, tone, intonation, timing and pitch wobble) plus its own small, seeded offset, so a crowd of them does not sound like one person copied. Click a take to hear it, drag it to your DAW as a WAV. Live mode applies the character to the track as an insert.",
+    "Masquerade turns **one voice actor into many characters**. Drop or record a voice line and it makes up to 16 variant **takes** of it: each is the chosen character (pitch, vocal tract, speaking rate, breath, tone, intonation, timing and pitch wobble) plus its own small, seeded offset, so a crowd of them does not sound like one person copied. Click a take to hear it, drag it to your DAW as a WAV. Live mode applies the character to the track as an insert.",
     "**What it is for:** background and minor characters, barks, crowd walla, guards, villagers, merchants, goblins and ogres. **What it is not for: hero close-ups.** It is a phase vocoder, and a phase vocoder always leaves a trace (a little phasiness on held vowels, softer attacks in shifted vowels). Inside about +-4 semitones and +-15 % formant it is believable; beyond that it sounds processed, which is wanted for monsters. A change of gender from one actor (5 to 7 st and 15 to 20 % formant) reads as a different person in a crowd, not in a solo line. Characters are relative to the actor's own voice."
    ]
   },
   {
    "title": "Getting started",
    "steps": [
-    "Windows: copy **Mummer.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
-    "Insert Mummer on the actor's track. Drop an audio file on the plate (or on DROP A LINE), or press **ARM INPUT** and play the line (up to 8 seconds).",
+    "Windows: copy **Masquerade.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
+    "Insert Masquerade on the actor's track. Drop an audio file on the plate (or on DROP A LINE), or press **ARM INPUT** and play the line (up to 8 seconds).",
     "Pick a **Character** in the list on the left. The verdict reads your line and says in plain words whether the character will hold up; a fix button moves the control into the believable range.",
     "The takes appear as cards under the line, with their pitch, formant and rate. Click a card to hear it; drag it onto a track.",
     "Set **Takes**, **Variation** and **Seed** on the fifth card (the dice rolls a new Seed). The takes follow every change by themselves.",
@@ -182,7 +182,7 @@
      [
       "Gear",
       "menu",
-      "Stop playback, reset the live trackers, clear the takes, forget the line, open a file, and a note on what Mummer is for."
+      "Stop playback, reset the live trackers, clear the takes, forget the line, open a file, and a note on what Masquerade is for."
      ]
     ]
    }
@@ -212,9 +212,9 @@
   }
  ],
  "readme": {
-  "intro": "Mummer turns one voice actor into many characters for background and minor NPCs (not hero close-ups): variant takes of a line to drag out, or a live character insert.",
+  "intro": "Masquerade turns one voice actor into many characters for background and minor NPCs (not hero close-ups): variant takes of a line to drag out, or a live character insert.",
   "install": [
-   "Copy Mummer.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Copy Masquerade.vst3 into C:\\Program Files\\Common Files\\VST3.",
    "Rescan plugins in your DAW.",
    "Insert it on the actor's track."
   ],

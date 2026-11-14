@@ -1,6 +1,6 @@
 #pragma once
 
-// Mummer engine: NPC variants from one voice actor. Plain C++17, no JUCE.
+// Masquerade engine: NPC variants from one voice actor. Plain C++17, no JUCE.
 //
 // The voice is a phase vocoder (N = 2048 at 44.1 / 48 kHz, 4096 to 96 kHz; hop N/4; sqrt-Hann;
 // zero-phase frames) that shifts the PITCH by moving each spectral peak's region (Laroche-Dolson
@@ -28,7 +28,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkCapture.h"
-#include "MummerAnalysis.h"
+#include "MasqueradeAnalysis.h"
 #include <algorithm>
 #include <array>
 #include <atomic>

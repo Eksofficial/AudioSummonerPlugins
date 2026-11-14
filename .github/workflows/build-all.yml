@@ -70,7 +70,7 @@ jobs:
           - Vessel
           - Exorcist
           - Herald
-          - Mummer
+          - Masquerade
           - Coven
           - Conjure
     uses: ./.github/workflows/build-plugin.yml

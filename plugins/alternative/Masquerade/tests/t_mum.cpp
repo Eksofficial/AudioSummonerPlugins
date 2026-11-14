@@ -1,5 +1,5 @@
-// Mummer offline test.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Mummer/Source plugins/alternative/Mummer/tests/t_mum.cpp -o /tmp/t_mum && /tmp/t_mum
+// Masquerade offline test.
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Masquerade/Source plugins/alternative/Masquerade/tests/t_mum.cpp -o /tmp/t_mum && /tmp/t_mum
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -8,7 +8,7 @@
 #include <memory>
 #include <random>
 #include <vector>
-#include "MummerDsp.h"
+#include "MasqueradeDsp.h"
 
 using namespace mum;
 static int fails = 0, checks = 0;
@@ -297,7 +297,7 @@ static Sig dropLatency (const Sig& y, int L, int n) { return Sig (y.begin() + L,
 int main (int argc, char** argv)
 {
     (void) argc; (void) argv;
-    printf ("Mummer offline test\n");
+    printf ("Masquerade offline test\n");
     Truth tr;
     SpeechOpts so; so.f0 = 120; so.seconds = 4.0;
     const Sig sp = makeSpeech (so, &tr);                         // flat f0 per syllable (pitch accuracy)

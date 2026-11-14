@@ -1,10 +1,10 @@
 #pragma once
 
-// Mummer parameter table, characters, presets and help.
+// Masquerade parameter table, characters, presets and help.
 // NPC variants: one voice actor becomes many background characters. A recorded line is rendered
 // into N variant TAKES (pitch, formants, speaking rate, breath, tone, timing and pitch wobble, each
 // take a bounded seeded offset of the character), or the character is applied live to the track.
-// See docs/MUMMER.md.
+// See docs/MASQUERADE.md.
 
 #include "SkParams.h"
 #include <algorithm>
@@ -137,7 +137,7 @@ namespace mum
     {
         static const std::vector<sk::Preset> p =
         {
-            { "Mummer",              {} },
+            { "Masquerade",              {} },
             charPreset ("Old Man",            0),
             charPreset ("Old Woman",          1),
             charPreset ("Young Man",          2),

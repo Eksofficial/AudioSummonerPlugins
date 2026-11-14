@@ -1,15 +1,15 @@
 #pragma once
 
-// Mummer analysis: plain C++17, no JUCE.
+// Masquerade analysis: plain C++17, no JUCE.
 //   - shared spectral tools (FFT, window, K-weighting, cepstral envelope, NCCF pitch)
 //   - frame classification (voiced / unvoiced (S, T, breath) / quiet)
 //   - takeSettings(): the bounded, seeded offsets of each take
 //   - analyseLine(): the "what I hear" report of a line (waveform, f0 contour, voiced / unvoiced
 //     segments, spectral envelope, formants F1-F3, loudness)
 //   - verdict(): plain words about the current settings on this line, with bounded idempotent fixes
-// See docs/MUMMER.md.
+// See docs/MASQUERADE.md.
 
-#include "MummerParams.h"
+#include "MasqueradeParams.h"
 #include "SkDsp.h"
 #include <algorithm>
 #include <array>

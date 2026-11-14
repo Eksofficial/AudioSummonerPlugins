@@ -1,7 +1,7 @@
 #pragma once
 
-#include "MummerProcessor.h"
-#include "MummerAnalysis.h"
+#include "MasqueradeProcessor.h"
+#include "MasqueradeAnalysis.h"
 #include "SkUI.h"
 #include "SkRender.h"
 #include <array>
@@ -11,10 +11,10 @@
 
 //==============================================================================
 // The Character list on the plate (two columns): picking one writes the character (characterFix), one undo step.
-class MummerCharacterList : public sk::ui::ChoiceGrid
+class MasqueradeCharacterList : public sk::ui::ChoiceGrid
 {
 public:
-    explicit MummerCharacterList (sk::SkProcessorBase& p) : ChoiceGrid (p, mum::pCharacter, 2), proc2 (p) { setListStyle (true); }
+    explicit MasqueradeCharacterList (sk::SkProcessorBase& p) : ChoiceGrid (p, mum::pCharacter, 2), proc2 (p) { setListStyle (true); }
     void mouseDown (const juce::MouseEvent& e) override;
 
 private:
@@ -22,10 +22,10 @@ private:
 };
 
 // A button that is also a place to drop an audio file.
-class MummerDropButton : public sk::ui::TextButton, public juce::FileDragAndDropTarget
+class MasqueradeDropButton : public sk::ui::TextButton, public juce::FileDragAndDropTarget
 {
 public:
-    explicit MummerDropButton (const juce::String& t) : TextButton (t) {}
+    explicit MasqueradeDropButton (const juce::String& t) : TextButton (t) {}
     std::function<void (const juce::File&)> onFile;
     bool isInterestedInFileDrag (const juce::StringArray& files) override
     {
@@ -39,27 +39,27 @@ public:
 };
 
 // RENDER TAKES: a button that fills as the takes are made.
-class MummerRenderButton : public sk::ui::TextButton
+class MasqueradeRenderButton : public sk::ui::TextButton
 {
 public:
-    MummerRenderButton() : TextButton ("RENDER TAKES") {}
+    MasqueradeRenderButton() : TextButton ("RENDER TAKES") {}
     float progress = -1.0f;   // < 0: idle
     void paintButton (juce::Graphics& g, bool over, bool down) override;
 };
 
 // The little die that rolls a new Seed.
-class MummerDice : public juce::Button
+class MasqueradeDice : public juce::Button
 {
 public:
-    MummerDice() : juce::Button ("Re-roll") {}
+    MasqueradeDice() : juce::Button ("Re-roll") {}
     void paintButton (juce::Graphics& g, bool over, bool down) override;
 };
 
 // The gear in the plate's corner.
-class MummerGear : public juce::Button
+class MasqueradeGear : public juce::Button
 {
 public:
-    MummerGear() : juce::Button ("More") {}
+    MasqueradeGear() : juce::Button ("More") {}
     void paintButton (juce::Graphics& g, bool over, bool down) override;
 };
 
@@ -67,11 +67,11 @@ public:
 // The plate (860 x 212): CHARACTER (left; the list is the editor's own component on top), THE LINE with its pitch contour,
 // THE TAKES as cards, and the verdict (middle), MODE, ARM INPUT, DROP A LINE, SEED and RENDER TAKES (right).
 // Drop an audio file on the plate and it becomes the line. Takes are made in the background and follow the settings.
-class MummerMap : public sk::ui::MapBase, public juce::FileDragAndDropTarget, public juce::TooltipClient
+class MasqueradeMap : public sk::ui::MapBase, public juce::FileDragAndDropTarget, public juce::TooltipClient
 {
 public:
-    explicit MummerMap (MummerProcessor& p);
-    ~MummerMap() override;
+    explicit MasqueradeMap (MasqueradeProcessor& p);
+    ~MasqueradeMap() override;
 
     void paint (juce::Graphics& g) override;
     void resized() override;
@@ -133,7 +133,7 @@ private:
     int verdictRows() const;
     bool takePlayable (int i) const;
 
-    MummerProcessor& typed;
+    MasqueradeProcessor& typed;
     mum::Dsp::View view {};
     bool haveView = false;
     mum::Verdict verdict {};
@@ -164,10 +164,10 @@ private:
     static constexpr float kVerdictRow = 20.0f;
 
     std::vector<std::unique_ptr<sk::ui::TextButton>> fixButtons;
-    MummerDropButton dropBtn { "DROP A LINE" };
+    MasqueradeDropButton dropBtn { "DROP A LINE" };
     sk::ui::TextButton armBtn { "ARM INPUT" };
-    MummerRenderButton renderBtn;
-    MummerDice dice;
+    MasqueradeRenderButton renderBtn;
+    MasqueradeDice dice;
 
     sk::render::Renderer renderer, analyser;
     std::shared_ptr<Session> session;
@@ -175,15 +175,15 @@ private:
 };
 
 //==============================================================================
-class MummerEditor : public sk::ui::Editor
+class MasqueradeEditor : public sk::ui::Editor
 {
 public:
-    explicit MummerEditor (MummerProcessor& p);
+    explicit MasqueradeEditor (MasqueradeProcessor& p);
 
 private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
     void openSettings();
 
-    MummerMap map;
-    MummerGear* gear = nullptr;
+    MasqueradeMap map;
+    MasqueradeGear* gear = nullptr;
 };

@@ -1,6 +1,6 @@
 name: Build Alternative
 
-# Alternative (Conflux, the modular ritual host; Vessel, the liquid EQ and dynamics; Exorcist, recorded-voice cleanup; Herald, the dialogue rider; Mummer, NPC variants of one voice; Coven, the SFX layer-stack coordinator). Builds only when you ask: Actions tab >
+# Alternative (Conflux, the modular ritual host; Vessel, the liquid EQ and dynamics; Exorcist, recorded-voice cleanup; Herald, the dialogue rider; Masquerade, NPC variants of one voice; Coven, the SFX layer-stack coordinator). Builds only when you ask: Actions tab >
 # "Build Alternative" > Run workflow, tick the plugins you want (Windows always
 # builds), and optionally macOS / Linux. Each ticked plugin is its own job with
 # its own download.
@@ -24,8 +24,8 @@ on:
         description: 'Herald'
         type: boolean
         default: false
-      mummer:
-        description: 'Mummer'
+      masquerade:
+        description: 'Masquerade'
         type: boolean
         default: false
       coven:
@@ -74,11 +74,11 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  mummer:
-    if: ${{ inputs.mummer }}
+  masquerade:
+    if: ${{ inputs.masquerade }}
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: Mummer
+      plugin: Masquerade
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

@@ -1,4 +1,4 @@
-#include "MummerEditor.h"
+#include "MasqueradeEditor.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -9,7 +9,7 @@ namespace
 {
     using PBase = sk::SkProcessorBase;
 
-    void mummerPalette()
+    void masqueradePalette()
     {
         // Grimoire only (kit plugins have no Classic): terracotta on dark plum-brown, a sea green for the second colour
         skc::grimoireAccent() = { juce::Colour (0xffe08c62), juce::Colour (0xfff5b896), juce::Colour (0xff6fb3a8), juce::Colour (0xff241c1e) };
@@ -69,21 +69,21 @@ namespace
     }
 }
 
-const char* MummerMap::about()
+const char* MasqueradeMap::about()
 {
-    return "Mummer turns one voice actor into many characters, for BACKGROUND and MINOR characters: barks, crowds, guards, villagers, "
+    return "Masquerade turns one voice actor into many characters, for BACKGROUND and MINOR characters: barks, crowds, guards, villagers, "
            "merchants, goblins, ogres. It is not made for hero close-ups: a shifted voice keeps a trace of processing (a little phasiness on "
            "long vowels), believable within about 4 semitones and 15 % formant, and plainly processed beyond that (wanted for monsters).";
 }
 
-juce::AudioProcessorEditor* MummerTraits::createEditor (sk::SkProcessorBase& p)
+juce::AudioProcessorEditor* MasqueradeTraits::createEditor (sk::SkProcessorBase& p)
 {
-    mummerPalette();
-    return sk::ui::makeEditor<MummerEditor> (static_cast<MummerProcessor&> (p));
+    masqueradePalette();
+    return sk::ui::makeEditor<MasqueradeEditor> (static_cast<MasqueradeProcessor&> (p));
 }
 
 //==============================================================================
-void MummerCharacterList::mouseDown (const juce::MouseEvent& e)
+void MasqueradeCharacterList::mouseDown (const juce::MouseEvent& e)
 {
     const int cols = 2, rows = (kNumCharacters + cols - 1) / cols;
     const int cx = juce::jlimit (0, cols - 1, e.x * cols / juce::jmax (1, getWidth()));
@@ -97,7 +97,7 @@ void MummerCharacterList::mouseDown (const juce::MouseEvent& e)
 }
 
 //==============================================================================
-void MummerRenderButton::paintButton (juce::Graphics& g, bool over, bool down)
+void MasqueradeRenderButton::paintButton (juce::Graphics& g, bool over, bool down)
 {
     const auto b = getLocalBounds().toFloat().reduced (0.5f);
     const bool busy = progress >= 0.0f;
@@ -118,7 +118,7 @@ void MummerRenderButton::paintButton (juce::Graphics& g, bool over, bool down)
                       juce::Justification::centred, 1, 0.8f);
 }
 
-void MummerDice::paintButton (juce::Graphics& g, bool over, bool down)
+void MasqueradeDice::paintButton (juce::Graphics& g, bool over, bool down)
 {
     const auto b = getLocalBounds().toFloat().reduced (1.5f);
     if (over || down) { g.setColour (skc::brass.withAlpha (down ? 0.3f : 0.15f)); g.fillRoundedRectangle (b, 3.0f); }
@@ -129,7 +129,7 @@ void MummerDice::paintButton (juce::Graphics& g, bool over, bool down)
         g.fillEllipse (cx + p.x - r, cy + p.y - r, 2.0f * r, 2.0f * r);
 }
 
-void MummerGear::paintButton (juce::Graphics& g, bool over, bool down)
+void MasqueradeGear::paintButton (juce::Graphics& g, bool over, bool down)
 {
     const auto c = getLocalBounds().toFloat().getCentre();
     g.setColour (down ? skc::text : (over ? skc::text.withAlpha (0.9f) : skc::brass));
@@ -143,7 +143,7 @@ void MummerGear::paintButton (juce::Graphics& g, bool over, bool down)
 }
 
 //==============================================================================
-struct MummerMap::Session
+struct MasqueradeMap::Session
 {
     juce::CriticalSection lock;
     juce::StringArray written, kept;
@@ -155,7 +155,7 @@ struct MummerMap::Session
     juce::String error;
 };
 
-MummerMap::MummerMap (MummerProcessor& p) : MapBase (p), typed (p), session (std::make_shared<Session>())
+MasqueradeMap::MasqueradeMap (MasqueradeProcessor& p) : MapBase (p), typed (p), session (std::make_shared<Session>())
 {
     for (int i = 0; i < 6; ++i)
     {
@@ -186,7 +186,7 @@ MummerMap::MummerMap (MummerProcessor& p) : MapBase (p), typed (p), session (std
     lastParams.fill (-1.0e9f);
 }
 
-MummerMap::~MummerMap()
+MasqueradeMap::~MasqueradeMap()
 {
     renderer.stop();
     analyser.stop();
@@ -195,7 +195,7 @@ MummerMap::~MummerMap()
         if (! session->kept.contains (path)) juce::File (path).deleteFile();
 }
 
-void MummerMap::resized()
+void MasqueradeMap::resized()
 {
     MapBase::resized();
     armBtn.setBounds (662, 54, 92, 24);
@@ -204,13 +204,13 @@ void MummerMap::resized()
     renderBtn.setBounds (662, 130, 188, 28);
 }
 
-bool MummerMap::isInterestedInFileDrag (const juce::StringArray& files_)
+bool MasqueradeMap::isInterestedInFileDrag (const juce::StringArray& files_)
 {
     for (auto& f : files_) if (sk::render::isAudioFile (f)) return true;
     return false;
 }
 
-void MummerMap::filesDropped (const juce::StringArray& files_, int, int)
+void MasqueradeMap::filesDropped (const juce::StringArray& files_, int, int)
 {
     dropHover = false;
     for (auto& f : files_) if (sk::render::isAudioFile (f)) { loadLine (juce::File (f)); return; }
@@ -218,7 +218,7 @@ void MummerMap::filesDropped (const juce::StringArray& files_, int, int)
 }
 
 //==============================================================================
-void MummerMap::loadLine (const juce::File& f)
+void MasqueradeMap::loadLine (const juce::File& f)
 {
     juce::String err;
     lineGen.fetch_add (1);
@@ -236,7 +236,7 @@ void MummerMap::loadLine (const juce::File& f)
     repaint();
 }
 
-void MummerMap::browse()
+void MasqueradeMap::browse()
 {
     chooser = std::make_unique<juce::FileChooser> ("Choose a voice line", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
@@ -247,7 +247,7 @@ void MummerMap::browse()
         });
 }
 
-void MummerMap::forgetLine()
+void MasqueradeMap::forgetLine()
 {
     lineGen.fetch_add (1);
     const double rate = typed.engineSampleRate() > 1000.0 ? typed.engineSampleRate() : 48000.0;
@@ -266,7 +266,7 @@ void MummerMap::forgetLine()
     repaint();
 }
 
-void MummerMap::clearTakes()
+void MasqueradeMap::clearTakes()
 {
     lineGen.fetch_add (1);
     std::vector<float> a, m;
@@ -287,18 +287,18 @@ void MummerMap::clearTakes()
     rendered = false; dirty = false; selected = -1;
 }
 
-void MummerMap::rollSeed()
+void MasqueradeMap::rollSeed()
 {
     const int v = 1 + juce::Random::getSystemRandom().nextInt (9999);
     proc.setParamFromUi (pSeed, (float) v);
     pendingPlay = true;
 }
 
-void MummerMap::renderNow() { if (hasLine()) requestRender (true); }
+void MasqueradeMap::renderNow() { if (hasLine()) requestRender (true); }
 
 //==============================================================================
 // The line in memory slot 0: its length, a fingerprint (our own writes of the takes never look like a change), and the report
-void MummerMap::refreshLine()
+void MasqueradeMap::refreshLine()
 {
     std::vector<float> a, m;
     typed.readMemory (a, m);
@@ -334,7 +334,7 @@ void MummerMap::refreshLine()
     }
 }
 
-void MummerMap::requestAnalysis()
+void MasqueradeMap::requestAnalysis()
 {
     std::vector<float> a, m;
     typed.readMemory (a, m);
@@ -354,7 +354,7 @@ void MummerMap::requestAnalysis()
     });
 }
 
-void MummerMap::requestRender (bool playFirst)
+void MasqueradeMap::requestRender (bool playFirst)
 {
     std::vector<float> a, m;
     typed.readMemory (a, m);
@@ -365,8 +365,8 @@ void MummerMap::requestRender (bool playFirst)
     const double rate = m[0] > 1000.0f ? (double) m[0] : 48000.0;
     std::vector<float> params ((size_t) kNumParams);
     for (int i = 0; i < kNumParams; ++i) params[(size_t) i] = param (i);
-    const auto folder = sk::render::renderFolder ("Mummer");
-    const auto base = juce::File::createLegalFileName ("Mummer - " + juce::String (kCharacterNames[juce::jlimit (0, kNumCharacters - 1, juce::roundToInt (params[(size_t) pCharacter]))])
+    const auto folder = sk::render::renderFolder ("Masquerade");
+    const auto base = juce::File::createLegalFileName ("Masquerade - " + juce::String (kCharacterNames[juce::jlimit (0, kNumCharacters - 1, juce::roundToInt (params[(size_t) pCharacter]))])
                                                        + " - " + juce::Time::getCurrentTime().formatted ("%H%M%S") + "-" + juce::String (++renderCount));
     const juce::uint64 gen = lineGen.load();
     auto sess = session;
@@ -436,7 +436,7 @@ void MummerMap::requestRender (bool playFirst)
     });
 }
 
-void MummerMap::applyFix (int line)
+void MasqueradeMap::applyFix (int line)
 {
     if (line < 0 || line >= verdict.n) return;
     const auto& l = verdict.line[line];
@@ -444,13 +444,13 @@ void MummerMap::applyFix (int line)
         proc.setParamFromUi (l.fix[i].param, l.fix[i].value);
 }
 
-bool MummerMap::takePlayable (int i) const
+bool MasqueradeMap::takePlayable (int i) const
 {
     return haveView && i >= 0 && i < kMaxTakes && view.takeSeconds[(size_t) i] > 0.01f;
 }
 
 //==============================================================================
-void MummerMap::tick()
+void MasqueradeMap::tick()
 {
     if (typed.copyView (view)) haveView = true;
 
@@ -514,7 +514,7 @@ void MummerMap::tick()
     layoutVerdict();
 }
 
-void MummerMap::layoutVerdict()
+void MasqueradeMap::layoutVerdict()
 {
     const int rows = verdictRows();
     const float top = verdictTop() + 3.0f;
@@ -532,18 +532,18 @@ void MummerMap::layoutVerdict()
     }
 }
 
-int MummerMap::cardRows() const { return juce::roundToInt (param (pTakes)) > 8 ? 2 : 1; }
-float MummerMap::verdictTop() const { return cardRows() == 1 ? 124.0f : 151.0f; }
-int MummerMap::verdictRows() const { return juce::jmax (1, (int) ((207.0f - (verdictTop() + 3.0f)) / kVerdictRow)); }
+int MasqueradeMap::cardRows() const { return juce::roundToInt (param (pTakes)) > 8 ? 2 : 1; }
+float MasqueradeMap::verdictTop() const { return cardRows() == 1 ? 124.0f : 151.0f; }
+int MasqueradeMap::verdictRows() const { return juce::jmax (1, (int) ((207.0f - (verdictTop() + 3.0f)) / kVerdictRow)); }
 
-juce::Rectangle<float> MummerMap::cardRect (int i) const
+juce::Rectangle<float> MasqueradeMap::cardRect (int i) const
 {
     const int rows = cardRows();
     const float w = (410.0f - 7.0f * 3.0f) / 8.0f, h = rows == 1 ? 36.0f : 30.0f;
     return { 238.0f + (float) (i % 8) * (w + 3.0f), 82.0f + (float) (i / 8) * (h + 3.0f), w, h };
 }
 
-int MummerMap::cardAt (juce::Point<float> p) const
+int MasqueradeMap::cardAt (juce::Point<float> p) const
 {
     const int n = juce::jlimit (1, kMaxTakes, juce::roundToInt (param (pTakes)));
     for (int i = 0; i < n; ++i) if (cardRect (i).contains (p)) return i;
@@ -551,7 +551,7 @@ int MummerMap::cardAt (juce::Point<float> p) const
 }
 
 //==============================================================================
-void MummerMap::mouseMove (const juce::MouseEvent& e)
+void MasqueradeMap::mouseMove (const juce::MouseEvent& e)
 {
     lastMouse = e.position;
     hoverCard = cardAt (e.position);
@@ -559,7 +559,7 @@ void MummerMap::mouseMove (const juce::MouseEvent& e)
     setMouseCursor (hoverCard >= 0 || (hoverStrip && hasLine()) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
 }
 
-void MummerMap::mouseDown (const juce::MouseEvent& e)
+void MasqueradeMap::mouseDown (const juce::MouseEvent& e)
 {
     const int i = cardAt (e.position);
     if (e.mods.isPopupMenu()) { showCardMenu (i); return; }
@@ -577,7 +577,7 @@ void MummerMap::mouseDown (const juce::MouseEvent& e)
     }
 }
 
-void MummerMap::mouseDrag (const juce::MouseEvent& e)
+void MasqueradeMap::mouseDrag (const juce::MouseEvent& e)
 {
     if (dragCard < 0 || e.mods.isPopupMenu() || e.getDistanceFromDragStart() < 6) return;
     const int i = dragCard;
@@ -591,7 +591,7 @@ void MummerMap::mouseDrag (const juce::MouseEvent& e)
     juce::DragAndDropContainer::performExternalDragDropOfFiles (juce::StringArray (f.getFullPathName()), false, this);
 }
 
-void MummerMap::showCardMenu (int i)
+void MasqueradeMap::showCardMenu (int i)
 {
     juce::PopupMenu m;
     const bool have = i >= 0 && i < (int) files.size() && files[(size_t) i].existsAsFile();
@@ -603,7 +603,7 @@ void MummerMap::showCardMenu (int i)
     }
     m.addItem (4, "Show the renders folder", ! files.empty());
     m.addItem (5, "Stop");
-    juce::Component::SafePointer<MummerMap> sp (this);
+    juce::Component::SafePointer<MasqueradeMap> sp (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [sp, i, have] (int r)
     {
         if (sp == nullptr || r == 0) return;
@@ -632,7 +632,7 @@ void MummerMap::showCardMenu (int i)
     });
 }
 
-juce::String MummerMap::getTooltip()
+juce::String MasqueradeMap::getTooltip()
 {
     const int c = cardAt (lastMouse);
     if (c >= 0)
@@ -653,7 +653,7 @@ juce::String MummerMap::getTooltip()
 }
 
 //==============================================================================
-void MummerMap::paint (juce::Graphics& g)
+void MasqueradeMap::paint (juce::Graphics& g)
 {
     beginClip (g);
     grid (g, 30.0f, 0.03f);
@@ -684,7 +684,7 @@ void MummerMap::paint (juce::Graphics& g)
     endClip (g);
 }
 
-void MummerMap::paintHeader (juce::Graphics& g)
+void MasqueradeMap::paintHeader (juce::Graphics& g)
 {
     g.setColour (skc::brass);
     g.setFont (captionFont());
@@ -714,7 +714,7 @@ void MummerMap::paintHeader (juce::Graphics& g)
     g.drawFittedText (head, { 466, 3, 184, 20 }, juce::Justification::centredRight, 1, 0.75f);
 }
 
-void MummerMap::paintStrip (juce::Graphics& g)
+void MasqueradeMap::paintStrip (juce::Graphics& g)
 {
     const auto S = stripRect();
     g.setColour (skc::bg.withAlpha (0.55f));
@@ -837,7 +837,7 @@ void MummerMap::paintStrip (juce::Graphics& g)
     g.restoreState();
 }
 
-void MummerMap::paintTakes (juce::Graphics& g)
+void MasqueradeMap::paintTakes (juce::Graphics& g)
 {
     g.setColour (skc::brass);
     g.setFont (captionFont());
@@ -914,7 +914,7 @@ void MummerMap::paintTakes (juce::Graphics& g)
     }
 }
 
-void MummerMap::paintVerdict (juce::Graphics& g)
+void MasqueradeMap::paintVerdict (juce::Graphics& g)
 {
     const float top = verdictTop();
     g.setColour (skc::line.withAlpha (0.6f));
@@ -927,7 +927,7 @@ void MummerMap::paintVerdict (juce::Graphics& g)
         g.setColour (skc::dim);
         g.setFont (grimoire::on() ? grimoire::italic (12.0f) : skc::sans (10.0f));
         g.drawFittedText (live ? "The character is applied to the track as it plays (latency about 56 ms). Takes you play sit on top."
-                               : "Drop a line (or arm the input and say it): Mummer reads it and says whether the character will hold up.",
+                               : "Drop a line (or arm the input and say it): Masquerade reads it and says whether the character will hold up.",
                           { 244, (int) top + 4, 398, (int) (rows * kVerdictRow) }, juce::Justification::centredLeft, 3, 0.8f);
         return;
     }
@@ -959,7 +959,7 @@ void MummerMap::paintVerdict (juce::Graphics& g)
     }
 }
 
-void MummerMap::paintRight (juce::Graphics& g)
+void MasqueradeMap::paintRight (juce::Graphics& g)
 {
     g.setColour (skc::brass);
     g.setFont (captionFont());
@@ -1267,7 +1267,7 @@ namespace
         }
     }
 
-    // The gear's pop-up: stop, reset live, clear the takes, forget the line, open a file, and what Mummer is for.
+    // The gear's pop-up: stop, reset live, clear the takes, forget the line, open a file, and what Masquerade is for.
     class SettingsPanel : public juce::Component
     {
     public:
@@ -1303,7 +1303,7 @@ namespace
             g.drawText ("MORE", 14, 8, 252, 16, juce::Justification::centredLeft, false);
             g.setColour (skc::dim);
             g.setFont (grimoire::on() ? grimoire::italic (12.0f) : skc::sans (9.5f));
-            g.drawFittedText (MummerMap::about(), { 14, aboutTop, 252, 106 }, juce::Justification::topLeft, 8, 0.8f);
+            g.drawFittedText (MasqueradeMap::about(), { 14, aboutTop, 252, 106 }, juce::Justification::topLeft, 8, 0.8f);
         }
 
     private:
@@ -1313,19 +1313,19 @@ namespace
 }
 
 //==============================================================================
-MummerEditor::MummerEditor (MummerProcessor& p)
-    : Editor (p, { "Mum", "mer", "one voice, many mouths",
-                   "MUMMER", "NPC VOICES", { "VARY" }, sk::ui::Emblem::hat, 3, "BOOK IV", 4, 6 }),
+MasqueradeEditor::MasqueradeEditor (MasqueradeProcessor& p)
+    : Editor (p, { "Masque", "rade", "one voice, many mouths",
+                   "MASQUERADE", "NPC VOICES", { "VARY" }, sk::ui::Emblem::hat, 3, "BOOK IV", 4, 6 }),
       map (p)
 {
     setMap (map);
 
     // ---- the plate: the character list, mode and the gear (the rest is the map's own painting and buttons)
-    plate (std::make_unique<MummerCharacterList> (proc), { 14, 24, 214, 168 });
+    plate (std::make_unique<MasqueradeCharacterList> (proc), { 14, 24, 214, 168 });
     plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pMode, 2), { 662, 24, 188, 24 });
     {
-        auto gb = std::make_unique<MummerGear>();
-        gb->setTooltip ("Stop, reset the live trackers, clear the takes, forget the line, open a file, and what Mummer is for.");
+        auto gb = std::make_unique<MasqueradeGear>();
+        gb->setTooltip ("Stop, reset the live trackers, clear the takes, forget the line, open a file, and what Masquerade is for.");
         gb->onClick = [this] { openSettings(); };
         gear = plate (std::move (gb), { 830, 5, 22, 22 });
     }
@@ -1368,7 +1368,7 @@ MummerEditor::MummerEditor (MummerProcessor& p)
     finish();
 }
 
-void MummerEditor::openSettings()
+void MasqueradeEditor::openSettings()
 {
     if (gear != nullptr)
         juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> ([this] { map.stop(); }, [this] { map.resetLive(); },
@@ -1377,7 +1377,7 @@ void MummerEditor::openSettings()
                                                 gear->getBounds(), this);
 }
 
-void MummerEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
+void MasqueradeEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
     const double sr = proc.getSampleRate();
     const double ms = sr > 0.0 ? 1000.0 * proc.getLatencySamples() / sr : 0.0;

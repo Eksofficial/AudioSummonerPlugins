@@ -1,9 +1,9 @@
 #pragma once
 
 #include "SkProcessor.h"
-#include "MummerDsp.h"
+#include "MasqueradeDsp.h"
 
-struct MummerTraits
+struct MasqueradeTraits
 {
     using Dsp  = mum::Dsp;
     using View = mum::Dsp::View;
@@ -13,10 +13,10 @@ struct MummerTraits
     static constexpr int kKeepFirst = mum::pLiveTake, kKeepLast = mum::pMode;   // presets leave Live Take and Mode alone
     static const sk::ParamInfo* params() { return mum::kParams; }
     static const std::vector<sk::Preset>& presets() { return mum::presets(); }
-    static const char* name() { return "Mummer"; }
+    static const char* name() { return "Masquerade"; }
     static double tailSeconds() { return 0.1; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return mum::help (i); }
 };
 
-using MummerProcessor = sk::SkProcessor<MummerTraits>;
+using MasqueradeProcessor = sk::SkProcessor<MasqueradeTraits>;

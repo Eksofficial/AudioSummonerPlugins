@@ -1,4 +1,4 @@
-# Mummer
+# Masquerade
 
 *One voice actor becomes a crowd: variant takes of a line, a character at a time, for background and minor characters.*
 
@@ -6,12 +6,12 @@
 
 ## What it is
 
-Mummer turns one voice actor into many characters for background and minor NPCs (not hero close-ups): variant takes of a line to drag out, or a live character insert.
+Masquerade turns one voice actor into many characters for background and minor NPCs (not hero close-ups): variant takes of a line to drag out, or a live character insert.
 
 
 ## Install
 
-1. Copy Mummer.vst3 into C:\Program Files\Common Files\VST3.
+1. Copy Masquerade.vst3 into C:\Program Files\Common Files\VST3.
 2. Rescan plugins in your DAW.
 3. Insert it on the actor's track.
 
@@ -30,7 +30,7 @@ Mummer turns one voice actor into many characters for background and minor NPCs 
 
 ## More
 
-The full manual is in Mummer_Manual.pdf. Questions and updates: audiosummoner.com.
+The full manual is in Masquerade_Manual.pdf. Questions and updates: audiosummoner.com.
 
 
 Audio Summoner · audiosummoner.com
