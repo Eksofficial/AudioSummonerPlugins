@@ -42,14 +42,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.5.3 |
 | Legion | 2.9.0 | Corruption | 1.6.3 |
 | Inferno | 1.6.0 | Congregation | 1.7.3 |
-| Liturgy | 1.6.1 | Ono | 1.5.3 |
-| Harbinger | 1.13.0 | Grindstone | 1.5.3 |
-| | | Tongues | 1.5.3 |
+| Liturgy | 1.6.2 | Ono | 1.5.3 |
+| Harbinger | 1.13.1 | Grindstone | 1.5.3 |
+| | | Tongues | 1.5.4 |
 | | | Ouroboros | 1.7.1 |
-| | | Farcall | 1.8.1 |
+| | | Farcall | 1.8.2 |
 | | | Penrose | 1.4.3 |
 | | | Changeling | 1.5.3 |
-| | | Wayfarer | 1.4.0 |
+| | | Wayfarer | 1.4.1 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.7.1 |
@@ -67,6 +67,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Liturgy, Harbinger, patch: the 'BOOK IV' ribbon fits its text (2026-11-14)
+- Kit `SkUI.h`: the ribbon beside the title grows when its (now larger) text would not fit; 'BOOK IV' had its V under the flag. Only ribbons that overflowed change. No sound change.
+
+### Wayfarer, Tongues, Farcall, patch: layout fixes (2026-11-14)
+- Wayfarer 1.4.1: the ground below the horizon was drawn black (the ground palette had no alpha, so every surface rendered transparent-black); it now shows its colours, grain, snow and footprints. Tongues 1.5.4: tablets are wider (60 x 28) on a slightly larger ring so names like Dwarvish and Draconic fit and tablets no longer overlap; the language blurb moved above the take cards (clear of the Rasp and Mumble dials); the cards are shorter; the busy arc moved in so it no longer crosses the Pitch and Lilt labels. Farcall 1.8.2: Motion's value fits ('Approach'); the bell stands a little more upright so it no longer lands on the Range label at long range; the middle ring's metres label moved to the top so the readout does not overprint it. Kit `SkRite.h`: Node gained opt-in `choiceFont` and `choiceBoxW` (defaults unchanged, so no other plugin changes). Syntax-checked and rendered headless only.
 
 ### Conjure 1.12.2: leftovers of the 1.12.0 removals (2026-11-14)
 - The footer no longer shows `MODE` (there is no Kit mode), and the RENDER > OTHER tab no longer has the SWITCHES button (its message pointed to a page that no longer exists). Editor only.

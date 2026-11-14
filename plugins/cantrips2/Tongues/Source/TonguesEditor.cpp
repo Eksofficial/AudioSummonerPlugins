@@ -322,14 +322,14 @@ void TonguesStage::filesDropped (const juce::StringArray& files, int, int)
 juce::Rectangle<float> TonguesStage::tablet (int i)
 {
     const auto c = centre();
-    const auto p = sk::rite::onCircle (c, 68.0f, (float) i * kTwoPi / (float) kLanguages);
-    return { p.x - 26.0f, p.y - 15.0f, 52.0f, 30.0f };
+    const auto p = sk::rite::onCircle (c, 76.0f, (float) i * kTwoPi / (float) kLanguages);
+    return { p.x - 30.0f, p.y - 14.0f, 60.0f, 28.0f };
 }
 
 juce::Rectangle<float> TonguesStage::card (int i)
 {
     const auto c = centre();
-    return { c.x - 168.0f + 42.0f * (float) i, c.y + 86.0f, 38.0f, 30.0f };
+    return { c.x - 168.0f + 42.0f * (float) i, c.y + 100.0f, 38.0f, 20.0f };
 }
 
 int TonguesStage::hitTest (juce::Point<float> p) const
@@ -397,7 +397,7 @@ void TonguesStage::draw (juce::Graphics& g)
         g.drawRoundedRectangle (r, 4.0f, 1.0f + lit);
         g.setColour (P.ink.withAlpha (0.55f + 0.45f * lit));
         g.setFont (cinzel (9.5f).withExtraKerningFactor (0.1f));
-        g.drawFittedText (juce::String (kLanguageNames[i]).toUpperCase(), r.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.8f);
+        g.drawFittedText (juce::String (kLanguageNames[i]).toUpperCase(), r.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.6f);
     }
 
     // your voice, as bars, carried through the language to the mouth
@@ -475,7 +475,7 @@ void TonguesStage::draw (juce::Graphics& g)
             for (size_t b = 0; b < pk.size(); ++b)
             {
                 const float x = r.getX() + 3.0f + (r.getWidth() - 6.0f) * (float) b / (float) pk.size();
-                const float h = 1.0f + 10.0f * pk[b];
+                const float h = 1.0f + 8.0f * pk[b];
                 p.startNewSubPath (x, r.getCentreY() - h); p.lineTo (x, r.getCentreY() + h);
             }
             g.setColour (playing ? P.accent2 : P.accent.withAlpha (0.8f));
@@ -492,12 +492,12 @@ void TonguesStage::draw (juce::Graphics& g)
     // readout
     g.setColour (P.accent);
     g.setFont (cinzel (10.0f).withExtraKerningFactor (0.3f));
-    g.drawText (juce::String (kLanguageBlurb[lang]).toUpperCase(), juce::Rectangle<float> (c.x - 150.0f, c.y + 124.0f, 300.0f, 14.0f), juce::Justification::centred, false);
+    g.drawText (juce::String (kLanguageBlurb[lang]).toUpperCase(), juce::Rectangle<float> (c.x - 150.0f, c.y + 84.0f, 300.0f, 14.0f), juce::Justification::centred, false);
 
     if (set.busy())
     {
-        arc (g, c, 128.0f, busyAngle, busyAngle + 1.2f, P.accent.withAlpha (0.8f), 2.0f);
-        glow (g, onCircle (c, 128.0f, busyAngle + 1.2f), 10.0f, P.glow, 0.7f);
+        arc (g, c, 116.0f, busyAngle, busyAngle + 1.2f, P.accent.withAlpha (0.8f), 2.0f);
+        glow (g, onCircle (c, 116.0f, busyAngle + 1.2f), 10.0f, P.glow, 0.7f);
     }
     if (dropping)
     {

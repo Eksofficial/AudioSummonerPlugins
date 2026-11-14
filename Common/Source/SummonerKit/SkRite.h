@@ -114,6 +114,7 @@ namespace sk::rite
         }
 
         float lit = 0.0f;   // 0..1: set by the plugin to make the dial glow with what the stage is doing
+        float choiceFont = 9.5f, choiceBoxW = 40.0f;   // opt-in: a smaller, wider value for a choice dial with a long word
 
         void paint (juce::Graphics& g) override
         {
@@ -162,8 +163,8 @@ namespace sk::rite
             const auto txt = skc::formatValue (info, getValue());
             if (info.kind == 2)
             {
-                g.setFont (cinzel (9.5f));
-                g.drawFittedText (txt.toUpperCase(), juce::Rectangle<int> ((int) (c.x - 20), (int) (c.y - 11), 40, 22), juce::Justification::centred, 2, 0.8f);
+                g.setFont (cinzel (choiceFont));
+                g.drawFittedText (txt.toUpperCase(), juce::Rectangle<int> ((int) (c.x - choiceBoxW * 0.5f), (int) (c.y - 11), (int) choiceBoxW, 22), juce::Justification::centred, 2, 0.8f);
             }
             else
             {

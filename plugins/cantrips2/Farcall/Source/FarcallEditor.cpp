@@ -68,7 +68,7 @@ void FarcallStage::filesDropped (const juce::StringArray& files, int, int)
 juce::Point<float> FarcallStage::sourcePos (float distPct) const
 {
     const float u = std::pow (juce::jlimit (0.0f, 1.0f, distPct * 0.01f), 0.7f);
-    return sk::rite::onCircle (centre(), 62.0f + 82.0f * u, 0.6f);
+    return sk::rite::onCircle (centre(), 62.0f + 82.0f * u, 0.4f);   // clear of the Range label at the far end
 }
 
 void FarcallStage::update (float dt)
@@ -106,11 +106,12 @@ void FarcallStage::draw (juce::Graphics& g)
     for (float f : { 0.25f, 0.5f, 1.0f })
     {
         const float r = 62.0f + 82.0f * std::pow (f, 0.7f);
+        const float ly = f == 0.5f ? c.y - r + 1.0f : c.y + r - 11.0f;   // the middle ring's label goes on top, clear of the readout
         g.setColour (P.line.withAlpha (0.4f));
         g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 0.8f);
         g.setColour (P.dim.withAlpha (0.55f));
         g.setFont (mono (9.0f));
-        g.drawText (juce::String (juce::roundToInt (f * param (pRange))) + " m", juce::Rectangle<float> (c.x - 30.0f, c.y + r - 11.0f, 60.0f, 11.0f), juce::Justification::centred, false);
+        g.drawText (juce::String (juce::roundToInt (f * param (pRange))) + " m", juce::Rectangle<float> (c.x - 30.0f, ly, 60.0f, 11.0f), juce::Justification::centred, false);
     }
 
     // the place: rings round you, stronger the more of the room you hear
@@ -366,6 +367,8 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
         { pDistance, "Distance" }, { pRange, "Range" }, { pAir, "Air" }, { pRoom, "Room" }, { pSpace, "Space" }, { pBarrier, "Barrier" }, { pAmount, "Amount" },
         { pMotion, "Motion" }, { pSpeed, "Speed" }, { pHaunt, "Haunted" } };
     for (int i = 0; i < 10; ++i) nodes7[(size_t) i] = node (dials[i].param, dials[i].label, 360.0f * (float) i / 10.0f);
+
+    nodes7[7]->choiceFont = 7.5f; nodes7[7]->choiceBoxW = 46.0f;   // Motion: 'Approach' fits
 
     goButton = button ("GO", [this]
     {
