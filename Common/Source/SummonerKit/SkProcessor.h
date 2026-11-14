@@ -38,6 +38,10 @@
 // Optional: processMulti (const double* in, int numIn, double* out): the engine gets every
 // input channel in kit order (L R C LFE Ls Rs Lsr Rsr; numIn = 1, 2, 6 or 8) instead of the
 // stereo fold, and process() is not called (Exorcist: per-channel cleanup with linked detection).
+// Optional: sidechain (const double* sc, int numSc): the plugin gets a second input bus
+// "Sidechain" (mono or stereo, the host may disable it) and the engine is handed its samples
+// (numSc = 0 when the bus is off) once per sample, just before process() / processMulti();
+// the main input is bus 0 alone (Coven: the other layers' audio for sandboxed hosts).
 // Optional: std::string saveExtra() const and bool loadExtra (const std::string&):
 // engine state of its own (Gauntlet's takes) saved with the session. saveExtra()
 // runs on the message thread under memoryLock (the audio thread only try-enters
@@ -214,6 +218,12 @@ namespace sk
     template <class D>
     struct HasProcessMulti<D, std::void_t<decltype (std::declval<D&>().processMulti ((const double*) nullptr, 2, (double*) nullptr))>> : std::true_type {};
 
+    // Does the engine take a sidechain input? (optional Dsp::sidechain (sc, numSc)): the plugin
+    // then has a second, optional input bus. Engines without it keep the single input bus.
+    template <class D, class = void> struct HasSidechain : std::false_type {};
+    template <class D>
+    struct HasSidechain<D, std::void_t<decltype (std::declval<D&>().sidechain ((const double*) nullptr, 0))>> : std::true_type {};
+
     template <class X> bool licensedFor()
     {
         if constexpr (HasProduct<X>::value) return sk::lic::isLicensed (X::product);
@@ -230,9 +240,7 @@ namespace sk
         static constexpr int N = T::kNumParams;
 
         SkProcessor()
-            : SkProcessorBase (BusesProperties()
-                                   .withInput  ("Input",  juce::AudioChannelSet::stereo(), ! IsInstrument<T>::value)
-                                   .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+            : SkProcessorBase (makeBuses()),
               apvts (*this, nullptr, juce::Identifier (juce::String (T::name()).removeCharacters (" ")), createLayout())
         {
             licensed.store (licensedFor<T>());
@@ -245,6 +253,23 @@ namespace sk
             for (auto& e : inEnv)  e.store (0.0f);
             for (auto& e : outEnv) e.store (0.0f);
             seed = (unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u;
+        }
+
+        static BusesProperties makeBuses()
+        {
+            auto b = BusesProperties()
+                         .withInput  ("Input",  juce::AudioChannelSet::stereo(), ! IsInstrument<T>::value)
+                         .withOutput ("Output", juce::AudioChannelSet::stereo(), true);
+            if constexpr (HasSidechain<typename T::Dsp>::value)
+                b = b.withInput ("Sidechain", juce::AudioChannelSet::stereo(), true);
+            return b;
+        }
+
+        // Input channels of the main bus (a sidechain bus, if any, is not counted).
+        int mainInputChannels() const
+        {
+            if constexpr (HasSidechain<Dsp>::value) return getMainBusNumInputChannels();
+            else return getTotalNumInputChannels();
         }
 
         //======================================================================
@@ -322,6 +347,14 @@ namespace sk
             const bool inOk = (IsInstrument<T>::value && in.isDisabled())
                            || in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo()
                            || in == juce::AudioChannelSet::create5point1() || in == juce::AudioChannelSet::create7point1();
+            if constexpr (HasSidechain<Dsp>::value)
+            {
+                if (layouts.inputBuses.size() > 1)
+                {
+                    const auto& sc = layouts.getChannelSet (true, 1);
+                    if (! (sc.isDisabled() || sc == juce::AudioChannelSet::mono() || sc == juce::AudioChannelSet::stereo())) return false;
+                }
+            }
             return outOk && inOk;
         }
 
@@ -329,7 +362,7 @@ namespace sk
         {
             juce::ScopedNoDenormals noDenormals;
             const int n = buffer.getNumSamples();
-            const int inCh = getTotalNumInputChannels();
+            const int inCh = mainInputChannels();
             if (n < 1 || buffer.getNumChannels() < 2 || ! prepared)
                 return;
 
@@ -443,6 +476,20 @@ namespace sk
             const int inUse = juce::jmin (inCh, sk::MaxOut);
             const bool isLicensedNow = licensed.load (std::memory_order_relaxed);
 
+            // the sidechain bus (engines with Dsp::sidechain): its channels follow the main input's
+            [[maybe_unused]] const float* scCh[2] = { nullptr, nullptr };
+            [[maybe_unused]] int scN = 0;
+            if constexpr (HasSidechain<Dsp>::value)
+            {
+                if (getBusCount (true) > 1)
+                    if (auto* bus = getBus (true, 1); bus != nullptr && bus->isEnabled())
+                    {
+                        const int first = getChannelIndexInProcessBlockBuffer (true, 1, 0);
+                        scN = juce::jmin (2, bus->getNumberOfChannels(), juce::jmax (0, buffer.getNumChannels() - first));
+                        for (int c = 0; c < scN; ++c) scCh[c] = buffer.getReadPointer (first + c);
+                    }
+            }
+
             [[maybe_unused]] auto midiIt = midi.begin();
             [[maybe_unused]] const auto midiEnd = midi.end();
 
@@ -467,6 +514,11 @@ namespace sk
                 for (int c = 0; c < inUse; ++c) in[c] = ch[c][i];
                 if (inUse == 1) in[1] = in[0];
 
+                if constexpr (HasSidechain<Dsp>::value)
+                {
+                    const double sc[2] = { scN > 0 ? (double) scCh[0][i] : 0.0, scN > 1 ? (double) scCh[1][i] : 0.0 };
+                    dsp.sidechain (sc, scN);
+                }
                 double out[sk::MaxOut];
                 if constexpr (HasProcessMulti<Dsp>::value)
                 {
@@ -1024,7 +1076,7 @@ namespace sk
             const auto outSet = getChannelLayoutOfBus (false, 0);
             const auto inSet  = getChannelLayoutOfBus (true, 0);
             layoutOutCh = outSet.size();
-            layoutInCh  = getTotalNumInputChannels();
+            layoutInCh  = mainInputChannels();
             for (auto& k : outInternal) k = -1;
             using CS = juce::AudioChannelSet;
             const CS::ChannelType types[sk::MaxOut] = { CS::left, CS::right, CS::centre, CS::LFE,
