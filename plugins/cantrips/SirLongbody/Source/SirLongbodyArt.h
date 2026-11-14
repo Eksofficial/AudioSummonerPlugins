@@ -1,11 +1,15 @@
 #pragma once
 
-// Sir Longbody's scene: a medieval bakery. Your sound is a lump of dough on the
-// bench and the dachshund baker (chef's hat, flour on his apron) watches over it.
-// Drag the rolling pin to roll it out into a long baguette (0.25x to 8x), click the
-// oven to listen: the dough turns golden as it plays. Sesame seeds sit on the
-// attacks and stay put while the dough between them stretches. Flour = Smear,
-// the wobble of the dough = Wag.
+// Sir Longbody's scene: the royal armoury. The dachshund knight (great helm with a red
+// plume, red tabard with a bone) is as long as your sound: his body is a row of steel
+// plates, one for every fifth of a stretch step (about 5 per 1x). Two tailor mice hold a
+// tape measure from his nose to his tail and read out how many knights long he is (a
+// ladder for the tailor above 6x; a pup-sized knight below 1x). A blacksmith mouse hammers
+// at an anvil by the forge: the hammer strikes in the rhythm of Keep Attacks (at 0 he files
+// and hums). Smear = sparks and steam, the whole scene fogs at 100 %. Wag = the tail
+// sweeping and helmets shaken off the shelf with a CLANG. When a rendered result is ready
+// the sword stands at his side. Click the forge to listen (it glows while it plays); drag
+// the brass slider on the measuring rod on the floor to change the length (0.25x to 8x).
 // Drawing only: SirLongbodyEditor.cpp feeds it the state. (The plain Pix / Sprite
 // API from SkCantrip.h is all it uses, so it can be previewed outside JUCE.)
 
@@ -25,9 +29,8 @@ namespace slb::art
     using sk::cantrip::makeSprite;
 
     constexpr int W = 224, H = 126;
-    constexpr int kBench = 86;          // top of the bench: the dough sits on it
-    constexpr int kDoughX = 58;         // left end of the dough
-    constexpr int kDogX = 183, kDogY = 44;   // the baker's sprite is 39 x 42: its feet land on the bench
+    constexpr int kFloor = 88;          // top of the floor: everyone stands on it
+    constexpr int kRodX = 40, kRodY = 98;   // the measuring rod on the floor (its zero end)
 
     struct State
     {
@@ -35,34 +38,37 @@ namespace slb::art
         bool hasSound = false, playing = false, waiting = false, armed = false, recording = false, ready = false;
         float progress = 0.0f, recProgress = 0.0f, level = 0.0f;
         float seconds = 0.0f, outSeconds = 0.0f;
-        bool dragging = false, hoverOven = false, hoverPin = false;
+        bool dragging = false, hoverForge = false, hoverRod = false;
         double time = 0.0;
-        const float* peaks = nullptr;   // 0..1, how loud the sound is along its length
+        const float* peaks = nullptr;   // 0..1, how loud the sound is along its length (not drawn any more)
         int nPeaks = 0;
     };
 
-    // How long the dough is (px) for a stretch of 0.25x .. 8x: one octave is 26 px.
-    inline float doughLen (float stretch) { return 10.0f + 26.0f * std::log2 (std::max (0.25f, stretch) / 0.25f); }
+    // The rod: one octave of stretch (0.25x .. 8x) is 26 px.
+    inline float rodLen (float stretch) { return 10.0f + 26.0f * std::log2 (std::max (0.25f, stretch) / 0.25f); }
     inline float stretchForLen (float len) { return 0.25f * std::exp2 ((len - 10.0f) / 26.0f); }
-    inline int doughStart() { return kDoughX; }
-    inline int pinX (float stretch) { return doughStart() + (int) std::lround (doughLen (stretch)); }
-    inline int doughHeight (float stretch)   // fat when short, a baguette when long
-    {
-        const float oct = std::log2 (std::max (0.25f, stretch) / 0.25f);   // 0 .. 5
-        return 12 - (int) std::lround (oct * 1.2f);
-    }
+    inline int rodStart() { return kRodX; }
+    inline int rodX (float stretch) { return rodStart() + (int) std::lround (rodLen (stretch)); }
 
-    // Where to click: the oven listens, the rolling pin stretches.
+    // Where to click: the forge listens, the slider on the rod stretches.
     struct Box { int x, y, w, h; bool has (float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; } };
-    inline Box ovenBox() { return { 3, 28, 50, 60 }; }
-    inline int pinCx (float stretch) { return pinX (stretch) - 3; }                              // the pin rests on the end of the dough
-    inline int pinCy (float stretch) { return kBench - doughHeight (stretch) - 3; }
-    inline Box pinBox (float stretch) { const int cx = pinCx (stretch), cy = pinCy (stretch); return { cx - 11, cy - 11, 24, 24 }; }
+    inline Box forgeBox() { return { 186, 26, 38, 62 }; }
+    inline Box rodBox (float stretch) { return { rodX (stretch) - 8, kRodY - 7, 17, 15 }; }
 
     namespace detail
     {
         inline juce::Colour C (uint32_t c) { return juce::Colour (c); }
         inline float clamp01 (float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
+        // an integer hash, all unsigned (no signed overflow): 0..1
+        inline float rnd (uint32_t n)
+        {
+            n ^= n >> 16; n *= 0x7feb352du; n ^= n >> 15; n *= 0x846ca68bu; n ^= n >> 16;
+            return (float) (n & 0xffffffu) / 16777216.0f;
+        }
+
+        constexpr uint32_t ST = 0xff8fa3b8, SH = 0xff5c6b7c, HI = 0xffcbd7e3, RV = 0xff3a4553, RED = 0xffb83a2b, REDL = 0xffd94a37,
+                           FUR = 0xff8a5a3a, FURD = 0xff5a3a28, PAPER = 0xffe6d5ae, GOLD = 0xffd9a54a, MOUSE = 0xff9a9aa6, MOUSED = 0xff6c6c78,
+                           DARK = 0xff0e0a08, WOOD = 0xff6a4a30;
 
         inline void textC (Pix& px, const char* s, int cx, int y, uint32_t c, uint32_t shadow = 0xff000000u)
         {
@@ -70,194 +76,86 @@ namespace slb::art
             px.text (s, cx - (n * 6 - 1) / 2, y, c, shadow);
         }
 
-        // the baker: a black-and-tan dachshund in a chef's toque and a red scarf, floppy ear, facing left towards his dough
-        inline const Sprite& head (bool blink)
+        // a mouse, 7 px wide, tail to the left
+        inline void mouse (Pix& px, int x, int y, double t, int i, bool up)
         {
-            static const char* const open[] = {
-                "..................WWWWWW.............",
-                "..........WWWWWWWWWWWWWWWW...........",
-                ".........WWWWWWWWWWWWWWWWWw..........",
-                "........WWWWWWWWWWWWWWWWWWwwwww......",
-                "........WWWWWWWWWWWWWWWWWWwwwwww.....",
-                ".......WWWWWWWWWWWWWWWWWWWwwwwww.....",
-                "........WWWWWWWWWWWWWWWWWWwwwwwww....",
-                "........WWWWWWWWWWWWWWWWWWwwwwww.....",
-                ".........WWWWWWWWWWWWWWwwwwwwwww.....",
-                "..........WWWWWWWWWWWWWwwwwwwww......",
-                "............wwwwwwwwwwwwwwww.........",
-                "............cccccccccccccccc.........",
-                ".....................................",
-                "................KKKKKKKK.............",
-                "...........TTTKKKKKKKKKKKK...........",
-                "..........TttTTKKKKKKKKKKKK..........",
-                "...........TTTKKKKKKKKKKKKKK.........",
-                "...........bbbKKKKKKKKKKhkkkK........",
-                "..........bEeebKKKKKKKKKuuuuk........",
-                "..........bEEEbKKKKKKKhkuuuukk.......",
-                ".NNN.KKKKKbEEEbKKKKKKKKuuukkuk.......",
-                "NnnNNKKhhhhEEEbKKKKKKhkuukkkkkk......",
-                "NNNNNKKhhhhhhKKKKKKKKKuuukkkkuk......",
-                "NNNNNKKKKKKKKKKKKKKKKKuukkkkkkk......",
-                ".KKKKKKKKKKKKKKKKKKKKKuukkkkkkk......",
-                "..KKKKTTTTTKKKKKKKKKhkuukkkkkkkk.....",
-                "...TMMMMMMMMMTKKKKKKhkuukkkkkkkk.....",
-                "..TTTPPTTTTTTTTTTTTKhkuukkkkkkkk.....",
-                "...TTPTTTTTTTTTTTTTThkuukkkkkkkk.....",
-                "...........TTTTTTTTT.kuukkkkkkkk.....",
-                "............TTTRRRRRRRRukkkkkkk......",
-                "...........RRRRRRRRRRRRRRRRkkkkK.....",
-                "...........RRrrrrrrrrrrrrRRkkkkKK....",
-                "...........KrRRRrrrrrrrrrrkkkkkKKKK..",
-                "..........KKKRRRKKKKKKhkukkkkkKKKKKK.",
-                ".........KKTTRrrKKKKKKhkuukkkkKKKKKK.",
-                "........KKTTTTrrKKKKKKKhkkkkkKKKKKKKK",
-                ".....KKKKKKKTTTTKKKKKKKKhkkkKKKKKKKKK",
-                ".....TTTTKKKTTTTKKKKKKKKKKKKKKKKKKKKK",
-                ".....TTTTKKKTTTKKKKKKKKKKKKKKKKKKKKKK",
-            };
-            static const char* const shut[] = {
-                "..................WWWWWW.............",
-                "..........WWWWWWWWWWWWWWWW...........",
-                ".........WWWWWWWWWWWWWWWWWw..........",
-                "........WWWWWWWWWWWWWWWWWWwwwww......",
-                "........WWWWWWWWWWWWWWWWWWwwwwww.....",
-                ".......WWWWWWWWWWWWWWWWWWWwwwwww.....",
-                "........WWWWWWWWWWWWWWWWWWwwwwwww....",
-                "........WWWWWWWWWWWWWWWWWWwwwwww.....",
-                ".........WWWWWWWWWWWWWWwwwwwwwww.....",
-                "..........WWWWWWWWWWWWWwwwwwwww......",
-                "............wwwwwwwwwwwwwwww.........",
-                "............cccccccccccccccc.........",
-                ".....................................",
-                "................KKKKKKKK.............",
-                "...........TTTKKKKKKKKKKKK...........",
-                "..........TttTTKKKKKKKKKKKK..........",
-                "...........TTTKKKKKKKKKKKKKK.........",
-                "...........KKKKKKKKKKKKKhkkkK........",
-                "..........KKKKKKKKKKKKKKuuuuk........",
-                "..........KKKKKKKKKKKKhkuuuukk.......",
-                ".NNN.KKKKKEEEEEKKKKKKKKuuukkuk.......",
-                "NnnNNKKhhhhKKKKKKKKKKhkuukkkkkk......",
-                "NNNNNKKhhhhhhKKKKKKKKKuuukkkkuk......",
-                "NNNNNKKKKKKKKKKKKKKKKKuukkkkkkk......",
-                ".KKKKKKKKKKKKKKKKKKKKKuukkkkkkk......",
-                "..KKKKTTTTTKKKKKKKKKhkuukkkkkkkk.....",
-                "...TMMMMMMMMMTKKKKKKhkuukkkkkkkk.....",
-                "..TTTPPTTTTTTTTTTTTKhkuukkkkkkkk.....",
-                "...TTPTTTTTTTTTTTTTThkuukkkkkkkk.....",
-                "...........TTTTTTTTT.kuukkkkkkkk.....",
-                "............TTTRRRRRRRRukkkkkkk......",
-                "...........RRRRRRRRRRRRRRRRkkkkK.....",
-                "...........RRrrrrrrrrrrrrRRkkkkKK....",
-                "...........KrRRRrrrrrrrrrrkkkkkKKKK..",
-                "..........KKKRRRKKKKKKhkukkkkkKKKKKK.",
-                ".........KKTTRrrKKKKKKhkuukkkkKKKKKK.",
-                "........KKTTTTrrKKKKKKKhkkkkkKKKKKKKK",
-                ".....KKKKKKKTTTTKKKKKKKKhkkkKKKKKKKKK",
-                ".....TTTTKKKTTTTKKKKKKKKKKKKKKKKKKKKK",
-                ".....TTTTKKKTTTKKKKKKKKKKKKKKKKKKKKKK",
-            };
-            auto build = [] (const char* const* rows, size_t n)
-            {
-                return sk::cantrip::makeSpriteRows (std::vector<const char*> (rows, rows + n),
-                                   { { 'K', 0xff231d22 }, { 'k', 0xff130f16 }, { 'h', 0xff4f4553 }, { 'T', 0xffc07a34 }, { 't', 0xffe3a35c }, { 'W', 0xfffaf6ea }, { 'w', 0xffdad3c1 }, { 'c', 0xffb9b2a0 }, { 'N', 0xff0c090b }, { 'n', 0xff6e646c }, { 'E', 0xff120a08 }, { 'b', 0xff3d1d10 }, { 'e', 0xffffffff }, { 'R', 0xffc43f2f }, { 'r', 0xff8f2c22 }, { 'M', 0xff3a1a14 }, { 'P', 0xffe0788a }, { 'u', 0xff3a2c30 } });
-            };
-            static const Sprite a = build (open, sizeof open / sizeof open[0]), b = build (shut, sizeof shut / sizeof shut[0]);
-            return blink ? b : a;
+            const int f = (int) std::lround (std::sin (t * 9.0 + i * 1.7));
+            px.rect (x + 1, y, 5, 4, MOUSE); px.rect (x, y + 1, 2, 2, MOUSED); px.rect (x + 5, y - 1, 2, 2, MOUSED); px.rect (x + 5, y + 1, 1, 1, 0xff14100e);
+            px.rect (x + 1, y + 4, 1, 2 + f, MOUSED); px.rect (x + 5, y + 4, 1, 2 - f, MOUSED);
+            px.rect (x - 2, y + 3 - (up ? 1 : 0), 2, 1, 0xffd9a0a8);
         }
 
-        inline void bakery (Pix& px, double t, bool lit)
+        // a great helm facing right, 12 x 11 (small: the pup's, 8 x 7)
+        inline void helm (Pix& px, int x, int y, int plume, bool small)
+        {
+            if (small)
+            {
+                px.rect (x, y, 8, 7, ST); px.rect (x, y, 8, 1, HI); px.rect (x, y + 5, 8, 2, SH);
+                px.rect (x + 4, y + 2, 4, 1, DARK); px.rect (x + 2, y + 2, 2, 1, DARK); px.rect (x + 5, y + 4, 2, 1, DARK);
+                px.rect (x + 3, y - 3, 2, 3, RED); px.rect (x + 1, y - 2 + plume, 3, 2, REDL);
+                return;
+            }
+            px.rect (x, y, 12, 11, ST); px.rect (x, y, 12, 2, HI); px.rect (x, y + 9, 12, 2, SH);
+            px.rect (x + 6, y + 3, 6, 2, DARK); px.rect (x + 3, y + 3, 3, 2, DARK); px.rect (x + 9, y + 6, 2, 1, DARK); px.rect (x + 10, y + 7, 1, 1, DARK);
+            px.rect (x + 5, y - 4, 2, 4, RED); px.rect (x + 3, y - 6, 5, 3, RED); px.rect (x + 1, y - 4 + plume, 3, 3, REDL); px.rect (x + 8, y, 1, 11, SH);
+        }
+
+        inline void plate (Pix& px, int x, int y, int w, int h, int i, uint32_t tint, float tintA)
+        {
+            px.rect (x, y, w, h, ST); px.rect (x, y, w, 2, HI); px.rect (x, y + h - 2, w, 2, SH);
+            px.rect (x + w / 2, y + 3, 1, h - 6, RV); px.rect (x + 1, y + 3, 1, 1, HI);
+            if (i % 3 == 0) px.rect (x + 1, y + h - 4, w - 2, 2, RED);
+            if (tintA > 0.0f) px.blendRect (x, y, w, h, C (tint), tintA);
+        }
+
+        inline void armoury (Pix& px)
         {
             // stone wall
-            px.rect (0, 0, W, kBench, 0xff3b2e2b);
-            for (int row = 0; row < kBench; row += 8)
-            {
-                px.rect (0, row, W, 1, 0xff2c2220);
-                for (int x = ((row / 8) & 1) ? 6 : 16; x < W; x += 20) px.rect (x, row, 1, 8, 0xff2c2220);
-            }
-            // a round window with morning light
-            px.rect (98, 6, 28, 28, 0xff5a4638);
-            for (int y = 0; y < 24; ++y) for (int x = 0; x < 24; ++x)
-            {
-                const int dx = x - 12, dy = y - 12;
-                if (dx * dx + dy * dy <= 144) px.set (100 + x, 8 + y, y < 12 ? 0xfff2c27a : 0xffe49a4a);
-            }
-            px.rect (111, 8, 2, 24, 0xff5a4638); px.rect (100, 19, 24, 2, 0xff5a4638);
-            // sunbeam over the bench
-            for (int k = 0; k < 18; ++k) px.blendRect (112 - k + k / 2, 34 + k * 2, 14 + k, 2, C (0xffffe6a0), 0.045f);
-            // a shelf of loaves, left and right of the window
-            for (int s = 0; s < 2; ++s)
-            {
-                const int sx = s == 0 ? 60 : 134;
-                px.rect (sx, 38, 32, 3, 0xff6b4a2c); px.rect (sx, 41, 32, 1, 0xff2a1c10);
-                for (int l = 0; l < 3; ++l)
-                {
-                    const int lx = sx + 2 + l * 10;
-                    px.rect (lx + 1, 31, 8, 7, 0xffc98a3a); px.rect (lx, 33, 10, 5, 0xffc98a3a);
-                    px.rect (lx + 2, 31, 4, 1, 0xffe9b45e); px.rect (lx + 2, 34, 1, 3, 0xff9a6226); px.rect (lx + 6, 34, 1, 3, 0xff9a6226);
-                }
-            }
-            // hanging garlic and herbs
-            for (int k = 0; k < 4; ++k)
-            {
-                const int hx = 136 + k * 10 + (k & 1);
-                px.rect (hx, 6, 1, 6 + (k % 2) * 3, 0xff6b5a3a);
-                px.rect (hx - 1, 12 + (k % 2) * 3, 3, 3, k % 2 ? 0xffe8e0c8 : 0xff6f8f3a);
-            }
-            // the bench: top, then planks and a drawer
-            px.rect (0, kBench, W, 3, 0xff9a6a3a);
-            px.rect (0, kBench, W, 1, 0xffc79258);
-            px.rect (0, kBench + 3, W, H - kBench - 3, 0xff6a4426);
-            for (int x = 0; x < W; x += 28) px.rect (x, kBench + 3, 1, H - kBench - 3, 0xff4a2e18);
-            px.rect (70, 94, 40, 10, 0xff7c5030); px.rect (70, 94, 40, 1, 0xff9a6a3a); px.rect (88, 98, 4, 2, 0xffd9a441);
-            px.rect (0, kBench + 3, W, 1, 0xff4a2e18);
-            (void) t; (void) lit;
+            px.rect (0, 0, W, kFloor, 0xff1d1411);
+            for (int yy = 0; yy < 80; yy += 9)
+                for (int xx = ((yy / 9) % 2) * 8; xx < W; xx += 16)
+                    px.rect (xx, yy, 15, 8, ((xx + yy) / 8) % 3 ? 0xff261a15 : 0xff2d201a);
+            // a banner: red, with a bone
+            px.rect (112, 4, 18, 2, 0xff5b3a24);
+            px.rect (114, 6, 14, 24, 0xff7a2d22); px.rect (114, 6, 14, 2, 0xffa94a37);
+            for (int k = 0; k < 7; ++k) px.rect (114 + k * 2, 30 + (k & 1) * 2, 2, 2, 0xff7a2d22);
+            px.rect (118, 16, 6, 2, 0xfff0e6d0); px.rect (117, 15, 2, 4, 0xfff0e6d0); px.rect (123, 15, 2, 4, 0xfff0e6d0);
+            // the shelf
+            px.rect (8, 38, 92, 3, 0xff5b3a24); px.rect (8, 41, 92, 1, 0xff2a1c10);
+            // floor
+            px.rect (0, kFloor, W, H - kFloor, 0xff3a2619); px.rect (0, kFloor, W, 2, 0xff51341f);
+            for (int xx = 0; xx < W; xx += 14) px.rect (xx, kFloor + 2, 1, H - kFloor - 2, 0xff2b1b12);
         }
 
-        inline void oven (Pix& px, double t, bool hot, bool hover, bool waiting)
+        inline void shelfHelm (Pix& px, int x, int y)
         {
-            const int x0 = 4, x1 = 52;
-            // body: a brick dome
-            for (int y = 34; y < kBench; ++y)
+            px.rect (x, y, 9, 8, ST); px.rect (x, y, 9, 2, HI); px.rect (x + 4, y + 3, 5, 1, DARK);
+        }
+
+        inline void forge (Pix& px, double t, bool hot, bool hover, bool waiting)
+        {
+            px.rect (188, 34, 34, 54, 0xff4a342a);
+            for (int row = 36; row < kFloor; row += 6)
             {
-                const int inset = y < 48 ? (48 - y) / 2 + (y < 40 ? 2 : 0) : 0;
-                for (int x = x0 + inset; x < x1 - inset; ++x)
-                {
-                    const bool mortar = ((y - 34) % 6) == 0 || (((x + (((y - 34) / 6) & 1) * 5) % 10) == 0);
-                    px.set (x, y, mortar ? 0xff4a2a22 : ((x + y) % 7 == 0 ? 0xff8a4c36 : 0xff7a4130));
-                }
+                px.rect (188, row, 34, 1, 0xff33231b);
+                for (int x = 190 + (((row / 6) & 1) ? 4 : 0); x < 222; x += 9) px.rect (x, row, 1, 6, 0xff33231b);
             }
-            // chimney
-            px.rect (38, 22, 10, 14, 0xff6b3a2a); px.rect (36, 20, 14, 3, 0xff4a2a22);
-            // the mouth
-            const int mx = 14, mw = 28, my = 54, mh = 30;
-            for (int y = 0; y < mh; ++y)
-            {
-                const int cut = y < 8 ? 8 - y : 0;
-                px.rect (mx + (cut > 0 ? (int) std::lround (cut * 0.8) : 0), my + y, mw - (cut > 0 ? (int) std::lround (cut * 1.6) : 0), 1, 0xff170c08);
-            }
-            // fire
-            const float heat = hot ? 1.0f : (hover || waiting ? 0.7f : 0.45f);
-            for (int k = 0; k < 7; ++k)
+            px.rect (185, 30, 40, 5, 0xff33231b); px.rect (185, 30, 40, 1, 0xff5a4438);   // the hood
+            px.rect (198, 18, 14, 13, 0xff33231b);                                        // the chimney
+            px.rect (196, 56, 18, 28, DARK);                                              // the mouth
+            const float heat = hot ? 1.0f : (hover || waiting ? 0.75f : 0.5f);
+            for (int k = 0; k < 6; ++k)
             {
                 const float f = 0.5f + 0.5f * std::sin ((float) t * (6.0f + k * 1.3f) + k * 2.1f);
-                const int fh = 3 + (int) std::lround ((5.0f + 7.0f * heat) * f);
-                const int fx = mx + 3 + k * 3;
-                px.rect (fx, my + mh - fh, 3, fh, 0xffe07a1a);
-                px.rect (fx + 1, my + mh - fh + 2, 1, std::max (1, fh - 3), 0xfff5c050);
+                const int fh = 4 + (int) std::lround ((5.0f + 9.0f * heat) * f);
+                const int fx = 197 + k * 3;
+                px.rect (fx, 83 - fh, 3, fh, 0xffe8793a);
+                px.rect (fx + 1, 83 - fh + 3, 1, std::max (1, fh - 4), 0xffffb04a);
             }
-            px.rect (mx + 1, my + mh - 2, mw - 2, 2, 0xff4a2a14);   // logs
-            px.blendRect (mx - 4, my - 2, mw + 8, mh + 6, C (0xffff8a2a), 0.10f * heat);
-            if (hot) px.blendRect (x0, 34, x1 - x0, kBench - 34, C (0xffff9a3a), 0.10f);
-            // the door's rim
-            if (hover) { px.rect (mx - 1, my + 6, 1, mh - 6, 0xfffff0b0); px.rect (mx + mw, my + 6, 1, mh - 6, 0xfffff0b0); px.rect (mx + 6, my - 1, mw - 12, 1, 0xfffff0b0); }
-            // smoke
-            for (int m = 0; m < 5; ++m)
-            {
-                const float ph = std::fmod ((float) t * 0.35f + m * 0.2f, 1.0f);
-                const int sx = 43 + (int) std::lround (std::sin (ph * 6.0f + m) * 3.0f + ph * 5.0f), sy = 18 - (int) (ph * 16.0f);
-                if (sy > 0) px.blendRect (sx, sy, 3, 3, C (0xffbfb8b0), (1.0f - ph) * (hot ? 0.6f : 0.3f));
-            }
+            px.rect (197, 82, 16, 2, 0xff4a2a14);
+            px.blendRect (190, 50, 30, 38, C (0xffff8a2a), 0.10f * heat);
+            if (hot) px.blendRect (188, 34, 34, 54, C (0xffff9a3a), 0.12f);
+            if (hover) { px.rect (195, 62, 1, 22, 0xfffff0b0); px.rect (214, 62, 1, 22, 0xfffff0b0); px.rect (200, 55, 10, 1, 0xfffff0b0); }
         }
     }
 
@@ -266,153 +164,187 @@ namespace slb::art
     {
         using namespace detail;
         const double t = s.time;
-        bakery (px, t, s.playing);
-        oven (px, t, s.playing, s.hoverOven, s.waiting);
+        const float sm = clamp01 (s.smear), wg = clamp01 (s.wag), keep = clamp01 (s.attacks);
 
-        // the baker behind the bench
+        armoury (px);
+        forge (px, t, s.playing, s.hoverForge, s.waiting);
+
+        // the shelf: six helmets; with Wag the tail shakes them off, one by one
+        bool fallen[6] = {};
+        struct Fall { int x, y; double dt; bool on; } falls[6] = {};
+        for (int i = 0; i < 6; ++i)
         {
-            const bool talking = s.playing;
-            const float bob = talking ? std::sin ((float) t * 12.0f) : 0.0f;
-            const int hy = kDogY + (talking && bob > 0.3f ? 1 : 0);
-            px.rect (kDogX + 6, hy + 36, 30, kBench - hy - 36, 0xff231d22);      // (fills the gap when he bobs)
-            const bool blink = std::fmod (t, 4.3) > 4.15;
-            px.sprite (head (blink), kDogX, hy);
-            px.set (kDogX + 30, hy + 20, 0xffffffff);                           // a speck of flour on his ear
-        }
-
-        const float len = doughLen (s.stretch);
-        const int x0 = doughStart(), x1 = x0 + (int) std::lround (len);
-        const int h = doughHeight (s.stretch);
-        const int ilen = x1 - x0;
-        const float wob = s.wag;
-        const float wsp = 3.0f + 12.0f * wob;
-        const float bakedX = s.playing ? (float) x0 + s.progress * (float) ilen : -1.0f;
-
-        // shadow on the bench
-        px.blendRect (x0 + 1, kBench - 1, ilen + 4, 2, C (0xff000000), 0.35f);
-
-        // the dough, a column at a time
-        for (int x = x0; x < x1; ++x)
-        {
-            const int c = x - x0;
-            const int cm = std::min (c, ilen - 1 - c);
-            const int r = h / 2;
-            int inset = 0;
-            if (cm < r) inset = (int) std::lround ((float) r - std::sqrt (std::max (0.0f, (float) (r * r) - (float) ((r - cm - 0.5f) * (r - cm - 0.5f)))));
-            const int wob1 = (int) std::lround (std::sin ((float) x * 0.28f + (float) t * wsp) * wob * 2.0f);
-            const int top = kBench - h + inset + wob1 * (cm > 2 ? 1 : 0);
-            const bool baked = bakedX > 0.0f && (float) x < bakedX;
-            const bool edgeGlow = bakedX > 0.0f && std::abs ((float) x - bakedX) < 4.0f;
-            const uint32_t light = baked ? 0xffe0a24e : 0xfff2e2b8;
-            const uint32_t mid = baked ? 0xffc98a3a : 0xffe6d09c;
-            const uint32_t dark = baked ? 0xff9a6226 : 0xffc4a870;
-            px.set (x, top, 0xff3a2414);
-            for (int y = top + 1; y < kBench; ++y)
+            const int hx = 12 + i * 14;
+            if (wg > 0.02f)
             {
-                const int d = y - top;
-                uint32_t col = d <= 1 ? light : (y >= kBench - 2 ? dark : mid);
-                if (c == 0 || c == ilen - 1) col = dark;
-                px.set (x, y, col);
-            }
-            // score marks: slashes on the crust
-            if (ilen > 30 && h >= 8 && ((c + 6) % 14) < 2 && cm > 3) px.set (x, top + 2 + ((c + 6) % 14), baked ? 0xff7a4a1c : 0xffb89a60);
-            if (edgeGlow) px.blend (x, top - 1, C (0xfffff0b0), 0.6f);
-        }
-        // the sound itself, a faint wave pressed into the dough
-        if (s.hasSound && s.peaks != nullptr && s.nPeaks > 0 && ilen > 4)
-        {
-            for (int x = x0 + 2; x < x1 - 2; ++x)
-            {
-                const int i = std::min (s.nPeaks - 1, (int) ((double) (x - x0) / std::max (1, ilen) * s.nPeaks));
-                const int hh = std::max (0, (int) std::lround (std::sqrt (s.peaks[i]) * (float) (h - 4) * 0.45f));
-                px.blendRect (x, kBench - h / 2 - hh, 1, hh * 2 + 1, C (0xff5a3414), 0.45f);
-            }
-            // sesame seeds sit on the attacks and do not stretch
-            const float keep = clamp01 (s.attacks);
-            if (keep > 0.04f)
-            {
-                int lastSeed = -100;
-                for (int x = x0 + 4; x < x1 - 4; ++x)
+                const double period = 7.0 - 4.0 * wg, ph = (t + i * 1.7) / period;
+                const double cyc = std::floor (ph), dt = (ph - cyc) * period;
+                const uint32_t cu = (uint32_t) (long long) cyc;
+                if (dt < 2.6 && rnd (cu * 7u + (uint32_t) i * 131u) < 0.25f + 0.7f * wg)
                 {
-                    const int i = std::min (s.nPeaks - 1, (int) ((double) (x - x0) / std::max (1, ilen) * s.nPeaks));
-                    const float v = s.peaks[i];
-                    const int i0 = std::max (0, i - 2), i1 = std::min (s.nPeaks - 1, i + 2);
-                    bool peak = v > 0.3f;
-                    for (int k = i0; k <= i1 && peak; ++k) if (s.peaks[k] > v) peak = false;
-                    if (peak && x - lastSeed >= 6)
-                    {
-                        lastSeed = x;
-                        const int sy = kBench - h + 3 + (x * 7) % std::max (1, h - 6);
-                        const uint32_t col = 0xfff8f0d8;
-                        px.set (x, sy, col);
-                        if (keep > 0.35f) px.set (x + 1, sy, col);
-                        if (keep > 0.7f) { px.set (x, sy + 1, col); px.set (x + 1, sy + 1, 0xffb89a60); }
-                    }
+                    fallen[i] = true;
+                    falls[i] = { hx + (int) std::lround (std::min (dt, 1.6) * 10.0), (int) std::lround (std::min (78.0, 30.0 + dt * dt * 130.0)), dt, true };
+                }
+            }
+            if (! fallen[i]) shelfHelm (px, hx, 30);
+        }
+
+        // the knight: one steel plate per fifth of a stretch step
+        const int n = std::max (1, (int) std::lround (5.0f * s.stretch));
+        const int cnt = std::min (n, 22), segW = 5, total = cnt * segW;
+        const bool pup = s.stretch < 1.0f;
+        const int hx = 112 + std::min(28, total / 2), x0 = hx - total, y0 = 70;
+        const int bob = s.playing ? (int) std::lround (std::sin (t * 10.0)) : (int) std::lround (std::sin (t * 2.0) * 0.6);
+        // legs
+        for (int p = x0 + 4; p < hx - 6; p += 30) { px.rect (p, y0 + 9, 2, 8, FURD); px.rect (p + 5, y0 + 9, 2, 8, FURD); }
+        px.rect (hx - 8, y0 + 9, 2, 8, FURD); px.rect (hx - 3, y0 + 9, 2, 8, FURD);
+        px.rect (x0 + 4 + 0, y0 + 16, 3, 1, DARK);
+        for (int i = 0; i < cnt; ++i)
+        {
+            float a = 0.0f; uint32_t col = 0xfffff0b0;
+            if (s.playing && (float) (i + 1) / (float) cnt <= s.progress + 1.0f / (float) cnt && (float) i / (float) cnt <= s.progress) a = 0.30f;
+            if (s.recording && (float) i / (float) cnt < s.recProgress) { a = 0.45f; col = 0xffff5040; }
+            plate (px, x0 + i * segW, y0, segW, 9, i, col, a);
+        }
+        // the tail: sweeping
+        {
+            const float sw = (float) std::sin (t * (3.8 + 6.2 * wg)) * (0.15f + 0.85f * wg);
+            px.rect (x0 - 4, y0 - 1 - (int) std::lround (sw * 6.0f), 4, 3, FURD);
+            px.rect (x0 - 7, y0 - 4 - (int) std::lround (sw * 9.0f), 4, 4, FURD);
+        }
+        // head, snout, tabard with a bone
+        if (pup)
+        {
+            helm (px, hx, y0 + 1 + bob, bob, true);
+            px.rect (hx + 7, y0 + 4 + bob, 5, 3, FUR); px.rect (hx + 10, y0 + 4 + bob, 2, 2, DARK);
+        }
+        else
+        {
+            helm (px, hx, y0 - 4 + bob, bob, false);
+            px.rect (hx + 11, y0 + 2 + bob, 7, 4, FUR); px.rect (hx + 16, y0 + 2 + bob, 3, 3, DARK);
+        }
+        px.rect (hx - 2, y0 + 3, 5, 6, RED); px.rect (hx - 1, y0 + 5, 3, 1, 0xfffaf0dc); px.rect (hx - 2, y0 + 4, 1, 3, 0xfffaf0dc); px.rect (hx + 2, y0 + 4, 1, 3, 0xfffaf0dc);
+
+        // the sword at his side when a result is ready
+        if (s.ready)
+        {
+            const int sx = hx + 22;
+            px.rect (sx, y0 + 4, 2, 13, HI); px.rect (sx + 1, y0 + 4, 1, 13, ST); px.rect (sx - 3, y0 + 3, 8, 2, GOLD);
+            px.rect (sx, y0 - 1, 2, 4, WOOD); px.rect (sx - 1, y0 - 3, 4, 2, GOLD);
+            const int g = (int) (std::fmod (t * 6.0, 14.0));
+            px.blend (sx, y0 + 4 + g, C (0xffffffff), 0.9f);
+        }
+
+        // the tape measure, nose to tail, held by a tailor mouse at each end
+        {
+            const int tapeY = y0 - 12, tx0 = x0, tx1 = hx + 14;
+            px.rect (tx0, tapeY, tx1 - tx0, 3, PAPER);
+            for (int p = tx0; p < tx1; p += 4) px.rect (p, tapeY + ((p % 20) < 4 ? 3 : 2), 1, (p % 20) < 4 ? 3 : 1, 0xff3d2619);
+            if (s.stretch > 6.0f)   // the ladder
+            {
+                px.rect (tx0 - 16, tapeY - 2, 2, 28, WOOD); px.rect (tx0 - 12, tapeY - 2, 2, 28, WOOD);
+                for (int q = 0; q < 4; ++q) px.rect (tx0 - 16, tapeY + 4 + q * 7, 6, 1, WOOD);
+            }
+            mouse (px, tx0 - 10, tapeY - 4, t, 3, false);
+            mouse (px, tx1 + 3, tapeY - 4, t, 4, false);
+            char buf[40];
+            if (std::abs (s.stretch - 1.0f) < 0.05f) std::snprintf (buf, sizeof buf, "1.0 KNIGHT");
+            else if (s.stretch < 1.0f) std::snprintf (buf, sizeof buf, "%.2f KNIGHT", (double) s.stretch);
+            else std::snprintf (buf, sizeof buf, "%.1f KNIGHTS", (double) s.stretch);
+            textC (px, buf, (tx0 + tx1) / 2, tapeY - 11, 0xfff0d59a);
+        }
+
+        // the blacksmith: an anvil and a hammer; Keep Attacks sets how often he strikes
+        const int ax = 166;
+        px.rect (ax, 82, 16, 4, 0xff33231b); px.rect (ax + 2, 78, 12, 4, 0xff4d4d58); px.rect (ax + 4, 74, 8, 4, 0xff6c6c78); px.rect (ax + 4, 74, 8, 1, 0xff9a9aa8);
+        px.rect (ax + 12, 75, 4, 2, 0xff6c6c78);
+        const bool striking = keep > 0.04f;
+        const double period = 0.95 - 0.5 * keep, cph = std::fmod (t, period) / period;
+        const bool hit = striking && cph > 0.5;
+        mouse (px, 186, 80, t * (striking ? 0.5 : 1.0), 8, true);
+        if (striking)
+        {
+            if (hit) { px.rect (ax + 3, 69, 6, 5, 0xffb0b0c0); px.rect (ax + 9, 70, 8, 2, WOOD); px.rect (ax + 16, 71, 3, 2, WOOD); }
+            else { px.rect (ax + 3, 59, 6, 5, 0xffb0b0c0); px.rect (ax + 9, 62, 3, 2, WOOD); px.rect (ax + 12, 65, 3, 2, WOOD); px.rect (ax + 15, 68, 4, 2, WOOD); }
+            if (hit && cph < 0.8)
+            {
+                const uint32_t seedBase = (uint32_t) (long long) std::floor (t / period);
+                const int nS = 4 + (int) std::lround (14.0f * sm);
+                const float life = (float) ((cph - 0.5) / 0.3);
+                for (int k = 0; k < nS; ++k)
+                {
+                    const float a = rnd (seedBase * 31u + (uint32_t) k) * 3.14159f * 1.0f + 3.14159f, d = (3.0f + rnd (seedBase * 17u + (uint32_t) k + 5u) * 14.0f) * (0.4f + life);
+                    px.set ((int) std::lround ((float) ax + 7.0f + std::cos (a) * d * 1.2f), (int) std::lround (72.0f + std::sin (a) * d * 0.8f), k % 3 ? 0xffffd34a : 0xfffff0b0);
                 }
             }
         }
-        else if (! s.hasSound && ilen > 6)
-            for (int x = x0 + 3; x < x1 - 3; x += 6) px.set (x, kBench - h / 2, 0xffb89a60);
-
-        if (s.recording)
+        else   // he files and hums
         {
-            const int fx = x0 + (int) std::lround (s.recProgress * (float) ilen);
-            px.blendRect (x0, kBench - h, fx - x0, h, C (0xffff5040), 0.45f);
-        }
-        if (s.playing)   // a glow where it is baking now
-        {
-            const int gx = x0 + (int) std::lround (s.progress * (float) ilen);
-            for (int k = -4; k <= 4; ++k) px.blendRect (gx + k, kBench - h - 2, 1, h + 2, C (0xfffff0b0), 0.4f * (1.0f - std::abs (k) / 5.0f));
-        }
-
-        // flour (Smear): a dusted top and a cloud drifting over it
-        if (s.smear > 0.01f)
-        {
-            for (int x = x0 + 1; x < x1 - 1; ++x)
-                if (((x * 13) % 10) < (int) std::lround (s.smear * 7.0f)) px.blend (x, kBench - h + 1 + (x * 5) % 3, C (0xffffffff), 0.7f * s.smear + 0.2f);
-            const int puffs = 3 + (int) std::lround (s.smear * 22.0f);
-            for (int m = 0; m < puffs; ++m)
+            const int fx = (int) std::lround (std::sin (t * 7.0) * 2.0);
+            px.rect (ax + 3 + fx, 72, 9, 2, 0xffb0b0c0); px.rect (ax + 12 + fx, 72, 4, 2, WOOD);
+            for (int k = 0; k < 2; ++k)
             {
-                const float ph = std::fmod ((float) t * (0.10f + 0.02f * (m % 7)) + m * 0.137f, 1.0f);
-                const int mx = x0 + (int) ((float) ilen * std::fmod (m * 0.381f + 0.07f, 1.0f)) + (int) std::lround (std::sin (ph * 6.28f + m) * 3.0f);
-                const int my = kBench - h - 1 - (int) (ph * (10.0f + 24.0f * s.smear));
-                px.blendRect (mx, my, 2, 2, C (0xfffaf6ec), (1.0f - ph) * (0.35f + 0.5f * s.smear));
+                const float ph = (float) std::fmod (t * 0.6 + k * 0.5, 1.0);
+                const int nx = 176 + k * 7 + (int) std::lround (std::sin (ph * 6.0f) * 2.0f), ny = 66 - (int) (ph * 14.0f);
+                px.blendRect (nx, ny, 2, 2, C (0xfff0d59a), 1.0f - ph); px.blendRect (nx + 1, ny - 3, 1, 3, C (0xfff0d59a), 1.0f - ph);
             }
         }
-
-        // the rolling pin, resting on the end of the dough: drag me
+        // glowing offcuts while he forges; sparks drift with Smear
+        if (sm > 0.01f)
         {
-            const bool lit = s.hoverPin || s.dragging;
-            const int cx = pinCx (s.stretch), cy = pinCy (s.stretch) - (lit ? 1 : 0);
-            const float ang = len * 0.22f;
-            px.blendRect (cx - 6, kBench - 2, 14, 2, C (0xff000000), 0.3f);   // its shadow
-            for (int dy = -6; dy <= 6; ++dy) for (int dx = -6; dx <= 6; ++dx)
+            const int nS = (int) std::lround (30.0f * sm);
+            for (int k = 0; k < nS; ++k)
             {
-                const int d2 = dx * dx + dy * dy;
-                if (d2 > 38) continue;
-                uint32_t col = d2 > 30 ? 0xff3a2414 : (dx + dy < -2 ? 0xffd8a868 : (dx + dy > 4 ? 0xff9a6a3a : 0xffbb8a50));
-                if (lit && d2 > 30) col = 0xfffff0b0;
-                px.set (cx + dx, cy + dy, col);
+                const float ph = (float) std::fmod (t * (0.5 + 0.4 * rnd ((uint32_t) k + 77u)) + rnd ((uint32_t) k * 3u + 1u), 1.0);
+                const int sx = 196 + (int) (rnd ((uint32_t) k + 9u) * 20.0f) + (int) std::lround (std::sin (ph * 8.0f + k) * 2.0f), sy = 56 - (int) (ph * 36.0f);
+                px.blendRect (sx, sy, 1, 1, C (0xffffc34a), (1.0f - ph) * 0.9f);
             }
-            px.rect (cx + (int) std::lround (std::cos (ang) * 4.0f), cy + (int) std::lround (std::sin (ang) * 4.0f), 2, 2, 0xff6a4426);   // the grain turns as you roll
-            px.rect (cx - 1, cy - 1, 3, 3, 0xff6a4426);   // the handle
-            px.text ("<>", cx - 5, cy - 16 + (int) std::lround (std::sin ((float) t * 3.0f) * 1.5f), lit ? 0xfffff0b0 : 0xff9c8650);
+            // steam
+            const int puffs = (int) std::lround (36.0f * sm);
+            for (int k = 0; k < puffs; ++k)
+            {
+                const float ph = (float) std::fmod (t * (0.12 + 0.05 * rnd ((uint32_t) k + 5u)) + rnd ((uint32_t) k + 2u), 1.0);
+                const int sx = 150 + (int) (rnd ((uint32_t) k + 11u) * 74.0f), sy = 86 - (int) (ph * 70.0f);
+                px.blendRect (sx, sy, 3 + (int) (rnd ((uint32_t) k + 21u) * 4.0f), 3, C (0xffc9c0b0), (1.0f - ph) * 0.35f);
+            }
+        }
+        // the helmets that fell
+        for (int i = 0; i < 6; ++i)
+            if (falls[i].on)
+            {
+                const auto& f = falls[i];
+                const bool landed = f.y >= 78;
+                shelfHelm (px, f.x, f.y);
+                if (landed && f.dt < 1.4) textC (px, "CLANG", f.x + 4, 64, 0xffd9a54a);
+            }
+        // the fog
+        if (sm > 0.0f) px.blendRect (0, 0, W, 108, C (0xff8c8274), 0.40f * sm * sm + 0.05f * sm);
+
+        // the measuring rod on the floor: drag the slider
+        {
+            px.rect (rodStart(), kRodY, 140 + 12, 2, 0xff8a6a30); px.rect (rodStart(), kRodY, 152, 1, 0xffc9a050);
+            for (int k = 0; k <= 5; ++k) px.rect (rodStart() + 10 + 26 * k, kRodY - 2, 1, 6, 0xff2a1c10);
+            const bool lit = s.hoverRod || s.dragging;
+            const int cx = rodX (s.stretch), cy = kRodY - (lit ? 1 : 0);
+            px.rect (cx - 5, cy - 5, 11, 9, lit ? 0xfffff0b0 : GOLD); px.rect (cx - 5, cy - 5, 11, 1, 0xffffe6a0); px.rect (cx - 5, cy + 3, 11, 1, 0xff8a6a24);
+            px.rect (cx - 3, cy - 1, 1, 1, 0xff3a2a14); px.rect (cx - 2, cy - 2, 1, 3, 0xff3a2a14);
+            px.rect (cx + 3, cy - 1, 1, 1, 0xff3a2a14); px.rect (cx + 2, cy - 2, 1, 3, 0xff3a2a14);
         }
 
-        // hints over the oven
-        if (s.hoverOven) textC (px, s.playing ? "STOP" : "LISTEN", 28, 24, 0xfffff0b0);
+        // hints over the forge
+        if (s.hoverForge) textC (px, s.playing ? "STOP" : "LISTEN", 205, 8, 0xfffff0b0);
 
         // thinking, listening
         if (s.waiting)
         {
-            const int n = 1 + (int) (t * 3.0) % 3;
-            for (int i = 0; i < n; ++i) px.rect (kDogX + 4 + i * 5, kDogY - 6 + (i % 2), 3, 3, 0xfff3e7cc);
+            const int k = 1 + (int) (t * 3.0) % 3;
+            for (int i = 0; i < k; ++i) px.rect (hx + 2 + i * 5, y0 - 14 + (i % 2), 3, 3, 0xfff3e7cc);
         }
         if (s.armed || s.recording)
         {
             const bool on = s.recording || std::fmod (t, 1.0) < 0.6;
-            if (on) px.rect (205, 8, 8, 8, 0xffe0382a);
-            px.text (s.recording ? "REC" : "ARM", 176, 9, 0xfff3e7cc);
+            if (on) px.rect (172, 8, 8, 8, 0xffe0382a);
+            px.text (s.recording ? "REC" : "ARM", 183, 9, 0xfff3e7cc);
         }
 
         // readouts
@@ -439,10 +371,10 @@ namespace slb::art
             const char* msg = "ARM INPUT, THEN PLAY YOUR TRACK";
             if (s.recording) msg = "LISTENING...";
             else if (s.armed) msg = "WAITING FOR A SOUND...";
-            else if (s.waiting) msg = "KNEADING THE DOUGH...";
-            else if (s.playing) msg = "CLICK THE OVEN TO STOP";
-            else if (s.hasSound && ! s.ready) msg = "DRAG THE ROLLING PIN";
-            else if (s.hasSound) msg = "CLICK THE OVEN TO LISTEN";
+            else if (s.waiting) msg = "THE SMITH IS AT WORK...";
+            else if (s.playing) msg = "CLICK THE FORGE TO STOP";
+            else if (s.hasSound && ! s.ready) msg = "DRAG THE BRASS SLIDER";
+            else if (s.hasSound) msg = "CLICK THE FORGE TO LISTEN";
             textC (px, msg, W / 2, 112, 0xff3a2a1a, 0u);
         }
     }

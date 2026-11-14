@@ -65,8 +65,8 @@ void LongbodyScene::render (sk::cantrip::Pix& px)
     s.seconds = view.seconds;
     s.outSeconds = view.outSeconds;
     s.dragging = dragging;
-    s.hoverOven = hoverOven;
-    s.hoverPin = hoverPin;
+    s.hoverForge = hoverForge;
+    s.hoverRod = hoverRod;
     s.time = time;
     s.peaks = peaks.empty() ? nullptr : peaks.data();
     s.nPeaks = (int) peaks.size();
@@ -84,30 +84,30 @@ void LongbodyScene::setStretch (float s) { typed.setParamFromUi (pStretch, juce:
 
 void LongbodyScene::sceneMove (juce::Point<float> p)
 {
-    hoverPin = slb::art::pinBox (param (pStretch)).has (p.x, p.y);
-    hoverOven = ! hoverPin && slb::art::ovenBox().has (p.x, p.y);
+    hoverRod = slb::art::rodBox (param (pStretch)).has (p.x, p.y);
+    hoverForge = ! hoverRod && slb::art::forgeBox().has (p.x, p.y);
 }
 
 void LongbodyScene::sceneDown (juce::Point<float> p, const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu()) return;
     const float st = param (pStretch);
-    if (slb::art::ovenBox().has (p.x, p.y))
+    if (slb::art::forgeBox().has (p.x, p.y))
     {
         if (view.hasSound) { typed.sendCommand (cmdPlay); if (onListen) onListen(); }
         else say ("NOTHING TO PLAY YET");
         return;
     }
-    if (slb::art::pinBox (st).has (p.x, p.y))
+    if (slb::art::rodBox (st).has (p.x, p.y))
     {
         dragging = true;
-        grabDx = p.x - (float) slb::art::pinX (st);
+        grabDx = p.x - (float) slb::art::rodX (st);
         startX = p.x;
         startLog = std::log2 (st);
     }
 }
 
-// Drag the rolling pin: one octave of stretch is 26 pixels. It clicks onto 0.25x, 0.5x, 1x, 2x, 4x, 8x
+// Drag the brass slider on the rod: one octave of stretch is 26 pixels. It clicks onto 0.25x, 0.5x, 1x, 2x, 4x, 8x
 // when close; Shift for fine (no clicking, a fifth of the speed).
 void LongbodyScene::sceneDrag (juce::Point<float> p, const juce::MouseEvent& e)
 {
@@ -117,7 +117,7 @@ void LongbodyScene::sceneDrag (juce::Point<float> p, const juce::MouseEvent& e)
         st = std::exp2 (startLog + (p.x - startX) / 26.0f * 0.2f);
     else
     {
-        st = slb::art::stretchForLen ((p.x - grabDx) - (float) slb::art::doughStart());
+        st = slb::art::stretchForLen ((p.x - grabDx) - (float) slb::art::rodStart());
         const float nearest = std::exp2 (std::round (std::log2 (st)));
         if (std::abs (st / nearest - 1.0f) < 0.03f) st = nearest;
     }
@@ -172,10 +172,10 @@ void LongbodyChip::paint (juce::Graphics& g)
 SirLongbodyEditor::SirLongbodyEditor (SirLongbodyProcessor& p)
     : Editor (p, { "Sir Longbody", sk::ui::Emblem::dog,
                    "Stretch any sound without changing its pitch. Press ARM INPUT and play your track: the next sound is recorded (stereo, up to "
-                   "30 s; it stops after a silence or when you press it again). Or drop a file on the hall. Drag the rolling pin to roll "
-                   "the dough longer or shorter, from 0.25x to 8x (Shift: fine, or scroll). Click the oven to listen, then drag the scroll into your DAW. "
-                   "Attacks (drum hits, plucks, consonants) keep their own speed, so only what is held between them is stretched. Smear (flour) turns a "
-                   "clean stretch ghostly, Wag (the dough wobbling) wobbles the speed and sways the sound left and right. Turn any of them while it plays and you hear it change.", true }),
+                   "30 s; it stops after a silence or when you press it again). Or drop a file on the hall. Sir Longbody the dachshund knight is as long as your sound: "
+                   "the tailor mice measure him. Drag the brass slider on the rod to make him longer or shorter, from 0.25x to 8x (Shift: fine, or scroll). Click the forge to listen, then drag the scroll into your DAW. "
+                   "Attacks (drum hits, plucks, consonants) keep their own speed, so only what is held between them is stretched. Keep Attacks sets how often the smith strikes. Smear (sparks, steam and fog) turns a "
+                   "clean stretch ghostly, Wag (the tail sweeping and helmets falling) wobbles the speed and sways the sound left and right. Turn any of them while it plays and you hear it change.", true }),
       typed (p), scene (p)
 {
     setScene (scene);

@@ -19,7 +19,7 @@ Sir Longbody stretches or squeezes any sound, from a quarter to eight times its 
 
 1. Pick the Four Dachshunds (4x) preset.
 2. Press ARM INPUT and play your track: the next sound is recorded (up to 30 s).
-3. Click the oven to listen. Drag the rolling pin to change the length.
+3. Click the forge to listen. Drag the brass slider to change the length.
 4. Drag the DRAG TO DAW scroll into an audio track.
 
 ## Good to know

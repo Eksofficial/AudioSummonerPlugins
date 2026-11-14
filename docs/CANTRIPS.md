@@ -214,27 +214,31 @@ and **ZAP** it to polymorph it into a random species; **WAND BACKFIRE** scramble
 in the paddock (Pasture, Bullfrogs, Henhouse, Woolly, Snail Trail, Pigsty, Dragons, Random). A slow level guard keeps it within about 3 dB of the track.
 
 ## Sir Longbody - stretch any sound without changing its pitch
-(1.5.3; 16 presets, Init included; Shown as SIR LONGBODY; the plugin and its files are named SirLongbody.)
+(1.6.0; 16 presets, Init included; Shown as SIR LONGBODY; the plugin and its files are named SirLongbody.)
 
 The mirror image of Goblin Gate: Goblin Gate moves pitch and speed together,
 Sir Longbody changes the length and keeps the pitch. **ARM INPUT** and play
 your track: the next sound is recorded in stereo (up to 30 s; it stops after
 **Stop After Silence**, at 30 s, or when you press it again). Or drop a file on
-the bakery (kept exactly as it is), or LOAD FILE in the drawer.
+the armoury (kept exactly as it is), or LOAD FILE in the drawer.
 
-**Drag the rolling pin** to roll the dough out or squeeze it, 0.25x to 8x
-(it clicks onto 0.25x, 0.5x, 1x, 2x, 4x, 8x when close; Shift for fine; scroll
-over the scene works too, or use the **Stretch** bar; default 2x). The dough is your sound:
-it grows from a bun to a long baguette. **Click the oven** to listen (the first
-time at a new setting the dough needs a moment to rise); it bakes golden as it
-plays. The scroll under the button is always the current version: **drag it
+The picture is the royal armoury: stone wall, a shelf of six helmets, a forge with a
+glowing fire. In the middle Sir Longbody, a dachshund knight in a great helm with a red
+plume, is as long as your sound: his body is a row of steel plates (about 5 per 1x; a
+pup with one plate below 1x), measured by two tailor mice with a tape from nose to tail
+("2.6 KNIGHTS"; a ladder above 6x). A blacksmith mouse hammers at an anvil.
+**Drag the brass slider** on the measuring rod on the floor to make him longer or shorter,
+0.25x to 8x (it clicks onto 0.25x, 0.5x, 1x, 2x, 4x, 8x when close; Shift for fine; scroll
+over the scene works too, or use the **Stretch** bar; default 2x). **Click the forge** to
+listen (the first time at a new setting the smith needs a moment); the fire burns high and the
+plates light up along the sound as it plays. When a result is ready, his sword stands at his side. The scroll under the button is always the current version: **drag it
 into your DAW** (right-click to save a copy).
 
 - Bars: **Stretch**, **Smear**, **Wag**.
-- **Smear** (flour): clean to ghostly. It scatters the phases (and the grain
+- **Smear** (sparks, steam, and the whole armoury fogging at 100 %): clean to ghostly. It scatters the phases (and the grain
   positions) toward random, which at 4-8x gives a washed-out, floating sound.
-- **Wag**: a little speed wobble (the dough wobbles with it). The pitch never moves.
-- Drawer: **Keep Attacks** (sesame seeds on the dough; drum hits, plucks and consonants play at their own
+- **Wag**: a little speed wobble (his tail sweeps, and helmets fall off the shelf with a CLANG). The pitch never moves.
+- Drawer: **Keep Attacks** (how often the smith strikes; he files and hums at 0; drum hits, plucks and consonants play at their own
   speed and only what is held between them is stretched; 0 stretches
   everything), **Single Voice** (Auto / Off / Always), Stop After Silence,
   Level, Track (your track passing through), Ceiling (default -0.3 dB), LOAD FILE and FORGET. A file longer than 30 s is cut to its first 30 s.
@@ -535,7 +539,7 @@ Rites for game-audio design (`SkRite.h`, group `plugins/cantrips3/`, workflow `b
   Latency 1.5 ms, tail 3 s; six shots in 7.1 take only a few percent of a core. The 1.7 flybys and impacts are not auditioned yet: tell me which arrows into wood and flesh, bullets and stone chips are better or worse.
 
 ## Plate - armour, cloth and gear
-(1.5.3; 16 presets.) Built from small events. **Movement** (Walk, Sneak, Run, Fight, Idle Shifting, Ride) makes pulses at the **Pace** (30 to 200 per minute); each shakes loose a cluster of pings of the **Gear** (Plate Armour, Chainmail, Leather Armour, Cloth & Robes, Coin Purse, Chains & Shackles, Keys & Buckles, Satchel & Bottles): damped modal tones with a noise click, detuned per contact, spread over a moment by **Looseness**. Under them a **Rustle** layer (grains of band-passed noise) swells with each movement, and leather, old gear and chains add **creaks**. **Effort** (how hard), **Weight** (lower, longer rings), **Wear** (duller, damped, more creak), **Stagger** (human timing and force), **Width** (feet alternate sides).
+(1.6.0; 16 presets.) Built from small events. **Movement** (Walk, Sneak, Run, Fight, Idle Shifting, Ride) makes pulses at the **Pace** (30 to 200 per minute); each shakes loose a cluster of pings of the **Gear** (Plate Armour, Chainmail, Leather Armour, Cloth & Robes, Coin Purse, Chains & Shackles, Keys & Buckles, Satchel & Bottles): damped modal tones with a noise click, detuned per contact, spread over a moment by **Looseness**. Under them a **Rustle** layer (grains of band-passed noise) swells with each movement, and leather, old gear and chains add **creaks**. **Effort** (how hard), **Weight** (lower, longer rings), **Wear** (duller, damped, more creak), **Stagger** (human timing and force), **Width** (feet alternate sides).
 - Nine dials on the ring: Pace, Effort, Looseness, Weight, Wear, Rustle, Stagger, Width and Dry (your own track). The figure in the middle makes one movement when clicked; buttons STEP and NEXT GEAR; the DRAG VARIATIONS chip.
 - Drawer: Gear, Movement, Trigger, Sensitivity, Move, Seed, Variations, Length, **Your Sounds**, Output, Ceiling, and the buttons LOAD CONTACTS, LOAD RUSTLE, LOAD CREAKS and CLEAR MY SOUNDS.
 - Moves while the song plays, with **Move** on, once per **Step** (button, click the figure or the automatable switch), or from **Input Hits** (Trigger: Moving or Input Hits). **Seed** repeats the sequence.

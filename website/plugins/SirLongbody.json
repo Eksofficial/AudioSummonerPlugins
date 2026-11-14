@@ -19,7 +19,7 @@
    "no key needed"
   ]
  ],
- "caption": "Sir Longbody with the Four Dachshunds preset",
+ "caption": "Sir Longbody with the Excited Hound preset: the tail wag is knocking helmets off the shelf",
  "cover": {
   "motif": "siege",
   "seed": 58
@@ -29,7 +29,7 @@
    "title": "What it is",
    "paras": [
     "Sir Longbody changes the length of a sound and keeps its pitch. A hit becomes a long rumble, a word becomes a slow groan, a pad becomes a frozen hall. You can also go the other way and squeeze a sound to a quarter of its length. It is the mirror image of Goblin Gate, which moves pitch and speed together.",
-    "It is a **cantrip**: it does not process your track live. It records a sound (or loads a file), renders the stretched version, plays it on request and lets you **drag the result into your DAW** as an audio file. The window is a pixel-art hall with a ball of dough, a rolling pin and an oven."
+    "It is a **cantrip**: it does not process your track live. It records a sound (or loads a file), renders the stretched version, plays it on request and lets you **drag the result into your DAW** as an audio file. The window is a pixel-art royal armoury: Sir Longbody is a dachshund knight whose body is a row of steel plates, as long as your sound, measured by two tailor mice with a tape from nose to tail, while a blacksmith mouse hammers at an anvil by a glowing forge."
    ]
   },
   {
@@ -40,7 +40,7 @@
     "Put Sir Longbody as an insert on a mono or stereo track (or bus) that carries the sound you want to stretch. It only needs to hear the track while it records.",
     "Pick the **Four Dachshunds (4x)** preset.",
     "Press **ARM INPUT**, then play your track. The next sound is recorded; the button reads RECORDING while it does. Press it again to stop, or let it stop after a silence.",
-    "Click the **oven** to listen. The first time at a new setting the dough needs a moment to rise. Then **drag the scroll** (DRAG TO DAW) into an audio track."
+    "Click the **forge** to listen. The first time at a new setting the smith needs a moment. Then **drag the scroll** (DRAG TO DAW) into an audio track."
    ]
   },
   {
@@ -52,11 +52,11 @@
     "Stretch",
     "Smear + Wag",
     "Level + Ceiling",
-    "Oven / scroll"
+    "Forge / scroll"
    ],
    "paras": [
     "The recording is kept in memory in stereo. Sir Longbody finds the attacks and keeps them at their own speed (Keep Attacks), then stretches what is held between them with a phase vocoder, using a long window for the lows and a short one for the highs. For a single clear voice or instrument it can switch to pitch-synchronous grains instead (Single Voice). The whole still comes out exactly Stretch times as long.",
-    "The oven and the dragged file are the same render. After a change the new version is made a moment later, and while it plays it slides in at the same place. The scroll reads NO SOUND until there is one and STRETCHING... while a new version is made."
+    "The forge and the dragged file are the same render. After a change the new version is made a moment later, and while it plays it slides in at the same place. The scroll reads NO SOUND until there is one and STRETCHING... while a new version is made."
    ]
   },
   {
@@ -71,17 +71,17 @@
      [
       "Stretch",
       "0.25–8× (2)",
-      "How long the sound becomes. The pitch never changes. Drag the rolling pin (it clicks onto 0.25, 0.5, 1, 2, 4 and 8× when close; hold Shift for fine steps), scroll over the scene (Shift: finer), or use the Stretch bar."
+      "How long the sound becomes. The pitch never changes. Drag the brass slider on the measuring rod (it clicks onto 0.25, 0.5, 1, 2, 4 and 8× when close; hold Shift for fine steps), scroll over the scene (Shift: finer), or use the Stretch bar."
      ],
      [
       "Smear",
       "0–100 % (0)",
-      "From clean to ghostly. Scatters the phases and grain positions toward random, so long stretches turn washed out and floating."
+      "From clean to ghostly (sparks, steam and a fog over the armoury). Scatters the phases and grain positions toward random, so long stretches turn washed out and floating."
      ],
      [
       "Wag",
       "0–100 % (0)",
-      "A speed wobble. The sound also sways left and right and swells a little, so you hear it on a held note. The pitch never moves."
+      "A speed wobble (his tail sweeps and helmets fall off the shelf). The sound also sways left and right and swells a little, so you hear it on a held note. The pitch never moves."
      ],
      [
       "ARM INPUT",
@@ -89,7 +89,7 @@
       "Records the next sound from the track (stereo, up to 30 s). Press again to stop, or while it records to finish early."
      ],
      [
-      "Oven",
+      "Forge",
       "click",
       "Plays or stops the stretched sound. Needs a sound first."
      ],
@@ -113,7 +113,7 @@
      [
       "Keep Attacks",
       "0–100 % (100)",
-      "Drum hits, plucks and consonants play at their own speed, so only what is held between them is stretched. 0 stretches everything."
+      "How often the smith strikes. Drum hits, plucks and consonants play at their own speed, so only what is held between them is stretched. 0 stretches everything."
      ],
      [
       "Single Voice",
@@ -194,7 +194,7 @@
   "quickstart": [
    "Pick the Four Dachshunds (4x) preset.",
    "Press ARM INPUT and play your track: the next sound is recorded (up to 30 s).",
-   "Click the oven to listen. Drag the rolling pin to change the length.",
+   "Click the forge to listen. Drag the brass slider to change the length.",
    "Drag the DRAG TO DAW scroll into an audio track."
   ],
   "notes": [

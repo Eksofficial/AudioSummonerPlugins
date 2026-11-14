@@ -39,7 +39,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | GoblinGate | 1.5.4 |
 | | | Bramble | 1.3.3 |
 | | | Polymorph | 1.10.1 |
-| | | SirLongbody | 1.5.3 |
+| | | SirLongbody | 1.6.0 |
 | Legion | 2.9.0 | Corruption | 1.6.3 |
 | Inferno | 1.6.0 | Congregation | 1.7.3 |
 | Liturgy | 1.6.2 | Ono | 1.5.3 |
@@ -67,6 +67,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Sir Longbody 1.6.0: the armoury (2026-11-14, not auditioned)
+- New picture (the bakery is gone): the royal armoury. Sir Longbody is a dachshund knight (great helm with a red plume, red tabard with a bone) whose body is a row of steel plates: about 5 per 1x, up to 22 drawn, one small-helmed plate below 1x. Two tailor mice hold a tape measure from his nose to his tail with its number (2.6 KNIGHTS), a ladder for the tailor above 6x. A blacksmith mouse strikes an anvil by the forge: the speed follows Keep Attacks (at 0 he files and hums). Smear = forge sparks, steam and a fog over the whole scene (full at 100 %). Wag = the tail sweeping and helmets shaken off the shelf with CLANG (more of them with more Wag). A rendered result ready = the sword at his side; while it plays the forge burns high and the plates light up along it.
+- Controls moved with the picture: click the forge (was the oven) to listen, drag the brass slider on the measuring rod on the floor (was the rolling pin) to set Stretch. The scroll, status messages, preset bar, ARM INPUT, chip and bars are unchanged. Help text rewritten. Sound, parameters, presets and engine unchanged. Hash in the scene is unsigned. Syntax-checked and rendered with the headless UI harness only.
 
 ### Liturgy, Harbinger, patch: the 'BOOK IV' ribbon fits its text (2026-11-14)
 - Kit `SkUI.h`: the ribbon beside the title grows when its (now larger) text would not fit; 'BOOK IV' had its V under the flag. Only ribbons that overflowed change. No sound change.
