@@ -132,7 +132,7 @@ HeraldMap::HeraldMap (HeraldProcessor& p) : MapBase (p), typed (p)
         fixButtons.push_back (std::move (b));
     }
 
-    matchBtn.setTooltip ("Set the Target from a line: the line under the output (Scanned), or the open or last live line, stays exactly where it is, and every other line follows it. The Spec becomes Custom.");
+    matchBtn.setTooltip ("Set the Target from a line: the line playing now (or the last one heard) stays exactly where it is, and every other line follows it. The Spec becomes Custom.");
     matchBtn.onClick = [this]
     {
         if (! haveView) return;
@@ -143,7 +143,7 @@ HeraldMap::HeraldMap (HeraldProcessor& p) : MapBase (p), typed (p)
     };
     addAndMakeVisible (matchBtn);
 
-    clearBtn.setTooltip ("Forget every scanned line and what was scanned (click twice). The nudges go with it.");
+    clearBtn.setTooltip ("Forget every learned (or scanned) line (click twice); the next pass learns them again. The nudges go with it.");
     clearBtn.onClick = [this]
     {
         if (time - clearArmedAt < 3.0) { clearArmedAt = -10.0; clearMap(); }
@@ -169,9 +169,9 @@ void HeraldMap::resized()
     matchBtn.setBounds (662, 124, 92, 24);
     clearBtn.setBounds (758, 124, 92, 24);
     chip.setBounds (662, 182, 188, 26);
-    // the five fix buttons stand at the right of the verdict lines
+    // the fix buttons stand at the right of the verdict lines (four at most: the HOW TO USE line is under them)
     for (int i = 0; i < (int) fixButtons.size(); ++i)
-        fixButtons[(size_t) i]->setBounds (514, 130 + i * 16, 134, 14);
+        fixButtons[(size_t) i]->setBounds (514, 130 + std::min (i, 3) * 16, 134, 14);
 }
 
 bool HeraldMap::isInterestedInFileDrag (const juce::StringArray& files)
@@ -295,8 +295,12 @@ void HeraldMap::tick()
         else if (view.scanPassSerial != lastScanSerial)
         {
             lastScanSerial = view.scanPassSerial;
-            if (p[pScan] > 0.5f) proc.setParamFromUi (pScan, 0.0f);
+            if (p[pScan] > 0.5f && (int) std::lround (p[pMode]) == kModeScanned) proc.setParamFromUi (pScan, 0.0f);
         }
+        // the HOW TO USE line's state
+        playFor = view.posValid ? playFor + 1.0 / 30.0 : 0.0;
+        if (view.staleCount > lastStale) staleAt = time;
+        lastStale = view.staleCount;
         // MATCH LINE: the engine latched a line: write the Target that keeps it where it is
         if (awaitMatch)
         {
@@ -318,6 +322,13 @@ void HeraldMap::tick()
         }
     }
     matchBtn.setEnabled (haveView);
+    if (lastLatParam >= 0.0f && p[pLatency] != lastLatParam) latChangedAt = time;
+    lastLatParam = p[pLatency];
+    if (scanRow != nullptr)
+    {
+        const bool show = (int) std::lround (p[pMode]) == kModeScanned;
+        if (scanRow->isVisible() != show) scanRow->setVisible (show);
+    }
     {
         const bool armed = time - clearArmedAt < 3.0;
         const juce::String t = armed ? "SURE? CLEAR" : "CLEAR MAP";
@@ -344,7 +355,7 @@ void HeraldMap::tick()
 
     for (int i = 0; i < (int) fixButtons.size(); ++i)
     {
-        const bool on = i < verdict.n && verdict.line[i].nFix > 0;
+        const bool on = i < verdict.n && i < 4 && verdict.line[i].nFix > 0;
         if (fixButtons[(size_t) i]->isVisible() != on) fixButtons[(size_t) i]->setVisible (on);
         if (on) fixButtons[(size_t) i]->setButtonText (verdict.line[i].fixLabel);
     }
@@ -380,7 +391,7 @@ void HeraldMap::buildBlocks()
         src = Src::take;
         addTimed (takeShown.data(), (int) takeShown.size(), 0, (int64_t) take->ch[0].size(), take->sr);
     }
-    else if (haveView && view.mode == 1 && view.mapCount > 0)
+    else if (haveView && viewUsesMap (view))
     {
         src = Src::map;
         int64_t t0 = view.map[0].start, t1 = view.map[0].start;
@@ -553,6 +564,7 @@ void HeraldMap::paint (juce::Graphics& g)
 
     paintLines (g);
     paintVerdict (g);
+    paintHowTo (g);
     paintRight (g);
 
     if (dropHover)
@@ -620,13 +632,15 @@ void HeraldMap::paintLines (juce::Graphics& g)
             g.fillEllipse (x, 10.5f, 5.5f, 5.5f);
             x -= 8.0f;
         }
-        if (haveView && view.scanning)
+        if (haveView && (view.scanning || view.learning))
         {
-            g.setColour (limitedColour().withAlpha (0.6f + 0.4f * std::sin ((float) time * 6.0f)));
+            // Scanned: recording a pass; Auto: learning (riding live) or playing the learned lines (exact)
+            const bool exact = view.learning && view.usingMap;
+            g.setColour (exact ? evenColour() : limitedColour().withAlpha (0.6f + 0.4f * std::sin ((float) time * 6.0f)));
             g.fillEllipse (276.0f, 10.0f, 7.0f, 7.0f);
             g.setColour (skc::text);
             g.setFont (skc::sans (9.5f, true));
-            g.drawText ("SCANNING", 287, 6, 70, 14, juce::Justification::centredLeft, false);
+            g.drawText (view.scanning ? "SCANNING" : (exact ? "EXACT" : "LEARNING"), 287, 6, 70, 14, juce::Justification::centredLeft, false);
         }
         else if (src == Src::take && take != nullptr)
         {
@@ -648,8 +662,11 @@ void HeraldMap::paintLines (juce::Graphics& g)
         g.setColour (skc::dim);
         g.setFont (grimoire::on() ? grimoire::italic (12.5f) : skc::sans (10.5f));
         juce::String msg;
-        if (haveView && view.mode == 1)
-            msg = view.scanning ? "Scanning: the lines appear as they are heard." : "Scanned: turn SCAN on and play the region once.\nThe lines stay on the map. Or drop a take on the plate.";
+        const int md = haveView ? view.mode : (int) std::lround (param (pMode));
+        if (md == kModeScanned)
+            msg = haveView && view.scanning ? "Scanning: the lines appear as they are heard." : "Scanned: turn SCAN on and play the region once.\nThe lines stay on the map. Or drop a take on the plate.";
+        else if (md == kModeAuto)
+            msg = "Press play: each line is levelled live and remembered here.\nThe next time it plays, it is exact. Or drop a take on the plate.";
         else
             msg = "Play the dialogue: each line appears here once its first words are heard.\nOr drop an audio file on the plate to level it.";
         g.drawFittedText (msg, S.toNearestInt().reduced (14, 6), juce::Justification::centred, 3, 0.8f);
@@ -801,8 +818,8 @@ void HeraldMap::paintVerdict (juce::Graphics& g)
     g.setColour (skc::dim);
     if (st >= 0)
     {
-        const int total = haveView ? (view.mode == 1 && view.mapCount > 0 ? view.mapCount : view.recentCount) : 0;
-        g.drawText (juce::String (total) + (total == 1 ? " line read" : " lines read") + (view.mode == 1 && view.mapCount > 0 ? ", from the map" : ", live"),
+        const int total = linesFound();
+        g.drawText (juce::String (total) + (total == 1 ? " line read" : " lines read") + (haveView && viewUsesMap (view) ? (view.mode == kModeAuto ? ", learned" : ", from the map") : ", live"),
                     470, 108, 178, 16, juce::Justification::centredRight, false);
     }
     else
@@ -814,7 +831,7 @@ void HeraldMap::paintVerdict (juce::Graphics& g)
     g.fillRect (178.0f, 127.0f, 470.0f, 1.0f);
 
     if (st == vAllEven || st == vListening) return;
-    for (int i = 0; i < verdict.n; ++i)
+    for (int i = 0; i < std::min (verdict.n, 4); ++i)
     {
         const auto& l = verdict.line[i];
         const float y = 129.0f + (float) i * 16.0f;
@@ -832,7 +849,15 @@ void HeraldMap::paintRight (juce::Graphics& g)
     g.setColour (skc::brass);
     g.setFont (captionFont());
     g.drawText ("MODE", 662, 6, 100, 18, juce::Justification::centredLeft, false);
-    g.drawText ("LOOK-AHEAD", 662, 78, 150, 18, juce::Justification::centredLeft, false);
+    g.drawText ("DELAY", 662, 78, 60, 18, juce::Justification::centredLeft, false);
+
+    const int md = (int) std::lround (param (pMode));
+    g.setFont (skc::sans (9.0f));
+    g.setColour (skc::dim);
+    g.drawFittedText ("your DAW compensates it", { 712, 80, 138, 14 }, juce::Justification::centredRight, 1, 0.7f);
+    if (md != kModeScanned)   // the Scan toggle stands here in Scanned
+        g.drawFittedText (md == kModeAuto ? "learns each line as the DAW plays" : "levels from the delay, remembers nothing",
+                          { 662, 52, 188, 22 }, juce::Justification::centredLeft, 1, 0.7f);
 
     g.setFont (skc::sans (9.5f));
     if (take != nullptr)
@@ -856,11 +881,53 @@ void HeraldMap::paintRight (juce::Graphics& g)
     {
         g.setColour (skc::dim);
         juce::String t;
-        if (view.mode == 1)
+        if (view.mode == kModeAuto)
+            t = view.mapCount > 0 ? juce::String (view.mapCount) + (view.mapCount == 1 ? " line learned" : " lines learned") + (view.mapFull ? " (full)" : "") : "nothing learned yet";
+        else if (view.mode == kModeScanned)
             t = view.mapCount > 0 ? juce::String (view.mapCount) + " lines on the map" + (view.mapFull ? " (full)" : "") : "the map is empty";
         else t = "riding live";
         g.drawFittedText (t, { 662, 152, 188, 14 }, juce::Justification::centredLeft, 1, 0.7f);
     }
+}
+
+// HOW TO USE: one plain line that follows the situation
+juce::String HeraldMap::howTo() const
+{
+    if (take != nullptr) return "Drag the leveled take from the chip onto a track; it follows the settings.";
+    if (! haveView) return "Press play: Herald levels each line live and remembers it.";
+    const juce::String lat = "Latency " + juce::String (juce::roundToInt (view.latencyMs)) + " ms is compensated by your DAW: the track stays in sync.";
+    if (time - latChangedAt < 6.0) return lat;
+    const int n = view.mapCount;
+    const juce::String lines = juce::String (n) + (n == 1 ? " line" : " lines");
+    if (view.mode == kModeAuto)
+    {
+        if (time - staleAt < 5.0) return "The audio changed under some lines: riding them live and learning them again.";
+        if (view.posValid)
+        {
+            if (n == 0 && view.recentCount == 0) return playFor > 3.0 ? "Nothing heard yet, play some dialogue." : "Listening: each line is levelled live and remembered.";
+            if (view.usingMap) return "Playing the learned lines: exact, the same as a bounce will be.";
+            return "Learning: levelled live now, exact the next time it plays (" + lines + " learned).";
+        }
+        if (n > 0) return std::fmod (time, 12.0) < 6.0 ? "Learned " + lines + ": next pass is exact, and a bounce uses them too." : lat;
+        if (view.recentCount > 0) return "No transport: levelled live only. Press play in the DAW and it remembers the lines.";
+        return "Press play: Herald levels each line live and remembers it.";
+    }
+    if (view.mode == kModeLive)
+        return "Live: each line is levelled from the delay and nothing is remembered. Auto also replays lines exactly.";
+    if (view.scanning) return "Scanning: play the region once, then stop the transport.";
+    if (n == 0) return "Scanned: turn Scan on and play the region once.";
+    if (view.posValid && ! view.covered) return "This part is not scanned: Live rides it. Scan it to make it exact.";
+    return "Scanned: " + lines + " play from the map, exactly.";
+}
+
+void HeraldMap::paintHowTo (juce::Graphics& g)
+{
+    g.setColour (skc::brass);
+    g.setFont (skc::sans (8.5f, true));
+    g.drawText ("HOW TO USE", 178, 195, 66, 14, juce::Justification::centredLeft, false);
+    g.setColour (skc::text);
+    g.setFont (skc::sans (10.0f));
+    g.drawFittedText (howTo(), { 246, 195, 402, 14 }, juce::Justification::centredLeft, 1, 0.75f);
 }
 
 //==============================================================================
@@ -1096,9 +1163,9 @@ namespace
         SettingsPanel (std::function<void()> clearMap, std::function<void()> clearNudges, std::function<void()> reset,
                        std::function<void()> forget, bool haveTake)
         {
-            clearBtn.setTooltip ("Forget every scanned line and what was scanned.");
+            clearBtn.setTooltip ("Forget every learned (or scanned) line; the next pass learns them again.");
             clearBtn.onClick = std::move (clearMap);
-            nudgeBtn.setTooltip ("Take every hand nudge off the scanned lines (the gains return to what Herald chose).");
+            nudgeBtn.setTooltip ("Take every hand nudge off the learned lines (the gains return to what Herald chose).");
             nudgeBtn.onClick = std::move (clearNudges);
             resetBtn.setTooltip ("Count from now: the live lines, the dialogue meters and the verdict start again.");
             resetBtn.onClick = std::move (reset);
@@ -1136,11 +1203,12 @@ HeraldEditor::HeraldEditor (HeraldProcessor& p)
 {
     setMap (map);
 
-    // ---- the plate: the character list, the anchor, mode, scan, look-ahead and the gear (the rest is the map's own painting)
+    // ---- the plate: the character list, the anchor, mode (Auto / Live / Scanned), scan (Scanned only), delay and the gear
+    // (the rest is the map's own painting)
     plate (std::make_unique<HeraldCharacterList> (proc), { 14, 24, 156, 112 });
     plate (std::make_unique<HeraldSpecBox> (proc), { 14, 158, 156, 24 });
-    plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pMode, 2), { 662, 24, 188, 24 });
-    plate (std::make_unique<sk::ui::ToggleRow> (proc, pScan, "Scan: record the lines"), { 662, 52, 188, 22 });
+    plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pMode, 3), { 662, 24, 188, 24 });
+    map.setScanRow (plate (std::make_unique<sk::ui::ToggleRow> (proc, pScan, "Scan: record the lines"), { 662, 52, 188, 22 }));
     plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pLatency, 3), { 662, 96, 188, 24 });
     {
         auto gb = std::make_unique<HeraldGear>();

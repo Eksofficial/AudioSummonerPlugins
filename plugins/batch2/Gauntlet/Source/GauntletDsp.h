@@ -633,7 +633,7 @@ namespace gnt
 
         // 1.12 Level Match: the chain's loudness follows your own (delayed) sound's. Both are measured the same way (a slow mean square
         // behind a 90 Hz high-pass), and the gain that brings the chain to the input is smoothed (down quickly, up slowly) and limited
-        // to -18 .. +9 dB, so a preset can be as busy as it likes without jumping out louder than the track. At Dry/Wet 0 it is unity.
+        // to -18 .. +9 dB and aimed 0.7 dB under it, so a preset can be as busy as it likes without jumping out louder than the track. At Dry/Wet 0 it is unity.
         double matchAmt = 1.0, lmIn = 0.0, lmOut = 0.0, lmGain = 1.0, lmTarget = 1.0;
         double lmLo[4] {}, lmSh[4] {};   // per channel (in L, in R, out L, out R): the ~90 Hz and ~2 kHz low-passes
         inline double lmWeigh (int c, double x)
@@ -650,7 +650,7 @@ namespace gnt
             lmIn += (0.5 * (a * a + b * b) - lmIn) * k; lmOut += (0.5 * (c * c + d * d) - lmOut) * k;
             if ((n & (kCtl - 1)) == 0)
             {
-                if (lmIn > 1.0e-9 && lmOut > 1.0e-10) lmTarget = std::max (0.125, std::min (2.8, std::sqrt (lmIn / lmOut)));
+                if (lmIn > 1.0e-9 && lmOut > 1.0e-10) lmTarget = std::max (0.125, std::min (2.8, 0.92 * std::sqrt (lmIn / lmOut)));   // 0.92: a little under your own level
                 const double g = lmTarget < lmGain ? 0.003 : 0.00015;                     // per control block: ~0.1 s down, ~2 s up
                 lmGain += (lmTarget - lmGain) * g;
             }

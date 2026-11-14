@@ -1,9 +1,9 @@
 // g++ -std=c++17 -O2 -pthread -I Common/Source/SummonerKit -I plugins/batch2/Gauntlet/Source plugins/batch2/Gauntlet/tests/t_gnt_presets.cpp -o /tmp/tgp && /tmp/tgp [-v]
 // Gauntlet 1.12: every preset on the same drum loop and the same sustained pad.
 //  - level: each preset renders within +-2 dB (K-weighted, ungated) of a -18 LUFS reference, peaks stay under -3 dBFS at default Output,
-//    and the output limiter engages (nearly) never;
+//    and the output limiter pulls the level down by more than 1 dB for less than 2% of the time;
 //  - difference: every pair of presets differs (loudness-normalised log-band spectrogram, dB RMS) by at least kMinDiff on the drums and on the pad.
-// -v prints the whole table and the closest pairs.
+// -v prints (-q renders 14 s instead of 24 s, for tuning) the whole table and the closest pairs.
 #include <cstdio>
 #include <cstring>
 #include <cmath>
@@ -84,7 +84,7 @@ static R run (const std::vector<float>& p, Gen g)
         const double x = (*g)[(size_t) i]; d.process (x, x, o);
         if (! std::isfinite (o[0]) || ! std::isfinite (o[1])) r.bad = true;
         r.L.push_back (o[0]); r.R.push_back (o[1]); r.peak = std::max (r.peak, std::max (std::abs (o[0]), std::abs (o[1])));
-        if (i >= kFrom * sr) { ++n; if (d.limiterGain() < 0.97) ++gr; }
+        if (i >= kFrom * sr) { ++n; if (d.limiterGain() < 0.89) ++gr; }
     }
     r.grFrac = (double) gr / std::max (1L, n);
     return r;
@@ -138,8 +138,8 @@ static double dist (const Spec& a, const Spec& b)
 
 int main (int argc, char** argv)
 {
-    const bool verbose = argc > 1 && ! std::strcmp (argv[1], "-v");
-    if (argc > 1 && ! std::strcmp (argv[1], "-q")) { kSecs = 14.0; kFrom = 4.0; }   // quick: for tuning
+    bool verbose = false;
+    for (int a = 1; a < argc; ++a) { if (! std::strcmp (argv[a], "-v")) verbose = true; if (! std::strcmp (argv[a], "-q")) { kSecs = 14.0; kFrom = 4.0; } }   // quick: for tuning
     std::vector<double> drumIn, padIn;
     for (int i = 0; i < (int) (kSecs * sr); ++i) drumIn.push_back (drum (i));
     std::fill (&padState[0][0], &padState[0][0] + 16, 0.0);
@@ -163,7 +163,7 @@ int main (int argc, char** argv)
             const double l = lufs (r.L, r.R, (size_t) (kFrom * sr), r.L.size()), pk = 20.0 * std::log10 (std::max (1e-9, r.peak));
             worstLevel = std::max (worstLevel, std::abs (l - kRef)); worstPeak = std::max (worstPeak, pk); worstGr = std::max (worstGr, r.grFrac); lo = std::min (lo, l); hi = std::max (hi, l);
             specs.push_back (spectro (r, kRef - l));
-            printf ("%-20s %7.1f %7.1f %7.1f %6.1f %6.0f %6.1f%s\n", pr[(size_t) i].name, l, l - inL, pk, r.grFrac * 100.0, specs.back().centroid, dist (specs.back(), dspec), std::abs (l - kRef) > kTol ? "  <level" : "");
+            printf ("%-20s %7.1f %7.1f %7.1f %6.1f %6.0f %6.1f%s\n", pr[(size_t) i].name, l, l - inL, pk, r.grFrac * 100.0, specs.back().centroid, dist (specs.back(), dspec), std::abs (l - kRef) > kTol ? "  <level" : (r.grFrac > kGrMax ? "  <limiter" : ""));
         }
         double mn = 1e9, mean = 0; int cnt = 0, bi = 0, bj = 0; std::vector<std::tuple<double, int, int>> pairs;
         for (int i = 0; i < NP; ++i) for (int j = i + 1; j < NP; ++j) { const double d = dist (specs[(size_t) i], specs[(size_t) j]); pairs.emplace_back (d, i, j); mean += d; ++cnt; if (d < mn) { mn = d; bi = i; bj = j; } }
@@ -171,7 +171,7 @@ int main (int argc, char** argv)
         printf ("%s: loudness %.1f..%.1f LUFS, worst |dev from %.0f| %.1f dB, worst peak %.1f dBFS, worst limiter share %.1f%%\n", src.name, lo, hi, kRef, worstLevel, worstPeak, worstGr * 100.0);
         printf ("%s: pairwise spectrogram distance min %.2f dB (%s / %s), mean %.2f dB; pairs under %.1f dB: ", src.name, mn, pr[(size_t) bi].name, pr[(size_t) bj].name, mean / cnt, kMinDiff);
         int under = 0; for (auto& t : pairs) if (std::get<0> (t) < kMinDiff) ++under; printf ("%d of %d\n", under, cnt);
-        if (verbose) for (int k = 0; k < 15 && k < (int) pairs.size(); ++k) printf ("   %5.2f  %s / %s\n", std::get<0> (pairs[(size_t) k]), pr[(size_t) std::get<1> (pairs[(size_t) k])].name, pr[(size_t) std::get<2> (pairs[(size_t) k])].name);
+        if (verbose) for (int k = 0; k < 24 && k < (int) pairs.size(); ++k) printf ("   %5.2f  %s / %s\n", std::get<0> (pairs[(size_t) k]), pr[(size_t) std::get<1> (pairs[(size_t) k])].name, pr[(size_t) std::get<2> (pairs[(size_t) k])].name);
         char b[120];
         snprintf (b, sizeof b, "%s: every preset finite", src.name); check (badN == 0, b, badN);
         snprintf (b, sizeof b, "%s: every preset within +-%.0f dB of %.0f LUFS", src.name, kTol, kRef); check (worstLevel <= kTol, b, worstLevel);

@@ -27,6 +27,7 @@
 #include "SkCapture.h"
 #include "HarbingerParams.h"
 #include "HarbingerLoud.h"
+#include "HarbingerSources.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -40,9 +41,10 @@ namespace hrb
     using sk::Bus;
     using sk::clampd;
 
-    enum Layer { LNoise, LShep, LRev, LPulse, LSub, LScrape, LInhale, LBoom, LCrack, LBody, LTail, LOwn, LSyn0, LSyn1, LSyn2, LSyn3, kLayers };
+    // (1.14 appends the featured Riser and Impact: not on the mixer, like Inhale and Own sound)
+    enum Layer { LNoise, LShep, LRev, LPulse, LSub, LScrape, LInhale, LBoom, LCrack, LBody, LTail, LOwn, LSyn0, LSyn1, LSyn2, LSyn3, LRiseX, LHitX, kLayers };
     inline const char* const kLayerNames[kLayers] = { "Noise sweep", "Shepard rise", "Reverse swell", "Pulses", "Sub swell", "Scrape",
-                                                      "Inhale", "Boom", "Crack", "Body", "Tail", "Own sound", "Synth A", "Synth B", "Synth C", "Synth D" };
+                                                      "Inhale", "Boom", "Crack", "Body", "Tail", "Own sound", "Synth A", "Synth B", "Synth C", "Synth D", "Riser", "Impact" };
 
     struct CharDef
     {
@@ -269,6 +271,14 @@ namespace hrb
         struct Syn { int source = 0, when = 0, filter = 1; double level = 0.3, cut1 = 300, cut2 = 6000, res = 0.25, p1 = 110, p2 = 440, angle = 0, time = 1.5; };
         Syn syn[kSynths];
         Design design;
+        // 1.14: the featured sources, the tail kind, the master colour and the composed beds (defaults change nothing)
+        struct Feat
+        {
+            int rise = 0, riseGate = 0, hit = 0, tail = 0, colour = 0;
+            double risePitch = 0, riseEdge = 0.5, hitPitch = 0, hitDecay = 1, colourAmt = 0.6, bedBuild = 1, bedHit = 1;
+            bool impactOnly = false;
+        };
+        Feat feat;
     };
 
     // bpm: the host tempo (for Length in bars)
@@ -295,6 +305,30 @@ namespace hrb
         if (s.design.hitKind == 4) s.gapSec = std::min (std::max (s.gapSec, 0.12), s.lengthSec * 0.6);      // Silence then drop: always a gap
         applyHitKind (s.design);
         applyShape (s.design, s.shape);
+        // 1.14: the featured sources
+        {
+            auto& F = s.feat;
+            auto ci = [] (double v, int lo, int hi) { return std::max (lo, std::min (hi, (int) std::lround (v))); };
+            F.rise = ci (p[pRiseSrc], 0, kNumRiseSources - 1); F.riseGate = ci (p[pRiseGate], 0, kNumRiseGates - 1);
+            F.hit = ci (p[pHitSrc], 0, kNumHitSources - 1); F.tail = ci (p[pTailKind], 0, kNumTailKinds - 1); F.colour = ci (p[pColour], 0, kNumColours - 1);
+            F.risePitch = clampd (p[pRisePitch], -24.0, 24.0); F.riseEdge = clampd (p[pRiseEdge] * 0.01, 0.0, 1.0);
+            F.hitPitch = clampd (p[pHitPitch], -24.0, 24.0); F.hitDecay = clampd (p[pHitDecay] * 0.01, 0.25, 4.0);
+            F.colourAmt = clampd (p[pColourAmt] * 0.01, 0.0, 1.0);
+            F.bedBuild = clampd (p[pBedBuild] * 0.01, 0.0, 1.0); F.bedHit = clampd (p[pBedHit] * 0.01, 0.0, 1.0);
+            Design& d = s.design;
+            if (F.tail == 1)        // Cathedral: a bigger, longer, brighter room that blooms slowly
+            {
+                d.tlSize = std::max (d.tlSize, 1.8); d.tlDecay *= 2.0; d.tlDamp += 0.4; d.tlPre = std::max (d.tlPre, 45.0); d.tlDiffuse = 0.72; d.tlBloom *= 1.8; d.tlLevel *= 1.3; d.tlHpf = std::min (d.tlHpf, 100.0);
+            }
+            else if (F.tail == 2)   // Dry room: a small, dark, short room
+            {
+                d.tlSize = 0.55; d.tlDecay *= 0.18; d.tlDamp -= 0.6; d.tlDiffuse = 0.7; d.tlLevel *= 0.55; d.tlBloom *= 0.3;
+            }
+            bool buildSyn = false;
+            for (int k = 0; k < kSynths; ++k) if (std::lround (p[synParam (k, sfSource)]) > 0 && p[synParam (k, sfWhen)] < 0.5f) buildSyn = true;
+            F.impactOnly = F.bedBuild <= 0.0 && F.rise == 0 && ! buildSyn;
+            if (F.impactOnly) { s.lengthSec = 0.05; s.gapSec = 0.0; }            // nothing builds: the file starts at the hit
+        }
         for (int k = 0; k < kSynths; ++k)
         {
             auto& y = s.syn[k];
@@ -314,6 +348,11 @@ namespace hrb
         if (anySolo) { s.mix[LInhale] = 0.0; s.mix[LOwn] = 0.0; }
         for (int l = 0; l < kMixLayers; ++l)
             s.mix[kMixToLayer[l]] = mixAudible (p, l) ? sk::dbToLin (clampd (p[mixParam (l, mxLevel)], kMixLevelLo, kMixLevelHi)) : 0.0;
+        // 1.14: the composed beds (100 % multiplies by exactly 1) and the featured sources' levels
+        if (s.feat.bedBuild < 1.0) for (int l : { LNoise, LShep, LRev, LPulse, LSub, LScrape, LInhale }) s.mix[l] *= s.feat.bedBuild;
+        if (s.feat.bedHit < 1.0) for (int l : { LBoom, LCrack, LBody }) s.mix[l] *= s.feat.bedHit;
+        s.mix[LRiseX] = anySolo || s.feat.rise == 0 ? 0.0 : sk::dbToLin (clampd (p[pRiseLevel], kMixLevelLo, kMixLevelHi));
+        s.mix[LHitX] = anySolo || s.feat.hit == 0 ? 0.0 : sk::dbToLin (clampd (p[pHitLevel], kMixLevelLo, kMixLevelHi));
         s.lfeAmt = lfeAmt;
         s.seed = seed;
         return s;
@@ -560,6 +599,19 @@ namespace hrb
             for (int k = 0; k < kSynths; ++k) placeAz (syn[k].pan, s.syn[k].angle);
             lfeA.reset(); lfeB.reset(); lfeAcc = 0.0;
             thickReset (s.thick);
+            // 1.14: the featured sources
+            {
+                const auto& F = s.feat;
+                fx = F.rise > 0 || F.hit > 0 || F.tail > 0 || F.colour > 0 || F.bedHit < 1.0;
+                if (F.rise > 0) riser.start (F.rise, sr, s.seed, F.risePitch, F.riseEdge, F.riseGate, (double) Lb / sr, s.gridBpm);
+                if (F.hit > 0) impact.start (F.hit, sr, s.seed, F.hitPitch, F.hitDecay * (0.75 + 0.5 * s.weight));
+                tfx.kind = 0;
+                if (F.tail > 2) tfx.start (F.tail, sr, s.seed, s.tailSec, s.bright);
+                colour.start (F.colour, F.colourAmt, sr);
+                placeAz (riseTgt[0], -2.4 * sprd); placeAz (riseTgt[1], 2.4 * sprd); riseCur[0] = riseTgt[0]; riseCur[1] = riseTgt[1];
+                placeAz (hitPanL, -0.5236 * (0.3 + 0.7 * sprd)); placeAz (hitPanR, 0.5236 * (0.3 + 0.7 * sprd));
+                placeAz (tailXL, -(0.9 + 1.3 * sprd)); placeAz (tailXR, 0.9 + 1.3 * sprd);
+            }
             for (auto& a : lv) for (auto& x : a) x = 0.0;
             setMix (s, true);
             active = true;
@@ -610,6 +662,7 @@ namespace hrb
             if (G >= (int) (0.02 * sr) && i >= Lb + fadeD && i < H && sp.design.hitKind != 4 && sp.shape != 5) inhale (i);
             if (i >= H) hit (i - H);
             spatial.render (bus, out);
+            if (fx && colour.on()) colour.process (out, outputs());
             if (thickA > 0.0) thickStage (out);
             if (outputs() > 2 && ! spatial.binaural())
                 out[3] = lfeB.process (lfeA.process (lfeAcc)) * lfeGain;
@@ -947,6 +1000,12 @@ namespace hrb
                 }
             }
             if (snapX) { for (int k = 0; k < kXV; ++k) xCur[k] = xTgt[k]; snapX = false; }
+            // ---- 1.14 featured riser: two halves start wide behind you and close on the front as it rises
+            if (sp.feat.rise > 0)
+            {
+                const double az = 0.35 + 2.05 * std::pow (1.0 - u, 1.3) * spr;
+                placeAz (riseTgt[0], -az); placeAz (riseTgt[1], az);
+            }
             // ---- tail opening
             if (n >= H)
             {
@@ -983,6 +1042,16 @@ namespace hrb
                 for (int k = 0; k < kSynths; ++k)
                     if (sp.syn[k].source > 0 && sp.syn[k].when == 0)
                         add (LSyn0 + k, synSample (k, ub) * sp.syn[k].level * ub * ub * gate * iG, syn[k].pan);
+            }
+            // 1.14 featured riser
+            if (sp.feat.rise > 0)
+            {
+                double l, r, lo;
+                riser.process (clampd ((double) i / Lb, 0.0, 1.0), l, r, lo);
+                sk::approach (riseCur[0], riseTgt[0], kA, nv); sk::approach (riseCur[1], riseTgt[1], kA, nv);
+                const double g = iG * gate;
+                add (LRiseX, l * g, riseCur[0]); add (LRiseX, r * g, riseCur[1]);
+                if ((layerMask >> LRiseX) & 1u) lfeAcc += lo * g * 1.2 * gS[LRiseX];
             }
             // noise sweep
             if (nEnv > 0.0)
@@ -1300,6 +1369,7 @@ namespace hrb
             const double t = tauI / sr;
             const double hG = hg;
             double send = 0.0;
+            const double bedS = sp.feat.bedHit;      // (1.14: the composed hit's share of the tail; exactly 1 unless Composed hit is turned down)
 
             // Synth layers set to Hit: they start with the hit and die away over their time
             for (int k = 0; k < kSynths; ++k)
@@ -1336,10 +1406,10 @@ namespace hrb
                     clkLp += (x - clkLp) * 0.35;                      // a bright-ish tick, not hiss
                     const double ck = (clkLp - 0.0 * x) * clkE * D.bmClick * c.boom * hG * 0.5 * 1.6;
                     add (LBoom, ck, panBoomL); add (LBoom, ck, panBoomR);
-                    send += ck * 0.2;
+                    send += ck * 0.2 * bedS;
                 }
                 if ((layerMask >> LBoom) & 1u) lfeAcc += s1 * A * 1.4 * D.lfeMul * gS[LBoom];
-                send += (s1 + h2) * A * 0.12;
+                send += (s1 + h2) * A * 0.12 * bedS;
             }
             // crack: independent noise in every front speaker, plus a brief surround pressure burst
             {
@@ -1381,7 +1451,7 @@ namespace hrb
                         addV (LCrack, v, lpPr[v].process (x) * presE * cg * 1.6 * (0.3 + 0.7 * sprd) * wA[rtCrack] * D.crBurst);
                     }
                 }
-                send += mono * 0.7 / std::sqrt (std::max (1, nf));
+                send += mono * 0.7 / std::sqrt (std::max (1, nf)) * bedS;
             }
             // stinger: a high metallic ring on top (Hit kind Stinger, and the Fantasy chime)
             if (D.stinger > 0.0 && t < 1.6)
@@ -1394,7 +1464,7 @@ namespace hrb
                     add (LCrack, y, stingPan[m]);
                     sm += y;
                 }
-                send += sm * 0.3;
+                send += sm * 0.3 * bedS;
             }
             // body
             if (t < bodyMax)
@@ -1411,7 +1481,7 @@ namespace hrb
                     else add (LBody, y, bodyPan[m]);
                     bm += y;
                 }
-                send += bm * 0.6;
+                send += bm * 0.6 * bedS;
             }
             // your own sound
             if (ownG > 0.0 && tauI < ownN)
@@ -1419,6 +1489,15 @@ namespace hrb
                 const double s = ownP[tauI] * ownG * hG * std::min (1.0, (tauI + 1) / (0.001 * sr));
                 add (LOwn, s, panOwn);
                 send += s * 0.5;
+            }
+            // 1.14 featured impact
+            if (sp.feat.hit > 0 && ! impact.finished())
+            {
+                double l, r, lo;
+                impact.process (l, r, lo);
+                add (LHitX, l * hG, hitPanL); add (LHitX, r * hG, hitPanR);
+                if ((layerMask >> LHitX) & 1u) lfeAcc += lo * hG * 1.2 * gS[LHitX];
+                send += (l + r) * hG * 0.3 * gS[LHitX];
             }
             // tail
             {
@@ -1432,13 +1511,24 @@ namespace hrb
                 }
                 double o[8], oL, oR;
                 fdnT.processMulti (x * tailG * 7.0, o, oL, oR);
+                const double rg = tfx.kind > 0 ? tfx.reverbGain (t) : 1.0;
                 if (spatial.stereo())
                 {
                     const double g = tailW[0] * 1.0;
-                    addV (LTail, 0, oL * g * 1.5); addV (LTail, 1, oR * g * 1.5);
+                    if (tfx.kind > 0) { addV (LTail, 0, oL * g * 1.5 * rg); addV (LTail, 1, oR * g * 1.5 * rg); }
+                    else { addV (LTail, 0, oL * g * 1.5); addV (LTail, 1, oR * g * 1.5); }
                 }
+                else if (tfx.kind > 0)
+                    for (int v = 0; v < nv; ++v) addV (LTail, v, o[(v * 5 + 2) & 7] * tailW[v] * 0.9 * rg);
                 else
                     for (int v = 0; v < nv; ++v) addV (LTail, v, o[(v * 5 + 2) & 7] * tailW[v] * 0.9);
+                if (tfx.kind > 0)
+                {
+                    double l, r, lo;
+                    tfx.process (x * tailG, t, l, r, lo);
+                    add (LTail, l, tailXL); add (LTail, r, tailXR);
+                    if ((layerMask >> LTail) & 1u) lfeAcc += lo * 0.8 * gS[LTail];
+                }
             }
         }
 
@@ -1571,6 +1661,13 @@ namespace hrb
         // LFE
         sk::Biquad lfeA, lfeB;
         double lfeAcc = 0.0;
+        // 1.14: the featured sources
+        bool fx = false;
+        src::RiserGen riser;
+        src::ImpactGen impact;
+        src::TailFx tfx;
+        src::Colour colour;
+        Pan riseCur[2], riseTgt[2], hitPanL, hitPanR, tailXL, tailXR;
     };
 
     //==========================================================================

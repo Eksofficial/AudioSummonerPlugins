@@ -204,19 +204,19 @@ int main()
                 pre.size(), minD, pre[mi].name, pre[mj].name, sum / cnt, *std::min_element (lv.begin(), lv.end()), *std::max_element (lv.begin(), lv.end()), pk, cpu, nan ? "NAN" : "no NaN");
         for (size_t i = 0; i < pre.size(); ++i)
         {
-            double nd = 1e9; for (size_t j = 0; j < pre.size(); ++j) if (j != i) nd = std::min (nd, 0.5 * (dist (pc[i], pc[j]) + dist (pf[i], pf[j])));
+            double nd = 1e9; size_t nj = 0; for (size_t j = 0; j < pre.size(); ++j) if (j != i) { const double d = 0.5 * (dist (pc[i], pc[j]) + dist (pf[i], pf[j])); if (d < nd) { nd = d; nj = j; } }
 #ifdef LTG_HAS_SOURCE
             auto pv = sk::presetValues (pre[i], kParams, kNumParams);
-            printf ("  %-22s gen %3.0f%%  level %+5.1f dB  nearest %.2f dB\n", pre[i].name, pv[pSource], lv[i], nd);
+            printf ("  %-22s gen %3.0f%%  level %+5.1f dB  nearest %.2f dB (%s)\n", pre[i].name, pv[pSource], lv[i], nd, pre[nj].name);
 #else
-            printf ("  %-22s level %+5.1f dB  nearest %.2f dB\n", pre[i].name, lv[i], nd);
+            printf ("  %-22s level %+5.1f dB  nearest %.2f dB (%s)\n", pre[i].name, lv[i], nd, pre[nj].name);
 #endif
         }
 #ifdef LTG_HAS_SOURCE
         int inputHeavy = 0; for (auto& pr : pre) if (sk::presetValues (pr, kParams, kNumParams)[pSource] <= 35.0f) ++inputHeavy;
         printf ("input-heavy presets (Generated <= 35%%): %d of %zu\n", inputHeavy, pre.size());
         chk (inputHeavy * 3 >= (int) pre.size() * 2, "fewer than two thirds of the presets are input-heavy");
-        chk (minD > 2.5, "two presets sound too alike");
+        chk (minD > 3.0, "two presets sound too alike");
         chk (! nan && pk < 1.0, "preset nan / peak");
 #endif
     }

@@ -840,7 +840,7 @@ namespace src
             kind = type; a = clampd (amount, 0.0, 1.0); sr = sampleRate;
             for (int c = 0; c < 8; ++c) { s1[c] = s2[c] = s3[c] = hold[c] = 0.0; cnt[c] = 0; for (auto& f : bq[c]) f.reset(); }
             ph = 0.0; lfo = 0.0; wp = 0;
-            for (auto& v : wb) v = 0.0;
+            if (kind == 6) for (auto& row : wb) for (auto& v : row) v = 0.0;
             if (kind == 5) for (int c = 0; c < 8; ++c) { bq[c][0].highpass (sr, 300.0 + 200.0 * a, 0.8); bq[c][1].lowpass (sr, 3400.0 - 1200.0 * a, 0.9); }
             if (kind == 7) for (int c = 0; c < 8; ++c) { bq[c][0].lowpass (sr, 1400.0 - 1000.0 * a, 0.9); bq[c][1].lowpass (sr, 1400.0 - 1000.0 * a, 0.6); }
         }

@@ -837,6 +837,27 @@ int main (int argc, char** argv)
         printf ("  Line gap 0.6 -> 0.4 s: %d lines marked, %d left after a pass (%d lines); next pass differs in %ld\n", rel, relLeft, d->map().n, dG);
         CHECK (rel == 8 && relLeft == 0 && dG == 0, "line gap relearn");
 
+        // the other Delay choices, and the take with an S and a pop: no line dropped, the replay is the map
+        {
+            long worst = 0; uint32_t drops = 0;
+            for (int li : { 0, 2 })
+                for (const Take* t : { &tk, &tb })
+                {
+                    auto q = p; q[pLatency] = (float) li;
+                    auto e = std::make_unique<Dsp>(); e->prepare (SR); e->setParams (q.data());
+                    const int lt = e->getLatencySamples();
+                    render (*e, { &t->x, &t->x }, q, 2, 512, 0, true); stop (*e, q);
+                    const std::string st = e->saveExtra();
+                    Run b = render (*e, { &t->x, &t->x }, q, 2, 333, 0, true); stop (*e, q);
+                    drops += staleOf (*e);
+                    auto f = std::make_unique<Dsp>(); f->prepare (SR); f->loadExtra (st); auto qs = q; qs[pMode] = kModeScanned; f->setParams (qs.data());
+                    Run rr = render (*f, { &t->x, &t->x }, qs, 2, 512, 0, true);
+                    worst = std::max (worst, diffCount (b, rr, lt, n + lt));
+                }
+            printf ("  Delay 250 ms / 1.5 s, clean and with bursts: replays differ from the map in %ld samples at most; %u lines dropped\n", worst, drops);
+            CHECK (worst == 0 && drops == 0, "replay at other delays: %ld differ, %u dropped", worst, drops);
+        }
+
         // no transport (or Live): nothing is learned
         auto dn = std::make_unique<Dsp>(); dn->prepare (SR);
         render (*dn, { &tk.x, &tk.x }, p, 2, 512, 0, false);

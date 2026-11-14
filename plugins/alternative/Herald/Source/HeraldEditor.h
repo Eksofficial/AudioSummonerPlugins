@@ -60,7 +60,8 @@ private:
 
 //==============================================================================
 // The plate (860 x 212): CHARACTER and ANCHOR (left; the list and the box are the editor's own components on top),
-// THE LINES with the verdict under it (middle), MODE, SCAN, LOOK-AHEAD, MATCH LINE, CLEAR MAP and the render chip (right).
+// THE LINES with the verdict and the HOW TO USE line under it (middle), MODE (Scan only in Scanned), DELAY,
+// MATCH LINE, CLEAR MAP and the render chip (right).
 // Drop an audio file on it and the take is leveled in the background (it follows the settings).
 class HeraldMap : public sk::ui::MapBase, public juce::FileDragAndDropTarget
 {
@@ -94,7 +95,8 @@ public:
     void clearNudges();
     void resetAnalysis();
     int linesShown() const { return shownLines; }
-    int linesFound() const { return haveView ? (view.mode == 1 && view.mapCount > 0 ? view.mapCount : view.recentCount) : 0; }
+    int linesFound() const { return haveView ? (hrl::viewUsesMap (view) ? view.mapCount : view.recentCount) : 0; }
+    void setScanRow (juce::Component* c) { scanRow = c; }   // the Scan toggle: shown in Scanned only
 
 private:
     struct Take { std::vector<std::vector<float>> ch; double sr = 44100.0; juce::String name; double seconds = 0.0; bool cut = false; };
@@ -106,6 +108,8 @@ private:
     void paintLines (juce::Graphics& g);
     void paintVerdict (juce::Graphics& g);
     void paintRight (juce::Graphics& g);
+    void paintHowTo (juce::Graphics& g);
+    juce::String howTo() const;
     void buildBlocks();
     int blockAt (juce::Point<float> p) const;
     void postNudge (uint32_t id, float nudge);
@@ -149,6 +153,12 @@ private:
     juce::String matchMsg;
     double matchMsgAt = -10.0;
     double clearArmedAt = -10.0;
+
+    // the HOW TO USE line
+    juce::Component* scanRow = nullptr;
+    double playFor = 0.0, latChangedAt = -10.0, staleAt = -10.0;
+    float lastLatParam = -1.0f;
+    uint32_t lastStale = 0;
 
     std::vector<std::unique_ptr<sk::ui::TextButton>> fixButtons;
     sk::ui::TextButton matchBtn { "MATCH LINE" }, clearBtn { "CLEAR MAP" };
