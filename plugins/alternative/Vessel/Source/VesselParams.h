@@ -112,11 +112,11 @@ namespace vsl
             { "Drums: Sustain",           { { pAmount, 0 }, { pSplash, -50 }, { pPool, 100 }, { pCross1, 200 }, { pLow, 3 }, { pHigh, 3 }, { pHeat, 20 }, { pLiquid, 1 }, { pOutput, -1.2f } } },
             // Bass
             { "Bass: Tight Low End",      { { pAmount, -35 }, { pFocus, 75 }, { pSquash, 40 }, { pDynThresh, -22 }, { pPool, -75 }, { pCross1, 140 }, { pLow, 2 }, { pLiquid, 3 }, { pOutput, 6.3f } } },
-            { "Bass: Sub Control",        { { pAmount, 0 }, { pCross1, 90 }, { pCross2, 800 }, { pLow, 8 }, { pSquash, 80 }, { pDynThresh, -22 }, { pLiquid, 1 }, { pOutput, 5.0f } } },
+            { "Bass: Sub Control",        { { pAmount, 0 }, { pCross1, 90 }, { pCross2, 1000 }, { pLow, 8 }, { pSquash, 80 }, { pDynThresh, -22 }, { pLiquid, 1 }, { pOutput, 5.0f } } },
             { "Bass: Growl",              { { pAmount, -20 }, { pCross1, 120 }, { pCross2, 1500 }, { pMid, 3 }, { pSquash, 30 }, { pHeat, 60 }, { pHeatStyle, 2 }, { pSizzle, 25 }, { pLiquid, 5 }, { pOutput, 3.4f } } },
             { "Bass: Round",              { { pAmount, -40 }, { pCross2, 1000 }, { pHigh, -8 }, { pLow, 2 }, { pHeat, 18 }, { pLiquid, 1 }, { pOutput, 4.0f } } },
             { "Bass: Clear",              { { pAmount, 25 }, { pFocus, 80 }, { pCross1, 140 }, { pCross2, 1000 }, { pMid, 4 }, { pLow, -2 }, { pSizzle, 10 }, { pLiquid, 4 }, { pOutput, -2.7f } } },
-            { "Bass: Even Notes",         { { pAmount, 0 }, { pCross1, 150 }, { pCross2, 900 }, { pLow, 5 }, { pMid, 3 }, { pSquash, 70 }, { pDynThresh, -30 }, { pLiquid, 2 }, { pSpeed, 15 }, { pOutput, 12.0f } } },
+            { "Bass: Even Notes",         { { pAmount, 0 }, { pCross1, 150 }, { pCross2, 1000 }, { pLow, 5 }, { pMid, 3 }, { pSquash, 70 }, { pDynThresh, -30 }, { pLiquid, 2 }, { pSpeed, 15 }, { pOutput, 12.0f } } },
             // Vocals
             { "Vocals: Presence",         { { pAmount, 30 }, { pFocus, 75 }, { pCross1, 300 }, { pCross2, 2800 }, { pMid, -1.5f }, { pHigh, 4 }, { pSizzle, 15 }, { pSquash, 20 }, { pLiquid, 1 }, { pOutput, -0.5f } } },
             { "Vocals: De-mud",           { { pAmount, -55 }, { pFocus, 40 }, { pThreshold, 2 }, { pCross1, 400 }, { pLow, -5 }, { pLiquid, 1 }, { pOutput, 2.1f } } },
@@ -150,11 +150,11 @@ namespace vsl
             { "Sound Design: Gate Garden",{ { pAmount, 0 }, { pHush, 100 }, { pPool, -100 }, { pSquash, 20 }, { pLiquid, 3 }, { pOutput, 1.9f } } },
             { "Sound Design: Glass",      { { pAmount, 60 }, { pFocus, 50 }, { pCross2, 5000 }, { pHigh, 7 }, { pLow, -3 }, { pSizzle, 90 }, { pLiquid, 4 }, { pOutput, -3.8f } } },
             // Problem Solvers
-            { "Problem: Harsh Fix",       { { pAmount, 0 }, { pCross1, 1500 }, { pCross2, 6000 }, { pMid, 8 }, { pSquash, 70 }, { pDynThresh, -26 }, { pLiquid, 0 }, { pOutput, 7.9f } } },
+            { "Problem: Harsh Fix",       { { pAmount, 0 }, { pCross1, 1000 }, { pCross2, 6000 }, { pMid, 8 }, { pSquash, 70 }, { pDynThresh, -26 }, { pLiquid, 0 }, { pOutput, 7.9f } } },
             { "Problem: Muddy Fix",       { { pAmount, -55 }, { pFocus, 45 }, { pCross1, 350 }, { pLow, -2.5f }, { pLiquid, 1 }, { pOutput, 1.2f } } },
             { "Problem: Thin Fix",        { { pAmount, 20 }, { pFocus, 30 }, { pCross1, 300 }, { pLow, 6 }, { pHeat, 20 }, { pHeatStyle, 2 }, { pLiquid, 1 }, { pOutput, -3.2f } } },
             { "Problem: Boxy Fix",        { { pAmount, 0 }, { pCross1, 300 }, { pCross2, 1100 }, { pMid, 9 }, { pSquash, 65 }, { pDynThresh, -26 }, { pLiquid, 3 }, { pOutput, 6.7f } } },
-            { "Problem: Sibilance Fix",   { { pAmount, 0 }, { pCross1, 2000 }, { pCross2, 5500 }, { pHigh, 10 }, { pSquash, 85 }, { pDynThresh, -28 }, { pLiquid, 3 }, { pOutput, 9.8f } } },
+            { "Problem: Sibilance Fix",   { { pAmount, 0 }, { pCross1, 1000 }, { pCross2, 5500 }, { pHigh, 10 }, { pSquash, 85 }, { pDynThresh, -28 }, { pLiquid, 3 }, { pOutput, 9.8f } } },
             { "Problem: Boom Fix",        { { pAmount, -80 }, { pFocus, 90 }, { pThreshold, 4 }, { pCross1, 200 }, { pLow, -3 }, { pRange, 15 }, { pLiquid, 1 }, { pOutput, 0.7f } } },
             { "Problem: Noise Fix",       { { pAmount, 0 }, { pHush, 100 }, { pTake, -45 }, { pPool, -50 }, { pSplash, 20 }, { pLiquid, 3 }, { pOutput, 2.2f } } },
             { "Problem: Dull Fix",        { { pAmount, 0 }, { pCross1, 1000 }, { pCross2, 4000 }, { pMid, 3 }, { pHigh, 6 }, { pSplash, 20 }, { pLiquid, 4 }, { pOutput, -2.2f } } },

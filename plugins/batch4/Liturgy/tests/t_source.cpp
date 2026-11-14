@@ -184,6 +184,20 @@ int main()
 #endif
     }
 
+    // 3b. the new controls at their extremes: no NaN, no overs, seeds repeat
+    {
+        bool bad = false; double pk = 0;
+        for (float src : { 0.0f, 50.0f, 100.0f }) for (float fo : { -100.0f, 0.0f, 100.0f }) for (float sh : { -400.0f, 0.0f, 400.0f })
+        {
+            auto p = dflt; p[pSource] = src; p[pFormant] = fo; p[pShift] = sh; p[pRobot] = 100; p[pLead] = 100; p[pUnison] = 7; p[pChoir] = 100; p[pDepth] = 100;
+            p[pScale] = (float) ((int) (fo + sh) & 3); p[pOctave] = src > 60 ? 1 : 4;
+            auto r = run (speech (2.0, 70.0 + src * 4), p, 5); bad |= r.nan; pk = std::max (pk, r.pk);
+        }
+        auto a = run (sA, dflt, 77), b = run (sA, dflt, 77);
+        printf ("extremes (Generated x Formant x Shift, Robot/Lead/Choir/Depth 100): peak %.3f, %s; seed repeat %s\n", pk, bad ? "NAN" : "no NaN", a.L == b.L ? "identical" : "DIFFERENT");
+        chk (! bad && pk < 1.0 && a.L == b.L, "extremes nan / peak / seed");
+    }
+
     // 4. preset diversity on the same speech
     {
         const auto& pre = presets();

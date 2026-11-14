@@ -452,8 +452,11 @@ namespace
             headphones = std::make_unique<sk::ui::ToggleRow> (p, p.headphonesParam(), "Headphones (Binaural)");
             lfe = std::make_unique<sk::ui::Row> (p, p.lfeParam(), "LFE Send");
             lock = std::make_unique<sk::ui::ToggleRow> (p, p.lockParam(), "Lock Randomness (repeatable)");
+            shift = std::make_unique<sk::ui::Row> (p, pShift, "Shift");
+            formant = std::make_unique<sk::ui::Row> (p, pFormant, "Formant");
             int y = 30;
-            for (juce::Component* c : { (juce::Component*) delta.get(), (juce::Component*) headphones.get(), (juce::Component*) lfe.get(), (juce::Component*) lock.get() })
+            for (juce::Component* c : { (juce::Component*) shift.get(), (juce::Component*) formant.get(), (juce::Component*) delta.get(),
+                                        (juce::Component*) headphones.get(), (juce::Component*) lfe.get(), (juce::Component*) lock.get() })
             {
                 c->setBounds (14, y, 272, 22);
                 addAndMakeVisible (*c);
@@ -486,7 +489,7 @@ namespace
 
         sk::SkProcessorBase& proc;
         std::unique_ptr<sk::ui::ToggleRow> delta, headphones, lock;
-        std::unique_ptr<sk::ui::Row> lfe;
+        std::unique_ptr<sk::ui::Row> lfe, shift, formant;
     };
 }
 
@@ -513,7 +516,11 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     list (pCarrier, 1, { 650, 24, 176, 100 });
     plate (std::make_unique<LiturgyCaption> ("ROOM"), { 654, 130, 150, 18 });
     list (pRoom, 2, { 650, 148, 176, 25 });
-    plate (std::make_unique<sk::ui::Row> (proc, pAwakening, "Awakening"), { 300, 184, 260, 22 });
+    // 1.7: the bottom line of the plate: Robot, Awakening, Generated (your voice against the synth stack), Tuned Voice
+    plate (std::make_unique<sk::ui::Row> (proc, pRobot, "Robot"), { 14, 184, 208, 22 });
+    plate (std::make_unique<sk::ui::Row> (proc, pAwakening, "Awakening"), { 232, 184, 200, 22 });
+    plate (std::make_unique<sk::ui::Row> (proc, pSource, "Generated"), { 440, 184, 202, 22 });
+    plate (std::make_unique<sk::ui::Row> (proc, pLead, "Tuned Voice"), { 650, 184, 176, 22 });
     {
         auto gb = std::make_unique<LiturgyGear>();
         gb->onClick = [this] { openSettings(); };
@@ -533,7 +540,7 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     row (0, pOctave);
     row (0, pVoice, "Voice");
 
-    wideCard (0, "THE CHANT", "voices on one note", art (1));
+    wideCard (0, "THE CHANT", "your voice, many", art (1));
     dial (0, pVocoder, "Vocoder", 46);
     row (0, pChoir, "Rite Choir");
     row (0, pDetune);

@@ -263,7 +263,8 @@ namespace ltg
             wIdx = 0; decCnt = 0; decPos = 0; hopCnt = hop;
             voiced = false; f0 = 0.0; f0h = { 0.0, 0.0, 0.0 }; unvoicedHops = 99; heldNote = -1000; tuneSt = 0.0; leadRatio = 1.0; tunedHz = 0.0;
             lead.reset(); depthV.reset(); for (auto& v : chV) v.reset();
-            for (auto& a : hA) a.reset(); for (auto& a : hB) a.reset();
+            for (auto& a : hA) a.reset();
+            for (auto& a : hB) a.reset();
             hBz = 0.0; shPh = 0.0; robPh = 0.0; leadPow = 0.0; shX = 0.0;
             seedStreams();
             snap = true; ctl = 0;

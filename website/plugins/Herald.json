@@ -4,7 +4,7 @@
  "stats": [
   [
    "3",
-   "look-aheads: 250 ms, 600 ms, 1.5 s"
+   "delays: 250 ms, 600 ms, 1.5 s (compensated by the DAW)"
   ],
   [
    "7",
@@ -19,7 +19,7 @@
    "no licence key needed"
   ]
  ],
- "caption": "Herald in Scanned mode: eight lines on the map, two still off",
+ "caption": "Herald in Auto mode: eight lines learned, the next pass plays them exactly",
  "cover": {
   "motif": "wave",
   "seed": 52
@@ -29,25 +29,24 @@
    "title": "What it is",
    "paras": [
     "Herald levels the **recording** of dialogue, not the acting. Mic distance, preamp gain and takes from different days make one line louder than the next; Herald finds each line, measures it on speech only, and gives it one gain, the way a dialogue editor sets clip gain. A shout stays louder than a whisper: it reads each line's vocal effort (brightness and pitch against the voice's normal lines) and keeps that part of the loudness.",
-    "Pauses are never lifted, so room tone does not swell between lines, and an S or a pop never moves the gain. Inside a line a slow **ride** evens the words. **Live** mode decides each line from a look-ahead; **Scanned** mode plays back a map of the lines exactly, also on an offline bounce. At the end a true-peak limiter holds the Ceiling."
+    "Pauses are never lifted, so room tone does not swell between lines, and an S or a pop never moves the gain. Inside a line a slow **ride** evens the words. In **Auto** mode (the default) you just press play: Herald levels each line live and remembers it by its place on the timeline, so the next time that stretch plays (a loop, a replay, a bounce) it uses the remembered lines exactly. At the end a true-peak limiter holds the Ceiling."
    ]
   },
   {
    "title": "Getting started",
    "steps": [
-    "Windows: copy **Herald.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
-    "Insert Herald on a dialogue track (mono, stereo, 5.1 or 7.1 in; stereo, 5.1 or 7.1 out; in surround the voice is read from the centre).",
-    "Pick a **Character** on the left of the plate and, if you have a delivery spec, an **Anchor** (Game or Broadcast -24, Streaming -16, Cinema -27); otherwise set **Target** on the first card.",
-    "Play the dialogue. Each line appears as a block once its first words are heard. The verdict under the lines says ALL EVEN or how many lines are off, with a fix button for each note.",
-    "For an exact, repeatable result: set Mode to **Scanned**, turn **Scan** on, play the region once from start to end and stop (Scan turns itself off). Bounce as usual.",
-    "Or drop an audio file on the plate: Herald levels it and the chip drags the leveled WAV to a track."
-   ]
+    "Insert Herald on the dialogue track (mono, stereo, 5.1 or 7.1; in surround the voice is read from the centre). Windows: copy **Herald.vst3** into `C:\\Program Files\\Common Files\\VST3` and rescan first.",
+    "Pick the **Character** and, if you have a delivery spec, the **Anchor** (Game or Broadcast -24, Streaming -16, Cinema -27) on the left of the plate.",
+    "Press play. Herald levels each line live and remembers it; from the next pass on (a loop, a replay, a bounce) it plays the learned lines exactly. Your DAW compensates Herald's delay, so the track stays in sync. The HOW TO USE line on the plate says what it is doing.",
+    "Adjust **Keep Performance**: higher keeps shouts and whispers apart, 0 brings every line to the target. The verdict says ALL EVEN or which lines are off, with a fix button."
+   ],
+   "note": "For printing or bouncing, play (or bounce) the part once: the bounce then uses the learned map, exactly. Edit or move the audio and Herald notices the lines under it no longer match, rides them live and learns them again, so it never applies an old gain. Or drop an audio file on the plate: the chip drags the leveled WAV to a track."
   },
   {
    "title": "How the sound flows",
    "flow": [
     "Your dialogue",
-    "Look-ahead delay",
+    "Delay (look-ahead)",
     "Lines found, speech loudness",
     "One gain per line + ride",
     "Pauses held down",
@@ -55,15 +54,15 @@
     "Ceiling limiter"
    ],
    "paras": [
-    "The analysis listens to the undelayed input, finds lines (a pause of at least **Line gap** ends one), and measures each on speech only (K-weighted, S and pop frames left out). The gain is the line's loudness taken to the target, less the part the acting explains (Keep Performance), within Max boost and Max cut. The audio is delayed by the look-ahead so the gain is ready when the line starts."
+    "The analysis listens to the undelayed input, finds lines (a pause of at least **Line gap** ends one), and measures each on speech only (K-weighted, S and pop frames left out). The gain is the line's loudness taken to the target, less the part the acting explains (Keep Performance), within Max boost and Max cut. The audio is delayed so the gain is ready when the line starts; the DAW compensates that delay. In Auto each line heard is stored with its timeline position and a 10 ms loudness print; when that stretch plays again and the audio still matches the print, the stored gain plays instead of the live estimate."
    ]
   },
   {
    "title": "The window",
    "paras": [
-    "The **plate** holds the Character list and the Anchor box (left), **THE LINES** with the verdict (middle), and Mode, Scan, Look-ahead, MATCH LINE, CLEAR MAP and the take chip (right). Under it stand six cards whose pictures follow their settings. The footer shows LATENCY, MODE and LINES found and off.",
-    "**The lines.** Each line is a block: its width is its length, its height and brightness its loudness out. The number above is the loudness out (LUFS), the number below the gain in dB. Colour is the status: green even (within 1 dB), blue cut, amber boosted, red limited by Max boost or Max cut. Stripes and a w mark a whisper. A thin tick shows where the line was before. The dashed line is the target; the glowing block is the line playing now; in Scanned the bright vertical line is the playhead and the strip along the foot shows what has been scanned.",
-    "**Edit a line** (Scanned map only): click to select, drag up or down or use the mouse wheel to nudge its gain (+-6 dB), double-click to reset it, right-click to delete a false line or clear the nudges. Hover or select a line to read its numbers in the header."
+    "The **plate** holds the Character list and the Anchor box (left), **THE LINES** with the verdict and the one-line **HOW TO USE** hint (middle), and Mode (Auto, Live, Scanned), Delay, MATCH LINE, CLEAR MAP and the take chip (right; Scan appears only in Scanned). Under it stand six cards whose pictures follow their settings. The footer shows LATENCY, MODE and LINES found and off.",
+    "**The lines.** Each line is a block: its width is its length, its height and brightness its loudness out. The number above is the loudness out (LUFS), the number below the gain in dB. Colour is the status: green even (within 1 dB), blue cut, amber boosted, red limited by Max boost or Max cut. Stripes and a w mark a whisper. A thin tick shows where the line was before. The dashed line is the target; the glowing block is the line playing now; with learned lines (Auto, Scanned) the bright vertical line is the playhead and the strip along the foot shows what has been learned. LEARNING in the header means it rides live and remembers; EXACT means it plays the learned lines.",
+    "**Edit a line** (learned or scanned lines): click to select, drag up or down or use the mouse wheel to nudge its gain (+-6 dB), double-click to reset it, right-click to delete a false line or clear the nudges. Hover or select a line to read its numbers in the header."
    ]
   },
   {
@@ -142,28 +141,28 @@
      ],
      [
       "Mode",
-      "Live, Scanned",
-      "Live rides as it plays. Scanned plays back the map exactly; where the map has no lines it rides live."
+      "Auto, Live, Scanned",
+      "Auto (default): levels live while the DAW plays and remembers every line; a replay of the same stretch is exact. Live: levels from the delay, remembers nothing. Scanned: plays a map you record with Scan."
      ],
      [
       "Scan",
       "on / off",
-      "While on, playing the timeline records its lines into the map saved with the session. It turns itself off when the transport stops or jumps. Not automatable."
+      "Scanned mode only (hidden otherwise): while on, playing the timeline records its lines into the map. It turns itself off when the transport stops or jumps. Not automatable."
      ],
      [
-      "Look-ahead",
+      "Delay",
       "250 ms, 600 ms, 1.5 s",
-      "How far ahead Herald listens; this is the plugin's latency (the host compensates it). Changing it restarts the rider briefly."
+      "How far ahead Herald listens before it sets a line's level. Your DAW compensates it (the track stays in sync). Changing it restarts the rider briefly."
      ],
      [
       "MATCH LINE",
       "button",
-      "Sets Target (and Spec to Custom) so the line under the output, or the open or last live line, stays exactly where it is."
+      "Sets Target (and Spec to Custom) so the line playing now, or the last one heard, stays exactly where it is."
      ],
      [
       "CLEAR MAP",
       "button",
-      "Forgets every scanned line (click twice to confirm)."
+      "Forgets every learned or scanned line (click twice to confirm); the next pass learns them again."
      ],
      [
       "Gear",
@@ -181,29 +180,29 @@
   {
    "title": "The verdict",
    "paras": [
-    "It reads the map in Scanned (else the last 32 live lines) and needs three lines. It says **ALL EVEN**, or **N LINES OFF** with up to five plain lines: lines quieter or louder than they should be (3 dB or more), noise lifted in pauses, or a part not scanned. Each has a fix button: Allow more boost or cut, Level lines now (Scanned and Scan), Keep pauses down (Pause Lift 3 dB), Scan it. A fix is bounded, and pressing it twice changes nothing more."
+    "It reads the learned lines in Auto and Scanned (else the last 32 live lines) and needs three lines. It says **ALL EVEN**, or **N LINES OFF** with up to four plain lines: lines quieter or louder than they should be (3 dB or more), noise lifted in pauses, or a part not scanned (Scanned). Each has a fix button: Allow more boost or cut, Use Auto (in Live), Level lines now (Scanned and Scan), Keep pauses down (Pause Lift 3 dB), Scan it. A fix is bounded, and pressing it twice changes nothing more."
    ]
   },
   {
    "title": "Presets and tips",
    "paras": [
-    "21 presets, each setting only what it needs: Herald, Even Lines, Hero VO, Villain Menace, Narrator Steady, Whispered Line Keep, Crowd Bed, NPC Barks, the four specs, Pickup Match, Gentle Ride, Full Performance, Hold Room Tone, Just Ride Words, Long Pauses, Fast Exchange, Noisy Room Safe and Just Listen (analysis only). Presets never change Mode, Scan or Look-ahead."
+    "21 presets, each setting only what it needs: Herald, Even Lines, Hero VO, Villain Menace, Narrator Steady, Whispered Line Keep, Crowd Bed, NPC Barks, the four specs, Pickup Match, Gentle Ride, Full Performance, Hold Room Tone, Just Ride Words, Long Pauses, Fast Exchange, Noisy Room Safe and Just Listen (analysis only). Presets never change Mode, Scan or Delay."
    ],
    "bullets": [
     "Match a pickup to the original session: play a good line, press MATCH LINE, and the Target follows it.",
     "Whispered and shouted lines: raise Keep Performance; for a flat read, set it to 0.",
     "Noisy room: keep Max Boost low and Pause Lift at 0 so the noise is never raised.",
-    "A false line (a cough read as speech): right-click it on the map and delete it."
+    "A false line (a cough read as speech): right-click it on the lines strip and delete it."
    ]
   },
   {
    "title": "Good to know",
    "bullets": [
-    "Latency is the look-ahead plus a few samples: 250 ms = about 252 ms, 600 ms = 602 ms, 1.5 s = 1502 ms at any sample rate.",
-    "Live mode needs the first words of a line: it decides a line when its first words are heard (by then the look-ahead holds up to its length of it). A whisper is found late and reached a little more slowly, so its first words can be under-levelled; Scanned has no such limit. A very short whisper (under about 0.6 s) is held, not leveled.",
-    "Scanned mode needs the **scan pass**: play the region once with Scan on. The map is saved with the session and played back exactly (seeks, loops and offline bounces give the same result). Where the map has no lines, Herald rides live. A new scan replaces the lines it covers and keeps your nudges.",
-    "Transport: the scan and the map follow the host's timeline position. A host that reports no position during a bounce gets Live. A scan pass ends when the transport stops, jumps or loops.",
-    "The map holds up to 2048 lines (about 30 minutes of speech); then it stops recording.",
+    "Latency is the Delay plus a few samples: 250 ms = about 252 ms, 600 ms = 602 ms, 1.5 s = 1502 ms at any sample rate. The DAW compensates it.",
+    "The first pass of anything is levelled live: a line is decided when its first words are heard, and a whisper is found late, so its first words can be under-levelled. From the second pass on (Auto) the learned gains have no such limit. A very short whisper (under about 0.6 s) is held, not leveled.",
+    "Auto learns only while the DAW plays (it needs the timeline position). A line cut by a loop end or a jump is kept as heard and replaced once it is heard whole. Changing Line Gap makes it learn the lines again on the next pass. Scanned works as before: play the region once with Scan on.",
+    "Transport: the learned lines follow the host's timeline position. A host that reports no position during a bounce gets live levelling.",
+    "The map holds up to 2048 lines (about 30 minutes of speech); then it stops learning and rides new lines live.",
     "With Level Lines 0 and Ride 0 the output is the input delayed, bit for bit.",
     "Rhythmic music under the dialogue can open false lines; steady beds are kept out. All settings were tuned on synthetic speech first, so listen and adjust."
    ]
@@ -217,14 +216,14 @@
    "Insert it on a dialogue track."
   ],
   "quickstart": [
-   "Pick a Character and an Anchor (or set Target).",
-   "Play the dialogue and watch the lines and the verdict.",
-   "For an exact result: Mode Scanned, Scan on, play the region once.",
-   "Or drop an audio file on the plate and drag the leveled take out."
+   "Insert it on the dialogue track.",
+   "Pick a Character and an Anchor.",
+   "Press play: each line is levelled live and remembered; the next pass (and a bounce) is exact.",
+   "Adjust Keep Performance."
   ],
   "notes": [
-   "Latency 250 ms, 600 ms or 1.5 s, the Look-ahead choice.",
-   "Live mode needs the first words of a line; Scanned needs one scan pass.",
+   "Latency 250 ms, 600 ms or 1.5 s (the Delay choice), compensated by the DAW.",
+   "Auto mode learns while the DAW plays; edited audio is learned again.",
    "Free: no licence key needed."
   ]
  }

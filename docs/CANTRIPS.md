@@ -449,7 +449,7 @@ of the chip (DRAG THE LOOP). Six dials on the ring; up to 30 s of sound are kept
   From the Middle, Breathing Bed, Seasick Drone, Ghost Loop, Slow Tide. Latency 1.5 ms, tail 3 s. Breathe and Ghost (1.7) are not auditioned yet.
 
 ## Farcall - a sound at a distance, behind a wall, around a corner or under water
-(Shown as FARCALL; 1.8.1; 29 presets; free.) A bell stands out on the field and you stand at the middle: **drag the bell** out or in to set the distance. Ten dials on the ring, **GO**, and the DRAG THE SET chip.
+(Shown as FARCALL; 1.9.0; 29 presets; free.) A bell stands out on the field and you stand at the middle: **drag the bell** out or in to set the distance. Ten dials on the ring, **GO**, and the DRAG THE SET chip.
 - **Distance** (a share of **Range**, 5 to 1000 m, default 150): level falls, the **air** eats the highs (**Air**: strong at the top, a far sound is a dull thud), and the place takes over from the direct
   sound (**Room**; **Space**: Open Field, Forest, Canyon with echoes, Hall, Cave).
 - **Barrier** puts something in the way, **Amount** is how much: a **Wall** (dark and quiet, a muffled room), a **Corner** (only the bent sound

@@ -47,7 +47,7 @@ int main()
         auto r = run (p, 6.0); if (r.bad || r.peak > 1.2) { printf ("FAIL preset %s peak %.2f\n", pr.name, r.peak); ++bad; }
     }
     check (bad == 0, "every preset finite and bounded");
-    auto base = defaults(); base[pRcMix] = 80; base[pRcFeedback] = 60; base[pCdHeat] = 25; base[pCdBoil] = 60; base[pSkill] = 100;
+    auto base = defaults(); base[pLevelMatch] = 0; base[pRcMix] = 80; base[pRcFeedback] = 60; base[pCdHeat] = 25; base[pCdBoil] = 60; base[pSkill] = 100;
     auto dryP = base; dryP[pMix] = 0;
     auto dry = run (dryP, 30.0), plain = run (base, 30.0);
     const double w0 = wetRms (plain, dry, 3, 6), w1 = wetRms (plain, dry, 24, 29);

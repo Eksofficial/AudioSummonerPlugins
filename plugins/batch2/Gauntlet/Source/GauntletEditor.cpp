@@ -1527,7 +1527,9 @@ void GauntletEditor::openExtras()
         { S::rowK, pRelaxTime, "Relax Time", 0 },
         { S::rowK, pTilt, "Tilt", 0 },
         { S::rowK, pDuck, "Duck", 0 },
-        { S::rowK, pDrift, "Drift", 0 } };
+        { S::rowK, pDrift, "Drift", 0 },
+        { S::head, 0, "LEVEL", 0 },
+        { S::rowK, pLevelMatch, "Level Match", 0 } };
     juce::CallOutBox::launchAsynchronously (std::make_unique<Sheet> (typed, items, true), gearButton->getBounds(), this);
 }
 

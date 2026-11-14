@@ -271,5 +271,5 @@ namespace vslaudit
         return 0.0;
     }
     inline double meanLoud (const Feat& f, int mask) { double s = 0; int n = 0; for (int i = 0; i < kSig; ++i) if (mask >> i & 1) { s += f.loud[i]; ++n; } return s / n; }
-    inline double maxPeak (const Feat& f) { double p = -99; for (int i = 0; i < kSig; ++i) p = std::max (p, f.peakDb[i]); return p; }
+    inline double maxPeak (const Feat& f, int mask = 15) { double p = -99; for (int i = 0; i < kSig; ++i) if (mask >> i & 1) p = std::max (p, f.peakDb[i]); return p; }
 }

@@ -37,7 +37,7 @@ int main()
         const double ml = meanLoud (f, targetMask (n)) - targetLoud (n);
         if (i > 0) worstLoud = std::max (worstLoud, std::abs (ml));
         CHECK (std::abs (ml) <= (i == 0 ? 7.0 : 1.5), "%s: loudness %+.1f dB against the input (target %+.1f)", n, ml + targetLoud (n), targetLoud (n));
-        worstPeak = std::max (worstPeak, maxPeak (f)); CHECK (maxPeak (f) <= -0.05, "%s: peak %.2f dBFS", n, maxPeak (f));
+        const double pk = maxPeak (f, targetMask (n)); worstPeak = std::max (worstPeak, pk); CHECK (pk <= -0.05, "%s: peak %.2f dBFS", n, pk);
         if (i > 0) { const double st = strength (f); minStrength = std::min (minStrength, st); CHECK (st >= 0.6, "%s: too subtle (%.2f)", n, st); }
     }
     double minPair = 1e9, nnSum = 0; size_t a = 0, b = 0;

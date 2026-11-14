@@ -25,7 +25,7 @@ Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/He
    Look-ahead choice). The analysis runs on the undelayed input.
 2. **Gain** (dB, one curve for all channels, linked): the line's base gain plus
    the ride inside the line, holds and ramps in pauses (below). Live always
-   runs; in Scanned the map's gain takes over where the map covers the host
+   runs; in Auto and Scanned the map's gain takes over where the map covers the host
    position (50 ms crossfade when playback runs into or out of the map; at once
    at a jump, where the audio itself jumps).
 3. **Output** gain (10 ms smoothing).

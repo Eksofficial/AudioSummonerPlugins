@@ -92,6 +92,12 @@ namespace src
                 case 15: engine (u, l, r, low); break;
                 default: return;
             }
+            {
+                // level-matched (about -13 dBFS RMS over the last second of a 4 s build at 0 dB)
+                static const double kGainDb[16] = { 0, -0.4, 0.4, -2.9, -4.1, 4.0, 1.0, 1.0, 4.0, 3.0, 3.7, -2.2, 12.0, 0.9, -1.9, -3.8 };
+                const double g = std::pow (10.0, kGainDb[kind] / 20.0);
+                l *= g; r *= g; low *= g;
+            }
             if (gateKind > 0)
             {
                 double rate = 8.0, x = 1.0;
@@ -424,6 +430,12 @@ namespace src
                 case 15: thunder (t, l, r, low); break;
                 case 16: drum (t, l, r, low); break;
                 default: break;
+            }
+            {
+                // level-matched (transients only half way: a gunshot stays shorter and lighter than a boom)
+                static const double kGainDb[17] = { 0, -4.0, 6.0, 1.2, -1.9, 5.0, -1.9, -2.3, -1.1, 5.0, -1.4, -4.8, 1.0, 2.5, 6.0, 5.0, -4.9 };
+                const double g = std::pow (10.0, kGainDb[kind] / 20.0);
+                l *= g; r *= g; low *= g;
             }
             // the last 50 ms of the impact's life fade out, so a voice never stops on a step
             const double left = maxT - t;

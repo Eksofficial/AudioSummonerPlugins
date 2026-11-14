@@ -2,7 +2,7 @@
 
 *A dialogue rider: it levels each line of a voice-over like an editor's clip gain, and leaves the acting alone.*
 
-**3** look-aheads: 250 ms, 600 ms, 1.5 s · **7** characters, Hero to Crowd · **21** presets · **Free** no licence key needed
+**3** delays: 250 ms, 600 ms, 1.5 s (compensated by the DAW) · **7** characters, Hero to Crowd · **21** presets · **Free** no licence key needed
 
 ## What it is
 
@@ -17,15 +17,15 @@ Herald is a dialogue rider for game and film voice-over. It levels each line of 
 
 ## First minute
 
-1. Pick a Character and an Anchor (or set Target).
-2. Play the dialogue and watch the lines and the verdict.
-3. For an exact result: Mode Scanned, Scan on, play the region once.
-4. Or drop an audio file on the plate and drag the leveled take out.
+1. Insert it on the dialogue track.
+2. Pick a Character and an Anchor.
+3. Press play: each line is levelled live and remembered; the next pass (and a bounce) is exact.
+4. Adjust Keep Performance.
 
 ## Good to know
 
-- Latency 250 ms, 600 ms or 1.5 s, the Look-ahead choice.
-- Live mode needs the first words of a line; Scanned needs one scan pass.
+- Latency 250 ms, 600 ms or 1.5 s (the Delay choice), compensated by the DAW.
+- Auto mode learns while the DAW plays; edited audio is learned again.
 - Free: no licence key needed.
 
 ## More

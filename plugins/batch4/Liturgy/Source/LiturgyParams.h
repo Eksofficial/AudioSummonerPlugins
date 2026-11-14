@@ -127,23 +127,23 @@ namespace ltg
     {
         switch (i)
         {
-            case pAwakening:   return "0 is your own voice, barely touched. 100 is the full machine. The voices, the depth, the glitches and the chamber arrive in that order as you turn it up; at 0 the plugin passes your sound through unchanged.";
-            case pRoot:        return "The note the voice is intoned on. The chant stack, the cant, the choir, the sub and the tuned metal all follow it.";
+            case pAwakening:   return "0 is your own voice, untouched. 100 is the full machine. The tuned voice and the vocoder come first, then the cant, the depth, the metal, the glitches and the chamber, then the choir; at 0 the plugin passes your sound through unchanged (only delayed).";
+            case pRoot:        return "The note the voice is intoned on. Your tuned voice snaps to the notes of Root + Scale; the chant stack, the cant, the choir, the robot ring and the tuned metal follow it too.";
             case pOctave:      return "Which octave the root sits in (1 is the deepest, 4 is high).";
-            case pScale:       return "What is sung on the root: Drone (the root alone), Fifth, Octaves, Minor Chord, or a tight Cluster.";
-            case pIntone:      return "How hard the pitch is locked. 100 is dead on the note, flat as a machine. Lower, the chant leans and wanders a few semitones with your rhythm.";
-            case pVocoder:     return "The vocoder voice: your speech shapes 20 bands of a chant stack tuned to the root, so it speaks in your words, on one note.";
-            case pCant:        return "The invented machine speech: made-up syllables (vowel pairs and a nasal hum) fired by your rhythm and intoned on the root. It speaks in your cadence without words.";
-            case pChoir:       return "A quiet sustained choir on the root chord. It swells with your voice and fades behind it.";
+            case pScale:       return "The notes your voice is tuned to, in any octave, and what the choir sings: Drone (the root alone), Fifth, Octaves, Minor Chord, or a tight Cluster.";
+            case pIntone:      return "How hard your voice is tuned to the scale. 100 snaps every syllable dead onto a note, flat as a machine (hard tune); lower it glides there slowly and keeps some of your own melody. It also steadies the generated chant.";
+            case pVocoder:     return "The vocoder: your speech shapes 20 bands of a carrier made from your own tuned voice, flattened to a buzz (with Generated up, the synth chant stack takes over), so it speaks your words with a hard metal edge.";
+            case pCant:        return "The invented machine speech: made-up vowels sung with your own tuned voice as the source, fired only by your syllables and on your pitch. Above Generated 50 % it drifts back to its own pace and contour.";
+            case pChoir:       return "The Rite Choir: copies of your own voice on the notes of the scale (Unison sets how many, Detune spreads them), each with its own formant and timing. With Generated up, a sustained synth choir joins in.";
             case pCarrier:     return "What the vocoder sings with: Stacked Saws (hard), Choir Pulses (nasal, vocal), Square Drone (hollow) or Comb Noise (pitched hiss).";
-            case pDetune:      return "How far the stacked voices spread around the root, in cents.";
-            case pUnison:      return "How many voices are stacked on each note of the chant.";
+            case pDetune:      return "How far the choir copies (and the stacked synth voices) spread around their notes, in cents.";
+            case pUnison:      return "How many copies of your voice sing in the choir (up to 6), and how many synth voices stack on each note of the generated chant.";
             case pCadence:     return "How fast the cant speaks: slow and deliberate to rapid chatter.";
             case pGate:        return "How loud your voice must be before the cant speaks.";
-            case pDepth:       return "A sub-octave tone under the root that follows your voice, for weight.";
-            case pMetal:       return "A ring modulator and comb resonator tuned to the root: metal in a tin. Adds a hard, hollow colour.";
-            case pCrush:       return "Bit depth and sample rate reduction, for a clinical digital edge.";
-            case pGlitch:      return "Data glitches: stutter, freeze, skip, a burst of bit-noise or a dropout. Seeded, so a seed repeats. 0 is off.";
+            case pDepth:       return "Your voice an octave down under the tuned voice, for weight (with Generated up, a sub tone on the root joins it).";
+            case pMetal:       return "A ring modulator and comb resonator tuned to the root, on everything: metal in a tin. Adds a hard, hollow colour.";
+            case pCrush:       return "Bit depth and sample rate reduction of your processed voice, for a clinical digital edge.";
+            case pGlitch:      return "Data glitches on your processed voice: stutter, freeze, skip, a burst of bit-noise or a dropout. Seeded, so a seed repeats. 0 is off.";
             case pGlitchRate:  return "How many chances per second a glitch gets to happen (when Rate Sync is Free).";
             case pGlitchChance:return "The chance that each glitch opportunity actually fires.";
             case pGlitchSync:  return "Lock the glitch opportunities to the host tempo: a quarter, eighth, sixteenth or thirty-second note.";
@@ -155,6 +155,11 @@ namespace ltg
             case pDelta:       return "Plays only what the plugin is changing: the machine voice minus your original, lined up in time. Whatever it leaves alone is silent.";
             case pVoice:       return "Who is speaking. Any is the original layout. Low Voice reaches deeper, High Voice and Child / Falsetto move the 20 vocoder bands up so a small voice still comes out clear, and Whisper adds breath to the carrier and lowers the gate so an unvoiced voice still speaks.";
             case pMight:       return "A stronger machine: the three-band squash, punch and crunch of the Slam stage, plus more sub weight under the voice. It only changes the machine voice, and the level stays matched to your input. 0 is off.";
+            case pSource:      return "Generated against your voice. 0 is only your own voice, processed (tuned, robot, choir of copies, vocoder on your own buzz). 100 is the 1.6 synth machine stack. 25 is the default: mainly an effect. Nothing sounds without input at any setting.";
+            case pLead:        return "How loud your own voice is, hard-tuned to Root + Scale with its formants kept (the lead of the machine).";
+            case pRobot:       return "A robot voice: your tuned voice ring-modulated by the root note (the Octave sets how low). 0 is off, 100 is the full ring.";
+            case pShift:       return "A frequency shifter on your tuned voice: every partial moves by the same Hz, so it turns inharmonic, metallic and cold. 0 is off.";
+            case pFormant:     return "Moves the formants of your tuned voice, its octave and its choir without changing the pitch: down is a bigger, deeper throat, up a smaller one. 0 keeps your own.";
             default:           return "";
         }
     }

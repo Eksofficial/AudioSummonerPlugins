@@ -18,7 +18,7 @@ int main (int argc, char** argv)
             if (i == 0) continue;   // "Vessel" is the default state
             const double cur = sk::presetValues (P[i], kParams, kNumParams)[pOutput];
             double trim = targetLoud (P[i].name) - meanLoud (F[i], targetMask (P[i].name));
-            trim = std::min (trim, -0.1 - maxPeak (F[i]));   // never past 0 dBFS on any signal
+            trim = std::min (trim, -0.1 - maxPeak (F[i], targetMask (P[i].name)));   // never past 0 dBFS on any signal
             const double out = std::max (-24.0, std::min (12.0, cur + trim));
             printf ("CAL\t%s\t%.1f\n", P[i].name, std::round (out * 10.0) / 10.0);
         }

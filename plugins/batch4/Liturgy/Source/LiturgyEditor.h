@@ -54,7 +54,7 @@ private:
 class LiturgyGear : public juce::Button
 {
 public:
-    LiturgyGear() : juce::Button ("More") { setTooltip ("Delta Solo, headphones (binaural), LFE send and Lock Randomness."); }
+    LiturgyGear() : juce::Button ("More") { setTooltip ("Shift and Formant of your tuned voice, Delta Solo, headphones (binaural), LFE send and Lock Randomness."); }
     void paintButton (juce::Graphics& g, bool over, bool down) override;
 };
 

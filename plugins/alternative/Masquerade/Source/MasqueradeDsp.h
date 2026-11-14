@@ -198,7 +198,7 @@ namespace mum
                 {
                     const int a = (int) std::floor (t);
                     if (a < 1 || a + 2 >= (int) rbuf.size()) return 0.0;
-                    return std::max ({ rbuf[(size_t) a], rbuf[(size_t) a + 1], rbuf[(size_t) a - 1] * 0.0 + rbuf[(size_t) a] });
+                    return std::max (rbuf[(size_t) a], rbuf[(size_t) a + 1]);
                 };
                 fr0.rH = (float) rAt (0.5 * lag);
                 fr0.rD = (float) rAt (2.0 * lag);

@@ -29,9 +29,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.4.3 | Castbound | 1.9.3 |
 | Matterize | 1.3.3 | Leviathan | 1.9.3 |
 | Warband | 1.6.3 | Loot | 1.8.1 |
-| Beastiary | 1.10.0 | Lich | 1.13.0 |
+| Beastiary | 1.10.0 | Lich | 1.14.0 |
 | Siegecraft | 1.15.0 | | |
-| Haunt | 1.4.1 | Portal | 1.11.0 |
+| Haunt | 1.4.1 | Portal | 1.12.0 |
 | Incant | 1.3.1 | Gnomicide | 1.6.4 |
 | Hearth | 1.5.1 | Mimic | 1.8.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.9.3 |
@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.13.1 | Grindstone | 1.5.3 |
 | | | Tongues | 1.5.4 |
 | | | Ouroboros | 1.7.1 |
-| | | Farcall | 1.8.2 |
+| | | Farcall | 1.9.0 |
 | | | Penrose | 1.4.3 |
 | | | Changeling | 1.5.3 |
 | | | Wayfarer | 1.4.1 |
@@ -59,7 +59,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vessel | 1.5.1 |
 | | | Exorcist | 1.0.0 |
 | | | Herald | 1.0.0 |
-| | | Coven | 1.0.0 |
+| | | Coven | 1.1.0 |
 | | | Masquerade | 1.0.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
@@ -70,6 +70,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Portal, Lich, Coven, Farcall: listening-note fixes (2026-11-15, not auditioned)
+- **Portal 1.12.0**: the crossing no longer synthesises sound; with silent input the output is silent in every realm, mode and preset (130 cases). The old noise, boom and whoosh are an opt-in 'Generated Layer' (default off). 'Burning Riser' is now 'Burning Ascent', 'Stinger on Every Hit' is 'Gate on Every Hit'.
+- **Lich 1.14.0**: 'Pitch Tracking' On/Off (default On, presets unchanged). Off skips the detector; pitch, harmony and doubles become fixed semitone offsets.
+- **Coven 1.1.0**: 'Role Shape' (0-100 %, default 0: each role band-limits and compresses its layer to the role's typical range) and 'Make-up' (-12..+12 dB); card V is now The Shape, card VI shows lost and made-up dB; role presets use Role Shape.
+- **Farcall 1.9.0**: 'Barrier Body' (default 60 %): a low shelf and make-up per barrier so a barrier muffles the highs but keeps the low end, within about 1.4 dB of Open; Body 0 is the old sound. Old sessions sound fuller and louder behind a barrier.
 
 ### Coven 1.0.0: new SFX layer-stack coordinator (2026-11-14; editor added 2026-11-14, not built as a VST3 and not auditioned)
 - New kit plugin "Coven - SFX" (`plugins/alternative/Coven`, design and editor API in `docs/COVEN.md`): one instance per layer of a sound effect (Role: Impact, Body, Tail, Air, Sub, Texture, Custom; or Master on the SFX bus) in a Group (1-16). The layers hear each other through a lock-free same-process registry or a sidechain input (Link: Auto, Same process, Sidechain; both give the same result), analysed 8 frames back on the host timeline so the host's processing order and block sizes never change the result. Modules: spectral carving in 24 bands by a role ownership table (Depth, Max Cut, Speed) with same-loudness make-up in the bands the role owns; low-end ownership (only Sub / Body keep the sub region; Auto or Manual high-pass); time alignment by transients inside a fixed latency (1024 samples at 44.1 / 48 kHz) and polarity (Auto / Invert); a coherence check; a Weight macro that keeps the stack's loudness. Plain verdict (Phase, Timing, Low end, Mud) with idempotent fixes; the Master lists every layer's problems and can capture a hit for a drag-out (API only). 16 parameters, 22 presets. Mono, stereo, 5.1, 7.1. Bit exact with every module off, and when alone.
