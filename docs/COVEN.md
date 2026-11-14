@@ -7,16 +7,15 @@ a Role and a Group; the instances of a Group find each other and clean up the
 stack automatically: spectral carving, low-end ownership, time alignment and
 polarity, a Weight macro, and a plain verdict with fix buttons. Kit plugin,
 group `alternative`, free, VERSION 1.0.0. Engine, analysis, parameters and
-presets are written and tested offline (`tests/t_cov.cpp`); the editor is not
-written yet. Not built as a VST3, not auditioned.
+presets are written and tested offline (`tests/t_cov.cpp`); the editor (`CovenEditor.h/.cpp`, wide Hand) is written and
+rendered headless. Not built as a VST3, not auditioned.
 
 Files (`plugins/alternative/Coven/`): `Source/CovenParams.h` (parameters, role
 table, presets, help), `CovenLink.h` (both transports: the same-process registry
 and the frame stores), `CovenDsp.h` (engine, capture), `CovenAnalysis.h` (View,
 verdict, fixes), `CovenProcessor.h/.cpp` (traits), `tests/t_cov.cpp`,
-`plugin.cmake` (code `Covn`, categories `Mastering|EQ|Analyzer`; it already lists
-`CovenEditor.h/.cpp`, which the editor adds). Not yet in CMakeLists, workflows,
-names or descriptions.
+`plugin.cmake` (code `Covn`, categories `Mastering|EQ|Analyzer`; it lists
+`CovenEditor.h/.cpp`). In CMakeLists, the alternative and all workflows, names, descriptions and DAW_SETUP.
 
 Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Coven/Source plugins/alternative/Coven/tests/t_cov.cpp -o t_cov && ./t_cov [seed]`
 
@@ -284,8 +283,8 @@ struct View {
   until 1.5 s under -70 dBFS (0.15 s kept) or 8 s. `View::captureState == 3`:
   ready; then, on the message thread, `bool Dsp::copyCapture
   (std::vector<std::vector<float>>& out, double& sampleRate) const` (allocates).
-  The editor needs a way to reach the engine (the kit's processor holds `dsp`)
-  and writes a file for the kit's `DragChip` (`SkRender.h`): not wired yet. The
+  The editor reaches the engine with `SkProcessor::engineForUi()` and writes
+  a WAV for the kit's `DragChip` (`SkRender.h`). The
   buffer is 8 s stereo float (3 MB at 48 kHz) in every instance.
 - Parameters: the table above (`cov::kParams[i].id`).
 

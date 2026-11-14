@@ -71,6 +71,7 @@ jobs:
           - Exorcist
           - Herald
           - Mummer
+          - Coven
           - Conjure
     uses: ./.github/workflows/build-plugin.yml
     with:

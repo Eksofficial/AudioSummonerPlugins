@@ -588,6 +588,10 @@ namespace sk
             return true;
         }
 
+        // Opt-in, read only: the engine itself, for an editor that reads something the engine hands over on
+        // the message thread (Coven's captured bounce). Only call members that are safe against the audio thread.
+        const Dsp& engineForUi() const { return dsp; }
+
         //======================================================================
         juce::AudioProcessorEditor* createEditor() override { return T::createEditor (*this); }
         bool hasEditor() const override { return true; }

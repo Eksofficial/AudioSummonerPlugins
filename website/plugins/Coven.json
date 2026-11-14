@@ -1,0 +1,210 @@
+{
+ "name": "Coven",
+ "tagline": "A layer-stack coordinator for sound effects: every layer finds the others and gives way, so the stack is clean, in step and in phase.",
+ "stats": [
+  [
+   "8",
+   "roles, Impact to Master"
+  ],
+  [
+   "24",
+   "bands carved, per layer"
+  ],
+  [
+   "22",
+   "presets"
+  ],
+  [
+   "Free",
+   "no licence key needed"
+  ]
+ ],
+ "caption": "Coven on the Impact layer of a five-layer stack: two problems found, a fix button for each",
+ "cover": {
+  "motif": "fold",
+  "seed": 61
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Coven is for **sound-effect layering** (not for music or voice). A hit is usually built from layers: an impact, a body, a tail, some air, a sub, a texture. Put one Coven on every layer track and give each a **Role**; the instances of one **Group** find each other and clean up the stack together.",
+    "Each layer carves out the bands where the others are strong and its role does not own the band (24 bands, 20 Hz to 20 kHz), leaves the low end to the Sub and Body, lines its transients up with the stack, flips its polarity where the lows cancel, and keeps its loudness. One **Weight** control shifts the balance of the whole stack. A plain verdict names what is wrong (Phase, Timing, Low end, Mud) with a fix button for each. An optional **Master** on the SFX bus only listens: it shows the whole stack, lists each layer's problems and can **capture** a bounce of the stack to drag into the DAW."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Windows: copy **Coven.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
+    "Insert Coven on each layer track of one effect (mono, stereo, 5.1 or 7.1). Pick the layer's **Role** on the left of the plate and give every instance of the effect the same **Group** number. Use another number for each other effect in the session.",
+    "Optionally insert one more Coven on the SFX bus or group track and set its Role to **Master**.",
+    "**Same process (REAPER, Ableton Live, Cubase, Nuendo, Logic, Pro Tools, Studio One and most hosts):** nothing else to do. Instances in one host process see each other through a registry. The plate says *sees 4 layers via registry*.",
+    "**Bitwig and hosts that sandbox plugins, or REAPER with 'Run as separate process':** the instances cannot see each other. Either set Bitwig's plugin hosting to **Within Bitwig** or **Together**, or use the **sidechain**: send each layer's audio, taken before its plugins (pre-FX send), to the sidechain of the other layers. Set Link to **Sidechain**. Or send all layers pre-FX to one bus, feed that bus to every instance's sidechain, and set **Sidechain Holds** to **All layers** (each layer's own input is subtracted).",
+    "REAPER: give the layer track 4 channels, add a Pre-FX send from each other layer to channels 3/4, and use those as Coven's sidechain pins. Bitwig: Coven's device header, Sidechain, pick the other layers' track or group (Pre FX). Ableton Live: Sidechain section, Audio From, tap Pre FX. Cubase and Nuendo: activate Side-Chain and add pre-fader sends. Logic: Side Chain from a bus fed by pre-fader sends.",
+    "Play the effect. After about 1.5 s of sound the verdict appears: STACK CLEAN, MUDDLED or N PROBLEMS LEFT. Press the fix buttons, or start from a preset for the layer's role."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Layer's input",
+    "Delay (fixed latency + alignment)",
+    "Polarity",
+    "Low cut",
+    "Carve (24 bells)",
+    "Weight + Output",
+    "Output"
+   ],
+   "paras": [
+    "Every channel goes through the same chain; the analysis listens to the channel mean. Every 256 samples (at 48 kHz) each instance publishes its raw input to the others; each analyses the stack 2048 samples back, so the result never depends on the order the host runs the tracks in or on the block size. With no other layer in sight, or with every module off, the output is the input delayed by the latency, bit for bit. The Master never changes the audio."
+   ]
+  },
+  {
+   "title": "The window",
+   "paras": [
+    "The **plate** holds the Role list (each role has its colour), Group, Link and Sidechain Holds (left), **THE STACK** with the verdict (middle) and CAPTURE with the mud meter (right). Under it stand six cards whose pictures follow their settings. The footer shows LATENCY, LAYERS seen and LINK.",
+    "**The stack.** Every layer's 24-band spectrum is drawn in its role colour, this layer bright, with the sum as a dashed line. Red notches along the top and the shaded gap under this layer's line show where it gives way (the carve). The amber columns show where layers overlap, and the dashed box marks the mud bands (150 to 500 Hz). A dashed vertical line is this layer's low cut. Under the picture a tag per layer shows its time shift or how late it is, and **INV** where its polarity is flipped. Alone, Coven says so and the hint tells you how to add layers.",
+    "**The verdict.** Phase (two layers cancel in the lows), Timing (a layer is 1 ms or more late against the stack), Low end (a layer carries sub the Sub and Body should own) and Mud (a layer piles up at 150 to 500 Hz). Each line has a fix button; a fix is bounded and pressing it twice changes nothing more. On the Master each line names the layer to fix, and has no button.",
+    "**Capture.** On the Master, press CAPTURE and play the effect: the next sound is recorded from the first sample over -60 dBFS until 1.5 s of quiet (at most 8 s). The chip then reads STACK BOUNCE and drags the WAV onto a track; right-click saves a copy.",
+    "The **gear** holds RESET ANALYSIS, RELEARN ALIGNMENT (after you moved a layer's audio) and CLEAR CAPTURE."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Role",
+      "Impact, Body, Tail, Air, Sub, Texture, Custom, Master",
+      "What this layer is. Sub and Body own the lows and are the time reference. Master goes on the bus and only listens."
+     ],
+     [
+      "Group",
+      "1 to 16",
+      "Layers with the same Group talk to each other. Give each effect in the session its own number."
+     ],
+     [
+      "Link",
+      "Auto, Same process, Sidechain",
+      "How this layer hears the others. Auto uses the registry if it sees any layer of the Group, else the sidechain if a signal is on it."
+     ],
+     [
+      "Sidechain Holds",
+      "Other layers, All layers",
+      "What you send to the sidechain. With All layers this layer's own input is taken away from it."
+     ],
+     [
+      "Depth",
+      "0 to 100 %",
+      "How much this layer gives way where the others are strong. 0 is off."
+     ],
+     [
+      "Max Cut",
+      "1 to 12 dB",
+      "The most the carve takes from any band."
+     ],
+     [
+      "Carve Speed",
+      "Fast, Medium, Slow",
+      "Fast for clicks and footsteps, Slow for long tails and beds."
+     ],
+     [
+      "Keep Loudness",
+      "on / off",
+      "Makes up what the carve and the low cut take away, so the layer keeps its loudness."
+     ],
+     [
+      "Low End",
+      "Off, Auto, Manual",
+      "Only Sub and Body keep the sub region. Auto puts a smooth high-pass on this layer just above where the others' lows sit; Manual uses Low Cut."
+     ],
+     [
+      "Low Cut",
+      "20 to 400 Hz",
+      "The high-pass corner for Manual (24 dB per octave)."
+     ],
+     [
+      "Align",
+      "Off, Auto, Manual",
+      "Auto finds how late this layer's transients come against the others and moves it. Sub and Body are the reference and never move by Auto."
+     ],
+     [
+      "Align Range",
+      "1 to 10 ms",
+      "The furthest Auto may move this layer, either way."
+     ],
+     [
+      "Manual Shift",
+      "-10 to +10 ms",
+      "Align Manual: moves this layer in time (negative = earlier)."
+     ],
+     [
+      "Polarity",
+      "Off, Auto, Invert",
+      "Auto flips this layer when its lows cancel the others'. Invert always flips. Sub and Body are not flipped by Auto."
+     ],
+     [
+      "Weight",
+      "0 to 100 %",
+      "Over 50 % Sub and Body come forward, under it Air and Impact; the stack keeps its loudness. 50 % is neutral."
+     ],
+     [
+      "Output",
+      "-12 to +12 dB",
+      "Output level of this layer."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets and tips",
+   "paras": [
+    "22 presets set the role and the modules for it: Coven (listen only), Cinematic Impact, Body, Sub and Tail, Air Layer, Texture Bed, Magic Cast, Magic Impact, Explosion Stack and Debris, Footstep Layers, Creature Roar and Breath, UI Click Stack, Sword Hit and Ring, Gunshot Crack and Tail, Whoosh Pass, Punch Sub and Stack Master. Presets never change Group, Link or Sidechain Holds."
+   ],
+   "bullets": [
+    "Start with every module off and read the verdict: it says what the stack needs, and the fix buttons switch on only that.",
+    "Give the Sub and Body layers the roles Sub and Body: they own the lows, and everything else makes room for them.",
+    "Moved a layer in the project? Press RELEARN ALIGN so the alignment learns the new timing.",
+    "Looping or repeating effects are carved from their first transient on; a single first hit gets its cut a little late.",
+    "Put the Master last on the bus: its mud meter and per-layer lines tell you which layer to fix."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "Latency is fixed at 1024 samples (21.3 ms at 48 kHz, 23.2 ms at 44.1 kHz, 2048 at 88.2 and 96 kHz). Time alignment happens inside it, so the host's delay compensation never changes.",
+    "The registry works in one host process. Hosts that sandbox each plugin (Bitwig by default, REAPER with 'Run as separate process') see nobody: use the sidechain or the host's hosting option.",
+    "Accuracy limits: host blocks up to 2048 samples (at 48 kHz) give exact, repeatable results. Larger blocks, a stopped transport and REAPER's anticipative FX are safe but can differ a little between runs. Renders with anticipative FX off and the sidechain are exact.",
+    "The carve decides about 21 ms behind the sound, then holds between hits.",
+    "The sidechain does not know the roles of the other layers: it sees them as one sum, and the lines say 'the other layers'. It should carry pre-FX sends.",
+    "Alignment is by transients: layers without a clear attack are not moved.",
+    "Free: no licence key needed. All tuning was done on synthetic layers and the plugin has not been auditioned in a DAW yet: listen and adjust."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Coven is a layer-stack coordinator for sound-effect layering. One instance per layer track (Impact, Body, Tail, Air, Sub, Texture) and an optional Master on the bus: the layers carve each other's spectrum, share the low end, line up in time, fix polarity, and a plain verdict names what is left, with fix buttons.",
+  "install": [
+   "Copy Coven.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert one on every layer track of one effect."
+  ],
+  "quickstart": [
+   "Pick each layer's Role and give all of them the same Group.",
+   "Same process hosts need nothing more; Bitwig and sandboxed hosts: set hosting to Within Bitwig or Together, or send pre-FX audio to each instance's sidechain and set Link to Sidechain.",
+   "Play the effect, read the verdict and press the fix buttons.",
+   "On a Master instance, CAPTURE a bounce of the stack and drag it to a track."
+  ],
+  "notes": [
+   "Fixed latency 21.3 ms at 48 kHz.",
+   "Host blocks up to 2048 samples for exact, repeatable results.",
+   "The sidechain does not know the other layers' roles.",
+   "Free: no licence key needed."
+  ]
+ }
+}
