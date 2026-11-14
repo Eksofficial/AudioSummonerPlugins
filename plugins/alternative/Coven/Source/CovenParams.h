@@ -6,6 +6,7 @@
 // process registry, or the sidechain) and clean up the stack: carving, low-end ownership, time
 // alignment and polarity, a Weight macro. See docs/COVEN.md.
 
+#include <algorithm>
 #include <cmath>
 #include "SkParams.h"
 

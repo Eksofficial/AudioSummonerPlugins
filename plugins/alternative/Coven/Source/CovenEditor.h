@@ -99,5 +99,6 @@ private:
     CovenGear* gear = nullptr;
     sk::ui::Knob* lowCutDial = nullptr;
     sk::ui::Knob* shiftDial = nullptr;
+    sk::ui::Knob* shapeDial = nullptr;
     sk::ui::Row* rangeRow = nullptr;
 };

@@ -152,6 +152,7 @@ int main()
             for (int sc : { 0, 1, 3 })
             {
                 auto p = defaults(); p[pScale] = sc; p[pIntone] = 100; p[pAwakening] = 100; p[pGlitch] = 0; p[pChamber] = 0; p[pMetal] = 0; p[pDepth] = 0; p[pCrush] = 0;
+                p[pSource] = 100;   // 1.7: the generated stack alone sings on the root (your own voice is hard-tuned instead, tested below)
                 p[pVocoder] = eng == 0 || eng == 3 ? 100 : 0; p[pCant] = eng == 1 || eng == 3 ? 100 : 0; p[pChoir] = eng == 2 || eng == 3 ? 100 : 0; p[pRoot] = 2; p[pOctave] = 2;
                 const double root = 440.0 * std::pow (2.0, (38 - 69) / 12.0);
                 auto sustained = voice (5.0);   // sustained speech-ish
@@ -163,6 +164,32 @@ int main()
                 printf ("  %s %-11s root %.1f Hz: peak %.1f Hz (%.1f dB), f0est %.1f %s\n", eng == 0 ? "vocoder" : eng == 1 ? "cant   " : eng == 2 ? "choir  " : "all    ", kScales[sc], root, at, dB, f0, ok ? "ok" : "MISS");
                 chk (ok, "pitch not on root");
             }
+        }
+    }
+
+    // 1.7 hard tune: your voice (120 Hz with a 10 % wobble) comes out steady on the nearest chord note, formants kept
+    {
+        const size_t N = 1 << 15;
+        for (int sc : { 0, 1, 3 })
+        {
+            auto p = defaults(); p[pSource] = 0; p[pScale] = sc; p[pIntone] = 100; p[pAwakening] = 100; p[pGlitch] = 0; p[pChamber] = 0; p[pMetal] = 0; p[pDepth] = 0;
+            p[pVocoder] = 0; p[pCant] = 0; p[pChoir] = 0; p[pRobot] = 0; p[pMix] = 100; p[pRoot] = 2;
+            std::vector<float> sus ((size_t) (4 * SR)); double ph = 0;
+            for (size_t i = 0; i < sus.size(); ++i) { const double f = 120.0 * (1.0 + 0.1 * std::sin (i / SR * 2.3)); ph += f / SR; ph -= std::floor (ph); double s = 0; for (int h = 1; h < 20; ++h) s += std::sin (6.2832 * ph * h) / h; sus[i] = (float) (0.2 * s); }
+            auto r = run (sus, p, 11);
+            // pitch in short windows: the input wanders 108..132 Hz; every window should sit on a note of the chord
+            const size_t M = 1 << 13; int on = 0, tot = 0; double worst = 0, lo = 1e9, hi = 0;
+            for (size_t s0 = 48000; s0 + M < r.L.size(); s0 += 4800)
+            {
+                auto m = spec (r.L, s0, M); const double f = f0est (m, M, 60, 300);
+                const double midi = 69 + 12 * std::log2 (f / 440.0), dev = midi - std::round (midi);
+                const int pc = ((int) std::lround (midi) % 12 + 12) % 12;
+                bool inSet = false; for (int k = 0; k < kScaleN[sc]; ++k) if ((2 + kScaleInt[sc][k]) % 12 == pc) inSet = true;
+                ++tot; if (inSet && std::abs (dev) < 0.35) ++on; else worst = std::max (worst, std::abs (dev));
+                lo = std::min (lo, f); hi = std::max (hi, f);
+            }
+            printf ("  hard tune %-11s output f0 %.1f..%.1f Hz (input 108..132): %d of %d windows on a chord note\n", kScales[sc], lo, hi, on, tot);
+            chk (on >= tot * 85 / 100, "hard tune not on a chord note");
         }
     }
 

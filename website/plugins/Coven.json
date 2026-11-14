@@ -29,7 +29,7 @@
    "title": "What it is",
    "paras": [
     "Coven is for **sound-effect layering** (not for music or voice). A hit is usually built from layers: an impact, a body, a tail, some air, a sub, a texture. Put one Coven on every layer track and give each a **Role**; the instances of one **Group** find each other and clean up the stack together.",
-    "Each layer carves out the bands where the others are strong and its role does not own the band (24 bands, 20 Hz to 20 kHz), leaves the low end to the Sub and Body, lines its transients up with the stack, flips its polarity where the lows cancel, and keeps its loudness. One **Weight** control shifts the balance of the whole stack. A plain verdict names what is wrong (Phase, Timing, Low end, Mud) with a fix button for each. An optional **Master** on the SFX bus only listens: it shows the whole stack, lists each layer's problems and can **capture** a bounce of the stack to drag into the DAW."
+    "Each layer carves out the bands where the others are strong and its role does not own the band (24 bands, 20 Hz to 20 kHz), leaves the low end to the Sub and Body, lines its transients up with the stack, flips its polarity where the lows cancel, and keeps its loudness. **Role Shape** EQs and compresses the layer into its role's range (Sub 25 to 120 Hz, Air over 4 kHz and so on), and the OUT card shows what the layer lost and what was made up, with a **Make-up** control to give level back by hand. One **Weight** control shifts the balance of the whole stack. A plain verdict names what is wrong (Phase, Timing, Low end, Mud) with a fix button for each. An optional **Master** on the SFX bus only listens: it shows the whole stack, lists each layer's problems and can **capture** a bounce of the stack to drag into the DAW."
    ]
   },
   {
@@ -52,17 +52,18 @@
     "Polarity",
     "Low cut",
     "Carve (24 bells)",
-    "Weight + Output",
+    "Role Shape (EQ + compressor)",
+    "Weight + make-up + Output",
     "Output"
    ],
    "paras": [
-    "Every channel goes through the same chain; the analysis listens to the channel mean. Every 256 samples (at 48 kHz) each instance publishes its raw input to the others; each analyses the stack 2048 samples back, so the result never depends on the order the host runs the tracks in or on the block size. With no other layer in sight, or with every module off, the output is the input delayed by the latency, bit for bit. The Master never changes the audio."
+    "Every channel goes through the same chain; the analysis listens to the channel mean. Every 256 samples (at 48 kHz) each instance publishes its raw input to the others; each analyses the stack 2048 samples back, so the result never depends on the order the host runs the tracks in or on the block size. With every module off (and, for the carve, low end, align and Weight, with no other layer in sight), the output is the input delayed by the latency, bit for bit. The Master never changes the audio."
    ]
   },
   {
    "title": "The window",
    "paras": [
-    "The **plate** holds the Role list (each role has its colour), Group, Link and Sidechain Holds (left), **THE STACK** with the verdict (middle) and CAPTURE with the mud meter (right). Under it stand six cards whose pictures follow their settings. The footer shows LATENCY, LAYERS seen and LINK.",
+    "The **plate** holds the Role list (each role has its colour), Group, Link and Sidechain Holds (left), **THE STACK** with the verdict (middle) and CAPTURE with the mud meter (right). Under it stand six cards whose pictures follow their settings: I THE CARVE, II THE LOW END, III THE TIME, IV THE PHASE, V THE SHAPE (the role's band at its Role Shape amount, filled in the role colour, and the Weight tilt as a dashed line; COMP shows the shape compressor working) and VI THE OUT (Output, Make-up and Keep Loudness; the line under the scale reads *lost X, made up Y dB*: what the carve, the low cut and the Role Shape took from the layer's loudness, and what Keep Loudness and Make-up gave back). The footer shows LATENCY, LAYERS seen and LINK.",
     "**The stack.** Every layer's 24-band spectrum is drawn in its role colour, this layer bright, with the sum as a dashed line. Red notches along the top and the shaded gap under this layer's line show where it gives way (the carve). The amber columns show where layers overlap, and the dashed box marks the mud bands (150 to 500 Hz). A dashed vertical line is this layer's low cut. Under the picture a tag per layer shows its time shift or how late it is, and **INV** where its polarity is flipped. Alone, Coven says so and the hint tells you how to add layers.",
     "**The verdict.** Phase (two layers cancel in the lows), Timing (a layer is 1 ms or more late against the stack), Low end (a layer carries sub the Sub and Body should own) and Mud (a layer piles up at 150 to 500 Hz). Each line has a fix button; a fix is bounded and pressing it twice changes nothing more. On the Master each line names the layer to fix, and has no button.",
     "**Capture.** On the Master, press CAPTURE and play the effect: the next sound is recorded from the first sample over -60 dBFS until 1.5 s of quiet (at most 8 s). The chip then reads STACK BOUNCE and drags the WAV onto a track; right-click saves a copy.",
@@ -116,7 +117,7 @@
      [
       "Keep Loudness",
       "on / off",
-      "Makes up what the carve and the low cut take away, so the layer keeps its loudness."
+      "On card VI. Makes up what the carve and the low cut take (in the bands the role owns) and what the Role Shape compressor takes, so the layer keeps its loudness. What the Role Shape filters remove on purpose is not made up: use Make-up."
      ],
      [
       "Low End",
@@ -149,6 +150,11 @@
       "Auto flips this layer when its lows cancel the others'. Invert always flips. Sub and Body are not flipped by Auto."
      ],
      [
+      "Role Shape",
+      "0 to 100 %",
+      "EQs and compresses this layer into its role's typical range (see the roles table). 0 is off; Custom and Master have none. The role presets set 60 to 100 %."
+     ],
+     [
       "Weight",
       "0 to 100 %",
       "Over 50 % Sub and Body come forward, under it Air and Impact; the stack keeps its loudness. 50 % is neutral."
@@ -156,7 +162,67 @@
      [
       "Output",
       "-12 to +12 dB",
-      "Output level of this layer."
+      "The last gain of this layer (the Master's too)."
+     ],
+     [
+      "Make-up",
+      "-12 to +12 dB",
+      "Gives level back by hand after the modules; counted in the OUT card's *made up* figure. Not applied on the Master."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "What each role does",
+   "paras": [
+    "A role sets four things: how much the layer gives way in each band when the carve is on (it never cuts where it owns the band), whether it owns the lows (Sub and Body: the Auto low cut, Auto align and Auto polarity never touch them, they are the reference), which way Weight moves it, and its **Role Shape**, the EQ and compressor the layer gets when Role Shape is above 0. At Role Shape x %, the high-pass glides from 10 Hz to its corner and the low-pass from 20 kHz to its corner, and the bell and the ratio grow with it."
+   ],
+   "table": {
+    "cols": [
+     "Role",
+     "Owns (never carved)",
+     "Role Shape at 100 %"
+    ],
+    "rows": [
+     [
+      "Impact",
+      "2 to 6 kHz (the attack)",
+      "High-pass 40 Hz (12 dB/oct), +2 dB bell at 3 kHz; compressor 4:1 at -14 dBFS, 12 ms attack (the hit passes), 80 ms release; nothing made up, so the peak stays and the body after the hit comes down"
+     ],
+     [
+      "Body",
+      "90 to 400 Hz, keeps its lows",
+      "50 Hz to 1.2 kHz (12 dB/oct each side); 2:1 at -20 dBFS, 15 / 150 ms"
+     ],
+     [
+      "Tail",
+      "800 Hz to 3 kHz",
+      "200 Hz to 6 kHz (12 dB/oct); 2:1 at -30 dBFS, 25 / 250 ms, smooths the decay"
+     ],
+     [
+      "Air",
+      "7 kHz and up",
+      "High-pass 4 kHz (24 dB/oct); 2:1 at -30 dBFS, 1 / 60 ms (fast, de-esses)"
+     ],
+     [
+      "Sub",
+      "20 to 80 Hz, keeps its lows",
+      "25 Hz (12 dB/oct) to 120 Hz (24 dB/oct); 2.5:1 at -18 dBFS, 20 / 200 ms, keeps it even"
+     ],
+     [
+      "Texture",
+      "nothing (gives way everywhere)",
+      "150 Hz to 8 kHz (12 dB/oct); 1.5:1 at -26 dBFS, 15 / 200 ms"
+     ],
+     [
+      "Custom",
+      "gives way half everywhere",
+      "none"
+     ],
+     [
+      "Master",
+      "listens only",
+      "none (never changes the audio)"
      ]
     ]
    }
@@ -164,11 +230,12 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "22 presets set the role and the modules for it: Coven (listen only), Cinematic Impact, Body, Sub and Tail, Air Layer, Texture Bed, Magic Cast, Magic Impact, Explosion Stack and Debris, Footstep Layers, Creature Roar and Breath, UI Click Stack, Sword Hit and Ring, Gunshot Crack and Tail, Whoosh Pass, Punch Sub and Stack Master. Presets never change Group, Link or Sidechain Holds."
+    "22 presets set the role and the modules for it: Coven (listen only), Cinematic Impact, Body, Sub and Tail, Air Layer, Texture Bed, Magic Cast, Magic Impact, Explosion Stack and Debris, Footstep Layers, Creature Roar and Breath, UI Click Stack, Sword Hit and Ring, Gunshot Crack and Tail, Whoosh Pass, Punch Sub and Stack Master. Presets never change Group, Link or Sidechain Holds. The role presets also set a Role Shape (60 to 100 %)."
    ],
    "bullets": [
     "Start with every module off and read the verdict: it says what the stack needs, and the fix buttons switch on only that.",
     "Give the Sub and Body layers the roles Sub and Body: they own the lows, and everything else makes room for them.",
+    "Layer quieter after the carve or the Role Shape? The OUT card says how much was lost; Keep Loudness gives back the carve's and the compressor's share, Make-up the rest.",
     "Moved a layer in the project? Press RELEARN ALIGN so the alignment learns the new timing.",
     "Looping or repeating effects are carved from their first transient on; a single first hit gets its cut a little late.",
     "Put the Master last on the bus: its mud meter and per-layer lines tell you which layer to fix."
@@ -197,6 +264,7 @@
   "quickstart": [
    "Pick each layer's Role and give all of them the same Group.",
    "Same process hosts need nothing more; Bitwig and sandboxed hosts: set hosting to Within Bitwig or Together, or send pre-FX audio to each instance's sidechain and set Link to Sidechain.",
+   "Turn up Role Shape on card V to fit each layer into its role's range; read lost / made up on card VI and use Make-up if it got quieter.",
    "Play the effect, read the verdict and press the fix buttons.",
    "On a Master instance, CAPTURE a bounce of the stack and drag it to a track."
   ],

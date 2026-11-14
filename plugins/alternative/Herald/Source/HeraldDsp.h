@@ -14,7 +14,10 @@
 // plus a slow ride from its voiced frames only. Pauses hold the gain (never lifted above Pause lift).
 // Live: lines are decided from the look-ahead as they come. Scanned: a map of the lines, keyed by
 // host timeline position (saved with the session), plays back its gains exactly; positions the
-// map does not cover are ridden live.
+// map does not cover are ridden live. Auto (default): Live while the transport plays, and every line
+// heard is learned into the map; where the map already knows the stretch it plays the map exactly.
+// A map line whose audio no longer matches (each line keeps a 10 ms loudness print) is dropped and
+// learned again, so an edit or a moved clip never gets an old gain.
 // Latency (constant per Look-ahead choice, reported): LA + 6 + LAl samples
 // (48 kHz: 12102 / 28902 / 72102 samples = 252.1 / 602.1 / 1502.1 ms).
 // Level 0 and Ride 0 (Output 0 dB, under the Ceiling): the output is the input delayed, bit for bit.
@@ -95,12 +98,13 @@ namespace hrl
     {
         std::vector<MapLine> lines;
         std::vector<int8_t> dev;    // per 10 ms frame: smoothed word level against its line (0.5 dB steps)
+        std::vector<uint8_t> lev;   // per 10 ms frame: the input's K-weighted level (the print Auto checks the audio against; 0 = none)
         int n = 0, nFrames = 0, nCover = 0;
         int64_t cover[kMaxCover][2] = {};
         double sr = 0.0;
         int hop = 0, preroll = 0;
         uint32_t nextId = 1;
-        void alloc() { lines.assign ((size_t) kMaxLines, MapLine{}); dev.assign ((size_t) kMaxMapFrames, 0); }
+        void alloc() { lines.assign ((size_t) kMaxLines, MapLine{}); dev.assign ((size_t) kMaxMapFrames, 0); lev.assign ((size_t) kMaxMapFrames, 0); }
         void clear() { n = 0; nFrames = 0; nCover = 0; sr = 0.0; hop = 0; preroll = 0; }
     };
     // Kept through the kit's Lock Randomness restart (dsp = *pristine): its assignment keeps its own content.
@@ -206,7 +210,7 @@ namespace hrl
 
         void command (int c)
         {
-            if (c == cmdClearMap) { store.map.clear(); mapDirty = true; cacheI = -1; cacheC = -1; }
+            if (c == cmdClearMap) { store.map.clear(); mapDirty = true; cacheI = -1; cacheC = -1; chkId = 0; staleCount = 0; mapFull = false; }
             else if (c == cmdMatchLine) matchLine();
             else if (c == cmdResetAnalysis) resetAnalysis();
             else if (c == cmdClearNudges) { for (int i = 0; i < store.map.n; ++i) store.map.lines[(size_t) i].nudge = 0.0f; mapDirty = true; }
@@ -232,6 +236,7 @@ namespace hrl
             {
                 std::swap (store.map.lines, store.staged.lines);
                 std::swap (store.map.dev, store.staged.dev);
+                std::swap (store.map.lev, store.staged.lev);
                 MapData& m = store.map; const MapData& s = store.staged;
                 m.n = s.n; m.nFrames = s.nFrames; m.nCover = s.nCover; m.sr = s.sr; m.hop = s.hop; m.preroll = s.preroll; m.nextId = s.nextId;
                 for (int i = 0; i < kMaxCover; ++i) { m.cover[i][0] = s.cover[i][0]; m.cover[i][1] = s.cover[i][1]; }
@@ -248,6 +253,12 @@ namespace hrl
                 mapDirty = true;
                 if (last[0] > -1e29f) paramRecent = 30;   // live lines follow a change quickly (0.3 s)
             }
+            // Auto: a new Line gap splits lines differently: the map's lines are learned again (played live until then)
+            if (ch (pLineGap) && last[pLineGap] > -1e29f && std::lround (v[pMode]) == kModeAuto && store.map.n > 0)
+            {
+                for (int i = 0; i < store.map.n; ++i) store.map.lines[(size_t) i].flags |= lfRelearn;
+                ++mapSerial;
+            }
             for (int i = 0; i < kNumParams; ++i) { last[i] = v[i]; cur[i] = v[i]; }
             gp = gainParams (v);
             ride = std::clamp (v[pRide] / 100.0, 0.0, 1.0);
@@ -256,7 +267,8 @@ namespace hrl
             gapF = std::max (1, (int) std::lround (v[pLineGap] * 100.0));
             ceilLin = v[pCeiling] >= 0.0f ? 1.0 : std::pow (10.0, v[pCeiling] / 20.0);
             outT = v[pOutput] == 0.0f ? 1.0 : std::pow (10.0, v[pOutput] / 20.0);
-            modeScanned = std::lround (v[pMode]) == 1;
+            mode = std::clamp ((int) std::lround (v[pMode]), 0, 2);
+            modeScanned = mode == kModeScanned; modeAuto = mode == kModeAuto;
             scanParam = v[pScan] > 0.5f;
             const int li = std::clamp ((int) std::lround (v[pLatency]), 0, 2);
             if (li != laIdx) { setLaIndex (li); resetAudio(); }
@@ -280,10 +292,12 @@ namespace hrl
             const int64_t pos = hostValid ? (int64_t) hostPos++ : -1;
             const bool jump = (pos >= 0) != (lastInPos >= 0) || (pos >= 0 && pos != lastInPos + 1);
             if (jump && started) inputJump();
+            if (jump) runStartNow = now;
             lastInPos = pos; started = true;
-            const bool wantScan = scanParam && pos >= 0;
+            // Scanned: a pass while Scan is on; Auto: a pass whenever the transport plays
+            const bool wantScan = pos >= 0 && ((modeScanned && scanParam) || modeAuto);
+            if (scanOpen && (! wantScan || passAuto != modeAuto)) closePass();
             if (wantScan && ! scanOpen) openPass (pos);
-            else if (! wantScan && scanOpen) closePass();
             if (scanOpen) passLast = pos;
 
             // detector
@@ -330,7 +344,7 @@ namespace hrl
             if (q >= 0 && store.map.n >= 0 && store.map.sr > 0.0)
             {
                 qm = store.map.sr == sr ? (double) q : (double) q * (store.map.sr / sr);
-                cov = modeScanned && ! scanOpen && covered (qm);
+                cov = modeScanned ? (! scanOpen && covered (qm)) : (modeAuto && autoUsable (qm));
             }
             const double wT = cov ? 1.0 : 0.0;
             const bool outJump = (q >= 0) != (lastOutQ >= 0) || (q >= 0 && q != lastOutQ + 1);
@@ -429,7 +443,8 @@ namespace hrl
             }
             v.mapFull = mapFull;
             v.playPos = nowQm >= 0.0 ? (int64_t) nowQm : -1; v.posValid = nowQm >= 0.0; v.covered = nowCovered; v.usingMap = wMap > 0.5;
-            v.scanning = scanOpen; v.mode = modeScanned ? 1 : 0; v.scanPassSerial = scanPassSerial;
+            v.scanning = scanOpen && ! passAuto; v.learning = scanOpen && passAuto; v.mode = mode; v.scanPassSerial = scanPassSerial;
+            v.staleCount = staleCount;
             v.seconds = seconds; v.notScannedSeconds = notScanned;
             v.latency = latency; v.latencyMs = (float) (1000.0 * latency / sr);
             v.serial = v.serial + 1;
@@ -444,15 +459,18 @@ namespace hrl
             std::string s;
             s.reserve ((size_t) (m.n * 96 + m.nFrames + 256));
             char b[256];
-            std::snprintf (b, sizeof (b), "HRL1 %.17g %d %d %u %d %d\n", m.sr, m.hop, m.preroll, (unsigned) m.nextId, m.n, m.nCover); s += b;
+            std::snprintf (b, sizeof (b), "HRL2 %.17g %d %d %u %d %d\n", m.sr, m.hop, m.preroll, (unsigned) m.nextId, m.n, m.nCover); s += b;
             for (int i = 0; i < m.nCover; ++i) { std::snprintf (b, sizeof (b), "C %lld %lld\n", (long long) m.cover[i][0], (long long) m.cover[i][1]); s += b; }
             for (int i = 0; i < m.n; ++i)
             {
                 const MapLine& l = m.lines[(size_t) i];
                 std::snprintf (b, sizeof (b), "L %u %lld %d %d %d %.9g %.9g %.9g %.9g %d |", (unsigned) l.id, (long long) l.start, l.len, (int) l.type,
-                               (int) (l.flags & lfCut), (double) l.L, (double) l.T, (double) l.f0lg, (double) l.nudge, l.nf);
+                               (int) (l.flags & (lfCut | lfRelearn)), (double) l.L, (double) l.T, (double) l.f0lg, (double) l.nudge, l.nf);
                 s += b;
                 for (int k = 0; k < l.nf; ++k) s += (char) ('0' + (m.dev[(size_t) (l.fr0 + k)] + 32));
+                s += '|';
+                static const char hx[] = "0123456789abcdef";
+                for (int k = 0; k < l.nf; ++k) { const uint8_t q = m.lev[(size_t) (l.fr0 + k)]; s += hx[q >> 4]; s += hx[q & 15]; }
                 s += '\n';
             }
             return s;
@@ -467,7 +485,8 @@ namespace hrl
             {
                 const char* p = text.c_str();
                 double srr = 0; int hop = 0, pre = 0, n = 0, nc = 0; unsigned nid = 1; int used = 0;
-                if (std::sscanf (p, "HRL1 %lf %d %d %u %d %d\n%n", &srr, &hop, &pre, &nid, &n, &nc, &used) >= 6 && srr > 0 && hop > 0)
+                int ver = 0;
+                if (std::sscanf (p, "HRL%d %lf %d %d %u %d %d\n%n", &ver, &srr, &hop, &pre, &nid, &n, &nc, &used) >= 7 && (ver == 1 || ver == 2) && srr > 0 && hop > 0)
                 {
                     m.sr = srr; m.hop = hop; m.preroll = pre; m.nextId = nid;
                     p += used;
@@ -487,10 +506,22 @@ namespace hrl
                         if (m.n >= kMaxLines || m.nFrames + nf > kMaxMapFrames) { p += nf; while (*p != 0 && *p != '\n') ++p; if (*p == '\n') ++p; continue; }
                         MapLine& l = m.lines[(size_t) m.n];
                         l = MapLine{};
-                        l.id = id; l.start = st; l.len = len; l.type = (uint8_t) (ty == 1 ? ltWhisper : ltVoiced); l.flags = (uint8_t) (fl & lfCut);
+                        l.id = id; l.start = st; l.len = len; l.type = (uint8_t) (ty == 1 ? ltWhisper : ltVoiced); l.flags = (uint8_t) (fl & (lfCut | lfRelearn));
                         l.L = (float) L; l.T = (float) T; l.f0lg = (float) F; l.nudge = (float) nu; l.fr0 = m.nFrames; l.nf = 0;
-                        for (int k = 0; k < nf && p[k] != 0 && p[k] != '\n'; ++k) { m.dev[(size_t) (m.nFrames + k)] = (int8_t) std::clamp ((int) p[k] - '0' - 32, -32, 31); ++l.nf; }
+                        for (int k = 0; k < nf && p[k] != 0 && p[k] != '\n' && p[k] != '|'; ++k) { m.dev[(size_t) (m.nFrames + k)] = (int8_t) std::clamp ((int) p[k] - '0' - 32, -32, 31); m.lev[(size_t) (m.nFrames + k)] = 0; ++l.nf; }
                         p += l.nf;
+                        if (*p == '|')   // HRL2: the loudness print, two hex digits a frame
+                        {
+                            ++p;
+                            auto hv = [] (char c) { return c >= '0' && c <= '9' ? c - '0' : (c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1); };
+                            for (int k = 0; k < l.nf; ++k)
+                            {
+                                const int a = hv (p[0]), b2 = a < 0 ? -1 : hv (p[1]);
+                                if (a < 0 || b2 < 0) break;
+                                m.lev[(size_t) (m.nFrames + k)] = (uint8_t) (a * 16 + b2);
+                                p += 2;
+                            }
+                        }
                         m.nFrames += l.nf;
                         ++m.n;
                         while (*p != 0 && *p != '\n') ++p;
@@ -531,7 +562,7 @@ namespace hrl
 
         struct CurLine
         {
-            bool open = false, confirmed = false, cut = false;
+            bool open = false, confirmed = false, cut = false, headCut = false;   // headCut: it began right after a jump (heard in part)
             int32_t seq = 0;
             int64_t f0 = 0, lastSpeech = 0, lastVW = -1, s = 0, hostStart = -1;
             int n = 0, voiced = 0, whisper = 0, wsyl = 0;
@@ -567,6 +598,7 @@ namespace hrl
             rCur = -1; Gl = 0.0; pauseInit = false; pauseVal = 0.0; rampOn = false; lateEntry = false; lastRide = 0.0;
             wMap = 0.0; lastOutQ = -1; lastInPos = -1; started = false;
             if (scanOpen) { scanOpen = false; ++scanPassSerial; }
+            chkId = 0; runStartNow = 0;
             go = outT;
             gL = 1.0; dqH = dqT = 0; redSum = 0.0; redCount = 0; mPos = 0; std::fill (mHist.begin(), mHist.end(), 1.0);
             runStart = 0; runMax = -120; inRun = false;
@@ -647,6 +679,7 @@ namespace hrl
             fr.seq = cl.open ? cl.seq : -1;
             frames[(size_t) (f & (kFR - 1))] = fr;
             if (cl.open) lineFrame (f, fr, speech);
+            if (modeAuto && scanOpen && passAuto) autoCheck (f, fr);
 
             // ride, two stages behind the input (needs +-kDevHalf and +-kSmoothHalf frames)
             rideDev (f - kDevHalf);
@@ -694,6 +727,7 @@ namespace hrl
             cl.hostStart = lastInPos >= 0 ? lastInPos - (now - cl.s) : -1;
             cl.wMin = 1e9f;
             cl.pass = scanOpen ? passNo : 0;
+            cl.headCut = lastInPos >= 0 && cl.s - runStartNow < (int64_t) (0.15 * sr);
         }
 
         void lineFrame (int64_t f, const Frame& fr, bool speech)
@@ -724,6 +758,7 @@ namespace hrl
                 LiveLine& ll = live[(size_t) (liveCount & (kLive - 1))];
                 ll = LiveLine{}; ll.seq = cl.seq; ll.s = cl.s; ll.e = INT64_MAX; ll.B = cl.gEst; ll.Lv = cl.Lv; ll.type = cl.type;
                 cl.slot = liveCount++;
+                if (modeAuto && scanOpen && passAuto && cl.pass == passNo) autoNewSpeech();
             }
             else if (cl.confirmed)
             {
@@ -854,7 +889,7 @@ namespace hrl
         // scan passes
         void openPass (int64_t pos)
         {
-            scanOpen = true; passA = pos; passLast = pos; ++passNo;
+            scanOpen = true; passAuto = modeAuto; passA = pos; passLast = pos; ++passNo; chkId = 0;
             MapData& m = store.map;
             if (m.sr != sr || m.hop != H)
             {
@@ -878,8 +913,9 @@ namespace hrl
             const int64_t a = passA, b = passLast + 1;
             if (b > a)
             {
-                // older lines that start inside this pass are replaced by it
-                for (int i = m.n - 1; i >= 0; --i)
+                // Scanned: older lines that start inside this pass are replaced by it
+                // (Auto keeps them: their print matched the audio, or they were dropped already)
+                if (! passAuto) for (int i = m.n - 1; i >= 0; --i)
                 {
                     const MapLine& l = m.lines[(size_t) i];
                     if (l.id < passFirstId && l.start >= a && l.start < b) removeLine (i);
@@ -925,10 +961,11 @@ namespace hrl
                 m.nFrames -= nf;
                 for (int k = 0; k < m.n; ++k) if (m.lines[(size_t) k].fr0 > fr0) m.lines[(size_t) k].fr0 -= nf;
             }
+            if (nf > 0) std::copy (m.lev.begin() + fr0 + nf, m.lev.begin() + m.nFrames + nf, m.lev.begin() + fr0);
             for (int k = i; k + 1 < m.n; ++k) m.lines[(size_t) k] = m.lines[(size_t) k + 1];
             --m.n;
             cacheI = -1;
-            mapDirty = true;
+            mapChanged();
         }
 
         // the open line becomes a map line (its ride frames from the whole line, with its final loudness)
@@ -940,6 +977,22 @@ namespace hrl
             // overlapped older lines go (a nudge carries over to the new line that covers most of it)
             const int64_t s = cl.hostStart, len = e - cl.s;
             float carried = 0.0f;
+            const bool whole = ! (cut || cl.cut || cl.headCut);
+            if (passAuto)
+            {
+                // Auto: a line the map already holds stands (its print matched the audio, or it would
+                // have been dropped); only lines heard in part, or marked to learn again, give way to a
+                // whole hearing.
+                bool any = false, solid = false;
+                for (int i = 0; i < m.n; ++i)
+                {
+                    const MapLine& l = m.lines[(size_t) i];
+                    if (l.id >= passFirstId || std::min (s + len, l.start + l.len) <= std::max (s, l.start)) continue;
+                    any = true;
+                    if ((l.flags & (lfCut | lfRelearn)) == 0) solid = true;
+                }
+                if (solid || (any && ! whole)) return;
+            }
             for (int i = m.n - 1; i >= 0; --i)
             {
                 const MapLine& l = m.lines[(size_t) i];
@@ -951,7 +1004,7 @@ namespace hrl
                     removeLine (i);
                 }
             }
-            if (m.n >= kMaxLines || m.nFrames + nf > kMaxMapFrames) { mapFull = true; return; }
+            if (m.n >= kMaxLines || m.nFrames + nf > kMaxMapFrames) { mapFull = true; mapChanged(); return; }
 
             // ride frames: word level (voiced frames, +-12) against the line, smoothed (+-10), holes filled
             const uint8_t w = cl.type == ltVoiced ? fVoiced : fWhisper;
@@ -979,13 +1032,148 @@ namespace hrl
             while (at > 0 && m.lines[(size_t) at - 1].start > s) { m.lines[(size_t) at] = m.lines[(size_t) at - 1]; --at; }
             MapLine& l = m.lines[(size_t) at];
             l = MapLine{};
-            l.id = m.nextId++; l.start = s; l.len = (int32_t) len; l.type = cl.type; l.flags = (uint8_t) ((cut || cl.cut) ? lfCut : 0);
+            l.id = m.nextId++; l.start = s; l.len = (int32_t) len; l.type = cl.type; l.flags = (uint8_t) (whole ? 0 : lfCut);
             l.L = cl.L; l.T = cl.T; l.f0lg = cl.f0lg; l.nudge = carried; l.fr0 = m.nFrames; l.nf = nf;
-            for (int i = 0; i < nf; ++i) m.dev[(size_t) (m.nFrames + i)] = (int8_t) std::clamp ((int) std::lround (ldevS[(size_t) i] * 2.0f), -32, 31);
+            for (int i = 0; i < nf; ++i)
+            {
+                m.dev[(size_t) (m.nFrames + i)] = (int8_t) std::clamp ((int) std::lround (ldevS[(size_t) i] * 2.0f), -32, 31);
+                m.lev[(size_t) (m.nFrames + i)] = levQ (dbp (lkp[(size_t) i]));
+            }
             m.nFrames += nf;
             ++m.n;
             cacheI = -1;
-            mapDirty = true;
+            if (passAuto) deriveLine (l);
+            mapChanged();
+        }
+
+        // the loudness print: 0.5 dB steps from -127.5 dB (0 = no print)
+        static uint8_t levQ (double db) { return (uint8_t) std::clamp ((int) std::lround ((db + 127.5) * 2.0), 1, 255); }
+        static double levDb (uint8_t q) { return 0.5 * q - 127.5; }
+
+        // a map change: Scanned (and outside a pass) recomputes every gain at once; during an Auto pass the
+        // gains of the lines playing stay as they are (no step mid-line) and the map is recomputed when the pass ends
+        void mapChanged()
+        {
+            if (scanOpen && passAuto) ++mapSerial;
+            else mapDirty = true;
+        }
+
+        // one new line's gain from the map's references as they are (Auto, during a pass)
+        void deriveLine (MapLine& l)
+        {
+            const Refs& r = mapRefs.valid ? mapRefs : lref;
+            const LineFeat lf { l.L, l.T, l.f0lg, l.type };
+            l.pred = predictEffort (lf, r, gp.character);
+            l.E = effortPart (l.L - r.L, l.pred, gp.character);
+            l.G = lineGainDb (l.L, l.E, gp, l.nudge, &l.flags);
+        }
+
+        //======================================================================
+        // Auto: is the map good for the output at qm? Covered, and not inside a line heard in part,
+        // marked to learn again, or learned in this very pass (that one plays from the next pass on).
+        bool autoUsable (double qm) const
+        {
+            if (! covered (qm)) return false;
+            const MapData& m = store.map;
+            const int i = findLine (qm);
+            if (i >= 0)
+            {
+                const MapLine& l = m.lines[(size_t) i];
+                if (qm < (double) (l.start + l.len) && ((l.flags & (lfCut | lfRelearn)) != 0 || (scanOpen && passAuto && l.id >= passFirstId))) return false;
+            }
+            return true;
+        }
+
+        // the map line under host position qm (no cache: the input side)
+        int lineAt (double qm) const
+        {
+            const MapData& m = store.map;
+            int lo = 0, hi = m.n - 1, r = -1;
+            while (lo <= hi) { const int mid = (lo + hi) / 2; if ((double) m.lines[(size_t) mid].start <= qm) { r = mid; lo = mid + 1; } else hi = mid - 1; }
+            return r >= 0 && qm < (double) (m.lines[(size_t) r].start + m.lines[(size_t) r].len) ? r : -1;
+        }
+
+        // Auto, every input frame of a pass: does the audio still match the map line's print here?
+        // Compared on the frames where either is within 20 dB of the line's level; after 12 such frames
+        // a mean difference over 2 dB (a gain change) or a mean absolute difference over 5 dB (other audio,
+        // moved audio) drops the line, and its stretch is ridden live and learned again.
+        void autoCheck (int64_t f, const Frame& fr)
+        {
+            MapData& m = store.map;
+            if (m.sr != sr || m.hop != H || m.n == 0) return;
+            const int64_t s0 = f * H;
+            const int64_t pa = posRing[(size_t) (s0 & dMask)], pb = posRing[(size_t) ((s0 + H - 1) & dMask)];
+            if (pa < 0 || pb != pa + H - 1) { chkId = 0; return; }
+            const double hp = (double) pa + 0.5 * H;
+            const int i = lineAt (hp);
+            if (i < 0) { chkId = 0; return; }
+            const MapLine& l = m.lines[(size_t) i];
+            if (l.id >= passFirstId || l.nf <= 0) return;
+            if (l.id != chkId) { chkId = l.id; chkN = 0; chkSum = chkAbs = chkEma = 0.0; }
+            const double k = (hp - (double) (l.start + m.preroll)) / (double) m.hop - 0.5;
+            if (k < 0.0 || k > (double) (l.nf - 1)) return;
+            const int k0 = (int) std::floor (k), k1 = std::min (k0 + 1, l.nf - 1);
+            const uint8_t qa = m.lev[(size_t) (l.fr0 + k0)], qb = m.lev[(size_t) (l.fr0 + k1)];
+            if (qa == 0 || qb == 0) return;
+            double st = levDb (qa) + (levDb (qb) - levDb (qa)) * (k - k0);
+            double cu = dbp (fr.kp);
+            const double ref = (double) l.L + 0.691;
+            if (std::max (st, cu) < ref - 20.0) return;
+            st = std::max (st, ref - 40.0); cu = std::max (cu, ref - 40.0);
+            const double d = cu - st;
+            ++chkN; chkSum += d; chkAbs += std::abs (d); chkEma += (std::abs (d) - chkEma) / 16.0;
+            if ((chkN >= kChkMin && (std::abs (chkSum / chkN) > kChkGain || chkAbs / chkN > kChkAbs)) || (chkN >= 2 * kChkMin && chkEma > kChkEma))
+                staleLine (i);
+        }
+
+        // Auto: the audio under a map line changed: drop it, ride its stretch live, learn it again
+        void staleLine (int i)
+        {
+            MapData& m = store.map;
+            const int64_t a = m.lines[(size_t) i].start, b = a + m.lines[(size_t) i].len;
+            removeLine (i);
+            const int64_t pad = (int64_t) (0.25 * sr);
+            uncover (a - pad, b + pad);
+            ++staleCount;
+            chkId = 0;
+        }
+
+        // Auto: a line confirmed where the map has a pause (new audio): ride it live until the pass ends
+        void autoNewSpeech()
+        {
+            MapData& m = store.map;
+            if (m.sr != sr || cl.hostStart < 0 || lastInPos < 0) return;
+            const int64_t a = cl.hostStart, b = lastInPos;
+            if (! covered ((double) a) && ! covered ((double) b)) return;
+            int64_t next = INT64_MAX;
+            for (int i = 0; i < m.n; ++i)
+            {
+                const MapLine& l = m.lines[(size_t) i];
+                if (l.id >= passFirstId) continue;
+                if (l.start <= b && l.start + l.len > a) return;   // the map has a line here: its print is the judge
+                if (l.start > b) { next = l.start; break; }
+            }
+            const int64_t pad = (int64_t) (0.25 * sr);
+            uncover (a - pad, next == INT64_MAX ? b + (int64_t) (60.0 * sr) : next);
+            ++staleCount;
+        }
+
+        // take [A, B) out of the covered stretches (a split that does not fit keeps the left part only)
+        void uncover (int64_t A, int64_t B)
+        {
+            MapData& m = store.map;
+            int64_t t[kMaxCover][2]; int k = 0;
+            for (int i = 0; i < m.nCover; ++i)
+            {
+                const int64_t c0 = m.cover[i][0], c1 = m.cover[i][1];
+                if (c1 <= A || c0 >= B) { if (k < kMaxCover) { t[k][0] = c0; t[k][1] = c1; ++k; } continue; }
+                if (c0 < A && k < kMaxCover) { t[k][0] = c0; t[k][1] = A; ++k; }
+                if (c1 > B && k < kMaxCover) { t[k][0] = B; t[k][1] = c1; ++k; }
+            }
+            for (int i = 0; i < k; ++i) { m.cover[i][0] = t[i][0]; m.cover[i][1] = t[i][1]; }
+            m.nCover = k;
+            cacheC = -1;
+            ++mapSerial;
         }
 
         // the map's references and every line's gain (also after a parameter change or a nudge)
@@ -1249,7 +1437,14 @@ namespace hrl
         GainParams gp;
         double ride = 0.4, rideN = 3.0, pauseCap = 0.0, ceilLin = 1.0, outT = 1.0, go = 1.0, goC = 0.002;
         int gapF = 60, laIdx = 1, paramRecent = 0;
-        bool modeScanned = false, scanParam = false;
+        bool modeScanned = false, modeAuto = true, scanParam = false;
+        int mode = kModeAuto;
+        // Auto's print check
+        static constexpr int kChkMin = 12;
+        static constexpr double kChkGain = 2.0, kChkAbs = 5.0, kChkEma = 7.0;
+        uint32_t chkId = 0, staleCount = 0; int chkN = 0; double chkSum = 0, chkAbs = 0, chkEma = 0;
+        bool passAuto = false;
+        int64_t runStartNow = 0;   // the input sample where the current run of valid positions began
         sk::OutMode outMode = sk::OutMode::stereo;
 
         // sizes
@@ -1343,7 +1538,7 @@ namespace hrl
         d->prepare (sampleRate);
         float p[kNumParams];
         for (int i = 0; i < kNumParams; ++i) p[i] = params[i];
-        p[pMode] = 1.0f; p[pScan] = 1.0f;
+        p[pMode] = (float) kModeScanned; p[pScan] = 1.0f;
         d->setParams (p);
         d->setOutput (nc >= 8 ? sk::OutMode::surround71 : (nc >= 6 ? sk::OutMode::surround51 : sk::OutMode::stereo), 0.0);
         double x[MaxCh], o[sk::MaxOut];

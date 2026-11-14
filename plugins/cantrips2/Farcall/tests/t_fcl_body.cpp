@@ -40,7 +40,7 @@ int main()
     struct Cfg { const char* name; int dist, range, space, room, air, amount; };
     const Cfg cfgs[] = { { "near", 8, 30, 3, 40, 30, 70 }, { "mid", 30, 150, 0, 35, 50, 70 }, { "far", 80, 500, 2, 60, 50, 100 }, { "thick", 20, 60, 3, 40, 40, 100 }, { "thin", 25, 100, 1, 35, 50, 25 } };
     int bad = 0; double worstLo = 99, worstDn = 0, worstUp = -99;
-    for (int prog = 1; prog >= 0; --prog)
+        for (int prog = 1; prog >= 0; --prog)
     for (const auto& c : cfgs)
     {
         auto mk = [&] (int bar, float body)
@@ -63,6 +63,21 @@ int main()
             if (prog && ! ok) ++bad;
         }
     }
+    // every factory preset that uses a barrier, against the same preset with Open
+    int pn = 0; double pMin = 99, pMax = -99, pLo = 99;
+    for (const auto& pr : fcl::presets())
+    {
+        std::vector<float> p (fcl::kNumParams); for (int i = 0; i < fcl::kNumParams; ++i) p[(size_t) i] = fcl::kParams[i].def;
+        for (auto& kv : pr.values) p[(size_t) kv.first] = kv.second;
+        if (p[fcl::pBarrier] < 0.5f || p[fcl::pHaunt] > 0.5f) continue;   // haunted presets add the haunt engine: covered by t_fcl_haunt
+        auto q = p; q[fcl::pBarrier] = 0;
+        const Meas o = run (q, 1), b = run (p, 1);
+        const double dl = db (b.rms, o.rms), lo = db (b.lo, o.lo), hi = db (b.hi, o.hi);
+        const bool ok = dl >= -3.0 && dl <= 1.0 && lo >= -1.0 && hi < -0.5 && ! b.nan && b.pk <= 0.9 * 1.02;
+        printf ("preset %-20s level %+5.1f dB | 60-250 Hz %+5.1f | >4k %+6.1f %s\n", pr.name, dl, lo, hi, ok ? "ok" : "FAIL");
+        pMin = std::min (pMin, dl); pMax = std::max (pMax, dl); pLo = std::min (pLo, lo); ++pn; if (! ok) ++bad;
+    }
+    printf ("presets with a barrier (%d): level %+.1f..%+.1f dB, low band worst %+.1f dB\n", pn, pMin, pMax, pLo);
     printf ("programme noise: level worst %+.1f..%+.1f dB, low band worst %+.1f dB\n%s\n", worstDn, worstUp, worstLo, bad ? "FAIL" : "all ok");
     return bad;
 }

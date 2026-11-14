@@ -46,6 +46,8 @@ namespace gnt
         pWidth, pMix, pOutput, pCeiling,
         // 1.11: time and colour on the whole wet signal (all 0 = the old Gauntlet)
         pEaseIn, pRelax, pRelaxTime, pTilt, pDuck, pDrift,
+        // 1.12: the output follows the loudness of your own sound
+        pLevelMatch,
         kNumParams
     };
 
@@ -137,71 +139,85 @@ namespace gnt
         sk::cont   ("width",      "Width",             0.0f, 150.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("mix",        "Dry/Wet",           0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",     "Output",            -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
-        sk::cont   ("ceiling",    "Ceiling",           -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::cont   ("ceiling",    "Ceiling",           -12.0f, 0.0f, 0.1f, -3.0f, 1, "dB"),
         sk::cont   ("easeIn",     "Ease In",           0.0f, 8.0f, 0.05f, 0.0f, 2, "s", 2.0f),
         sk::cont   ("relax",      "Relax",             0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("relaxTime",  "Relax Time",        2.0f, 90.0f, 0.5f, 16.0f, 1, "s", 16.0f),
         sk::cont   ("tilt",       "Wet Tilt",          -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("duck",       "Duck",              0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("drift",      "Drift",             0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("levelMatch", "Level Match",       0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
     };
 
-    // Presets are lane mixes (how loud each lane's gestures are, and their
-    // colour). They never touch the take, the lookahead or the Familiar.
+    // Presets (1.12). Every preset sets all four lane mixes (Wisp, Well, Brazier, Bones) and its own colour, wet/dry, width and timing, so
+    // a preset no longer rides on the shared defaults (they sounded alike). Their level is looked after by Level Match: none of them sets
+    // Output, and none touches the take, the lookahead or the Familiar, so loading one never changes the reported latency.
+    using PV = std::vector<std::pair<int, float>>;
+    inline PV lanes (float wisp, float well, float brazier, float bones, PV more = {})
+    {
+        PV v { { pRcMix, wisp }, { pFsMix, well }, { pCdMix, brazier }, { pDcMix, bones } };
+        v.insert (v.end(), more.begin(), more.end());
+        return v;
+    }
+
     inline const std::vector<sk::Preset>& presets()
     {
         static const std::vector<sk::Preset> p =
         {
             { "Init", {} },
-            { "The Coven",        { { pRcMix, 45 }, { pFsRes, 45 }, { pCdHeat, 8 }, { pDcMix, 85 } } },
-            { "Echo Hall",        { { pRcMix, 80 }, { pRcFeedback, 65 }, { pRcGrain, 320 }, { pRcDiv, 3 }, { pFsMix, 50 }, { pCdMix, 40 }, { pDcMix, 40 } } },
-            { "Meat Grinder",     { { pCdHeat, 25 }, { pCdBoil, 70 }, { pCdMix, 100 }, { pPerkKiln, 1 }, { pDcMix, 100 }, { pRcMix, 25 }, { pFsMix, 60 } } },
-            { "Glitch Run",       { { pDcMix, 100 }, { pDcSmooth, 1.2f }, { pPerkDouble, 1 }, { pRcDiv, 6 }, { pRcGrain, 90 }, { pRcMix, 45 }, { pCdMix, 50 } } },
-            { "Drowned Well",     { { pFsMix, 100 }, { pFsDepth, 85 }, { pFsRes, 60 }, { pPerkChoir, 1 }, { pRcMix, 30 }, { pCdMix, 40 }, { pDcMix, 40 } } },
-            { "Rising Dark",      { { pFsType, 2 }, { pFsDepth, 70 }, { pFsRes, 35 }, { pRcMix, 40 } } },
-            { "Witch's Brew",     { { pCdHeat, 15 }, { pCdBoil, 60 }, { pCdCool, 20 }, { pPerkEmber, 1 }, { pRcMix, 30 } } },
-            { "Bone Reading",     { { pDcMix, 100 }, { pRcMix, 25 }, { pFsMix, 50 }, { pCdMix, 50 } } },
-            { "Swarm of Wisps",   { { pRcDiv, 6 }, { pRcGrain, 90 }, { pRcFeedback, 35 }, { pRcMix, 70 }, { pPerkTide, 1 } } },
-            { "Long Grains",      { { pRcDiv, 1 }, { pRcGrain, 1200 }, { pRcFeedback, 30 }, { pRcTone, -20 }, { pRcMix, 60 }, { pPerkGhost, 1 } } },
-            { "Slow Ping",        { { pRcDiv, 1 }, { pRcGrain, 420 }, { pRcFeedback, 40 }, { pRcTone, -30 }, { pRcMix, 60 } } },
-            { "Full Gauntlet",    { { pRcFeedback, 50 }, { pRcMix, 50 }, { pFsRes, 50 }, { pCdHeat, 10 }, { pCdBoil, 50 }, { pPerkBoneEcho, 1 } } },
-            { "Gentle Familiar",  { { pSkill, 85 }, { pFuryDrive, 0 }, { pFuryHalo, 0 }, { pRcMix, 35 }, { pFsRes, 30 }, { pCdMix, 50 }, { pDcMix, 50 }, { pToneMove, 25 } } },
-            // the three old Hungering Rune presets, as the Rune perk
-            { "The Hungering Maw", { { pPerkRune, 1 }, { pRnMix, 70 }, { pRnEat, 60 }, { pCdHeat, 25 }, { pCdBoil, 40 } } },
-            { "Void Devourer",    { { pPerkRune, 1 }, { pRnMix, 85 }, { pRnEat, 100 }, { pRcMix, 30 } } },
-            { "The Complete Rite", { { pPerkRune, 1 }, { pRnMix, 40 }, { pRcDiv, 3 }, { pRcMix, 35 }, { pFsDepth, 60 }, { pFsRes, 40 }, { pCdHeat, 15 } } },
+            // all layers, in balance
+            { "The Coven",        lanes (45, 55, 45, 60, { { pCdHeat, 6 }, { pCdBoil, 35 }, { pFsRes, 40 }, { pMix, 75 }, { pWidth, 115 }, { pTilt, 10 } }) },
+            // Wisp: echo
+            { "Echo Hall",        lanes (85, 25, 0, 20, { { pRcDiv, 3 }, { pRcGrain, 260 }, { pRcFeedback, 62 }, { pRcTone, 15 }, { pMix, 80 }, { pWidth, 120 } }) },
+            // Brazier: heat
+            { "Meat Grinder",     lanes (10, 25, 100, 60, { { pCdHeat, 50 }, { pCdBoil, 90 }, { pCdCool, 20 }, { pCdTone, -35 }, { pPerkKiln, 1 }, { pWidth, 80 }, { pTilt, -15 } }) },
+            // Bones: stutter
+            { "Glitch Run",       lanes (35, 0, 15, 100, { { pDcSmooth, 0.6f }, { pPerkDouble, 1 }, { pRcDiv, 6 }, { pRcGrain, 70 }, { pRcFeedback, 25 }, { pRcTone, 40 }, { pSensBones, 80 }, { pTilt, 40 }, { pMix, 90 } }) },
+            // Well: filter
+            { "Drowned Well",     lanes (15, 100, 0, 0, { { pFsType, 0 }, { pFsDepth, 100 }, { pFsRes, 70 }, { pPerkChoir, 1 }, { pTilt, -70 }, { pWidth, 130 }, { pDrift, 20 } }) },
+            { "Rising Dark",      lanes (35, 100, 10, 0, { { pFsType, 2 }, { pFsDepth, 80 }, { pFsRes, 55 }, { pTilt, -25 }, { pMix, 85 } }) },
+            { "Witch's Brew",     lanes (25, 40, 90, 15, { { pCdHeat, 20 }, { pCdBoil, 70 }, { pCdCool, 22 }, { pCdTone, -40 }, { pPerkEmber, 1 }, { pTilt, -20 }, { pDrift, 55 }, { pWidth, 120 }, { pMix, 85 } }) },
+            { "Bone Reading",     lanes (0, 25, 20, 100, { { pDcSmooth, 6.0f }, { pSensBones, 70 }, { pEdgeBones, 700 }, { pWidth, 70 } }) },
+            { "Swarm of Wisps",   lanes (100, 0, 0, 25, { { pRcDiv, 6 }, { pRcGrain, 60 }, { pRcFeedback, 40 }, { pRcTone, 55 }, { pPerkTide, 1 }, { pTilt, 45 }, { pDrift, 80 }, { pWidth, 140 }, { pMix, 75 } }) },
+            { "Long Grains",      lanes (90, 10, 0, 0, { { pRcDiv, 1 }, { pRcGrain, 1400 }, { pRcFeedback, 40 }, { pRcTone, -40 }, { pPerkGhost, 1 }, { pTilt, -40 }, { pEaseIn, 1.5f }, { pMix, 70 } }) },
+            { "Slow Ping",        lanes (100, 0, 0, 0, { { pRcDiv, 0 }, { pRcGrain, 40 }, { pRcFeedback, 50 }, { pRcTone, 25 }, { pMix, 60 } }) },
+            { "Full Gauntlet",    lanes (70, 80, 80, 80, { { pRcFeedback, 60 }, { pFsRes, 50 }, { pCdHeat, 15 }, { pCdBoil, 60 }, { pPerkGhost, 1 }, { pPerkKiln, 1 }, { pPerkDouble, 1 }, { pPerkBoneEcho, 1 }, { pPerkChoir, 1 }, { pWidth, 140 } }) },
+            { "Gentle Familiar",  lanes (25, 25, 20, 25, { { pFuryDrive, 0 }, { pFuryHalo, 0 }, { pToneMove, 20 }, { pTilt, -10 }, { pMix, 55 } }) },
+            // the Hungering Rune
+            { "The Hungering Maw", lanes (10, 30, 60, 40, { { pPerkRune, 1 }, { pRnMix, 90 }, { pRnEat, 70 }, { pCdHeat, 25 }, { pCdBoil, 55 }, { pTilt, -45 }, { pMix, 90 } }) },
+            { "Void Devourer",    lanes (40, 0, 0, 0, { { pPerkRune, 1 }, { pRnMix, 100 }, { pRnEat, 100 }, { pRcGrain, 500 }, { pRcFeedback, 80 }, { pTilt, -80 }, { pWidth, 150 } }) },
+            { "The Complete Rite", lanes (50, 50, 50, 50, { { pPerkRune, 1 }, { pRnMix, 45 }, { pRcDiv, 3 }, { pFsDepth, 60 }, { pFsRes, 40 }, { pCdHeat, 15 }, { pWidth, 110 }, { pTilt, 20 }, { pMix, 85 } }) },
             // second set: one lane at a time, hit detection, band splits, themes
-            // (the new ones follow the same rule: no Lookahead or Prediction, so loading one never changes the reported latency)
-            { "Wisp Cathedral",   { { pRcMix, 90 }, { pRcFeedback, 78 }, { pRcGrain, 600 }, { pRcDiv, 2 }, { pRcTone, -15 }, { pFsMix, 0 }, { pCdMix, 0 }, { pDcMix, 0 }, { pPerkGhost, 1 }, { pMix, 70 } } },
-            { "Well of Glass",    { { pFsType, 1 }, { pFsDepth, 90 }, { pFsRes, 75 }, { pFsMix, 100 }, { pRcMix, 0 }, { pCdMix, 0 }, { pDcMix, 0 }, { pPerkChoir, 1 } } },
-            { "Brazier Only",     { { pCdHeat, 30 }, { pCdBoil, 65 }, { pCdCool, 14 }, { pCdTone, 20 }, { pCdMix, 100 }, { pRcMix, 0 }, { pFsMix, 0 }, { pDcMix, 0 } } },
-            { "Stutter Engine",   { { pDcMix, 100 }, { pDcSmooth, 0.8f }, { pPerkDouble, 1 }, { pPerkBoneEcho, 1 }, { pRcMix, 0 }, { pFsMix, 0 }, { pCdMix, 0 }, { pSensBones, 75 } } },
-            { "Light Touch",      { { pRcMix, 20 }, { pFsMix, 40 }, { pFsRes, 25 }, { pCdMix, 30 }, { pDcMix, 30 }, { pSkill, 70 }, { pFuryDrive, 0 }, { pFuryHalo, 0 }, { pMix, 40 } } },
-            { "Everything Hit",   { { pSensWisp, 90 }, { pSensWell, 80 }, { pSensBrazier, 90 }, { pSensBones, 90 }, { pSkill, 90 }, { pRcMix, 50 }, { pRcFeedback, 55 }, { pCdHeat, 12 }, { pCdBoil, 55 } } },
-            { "Sparse Omens",     { { pSensWisp, 20 }, { pSensWell, 25 }, { pSensBrazier, 25 }, { pSensBones, 20 }, { pSkill, 40 }, { pRcMix, 65 }, { pRcFeedback, 60 }, { pRcGrain, 500 }, { pFsMix, 70 } } },
-            { "Low Tide",         { { pEdgeBrazier, 100 }, { pEdgeWell, 200 }, { pEdgeBones, 600 }, { pEdgeWisp, 4000 }, { pSensBrazier, 75 }, { pCdHeat, 20 }, { pCdBoil, 60 }, { pCdCool, 16 }, { pCdTone, -30 }, { pFsType, 0 }, { pFsDepth, 80 }, { pRcMix, 25 } } },
-            { "Speaking Stones",  { { pEdgeBones, 1800 }, { pEdgeWell, 700 }, { pEdgeWisp, 9000 }, { pEdgeBrazier, 120 }, { pSensBones, 65 }, { pFsType, 1 }, { pFsDepth, 55 }, { pFsRes, 50 }, { pRcMix, 35 }, { pRcTone, 20 }, { pCdMix, 40 }, { pDcMix, 60 }, { pWidth, 110 } } },
-            { "Drum Bus Pyre",    { { pEdgeBrazier, 180 }, { pEdgeBones, 1400 }, { pEdgeWisp, 8000 }, { pSensBrazier, 70 }, { pSensBones, 70 }, { pSensWisp, 65 }, { pCdHeat, 28 }, { pCdBoil, 70 }, { pCdCool, 10 }, { pPerkKiln, 1 }, { pDcMix, 80 }, { pRcMix, 30 }, { pFsMix, 40 }, { pMix, 85 } } },
-            { "Wide Procession",  { { pEdgeWisp, 6000 }, { pEdgeWell, 350 }, { pEdgeBrazier, 140 }, { pEdgeBones, 1000 }, { pRcMix, 50 }, { pRcDiv, 3 }, { pFsMix, 70 }, { pCdMix, 70 }, { pDcMix, 70 }, { pWidth, 130 }, { pFuryWidth, 1 } } },
-            { "Quick Eyes",       { { pSensWisp, 60 }, { pSensBones, 60 }, { pSensBrazier, 60 }, { pRcDiv, 6 }, { pRcGrain, 120 }, { pRcFeedback, 35 }, { pRcMix, 45 }, { pDcMix, 90 }, { pDcSmooth, 1.5f } } },
-            { "Oracle",           { { pSkill, 80 }, { pRcMix, 55 }, { pRcFeedback, 55 }, { pFsMix, 70 }, { pFsRes, 55 }, { pCdHeat, 10 }, { pDcMix, 70 } } },
-            { "Scorched Choir",   { { pCdHeat, 40 }, { pCdBoil, 80 }, { pCdCool, 24 }, { pCdTone, 30 }, { pPerkEmber, 1 }, { pPerkChoir, 1 }, { pFsType, 1 }, { pFsRes, 65 }, { pRcMix, 30 }, { pFuryDrive, 1 } } },
-            { "Crypt Whisper",    { { pRcDiv, 1 }, { pRcGrain, 800 }, { pRcFeedback, 70 }, { pRcTone, -45 }, { pRcMix, 70 }, { pFsType, 0 }, { pFsDepth, 90 }, { pFsRes, 55 }, { pFsMix, 80 }, { pCdMix, 20 }, { pDcMix, 25 }, { pPerkGhost, 1 }, { pWidth, 120 }, { pMix, 75 } } },
-            { "Wall of Fire",     { { pCdHeat, 55 }, { pCdBoil, 90 }, { pCdCool, 30 }, { pCdTone, 10 }, { pPerkKiln, 1 }, { pPerkEmber, 1 }, { pRcMix, 20 }, { pFsMix, 30 }, { pDcMix, 50 }, { pFuryDrive, 1 }, { pOutput, -3 }, { pMix, 100 } } },
-            { "Shatter Glass",    { { pDcMix, 100 }, { pDcSmooth, 0.5f }, { pPerkDouble, 1 }, { pRcDiv, 6 }, { pRcGrain, 40 }, { pRcFeedback, 20 }, { pRcTone, 60 }, { pRcMix, 60 }, { pEdgeWisp, 11000 }, { pSensWisp, 80 }, { pFsType, 2 }, { pFsDepth, 60 }, { pFsRes, 70 }, { pCdMix, 30 } } },
-            { "Dry Ghosts",       { { pMix, 30 }, { pRcMix, 70 }, { pRcFeedback, 60 }, { pFsMix, 60 }, { pFsRes, 50 }, { pCdMix, 40 }, { pDcMix, 60 }, { pPerkGhost, 1 } } },
-            { "Vocal Haunt",      { { pEdgeWell, 500 }, { pEdgeBones, 1600 }, { pEdgeWisp, 8000 }, { pEdgeBrazier, 160 }, { pSensWell, 70 }, { pSensWisp, 55 }, { pSensBrazier, 25 }, { pFsType, 1 }, { pFsDepth, 50 }, { pFsRes, 40 }, { pRcDiv, 3 }, { pRcFeedback, 50 }, { pRcMix, 50 }, { pCdMix, 20 }, { pDcMix, 30 }, { pPerkChoir, 1 }, { pMix, 60 } } },
-            { "Full Mix Rite",    { { pSensWisp, 55 }, { pSensWell, 55 }, { pSensBrazier, 55 }, { pSensBones, 55 }, { pRcMix, 45 }, { pRcFeedback, 50 }, { pFsRes, 45 }, { pCdHeat, 8 }, { pDcMix, 80 }, { pSkill, 75 }, { pMix, 80 } } },
-            // 1.11: time and colour: every layer now changes slowly, over the song, and in colour, so the presets stop sounding alike
-            { "Slow Burn",        { { pEaseIn, 4.0f }, { pRelax, 55 }, { pRelaxTime, 24 }, { pCdHeat, 22 }, { pCdBoil, 65 }, { pCdCool, 20 }, { pRcMix, 35 }, { pTilt, -35 } } },
-            { "Breathing Ghosts", { { pEaseIn, 1.5f }, { pRelax, 40 }, { pRelaxTime, 10 }, { pDuck, 60 }, { pRcMix, 75 }, { pRcFeedback, 62 }, { pRcGrain, 360 }, { pRcDiv, 3 }, { pFsMix, 50 }, { pDrift, 40 } } },
-            { "Drowning Pad",     { { pEaseIn, 6.0f }, { pRelax, 25 }, { pRelaxTime, 30 }, { pTilt, -60 }, { pFsMix, 100 }, { pFsDepth, 90 }, { pFsRes, 62 }, { pPerkChoir, 1 }, { pRcMix, 30 }, { pCdMix, 0 }, { pDcMix, 0 }, { pDrift, 30 } } },
-            { "Pumping Pyre",     { { pDuck, 85 }, { pCdHeat, 30 }, { pCdBoil, 70 }, { pCdMix, 100 }, { pTilt, 25 }, { pRcMix, 20 }, { pEaseIn, 0.5f } } },
-            { "Glass Rain",       { { pTilt, 80 }, { pRcDiv, 6 }, { pRcGrain, 60 }, { pRcFeedback, 45 }, { pRcTone, 55 }, { pRcMix, 80 }, { pFsMix, 0 }, { pCdMix, 0 }, { pDcMix, 30 }, { pDrift, 70 }, { pEaseIn, 2.5f }, { pRelax, 45 }, { pRelaxTime, 12 } } },
-            { "Tidal Stutter",    { { pDcMix, 100 }, { pDcSmooth, 2.5f }, { pDuck, 55 }, { pDrift, 85 }, { pRcMix, 25 }, { pRelax, 35 }, { pRelaxTime, 8 }, { pEaseIn, 1.0f } } },
-            { "The Long Descent", { { pEaseIn, 8.0f }, { pRelax, 90 }, { pRelaxTime, 60 }, { pRcMix, 55 }, { pRcFeedback, 70 }, { pRcGrain, 700 }, { pFsMix, 70 }, { pFsDepth, 85 }, { pCdHeat, 20 }, { pCdBoil, 80 }, { pTilt, -45 } } },
-            { "Held Breath",      { { pEaseIn, 3.0f }, { pRelax, 70 }, { pRelaxTime, 6 }, { pDuck, 30 }, { pCdMix, 40 }, { pRcMix, 40 }, { pFsMix, 60 }, { pDcMix, 50 }, { pMix, 60 } } },
-            { "Final Toll",       { { pRcDiv, 0 }, { pRcGrain, 1500 }, { pRcFeedback, 85 }, { pRcTone, -35 }, { pRcMix, 80 }, { pCdHeat, 35 }, { pCdBoil, 75 }, { pPerkGhost, 1 }, { pPerkLongFury, 1 }, { pPerkRune, 1 }, { pRnMix, 50 }, { pRnEat, 70 }, { pOutput, -2 } } },
+            { "Wisp Cathedral",   lanes (95, 0, 0, 0, { { pRcDiv, 0 }, { pRcGrain, 900 }, { pRcFeedback, 82 }, { pRcTone, -35 }, { pPerkGhost, 1 }, { pWidth, 150 }, { pTilt, -50 }, { pDrift, 30 }, { pMix, 65 } }) },
+            { "Well of Glass",    lanes (0, 100, 0, 0, { { pFsType, 1 }, { pFsDepth, 100 }, { pFsRes, 85 }, { pPerkChoir, 1 }, { pTilt, 60 }, { pWidth, 130 } }) },
+            { "Brazier Only",     lanes (0, 0, 100, 0, { { pCdHeat, 30 }, { pCdBoil, 40 }, { pCdCool, 6 }, { pCdTone, 40 }, { pPerkKiln, 1 } }) },
+            { "Stutter Engine",   lanes (0, 0, 0, 100, { { pDcSmooth, 0.5f }, { pPerkDouble, 1 }, { pPerkBoneEcho, 1 }, { pSensBones, 85 }, { pEdgeBones, 400 }, { pTilt, 20 } }) },
+            { "Light Touch",      lanes (30, 0, 0, 30, { { pRcTone, 60 }, { pFuryDrive, 0 }, { pFuryHalo, 0 }, { pMix, 30 } }) },
+            { "Everything Hit",   lanes (60, 60, 60, 60, { { pSensWisp, 95 }, { pSensWell, 95 }, { pSensBrazier, 95 }, { pSensBones, 95 }, { pRcFeedback, 50 }, { pCdHeat, 15 }, { pTilt, 15 } }) },
+            { "Sparse Omens",     lanes (80, 70, 40, 30, { { pSensWisp, 15 }, { pSensWell, 15 }, { pSensBrazier, 15 }, { pSensBones, 15 }, { pRcDiv, 1 }, { pRcGrain, 700 }, { pRcFeedback, 75 }, { pRcTone, -20 } }) },
+            { "Low Tide",         lanes (15, 70, 100, 0, { { pEdgeBrazier, 100 }, { pEdgeWell, 200 }, { pEdgeBones, 500 }, { pEdgeWisp, 3000 }, { pCdHeat, 30 }, { pCdBoil, 60 }, { pCdCool, 30 }, { pCdTone, -60 }, { pFsType, 0 }, { pFsDepth, 90 }, { pTilt, -85 }, { pWidth, 70 } }) },
+            { "Speaking Stones",  lanes (20, 70, 0, 80, { { pEdgeBones, 1800 }, { pEdgeWell, 700 }, { pFsType, 1 }, { pFsDepth, 60 }, { pFsRes, 60 }, { pRcTone, 40 }, { pTilt, 35 }, { pWidth, 120 }, { pMix, 90 } }) },
+            { "Drum Bus Pyre",    lanes (20, 0, 100, 60, { { pEdgeBrazier, 180 }, { pCdHeat, 28 }, { pCdBoil, 70 }, { pCdCool, 8 }, { pCdTone, 15 }, { pPerkKiln, 1 }, { pWidth, 90 }, { pTilt, 15 }, { pMix, 75 } }) },
+            { "Wide Procession",  lanes (50, 70, 50, 50, { { pRcDiv, 3 }, { pRcFeedback, 45 }, { pFuryWidth, 1 }, { pWidth, 150 }, { pDrift, 60 }, { pTilt, 10 } }) },
+            { "Quick Eyes",       lanes (60, 0, 0, 90, { { pSensWisp, 70 }, { pSensBones, 70 }, { pRcDiv, 6 }, { pRcGrain, 100 }, { pRcFeedback, 30 }, { pRcTone, 30 }, { pEdgeWisp, 9000 }, { pDcSmooth, 1.2f }, { pMix, 90 } }) },
+            { "Oracle",           lanes (70, 100, 0, 0, { { pFsType, 1 }, { pFsDepth, 70 }, { pFsRes, 60 }, { pRcDiv, 2 }, { pRcGrain, 480 }, { pRcFeedback, 60 }, { pRcTone, -10 }, { pPerkChoir, 1 }, { pEaseIn, 2.0f }, { pTilt, -10 }, { pWidth, 120 }, { pMix, 85 } }) },
+            { "Scorched Choir",   lanes (0, 80, 90, 0, { { pCdHeat, 40 }, { pCdBoil, 85 }, { pCdCool, 24 }, { pCdTone, 30 }, { pPerkEmber, 1 }, { pPerkChoir, 1 }, { pFsType, 1 }, { pFsRes, 70 }, { pTilt, 20 }, { pWidth, 120 } }) },
+            { "Crypt Whisper",    lanes (80, 90, 0, 0, { { pRcDiv, 1 }, { pRcGrain, 1000 }, { pRcFeedback, 80 }, { pRcTone, -60 }, { pFsType, 0 }, { pFsDepth, 95 }, { pPerkGhost, 1 }, { pTilt, -90 }, { pWidth, 130 }, { pEaseIn, 2.0f }, { pMix, 80 } }) },
+            { "Wall of Fire",     lanes (10, 20, 100, 40, { { pCdHeat, 60 }, { pCdBoil, 95 }, { pCdCool, 40 }, { pPerkKiln, 1 }, { pPerkEmber, 1 }, { pFuryDrive, 1 }, { pTilt, 40 } }) },
+            { "Shatter Glass",    lanes (80, 30, 0, 100, { { pDcSmooth, 0.5f }, { pPerkDouble, 1 }, { pRcDiv, 6 }, { pRcGrain, 30 }, { pRcFeedback, 20 }, { pRcTone, 85 }, { pEdgeWisp, 11000 }, { pSensWisp, 90 }, { pFsType, 2 }, { pFsDepth, 70 }, { pFsRes, 75 }, { pTilt, 70 }, { pWidth, 130 } }) },
+            { "Dry Ghosts",       lanes (100, 60, 0, 0, { { pRcDiv, 3 }, { pRcGrain, 400 }, { pRcFeedback, 75 }, { pRcTone, -25 }, { pFsRes, 50 }, { pPerkGhost, 1 }, { pTilt, -30 }, { pMix, 25 } }) },
+            { "Vocal Haunt",      lanes (60, 70, 0, 0, { { pEdgeWell, 500 }, { pEdgeWisp, 8000 }, { pSensWell, 70 }, { pSensWisp, 55 }, { pFsType, 1 }, { pFsDepth, 50 }, { pFsRes, 40 }, { pRcDiv, 3 }, { pRcFeedback, 50 }, { pPerkChoir, 1 }, { pMix, 55 } }) },
+            { "Full Mix Rite",    lanes (35, 50, 40, 55, { { pSensWisp, 60 }, { pSensWell, 60 }, { pSensBrazier, 60 }, { pSensBones, 60 }, { pCdHeat, 15 }, { pCdCool, 14 }, { pRcFeedback, 40 }, { pDuck, 35 }, { pTilt, -30 }, { pMix, 65 } }) },
+            // 1.11: time and colour
+            { "Slow Burn",        lanes (25, 0, 100, 0, { { pEaseIn, 5.0f }, { pRelax, 60 }, { pRelaxTime, 20 }, { pCdHeat, 25 }, { pCdBoil, 70 }, { pCdCool, 40 }, { pCdTone, -30 }, { pTilt, -45 } }) },
+            { "Breathing Ghosts", lanes (80, 40, 0, 0, { { pEaseIn, 1.5f }, { pRelax, 40 }, { pRelaxTime, 10 }, { pDuck, 70 }, { pRcDiv, 3 }, { pRcGrain, 350 }, { pRcFeedback, 60 }, { pRcTone, 10 }, { pDrift, 50 }, { pWidth, 140 }, { pMix, 80 } }) },
+            { "Drowning Pad",     lanes (15, 100, 0, 0, { { pEaseIn, 6.0f }, { pRelax, 25 }, { pRelaxTime, 30 }, { pTilt, -100 }, { pFsType, 0 }, { pFsDepth, 100 }, { pFsRes, 70 }, { pPerkChoir, 1 }, { pDrift, 40 }, { pWidth, 140 } }) },
+            { "Pumping Pyre",     lanes (0, 0, 100, 40, { { pDuck, 90 }, { pCdHeat, 35 }, { pCdBoil, 70 }, { pTilt, 30 }, { pEaseIn, 0.5f } }) },
+            { "Glass Rain",       lanes (100, 0, 0, 20, { { pTilt, 90 }, { pRcDiv, 6 }, { pRcGrain, 50 }, { pRcFeedback, 40 }, { pRcTone, 80 }, { pDrift, 80 }, { pEaseIn, 2.5f }, { pMix, 85 } }) },
+            { "Tidal Stutter",    lanes (30, 0, 0, 100, { { pDcSmooth, 3.5f }, { pDuck, 55 }, { pDrift, 100 }, { pRelax, 35 }, { pRelaxTime, 8 }, { pEaseIn, 1.0f }, { pTilt, -10 }, { pWidth, 140 } }) },
+            { "The Long Descent", lanes (60, 80, 50, 0, { { pEaseIn, 8.0f }, { pRelax, 95 }, { pRelaxTime, 45 }, { pRcGrain, 800 }, { pRcFeedback, 75 }, { pRcTone, -30 }, { pFsDepth, 90 }, { pCdHeat, 20 }, { pCdBoil, 80 }, { pTilt, -60 }, { pMix, 90 } }) },
+            { "Held Breath",      lanes (40, 70, 30, 30, { { pEaseIn, 3.5f }, { pRelax, 70 }, { pRelaxTime, 6 }, { pDuck, 40 }, { pFsType, 0 }, { pFsDepth, 70 }, { pFsRes, 40 }, { pMix, 60 } }) },
+            { "Final Toll",       lanes (100, 0, 60, 0, { { pRcDiv, 0 }, { pRcGrain, 1800 }, { pRcFeedback, 85 }, { pRcTone, -40 }, { pCdHeat, 35 }, { pCdBoil, 75 }, { pPerkGhost, 1 }, { pPerkLongFury, 1 }, { pPerkRune, 1 }, { pRnMix, 60 }, { pRnEat, 80 }, { pTilt, -20 } }) },
         };
         return p;
     }
@@ -267,6 +283,7 @@ namespace gnt
             case pTilt: return "The colour of everything the effects add: darker to the left, brighter to the right. Your own sound is untouched.";
             case pDuck: return "The effects get out of the way of your own sound: they dip when it hits and come back between hits, like a pump.";
             case pDrift: return "The effects drift slowly from side to side across the stereo field.";
+            case pLevelMatch: return "Keeps the output as loud as your own sound, whatever the effects add: it turns the whole chain down (or up) slowly so a preset never jumps out louder than the track. 0 is off (the old behaviour).";
             case pWidth: return "Stereo width of the whole chain.";
             case pMix: return "Dry input against the whole chain.";
             case pOutput: return "Output level.";

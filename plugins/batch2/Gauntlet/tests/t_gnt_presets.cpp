@@ -1,4 +1,4 @@
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch2/Gauntlet/Source plugins/batch2/Gauntlet/tests/t_gnt_presets.cpp -o /tmp/tgp && /tmp/tgp [-v]
+// g++ -std=c++17 -O2 -pthread -I Common/Source/SummonerKit -I plugins/batch2/Gauntlet/Source plugins/batch2/Gauntlet/tests/t_gnt_presets.cpp -o /tmp/tgp && /tmp/tgp [-v]
 // Gauntlet 1.12: every preset on the same drum loop and the same sustained pad.
 //  - level: each preset renders within +-2 dB (K-weighted, ungated) of a -18 LUFS reference, peaks stay under -3 dBFS at default Output,
 //    and the output limiter engages (nearly) never;
@@ -10,26 +10,31 @@
 #include <vector>
 #include <complex>
 #include <array>
+#include <thread>
+#include <atomic>
 #include <tuple>
 #include <algorithm>
 #include "GauntletDsp.h"
 using namespace gnt;
 static const double sr = 48000;
-static const double kSecs = 24.0, kFrom = 4.0;            // measured from 4 s (after the effects have come in) to the end
+static double kSecs = 24.0, kFrom = 4.0;            // measured from 4 s (after the effects have come in) to the end
 static const double kRef = -18.0, kTol = 2.0, kPeakMax = -3.0, kMinDiff = 2.5, kGrMax = 0.02;
 static int fails = 0;
 static void check (bool ok, const char* what, double a = 0, double b = 0) { printf ("%s %-70s %.4g %.4g\n", ok ? "ok  " : "FAIL", what, a, b); if (! ok) ++fails; }
 
+static const double kDrumGain = 0.617, kPadGain = 0.64;   // the two inputs sit near -18 LUFS, like a mix stem
 static double drum (int i)
 {
     const double t = i / sr, bt = std::fmod (t, 0.5); double x = 0;
     if (bt < 0.12) x += 0.7 * std::exp (-bt * 30.0) * std::sin (6.2831853 * (60.0 + 90.0 * std::exp (-bt * 40.0)) * t);
     const double st = std::fmod (t + 0.5, 1.0); if (st < 0.08) x += 0.4 * std::exp (-st * 50.0) * (((i * 2654435761u) >> 8 & 255) / 128.0 - 1.0);
     const double ht = std::fmod (t, 0.25); if (ht < 0.02) x += 0.15 * (((i * 40503u) >> 6 & 255) / 128.0 - 1.0);
-    return x + 0.06 * std::sin (6.2831853 * 220 * t);
+    return (x + 0.06 * std::sin (6.2831853 * 220 * t)) * kDrumGain;
 }
-// a held chord (detuned saws, slow filter swell, vibrato) with a sung-vowel-ish formant bump, phrases of 4 s
+// a sung phrase over a held chord: detuned saws, a drifting filter, vibrato, syllables every 0.6 s (the amplitude pulses), an "s" every 1.2 s
+// and a "t" every 1.8 s, so there is something for every lane to hear and it still behaves like a sustained sound
 static double padState[8][2];
+static double noise (int i) { return (((unsigned) i * 2654435761u) >> 9 & 1023) / 512.0 - 1.0; }
 static double pad (int i)
 {
     const double t = i / sr; double x = 0;
@@ -39,12 +44,15 @@ static double pad (int i)
         const double fr = f[k] * (1.0 + 0.003 * std::sin (6.2831853 * 5.2 * t + k)) * (k & 1 ? 1.004 : 0.996);
         double ph = std::fmod (fr * t, 1.0); x += (2.0 * ph - 1.0) * 0.07;
     }
-    const double ph4 = std::fmod (t, 4.0) / 4.0, env = 0.35 + 0.65 * std::sin (3.14159265 * ph4);
-    const double a = std::exp (-6.2831853 * (500.0 + 1500.0 * (0.5 + 0.5 * std::sin (6.2831853 * t / 9.0))) / sr);
+    const double u = std::fmod (t, 0.6) / 0.6, env = 0.3 + 0.7 * std::exp (-2.5 * u) * (1.0 - std::exp (-60.0 * u));
+    const double a = std::exp (-6.2831853 * (1200.0 + 3500.0 * (0.5 + 0.5 * std::sin (6.2831853 * t / 9.0))) / sr);
     padState[0][0] = a * padState[0][0] + (1 - a) * x; padState[0][1] = a * padState[0][1] + (1 - a) * padState[0][0];
-    return padState[0][1] * 3.0 * env;
+    double y = (padState[0][1] * 3.0 + 0.008 * noise (i)) * env;
+    const double s = std::fmod (t, 1.2); if (s < 0.09) y += 0.12 * std::sin (3.14159265 * s / 0.09) * (noise (i) - noise (i - 1) + 0.5 * (noise (i - 1) - noise (i - 2)));
+    const double tt = std::fmod (t + 0.3, 1.8); if (tt < 0.025) y += 0.2 * std::exp (-tt * 150.0) * noise (i * 3);
+    return y * kPadGain;
 }
-using Gen = double (*) (int);
+using Gen = const std::vector<double>*;   // a pre-rendered input
 
 struct Biq { double b0, b1, b2, a1, a2, z1 = 0, z2 = 0; double p (double x) { const double y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; } };
 // ITU-R BS.1770 K-weighting at 48 kHz
@@ -73,7 +81,7 @@ static R run (const std::vector<float>& p, Gen g)
     for (int i = 0; i < N; ++i)
     {
         if ((i & 1023) == 0) { d.setParams (p.data()); d.setTransport (120.0, i / sr * 2.0, true); }
-        const double x = g (i); d.process (x, x, o);
+        const double x = (*g)[(size_t) i]; d.process (x, x, o);
         if (! std::isfinite (o[0]) || ! std::isfinite (o[1])) r.bad = true;
         r.L.push_back (o[0]); r.R.push_back (o[1]); r.peak = std::max (r.peak, std::max (std::abs (o[0]), std::abs (o[1])));
         if (i >= kFrom * sr) { ++n; if (d.limiterGain() < 0.97) ++gr; }
@@ -131,22 +139,27 @@ static double dist (const Spec& a, const Spec& b)
 int main (int argc, char** argv)
 {
     const bool verbose = argc > 1 && ! std::strcmp (argv[1], "-v");
-    struct Src { const char* name; Gen g; } srcs[2] = { { "drums", drum }, { "pad", pad } };
+    if (argc > 1 && ! std::strcmp (argv[1], "-q")) { kSecs = 14.0; kFrom = 4.0; }   // quick: for tuning
+    std::vector<double> drumIn, padIn;
+    for (int i = 0; i < (int) (kSecs * sr); ++i) drumIn.push_back (drum (i));
+    std::fill (&padState[0][0], &padState[0][0] + 16, 0.0);
+    for (int i = 0; i < (int) (kSecs * sr); ++i) padIn.push_back (pad (i));
+    struct Src { const char* name; Gen g; } srcs[2] = { { "drums", &drumIn }, { "pad", &padIn } };
     const auto& pr = presets(); const int NP = (int) pr.size();
     printf ("%d presets\n", NP);
     for (auto& src : srcs)
     {
         // the input itself, for reference
-        R in; in.L.resize ((size_t) (kSecs * sr)); in.R = in.L; std::fill (&padState[0][0], &padState[0][0] + 16, 0.0);
-        for (size_t i = 0; i < in.L.size(); ++i) in.L[i] = in.R[i] = src.g ((int) i);
+        R in; in.L = *src.g; in.R = in.L;
         const double inL = lufs (in.L, in.R, (size_t) (kFrom * sr), in.L.size());
         printf ("\n== %s: input %.1f LUFS ==\n%-20s %7s %7s %7s %6s %6s\n", src.name, inL, "preset", "LUFS", "dLUFSin", "peakdB", "GR%", "cent");
         auto dp = defaults(); dp[pMix] = 0; R dryR = run (dp, src.g); const Spec dspec = spectro (dryR, kRef - lufs (dryR.L, dryR.R, (size_t) (kFrom * sr), dryR.L.size()));
         std::vector<Spec> specs; double worstLevel = 0, worstPeak = -99, worstGr = 0, lo = 99, hi = -99; int badN = 0;
+        std::vector<R> rs ((size_t) NP); std::atomic<int> next { 0 };
+        { std::vector<std::thread> th; for (int t = 0; t < 4; ++t) th.emplace_back ([&] { for (int i; (i = next++) < NP;) rs[(size_t) i] = run (sk::presetValues (pr[(size_t) i], kParams, kNumParams), src.g); }); for (auto& t : th) t.join(); }
         for (int i = 0; i < NP; ++i)
         {
-            auto p = sk::presetValues (pr[(size_t) i], kParams, kNumParams);
-            R r = run (p, src.g); if (r.bad) ++badN;
+            R& r = rs[(size_t) i]; if (r.bad) ++badN;
             const double l = lufs (r.L, r.R, (size_t) (kFrom * sr), r.L.size()), pk = 20.0 * std::log10 (std::max (1e-9, r.peak));
             worstLevel = std::max (worstLevel, std::abs (l - kRef)); worstPeak = std::max (worstPeak, pk); worstGr = std::max (worstGr, r.grFrac); lo = std::min (lo, l); hi = std::max (hi, l);
             specs.push_back (spectro (r, kRef - l));

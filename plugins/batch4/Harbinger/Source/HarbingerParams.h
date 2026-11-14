@@ -69,6 +69,16 @@ namespace hrb
         pLoudTarget,    // 1.6: Off / Peak -1 / Peak -3 / -14 LUFS / -16 LUFS / -23 LUFS (offline render and the dragged file)
         pTailTrim,      // 1.6: cut the file where the tail has fallen 60 dB below the peak, with a short fade
         pThick,         // 1.13: master Thick stage (parallel squash, warm low end, low shelf); 0 = off
+        // ---- 1.14: sound variety (all defaults = the composed sound, bit for bit)
+        pRiseSrc,       // a featured riser of its own (Off = none)
+        pRiseLevel, pRisePitch, pRiseEdge, pRiseGate,
+        pHitSrc,        // a featured impact of its own (Off = none)
+        pHitLevel, pHitPitch, pHitDecay,
+        pTailKind,      // what the tail is: Composed, Cathedral, Dry room, Reverse suck, Metal ring, Debris, Echo, Gated, Rumble
+        pColour,        // a master colour after the room: Clean, Warm tape, Crushed, Alien ring, Industrial grind, Radio, Haunted wobble, Muffled, Bright air
+        pColourAmt,
+        pBedBuild,      // level of the ten composed build layers (100 % = as composed, 0 = only the featured riser and the Synths)
+        pBedHit,        // level of the composed boom, crack and body (and what they send to the tail)
         kNumParams
     };
 
@@ -94,6 +104,15 @@ namespace hrb
     inline const char* const kHitKinds[]    = { "Slam", "Impact", "Rumble", "Stinger", "Silence then drop" };
     inline const char* const kLoudTargets[] = { "Off", "Peak -1 dBFS", "Peak -3 dBFS", "-14 LUFS", "-16 LUFS", "-23 LUFS" };
     inline const char* const kLenModes[]   = { "Seconds", "Bars" };
+    // 1.14: the featured sources
+    inline const char* const kRiseSources[] = { "Off", "Supersaw rise", "Ring-mod metal", "Braam swell", "Choir swell", "Granular tension", "Siren", "Heartbeat",
+                                                "String tremolo", "Whoosh", "Laser charge", "Slide whistle", "Clock ticks", "Reverse cymbal", "Tension drone", "Engine rev" };
+    inline const char* const kHitSources[]  = { "Off", "Sub boom", "Hammer & anvil", "Metal slam", "Explosion", "Door slam", "Orchestral stab", "Glitch", "Punch",
+                                                "Gunshot", "Stone crumble", "Cartoon bonk", "UI ping", "Laser blast", "Glass shatter", "Thunder", "War drum" };
+    inline const char* const kTailKinds[]   = { "Composed", "Cathedral", "Dry room", "Reverse suck", "Metal ring", "Debris", "Echo", "Gated", "Rumble" };
+    inline const char* const kColours[]     = { "Clean", "Warm tape", "Crushed", "Alien ring", "Industrial grind", "Radio", "Haunted wobble", "Muffled", "Bright air" };
+    inline const char* const kRiseGates[]   = { "Smooth", "Stutter", "Tremolo", "Chop (speeding up)" };
+    constexpr int kNumRiseSources = 16, kNumHitSources = 17, kNumTailKinds = 9, kNumColours = 9, kNumRiseGates = 4;
     inline const char* const kFormats[]    = { "Auto (track)", "Stereo", "Binaural", "5.1", "7.1" };
     inline const char* const kMotions[]    = { "Auto", "Static", "Orbit cw", "Orbit ccw", "Converge", "Diverge", "Front-to-back", "Back-to-front" };
     inline const char* const kRouteNames[kRoutes] = { "Noise sweep", "Shepard rise", "Pulses", "Reverse swell", "Scrape", "Crack", "Body", "Tail" };
@@ -332,6 +351,20 @@ namespace hrb
         sk::choice ("loud_target", "Loudness target", kLoudTargets, 0),
         sk::toggle ("tail_trim", "Trim tail", false),
         sk::cont ("thick", "Thick", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("rise_src", "Riser", kRiseSources, 0),
+        sk::cont ("rise_level", "Riser level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("rise_pitch", "Riser pitch", -24.0f, 24.0f, 1.0f, 0.0f, 0, "st"),
+        sk::cont ("rise_edge", "Riser edge", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::choice ("rise_gate", "Riser rhythm", kRiseGates, 0),
+        sk::choice ("hit_src", "Impact", kHitSources, 0),
+        sk::cont ("hit_level", "Impact level", -24.0f, 6.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont ("hit_pitch", "Impact pitch", -24.0f, 24.0f, 1.0f, 0.0f, 0, "st"),
+        sk::cont ("hit_decay", "Impact decay", 25.0f, 400.0f, 1.0f, 100.0f, 0, "%"),
+        sk::choice ("tail_kind", "Tail kind", kTailKinds, 0),
+        sk::choice ("colour", "Colour", kColours, 0),
+        sk::cont ("colour_amt", "Colour amount", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont ("bed_build", "Composed build", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("bed_hit", "Composed hit", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
     };
     static_assert (sizeof (kParams) / sizeof (kParams[0]) == kNumParams, "parameter table and enum disagree");
 

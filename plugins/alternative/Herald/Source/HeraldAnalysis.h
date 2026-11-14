@@ -21,7 +21,7 @@ namespace hrl
     constexpr int kRecent = 32;            // live lines shown / used by the verdict in Live
 
     enum LineType : uint8_t { ltVoiced = 0, ltWhisper = 1 };
-    enum LineFlag : uint8_t { lfCut = 1, lfBoostLimited = 2, lfCutLimited = 4, lfNudged = 8 };
+    enum LineFlag : uint8_t { lfCut = 1, lfBoostLimited = 2, lfCutLimited = 4, lfNudged = 8, lfRelearn = 16 };   // lfCut: heard in part; lfRelearn: Line gap changed (Auto learns it again)
 
     //==========================================================================
     // The performance model.
@@ -82,7 +82,7 @@ namespace hrl
         if (d > g.maxBoost) { d = g.maxBoost; f |= lfBoostLimited; }
         if (d < -g.maxCut) { d = -g.maxCut; f |= lfCutLimited; }
         if (nudge != 0.0f) f |= lfNudged;
-        if (flags != nullptr) *flags = (uint8_t) ((*flags & lfCut) | f);
+        if (flags != nullptr) *flags = (uint8_t) ((*flags & (lfCut | lfRelearn)) | f);
         return d + nudge;
     }
 
@@ -171,8 +171,10 @@ namespace hrl
         float refLufs = -70.0f, refTilt = 0.0f, refF0 = 0.0f;    // the map's normal-voice references
         // transport
         int64_t playPos = -1;         // host position of the output now (map samples), -1 unknown
-        bool posValid = false, covered = false, usingMap = false, scanning = false;
-        int mode = 0;
+        bool posValid = false, covered = false, usingMap = false, scanning = false;   // scanning: a Scanned pass is recording
+        bool learning = false;        // Auto: the transport plays and new lines are being learned into the map
+        int mode = kModeAuto;         // kModeAuto, kModeLive, kModeScanned
+        uint32_t staleCount = 0;      // Auto: map lines dropped because the audio under them changed (learned again)
         uint32_t scanPassSerial = 0;  // goes up when a scan pass ends (transport stop or jump while scanning)
         double seconds = 0.0;         // audio seen since the analysis reset
         double notScannedSeconds = 0.0;   // Scanned mode: seconds of playback just now outside the map
@@ -218,10 +220,13 @@ namespace hrl
         static constexpr double notScannedOn = 1.0;              // seconds of unscanned playback in Scanned
     };
 
-    // The lines the verdict reads: the map in Scanned (when it has lines), else the recent live lines (oldest first).
+    // Does the view's line list come from the map? (Auto and Scanned, when the map has lines)
+    inline bool viewUsesMap (const View& v) { return v.mode != kModeLive && v.mapCount > 0; }
+
+    // The lines the verdict reads: the map in Auto and Scanned (when it has lines), else the recent live lines (oldest first).
     inline int verdictLines (const View& v, const LineInfo** out)
     {
-        if (v.mode == 1 && v.mapCount > 0)
+        if (viewUsesMap (v))
         {
             for (int i = 0; i < v.mapCount; ++i) out[i] = &v.map[i];
             return v.mapCount;
@@ -231,12 +236,13 @@ namespace hrl
         return n;
     }
 
-    // "Level lines now": Scanned mode and arm Scan (play the region once)
+    // "Level lines now": Live -> Auto (it remembers the lines; a replay is exact); Scanned -> arm Scan (play the region once)
     inline int levelNowFix (const float* p, FixTarget out[3])
     {
         int n = 0;
-        if ((int) std::lround (p[pMode]) != 1) out[n++] = { pMode, 1.0f };
-        if (p[pScan] < 0.5f) out[n++] = { pScan, 1.0f };
+        const int m = (int) std::lround (p[pMode]);
+        if (m == kModeLive) out[n++] = { pMode, (float) kModeAuto };
+        else if (m == kModeScanned && p[pScan] < 0.5f) out[n++] = { pScan, 1.0f };
         return n;
     }
 
@@ -304,7 +310,7 @@ namespace hrl
             const float lift = pauseLiftDb (L, n, p);
             const bool liftOn = lift > VerdictRules::liftOn && v.floorDb + lift > VerdictRules::liftFloorDb;
             const bool liftOff = lift < VerdictRules::liftOff || v.floorDb + lift < VerdictRules::liftFloorDb - 2.0f;
-            const bool nsOn = v.mode == 1 && v.notScannedSeconds >= VerdictRules::notScannedOn;
+            const bool nsOn = v.mode == kModeScanned && v.notScannedSeconds >= VerdictRules::notScannedOn;
 
             const bool on[kNumIssues] = { nq > 0, nl > 0, liftOn, nsOn };
             const bool off[kNumIssues] = { nq == 0, nl == 0, liftOff, ! nsOn };
@@ -315,7 +321,7 @@ namespace hrl
                 else { tBad[k] = tGood[k] = 0; }
             }
 
-            const bool live = ! (v.mode == 1 && v.mapCount > 0);
+            const bool live = v.mode == kModeLive || (v.mode == kModeScanned && v.mapCount == 0);   // Auto: the next pass plays the map
             int notes = 0;
             for (int k = 0; k < kNumIssues; ++k)
             {
@@ -354,7 +360,7 @@ namespace hrl
                         FixTarget f[3]; const int m = levelNowFix (p, f);
                         for (int i = 0; i < m; ++i) l.fix[nf++] = f[i];
                         if (p[pLevel] < 100.0f) set (pLevel, 100.0f);
-                        std::snprintf (l.fixLabel, sizeof (l.fixLabel), "Level lines now");
+                        std::snprintf (l.fixLabel, sizeof (l.fixLabel), (int) std::lround (p[pMode]) == kModeLive ? "Use Auto" : "Level lines now");
                     }
                 }
                 else if (k == kNoiseLift)

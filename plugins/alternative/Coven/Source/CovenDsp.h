@@ -5,8 +5,9 @@
 // Signal path of a layer (all channels the same, detection on the channel mean):
 //   input -> delay line (fixed latency LAT, read LAT + shift: time alignment, 20 ms crossfade on a
 //   change) -> polarity (10 ms ramp) -> low cut (4th-order high-pass, crossfaded in, corner glides)
-//   -> carve (24 SVF bells, gains through the bands' interaction inverse) -> gain (same-loudness
-//   make-up + Weight + Output) -> out.
+//   -> carve (24 SVF bells, gains through the bands' interaction inverse) -> Role Shape (the role's
+//   high-pass / low-pass / bell and a compressor, kShapes) -> gain (Weight + the compressor's make-up +
+//   Make-up + Output) -> out.
 // Analysis runs once per frame (F samples on the host timeline grid) on the frame kLag frames back,
 // for this layer's own input and for the other layers (registry or sidechain: the same data), so
 // it never depends on the order or the block sizes the host uses.
@@ -195,7 +196,7 @@ namespace cov
 
             // parameters
             int role = rCustom, group = 1, linkMode = linkAuto, scHolds = 0, speed = 1, lowEnd = mOff, alignMode = mOff, polMode = mOff;
-            double depth = 0, maxCut = 6, lowCut = 80, alignRange = 10, alignShiftMs = 0, weight = 50, outDb = 0;
+            double depth = 0, maxCut = 6, lowCut = 80, alignRange = 10, alignShiftMs = 0, weight = 50, outDb = 0, makeupDb = 0;
             bool keepLoud = true;
             float lastP[kNumParams] = {}; bool havePars = false;
 
@@ -245,6 +246,14 @@ namespace cov
             double lateMs = 0, conf = 0, lowCorrNow = 0, lowCorrFound = 0; int alignState = 0;
             int subN = 0, subMax = 32;
 
+            // Role Shape: amount glides (50 ms); a role change fades the old shape out first
+            double shAmtT = 0, shAmt = 0, shStep = 0.001; int shRole = rCustom; bool shOn = false, shDirty = true;
+            SvfCoef shHp1, shHp2, shLp1, shLp2, shBell; bool shBellOn = false;
+            SvfState shHpSt1[MaxCh], shHpSt2[MaxCh], shLpSt1[MaxCh], shLpSt2[MaxCh], shBellSt[MaxCh];
+            double cEnv = 0, cGr = 0, cDetC = 0, cAttC = 0, cRelC = 0, cThr = 0, cSlope = 0;   // compressor (cSlope = 1 - 1 / ratio)
+            double pPre = 0, pPost = 0, grMax = 0, PiL = 0, PoL = 0, shCompLost = 0, shMkDb = 0, grView = 0;
+            double shapeB[kBands] = {}, shapeLost = 0, carveLost = 0, carveMade = 0;
+
             // output path
             std::vector<double> dl[MaxCh]; int wp = 0;
             SvfState bellSt[MaxCh][kBands], hpSt1[MaxCh], hpSt2[MaxCh];
@@ -274,6 +283,7 @@ namespace cov
                 xfStep = 1.0 / (0.020 * sr); sgnStep = 2.0 / (0.010 * sr);
                 gainC = 1.0 - std::exp (-1.0 / (0.020 * sr));
                 subMax = 32;
+                shStep = (double) subMax / (0.050 * sr); shDirty = true;
 
                 // two equal sections narrow the -3 dB band by 0.6436: Q is lowered to keep the band's width
                 const double qb = 0.6436 / (std::pow (1000.0, 0.5 / kBands) - std::pow (1000.0, -0.5 / kBands));
@@ -379,6 +389,8 @@ namespace cov
                 wp = 0;
                 for (int c = 0; c < MaxCh; ++c) { for (auto& s : bellSt[c]) s.reset(); hpSt1[c].reset(); hpSt2[c].reset(); }
                 for (int b = 0; b < kBands; ++b) { cutDb[b] = carveTgt[b] = carveApp[b] = carveCur[b] = 0; bellOn[b] = false; }
+                resetShape(); shAmt = 0; shOn = false; shRole = role; shDirty = true;
+                PiL = PoL = shCompLost = shMkDb = grView = 0; pPre = pPost = grMax = 0; carveLost = carveMade = 0;
                 hpMix = hpMixT = 0; hpLive = false; hpCur = hpTarget = 80;
                 shTarget = 0; dCur = dOld = dNew = LAT; xf = 1; xfOn = false;
                 sgn = sgnT = 1.0; compDb = weightDb = 0; gainT = gain = std::pow (10.0, outDb / 20.0);
@@ -386,6 +398,34 @@ namespace cov
                 subN = 0;
                 resetAnalysis();
                 vw = View{}; vw.latency = LAT;
+            }
+
+            void resetShape()
+            {
+                for (int c = 0; c < MaxCh; ++c) { shHpSt1[c].reset(); shHpSt2[c].reset(); shLpSt1[c].reset(); shLpSt2[c].reset(); shBellSt[c].reset(); }
+                cEnv = 0; cGr = 0;
+            }
+            // the shape's filters and compressor at the running amount (each sub-block while it glides)
+            void shapeCoefs()
+            {
+                const ShapeInfo& si = kShapes[shRole];
+                const double a = shAmt, ny = 0.45 * sr;
+                if (si.hpOrder)
+                {
+                    const double g = std::tan (kPi * std::min (shapeHp (shRole, a), ny) / sr);
+                    if (si.hpOrder == 4) { shHp1 = hpCoef (g, 0.5412); shHp2 = hpCoef (g, 1.3066); } else shHp1 = hpCoef (g, 0.70710678);
+                }
+                if (si.lpOrder)
+                {
+                    const double g = std::tan (kPi * std::min (shapeLp (shRole, a), ny) / sr);
+                    if (si.lpOrder == 4) { shLp1 = hpCoef (g, 0.5412); shLp2 = hpCoef (g, 1.3066); } else shLp1 = hpCoef (g, 0.70710678);
+                }
+                shBellOn = si.bellDb != 0.0;
+                if (shBellOn) shBell = bellCoef (std::tan (kPi * std::min (si.bellHz, ny) / sr), si.bellQ, si.bellDb * a);
+                cThr = si.thrDb; cSlope = 1.0 - 1.0 / (1.0 + (si.ratio - 1.0) * a);
+                cDetC = 1.0 - std::exp (-1.0 / (0.001 * si.detMs * sr));
+                cAttC = 1.0 - std::exp (-1.0 / (0.001 * si.attMs * sr));
+                cRelC = 1.0 - std::exp (-1.0 / (0.001 * si.relMs * sr));
             }
 
             //------------------------------------------------------------------
@@ -409,7 +449,9 @@ namespace cov
                 polMode = std::clamp ((int) std::lround (v[pPolarity]), 0, 2);
                 weight = std::clamp ((double) v[pWeight], 0.0, 100.0);
                 outDb = std::clamp ((double) v[pOutput], -12.0, 12.0);
-                for (int b = 0; b < kBands; ++b) yieldB[b] = roleYield (role, fc[b]);
+                makeupDb = std::clamp ((double) v[pMakeup], -12.0, 12.0);
+                shAmtT = roleHasShape (role) ? std::clamp ((double) v[pRoleShape], 0.0, 100.0) / 100.0 : 0.0;
+                for (int b = 0; b < kBands; ++b) { yieldB[b] = roleYield (role, fc[b]); shapeB[b] = shapeDb (role, shAmtT, fc[b]); }
                 // decisions that follow a parameter at once (the rest are made per frame)
                 if (role == rMaster) { for (auto& c : carveTgt) c = 0; for (auto& c : carveApp) c = 0; for (auto& c : cutDb) c = 0; hpMixT = 0; shTarget = 0; sgnT = 1; compDb = weightDb = 0; }
                 if (alignMode == mManual && ! isMaster()) shTarget = clampShift ((int) std::lround (alignShiftMs * 0.001 * sr));
@@ -425,7 +467,7 @@ namespace cov
             int clampShift (int s) const { const int r = (int) std::lround (alignRange * 0.001 * sr); return std::clamp (s, -std::min (r, maxShift), std::min (r, maxShift)); }
             void updateGain()
             {
-                const double db = (isMaster() ? 0.0 : weightDb) + outDb;
+                const double db = (isMaster() ? 0.0 : weightDb + shMkDb + makeupDb) + outDb;
                 gainT = db == 0.0 ? 1.0 : std::pow (10.0, db / 20.0);
             }
 
@@ -457,7 +499,7 @@ namespace cov
             inline void tick (const double* in, int numIn, double* out)
             {
                 const int want = numIn <= 1 ? 1 : (numIn <= 2 ? 2 : (numIn <= 6 ? 6 : 8));
-                if (want != nch) { nch = want; for (int c = 0; c < MaxCh; ++c) { for (auto& s : bellSt[c]) s.reset(); hpSt1[c].reset(); hpSt2[c].reset(); } }
+                if (want != nch) { nch = want; for (int c = 0; c < MaxCh; ++c) { for (auto& s : bellSt[c]) s.reset(); hpSt1[c].reset(); hpSt2[c].reset(); } resetShape(); }
                 double m = 0;
                 for (int c = 0; c < nch; ++c) m += in[c];
                 m /= nch;
@@ -514,6 +556,35 @@ namespace cov
                             y[c] += cf.m1 * v1;
                         }
                     }
+                // role shape: the role's band (high-pass, low-pass, bell), then a channel-linked compressor
+                if (shOn)
+                {
+                    const ShapeInfo& si = kShapes[shRole];
+                    double pre = 0;
+                    for (int c = 0; c < nch; ++c)
+                    {
+                        double v1, v2, x = y[c];
+                        if (si.hpOrder) { svfTick (shHp1, shHpSt1[c], x, v1, v2); x = x - shHp1.k * v1 - v2;
+                                          if (si.hpOrder == 4) { svfTick (shHp2, shHpSt2[c], x, v1, v2); x = x - shHp2.k * v1 - v2; } }
+                        if (si.lpOrder) { svfTick (shLp1, shLpSt1[c], x, v1, v2); x = v2;
+                                          if (si.lpOrder == 4) { svfTick (shLp2, shLpSt2[c], x, v1, v2); x = v2; } }
+                        if (shBellOn) { svfTick (shBell, shBellSt[c], x, v1, v2); x += shBell.m1 * v1; }
+                        y[c] = x; pre += x * x;
+                    }
+                    pre /= nch;
+                    cEnv += (pre - cEnv) * cDetC;
+                    const double over = 10.0 * std::log10 (cEnv + 1e-20) - cThr;   // soft knee, 6 dB wide
+                    const double t = over <= -3.0 ? 0.0 : (over < 3.0 ? cSlope * (over + 3.0) * (over + 3.0) / 12.0 : cSlope * over);
+                    cGr += (t - cGr) * (t > cGr ? cAttC : cRelC);
+                    double post = pre;
+                    if (cGr > 1e-9)
+                    {
+                        const double gg = std::exp (-cGr * 0.11512925464970229);   // ln (10) / 20
+                        for (int c = 0; c < nch; ++c) y[c] *= gg;
+                        post = pre * gg * gg;
+                    }
+                    pPre += pre; pPost += post; grMax = std::max (grMax, cGr);
+                }
                 // gain
                 if (gain != gainT) { gain += (gainT - gain) * gainC; if (std::abs (gain - gainT) < 1e-7) gain = gainT; }
                 if (gain != 1.0) for (int c = 0; c < nch; ++c) y[c] *= gain;
@@ -570,11 +641,39 @@ namespace cov
                     hpLive = true;
                 }
                 else hpLive = false;
+                // role shape: the amount glides; a new role waits until the old shape has faded out
+                const double tgt = shRole == role ? shAmtT : 0.0;
+                if (shAmt != tgt) { shAmt += tgt > shAmt ? shStep : -shStep; if (std::abs (shAmt - tgt) < shStep) shAmt = tgt; shDirty = true; }
+                if (shAmt == 0.0)
+                {
+                    if (shOn) { shOn = false; resetShape(); }
+                    if (shRole != role) { shRole = role; shDirty = true; }
+                }
+                else
+                {
+                    if (! shOn) { resetShape(); shOn = true; shDirty = true; }
+                    if (shDirty) { shapeCoefs(); shDirty = false; }
+                }
             }
 
             //------------------------------------------------------------------
             void completeFrame (long long k)
             {
+                // the shape compressor's level loss (1 s, over the frames with sound) and its make-up
+                {
+                    const double fr = (double) F / sr;
+                    if (shOn)
+                    {
+                        if (pPre > 1e-10 * F) { const double aL = 1 - std::exp (-fr / 1.0); PiL += (pPre - PiL) * aL; PoL += (pPost - PoL) * aL; }
+                        shCompLost = PiL > 0 && PoL > 0 ? std::max (0.0, 10.0 * std::log10 (PiL / PoL)) : 0.0;
+                    }
+                    else { PiL = PoL = 0; shCompLost = 0; }
+                    const double mkT = keepLoud && shOn && ! isMaster() ? std::min (6.0, shCompLost * kShapes[shRole].mkShare) : 0.0;
+                    if (! shOn) shMkDb = 0.0;   // the shape has faded out (the output gain glides, 20 ms)
+                    else { shMkDb += (mkT - shMkDb) * (1 - std::exp (-fr / 0.3)); if (std::abs (shMkDb - mkT) < 1e-4) shMkDb = mkT; }
+                    grView = grMax; grMax = 0; pPre = pPost = 0;
+                    updateGain();
+                }
                 myStore.put (k, frameBuf.data());
                 scStore.put (k, scBuf.data());
                 if (! handle.valid()) handle.claim();
@@ -679,7 +778,7 @@ namespace cov
                     for (int b = kMudLo; b <= kMudHi; ++b)
                     {
                         const double hg = hpMixT > 0 ? 1.0 / (1.0 + std::pow (hpTarget / fc[b], 8.0)) : 1.0;
-                        mE += em[b]; mO += eo[b]; mEp += em[b] * hg * std::pow (10.0, (carveTgt[b] + weightDb) / 10.0);
+                        mE += em[b]; mO += eo[b]; mEp += em[b] * hg * std::pow (10.0, (carveTgt[b] + shapeB[b] + weightDb) / 10.0);
                     }
                     const double lm = std::exp (-fr / 3.0);
                     mudNum *= lm; mudNumP *= lm; mudDen *= lm;
@@ -862,10 +961,10 @@ namespace cov
                 }
                 double want = 0;
                 const double mMax = std::min (6.0, maxCut);
+                const double ln = std::log (10.0) / 10.0;
+                auto f = [&] (double m) { double s = 0; for (int b = 0; b < kBands; ++b) s += base[b] * std::exp (ln * m * w[b]); return s; };
                 if (keepLoud && anyCut && Lme > 0)
                 {
-                    const double ln = std::log (10.0) / 10.0;
-                    auto f = [&] (double m) { double s = 0; for (int b = 0; b < kBands; ++b) s += base[b] * std::exp (ln * m * w[b]); return s; };
                     if (f (mMax) <= Lme) want = mMax;
                     else
                     {
@@ -878,6 +977,15 @@ namespace cov
                 compDb += (want - compDb) * (1 - std::exp (-fr / 0.3));
                 if (std::abs (compDb - want) < 1e-4) compDb = want;
                 for (int b = 0; b < kBands; ++b) carveTgt[b] = cutDb[b] + (keepLoud ? compDb * w[b] : 0.0);
+                // the level account: what the carve and the low cut take, what Keep Loudness gives back, what the shape EQ takes
+                {
+                    const double Lb = f (0.0), Lc = keepLoud ? f (compDb) : Lb;
+                    carveLost = anyCut && Lme > 0 && Lb > 0 ? 10.0 * std::log10 (Lme / Lb) : 0.0;
+                    carveMade = anyCut && Lb > 0 && Lc > 0 ? 10.0 * std::log10 (Lc / Lb) : 0.0;
+                    double Ls = 0, Lsh = 0;
+                    for (int b = 0; b < kBands; ++b) { const double e = base[b] * std::exp (ln * (keepLoud ? compDb * w[b] : 0.0)); Ls += e; Lsh += e * std::pow (10.0, shapeB[b] / 10.0); }
+                    shapeLost = shAmtT > 0 && Ls > 0 && Lsh > 0 ? 10.0 * std::log10 (Ls / Lsh) : 0.0;
+                }
                 for (int i = 0; i < kBands; ++i)
                 {
                     double g = 0;
@@ -896,9 +1004,9 @@ namespace cov
                 v.master = isMaster(); v.anchor = isAnchor(); v.registry = handle.valid();
                 v.seconds = (double) frames * F / sr; v.activeSeconds = (float) ((double) activeFrames * F / sr);
                 v.latency = LAT; ++v.serial;
-                const double gDb = weightDb;
-                double hpG[kBands];
-                for (int b = 0; b < kBands; ++b) hpG[b] = hpMixT > 0 ? 1.0 / (1.0 + std::pow (hpTarget / fc[b], 8.0)) : 1.0;
+                const double gDb = weightDb + (isMaster() ? 0.0 : shMkDb + makeupDb);
+                double hpG[kBands];   // the low cut and the role shape's EQ (power), for the estimates
+                for (int b = 0; b < kBands; ++b) hpG[b] = (hpMixT > 0 ? 1.0 / (1.0 + std::pow (hpTarget / fc[b], 8.0)) : 1.0) * std::pow (10.0, shapeB[b] / 10.0);
                 for (int b = 0; b < kBands; ++b)
                 {
                     const double ep = emS[b] * std::pow (10.0, (carveTgt[b] + gDb) / 10.0) * hpG[b];   // estimated output
@@ -956,7 +1064,12 @@ namespace cov
                 }
                 v.subDb = (float) dbp (sub); v.subPostDb = (float) dbp (subP * std::pow (10.0, gDb / 10.0)); v.othersSubDb = (float) dbp (osub);
                 v.loudDb = (float) dbp (L); v.othersLoudDb = (float) dbp (Lo); v.sumLoudDb = (float) dbp (L + Lo);
-                v.compDb = (float) (keepLoud ? compDb : 0.0); v.weightDb = (float) weightDb; v.gainDb = (float) (weightDb + outDb);
+                v.compDb = (float) (keepLoud ? compDb : 0.0); v.weightDb = (float) weightDb; v.gainDb = (float) (gDb + outDb);
+                for (int b = 0; b < kBands; ++b) v.shapeDb[b] = (float) shapeB[b];
+                v.shapeAmount = (float) shAmt; v.shapeGrDb = (float) grView; v.shapeCompLostDb = (float) shCompLost; v.shapeMkDb = (float) shMkDb;
+                v.shapeLostDb = (float) shapeLost; v.carveLostDb = (float) carveLost; v.carveMadeDb = (float) carveMade; v.makeupDb = (float) (isMaster() ? 0.0 : makeupDb);
+                v.lostDb = isMaster() ? 0.0f : (float) (carveLost + shapeLost + shCompLost);
+                v.madeUpDb = isMaster() ? 0.0f : (float) (carveMade + shMkDb + makeupDb);
                 v.seen = isMaster() ? seenOthers : 1 + seenOthers;
 
                 // the other layers, by their status blocks (registry only)
@@ -1014,7 +1127,7 @@ namespace cov
                 for (int b = 0; b < kBands; ++b)
                 {
                     lv.bandDb[b] = (float) dbp (emS[b]); lv.carveDb[b] = (float) carveTgt[b];
-                    lv.postDb[b] = (float) (dbp (emS[b]) + carveTgt[b] + 10.0 * std::log10 (hpG[b]) + gDb + outDb);
+                    lv.postDb[b] = (float) (dbp (emS[b]) + carveTgt[b] + 10.0 * std::log10 (std::max (hpG[b], 1e-30)) + gDb + outDb);
                 }
                 lv.shiftMs = vw.shiftMs; lv.lateMs = vw.lateMs; lv.lowCutHz = vw.lowCutHz; lv.loudDb = vw.loudDb; lv.gainDb = vw.gainDb;
                 lv.cancelHz = vw.cancelHz; lv.cancelPostDb = vw.cancelPostDb; lv.mudPostDb = vw.mudPostDb; lv.subPostDb = vw.subPostDb;
@@ -1052,7 +1165,7 @@ namespace cov
                 s[link::sSubPostDb] = v.subPostDb; s[link::sFound] = (float) v.found; s[link::sStill] = (float) v.still; s[link::sActive] = v.activeSeconds;
                 s[link::sOthersSubDb] = v.othersSubDb; s[link::sCancelWith] = (float) v.cancelWith; s[link::sCancelHz] = v.cancelHz;
                 s[link::sCancelFoundDb] = v.cancelFoundDb; s[link::sLowCorrFound] = v.lowCorrFound;
-                for (int b = 0; b < kBands; ++b) { s[link::sBand0 + b] = v.meDb[b]; s[link::sCarve0 + b] = v.carveDb[b]; }
+                for (int b = 0; b < kBands; ++b) { s[link::sBand0 + b] = v.meDb[b]; s[link::sCarve0 + b] = v.carveDb[b] + (float) shapeB[b]; }   // the others see the carve and the shape as one curve
                 handle.publishStatus (s);
             }
         };

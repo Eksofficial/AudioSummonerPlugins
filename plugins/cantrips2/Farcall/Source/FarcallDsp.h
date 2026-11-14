@@ -256,7 +256,8 @@ namespace fcl
 
     private:
         static constexpr int kCtl = 64;
-        static constexpr double kTrim = 0.8, kWetPow = 0.7;
+        static constexpr double kTrim = 0.8;
+        static constexpr double kWetPow = 0.15, CA = -1.2, CB = 0.0;   // calibrated offline (tests/t_fcl_body.cpp)
 
         // |H|^2 of a biquad at f
         double magSq (const sk::Biquad& b, double f) const
@@ -374,9 +375,9 @@ namespace fcl
             pipeG = pw[4] * (0.35 + 0.4 * a);
             pipeD = sr / (330.0 - 150.0 * a);
             const double bs = body * (0.35 + 0.65 * a);
-            // shelf: wall 7 dB at 150 Hz, corner 7 at 170, water 7 at 120, glass 5 at 200, pipe 7 at 180
-            const double shDb = bs * (7.0 * pw[0] + 7.0 * pw[1] + 7.0 * pw[2] + 5.0 * pw[3] + 7.0 * pw[4]);
-            const double shHz = 150.0 * pw[0] + 170.0 * pw[1] + 120.0 * pw[2] + 200.0 * pw[3] + 180.0 * pw[4] + 150.0 * (1.0 - pw[0] - pw[1] - pw[2] - pw[3] - pw[4]);
+            // shelf: wall 9 dB at 150 Hz, corner 10 at 130, water 9 at 120, glass 7 at 200, pipe 11 at 140
+            const double shDb = bs * (9.0 * pw[0] + 10.0 * pw[1] + 9.0 * pw[2] + 7.0 * pw[3] + 11.0 * pw[4]);
+            const double shHz = 150.0 * pw[0] + 130.0 * pw[1] + 120.0 * pw[2] + 200.0 * pw[3] + 140.0 * pw[4] + 150.0 * (1.0 - pw[0] - pw[1] - pw[2] - pw[3] - pw[4]);
             bodySh.lowShelf (sr, shHz, shDb); coef (bodyShR, bodySh);
             // peak: the glass rings low (a pane), the pipe resonates at its tube
             const double pkDb = bs * (3.0 * pw[3] + 4.0 * pw[4]);
@@ -398,8 +399,8 @@ namespace fcl
                 const double tapP = 1.0 + (pw[1] * (0.25 + 0.3 * a)) * (pw[1] * (0.25 + 0.3 * a)) + (pw[1] * (0.18 + 0.25 * a)) * (pw[1] * (0.18 + 0.25 * a));
                 const double lin = dShare * sk::dbToLin (barDb) * sk::dbToLin (barDb) * tapP * prD / std::max (1.0e-12, pwD) + (1.0 - dShare) * wRel * wRel * prW / std::max (1.0e-12, pwW);
                 const double lossDb = -(10.0 * std::log10 (std::max (1.0e-9, lin)));
-                const double frac = std::min (1.0, body * 1.7);
-                const double tgt = sk::clampd (lossDb * frac + (-0.75 + 2.5 * dShare - 2.0 * (1.0 - dShare)) * frac * (1.0 - pw[0] * 0.0) + 1.5 * pw[4] * frac, -8.0, 16.0);
+                const double frac = std::min (1.0, body * 1.7) * std::min (1.0, pw[0] + pw[1] + pw[2] + pw[3] + pw[4]);   // Open is left alone
+                const double tgt = sk::clampd (lossDb * frac + (CA + CB * dShare) * frac + (1.4 * (1.0 - 0.85 * a) * pw[1] + 2.7 * pw[4]) * dShare * frac - 1.0 * pw[1] * (1.0 - dShare) * frac, -8.0, 16.0);
                 bodyG += (sk::dbToLin (tgt) - bodyG) * (snap ? 1.0 : 0.15);
             }
             dirG = dg * sk::dbToLin (barDb);

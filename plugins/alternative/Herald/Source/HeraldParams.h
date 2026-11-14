@@ -63,7 +63,10 @@ namespace hrl
         { "Custom",     0.0f, -14.0f, 3.0f, 50.0f, 40.0f, 3.0f },
     };
 
-    inline const char* const kModeNames[] = { "Live", "Scanned" };
+    // Auto (default): levels live and remembers every line it hears (by timeline position); a replay of
+    // the same stretch plays the remembered lines exactly. Live: look-ahead only. Scanned: Scan arms a pass.
+    inline const char* const kModeNames[] = { "Auto", "Live", "Scanned" };
+    constexpr int kModeAuto = 0, kModeLive = 1, kModeScanned = 2;
     inline const char* const kLatencyNames[] = { "250 ms", "600 ms", "1.5 s" };
     constexpr double kLatencySeconds[3] = { 0.25, 0.6, 1.5 };
 
@@ -89,7 +92,7 @@ namespace hrl
 
         sk::choice ("mode",      "Mode",             kModeNames, 0),
         { "scan", "Scan", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1, nullptr, 0, 0.0f, false, false },   // a toggle hidden from automation
-        sk::choice ("latency",   "Look-ahead",       kLatencyNames, 1),
+        sk::choice ("latency",   "Delay",            kLatencyNames, 1),
     };
 
     // The dialogue target the engine aims for: the spec's (or the Target dial for Custom) plus the character's offset.
@@ -147,9 +150,9 @@ namespace hrl
             case pLineGap: return "A pause at least this long ends a line. Shorter for quick exchanges and barks, longer for slow reads.";
             case pCeiling: return "A look-ahead true-peak limiter at the end: the output never goes above this.";
             case pOutput: return "Output level, before the ceiling.";
-            case pMode: return "Live rides as the sound plays, deciding each line from the look-ahead. Scanned plays back the gains of the scanned map exactly (also on an offline bounce); where the map has no lines it rides live.";
-            case pScan: return "While on, playing the timeline records its lines (start, length, loudness, the chosen gain) into the map saved with the session. Play the region once, then turn it off.";
-            case pLatency: return "How far ahead Herald listens: 250 ms, 600 ms or 1.5 s (the host compensates it). Longer decides each line from more of it before it starts.";
+            case pMode: return "Auto (use this): press play and Herald levels each line live and remembers it by its place on the timeline; the next time that stretch plays (a loop, a replay, a bounce) it plays the remembered lines exactly. Edit or move the audio and those lines are learned again. Live: levels from the delay only, remembers nothing. Scanned: turn Scan on and play a region once; then its map plays.";
+            case pScan: return "Scanned mode only: while on, playing the timeline records its lines into the map saved with the session. Play the region once, then turn it off.";
+            case pLatency: return "How far ahead Herald listens before it sets a line's level: 250 ms, 600 ms or 1.5 s. Your DAW compensates this delay, so the track stays in sync. Longer hears more of each line before it starts.";
             default: return "";
         }
     }

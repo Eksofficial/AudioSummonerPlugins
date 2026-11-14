@@ -5,8 +5,10 @@ Put one Coven on every LAYER track of one sound effect (impact, body, tail, air,
 sub, texture) and, optionally, one on the SFX bus as the MASTER. Each layer picks
 a Role and a Group; the instances of a Group find each other and clean up the
 stack automatically: spectral carving, low-end ownership, time alignment and
-polarity, a Weight macro, and a plain verdict with fix buttons. Kit plugin,
-group `alternative`, free, VERSION 1.0.0. Engine, analysis, parameters and
+polarity, a Weight macro, a Role Shape (the layer EQ'd and compressed into its
+role's range), a Make-up control with a lost / made-up readout, and a plain
+verdict with fix buttons. Kit plugin,
+group `alternative`, free (version: see `VERSION`). Engine, analysis, parameters and
 presets are written and tested offline (`tests/t_cov.cpp`); the editor (`CovenEditor.h/.cpp`, wide Hand) is written and
 rendered headless. Not built as a VST3, not auditioned.
 
@@ -109,12 +111,17 @@ detection runs on the channel mean.
    through the inverse of the bells' interaction matrix, so the response at
    each band centre is the wanted one. Coefficients every 32 samples, gains glide
    (10 ms).
-5. **Gain**: Weight + Output (smoothed, 20 ms).
+5. **Role Shape** (`kShapes`, below): the role's high-pass, low-pass and bell
+   (SVFs), then a channel-linked feed-forward compressor. Amount glides 50 ms; a
+   role change fades the old shape out (50 ms) before the new one fades in.
+6. **Gain**: Weight + the shape compressor's make-up (Keep Loudness) + Make-up +
+   Output (smoothed, 20 ms). The Master applies Output only.
 
 Everything off (Depth 0, Low End Off, Align Off, Polarity Off, Weight 50,
-Output 0), and also with any setting while it sees nobody (except a Manual low
-cut or Manual shift / Invert, which are your own filters): the output is the
-input delayed by LAT, bit for bit; skipped stages cost nothing. The Master never
+Role Shape 0, Make-up 0, Output 0), and also with any setting while it sees
+nobody (except a Manual low cut, Manual shift / Invert, a Role Shape and
+Make-up, which are your own processing): the output is the input delayed by
+LAT, bit for bit; skipped stages cost nothing. The Master never
 changes the audio (bit exact). Bypass is the kit's (click-free). No allocation
 or locks in the audio path.
 
@@ -171,7 +178,45 @@ or locks in the audio path.
    (this layer + the others: the same numbers for every instance), within +-6 dB,
    so the stack keeps its loudness.
 
+6. **Role Shape** (0-100 %, 0 = off; Custom and Master have none). At amount a
+   the high-pass corner is 10 x (hp / 10)^a Hz, the low-pass 20000 x (lp /
+   20000)^a Hz, the bell gain a x its dB, the ratio 1 + (ratio - 1) a. The
+   compressor: RMS detector (detMs, the channels' mean square), soft knee 6 dB,
+   attack / release on the gain reduction (dB), threshold in dBFS. It works
+   alone too (it is the layer's own processing). The estimates the verdict uses
+   (mud after, sub after, the per-layer output spectra) include the shape's EQ
+   curve; the status block's carve curve is the carve plus the shape, so the
+   Master and the other layers see the shape too (`LayerView.carveDb` of the
+   other layers is that sum; this layer's own is the carve only).
+7. **Level account** (what Keep Loudness and Make-up do). Keep Loudness gives
+   back (a) the carve's and the low cut's loss, in the owned bands (module 1),
+   and (b) the shape compressor's loss: 10 log10 (power in / power out of the
+   compressor) over the frames with sound (1 s), times the role's `mkShare`, up
+   to 6 dB, smoothed 0.3 s, applied as broadband gain (no feedback: it is
+   measured before it). What the shape's filters remove is not made up (that is
+   the point of the shape); Make-up (-12..+12 dB) gives level back by hand.
+   The View reports `lostDb` = carve and low cut + shape EQ (K-weighted band
+   estimate) + shape compressor, and `madeUpDb` = Keep Loudness (both) + Make-up.
+
+### Role Shape at 100 % (`cov::kShapes`)
+
+| Role | high-pass | low-pass | bell | compressor (thr, ratio, det / att / rel) | make-up share |
+|---|---|---|---|---|---|
+| Impact | 40 Hz, 12 dB/oct | - | +2 dB @ 3 kHz, Q 0.7 | -14 dBFS, 4:1, 1 / 12 / 80 ms (the first 12 ms pass) | 0 (the peak stays, the body after the hit comes down) |
+| Body | 50 Hz, 12 dB/oct | 1.2 kHz, 12 dB/oct | - | -20 dBFS, 2:1, 8 / 15 / 150 ms | 1 |
+| Tail | 200 Hz, 12 dB/oct | 6 kHz, 12 dB/oct | - | -30 dBFS, 2:1, 10 / 25 / 250 ms (smooths the decay) | 1 |
+| Air | 4 kHz, 24 dB/oct | - | - | -30 dBFS, 2:1, 1 / 1 / 60 ms (fast, de-esses) | 1 |
+| Sub | 25 Hz, 12 dB/oct | 120 Hz, 24 dB/oct | - | -18 dBFS, 2.5:1, 15 / 20 / 200 ms (even) | 1 |
+| Texture | 150 Hz, 12 dB/oct | 8 kHz, 12 dB/oct | - | -26 dBFS, 1.5:1, 8 / 15 / 200 ms | 1 |
+| Custom, Master | none | | | | |
+
 ## Roles (`cov::kRoles`)
+
+What a role does: its carve yield per band (below), whether it owns the lows
+(anchor: never cut by Auto Low End, the reference for Auto Align, never flipped
+by Auto Polarity), its Auto low-cut range, its Weight region (`spectralTilt`),
+its Role Shape (above) and the presets made for it.
+
 
 Yield 0 = owns the band (never cut), 1 = gives way fully (log-frequency points):
 
@@ -206,9 +251,14 @@ Yield 0 = owns the band (never cut), 1 = gives way fully (log-frequency points):
 | 13 | `polarity` | Polarity | Off, Auto, Invert | Off |
 | 14 | `weight` | Weight | 0-100 % | 50 |
 | 15 | `output` | Output | -12..+12 dB | 0 |
+| 16 | `roleShape` | Role Shape | 0-100 % | 0 (the role presets: 60-100) |
+| 17 | `makeup` | Make-up | -12..+12 dB | 0 |
+
+Role Shape and Make-up were added at the end of the list, so saved sessions
+keep their values (and open with both at 0, unchanged).
 
 Help text: `cov::help (i)`. Presets (22, `kKeepFirst/Last` = Group..Sidechain
-Holds): Coven (listen only), Cinematic Impact, Cinematic Body, Cinematic Sub,
+Holds; the 20 role presets also set Role Shape 60-100 %, Punch Sub 100): Coven (listen only), Cinematic Impact, Cinematic Body, Cinematic Sub,
 Cinematic Tail, Air Layer, Texture Bed, Magic Cast, Magic Impact, Explosion
 Stack, Explosion Debris, Footstep Layers, Creature Roar, Creature Breath, UI
 Click Stack, Sword Hit, Sword Ring, Gunshot Crack, Gunshot Tail, Whoosh Pass,
@@ -256,6 +306,8 @@ struct View {
   float bandCorr[10], bandLossDb[10], bandLossPostDb[10];
   int cancelBand; float cancelHz, cancelRawDb, cancelPostDb; int cancelWith; float cancelFoundDb;
   float lowCutHz, subDb, subPostDb, othersSubDb, loudDb, othersLoudDb, sumLoudDb, compDb, weightDb, gainDb;
+  float shapeDb[24], shapeAmount, shapeGrDb, shapeLostDb, shapeCompLostDb, shapeMkDb;   // Role Shape: curve, amount 0..1 running, GR now, losses, make-up
+  float carveLostDb, carveMadeDb, makeupDb, lostDb, madeUpDb;                          // the level account (dB)
   uint8_t found, still;
   LayerView layer[8]; int nLayers;                    // layer 0 = this one (a layer); registry layers after it
   int captureState; float captureSeconds;            // 0 idle, 1 armed, 2 recording, 3 ready
@@ -268,7 +320,9 @@ struct View {
   layer against `othersDb`, the stack `sumDb` (Master: `meDb` = its input, the
   real stack; `othersDb` = the layers' estimated sum); `overlap` / `buildupDb`
   per band and `mudDb -> mudPostDb` as the mud meter; `shiftMs` / `lateMs`,
-  `polarity`, `lowCutHz`, `loudDb`, `gainDb`.
+  `polarity`, `lowCutHz`, `loudDb`, `gainDb` (Weight + make-ups + Output).
+- **Level account** (card VI): "lost `lostDb`, made up `madeUpDb` dB"; card V
+  draws `cov::shapeDb (role, amount, hz)` and `shapeGrDb`.
 - **Link status**: `transport` (`kTransportNames`), `seen`, `registry` (has a
   slot), `scBus` (sidechain bus on), `scSignal`.
 - **Verdict**: keep one `cov::VerdictKeeper`, call `Verdict v = keeper.update
@@ -299,7 +353,7 @@ buses are built in `makeBuses()`; every new line is behind `if constexpr
 (HasSidechain<Dsp>::value)`. Syntax-checked against JUCE 8 (Coven and Exorcist);
 not compiled into a plugin yet.
 
-## Test results (`tests/t_cov.cpp`, seed 7: 145 checks pass; also seeds 3 and 19)
+## Test results (`tests/t_cov.cpp`, seed 7: 169 checks pass; also seeds 3 and 19)
 
 Five synthetic layers, a hit every 1.5 s for 12 s: impact (bright noise crack,
 a 90 Hz punch in phase with the body, a 150-300 Hz mud band), body (90 Hz thump
@@ -309,8 +363,9 @@ real registry.
 
 - Latency 1024 / 1024 / 2048 / 4096 at 44.1 / 48 / 96 / 192 kHz, constant;
   impulse exactly there.
-- Transparent: alone with every preset (except the three with a Manual low cut)
-  and in 1, 2, 6, 8 channels: bit exact; the whole stack with every module off:
+- Transparent: alone with every preset (except the three with a Manual low cut;
+  Role Shape set to 0, since the presets set it) and in 1, 2, 6, 8 channels:
+  bit exact; the whole stack with every module off:
   bit exact; the Master passes the bus bit exact.
 - Carve (Depth 100): the planted overlap (150-300 Hz of the sum in the first
   0.3 s of each hit) -1.55 dB with Max Cut 6, -2.42 dB with Max Cut 12; sum
@@ -338,10 +393,20 @@ real registry.
   impact Timing + Phase, tail Low end + Mud; the Master lists all four. After one
   press of each fix: every layer STACK CLEAN, the Master STACK CLEAN, and no fix
   has anything left to change (idempotent).
+- Role Shape (alone): Sub at 100 % on the sub burst plus hiss over 200 Hz:
+  over 200 Hz -32.2 dB, 30-80 Hz -0.39 dB (compressor loss 4.9 dB, made up
+  4.9; lost 7.2 in all); at 60 %: -12.9 / -0.18 dB; Keep Loudness off: 30-80 Hz
+  -5.1 dB, nothing made up. Air at 100 % on air + the tail's mids: under 2 kHz
+  -24.5 dB, 7-20 kHz -0.45 dB. Impact at 100 / 70 %: transient peak (first
+  10 ms of each hit) within 0.70 / 1.09 dB, the body after the hit -1.1 dB,
+  under 40 Hz -7.8 dB. Tail on the tail layer: under 120 Hz -6.9 dB. Custom and
+  Master: bit exact. Make-up +6 / -3.5 / +12 dB: exact (error 0). Role Shape
+  and Make-up back to 0 while playing: bit exact again. Deterministic and stress
+  runs include Role Shape and Make-up (and role changes while it plays).
 - Capture: one hit, 1.55 s. Every preset on the stack, 7.1, 44.1 / 96 kHz:
   finite.
-- CPU: about 2.1 % of one core per instance (stereo, 48 kHz, 5 layers, every
-  module on; varies by run).
+- CPU: about 2.5-3.0 % of one core per instance (stereo, 48 kHz, 5 layers,
+  every module on, Role Shape 100 %; varies by run; checked < 4 %).
 
 ## Not sure / to check by ear
 
@@ -360,3 +425,7 @@ real registry.
 - Weight's loudness hold uses band estimates; coherent low ends can move the real
   sum by about 1 dB at the extremes.
 - Group is a number; a name for it would be editor state.
+- Role Shape: the corners, thresholds (absolute dBFS, so a quiet layer is
+  barely compressed) and ratios in `kShapes` are first guesses on synthetic
+  layers. Impact makes up nothing of its compressor (so its peak stays); the
+  readout then shows the body's loss, use Make-up if wanted.

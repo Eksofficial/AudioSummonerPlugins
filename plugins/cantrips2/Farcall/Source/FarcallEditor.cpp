@@ -402,6 +402,7 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
     setting (pHPresence, "Presence");
     setting (pHWeather, "Weather");
     settingsPage();
+    setting (pBody, "Barrier Body");
     setting (pMatch, "Match levels");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");

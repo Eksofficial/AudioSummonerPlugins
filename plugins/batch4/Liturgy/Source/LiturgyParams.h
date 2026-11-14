@@ -20,6 +20,7 @@ namespace ltg
         pMix, pOutput, pCeiling,
         pDelta,                                       // hear only what the plugin changes
         pVoice, pMight,                               // 1.6: voice type, and a Slam-style push for a stronger sound
+        pSource, pLead, pRobot, pShift, pFormant,     // 1.7: generated vs your voice, and what is done to your voice
         kNumParams
     };
 
@@ -65,6 +66,11 @@ namespace ltg
         sk::toggle ("delta",    "Delta Solo",  false),
         sk::choice ("voice",    "Voice Type",  kVoices, 0),
         sk::cont   ("might",    "Might",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("source",   "Generated",   0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
+        sk::cont   ("lead",     "Tuned Voice", 0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
+        sk::cont   ("robot",    "Robot",       0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
+        sk::cont   ("shift",    "Shift",       -400.0f, 400.0f, 1.0f, 0.0f, 0, "Hz"),
+        sk::cont   ("formant",  "Formant",     -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()

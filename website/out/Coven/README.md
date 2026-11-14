@@ -19,8 +19,9 @@ Coven is a layer-stack coordinator for sound-effect layering. One instance per l
 
 1. Pick each layer's Role and give all of them the same Group.
 2. Same process hosts need nothing more; Bitwig and sandboxed hosts: set hosting to Within Bitwig or Together, or send pre-FX audio to each instance's sidechain and set Link to Sidechain.
-3. Play the effect, read the verdict and press the fix buttons.
-4. On a Master instance, CAPTURE a bounce of the stack and drag it to a track.
+3. Turn up Role Shape on card V to fit each layer into its role's range; read lost / made up on card VI and use Make-up if it got quieter.
+4. Play the effect, read the verdict and press the fix buttons.
+5. On a Master instance, CAPTURE a bounce of the stack and drag it to a track.
 
 ## Good to know
 

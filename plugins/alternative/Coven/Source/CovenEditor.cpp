@@ -813,36 +813,48 @@ namespace
                 label (inStep ? (mode == mOff ? "IN STEP" : "FLIPPED") : "CANCELS", inStep ? skc::dim : skc::rust);
                 break;
             }
-            case 4:   // the weight: a see-saw, Sub and Body on one end, Impact and Air on the other
+            case 4:   // the shape: the role's band (the Role Shape EQ at its amount, filled) and the Weight tilt (dashed)
             {
+                const int role = juce::jlimit (0, (int) kNumRoles - 1, juce::roundToInt (p.getParam (pRole)));
+                const float a = p.getParam (pRoleShape) / 100.0f;
                 const float w = (p.getParam (pWeight) - 50.0f) / 50.0f;   // -1 .. +1
-                const float yl = 27.0f - 10.0f * w, yr = 27.0f + 10.0f * w;
-                juce::Path tri;
-                tri.addTriangle (75.0f, 28.0f, 68.0f, 44.0f, 82.0f, 44.0f);
-                g.setColour (dimC.withAlpha (0.6f));
-                g.fillPath (tri);
-                g.setColour (gld);
-                g.drawLine (14.0f, yl, 136.0f, yr, 2.2f);
-                // two stacks of little bars at the ends: the louder end stands taller
-                for (int i = 0; i < 3; ++i)
+                auto fOf = [] (float x) { return 20.0f * std::pow (1000.0f, (x - 10.0f) / 130.0f); };
+                const bool has = roleHasShape (role) && a > 0.005f;
+                juce::Path sh, tilt;
+                for (float x = 10.0f; x <= 140.0f; x += 1.5f)
                 {
-                    const float hl = 6.0f + 4.0f * (float) i + 5.0f * w, hr = 6.0f + 4.0f * (float) i - 5.0f * w;
-                    g.setColour (roleCol (rSub).withAlpha (0.9f));
-                    g.fillRect (18.0f + 6.0f * (float) i, yl - juce::jmax (2.0f, hl) - 1.0f + 0.0f * hr, 4.0f, juce::jmax (2.0f, hl));
-                    g.setColour (roleCol (rAir).withAlpha (0.9f));
-                    g.fillRect (110.0f + 6.0f * (float) i, yr - juce::jmax (2.0f, hr) - 1.0f, 4.0f, juce::jmax (2.0f, hr));
+                    const float f = fOf (x);
+                    const float db = has ? (float) shapeDb (role, a, f) : 0.0f;
+                    const float y = juce::jlimit (12.0f, 44.0f, 20.0f - 0.6f * db);
+                    const float yt = 20.0f - 1.5f * w * (float) spectralTilt (f);
+                    if (x == 10.0f) { sh.startNewSubPath (x, y); tilt.startNewSubPath (x, yt); } else { sh.lineTo (x, y); tilt.lineTo (x, yt); }
                 }
+                auto fill = sh;
+                fill.lineTo (140.0f, 44.0f); fill.lineTo (10.0f, 44.0f); fill.closeSubPath();
+                g.setColour (roleCol (role).withAlpha (has ? 0.30f : 0.10f));
+                g.fillPath (fill);
+                g.setColour (has ? gld : dimC);
+                g.strokePath (sh, juce::PathStrokeType (1.7f));
+                if (std::abs (w) > 0.02f)
+                {
+                    juce::Path d;
+                    juce::PathStrokeType (1.0f).createDashedStroke (d, tilt, dashes, 2);
+                    g.setColour (skc::spark.withAlpha (0.85f));
+                    g.fillPath (d);
+                }
+                g.setColour (skc::line);
+                g.drawLine (10.0f, 44.5f, 140.0f, 44.5f, 1.0f);
                 g.setColour (dimC);
                 g.setFont (skc::sans (8.0f, true));
-                g.drawText ("SUB+BODY", juce::Rectangle<float> (14.0f, 0.0f, 50.0f, 10.0f), juce::Justification::centredLeft, false);
-                g.drawText ("AIR+IMP", juce::Rectangle<float> (86.0f, 0.0f, 50.0f, 10.0f), juce::Justification::centredRight, false);
-                g.setColour (std::abs (w) < 0.02f ? dimC : skc::text);
-                g.drawText (juce::String (juce::roundToInt (p.getParam (pWeight))) + " %", juce::Rectangle<float> (55.0f, 10.0f, 40.0f, 10.0f), juce::Justification::centred, false);
+                g.drawText ("WEIGHT " + juce::String (juce::roundToInt (p.getParam (pWeight))) + " %", juce::Rectangle<float> (10.0f, 0.0f, 60.0f, 10.0f), juce::Justification::centredLeft, false);
+                if (has && v != nullptr && v->shapeGrDb >= 0.1f)
+                    g.drawText ("COMP -" + juce::String (v->shapeGrDb, 1), juce::Rectangle<float> (10.0f, 34.0f, 60.0f, 10.0f), juce::Justification::centredLeft, false);
+                label (! roleHasShape (role) ? "NO SHAPE" : (has ? "SHAPE " + juce::String (juce::roundToInt (a * 100.0f)) + " %" : "OFF"), has ? skc::text : skc::dim);
                 break;
             }
-            default:  // the out: the Output gain on a -12 .. +12 dB scale, and the make-up the carve and Weight add on top
+            default:  // the out: the Output gain on a -12 .. +12 dB scale, Make-up on it, and the level account: lost, made up
             {
-                const float out = p.getParam (pOutput);
+                const float out = p.getParam (pOutput), mk = p.getParam (pMakeup);
                 const float x0 = 14.0f, x1 = 136.0f, xc = 75.0f;
                 auto xOf = [&] (float db) { return xc + juce::jlimit (-12.0f, 12.0f, db) / 12.0f * (x1 - xc); };
                 g.setColour (skc::line);
@@ -855,13 +867,18 @@ namespace
                 knob.addTriangle (xOf (out) - 4.0f, 17.0f, xOf (out) + 4.0f, 17.0f, xOf (out), 22.0f);
                 g.setColour (skc::spark);
                 g.fillPath (knob);
+                if (std::abs (mk) >= 0.05f)   // Make-up: a thin bar under the scale
+                {
+                    g.setColour (skc::text.withAlpha (0.7f));
+                    g.fillRect (juce::jmin (xc, xOf (mk)), 29.0f, std::abs (xOf (mk) - xc), 2.0f);
+                }
                 if (v != nullptr && ! v->master)
                 {
-                    g.setColour (skc::text.withAlpha (0.85f));
-                    g.fillRect (juce::jmin (xc, xOf (v->gainDb)), 38.0f, std::abs (xOf (v->gainDb) - xc), 3.0f);
-                    g.setColour (dimC);
+                    const float net = v->madeUpDb - v->lostDb;
+                    g.setColour (net < -1.0f ? skc::rust : dimC);
                     g.setFont (skc::sans (8.0f));
-                    g.drawText ("made up " + juce::String (v->gainDb, 1) + " dB", juce::Rectangle<float> (14.0f, 33.0f, 62.0f, 10.0f), juce::Justification::centredLeft, false);
+                    g.drawText ("lost " + juce::String (v->lostDb, 1) + ", made up " + juce::String (v->madeUpDb, 1) + " dB",
+                                juce::Rectangle<float> (10.0f, 36.0f, 130.0f, 10.0f), juce::Justification::centred, false);
                 }
                 g.setColour (dimC);
                 g.setFont (skc::sans (8.0f));
@@ -939,7 +956,6 @@ CovenEditor::CovenEditor (CovenProcessor& p)
     wideCard (0, "I THE CARVE", "gives way where it is loud", art (0));
     dial (0, pDepth, "Depth", 46);
     row (0, pMaxCut);
-    toggle (0, pKeepLoud, "Keep loud");
     choices (0, pSpeed, 3);
 
     wideCard (0, "II THE LOW END", "who owns the lows", art (1));
@@ -956,13 +972,15 @@ CovenEditor::CovenEditor (CovenProcessor& p)
     choices (0, pPolarity, 3);
     note (0, "Auto flips a layer whose lows cancel the others'. Sub and Body are never flipped by Auto. Invert always flips.", 8);
 
-    wideCard (0, "V THE WEIGHT", "the stack's balance", art (4));
+    wideCard (0, "V THE SHAPE", "the role's sound, the balance", art (4));
+    shapeDial = dial (0, pRoleShape, "Role shape", 46);
     dial (0, pWeight, "Weight", 46);
-    note (0, "Over 50 % Sub and Body come forward, under it Air and Impact. The stack keeps its loudness.", 6);
 
-    wideCard (0, "VI THE OUT", "level of this layer", art (5));
+    wideCard (0, "VI THE OUT", "what it lost, what came back", art (5));
     dial (0, pOutput, "Output", 46);
-    note (0, "After the carve and the Weight make-up. The Master never changes the audio.", 5);
+    row (0, pMakeup, "Make-up");
+    toggle (0, pKeepLoud, "Keep loudness");
+    note (0, "The Master never changes the audio.", 2);
 
     finish();
 }
@@ -973,6 +991,7 @@ void CovenEditor::tick()
     dim (lowCutDial, juce::roundToInt (proc.getParam (pLowEnd)) == mManual);
     dim (shiftDial, juce::roundToInt (proc.getParam (pAlign)) == mManual);
     dim (rangeRow, juce::roundToInt (proc.getParam (pAlign)) == mAuto);
+    dim (shapeDial, roleHasShape (juce::roundToInt (proc.getParam (pRole))));
 }
 
 void CovenEditor::openSettings()

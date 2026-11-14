@@ -68,6 +68,14 @@ namespace cov
         float subDb = -120, subPostDb = -120, othersSubDb = -120;   // energy under 63 Hz
         float loudDb = -120, othersLoudDb = -120, sumLoudDb = -120;  // K-weighted (band estimate), dB
         float compDb = 0, weightDb = 0, gainDb = 0;
+        // Role Shape and the level account (dB; lost and made up are K-weighted estimates, positive = level)
+        float shapeDb[kBands] = {};     // the shape's EQ curve (target)
+        float shapeAmount = 0;          // 0..1 as it runs (0 = off)
+        float shapeGrDb = 0;            // the shape compressor's gain reduction now (dB, >= 0)
+        float shapeLostDb = 0, shapeCompLostDb = 0, shapeMkDb = 0;   // what the shape EQ / compressor take, what Keep Loudness gives back of the compressor's
+        float carveLostDb = 0, carveMadeDb = 0;   // what the carve and the low cut take, what Keep Loudness gives back of it
+        float makeupDb = 0;             // the Make-up parameter
+        float lostDb = 0, madeUpDb = 0; // carve + low cut + shape EQ + shape compressor; Keep Loudness (both) + Make-up
         uint8_t found = 0, still = 0;
 
         LayerView layer[kMaxLayers]; int nLayers = 0;

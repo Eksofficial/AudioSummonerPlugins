@@ -281,12 +281,14 @@ int main (int argc, char** argv)
     printf ("[transparent]\n");
     {
         // alone, defaults and every preset: bit exact (nobody visible: carve 0, no low cut, no shift);
-        // the presets with a Manual low cut keep it (it is the user's own filter)
+        // the presets with a Manual low cut keep it (it is the user's own filter), and the Role Shape
+        // (the presets set it; it is the layer's own EQ and compressor) is set to 0 here
         int pi = 0;
         for (const auto& pr : presets())
         {
             if (sk::presetValues (pr, kParams, kNumParams)[pLowEnd] == mManual) continue;
-            auto x = makeInst (&clean[LTail], sk::presetValues (pr, kParams, kNumParams));
+            auto pv = sk::presetValues (pr, kParams, kNumParams); pv[pRoleShape] = 0;
+            auto x = makeInst (&clean[LTail], pv);
             std::vector<Inst*> v { x.get() };
             runHost (v, n, fixedBlock (512));
             bool exact = true;
@@ -522,7 +524,7 @@ int main (int argc, char** argv)
     {
         StackOpts o = base; o.impactDelayMs = 3.0; o.tailSub = true;
         const auto s = makeStack (o);
-        auto full = [] (int k) { return withP ({ { pRole, (float) kRoleOf[k] }, { pDepth, 80 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pPolarity, mAuto }, { pWeight, 60 } }); };
+        auto full = [] (int k) { return withP ({ { pRole, (float) kRoleOf[k] }, { pDepth, 80 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pPolarity, mAuto }, { pWeight, 60 }, { pRoleShape, 70 }, { pMakeup, 1.5f } }); };
         std::vector<Sig> ref;
         {
             auto st = makeLayers (s, full);
@@ -578,7 +580,8 @@ int main (int argc, char** argv)
             if (r() % 40 == 0 && live.size() < 12)
             {
                 auto x = makeInst (&s[(size_t) (r() % kNL)], withP ({ { pRole, (float) (r() % kNumRoles) }, { pGroup, (float) (1 + r() % 2) }, { pDepth, (float) (r() % 101) },
-                                                                       { pLowEnd, (float) (r() % 3) }, { pAlign, (float) (r() % 3) }, { pPolarity, (float) (r() % 3) }, { pWeight, (float) (r() % 101) } }));
+                                                                       { pLowEnd, (float) (r() % 3) }, { pAlign, (float) (r() % 3) }, { pPolarity, (float) (r() % 3) }, { pWeight, (float) (r() % 101) },
+                                                                       { pRoleShape, (float) (r() % 2 ? r() % 101 : 0) }, { pMakeup, (float) ((int) (r() % 25) - 12) } }));
                 x->valid = r() % 5 != 0; x->posOffset = r() % 7 == 0 ? (long long) (r() % 100000) : 0;
                 live.push_back (std::move (x)); ++joins;
             }
@@ -590,6 +593,7 @@ int main (int argc, char** argv)
             for (size_t k : ord)
             {
                 Inst& x = *live[k];
+                if (r() % 60 == 0) { x.p[pRole] = (float) (r() % kNumRoles); x.p[pRoleShape] = (float) (r() % 101); }   // role and shape changes while it plays
                 x.d->setParams (x.p.data());
                 x.d->setPlayhead (transport + x.posOffset, x.valid);
                 for (int i = 0; i < B; ++i)
@@ -684,6 +688,130 @@ int main (int argc, char** argv)
     }
 
     //--------------------------------------------------------------------------
+    printf ("[role shape and make-up]\n");
+    {
+        // a layer alone (the shape is the layer's own EQ and compressor: it works without the others)
+        auto runAlone = [&] (const Layer& in, std::vector<float> p, View* vw = nullptr)
+        {
+            auto x = makeInst (&in, std::move (p));
+            std::vector<Inst*> v { x.get() };
+            runHost (v, (long long) in.L.size(), fixedBlock (512));
+            if (vw != nullptr) x->d->fillView (*vw);
+            Sig m (in.L.size());
+            for (size_t i = 0; i < m.size(); ++i) m[i] = 0.5 * (x->oL[i + 1024] + x->oR[i + 1024]);
+            return m;
+        };
+        auto mono = [] (const Layer& l) { Sig m (l.L.size()); for (size_t i = 0; i < m.size(); ++i) m[i] = 0.5 * (l.L[i] + l.R[i]); return m; };
+        auto peak = [] (const Sig& x, long a, long b) { double p = 0; for (long i = a; i < b; ++i) p = std::max (p, std::abs (x[(size_t) i])); return p; };
+        std::mt19937 rng (seed + 101); std::normal_distribution<double> g;
+        // SUB: the 50 Hz bursts with broadband hiss and a 300 Hz-10 kHz layer of junk on top
+        Layer sub = clean[LSub];
+        {
+            Bi h1 = hp (200, 0.7), h2 = hp (200, 0.7), k1 = hp (200, 0.7), k2 = hp (200, 0.7);
+            for (size_t i = 0; i < sub.L.size(); ++i) { const double a = 0.06 * g (rng), b = 0.06 * g (rng); sub.L[i] += h2.run (h1.run (a)); sub.R[i] += k2.run (k1.run (b)); }
+        }
+        const Sig subIn = mono (sub);
+        for (float amt : { 100.0f, 60.0f })
+        {
+            View v; const Sig o = runAlone (sub, withP ({ { pRole, rSub }, { pRoleShape, amt } }), &v);
+            const double hiD = db (bandE (o, from, to, 200, 20000)) - db (bandE (subIn, from, to, 200, 20000));
+            const double loD = db (bandE (o, from, to, 30, 80)) - db (bandE (subIn, from, to, 30, 80));
+            printf ("  sub %.0f %%: over 200 Hz %+.1f dB, 30-80 Hz %+.2f dB; compressor %.1f dB now, lost %.1f (EQ %.1f, comp %.1f), made up %.1f dB\n", amt, hiD, loD, v.shapeGrDb, v.lostDb, v.shapeLostDb, v.shapeCompLostDb, v.madeUpDb);
+            if (amt == 100.0f)
+            {
+                CHECK (hiD <= -20.0, "sub shape: over 200 Hz down 20 dB or more (%+.1f)", hiD);
+                CHECK (std::abs (loD) <= 1.0, "sub shape: the sub band within 1 dB (%+.2f)", loD);
+                CHECK (v.shapeCompLostDb > 0.5 && std::abs (v.shapeMkDb - v.shapeCompLostDb) < 0.2, "sub shape: the compressor's loss is made up (%.2f / %.2f)", v.shapeCompLostDb, v.shapeMkDb);
+                CHECK (v.lostDb > v.madeUpDb && v.shapeLostDb > 1.0, "sub shape: the account shows the EQ's loss (lost %.1f, made up %.1f)", v.lostDb, v.madeUpDb);
+            }
+            else CHECK (hiD < -6.0 && std::abs (loD) <= 1.0, "sub shape %.0f %%: in between (%+.1f / %+.2f)", amt, hiD, loD);
+        }
+        {   // Keep Loudness off: nothing made up, the compressor only brings the level down
+            View v; const Sig o = runAlone (sub, withP ({ { pRole, rSub }, { pRoleShape, 100 }, { pKeepLoud, 0 } }), &v);
+            const double loD = db (bandE (o, from, to, 30, 80)) - db (bandE (subIn, from, to, 30, 80));
+            printf ("  sub, Keep Loudness off: 30-80 Hz %+.2f dB, made up %.2f dB\n", loD, v.madeUpDb);
+            CHECK (v.madeUpDb == 0.0f && loD < -1.0, "keep loudness off: not made up (%+.2f)", loD);
+        }
+        // AIR: the air layer with the tail's mids under it
+        Layer air = clean[LAir];
+        for (size_t i = 0; i < air.L.size(); ++i) { air.L[i] += clean[LTail].L[i]; air.R[i] += clean[LTail].R[i]; }
+        {
+            const Sig in = mono (air);
+            View v; const Sig o = runAlone (air, withP ({ { pRole, rAir }, { pRoleShape, 100 } }), &v);
+            const double loD = db (bandE (o, from, to, 0, 2000)) - db (bandE (in, from, to, 0, 2000));
+            const double hiD = db (bandE (o, from, to, 7000, 20000)) - db (bandE (in, from, to, 7000, 20000));
+            printf ("  air: under 2 kHz %+.1f dB, 7-20 kHz %+.2f dB; lost %.1f, made up %.1f dB\n", loD, hiD, v.lostDb, v.madeUpDb);
+            CHECK (loD <= -20.0, "air shape: under 2 kHz down 20 dB or more (%+.1f)", loD);
+            CHECK (std::abs (hiD) <= 1.5, "air shape: the air kept within 1.5 dB (%+.2f)", hiD);
+        }
+        // IMPACT: its transient peak stays, the body after the hit comes down
+        {
+            const Sig in = mono (clean[LImpact]);
+            for (float amt : { 100.0f, 70.0f })
+            {
+                View v; const Sig o = runAlone (clean[LImpact], withP ({ { pRole, rImpact }, { pRoleShape, amt } }), &v);
+                double worst = 0, body = 0, bodyIn = 0; int nh = 0;
+                for (double t0 = 0.5 + 2 * 1.5; t0 < 12.0 - 1.2; t0 += 1.5)
+                {
+                    const long a = (long) (t0 * SR), b = a + (long) (0.010 * SR);
+                    worst = std::max (worst, std::abs (20.0 * std::log10 (peak (o, a, b) / peak (in, a, b))));
+                    for (long i = a + (long) (0.06 * SR); i < a + (long) (0.25 * SR); ++i) { body += o[(size_t) i] * o[(size_t) i]; bodyIn += in[(size_t) i] * in[(size_t) i]; }
+                    ++nh;
+                }
+                const double sb = db (bandE (o, from, to, 0, 40)) - db (bandE (in, from, to, 0, 40));
+                printf ("  impact %.0f %%: transient peak within %.2f dB over %d hits, body after the hit %+.1f dB, under 40 Hz %+.1f dB\n", amt, worst, nh, db (body) - db (bodyIn), sb);
+                CHECK (worst <= 1.5, "impact shape %.0f %%: transient peak within 1.5 dB (%.2f)", amt, worst);
+                if (amt == 100.0f) CHECK (db (body) - db (bodyIn) < -1.0, "impact shape: the body after the hit comes down (%+.1f)", db (body) - db (bodyIn));
+            }
+        }
+        // the other roles: finite, bounded; Custom and Master have no shape (bit exact)
+        for (int role : { rBody, rTail, rTexture, rCustom, rMaster })
+        {
+            auto x = makeInst (&clean[LTail], withP ({ { pRole, (float) role }, { pRoleShape, 100 } }));
+            std::vector<Inst*> v { x.get() };
+            runHost (v, n, fixedBlock (512));
+            const double d = db (bandE (mono (clean[LTail]), from, to, 0, 120)) - db (bandE (Sig ([&] { Sig m ((size_t) n); for (long long i = 0; i < n; ++i) m[(size_t) i] = 0.5 * (x->oL[(size_t) (i + 1024)] + x->oR[(size_t) (i + 1024)]); return m; }()), from, to, 0, 120));
+            bool exact = true; for (long long i = 0; i < n; ++i) if (x->oL[(size_t) (i + 1024)] != clean[LTail].L[(size_t) i]) { exact = false; break; }
+            printf ("  %s shape 100 %% on the tail layer: under 120 Hz %+.1f dB%s\n", kRoles[role].name, -d, exact ? " (bit exact)" : "");
+            CHECK (finite (*x), "%s shape finite", kRoles[role].name);
+            if (role == rCustom || role == rMaster) CHECK (exact, "%s: no shape, bit exact", kRoles[role].name);
+            if (role == rTail) CHECK (-d < -5.0, "tail shape: the lows go (%+.1f)", -d);
+        }
+        // MAKE-UP adds exactly its dB (alone, everything else off)
+        for (float mk : { 6.0f, -3.5f, 12.0f })
+        {
+            auto x = makeInst (&clean[LTail], withP ({ { pMakeup, mk } }));
+            std::vector<Inst*> v { x.get() };
+            runHost (v, n, fixedBlock (512));
+            const double k = std::pow (10.0, mk / 20.0); double err = 0;
+            for (long long i = (long long) (0.5 * SR); i < n; ++i) err = std::max (err, std::abs (x->oL[(size_t) (i + 1024)] - k * clean[LTail].L[(size_t) i]));
+            x->d->fillView (x->view);
+            printf ("  make-up %+.1f dB: max error %.2g, made up %.1f dB\n", mk, err, x->view.madeUpDb);
+            CHECK (err < 1e-9 && std::abs (x->view.madeUpDb - mk) < 1e-4, "make-up %+.1f dB exact (%.2g)", mk, err);
+        }
+        // Role Shape and Make-up back to 0 while it plays: bit exact again
+        {
+            auto x = makeInst (&clean[LTail], withP ({ { pRole, rTail }, { pRoleShape, 80 }, { pMakeup, 4 } }));
+            std::vector<Inst*> v { x.get() };
+            const long long half = n / 2;
+            x->oL.assign ((size_t) (n + 1024), 0.0); x->oR.assign ((size_t) (n + 1024), 0.0);
+            double o[8]; bool exact = true;
+            for (long long t = 0; t < n + 1024; ++t)
+            {
+                if (t % 512 == 0) { if (t >= half) { x->p[pRoleShape] = 0; x->p[pMakeup] = 0; } x->d->setParams (x->p.data()); x->d->setPlayhead (t, true); }
+                double in[8] = {}; if (t < n) { in[0] = clean[LTail].L[(size_t) t]; in[1] = clean[LTail].R[(size_t) t]; }
+                x->d->processMulti (in, 2, o);
+                if (t >= half + (long long) (0.5 * SR) + 1024 && o[0] != clean[LTail].L[(size_t) (t - 1024)]) exact = false;
+            }
+            CHECK (exact, "shape and make-up back to 0: bit exact again");
+        }
+        // the role presets set a Role Shape
+        int withShape = 0; for (const auto& pr : presets()) withShape += sk::presetValues (pr, kParams, kNumParams)[pRoleShape] >= 60.0f;
+        printf ("  %d presets set a Role Shape of 60 %% or more\n", withShape);
+        CHECK (withShape >= 16, "presets with a Role Shape (%d)", withShape);
+    }
+
+    //--------------------------------------------------------------------------
     printf ("[presets, rates, layouts]\n");
     {
         for (double sr : { 44100.0, 96000.0 })
@@ -728,14 +856,14 @@ int main (int argc, char** argv)
     //--------------------------------------------------------------------------
     printf ("[cpu]\n");
     {
-        auto full = [] (int k) { return withP ({ { pRole, (float) kRoleOf[k] }, { pDepth, 100 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pPolarity, mAuto }, { pWeight, 70 } }); };
+        auto full = [] (int k) { return withP ({ { pRole, (float) kRoleOf[k] }, { pDepth, 100 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pPolarity, mAuto }, { pWeight, 70 }, { pRoleShape, 100 }, { pMakeup, 2 } }); };
         auto st = makeLayers (clean, full);
         const auto t0 = std::chrono::steady_clock::now();
         runHost (st.xs, n, fixedBlock (512));
         const double sec = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
         const double pct = 100.0 * sec / (n / SR) / kNL;
         printf ("  %.2f %% of one core per instance (stereo 48 kHz, 5 layers, every module on)\n", pct);
-        CHECK (pct < 6.0, "CPU under 6 %% (%.2f)", pct);
+        CHECK (pct < 4.0, "CPU under 4 %% (%.2f)", pct);
     }
 
     printf ("%d checks, %d failed\n", checks, fails);

@@ -70,7 +70,7 @@ namespace vslaudit
             env = env * std::exp (-1.0 / (0.35 * SR)) + std::abs (v[(size_t) i]) * 0.02;
             tail[(size_t) i] = rl.run (rn.bip()) * env;
         }
-        for (int i = 0; i < N; ++i) v[(size_t) i] += tail[(size_t) i] * 0.9 + (i > D ? 0 : 0);
+        for (int i = 0; i < N; ++i) v[(size_t) i] += tail[(size_t) i] * 0.4 + (i > D ? 0 : 0);
         normalise (v, -18.0); return v;
     }
 
@@ -181,17 +181,24 @@ namespace vslaudit
         std::sort (l.begin(), l.end()); return l[(size_t) (l.size() * 0.95)] - l[(size_t) (l.size() * 0.10)];
     }
 
-    struct Ref { double p[kBands]; double rms, peak, crest, range; };
+    // attack and tail: fast (2 ms) against slow (60 ms) envelope in dB; P95 = how hard the fronts stick out, P20 = how far the tails sit down
+    inline void envShape (const std::vector<double>& x, double& tr, double& tl)
+    {
+        std::vector<double> d; double f = 0, sl = 0; const double af = 1 - std::exp (-1.0 / (0.002 * SR)), as = 1 - std::exp (-1.0 / (0.06 * SR));
+        for (size_t i = 0; i < x.size(); ++i) { const double e = x[i] * x[i]; f += af * (e - f); sl += as * (e - sl); if (i >= (size_t) kWarm && i % 24 == 0) d.push_back (10 * std::log10 ((f + 1e-12) / (sl + 1e-12))); }
+        std::sort (d.begin(), d.end()); tr = d[(size_t) (d.size() * 0.95)]; tl = d[(size_t) (d.size() * 0.20)];
+    }
+    struct Ref { double p[kBands]; double rms, peak, crest, range, tr, tl; };
     inline const Ref& ref (int sig)
     {
         static Ref r[kSig]; static bool done = false;
-        if (! done) { for (int s = 0; s < kSig; ++s) { const auto& x = signals()[(size_t) s]; bandPower (x, r[s].p); r[s].rms = rmsOf (x); r[s].peak = peakOf (x); r[s].crest = dB (r[s].peak / r[s].rms); r[s].range = rangeOf (x); } done = true; }
+        if (! done) { for (int s = 0; s < kSig; ++s) { const auto& x = signals()[(size_t) s]; bandPower (x, r[s].p); r[s].rms = rmsOf (x); r[s].peak = peakOf (x); r[s].crest = dB (r[s].peak / r[s].rms); r[s].range = rangeOf (x); envShape (x, r[s].tr, r[s].tl); } done = true; }
         return r[sig];
     }
 
     struct Feat
     {
-        double loud[kSig] = {}, peakDb[kSig] = {}, crest[kSig] = {}, range[kSig] = {};   // dB change (loud), dBFS (peak), dB change
+        double loud[kSig] = {}, peakDb[kSig] = {}, crest[kSig] = {}, range[kSig] = {}, tr[kSig] = {}, tl[kSig] = {};   // dB change (loud), dBFS (peak), dB change
         double shape[kSig][kBands] = {};   // dB change per band with the overall level change removed, clamped
         bool bad = false, silent = false;
     };
@@ -208,7 +215,7 @@ namespace vslaudit
             const Ref& r = ref (s); double pw[kBands]; bandPower (y, pw);
             const double rms = rmsOf (y);
             if (rms < 1e-5) f.silent = true;
-            f.loud[s] = dB (rms / r.rms); f.peakDb[s] = dB (peakOf (y)); f.crest[s] = dB (peakOf (y) / std::max (rms, 1e-9)) - r.crest; f.range[s] = rangeOf (y) - r.range;
+            f.loud[s] = dB (rms / r.rms); f.peakDb[s] = dB (peakOf (y)); f.crest[s] = dB (peakOf (y) / std::max (rms, 1e-9)) - r.crest; f.range[s] = rangeOf (y) - r.range; { double a, b; envShape (y, a, b); f.tr[s] = a - r.tr; f.tl[s] = b - r.tl; }
             double tin = 0, tout = 0; for (int b = 0; b < kBands; ++b) { tin += r.p[b]; tout += pw[b]; }
             const double floorP = tin * 1e-7;
             for (int b = 0; b < kBands; ++b)
@@ -229,7 +236,7 @@ namespace vslaudit
         for (int i = 0; i < kSig; ++i)
         {
             for (int k = 0; k < kBands; ++k) { const double d = a.shape[i][k] - b.shape[i][k]; s += d * d; ++n; }
-            const double dc = a.crest[i] - b.crest[i], dr = a.range[i] - b.range[i]; s += 2 * dc * dc + 2 * dr * dr; n += 4;
+            const double dc = a.crest[i] - b.crest[i], dr = a.range[i] - b.range[i]; const double dt = a.tr[i] - b.tr[i], dl = a.tl[i] - b.tl[i]; s += 2 * dc * dc + 2 * dr * dr + 2 * dt * dt + 2 * dl * dl; n += 8;
         }
         return std::sqrt (s / n);
     }
@@ -240,8 +247,29 @@ namespace vslaudit
         for (int i = 0; i < kSig; ++i)
         {
             for (int k = 0; k < kBands; ++k) { s += a.shape[i][k] * a.shape[i][k]; ++n; }
-            s += 2 * a.crest[i] * a.crest[i] + 2 * a.range[i] * a.range[i]; n += 4;
+            s += 2 * a.crest[i] * a.crest[i] + 2 * a.range[i] * a.range[i] + 2 * a.tr[i] * a.tr[i] + 2 * a.tl[i] * a.tl[i]; n += 8;
         }
         return std::sqrt (s / n);
     }
+
+    // --- which signals a preset is judged on, and how much louder than the input it is meant to be
+    inline bool startsWith (const char* n, const char* p) { return std::string (n).rfind (p, 0) == 0; }
+    inline int targetMask (const char* n)   // bit s = signals()[s]; drums 1, bass 2, vocal 4, mix 8
+    {
+        if (startsWith (n, "Drums:")) return 1;
+        if (startsWith (n, "Bass:")) return 2;
+        if (startsWith (n, "Vocals:")) return 4;
+        if (startsWith (n, "Guitars:") || startsWith (n, "Keys:")) return 4 | 8;
+        return 1 | 4 | 8;
+    }
+    inline double targetLoud (const char* n)
+    {
+        const std::string s (n);
+        if (s == "Vocals: Loud Voice" || s == "Guitars: Loud Solo" || s == "Quicksilver: Slam" || s == "Sound Design: Squashed Sea") return 3.0;
+        if (s == "Master: Loud Safe" || s == "Storm: Overflow" || s == "Drums: Parallel Smash") return 2.0;
+        if (s == "Master: Gentle Lift" || s == "Storm: Whiplash" || s == "Mix Bus: Parallel Squeeze") return 1.0;
+        return 0.0;
+    }
+    inline double meanLoud (const Feat& f, int mask) { double s = 0; int n = 0; for (int i = 0; i < kSig; ++i) if (mask >> i & 1) { s += f.loud[i]; ++n; } return s / n; }
+    inline double maxPeak (const Feat& f) { double p = -99; for (int i = 0; i < kSig; ++i) p = std::max (p, f.peakDb[i]); return p; }
 }

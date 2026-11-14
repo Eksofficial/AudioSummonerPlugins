@@ -208,7 +208,7 @@ static Run render (Dsp& d, const std::vector<const Sig*>& in, const std::vector<
 // a scan pass then the transport stops (one block with no position)
 static void scanPass (Dsp& d, const Sig& x, std::vector<float> p, int block = 512, uint32_t seed = 0)
 {
-    p[pMode] = 1; p[pScan] = 1;
+    p[pMode] = kModeScanned; p[pScan] = 1;
     render (d, { &x, &x }, p, 2, block, 0, true, 0, seed);
     Sig z (64, 0.0);
     render (d, { &z, &z }, p, 2, 64, 0, false, 0);
@@ -297,7 +297,7 @@ int main (int argc, char** argv)
         auto d = std::make_unique<Dsp>(); d->prepare (SR);
         auto p = with ({ { pLevel, 0 }, { pRide, 0 } });
         scanPass (*d, tk.x, p);
-        p[pMode] = 1;
+        p[pMode] = kModeScanned;
         Run r = render (*d, { &tk.x, &tk.x }, p, 2, 512, 0, true);
         const int lat = d->getLatencySamples(); long bad = 0;
         for (long i = 0; i < n; ++i) if (r.out[0][(size_t) (i + lat)] != tk.x[(size_t) i]) ++bad;
@@ -340,7 +340,7 @@ int main (int argc, char** argv)
             CHECK (std::abs (l.start - (t.cores.front().first - (long) (0.03 * SR))) < (long) (0.08 * SR), "line %d start off by %.0f ms", i + 1, 1000.0 * (l.start - t.cores.front().first) / SR);
             CHECK ((l.type == ltWhisper) == (t.kind == 1), "line %d type", i + 1);
         }
-        p[pMode] = 1;
+        p[pMode] = kModeScanned;
         Run r = render (*d, { &tk.x, &tk.x }, p, 2, 512, 0, true);
         const int lat = d->getLatencySamples();
         const auto o = lineOutLoud (tk, std::vector<const Sig*> { &r.out[0], &r.out[1] }, lat);
@@ -376,7 +376,7 @@ int main (int argc, char** argv)
             auto d = std::make_unique<Dsp>(); d->prepare (SR);
             auto p = with ({ { pKeep, keep }, { pMaxBoost, 24 }, { pMaxCut, 24 } });
             scanPass (*d, tk.x, p);
-            p[pMode] = 1;
+            p[pMode] = kModeScanned;
             Run r = render (*d, { &tk.x, &tk.x }, p, 2, 512, 0, true);
             const auto o = lineOutLoud (tk, std::vector<const Sig*> { &r.out[0], &r.out[1] }, d->getLatencySamples());
             printf ("  keep %3.0f %%:", keep); for (double v : o) printf (" %.1f", v); printf ("\n");
@@ -489,7 +489,7 @@ int main (int argc, char** argv)
         auto d = std::make_unique<Dsp>(); d->prepare (SR);
         auto p = defaults();
         scanPass (*d, tk.x, p, 333, 7);
-        p[pMode] = 1;
+        p[pMode] = kModeScanned;
         const int lat = d->getLatencySamples();
         Run a = render (*d, { &tk.x, &tk.x }, p, 2, 512, 0, true);
         Run b = render (*d, { &tk.x, &tk.x }, p, 2, 2048, 0, true, -1, 12345);   // random blocks 1..2048, after a jump back to 0
@@ -551,7 +551,7 @@ int main (int argc, char** argv)
         auto d = std::make_unique<Dsp>(); d->prepare (SR);
         auto p = defaults();
         scanPass (*d, tk.x, p);
-        p[pMode] = 1;
+        p[pMode] = kModeScanned;
         Run a = render (*d, { &tk.x, &tk.x }, p, 2, 512, 0, true);
         std::vector<std::vector<float>> in (2, std::vector<float> ((size_t) n)), out;
         for (long i = 0; i < n; ++i) in[0][(size_t) i] = in[1][(size_t) i] = (float) tk.x[(size_t) i];
@@ -638,7 +638,7 @@ int main (int argc, char** argv)
         std::vector<LineSpec> sp = { { -28, 0, 21 }, { -26, 0, 22 }, { -46, 0, 23 }, { -27, 0, 24 }, { -12, 0, 25 }, { -25, 0, 26 }, { -29, 0, 27 } };
         const Take tv = makeTake (sp, false);
         auto d = std::make_unique<Dsp>(); d->prepare (SR);
-        auto p = with ({ { pMaxCut, 6 }, { pMode, 1 } });
+        auto p = with ({ { pMaxCut, 6 }, { pMode, (float) kModeScanned } });
         scanPass (*d, tv.x, p);
         d->setParams (p.data());
         Sig z (480, 0.0); render (*d, { &z, &z }, p, 2, 480, 0, false, 0);
@@ -667,7 +667,7 @@ int main (int argc, char** argv)
         // noise lifts in pauses (Pause lift 12, a loud room) -> fix -> ALL EVEN
         const Take tn = makeTake ({ { -36, 0, 31 }, { -35, 0, 32 }, { -37, 0, 33 }, { -36, 0, 34 } }, false, -54.0);
         auto dn = std::make_unique<Dsp>(); dn->prepare (SR);
-        auto pn = with ({ { pPauseLift, 12 }, { pMode, 1 } });
+        auto pn = with ({ { pPauseLift, 12 }, { pMode, (float) kModeScanned } });
         scanPass (*dn, tn.x, pn); dn->setParams (pn.data()); render (*dn, { &z, &z }, pn, 2, 480, 0, false, 0);
         VerdictKeeper kn; dn->fillView (*v);
         for (int t = 0; t < 30; ++t) vd = kn.update (*v, pn.data(), 0.1);
@@ -696,6 +696,156 @@ int main (int argc, char** argv)
     }
 
     //--------------------------------------------------------------------------
+    printf ("[Auto (default): learns while it plays, replays exactly, learns edits again]\n");
+    {
+        auto p = defaults();
+        CHECK ((int) p[pMode] == kModeAuto, "default mode is not Auto");
+        auto stop = [] (Dsp& d, const std::vector<float>& pp) { Sig z (64, 0.0); render (d, { &z, &z }, pp, 2, 64, 0, false, 0); };
+        // a Scanned playback of a saved map: what the map says, exactly
+        auto scannedRef = [&] (const std::string& st, const Sig& x) { auto e = std::make_unique<Dsp>(); e->prepare (SR); e->loadExtra (st); auto q = p; q[pMode] = kModeScanned; e->setParams (q.data()); return render (*e, { &x, &x }, q, 2, 512, 0, true); };
+        auto diffCount = [] (const Run& a, const Run& b, long from, long to) { long c = 0; for (long i = from; i < to; ++i) if (a.out[0][(size_t) i] != b.out[0][(size_t) i] || a.out[1][(size_t) i] != b.out[1][(size_t) i]) ++c; return c; };
+        auto staleOf = [] (Dsp& d) { auto v = std::make_unique<View>(); d.fillView (*v); return v->staleCount; };
+        auto d = std::make_unique<Dsp>(); d->prepare (SR);
+        const int lat = d->getLatencySamples();
+
+        // pass 1: the transport plays: it levels live (the same as Live), and learns every line
+        Run a1 = render (*d, { &tk.x, &tk.x }, p, 2, 512, 0, true);
+        auto dl = std::make_unique<Dsp>(); dl->prepare (SR);
+        auto pl = p; pl[pMode] = kModeLive;
+        Run l1 = render (*dl, { &tk.x, &tk.x }, pl, 2, 512, 0, true);
+        const long d1 = diffCount (a1, l1, 0, n + lat);
+        int prints = 0; for (int i = 0; i < d->map().nFrames; ++i) if (d->map().lev[(size_t) i] != 0) ++prints;
+        stop (*d, p);
+        printf ("  pass 1: %ld samples differ from Live; learned %d lines (%d of %d frames printed), %d stretch\n", d1, d->map().n, prints, d->map().nFrames, d->map().nCover);
+        CHECK (d1 == 0, "pass 1 is not the live levelling (%ld differ)", d1);
+        CHECK (d->map().n == (int) tk.lines.size() && prints == d->map().nFrames && d->map().nCover == 1, "pass 1 learned %d lines", d->map().n);
+        const std::string s1 = d->saveExtra();
+
+        // pass 2 (a replay from the start): the learned map, exactly
+        Run a2 = render (*d, { &tk.x, &tk.x }, p, 2, 512, 0, true, -1, 4242);   // random blocks too
+        stop (*d, p);
+        Run r2 = scannedRef (s1, tk.x);
+        const long d2 = diffCount (a2, r2, lat, n + lat);
+        const auto o2 = lineOutLoud (tk, std::vector<const Sig*> { &a2.out[0], &a2.out[1] }, lat);
+        std::vector<double> o2N; for (int i : kNormal) o2N.push_back (o2[(size_t) i]);
+        printf ("  pass 2: %ld of %ld samples differ from the map's playback; map unchanged %s; dropped %u; normal std %.2f dB\n", d2, n, d->saveExtra() == s1 ? "yes" : "NO", staleOf (*d), stdOf (o2N));
+        CHECK (d2 == 0, "pass 2 is not the map (%ld differ)", d2);
+        CHECK (d->saveExtra() == s1 && staleOf (*d) == 0, "same audio changed the map");
+        CHECK (stdOf (o2N) <= 1.0, "pass 2 spread %.2f", stdOf (o2N));
+        // a third straight pass: the same again
+        Run a3 = render (*d, { &tk.x, &tk.x }, p, 2, 512, 0, true);
+        CHECK (diffCount (a3, a2, lat, n + lat) == 0, "pass 3 differs from pass 2");
+        stop (*d, p);
+
+        // the audio changes: line 4 gets +6 dB of clip gain, the shout (line 6) moves 0.4 s later
+        Sig x3 = tk.x;
+        { const auto& L = tk.lines[3]; for (long i = L.a; i < L.b; ++i) x3[(size_t) i] = (double) (float) (tk.noise[(size_t) i] + 2.0 * (tk.x[(size_t) i] - tk.noise[(size_t) i])); }
+        const long mv = (long) (0.4 * SR);
+        {
+            const auto& L = tk.lines[5];
+            for (long i = L.a; i < L.b + mv; ++i) x3[(size_t) i] = tk.noise[(size_t) i];
+            for (long i = L.a; i < L.b; ++i) x3[(size_t) (i + mv)] = (double) (float) (tk.noise[(size_t) (i + mv)] + tk.x[(size_t) i] - tk.noise[(size_t) i]);
+        }
+        Take t3 = tk; t3.x = x3; t3.lines[5].a += mv; t3.lines[5].b += mv;
+        std::vector<uint32_t> oldIds; for (int i = 0; i < d->map().n; ++i) oldIds.push_back (d->map().lines[(size_t) i].id);
+        const float oldL4 = d->map().lines[3].L; const int64_t oldS6 = d->map().lines[5].start;
+        Run a4 = render (*d, { &x3, &x3 }, p, 2, 512, 0, true);
+        const uint32_t dropped = staleOf (*d);
+        stop (*d, p);
+        auto dl3 = std::make_unique<Dsp>(); dl3->prepare (SR);
+        Run l3 = render (*dl3, { &x3, &x3 }, pl, 2, 512, 0, true);
+        Run r3 = scannedRef (s1, x3);   // what the OLD map would have done
+        const auto oA = lineOutLoud (t3, std::vector<const Sig*> { &a4.out[0], &a4.out[1] }, lat);
+        const auto oL = lineOutLoud (t3, std::vector<const Sig*> { &l3.out[0], &l3.out[1] }, lat);
+        const auto oM = lineOutLoud (t3, std::vector<const Sig*> { &r3.out[0], &r3.out[1] }, lat);
+        printf ("  edited audio: dropped %u map lines; line 4 out %.1f (live %.1f, the old map would give %.1f); shout out %.1f (live %.1f, old map %.1f)\n",
+                dropped, oA[3], oL[3], oM[3], oA[5], oL[5], oM[5]);
+        CHECK (dropped == 2, "dropped %u lines (want 2)", dropped);
+        CHECK (std::abs (oA[3] - oL[3]) <= 1.0 && std::abs (oA[5] - oL[5]) <= 1.5, "edited lines not ridden live");
+        // the untouched lines still play the map exactly
+        long dU = 0, cU = 0;
+        for (int k : { 0, 1, 2, 4, 6, 7 }) for (auto& c : tk.lines[(size_t) k].cores) for (long i = c.first; i < c.second; ++i) { ++cU; if (a4.out[0][(size_t) (i + lat)] != r3.out[0][(size_t) (i + lat)]) ++dU; }
+        printf ("  untouched lines: %ld of %ld samples differ from the map\n", dU, cU);
+        CHECK (dU == 0, "untouched lines left the map (%ld)", dU);
+        int kept = 0; for (int i = 0; i < d->map().n; ++i) for (uint32_t id : oldIds) if (d->map().lines[(size_t) i].id == id) ++kept;
+        const MapLine& n4 = d->map().lines[3]; const MapLine& n6 = d->map().lines[5];
+        printf ("  learned again: line 4 L %.1f -> %.1f, shout start %+.3f s; %d lines, %d kept\n", oldL4, n4.L, (n6.start - oldS6) / SR, d->map().n, kept);
+        CHECK (d->map().n == 8 && kept == 6 && std::abs (n4.L - (oldL4 + 6.0f)) < 0.6f && std::abs ((double) (n6.start - oldS6) - mv) < 0.08 * SR, "re-learned map wrong");
+        // and the next pass of the edited audio is exact again
+        const std::string s3 = d->saveExtra();
+        Run a5 = render (*d, { &x3, &x3 }, p, 2, 512, 0, true);
+        stop (*d, p);
+        Run r5 = scannedRef (s3, x3);
+        const long d5 = diffCount (a5, r5, lat, n + lat);
+        printf ("  next pass of the edited audio: %ld samples differ from its map\n", d5);
+        CHECK (d5 == 0 && d->saveExtra() == s3, "after re-learning: %ld differ", d5);
+
+        // a loop (4 .. 12 s, four times): from the second time round, every loop is the same, and the map's
+        auto dq = std::make_unique<Dsp>(); dq->prepare (SR);
+        const long A = (long) (4.0 * SR), B = (long) (12.0 * SR);
+        Sig part (tk.x.begin() + A, tk.x.begin() + B);
+        std::vector<Run> loops;
+        for (int k = 0; k < 4; ++k) loops.push_back (render (*dq, { &part, &part }, p, 2, 480, A, true, 0));
+        long dL = 0; for (long i = lat; i < (long) part.size(); ++i) if (loops[2].out[0][(size_t) i] != loops[3].out[0][(size_t) i] || loops[1].out[0][(size_t) i] != loops[3].out[0][(size_t) i]) ++dL;
+        long dLL = 0; for (long i = lat; i < (long) part.size(); ++i) if (loops[0].out[0][(size_t) i] != loops[1].out[0][(size_t) i]) ++dLL;
+        printf ("  loop 4-12 s x4: loops 2-4 differ in %ld samples (loop 1, live, differs from loop 2 in %ld); %d lines learned\n", dL, dLL, dq->map().n);
+        CHECK (dL == 0 && dLL > 0, "loops not repeatable (%ld)", dL);
+
+        // transport chaos: 60 random jumps and plays (random blocks), then two straight passes: the second is the map
+        auto dj = std::make_unique<Dsp>(); dj->prepare (SR);
+        std::mt19937 jr (77);
+        bool fin = true; double pk = 0;
+        for (int k = 0; k < 60; ++k)
+        {
+            const long a = (long) (jr() % (uint32_t) n), len = (long) (0.05 * SR) + (long) (jr() % (uint32_t) (4.0 * SR));
+            const long b = std::min (n, a + len);
+            Sig seg (tk.x.begin() + a, tk.x.begin() + b);
+            Run j = render (*dj, { &seg, &seg }, p, 2, 1 + (int) (jr() % 1024), a, (jr() % 5) != 0, 0, jr() | 1);
+            fin = fin && finiteAll (j.out); pk = std::max (pk, peakOf (j.out));
+        }
+        const MapData& mj = dj->map();
+        bool sane = mj.n <= kMaxLines; int sumNf = 0;
+        for (int i = 0; i < mj.n; ++i)
+        {
+            sumNf += mj.lines[(size_t) i].nf;
+            if (i > 0 && mj.lines[(size_t) i].start < mj.lines[(size_t) i - 1].start + mj.lines[(size_t) i - 1].len) sane = false;
+        }
+        for (int i = 0; i < mj.nCover; ++i) if (mj.cover[i][1] <= mj.cover[i][0] || (i > 0 && mj.cover[i][0] <= mj.cover[i - 1][1])) sane = false;
+        int cutAfterChaos = 0; for (int i = 0; i < mj.n; ++i) if (mj.lines[(size_t) i].flags & lfCut) ++cutAfterChaos;
+        render (*dj, { &tk.x, &tk.x }, p, 2, 512, 0, true); stop (*dj, p);
+        int cutLeft = 0; for (int i = 0; i < mj.n; ++i) if (mj.lines[(size_t) i].flags & lfCut) ++cutLeft;
+        const std::string sj = dj->saveExtra();
+        Run aj = render (*dj, { &tk.x, &tk.x }, p, 2, 512, 0, true); stop (*dj, p);
+        Run rj = scannedRef (sj, tk.x);
+        const long dJ = diffCount (aj, rj, lat, n + lat);
+        printf ("  60 random jumps: finite %s, peak %.1f dBFS, map sane %s (%d lines, %d heard in part); after a straight pass %d in part, next pass differs from the map in %ld samples\n",
+                fin ? "yes" : "NO", db (pk), sane ? "yes" : "NO", mj.n, cutAfterChaos, cutLeft, dJ);
+        CHECK (fin && pk <= std::pow (10.0, -1.0 / 20.0) * 1.001 && sane && sumNf == mj.nFrames, "jumps: unsafe");
+        CHECK (cutLeft == 0 && dJ == 0, "after jumps: %d partial lines, %ld differ", cutLeft, dJ);
+
+        // Line gap changed: the lines are learned again on the next pass, then exact
+        auto pg = p; pg[pLineGap] = 0.4f;
+        d->setParams (pg.data());
+        int rel = 0; for (int i = 0; i < d->map().n; ++i) if (d->map().lines[(size_t) i].flags & lfRelearn) ++rel;
+        render (*d, { &x3, &x3 }, pg, 2, 512, 0, true); stop (*d, pg);
+        int relLeft = 0; for (int i = 0; i < d->map().n; ++i) if (d->map().lines[(size_t) i].flags & lfRelearn) ++relLeft;
+        const std::string sg = d->saveExtra();
+        Run ag = render (*d, { &x3, &x3 }, pg, 2, 512, 0, true); stop (*d, pg);
+        auto eg = std::make_unique<Dsp>(); eg->prepare (SR); eg->loadExtra (sg); auto qg = pg; qg[pMode] = kModeScanned; eg->setParams (qg.data());
+        Run rg = render (*eg, { &x3, &x3 }, qg, 2, 512, 0, true);
+        const long dG = diffCount (ag, rg, lat, n + lat);
+        printf ("  Line gap 0.6 -> 0.4 s: %d lines marked, %d left after a pass (%d lines); next pass differs in %ld\n", rel, relLeft, d->map().n, dG);
+        CHECK (rel == 8 && relLeft == 0 && dG == 0, "line gap relearn");
+
+        // no transport (or Live): nothing is learned
+        auto dn = std::make_unique<Dsp>(); dn->prepare (SR);
+        render (*dn, { &tk.x, &tk.x }, p, 2, 512, 0, false);
+        auto dln = std::make_unique<Dsp>(); dln->prepare (SR);
+        render (*dln, { &tk.x, &tk.x }, pl, 2, 512, 0, true); stop (*dln, pl);
+        CHECK (dn->map().n == 0 && dln->map().n == 0, "learned without a transport or in Live");
+    }
+
+    //--------------------------------------------------------------------------
     printf ("[presets, 44.1 / 96 kHz, parameter jumps]\n");
     {
         int bad = 0;
@@ -704,7 +854,7 @@ int main (int argc, char** argv)
             auto p = sk::presetValues (presets()[k], kParams, kNumParams);
             auto d = std::make_unique<Dsp>(); d->prepare (SR);
             scanPass (*d, tk.x, p);
-            p[pMode] = 1;
+            p[pMode] = kModeScanned;
             Run r = render (*d, { &tk.x, &tk.x }, p, 2, 512, 0, true);
             if (! finiteAll (r.out) || peakOf (r.out) > 0.9 || d->map().n < 6) { ++bad; printf ("  preset %s: peak %.2f, %d lines\n", presets()[k].name, peakOf (r.out), d->map().n); }
         }
