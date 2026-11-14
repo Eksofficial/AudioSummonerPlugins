@@ -1,0 +1,156 @@
+#pragma once
+
+// Herald parameter table, specs, characters, presets and help.
+// A dialogue rider for game and film voice-over: it levels the RECORDING (mic distance, gain,
+// takes) line by line, not the ACTING. See docs/HERALD.md.
+
+#include "SkParams.h"
+#include <algorithm>
+#include <cmath>
+
+namespace hrl
+{
+    enum ParamIndex
+    {
+        // the target
+        pTarget, pSpec, pCharacter,
+        // the performance and the ride
+        pKeep, pLevel, pRide, pRideRange,
+        // the limits
+        pMaxBoost, pMaxCut, pPauseLift,
+        // the lines
+        pLineGap,
+        // the output
+        pCeiling, pOutput,
+        // left alone by presets (kKeepFirst .. kKeepLast)
+        pMode, pScan, pLatency,
+        kNumParams
+    };
+
+    // Spec / anchor: a dialogue loudness the Target follows (Custom = the Target dial)
+    struct Spec { const char* name; float target; float ceiling; };
+    inline const char* const kSpecNames[] = { "Game dialogue -24", "Broadcast dialogue -24", "Streaming dialogue -16", "Cinema dialogue -27", "Custom" };
+    constexpr int kNumSpecs = 5, kSpecCustom = 4;
+    inline const Spec kSpecs[kNumSpecs] =
+    {
+        { "Game dialogue -24 LKFS",      -24.0f, -1.0f },
+        { "Broadcast dialogue -24 LKFS", -24.0f, -2.0f },
+        { "Streaming dialogue -16 LKFS", -16.0f, -1.0f },
+        { "Cinema dialogue -27 LKFS",    -27.0f, -1.0f },
+        { "Custom",                      -24.0f, -1.0f },
+    };
+
+    // Characters: a target offset and how the performance model reads them (engine), plus the
+    // Keep / Ride / Range the editor writes when the character is picked from the list.
+    struct Character
+    {
+        const char* name;
+        float targetOffsetDb;   // added to the target (a crowd sits under the hero)
+        float whisperPredDb;    // intended level of a whispered line against this character's normal voice
+        float deadzoneDb;       // effort predictions inside +-this are "normal voice" (all recording)
+        float keep, ride, range;   // suggested Keep Performance %, Ride %, Ride Range dB (editor)
+    };
+    inline const char* const kCharacterNames[] = { "Hero", "Villain", "Narrator", "Whisperer", "Crowd", "NPC", "Custom" };
+    constexpr int kNumCharacters = 7, kCharCustom = 6;
+    inline const Character kCharacters[kNumCharacters] =
+    {
+        { "Hero",       0.0f, -14.0f, 3.0f, 50.0f, 40.0f, 3.0f },
+        { "Villain",   -1.0f, -12.0f, 2.5f, 70.0f, 30.0f, 3.0f },
+        { "Narrator",   0.0f, -14.0f, 4.0f, 20.0f, 60.0f, 4.0f },
+        { "Whisperer", -6.0f,   0.0f, 3.0f, 80.0f, 30.0f, 3.0f },
+        { "Crowd",    -10.0f, -14.0f, 3.0f, 30.0f, 20.0f, 2.0f },
+        { "NPC",       -2.0f, -14.0f, 3.0f, 40.0f, 40.0f, 3.0f },
+        { "Custom",     0.0f, -14.0f, 3.0f, 50.0f, 40.0f, 3.0f },
+    };
+
+    inline const char* const kModeNames[] = { "Live", "Scanned" };
+    inline const char* const kLatencyNames[] = { "250 ms", "600 ms", "1.5 s" };
+    constexpr double kLatencySeconds[3] = { 0.25, 0.6, 1.5 };
+
+    inline const sk::ParamInfo kParams[kNumParams] =
+    {
+        sk::cont   ("target",    "Target",           -40.0f, -10.0f, 0.5f, -24.0f, 1, "LUFS"),
+        sk::choice ("spec",      "Spec",             kSpecNames, kSpecCustom),
+        sk::choice ("character", "Character",        kCharacterNames, kCharCustom),
+
+        sk::cont   ("keep",      "Keep Performance",   0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("level",     "Level Lines",        0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("ride",      "Ride",               0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont   ("rideRange", "Ride Range",         1.0f, 6.0f, 0.1f, 3.0f, 1, "dB"),
+
+        sk::cont   ("maxBoost",  "Max Boost",          0.0f, 24.0f, 0.5f, 12.0f, 1, "dB"),
+        sk::cont   ("maxCut",    "Max Cut",            0.0f, 24.0f, 0.5f, 18.0f, 1, "dB"),
+        sk::cont   ("pauseLift", "Pause Lift",         0.0f, 12.0f, 0.5f, 0.0f, 1, "dB"),
+
+        sk::cont   ("lineGap",   "Line Gap",           0.2f, 2.0f, 0.05f, 0.6f, 2, "s"),
+
+        sk::cont   ("ceiling",   "Ceiling",          -12.0f, 0.0f, 0.1f, -1.0f, 1, "dBTP"),
+        sk::cont   ("output",    "Output",           -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+
+        sk::choice ("mode",      "Mode",             kModeNames, 0),
+        { "scan", "Scan", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1, nullptr, 0, 0.0f, false, false },   // a toggle hidden from automation
+        sk::choice ("latency",   "Look-ahead",       kLatencyNames, 1),
+    };
+
+    // The dialogue target the engine aims for: the spec's (or the Target dial for Custom) plus the character's offset.
+    inline float effectiveTarget (const float* p)
+    {
+        const int s = std::clamp ((int) std::lround (p[pSpec]), 0, kNumSpecs - 1);
+        const int c = std::clamp ((int) std::lround (p[pCharacter]), 0, kNumCharacters - 1);
+        const float t = s == kSpecCustom ? p[pTarget] : kSpecs[s].target;
+        return t + kCharacters[c].targetOffsetDb;
+    }
+
+    inline const std::vector<sk::Preset>& presets()
+    {
+        static const std::vector<sk::Preset> p =
+        {
+            { "Herald",               {} },
+            { "Even Lines",           { { pKeep, 0 }, { pRide, 50 } } },
+            { "Hero VO",              { { pCharacter, 0 }, { pKeep, 50 }, { pRide, 40 } } },
+            { "Villain Menace",       { { pCharacter, 1 }, { pKeep, 70 }, { pRide, 30 } } },
+            { "Narrator Steady",      { { pCharacter, 2 }, { pKeep, 20 }, { pRide, 60 }, { pRideRange, 4 } } },
+            { "Whispered Line Keep",  { { pCharacter, 3 }, { pKeep, 80 }, { pRide, 30 }, { pMaxBoost, 18 } } },
+            { "Crowd Bed",            { { pCharacter, 4 }, { pKeep, 30 }, { pRide, 20 }, { pRideRange, 2 }, { pLineGap, 0.4f } } },
+            { "NPC Barks",            { { pCharacter, 5 }, { pKeep, 40 }, { pRide, 30 }, { pLineGap, 0.35f } } },
+            { "Game Dialogue -24",    { { pSpec, 0 } } },
+            { "Broadcast Dialogue -24", { { pSpec, 1 } } },
+            { "Streaming Dialogue -16", { { pSpec, 2 }, { pMaxBoost, 16 } } },
+            { "Cinema Dialogue -27",  { { pSpec, 3 }, { pKeep, 70 } } },
+            { "Pickup Match",         { { pKeep, 30 }, { pRide, 20 }, { pMaxBoost, 9 }, { pMaxCut, 9 } } },
+            { "Gentle Ride",          { { pLevel, 50 }, { pRide, 30 }, { pRideRange, 2 }, { pMaxBoost, 6 }, { pMaxCut, 6 } } },
+            { "Full Performance",     { { pKeep, 100 }, { pRide, 20 } } },
+            { "Hold Room Tone",       { { pPauseLift, 12 } } },
+            { "Just Ride Words",      { { pLevel, 0 }, { pRide, 70 }, { pRideRange, 4 } } },
+            { "Long Pauses",          { { pLineGap, 1.2f } } },
+            { "Fast Exchange",        { { pLineGap, 0.3f }, { pRide, 30 } } },
+            { "Noisy Room Safe",      { { pMaxBoost, 6 }, { pPauseLift, 0 }, { pRide, 25 } } },
+            { "Just Listen",          { { pLevel, 0 }, { pRide, 0 } } },
+        };
+        return p;
+    }
+
+    inline const char* help (int p)
+    {
+        switch (p)
+        {
+            case pTarget: return "The dialogue loudness every line is brought to (LUFS, K-weighted, measured on speech only). Used when Spec is Custom; MATCH LINE sets it from a line.";
+            case pSpec: return "A delivery spec: Game dialogue -24, Broadcast -24, Streaming -16 or Cinema -27 LKFS sets the target (the Target dial is used only with Custom).";
+            case pCharacter: return "Who is speaking. A crowd sits 10 dB under the hero, an NPC 2 dB, a whisperer 6 dB; the Whisperer's whispers count as their normal voice. Picking one from the list also sets Keep, Ride and Range.";
+            case pKeep: return "How much of the acting is kept. Herald reads each line's vocal effort (brightness and pitch against this voice's normal lines, whisper or not) and keeps that part of its loudness: at 100% a shout stays as much louder than a whisper as it was, at 0% every line goes to the target.";
+            case pLevel: return "How much of each line's correction is applied (one gain per line, like an editor's clip gain). 0 leaves the lines as they are.";
+            case pRide: return "Gentle riding inside a line, so the words of a line are even too. Only voiced sound moves it (an S or a pop never does), slowly, within the Ride range.";
+            case pRideRange: return "The most the ride may move a word up or down inside a line.";
+            case pMaxBoost: return "The most a line may be raised.";
+            case pMaxCut: return "The most a line may be lowered.";
+            case pPauseLift: return "The most the gain may stay up in pauses. 0: pauses are never lifted (the room tone between lines stays where it was). Higher holds a raised line's gain through its pauses, so the room tone does not step.";
+            case pLineGap: return "A pause at least this long ends a line. Shorter for quick exchanges and barks, longer for slow reads.";
+            case pCeiling: return "A look-ahead true-peak limiter at the end: the output never goes above this.";
+            case pOutput: return "Output level, before the ceiling.";
+            case pMode: return "Live rides as the sound plays, deciding each line from the look-ahead. Scanned plays back the gains of the scanned map exactly (also on an offline bounce); where the map has no lines it rides live.";
+            case pScan: return "While on, playing the timeline records its lines (start, length, loudness, the chosen gain) into the map saved with the session. Play the region once, then turn it off.";
+            case pLatency: return "How far ahead Herald listens: 250 ms, 600 ms or 1.5 s (the host compensates it). Longer decides each line from more of it before it starts.";
+            default: return "";
+        }
+    }
+}

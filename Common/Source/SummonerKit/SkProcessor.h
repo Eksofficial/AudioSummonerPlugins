@@ -29,6 +29,9 @@
 // event falls on. The plugin then accepts MIDI and has an audio input only if the host enables it.
 // Optional: setTransport (double bpm, double ppq, bool playing), called once
 // per block with the host's tempo and position (for tempo-synced engines).
+// Optional: setPlayhead (long long samplePos, bool valid), called once per block with the
+// host's timeline position (in samples) of the block's first sample; valid = playing or
+// recording and the host gave a position (Herald's scanned map).
 // Optional: maxLatencySamples(): the engine's latency may change at run time
 // (getLatencySamples() is checked every block, never above this); the host
 // is told on the message thread.
@@ -163,6 +166,11 @@ namespace sk
     template <class D, class = void> struct HasTransport : std::false_type {};
     template <class D>
     struct HasTransport<D, std::void_t<decltype (std::declval<D&>().setTransport (120.0, 0.0, false))>> : std::true_type {};
+
+    // Does the engine want the host's timeline position in samples? (optional Dsp::setPlayhead)
+    template <class D, class = void> struct HasPlayhead : std::false_type {};
+    template <class D>
+    struct HasPlayhead<D, std::void_t<decltype (std::declval<D&>().setPlayhead ((long long) 0, false))>> : std::true_type {};
 
     // Does the engine take editor events? (optional Dsp::event)
     template <class D, class = void> struct HasEvent : std::false_type {};
@@ -358,6 +366,18 @@ namespace sk
                 }
             if constexpr (HasTransport<Dsp>::value)
                 dsp.setTransport (bpm, ppq, playing);
+            if constexpr (HasPlayhead<Dsp>::value)
+            {
+                long long samplePos = 0; bool posValid = false;
+                if (auto* ph = getPlayHead())
+                    if (const auto pos = ph->getPosition())
+                        if (const auto t = pos->getTimeInSamples())
+                        {
+                            samplePos = (long long) *t;
+                            posValid = pos->getIsPlaying() || pos->getIsRecording();
+                        }
+                dsp.setPlayhead (samplePos, posValid);
+            }
             if (locked && playing && ! wasPlaying) restartPending = true;
             wasPlaying = playing;
             if (restartPending && (! lockAudio || memLocked))

@@ -47,7 +47,7 @@ alone, -1 none), optional `kKeepFirst` / `kKeepLast` (a run of parameters preset
 (called every block: cache and skip if unchanged), `setOutput(OutMode, lfe)`,
 `process(inL, inR, double* out8)`, `getLatencySamples()`, `fillView(View&)`,
 `command(int)`. Optional: `event(type,a,b,c)` (UI events), `setTransport
-(bpm, ppq, playing)`, `maxLatencySamples()`, `finished()` (one-shot renders), `processMulti (in, numIn, out)` (every input channel in kit order instead of the stereo fold; Exorcist).
+(bpm, ppq, playing)`, `maxLatencySamples()`, `finished()` (one-shot renders), `processMulti (in, numIn, out)` (every input channel in kit order instead of the stereo fold; Exorcist), `setPlayhead (long long samplePos, bool valid)` (the host's timeline position in samples of each block's first sample, valid = playing or recording; Herald's scanned map).
 With `hasMemory`: `memSlots()`, `memSlotCap()`, `memAudio()`, `memMeta()` (3
 floats per slot: length, peak, flag), `memorySwapped()`, `setCaptureAllowed()`.
 Lock Randomness restarts the engine with `dsp = *pristine`: a Dsp with state of
