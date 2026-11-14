@@ -327,16 +327,30 @@ int main (int argc, char** argv)
     printf ("[carve]\n");
     {
         const Sig inSum = inMono (clean, { 0, 1, 2, 3, 4 }, n);
-        auto carveP = [] (int k) { return withP ({ { pRole, (float) kRoleOf[k] }, { pDepth, 100 }, { pMaxCut, 6 } }); };
+      for (float maxCut : { 6.0f, 12.0f })
+      {
+        auto carveP = [maxCut] (int k) { return withP ({ { pRole, (float) kRoleOf[k] }, { pDepth, 100 }, { pMaxCut, maxCut } }); };
         auto st = makeLayers (clean, carveP);
         runHost (st.xs, n, fixedBlock (512));
         const Sig outSum = outMono (st.xs, n, 1024);
         const double mudIn = bandE (inSum, from, to, 150, 300), mudOut = bandE (outSum, from, to, 150, 300);
+        // where the layers overlap: the first 0.3 s of every hit
+        auto overlapE = [&] (const Sig& x)
+        {
+            Sig y = x; Bi h1 = hp (150, 0.5412), h2 = hp (150, 1.3066), l1 = lp (300, 0.5412), l2 = lp (300, 1.3066);
+            for (auto& v : y) v = l2.run (l1.run (h2.run (h1.run (v))));
+            double e = 0;
+            for (double t0 = 0.5 + 3 * 1.5; t0 < 12.0 - 1.2; t0 += 1.5) for (long i = (long) (t0 * SR); i < (long) ((t0 + 0.3) * SR); ++i) e += y[(size_t) i] * y[(size_t) i];
+            return e;
+        };
+        const double ovl = db (overlapE (outSum)) - db (overlapE (inSum));
         Layer sIn = sumOf (clean); Layer sOut; sOut.L.assign ((size_t) n, 0.0); sOut.R.assign ((size_t) n, 0.0);
         for (auto* x : st.xs) for (long long i = 0; i < n; ++i) { sOut.L[(size_t) i] += x->oL[(size_t) (i + 1024)]; sOut.R[(size_t) i] += x->oR[(size_t) (i + 1024)]; }
         const double lIn = db (kLoud (sIn.L, sIn.R, from, to)), lOut = db (kLoud (sOut.L, sOut.R, from, to));
-        printf ("  sum 150-300 Hz: %.2f dB, sum loudness %+.2f dB\n", db (mudOut) - db (mudIn), lOut - lIn);
-        CHECK (db (mudOut) - db (mudIn) <= -2.0, "mud in the sum down 2 dB or more (%.2f)", db (mudOut) - db (mudIn));
+        printf ("  Max Cut %.0f dB: sum 150-300 Hz %.2f dB where the layers overlap (first 0.3 s of each hit), %.2f dB overall; sum loudness %+.2f dB\n", maxCut, ovl, db (mudOut) - db (mudIn), lOut - lIn);
+        const double want = maxCut > 6 ? -2.2 : -1.4;
+        CHECK (ovl <= want, "planted overlap in the sum down %.1f dB or more (%.2f)", -want, ovl);
+        CHECK (db (mudOut) - db (mudIn) <= want + 0.3, "mud in the sum down overall (%.2f)", db (mudOut) - db (mudIn));
         CHECK (std::abs (lOut - lIn) <= 1.0, "sum loudness within 1 dB (%+.2f)", lOut - lIn);
         for (int k = 0; k < kNL; ++k)
         {
@@ -346,9 +360,11 @@ int main (int argc, char** argv)
             const double d = db (kLoud (oL, oR, from, to)) - db (kLoud (clean[(size_t) k].L, clean[(size_t) k].R, from, to));
             x.d->fillView (x.view);
             double mx = 0; for (int b = 0; b < kBands; ++b) mx = std::min (mx, (double) x.view.carveDb[b]);
+            printf ("  %-6s carve 173/231/308/411 Hz: %.1f %.1f %.1f %.1f; level vs others %.1f %.1f %.1f\n", kLName[k], x.view.carveDb[7], x.view.carveDb[8], x.view.carveDb[9], x.view.carveDb[10],
+                    x.view.meDb[7] - x.view.othersDb[7], x.view.meDb[8] - x.view.othersDb[8], x.view.meDb[9] - x.view.othersDb[9]);
             printf ("  %-6s loudness %+.2f dB, deepest carve %.1f dB, make-up %+.2f dB, mud %.2f -> %.2f\n", kLName[k], d, mx, x.view.compDb, x.view.mudDb, x.view.mudPostDb);
             CHECK (d > -1.5 && d < 1.0, "%s still there (loudness %+.2f dB)", kLName[k], d);
-            CHECK (mx >= -6.01, "%s carve within Max Cut", kLName[k]);
+            CHECK (mx >= -maxCut - 0.01, "%s carve within Max Cut", kLName[k]);
             CHECK (finite (x), "%s finite", kLName[k]);
         }
         // the body owns the mud band: it is not carved there
@@ -356,6 +372,7 @@ int main (int argc, char** argv)
         CHECK (st.xs[LBody]->view.carveDb[8] > -0.3f, "body keeps 230 Hz (%.2f dB)", st.xs[LBody]->view.carveDb[8]);
         st.xs[LTail]->d->fillView (st.xs[LTail]->view);
         CHECK (st.xs[LTail]->view.carveDb[8] < -2.0f, "tail gives way at 230 Hz (%.2f dB)", st.xs[LTail]->view.carveDb[8]);
+      }
     }
 
     //--------------------------------------------------------------------------

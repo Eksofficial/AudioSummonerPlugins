@@ -215,6 +215,8 @@ namespace cov
             int NF = 1024, hp = 0; double fftNorm = 1;
             std::vector<double> hMe, hOth, win, fre, fim, twc, tws; std::vector<int> rev;
             int binLo[kBands] = {}, binHi[kBands] = {};
+            double ngInv[kBands] = {};   // filter bands: 1 / their white-noise gain over the band's width (so noise reads like the FFT bands)
+            double smNum = 0, smNumP = 0, smDen = 0; bool lastActive = false;   // Master: the stack's mud, weighted, 3 s
             Bq hpOnMe, hpOnOth, lpMe[2], lpOth[2];
             double envMe = 0, envOth = 0, envC = 0;
             int decim = 0;
@@ -280,6 +282,16 @@ namespace cov
                     fc[b] = bandCentre (b);
                     const double f = std::min (fc[b], 0.45 * sr);
                     bpMe[b].setBp (sr, f, qb); bpOth[b].setBp (sr, f, qb); bpMe2[b] = bpMe[b]; bpOth2[b] = bpOth[b];
+                    {
+                        double ng = 0; const int steps = 4000;
+                        for (int i = 0; i < steps; ++i)
+                        {
+                            const double ff = 5.0 * std::pow (sr * 0.49 / 5.0, (i + 0.5) / steps), df = ff * std::log (sr * 0.49 / 5.0) / steps;
+                            const double u = qb * (ff / f - f / ff), h = 1.0 / (1.0 + u * u);
+                            ng += h * h * df;
+                        }
+                        ngInv[b] = (bandLo (b + 1) - bandLo (b)) / ng;
+                    }
                     if (b < kLowBands) { bpProc[b].setBp (sr, f, qb); bpProc2[b] = bpProc[b]; }
                     kw[b] = kWeight (fc[b]);
                     tiltB[b] = spectralTilt (fc[b]);
@@ -344,7 +356,7 @@ namespace cov
                 for (int b = 0; b < kBands; ++b) { emS[b] = eoS[b] = emL[b] = eoL[b] = 0; bpMe[b].reset(); bpOth[b].reset(); bpMe2[b].reset(); bpOth2[b].reset(); }
                 for (int b = 0; b < kLowBands; ++b) { cEm[b] = cEo[b] = cC[b] = cEp[b] = cCp[b] = 0; bpProc[b].reset(); bpProc2[b].reset(); }
                 frames = activeFrames = 0;
-                mudNum = mudNumP = mudDen = 0;
+                mudNum = mudNumP = mudDen = 0; smNum = smNumP = smDen = 0;
                 resetAlign();
             }
             void resetAlign()
@@ -634,12 +646,13 @@ namespace cov
                     }
                     alignTick (x, o);
                 }
-                for (int b = 0; b < kFiltBands; ++b) { em[b] /= F; eo[b] /= F; }
+                for (int b = 0; b < kFiltBands; ++b) { em[b] *= ngInv[b] / F; eo[b] *= ngInv[b] / F; }
                 spectrum (layer, em, eo);
                 double Em = 0, Eo = 0;
                 for (int b = 0; b < kBands; ++b) { Em += em[b]; Eo += eo[b]; }
                 const bool active = Em > 1e-10 || (layer && Eo > 1e-10);
                 if (active) ++activeFrames;
+                lastActive = active;
                 if (! active) { buildView (true); return; }   // silence: hold what was learned
 
                 // band levels: carve speed (attack / release) and slow (1 s, for loudness and low end)
@@ -920,8 +933,8 @@ namespace cov
                 v.cancelBand = wl <= VerdictRules::cancelFound ? worst : worstP;
                 if (v.cancelBand < 0)
                 {
-                    double bp = 0;   // nothing cancels yet: the strongest shared low band (for the found-lag prediction)
-                    for (int b = 1; b < kLowBands; ++b) if (cEm[b] * cEo[b] > bp) { bp = cEm[b] * cEo[b]; v.cancelBand = b; }
+                    double bp = 0;   // nothing cancels yet: the strongest shared band under 150 Hz (for the found-lag prediction)
+                    for (int b = 1; b <= 6; ++b) if (cEm[b] * cEo[b] > bp) { bp = cEm[b] * cEo[b]; v.cancelBand = b; }
                     if (bp < 1e-16) v.cancelBand = -1;
                 }
                 {
@@ -981,7 +994,14 @@ namespace cov
                         v.othersDb[b] = (float) dbp (sp);
                         if (b >= kMudLo && b <= kMudHi && mx > 1e-9) { mud2 += 10.0 * std::log10 (s / mx); mud2P += 10.0 * std::log10 (sp / mp); ++n2; }
                     }
-                    v.mudDb = n2 > 0 ? (float) (mud2 / n2) : 0.0f; v.mudPostDb = n2 > 0 ? (float) (mud2P / n2) : 0.0f;
+                    // weighted by the stack's mud-band energy, over the last 3 s of sound
+                    double wm = 0; for (int b = kMudLo; b <= kMudHi; ++b) wm += emS[b];
+                    if (lastActive && n2 > 0)
+                    {
+                        const double l = std::exp (-(double) F / sr / 3.0);
+                        smNum = smNum * l + wm * mud2 / n2; smNumP = smNumP * l + wm * mud2P / n2; smDen = smDen * l + wm;
+                    }
+                    v.mudDb = smDen > 0 ? (float) (smNum / smDen) : 0.0f; v.mudPostDb = smDen > 0 ? (float) (smNumP / smDen) : 0.0f;
                 }
                 v.found = foundBits (v); v.still = stillBits (v);
                 if (! isMaster()) { v.layer[0].found = v.found; v.layer[0].still = v.still; }

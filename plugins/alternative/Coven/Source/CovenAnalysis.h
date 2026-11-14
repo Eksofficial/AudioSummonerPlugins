@@ -106,7 +106,6 @@ namespace cov
         static constexpr float subFloorDb = -60.0f, subRelDb = -12.0f;
         static constexpr float lateFound = 1.0f, lateOn = 0.5f, confMin = 0.25f;   // ms, ms, correlation
         static constexpr float cancelFound = -2.0f, cancelOn = -1.5f;   // dB the sum loses in a band
-        static constexpr float stackMudOn = 2.5f;                 // Master: buildup over the layers
         static constexpr float corrFlip = -0.3f;                  // low-band correlation that counts as cancelling
     };
 
@@ -153,8 +152,8 @@ namespace cov
         switch (kind)
         {
             case kMud:
-                set (pDepth, std::max (p[pDepth], 70.0f));
-                set (pMaxCut, std::max (p[pMaxCut], 6.0f));
+                set (pDepth, std::max (p[pDepth], 90.0f));
+                set (pMaxCut, std::max (p[pMaxCut], 8.0f));
                 std::snprintf (label, labelSize, "Carve the mud");
                 break;
             case kLowEnd:
@@ -278,19 +277,7 @@ namespace cov
                     }
                     ++row;
                 }
-                const bool on = v.mudPostDb >= VerdictRules::stackMudOn;
-                step (kRows - 1, -1, on ? (uint8_t) 1 : (uint8_t) 0, on ? (uint8_t) 1 : (uint8_t) 0, dt);
-                if (fnd[kRows - 1][0]) ++out.found;
-                if (bad[kRows - 1][0])
-                {
-                    ++out.remaining;
-                    if (out.n < 5)
-                    {
-                        Line& l = out.line[out.n++];
-                        l.kind = kMud; l.amount = std::round (v.mudPostDb * 10.0f) / 10.0f;
-                        std::snprintf (l.text, sizeof (l.text), "%d layers pile up at 150-500 Hz (+%.1f dB): raise Carve Depth on the layers", std::max (2, v.seen), (double) l.amount);
-                    }
-                }
+                // (the stack's own buildup, v.mudDb / v.mudPostDb, is shown, not judged: each layer judges its part)
             }
 
             if (out.remaining == 0) { out.state = vClean; std::snprintf (out.headline, sizeof (out.headline), "STACK CLEAN"); }
