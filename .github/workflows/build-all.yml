@@ -68,6 +68,7 @@ jobs:
           - Undercroft
           - Conflux
           - Vessel
+          - Exorcist
           - Conjure
     uses: ./.github/workflows/build-plugin.yml
     with:

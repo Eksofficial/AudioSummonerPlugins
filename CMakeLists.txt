@@ -79,9 +79,10 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Quarrel/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Plate/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Undercroft/plugin.cmake)
 
-# Alternative (Conflux, Vessel)
+# Alternative (Conflux, Vessel, Exorcist)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Conflux/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Vessel/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Exorcist/plugin.cmake)
 
 # Instruments (kit instrument layer, SkInstrument.h)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/instruments/Conjure/plugin.cmake)

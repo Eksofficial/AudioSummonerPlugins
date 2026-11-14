@@ -5,14 +5,14 @@ A cleanup tool for recorded voice (game and film VO, ADR, barks). It finds the
 room), removes them gently, and says in plain words what is still there, with a
 fix button for each. Kit plugin, group `alternative`, free, VERSION 1.0.0.
 Engine, analysis and parameters are done and tested offline; the editor (wide
-Hand, `frame = 3`) is not written yet.
+Hand, `frame = 3`) is written (seen in the headless harness only).
 
 Files (`plugins/alternative/Exorcist/`): `Source/ExorcistParams.h` (parameters,
 voice types, presets, help), `ExorcistDsp.h` (engine, `renderTake`),
 `ExorcistAnalysis.h` (View, Analysis, verdict, fixes), `ExorcistProcessor.h/.cpp`
 (traits), `tests/t_exo.cpp`, `plugin.cmake` (code `Exrc`, categories
-`Restoration|Dynamics|EQ`; it lists `ExorcistEditor.h/.cpp`, still to write).
-Not yet in CMakeLists, workflows, names or descriptions.
+`Restoration|Dynamics|EQ`; it lists `ExorcistEditor.h/.cpp`).
+In CMakeLists, the alternative and all-plugins workflows, names and descriptions.
 
 Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Exorcist/Source plugins/alternative/Exorcist/tests/t_exo.cpp -o t_exo && ./t_exo [seed f0]`
 
