@@ -400,7 +400,7 @@ namespace fcl
                 const double lin = dShare * sk::dbToLin (barDb) * sk::dbToLin (barDb) * tapP * prD / std::max (1.0e-12, pwD) + (1.0 - dShare) * wRel * wRel * prW / std::max (1.0e-12, pwW);
                 const double lossDb = -(10.0 * std::log10 (std::max (1.0e-9, lin)));
                 const double frac = std::min (1.0, body * 1.7) * std::min (1.0, pw[0] + pw[1] + pw[2] + pw[3] + pw[4]);   // Open is left alone
-                const double tgt = sk::clampd (lossDb * frac + (CA + CB * dShare) * frac + (1.4 * (1.0 - 0.85 * a) * pw[1] + 2.7 * pw[4]) * dShare * frac - 1.0 * pw[1] * (1.0 - dShare) * frac, -8.0, 16.0);
+                const double tgt = sk::clampd (lossDb * frac + (CA + CB * dShare) * frac + (1.4 * (1.0 - 0.85 * a) * pw[1] + 2.7 * pw[4]) * dShare * frac - 1.4 * pw[1] * (1.0 - dShare) * frac, -8.0, 16.0);
                 bodyG += (sk::dbToLin (tgt) - bodyG) * (snap ? 1.0 : 0.15);
             }
             dirG = dg * sk::dbToLin (barDb);

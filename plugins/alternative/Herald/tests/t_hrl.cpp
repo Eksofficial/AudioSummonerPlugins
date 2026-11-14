@@ -804,7 +804,7 @@ int main (int argc, char** argv)
             fin = fin && finiteAll (j.out); pk = std::max (pk, peakOf (j.out));
         }
         const MapData& mj = dj->map();
-        bool sane = mj.n <= kMaxLines; int sumNf = 0;
+        bool sane = mj.n <= kMaxLines; int sumNf = 0; const int nfAll = mj.nFrames, nChaos = mj.n;
         for (int i = 0; i < mj.n; ++i)
         {
             sumNf += mj.lines[(size_t) i].nf;
@@ -819,8 +819,8 @@ int main (int argc, char** argv)
         Run rj = scannedRef (sj, tk.x);
         const long dJ = diffCount (aj, rj, lat, n + lat);
         printf ("  60 random jumps: finite %s, peak %.1f dBFS, map sane %s (%d lines, %d heard in part); after a straight pass %d in part, next pass differs from the map in %ld samples\n",
-                fin ? "yes" : "NO", db (pk), sane ? "yes" : "NO", mj.n, cutAfterChaos, cutLeft, dJ);
-        CHECK (fin && pk <= std::pow (10.0, -1.0 / 20.0) * 1.001 && sane && sumNf == mj.nFrames, "jumps: unsafe");
+                fin ? "yes" : "NO", db (pk), sane ? "yes" : "NO", nChaos, cutAfterChaos, cutLeft, dJ);
+        CHECK (fin && pk <= std::pow (10.0, -1.0 / 20.0) * 1.001 && sane && sumNf == nfAll, "jumps: unsafe (peak %.2f, sane %d, frames %d / %d)", db (pk), (int) sane, sumNf, nfAll);
         CHECK (cutLeft == 0 && dJ == 0, "after jumps: %d partial lines, %ld differ", cutLeft, dJ);
 
         // Line gap changed: the lines are learned again on the next pass, then exact

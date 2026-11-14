@@ -120,7 +120,7 @@ namespace gnt
             cond.reset (seed);
             n = 0; anchorN = 0; anchorBeat = 0.0; hostPlaying = false; everPlayed = false;
             wetAge = 0.0; wetQuiet = 10.0; wEnv = 0.0; dEnv = 0.0; tiltLpL = tiltLpR = 0.0; driftPh = 0.0; gEase = 1.0; gRelax = 1.0;
-            lmIn = lmOut = lmHpIn = lmHpOut = lmShIn = lmShOut = 0.0; lmGain = lmTarget = 1.0;
+            lmIn = lmOut = 0.0; std::fill (std::begin (lmLo), std::end (lmLo), 0.0); std::fill (std::begin (lmSh), std::end (lmSh), 0.0); lmGain = lmTarget = 1.0;
             steerOn = false; steerVal = 0.5;
             downAt.fill (0);
             ctlCount = 0;
@@ -634,20 +634,25 @@ namespace gnt
         // 1.12 Level Match: the chain's loudness follows your own (delayed) sound's. Both are measured the same way (a slow mean square
         // behind a 90 Hz high-pass), and the gain that brings the chain to the input is smoothed (down quickly, up slowly) and limited
         // to -18 .. +9 dB, so a preset can be as busy as it likes without jumping out louder than the track. At Dry/Wet 0 it is unity.
-        double matchAmt = 1.0, lmIn = 0.0, lmOut = 0.0, lmHpIn = 0.0, lmHpOut = 0.0, lmShIn = 0.0, lmShOut = 0.0, lmGain = 1.0, lmTarget = 1.0;
+        double matchAmt = 1.0, lmIn = 0.0, lmOut = 0.0, lmGain = 1.0, lmTarget = 1.0;
+        double lmLo[4] {}, lmSh[4] {};   // per channel (in L, in R, out L, out R): the ~90 Hz and ~2 kHz low-passes
+        inline double lmWeigh (int c, double x)
+        {
+            lmLo[c] += 0.0117 * (x - lmLo[c]);
+            const double h = x - lmLo[c];
+            lmSh[c] += 0.23 * (h - lmSh[c]);
+            return h + 0.58 * (h - lmSh[c]);                // +4 dB above ~2 kHz, like K-weighting
+        }
         inline double levelMatch (double dl, double dr, double l, double r)
         {
-            const double xi = 0.5 * (dl + dr), xo = 0.5 * (l + r);
-            lmHpIn += 0.0117 * (xi - lmHpIn); lmHpOut += 0.0117 * (xo - lmHpOut);       // one-pole low-pass at ~90 Hz, subtracted
-            lmShIn += 0.23 * (xi - lmHpIn - lmShIn); lmShOut += 0.23 * (xo - lmHpOut - lmShOut);   // ~2 kHz low-pass for a +4 dB high shelf (like K-weighting)
-            const double hi = (xi - lmHpIn) + 0.58 * ((xi - lmHpIn) - lmShIn), ho = (xo - lmHpOut) + 0.58 * ((xo - lmHpOut) - lmShOut);
-            const double c = 1.0 / (0.8 * sr);
-            lmIn += (hi * hi - lmIn) * c; lmOut += (ho * ho - lmOut) * c;
+            const double a = lmWeigh (0, dl), b = lmWeigh (1, dr), c = lmWeigh (2, l), d = lmWeigh (3, r);
+            const double k = 1.0 / (0.8 * sr);
+            lmIn += (0.5 * (a * a + b * b) - lmIn) * k; lmOut += (0.5 * (c * c + d * d) - lmOut) * k;
             if ((n & (kCtl - 1)) == 0)
             {
                 if (lmIn > 1.0e-9 && lmOut > 1.0e-10) lmTarget = std::max (0.125, std::min (2.8, std::sqrt (lmIn / lmOut)));
-                const double k = lmTarget < lmGain ? 0.003 : 0.00015;                    // per control block: ~0.1 s down, ~2 s up
-                lmGain += (lmTarget - lmGain) * k;
+                const double g = lmTarget < lmGain ? 0.003 : 0.00015;                     // per control block: ~0.1 s down, ~2 s up
+                lmGain += (lmTarget - lmGain) * g;
             }
             return matchAmt > 0.001 ? std::pow (lmGain, matchAmt) : 1.0;
         }

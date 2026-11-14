@@ -210,7 +210,7 @@ namespace hrl
 
         void command (int c)
         {
-            if (c == cmdClearMap) { store.map.clear(); mapDirty = true; cacheI = -1; cacheC = -1; chkId = 0; staleCount = 0; mapFull = false; }
+            if (c == cmdClearMap) { store.map.clear(); mapDirty = true; cacheI = -1; cacheC = -1; chkId = 0; staleCount = 0; mapFull = false; nPend = 0; }
             else if (c == cmdMatchLine) matchLine();
             else if (c == cmdResetAnalysis) resetAnalysis();
             else if (c == cmdClearNudges) { for (int i = 0; i < store.map.n; ++i) store.map.lines[(size_t) i].nudge = 0.0f; mapDirty = true; }
@@ -241,7 +241,7 @@ namespace hrl
                 m.n = s.n; m.nFrames = s.nFrames; m.nCover = s.nCover; m.sr = s.sr; m.hop = s.hop; m.preroll = s.preroll; m.nextId = s.nextId;
                 for (int i = 0; i < kMaxCover; ++i) { m.cover[i][0] = s.cover[i][0]; m.cover[i][1] = s.cover[i][1]; }
                 store.stagedReady.store (false, std::memory_order_release);
-                mapDirty = true; cacheI = -1; cacheC = -1;
+                mapDirty = true; cacheI = -1; cacheC = -1; nPend = 0;
             }
 
             bool changed = false;
@@ -597,6 +597,7 @@ namespace hrl
             liveCount = 0; for (auto& l : live) l = LiveLine{};
             rCur = -1; Gl = 0.0; pauseInit = false; pauseVal = 0.0; rampOn = false; lateEntry = false; lastRide = 0.0;
             wMap = 0.0; lastOutQ = -1; lastInPos = -1; started = false;
+            if (nPend > 0) commitPend();
             if (scanOpen) { scanOpen = false; ++scanPassSerial; }
             chkId = 0; runStartNow = 0;
             go = outT;
@@ -908,6 +909,7 @@ namespace hrl
                 measure();
                 insertLine (std::min ((cl.lastSpeech + 1) * H + hang, now + 1), true);
             }
+            if (nPend > 0) commitPend();
             scanOpen = false;
             MapData& m = store.map;
             const int64_t a = passA, b = passLast + 1;
@@ -960,6 +962,7 @@ namespace hrl
                 std::copy (m.dev.begin() + fr0 + nf, m.dev.begin() + m.nFrames, m.dev.begin() + fr0);
                 m.nFrames -= nf;
                 for (int k = 0; k < m.n; ++k) if (m.lines[(size_t) k].fr0 > fr0) m.lines[(size_t) k].fr0 -= nf;
+                for (int k = 0; k < nPend; ++k) if (pend[k].fr0 > fr0) pend[k].fr0 -= nf;
             }
             if (nf > 0) std::copy (m.lev.begin() + fr0 + nf, m.lev.begin() + m.nFrames + nf, m.lev.begin() + fr0);
             for (int k = i; k + 1 < m.n; ++k) m.lines[(size_t) k] = m.lines[(size_t) k + 1];
@@ -992,6 +995,15 @@ namespace hrl
                     if ((l.flags & (lfCut | lfRelearn)) == 0) solid = true;
                 }
                 if (solid || (any && ! whole)) return;
+                // a whole hearing of a line the map holds in part: it takes over when the pass ends, so the
+                // part playing now keeps its gain (no step mid-line)
+                bool partPlays = false;
+                for (int i = 0; i < m.n; ++i)
+                {
+                    const MapLine& l = m.lines[(size_t) i];
+                    if (l.id < passFirstId && std::min (s + len, l.start + l.len) > std::max (s, l.start) && (l.flags & lfRelearn) == 0) partPlays = true;
+                }
+                if (partPlays && nPend < kPend && m.nFrames + nf <= kMaxMapFrames) deferNext = true;
             }
             for (int i = m.n - 1; i >= 0; --i)
             {
@@ -1028,9 +1040,11 @@ namespace hrl
             }
             for (int i = 0; i < firstOk; ++i) ldevS[(size_t) i] = ldevS[(size_t) firstOk];
 
+            const bool defer = deferNext;
+            deferNext = false;
             int at = m.n;
-            while (at > 0 && m.lines[(size_t) at - 1].start > s) { m.lines[(size_t) at] = m.lines[(size_t) at - 1]; --at; }
-            MapLine& l = m.lines[(size_t) at];
+            if (! defer) while (at > 0 && m.lines[(size_t) at - 1].start > s) { m.lines[(size_t) at] = m.lines[(size_t) at - 1]; --at; }
+            MapLine& l = defer ? pend[nPend] : m.lines[(size_t) at];
             l = MapLine{};
             l.id = m.nextId++; l.start = s; l.len = (int32_t) len; l.type = cl.type; l.flags = (uint8_t) (whole ? 0 : lfCut);
             l.L = cl.L; l.T = cl.T; l.f0lg = cl.f0lg; l.nudge = carried; l.fr0 = m.nFrames; l.nf = nf;
@@ -1040,10 +1054,37 @@ namespace hrl
                 m.lev[(size_t) (m.nFrames + i)] = levQ (dbp (lkp[(size_t) i]));
             }
             m.nFrames += nf;
+            if (defer) { deriveLine (l); ++nPend; return; }   // its frames wait at the end of the pool
             ++m.n;
             cacheI = -1;
             if (passAuto) deriveLine (l);
             mapChanged();
+        }
+
+        // Auto, the end of a pass: the whole hearings take the place of the lines held in part
+        void commitPend()
+        {
+            MapData& m = store.map;
+            for (int k = 0; k < nPend; ++k)
+            {
+                const int64_t s = pend[k].start, e = s + pend[k].len;
+                for (int i = m.n - 1; i >= 0; --i)
+                {
+                    const MapLine& l = m.lines[(size_t) i];
+                    const int64_t ov = std::min (e, l.start + l.len) - std::max (s, l.start);
+                    if (ov <= 0) continue;
+                    if (l.nudge != 0.0f && ov * 2 >= std::min<int64_t> (pend[k].len, l.len)) pend[k].nudge = l.nudge;
+                    removeLine (i);   // shifts the pool (and the pending lines' frames)
+                }
+                if (m.n >= kMaxLines) { mapFull = true; continue; }
+                int at = m.n;
+                while (at > 0 && m.lines[(size_t) at - 1].start > s) { m.lines[(size_t) at] = m.lines[(size_t) at - 1]; --at; }
+                m.lines[(size_t) at] = pend[k];
+                ++m.n;
+            }
+            nPend = 0;
+            cacheI = -1;
+            mapDirty = true;
         }
 
         // the loudness print: 0.5 dB steps from -127.5 dB (0 = no print)
@@ -1069,8 +1110,9 @@ namespace hrl
         }
 
         //======================================================================
-        // Auto: is the map good for the output at qm? Covered, and not inside a line heard in part,
-        // marked to learn again, or learned in this very pass (that one plays from the next pass on).
+        // Auto: is the map good for the output at qm? Covered, and not inside a line marked to learn
+        // again or learned in this very pass (that one plays from the next pass on). A line heard in part
+        // (cut by a loop end or a jump) plays from the map as it was heard, until a whole hearing replaces it.
         bool autoUsable (double qm) const
         {
             if (! covered (qm)) return false;
@@ -1079,7 +1121,7 @@ namespace hrl
             if (i >= 0)
             {
                 const MapLine& l = m.lines[(size_t) i];
-                if (qm < (double) (l.start + l.len) && ((l.flags & (lfCut | lfRelearn)) != 0 || (scanOpen && passAuto && l.id >= passFirstId))) return false;
+                if (qm < (double) (l.start + l.len) && ((l.flags & lfRelearn) != 0 || (scanOpen && passAuto && l.id >= passFirstId))) return false;
             }
             return true;
         }
@@ -1443,7 +1485,10 @@ namespace hrl
         static constexpr int kChkMin = 12;
         static constexpr double kChkGain = 2.0, kChkAbs = 5.0, kChkEma = 7.0;
         uint32_t chkId = 0, staleCount = 0; int chkN = 0; double chkSum = 0, chkAbs = 0, chkEma = 0;
-        bool passAuto = false;
+        bool passAuto = false, deferNext = false;
+        static constexpr int kPend = 16;
+        MapLine pend[kPend];   // Auto: whole hearings of lines the map holds in part (they take over when the pass ends)
+        int nPend = 0;
         int64_t runStartNow = 0;   // the input sample where the current run of valid positions began
         sk::OutMode outMode = sk::OutMode::stereo;
 

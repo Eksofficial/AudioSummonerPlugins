@@ -94,7 +94,7 @@ namespace vsl
             { "Vessel",             {} },
             // Mix Bus
             { "Mix Bus: Glue",            { { pAmount, -10 }, { pFocus, 30 }, { pSquash, 32 }, { pDynThresh, -21 }, { pLiquid, 0 }, { pSpeed, 30 }, { pOutput, 3.7f } } },
-            { "Mix Bus: Open",            { { pAmount, 40 }, { pFocus, 10 }, { pLift, 1 }, { pHigh, 1 }, { pLiquid, 1 }, { pSpeed, 35 } } },
+            { "Mix Bus: Open",            { { pAmount, 40 }, { pFocus, 10 }, { pLift, 1 }, { pHigh, 1 }, { pLiquid, 1 }, { pSpeed, 35 }, { pOutput, -1.7f } } },
             { "Mix Bus: Warm",            { { pAmount, -25 }, { pFocus, 55 }, { pHeat, 30 }, { pHeatStyle, 2 }, { pLow, 2 }, { pHigh, -3 }, { pLiquid, 1 }, { pSpeed, 25 }, { pOutput, 0.3f } } },
             { "Mix Bus: Tight",           { { pAmount, -20 }, { pFocus, 30 }, { pSquash, 35 }, { pDynThresh, -22 }, { pPool, -50 }, { pCross1, 150 }, { pLow, -4 }, { pLiquid, 0 }, { pOutput, 5.9f } } },
             { "Mix Bus: Even Out",        { { pAmount, -45 }, { pFocus, 5 }, { pThreshold, 1.5f }, { pRange, 8 }, { pSpeed, 15 }, { pLift, 1 }, { pOutput, 1.1f } } },
@@ -109,7 +109,7 @@ namespace vsl
             { "Drums: Fat Kit",           { { pAmount, -15 }, { pSquash, 55 }, { pDynThresh, -26 }, { pPool, 30 }, { pLow, 4 }, { pMid, -2 }, { pHeat, 25 }, { pLiquid, 2 }, { pSpeed, 20 }, { pOutput, 7.9f } } },
             { "Drums: Parallel Smash",    { { pAmount, 0 }, { pSquash, 100 }, { pDynThresh, -40 }, { pLoudness, 50 }, { pLow, 4 }, { pHigh, 4 }, { pMix, 45 }, { pLiquid, 3 }, { pOutput, 6.4f } } },
             { "Drums: Kick Weight",       { { pAmount, 0 }, { pCross1, 120 }, { pLow, 6 }, { pMid, -3 }, { pSplash, 40 }, { pLiquid, 0 }, { pOutput, 0.2f } } },
-            { "Drums: Sustain",           { { pAmount, 0 }, { pSplash, -100 }, { pPool, 100 }, { pSquash, 40 }, { pDynThresh, -30 }, { pLiquid, 2 } } },
+            { "Drums: Sustain",           { { pAmount, 0 }, { pSplash, -100 }, { pPool, 100 }, { pSquash, 40 }, { pDynThresh, -30 }, { pLiquid, 2 }, { pOutput, 11.4f } } },
             // Bass
             { "Bass: Tight Low End",      { { pAmount, -35 }, { pFocus, 75 }, { pSquash, 40 }, { pDynThresh, -22 }, { pPool, -75 }, { pCross1, 140 }, { pLow, 2 }, { pLiquid, 3 }, { pOutput, 6.3f } } },
             { "Bass: Sub Control",        { { pAmount, 0 }, { pCross1, 90 }, { pCross2, 800 }, { pLow, 8 }, { pSquash, 80 }, { pDynThresh, -22 }, { pLiquid, 1 }, { pOutput, 5.0f } } },
@@ -135,7 +135,7 @@ namespace vsl
             { "Keys: Sit Back",           { { pAmount, -45 }, { pFocus, 30 }, { pCross1, 500 }, { pCross2, 3500 }, { pMid, -4 }, { pSquash, 20 }, { pLiquid, 6 }, { pSpeed, 10 }, { pOutput, 3.4f } } },
             { "Keys: Living Pad",         { { pAmount, 45 }, { pFocus, 30 }, { pThreshold, 2 }, { pSpeed, 18 }, { pWallLeak, 25 }, { pLiquid, 1 }, { pOutput, -2.3f } } },
             // Master
-            { "Master: Gentle Lift",      { { pAmount, 20 }, { pFocus, 30 }, { pLift, 1 }, { pLoudness, 25 }, { pSquash, 12 }, { pDynThresh, -20 }, { pHeat, 8 }, { pLiquid, 2 }, { pSpeed, 25 } } },
+            { "Master: Gentle Lift",      { { pAmount, 20 }, { pFocus, 30 }, { pLift, 1 }, { pLoudness, 25 }, { pSquash, 12 }, { pDynThresh, -20 }, { pHeat, 8 }, { pLiquid, 2 }, { pSpeed, 25 }, { pOutput, 0.8f } } },
             { "Master: Loud Safe",        { { pAmount, -10 }, { pLoudness, 45 }, { pSquash, 45 }, { pDynThresh, -20 }, { pHeat, 15 }, { pCeiling, -1 }, { pLiquid, 2 }, { pOutput, 3.2f } } },
             { "Master: Warm",             { { pAmount, -15 }, { pHeat, 35 }, { pHeatStyle, 2 }, { pLow, 2.5f }, { pHigh, -2 }, { pSquash, 15 }, { pLiquid, 2 }, { pOutput, 1.3f } } },
             { "Master: Transparent Glue", { { pAmount, 0 }, { pSquash, 15 }, { pDynThresh, -18 }, { pLiquid, 2 }, { pOutput, 1.7f } } },
@@ -156,7 +156,7 @@ namespace vsl
             { "Problem: Boxy Fix",        { { pAmount, 0 }, { pCross1, 300 }, { pCross2, 1100 }, { pMid, 9 }, { pSquash, 65 }, { pDynThresh, -26 }, { pLiquid, 3 }, { pOutput, 6.7f } } },
             { "Problem: Sibilance Fix",   { { pAmount, 0 }, { pCross1, 2000 }, { pCross2, 5500 }, { pHigh, 10 }, { pSquash, 85 }, { pDynThresh, -28 }, { pLiquid, 3 }, { pOutput, 9.8f } } },
             { "Problem: Boom Fix",        { { pAmount, -80 }, { pFocus, 90 }, { pThreshold, 4 }, { pCross1, 200 }, { pLow, -3 }, { pRange, 15 }, { pLiquid, 1 }, { pOutput, 0.7f } } },
-            { "Problem: Noise Fix",       { { pAmount, 0 }, { pHush, 100 }, { pTake, -45 }, { pPool, -50 }, { pSplash, 20 }, { pLiquid, 3 } } },
+            { "Problem: Noise Fix",       { { pAmount, 0 }, { pHush, 100 }, { pTake, -45 }, { pPool, -50 }, { pSplash, 20 }, { pLiquid, 3 }, { pOutput, 2.2f } } },
             { "Problem: Dull Fix",        { { pAmount, 50 }, { pFocus, 20 }, { pHigh, 2 }, { pSizzle, 15 }, { pLiquid, 4 }, { pOutput, -2.5f } } },
             // The liquids
             { "Font: Clean Water",        { { pAmount, -20 }, { pFocus, 90 }, { pSquash, 15 }, { pSplash, 45 }, { pPool, -20 }, { pLiquid, 0 }, { pOutput, 1.9f } } },
