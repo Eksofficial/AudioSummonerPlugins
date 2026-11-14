@@ -178,13 +178,13 @@ namespace
         g.restoreState();
     }
 
-    // Wormhole, Crossing Sound, Pull Time, Time Inside: the crossing's sound as a shape in time: it rises over the Pull,
-    // rests for the Time Inside, then falls (half the Pull); the height is the Crossing Sound; the Wormhole is rings of
+    // Wormhole, Generated Layer, Pull Time, Time Inside: the crossing's sound as a shape in time: it rises over the Pull,
+    // rests for the Time Inside, then falls (half the Pull); the height is the Generated Layer; the Wormhole is rings of
     // tunnel round the rest
     void artPassage (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour c, const PV& pv)
     {
         const Art a (box);
-        const float rise = pv (pRise) / 100.0f, pull = pv (pPull), hold = pv (pHold), worm = pv (pWorm) / 100.0f;
+        const float rise = 0.5f + 0.5f * pv (pRise) / 100.0f, pull = pv (pPull), hold = pv (pHold), worm = pv (pWorm) / 100.0f;
         const float tBack = pull * 0.5f, total = pull + hold + tBack;
         const float x0 = 14.0f, W = 122.0f, xa = x0 + W * pull / total, xb = xa + W * hold / total, xc = x0 + W;
         const float base = 40.0f, top = base - (5.0f + 30.0f * rise), mid = base - (5.0f + 30.0f * rise) * 0.35f;
@@ -889,7 +889,7 @@ PortalEditor::PortalEditor (PortalProcessor& p)
 
     wideCard (0, "THE PASSAGE", "the crossing's voice", [pv, realm] (juce::Graphics& g, juce::Rectangle<float> r) { artPassage (g, r, realm(), pv); });
     {
-        auto* b = body (pWorm, "Wormhole", { { pRise, "Crossing Sound", K::slider, {} }, { pPull, "Pull Time", K::slider, {} }, { pHold, "Time Inside", K::slider, {} } });
+        auto* b = body (pWorm, "Wormhole", { { pRise, "Generated Layer", K::slider, {} }, { pPull, "Pull Time", K::slider, {} }, { pHold, "Time Inside", K::slider, {} } });
         holdRow = b->rowOf (pHold);
     }
 

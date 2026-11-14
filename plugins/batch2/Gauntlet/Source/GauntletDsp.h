@@ -126,6 +126,7 @@ namespace gnt
             dirty = true;
         }
 
+        double limiterGain() const { return limiter.gainReduction(); }   // 1 = idle (offline tests)
         int getLatencySamples() const { return look.delay() + limiter.latency(); }
         int maxLatencySamples() const { return look.maxLength() + limiter.latency(); }
 

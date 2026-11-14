@@ -26,8 +26,11 @@ namespace cov
         pPolarity,
         // V THE WEIGHT
         pWeight,
-        // gear
+        // VI THE OUT
         pOutput,
+        // added in 1.1 (kept at the end so saved sessions keep their values)
+        pRoleShape,                       // V: the role's own EQ and compressor, 0 = off
+        pMakeup,                          // VI: manual make-up after the modules
         kNumParams
     };
 
@@ -88,6 +91,50 @@ namespace cov
         return t[4];
     }
 
+    // Role Shape: per role, the band the layer is EQ'd into and its compressor (at 100 %). Amount a in 0..1:
+    // the high-pass corner glides in log frequency from 10 Hz to hpHz, the low-pass from 20 kHz to lpHz,
+    // the bell gain and (ratio - 1) scale with a. Orders 2 = 12 dB/oct, 4 = 24 dB/oct, 0 = none.
+    // Compressor: feed-forward, channel-linked, RMS detector (detMs), soft knee 6 dB, threshold in dBFS.
+    // mkShare: how much of the compressor's measured level loss Keep Loudness gives back (Impact: none, so its
+    // peak stays where it was and only the body after the hit comes down).
+    struct ShapeInfo
+    {
+        double hpHz; int hpOrder; double lpHz; int lpOrder;
+        double bellHz, bellDb, bellQ;
+        double thrDb, ratio, detMs, attMs, relMs, mkShare;
+    };
+    inline const ShapeInfo kShapes[kNumRoles] =
+    {
+        //  HP        LP         bell               thr    ratio det  att   rel   mk
+        {  40.0, 2,     0.0, 0,  3000.0, 2.0, 0.7,  -14.0, 4.0,  1.0, 12.0,  80.0, 0.0 },   // Impact: tame the sub, lift the attack range, let the first 12 ms through
+        {  50.0, 2,  1200.0, 2,     0.0, 0.0, 1.0,  -20.0, 2.0,  8.0, 15.0, 150.0, 1.0 },   // Body: 50 Hz-1.2 kHz, low-mid weight
+        { 200.0, 2,  6000.0, 2,     0.0, 0.0, 1.0,  -30.0, 2.0, 10.0, 25.0, 250.0, 1.0 },   // Tail: 200 Hz-6 kHz, smooths the decay
+        {4000.0, 4,     0.0, 0,     0.0, 0.0, 1.0,  -30.0, 2.0,  1.0,  1.0,  60.0, 1.0 },   // Air: over 4 kHz, fast and gentle (de-ess)
+        {  25.0, 2,   120.0, 4,     0.0, 0.0, 1.0,  -18.0, 2.5, 15.0, 20.0, 200.0, 1.0 },   // Sub: 25-120 Hz, even
+        { 150.0, 2,  8000.0, 2,     0.0, 0.0, 1.0,  -26.0, 1.5,  8.0, 15.0, 200.0, 1.0 },   // Texture: the mids, light
+        {   0.0, 0,     0.0, 0,     0.0, 0.0, 1.0,    0.0, 1.0,  1.0,  1.0,   1.0, 0.0 },   // Custom: none
+        {   0.0, 0,     0.0, 0,     0.0, 0.0, 1.0,    0.0, 1.0,  1.0,  1.0,   1.0, 0.0 },   // Master: none
+    };
+    inline bool roleHasShape (int role) { return role >= 0 && role < rCustom; }
+    // the corners at amount a (0..1)
+    inline double shapeHp (int role, double a) { const auto& s = kShapes[role]; return s.hpOrder ? 10.0 * std::pow (s.hpHz / 10.0, a) : 0.0; }
+    inline double shapeLp (int role, double a) { const auto& s = kShapes[role]; return s.lpOrder ? 20000.0 * std::pow (s.lpHz / 20000.0, a) : 0.0; }
+    // the static EQ response (dB) of the shape at a frequency (analog Butterworth / bell magnitudes)
+    inline double shapeDb (int role, double a, double hz)
+    {
+        if (! roleHasShape (role) || a <= 0.0) return 0.0;
+        const auto& s = kShapes[role];
+        double p = 1.0;
+        if (s.hpOrder) p /= 1.0 + std::pow (shapeHp (role, a) / hz, 2.0 * s.hpOrder);
+        if (s.lpOrder) p /= 1.0 + std::pow (hz / shapeLp (role, a), 2.0 * s.lpOrder);
+        if (s.bellDb != 0.0)
+        {
+            const double A = std::pow (10.0, s.bellDb * a / 40.0), w = hz / s.bellHz, u = 1 - w * w;
+            p *= (u * u + (w * A / s.bellQ) * (w * A / s.bellQ)) / (u * u + (w / (s.bellQ * A)) * (w / (s.bellQ * A)));
+        }
+        return 10.0 * std::log10 (std::max (p, 1e-12));
+    }
+
     inline const sk::ParamInfo kParams[kNumParams] =
     {
         sk::choice ("role",       "Role",            kRoleNames, rCustom),
@@ -112,6 +159,9 @@ namespace cov
         sk::cont   ("weight",     "Weight",          0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
 
         sk::cont   ("output",     "Output",          -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+
+        sk::cont   ("roleShape",  "Role Shape",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("makeup",     "Make-up",         -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
     };
 
     // Presets set the role and the modules for it; Group, Link and Sidechain Holds are left alone.
@@ -120,26 +170,26 @@ namespace cov
         static const std::vector<sk::Preset> p =
         {
             { "Coven (listen only)",  {} },
-            { "Cinematic Impact",     { { pRole, rImpact }, { pDepth, 60 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pPolarity, mAuto } } },
-            { "Cinematic Body",       { { pRole, rBody }, { pDepth, 40 }, { pPolarity, mOff } } },
-            { "Cinematic Sub",        { { pRole, rSub }, { pDepth, 30 }, { pSpeed, 2 } } },
-            { "Cinematic Tail",       { { pRole, rTail }, { pDepth, 70 }, { pSpeed, 2 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pPolarity, mAuto } } },
-            { "Air Layer",            { { pRole, rAir }, { pDepth, 60 }, { pLowEnd, mAuto }, { pAlign, mAuto } } },
-            { "Texture Bed",          { { pRole, rTexture }, { pDepth, 80 }, { pSpeed, 2 }, { pLowEnd, mAuto } } },
-            { "Magic Cast",           { { pRole, rTexture }, { pDepth, 70 }, { pSpeed, 2 }, { pLowEnd, mAuto }, { pWeight, 40 } } },
-            { "Magic Impact",         { { pRole, rImpact }, { pDepth, 55 }, { pSpeed, 0 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pPolarity, mAuto }, { pWeight, 45 } } },
-            { "Explosion Stack",      { { pRole, rBody }, { pDepth, 50 }, { pWeight, 65 } } },
-            { "Explosion Debris",     { { pRole, rTexture }, { pDepth, 75 }, { pSpeed, 1 }, { pLowEnd, mAuto }, { pWeight, 65 } } },
-            { "Footstep Layers",      { { pRole, rImpact }, { pDepth, 50 }, { pSpeed, 0 }, { pLowEnd, mManual }, { pLowCut, 120 }, { pAlign, mAuto }, { pAlignRange, 5 }, { pPolarity, mAuto } } },
-            { "Creature Roar",        { { pRole, rBody }, { pDepth, 40 }, { pSpeed, 1 }, { pWeight, 60 } } },
-            { "Creature Breath",      { { pRole, rTexture }, { pDepth, 70 }, { pSpeed, 2 }, { pLowEnd, mAuto }, { pAlign, mAuto } } },
-            { "UI Click Stack",       { { pRole, rImpact }, { pDepth, 50 }, { pSpeed, 0 }, { pLowEnd, mManual }, { pLowCut, 200 }, { pAlign, mAuto }, { pAlignRange, 3 }, { pPolarity, mAuto } } },
-            { "Sword Hit",            { { pRole, rImpact }, { pDepth, 60 }, { pSpeed, 0 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pPolarity, mAuto } } },
-            { "Sword Ring",           { { pRole, rTail }, { pDepth, 60 }, { pSpeed, 2 }, { pLowEnd, mManual }, { pLowCut, 250 } } },
-            { "Gunshot Crack",        { { pRole, rImpact }, { pDepth, 65 }, { pSpeed, 0 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pAlignRange, 5 }, { pPolarity, mAuto } } },
-            { "Gunshot Tail",         { { pRole, rTail }, { pDepth, 75 }, { pSpeed, 2 }, { pLowEnd, mAuto }, { pAlign, mAuto } } },
-            { "Whoosh Pass",          { { pRole, rAir }, { pDepth, 50 }, { pSpeed, 1 }, { pLowEnd, mAuto } } },
-            { "Punch Sub",            { { pRole, rSub }, { pDepth, 20 }, { pSpeed, 0 }, { pWeight, 60 } } },
+            { "Cinematic Impact",     { { pRole, rImpact }, { pDepth, 60 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pPolarity, mAuto }, { pRoleShape, 70 } } },
+            { "Cinematic Body",       { { pRole, rBody }, { pDepth, 40 }, { pPolarity, mOff }, { pRoleShape, 70 } } },
+            { "Cinematic Sub",        { { pRole, rSub }, { pDepth, 30 }, { pSpeed, 2 }, { pRoleShape, 80 } } },
+            { "Cinematic Tail",       { { pRole, rTail }, { pDepth, 70 }, { pSpeed, 2 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pPolarity, mAuto }, { pRoleShape, 70 } } },
+            { "Air Layer",            { { pRole, rAir }, { pDepth, 60 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pRoleShape, 80 } } },
+            { "Texture Bed",          { { pRole, rTexture }, { pDepth, 80 }, { pSpeed, 2 }, { pLowEnd, mAuto }, { pRoleShape, 60 } } },
+            { "Magic Cast",           { { pRole, rTexture }, { pDepth, 70 }, { pSpeed, 2 }, { pLowEnd, mAuto }, { pWeight, 40 }, { pRoleShape, 60 } } },
+            { "Magic Impact",         { { pRole, rImpact }, { pDepth, 55 }, { pSpeed, 0 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pPolarity, mAuto }, { pWeight, 45 }, { pRoleShape, 70 } } },
+            { "Explosion Stack",      { { pRole, rBody }, { pDepth, 50 }, { pWeight, 65 }, { pRoleShape, 60 } } },
+            { "Explosion Debris",     { { pRole, rTexture }, { pDepth, 75 }, { pSpeed, 1 }, { pLowEnd, mAuto }, { pWeight, 65 }, { pRoleShape, 60 } } },
+            { "Footstep Layers",      { { pRole, rImpact }, { pDepth, 50 }, { pSpeed, 0 }, { pLowEnd, mManual }, { pLowCut, 120 }, { pAlign, mAuto }, { pAlignRange, 5 }, { pPolarity, mAuto }, { pRoleShape, 70 } } },
+            { "Creature Roar",        { { pRole, rBody }, { pDepth, 40 }, { pSpeed, 1 }, { pWeight, 60 }, { pRoleShape, 60 } } },
+            { "Creature Breath",      { { pRole, rTexture }, { pDepth, 70 }, { pSpeed, 2 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pRoleShape, 70 } } },
+            { "UI Click Stack",       { { pRole, rImpact }, { pDepth, 50 }, { pSpeed, 0 }, { pLowEnd, mManual }, { pLowCut, 200 }, { pAlign, mAuto }, { pAlignRange, 3 }, { pPolarity, mAuto }, { pRoleShape, 80 } } },
+            { "Sword Hit",            { { pRole, rImpact }, { pDepth, 60 }, { pSpeed, 0 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pPolarity, mAuto }, { pRoleShape, 70 } } },
+            { "Sword Ring",           { { pRole, rTail }, { pDepth, 60 }, { pSpeed, 2 }, { pLowEnd, mManual }, { pLowCut, 250 }, { pRoleShape, 70 } } },
+            { "Gunshot Crack",        { { pRole, rImpact }, { pDepth, 65 }, { pSpeed, 0 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pAlignRange, 5 }, { pPolarity, mAuto }, { pRoleShape, 80 } } },
+            { "Gunshot Tail",         { { pRole, rTail }, { pDepth, 75 }, { pSpeed, 2 }, { pLowEnd, mAuto }, { pAlign, mAuto }, { pRoleShape, 70 } } },
+            { "Whoosh Pass",          { { pRole, rAir }, { pDepth, 50 }, { pSpeed, 1 }, { pLowEnd, mAuto }, { pRoleShape, 70 } } },
+            { "Punch Sub",            { { pRole, rSub }, { pDepth, 20 }, { pSpeed, 0 }, { pWeight, 60 }, { pRoleShape, 100 } } },
             { "Stack Master",         { { pRole, rMaster } } },
         };
         return p;
@@ -156,7 +206,7 @@ namespace cov
             case pDepth: return "Spectral carving: in each of 24 bands this layer gives way where the other layers are strong and its role does not own the band, so the stack does not pile up. 0 is off.";
             case pMaxCut: return "The most the carving takes from any band.";
             case pSpeed: return "How fast the carving follows the sound: Fast for clicks and footsteps, Slow for long tails and beds.";
-            case pKeepLoud: return "Makes up the level the carving and the low cut take away, so the layer keeps its loudness and the stack gets cleaner, not quieter.";
+            case pKeepLoud: return "Makes up the level the carving and the low cut take away (in the bands the role owns), and the level the Role Shape compressor takes, so the layer keeps its loudness and the stack gets cleaner, not quieter. What the Role Shape filters remove on purpose is not made up: use Make-up for that.";
             case pLowEnd: return "Low-end ownership: only Sub and Body layers keep the sub region. Auto puts a smooth high-pass on this layer just above where the other layers' low end sits; Manual uses Low Cut. Off leaves the lows alone.";
             case pLowCut: return "The high-pass corner for Low End Manual (24 dB per octave).";
             case pAlign: return "Time alignment: Auto finds how late this layer's transients come against the other layers and moves it (up to Align Range), inside the plugin's fixed latency, so the host's delay compensation never changes. Sub and Body layers are the reference and are never moved by Auto. Manual uses Manual Shift.";
@@ -164,7 +214,9 @@ namespace cov
             case pAlignShift: return "Align Manual: moves this layer in time (negative = earlier).";
             case pPolarity: return "Auto flips this layer's polarity when its low end fights the other layers' (they cancel). Invert always flips it. Sub and Body layers are not flipped by Auto.";
             case pWeight: return "One control for the stack's balance: above 50 % Sub and Body come forward, below it Air and Impact; the stack keeps its loudness. 50 % is neutral.";
-            case pOutput: return "Output level of this layer.";
+            case pOutput: return "Output level of this layer, the last gain (it also sets the Master's level).";
+            case pRoleShape: return "Shapes the layer into its role's range: Sub 25-120 Hz with a gentle even compressor, Body 50 Hz-1.2 kHz, Impact a sub cut, an attack lift and a fast compressor that lets the hit through, Tail 200 Hz-6 kHz smoothed, Air over 4 kHz with a fast gentle compressor, Texture the mids. 0 is off; Custom and Master have none.";
+            case pMakeup: return "Gives back level by hand after the modules (the carve, the low cut, the Role Shape), in dB. The OUT card shows what the layer lost and what was made up.";
             default: return "";
         }
     }

@@ -13,7 +13,7 @@ namespace prt
         pGateDir, pGateDist,
         pOrbit, pRate, pSync, pHold,
         pDoppler, pRoom, pWidth, pOutput, pCeiling,
-        // 1.4: the crossing makes its own sound, and comes out somewhere else
+        // 1.4: the crossing sweeps your sound through the gate, and comes out somewhere else
         pPull, pRise, pWorm, pExitDir, pExitDist,
         // 1.6: Crossing as a transition (one-shot automation)
         pTLen, pTUnit, pTBars, pTCurve, pTDir, pStartHost,
@@ -158,10 +158,10 @@ namespace prt
             { "Burning Gate Slam",     { { pRealm, 3 }, { pPull, 0.7f }, { pHold, 0.8f }, { pRise, 0 }, { pWorm, 45 }, { pExitDir, 160 }, { pExitDist, 4 }, { pGateDir, -15 }, { pGateDist, 6 } } },
             { "Mirror Wormhole",       { { pRealm, 4 }, { pPull, 1.2f }, { pHold, 1.2f }, { pRise, 0 }, { pWorm, 90 }, { pExitDir, -150 }, { pExitDist, 9 } } },
             { "Arrive Behind You",     { { pRealm, 0 }, { pPull, 1.0f }, { pHold, 0.6f }, { pRise, 0 }, { pWorm, 100 }, { pExitDir, 180 }, { pExitDist, 1.2f }, { pGateDist, 10 } } },
-            { "Stinger on Every Hit",  { { pMode, 3 }, { pRealm, 2 }, { pPull, 0.5f }, { pHold, 0.3f }, { pRise, 0 }, { pWorm, 35 }, { pExitDir, 90 }, { pExitDist, 4 } } },
+            { "Gate on Every Hit",  { { pMode, 3 }, { pRealm, 2 }, { pPull, 0.5f }, { pHold, 0.3f }, { pRise, 0 }, { pWorm, 35 }, { pExitDir, 90 }, { pExitDist, 4 } } },
             // ---- 1.6: transitions (press CROSS, or automate it)
             { "Gate Slam",             { { pMode, 4 }, { pRealm, 0 }, { pTLen, 2.5f }, { pTCurve, 4 }, { pTDir, 0 }, { pRise, 0 }, { pWorm, 20 }, { pGateDir, 0 }, { pGateDist, 6 }, { pWarp, 100 } } },
-            { "Burning Riser",         { { pMode, 4 }, { pRealm, 3 }, { pTLen, 6 }, { pTCurve, 1 }, { pTDir, 0 }, { pRise, 0 }, { pWorm, 0 }, { pGateDir, 20 }, { pGateDist, 5 }, { pWarp, 100 }, { pRoom, 15 } } },
+            { "Burning Ascent",         { { pMode, 4 }, { pRealm, 3 }, { pTLen, 6 }, { pTCurve, 1 }, { pTDir, 0 }, { pRise, 0 }, { pWorm, 0 }, { pGateDir, 20 }, { pGateDist, 5 }, { pWarp, 100 }, { pRoom, 15 } } },
             { "Drowned Cut",           { { pMode, 4 }, { pRealm, 1 }, { pTLen, 1.2f }, { pTCurve, 3 }, { pTDir, 0 }, { pRise, 0 }, { pWorm, 30 }, { pGateDir, -30 }, { pGateDist, 7 }, { pWarp, 100 } } },
             { "Mirror Flip",           { { pMode, 4 }, { pRealm, 4 }, { pTLen, 3 }, { pTCurve, 3 }, { pTDir, 2 }, { pHold, 0.8f }, { pRise, 0 }, { pWorm, 40 }, { pGateDir, 60 }, { pGateDist, 4 }, { pWarp, 100 } } },
             { "Void Fade Out",         { { pMode, 4 }, { pRealm, 0 }, { pTLen, 8 }, { pTCurve, 2 }, { pTDir, 0 }, { pRise, 0 }, { pWorm, 0 }, { pGateDir, 0 }, { pGateDist, 12 }, { pWarp, 100 }, { pRoom, 40 } } },

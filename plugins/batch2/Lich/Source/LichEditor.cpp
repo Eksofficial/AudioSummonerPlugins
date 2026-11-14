@@ -559,7 +559,7 @@ namespace
     // the stages the big card can show: the name, the line under it, and a tip for the pane
     struct StageDef { const char* name; const char* line; const char* tip; };
     const StageDef kDefs[kStages] = {
-        { "Input",        "What you feed it, and how it is cleaned.",       "Voice follows your pitch and is the cleanest. Instrument is for drums, chords and effects." },
+        { "Input",        "What you feed it, and how it is cleaned.",       "Voice follows your pitch and is the cleanest. Instrument is for drums, chords and effects. Pitch Tracking off: no detection, fixed shifts (like Instrument)." },
         { "Creature",     "How big, how dangerous, and what it does.",      "" },
         { "Growl",        "A growl inside your words.",                     "It follows your pitch and loudness. Pick the kind of growl on the right." },
         { "Sub",          "A voice an octave or two below.",                "Follows your pitch, one or two octaves down." },
@@ -1188,6 +1188,7 @@ LichStageCard::LichStageCard (LichProcessor& typed)
         {
             case 0:   // the input: what it is, and the clean-up in front of the creature
                 L.stepper (pInput, "Input");
+                L.toggle (pTracking);
                 L.toggle (pAutoLevel);
                 L.note (tip);
                 R.slider (pGate);

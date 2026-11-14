@@ -24,6 +24,8 @@ namespace fcl
         pHaunt, pHEchoes, pHWhispers, pHPresence, pHWeather,
         // 2.1: the field itself
         pGround, pScatter,
+        // 2.2: a barrier keeps its body
+        pBody,
         kNumParams
     };
 
@@ -61,6 +63,7 @@ namespace fcl
         sk::cont ("hWeather",    "Haunt Weather",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("ground",      "Ground",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("scatter",     "Scatter",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("body",        "Barrier Body",   0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -105,6 +108,7 @@ namespace fcl
     {
         switch (i)
         {
+            case pBody: return "What a barrier keeps. A wall, water or a window muffle the highs but the low body still gets through, so a sound behind a barrier should not just vanish. Barrier Body lifts the lows (a low shelf, a ring in the glass and the pipe) and makes up the level so every barrier stays within about 3 dB of Open at the same distance. 0 is the old, thin, quiet barrier.";
             case pGround: return "The sound that bounces off the grass arrives a hair behind the direct sound and out of phase, so the highs get the hollow, swept comb of a sound heard across open ground. Stronger the farther away it is. 0 is off.";
             case pScatter: return "Wind and heat bend the sound on its way: a slow, uneven flutter in the level that grows with the distance. It makes far sounds feel like they are crossing real air. 0 is off.";
             case pHaunt: return "Adds a haunted place to the sound: a crypt, a cathedral, a cave, a flooded tunnel, catacombs or an abyss, with drifting echoes, whispers and a presence. Off leaves Farcall as it was.";

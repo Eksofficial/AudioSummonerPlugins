@@ -49,7 +49,7 @@
     "Place (direction, height, distance)",
     "Air + Doppler",
     "The other realm (+ Strange)",
-    "Crossing sound + Wormhole",
+    "Crossing sweep + Wormhole",
     "Our World room",
     "Stereo / binaural / 5.1 / 7.1",
     "Limiter"
@@ -169,9 +169,9 @@
       "Inside the crossing the sound is pitched down, smeared and sent round a tunnel. It comes out at the Exit, then drifts home. 0 is no tunnel."
      ],
      [
-      "Passage: Crossing Sound",
-      "0–100 % (60)",
-      "How loud the sound the crossing makes is: a rise, a hit and an arrival. 0 is none, only your sound moves."
+      "Passage: Generated Layer",
+      "0–100 % (0)",
+      "Off by default: the crossing only transforms your sound (a rising, then falling, resonant sweep of it, the wormhole, the realm), so silent in means silent out. Raise it to add an optional synthesised rise, hit and arrival on top."
      ],
      [
       "Passage: Pull Time",
@@ -233,11 +233,11 @@
   {
    "title": "Presets and tips",
    "paras": [
-    "There are 50 presets: **Init** and 49 more, in groups: panning (Whisper in Your Ear, Behind You, Fly-By, Slow Orbit Overhead), realms (Into the Void, Drowned Gate, Through the Fire, Mirror Walk, Heaven's Door), crossings with their own sound (Void Crossing, Arrive Behind You, Stinger on Every Hit), transitions (Gate Slam, Burning Riser, Drowned Cut, Mirror Flip, Void Fade Out, There and Back, Return to the Light, Eight Bar Ascent) and the new realms and Strange (Shattered Gate, Upside Down, Lucid Dream, Dream Loop, Wrong Void, Strange Fire, Bell Water, Glass Transition).",
+    "There are 50 presets: **Init** and 49 more, in groups: panning (Whisper in Your Ear, Behind You, Fly-By, Slow Orbit Overhead), realms (Into the Void, Drowned Gate, Through the Fire, Mirror Walk, Heaven's Door), crossings through the gate (Void Crossing, Arrive Behind You, Gate on Every Hit), transitions (Gate Slam, Burning Ascent, Drowned Cut, Mirror Flip, Void Fade Out, There and Back, Return to the Light, Eight Bar Ascent) and the new realms and Strange (Shattered Gate, Upside Down, Lucid Dream, Dream Loop, Wrong Void, Strange Fire, Bell Water, Glass Transition).",
     "Click the preset name for the menu, or step with the arrows. Save as new keeps your own."
    ],
    "bullets": [
-    "For a riser into a scene change, use **Transition** with **Ease In** or **Slam**. Set the length in **Bars** so it ends on the bar line.",
+    "For a build into a scene change, use **Transition** with **Ease In** or **Slam**. Set the length in **Bars** so it ends on the bar line.",
     "Switch on **Start with Host** (the Crossing gear) to replay the transition every time you press play. This runs in Transition mode.",
     "Use **There and back** with **Time Inside** for a short dip into another world and a return.",
     "Set **Wormhole** to 100 % with an Exit behind you (180°) and the sound arrives at your back.",

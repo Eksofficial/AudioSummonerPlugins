@@ -24,6 +24,8 @@ namespace lch
         pVary, pSize, pTier, pDistance, pEnv, pIdle, pIdleLevel,
         // 1.13: the creature can be switched out, clarity, and the Matterize-style slam stage
         pCreatureAmt, pClarity, pSquash, pPunch, pCrunch, pSlam,
+        // 1.14: pitch tracking can be switched off
+        pTracking,
         kNumParams
     };
 
@@ -103,6 +105,7 @@ namespace lch
         sk::cont   ("punch",    "Punch",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("crunch",   "Crunch",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("slam",     "Slam",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::toggle ("tracking", "Pitch Tracking", true),
     };
 
     // Voices that sound right on a plain dry voice, by family.
@@ -249,6 +252,7 @@ namespace lch
             case pSquash: return "Squashes the low, middle and high of the creature separately (a three-band compressor, after Matterize), so it gets dense and heavy instead of just louder. 0 is off. Slam raises it too.";
             case pPunch: return "Pushes the front of every word forward so the squash does not flatten the attacks. 0 is off. Slam raises it too.";
             case pCrunch: return "Adds a crunchy, aggressive edge to the middle of the voice, like Matterize's Crunch. 0 is off. Slam raises it too.";
+            case pTracking: return "On: your pitch is tracked, so every shift stays clean and the voices follow you. Off: no pitch detection at all (saves CPU). The pitch and the voices become fixed shifts from your input as it is (Input behaves as Instrument), the sub is shifted not sung, and the Construct stops locking to its monotone. Same result whatever you play.";
             case pSlam: return "One control for intensity: it raises Squash, Punch and Crunch together and pushes the sound into the ceiling, so the creature hits like a wall. 0 is off. The ceiling still holds the top.";
             default: return "";
         }

@@ -562,7 +562,9 @@ namespace lch
             preWhisper = v[pPreWhisper] / 100.0;
             pwOn     = preWhisper > 0.005;
             possess  = v[pPossess] / 100.0;
-            inputVoice = v[pInput] < 0.5f;
+            tracking = v[pTracking] > 0.5f;
+            inputVoice = v[pInput] < 0.5f && tracking;   // Voice mode re-speaks pulses at the tracked pitch; without tracking: plain grains
+            if (tracking != trackingPrev) { trackingPrev = tracking; tracker.reset(); voicedS = 0.0; }
 
             for (int i = 0; i < NDBL; ++i)
                 dblBase[(size_t) i] = (0.012 + (0.006 + 0.05 * loose) * (0.35 + 0.65 * ((i * 0.618034) - std::floor (i * 0.618034)))) * sr;
@@ -619,7 +621,7 @@ namespace lch
             else        { dL = dryRingL.readInt (pwD + latD); dR = dryRingR.readInt (pwD + latD); }
 
             inRing.push (x);
-            tracker.push (x);
+            if (tracking) tracker.push (x);
             marks.push (x, voicedNow, tracker.f0);
             const double lvl = env.process (x);
             inPow += (x * x - inPow) * powK;
@@ -1031,13 +1033,14 @@ namespace lch
 
             // ---- pitch: your voice is tracked, every voice follows (Construct: a dead monotone) ----
             const double f0 = tracker.f0;
-            voicedS += ((tracker.voiced ? 1.0 : 0.0) - voicedS) * (tracker.voiced ? 0.25 : 0.08);
+            const bool trkVoiced = tracking && tracker.voiced;   // Off: never voiced, f0 stays at its fixed 120 Hz and nothing reads it
+            voicedS += ((trkVoiced ? 1.0 : 0.0) - voicedS) * (trkVoiced ? 0.25 : 0.08);
             voicedNow = voicedS > 0.5;
             periodNow = marks.period (voicedNow, f0);
 
             updatePossession (lvl);
             double mainC = pitchS * 100.0 + possCents;
-            if (c.monoHz > 0.0 && tracker.voiced)
+            if (c.monoHz > 0.0 && trkVoiced)
                 monoC += (1200.0 * std::log2 (c.monoHz / f0) + pitchS * 100.0 - monoC) * 0.35;
             else
                 monoC += (pitchS * 100.0 - monoC) * 0.1;
@@ -1070,7 +1073,7 @@ namespace lch
             {
                 const auto& sc2 = table()[second];
                 double sc = secSt * 100.0 + possCents * 0.5;
-                if (sc2.monoHz > 0.0 && tracker.voiced) sc += 1200.0 * std::log2 (sc2.monoHz / f0);
+                if (sc2.monoHz > 0.0 && trkVoiced) sc += 1200.0 * std::log2 (sc2.monoHz / f0);
                 vSec.ratio = rt (sc);
                 vSec.beta = std::pow (2.0, sk::clampd (kLink * secSt, -12.0, 10.0) / 12.0);
             }
@@ -1392,7 +1395,7 @@ namespace lch
         double ribAmt = 0.35, rasp = 0.3, dead = 0.3;
         double subAmt = 0, dblAmt = 0, loose = 0.4, harmAmt = 0, spirit = 0, chorus = 0, chorusHz = 0.6, tremble = 0, trembleHz = 5;
         double hex = 0, hexHz = 90, echoAmt = 0, echoD = 18000, echoFb = 0.4, echoTail = 0, vibDepth = 0, hexPh = 0, chPh = 0;
-        bool snap = true, inputVoice = true, voicedNow = false;
+        bool snap = true, inputVoice = true, voicedNow = false, tracking = true, trackingPrev = true;
         // game: takes, barks, size and tier, place, idle
         double vary = 0, barkAmt = 0.7, tDist = 0, distS = 0, idleLvl = 0.5, envSend = 1.0, envMain = 0.0, silentT = 10.0, idleG = 0;
         int bark = 0, sizeIdx = 1, tier = 0, roomIdx = 0, idleType = 0;

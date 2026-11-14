@@ -76,7 +76,7 @@ namespace fcl
             for (auto& b : airLp) b.reset();
             for (auto& b : barLp) b.reset();
             for (auto& b : wetLp) b.reset();
-            watPk.reset(); watPkR.reset(); glassPk.reset(); glassPkR.reset(); hpL.reset(); hpR.reset();
+            bodySh.reset(); bodyShR.reset(); bodyPk.reset(); bodyPkR.reset(); bodyG = 1.0; watPk.reset(); watPkR.reset(); glassPk.reset(); glassPkR.reset(); hpL.reset(); hpR.reset();
             rev.reset(); limiter.reset(); capture.reset();
             envOut.v = envIn.v = 0.0;
             playing = false; playPos = 0; tailQuiet = 0; sinceEnd = 0;
@@ -209,9 +209,11 @@ namespace fcl
             oR = watPkR.process (oR);
             oL = glassPk.process (hpL.process (oL));
             oR = glassPkR.process (hpR.process (oR));
+            oL = bodyPk.process (bodySh.process (oL));
+            oR = bodyPkR.process (bodyShR.process (oR));
             dcS[0] = dcC * dcS[0] + (1.0 - dcC) * oL; oL -= dcS[0];
             dcS[1] = dcC * dcS[1] + (1.0 - dcC) * oR; oR -= dcS[1];
-            oL *= kTrim * gainS; oR *= kTrim * gainS;
+            oL *= kTrim * gainS * bodyG; oR *= kTrim * gainS * bodyG;
 
             spatial.begin (bus);
             bus.add (oL, panL);
@@ -254,8 +256,16 @@ namespace fcl
 
     private:
         static constexpr int kCtl = 64;
-        static constexpr double kTrim = 0.8;
+        static constexpr double kTrim = 0.8, kWetPow = 0.7;
 
+        // |H|^2 of a biquad at f
+        double magSq (const sk::Biquad& b, double f) const
+        {
+            const double w = sk::twoPi * f / sr, c1 = std::cos (w), s1 = std::sin (w), c2 = std::cos (2.0 * w), s2 = std::sin (2.0 * w);
+            const double nr = b.b0 + b.b1 * c1 + b.b2 * c2, ni = -(b.b1 * s1 + b.b2 * s2);
+            const double dr = 1.0 + b.a1 * c1 + b.a2 * c2, di = -(b.a1 * s1 + b.a2 * s2);
+            return (nr * nr + ni * ni) / std::max (1.0e-12, dr * dr + di * di);
+        }
         static void coef (sk::Biquad& d, const sk::Biquad& s) { d.b0 = s.b0; d.b1 = s.b1; d.b2 = s.b2; d.a1 = s.a1; d.a2 = s.a2; }
 
         // GO: start the path (Approach, Recede or Pass By); the Distance dial is where it starts
@@ -353,15 +363,45 @@ namespace fcl
             for (int i = 0; i < 2; ++i) coef (wetLp[(size_t) i], barLp[(size_t) i]);   // the right channel: same filters, own state
             watPk.peaking (sr, 220.0, 0.9, 5.0 * pw[2] * a);
             coef (watPkR, watPk);
-            // glass and pipe lose the lows; glass rings thinly up high
-            const double hpF = 20.0 + pw[3] * (90.0 + 450.0 * a) + pw[4] * (120.0 + 380.0 * a);
+            // Barrier Body: the highs go but the low body stays (a low shelf, a ring in glass and pipe), and the level is made up
+            const double body = P (pBody) * 0.01;
+            // glass and pipe lose the lows (Body gives them back); glass rings thinly up high
+            const double hpScale = std::max (0.0, 1.0 - 1.6 * body);
+            const double hpF = 20.0 + (pw[3] * (90.0 + 450.0 * a) + pw[4] * (120.0 + 380.0 * a)) * hpScale;
             hpL.highpass (sr, hpF, 0.7071); coef (hpR, hpL);
             glassPk.peaking (sr, 3000.0, 1.3, 4.0 * pw[3] * (0.3 + 0.7 * a) + 3.0 * pw[4] * a);
             coef (glassPkR, glassPk);
             pipeG = pw[4] * (0.35 + 0.4 * a);
             pipeD = sr / (330.0 - 150.0 * a);
+            const double bs = body * (0.35 + 0.65 * a);
+            // shelf: wall 7 dB at 150 Hz, corner 7 at 170, water 7 at 120, glass 5 at 200, pipe 7 at 180
+            const double shDb = bs * (7.0 * pw[0] + 7.0 * pw[1] + 7.0 * pw[2] + 5.0 * pw[3] + 7.0 * pw[4]);
+            const double shHz = 150.0 * pw[0] + 170.0 * pw[1] + 120.0 * pw[2] + 200.0 * pw[3] + 180.0 * pw[4] + 150.0 * (1.0 - pw[0] - pw[1] - pw[2] - pw[3] - pw[4]);
+            bodySh.lowShelf (sr, shHz, shDb); coef (bodyShR, bodySh);
+            // peak: the glass rings low (a pane), the pipe resonates at its tube
+            const double pkDb = bs * (3.0 * pw[3] + 4.0 * pw[4]);
+            bodyPk.peaking (sr, 280.0 * pw[3] + sr / pipeD * pw[4] + 250.0 * (1.0 - pw[3] - pw[4]), 1.6, pkDb); coef (bodyPkR, bodyPk);
 
+            const double wetGBar = room * 0.5 * wetK[sp] * (1.0 + 0.5 * pw[1] * a) * (1.0 - 0.45 * pw[0] * a) * (1.0 - 0.3 * pw[3] * a);
             const double barDb = -(pw[0] * (3.0 + 21.0 * a) + pw[1] * (2.0 + 10.0 * a) + pw[2] * (2.0 + 10.0 * a) + pw[3] * (1.5 + 9.0 * a) + pw[4] * (2.0 + 8.0 * a));
+            {   // make-up: the weighted level the barrier takes off a programme-like sound (flat per octave to 1 kHz, then falling 3 dB/octave), put back
+                double prD = 0.0, pwD = 0.0, prW = 0.0, pwW = 0.0;
+                for (int i = 0; i < 28; ++i)
+                {
+                    const double f = 40.0 * std::pow (2.0, i * 0.25), wgt = f < 1000.0 ? 1.0 : 1000.0 / f;
+                    const double h2 = magSq (barLp[0], f) * magSq (barLp[1], f) * magSq (watPk, f) * magSq (hpL, f) * magSq (glassPk, f) * magSq (bodySh, f) * magSq (bodyPk, f);
+                    const double wd = wgt * magSq (airLp[0], f) * magSq (airLp[1], f), ww = wgt / (1.0 + std::pow (f / (0.5 * dmp[sp]), 4.0));   // the direct sound has the air's lows-only tilt; the place is damped
+                    prD += wd * h2; pwD += wd; prW += ww * h2; pwW += ww;
+                }
+                const double wOpen = room * 0.5 * wetK[sp], dP = dg * dg * pwD, wP = wOpen * wOpen * kWetPow * pwW, dShare = dP / std::max (1.0e-12, dP + wP);
+                const double wRel = wOpen > 1.0e-9 ? wetGBar / wOpen : 1.0;
+                const double tapP = 1.0 + (pw[1] * (0.25 + 0.3 * a)) * (pw[1] * (0.25 + 0.3 * a)) + (pw[1] * (0.18 + 0.25 * a)) * (pw[1] * (0.18 + 0.25 * a));
+                const double lin = dShare * sk::dbToLin (barDb) * sk::dbToLin (barDb) * tapP * prD / std::max (1.0e-12, pwD) + (1.0 - dShare) * wRel * wRel * prW / std::max (1.0e-12, pwW);
+                const double lossDb = -(10.0 * std::log10 (std::max (1.0e-9, lin)));
+                const double frac = std::min (1.0, body * 1.7);
+                const double tgt = sk::clampd (lossDb * frac - 0.75 * frac + 1.5 * pw[4] * frac, -8.0, 16.0);
+                bodyG += (sk::dbToLin (tgt) - bodyG) * (snap ? 1.0 : 0.15);
+            }
             dirG = dg * sk::dbToLin (barDb);
             // the place is always there, so its share grows as the direct sound falls
             wetG = room * 0.5 * wetK[sp] * (1.0 + 0.5 * pw[1] * a) * (1.0 - 0.45 * pw[0] * a) * (1.0 - 0.3 * pw[3] * a);
@@ -412,7 +452,7 @@ namespace fcl
         sk::Ring dopRing;
         hnt::Dsp haunt;
         bool hauntOn = false;
-        double dirG = 1.0, wetG = 0.0, echoG = 0.0, tapG1 = 0.0, tapG2 = 0.0, wobDepth = 0.0;
+        double bodyG = 1.0, dirG = 1.0, wetG = 0.0, echoG = 0.0, tapG1 = 0.0, tapG2 = 0.0, wobDepth = 0.0;
         double panGl = 1.0, panGr = 1.0, gainT = 1.0, gainS = 1.0;
         std::array<double, kBar> pw {};
         double pipeG = 0.0, pipeD = 150.0;
@@ -422,7 +462,7 @@ namespace fcl
         std::array<double, 2> dcS {};
         sk::Ring sendRing, echoRing, tapRing, wobRing, pipeRing;
         std::array<sk::Biquad, 2> airLp, barLp, wetLp;
-        sk::Biquad watPk, watPkR, glassPk, glassPkR, hpL, hpR;
+        sk::Biquad bodySh, bodyShR, bodyPk, bodyPkR, watPk, watPkR, glassPk, glassPkR, hpL, hpR;
         sk::Env envOut, envIn;
         sk::Fdn8 rev;
         sk::Limiter limiter;

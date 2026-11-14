@@ -39,15 +39,16 @@ int main()
 {
     for (int realm = 0; realm < 5; ++realm)
     {
-        auto p = defaults(); p[pRealm] = (float) realm; p[pMode] = 0; p[pHold] = 1.0f; p[pPull] = 1.0f;
-        auto off = p; off[pRise] = 0; off[pWorm] = 0;
-        const R a = run (p, false), b = run (off, false);
-        std::printf ("realm %d, no input: rise %.4f hit %.4f arrival %.4f peak %.2f (crossing sound off: %.5f %.5f %.5f)\n", realm, a.rmsPull, a.rmsHit, a.rmsArr, a.peak, b.rmsPull, b.rmsHit, b.rmsArr);
-        CHECK (! a.bad && a.peak < 1.2, "realm %d: bad or loud", realm);
-        CHECK (a.rmsPull > 0.003 && a.rmsHit > 0.01 && a.rmsArr > 0.003, "realm %d: a part of the crossing is silent", realm);
-        CHECK (b.rmsPull < 1e-4 && b.rmsHit < 1e-4 && b.rmsArr < 1e-4, "realm %d: sound with the crossing sound off and no input", realm);
-        const R c = run (p, true);
-        CHECK (! c.bad && c.peak < 1.3, "realm %d with input: bad or loud (%.2f)", realm, c.peak);
+        auto p = defaults(); p[pRealm] = (float) realm; p[pMode] = 0; p[pHold] = 1.0f; p[pPull] = 1.0f;   // Generated Layer defaults to 0
+        auto gen = p; gen[pRise] = 60;
+        const R off = run (p, false), on = run (gen, false);
+        std::printf ("realm %d, no input: default %.5f %.5f %.5f; Generated Layer 60 (opt-in): rise %.4f hit %.4f arrival %.4f\n", realm, off.rmsPull, off.rmsHit, off.rmsArr, on.rmsPull, on.rmsHit, on.rmsArr);
+        CHECK (off.rmsPull < 1e-4 && off.rmsHit < 1e-4 && off.rmsArr < 1e-4, "realm %d: self-generated sound in the crossing with no input", realm);
+        CHECK (! on.bad && on.peak < 1.2 && on.rmsPull > 0.003 && on.rmsHit > 0.01 && on.rmsArr > 0.003, "realm %d: the opt-in layer is silent or loud", realm);
+        const R c = run (p, true), c2 = run (gen, true);
+        std::printf ("          with input: peak %.2f rms pull %.3f hit %.3f arrival %.3f\n", c.peak, c.rmsPull, c.rmsHit, c.rmsArr);
+        CHECK (! c.bad && c.peak < 1.3 && ! c2.bad && c2.peak < 1.3, "realm %d with input: bad or loud (%.2f)", realm, c.peak);
+        CHECK (c.rmsPull > 0.003 && c.rmsArr > 0.003, "realm %d: the input is lost in the crossing", realm);
     }
     {
         auto p = defaults(); p[pHold] = 0.5f; p[pPull] = 0.6f; p[pWorm] = 100; p[pExitDir] = 150; p[pExitDist] = 3; p[pDir] = -45; p[pDist] = 6; p[pRise] = 0; p[pDoppler] = 0;

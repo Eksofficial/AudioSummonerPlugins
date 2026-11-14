@@ -166,7 +166,7 @@ the sound around you, in whole turns per Loop Time, in any mode.
 chosen **Length** (seconds, or **Bars** of the host tempo; 120 BPM when unknown),
 **Curve** (Linear, Ease In, Ease Out, S-Curve, Slam) and **Direction** (to the
 other world, back, or there and back, resting **Time Inside** on the far side).
-The Crossing sound (rise, hit, arrival) follows it. Afterwards Crossing rests at the
+The crossing only transforms your sound: it is swept through a rising (then falling) resonance as it is pulled in and as it comes out, and the wormhole and the realm do the rest. Portal adds no sound of its own: silent in, silent out. **Generated Layer** (default 0, off) is an opt-in synthesised rise, hit and arrival on top. Afterwards Crossing rests at the
 end value (the Crossing knob is the near side). **Start with Host** begins it
 whenever the host starts. Portal is a real-time effect (1.10): it crosses whatever
 plays on the track. There is no ARM, LOAD, own sound or drag-out render any more.
