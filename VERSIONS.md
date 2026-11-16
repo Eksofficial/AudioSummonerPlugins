@@ -61,6 +61,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.0.0 |
 | | | Coven | 1.1.0 |
 | | | Masquerade | 1.0.0 |
+| | | Aether | 1.0.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
 | Apothecary | 1.0.0 | | |
@@ -70,6 +71,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Aether 1.0.0: new live pitch and formant shifter (2026-11-16; engine tested offline, editor syntax-checked only, not built or auditioned)
+- New kit plugin (`plugins/alternative/Aether`, a Rite; group `alternative`; VST3 categories Pitch Shift, Tools; docs in `docs/AETHER.md`). Made from a Gemini draft (AetherShift + Crypt + Specter bundle): that draft's engine did not shift correctly (+12 st came out at the input pitch, levels swung -27 to +5 dB), so the engine is new: Laroche-Dolson peak shifting with tracked-peak phase continuity (between-frame and between-bin coherence), the same rotation on both channels (stereo phase difference kept), a spectral-flux transient reset, a Tonality Limit, true-envelope formant control (Keep Formants / Formant), 4x overlap (8x at Ultra), one FFT for both channels. Latency = one frame: 1024 / 2048 / 4096 samples (Live / Balanced / Ultra), reported to the host.
+- Offline (`tests/t_aether.cpp`, `tests/t_presets.cpp`): pitch exact (+-0.01 Hz) from -24 to +24 st, tone purity 1.000, level within -1.7 dB (Balanced), 0 st is the input delayed bit-exactly (-136 dB), stereo phase difference 60.0 -> 60.0 deg, click keeps its crest, Keep Formants holds a vowel's centroid (ratio 0.86 against 1.41 without), no NaN in any quality / link / shift, 18 presets ok, worst CPU about 10% of a core (offline, -O2, a formant shift on). Known limit: partials closer than about 2 bins (50 Hz at Balanced) merge, so low close chords need Ultra.
+- Build: added to CMakeLists, the `alternative` workflow and Build All. New workflows: **Build Selected** (type plugin names) and **Build Set 1, 2, 3** (20 plugins each, oldest first; `tools/gen-build-sets.py` rewrites them).
 
 ### Portal, Lich, Coven, Farcall: listening-note fixes (2026-11-15, not auditioned)
 - **Portal 1.12.0**: the crossing no longer synthesises sound; with silent input the output is silent in every realm, mode and preset (130 cases). The old noise, boom and whoosh are an opt-in 'Generated Layer' (default off). 'Burning Riser' is now 'Burning Ascent', 'Stinger on Every Hit' is 'Gate on Every Hit'.

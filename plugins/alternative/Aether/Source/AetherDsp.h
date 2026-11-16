@@ -1,0 +1,89 @@
+#pragma once
+
+// Aether DSP: the kit's wrapper round aether::Engine (plain C++).
+
+#include "SkDsp.h"
+#include "SkSpatial.h"
+#include "AetherParams.h"
+#include "AetherEngine.h"
+#include <array>
+#include <cmath>
+#include <cstring>
+
+namespace aet
+{
+    class Dsp
+    {
+    public:
+        struct View
+        {
+            float in = 0, out = 0;           // levels, 0..1
+            float ratio = 1;                 // pitch ratio now (smoothed)
+            float transient = 0;
+            int latencyMs10 = 0, quality = 1;
+        };
+
+        void prepare (double sampleRate)
+        {
+            sr = sampleRate;
+            eng.prepare (sr);
+            prm.fill (0.0f);
+            for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
+            apply();
+            reset();
+        }
+
+        void reset() { eng.reset(); inLvl = outLvl = 0.0; outGain = outGainT; }
+        void regenerate (unsigned int) {}
+        void setOutput (sk::OutMode, double) {}
+        void command (int) {}
+        void setTransport (double, double, bool) {}
+
+        int getLatencySamples() const { return eng.latency(); }
+        int maxLatencySamples() const { return aether::Engine::kMaxN; }
+
+        void setParams (const float* v)
+        {
+            if (std::memcmp (prm.data(), v, sizeof (float) * (size_t) kNumParams) == 0) return;
+            for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i];
+            apply();
+        }
+
+        inline void process (double inL, double inR, double* out)
+        {
+            float a = 0.0f, b = 0.0f;
+            eng.process ((float) inL, (float) inR, a, b);
+            outGain += (outGainT - outGain) * 0.002;
+            const double yl = std::isfinite (a) ? a * outGain : 0.0, yr = std::isfinite (b) ? b * outGain : 0.0;
+            out[0] = yl; out[1] = yr;
+            inLvl = std::max (inLvl * 0.9997, std::abs (inL) + std::abs (inR));
+            outLvl = std::max (outLvl * 0.9997, std::abs (yl) + std::abs (yr));
+        }
+
+        void fillView (View& v) const
+        {
+            v.in = (float) std::min (1.0, inLvl * 1.5);
+            v.out = (float) std::min (1.0, outLvl * 1.5);
+            v.ratio = eng.ratio();
+            v.transient = eng.transientAmount();
+            v.latencyMs10 = (int) std::lround (1.0e4 * eng.latency() / sr);
+            v.quality = (int) std::lround (prm[pQuality]);
+        }
+
+    private:
+        void apply()
+        {
+            aether::Params p;
+            p.semitones = prm[pPitch]; p.cents = prm[pFine]; p.formant = prm[pFormant];
+            p.formantLock = prm[pLock] > 0.5f; p.tonalityHz = prm[pTonal];
+            p.transient = prm[pTrans] * 0.01f; p.link = prm[pLink] > 0.5f;
+            p.mix = prm[pMix] * 0.01f; p.quality = (int) std::lround (prm[pQuality]);
+            eng.set (p);
+            outGainT = sk::dbToLin (prm[pOutput]);
+        }
+
+        double sr = 48000.0, inLvl = 0.0, outLvl = 0.0, outGain = 1.0, outGainT = 1.0;
+        std::array<float, kNumParams> prm {};
+        aether::Engine eng;
+    };
+}

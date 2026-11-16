@@ -1,6 +1,6 @@
 name: Build All
 
-# Every plugin that is in the build (the 45 in CMakeLists.txt), one job each with its own download.
+# Every plugin that is in the build (every one in CMakeLists.txt), one job each with its own download.
 # Builds only when you ask: Actions tab > "Build All" > Run workflow. Windows always builds;
 # tick macOS and / or Linux to add those too. This workflow is workflow_dispatch only: nothing
 # runs on a push or a pull request. To build just a few plugins, use their group's workflow instead.
@@ -72,6 +72,7 @@ jobs:
           - Herald
           - Masquerade
           - Coven
+          - Aether
           - Conjure
     uses: ./.github/workflows/build-plugin.yml
     with:

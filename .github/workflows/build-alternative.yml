@@ -32,6 +32,10 @@ on:
         description: 'Coven'
         type: boolean
         default: false
+      aether:
+        description: 'Aether'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -87,5 +91,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Coven
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  aether:
+    if: ${{ inputs.aether }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Aether
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

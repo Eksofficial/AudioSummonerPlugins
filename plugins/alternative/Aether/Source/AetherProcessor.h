@@ -1,0 +1,21 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "AetherDsp.h"
+
+struct AetherTraits
+{
+    using Dsp  = aet::Dsp;
+    using View = aet::Dsp::View;
+    static constexpr int kNumParams = aet::kNumParams;
+    static constexpr bool hasMemory = false;
+    static constexpr int kCeilingParam = -1;
+    static const sk::ParamInfo* params() { return aet::kParams; }
+    static const std::vector<sk::Preset>& presets() { return aet::presets(); }
+    static const char* name() { return "Aether"; }
+    static double tailSeconds() { return 0.2; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return aet::help (i); }
+};
+
+using AetherProcessor = sk::SkProcessor<AetherTraits>;
