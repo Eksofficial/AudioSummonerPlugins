@@ -176,7 +176,7 @@ namespace cfx
             for (int i = 0; i < kSigils; ++i) { sig[(size_t) i].reset (i); sigRateMod[i] = 0.0; }
             for (int i = 0; i < 6; ++i) { eqL[i].reset(); }
             for (int i = 0; i < 8; ++i) { bandF[i].reset(); bandE[i].v = 0.0; bandV[i] = 0.0; }
-            inEnv.v = outEnv.v = 0.0; ctl = 0;
+            inEnv.v = outEnv.v = 0.0; ctl = 0; matchIn = matchOut = 0.0; matchG = matchT = 1.0;
             for (int m = 0; m < kMacros; ++m) macroS[m] = prm[(size_t) macroParam (m)] * 0.01;
             padXS = prm[pPadX] * 0.01; padYS = prm[pPadY] * 0.01;
             smoothedInit = true;
@@ -253,6 +253,19 @@ namespace cfx
             double dl = inL, dr = inR;
             if (gateWhere != 0) dryPad.process (dl, dr, maxLook);
             double ol = dl * (1.0 - mix) + l * mix, orr = dr * (1.0 - mix) + r * mix;
+            // Match Loudness: the ring and lane lose level (reverbs, filters, compressors), so the output is brought back to the
+            // loudness of the input, slowly (about 0.4 s to measure, 0.3 s to follow), by at most -6 / +15 dB; held while the input is silent
+            if (matchOn && (nOrder + nLane) > 0 && mix > 0.0)
+            {
+                matchIn += (mono * mono - matchIn) * matchK;
+                const double o = 0.5 * (ol * ol + orr * orr);
+                matchOut += (o - matchOut) * matchK;
+                if (matchIn > 1.0e-6 && matchOut > 1.0e-9) matchT = std::clamp (std::sqrt (matchIn / matchOut), 0.5, 5.6);
+            }
+            else matchT = 1.0;
+            matchG += (matchT - matchG) * matchF;
+            if (matchT == 1.0 && std::abs (matchG - 1.0) < 1.0e-6) matchG = 1.0;      // an empty ring, or Mix 0, stays exactly the input
+            ol *= matchG; orr *= matchG;
             ol *= outGain; orr *= outGain;
             for (int i = 0; i < 8; ++i) out[i] = 0.0;
             limiter.process (ol, orr, out[0], out[1]);
@@ -700,6 +713,8 @@ namespace cfx
             mix = nrm (e, pMix);
             laneLevel = nrm (e, pLaneLevel);
             outGain = dbToLin (e[pOutput]) * 0.9;
+            matchOn = e[pMatch] > 0.5f;
+            matchK = 1.0 - std::exp (-1.0 / (0.4 * sr)); matchF = 1.0 - std::exp (-1.0 / (0.3 * sr));
             limiter.setCeiling (dbToLin (e[pCeiling]));
 
             // the band analyser for the editor
@@ -708,6 +723,8 @@ namespace cfx
         static void copyCoef (sk::Biquad& d, const sk::Biquad& s) { d.b0 = s.b0; d.b1 = s.b1; d.b2 = s.b2; d.a1 = s.a1; d.a2 = s.a2; }
 
         double sr = 48000.0, mix = 1.0, outGain = 0.9, laneLevel = 0.7;
+        double matchIn = 0.0, matchOut = 0.0, matchG = 1.0, matchT = 1.0, matchK = 0.0001, matchF = 0.0001;
+        bool matchOn = true;
         double hostBpm = 120.0, hostPpq = 0.0;
         bool hostPlaying = false;
         long long sinceTransport = 0, ticks = 0;

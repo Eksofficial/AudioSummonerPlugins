@@ -58,6 +58,7 @@ static std::vector<float> defaults()
 {
     std::vector<float> v (kNumParams);
     for (int i = 0; i < kNumParams; ++i) v[(size_t) i] = kParams[i].def;
+    v[(size_t) pMatch] = 0.0f;      // the structure tests compare against the dry input: Match Loudness has its own check below
     return v;
 }
 static void ring (std::vector<float>& v, std::initializer_list<int> inv)
@@ -105,6 +106,18 @@ static const char* skeletonNote (int inv)
 
 int main()
 {
+    // Match Loudness: a Void + Echo + Veil ring is quieter than the input without it, and within 2 dB of it with it
+    {
+        auto v = defaults(); ring (v, { iVoid, iEcho, iVeil });
+        std::vector<float> off, on;
+        v[(size_t) pMatch] = 0.0f; { Dsp d; d.prepare (SR); d.setParams (v.data()); run (d, 6.0, 3, &off); }
+        v[(size_t) pMatch] = 1.0f; { Dsp d; d.prepare (SR); d.setParams (v.data()); run (d, 6.0, 3, &on); }
+        auto rmsOf = [] (const std::vector<float>& x) { double s = 0; for (size_t i = 4 * 48000 / 1 * 2 / 2; i < x.size(); i += 2) s += (double) x[i] * x[i]; return std::sqrt (s / ((x.size() - 192000) / 2)); };
+        Src src (3); double a = 0, n = 0; for (long i = 0; i < (long) (6.0 * SR); ++i) { double l, r; src.next (SR, l, r); if (i >= 4 * 48000) { a += l * l; n += 1; } }
+        const double inR = std::sqrt (a / n), dOff = 20 * std::log10 (rmsOf (off) / inR), dOn = 20 * std::log10 (rmsOf (on) / inR);
+        std::printf ("Match Loudness: Void + Echo + Veil is %+.1f dB against the input without it, %+.1f dB with it\n", dOff, dOn);
+        CHECK (std::abs (dOn) < 2.5, "Match Loudness: the ring comes within 2.5 dB of the input (%+.1f)", dOn);
+    }
     // 1. each Invocation alone, defaults
     for (int inv = 0; inv < kNumInv; ++inv)
     {

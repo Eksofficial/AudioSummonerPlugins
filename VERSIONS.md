@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.7.1 |
 | | | Plate | 1.5.3 |
 | | | Undercroft | 1.5.1 |
-| | | Conflux | 1.12.1 |
+| | | Conflux | 1.13.0 |
 | | | Vessel | 1.5.1 |
 | | | Exorcist | 1.0.0 |
 | | | Herald | 1.0.0 |
@@ -73,6 +73,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Conflux 1.13.0: Match Loudness, fuller Manifestations, 20 new ones (2026-11-16; tested offline, not auditioned)
+- **Match Loudness** (new parameter at the end, on by default; a lamp on the Master page): the ring and lane lose level (reverbs, filters, compressors). Measured over the 50 factory Manifestations on speech and a kick, 24 were more than 6 dB quieter than the input and the worst -14.6 dB. Now the output is brought back to the input's loudness (0.4 s measure, 0.3 s follow, at most -6 / +15 dB, held while the input is silent, exact when the ring is empty or Mix is 0). All 70 Manifestations now come out within 1.8 dB of the input. Switch it off for the old behaviour.
+- **Fuller Manifestations**: most of the 49 factory ones ran three or four Invocations and no lane. Every one now has a ring of at least five or six and a lane of two (Invocations that suit its category, added at their own settings, Lane Level 55 where it had none), and their order and settings are otherwise as before. **20 new Manifestations** with a full ring (8) and a full lane (3): Throne of Bone, Choir of the Drowned, Cathedral Collapse, Frozen Sanctum, Machine Hymn, Seance, Tidal Hex, Black Mass, Glass Cathedral, Wraith Chorus, Ashen Procession, Void Engine, Shrine of Static, Moonlit Ritual, Grave Bells, Hollow Crown, Dead Signal, Wide Heaven, Subterranean Choir, Prayer Machine (70 in all).
+- Offline (`conflux_test.cpp`): the structure tests run with Match off and still pass; new check: a Void + Echo + Veil ring is -10.1 dB against the input without Match Loudness and +2.1 dB with it. Honest limits: the added Invocations are unauditioned, and the 'effects sound like nothing' impression is not measured here; tell me which Manifestations are still too plain and I will tune them.
 
 ### Reaver 1.1.0: Sweep, Whip, Edge and Weight now clearly audible (2026-11-16; tested offline, not auditioned)
 - Why they were faint: the speed-driven effects divided the speed by a fixed 25 m/s, but a normal swing peaks around 10 m/s, so Edge, Whip and Sweep only ever reached about a third of their range, and Weight (+1.6 dB) barely moved. Now speed is measured against the fastest point of the swing's own path (so any path reaches the full effect at its fastest point, and a path or Swing change keeps it so), and the ranges are bigger: **Edge** -14 dB at rest to +12 dB at full speed; **Weight** up to +16 dB of lows at the closest point; **Sweep** up to +18 dB, from 400 Hz to 7 kHz; **Whip** is mostly present from the start (25 % of its amount at rest) and grows with speed.

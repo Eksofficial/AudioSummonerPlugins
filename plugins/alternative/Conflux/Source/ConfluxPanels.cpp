@@ -2062,6 +2062,9 @@ namespace
             link->setBounds (650, 356, 190, 28);
             syncHost->setBounds (650, 392, 190, 28);
             addAndMakeVisible (*link); addAndMakeVisible (*syncHost);
+            matchLamp = std::make_unique<Lamp> (p, pMatch, "Match Loudness", L::kTeal);
+            matchLamp->setBounds (650, 322, 190, 28);
+            addAndMakeVisible (*matchLamp);
         }
 
         void paint (Graphics& g) override
@@ -2099,7 +2102,7 @@ namespace
         MeterPair meters;
         TempoStrip strip;
         std::unique_ptr<Dial> pan, width, mix, output, ceiling, tempo;
-        std::unique_ptr<Lamp> link, syncHost;
+        std::unique_ptr<Lamp> link, syncHost, matchLamp;
     };
 
 }   // anonymous namespace

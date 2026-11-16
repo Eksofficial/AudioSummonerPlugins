@@ -201,6 +201,8 @@ namespace cfx
         pPx0Len, pPx0Rot, pPx0Chance, pPx0Shape,
         pPx1Len, pPx1Rot, pPx1Chance, pPx1Shape,
         pPx2Len, pPx2Rot, pPx2Chance, pPx2Shape,
+        // 1.13: Match Loudness
+        pMatch,
         kNumParams
     };
 
@@ -646,6 +648,7 @@ namespace cfx
         sk::cont ("pat3Rot", "Pattern 3 Rotate", 0.0f, 15.0f, 1.0f, 0.0f, 0, "steps"),   // pPx2Rot
         sk::cont ("pat3Chance", "Pattern 3 Chance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),   // pPx2Chance
         sk::choice ("pat3Shape", "Pattern 3 Shape", kPatShapes, 0),   // pPx2Shape
+        sk::toggle ("match", "Match Loudness", true),   // pMatch
     };
 
     // ---- accessors ----

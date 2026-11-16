@@ -11,9 +11,42 @@ namespace cfx
     //==========================================================================
     // Manifestations (presets)
     enum SlotValue { sEmpty = 0, sVoid, sEcho, sCorr, sMany, sDist, sDisp, sVeil, sFrag, sSupp, sHalt, sStammer, sRend, sStill, sClang, sAether, sOrbit, sTremor, sReson, sGate };
+    // ---- 1.13: fuller Manifestations ----
+    // Most of the first Manifestations ran three or four Invocations and no lane. enrichPresets() gives each of them (except Init)
+    // a ring of six and a lane of two, adding Invocations that suit its category at their own settings; addRichPresets() appends
+    // new Manifestations written with a full ring and a full lane.
+    inline int slotDefault (int slot)  { return (int) std::lround (kParams[slot].def); }
+    inline void setPreset (std::vector<std::pair<int, float>>& v, int param, float value)
+    {
+        for (auto& e : v) if (e.first == param) { e.second = value; return; }
+        v.push_back ({ param, value });
+    }
+    inline float getPreset (const std::vector<std::pair<int, float>>& v, int param)
+    {
+        for (auto& e : v) if (e.first == param) return e.second;
+        return kParams[param].def;
+    }
+    // what each category likes to add (ring first, then lane), by SlotValue
+    inline void categoryAdds (int cat, std::vector<int>& ring, std::vector<int>& lane)
+    {
+        switch (cat)
+        {
+            case 0: ring = { sRend, sTremor, sGate, sDisp, sVeil };       lane = { sReson, sAether, sClang };  break;   // Ruin
+            case 1: ring = { sAether, sVeil, sDisp, sOrbit, sSupp };      lane = { sFrag, sReson, sStill };    break;   // Choir
+            case 2: ring = { sAether, sOrbit, sVeil, sDisp, sSupp };      lane = { sMany, sReson, sStill };    break;   // Space
+            case 3: ring = { sTremor, sOrbit, sDisp, sVeil, sSupp };      lane = { sClang, sAether, sFrag };   break;   // Motion
+            case 4: ring = { sVeil, sAether, sSupp, sOrbit, sDisp };      lane = { sStill, sReson, sMany };    break;   // Quiet
+            case 5: ring = { sStill, sHalt, sFrag, sVeil, sSupp };        lane = { sAether, sMany, sReson };   break;   // Time
+            default: ring = { sReson, sClang, sVeil, sAether, sSupp };    lane = { sMany, sStill, sAether };   break;   // Bells
+        }
+    }
+    inline void enrichPresets (std::vector<sk::Preset>& v);
+    inline void addRichPresets (std::vector<sk::Preset>& v);
+
     inline const std::vector<sk::Preset>& presets()
     {
-        static const std::vector<sk::Preset> p =
+        static const std::vector<sk::Preset> p = [] {
+        std::vector<sk::Preset> v =
         {
             { "Init", { { pSlot0, sEmpty }, { pSlot1, sEmpty }, { pSlot2, sEmpty }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
                         { pLane0, sEmpty }, { pLane1, sEmpty }, { pLane2, sEmpty } } },
@@ -150,6 +183,10 @@ namespace cfx
             { "Breaths Between", { { pSlot0, sSupp }, { pSlot1, sEcho }, { pSlot2, sVoid }, { pSlot3, sEmpty }, { pSlot4, sEmpty }, { pSlot5, sEmpty }, { pSlot6, sEmpty }, { pSlot7, sEmpty },
                                      { pSpThresh, -24 }, { pSpRatio, 3 }, { pEcMix, 30 }, { pEcTime, 280 }, { pVdMix, 40 } } },
         };
+        enrichPresets (v);
+        addRichPresets (v);
+        return v;
+        } ();
         return p;
     }
 
@@ -158,9 +195,93 @@ namespace cfx
                                                "Ruin", "Choir", "Ruin", "Space", "Choir", "Ruin", "Motion", "Motion", "Space", "Motion", "Quiet", "Choir", "Space", "Space", "Choir", "Quiet",
                                                "Time", "Time", "Ruin", "Time", "Bells", "Space", "Motion", "Motion", "Bells", "Time", "Space", "Ruin", "Bells", "Choir",
                                                "Choir", "Space", "Space", "Quiet", "Quiet", "Space", "Quiet",
-                                               "Motion", "Bells", "Time", "Time", "Motion", "Space", "Time", "Space", "Time", "Choir", "Space", "Quiet" };
+                                               "Motion", "Bells", "Time", "Time", "Motion", "Space", "Time", "Space", "Time", "Choir", "Space", "Quiet",
+                                               // the new full Manifestations (1.13)
+                                               "Ruin", "Choir", "Ruin", "Space", "Motion", "Quiet", "Motion", "Ruin", "Bells", "Choir", "Ruin", "Motion", "Ruin", "Space", "Bells", "Space", "Time", "Space", "Choir", "Motion" };
     inline const char* const kCategoryNames[] = { "Ruin", "Choir", "Space", "Motion", "Quiet", "Time", "Bells" };
     constexpr int kNumCategories = 7;
+
+    inline void enrichPresets (std::vector<sk::Preset>& v)
+    {
+        for (size_t n = 1; n < v.size(); ++n)                 // 0 is Init
+        {
+            auto& vals = v[n].values;
+            int cat = 0;
+            for (int c = 0; c < kNumCategories; ++c) if (std::strcmp (kCategories[n], kCategoryNames[c]) == 0) cat = c;
+            std::vector<int> addRing, addLane;
+            categoryAdds (cat, addRing, addLane);
+            int ring[8], lane[3], nr = 0, nl = 0;
+            auto has = [&] (int inv) { for (int i = 0; i < nr; ++i) if (ring[i] == inv) return true; for (int i = 0; i < nl; ++i) if (lane[i] == inv) return true; return false; };
+            for (int i = 0; i < 8; ++i) { const int x = (int) std::lround (getPreset (vals, pSlot0 + i)); if (x != sEmpty) ring[nr++] = x; }
+            for (int i = 0; i < 3; ++i) { const int x = (int) std::lround (getPreset (vals, pLane0 + i)); if (x != sEmpty) lane[nl++] = x; }
+            for (int a : addRing) if (nr < 6 && ! has (a)) ring[nr++] = a;
+            for (int a : addLane) if (nl < 2 && ! has (a)) lane[nl++] = a;
+            for (int a : addRing) if (nl < 2 && ! has (a)) lane[nl++] = a;
+            for (int i = 0; i < 8; ++i) setPreset (vals, pSlot0 + i, (float) (i < nr ? ring[i] : sEmpty));
+            for (int i = 0; i < 3; ++i) setPreset (vals, pLane0 + i, (float) (i < nl ? lane[i] : sEmpty));
+            bool hasLevel = false; for (auto& e : vals) if (e.first == pLaneLevel) hasLevel = true;
+            if (! hasLevel) setPreset (vals, pLaneLevel, 55.0f);
+        }
+    }
+
+    // a Manifestation with a full ring (eight) and a full lane (three)
+    inline sk::Preset richPreset (const char* name, std::initializer_list<int> ring, std::initializer_list<int> lane, float laneLevel,
+                                  std::vector<std::pair<int, float>> extra)
+    {
+        sk::Preset p { name, {} };
+        int i = 0; for (int r : ring) p.values.push_back ({ pSlot0 + i++, (float) r });
+        for (; i < 8; ++i) p.values.push_back ({ pSlot0 + i, (float) sEmpty });
+        i = 0; for (int l : lane) p.values.push_back ({ pLane0 + i++, (float) l });
+        for (; i < 3; ++i) p.values.push_back ({ pLane0 + i, (float) sEmpty });
+        p.values.push_back ({ pLaneLevel, laneLevel });
+        for (auto& e : extra) p.values.push_back (e);
+        return p;
+    }
+
+    inline void addRichPresets (std::vector<sk::Preset>& v)
+    {
+        v.push_back (richPreset ("Throne of Bone", { sSupp, sCorr, sDist, sEcho, sVoid, sReson, sVeil, sTremor }, { sClang, sAether, sMany }, 55,
+            { { pCoDrive, 38 }, { pCoRot, 22 }, { pDsDepth, 60 }, { pDsMix, 45 }, { pEcTime, 420 }, { pEcMix, 40 }, { pVdDepth, 80 }, { pVdHold, 55 }, { pVdMix, 55 }, { pRsRing, 70 }, { pRsMix, 40 }, { pTrDepth, 35 }, { pClMix, 40 }, { pAeMix, 35 }, { pMnMix, 35 } }));
+        v.push_back (richPreset ("Choir of the Drowned", { sMany, sDisp, sEcho, sAether, sVeil, sVoid, sOrbit, sSupp }, { sFrag, sStill, sReson }, 50,
+            { { pMnVoices, 90 }, { pMnSpread, 90 }, { pMnMix, 65 }, { pPhPlanes, 75 }, { pPhMix, 45 }, { pEcMix, 38 }, { pAeRise, 55 }, { pAeMix, 45 }, { pVdDepth, 85 }, { pVdMix, 55 }, { pOrWidth, 60 }, { pOrRate, 0.2f }, { pFgMix, 30 }, { pSlMix, 40 }, { pRsMix, 30 } }));
+        v.push_back (richPreset ("Cathedral Collapse", { sCorr, sRend, sFrag, sVoid, sVeil, sDisp, sGate, sSupp }, { sClang, sEcho, sMany }, 60,
+            { { pCoDrive, 45 }, { pCoMix, 60 }, { pFgDensity, 70 }, { pFgMix, 45 }, { pVdDepth, 90 }, { pVdBloom, 60 }, { pVdMix, 65 }, { pPhDepth, 70 }, { pGtThresh, -45 }, { pGtRange, -24 }, { pClMix, 45 }, { pEcMix, 45 }, { pMnMix, 40 } }));
+        v.push_back (richPreset ("Frozen Sanctum", { sEcho, sStill, sAether, sVeil, sVoid, sOrbit, sSupp, sDisp }, { sMany, sReson, sFrag }, 50,
+            { { pEcTime, 520 }, { pEcMix, 40 }, { pSlStretch, 3.0f }, { pSlSmear, 60 }, { pSlMix, 60 }, { pAeRise, 50 }, { pAeShine, 65 }, { pAeMix, 50 }, { pVdDepth, 85 }, { pVdMix, 55 }, { pOrRate, 0.12f }, { pRsMix, 40 }, { pMnMix, 45 }, { pFgMix, 35 },
+              { pSg0T1, targetIndex (pSlSmear) }, { pSg0D1, 40 }, { pSg0Rate, 25 } }));
+        v.push_back (richPreset ("Machine Hymn", { sStammer, sGate, sCorr, sDist, sTremor, sEcho, sVoid, sSupp }, { sClang, sReson, sAether }, 55,
+            { { pCoDrive, 40 }, { pCoMix, 55 }, { pDsDepth, 55 }, { pDsMix, 50 }, { pTrSync, 4 }, { pTrDepth, 55 }, { pGtThresh, -40 }, { pEcMix, 35 }, { pVdMix, 45 }, { pClMix, 40 }, { pRsMix, 45 }, { pAeMix, 30 } }));
+        v.push_back (richPreset ("Seance", { sVeil, sMany, sEcho, sVoid, sDisp, sTremor, sAether, sSupp }, { sStill, sFrag, sOrbit }, 55,
+            { { pVlHide, 60 }, { pMnVoices, 80 }, { pMnUnrest, 65 }, { pMnMix, 55 }, { pEcDrift, 50 }, { pEcMix, 40 }, { pVdDepth, 80 }, { pVdMix, 50 }, { pPhMix, 40 }, { pTrDepth, 30 }, { pAeMix, 40 }, { pSlMix, 45 }, { pFgMix, 30 }, { pOrWidth, 60 } }));
+        v.push_back (richPreset ("Tidal Hex", { sOrbit, sDisp, sDist, sEcho, sVoid, sTremor, sVeil, sSupp }, { sAether, sMany, sHalt }, 50,
+            { { pOrRate, 0.25f }, { pOrWidth, 80 }, { pPhDepth, 70 }, { pPhMix, 55 }, { pDsDepth, 65 }, { pDsPull, 70 }, { pDsMix, 55 }, { pEcMix, 40 }, { pVdMix, 45 }, { pTrSync, 5 }, { pTrDepth, 40 }, { pAeMix, 35 }, { pMnMix, 40 } }));
+        v.push_back (richPreset ("Black Mass", { sCorr, sHalt, sEcho, sVoid, sDist, sVeil, sSupp, sGate }, { sReson, sClang, sFrag }, 55,
+            { { pCoDrive, 50 }, { pCoMix, 65 }, { pEcTime, 600 }, { pEcMix, 45 }, { pVdDepth, 90 }, { pVdHunger, 60 }, { pVdMix, 60 }, { pDsMix, 45 }, { pRsRing, 75 }, { pRsMix, 45 }, { pClMix, 35 }, { pFgMix, 35 }, { pGtThresh, -48 } }));
+        v.push_back (richPreset ("Glass Cathedral", { sMany, sAether, sClang, sReson, sVoid, sVeil, sOrbit, sSupp }, { sEcho, sStill, sDisp }, 50,
+            { { pMnVoices, 85 }, { pMnMix, 50 }, { pAeRise, 60 }, { pAeShine, 75 }, { pAeMix, 55 }, { pClTune, 72 }, { pClPartials, 6 }, { pClMix, 40 }, { pRsRing, 70 }, { pRsMix, 45 }, { pVdDepth, 80 }, { pVdMix, 50 }, { pOrWidth, 55 }, { pEcMix, 40 }, { pSlMix, 40 } }));
+        v.push_back (richPreset ("Wraith Chorus", { sFrag, sMany, sDisp, sAether, sVoid, sVeil, sTremor, sSupp }, { sEcho, sOrbit, sReson }, 55,
+            { { pFgDensity, 65 }, { pFgSize, 30 }, { pFgMix, 50 }, { pMnVoices, 90 }, { pMnMix, 60 }, { pPhPlanes, 70 }, { pPhMix, 45 }, { pAeMix, 45 }, { pVdDepth, 80 }, { pVdMix, 50 }, { pTrDepth, 30 }, { pEcMix, 40 }, { pRsMix, 35 } }));
+        v.push_back (richPreset ("Ashen Procession", { sGate, sCorr, sTremor, sEcho, sVoid, sReson, sVeil, sSupp }, { sMany, sClang, sStill }, 55,
+            { { pGtThresh, -42 }, { pGtRange, -28 }, { pCoDrive, 32 }, { pCoMix, 50 }, { pTrSync, 4 }, { pTrDepth, 55 }, { pEcTime, 380 }, { pEcMix, 40 }, { pVdDepth, 75 }, { pVdMix, 50 }, { pRsRing, 65 }, { pRsMix, 40 }, { pMnMix, 40 }, { pClMix, 35 }, { pSlMix, 40 } }));
+        v.push_back (richPreset ("Void Engine", { sDist, sCorr, sDisp, sVoid, sEcho, sRend, sSupp, sGate }, { sAether, sStammer, sReson }, 50,
+            { { pDsDepth, 70 }, { pDsMass, 75 }, { pDsFeedback, 60 }, { pDsMix, 60 }, { pCoDrive, 40 }, { pCoMix, 55 }, { pPhDepth, 70 }, { pPhMix, 50 }, { pVdDepth, 85 }, { pVdMix, 55 }, { pEcMix, 40 }, { pAeMix, 40 }, { pRsMix, 40 }, { pGtThresh, -44 } }));
+        v.push_back (richPreset ("Shrine of Static", { sRend, sStammer, sCorr, sVeil, sEcho, sVoid, sTremor, sSupp }, { sFrag, sMany, sClang }, 55,
+            { { pCoDrive, 36 }, { pCoMix, 55 }, { pVlHide, 55 }, { pEcMix, 40 }, { pVdDepth, 75 }, { pVdMix, 50 }, { pTrDepth, 50 }, { pFgDensity, 70 }, { pFgMix, 45 }, { pMnMix, 40 }, { pClMix, 35 } }));
+        v.push_back (richPreset ("Moonlit Ritual", { sOrbit, sMany, sAether, sEcho, sVoid, sVeil, sSupp, sDisp }, { sReson, sStill, sTremor }, 50,
+            { { pOrRate, 0.15f }, { pOrWidth, 70 }, { pMnVoices, 80 }, { pMnMix, 50 }, { pAeRise, 55 }, { pAeShine, 60 }, { pAeMix, 45 }, { pEcMix, 38 }, { pVdDepth, 85 }, { pVdMix, 55 }, { pPhMix, 40 }, { pRsMix, 40 }, { pSlMix, 40 }, { pTrDepth, 30 } }));
+        v.push_back (richPreset ("Grave Bells", { sClang, sReson, sEcho, sVoid, sCorr, sVeil, sGate, sSupp }, { sAether, sMany, sHalt }, 55,
+            { { pClTune, 45 }, { pClPartials, 6 }, { pClDecay, 65 }, { pClMix, 55 }, { pRsRing, 75 }, { pRsMix, 50 }, { pEcTime, 450 }, { pEcMix, 40 }, { pVdDepth, 85 }, { pVdMix, 55 }, { pCoDrive, 25 }, { pCoMix, 40 }, { pAeMix, 40 }, { pMnMix, 35 } }));
+        v.push_back (richPreset ("Hollow Crown", { sVoid, sVeil, sEcho, sDisp, sMany, sAether, sTremor, sSupp }, { sCorr, sReson, sFrag }, 50,
+            { { pVdDepth, 90 }, { pVdHunger, 60 }, { pVdBloom, 50 }, { pVdMix, 60 }, { pVlHide, 55 }, { pEcMix, 40 }, { pPhMix, 45 }, { pMnMix, 50 }, { pAeMix, 45 }, { pTrDepth, 35 }, { pCoDrive, 30 }, { pCoMix, 40 }, { pRsMix, 40 }, { pFgMix, 30 } }));
+        v.push_back (richPreset ("Dead Signal", { sCorr, sRend, sHalt, sStammer, sGate, sEcho, sVoid, sSupp }, { sDist, sFrag, sClang }, 55,
+            { { pCoDrive, 55 }, { pCoMix, 70 }, { pEcMix, 35 }, { pVdMix, 40 }, { pDsMix, 50 }, { pFgMix, 45 }, { pClMix, 35 }, { pGtThresh, -40 } }));
+        v.push_back (richPreset ("Wide Heaven", { sMany, sDisp, sOrbit, sAether, sEcho, sVoid, sVeil, sSupp }, { sStill, sReson, sFrag }, 50,
+            { { pMnVoices, 100 }, { pMnSpread, 100 }, { pMnMix, 60 }, { pPhPlanes, 85 }, { pPhMix, 50 }, { pOrWidth, 85 }, { pOrRate, 0.18f }, { pAeRise, 65 }, { pAeShine, 80 }, { pAeMix, 55 }, { pVdDepth, 85 }, { pVdMix, 55 }, { pSlMix, 45 }, { pRsMix, 35 }, { pFgMix, 30 } }));
+        v.push_back (richPreset ("Subterranean Choir", { sSupp, sCorr, sMany, sEcho, sVoid, sVeil, sDisp, sOrbit }, { sReson, sClang, sAether }, 55,
+            { { pSpThresh, -22 }, { pSpRatio, 5 }, { pCoDrive, 30 }, { pCoMix, 45 }, { pMnVoices, 85 }, { pMnMix, 55 }, { pEcTime, 500 }, { pEcMix, 40 }, { pVdDepth, 90 }, { pVdMix, 55 }, { pPhMix, 40 }, { pOrRate, 0.1f }, { pRsRing, 70 }, { pRsMix, 45 }, { pClMix, 35 }, { pAeMix, 35 } }));
+        v.push_back (richPreset ("Prayer Machine", { sGate, sTremor, sStammer, sEcho, sMany, sVoid, sVeil, sSupp }, { sClang, sAether, sReson }, 55,
+            { { pGtThresh, -38 }, { pTrSync, 5 }, { pTrDepth, 60 }, { pTrShape, 0 }, { pEcMix, 40 }, { pMnVoices, 75 }, { pMnMix, 50 }, { pVdDepth, 75 }, { pVdMix, 50 }, { pClMix, 40 }, { pAeMix, 40 }, { pRsMix, 45 } }));
+    }
 
     //==========================================================================
     // Sacraments: fixed pairs or trios of Invocations with their settings. The editor
