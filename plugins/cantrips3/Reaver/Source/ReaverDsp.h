@@ -71,7 +71,8 @@ namespace rvr
 
         void setTransport (double bpm, double ppq, bool playing)
         {
-            hostBpm = bpm > 20.0 ? bpm : 120.0;
+            const double nb = bpm > 20.0 ? bpm : 120.0;
+            if (std::abs (nb - hostBpm) > 0.5) { hostBpm = nb; updatePathPeak(); }
             if (playing && ! wasPlaying) phaseT = 0.0;
             if (playing && sync && trigger == tLoop)
             {
@@ -132,7 +133,7 @@ namespace rvr
                 (ear == 0 ? ol : orr) = y * (ear == 0 ? gainL.v : gainR.v);
             }
             const double g = gate.v * duck.v * lvlGain.v;
-            ol *= g; orr *= g;
+            ol = softClip (ol * g); orr = softClip (orr * g);          // big settings stack up: past 1 the wet bends toward 2 and never beyond
             gate.v += gate.step;
 
             const double dryW = 1.0 - mixT;
@@ -187,6 +188,8 @@ namespace rvr
         };
         struct Split { sk::Biquad b; double process (double x) { return b.process (x); } };
 
+        static double softClip (double v) { const double a = std::abs (v); return a <= 1.0 ? v : (v < 0 ? -1.0 : 1.0) * (1.0 + std::tanh (a - 1.0)); }
+
         static double herm (const sk::Ring& r, double d)
         {
             const double rp = (double) (r.pos - 1) - d;
@@ -211,12 +214,37 @@ namespace rvr
             sensT = prm[pSens] * 0.01;
             holdS = prm[pHold] * 0.001;
             mixT = prm[pMix] * 0.01; outGain = sk::dbToLin (prm[pOutput]);
+            updatePathPeak();
             // crossovers: complementary (low = LR4 low-pass, high = LR4 high-pass of the rest), so the bands add back to the input
             for (int i = 0; i < 1; ++i)
             {
                 lowA[0].b.lowpass (sr, 180.0, 0.7071); lowB[0].b.lowpass (sr, 180.0, 0.7071);
                 hiA[0].b.highpass (sr, 2200.0, 0.7071); hiB[0].b.highpass (sr, 2200.0, 0.7071);
             }
+        }
+
+        // the fastest speed along the path (a 128-step walk), for normalising the speed-driven effects
+        void updatePathPeak()
+        {
+            const double T = std::max (0.05, swingSeconds()), dt = T / 128.0;
+            float nodes[8];
+            for (int i = 0; i < 8; ++i) nodes[i] = prm[(size_t) (pN0x + i)];
+            const int sw = (int) std::lround (prm[pSwing]);
+            double px = 0, py = 0, peak = 1.0;
+            for (int i = 0; i <= 128; ++i)
+            {
+                const double uu = i / 128.0; double x, y;
+                if (sw == sFlail)
+                {
+                    const double rad = 0.7 + 0.25 * (std::hypot ((double) nodes[2], (double) nodes[3]) + std::hypot ((double) nodes[4], (double) nodes[5]));
+                    const double ph = sk::twoPi * (0.15 + 3.0 * std::pow (uu, 1.6));
+                    x = rad * std::sin (ph); y = rad * std::cos (ph);
+                }
+                else bezier (nodes, curve (sw, uu), x, y);
+                if (i > 0) peak = std::max (peak, std::hypot (x - px, y - py) / dt);
+                px = x; py = y;
+            }
+            pathPeak = std::min (60.0, peak);
         }
 
         void startSwing()
@@ -291,7 +319,8 @@ namespace rvr
             if (havePrev) sp = std::hypot (x - prevX, y - prevY) / dt;
             prevX = x; prevY = y; havePrev = true;
             speedSm += 0.35 * (sp - speedSm);
-            const double sn = std::min (1.5, speedSm / 25.0), sn1 = std::min (1.0, sn);
+            // speed against the fastest this path gets (so a slow, small swing still reaches the full effect at its fastest point)
+            const double sn = std::min (1.5, speedSm / pathPeak), sn1 = std::min (1.0, sn);
 
             // delays: Doppler (distance) + interaural time (Woodworth)
             const double dop = prm[pDoppler] * 0.01;
@@ -313,9 +342,11 @@ namespace rvr
 
             // bands
             const double near = std::min (1.0, 0.8 / d), wgt = prm[pWeight] * 0.01, edg = prm[pEdge] * 0.01;
-            double lowG = 1.0 + wgt * (2.2 * near * near - 1.0 + 0.0);
-            double highG = 1.0 + edg * (0.3 + 1.7 * sn1 - 1.0);
-            double sweepDb = prm[pSweep] * 0.01 * 9.0 * sn1;
+            // Weight: up to +16 dB of lows at the closest point. Edge: the highs fall to -14 dB at rest and rise to +12 dB at full speed.
+            // Sweep: a bright band up to +18 dB climbing the spectrum with the speed.
+            double lowG = 1.0 + wgt * 5.0 * std::pow (near, 1.5);
+            double highG = 1.0 + edg * ((0.2 + 3.8 * sn1 * sn1) - 1.0);
+            double sweepDb = prm[pSweep] * 0.01 * 18.0 * sn1;
 
             // suction and gap before the hit (the swing's end)
             const double left = (1.0 - u) * T, suck = prm[pSuck] * 0.001, gap = prm[pGap] * 0.001;
@@ -334,11 +365,11 @@ namespace rvr
             }
             lvlGain.to (std::min (3.0, level)); duck.to (duckT);
             gLow.to (std::max (0.0, lowG)); gMid.to (1.0); gHigh.to (std::max (0.0, highG));
-            whipAmt = prm[pWhip] * 0.01 * sn1;
-            apCoef.to (0.15 + 0.7 * sn1);
+            whipAmt = std::min (1.0, prm[pWhip] * 0.01 * (0.25 + 0.75 * sn1));
+            apCoef.to (0.2 + 0.7 * sn1);
             for (auto& pk : peak)
             {
-                if (sweepDb > 0.2) pk.peaking (sr, 500.0 + 5500.0 * std::pow (sn1, 1.2), 1.4, sweepDb); else pk.bypass();
+                if (sweepDb > 0.2) pk.peaking (sr, 400.0 + 6600.0 * std::pow (sn1, 1.2), 1.2, sweepDb); else pk.bypass();
             }
         }
 
@@ -352,7 +383,7 @@ namespace rvr
         sk::Env envIn, envSlow;
         Ramp dL, dR, gainL, gainR, gLow, gMid, gHigh, apCoef, lvlGain, duck, gate;
         std::array<Ramp*, 10> ramps { &dL, &dR, &gainL, &gainR, &gLow, &gMid, &gHigh, &apCoef, &lvlGain, &duck };
-        double lastLow = 0, lastHigh = 0, whipAmt = 0, flutter = 1.0;
+        double lastLow = 0, lastHigh = 0, whipAmt = 0, flutter = 1.0, pathPeak = 25.0;
         double u = 0.0, phaseT = 0.0, curX = 0, curY = 0, prevX = 0, prevY = 0, speedSm = 0, hostBpm = 120.0, sensT = 0.5, holdS = 0.25, mixT = 1.0, outGain = 1.0;
         double lvl = 0.0, hitPulse = 0.0;
         int tick = 0, holdLeft = 0, swing = 0, trigger = -1, divIx = 2, swings = 0;

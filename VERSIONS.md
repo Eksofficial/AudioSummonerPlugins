@@ -62,7 +62,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Coven | 1.1.0 |
 | | | Masquerade | 1.1.0 |
 | | | Aether | 1.1.0 |
-| | | Reaver | 1.0.1 |
+| | | Reaver | 1.1.0 |
 | | | Revenant | 1.1.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
@@ -73,6 +73,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Reaver 1.1.0: Sweep, Whip, Edge and Weight now clearly audible (2026-11-16; tested offline, not auditioned)
+- Why they were faint: the speed-driven effects divided the speed by a fixed 25 m/s, but a normal swing peaks around 10 m/s, so Edge, Whip and Sweep only ever reached about a third of their range, and Weight (+1.6 dB) barely moved. Now speed is measured against the fastest point of the swing's own path (so any path reaches the full effect at its fastest point, and a path or Swing change keeps it so), and the ranges are bigger: **Edge** -14 dB at rest to +12 dB at full speed; **Weight** up to +16 dB of lows at the closest point; **Sweep** up to +18 dB, from 400 Hz to 7 kHz; **Whip** is mostly present from the start (25 % of its amount at rest) and grows with speed.
+- Safety: the wet is soft-clipped past 1.0 (it bends toward 2 and never beyond) so big settings stacked together cannot run away.
+- Offline (`t_reaver.cpp` check 9): Edge 100 % vs 0: +6.7 dB at 3.5-9 kHz; Weight 100 % vs 0: +7.9 dB at 50-160 Hz (before: +1.7); Sweep adds +2.7 dB across 0.6-6 kHz as a whole (a narrow +18 dB band); Whip 100 % changes the signal by -4.6 dB of itself. All earlier checks pass.
 
 ### Aether 1.1.0: Weight and Punch for pitching down (2026-11-16; tested offline, not auditioned)
 - Pitching down thinned the sound and softened hits. Two new parameters at the end of the table, both on the ring, both active only when the pitch goes down: **Weight** (default 50 %): a low shelf below about 200 Hz, up to +9 dB at an octave down (scaled by how far down you go); **Punch** (default 40 %): the lows (below about 400 Hz) of every frame that holds a hit are lifted by up to 6 dB, so kicks and impacts keep their thump. Presets Octave Down, Giant and Ogre set them higher. Pitching up and 0 st are exactly as before.

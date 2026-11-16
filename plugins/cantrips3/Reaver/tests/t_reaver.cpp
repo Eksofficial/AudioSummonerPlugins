@@ -138,6 +138,32 @@ int main()
         auto a = render (w, 1.0, 0), b = render (w, 1.0, 0); bool same = a == b;
         check (same, "two renders are identical");
     }
+    // 9. each effect is clearly audible: 0 against 100 % (drive: a swing of noise, compare the two renders)
+    {
+        auto swingOf = [&] (int param, float value)
+        {
+            float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+            w[pKinetic] = 0; w[pWeight] = 0; w[pEdge] = 0; w[pWhip] = 0; w[pSweep] = 0; w[pRest] = 2000;
+            w[param] = value; return render (w, 1.0, 0);
+        };
+        auto bandDb = [&] (const std::vector<std::pair<float, float>>& o, double lo, double hi)      // level in a band by a simple DFT sweep, whole render
+        {
+            double e = 0; const int n = (int) o.size();
+            for (double f = lo; f <= hi; f *= 1.12) { double re = 0, im = 0; for (int i = 0; i < n; i += 2) { const double ph = sk::twoPi * f * i / SR; re += o[(size_t) i].first * std::cos (ph); im += o[(size_t) i].first * std::sin (ph); } e += re * re + im * im; }
+            return 10 * std::log10 (e + 1e-12);
+        };
+        const auto base = swingOf (pEdge, 0);
+        const double edge = bandDb (swingOf (pEdge, 100), 3500, 9000) - bandDb (base, 3500, 9000);
+        const double weight = bandDb (swingOf (pWeight, 100), 50, 160) - bandDb (base, 50, 160);
+        const double sweep = bandDb (swingOf (pSweep, 100), 600, 6000) - bandDb (base, 600, 6000);
+        double d = 0, r = 0; { const auto a = swingOf (pWhip, 100); for (size_t i = 0; i < a.size(); ++i) { const double df = a[i].first - base[i].first; d += df * df; r += (double) base[i].first * base[i].first; } }
+        const double whip = 10 * std::log10 (d / (r + 1e-12) + 1e-12);
+        std::printf ("Edge 100 %% changes 3.5-9 kHz by %+.1f dB, Weight 100 %% changes 50-160 Hz by %+.1f dB, Sweep 100 %% changes 0.6-6 kHz by %+.1f dB, Whip 100 %% differs from 0 at %+.1f dB\n", edge, weight, sweep, whip);
+        check (std::abs (edge) > 5.0, "Edge is clearly audible (5 dB or more)");
+        check (weight > 4.0, "Weight is clearly audible (4 dB or more)");
+        check (sweep > 2.5, "Sweep is clearly audible");
+        check (whip > -12.0, "Whip is clearly audible (the signal changes by more than -12 dB of itself)");
+    }
     std::printf (fails ? "FAILED %d\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;
 }
