@@ -1,0 +1,160 @@
+{
+ "name": "Reaver",
+ "tagline": "Your own sound thrown past you: a melee swing designer that makes nothing of its own.",
+ "stats": [
+  [
+   "5",
+   "swing types"
+  ],
+  [
+   "3",
+   "triggers"
+  ],
+  [
+   "14",
+   "presets"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Reaver with the Heavy Cleaver preset",
+ "cover": {
+  "motif": "impact",
+  "seed": 72
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Reaver makes whooshes, swings and fly-bys out of a sound you already have: a scrape, cloth, a gust, a foley layer. It generates nothing. Your sound flies a path round your head, and the plugin gives it the Doppler bend, the pan, the weight and the edge of a real pass-by.",
+    "The circle is the arena seen from above. You are the mark in the middle, up is ahead. Drag the four nodes to bend the path."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Put Reaver on a track with a scrape, cloth or noise.",
+    "Pick a preset such as **Heavy Cleaver**.",
+    "Drag the nodes on the circle to bend the path.",
+    "Choose a **Trigger**: Loop (swings over and over), On Hit (your sound starts a swing) or Scrub (hold it still).",
+    "Set **Suction** and **Gap** if a hit sound will land at the end of the swing."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your sound",
+    "3 bands",
+    "Flies the path",
+    "Doppler and pan",
+    "Suction and Gap"
+   ],
+   "paras": [
+    "The sound is split into lows, core and highs. Each is delayed by the distance (the true pitch bend), placed left or right with the time difference between your ears, and given its own level from the position and the speed. The last stretch before the end of the swing can swell (Suction) and leave a short hole (Gap) for a hit."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Swing",
+      "5 types",
+      "Cleaver (slow wind-up, snap), Rapier (whip), Polearm (two passes), Flail (spins round you), Riser (rushes toward the hit)."
+     ],
+     [
+      "Trigger",
+      "Loop / On Hit / Scrub",
+      "What starts a swing."
+     ],
+     [
+      "Swing Time",
+      "80–4000 ms",
+      "How long one swing lasts. Tempo Sync follows the host."
+     ],
+     [
+      "Position",
+      "0–100 %",
+      "Scrub: where on the path the sound is."
+     ],
+     [
+      "Doppler",
+      "0–100 %",
+      "How much of the true pitch bend you hear."
+     ],
+     [
+      "Kinetic",
+      "0–100 %",
+      "Loudness follows speed."
+     ],
+     [
+      "Weight",
+      "0–100 %",
+      "Lows swell as it comes close (up to +16 dB)."
+     ],
+     [
+      "Edge",
+      "0–100 %",
+      "Highs open with speed (−14 to +12 dB)."
+     ],
+     [
+      "Whip",
+      "0–100 %",
+      "A short chirp that grows with speed."
+     ],
+     [
+      "Sweep",
+      "0–100 %",
+      "A bright band that climbs with speed (up to +18 dB)."
+     ],
+     [
+      "Suction",
+      "0–1500 ms",
+      "The last stretch before the hit swells and brightens."
+     ],
+     [
+      "Gap, Gap Depth",
+      "0–60 ms",
+      "A short silence just before the hit."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Tips",
+   "bullets": [
+    "Set Mix to 100 % to hear only the swing: between swings it is silent.",
+    "On Hit: Sensitivity says how loud a sound must get to start a swing, Holdoff stops one hit from counting twice.",
+    "For a swing that ends on a hit sound on another track, use Suction and Gap and make the End node the hit.",
+    "Edge, Whip and Sweep follow the speed, so a fast swing sounds sharper than a slow one."
+   ],
+   "note": "Reaver adds no delay to the track."
+  }
+ ],
+ "readme": {
+  "intro": "Reaver turns a sound you already have into a swing, a whoosh or a fly-by. It never makes a sound of its own.",
+  "install": [
+   "Copy Reaver.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Reaver on a track."
+  ],
+  "quickstart": [
+   "Pick a preset, for example Heavy Cleaver.",
+   "Drag the four nodes on the circle to bend the path.",
+   "Choose Loop, On Hit or Scrub.",
+   "Use Suction and Gap for a clean landing on a hit."
+  ],
+  "notes": [
+   "At 100 % Mix you hear only the swing.",
+   "Reaver adds no delay.",
+   "It works on a live track and in a bounce."
+  ]
+ }
+}

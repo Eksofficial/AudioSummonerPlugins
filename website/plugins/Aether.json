@@ -1,0 +1,165 @@
+{
+ "name": "Aether",
+ "tagline": "Move the pitch of anything, live, and keep it clean: no warble, no smeared hits, no thin low end.",
+ "stats": [
+  [
+   "±24",
+   "semitones"
+  ],
+  [
+   "3",
+   "quality modes"
+  ],
+  [
+   "18",
+   "presets"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Aether with the Octave Down preset",
+ "cover": {
+  "motif": "wave",
+  "seed": 71
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Aether is a pitch and formant shifter for any sound: a voice, a chord, a drum bus, a whole mix. The sound keeps its length. Nothing is stretched.",
+    "Every steady note is tracked as it moves, so its partials stay locked together as they shift. That is what keeps a shifted chord from turning phasey or warbling. Hits are detected and kept sharp, everything above the **Tonality Limit** is left alone so cymbals and breath stay natural, and the two stereo channels are shifted together so the image does not smear."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Insert Aether on a track and pick a preset, or drag the dial up or down to set the pitch.",
+    "Choose a **Quality**. Live has the least delay, Ultra is the cleanest.",
+    "For a voice that should stay itself, switch **Keep Formants** on.",
+    "Pitching down? Raise **Weight** and **Punch** to keep the low end and the hits."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your sound",
+    "Find the notes",
+    "Move them",
+    "Formants",
+    "Keep the top",
+    "Weight and Punch"
+   ],
+   "paras": [
+    "Aether listens to the sound in short slices, finds every strong partial, moves each one to its new pitch and continues its phase from the last slice. The body of the sound (its formants) is then kept where it was, or moved by itself. Above the Tonality Limit the original is used. When you pitch down, Weight and Punch add low end back."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Pitch",
+      "−24 to +24 st",
+      "How far to move the pitch. Drag the dial, or use the mouse wheel. Changes glide."
+     ],
+     [
+      "Fine",
+      "±100 ct",
+      "A fine offset added to Pitch. With Mix at half it is a chorus."
+     ],
+     [
+      "Formant",
+      "±12 st",
+      "Moves the body of the sound without moving the pitch."
+     ],
+     [
+      "Keep Formants",
+      "off / on",
+      "On: a voice keeps its character while the pitch moves. Off: the character moves with the pitch, like a tape."
+     ],
+     [
+      "Tonality Limit",
+      "1–20 kHz",
+      "Above it the sound is left as recorded."
+     ],
+     [
+      "Transient Focus",
+      "0–100 %",
+      "How readily hits are kept sharp."
+     ],
+     [
+      "Weight",
+      "0–100 %",
+      "Low end added back when pitching down (up to +9 dB for an octave)."
+     ],
+     [
+      "Punch",
+      "0–100 %",
+      "Lifts the lows of every hit when pitching down (up to +6 dB)."
+     ],
+     [
+      "Stereo Link",
+      "off / on",
+      "On: both channels move together and the image survives."
+     ],
+     [
+      "Quality",
+      "Live / Balanced / Ultra",
+      "Delay of 21 / 43 / 85 ms. Ultra also keeps low, close chords apart."
+     ],
+     [
+      "Mix, Output",
+      "",
+      "Dry (delayed to line up) against shifted; output level."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets and tips",
+   "bullets": [
+    "**Voice Up / Down (Natural)**, **Gender Up / Down**: Keep Formants on, Live quality, for a voice that stays human.",
+    "**Ogre**, **Imp**: big formant moves for creatures.",
+    "**Octave Down**, **Giant**: Weight and Punch set higher.",
+    "**Fifth Harmony**, **Wide Detune**: Mix at about half, for a harmony or a thick double.",
+    "For low, close chords choose **Ultra**: partials closer than about two bins merge at the shorter settings.",
+    "Keep Formants is for voices. On music or a pure tone it can thin the sound, so leave it off."
+   ],
+   "note": "Aether reports its delay to your host, which lines the tracks up."
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "0 st and 0 formant gives the input back exactly, only delayed.",
+    "Pitch changes glide over a few slices, so you can automate them without clicks.",
+    "Aether is a real-time effect: it works on a live track and in a bounce."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Aether is a live pitch and formant shifter for any sound. It keeps the length, keeps hits sharp, leaves the top end alone, keeps the stereo image and can keep a voice's character.",
+  "install": [
+   "Copy Aether.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Aether on any track."
+  ],
+  "quickstart": [
+   "Pick a preset, or drag the dial up or down to set the pitch.",
+   "Pick a Quality: Live (21 ms), Balanced (43 ms) or Ultra (85 ms).",
+   "Switch Keep Formants on for voices.",
+   "When pitching down, raise Weight and Punch for low end and impact."
+  ],
+  "notes": [
+   "The delay of the Quality setting is reported to the host.",
+   "0 st and 0 formant is the input, delayed.",
+   "Low, close chords are cleanest at Ultra."
+  ]
+ }
+}

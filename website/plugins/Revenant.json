@@ -1,0 +1,155 @@
+{
+ "name": "Revenant",
+ "tagline": "A backwards reverb that builds before every phrase and breaks into the voice: the rise before a lich speaks.",
+ "stats": [
+  [
+   "4",
+   "look-aheads"
+  ],
+  [
+   "12",
+   "presets"
+  ],
+  [
+   "2",
+   "modes"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Revenant with The Lich King preset",
+ "cover": {
+  "motif": "hollow",
+  "seed": 73
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Revenant takes the reverb of a phrase's first moments, plays it backwards and puts it in front of the phrase, so it builds and breaks into the voice. It works for voices and for any other sound. By default it drops the swell an octave, which is the dark rise before a lich speaks.",
+    "Because the swell comes before the phrase, the plugin has to know the phrase before it is played. In **Render** mode you play your sound once and it is recorded and rendered. In **Live** mode the plugin delays the track by its look-ahead and tells your host."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Insert Revenant on the track and pick **The Lich King**.",
+    "Press **ARM INPUT** and play your sound once. It is recorded when you stop playing.",
+    "The render appears in the background. Press **AUDITION** to hear it on the track.",
+    "Drag **THE RENDER** out into your project: one file with the voice and swell, one with only the swell.",
+    "Or drop a sound file on the disc, or use LOAD FILE in the gear."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your phrase",
+    "First moments",
+    "Pitch",
+    "Reverb",
+    "Reversed",
+    "Before the voice"
+   ],
+   "paras": [
+    "The first seconds of each phrase are pitched, run through an eight-line reverb and left to ring. The ringing is reversed, shaped by Curve and Tone, and placed so that it ends just before the phrase starts (the Gap)."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Mode",
+      "Render / Live",
+      "Render: arm, play once, drag out. Live: the look-ahead works on the track itself."
+     ],
+     [
+      "Look-ahead",
+      "1.5 / 2.5 / 3.5 / 5 s",
+      "How far ahead it hears. It must be longer than Swell plus Source. In Live mode it is the delay your host makes up for."
+     ],
+     [
+      "Swell Length",
+      "0.3–3.5 s",
+      "How long the swell is."
+     ],
+     [
+      "Source Length",
+      "0.15–1.5 s",
+      "How much of each phrase's start feeds the swell."
+     ],
+     [
+      "Size",
+      "0–100 %",
+      "The size of the space (how thick and slow the swell builds)."
+     ],
+     [
+      "Swell Pitch",
+      "−24 to +12 st",
+      "Down for a dark huge swell, up for a rising choir."
+     ],
+     [
+      "Shimmer",
+      "0–100 %",
+      "A second swell an octave above."
+     ],
+     [
+      "Tone, Curve, Width",
+      "",
+      "Where the highs stop; how the build is shaped; how wide it is."
+     ],
+     [
+      "Gap",
+      "0–200 ms",
+      "Silence between the end of the swell and the phrase."
+     ],
+     [
+      "Sensitivity, Pause",
+      "",
+      "How a phrase is noticed; the quiet that makes a new one."
+     ],
+     [
+      "Voice, Swell Level, Swell Only",
+      "",
+      "Level of the voice and of the swell; play only the swells."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Tips",
+   "bullets": [
+    "Use **Swell Only** to make a bed to layer under your own recording of the line.",
+    "Longer Look-ahead lets longer swells fit. The plugin shortens a swell that does not fit.",
+    "Live mode works in playback and when you bounce, not for monitoring while you record.",
+    "One phrase is handled at a time, so very close phrases may be skipped: raise Sensitivity or lower Pause if some are missed."
+   ],
+   "note": "Render mode adds no delay to the track."
+  }
+ ],
+ "readme": {
+  "intro": "Revenant puts a reversed-reverb swell in front of every phrase, made from the phrase itself.",
+  "install": [
+   "Copy Revenant.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert Revenant on a track."
+  ],
+  "quickstart": [
+   "Pick The Lich King.",
+   "Press ARM INPUT and play your sound once.",
+   "Press AUDITION to hear it, then drag THE RENDER out.",
+   "Or switch Mode to Live to use it on a playing track."
+  ],
+  "notes": [
+   "Live mode reports its look-ahead as latency, so it is for playback and bounce, not for monitoring while recording.",
+   "Swell Only makes a layer to put under your own recording."
+  ]
+ }
+}
