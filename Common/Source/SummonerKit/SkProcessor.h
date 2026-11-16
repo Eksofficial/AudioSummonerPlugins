@@ -519,7 +519,7 @@ namespace sk
                     const double sc[2] = { scN > 0 ? (double) scCh[0][i] : 0.0, scN > 1 ? (double) scCh[1][i] : 0.0 };
                     dsp.sidechain (sc, scN);
                 }
-                double out[sk::MaxOut];
+                double out[sk::MaxOut] = {};   // cleared: an engine that writes only left and right leaves the other channels silent, not whatever was in memory
                 if constexpr (HasProcessMulti<Dsp>::value)
                 {
                     // every input channel, in the engine's order
