@@ -26,6 +26,8 @@ namespace fcl
         pGround, pScatter,
         // 2.2: a barrier keeps its body
         pBody,
+        // 2.0.0 (plugin version): Crypt folded in. A material for the barrier, an opening in it, jittered early reflections
+        pMaterial, pOpening, pJitter,
         kNumParams
     };
 
@@ -38,6 +40,7 @@ namespace fcl
     inline const char* const kHaunts[]   = { "Off", "Crypt", "Cathedral", "Cave", "Flooded Tunnel", "Catacombs", "Abyss" };
     inline const char* const kMotions[]  = { "Still", "Approach", "Recede", "Pass By" };
     inline const char* const kBarriers[] = { "Open", "Wall", "Corner", "Water", "Glass", "Pipe" };
+    inline const char* const kMaterials[] = { "Off", "Stone", "Iron", "Oak", "Flesh", "Mist", "Stained Glass" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -64,6 +67,9 @@ namespace fcl
         sk::cont ("ground",      "Ground",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("scatter",     "Scatter",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("body",        "Barrier Body",   0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::choice ("material",  "Material",       kMaterials, 0),
+        sk::cont ("opening",     "Opening",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("jitter",      "Jitter",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -100,6 +106,15 @@ namespace fcl
             { "Heat Haze Horn",          { { pDistance, 85 }, { pRange, 700 }, { pAir, 55 }, { pRoom, 40 }, { pSpace, 2 }, { pGround, 50 }, { pScatter, 85 } } },
             { "Wind on the Field",       { { pDistance, 55 }, { pRange, 250 }, { pSpace, 1 }, { pRoom, 45 }, { pGround, 40 }, { pScatter, 100 } } },
             { "Car Passing, Open Road",  { { pDistance, 40 }, { pRange, 300 }, { pMotion, 3 }, { pSpeed, 24 }, { pClosest, 5 }, { pAir, 35 }, { pRoom, 25 }, { pGround, 60 }, { pScatter, 25 } } },
+            // 2.0.0 materials and the opening (from Crypt); the presets above are untouched
+            { "Dungeon Wall",        { { pDistance, 12 }, { pRange, 40 }, { pSpace, 4 }, { pMaterial, 1 }, { pAmount, 80 }, { pRoom, 55 }, { pJitter, 40 } } },
+            { "Iron Portcullis",     { { pDistance, 10 }, { pRange, 40 }, { pSpace, 3 }, { pMaterial, 2 }, { pAmount, 55 }, { pOpening, 35 }, { pRoom, 45 }, { pJitter, 30 } } },
+            { "Oak Door, Ajar",      { { pDistance, 8 }, { pRange, 30 }, { pSpace, 3 }, { pMaterial, 3 }, { pAmount, 65 }, { pOpening, 18 }, { pRoom, 35 } } },
+            { "Through the Hide",    { { pDistance, 5 }, { pRange, 20 }, { pMaterial, 4 }, { pAmount, 85 }, { pRoom, 25 } } },
+            { "Eldritch Veil",       { { pDistance, 40 }, { pRange, 150 }, { pSpace, 1 }, { pMaterial, 5 }, { pAmount, 70 }, { pAir, 75 }, { pRoom, 60 }, { pHaunt, 1 }, { pHEchoes, 30 }, { pHWhispers, 40 } } },
+            { "Cathedral Window",    { { pDistance, 15 }, { pRange, 60 }, { pSpace, 3 }, { pMaterial, 6 }, { pAmount, 60 }, { pOpening, 10 }, { pRoom, 55 }, { pJitter, 50 } } },
+            { "Keyhole Whistle",     { { pDistance, 6 }, { pRange, 20 }, { pSpace, 3 }, { pMaterial, 3 }, { pAmount, 95 }, { pOpening, 8 }, { pRoom, 20 } } },
+            { "Crack in the Stone",  { { pDistance, 18 }, { pRange, 50 }, { pSpace, 4 }, { pMaterial, 1 }, { pAmount, 90 }, { pOpening, 25 }, { pRoom, 60 }, { pJitter, 55 } } },
         };
         return p;
     }
@@ -109,6 +124,9 @@ namespace fcl
         switch (i)
         {
             case pBody: return "What a barrier keeps. A wall, water or a window muffle the highs but the low body still gets through, so a sound behind a barrier should not just vanish. Barrier Body lifts the lows (a low shelf, a ring in the glass and the pipe) and makes up the level so every barrier stays within about 3 dB of Open at the same distance. 0 is the old, thin, quiet barrier.";
+            case pMaterial: return "What the barrier is made of, with its own ring: Stone (deep, heavy), Iron (a metallic ring), Oak (warm, woody), Flesh (a damped thud), Mist (a soft veil that eats the highs), Stained Glass (a bright ring up high). Loud hits shake the ring harder. It works with Amount and, if you like, with the Barrier choice too. Off leaves the barrier as it was.";
+            case pOpening: return "A gap in the barrier: a door ajar, a crack, a keyhole. The highs leak through, and a narrow gap whistles. 0 is closed (and off). Works with every Material, and with Off.";
+            case pJitter: return "Early reflections that arrive just ahead of the place, with each tap nudged in time by a different amount for every instance, so two copies on two tracks never phase together. 0 is off.";
             case pGround: return "The sound that bounces off the grass arrives a hair behind the direct sound and out of phase, so the highs get the hollow, swept comb of a sound heard across open ground. Stronger the farther away it is. 0 is off.";
             case pScatter: return "Wind and heat bend the sound on its way: a slow, uneven flutter in the level that grows with the distance. It makes far sounds feel like they are crossing real air. 0 is off.";
             case pHaunt: return "Adds a haunted place to the sound: a crypt, a cathedral, a cave, a flooded tunnel, catacombs or an abyss, with drifting echoes, whispers and a presence. Off leaves Farcall as it was.";

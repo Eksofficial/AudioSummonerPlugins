@@ -9,6 +9,11 @@
 //   Corner     only the bent sound arrives: dull, off to one side, with
 //              reflections close behind it and more of the place
 //   Water      very dark, a slow wobble in the pitch, a low resonance
+//   Material   (2.0, from Crypt) the barrier is stone, iron, oak, flesh, mist or glass: a mass-law low-pass,
+//              three modal rings that loud hits shake harder, a split at 240 Hz (the lows are squashed), an edge-diffraction
+//              path (a lower corner, a grazing shadow) with a Woodworth time difference between the ears
+//   Opening    a gap in the barrier: a pinhole leak of the highs and a resonant slit whistle
+//   Jitter     early reflections ahead of the place, each tap nudged in time (seeded, so renders repeat)
 //   Motion     GO sends the sound along a path (Approach, Recede or Pass By) at a speed, with true
 //              Doppler from the changing distance and a pan that sweeps on a pass.
 // The barrier fades in and out (never switches), so the Distance and Barrier
@@ -41,6 +46,8 @@ namespace fcl
             int captures = 0, memVersion = 0;
             float recProgress = 0.0f, seconds = 0.0f;
             bool moving = false; float motionU = 0.0f;
+            float matW = 0.0f, openW = 0.0f, pathB = 0.0f, pathA = 0.0f, pathC = 0.0f, ring = 0.0f, jitter = 0.0f;   // 2.0 (the pictures)
+            int material = 0;
         };
 
         //======================================================================
@@ -63,6 +70,10 @@ namespace fcl
             dopRing.init ((int) (sr * 1.0) + 64);
             haunt.prepare (sr);
             pipeRing.init ((int) (sr * 0.03));
+            erRing.init ((int) (sr * 0.07));
+            for (auto& r : itdRing) r.init ((int) (sr * 0.005));
+            mc[0].lo.lowpass (sr, 240.0, 0.7071); coef (mc[1].lo, mc[0].lo);
+            fillJitter (1u);
             envOut.set (sr, 0.01, 0.15);
             envIn.set (sr, 0.005, 0.2);
             dcC = sk::lpCoef (15.0, sr);
@@ -72,6 +83,7 @@ namespace fcl
         void reset()
         {
             haunt.reset(); dopRing.clear(); moving = false; held = false; dopNow = 0.0; motionSide = 0.0; goPrev = false;
+            erRing.clear(); erWas = false; resetMat(); matW = openW = 0.0; matActive = matWas = false; matEnv = 0.0;
             sendRing.clear(); echoRing.clear(); pipeRing.clear(); tapRing.clear(); wobRing.clear();
             for (auto& b : airLp) b.reset();
             for (auto& b : barLp) b.reset();
@@ -95,7 +107,7 @@ namespace fcl
             if (m != spatial.mode()) spatial.setMode (m);
         }
 
-        void regenerate (unsigned int s) { haunt.regenerate (s * 5u + 11u); }
+        void regenerate (unsigned int s) { haunt.regenerate (s * 5u + 11u); fillJitter (s); }
 
         void command (int c)
         {
@@ -200,6 +212,20 @@ namespace fcl
                 wl += e * 0.8; wr += e * 1.0;
             }
 
+            if (erG > 1.0e-6)   // 2.0 Jitter: early reflections ahead of the place, every tap nudged in time
+            {
+                if (! erWas) { erRing.clear(); erWas = true; }
+                erRing.push (x);
+                double el = 0.0, er = 0.0;
+                for (int t = 0; t < kErTaps; ++t)
+                {
+                    el += erRing.read (erDl[(size_t) t]) * erGn[(size_t) t];
+                    er += erRing.read (erDr[(size_t) t]) * erGn[(size_t) (kErTaps - 1 - t)] * (t & 1 ? -1.0 : 1.0);
+                }
+                wl += el * erG; wr += er * erG;
+            }
+            else erWas = false;
+
             const double dl = d * dirG * panGl, dr = d * dirG * panGr;
             double oL = dl + wl * wetG, oR = dr + wr * wetG;
             // whatever stands between
@@ -211,6 +237,7 @@ namespace fcl
             oR = glassPkR.process (hpR.process (oR));
             oL = bodyPk.process (bodySh.process (oL));
             oR = bodyPkR.process (bodyShR.process (oR));
+            if (matActive) { oL = matProc (0, oL); oR = matProc (1, oR); }
             dcS[0] = dcC * dcS[0] + (1.0 - dcC) * oL; oL -= dcS[0];
             dcS[1] = dcC * dcS[1] + (1.0 - dcC) * oR; oR -= dcS[1];
             oL *= kTrim * gainS * bodyG; oR *= kTrim * gainS * bodyG;
@@ -245,6 +272,9 @@ namespace fcl
             v.metres = (float) metres;
             v.wet = (float) std::min (1.0, wetG * 1.5);
             v.wall = (float) pw[0]; v.corner = (float) pw[1]; v.water = (float) pw[2]; v.glass = (float) pw[3]; v.pipe = (float) pw[4];
+            v.matW = (float) matW; v.openW = (float) openW; v.material = matIdxShown;
+            v.pathB = (float) std::min (1.0, gB * matW * 1.2); v.pathA = (float) std::min (1.0, gA * matW); v.pathC = (float) std::min (1.0, gC * 2.0);
+            v.ring = (float) std::min (1.0, matBoost / 7.5); v.jitter = (float) std::min (1.0, erG * 3.0);
             v.cutoff = (float) cutNow;
             v.side = (float) sideNow;
             v.playing = playing; v.armed = capture.armed; v.recording = capture.recording;
@@ -428,10 +458,154 @@ namespace fcl
                     haunt.setParams (w);
                 }
             }
+            controlMaterial();
             gainT = sk::dbToLin (P (pOutput));
             limiter.setCeiling (sk::dbToLin (P (pCeiling)));
             gainS += (gainT - gainS) * (snap ? 1.0 : 0.3);
             snap = false;
+        }
+
+        //======================================================================
+        // 2.0: materials, the opening and jittered early reflections (Crypt's ideas, in plain C++)
+        struct Material { double mass, sharp, mf[3], mg[3], mq[3]; };
+        static const Material& material (int i)
+        {
+            static const Material t[6] =
+            {
+                { 420.0, 1.25, { 92.0, 215.0, 490.0 },  { 5.5, 4.0, 2.5 },   { 4.2, 5.5, 6.0 } },     // stone
+                { 260.0, 1.35, { 335.0, 880.0, 2180.0 }, { 7.5, 6.5, 5.0 },  { 9.5, 12.0, 14.0 } },   // iron
+                {  68.0, 0.95, { 142.0, 385.0, 910.0 }, { 6.0, 4.8, 3.0 },   { 3.5, 4.2, 4.8 } },     // oak
+                {  95.0, 0.75, { 68.0, 158.0, 315.0 },  { 6.8, 4.2, -3.0 },  { 2.2, 2.6, 3.0 } },     // flesh
+                {  12.0, 0.45, { 180.0, 520.0, 1450.0 }, { 1.5, 1.2, -4.0 }, { 1.4, 1.8, 2.0 } },     // mist
+                {  45.0, 1.15, { 260.0, 1180.0, 3100.0 }, { 4.0, 7.0, 5.5 }, { 6.5, 10.5, 11.0 } },   // stained glass
+            };
+            return t[std::max (0, std::min (5, i))];
+        }
+
+        struct MatCh { sk::Biquad lo, lp1, lp2, dl1, dl2, dsh, hp, bp, mod[3]; double loEnv = 0.0; };
+
+        void resetMat()
+        {
+            for (auto& c : mc) { c.lo.reset(); c.lp1.reset(); c.lp2.reset(); c.dl1.reset(); c.dl2.reset(); c.dsh.reset(); c.hp.reset(); c.bp.reset(); for (auto& m : c.mod) m.reset(); c.loEnv = 0.0; }
+            for (auto& r : itdRing) r.clear();
+        }
+
+        // (the filters of channel 0 are the master; channel 1 copies the coefficients and keeps its own state)
+        void copyMat()
+        {
+            coef (mc[1].lp1, mc[0].lp1); coef (mc[1].lp2, mc[0].lp2); coef (mc[1].dl1, mc[0].dl1); coef (mc[1].dl2, mc[0].dl2);
+            coef (mc[1].dsh, mc[0].dsh); coef (mc[1].hp, mc[0].hp); coef (mc[1].bp, mc[0].bp);
+            for (int m = 0; m < 3; ++m) coef (mc[1].mod[(size_t) m], mc[0].mod[(size_t) m]);
+        }
+
+        inline double matProc (int ch, double x)
+        {
+            MatCh& m = mc[(size_t) ch];
+            double y = x;
+            if (ch == 0) matEnv += (std::abs (x) - matEnv) * (std::abs (x) > matEnv ? 0.01 : 0.0003);
+            if (matW > 1.0e-4)
+            {
+                // through the mass: the lows squashed, the corner of the mass law, the modal rings
+                const double lo = m.lo.process (x), mid = x - lo;
+                m.loEnv += (std::abs (lo) - m.loEnv) * 0.002;
+                double b = m.lp2.process (m.lp1.process (lo / (1.0 + 4.0 * m.loEnv) + mid));
+                b = m.mod[2].process (m.mod[1].process (m.mod[0].process (b)));
+                // round the edge: the diffraction path
+                const double a = m.dsh.process (m.dl2.process (m.dl1.process (x)));
+                double s = (gB * b + gA * a) * matG;
+                itdRing[(size_t) ch].push (s);
+                s = itdRing[(size_t) ch].read (itdSm[(size_t) ch]);
+                y = x + (s - x) * matW;
+            }
+            if (openW > 1.0e-4) y += gC * (m.hp.process (x) + 0.9 * m.bp.process (x));
+            return y;
+        }
+
+        void fillJitter (unsigned s)
+        {
+            sk::Rng r; r.seed (s * 2654435761u + 977u);
+            for (auto& j : jit01) j = r.uni();
+        }
+
+        void controlMaterial()
+        {
+            const auto P = [this] (int i) { return (double) prm[(size_t) i]; };
+            const double k = snap ? 1.0 : 0.15;
+            const int mi = std::max (0, std::min (6, (int) std::lround (P (pMaterial))));
+            const double op = sk::clampd (P (pOpening) * 0.01, 0.0, 1.0);
+            const double occ = sk::clampd (P (pAmount) * 0.01, 0.0, 1.0);
+            if (mi > 0) matIdxUsed = mi - 1;
+            matIdxShown = mi;
+            matW += ((mi > 0 ? 1.0 : 0.0) - matW) * k;
+            if (mi == 0 && matW < 1.0e-3) matW = 0.0;
+            openW += (op - openW) * k;
+            if (op <= 0.0 && openW < 1.0e-3) openW = 0.0;
+            matActive = matW > 0.0 || openW > 0.0;
+            if (matActive && ! matWas) resetMat();
+            matWas = matActive;
+
+            // jittered early reflections
+            {
+                const double j = sk::clampd (P (pJitter) * 0.01, 0.0, 1.0), room = P (pRoom) * 0.01;
+                static const double base[kErTaps] = { 4.1, 6.7, 9.3, 12.2, 15.8, 19.4, 23.9, 28.7, 33.4, 38.6, 43.1, 47.7 };
+                for (int t = 0; t < kErTaps; ++t)
+                {
+                    const double ms = base[t] + (jit01[(size_t) t] - 0.5) * 6.0 * j;
+                    const double dlT = ms * 0.001 * sr, drT = (base[(kErTaps - 1 - t)] * 0.93 + (jit01[(size_t) (kErTaps + t)] - 0.5) * 6.0 * j) * 0.001 * sr;
+                    erDl[(size_t) t] += (dlT - erDl[(size_t) t]) * (snap ? 1.0 : 0.2);
+                    erDr[(size_t) t] += (drT - erDr[(size_t) t]) * (snap ? 1.0 : 0.2);
+                    erGn[(size_t) t] = 0.62 * std::pow (0.85, t);
+                }
+                erG = j > 0.0 ? 0.9 * j * (0.3 + 0.7 * room) : 0.0;
+            }
+            if (! matActive) return;
+
+            const Material& pr = material (matIdxUsed);
+            const double thickCm = 4.0 + 36.0 * occ, thickShift = 1.25 - 0.53 * (sk::clampd (thickCm, 1.0, 200.0) - 1.0) / 199.0;
+            const double mass = pr.mass * thickCm * 0.01;
+            const double corner = sk::clampd (950.0 / std::sqrt (1.0 + 0.08 * mass) * (1.15 - 0.65 * occ), 55.0, 2400.0);
+            gB = sk::dbToLin (-6.0 * std::log10 (1.0 + 0.04 * mass) * occ) * (0.08 + 0.77 * occ) * (1.0 - 0.6 * op);
+            const double delta = (0.01 + 0.5 * std::pow (occ, 1.5)) * pr.sharp;
+            const double fres = sk::clampd (343.0 / (4.0 * delta), 110.0, 18000.0);
+            gA = sk::dbToLin (-16.0 * std::pow (occ, 1.35) * pr.sharp) * (1.0 - 0.55 * occ) * (0.6 + 0.4 * op);
+            mc[0].lp1.lowpass (sr, corner, 0.85);
+            mc[0].lp2.lowpass (sr, corner * 1.25, 0.75);
+            mc[0].dl1.lowpass (sr, fres, 0.707);
+            mc[0].dl2.lowpass (sr, std::min (19000.0, fres * 1.65), 0.65);
+            mc[0].dsh.highShelf (sr, sk::clampd (fres * 0.55, 250.0, 4500.0), -14.0 * occ);
+            // the rings: loud hits shake them harder (up to 7.5 dB)
+            const double reso = 0.7 + 0.3 * occ;
+            matBoost = 7.5 * (0.5 + 0.5 * occ) * sk::clampd (matEnv * 8.0, 0.0, 1.0);
+            for (int m = 0; m < 3; ++m)
+            {
+                const double g0 = pr.mg[m] * reso * (0.25 + 0.75 * occ) + matBoost * (1.0 - 0.2 * m);
+                const double q = (1.2 + (pr.mq[m] - 1.2) * reso) * (1.0 + 0.08 * matBoost);
+                mc[0].mod[(size_t) m].peaking (sr, pr.mf[m] * thickShift, q, g0);
+            }
+            // the opening: a pinhole leak of the highs and a slit whistle
+            const double hpHz = sk::clampd (3800.0 * std::pow (1.0 - op, 1.6) + 280.0, 280.0, 4200.0);
+            const double whHz = sk::clampd ((2900.0 - 1800.0 * op) / std::sqrt (1.0 + 0.015 * thickCm), 550.0, 4800.0);
+            mc[0].hp.highpass (sr, hpHz, 0.85);
+            mc[0].bp.bandpass (sr, whHz, 7.5 - 5.7 * op);
+            gC = std::pow (op, 0.85) * 0.8;
+            copyMat();
+            // Woodworth: the far ear hears it later
+            const double th = sk::clampd (sideNow, -1.0, 1.0) * 1.2;
+            const double itd = (0.0875 / 343.0) * (std::abs (th) + std::sin (std::abs (th))) * sr;
+            const double dT[2] = { 0.0006 * sr + (sideNow > 0.0 ? itd : 0.0), 0.0006 * sr + (sideNow < 0.0 ? itd : 0.0) };
+            for (int c = 0; c < 2; ++c) itdSm[(size_t) c] += (dT[c] - itdSm[(size_t) c]) * (snap ? 1.0 : 0.2);
+            // level: what the material takes off a programme-like sound (flat to 1 kHz, then -3 dB/oct) is put back, less a touch for the thickness
+            double pIn = 0.0, pOut = 0.0;
+            for (int i = 0; i < 28; ++i)
+            {
+                const double f = 40.0 * std::pow (2.0, i * 0.25), w = f < 1000.0 ? 1.0 : 1000.0 / f;
+                const double hb = magSq (mc[0].lp1, f) * magSq (mc[0].lp2, f) * magSq (mc[0].mod[0], f) * magSq (mc[0].mod[1], f) * magSq (mc[0].mod[2], f);
+                const double ha = magSq (mc[0].dl1, f) * magSq (mc[0].dl2, f) * magSq (mc[0].dsh, f);
+                pIn += w; pOut += w * (gB * gB * hb + gA * gA * ha);
+            }
+            const double lossDb = -10.0 * std::log10 (std::max (1.0e-9, pOut / pIn));
+            const double gT = sk::dbToLin (sk::clampd (lossDb - 0.5 * occ, -6.0, 18.0));
+            matG += (gT - matG) * (snap ? 1.0 : 0.15);
         }
 
         //======================================================================
@@ -457,6 +631,16 @@ namespace fcl
         double panGl = 1.0, panGr = 1.0, gainT = 1.0, gainS = 1.0;
         std::array<double, kBar> pw {};
         double pipeG = 0.0, pipeD = 150.0;
+        static constexpr int kErTaps = 12;
+        bool matActive = false, matWas = false, erWas = false;
+        int matIdxUsed = 0, matIdxShown = 0;
+        double matW = 0.0, openW = 0.0, gA = 0.0, gB = 0.0, gC = 0.0, matG = 1.0, matEnv = 0.0, matBoost = 0.0, erG = 0.0;
+        std::array<MatCh, 2> mc;
+        std::array<double, 2> itdSm { 30.0, 30.0 };
+        std::array<sk::Ring, 2> itdRing;
+        sk::Ring erRing;
+        std::array<double, kErTaps> erDl {}, erDr {}, erGn {};
+        std::array<double, 2 * kErTaps> jit01 {};
         double groundG = 0.0, groundD = 0.001, scatG = 0.0, scPh1 = 0.0, scPh2 = 0.0, scPh3 = 0.0;
 
         double wobPh1 = 0.0, wobPh2 = 0.0, outLvl = 0.0, inLvl = 0.0, dcC = 0.999;
