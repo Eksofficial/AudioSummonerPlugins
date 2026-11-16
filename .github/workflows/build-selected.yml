@@ -1,0 +1,64 @@
+name: Build Selected
+
+# Pick any plugins from the whole set. Actions tab > "Build Selected" > Run workflow, then
+# type the plugin names you want, separated by commas or spaces (case does not matter),
+# e.g.  Farcall, Aether, Reaver.   Every plugin that has a folder under plugins/ is valid;
+# the list is printed in the run's first job, and an unknown name stops the run before
+# anything builds. (GitHub lets a manual workflow have at most 25 checkboxes, fewer than
+# the plugins, so a checklist of everything is not possible: the per-group workflows keep
+# their checkboxes, and this one takes names.) Windows always builds; tick macOS / Linux
+# to add those. workflow_dispatch only: nothing runs on a push or a pull request.
+
+on:
+  workflow_dispatch:
+    inputs:
+      plugins:
+        description: 'Plugin names, comma or space separated (e.g. Farcall, Aether, Reaver)'
+        type: string
+        required: true
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Match names to plugin folders
+        id: pick
+        shell: bash
+        env:
+          WANTED: ${{ inputs.plugins }}
+        run: |
+          all=$(ls -d plugins/*/*/ | xargs -n1 basename | sort -u)
+          echo "Available plugins:"; echo "$all" | tr '\n' ' '; echo
+          chosen=()
+          for w in $(echo "$WANTED" | tr ',;' '  '); do
+            hit=$(echo "$all" | grep -ix -- "$w" || true)
+            if [ -z "$hit" ]; then echo "::error::Unknown plugin '$w'"; exit 1; fi
+            chosen+=("$hit")
+          done
+          if [ ${#chosen[@]} -eq 0 ]; then echo "::error::No plugin names given"; exit 1; fi
+          json=$(printf '%s\n' "${chosen[@]}" | sort -u | jq -R . | jq -cs .)
+          echo "Building: $json"
+          echo "list=$json" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: pick
+    strategy:
+      fail-fast: false   # one plugin failing must not stop the others
+      matrix:
+        plugin: ${{ fromJSON(needs.pick.outputs.list) }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: ${{ matrix.plugin }}
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
