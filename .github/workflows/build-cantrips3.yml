@@ -24,6 +24,10 @@ on:
         description: 'Reaver'
         type: boolean
         default: false
+      bellofsilence:
+        description: 'Bell of Silence'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -63,5 +67,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Reaver
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  bellofsilence:
+    if: ${{ inputs.bellofsilence }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: BellOfSilence
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

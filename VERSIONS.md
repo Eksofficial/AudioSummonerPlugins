@@ -65,6 +65,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reaver | 1.1.0 |
 | | | Revenant | 1.2.1 |
 | | | Leyline | 1.0.0 |
+| | | BellOfSilence | 1.0.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
@@ -75,6 +76,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Bell of Silence 1.0.0: new, a Rite for swallowing the wearer's own sounds (2026-11-16; engine tested offline, editor not compiled, not built or auditioned)
+- **Bell of Silence** (`plugins/cantrips3/BellOfSilence`, free, Cantrips III, docs in `CANTRIPS.md`): an effect for foley and game audio. **The wearer**: sharp sounds (footsteps, buckles, cloth, steel) are pulled down by **Hush** before they are heard (2 ms look-ahead; **Wearer** sets how readily a sound counts as sharp; **Radius** how far down the spectrum it reaches, 3 kHz down to the whole sound; **Absorb** how long it holds so the body goes too; **Muffle** leaves a dull felted remnant instead of dead air). Steady sound is untouched. **The bell**: **Silence** (switch, SILENCE button, double-click the card, automatable) closes the silence over everything over **Close Time** with a muffled toll (**Bell**, **Toll** pitch) and opens it again with a softer one; TOLL, or a click on the bell, strikes it by hand. 11 presets.
+- Look: an old black card with a worn gold border, a hand and bell in verdigris stipple taken from a reference picture (the bell swings when it tolls; rings of sound come in and are pulled into the bell while it swallows; the dark closes in with Silence). Editor syntax-unchecked (no JUCE here): expect a few compile errors on the first build.
+- Offline (`tests/t_bos.cpp`, synthetic noise-burst footsteps, clinks and a pad only): footsteps -10 dB and clinks -11 dB at the peak with the defaults (the onset before the gain arrives; the body is down about 16 dB); a steady pad changes 0.00 dB; Hush 0 and Wearer 0 are the input delayed bit for bit (latency 168 samples at 48 kHz: 2 ms + 1.5 ms limiter); Silence closes over a pad to under -100 dB in 1 s and reopens to the same level; the bell peaks near -8 dBFS at Bell 100 % with a soft strike and dies away within 5 s; every preset at 44.1, 48 and 96 kHz is finite, under 1.0 and repeatable; about 1.7 % of a core. This cannot show how it sounds on real foley (real footsteps are not noise bursts): audition it and send notes.
 
 ### Leviathan and Thalassa retired; Plumb renamed Leyline (2026-11-16)
 - Leviathan (1.9.3) and Thalassa (1.1.0) moved to `retired/` (never built from there; out of CMake, every workflow, names, descriptions, DAW tags and the build sets, now 53 plugins). Nothing includes their engines. Leviathan's website cover, manual and screenshot were removed; its `website.json` is kept in `retired/Leviathan`. Plumb, written earlier today and never built, is now **Leyline** (same 1.0.0).

@@ -41,6 +41,7 @@ set(SUMMONER_DESC_Wayfarer "Footstep generator for games and film: surfaces, foo
 set(SUMMONER_DESC_Quarrel "Projectile flyby and impact designer: arrows, bolts, bullets, axes, spells and fireballs with Doppler, pan, crack and a hit")
 set(SUMMONER_DESC_Plate "Armour, cloth and gear foley generator: plate, mail, leather, coins, chains and keys moving, made from small events")
 set(SUMMONER_DESC_Undercroft "A cult catacomb that should be empty: dim halls, unseen footsteps, doors and chanting, and a slip into another chamber")
+set(SUMMONER_DESC_BellOfSilence "A hush for whoever wears it: footsteps, cloth and steel are swallowed before they are heard, with a muffled bell that closes the silence over everything")
 set(SUMMONER_DESC_Conflux "A modular ritual of nineteen occult effects on a radial ring: reverb, ageing echoes, decay, a choir, tape stops, stutters, bells, shimmer and more, linked by Omens, Bindings and Sigils, with tempo sync and a seeded Divination")
 set(SUMMONER_DESC_Vessel "An EQ, a compressor and a transient shaper in one vessel of liquid: the sound fills or drains the spectrum, three zones squash, shape and push loudness, with clipping, sizzle and a storm macro")
 set(SUMMONER_DESC_Exorcist "Recorded-voice cleanup for game and film VO: finds hum, hiss, mouth clicks, breaths, harsh S, plosives and room, removes them gently, and says in plain words what is still there, with a fix button for each")
