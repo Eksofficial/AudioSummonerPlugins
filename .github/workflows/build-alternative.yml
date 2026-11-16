@@ -36,6 +36,10 @@ on:
         description: 'Aether'
         type: boolean
         default: false
+      revenant:
+        description: 'Revenant'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -99,5 +103,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Aether
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  revenant:
+    if: ${{ inputs.revenant }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Revenant
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

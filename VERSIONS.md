@@ -63,6 +63,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Masquerade | 1.0.0 |
 | | | Aether | 1.0.0 |
 | | | Reaver | 1.0.0 |
+| | | Revenant | 1.0.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
 | Apothecary | 1.0.0 | | |
@@ -72,6 +73,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Revenant 1.0.0: new reversed-reverb swell (2026-11-16; engine tested offline, editor syntax-checked only, not built or auditioned)
+- New kit plugin (`plugins/alternative/Revenant`, a Rite; VST3 categories Reverb, Modulation; docs in `docs/REVENANT.md`): the Lich King rise. In front of every phrase it puts the reverb of the phrase's own first moments, played backwards, so it builds and breaks into the voice. It works from a **Look-ahead** (1.5 / 2.5 / 3.5 / 5 s) that is reported as latency: the host moves the other tracks, so in playback and bounce the plugin hears each phrase before it is played (not for monitoring while recording). Per phrase: onset after a Pause of quiet (Sensitivity) -> the first Source seconds are pitched (Aether engine; down an octave by default, formants follow) with an optional octave-up Shimmer copy -> an 8-line reverb (Size) rings for Swell seconds -> reversed, Curve-shaped, Tone-filtered, Width-set, ending a Gap before the phrase. The work is spread over a few samples per call (no spike; worst single call 0.4 ms), the Swell is shortened if the Look-ahead cannot hold it, one phrase is handled at a time. Voice, Swell Level, Swell Only (a bed to layer), Output. 12 presets.
+- File render (the window's disc takes a dropped sound, or LOAD FILE): the same engine runs over the file with a lead-in of silence, in the background, and gives two takes to drag out: voice and swell, and swell only (`TakeSet`, `DragSet`, saved with the session).
+- Offline (`tests/t_revenant.cpp`) passes: a swell before each phrase and nothing before it, it builds (last third 20 x the first), the gap is quiet, the voice comes through, Swell Only removes the voice, every preset and look-ahead clean, no NaN, CPU 0.65 %. The render path was checked by a small offline run (lead-in swell, no voice in swell only).
 
 ### Farcall 2.0.0: Crypt folded in (materials, an opening, jittered reflections) and a new window (2026-11-16; engine tested offline, editor syntax-checked only, not built or auditioned)
 - **New parameters at the end of the table** (old sessions and presets load unchanged; ids `material`, `opening`, `jitter`): **Material** (Off, Stone, Iron, Oak, Flesh, Mist, Stained Glass), **Opening** (0-100 %), **Jitter** (0-100 %). Ported to plain C++ from the Gemini Crypt draft (its JUCE code and UI are not used): per material a mass-law low-pass pair, three modal rings that loud hits shake up to 7.5 dB, a 240 Hz low/mid split with a squashed low band, an edge-diffraction path (lower corner, grazing high shelf) and a Woodworth ITD from the pan; Opening is a pinhole high-pass leak plus a slit-whistle band-pass; Jitter is 12 seeded early-reflection taps (timing nudged up to 3 ms) into the place. All three are opt-in: with Material Off, Opening 0 and Jitter 0 the engine path is the 1.9 one.

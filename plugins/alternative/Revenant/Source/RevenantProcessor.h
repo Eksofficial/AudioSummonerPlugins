@@ -1,0 +1,21 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "RevenantDsp.h"
+
+struct RevenantTraits
+{
+    using Dsp  = rev::Dsp;
+    using View = rev::Dsp::View;
+    static constexpr int kNumParams = rev::kNumParams;
+    static constexpr bool hasMemory = true;   // the sound you render is saved with the session
+    static constexpr int kCeilingParam = -1;
+    static const sk::ParamInfo* params() { return rev::kParams; }
+    static const std::vector<sk::Preset>& presets() { return rev::presets(); }
+    static const char* name() { return "Revenant"; }
+    static double tailSeconds() { return 0.5; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return rev::help (i); }
+};
+
+using RevenantProcessor = sk::SkProcessor<RevenantTraits>;

@@ -74,6 +74,7 @@ jobs:
           - Masquerade
           - Coven
           - Aether
+          - Revenant
           - Conjure
     uses: ./.github/workflows/build-plugin.yml
     with:
