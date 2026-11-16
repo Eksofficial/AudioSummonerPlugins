@@ -75,6 +75,7 @@ jobs:
           - Coven
           - Aether
           - Revenant
+          - Thalassa
           - Conjure
     uses: ./.github/workflows/build-plugin.yml
     with:
