@@ -5,7 +5,7 @@ JUCE 8.0.6 VST3 effects (C++17), most built on the Summoner Kit in
 before opening its headers; open only the parts a task needs.
 
 ## Rules (always)
-- Push to `main`. Never trigger GitHub builds: every workflow is
+- Push to `main` (a cloud session may be limited to its own `claude/...` branch: then push there and ask me before touching `main`). Never trigger GitHub builds: every workflow is
   `workflow_dispatch` only, and new ones must stay that way.
 - When I ask for ideas, give them before writing any code, and wait.
 - Commit messages end with the Claude co-author lines.
@@ -16,6 +16,7 @@ before opening its headers; open only the parts a task needs.
   `VERSIONS.md` in the same commit (rules at the top of that file). A kit
   change bumps every plugin whose sound or behaviour it changes.
 - Kit changes are opt-in: existing plugins must look and sound the same.
+- An engine's `process()` fills the 8-channel output buffer; the kit now clears it (`SkProcessor.h`), but write silence to the channels you do not use anyway.
 
 ## How we work (to save usage)
 - No local JUCE/VST3 builds, screenshots or headless UI runs unless I ask.
@@ -26,33 +27,37 @@ before opening its headers; open only the parts a task needs.
   already present.
 - Read only the files and line ranges a task needs; don't re-read files
   already seen in the conversation.
-- The existing plugins have been auditioned in a DAW; new ones start unauditioned. I tune from listening notes.
+- The existing plugins have been auditioned in a DAW; new ones start unauditioned. I tune from listening notes. Say so when a number comes from a synthetic test and cannot show a real-voice or real-DAW problem is fixed.
+- Gemini bundles are idea sources only: its engines have not held up (Aether's pitch engine did not shift correctly), so rewrite and test them.
+- A fresh clone is shallow: `git fetch --unshallow` before anything that needs history (dates, who added what).
+- Builds: workflows `Build All` (matrix of every plugin: add a new plugin to it), `Build Selected` (type names), `Build Set 1`, `2`, `3` (20 plugins each, oldest first; run `python3 tools/gen-build-sets.py` after adding a plugin), the group workflows, and `Clean Artifacts` (one click to delete old artifacts and runs). Artifacts expire after 7 days (`build-plugin.yml`). Offline test recipe: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/<group>/<Plugin>/Source plugins/<group>/<Plugin>/tests/<test>.cpp`.
 - Keep answers short; list only what I need to act on.
 
 ## Open items
-- Review pass (2026-11-11): Alembic, Hearth, Incant, Inferno, ItsComing, Polymorph, Distance, Haunt and Weathercaller are retired: they live in `retired/` (see its README), in no CMake line or workflow. Farcall still includes Haunt's and Weathercaller's engines and Conjure's rack includes Polymorph's and ItsComing's. Waiting on: samples for Legion/Siegecraft/Plate (Plate takes your own recordings now), the window mockups (published artifact; Book II option A chosen) before the shared UI is rebuilt. Ignored for now: Legion arm input, Tongues. See VERSIONS.md "Review pass 1 and 2".
-- Bonecrawl and It's Coming may become paid (they'd need license products;
-  never commit keys).
-- Warband polish pass offered (parameter smoothing, click-free bypass and
-  preset switches first); not started. Keep Warband's current art.
-
+- Review pass (2026-11-11): Alembic, Hearth, Incant, Inferno, ItsComing, Polymorph, Distance, Haunt, Weathercaller and Sporedom are retired: they live in `retired/` (see its README), in no CMake line or workflow. Farcall still includes Haunt's and Weathercaller's engines and Conjure's rack includes Polymorph's and ItsComing's. Waiting on: samples for Legion/Siegecraft/Plate (Plate takes your own recordings now), the window mockups (published artifact; Book II option A chosen) before the shared UI is rebuilt. Ignored for now: Legion arm input, Tongues. See VERSIONS.md "Review pass 1 and 2".
+- Bonecrawl and It's Coming may become paid (they'd need license products; never commit keys).
+- Warband polish pass offered (parameter smoothing, click-free bypass and preset switches first); not started. Keep Warband's current art.
+- **New or reworked 2026-11-16, none built or heard yet (editors syntax-checked only; expect a few compile errors on the first build, send them in one batch):** Aether 1.1.0 (live pitch and formant shifter, group `alternative`; Weight and Punch for pitching down), Reaver 1.1.0 (melee swing designer, an effect only; `cantrips3`), Revenant 1.1.0 (reversed-reverb swell before phrases: Render mode = ARM INPUT, play once, drag out; Live mode = look-ahead latency; `alternative`), Farcall 2.0.0 (Crypt folded in: Material, Opening, Jitter; new wide Hand window), Masquerade 1.1.0 (Pitch Steadiness, from a warble note; unproven on a real voice), Conflux 1.13.0 (Match Loudness on by default; every Manifestation has a fuller ring and lane; 20 new). Docs: `docs/AETHER.md`, `REAVER.md`, `REVENANT.md`.
+- Known and not fixed: Masquerade `t_mum.cpp` has 3 old failures (formant -30 % F2 ratio, jitter bounded, a 96 kHz finite check); Revenant Live mode "stops in the middle" in a DAW could not be reproduced offline (ask which host); Conflux "effects sound like nothing" is subjective: tune from notes on which Manifestations are too plain.
+- Website: manuals, readmes and covers exist for Aether, Reaver and Revenant (cover shown until a real window screenshot is at `website/screens/<Name>.png`); the Farcall 2.0, Masquerade 1.1 and Conflux 1.13 manuals are not updated; Exorcist and Apothecary have no website file. `website/out/` (50 MB of generated files) is tracked.
+- Repo cleanup: `*.f64` test dumps are ignored now (140 MB is still in history; rewriting history is a force-push, not done); 15 old `ccr-...` remote branches and a few finished `claude/...` branches can be deleted.
 - Vessel (EQ + compressor + transient shaper in one liquid vessel, with Storm; loudness side after BOOM Library Uberloud; group `alternative`, docs in `CANTRIPS.md`): 1.0.0 written (engine tested offline; editor syntax-checked only). To do: a first build, Link, then audition. It overlaps Sieve at high Focus.
-
-- The Hand (2026-11-12): two layouts, both at 900 x 624 on `frame = 3` (`skc::wideHand`; see VERSIONS.md "The Hand" and docs/design-system). Wide Hand (a plate over a row of cards, each with a picture that follows its settings; extras in a gear popup): Beastiary, Siegecraft, Castbound, Gauntlet, Leviathan, Loot, Portal, Legion, Inferno (retired), Liturgy. Grand Hand (plate + three macro cards + a big card for the selected layer or module, `wideCard(..., span = 2)`): Lich, Harbinger, Conjure, and Conflux's Ritual tab (its other tabs stay, in a plate). All syntax-checked only; none seen in a build yet (send screenshots, fixes in batches). Cantrips (pixel scene kept; corner dot, wax seal, drawer cards) and Rites (Vessel included) have the family marks only. Classic is gone from every kit plugin (standalones keep it). All text is `sk::kTextScale` (Common/Source/SkText.h, 1.10) times its design size, in the kit and the standalones, and windows open at `sk::kDefaultUiScale` (1.15); change those two numbers to scale them.
+- The Hand (2026-11-12): two layouts, both at 900 x 624 on `frame = 3` (`skc::wideHand`; see VERSIONS.md "The Hand" and docs/design-system). Wide Hand (a plate over a row of cards, each with a picture that follows its settings; extras in a gear popup): Beastiary, Siegecraft, Castbound, Gauntlet, Leviathan, Loot, Portal, Legion, Liturgy, Farcall. Grand Hand (plate + three macro cards + a big card for the selected layer or module, `wideCard(..., span = 2)`): Lich, Harbinger, Conjure, and Conflux's Ritual tab (its other tabs stay, in a plate). Cantrips (pixel scene kept; corner dot, wax seal, drawer cards) and Rites (Vessel, Aether, Reaver, Revenant included) have the family marks only. Classic is gone from every kit plugin (standalones keep it). All text is `sk::kTextScale` (Common/Source/SkText.h, 1.10) times its design size, in the kit and the standalones, and windows open at `sk::kDefaultUiScale` (1.15); change those two numbers to scale them. Several windows are syntax-checked only; send screenshots, fixes in batches.
 
 ## Where things are
 - UI look: `docs/design-system/README.md` (tokens in `tokens.json`, a page per control in `components/`). Read it before any editor or UI work and use its token names. Don't restyle existing plugins unprompted.
 - Docs in `docs/`: `NEW_PLUGINS.md` (Batch I: Beastiary, Siegecraft, Haunt,
   Incant, Hearth, Weathercaller), `BATCH2_PLUGINS.md`, `BATCH3_PLUGINS.md`
-  (Legion, Inferno), `BATCH4_PLUGINS.md` (Liturgy, Harbinger), `EXORCIST.md` (Exorcist - Voice: design, API, verdict rules), `HERALD.md` (Herald - Voice: the dialogue rider, design, API, verdict rules), `COVEN.md` (Coven - SFX: layer-stack coordinator, design, API, verdict rules), `MASQUERADE.md` (Masquerade - Voice: NPC variants of one voice, design, API, verdict rules), `DAW_SETUP.md` (VST3 categories, descriptions, REAPER tags file, Live tags), `STANDALONES.md` (Downmix Check, Loudmark, Apothecary, Masonry, Pan71, Hollow, Ambience Bed), `APOTHECARY.md` (Apothecary - Mix), `CONJURE.md` (Conjure, the instrument: plan, decisions and status), `CANTRIPS.md` (the small ones, and Cantrips II:
-  Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall, Penrose, Changeling, Wayfarer, Alembic, and Cantrips III: Distance, Quarrel, Plate, Undercroft), `KIT.md`, `CONFLUX.md` (Conflux, the modular ritual host: plan and what was built; `conflux-mockup.html` is its UI mockup, `conflux2-mockup.html` the planned Conflux 2 window), `REWORK_GAUNTLET_DESCENT.md` (designs for Gauntlet 1.3 and Descent 1.2; built, not compiled yet). `VERSIONS.md` (versions and
+  (Legion; Inferno retired), `BATCH4_PLUGINS.md` (Liturgy, Harbinger), `EXORCIST.md` (Exorcist - Voice: design, API, verdict rules), `HERALD.md` (Herald - Voice: the dialogue rider, design, API, verdict rules), `COVEN.md` (Coven - SFX: layer-stack coordinator, design, API, verdict rules), `MASQUERADE.md` (Masquerade - Voice: NPC variants of one voice, design, API, verdict rules), `AETHER.md` (Aether: the pitch engine and why it was rewritten), `REAVER.md`, `REVENANT.md` (the look-ahead and the render path), `DAW_SETUP.md` (VST3 categories, descriptions, REAPER tags file, Live tags), `STANDALONES.md` (Downmix Check, Loudmark, Apothecary, Masonry, Pan71, Hollow, Ambience Bed), `APOTHECARY.md` (Apothecary - Mix), `CONJURE.md` (Conjure, the instrument: plan, decisions and status), `CANTRIPS.md` (the small ones, and Cantrips II:
+  Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall, Penrose, Changeling, Wayfarer, and Cantrips III: Quarrel, Plate, Undercroft; Alembic and Distance are retired but still described), `KIT.md`, `CONFLUX.md` (Conflux, the modular ritual host: plan and what was built; `conflux-mockup.html` is its UI mockup, `conflux2-mockup.html` the planned Conflux 2 window), `REWORK_GAUNTLET_DESCENT.md` (designs for Gauntlet 1.3 and Descent 1.2; built, not compiled yet). `VERSIONS.md` (versions and
   changelog) stays at root. The React studio app lives in `web/`.
 - Retired plugins live in `retired/<Plugin>/` (never built). Plugins live in `plugins/<group>/<Plugin>/`; groups: `standalones`,
-  `batch1`, `batch2`, `batch3`, `batch4`, `cantrips`, `cantrips2`, `cantrips3`, `alternative` (Conflux, Vessel, Exorcist, Herald, Masquerade, Coven), `instruments`.
+  `batch1`, `batch2`, `batch3`, `batch4`, `cantrips`, `cantrips2`, `cantrips3` (Quarrel, Plate, Undercroft, Reaver), `alternative` (Conflux, Vessel, Exorcist, Herald, Masquerade, Coven, Aether, Revenant), `instruments`.
 - Each plugin: `plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`
   (traits), `*Editor.h/.cpp` (UI). Add a plugin: its folder, a line in
-  `CMakeLists.txt`, an input in its group's `.github/workflows/build-<group>.yml`, a `VERSIONS.md` row, its doc section, its VST3 categories and a line in `Common/descriptions.cmake` (see `docs/DAW_SETUP.md`).
+  `CMakeLists.txt`, an input in its group's `.github/workflows/build-<group>.yml`, its name in `build-all.yml` (then `python3 tools/gen-build-sets.py`), a `VERSIONS.md` row, its doc section, its VST3 categories and a line in `Common/descriptions.cmake` (see `docs/DAW_SETUP.md`).
 - Warband, Upmix71, Matterize, QuickSolo71, DownmixCheck, Loudmark, Masonry, Pan71, Hollow and Apothecary do not use the kit and have their
   own code (Warband's `WarbandUI.h`, `WarbandDsp.h`).
+- Website (`website/`): a manual (PDF), a readme and a cover per plugin from `website/plugins/<Name>.json` (`website/README.md`; `NODE_PATH=$(npm root -g) node website/build.mjs <Name>`, one name at a time).
 - `tools/keygen.py`: license key generator (never run it with real secrets here).
