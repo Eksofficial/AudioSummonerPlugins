@@ -13,7 +13,7 @@ namespace tha
         // the water
         pChannel, pMurk, pSurface, pWaver, pBubbles, pEnclosure,
         // the bed
-        pBed, pShip, pIce, pVent, pCrackle, pSonar,
+        pBed, pShip, pIce, pVent, pCrackle, pSonar, pLoops,
         // the deep
         pRecordings, pFantastical, pCreatureRange, pGap, pSize, pTrigger, pTravel,
         // output
@@ -47,6 +47,7 @@ namespace tha
         sk::cont   ("vent",      "Vents",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("crackle",   "Crackle",       0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
         sk::cont   ("sonar",     "Sonar",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("loops",     "Loops",         0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
 
         sk::cont   ("recs",      "Recordings",    0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::cont   ("fant",      "Fantastical",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
@@ -114,6 +115,7 @@ namespace tha
             case pVent: return "Deep vents: throbbing rumble and a hiss.";
             case pCrackle: return "Snapping shrimp: a fine, constant crackle.";
             case pSonar: return "Pings from far-off sonar, and their echoes.";
+            case pLoops: return "Level of your own ambience recordings (the four loop slots), looped seamlessly and put through the same water. Real recordings are the most believable bed.";
             case pRecordings: return "Level of your own creature recordings, called from far away.";
             case pFantastical: return "Built-in voices that are not quite real: groans, knocks, pressure swells and a wail. Best far away.";
             case pCreatureRange: return "How far away the creatures are, at most. Each call picks its own distance up to this.";

@@ -83,8 +83,8 @@ namespace tha
     class Dsp
     {
     public:
-        static constexpr int SLOTS = 8, NV = 8, NBUB = 28;
-        static constexpr double kMaxSeconds = 16.0;
+        static constexpr int SLOTS = 12, CSLOTS = 8, NV = 8, NBUB = 40;   // slots 0-7: creature recordings, 8-11: ambience loops
+        static constexpr double kMaxSeconds = 15.0;
 
         struct Blip { bool on = false, arriving = false; float az = 0, range = 0, age = 0, level = 0; int kind = 0; };
 
@@ -135,6 +135,8 @@ namespace tha
             reverb.reset(); hullVerb.reset(); limiter.reset();
             for (auto& b : bubIn.b) b.on = false;
             for (auto& p : bubAmb) for (auto& b : p.b) b.on = false;
+            for (auto& b : burstAmb) b.left = 0;
+            for (auto& l : loops) { l.pos = 0; l.started = false; }
             for (auto& c : creaks) c.on = false;
             for (auto& c : cracks) c.on = false;
             for (auto& p : pings) p.on = false;
@@ -183,7 +185,7 @@ namespace tha
         int loadedSlots() const
         {
             int n = 0;
-            for (int s = 0; s < SLOTS; ++s) if (slotLen (s) > 64) ++n;
+            for (int s = 0; s < CSLOTS; ++s) if (slotLen (s) > 64) ++n;
             return n;
         }
 
@@ -212,6 +214,7 @@ namespace tha
             ventLv    = v[pVent] / 100.0;
             crackLv   = v[pCrackle] / 100.0;
             sonarLv   = v[pSonar] / 100.0;
+            loopLv    = v[pLoops] / 100.0;
             recLv     = v[pRecordings] / 100.0;
             fantLv    = v[pFantastical] / 100.0;
             cRange    = v[pCreatureRange];
@@ -276,8 +279,8 @@ namespace tha
             schedule (onset);
 
             // ---- the input in the water ----
-            if (bubbles > 0.0 && onset) spawnBubbles (bubIn, hitAmt * (0.25 + bubbles), 2 + (int) (bubbles * 10.0 * (0.4 + hitAmt)));
-            const double bIn = bubIn.process (sr) * 0.5;
+            if (bubbles > 0.0 && onset) for (int i = 0, n = 1 + (int) (bubbles * 4.0 * hitAmt); i < n; ++i) spawnBubble (bubIn, 0.4 * hitAmt * bubbles);
+            const double bIn = bubIn.process (sr, rng) * 0.5;
             double y[2];
             const double x2[2] = { inL * inputLv + bIn, inR * inputLv + bIn };
             const double dMod = waver * 0.003 * sr * wv;
@@ -305,6 +308,9 @@ namespace tha
 
             // ---- the bed ----
             bedProcess (send);
+
+            // ---- your ambience loops ----
+            loopsProcess (send);
 
             // ---- creatures ----
             voicesProcess (send);
@@ -380,6 +386,7 @@ namespace tha
             ventLp.lowpass (sr, 140.0, 0.8);
             ventHiss.bandpass (sr, 3300.0, 1.1);
             cavBp.bandpass (sr, 480.0, 0.7);
+            shipRumble.lowpass (sr, 110.0, 0.7);
             for (int i = 0; i < sk::MaxV; ++i)
             {
                 hullLp[(size_t) i][0].lowpass (sr, 1500.0, 0.8);
@@ -403,16 +410,17 @@ namespace tha
         // 3.26 / radius in metres), rising a little as it settles.
         struct BubblePool
         {
-            struct B { bool on = false; double ph = 0, f = 0, k = 0, amp = 0, rise = 0; };
+            struct B { bool on = false; double ph = 0, f = 0, k = 0, amp = 0, rise = 0, click = 0; int age = 0; };
             std::array<B, NBUB> b {};
             int next = 0;
-            inline double process (double sr)
+            inline double process (double sr, sk::Rng& rng)
             {
                 double o = 0.0;
                 for (auto& x : b)
                 {
                     if (! x.on) continue;
                     o += x.amp * sk::sin01 (x.ph);
+                    if (x.age < 64) { o += rng.bip() * x.click * (1.0 - x.age / 64.0); ++x.age; }
                     x.ph += x.f / sr; x.ph -= std::floor (x.ph);
                     x.amp *= x.k; x.f *= x.rise;
                     if (x.amp < 1.0e-4) x.on = false;
@@ -421,19 +429,42 @@ namespace tha
             }
         };
 
-        void spawnBubbles (BubblePool& p, double amp, int n)
+        // A bubble: a resonance at 3.26 / radius Hz that rises as it settles, with a small splash at its start.
+        // Real ones are mostly a few millimetres and loud when large, so the sizes run from small to big (log-normal around 4 mm).
+        void spawnBubble (BubblePool& p, double amp)
         {
-            for (int i = 0; i < n; ++i)
+            auto& x = p.b[(size_t) p.next]; p.next = (p.next + 1) % NBUB;
+            const double g = rng.uni() + rng.uni() + rng.uni() + rng.uni() - 2.0;            // roughly gaussian, sd 0.58
+            const double rmm = sk::clampd (4.0 * std::exp (0.9 * g), 1.2, 16.0);
+            x.f = 3.26 / (rmm * 0.001);
+            const double tau = std::min (0.09, 9.0 / x.f);
+            x.k = std::exp (-1.0 / (tau * sr));
+            x.rise = 1.0 + 0.35 / (tau * sr);
+            x.amp = amp * rmm * 0.09 * rng.range (0.6, 1.0);
+            x.click = x.amp * 0.4; x.age = 0;
+            x.ph = 0.0; x.on = true;
+        }
+
+        // A burst: a breath of bubbles, quick at first and thinning out.
+        struct Burst
+        {
+            int left = 0; double gap = 0.0, mean = 0.05, amp = 1.0;
+            void start (sk::Rng& rng, double a) { left = 3 + rng.below (10); mean = rng.range (0.03, 0.09); gap = 0.0; amp = a; }
+        };
+        inline double burstStep (Burst& bs, BubblePool& p)
+        {
+            if (bs.left > 0)
             {
-                auto& x = p.b[(size_t) p.next]; p.next = (p.next + 1) % NBUB;
-                const double rmm = std::exp (rng.range (std::log (0.5), std::log (7.5)));
-                x.f = std::min (6000.0, 3.26 / (rmm * 0.001));
-                const double tau = std::min (0.09, 10.0 / x.f);
-                x.k = std::exp (-1.0 / (tau * sr));
-                x.rise = 1.0 + 0.2 / (tau * sr);
-                x.amp = amp * std::pow (rmm, 0.6) * 0.25 * rng.range (0.5, 1.0);
-                x.ph = 0.0; x.on = true;
+                bs.gap -= isr;
+                if (bs.gap <= 0.0)
+                {
+                    spawnBubble (p, bs.amp);
+                    --bs.left;
+                    bs.mean *= 1.18;
+                    bs.gap = bs.mean * -std::log (std::max (1.0e-3, rng.uni()));
+                }
             }
+            return p.process (sr, rng);
         }
 
         //======================================================================
@@ -504,7 +535,7 @@ namespace tha
         struct Ship
         {
             bool on = false;
-            double wait = 4.0, t = 0, period = 120, d0 = 900, az = 0, r = 900, env = 0, fe = 40, bladeRate = 30, bladePh = 0, env2 = 0;
+            double wait = 4.0, t = 0, period = 120, d0 = 900, az = 0, r = 900, env = 0, fe = 40, fe0 = 40, bladeRate = 30, bladePh = 0, env2 = 0;
             double ph[10] {};
             double azSign = 1.0;
             sk::Biquad lp1, lp2;
@@ -522,7 +553,7 @@ namespace tha
                 if (s.wait <= 0.0 && shipLv > 0.0)
                 {
                     s.on = true; s.t = 0.0; s.period = rng.range(80.0, 200.0); s.d0 = rng.range (350.0, 2800.0);
-                    s.fe = rng.range (24.0, 58.0); s.bladeRate = rng.range (18.0, 46.0); s.azSign = rng.chance (0.5) ? 1.0 : -1.0;
+                    s.fe = s.fe0 = rng.range (24.0, 58.0); s.bladeRate = rng.range (18.0, 46.0); s.azSign = rng.chance (0.5) ? 1.0 : -1.0;
                     for (auto& p : s.ph) p = rng.uni();
                 }
                 return;
@@ -548,11 +579,13 @@ namespace tha
             for (int k = 0; k < 10; ++k)
             {
                 s.ph[k] += s.fe * (k + 1) * dop * isr; s.ph[k] -= std::floor (s.ph[k]);
-                e += sk::sin01 (s.ph[k]) / std::pow (k + 1.0, 1.15);
+                e += sk::sin01 (s.ph[k]) / std::pow (k + 1.0, 1.7);
             }
             s.bladePh += s.bladeRate * dop * isr; s.bladePh -= std::floor (s.bladePh);
             const double cav = cavBp.process (rng.bip()) * (0.55 + 0.45 * sk::sin01 (s.bladePh)) * 2.4;
-            const double raw = (e * 0.22 + cav * 0.55) * (0.8 + 0.2 * sk::sin01 (s.bladePh * 0.5));
+            s.fe += (rng.bip() * 0.02 - (s.fe - s.fe0) * 0.0005) * isr * 40.0;
+            const double rum = shipRumble.process (rng.bip()) * 1.6;
+            const double raw = (e * 0.10 + cav * 0.5 + rum * 0.55) * (0.8 + 0.2 * sk::sin01 (s.bladePh * 0.5));
             mono = s.lp2.process (s.lp1.process (raw)) * s.gain;
             (void) pan; (void) lAmt; (void) rAmt;
         }
@@ -764,11 +797,11 @@ namespace tha
             // ambient bubbles
             if (bubbles > 0.0)
             {
-                const double rate = (0.5 + 18.0 * bubbles * bubbles) * isr;
+                const double rate = (0.08 + 1.6 * bubbles * bubbles) * isr;          // bursts per second
                 for (int c = 0; c < 2; ++c)
                 {
-                    if (rng.uni() < rate) spawnBubbles (bubAmb[(size_t) c], 0.5 + 0.5 * bubbles, 1 + rng.below (4));
-                    const double s = bubAmb[(size_t) c].process (sr) * 0.2;
+                    if (rng.uni() < rate) burstAmb[(size_t) c].start (rng, 0.35 + 0.45 * bubbles);
+                    const double s = burstStep (burstAmb[(size_t) c], bubAmb[(size_t) c]) * 0.5;
                     bus.add (s, c == 0 ? bedL : bedR);
                     bubLvl = 0.9995 * bubLvl + 0.0005 * std::abs (s);
                 }
@@ -783,7 +816,7 @@ namespace tha
                 {
                     const double q = (p - 0.45) / 0.45;
                     s = breathLo.process (rng.bip()) * std::sin (3.14159 * q) * 0.6;
-                    if (rng.uni() < 0.003 * (1.0 - q)) spawnBubbles (bubAmb[0], 0.8, 3);
+                    if (rng.uni() < 0.004 * (1.0 - q)) burstAmb[0].start (rng, 0.7);
                 }
                 s *= enclose * 0.7;
                 bus.add (s, centre); send += s * 0.05;
@@ -811,6 +844,42 @@ namespace tha
                 for (auto& r : hullRes) h += r.process (ex);
                 h *= enclose * 0.14;
                 bus.add (h, hullPan); send += h * 0.05;
+            }
+        }
+
+        //======================================================================
+        // Ambience loops: your own recordings (slots 8-11), played round and round with a crossfade at the join,
+        // through the same water (a little murk dulls them) and placed round you.
+        struct Loop { bool started = false; long long pos = 0; double g = 1.0; sk::Pan pan; double lp = 0.0; };
+
+        void loopsProcess (double& send)
+        {
+            if (loopLv <= 0.0) return;
+            const double lpc = sk::lpCoef (clampCut (water::absorptionHz (150.0 * water::kAbsBoost * (1.0 + 3.0 * murk), sr)), sr);
+            for (int i = 0; i < 4; ++i)
+            {
+                const int slot = CSLOTS + i, L = slotLen (slot);
+                auto& l = loops[(size_t) i];
+                if (L < 4096) { l.started = false; continue; }
+                const int xf = std::min ((int) (1.5 * sr), L / 3);
+                if (! l.started)
+                {
+                    l.started = true; l.pos = (long long) (rng.uni() * (L - xf));
+                    const double az = (i - 1.5) * 1.0 + rng.range (-0.2, 0.2);
+                    spatial.placePan (l.pan, az, 0.0, std::sin (az));
+                    l.g = 0.3 / std::max (0.05, (double) mMeta[(size_t) (slot * 3 + 1)]);
+                }
+                const float* a = mAudio.data() + (size_t) slot * (size_t) cap;
+                double x = a[l.pos];
+                if (l.pos >= L - xf)
+                {
+                    const double t = (double) (l.pos - (L - xf)) / xf;
+                    x = a[l.pos] * std::cos (t * 1.5707963) + a[l.pos - (L - xf)] * std::sin (t * 1.5707963);
+                }
+                if (++l.pos >= L) l.pos = xf;
+                l.lp = lpc * l.lp + (1.0 - lpc) * x;
+                const double y = l.lp * l.g * loopLv;
+                bus.add (y, l.pan); send += y * 0.1;
             }
         }
 
@@ -874,12 +943,12 @@ namespace tha
             {
                 // choose a loaded recording (not the same one twice running)
                 int pick = -1, n = 0;
-                for (int s = 0; s < SLOTS; ++s) if (slotLen (s) > 64 && s != lastSlot) ++n;
-                if (n == 0) { for (int s = 0; s < SLOTS; ++s) if (slotLen (s) > 64) { pick = s; break; } }
+                for (int s = 0; s < CSLOTS; ++s) if (slotLen (s) > 64 && s != lastSlot) ++n;
+                if (n == 0) { for (int s = 0; s < CSLOTS; ++s) if (slotLen (s) > 64) { pick = s; break; } }
                 else
                 {
                     int k = rng.below (n);
-                    for (int s = 0; s < SLOTS; ++s) if (slotLen (s) > 64 && s != lastSlot) { if (k-- == 0) { pick = s; break; } }
+                    for (int s = 0; s < CSLOTS; ++s) if (slotLen (s) > 64 && s != lastSlot) { if (k-- == 0) { pick = s; break; } }
                 }
                 if (pick < 0) { v->on = false; return; }
                 lastSlot = pick;
@@ -1120,7 +1189,7 @@ namespace tha
         double range = 800, srcDepth = 200, lisDepth = 120, seabed = 1500;
         int persp = 0, trigger = 0;
         double channel = 0, murk = 0, surface = 0, waver = 0, bubbles = 0, enclose = 0;
-        double bedLv = 0, shipLv = 0, iceLv = 0, ventLv = 0, crackLv = 0, sonarLv = 0;
+        double bedLv = 0, shipLv = 0, iceLv = 0, ventLv = 0, crackLv = 0, sonarLv = 0, loopLv = 0;
         double recLv = 0, fantLv = 0, cRange = 5000, gap = 30, sizeSt = 0, travel = 0;
         double inputLv = 1, dryLv = 0, width = 1, outGain = 1;
         // the input's paths
@@ -1139,13 +1208,14 @@ namespace tha
         // bubbles
         BubblePool bubIn;
         std::array<BubblePool, 2> bubAmb;
+        std::array<Burst, 2> burstAmb;
         double bubLvl = 0;
         // bed state
         std::array<sk::Drift, 5> drift;
         sk::Brown brL, brR;
         sk::Pink pk;
         sk::Lp1 oceanLoL, oceanLoR, hissL, hissR;
-        sk::Biquad hum, humR, ventLp, ventHiss, cavBp, breathBp, breathLo, sonarFilter;
+        sk::Biquad shipRumble, hum, humR, ventLp, ventHiss, cavBp, breathBp, breathLo, sonarFilter;
         Ship ship;
         int shipCtr = 0;
         double shipLvl = 0, ventLvl = 0, iceLvl = 0;
@@ -1170,6 +1240,7 @@ namespace tha
         double groanT = 0, groanLen = 2, groanF = 60, groanF1 = 60, groanPh = 0;
         // creatures
         std::array<Voice, NV> voices;
+        std::array<Loop, 4> loops;
         std::array<double, 10> ampTab {};
 
     };

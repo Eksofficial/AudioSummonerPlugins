@@ -33,10 +33,10 @@ namespace
     }
 
     const char* const kAbout =
-        "Revenant puts a swell in front of every phrase: the reverb of the phrase's first moments, played backwards, so it builds up and breaks into the voice. It is the dark rise before a lich speaks.\n\n"
-        "Render (the default): press ARM INPUT and play your sound once. It is recorded, rendered with its swells, and ready to drag out (voice and swell, and swell only). AUDITION plays it on the track. The track itself passes straight through, with no delay.\n\n"
-        "Live: the look-ahead works on the track itself. The plugin delays everything by the Look-ahead and tells your host, which moves the other tracks to match, so it works in playback and when you bounce, but not for monitoring while you record. Pick a Look-ahead longer than the Swell plus the Source (the swell is shortened for you if not).\n\n"
-        "The Swell Pitch drops (or lifts) the swell; Shimmer adds an octave-up ghost choir; Tone, Curve, Width and Size shape it; Gap leaves a breath of silence before the first word. Pause is the quiet that makes a new phrase.\n\n"
+        "Revenant is the classic reverse reverb: it reverses your sound, puts a reverb on it, lets that ring out, and reverses it back. The swell starts before the sound, builds into it, and carries on under the whole sound.\n\n"
+        "Render (the default): press ARM INPUT and play your sound once (or drop a file). It is rendered 100 % wet, the whole sound, and ready to drag out: lay your sound on it where the file says it starts (the Tail Length in). AUDITION plays the sound with its swell on the track. The track itself passes straight through, with no delay.\n\n"
+        "Live: the look-ahead works on the track itself. The plugin delays everything by the Look-ahead and tells your host, which moves the other tracks to match, so it works in playback and when you bounce, but not for monitoring while you record. The look-ahead has to hold the phrase, its tail and the pause: the tail and the longest phrase are shortened for you if not.\n\n"
+        "Tail Length is the reverb time. Swell Pitch drops (or lifts) the swell (0 is the classic); Shimmer adds an octave-up ghost choir; Tone, Curve, Width and Size shape it; Gap leaves a breath of silence before the sound. Pause is the quiet that ends a phrase.\n\n"
         "You can also drop a sound file on the disc (or LOAD FILE) instead of recording it.";
 }
 
@@ -131,41 +131,21 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
           if (len < 100) return false;
           std::vector<float> src ((size_t) len);
           sk::resampleSinc (s.audio.data(), srcLen, ratio, src.data(), len);
-          for (int take = 0; take < 2; ++take)
-          {
-              if (cancel.load()) return false;
-              rev::Dsp d;
-              d.prepare (s.rate);
-              std::vector<float> prm (s.params.begin(), s.params.begin() + kNumParams);
-              prm[(size_t) pSolo] = take == 1 ? 1.0f : 0.0f;
-              d.setParams (prm.data());
-              const int look = d.lookSamples();
-              const int pre = d.effectiveSwellSamples() + (int) (prm[(size_t) pGap] * 0.001 * s.rate) + (int) (0.5 * s.rate);
-              const int tail = (int) (1.0 * s.rate);
-              std::vector<float> L, R; L.reserve ((size_t) (pre + len + tail)); R.reserve ((size_t) (pre + len + tail));
-              double o[8];
-              const int total = look + pre + len + tail;
-              for (int i = 0; i < total; ++i)
-              {
-                  if ((i & 0xffff) == 0 && cancel.load()) return false;
-                  const int k = i - pre;
-                  const double x = (k >= 0 && k < len) ? src[(size_t) k] : 0.0;
-                  d.processEngine (x, x, o);
-                  if (i >= look) { L.push_back ((float) o[0]); R.push_back ((float) o[1]); }
-              }
-              float pk = 1.0e-9f;
-              for (size_t i = 0; i < L.size(); ++i) pk = juce::jmax (pk, juce::jmax (std::abs (L[i]), std::abs (R[i])));
-              if (pk > 0.98f) for (size_t i = 0; i < L.size(); ++i) { L[i] *= 0.98f / pk; R[i] *= 0.98f / pk; }
-              out.labels.push_back (take == 0 ? "voice and swell" : "swell only");
-              out.L.push_back (std::move (L)); out.R.push_back (std::move (R));
-          }
+          // the classic: reverse the sound, reverb it, reverse it. 100 % wet, the whole sound; the sound belongs 'soundStart' in
+          std::vector<float> prm (s.params.begin(), s.params.begin() + kNumParams);
+          std::vector<float> L, R; int soundStart = 0;
+          if (! rev::renderWet (src.data(), len, s.rate, prm.data(), L, R, soundStart, &cancel)) return false;
+          const float pk = [&] { float m = 1.0e-9f; for (size_t i = 0; i < L.size(); ++i) m = juce::jmax (m, juce::jmax (std::abs (L[i]), std::abs (R[i]))); return m; }();
+          if (pk > 0.98f) for (size_t i = 0; i < L.size(); ++i) { L[i] *= 0.98f / pk; R[i] *= 0.98f / pk; }
+          out.labels.push_back ("wet (sound starts at " + juce::String (soundStart / s.rate, 2) + " s)");
+          out.L.push_back (std::move (L)); out.R.push_back (std::move (R));
           return true;
       })
 {
     setStage (stage);
 
-    node (pSwell,   "Swell",    0.0f);
-    node (pSource,  "Source",  45.0f);
+    node (pSwell,   "Tail",     0.0f);
+    node (pSource,  "Phrase",  45.0f);
     node (pSize,    "Size",    90.0f);
     node (pPitch,   "Pitch",  135.0f);
     node (pShimmer, "Shimmer", 180.0f);
@@ -174,9 +154,9 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
     node (pGap,     "Gap",    315.0f);
 
     armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
-    armButton->setTooltip ("Arm, then play your sound once on the track: it is recorded and rendered with its swells, ready to drag out. Click again to cancel.");
+    armButton->setTooltip ("Arm, then play your sound once on the track: it is recorded and rendered 100 % wet, ready to drag out. Click again to cancel.");
     playButton = button ("AUDITION", [this] { typed.sendCommand (cmdPlay); });
-    playButton->setTooltip ("Hear the rendered sound with its swells on the track (again to stop).");
+    playButton->setTooltip ("Hear the sound with its reverse reverb on the track (again to stop).");
     modeButton = button ("MODE: RENDER", [this]
     {
         auto* prm = proc.state->getParameter (proc.info (pMode).id);
@@ -196,12 +176,12 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
     });
     soloButton->setTooltip ("Plays only the swells: a bed to layer under your own recording of the line.");
 
-    chip.readyText = "DRAG THE RENDER";
+    chip.readyText = "DRAG THE WET RENDER";
     chip.busyText = "RAISING...";
     chip.files = [this] { return set.files(); };
     chip.busy = [this] { return set.busy(); };
     chip.onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
-    chip.setTooltip ("Drag out your dropped sound with its swells: one with the voice, one swell only. Right-click to save a copy.");
+    chip.setTooltip ("Drag out the 100 % wet reverse reverb of your sound (the sound belongs where the file name says). Right-click to save a copy.");
     setDragSet (chip);
 
     stage.onFile = [this] (const juce::File& f)
@@ -218,7 +198,7 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
     setting (pPause, "Pause");
     setting (pVoice, "Voice");
     setting (pLevel, "Swell level");
-    setting (pSolo, "Swell only");
+    setting (pSolo, "Swell only (Live)");
     setting (pOutput, "Output");
     setting (pMode, "Mode");
     settingButton ("LOAD FILE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); });
@@ -259,7 +239,7 @@ void RevenantEditor::status (juce::String& s)
         if (v.recording) { s = "Recording... (it stops when you stop playing)"; return; }
         if (v.armed) { s = "Armed: play your sound on the track"; return; }
         if (! sound.hasSound()) { s = "Press ARM INPUT and play something, or drop a sound on the disc"; return; }
-        s = "Sound: " + sound.soundName() + "  (" + juce::String (sound.seconds(), 2) + " s)   .   " + (set.busy() ? "raising it..." : "render ready: drag it out");
+        s = "Sound: " + sound.soundName() + "  (" + juce::String (sound.seconds(), 2) + " s)   .   " + (set.busy() ? "raising it..." : "100 % wet render ready: drag it out");
         return;
     }
     s = juce::String (v.phrases) + " phrases   .   latency " + juce::String (v.lookSec, 1) + " s (your host compensates)   .   "

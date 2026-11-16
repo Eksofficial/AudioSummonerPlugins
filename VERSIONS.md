@@ -63,8 +63,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Masquerade | 1.1.0 |
 | | | Aether | 1.1.0 |
 | | | Reaver | 1.1.0 |
-| | | Revenant | 1.1.0 |
-| | | Thalassa | 1.0.0 |
+| | | Revenant | 1.2.0 |
+| | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
 | Apothecary | 1.0.0 | | |
@@ -84,6 +84,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Why they were faint: the speed-driven effects divided the speed by a fixed 25 m/s, but a normal swing peaks around 10 m/s, so Edge, Whip and Sweep only ever reached about a third of their range, and Weight (+1.6 dB) barely moved. Now speed is measured against the fastest point of the swing's own path (so any path reaches the full effect at its fastest point, and a path or Swing change keeps it so), and the ranges are bigger: **Edge** -14 dB at rest to +12 dB at full speed; **Weight** up to +16 dB of lows at the closest point; **Sweep** up to +18 dB, from 400 Hz to 7 kHz; **Whip** is mostly present from the start (25 % of its amount at rest) and grows with speed.
 - Safety: the wet is soft-clipped past 1.0 (it bends toward 2 and never beyond) so big settings stacked together cannot run away.
 - Offline (`t_reaver.cpp` check 9): Edge 100 % vs 0: +6.7 dB at 3.5-9 kHz; Weight 100 % vs 0: +7.9 dB at 50-160 Hz (before: +1.7); Sweep adds +2.7 dB across 0.6-6 kHz as a whole (a narrow +18 dB band); Whip 100 % changes the signal by -4.6 dB of itself. All earlier checks pass.
+
+### Revenant 1.2.0: the classic reverse reverb, on the whole sound, 100 % wet (2026-11-16; tested offline, not auditioned)
+- Rewritten to be what it says: reverse the sound, reverb it, let the reverb ring out, reverse it back. The old engine only fed the first Source seconds into the reverb and shaped it with a fixed curve, a gap and a level guess, so it was quiet and ended where the dry began. Now the whole phrase goes through; the swell starts Tail Length before the sound, builds into it and carries on under all of it. Offline check: the engine matches an independent reverse -> reverb -> reverse render (correlation 1.0000, level ratio 1.000).
+- Render mode: one take, 100 % wet (no dry), N + Tail long; the file name says where the sound belongs (the Tail Length in). It always renders the whole file (any length).
+- Louder: the swell's loudest point is matched to the sound's loudest point at Swell Level 0 dB (default was -3 dB and a quieter RMS match); the output has a soft limit above -1.4 dB so layered peaks stay under 1.0.
+- Seamless: defaults are now Pitch 0, Curve 0 (natural build), Gap 0 and Tone 6 kHz; no envelope cuts the start or the join. The old character is the preset "The Lich King" (pitch -12, a bigger room).
+- Parameters (ids unchanged, so sessions open): Swell Length is now Tail Length (0.3-6 s, the reverb time); Source Length is now Longest Phrase (0.5-6 s: Live takes a phrase whole up to this); Look-ahead is 2.5 / 4 / 6 / 8 s. Live finds the end of each phrase (Pause of quiet) and shortens the tail or the longest phrase if the look-ahead cannot hold them. Audition and Live handle sounds up to about 10 s including the tail; the render has no limit.
+- Test: `tests/t_revenant.cpp` (rewritten): classic equivalence, build-up and under-the-sound levels, Live phrases, Swell Only, every preset and look-ahead, Render capture and audition.
+
+### Thalassa 1.1.0: bubbles that sound like water, a quieter ship, and your own ambience loops (2026-11-16; tested offline, not auditioned)
+- Listening note: the bubbles and the other generated sounds were not usable. Bubbles now come in breaths (3-12 bubbles, quick then thinning) instead of single pings, with sizes log-normal around 4 mm (about 200 Hz to 2.7 kHz, large ones louder and bluntly "blooping", a small splash at each start); hits on the input throw 1-5 bubbles at most, not clouds. Ships lose most of the organ-like engine harmonics (1/k^1.7), gain a low rumble and a drifting engine speed.
+- New: **Ambience loops** (4 more memory slots, 12 in all; slots 8-11): your own underwater recordings loop seamlessly (1.5 s crossfade at the join) all the time, placed round you, through the water's murk and your perspective (Hull, Diver, Swimmer). New parameter **Loops** (0-100 %, default 70, no effect until a loop is loaded). RECORDINGS now shows the creature bank and the loop bank. Real recordings are the most believable bed; the synthesised parts stay as accents.
+- Layout: Enclosure moved to the plate (under Perspective), Width to the gear; the Small Things card gets Loops. Memory is 15 s per slot.
+- Offline: all 21 presets in stereo, 7.1 and binaural clean; a loaded loop plays at all times with no click (largest sample step 0.01); 70 % bubbles are audible 17 % of the time, peak -9 dB.
 
 ### Thalassa 1.0.0: new underwater ambience and propagation designer (2026-11-16; engine tested offline, editor not compiled, not auditioned)
 - New kit plugin (`plugins/alternative/Thalassa`, wide Hand with six cards, dark palette; group `alternative`; VST3 categories Reverb, Spatial; docs in `docs/THALASSA.md`): puts your input in the sea at a Range and depth (Thorp absorption, spherical-to-cylindrical spreading, surface and seabed echoes, Channel, Murk, Waver), with Swimmer / Hull / Diver perspectives, a synthesised bed (ocean, ships, ice, vents, shrimp, sonar, Minnaert bubbles) and creatures called from far away (8 recording slots, saved with the session, plus four fantastical voices).

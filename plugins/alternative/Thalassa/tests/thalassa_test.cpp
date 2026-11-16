@@ -94,6 +94,29 @@ int main()
         for (int i = 0; i < tha::kNumParams; ++i) v[(size_t) i] = ext ? tha::kParams[i].hi : tha::kParams[i].lo;
         for (int p = 0; p < 4; ++p) { v[tha::pPerspective] = (float) p; const R r = render (v, 2, sr, 10.0, true, sk::OutMode::stereo, tha::cmdCall); std::printf ("extreme %d persp %d: rms %.1f dB peak %.2f nan %d\n", ext, p, 20 * std::log10 (r.rms + 1e-9), r.peak, r.nans); if (r.nans || r.peak > 1.0) ++bad; }
     }
+    // ambience loops: a loaded loop plays all the time, with no click at the join
+    {
+        tha::Dsp d; d.prepare (sr); d.setOutput (sk::OutMode::stereo, 0.0); d.regenerate (3);
+        fillSample (d, 8, sr);
+        auto v = sk::presetValues (ps[0], tha::kParams, tha::kNumParams);
+        v[tha::pBed] = 0; v[tha::pShip] = 0; v[tha::pCrackle] = 0; v[tha::pBubbles] = 0; v[tha::pInput] = 0; v[tha::pLoops] = 100;
+        d.setParams (v.data());
+        double o[8], prev = 0, maxStep = 0, e = 0; long n = (long) (14 * sr);
+        for (long i = 0; i < n; ++i) { d.process (0, 0, o); const double y = o[0]; if (i > 100) maxStep = std::max (maxStep, std::abs (y - prev)); prev = y; e += y * y; }
+        std::printf ("loop: rms %.1f dB, largest sample step %.4f\n", 10 * std::log10 (e / n + 1e-12), maxStep);
+        if (e / n < 1e-8 || maxStep > 0.05) ++bad;
+    }
+    // the bubbles on their own: bursts, not a drizzle
+    {
+        tha::Dsp d; d.prepare (sr); d.setOutput (sk::OutMode::stereo, 0.0); d.regenerate (5);
+        auto v = sk::presetValues (ps[0], tha::kParams, tha::kNumParams);
+        v[tha::pBed] = 0; v[tha::pShip] = 0; v[tha::pCrackle] = 0; v[tha::pInput] = 0; v[tha::pBubbles] = 70;
+        d.setParams (v.data());
+        double o[8]; long n = (long) (30 * sr); int active = 0; double pk = 0, e = 0;
+        for (long i = 0; i < n; ++i) { d.process (0, 0, o); pk = std::max (pk, std::abs (o[0])); e += o[0] * o[0]; if (std::abs (o[0]) > 0.003) ++active; }
+        std::printf ("bubbles 70%%: rms %.1f dB, peak %.1f dB, audible %.0f %% of the time\n", 10 * std::log10 (e / n + 1e-12), 20 * std::log10 (pk + 1e-9), 100.0 * active / n);
+        if (pk > 0.5 || active > n * 0.6) ++bad;
+    }
     std::printf (bad ? "FAILED: %d\n" : "all good\n", bad);
     return bad ? 1 : 0;
 }

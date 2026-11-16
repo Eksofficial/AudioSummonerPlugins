@@ -1,45 +1,194 @@
 #pragma once
 
-// Revenant DSP (plain C++): a reversed-reverb swell before every phrase, from the sound itself.
+// Revenant DSP (plain C++): the classic reverse reverb, made from the sound itself.
 //
-// The plugin reports a latency L (the Look-ahead). The voice comes out L late, and everything the
-// plugin hears is therefore L ahead of what it plays: that look-ahead is how it can put a swell
-// *before* a phrase that has not been played yet. Per phrase:
-//   1. an onset is found in the input (after a Pause of quiet);
-//   2. when the first Source seconds of the phrase have arrived they are pitched (Aether, formants
-//      follow, so down an octave is a bigger throat), with an optional octave-up Shimmer copy;
-//   3. that goes through an 8-line reverb for Swell seconds (fed by the source, then left to ring);
-//   4. the ringing is REVERSED, tilted by Curve, low-passed by Tone and written into the output
-//      timeline so that it ends Gap before the phrase's first sample.
-// All of 2 to 4 is done a few samples per call (no spike, no allocation in process()), and has to
-// finish before the swell's start reaches the output: L >= Source + Swell + Gap + a margin, so the
-// Swell is shortened if the Look-ahead cannot hold it. One phrase is handled at a time.
-// Offline (the file render) is the same engine fed the file with a lead-in of silence.
+//   reverse the sound  ->  put a reverb on it, and let the reverb ring out (the Tail)  ->  reverse the result.
+//
+// The result is the whole sound's reversed reverb: it starts before the sound, builds up to the moment the
+// sound starts and carries on underneath it, with the sound's own phrases ghosting in backwards. It is
+// N + Tail long, and the sound belongs at Tail (plus Gap) from its start. Render mode gives you that 100 %
+// wet (drag it out and lay the sound on it); Live mode lays it into the track's output timeline.
+//
+// Live: the plugin reports a latency L (the Look-ahead). The voice comes out L late, so everything the plugin
+// hears is L ahead of what it plays. A phrase is found (an onset, then quiet for Pause), taken whole (up to
+// Longest Phrase), and made into its reverse reverb a few samples per call (no spike, no allocation in
+// process()). That has to finish before the start of the swell reaches the output:
+//   L >= phrase + Tail + Gap + Pause + a margin,
+// so Tail and the longest phrase are shortened if the Look-ahead cannot hold them.
+// Offline (the file render) is the same Reverser run to the end on the whole file.
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkCapture.h"
 #include "RevenantParams.h"
 #include "../../Aether/Source/AetherEngine.h"
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <vector>
 
 namespace rev
 {
+    //==========================================================================
+    // sound in, its reversed reverb out (whole-sound, in steps)
+    class Reverser
+    {
+    public:
+        struct Settings { double pitch = 0.0, shimmer = 0.0, size = 1.0, toneHz = 6000.0, width = 0.8, curve = 0.0, level = 1.0; int tail = 0, gap = 0; };
+
+        static Settings settingsFrom (const float* p, double sr)
+        {
+            Settings s;
+            s.pitch = p[pPitch]; s.shimmer = p[pShimmer] * 0.01;
+            s.size = 0.5 + p[pSize] * 0.01 * 1.9;
+            s.toneHz = p[pDark]; s.width = p[pWidth] * 0.01; s.curve = p[pCurve] * 0.01;
+            s.level = sk::dbToLin (p[pLevel]);
+            s.tail = (int) (p[pSwell] * sr); s.gap = (int) (p[pGap] * 0.001 * sr);
+            return s;
+        }
+
+        void prepare (double sampleRate, int maxN, int maxTail)
+        {
+            sr = sampleRate; capN = maxN; capT = maxTail;
+            headIn.assign ((size_t) capN, 0.0f); headA.assign ((size_t) capN, 0.0f); headB.assign ((size_t) capN, 0.0f);
+            revL.assign ((size_t) (capN + capT), 0.0f); revR.assign ((size_t) (capN + capT), 0.0f);
+            engA.prepare (sr); engB.prepare (sr); fdn.prepare (sr, 2.5, 9001u);
+            active = false;
+        }
+
+        // x: n samples (mono). Returns false if there is nothing to do.
+        bool begin (const float* x, int nIn, const Settings& s)
+        {
+            n = std::min (nIn, capN);
+            if (n < 64) { active = false; return false; }
+            st = s; st.tail = std::max (1, std::min (st.tail, capT));
+            std::copy (x, x + n, headIn.begin());
+            const int f = std::min (n / 4, (int) (0.01 * sr));   // a hair of fade on the sound's own edge
+            for (int i = 0; i < f; ++i) headIn[(size_t) (n - 1 - i)] *= (float) i / (float) f;
+            srcPeak = 1.0e-9;
+            for (int i = 0; i < n; ++i) srcPeak = std::max (srcPeak, (double) std::abs (headIn[(size_t) i]));
+            usePitch = std::abs (st.pitch) > 0.01; useShim = st.shimmer > 0.001;
+            aether::Params p; p.quality = 0; p.tonalityHz = 20000.0f; p.formantLock = false; p.link = false; p.mix = 1.0f; p.transient = 0.5f;
+            if (usePitch) { p.semitones = (float) st.pitch; engA.set (p); engA.reset(); }
+            if (useShim) { p.semitones = (float) st.pitch + 12.0f; engB.set (p); engB.reset(); }
+            flush = (usePitch || useShim) ? engA.latency() : 0;
+            fdn.reset(); fdn.set (st.size, std::max (0.3, (double) st.tail / sr), std::min (st.toneHz * 1.4, 14000.0), 1.0);
+            lpC = sk::lpCoef (st.toneHz, sr); lpL = lpR = 0.0;
+            total = n + st.tail; jobPos = 0; peak = 1.0e-9; scale = 1.0;
+            phase = (usePitch || useShim) ? 0 : 1; active = true;
+            return true;
+        }
+
+        // work out about 'budget' units; true when the whole job is done
+        bool step (int budget)
+        {
+            if (! active) return true;
+            if (phase == 0)             // the pitch pass (forward)
+            {
+                for (int k = 0; k < budget && jobPos < n + flush; ++k, ++jobPos)
+                {
+                    const float x = jobPos < n ? headIn[(size_t) jobPos] : 0.0f;
+                    float a = x, b = 0.0f, c = 0.0f, d = 0.0f;
+                    if (usePitch) engA.process (x, x, a, b);
+                    if (useShim) engB.process (x, x, c, d);
+                    if (jobPos >= flush) { headA[(size_t) (jobPos - flush)] = usePitch ? a : x; headB[(size_t) (jobPos - flush)] = c; }
+                }
+                if (jobPos >= n + flush) { phase = 1; jobPos = 0; }
+            }
+            else if (phase == 1)        // the reverb rings over the reversed sound, then on into its tail
+            {
+                const bool pitched = usePitch || useShim;
+                const double ga = useShim ? (1.0 - 0.5 * st.shimmer) : 1.0;
+                for (int k = 0; k < budget && jobPos < total; ++k, ++jobPos)
+                {
+                    double x = 0.0;
+                    if (jobPos < n)
+                    {
+                        const int j = n - 1 - jobPos;
+                        x = pitched ? headA[(size_t) j] * ga + headB[(size_t) j] * st.shimmer : headIn[(size_t) j];
+                    }
+                    double l, r; fdn.process (x, l, r);
+                    lpL = lpC * lpL + (1.0 - lpC) * l; lpR = lpC * lpR + (1.0 - lpC) * r;
+                    revL[(size_t) jobPos] = (float) lpL; revR[(size_t) jobPos] = (float) lpR;
+                    peak = std::max (peak, std::max (std::abs (lpL), std::abs (lpR)));
+                }
+                if (jobPos >= total)
+                {
+                    // level: the swell's loudest point matches the sound's loudest point (then Swell Level)
+                    scale = std::min (200.0, srcPeak / peak) * st.level;
+                    phase = 2; active = false;
+                }
+            }
+            return ! active;
+        }
+
+        bool done() const { return ! active; }
+        int length() const { return total; }                 // N + Tail
+        int tailSamples() const { return st.tail; }
+        int soundStart() const { return st.tail + st.gap; }  // where the dry sound belongs in the file
+        int gapSamples() const { return st.gap; }
+        int latency() const { return flush; }
+
+        // the swell at position m (0 .. length-1), reversed, shaped, leveled
+        inline void wet (int m, double& l, double& r) const
+        {
+            const int src = total - 1 - m;
+            double a = revL[(size_t) src], b = revR[(size_t) src];
+            const double mid = 0.5 * (a + b);
+            a = mid + (a - mid) * st.width; b = mid + (b - mid) * st.width;
+            double env = std::min (1.0, (double) m / (0.03 * sr)) * std::min (1.0, (double) (total - 1 - m) / (0.02 * sr));
+            if (m < st.tail && st.curve > 0.0) { const double t = (double) m / st.tail; env *= 1.0 - st.curve * (1.0 - t * t); }
+            const double g = scale * env;
+            l = a * g; r = b * g;
+        }
+
+    private:
+        double sr = 48000.0, srcPeak = 1.0, peak = 1.0, scale = 1.0, lpC = 0.5, lpL = 0, lpR = 0;
+        int capN = 0, capT = 0, n = 0, total = 0, jobPos = 0, phase = 0, flush = 0;
+        bool active = false, usePitch = false, useShim = false;
+        Settings st;
+        std::vector<float> headIn, headA, headB, revL, revR;
+        aether::Engine engA, engB;
+        sk::Fdn8 fdn;
+    };
+
+    // The whole sound, to the end, now (the editor's render thread). Fills L and R (length N + Tail); the sound
+    // belongs at soundStart samples. false if cancelled or too short.
+    inline bool renderWet (const float* x, int n, double sr, const float* prm, std::vector<float>& L, std::vector<float>& R,
+                           int& soundStart, const std::atomic<bool>* cancel = nullptr)
+    {
+        const auto s = Reverser::settingsFrom (prm, sr);
+        Reverser rv;
+        rv.prepare (sr, n, std::max (1, s.tail));
+        if (! rv.begin (x, n, s)) return false;
+        while (! rv.step (1 << 14))
+            if (cancel != nullptr && cancel->load()) return false;
+        L.resize ((size_t) rv.length()); R.resize ((size_t) rv.length());
+        for (int m = 0; m < rv.length(); ++m)
+        {
+            double l, r; rv.wet (m, l, r);
+            L[(size_t) m] = (float) l; R[(size_t) m] = (float) r;
+        }
+        soundStart = rv.soundStart();
+        return true;
+    }
+
+    //==========================================================================
     class Dsp
     {
     public:
         static constexpr int SLOTS = 1;
         static constexpr double kMaxSeconds = 60.0;
+        static constexpr double kWetSeconds = 10.0;      // the longest sound + tail the streaming engine (Live, audition) makes in one go
         static constexpr int kHist = 96;
 
         struct View
         {
             std::array<float, kHist> voice {}, swell {};   // recent levels, newest last (at the output)
-            float level = 0.0f, lookSec = 2.5f, swellSec = 1.6f;
-            int state = 0;                                 // 0 listening, 1 gathering, 2 building
+            float level = 0.0f, lookSec = 4.0f, swellSec = 2.0f;
+            int state = 0;                                 // 0 listening, 1 gathering a phrase, 2 building its swell
             int phrases = 0, memVersion = 0, captures = 0;
             bool hasSound = false, armed = false, recording = false, playing = false;
             float recProgress = 0.0f;
@@ -48,16 +197,13 @@ namespace rev
         void prepare (double sampleRate)
         {
             sr = sampleRate;
-            M = sk::nextPow2 ((int) (12.0 * sr)); mask = M - 1;
+            M = sk::nextPow2 ((int) (10.5 * sr)); mask = M - 1;
             for (auto& r : dry) r.assign ((size_t) M, 0.0f);
             for (auto& r : acc) r.assign ((size_t) M, 0.0f);
-            headCap = (int) (1.5 * sr) + 8192;
-            headIn.assign ((size_t) headCap, 0.0f); headA.assign ((size_t) headCap, 0.0f); headB.assign ((size_t) headCap, 0.0f);
-            maxSwell = (int) (3.5 * sr) + 16;
-            revL.assign ((size_t) maxSwell, 0.0f); revR.assign ((size_t) maxSwell, 0.0f);
+            wetCap = (int) (kWetSeconds * sr);
+            rv.prepare (sr, wetCap, wetCap);
+            phraseBuf.assign ((size_t) wetCap, 0.0f);
             capture.prepare (sr, kMaxSeconds);
-            engA.prepare (sr); engB.prepare (sr);
-            fdn.prepare (sr, 2.5, 9001u);
             envFast.set (sr, 0.0005, 0.030);
             prm.fill (0.0f);
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
@@ -78,9 +224,9 @@ namespace rev
         {
             for (auto& r : dry) std::fill (r.begin(), r.end(), 0.0f);
             for (auto& r : acc) std::fill (r.begin(), r.end(), 0.0f);
-            now = 0; quietFor = (long long) (10.0 * sr); stage = 0; envFast.v = 0.0; phrases = 0;
+            now = 0; quietFor = (long long) (10.0 * sr); stage = 0; envFast.v = 0.0; phrases = 0; forceEnd = -1;
             histVoice = histSwell = 0.0; histTick = 0; hv.fill (0.0f); hs.fill (0.0f);
-            outGain = outGainT; lvl = 0.0;
+            outGain = outGainT; lvl = 0.0; rvActive = false; lookEff = look;
         }
 
         void regenerate (unsigned int) {}
@@ -94,19 +240,25 @@ namespace rev
                 if (mMeta.size() < 3 || mMeta[0] < 512.0f || capture.recording) return;
                 resetEngine();
                 srcRate = sr;                                   // memory is kept at the host's rate
-                soundLen = std::min ((int) mMeta[0], (int) mAudio.size());
-                playPre = swellLen + gapS + (int) (0.5 * sr);
-                playTotal = playPre + (int) (soundLen * sr / srcRate) + look + (int) (1.0 * sr);
+                const int tail = std::min (swellLen, wetCap / 2);
+                soundLen = std::min ({ (int) mMeta[0], (int) mAudio.size(), wetCap - tail });
+                // the audition runs the same engine with a look-ahead made to fit this sound
+                lookEff = soundLen + tail + gapS + (int) (1.0 * sr);
+                lookEff = std::min (lookEff, M - 4096);
+                playPre = tail + gapS + (int) (0.3 * sr);
+                playTotal = playPre + soundLen + lookEff + (int) (1.0 * sr);
                 playPos = 0; playing = true;
-                // the engine's own delay is the look-ahead: run it ahead now, so the audition starts at once instead of that long silence
+                forceEnd = playPre + soundLen;                  // the whole stored sound is one phrase
+                onset = playPre; stage = 1; ++phrases;
                 double skip[8];
-                for (int i = 0; i < look && playPos < playTotal; ++i) playSample (skip);
+                for (int i = 0; i < lookEff && playPos < playTotal; ++i) playSample (skip);
             }
         }
         void setTransport (double, double, bool) {}
         int getLatencySamples() const { return mode == mLive ? look : 0; }
         int lookSamples() const { return look; }
         int maxLatencySamples() const { return (int) (kLookSecs[3] * sr) + 1; }
+        int effectiveSwellSamples() const { return swellLen; }
 
         // ---- your sound (saved with the session) ----
         int memSlots() const { return SLOTS; }
@@ -140,7 +292,6 @@ namespace rev
             if (mode == mLive) { processEngine (inL, inR, out); return; }
             if (playing)
             {
-                // Render mode: the stored sound goes through the engine (silence ahead of it, for the swell)
                 playSample (out);
                 if (playPos >= playTotal) { playing = false; resetEngine(); }
                 return;
@@ -156,17 +307,13 @@ namespace rev
         inline void playSample (double* out)
         {
             double x = 0.0;
-            const double k = (double) (playPos - playPre) * srcRate / sr;
-            if (k >= 0.0 && k < (double) soundLen - 1.0)
-            {
-                const int i = (int) k; const double f = k - i;
-                x = mAudio[(size_t) i] * (1.0 - f) + mAudio[(size_t) i + 1] * f;
-            }
+            const long long k = playPos - playPre;
+            if (k >= 0 && k < (long long) soundLen) x = mAudio[(size_t) k];
             processEngine (x, x, out);
             ++playPos;
         }
 
-        // the swell engine itself (Live mode, the audition, and the file render all use it)
+        // the engine itself (Live mode and the audition)
         inline void processEngine (double inL, double inR, double* out)
         {
             if (! std::isfinite (inL)) inL = 0.0;
@@ -175,15 +322,24 @@ namespace rev
             dry[0][w] = (float) inL; dry[1][w] = (float) inR;
             ++now;
 
-            // listening
+            // listening, gathering, building
             const double e = envFast.process (0.5 * (inL + inR));
-            if (e < 0.003) ++quietFor; else if (e > gateOn && stage == 0 && quietFor >= pauseS) { beginPhrase(); }
-            if (e >= 0.003) quietFor = e > gateOn ? 0 : quietFor;
-            if (stage == 1 && now >= onset + srcLen) beginBuild();
+            const bool loud = e > gateOn;
+            if (stage == 0)
+            {
+                if (forceEnd < 0 && loud && quietFor >= pauseS) { onset = now - (long long) (0.004 * sr) - 64; lastLoud = now; stage = 1; ++phrases; }
+                if (loud) quietFor = 0; else if (e < gateOn * 0.5) ++quietFor;
+            }
+            else if (stage == 1)
+            {
+                if (loud) lastLoud = now;
+                if (forceEnd >= 0) { if (now >= forceEnd) beginBuild (forceEnd - onset); }
+                else if (now - lastLoud >= pauseS || now - onset >= maxPhrase) beginBuild (std::min<long long> (lastLoud - onset + (long long) (0.03 * sr), maxPhrase));
+            }
             else if (stage == 2) buildStep();
 
             // output: the voice, late by the look-ahead, and whatever swell is due now
-            const long long p = now - 1 - look;
+            const long long p = now - 1 - lookEff;
             double vl = 0.0, vr = 0.0, sl = 0.0, sr_ = 0.0;
             if (p >= 0)
             {
@@ -193,7 +349,8 @@ namespace rev
                 acc[0][q] = 0.0f; acc[1][q] = 0.0f;
             }
             outGain += (outGainT - outGain) * 0.002;
-            const double yl = (vl * voiceG * (solo ? 0.0 : 1.0) + sl) * outGain, yr = (vr * voiceG * (solo ? 0.0 : 1.0) + sr_) * outGain;
+            const double vg = solo ? 0.0 : voiceG;
+            const double yl = softLimit ((vl * vg + sl) * outGain), yr = softLimit ((vr * vg + sr_) * outGain);
             out[0] = std::isfinite (yl) ? yl : 0.0; out[1] = std::isfinite (yr) ? yr : 0.0;
             for (int k = 2; k < 8; ++k) out[k] = 0.0;      // the host's other channels (7.1 tracks): silent
             lvl = std::max (lvl * 0.9997, std::abs (out[0]) + std::abs (out[1]));
@@ -218,130 +375,85 @@ namespace rev
             v.captures = capture.captures; v.recProgress = capture.progress();
         }
 
-        int effectiveSwellSamples() const { return swellLen; }
-
     private:
+        static inline double softLimit (double x)
+        {
+            const double a = std::abs (x);
+            if (a < 0.85) return x;
+            return (x < 0 ? -1.0 : 1.0) * (0.85 + 0.15 * std::tanh ((a - 0.85) / 0.15));
+        }
+
         void derive()
         {
             look = (int) (kLookSecs[std::clamp ((int) std::lround (prm[pLook]), 0, 3)] * sr);
-            srcLen = std::min (headCap - 4096, (int) (prm[pSource] * sr));
+            lookEff = look;
             gapS = (int) (prm[pGap] * 0.001 * sr);
-            const int margin = (int) (0.35 * sr);
-            swellLen = std::max ((int) (0.2 * sr), std::min ({ (int) (prm[pSwell] * sr), look - srcLen - gapS - margin, maxSwell - 8 }));
+            pauseS = (long long) (prm[pPause] * 0.001 * sr);
+            const int margin = (int) (0.45 * sr);
+            // the tail first, then the longest phrase that still fits: look >= phrase + tail + gap + pause + margin
+            swellLen = std::max ((int) (0.2 * sr), std::min ((int) (prm[pSwell] * sr), look - gapS - (int) pauseS - margin - (int) (0.3 * sr)));
+            swellLen = std::min (swellLen, wetCap / 2);
+            maxPhrase = std::max ((long long) (0.3 * sr), std::min ({ (long long) (prm[pSource] * sr), (long long) (look - swellLen - gapS - (int) pauseS - margin), (long long) (wetCap - swellLen) }));
             const double sens = prm[pSens] * 0.01;
             gateOn = 0.004 + (1.0 - sens) * 0.05;
-            pauseS = (long long) (prm[pPause] * 0.001 * sr);
-            voiceG = sk::dbToLin (prm[pVoice]); levelG = sk::dbToLin (prm[pLevel]);
+            voiceG = sk::dbToLin (prm[pVoice]);
             solo = prm[pSolo] > 0.5f; outGainT = sk::dbToLin (prm[pOutput]);
             mode = std::clamp ((int) std::lround (prm[pMode]), 0, 1);
         }
 
-        void beginPhrase()
+        // the phrase [onset, onset + n) is in: make its reverse reverb
+        void beginBuild (long long n)
         {
-            onset = now - (long long) (0.004 * sr) - 64;       // the detector is a little late: take the attack too
-            stage = 1; ++phrases;
-        }
-
-        // the first Source seconds of the phrase are in; set up the swell
-        void beginBuild()
-        {
-            const int n = srcLen;
-            for (int i = 0; i < n; ++i)
+            n = std::max<long long> (0, std::min<long long> (n, maxPhrase));
+            if (n < 256) { stage = 0; quietFor = 0; forceEnd = -1; return; }
+            std::vector<float>& tmp = phraseBuf;
+            for (long long i = 0; i < n; ++i)
             {
                 const size_t q = (size_t) ((onset + i) & mask);
-                headIn[(size_t) i] = 0.5f * (dry[0][q] + dry[1][q]);
+                tmp[(size_t) i] = 0.5f * (dry[0][q] + dry[1][q]);
             }
-            // a short fade on the source edges
-            const int f = std::min (n / 4, (int) (0.02 * sr));
-            for (int i = 0; i < f; ++i) { const float g = (float) i / (float) f; headIn[(size_t) (n - 1 - i)] *= g; }
-            aether::Params p; p.quality = 0; p.tonalityHz = 20000.0f; p.formantLock = false; p.link = false; p.mix = 1.0f; p.transient = 0.5f;
-            p.semitones = prm[pPitch]; engA.set (p); engA.reset();
-            p.semitones = prm[pPitch] + 12.0f; engB.set (p); engB.reset();
-            shimmer = prm[pShimmer] * 0.01;
-            const double size = 0.5 + prm[pSize] * 0.01 * 1.9;
-            fdn.reset(); fdn.set (size, std::max (0.6, swellLen / sr * 1.1), 5500.0, 1.0);
-            flush = engA.latency();
-            jobN = n; jobPos = 0; phase = 0; stage = 2;
-            lpL = lpR = 0.0; lpC = sk::lpCoef (prm[pDark], sr);
-            writePos = 0; target = onset - gapS - swellLen;
+            auto s = Reverser::settingsFrom (prm.data(), sr);
+            s.tail = swellLen; s.gap = gapS;
+            if (! rv.begin (tmp.data(), (int) n, s)) { stage = 0; quietFor = 0; forceEnd = -1; return; }
+            // enough work per call to finish inside ~0.3 s of the timeline
+            const long long units = n * 2 + (long long) rv.length() + (long long) rv.length() / 4;
+            budget = (int) std::max<long long> (8, units / (long long) (0.3 * sr) + 1);
+            wrote = 0; target = onset - gapS - (long long) swellLen; rvActive = true; stage = 2;
         }
 
         // a few samples of the job per call
         void buildStep()
         {
-            constexpr int K = 24;
-            if (phase == 0)             // the pitch pass over the source (plus the engine's own delay)
+            if (! rv.done()) { rv.step (budget); return; }
+            const int total = rv.length();
+            const double lg = 1.0;
+            for (int k = 0; k < budget * 4 && wrote < total; ++k, ++wrote)
             {
-                for (int k = 0; k < K && jobPos < jobN + flush; ++k, ++jobPos)
+                const long long pos = target + wrote;
+                if (pos >= now - 1 - lookEff && pos >= 0)
                 {
-                    const float x = jobPos < jobN ? headIn[(size_t) jobPos] : 0.0f;
-                    float a, b, c, d;
-                    engA.process (x, x, a, b);
-                    if (shimmer > 0.001) engB.process (x, x, c, d); else c = 0.0f;
-                    if (jobPos >= flush) { headA[(size_t) (jobPos - flush)] = a; headB[(size_t) (jobPos - flush)] = c; }
-                }
-                if (jobPos >= jobN + flush) { phase = 1; jobPos = 0; }
-            }
-            else if (phase == 1)        // the reverb rings
-            {
-                for (int k = 0; k < K && jobPos < swellLen; ++k, ++jobPos)
-                {
-                    const double x = jobPos < jobN ? headA[(size_t) jobPos] * (1.0 - 0.5 * shimmer) + headB[(size_t) jobPos] * shimmer : 0.0;
-                    double l, r; fdn.process (x, l, r);
-                    revL[(size_t) jobPos] = (float) l; revR[(size_t) jobPos] = (float) r;
-                }
-                if (jobPos >= swellLen)
-                {
-                    // level it to the phrase: the swell's loud end (the reverb's first third, reversed) matches the source's loudness
-                    double eR = 1.0e-12, eS = 1.0e-12; const int third = std::max (1, swellLen / 3);
-                    for (int i = 0; i < third; ++i) eR += (double) revL[(size_t) i] * revL[(size_t) i] + (double) revR[(size_t) i] * revR[(size_t) i];
-                    for (int i = 0; i < jobN; ++i) eS += (double) headIn[(size_t) i] * headIn[(size_t) i];
-                    eR = std::sqrt (eR / (2.0 * third)); eS = std::sqrt (eS / jobN);
-                    swellScale = std::min (30.0, 0.9 * eS / eR);
-                    phase = 2; jobPos = 0;
+                    double l, r; rv.wet (wrote, l, r);
+                    const size_t q = (size_t) (pos & mask);
+                    acc[0][q] += (float) (l * lg); acc[1][q] += (float) (r * lg);
                 }
             }
-            else                        // reverse, shape, write
-            {
-                const double width = prm[pWidth] * 0.01, curve = prm[pCurve] * 0.01;
-                const double expn = 0.5 + 2.5 * curve;
-                for (int k = 0; k < K * 4 && jobPos < swellLen; ++k, ++jobPos)
-                {
-                    const int i = jobPos, src = swellLen - 1 - i;                    // i = position in the swell, src = the ring being read backwards
-                    double l = revL[(size_t) src], r = revR[(size_t) src];
-                    const double m = 0.5 * (l + r);
-                    l = m + (l - m) * width; r = m + (r - m) * width;
-                    const double t = (double) i / (double) swellLen;
-                    double env = std::pow (t, expn);
-                    env *= std::min (1.0, t * 40.0);                                  // no click at the start
-                    env *= std::min (1.0, (1.0 - t) * 60.0 + 0.0);                    // and none at the end
-                    lpL = lpC * lpL + (1.0 - lpC) * l; lpR = lpC * lpR + (1.0 - lpC) * r;
-                    const long long pos = target + i;
-                    if (pos >= now - 1 - look && pos >= 0)
-                    {
-                        const size_t q = (size_t) (pos & mask);
-                        acc[0][q] += (float) (lpL * env * levelG * swellScale); acc[1][q] += (float) (lpR * env * levelG * swellScale);
-                    }
-                }
-                if (jobPos >= swellLen) { stage = 0; quietFor = 0; }
-            }
+            if (wrote >= total) { stage = 0; quietFor = 0; forceEnd = -1; rvActive = false; }
         }
 
         double sr = 48000.0;
-        int M = 0, mask = 0, look = 0, srcLen = 0, gapS = 0, swellLen = 0, headCap = 0, maxSwell = 0, cap = 0;
+        int M = 0, mask = 0, look = 0, lookEff = 0, gapS = 0, swellLen = 0, cap = 0, wetCap = 0, budget = 8;
+        long long maxPhrase = 0;
         std::array<float, kNumParams> prm {};
         std::array<std::vector<float>, 2> dry, acc;
-        std::vector<float> headIn, headA, headB, revL, revR, mAudio, mMeta;
-        aether::Engine engA, engB;
-        sk::Fdn8 fdn;
+        std::vector<float> mAudio, mMeta, phraseBuf;
+        Reverser rv;
         sk::Env envFast;
-        long long now = 0, onset = 0, quietFor = 0, pauseS = 0, target = 0;
-        double gateOn = 0.02, voiceG = 1.0, levelG = 0.7, outGain = 1.0, outGainT = 1.0, shimmer = 0.0, lpL = 0, lpR = 0, lpC = 0.5, lvl = 0.0;
+        long long now = 0, onset = 0, lastLoud = 0, quietFor = 0, pauseS = 0, target = 0, forceEnd = -1, wrote = 0;
+        double gateOn = 0.02, voiceG = 1.0, outGain = 1.0, outGainT = 1.0, lvl = 0.0;
         double histVoice = 0, histSwell = 0; int histTick = 0;
         std::array<float, kHist> hv {}, hs {};
-        int stage = 0, phase = 0, jobN = 0, jobPos = 0, flush = 0, writePos = 0, phrases = 0, memVersion = 0;
-        double swellScale = 1.0;
-        bool solo = false, captureAllowed = true, playing = false;
+        int stage = 0, phrases = 0, memVersion = 0;
+        bool solo = false, captureAllowed = true, playing = false, rvActive = false;
         int mode = 0, playPre = 0, playTotal = 0;
         long long playPos = 0;
         double srcRate = 48000.0;

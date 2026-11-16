@@ -62,22 +62,22 @@ namespace
     {
     public:
         explicit ExtrasPanel (ThalassaProcessor& p)
-            : proc (p),
+            : proc (p), width (p, pWidth, "Width"),
               phones (p, p.headphonesParam(), "Headphones (Binaural)"), lfe (p, p.lfeParam(), "LFE Send"),
               lock (p, p.lockParam(), "Lock Randomness (repeatable)"), reseed ("RESEED")
         {
             reseed.onClick = [&p] { p.reroll(); };
             reseed.setTooltip ("Roll another night: new creatures, ships, creaks and bubbles.");
-            for (juce::Component* c : { (juce::Component*) &phones, (juce::Component*) &lfe, (juce::Component*) &lock, (juce::Component*) &reseed })
+            for (juce::Component* c : { (juce::Component*) &width, (juce::Component*) &phones, (juce::Component*) &lfe, (juce::Component*) &lock, (juce::Component*) &reseed })
                 addAndMakeVisible (c);
-            setSize (320, 10 + 26 * 3 + 28 + 10);
+            setSize (320, 10 + 26 * 4 + 28 + 10);
             timerCallback();
             startTimerHz (5);
         }
         void resized() override
         {
             int y = 10;
-            for (juce::Component* c : { (juce::Component*) &phones, (juce::Component*) &lfe, (juce::Component*) &lock })
+            for (juce::Component* c : { (juce::Component*) &width, (juce::Component*) &phones, (juce::Component*) &lfe, (juce::Component*) &lock })
             {
                 c->setBounds (10, y, getWidth() - 20, 22);
                 y += 26;
@@ -95,6 +95,7 @@ namespace
             phones.setInterceptsMouseClicks (! surround, ! surround);
         }
         ThalassaProcessor& proc;
+        sk::ui::Row width;
         sk::ui::ToggleRow phones;
         sk::ui::Row lfe;
         sk::ui::ToggleRow lock;
@@ -106,22 +107,22 @@ namespace
     {
     public:
         explicit RecordingsPanel (ThalassaProcessor& p)
-            : typed (p), bank (p, { { "Creatures", 0, Dsp::SLOTS } }, Dsp::kMaxSeconds),
-              note ("Load calls, groans, whale or seal recordings (up to 16 s each). Thalassa calls them from far away, never twice running, through the same water as everything else. Drop files on the plate too.")
+            : typed (p), bank (p, { { "Creatures", 0, Dsp::CSLOTS }, { "Ambience loops", Dsp::CSLOTS, Dsp::SLOTS - Dsp::CSLOTS } }, Dsp::kMaxSeconds),
+              note ("Creatures: calls, groans, whale or seal recordings (up to 15 s). Thalassa calls them from far away, never twice running, through the same water. Ambience loops: any steady underwater ambience (a hydrophone, a hull, a reef): each loops seamlessly, quietly round you, all the time. Drop files on the plate to fill the creature slots.")
         {
             addAndMakeVisible (bank);
             addAndMakeVisible (note);
             constexpr int w = 520;
             noteH = note.heightFor (w - 24);
-            setSize (w, 10 + 24 + 8 + noteH + 10);
+            setSize (w, 10 + 48 + 8 + noteH + 10);
             update();
             startTimerHz (10);
         }
         ~RecordingsPanel() override { stopTimer(); }
         void resized() override
         {
-            bank.setBounds (12, 10, getWidth() - 24, 24);
-            note.setBounds (12, 10 + 24 + 8, getWidth() - 24, noteH);
+            bank.setBounds (12, 10, getWidth() - 24, 48);
+            note.setBounds (12, 10 + 48 + 8, getWidth() - 24, noteH);
         }
         void paint (juce::Graphics& g) override { g.fillAll (skc::panel); }
 
@@ -277,7 +278,7 @@ ThalassaMap::ThalassaMap (ThalassaProcessor& p) : MapBase (p), typed (p)
     pingButton.onClick = [this] { typed.sendCommand (cmdPing); };
     pingButton.setTooltip ("A sonar ping from far away, and its echoes.");
     addAndMakeVisible (pingButton);
-    recButton.setTooltip ("Your creature recordings: load up to eight sound files (or drop them on the plate).");
+    recButton.setTooltip ("Your recordings: eight creature calls and four ambience loops (drop files on the plate for the creatures).");
     addAndMakeVisible (recButton);
     juce::Random rnd (404);
     for (auto& m : motes2) { m.x = rnd.nextFloat(); m.y = rnd.nextFloat(); m.s = 0.4f + rnd.nextFloat() * 1.6f; m.v = 0.02f + rnd.nextFloat() * 0.06f; }
@@ -301,21 +302,21 @@ bool ThalassaMap::isInterestedInFileDrag (const juce::StringArray& files)
 int ThalassaMap::loadedCount() const
 {
     int n = 0;
-    for (auto l : view.slotLen) if (l > 0.0f) ++n;
+    for (int i = 0; i < Dsp::SLOTS; ++i) if (view.slotLen[(size_t) i] > 0.0f) ++n;
     return n;
 }
 
 void ThalassaMap::filesDropped (const juce::StringArray& files, int, int)
 {
     dropping = false;
-    std::array<bool, Dsp::SLOTS> taken {};
-    for (int i = 0; i < Dsp::SLOTS; ++i) taken[(size_t) i] = view.slotLen[(size_t) i] > 0.0f;
+    std::array<bool, Dsp::CSLOTS> taken {};
+    for (int i = 0; i < Dsp::CSLOTS; ++i) taken[(size_t) i] = view.slotLen[(size_t) i] > 0.0f;
     int s = 0;
     for (auto& f : files)
     {
         if (! sk::render::isAudioFile (f)) continue;
-        while (s < Dsp::SLOTS && taken[(size_t) s]) ++s;
-        if (s >= Dsp::SLOTS) { error = "All eight slots are full: clear one first."; errorAge = 0.0f; break; }
+        while (s < Dsp::CSLOTS && taken[(size_t) s]) ++s;
+        if (s >= Dsp::CSLOTS) { error = "All eight creature slots are full: clear one first."; errorAge = 0.0f; break; }
         juce::String err;
         if (sk::render::loadFileToSlot (typed, juce::File (f), s, Dsp::kMaxSeconds, err)) taken[(size_t) s] = true;
         else { error = err; errorAge = 0.0f; }
@@ -590,7 +591,7 @@ ThalassaEditor::ThalassaEditor (ThalassaProcessor& p)
         cg->setListStyle (true);
         plate (std::move (cg), { 14, 24, 208, 100 });
     }
-    plate (std::make_unique<sk::ui::Row> (proc, pWidth, "Width"), { 14, 130, 208, 22 });
+    plate (std::make_unique<sk::ui::Row> (proc, pEnclosure, "Enclosure"), { 14, 130, 208, 22 });
     plate (std::make_unique<Caption> ("CALLS"), { 690, 6, 130, 18 });
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pTrigger, 1);
@@ -600,7 +601,7 @@ ThalassaEditor::ThalassaEditor (ThalassaProcessor& p)
     plate (std::make_unique<sk::ui::Row> (proc, pSize, "Size"), { 686, 102, 164, 22 });
     {
         auto gear = std::make_unique<GearButton>();
-        gear->setTooltip ("More: headphones (binaural), LFE send, lock randomness and RESEED (another night).");
+        gear->setTooltip ("More: width, headphones (binaural), LFE send, lock randomness and RESEED (another night).");
         gear->onClick = [this] { openExtras(); };
         gearButton = plate (std::move (gear), { 830, 5, 22, 22 });
     }
@@ -631,12 +632,12 @@ ThalassaEditor::ThalassaEditor (ThalassaProcessor& p)
     row (0, pIce, "Ice");
     row (0, pVent, "Vents");
 
-    wideCard (0, "THE SMALL THINGS", "bubbles, shrimp, pings", [P] (juce::Graphics& g, juce::Rectangle<float> r)
+    wideCard (0, "THE SMALL THINGS", "bubbles, shrimp, loops", [P] (juce::Graphics& g, juce::Rectangle<float> r)
               { artSmall (g, r, P (pBubbles) / 100.0f, P (pCrackle) / 100.0f, P (pSonar) / 100.0f); });
     dial (0, pBubbles, "Bubbles", d);
     row (0, pCrackle, "Crackle");
     row (0, pSonar, "Sonar");
-    row (0, pEnclosure, "Enclosure");
+    row (0, pLoops, "Loops");
 
     wideCard (0, "THE DEEP", "what calls from far away", [P] (juce::Graphics& g, juce::Rectangle<float> r)
               { artDeep (g, r, P (pRecordings) / 100.0f, P (pFantastical) / 100.0f, logNorm (P (pCreatureRange), 100.0f, 40000.0f)); });

@@ -13,6 +13,9 @@ Files: `plugins/alternative/Thalassa/Source/` (`ThalassaParams.h`, `ThalassaDsp.
 ## The bed
 Ocean (brown rumble, shipping hum, surface hiss that fades with listener depth), Ships (slow passes: engine harmonics, blade-rate cavitation, small Doppler, pan sweep), Ice (stick-slip creaks, falling cracking chirps), Vents (throbbing rumble and hiss), Crackle (snapping shrimp), Sonar (pings and their echoes; PING button), Bubbles (Minnaert resonators: from your hits, ambient, and the diver's breath).
 
+## Ambience loops (1.1)
+Slots 8-11 hold your own underwater ambiences (up to 15 s each, saved with the session). Each loops seamlessly (1.5 s crossfade), all the time, placed round you, through murk and perspective; Loops sets the level. Bubbles are bursts of log-normal-sized Minnaert resonators (about 4 mm), not single pings.
+
 ## The deep
 - Recordings: 8 memory slots, up to 16 s each, saved with the session (RECORDINGS button or drop files on the plate). Each call picks a loaded slot (never the same twice running), a pitch (Size +-1.5 st), a distance (20-100 % of Creature Range), a depth, a direction, and a travel time (Travel Time scales distance / 1500 m/s, up to 14 s).
 - Fantastical: Groan, Knock, Swell, Wail (weights 4/3/3/2). Synthesised, so keep them far away.

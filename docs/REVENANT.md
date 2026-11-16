@@ -1,17 +1,12 @@
-# Revenant - a reversed-reverb swell before every phrase
+# Revenant - the classic reverse reverb of the whole sound
 
 Group `alternative`, a Rite. Engine `RevenantDsp.h` (plain C++; uses `aether::Engine` for the pitch, via a relative include of `../../Aether/Source/AetherEngine.h`).
 
-## Why it can work in playback
-The plugin reports a latency L (Look-ahead). Output at timeline position p is computed when the input has reached p + L, so a swell placed at p - Swell - Gap is still in the output's future when the phrase starts arriving. Condition: L >= Source + Swell + Gap + 0.35 s of working margin; Swell is shortened to fit.
+## The effect
+Reverse the sound, reverb it, let the reverb ring out (the Tail), reverse it. The result is N + Tail long, starts Tail before the sound and carries on under all of it. `rev::Reverser` does it in steps (Live, audition) or `rev::renderWet` all at once (the editor's render thread): 100 % wet, the sound belongs at Tail (+ Gap). Test `tests/t_revenant.cpp` checks it against an independent classic render.
 
-## Per phrase
-1. Onset: fast envelope above a gate (Sensitivity) after Pause of quiet. 2. At onset + Source: the head is read from the delay ring and run through Aether (Swell Pitch; a +12 copy for Shimmer), a few samples per call. 3. The 8-line reverb (`sk::Fdn8`) rings for Swell samples. 4. The ring is read backwards with the Curve power, Width and Tone applied, and added into the output timeline ending Gap before the onset. One phrase at a time.
+## Live (look-ahead)
+The plugin reports a latency L. A phrase is found (onset, then Pause of quiet), taken whole (up to Longest Phrase), and its reverse reverb is made a few samples per call and written into the output timeline starting Tail + Gap before the phrase. Needs L >= phrase + Tail + Gap + Pause + 0.45 s; Tail and the longest phrase are shortened to fit.
 
-## File render
-`RevenantEditor.cpp` job: the loaded sound is run through a fresh engine with a lead-in of silence (Swell + Gap + 0.5 s), the first L output samples are dropped, and two takes come out (voice and swell, swell only).
-
-Tests: `tests/t_revenant.cpp`.
-
-## Modes (1.1)
-Render (default): ARM INPUT records the next sound (`sk::Capture`, memory slot 0, saved with the session); the editor's TakeSet renders two takes with `processEngine` (a lead-in of silence, the first Look-ahead samples dropped); AUDITION plays the stored sound through the same engine on the track (run ahead by the look-ahead). Latency 0, the track passes through. Live: as 1.0.
+## Modes
+Render (default): ARM INPUT records the next sound (memory slot 0, saved with the session) or drop a file; the editor's TakeSet renders one take, 100 % wet. AUDITION plays the sound with its swell on the track (up to about 10 s including the tail). Latency 0, the track passes through. Live: as above.
