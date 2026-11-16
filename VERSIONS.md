@@ -66,6 +66,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Revenant | 1.2.1 |
 | | | Leyline | 1.0.0 |
 | | | BellOfSilence | 1.0.0 |
+| | | RingSong | 1.0.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
@@ -76,6 +77,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Ring-song 1.0.0: new, a whispering choir grown from your voice, a Rite (2026-11-16; engine tested offline, editor not compiled, not built or auditioned)
+- **Ring-song** (`plugins/cantrips3/RingSong`, free, Cantrips III, docs in `CANTRIPS.md`): a band vocoder with no pitch tracking. The voice goes through 16 bands (120 Hz to 7.5 kHz); only the band envelopes are kept (half a second of history). Up to 8 voices each read that history late (**Stagger**), bend it across the bands and blur it (**Tongue**), let it fall slowly (**Swell**) and mumble it, and speak it on their own carrier: breath, plus (**Chant**) a pulse train at a fixed drifting note of their own (fifths and octaves of **Pitch**, never following the voice). **Chorus** (voices), **Choir** level, **Duck** (the choir steps back while you speak), **Spread**, **Dry**. NEW CHOIR re-rolls the voices' traits (seeded; Lock Randomness keeps them). 11 presets.
+- Look: the Bell of Silence card (black, worn gold border) with a hooded figure in verdigris stipple, a hollow for a face with two lights; each voice is a curl of dots drifting out of the hood. Editor syntax-unchecked (no JUCE here): expect a few compile errors on the first build.
+- Offline (`tests/t_rsg.cpp`, synthetic buzz-through-formants speech and noise only): choir power = input power at Choir 0 dB (calibrated on noise); the choir follows speech (+37 dB over silence), falls silent 1.5 s after it, Stagger delays it, Swell hangs on after it (+10 dB at 0.5 s), Duck steps it back 22 dB while speaking; Chant does not change the level; silence in is silence out; Dry 100 with Choir -30 is the dry voice; every preset at 44.1, 48 and 96 kHz is finite, under 1.0 and repeatable; a new seed gives a different choir; about 3.6 % of a core. This cannot show how the choir sounds on a real voice (whether it reads as a murmuring crowd or as a vocoder): audition it and send notes.
 
 ### Bell of Silence 1.0.0: new, a Rite for swallowing the wearer's own sounds (2026-11-16; engine tested offline, editor not compiled, not built or auditioned)
 - **Bell of Silence** (`plugins/cantrips3/BellOfSilence`, free, Cantrips III, docs in `CANTRIPS.md`): an effect for foley and game audio. **The wearer**: sharp sounds (footsteps, buckles, cloth, steel) are pulled down by **Hush** before they are heard (2 ms look-ahead; **Wearer** sets how readily a sound counts as sharp; **Radius** how far down the spectrum it reaches, 3 kHz down to the whole sound; **Absorb** how long it holds so the body goes too; **Muffle** leaves a dull felted remnant instead of dead air). Steady sound is untouched. **The bell**: **Silence** (switch, SILENCE button, double-click the card, automatable) closes the silence over everything over **Close Time** with a muffled toll (**Bell**, **Toll** pitch) and opens it again with a softer one; TOLL, or a click on the bell, strikes it by hand. 11 presets.

@@ -54,6 +54,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Plate | Generator | Armour, cloth and gear foley generator: plate, mail, leather, coins, chains and keys moving, made from small events |
 | Undercroft | Fx, Spatial, Reverb | A cult catacomb that should be empty: dim halls, unseen footsteps, doors and chanting, and a slip into another chamber |
 | Bell of Silence | Fx, Dynamics | A hush for whoever wears it: footsteps, cloth and steel are swallowed before they are heard, with a muffled bell that closes the silence over everything |
+| Ring-song | Fx, Modulation | A hidden whispering choir grown from your own voice: up to eight breathy, chanting voices that repeat your shape in a tongue nobody speaks (no pitch tracking) |
 | Conflux | Fx, Modulation, Delay, Reverb, Distortion | A modular ritual of nineteen occult effects on a radial ring: reverb, ageing echoes, decay, a choir, tape stops, stutters, bells, shimmer and more, linked by Omens, Bindings and Sigils, with tempo sync and a seeded Divination |
 | Vessel | EQ, Dynamics, Distortion | An EQ, a compressor and a transient shaper in one vessel of liquid: the sound fills or drains the spectrum, three zones squash, shape and push loudness, with clipping, sizzle and a storm macro |
 | Exorcist | Restoration, Dynamics, EQ | Recorded-voice cleanup for game and film VO: finds hum, hiss, mouth clicks, breaths, harsh S, plosives and room, removes them gently, and says in plain words what is still there, with a fix button for each |
