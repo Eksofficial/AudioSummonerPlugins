@@ -27,6 +27,7 @@ set(SUMMONER_DESC_GoblinGate "Tape-style pitch and speed change, then drag the s
 set(SUMMONER_DESC_Mimic "Open chests: every item you find is an effect on your track")
 set(SUMMONER_DESC_SirLongbody "Time stretch any sound without changing its pitch")
 set(SUMMONER_DESC_Sieve "Automatic many-band cleaner: unmuddies, tames harshness, adds punch and presence at the same loudness")
+set(SUMMONER_DESC_Plumb "Voice leveler that listens ahead: set a loudness and every voice is brought to it before it plays; pauses and noise are never lifted")
 set(SUMMONER_DESC_Behemoth "Sub and octave weight locked to the pitch of any sound, without getting louder")
 set(SUMMONER_DESC_Corruption "Take any sound from clean to cursed in five stages")
 set(SUMMONER_DESC_Congregation "A chanting cult in your key, as seamless loops; or drop in a voice and have the cult sing it")

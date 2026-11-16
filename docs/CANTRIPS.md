@@ -313,6 +313,22 @@ With every control at zero it is the input, delayed. Mono or stereo (mid and sid
 - Presets (a preset leaves Ceiling and Delta Solo alone): Sieve, Light Polish, Unmuddy Bass, Tame Harshness, Vocal Forward, Drum Punch, Smaller Closer,
   Tight Mix Bus, Heat Wave, Extreme Debris, Show Me The Mud.
 
+## Plumb - a voice leveler that listens ahead
+(1.0.0; 7 presets; group `cantrips`; engine tested offline, editor not compiled, not auditioned.) Herald without the analysis: you set a loudness
+and every voice comes out at it, decided before it plays. Stereo or mono; latency = Look-ahead + 1.5 ms (reported to the host).
+- **On screen**: bars **Level** (-40 to -6 LUFS, default -20), **Strength** (default 100 %), **Range** (0 to 24 dB, default 12), the button **HEAR ORIGINAL** and the **Look-ahead** bar under it (150 ms, 300 ms, 600 ms; default 300).
+  Drawer, page **Rider**: **Speed**, Look-ahead, Hear Original. Page **Output**: **Output**, **Ceiling**. Presets leave Look-ahead and Hear Original alone.
+- **Engine** (`PlumbDsp.h`): the input is delayed by the Look-ahead and analysed undelayed, in 10 ms frames of BS.1770 K-weighted power (both channels summed).
+  A frame is speech when it is 8 dB over the noise floor (minimum of the smoothed level over four seconds) and over -62 LUFS. The loudness it aims at is the power mean of the
+  speech frames in the coming Look-ahead, blended with a one second memory of the phrase so far (more memory at low Speed; the memory is forgotten after a 0.5 s pause).
+  If under a fifth of the window is speech (a breath, a word's tail) nothing changes. Gain = Strength x (Level - loudness), limited to +-Range. It cuts quickly (30 ms x speed scale),
+  lifts slowly (150 ms) while speech is playing, and moves in 35 ms when the audio now playing is a pause, so the level is already set when the next phrase arrives. Then Output and a
+  look-ahead limiter at the Ceiling.
+- **Limits**: unlike Herald it does not tell acting from recording (a whisper is brought up to Level like everything else; use Range and Strength to keep some of it), does not map a whole file
+  (no scanned pass) and does not ignore sibilants or pops. A line that starts quietly and gets loud is judged from its first Look-ahead, so at 150 ms the first words can be a little off; use 300 or 600 ms.
+- Presets: Plumb, Game Dialogue -24, Streaming -16, Broadcast -23, Gentle, Tight Lines, Rescue Quiet Take.
+- Test: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips/Plumb/Source plugins/cantrips/Plumb/tests/t_plb.cpp -o t_plb && ./t_plb`
+
 ## Sporedom - a mushroom village that grows while your audio plays
 (RETIRED 2026-11-13, last 1.4.1: moved to `retired/Sporedom`, not built; "very boring, does almost nothing". Kept for reference.)
 A live effect where the village was the effect chain: 35 buildings in three depth layers, eight crops, folk who argue and make friends, and four

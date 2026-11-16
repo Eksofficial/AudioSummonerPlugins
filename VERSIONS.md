@@ -64,6 +64,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Aether | 1.1.0 |
 | | | Reaver | 1.1.0 |
 | | | Revenant | 1.2.1 |
+| | | Plumb | 1.0.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
@@ -74,6 +75,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Plumb 1.0.0: new look-ahead voice leveler, a cantrip (2026-11-16; engine tested offline, editor not compiled, not built or auditioned)
+- A very simplified Herald (docs in `docs/CANTRIPS.md`): set a **Level** (LUFS) and every voice is brought to it before it plays. It listens 150, 300 (default) or 600 ms ahead, so the gain has already moved when a phrase starts; it cuts fast, lifts slowly under speech but at once in a pause, and holds through pauses and noise. Params: Level, Strength, Range, Speed, Output, Ceiling, Look-ahead, Hear Original (presets leave the last two alone). 7 presets. Group `cantrips`, VST3 categories Dynamics, Tools, code `Plmb`; free.
+- Offline (`plugins/cantrips/Plumb/tests/t_plb.cpp`, synthetic voices only): lines from -40 to -12 LUFS all land within 0.6 dB of Level at every Look-ahead and at Levels -30, -20 and -16; Range and Strength do what they say; the gain is within 2.5 dB of its final value 20 ms before each line plays and moves under 1.4 dB inside a steady line; noise only and a 4 s pause leave the gain alone; Strength 0 and Hear Original are the input delayed bit for bit; latency = Look-ahead + 72 samples at 48 kHz; every preset at 44.1, 48 and 96 kHz, extremes, DC, Nyquist and switching Look-ahead while running are finite; repeats are identical; 0.3 % of a core. This cannot show how it behaves on a real voice (breaths, sibilants, shouts, a very noisy room): audition it and send notes.
 
 ### Conflux 1.13.0: Match Loudness, fuller Manifestations, 20 new ones (2026-11-16; tested offline, not auditioned)
 - **Match Loudness** (new parameter at the end, on by default; a lamp on the Master page): the ring and lane lose level (reverbs, filters, compressors). Measured over the 50 factory Manifestations on speech and a kick, 24 were more than 6 dB quieter than the input and the worst -14.6 dB. Now the output is brought back to the input's loudness (0.4 s measure, 0.3 s follow, at most -6 / +15 dB, held while the input is silent, exact when the ring is empty or Mix is 0). All 70 Manifestations now come out within 1.8 dB of the input. Switch it off for the old behaviour.

@@ -39,6 +39,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Mimic | Modulation, Distortion | Open chests: every item you find is an effect on your track |
 | SirLongbody | Pitch Shift, Tools | Time stretch any sound without changing its pitch |
 | Sieve | EQ, Dynamics | Automatic many-band cleaner: unmuddies, tames harshness, adds punch and presence at the same loudness |
+| Plumb | Dynamics, Tools | Voice leveler that listens ahead: set a loudness and every voice is brought to it before it plays; pauses and noise are never lifted |
 | Behemoth | Distortion, Filter | Sub and octave weight locked to the pitch of any sound, without getting louder |
 | Corruption | Distortion, Modulation | Take any sound from clean to cursed in five stages |
 | Congregation | Generator, Spatial | A chanting cult in your key, as seamless loops; or drop in a voice and have the cult sing it |

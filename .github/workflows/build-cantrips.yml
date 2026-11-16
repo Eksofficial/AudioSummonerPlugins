@@ -39,6 +39,10 @@ on:
         description: 'Sieve'
         type: boolean
         default: false
+      plumb:
+        description: 'Plumb'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -113,3 +117,10 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
+  plumb:
+    if: ${{ inputs.plumb }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Plumb
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
