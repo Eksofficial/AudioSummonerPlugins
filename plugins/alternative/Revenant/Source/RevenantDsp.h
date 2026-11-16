@@ -133,6 +133,7 @@ namespace rev
             outGain += (outGainT - outGain) * 0.002;
             const double yl = (vl * voiceG * (solo ? 0.0 : 1.0) + sl) * outGain, yr = (vr * voiceG * (solo ? 0.0 : 1.0) + sr_) * outGain;
             out[0] = std::isfinite (yl) ? yl : 0.0; out[1] = std::isfinite (yr) ? yr : 0.0;
+            for (int k = 2; k < 8; ++k) out[k] = 0.0;      // the host's other channels (7.1 tracks): silent
             lvl = std::max (lvl * 0.9997, std::abs (out[0]) + std::abs (out[1]));
             histVoice = std::max (histVoice, std::abs (vl) + std::abs (vr)); histSwell = std::max (histSwell, std::abs (sl) + std::abs (sr_));
             if (++histTick >= (int) (sr * 0.05))

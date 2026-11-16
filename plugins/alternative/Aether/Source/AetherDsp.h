@@ -56,6 +56,7 @@ namespace aet
             outGain += (outGainT - outGain) * 0.002;
             const double yl = std::isfinite (a) ? a * outGain : 0.0, yr = std::isfinite (b) ? b * outGain : 0.0;
             out[0] = yl; out[1] = yr;
+            for (int k = 2; k < 8; ++k) out[k] = 0.0;      // the host's other channels (7.1 tracks): silent
             inLvl = std::max (inLvl * 0.9997, std::abs (inL) + std::abs (inR));
             outLvl = std::max (outLvl * 0.9997, std::abs (yl) + std::abs (yr));
         }

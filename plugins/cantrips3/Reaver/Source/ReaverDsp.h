@@ -138,6 +138,7 @@ namespace rvr
             const double dryW = 1.0 - mixT;
             const double yl = (inL * dryW + ol * mixT) * outGain, yr = (inR * dryW + orr * mixT) * outGain;
             out[0] = std::isfinite (yl) ? yl : 0.0; out[1] = std::isfinite (yr) ? yr : 0.0;
+            for (int k = 2; k < 8; ++k) out[k] = 0.0;      // the host's other channels (7.1 tracks): silent
             lvl = std::max (lvl * 0.9995, std::abs (ol) + std::abs (orr));
             hitPulse *= 0.9996;
         }
