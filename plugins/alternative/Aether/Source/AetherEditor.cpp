@@ -153,6 +153,8 @@ AetherEditor::AetherEditor (AetherProcessor& p)
     nodeTrans = node (pTrans, "Transients", 135.0f);
     node (pMix,     "Mix",     180.0f);
     node (pOutput,  "Output",  225.0f);
+    node (pWeight,  "Weight",  270.0f);
+    node (pPunch,   "Punch",   315.0f);
 
     lockButton = button ("KEEP FORMANTS: OFF", [this]
     {

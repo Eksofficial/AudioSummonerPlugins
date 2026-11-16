@@ -61,7 +61,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.0.0 |
 | | | Coven | 1.1.0 |
 | | | Masquerade | 1.1.0 |
-| | | Aether | 1.0.1 |
+| | | Aether | 1.1.0 |
 | | | Reaver | 1.0.1 |
 | | | Revenant | 1.1.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
@@ -73,6 +73,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Aether 1.1.0: Weight and Punch for pitching down (2026-11-16; tested offline, not auditioned)
+- Pitching down thinned the sound and softened hits. Two new parameters at the end of the table, both on the ring, both active only when the pitch goes down: **Weight** (default 50 %): a low shelf below about 200 Hz, up to +9 dB at an octave down (scaled by how far down you go); **Punch** (default 40 %): the lows (below about 400 Hz) of every frame that holds a hit are lifted by up to 6 dB, so kicks and impacts keep their thump. Presets Octave Down, Giant and Ogre set them higher. Pitching up and 0 st are exactly as before.
+- Offline: a kick at -7 st gains 3.8 dB of low energy with Weight 70 and Punch 60 (the peak grows by less than 6 dB); pitching up is untouched; the older checks (pitch accuracy, purity, unity null, stereo phase, transients, formants, no NaN, 18 presets) pass.
 
 ### Masquerade 1.1.0: Pitch Steadiness (2026-11-16; tested offline, not auditioned)
 - New parameter **Pitch Steadiness** (0-100 %, default 50, last in the table; presets leave it alone like Live Take and Mode; row 'Steady' on THE WOBBLE card). Warble in a pitch-shifted voice comes from the pitch marks following the detector's flicker, so each mark's period is now slewed toward the detector's value (up to 60 % slower at 100 %) and the waveform-match search window shrinks (up to half), which smooths how fast the output pitch can change. 0 is exactly the 1.0 behaviour (bit-identical).

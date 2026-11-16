@@ -14,6 +14,7 @@ namespace aet
         pTonal, pTrans, pLink,           // artifact control
         pQuality,
         pMix, pOutput,
+        pWeight, pPunch,                 // low end when pitching down (last in the table)
         kNumParams
     };
 
@@ -33,6 +34,8 @@ namespace aet
         sk::choice ("quality", "Quality",         kQualityNames, 1),
         sk::cont ("mix",      "Mix",              0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont ("output",   "Output",          -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont ("weight",   "Weight",           0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont ("punch",    "Punch",            0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -41,7 +44,7 @@ namespace aet
         {
             { "Neutral",             {} },
             { "Octave Up",           { { pPitch, 12 } } },
-            { "Octave Down",         { { pPitch, -12 } } },
+            { "Octave Down",         { { pPitch, -12 }, { pWeight, 70 }, { pPunch, 60 } } },
             { "Fifth Up",            { { pPitch, 7 } } },
             { "Fourth Down",         { { pPitch, -5 } } },
             { "Minor Third Up",      { { pPitch, 3 } } },
@@ -49,10 +52,10 @@ namespace aet
             { "Voice Down (Natural)", { { pPitch, -4 }, { pLock, 1 }, { pQuality, 0 } } },
             { "Gender Up",           { { pPitch, 3 }, { pFormant, 3 }, { pLock, 1 }, { pQuality, 0 } } },
             { "Gender Down",         { { pPitch, -3 }, { pFormant, -3 }, { pLock, 1 }, { pQuality, 0 } } },
-            { "Ogre",                { { pPitch, -9 }, { pFormant, -5 }, { pLock, 1 } } },
+            { "Ogre",                { { pPitch, -9 }, { pFormant, -5 }, { pLock, 1 }, { pWeight, 60 } } },
             { "Imp",                 { { pPitch, 9 }, { pFormant, 5 }, { pLock, 1 } } },
             { "Chipmunk",            { { pPitch, 12 } } },
-            { "Giant",               { { pPitch, -12 } } },
+            { "Giant",               { { pPitch, -12 }, { pWeight, 80 }, { pPunch, 60 } } },
             { "Fifth Harmony",       { { pPitch, 7 }, { pMix, 45 } } },
             { "Wide Detune",         { { pPitch, 0 }, { pFine, 14 }, { pMix, 50 } } },
             { "Whisper Safe",        { { pTonal, 4500 }, { pTrans, 85 } } },
@@ -75,6 +78,8 @@ namespace aet
             case pQuality: return "Live: 21 ms of delay, for playing through it. Balanced: 43 ms. Ultra: 85 ms and the cleanest, and the only one that keeps chords of low, close notes apart. The delay is reported to your host, which lines the tracks up.";
             case pMix:     return "Dry against shifted (the dry sound is delayed to line up, so a half mix is a true harmony, not a comb filter).";
             case pOutput:  return "Output level.";
+            case pWeight:  return "Pitching down makes a sound thinner. This adds the low end back (a shelf below about 200 Hz, up to +9 dB for an octave down), more the further you go down. Does nothing when pitching up.";
+            case pPunch:   return "Pitching down also softens hits. This lifts the lows of every hit by up to 6 dB so kicks, thumps and impacts keep their punch. Does nothing when pitching up.";
             default:       return "";
         }
     }

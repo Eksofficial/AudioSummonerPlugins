@@ -34,6 +34,8 @@ namespace aether
         bool formantLock = false;   // keep the original formants (else they follow the pitch, like a tape)
         float tonalityHz = 8000.0f; // above this the spectrum is left alone
         float transient = 0.7f;     // 0..1
+        float weight = 0.0f;        // 0..1: low end added back when pitching down
+        float punch = 0.0f;         // 0..1: extra low-end punch on hits when pitching down
         bool link = true;           // keep the stereo image
         float mix = 1.0f;           // 0..1
         int quality = 1;            // 0 Live, 1 Balanced, 2 Ultra
@@ -377,6 +379,24 @@ namespace aether
                     float gl = env ((float) k / target) - env ((float) k / ratio);
                     gl = std::clamp (gl, -2.3f, 2.3f);              // +-20 dB
                     const float gn = std::exp (gl);
+                    oa[(size_t) k].re *= gn; oa[(size_t) k].im *= gn;
+                    if (both) { ob[(size_t) k].re *= gn; ob[(size_t) k].im *= gn; }
+                }
+            }
+            // pitching down thins the low end and softens hits: Weight adds a low shelf (up to +9 dB at -12 st or more, below
+            // about 200 Hz), Punch lifts the lows of a frame that holds a hit (up to +6 dB)
+            if (ratio < 0.999f && (cur.weight > 0.0f || cur.punch > 0.0f))
+            {
+                const float drop = std::clamp (-12.0f * std::log2 (ratio) / 12.0f, 0.0f, 2.0f);
+                const float shelfDb = cur.weight * 9.0f * std::min (1.0f, drop);
+                const float punchDb = transient ? cur.punch * 6.0f * std::min (1.0f, drop * 2.0f) : 0.0f;
+                const int kHi = std::min (K, (int) (800.0f / binHz));
+                for (int k = 1; k <= kHi; ++k)
+                {
+                    const float f = (float) k * binHz;
+                    const float sh = std::clamp (std::log2 (400.0f / f) * 0.5f, 0.0f, 1.0f);          // 1 below 100 Hz, 0 at 400 Hz and up
+                    const float pu = std::clamp (std::log2 (800.0f / f) * 0.5f, 0.0f, 1.0f);          // 1 below 200 Hz, 0 at 800 Hz
+                    const float gn = std::pow (10.0f, (shelfDb * sh + punchDb * pu) / 20.0f);
                     oa[(size_t) k].re *= gn; oa[(size_t) k].im *= gn;
                     if (both) { ob[(size_t) k].re *= gn; ob[(size_t) k].im *= gn; }
                 }

@@ -150,6 +150,30 @@ int main()
         check (! bad, "no NaN or runaway level in any quality / link / shift");
         check (worst < 25.0, "CPU under 25% of a core (offline, -O2)");
     }
+    // 8. pitching down keeps its weight and punch: a kick at -7 st, Weight and Punch off against on
+    {
+        auto kick = [&] (float weight, float punch, std::vector<float>& L)
+        {
+            Engine e; e.prepare (SR); Params p; p.semitones = -7; p.weight = weight; p.punch = punch; p.transient = 0.8f; e.set (p);
+            L.assign ((size_t) N, 0.0f);
+            for (int h = 0; h < N; h += 24000) for (int i = 0; i < 12000 && h + i < N; ++i)
+            {
+                const double t = i / SR, f = 45.0 + 95.0 * std::exp (-t * 30.0);
+                static double ph = 0; ph += 2 * PI * f / SR;
+                L[(size_t) (h + i)] += (float) (0.8 * std::exp (-t * 9.0) * std::sin (ph) + (i < 200 ? 0.3 * std::exp (-i / 40.0) : 0.0));
+            }
+            std::vector<float> R = L; run (e, L, R);
+        };
+        std::vector<float> a, b, in;
+        kick (0.0f, 0.0f, a); kick (0.7f, 0.6f, b);
+        auto low = [&] (const std::vector<float>& x) { double s = 0; for (int i = 48000; i < N - 12000; ++i) s += (double) x[(size_t) i] * x[(size_t) i]; return s; };
+        auto pk = [&] (const std::vector<float>& x) { float m = 0; for (int i = 48000; i < N - 12000; ++i) m = std::max (m, std::fabs (x[(size_t) i])); return m; };
+        const double gain = 10 * std::log10 (low (b) / low (a));
+        std::printf ("kick -7 st: Weight 70 and Punch 60 add %.1f dB of low energy, peak %.2f -> %.2f\n", gain, pk (a), pk (b));
+        check (gain > 2.0 && gain < 12.0, "Weight and Punch add a few dB of low end when pitching down");
+        check (pk (b) < pk (a) * 2.0f, "the peak grows by less than 6 dB");
+        std::vector<float> c; { Engine e; e.prepare (SR); Params p; p.semitones = 7; p.weight = 1.0f; p.punch = 1.0f; e.set (p); std::vector<float> L ((size_t) N), R; for (int i = 0; i < N; ++i) L[(size_t) i] = 0.3f * (float) std::sin (2 * PI * 110 * i / SR); R = L; run (e, L, R); double A, P; tone (L, N - 16384, 8192, 110 * std::pow (2.0, 7 / 12.0), A, P); check (A > 0.27 && A < 0.33, "pitching up is untouched by Weight and Punch"); }
+    }
     std::printf (fails ? "FAILED %d\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;
 }
