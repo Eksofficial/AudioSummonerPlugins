@@ -67,6 +67,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Leyline | 1.0.0 |
 | | | BellOfSilence | 1.0.1 |
 | | | RingSong | 1.0.1 |
+| | | ForgeFire | 1.0.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
@@ -77,6 +78,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Forge-fire 1.0.0: new, a sound taken apart two ways with an effect on every part, a Rite (2026-11-16; engine tested offline, editor not compiled, not built or auditioned)
+- **Forge-fire** (`plugins/cantrips3/ForgeFire`, free, Cantrips III, docs in `CANTRIPS.md`): six slots. **The hit**: Attack, Pump and Sustain (a fast follower over a slow one finds hits; each starts a timer: Attack for **Attack Length**, Pump for **Pump Length**, then Sustain; **Sense** = how readily a sound is a hit; weights sum to 1). **The bands**: Low, Mid, High (4th-order Linkwitz-Riley at **Low** and **High Crossover**, the low band all-passed to add back flat). Each slot: **Effect** (Off, Modal Bank), **Mix**, **Level** (with no effect, a transient shaper and band gains), **Tune**, **Ring**, **Bright**, **Material** (Anvil, Blade, Bell, Plate, Pipe, Coins). Modal Bank = ten resonators per channel at the partials of the metal, driven by the part, so a hit rings like struck metal. More effects are planned: each slot's Tune, Ring, Bright and Material knobs are generic. 12 presets. 49 parameters.
+- Look: the Bell of Silence card with an anvil in verdigris stipple, sparks on every hit, hot-iron glow while metal rings, six tabs along the bottom (the three hit tabs light with how much of the sound is in each part now); the seven dials on the ring belong to the selected part. New opt-in kit header `SkCard.h` (the card and the stipple drawing, for new rites); Bell of Silence and Ring-song keep their own copies. Editor syntax-unchecked (no JUCE here): expect a few compile errors on the first build.
+- Offline (`tests/t_ffr.cpp`, synthetic noise-burst hits, sines and noise only): everything off is the input delayed bit for bit (latency 192 samples at 48 kHz: 2.5 ms + 1.5 ms limiter); Attack Level +12 dB lifts a hit by 12 dB and leaves a steady pad unchanged (+0.00 dB); Sustain -24 dB moves a pad -24.0 dB; Low -24 dB takes 80 Hz down 21 dB and leaves 1 kHz and 6 kHz alone (High likewise); Modal rings at the partials (40 to 50 dB over between them); Ring 0.2 s against 2 s decays 26 against 6 dB over 100 to 400 ms; a hit rings about 11 dB under the hit for every material and Ring, steady noise through a Sustain slot comes out within 1 dB of its level; Mix 0 is bit-clean; every preset and all six slots ringing at 44.1, 48 and 96 kHz are finite, under 1.0 and repeatable, and retuning while running is finite; 2.7 % of a core with all six rings. This cannot show how it sounds on real foley (real footsteps and clangs are not noise bursts, and whether a modal bank sounds like struck metal or like a comb is for your ears): audition it and send notes.
 
 ### Bell of Silence 1.0.1, Ring-song 1.0.1: slider centres fixed (2026-11-16)
 - The last argument of `sk::cont` is the value at the middle of the slider, not an exponent: Bell of Silence's Absorb, Close Time and Toll and Ring-song's Pitch had exponents (2.0, 3.0) that lie outside or beside their ranges. Now 120 ms, 1.0 s, 250 Hz and 125 Hz. Sounds the same; sessions open the same.

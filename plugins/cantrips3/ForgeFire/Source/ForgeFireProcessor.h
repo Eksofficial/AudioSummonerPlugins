@@ -1,0 +1,21 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "ForgeFireDsp.h"
+
+struct ForgeFireTraits
+{
+    using Dsp  = ffr::Dsp;
+    using View = ffr::Dsp::View;
+    static constexpr int kNumParams = ffr::kNumParams;
+    static constexpr bool hasMemory = false;
+    static constexpr int kCeilingParam = ffr::pCeiling;
+    static const sk::ParamInfo* params() { return ffr::kParams; }
+    static const std::vector<sk::Preset>& presets() { return ffr::presets(); }
+    static const char* name() { return "Forge-fire"; }
+    static double tailSeconds() { return 6.0; }   // the metal rings out
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return ffr::help (i); }
+};
+
+using ForgeFireProcessor = sk::SkProcessor<ForgeFireTraits>;
