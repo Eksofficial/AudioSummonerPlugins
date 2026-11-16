@@ -62,6 +62,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Coven | 1.1.0 |
 | | | Masquerade | 1.0.0 |
 | | | Aether | 1.0.0 |
+| | | Reaver | 1.0.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
 | Apothecary | 1.0.0 | | |
@@ -71,6 +72,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Reaver 1.0.0: new melee swing designer, an effect only (2026-11-16; engine tested offline, editor syntax-checked only, not built or auditioned)
+- New kit plugin (`plugins/cantrips3/Reaver`, a Rite; VST3 categories Spatial, Modulation; docs in `docs/REAVER.md`). From Specter in the Gemini bundle, with its rule kept and tightened: it only processes the input (summed to mono) and generates nothing, no synth, no noise. Your sound flies a cubic Bezier through four draggable nodes round the listener (or an orbit for the Flail): true Doppler from a Hermite-read delay, Woodworth interaural delay, head shadow and level difference, a 3-band split (weight under 180 Hz that swells as it comes close, edge over 2.2 kHz that opens with speed), a four-stage all-pass whip chirp, a speed-swept bright band, Kinetic (loudness follows speed), Suction (a swell before the hit) and Gap (a raised-cosine hole before the hit). Swings: Cleaver, Rapier, Polearm (two passes), Flail (orbit with flutter), Riser. Triggers: Loop (tempo sync locks to song position, Rest), On Hit (a transient in the input starts one swing; Holdoff), Scrub (Position). Latency 0. 14 presets.
+- Dropped from Specter: the reversed 'suction' (a live effect cannot reverse its input) is a swell and brightening instead; the analytic-velocity Bezier is a finite-difference speed (same result, handles Scrub).
+- Offline (`tests/t_reaver.cpp`) passes: left-to-right pan, silent rest and silent before a hit, one swing per hit, Doppler +4.5 % rising toward you, bands recombine within 1.1 dB, the gap is a hole (>20 dB down), no NaN in any swing x trigger, all 14 presets clean, renders repeat, CPU 2.3 % of a core worst case.
 
 ### Aether 1.0.0: new live pitch and formant shifter (2026-11-16; engine tested offline, editor syntax-checked only, not built or auditioned)
 - New kit plugin (`plugins/alternative/Aether`, a Rite; group `alternative`; VST3 categories Pitch Shift, Tools; docs in `docs/AETHER.md`). Made from a Gemini draft (AetherShift + Crypt + Specter bundle): that draft's engine did not shift correctly (+12 st came out at the input pitch, levels swung -27 to +5 dB), so the engine is new: Laroche-Dolson peak shifting with tracked-peak phase continuity (between-frame and between-bin coherence), the same rotation on both channels (stereo phase difference kept), a spectral-flux transient reset, a Tonality Limit, true-envelope formant control (Keep Formants / Formant), 4x overlap (8x at Ultra), one FFT for both channels. Latency = one frame: 1024 / 2048 / 4096 samples (Live / Balanced / Ultra), reported to the host.

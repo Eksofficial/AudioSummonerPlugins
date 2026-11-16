@@ -20,6 +20,10 @@ on:
         description: 'Undercroft'
         type: boolean
         default: false
+      reaver:
+        description: 'Reaver'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -51,5 +55,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Undercroft
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  reaver:
+    if: ${{ inputs.reaver }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Reaver
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

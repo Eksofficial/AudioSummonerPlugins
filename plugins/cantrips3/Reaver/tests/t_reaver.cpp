@@ -1,0 +1,143 @@
+// Reaver offline test. g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Reaver/Source plugins/cantrips3/Reaver/tests/t_reaver.cpp
+#include "ReaverDsp.h"
+#include <chrono>
+#include <cstdio>
+#include <random>
+using namespace rvr;
+static const double SR = 48000.0;
+static int fails = 0;
+static void check (bool ok, const char* w) { std::printf ("%s %s\n", ok ? "ok  " : "FAIL", w); if (! ok) ++fails; }
+
+static std::vector<std::pair<float, float>> render (const float* v, double secs, int src, bool fireAt0 = false, double* cpu = nullptr, bool* bad = nullptr)
+{
+    Dsp d; d.prepare (SR); d.setParams (v);
+    std::mt19937 g (5); std::uniform_real_distribution<double> u (-1, 1);
+    std::vector<std::pair<float, float>> o; const int n = (int) (secs * SR); o.reserve ((size_t) n);
+    double out[8]; double lp = 0;
+    const auto t0 = std::chrono::steady_clock::now();
+    if (fireAt0) d.command (cmdFire);
+    for (int i = 0; i < n; ++i)
+    {
+        double x;
+        if (src == 0) { lp += 0.15 * (u (g) - lp); x = lp * 1.8 * 0.5; }                          // a scrape / air
+        else { x = (i % 24000 < 3000) ? u (g) * std::exp (-(i % 24000) / 800.0) * 0.8 : 0.0; }   // a hit train
+        d.process (x, x, out);
+        if (bad && (! std::isfinite (out[0]) || ! std::isfinite (out[1]) || std::abs (out[0]) > 8 || std::abs (out[1]) > 8)) *bad = true;
+        o.push_back ({ (float) out[0], (float) out[1] });
+    }
+    if (cpu) *cpu = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / secs * 100.0;
+    return o;
+}
+static double rms (const std::vector<std::pair<float, float>>& o, double a, double b, int ch)
+{
+    double s = 0; int n = 0;
+    for (int i = (int) (a * SR); i < (int) (b * SR) && i < (int) o.size(); ++i) { const double x = ch ? o[(size_t) i].second : o[(size_t) i].first; s += x * x; ++n; }
+    return n ? std::sqrt (s / n) : 0.0;
+}
+
+int main()
+{
+    float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
+    // 1. a swing pans from left to right and is loudest near the middle (Loop, 700 ms, rest 300)
+    {
+        v[pTrigger] = tLoop; auto o = render (v, 2.0, 0);
+        const double l1 = rms (o, 0.05, 0.2, 0), r1 = rms (o, 0.05, 0.2, 1), l2 = rms (o, 0.5, 0.65, 0), r2 = rms (o, 0.5, 0.65, 1);
+        const double mid = rms (o, 0.4, 0.6, 0), end = rms (o, 0.62, 0.7, 0), quietRest = rms (o, 0.8, 0.95, 0);
+        std::printf ("start L %.3f R %.3f | late L %.3f R %.3f | rest %.4f\n", l1, r1, l2, r2, quietRest);
+        check (l1 > r1 * 1.1 && r2 > l2 * 1.1, "the swing starts left and ends right");
+        check (quietRest < 1.0e-3 && mid > 0.001, "silent in the rest, sound in the swing");
+        (void) end;
+    }
+    // 2. On Hit: silent until a hit, then a swing; and it does not retrigger inside the hold
+    {
+        v[pTrigger] = tFire; v[pHold] = 400; Dsp d; d.prepare (SR); d.setParams (v);
+        std::mt19937 g (2); std::uniform_real_distribution<double> u (-1, 1); double out[8]; int swings0 = 0; Dsp::View vw;
+        bool silentBefore = true; double peakAfter = 0;
+        for (int i = 0; i < (int) (SR * 1.5); ++i)
+        {
+            const double x = (i >= 24000) ? u (g) * 0.5 * std::exp (-(i - 24000) / 6000.0) : 1.0e-5 * u (g);
+            d.process (x, x, out);
+            if (i < 23000 && (std::abs (out[0]) > 1.0e-3)) silentBefore = false;
+            if (i > 24000) peakAfter = std::max (peakAfter, std::abs (out[0]) + std::abs (out[1]));
+            if (i == 47999) { d.fillView (vw); swings0 = vw.seq; }
+        }
+        d.fillView (vw);
+        std::printf ("swings after hit: %d, total %d, peak %.3f\n", swings0, vw.seq, peakAfter);
+        check (silentBefore && peakAfter > 0.01, "On Hit: silent before the hit, a swing after it");
+        check (vw.seq == 1, "one swing per hit (holdoff)");
+    }
+    // 3. Doppler: a source that moves toward you rises in pitch (a 4 kHz tone; crossings counted while the path moves in)
+    {
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        w[pSwing] = sCleaver; w[pTrigger] = tScrub;
+        w[pN0x] = 0; w[pN0y] = 3.9f; w[pN1x] = 0; w[pN1y] = 3.9f; w[pN2x] = 0; w[pN2y] = 0.5f; w[pN3x] = 0; w[pN3y] = 0.5f;
+        w[pKinetic] = 0; w[pWeight] = 0; w[pEdge] = 0; w[pWhip] = 0; w[pSweep] = 0; w[pDoppler] = 100;
+        Dsp d; d.prepare (SR); w[pPos] = 0; d.setParams (w);
+        double out[8]; int zc0 = 0, zc1 = 0; double prev = 0;
+        for (int i = 0; i < (int) (SR * 0.9); ++i)
+        {
+            const double secs = i / SR;                                           // still for 0.2 s, then 0 -> 100 % over 0.4 s
+            if (i % 32 == 0) { w[pPos] = (float) (100.0 * sk::clampd ((secs - 0.2) / 0.4, 0.0, 1.0)); d.setParams (w); }
+            const double x = 0.5 * std::sin (sk::twoPi * 4000.0 * i / SR);
+            d.process (x, x, out);
+            if (i > 2400 && i < 7200 && prev < 0 && out[0] >= 0) ++zc0;
+            if (i > 21600 && i < 26400 && prev < 0 && out[0] >= 0) ++zc1;
+            prev = out[0];
+        }
+        std::printf ("still: %d crossings, moving in: %d (per 4800 samples)\n", zc0, zc1);
+        check (zc1 > zc0 + 2, "Doppler: pitch rises as it comes toward you");
+    }
+    // 4. bands add up: with everything off a still source returns the input shape (level within 1.5 dB near 0.8 m)
+    {
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        w[pTrigger] = tScrub; w[pKinetic] = 0; w[pWeight] = 0; w[pEdge] = 0; w[pWhip] = 0; w[pSweep] = 0; w[pDoppler] = 0;
+        w[pN0x] = 0; w[pN0y] = 0.8f; w[pN1x] = 0; w[pN1y] = 0.8f; w[pN2x] = 0; w[pN2y] = 0.8f; w[pN3x] = 0; w[pN3y] = 0.8f;
+        Dsp d; d.prepare (SR); d.setParams (w);
+        std::mt19937 g (1); std::uniform_real_distribution<double> u (-0.5, 0.5); double out[8], si = 0, so = 0;
+        for (int i = 0; i < 96000; ++i) { const double x = u (g); d.process (x, x, out); if (i > 24000) { si += x * x; so += out[0] * out[0]; } }
+        const double db = 10 * std::log10 (so / si);
+        std::printf ("straight ahead at 0.8 m, effects off: %.2f dB\n", db);
+        check (std::abs (db) < 1.5, "bands recombine: level kept");
+    }
+    // 5. gap: a hole before the end of the swing
+    {
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        w[pTrigger] = tFire; w[pTime] = 800; w[pGap] = 40; w[pDepth] = 100; w[pSuck] = 300; w[pKinetic] = 0; w[pRest] = 0;
+        auto o = render (w, 1.2, 0, true);
+        const double before = rms (o, 0.30, 0.45, 0), hole = rms (o, 0.775, 0.795, 0), suck = rms (o, 0.70, 0.74, 0);
+        std::printf ("before %.3f, suction %.3f, gap %.4f\n", before, suck, hole);
+        check (hole < before * 0.1, "the gap is a hole before the hit");
+    }
+    // 6. every swing and trigger: no NaN, no runaway, CPU
+    {
+        double worst = 0; bool bad = false;
+        for (int sw = 0; sw < 5; ++sw) for (int tr = 0; tr < 3; ++tr)
+        {
+            float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+            w[pSwing] = (float) sw; w[pTrigger] = (float) tr; w[pSuck] = 300; w[pGap] = 20; w[pWhip] = 100; w[pSweep] = 100; w[pEdge] = 100; w[pWeight] = 100;
+            double cpu = 0; render (w, 3.0, tr == 1 ? 1 : 0, false, &cpu, &bad); worst = std::max (worst, cpu);
+        }
+        std::printf ("worst CPU %.2f%% of a core\n", worst);
+        check (! bad, "no NaN or runaway in any swing / trigger");
+        check (worst < 5.0, "CPU under 5% (offline, -O2)");
+    }
+    // 7. all presets
+    {
+        bool bad = false;
+        for (const auto& pr : presets())
+        {
+            float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+            for (const auto& c : pr.values) w[c.first] = c.second;
+            render (w, 2.0, 0, true, nullptr, &bad);
+        }
+        check (! bad, "every preset renders clean");
+    }
+    // 8. repeatable
+    {
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        auto a = render (w, 1.0, 0), b = render (w, 1.0, 0); bool same = a == b;
+        check (same, "two renders are identical");
+    }
+    std::printf (fails ? "FAILED %d\n" : "ALL OK\n", fails);
+    return fails ? 1 : 0;
+}
