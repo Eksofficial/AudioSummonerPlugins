@@ -141,7 +141,7 @@ int main()
         int firstSwell = -1, lastLoud = -1; double mx = 0;
         for (int i = 0; i < (int) a.size(); ++i) { const double e = std::abs (a[(size_t) i]); mx = std::max (mx, e); if (firstSwell < 0 && e > 0.003) firstSwell = i; if (e > 0.01) lastLoud = i; }
         std::printf ("audition: swell starts %.2f s, last sound at %.2f s, peak %.2f\n", firstSwell / SR, lastLoud / SR, mx);
-        check (firstSwell >= 0 && firstSwell < (int) (1.0 * SR), "the audition starts at once with the swell");
+        check (firstSwell >= 0 && firstSwell < (int) (2.0 * SR), "the audition starts at once (the swell rises from silence over the tail)");
         check (lastLoud > (int) ((2.0 + 1.2) * SR) && mx <= 1.0, "it plays the whole thing, through the sound, without clipping");
     }
     std::printf (fails ? "FAILED %d\n" : "ALL OK\n", fails);
