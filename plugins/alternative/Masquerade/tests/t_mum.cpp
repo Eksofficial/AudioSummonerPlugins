@@ -867,7 +867,9 @@ int main (int argc, char** argv)
         const auto sibDn = dd (with ({ { pSibilance, -100 } }, nb())), sibUp = dd (with ({ { pSibilance, 100 } }, nb())), plDn = dd (with ({ { pPlosive, -100 } }, nb())), plUp = dd (with ({ { pPlosive, 100 } }, nb()));
         printf ("S segments / T segments / vowels, change in dB: Sibilance -100 %+.1f %+.1f %+.1f; +100 %+.1f %+.1f %+.1f; Plosives -100 %+.1f %+.1f %+.1f; +100 %+.1f %+.1f %+.1f\n",
                 sibDn[0], sibDn[1], sibDn[2], sibUp[0], sibUp[1], sibUp[2], plDn[0], plDn[1], plDn[2], plUp[0], plUp[1], plUp[2]);
-        CHECK (sibDn[0] < -9.0 && sibDn[0] > -14.0, "Sibilance -100: the S sounds come down about 12 dB (%.1f)", sibDn[0]);
+        CHECK (sibDn[0] < -27.0 && sibDn[0] > -32.0, "Sibilance -100: the S sounds come down about 30 dB (%.1f)", sibDn[0]);
+        const auto sib50 = dd (with ({ { pSibilance, -50 } }, nb()));
+        CHECK (sib50[0] < -13.0 && sib50[0] > -17.0, "Sibilance -50: about 15 dB (%.1f)", sib50[0]);
         CHECK (sibUp[0] > 3.5 && sibUp[0] < 7.5, "Sibilance +100: the S sounds go up about 6 dB (%.1f)", sibUp[0]);
         CHECK (std::abs (sibDn[2]) < 0.3 && std::abs (sibUp[2]) < 0.3 && std::abs (plDn[2]) < 0.3, "Sibilance and Plosives leave the vowels alone (%.2f %.2f %.2f dB)", sibDn[2], sibUp[2], plDn[2]);
         CHECK (std::abs (plDn[0]) < 2.0, "Plosives -100 leaves the S sounds nearly alone (%.1f dB)", plDn[0]);

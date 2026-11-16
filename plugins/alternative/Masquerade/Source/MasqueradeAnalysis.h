@@ -314,7 +314,7 @@ namespace mum
         float steady = 0;                    // 0..1: how slowly the pitch marks may follow the detector
         float glide = 0;                     // 0..1: how slowly the output pitch may move
         bool trackOff = false;               // the output pitch follows only the slow mean of the voice
-        float sib = 0, plos = 0;             // -1..1: S sounds and plosive bursts, softer (-12 dB) or sharper (+6 dB)
+        float sib = 0, plos = 0;             // -1..1: S sounds (-30 dB .. +6 dB) and plosive bursts (-12 dB .. +6 dB)
     };
 
     inline TakeSettings takeSettings (const float* p, int take)

@@ -584,7 +584,7 @@ namespace mum
 
         // Plosives: an onset that dies away within 15 ms (a burst; an S that starts and stays is not one) and the
         // 25 ms after it; Sibilance: other unvoiced frames with most of their energy up high.
-        // -1 = -12 dB, +1 = +6 dB; anything else is as recorded. (Only frames up to 15 ms ahead are read, so a live
+        // Plosives -1 = -12 dB, Sibilance -1 = -30 dB, +1 = +6 dB for both; anything else is as recorded. (Only frames up to 15 ms ahead are read, so a live
         // insert and a render decide the same.)
         double unvoicedGain (double a) const
         {
@@ -599,10 +599,10 @@ namespace mum
                     break;
                 }
             const Tracker::Frame& fr = tr.frame (f);
-            double v = 0.0;
-            if (burst) v = set.plos;
-            else if (fr.cls == fcUnvoiced && fr.hf >= 0.35f) v = set.sib;
-            return v == 0.0 ? 1.0 : sk::dbToLin (v < 0.0 ? 12.0 * v : 6.0 * v);
+            double db = 0.0;
+            if (burst) db = set.plos < 0.0f ? 12.0 * set.plos : 6.0 * set.plos;
+            else if (fr.cls == fcUnvoiced && fr.hf >= 0.35f) db = set.sib < 0.0f ? 30.0 * set.sib : 6.0 * set.sib;   // the de-esser goes much further: -30 dB
+            return db == 0.0 ? 1.0 : sk::dbToLin (db);
         }
 
         void render (const OutMark& A, const OutMark& B, const OutMark& C)
