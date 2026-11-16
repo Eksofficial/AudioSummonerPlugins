@@ -311,6 +311,7 @@ namespace mum
         uint32_t seed = 1;                   // noise, jitter and drift
         bool match = true;
         float outputDb = 0, ceilingDb = -1;
+        float steady = 0;                    // 0..1: how slowly the pitch marks may follow the detector
     };
 
     inline TakeSettings takeSettings (const float* p, int take)
@@ -320,6 +321,7 @@ namespace mum
         s.pitchSt = p[pPitch]; s.formantPct = p[pFormant]; s.rate = p[pRate];
         s.breath = p[pBreath]; s.tone = p[pTone]; s.intonation = p[pIntonation];
         s.jitter = p[pJitter]; s.drift = p[pDrift]; s.sFollow = p[pSFollow];
+        s.steady = std::clamp (p[pSteady], 0.0f, 100.0f) / 100.0f;
         s.match = p[pMatch] >= 0.5f; s.outputDb = p[pOutput]; s.ceilingDb = p[pCeiling];
         const uint32_t sd = (uint32_t) std::clamp ((int) std::lround (p[pSeed]), 1, 9999);
         s.seed = mix32 (sd * 2654435761u + (uint32_t) s.index * 40503u + 12345u);

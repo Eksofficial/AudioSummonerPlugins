@@ -146,6 +146,8 @@ namespace mum
             if (a > 0 && b > 0) return a + (b - a) * t;
             return t < 0.5 ? a : b;
         }
+        // 0 = the marks follow the detector exactly (as before); up to 1 = they follow it slowly and stay on the predicted grid
+        void setSteady (double v) { steady = std::clamp (v, 0.0, 1.0); }
         // the mark nearest to p (-1 if none)
         int64_t nearest (double p) const
         {
@@ -284,7 +286,8 @@ namespace mum
                     }
                     double T = std::clamp (sr / f0p, (double) Tmin, (double) Tmax);
                     T = std::clamp (T, 0.75 * lastT, 1.33 * lastT);
-                    const int R = std::max (2, (int) std::lround (0.25 * T)), Lt = std::max (8, (int) std::lround (T));
+                    if (steady > 0.0) T = lastT + (T - lastT) * (1.0 - 0.6 * steady);        // slew: detector flicker does not become warble
+                    const int R = std::max (2, (int) std::lround (0.25 * T * (1.0 - 0.5 * steady))), Lt = std::max (8, (int) std::lround (T));
                     const int64_t q0 = lastPos + (int64_t) std::lround (T);
                     if (q0 + R + Lt / 2 + 2 >= nIn) { knownPos = lastPos; return; }
                     const int st = std::max (1, (int) std::lround (sr / 24000.0));
@@ -320,7 +323,7 @@ namespace mum
         Decimator dec;
         sk::Biquad h1, h2;
         int W = 300, xcap = 0, xm = 0, dcap = 0, dm = 0, fcap = 0, fm = 0, mcap = 0, mm = 0;
-        double sumWl = 1.0, decay = 0.015, peakDb = -120.0, lastT = 0.0, lastVoicedF0 = 0.0;
+        double steady = 0.0, sumWl = 1.0, decay = 0.015, peakDb = -120.0, lastT = 0.0, lastVoicedF0 = 0.0;
         int64_t nIn = 0, nDec = 0, nRaw = 0, nS1 = 0, nCls = 0, nMarks = 0, lastPos = 0, searchFrom = 0, scanF = 0, knownPos = -1, lastVoicedF = -100;
         bool inRun = false; int32_t runId = 0;
     };
@@ -404,6 +407,7 @@ namespace mum
         {
             const bool newSeed = s.seed != set.seed;
             set = s;
+            tr.setSteady (s.steady);
             fRatio = 1.0 + s.formantPct / 100.0;
             sRatio = std::pow (fRatio, s.sFollow / 100.0);
             breath = s.breath / 100.0;

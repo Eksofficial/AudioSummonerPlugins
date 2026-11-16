@@ -10,7 +10,7 @@ struct MasqueradeTraits
     static constexpr int kNumParams = mum::kNumParams;
     static constexpr bool hasMemory = true;   // your line (slot 0) and the takes (1..16) are saved with the session
     static constexpr int kCeilingParam = mum::pCeiling;
-    static constexpr int kKeepFirst = mum::pLiveTake, kKeepLast = mum::pMode;   // presets leave Live Take and Mode alone
+    static constexpr int kKeepFirst = mum::pLiveTake, kKeepLast = mum::pSteady;   // presets leave Live Take, Mode and Pitch Steadiness alone
     static const sk::ParamInfo* params() { return mum::kParams; }
     static const std::vector<sk::Preset>& presets() { return mum::presets(); }
     static const char* name() { return "Masquerade"; }

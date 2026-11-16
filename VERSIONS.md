@@ -60,7 +60,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Exorcist | 1.0.0 |
 | | | Herald | 1.0.0 |
 | | | Coven | 1.1.0 |
-| | | Masquerade | 1.0.0 |
+| | | Masquerade | 1.1.0 |
 | | | Aether | 1.0.1 |
 | | | Reaver | 1.0.1 |
 | | | Revenant | 1.1.0 |
@@ -73,6 +73,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Masquerade 1.1.0: Pitch Steadiness (2026-11-16; tested offline, not auditioned)
+- New parameter **Pitch Steadiness** (0-100 %, default 50, last in the table; presets leave it alone like Live Take and Mode; row 'Steady' on THE WOBBLE card). Warble in a pitch-shifted voice comes from the pitch marks following the detector's flicker, so each mark's period is now slewed toward the detector's value (up to 60 % slower at 100 %) and the waveform-match search window shrinks (up to half), which smooths how fast the output pitch can change. 0 is exactly the 1.0 behaviour (bit-identical).
+- Honest limit: on the test speech (a clean synthetic voice) the detector does not flutter at all (0.22 cents RMS at 0, 50 and 100 %), so the test shows the control does no harm (0.27 cents at 100 %), not that it cures a real warble. If a real voice still warbles, check Pitch Drift (some Characters set it), Intonation and Timing Jitter first; send me a listening note and I will tune the range.
+- Test: `t_mum.cpp` (208 checks; the 3 older failures are unchanged and not from this: formant -30 % F2 ratio, jitter bounded, and a 96 kHz finite check).
 
 ### Revenant 1.1.0: record, render, drag out (the way it was meant to work) (2026-11-16; engine tested offline, editor syntax-checked only)
 - New **Mode** parameter at the end (Render, the default; Live). **Render**: press ARM INPUT, play your sound once on the track, and it is recorded (the kit's input capture, stops when you stop playing), rendered in the background into two takes (voice and swell, swell only) and ready on DRAG THE RENDER; AUDITION plays it on the track (the engine runs ahead at the start, so it begins at once). The track passes straight through in Render mode and the plugin reports 0 latency. **Live** is the 1.0 behaviour (look-ahead latency on the track). Dropping a file or LOAD FILE still works, and now auditions it.

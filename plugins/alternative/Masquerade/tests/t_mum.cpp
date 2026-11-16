@@ -775,6 +775,30 @@ int main (int argc, char** argv)
         CHECK (std::abs (cents (f, want)) < 15.0 && finiteAll (y), "rate %.0f", r);
     }
 
+    // Pitch Steadiness: the pitch marks follow the detector more slowly, so the output pitch flutters less
+    {
+        SpeechOpts so; so.seconds = 5.0; so.f0 = 130.0; so.f0Spread = 0.05; so.glide = 0.06; so.seed = 11;
+        const Sig sp = makeSpeech (so);
+        auto flutter = [&] (float steady)
+        {
+            const Sig y = take1 (with ({ { pPitch, 3 }, { pVariation, 0 }, { pMatch, 0 }, { pSteady, steady } }), sp);
+            LineReport r; analyseLine (y.data(), (int) y.size(), SR, r);
+            double sq = 0; int n = 0;
+            for (size_t i = 3; i + 3 < r.f0.size(); ++i)
+            {
+                if (r.f0[i] <= 0) continue;
+                double a[7]; int k = 0; bool ok = true;
+                for (int d = -3; d <= 3; ++d) { if (r.f0[(size_t) ((int) i + d)] <= 0) { ok = false; break; } a[k++] = r.f0[(size_t) ((int) i + d)]; }
+                if (! ok) continue;
+                std::sort (a, a + 7); const double c = cents (r.f0[i], a[3]); sq += c * c; ++n;
+            }
+            return std::sqrt (sq / std::max (1, n));
+        };
+        const double f0s = flutter (0), f50 = flutter (50), f100 = flutter (100);
+        printf ("pitch flutter of the output (cents RMS against its own 7-frame median): steadiness 0 %.2f, 50 %.2f, 100 %.2f\n", f0s, f50, f100);
+        CHECK (f100 <= f0s + 1.0, "Pitch Steadiness 100 does not hurt a clean voice (within 1 cent of 0)");
+        CHECK (finiteAll (take1 (with ({ { pPitch, 3 }, { pSteady, 100 } }), sp)), "Pitch Steadiness 100: finite");
+    }
     printf ("\n%d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }

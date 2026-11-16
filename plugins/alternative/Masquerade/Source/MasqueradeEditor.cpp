@@ -1353,6 +1353,7 @@ MasqueradeEditor::MasqueradeEditor (MasqueradeProcessor& p)
     dial (0, pJitter, "Jitter", 46);
     row (0, pDrift, "Drift");
     row (0, pSFollow);
+    row (0, pSteady, "Steady");
 
     wideCard (0, "THE CROWD", "many from one", art (4));
     dial (0, pVariation, "Variation", 46);

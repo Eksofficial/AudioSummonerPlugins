@@ -28,6 +28,7 @@ namespace mum
         pMatch, pOutput, pCeiling,
         // left alone by presets (kKeepFirst .. kKeepLast)
         pLiveTake, pMode,
+        pSteady,                  // how steady the pitch marks are (also kept by presets)
         kNumParams
     };
 
@@ -98,6 +99,7 @@ namespace mum
 
         sk::cont   ("liveTake",  "Live Take",     0.0f, (float) kMaxTakes, 1.0f, 0.0f, 0, ""),
         sk::choice ("mode",      "Mode",          kModeNames, kModeTakes),
+        sk::cont   ("steady",    "Pitch Steadiness", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
     };
 
     // The parameter values a character writes (editor: one undo step).
@@ -189,6 +191,7 @@ namespace mum
             case pOutput: return "Output level, before the ceiling.";
             case pCeiling: return "A look-ahead limiter at the end: the output never goes above this.";
             case pLiveTake: return "Which take the live insert plays the character of: 0 is the character itself, 1 to 16 a take's offsets.";
+            case pSteady: return "How steadily the voice's pitch is followed. 0 follows every flicker of the pitch detector (the old behaviour, which can warble); higher smooths how fast the pitch marks may change, 100 is rock steady (the melody still moves, just slowly). If a voice sounds wobbly or warbly, turn this up.";
             case pMode: return "Takes: the plugin plays the takes you audition (the track is only used to record a line). Live: the character is applied to the track as it plays (latency about 56 ms, reported to the host); takes you audition play on top.";
             default: return "";
         }
