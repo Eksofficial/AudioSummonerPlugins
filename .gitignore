@@ -8,3 +8,6 @@ dist/
 website/.tmp.html
 website/_zip/
 website/.tmp-*.html
+
+# raw audio dumps from offline tests
+*.f64
