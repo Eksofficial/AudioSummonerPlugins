@@ -27,7 +27,7 @@ static double cents (double a, double b) { return 1200.0 * std::log2 (a / b); }
 // synthetic speech: a harmonic source (-12 dB/oct) through a Klatt cascade of 4 formants, syllable
 // envelopes, f0 contours, plus S (4.5-10 kHz noise) and T (a burst and aspiration) between syllables
 struct Truth { std::vector<std::pair<int, int>> voiced, sib; };
-struct SpeechOpts { double f0 = 120.0, f0Spread = 0.0, glide = 0.0; double F[4] { 700, 1220, 2600, 3500 }; double seconds = 4.0; bool consonants = true; double level = 0.25; uint32_t seed = 1; };
+struct SpeechOpts { double f0 = 120.0, f0Spread = 0.0, glide = 0.0; double F[4] { 700, 1220, 2600, 3500 }; double seconds = 4.0; bool consonants = true; double level = 0.25; uint32_t seed = 1; double flutterHz = 0.0, flutterDepth = 0.0; };
 
 struct Klatt
 {
@@ -58,7 +58,7 @@ static Sig makeSpeech (const SpeechOpts& o, Truth* tr = nullptr, double sr = SR)
         {
             const double t = (double) i / len;
             const double env = std::pow (std::sin (kPi * t), 0.7) * amp;
-            const double f0 = f0a + (f0b - f0a) * t;
+            const double f0 = (f0a + (f0b - f0a) * t) * (1.0 + o.flutterDepth * std::sin (2 * kPi * o.flutterHz * (double) (pos + i) / sr));
             ph += 2 * kPi * f0 / sr; if (ph > 2 * kPi) ph -= 2 * kPi;
             double s = 0.0;
             const int nh = (int) (7500.0 / f0);
@@ -798,6 +798,82 @@ int main (int argc, char** argv)
         printf ("pitch flutter of the output (cents RMS against its own 7-frame median): steadiness 0 %.2f, 50 %.2f, 100 %.2f\n", f0s, f50, f100);
         CHECK (f100 <= f0s + 1.0, "Pitch Steadiness 100 does not hurt a clean voice (within 1 cent of 0)");
         CHECK (finiteAll (take1 (with ({ { pPitch, 3 }, { pSteady, 100 } }), sp)), "Pitch Steadiness 100: finite");
+    }
+    // Glide and Pitch Tracking: a voice with a quick pitch flutter comes out steadier
+    {
+        SpeechOpts so; so.seconds = 5.0; so.f0 = 130.0; so.flutterHz = 11.0; so.flutterDepth = 0.05; so.consonants = false; so.seed = 21;
+        const Sig sp = makeSpeech (so);
+        auto stats = [&] (std::vector<float> p, double* medOut = nullptr)
+        {
+            const Sig y = take1 (p, sp);
+            LineReport r; analyseLine (y.data(), (int) y.size(), SR, r);
+            double sq = 0; int n = 0;
+            for (size_t i = 3; i + 3 < r.f0.size(); ++i)
+            {
+                if (r.f0[i] <= 0) continue;
+                double a[7]; int k = 0; bool ok = true;
+                for (int d = -3; d <= 3; ++d) { if (r.f0[(size_t) ((int) i + d)] <= 0) { ok = false; break; } a[k++] = r.f0[(size_t) ((int) i + d)]; }
+                if (! ok) continue;
+                std::sort (a, a + 7); const double c = cents (r.f0[i], a[3]); sq += c * c; ++n;
+            }
+            if (medOut) *medOut = medianF0 (y, SR);
+            CHECK (finiteAll (y), "Glide / Pitch Tracking: finite");
+            return std::sqrt (sq / std::max (1, n));
+        };
+        auto base = [&] { return with ({ { pPitch, 3 }, { pVariation, 0 }, { pMatch, 0 }, { pSteady, 0 } }); };
+        double m0, m50, m100, mOff;
+        const double s0 = stats (base(), &m0), s50 = stats (with ({ { pGlide, 50 } }, base()), &m50), s100 = stats (with ({ { pGlide, 100 } }, base()), &m100), sOff = stats (with ({ { pTrack, 0 } }, base()), &mOff);
+        const double want = 130.0 * std::pow (2.0, 3.0 / 12.0);
+        printf ("11 Hz flutter of 5 %%: output flutter (cents RMS vs its 7-frame median) Glide 0 %.1f, 50 %.1f, 100 %.1f, Tracking off %.1f; median pitch %.1f / %.1f / %.1f / %.1f Hz (want %.1f)\n", s0, s50, s100, sOff, m0, m50, m100, mOff, want);
+        CHECK (s50 < 0.7 * s0 && s100 < s50, "Glide: more glide, less flutter (%.1f > %.1f > %.1f)", s0, s50, s100);
+        CHECK (sOff < 0.4 * s0, "Pitch Tracking off: the fast flutter is gone (%.1f against %.1f)", sOff, s0);
+        CHECK (std::abs (cents (m50, want)) < 40.0 && std::abs (cents (m100, want)) < 60.0 && std::abs (cents (mOff, want)) < 60.0, "Glide and Tracking off keep the pitch where Pitch put it");
+        // Glide 0 with tracking on is the old engine (bit for bit): the zero-parameter take equals itself with the new controls at their defaults
+        const Sig a = take1 (base(), sp), b = take1 (with ({ { pGlide, 0 }, { pTrack, 1 }, { pSibilance, 0 }, { pPlosive, 0 } }, base()), sp);
+        CHECK (a == b, "Glide 0, tracking on, Sibilance 0, Plosives 0: unchanged");
+        // live and takes both accept them
+        Multi lv = runLive (with ({ { pPitch, 3 }, { pGlide, 60 }, { pSibilance, -50 }, { pPlosive, -50 } }), Multi { sp });
+        bool fin = true; for (float v : lv[0]) if (! std::isfinite (v)) fin = false;
+        CHECK (fin, "live with Glide, Sibilance and Plosives: finite");
+    }
+
+    // Sibilance and Plosives: the S sounds and the T bursts move, the vowels do not
+    {
+        SpeechOpts so; so.seconds = 6.0; so.f0 = 120.0; so.seed = 5;
+        Truth tru; const Sig sp = makeSpeech (so, &tru);
+        auto segDb = [&] (const Sig& y, const std::vector<std::pair<int, int>>& segs, bool longOnes)
+        {
+            double e = 0; size_t n = 0;
+            for (auto& s : segs)
+            {
+                const bool isS = s.second - s.first > (int) (0.09 * SR);
+                if (isS != longOnes) continue;
+                // (the synthetic S sounds start and end on top of the vowels next to them, which are voiced grains: measure the middle of an S)
+                const int a = isS ? s.first + (s.second - s.first) * 3 / 10 : s.first, b = isS ? s.second - (s.second - s.first) * 3 / 10 : s.second;
+                for (int i = a; i < b && i < (int) y.size(); ++i) { e += (double) y[(size_t) i] * y[(size_t) i]; ++n; }
+            }
+            return 10.0 * std::log10 (e / std::max<size_t> (1, n) + 1e-20);
+        };
+        auto vowDb = [&] (const Sig& y)
+        {
+            double e = 0; size_t n = 0;
+            for (auto& s : tru.voiced) for (int i = s.first; i < s.second && i < (int) y.size(); ++i) { e += (double) y[(size_t) i] * y[(size_t) i]; ++n; }
+            return 10.0 * std::log10 (e / std::max<size_t> (1, n) + 1e-20);
+        };
+        auto nb = [&] { return with ({ { pVariation, 0 }, { pMatch, 0 }, { pSFollow, 25 } }); };
+        const Sig y0 = take1 (nb(), sp);
+        const double s0 = segDb (y0, tru.sib, true), t0 = segDb (y0, tru.sib, false), v0 = vowDb (y0);
+        auto dd = [&] (std::vector<float> p) { const Sig y = take1 (p, sp); return std::array<double, 3> { segDb (y, tru.sib, true) - s0, segDb (y, tru.sib, false) - t0, vowDb (y) - v0 }; };
+        const auto sibDn = dd (with ({ { pSibilance, -100 } }, nb())), sibUp = dd (with ({ { pSibilance, 100 } }, nb())), plDn = dd (with ({ { pPlosive, -100 } }, nb())), plUp = dd (with ({ { pPlosive, 100 } }, nb()));
+        printf ("S segments / T segments / vowels, change in dB: Sibilance -100 %+.1f %+.1f %+.1f; +100 %+.1f %+.1f %+.1f; Plosives -100 %+.1f %+.1f %+.1f; +100 %+.1f %+.1f %+.1f\n",
+                sibDn[0], sibDn[1], sibDn[2], sibUp[0], sibUp[1], sibUp[2], plDn[0], plDn[1], plDn[2], plUp[0], plUp[1], plUp[2]);
+        CHECK (sibDn[0] < -9.0 && sibDn[0] > -14.0, "Sibilance -100: the S sounds come down about 12 dB (%.1f)", sibDn[0]);
+        CHECK (sibUp[0] > 3.5 && sibUp[0] < 7.5, "Sibilance +100: the S sounds go up about 6 dB (%.1f)", sibUp[0]);
+        CHECK (std::abs (sibDn[2]) < 0.3 && std::abs (sibUp[2]) < 0.3 && std::abs (plDn[2]) < 0.3, "Sibilance and Plosives leave the vowels alone (%.2f %.2f %.2f dB)", sibDn[2], sibUp[2], plDn[2]);
+        CHECK (std::abs (plDn[0]) < 2.0, "Plosives -100 leaves the S sounds nearly alone (%.1f dB)", plDn[0]);
+        CHECK (plDn[1] < -3.0, "Plosives -100: the T bursts come down (%.1f dB)", plDn[1]);
+        CHECK (plUp[1] > 1.5, "Plosives +100: the T bursts go up (%.1f dB)", plUp[1]);
+        for (float v : { -100.0f, 100.0f }) CHECK (finiteAll (take1 (with ({ { pSibilance, v }, { pPlosive, v }, { pGlide, 100 }, { pTrack, 0 } }, nb()), sp)), "everything at an extreme: finite");
     }
     printf ("\n%d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;

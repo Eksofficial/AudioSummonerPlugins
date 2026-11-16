@@ -312,6 +312,9 @@ namespace mum
         bool match = true;
         float outputDb = 0, ceilingDb = -1;
         float steady = 0;                    // 0..1: how slowly the pitch marks may follow the detector
+        float glide = 0;                     // 0..1: how slowly the output pitch may move
+        bool trackOff = false;               // the output pitch follows only the slow mean of the voice
+        float sib = 0, plos = 0;             // -1..1: S sounds and plosive bursts, softer (-12 dB) or sharper (+6 dB)
     };
 
     inline TakeSettings takeSettings (const float* p, int take)
@@ -322,6 +325,9 @@ namespace mum
         s.breath = p[pBreath]; s.tone = p[pTone]; s.intonation = p[pIntonation];
         s.jitter = p[pJitter]; s.drift = p[pDrift]; s.sFollow = p[pSFollow];
         s.steady = std::clamp (p[pSteady], 0.0f, 100.0f) / 100.0f;
+        s.glide = std::clamp (p[pGlide], 0.0f, 100.0f) / 100.0f;
+        s.trackOff = p[pTrack] < 0.5f;
+        s.sib = std::clamp (p[pSibilance], -100.0f, 100.0f) / 100.0f; s.plos = std::clamp (p[pPlosive], -100.0f, 100.0f) / 100.0f;
         s.match = p[pMatch] >= 0.5f; s.outputDb = p[pOutput]; s.ceilingDb = p[pCeiling];
         const uint32_t sd = (uint32_t) std::clamp ((int) std::lround (p[pSeed]), 1, 9999);
         s.seed = mix32 (sd * 2654435761u + (uint32_t) s.index * 40503u + 12345u);
@@ -364,7 +370,8 @@ namespace mum
     inline bool isNeutral (const TakeSettings& s)
     {
         return s.pitchSt == 0.0f && s.formantPct == 0.0f && s.breath == 0.0f && s.tone == 0.0f
-            && s.intonation == 100.0f && s.jitter == 0.0f && s.drift == 0.0f;
+            && s.intonation == 100.0f && s.jitter == 0.0f && s.drift == 0.0f
+            && s.glide == 0.0f && ! s.trackOff && s.sib == 0.0f && s.plos == 0.0f;
     }
 
     // what a render measured (for the take cards)

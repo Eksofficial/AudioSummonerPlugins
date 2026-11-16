@@ -133,9 +133,14 @@ in both modes auditioned takes play on top (mono: centre, or L and R at
 | 15 | `ceiling` | Ceiling | -12..0 (0.1) | -1 | dB | presets leave it |
 | 16 | `liveTake` | Live Take | 0-16 | 0 | | 0 = the character; presets leave it |
 | 17 | `mode` | Mode | Takes, Live | Takes | | presets leave it |
+| 18 | `steady` | Pitch Steadiness | 0-100 | 50 | % | how slowly the pitch marks follow the detector; presets leave it |
+| 19 | `glide` | Glide | 0-100 | 0 | % | output pitch moves no faster than a one-pole of tau 5 ms + 450 ms x glide^1.5 (log period); 0 = exactly as before; presets leave it |
+| 20 | `track` | Pitch Tracking | on/off | on | | off: the output spacing follows only the slow mean (1 s) of the voice's period; presets leave it |
+| 21 | `sibilance` | Sibilance | -100..+100 | 0 | % | S / SH / F (unvoiced, over 35 % of the energy above 3 kHz): -12 dB at -100, +6 dB at +100; presets leave it |
+| 22 | `plosive` | Plosives | -100..+100 | 0 | % | a burst (an onset that dies away within 15 ms) and 25 ms after it, same scale; presets leave it |
 
 Help: `mum::help (i)`. Traits: `kCeilingParam = pCeiling`, `kKeepFirst =
-pLiveTake`, `kKeepLast = pMode`, `hasMemory = true`.
+pLiveTake`, `kKeepLast = pPlosive`, `hasMemory = true`.
 
 ## Takes and Variation
 
@@ -292,7 +297,7 @@ II THE VOICE (Breath, Tone, Intonation), III THE PACE (Rate, Jitter, Drift),
 IV THE CROWD (Takes, Variation, Seed, take cards), V THE S (S Follow, Match),
 VI THE OUTPUT (Mode, Live Take, Output, Ceiling).
 
-## Test results (`tests/t_mum.cpp`, 206 checks, all pass)
+## Test results (`tests/t_mum.cpp`; 225 checks, 3 old failures, see VERSIONS.md)
 
 Synthetic speech, 48 kHz: a -12 dB/oct harmonic source through a Klatt cascade
 (F1-F4 700 / 1220 / 2600 / 3500 Hz), 180-300 ms syllables, S (4.5-10 kHz noise,

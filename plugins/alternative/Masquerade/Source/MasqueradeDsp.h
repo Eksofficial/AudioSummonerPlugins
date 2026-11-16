@@ -397,6 +397,7 @@ namespace mum
             tr.reset();
             for (int c = 0; c < MaxCh; ++c) { std::fill (ring[c].begin(), ring[c].end(), 0.0); std::fill (ola[c].begin(), ola[c].end(), 0.0); }
             nIn = 0; floorT = 0; nLate = 0;
+            lgInit = false; lgMean = 0.0;
             ext = false;
             refInit = false; refLg = 0.0; corrSt = 0.0; lastR = 1.0;
             rng.seed (set.seed ^ 0xb5297a4du);
@@ -477,7 +478,7 @@ namespace mum
         }
 
     private:
-        struct OutMark { double s = 0, a = 0, tl = 0, tr = 0, r = 1; int64_t m = -1; bool voiced = false; };
+        struct OutMark { double s = 0, a = 0, tl = 0, tr = 0, ps = 0, r = 1; int64_t m = -1; bool voiced = false; };   // ps: the period the output spacing follows (tr, smoothed by Glide)
         struct Tab { int N = 0; Fft fft; std::vector<double> oct, toneV, toneU, soft, shape, breathS; };
 
         template <class Map>
@@ -496,7 +497,7 @@ namespace mum
             OutMark c;
             if (b.voiced)
             {
-                const double step = std::clamp (b.tr / b.r, (double) minStep, (double) Tm);
+                const double step = std::clamp (b.ps / b.r, (double) minStep, (double) Tm);
                 c.s = b.s + step; c.a = amap (c.s);
                 checkLate (c.a);
                 const int64_t k = tr.nearest (c.a);
@@ -527,6 +528,23 @@ namespace mum
         {
             const Tracker::Mark& m = tr.mark (k);
             c.voiced = true; c.m = k; c.a = (double) m.pos; c.tl = m.tl; c.tr = m.tr;
+            // the period the output spacing follows: the mark's own (Glide 0, tracking on: exactly as before),
+            // rounded off by Glide, or only the slow mean of the voice with tracking off
+            c.ps = m.tr;
+            if (set.trackOff || set.glide > 0.0f)
+            {
+                const double lr = std::log (std::max (1.0, (double) m.tr)), dt = std::max (0.0, (c.s - b.s) / sr);
+                if (set.trackOff)
+                {
+                    if (! lgInit) { lgMean = lr; lgInit = true; } else lgMean += (lr - lgMean) * (1.0 - std::exp (-dt / 1.0));
+                    c.ps = std::exp (lgMean);
+                }
+                else if (b.voiced && b.ps > 0.0)
+                {
+                    const double tau = 0.005 + 0.45 * std::pow ((double) set.glide, 1.5), lb = std::log (b.ps);
+                    c.ps = std::exp (lb + (lr - lb) * (1.0 - std::exp (-dt / tau)));
+                }
+            }
             // the pitch ratio: Pitch + Intonation + Drift
             double corr = 0.0;
             if (set.intonation != 100.0f)
@@ -564,6 +582,29 @@ namespace mum
 
         void olaAdd (int c, int64_t t, double v) { if (t >= floorT) ola[c][(size_t) (t & om)] += v; }
 
+        // Plosives: an onset that dies away within 15 ms (a burst; an S that starts and stays is not one) and the
+        // 25 ms after it; Sibilance: other unvoiced frames with most of their energy up high.
+        // -1 = -12 dB, +1 = +6 dB; anything else is as recorded. (Only frames up to 15 ms ahead are read, so a live
+        // insert and a render decide the same.)
+        double unvoicedGain (double a) const
+        {
+            const int64_t f = (int64_t) std::floor (a / tr.Ha);
+            bool burst = false;
+            for (int d = 0; d <= 5; ++d)
+                if (tr.frame (f - d).onset)
+                {
+                    const int64_t fo = f - d;
+                    const double peak = std::max (tr.frame (fo).levelDb, tr.frame (fo + 1).levelDb);
+                    burst = tr.frame (fo + 3).levelDb < peak - 3.0;
+                    break;
+                }
+            const Tracker::Frame& fr = tr.frame (f);
+            double v = 0.0;
+            if (burst) v = set.plos;
+            else if (fr.cls == fcUnvoiced && fr.hf >= 0.35f) v = set.sib;
+            return v == 0.0 ? 1.0 : sk::dbToLin (v < 0.0 ? 12.0 * v : 6.0 * v);
+        }
+
         void render (const OutMark& A, const OutMark& B, const OutMark& C)
         {
             const double DL = B.s - A.s, DR = C.s - B.s;
@@ -574,6 +615,7 @@ namespace mum
                 hL = std::min (DL, B.tl / Fr); hR = std::min (DR, B.tr / Fr);
                 g = std::clamp (std::sqrt ((DL + DR) / std::max (1e-9, hL + hR)), 1.0, 2.0);
             }
+            if (! B.voiced && (set.sib != 0.0f || set.plos != 0.0f)) g *= unvoicedGain (B.a);
             hL = std::max (hL, 1.0); hR = std::max (hR, 1.0);
             const int64_t t0 = (int64_t) std::ceil (B.s - hL), t1 = (int64_t) std::floor (B.s + hR);
             const int Lg = (int) std::min<int64_t> (t1 - t0 + 1, (int64_t) wv.size());
@@ -705,6 +747,7 @@ namespace mum
         Tracker tr;
         TakeSettings set;
         Wobble drift;
+        double lgMean = 0.0; bool lgInit = false;   // Pitch Tracking off: the slow mean of the voice's period (log)
         sk::Rng rng;
         int hU = 240, Tm = 960, minStep = 72, guardN = 192, Jmax = 576, Dc = 5000, look = 962;
         int cap = 0, cm = 0, ocap = 0, om = 0, nfMin = 1024, nfMax = 4096, lgMin = 10, nch = 1;

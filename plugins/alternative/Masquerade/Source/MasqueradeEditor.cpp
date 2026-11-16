@@ -1106,7 +1106,8 @@ namespace
             }
             case 1:   // THE PACE: syllables stretched or squeezed (vowels more than consonants), the pitch melody scaled
             {
-                const float rate = P[pRate], inton = P[pIntonation] / 100.0f;
+                const float rate = P[pRate], inton = P[pIntonation] / 100.0f * (P[pTrack] > 0.5f ? 1.0f : 0.15f);
+                const float glideAmt = P[pTrack] > 0.5f ? P[pGlide] / 100.0f : 0.0f;
                 const float vow[] = { 15.0f, 10.0f, 17.0f, 12.0f, 14.0f }, con[] = { 5.0f, 4.0f, 6.0f, 4.0f };
                 const float sv = 1.0f / rate, su = 1.0f + 0.3f * (sv - 1.0f);
                 float x0 = 8.0f, x1 = 8.0f;
@@ -1119,7 +1120,8 @@ namespace
                     const float w = vow[i] * sv;
                     g.setColour (gld);
                     g.fillRect (x1, 27.0f, std::min (w, 142.0f - x1), 8.0f);
-                    const float cy = 10.0f - melody[i] * inton * 4.5f;
+                    const float mv = melody[i] * (1.0f - 0.7f * glideAmt) + (i > 0 ? melody[i - 1] * 0.7f * glideAmt : 0.0f);   // Glide rounds the jumps off
+                    const float cy = 10.0f - mv * inton * 4.5f;
                     const float cx = x1 + w * 0.5f;
                     if (i == 0) mel.startNewSubPath (cx, cy); else mel.lineTo (cx, cy);
                     x0 += vow[i]; x1 += w;
@@ -1164,6 +1166,14 @@ namespace
                     const float top = 38.0f - 26.0f * (1.0f - 0.55f * (x - 8.0f) / 134.0f) * (0.4f + 0.6f * hsh (i, 5.0f));
                     g.setColour (teal.withAlpha (0.8f));
                     g.fillRect (x, std::max (6.0f, top), 1.4f, 1.4f);
+                }
+                if (P[pSibilance] != 0.0f || P[pPlosive] != 0.0f)   // S (hiss) and P (burst) marks, as tall as their setting
+                {
+                    const float sv = P[pSibilance] / 100.0f, pv = P[pPlosive] / 100.0f;
+                    g.setColour (teal);
+                    for (int i = 0; i < 6; ++i) g.fillRect (112.0f + 3.0f * (float) i, 20.0f - std::max (1.0f, 9.0f * (1.0f + 0.6f * sv)) * (0.5f + 0.5f * hsh (i, 7.0f)), 1.4f, std::max (1.0f, 9.0f * (1.0f + 0.6f * sv)) * (0.5f + 0.5f * hsh (i, 7.0f)));
+                    g.setColour (gld);
+                    g.fillRect (131.0f, 20.0f - std::max (1.0f, 10.0f * (1.0f + 0.6f * pv)), 4.0f, std::max (1.0f, 10.0f * (1.0f + 0.6f * pv)));
                 }
                 g.setColour (skc::line);
                 g.drawLine (8.0f, 38.5f, 142.0f, 38.5f, 1.0f);
@@ -1344,10 +1354,14 @@ MasqueradeEditor::MasqueradeEditor (MasqueradeProcessor& p)
     wideCard (0, "THE PACE", "speed and melody", art (1));
     dial (0, pRate, "Rate", 46);
     row (0, pIntonation);
+    row (0, pGlide, "Glide");
+    toggle (0, pTrack, "Track");
 
     wideCard (0, "THE BREATH", "air and colour", art (2));
     dial (0, pBreath, "Breath", 46);
     row (0, pTone);
+    row (0, pSibilance, "Sibilance");
+    row (0, pPlosive, "Plosives");
 
     wideCard (0, "THE WOBBLE", "what is never exact", art (3));
     dial (0, pJitter, "Jitter", 46);

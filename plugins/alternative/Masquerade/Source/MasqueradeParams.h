@@ -29,6 +29,9 @@ namespace mum
         // left alone by presets (kKeepFirst .. kKeepLast)
         pLiveTake, pMode,
         pSteady,                  // how steady the pitch marks are (also kept by presets)
+        pGlide,                   // how slowly the output pitch may move (kept by presets)
+        pTrack,                   // pitch tracking on / off (kept by presets)
+        pSibilance, pPlosive,     // S sounds and plosive bursts, softer or sharper (kept by presets)
         kNumParams
     };
 
@@ -100,6 +103,10 @@ namespace mum
         sk::cont   ("liveTake",  "Live Take",     0.0f, (float) kMaxTakes, 1.0f, 0.0f, 0, ""),
         sk::choice ("mode",      "Mode",          kModeNames, kModeTakes),
         sk::cont   ("steady",    "Pitch Steadiness", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("glide",     "Glide",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::toggle ("track",     "Pitch Tracking", true),
+        sk::cont   ("sibilance", "Sibilance",   -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("plosive",   "Plosives",    -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     // The parameter values a character writes (editor: one undo step).
@@ -192,6 +199,10 @@ namespace mum
             case pCeiling: return "A look-ahead limiter at the end: the output never goes above this.";
             case pLiveTake: return "Which take the live insert plays the character of: 0 is the character itself, 1 to 16 a take's offsets.";
             case pSteady: return "How steadily the voice's pitch is followed. 0 follows every flicker of the pitch detector (the old behaviour, which can warble); higher smooths how fast the pitch marks may change, 100 is rock steady (the melody still moves, just slowly). If a voice sounds wobbly or warbly, turn this up.";
+            case pGlide: return "Slows down how fast the pitch of the output can move. 0 follows the voice exactly (every quick jump in the pitch is heard); higher rounds off sudden pitch changes into glides, from about 20 ms at 10 % to almost half a second at 100 %. Turn it up when the pitch jumps unnaturally fast.";
+            case pTrack: return "Pitch tracking on or off. Off ignores the quick pitch movements altogether: the output pitch follows only the slow average of the voice (about a second), so there is no fast tracking left to sound wrong. Intonation and Drift still work on top; the voice sounds flatter.";
+            case pSibilance: return "The S, SH and F sounds, softer (down to -12 dB) or sharper (up to +6 dB). Below 0 is a de-esser; 0 leaves them as recorded.";
+            case pPlosive: return "The plosive bursts of P, T, K and B, softer (down to -12 dB) or harder (up to +6 dB). Below 0 takes the pop out; 0 leaves them as recorded.";
             case pMode: return "Takes: the plugin plays the takes you audition (the track is only used to record a line). Live: the character is applied to the track as it plays (latency about 56 ms, reported to the host); takes you audition play on top.";
             default: return "";
         }
