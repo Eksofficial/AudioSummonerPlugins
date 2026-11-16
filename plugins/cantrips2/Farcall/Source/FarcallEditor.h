@@ -26,7 +26,7 @@ public:
     void mouseMove (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
 
-    bool isInterestedInFileDrag (const juce::StringArray& files) override { return sk::render::hasAudio (files); }
+    bool isInterestedInFileDrag (const juce::StringArray& files) override { return sk::rite::wantsAudio (files); }
     void fileDragEnter (const juce::StringArray&, int, int) override { dropping = true; repaint(); }
     void fileDragExit (const juce::StringArray&) override { dropping = false; repaint(); }
     void filesDropped (const juce::StringArray& files, int, int) override;

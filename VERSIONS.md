@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.13.1 | Grindstone | 1.5.3 |
 | | | Tongues | 1.5.4 |
 | | | Ouroboros | 1.7.1 |
-| | | Farcall | 1.9.0 |
+| | | Farcall | 2.0.0 |
 | | | Penrose | 1.4.3 |
 | | | Changeling | 1.5.3 |
 | | | Wayfarer | 1.4.1 |
@@ -72,6 +72,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Farcall 2.0.0: Crypt folded in (materials, an opening, jittered reflections) and a new window (2026-11-16; engine tested offline, editor syntax-checked only, not built or auditioned)
+- **New parameters at the end of the table** (old sessions and presets load unchanged; ids `material`, `opening`, `jitter`): **Material** (Off, Stone, Iron, Oak, Flesh, Mist, Stained Glass), **Opening** (0-100 %), **Jitter** (0-100 %). Ported to plain C++ from the Gemini Crypt draft (its JUCE code and UI are not used): per material a mass-law low-pass pair, three modal rings that loud hits shake up to 7.5 dB, a 240 Hz low/mid split with a squashed low band, an edge-diffraction path (lower corner, grazing high shelf) and a Woodworth ITD from the pan; Opening is a pinhole high-pass leak plus a slit-whistle band-pass; Jitter is 12 seeded early-reflection taps (timing nudged up to 3 ms) into the place. All three are opt-in: with Material Off, Opening 0 and Jitter 0 the engine path is the 1.9 one.
+- **8 new presets** (37 in all): Dungeon Wall, Iron Portcullis, Oak Door Ajar, Through the Hide, Eldritch Veil, Cathedral Window, Keyhole Whistle, Crack in the Stone. The first 29 are unchanged.
+- **New editor**: the wide Hand (frame 3, 900 x 624, Book II): a plate (Space, Motion + GO, Haunted, Barrier, Material lists; your sound card; PLAY / LOAD / FORGET; DRAG THE SET; the field with a draggable bell) over three cards: I WHERE, II WHAT'S BETWEEN, III WHAT HEARS IT, each with a picture that follows its settings; the gear opens Closest, Doppler, Ground, Scatter, Match levels, Output, Ceiling, headphones, LFE, Lock Randomness. The ritual circle (SkRite Stage/Editor) is gone from Farcall; the take renderer, DRAG THE SET and the sound box (SkRiteSound.h) are kept.
+- Offline: `tests/t_fcl_compat.cpp` (the 29 old presets render bit-identical to 1.9: checksums match), `tests/t_fcl_material.cpp` (every Material at Amount 20/60/100 lands within -3.2 and +1.3 dB of Open at the same distance; no NaN; the Opening lets more through, also with Material Off; same seed = same reflections, another seed differs, Jitter 0 adds nothing; switching Material and Amount while playing is stable; worst CPU 9.5% of a core with material + opening + jitter + haunted, default 2.5%); the five older Farcall tests still pass.
 
 ### Reaver 1.0.0: new melee swing designer, an effect only (2026-11-16; engine tested offline, editor syntax-checked only, not built or auditioned)
 - New kit plugin (`plugins/cantrips3/Reaver`, a Rite; VST3 categories Spatial, Modulation; docs in `docs/REAVER.md`). From Specter in the Gemini bundle, with its rule kept and tightened: it only processes the input (summed to mono) and generates nothing, no synth, no noise. Your sound flies a cubic Bezier through four draggable nodes round the listener (or an orbit for the Flail): true Doppler from a Hermite-read delay, Woodworth interaural delay, head shadow and level difference, a 3-band split (weight under 180 Hz that swells as it comes close, edge over 2.2 kHz that opens with speed), a four-stage all-pass whip chirp, a speed-swept bright band, Kinetic (loudness follows speed), Suction (a swell before the hit) and Gap (a raised-cosine hole before the hit). Swings: Cleaver, Rapier, Polearm (two passes), Flail (orbit with flutter), Riser. Triggers: Loop (tempo sync locks to song position, Rest), On Hit (a transient in the input starts one swing; Holdoff), Scrub (Position). Latency 0. 14 presets.

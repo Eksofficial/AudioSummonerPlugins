@@ -3,15 +3,21 @@
 #include <cmath>
 
 using namespace fcl;
-using sk::rite::kPi;
-using sk::rite::kTwoPi;
+
+// Farcall 2.0: the wide Hand (frame 3, "The Three Dials"): a plate over three cards, WHERE, WHAT'S BETWEEN, WHAT HEARS IT.
+// Syntax-checked only (no JUCE here); not seen in a build yet.
 
 namespace
 {
+    constexpr float kPi = juce::MathConstants<float>::pi;
+
     void farcallPalette()
     {
+        // Grimoire only (kit plugins have no Classic): pale glacier blue on a cold slate ground, old gold for the second colour
+        skc::grimoireAccent() = { juce::Colour (0xff6fc0d8), juce::Colour (0xffd9f1f7), juce::Colour (0xffd9b26a), juce::Colour (0xff112029) };
+        // the rite chip (DRAG THE SET) reads this palette
         auto& P = sk::rite::pal();
-        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
+        P.bg = grimoire::col::bg;
         P.panel = juce::Colour (0xff111a20);
         P.line = juce::Colour (0xff2c3e49);
         P.ink = juce::Colour (0xffe8eef0);
@@ -21,294 +27,260 @@ namespace
         P.glow = juce::Colour (0xff7ad0ea);
     }
 
-    // the little bell beside the title
-    void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+    juce::Font captionFont() { return (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.1f); }
+
+    // each material has a colour (the slab is drawn in it)
+    juce::Colour materialColour (int m)
     {
-        juce::Path b;
-        b.startNewSubPath (r.getX(), r.getBottom() - 2.0f);
-        b.quadraticTo (r.getX() + 1.0f, r.getY() + 4.0f, r.getCentreX(), r.getY() + 1.0f);
-        b.quadraticTo (r.getRight() - 1.0f, r.getY() + 4.0f, r.getRight(), r.getBottom() - 2.0f);
-        b.closeSubPath();
-        g.setColour (c);
-        g.fillPath (b);
-        g.fillEllipse (r.getCentreX() - 2.0f, r.getBottom() - 3.5f, 4.0f, 4.0f);
+        static const juce::uint32 c[7] = { 0xff8a9ea8, 0xff9aa0ab, 0xff8fa4bd, 0xffb5834a, 0xffc4606a, 0xffc6d2e2, 0xff7fd6e8 };
+        return juce::Colour (c[juce::jlimit (0, 6, m)]);
+    }
+    juce::Colour barrierColour (int b)
+    {
+        static const juce::uint32 c[6] = { 0xff8a9ea8, 0xffb09a76, 0xff8aa0b4, 0xff4aa3d6, 0xff7fd6e8, 0xffc59a5a };
+        return juce::Colour (c[juce::jlimit (0, 5, b)]);
     }
 
-    const char* const kAbout =
-        "Farcall puts any sound somewhere else: far away, in the next room, around a corner, or under water.\n\n"
-        "Distance (drag the bell out on the field, or the ring) is a share of the Range in metres. With distance the sound gets quieter, the air eats "
-        "the highs (Air), and the place takes over from the direct sound (Room; Space is what kind of place: an open field, a forest, a canyon with echoes, "
-        "a hall, a cave).\n\n"
-        "Barrier puts something in the way: a Wall (dull, quieter, a muffled room), a Corner (only the bent sound arrives: dull, off to one side, with "
-        "reflections and more of the place), Water (very dark, a slow wobble, a low resonance), Glass (a window: the lows are lost, the thin highs ring) or a Pipe (hollow and tinny, with a metallic ring). Amount is how thick, how tight, how deep. The barrier fades "
-        "in and out, so the dials can be automated.\n\n"
-        "It works live on the track, and you can drop a file on the field to hear it through the place (PLAY SOUND in the settings plays it again). GO sends the sound along a path: Approach, Recede or Pass By (the Motion dial), from where the Distance dial is, at the Speed you set, with true Doppler and a pan that sweeps on a pass; Closest is how near it gets. Automate Go to start it at a set point. Haunted (a dial on the ring) adds a haunted place to the sound: a crypt, a cathedral, a cave, a flooded tunnel, catacombs or an abyss, with echoes, whispers, a presence and an optional bed of weather. "
-        "In the background it renders the sound Near, Mid, Far, through a Wall, around a Corner and under Water, plus the dial as it is now. "
-        "With Match levels (in the settings) every take comes out at the loudness of the original, so your game engine does the fading with its own curve. "
-        "Drag the set out of the chip into your DAW or your game's project.";
-}
+    using PV = std::function<float (int)>;
 
-juce::AudioProcessorEditor* FarcallTraits::createEditor (sk::SkProcessorBase& p)
-{
-    farcallPalette();
-    return sk::rite::makeEditor<FarcallEditor> (static_cast<FarcallProcessor&> (p));
-}
-
-//==============================================================================
-FarcallStage::FarcallStage (FarcallProcessor& p) : Stage (p), typed (p) {}
-
-void FarcallStage::filesDropped (const juce::StringArray& files, int, int)
-{
-    dropping = false;
-    for (auto& f : files)
-        if (sk::render::isAudioFile (f)) { if (onFile) onFile (juce::File (f)); return; }
-}
-
-// the bell stands up and to the right of you; it moves out along that line
-juce::Point<float> FarcallStage::sourcePos (float distPct) const
-{
-    const float u = std::pow (juce::jlimit (0.0f, 1.0f, distPct * 0.01f), 0.7f);
-    return sk::rite::onCircle (centre(), 62.0f + 82.0f * u, 0.4f);   // clear of the Range label at the far end
-}
-
-void FarcallStage::update (float dt)
-{
-    if (typed.copyView (view)) haveView = true;
-    levelSm += (view.level - levelSm) * 0.3f;
-    wetSm += (view.wet - wetSm) * 0.2f;
-    wallSm += (view.wall - wallSm) * 0.2f;
-    cornerSm += (view.corner - cornerSm) * 0.2f;
-    glassSm += (view.glass - glassSm) * 0.2f;
-    pipeSm += (view.pipe - pipeSm) * 0.2f;
-    waterSm += (view.water - waterSm) * 0.2f;
-    cutSm += (juce::jlimit (0.0f, 1.0f, std::log (juce::jmax (200.0f, view.cutoff) / 200.0f) / std::log (100.0f)) - cutSm) * 0.2f;
-    hitSm = juce::jmax (hitSm * 0.9f, view.in);
-    waveT += dt;
-    // a new ring leaves the bell now and then, more often when it is sounding
-    if (waveT > 0.45f - 0.3f * view.in && view.in > 0.02f) { waveT = 0.0f; waves.push_back (0.0f); }
-    for (auto& w : waves) w += dt * 0.55f;
-    waves.erase (std::remove_if (waves.begin(), waves.end(), [] (float w) { return w > 1.0f; }), waves.end());
-}
-
-void FarcallStage::draw (juce::Graphics& g)
-{
-    using namespace sk::rite;
-    const auto& P = pal();
-    const auto c = centre();
-    const float t = (float) time;
-    const float dpct = param (pDistance);
-    const auto src = sourcePos (dpct);
-    const auto toL = juce::Point<float> (c.x - src.x, c.y - src.y);
-    const float len = juce::jmax (1.0f, std::hypot (toL.x, toL.y));
-    const juce::Point<float> dir (toL.x / len, toL.y / len), nrm (-dir.y, dir.x);
-
-    // distance rings, with the metres on them
-    for (float f : { 0.25f, 0.5f, 1.0f })
+    // a small gold caption on the plate: paints text, takes no clicks
+    class Caption : public juce::Component
     {
-        const float r = 62.0f + 82.0f * std::pow (f, 0.7f);
-        const float ly = f == 0.5f ? c.y - r + 1.0f : c.y + r - 11.0f;   // the middle ring's label goes on top, clear of the readout
-        g.setColour (P.line.withAlpha (0.4f));
-        g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 0.8f);
-        g.setColour (P.dim.withAlpha (0.55f));
-        g.setFont (mono (9.0f));
-        g.drawText (juce::String (juce::roundToInt (f * param (pRange))) + " m", juce::Rectangle<float> (c.x - 30.0f, ly, 60.0f, 11.0f), juce::Justification::centred, false);
-    }
-
-    // the place: rings round you, stronger the more of the room you hear
-    for (int i = 0; i < 3; ++i)
-    {
-        const float r = 34.0f + 30.0f * (float) i + 4.0f * std::sin (t * 0.8f + (float) i);
-        arc (g, c, r, 0.0f, kTwoPi, P.accent.withAlpha (juce::jlimit (0.0f, 0.5f, wetSm * (0.5f - 0.12f * (float) i))), 3.0f);
-    }
-
-    // water: wavy lines across the whole field
-    if (waterSm > 0.02f)
-    {
-        for (int k = 0; k < 9; ++k)
+    public:
+        explicit Caption (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override
         {
-            juce::Path p;
-            const float y0 = c.y - 160.0f + 40.0f * (float) k;
-            for (int x = -170; x <= 170; x += 10)
+            g.setColour (skc::brass);
+            g.setFont (captionFont());
+            g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
+        }
+    private:
+        juce::String text;
+    };
+
+    class GearButton : public juce::Button
+    {
+    public:
+        GearButton() : juce::Button ("extras") {}
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto b = getLocalBounds().toFloat().reduced (3.0f);
+            const auto c = b.getCentre();
+            const float r = b.getWidth() * 0.5f;
+            g.setColour (down || over ? skc::text : skc::brass);
+            for (int i = 0; i < 8; ++i)
             {
-                const float yy = y0 + 4.0f * std::sin ((float) x * 0.045f + t * 0.9f + (float) k);
-                if (x == -170) p.startNewSubPath (c.x + (float) x, yy); else p.lineTo (c.x + (float) x, yy);
+                const float a = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
+                g.drawLine (c.x + std::cos (a) * r * 0.7f, c.y + std::sin (a) * r * 0.7f, c.x + std::cos (a) * r, c.y + std::sin (a) * r, 2.2f);
             }
-            g.setColour (juce::Colour (0xff3a9ec0).withAlpha (0.28f * waterSm));
-            g.strokePath (p, juce::PathStrokeType (1.2f));
+            g.drawEllipse (c.x - r * 0.68f, c.y - r * 0.68f, r * 1.36f, r * 1.36f, 1.4f);
+            g.drawEllipse (c.x - r * 0.26f, c.y - r * 0.26f, r * 0.52f, r * 0.52f, 1.2f);
         }
-    }
+    };
 
-    // the waves travelling from the bell to you: they blur and darken as the highs go
-    const float soft = 1.0f - cutSm;
-    for (float w : waves)
+    // the rest of the old window: closeness, doppler, ground, scatter, levels, output, ceiling, headphones, lfe, lock
+    class ExtrasPanel : public juce::Component, private juce::Timer
     {
-        const juce::Point<float> pt (src.x + (c.x - src.x) * w, src.y + (c.y - src.y) * w);
-        const float r = 6.0f + 26.0f * w;
-        const float a = (1.0f - w) * (0.4f + 0.5f * levelSm) * (1.0f - 0.55f * wallSm);
-        g.setColour (P.accent.withAlpha (juce::jlimit (0.0f, 1.0f, a * 0.25f * (1.0f + 3.0f * soft))));
-        g.drawEllipse (pt.x - r, pt.y - r, r * 2.0f, r * 2.0f, 4.0f + 6.0f * soft);
-        g.setColour (P.accent2.withAlpha (juce::jlimit (0.0f, 1.0f, a * (1.0f - soft))));
-        g.drawEllipse (pt.x - r, pt.y - r, r * 2.0f, r * 2.0f, 1.0f);
-    }
-
-    // barriers stand on the line between you, never on top of you: at least 40 px out, and short of the bell
-    const float away = juce::jlimit (40.0f, juce::jmax (40.0f, len - 14.0f), len * 0.55f);
-    const juce::Point<float> bm (c.x + (src.x - c.x) * (away / len), c.y + (src.y - c.y) * (away / len));
-
-    // the wall, across the line between you
-    if (wallSm > 0.02f)
-    {
-        const juce::Point<float> m = bm;
-        const float th = 5.0f + 10.0f * param (pAmount) * 0.01f;
-        juce::Path wp;
-        wp.addRectangle (-th * 0.5f, -46.0f, th, 92.0f);
-        wp.applyTransform (juce::AffineTransform::rotation (std::atan2 (dir.y, dir.x), 0.0f, 0.0f).translated (m.x, m.y));
-        g.setColour (juce::Colour (0xff2a2622).withAlpha (wallSm));
-        g.fillPath (wp);
-        g.setColour (P.dim.withAlpha (0.7f * wallSm));
-        g.strokePath (wp, juce::PathStrokeType (1.0f));
-    }
-    // the corner: an L, and the way the sound bends round it
-    if (cornerSm > 0.02f)
-    {
-        // the corner stands well out from you and short of the bell, with short arms
-        const float cAway = juce::jlimit (34.0f, juce::jmax (34.0f, len - 34.0f), len * 0.5f);
-        const juce::Point<float> m (c.x + (src.x - c.x) * (cAway / len), c.y + (src.y - c.y) * (cAway / len));
-        const float armSrc = juce::jlimit (8.0f, 26.0f, len - cAway - 22.0f);
-        const juce::Point<float> a1 (m.x - nrm.x * 38.0f, m.y - nrm.y * 38.0f), a2 (m.x + nrm.x * 4.0f, m.y + nrm.y * 4.0f);
-        const juce::Point<float> a3 (a2.x - dir.x * armSrc, a2.y - dir.y * armSrc);
-        juce::Path wp;
-        wp.startNewSubPath (a1); wp.lineTo (a2); wp.lineTo (a3);
-        g.setColour (juce::Colour (0xff2a2622).withAlpha (cornerSm));
-        g.strokePath (wp, juce::PathStrokeType (9.0f, juce::PathStrokeType::mitered));
-        g.setColour (P.dim.withAlpha (0.7f * cornerSm));
-        g.strokePath (wp, juce::PathStrokeType (1.0f));
-        // where the sound arrives from, at its strongest: the bent sound comes from the corner's edge, so the line
-        // runs from you to that edge (brighter and thicker with the level), and only faintly on to the bell
-        const float strong = juce::jlimit (0.0f, 1.0f, 0.45f + 0.8f * levelSm);
-        const float dl = juce::jmax (1.0f, std::hypot (a2.x - c.x, a2.y - c.y));
-        const juce::Point<float> from (c.x + (a2.x - c.x) * (16.0f / dl), c.y + (a2.y - c.y) * (16.0f / dl));
-        g.setColour (P.dim.withAlpha (0.3f * cornerSm));
-        g.drawLine (a2.x, a2.y, src.x, src.y, 1.0f);
-        glow (g, a2, 14.0f, P.glow, 0.5f * strong * cornerSm);
-        g.setColour (P.accent.withAlpha (strong * cornerSm));
-        g.drawLine (from.x, from.y, a2.x, a2.y, 1.5f + 1.5f * levelSm);
-        g.setColour (P.accent2.withAlpha (cornerSm));
-        g.fillEllipse (a2.x - 3.5f, a2.y - 3.5f, 7.0f, 7.0f);
-    }
-
-    // glass: a thin pane with a slanting shine
-    if (glassSm > 0.02f)
-    {
-        juce::Path gp;
-        gp.addRoundedRectangle (-2.5f, -40.0f, 5.0f, 80.0f, 1.5f);
-        gp.applyTransform (juce::AffineTransform::rotation (std::atan2 (dir.y, dir.x)).translated (bm.x, bm.y));
-        g.setColour (juce::Colour (0xff8fd0e0).withAlpha (0.22f * glassSm));
-        g.fillPath (gp);
-        g.setColour (juce::Colour (0xffc8ecf4).withAlpha (0.8f * glassSm));
-        g.strokePath (gp, juce::PathStrokeType (1.0f));
-        const juce::Point<float> s1 (bm.x + nrm.x * -26.0f - dir.x * 7.0f, bm.y + nrm.y * -26.0f - dir.y * 7.0f), s2 (bm.x + nrm.x * -8.0f + dir.x * 7.0f, bm.y + nrm.y * -8.0f + dir.y * 7.0f);
-        g.setColour (juce::Colour (0xffffffff).withAlpha (0.7f * glassSm));
-        g.drawLine (s1.x, s1.y, s2.x, s2.y, 1.4f);
-    }
-    // a pipe: a tube round the way the sound travels
-    if (pipeSm > 0.02f)
-    {
-        const float a0 = 24.0f, a1 = juce::jmax (a0 + 10.0f, len - 14.0f);
-        for (int side = -1; side <= 1; side += 2)
+    public:
+        explicit ExtrasPanel (FarcallProcessor& p)
+            : proc (p), closest (p, pClosest, "Closest"), doppler (p, pDoppler, "Doppler"), ground (p, pGround, "Ground"), scatter (p, pScatter, "Scatter"),
+              match (p, pMatch, "Match levels (renders)"), output (p, pOutput, "Output"), ceiling (p, pCeiling, "Ceiling"),
+              phones (p, p.headphonesParam(), "Headphones (Binaural)"), lfe (p, p.lfeParam(), "LFE Send"),
+              lock (p, p.lockParam(), "Lock Randomness (repeatable)")
         {
-            const juce::Point<float> p0 (c.x - dir.x * a0 + nrm.x * 9.0f * (float) side, c.y - dir.y * a0 + nrm.y * 9.0f * (float) side);
-            const juce::Point<float> p1 (c.x - dir.x * a1 + nrm.x * 9.0f * (float) side, c.y - dir.y * a1 + nrm.y * 9.0f * (float) side);
-            g.setColour (juce::Colour (0xff6c7480).withAlpha (0.85f * pipeSm));
-            g.drawLine (p0.x, p0.y, p1.x, p1.y, 2.2f);
+            for (juce::Component* c : all()) addAndMakeVisible (c);
+            setSize (340, 10 + 26 * 10 + 10);
+            timerCallback();
+            startTimerHz (5);
         }
-        for (float f = a0; f <= a1; f += 22.0f)
+        void resized() override
         {
-            const juce::Point<float> q (c.x + dir.x * -f, c.y + dir.y * -f);
-            g.setColour (juce::Colour (0xff9aa4b2).withAlpha (0.8f * pipeSm));
-            g.drawLine (q.x - nrm.x * 10.0f, q.y - nrm.y * 10.0f, q.x + nrm.x * 10.0f, q.y + nrm.y * 10.0f, 1.6f);
+            int y = 10;
+            for (juce::Component* c : all()) { c->setBounds (10, y, getWidth() - 20, 22); y += 26; }
         }
-    }
+        void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
 
-    // the bell
+    private:
+        std::array<juce::Component*, 10> all() { return { &closest, &doppler, &ground, &scatter, &match, &output, &ceiling, &phones, &lfe, &lock }; }
+        void timerCallback() override
+        {
+            const bool surround = proc.getOutputMode() >= 2;
+            lfe.setDimmed (! surround, "5.1 / 7.1 only");
+            phones.setAlpha (surround ? 0.4f : 1.0f);
+            phones.setInterceptsMouseClicks (! surround, ! surround);
+        }
+        FarcallProcessor& proc;
+        sk::ui::Row closest, doppler, ground, scatter;
+        sk::ui::ToggleRow match;
+        sk::ui::Row output, ceiling;
+        sk::ui::ToggleRow phones;
+        sk::ui::Row lfe;
+        sk::ui::ToggleRow lock;
+    };
+
+    //==========================================================================
+    // card I, WHERE: you on the left, the bell out on the ground, the way it travels
+    void artWhere (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
     {
-        const float s = 1.0f + 0.25f * hitSm;
-        glow (g, src, 22.0f * s, P.glow, 0.15f + 0.55f * hitSm);
-        juce::Path b;
-        b.startNewSubPath (src.x - 7.0f * s, src.y + 6.0f * s);
-        b.quadraticTo (src.x - 7.0f * s, src.y - 8.0f * s, src.x, src.y - 9.0f * s);
-        b.quadraticTo (src.x + 7.0f * s, src.y - 8.0f * s, src.x + 7.0f * s, src.y + 6.0f * s);
-        b.closeSubPath();
-        g.setColour (P.accent2.withAlpha (0.92f));
-        g.fillPath (b);
-        g.setColour (P.bg);
-        g.fillEllipse (src.x - 1.8f, src.y + 6.0f * s - 1.5f, 3.6f, 3.6f);
+        const float u = juce::jlimit (0.0f, 1.0f, pv (pDistance) * 0.01f);
+        const float gy = r.getBottom() - 14.0f, x0 = r.getX() + 18.0f, x1 = r.getRight() - 18.0f;
+        const float bx = x0 + 22.0f + (x1 - x0 - 30.0f) * std::pow (u, 0.7f);
+        g.setColour (skc::border);
+        g.drawLine (r.getX() + 6.0f, gy, r.getRight() - 6.0f, gy, 1.0f);
+        for (int i = 1; i <= 4; ++i)   // distance ticks
+            g.fillRect (x0 + 22.0f + (x1 - x0 - 30.0f) * (float) i / 4.0f, gy - 3.0f, 1.0f, 6.0f);
+        // you
+        juce::Path me; me.addTriangle (x0 - 6.0f, gy, x0 + 6.0f, gy, x0, gy - 14.0f);
+        g.setColour (skc::text); g.fillPath (me);
+        // rings from the bell to you
+        const float lv = v != nullptr ? juce::jlimit (0.0f, 1.0f, v->level) : 0.0f;
+        for (int i = 0; i < 3; ++i)
+        {
+            const float f = (float) (i + 1) / 3.0f, rr = (bx - x0) * f * 0.5f;
+            g.setColour (skc::brass.withAlpha ((0.14f + 0.3f * lv) * (1.0f - 0.25f * (float) i)));
+            g.drawEllipse (bx - rr * 1.6f - 2.0f, gy - rr * 1.2f, rr * 3.2f, rr * 2.4f, 1.0f);
+        }
+        // the bell
+        juce::Path b; b.startNewSubPath (bx - 7.0f, gy - 1.0f); b.quadraticTo (bx - 6.0f, gy - 15.0f, bx, gy - 17.0f); b.quadraticTo (bx + 6.0f, gy - 15.0f, bx + 7.0f, gy - 1.0f); b.closeSubPath();
+        g.setColour (skc::spark); g.fillPath (b);
+        g.fillEllipse (bx - 2.0f, gy - 3.0f, 4.0f, 4.0f);
+        // the way it goes
+        const int mo = juce::jlimit (0, 3, juce::roundToInt (pv (pMotion)));
+        g.setColour (skc::alert.withAlpha (mo == 0 ? 0.0f : 0.8f));
+        auto arrow = [&] (float a, float b2) { g.drawArrow (juce::Line<float> (a, gy - 26.0f, b2, gy - 26.0f), 1.4f, 7.0f, 6.0f); };
+        if (mo == 1) arrow (bx, x0 + 14.0f);
+        else if (mo == 2) arrow (bx, x1 - 4.0f);
+        else if (mo == 3) { arrow (x1 - 4.0f, x0 + 14.0f); }
+        if (v != nullptr && v->moving)
+        {
+            const float pu = v->motionU;
+            const float px = mo == 1 ? bx + (x0 + 22.0f - bx) * pu : mo == 2 ? bx + (x1 - bx) * pu : x1 + (x0 - x1) * pu;
+            g.setColour (skc::alert); g.fillEllipse (px - 3.0f, gy - 29.0f, 6.0f, 6.0f);
+        }
+        g.setColour (skc::dim);
+        g.setFont (skc::sans (10.5f, true));
+        const float m = v != nullptr ? v->metres : pv (pDistance) * 0.01f * pv (pRange);
+        g.drawText (juce::String (m < 10.0f ? juce::String (m, 1) : juce::String (juce::roundToInt (m))) + " m",
+                    juce::Rectangle<float> (r.getRight() - 64.0f, r.getY() + 2.0f, 60.0f, 14.0f), juce::Justification::centredRight, false);
     }
 
-    // you
+    // card II, WHAT'S BETWEEN: a section of the wall, three ways the sound gets to you
+    void artBetween (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
     {
-        glow (g, c, 26.0f, P.glow, 0.2f + 0.4f * levelSm);
-        g.setColour (P.bg);
-        g.fillEllipse (c.x - 9.0f, c.y - 9.0f, 18.0f, 18.0f);
-        g.setColour (P.accent2.withAlpha (0.9f));
-        g.drawEllipse (c.x - 7.0f, c.y - 7.0f, 14.0f, 14.0f, 1.4f);
-        g.fillEllipse (c.x - 2.0f, c.y - 2.0f, 4.0f, 4.0f);
+        const int mat = juce::jlimit (0, 6, juce::roundToInt (pv (pMaterial))), bar = juce::jlimit (0, 5, juce::roundToInt (pv (pBarrier)));
+        const float amt = juce::jlimit (0.0f, 1.0f, pv (pAmount) * 0.01f), op = juce::jlimit (0.0f, 1.0f, pv (pOpening) * 0.01f);
+        const bool slab = mat > 0 || bar > 0;
+        const auto col = mat > 0 ? materialColour (mat) : barrierColour (bar);
+        const float cx = r.getCentreX(), top = r.getY() + 6.0f, bot = r.getBottom() - 6.0f, mid = (top + bot) * 0.5f;
+        const float w = 6.0f + 24.0f * amt;
+        const float ex = r.getX() + 16.0f, sx = r.getRight() - 16.0f;
+        // you and the sound
+        g.setColour (skc::text); g.fillEllipse (ex - 4.0f, mid - 4.0f, 8.0f, 8.0f);
+        g.setColour (skc::spark); g.fillEllipse (sx - 4.0f, mid - 4.0f, 8.0f, 8.0f);
+        // the three paths: through, over the edge, through the gap
+        const float pB = juce::jlimit (0.0f, 1.0f, juce::jmax (v != nullptr ? v->pathB : 0.0f, slab ? 0.75f - 0.55f * amt : 0.0f) * (slab ? 1.0f : 0.0f));
+        const float pA = juce::jlimit (0.0f, 1.0f, juce::jmax (v != nullptr ? v->pathA : 0.0f, (slab && bar == 2 ? 0.7f : 0.0f)));
+        const float pC = juce::jlimit (0.0f, 1.0f, juce::jmax (v != nullptr ? v->pathC : 0.0f, op * 0.9f));
+        if (! slab) { g.setColour (skc::brass.withAlpha (0.75f)); g.drawLine (ex + 6.0f, mid, sx - 6.0f, mid, 1.4f); }
+        if (slab)
+        {
+            // the slab
+            const auto s = juce::Rectangle<float> (cx - w * 0.5f, top, w, bot - top);
+            g.setColour (col.withAlpha (mat == 5 ? 0.35f : 0.8f)); g.fillRect (s);
+            g.setColour (col.brighter (0.4f).withAlpha (0.5f));
+            for (float y = top + 6.0f; y < bot; y += 9.0f) g.drawLine (s.getX() + 2.0f, y, s.getRight() - 2.0f, y - 3.0f, 1.0f);   // the grain
+            g.setColour (col.brighter (0.6f)); g.drawRect (s, 1.0f);
+            if (op > 0.0f)   // the gap
+            {
+                const float gh = 3.0f + 14.0f * op, gy = top + (bot - top) * 0.62f;
+                g.setColour (skc::bg); g.fillRect (cx - w * 0.5f - 1.0f, gy - gh * 0.5f, w + 2.0f, gh);
+                g.setColour (skc::alert.withAlpha (0.4f + 0.6f * pC));
+                g.drawLine (cx - w * 0.5f - 1.0f, gy - gh * 0.5f, cx + w * 0.5f + 1.0f, gy - gh * 0.5f, 1.0f);
+                g.drawLine (cx - w * 0.5f - 1.0f, gy + gh * 0.5f, cx + w * 0.5f + 1.0f, gy + gh * 0.5f, 1.0f);
+                // C: through the gap, a whistle
+                juce::Path c; c.startNewSubPath (sx - 5.0f, mid); c.quadraticTo (cx + w, gy, cx, gy); c.quadraticTo (cx - w, gy, ex + 5.0f, mid);
+                g.setColour (skc::alert.withAlpha (0.25f + 0.7f * pC)); g.strokePath (c, juce::PathStrokeType (1.4f));
+                g.setFont (skc::sans (9.0f, true));
+                g.drawText ("~", juce::Rectangle<float> (cx - 8.0f, gy - 20.0f, 16.0f, 12.0f), juce::Justification::centred, false);
+            }
+            // B: straight through the mass, the waves grow weaker
+            juce::Path b; b.startNewSubPath (sx - 5.0f, mid);
+            for (float x = sx - 5.0f; x > ex + 5.0f; x -= 3.0f)
+            {
+                const float inside = (x > cx - w * 0.5f && x < cx + w * 0.5f) ? 1.0f : 0.0f;
+                b.lineTo (x, mid + std::sin (x * 0.7f) * (1.0f + 3.0f * pB * (1.0f - 0.8f * inside)));
+            }
+            g.setColour (skc::brass.withAlpha (0.2f + 0.75f * pB)); g.strokePath (b, juce::PathStrokeType (1.4f));
+            // A: round the top edge
+            juce::Path a; a.startNewSubPath (sx - 5.0f, mid - 3.0f); a.quadraticTo (cx + w * 0.5f, top - 4.0f, cx, top - 3.0f); a.quadraticTo (cx - w * 0.5f, top - 4.0f, ex + 5.0f, mid - 3.0f);
+            g.setColour (skc::steel.withAlpha (0.2f + 0.75f * pA)); g.strokePath (a, juce::PathStrokeType (1.4f));
+        }
+        g.setColour (skc::dim);
+        g.setFont (skc::sans (9.5f, true));
+        g.drawText (mat > 0 ? juce::String (kMaterials[mat]).toUpperCase() : (bar > 0 ? juce::String (kBarriers[bar]).toUpperCase() : juce::String ("OPEN")),
+                    juce::Rectangle<float> (r.getX() + 4.0f, r.getY() + 1.0f, 120.0f, 12.0f), juce::Justification::centredLeft, false);
     }
 
-    // readout
-    const float metres = haveView ? view.metres : dpct * 0.01f * param (pRange);
-    g.setColour (P.ink);
-    g.setFont (cinzel (18.0f).withExtraKerningFactor (0.08f));
-    g.drawText (juce::String (metres < 10.0f ? juce::String (metres, 1) : juce::String (juce::roundToInt (metres))) + " m",
-                juce::Rectangle<float> (c.x - 60.0f, c.y + 100.0f, 120.0f, 22.0f), juce::Justification::centred, false);
-    g.setColour (P.accent);
-    g.setFont (cinzel (10.0f).withExtraKerningFactor (0.3f));
-    const int bar = juce::jlimit (0, 5, juce::roundToInt (param (pBarrier)));
-    g.drawText ((juce::String (kSpaces[juce::jlimit (0, 4, juce::roundToInt (param (pSpace)))]) + (bar > 0 ? "  -  " + juce::String (kBarriers[bar]) : juce::String())).toUpperCase(),
-                juce::Rectangle<float> (c.x - 120.0f, c.y + 122.0f, 240.0f, 14.0f), juce::Justification::centred, false);
-    if (dropping)
+    // card III, WHAT HEARS IT: a small room with echoes, early reflections, a haunting and weather
+    void artHears (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
     {
-        g.setColour (P.accent.withAlpha (0.18f));
-        g.fillEllipse (c.x - 150.0f, c.y - 150.0f, 300.0f, 300.0f);
-        g.setColour (P.accent2);
-        g.setFont (cinzel (13.0f).withExtraKerningFactor (0.2f));
-        g.drawText ("DROP TO RING THE BELL", juce::Rectangle<float> (c.x - 150.0f, c.y - 10.0f, 300.0f, 20.0f), juce::Justification::centred, false);
+        const int sp = juce::jlimit (0, 4, juce::roundToInt (pv (pSpace))), haunt = juce::jlimit (0, 6, juce::roundToInt (pv (pHaunt)));
+        const float room = juce::jlimit (0.0f, 1.0f, pv (pRoom) * 0.01f), jit = juce::jlimit (0.0f, 1.0f, pv (pJitter) * 0.01f);
+        const float ech = pv (pHEchoes) * 0.01f, whi = pv (pHWhispers) * 0.01f, pre = pv (pHPresence) * 0.01f, wea = pv (pHWeather) * 0.01f;
+        static const float size[5] = { 1.0f, 0.78f, 1.0f, 0.82f, 0.9f };
+        const auto box = r.reduced (10.0f, 8.0f).withSizeKeepingCentre (r.getWidth() * 0.9f * size[sp], r.getHeight() * 0.8f * (sp == 4 ? 0.9f : 1.0f));
+        g.setColour (skc::border.withAlpha (0.5f + 0.4f * room));
+        if (sp == 0) { const float dashes[] = { 3.0f, 4.0f }; juce::Path p; p.addRectangle (box); juce::Path d; juce::PathStrokeType (1.0f).createDashedStroke (d, p, dashes, 2); g.fillPath (d); }
+        else if (sp == 4) { g.drawRoundedRectangle (box, box.getHeight() * 0.45f, 1.4f); }
+        else g.drawRect (box, 1.4f);
+        const auto src = juce::Point<float> (box.getRight() - 22.0f, box.getCentreY());
+        const auto me = juce::Point<float> (box.getX() + 16.0f, box.getCentreY());
+        const float lv = v != nullptr ? juce::jlimit (0.0f, 1.0f, v->level) : 0.0f;
+        // the echoes
+        for (int i = 1; i <= 3; ++i)
+        {
+            g.setColour (skc::brass.withAlpha ((0.08f + 0.5f * room * (haunt > 0 ? 0.4f + ech : 0.7f)) / (float) i));
+            const float rr = 8.0f + (float) i * 11.0f * (0.6f + 0.4f * room);
+            g.drawEllipse (src.x - rr, src.y - rr * 0.7f, rr * 2.0f, rr * 1.4f, 1.0f);
+        }
+        // the early reflections (Jitter): taps fanning off the walls, each a hair out of place
+        if (jit > 0.0f)
+        {
+            juce::Random rn (17);
+            for (int i = 0; i < 9; ++i)
+            {
+                const float y = box.getY() + 4.0f + (box.getHeight() - 8.0f) * (float) i / 8.0f;
+                const float wob = (rn.nextFloat() - 0.5f) * 10.0f * jit;
+                g.setColour (skc::steel.withAlpha (0.2f + 0.6f * jit));
+                g.drawLine (src.x - 10.0f, src.y, box.getCentreX() + wob, (i & 1) ? box.getY() + 1.0f : box.getBottom() - 1.0f, 0.8f);
+                (void) y;
+            }
+        }
+        g.setColour (skc::text); g.fillEllipse (me.x - 3.5f, me.y - 3.5f, 7.0f, 7.0f);
+        g.setColour (skc::spark); g.fillEllipse (src.x - 4.0f, src.y - 4.0f, 8.0f, 8.0f);
+        // the haunting: a pale presence an octave below, whispers
+        if (haunt > 0)
+        {
+            const auto gc = juce::Colour (0xffb9a4ff);
+            g.setColour (gc.withAlpha (0.12f + 0.4f * pre));
+            g.fillEllipse (src.x - 28.0f - 16.0f * pre, src.y - 6.0f, 20.0f, 20.0f);
+            for (int i = 0; i < 4; ++i)
+            {
+                g.setColour (gc.withAlpha (0.1f + 0.5f * whi));
+                g.drawLine (box.getX() + 28.0f + (float) i * 7.0f, box.getBottom() - 6.0f, box.getX() + 24.0f + (float) i * 7.0f, box.getBottom() - 6.0f - 5.0f - 6.0f * (float) (i & 1), 1.0f);
+            }
+        }
+        if (wea > 0.0f)
+        {
+            g.setColour (skc::steel.withAlpha (0.2f + 0.6f * wea));
+            for (int i = 0; i < 6; ++i) { const float x = box.getX() + 8.0f + (float) i * (box.getWidth() - 16.0f) / 5.0f; g.drawLine (x, box.getY() - 1.0f + 2.0f * wea, x - 3.0f, box.getY() + 4.0f + 6.0f * wea, 1.0f); }
+        }
+        g.setColour (skc::dim.withAlpha (0.4f + 0.6f * lv));
+        g.setFont (skc::sans (9.5f, true));
+        g.drawText (juce::String (kSpaces[sp]).toUpperCase() + (haunt > 0 ? "  -  " + juce::String (kHaunts[haunt]).toUpperCase() : juce::String()),
+                    juce::Rectangle<float> (r.getX() + 4.0f, r.getY() + 1.0f, r.getWidth() - 8.0f, 12.0f), juce::Justification::centredLeft, false);
     }
-}
 
-void FarcallStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
-{
-    const auto c = centre();
-    if (std::hypot (p.x - c.x, p.y - c.y) < 155.0f)
-    {
-        dragging = true;
-        dragBegin (pDistance);
-        follow (p);
-    }
-}
-
-// the bell follows the pointer's distance from you
-void FarcallStage::follow (juce::Point<float> p)
-{
-    const auto c = centre();
-    const float r = std::hypot (p.x - c.x, p.y - c.y);
-    const float u = juce::jlimit (0.0f, 1.0f, (r - 62.0f) / 82.0f);
-    dragSet (std::pow (u, 1.0f / 0.7f) * 100.0f);
-}
-
-void FarcallStage::stageDrag (juce::Point<float> p, const juce::MouseEvent&)
-{
-    if (dragging) follow (p);
-}
-
-void FarcallStage::stageWheel (juce::Point<float>, const juce::MouseWheelDetails& w)
-{
-    setParam (pDistance, param (pDistance) + w.deltaY * 20.0f);
-}
-
-//==============================================================================
-namespace
-{
     double rmsOf (const std::vector<float>& L, const std::vector<float>& R, size_t n)
     {
         n = std::min ({ n, L.size(), R.size() });
@@ -318,8 +290,15 @@ namespace
     }
 }
 
-FarcallEditor::FarcallEditor (FarcallProcessor& p)
-    : Editor (p, { "Farcall", kAbout, drawMark }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
+juce::AudioProcessorEditor* FarcallTraits::createEditor (sk::SkProcessorBase& p)
+{
+    farcallPalette();
+    return sk::ui::makeEditor<FarcallEditor> (static_cast<FarcallProcessor&> (p));
+}
+
+//==============================================================================
+FarcallMap::FarcallMap (FarcallProcessor& p)
+    : MapBase (p), typed (p), sound (p, Dsp::kMaxSeconds),
       set (p, "Farcall", [] (const sk::rite::TakeSet<FarcallProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<FarcallProcessor>::Out& out)
       {
           // the sound as it is (only used to level-match the takes)
@@ -359,22 +338,13 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
           return true;
       })
 {
-    setStage (stage);
-
-    // seven dials on the ring, about 51 degrees apart
-    // (2.1: ten dials, 36 degrees apart: Motion, Speed and the haunted place came out of the settings and onto the ring)
-    static const struct { int param; const char* label; } dials[10] = {
-        { pDistance, "Distance" }, { pRange, "Range" }, { pAir, "Air" }, { pRoom, "Room" }, { pSpace, "Space" }, { pBarrier, "Barrier" }, { pAmount, "Amount" },
-        { pMotion, "Motion" }, { pSpeed, "Speed" }, { pHaunt, "Haunted" } };
-    for (int i = 0; i < 10; ++i) nodes7[(size_t) i] = node (dials[i].param, dials[i].label, 360.0f * (float) i / 10.0f);
-
-    nodes7[7]->choiceFont = 7.5f; nodes7[7]->choiceBoxW = 46.0f;   // Motion: 'Approach' fits
-
-    goButton = button ("GO", [this]
-    {
-        typed.sendCommand (cmdGo);   // sends the sound along its path (the Motion and Speed dials, Closest in the settings) and plays the bound sound
-    });
-    goButton->setTooltip ("Send the sound on its way: Approach, Recede or Pass By (the Motion dial), starting from where the Distance dial is, at the Speed you set, with the pitch bending as it moves. Plays your dropped sound too.");
+    playButton.onClick = [this] { typed.sendCommand (cmdPlay); };
+    playButton.setTooltip ("Play the bound sound through the field again.");
+    loadButton.onClick = [this] { browse(); };
+    loadButton.setTooltip ("Load a sound file (or drop one on the plate).");
+    forgetButton.onClick = [this] { forget(); };
+    forgetButton.setTooltip ("Forget the bound sound: Farcall carries only the track, live.");
+    for (juce::Component* c : { (juce::Component*) &playButton, (juce::Component*) &loadButton, (juce::Component*) &forgetButton }) addAndMakeVisible (c);
 
     chip.readyText = "DRAG THE SET";
     chip.busyText = "RINGING THE SET...";
@@ -382,62 +352,269 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
     chip.busy = [this] { return set.busy(); };
     chip.onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
     chip.setTooltip ("Drag the sound Near, Mid, Far, through a Wall, around a Corner, under Water, and as the dial is now, into your DAW or game project. Right-click to save copies.");
-    setDragSet (chip);
+    addAndMakeVisible (chip);
+}
 
-    stage.onFile = [this] (const juce::File& f)
+void FarcallMap::resized()
+{
+    MapBase::resized();
+    playButton.setBounds (332, 90, 90, 24);
+    loadButton.setBounds (427, 90, 90, 24);
+    forgetButton.setBounds (522, 90, 94, 24);
+    chip.setBounds (332, 120, 284, 26);
+}
+
+void FarcallMap::browse()
+{
+    sound.browse ([safe = juce::Component::SafePointer<FarcallMap> (this)] (const juce::String& err)
     {
-        juce::String err;
-        if (sound.load (f, err)) { msg = "Bound: " + f.getFileNameWithoutExtension(); typed.sendCommand (cmdPlay); }
-        else msg = err;
-        msgTicks = 30;
+        if (safe != nullptr && err.isNotEmpty()) safe->say (err);
+    });
+}
+
+void FarcallMap::forget() { sound.forget(); repaint(); }
+
+void FarcallMap::filesDropped (const juce::StringArray& files, int, int)
+{
+    dropping = false;
+    for (auto& f : files)
+        if (sk::render::isAudioFile (f))
+        {
+            juce::String err;
+            if (sound.load (juce::File (f), err)) { say ("Bound: " + juce::File (f).getFileNameWithoutExtension()); typed.sendCommand (cmdPlay); }
+            else say (err);
+            break;
+        }
+    repaint();
+}
+
+float FarcallMap::fieldX (float distPct) const
+{
+    const auto f = fieldRect();
+    return f.getX() + 30.0f + (f.getWidth() - 50.0f) * std::pow (juce::jlimit (0.0f, 1.0f, distPct * 0.01f), 0.7f);
+}
+
+void FarcallMap::tick()
+{
+    haveView = typed.copyView (view) || haveView;
+    if (haveView)
+    {
+        const bool changed = sound.poll (view.memVersion);
+        if (lastCaptures >= 0 && view.captures != lastCaptures) sound.captured();
+        lastCaptures = view.captures;
+        set.poll (changed, sound.hasSound());
+    }
+    if (msgTicks > 0) --msgTicks;
+    levelSm += (view.level - levelSm) * 0.3f;
+    // rings crossing the field from the bell to you
+    waveT += 1.0f / 30.0f;
+    if (waveT > 0.45f - 0.25f * levelSm) { waveT = 0.0f; if (waves.size() < 8) waves.push_back (0.0f); }
+    for (auto& w : waves) w += 0.03f;
+    waves.erase (std::remove_if (waves.begin(), waves.end(), [] (float w) { return w > 1.0f; }), waves.end());
+}
+
+void FarcallMap::paint (juce::Graphics& g)
+{
+    beginClip (g);
+    grid (g, 30.0f, 0.03f);
+
+    // ---- your sound: a card with its waveform
+    const auto cr = cardRect();
+    g.setColour (skc::panel.withAlpha (0.9f)); g.fillRoundedRectangle (cr, 3.0f);
+    g.setColour (dropping ? skc::alert : (cardHover ? skc::brass : skc::border)); g.drawRoundedRectangle (cr, 3.0f, 1.2f);
+    g.setFont (captionFont());
+    g.setColour (skc::brass);
+    g.drawText ("YOUR SOUND", juce::Rectangle<float> (cr.getX() + 8.0f, cr.getY() + 2.0f, 130.0f, 16.0f), juce::Justification::centredLeft, false);
+    if (sound.hasSound())
+    {
+        const auto& w = sound.wave();
+        const auto wr = cr.reduced (8.0f, 4.0f).withTrimmedTop (16.0f);
+        g.setColour (skc::spark.withAlpha (0.85f));
+        if (! w.empty())
+            for (size_t i = 0; i < w.size(); ++i)
+            {
+                const float x = wr.getX() + wr.getWidth() * (float) i / (float) w.size(), h = juce::jmax (1.0f, wr.getHeight() * juce::jlimit (0.0f, 1.0f, w[i]));
+                g.fillRect (x, wr.getCentreY() - h * 0.5f, 1.6f, h);
+            }
+        g.setColour (skc::dim); g.setFont (skc::sans (9.5f, true));
+        g.drawText (sound.soundName().substring (0, 22) + "  " + juce::String (sound.seconds(), 1) + " s", cr.reduced (8.0f, 3.0f), juce::Justification::topRight, false);
+    }
+    else
+    {
+        g.setColour (skc::dim); g.setFont (skc::sans (11.0f, false));
+        g.drawText (dropping ? "DROP TO BIND" : "Drop a sound here, or click to load.  Live, it carries the track.", cr.reduced (10.0f, 8.0f).withTrimmedTop (12.0f), juce::Justification::centred, true);
+    }
+
+    // ---- the field: you, the bell, what stands between
+    const auto f = fieldRect();
+    g.setColour (skc::panel.withAlpha (0.55f)); g.fillRoundedRectangle (f, 3.0f);
+    const float gy = f.getBottom() - 12.0f, mx = f.getX() + 14.0f;
+    const float bx = fieldX (param (pDistance));
+    g.setColour (skc::border); g.drawLine (f.getX() + 4.0f, gy, f.getRight() - 4.0f, gy, 1.0f);
+    for (int i = 0; i <= 4; ++i)
+    {
+        const float x = fieldX ((float) i * 25.0f);
+        g.setColour (skc::border.withAlpha (0.8f)); g.fillRect (x, gy - 2.0f, 1.0f, 5.0f);
+    }
+    // the barrier: a slab between you and the bell
+    const int bar = juce::jlimit (0, 5, juce::roundToInt (param (pBarrier))), mat = juce::jlimit (0, 6, juce::roundToInt (param (pMaterial)));
+    if (bar > 0 || mat > 0)
+    {
+        const float sx = mx + (bx - mx) * 0.5f, sw = 4.0f + 14.0f * param (pAmount) * 0.01f;
+        const auto col = mat > 0 ? materialColour (mat) : barrierColour (bar);
+        g.setColour (col.withAlpha (0.75f)); g.fillRect (sx - sw * 0.5f, f.getY() + 8.0f, sw, gy - f.getY() - 8.0f);
+        if (param (pOpening) > 0.5f)
+        {
+            g.setColour (skc::bg);
+            g.fillRect (sx - sw * 0.5f - 1.0f, gy - 24.0f, sw + 2.0f, 3.0f + 10.0f * param (pOpening) * 0.01f);
+        }
+    }
+    // rings crossing
+    for (float w : waves)
+    {
+        const float x = bx + (mx - bx) * w, a = (1.0f - w) * (0.15f + 0.5f * levelSm);
+        g.setColour (skc::brass.withAlpha (a)); g.drawEllipse (x - 4.0f, gy - 12.0f, 8.0f, 12.0f, 1.0f);
+    }
+    juce::Path me; me.addTriangle (mx - 6.0f, gy, mx + 6.0f, gy, mx, gy - 14.0f);
+    g.setColour (skc::text); g.fillPath (me);
+    juce::Path bell; bell.startNewSubPath (bx - 7.0f, gy - 1.0f); bell.quadraticTo (bx - 6.0f, gy - 15.0f, bx, gy - 17.0f); bell.quadraticTo (bx + 6.0f, gy - 15.0f, bx + 7.0f, gy - 1.0f); bell.closeSubPath();
+    g.setColour (draggingBell ? skc::alert : skc::spark); g.fillPath (bell); g.fillEllipse (bx - 2.0f, gy - 3.0f, 4.0f, 4.0f);
+    const float metres = haveView ? view.metres : param (pDistance) * 0.01f * param (pRange);
+    g.setColour (skc::text); g.setFont (skc::sans (10.5f, true));
+    g.drawText (juce::String (metres < 10.0f ? juce::String (metres, 1) : juce::String (juce::roundToInt (metres))) + " m",
+                juce::Rectangle<float> (f.getRight() - 70.0f, f.getY() + 2.0f, 66.0f, 14.0f), juce::Justification::centredRight, false);
+    g.setColour (skc::dim);
+    g.drawText ("drag the bell", juce::Rectangle<float> (f.getX() + 6.0f, f.getY() + 2.0f, 100.0f, 14.0f), juce::Justification::centredLeft, false);
+
+    const auto m = takeMessage();
+    if (m.isNotEmpty())
+    {
+        g.setColour (skc::alert); g.setFont (skc::sans (10.5f, true));
+        g.drawText (m, juce::Rectangle<float> (cr.getX(), cr.getBottom() + 0.0f, cr.getWidth(), 14.0f), juce::Justification::centredLeft, false);
+    }
+}
+
+void FarcallMap::mouseDown (const juce::MouseEvent& e)
+{
+    if (cardRect().contains (e.position)) { browse(); return; }
+    if (fieldRect().expanded (0.0f, 6.0f).contains (e.position))
+    {
+        draggingBell = true;
+        dragBegin (pDistance, pDistance);
+        mouseDrag (e);
+    }
+}
+
+void FarcallMap::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! draggingBell) return;
+    const auto f = fieldRect();
+    const float u = juce::jlimit (0.0f, 1.0f, (e.position.x - (f.getX() + 30.0f)) / (f.getWidth() - 50.0f));
+    dragSet (pDistance, std::pow (u, 1.0f / 0.7f) * 100.0f);
+}
+
+void FarcallMap::mouseUp (const juce::MouseEvent&) { if (draggingBell) dragEnd(); draggingBell = false; repaint(); }
+
+void FarcallMap::mouseMove (const juce::MouseEvent& e)
+{
+    const bool h = cardRect().contains (e.position);
+    if (h != cardHover) { cardHover = h; repaint(); }
+    setMouseCursor (h ? juce::MouseCursor::PointingHandCursor : (fieldRect().contains (e.position) ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor));
+}
+
+void FarcallMap::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (fieldRect().contains (e.position)) resetParams ({ pDistance });
+}
+
+//==============================================================================
+FarcallEditor::FarcallEditor (FarcallProcessor& p)
+    : Editor (p, { "Far", "call", "a sound at a distance, behind a wall, around a corner",
+                   "FARCALL", "DISTANCE DESIGNER", { "FIELD" }, sk::ui::Emblem::bell, 3, "BOOK II", 2, 3 }),
+      typed (p), map (p)
+{
+    setMap (map);
+
+    // ---- the plate: the option lists and captions (plate coordinates, 860 x 212)
+    auto list = [this] (int param, juce::Rectangle<int> r)
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, 1);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    const int rowH = 24;
+    plate (std::make_unique<Caption> ("SPACE"),    { 18, 6, 96, 18 });     list (pSpace,    { 14, 24, 98, rowH * 5 });
+    plate (std::make_unique<Caption> ("MOTION"),   { 118, 6, 96, 18 });    list (pMotion,   { 114, 24, 98, rowH * 4 });
+    plate (std::make_unique<Caption> ("HAUNTED"),  { 218, 6, 100, 18 });   list (pHaunt,    { 214, 24, 108, rowH * 7 });
+    plate (std::make_unique<Caption> ("BARRIER"),  { 634, 6, 100, 18 });   list (pBarrier,  { 630, 24, 104, rowH * 6 });
+    plate (std::make_unique<Caption> ("MATERIAL"), { 746, 6, 100, 18 });   list (pMaterial, { 738, 24, 112, rowH * 7 });
+    goButton = plate (std::make_unique<sk::ui::TextButton> ("GO"), { 114, 126, 98, 26 });
+    goButton->onClick = [this] { typed.sendCommand (cmdGo); };
+    goButton->setTooltip ("Send the sound on its way: Approach, Recede or Pass By (the Motion list), starting from where the bell is, at the Speed you set, with the pitch bending as it moves. Plays your bound sound too.");
+    {
+        auto gear = std::make_unique<GearButton>();
+        gear->setTooltip ("More: Closest, Doppler, Ground, Scatter, Match levels, Output, Ceiling, headphones (binaural), LFE send and lock randomness.");
+        gear->onClick = [this] { openExtras(); };
+        gearButton = plate (std::move (gear), { 830, 3, 22, 22 });
+    }
+
+    // ---- the three cards (a wide Hand of three: each 280 px, 78 px of picture, dial = diameter + 40, rows 26)
+    const PV pv = [this] (int i) { return typed.getParam (i); };
+    auto art = [this, pv] (int which)
+    {
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, pv, which] (juce::Graphics& g, juce::Rectangle<float> box)
+        {
+            const Dsp::View* v = map.hasView() ? &map.currentView() : nullptr;
+            if (which == 0) artWhere (g, box, pv, v);
+            else if (which == 1) artBetween (g, box, pv, v);
+            else artHears (g, box, pv, v);
+        });
     };
 
-    setting (pClosest, "Closest");
-    setting (pDoppler, "Doppler");
-    setting (pGround, "Ground");
-    setting (pScatter, "Scatter");
-    settingsPage();
-    setting (pHEchoes, "Echoes");
-    setting (pHWhispers, "Whispers");
-    setting (pHPresence, "Presence");
-    setting (pHWeather, "Weather");
-    settingsPage();
-    setting (pBody, "Barrier Body");
-    setting (pMatch, "Match levels");
-    setting (pOutput, "Output");
-    setting (pCeiling, "Ceiling");
-    outputSettings();
-    settingButton ("PLAY SOUND", [this] { typed.sendCommand (cmdPlay); })->setTooltip ("Play the bound sound through the field again.");
-    settingButton ("LOAD FILE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); });
-    settingButton ("FORGET SOUND", [this] { sound.forget(); });
+    wideCard (0, "I WHERE", "how far, which way", art (0));
+    dial (0, pDistance, "Distance", 46);
+    row (0, pRange, "Range");
+    row (0, pAir, "Air");
+    row (0, pSpeed, "Speed");
+
+    wideCard (0, "II WHAT'S BETWEEN", "the wall, the gap", art (1));
+    dial (0, pAmount, "Amount", 46);
+    row (0, pOpening, "Opening");
+    row (0, pBody, "Barrier Body");
+    note (0, "Material rings (loud hits shake it harder); Opening lets the highs leak and whistle.", 2);
+
+    wideCard (0, "III WHAT HEARS IT", "the place, the haunting", art (2));
+    row (0, pRoom, "Room");
+    row (0, pHEchoes, "Echoes");
+    row (0, pHWhispers, "Whispers");
+    row (0, pHPresence, "Presence");
+    row (0, pHWeather, "Weather");
+    row (0, pJitter, "Jitter");
+
+    finish();
+}
+
+void FarcallEditor::openExtras()
+{
+    if (gearButton == nullptr) return;
+    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), gearButton->getBounds(), this);
 }
 
 void FarcallEditor::tick()
 {
-    if (stage.haveView)
-    {
-        const auto& v = stage.view;
-        const bool changed = sound.poll (v.memVersion);
-        if (lastCaptures >= 0 && v.captures != lastCaptures) sound.captured();
-        lastCaptures = v.captures;
-        set.poll (changed, sound.hasSound());
-        {
-            static const char* const kMotionWord[] = { "GO", "GO: APPROACH", "GO: RECEDE", "GO: PASS BY" };
-            const int mo = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMotion)));
-            goButton->setToggleState (v.moving, juce::dontSendNotification);
-            goButton->setButtonText (v.moving ? "MOVING..." : kMotionWord[mo]);
-        }
-        nodes7[0]->lit = juce::jlimit (0.0f, 1.0f, v.in);
-        nodes7[3]->lit = v.wet;
-        nodes7[5]->lit = juce::jmax (juce::jmax (v.wall, v.corner, v.water), juce::jmax (v.glass, v.pipe));
-        for (auto* n : { nodes7[0], nodes7[3], nodes7[5] }) n->repaint();
-    }
-    if (msgTicks > 0) --msgTicks;
+    if (goButton == nullptr || ! map.hasView()) return;
+    static const char* const kMotionWord[] = { "GO", "GO: APPROACH", "GO: RECEDE", "GO: PASS BY" };
+    const int mo = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMotion)));
+    const bool moving = map.currentView().moving;
+    goButton->setToggleState (moving, juce::dontSendNotification);
+    goButton->setButtonText (moving ? "MOVING..." : kMotionWord[mo]);
 }
 
-void FarcallEditor::status (juce::String& s)
+void FarcallEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
-    if (msgTicks > 0 && msg.isNotEmpty()) { s = msg; return; }
-    if (! sound.hasSound()) { s = (stage.view.recording ? juce::String ("Recording...") : juce::String ("Drop a sound on the field")) + "   .   it still carries the track live"; return; }
-    s = "Sound: " + sound.soundName() + "  (" + juce::String (sound.seconds(), 2) + " s)   .   " + (set.busy() ? "ringing the set..." : "set ready");
+    labels.add ("SOUND");   values.add (map.soundLabel().substring (0, 22));
+    labels.add ("SET");     values.add (! map.hasSound() ? juce::String ("-") : (map.setBusy() ? juce::String ("ringing...") : juce::String ("ready")));
+    labels.add ("LATENCY"); values.add (juce::String (proc.getSampleRate() > 0.0 ? 1000.0 * proc.getLatencySamples() / proc.getSampleRate() : 0.0, 1) + " ms");
+    rightLabel = "PLACE";
+    rightValue = fmt (pSpace) + (juce::roundToInt (proc.getParam (pMaterial)) > 0 ? ", " + fmt (pMaterial) : juce::String());
 }
