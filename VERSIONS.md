@@ -65,8 +65,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reaver | 1.1.0 |
 | | | Revenant | 1.2.1 |
 | | | Leyline | 1.0.0 |
-| | | BellOfSilence | 1.0.0 |
-| | | RingSong | 1.0.0 |
+| | | BellOfSilence | 1.0.1 |
+| | | RingSong | 1.0.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
@@ -77,6 +77,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Bell of Silence 1.0.1, Ring-song 1.0.1: slider centres fixed (2026-11-16)
+- The last argument of `sk::cont` is the value at the middle of the slider, not an exponent: Bell of Silence's Absorb, Close Time and Toll and Ring-song's Pitch had exponents (2.0, 3.0) that lie outside or beside their ranges. Now 120 ms, 1.0 s, 250 Hz and 125 Hz. Sounds the same; sessions open the same.
 
 ### Ring-song 1.0.0: new, a whispering choir grown from your voice, a Rite (2026-11-16; engine tested offline, editor not compiled, not built or auditioned)
 - **Ring-song** (`plugins/cantrips3/RingSong`, free, Cantrips III, docs in `CANTRIPS.md`): a band vocoder with no pitch tracking. The voice goes through 16 bands (120 Hz to 7.5 kHz); only the band envelopes are kept (half a second of history). Up to 8 voices each read that history late (**Stagger**), bend it across the bands and blur it (**Tongue**), let it fall slowly (**Swell**) and mumble it, and speak it on their own carrier: breath, plus (**Chant**) a pulse train at a fixed drifting note of their own (fifths and octaves of **Pitch**, never following the voice). **Chorus** (voices), **Choir** level, **Duck** (the choir steps back while you speak), **Spread**, **Dry**. NEW CHOIR re-rolls the voices' traits (seeded; Lock Randomness keeps them). 11 presets.

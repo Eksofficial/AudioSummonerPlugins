@@ -17,7 +17,7 @@ namespace rsg
     {
         sk::cont ("chorus",  "Chorus",   1.0f, 8.0f, 1.0f, 5.0f, 0, ""),
         sk::cont ("chant",   "Chant",    0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
-        sk::cont ("pitch",   "Pitch",    70.0f, 260.0f, 1.0f, 110.0f, 0, "Hz", 2.0f),
+        sk::cont ("pitch",   "Pitch",    70.0f, 260.0f, 1.0f, 110.0f, 0, "Hz", 125.0f),
         sk::cont ("tongue",  "Tongue",   0.0f, 100.0f, 1.0f, 55.0f, 0, "%"),
         sk::cont ("swell",   "Swell",    0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
         sk::cont ("stagger", "Stagger",  0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
