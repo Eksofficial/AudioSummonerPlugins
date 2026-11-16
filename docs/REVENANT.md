@@ -12,3 +12,6 @@ The plugin reports a latency L (Look-ahead). Output at timeline position p is co
 `RevenantEditor.cpp` job: the loaded sound is run through a fresh engine with a lead-in of silence (Swell + Gap + 0.5 s), the first L output samples are dropped, and two takes come out (voice and swell, swell only).
 
 Tests: `tests/t_revenant.cpp`.
+
+## Modes (1.1)
+Render (default): ARM INPUT records the next sound (`sk::Capture`, memory slot 0, saved with the session); the editor's TakeSet renders two takes with `processEngine` (a lead-in of silence, the first Look-ahead samples dropped); AUDITION plays the stored sound through the same engine on the track (run ahead by the look-ahead). Latency 0, the track passes through. Live: as 1.0.

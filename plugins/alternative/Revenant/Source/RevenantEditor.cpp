@@ -34,9 +34,10 @@ namespace
 
     const char* const kAbout =
         "Revenant puts a swell in front of every phrase: the reverb of the phrase's first moments, played backwards, so it builds up and breaks into the voice. It is the dark rise before a lich speaks.\n\n"
-        "To see a phrase's start before it is played, the plugin delays everything by the Look-ahead and tells your host, which moves the other tracks to match. Because of that it works in playback and when you bounce, but not for monitoring while you record. Pick a Look-ahead longer than the Swell plus the Source (the swell is shortened for you if not).\n\n"
+        "Render (the default): press ARM INPUT and play your sound once. It is recorded, rendered with its swells, and ready to drag out (voice and swell, and swell only). AUDITION plays it on the track. The track itself passes straight through, with no delay.\n\n"
+        "Live: the look-ahead works on the track itself. The plugin delays everything by the Look-ahead and tells your host, which moves the other tracks to match, so it works in playback and when you bounce, but not for monitoring while you record. Pick a Look-ahead longer than the Swell plus the Source (the swell is shortened for you if not).\n\n"
         "The Swell Pitch drops (or lifts) the swell; Shimmer adds an octave-up ghost choir; Tone, Curve, Width and Size shape it; Gap leaves a breath of silence before the first word. Pause is the quiet that makes a new phrase.\n\n"
-        "No live feed? Drop a sound on the disc (or LOAD FILE): it is rendered with its swell in the background, a version with the voice and a swell-only layer, and you drag them out.";
+        "You can also drop a sound file on the disc (or LOAD FILE) instead of recording it.";
 }
 
 juce::AudioProcessorEditor* RevenantTraits::createEditor (sk::SkProcessorBase& p)
@@ -104,7 +105,10 @@ void RevenantStage::draw (juce::Graphics& g)
     g.setFont (cinzel (10.0f).withExtraKerningFactor (0.3f));
     g.setColour (P.accent);
     const char* const names[3] = { "LISTENING", "GATHERING", "BUILDING THE SWELL" };
-    g.drawText (names[juce::jlimit (0, 2, view.state)], juce::Rectangle<float> (c.x - 100.0f, c.y + 96.0f, 200.0f, 14.0f), juce::Justification::centred, false);
+    const bool live = param (pMode) > 0.5f;
+    juce::String label = live ? juce::String (names[juce::jlimit (0, 2, view.state)])
+        : (view.recording ? juce::String ("RECORDING") : view.armed ? juce::String ("ARMED: PLAY SOMETHING") : view.playing ? juce::String ("AUDITIONING") : view.hasSound ? juce::String ("RENDER READY") : juce::String ("ARM INPUT, OR DROP A SOUND"));
+    g.drawText (label, juce::Rectangle<float> (c.x - 100.0f, c.y + 96.0f, 200.0f, 14.0f), juce::Justification::centred, false);
     g.setColour (P.dim);
     g.setFont (cinzel (9.0f).withExtraKerningFactor (0.2f));
     g.drawText ("LOOK-AHEAD " + juce::String (view.lookSec, 1) + " S", juce::Rectangle<float> (c.x - 100.0f, c.y - 114.0f, 200.0f, 12.0f), juce::Justification::centred, false);
@@ -135,7 +139,7 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
               std::vector<float> prm (s.params.begin(), s.params.begin() + kNumParams);
               prm[(size_t) pSolo] = take == 1 ? 1.0f : 0.0f;
               d.setParams (prm.data());
-              const int look = d.getLatencySamples();
+              const int look = d.lookSamples();
               const int pre = d.effectiveSwellSamples() + (int) (prm[(size_t) pGap] * 0.001 * s.rate) + (int) (0.5 * s.rate);
               const int tail = (int) (1.0 * s.rate);
               std::vector<float> L, R; L.reserve ((size_t) (pre + len + tail)); R.reserve ((size_t) (pre + len + tail));
@@ -146,7 +150,7 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
                   if ((i & 0xffff) == 0 && cancel.load()) return false;
                   const int k = i - pre;
                   const double x = (k >= 0 && k < len) ? src[(size_t) k] : 0.0;
-                  d.process (x, x, o);
+                  d.processEngine (x, x, o);
                   if (i >= look) { L.push_back ((float) o[0]); R.push_back ((float) o[1]); }
               }
               float pk = 1.0e-9f;
@@ -169,6 +173,19 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
     node (pCurve,   "Curve",  270.0f);
     node (pGap,     "Gap",    315.0f);
 
+    armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
+    armButton->setTooltip ("Arm, then play your sound once on the track: it is recorded and rendered with its swells, ready to drag out. Click again to cancel.");
+    playButton = button ("AUDITION", [this] { typed.sendCommand (cmdPlay); });
+    playButton->setTooltip ("Hear the rendered sound with its swells on the track (again to stop).");
+    modeButton = button ("MODE: RENDER", [this]
+    {
+        auto* prm = proc.state->getParameter (proc.info (pMode).id);
+        if (prm == nullptr) return;
+        prm->beginChangeGesture();
+        prm->setValueNotifyingHost (proc.getParam (pMode) > 0.5f ? 0.0f : 1.0f);
+        prm->endChangeGesture();
+    });
+    modeButton->setTooltip ("Render: arm, play your sound once, drag out the render. Live: the look-ahead works on the track itself (it delays the track).");
     soloButton = button ("SWELL ONLY: OFF", [this]
     {
         auto* prm = proc.state->getParameter (proc.info (pSolo).id);
@@ -190,7 +207,7 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
     stage.onFile = [this] (const juce::File& f)
     {
         juce::String err;
-        if (sound.load (f, err)) msg = "Raised: " + f.getFileNameWithoutExtension();
+        if (sound.load (f, err)) { msg = "Raised: " + f.getFileNameWithoutExtension(); typed.sendCommand (cmdPlay); }
         else msg = err;
         msgTicks = 30;
     };
@@ -203,6 +220,7 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
     setting (pLevel, "Swell level");
     setting (pSolo, "Swell only");
     setting (pOutput, "Output");
+    setting (pMode, "Mode");
     settingButton ("LOAD FILE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); });
     settingButton ("FORGET SOUND", [this] { sound.forget(); });
 }
@@ -211,10 +229,18 @@ void RevenantEditor::tick()
 {
     if (stage.haveView)
     {
-        const bool changed = sound.poll (stage.view.memVersion);
+        const auto& v = stage.view;
+        const bool changed = sound.poll (v.memVersion);
         if (changed) stage.wave = sound.wave();
+        if (lastCaptures >= 0 && v.captures != lastCaptures) { sound.captured(); stage.wave = sound.wave(); }
+        lastCaptures = v.captures;
         set.poll (changed, sound.hasSound());
+        armButton->setToggleState (v.armed || v.recording, juce::dontSendNotification);
+        armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
+        playButton->setToggleState (v.playing, juce::dontSendNotification);
     }
+    const bool live = proc.getParam (pMode) > 0.5f;
+    if (modeButton != nullptr) modeButton->setButtonText (live ? "MODE: LIVE" : "MODE: RENDER");
     const bool solo = proc.getParam (pSolo) > 0.5f;
     if (soloButton != nullptr)
     {
@@ -228,6 +254,14 @@ void RevenantEditor::status (juce::String& s)
 {
     if (msgTicks > 0 && msg.isNotEmpty()) { s = msg; return; }
     const auto& v = stage.view;
+    if (proc.getParam (pMode) < 0.5f)
+    {
+        if (v.recording) { s = "Recording... (it stops when you stop playing)"; return; }
+        if (v.armed) { s = "Armed: play your sound on the track"; return; }
+        if (! sound.hasSound()) { s = "Press ARM INPUT and play something, or drop a sound on the disc"; return; }
+        s = "Sound: " + sound.soundName() + "  (" + juce::String (sound.seconds(), 2) + " s)   .   " + (set.busy() ? "raising it..." : "render ready: drag it out");
+        return;
+    }
     s = juce::String (v.phrases) + " phrases   .   latency " + juce::String (v.lookSec, 1) + " s (your host compensates)   .   "
         + (sound.hasSound() ? (set.busy() ? juce::String ("raising your sound...") : juce::String ("render ready")) : juce::String ("drop a sound to render it"));
 }

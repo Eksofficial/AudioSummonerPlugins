@@ -63,7 +63,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Masquerade | 1.0.0 |
 | | | Aether | 1.0.1 |
 | | | Reaver | 1.0.1 |
-| | | Revenant | 1.0.1 |
+| | | Revenant | 1.1.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
 | Apothecary | 1.0.0 | | |
@@ -73,6 +73,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Revenant 1.1.0: record, render, drag out (the way it was meant to work) (2026-11-16; engine tested offline, editor syntax-checked only)
+- New **Mode** parameter at the end (Render, the default; Live). **Render**: press ARM INPUT, play your sound once on the track, and it is recorded (the kit's input capture, stops when you stop playing), rendered in the background into two takes (voice and swell, swell only) and ready on DRAG THE RENDER; AUDITION plays it on the track (the engine runs ahead at the start, so it begins at once). The track passes straight through in Render mode and the plugin reports 0 latency. **Live** is the 1.0 behaviour (look-ahead latency on the track). Dropping a file or LOAD FILE still works, and now auditions it.
+- Louder swell: it is levelled to the phrase (the swell's loud end matches the source's loudness, then Swell Level). Before, it was about a tenth of the voice (RMS 0.025 against 0.37 in a test); now about a quarter, with the peak unchanged. Live mode's voice was checked over 60 s of phrases: output equals the delayed input all the way through, with swells between.
+- Offline (`tests/t_revenant.cpp`) passes, with new checks: Render mode has no latency, ARM INPUT records a played phrase (1.22 s) while the track passes through, the audition starts within 1.5 s with a swell then the voice.
 
 ### Aether, Reaver, Revenant 1.0.1: no noise on 7.1 tracks (2026-11-16)
 - With the track's channel set to 8, the kit hands an engine an 8-channel output buffer that is not cleared, and these three engines wrote only left and right, so the other six channels carried whatever was left in memory (Revenant muted the track; the host saw something very loud). Each now writes silence to channels 3 to 8. Stereo tracks are unchanged. The kit itself now clears that buffer too (`SkProcessor.h`: `double out[sk::MaxOut] = {};`), so an engine that forgets cannot make noise. Checked: every other stereo-only engine (Behemoth, Changeling, Sieve, Vessel) already wrote silence to channels 3 to 8 and every surround engine writes all eight, so no other plugin's sound changes and none needs a version bump.

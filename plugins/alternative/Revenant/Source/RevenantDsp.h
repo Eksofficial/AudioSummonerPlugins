@@ -18,6 +18,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkCapture.h"
 #include "RevenantParams.h"
 #include "../../Aether/Source/AetherEngine.h"
 #include <array>
@@ -39,8 +40,9 @@ namespace rev
             std::array<float, kHist> voice {}, swell {};   // recent levels, newest last (at the output)
             float level = 0.0f, lookSec = 2.5f, swellSec = 1.6f;
             int state = 0;                                 // 0 listening, 1 gathering, 2 building
-            int phrases = 0, memVersion = 0;
-            bool hasSound = false;
+            int phrases = 0, memVersion = 0, captures = 0;
+            bool hasSound = false, armed = false, recording = false, playing = false;
+            float recProgress = 0.0f;
         };
 
         void prepare (double sampleRate)
@@ -53,6 +55,7 @@ namespace rev
             headIn.assign ((size_t) headCap, 0.0f); headA.assign ((size_t) headCap, 0.0f); headB.assign ((size_t) headCap, 0.0f);
             maxSwell = (int) (3.5 * sr) + 16;
             revL.assign ((size_t) maxSwell, 0.0f); revR.assign ((size_t) maxSwell, 0.0f);
+            capture.prepare (sr, kMaxSeconds);
             engA.prepare (sr); engB.prepare (sr);
             fdn.prepare (sr, 2.5, 9001u);
             envFast.set (sr, 0.0005, 0.030);
@@ -67,6 +70,12 @@ namespace rev
 
         void reset()
         {
+            capture.reset(); playing = false;
+            resetEngine();
+        }
+
+        void resetEngine()
+        {
             for (auto& r : dry) std::fill (r.begin(), r.end(), 0.0f);
             for (auto& r : acc) std::fill (r.begin(), r.end(), 0.0f);
             now = 0; quietFor = (long long) (10.0 * sr); stage = 0; envFast.v = 0.0; phrases = 0;
@@ -76,9 +85,27 @@ namespace rev
 
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
-        void command (int) {}
+        void command (int c)
+        {
+            if (c == cmdArm) { playing = false; capture.toggle(); }
+            else if (c == cmdPlay)
+            {
+                if (playing) { playing = false; return; }
+                if (mMeta.size() < 3 || mMeta[0] < 512.0f || capture.recording) return;
+                resetEngine();
+                srcRate = sr;                                   // memory is kept at the host's rate
+                soundLen = std::min ((int) mMeta[0], (int) mAudio.size());
+                playPre = swellLen + gapS + (int) (0.5 * sr);
+                playTotal = playPre + (int) (soundLen * sr / srcRate) + look + (int) (1.0 * sr);
+                playPos = 0; playing = true;
+                // the engine's own delay is the look-ahead: run it ahead now, so the audition starts at once instead of that long silence
+                double skip[8];
+                for (int i = 0; i < look && playPos < playTotal; ++i) playSample (skip);
+            }
+        }
         void setTransport (double, double, bool) {}
-        int getLatencySamples() const { return look; }
+        int getLatencySamples() const { return mode == mLive ? look : 0; }
+        int lookSamples() const { return look; }
         int maxLatencySamples() const { return (int) (kLookSecs[3] * sr) + 1; }
 
         // ---- your sound (saved with the session) ----
@@ -86,7 +113,7 @@ namespace rev
         int memSlotCap() const { return cap; }
         std::vector<float>& memAudio() { return mAudio; }
         std::vector<float>& memMeta() { return mMeta; }
-        void setCaptureAllowed (bool) {}
+        void setCaptureAllowed (bool b) { captureAllowed = b; }
         void memorySwapped()
         {
             if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
@@ -106,6 +133,41 @@ namespace rev
 
         //======================================================================
         inline void process (double inL, double inR, double* out)
+        {
+            if (! std::isfinite (inL)) inL = 0.0;
+            if (! std::isfinite (inR)) inR = 0.0;
+            if ((capture.armed || capture.recording) && capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
+            if (mode == mLive) { processEngine (inL, inR, out); return; }
+            if (playing)
+            {
+                // Render mode: the stored sound goes through the engine (silence ahead of it, for the swell)
+                playSample (out);
+                if (playPos >= playTotal) { playing = false; resetEngine(); }
+                return;
+            }
+            // not auditioning: the track passes straight through
+            outGain += (outGainT - outGain) * 0.002;
+            out[0] = inL * outGain; out[1] = inR * outGain;
+            for (int k = 2; k < 8; ++k) out[k] = 0.0;
+            lvl = std::max (lvl * 0.9997, std::abs (out[0]) + std::abs (out[1]));
+        }
+
+        // one sample of the audition: the stored sound (or the silence round it) into the engine
+        inline void playSample (double* out)
+        {
+            double x = 0.0;
+            const double k = (double) (playPos - playPre) * srcRate / sr;
+            if (k >= 0.0 && k < (double) soundLen - 1.0)
+            {
+                const int i = (int) k; const double f = k - i;
+                x = mAudio[(size_t) i] * (1.0 - f) + mAudio[(size_t) i + 1] * f;
+            }
+            processEngine (x, x, out);
+            ++playPos;
+        }
+
+        // the swell engine itself (Live mode, the audition, and the file render all use it)
+        inline void processEngine (double inL, double inR, double* out)
         {
             if (! std::isfinite (inL)) inL = 0.0;
             if (! std::isfinite (inR)) inR = 0.0;
@@ -151,7 +213,9 @@ namespace rev
             v.level = (float) std::min (1.0, lvl * 1.5);
             v.lookSec = (float) (look / sr); v.swellSec = (float) (swellLen / sr);
             v.state = stage; v.phrases = phrases; v.memVersion = memVersion;
-            v.hasSound = mMeta.size() >= 3 && mMeta[2] > 0.0f;
+            v.hasSound = mMeta.size() >= 3 && mMeta[0] >= 512.0f;
+            v.armed = capture.armed; v.recording = capture.recording; v.playing = playing;
+            v.captures = capture.captures; v.recProgress = capture.progress();
         }
 
         int effectiveSwellSamples() const { return swellLen; }
@@ -169,6 +233,7 @@ namespace rev
             pauseS = (long long) (prm[pPause] * 0.001 * sr);
             voiceG = sk::dbToLin (prm[pVoice]); levelG = sk::dbToLin (prm[pLevel]);
             solo = prm[pSolo] > 0.5f; outGainT = sk::dbToLin (prm[pOutput]);
+            mode = std::clamp ((int) std::lround (prm[pMode]), 0, 1);
         }
 
         void beginPhrase()
@@ -225,7 +290,16 @@ namespace rev
                     double l, r; fdn.process (x, l, r);
                     revL[(size_t) jobPos] = (float) l; revR[(size_t) jobPos] = (float) r;
                 }
-                if (jobPos >= swellLen) { phase = 2; jobPos = 0; }
+                if (jobPos >= swellLen)
+                {
+                    // level it to the phrase: the swell's loud end (the reverb's first third, reversed) matches the source's loudness
+                    double eR = 1.0e-12, eS = 1.0e-12; const int third = std::max (1, swellLen / 3);
+                    for (int i = 0; i < third; ++i) eR += (double) revL[(size_t) i] * revL[(size_t) i] + (double) revR[(size_t) i] * revR[(size_t) i];
+                    for (int i = 0; i < jobN; ++i) eS += (double) headIn[(size_t) i] * headIn[(size_t) i];
+                    eR = std::sqrt (eR / (2.0 * third)); eS = std::sqrt (eS / jobN);
+                    swellScale = std::min (30.0, 0.9 * eS / eR);
+                    phase = 2; jobPos = 0;
+                }
             }
             else                        // reverse, shape, write
             {
@@ -246,7 +320,7 @@ namespace rev
                     if (pos >= now - 1 - look && pos >= 0)
                     {
                         const size_t q = (size_t) (pos & mask);
-                        acc[0][q] += (float) (lpL * env * levelG * 2.2); acc[1][q] += (float) (lpR * env * levelG * 2.2);
+                        acc[0][q] += (float) (lpL * env * levelG * swellScale); acc[1][q] += (float) (lpR * env * levelG * swellScale);
                     }
                 }
                 if (jobPos >= swellLen) { stage = 0; quietFor = 0; }
@@ -266,6 +340,12 @@ namespace rev
         double histVoice = 0, histSwell = 0; int histTick = 0;
         std::array<float, kHist> hv {}, hs {};
         int stage = 0, phase = 0, jobN = 0, jobPos = 0, flush = 0, writePos = 0, phrases = 0, memVersion = 0;
-        bool solo = false;
+        double swellScale = 1.0;
+        bool solo = false, captureAllowed = true, playing = false;
+        int mode = 0, playPre = 0, playTotal = 0;
+        long long playPos = 0;
+        double srcRate = 48000.0;
+        int soundLen = 0;
+        sk::Capture capture;
     };
 }

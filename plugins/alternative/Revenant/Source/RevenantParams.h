@@ -16,11 +16,14 @@ namespace rev
         pSens, pPause,
         pVoice, pLevel, pSolo,
         pOutput,
+        pMode,                       // Render (arm, play, drag out the render) or Live (the look-ahead on the track)
         kNumParams
     };
 
-    enum Command { cmdNone = 0 };
+    enum Command { cmdNone = 0, cmdArm = 1, cmdPlay = 2 };
+    enum Mode { mRender = 0, mLive = 1 };
 
+    inline const char* const kModeNames[2] = { "Render", "Live" };
     inline const char* const kLookNames[4] = { "1.5 s", "2.5 s", "3.5 s", "5 s" };
     inline constexpr double kLookSecs[4] = { 1.5, 2.5, 3.5, 5.0 };
 
@@ -42,6 +45,7 @@ namespace rev
         sk::cont ("level",     "Swell Level",   -24.0f, 12.0f, 0.1f, -3.0f, 1, "dB"),
         sk::toggle ("solo",    "Swell Only", false),
         sk::cont ("output",    "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::choice ("mode",    "Mode",           kModeNames, 0),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -68,7 +72,7 @@ namespace rev
     {
         switch (i)
         {
-            case pLook:    return "How far ahead the plugin hears. It is the delay your host makes up for (every other track is moved to match), and it has to be longer than the swell plus the source. In playback and bounce this works as if it were live; it is not for monitoring while you record.";
+            case pLook:    return "How far ahead the plugin hears. It must be longer than the swell plus the source (the swell is shortened if not). In Live mode it is also the delay your host makes up for, every other track being moved to match; it is not for monitoring while you record.";
             case pSwell:   return "How long the backwards swell is, building up to the start of each phrase. Too long for the look-ahead is shortened for you.";
             case pSource:  return "How much of the start of each phrase feeds the swell. A short piece gives a tight swell of the first word; a longer one carries more of the phrase.";
             case pSize:    return "The size of the space the swell is made in (and so how thick and slow it builds).";
@@ -84,6 +88,7 @@ namespace rev
             case pLevel:   return "Level of the swell against the voice.";
             case pSolo:    return "Plays only the swells: a bed to layer under your own recording of the line.";
             case pOutput:  return "Output level.";
+            case pMode:    return "Render: arm the plugin, play your sound once, and it is recorded, made into a version with its swells, and ready to drag out (and to audition on the track). The track passes straight through, no delay. Live: the look-ahead works on the track itself (it delays the track and tells the host), for playback and bounce.";
             default:       return "";
         }
     }

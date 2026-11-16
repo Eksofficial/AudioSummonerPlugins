@@ -49,6 +49,10 @@ private:
     sk::rite::TakeSet<RevenantProcessor> set;
     sk::rite::DragSet chip;
     sk::rite::RiteButton* soloButton = nullptr;
+    sk::rite::RiteButton* armButton = nullptr;
+    sk::rite::RiteButton* playButton = nullptr;
+    sk::rite::RiteButton* modeButton = nullptr;
+    int lastCaptures = -1;
     juce::String msg;
     int msgTicks = 0;
 };

@@ -27,7 +27,7 @@ static double rms (const std::vector<float>& x, double a, double b)
 int main()
 {
     float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
-    v[pLook] = 2; v[pSwell] = 1.6f; v[pSource] = 0.6f; v[pGap] = 40;
+    v[pMode] = mLive; v[pLook] = 2; v[pSwell] = 1.6f; v[pSource] = 0.6f; v[pGap] = 40;
     Dsp d; d.prepare (SR); d.setParams (v);
     const int lat = d.getLatencySamples();
     const int N = (int) (SR * 14.0);
@@ -62,7 +62,7 @@ int main()
     const double v2 = 7.0 + lat / SR;
     check (rms (L, v2 - 1.4, v2 - 0.1) > 20.0 * std::max (before, 1.0e-5), "the second phrase gets a swell");
     // Swell Only removes the voice
-    v[pSolo] = 1; Dsp e; e.prepare (SR); e.setParams (v); double solo = 0;
+    v[pSolo] = 1; v[pMode] = mLive; Dsp e; e.prepare (SR); e.setParams (v); double solo = 0;
     for (int i = 0; i < N; ++i) { e.process (in[(size_t) i], in[(size_t) i], out); if (i > (int) ((2.0) * SR + lat) && i < (int) ((2.6) * SR + lat)) solo += out[0] * out[0]; }
     check (std::sqrt (solo / (0.6 * SR)) < voiceRms * 0.3, "Swell Only: the voice is gone");
     // every preset, every look-ahead: clean
@@ -71,12 +71,43 @@ int main()
     {
         float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
         for (const auto& c : pr.values) w[c.first] = c.second;
+        w[pMode] = mLive;
         Dsp f; f.prepare (SR); f.setParams (w);
         for (int i = 0; i < N; ++i) { f.process (in[(size_t) i], in[(size_t) i], out); if (! std::isfinite (out[0]) || std::abs (out[0]) > 8 || std::abs (out[1]) > 8) pbad = true; }
     }
     check (! pbad, "every preset renders clean");
-    for (int lk = 0; lk < 4; ++lk) { float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def; w[pLook] = (float) lk; w[pSwell] = 3.5f; w[pSource] = 1.5f; Dsp f; f.prepare (SR); f.setParams (w); bool b = false; for (int i = 0; i < N; ++i) { f.process (in[(size_t) i], in[(size_t) i], out); if (! std::isfinite (out[0]) || std::abs (out[0]) > 8) b = true; } if (b) pbad = true; std::printf ("look %d: swell shortened to %.2f s\n", lk, f.effectiveSwellSamples() / SR); }
+    for (int lk = 0; lk < 4; ++lk) { float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def; w[pMode] = mLive; w[pLook] = (float) lk; w[pSwell] = 3.5f; w[pSource] = 1.5f; Dsp f; f.prepare (SR); f.setParams (w); bool b = false; for (int i = 0; i < N; ++i) { f.process (in[(size_t) i], in[(size_t) i], out); if (! std::isfinite (out[0]) || std::abs (out[0]) > 8) b = true; } if (b) pbad = true; std::printf ("look %d: swell shortened to %.2f s\n", lk, f.effectiveSwellSamples() / SR); }
     check (! pbad, "every look-ahead holds the swell it was asked for, or shortens it, cleanly");
+    // Render mode: arm, play a phrase, it is recorded; audition plays it back with its swell
+    {
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;     // Mode: Render
+        Dsp r; r.prepare (SR); r.setParams (w);
+        check (r.getLatencySamples() == 0, "Render mode adds no latency to the track");
+        r.command (cmdArm);
+        std::vector<float> got; int recorded = 0; double thru = 0;
+        for (int i = 0; i < (int) (SR * 6.0); ++i)
+        {
+            const double x = in[(size_t) (i + (int) (SR * 1.6))];                    // the first phrase (starts 0.4 s in), then silence
+            r.process (x, x, out); if (i > (int) (SR * 0.5) && i < (int) (SR * 1.2)) thru += out[0] * out[0];
+            Dsp::View vw; r.fillView (vw); if (vw.captures > recorded) recorded = vw.captures;
+        }
+        Dsp::View vw; r.fillView (vw);
+        std::printf ("captured %d, sound %.2f s\n", recorded, r.memMeta()[0] / SR);
+        check (recorded == 1 && r.memMeta()[0] > SR * 0.5, "ARM INPUT records the played phrase");
+        check (std::sqrt (thru / (0.7 * SR)) > 0.05, "the track passes through while recording");
+        r.command (cmdPlay);
+        double pre = 0, voice = 0; int n = 0;
+        const int total = (int) (SR * 6.0); double mx = 0;
+        for (int i = 0; i < total; ++i) { r.process (0.0, 0.0, out); mx = std::max (mx, std::abs (out[0])); }
+        // audition output: find where the voice is (loudest region) and check a quieter swell precedes it
+        Dsp r2; r2.prepare (SR); r2.setParams (w); r2.memAudio() = r.memAudio(); r2.memMeta() = r.memMeta(); r2.command (cmdPlay);
+        std::vector<float> a; for (int i = 0; i < total; ++i) { r2.process (0.0, 0.0, out); a.push_back ((float) out[0]); }
+        int firstSwell = -1, firstVoice = -1;
+        for (int i = 0; i < total; ++i) { const double e = std::abs (a[(size_t) i]); if (firstSwell < 0 && e > 0.003) firstSwell = i; if (firstVoice < 0 && e > 0.08) firstVoice = i; }
+        std::printf ("audition: swell starts %.2f s, voice at %.2f s, peak %.2f\n", firstSwell / SR, firstVoice / SR, mx);
+        check (firstSwell >= 0 && firstSwell < (int) (1.5 * SR) && firstVoice > firstSwell + (int) (0.3 * SR), "the audition starts soon, a swell, then the voice");
+        (void) pre; (void) voice; (void) n;
+    }
     std::printf (fails ? "FAILED %d\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;
 }
