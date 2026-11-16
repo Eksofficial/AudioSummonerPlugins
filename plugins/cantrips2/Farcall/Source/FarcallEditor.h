@@ -1,67 +1,80 @@
 #pragma once
 
 #include "FarcallProcessor.h"
-#include "SkRite.h"
+#include "SkUI.h"
 #include "SkRiteSound.h"
 #include <array>
 #include <vector>
 
 //==============================================================================
-// The field. You stand at the middle; the sound is a bell out on the field.
-// Drag it out (or in) to set the distance. A wall, a corner or water stands
-// between you when the Barrier asks for one, and the waves reaching you lose
-// their edge as the highs go. Drop a sound on it.
-class FarcallStage : public sk::rite::Stage, public juce::FileDragAndDropTarget
+// The plate of the wide Hand (860 x 212). Left and right: the option lists (Space, Motion with GO,
+// Haunted, Barrier, Material; the editor places them). Middle: your sound (waveform; click it to
+// load, drop a file on it), PLAY / LOAD / FORGET, the chip to drag the set into your DAW, and
+// under them the field: you on the left, the bell where the Distance puts it (drag it), a wall
+// between when something stands in the way, rings crossing to you. The three cards under the plate
+// draw their own pictures from the same view.
+class FarcallMap : public sk::ui::MapBase, public juce::FileDragAndDropTarget
 {
 public:
-    explicit FarcallStage (FarcallProcessor& p);
+    explicit FarcallMap (FarcallProcessor& p);
 
-    bool isInterestedInFileDrag (const juce::StringArray& files) override { return sk::rite::wantsAudio (files); }
+    void paint (juce::Graphics& g) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
+
+    bool isInterestedInFileDrag (const juce::StringArray& files) override { return sk::render::hasAudio (files); }
+    void fileDragEnter (const juce::StringArray&, int, int) override { dropping = true; repaint(); }
+    void fileDragExit (const juce::StringArray&) override { dropping = false; repaint(); }
     void filesDropped (const juce::StringArray& files, int, int) override;
-    void fileDragEnter (const juce::StringArray&, int, int) override { dropping = true; }
-    void fileDragExit (const juce::StringArray&) override { dropping = false; }
 
-    std::function<void (const juce::File&)> onFile;
-    fcl::Dsp::View view {};
-    bool haveView = false;
+    const fcl::Dsp::View& currentView() const { return view; }
+    bool hasView() const { return haveView; }
+    bool hasSound() const { return sound.hasSound(); }
+    bool setBusy() const { return set.busy(); }
+    juce::String soundLabel() const { return sound.hasSound() ? sound.soundName() : juce::String ("none (the track, live)"); }
+    juce::String seconds() const { return juce::String (sound.seconds(), 2) + " s"; }
+    juce::String takeMessage() const { return msgTicks > 0 ? msg : juce::String(); }
+
+    void browse();
+    void forget();
 
 private:
-    void update (float dt) override;
-    void draw (juce::Graphics& g) override;
-    void stageDown (juce::Point<float> p, const juce::MouseEvent& e) override;
-    void stageDrag (juce::Point<float> p, const juce::MouseEvent& e) override;
-    void stageUp (juce::Point<float>, const juce::MouseEvent&) override { dragEnd(); dragging = false; }
-    void stageWheel (juce::Point<float>, const juce::MouseWheelDetails& w) override;
-    void stageDouble (juce::Point<float>) override { resetParam (fcl::pDistance); }
-
-    juce::Point<float> sourcePos (float distPct) const;
-    void follow (juce::Point<float> p);
+    void tick() override;
+    juce::Rectangle<float> cardRect() const { return { 332.0f, 24.0f, 284.0f, 62.0f }; }
+    juce::Rectangle<float> fieldRect() const { return { 332.0f, 150.0f, 284.0f, 56.0f }; }
+    float fieldX (float distPct) const;
+    void say (const juce::String& m) { msg = m; msgTicks = 60; }
 
     FarcallProcessor& typed;
-    float levelSm = 0.0f, wetSm = 0.0f, wallSm = 0.0f, cornerSm = 0.0f, waterSm = 0.0f, glassSm = 0.0f, pipeSm = 0.0f, cutSm = 1.0f, hitSm = 0.0f;
-    std::vector<float> waves;      // travelling rings, 0..1 along the way from the bell to you
-    float waveT = 0.0f;
-    bool dragging = false, dropping = false;
+    fcl::Dsp::View view {};
+    bool haveView = false, dropping = false, cardHover = false, draggingBell = false;
+    sk::rite::SoundBox<FarcallProcessor> sound;
+    sk::rite::TakeSet<FarcallProcessor> set;
+    sk::rite::DragSet chip;
+    sk::ui::TextButton playButton { "PLAY" }, loadButton { "LOAD" }, forgetButton { "FORGET" };
+    int lastCaptures = -1, msgTicks = 0;
+    juce::String msg;
+    std::vector<float> waves;        // rings travelling from the bell to you, 0..1
+    float waveT = 0.0f, levelSm = 0.0f;
 };
 
 //==============================================================================
-class FarcallEditor : public sk::rite::Editor
+class FarcallEditor : public sk::ui::Editor
 {
 public:
     explicit FarcallEditor (FarcallProcessor& p);
 
 private:
     void tick() override;
-    void status (juce::String& s) override;
+    void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+    void openExtras();
 
     FarcallProcessor& typed;
-    FarcallStage stage;
-    sk::rite::SoundBox<FarcallProcessor> sound;
-    sk::rite::TakeSet<FarcallProcessor> set;
-    sk::rite::DragSet chip;
-    sk::rite::RiteButton* goButton = nullptr;
-    std::array<sk::rite::Node*, 10> nodes7 {};
-    int lastCaptures = -1;
-    juce::String msg;
-    int msgTicks = 0;
+    FarcallMap map;
+    juce::Component* gearButton = nullptr;
+    sk::ui::TextButton* goButton = nullptr;
 };
