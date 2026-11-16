@@ -31,8 +31,8 @@ namespace rev
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
-        sk::choice ("look",    "Look-ahead",     kLookNames, 1),
-        sk::cont ("swell",     "Tail Length",    0.3f, 6.0f, 0.01f, 2.0f, 2, "s", 2.0f),
+        sk::choice ("look",    "Look-ahead",     kLookNames, 2),
+        sk::cont ("swell",     "Tail Length",    0.3f, 6.0f, 0.01f, 3.5f, 2, "s", 2.5f),
         sk::cont ("source",    "Longest Phrase", 0.5f, 6.0f, 0.01f, 3.0f, 2, "s", 2.5f),
         sk::cont ("size",      "Size",           0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::cont ("pitch",     "Swell Pitch",   -24.0f, 12.0f, 0.1f, 0.0f, 1, "st"),
@@ -55,6 +55,7 @@ namespace rev
         static const std::vector<sk::Preset> p =
         {
             { "Classic Reverse Reverb", {} },
+            { "Lich King Pre-Echo", { { pTail, 3.5f }, { pSize, 90 }, { pLevel, -12 }, { pDark, 7000 }, { pWidth, 100 }, { pLook, 2 } } },
             { "The Lich King",      { { pPitch, -12 }, { pTail, 2.4f }, { pSize, 80 }, { pDark, 5000 } } },
             { "Frozen Throne",      { { pTail, 3.4f }, { pSize, 95 }, { pPitch, -12 }, { pShimmer, 25 }, { pDark, 4500 }, { pLook, 2 } } },
             { "Whispered Dread",    { { pTail, 1.6f }, { pPitch, -5 }, { pDark, 3500 }, { pLevel, -3 }, { pWidth, 100 } } },

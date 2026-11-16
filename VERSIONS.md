@@ -63,7 +63,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Masquerade | 1.1.0 |
 | | | Aether | 1.1.0 |
 | | | Reaver | 1.1.0 |
-| | | Revenant | 1.2.0 |
+| | | Revenant | 1.2.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
@@ -84,6 +84,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Why they were faint: the speed-driven effects divided the speed by a fixed 25 m/s, but a normal swing peaks around 10 m/s, so Edge, Whip and Sweep only ever reached about a third of their range, and Weight (+1.6 dB) barely moved. Now speed is measured against the fastest point of the swing's own path (so any path reaches the full effect at its fastest point, and a path or Swing change keeps it so), and the ranges are bigger: **Edge** -14 dB at rest to +12 dB at full speed; **Weight** up to +16 dB of lows at the closest point; **Sweep** up to +18 dB, from 400 Hz to 7 kHz; **Whip** is mostly present from the start (25 % of its amount at rest) and grows with speed.
 - Safety: the wet is soft-clipped past 1.0 (it bends toward 2 and never beyond) so big settings stacked together cannot run away.
 - Offline (`t_reaver.cpp` check 9): Edge 100 % vs 0: +6.7 dB at 3.5-9 kHz; Weight 100 % vs 0: +7.9 dB at 50-160 Hz (before: +1.7); Sweep adds +2.7 dB across 0.6-6 kHz as a whole (a narrow +18 dB band); Whip 100 % changes the signal by -4.6 dB of itself. All earlier checks pass.
+
+### Revenant 1.2.1: the recipe's numbers (2026-11-16)
+- The classic recipe (duplicate the track, reverse it, a 3-4 s reverb, reverse it back, about -12 dB under the voice) is what 1.2.0 does; now its numbers are the defaults: Tail Length 3.5 s, Look-ahead 6 s (Live holds the whole tail). New preset **Lich King Pre-Echo** (3.5 s, big room, -12 dB, wide). Render is unchanged: 100 % wet at the Swell Level you set.
 
 ### Revenant 1.2.0: the classic reverse reverb, on the whole sound, 100 % wet (2026-11-16; tested offline, not auditioned)
 - Rewritten to be what it says: reverse the sound, reverb it, let the reverb ring out, reverse it back. The old engine only fed the first Source seconds into the reverb and shaped it with a fixed curve, a gap and a level guess, so it was quiet and ended where the dry began. Now the whole phrase goes through; the swell starts Tail Length before the sound, builds into it and carries on under all of it. Offline check: the engine matches an independent reverse -> reverb -> reverse render (correlation 1.0000, level ratio 1.000).
