@@ -2,7 +2,7 @@
 
 Underwater ambience and propagation. Put any sound in the water at a range and depth, add a synthesised bed (ocean, ships, ice, vents, shrimp, sonar, bubbles), and have creatures called from far away (your own recordings, plus four built-in fantastical voices). Group `alternative`, wide Hand (`frame = 3`, six cards), dark "horror" palette. Replaces Leviathan for this use; Leviathan stays.
 
-Files: `plugins/alternative/Thalassa/Source/` (`ThalassaParams.h`, `ThalassaDsp.h` plain C++, `ThalassaProcessor.h/.cpp`, `ThalassaEditor.h/.cpp`), test `tests/thalassa_test.cpp`.
+Files: `retired/Thalassa/Source/` (`ThalassaParams.h`, `ThalassaDsp.h` plain C++, `ThalassaProcessor.h/.cpp`, `ThalassaEditor.h/.cpp`), test `tests/thalassa_test.cpp`.
 
 ## The place (physics, `tha::water`)
 - Paths of the input: direct, surface echo (inverted, weaker when rough), seabed echo, seabed-surface double bounce; delays from the image method with c = 1500 m/s (Range, Source Depth, Listener Depth, Seabed).

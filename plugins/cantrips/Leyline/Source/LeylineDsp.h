@@ -1,6 +1,6 @@
 #pragma once
 
-// Plumb DSP: a simplified, look-ahead voice leveler. You set a loudness; every
+// Leyline DSP: a simplified, look-ahead voice leveler. You set a loudness; every
 // voice is brought to it before it plays.
 //
 //   Delay   - the audio is held back by the Look-ahead (150, 300 or 600 ms); the
@@ -28,13 +28,13 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
-#include "PlumbParams.h"
+#include "LeylineParams.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <vector>
 
-namespace plb
+namespace lyl
 {
     // ITU-R BS.1770 K-weighting for any sample rate (shelf, then high-pass).
     struct KWeight

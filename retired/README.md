@@ -13,6 +13,8 @@ Source kept, **not built**. Nothing in this folder is listed in `CMakeLists.txt`
 | Distance | Cantrips III | merged into Farcall |
 | Haunt | Book I | merged into Farcall; Farcall includes its engine |
 | Weathercaller | Book I | merged into Haunt; Haunt includes its engine |
+| Leviathan | Book II | 2026-11-16: retired (its website file is kept as `website.json`; cover and manual removed) |
+| Thalassa | alternative | 2026-11-16: retired before any build; its doc is `THALASSA.md` here |
 | Sporedom | cantrip | 2026-11-13: very boring, does almost nothing; its sim (`SporedomSim.h`) and art stay for reference |
 
 **Engines that live plugins still include** (do not delete them): `Haunt/Source/HauntDsp.h` and `Weathercaller/Source/WeathercallerDsp.h` (Farcall), `Polymorph/Source/PolymorphDsp.h` and `ItsComing/Source/ItsComingDsp.h` (Conjure's rack).

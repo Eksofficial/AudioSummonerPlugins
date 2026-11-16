@@ -1,10 +1,10 @@
 #pragma once
 
-// Plumb parameter table, presets and help.
+// Leyline parameter table, presets and help.
 
 #include "SkParams.h"
 
-namespace plb
+namespace lyl
 {
     enum ParamIndex
     {
@@ -35,7 +35,7 @@ namespace plb
     {
         static const std::vector<sk::Preset> p =
         {
-            { "Plumb",             {} },
+            { "Leyline",             {} },
             { "Game Dialogue -24", { { pLevel, -24 }, { pCeiling, -1 } } },
             { "Streaming -16",     { { pLevel, -16 }, { pCeiling, -1 } } },
             { "Broadcast -23",     { { pLevel, -23 }, { pCeiling, -2 } } },

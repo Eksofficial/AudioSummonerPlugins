@@ -27,7 +27,6 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Siegecraft | Spatial, Generator | A battle you walk through, built from your own sounds |
 | Castbound | Generator, Reverb | One sound becomes a whole spell effect, rendered to drag out |
 | Gauntlet | Modulation, Delay, Distortion | A chain of four playable effect rites |
-| Leviathan | Filter, Reverb, Modulation | Underwater effect: depth, pressure, sonar and a creature of the deep |
 | Loot | Generator, Pitch Shift | Any short sound becomes a game loot, coin or level-up jingle |
 | Lich | Pitch Shift, Distortion | Undead and monster voice designer: ghoul, wraith, demon, dragon |
 | Portal | Spatial, Reverb | 3D panner that carries a sound from our world into another realm |
@@ -39,7 +38,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Mimic | Modulation, Distortion | Open chests: every item you find is an effect on your track |
 | SirLongbody | Pitch Shift, Tools | Time stretch any sound without changing its pitch |
 | Sieve | EQ, Dynamics | Automatic many-band cleaner: unmuddies, tames harshness, adds punch and presence at the same loudness |
-| Plumb | Dynamics, Tools | Voice leveler that listens ahead: set a loudness and every voice is brought to it before it plays; pauses and noise are never lifted |
+| Leyline | Dynamics, Tools | Voice leveler that listens ahead: set a loudness and every voice is brought to it before it plays; pauses and noise are never lifted |
 | Behemoth | Distortion, Filter | Sub and octave weight locked to the pitch of any sound, without getting louder |
 | Corruption | Distortion, Modulation | Take any sound from clean to cursed in five stages |
 | Congregation | Generator, Spatial | A chanting cult in your key, as seamless loops; or drop in a voice and have the cult sing it |
@@ -61,7 +60,6 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Masquerade | Pitch Shift, Tools | A Voice tool for game NPCs: one voice actor becomes many background and minor characters, with pitch and vocal tract moved apart, speaking rate, breath, tone and wobble, rendered as up to 16 seeded variant takes to drag out or applied live (not for hero close-ups), with a plain verdict and a fix button for each note |
 | Reaver | Spatial, Modulation | Your own sound thrown past you: a melee swing designer (an effect, it generates nothing) with a bendable path, true Doppler, kinetic weight and edge, and a clean gap before the hit |
 | Revenant | Reverb, Modulation | A reversed-reverb swell before every phrase, made from the phrase itself (look-ahead, works in playback and bounce), pitch-able and with a file render |
-| Thalassa | Reverb, Spatial | An underwater ambience and propagation designer: put any sound in the sea at a range and depth (absorption, surface and seabed echoes, a sound channel, waver), with a synthesised bed of ocean, ships, ice, vents, shrimp, sonar and bubbles, your own creature recordings or fantastical voices called from far away, and a swimmer, hull or diver perspective |
 | Aether | Pitch Shift, Tools | A live pitch and formant shifter that keeps sounds clean: tracked partials, kept hits, an untouched top end, a steady stereo image |
 | Coven | Mastering, EQ, Analyzer | A layer-stack coordinator for sound-effect layering: put one on every layer track of one effect (Impact, Body, Tail, Air, Sub, Texture) and one optional Master on the bus, and the layers find each other (same host process or a sidechain) and keep the stack clean: spectral carving where layers pile up, low-end ownership, time alignment, polarity, a Weight balance, a plain verdict with fix buttons, and a bounce of the whole stack to drag out. |
 | Liturgy | Fx, Modulation | A deep, cold machine voice intoned on a root note: vocoder, invented machine speech, choir, glitch and metal |

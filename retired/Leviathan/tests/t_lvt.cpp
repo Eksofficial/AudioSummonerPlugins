@@ -1,4 +1,4 @@
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/batch2/Leviathan/Source plugins/batch2/Leviathan/tests/t_lvt.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Leviathan/Source retired/Leviathan/tests/t_lvt.cpp
 // Every preset renders a voice-like input: finite, bounded, audible, repeatable.
 #include <cstdio>
 #include <cmath>

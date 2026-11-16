@@ -40,10 +40,6 @@ on:
         description: 'Revenant'
         type: boolean
         default: false
-      thalassa:
-        description: 'Thalassa'
-        type: boolean
-        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -118,10 +114,3 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  thalassa:
-    if: ${{ inputs.thalassa }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Thalassa
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}

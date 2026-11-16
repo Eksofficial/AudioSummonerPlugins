@@ -1,0 +1,10 @@
+# Leyline: a look-ahead loudness leveler for voices (Cantrip, VST3)
+
+summoner_add_plugin(Leyline Lyln "Dynamics|Tools"
+    ${CMAKE_CURRENT_LIST_DIR}/Source/LeylineProcessor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/LeylineProcessor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/LeylineEditor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/LeylineEditor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/LeylineDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/LeylineParams.h
+)

@@ -1,14 +1,14 @@
-// Offline test for the Plumb engine (plain C++, no JUCE).
-//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips/Plumb/Source plugins/cantrips/Plumb/tests/t_plb.cpp -o t_plb && ./t_plb
+// Offline test for the Leyline engine (plain C++, no JUCE).
+//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips/Leyline/Source plugins/cantrips/Leyline/tests/t_lyl.cpp -o t_lyl && ./t_lyl
 // SYNTHETIC voices only (a buzz through formants with syllable swells): this shows the maths and the
 // timing work, not how it sounds on a real voice in a DAW.
 
-#include "PlumbDsp.h"
+#include "LeylineDsp.h"
 #include <chrono>
 #include <cstdio>
 #include <string>
 
-using namespace plb;
+using namespace lyl;
 
 static std::vector<float> defaults() { std::vector<float> v (kNumParams); for (int i = 0; i < kNumParams; ++i) v[(size_t) i] = kParams[i].def; return v; }
 

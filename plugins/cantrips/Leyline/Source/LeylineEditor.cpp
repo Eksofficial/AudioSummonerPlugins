@@ -1,11 +1,11 @@
-#include "PlumbEditor.h"
+#include "LeylineEditor.h"
 
-using namespace plb;
+using namespace lyl;
 using sk::cantrip::rgb;
 
 namespace
 {
-    void plumbPalette()
+    void leylinePalette()
     {
         auto& P = sk::cantrip::pal();
         P.panel = juce::Colour (0xff12161c); P.edge = juce::Colour (0xff3a4656); P.gold = juce::Colour (0xffd8b25a);
@@ -27,16 +27,16 @@ namespace
     }
 }
 
-juce::AudioProcessorEditor* PlumbTraits::createEditor (sk::SkProcessorBase& p)
+juce::AudioProcessorEditor* LeylineTraits::createEditor (sk::SkProcessorBase& p)
 {
-    plumbPalette();
-    return sk::cantrip::makeEditor<PlumbEditor> (static_cast<PlumbProcessor&> (p));
+    leylinePalette();
+    return sk::cantrip::makeEditor<LeylineEditor> (static_cast<LeylineProcessor&> (p));
 }
 
 //==============================================================================
-PlumbScene::PlumbScene (PlumbProcessor& p) : Scene (p), typed (p) {}
+LeylineScene::LeylineScene (LeylineProcessor& p) : Scene (p), typed (p) {}
 
-void PlumbScene::update (float dt)
+void LeylineScene::update (float dt)
 {
     haveView = typed.copyView (view) || haveView;
     acc += dt;
@@ -48,7 +48,7 @@ void PlumbScene::update (float dt)
     }
 }
 
-void PlumbScene::render (sk::cantrip::Pix& px)
+void LeylineScene::render (sk::cantrip::Pix& px)
 {
     for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x)
@@ -74,7 +74,7 @@ void PlumbScene::render (sk::cantrip::Pix& px)
         }
     }
 
-    // the plumb line, with its weight at the left
+    // the level line, with its weight at the left
     for (int x = 2; x < W - 2; ++x) px.set (x, ly, rgb (0xd8b25a));
     px.rect (0, ly - 2, 3, 5, rgb (0xffe08a));
 
@@ -92,8 +92,8 @@ void PlumbScene::render (sk::cantrip::Pix& px)
 }
 
 //==============================================================================
-PlumbEditor::PlumbEditor (PlumbProcessor& p)
-    : Editor (p, { "Plumb", sk::ui::Emblem::gem,
+LeylineEditor::LeylineEditor (LeylineProcessor& p)
+    : Editor (p, { "Leyline", sk::ui::Emblem::gem,
                    "A voice leveler that listens ahead. Set the loudness you want; it hears the next fraction of a second before it plays, "
                    "so it has already moved the volume by the time a phrase starts, and every voice ends up the same loudness. "
                    "Pauses and background noise are never lifted: it holds its level through them and moves in the gap before the next voice. "
@@ -119,7 +119,7 @@ PlumbEditor::PlumbEditor (PlumbProcessor& p)
     outputSettings();
 }
 
-void PlumbEditor::footer (juce::String& left, juce::String& right)
+void LeylineEditor::footer (juce::String& left, juce::String& right)
 {
     Editor::footer (left, right);
     Dsp::View v;

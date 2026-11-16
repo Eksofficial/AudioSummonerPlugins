@@ -39,8 +39,8 @@ on:
         description: 'Sieve'
         type: boolean
         default: false
-      plumb:
-        description: 'Plumb'
+      leyline:
+        description: 'Leyline'
         type: boolean
         default: false
       mac:
@@ -117,10 +117,10 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  plumb:
-    if: ${{ inputs.plumb }}
+  leyline:
+    if: ${{ inputs.leyline }}
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: Plumb
+      plugin: Leyline
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

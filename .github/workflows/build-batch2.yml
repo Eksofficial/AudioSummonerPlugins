@@ -15,10 +15,6 @@ on:
         description: 'Castbound'
         type: boolean
         default: false
-      leviathan:
-        description: 'Leviathan'
-        type: boolean
-        default: false
       loot:
         description: 'Loot'
         type: boolean
@@ -54,14 +50,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Castbound
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  leviathan:
-    if: ${{ inputs.leviathan }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Leviathan
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

@@ -38,7 +38,6 @@ jobs:
           - Siegecraft
           - Gauntlet
           - Castbound
-          - Leviathan
           - Loot
           - Lich
           - Portal
@@ -53,7 +52,7 @@ jobs:
           - SirLongbody
           - Behemoth
           - Sieve
-          - Plumb
+          - Leyline
           - Corruption
           - Congregation
           - Ono
@@ -76,7 +75,6 @@ jobs:
           - Coven
           - Aether
           - Revenant
-          - Thalassa
           - Conjure
     uses: ./.github/workflows/build-plugin.yml
     with:
