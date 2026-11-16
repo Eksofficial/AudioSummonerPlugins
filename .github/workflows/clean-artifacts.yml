@@ -1,0 +1,71 @@
+name: Clean Artifacts
+
+# One click to free Actions storage. Actions tab > "Clean Artifacts" > Run workflow.
+#   Keep days: artifacts newer than this many days are kept (0 = delete every artifact).
+#   Also delete old runs: also removes finished runs older than Keep days (their logs go too).
+#   Dry run: only lists what would go.
+# Uses the built-in token, no secrets. workflow_dispatch only: nothing runs on a push.
+# (GitHub updates the storage figure on the Billing page only every 6 to 12 hours.)
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep_days:
+        description: 'Keep artifacts newer than this many days (0 = delete all)'
+        type: number
+        default: 0
+      delete_runs:
+        description: 'Also delete finished runs older than that'
+        type: boolean
+        default: false
+      dry_run:
+        description: 'Dry run (only list what would be deleted)'
+        type: boolean
+        default: false
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          KEEP: ${{ inputs.keep_days }}
+          DRY: ${{ inputs.dry_run }}
+        run: |
+          cutoff=$(date -u -d "-${KEEP} days" +%Y-%m-%dT%H:%M:%SZ)
+          echo "Deleting artifacts created before $cutoff (dry run: $DRY)"
+          n=0; bytes=0
+          while read -r id size name; do
+            [ -z "$id" ] && continue
+            echo "  $name ($((size / 1048576)) MB)"
+            n=$((n + 1)); bytes=$((bytes + size))
+            if [ "$DRY" != "true" ]; then gh api -X DELETE "repos/$REPO/actions/artifacts/$id" --silent || echo "    could not delete $id"; fi
+          done < <(gh api --paginate "repos/$REPO/actions/artifacts?per_page=100" \
+                     --jq ".artifacts[] | select(.created_at < \"$cutoff\") | \"\(.id) \(.size_in_bytes) \(.name)\"")
+          echo "Artifacts: $n, about $((bytes / 1048576)) MB"
+
+      - name: Delete old runs
+        if: ${{ inputs.delete_runs }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          KEEP: ${{ inputs.keep_days }}
+          DRY: ${{ inputs.dry_run }}
+          THIS_RUN: ${{ github.run_id }}
+        run: |
+          cutoff=$(date -u -d "-${KEEP} days" +%Y-%m-%dT%H:%M:%SZ)
+          n=0
+          while read -r id name; do
+            [ -z "$id" ] && continue
+            [ "$id" = "$THIS_RUN" ] && continue
+            n=$((n + 1)); echo "  run $id ($name)"
+            if [ "$DRY" != "true" ]; then gh api -X DELETE "repos/$REPO/actions/runs/$id" --silent || echo "    could not delete $id"; fi
+          done < <(gh api --paginate "repos/$REPO/actions/runs?per_page=100&status=completed" \
+                     --jq ".workflow_runs[] | select(.created_at < \"$cutoff\") | \"\(.id) \(.name)\"")
+          echo "Runs: $n"
