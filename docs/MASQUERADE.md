@@ -1,4 +1,6 @@
-# Masquerade - Voice
+# Masquerade
+
+> **1.1.0**: the engine below is now pitch-synchronous (TD-PSOLA, see the header of `MasqueradeDsp.h`) in place of the phase vocoder this document describes (`Voicer`, N = 2048, hop, phase locking). Parameters, presets, the analysis, the verdict and the editor API are unchanged. - Voice
 
 NPC variants: one voice actor becomes many characters. Drop or record a voice
 line and Masquerade renders N variant TAKES (default 8, up to 16) of it: each take

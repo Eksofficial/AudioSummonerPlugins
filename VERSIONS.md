@@ -25,7 +25,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.2 | Gauntlet | 1.11.0 |
+| QuickSolo71 | 1.3.2 | Gauntlet | 1.12.0 |
 | Upmix71 | 1.4.3 | Castbound | 1.9.3 |
 | Matterize | 1.3.3 | Leviathan | 1.9.3 |
 | Warband | 1.6.3 | Loot | 1.8.1 |
@@ -42,8 +42,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.6.0 |
 | Legion | 2.9.0 | Corruption | 1.6.3 |
 | Inferno | 1.6.0 | Congregation | 1.7.3 |
-| Liturgy | 1.6.2 | Ono | 1.5.3 |
-| Harbinger | 1.13.1 | Grindstone | 1.5.3 |
+| Liturgy | 1.7.0 | Ono | 1.5.3 |
+| Harbinger | 1.14.0 | Grindstone | 1.5.3 |
 | | | Tongues | 1.5.4 |
 | | | Ouroboros | 1.7.1 |
 | | | Farcall | 1.9.0 |
@@ -56,11 +56,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.5.3 |
 | | | Undercroft | 1.5.1 |
 | | | Conflux | 1.12.1 |
-| | | Vessel | 1.5.1 |
+| | | Vessel | 1.6.0 |
 | | | Exorcist | 1.0.0 |
-| | | Herald | 1.0.0 |
+| | | Herald | 1.1.0 |
 | | | Coven | 1.1.0 |
-| | | Masquerade | 1.0.0 |
+| | | Masquerade | 1.1.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
 | Apothecary | 1.0.0 | | |
@@ -70,6 +70,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Listening-note fixes, second half (2026-11-16, not auditioned, no build): Gauntlet, Harbinger, Liturgy, Vessel, Herald, Masquerade
+- **Gauntlet 1.12.0**: the presets no longer all sound alike or sit loud: every preset is rebuilt around its own lane mix (Wisp echo, Well filter, Brazier heat, Bones stutter) and its own tone, and Level Match aims 0.7 dB under your own sound. Offline test (all presets, drum loop and pad): every preset within +-1 dB of -18 LUFS, peaks at or under -3 dBFS, the limiter pulls down for under 2 % of the time, and no two presets are closer than 2.5 dB (spectrogram distance).
+- **Harbinger 1.14.0**: sound variety. Featured Riser (15 sources: supersaw, ring-mod metal, braam, choir, granular, siren, heartbeat, strings, whoosh, laser, slide whistle, clock, reverse cymbal, drone, engine) and Impact (16: sub boom, anvil, metal slam, explosion, door, stab, glitch, punch, gunshot, stone, bonk, ping, laser, glass, thunder, war drum), Tail kind (Cathedral, Dry room, Reverse suck, Metal ring, Debris, Echo, Gated, Rumble), master Colour (tape, crushed, alien ring, grind, radio, haunted wobble, muffled, bright air), Composed build / hit levels. All defaults change nothing. Presets 22 -> 60, each built on a different source mix, calibrated to within 1.6 dB of each other (-15.9 LUFS median); test: no two presets closer than 0.75 dB, timbre alone 0.45 dB.
+- **Liturgy 1.7.0**: 17 of the 21 presets now work on your own voice (Generated 0 to 35 %: lead, robot, shift, formant and the vocoder carrier in place of the stacked synth voice); Slow Awakening, Static Psalm, Small Voice Furnace and Juggernaut Rite keep the machine stack.
+- **Vessel 1.6.0**: presets 76 -> 127 with new categories Strings, Synth, Podcast, Lo-fi and Cinematic, more per instrument and job; six presets that were quiet or peaking are re-levelled; every preset within 1.5 dB of its target loudness, peaks under 0 dBFS, no two closer than 0.5 dB.
+- **Herald 1.1.0**: Mode Auto (the default): each line is levelled live the first time and remembered, the next pass is exact (and a bounce uses it); Live remembers nothing; Scanned is unchanged. The editor says what it is doing in a HOW TO USE line (latency is compensated by the DAW, Learning / Exact, stale lines).
+- **Masquerade 1.1.0**: the engine is now pitch-synchronous (TD-PSOLA) instead of a phase vocoder: no phasiness, no warble, and the only noise it ever adds is the optional Breath; S, T and pauses are cut and put back untouched. 206 offline checks pass (fixed on the way: a NaN at 96 kHz from a drifting running sum in S Follow).
 
 ### Portal, Lich, Coven, Farcall: listening-note fixes (2026-11-15, not auditioned)
 - **Portal 1.12.0**: the crossing no longer synthesises sound; with silent input the output is silent in every realm, mode and preset (130 cases). The old noise, boom and whoosh are an opt-in 'Generated Layer' (default off). 'Burning Riser' is now 'Burning Ascent', 'Stinger on Every Hit' is 'Gate on Every Hit'.
