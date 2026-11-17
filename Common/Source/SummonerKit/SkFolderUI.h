@@ -1,0 +1,311 @@
+#pragma once
+
+// SkFolderUI.h (opt-in, JUCE): "point the banks at a folder". A small bar for the sounds page with FOLDER...
+// (or drop a folder on it) and RESHUFFLE, and a line of status. It reads every audio file under the folder
+// on a background thread, analyses the first seconds of each (SkFolder.h), lets the plugin's Targets (its
+// banks and what each looks for) choose, and loads the picks into the engine's memory slots, the same
+// slots a dropped file goes to.
+//
+// - A sound you loaded by hand is never replaced (a slot with a name that did not come from a folder);
+//   sounds from an earlier folder pick are replaced or cleared by the next one.
+// - RESHUFFLE picks other files that fit nearly as well (seed 1, 2, 3 ...); the same seed gives the same picks.
+// - Folder names below the one you choose are read as well as file names ("Footsteps/gravel_03.wav").
+// - The sounds are copied into the session, so a project does not need the folder afterwards.
+// - The folder path is saved in the state tree ("sampleFolder") so RESHUFFLE works after a reload.
+// Include after SkUI.h and SkRender.h. Siegecraft, Legion.
+
+#include "SkFolder.h"
+#include "SkRender.h"
+
+namespace sk::ui
+{
+    template <class Proc>
+    class FolderPicker : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
+    {
+    public:
+        // numSlots: how many slots the engine has; maxSoundSeconds: the length of a slot
+        FolderPicker (Proc& p, std::vector<sk::folder::Target> t, int numSlots, double maxSoundSeconds)
+            : proc (p), targets (std::move (t)), slots (numSlots), maxSeconds (maxSoundSeconds),
+              folderBtn ("FOLDER..."), shuffleBtn ("RESHUFFLE")
+        {
+            addAndMakeVisible (folderBtn);
+            addAndMakeVisible (shuffleBtn);
+            folderBtn.setTooltip ("Choose a folder of sounds: every bank takes what fits it from the file names, the folder names and how the sound behaves (a sharp hit, a held tone, a steady bed). Sounds you loaded by hand stay. You can also drop a folder here.");
+            shuffleBtn.setTooltip ("Pick other files from the same folder that fit about as well. The same click count gives the same picks.");
+            folderBtn.onClick = [this] { choose(); };
+            shuffleBtn.onClick = [this] { reshuffle(); };
+            const auto saved = savedFolder();
+            if (saved.isNotEmpty()) status = "Folder: " + saved;
+            else status = "Point the banks at a folder of sounds.";
+            shuffleBtn.setEnabled (saved.isNotEmpty());
+        }
+
+        ~FolderPicker() override { stopTimer(); worker.reset(); }
+
+        std::function<void()> onChanged;   // after sounds were loaded (repaint the bank)
+
+        void resized() override
+        {
+            auto r = getLocalBounds();
+            folderBtn.setBounds (r.removeFromLeft (92).reduced (0, 1));
+            r.removeFromLeft (4);
+            shuffleBtn.setBounds (r.removeFromLeft (92).reduced (0, 1));
+            r.removeFromLeft (8);
+            textArea = r;
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (dropHover ? skc::brass : skc::dim);
+            g.setFont (skc::sans (9.5f));
+            g.drawFittedText (status, textArea, juce::Justification::centredLeft, 2, 0.8f);
+        }
+
+        // ---- a folder dropped on the bar
+        bool isInterestedInFileDrag (const juce::StringArray& files) override
+        {
+            for (auto& f : files) if (juce::File (f).isDirectory()) return true;
+            return false;
+        }
+        void fileDragEnter (const juce::StringArray&, int, int) override { dropHover = true; repaint(); }
+        void fileDragExit (const juce::StringArray&) override { dropHover = false; repaint(); }
+        void filesDropped (const juce::StringArray& files, int, int) override
+        {
+            dropHover = false;
+            for (auto& f : files) if (juce::File (f).isDirectory()) { startScan (juce::File (f)); return; }
+        }
+
+    private:
+        struct Cache { std::vector<sk::folder::Candidate> cands; juce::String root; };
+        struct Loaded { int slot; std::vector<float> audio; double rate; float peak; juce::String name; };
+
+        class Worker : public juce::Thread
+        {
+        public:
+            explicit Worker (std::function<void (Worker&)> j) : juce::Thread ("Folder scan"), job (std::move (j)) {}
+            ~Worker() override { stopThread (8000); }
+            void run() override { job (*this); }
+        private:
+            std::function<void (Worker&)> job;
+        };
+
+        static constexpr int kMaxFiles = 1500;
+
+        juce::String savedFolder() const { return proc.state->state.getProperty ("sampleFolder", "").toString(); }
+
+        void choose()
+        {
+            const auto saved = savedFolder();
+            chooser = std::make_unique<juce::FileChooser> ("Choose a folder of sounds", saved.isNotEmpty() ? juce::File (saved) : juce::File());
+            chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                [safe = juce::Component::SafePointer<FolderPicker> (this)] (const juce::FileChooser& fc)
+                {
+                    if (safe == nullptr) return;
+                    const auto d = fc.getResult();
+                    if (d.isDirectory()) safe->startScan (d);
+                });
+        }
+
+        void reshuffle()
+        {
+            if (busy) return;
+            const juce::File dir (savedFolder());
+            if (! dir.isDirectory()) { status = "That folder is not there any more. Choose it again."; repaint(); return; }
+            if (cache != nullptr && cache->root == savedFolder()) launchPick (cache, ++seed);
+            else { seed = 1; startScan (dir, 1); }
+        }
+
+        // which slots may be filled, and which hold an earlier folder pick (message thread)
+        void readSlots (std::vector<bool>& freeSlot, std::vector<bool>& fromFolder) const
+        {
+            freeSlot.assign ((size_t) slots, true);
+            fromFolder.assign ((size_t) slots, false);
+            for (int s = 0; s < slots; ++s)
+            {
+                const auto nm = proc.state->state.getProperty ("bankName" + juce::String (s), "").toString();
+                const bool folder = proc.state->state.getProperty ("bankFolder" + juce::String (s), "").toString() == "1";
+                fromFolder[(size_t) s] = folder;
+                if (nm.isNotEmpty() && ! folder) freeSlot[(size_t) s] = false;
+            }
+        }
+
+        void startScan (const juce::File& dir, uint32_t useSeed = 0)
+        {
+            if (busy) return;
+            proc.state->state.setProperty ("sampleFolder", dir.getFullPathName(), nullptr);
+            shuffleBtn.setEnabled (true);
+            seed = useSeed;
+            busy = true; progress = 0; total = 0;
+            folderBtn.setEnabled (false); shuffleBtn.setEnabled (false);
+            status = "Reading " + dir.getFullPathName() + "...";
+            repaint();
+            startTimerHz (8);
+
+            std::vector<bool> freeSlot, fromFolder;
+            readSlots (freeSlot, fromFolder);
+            auto tg = targets;
+            const double maxSec = maxSeconds;
+            const uint32_t sd = seed;
+            worker.reset();
+            worker = std::make_unique<Worker> ([this, dir, tg, freeSlot, fromFolder, maxSec, sd,
+                                                safe = juce::Component::SafePointer<FolderPicker> (this)] (Worker& w)
+            {
+                juce::AudioFormatManager fm;
+                fm.registerBasicFormats();
+                juce::Array<juce::File> found;
+                dir.findChildFiles (found, juce::File::findFiles, true, "*");
+                std::vector<juce::File> list;
+                for (auto& f : found) if (sk::render::isAudioFile (f.getFullPathName()) && ! f.getFileName().startsWith (".")) list.push_back (f);
+                std::sort (list.begin(), list.end(), [] (const juce::File& a, const juce::File& b) { return a.getFullPathName() < b.getFullPathName(); });
+                if ((int) list.size() > kMaxFiles)   // an even sample of a very large library
+                {
+                    std::vector<juce::File> keep;
+                    for (int i = 0; i < kMaxFiles; ++i) keep.push_back (list[(size_t) ((juce::int64) i * (juce::int64) list.size() / kMaxFiles)]);
+                    list.swap (keep);
+                }
+                total = (int) list.size();
+
+                auto c = std::make_shared<Cache>();
+                c->root = dir.getFullPathName();
+                for (auto& f : list)
+                {
+                    if (w.threadShouldExit()) return;
+                    ++progress;
+                    std::vector<float> mono; double rate = 48000.0; float fileSec = 0.0f;
+                    if (! readForAnalysis (fm, f, maxSec, mono, rate, fileSec) || fileSec < 0.03f) continue;
+                    sk::folder::Candidate cd;
+                    cd.path = f.getFullPathName().toStdString();
+                    cd.name = sk::folder::normalizeName (f.getFileNameWithoutExtension().toStdString());
+                    // the folders between the chosen one and the file (deepest first, three at most)
+                    auto d = f.getParentDirectory();
+                    for (int k = 0; k < 3 && d != dir && d.getFullPathName().length() > dir.getFullPathName().length(); ++k, d = d.getParentDirectory())
+                        cd.folders += (cd.folders.empty() ? "" : " ") + sk::folder::normalizeName (d.getFileName().toStdString());
+                    cd.f = sk::folder::analyze (mono.data(), (int) mono.size(), rate, fileSec);
+                    c->cands.push_back (std::move (cd));
+                }
+                if (w.threadShouldExit()) return;
+                pickAndDeliver (w, c, tg, freeSlot, fromFolder, maxSec, sd, safe);
+            });
+            worker->startThread();
+        }
+
+        void launchPick (std::shared_ptr<Cache> c, uint32_t useSeed)
+        {
+            if (busy) return;
+            busy = true; progress = 0; total = 0;
+            folderBtn.setEnabled (false); shuffleBtn.setEnabled (false);
+            status = "Choosing...";
+            repaint();
+            startTimerHz (8);
+            std::vector<bool> freeSlot, fromFolder;
+            readSlots (freeSlot, fromFolder);
+            auto tg = targets;
+            const double maxSec = maxSeconds;
+            worker.reset();
+            worker = std::make_unique<Worker> ([c, tg, freeSlot, fromFolder, maxSec, useSeed,
+                                                safe = juce::Component::SafePointer<FolderPicker> (this)] (Worker& w)
+            {
+                pickAndDeliver (w, c, tg, freeSlot, fromFolder, maxSec, useSeed, safe);
+            });
+            worker->startThread();
+        }
+
+        // worker thread: choose, decode the picks, hand them to the message thread
+        static void pickAndDeliver (Worker& w, std::shared_ptr<Cache> c, const std::vector<sk::folder::Target>& tg,
+                                    const std::vector<bool>& freeSlot, const std::vector<bool>& fromFolder,
+                                    double maxSec, uint32_t sd, juce::Component::SafePointer<FolderPicker> safe)
+        {
+            const auto picks = sk::folder::assign (c->cands, tg, freeSlot, sd);
+            std::vector<Loaded> loads;
+            std::vector<bool> got (freeSlot.size(), false);
+            for (auto& p : picks)
+            {
+                if (w.threadShouldExit()) return;
+                const juce::File f (juce::String (c->cands[(size_t) p.cand].path));
+                std::vector<float> audio, meta;
+                juce::String err;
+                if (! sk::render::loadPacked (f, maxSec, audio, meta, err)) continue;
+                loads.push_back ({ p.slot, std::move (audio), meta.size() >= 4 ? (double) meta[0] : 48000.0, meta.size() >= 4 ? meta[3] : 1.0f, f.getFileNameWithoutExtension() });
+                got[(size_t) p.slot] = true;
+            }
+            for (int s = 0; s < (int) fromFolder.size(); ++s)   // an earlier pick nothing replaced goes away
+                if (fromFolder[(size_t) s] && ! got[(size_t) s]) loads.push_back ({ s, {}, 48000.0, 0.0f, {} });
+            const juce::String text = juce::String (sk::folder::summary (picks, tg, freeSlot, (int) c->cands.size()));
+            juce::MessageManager::callAsync ([safe, loads, text, c, sd]() mutable
+            {
+                if (safe != nullptr) safe->apply (loads, text, c, sd);
+            });
+        }
+
+        // message thread
+        void apply (const std::vector<Loaded>& loads, const juce::String& text, std::shared_ptr<Cache> c, uint32_t sd)
+        {
+            std::vector<sk::render::SlotLoad> sl;
+            for (auto& l : loads) sl.push_back ({ l.slot, l.audio, l.rate, l.peak });
+            if (! sl.empty()) sk::render::setMemorySlots (proc, sl);
+            for (auto& l : loads)
+            {
+                proc.state->state.setProperty ("bankName" + juce::String (l.slot), l.audio.empty() ? juce::String() : l.name, nullptr);
+                proc.state->state.setProperty ("bankFolder" + juce::String (l.slot), l.audio.empty() ? juce::String() : juce::String ("1"), nullptr);
+            }
+            cache = std::move (c);
+            seed = sd;
+            busy = false;
+            stopTimer();
+            folderBtn.setEnabled (true);
+            shuffleBtn.setEnabled (true);
+            status = text + (sd > 0 ? "  (shuffle " + juce::String ((int) sd) + ")" : juce::String());
+            repaint();
+            if (onChanged) onChanged();
+        }
+
+        void timerCallback() override
+        {
+            if (! busy) { stopTimer(); return; }
+            if (total > 0) { status = "Reading sounds: " + juce::String (progress.load()) + " of " + juce::String (total.load()) + "..."; repaint(); }
+        }
+
+        // the first seconds of a file as mono, leading silence trimmed, for analysis; fileSeconds = its whole length
+        static bool readForAnalysis (juce::AudioFormatManager& fm, const juce::File& f, double maxSec, std::vector<float>& mono, double& rate, float& fileSeconds)
+        {
+            std::unique_ptr<juce::AudioFormatReader> reader (fm.createReaderFor (f));
+            if (reader == nullptr || reader->sampleRate < 1000.0 || reader->lengthInSamples < 64) return false;
+            rate = reader->sampleRate;
+            fileSeconds = (float) ((double) reader->lengthInSamples / reader->sampleRate);
+            const int chans = (int) juce::jlimit (1u, 2u, reader->numChannels);
+            const int n = (int) juce::jmin (reader->lengthInSamples, (juce::int64) ((maxSec + 1.0) * reader->sampleRate));
+            juce::AudioBuffer<float> buf (chans, n);
+            reader->read (&buf, 0, n, 0, true, chans > 1);
+            std::vector<float> m ((size_t) n);
+            float peak = 0.0f;
+            for (int i = 0; i < n; ++i)
+            {
+                float s = 0.0f;
+                for (int c = 0; c < chans; ++c) s += buf.getSample (c, i);
+                m[(size_t) i] = s / (float) chans;
+                peak = juce::jmax (peak, std::abs (m[(size_t) i]));
+            }
+            if (peak < 1.0e-5f) return false;
+            int start = 0;
+            while (start < n - 1 && std::abs (m[(size_t) start]) < peak * 0.003f) ++start;
+            const int len = juce::jmin (n - start, (int) (maxSec * reader->sampleRate));
+            if (len < 64) return false;
+            mono.assign (m.begin() + start, m.begin() + start + len);
+            return true;
+        }
+
+        Proc& proc;
+        std::vector<sk::folder::Target> targets;
+        int slots;
+        double maxSeconds;
+        sk::ui::TextButton folderBtn, shuffleBtn;
+        juce::Rectangle<int> textArea;
+        juce::String status;
+        bool dropHover = false, busy = false;
+        uint32_t seed = 0;
+        std::atomic<int> progress { 0 }, total { 0 };
+        std::shared_ptr<Cache> cache;
+        std::unique_ptr<juce::FileChooser> chooser;
+        std::unique_ptr<Worker> worker;   // declared last: stopped first
+    };
+}

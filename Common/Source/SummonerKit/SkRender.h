@@ -386,6 +386,51 @@ namespace sk::render
     }
 
 
+    // Several slots at once (an empty audio clears the slot): one copy of the memory instead of one per slot.
+    struct SlotLoad { int slot; std::vector<float> audio; double rate; float peak; };
+
+    template <class Proc>
+    void setMemorySlots (Proc& proc, const std::vector<SlotLoad>& loads)
+    {
+        std::vector<float> a, m;
+        proc.readMemory (a, m);
+        const double rate = m.size() >= 2 && m[0] > 1000.0f ? (double) m[0] : (proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0);
+        if (m.size() < 2) m = { (float) rate, 0.0f };
+        int slots = std::max ((int) m[1], proc.numMemorySlots());
+        for (auto& l : loads) slots = std::max (slots, l.slot + 1);
+        std::vector<std::vector<float>> parts ((size_t) slots);
+        std::vector<std::array<float, 3>> metas ((size_t) slots, { 0.0f, 0.0f, 0.0f });
+        size_t off = 0;
+        for (int s = 0; s < (int) m[1] && (size_t) (2 + s * 3 + 2) < m.size(); ++s)
+        {
+            const int len = (int) m[(size_t) (2 + s * 3)];
+            if (off + (size_t) len > a.size()) break;
+            parts[(size_t) s].assign (a.begin() + (long) off, a.begin() + (long) off + len);
+            metas[(size_t) s] = { (float) len, m[(size_t) (3 + s * 3)], m[(size_t) (4 + s * 3)] };
+            off += (size_t) len;
+        }
+        for (auto& l : loads)
+        {
+            std::vector<float> rs;
+            if (! l.audio.empty())
+            {
+                const double ratio = l.rate / rate;
+                const int outLen = (int) (l.audio.size() / ratio);
+                rs.resize ((size_t) std::max (0, outLen));
+                sk::resampleSinc (l.audio.data(), (int) l.audio.size(), ratio, rs.data(), outLen);
+            }
+            parts[(size_t) l.slot] = rs;
+            metas[(size_t) l.slot] = { (float) rs.size(), rs.empty() ? 0.0f : l.peak, rs.empty() ? 0.0f : 1.0f };
+        }
+        std::vector<float> na, nm { (float) rate, (float) slots };
+        for (int s = 0; s < slots; ++s)
+        {
+            nm.insert (nm.end(), metas[(size_t) s].begin(), metas[(size_t) s].end());
+            na.insert (na.end(), parts[(size_t) s].begin(), parts[(size_t) s].end());
+        }
+        proc.loadMemory (std::move (na), std::move (nm));
+    }
+
     // Load a file into one memory slot (false + error if it can't be read).
     template <class Proc>
     bool loadFileToSlot (Proc& proc, const juce::File& f, int slot, double maxSeconds, juce::String& error)

@@ -7,4 +7,5 @@ summoner_add_plugin(Legion Lgon "Spatial|Generator"
     ${CMAKE_CURRENT_LIST_DIR}/Source/LegionEditor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/LegionDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/LegionParams.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/LegionFolder.h
 )

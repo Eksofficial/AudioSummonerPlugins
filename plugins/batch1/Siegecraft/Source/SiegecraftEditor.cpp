@@ -1,5 +1,7 @@
 #include "SiegecraftEditor.h"
 #include "SkBank.h"
+#include "SkFolderUI.h"
+#include "SiegecraftFolder.h"
 
 using namespace sgc;
 
@@ -871,14 +873,17 @@ namespace
     public:
         explicit SoundsPanel (SiegecraftProcessor& p)
             : typed (p), fromInput (p, pFromInput, "Build From Input"), bank (p, bankDefs(), kSlotSeconds),
-              note ("Build From Input fills the empty slots from what plays into the track and keeps renewing them. Drop files on a row or a tile to use your own: they always come first.")
+              folder (p, folderTargets(), kSlots, kSlotSeconds),
+              note ("FOLDER... points the banks at a folder of your own sounds: each bank takes what fits it (file names, folder names, how the sound behaves), RESHUFFLE picks others. Build From Input fills what is still empty. Drop files on a row or a tile to use your own: they always come first.")
         {
+            folder.onChanged = [this] { bank.repaint(); };
             addAndMakeVisible (fromInput);
+            addAndMakeVisible (folder);
             addAndMakeVisible (bank);
             addAndMakeVisible (note);
             constexpr int w = 560;
             noteH = note.heightFor (w - 24);
-            setSize (w, 10 + 22 + 8 + 9 * 24 + 8 + noteH + 10);
+            setSize (w, 10 + 22 + 6 + 28 + 6 + 9 * 24 + 8 + noteH + 10);
             update();
             sk::motion::decorateSliders (*this);
             startTimerHz (10);
@@ -888,8 +893,9 @@ namespace
         void resized() override
         {
             fromInput.setBounds (12, 10, getWidth() - 24, 22);
-            bank.setBounds (12, 40, getWidth() - 24, 9 * 24);
-            note.setBounds (12, 40 + 9 * 24 + 8, getWidth() - 24, noteH);
+            folder.setBounds (12, 38, getWidth() - 24, 28);
+            bank.setBounds (12, 72, getWidth() - 24, 9 * 24);
+            note.setBounds (12, 72 + 9 * 24 + 8, getWidth() - 24, noteH);
         }
         void paint (juce::Graphics& g) override { g.fillAll (skc::panel); }
 
@@ -909,6 +915,7 @@ namespace
         SiegecraftProcessor& typed;
         ToggleRow fromInput;
         sk::ui::SoundBank<SiegecraftProcessor> bank;
+        sk::ui::FolderPicker<SiegecraftProcessor> folder;
         sk::ui::Note note;
         int noteH = 30;
     };

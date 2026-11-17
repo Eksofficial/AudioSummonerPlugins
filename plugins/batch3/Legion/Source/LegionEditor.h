@@ -3,6 +3,7 @@
 #include "LegionProcessor.h"
 #include "SkUI.h"
 #include "SkBank.h"
+#include "SkFolderUI.h"
 
 //==============================================================================
 // The field, heading-up (2.0): you near the bottom, the way the army marches is
@@ -96,6 +97,7 @@ public:
 private:
     sk::ui::ToggleRow fromInput;
     sk::ui::SoundBank<LegionProcessor> bank;
+    sk::ui::FolderPicker<LegionProcessor> folder;
     sk::ui::Row weight, pitchSpread, variation;
 };
 

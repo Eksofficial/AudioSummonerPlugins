@@ -195,6 +195,7 @@ namespace sk::ui
         {
             sk::render::setMemorySlot (proc, slot, {}, 48000.0, 0.0f);
             proc.state->state.setProperty ("bankName" + juce::String (slot), "", nullptr);
+            proc.state->state.setProperty ("bankFolder" + juce::String (slot), "", nullptr);   // SkFolderUI.h
             lens[(size_t) slot] = 0.0f;
             repaint();
             if (onChanged) onChanged();
@@ -231,6 +232,7 @@ namespace sk::ui
                 if (sk::render::loadFileToSlot (proc, f, target, maxSeconds, err))
                 {
                     proc.state->state.setProperty ("bankName" + juce::String (target), f.getFileNameWithoutExtension(), nullptr);
+                    proc.state->state.setProperty ("bankFolder" + juce::String (target), "", nullptr);   // by hand now (SkFolderUI.h)
                     lens[(size_t) target] = 0.01f;   // shown as full until the engine's view arrives
                     ++next;
                 }

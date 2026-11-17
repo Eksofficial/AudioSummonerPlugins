@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.4.0 | Leviathan | 1.10.1 |
 | Warband | 1.7.0 | Loot | 1.10.0 |
 | Beastiary | 1.12.0 | Lich | 1.16.0 |
-| Siegecraft | 1.16.0 | | |
+| Siegecraft | 1.17.0 | | |
 | Haunt | 1.4.1 | Portal | 1.13.0 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.8.1 |
-| Legion | 2.10.0 | Corruption | 1.7.0 |
+| Legion | 2.11.0 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
 | Liturgy | 1.8.0 | Ono | 1.7.1 |
 | Harbinger | 1.14.0 | Grindstone | 1.8.1 |
@@ -80,6 +80,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Siegecraft 1.17.0, Legion 2.11.0: point the banks at a folder (2026-11-17; engine tests pass, editor not compiled)
+Generated sounds (Build From Input) did not work, and shipping samples is heavy and rigid, so the banks can now fill themselves from **any folder of your own sounds**; nothing is shipped or copied beyond the session.
+- **FOLDER...** (a button on the SOUNDS page; or drop a folder on its bar): reads every audio file under the folder (up to 1500, an even sample of a bigger library), looks at the first 3 s of each (length, attack, decay, tone, brightness, low end, how steady, number of hits) and at the file and sub-folder names (`Footsteps/gravel_03.wav`, `SwordClash02`), and gives each bank the files that fit it best. A file needs a word in its names or a clear fit to one kind only; an unnamed sound that could be several kinds stays out. Legion's four beds (fire, talk, beasts, air) are chosen one by one.
+- **RESHUFFLE**: other files that fit nearly as well (the same count gives the same picks; works after a reload, the folder is saved with the session).
+- Sounds you loaded by hand are never replaced; an earlier folder pick is replaced or cleared. The status line says how many slots were filled and which banks found nothing. Build From Input still fills what is left empty.
+- Kit (opt-in, nothing else changes): new `SkFolder.h` (plain C++: analysis, scoring, assignment, report; tables in `SiegecraftFolder.h`, `LegionFolder.h`), `SkFolderUI.h` (the bar, a background thread), `sk::render::setMemorySlots` (many slots, one copy), and SkBank clears a slot's folder mark when you load or clear it by hand.
+- Test `Common/Source/SummonerKit/tests/folder_test.cpp` (build once with `-DSGC`, once with `-DLGN`): synthetic sounds, word matching, picks, seeds repeat, locked slots. **The category ranges are first guesses and the analysis is untried on a real library**: expect misfiled sounds, and tell me which banks pick wrong.
 
 ### Licence button in the Cantrip and Rite windows (2026-11-17; not compiled)
 The two kit window frames `SkCantrip.h` and `SkRite.h` had no way to enter a licence key (only the wide-Hand frame and the standalones did). Both now show an ENTER KEY button over the top-right corner of the scene or card while the plugin is unlicensed; it opens the same key dialog and hides itself once the key is accepted. Every paid plugin in those two frames bumps PATCH: Aether Changeling Conflux ForgeFire GoblinGate Grindstone Leviathan Leyline Mimic Ono Ouroboros Penrose Reaver Revenant RingSong Sieve SirLongbody Slumber Tongues Undercroft Vessel.
