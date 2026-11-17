@@ -1,6 +1,6 @@
 # Slumber - an ambience bed from any sound
 
-Status (2026-11-17): engine 0.1.0 built and tested offline (`plugins/alternative/Slumber/`: `SlumberDsp.h`, `SlumberParams.h`, `tests/t_slumber.cpp`). Effect only. No editor, no `plugin.cmake`, not in CMake or the workflows yet, not compiled with JUCE, not heard. Name chosen: Slumber.
+Status (2026-11-17): 0.2.0. Engine tested offline (`plugins/alternative/Slumber/`: `SlumberDsp.h`, `SlumberParams.h`, `tests/t_slumber.cpp`); editor (`SlumberEditor`, `SlumberArt.h`) written and wired into CMake and the workflows, not compiled with JUCE (none here), not built, not heard. Effect only. Name chosen: Slumber.
 Source idea: the `dreamlegs.zip` (a first-draft engine) you sent (a drone voice + looper + filter +
 resonator, then a tape/BBD/digital delay with freeze and a fog reverb). Its
 engine is an idea source only; this one is rewritten on the kit and tested offline.
@@ -58,11 +58,11 @@ Room Hold, Dream Sequence, Underworld Bed, Slow Tape Loop, Frozen Breath, Glass 
 - Drift moves the drone pitch (up to +-14 cents), the filter cutoff and the echo time (+-2 %).
 
 ## Look (from the picture you sent)
-A black card with a worn red border and corner marks, one red picture in stipple (a frog with a back covered in open eyes), a pixel title in red and two lines of small red text below ("Guardian's Instinct: watches your back and warns you of danger"), a red four-point star as an accent. For Slumber: the same card in red on black (`sk::card::makeCard` with a red border instead of gold, `SkCard.h`), a stipple picture of a sleeper under many closed eyes that open as Drone, Echo and Fog rise (the picture follows the settings, as the Hand cards do), title "Slumber" in the pixel face and the line "Holds the room while you sleep.", the Freeze button a red star. Not drawn yet.
+A black card with a worn red border and corner marks, one red picture in stipple (a frog with a back covered in open eyes), a pixel title in red and two lines of small red text below ("Guardian's Instinct: watches your back and warns you of danger"), a red four-point star as an accent. For Slumber: the same card in red on black (`sk::card::makeCard` with a red border instead of gold, `SkCard.h`), a stipple picture of a sleeper under many closed eyes that open as Drone, Echo and Fog rise (the picture follows the settings, as the Hand cards do), title "Slumber" in the pixel face and the line "Holds the room while you sleep.", the Freeze button a red star. Drawn in 0.2.0: 16 eyes, in `SlumberArt.h` (stipple) and `SlumberEditor.cpp` (the eyes and the card).
 
 ## Build steps (remaining)
-1. Editor (Rite), syntax-checked only; `SlumberProcessor.h/.cpp`, `plugin.cmake`, `CMakeLists.txt` line, `build-alternative.yml`, `build-all.yml`, `python3 tools/gen-build-sets.py`, VST3 categories, `descriptions.cmake`, the website file.
-2. First build, then audition on real material: field recordings, footsteps, voices, hits.
+1. (Done in 0.2.0) editor, `plugin.cmake`, CMake and workflow lines, VST3 categories, description. Still to do: the website file.
+2. First build (send the compile errors in one batch), then audition on real material: field recordings, footsteps, voices, hits.
 3. Phase 2: ARM INPUT + drag-out render, MIDI pitch.
 
 ## Original build steps

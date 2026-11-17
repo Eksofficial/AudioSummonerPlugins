@@ -78,6 +78,7 @@ jobs:
           - Coven
           - Aether
           - Revenant
+          - Slumber
           - Conjure
     uses: ./.github/workflows/build-plugin.yml
     with:

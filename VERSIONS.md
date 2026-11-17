@@ -64,7 +64,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Aether | 1.2.0 |
 | | | Reaver | 1.1.0 |
 | | | Revenant | 1.3.0 |
-| | | Slumber | 0.1.0 |
+| | | Slumber | 0.2.0 |
 | | | Leyline | 1.0.0 |
 | | | BellOfSilence | 1.0.1 |
 | | | RingSong | 1.0.1 |
@@ -79,6 +79,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Slumber 0.2.0: the editor and the build lines (2026-11-17; editor not compiled (no JUCE here), not built or auditioned)
+- A Rite window (`SlumberEditor.h/.cpp`, `SlumberArt.h`, `SlumberProcessor.h/.cpp`, `plugin.cmake`) on `SkRite.h` and the opt-in `SkCard.h`: an old black card with a worn red border; a curled sleeper in red stipple under 16 eyes that open from the head backward as the bed grows (Drone, Loop, Echo, Fog and the output level), pupils that widen with the level, a slow blink, Freeze opens them all; the title and line in a mono face, a four-point star that glows with Freeze. Eight dials clockwise from just right of the top (Drone, Pitch, Loop, Speed, Tone, Echo, Fog, Mix); buttons FREEZE, LOOP REC, CLEAR LOOP; double-click the card for Freeze, wheel for Mix; the gear has two pages (the echo and the filter, resonator, Drift, loop routing, Output). Eye count and sizes are guesses: send a screenshot.
+- Wired in: `CMakeLists.txt`, `build-alternative.yml`, `build-all.yml`, `python3 tools/gen-build-sets.py` (Set 3 is now 16, 56 plugins in all), `descriptions.cmake`, `docs/DAW_SETUP.md` (VST3 categories Delay, Reverb). No kit change. Engine unchanged.
 
 ### Slumber 0.1.0: the engine, nothing else (2026-11-17; tested offline, no editor, not wired into CMake or the workflows, not built or auditioned)
 - New, group `alternative`, an effect only: an ambience bed from any sound (docs `docs/SLUMBER.md`, plan from the Oneiroi + Sealegs idea, written fresh). `Source/SlumberDsp.h` and `SlumberParams.h` (28 parameters, 12 presets): Drone (sine + two saws), a 5 s stereo looper (speed -2..2, record the input or the output), a filter (Sweep, LP, HP, BP, comb), a tuned-string resonator, an echo (Tape, BBD, Digital; Ping-Pong, Dual, Wide; six wobble shapes; drive, noise, HP, LP), Freeze (echo and fog held), Fog (kit `Fdn8`), Drift, Mix. Latency 0.

@@ -1,0 +1,21 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "SlumberDsp.h"
+
+struct SlumberTraits
+{
+    using Dsp  = slm::Dsp;
+    using View = slm::Dsp::View;
+    static constexpr int kNumParams = slm::kNumParams;
+    static constexpr bool hasMemory = false;
+    static constexpr int kCeilingParam = -1;
+    static const sk::ParamInfo* params() { return slm::kParams; }
+    static const std::vector<sk::Preset>& presets() { return slm::presets(); }
+    static const char* name() { return "Slumber"; }
+    static double tailSeconds() { return 12.0; }   // the fog and the echo ring out (Freeze holds them until released)
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return slm::help (i); }
+};
+
+using SlumberProcessor = sk::SkProcessor<SlumberTraits>;
