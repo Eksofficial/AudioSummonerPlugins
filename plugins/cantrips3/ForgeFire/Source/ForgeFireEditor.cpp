@@ -37,13 +37,18 @@ namespace
     }
 
     const char* const kAbout =
-        "Forge-fire takes a sound apart two ways and puts an effect on every part. Today the effect is a bank of metal: hits ring like struck anvils, blades, bells, shields and coins. More effects will come.\n\n"
+        "Forge-fire takes a sound apart two ways and puts an effect on every part.\n\n"
         "The hit: a hit is split into Attack (its first few milliseconds), Pump (its body, as it settles) and Sustain (everything steady, and what is left). Sense is how readily a sound counts as a hit; Attack Length and Pump Length (in the gear) set where one part ends and the next begins. "
         "The three always add back to the original, so with no effects they are a transient shaper: each part's Level moves it.\n\n"
         "The bands: the result is then split into Low, Mid and High (the crossovers are in the gear), each with its own effect and Level.\n\n"
-        "Pick a part with the tabs along the bottom. The dials on the ring are that part's: Effect, Mix (how much of the part is the effect), Level, and for the metal Tune, Ring (how long it rings), Bright (how long the high partials ring) and Material.\n\n"
-        "Attack and Pump are fed short hits, so their metal rings about as loud as the hit. Sustain and the bands are fed steady sound, so their metal is level-matched to it; raise Level if you want more.\n\n"
-        "On the card: the anvil throws sparks on every hit, the Attack, Pump and Sustain tabs light with how much of the sound is in each part right now, and the anvil glows while metal rings.";
+        "Pick a part with the tabs along the bottom. The dials on the ring are that part's: Effect, Mix (how much of the part is the effect), Level, then three knobs and a Type that mean what the effect says:\n"
+        "  Modal Bank: Tune, Ring, Bright, Material (Anvil, Blade, Bell, Plate, Pipe, Coins). Hits ring like struck metal.\n"
+        "  Saturate: Drive, Tone, Edge, Flavor (Ember, Slag, Cinder, Quench, Rust, Hammerhead, Molten). Seven different kinds of distortion, 2x oversampled, nothing noisy added.\n"
+        "  Squash: Squash, Attack, Release, Mode (Brickwall, Pump, Upward, Crush). An over-the-top compressor; Pump ducks everything under the bass, Upward lifts what is quiet.\n"
+        "  Pitch Drop: Depth, Time, Wobble, Curve (Drop, Dive, Snap, Tumble). The pitch falls on every hit.\n"
+        "Attack and Pump are fed short hits, so a metal rings about as loud as the hit. Sustain and the bands are fed steady sound, so their metal is level-matched to it; raise Level if you want more.\n\n"
+        "Stems: ARM INPUT and play something on the track (or drop a file on the card), and the sound is kept. The chip at the bottom then holds three mono files to drag into your DAW: with STEMS: BANDS (click it on the card or in the gear) the Low, Mid and High (the whole chain, so they add up to the plugin's sound), with STEMS: LAYERS the Attack, Pump and Sustain of the hit (after their effects, before the bands). They follow every setting.\n\n"
+        "On the card: the anvil throws sparks on every hit, the Attack, Pump and Sustain tabs light with how much of the sound is in each part right now, and the anvil glows while an effect works.";
 }
 
 juce::AudioProcessorEditor* ForgeFireTraits::createEditor (sk::SkProcessorBase& p)
@@ -66,8 +71,16 @@ juce::Rectangle<float> ForgeFireStage::tabRect (int i) const
     return { x, 380.0f, w, 26.0f };
 }
 
+void ForgeFireStage::filesDropped (const juce::StringArray& files, int, int)
+{
+    dropping = false;
+    for (auto& f : files)
+        if (sk::render::isAudioFile (f)) { if (onFile) onFile (juce::File (f)); return; }
+}
+
 void ForgeFireStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
 {
+    if (stemsRect().contains (p)) { setParam (pStems, param (pStems) < 0.5f ? 1.0f : 0.0f); return; }
     for (int i = 0; i < kSlots; ++i)
         if (tabRect (i).contains (p)) { sel = i; return; }
 }
@@ -159,6 +172,21 @@ void ForgeFireStage::draw (juce::Graphics& g)
         g.setColour (P.line); g.drawLine (r.getX() + 5.0f, r.getBottom() - 5.0f, r.getRight() - 5.0f, r.getBottom() - 5.0f, 0.6f);
         if (fxOn) { g.setColour (kEmber); g.fillEllipse (r.getRight() - 9.0f, r.getY() + 4.0f, 3.5f, 3.5f); }
     }
+    // the stems switch
+    {
+        const auto r = stemsRect();
+        g.setColour (P.bg.withAlpha (0.9f)); g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (kGold.withAlpha (0.6f)); g.drawRoundedRectangle (r, 3.0f, 1.0f);
+        g.setColour (P.ink);
+        g.setFont (cinzel (8.5f).withExtraKerningFactor (0.1f));
+        g.drawText (juce::String ("STEMS: ") + juce::String (kStemNames[param (pStems) > 0.5f ? 1 : 0]).toUpperCase(), r, juce::Justification::centred, false);
+    }
+    if (dropping)
+    {
+        g.setColour (P.accent.withAlpha (0.18f)); g.fillRect (12.0f, 12.0f, kCardW - 24.0f, kCardH - 24.0f);
+        g.setColour (P.accent); g.drawRect (12.0f, 12.0f, kCardW - 24.0f, kCardH - 24.0f, 2.0f);
+    }
+
     g.setColour (P.dim.withAlpha (0.7f));
     g.setFont (cinzel (8.0f).withExtraKerningFactor (0.2f));
     g.drawText ("THE HIT", juce::Rectangle<float> (tabRect (0).getX(), 367.0f, tabRect (2).getRight() - tabRect (0).getX(), 12.0f), juce::Justification::centred, false);
@@ -167,31 +195,108 @@ void ForgeFireStage::draw (juce::Graphics& g)
 
 //==============================================================================
 ForgeFireEditor::ForgeFireEditor (ForgeFireProcessor& p)
-    : Editor (p, { "Forge-fire", kAbout, drawMark }), typed (p), stage (p)
+    : Editor (p, { "Forge-fire", kAbout, drawMark }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
+      set (p, "Forge-fire", [] (const sk::rite::TakeSet<ForgeFireProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<ForgeFireProcessor>::Out& out)
+      {
+          // the sound, at the plugin's rate
+          const double ratio = s.meta[0] > 1000.0f ? s.meta[0] / s.rate : 1.0;
+          const int srcLen = juce::jmin ((int) s.meta[2], (int) s.audio.size());
+          const int len = juce::jmax (1, (int) (srcLen / ratio));
+          std::vector<float> rs ((size_t) len);
+          sk::resampleSinc (s.audio.data(), srcLen, ratio, rs.data(), len);
+
+          // run a private engine in stem mode: the three bands, or the three layers of a hit
+          const bool bands = s.params[(size_t) pStems] < 0.5f;
+          auto d = std::make_unique<Dsp>();
+          d->prepare (s.rate);
+          d->setStemMode (true);
+          d->setParams (s.params.data());
+          const int lat = d->stemLatency (bands), base = bands ? 3 : 0;
+          const int N = len + lat + (int) (6.0 * s.rate);
+          std::array<std::vector<float>, 3> st;
+          for (auto& v : st) v.reserve ((size_t) (len + (int) (s.rate * 2)));
+          double o[8]; int quiet = 0;
+          for (int i = 0; i < N; ++i)
+          {
+              if ((i & 1023) == 0 && cancel.load()) return false;
+              const double x = i < len ? (double) rs[(size_t) i] : 0.0;
+              d->process (x, x, o);
+              if (i < lat) continue;
+              double pk = 0.0;
+              for (int k = 0; k < 3; ++k) { const double v = d->stem (base + k, 0); st[(size_t) k].push_back ((float) v); pk = juce::jmax (pk, std::abs (v)); }
+              if (i >= len + lat) { quiet = pk < 1.0e-5 ? quiet + 1 : 0; if (quiet > (int) (0.3 * s.rate)) break; }
+          }
+          // trim the silent end together, then fade it; apply Output; keep the three in step and under the Ceiling
+          size_t end = 0;
+          for (auto& v : st) { size_t e = v.size(); while (e > 1 && std::abs (v[e - 1]) < 1.0e-4f) --e; end = juce::jmax (end, e); }
+          end = juce::jmin (st[0].size(), end + (size_t) (0.02 * s.rate));
+          const float gain = (float) sk::dbToLin (s.params[(size_t) pOutput]);
+          const float ceil = (float) sk::dbToLin (s.params[(size_t) pCeiling]);
+          float pk = 1.0e-9f;
+          for (auto& v : st) { v.resize (end); for (auto& x : v) { x *= gain; pk = juce::jmax (pk, std::abs (x)); } }
+          const float scale = pk > ceil ? ceil / pk : 1.0f;
+          const size_t fade = juce::jmin (end, (size_t) (0.01 * s.rate));
+          for (auto& v : st)
+          {
+              for (auto& x : v) x *= scale;
+              for (size_t i = 0; i < fade; ++i) v[end - 1 - i] *= (float) i / (float) fade;
+          }
+          static const char* const names[2][3] = { { "Low", "Mid", "High" }, { "Attack", "Pump", "Sustain" } };
+          for (int k = 0; k < 3; ++k) { out.labels.push_back (names[bands ? 0 : 1][k]); out.L.push_back (std::move (st[(size_t) k])); }
+          return end > 1;
+      })
 {
     setStage (stage);
 
+    // the seven dials on the ring (the bottom is the tabs'); a part's three knobs and Type are named by its effect
     static const struct { int field; const char* label; float deg; } dl[7] = {
-        { fFx, "Effect", 315.0f }, { fMix, "Mix", 0.0f }, { fLevel, "Level", 45.0f }, { fTune, "Tune", 90.0f },
-        { fRing, "Ring", 135.0f }, { fBright, "Bright", 225.0f }, { fMat, "Material", 270.0f } };
+        { fFx, "Effect", 315.0f }, { fMix, "Mix", 0.0f }, { fLevel, "Level", 45.0f }, { fA, "A", 90.0f },
+        { fB, "B", 135.0f }, { fC, "C", 225.0f }, { fType, "Type", 270.0f } };
     for (int s = 0; s < kSlots; ++s)
         for (int i = 0; i < 7; ++i)
         {
             auto* n = node (slotParam (s, dl[i].field), dl[i].label, dl[i].deg);
-            if (dl[i].field == fFx || dl[i].field == fMat) { n->choiceFont = 8.0f; n->choiceBoxW = 50.0f; }
+            const int field = dl[i].field;
+            if (field == fFx) { n->choiceFont = 8.0f; n->choiceBoxW = 50.0f; }
+            if (field >= fA)
+            {
+                n->choiceFont = 8.0f; n->choiceBoxW = 54.0f;
+                n->labelFn = [this, s, field] { return juce::String (knobLabel (fxOf (s), field)); };
+                n->valueFn = [this, s, field] (double v) { return juce::String (knobText (fxOf (s), field, v)); };
+            }
             dials[(size_t) s][(size_t) i] = n;
         }
 
+    armButton = button ("ARM INPUT", [this] { typed.sendCommand (0); });
+    armButton->setTooltip ("Arm, then play something on the track: it is recorded as your sound, and the chip below gives you its stems. Click again to cancel.");
     button ("NEXT PART", [this] { stage.sel = (stage.sel + 1) % kSlots; })->setTooltip ("Go to the next part: Attack, Pump, Sustain, Low, Mid, High.");
+
+    chip.readyText = "DRAG BAND STEMS";
+    chip.busyText = "RENDERING STEMS...";
+    chip.files = [this] { return set.files(); };
+    chip.busy = [this] { return set.busy(); };
+    chip.onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
+    chip.setTooltip ("Drag the three stems (mono files) into your DAW or game project: Low, Mid and High, or Attack, Pump and Sustain (STEMS on the card). Right-click to save a copy.");
+    setDragSet (chip);
+
+    stage.onFile = [this] (const juce::File& f)
+    {
+        juce::String err;
+        msg = sound.load (f, err) ? "Bound: " + f.getFileNameWithoutExtension() : err;
+        msgTicks = 30;
+    };
 
     setting (pSense, "Sense");
     setting (pAtkLen, "Attack length");
     setting (pPumpLen, "Pump length");
     setting (pXLow, "Low crossover");
     setting (pXHigh, "High crossover");
+    setting (pStems, "Export stems");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();
+    settingButton ("LOAD FILE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); });
+    settingButton ("FORGET SOUND", [this] { sound.forget(); });
 
     showSlot (0);
 }
@@ -206,19 +311,36 @@ void ForgeFireEditor::showSlot (int s)
 void ForgeFireEditor::tick()
 {
     if (stage.sel != shown) showSlot (stage.sel);
+    // the knobs of a part with no effect are dimmed
+    const bool fxOff = fxOf (stage.sel) == xOff;
+    for (int i = 3; i < 7; ++i) dials[(size_t) stage.sel][(size_t) i]->setAlpha (fxOff ? 0.42f : 1.0f);
+
     if (stage.haveView)
     {
+        const auto& v = stage.view;
         auto* mix = dials[(size_t) stage.sel][1];
-        mix->lit = std::min (1.0f, stage.view.slot[(size_t) stage.sel] * 2.0f);   // Mix glows while its metal rings
+        mix->lit = std::min (1.0f, v.slot[(size_t) stage.sel] * 2.0f);   // Mix glows while its effect works
         mix->repaint();
+
+        const bool changed = sound.poll (v.memVersion);
+        if (lastCaptures >= 0 && v.captures != lastCaptures) sound.captured();
+        lastCaptures = v.captures;
+        set.poll (changed, sound.hasSound());
+        armButton->setToggleState (v.armed || v.recording, juce::dontSendNotification);
+        armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
     }
+    chip.readyText = typed.getParam (pStems) > 0.5f ? "DRAG HIT STEMS" : "DRAG BAND STEMS";
+    if (msgTicks > 0) --msgTicks;
 }
 
 void ForgeFireEditor::status (juce::String& s)
 {
+    if (msgTicks > 0 && msg.isNotEmpty()) { s = msg; return; }
     const int sl = stage.sel;
-    s = juce::String (kSlotNames[sl]);
-    const int fx = juce::jlimit (0, kNumFx - 1, juce::roundToInt (typed.getParam (slotParam (sl, fFx))));
-    s << ": " << kFxNames[fx];
-    if (fx == xModal) s << " (" << kMatNames[juce::jlimit (0, kNumMats - 1, juce::roundToInt (typed.getParam (slotParam (sl, fMat))))] << ")";
+    const int fx = fxOf (sl);
+    s = juce::String (kSlotNames[sl]) << ": " << kFxNames[fx];
+    if (fx != xOff) s << " (" << typeName (fx, juce::roundToInt (typed.getParam (slotParam (sl, fType)))) << ")";
+    s << "   .   ";
+    if (! sound.hasSound()) s << (stage.view.recording ? "recording..." : (stage.view.armed ? "armed: play something on the track" : "ARM INPUT or drop a sound for stems"));
+    else s << sound.soundName() << " " << juce::String (sound.seconds(), 1) << " s, " << (set.busy() ? "rendering stems..." : "stems ready");
 }

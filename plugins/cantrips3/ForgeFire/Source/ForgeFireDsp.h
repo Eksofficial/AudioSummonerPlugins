@@ -13,18 +13,40 @@
 //             the high crossover's all-pass so the three add back flat), and each band has a
 //             slot of its own. While every band slot is neutral (no effect, 0 dB) the split is
 //             skipped (a 20 ms crossfade), so the sound is untouched, bit for bit.
-//   Effects - Off, and Modal Bank: ten resonators per channel at the partials of a metal (Anvil,
-//             Blade, Bell, Plate, Pipe, Coins), driven by the part, so a hit rings like struck
-//             metal. Tune = the root, Ring = the decay time of the root, Bright = how long the
-//             high partials ring (and how loud). A slot with effect Off or Mix 0 costs nothing.
-//             Gain laws: Attack and Pump are fed short hits, so the ring is about as loud as the
-//             hit whatever Ring is; Sustain and the bands are fed steady sound, so the metal is
-//             level-matched to it (a noise input comes out at about the same level).
+//   Effects - Off, and:
+//     Modal Bank  ten resonators per channel at the partials of a metal (Anvil, Blade, Bell, Plate,
+//                 Pipe, Coins), driven by the part, so a hit rings like struck metal. Gain laws:
+//                 Attack and Pump are fed short hits, so the ring is about as loud as the hit
+//                 whatever Ring is; Sustain and the bands are fed steady sound, so the metal is
+//                 level-matched to it.
+//     Saturate    seven flavors, each its own shape, 2x oversampled (a 31-tap half-band FIR, 15
+//                 samples of latency, which every slot shares): Ember (warm, biased tanh: even
+//                 harmonics), Slag (a wavefolder: sine folds), Cinder (rectifier: octave-up grit),
+//                 Quench (sticky: the drive backs off while it is loud and returns after), Rust
+//                 (Chebyshev: made-up 3rd and 5th harmonics), Hammerhead (hard asymmetric clip),
+//                 Molten (a slew limiter: edges smeared into triangles). Drive, Tone, Edge. A fixed
+//                 compensation keeps the level near where it started. Nothing noisy is added.
+//     Squash      an over-the-top compressor: Squash sets threshold (-3 to -60 dB) and ratio (2:1 to
+//                 infinity) together, with automatic make-up; Attack 0.02 to 50 ms, Release 10 ms to
+//                 2 s. Modes: Brickwall, Pump (the detector hears only below 150 Hz, so the bass
+//                 ducks the whole sound, with a longer release), Upward (lifts what is quiet, up
+//                 to +30 dB), Crush (attack and release shortened to distort).
+//     Pitch Drop  the part is read back through a delay whose length grows while the pitch falls
+//                 (up to 36 semitones over 30 ms to 2 s); every hit restarts it, and the old and
+//                 new reads cross over in 4 ms. Curves: Drop, Dive, Snap, Tumble. Wobble adds a
+//                 6.5 Hz waver. It reads from the slot's own delay line, so Mix 0 and a drop that
+//                 has not started are the dry part, exactly.
 //   Output  - Output, then a look-ahead limiter at the Ceiling.
 // With every Mix at 0 and every Level at 0 dB the output is the input delayed, exactly.
-// Latency = 2.5 ms + the limiter's 1.5 ms.
+// Latency = 2.5 ms + 2 x 15 samples (every slot is aligned) + the limiter's 1.5 ms.
+//
+// Export (stems): setStemMode (true) forces the band split on and the stem () outputs hold the
+// three layer outputs (0..2) and the three band outputs (3..5) of the last sample, before the limiter.
+// Capture: ARM INPUT (command 0) records the next sound into memory slot 0, which the editor
+// renders stems from.
 
 #include "SkDsp.h"
+#include "SkCapture.h"
 #include "SkSpatial.h"
 #include "ForgeFireParams.h"
 #include <algorithm>
@@ -35,8 +57,13 @@
 namespace ffr
 {
     constexpr int kPartials = 10;
-    constexpr double kModalHit = 1.8, kModalSteady = 0.8;   // set from tests/t_ffr.cpp: hit law (Attack, Pump) and steady law (Sustain, bands)
+    constexpr int kFixLat = 15;                              // the oversampler's latency, in samples: every slot has it
+    constexpr double kModalHit = 1.8, kModalSteady = 0.8;    // set from tests/t_ffr.cpp: hit law (Attack, Pump) and steady law (Sustain, bands)
 
+    inline int clampi (int v, int lo, int hi) { return std::max (lo, std::min (hi, v)); }
+
+    //==========================================================================
+    // Modal Bank
     struct MatTable { double ratio[kPartials]; double amp[kPartials]; double decay; };
     inline const MatTable& material (int m)
     {
@@ -48,7 +75,7 @@ namespace ffr
             { { 1, 2.0, 3.01, 4.03, 5.06, 6.1, 7.15, 8.2, 9.3, 10.4 },            { 1.0, 0.7, 0.55, 0.45, 0.35, 0.28, 0.22, 0.17, 0.13, 0.1 }, 1.0 },    // Pipe: a hollow tube
             { { 1, 1.83, 2.59, 3.77, 4.36, 5.62, 7.1, 8.4, 10.1, 12.3 },          { 1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.22, 0.15 }, 0.35 },        // Coins: quick clinks
         };
-        return t[std::max (0, std::min (kNumMats - 1, m))];
+        return t[clampi (m, 0, kNumMats - 1)];
     }
 
     // ten resonators per channel at the partials of a metal
@@ -94,22 +121,290 @@ namespace ffr
         }
     };
 
+    //==========================================================================
+    // 2x oversampling: a 31-tap Blackman-windowed half-band FIR up and down (15 samples of latency in all)
+    struct Os2
+    {
+        static const std::array<double, 31>& kern()   // causal: h[n] = sinc ((n - 15) / 2) x Blackman, DC gain 2 (for the up side)
+        {
+            static const std::array<double, 31> k = []
+            {
+                std::array<double, 31> h {};
+                for (int n = 0; n < 31; ++n)
+                {
+                    const double j = n - 15.0;
+                    const double sinc = j == 0.0 ? 1.0 : std::sin (sk::pi * j * 0.5) / (sk::pi * j * 0.5);
+                    const double w = 0.42 + 0.5 * std::cos (sk::pi * j / 15.0) + 0.08 * std::cos (2.0 * sk::pi * j / 15.0);
+                    h[(size_t) n] = sinc * w;
+                }
+                return h;
+            }();
+            return k;
+        }
+
+        std::array<double, 32> hx {}, hs {};   // base-rate input history; 2x-rate output history
+        int px = 0, ps = 0;
+
+        void reset() { hx.fill (0.0); hs.fill (0.0); px = ps = 0; }
+
+        inline void up (double x, double& y0, double& y1)
+        {
+            const auto& h = kern();
+            hx[(size_t) (px & 31)] = x; ++px;
+            double a = 0.0;
+            for (int i = 0; i < 16; ++i) a += h[(size_t) (2 * i)] * hx[(size_t) ((px - 1 - i) & 31)];
+            y0 = a;                                                        // 2x sample 2k
+            y1 = hx[(size_t) ((px - 1 - 7) & 31)] * h[15];                   // 2x sample 2k + 1 (the half-band's pure delay)
+        }
+
+        // two 2x samples in, one base-rate sample out (the first of the pair is the one kept)
+        inline double down (double s0, double s1)
+        {
+            const auto& h = kern();
+            hs[(size_t) (ps & 31)] = s0; ++ps;
+            double a = 0.0;
+            for (int i = 0; i < 16; ++i) a += h[(size_t) (2 * i)] * hs[(size_t) ((ps - 1 - 2 * i) & 31)];
+            a += h[15] * hs[(size_t) ((ps - 1 - 15) & 31)];
+            hs[(size_t) (ps & 31)] = s1; ++ps;
+            return 0.5 * a;
+        }
+    };
+
+    //==========================================================================
+    // Saturate: seven flavors
+    struct Sat
+    {
+        struct Ch { Os2 os; double dcx = 0, dcy = 0, lp = 0, hs = 0, env = 0, slew = 0; };
+        std::array<Ch, 2> ch;
+        int flavor = 0;
+        double drive = 1.0, comp = 1.0, edge = 0.5, tone = 0.0;
+        double dcR = 0.999, toneC = 0.0, shelfC = 0.0, envA = 0.9, envR = 0.999, slewMax = 0.1;
+
+        void reset() { for (auto& c : ch) c = Ch(); }
+
+        void setup (double sr, int fl, double driveDb, double tone01, double edge01)
+        {
+            flavor = clampi (fl, 0, kNumFlavors - 1);
+            drive = sk::dbToLin (driveDb);
+            comp = 0.3 / std::tanh (0.3 * drive);
+            edge = edge01; tone = tone01;
+            dcR = 1.0 - sk::twoPi * 20.0 / sr;
+            toneC = std::exp (-sk::twoPi * (20000.0 * std::pow (0.06, std::max (0.0, -tone01))) / sr);
+            shelfC = std::exp (-sk::twoPi * 3000.0 / sr);
+            envA = sk::timeCoef (0.001, sr * 2.0);
+            envR = sk::timeCoef (0.03 + 0.3 * edge01, sr * 2.0);
+            slewMax = 0.015 + 0.6 * (1.0 - edge01) * (1.0 - edge01);
+        }
+
+        inline double shape (Ch& c, double x) const
+        {
+            switch (flavor)
+            {
+                case vEmber: { const double b = edge * 0.9; return std::tanh (x + b) - std::tanh (b); }
+                case vSlag:  { const double b = edge * 1.2; return 0.55 * (std::sin (1.8 * x + b) - std::sin (b)); }   // folds earlier than the sine of x would
+                case vCinder: { const double t = std::tanh (x), e = edge * 0.8; return t * (1.0 - e) + e * 1.4 * std::abs (t); }
+                case vQuench:
+                {
+                    const double a = std::abs (x);
+                    c.env += (a - c.env) * (a > c.env ? (1.0 - envA) : (1.0 - envR));
+                    return std::tanh (x / (1.0 + edge * 0.5 * c.env));
+                }
+                case vRust:  { const double t = std::tanh (x), t3 = t * t * t, t5 = t3 * t * t; return 0.7 * (t + edge * (0.55 * (4.0 * t3 - 3.0 * t) + 0.35 * (16.0 * t5 - 20.0 * t3 + 5.0 * t))); }
+                case vHammerhead: { const double lo = -(1.0 - 0.7 * edge); return 0.85 * std::max (lo, std::min (1.0, x)) + 0.15 * std::tanh (x); }
+                default:     // Molten
+                {
+                    const double t = std::tanh (x);
+                    c.slew += std::max (-slewMax, std::min (slewMax, t - c.slew));
+                    return c.slew * (1.0 + 0.4 * edge);
+                }
+            }
+        }
+
+        inline double one (Ch& c, double x)
+        {
+            double u0, u1;
+            c.os.up (x, u0, u1);
+            const double y = c.os.down (shape (c, u0 * drive), shape (c, u1 * drive)) * comp;
+            // dc blocker, then tone: dark = a low-pass, bright = a shelf above 3 kHz
+            const double d = y - c.dcx + dcR * c.dcy; c.dcx = y; c.dcy = d;
+            if (tone < 0.0) { c.lp = toneC * c.lp + (1.0 - toneC) * d; return c.lp; }
+            c.hs = shelfC * c.hs + (1.0 - shelfC) * d;
+            return d + tone * 1.5 * (d - c.hs);
+        }
+
+        inline void process (double l, double r, double& ol, double& orr) { ol = one (ch[0], l); orr = one (ch[1], r); }
+    };
+
+    //==========================================================================
+    // Squash: an over-the-top compressor
+    struct Squash
+    {
+        int mode = 0;
+        double thr = -40.0, ratio = 10.0, makeup = 0.0, knee = 6.0, aC = 0.5, rC = 0.001, g = 0.0, thrU = -30.0, ratioU = 3.0, scDet = 0.0;
+        sk::Biquad lp;
+
+        void reset() { g = 0.0; lp.reset(); }
+
+        void setup (double sr, double amount, double atkMs, double relMs, int md)
+        {
+            mode = clampi (md, 0, kNumSquash - 1);
+            thr = -(3.0 + 57.0 * amount);
+            ratio = amount >= 0.97 ? 100.0 : 2.0 + 20.0 * amount;
+            thrU = -10.0 - 40.0 * amount;
+            ratioU = 1.0 + 5.0 * amount;
+            makeup = mode == qUpward ? 0.0 : std::min (30.0, 0.6 * std::abs (thr) * (1.0 - 1.0 / ratio));
+            double a = atkMs, r = relMs;
+            if (mode == qPump) r *= 2.5;
+            if (mode == qCrush) { a *= 0.2; r *= 0.25; }
+            aC = 1.0 - std::exp (-1.0 / (std::max (0.00002, a * 0.001) * sr));
+            rC = 1.0 - std::exp (-1.0 / (std::max (0.001, r * 0.001) * sr));
+            lp.lowpass (sr, 150.0, 0.7071);
+        }
+
+        inline void process (double l, double r, double& ol, double& orr)
+        {
+            double det = std::max (std::abs (l), std::abs (r));
+            if (mode == qPump) det = std::abs (lp.process (0.5 * (l + r))) * 2.5;   // only the bass is heard
+            const double lvl = 20.0 * std::log10 (std::max (det, 1.0e-6));
+            double target;
+            if (mode == qUpward)
+            {
+                target = lvl < thrU ? std::min (30.0, (thrU - lvl) * (1.0 - 1.0 / ratioU)) : 0.0;
+            }
+            else
+            {
+                const double over = lvl - thr, slope = 1.0 - 1.0 / ratio;
+                double gr;
+                if (over <= -0.5 * knee) gr = 0.0;
+                else if (over < 0.5 * knee) { const double t = over + 0.5 * knee; gr = slope * t * t / (2.0 * knee); }
+                else gr = slope * over;
+                target = -gr;
+            }
+            g += (target - g) * (target < g ? aC : rC);
+            const double lin = std::exp (0.1151292546497 * (g + makeup));
+            ol = l * lin; orr = r * lin;
+        }
+    };
+
+    //==========================================================================
+    // Pitch Drop: the part read back through a delay that grows while the pitch falls
+    struct Pitch
+    {
+        std::array<std::vector<float>, 2> buf;
+        unsigned mask = 0, w = 0;
+        double sr = 48000.0, depth = 12.0, T = 0.3, wob = 0.0;
+        int curve = 0;
+        double d = 0.0, tau = -1.0, od = 0.0, ow = 0.0, owStep = 0.0, maxD = 100000.0;
+
+        void prepare (double rate)
+        {
+            sr = rate;
+            unsigned n = 1024; while (n < (unsigned) (3.2 * rate)) n <<= 1;
+            for (auto& b : buf) b.assign (n, 0.0f);
+            mask = n - 1; maxD = 0.9 * n;
+            reset();
+        }
+        void reset() { for (auto& b : buf) std::fill (b.begin(), b.end(), 0.0f); w = 0; d = od = ow = 0.0; tau = -1.0; }
+
+        void setup (double dp, double timeS, double wobble01, int cv) { depth = dp; T = timeS; wob = wobble01; curve = clampi (cv, 0, kNumCurves - 1); }
+
+        // a hit: the old read fades out over 4 ms while a new sweep starts from no delay
+        void trigger()
+        {
+            if (d > 0.5) { od = d; ow = 1.0; owStep = 1.0 / (0.004 * sr); }
+            d = 0.0; tau = 0.0;
+        }
+
+        static inline double hermite (double y0, double y1, double y2, double y3, double t)
+        {
+            const double c0 = y1, c1 = 0.5 * (y2 - y0), c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3, c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+            return ((c3 * t + c2) * t + c1) * t + c0;
+        }
+        // read ch at 'delay' samples behind the newest (delay >= 2)
+        inline double read (int ch, double delay) const
+        {
+            const double pos = (double) (w - 1) - delay;
+            const double fl = std::floor (pos);
+            const unsigned i = (unsigned) (long long) fl;
+            const double t = pos - fl;
+            const auto& b = buf[(size_t) ch];
+            return hermite (b[(i - 1) & mask], b[i & mask], b[(i + 1) & mask], b[(i + 2) & mask], t);
+        }
+
+        // dry = the input delayed by kFixLat exactly; wet = the dropping read
+        inline void process (double l, double r, double& dl, double& dr, double& wl, double& wr)
+        {
+            buf[0][w & mask] = (float) l; buf[1][w & mask] = (float) r; ++w;
+            double rr = 1.0;
+            if (tau >= 0.0)
+            {
+                const double u = tau / (T * sr);
+                double sh;
+                switch (curve)
+                {
+                    case dDrop: sh = u < 1.0 ? (1.0 - std::exp (-5.0 * u)) / (1.0 - std::exp (-5.0)) : 1.0; break;
+                    case dDive: sh = std::min (u, 1.0) * std::min (u, 1.0); break;
+                    case dSnap: sh = u < 1.0 ? std::pow (std::sin (sk::pi * u), 0.6) : 0.0; break;
+                    default:    sh = u < 1.0 ? (1.0 - std::exp (-4.0 * u)) / (1.0 - std::exp (-4.0)) : 1.0; break;
+                }
+                double semis = -depth * sh;
+                if (wob > 0.0 && u < 1.5) semis += wob * std::sin (sk::twoPi * 6.5 * tau / sr) * (1.0 - std::min (1.0, u / 1.5));
+                rr = std::exp2 (semis / 12.0);
+                tau += 1.0;
+                if (u >= (curve == dSnap ? 1.0 : 1.5)) { od = d; ow = 1.0; owStep = 1.0 / (0.03 * sr); d = 0.0; tau = -1.0; rr = 1.0; }
+            }
+            d = std::min (maxD, std::max (0.0, d + (1.0 - rr)));
+            const double base = (double) kFixLat;
+            dl = read (0, base); dr = read (1, base);
+            wl = read (0, base + d); wr = read (1, base + d);
+            if (ow > 0.0)
+            {
+                const double a = read (0, base + od), b = read (1, base + od);
+                wl = (1.0 - ow) * wl + ow * a; wr = (1.0 - ow) * wr + ow * b;
+                ow = std::max (0.0, ow - owStep);
+            }
+        }
+    };
+
+    // a short fixed delay (the alignment every slot has)
+    struct Dly
+    {
+        std::array<std::array<double, 32>, 2> b {};
+        int p = 0;
+        void reset() { for (auto& c : b) c.fill (0.0); p = 0; }
+        inline void process (double l, double r, double& ol, double& orr)
+        {
+            b[0][(size_t) (p & 31)] = l; b[1][(size_t) (p & 31)] = r; ++p;
+            ol = b[0][(size_t) ((p - 1 - kFixLat) & 31)]; orr = b[1][(size_t) ((p - 1 - kFixLat) & 31)];
+        }
+    };
+
+    //==========================================================================
     class Dsp
     {
     public:
+        static constexpr int SLOTS = 1;
+        static constexpr double kMaxSeconds = 10.0;
+
         struct View
         {
             std::array<float, 3> layer {};          // the weights of Attack, Pump, Sustain now
-            std::array<float, kSlots> slot {};      // 0..1: how loudly each slot's effect is ringing
+            std::array<float, kSlots> slot {};      // 0..1: how loudly each slot's effect is working
             float level = 0;                        // 0..1: input level
             int   hits = 0;                         // counts every hit (the sparks fly on a change)
             float hitStrength = 0;                  // 0..1
+            bool  armed = false, recording = false;
+            int   captures = 0, memVersion = 0;
         };
 
         //======================================================================
         void prepare (double sampleRate)
         {
             sr = sampleRate;
+            cap = (int) (kMaxSeconds * sr);
+            mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
+            mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
+            capture.prepare (sr, 6.0);
             la = std::max (1, (int) std::lround (0.0025 * sr));
             dl.assign ((size_t) la, 0.0); dr.assign ((size_t) la, 0.0);
             fast.set (sr, 0.00005, 0.008);
@@ -118,6 +413,8 @@ namespace ffr
             cBw = sk::timeCoef (0.020, sr);
             cOut = sk::timeCoef (0.010, sr);
             limiter.prepare (sr);
+            for (auto& p : pit) p.prepare (sr);
+            last.fill (-1.0e9f);
             dirty = true;
             reset();
         }
@@ -128,30 +425,57 @@ namespace ffr
             wp = 0;
             fast.v = slow.v = 0.0;
             for (auto& m : modal) m.reset();
+            for (auto& m : sat) m.reset();
+            for (auto& m : sq) m.reset();
+            for (auto& m : pit) m.reset();
+            for (auto& m : dly) m.reset();
+            bypassDly.reset();
             for (auto& x : xo) for (auto& c : x) for (auto& b : c) b.reset();
             bw = 0.0;
             tSince = 1000000000LL; strength = 0.0; wA = wP = 0.0; wS = 1.0;
-            limiter.reset();
+            limiter.reset(); capture.reset();
             outG = tOut;
             slotView.fill (0.0);
+            seenHits = hitCount;
         }
 
-        int getLatencySamples() const { return la + limiter.latency(); }
-        int maxLatencySamples() const { return la + limiter.latency(); }
+        int getLatencySamples() const { return la + 2 * kFixLat + limiter.latency(); }
+        int maxLatencySamples() const { return getLatencySamples(); }
+        // the latency of the stems (before the limiter): the layers have one stage, the bands two
+        int stemLatency (bool bands) const { return la + (bands ? 2 : 1) * kFixLat; }
         void setOutput (sk::OutMode, double) {}
         void regenerate (unsigned int) {}
-        void command (int) {}
+        void command (int c) { if (c == 0) capture.toggle(); }
+        void setStemMode (bool on) { stemMode = on; }
+        double stem (int i, int ch) const { return stemV[(size_t) i][(size_t) ch]; }
+        double outputGain() const { return tOut; }
+
+        // ---- the sound the stems are rendered from (saved with the session) ----
+        int memSlots() const { return SLOTS; }
+        int memSlotCap() const { return cap; }
+        std::vector<float>& memAudio() { return mAudio; }
+        std::vector<float>& memMeta() { return mMeta; }
+        void setCaptureAllowed (bool b) { captureAllowed = b; }
+        void memorySwapped()
+        {
+            if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
+            {
+                mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
+                mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
+            }
+            ++memVersion;
+        }
 
         //======================================================================
         void setParams (const float* v)
         {
-            std::array<bool, kSlots> retune {};
+            std::array<bool, kSlots> changedSlot {};
             bool changed = false;
             for (int i = 0; i < kNumParams; ++i)
                 if (v[i] != last[(size_t) i])
                 {
                     changed = true; last[(size_t) i] = v[i];
-                    if (i < kSlots * kFields) retune[(size_t) (i / kFields)] = true;
+                    if (i < kSlots * kFields) changedSlot[(size_t) (i / kFields)] = true;
                 }
             if (! changed && ! dirty) return;
 
@@ -173,12 +497,20 @@ namespace ffr
 
             for (int s = 0; s < kSlots; ++s)
             {
-                fx[(size_t) s] = (int) std::lround (v[slotParam (s, fFx)]);
+                fx[(size_t) s] = clampi ((int) std::lround (v[slotParam (s, fFx)]), 0, kNumFx - 1);
                 mix[(size_t) s] = v[slotParam (s, fMix)] * 0.01;
                 lev[(size_t) s] = sk::dbToLin (v[slotParam (s, fLevel)]);
-                if (retune[(size_t) s] || dirty)
-                    if (fx[(size_t) s] == xModal)
-                        modal[(size_t) s].tune (sr, (int) std::lround (v[slotParam (s, fMat)]), v[slotParam (s, fTune)], v[slotParam (s, fRing)], v[slotParam (s, fBright)] * 0.01, s < 2);
+                if (! (changedSlot[(size_t) s] || dirty)) continue;
+                const float a = v[slotParam (s, fA)], b = v[slotParam (s, fB)], c = v[slotParam (s, fC)];
+                const int t = (int) std::lround (v[slotParam (s, fType)]);
+                switch (fx[(size_t) s])
+                {
+                    case xModal:    modal[(size_t) s].tune (sr, t, tuneHz (a), ringS (b), c * 0.01, s < 2); break;
+                    case xSaturate: sat[(size_t) s].setup (sr, t, driveDb (a), (b - 50.0) / 50.0, c * 0.01); break;
+                    case xSquash:   sq[(size_t) s].setup (sr, squashAmt (a), sqAttackMs (b), sqReleaseMs (c), t); break;
+                    case xPitch:    pit[(size_t) s].setup (depthSt (a), dropS (b), c * 0.01, t); break;
+                    default: break;
+                }
             }
             bandsActive = false;
             for (int s = 3; s < kSlots; ++s)
@@ -189,6 +521,10 @@ namespace ffr
         //======================================================================
         inline void process (double inL, double inR, double* out)
         {
+            // ARM INPUT
+            if ((capture.armed || capture.recording) && capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap))
+                ++memVersion;
+
             // listen (undelayed)
             const double mid = 0.5 * (inL + inR);
             const double f = fast.process (mid), sl = slow.process (mid);
@@ -197,6 +533,11 @@ namespace ffr
             if (tSince < (long long) (0.001 * sr)) strength = std::max (strength, t);
             if (t > 0.25 && tSince > (long long) (0.012 * sr)) { tSince = 0; strength = t; ++hitCount; hitStr = t; }
             else if (tSince < 1000000000LL) ++tSince;
+            if (hitCount != seenHits)
+            {
+                seenHits = hitCount;
+                for (int s = 0; s < kSlots; ++s) if (fx[(size_t) s] == xPitch) pit[(size_t) s].trigger();
+            }
 
             // the layer weights for this moment
             double aT = 0.0, pT = 0.0;
@@ -219,27 +560,42 @@ namespace ffr
             // layers, each through its slot
             const double w[3] = { wA, wP, wS };
             double yl = 0.0, yr = 0.0;
-            for (int s = 0; s < 3; ++s) { double ol, orr; slotProcess (s, xl * w[s], xr * w[s], ol, orr); yl += ol; yr += orr; }
+            for (int s = 0; s < 3; ++s)
+            {
+                double ol, orr; slotProcess (s, xl * w[s], xr * w[s], ol, orr);
+                stemV[(size_t) s] = { ol, orr };
+                yl += ol; yr += orr;
+            }
 
             // bands, each through its slot (while they are all neutral the split is skipped)
-            bw += ((bandsActive ? 1.0 : 0.0) - bw) * (1.0 - cBw);
-            if (! bandsActive && bw < 1.0e-9) bw = 0.0;
+            const bool doBands = bandsActive || stemMode;
+            bw += ((doBands ? 1.0 : 0.0) - bw) * (1.0 - cBw);
+            if (! doBands && bw < 1.0e-9) bw = 0.0;
+            if (stemMode) bw = 1.0;
             double zl = yl, zr = yr;
-            if (bw > 0.0 || bandsActive)
+            double byl, byr; bypassDly.process (yl, yr, byl, byr);
+            if (bw > 0.0 || doBands)
             {
                 double bl[3], br[3];
                 split (0, yl, bl); split (1, yr, br);
-                double ol, orr, sl = 0.0, sr2 = 0.0;
-                for (int b = 0; b < 3; ++b) { slotProcess (sLow + b, bl[b], br[b], ol, orr); sl += ol; sr2 += orr; }
-                zl = (1.0 - bw) * yl + bw * sl; zr = (1.0 - bw) * yr + bw * sr2;
+                double sl2 = 0.0, sr2 = 0.0;
+                for (int b = 0; b < 3; ++b)
+                {
+                    double ol, orr; slotProcess (sLow + b, bl[b], br[b], ol, orr);
+                    stemV[(size_t) (3 + b)] = { ol, orr };
+                    sl2 += ol; sr2 += orr;
+                }
+                zl = (1.0 - bw) * byl + bw * sl2; zr = (1.0 - bw) * byr + bw * sr2;
             }
+            else { zl = byl; zr = byr; }
 
             outG += (tOut - outG) * (1.0 - cOut);
             double io[2] = { zl * outG, zr * outG };
             limiter.process (io, 2);
             out[0] = io[0]; out[1] = io[1];
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
-            levelV += (std::min (1.0, std::max (std::abs (inL), std::abs (inR)) * 2.0) - levelV) * (std::max (std::abs (inL), std::abs (inR)) * 2.0 > levelV ? 0.05 : 0.001);
+            const double in2 = std::max (std::abs (inL), std::abs (inR)) * 2.0;
+            levelV += (std::min (1.0, in2) - levelV) * (in2 > levelV ? 0.05 : 0.001);
         }
 
         void fillView (View& vw) const
@@ -249,9 +605,13 @@ namespace ffr
             vw.level = (float) levelV;
             vw.hits = hitCount;
             vw.hitStrength = (float) hitStr;
+            vw.armed = capture.armed; vw.recording = capture.recording;
+            vw.captures = capture.captures; vw.memVersion = memVersion;
         }
 
     private:
+        static double smooth (double x) { x = std::min (1.0, std::max (0.0, x)); return x * x * (3.0 - 2.0 * x); }
+
         // one channel: low (all-passed to match), mid, high; 4th-order Linkwitz-Riley
         inline void split (int ch, double x, double* b)
         {
@@ -262,36 +622,54 @@ namespace ffr
             b[2] = run2 (3, rest);
         }
 
-        static double smooth (double x) { x = std::min (1.0, std::max (0.0, x)); return x * x * (3.0 - 2.0 * x); }
-
-        // out = Level x ((1 - Mix) x part + Mix x effect (part))
+        // out = Level x ((1 - Mix) x part + Mix x effect (part)); every slot's output is kFixLat late
         inline void slotProcess (int s, double l, double r, double& ol, double& orr)
         {
-            double wl = 0.0, wr = 0.0;
-            const double m = fx[(size_t) s] == xOff ? 0.0 : mix[(size_t) s];
-            if (m > 0.0)
+            const int f = fx[(size_t) s];
+            const double m = f == xOff ? 0.0 : mix[(size_t) s];
+            double dlv, drv, wl = 0.0, wr = 0.0;
+            if (m > 0.0 && f == xPitch) pit[(size_t) s].process (l, r, dlv, drv, wl, wr);
+            else
             {
-                modal[(size_t) s].process (l, r, wl, wr);
-                slotView[(size_t) s] += (std::min (1.0, std::sqrt (0.5 * (wl * wl + wr * wr)) * 4.0) - slotView[(size_t) s]) * 0.0007;
+                dly[(size_t) s].process (l, r, dlv, drv);
+                if (m > 0.0)
+                    switch (f)
+                    {
+                        case xModal:    modal[(size_t) s].process (dlv, drv, wl, wr); break;
+                        case xSaturate: sat[(size_t) s].process (l, r, wl, wr); break;     // its own latency is the same kFixLat
+                        case xSquash:   sq[(size_t) s].process (dlv, drv, wl, wr); break;
+                        default: break;
+                    }
             }
+            if (m > 0.0) slotView[(size_t) s] += (std::min (1.0, std::sqrt (0.5 * (wl * wl + wr * wr)) * 4.0) - slotView[(size_t) s]) * 0.0007;
             else slotView[(size_t) s] *= 0.999;
-            ol = lev[(size_t) s] * ((1.0 - m) * l + m * wl);
-            orr = lev[(size_t) s] * ((1.0 - m) * r + m * wr);
+            ol = lev[(size_t) s] * ((1.0 - m) * dlv + m * wl);
+            orr = lev[(size_t) s] * ((1.0 - m) * drv + m * wr);
         }
 
         double sr = 48000.0;
-        int la = 120, wp = 0;
+        int la = 120, wp = 0, cap = 480000;
         std::vector<double> dl, dr;
         sk::Env fast, slow;
         long long tSince = 1000000000LL;
         double strength = 0.0, thLo = 2.05, sense = 0.7, aLen = 384.0, pLen = 2880.0, wA = 0.0, wP = 0.0, wS = 1.0, cW = 0.99;
-        int hitCount = 0; double hitStr = 0.0, levelV = 0.0;
+        int hitCount = 0, seenHits = 0; double hitStr = 0.0, levelV = 0.0;
         std::array<std::array<std::array<sk::Biquad, 2>, 2>, 6> xo;   // [filter][channel][stage]: LR4 low and high at the low crossover, then at the high crossover, then the low band's all-pass pair
-        bool bandsActive = false; double bw = 0.0, cBw = 0.999;
+        bool bandsActive = false, stemMode = false; double bw = 0.0, cBw = 0.999;
         std::array<Modal, kSlots> modal;
+        std::array<Sat, kSlots> sat;
+        std::array<Squash, kSlots> sq;
+        std::array<Pitch, kSlots> pit;
+        std::array<Dly, kSlots> dly;
+        Dly bypassDly;
+        std::array<std::array<double, 2>, 6> stemV {};
         std::array<int, kSlots> fx {};
         std::array<double, kSlots> mix {}, lev {}, slotView {};
         sk::Limiter limiter;
+        sk::Capture capture;
+        bool captureAllowed = true;
+        std::vector<float> mAudio, mMeta;
+        int memVersion = 0;
         double tOut = 1.0, outG = 1.0, cOut = 0.99;
         std::array<float, kNumParams> last {};
         bool dirty = true;

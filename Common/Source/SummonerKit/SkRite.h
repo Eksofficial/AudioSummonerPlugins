@@ -114,6 +114,10 @@ namespace sk::rite
         }
 
         float lit = 0.0f;   // 0..1: set by the plugin to make the dial glow with what the stage is doing
+        // opt-in (Forge-fire): a dial whose meaning changes with another setting. labelFn gives the name now,
+        // valueFn the text for a value (set both before the dial is shown; null = the parameter's own name and format)
+        std::function<juce::String()> labelFn;
+        std::function<juce::String (double)> valueFn;
         float choiceFont = 9.5f, choiceBoxW = 40.0f;   // opt-in: a smaller, wider value for a choice dial with a long word
 
         void paint (juce::Graphics& g) override
@@ -160,11 +164,11 @@ namespace sk::rite
 
             // the value, in the middle
             g.setColour (hot ? P.ink : P.accent2.withAlpha (0.9f));
-            const auto txt = skc::formatValue (info, getValue());
-            if (info.kind == 2)
+            const auto txt = valueFn ? valueFn (getValue()) : skc::formatValue (info, getValue());
+            if (info.kind == 2 || valueFn)
             {
                 g.setFont (cinzel (choiceFont));
-                g.drawFittedText (txt.toUpperCase(), juce::Rectangle<int> ((int) (c.x - choiceBoxW * 0.5f), (int) (c.y - 11), (int) choiceBoxW, 22), juce::Justification::centred, 2, 0.8f);
+                g.drawFittedText (valueFn ? txt : txt.toUpperCase(), juce::Rectangle<int> ((int) (c.x - choiceBoxW * 0.5f), (int) (c.y - 11), (int) choiceBoxW, 22), juce::Justification::centred, 2, 0.8f);
             }
             else
             {
@@ -174,7 +178,7 @@ namespace sk::rite
 
             g.setColour (hot ? P.ink : P.dim);
             g.setFont (cinzel (10.0f).withExtraKerningFactor (0.1f));
-            g.drawFittedText (name.toUpperCase(), juce::Rectangle<float> (0.0f, 64.0f, b.getWidth(), 14.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+            g.drawFittedText ((labelFn ? labelFn() : name).toUpperCase(), juce::Rectangle<float> (0.0f, 64.0f, b.getWidth(), 14.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
         }
 
     private:

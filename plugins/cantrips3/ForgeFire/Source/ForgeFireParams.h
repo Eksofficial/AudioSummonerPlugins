@@ -3,85 +3,199 @@
 // Forge-fire parameter table and presets.
 //
 // Six slots (three layers of a hit, then three bands), seven parameters each, then the globals.
-// Adding an effect later: add its name to kFx and a case in the engine; the knobs (Tune, Ring,
-// Bright, Material) are generic and can mean something else for another effect.
+// A slot's three knobs (A, B, C, all 0..100) and its Type mean what the slot's effect says:
+//   Modal Bank : Tune, Ring, Bright; Type = Material
+//   Saturate   : Drive, Tone, Edge;  Type = Flavor
+//   Squash     : Squash, Attack, Release; Type = Mode
+//   Pitch Drop : Depth, Time, Wobble; Type = Curve
+// Adding an effect later: add its name to kFxNames, a row to the label tables, and its engine.
 
 #include "SkParams.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <string>
 
 namespace ffr
 {
     constexpr int kSlots = 6, kFields = 7;
     enum Slot { sAttack = 0, sPump, sSustain, sLow, sMid, sHigh };
-    enum Field { fFx = 0, fMix, fLevel, fTune, fRing, fBright, fMat };
-    enum Fx { xOff = 0, xModal, kNumFx };
+    enum Field { fFx = 0, fMix, fLevel, fA, fB, fC, fType };
+    enum Fx { xOff = 0, xModal, xSaturate, xSquash, xPitch, kNumFx };
     enum Material { mAnvil = 0, mBlade, mBell, mPlate, mPipe, mCoins, kNumMats };
+    enum Flavor { vEmber = 0, vSlag, vCinder, vQuench, vRust, vHammerhead, vMolten, kNumFlavors };
+    enum SquashMode { qBrickwall = 0, qPump, qUpward, qCrush, kNumSquash };
+    enum DropCurve { dDrop = 0, dDive, dSnap, dTumble, kNumCurves };
 
     inline constexpr int slotParam (int slot, int field) { return slot * kFields + field; }
 
-    enum Global { pSense = kSlots * kFields, pAtkLen, pPumpLen, pXLow, pXHigh, pOutput, pCeiling, kNumParams };
+    enum Global { pSense = kSlots * kFields, pAtkLen, pPumpLen, pXLow, pXHigh, pStems, pOutput, pCeiling, kNumParams };
+    enum Stems { stBands = 0, stLayers };
 
     inline const char* const kSlotNames[kSlots] = { "Attack", "Pump", "Sustain", "Low", "Mid", "High" };
-    inline const char* const kFxNames[] = { "Off", "Modal Bank" };
-    inline const char* const kMatNames[] = { "Anvil", "Blade", "Bell", "Plate", "Pipe", "Coins" };
+    inline const char* const kFxNames[] = { "Off", "Modal Bank", "Saturate", "Squash", "Pitch Drop" };
+    inline const char* const kMatNames[kNumMats] = { "Anvil", "Blade", "Bell", "Plate", "Pipe", "Coins" };
+    inline const char* const kFlavorNames[kNumFlavors] = { "Ember", "Slag", "Cinder", "Quench", "Rust", "Hammerhead", "Molten" };
+    inline const char* const kSquashNames[kNumSquash] = { "Brickwall", "Pump", "Upward", "Crush" };
+    inline const char* const kCurveNames[kNumCurves] = { "Drop", "Dive", "Snap", "Tumble" };
+    inline const char* const kStemNames[] = { "Bands", "Layers" };
 
-#define FF_SLOT(P, N, FX, MIX, TUNE, RING, MAT) \
+    // ---- what the knobs mean (0..100 to real values) ----
+    inline float tuneHz (float a) { return 40.0f * std::pow (100.0f, a * 0.01f); }               // Modal: 40 Hz to 4 kHz
+    inline float ringS (float b) { return 0.03f * std::pow (133.333f, b * 0.01f); }               // Modal: 0.03 to 4 s
+    inline float driveDb (float a) { return a * 0.36f; }                                          // Saturate: 0 to 36 dB
+    inline float squashAmt (float a) { return a * 0.01f; }                                        // Squash: 0..1
+    inline float sqAttackMs (float b) { return 0.02f * std::pow (2500.0f, b * 0.01f); }           // Squash: 0.02 to 50 ms
+    inline float sqReleaseMs (float c) { return 10.0f * std::pow (200.0f, c * 0.01f); }           // Squash: 10 ms to 2 s
+    inline float depthSt (float a) { return a * 0.36f; }                                          // Pitch Drop: 0 to 36 semitones
+    inline float dropS (float b) { return 0.03f * std::pow (66.667f, b * 0.01f); }                // Pitch Drop: 0.03 to 2 s
+    inline float aFromHz (float hz) { return 100.0f * std::log (hz / 40.0f) / std::log (100.0f); }
+    inline float bFromRing (float s) { return 100.0f * std::log (s / 0.03f) / std::log (133.333f); }
+    inline float aFromDb (float db) { return db / 0.36f; }
+    inline float bFromAtkMs (float ms) { return 100.0f * std::log (ms / 0.02f) / std::log (2500.0f); }
+    inline float cFromRelMs (float ms) { return 100.0f * std::log (ms / 10.0f) / std::log (200.0f); }
+    inline float bFromDropS (float s) { return 100.0f * std::log (s / 0.03f) / std::log (66.667f); }
+
+    inline int typeCount (int fx)
+    {
+        switch (fx) { case xModal: return kNumMats; case xSaturate: return kNumFlavors; case xSquash: return kNumSquash; case xPitch: return kNumCurves; default: return 1; }
+    }
+
+    inline const char* typeName (int fx, int t)
+    {
+        t = std::max (0, std::min (typeCount (fx) - 1, t));
+        switch (fx) { case xModal: return kMatNames[t]; case xSaturate: return kFlavorNames[t]; case xSquash: return kSquashNames[t]; case xPitch: return kCurveNames[t]; default: return "-"; }
+    }
+
+    // the name of a slot's A, B, C or Type knob for its effect
+    inline const char* knobLabel (int fx, int field)
+    {
+        static const char* const L[kNumFx][4] = {
+            { "A", "B", "C", "Type" }, { "Tune", "Ring", "Bright", "Material" }, { "Drive", "Tone", "Edge", "Flavor" },
+            { "Squash", "Attack", "Release", "Mode" }, { "Depth", "Time", "Wobble", "Curve" } };
+        const int k = field - fA;
+        return (k >= 0 && k < 4 && fx >= 0 && fx < kNumFx) ? L[fx][k] : "";
+    }
+
+    // the text for a knob's value, for its effect
+    inline std::string knobText (int fx, int field, double v)
+    {
+        char b[48];
+        if (field == fType) return typeName (fx, (int) std::lround (v));
+        const float a = (float) v;
+        switch (fx)
+        {
+            case xModal:
+                if (field == fA) { const float h = tuneHz (a); std::snprintf (b, sizeof b, h < 1000.0f ? "%.0f Hz" : "%.2f kHz", h < 1000.0f ? h : h * 0.001f); }
+                else if (field == fB) { const float s = ringS (a); std::snprintf (b, sizeof b, s < 1.0f ? "%.0f ms" : "%.1f s", s < 1.0f ? s * 1000.0f : s); }
+                else std::snprintf (b, sizeof b, "%.0f %%", v);
+                return b;
+            case xSaturate:
+                if (field == fA) std::snprintf (b, sizeof b, "%.0f dB", driveDb (a));
+                else if (field == fB) std::snprintf (b, sizeof b, a < 49.5f ? "dark %.0f" : (a > 50.5f ? "bright %.0f" : "even"), a < 49.5f ? 50.0f - a : a - 50.0f);
+                else std::snprintf (b, sizeof b, "%.0f %%", v);
+                return b;
+            case xSquash:
+                if (field == fA) std::snprintf (b, sizeof b, "%.0f %%", v);
+                else if (field == fB) { const float m = sqAttackMs (a); std::snprintf (b, sizeof b, m < 1.0f ? "%.2f ms" : "%.1f ms", m); }
+                else { const float m = sqReleaseMs (a); std::snprintf (b, sizeof b, m < 1000.0f ? "%.0f ms" : "%.1f s", m < 1000.0f ? m : m * 0.001f); }
+                return b;
+            case xPitch:
+                if (field == fA) std::snprintf (b, sizeof b, "-%.0f st", depthSt (a));
+                else if (field == fB) { const float s = dropS (a); std::snprintf (b, sizeof b, s < 1.0f ? "%.0f ms" : "%.2f s", s < 1.0f ? s * 1000.0f : s); }
+                else std::snprintf (b, sizeof b, "%.0f %%", v);
+                return b;
+            default: std::snprintf (b, sizeof b, "%.0f", v); return b;
+        }
+    }
+
+#define FF_SLOT(P, N, FX, MIX, A, B, C, TYPE) \
         sk::choice (P "Fx", N " Effect", kFxNames, FX), \
         sk::cont   (P "Mix", N " Mix", 0.0f, 100.0f, 1.0f, MIX, 0, "%"), \
         sk::cont   (P "Level", N " Level", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"), \
-        sk::cont   (P "Tune", N " Tune", 40.0f, 4000.0f, 1.0f, TUNE, 0, "Hz", 400.0f), \
-        sk::cont   (P "Ring", N " Ring", 0.03f, 4.0f, 0.01f, RING, 2, "s", 0.5f), \
-        sk::cont   (P "Bright", N " Bright", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"), \
-        sk::choice (P "Mat", N " Material", kMatNames, MAT)
+        sk::cont   (P "A", N " Knob A", 0.0f, 100.0f, 1.0f, A, 0, "%"), \
+        sk::cont   (P "B", N " Knob B", 0.0f, 100.0f, 1.0f, B, 0, "%"), \
+        sk::cont   (P "C", N " Knob C", 0.0f, 100.0f, 1.0f, C, 0, "%"), \
+        sk::cont   (P "Type", N " Type", 0.0f, 7.0f, 1.0f, TYPE, 0, "")
 
+    // defaults: Attack rings an anvil (220 Hz, 0.5 s), High rings a blade (2.6 kHz, 0.25 s); the rest are Off with middling knobs
     inline const sk::ParamInfo kParams[kNumParams] =
     {
-        FF_SLOT ("atk", "Attack",  1, 60.0f, 220.0f, 0.5f,  mAnvil),
-        FF_SLOT ("pmp", "Pump",    0, 50.0f, 400.0f, 0.4f,  mPlate),
-        FF_SLOT ("sus", "Sustain", 0, 50.0f, 180.0f, 0.8f,  mPipe),
-        FF_SLOT ("low", "Low",     0, 50.0f, 90.0f,  0.9f,  mBell),
-        FF_SLOT ("mid", "Mid",     0, 50.0f, 600.0f, 0.5f,  mPlate),
-        FF_SLOT ("hi",  "High",    1, 40.0f, 2600.0f, 0.25f, mBlade),
-        sk::cont ("sense",   "Sense",         0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
-        sk::cont ("atkLen",  "Attack Length", 1.0f, 40.0f, 0.1f, 8.0f, 1, "ms", 8.0f),
-        sk::cont ("pumpLen", "Pump Length",   10.0f, 250.0f, 1.0f, 60.0f, 0, "ms", 60.0f),
-        sk::cont ("xLow",    "Low Crossover", 60.0f, 600.0f, 1.0f, 200.0f, 0, "Hz", 200.0f),
-        sk::cont ("xHigh",   "High Crossover", 1000.0f, 8000.0f, 1.0f, 2500.0f, 0, "Hz", 2500.0f),
-        sk::cont ("output",  "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
-        sk::cont ("ceiling", "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        FF_SLOT ("atk", "Attack",  xModal, 60.0f, 37.0f, 58.0f, 50.0f, 0.0f),
+        FF_SLOT ("pmp", "Pump",    xOff,   50.0f, 40.0f, 50.0f, 50.0f, 0.0f),
+        FF_SLOT ("sus", "Sustain", xOff,   50.0f, 40.0f, 50.0f, 50.0f, 0.0f),
+        FF_SLOT ("low", "Low",     xOff,   50.0f, 40.0f, 50.0f, 50.0f, 0.0f),
+        FF_SLOT ("mid", "Mid",     xOff,   50.0f, 40.0f, 50.0f, 50.0f, 0.0f),
+        FF_SLOT ("hi",  "High",    xModal, 40.0f, 90.0f, 44.0f, 50.0f, 1.0f),
+        sk::cont   ("sense",   "Sense",          0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
+        sk::cont   ("atkLen",  "Attack Length",  1.0f, 40.0f, 0.1f, 8.0f, 1, "ms", 8.0f),
+        sk::cont   ("pumpLen", "Pump Length",    10.0f, 250.0f, 1.0f, 60.0f, 0, "ms", 60.0f),
+        sk::cont   ("xLow",    "Low Crossover",  60.0f, 600.0f, 1.0f, 200.0f, 0, "Hz", 200.0f),
+        sk::cont   ("xHigh",   "High Crossover", 1000.0f, 8000.0f, 1.0f, 2500.0f, 0, "Hz", 2500.0f),
+        sk::choice ("stems",   "Export Stems",   kStemNames, stBands),
+        sk::cont   ("output",  "Output",         -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("ceiling", "Ceiling",        -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
     };
 #undef FF_SLOT
 
-    // one slot of a preset: effect, mix %, level dB, tune Hz, ring s, bright %, material
-    inline void setSlot (std::vector<std::pair<int, float>>& v, int slot, int fx, float mix, float level, float tune, float ring, float bright, int mat)
+    // ---- presets ----
+    using Vals = std::vector<std::pair<int, float>>;
+
+    inline void setSlot (Vals& v, int slot, int fx, float mix, float level, float a, float b, float c, int type)
     {
-        v.push_back ({ slotParam (slot, fFx), (float) fx });
-        v.push_back ({ slotParam (slot, fMix), mix });
-        v.push_back ({ slotParam (slot, fLevel), level });
-        v.push_back ({ slotParam (slot, fTune), tune });
-        v.push_back ({ slotParam (slot, fRing), ring });
-        v.push_back ({ slotParam (slot, fBright), bright });
-        v.push_back ({ slotParam (slot, fMat), (float) mat });
+        v.push_back ({ slotParam (slot, fFx), (float) fx });  v.push_back ({ slotParam (slot, fMix), mix });  v.push_back ({ slotParam (slot, fLevel), level });
+        v.push_back ({ slotParam (slot, fA), a });            v.push_back ({ slotParam (slot, fB), b });      v.push_back ({ slotParam (slot, fC), c });
+        v.push_back ({ slotParam (slot, fType), (float) type });
     }
+    inline void modal (Vals& v, int slot, float mix, float level, float hz, float ring, float bright, int mat)
+    { setSlot (v, slot, xModal, mix, level, aFromHz (hz), bFromRing (ring), bright, mat); }
+    inline void saturate (Vals& v, int slot, float mix, float level, float dbDrive, float tone, float edge, int flavor)
+    { setSlot (v, slot, xSaturate, mix, level, aFromDb (dbDrive), tone, edge, flavor); }
+    inline void squash (Vals& v, int slot, float mix, float level, float amount, float atkMs, float relMs, int mode)
+    { setSlot (v, slot, xSquash, mix, level, amount, bFromAtkMs (atkMs), cFromRelMs (relMs), mode); }
+    inline void drop (Vals& v, int slot, float mix, float level, float semis, float secs, float wobble, int curve)
+    { setSlot (v, slot, xPitch, mix, level, semis / 0.36f, bFromDropS (secs), wobble, curve); }
+    inline void off (Vals& v, int slot) { v.push_back ({ slotParam (slot, fFx), (float) xOff }); }
 
     inline std::vector<sk::Preset> makePresets()
     {
         std::vector<sk::Preset> ps;
-        auto add = [&] (const char* name, auto build) { std::vector<std::pair<int, float>> v; build (v); ps.push_back ({ name, v }); };
-        auto off = [] (std::vector<std::pair<int, float>>& v, int slot) { v.push_back ({ slotParam (slot, fFx), (float) xOff }); };
+        auto add = [&] (const char* name, auto build) { Vals v; build (v); ps.push_back ({ name, v }); };
 
-        add ("Forge-fire", [] (auto&) {});
-        add ("Anvil Strike", [&] (auto& v) { setSlot (v, sAttack, xModal, 80, 0, 180, 0.55f, 40, mAnvil); off (v, sHigh); });
-        add ("Sword Clash", [&] (auto& v) { setSlot (v, sAttack, xModal, 70, 0, 900, 1.1f, 60, mBlade); setSlot (v, sHigh, xModal, 55, 0, 3200, 0.6f, 70, mBlade); });
-        add ("Tolling Hit", [&] (auto& v) { setSlot (v, sAttack, xModal, 55, 0, 330, 2.0f, 45, mBell); setSlot (v, sSustain, xOff, 50, -3, 180, 0.8f, 50, mPipe); off (v, sHigh); });
-        add ("Shield Wall", [&] (auto& v) { setSlot (v, sAttack, xModal, 65, 0, 500, 0.5f, 55, mPlate); setSlot (v, sPump, xModal, 40, 0, 300, 0.35f, 40, mPlate); setSlot (v, sSustain, xOff, 50, -6, 180, 0.8f, 50, mPipe); off (v, sHigh); });
-        add ("Coin Hoard", [&] (auto& v) { off (v, sAttack); setSlot (v, sMid, xModal, 50, 0, 1800, 0.2f, 60, mCoins); setSlot (v, sHigh, xModal, 80, 0, 3500, 0.25f, 75, mCoins); });
-        add ("Organ Pipe Hit", [&] (auto& v) { off (v, sAttack); setSlot (v, sPump, xModal, 70, 0, 150, 1.2f, 35, mPipe); off (v, sHigh); });
-        add ("Gong Foot", [&] (auto& v) { setSlot (v, sAttack, xOff, 50, 0, 220, 0.5f, 50, mAnvil); setSlot (v, sLow, xModal, 60, 0, 70, 2.2f, 25, mBell); off (v, sHigh); });
-        add ("Dry Punch", [&] (auto& v) { off (v, sAttack); off (v, sHigh); v.push_back ({ slotParam (sAttack, fLevel), 6.0f }); v.push_back ({ slotParam (sSustain, fLevel), -6.0f }); v.push_back ({ slotParam (sLow, fLevel), 2.0f }); });
-        add ("Soften", [&] (auto& v) { off (v, sAttack); off (v, sHigh); v.push_back ({ slotParam (sAttack, fLevel), -9.0f }); v.push_back ({ slotParam (sSustain, fLevel), 3.0f }); });
-        add ("Armoury", [&] (auto& v) { setSlot (v, sAttack, xModal, 60, 0, 420, 0.7f, 55, mPlate); setSlot (v, sLow, xModal, 45, 0, 110, 0.9f, 30, mAnvil); setSlot (v, sMid, xModal, 40, 0, 1400, 0.4f, 60, mCoins); setSlot (v, sHigh, xModal, 50, 0, 3800, 0.35f, 70, mBlade); });
-        add ("Dwarven Hall", [&] (auto& v) { setSlot (v, sAttack, xModal, 70, 0, 130, 1.4f, 30, mAnvil); setSlot (v, sPump, xModal, 50, 0, 65, 1.8f, 25, mBell); setSlot (v, sSustain, xModal, 30, -3, 98, 2.5f, 20, mPipe); off (v, sHigh); });
+        add ("Forge-fire", [] (Vals&) {});
+        add ("Anvil Strike", [] (Vals& v) { modal (v, sAttack, 80, 0, 180, 0.55f, 40, mAnvil); off (v, sHigh); });
+        add ("Sword Clash", [] (Vals& v) { modal (v, sAttack, 70, 0, 900, 1.1f, 60, mBlade); modal (v, sHigh, 55, 0, 3200, 0.6f, 70, mBlade); });
+        add ("Tolling Hit", [] (Vals& v) { modal (v, sAttack, 55, 0, 330, 2.0f, 45, mBell); off (v, sHigh); });
+        add ("Shield Wall", [] (Vals& v) { modal (v, sAttack, 65, 0, 500, 0.5f, 55, mPlate); modal (v, sPump, 40, 0, 300, 0.35f, 40, mPlate); v.push_back ({ slotParam (sSustain, fLevel), -6.0f }); off (v, sHigh); });
+        add ("Coin Hoard", [] (Vals& v) { off (v, sAttack); modal (v, sMid, 50, 0, 1800, 0.2f, 60, mCoins); modal (v, sHigh, 80, 0, 3500, 0.25f, 75, mCoins); });
+        add ("Organ Pipe Hit", [] (Vals& v) { off (v, sAttack); modal (v, sPump, 70, 0, 150, 1.2f, 35, mPipe); off (v, sHigh); });
+        add ("Gong Foot", [] (Vals& v) { off (v, sAttack); modal (v, sLow, 60, 0, 70, 2.2f, 25, mBell); off (v, sHigh); });
+        add ("Dry Punch", [] (Vals& v) { off (v, sAttack); off (v, sHigh); v.push_back ({ slotParam (sAttack, fLevel), 6.0f }); v.push_back ({ slotParam (sSustain, fLevel), -6.0f }); v.push_back ({ slotParam (sLow, fLevel), 2.0f }); });
+        add ("Soften", [] (Vals& v) { off (v, sAttack); off (v, sHigh); v.push_back ({ slotParam (sAttack, fLevel), -9.0f }); v.push_back ({ slotParam (sSustain, fLevel), 3.0f }); });
+        add ("Armoury", [] (Vals& v) { modal (v, sAttack, 60, 0, 420, 0.7f, 55, mPlate); modal (v, sLow, 45, 0, 110, 0.9f, 30, mAnvil); modal (v, sMid, 40, 0, 1400, 0.4f, 60, mCoins); modal (v, sHigh, 50, 0, 3800, 0.35f, 70, mBlade); });
+        add ("Dwarven Hall", [] (Vals& v) { modal (v, sAttack, 70, 0, 130, 1.4f, 30, mAnvil); modal (v, sPump, 50, 0, 65, 1.8f, 25, mBell); modal (v, sSustain, 30, -3, 98, 2.5f, 20, mPipe); off (v, sHigh); });
+        // saturation
+        add ("Ember Anvil", [] (Vals& v) { saturate (v, sAttack, 70, -2, 14, 50, 45, vEmber); off (v, sHigh); modal (v, sPump, 40, 0, 180, 0.5f, 40, mAnvil); });
+        add ("Slag Slam", [] (Vals& v) { saturate (v, sPump, 80, -3, 20, 60, 55, vSlag); off (v, sAttack); off (v, sHigh); });
+        add ("Cinder Floor", [] (Vals& v) { saturate (v, sLow, 60, -3, 24, 35, 70, vCinder); off (v, sAttack); off (v, sHigh); });
+        add ("Quench the Mix", [] (Vals& v) { saturate (v, sSustain, 70, -2, 18, 45, 60, vQuench); off (v, sAttack); off (v, sHigh); });
+        add ("Rust Choir", [] (Vals& v) { saturate (v, sMid, 55, -3, 16, 60, 80, vRust); off (v, sAttack); off (v, sHigh); });
+        add ("Hammerhead", [] (Vals& v) { saturate (v, sAttack, 100, -4, 28, 55, 40, vHammerhead); off (v, sHigh); });
+        add ("Molten Glass", [] (Vals& v) { saturate (v, sHigh, 70, -3, 20, 70, 65, vMolten); off (v, sAttack); });
+        // squash
+        add ("Brickwall Hammer", [] (Vals& v) { squash (v, sPump, 100, 0, 90, 0.3f, 80, qBrickwall); off (v, sAttack); off (v, sHigh); });
+        add ("Pumping Forge", [] (Vals& v) { squash (v, sSustain, 100, 0, 75, 3, 250, qPump); off (v, sAttack); off (v, sHigh); });
+        add ("Upward Hall", [] (Vals& v) { squash (v, sSustain, 70, 0, 70, 8, 600, qUpward); off (v, sAttack); off (v, sHigh); });
+        add ("Crush Everything", [] (Vals& v) { squash (v, sPump, 100, -2, 100, 0.02f, 40, qCrush); squash (v, sMid, 60, -3, 85, 0.1f, 60, qCrush); off (v, sAttack); off (v, sHigh); });
+        // pitch drop
+        add ("Boom Drop", [] (Vals& v) { drop (v, sAttack, 70, 0, 24, 0.35f, 10, dDrop); modal (v, sLow, 50, 0, 60, 1.2f, 20, mAnvil); off (v, sHigh); });
+        add ("Falling Blade", [] (Vals& v) { drop (v, sHigh, 80, 0, 16, 0.6f, 0, dDive); modal (v, sAttack, 50, 0, 800, 0.8f, 50, mBlade); });
+        add ("Burp", [] (Vals& v) { drop (v, sPump, 100, 0, 9, 0.18f, 0, dSnap); off (v, sAttack); off (v, sHigh); });
+        add ("Tumbling Down", [] (Vals& v) { drop (v, sSustain, 80, 0, 30, 1.4f, 45, dTumble); off (v, sAttack); off (v, sHigh); });
+        add ("Everything Is Metal", [] (Vals& v) {
+            modal (v, sAttack, 55, 0, 300, 0.8f, 50, mAnvil); saturate (v, sPump, 60, -3, 16, 55, 50, vSlag);
+            squash (v, sSustain, 60, 0, 70, 5, 300, qPump); modal (v, sLow, 40, 0, 80, 1.5f, 30, mBell);
+            modal (v, sMid, 40, 0, 1500, 0.4f, 60, mPlate); saturate (v, sHigh, 50, -3, 14, 65, 60, vMolten); });
         return ps;
     }
 
@@ -95,13 +209,13 @@ namespace ffr
             static thread_local std::string s;
             switch (p % kFields)
             {
-                case fFx: s = std::string ("The effect on the ") + who + " part. Off leaves it as it is."; break;
+                case fFx: s = std::string ("The effect on the ") + who + " part: Modal Bank (struck metal), Saturate (seven flavors of distortion), Squash (an over-the-top compressor) or Pitch Drop. Off leaves the part as it is."; break;
                 case fMix: s = std::string ("How much of the ") + who + " part is the effect and how much is the part itself."; break;
                 case fLevel: s = std::string ("Level of the ") + who + " part after its effect: with no effect it is a transient shaper or a band gain."; break;
-                case fTune: s = "The root pitch of the metal."; break;
-                case fRing: s = "How long the metal rings."; break;
-                case fBright: s = "Dark to bright: how long and how loud the high partials ring against the low ones."; break;
-                default: s = "What the metal is: Anvil (a bar, short and heavy), Blade (a long thin beam), Bell (a hum under a ring), Plate (a shield or armour), Pipe (a hollow tube) or Coins (a quick scatter of clinks)."; break;
+                case fA: s = "First knob. Modal Bank: Tune (the root pitch). Saturate: Drive. Squash: how hard it squashes (threshold and ratio together). Pitch Drop: Depth (how far the pitch falls)."; break;
+                case fB: s = "Second knob. Modal Bank: Ring (how long it rings). Saturate: Tone (dark to bright). Squash: Attack. Pitch Drop: Time (how long the fall takes)."; break;
+                case fC: s = "Third knob. Modal Bank: Bright (how long the high partials ring). Saturate: Edge (what it does is different for each flavor: bias, rectifying, stickiness, harmonics, asymmetry, slew). Squash: Release. Pitch Drop: Wobble."; break;
+                default: s = "What kind. Modal Bank: the metal (Anvil, Blade, Bell, Plate, Pipe, Coins). Saturate: the flavor (Ember, Slag, Cinder, Quench, Rust, Hammerhead, Molten). Squash: the mode (Brickwall, Pump, Upward, Crush). Pitch Drop: the curve (Drop, Dive, Snap, Tumble)."; break;
             }
             return s.c_str();
         }
@@ -112,6 +226,7 @@ namespace ffr
             case pPumpLen: return "How long the Pump part is, the body after the attack, before the sound settles into Sustain.";
             case pXLow: return "Where Low ends and Mid begins.";
             case pXHigh: return "Where Mid ends and High begins.";
+            case pStems: return "What the stem export (the chip at the bottom) writes: the three Bands (Low, Mid, High: the whole chain, so they add up to the plugin's output) or the three Layers of a hit (Attack, Pump, Sustain: after their effects, before the bands). Each is a mono file.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
             default: return "";

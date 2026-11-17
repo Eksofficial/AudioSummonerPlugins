@@ -8,7 +8,7 @@ struct ForgeFireTraits
     using Dsp  = ffr::Dsp;
     using View = ffr::Dsp::View;
     static constexpr int kNumParams = ffr::kNumParams;
-    static constexpr bool hasMemory = false;
+    static constexpr bool hasMemory = true;   // the sound the stems are rendered from is saved with the session
     static constexpr int kCeilingParam = ffr::pCeiling;
     static const sk::ParamInfo* params() { return ffr::kParams; }
     static const std::vector<sk::Preset>& presets() { return ffr::presets(); }

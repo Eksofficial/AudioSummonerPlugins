@@ -39,6 +39,9 @@ static double goertzelDb (const std::vector<double>& x, size_t a, size_t b, doub
 }
 static bool finite (const std::vector<double>& x) { for (double v : x) if (! std::isfinite (v)) return false; return true; }
 static void set (std::vector<float>& p, int slot, int field, float v) { p[(size_t) slotParam (slot, field)] = v; }
+// modal: Tune Hz, Ring s, Bright %, material
+static void setModal (std::vector<float>& p, int slot, float mix, float hz, float ring, float bright, int mat)
+{ set (p, slot, fFx, xModal); set (p, slot, fMix, mix); set (p, slot, fA, aFromHz (hz)); set (p, slot, fB, bFromRing (ring)); set (p, slot, fC, bright); set (p, slot, fType, (float) mat); }
 
 int main()
 {
@@ -95,7 +98,7 @@ int main()
     }
     // 4. the modal bank: a hit rings at the partials; Ring sets how long; level against the hit
     {
-        auto p = allOff(); set (p, sAttack, fFx, xModal); set (p, sAttack, fMix, 100); set (p, sAttack, fTune, 300); set (p, sAttack, fRing, 0.5f); set (p, sAttack, fMat, mAnvil); set (p, sAttack, fBright, 50);
+        auto p = allOff(); setModal (p, sAttack, 100, 300.0f, 0.5f, 50.0f, mAnvil);
         Dsp a; a.prepare (sr); auto y = run (a, h, p);
         const size_t t0 = (size_t) (1.2 * sr);    // a hit starts at 1.2 s
         const double hitPk = peakDb (h, t0, t0 + (size_t) (0.01 * sr)), ringPk = peakDb (y, t0 + (size_t) (0.02 * sr), t0 + (size_t) (0.4 * sr));
@@ -106,7 +109,7 @@ int main()
         std::printf ("energy at the 2nd partial (%.0f Hz) vs between partials: %.1f vs %.1f dB\n", f1, on, off);
         CHECK (on > off + 10.0, "no ring at the partials");
         // Ring: 100 to 150 ms against 600 to 650 ms
-        auto decay = [&] (float ring) { auto q = p; set (q, sAttack, fRing, ring); Dsp d; d.prepare (sr); auto z = run (d, h, q);
+        auto decay = [&] (float ring) { auto q = p; set (q, sAttack, fB, bFromRing (ring)); Dsp d; d.prepare (sr); auto z = run (d, h, q);
             return rmsDb (z, t0 + (size_t) (0.1 * sr), t0 + (size_t) (0.15 * sr)) - rmsDb (z, t0 + (size_t) (0.4 * sr), t0 + (size_t) (0.45 * sr)); };
         const double d02 = decay (0.2f), d20 = decay (2.0f);
         std::printf ("decay between 100 ms and 400 ms after the hit: Ring 0.2 s %.1f dB, Ring 2 s %.1f dB\n", d02, d20);
@@ -121,7 +124,7 @@ int main()
     {
         for (int m = 0; m < kNumMats; ++m)
         {
-            auto p = allOff(); set (p, sAttack, fFx, xModal); set (p, sAttack, fMix, 100); set (p, sAttack, fTune, 400); set (p, sAttack, fRing, 0.8f); set (p, sAttack, fMat, (float) m);
+            auto p = allOff(); setModal (p, sAttack, 100, 400.0f, 0.8f, 50.0f, m);
             Dsp d; d.prepare (sr); auto y = run (d, h, p);
             const size_t t0 = (size_t) (1.2 * sr);
             const double f1 = 400.0 * material (m).ratio[1];
@@ -136,18 +139,143 @@ int main()
         for (int m = 0; m < kNumMats; ++m)
             for (float ring : { 0.1f, 0.6f, 2.0f })
             {
-                auto p = allOff(); set (p, sAttack, fFx, xModal); set (p, sAttack, fMix, 100); set (p, sAttack, fTune, 400); set (p, sAttack, fRing, ring); set (p, sAttack, fMat, (float) m);
+                auto p = allOff(); setModal (p, sAttack, 100, 400.0f, ring, 50.0f, m);
                 Dsp d; d.prepare (sr); auto y = run (d, h, p);
                 const size_t t0 = (size_t) (1.2 * sr);
                 const double rel = peakDb (y, t0 + (size_t) (0.012 * sr), t0 + (size_t) (0.5 * sr)) - peakDb (h, t0, t0 + (size_t) (0.01 * sr));
                 CHECK (rel > -18.0 && rel < 3.0, "%s, Ring %.1f: the ring is %.1f dB against the hit", kMatNames[m], ring, rel);
                 if (ring == 0.6f) std::printf ("%s hit ring %.1f dB against the hit; ", kMatNames[m], rel);
-                auto q = allOff(); set (q, sSustain, fFx, xModal); set (q, sSustain, fMix, 100); set (q, sSustain, fTune, 400); set (q, sSustain, fRing, ring); set (q, sSustain, fMat, (float) m);
+                auto q = allOff(); setModal (q, sSustain, 100, 400.0f, ring, 50.0f, m);
                 Dsp e; e.prepare (sr); auto z = run (e, nz, q);
                 const double st = rmsDb (z, (size_t) (1.5 * sr), (size_t) (3 * sr)) - rmsDb (nz, (size_t) (1.5 * sr), (size_t) (3 * sr));
                 CHECK (st > -6.0 && st < 6.0, "%s, Ring %.1f: steady noise comes out %.1f dB from its level", kMatNames[m], ring, st);
                 if (ring == 0.6f) std::printf ("steady noise %+.1f dB\n", st);
             }
+    }
+    // 5c. Saturate: aligned with the dry part (Drive 0 dB is nearly the dry sound), every flavor finite, level kept, no noise made
+    {
+        const auto in = sine (sr, 2.0, 440.0, 0.01);
+        auto p = allOff(); set (p, sSustain, fFx, xSaturate); set (p, sSustain, fMix, 100); set (p, sSustain, fA, 0); set (p, sSustain, fB, 50); set (p, sSustain, fC, 0); set (p, sSustain, fType, 0);
+        Dsp a; a.prepare (sr); auto ys = run (a, in, p); Dsp b; b.prepare (sr); auto yo = run (b, in, allOff());
+        double e = 0, r = 0; for (size_t i = (size_t) (1.0 * sr); i < in.size(); ++i) { e += (ys[i] - yo[i]) * (ys[i] - yo[i]); r += yo[i] * yo[i]; }
+        std::printf ("Saturate at Drive 0 dB against the dry part: error %.1f dB (so the 15-sample alignment is right)\n", 10 * std::log10 (e / r + 1e-18));
+        CHECK (10 * std::log10 (e / r + 1e-18) < -24.0, "Saturate is not aligned with the dry part");
+
+        const auto loud = sine (sr, 2.0, 440.0, 0.2);
+        for (int fl = 0; fl < kNumFlavors; ++fl)
+        {
+            auto q = allOff(); set (q, sSustain, fFx, xSaturate); set (q, sSustain, fMix, 100); set (q, sSustain, fA, 66.7f); set (q, sSustain, fB, 50); set (q, sSustain, fC, 60); set (q, sSustain, fType, (float) fl);
+            Dsp d; d.prepare (sr); auto y = run (d, loud, q);
+            const size_t t0 = (size_t) (1 * sr), t1 = (size_t) (2 * sr);
+            double dc = 0; for (size_t i = t0; i < t1; ++i) dc += y[i]; dc /= (double) (t1 - t0);
+            const double inDb = rmsDb (loud, t0, t1), outDb = rmsDb (y, t0, t1);
+            const double fund = goertzelDb (y, t0, t1, 440.0, sr), h3 = goertzelDb (y, t0, t1, 1320.0, sr), h2 = goertzelDb (y, t0, t1, 880.0, sr);
+            std::printf ("%-10s at 24 dB drive: level %+.1f dB, dc %.4f, 2nd %.1f / 3rd %.1f dB under the fundamental\n", kFlavorNames[fl], outDb - inDb, dc, h2 - fund, h3 - fund);
+            CHECK (finite (y), "%s not finite", kFlavorNames[fl]);
+            CHECK (std::abs (outDb - inDb) < 9.0, "%s changes the level by %.1f dB", kFlavorNames[fl], outDb - inDb);
+            CHECK (std::abs (dc) < 0.01, "%s leaves a dc offset %.4f", kFlavorNames[fl], dc);
+            CHECK (std::max (h2, h3) - fund > -45.0, "%s adds no harmonics", kFlavorNames[fl]);
+            std::vector<double> sil ((size_t) (sr), 0.0); Dsp z; z.prepare (sr); auto ys0 = run (z, sil, q);
+            double pk = 0; for (double v : ys0) pk = std::max (pk, std::abs (v)); CHECK (pk < 1e-9, "%s makes noise from silence (%.2e)", kFlavorNames[fl], pk);
+        }
+        // the flavors differ from each other
+        std::vector<double> prev; double minDiff = 1e9; int pa = 0, pb = 0;
+        for (int fl = 0; fl < kNumFlavors; ++fl)
+        {
+            auto q = allOff(); set (q, sSustain, fFx, xSaturate); set (q, sSustain, fMix, 100); set (q, sSustain, fA, 33.3f); set (q, sSustain, fB, 50); set (q, sSustain, fC, 60); set (q, sSustain, fType, (float) fl);
+            Dsp d; d.prepare (sr); auto y = run (d, loud, q);
+            for (int k = 0; k < fl; ++k) { auto q2 = q; set (q2, sSustain, fType, (float) k); Dsp d2; d2.prepare (sr); auto y2 = run (d2, loud, q2);
+                double e2 = 0, rr = 0; for (size_t i = (size_t) sr; i < y.size(); ++i) { e2 += (y[i] - y2[i]) * (y[i] - y2[i]); rr += y[i] * y[i]; } { const double dd = 10 * std::log10 (e2 / rr + 1e-18); if (dd < minDiff) { minDiff = dd; pa = fl; pb = k; } } }
+        }
+        std::printf ("closest two flavors (%s and %s) differ by %.1f dB of error\n", kFlavorNames[pa], kFlavorNames[pb], minDiff);
+        CHECK (minDiff > -20.0, "two flavors sound the same");   // on a steady sine; Quench (dynamic) differs more on hits
+    }
+    // 5d. Squash: it squashes, the modes differ
+    {
+        auto lvl = [&] (float amp, int mode, float a, std::vector<double>* inOut = nullptr)
+        {
+            const auto in = sine (sr, 3.0, 440.0, amp);
+            auto p = allOff(); set (p, sSustain, fFx, xSquash); set (p, sSustain, fMix, 100); set (p, sSustain, fA, a); set (p, sSustain, fB, bFromAtkMs (1.0f)); set (p, sSustain, fC, cFromRelMs (100.0f)); set (p, sSustain, fType, (float) mode);
+            Dsp d; d.prepare (sr); auto y = run (d, in, p); (void) inOut;
+            return rmsDb (y, (size_t) (2 * sr), (size_t) (3 * sr)) - rmsDb (in, (size_t) (2 * sr), (size_t) (3 * sr));
+        };
+        const double loud = lvl (0.5f, qBrickwall, 90.0f), quiet = lvl (0.005f, qBrickwall, 90.0f);
+        std::printf ("Brickwall at 90 %%: a 0.5 sine %+.1f dB, a 0.005 sine %+.1f dB (the 40 dB between them shrinks to %.1f dB)\n", loud, quiet, 40.0 + loud - quiet);
+        CHECK (40.0 + loud - quiet < 10.0, "Brickwall does not squash (%.1f dB left)", 40.0 + loud - quiet);
+        const double up = lvl (0.001f, qUpward, 70.0f), upLoud = lvl (0.5f, qUpward, 70.0f);
+        std::printf ("Upward at 70 %%: a quiet sine %+.1f dB, a loud one %+.1f dB\n", up, upLoud);
+        CHECK (up > 8.0 && std::abs (upLoud) < 1.0, "Upward does not lift the quiet and leave the loud");
+        const double crush = lvl (0.5f, qCrush, 100.0f);
+        std::printf ("Crush at 100 %%: a loud sine %+.1f dB\n", crush);
+        CHECK (std::isfinite (crush), "Crush not finite");
+        // Pump: a 2 kHz tone at 0.1 is ducked while an 80 Hz bass at 0.5 plays
+        auto tone2k = [&] (bool bass, int mode)
+        {
+            std::vector<double> in = sine (sr, 3.0, 2000.0, 0.1); if (bass) { const auto b = sine (sr, 3.0, 80.0, 0.5); for (size_t i = 0; i < in.size(); ++i) in[i] += b[i]; }
+            auto p = allOff(); set (p, sSustain, fFx, xSquash); set (p, sSustain, fMix, 100); set (p, sSustain, fA, 60); set (p, sSustain, fB, bFromAtkMs (2.0f)); set (p, sSustain, fC, cFromRelMs (100.0f)); set (p, sSustain, fType, (float) mode);
+            Dsp d; d.prepare (sr); auto y = run (d, in, p);
+            return goertzelDb (y, (size_t) (2 * sr), (size_t) (3 * sr), 2000.0, sr);
+        };
+        const double pumpOff = tone2k (false, qPump), pumpOn = tone2k (true, qPump), brickOn = tone2k (true, qBrickwall), brickOff = tone2k (false, qBrickwall);
+        std::printf ("2 kHz tone with and without an 80 Hz bass: Pump %.1f / %.1f dB (the bass ducks it by %.1f), Brickwall %.1f / %.1f dB\n", pumpOn, pumpOff, pumpOff - pumpOn, brickOn, brickOff);
+        CHECK (pumpOff - pumpOn > 6.0, "Pump does not duck the tone under the bass");
+    }
+    // 5e. Pitch Drop: the pitch falls after a hit, and without a hit (or at Mix 0) it is the dry part exactly
+    {
+        // a 1 kHz pad with a hit every 0.5 s starting at 1.0 s
+        const auto padv = sine (sr, 4.0, 1000.0, 0.03);
+        std::vector<double> in (padv.size()); std::vector<double> hh (padv.size(), 0.0);
+        { sk::Rng rr; rr.seed (9); for (double th : { 1.0, 3.0 }) for (size_t i = (size_t) (th * sr); i < (size_t) ((th + 0.02) * sr); ++i) hh[i] = 0.4 * rr.bip() * std::exp (-(double) (i - (size_t) (th * sr)) / (0.002 * sr)); }
+        for (size_t i = 0; i < in.size(); ++i) in[i] = padv[i] + hh[i];
+        auto p = allOff(); set (p, sSustain, fFx, xPitch); set (p, sSustain, fMix, 100); set (p, sSustain, fA, 33.3f); set (p, sSustain, fB, bFromDropS (0.4f)); set (p, sSustain, fC, 0); set (p, sSustain, fType, dDrop);
+        Dsp d; d.prepare (sr); auto y = run (d, in, p);
+        auto freq = [&] (size_t a, size_t b) { int z = 0; for (size_t i = a + 1; i < b; ++i) if (y[i - 1] < 0 && y[i] >= 0) ++z; return z / ((double) (b - a) / sr); };
+        const size_t t0 = (size_t) (1.0 * sr);   // a hit starts at 1.0 s
+        const double f0 = freq (t0 - (size_t) (0.1 * sr), t0 - (size_t) (0.05 * sr)), f1 = freq (t0 + (size_t) (0.2 * sr), t0 + (size_t) (0.25 * sr)), f2 = freq (t0 + (size_t) (0.4 * sr), t0 + (size_t) (0.45 * sr));
+        std::printf ("Pitch Drop (12 st over 0.4 s): before the hit %.0f Hz, 0.2 s after %.0f Hz, 0.4 s after %.0f Hz\n", f0, f1, f2);
+        CHECK (std::abs (f0 - 1000.0) < 60.0, "dry pitch off (%.0f Hz)", f0);
+        CHECK (f1 < 700.0 && f1 > 450.0, "the pitch does not fall as asked (%.0f Hz)", f1);
+        // no hit: exactly the dry part
+        auto pad2 = sine (sr, 2.0, 700.0, 0.1); for (size_t i = 0; i < pad2.size() && i < (size_t) (0.3 * sr); ++i) pad2[i] *= (double) i / (0.3 * sr);   // faded in: no onset to call a hit
+        Dsp a; a.prepare (sr); auto ya = run (a, pad2, p); { Dsp::View vv; a.fillView (vv); std::printf ("(hits seen in the no-hit pad: %d)\n", vv.hits); } Dsp b; b.prepare (sr); auto yb = run (b, pad2, allOff());
+        double md = 0; for (size_t i = (size_t) (1.2 * sr); i < ya.size(); ++i) md = std::max (md, std::abs (ya[i] - yb[i]));   // (the pad's own start is a hit: look after it has settled)
+        CHECK (md < 1e-6, "Pitch Drop changes a sound with no hit in it (%.2e)", md);
+        std::vector<double> sil ((size_t) (2 * sr), 0.0); Dsp z; z.prepare (sr); auto ys = run (z, sil, p);
+        double pk = 0; for (double v : ys) pk = std::max (pk, std::abs (v)); CHECK (pk < 1e-9, "Pitch Drop makes noise from silence");
+        for (int cv = 0; cv < kNumCurves; ++cv) { auto q = p; set (q, sSustain, fType, (float) cv); set (q, sSustain, fC, 80); Dsp e; e.prepare (sr); auto yy = run (e, in, q); CHECK (finite (yy), "curve %d not finite", cv); }
+    }
+    // 5f. stems: the three layers add up to what the plugin plays before the bands; the three bands are the same sound
+    {
+        std::vector<double> in (h.size()); for (size_t i = 0; i < in.size(); ++i) in[i] = h[i] + 0.2 * std::sin (0.05 * (double) i);
+        auto p = allOff(); setModal (p, sAttack, 60, 300.0f, 0.5f, 50.0f, mAnvil); set (p, sSustain, fLevel, -3.0f);
+        Dsp a; a.prepare (sr); auto out = run (a, in, p);
+        Dsp b; b.prepare (sr); b.setStemMode (true); b.setParams (p.data());
+        std::vector<double> sumL (in.size()), sumB (in.size()); double o[sk::MaxOut];
+        for (size_t i = 0; i < in.size(); ++i) { b.process (in[i], in[i], o); sumL[i] = b.stem (0, 0) + b.stem (1, 0) + b.stem (2, 0); sumB[i] = b.stem (3, 0) + b.stem (4, 0) + b.stem (5, 0); }
+        const int shift = a.getLatencySamples() - b.stemLatency (false);   // the plugin has one more stage and the limiter
+        double md = 0; for (size_t i = (size_t) shift + 4800; i < in.size(); ++i) md = std::max (md, std::abs (out[i] - sumL[i - (size_t) shift]));
+        std::printf ("layer stems add up to the plugin's sound (bands neutral): biggest difference %.2e\n", md);
+        CHECK (md < 1e-6, "the layer stems do not add up to the output");
+        const double rl = rmsDb (sumL, (size_t) sr, in.size()), rb = rmsDb (sumB, (size_t) sr, in.size());
+        std::printf ("layer stems %.2f dB rms, band stems %.2f dB rms\n", rl, rb);
+        CHECK (std::abs (rl - rb) < 0.3, "the band stems are not the same sound as the layers");
+        double m0 = 0; for (size_t i = (size_t) sr; i < in.size(); ++i) m0 = std::max (m0, std::abs (b.stem (0, 0)));
+        CHECK (b.stemLatency (true) == b.stemLatency (false) + kFixLat, "stem latency");
+    }
+    // 5g. ARM INPUT records the next sound
+    {
+        Dsp d; d.prepare (sr); auto p = allOff(); d.setParams (p.data()); d.command (0);
+        double o[sk::MaxOut]; const size_t N = (size_t) (3 * sr);
+        for (size_t i = 0; i < N; ++i)
+        {
+            const double t = (double) i / sr; double x = 0.0;
+            if (t > 0.4 && t < 0.9) x = 0.4 * std::sin (6.2831853 * 330.0 * t) * std::min (1.0, (t - 0.4) / 0.005) * std::exp (-(t - 0.4) * 2.0);
+            d.process (x, x, o);
+        }
+        Dsp::View v; d.fillView (v);
+        const float len = d.memMeta()[0];
+        std::printf ("ARM INPUT: captures %d, %.2f s recorded (the sound is 0.5 s long)\n", v.captures, len / sr);
+        CHECK (v.captures == 1 && len > 0.45 * sr && len < 1.2 * sr, "the capture is wrong (%d captures, %.2f s)", v.captures, len / sr);
     }
     // 6. every preset: finite, bounded, repeatable; the worst case (all six rings); CPU; silence; sample rates
     {
@@ -175,7 +303,7 @@ int main()
         Dsp d; d.prepare (sr); double o[sk::MaxOut]; auto q = six;
         for (size_t i = 0; i < h.size(); ++i)
         {
-            if (i % 12000 == 0) { q[(size_t) slotParam (i / 12000 % kSlots, fTune)] = 50.0f + (float) (i % 3000); q[(size_t) slotParam (i / 12000 % kSlots, fMat)] = (float) (i / 12000 % kNumMats); d.setParams (q.data()); }
+            if (i % 12000 == 0) { q[(size_t) slotParam (i / 12000 % kSlots, fA)] = (float) (i % 100); q[(size_t) slotParam (i / 12000 % kSlots, fType)] = (float) (i / 12000 % 4); d.setParams (q.data()); }
             d.process (h[i], h[i], o); CHECK (std::isfinite (o[0]), "not finite while retuning");
         }
     }
