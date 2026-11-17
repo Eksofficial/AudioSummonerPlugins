@@ -80,8 +80,8 @@
 // TIMING / SMOOTHING: a fixed 32-sample control grid counted from reset(), so the
 // output is independent of the host block size. Every gain/weight is a two-stage
 // one-pole (3 ms per stage, ~10 ms to settle) at control rate, linearly
-// interpolated per sample. Delay lengths glide (rate-limited to 2 % pitch, then
-// two-stage 20 ms). Openness slews linearly at 1/openSpeed per second.
+// interpolated per sample. Delay lengths glide (rate-limited to 10 % pitch, then
+// two-stage 6 ms). Openness slews linearly at 1/openSpeed per second.
 // Outside type changes: exterior output fades out (20 ms), the network is emptied and
 // swapped, its input fades back in (~10 ms). Onset / pre-delay / seed changes crossfade
 // the injector (20 ms).
@@ -544,7 +544,7 @@ public:
         regenRandoms();
         injFadeLen_ = kCtrl * (int) std::ceil (0.02 * sr_ / kCtrl);
         aSmooth_ = 1.f - (float) std::exp (-kCtrl / (0.003 * sr_));
-        aDelay_  = 1.f - (float) std::exp (-kCtrl / (0.020 * sr_));
+        aDelay_  = 1.f - (float) std::exp (-kCtrl / (0.006 * sr_));   // (1.6: was 20 ms: presets glide faster)
         prepared_ = true;
         reset();
     }
@@ -1035,7 +1035,7 @@ private:
 
         // delays
         const double tEnd = (double) (sampleCount_ + kCtrl) / sr_;
-        const float maxStep = 0.02f * kCtrl;
+        const float maxStep = 0.10f * kCtrl;   // (1.6: was 2 %: a preset change settles in well under a second)
         dirty |= main_.stepDelays (tEnd, maxStep, aDelay_, invK);
         dirty |= ch_.stepDelays (tEnd, maxStep, aDelay_, invK);
         dirty |= ext_.stepDelays (tEnd, maxStep, aDelay_, invK);

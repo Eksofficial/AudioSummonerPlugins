@@ -47,14 +47,15 @@ struct MaterialInfo
 };
 
 // Order, names, reflectance and cutoff are identical to Masonry's table.
+// (Hollow 1.6: Wood, Plaster and Water absorb more, mostly in the highs, so they stop ringing like metal; Masonry does not use the alphas.)
 // Never reorder: append new materials at the end (files store names anyway).
 inline const MaterialInfo& material (int i)
 {
     static const MaterialInfo t[kNumMaterials] = {
         //  name            refl    cutoff     a250   a1k    a4k
         { "Stone",          0.92f,  9000.f, { 0.02f, 0.03f, 0.05f } },  // dressed stone / brick
-        { "Wood",           0.82f,  5000.f, { 0.20f, 0.10f, 0.09f } },  // panelling on battens
-        { "Plaster",        0.88f,  7000.f, { 0.06f, 0.05f, 0.07f } },  // plaster on masonry / lath
+        { "Wood",           0.82f,  5000.f, { 0.25f, 0.18f, 0.20f } },  // panelling on battens
+        { "Plaster",        0.88f,  7000.f, { 0.12f, 0.12f, 0.18f } },  // plaster on masonry / lath
         { "Tapestry",       0.45f,  1600.f, { 0.30f, 0.55f, 0.65f } },  // heavy hanging cloth
         { "Glass",          0.92f, 12000.f, { 0.25f, 0.12f, 0.04f } },  // window glass (panel resonance at low)
         { "Flagstone",      0.90f,  8000.f, { 0.02f, 0.03f, 0.04f } },  // stone floor
@@ -63,7 +64,7 @@ inline const MaterialInfo& material (int i)
         { "Carpet",         0.35f,  1400.f, { 0.15f, 0.45f, 0.65f } },  // thick carpet on underlay
         { "Metal",          0.97f, 16000.f, { 0.03f, 0.02f, 0.03f } },  // sheet / plate metal
         { "Earth",          0.60f,  2500.f, { 0.15f, 0.35f, 0.55f } },  // packed soil
-        { "Water",          0.95f, 11000.f, { 0.01f, 0.01f, 0.02f } },  // still water surface
+        { "Water",          0.95f, 11000.f, { 0.05f, 0.07f, 0.12f } },  // still water surface
     };
     return t[std::clamp (i, 0, (int) kNumMaterials - 1)];
 }

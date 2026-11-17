@@ -60,6 +60,8 @@
 #include "SkText.h"
 #include "SkSpatial.h"
 #include "SkLicense.h"
+#include <algorithm>
+#include <vector>
 #include "../SkMotion.h"
 
 namespace sk
@@ -84,6 +86,12 @@ namespace sk
         static constexpr int envFrames = 512;   // 10 ms frames, about 5 s of history
 
         using juce::AudioProcessor::AudioProcessor;
+
+        // Every live instance of this plugin in this process (the message thread uses it; opt-in:
+        // Coven's FIX ALL). One list per plugin binary.
+        static juce::CriticalSection& liveLock() { static juce::CriticalSection l; return l; }
+        static std::vector<SkProcessorBase*>& liveInstances() { static std::vector<SkProcessorBase*> v; return v; }
+        static std::vector<SkProcessorBase*> liveSnapshot() { const juce::ScopedLock sl (liveLock()); return liveInstances(); }
 
         juce::AudioProcessorValueTreeState* state = nullptr;
         float uiScale = sk::kDefaultUiScale;                     // the editor's size, remembered with the project
@@ -253,6 +261,7 @@ namespace sk
             : SkProcessorBase (makeBuses()),
               apvts (*this, nullptr, juce::Identifier (juce::String (T::name()).removeCharacters (" ")), createLayout())
         {
+            { const juce::ScopedLock sl (liveLock()); liveInstances().push_back (this); }
             licensed.store (licensedFor<T>());
             if constexpr (HasDefaultUiScale<T>::value) uiScale = T::kDefaultUiScale;
             state = &apvts;
@@ -263,6 +272,13 @@ namespace sk
             for (auto& e : inEnv)  e.store (0.0f);
             for (auto& e : outEnv) e.store (0.0f);
             seed = (unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u;
+        }
+
+        ~SkProcessor() override
+        {
+            const juce::ScopedLock sl (liveLock());
+            auto& v = liveInstances();
+            v.erase (std::remove (v.begin(), v.end(), static_cast<SkProcessorBase*> (this)), v.end());
         }
 
         static BusesProperties makeBuses()

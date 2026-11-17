@@ -38,7 +38,8 @@ private:
     static float angleOf (juce::Point<float> p);
 
     GrindstoneProcessor& typed;
-    float levelSm = 0.0f, posSm = 0.0f, lastAng = 0.0f, accum = 0.0f;
+    float levelSm = 0.0f, posSm = 0.0f, lastAng = 0.0f, accum = 0.0f, hubX = 0.0f;
+    bool hubDrag = false;
     std::array<float, grn::kMoths> mAng {}, mAmp {};
     bool dragging = false, dropping = false;
 };

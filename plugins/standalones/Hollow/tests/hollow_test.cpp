@@ -371,6 +371,7 @@ int main (int argc, char** argv)
                 for (int a = 0; a < 2; ++a)
                 {
                     Params p; p.roomW = dims[r][0]; p.roomD = dims[r][1]; p.roomH = dims[r][2]; p.axisAmount = (float) a;
+                    for (int& m : p.material) m = sk::room::MatStone;   // (1.6: the default plaster now rings less; these are tail-balance cases, so the walls stay reflective)
                     Engine e; e.prepare (sr, 512); e.setParams (p); e.reset();
                     View v; e.fillView (v);
                     Buf o = render (e, (int) (sr * 4), noise (5, (int64_t) sr));

@@ -934,6 +934,8 @@ CovenEditor::CovenEditor (CovenProcessor& p)
       map (p)
 {
     setMap (map);
+    setExtraButton ("FIX ALL", "Press every FIX of every Coven layer in this project at once (the layers that are not the Master, and not alone). Each fix is bounded, so pressing it twice changes nothing more.",
+                    [] { CovenEditor::fixAllInstances(); });
 
     // ---- the plate: the role list, the group, the link and what the sidechain holds, the gear (the rest is the map's own painting)
     plate (std::make_unique<CovenRoleGrid> (proc), { 14, 24, 182, 80 });
@@ -1011,4 +1013,28 @@ void CovenEditor::footer (juce::StringArray& labels, juce::StringArray& values, 
     labels.add ("LINK");      values.add (map.hasView() ? juce::String (kTransportNames[juce::jlimit (0, 2, tr)]) : juce::String ("-"));
     rightLabel = "ROLE";
     rightValue = fmt (pRole) + ", group " + fmt (pGroup);
+}
+
+// FIX ALL: every Coven instance in this process gets the fixes its own verdict would offer
+void CovenEditor::fixAllInstances()
+{
+    using namespace cov;
+    for (auto* base : sk::SkProcessorBase::liveSnapshot())
+    {
+        auto* cp = dynamic_cast<CovenProcessor*> (base);
+        if (cp == nullptr) continue;
+        View v;
+        if (! cp->copyView (v) || v.master || v.transport == tNone || v.activeSeconds < VerdictRules::readySeconds) continue;
+        float p[kNumParams];
+        for (int i = 0; i < kNumParams; ++i) p[i] = cp->getParam (i);
+        const uint8_t bits = stillBits (v);
+        static const int order[kNumKinds] = { kPhase, kTiming, kLowEnd, kMud };
+        for (int k : order)
+        {
+            if (! (bits & (1u << k))) continue;
+            FixTarget f[3]; char label[32] = {};
+            const int n = makeFix (k, v, p, f, label, sizeof (label));
+            for (int i = 0; i < n; ++i) { cp->setParamFromUi (f[i].param, f[i].value); p[f[i].param] = f[i].value; }
+        }
+    }
 }

@@ -2329,9 +2329,11 @@ namespace sk::ui
             helpButton.setBounds (kW - 20 - 270 - 4 - 26, 20, 26, 26);
             bypassButton.setBounds (helpButton.getX() - 6 - 66, 18, 66, 30);
             redoButton.setBounds (bypassButton.getX() - 8 - 30, 18, 30, 30);
-            if (skc::wideHand) licenseButton.setBounds (redoButton.getX() - 4 - 30 - 4 - 140, 22, 140, 22);   // the wide Hand's footer is full: the licence button sits in the header
-            else licenseButton.setBounds (20, kH - 33, 200, 22);
             undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
+            if (hasExtraButton) extraButton.setBounds (undoButton.getX() - 6 - 100, 22, 100, 22);   // opt-in (setExtraButton): left of undo
+            const int licRight = hasExtraButton ? extraButton.getX() : undoButton.getX();
+            if (skc::wideHand) licenseButton.setBounds (licRight - 4 - 140, 22, 140, 22);   // the wide Hand's footer is full: the licence button sits in the header
+            else licenseButton.setBounds (20, kH - 33, 200, 22);
             styleSwitch.setBounds (430, footY + 9, 140, 24);
 
             if (skc::wideHand)
@@ -2628,6 +2630,18 @@ namespace sk::ui
         TextButton bypassButton { "BYPASS" };
         ArrowButton undoButton { false }, redoButton { true };
         TextButton licenseButton { "UNLICENSED - ENTER KEY" };
+        // opt-in: one more button in the header, left of undo (Coven's FIX ALL)
+        void setExtraButton (const juce::String& text, const juce::String& tip, std::function<void()> fn)
+        {
+            extraButton.setButtonText (text);
+            extraButton.setTooltip (tip);
+            extraButton.onClick = std::move (fn);
+            addAndMakeVisible (extraButton);
+            hasExtraButton = true;
+            resized();
+        }
+        TextButton extraButton { "" };
+        bool hasExtraButton = false;
         sk::help::Button helpButton;
         sk::help::TooltipWindow tooltips { this, 650 };
         brand::Hook brandHook { *this };

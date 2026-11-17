@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 2.10.0 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
 | Liturgy | 1.8.0 | Ono | 1.7.0 |
-| Harbinger | 1.14.0 | Grindstone | 1.7.0 |
+| Harbinger | 1.14.0 | Grindstone | 1.8.0 |
 | | | Tongues | 1.7.0 |
 | | | Ouroboros | 1.9.0 |
 | | | Farcall | 2.2.0 |
@@ -55,11 +55,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.8.0 |
 | | | Plate | 1.6.0 |
 | | | Undercroft | 1.7.0 |
-| | | Conflux | 1.15.0 |
+| | | Conflux | 1.16.0 |
 | | | Vessel | 1.8.0 |
-| | | Exorcist | 1.2.0 |
+| | | Exorcist | 1.3.0 |
 | | | Herald | 1.1.0 |
-| | | Coven | 1.3.0 |
+| | | Coven | 1.4.0 |
 | | | Masquerade | 1.4.0 |
 | | | Aether | 1.4.1 |
 | | | Reaver | 1.3.0 |
@@ -75,11 +75,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Loudmark | 1.5.0 | | |
 | Apothecary | 1.2.0 | | |
 | Masonry | 1.9.0 | | |
-| Hollow | 1.6.0 | | |
+| Hollow | 1.7.0 | | |
 | Pan71 | 1.4.0 | Sieve | 1.8.1 |
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### More fixes and features from the listening notes, part 2 (2026-11-17; engines tested offline, JUCE code not compiled, not auditioned)
+- **Hollow 1.6.0 (also `SkRoom.h`):** presets glide much faster (delay glide limit 2 % to 10 %, the delay smoothing 20 ms to 6 ms); Wood, Plaster and Water absorb more, mostly in the highs, so they stop ringing like metal (reverb time of a default plaster room 1.4 s to 0.65 s); ten more rooms (Blacksmith Forge, Inn Common Room, Wizard's Study, Great Hall Feast, Wine Cellar, Armoury, Prison Corridor, Sunken Temple, Watchtower Top, Hay Barn). `hollow_test.cpp` passes (its tail-balance cases now use stone walls, since plaster rings less). Masonry uses only the reflectances, so it is unchanged.
+- **Grindstone 1.7.0:** drag left and right across the middle of the wheel to scrub the Position (300 px is the whole sound, Shift is ten times finer); the ring still turns the flame.
+- **Exorcist 1.2.0:** a CLEAR button under the voice list: forgets what it has heard (counts, take picture, verdict) and the dropped take with its render.
+- **Coven 1.3.0:** FIX ALL, a button beside undo that applies every layer's bounded fixes in every open Coven instance in the project (same process; a new opt-in `setExtraButton` in `SkUI.h` and a live-instance list in `SkProcessor.h`).
+- **Conflux 1.15.0:** ZOOM IN / ZOOM OUT on the ritual ring (the ring fills the page at full size).
 
 ### Fixes and features after the first listening notes (2026-11-17; engines tested offline, JUCE code not compiled, not auditioned)
 - **Aether 1.4.1, Behemoth 1.10.1:** a parameter id clash. The kit already owns the id `lock` (Lock Randomness), and Aether's Keep Formants and Behemoth's Level Lock used it too, so clicking Keep Formants flipped the kit's lock and froze pitch and formant until a reload. Renamed to `keepFormants` and `levelLock` (saved sessions of these two lose that one setting).
