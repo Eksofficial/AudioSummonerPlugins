@@ -11,8 +11,8 @@
    "look-ahead, plus the limiter"
   ],
   [
-   "16",
-   "presets, Behemoth included"
+   "21",
+   "presets"
   ],
   [
    "Free",
@@ -69,111 +69,107 @@
    "table": {
     "cols": [
      "Control",
-     "Range (default)",
+     "Range",
      "What it does"
     ],
     "rows": [
      [
       "Weight",
-      "0–100 % (60)",
-      "Master amount of added weight."
+      "0–100 %",
+      "How much weight is added. Everything below is made from your own sound's pitch, so it always stays in tune with it."
      ],
      [
       "Sub",
-      "0–150 % (80)",
-      "The note one octave below."
+      "0–150 %",
+      "One octave down: a low note locked to your sound's pitch that follows its volume and shape. Works on bass, voices, booms and hits alike."
      ],
      [
       "Deep",
-      "0–150 % (40)",
-      "The note two octaves below. Felt more than heard; needs a system that reaches below 40 Hz."
+      "0–150 %",
+      "Two octaves down. Huge, felt more than heard. Needs a system that reaches below 40 Hz; the Floor keeps it from wasting energy under that."
      ],
      [
-      "Slam",
-      "0–100 % (0)",
-      "One control for intensity: raises Squash, Punch and Crunch together and pushes the level up to about 10 dB into the ceiling. 0 is the old Behemoth; the ceiling still holds the top."
+      "Octave Up",
+      "0–100 %",
+      "One octave up: the same note an octave higher, so the weight is audible on small speakers and phones too."
      ],
      [
-      "HEAR THE WEIGHT",
-      "button",
-      "Plays only the added notes, to tune Range. Same as Weight Only in the drawer."
+      "Grit",
+      "0–100 %",
+      "Saturates the low notes so they carry harmonics. More grit is more aggression and presence."
      ],
      [
-      "Range (also in Tone)",
-      "50–500 Hz (160)",
-      "The highest pitch Behemoth follows. Too high and it can lock onto an overtone."
+      "Range",
+      "50–500 Hz",
+      "The highest pitch it listens to. Booms and kicks: 80-120 Hz. Bass: 150."
      ],
      [
-      "Octave Up (Tone)",
-      "0–100 % (25)",
-      "The note one octave above, so the weight is heard on small speakers and phones."
+      "Gate",
+      "-80–-30 dB",
+      "Below this level nothing is generated, so hiss and room noise don't grow a rumble."
      ],
      [
-      "Grit (Tone)",
-      "0–100 % (10)",
-      "Saturates the low notes so they carry harmonics: more edge and presence."
+      "Level Lock",
+      "0–100 %",
+      "Keeps the sound from getting louder: the added weight is held back whenever it would push the peaks above the peaks of your original sound (100% = no higher; 1% = up to 6 dB higher). 0% is off."
      ],
      [
-      "Squash (Slam)",
-      "0–100 % (0)",
-      "A three-band compressor (low, middle, high) so a hit gets dense and heavy, not just louder."
+      "Weight Only",
+      "on / off",
+      "Hear only the added weight, to tune Range and Phase."
      ],
      [
-      "Punch (Slam)",
-      "0–100 % (0)",
-      "Pushes the front of each hit forward so the squash does not flatten the attack."
-     ],
-     [
-      "Crunch (Slam)",
-      "0–100 % (0)",
-      "An aggressive edge on the middle."
-     ],
-     [
-      "Level Lock (Output)",
-      "0–100 % (70)",
-      "Holds the added weight back when it would pass your sound's own recent peak. 100 % = no higher, 1 % = up to 6 dB higher, 0 = off."
-     ],
-     [
-      "Weight Only (Output)",
-      "off / on",
-      "Hear only the added notes."
-     ],
-     [
-      "Delta Solo (Output)",
-      "off / on",
-      "Hear only what Behemoth changes: its output minus your original, lined up in time. Wins over Weight Only. Not part of presets."
-     ],
-     [
-      "Output (Output)",
-      "−24 to +12 dB (0)",
+      "Output",
+      "-24–12 dB",
       "Output level."
      ],
      [
-      "Ceiling (Output)",
-      "−12 to 0 dB (−1)",
-      "The most the output can reach (look-ahead limiter)."
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
      ],
      [
-      "Lock random (Output)",
-      "off / on",
-      "The family's Lock Randomness switch. Behemoth has no random element, so it should change nothing."
+      "Delta Solo",
+      "on / off",
+      "Plays only what the plugin is changing: the processed sound minus the original, lined up in time. Whatever it leaves alone is silent. A way to hear exactly what it does."
+     ],
+     [
+      "Drive",
+      "0–100 %",
+      "Saturates the dry sound and the new notes together, so they intermodulate like a pedal's circuit. Scaled to the sound's own level: it changes the colour, not the loudness."
+     ],
+     [
+      "Squash",
+      "0–100 %",
+      "Squashes the low, middle and high of the whole sound separately (a three-band compressor), so a hit gets dense and heavy instead of just louder. 0 is off. Slam raises it too."
+     ],
+     [
+      "Punch",
+      "0–100 %",
+      "Pushes the front of every hit forward so the squash does not flatten the attack. 0 is off. Slam raises it too."
+     ],
+     [
+      "Crunch",
+      "0–100 %",
+      "Adds a crunchy, aggressive edge to the middle, like Matterize's Crunch. 0 is off. Slam raises it too."
+     ],
+     [
+      "Slam",
+      "0–100 %",
+      "One control for intensity: it raises Squash, Punch and Crunch together and pushes the sound into the ceiling, so a boom hits like a wall. 0 is the old Behemoth. The ceiling still holds the top."
+     ],
+     [
+      "Low-pass",
+      "40–800 Hz",
+      "A low-pass on the new notes only (your own sound is not touched): it shaves off the highs of the drive and leaves a smooth low end. All the way up, it is off."
+     ],
+     [
+      "Band",
+      "Low / Mid / High",
+      "Which frequencies it follows: Low (half the Range: booms and kicks), Mid (the Range as set) or High (twice the Range: voices and bass guitars). Behemoth finds the pitch inside that band and makes the notes below it."
      ]
     ]
    }
-  },
-  {
-   "title": "Presets and tips",
-   "paras": [
-    "There are 16 presets: **Behemoth** (the defaults), Subtle Weight, Boom Maker, Monster Voice, Thick Bass, 808 Hammer, Earthquake, Cinematic Hit, Dragon Growl, Small Speaker Fix, Only The Floor (weight only), Slam, Meteor Impact, Concrete Boom, Gore Hit and Cinematic Hammer (the last five use the Slam stage). Click the preset chip for the menu, or save your own with *Save as new preset…*."
-   ],
-   "bullets": [
-    "Tune **Range** first, with HEAR THE WEIGHT on. A sub an octave too high means Range is catching an overtone: lower it.",
-    "For small speakers raise **Octave Up** and **Grit**.",
-    "Keep **Level Lock** high for heavier without losing headroom; lower it for a bigger, louder boom.",
-    "For a hit that lands like a wall, set Weight, Sub and Deep first, then raise **Slam**. Use Squash, Punch and Crunch in the drawer to shape it by hand.",
-    "Press **Delta Solo** to hear what Behemoth adds, then trim Sub, Deep and Grit.",
-    "One source at a time: the kick or bass track, not the bus."
-   ]
   },
   {
    "title": "Good to know",
@@ -183,6 +179,49 @@
     "**CPU:** light, about 1 % of a core. **Automation:** every parameter.",
     "**Saved:** all settings and the preset. The same sound always gives the same result.",
     "**Licence:** free, no key needed."
+   ]
+  },
+  {
+   "title": "New in 1.11.0",
+   "bullets": [
+    "The front of the window now follows a dual-band subharmonic design: **Sub** and **Deep** (the two subharmonics), **Drive** and a new **Low-pass** that only touches the added notes.",
+    "A **Band** choice (Low, Mid, High) sets the range it follows: half, once or twice the Range. Gate, Range, Weight, Octave Up, Grit and Slam are in the gear.",
+    "Five new presets (Smooth Bass Reinforcement, Kick Support, Growling Bass, Voice of the Deep, Clean Sub Only)."
+   ]
+  },
+  {
+   "title": "Presets and version 1.11.0",
+   "paras": [
+    "**21 presets** ship with Behemoth 1.11.0."
+   ],
+   "bullets": [
+    "Behemoth",
+    "Subtle Weight",
+    "Boom Maker",
+    "Monster Voice",
+    "Thick Bass",
+    "808 Hammer",
+    "Earthquake",
+    "Cinematic Hit",
+    "Dragon Growl",
+    "Small Speaker Fix",
+    "Only The Floor",
+    "Slam",
+    "Meteor Impact",
+    "Concrete Boom",
+    "Gore Hit",
+    "Smooth Bass Reinforcement",
+    "Kick Support",
+    "Growling Bass",
+    "Voice of the Deep",
+    "Clean Sub Only",
+    "Cinematic Hammer"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Behemoth is free: no key is needed. Version 1.11.0."
    ]
   }
  ],

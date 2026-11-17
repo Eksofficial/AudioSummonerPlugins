@@ -1,5 +1,6 @@
 #include "LegionEditor.h"
 #include "SkBank.h"
+#include "LegionFolder.h"
 
 using namespace lgn;
 
@@ -1375,13 +1376,14 @@ namespace
 
 //==============================================================================
 LegionSounds::LegionSounds (LegionProcessor& p)
-    : fromInput (p, pFromInput, {}), bank (p, bankDefs(), kSlotSeconds),
+    : fromInput (p, pFromInput, {}), bank (p, bankDefs(), kSlotSeconds), folder (p, folderTargets(), kSlots, kSlotSeconds),
       weight (p, pWeight, {}), pitchSpread (p, pPitchSpread, {}), variation (p, pVariation, {})
 {
-    for (juce::Component* c : { (juce::Component*) &fromInput, (juce::Component*) &bank, (juce::Component*) &weight,
+    folder.onChanged = [this] { bank.repaint(); };
+    for (juce::Component* c : { (juce::Component*) &fromInput, (juce::Component*) &folder, (juce::Component*) &bank, (juce::Component*) &weight,
                                 (juce::Component*) &pitchSpread, (juce::Component*) &variation })
         addAndMakeVisible (c);
-    setSize (400, 30 + 26 + 4 + kBanks * 26 + 8 + 3 * 26 + 8);
+    setSize (400, 30 + 30 + 34 + kBanks * 26 + 8 + 3 * 26 + 8);
     sk::motion::decorateSliders (*this);
 }
 
@@ -1390,7 +1392,7 @@ void LegionSounds::paint (juce::Graphics& g)
     g.fillAll (skc::bg);
     g.setColour (skc::brass);
     g.setFont (grimoire::on() ? grimoire::display (13.0f).withExtraKerningFactor (0.1f) : skc::title (10.5f));
-    g.drawText ("SOUNDS: DROP FILES ON A ROW OR A TILE", 12, 8, getWidth() - 24, 18, juce::Justification::centredLeft, false);
+    g.drawText ("SOUNDS: A FOLDER, OR FILES ON A ROW OR A TILE", 12, 8, getWidth() - 24, 18, juce::Justification::centredLeft, false);
 }
 
 void LegionSounds::resized()
@@ -1398,6 +1400,8 @@ void LegionSounds::resized()
     int y = 30;
     fromInput.setBounds (12, y, getWidth() - 24, 22);
     y += 30;
+    folder.setBounds (12, y, getWidth() - 24, 28);
+    y += 34;
     bank.setBounds (12, y, getWidth() - 24, kBanks * 26);
     y += kBanks * 26 + 8;
     for (juce::Component* c : { (juce::Component*) &weight, (juce::Component*) &pitchSpread, (juce::Component*) &variation })

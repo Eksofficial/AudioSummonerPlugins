@@ -2,7 +2,7 @@
 
 *Any short sound becomes loot: a coin, a gem, a level-up or a menu blip, climbing a ladder of notes.*
 
-**8** kinds of loot · **5** rarities · **33** presets, Init included · **Free** no key needed
+**8** kinds of loot · **5** rarities · **33** presets, Init included · **Key** one-time, works offline
 
 ## What it is
 
@@ -24,7 +24,7 @@ Loot turns any short sound into a pickup, a gem, a level-up or a menu sound. Cho
 
 ## Good to know
 
-- Free, no key needed.
+- One-time key, works offline.
 - Latency is 1.5 ms. The tail is 10 seconds.
 - 33 presets (Init plus 32). Chime, Sparkle and Shine can each hold your own sound.
 - Your sound is saved with the project.

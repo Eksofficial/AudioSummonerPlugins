@@ -7,4 +7,5 @@ summoner_add_plugin(Siegecraft Sgcr "Spatial|Generator"
     ${CMAKE_CURRENT_LIST_DIR}/Source/SiegecraftEditor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/SiegecraftDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/SiegecraftParams.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/SiegecraftFolder.h
 )

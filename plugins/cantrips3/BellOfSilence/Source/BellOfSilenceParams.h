@@ -45,6 +45,11 @@ namespace bos
             { "Gone Dead",           { { pSilence, 1 }, { pHush, 100 }, { pClose, 0.15f }, { pBell, 60 }, { pMuffle, 0 }, { pRadius, 100 } } },
             { "Felt and Wool",       { { pHush, 80 }, { pWearer, 60 }, { pRadius, 90 }, { pMuffle, 90 }, { pAbsorb, 220 }, { pBell, 10 } } },
             { "Sleeping Cathedral",  { { pSilence, 1 }, { pHush, 85 }, { pClose, 2.5f }, { pMuffle, 80 }, { pBell, 55 }, { pToll, 110 } } },
+            { "Midnight Sneak",      { { pHush, 100 }, { pWearer, 95 }, { pRadius, 85 }, { pMuffle, 35 }, { pAbsorb, 240 }, { pBell, 10 } } },
+            { "Silent Rooftops",     { { pHush, 90 }, { pWearer, 70 }, { pRadius, 50 }, { pMuffle, 60 }, { pAbsorb, 180 }, { pBell, 20 } } },
+            { "Monastery Vow",       { { pSilence, 1 }, { pHush, 95 }, { pClose, 3.0f }, { pBell, 70 }, { pMuffle, 75 }, { pToll, 98 } } },
+            { "Snowfall",            { { pHush, 75 }, { pWearer, 55 }, { pRadius, 95 }, { pMuffle, 85 }, { pAbsorb, 280 }, { pBell, 5 } } },
+            { "Struck Dumb",         { { pSilence, 1 }, { pHush, 100 }, { pClose, 0.08f }, { pBell, 90 }, { pMuffle, 20 }, { pToll, 330 }, { pRadius, 100 } } },
         };
         return p;
     }

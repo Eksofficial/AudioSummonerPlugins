@@ -686,6 +686,13 @@ ExorcistEditor::ExorcistEditor (ExorcistProcessor& p)
     }
     plate (std::make_unique<sk::ui::ToggleRow> (proc, pListen, "Listen: what I removed"), { 656, 140, 188, 22 });
     {
+        // CLEAR: forget what it has heard (counts, take picture, verdict) and the dropped take with its render
+        auto cb = std::make_unique<sk::ui::TextButton> ("CLEAR");
+        cb->setTooltip ("Start again: clears what Exorcist has heard (the counts, the take picture and the verdict) and forgets a dropped take and its render. Your settings stay.");
+        cb->onClick = [this] { proc.sendCommand (Dsp::cmdResetAnalysis); map.forgetTake(); };
+        plate (std::move (cb), { 656, 186, 188, 24 });
+    }
+    {
         auto gb = std::make_unique<ExorcistGear>();
         gb->onClick = [this] { openSettings(); };
         gear = plate (std::move (gb), { 830, 5, 22, 22 });

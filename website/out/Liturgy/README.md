@@ -2,7 +2,7 @@
 
 *A cold machine voice, intoned on one note: speak into it and it answers like an ancient choir of gears.*
 
-**3** voices: Vocoder, Cant, Rite Choir · **5** voice types, Whisper to Child · **21** presets · **Free** no licence key needed
+**3** voices: Vocoder, Cant, Rite Choir · **5** voice types, Whisper to Child · **21** presets · **Key** one-time, works offline
 
 ## What it is
 
@@ -26,7 +26,7 @@ Liturgy turns a voice into a cold machine intoned on one note. It reads your voi
 
 - At Awakening 0 your own voice passes through untouched.
 - About 1.5 ms of latency, 8 s tail.
-- Free: no licence key needed.
+- Licensed: paste your key in the window (works offline).
 - Turn on Lock Randomness before you bounce.
 
 ## More

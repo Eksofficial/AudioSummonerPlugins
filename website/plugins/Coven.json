@@ -15,8 +15,8 @@
    "presets"
   ],
   [
-   "Free",
-   "no licence key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Coven on the Impact layer of a five-layer stack: two problems found, a fix button for each",
@@ -81,93 +81,93 @@
     "rows": [
      [
       "Role",
-      "Impact, Body, Tail, Air, Sub, Texture, Custom, Master",
-      "What this layer is. Sub and Body own the lows and are the time reference. Master goes on the bus and only listens."
+      "Impact / Body / Tail / Air / Sub / Texture / Custom / Master",
+      "What this layer is in the sound effect. Sub owns the lows, Body the low mids, Impact the attack range, Tail the mids after the hit, Air the highs, Texture fills and gives way everywhere. Master goes on the SFX bus: it only listens and shows the whole stack."
      ],
      [
       "Group",
-      "1 to 16",
-      "Layers with the same Group talk to each other. Give each effect in the session its own number."
+      "1–16",
+      "Layers with the same Group number belong to one sound effect and talk to each other; other groups are ignored. Give each effect in the session its own number."
      ],
      [
       "Link",
-      "Auto, Same process, Sidechain",
-      "How this layer hears the others. Auto uses the registry if it sees any layer of the Group, else the sidechain if a signal is on it."
+      "Auto / Same process / Sidechain",
+      "How this layer hears the others. Auto: the other Coven instances in the same host process if it sees any, else the sidechain if a signal is on it. Same process: only the instances."
      ],
      [
       "Sidechain Holds",
-      "Other layers, All layers",
-      "What you send to the sidechain. With All layers this layer's own input is taken away from it."
+      "Other layers / All layers",
+      "What you send to the sidechain: the other layers only, or all layers including this one (sent before the plugins); with All layers this layer's own input is taken away from it."
      ],
      [
-      "Depth",
-      "0 to 100 %",
-      "How much this layer gives way where the others are strong. 0 is off."
+      "Carve Depth",
+      "0–100 %",
+      "Spectral carving: in each of 24 bands this layer gives way where the other layers are strong and its role does not own the band, so the stack does not pile up. 0 is off."
      ],
      [
       "Max Cut",
-      "1 to 12 dB",
-      "The most the carve takes from any band."
+      "1–12 dB",
+      "The most the carving takes from any band."
      ],
      [
       "Carve Speed",
-      "Fast, Medium, Slow",
-      "Fast for clicks and footsteps, Slow for long tails and beds."
+      "Fast / Medium / Slow",
+      "How fast the carving follows the sound: Fast for clicks and footsteps, Slow for long tails and beds."
      ],
      [
       "Keep Loudness",
       "on / off",
-      "On card VI. Makes up what the carve and the low cut take (in the bands the role owns) and what the Role Shape compressor takes, so the layer keeps its loudness. What the Role Shape filters remove on purpose is not made up: use Make-up."
+      "Makes up the level the carving and the low cut take away (in the bands the role owns), and the level the Role Shape compressor takes, so the layer keeps its loudness and the stack gets cleaner, not quieter. What the Role Shape filters remove on purpose is not made up: use Make-up for that."
      ],
      [
       "Low End",
-      "Off, Auto, Manual",
-      "Only Sub and Body keep the sub region. Auto puts a smooth high-pass on this layer just above where the others' lows sit; Manual uses Low Cut."
+      "Off / Auto / Manual",
+      "Low-end ownership: only Sub and Body layers keep the sub region. Auto puts a smooth high-pass on this layer just above where the other layers' low end sits; Manual uses Low Cut. Off leaves the lows alone."
      ],
      [
       "Low Cut",
-      "20 to 400 Hz",
-      "The high-pass corner for Manual (24 dB per octave)."
+      "20–400 Hz",
+      "The high-pass corner for Low End Manual (24 dB per octave)."
      ],
      [
       "Align",
-      "Off, Auto, Manual",
-      "Auto finds how late this layer's transients come against the others and moves it. Sub and Body are the reference and never move by Auto."
+      "Off / Auto / Manual",
+      "Time alignment: Auto finds how late this layer's transients come against the other layers and moves it (up to Align Range), inside the plugin's fixed latency, so the host's delay compensation never changes. Sub and Body layers are the reference and are never moved by Auto. Manual uses Manual Shift."
      ],
      [
       "Align Range",
-      "1 to 10 ms",
+      "1–10 ms",
       "The furthest Auto may move this layer, either way."
      ],
      [
       "Manual Shift",
-      "-10 to +10 ms",
+      "-10–10 ms",
       "Align Manual: moves this layer in time (negative = earlier)."
      ],
      [
       "Polarity",
-      "Off, Auto, Invert",
-      "Auto flips this layer when its lows cancel the others'. Invert always flips. Sub and Body are not flipped by Auto."
-     ],
-     [
-      "Role Shape",
-      "0 to 100 %",
-      "EQs and compresses this layer into its role's typical range (see the roles table). 0 is off; Custom and Master have none. The role presets set 60 to 100 %."
+      "Off / Auto / Invert",
+      "Auto flips this layer's polarity when its low end fights the other layers' (they cancel). Invert always flips it. Sub and Body layers are not flipped by Auto."
      ],
      [
       "Weight",
-      "0 to 100 %",
-      "Over 50 % Sub and Body come forward, under it Air and Impact; the stack keeps its loudness. 50 % is neutral."
+      "0–100 %",
+      "One control for the stack's balance: above 50 % Sub and Body come forward, below it Air and Impact; the stack keeps its loudness. 50 % is neutral."
      ],
      [
       "Output",
-      "-12 to +12 dB",
-      "The last gain of this layer (the Master's too)."
+      "-12–12 dB",
+      "Output level of this layer, the last gain (it also sets the Master's level)."
+     ],
+     [
+      "Role Shape",
+      "0–100 %",
+      "Shapes the layer into its role's range: Sub 25-120 Hz with a gentle even compressor, Body 50 Hz-1.2 kHz, Impact a sub cut, an attack lift and a fast compressor that lets the hit through, Tail 200 Hz-6 kHz smoothed, Air over 4 kHz with a fast gentle compressor, Texture the mids. 0 is off; Custom and Master have none."
      ],
      [
       "Make-up",
-      "-12 to +12 dB",
-      "Gives level back by hand after the modules; counted in the OUT card's *made up* figure. Not applied on the Master."
+      "-12–12 dB",
+      "Gives back level by hand after the modules (the carve, the low cut, the Role Shape), in dB. The OUT card shows what the layer lost and what was made up."
      ]
     ]
    }
@@ -228,20 +228,6 @@
    }
   },
   {
-   "title": "Presets and tips",
-   "paras": [
-    "22 presets set the role and the modules for it: Coven (listen only), Cinematic Impact, Body, Sub and Tail, Air Layer, Texture Bed, Magic Cast, Magic Impact, Explosion Stack and Debris, Footstep Layers, Creature Roar and Breath, UI Click Stack, Sword Hit and Ring, Gunshot Crack and Tail, Whoosh Pass, Punch Sub and Stack Master. Presets never change Group, Link or Sidechain Holds. The role presets also set a Role Shape (60 to 100 %)."
-   ],
-   "bullets": [
-    "Start with every module off and read the verdict: it says what the stack needs, and the fix buttons switch on only that.",
-    "Give the Sub and Body layers the roles Sub and Body: they own the lows, and everything else makes room for them.",
-    "Layer quieter after the carve or the Role Shape? The OUT card says how much was lost; Keep Loudness gives back the carve's and the compressor's share, Make-up the rest.",
-    "Moved a layer in the project? Press RELEARN ALIGN so the alignment learns the new timing.",
-    "Looping or repeating effects are carved from their first transient on; a single first hit gets its cut a little late.",
-    "Put the Master last on the bus: its mud meter and per-layer lines tell you which layer to fix."
-   ]
-  },
-  {
    "title": "Good to know",
    "bullets": [
     "Latency is fixed at 1024 samples (21.3 ms at 48 kHz, 23.2 ms at 44.1 kHz, 2048 at 88.2 and 96 kHz). Time alignment happens inside it, so the host's delay compensation never changes.",
@@ -250,7 +236,49 @@
     "The carve decides about 21 ms behind the sound, then holds between hits.",
     "The sidechain does not know the roles of the other layers: it sees them as one sum, and the lines say 'the other layers'. It should carry pre-FX sends.",
     "Alignment is by transients: layers without a clear attack are not moved.",
-    "Free: no licence key needed. All tuning was done on synthetic layers and the plugin has not been auditioned in a DAW yet: listen and adjust."
+    "Licensed: paste your key in the window (works offline). All tuning was done on synthetic layers and the plugin has not been auditioned in a DAW yet: listen and adjust."
+   ]
+  },
+  {
+   "title": "New in 1.4.0",
+   "bullets": [
+    "**FIX ALL**, beside undo, applies every layer's fixes in every open Coven instance in the project at once (instances in the same plugin host process)."
+   ]
+  },
+  {
+   "title": "Presets and version 1.4.0",
+   "paras": [
+    "**22 presets** ship with Coven 1.4.0."
+   ],
+   "bullets": [
+    "Coven (listen only)",
+    "Cinematic Impact",
+    "Cinematic Body",
+    "Cinematic Sub",
+    "Cinematic Tail",
+    "Air Layer",
+    "Texture Bed",
+    "Magic Cast",
+    "Magic Impact",
+    "Explosion Stack",
+    "Explosion Debris",
+    "Footstep Layers",
+    "Creature Roar",
+    "Creature Breath",
+    "UI Click Stack",
+    "Sword Hit",
+    "Sword Ring",
+    "Gunshot Crack",
+    "Gunshot Tail",
+    "Whoosh Pass",
+    "Punch Sub",
+    "Stack Master"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Coven is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.4.0."
    ]
   }
  ],
@@ -272,7 +300,7 @@
    "Fixed latency 21.3 ms at 48 kHz.",
    "Host blocks up to 2048 samples for exact, repeatable results.",
    "The sidechain does not know the other layers' roles.",
-   "Free: no licence key needed."
+   "Licensed: paste your key in the window (works offline)."
   ]
  }
 }

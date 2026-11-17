@@ -2,7 +2,7 @@
 
 *One growl, roar or screech becomes a pack of creatures circling you.*
 
-**32** creatures at most · **6** formations · **30** presets · **Licence key** works unkeyed, mutes
+**32** creatures at most · **6** formations · **30** presets · **Key** one-time, works offline
 
 ## What it is
 

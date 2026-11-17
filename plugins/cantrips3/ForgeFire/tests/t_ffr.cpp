@@ -346,6 +346,22 @@ int main()
             d.process (h[i], h[i], o); CHECK (std::isfinite (o[0]), "not finite while retuning");
         }
     }
+    {   // Solo (1.3): each part alone is finite, quieter than everything, and Off hears all; the stem export ignores it
+        auto p = defaults(); for (int sl = 0; sl < kSlots; ++sl) { set (p, sl, fFx, xSaturate); set (p, sl, fMix, 60); }
+        Dsp a; a.prepare (sr); auto all = run (a, h, p);
+        bool ok = true;
+        for (int so = 1; so <= 6; ++so)
+        {
+            p[(size_t) pSolo] = (float) so; Dsp b; b.prepare (sr); auto y = run (b, h, p);
+            const double e = rmsDb (y, 0, y.size()), e0 = rmsDb (all, 0, all.size());
+            std::printf("solo %s: %.1f dB (all %.1f)\n", kSoloNames[so], e, e0);
+            if (! finite (y) || e > e0 + 0.5) ok = false;
+        }
+        p[(size_t) pSolo] = 0; Dsp c; c.prepare (sr); auto y0 = run (c, h, p);
+        double dmax = 0; for (size_t i = 0; i < y0.size(); ++i) dmax = std::max (dmax, std::abs (y0[i] - all[i]));
+        std::printf("solo Off identical to default: %.2e; %s\n", dmax, ok ? "ok" : "FAIL");
+        if (! ok || dmax > 1e-9) ++fails;
+    }
     std::printf (fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;
 }

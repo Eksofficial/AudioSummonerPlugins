@@ -8,6 +8,7 @@ struct UndercroftTraits
     using Dsp  = ucr::Dsp;
     using View = ucr::Dsp::View;
     static constexpr int kNumParams = ucr::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::undercroft;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = ucr::pCeiling;
     static const sk::ParamInfo* params() { return ucr::kParams; }

@@ -127,6 +127,17 @@ int main()
             const float g6 = src < 4 ? 1.0f : 0.7071f;
             for (int c = 0; c < 6; ++c)
                 CHECK (o6[c][0] == (c == exp6 ? g6 : 0.0f), "5.1 routing src %d ch %d = %g", src, c, o6[c][0]);
+
+            // quad (L R Ls Rs): the centre folds into L and R, the LFE is dropped, sides and rears share the surrounds
+            OutputStage s4; s4.prepare (48000.0, 100.0f, 0.0f);
+            float o4[8][4] = {}; float* op4[8]; for (int c = 0; c < 8; ++c) op4[c] = o4[c];
+            s4.render (ep, z, z, 1.0f, op4, 4, false, 0, 1);
+            float want4[4] = {};
+            if (src == 0) want4[0] = 1.0f; else if (src == 1) want4[1] = 1.0f;
+            else if (src == 2) want4[0] = want4[1] = 0.7071f;
+            else if (src == 4 || src == 6) want4[2] = 0.7071f; else if (src == 5 || src == 7) want4[3] = 0.7071f;
+            for (int c = 0; c < 4; ++c)
+                CHECK (std::abs (o4[c][0] - want4[c]) < 1e-6f, "quad routing src %d ch %d = %g (want %g)", src, c, o4[c][0], want4[c]);
         }
     }
 

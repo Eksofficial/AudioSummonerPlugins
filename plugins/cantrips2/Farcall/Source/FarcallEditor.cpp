@@ -413,10 +413,61 @@ void FarcallMap::tick()
     waves.erase (std::remove_if (waves.begin(), waves.end(), [] (float w) { return w > 1.0f; }), waves.end());
 }
 
+// A glowing orange flower of fine curved strands around a bright core (the bell). The same strands every time
+// (a fixed seed); they only breathe, and swell a little with the level.
+void FarcallMap::drawBloom (juce::Graphics& g, juce::Point<float> c, float R, float energy, float vis)
+{
+    const double t = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    const juce::Colour core (0xfffff0b8), amber (0xfff39a1e), rust (0xff7a2406);
+    {
+        juce::ColourGradient cg (amber.withAlpha (vis * (0.22f + 0.3f * energy)), c.x, c.y, rust.withAlpha (0.0f), c.x + R * 1.3f, c.y, true);
+        g.setGradientFill (cg);
+        g.fillEllipse (c.x - R * 1.3f, c.y - R * 1.3f, R * 2.6f, R * 2.6f);
+    }
+    juce::Random rn (11);
+    const int n = 160;
+    for (int i = 0; i < n; ++i)
+    {
+        const float a = juce::MathConstants<float>::twoPi * ((float) i + rn.nextFloat() * 0.8f) / (float) n;
+        const float len = R * (0.5f + 0.5f * rn.nextFloat()) * (1.0f + 0.07f * (float) std::sin (t * 0.9 + i * 0.7) + 0.12f * energy);
+        const float r0 = R * (0.2f + 0.12f * rn.nextFloat());
+        const float curl = (rn.nextFloat() - 0.5f) * 0.55f + 0.1f * (float) std::sin (t * 0.5 + i);
+        const float w = 0.7f + 1.3f * rn.nextFloat(), mixc = rn.nextFloat();
+        auto at = [&] (float ang, float rad) { return juce::Point<float> (c.x + std::cos (ang) * rad, c.y + std::sin (ang) * rad * 0.92f); };
+        juce::Path path;
+        path.startNewSubPath (at (a, r0));
+        path.quadraticTo (at (a + curl, r0 + len * 0.5f), at (a + curl * 1.7f, r0 + len));
+        g.setColour (rust.interpolatedWith (amber, mixc).withAlpha (vis * (0.3f + 0.25f * mixc)));
+        g.strokePath (path, juce::PathStrokeType (w));
+    }
+    // the dark body of the flower, then the hot core
+    {
+        juce::ColourGradient body (rust.darker (0.4f).withAlpha (vis * 0.85f), c.x, c.y, rust.withAlpha (0.0f), c.x + R * 0.42f, c.y, true);
+        g.setGradientFill (body);
+        g.fillEllipse (c.x - R * 0.42f, c.y - R * 0.42f, R * 0.84f, R * 0.84f);
+        juce::ColourGradient hot (core.withAlpha (vis), c.x, c.y, amber.withAlpha (0.0f), c.x + R * 0.3f, c.y, true);
+        g.setGradientFill (hot);
+        g.fillEllipse (c.x - R * 0.3f, c.y - R * 0.3f, R * 0.6f, R * 0.6f);
+        g.setColour (core.withAlpha (vis));
+        g.fillEllipse (c.x - 3.0f, c.y - 3.0f, 6.0f, 6.0f);
+    }
+}
+
 void FarcallMap::paint (juce::Graphics& g)
 {
     beginClip (g);
     grid (g, 30.0f, 0.03f);
+
+    // ---- the bloom: the bell as a glowing orange flower of fine strands, small and dim when far, dark behind a wall
+    {
+        const float d = juce::jlimit (0.0f, 1.0f, param (pDistance) * 0.01f);
+        const int bar0 = juce::jlimit (0, 5, juce::roundToInt (param (pBarrier))), mat0 = juce::jlimit (0, 6, juce::roundToInt (param (pMaterial)));
+        const float block = (bar0 > 0 || mat0 > 0) ? 0.35f : 0.0f;
+        g.saveState();
+        g.reduceClipRegion (juce::Rectangle<int> (332, 4, 284, 202));
+        drawBloom (g, { fieldX (param (pDistance)), 104.0f }, 74.0f * (1.0f - 0.5f * d), levelSm, (1.0f - 0.55f * d) * (1.0f - block));
+        g.restoreState();
+    }
 
     // ---- your sound: a card with its waveform
     const auto cr = cardRect();

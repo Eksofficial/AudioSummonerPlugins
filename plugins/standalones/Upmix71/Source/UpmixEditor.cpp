@@ -123,6 +123,17 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
         k->setScale (0.8f);
     }
     addAndMakeVisible (modeSwitch);
+    addAndMakeVisible (sourceButton);
+    sourceButton.setTooltip (proc.paramHelp ("source"));
+    sourceButton.onClick = [this]
+    {
+        if (auto* sp = proc.apvts.getParameter ("source"))
+        {
+            sp->beginChangeGesture();
+            sp->setValueNotifyingHost (sp->convertTo0to1 ((float) ((proc.sourceChoice() + 1) % 4)));
+            sp->endChangeGesture();
+        }
+    };
 
     auto& s = proc.apvts;
 
@@ -190,6 +201,11 @@ void Upmix71AudioProcessorEditor::timerCallback()
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     if (presetBar.overrideName != proc.editorState.userPreset) { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); }
     undo.tick();
+    {
+        static const char* const names[4] = { "AUTO", "STEREO", "QUAD", "5.1" };
+        const juce::String t = juce::String ("SOURCE: ") + names[juce::jlimit (0, 3, proc.sourceChoice())];
+        if (sourceButton.getButtonText() != t) sourceButton.setButtonText (t);
+    }
     if (proc.isBedMode() != shownBed)
     {
         shownBed = proc.isBedMode();
@@ -215,6 +231,7 @@ void Upmix71AudioProcessorEditor::applyModeLayout()
 {
     for (auto* k : { &kSide, &kRear, &kWidth })
         k->setVisible (! shownBed);
+    sourceButton.setVisible (! shownBed);   // Upmix mode only
     for (auto* k : { &kBSide, &kBSideW, &kBRear, &kBRearW, &kDrift, &kRate, &kDark, &kSeed })
         k->setVisible (shownBed);
     for (auto* k : { &kCenter, &kFront, &kLfe, &kCeiling, &kMaster })
@@ -247,6 +264,7 @@ void Upmix71AudioProcessorEditor::resized()
     }
 
     modeSwitch.setBounds ((int) displayRect.getX() + 110, (int) displayRect.getY() + 8, 200, 22);
+    sourceButton.setBounds ((int) displayRect.getX() + 322, (int) displayRect.getY() + 8, 160, 22);
 
     sMono.setBounds (kW - 20 - 170, 8, 170, 24);
     styleSwitch.setBounds (kW - 20 - 170 - 16 - 140, 8, 140, 24);

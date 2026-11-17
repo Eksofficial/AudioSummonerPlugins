@@ -2,7 +2,7 @@
 
 *The walls around the sound, summoned: early reflections from a room you build, or one clean echo off a distant wall.*
 
-**8** outputs (7.1) · **24** presets · **0 ms** latency · **Free** no key needed
+**8** outputs (7.1) · **24** presets · **0 ms** latency · **Key** one-time, works offline
 
 ## What it is
 
@@ -26,7 +26,7 @@ Masonry builds the early reflections of a box-shaped room from its size, materia
 
 ## Good to know
 
-- Free, no licence key.
+- Licensed, one key (works offline).
 - Exaggerate, Brightness and Giant bend the room beyond physics; twelve ready-made .room files load in Masonry and Hollow.
 - Zero latency. 24 factory presets.
 - Outputs 7.1, 5.1 or stereo (stereo is always the headphone preview).

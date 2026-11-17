@@ -2,7 +2,7 @@
 
 *Say a few words, and a goblin, a dwarf or a dragon answers in a language that never existed.*
 
-**7** languages · **8** takes per batch · **19** presets · **Free** no key needed
+**7** languages · **8** takes per batch · **19** presets · **Key** one-time, works offline
 
 ## What it is
 
@@ -25,7 +25,7 @@ Tongues re-speaks your voice in an invented language (Elvish, Dwarvish, Orcish, 
 
 ## Good to know
 
-- Free, no key needed. 19 factory presets.
+- One-time key, works offline. 19 factory presets.
 - The plugin is silent until you click a take: it does not process your track live.
 - Takes are mono 24-bit WAV files. Use the gear button for the number of takes (1 to 8), Output, Ceiling and Lock random.
 - Reports about 1.5 ms of latency and a 0.5 second tail to the host.

@@ -1,9 +1,29 @@
 {
  "name": "Penrose",
  "tagline": "Make any sound rise forever, or fall forever, like a staircase that never reaches the top.",
- "stats": [["16", "presets"], ["3–8", "octave stair"], ["52 ms", "latency"], ["Free", "no key needed"]],
+ "stats": [
+  [
+   "16",
+   "presets"
+  ],
+  [
+   "3–8",
+   "octave stair"
+  ],
+  [
+   "52 ms",
+   "latency"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
  "caption": "Penrose with the Sweep the Noise preset",
- "cover": { "motif": "wave", "seed": 71 },
+ "cover": {
+  "motif": "wave",
+  "seed": 71
+ },
  "sections": [
   {
    "title": "What it is",
@@ -24,7 +44,16 @@
   },
   {
    "title": "How the sound flows",
-   "flow": ["Your track", "Fixed 52 ms delay", "Stack and Sweep (Weave)", "Tone", "Echo and Feedback", "Mix with dry", "Output", "Ceiling limiter"],
+   "flow": [
+    "Your track",
+    "Fixed 52 ms delay",
+    "Stack and Sweep (Weave)",
+    "Tone",
+    "Echo and Feedback",
+    "Mix with dry",
+    "Output",
+    "Ceiling limiter"
+   ],
    "paras": [
     "Your sound goes through a fixed delay of about 52 ms. The dry sound, the Stack and the Sweep are all lined up on that delay, so **Mix** never causes phasing. **Climb** moves a phase that slides each voice up (or down) the stair. **Reach** sets how many voices there are, **Bell** narrows how many are heard at once, and **Centre** moves the whole stair.",
     "With **Feedback** up, the climbing sound goes round again after the **Echo** time, and each repeat is one step higher: echoes that rise forever. The repeats are softened by **Tone** and soft-clipped, and feedback stops at 90 %. **Spread** moves the left and right sides out of step. The result is mixed with the dry sound, then goes through **Output** and a look-ahead limiter at the **Ceiling**."
@@ -37,29 +66,117 @@
     "Drag a dial to change it. Double-click a dial for its default. The mouse wheel over the stair changes **Climb**."
    ],
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
     "rows": [
-     ["Climb", "0–48 st/s (7.0)", "How fast it rises, in semitones per second. 12 is an octave every second. With Sync on, the song position sets the speed instead."],
-     ["Reach", "3–8 oct (6)", "How tall the stair is: one voice per octave. Taller is smoother and harder to place. Shorter is more obvious."],
-     ["Weave", "0–100 % (0)", "0 is the Stack (pitch-shifted copies). 100 is the Sweep (climbing filters). In between uses both."],
-     ["Bell", "0–100 % (35)", "How few octaves are heard at once. Low is wide and smooth, so the climb is hard to follow. High is narrow, and each rising line stands out."],
-     ["Centre", "−12 to +12 st (0.0)", "Moves the whole stair: the stack up or down in pitch, or the sweep up or down in frequency."],
-     ["Feedback", "0–90 % (0)", "How much of the climbing sound goes round again. Each repeat climbs further. Keep it under about 80 %."],
-     ["Echo", "60–1000 ms (300)", "Time between repeats. With Sync on it snaps to a note length at the host tempo."],
-     ["Spread", "0–100 % (30)", "Left and right climb out of step, for a wide, shimmering stereo image."],
-     ["Mix", "0–100 % (100)", "Dry (your sound, delayed to line up) to wet (the climb)."],
-     ["FREEZE", "button", "Holds the last moment of the input and climbs it forever. Click again to let go. Also automatable as Freeze."],
-     ["RESET CLIMB", "button", "Starts the climb again from the bottom of the stair. Double-clicking the stair does the same."],
-     ["Direction (drawer)", "Up, Down, Up and down (Up)", "Which way it climbs. Up and down climbs a few octaves, then comes back."],
-     ["Sync to tempo (drawer)", "on / off (off)", "Locks the climb to the song position, so it repeats exactly each time the song loops or you start from the same place."],
-     ["Bars per octave (drawer)", "1/2, 1, 2, 4, 8, 16 bars (1 bar)", "With Sync on: how many bars each octave of climb takes. Assumes 4/4."],
-     ["Grain (drawer)", "0–100 % (50)", "Size of the grains of the Stack. Tight is sharper and more percussive. Smooth is softer and better on sustained sounds."],
-     ["Sharpness (drawer)", "0–100 % (45)", "How narrow the Sweep filters are. Low is broad colour. High is clear rising lines."],
-     ["Notches (drawer)", "on / off (off)", "The Sweep cuts rising notches instead of lifting rising peaks."],
-     ["Tone (drawer)", "1000–20000 Hz (12000)", "Softens the climbing sound and what goes round again, so repeats stay smooth."],
-     ["Output (drawer)", "−24 to +12 dB (0.0)", "Output level."],
-     ["Ceiling (drawer)", "−12 to 0 dB (−1.0)", "The most the output can reach (look-ahead limiter). Presets leave it alone."],
-     ["Lock random (drawer)", "on / off", "A setting every kit plugin has. Penrose has no random parts of its own that this changes, as far as the code shows."]
+     [
+      "Climb",
+      "0–48 st/s (7.0)",
+      "How fast it rises, in semitones per second. 12 is an octave every second. With Sync on, the song position sets the speed instead."
+     ],
+     [
+      "Reach",
+      "3–8 oct (6)",
+      "How tall the stair is: one voice per octave. Taller is smoother and harder to place. Shorter is more obvious."
+     ],
+     [
+      "Weave",
+      "0–100 % (0)",
+      "0 is the Stack (pitch-shifted copies). 100 is the Sweep (climbing filters). In between uses both."
+     ],
+     [
+      "Bell",
+      "0–100 % (35)",
+      "How few octaves are heard at once. Low is wide and smooth, so the climb is hard to follow. High is narrow, and each rising line stands out."
+     ],
+     [
+      "Centre",
+      "−12 to +12 st (0.0)",
+      "Moves the whole stair: the stack up or down in pitch, or the sweep up or down in frequency."
+     ],
+     [
+      "Feedback",
+      "0–90 % (0)",
+      "How much of the climbing sound goes round again. Each repeat climbs further. Keep it under about 80 %."
+     ],
+     [
+      "Echo",
+      "60–1000 ms (300)",
+      "Time between repeats. With Sync on it snaps to a note length at the host tempo."
+     ],
+     [
+      "Spread",
+      "0–100 % (30)",
+      "Left and right climb out of step, for a wide, shimmering stereo image."
+     ],
+     [
+      "Mix",
+      "0–100 % (100)",
+      "Dry (your sound, delayed to line up) to wet (the climb)."
+     ],
+     [
+      "FREEZE",
+      "button",
+      "Holds the last moment of the input and climbs it forever. Click again to let go. Also automatable as Freeze."
+     ],
+     [
+      "RESET CLIMB",
+      "button",
+      "Starts the climb again from the bottom of the stair. Double-clicking the stair does the same."
+     ],
+     [
+      "Direction (drawer)",
+      "Up, Down, Up and down (Up)",
+      "Which way it climbs. Up and down climbs a few octaves, then comes back."
+     ],
+     [
+      "Sync to tempo (drawer)",
+      "on / off (off)",
+      "Locks the climb to the song position, so it repeats exactly each time the song loops or you start from the same place."
+     ],
+     [
+      "Bars per octave (drawer)",
+      "1/2, 1, 2, 4, 8, 16 bars (1 bar)",
+      "With Sync on: how many bars each octave of climb takes. Assumes 4/4."
+     ],
+     [
+      "Grain (drawer)",
+      "0–100 % (50)",
+      "Size of the grains of the Stack. Tight is sharper and more percussive. Smooth is softer and better on sustained sounds."
+     ],
+     [
+      "Sharpness (drawer)",
+      "0–100 % (45)",
+      "How narrow the Sweep filters are. Low is broad colour. High is clear rising lines."
+     ],
+     [
+      "Notches (drawer)",
+      "on / off (off)",
+      "The Sweep cuts rising notches instead of lifting rising peaks."
+     ],
+     [
+      "Tone (drawer)",
+      "1000–20000 Hz (12000)",
+      "Softens the climbing sound and what goes round again, so repeats stay smooth."
+     ],
+     [
+      "Output (drawer)",
+      "−24 to +12 dB (0.0)",
+      "Output level."
+     ],
+     [
+      "Ceiling (drawer)",
+      "−12 to 0 dB (−1.0)",
+      "The most the output can reach (look-ahead limiter). Presets leave it alone."
+     ],
+     [
+      "Lock random (drawer)",
+      "on / off",
+      "A setting every kit plugin has. Penrose has no random parts of its own that this changes, as far as the code shows."
+     ]
     ]
    }
   },
@@ -87,7 +204,37 @@
     "**CPU:** light, about 3 % of one core in the author's tests.",
     "**Automation:** every control, including Freeze, Direction, Sync and Notches, can be automated.",
     "**Sync** needs the host to report its tempo and position. Without it the tempo falls back to 120 BPM.",
-    "**Licence:** free, no key needed."
+    "**Licence:** one-time key, entered in the window (works offline)."
+   ]
+  },
+  {
+   "title": "Presets and version 1.6.0",
+   "paras": [
+    "**16 presets** ship with Penrose 1.6.0."
+   ],
+   "bullets": [
+    "Barber Pole",
+    "Endless Riser",
+    "Sinking Feeling",
+    "Cathedral Stair",
+    "Sweep the Noise",
+    "Notch Ladder",
+    "Hybrid Spire",
+    "Locked to the Bar",
+    "Slow Vertigo",
+    "Ghost Stair",
+    "Up and Down",
+    "Rising Echoes",
+    "A Hint of Climb",
+    "Siren Tower",
+    "Dark Descent",
+    "Glass Staircase"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Penrose is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.6.0."
    ]
   }
  ],
@@ -106,7 +253,7 @@
    "Open the gear drawer for Direction, Sync to tempo and the filter and grain settings."
   ],
   "notes": [
-   "Free, no key needed. 16 presets.",
+   "One-time key, works offline. 16 presets.",
    "About 52 ms of latency, reported to the host, and a tail of up to 3 seconds.",
    "With Sync to tempo on, the climb repeats exactly every time the song does."
   ]

@@ -35,7 +35,8 @@ namespace
     const char* const kAbout =
         "Aether moves the pitch of any sound, live, and keeps it clean. It does not stretch: the sound keeps its length, and with Keep Formants on a voice keeps its own character, so it can sing higher without turning into a chipmunk.\n\n"
         "Under the hood every steady note is tracked as it moves, so its partials stay locked together as they shift (no phasiness, no warble). Hits are detected and kept sharp, everything above the Tonality Limit is left alone so cymbals and breath stay natural, and the two stereo channels are shifted together so the image does not smear.\n\n"
-        "Drag the dial up and down to set the pitch; the small mark on the inner ring is where the formants sit. Quality trades delay for cleanliness: Live 21 ms, Balanced 43 ms, Ultra 85 ms, the one to use for low, close chords. The delay is reported to the host.";
+        "Drag the dial up and down to set the pitch; the small mark on the inner ring is where the formants sit. Quality trades delay for cleanliness: Live 21 ms, Balanced 43 ms, Ultra 85 ms, the one to use for low, close chords (Low Detail, in the settings, doubles the delay and keeps bass notes apart). The delay is reported to the host.\n\n"
+        "MODE: Spectral for anything; Voice locks the harmonics of a single voice together; PSOLA cuts a single voice into grains at each period (the most natural for speech with Keep Formants, 33 ms at any Quality). Body, in the settings, fills the gaps that pitching up leaves between the harmonics with the voice's own breath.";
 }
 
 juce::AudioProcessorEditor* AetherTraits::createEditor (sk::SkProcessorBase& p)
@@ -174,6 +175,16 @@ AetherEditor::AetherEditor (AetherProcessor& p)
         prm->endChangeGesture();
     });
     linkButton->setTooltip ("On: both channels move together and the stereo image survives.");
+    modeButton = button ("MODE: SPECTRAL", [this]
+    {
+        auto* prm = proc.state->getParameter (proc.info (pMode).id);
+        if (prm == nullptr) return;
+        const int next = ((int) std::lround (proc.getParam (pMode)) + 1) % 3;
+        prm->beginChangeGesture();
+        prm->setValueNotifyingHost (prm->convertTo0to1 ((float) next));
+        prm->endChangeGesture();
+    });
+    modeButton->setTooltip ("Spectral: anything. Voice: the harmonics of one voice move as a locked set. PSOLA: one voice cut into grains at each period (33 ms).");
 
     setting (pPitch, "Pitch");
     setting (pLock, "Keep formants");
@@ -182,6 +193,10 @@ AetherEditor::AetherEditor (AetherProcessor& p)
     setting (pTonal, "Tonality limit");
     setting (pTrans, "Transient focus");
     setting (pOutput, "Output");
+    setting (pMode, "Mode");
+    setting (pBody, "Body");
+    setting (pFTrack, "Formant tracking");
+    setting (pLowDetail, "Low detail");
 }
 
 void AetherEditor::tick()
@@ -199,6 +214,13 @@ void AetherEditor::tick()
         linkButton->setButtonText (ln ? "STEREO LINK: ON" : "STEREO LINK: OFF");
         linkButton->repaint();
     }
+    const int md = juce::jlimit (0, 2, (int) std::lround (proc.getParam (pMode)));
+    if (md != lastMode && modeButton != nullptr)
+    {
+        lastMode = md;
+        modeButton->setButtonText ("MODE: " + juce::String (kModeNames[md]).toUpperCase());
+        modeButton->repaint();
+    }
     if (stage.haveView && nodeTrans != nullptr)
     {
         nodeTrans->lit = juce::jlimit (0.0f, 1.0f, stage.view.transient);
@@ -209,5 +231,9 @@ void AetherEditor::tick()
 void AetherEditor::status (juce::String& s)
 {
     const auto& v = stage.view;
-    s = juce::String (kQualityNames[juce::jlimit (0, 2, v.quality)]) + "   .   latency " + juce::String ((double) v.latencyMs10 * 0.1, 1) + " ms   .   drag the dial to set the pitch";
+    const int md = juce::jlimit (0, 2, v.mode);
+    s = juce::String (kModeNames[md]) + (md == 2 ? juce::String() : "   .   " + juce::String (kQualityNames[juce::jlimit (0, 2, v.quality)]))
+        + "   .   latency " + juce::String ((double) v.latencyMs10 * 0.1, 1) + " ms";
+    if (md > 0) s += v.voiceHz > 0.0f ? "   .   voice " + juce::String (juce::roundToInt (v.voiceHz)) + " Hz" : juce::String ("   .   no voice heard");
+    else s += "   .   drag the dial to set the pitch";
 }

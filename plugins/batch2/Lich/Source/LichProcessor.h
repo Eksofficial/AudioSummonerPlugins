@@ -8,6 +8,7 @@ struct LichTraits
     using Dsp  = lch::Dsp;
     using View = lch::Dsp::View;
     static constexpr int kNumParams = lch::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::lich;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = lch::pCeiling;
     static const sk::ParamInfo* params() { return lch::kParams; }

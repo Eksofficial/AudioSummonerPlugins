@@ -8,6 +8,7 @@ struct LeviathanTraits
     using Dsp  = lvt::Dsp;
     using View = lvt::Dsp::View;
     static constexpr int kNumParams = lvt::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::leviathan;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = lvt::pCeiling;
     static const sk::ParamInfo* params() { return lvt::kParams; }

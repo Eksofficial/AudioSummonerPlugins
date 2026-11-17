@@ -8,6 +8,7 @@ struct FarcallTraits
     using Dsp  = fcl::Dsp;
     using View = fcl::Dsp::View;
     static constexpr int kNumParams = fcl::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::farcall;
     static constexpr bool hasMemory = true;   // your sound is saved with the session
     static constexpr int kCeilingParam = fcl::pCeiling;
     static const sk::ParamInfo* params() { return fcl::kParams; }

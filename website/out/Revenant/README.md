@@ -2,7 +2,7 @@
 
 *A backwards reverb that builds before every phrase and breaks into the voice: the rise before a lich speaks.*
 
-**4** look-aheads · **12** presets · **2** modes · **Free** no key needed
+**4** look-aheads · **14** presets · **2** modes · **Key** one-time, works offline
 
 ## What it is
 

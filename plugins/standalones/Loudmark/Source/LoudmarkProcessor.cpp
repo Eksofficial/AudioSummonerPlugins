@@ -72,6 +72,12 @@ LoudmarkAudioProcessor::~LoudmarkAudioProcessor()
         apvts.removeParameterListener (id, this);
 }
 
+// an LFE-only track (one channel, the LFE): measured as one channel
+static bool isLfeOnly (const juce::AudioChannelSet& s)
+{
+    return s.size() == 1 && s.getTypeOfChannel (0) == juce::AudioChannelSet::LFE;
+}
+
 bool LoudmarkAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto& in = layouts.getMainInputChannelSet();
@@ -79,7 +85,8 @@ bool LoudmarkAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts)
     if (in != out) return false;
     return in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo()
         || in == juce::AudioChannelSet::create5point1() || in == juce::AudioChannelSet::create7point1()
-        || in == juce::AudioChannelSet::create7point1SDDS();
+        || in == juce::AudioChannelSet::create7point1SDDS()
+        || in == juce::AudioChannelSet::quadraphonic() || in == juce::AudioChannelSet::create5point0() || isLfeOnly (in);
 }
 
 // The engine wants L R C LFE Ls Rs (Lsr Rsr). JUCE's buffer order is the DAW's, so look each slot up by
@@ -89,6 +96,16 @@ void LoudmarkAudioProcessor::buildChannelMap (const juce::AudioChannelSet& set)
     using CT = juce::AudioChannelSet;
     for (int i = 0; i < kMaxChannels; ++i) chanMap[i] = i;
     const int n = set.size();
+    padded = false;
+    for (int i = 0; i < kMaxChannels; ++i) chanMap[i] = i;
+    if (n == 4 || n == 5)
+    {
+        // quad (L R Ls Rs) and 5.0 (L R C Ls Rs) are 5.1 with the empty slots empty: the engine's weights and roles stay right
+        const CT::ChannelType want[6] = { CT::left, CT::right, CT::centre, CT::LFE, CT::leftSurround, CT::rightSurround };
+        for (int sl = 0; sl < 6; ++sl) { const int idx = set.getChannelIndexForType (want[sl]); chanMap[sl] = idx >= 0 && idx < n ? idx : -1; }
+        padded = true;
+        return;
+    }
     if (n != 6 && n != 8) return;
     if (set == CT::create7point1SDDS()) return; // L R C LFE Ls Rs Lc Rc: already in engine order for slots 0..5
 
@@ -116,8 +133,10 @@ void LoudmarkAudioProcessor::buildChannelMap (const juce::AudioChannelSet& set)
 void LoudmarkAudioProcessor::prepareToPlay (double sampleRate, int)
 {
     const auto set = getBus (true, 0) != nullptr ? getBus (true, 0)->getCurrentLayout() : juce::AudioChannelSet::stereo();
-    engineCh = juce::jlimit (1, kMaxChannels, set.size());
+    hostCh = set.size();
+    engineCh = juce::jlimit (1, kMaxChannels, (hostCh == 4 || hostCh == 5) ? 6 : hostCh);
     buildChannelMap (set);
+    scratch.assign (8192, 0.0f);
     // 7.1 SDDS has centre-left/right in slots 6..7: weight 1.0 there, not the 1.41 surround weight.
     engine.setRearSurroundsWeighted (! (set == juce::AudioChannelSet::create7point1SDDS()));
     engine.prepare (sampleRate, engineCh);
@@ -132,14 +151,33 @@ void LoudmarkAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
 {
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
-    if (n <= 0 || buffer.getNumChannels() < engineCh) return;
+    if (n <= 0 || buffer.getNumChannels() < hostCh) return;
 
     engine.setSpec (pTarget->load(), pCeiling->load(), pTol->load());
     engine.setMode (pBypass->load() > 0.5f ? (int) kModeMeter : (int) pMode->load());
 
     float* ptrs[kMaxChannels];
-    for (int s = 0; s < engineCh; ++s) ptrs[s] = buffer.getWritePointer (chanMap[s]);
-    engine.process (ptrs, n);
+    if (! padded)
+    {
+        for (int s = 0; s < engineCh; ++s) ptrs[s] = buffer.getWritePointer (chanMap[s]);
+        engine.process (ptrs, n);
+    }
+    else
+    {
+        // quad / 5.0: the empty slots of the 5.1 the engine works on get silence, in chunks that fit the scratch
+        const int chunk = (int) scratch.size() / 2;
+        for (int off = 0; off < n; off += chunk)
+        {
+            const int len = std::min (chunk, n - off);
+            int empty = 0;
+            for (int s = 0; s < engineCh; ++s)
+            {
+                if (chanMap[s] >= 0) ptrs[s] = buffer.getWritePointer (chanMap[s]) + off;
+                else { float* z = scratch.data() + (size_t) (empty++) * (size_t) chunk; std::fill (z, z + len, 0.0f); ptrs[s] = z; }
+            }
+            engine.process (ptrs, len);
+        }
+    }
 
     if (measuring.load()) measuredSamples.fetch_add (n);
 }

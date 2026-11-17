@@ -8,6 +8,7 @@ struct VesselTraits
     using Dsp  = vsl::Dsp;
     using View = vsl::Dsp::View;
     static constexpr int kNumParams = vsl::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::vessel;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = vsl::pCeiling;
     static const sk::ParamInfo* params() { return vsl::kParams; }

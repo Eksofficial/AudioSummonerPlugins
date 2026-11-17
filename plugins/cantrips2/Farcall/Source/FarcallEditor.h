@@ -47,6 +47,7 @@ private:
     juce::Rectangle<float> cardRect() const { return { 332.0f, 24.0f, 284.0f, 62.0f }; }
     juce::Rectangle<float> fieldRect() const { return { 332.0f, 150.0f, 284.0f, 56.0f }; }
     float fieldX (float distPct) const;
+    void drawBloom (juce::Graphics& g, juce::Point<float> centre, float radius, float energy, float visibility);
     void say (const juce::String& m) { msg = m; msgTicks = 60; }
 
     FarcallProcessor& typed;

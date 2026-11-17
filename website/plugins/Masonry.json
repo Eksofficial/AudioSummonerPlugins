@@ -15,8 +15,8 @@
    "latency"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Masonry: the room, traced from walls to speakers",
@@ -278,8 +278,14 @@
    "bullets": [
     "**Room file:** the .room text file holds the size, source and listener positions, six materials and the seed. Masonry and Hollow read and write the same format. SAVE ROOM also writes LastRoom.room in the Audio Summoner app-data folder, which USE LAST ROOM loads from either plugin. Loading changes only the room, as one undo step.",
     "**Ready-made rooms:** twelve .room files (Closet, Tiled Bathroom, Stone Crypt, Dungeon, Bunker, Sewer Pipe, Wooden Hall, Throne Room, Cathedral, Warehouse, Canyon, Forest Clearing) are in the project's docs/rooms folder. Masonry and Hollow both load them, so the early reflections and the tail are one space.",
-    "**Licence:** free, no key. **Latency:** 0 ms. **CPU:** light. Every control is automatable; settings are saved with the project.",
+    "**Licence:** one-time key, entered in the window (works offline). **Latency:** 0 ms. **CPU:** light. Every control is automatable; settings are saved with the project.",
     "**Layouts:** mono or stereo input (the first two channels are used). Outputs: 7.1 (L R C LFE Lb Rb Ls Rs), 5.1 (sides and rears share the surrounds) or stereo (always the headphone preview)."
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Masonry is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.9.0."
    ]
   }
  ],
@@ -299,7 +305,7 @@
    "SAVE ROOM to share the room with Hollow."
   ],
   "notes": [
-   "Free, no licence key.",
+   "Licensed, one key (works offline).",
    "Exaggerate, Brightness and Giant bend the room beyond physics; twelve ready-made .room files load in Masonry and Hollow.",
    "Zero latency. 24 factory presets.",
    "Outputs 7.1, 5.1 or stereo (stereo is always the headphone preview).",

@@ -8,6 +8,7 @@ struct LeylineTraits
     using Dsp  = lyl::Dsp;
     using View = lyl::Dsp::View;
     static constexpr int kNumParams = lyl::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::leyline;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = lyl::pCeiling;
     static constexpr int kKeepFirst = lyl::pLook, kKeepLast = lyl::pOriginal;   // presets leave Look-ahead and Hear Original alone

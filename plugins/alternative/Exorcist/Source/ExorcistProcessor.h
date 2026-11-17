@@ -8,6 +8,7 @@ struct ExorcistTraits
     using Dsp  = exo::Dsp;
     using View = exo::Dsp::View;
     static constexpr int kNumParams = exo::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::exorcist;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = exo::pCeiling;
     static constexpr int kKeepParam = exo::pListen;   // presets leave Listen alone

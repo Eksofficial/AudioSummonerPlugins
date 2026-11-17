@@ -25,61 +25,64 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.2 | Gauntlet | 1.11.0 |
-| Upmix71 | 1.4.3 | Castbound | 1.9.3 |
-| Matterize | 1.3.3 | Leviathan | 1.9.3 |
-| Warband | 1.6.3 | Loot | 1.8.1 |
-| Beastiary | 1.10.0 | Lich | 1.14.0 |
-| Siegecraft | 1.15.0 | | |
-| Haunt | 1.4.1 | Portal | 1.12.0 |
-| Incant | 1.3.1 | Gnomicide | 1.6.4 |
-| Hearth | 1.5.1 | Mimic | 1.8.3 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.9.3 |
+| QuickSolo71 | 1.4.0 | Gauntlet | 1.12.0 |
+| Upmix71 | 1.6.0 | Castbound | 1.11.0 |
+| Matterize | 1.4.0 | Leviathan | 1.10.1 |
+| Warband | 1.7.0 | Loot | 1.10.0 |
+| Beastiary | 1.12.0 | Lich | 1.16.0 |
+| Siegecraft | 1.17.0 | | |
+| Haunt | 1.4.1 | Portal | 1.13.0 |
+| Incant | 1.3.1 | Gnomicide | 1.7.0 |
+| Hearth | 1.5.1 | Mimic | 1.10.1 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.10.1 |
 | | | ItsComing | 1.4.1 |
-| | | GoblinGate | 1.5.4 |
-| | | Bramble | 1.3.3 |
+| | | GoblinGate | 1.7.1 |
+| | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
-| | | SirLongbody | 1.6.0 |
-| Legion | 2.9.0 | Corruption | 1.6.3 |
-| Inferno | 1.6.0 | Congregation | 1.7.3 |
-| Liturgy | 1.6.2 | Ono | 1.5.3 |
-| Harbinger | 1.13.1 | Grindstone | 1.5.3 |
-| | | Tongues | 1.5.4 |
-| | | Ouroboros | 1.7.1 |
-| | | Farcall | 2.0.0 |
-| | | Penrose | 1.4.3 |
-| | | Changeling | 1.5.3 |
-| | | Wayfarer | 1.4.1 |
+| | | SirLongbody | 1.8.1 |
+| Legion | 2.11.0 | Corruption | 1.7.0 |
+| Inferno | 1.6.0 | Congregation | 1.8.0 |
+| Liturgy | 1.8.0 | Ono | 1.7.1 |
+| Harbinger | 1.14.0 | Grindstone | 1.8.1 |
+| | | Tongues | 1.7.1 |
+| | | Ouroboros | 1.9.1 |
+| | | Farcall | 2.3.0 |
+| | | Penrose | 1.6.1 |
+| | | Changeling | 1.8.1 |
+| | | Wayfarer | 1.5.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.7.1 |
-| | | Plate | 1.5.3 |
-| | | Undercroft | 1.5.1 |
-| | | Conflux | 1.13.0 |
-| | | Vessel | 1.5.1 |
-| | | Exorcist | 1.0.0 |
-| | | Herald | 1.0.0 |
-| | | Coven | 1.1.0 |
-| | | Masquerade | 1.2.1 |
-| | | Aether | 1.1.0 |
-| | | Reaver | 1.1.0 |
-| | | Revenant | 1.2.1 |
-| | | Leyline | 1.0.0 |
-| | | BellOfSilence | 1.0.1 |
-| | | RingSong | 1.0.1 |
-| | | ForgeFire | 1.2.0 |
+| | | Quarrel | 1.8.0 |
+| | | Plate | 1.6.0 |
+| | | Undercroft | 1.7.1 |
+| | | Conflux | 1.16.1 |
+| | | Vessel | 1.8.1 |
+| | | Exorcist | 1.3.0 |
+| | | Herald | 1.1.0 |
+| | | Coven | 1.4.0 |
+| | | Masquerade | 1.4.0 |
+| | | Aether | 1.4.2 |
+| | | Reaver | 1.3.1 |
+| | | Revenant | 1.5.2 |
+| | | Slumber | 0.4.1 |
+| | | Canopy | 1.0.0 |
+| | | Leyline | 1.2.1 |
+| | | Hallmark | 1.1.0 |
+| | | BellOfSilence | 1.2.0 |
+| | | RingSong | 2.0.1 |
+| | | ForgeFire | 1.5.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
-| Loudmark | 1.4.0 | | |
-| Apothecary | 1.0.0 | | |
-| Masonry | 1.7.1 | | |
-| Hollow | 1.4.1 | | |
-| Pan71 | 1.2.4 | Sieve | 1.6.3 |
+| DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
+| Loudmark | 1.5.0 | | |
+| Apothecary | 1.2.0 | | |
+| Masonry | 1.9.0 | | |
+| Hollow | 1.7.0 | | |
+| Pan71 | 1.4.0 | Sieve | 1.8.2 |
 | Conjure | 1.12.2 | | |
 
 ## Changelog
 
-### Forge-fire 1.2.0: a mixing tool, not a replacement (2026-11-17; engine tested offline, editor not compiled, not heard)
+### Forge-fire 1.5.0: a mixing tool, not a replacement (2026-11-17; merged with 1.3 to 1.4.1 from main (Solo Part and 20 more presets, whose Modal mixes were rescaled x2.4 for the additive metal); engine tested offline, editor not compiled, not heard)
 - Why: "it sounds worse" and "effects should be fully wet by default but a bit more subtle, more of a mixing tool and sound candy". Two causes found in the code: (1) the Modal Bank replaced part of the sound with its narrow resonators (the old default was Attack at Mix 60 and High at Mix 40, so 60 % of every hit and 40 % of everything above 2.5 kHz was swapped for ringing); (2) as soon as any band slot was on, the whole sound went through the band crossovers' phase shift, which smears hits, and no Mix could undo it.
 - **Modal Bank is additive**: the part stays and **Mix scales the ring added to it** (100 % is the calibrated amount, 22 dB under a hit and 9 dB under steady sound; up to 300 %). Saturate, Squash and Pitch Drop remain inserts (Mix crosses from the part to the effect).
 - **The band stage no longer filters the sound**: with every band Level at 0 dB only what the effects add (each slot's output minus its own dry band) is summed into the untouched sound, so hits keep their punch (correlation with the original 0.998 and the hit peak unchanged with a High band effect on, where it was -0.6 before); when a band Level is moved, the processed bands are summed instead (a gain needs that), crossfaded over 20 ms.
@@ -87,6 +90,95 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **New global Wet** (0 to 100 %, 100): a parallel path of the original sound at the plugin's own latency; the stems are not affected.
 - 32 presets, gentle first: Warm Hits, Glint on Top, Weight and Snap, Glue the Body, Tighten the Tail, Open the Room, Soften, Dry Punch, Rust Air, Molten Highs, Slag Bite, Cinder Floor, Quench the Mix, Hammerhead Light; the metal ones; the drops; and four loud on purpose (Brickwall Hammer, Pumping Forge, Crush Everything, Everything Is Metal). 51 parameters; 1.1.0 sessions do not carry over (Mix has a new range and meaning, Wet is new; nothing had shipped).
 - Offline (`tests/t_ffr.cpp`, synthetic only): a High band effect alone leaves the sound 0.998 correlated with the original; Wet 0 is the delayed original exactly; Modal Mix 300 is 3x the ring of Mix 100; the hit ring at Mix 100 is 20 to 23 dB under the hit for every material and Ring; steady noise through a Sustain metal slot is +0.6 dB; everything off is still the input delayed bit for bit; all the earlier tests pass. This cannot show how it sounds: whether the defaults now read as candy and not as a replacement is for your ears.
+
+### Upmix71 1.6.0, QuickSolo71 1.4.0, DownmixCheck 1.4.0: quad and 5.1 (2026-11-17; JUCE code not compiled (no JUCE here), nothing tested offline: all three are processor code)
+- **Upmix71 1.6.0**: a **Source** button (Auto, Stereo, Quad, 5.1; Upmix mode) beside the mode switch. Auto reads the input bus: 2 channels or fewer is the old upmix, 4 is quad (L R Ls Rs), 6 is 5.1; on an 8-channel track choose Quad (rears on channels 3 and 4) or 5.1 yourself. A quad or 5.1 input keeps what it has: its surrounds play on the side speakers as they are, **Rear Surround** builds the back pair from them (5.1 becomes 7.1, quad becomes 7.1), **Side Surround** adds extra ambience on top (0 by default, so nothing is added until you ask). Quad gets its centre from **Center** as a stereo input does; 5.1 keeps its own centre and LFE (**LFE** adds bass from the front pair). Stereo input behaves exactly as before; sessions load with Auto.
+- **QuickSolo71 1.4.0**: 5.1 tracks (6 channels) work as well as 7.1. Buttons 5 and 6 are named Ls and Rs on a 5.1 track, 7 and 8 are greyed and ignore clicks, and a solo left on a channel the track does not have no longer silences the rest.
+- **DownmixCheck 1.4.0**: 5.1 tracks work: Ls Rs are the engine's side pair and the rear pair reads silence (and writes to a scratch buffer), so the 5.1 listen mode and the analysis are right; the 7.1 listen mode on a 5.1 track plays the 5.1.
+- To do: a first build (send compile errors in one batch), then try a quad file, a 5.1 file and a stereo file in Upmix71.
+
+### Canopy 1.0.0: a live stereo / quad to 5.1 / 7.1 upmixer for film and games (2026-11-17; group `alternative`, a Rite; engine tested offline, editor not compiled (no JUCE here))
+New plugin, free (no licence key), docs in `docs/CANOPY.md`. Put it on a 5.1 or 7.1 track with a stereo or quad file on it.
+- **What it does**: four bands, each measured for how alike L and R are and how balanced. The shared middle goes to the centre (power-kept, so the stereo fold-down stays close to the input); what is wide and not in one place goes behind you, delayed, decorrelated, filtered and darker toward the rear; a hard-panned instrument is neither and stays in front. A transient detector (Punch) ducks the send on attacks. An 8-line room is built for the surrounds. The LFE is the low end of the front pair. A quad source keeps its own rears (Auto notices channels 3 and 4). 7.1 has side and rear surrounds, 5.1 folds them into one pair, a stereo track passes through.
+- **Dials**: Centre, Front, Surround, Depth, Room, Punch, Bass, Level. **Gear**: Source (Auto, Stereo, Quad, Mono), Bass Crossover, Surround Low-cut, Rear Darkness, Room Size, Room Decay, Decorrelation, Movement. 12 presets (Film Score, Dialogue Scene, Action Trailer, Game Ambience, Game Music, Cave, Open Air, Subtle Safe, Concert Hall, Horror Bed, Narration, Wide Front Calm).
+- **Look**: Slumber's card in matte moss green: a stipple tree with eight lights round it where the speakers are (L, C, R, Ls, Rs, Lsr, Rsr, LFE), each brightening with its channel; leaves come loose when the surround send is busy.
+- Test `plugins/alternative/Canopy/tests/t_cny.cpp`: a centred voice goes to C and stays out of the surrounds, a hard-panned guitar stays in its front channel, a wide pad goes behind, bass feeds the LFE, the fold-down is within 3 dB of the input, mono goes to the centre, quad rears reach the surrounds, a 5.1 track leaves the rear slots silent, a stereo bus passes through, Punch lowers the send on a click train, all 12 presets (no NaN, level, repeat), CPU about 1 % of a core. **Synthetic only: whether it sounds good on real film and game mixes needs your ears.**
+- To do: a first build (send compile errors in one batch), audition on real mixes (dialogue, score, ambience beds, music with a wide pad), tune the centre and ambience measures from notes. Added to Build All, Build Set 3 and the alternative workflow.
+
+### Siegecraft 1.17.0, Legion 2.11.0: point the banks at a folder (2026-11-17; engine tests pass, editor not compiled)
+Generated sounds (Build From Input) did not work, and shipping samples is heavy and rigid, so the banks can now fill themselves from **any folder of your own sounds**; nothing is shipped or copied beyond the session.
+- **FOLDER...** (a button on the SOUNDS page; or drop a folder on its bar): reads every audio file under the folder (up to 1500, an even sample of a bigger library), looks at the first 3 s of each (length, attack, decay, tone, brightness, low end, how steady, number of hits) and at the file and sub-folder names (`Footsteps/gravel_03.wav`, `SwordClash02`), and gives each bank the files that fit it best. A file needs a word in its names or a clear fit to one kind only; an unnamed sound that could be several kinds stays out. Legion's four beds (fire, talk, beasts, air) are chosen one by one.
+- **RESHUFFLE**: other files that fit nearly as well (the same count gives the same picks; works after a reload, the folder is saved with the session).
+- Sounds you loaded by hand are never replaced; an earlier folder pick is replaced or cleared. The status line says how many slots were filled and which banks found nothing. Build From Input still fills what is left empty.
+- Kit (opt-in, nothing else changes): new `SkFolder.h` (plain C++: analysis, scoring, assignment, report; tables in `SiegecraftFolder.h`, `LegionFolder.h`), `SkFolderUI.h` (the bar, a background thread), `sk::render::setMemorySlots` (many slots, one copy), and SkBank clears a slot's folder mark when you load or clear it by hand.
+- Test `Common/Source/SummonerKit/tests/folder_test.cpp` (build once with `-DSGC`, once with `-DLGN`): synthetic sounds, word matching, picks, seeds repeat, locked slots. **The category ranges are first guesses and the analysis is untried on a real library**: expect misfiled sounds, and tell me which banks pick wrong.
+
+### Licence button in the Cantrip and Rite windows (2026-11-17; not compiled)
+The two kit window frames `SkCantrip.h` and `SkRite.h` had no way to enter a licence key (only the wide-Hand frame and the standalones did). Both now show an ENTER KEY button over the top-right corner of the scene or card while the plugin is unlicensed; it opens the same key dialog and hides itself once the key is accepted. Every paid plugin in those two frames bumps PATCH: Aether Changeling Conflux ForgeFire GoblinGate Grindstone Leviathan Leyline Mimic Ono Ouroboros Penrose Reaver Revenant RingSong Sieve SirLongbody Slumber Tongues Undercroft Vessel.
+
+### Bundles (2026-11-17; licence rules only, not compiled)
+New key types (`SkLicense.h`, `tools/keygen.py`): `voice` 201 (Aether, Exorcist, Masquerade, Leyline, Changeling; 69 CAD), `space` 202 (Hollow, Masonry, Pan71, Farcall, Revenant; 79), `creatures` 203 (Beastiary, Lich, Leviathan, Ring-song, Reaver; 75), `sounddesign` 204 (Forge-fire, Grindstone, Slumber, Vessel, Sieve, Conflux; 72), `gameaudio` 205 (Game Audio Extras: Coven, Castbound, Liturgy, Loot, Goblin Gate, Mimic, Sir Longbody, Undercroft; 79), and `everything` (349) means every paid plugin. Paid plugins in no bundle but Everything: Apothecary, Matterize, Upmix, ONO, Ouroboros, Penrose, Tongues. No plugin version changes (only which keys unlock what).
+
+**Interim prices while Masquerade and Ring-song have no build in the zips (2026-11-17):** Voice (4 plugins, 65 CAD apart) **47**, Creatures (4 plugins, 95 CAD apart) **68**, Everything (575 CAD apart) **329**; Space 79, Sound design 72 and Game Audio Extras 79 are unchanged. When the two builds arrive the prices go back to Voice 69 (95 apart), Creatures 75 (105 apart) and Everything 349 (615 apart). The keys do not change: a bundle key already unlocks all its plugins, so early buyers get the missing ones with a free update.
+
+### Ring-song 2.0.0 (Murmur), Leviathan 1.10.0 (back), Behemoth 1.11.0 (after Lowender) (2026-11-17; engines tested offline on synthetic sounds, editors not compiled (no JUCE here), not auditioned)
+- **Ring-song 2.0.0:** the choir is gone; Ring-song now murmurs your phrases back. When you stay quiet for Pause after a phrase (at most 8 s), up to eight whispered echoes of it come back behind you: whispered as they come in (14 bands, each band's envelope driving band-limited noise, no pitch), stretched (grain overlap-add, so the pitch of the breath does not move), some played backwards, each in its own place, in a 4-line stone room. New parameters: Echoes, Stretch, Reverse, Whisper, Room, Tone, Murmur, Pause (Spread, Dry, Output, Ceiling stay); 11 presets; NEW MURMUR re-rolls. **MAJOR: old sessions of Ring-song do not load the same.** `t_rsg.cpp`: murmur silent before the pause ends, at -7.3 dB of the phrase with Murmur -4 dB, a click starts nothing, seeds repeat, every preset finite, worst 256-sample block about 2 ms (the copy of the phrase).
+- **Leviathan 1.10.0:** back from `retired/` as `plugins/alternative/Leviathan` (CMake, workflows, Build All, descriptions, DAW tags), licence product 42 (10 CAD), the engine unchanged (`t_lvt.cpp` passes, 39 presets). The editor is now a Rite like Slumber: a card with a cold silver border, light wavering overhead, bubbles, a sonar ring, whale arcs and the creature as a great eye; eight dials (Submerge, Depth, Whale Song, Creature, Level, Distance, Tail, Sonar), CALL IT / CALL A WHALE / PING, and the rest in two gear pages.
+- **Behemoth 1.11.0:** after Lowender (dual-band subharmonic, gate, drive, output filter, three ranges): the front is now Sub, Deep (the two subharmonics), Drive and a new Low-pass on the added notes only, with a Band choice (Low = half the Range, Mid, High = twice the Range) under the button; Gate, Range, Weight, Octave Up, Grit and Slam moved to the gear. Five new presets (Smooth Bass Reinforcement, Kick Support, Growling Bass, Voice of the Deep, Clean Sub Only). All the old controls and the old sound are unchanged at Low-pass 800 Hz and Band Mid.
+
+### Hallmark 1.1.0: Auto Export (no MEASURE) and the card look of Bell of Silence (2026-11-17; engine tested offline on synthetic assets, editor not compiled (no JUCE here), not auditioned)
+- **Auto Export** (new parameter, default 6 s; Off, 3, 6, 12 s): the sound is held back for the look-ahead (reported as latency, so a render compensates it) while a running measurement of what has been heard so far sets the gain; a shadow limiter and meter at the input find what the limiter will take from the loudness and raise the gain to close the gap (only up, at most 12 dB). A sound shorter than the look-ahead is known whole before its first sample leaves, so each file of a render sets itself; longer sounds settle as they play. It starts afresh when the transport starts (or jumps back), and after the sound has left the delay plus two seconds of silence. Off keeps the manual MEASURE passes with no delay. New `maxLatencySamples`. `t_hlm.cpp`: four synthetic assets land at the aim (-9.07 against -9.0, -8.29, -6.46 against -6.0) or, when peak-limited, at the Peak; the old manual tests set Auto Off.
+- **Editor rewritten as a Rite**: the black card with the worn gold border; one seal (outer ring the loudness with the floor, Mix Target, aim and -16, inner ring the peak, the verdict and numbers in the middle, stamped when sealed), five dials (Mix Target, Push, Auto Export, Squash Alarm, Peak) and one button (MEASURE, or START AFRESH while Auto is on). Not seen: expect layout fixes.
+- To do: render real assets in REAPER (does the render compensate a 6 s latency at the end of each file? does the transport restart reset it between files?) and tune from notes.
+
+### More fixes and features from the listening notes, part 2 (2026-11-17; engines tested offline, JUCE code not compiled, not auditioned)
+- **Hollow 1.7.0 (also `SkRoom.h`):** presets glide much faster (delay glide limit 2 % to 10 %, the delay smoothing 20 ms to 6 ms); Wood, Plaster and Water absorb more, mostly in the highs, so they stop ringing like metal (reverb time of a default plaster room 1.4 s to 0.65 s); ten more rooms (Blacksmith Forge, Inn Common Room, Wizard's Study, Great Hall Feast, Wine Cellar, Armoury, Prison Corridor, Sunken Temple, Watchtower Top, Hay Barn). `hollow_test.cpp` passes (its tail-balance cases now use stone walls, since plaster rings less). Masonry uses only the reflectances, so it is unchanged.
+- **Grindstone 1.8.0:** drag left and right across the middle of the wheel to scrub the Position (300 px is the whole sound, Shift is ten times finer); the ring still turns the flame.
+- **Exorcist 1.3.0:** a CLEAR button under the voice list: forgets what it has heard (counts, take picture, verdict) and the dropped take with its render.
+- **Coven 1.4.0:** FIX ALL, a button beside undo that applies every layer's bounded fixes in every open Coven instance in the project (same process; a new opt-in `setExtraButton` in `SkUI.h` and a live-instance list in `SkProcessor.h`).
+- **Farcall 2.3.0:** the field now sits in front of a "bloom": the bell as a glowing orange flower of 160 fine curved strands around a hot core (after the picture you sent), smaller and dimmer as the Distance grows and darker behind a wall. Not seen: the plate colours are unchanged, so tell me if you want the whole window warmer.
+- **Conflux 1.16.0:** ZOOM IN / ZOOM OUT on the ritual ring (the ring fills the page at full size).
+
+### Fixes and features after the first listening notes (2026-11-17; engines tested offline, JUCE code not compiled, not auditioned)
+- **Aether 1.4.1, Behemoth 1.10.1:** a parameter id clash. The kit already owns the id `lock` (Lock Randomness), and Aether's Keep Formants and Behemoth's Level Lock used it too, so clicking Keep Formants flipped the kit's lock and froze pitch and formant until a reload. Renamed to `keepFormants` and `levelLock` (saved sessions of these two lose that one setting).
+- **Bell of Silence 1.2.0:** the Toll button is gone; clicking the bell now does the same as Silence. Five more presets (16 in all). The title now shrinks to clear the preset chip (kit, `SkRite.h`: every Rite with a long title).
+- **Bonecrawl 1.10.1:** the CANTRIP ribbon sits beside "AUDIO SUMMONER" so it no longer runs into the preset name.
+- **Revenant 1.5.1:** the bottom row no longer overlaps the drag chip (the kit now narrows the buttons when there is no room; Mode and Swell Only moved to the settings drawer as buttons; the chip reads DRAG THE RENDER) and the centre text clears the time marker.
+- **Sieve 1.8.1:** the Heat bar under the big button had no left border (kit `SkCantrip.h`: a bar without a label keeps its border inside).
+- **Vessel 1.8.0:** Storm now adds as well as removes: a rising tide everywhere and a pour into whatever stands out, and it eases a negative Amount instead of deepening it. Offline: the 127 old level failures of `t_vsl.cpp` are unchanged; the boost cap still holds (25.9 dB).
+- **Changeling 1.8.0:** ten more presets for creatures and vocals (Growl Variations, Monster Roars, Creature Snarls, Hiss and Screech, Zombie Moans, Pain Grunts, Efforts and Breaths, Crowd Shouts, Laugh and Giggle, Vocal Chops).
+- **Forge-fire 1.4.0:** Solo Part (the SOLO button solos the part you are looking at, after its effect, and follows NEXT PART; the stem export ignores it) and 20 more presets (70 in all).
+
+### Licensing: 35 plugins become paid products (2026-11-17; offline keys, not built or tested with JUCE)
+Every plugin below bumps MINOR and gets its own licence product id (`SkLicense.h`; `tools/keygen.py` knows the names), so a key for one plugin unlocks only that plugin (an `everything` key unlocks all; the `bundle` key still covers Beastiary..Hearth). Unlicensed copies work fully but go silent for 5 s in every 50 s, with an "enter key" button. Kit plugins: `Traits::product`. Non-kit plugins (Apothecary, Hollow, Masonry, Matterize, Pan71) use the new `sk::lic::Gate` in `SkLicense.h` (`processBlock` now calls `processInner`, then the gate) and an ENTER LICENSE KEY button beside undo/redo (position not seen). Prices (CAD): Aether 25, Apothecary 30, Beastiary 35, Castbound 20, Changeling 5, Conflux 40, Coven 40, Exorcist 25, Farcall 10, Forge-fire 15, Goblin Gate 5, Grindstone 10, Hollow 40, Leyline 10, Lich 40, Liturgy 20, Loot 10, Masonry 35, Masquerade 30, Matterize 20, Mimic 5, ONO 5, Ouroboros 10, Pan71 20, Penrose 5, Reaver 10, Revenant 10, Ring-song 10, Sieve 10, Sir Longbody 5, Slumber 15, Tongues 5, Undercroft 5, Upmix 15, Vessel 10. Free: Behemoth, Bell of Silence, Bonecrawl, Bramble, Congregation, Corruption, DownmixCheck, Gauntlet, Gnomicide, Loudmark. Leviathan (10) is retired, so it has no key.
+- Plugins: Aether 1.4.0, Apothecary 1.2.0, Beastiary 1.12.0, Castbound 1.11.0, Changeling 1.7.0, Conflux 1.15.0, Coven 1.3.0, Exorcist 1.2.0, Farcall 2.2.0, ForgeFire 1.3.0, GoblinGate 1.7.0, Grindstone 1.7.0, Hollow 1.6.0, Leyline 1.2.0, Lich 1.16.0, Liturgy 1.8.0, Loot 1.10.0, Masonry 1.9.0, Masquerade 1.4.0, Matterize 1.4.0, Mimic 1.10.0, Ono 1.7.0, Ouroboros 1.9.0, Pan71 1.4.0, Penrose 1.6.0, Reaver 1.3.0, Revenant 1.5.0, RingSong 1.2.0, Sieve 1.8.0, SirLongbody 1.8.0, Slumber 0.4.0, Tongues 1.7.0, Undercroft 1.7.0, Upmix71 1.5.0, Vessel 1.7.0
+
+### Channel layouts: quad, 5.0 and LFE-only, in every plugin that takes a bus (2026-11-17; engines tested offline, JUCE code not compiled (no JUCE here))
+A 4-channel track is usually quad (L R Ls Rs), but the kit refused it, so a host routed it into a 5.1 plugin and it was read as L R C LFE (the 4th channel dropped as an LFE, a centre invented). Layouts are now placed by channel type. Supported: LFE only, mono, stereo, quad, 5.0, 5.1, 7.1. Every plugin below bumps MINOR; mono, stereo, 5.1 and 7.1 behave as before.
+- **Kit** (`SkProcessor.h`, all kit plugins except the instrument Conjure): quad, 5.0 and an LFE-only track are accepted with input = output. Engines render them as 5.1: quad folds the centre into L and R and drops the LFE, 5.0 drops the LFE, an LFE-only track is a mono track (output = the L R mix). Engines with `processMulti` get quad and 5.0 as 5.1 with the empty slots empty, and, if they have `setLayoutMask (mask)`, which slots exist (new `SkLayout.h`: `sk::Layout`). One-channel buffers are processed. Hallmark keeps its own exact `kAllLayouts` path.
+- **Exorcist, Herald, Masquerade, Coven** (per-channel engines, `setLayoutMask`): detectors average over the channels that exist (the empty centre and LFE of a quad no longer dilute them), Herald and Masquerade lead with the centre only when there is one (quad uses the mean) and Masquerade's take goes to the front pair in a quad. Fix: Herald read past its two K-weighting filters when it had more than two channels and no centre (a quad crashed it). Test: `plugins/alternative/layouts_test.cpp` (all six layouts: every present slot has signal, absent slots are silent, a quad is processed like a stereo pair).
+- **Loudmark, Apothecary**: quad and 5.0 are 5.1 with the empty slots silent (LFE weight 0, surrounds x1.41 stay right), LFE-only is one channel.
+- **Warband**: same layout rules as the kit (it has its own copy of the processor).
+- **Masonry, Hollow, Pan71**: a quad output (`SkOutStage.h`: centre folded into L R, no LFE, sides and rears share the surrounds). Test: `outstage_test.cpp`.
+- **Not changed, by design**: Matterize (mono and stereo), Upmix71 (any input, uses its first two channels; outputs 7.1, 5.1 or stereo), DownmixCheck and QuickSolo71 (7.1 tools), Conjure (instrument).
+- **Still true for the stereo effects** (Leyline, Sieve, Behemoth, Corruption and so on): they process a stereo fold of the input and write the front pair, as they always did on 5.1 and 7.1; the other channels are silent. A quad or 5.0 track goes through the same way.
+
+### Hallmark 1.0.1: the host's real layouts (2026-11-17; engine tested offline, kit code not compiled (no JUCE here))
+- Channels are placed by type, not by position: **LFE only, mono, stereo, quad (L R Ls Rs), 5.0, 5.1 and 7.1** (input = output). A quad track was read as L R C LFE (its 4th channel dropped from the loudness and the centre invented); now Ls Rs count at x1.41, an LFE-only track is measured as it is, and with other channels the LFE is left out of the loudness. Output goes only to the slots the layout has.
+- Kit (opt-in, nothing else changes): a Traits `kAllLayouts = true` (with `processMulti`) switches `SkProcessor` to those layouts (`isBusesLayoutSupported` input = output, `updateLayout` maps channels by `AudioChannelSet` type, a one-channel buffer is processed) and calls the optional `Dsp::setLayoutMask (mask)` (kit slots L R C LFE Ls Rs Lsr Rsr = bits 0 to 7). Other plugins keep mono / stereo / 5.1 / 7.1 as before; they still read a 4-channel track as L R C LFE until each opts in (an engine with its own surround assumptions needs a look first).
+- `t_hlm.cpp`: every layout measures, holds the Peak and its own meter agrees with an independent one; quad's Ls Rs read 3.8 dB over stereo (not dropped as an LFE); a quad writes only L R Ls Rs.
+
+### Hallmark 1.0.0: new export guard for the master bus, a cantrip (2026-11-17; engine tested offline, editor not compiled (no JUCE here), not built or auditioned)
+- New, group `cantrips` (`plugins/cantrips/Hallmark`, VST3 categories Dynamics, Tools, code `Hlmk`; free; docs in `docs/CANTRIPS.md`): put it last on the master so every designer exports to the same standard. Mix Target (the sound's Momentary Max in the game mix), Push, Peak (-1 dBFS), Squash Alarm, Hear Original. MEASURE, play the asset once (the pass ends when the transport stops), then once or twice more: the gain brings the sound to the Peak and, through a look-ahead limiter, up to the floor `max (Mix + 3 LU, -16 MM)` if the Peak alone leaves it under; the verdict (SEALED / TOO QUIET / SQUASHED / PLAY AGAIN) is of the real output (BS.1770 Momentary Max, sample peak, PSR = peak - MM). Warns when the host is not at 96 kHz. 1, 2, 6 and 8 channels. The measurement is saved with the session. 5 parameters, 8 presets.
+- Offline (`plugins/cantrips/Hallmark/tests/t_hlm.cpp`, noise bursts and sines only): meter reads a -23 dBFS stereo sine at -23.0 LUFS and mono 3.01 dB under; LFE-only reads silence; a peaky explosion lands at peak -1.00, MM -9.2 (floor -9.0, PSR 8.3) at 44.1, 48 and 96 kHz in 4 passes; dense and quiet assets are only lifted to the Peak; a floor that cannot be reached without crushing is reported TOO QUIET; the plugin's own Momentary Max agrees with an independent meter within 0.15 dB; the output never passes the Peak (every preset and extremes at three sample rates, silence, DC and a full-scale square are finite); Hear Original is the input delayed bit for bit; a saved measurement restores to the same gain and verdict; repeats identical; 6.6 % of a core at 8 channels and 96 kHz (the kit limiter's window; stereo is about a quarter of that). This cannot show how it sounds on real assets (whether the limiter's work is audible at the floor), nor how REAPER feeds it a render: audition and send notes.
+
+### Slumber 0.2.0: the editor and the build lines (2026-11-17; editor not compiled (no JUCE here), not built or auditioned)
+- A Rite window (`SlumberEditor.h/.cpp`, `SlumberArt.h`, `SlumberProcessor.h/.cpp`, `plugin.cmake`) on `SkRite.h` and the opt-in `SkCard.h`: an old black card with a worn red border; a curled sleeper in red stipple under 16 eyes that open from the head backward as the bed grows (Drone, Loop, Echo, Fog and the output level), pupils that widen with the level, a slow blink, Freeze opens them all; the title and line in a mono face, a four-point star that glows with Freeze. Eight dials clockwise from just right of the top (Drone, Pitch, Loop, Speed, Tone, Echo, Fog, Mix); buttons FREEZE, LOOP REC, CLEAR LOOP; double-click the card for Freeze, wheel for Mix; the gear has two pages (the echo and the filter, resonator, Drift, loop routing, Output). Eye count and sizes are guesses: send a screenshot.
+- Wired in: `CMakeLists.txt`, `build-alternative.yml`, `build-all.yml`, `python3 tools/gen-build-sets.py` (Set 3 is now 16, 56 plugins in all), `descriptions.cmake`, `docs/DAW_SETUP.md` (VST3 categories Delay, Reverb). No kit change. Engine unchanged.
+
+### Slumber 0.1.0: the engine, nothing else (2026-11-17; tested offline, no editor, not wired into CMake or the workflows, not built or auditioned)
+- New, group `alternative`, an effect only: an ambience bed from any sound (docs `docs/SLUMBER.md`, plan from the Oneiroi + Sealegs idea, written fresh). `Source/SlumberDsp.h` and `SlumberParams.h` (28 parameters, 12 presets): Drone (sine + two saws), a 5 s stereo looper (speed -2..2, record the input or the output), a filter (Sweep, LP, HP, BP, comb), a tuned-string resonator, an echo (Tape, BBD, Digital; Ping-Pong, Dual, Wide; six wobble shapes; drive, noise, HP, LP), Freeze (echo and fog held), Fog (kit `Fdn8`), Drift, Mix. Latency 0.
+- `tests/t_slumber.cpp` (synthetic buzz, noise and tones only): every preset on every model, and every spread x filter x wobble, is finite and under 1.0 (worst preset peak 0.85); Mix 0 is the input exactly; silence in gives silence out and a phrase's tail drains; the drone follows Pitch within 4 %; Freeze holds the tail within 3 dB over 16 s and releasing lets it drain; the loop repeats, plays backwards, stops at Speed 0 and has no clicks; seeds repeat; 30 random parameter sets at 44.1, 48 and 96 kHz are finite; automating Tone, Time and Pitch does not click; about 1.2 % of a core. This cannot show how the Tape, BBD and Digital models, the drone or the resonator sound: every level is a guess until you listen.
 
 ### Forge-fire 1.1.0: Saturate, Squash and Pitch Drop, and a stem export (2026-11-17; engine tested offline, editor not compiled, not built or auditioned)
 - **Three new effects** for any of the six slots (the old Tune, Ring, Bright and Material are now generic knobs A, B, C and Type, named by the slot's effect; the parameter table changed, so 1.0.0 sessions do not carry over (nothing had shipped)):
@@ -115,6 +207,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Bell of Silence** (`plugins/cantrips3/BellOfSilence`, free, Cantrips III, docs in `CANTRIPS.md`): an effect for foley and game audio. **The wearer**: sharp sounds (footsteps, buckles, cloth, steel) are pulled down by **Hush** before they are heard (2 ms look-ahead; **Wearer** sets how readily a sound counts as sharp; **Radius** how far down the spectrum it reaches, 3 kHz down to the whole sound; **Absorb** how long it holds so the body goes too; **Muffle** leaves a dull felted remnant instead of dead air). Steady sound is untouched. **The bell**: **Silence** (switch, SILENCE button, double-click the card, automatable) closes the silence over everything over **Close Time** with a muffled toll (**Bell**, **Toll** pitch) and opens it again with a softer one; TOLL, or a click on the bell, strikes it by hand. 11 presets.
 - Look: an old black card with a worn gold border, a hand and bell in verdigris stipple taken from a reference picture (the bell swings when it tolls; rings of sound come in and are pulled into the bell while it swallows; the dark closes in with Silence). Editor syntax-unchecked (no JUCE here): expect a few compile errors on the first build.
 - Offline (`tests/t_bos.cpp`, synthetic noise-burst footsteps, clinks and a pad only): footsteps -10 dB and clinks -11 dB at the peak with the defaults (the onset before the gain arrives; the body is down about 16 dB); a steady pad changes 0.00 dB; Hush 0 and Wearer 0 are the input delayed bit for bit (latency 168 samples at 48 kHz: 2 ms + 1.5 ms limiter); Silence closes over a pad to under -100 dB in 1 s and reopens to the same level; the bell peaks near -8 dBFS at Bell 100 % with a soft strike and dies away within 5 s; every preset at 44.1, 48 and 96 kHz is finite, under 1.0 and repeatable; about 1.7 % of a core. This cannot show how it sounds on real foley (real footsteps are not noise bursts): audition it and send notes.
+
+### Aether 1.2.0: cleaner shifting, Voice and PSOLA modes, Body, Formant Tracking, Low Detail (2026-11-17; engine tested offline on synthetic signals, editor not compiled, not built or auditioned)
+- Fixes that change the default sound (Spectral mode): every region now moves by its exact fractional number of bins (zero-phase frames, 6-point interpolation, the interpolator's level loss undone) instead of a whole number, so a partial no longer wobbles in level with its position between bins; peaks are judged against sidelobes only beyond the main lobe (2-4 bins, 28 dB), so a weak harmonic next to a loud one is kept; on a hit every region is turned by the phase slope that keeps the hit at its own time; regions that land on each other add (pitch down) instead of the louder bin winning; Stereo Link uses L - R while the channels are out of phase (an anti-phase pair came out silent); no peak search above the Tonality Limit; 0 st is now the delayed input bit for bit (it was -136 dB). Also fixed: Weight and Punch were never passed to the engine (1.1.0 ignored them), so their defaults (50 / 40 %) now act when pitching down.
+- Four new parameters at the end of the table, defaults keep the Spectral sound: **Mode** (Spectral; Voice: a YIN pitch tracker with a confidence gate and octave protection locks a single voice's harmonics to n f0 ratio with their own phases, falling back to Spectral frame by frame; PSOLA: pitch-synchronous grains for one voice, marks on the waveform peaks, unvoiced sound passes through, 33.5 ms at any Quality), **Body** (0 %: the gaps pitching up leaves between harmonics are filled from the residual noise read at the stretched position), **Formant Tracking** (off: the formant envelope's detail follows the tracked pitch, rests on the harmonic peaks, +-30 dB smoothed), **Low Detail** (off: partials below 1 kHz go to a second STFT twice as long; latency doubles). Five presets (23 in all): Voice Up (Locked), Voice Down (Grains), Singer Up (Grains), Bass Octave Down, Airy Fifth Up. Latency per mode in `docs/AETHER.md`. No allocation after prepare (1.1.0 re-allocated its tables when Quality changed).
+- Editor (syntax not checked, no JUCE here): a MODE button on the bottom row cycles Spectral / Voice / PSOLA; Mode, Body, Formant tracking and Low detail are rows in the settings; the status line shows the mode, the latency and the tracked voice pitch; the About text and the website manual describe the modes.
+- Offline before / after (`tests/t_quality.cpp`, Balanced unless said; synthetic signals only, they cannot show that a real voice or a real DAW session sounds better): sine level error over 8 fractional bin positions 2.6 dB -> 0.01 dB, hop-rate sidebands -45 -> -54 dB (Ultra -83 -> -89); 110 Hz harmonic tone (1/n, formants) mean harmonic error 0.5-1.6 dB -> 0.0 dB, RMS change up to -1.4 dB -> within 0.1 dB; click train peak 0.15-0.18 -> 0.20-0.74 (of 0.8), energy within 1 ms of the peak 35-68 % -> 58-79 %; anti-phase L/R with Link -146 dB (silent) -> 0.0 dB; 3-note chord G3 B3 D4 (partials 2 bins apart at Balanced): 50-82 % of the energy within 10 Hz of the targets -> 47-78 % (mixed: better at -12, worse at +7 / +12; pitch error 15-67 -> 13-72 cents), and 99.8 % with Low Detail, as at Ultra; Body 100 % brings the valleys between harmonics from 16-49 dB under the input's to within 2.4 dB (no ghosts on a clean tone, -68 dB); Formant Tracking at 250 Hz with Keep Formants: harmonic ripple about the true envelope 10.0 / 9.4 / 14.1 dB -> 2.5 / 3.6 / 3.6 dB at +7 / -5 / -12 st (but 1.1 -> 4.2 dB at +12, where the old envelope happened to sit on the harmonics); tracker within 0.5 % on 82-800 Hz voices, with or without the fundamental, noise unvoiced; PSOLA lands on pitch, unvoiced noise passes at -145 dB. CPU (one core, -O2): Spectral 3-6 %, Voice 4-7 %, Low Detail up to 13 %, PSOLA 1 %. Voice and Spectral measure the same on these tones (they are already easy to track): whether Voice is steadier on a real singer needs a listen.
+
+### Revenant 1.3.0: the Aether 1.2.0 engine fixes (2026-11-17; tested offline)
+- Revenant pitches its swell source with Aether's engine (Spectral mode, Live quality), so it picks up 1.2.0's fixes: fractional-bin placement (no level wobble), sidelobe-safe peak picking, hits kept at their time, colliding regions add. The swell sounds a little cleaner; nothing else changes. `tests/t_revenant.cpp` passes.
 
 ### Leviathan and Thalassa retired; Plumb renamed Leyline (2026-11-16)
 - Leviathan (1.9.3) and Thalassa (1.1.0) moved to `retired/` (never built from there; out of CMake, every workflow, names, descriptions, DAW tags and the build sets, now 53 plugins). Nothing includes their engines. Leviathan's website cover, manual and screenshot were removed; its `website.json` is kept in `retired/Leviathan`. Plumb, written earlier today and never built, is now **Leyline** (same 1.0.0).

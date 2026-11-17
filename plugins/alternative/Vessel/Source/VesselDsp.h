@@ -94,7 +94,10 @@ namespace vsl
             const double S = prm[pStorm] * 0.01; storm = S;
             // Remove / Add (1.5): -1 removes (tame, hush, a little squash), +1 adds (emphasize, lift, loudness, air); 0 changes nothing
             const double K = prm[pTake] * 0.01, kr = K < 0.0 ? -K : 0.0, ka = K > 0.0 ? K : 0.0;
-            amount = clampd ((prm[pAmount] + 85.0 * K) * 0.01 * (1.0 + 1.5 * S), -1.0, 1.0);
+            {   // Storm (1.6): it pushes, it does not only drain. More Storm strengthens a positive Amount and eases a negative one (the rest is the pour below)
+                const double base = (prm[pAmount] + 85.0 * K) * 0.01;
+                amount = clampd (base > 0.0 ? base * (1.0 + 1.5 * S) : base * (1.0 - 0.5 * S), -1.0, 1.0);
+            }
             focus = prm[pFocus] * 0.01; thr = prm[pThreshold];
             range = prm[pRange] + 6.0 * S;
             const double sp = prm[pSpeed] * 0.01; speed = sp + (1.0 - sp) * 0.5 * S;
@@ -436,6 +439,8 @@ namespace vsl
             for (int i = 0; i < kN; ++i)
             {
                 inflow[i] = amount * hotCell[i] * r * (0.45 + 0.6 * focus) * 1.4;   // (1.1: pours harder, so the water follows the sound)
+                // (1.6) Storm adds water: a rising tide everywhere and a pour into whatever stands out, whatever the sign of Amount
+                inflow[i] += storm * r * (0.025 + 0.4 * std::abs (hotCell[i]) * (0.45 + 0.6 * focus) * 1.4);
                 u[i] += storm * 0.0012 * fluxCell[i];                       // Storm: the sound's changes whip up waves
             }
             for (int s = 0; s < 3; ++s)

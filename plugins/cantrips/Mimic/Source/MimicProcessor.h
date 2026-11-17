@@ -8,6 +8,7 @@ struct MimicTraits
     using Dsp  = mmc::Dsp;
     using View = mmc::Dsp::View;
     static constexpr int kNumParams = mmc::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::mimic;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = mmc::pCeiling;
     static const sk::ParamInfo* params() { return mmc::kParams; }

@@ -2,7 +2,7 @@
 
 *Every footstep, shot and click a little different, so repeated sounds stop sounding like a machine.*
 
-**14** presets · **3** modes · **0–24 ms** look-ahead · **Free** no key needed
+**24** presets · **3** modes · **0–24 ms** look-ahead · **Key** one-time, works offline
 
 ## What it is
 
@@ -25,7 +25,7 @@ Changeling is a repetition killer for game audio. It listens for hits in a track
 
 ## Good to know
 
-- Free, no key needed. 14 factory presets.
+- One-time key, works offline. 14 factory presets.
 - Hit N uses Seed + N, so renders repeat. RESET ROLLS restarts the count.
 - Look-ahead (Off to 24 ms) is reported to the host as latency.
 - Asks the host for a 0.8 second tail.

@@ -15,8 +15,8 @@
    "presets"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Pan 7.1 (cover shown, no screenshot yet)",
@@ -283,6 +283,12 @@
     "CPU use is light. Every control can be automated.",
     "The project saves all settings, the window state and the current preset. Pan 7.1 is free and needs no licence key."
    ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Pan71 is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.4.0."
+   ]
   }
  ],
  "readme": {
@@ -299,7 +305,7 @@
    "Switch on Headphone Preview if you have no 7.1 monitoring."
   ],
   "notes": [
-   "Free, zero latency.",
+   "Zero latency.",
    "14 factory presets, six motion modes, optional tempo sync.",
    "Output order is L R C LFE Lb Rb Ls Rs.",
    "Turn Headphone Preview off before rendering."

@@ -40,12 +40,11 @@ namespace
     }
 
     const char* const kAbout =
-        "Ring-song grows a whispering choir out of your own voice, in a tongue nobody speaks. It does not follow your pitch: it listens only to the shape of your sound, in time and across the spectrum, and each voice repeats that shape in its own way.\n\n"
-        "The choir: Chorus is how many voices (one to eight). Each is breath, and with Chant up it also hums a steady low note of its own (fifths and octaves of Pitch). "
-        "Tongue bends and smears the vowels so it stops being your words; Stagger makes each voice repeat you a little late; Swell makes them linger after you stop. "
-        "Choir is their level, Duck steps them back while you speak, Spread is how wide they stand, Dry is your own voice.\n\n"
-        "NEW CHOIR picks a different set of voices (the delays, bends, pans and notes); Lock Randomness keeps them.\n\n"
-        "On the card: the figure's face is a hollow with two lights in it. Each voice is a curl of dots drifting out of the hood on the side it stands.";
+        "Ring-song murmurs your words back. When you finish a phrase (you stay quiet for Pause), whispered echoes of it come back behind you, slower, some of them backwards, in a stone room. It does not follow your pitch: it keeps only the shape of your words, in breath.\n\n"
+        "Echoes is how many come back (one to eight). Stretch is how much slower each one is than you. Reverse is how many are played backwards. Whisper is how much of each is breath instead of voice. "
+        "Room is how long they ring, Tone how dark or bright they are, Murmur their level. Spread is how wide they stand, Dry is your own voice.\n\n"
+        "NEW MURMUR picks a different set of echoes (their stretch, order, start and place); Lock Randomness keeps them.\n\n"
+        "On the card: the figure's face is a hollow with two lights in it. Each echo is a curl of dots drifting out of the hood on the side it stands.";
 }
 
 juce::AudioProcessorEditor* RingSongTraits::createEditor (sk::SkProcessorBase& p)
@@ -158,7 +157,7 @@ void RingSongStage::build()
 
 void RingSongStage::stageWheel (juce::Point<float>, const juce::MouseWheelDetails& w)
 {
-    setParam (pChoir, param (pChoir) + w.deltaY * 12.0f);
+    setParam (pMurmur, param (pMurmur) + w.deltaY * 12.0f);
 }
 
 void RingSongStage::update (float)
@@ -226,11 +225,11 @@ RingSongEditor::RingSongEditor (RingSongProcessor& p)
     setStage (stage);
 
     static const struct { int param; const char* label; } dials[8] = {
-        { pChorus, "Chorus" }, { pChant, "Chant" }, { pPitch, "Pitch" }, { pTongue, "Tongue" },
-        { pSwell, "Swell" }, { pStagger, "Stagger" }, { pChoir, "Choir" }, { pDuck, "Duck" } };
+        { pEchoes, "Echoes" }, { pStretch, "Stretch" }, { pReverse, "Reverse" }, { pWhisper, "Whisper" },
+        { pRoom, "Room" }, { pTone, "Tone" }, { pMurmur, "Murmur" }, { pPause, "Pause" } };
     for (int i = 0; i < 8; ++i) nodes8[(size_t) i] = node (dials[i].param, dials[i].label, 45.0f * (float) i);
 
-    button ("NEW CHOIR", [this] { typed.reroll(); })->setTooltip ("A different set of voices: their delays, bends, places and notes. Lock Randomness keeps the choir you have.");
+    button ("NEW MURMUR", [this] { typed.reroll(); })->setTooltip ("A different set of echoes: their stretch, order, start and place. Lock Randomness keeps the ones you have.");
 
     setting (pSpread, "Spread");
     setting (pDry, "Dry");
@@ -243,7 +242,7 @@ void RingSongEditor::tick()
 {
     if (stage.haveView)
     {
-        nodes8[6]->lit = stage.view.choir;   // Choir glows with the choir
+        nodes8[6]->lit = stage.view.choir;   // Murmur glows with the murmur
         nodes8[6]->repaint();
     }
 }
@@ -252,6 +251,6 @@ void RingSongEditor::status (juce::String& s)
 {
     if (! stage.haveView) { s = "Put it on a voice and speak, or just listen"; return; }
     const auto& v = stage.view;
-    if (v.choir > 0.03f) { s = juce::String (v.voices) + (v.voices == 1 ? " voice whispering" : " voices whispering"); return; }
+    if (v.choir > 0.03f) { s = juce::String (v.voices) + (v.voices == 1 ? " echo whispering" : " echoes whispering"); return; }
     s = "Listening";
 }

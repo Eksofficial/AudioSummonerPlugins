@@ -8,6 +8,7 @@ struct TonguesTraits
     using Dsp  = tng::Dsp;
     using View = tng::Dsp::View;
     static constexpr int kNumParams = tng::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::tongues;
     static constexpr bool hasMemory = true;   // your speech and the takes are saved with the session
     static constexpr int kCeilingParam = tng::pCeiling;
     static const sk::ParamInfo* params() { return tng::kParams; }

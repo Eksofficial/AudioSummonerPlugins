@@ -37,7 +37,7 @@ namespace
 
     const char* const kAbout =
         "Grindstone lets you walk through a sound with your hand. ARM INPUT and play something (or drop a file on the ring), and the sound is drawn round the ring "
-        "with a flame on it: that is the playhead. Drag round the ring (or automate Position) and the tiny slice under the flame keeps playing, so you can go "
+        "with a flame on it: that is the playhead. Drag round the ring, or left and right across the middle (or automate Position) and the tiny slice under the flame keeps playing, so you can go "
         "through the sound slowly, quickly, backwards, or stand still on one instant of it. Move at exactly the sound's own speed and you hear it as it was recorded.\n\n"
         "Slice is how big that slice is (small is gritty, large is soft). Pitch shifts the slice, independent of how fast you move. Glide is how smoothly the flame follows "
         "you. Run is a motor: the playhead moves by itself from Position at Speed (100% is the sound at its own speed), and turning it off returns to Position.\n\n"
@@ -245,14 +245,25 @@ void GrindstoneStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
         dragging = true;
         lastAng = angleOf (p);
         accum = param (pPos);
+        hubDrag = std::hypot (p.x - c.x, p.y - c.y) < 80.0f;   // the middle scrubs straight left and right; the ring turns the flame
+        hubX = p.x;
         dragBegin (pPos);
     }
 }
 
 // the flame follows your hand round the ring; going round further than the ends stops at the ends
-void GrindstoneStage::stageDrag (juce::Point<float> p, const juce::MouseEvent&)
+void GrindstoneStage::stageDrag (juce::Point<float> p, const juce::MouseEvent& e)
 {
     if (! dragging) return;
+    if (hubDrag)
+    {
+        // 300 px across the middle is the whole sound; Shift is ten times finer
+        const float per = e.mods.isShiftDown() ? 3000.0f : 300.0f;
+        accum = juce::jlimit (0.0f, 100.0f, accum + (p.x - hubX) / per * 100.0f);
+        hubX = p.x;
+        dragSet (accum);
+        return;
+    }
     const float a = angleOf (p);
     float d = a - lastAng;
     while (d > kPi) d -= kTwoPi;

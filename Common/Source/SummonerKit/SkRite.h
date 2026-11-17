@@ -664,6 +664,16 @@ namespace sk::rite
             addAndMakeVisible (help);
             gear.setTooltip ("Output, ceiling and listening settings");
             help.setTooltip ("What this rite does");
+            licenseButton.onClick = [this]
+            {
+                sk::lic::showDialog (*this, juce::String (proc.getName()),
+                                     [this] (const juce::String& k) { return proc.activateLicense (k); },
+                                     [this] { licenseButton.setVisible (false); });
+            };
+            licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
+            proc.recheckLicense();
+            addChildComponent (licenseButton);
+            licenseButton.setVisible (! proc.licensed.load());
             gear.onClick = [this] { drawer.setVisible (! drawer.isVisible()); about.setVisible (false); if (drawer.isVisible()) drawer.toFront (false); };
             help.onClick = [this] { about.setVisible (! about.isVisible()); drawer.setVisible (false); if (about.isVisible()) about.toFront (false); };
             addChildComponent (drawer);
@@ -729,11 +739,17 @@ namespace sk::rite
             chip.setBounds (kW - 18 - 28 - 6 - 28 - 8 - 172, 14, 172, 28);
             gear.setBounds (kW - 18 - 28 - 6 - 28, 14, 28, 28);
             help.setBounds (kW - 18 - 28, 14, 28, 28);
+            licenseButton.setBounds (stageRect.getRight() - 128, stageRect.getY() + 6, 122, 20);   // over the card's top-right corner, only while unlicensed
+            licenseButton.toFront (false);
             if (stage != nullptr) stage->setBounds (stageRect);
             drawer.setBounds (stageRect);
             about.setBounds (stageRect);
+            // the buttons keep clear of the drag chip: narrower when there is not room for 150 each
+            const int nb = (int) buttons.size();
+            const int room = (dragSet != nullptr ? kW - 18 - 214 - 10 : kW - 18) - 18;
+            const int bw = nb > 0 ? juce::jlimit (60, 150, (room - 8 * (nb - 1)) / nb) : 150;
             int x = 18;
-            for (auto& b : buttons) { b->setBounds (x, 500, 150, 36); x += 158; }
+            for (auto& b : buttons) { b->setBounds (x, 500, bw, 36); x += bw + 8; }
             if (dragSet != nullptr) dragSet->setBounds (kW - 18 - 214, 500, 214, 36);
         }
 
@@ -782,8 +798,16 @@ namespace sk::rite
                 brand::mark (brand::versionTag, vr);
             }
             g.setColour (P.ink);
-            g.setFont (cinzel (22.0f).withExtraKerningFactor (0.12f));
-            g.drawText (spec.title.toUpperCase(), 64, 24, 250, 26, juce::Justification::centredLeft, false);
+            {
+                // shrink a long title until it clears the preset chip
+                const auto ttl = spec.title.toUpperCase();
+                const float room = (float) juce::jmax (120, chip.getX() - 64 - 10);
+                float fs = 22.0f;
+                auto f = cinzel (fs).withExtraKerningFactor (0.12f);
+                while (fs > 13.0f && f.getStringWidthFloat (ttl) > room) { fs -= 0.5f; f = cinzel (fs).withExtraKerningFactor (0.12f); }
+                g.setFont (f);
+                g.drawText (ttl, 64, 24, (int) room, 26, juce::Justification::centredLeft, false);
+            }
 
             // the status line and the footer
             juce::String st;
@@ -922,6 +946,7 @@ namespace sk::rite
         Chip chip;
         brand::Hook brandHook { *this };
         Glyph gear { Glyph::gear }, help { Glyph::help };
+        juce::TextButton licenseButton { "ENTER KEY" };   // shown only while the plugin is unlicensed
         juce::TooltipWindow tips;
         Stage* stage = nullptr;
         DragSet* dragSet = nullptr;

@@ -8,6 +8,7 @@ struct CastboundTraits
     using Dsp  = cbd::Dsp;
     using View = cbd::Dsp::View;
     static constexpr int kNumParams = cbd::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::castbound;
     static constexpr bool hasMemory = true;   // your sound is saved with the session
     static constexpr int kCeilingParam = cbd::pCeiling;
     static const sk::ParamInfo* params() { return cbd::kParams; }

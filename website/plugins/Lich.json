@@ -15,8 +15,8 @@
    "presets, Init included"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Lich, the grand Hand: creature list, skull plate, twelve-module chain and the Spell card",
@@ -68,179 +68,282 @@
    "table": {
     "cols": [
      "Control",
-     "Range (default)",
+     "Range",
      "What it does"
     ],
     "rows": [
      [
-      "Plate · The skull",
-      "drag; double-click resets",
-      "Up and down set Pitch, sideways sets Rot. Its jaw moves with your voice."
+      "Creature",
+      "Ghoul / Wraith / Lich / Banshee / Revenant / Demon / Dragon / Orc / Goblin / Insectoid / Eldritch / Construct",
+      "What you become. Each one has its own throat, growl, voices of the dead and decay; the new ones have their own tricks (a dragon's roar, an insect's buzz, the Eldritch's many mouths, the Construct's dead monotone)."
      ],
      [
-      "The Voice · Pitch",
-      "−24 to +12 st (−5)",
-      "Transposes the voice. The throat moves with it."
+      "Pitch",
+      "-24–12 st",
+      "Transposes the voice (the throat moves with it). The pitch is tracked, so the shift stays clean."
      ],
      [
-      "The Voice · Throat",
-      "−12 to +12 st (−3)",
-      "Size of the throat alone: down is bigger, up is smaller."
+      "Throat",
+      "-12–12 st",
+      "Size of the throat on its own: down for a bigger creature, up for a smaller one. The voice's own shape is moved (not just filtered), so big creatures sound big without sounding slowed down."
      ],
      [
-      "The Voice · Ribcage, Rasp",
-      "0–100 % (35, 15)",
-      "A hollow chest the voice rings in, and grit in the throat."
+      "Ribcage",
+      "0–100 %",
+      "A hollow chest the voice rings inside."
      ],
      [
-      "The Rot · Rot",
-      "0–100 % (6)",
-      "Decay: wow and flutter, dropouts, lost bits and a darker, broken voice."
+      "Rasp",
+      "0–100 %",
+      "Grit and drive in the throat."
      ],
      [
-      "The Rot · The Dead",
-      "0–100 % (30)",
-      "Four detuned echoes of you around the room."
+      "The Dead",
+      "0–100 %",
+      "The voices of the dead, echoing you around the room."
      ],
      [
-      "The Rot · Rot Over Time, RESTORE",
-      "Off, Slow, Fast (Off) · button",
-      "Rot creeps in while you play. RESTORE brings it back."
+      "Rot",
+      "0–100 %",
+      "Decay: wow and flutter, dropouts, lost bits, a darker, broken voice."
      ],
      [
-      "The Output · Mix",
-      "0–100 % (100)",
+      "Rot Over Time",
+      "Off / Slow / Fast",
+      "Rot creeps in by itself while you play (Restore brings it back). Off: Rot stays where you set it."
+     ],
+     [
+      "Width",
+      "0–100 %",
+      "How wide the dead, the doubles and the chorus are spread."
+     ],
+     [
+      "Mix",
+      "0–100 %",
       "Dry voice against the creature."
      ],
      [
-      "The Output · Spread",
-      "0–100 % (70)",
-      "How wide the dead, the doubles and the chorus are placed."
+      "Output",
+      "-24–12 dB",
+      "Output level."
      ],
      [
-      "The Output · Output, Ceiling",
-      "−24 to +12 dB (0) · −12 to 0 dB (−1)",
-      "Level, and the most it can reach (look-ahead limiter)."
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
      ],
      [
-      "Spell · Input, Auto Level",
-      "Voice, Instrument (Voice) · on",
-      "Voice tracks pitch (cleanest). Instrument suits drums, chords and effects. Auto Level keeps the creature about as loud as you."
+      "Sub",
+      "0–100 %",
+      "A sub voice under you, one or two octaves down, following your pitch."
      ],
      [
-      "Spell · Pitch Tracking",
-      "on, off (on)",
-      "Off turns the pitch detection off (no tracker). Pitch and the voices become fixed shifts from your input, with the same grain engine as Instrument (Input is treated as Instrument), the sub is shifted rather than sung, and the Construct stops locking to its monotone. Same result whatever pitch you play. On is the old behaviour."
+      "Sub Octave",
+      "-1 Oct / -2 Oct",
+      "How far down the sub voice sits."
      ],
      [
-      "Spell · Gate, De-Ess",
-      "−90 to −20 dB (−60) · 0–100 % (40)",
-      "Gate silences quiet input so breaths do not become monsters. De-Ess softens harsh S sounds."
+      "Doubles",
+      "0–100 %",
+      "Copies of the creature's voice, each a little late, a little off pitch and in its own place: one voice becomes many."
      ],
      [
-      "Spell · Size, Tier",
-      "Small to Colossal (Medium) · Minion, Elite, Boss (Minion)",
-      "Size moves pitch and throat together. Tier adds weight and the dead; Boss also adds doubles, a harmony and a lower second voice."
+      "Double Count",
+      "1–8",
+      "How many doubles (1 to 8)."
      ],
      [
-      "Spell · Variation",
-      "0–100 % (0)",
-      "Each new phrase after a short silence is a slightly different take: pitch, throat and growl are re-rolled."
+      "Looseness",
+      "0–100 %",
+      "How loosely the doubles follow you: tight like a double-tracked take, or a ragged crowd."
      ],
      [
-      "Spell · Creature, Clarity",
-      "0–100 % (100) · 0–100 % (0)",
-      "Creature crossfades between the creature and your own voice; at 0 the creature is bypassed and your voice goes through while the other modules keep working. Clarity returns your own consonants (above about 2.4 kHz) over the creature so words stay clear."
+      "Harmony",
+      "0–100 %",
+      "A second creature voice singing with you at the chosen interval."
      ],
      [
-      "Spell · Room, Distance",
-      "Tomb, Cave, Hall, Forest, Open (Tomb) · 0–100 % (0)",
-      "The room, and how far away the creature is: quieter, duller, more room."
+      "Interval",
+      "-Octave / -Fifth / Tritone / Minor 3rd / Fifth / Octave",
+      "The interval the harmony voice sings at."
      ],
      [
-      "Spell · Idle, Idle Level",
-      "Off, Breath, Wheeze, Purr, Snore (Off) · 0–100 % (50)",
-      "A breathing sound while you are silent, through the same throat. Needs no input."
+      "Spirit",
+      "0–100 %",
+      "A thin, airy ghost of the voice an octave above."
      ],
      [
-      "Spell · Growl, Type",
-      "0–100 % (0) · Vocal Fry, Death Growl, Roar, Gargle, Hiss (Death Growl)",
-      "A growl inside your words. It follows your pitch and loudness."
+      "Chorus",
+      "0–100 %",
+      "A slow, wide chorus on the creature's voice."
      ],
      [
-      "Spell · Sub, Octave",
-      "0–100 % (0) · −1 Oct, −2 Oct",
-      "A sub voice under you, following your pitch."
+      "Chorus Rate",
+      "0.05–6 Hz",
+      "How fast the chorus moves."
      ],
      [
-      "Spell · Doubles, Count, Looseness",
-      "0–100 % (0) · 1–8 (4) · 0–100 % (40)",
-      "Copies of the voice, each a little late, off pitch and in its own place. Looseness runs from a tight double-track to a ragged crowd."
+      "Tremble",
+      "0–100 %",
+      "A trembling pitch on the voice (vibrato), on top of the creature's own."
      ],
      [
-      "Spell · Harmony, Interval",
-      "0–100 % (0) · −Octave, −Fifth, Tritone, Minor 3rd, Fifth, Octave (−Fifth)",
-      "A second creature voice singing with you at the interval."
+      "Tremble Rate",
+      "1–12 Hz",
+      "How fast the voice trembles."
      ],
      [
-      "Spell · Spirit, Possession",
-      "0–100 % (0) each",
-      "Spirit is an airy ghost an octave up. Possession adds pitch jumps, octave drops and stutters."
+      "Hex",
+      "0–100 %",
+      "Ring modulation: a metallic, inhuman edge."
      ],
      [
-      "Spell · Chorus, Tremble",
-      "0–100 % (0) each · rate 0.05–6 Hz (0.6) · 1–12 Hz (5)",
-      "A slow, wide chorus, and a trembling pitch (vibrato) on top of the creature's own."
+      "Hex Tone",
+      "20–1200 Hz",
+      "The tone of the ring modulator: low is a buzzing rattle, high is cold metal."
      ],
      [
-      "Spell · Hex, Tone",
-      "0–100 % (0) · 20–1200 Hz (90)",
-      "Ring modulation. Low tone is a buzzing rattle, high is cold metal."
+      "Grave Echo",
+      "0–100 %",
+      "Echoes of the creature, darkening as they repeat."
      ],
      [
-      "Spell · Grave Echo, Time, Repeats",
-      "0–100 % (0) · 40–1200 ms (380) · 0–90 % (40)",
-      "Echoes that darken as they repeat."
+      "Echo Time",
+      "40–1200 ms",
+      "Time between echoes."
      ],
      [
-      "Spell · Second Voice, Pitch, Level",
-      "Off or a creature (Off) · −24 to +12 st (−12) · 0–100 % (60)",
-      "Another creature under the first, with its own pitch and level."
+      "Echo Repeats",
+      "0–90 %",
+      "How many times the echo repeats."
      ],
      [
-      "Spell · Pre-whisper",
-      "0–100 % (0)",
-      "Your words whispered backwards just before you say them. Adds latency."
+      "Growl",
+      "0–100 %",
+      "A growl inside your words (it follows your pitch and loudness)."
      ],
      [
-      "Gear · Headphones, LFE Send",
-      "off / on · slider",
-      "Binaural render on a stereo output, headphones only. LFE feed on 5.1 or 7.1 only."
+      "Growl Type",
+      "Vocal Fry / Death Growl / Roar / Gargle / Hiss",
+      "Vocal Fry (a creaking rattle), Death Growl (the false-cord rattle an octave down), Roar (driven, with breath), Gargle (wet and bubbling) or Hiss (a breathy, snake-like voice)."
      ],
      [
-      "Gear · Lock Randomness, RESEED",
-      "off / on · button",
-      "Lock makes every play restart from the same state, so bounces match. RESEED draws a new random seed for doubles and Variation."
+      "Gate",
+      "-90–-20 dB",
+      "Below this level the input is silenced, so room noise and breaths don't become monsters."
      ],
      [
-      "Gear · Slam, Squash, Punch, Crunch",
-      "0–100 % (0) each",
-      "Slam is the one-knob version: it raises the other three together and pushes into the ceiling. Squash is a three-band compressor, Punch keeps the front of each word, Crunch adds an edge. At 0 the stage is skipped."
+      "De-Ess",
+      "0–100 %",
+      "Softens harsh S and SH sounds before they're turned into a creature."
+     ],
+     [
+      "Auto Level",
+      "on / off",
+      "Keeps the creature about as loud as your voice, whatever the settings."
+     ],
+     [
+      "Second Voice",
+      "Off / Ghoul / Wraith / Lich / Banshee / Revenant / Demon / Dragon / Orc / Goblin / Insectoid / Eldritch / Construct",
+      "A second creature underneath the first, with its own pitch: the possessed double voice."
+     ],
+     [
+      "Second Pitch",
+      "-24–12 st",
+      "The second voice's pitch."
+     ],
+     [
+      "Second Level",
+      "0–100 %",
+      "The second voice's level."
+     ],
+     [
+      "Pre-Whisper",
+      "0–100 %",
+      "Your words whispered backwards just before you say them. Needs a short look-ahead: while it's on, the plugin adds about 0.4 s of latency (your DAW compensates)."
+     ],
+     [
+      "Possession",
+      "0–100 %",
+      "Possession: sudden pitch jumps, octave drops and stuttering syllables, more and wilder the higher it is."
+     ],
+     [
+      "Input",
+      "Voice / Instrument",
+      "Voice: your pitch is tracked and every pulse of your voice is re-spoken (the cleanest shifts). Instrument: for anything that is not a single voice (drums, chords, effects); plain overlapping grains, and Throat uses its spectral shifter."
+     ],
+     [
+      "Variation",
+      "0–100 %",
+      "Every new phrase (after a short silence) is a slightly different take: pitch, throat and growl are re-rolled. Re-seed to change the sequence. Off: every take is the same."
+     ],
+     [
+      "Size",
+      "Small / Medium / Large / Colossal",
+      "How big the creature is: moves pitch and throat together and adds weight. Medium leaves your settings alone."
+     ],
+     [
+      "Tier",
+      "Minion / Elite / Boss",
+      "How dangerous: Elite adds weight and the dead; Boss also layers doubles, a harmony and a second, lower voice."
+     ],
+     [
+      "Distance",
+      "0–100 %",
+      "How far away it is: quieter and duller, and more of what you hear is the room."
+     ],
+     [
+      "Environment",
+      "Tomb / Cave / Hall / Forest / Open",
+      "The room: Tomb (cold stone), Cave (huge, dark), Hall (short and tight), Forest (soft and diffuse), Open (almost no room)."
+     ],
+     [
+      "Idle",
+      "Off / Breath / Wheeze / Purr / Snore",
+      "Breath, Wheeze, Purr or Snore while you are silent, so the creature is alive when it is not speaking. It goes through the same throat and chest. Needs no input."
+     ],
+     [
+      "Idle Level",
+      "0–100 %",
+      "How loud the idle sound is."
+     ],
+     [
+      "Creature",
+      "0–100 %",
+      "How much of the creature voice you hear, against your own voice. 100% is the creature; 0% bypasses the creature voice completely (your own voice goes through) while the layers around it (Sub, Doubles, The Dead, Spells and the rest) keep working. A way to A/B it, or to keep your own words and add only the creature's layers."
+     ],
+     [
+      "Clarity",
+      "0–100 %",
+      "Keeps your words understandable: brings your own consonants (the s, t, k and f sounds, everything above about 2.4 kHz) back over the creature. The creature voice alone can swallow speech; this puts the edges of the words back. 0 is off."
+     ],
+     [
+      "Squash",
+      "0–100 %",
+      "Squashes the low, middle and high of the creature separately (a three-band compressor, after Matterize), so it gets dense and heavy instead of just louder. 0 is off. Slam raises it too."
+     ],
+     [
+      "Punch",
+      "0–100 %",
+      "Pushes the front of every word forward so the squash does not flatten the attacks. 0 is off. Slam raises it too."
+     ],
+     [
+      "Crunch",
+      "0–100 %",
+      "Adds a crunchy, aggressive edge to the middle of the voice, like Matterize's Crunch. 0 is off. Slam raises it too."
+     ],
+     [
+      "Slam",
+      "0–100 %",
+      "One control for intensity: it raises Squash, Punch and Crunch together and pushes the sound into the ceiling, so the creature hits like a wall. 0 is off. The ceiling still holds the top."
+     ],
+     [
+      "Pitch Tracking",
+      "on / off",
+      "On: your pitch is tracked, so every shift stays clean and the voices follow you. Off: no pitch detection at all (saves CPU). The pitch and the voices become fixed shifts from your input as it is (Input behaves as Instrument), the sub is shifted not sung, and the Construct stops locking to its monotone."
      ]
     ]
    }
-  },
-  {
-   "title": "Presets and tips",
-   "paras": [
-    "There are 48 presets: **Init** and 47 voices in families: Undead, Demonic, Beast, Eldritch, Machine, Clean and Game. A few: Undead: The Demilich Crown, Demonic: Archdemon of the Pit, Beast: Abyssal Dragon, Machine: Iron War Golem, Clean: Deep Lich Voice, Game: Boss Death. Click the preset name for the menu, step with the arrows, or Save as new preset."
-   ],
-   "bullets": [
-    "**Feed it a dry voice.** Reverb and noise in the input confuse the pitch tracking. Raise **Gate** if breaths or room tone turn into monsters.",
-    "**Big or small.** Move **Throat** with **Pitch**: both down for a giant, both up for a small thing. Use **Size** for the same in one step.",
-    "**For games.** Raise **Variation** so each line differs, set **Size** and **Tier**, and use **Lock Randomness** when you need identical bounces.",
-    "**Keep the words.** Raise **Clarity**, or lower **Creature** to let your own voice through while the layers stay."
-   ]
   },
   {
    "title": "Good to know",
@@ -250,7 +353,61 @@
     "**Tail:** 6 seconds, so echoes and the room ring out.",
     "**Automation:** every control is automatable, as is Bypass. CPU is moderate.",
     "**Saved with the project:** all settings, the preset and the random seed.",
-    "**Licence:** free, no key needed."
+    "**Licence:** one-time key, entered in the window (works offline)."
+   ]
+  },
+  {
+   "title": "Presets and version 1.16.0",
+   "paras": [
+    "**48 presets** ship with Lich 1.16.0."
+   ],
+   "bullets": [
+    "Init",
+    "Undead: The Demilich Crown",
+    "Undead: Ancient Tomb Lich",
+    "Undead: Ghoul in the Crypt",
+    "Undead: Phantom Wraith",
+    "Undead: Banshee Death Wail",
+    "Undead: Choir of the Damned",
+    "Undead: Revenant Radio",
+    "Undead: Whisper in the Dark",
+    "Demonic: Archdemon of the Pit",
+    "Demonic: Possessed Exorcism",
+    "Demonic: Hellmouth Legions",
+    "Demonic: Dual Possession",
+    "Beast: Abyssal Dragon",
+    "Beast: Blood Orc Warlord",
+    "Beast: Troll Cavern",
+    "Beast: Goblin Blood Shaman",
+    "Beast: Swarm of Gremlins",
+    "Eldritch: Cosmic Maw",
+    "Eldritch: Thing in the Walls",
+    "Eldritch: Alien Hive Swarm",
+    "Machine: Iron War Golem",
+    "Machine: Broken Automaton",
+    "Clean: Deep Lich Voice",
+    "Clean: Calm Wraith",
+    "Clean: Regal Revenant",
+    "Clean: Tomb Whisperer",
+    "Clean: Gentle Ghoul",
+    "Clean: Sorrowful Banshee",
+    "Clean: Demon Lord, Spoken",
+    "Clean: Whispering Pit",
+    "Clean: Orc Chieftain",
+    "Clean: Goblin Merchant",
+    "Clean: Elder Dragon, Speaking",
+    "Clean: Eldritch Murmur",
+    "Clean: Ghostly Duet",
+    "Clean: Crypt Council",
+    "Clean: Sentinel Construct",
+    "Clean: Possessed Child",
+    "Game: Minion Attack"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Lich is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.16.0."
    ]
   }
  ],
@@ -268,7 +425,7 @@
    "Click a module on the chain to open it in the Spell card."
   ],
   "notes": [
-   "Free, no key needed.",
+   "One-time key, works offline.",
    "Latency is about 41 ms. Pre-whisper adds about 0.4 s while it is on, and your DAW compensates.",
    "Output is stereo, 5.1 or 7.1. Headphones (Binaural) is in the gear popup.",
    "48 presets (Init plus 47).",

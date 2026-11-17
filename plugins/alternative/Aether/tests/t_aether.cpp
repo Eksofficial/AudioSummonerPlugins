@@ -1,4 +1,5 @@
 // Aether engine offline test. g++ -std=c++17 -O2 -I plugins/alternative/Aether/Source plugins/alternative/Aether/tests/t_aether.cpp
+// (synthetic signals only)
 #include "AetherEngine.h"
 #include <chrono>
 #include <cstdio>
@@ -173,6 +174,73 @@ int main()
         check (gain > 2.0 && gain < 12.0, "Weight and Punch add a few dB of low end when pitching down");
         check (pk (b) < pk (a) * 2.0f, "the peak grows by less than 6 dB");
         std::vector<float> c; { Engine e; e.prepare (SR); Params p; p.semitones = 7; p.weight = 1.0f; p.punch = 1.0f; e.set (p); std::vector<float> L ((size_t) N), R; for (int i = 0; i < N; ++i) L[(size_t) i] = 0.3f * (float) std::sin (2 * PI * 110 * i / SR); R = L; run (e, L, R); double A, P; tone (L, N - 16384, 8192, 110 * std::pow (2.0, 7 / 12.0), A, P); check (A > 0.27 && A < 0.33, "pitching up is untouched by Weight and Punch"); }
+    }
+    // 9. the pitch tracker (Voice and PSOLA modes, Formant Tracking): synthetic voices, a missing fundamental, noise
+    {
+        auto voice = [&] (std::vector<float>& L, double f0, int hMin, double noise)
+        {
+            std::mt19937 g (11); std::normal_distribution<double> nd (0, 1);
+            L.assign ((size_t) N, 0.0f);
+            for (int i = 0; i < N; ++i) { double s = 0; for (int h = hMin; h * f0 < 4000; ++h) s += 0.2 / h * std::sin (2 * PI * f0 * h * i / SR + h * 0.7); L[(size_t) i] = (float) (s + noise * nd (g)); }
+        };
+        bool ok = true;
+        for (double f0 : { 82.0, 110.0, 220.0, 440.0, 800.0 })
+            for (int hMin : { 1, 2 })
+            {
+                Engine e; e.prepare (SR); Params p; p.mode = 1; p.semitones = 3; e.set (p);
+                std::vector<float> L; voice (L, f0, hMin, 0.003); std::vector<float> R = L;
+                for (int i = 0; i < N; ++i) { float a, b; e.process (L[(size_t) i], R[(size_t) i], a, b); }
+                const double got = e.voiceHz();
+                std::printf ("tracker: %.0f Hz%s -> %.2f Hz\n", f0, hMin > 1 ? " (no fundamental)" : "", got);
+                ok = ok && std::fabs (got / f0 - 1.0) < 0.005;
+            }
+        check (ok, "tracker within 0.5 % (no octave errors) on voices 82-800 Hz, with or without the fundamental");
+        Engine e; e.prepare (SR); Params p; p.mode = 1; e.set (p);
+        std::mt19937 g (2); std::uniform_real_distribution<float> u (-0.3f, 0.3f);
+        for (int i = 0; i < N; ++i) { float a, b; const float v = u (g); e.process (v, v, a, b); }
+        std::printf ("tracker on noise: %.1f Hz\n", e.voiceHz());
+        check (e.voiceHz() == 0.0f, "noise is unvoiced");
+    }
+    // 10. every mode at 44.1 and 96 kHz: no NaN, latency within the most the host is told, 0 st exact
+    {
+        bool bad = false, lat = true, unity = true;
+        for (double rate : { 44100.0, 96000.0 })
+            for (int mode = 0; mode < 3; ++mode) for (int low = 0; low < 2; ++low) for (int q = 0; q < 3; ++q)
+            {
+                Engine e; e.prepare (rate); Params p; p.mode = mode; p.lowDetail = low; p.quality = q; p.body = 0.6f; p.formantTrack = true; p.formantLock = true; p.semitones = 7; e.set (p);
+                lat = lat && e.latency() > 0 && e.latency() <= Engine::kMaxN;
+                std::mt19937 g (5); std::uniform_real_distribution<float> u (-0.5f, 0.5f);
+                for (int i = 0; i < (int) rate; ++i)
+                {
+                    const float v = 0.3f * (float) std::sin (2 * PI * 180 * i / rate) + 0.1f * u (g);
+                    float a, b; e.process (v, -v * 0.7f, a, b);
+                    if (! std::isfinite (a) || ! std::isfinite (b) || std::fabs (a) > 2.0f) bad = true;
+                }
+                Engine z; z.prepare (rate); p.semitones = 0; p.formant = 0; z.set (p);
+                std::vector<float> x ((size_t) rate); for (auto& v : x) v = u (g);
+                const int d = z.latency();
+                for (int i = 0; i < (int) rate; ++i) { float a, b; z.process (x[(size_t) i], x[(size_t) i], a, b); if (i >= d && a != x[(size_t) (i - d)]) unity = false; }
+            }
+        check (! bad, "every mode / quality / Low Detail at 44.1 and 96 kHz: no NaN or runaway");
+        check (lat, "latency never above Engine::kMaxN (what the host is told)");
+        check (unity, "0 st is bit-identical to the input delayed, in every mode");
+    }
+    // 11. PSOLA on a voice: pitch lands, unvoiced noise passes through untouched
+    {
+        Engine e; e.prepare (SR); Params p; p.mode = 2; p.semitones = 7; p.formantLock = true; e.set (p);
+        std::vector<float> L ((size_t) N), R;
+        for (int i = 0; i < N; ++i) { double s = 0; for (int h = 1; h * 150 < 4000; ++h) s += 0.15 / h * std::cos (2 * PI * 150 * h * i / SR); L[(size_t) i] = (float) s; }
+        R = L; run (e, L, R);
+        const double want = 150 * std::pow (2.0, 7 / 12.0), got = peakHz (L, N - 16384, 8192, want - 6, want + 6);
+        std::printf ("PSOLA +7 st on a 150 Hz voice: fundamental %.2f Hz (want %.2f)\n", got, want);
+        check (std::fabs (got - want) < 0.5, "PSOLA lands on pitch");
+        Engine n; n.prepare (SR); n.set (p);
+        std::mt19937 g (8); std::uniform_real_distribution<float> u (-0.3f, 0.3f);
+        std::vector<float> x ((size_t) N); for (auto& v : x) v = u (g);
+        double err = 0, ref = 0; const int d = n.latency();
+        for (int i = 0; i < N; ++i) { float a, b; n.process (x[(size_t) i], x[(size_t) i], a, b); if (i > d + 4000) { err += (a - x[(size_t) (i - d)]) * (a - x[(size_t) (i - d)]); ref += x[(size_t) (i - d)] * x[(size_t) (i - d)]; } }
+        std::printf ("PSOLA on unvoiced noise: error %.1f dB\n", 10 * std::log10 (err / ref + 1e-30));
+        check (err / ref < 1e-6, "PSOLA passes unvoiced sound through");
     }
     std::printf (fails ? "FAILED %d\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;

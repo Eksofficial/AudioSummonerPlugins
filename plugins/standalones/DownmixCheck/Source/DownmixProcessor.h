@@ -2,10 +2,11 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
+#include <vector>
 #include "SummonerKit/SkExtras.h"
 #include "DownmixDsp.h"
 
-// Downmix Check: 7.1 in, 7.1 out. The audio is the 7.1 bed (after the optional LFE Guard)
+// Downmix Check: 7.1 in, 7.1 out (or 5.1 in, 5.1 out: the rears are silent). The audio is the 7.1 bed (after the optional LFE Guard)
 // or its 5.1 / stereo / mono fold-down, with level-loss, phase and clip analysis.
 class DownmixCheckAudioProcessor : public juce::AudioProcessor
 {
@@ -72,6 +73,7 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
     dmx::Engine engine;
+    std::vector<float> pad, padOut;   // 5.1 tracks: the silent and the throw-away rear pair
     std::atomic<int> currentPreset { 0 };
 
     std::atomic<float>* pListen = nullptr;

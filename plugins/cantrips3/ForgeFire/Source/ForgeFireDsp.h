@@ -491,6 +491,7 @@ namespace ffr
             pLen = std::max (1.0, v[pPumpLen] * 0.001 * sr);
             wet = v[pWet] * 0.01;
             tOut = sk::dbToLin (v[pOutput]);
+            solo = clampi ((int) std::lround (v[pSolo]), 0, 6);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
             const double x1 = v[pXLow], x2 = std::max ((double) v[pXHigh], x1 * 1.5);
@@ -567,6 +568,7 @@ namespace ffr
             dl[(size_t) wp] = inL; dr[(size_t) wp] = inR;
             if (++wp >= la) wp = 0;
 
+            const int sol = stemMode ? 0 : solo;   // (the stem export always renders every part)
             // layers, each through its slot
             const double w[3] = { wA, wP, wS };
             double yl = 0.0, yr = 0.0;
@@ -574,6 +576,7 @@ namespace ffr
             {
                 double ol, orr; slotProcess (s, xl * w[s], xr * w[s], ol, orr);
                 stemV[(size_t) s] = { ol, orr };
+                if (sol >= 1 && sol <= 3 && s != sol - 1) continue;   // Solo: the other layers are not heard
                 yl += ol; yr += orr;
             }
 
@@ -582,9 +585,11 @@ namespace ffr
             //    (each slot's output minus its own dry band), so there is no crossover phase shift on the sound and hits keep their punch;
             //  - a band Level moved: the three processed bands are summed (the low band all-passed, so they add back flat), which
             //    is what a band gain needs; the two are crossfaded over 20 ms when you cross between them.
-            const bool doBands = fxActive || gainMode || stemMode || bw > 0.0;
-            bw += ((gainMode ? 1.0 : 0.0) - bw) * (1.0 - cBw);
-            if (! gainMode && bw < 1.0e-9) bw = 0.0;
+            const bool soloBand = sol >= 4;   // Solo: only one band is heard
+            const bool doBands = fxActive || gainMode || stemMode || soloBand || bw > 0.0;
+            bw += (((gainMode || soloBand) ? 1.0 : 0.0) - bw) * (1.0 - cBw);
+            if (! gainMode && ! soloBand && bw < 1.0e-9) bw = 0.0;
+            if (stemMode || soloBand) bw = 1.0;
             double byl, byr; bypassDly.process (yl, yr, byl, byr);
             double zl = byl, zr = byr;
             if (doBands)
@@ -596,6 +601,7 @@ namespace ffr
                 {
                     double ol, orr, dry[2]; slotProcess (sLow + b, bl[b], br[b], ol, orr, dry);
                     stemV[(size_t) (3 + b)] = { ol, orr };
+                    if (soloBand && 3 + b != sol - 1) continue;   // Solo: the other bands are not heard
                     sumL += ol; sumR += orr; addL += ol - dry[0]; addR += orr - dry[1];
                 }
                 zl = (1.0 - bw) * (byl + addL) + bw * sumL; zr = (1.0 - bw) * (byr + addR) + bw * sumR;
@@ -681,7 +687,7 @@ namespace ffr
         double strength = 0.0, thLo = 2.05, sense = 0.7, aLen = 384.0, pLen = 2880.0, wA = 0.0, wP = 0.0, wS = 1.0, cW = 0.99;
         int hitCount = 0, seenHits = 0; double hitStr = 0.0, levelV = 0.0;
         std::array<std::array<std::array<sk::Biquad, 2>, 2>, 6> xo;   // [filter][channel][stage]: LR4 low and high at the low crossover, then at the high crossover, then the low band's all-pass pair
-        bool gainMode = false, fxActive = false, stemMode = false; double bw = 0.0, cBw = 0.999;
+        int solo = 0; bool gainMode = false, fxActive = false, stemMode = false; double bw = 0.0, cBw = 0.999;
         std::array<Modal, kSlots> modal;
         std::array<Sat, kSlots> sat;
         std::array<Squash, kSlots> sq;

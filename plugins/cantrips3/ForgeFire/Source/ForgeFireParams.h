@@ -29,7 +29,7 @@ namespace ffr
 
     inline constexpr int slotParam (int slot, int field) { return slot * kFields + field; }
 
-    enum Global { pSense = kSlots * kFields, pAtkLen, pPumpLen, pXLow, pXHigh, pStems, pWet, pOutput, pCeiling, kNumParams };
+    enum Global { pSense = kSlots * kFields, pAtkLen, pPumpLen, pXLow, pXHigh, pStems, pWet, pOutput, pCeiling, pSolo, kNumParams };
     enum Stems { stBands = 0, stLayers };
 
     inline const char* const kSlotNames[kSlots] = { "Attack", "Pump", "Sustain", "Low", "Mid", "High" };
@@ -39,6 +39,7 @@ namespace ffr
     inline const char* const kSquashNames[kNumSquash] = { "Brickwall", "Pump", "Upward", "Crush" };
     inline const char* const kCurveNames[kNumCurves] = { "Drop", "Dive", "Snap", "Tumble" };
     inline const char* const kStemNames[] = { "Bands", "Layers" };
+    inline const char* const kSoloNames[] = { "Off", "Attack", "Pump", "Sustain", "Low", "Mid", "High" };
 
     // ---- what the knobs mean (0..100 to real values) ----
     inline float tuneHz (float a) { return 40.0f * std::pow (100.0f, a * 0.01f); }               // Modal: 40 Hz to 4 kHz
@@ -137,6 +138,7 @@ namespace ffr
         sk::cont   ("wet",     "Wet",            0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",  "Output",         -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling", "Ceiling",        -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::choice ("solo",    "Solo Part",      kSoloNames, 0),
     };
 #undef FF_SLOT
 
@@ -204,6 +206,28 @@ namespace ffr
             modal (v, sAttack, 264, 0, 300, 0.8f, 50, mAnvil); saturate (v, sPump, 100, -3, 14, 55, 50, vSlag);
             squash (v, sSustain, 100, 0, 60, 5, 300, qPump); modal (v, sLow, 110, 0, 80, 1.5f, 30, mBell);
             modal (v, sMid, 100, 0, 1500, 0.4f, 60, mPlate); saturate (v, sHigh, 100, -3, 12, 65, 60, vMolten); });
+        // more (1.3): game foley, music, and a few strange ones
+        add ("Door Slam", [] (Vals& v) { modal (v, sAttack, 144, 0, 110, 0.6f, 35, mPlate); saturate (v, sPump, 50, -2, 12, 40, 40, vEmber); modal (v, sLow, 96, 0, 55, 0.9f, 20, mPipe); off (v, sHigh); });
+        add ("Chainmail Rain", [] (Vals& v) { off (v, sAttack); modal (v, sMid, 108, 0, 2200, 0.25f, 70, mCoins); modal (v, sHigh, 144, 0, 4200, 0.2f, 80, mCoins); });
+        add ("Heavy Gate", [] (Vals& v) { modal (v, sAttack, 132, 0, 90, 1.6f, 25, mPipe); squash (v, sPump, 70, -2, 70, 1.0f, 150, qBrickwall); drop (v, sLow, 50, 0, 12, 0.5f, 10, dDrop); off (v, sHigh); });
+        add ("Ringing Shield", [] (Vals& v) { modal (v, sAttack, 180, 0, 650, 1.4f, 65, mPlate); modal (v, sHigh, 108, 0, 3000, 0.7f, 70, mBell); });
+        add ("War Drum Thud", [] (Vals& v) { drop (v, sAttack, 60, 0, 14, 0.25f, 5, dDrop); saturate (v, sLow, 50, -2, 10, 40, 30, vEmber); off (v, sMid); off (v, sHigh); });
+        add ("Crushed Armour", [] (Vals& v) { saturate (v, sAttack, 60, -3, 18, 55, 60, vSlag); squash (v, sPump, 80, -1, 85, 0.1f, 80, qCrush); modal (v, sMid, 84, 0, 1100, 0.4f, 55, mPlate); off (v, sHigh); });
+        add ("Temple Bell Hit", [] (Vals& v) { modal (v, sAttack, 120, 0, 260, 3.2f, 35, mBell); modal (v, sPump, 96, 0, 520, 2.2f, 50, mBell); off (v, sHigh); });
+        add ("Golem Footstep", [] (Vals& v) { drop (v, sAttack, 70, 0, 20, 0.3f, 15, dDive); modal (v, sLow, 144, 0, 75, 1.0f, 20, mAnvil); saturate (v, sPump, 40, -3, 14, 35, 55, vCinder); off (v, sHigh); });
+        add ("Glass Forge", [] (Vals& v) { off (v, sAttack); modal (v, sMid, 96, 0, 2400, 0.9f, 80, mBell); saturate (v, sHigh, 60, -3, 12, 80, 45, vMolten); });
+        add ("Blacksmith Loop", [] (Vals& v) { modal (v, sAttack, 156, 0, 240, 0.4f, 50, mAnvil); squash (v, sSustain, 50, 0, 60, 4, 200, qPump); modal (v, sHigh, 96, 0, 3300, 0.3f, 65, mBlade); });
+        add ("Dungeon Echo Hit", [] (Vals& v) { modal (v, sAttack, 120, 0, 160, 2.8f, 40, mPipe); modal (v, sSustain, 60, -3, 80, 3.5f, 30, mPipe); off (v, sHigh); });
+        add ("Cannon Shot", [] (Vals& v) { drop (v, sAttack, 80, 0, 28, 0.2f, 0, dSnap); squash (v, sPump, 100, 0, 90, 0.05f, 60, qBrickwall); saturate (v, sLow, 60, -3, 16, 40, 40, vHammerhead); off (v, sHigh); });
+        add ("Magic Anvil", [] (Vals& v) { modal (v, sAttack, 144, 0, 330, 1.8f, 60, mBell); drop (v, sPump, 50, 0, 7, 0.4f, 40, dTumble); saturate (v, sHigh, 50, -3, 10, 70, 50, vMolten); });
+        add ("Lead Pipe", [] (Vals& v) { modal (v, sAttack, 204, 0, 410, 0.7f, 40, mPipe); off (v, sPump); off (v, sHigh); });
+        add ("Grit and Bite", [] (Vals& v) { saturate (v, sAttack, 60, -3, 20, 65, 70, vRust); saturate (v, sMid, 50, -3, 14, 60, 60, vSlag); off (v, sHigh); });
+        add ("Drum Bus Glue", [] (Vals& v) { off (v, sAttack); squash (v, sPump, 60, 0, 55, 10, 180, qPump); squash (v, sSustain, 40, 0, 40, 8, 300, qUpward); off (v, sHigh); });
+        add ("Sub Thump", [] (Vals& v) { off (v, sAttack); drop (v, sLow, 100, 0, 24, 0.4f, 0, dDrop); off (v, sMid); off (v, sHigh); });
+        add ("Tin Can Clank", [] (Vals& v) { modal (v, sAttack, 168, 0, 1300, 0.35f, 55, mPipe); modal (v, sMid, 96, 0, 2600, 0.2f, 65, mPlate); off (v, sHigh); });
+        add ("Spring Forward", [] (Vals& v) { drop (v, sHigh, 90, 0, 10, 0.25f, 60, dTumble); modal (v, sAttack, 96, 0, 700, 0.6f, 50, mBlade); });
+        add ("Only the Body", [] (Vals& v) { v.push_back ({ slotParam (sAttack, fLevel), -12.0f }); v.push_back ({ slotParam (sPump, fLevel), 3.0f }); v.push_back ({ slotParam (sSustain, fLevel), -4.0f }); off (v, sAttack); off (v, sHigh); });
+        add ("Bright Strike", [] (Vals& v) { modal (v, sAttack, 132, 0, 1600, 0.5f, 90, mBlade); saturate (v, sHigh, 50, -2, 14, 85, 50, vQuench); off (v, sPump); });
         return ps;
     }
 
@@ -238,6 +262,7 @@ namespace ffr
             case pStems: return "What the stem export (the chip at the bottom) writes: the three Bands (Low, Mid, High: the whole chain, so they add up to the plugin's output) or the three Layers of a hit (Attack, Pump, Sustain: after their effects, before the bands). Each is a mono file.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
+            case pSolo: return "Hear only one part, after its effect: Attack, Pump, Sustain (the three layers of a hit) or Low, Mid, High (the three bands). Off hears them all. The SOLO button solos the part you are looking at.";
             default: return "";
         }
     }

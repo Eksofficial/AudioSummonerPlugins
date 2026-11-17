@@ -16,6 +16,7 @@
 // With every amount at 0 the output is the input delayed by the latency, bit for bit.
 
 #include "SkSpatial.h"
+#include "SkLayout.h"
 #include "ExorcistAnalysis.h"
 #include <algorithm>
 #include <array>
@@ -413,7 +414,7 @@ namespace exo
         // every input channel in kit order (L R C LFE Ls Rs Lsr Rsr); numIn = 1, 2, 6 or 8
         inline void processMulti (const double* in, int numIn, double* out)
         {
-            const int want = numIn <= 1 ? 1 : (numIn <= 2 ? 2 : (numIn <= 6 ? 6 : 8));
+            const int want = lay.channelsFor (numIn);
             if (want != nch) setChannels (want);
             double x[MaxCh];
             for (int c = 0; c < nch; ++c) x[c] = in[c];
@@ -422,7 +423,7 @@ namespace exo
             const int rw = (int) (now & rawMask);
             double mono = 0;
             for (int c = 0; c < nch; ++c) { raw[c][(size_t) rw] = x[c]; mono += x[c]; }
-            mono /= nch;
+            mono /= lay.count;
             humIn.push (mono);
 
             // CLICKS
@@ -438,7 +439,7 @@ namespace exo
             const int cr = (int) ((now - LAc) & clkMask);
             double xc[MaxCh], mc = 0;
             for (int c = 0; c < nch; ++c) { xc[c] = clk[c][(size_t) cr]; mc += xc[c]; }
-            voicing.push (mc / nch);
+            voicing.push (mc / lay.count);
 
             // HUM
             for (int h = 0; h < 8; ++h)
@@ -549,6 +550,8 @@ namespace exo
         int fftSize() const { return N; }
         double hopSeconds() const { return hopSec; }
         int channels() const { return nch; }
+        // the kit says which slots the host has (quad = L R Ls Rs: the empty centre and LFE do not dilute the detectors)
+        void setLayoutMask (int mask) { lay.set (mask); if (lay.nch != nch) setChannels (lay.nch); }
 
     private:
         //======================================================================
@@ -1394,6 +1397,7 @@ namespace exo
         long long now = 0, frameCount = 0, noiseFrames = 0;
         int inPos = 0, hopPos = 0;
         int nch = 2, nPairs = 1;
+        sk::Layout lay;
         sk::OutMode outMode = sk::OutMode::stereo;
 
         // parameters

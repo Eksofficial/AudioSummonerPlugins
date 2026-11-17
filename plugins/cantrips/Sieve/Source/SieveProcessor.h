@@ -8,6 +8,7 @@ struct SieveTraits
     using Dsp  = siv::Dsp;
     using View = siv::Dsp::View;
     static constexpr int kNumParams = siv::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::sieve;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = siv::pCeiling;
     static constexpr int kKeepParam = siv::pDelta;   // presets leave Delta Solo alone

@@ -2,7 +2,7 @@
 
 *Place any sound on the ring around you, then set it moving: orbit, sweep, fly past or wander.*
 
-**7.1** or 5.1 out · **6** motion modes · **14** presets · **Free** no key needed
+**7.1** or 5.1 out · **6** motion modes · **14** presets · **Key** one-time, works offline
 
 ## What it is
 
@@ -24,7 +24,7 @@ Pan 7.1 places a mono or stereo sound on a 7.1 ring by angle and distance, and c
 
 ## Good to know
 
-- Free, zero latency.
+- Zero latency.
 - 14 factory presets, six motion modes, optional tempo sync.
 - Output order is L R C LFE Lb Rb Ls Rs.
 - Turn Headphone Preview off before rendering.

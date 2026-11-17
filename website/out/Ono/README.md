@@ -2,7 +2,7 @@
 
 *Creature voices for games: pick who speaks and what it does, and get a set of takes to drag into your project.*
 
-**10** creatures · **6** sounds · **17** presets · **Free** no key needed
+**10** creatures · **6** sounds · **17** presets · **Key** one-time, works offline
 
 ## What it is
 
@@ -25,7 +25,7 @@ ONO makes creature voices for games: pick one of ten creatures and one of six so
 
 ## Good to know
 
-- Free, no key needed. 17 presets.
+- One-time key, works offline. 17 presets.
 - It writes the voice from scratch; it is not a pitch shifter.
 - The track's sound is not passed through: you only hear the take you click.
 - Takes are saved in your user data folder (Audio Summoner / Renders / ONO).

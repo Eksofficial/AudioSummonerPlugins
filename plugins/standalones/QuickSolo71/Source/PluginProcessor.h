@@ -57,6 +57,10 @@ public:
     // solo sets: front (L R C), sides (Ls Rs), back (Lb Rb); add = keep what is already soloed
     void soloGroup (const std::vector<int>& chans, bool add);
 
+    // 5.1 (6 channels) or 7.1 (8): the buttons past the track's last channel are inactive; on 5.1 slots 5 and 6 are Ls Rs
+    int channelCount() const { return chanCount.load(); }
+    juce::String defaultName (int ch) const;
+
     // names shown on the buttons (saved in the project)
     juce::String getLabel (int ch) const;
     void setLabel (int ch, const juce::String& name);
@@ -78,6 +82,7 @@ private:
         return any ? (isSoloed (ch) ? t : 0.0f) : t;
     }
 
+    std::atomic<int> chanCount { 8 };
     std::array<std::atomic<float>*, numCh> soloRaw {};
     std::atomic<float>* exclusiveRaw = nullptr;
     std::array<std::atomic<float>*, numCh> muteRaw {}, trimRaw {};

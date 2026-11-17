@@ -8,6 +8,7 @@ struct GoblinGateTraits
     using Dsp  = ggt::Dsp;
     using View = ggt::Dsp::View;
     static constexpr int kNumParams = ggt::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::goblingate;
     static constexpr bool hasMemory = true;   // your sound is saved with the session
     static constexpr int kCeilingParam = ggt::pCeiling;
     static const sk::ParamInfo* params() { return ggt::kParams; }

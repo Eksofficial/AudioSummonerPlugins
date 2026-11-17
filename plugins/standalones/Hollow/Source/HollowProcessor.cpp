@@ -131,6 +131,32 @@ namespace
             }
             room ("Ship's Hold", 8.0f, 26.0f, 4.0f, MatWood, MatWood, MatWood, MatWood, MatWood, MatWood, 23, 6.f, 25.f, 0.8f);
             room ("Bathhouse", 12.0f, 14.0f, 6.0f, MatFlagstone, MatFlagstone, MatStone, MatStone, MatWater, MatVaultedStone, 27, 12.f, 45.f, 0.4f);
+            // ---- 1.6: ten more rooms
+            room ("Blacksmith Forge", 7.0f, 6.0f, 3.5f, MatStone, MatStone, MatStone, MatWood, MatFlagstone, MatWood, 31, 4.f, 18.f, 0.3f).occupancy = 0.1f;
+            room ("Inn Common Room", 11.0f, 8.0f, 3.2f, MatWood, MatWood, MatPlaster, MatPlaster, MatWood, MatWood, 33, 6.f, 22.f, 0.3f).occupancy = 0.5f;
+            {
+                auto& p = room ("Wizard's Study", 6.0f, 5.0f, 3.0f, MatWood, MatWood, MatTapestry, MatWood, MatCarpet, MatPlaster, 35, 3.f, 14.f, 0.2f);
+                p.occupancy = 0.1f;
+            }
+            {
+                auto& p = room ("Great Hall Feast", 14.0f, 30.0f, 9.0f, MatStone, MatStone, MatTapestry, MatStone, MatFlagstone, MatWood, 37, 16.f, 50.f, 0.5f);
+                p.occupancy = 0.85f; p.highDecayMult = 0.9f;
+            }
+            room ("Wine Cellar", 4.0f, 12.0f, 2.6f, MatStone, MatStone, MatStone, MatWood, MatEarth, MatVaultedStone, 39, 4.f, 20.f, 0.8f);
+            room ("Armoury", 10.0f, 8.0f, 4.0f, MatStone, MatStone, MatMetal, MatStone, MatFlagstone, MatWood, 41, 8.f, 28.f, 0.3f);
+            room ("Prison Corridor", 2.5f, 28.0f, 3.0f, MatStone, MatStone, MatStone, MatStone, MatEarth, MatVaultedStone, 43, 5.f, 18.f, 1.0f);
+            {
+                auto& p = room ("Sunken Temple", 18.0f, 24.0f, 9.0f, MatVaultedStone, MatVaultedStone, MatStone, MatStone, MatWater, MatVaultedStone, 45, 20.f, 70.f, 0.5f);
+                p.lowDecayMult = 1.1f; p.highDecayMult = 0.8f;
+            }
+            {
+                auto& p = room ("Watchtower Top", 5.0f, 5.0f, 3.0f, MatStone, MatStone, MatStone, MatStone, MatStone, MatWood, 47, 2.f, 10.f, 0.3f);
+                p.openness = 0.8f; p.openSpeed = 0.4f; p.outsideType = hollow::OutsideCanyon; p.outsideLevelDb = 2.f;
+            }
+            {
+                auto& p = room ("Hay Barn", 12.0f, 20.0f, 7.0f, MatWood, MatWood, MatWood, MatWood, MatEarth, MatWood, 49, 10.f, 35.f, 0.4f);
+                p.openness = 0.2f; p.outsideType = hollow::OutsideForest; p.outsideLevelDb = -3.f; p.occupancy = 0.15f;
+            }
             return L;
         }();
         return list;
@@ -387,7 +413,7 @@ void HollowAudioProcessor::prepareToPlay (double sampleRate, int)
     outStage.prepare (fs, raw (hp::Mix), raw (hp::Trim));
 }
 
-void HollowAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void HollowAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
 

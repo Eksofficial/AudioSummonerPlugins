@@ -89,6 +89,7 @@ class CovenEditor : public sk::ui::Editor
 {
 public:
     explicit CovenEditor (CovenProcessor& p);
+    static void fixAllInstances();
 
 private:
     void tick() override;

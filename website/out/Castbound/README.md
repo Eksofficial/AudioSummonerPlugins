@@ -2,7 +2,7 @@
 
 *One sound becomes a whole spell: it gathers, is cast, flies, lands and lingers, then drags out as a finished WAV.*
 
-**6** elements · **5** spell stages · **28** presets, Init included · **Free** no key needed
+**6** elements · **5** spell stages · **28** presets, Init included · **Key** one-time, works offline
 
 ## What it is
 
@@ -24,7 +24,7 @@ Castbound builds a spell from one sound of yours: it gathers, is cast, flies, la
 
 ## Good to know
 
-- Free, no key needed.
+- One-time key, works offline.
 - 28 presets (Init plus 27). Your own live in %APPDATA%\Audio Summoner\Presets\Castbound.
 - Your sound is saved with the project. Without one, a built-in spark is used.
 - Lock Randomness makes every cast identical; RESEED rolls a new take.

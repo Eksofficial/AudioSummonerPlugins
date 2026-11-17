@@ -8,15 +8,15 @@
   ],
   [
    "3",
-   "quality modes"
+   "engine modes"
   ],
   [
-   "18",
+   "23",
    "presets"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Aether with the Octave Down preset",
@@ -66,73 +66,86 @@
     "rows": [
      [
       "Pitch",
-      "−24 to +24 st",
-      "How far to move the pitch. Drag the dial, or use the mouse wheel. Changes glide."
+      "-24–24 st",
+      "How far to move the pitch, in semitones (12 = an octave). The sound keeps its length: nothing is stretched. Changes glide, so you can automate it without clicks."
      ],
      [
       "Fine",
-      "±100 ct",
-      "A fine offset added to Pitch. With Mix at half it is a chorus."
+      "-100–100 ct",
+      "A fine pitch offset in cents (100 = a semitone), added to Pitch. Use it to detune, or with Mix at about half for a chorus."
      ],
      [
       "Formant",
-      "±12 st",
-      "Moves the body of the sound without moving the pitch."
+      "-12–12 st",
+      "Moves the body of the sound (the formants) up or down by itself, in semitones. With Keep Formants on, 0 leaves the voice's character exactly where it was; moving it makes a voice smaller or larger."
      ],
      [
       "Keep Formants",
-      "off / on",
-      "On: a voice keeps its character while the pitch moves. Off: the character moves with the pitch, like a tape."
+      "on / off",
+      "On: the character of the sound (a voice's vowels and size, an instrument's body) stays where it was while the pitch moves: a voice sings higher without turning into a chipmunk. Off: the character moves with the pitch, like a tape (best for music, chords and effects)."
      ],
      [
       "Tonality Limit",
-      "1–20 kHz",
-      "Above it the sound is left as recorded."
+      "1000–20000 Hz",
+      "Above this frequency the sound is left alone and only the part below it is shifted. Cymbals, hiss and air stay clean, and the shifted part is the part you hear as pitch."
      ],
      [
       "Transient Focus",
       "0–100 %",
-      "How readily hits are kept sharp."
-     ],
-     [
-      "Weight",
-      "0–100 %",
-      "Low end added back when pitching down (up to +9 dB for an octave)."
-     ],
-     [
-      "Punch",
-      "0–100 %",
-      "Lifts the lows of every hit when pitching down (up to +6 dB)."
+      "How readily a hit (a drum, a consonant, a pick) is kept sharp. Higher keeps hits crisp; lower lets them blend into the shifted sound."
      ],
      [
       "Stereo Link",
-      "off / on",
-      "On: both channels move together and the image survives."
+      "on / off",
+      "On: both channels move together, so the stereo image and the phase between them survive the shift. Off: each channel is shifted on its own."
      ],
      [
       "Quality",
       "Live / Balanced / Ultra",
-      "Delay of 21 / 43 / 85 ms. Ultra also keeps low, close chords apart."
+      "Live: 21 ms of delay, for playing through it. Balanced: 43 ms. Ultra: 85 ms and the cleanest, and the only one that keeps chords of low, close notes apart (or turn on Low Detail)."
      ],
      [
-      "Mix, Output",
-      "",
-      "Dry (delayed to line up) against shifted; output level."
+      "Mix",
+      "0–100 %",
+      "Dry against shifted (the dry sound is delayed to line up, so a half mix is a true harmony, not a comb filter)."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Weight",
+      "0–100 %",
+      "Pitching down makes a sound thinner. This adds the low end back (a shelf below about 200 Hz, up to +9 dB for an octave down), more the further you go down. Does nothing when pitching up."
+     ],
+     [
+      "Punch",
+      "0–100 %",
+      "Pitching down also softens hits. This lifts the lows of every hit by up to 6 dB so kicks, thumps and impacts keep their punch. Does nothing when pitching up."
+     ],
+     [
+      "Mode",
+      "Spectral / Voice / PSOLA",
+      "Spectral: anything (music, chords, effects). Voice: as Spectral, but while it hears one sung or spoken note its harmonics are moved as one locked set (steadier for a single voice or instrument); anything else is handled as Spectral. PSOLA: cuts a single voice into grains at each period and lays them closer or further apart; the most natural for speech with Keep Formants on, 33 ms of delay at any Quality; not for chords or music."
+     ],
+     [
+      "Body",
+      "0–100 %",
+      "Pitching up spreads the harmonics apart and leaves silent gaps between them. Body fills the gaps with the sound's own breath and noise, moved with the pitch, so a voice keeps its air. 0 is off."
+     ],
+     [
+      "Formant Tracking",
+      "on / off",
+      "With Keep Formants or Formant: the voice's character is measured with a detail that follows its pitch, so a high voice keeps an even tone instead of a comb-like one, and the formants can move further (+-30 dB, smoothed)."
+     ],
+     [
+      "Low Detail",
+      "on / off",
+      "A second analysis twice as long for everything below 1 kHz: bass notes and low, close chords stay apart and clean. Doubles the delay (Live 43 ms, Balanced 85 ms, Ultra 171 ms) and the work."
      ]
     ]
    }
-  },
-  {
-   "title": "Presets and tips",
-   "bullets": [
-    "**Voice Up / Down (Natural)**, **Gender Up / Down**: Keep Formants on, Live quality, for a voice that stays human.",
-    "**Ogre**, **Imp**: big formant moves for creatures.",
-    "**Octave Down**, **Giant**: Weight and Punch set higher.",
-    "**Fifth Harmony**, **Wide Detune**: Mix at about half, for a harmony or a thick double.",
-    "For low, close chords choose **Ultra**: partials closer than about two bins merge at the shorter settings.",
-    "Keep Formants is for voices. On music or a pure tone it can thin the sound, so leave it off."
-   ],
-   "note": "Aether reports its delay to your host, which lines the tracks up."
   },
   {
    "title": "Good to know",
@@ -140,6 +153,49 @@
     "0 st and 0 formant gives the input back exactly, only delayed.",
     "Pitch changes glide over a few slices, so you can automate them without clicks.",
     "Aether is a real-time effect: it works on a live track and in a bounce."
+   ]
+  },
+  {
+   "title": "New in 1.4.1",
+   "bullets": [
+    "Keep Formants works: its id clashed with the kit's Lock Randomness, so clicking it used to freeze pitch and formant."
+   ]
+  },
+  {
+   "title": "Presets and version 1.4.1",
+   "paras": [
+    "**23 presets** ship with Aether 1.4.1."
+   ],
+   "bullets": [
+    "Neutral",
+    "Octave Up",
+    "Octave Down",
+    "Fifth Up",
+    "Fourth Down",
+    "Minor Third Up",
+    "Voice Up (Natural)",
+    "Voice Down (Natural)",
+    "Gender Up",
+    "Gender Down",
+    "Ogre",
+    "Imp",
+    "Chipmunk",
+    "Giant",
+    "Fifth Harmony",
+    "Wide Detune",
+    "Whisper Safe",
+    "Chords (Ultra)",
+    "Voice Up (Locked)",
+    "Voice Down (Grains)",
+    "Singer Up (Grains)",
+    "Bass Octave Down",
+    "Airy Fifth Up"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Aether is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.4.1."
    ]
   }
  ],
@@ -154,12 +210,13 @@
    "Pick a preset, or drag the dial up or down to set the pitch.",
    "Pick a Quality: Live (21 ms), Balanced (43 ms) or Ultra (85 ms).",
    "Switch Keep Formants on for voices.",
+   "For a single voice try Mode Voice or PSOLA; raise Body when pitching up.",
    "When pitching down, raise Weight and Punch for low end and impact."
   ],
   "notes": [
    "The delay of the Quality setting is reported to the host.",
    "0 st and 0 formant is the input, delayed.",
-   "Low, close chords are cleanest at Ultra."
+   "Low, close chords are cleanest at Ultra or with Low Detail."
   ]
  }
 }

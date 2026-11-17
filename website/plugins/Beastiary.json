@@ -15,8 +15,8 @@
    "presets"
   ],
   [
-   "Licence key",
-   "works unkeyed, mutes"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Beastiary, the wide Hand: formation list, pack map, harmony list and five cards",
@@ -257,6 +257,50 @@
     "**Automation:** every control on the plate and cards is an automatable parameter, and so are Charge Cue and Fly-by. The random personalities are saved with the project, so a session reopens sounding the same.",
     "**CPU:** it grows with Pack Size. Lower the pack if a busy session struggles.",
     "**Licence:** Beastiary needs a licence key. Without one it works fully, but every 50 seconds the sound goes silent for 5 seconds. Click the licence button in the top bar to enter your key. The key is checked offline."
+   ]
+  },
+  {
+   "title": "Presets and version 1.12.0",
+   "paras": [
+    "**30 presets** ship with Beastiary 1.12.0."
+   ],
+   "bullets": [
+    "Init",
+    "Wolves Circling",
+    "Slow Circle",
+    "Tightening Ring",
+    "Fast Circle",
+    "Lone Wolf",
+    "Stalking Pack",
+    "Flanking Wolves",
+    "Behind You",
+    "Scattered Pack",
+    "Dire Wolves",
+    "Pups",
+    "Distant Pack",
+    "Wolf Choir",
+    "Hellhounds",
+    "Rat Swarm",
+    "Titan of the Deep",
+    "Behemoth Herd",
+    "Choir of Beasts",
+    "Fifths of the Fen",
+    "Dissonant Horde",
+    "Rooftop Watchers",
+    "Pack at the Gate",
+    "Whispering Dens",
+    "Night Hunt",
+    "Howling Cliffs",
+    "Gnashing Legion",
+    "Kennel of Imps",
+    "Wolf Under the Moon",
+    "Ghost Pack Overhead"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Beastiary is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.12.0."
    ]
   }
  ],

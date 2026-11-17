@@ -7,7 +7,7 @@
    "look-aheads"
   ],
   [
-   "12",
+   "14",
    "presets"
   ],
   [
@@ -15,8 +15,8 @@
    "modes"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Revenant with The Lich King preset",
@@ -66,59 +66,89 @@
     ],
     "rows": [
      [
-      "Mode",
-      "Render / Live",
-      "Render: arm, play once, drag out. Live: the look-ahead works on the track itself."
-     ],
-     [
       "Look-ahead",
-      "1.5 / 2.5 / 3.5 / 5 s",
-      "How far ahead it hears. It must be longer than Swell plus Source. In Live mode it is the delay your host makes up for."
+      "2.5 s / 4 s / 6 s / 8 s",
+      "In Live mode: how far ahead the plugin hears, and the delay your host makes up for. It must hold the longest phrase, its tail and the Pause; the tail and phrase are shortened for you if not."
      ],
      [
-      "Swell Length",
-      "0.3–3.5 s",
-      "How long the swell is."
+      "Tail Length",
+      "0.3–6 s",
+      "How long the backwards swell builds before the sound: the reverb time of the reverse-reverb. Longer is a slower, bigger rise."
      ],
      [
-      "Source Length",
-      "0.15–1.5 s",
-      "How much of each phrase's start feeds the swell."
+      "Longest Phrase",
+      "0.5–6 s",
+      "Live: the longest phrase it will take whole (a longer one is cut here). Longer needs a longer look-ahead."
      ],
      [
       "Size",
       "0–100 %",
-      "The size of the space (how thick and slow the swell builds)."
+      "The size of the space the reverb is made in."
      ],
      [
       "Swell Pitch",
-      "−24 to +12 st",
-      "Down for a dark huge swell, up for a rising choir."
+      "-24–12 st",
+      "Moves the swell's pitch, in semitones (0 is the classic sound). Down an octave is a huge dark voice; up is a rising choir."
      ],
      [
       "Shimmer",
       "0–100 %",
-      "A second swell an octave above."
+      "Mixes a second swell an octave above the first: a ghostly choir that builds behind the voice."
      ],
      [
-      "Tone, Curve, Width",
-      "",
-      "Where the highs stop; how the build is shaped; how wide it is."
+      "Tone",
+      "1000–18000 Hz",
+      "Where the swell's highs stop. Low is dull and distant, high is airy."
+     ],
+     [
+      "Curve",
+      "0–100 %",
+      "0 is the natural build of a reversed reverb. Higher keeps the start quieter and rushes in near the sound."
+     ],
+     [
+      "Width",
+      "0–100 %",
+      "How wide the swell is. 0 is in the middle, 100 is as wide as the space."
      ],
      [
       "Gap",
       "0–200 ms",
-      "Silence between the end of the swell and the phrase."
+      "Moves the swell earlier, leaving a short silence before the sound so its first moment lands clean. 0 is the classic, seamless join."
      ],
      [
-      "Sensitivity, Pause",
-      "",
-      "How a phrase is noticed; the quiet that makes a new one."
+      "Sensitivity",
+      "0–100 %",
+      "How easily a phrase is noticed. Higher finds quiet speech; lower ignores breath and room noise."
      ],
      [
-      "Voice, Swell Level, Swell Only",
-      "",
-      "Level of the voice and of the swell; play only the swells."
+      "Pause",
+      "100–3000 ms",
+      "The quiet that ends a phrase and has to come before the next one (Live)."
+     ],
+     [
+      "Voice",
+      "-24–6 dB",
+      "Level of the original sound in the output (delayed by the look-ahead)."
+     ],
+     [
+      "Swell Level",
+      "-24–12 dB",
+      "Level of the swell. 0 dB matches the loudest part of the swell to the loudest part of your sound."
+     ],
+     [
+      "Swell Only",
+      "on / off",
+      "Plays only the swells: a bed to layer under your own recording of the line."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Mode",
+      "Render / Live",
+      "Render: arm the plugin, play your sound once, and it is recorded, made into a version with its swells, and ready to drag out (and to audition on the track). The track passes straight through, no delay. Live: the look-ahead works on the track itself (it delays the track and tells the host), for playback and bounce."
      ]
     ]
    }
@@ -132,6 +162,40 @@
     "One phrase is handled at a time, so very close phrases may be skipped: raise Sensitivity or lower Pause if some are missed."
    ],
    "note": "Render mode adds no delay to the track."
+  },
+  {
+   "title": "New in 1.5.1",
+   "bullets": [
+    "The bottom row no longer overlaps the drag chip; **Mode** and **Swell Only** are buttons in the gear."
+   ]
+  },
+  {
+   "title": "Presets and version 1.5.1",
+   "paras": [
+    "**14 presets** ship with Revenant 1.5.1."
+   ],
+   "bullets": [
+    "Classic Reverse Reverb",
+    "Lich King Pre-Echo",
+    "The Lich King",
+    "Frozen Throne",
+    "Whispered Dread",
+    "Crypt Announcement",
+    "Spell Gathering",
+    "Angelic Rise",
+    "Short Suck-in",
+    "Long Suck-in",
+    "Dark Choir Behind",
+    "Gap For The Hit",
+    "Swell Only (Layer)",
+    "Gentle Reverse Verb"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Revenant is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.5.1."
+   ]
   }
  ],
  "readme": {

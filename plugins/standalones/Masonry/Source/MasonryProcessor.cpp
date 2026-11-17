@@ -410,7 +410,7 @@ void MasonryAudioProcessor::prepareToPlay (double sampleRate, int)
     outStage.prepare (fs, raw (mp::Mix), raw (mp::Trim));
 }
 
-void MasonryAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void MasonryAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
 

@@ -270,6 +270,8 @@ ForgeFireEditor::ForgeFireEditor (ForgeFireProcessor& p)
     armButton = button ("ARM INPUT", [this] { typed.sendCommand (0); });
     armButton->setTooltip ("Arm, then play something on the track: it is recorded as your sound, and the chip below gives you its stems. Click again to cancel.");
     button ("NEXT PART", [this] { stage.sel = (stage.sel + 1) % kSlots; })->setTooltip ("Go to the next part: Attack, Pump, Sustain, Low, Mid, High.");
+    soloButton = button ("SOLO", [this] { typed.setParamFromUi (pSolo, typed.getParam (pSolo) > 0.5f ? 0.0f : (float) (stage.sel + 1)); });
+    soloButton->setTooltip ("Hear only the part you are looking at, after its effect. Go to the next part and the solo follows, so you can step through every part. Click again to hear everything.");
 
     chip.readyText = "DRAG BAND STEMS";
     chip.busyText = "RENDERING STEMS...";
@@ -312,6 +314,11 @@ void ForgeFireEditor::showSlot (int s)
 void ForgeFireEditor::tick()
 {
     if (stage.sel != shown) showSlot (stage.sel);
+    {
+        const int so = juce::roundToInt (typed.getParam (pSolo));
+        if (so > 0 && so - 1 != stage.sel) typed.setParamFromUi (pSolo, (float) (stage.sel + 1));   // the solo follows the part
+        if (soloButton != nullptr) soloButton->setToggleState (so > 0, juce::dontSendNotification);
+    }
     // the knobs of a part with no effect are dimmed
     const bool fxOff = fxOf (stage.sel) == xOff;
     for (int i = 3; i < 7; ++i) dials[(size_t) stage.sel][(size_t) i]->setAlpha (fxOff ? 0.42f : 1.0f);

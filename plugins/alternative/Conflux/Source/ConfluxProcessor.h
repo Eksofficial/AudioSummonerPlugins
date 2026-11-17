@@ -8,6 +8,7 @@ struct ConfluxTraits
     using Dsp  = cfx::Dsp;
     using View = cfx::Dsp::View;
     static constexpr int kNumParams = cfx::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::conflux;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = cfx::pCeiling;
     static const sk::ParamInfo* params() { return cfx::kParams; }

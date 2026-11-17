@@ -1,0 +1,265 @@
+{
+ "name": "Leviathan",
+ "tagline": "One sound below the surface",
+ "stats": [
+  [
+   "39",
+   "presets"
+  ],
+  [
+   "27",
+   "controls"
+  ],
+  [
+   "1.10.0",
+   "current version"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Leviathan 1.10.0",
+ "cover": {
+  "motif": "wave",
+  "seed": 5
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Leviathan puts one sound below the surface, where something lives. Everything down here is made of your sound: with no input the sea is still.",
+    "Submerge crossfades from above the water to under it; Depth darkens and muffles it; Tail is how long the water rings. Whale Song has whales sing your sound back from far away, stretched and an octave down. Sonar rings a ping with your sound and its echoes come back from the range you set. The Creature (the Drowned Choir, the Leviathan, Whispers, the Deep One) is voiced by your sound: Level is how loud, Distance how far, and it answers your phrases as often as Answer says. CALL IT makes it answer the last phrase now, CALL A WHALE sends a whale, PING sends the sonar. The gear holds the rest: the place (Space), Undertow, Siren, the Encounter that closes in and surfaces, Coil, Surge.",
+    "On the card: light wavers overhead and dims with Depth, bubbles rise with your sound, a ring spreads when the sonar pings, and the creature is the great eye in the dark: it opens and comes closer as it nears. Double-click the card for CALL IT."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Leviathan.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Just Under**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Submerge",
+      "0–100 %",
+      "Above the water to fully below it. Automate it for dives."
+     ],
+     [
+      "Depth",
+      "0–200 m",
+      "How deep you are: deeper is darker and more muffled."
+     ],
+     [
+      "Muffle",
+      "0–100 %",
+      "How much the water dulls the sound."
+     ],
+     [
+      "Pressure Pump",
+      "0–100 %",
+      "A slow squeeze of level and tone, like pressure on your ears."
+     ],
+     [
+      "Refraction",
+      "0–100 %",
+      "Watery wobble from light bending through the water."
+     ],
+     [
+      "Space",
+      "The Abyss / Kelp Forest / Trench / Sunken Ship / Ice Cave",
+      "The place, rung by your sound: the abyss, kelp forest, trench, sunken ship or ice cave."
+     ],
+     [
+      "Tail",
+      "0.4–14 s",
+      "Length of the underwater reverb."
+     ],
+     [
+      "Space Sounds",
+      "0–100 %",
+      "How loud the place answers your sound."
+     ],
+     [
+      "Whale Song",
+      "0–100 %",
+      "Whales sing your last phrase back from far away: drawn out slow, gliding up and down, and another answers. CALL A WHALE sings the last thing you played, even if you have stopped."
+     ],
+     [
+      "Undertow",
+      "0–100 %",
+      "The current drags your sound: its pitch sags as it pulls, and the whole sound swirls slowly around you."
+     ],
+     [
+      "Siren",
+      "0–100 %",
+      "A ghostly lure an octave above you, shimmering and drifting around you."
+     ],
+     [
+      "Sonar",
+      "0–100 %",
+      "Your sound rings a sonar ping, and it echoes back."
+     ],
+     [
+      "Sonar Every",
+      "1–12 s",
+      "Time between pings."
+     ],
+     [
+      "Sonar Range",
+      "20–600 m",
+      "How far away the echo comes back from."
+     ],
+     [
+      "Creature",
+      "None / Drowned Choir / Leviathan / Whispers / Deep One",
+      "What lives down here, voiced by your sound: the Drowned Choir, the Leviathan, Whispers or the Deep One."
+     ],
+     [
+      "Creature Level",
+      "0–100 %",
+      "How loud the creature is."
+     ],
+     [
+      "Creature Distance",
+      "5–500 m",
+      "How far away the creature is."
+     ],
+     [
+      "Replies After You",
+      "on / off",
+      "On: it waits for you to pause, then answers with your last phrase in its voice. Off: it joins in live while you play."
+     ],
+     [
+      "Current",
+      "0–100 %",
+      "How fast things drift around you."
+     ],
+     [
+      "Answer",
+      "Always / Often / Sometimes / Rarely / On Command",
+      "How often it answers a phrase. It never leaves more than a few phrases unanswered. On Command: only when you press CALL IT."
+     ],
+     [
+      "Encounter",
+      "Lurking / Stalking / World Serpent",
+      "Lurking: it stays where you put it. Stalking: it closes in while you play and drifts off when you stop. World Serpent: a whole cycle, from dormant to surfacing and coiling, then it sinks."
+     ],
+     [
+      "Encounter Length",
+      "10–120 s",
+      "How long a World Serpent encounter lasts, from stirring to sinking."
+     ],
+     [
+      "Coil",
+      "0–100 %",
+      "It circles you and its body trails round you, later and darker. Louder and faster the higher it is."
+     ],
+     [
+      "Surge",
+      "0–100 %",
+      "The surfacing: the water snaps open, the mix ducks, the creature roars louder and the tail blooms."
+     ],
+     [
+      "Width",
+      "0–150 %",
+      "Stereo width of the water."
+     ],
+     [
+      "Dry (Above Water)",
+      "0–100 %",
+      "The plain input, as if above the water."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**39 presets** ship with Leviathan 1.10.0."
+   ],
+   "bullets": [
+    "Init",
+    "Just Under",
+    "The Abyss",
+    "Kelp Forest",
+    "The Trench",
+    "Sunken Galleon",
+    "Under the Ice",
+    "Dead Sonar",
+    "It Rises Below",
+    "Whispers Below",
+    "Drowning",
+    "Whale Road",
+    "Pulled Under",
+    "Siren's Call",
+    "Half Submerged",
+    "Call and Response",
+    "Jormungandr Stirs",
+    "The Eye Opens",
+    "Coil Closing",
+    "World Serpent Surfaces",
+    "Black Lake Boat",
+    "Sleeping Giant",
+    "Choir of the Drowned",
+    "Ragnarok Tide",
+    "Shallow Reef",
+    "Open Ocean Swell",
+    "Whale Pod Passing",
+    "Submarine Hull",
+    "Shipwreck Creaks",
+    "Frozen Underside",
+    "Kelp Whispers",
+    "Something Follows",
+    "Deep One Chorus",
+    "Leviathan Passes",
+    "Bathysphere",
+    "Calm Surface Below",
+    "Pressure Dream",
+    "Sirens at Dusk",
+    "Abyssal Silence"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.10.0."
+  }
+ ],
+ "readme": {
+  "intro": "One sound below the surface: your signal goes under water, whales sing it back, a sonar rings it, and a creature in the dark answers it",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Just Under.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
+   "Version 1.10.0."
+  ]
+ }
+}

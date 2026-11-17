@@ -388,7 +388,21 @@ namespace cfx::ui
         void setParams (const int* idx, const float* val, int n);   // one gesture group: one undo step
 
         Codex codex;
-        juce::Component ringHost;           // clips the scaled ring to its slot on the plate
+        struct ZoomHost : juce::Component
+        {
+            bool zoomed = false;
+            void paint (juce::Graphics& g) override
+            {
+                if (! zoomed) return;
+                g.fillAll (juce::Colour (0xff06080b));                       // zoomed in, the ring covers the page
+                g.setColour (juce::Colour (0xff16232a));
+                g.drawRect (getLocalBounds(), 1);
+            }
+        };
+        ZoomHost ringHost;                  // clips the scaled ring to its slot on the plate; zoomed, it fills the page
+        juce::TextButton zoomButton { "ZOOM IN" };
+        bool zoomed = false;
+        void setZoom (bool on);
         Ring ring;
         SigilList sigils;
         BindStrip binds;

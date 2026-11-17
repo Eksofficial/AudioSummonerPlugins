@@ -114,6 +114,8 @@ or clear it. The popup opens by itself while nothing is loaded, and also holds
 **Build From Input**, **Weight** (-12 to 12 st), **Pitch Spread** (0 to 100 %, 50)
 and **Variation** (0 to 100 %, 60); every play of a sound is varied.
 
+**Folder** (2.11): the SOUNDS popup has FOLDER... and RESHUFFLE above the banks. Point it at a folder of your own sounds (or drop the folder on its bar) and every bank takes what fits it, from the file names, the sub-folder names below the one you chose, and how each sound behaves; the four beds are matched one by one. Sounds you loaded by hand stay; RESHUFFLE picks others. See VERSIONS.md "point the banks at a folder".
+
 **Build From Input** (the kit's `SkForge.h`): Legion listens to its track and
 builds the banks live. The input is cut into hits, voices and textures, and each
 bank bends them toward its job (steps, mail, steel, drums, voices, horns, camp

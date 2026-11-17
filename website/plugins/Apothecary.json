@@ -1,0 +1,306 @@
+{
+ "name": "Apothecary",
+ "tagline": "A mix doctor for game, film and music buses: it listens, tells you what is wrong in plain words, and fixes it, from mono to 7.1.",
+ "stats": [
+  [
+   "20",
+   "presets"
+  ],
+  [
+   "4",
+   "angles in one path"
+  ],
+  [
+   "mono–7.1",
+   "in equals out"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Apothecary 1.2.0",
+ "cover": {
+  "motif": "meter",
+  "seed": 11
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Apothecary is a mix-bus insert for game, film and music mixes. It has four angles in one signal path, and each can be used on its own: the **Doctor** (a slow analysis of what goes in and what comes out, with a verdict and up to six one-line problems, each with a severity and a fix), the **Surround Bus Chain** (tone per speaker group, a linked glue compressor, width and surround balance, mono bass, dialogue lift, LFE management and a bus limiter), the **Spec Master** (pick a delivery target; a slow loudness rider and a true-peak limiter bring the mix to it, with a report), and four **Macros** (Weight, Air, Depth and Punch, each driving several modules at the same loudness).",
+    "It works on mono, stereo, 5.1 and 7.1 with the output always the same layout as the input, and places the channels by type, so a host's channel order does not matter."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Apothecary.vst3** into C:\\Program Files\\Common Files\\VST3 and rescan plugins in your DAW.",
+    "Put it on the bus you want checked (last in the chain) and play the loudest part of the mix.",
+    "Read the verdict: ALL CLEAR, WORTH A LOOK, or a number of problems, each with a one-line description. Press the fix on a line to apply it.",
+    "Pick a delivery target in the Spec Master and watch its report: the gain it needed, what the limiter took, the loudness range, and how much more headroom it wants.",
+    "Try a macro: **Weight**, **Air**, **Depth** or **Punch**. Each is loudness-compensated, so a better sound is not just a louder one."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      " Glue Depth",
+      "0–100 %",
+      "How much of the glue gain reduction this group receives. 0 leaves it untouched."
+     ],
+     [
+      "Weight",
+      "0–100 %",
+      "Low-end weight: a low shelf, gentle low-band saturation and more sub (LFE up a little on 5.1/7.1), at the same loudness."
+     ],
+     [
+      "Air",
+      "0–100 %",
+      "Openness on top: a high shelf and a gentle harmonic exciter above 4 kHz, at the same loudness."
+     ],
+     [
+      "Depth",
+      "0–100 %",
+      "Space without reverb: wider fronts, surrounds a little up and a decorrelated (phase-only, echo-free) bloom from the fronts into the sides and surrounds. Does nothing on mono."
+     ],
+     [
+      "Punch",
+      "0–100 %",
+      "Attack: a transient shaper plus parallel compression, linked across the bed, at the same loudness."
+     ],
+     [
+      "Rumble Filter",
+      "0–80 Hz",
+      "High-pass below this pitch on every channel except the LFE (removes rumble and DC). 0 is off."
+     ],
+     [
+      "Tilt",
+      "-6–6 dB",
+      "Tilts the whole bed (not the LFE) around 1 kHz: positive is brighter, negative is darker."
+     ],
+     [
+      "Glue Threshold",
+      "-40–0 dB",
+      "Level where the glue compressor starts."
+     ],
+     [
+      "Glue Ratio",
+      "1–10 :1",
+      "Glue compressor ratio. 1:1 is off."
+     ],
+     [
+      "Glue Attack",
+      "0.1–100 ms",
+      "How fast the glue compressor clamps down."
+     ],
+     [
+      "Glue Release",
+      "20–2000 ms",
+      "How fast it lets go."
+     ],
+     [
+      "Glue Makeup",
+      "0–12 dB",
+      "Gain after the glue compressor."
+     ],
+     [
+      "Glue Link",
+      "0–100 %",
+      "100: one detector for the whole bed (the image stays put). 0: each speaker group compresses on its own."
+     ],
+     [
+      "Glue Mix",
+      "0–100 %",
+      "Blend of compressed and uncompressed (parallel compression below 100)."
+     ],
+     [
+      "Front Width",
+      "0–200 %",
+      "Width of the front L/R (mid/side; the centre of the image is never touched). 100 is unchanged."
+     ],
+     [
+      "Surround Width",
+      "0–200 %",
+      "Width of the side and rear pairs."
+     ],
+     [
+      "Surround Balance",
+      "-6–6 dB",
+      "Positive brings the surrounds forward and the fronts back by half each; negative the other way. The centre is not touched."
+     ],
+     [
+      "Mono Bass",
+      "0–250 Hz",
+      "Below this pitch each pair (front, sides, rears) is made mono: tighter low end and no bass cancelling in a fold-down. 0 is off."
+     ],
+     [
+      "Surround Polarity",
+      "Normal|Flip sides|Flip rears|Flip both",
+      "Flips the polarity of the side and/or rear surrounds (fixes surrounds that cancel against the fronts in a fold-down)."
+     ],
+     [
+      "Dialogue Lift",
+      "0–100 %",
+      "When the centre carries speech, gently ducks 1-4 kHz in the other channels so the words come through. 5.1 and 7.1 only."
+     ],
+     [
+      "Dialogue Depth",
+      "1–9 dB",
+      "The most Dialogue Lift ever ducks."
+     ],
+     [
+      "LFE Low-Pass",
+      "0–200 Hz",
+      "Steep low-pass on the LFE (24 dB/oct). 0 is off."
+     ],
+     [
+      "Bass Redirect",
+      "0–160 Hz",
+      "Bass management: below this pitch the main channels' bass moves into the LFE (at -10 dB, since the LFE plays back 10 dB hotter). 0 is off."
+     ],
+     [
+      "LFE Limit",
+      "on / off",
+      "Limits the LFE channel on its own to the LFE ceiling (true peak, look-ahead)."
+     ],
+     [
+      "LFE Ceiling",
+      "-24–0 dBTP",
+      "The most the LFE may reach when LFE Limit is on."
+     ],
+     [
+      "Spec Master",
+      "on / off",
+      "Turns on the slow loudness rider and the true-peak limiter that land the mix on the spec."
+     ],
+     [
+      "Spec",
+      "choice",
+      "The delivery spec. Picking one sets the target, ceiling, LRA and LFE ceiling; editing any of them switches to Custom."
+     ],
+     [
+      "Target",
+      "-36–-6 LUFS",
+      "Integrated loudness to land on."
+     ],
+     [
+      "TP Ceiling",
+      "-9–0 dBTP",
+      "True-peak ceiling the output never passes while the Spec Master is on."
+     ],
+     [
+      "Max LRA",
+      "0–30 LU",
+      "Largest loudness range allowed. Above it the rider follows the loudness more closely, which narrows the range."
+     ],
+     [
+      "Spec LFE Ceiling",
+      "-24–0 dBTP",
+      "LFE true-peak ceiling while the Spec Master is on."
+     ],
+     [
+      "Rider Speed",
+      "Slow|Medium|Fast",
+      "How quickly the rider follows the loudness. Slow keeps the dynamics, Fast holds the loudness tighter."
+     ],
+     [
+      "Rider Range",
+      "3–18 dB",
+      "The most the rider moves the level up or down."
+     ],
+     [
+      "Hold",
+      "on / off",
+      "Freezes the rider at its current gain (the limiter keeps working)."
+     ],
+     [
+      "Bus Limiter",
+      "on / off",
+      "True-peak look-ahead limiter at the end of the chain (also on while the Spec Master is on)."
+     ],
+     [
+      "Bus Ceiling",
+      "-12–0 dBTP",
+      "Ceiling of the bus limiter. With the Spec Master on the lower of this and the spec ceiling is used."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level (before the limiter)."
+     ],
+     [
+      "Auto Doctor",
+      "on / off",
+      "Lets the doctor apply its own safe fixes slowly (one small step every few seconds, within the fix limits). Off by default: nothing changes unless you press a fix."
+     ],
+     [
+      "Bypass",
+      "on / off",
+      "Plays the input untouched with the same delay (click-free)."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**20 presets** ship with Apothecary 1.2.0."
+   ],
+   "bullets": [
+    "Clean Slate",
+    "Game Mix Glue",
+    "Dialogue First",
+    "Streaming Master",
+    "Broadcast Safe",
+    "ATSC Delivery",
+    "Console Game -24",
+    "Mobile Loud",
+    "Weight and Air",
+    "Surround Tamer",
+    "Wide and Deep",
+    "Punchy Bus",
+    "Mud Remover",
+    "De-Harsh",
+    "Bass Managed 5.1",
+    "LFE Safe",
+    "Cinema Stem",
+    "Mono-Safe Low End",
+    "Warm Glue",
+    "Air Lift"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
+    "The verdict is slow on purpose: it reads the whole mix, not the last second. Give it a loud passage.",
+    "It is a plain VST3: no installer, no account."
+   ],
+   "note": "Version 1.2.0."
+  }
+ ],
+ "readme": {
+  "intro": "A mix doctor for game, film and music buses: fixes, spec master, macros, mono to 7.1.",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it last on the bus you want checked.",
+   "Play the loudest part of the mix and read the verdict.",
+   "Press FIX on a line, or pick a Spec Master target."
+  ],
+  "notes": [
+   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
+   "Version 1.2.0."
+  ]
+ }
+}

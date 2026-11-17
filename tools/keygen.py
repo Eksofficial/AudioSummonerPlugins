@@ -7,7 +7,8 @@ Makes a list of license keys to upload to Payhip (Product > License keys >
     python keygen.py <product> <how many> <private key file> [first serial]
 
 Products: warband, beastiary, siegecraft, haunt, incant, weathercaller, hearth, upmix,
-          bundle (the six new plugins), everything (all eight paid plugins)
+          bundle (the six new plugins), everything (every paid plugin),
+          voice, space, creatures, sounddesign, gameaudio (the themed bundles, see VERSIONS.md)
 
 Example:  python keygen.py haunt 2000 audio_summoner_PRIVATE_signing_key.txt
           -> keys_haunt_1-2000.txt
@@ -24,7 +25,43 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 PRODUCTS = { 'warband': 1, 'beastiary': 2, 'siegecraft': 3, 'haunt': 4, 'incant': 5,
              'weathercaller': 6, 'hearth': 7, 'upmix': 8,
-             'bundle': 200, 'everything': 255 }
+             'aether': 9,
+             'apothecary': 10,
+             'castbound': 11,
+             'changeling': 12,
+             'conflux': 13,
+             'coven': 14,
+             'exorcist': 15,
+             'farcall': 16,
+             'forgefire': 17,
+             'goblingate': 18,
+             'grindstone': 19,
+             'hollow': 20,
+             'leyline': 21,
+             'lich': 22,
+             'liturgy': 23,
+             'loot': 24,
+             'masonry': 25,
+             'masquerade': 26,
+             'matterize': 27,
+             'mimic': 28,
+             'ono': 29,
+             'ouroboros': 30,
+             'pan71': 31,
+             'penrose': 32,
+             'reaver': 33,
+             'revenant': 34,
+             'ringsong': 35,
+             'sieve': 36,
+             'sirlongbody': 37,
+             'slumber': 38,
+             'tongues': 39,
+             'undercroft': 40,
+             'vessel': 41,
+             'leviathan': 42,
+             'bundle': 200, 'everything': 255,
+             'voice': 201, 'space': 202, 'creatures': 203, 'sounddesign': 204,
+             'gameaudio': 205 }
 
 def make_key (priv, product, serial):
     body = bytes ([product]) + serial.to_bytes (3, 'big')

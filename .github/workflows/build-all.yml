@@ -53,6 +53,7 @@ jobs:
           - Behemoth
           - Sieve
           - Leyline
+          - Hallmark
           - Corruption
           - Congregation
           - Ono
@@ -78,6 +79,9 @@ jobs:
           - Coven
           - Aether
           - Revenant
+          - Slumber
+          - Canopy
+          - Leviathan
           - Conjure
     uses: ./.github/workflows/build-plugin.yml
     with:

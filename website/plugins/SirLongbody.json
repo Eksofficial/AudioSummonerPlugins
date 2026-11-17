@@ -15,8 +15,8 @@
    "presets, Init included"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Sir Longbody with the Excited Hound preset: the tail wag is knocking helmets off the shelf",
@@ -180,7 +180,37 @@
     "**Latency:** reported to the host. It is the limiter's look-ahead.",
     "**Dragged files:** 24-bit stereo WAV at the host rate, in %APPDATA%\\Audio Summoner\\Renders\\Sir Longbody. Files you never dragged are cleaned up.",
     "**Saved with the project:** all settings, the preset and the sound itself. Each parameter change makes a new render.",
-    "**Licence:** free, no key needed."
+    "**Licence:** one-time key, entered in the window (works offline)."
+   ]
+  },
+  {
+   "title": "Presets and version 1.8.0",
+   "paras": [
+    "**16 presets** ship with Sir Longbody 1.8.0."
+   ],
+   "bullets": [
+    "Init",
+    "Squeeze (0.5x)",
+    "Tight Squeeze (0.25x)",
+    "Double Length (2x)",
+    "Triple Length (3x)",
+    "Four Dachshunds (4x)",
+    "Longest Boy (8x)",
+    "Slow Voice (3x)",
+    "Held Note (6x)",
+    "Drum Stretch (2x)",
+    "Ghost Hound (4x)",
+    "Washed Out (8x)",
+    "Frozen Cathedral",
+    "Tail Wag (2x)",
+    "Excited Hound (3x)",
+    "Sleepy Hound (5x)"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Sir Longbody is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.0."
    ]
   }
  ],
@@ -198,7 +228,7 @@
    "Drag the DRAG TO DAW scroll into an audio track."
   ],
   "notes": [
-   "Free, no key needed.",
+   "One-time key, works offline.",
    "Smear makes long stretches ghostly; Wag sways the speed; Keep Attacks protects hits.",
    "16 presets (Init plus 15). The recorded sound is saved with your project.",
    "Dragged files are 24-bit stereo WAVs in %APPDATA%\\Audio Summoner\\Renders\\Sir Longbody."

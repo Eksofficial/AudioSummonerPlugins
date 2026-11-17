@@ -1,0 +1,206 @@
+{
+ "name": "Exorcist",
+ "tagline": "Recorded voice, cleansed of its hauntings: it finds hum, hiss, clicks, breaths, harsh S and room in a take, removes them gently, and tells you in plain words what is left.",
+ "stats": [
+  [
+   "23",
+   "presets"
+  ],
+  [
+   "6",
+   "hauntings"
+  ],
+  [
+   "1.3.0",
+   "current version"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Exorcist 1.3.0",
+ "cover": {
+  "motif": "wave",
+  "seed": 10
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Exorcist is a cleanup tool for recorded voice: game and film dialogue, ADR, barks. It finds the **hauntings** in a take (mains **hum**, **hiss**, **mouth clicks**, **breaths**, harsh **S** sounds, **plosive** pops and the tail of the **room**), removes them gently, and keeps the voice. The window has one card for each haunting and a picture of the take, which fills as you play.",
+    "It listens first and says what it hears. A verdict in plain words (what is still there, and how much) has a **FIX** button for each problem, so you can accept its suggestion or turn the dials yourself. Pick your **voice type** from the list and it sets what counts as a harsh S or a breath for that voice.",
+    "You can play your take through it on the track, or **drop an audio file** on the window: Exorcist renders it clean and gives you the result to drag into your project. **LISTEN: what I removed** plays only what it takes out, which is the quickest way to hear whether you are cutting too much. **CLEAR** forgets what it has heard (the counts, the picture, the verdict) and a dropped take, so you can start on the next line.",
+    "It handles mono, stereo, 5.1 and 7.1, finds mains hum at 50 or 60 Hz and up to eight harmonics by itself, and adds a few milliseconds of delay that your DAW compensates."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Exorcist.vst3** into C:\\Program Files\\Common Files\\VST3, and rescan plugins in your DAW.",
+    "Put Exorcist on the track with your recording and play a few seconds of a take, with some silence in it if you can. The picture fills and the verdict appears after about three seconds.",
+    "Choose the **voice type** at the right.",
+    "Read the verdict. Press **FIX** next to a line to accept its suggestion, or turn the dial of that haunting yourself.",
+    "Press **LISTEN: what I removed** to hear only what is being taken out. Turn the dial back if you hear words in it.",
+    "Press **CLEAR** before the next take."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Hum Depth",
+      "0–100 %",
+      "How deep the hum notches go (100% is about 48 dB). The notches only sit on the mains hum Exorcist has found (or on every harmonic when Mains is set by hand), are a few Hz wide and do not touch the voice's low end. 0 is off."
+     ],
+     [
+      "Hum Mains",
+      "Auto / 50 Hz / 60 Hz",
+      "Auto finds 50 or 60 Hz hum by itself and follows its drift. 50 Hz or 60 Hz forces the notches onto that mains and every harmonic up to Harmonics."
+     ],
+     [
+      "Hum Harmonics",
+      "1–8",
+      "How many harmonics of the hum may be notched (1 = the fundamental only, 8 = up to 400 or 480 Hz)."
+     ],
+     [
+      "Hiss Reduce",
+      "0–100 %",
+      "Spectral noise reduction. Exorcist keeps learning the noise from the quietest parts of the take and takes it away under the voice. 0 is off."
+     ],
+     [
+      "Floor",
+      "0–40 dB",
+      "The most the noise reduction may take away. Lower keeps more of the room tone and never sounds underwater."
+     ],
+     [
+      "Keep Air",
+      "0–100 %",
+      "Leaves part of the noise above about 8 kHz (the voice's air) untouched, so the top does not go dull."
+     ],
+     [
+      "Breath Reduce",
+      "0–30 dB",
+      "How much quieter breaths between phrases become. Voiced speech is never touched. 0 is off."
+     ],
+     [
+      "Natural",
+      "on / off",
+      "Keeps a soft trace of every breath (it never drops below about 36 dB under the voice) and fades more slowly, so the read still breathes."
+     ],
+     [
+      "Mouth Clicks",
+      "0–100 %",
+      "Finds mouth clicks, lip smacks and digital ticks (short bright spikes) and rebuilds the few milliseconds under each from the sound around it. Higher catches softer clicks. 0 is off."
+     ],
+     [
+      "De-ess",
+      "0–100 %",
+      "Turns down harsh S and SH sounds only when they jump out above the voice (the band follows the Voice type). 100% brings every S down to the threshold."
+     ],
+     [
+      "De-plosive",
+      "0–100 %",
+      "Ducks the low thump (below 100 to 180 Hz) of P and B pops, only while a pop lasts."
+     ],
+     [
+      "Room Reduce",
+      "0–100 %",
+      "Gently takes away the room's reverb in the gaps after words, from the decay Exorcist measures. Dry recordings are left alone. 0 is off."
+     ],
+     [
+      "Tail / Early",
+      "Tail / Early",
+      "Tail: only the late reverb (from about 50 ms after each sound). Early: also the early reflections (from about 16 ms), a little more boxy-room removal."
+     ],
+     [
+      "Level Even-out",
+      "0–100 %",
+      "Slowly evens out loud and quiet lines so the read sits at one level (up to 9 dB either way). It only moves while someone speaks, so the noise never pumps up in pauses. 0 is off."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "A look-ahead limiter at the end: the output never goes above this."
+     ],
+     [
+      "Voice Type",
+      "Warm male / Bright female / Child / Whisper / Creature",
+      "Who is speaking: sets the de-ess band, the breath and pop bands, the hum notch width and how careful the noise reduction is. Whisper never removes breaths (a whisper is breath). Creature relaxes every detector and does no de-essing."
+     ],
+     [
+      "Listen: What I Removed",
+      "on / off",
+      "Plays only what Exorcist takes away (the input minus the output, time-aligned), to check nothing of the voice is being removed."
+     ],
+     [
+      "Output",
+      "-12–12 dB",
+      "Output level, before the ceiling."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**23 presets** ship with Exorcist 1.3.0."
+   ],
+   "bullets": [
+    "Exorcist",
+    "Just Listen",
+    "Clean Take",
+    "Gentle Touch",
+    "Noisy Room Fix",
+    "Mic Hum Fix",
+    "Hum 50 Hz (Europe)",
+    "Hum 60 Hz (Americas)",
+    "Sibilant Voice",
+    "Breathy Whisper",
+    "Creature Mutter",
+    "Phone Line",
+    "Narrator",
+    "Game Barks",
+    "Lip Smack Remover",
+    "Pop Shield",
+    "Dry the Room",
+    "Early Reflections",
+    "Warm Male VO",
+    "Bright Female VO",
+    "Child Actor",
+    "Field ADR",
+    "Full Exorcism"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.3.0."
+  }
+ ],
+ "readme": {
+  "intro": "Recorded-voice cleanup for game and film VO: finds hum, hiss, mouth clicks, breaths, harsh S, plosives and room, removes them gently, and says in plain words what is still there, with a fix button for each",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Just Listen.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
+   "Version 1.3.0."
+  ]
+ }
+}

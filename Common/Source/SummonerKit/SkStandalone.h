@@ -2,7 +2,7 @@
 
 // SkStandalone.h - shared plumbing for the own-code standalone plugins (opt-in; nothing
 // that does not include it changes). JUCE side; the output maths live in SkOutStage.h.
-//   layoutOk         the bus check: 8, 6 or 2 outputs, inputs in [minIn, maxIn]
+//   layoutOk         the bus check: 8, 6, 4 (quad) or 2 outputs, inputs in [minIn, maxIn]
 //   readTransport    tempo, song position and play state from the host
 //   saveState / loadState   the APVTS state plus the window state and the factory-preset index
 //   applyAsOneUndo   set a batch of parameters as one host gesture and ONE undo step
@@ -20,7 +20,7 @@ namespace sk::sa
     {
         const int i = layouts.getMainInputChannelSet().size();
         const int o = layouts.getMainOutputChannelSet().size();
-        return (o == 8 || o == 6 || o == 2) && i >= minIn && i <= maxIn;
+        return (o == 8 || o == 6 || o == 4 || o == 2) && i >= minIn && i <= maxIn;
     }
 
     struct Transport

@@ -1,25 +1,20 @@
 #pragma once
 
-// Ring-song DSP: a whispering choir grown from your voice. No pitch tracking.
+// Ring-song DSP (2.0, Murmur): after each phrase you speak, whispered echoes of it come back
+// behind you, stretched, some of them backwards, in a stone room. No pitch tracking.
 //
-//   Listen  - the mid signal goes through 16 band-pass filters (120 Hz to 7.5 kHz, log
-//             spaced); each band's envelope is read 500 times a second and kept for
-//             half a second. That is all the choir ever knows of you: the shape of the
-//             sound in time and across the spectrum, never its pitch.
-//   Voices  - each of up to 8 voices reads that history a little late (Stagger), moves
-//             it across the bands (a formant shift of up to +-0.5 octave x Tongue),
-//             blurs neighbouring bands (Tongue), lets it fall slowly (Swell) and wobbles
-//             it with a slow mumble. The result is a gain for each of the 16 bands.
-//   Carrier - each voice has its own: white noise (breath) mixed with a pulse train at a
-//             fixed note of its own (Chant): fifths and octaves of Pitch, drifting a
-//             little. Power-complementary, so Chant does not change the level.
-//   Voice   - the gains times the carriers are summed per band and channel, then each
-//             band passes the same band-pass filter again (so the carrier takes the
-//             voice's spectral shape). Equal-power pans (Spread).
-//   Output  - dry x Dry + choir x Choir (stepped back by Duck while you speak), Output,
-//             a look-ahead limiter at the Ceiling. Latency: the limiter's 1.5 ms.
-// The traits of the voices (delay, shift, pan, note, mumble) come from the seed
-// (regenerate), so Lock Randomness and re-roll work as in the other plugins.
+//   Whisper  - the mid signal is whispered as it comes in: 14 band-pass bands (120 Hz to 7.5 kHz),
+//              each band's envelope drives band-limited noise (the shape of your words, none of
+//              your pitch), mixed with your own voice by Whisper.
+//   Phrases  - a level follower finds where you start and, after Pause of quiet, where you stop
+//              (at most 8 s). The whispered phrase is copied to a bank.
+//   Echoes   - up to 8 voices read the bank at 1/Stretch of its speed (each a little different),
+//              with overlap-added grains so the pitch of the breath does not change, some of them
+//              backwards (Reverse), each starting a little after the last, each in its own place
+//              (Spread). One murmur at a time: a new phrase fades the old murmur out.
+//   Room     - a 4-line feedback delay network (Householder mix, damped by Tone) whose ring time is Room.
+//   Output   - dry x Dry + murmur x Murmur, Output, a look-ahead limiter at the Ceiling.
+// The traits of the echoes (stretch, order of play, start, place) come from the seed (regenerate).
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
@@ -31,18 +26,18 @@
 
 namespace rsg
 {
-    constexpr int kBands = 16, kMaxVoices = 8, kHist = 512;
-    constexpr double kLoHz = 120.0, kHiHz = 7500.0, kQ = 3.5;
-    constexpr double kCal = 0.76;   // set from tests/t_rsg.cpp: choir power = input power at Choir 0 dB
+    constexpr int kBands = 14, kMaxVoices = 8;
+    constexpr double kLoHz = 120.0, kHiHz = 7500.0, kQ = 3.5, kMaxPhrase = 8.0;
+    constexpr double kCal = 6.58;   // set from tests/t_rsg.cpp: the whisper keeps the level of the voice it came from
 
     class Dsp
     {
     public:
         struct View
         {
-            std::array<float, kMaxVoices> voice {};   // 0..1: how loudly each voice is whispering now
+            std::array<float, kMaxVoices> voice {};   // 0..1: how loudly each echo is whispering now
             std::array<float, kMaxVoices> pan {};     // -1 left .. 1 right (after Spread)
-            float choir = 0;                          // 0..1
+            float choir = 0;                          // 0..1: the murmur
             float dry = 0;                            // 0..1
             int   voices = 5;
         };
@@ -51,16 +46,23 @@ namespace rsg
         void prepare (double sampleRate)
         {
             sr = sampleRate;
-            D = std::max (8, (int) std::lround (sr / 500.0));
             for (int k = 0; k < kBands; ++k)
             {
                 fc[(size_t) k] = kLoHz * std::pow (kHiHz / kLoHz, (double) k / (kBands - 1));
                 nrm[(size_t) k] = std::sqrt (kQ * sr / (sk::pi * fc[(size_t) k]));
-                for (auto& b : ana) b[(size_t) k].bandpass (sr, fc[(size_t) k], kQ);
-                for (auto& b : syn) b[(size_t) k].bandpass (sr, fc[(size_t) k], kQ);
-                env[(size_t) k].set (sr, 0.004, 0.025);
+                ana[(size_t) k].bandpass (sr, fc[(size_t) k], kQ);
+                syn[(size_t) k].bandpass (sr, fc[(size_t) k], kQ);
             }
-            dryEnv.set (sr, 0.005, 0.2);
+            envA = sk::timeCoef (0.004, sr); envR = sk::timeCoef (0.030, sr);
+            lvA = sk::timeCoef (0.005, sr); lvR = sk::timeCoef (0.040, sr);
+            cap = (size_t) (kMaxPhrase * sr) + 8;
+            bank.assign (cap, 0.0f); rec.assign (cap, 0.0f);
+            grainLen = std::max (64, (int) std::lround (0.09 * sr));
+            win.assign ((size_t) grainLen, 0.0f);
+            for (int i = 0; i < grainLen; ++i) win[(size_t) i] = (float) (0.5 - 0.5 * std::cos (sk::twoPi * (i + 0.5) / grainLen));
+            // the room: four lines (a few primes scaled to the rate)
+            static const int base[4] = { 1559, 2063, 2539, 3067 };
+            for (int i = 0; i < 4; ++i) { dl[(size_t) i].assign ((size_t) std::lround (base[i] * sr / 48000.0) + 1, 0.0); dp[(size_t) i] = 0; }
             limiter.prepare (sr);
             cOut = sk::timeCoef (0.010, sr);
             dirty = true;
@@ -70,15 +72,18 @@ namespace rsg
 
         void reset()
         {
-            for (auto& b : ana) for (auto& f : b) f.reset();
-            for (auto& b : syn) for (auto& f : b) f.reset();
-            for (auto& e : env) e.v = 0.0;
-            dryEnv.v = 0.0;
-            for (auto& h : hist) h.fill (0.0);
-            wf = 0; frameCount = 0;
-            for (auto& v : vs) { v.s.fill (0.0); v.cur.fill (0.0); v.step.fill (0.0); v.amp = 0.0; v.phase = 0.0; v.level = 0.0; }
+            for (auto& f : ana) f.reset();
+            for (auto& f : syn) f.reset();
+            for (auto& e : env) e = 0.0;
+            lvl = 0.0; floorLvl = 1.0e-4;
+            std::fill (rec.begin(), rec.end(), 0.0f); std::fill (bank.begin(), bank.end(), 0.0f);
+            wp = 0; inPhrase = false; quiet = 0; phraseStart = 0; bankN = 0; playing = false;
+            for (auto& v : vs) { v.on = false; v.level = 0.0; v.fade = 0.0; }
+            for (auto& d : dl) { std::fill (d.begin(), d.end(), 0.0); }
+            for (auto& l : dp) l = 0;
+            lpR[0] = lpR[1] = lpR[2] = lpR[3] = 0.0; toneL = toneR = 0.0;
             limiter.reset();
-            outG = tOut; cgCur = cgTarget = 1.0; viewChoir = viewDry = 0.0;
+            outG = tOut; viewChoir = viewDry = 0.0;
         }
 
         int getLatencySamples() const { return limiter.latency(); }
@@ -86,24 +91,20 @@ namespace rsg
         void setOutput (sk::OutMode, double) {}
         void command (int) {}
 
-        // the choir's traits from the seed
+        // the echoes' traits from the seed
         void regenerate (unsigned int seed)
         {
             seedV = seed;
             sk::Rng r; r.seed (seed * 2654435761u + 17u);
-            static const double ratios[kMaxVoices] = { 1.0, 1.5, 0.5, 2.0, 1.25, 0.75, 1.3333, 3.0 };
-            const int rot = r.below (kMaxVoices);
             for (int v = 0; v < kMaxVoices; ++v)
             {
                 auto& t = vs[(size_t) v];
-                t.delayFrac = 0.12 + 0.88 * ((v * 0.6180339 + r.uni() * 0.3) - std::floor (v * 0.6180339 + r.uni() * 0.3));
-                t.shiftU = r.bip();
+                t.stretchU = r.bip();
+                t.revU = r.uni();
+                t.delayU = 0.3 + 0.9 * (v * 0.6180339 - std::floor (v * 0.6180339)) + 0.3 * r.uni();
                 t.panU = (v % 2 ? 1.0 : -1.0) * (0.25 + 0.75 * r.uni());
-                t.ratio = ratios[(v + rot) % kMaxVoices] * std::pow (2.0, r.bip() * 8.0 / 1200.0);
-                t.vibRate = 0.2 + 0.5 * r.uni(); t.vibDepth = 0.004 + 0.008 * r.uni(); t.vibPh = r.uni() * 6.2832;
-                t.mumRate = 0.35 + 1.1 * r.uni(); t.mumPh = r.uni() * 6.2832;
-                t.relF = 0.7 + 0.7 * r.uni();
-                t.noise.seed (seed + 977u * (unsigned) (v + 1));
+                t.gainU = 0.65 + 0.35 * r.uni();
+                t.jit.seed (seed + 977u * (unsigned) (v + 1));
             }
             dirty = true;
         }
@@ -116,14 +117,14 @@ namespace rsg
                 if (p[i] != last[(size_t) i]) { changed = true; last[(size_t) i] = p[i]; }
             if (! changed && ! dirty) return;
             dirty = false;
-            nVoices = std::max (1, std::min (kMaxVoices, (int) std::lround (p[pChorus])));
-            chant = p[pChant] * 0.01;
-            pitch = p[pPitch];
-            tongue = p[pTongue] * 0.01;
-            swell = p[pSwell] * 0.01;
-            stagger = p[pStagger] * 0.01;
-            choirLin = sk::dbToLin (p[pChoir]);
-            duck = p[pDuck] * 0.01;
+            nVoices = std::max (1, std::min (kMaxVoices, (int) std::lround (p[pEchoes])));
+            stretch = p[pStretch];
+            reverse = p[pReverse] * 0.01;
+            whisper = p[pWhisper] * 0.01;
+            room = p[pRoom];
+            tone = p[pTone] * 0.01;
+            murLin = sk::dbToLin (p[pMurmur]);
+            pauseS = (int) std::lround (p[pPause] * 0.001 * sr);
             spread = p[pSpread] * 0.01;
             dryAmt = p[pDry] * 0.01;
             tOut = sk::dbToLin (p[pOutput]);
@@ -133,6 +134,11 @@ namespace rsg
                 const double th = (vs[(size_t) v].panU * spread) * 0.25 * sk::pi + 0.25 * sk::pi;
                 vs[(size_t) v].pl = std::cos (th); vs[(size_t) v].pr = std::sin (th);
             }
+            // the room's feedback: each line decays by 60 dB in `room` seconds; Tone sets the damping in the loop
+            for (int i = 0; i < 4; ++i)
+                fb[(size_t) i] = std::pow (10.0, -3.0 * (double) dl[(size_t) i].size() / (std::max (0.2, room) * sr));
+            damp = 0.15 + 0.8 * (1.0 - tone);      // 0 bright .. ~1 dark (one-pole weight on the previous sample)
+            toneC = 1.0 - std::exp (-sk::twoPi * (800.0 + 9000.0 * tone) / sr);
         }
 
         //======================================================================
@@ -140,54 +146,94 @@ namespace rsg
         {
             const double mid = 0.5 * (inL + inR);
 
-            // listen
+            // whisper it as it comes in: the band envelopes drive band-limited noise
+            double ws = 0.0;
             for (int k = 0; k < kBands; ++k)
-                env[(size_t) k].process (ana[0][(size_t) k].process (mid));
-            dryEnv.process (mid);
-            if (++frameCount >= D) { frameCount = 0; controlFrame(); }
-
-            // the carriers and their gains, summed per band and channel
-            std::array<double, kBands> exL {}, exR {};
-            for (int v = 0; v < nVoices || vs[(size_t) v].amp > 1.0e-4; ++v)
             {
-                if (v >= kMaxVoices) break;
-                auto& t = vs[(size_t) v];
-                const double f0 = pitch * t.ratio * (1.0 + t.vibDepth * std::sin (t.vibPh + t.vibT));
-                t.vibT += sk::twoPi * t.vibRate / sr;
-                const double inc = f0 / sr;
-                t.phase += inc;
-                double pulse = 0.0;
-                if (t.phase >= 1.0) { t.phase -= 1.0; pulse = std::sqrt (1.0 / inc); }
-                const double nz = t.noise.bip() * 1.7320508;   // unit variance
-                const double c = std::sqrt (1.0 - chant) * nz + std::sqrt (chant) * pulse;
-                for (int k = 0; k < kBands; ++k)
+                const double b = ana[(size_t) k].process (mid), a = std::abs (b);
+                double& e = env[(size_t) k];
+                e = a > e ? a + (e - a) * envA : a + (e - a) * envR;
+                ws += syn[(size_t) k].process (noise.bip() * 1.7320508 * e * 1.4142);   // (the noise takes the band's own envelope)
+            }
+            ws *= kCal * 0.58;
+            const double rv = ws * whisper + mid * (1.0 - whisper);
+
+            // find the phrases
+            const double a = std::abs (mid);
+            lvl = a > lvl ? a + (lvl - a) * lvA : a + (lvl - a) * lvR;
+            if (! inPhrase) floorLvl += (std::max (lvl, 1.0e-5) - floorLvl) * (lvl < floorLvl ? 0.01 : 0.00002);
+            const double thr = std::max (0.003, floorLvl * 3.5);
+            rec[wp] = (float) rv;
+            if (! inPhrase)
+            {
+                if (lvl > thr) { inPhrase = true; quiet = 0; phraseStart = wp; phraseLen = 0; }
+            }
+            else
+            {
+                ++phraseLen;
+                quiet = lvl > thr * 0.6 ? 0 : quiet + 1;
+                if (quiet >= pauseS || phraseLen >= (int) (kMaxPhrase * sr) - 1) endPhrase();
+            }
+            if (++wp >= cap) wp = 0;
+
+            // the echoes
+            double ml = 0.0, mr = 0.0, act = 0.0;
+            if (playing)
+            {
+                bool any = false;
+                for (int v = 0; v < nVoices || vs[(size_t) v].on; ++v)
                 {
-                    t.cur[(size_t) k] += t.step[(size_t) k];
-                    const double g = t.cur[(size_t) k] * c;
-                    exL[(size_t) k] += g * t.pl;
-                    exR[(size_t) k] += g * t.pr;
+                    if (v >= kMaxVoices) break;
+                    auto& t = vs[(size_t) v];
+                    if (! t.on) continue;
+                    any = true;
+                    const double o = voiceSample (t);
+                    const double g = o * t.amp * t.fade;
+                    ml += g * t.pl; mr += g * t.pr;
+                    t.level += (std::min (1.0, std::abs (g) * 6.0) - t.level) * 0.002;
+                    act += t.level;
                 }
+                if (! any) playing = false;
             }
-            double cl = 0.0, cr = 0.0;
-            for (int k = 0; k < kBands; ++k)
-            {
-                cl += syn[0][(size_t) k].process (exL[(size_t) k]);
-                cr += syn[1][(size_t) k].process (exR[(size_t) k]);
-            }
+            else for (auto& t : vs) t.level *= 0.999;
 
-            cgCur += (cgTarget - cgCur) * 0.002;
+            // the room
+            double wl = 0.0, wr = 0.0;
+            {
+                const double x = 0.5 * (ml + mr) * 0.5;
+                double y[4];
+                for (int i = 0; i < 4; ++i)
+                {
+                    auto& d = dl[(size_t) i];
+                    y[i] = d[(size_t) dp[(size_t) i]];
+                    lpR[i] += (y[i] - lpR[i]) * (1.0 - damp);   // damped in the loop
+                    y[i] = lpR[i];
+                }
+                const double s = 0.5 * (y[0] + y[1] + y[2] + y[3]);   // Householder: y - (2/4) sum
+                for (int i = 0; i < 4; ++i)
+                {
+                    auto& d = dl[(size_t) i];
+                    d[(size_t) dp[(size_t) i]] = x + (y[i] - s) * fb[(size_t) i];
+                    if (++dp[(size_t) i] >= (int) d.size()) dp[(size_t) i] = 0;
+                }
+                wl = y[0] + y[2]; wr = y[1] + y[3];
+            }
+            // Tone: the murmur and the room, dark to bright
+            const double cl = ml * 0.6 + wl * 0.7, cr = mr * 0.6 + wr * 0.7;
+            toneL += (cl - toneL) * toneC; toneR += (cr - toneR) * toneC;
+
             outG += (tOut - outG) * (1.0 - cOut);
-            double io[2] = { (inL * dryAmt + cl * cgCur * choirLin * kCal) * outG,
-                             (inR * dryAmt + cr * cgCur * choirLin * kCal) * outG };
+            double io[2] = { (inL * dryAmt + toneL * murLin) * outG, (inR * dryAmt + toneR * murLin) * outG };
             limiter.process (io, 2);
             out[0] = io[0]; out[1] = io[1];
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
-            viewChoir += (std::min (1.0, std::sqrt (cl * cl + cr * cr) * 3.0) - viewChoir) * 0.0005;
+            viewChoir += (std::min (1.0, std::sqrt (toneL * toneL + toneR * toneR) * 4.0) - viewChoir) * 0.0005;
+            (void) act;
         }
 
         void fillView (View& vw) const
         {
-            for (int v = 0; v < kMaxVoices; ++v) vw.voice[(size_t) v] = (float) std::min (1.0, vs[(size_t) v].level * vs[(size_t) v].amp);
+            for (int v = 0; v < kMaxVoices; ++v) vw.voice[(size_t) v] = (float) std::min (1.0, vs[(size_t) v].level);
             for (int v = 0; v < kMaxVoices; ++v) vw.pan[(size_t) v] = (float) (vs[(size_t) v].panU * spread);
             vw.choir = (float) viewChoir;
             vw.dry = (float) viewDry;
@@ -197,86 +243,99 @@ namespace rsg
     private:
         struct Voice
         {
-            std::array<double, kBands> s {}, cur {}, step {};   // smoothed envelope, gain now, gain step per sample
-            double amp = 0.0, phase = 0.0, level = 0.0, vibT = 0.0;
-            double delayFrac = 0.5, shiftU = 0.0, panU = 0.0, ratio = 1.0, vibRate = 0.3, vibDepth = 0.006, vibPh = 0.0;
-            double mumRate = 0.7, mumPh = 0.0, relF = 1.0, pl = 0.7071, pr = 0.7071;
-            sk::Rng noise;
+            bool on = false;
+            double stretchU = 0.0, revU = 0.5, delayU = 0.5, panU = 0.0, gainU = 1.0, pl = 0.7071, pr = 0.7071;
+            double sF = 3.0, amp = 1.0, fade = 0.0, level = 0.0;
+            bool rev = false;
+            long long t = -1;           // output samples since the murmur began (negative: waiting to start)
+            double g0 = 0.0, g1 = 0.0;  // the two grains' start positions in the bank
+            int c0 = 0, c1 = 0;         // samples into each grain
+            long long nextHop = 0;
+            sk::Rng jit;
         };
 
-        // every 2 ms: read the history, shape it for each voice, set the gain ramps
-        void controlFrame()
+        // the phrase is over: copy it, and start the murmur
+        void endPhrase()
         {
-            // the band envelopes now go into the history (a floor keeps hiss from becoming a choir)
-            auto& h = hist[(size_t) (wf & (kHist - 1))];
-            for (int k = 0; k < kBands; ++k) h[(size_t) k] = std::max (0.0, env[(size_t) k].v * 1.25 - 0.0004);
-            ++wf; tFrame += 1.0 / 500.0;
-
-            const double dt = (double) D / sr;
-            const double bandsPerOct = (kBands - 1) / std::log2 (kHiHz / kLoHz);
-            const double perVoice = 1.0 / std::sqrt ((double) nVoices);
+            inPhrase = false;
+            int n = phraseLen - std::min (quiet, phraseLen - 1) + (int) (0.08 * sr);   // the quiet tail is dropped, a breath kept
+            n = std::max (1, std::min (n, (int) cap - 1));
+            if (phraseLen - std::min (quiet, phraseLen - 1) < (int) (0.3 * sr)) return;   // a click or a cough, not a phrase
+            const size_t s0 = (phraseStart + cap - (size_t) (0.04 * sr)) % cap;   // a little before the start
+            for (int i = 0; i < n; ++i) bank[(size_t) i] = rec[(s0 + (size_t) i) % cap];
+            bankN = n;
             for (int v = 0; v < kMaxVoices; ++v)
             {
                 auto& t = vs[(size_t) v];
-                t.amp += ((v < nVoices ? 1.0 : 0.0) - t.amp) * 0.04;
-                const double dFrames = stagger * t.delayFrac * 250.0;
-                const int di = (int) dFrames; const double fr = dFrames - di;
-                const auto& a = hist[(size_t) ((wf - 1 - di) & (kHist - 1))];
-                const auto& b = hist[(size_t) ((wf - 2 - di) & (kHist - 1))];
-                std::array<double, kBands> e0;
-                for (int k = 0; k < kBands; ++k) e0[(size_t) k] = a[(size_t) k] * (1.0 - fr) + b[(size_t) k] * fr;
-
-                // move it across the bands, then blur
-                const double shiftBands = t.shiftU * tongue * 0.5 * bandsPerOct;
-                std::array<double, kBands> e1;
-                for (int j = 0; j < kBands; ++j)
-                {
-                    const double pos = j - shiftBands;
-                    const int i0 = (int) std::floor (pos); const double f = pos - i0;
-                    const double x0 = (i0 >= 0 && i0 < kBands) ? e0[(size_t) i0] : 0.0;
-                    const double x1 = (i0 + 1 >= 0 && i0 + 1 < kBands) ? e0[(size_t) (i0 + 1)] : 0.0;
-                    e1[(size_t) j] = x0 * (1.0 - f) + x1 * f;
-                }
-                const double bl = 0.6 * tongue;
-                const double mumD = 0.3 + 0.35 * tongue;
-                const double mum = 1.0 - mumD + mumD * (0.5 + 0.5 * std::sin (t.mumPh + sk::twoPi * t.mumRate * tFrame));
-                const double aCoef = 1.0 - std::exp (-dt / (0.012 * (0.8 + 0.5 * t.relF)));
-                const double rCoef = 1.0 - std::exp (-dt / (0.04 + 2.5 * swell * swell * t.relF));
-                double lev = 0.0;
-                for (int j = 0; j < kBands; ++j)
-                {
-                    const double l = e1[(size_t) std::max (0, j - 1)], r = e1[(size_t) std::min (kBands - 1, j + 1)];
-                    const double e = (1.0 - bl) * e1[(size_t) j] + bl * 0.5 * (l + r);
-                    t.s[(size_t) j] += (e - t.s[(size_t) j]) * (e > t.s[(size_t) j] ? aCoef : rCoef);
-                    lev += t.s[(size_t) j] * t.s[(size_t) j];
-                    const double target = t.s[(size_t) j] * nrm[(size_t) j] * mum * t.amp * perVoice;
-                    t.step[(size_t) j] = (target - t.cur[(size_t) j]) / (double) D;
-                }
-                t.level += (std::min (1.0, std::sqrt (lev) * 4.0) - t.level) * 0.3;
+                t.on = v < nVoices;
+                if (! t.on) continue;
+                t.sF = std::max (1.2, stretch * (1.0 + 0.3 * t.stretchU));
+                t.rev = t.revU < reverse;
+                t.t = -(long long) std::lround ((0.04 + t.delayU * 0.30 * (double) v / std::max (1, nVoices - 1) + 0.05 * t.delayU) * sr);
+                t.amp = t.gainU * 0.8;
+                t.fade = 0.0;
+                t.g0 = t.g1 = 0.0; t.c0 = 0; t.c1 = grainLen / 2; t.nextHop = 0;
+                startGrain (t, 0);
             }
+            playing = true;
+        }
 
-            // Duck: the choir steps back while you speak
-            const double dryDb = 20.0 * std::log10 (dryEnv.v + 1.0e-6);
-            const double speak = std::min (1.0, std::max (0.0, (dryDb + 55.0) / 25.0));
-            cgTarget = 1.0 - duck * speak;
-            viewDry += (speak - viewDry) * 0.2;
+        // the nominal read position in the bank after `tt` output samples
+        double nominal (const Voice& v, long long tt) const
+        {
+            const double p = std::max (0.0, (double) tt) / v.sF;
+            return v.rev ? (double) bankN - 1.0 - p : p;
+        }
+        void startGrain (Voice& v, int which)
+        {
+            const double j = (v.jit.bip()) * 0.08 * grainLen;
+            const double g = nominal (v, std::max (0LL, v.t)) + j;
+            if (which == 0) { v.g0 = g; v.c0 = 0; } else { v.g1 = g; v.c1 = 0; }
+        }
+        inline double readBank (double pos) const
+        {
+            if (pos < 0.0 || pos >= (double) (bankN - 1)) return 0.0;
+            const int i = (int) pos; const double f = pos - i;
+            return (double) bank[(size_t) i] * (1.0 - f) + (double) bank[(size_t) i + 1] * f;
+        }
+        inline double voiceSample (Voice& v)
+        {
+            if (v.t < 0) { ++v.t; return 0.0; }
+            const double end = (double) bankN * v.sF + grainLen;
+            if ((double) v.t > end) { v.on = false; return 0.0; }
+            v.fade += (1.0 - v.fade) * 0.002;
+            if (v.t >= (double) bankN * v.sF - 0.2 * sr) v.fade *= 0.9995;   // the last 200 ms fade
+            double o = 0.0;
+            const double dir = v.rev ? -1.0 : 1.0;
+            if (v.c0 < grainLen) { o += readBank (v.g0 + dir * v.c0) * win[(size_t) v.c0]; ++v.c0; }
+            if (v.c1 < grainLen) { o += readBank (v.g1 + dir * v.c1) * win[(size_t) v.c1]; ++v.c1; }
+            ++v.t;
+            const int half = grainLen / 2;
+            if (v.c0 >= grainLen && v.c1 >= half && v.c1 < grainLen) startGrain (v, 0);   // a new grain every half grain, alternating
+            else if (v.c1 >= grainLen && v.c0 >= half && v.c0 < grainLen) startGrain (v, 1);
+            return o;
         }
 
         double sr = 48000.0;
-        int D = 96, frameCount = 0, nVoices = 5;
-        long long wf = 0;
-        double tFrame = 0.0;
-        std::array<double, kBands> fc {}, nrm {};
-        std::array<std::array<sk::Biquad, kBands>, 2> ana {}, syn {};
-        std::array<sk::Env, kBands> env;
-        sk::Env dryEnv;
-        std::array<std::array<double, kBands>, kHist> hist {};
+        std::array<double, kBands> fc {}, nrm {}, env {};
+        std::array<sk::Biquad, kBands> ana, syn;
+        double envA = 0.9, envR = 0.99, lvA = 0.9, lvR = 0.99, lvl = 0.0, floorLvl = 1.0e-4;
+        sk::Rng noise;
+        std::vector<float> bank, rec, win;
+        size_t cap = 0, wp = 0, phraseStart = 0;
+        int phraseLen = 0, quiet = 0, bankN = 0, grainLen = 4096, pauseS = 20000;
+        bool inPhrase = false, playing = false;
         std::array<Voice, kMaxVoices> vs;
+        std::array<std::vector<double>, 4> dl;
+        std::array<int, 4> dp {};
+        std::array<double, 4> fb {}, lpR {};
+        double damp = 0.5, toneC = 0.3, toneL = 0.0, toneR = 0.0;
         sk::Limiter limiter;
-        unsigned int seedV = 20240917u;
+        unsigned int seedV = 12345u;
         bool dirty = true;
-        double chant = 0.35, pitch = 110.0, tongue = 0.55, swell = 0.4, stagger = 0.5, choirLin = 0.5, duck = 0.35, spread = 0.7, dryAmt = 1.0;
-        double tOut = 1.0, outG = 1.0, cOut = 0.99, cgCur = 1.0, cgTarget = 1.0, viewChoir = 0.0, viewDry = 0.0;
-        std::array<float, kNumParams> last {};
+        std::array<float, kNumParams> last { { 1e9f, 1e9f, 1e9f, 1e9f, 1e9f, 1e9f, 1e9f, 1e9f, 1e9f, 1e9f, 1e9f, 1e9f } };
+        int nVoices = 5;
+        double stretch = 3.0, reverse = 0.6, whisper = 0.85, room = 3.0, tone = 0.45, murLin = 0.6, spread = 0.75, dryAmt = 1.0;
+        double tOut = 1.0, outG = 1.0, cOut = 0.99, viewChoir = 0.0, viewDry = 0.0;
     };
 }

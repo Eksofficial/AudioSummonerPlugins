@@ -2346,6 +2346,9 @@ RitualPanel::RitualPanel (ConfluxProcessor& p, ConfluxEditor& e)
     ringHost.setInterceptsMouseClicks (false, true);
     addAndMakeVisible (ringHost);
     ringHost.addAndMakeVisible (ring);
+    zoomButton.setTooltip ("Zoom into the ring to see and reach every place more easily (and back out).");
+    zoomButton.onClick = [this] { setZoom (! zoomed); };
+    addAndMakeVisible (zoomButton);
     addAndMakeVisible (sigils);
     addAndMakeVisible (binds);
     addAndMakeVisible (cardRitual);
@@ -2354,13 +2357,38 @@ RitualPanel::RitualPanel (ConfluxProcessor& p, ConfluxEditor& e)
     addAndMakeVisible (drawer);
 }
 
+void RitualPanel::setZoom (bool on)
+{
+    zoomed = on;
+    ringHost.zoomed = on;
+    zoomButton.setButtonText (on ? "ZOOM OUT" : "ZOOM IN");
+    if (on) ringHost.toFront (false);
+    resized();
+    ringHost.repaint();
+    repaint();
+}
+
 // Geometry (RitualPanel is the 860 x 528 page at 20, 62): the plate is 860 x 212 at the top, the cards (308 high) start at y 220.
 void RitualPanel::resized()
 {
     codex.setBounds (8, 24, 224, 184);
-    ringHost.setBounds (236, 0, 330, 212);
-    ring.setBounds (0, 0, 404, 500);
-    ring.setTransform (juce::AffineTransform::scale (Ring::kS).translated (165.0f - Ring::kCx * Ring::kS, 108.0f - Ring::kCy * Ring::kS));
+    if (zoomed)
+    {
+        // the ring at full size over the whole page
+        ringHost.setBounds (0, 0, 860, 528);
+        ring.setBounds (0, 0, 404, 500);
+        ring.setTransform (juce::AffineTransform::translation (430.0f - Ring::kCx, 266.0f - Ring::kCy));
+        zoomButton.setBounds (770, 8, 84, 22);
+    }
+    else
+    {
+        ringHost.setBounds (236, 0, 330, 212);
+        ring.setBounds (0, 0, 404, 500);
+        ring.setTransform (juce::AffineTransform::scale (Ring::kS).translated (165.0f - Ring::kCx * Ring::kS, 108.0f - Ring::kCy * Ring::kS));
+        zoomButton.setBounds (500, 7, 62, 18);
+    }
+    ringHost.setInterceptsMouseClicks (zoomed, true);
+    zoomButton.toFront (false);
     sigils.setBounds (574, 24, 278, SigilList::kRowH * kSigils);
     binds.setBounds (574, 178, 278, 31);
     cardRitual.setBounds (0, 220, 165, 308);

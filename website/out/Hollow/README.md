@@ -2,7 +2,7 @@
 
 *The late tail of a room you build: size and stone decide how long it rings, doors and chambers bend it.*
 
-**8** outputs, 7.1 · **12** wall materials · **25** presets · **Free** no key needed
+**8** outputs, 7.1 · **12** wall materials · **35** presets · **Key** one-time, works offline
 
 ## What it is
 
@@ -28,7 +28,7 @@ Hollow is a surround reverb tail built from a room you describe: its size and th
 
 - Tail only. Use Masonry for early reflections.
 - Save and load .room files to share a room with Masonry.
-- Zero latency, free, no key.
+- Zero latency, licensed.
 - On a stereo output you hear the headphone preview.
 
 ## More

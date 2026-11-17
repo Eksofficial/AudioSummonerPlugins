@@ -70,6 +70,17 @@ namespace chn
             { "Drift Only",    { { pMode, mDrift }, { pAmount, 50 }, { pPitch, 60 }, { pTone, 3 }, { pLevel, 1.5f }, { pStereo, 15 }, { pDrift, 35 } } },
             { "Slow Drift",    { { pMode, mDrift }, { pAmount, 60 }, { pPitch, 40 }, { pTone, 2.5f }, { pLevel, 1 }, { pStereo, 10 }, { pDrift, 12 } } },
             { "Zero Latency",  { { pLook, 0 }, { pTiming, 0 }, { pPitch, 150 } } },
+            // creatures and vocals (1.7)
+            { "Growl Variations",   { { pPitch, 180 }, { pTone, 5 }, { pLevel, 3.5f }, { pDecay, 50 }, { pStereo, 20 }, { pTiming, 3 }, { pAttack, 25 }, { pSens, 40 }, { pHold, 260 }, { pNoRepeat, 85 } } },
+            { "Monster Roars",      { { pPitch, 140 }, { pTone, 6 }, { pLevel, 4 }, { pDecay, 65 }, { pStereo, 30 }, { pTiming, 5 }, { pAttack, 30 }, { pSens, 35 }, { pHold, 400 }, { pNoRepeat, 90 }, { pLook, 4 } } },
+            { "Creature Snarls",    { { pPitch, 260 }, { pTone, 7 }, { pLevel, 3 }, { pDecay, 35 }, { pStereo, 25 }, { pTiming, 2 }, { pAttack, 15 }, { pSens, 50 }, { pHold, 180 }, { pNoRepeat, 80 } } },
+            { "Hiss and Screech",   { { pPitch, 420 }, { pTone, 9 }, { pLevel, 3 }, { pDecay, 40 }, { pStereo, 35 }, { pTiming, 2.5f }, { pAttack, 20 }, { pSens, 45 }, { pHold, 220 } } },
+            { "Zombie Moans",       { { pMode, mDrift }, { pAmount, 70 }, { pPitch, 160 }, { pTone, 4 }, { pLevel, 2 }, { pStereo, 25 }, { pDrift, 18 } } },
+            { "Pain Grunts",        { { pPitch, 110 }, { pTone, 3 }, { pLevel, 3 }, { pDecay, 25 }, { pStereo, 8 }, { pTiming, 1.5f }, { pAttack, 12 }, { pSens, 45 }, { pHold, 220 }, { pNoRepeat, 85 } } },
+            { "Efforts and Breaths", { { pPitch, 90 }, { pTone, 2.5f }, { pLevel, 2.5f }, { pDecay, 30 }, { pStereo, 10 }, { pTiming, 2 }, { pAttack, 20 }, { pSens, 35 }, { pHold, 300 }, { pFloor, -60 } } },
+            { "Crowd Shouts",       { { pMode, mCycle }, { pCycle, 12 }, { pAmount, 90 }, { pPitch, 300 }, { pTone, 5 }, { pLevel, 4 }, { pStereo, 60 }, { pTiming, 6 }, { pNoRepeat, 90 }, { pHold, 150 } } },
+            { "Laugh and Giggle",   { { pPitch, 380 }, { pTone, 6 }, { pLevel, 3 }, { pDecay, 30 }, { pStereo, 20 }, { pTiming, 4 }, { pAttack, 25 }, { pSens, 55 }, { pHold, 90 }, { pNoRepeat, 85 } } },
+            { "Vocal Chops",        { { pPitch, 700 }, { pTone, 8 }, { pLevel, 4 }, { pDecay, 45 }, { pStereo, 30 }, { pTiming, 3 }, { pAttack, 40 }, { pSens, 60 }, { pHold, 70 }, { pNoRepeat, 90 }, { pLook, 3 } } },
         };
         return p;
     }

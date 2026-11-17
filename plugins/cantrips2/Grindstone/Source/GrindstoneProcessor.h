@@ -8,6 +8,7 @@ struct GrindstoneTraits
     using Dsp  = grn::Dsp;
     using View = grn::Dsp::View;
     static constexpr int kNumParams = grn::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::grindstone;
     static constexpr bool hasMemory = true;   // your sound is saved with the session
     static constexpr int kCeilingParam = grn::pCeiling;
     static const sk::ParamInfo* params() { return grn::kParams; }

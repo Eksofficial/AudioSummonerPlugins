@@ -39,6 +39,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | SirLongbody | Pitch Shift, Tools | Time stretch any sound without changing its pitch |
 | Sieve | EQ, Dynamics | Automatic many-band cleaner: unmuddies, tames harshness, adds punch and presence at the same loudness |
 | Leyline | Dynamics, Tools | Voice leveler that listens ahead: set a loudness and every voice is brought to it before it plays; pauses and noise are never lifted |
+| Hallmark | Dynamics, Tools | Export guard for the master bus: measures the sound, brings it to the studio standard (peak -1 dBFS, never under its loudness floor) and tells you if it is on standard |
 | Behemoth | Distortion, Filter | Sub and octave weight locked to the pitch of any sound, without getting louder |
 | Corruption | Distortion, Modulation | Take any sound from clean to cursed in five stages |
 | Congregation | Generator, Spatial | A chanting cult in your key, as seamless loops; or drop in a voice and have the cult sing it |
@@ -62,6 +63,9 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Herald | Dynamics, Tools | A dialogue rider for game and film voice-over: levels each line of a recording the way an editor sets clip gain, measures speech only, never lifts pauses, keeps a shout louder than a whisper, and tells you in plain words which lines are still off |
 | Masquerade | Pitch Shift, Tools | A Voice tool for game NPCs: one voice actor becomes many background and minor characters, with pitch and vocal tract moved apart, speaking rate, breath, tone and wobble, rendered as up to 16 seeded variant takes to drag out or applied live (not for hero close-ups), with a plain verdict and a fix button for each note |
 | Reaver | Spatial, Modulation | Your own sound thrown past you: a melee swing designer (an effect, it generates nothing) with a bendable path, true Doppler, kinetic weight and edge, and a clean gap before the hit |
+| Canopy | Spatial, Surround | A live stereo or quad to 5.1 / 7.1 upmixer for film and games: the centre of the mix to the centre speaker, the room and the wide ambience behind you, a room built for the surrounds, hits kept in front, and the LFE from the low end |
+| Slumber | Delay, Reverb | An ambience bed from any sound: a soft drone, a 5 s looper, a filter and resonator, a Tape / BBD / Digital echo, a big soft fog, and Freeze to hold it all |
+| Leviathan | Filter, Reverb, Modulation | One sound below the surface: your signal goes under water, whales sing it back, a sonar rings it, and a creature in the dark answers it |
 | Revenant | Reverb, Modulation | A reversed-reverb swell before every phrase, made from the phrase itself (look-ahead, works in playback and bounce), pitch-able and with a file render |
 | Aether | Pitch Shift, Tools | A live pitch and formant shifter that keeps sounds clean: tracked partials, kept hits, an untouched top end, a steady stereo image |
 | Coven | Mastering, EQ, Analyzer | A layer-stack coordinator for sound-effect layering: put one on every layer track of one effect (Impact, Body, Tail, Air, Sub, Texture) and one optional Master on the bus, and the layers find each other (same host process or a sidechain) and keep the stack clean: spectral carving where layers pile up, low-end ownership, time alignment, polarity, a Weight balance, a plain verdict with fix buttons, and a bounce of the whole stack to drag out. |

@@ -72,6 +72,7 @@ private:
     sk::rite::TakeSet<ForgeFireProcessor> set;
     sk::rite::DragSet chip;
     sk::rite::RiteButton* armButton = nullptr;
+    sk::rite::RiteButton* soloButton = nullptr;
     int lastCaptures = -1, msgTicks = 0;
     juce::String msg;
     std::array<std::array<sk::rite::Node*, 7>, ffr::kSlots> dials {};

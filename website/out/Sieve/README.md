@@ -2,7 +2,7 @@
 
 *An automatic cleaner: it finds what sticks out of the sound and moves only that.*
 
-**24** bands plus narrow spots · **≈44 ms** delay, reported to the host · **11** presets, Sieve included · **Free** no key needed
+**24** bands plus narrow spots · **≈44 ms** delay, reported to the host · **11** presets · **Key** one-time, works offline
 
 ## What it is
 
@@ -24,7 +24,7 @@ Sieve is an automatic cleaner for one source or a small group. It finds muddy hu
 
 ## Good to know
 
-- Free, no key needed. Mono or stereo.
+- One-time key, works offline. Mono or stereo.
 - About 44 ms of delay at 48 kHz, reported to the host.
 - 11 presets. Presets leave Ceiling and Delta Solo alone.
 - Delta Solo plays only what Sieve changes.

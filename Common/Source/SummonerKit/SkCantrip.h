@@ -369,7 +369,7 @@ namespace sk::cantrip
             const auto& in = proc.info (index);
             const float v = proc.getParam (index);
             drawText (g, name.toUpperCase(), 0, 4, 2, hover ? P.ink : P.dim);
-            const int bx = labelW, bw = getWidth() - labelW;
+            const int bx = juce::jmax (labelW, 2), bw = getWidth() - bx;   // (a bar without a label keeps its left border inside the component)
             if (in.kind == 2)
             {
                 const auto s = juce::String ("<  ") + skc::formatValue (in, v).toUpperCase() + "  >";
@@ -426,8 +426,8 @@ namespace sk::cantrip
         {
             if (! dragging) return;
             auto* prm = proc.state->getParameter (proc.info (index).id);
-            const int barW = getWidth() - labelW - 52;
-            prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (float) (e.x - labelW) / (float) juce::jmax (1, barW)));
+            const int barW = getWidth() - juce::jmax (labelW, 2) - 52;
+            prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (float) (e.x - juce::jmax (labelW, 2)) / (float) juce::jmax (1, barW)));
             repaint();
         }
         void mouseUp (const juce::MouseEvent&) override
@@ -637,6 +637,16 @@ namespace sk::cantrip
             addAndMakeVisible (helpButton);
             gearButton.setTooltip ("Output, ceiling and listening settings");
             helpButton.setTooltip ("What this cantrip does");
+            licenseButton.onClick = [this]
+            {
+                sk::lic::showDialog (*this, juce::String (proc.getName()),
+                                     [this] (const juce::String& k) { return proc.activateLicense (k); },
+                                     [this] { licenseButton.setVisible (false); });
+            };
+            licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
+            proc.recheckLicense();
+            addChildComponent (licenseButton);
+            licenseButton.setVisible (! proc.licensed.load());
             gearButton.onClick = [this]
             {
                 drawer.setVisible (! drawer.isVisible()); about.setVisible (false);
@@ -708,6 +718,8 @@ namespace sk::cantrip
             presets.setBounds (kW - 16 - 66 - 168, 12, 168, 28);
             gearButton.setBounds (kW - 16 - 62, 12, 28, 28);
             helpButton.setBounds (kW - 16 - 28, 12, 28, 28);
+            licenseButton.setBounds (sceneRect.getRight() - 118, sceneRect.getY() + 4, 114, 18);   // over the scene's top-right corner, only while unlicensed
+            licenseButton.toFront (false);
             if (scene != nullptr) scene->setBounds (sceneRect);
             drawer.setBounds (sceneRect.withBottom (kH - 30));   // (over the scene and the controls)
             about.setBounds (sceneRect);
@@ -980,6 +992,7 @@ namespace sk::cantrip
         PresetChip presets;
         brand::Hook brandHook { *this };
         IconButton gearButton { "Settings", '*' }, helpButton { "Help", '?' };
+        juce::TextButton licenseButton { "ENTER KEY" };   // shown only while the plugin is unlicensed
         juce::TooltipWindow tips;
         Scene* scene = nullptr;
         std::vector<std::unique_ptr<Bar>> bars;

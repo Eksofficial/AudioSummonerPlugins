@@ -2,7 +2,7 @@
 
 *Make any sound rise forever, or fall forever, like a staircase that never reaches the top.*
 
-**16** presets · **3–8** octave stair · **52 ms** latency · **Free** no key needed
+**16** presets · **3–8** octave stair · **52 ms** latency · **Key** one-time, works offline
 
 ## What it is
 
@@ -25,7 +25,7 @@ Penrose makes any sound rise forever, or fall forever, like a Shepard tone. A st
 
 ## Good to know
 
-- Free, no key needed. 16 presets.
+- One-time key, works offline. 16 presets.
 - About 52 ms of latency, reported to the host, and a tail of up to 3 seconds.
 - With Sync to tempo on, the climb repeats exactly every time the song does.
 

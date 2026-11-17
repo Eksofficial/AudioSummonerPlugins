@@ -8,6 +8,7 @@
 #include "MatterizeProcessor.h"
 #include "MatterizeUI.h"
 #include "SummonerKit/SkHelp.h"
+#include "SummonerKit/SkLicenseUI.h"
 #include "Brand.h"
 
 //==============================================================================
@@ -91,6 +92,7 @@ private:
 
     sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; }, [] { return juce::Colour (0x22000000); } };
     sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; }, [] { return juce::Colour (0x22000000); } };
+    juce::TextButton licenseButton { "ENTER LICENSE KEY" };   // shown only while unlicensed
     sk::extra::StoreLink storeLink { [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; } };
     sk::extra::UndoTracker undo;
     sk::help::Button helpButton;

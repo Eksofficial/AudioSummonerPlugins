@@ -100,15 +100,15 @@ void RevenantStage::draw (juce::Graphics& g)
     }
     g.restoreState();
     g.setColour (P.glow.withAlpha (0.7f));
-    g.drawLine (c.x + 110.0f, c.y - 100.0f, c.x + 110.0f, c.y + 100.0f, 1.2f);
+    g.drawLine (c.x + 110.0f, c.y - 100.0f, c.x + 110.0f, c.y + 86.0f, 1.2f);
 
     g.setFont (cinzel (10.0f).withExtraKerningFactor (0.3f));
     g.setColour (P.accent);
     const char* const names[3] = { "LISTENING", "GATHERING", "BUILDING THE SWELL" };
     const bool live = param (pMode) > 0.5f;
     juce::String label = live ? juce::String (names[juce::jlimit (0, 2, view.state)])
-        : (view.recording ? juce::String ("RECORDING") : view.armed ? juce::String ("ARMED: PLAY SOMETHING") : view.playing ? juce::String ("AUDITIONING") : view.hasSound ? juce::String ("RENDER READY") : juce::String ("ARM INPUT, OR DROP A SOUND"));
-    g.drawText (label, juce::Rectangle<float> (c.x - 100.0f, c.y + 96.0f, 200.0f, 14.0f), juce::Justification::centred, false);
+        : (view.recording ? juce::String ("RECORDING") : view.armed ? juce::String ("ARMED: PLAY SOMETHING") : view.playing ? juce::String ("AUDITIONING") : view.hasSound ? juce::String ("RENDER READY") : juce::String ("ARM INPUT OR DROP A SOUND"));
+    g.drawText (label, juce::Rectangle<float> (c.x - 150.0f, c.y + 96.0f, 300.0f, 14.0f), juce::Justification::centred, false);
     g.setColour (P.dim);
     g.setFont (cinzel (9.0f).withExtraKerningFactor (0.2f));
     g.drawText ("LOOK-AHEAD " + juce::String (view.lookSec, 1) + " S", juce::Rectangle<float> (c.x - 100.0f, c.y - 114.0f, 200.0f, 12.0f), juce::Justification::centred, false);
@@ -157,7 +157,7 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
     armButton->setTooltip ("Arm, then play your sound once on the track: it is recorded and rendered 100 % wet, ready to drag out. Click again to cancel.");
     playButton = button ("AUDITION", [this] { typed.sendCommand (cmdPlay); });
     playButton->setTooltip ("Hear the sound with its reverse reverb on the track (again to stop).");
-    modeButton = button ("MODE: RENDER", [this]
+    modeButton = settingButton ("MODE: RENDER", [this]
     {
         auto* prm = proc.state->getParameter (proc.info (pMode).id);
         if (prm == nullptr) return;
@@ -166,7 +166,7 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
         prm->endChangeGesture();
     });
     modeButton->setTooltip ("Render: arm, play your sound once, drag out the render. Live: the look-ahead works on the track itself (it delays the track).");
-    soloButton = button ("SWELL ONLY: OFF", [this]
+    soloButton = settingButton ("SWELL ONLY: OFF", [this]
     {
         auto* prm = proc.state->getParameter (proc.info (pSolo).id);
         if (prm == nullptr) return;
@@ -176,7 +176,7 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
     });
     soloButton->setTooltip ("Plays only the swells: a bed to layer under your own recording of the line.");
 
-    chip.readyText = "DRAG THE WET RENDER";
+    chip.readyText = "DRAG THE RENDER";
     chip.busyText = "RAISING...";
     chip.files = [this] { return set.files(); };
     chip.busy = [this] { return set.busy(); };
@@ -198,9 +198,7 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
     setting (pPause, "Pause");
     setting (pVoice, "Voice");
     setting (pLevel, "Swell level");
-    setting (pSolo, "Swell only (Live)");
     setting (pOutput, "Output");
-    setting (pMode, "Mode");
     settingButton ("LOAD FILE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); });
     settingButton ("FORGET SOUND", [this] { sound.forget(); });
 }

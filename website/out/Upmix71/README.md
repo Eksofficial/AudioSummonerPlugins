@@ -2,7 +2,7 @@
 
 *Fill the room: turns a stereo or mono sound into a full 7.1 field, or grows a drifting ambience bed around it.*
 
-**7.1** also 5.1 out · **2** modes: Upmix, Bed · **19** presets · **Licence key** works fully until then
+**7.1** also 5.1 out · **2** modes: Upmix, Bed · **19** presets · **Key** one-time, works offline
 
 ## What it is
 

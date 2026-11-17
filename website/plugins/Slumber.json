@@ -1,0 +1,244 @@
+{
+ "name": "Slumber",
+ "tagline": "An ambience bed from any sound",
+ "stats": [
+  [
+   "12",
+   "presets"
+  ],
+  [
+   "28",
+   "controls"
+  ],
+  [
+   "0.4.0",
+   "current version"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Slumber 0.4.0",
+ "cover": {
+  "motif": "room",
+  "seed": 11
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Slumber makes a long, slow bed out of any sound: a field recording, a footstep, a voice, a hit. It is an effect for ambience, dream sequences and anything that should hang in the air.",
+    "The eight dials. Drone is a soft oscillator under your sound; Pitch sets its note (and the resonator's). Loop mixes in the loop: switch LOOP REC on, play, switch it off, and the last stretch (up to 5 s) repeats at Speed (negative is backwards, 0 stops it). Tone closes or opens the filter in one dial. Echo is the repeats, Fog is a big soft reverb, Mix is dry and wet.",
+    "FREEZE holds the echo and the fog where they are and lets no new sound in; turn it off to let go. In the gear: the echo's Model (Tape, BBD, Digital), time, spread, wobble, drive, noise and filters; the filter mode, the resonator; Drift, which moves the drone, filter and echo time very slowly; where the loop plays and what it records.",
+    "On the card: a sleeper under a crowd of eyes. The eyes open from the head backward as the bed grows, the pupils widen with the level, and Freeze opens them all."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Slumber.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Dream Sequence**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Drone",
+      "0–100 %",
+      "A soft oscillator bed (a sine and slightly detuned saws) under your sound. 0 is none."
+     ],
+     [
+      "Pitch",
+      "-24–24 st",
+      "Pitch of the drone and the resonator, in semitones from a low C."
+     ],
+     [
+      "Loop",
+      "0–100 %",
+      "How much of the captured loop is mixed in. Switch Loop Rec on, play, switch it off: the last stretch (up to 5 s) loops."
+     ],
+     [
+      "Speed",
+      "-2–2 x",
+      "Loop speed: 1 is normal, negative plays backwards, 0 stops it."
+     ],
+     [
+      "Tone",
+      "0–100 %",
+      "One dial for the filter. Centre is open. Lower closes it (a darker sound), higher thins out the lows."
+     ],
+     [
+      "Echo",
+      "0–100 %",
+      "How much the echo repeats and how loud it is."
+     ],
+     [
+      "Fog",
+      "0–100 %",
+      "A big soft reverb that smears everything. Higher is longer and wider."
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      "Dry and wet. The drone, loop, echo and fog are all on the wet side."
+     ],
+     [
+      "Freeze",
+      "on / off",
+      "Holds the echo and fog tails where they are, and stops new sound going in. Turn it off to let go."
+     ],
+     [
+      "Loop Rec",
+      "on / off",
+      "On: records into the loop (up to 5 s). Off: the recorded sound starts looping."
+     ],
+     [
+      "Model",
+      "Tape / BBD / Digital",
+      "The character of the echo: Tape (warm, wobbling, darker each repeat), BBD (dark, gritty, old pedal) or Digital (clean)."
+     ],
+     [
+      "Echo Time",
+      "20–2000 ms",
+      "Echo time."
+     ],
+     [
+      "Spread",
+      "Ping-Pong / Dual / Wide",
+      "Ping-Pong bounces left and right. Dual runs two independent echoes (the right one a little shorter). Wide makes a stereo image from one echo."
+     ],
+     [
+      "Wobble Shape",
+      "Sine / Triangle / Smooth Random / Sample & Hold / Wow & Flutter / Follower",
+      "The shape of the wobble on the echo time."
+     ],
+     [
+      "Wobble Rate",
+      "0.05–12 Hz",
+      "How fast the echo time wobbles."
+     ],
+     [
+      "Wobble Depth",
+      "0–100 %",
+      "How far the echo time wobbles. A little is tape age; a lot is seasick."
+     ],
+     [
+      "Drive",
+      "0–100 %",
+      "Warm saturation inside the echo loop. It builds with the repeats."
+     ],
+     [
+      "Noise",
+      "0–100 %",
+      "Hiss and crackle inside the echo loop."
+     ],
+     [
+      "Echo High-pass",
+      "20–2000 Hz",
+      "Thins the lows out of each repeat so the echo does not turn to mud."
+     ],
+     [
+      "Echo Low-pass",
+      "500–18000 Hz",
+      "Darkens each repeat. Lower is a softer, older echo."
+     ],
+     [
+      "Filter",
+      "Sweep / Low-pass / High-pass / Band-pass / Comb",
+      "Sweep: the Tone dial closes or opens the sound. The others are a plain filter with Tone as the cutoff. Comb rings at a pitch."
+     ],
+     [
+      "Resonance",
+      "0–100 %",
+      "How sharp the filter is."
+     ],
+     [
+      "Resonator",
+      "0–100 %",
+      "A ringing tuned body at the Pitch: the sound plays a note."
+     ],
+     [
+      "Resonator Decay",
+      "0.1–6 s",
+      "How long the ring lasts."
+     ],
+     [
+      "Drift",
+      "0–100 %",
+      "A slow random wander of the drone pitch, the filter and the echo time. It stops the bed sounding fixed."
+     ],
+     [
+      "Loop Source",
+      "Input / Output",
+      "What the loop records: the input, or the whole output (to build layers)."
+     ],
+     [
+      "Loop Position",
+      "Before Filter / After Resonator",
+      "Where the loop plays: before the filter (it is shaped by it) or after the resonator."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**12 presets** ship with Slumber 0.4.0."
+   ],
+   "bullets": [
+    "Room Hold",
+    "Dream Sequence",
+    "Underworld Bed",
+    "Slow Tape Loop",
+    "Frozen Breath",
+    "Glass Pad",
+    "Radio Memory",
+    "Cave Drone",
+    "Dust",
+    "Long Ghost",
+    "Wide Fog",
+    "Clean Hold"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 0.4.0."
+  }
+ ],
+ "readme": {
+  "intro": "An ambience bed from any sound: a soft drone, a 5 s looper, a filter and resonator, a Tape / BBD / Digital echo, a big soft fog, and Freeze to hold it all",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Dream Sequence.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
+   "Version 0.4.0."
+  ]
+ }
+}

@@ -195,7 +195,7 @@ namespace bhm
 
         void reset()
         {
-            lp.reset(); hil.reset(); half1.reset(); half2.reset();
+            lp.reset(); hil.reset(); half1.reset(); half2.reset(); lpAdd.reset();
             for (auto& b : aa) b.reset();
             for (auto& h : hp) h.reset();
             std::fill (bufL.begin(), bufL.end(), 0.0);
@@ -244,7 +244,8 @@ namespace bhm
             tUp     = v[pUp] / 100.0;
             tBite   = v[pBite] / 100.0;
             tGrit   = v[pGrit] / 100.0;
-            tRange  = v[pRange];
+            tRange  = sk::clampd (v[pRange] * kBandMul[std::max (0, std::min (2, (int) std::lround (v[pBand])))], 40.0, 1000.0);   // (1.11: Band)
+            tLpHz   = v[pOutLp];
             gate    = sk::dbToLin (v[pGate]);
             lockOn  = v[pLock] > 0.5f;
             slack   = sk::dbToLin (0.3 + (1.0 - v[pLock] / 100.0) * 6.0);   // 100% = dry's peak + 0.3 dB, 1% = +6 dB
@@ -319,7 +320,10 @@ namespace bhm
             lastGain = gain;
             const int rd = (pos + 1) % lockLen;
             bufL[(size_t) pos] = inL; bufR[(size_t) pos] = inR; bufG[(size_t) pos] = g;
-            const double oldL = bufL[(size_t) rd], oldR = bufR[(size_t) rd], oldG = bufG[(size_t) rd] * gain;
+            const double oldL = bufL[(size_t) rd], oldR = bufR[(size_t) rd];
+            double oldG = bufG[(size_t) rd] * gain;
+            if (tLpHz < 799.5)   // 1.11: the output low-pass, on the added notes only
+                oldG = lpAdd.process (oldG, std::tan (sk::pi * std::min (tLpHz, 0.45 * sr) / sr));
             if (++pos >= lockLen) pos = 0;
 
             // ---- out
@@ -495,7 +499,8 @@ namespace bhm
         std::array<float, kNumParams> last {};
 
         std::array<sk::Biquad, 2> aa, hp;
-        Lp4 lp;
+        Lp4 lp, lpAdd;
+        double tLpHz = 800.0;
         Hilbert hil;
         HalfAngle half1, half2;
         sk::Limiter limiter;

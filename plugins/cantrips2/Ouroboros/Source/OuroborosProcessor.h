@@ -8,6 +8,7 @@ struct OuroborosTraits
     using Dsp  = our::Dsp;
     using View = our::Dsp::View;
     static constexpr int kNumParams = our::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::ouroboros;
     static constexpr bool hasMemory = true;   // your sound is saved with the session
     static constexpr int kCeilingParam = our::pCeiling;
     static const sk::ParamInfo* params() { return our::kParams; }

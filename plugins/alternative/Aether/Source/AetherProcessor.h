@@ -8,6 +8,7 @@ struct AetherTraits
     using Dsp  = aet::Dsp;
     using View = aet::Dsp::View;
     static constexpr int kNumParams = aet::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::aether;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;
     static const sk::ParamInfo* params() { return aet::kParams; }

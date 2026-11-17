@@ -2,13 +2,28 @@
  "name": "Ouroboros",
  "tagline": "The serpent that bites its own tail: any sound, joined end to head until you cannot hear where the loop turns.",
  "stats": [
-  ["30 s", "longest sound it can take"],
-  ["6", "dials on the ring"],
-  ["17", "presets, Whole, Joined included"],
-  ["Free", "no key needed"]
+  [
+   "30 s",
+   "longest sound it can take"
+  ],
+  [
+   "6",
+   "dials on the ring"
+  ],
+  [
+   "17",
+   "presets"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
  ],
  "caption": "Ouroboros with the Machine Pulse preset, before a sound is loaded",
- "cover": { "motif": "wave", "seed": 17 },
+ "cover": {
+  "motif": "wave",
+  "seed": 17
+ },
  "sections": [
   {
    "title": "What it is",
@@ -51,26 +66,102 @@
     "**Note:** with **Pass input** off (the default) the track itself is silent through Ouroboros; you hear only the loop. Turn Pass input on in the drawer to hear the track as well."
    ],
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
     "rows": [
-     ["End", "5–100 % (100)", "Where in your sound the loop ends and goes back to its start. 100 % is the end of the sound."],
-     ["Start", "0–100 % (0)", "Where in the sound a shorter loop is taken from: 0 % is the start, 100 % is as late as it fits."],
-     ["Seam", "4–50 % (25)", "How long the join is, as a share of the loop. Longer hides better but blends more of the sound."],
-     ["Match", "0–100 % (60)", "How widely it hunts for the best join. More gives a better join, and a loop whose length differs a little from the one you asked for."],
-     ["Smear", "0–100 % (25)", "Blurs the join in time, so a hit or a word at the seam melts instead of repeating."],
-     ["Breathe", "0–100 % (0)", "The loop sways: a slow swell of pitch and time, exactly one breath per pass, so it still joins. 0 is off and gives the plain loop."],
-     ["ARM INPUT", "button", "Arm, then play something on the track: it is recorded as your sound and looped. Shows ARMED... then RECORDING. Click again to cancel."],
-     ["AUDITION", "button", "Plays the loop on the track; again to stop. Shows a busy state while the loop is being built."],
-     ["Chip: DRAG THE LOOP", "drag", "Drag the finished loop into your DAW or game project. It reads BINDING LOOP... while it renders. Right-click to save a copy."],
-     ["Preset chip, arrows", "17 presets", "Pick or step through presets, or save your own. A small sigil shows beside the name."],
-     ["Gear / ?", "buttons", "Opens the settings drawer / the About text."],
-     ["Ghost (drawer)", "0–100 % (0)", "Mixes in a second copy of the loop half a loop away, so the join is never alone and a hit or word at the seam is doubled."],
-     ["Pass input (drawer)", "off / on (off)", "The track passes through while you audition. Off, only the loop is heard."],
-     ["Output (drawer)", "−24 to +12 dB (0)", "Output level of the loop and of the dragged-out file."],
-     ["Ceiling (drawer)", "−12 to 0 dB (−1)", "Maximum output level (look-ahead limiter). The dragged-out file is also scaled so it does not pass the ceiling."],
-     ["Lock random (drawer)", "off / on", "The family's Lock Randomness switch. Ouroboros has no random element, so it should change nothing."],
-     ["LOAD FILE (drawer)", "button", "Choose an audio file to use as your sound."],
-     ["FORGET SOUND (drawer)", "button", "Removes the sound from the plugin and from the session."]
+     [
+      "End",
+      "5–100 % (100)",
+      "Where in your sound the loop ends and goes back to its start. 100 % is the end of the sound."
+     ],
+     [
+      "Start",
+      "0–100 % (0)",
+      "Where in the sound a shorter loop is taken from: 0 % is the start, 100 % is as late as it fits."
+     ],
+     [
+      "Seam",
+      "4–50 % (25)",
+      "How long the join is, as a share of the loop. Longer hides better but blends more of the sound."
+     ],
+     [
+      "Match",
+      "0–100 % (60)",
+      "How widely it hunts for the best join. More gives a better join, and a loop whose length differs a little from the one you asked for."
+     ],
+     [
+      "Smear",
+      "0–100 % (25)",
+      "Blurs the join in time, so a hit or a word at the seam melts instead of repeating."
+     ],
+     [
+      "Breathe",
+      "0–100 % (0)",
+      "The loop sways: a slow swell of pitch and time, exactly one breath per pass, so it still joins. 0 is off and gives the plain loop."
+     ],
+     [
+      "ARM INPUT",
+      "button",
+      "Arm, then play something on the track: it is recorded as your sound and looped. Shows ARMED... then RECORDING. Click again to cancel."
+     ],
+     [
+      "AUDITION",
+      "button",
+      "Plays the loop on the track; again to stop. Shows a busy state while the loop is being built."
+     ],
+     [
+      "Chip: DRAG THE LOOP",
+      "drag",
+      "Drag the finished loop into your DAW or game project. It reads BINDING LOOP... while it renders. Right-click to save a copy."
+     ],
+     [
+      "Preset chip, arrows",
+      "17 presets",
+      "Pick or step through presets, or save your own. A small sigil shows beside the name."
+     ],
+     [
+      "Gear / ?",
+      "buttons",
+      "Opens the settings drawer / the About text."
+     ],
+     [
+      "Ghost (drawer)",
+      "0–100 % (0)",
+      "Mixes in a second copy of the loop half a loop away, so the join is never alone and a hit or word at the seam is doubled."
+     ],
+     [
+      "Pass input (drawer)",
+      "off / on (off)",
+      "The track passes through while you audition. Off, only the loop is heard."
+     ],
+     [
+      "Output (drawer)",
+      "−24 to +12 dB (0)",
+      "Output level of the loop and of the dragged-out file."
+     ],
+     [
+      "Ceiling (drawer)",
+      "−12 to 0 dB (−1)",
+      "Maximum output level (look-ahead limiter). The dragged-out file is also scaled so it does not pass the ceiling."
+     ],
+     [
+      "Lock random (drawer)",
+      "off / on",
+      "The family's Lock Randomness switch. Ouroboros has no random element, so it should change nothing."
+     ],
+     [
+      "LOAD FILE (drawer)",
+      "button",
+      "Choose an audio file to use as your sound."
+     ],
+     [
+      "FORGET SOUND (drawer)",
+      "button",
+      "Removes the sound from the plugin and from the session."
+     ]
     ]
    }
   },
@@ -96,7 +187,38 @@
     "**Latency:** 1.5 ms (the output limiter), reported to the host. **Tail:** 3 seconds.",
     "**Saved:** all settings, the preset and your sound are saved with the session.",
     "**Automation:** every parameter. The same sound and settings give the same loop every time.",
-    "**Licence:** free, no key needed."
+    "**Licence:** one-time key, entered in the window (works offline)."
+   ]
+  },
+  {
+   "title": "Presets and version 1.9.0",
+   "paras": [
+    "**17 presets** ship with Ouroboros 1.9.0."
+   ],
+   "bullets": [
+    "Whole, Joined",
+    "Ambience Bed",
+    "Engine Hum",
+    "Wind Loop",
+    "Machine Pulse",
+    "Choir Sustain",
+    "Crowd Murmur",
+    "Rain Bed",
+    "Quick Hit Loop",
+    "Long Drone",
+    "Tight Seam",
+    "Invisible Seam",
+    "From the Middle",
+    "Breathing Bed",
+    "Seasick Drone",
+    "Ghost Loop",
+    "Slow Tide"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Ouroboros is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.9.0."
    ]
   }
  ],
@@ -117,7 +239,7 @@
    "Steady sounds loop best. Hits and one-shots cannot really be looped.",
    "Pass input is off by default: you hear only the loop.",
    "Up to 30 seconds of sound. 1.5 ms latency, reported to the host.",
-   "17 presets. Free, no key needed."
+   "17 presets. One-time key, works offline."
   ]
  }
 }

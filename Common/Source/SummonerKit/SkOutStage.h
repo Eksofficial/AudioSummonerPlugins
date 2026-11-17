@@ -6,6 +6,7 @@
 // Takes the engine's 8 outputs (kit order L R C LFE Ls Rs Lsr Rsr) and the dry
 // input, applies the Mix law and the output trim, and writes the host's bus:
 //   - 8 outputs: processor order L R C LFE Lb Rb Ls Rs (rears -> Lb Rb, sides -> Ls Rs)
+//   - 4 outputs: quad L R Ls Rs (the centre folds into L and R, no LFE; sides and rears share the surrounds)
 //   - 6 outputs: 5.1, L R C LFE Ls Rs (sides and rears share the surrounds at -3 dB)
 //   - headphone preview (always on 2 outputs, or by switch): the 8 speakers rendered
 //     binaurally to outputs 1 and 2, the rest silent.
@@ -114,6 +115,13 @@ namespace sk::sa
                     ch[0][o] = y[0]; ch[1][o] = y[1]; ch[2][o] = y[2]; ch[3][o] = y[3];
                     ch[4][o] = (y[6] + y[4]) * 0.7071f;
                     ch[5][o] = (y[7] + y[5]) * 0.7071f;
+                }
+                else if (outCh == 4)
+                {
+                    // quad L R Ls Rs: the centre folds into L and R, the LFE is dropped, sides and rears share the surrounds
+                    ch[0][o] = y[0] + y[2] * 0.7071f; ch[1][o] = y[1] + y[2] * 0.7071f;
+                    ch[2][o] = (y[6] + y[4]) * 0.7071f;
+                    ch[3][o] = (y[7] + y[5]) * 0.7071f;
                 }
                 else
                     for (int i = 0; i < numOut; ++i) ch[i][o] = y[i];

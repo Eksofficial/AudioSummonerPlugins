@@ -15,8 +15,8 @@
    "presets"
   ],
   [
-   "Free",
-   "no licence key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Masquerade with a line loaded and eight takes ready",
@@ -76,128 +76,121 @@
     "rows": [
      [
       "Character",
-      "15 names, Custom",
-      "Old man, Old woman, Young man, Young woman, Child, Guard, Villager, Merchant, Goblin, Ogre, Giant, Imp, Ghost-ish, Robot-ish. Picking one sets Pitch, Formant, Rate, Breath, Tone, Intonation, Jitter, Drift, S Follow and Variation (one undo step); every change is relative to your own voice."
+      "Old man / Old woman / Young man / Young woman / Child / Guard / Villager / Merchant / Goblin / Ogre / Giant / Imp / Ghost-ish / Robot-ish / Custom",
+      "Who your voice becomes. Picking one sets Pitch, Formant, Rate, Breath, Tone, Intonation, Jitter, Drift, S Follow and Variation; every change is relative to your own voice. Meant for background and minor characters, barks, crowds and monsters, not hero close-ups."
      ],
      [
       "Pitch",
-      "-12 to +12 st",
-      "Moves the pitch and keeps the vowels. About 4 st either way stays believable."
+      "-12–12 st",
+      "Moves the pitch of the voice, keeping its vowels (formants) where they are. About 4 semitones either way stays believable; further sounds processed or like a creature."
      ],
      [
       "Formant",
-      "-30 to +30 %",
-      "Moves the vocal tract without moving the pitch: down is a bigger, darker throat, up a smaller one. About 15 % stays human."
+      "-30–30 %",
+      "Moves the vocal tract without moving the pitch: down for a bigger, darker throat, up for a smaller one. About 15 % either way stays human."
      ],
      [
       "Rate",
-      "0.7 to 1.4 x",
-      "Speaking rate, pitch kept. Vowels and pauses stretch more than consonants. Takes only."
-     ],
-     [
-      "Intonation",
-      "0 to 150 %",
-      "How much speech melody is kept: 0 monotone, 100 as spoken, 150 sing-song."
+      "0.7–1.4 x",
+      "Speaking rate: 0.7x is slower, 1.4x faster. Pitch stays. Vowels stretch more than consonants, the way people talk."
      ],
      [
       "Breath",
-      "0 to 100 %",
-      "Shaped breath noise in the voiced sounds and softer upper harmonics: older, tired, whispery."
+      "0–100 %",
+      "Adds breath (shaped noise) in the voiced sounds and softens the upper harmonics: older, tired, whispery."
      ],
      [
       "Tone",
-      "-100 to +100 %",
-      "Tilts the tone about 1 kHz (+-4 dB per octave): darker or brighter."
+      "-100–100 %",
+      "Tilts the tone: down is darker and duller, up is brighter and thinner."
      ],
      [
-      "Jitter (Timing Jitter)",
-      "0 to 100 %",
-      "A small timing wobble (at most 12 ms), different in every take, so takes do not line up."
+      "Intonation",
+      "0–150 %",
+      "How much of the speech melody is kept: 100 % as spoken, 0 % monotone (robotic), 150 % more sing-song."
      ],
      [
-      "Drift (Pitch Drift)",
-      "0 to 100 %",
-      "A slow, small pitch wander (at most 25 cents), different in every take."
+      "Timing Jitter",
+      "0–100 %",
+      "Small, bounded timing wobble (at most 12 ms), different in every take, so takes do not line up."
+     ],
+     [
+      "Pitch Drift",
+      "0–100 %",
+      "A slow, small pitch wander (at most 25 cents), different in every take: shaky, older, less perfect."
      ],
      [
       "S Follow",
-      "0 to 100 %",
-      "How far S and T sounds follow the formant shift. They are never pitch-shifted: 0 leaves them as recorded."
+      "0–100 %",
+      "How far the S and T sounds follow the formant shift. They are never pitch-shifted; 0 % leaves them exactly as recorded, 100 % moves them with the formants."
      ],
      [
       "Variation",
-      "0 to 100 %",
-      "How different the takes are: each gets its own offset in pitch, formants, rate, tone and breath (up to 2 st, 8 %, 10 %, 25 %, 15 at 100 %)."
+      "0–100 %",
+      "How different the takes are from each other: each take gets its own pitch, formant, rate, tone and breath offset, up to 2 st, 8 %, 10 %, 25 % and 15 at 100 %."
      ],
      [
       "Seed",
-      "1 to 9999",
-      "Which set of takes you get. The same Seed always gives the same takes. The dice on the plate rolls a new one."
+      "1–9999",
+      "Which set of takes you get. The same seed always gives the same takes, bit for bit."
      ],
      [
       "Takes",
-      "1 to 16",
-      "How many variant takes are made."
+      "see the window",
+      "How many variant takes to render (1 to 16)."
      ],
      [
-      "Match",
+      "Match Loudness",
       "on / off",
-      "Keeps every take (and the live output) at your line's speech loudness."
+      "Keeps the speech loudness of every take (and of the live output) the same as your line."
      ],
      [
       "Output",
-      "-12 to +12 dB",
+      "-12–12 dB",
       "Output level, before the ceiling."
      ],
      [
       "Ceiling",
-      "-12 to 0 dB",
-      "A look-ahead limiter at the end: the output never goes above it."
+      "-12–0 dB",
+      "A look-ahead limiter at the end: the output never goes above this."
      ],
      [
       "Live Take",
-      "0 to 16",
+      "see the window",
       "Which take the live insert plays the character of: 0 is the character itself, 1 to 16 a take's offsets."
      ],
      [
       "Mode",
-      "Takes, Live",
-      "Takes: the plugin plays the takes you audition and only records the line from the track. Live: the character is applied to the track as it plays."
+      "Takes / Live",
+      "Takes: the plugin plays the takes you audition (the track is only used to record a line). Live: the character is applied to the track as it plays (latency about 56 ms, reported to the host); takes you audition play on top."
      ],
      [
-      "ARM INPUT",
-      "button",
-      "Record the next thing you play on the track (up to 8 s) as your line."
+      "Pitch Steadiness",
+      "0–100 %",
+      "How steadily the voice's pitch is followed. 0 follows every flicker of the pitch detector (the old behaviour, which can warble); higher smooths how fast the pitch marks may change, 100 is rock steady (the melody still moves, just slowly). If a voice sounds wobbly or warbly, turn this up."
      ],
      [
-      "DROP A LINE",
-      "button",
-      "Drop an audio file on it (or anywhere on the plate), or click to choose one."
+      "Glide",
+      "0–100 %",
+      "Slows down how fast the pitch of the output can move. 0 follows the voice exactly (every quick jump in the pitch is heard); higher rounds off sudden pitch changes into glides, from about 20 ms at 10 % to almost half a second at 100 %. Turn it up when the pitch jumps unnaturally fast."
      ],
      [
-      "RENDER TAKES",
-      "button",
-      "Make the takes now, with a progress fill. They also follow every change a moment after you let go of a control (Takes mode)."
+      "Pitch Tracking",
+      "on / off",
+      "Pitch tracking on or off. Off ignores the quick pitch movements altogether: the output pitch follows only the slow average of the voice (about a second), so there is no fast tracking left to sound wrong. Intonation and Drift still work on top; the voice sounds flatter."
      ],
      [
-      "Gear",
-      "menu",
-      "Stop playback, reset the live trackers, clear the takes, forget the line, open a file, and a note on what Masquerade is for."
+      "Sibilance",
+      "-100–100 %",
+      "The S, SH and F sounds, softer (down to -30 dB, nearly gone) or sharper (up to +6 dB). Below 0 is a de-esser; 0 leaves them as recorded."
+     ],
+     [
+      "Plosives",
+      "-100–100 %",
+      "The plosive bursts of P, T, K and B, softer (down to -12 dB) or harder (up to +6 dB). Below 0 takes the pop out; 0 leaves them as recorded."
      ]
     ]
    }
-  },
-  {
-   "title": "Presets and tips",
-   "paras": [
-    "27 presets: the 14 characters (each sets only what it needs), and crowd sets such as Tavern Walla 8 and 16, Guards Shout, Village Gossip, Goblin Horde, Ogre Grumbles, Market Crowd, Soldiers March, Ghostly Chorus, Children Playing, Doubles (Subtle) and Same Voice, New Take. Crowd presets set Takes, Variation and a Seed."
-   ],
-   "bullets": [
-    "For a crowd, keep Pitch and Formant small and let **Variation** (50 to 90 %) do the work; many takes at a low Variation sound doubled, and the verdict says so.",
-    "For a different person, move Pitch and Formant together (about 3 % formant per semitone). Pitch down with formants up sounds like a puppet.",
-    "If S sounds turn harsh at a high formant shift, lower S Follow.",
-    "Re-roll the Seed until the crowd sounds right: the same Seed always gives the same takes."
-   ]
   },
   {
    "title": "Good to know",
@@ -207,7 +200,48 @@
     "Rate works on takes only; the live insert keeps the timing.",
     "Memory: the line and the takes (17 slots of up to 12 s, about 39 MB at 48 kHz) are saved with the session.",
     "Takes are rendered in the background and kept in a renders folder for dragging out; the oldest are pruned.",
-    "Mono, stereo, 5.1 and 7.1 in; stereo, 5.1 and 7.1 out (surround is voiced from the centre). Free: no licence key needed."
+    "Mono, stereo, 5.1 and 7.1 in; stereo, 5.1 and 7.1 out (surround is voiced from the centre). Licensed: paste your key in the window (works offline)."
+   ]
+  },
+  {
+   "title": "Presets and version 1.4.0",
+   "paras": [
+    "**27 presets** ship with Masquerade 1.4.0."
+   ],
+   "bullets": [
+    "Masquerade",
+    "Old Man",
+    "Old Woman",
+    "Young Man",
+    "Young Woman",
+    "Child",
+    "Town Guard",
+    "Villager",
+    "Merchant Patter",
+    "Goblin",
+    "Ogre",
+    "Giant",
+    "Imp",
+    "Ghost-ish",
+    "Robot-ish",
+    "Tavern Walla 8",
+    "Tavern Walla 16",
+    "Guards Shout",
+    "Village Gossip",
+    "Goblin Horde",
+    "Ogre Grumbles",
+    "Market Crowd",
+    "Soldiers March",
+    "Ghostly Chorus",
+    "Children Playing",
+    "Doubles (Subtle)",
+    "Same Voice, New Take"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Masquerade is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.4.0."
    ]
   }
  ],
@@ -227,7 +261,7 @@
   "notes": [
    "Live mode latency is 56 ms at 48 kHz.",
    "The line and the takes (about 39 MB) are saved with the session.",
-   "Free: no licence key needed."
+   "Licensed: paste your key in the window (works offline)."
   ]
  }
 }
