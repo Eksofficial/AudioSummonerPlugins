@@ -132,6 +132,7 @@ namespace hlm
             float gainDb = 0, grDb = 0;           // the gain being applied, the limiter's reduction now
             float ceiling = -1, minPsr = 6, mix = -12;
             int   verdict = 0, armed = 0, measured = 0, passes = 0, sr = 48000, channels = 2;
+            int   autoOn = 0; float autoSecs = 0, corrDb = 0;   // Auto Export: on, the look-ahead, the loudness correction now
         };
 
         Dsp() = default;
@@ -150,7 +151,9 @@ namespace hlm
             dryM.prepare (sr);
             outM.prepare (sr);
             lim.prepare (sr, 2.0);
+            limS.prepare (sr, 2.0); shM.prepare (sr);
             dly.assign ((size_t) (8 * (lim.latency() + 1)), 0.0);
+            adly.assign ((size_t) (8 * ((size_t) std::lround (kAutoSecs[3] * sr) + 1)), 0.0f);
             gCoef = 1.0 - sk::timeCoef (0.020, sr);
             oCoef = 1.0 - sk::timeCoef (0.010, sr);
             dirty = true;
@@ -164,6 +167,18 @@ namespace hlm
             std::fill (dly.begin(), dly.end(), 0.0);
             dp = 0; oMix = original ? 1.0 : 0.0;
             gLin = gTarget;
+            limS.reset(); shM.reset(); shM.resetStats();
+            std::fill (adly.begin(), adly.end(), 0.0f);
+            ap = 0; autoStarted = false; quietHops = 0; autoHop = 0; sinceHop = 0;
+        }
+
+        // Auto Export: a new sound starts (the transport started, or a long silence ended): forget the running measurement
+        void autoRestart()
+        {
+            dryM.resetStats(); outM.resetStats(); shM.resetStats(); shM.reset(); limS.reset();
+            std::fill (adly.begin(), adly.end(), 0.0f);
+            ap = 0; corr = 0.0; autoStarted = false; quietHops = 0; autoHop = 0; sinceHop = 0; autoSeen = false;
+            computeGain();
         }
 
         // Which kit slots (L R C LFE Ls Rs Lsr Rsr = bits 0 to 7) the host has: quad is L R Ls Rs (bits 0, 1, 4, 5), 5.0 is no LFE, and so on.
@@ -184,12 +199,14 @@ namespace hlm
                     slot[curN] = k;
                     ww[curN++] = k == 3 ? (mask == 0x08 ? 1.0 : 0.0) : (k >= 4 ? 1.41 : 1.0);
                 }
-            dryM.setWeights (ww, curN); outM.setWeights (ww, curN);
-            dryM.reset(); outM.reset(); lim.reset();
+            dryM.setWeights (ww, curN); outM.setWeights (ww, curN); shM.setWeights (ww, curN);
+            dryM.reset(); outM.reset(); lim.reset(); shM.reset(); limS.reset();
             std::fill (dly.begin(), dly.end(), 0.0);
+            std::fill (adly.begin(), adly.end(), 0.0f);
         }
 
-        int getLatencySamples() const { return lim.latency(); }
+        int getLatencySamples() const { return lim.latency() + (autoOn ? autoLen : 0); }
+        int maxLatencySamples() const { return lim.latency() + (int) std::lround (kAutoSecs[3] * sr) + 1; }
 
         void setOutput (sk::OutMode, double) {}
         void regenerate (unsigned int) {}
@@ -197,6 +214,7 @@ namespace hlm
         // 0: MEASURE (arm / finish a pass), 1: clear the measurement
         void command (int c)
         {
+            if (autoOn) { if (c == 1) autoRestart(); return; }   // Auto Export has nothing to measure by hand
             if (c == 0)
             {
                 if (armed) finishPass();
@@ -211,8 +229,15 @@ namespace hlm
         }
 
         // The pass ends by itself when the transport stops after having played.
-        void setTransport (double, double, bool playing)
+        void setTransport (double pos, double, bool playing)
         {
+            if (autoOn)
+            {
+                if ((playing && ! wasPlaying) || (playing && pos < lastPos - 0.5)) autoRestart();
+                wasPlaying = playing; lastPos = pos;
+                return;
+            }
+            wasPlaying = playing; lastPos = pos;
             if (! armed) { played = false; return; }
             if (playing) played = true;
             else if (played) finishPass();
@@ -231,6 +256,13 @@ namespace hlm
             const bool aim = std::abs (v[pMix] - mix) > 1.0e-6 || std::abs (v[pPush] - push) > 1.0e-6 || std::abs (v[pCeiling] - ceilDb) > 1.0e-6;
             mix = v[pMix]; push = v[pPush]; ceilDb = v[pCeiling]; minPsr = v[pMinPsr];
             original = v[pOriginal] > 0.5f;
+            {
+                const int ai = std::max (0, std::min (3, (int) std::lround (v[pAuto])));
+                const bool on = ai > 0;
+                const int len = on ? (int) std::lround (kAutoSecs[ai] * sr) : 0;
+                if (on != autoOn || len != autoLen) { autoOn = on; autoLen = len; autoRestart(); }
+                autoSecs = kAutoSecs[ai];
+            }
             lim.setCeiling (std::pow (10.0, ceilDb / 20.0));
             if (aim)
             {
@@ -250,12 +282,24 @@ namespace hlm
             for (int c = 0; c < n; ++c) x[c] = in[slot[c]];
             dryM.push (x, n);
 
+            // Auto Export: listen ahead (the sound goes into a delay; the gain is set from everything heard so far)
+            double xa[8] = {};
+            const double* xs = x;
+            if (autoOn && autoLen > 0)
+            {
+                autoListen (x, n);
+                const size_t base = (size_t) 8 * (size_t) ap;
+                for (int c = 0; c < n; ++c) { xa[c] = (double) adly[base + (size_t) c]; adly[base + (size_t) c] = (float) x[c]; }
+                if (++ap >= autoLen) ap = 0;
+                xs = xa;
+            }
+
             gLin += (gTarget - gLin) * gCoef;
-            for (int c = 0; c < n; ++c) y[c] = x[c] * gLin;
+            for (int c = 0; c < n; ++c) y[c] = xs[c] * gLin;
 
             // the input, delayed like the limiter delays it (for Hear Original)
             const int len = lim.latency() + 1;
-            for (int c = 0; c < n; ++c) dly[(size_t) (8 * dp + c)] = x[c];
+            for (int c = 0; c < n; ++c) dly[(size_t) (8 * dp + c)] = xs[c];
             const int rd = (dp + 1) % len;
             for (int c = 0; c < n; ++c) xd[c] = dly[(size_t) (8 * rd + c)];
             if (++dp >= len) dp = 0;
@@ -282,10 +326,26 @@ namespace hlm
             vw.armed = armed ? 1 : 0; vw.measured = measured ? 1 : 0; vw.passes = passes;
             vw.sr = (int) std::lround (sr); vw.channels = curN;
             vw.verdict = verdict();
+            vw.autoOn = autoOn ? 1 : 0; vw.autoSecs = (float) autoSecs; vw.corrDb = (float) corr;
+            if (autoOn)
+            {
+                vw.armed = 0; vw.measured = autoSeen ? 1 : 0; vw.dryPk = (float) toDb (dryM.peak); vw.dryMM = (float) dryM.maxMM;
+                vw.outPk = (float) toDb (shM.peak); vw.outMM = (float) shM.maxMM;   // what the output will reach (the shadow of it)
+                vw.passes = 0;
+            }
         }
 
         int verdict() const
         {
+            if (autoOn)
+            {
+                if (! autoSeen) return vNone;
+                if (quietHops < 50) return vMeasuring;     // the sound is still coming
+                const double psr = toDb (shM.peak) - shM.maxMM;
+                if (shM.maxMM < floorMM - 0.5) return vQuiet;
+                if (psr < minPsr) return vSquashed;
+                return vOk;
+            }
             if (armed) return vMeasuring;
             if (! measured) return vNone;
             if (! outValid) return vAgain;
@@ -325,6 +385,7 @@ namespace hlm
 
         void computeGain()
         {
+            if (autoOn) { computeAuto(); return; }
             floorMM = std::max (mix + kMinOverMix, kAbsFloor);
             if (measured)
             {
@@ -333,6 +394,48 @@ namespace hlm
                 gainDb = std::max (-40.0, std::min (48.0, base + push + corr));
             }
             else { targetMM = floorMM + push; gainDb = 0.0; }
+            gTarget = std::pow (10.0, gainDb / 20.0);
+        }
+
+        // Auto Export, at the input: the running dry measurement sets the gain; a shadow of the output (the same gain, the same
+        // limiter) shows how much loudness the limiter takes away, and the correction closes that gap while the loudest part passes.
+        void autoListen (const double* x, int n)
+        {
+            double ys[8] = {};
+            for (int c = 0; c < n; ++c) ys[c] = x[c] * gLin;
+            limS.process (ys, n);
+            shM.push (ys, n);
+            if (++sinceHop < hopLen()) return;
+            sinceHop = 0;
+            ++autoHop;
+            const bool live = dryM.mm > -70.0;
+            if (live) { autoSeen = true; quietHops = 0; }
+            else if (autoSeen && quietHops < 1000000) ++quietHops;
+            if (autoSeen && quietHops >= 200 + (int) std::lround (autoSecs * 100.0) && dryM.maxMM > -100.0)   // the sound has left the delay, then two seconds of silence: the next sound is a new one
+            {
+                dryM.resetStats(); shM.resetStats(); corr = 0.0; quietHops = 0; autoSeen = false;
+                computeAuto();
+                return;
+            }
+            if (! autoSeen) return;
+            computeAuto();
+            // closing the gap, only while the loudest part of what has been heard so far goes by
+            if (live && dryM.mm >= dryM.maxMM - 0.3)
+            {
+                const double err = autoTarget - shM.mm;
+                corr = std::max (0.0, std::min (12.0, corr + 0.15 * err / 0.7));   // (only ever raises the gain: the limiter takes loudness, it never adds any)
+                computeAuto();
+            }
+        }
+        int hopLen() const { return std::max (16, (int) std::lround (sr * 0.01)); }
+        void computeAuto()
+        {
+            floorMM = std::max (mix + kMinOverMix, kAbsFloor);
+            if (dryM.peak < 1.0e-6 || dryM.maxMM < -100.0) { gainDb = 0.0; targetMM = floorMM + push; gTarget = 1.0; autoTarget = targetMM; return; }
+            const double base = std::max (ceilDb - toDb (dryM.peak), floorMM - dryM.maxMM);
+            targetMM = dryM.maxMM + base + push;
+            autoTarget = targetMM;
+            gainDb = std::max (-40.0, std::min (48.0, base + push + corr));
             gTarget = std::pow (10.0, gainDb / 20.0);
         }
 
@@ -375,8 +478,16 @@ namespace hlm
         int dp = 0, curN = 0, layoutMask = 0, slot[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
         bool maskSet = false, dirtyMask = false;
         double gLin = 1.0, gTarget = 1.0, gCoef = 0.001, oMix = 0.0, oCoef = 0.01;
-        std::array<float, kNumParams> last { { 1e9f, 1e9f, 1e9f, 1e9f, 1e9f } };
+        std::array<float, kNumParams> last { { 1e9f, 1e9f, 1e9f, 1e9f, 1e9f, 1e9f } };
         bool dirty = true;
+
+        // Auto Export
+        Meter shM;
+        sk::Limiter limS;
+        std::vector<float> adly;
+        bool autoOn = false, wasPlaying = false, autoSeen = false, autoStarted = false;
+        int autoLen = 0, ap = 0, quietHops = 0, autoHop = 0, sinceHop = 0;
+        double autoSecs = 0.0, autoTarget = -9.0, lastPos = 0.0;
 
         // parameters
         double mix = -12.0, push = 0.0, ceilDb = -1.0, minPsr = 6.0;

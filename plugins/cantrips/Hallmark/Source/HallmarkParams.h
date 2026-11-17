@@ -10,13 +10,16 @@ namespace hlm
     {
         pMix, pPush,
         // left alone by presets (kKeepFirst .. kKeepLast)
-        pCeiling, pMinPsr, pOriginal,
+        pCeiling, pMinPsr, pOriginal, pAuto,
         kNumParams
     };
 
     // The studio's standard (see docs/CANTRIPS.md): render peak, and the two loudness floors.
     constexpr double kMinOverMix = 3.0;     // never quieter than the mix target + 3 LU
     constexpr double kAbsFloor   = -16.0;   // ... and never quieter than -16 Momentary Max
+
+    inline const char* const kAutoNames[4] = { "Off", "3 s", "6 s", "12 s" };
+    inline constexpr double kAutoSecs[4] = { 0.0, 3.0, 6.0, 12.0 };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -25,6 +28,7 @@ namespace hlm
         sk::cont   ("ceiling",  "Peak",         -6.0f, -0.1f, 0.1f, -1.0f, 1, "dBFS"),
         sk::cont   ("minpsr",   "Squash Alarm", 3.0f, 12.0f, 0.5f, 6.0f, 1, "LU"),
         sk::toggle ("original", "Hear Original", false),
+        sk::choice ("auto",     "Auto Export",  kAutoNames, 2),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -51,6 +55,7 @@ namespace hlm
             case pPush: return "Extra loudness above that minimum, for sounds that can take it. Everything above the minimum is your call by ear: stop where it starts to sound squashed or distorted. The Squash Alarm tells you if the peak-to-loudness ratio gets too small.";
             case pCeiling: return "The peak the export must not pass (sample peak). The standard is -1 dBFS: it leaves headroom. A limiter holds it, and a sound that is already inside it is only turned up to it, never limited.";
             case pMinPsr: return "Warns SQUASHED when the peak to Momentary Max ratio (PSR) falls under this. The standard asks for 8 LU, with 2 LU of give.";
+            case pAuto: return "Auto Export: no measuring. The sound is held back for this long (reported as latency, which a render compensates) while the plugin listens to it ahead of its own output, and the gain is set from everything heard so far: a sound shorter than this is known whole before its first sample leaves, so every file in a render is set by itself. Longer sounds settle as they play. It starts afresh when the transport starts, or after two seconds of silence. Off: the manual MEASURE passes, with no delay. While you mix, turn it Off, or leave it on and let the host compensate.";
             case pOriginal: return "Plays the sound as it came in (same delay), to compare with the exported sound.";
             default: return "";
         }

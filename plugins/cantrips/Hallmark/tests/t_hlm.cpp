@@ -33,7 +33,7 @@ struct Rig
     explicit Rig (double s, float mix = -12, float push = 0, float ceil = -1, float psr = 6) : sr (s)
     {
         for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
-        v[pMix] = mix; v[pPush] = push; v[pCeiling] = ceil; v[pMinPsr] = psr;
+        v[pMix] = mix; v[pPush] = push; v[pCeiling] = ceil; v[pMinPsr] = psr; v[pAuto] = 0;   // (these tests are the manual passes)
         d.prepare (sr); d.setParams (v);
     }
     // one pass: arm, play the asset with the transport running, stop (the pass ends by itself)
@@ -182,7 +182,7 @@ int main()
         CHECK (std::abs ((dryOf[3] - dryOf[2]) - 10.0 * std::log10 ((2.0 + 2.0 * 1.41) / 2.0)) < 0.7, "quad's Ls Rs count at x1.41 (not dropped as an LFE): %.2f", dryOf[3] - dryOf[2]);
         // output lands only on the slots the layout has
         Asset q = burst (4, sr, 1.0, 0.3, 0.5); q.mask = 0x33;
-        Dsp d; d.prepare (sr); float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; d.setParams (v); d.setLayoutMask (0x33);
+        Dsp d; d.prepare (sr); float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pAuto] = 0; d.setParams (v); d.setLayoutMask (0x33);
         double in[8] = {}, out[8];
         for (int i = 0; i < 4000; ++i) { for (int c = 0; c < 8; ++c) in[c] = (c == 0 || c == 1 || c == 4 || c == 5) ? 0.3 * std::sin (i * 0.05 + c) : 0.0; d.processMulti (in, 4, out); }
         CHECK (out[2] == 0.0 && out[3] == 0.0 && out[6] == 0.0 && out[7] == 0.0 && std::abs (out[4]) > 0.0, "quad writes L R Ls Rs only");
@@ -278,6 +278,45 @@ int main()
         std::printf ("CPU, 8 channels at 96 kHz: %.2f %% of a core\n", 100.0 * s / 10.5);
     }
 
+    //---------------------------------------------------------------- Auto Export: no MEASURE, the gain follows from what it has heard
+    {
+        std::printf ("\n[Auto Export]\n");
+        const double sr = 48000.0;
+        struct Case { const char* name; Asset a; float mix; float push; };
+        std::vector<Case> cases;
+        cases.push_back ({ "short decaying hit, mix -12", burst (2, sr, 1.2, 0.12, 0.2), -12, 0 });
+        cases.push_back ({ "3 s burst, mix -18", burst (2, sr, 3.0, 0.6, 0.05), -18, 0 });
+        cases.push_back ({ "quiet pad with a late hit, mix -12", burst (2, sr, 4.0, 5.0, 0.01, -200, 3), -12, 0 });
+        cases.push_back ({ "loud burst, mix -12, push 3", burst (2, sr, 2.0, 0.3, 0.9), -12, 3 });
+        for (auto& cs : cases)
+        {
+            Dsp d; d.prepare (sr); float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
+            v[pMix] = cs.mix; v[pPush] = cs.push; v[pAuto] = 2;   // 6 s
+            d.setParams (v); d.setTransport (0, 0, false); d.setTransport (0, 0, true);
+            const int n = cs.a.len(), L = d.getLatencySamples(), total = n + L + 4800;   // (the verdict is read before the long silence restarts it)
+            Meter om; om.prepare (sr); double ww[2] = { 1, 1 }; om.setWeights (ww, 2);
+            std::vector<double> oL ((size_t) n, 0.0);
+            double pkOut = 0; bool nan = false;
+            for (int i = 0; i < total; ++i)
+            {
+                double in[8] = {}, out[8] = {};
+                if (i < n) { in[0] = cs.a.d[0][(size_t) i]; in[1] = cs.a.d[1][(size_t) i]; }
+                d.processMulti (in, 2, out);
+                if (! std::isfinite (out[0])) nan = true;
+                const int j = i - L;
+                if (j >= 0 && j < n) { double o2[2] = { out[0], out[1] }; om.push (o2, 2); pkOut = std::max (pkOut, std::max (std::abs (out[0]), std::abs (out[1]))); }
+            }
+            Dsp::View vw; d.fillView (vw);
+            const double floorMM = std::max (cs.mix + kMinOverMix, kAbsFloor);
+            std::printf ("%-36s latency %d (%.2f s) | floor %.1f MM, push %.0f | out MM %.2f, peak %.2f dBFS | verdict %d, gain %.1f dB, corr %.1f\n",
+                         cs.name, L, L / sr, floorMM, (double) cs.push, om.maxMM, toDb (pkOut), vw.verdict, (double) vw.gainDb, (double) vw.corrDb);
+            CHECK (! nan, "auto: finite");
+            CHECK (toDb (pkOut) <= -1.0 + 0.1, "auto: peak under the ceiling (%.2f)", toDb (pkOut));
+            // at least the aim; a sound that reaches the Peak before the floor is only turned up to the Peak (louder than the aim is right then)
+            CHECK (om.maxMM > floorMM + cs.push - 1.5, "auto: loudness reaches the aim (%.2f vs %.2f)", om.maxMM, floorMM + cs.push);
+            CHECK (om.maxMM < floorMM + cs.push + 1.0 || toDb (pkOut) > -1.15, "auto: not louder than needed unless peak-limited (%.2f vs %.2f)", om.maxMM, floorMM + cs.push);
+        }
+    }
     std::printf (fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;
 }

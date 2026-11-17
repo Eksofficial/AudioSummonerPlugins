@@ -11,7 +11,7 @@ struct HallmarkTraits
     static constexpr bool hasMemory = false;
     static constexpr bool kAllLayouts = true;   // LFE only, mono, stereo, quad, 5.0, 5.1, 7.1 (channels placed by type)
     static constexpr int kCeilingParam = hlm::pCeiling;
-    static constexpr int kKeepFirst = hlm::pCeiling, kKeepLast = hlm::pOriginal;   // presets leave Peak, Squash Alarm and Hear Original alone
+    static constexpr int kKeepFirst = hlm::pCeiling, kKeepLast = hlm::pAuto;   // presets leave Peak, Squash Alarm, Hear Original and Auto Export alone
     static const sk::ParamInfo* params() { return hlm::kParams; }
     static const std::vector<sk::Preset>& presets() { return hlm::presets(); }
     static const char* name() { return "Hallmark"; }

@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.14.0 | Grindstone | 1.8.0 |
 | | | Tongues | 1.7.0 |
 | | | Ouroboros | 1.9.0 |
-| | | Farcall | 2.2.0 |
+| | | Farcall | 2.3.0 |
 | | | Penrose | 1.6.0 |
 | | | Changeling | 1.8.0 |
 | | | Wayfarer | 1.5.0 |
@@ -66,7 +66,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Revenant | 1.5.1 |
 | | | Slumber | 0.4.0 |
 | | | Leyline | 1.2.0 |
-| | | Hallmark | 1.0.1 |
+| | | Hallmark | 1.1.0 |
 | | | BellOfSilence | 1.2.0 |
 | | | RingSong | 1.2.0 |
 | | | ForgeFire | 1.4.0 |
@@ -80,6 +80,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Hallmark 1.1.0: Auto Export (no MEASURE) and the card look of Bell of Silence (2026-11-17; engine tested offline on synthetic assets, editor not compiled (no JUCE here), not auditioned)
+- **Auto Export** (new parameter, default 6 s; Off, 3, 6, 12 s): the sound is held back for the look-ahead (reported as latency, so a render compensates it) while a running measurement of what has been heard so far sets the gain; a shadow limiter and meter at the input find what the limiter will take from the loudness and raise the gain to close the gap (only up, at most 12 dB). A sound shorter than the look-ahead is known whole before its first sample leaves, so each file of a render sets itself; longer sounds settle as they play. It starts afresh when the transport starts (or jumps back), and after the sound has left the delay plus two seconds of silence. Off keeps the manual MEASURE passes with no delay. New `maxLatencySamples`. `t_hlm.cpp`: four synthetic assets land at the aim (-9.07 against -9.0, -8.29, -6.46 against -6.0) or, when peak-limited, at the Peak; the old manual tests set Auto Off.
+- **Editor rewritten as a Rite**: the black card with the worn gold border; one seal (outer ring the loudness with the floor, Mix Target, aim and -16, inner ring the peak, the verdict and numbers in the middle, stamped when sealed), five dials (Mix Target, Push, Auto Export, Squash Alarm, Peak) and one button (MEASURE, or START AFRESH while Auto is on). Not seen: expect layout fixes.
+- To do: render real assets in REAPER (does the render compensate a 6 s latency at the end of each file? does the transport restart reset it between files?) and tune from notes.
 
 ### More fixes and features from the listening notes, part 2 (2026-11-17; engines tested offline, JUCE code not compiled, not auditioned)
 - **Hollow 1.7.0 (also `SkRoom.h`):** presets glide much faster (delay glide limit 2 % to 10 %, the delay smoothing 20 ms to 6 ms); Wood, Plaster and Water absorb more, mostly in the highs, so they stop ringing like metal (reverb time of a default plaster room 1.4 s to 0.65 s); ten more rooms (Blacksmith Forge, Inn Common Room, Wizard's Study, Great Hall Feast, Wine Cellar, Armoury, Prison Corridor, Sunken Temple, Watchtower Top, Hay Barn). `hollow_test.cpp` passes (its tail-balance cases now use stone walls, since plaster rings less). Masonry uses only the reflectances, so it is unchanged.

@@ -1,41 +1,51 @@
 #pragma once
 
 #include "HallmarkProcessor.h"
-#include "SkCantrip.h"
+#include "SkRite.h"
+#include "SkCard.h"
+#include <array>
 
 //==============================================================================
-// The assay bench: three gauges and a seal.
-//   MM   - Momentary Max, -30 to 0: the pale bar is the output now, the bright tick the
-//          highest it reached in the last pass; white tick = Mix Target, gold = the floor
-//          (never quieter than this), green = where the gain is aiming, red dots = -16.
-//   PEAK - the output's highest sample against the Peak line.
-//   PSR  - peak minus Momentary Max, 0 to 20 LU, the 8 to 15 zone shaded, the Squash Alarm red.
-// The seal at the top right is gold and stamped when the last pass is on standard.
-class HallmarkScene : public sk::cantrip::Scene
+// An old black card with a worn gold border (the look of Bell of Silence). One seal in the middle:
+//   the outer ring   - Momentary Max, -30 to 0: the pale arc is the output now, the bright tick the
+//                      highest it has reached; cream = Mix Target, gold = the floor, green = where the
+//                      gain is aiming, red dot = -16
+//   the inner ring   - the peak against the Peak line (gold)
+//   the middle       - the verdict, the numbers and the PSR; the seal glows gold and is stamped when
+//                      the sound is on standard
+class HallmarkStage : public sk::rite::Stage
 {
 public:
-    explicit HallmarkScene (HallmarkProcessor& p) : Scene (p), typed (p) {}
+    explicit HallmarkStage (HallmarkProcessor& p) : Stage (p), typed (p) {}
+
+    hlm::Dsp::View view {};
+    bool haveView = false;
+
+    void paint (juce::Graphics& g) override { draw (g); }   // no ritual circle: the card is the picture
 
 private:
     void update (float dt) override;
-    void render (sk::cantrip::Pix& px) override;
+    void draw (juce::Graphics& g) override;
 
     HallmarkProcessor& typed;
-    hlm::Dsp::View view {};
-    bool haveView = false;
-    float pulse = 0.0f, liveSmooth = -120.0f;
+    juce::Image card;
+    bool built = false;
+    float liveSm = -120.0f, stamp = 0.0f, pulse = 0.0f, sealSm = 0.0f;
+    int lastVerdict = -1;
 };
 
 //==============================================================================
-class HallmarkEditor : public sk::cantrip::Editor
+class HallmarkEditor : public sk::rite::Editor
 {
 public:
     explicit HallmarkEditor (HallmarkProcessor& p);
 
 private:
     void tick() override;
-    void footer (juce::String& left, juce::String& right) override;
+    void status (juce::String& s) override;
+
     HallmarkProcessor& typed;
-    HallmarkScene scene;
-    int lastArmed = -1;
+    HallmarkStage stage;
+    sk::rite::RiteButton* measureButton = nullptr;
+    int lastShown = -1;
 };
