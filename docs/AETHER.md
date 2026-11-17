@@ -1,18 +1,39 @@
 # Aether - live pitch and formant shifter
 
-Group `alternative`, a Rite (`SkRite.h`). Engine `AetherEngine.h` (plain C++, `aether::Engine`), kit wrapper `AetherDsp.h`.
+Group `alternative`, a Rite (`SkRite.h`). Engine `AetherEngine.h` (plain C++, `aether::Engine`), kit wrapper `AetherDsp.h`. Revenant also runs this engine (Live quality, Spectral mode, Stereo Link off).
 
 ## Why a new engine
-The Gemini draft (AetherShift) had the right ideas (Signalsmith-style tonality limit, true-envelope formants, IPD copy) but did not shift correctly. Research basis: Laroche and Dolson (1999, improved phase vocoder: peak shifting with regions of influence, phase locked to the peak), Signalsmith Stretch's design notes (locally 1:1 maps around partials, tonality limit, copy the inter-channel phase difference from the input), true-envelope cepstral smoothing for formants.
+The Gemini draft (AetherShift) had the right ideas (Signalsmith-style tonality limit, true-envelope formants, IPD copy) but did not shift correctly. Research basis: Laroche and Dolson (1999, improved phase vocoder: peak shifting with regions of influence, phase locked to the peak), Signalsmith Stretch's design notes (locally 1:1 maps around partials, tonality limit, copy the inter-channel phase difference from the input), true-envelope cepstral smoothing for formants, YIN (de Cheveigne and Kawahara 2002) for the pitch tracker, TD-PSOLA (Moulines and Charpentier 1990) for the grain mode.
 
-## Signal flow
-STFT (Hann, 4x overlap; 8x at Ultra) -> peaks in the mid spectrum (Stereo Link) or per channel -> each peak's true frequency from its phase advance -> peak and region move whole bins to the shifted frequency, rotated to continue the matched peak's output phase -> same rotation on L and R -> optional formant gain (input envelope read at the Formant position over the envelope the shift left) -> above Tonality Limit the original spectrum -> inverse FFT, window, overlap-add. A transient (spectral flux jump, set by Transient Focus) resets peak phases to the input's own.
+## Modes
+- **Spectral** (default): STFT (Hann, 4x overlap; 8x at Ultra), analysed zero-phase (frame rotated by N/2, so a partial's main lobe has one phase) -> peaks in the mid spectrum (Stereo Link: L + R, or L - R while the channels are mostly out of phase) or per channel -> each peak's true frequency from its phase advance -> peak and region move by the exact, fractional number of bins: every output bin reads the input at its fractional position (6-point Lagrange, with the interpolator's level loss on a Hann lobe undone from a table) and is rotated to continue the matched peak's output phase; regions that land on each other add (pitch down) -> same rotation on L and R -> optional Body, formant gain, Weight / Punch -> above Tonality Limit the original spectrum -> inverse FFT, window, overlap-add.
+- **Voice**: as Spectral, but while the tracker hears one voiced note (and its harmonics are at least 3 bins apart) the regions are the harmonics n f0 +- f0/2 and each lands on exactly n f0 ratio with its own continuous phase (f0 refined each frame from the strong harmonics' true frequencies). Unvoiced, polyphonic or very low notes (110 Hz at Live) fall back to Spectral frame by frame; phases carry over both ways.
+- **PSOLA**: time domain, for one voice. Analysis marks one tracked period apart, each on the peak of the low-passed waveform (within a sixth of a period); a Hann grain two periods long is cut at the analysis mark nearest each synthesis mark and laid period / ratio apart. Formants stay by nature with Keep Formants (grains read at rate 1); Keep Formants off reads the grains at rate ratio x formant (0.25..4), so formants follow. Gain 1 / sqrt(ratio / max(rate, 1)) keeps the level. Unvoiced sound passes through (grains at their own place, Hann at 50 %: the input exactly). Tonality Limit, Stereo Link, Quality, Body, Weight, Punch and Low Detail do not apply.
+
+## Pitch tracker (Voice, PSOLA, Formant Tracking)
+YIN cumulative-mean-normalised difference on the mid, low-passed at 1.1 kHz (two Butterworth sections) and decimated to about 8 kHz; 75-1000 Hz; threshold 0.15, parabolic refinement, then refined on the full-rate low-passed signal. An estimate every 16 decimated samples (2 ms), for the time one longest period (13 ms) back. Confidence gate: voiced only below a dip of 0.25 and above -66 dBFS. Octave protection: an octave jump against the last voiced estimate is taken only if the dip at the old period is worse by more than 0.12. Only runs when a mode or Formant Tracking needs it.
 
 ## Parameters
-Pitch (+-24 st), Fine (+-100 ct), Formant (+-12 st), Keep Formants, Tonality Limit, Transient Focus, Stereo Link, Quality (Live 1024 / Balanced 2048 / Ultra 4096 samples of latency, 21 / 43 / 85 ms at 48 kHz), Mix (dry is delayed to line up), Output.
+Pitch (+-24 st), Fine (+-100 ct), Formant (+-12 st), Keep Formants, Tonality Limit, Transient Focus, Stereo Link, Quality, Mix (dry is delayed to line up), Output, Weight, Punch, then (1.2.0, at the end of the table):
+- **Mode**: Spectral (default) / Voice / PSOLA.
+- **Body** 0-100 % (default 0): between the partials (outside +-2 bins of each shifted peak) the residual (the input with each partial's modelled Hann lobe, main lobe and first sidelobes, taken out) read at the stretched position bin / ratio, gain 1.5 (set on a synthetic voice with noise at -30 dB), equal-power blend with what the regions left there. Off on hit frames.
+- **Formant Tracking** off / on (default off): the cepstral lifter follows the tracked pitch (0.5 sr / f0, between sr / 1200 and sr / 160; sr / 220 without it), the envelope rests on a running maximum one harmonic spacing wide (so it cannot follow single harmonics), the formant gain may reach +-30 dB (+-20 dB without it) and is smoothed per bin over frames (0.5). The envelope is built from the input magnitude.
+- **Low Detail** off / on (default off): a second STFT twice as long (same overlap) shifts every partial whose input frequency is below 1 kHz; the first one shifts the rest and carries the band above the Tonality Limit. Each partial belongs to one STFT, so their phases cannot fight; a partial gliding across 1 kHz switches over in one frame.
+
+## Latency (reported to the host; dry path delayed to match)
+| Mode | Live | Balanced | Ultra |
+|---|---|---|---|
+| Spectral, Voice | 1024 (21 ms) | 2048 (43 ms) | 4096 (85 ms) |
+| Spectral, Voice + Low Detail | 2048 (43 ms) | 4096 (85 ms) | 8192 (171 ms) |
+| PSOLA (any Quality) | 1608 (33.5 ms) | | |
+
+Samples at 48 kHz; 88.2 kHz and up double the frame sizes (same milliseconds); PSOLA is 2.5 longest periods (75 Hz) + 8 samples at any rate. `Engine::kMaxN` = 16384 is the most it can be (`maxLatencySamples`). Changing Mode between PSOLA and the others, Quality or Low Detail resets the engine and the latency.
 
 ## Notes
-- 0 st and 0 formant is the input delayed exactly. Pitch and formant changes glide over a few frames.
-- Partials closer than about two bins merge (50 Hz at Balanced): use Ultra for low, close chords.
+- 0 st and 0 formant is the input delayed exactly, bit for bit, in every mode: while no shifted frame or grain reaches a sample, the output is the delayed input itself. Pitch and formant changes glide over a few frames.
+- Transients: a hit frame (spectral flux jump, Transient Focus) resets peak phases to the input's own and turns each region by -2 pi delta tau / N, where tau is the hit's delay from the frame centre (from the phase slope across bins) and delta the region's shift, so the hit stays at its own time.
+- Peak picking: a local maximum is kept unless something 2-4 bins away is 28 dB louder (Hann sidelobes are -31 dB), so weak harmonics next to loud ones stay. No peaks are searched above the Tonality Limit.
+- Partials closer than about two bins merge (50 Hz at Balanced): use Ultra or Low Detail for low, close chords.
 - Keep Formants on a pure tone or a chord attenuates it (the input envelope there is low): use it for voices; leave it off for music.
-- Tests: `plugins/alternative/Aether/tests/`.
+- Fixed in 1.2.0: the kit wrapper never passed Weight and Punch to the engine (1.1.0 pitched down without them).
+- Tests: `plugins/alternative/Aether/tests/` (`t_aether.cpp` checks, `t_quality.cpp` metrics and before/after, `-DOLD_API` against a 1.1.0 engine copy, `t_presets.cpp`). All synthetic: none of them can say a real voice sounds better.
