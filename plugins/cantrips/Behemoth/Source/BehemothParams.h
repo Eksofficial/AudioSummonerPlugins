@@ -30,7 +30,7 @@ namespace bhm
         sk::cont   ("fold",    "Low Fold",   0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::cont   ("gate",    "Gate",       -80.0f, -30.0f, 1.0f, -60.0f, 0, "dB"),
         sk::cont   ("phase",   "Phase",      0.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
-        sk::cont   ("lock",    "Level Lock", 0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
+        sk::cont   ("levelLock", "Level Lock", 0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::toggle ("subOnly", "Weight Only", false),
         sk::cont   ("output",  "Output",     -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling", "Ceiling",    -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),

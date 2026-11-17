@@ -324,7 +324,7 @@ BonecrawlEditor::BonecrawlEditor (BonecrawlProcessor& p)
                    "equip. Your five pieces of gear ARE the effect on your track: weapons drive and crush, rings echo, amulets reverberate, boots "
                    "widen, helms muffle. Rarer gear sounds stronger and makes you stronger. When no monster is in the room you can rest at camp: "
                    "the fire heals you, the merchant sells potions, the chest gambles for gear and the anvil upgrades a piece. Your sound only "
-                   "changes when you equip something. The run is saved with your project." }),
+                   "changes when you equip something. The run is saved with your project.", true }),
       typed (p), dungeon (p, *this)
 {
     setScene (dungeon);

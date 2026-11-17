@@ -29,7 +29,7 @@ namespace aet
         sk::cont ("pitch",    "Pitch",            -24.0f, 24.0f, 0.01f, 0.0f, 2, "st"),
         sk::cont ("fine",     "Fine",            -100.0f, 100.0f, 0.1f, 0.0f, 1, "ct"),
         sk::cont ("formant",  "Formant",          -12.0f, 12.0f, 0.01f, 0.0f, 2, "st"),
-        sk::toggle ("lock",   "Keep Formants", false),
+        sk::toggle ("keepFormants", "Keep Formants", false),
         sk::cont ("tonal",    "Tonality Limit",   1000.0f, 20000.0f, 10.0f, 8000.0f, 0, "Hz", 6000.0f),
         sk::cont ("trans",    "Transient Focus",  0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::toggle ("link",   "Stereo Link", true),

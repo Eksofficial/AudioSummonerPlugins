@@ -369,7 +369,7 @@ namespace sk::cantrip
             const auto& in = proc.info (index);
             const float v = proc.getParam (index);
             drawText (g, name.toUpperCase(), 0, 4, 2, hover ? P.ink : P.dim);
-            const int bx = labelW, bw = getWidth() - labelW;
+            const int bx = juce::jmax (labelW, 2), bw = getWidth() - bx;   // (a bar without a label keeps its left border inside the component)
             if (in.kind == 2)
             {
                 const auto s = juce::String ("<  ") + skc::formatValue (in, v).toUpperCase() + "  >";
@@ -426,8 +426,8 @@ namespace sk::cantrip
         {
             if (! dragging) return;
             auto* prm = proc.state->getParameter (proc.info (index).id);
-            const int barW = getWidth() - labelW - 52;
-            prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (float) (e.x - labelW) / (float) juce::jmax (1, barW)));
+            const int barW = getWidth() - juce::jmax (labelW, 2) - 52;
+            prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (float) (e.x - juce::jmax (labelW, 2)) / (float) juce::jmax (1, barW)));
             repaint();
         }
         void mouseUp (const juce::MouseEvent&) override

@@ -484,6 +484,7 @@ namespace ffr
             aLen = std::max (1.0, v[pAtkLen] * 0.001 * sr);
             pLen = std::max (1.0, v[pPumpLen] * 0.001 * sr);
             tOut = sk::dbToLin (v[pOutput]);
+            solo = clampi ((int) std::lround (v[pSolo]), 0, 6);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
             const double x1 = v[pXLow], x2 = std::max ((double) v[pXHigh], x1 * 1.5);
@@ -557,6 +558,7 @@ namespace ffr
             dl[(size_t) wp] = inL; dr[(size_t) wp] = inR;
             if (++wp >= la) wp = 0;
 
+            const int sol = stemMode ? 0 : solo;   // (the stem export always renders every part)
             // layers, each through its slot
             const double w[3] = { wA, wP, wS };
             double yl = 0.0, yr = 0.0;
@@ -564,14 +566,16 @@ namespace ffr
             {
                 double ol, orr; slotProcess (s, xl * w[s], xr * w[s], ol, orr);
                 stemV[(size_t) s] = { ol, orr };
+                if (sol >= 1 && sol <= 3 && s != sol - 1) continue;   // Solo: the other layers are not heard
                 yl += ol; yr += orr;
             }
 
             // bands, each through its slot (while they are all neutral the split is skipped)
-            const bool doBands = bandsActive || stemMode;
+            const bool soloBand = sol >= 4;
+            const bool doBands = bandsActive || stemMode || soloBand;
             bw += ((doBands ? 1.0 : 0.0) - bw) * (1.0 - cBw);
             if (! doBands && bw < 1.0e-9) bw = 0.0;
-            if (stemMode) bw = 1.0;
+            if (stemMode || soloBand) bw = 1.0;
             double zl = yl, zr = yr;
             double byl, byr; bypassDly.process (yl, yr, byl, byr);
             if (bw > 0.0 || doBands)
@@ -583,6 +587,7 @@ namespace ffr
                 {
                     double ol, orr; slotProcess (sLow + b, bl[b], br[b], ol, orr);
                     stemV[(size_t) (3 + b)] = { ol, orr };
+                    if (soloBand && 3 + b != sol - 1) continue;   // Solo: the other bands are not heard
                     sl2 += ol; sr2 += orr;
                 }
                 zl = (1.0 - bw) * byl + bw * sl2; zr = (1.0 - bw) * byr + bw * sr2;
@@ -655,7 +660,7 @@ namespace ffr
         double strength = 0.0, thLo = 2.05, sense = 0.7, aLen = 384.0, pLen = 2880.0, wA = 0.0, wP = 0.0, wS = 1.0, cW = 0.99;
         int hitCount = 0, seenHits = 0; double hitStr = 0.0, levelV = 0.0;
         std::array<std::array<std::array<sk::Biquad, 2>, 2>, 6> xo;   // [filter][channel][stage]: LR4 low and high at the low crossover, then at the high crossover, then the low band's all-pass pair
-        bool bandsActive = false, stemMode = false; double bw = 0.0, cBw = 0.999;
+        int solo = 0; bool bandsActive = false, stemMode = false; double bw = 0.0, cBw = 0.999;
         std::array<Modal, kSlots> modal;
         std::array<Sat, kSlots> sat;
         std::array<Squash, kSlots> sq;

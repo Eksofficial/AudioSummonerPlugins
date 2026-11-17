@@ -45,7 +45,7 @@ namespace
         "Hush is how deep the silence is. Wearer is how readily a sound counts as sharp. Radius is how far down the spectrum it reaches: only the sharp highs, or the thuds under them too. "
         "Muffle leaves a dull felted remnant of what was taken, instead of dead air. Steady sound (pads, ambience, a held note) is not touched.\n\n"
         "The bell: SILENCE (or double-click the card, or automate it) rings the bell and closes the silence over everything, not only the sharp sounds, over Close Time. "
-        "Switch it off and it opens again with a softer toll. Bell is the toll's level, Toll its pitch. Click the bell to ring it by hand.\n\n"
+        "Switch it off and it opens again with a softer toll. Bell is the toll's level, Toll its pitch. Click the bell to do the same as Silence.\n\n"
         "On the card: rings of sound come in from the dark; the ones that are being swallowed are pulled into the bell and go dark.";
 }
 
@@ -165,9 +165,9 @@ void BellOfSilenceStage::build()
 
 void BellOfSilenceStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
 {
-    // the bell itself: click it to ring it
+    // the bell itself: click it to ring it, which is the same as the Silence button
     if (p.x > kArtX + 20.0f && p.x < kArtX + 150.0f && p.y > kArtY + 110.0f && p.y < kArtY + 252.0f)
-        typed.sendCommand (0);
+        setParam (pSilence, param (pSilence) < 0.5f ? 1.0f : 0.0f);
 }
 
 void BellOfSilenceStage::stageDouble (juce::Point<float> p)
@@ -280,8 +280,7 @@ BellOfSilenceEditor::BellOfSilenceEditor (BellOfSilenceProcessor& p)
     for (int i = 0; i < 8; ++i) nodes8[(size_t) i] = node (dials[i].param, dials[i].label, 45.0f * (float) i);
 
     silenceButton = button ("SILENCE", [this] { toggleSilence(); });
-    silenceButton->setTooltip ("Ring the bell: the silence closes over everything, and press again to open it (double-click the card too).");
-    button ("TOLL", [this] { typed.sendCommand (0); })->setTooltip ("Strike the bell once (you can click it too).");
+    silenceButton->setTooltip ("Ring the bell: the silence closes over everything, and press again to open it (click the bell or double-click the card too).");
 
     setting (pSilence, "Silence");
     setting (pOutput, "Output");

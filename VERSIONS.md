@@ -34,7 +34,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Haunt | 1.4.1 | Portal | 1.13.0 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
 | Hearth | 1.5.1 | Mimic | 1.10.0 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.10.0 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.10.1 |
 | | | ItsComing | 1.4.1 |
 | | | GoblinGate | 1.7.0 |
 | | | Bramble | 1.4.0 |
@@ -48,7 +48,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ouroboros | 1.9.0 |
 | | | Farcall | 2.2.0 |
 | | | Penrose | 1.6.0 |
-| | | Changeling | 1.7.0 |
+| | | Changeling | 1.8.0 |
 | | | Wayfarer | 1.5.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,30 +56,40 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.6.0 |
 | | | Undercroft | 1.7.0 |
 | | | Conflux | 1.15.0 |
-| | | Vessel | 1.7.0 |
+| | | Vessel | 1.8.0 |
 | | | Exorcist | 1.2.0 |
 | | | Herald | 1.1.0 |
 | | | Coven | 1.3.0 |
 | | | Masquerade | 1.4.0 |
-| | | Aether | 1.4.0 |
+| | | Aether | 1.4.1 |
 | | | Reaver | 1.3.0 |
-| | | Revenant | 1.5.0 |
+| | | Revenant | 1.5.1 |
 | | | Slumber | 0.4.0 |
 | | | Leyline | 1.2.0 |
 | | | Hallmark | 1.0.1 |
-| | | BellOfSilence | 1.1.0 |
+| | | BellOfSilence | 1.2.0 |
 | | | RingSong | 1.2.0 |
-| | | ForgeFire | 1.3.0 |
+| | | ForgeFire | 1.4.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.3.0 | Behemoth | 1.10.0 |
+| DownmixCheck | 1.3.0 | Behemoth | 1.10.1 |
 | Loudmark | 1.5.0 | | |
 | Apothecary | 1.2.0 | | |
 | Masonry | 1.9.0 | | |
 | Hollow | 1.6.0 | | |
-| Pan71 | 1.4.0 | Sieve | 1.8.0 |
+| Pan71 | 1.4.0 | Sieve | 1.8.1 |
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Fixes and features after the first listening notes (2026-11-17; engines tested offline, JUCE code not compiled, not auditioned)
+- **Aether 1.4.1, Behemoth 1.10.1:** a parameter id clash. The kit already owns the id `lock` (Lock Randomness), and Aether's Keep Formants and Behemoth's Level Lock used it too, so clicking Keep Formants flipped the kit's lock and froze pitch and formant until a reload. Renamed to `keepFormants` and `levelLock` (saved sessions of these two lose that one setting).
+- **Bell of Silence 1.2.0:** the Toll button is gone; clicking the bell now does the same as Silence. Five more presets (16 in all). The title now shrinks to clear the preset chip (kit, `SkRite.h`: every Rite with a long title).
+- **Bonecrawl 1.10.1:** the CANTRIP ribbon sits beside "AUDIO SUMMONER" so it no longer runs into the preset name.
+- **Revenant 1.5.1:** the bottom row no longer overlaps the drag chip (the kit now narrows the buttons when there is no room; Mode and Swell Only moved to the settings drawer as buttons; the chip reads DRAG THE RENDER) and the centre text clears the time marker.
+- **Sieve 1.8.1:** the Heat bar under the big button had no left border (kit `SkCantrip.h`: a bar without a label keeps its border inside).
+- **Vessel 1.8.0:** Storm now adds as well as removes: a rising tide everywhere and a pour into whatever stands out, and it eases a negative Amount instead of deepening it. Offline: the 127 old level failures of `t_vsl.cpp` are unchanged; the boost cap still holds (25.9 dB).
+- **Changeling 1.8.0:** ten more presets for creatures and vocals (Growl Variations, Monster Roars, Creature Snarls, Hiss and Screech, Zombie Moans, Pain Grunts, Efforts and Breaths, Crowd Shouts, Laugh and Giggle, Vocal Chops).
+- **Forge-fire 1.4.0:** Solo Part (the SOLO button solos the part you are looking at, after its effect, and follows NEXT PART; the stem export ignores it) and 20 more presets (70 in all).
 
 ### Licensing: 35 plugins become paid products (2026-11-17; offline keys, not built or tested with JUCE)
 Every plugin below bumps MINOR and gets its own licence product id (`SkLicense.h`; `tools/keygen.py` knows the names), so a key for one plugin unlocks only that plugin (an `everything` key unlocks all; the `bundle` key still covers Beastiary..Hearth). Unlicensed copies work fully but go silent for 5 s in every 50 s, with an "enter key" button. Kit plugins: `Traits::product`. Non-kit plugins (Apothecary, Hollow, Masonry, Matterize, Pan71) use the new `sk::lic::Gate` in `SkLicense.h` (`processBlock` now calls `processInner`, then the gate) and an ENTER LICENSE KEY button beside undo/redo (position not seen). Prices (CAD): Aether 25, Apothecary 30, Beastiary 35, Castbound 20, Changeling 5, Conflux 40, Coven 40, Exorcist 25, Farcall 10, Forge-fire 15, Goblin Gate 5, Grindstone 10, Hollow 40, Leyline 10, Lich 40, Liturgy 20, Loot 10, Masonry 35, Masquerade 30, Matterize 20, Mimic 5, ONO 5, Ouroboros 10, Pan71 20, Penrose 5, Reaver 10, Revenant 10, Ring-song 10, Sieve 10, Sir Longbody 5, Slumber 15, Tongues 5, Undercroft 5, Upmix 15, Vessel 10. Free: Behemoth, Bell of Silence, Bonecrawl, Bramble, Congregation, Corruption, DownmixCheck, Gauntlet, Gnomicide, Loudmark. Leviathan (10) is retired, so it has no key.
