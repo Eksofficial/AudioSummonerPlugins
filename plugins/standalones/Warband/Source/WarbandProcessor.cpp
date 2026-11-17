@@ -76,7 +76,10 @@ bool WarbandAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) 
                     || out == juce::AudioChannelSet::create7point1();
     const bool inOk = in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo()
                    || in == juce::AudioChannelSet::create5point1() || in == juce::AudioChannelSet::create7point1();
-    return outOk && inOk;
+    // quad (L R Ls Rs), 5.0 and an LFE-only track: input = output, placed by channel type (never read as L R C LFE)
+    juce::AudioChannelSet lfeOnly; lfeOnly.addChannel (juce::AudioChannelSet::LFE);
+    const bool extra = in == out && (in == juce::AudioChannelSet::quadraphonic() || in == juce::AudioChannelSet::create5point0() || in == lfeOnly);
+    return extra || (outOk && inOk);
 }
 
 const juce::String WarbandAudioProcessor::getProgramName (int index)
@@ -119,6 +122,9 @@ void WarbandAudioProcessor::updateLayout()
     layoutInCh  = getTotalNumInputChannels();
     for (auto& k : outInternal) k = -1;
     using CS = juce::AudioChannelSet;
+    layoutSurround = outSet.size() >= 4 && outSet.size() <= 5;
+    layoutFoldC = layoutSurround && outSet.getChannelIndexForType (CS::centre) < 0;
+    layoutMonoSum = outSet.size() == 1;
     const CS::ChannelType types[sk::MaxOut] = { CS::left, CS::right, CS::centre, CS::LFE,
                                                outSet.size() >= 8 ? CS::leftSurroundSide : CS::leftSurround,
                                                outSet.size() >= 8 ? CS::rightSurroundSide : CS::rightSurround,
@@ -162,7 +168,7 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
 
     const int n = buffer.getNumSamples();
     const int inCh = getTotalNumInputChannels();
-    if (n < 1 || buffer.getNumChannels() < 2)
+    if (n < 1 || buffer.getNumChannels() < 1)
         return;
 
     if (const auto s = pendingSeed.exchange (0u); s != 0u)
@@ -184,7 +190,7 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     const int outCh = juce::jmin (layoutOutCh, buffer.getNumChannels(), sk::MaxOut);
     sk::OutMode mode = sk::OutMode::stereo;
     if (outCh >= 8) mode = sk::OutMode::surround71;
-    else if (outCh >= 6) mode = sk::OutMode::surround51;
+    else if (outCh >= 6 || layoutSurround) mode = sk::OutMode::surround51;   // quad and 5.0 render as 5.1
     else if (raw[(size_t) wb::pHeadphones]->load() > 0.5f) mode = sk::OutMode::binaural;
     outputMode.store ((int) mode);
     dsp.setOutput (mode, raw[(size_t) wb::pLfe]->load() / 100.0, raw[(size_t) wb::pWrap]->load() / 100.0);
@@ -229,7 +235,9 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
             dryDelay[(size_t) (sk::MaxOut * dryPos + c)] = d;
             const float dd = dryDelay[(size_t) (sk::MaxOut * ((dryPos + 1) % dn) + c)];
             const int k = outInternal[c];
-            const float wet = k >= 0 ? (float) out[k] * ng : 0.0f;
+            float wet = k >= 0 ? (float) out[k] * ng : 0.0f;
+            if (layoutFoldC && (c == 0 || c == 1)) wet += (float) (0.70710678 * out[2]) * ng;   // quad has no centre
+            else if (layoutMonoSum && c == 0) wet = (float) (0.5 * (out[0] + out[1])) * ng;       // LFE only: one channel
             ch[c][i] = dd + (wet - dd) * w;
             pkIn = juce::jmax (pkIn, std::abs (d));
             pkOut = juce::jmax (pkOut, std::abs (ch[c][i]));

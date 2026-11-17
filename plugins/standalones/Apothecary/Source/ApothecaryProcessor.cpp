@@ -61,12 +61,19 @@ ApothecaryAudioProcessor::~ApothecaryAudioProcessor()
     for (auto* id : { "spec", "target", "ceiling", "maxLra", "specLfeCeil" }) apvts.removeParameterListener (id, this);
 }
 
+// an LFE-only track (one channel, the LFE): measured as one channel
+static bool isLfeOnly (const juce::AudioChannelSet& s)
+{
+    return s.size() == 1 && s.getTypeOfChannel (0) == juce::AudioChannelSet::LFE;
+}
+
 bool ApothecaryAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto& in = layouts.getMainInputChannelSet();
     if (in != layouts.getMainOutputChannelSet()) return false;
     return in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo()
-        || in == juce::AudioChannelSet::create5point1() || in == juce::AudioChannelSet::create7point1();
+        || in == juce::AudioChannelSet::create5point1() || in == juce::AudioChannelSet::create7point1()
+        || in == juce::AudioChannelSet::quadraphonic() || in == juce::AudioChannelSet::create5point0() || isLfeOnly (in);
 }
 
 // Engine order L R C LFE Ls Rs (Lsr Rsr); look each slot up by channel type (as Loudmark).
@@ -75,6 +82,16 @@ void ApothecaryAudioProcessor::buildChannelMap (const juce::AudioChannelSet& set
     using CT = juce::AudioChannelSet;
     for (int i = 0; i < kMaxCh; ++i) chanMap[i] = i;
     const int n = set.size();
+    padded = false;
+    for (int i = 0; i < kMaxCh; ++i) chanMap[i] = i;
+    if (n == 4 || n == 5)
+    {
+        // quad (L R Ls Rs) and 5.0 (L R C Ls Rs) are 5.1 with the empty slots empty: the engine's weights and roles stay right
+        const CT::ChannelType want[6] = { CT::left, CT::right, CT::centre, CT::LFE, CT::leftSurround, CT::rightSurround };
+        for (int sl = 0; sl < 6; ++sl) { const int idx = set.getChannelIndexForType (want[sl]); chanMap[sl] = idx >= 0 && idx < n ? idx : -1; }
+        padded = true;
+        return;
+    }
     if (n != 6 && n != 8) return;
     const bool eight = (n == 8);
     const CT::ChannelType sideL = CT::leftSurroundSide, sideR = CT::rightSurroundSide;
@@ -97,8 +114,10 @@ void ApothecaryAudioProcessor::buildChannelMap (const juce::AudioChannelSet& set
 void ApothecaryAudioProcessor::prepareToPlay (double sampleRate, int)
 {
     const auto set = getBus (true, 0) != nullptr ? getBus (true, 0)->getCurrentLayout() : juce::AudioChannelSet::stereo();
-    engineCh = juce::jlimit (1, kMaxCh, set.size());
+    hostCh = set.size();
+    engineCh = juce::jlimit (1, kMaxCh, (hostCh == 4 || hostCh == 5) ? 6 : hostCh);
     buildChannelMap (set);
+    scratch.assign (8192, 0.0f);
     float v[kNumParams]; currentValues (v);
     engine.setParams (v);
     engine.prepare (sampleRate, engineCh);
@@ -115,14 +134,33 @@ void ApothecaryAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
 {
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
-    if (n <= 0 || buffer.getNumChannels() < engineCh) return;
+    if (n <= 0 || buffer.getNumChannels() < hostCh) return;
     float v[kNumParams];
     currentValues (v);
     if (hostBypassed.exchange (false)) v[pBypass] = 1.0f;
     engine.setParams (v);
     float* ptrs[kMaxCh];
-    for (int s = 0; s < engineCh; ++s) ptrs[s] = buffer.getWritePointer (chanMap[s]);
-    engine.process (ptrs, n);
+    if (! padded)
+    {
+        for (int s = 0; s < engineCh; ++s) ptrs[s] = buffer.getWritePointer (chanMap[s]);
+        engine.process (ptrs, n);
+    }
+    else
+    {
+        // quad / 5.0: the empty slots of the 5.1 the engine works on get silence, in chunks that fit the scratch
+        const int chunk = (int) scratch.size() / 2;
+        for (int off = 0; off < n; off += chunk)
+        {
+            const int len = std::min (chunk, n - off);
+            int empty = 0;
+            for (int s = 0; s < engineCh; ++s)
+            {
+                if (chanMap[s] >= 0) ptrs[s] = buffer.getWritePointer (chanMap[s]) + off;
+                else { float* z = scratch.data() + (size_t) (empty++) * (size_t) chunk; std::fill (z, z + len, 0.0f); ptrs[s] = z; }
+            }
+            engine.process (ptrs, len);
+        }
+    }
 }
 
 // Message thread, 10 Hz: newest analysis, verdict, and (when on) one AUTO step every 6 s.

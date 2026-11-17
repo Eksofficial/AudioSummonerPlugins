@@ -112,6 +112,7 @@ private:
     int outInternal[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
     double inFoldL[sk::MaxOut] = { 1.0 }, inFoldR[sk::MaxOut] = { 0.0, 1.0 };
     int layoutOutCh = 2, layoutInCh = 2;
+    bool layoutSurround = false, layoutFoldC = false, layoutMonoSum = false;   // quad / 5.0 render as 5.1; quad folds the centre; LFE only is mono
 
     // bypass path: dry delayed by the limiter look-ahead
     std::vector<float> dryDelay;

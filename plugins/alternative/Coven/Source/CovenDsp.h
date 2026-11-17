@@ -16,6 +16,7 @@
 // 21.3 ms at 48 kHz, 23.2 ms at 44.1 kHz), decision lag kLag = 8 frames (2048 samples).
 
 #include "SkSpatial.h"
+#include "SkLayout.h"
 #include "CovenAnalysis.h"
 #include "CovenLink.h"
 #include <algorithm>
@@ -118,6 +119,7 @@ namespace cov
             else if (c == cmdClearCapture) { cap.state.store (capIdle); cap.n = 0; }
         }
         void setPlayhead (long long samplePos, bool valid) { st().playhead (samplePos, valid); }
+        void setLayoutMask (int mask) { st().lay.set (mask); }   // the kit says which slots the host has (quad = L R Ls Rs)
         void sidechain (const double* sc, int numSc) { st().sidechainIn (sc, numSc); }
         void setParams (const float* v) { st().params (v); }
 
@@ -193,6 +195,7 @@ namespace cov
             int F = 256, Fsh = 8, LAT = 1024, D = 16, M = 30, maxShift = 480, dlSize = 4096, dlMask = 4095;
             sk::OutMode outMode = sk::OutMode::stereo;
             int nch = 2;
+            sk::Layout lay;
 
             // parameters
             int role = rCustom, group = 1, linkMode = linkAuto, scHolds = 0, speed = 1, lowEnd = mOff, alignMode = mOff, polMode = mOff;
@@ -498,11 +501,11 @@ namespace cov
             //------------------------------------------------------------------
             inline void tick (const double* in, int numIn, double* out)
             {
-                const int want = numIn <= 1 ? 1 : (numIn <= 2 ? 2 : (numIn <= 6 ? 6 : 8));
+                const int want = lay.channelsFor (numIn);
                 if (want != nch) { nch = want; for (int c = 0; c < MaxCh; ++c) { for (auto& s : bellSt[c]) s.reset(); hpSt1[c].reset(); hpSt2[c].reset(); } resetShape(); }
                 double m = 0;
                 for (int c = 0; c < nch; ++c) m += in[c];
-                m /= nch;
+                m /= lay.count;
                 frameBuf[(size_t) idx] = (float) m;
 
                 // delay line: LAT + shift (negative shift = earlier)

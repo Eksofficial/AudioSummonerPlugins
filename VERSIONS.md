@@ -25,61 +25,71 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.2 | Gauntlet | 1.11.0 |
-| Upmix71 | 1.4.3 | Castbound | 1.9.3 |
+| QuickSolo71 | 1.3.2 | Gauntlet | 1.12.0 |
+| Upmix71 | 1.4.3 | Castbound | 1.10.0 |
 | Matterize | 1.3.3 | Leviathan | 1.9.3 |
-| Warband | 1.6.3 | Loot | 1.8.1 |
-| Beastiary | 1.10.0 | Lich | 1.14.0 |
-| Siegecraft | 1.15.0 | | |
-| Haunt | 1.4.1 | Portal | 1.12.0 |
-| Incant | 1.3.1 | Gnomicide | 1.6.4 |
-| Hearth | 1.5.1 | Mimic | 1.8.3 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.9.3 |
+| Warband | 1.7.0 | Loot | 1.9.0 |
+| Beastiary | 1.11.0 | Lich | 1.15.0 |
+| Siegecraft | 1.16.0 | | |
+| Haunt | 1.4.1 | Portal | 1.13.0 |
+| Incant | 1.3.1 | Gnomicide | 1.7.0 |
+| Hearth | 1.5.1 | Mimic | 1.9.0 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.10.0 |
 | | | ItsComing | 1.4.1 |
-| | | GoblinGate | 1.5.4 |
-| | | Bramble | 1.3.3 |
+| | | GoblinGate | 1.6.0 |
+| | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
-| | | SirLongbody | 1.6.0 |
-| Legion | 2.9.0 | Corruption | 1.6.3 |
-| Inferno | 1.6.0 | Congregation | 1.7.3 |
-| Liturgy | 1.6.2 | Ono | 1.5.3 |
-| Harbinger | 1.13.1 | Grindstone | 1.5.3 |
-| | | Tongues | 1.5.4 |
-| | | Ouroboros | 1.7.1 |
-| | | Farcall | 2.0.0 |
-| | | Penrose | 1.4.3 |
-| | | Changeling | 1.5.3 |
-| | | Wayfarer | 1.4.1 |
+| | | SirLongbody | 1.7.0 |
+| Legion | 2.10.0 | Corruption | 1.7.0 |
+| Inferno | 1.6.0 | Congregation | 1.8.0 |
+| Liturgy | 1.7.0 | Ono | 1.6.0 |
+| Harbinger | 1.14.0 | Grindstone | 1.6.0 |
+| | | Tongues | 1.6.0 |
+| | | Ouroboros | 1.8.0 |
+| | | Farcall | 2.1.0 |
+| | | Penrose | 1.5.0 |
+| | | Changeling | 1.6.0 |
+| | | Wayfarer | 1.5.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.7.1 |
-| | | Plate | 1.5.3 |
-| | | Undercroft | 1.5.1 |
-| | | Conflux | 1.13.0 |
-| | | Vessel | 1.5.1 |
-| | | Exorcist | 1.0.0 |
-| | | Herald | 1.0.0 |
-| | | Coven | 1.1.0 |
-| | | Masquerade | 1.2.1 |
-| | | Aether | 1.2.0 |
-| | | Reaver | 1.1.0 |
-| | | Revenant | 1.3.0 |
-| | | Slumber | 0.2.0 |
-| | | Leyline | 1.0.0 |
+| | | Quarrel | 1.8.0 |
+| | | Plate | 1.6.0 |
+| | | Undercroft | 1.6.0 |
+| | | Conflux | 1.14.0 |
+| | | Vessel | 1.6.0 |
+| | | Exorcist | 1.1.0 |
+| | | Herald | 1.1.0 |
+| | | Coven | 1.2.0 |
+| | | Masquerade | 1.3.0 |
+| | | Aether | 1.3.0 |
+| | | Reaver | 1.2.0 |
+| | | Revenant | 1.4.0 |
+| | | Slumber | 0.3.0 |
+| | | Leyline | 1.1.0 |
 | | | Hallmark | 1.0.1 |
-| | | BellOfSilence | 1.0.1 |
-| | | RingSong | 1.0.1 |
-| | | ForgeFire | 1.1.0 |
+| | | BellOfSilence | 1.1.0 |
+| | | RingSong | 1.1.0 |
+| | | ForgeFire | 1.2.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
-| Loudmark | 1.4.0 | | |
-| Apothecary | 1.0.0 | | |
-| Masonry | 1.7.1 | | |
-| Hollow | 1.4.1 | | |
-| Pan71 | 1.2.4 | Sieve | 1.6.3 |
+| DownmixCheck | 1.3.0 | Behemoth | 1.10.0 |
+| Loudmark | 1.5.0 | | |
+| Apothecary | 1.1.0 | | |
+| Masonry | 1.8.0 | | |
+| Hollow | 1.5.0 | | |
+| Pan71 | 1.3.0 | Sieve | 1.7.0 |
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Channel layouts: quad, 5.0 and LFE-only, in every plugin that takes a bus (2026-11-17; engines tested offline, JUCE code not compiled (no JUCE here))
+A 4-channel track is usually quad (L R Ls Rs), but the kit refused it, so a host routed it into a 5.1 plugin and it was read as L R C LFE (the 4th channel dropped as an LFE, a centre invented). Layouts are now placed by channel type. Supported: LFE only, mono, stereo, quad, 5.0, 5.1, 7.1. Every plugin below bumps MINOR; mono, stereo, 5.1 and 7.1 behave as before.
+- **Kit** (`SkProcessor.h`, all kit plugins except the instrument Conjure): quad, 5.0 and an LFE-only track are accepted with input = output. Engines render them as 5.1: quad folds the centre into L and R and drops the LFE, 5.0 drops the LFE, an LFE-only track is a mono track (output = the L R mix). Engines with `processMulti` get quad and 5.0 as 5.1 with the empty slots empty, and, if they have `setLayoutMask (mask)`, which slots exist (new `SkLayout.h`: `sk::Layout`). One-channel buffers are processed. Hallmark keeps its own exact `kAllLayouts` path.
+- **Exorcist, Herald, Masquerade, Coven** (per-channel engines, `setLayoutMask`): detectors average over the channels that exist (the empty centre and LFE of a quad no longer dilute them), Herald and Masquerade lead with the centre only when there is one (quad uses the mean) and Masquerade's take goes to the front pair in a quad. Fix: Herald read past its two K-weighting filters when it had more than two channels and no centre (a quad crashed it). Test: `plugins/alternative/layouts_test.cpp` (all six layouts: every present slot has signal, absent slots are silent, a quad is processed like a stereo pair).
+- **Loudmark, Apothecary**: quad and 5.0 are 5.1 with the empty slots silent (LFE weight 0, surrounds x1.41 stay right), LFE-only is one channel.
+- **Warband**: same layout rules as the kit (it has its own copy of the processor).
+- **Masonry, Hollow, Pan71**: a quad output (`SkOutStage.h`: centre folded into L R, no LFE, sides and rears share the surrounds). Test: `outstage_test.cpp`.
+- **Not changed, by design**: Matterize (mono and stereo), Upmix71 (any input, uses its first two channels; outputs 7.1, 5.1 or stereo), DownmixCheck and QuickSolo71 (7.1 tools), Conjure (instrument).
+- **Still true for the stereo effects** (Leyline, Sieve, Behemoth, Corruption and so on): they process a stereo fold of the input and write the front pair, as they always did on 5.1 and 7.1; the other channels are silent. A quad or 5.0 track goes through the same way.
 
 ### Hallmark 1.0.1: the host's real layouts (2026-11-17; engine tested offline, kit code not compiled (no JUCE here))
 - Channels are placed by type, not by position: **LFE only, mono, stereo, quad (L R Ls Rs), 5.0, 5.1 and 7.1** (input = output). A quad track was read as L R C LFE (its 4th channel dropped from the loudness and the centre invented); now Ls Rs count at x1.41, an LFE-only track is measured as it is, and with other channels the LFE is left out of the loudness. Output goes only to the slots the layout has.

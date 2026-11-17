@@ -69,7 +69,9 @@ private:
     std::atomic<float>* pMode = nullptr;
     std::atomic<float>* pBypass = nullptr;
 
-    int engineCh = 2;
+    int engineCh = 2, hostCh = 2;
+    bool padded = false;                         // quad / 5.0: the engine works on 5.1 with the empty slots silent
+    std::vector<float> scratch;                  // two silent buffers for those slots
     int chanMap[loudmark::kMaxChannels] = {};   // engine slot -> buffer channel
 
     std::atomic<bool> measuring { false };

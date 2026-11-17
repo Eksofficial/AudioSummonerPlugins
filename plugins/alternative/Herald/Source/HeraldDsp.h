@@ -23,6 +23,7 @@
 // Level 0 and Ride 0 (Output 0 dB, under the Ceiling): the output is the input delayed, bit for bit.
 
 #include "SkSpatial.h"
+#include "SkLayout.h"
 #include "HeraldAnalysis.h"
 #include <algorithm>
 #include <array>
@@ -164,7 +165,7 @@ namespace hrl
             const double bc[6] = { 200, 400, 800, 1600, 3200, 6400 };
             for (int j = 0; j < 6; ++j) bands[j].setBp (sr, std::min (bc[j], 0.42 * sr), 1.41);
             lo100.setLp (sr, 100.0); hp80.setHp (sr, 80.0);
-            for (int c = 0; c < 2; ++c) { kS[c].setKShelf (sr); kH[c].setKHp (sr); oS[c].setKShelf (sr); oH[c].setKHp (sr); }
+            for (int c = 0; c < MaxCh; ++c) { kS[c].setKShelf (sr); kH[c].setKHp (sr); oS[c].setKShelf (sr); oH[c].setKHp (sr); }
             dec = std::max (1, (int) std::lround (sr / 8000.0));
             fsP = sr / dec;
             dl1.setLp (sr, 0.4 * fsP, 0.5412); dl2.setLp (sr, 0.4 * fsP, 1.3066);
@@ -203,6 +204,8 @@ namespace hrl
         int maxLatencySamples() const { return laMax + kTpD + LAl; }
         double latencyMs (int idx) const { return 1000.0 * ((int) std::lround (kLatencySeconds[std::clamp (idx, 0, 2)] * sr) + kTpD + LAl) / sr; }
         void setOutput (sk::OutMode m, double) { outMode = m; }
+        // the kit says which slots the host has (quad = L R Ls Rs: no centre to lead with)
+        void setLayoutMask (int mask) { lay.set (mask); }
         void regenerate (unsigned int) {}
 
         // optional kit hook: the host's timeline position of this block's first sample
@@ -284,7 +287,7 @@ namespace hrl
         // every input channel in kit order (L R C LFE Ls Rs Lsr Rsr); numIn = 1, 2, 6 or 8
         inline void processMulti (const double* in, int numIn, double* out)
         {
-            const int want = numIn <= 1 ? 1 : (numIn <= 2 ? 2 : (numIn <= 6 ? 6 : 8));
+            const int want = lay.channelsFor (numIn);
             if (want != nch) { nch = want; resetAudio(); }
             if (mapDirty) recomputeMap();
 
@@ -302,9 +305,9 @@ namespace hrl
 
             // detector
             double det = 0.0;
-            if (nch >= 6) det = in[2];
-            else { for (int c = 0; c < nch; ++c) det += in[c]; det /= nch; }
-            if (nch >= 6) { const double k = kH[0].run (kS[0].run (in[2])); aK += k * k; }
+            if (lay.hasC) det = in[2];
+            else { for (int c = 0; c < nch; ++c) det += in[c]; det /= lay.count; }   // 5.1 and 7.1 lead with the centre; mono, stereo and quad use the mean
+            if (lay.hasC) { const double k = kH[0].run (kS[0].run (in[2])); aK += k * k; }
             else for (int c = 0; c < nch; ++c) { const double k = kH[c].run (kS[c].run (in[c])); aK += k * k; }
             for (int j = 0; j < 6; ++j) { const double y = bands[j].run (det); aB[j] += y * y; }
             { const double y = lo100.run (det); aLo += y * y; }
@@ -388,7 +391,7 @@ namespace hrl
             }
 
             // output speech loudness (frames aligned to the input frames they came from)
-            if (nch >= 6) { const double k = oH[0].run (oS[0].run (o[2])); aOut += k * k; }
+            if (lay.hasC) { const double k = oH[0].run (oS[0].run (o[2])); aOut += k * k; }
             else for (int c = 0; c < nch; ++c) { const double k = oH[c].run (oS[c].run (o[c])); aOut += k * k; }
             if (++oPos >= H) { oPos = 0; outFrame(); }
 
@@ -589,7 +592,7 @@ namespace hrl
             std::fill (posRing.begin(), posRing.end(), (int64_t) -1);
             for (auto& f : frames) f = Frame{};
             for (auto* b : { &bands[0], &bands[1], &bands[2], &bands[3], &bands[4], &bands[5], &lo100, &hp80, &dl1, &dl2 }) b->reset();
-            for (int c = 0; c < 2; ++c) { kS[c].reset(); kH[c].reset(); oS[c].reset(); oH[c].reset(); }
+            for (int c = 0; c < MaxCh; ++c) { kS[c].reset(); kH[c].reset(); oS[c].reset(); oH[c].reset(); }
             std::fill (pring.begin(), pring.end(), 0.0);
             pW = 0; decCnt = 0; aK = aLo = aHp = aOut = 0; for (double& a : aB) a = 0; zc = 0; zSign = false;
             now = 0; fPos = 0; oPos = 0; fIdx = 0;
@@ -1497,6 +1500,7 @@ namespace hrl
         int H = 480, preroll = 1440, hang = 2880, LA = 28800, laMax = 72000, LAl = 96, latency = 28902;
         int dMask = 0, limMask = 0, pMask = 0, dec = 6, Wp = 240, lagMin = 20, lagMax = 115;
         int nch = 2;
+        sk::Layout lay;
 
         // audio path
         std::vector<float> dly[MaxCh];
@@ -1510,7 +1514,7 @@ namespace hrl
         int64_t now = 0;
 
         // detector
-        Bq bands[6], lo100, hp80, dl1, dl2, kS[2], kH[2], oS[2], oH[2];
+        Bq bands[6], lo100, hp80, dl1, dl2, kS[MaxCh], kH[MaxCh], oS[MaxCh], oH[MaxCh];
         double aK = 0, aB[6] = {}, aLo = 0, aHp = 0, aOut = 0;
         int zc = 0, fPos = 0, oPos = 0, decCnt = 0;
         bool zSign = false;

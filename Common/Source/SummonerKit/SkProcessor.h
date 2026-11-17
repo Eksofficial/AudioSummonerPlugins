@@ -363,6 +363,10 @@ namespace sk
             const auto& in  = layouts.getMainInputChannelSet();
             const bool outOk = out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::create5point1()
                             || out == juce::AudioChannelSet::create7point1();
+            // quad (L R Ls Rs), 5.0 and an LFE-only track: input = output, placed by channel type (never read as L R C LFE)
+            juce::AudioChannelSet lfeOnly; lfeOnly.addChannel (juce::AudioChannelSet::LFE);
+            const bool extra = ! IsInstrument<T>::value && in == out
+                            && (in == juce::AudioChannelSet::quadraphonic() || in == juce::AudioChannelSet::create5point0() || in == lfeOnly);
             const bool inOk = (IsInstrument<T>::value && in.isDisabled())
                            || in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo()
                            || in == juce::AudioChannelSet::create5point1() || in == juce::AudioChannelSet::create7point1();
@@ -374,7 +378,7 @@ namespace sk
                     if (! (sc.isDisabled() || sc == juce::AudioChannelSet::mono() || sc == juce::AudioChannelSet::stereo())) return false;
                 }
             }
-            return outOk && inOk;
+            return extra || (outOk && inOk);
         }
 
         void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
@@ -382,7 +386,7 @@ namespace sk
             juce::ScopedNoDenormals noDenormals;
             const int n = buffer.getNumSamples();
             const int inCh = mainInputChannels();
-            if (n < 1 || buffer.getNumChannels() < (HasAllLayouts<T>::value ? 1 : 2) || ! prepared)
+            if (n < 1 || buffer.getNumChannels() < 1 || ! prepared)
                 return;
 
             bool memLocked = false;
@@ -484,7 +488,7 @@ namespace sk
             const int outCh = juce::jmin (layoutOutCh, buffer.getNumChannels());
             sk::OutMode mode = sk::OutMode::stereo;
             if (outCh >= 8) mode = sk::OutMode::surround71;
-            else if (outCh >= 6) mode = sk::OutMode::surround51;
+            else if (outCh >= 6 || layoutSurround) mode = sk::OutMode::surround51;
             else if (raw[(size_t) (N)]->load() > 0.5f) mode = sk::OutMode::binaural;
             outputMode.store ((int) mode);
             dsp.setOutput (mode, raw[(size_t) (N + 1)]->load() / 100.0);
@@ -544,7 +548,7 @@ namespace sk
                     // every input channel, in the engine's order
                     double inK[sk::MaxOut] = {};
                     for (int c = 0; c < inUse; ++c) if (inKit[c] >= 0) inK[inKit[c]] = in[c];
-                    dsp.processMulti (inK, inUse, out);
+                    dsp.processMulti (inK, layoutMultiN > 0 ? layoutMultiN : inUse, out);
                 }
                 else
                 {
@@ -566,7 +570,9 @@ namespace sk
                     dryDelay[(size_t) (sk::MaxOut * dryPos + c)] = d;
                     const float dd = dryDelay[(size_t) (sk::MaxOut * ((dryPos + 1) % dn) + c)];
                     const int k = outInternal[c];
-                    const float wet = k >= 0 ? (float) out[k] * ng * dg : 0.0f;
+                    float wet = k >= 0 ? (float) out[k] * ng * dg : 0.0f;
+                    if (layoutFoldC && (c == 0 || c == 1)) wet += (float) (0.70710678 * out[2]) * ng * dg;   // quad has no centre
+                    else if (layoutMonoSum && c == 0) wet = (float) (0.5 * (out[0] + out[1])) * ng * dg;       // LFE only: one channel
                     ch[c][i] = dd + (wet - dd) * w;
                     pkIn = juce::jmax (pkIn, std::abs (d));
                     pkOut = juce::jmax (pkOut, std::abs (ch[c][i]));
@@ -1102,6 +1108,14 @@ namespace sk
             layoutInCh  = mainInputChannels();
             for (auto& k : outInternal) k = -1;
             using CS = juce::AudioChannelSet;
+            // quad (L R Ls Rs) and 5.0 render as 5.1 and are folded to the channels they have; an engine with processMulti sees them as
+            // 5.1 with the missing slots empty (and, with setLayoutMask, which slots are there); an LFE-only track is a mono track
+            // (an engine with kAllLayouts places every channel itself, so none of this applies to it)
+            constexpr bool compat = ! HasAllLayouts<T>::value;
+            layoutSurround = compat && outSet.size() >= 4 && outSet.size() <= 5;
+            layoutFoldC = layoutSurround && outSet.getChannelIndexForType (CS::centre) < 0;
+            layoutMonoSum = compat && outSet.size() == 1;
+            layoutMultiN = (compat && (inSet.size() == 4 || inSet.size() == 5)) ? 6 : 0;
             if constexpr (HasAllLayouts<T>::value)
             {
                 auto slotOf = [] (CS::ChannelType t)
@@ -1151,6 +1165,13 @@ namespace sk
                                                              CS::leftSurroundRear, CS::rightSurroundRear };
                 for (int k = 0; k < sk::MaxOut; ++k)
                     if (const int idx = inSet.getChannelIndexForType (inTypes[k]); idx >= 0 && idx < sk::MaxOut) inKit[idx] = k;
+            }
+            if constexpr (HasLayoutMask<Dsp>::value)
+            {
+                int mask = 0;
+                for (int c = 0; c < sk::MaxOut; ++c) if (inKit[c] >= 0 && c < juce::jmax (1, inSet.size())) mask |= 1 << inKit[c];
+                dsp.setLayoutMask (mask);
+                if (pristine != nullptr) pristine->setLayoutMask (mask);
             }
 
             for (int c = 0; c < sk::MaxOut; ++c) inFoldL[c] = inFoldR[c] = 0.0;
@@ -1206,7 +1227,8 @@ namespace sk
         int outInternal[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
         int inKit[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
         double inFoldL[sk::MaxOut] = { 1.0 }, inFoldR[sk::MaxOut] = { 0.0, 1.0 };
-        int layoutOutCh = 2, layoutInCh = 2;
+        int layoutOutCh = 2, layoutInCh = 2, layoutMultiN = 0;
+        bool layoutSurround = false, layoutFoldC = false, layoutMonoSum = false;
         juce::AudioParameterBool* bypassParam = nullptr;
         juce::SmoothedValue<float> wetSmooth;
         sk::motion::Dip presetDip;                 // click-free preset changes (SkMotion.h)

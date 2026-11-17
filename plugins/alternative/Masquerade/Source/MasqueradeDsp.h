@@ -39,6 +39,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkLayout.h"
 #include "SkCapture.h"
 #include "MasqueradeAnalysis.h"
 #include <algorithm>
@@ -864,6 +865,8 @@ namespace mum
 
         int getLatencySamples() const { return latency; }
         void setOutput (sk::OutMode m, double) { outMode = m; }
+        // the kit says which slots the host has (quad = L R Ls Rs: only those are processed, the take goes to the front pair)
+        void setLayoutMask (int mask) { lay.set (mask); if (lay.nch != nch) { nch = lay.nch; setChannels(); resetLive(); } }
         void regenerate (unsigned int) {}       // the takes come from the Seed parameter (renders repeat)
 
         void command (int c)
@@ -922,11 +925,11 @@ namespace mum
         // every input channel in kit order (L R C LFE Ls Rs Lsr Rsr); numIn = 1, 2, 6 or 8
         inline void processMulti (const double* in, int numIn, double* out)
         {
-            const int want = numIn <= 1 ? 1 : (numIn <= 2 ? 2 : (numIn <= 6 ? 6 : 8));
+            const int want = lay.channelsFor (numIn);
             if (want != nch) { nch = want; setChannels(); resetLive(); }
 
             // ARM INPUT: the next line you play becomes your line (slot 0)
-            double mono = 0.0; for (int c = 0; c < nch; ++c) if (! (nch >= 6 && c == 3)) mono += in[c];
+            double mono = 0.0; for (int c = 0; c < nch; ++c) if (! (lay.hasLfe && c == 3)) mono += in[c];
             mono /= (double) nProc;
             if ((capture.armed || capture.recording) && capture.process (mono, captureAllowed, mAudio.data(), mMeta.data(), cap))
                 ++memVersion;
@@ -947,7 +950,7 @@ namespace mum
                 for (int c = 0; c < nch; ++c) ring[c][(size_t) wi] = in[c];
                 double px[MaxCh];
                 for (int q = 0; q < nProc; ++q) px[q] = in[procCh[q]];
-                eng->push (px, nch >= 6 ? in[2] : mono);
+                eng->push (px, lay.hasC ? in[2] : mono);
                 const auto amap = [this] (double s) { return liveMap (s); };
                 eng->synth ((double) now + eng->lookAhead(), amap);
                 double wet[MaxCh] {};
@@ -960,7 +963,7 @@ namespace mum
                 if (xf < tgt) xf = std::min (tgt, xf + xfStep); else if (xf > tgt) xf = std::max (tgt, xf - xfStep);
                 // loudness, measured where it is heard: the K-weighted speech power of the wet output against the (aligned) dry
                 double dd = 0.0, ww = 0.0;
-                if (nch >= 6) { dd = now >= coreLatency ? ring[2][(size_t) ri] : 0.0; ww = wet[2]; }
+                if (lay.hasC) { dd = now >= coreLatency ? ring[2][(size_t) ri] : 0.0; ww = wet[2]; }
                 else
                 {
                     for (int q = 0; q < nProc; ++q) { const int c = procCh[q]; dd += now >= coreLatency ? ring[c][(size_t) ri] : 0.0; ww += wet[c]; }
@@ -997,7 +1000,7 @@ namespace mum
                 for (int c = 0; c < nch; ++c)
                 {
                     const double dry = now >= coreLatency ? ring[c][(size_t) ri] : 0.0;
-                    if (nch >= 6 && c == 3) { o[c] = dry; continue; }
+                    if (lay.hasLfe && c == 3) { o[c] = dry; continue; }
                     const double w = wet[c] * gg;
                     o[c] = xf == 0.0 ? dry : (xf == 1.0 ? w : dry + (w - dry) * xf);
                 }
@@ -1011,7 +1014,8 @@ namespace mum
             {
                 if (nch == 1) o[0] += pb;
                 else if (nch == 2) { o[0] += pb * 0.70710678; o[1] += pb * 0.70710678; }
-                else o[2] += pb;
+                else if (lay.hasC) o[2] += pb;
+                else { o[0] += pb * 0.70710678; o[1] += pb * 0.70710678; }   // quad: no centre, the take goes to the front pair
             }
             limiter.process (o, nOut);
             outLvl = std::max (outLvl * 0.9997, std::abs (o[0]) + (nOut > 1 ? std::abs (o[1]) : 0.0));
@@ -1079,7 +1083,7 @@ namespace mum
         void setChannels()
         {
             nProc = 0;
-            for (int c = 0; c < nch; ++c) if (! (nch >= 6 && c == 3)) procCh[nProc++] = c;
+            for (int c = 0; c < nch; ++c) if (lay.processed (c)) procCh[nProc++] = c;
             eng->setChannels (nProc);
         }
 
@@ -1118,6 +1122,7 @@ namespace mum
         double sr = 48000.0;
         int Jmax = 576, coreLatency = 5340, latency = 5412, histEvery = 480, hopM = 512;
         int nch = 2, nProc = 2, procCh[MaxCh] { 0, 1, 2, 3, 4, 5, 6, 7 };
+        sk::Layout lay;
         int mode = kModeTakes, liveTake = 0;
         bool neutral = true;
         float last[kNumParams], cur[kNumParams];
