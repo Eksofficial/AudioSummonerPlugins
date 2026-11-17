@@ -1,13 +1,22 @@
 #!/usr/bin/env python3
 """Packs built VST3s into one zip per plugin (the .vst3, the manual PDF and the README), then one zip of all of them.
 
-  python3 tools/package-release.py <folder with .vst3 bundles, searched recursively> <output folder> [--all]
+  python3 tools/package-release.py <folder with .vst3 bundles, searched recursively> <output folder> [--all] [--bundles]
 
 Each zip is <Name>-v<version>-Windows.zip; the version is read from the build itself (Contents/Resources/
 moduleinfo.json), and a warning is printed if it differs from plugins/*/<Name>/VERSION. The manual and README come from
 website/out/<Name>/ (make them with tools/gen-manual-json.py and website/build.mjs). --all also writes
 AudioSummoner-All.zip with every plugin zip found in the output folder (so run it last, or again after more groups).
+--bundles writes one Bundle-<Name>-Windows.zip per themed bundle (the plugin zips inside; a plugin with no zip yet is
+left out and reported), for the Payhip bundle products. Keep BUNDLES in step with SkLicense.h and VERSIONS.md.
 """
+BUNDLES = {
+ 'Voice': ['Aether', 'Exorcist', 'Masquerade', 'Leyline', 'Changeling'],
+ 'Space': ['Hollow', 'Masonry', 'Pan71', 'Farcall', 'Revenant'],
+ 'Creatures': ['Beastiary', 'Lich', 'Leviathan', 'RingSong', 'Reaver'],
+ 'SoundDesign': ['ForgeFire', 'Grindstone', 'Slumber', 'Vessel', 'Sieve', 'Conflux'],
+ 'GameAudioExtras': ['Coven', 'Castbound', 'Liturgy', 'Loot', 'GoblinGate', 'Mimic', 'SirLongbody', 'Undercroft'],
+}
 import os, sys, re, json, glob, zipfile
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -28,7 +37,17 @@ def main():
     src, out = args
     os.makedirs(out, exist_ok=True)
     dirs = plugin_dirs()
-    if '--all' not in sys.argv:
+    if '--bundles' in sys.argv:
+        for b, names in BUNDLES.items():
+            have, lack = [], []
+            for n in names:
+                f = sorted(glob.glob(os.path.join(out, f'{n}-v*-Windows.zip')))
+                (have if f else lack).append(f[-1] if f else n)
+            zp = os.path.join(out, f'Bundle-{b}-Windows.zip')
+            with zipfile.ZipFile(zp, 'w', zipfile.ZIP_STORED) as z:
+                for f in have: z.write(f, os.path.basename(f))
+            print(f'{b:16s} {len(have)} of {len(names)} plugins, {os.path.getsize(zp)/1e6:5.0f} MB' + (f'   LEFT OUT (no zip yet): {lack}' if lack else ''))
+    elif '--all' not in sys.argv:
         for dp, dn, fn in os.walk(src):
             for d in list(dn):
                 if d.endswith('.vst3'):
