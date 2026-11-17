@@ -65,6 +65,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reaver | 1.3.1 |
 | | | Revenant | 1.5.2 |
 | | | Slumber | 0.4.1 |
+| | | Canopy | 1.0.0 |
 | | | Leyline | 1.2.1 |
 | | | Hallmark | 1.1.0 |
 | | | BellOfSilence | 1.2.0 |
@@ -80,6 +81,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Canopy 1.0.0: a live stereo / quad to 5.1 / 7.1 upmixer for film and games (2026-11-17; group `alternative`, a Rite; engine tested offline, editor not compiled (no JUCE here))
+New plugin, free (no licence key), docs in `docs/CANOPY.md`. Put it on a 5.1 or 7.1 track with a stereo or quad file on it.
+- **What it does**: four bands, each measured for how alike L and R are and how balanced. The shared middle goes to the centre (power-kept, so the stereo fold-down stays close to the input); what is wide and not in one place goes behind you, delayed, decorrelated, filtered and darker toward the rear; a hard-panned instrument is neither and stays in front. A transient detector (Punch) ducks the send on attacks. An 8-line room is built for the surrounds. The LFE is the low end of the front pair. A quad source keeps its own rears (Auto notices channels 3 and 4). 7.1 has side and rear surrounds, 5.1 folds them into one pair, a stereo track passes through.
+- **Dials**: Centre, Front, Surround, Depth, Room, Punch, Bass, Level. **Gear**: Source (Auto, Stereo, Quad, Mono), Bass Crossover, Surround Low-cut, Rear Darkness, Room Size, Room Decay, Decorrelation, Movement. 12 presets (Film Score, Dialogue Scene, Action Trailer, Game Ambience, Game Music, Cave, Open Air, Subtle Safe, Concert Hall, Horror Bed, Narration, Wide Front Calm).
+- **Look**: Slumber's card in matte moss green: a stipple tree with eight lights round it where the speakers are (L, C, R, Ls, Rs, Lsr, Rsr, LFE), each brightening with its channel; leaves come loose when the surround send is busy.
+- Test `plugins/alternative/Canopy/tests/t_cny.cpp`: a centred voice goes to C and stays out of the surrounds, a hard-panned guitar stays in its front channel, a wide pad goes behind, bass feeds the LFE, the fold-down is within 3 dB of the input, mono goes to the centre, quad rears reach the surrounds, a 5.1 track leaves the rear slots silent, a stereo bus passes through, Punch lowers the send on a click train, all 12 presets (no NaN, level, repeat), CPU about 1 % of a core. **Synthetic only: whether it sounds good on real film and game mixes needs your ears.**
+- To do: a first build (send compile errors in one batch), audition on real mixes (dialogue, score, ambience beds, music with a wide pad), tune the centre and ambience measures from notes. Added to Build All, Build Set 3 and the alternative workflow.
 
 ### Siegecraft 1.17.0, Legion 2.11.0: point the banks at a folder (2026-11-17; engine tests pass, editor not compiled)
 Generated sounds (Build From Input) did not work, and shipping samples is heavy and rigid, so the banks can now fill themselves from **any folder of your own sounds**; nothing is shipped or copied beyond the session.

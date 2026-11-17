@@ -44,6 +44,10 @@ on:
         description: 'Slumber'
         type: boolean
         default: false
+      canopy:
+        description: 'Canopy'
+        type: boolean
+        default: false
       leviathan:
         description: 'Leviathan'
         type: boolean
@@ -127,6 +131,14 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Slumber
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  canopy:
+    if: ${{ inputs.canopy }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Canopy
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

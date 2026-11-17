@@ -80,6 +80,7 @@ jobs:
           - Aether
           - Revenant
           - Slumber
+          - Canopy
           - Leviathan
           - Conjure
     uses: ./.github/workflows/build-plugin.yml
