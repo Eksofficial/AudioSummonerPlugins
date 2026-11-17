@@ -117,10 +117,10 @@ DownmixCheckAudioProcessor::DownmixCheckAudioProcessor()
 
 bool DownmixCheckAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    // 7.1 only (JUCE 7.1 or 8 discrete channels), the same on input and output.
+    // 7.1 (JUCE 7.1 or 8 discrete channels) or 5.1, the same on input and output.
     const auto& in  = layouts.getMainInputChannelSet();
     const auto& out = layouts.getMainOutputChannelSet();
-    return in == out && in.size() == numCh;
+    return in == out && (in.size() == numCh || in.size() == 6);
 }
 
 dmx::Params DownmixCheckAudioProcessor::buildParams() const
@@ -160,8 +160,11 @@ dmx::Params DownmixCheckAudioProcessor::buildParams() const
     return p;
 }
 
-void DownmixCheckAudioProcessor::prepareToPlay (double sampleRate, int)
+void DownmixCheckAudioProcessor::prepareToPlay (double sampleRate, int maxBlock)
 {
+    // a 5.1 track: the engine still has eight channels, so the two it lacks read silence and write here
+    pad.assign ((size_t) juce::jmax (64, maxBlock), 0.0f);
+    padOut.assign (pad.size(), 0.0f);
     engine.prepare (sampleRate);
     engine.setParams (buildParams());
     setLatencySamples (engine.getLatencySamples());
@@ -172,7 +175,7 @@ void DownmixCheckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     juce::ScopedNoDenormals noDenormals;
 
     const int n = buffer.getNumSamples();
-    if (buffer.getNumChannels() < numCh)
+    if (buffer.getNumChannels() < 6)
     {
         buffer.clear();
         return;
@@ -187,16 +190,39 @@ void DownmixCheckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     // different host order is a one-line change here.
     static constexpr int juceToEngine[numCh] = { dmx::chL, dmx::chR, dmx::chC, dmx::chLFE,
                                                  dmx::chLs, dmx::chRs, dmx::chLsr, dmx::chRsr };
-    const float* in[numCh];
-    float* out[numCh];
-    for (int c = 0; c < numCh; ++c)
+    if (buffer.getNumChannels() >= numCh)
     {
-        float* w = buffer.getWritePointer (c);
-        in[juceToEngine[c]] = w;
-        out[juceToEngine[c]] = w;   // in place: the engine allows aliasing
+        const float* in[numCh];
+        float* out[numCh];
+        for (int c = 0; c < numCh; ++c)
+        {
+            float* w = buffer.getWritePointer (c);
+            in[juceToEngine[c]] = w;
+            out[juceToEngine[c]] = w;   // in place: the engine allows aliasing
+        }
+
+        engine.process (in, out, n);
+        return;
     }
 
-    engine.process (in, out, n);
+    // 5.1: L R C LFE Ls Rs are engine channels 0 to 5 (JUCE's 5.1 order is the same), the rears are empty
+    const int chunk = (int) pad.size();
+    for (int off = 0; off < n; off += chunk)
+    {
+        const int len = juce::jmin (chunk, n - off);
+        const float* in[numCh];
+        float* out[numCh];
+        for (int c = 0; c < 6; ++c)
+        {
+            float* w = buffer.getWritePointer (c) + off;
+            in[c] = w;
+            out[c] = w;
+        }
+        in[dmx::chLsr] = in[dmx::chRsr] = pad.data();
+        out[dmx::chLsr] = padOut.data();
+        out[dmx::chRsr] = padOut.data() + 0;   // never read back; both rears land in the scratch
+        engine.process (in, out, len);
+    }
 }
 
 void DownmixCheckAudioProcessor::applyPreset (int index)

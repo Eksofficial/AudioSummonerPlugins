@@ -60,15 +60,16 @@ QuickSolo71AudioProcessor::QuickSolo71AudioProcessor()
 
 bool QuickSolo71AudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    // Accept any 8-channel layout (7.1 or discrete), same on input and output.
+    // 5.1 (6 channels) or 7.1 (8, or any 8-channel layout), same on input and output.
     const auto& in  = layouts.getMainInputChannelSet();
     const auto& out = layouts.getMainOutputChannelSet();
-    return in == out && in.size() == numCh;
+    return in == out && (in.size() == numCh || in.size() == 6);
 }
 
 void QuickSolo71AudioProcessor::prepareToPlay (double sampleRate, int)
 {
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
+    chanCount.store (getTotalNumInputChannels() >= numCh ? numCh : 6);
 
     const bool any = anySoloActive();
     for (int i = 0; i < numCh; ++i)
@@ -87,6 +88,7 @@ void QuickSolo71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
 
     const int numSamples = buffer.getNumSamples();
     const int chans = juce::jmin (numCh, buffer.getNumChannels());
+    chanCount.store (buffer.getNumChannels() >= numCh ? numCh : 6);
     const bool any = anySoloActive();
 
     const float meterDecay = std::exp (-(float) numSamples / (0.4f * (float) currentSampleRate));
@@ -139,7 +141,7 @@ bool QuickSolo71AudioProcessor::isExclusiveMode() const
 
 bool QuickSolo71AudioProcessor::anySoloActive() const
 {
-    for (int i = 0; i < numCh; ++i)
+    for (int i = 0; i < channelCount(); ++i)   // a solo left on a channel this track does not have does not silence the rest
         if (isSoloed (i))
             return true;
     return false;
@@ -204,14 +206,20 @@ void QuickSolo71AudioProcessor::soloGroup (const std::vector<int>& chans, bool a
 juce::String QuickSolo71AudioProcessor::getLabel (int ch) const
 {
     const auto s = apvts.state.getProperty ("label" + juce::String (ch), {}).toString();
-    return s.isNotEmpty() ? s : juce::String (channelNames[ch]);
+    return s.isNotEmpty() ? s : defaultName (ch);
 }
 
 void QuickSolo71AudioProcessor::setLabel (int ch, const juce::String& name)
 {
     const auto n = name.trim().substring (0, 8);
     apvts.state.setProperty ("label" + juce::String (ch),
-                             n == channelNames[ch] ? juce::String() : n, nullptr);
+                             n == defaultName (ch) ? juce::String() : n, nullptr);
+}
+
+juce::String QuickSolo71AudioProcessor::defaultName (int ch) const
+{
+    if (channelCount() < numCh && (ch == 4 || ch == 5)) return ch == 4 ? "Ls" : "Rs";   // 5.1: the surrounds sit where 7.1 has the backs
+    return channelNames[ch];
 }
 
 void QuickSolo71AudioProcessor::setSolo (int ch, bool on)
@@ -230,7 +238,7 @@ void QuickSolo71AudioProcessor::setSolo (int ch, bool on)
 
 void QuickSolo71AudioProcessor::pressChannel (int ch, bool invertMode)
 {
-    if (ch < 0 || ch >= numCh)
+    if (ch < 0 || ch >= channelCount())
         return;
 
     undoManager.beginNewTransaction ("Solo");

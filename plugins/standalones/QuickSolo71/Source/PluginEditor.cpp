@@ -130,13 +130,18 @@ void QuickSolo71AudioProcessorEditor::paintClassic (juce::Graphics& g)
         g.setColour (on ? juce::Colour::fromFloatRGBA (0.10f, 0.10f, 0.10f, 1.0f)
                         : juce::Colour::fromFloatRGBA (0.90f, 0.90f, 0.95f, 1.0f));
         g.setFont (26.0f * sk::kTextScale);
-        g.drawFittedText (QuickSolo71AudioProcessor::channelNames[ch], textArea.toNearestInt(),
+        g.drawFittedText (proc.defaultName (ch), textArea.toNearestInt(),
                           juce::Justification::centred, 1, 0.6f);
 
         // Key hint
         g.setFont (13.0f * sk::kTextScale);
         g.drawText (juce::String (ch + 1), textArea.withTrimmedTop (textArea.getHeight() - 26.0f),
                     juce::Justification::centred, false);
+        if (ch >= proc.channelCount())   // a 5.1 track has no such channel
+        {
+            g.setColour (juce::Colour::fromFloatRGBA (0.0f, 0.0f, 0.0f, 0.7f));
+            g.fillRoundedRectangle (r, 4.0f);
+        }
     }
 
     // CLEAR button
@@ -219,7 +224,7 @@ void QuickSolo71AudioProcessorEditor::paintGrimoire (juce::Graphics& g)
         g.drawText (roman[ch], textArea.withHeight (24.0f).translated (0.0f, 4.0f), juce::Justification::centred, false);
 
         g.setColour (on ? gc::ink : (dimmed ? gc::muted.withAlpha (0.5f) : gc::fg));
-        const juce::String name (QuickSolo71AudioProcessor::channelNames[ch]);
+        const juce::String name (proc.defaultName (ch));
         g.setFont (grimoire::display (name.length() > 2 ? 22.0f : 30.0f));
         g.drawFittedText (name, textArea.toNearestInt(), juce::Justification::centred, 1, 0.6f);
 
@@ -227,13 +232,18 @@ void QuickSolo71AudioProcessorEditor::paintGrimoire (juce::Graphics& g)
         g.setFont (grimoire::italic (14.0f));
         g.drawText ("key " + juce::String (ch + 1), textArea.withTrimmedTop (textArea.getHeight() - 26.0f),
                     juce::Justification::centred, false);
+        if (ch >= proc.channelCount())   // a 5.1 track has no such channel
+        {
+            g.setColour (gc::bg.withAlpha (0.75f));
+            g.fillRoundedRectangle (r, 2.0f);
+        }
     }
 
     grimoire::button (g, clearBounds(), "Clear (0)", any, false, 14.0f);
 
     g.setColour (gc::muted);
     g.setFont (grimoire::italic (15.0f));
-    g.drawFittedText (proc.isExclusiveMode() ? "Keys 1 to 8 solo, 0 clears, Shift+click adds, right-click mutes"
+    g.drawFittedText (proc.isExclusiveMode() ? (juce::String ("Keys 1 to ") + juce::String (proc.channelCount()) + " solo, 0 clears, Shift+click adds, right-click mutes").toRawUTF8()
                                              : "Click adds or removes, Shift+click solos one, 0 clears, right-click mutes",
                       helpBounds().toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
 }
@@ -248,7 +258,7 @@ void QuickSolo71AudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
 
     for (int ch = 0; ch < QuickSolo71AudioProcessor::numCh; ++ch)
     {
-        if (buttonBounds (ch).contains (e.position))
+        if (ch < proc.channelCount() && buttonBounds (ch).contains (e.position))
         {
             if (rightClick) proc.toggleMute (ch);   // right-click only mutes
             else proc.pressChannel (ch, shift);

@@ -90,6 +90,7 @@ juce::String Upmix71AudioProcessor::paramHelp (const juce::String& id) const
     if (id == "bedDriftRate") return "Ambience Bed: how fast the drift moves, in Hz. Slow is calm, faster is restless.";
     if (id == "bedDark")      return "Ambience Bed: how much darker the surrounds get, the rears more than the sides, for a sense of depth.";
     if (id == "bedSeed")      return "Ambience Bed: picks the random layout of the surrounds. The same number always sounds the same; try others for a different room.";
+    if (id == "source")  return "What is on the input. Auto reads the bus: stereo is the usual upmix, a 4-channel input is quad (L R Ls Rs) and a 6-channel input is 5.1. On an 8-channel track choose Quad (channels 3 and 4 are the rears) or 5.1 yourself. Quad and 5.1 keep what they have: their surrounds go to the side speakers as they are, and Rear Surround builds the back pair from them (so 5.1 becomes 7.1). Side Surround adds extra ambience on top. Quad still gets its centre from Center, 5.1 keeps its own centre and LFE (LFE adds bass from the front pair). Upmix mode only.";
     if (id == "preview") return "Hear the surround result on headphones: all the speakers are rendered binaurally to outputs 1 and 2. For checking only, turn it off to render.";
     return {};
 }
@@ -197,6 +198,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout Upmix71AudioProcessor::creat
     addFloat ("bedDark",      "Bed Dark",        0.0f, 100.0f, 1.0f,  50.0f, "%");
     addFloat ("bedSeed",      "Bed Seed",        1.0f, 999.0f, 1.0f,   1.0f, "");
 
+    // what is on the input (appended: old sessions load as before, Auto on a stereo input is the old behaviour)
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "source", 1 }, "Source", juce::StringArray { "Auto", "Stereo", "Quad", "5.1" }, 0));
+
     return layout;
 }
 
@@ -230,6 +235,7 @@ Upmix71AudioProcessor::Upmix71AudioProcessor()
     pBedDriftRate = apvts.getRawParameterValue ("bedDriftRate");
     pBedDark      = apvts.getRawParameterValue ("bedDark");
     pBedSeed      = apvts.getRawParameterValue ("bedSeed");
+    pSource       = apvts.getRawParameterValue ("source");
 
     for (auto& m : meters)
         m.store (0.0f);
@@ -439,7 +445,16 @@ void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     for (int i = 0; i < numOut; ++i)
         smMute[(size_t) i].setTargetValue (targets[i]);
 
-    const bool mono = pMono->load() > 0.5f || numIn < 2;
+    // what is on the input: 0 stereo (the original), 1 quad (L R Ls Rs), 2 5.1 (L R C LFE Ls Rs)
+    int src = 0;
+    switch ((int) (pSource->load() + 0.5f))
+    {
+        case 0: src = numIn == 4 ? 1 : (numIn == 6 ? 2 : 0); break;
+        case 2: src = numIn >= 4 ? 1 : 0; break;
+        case 3: src = numIn >= 6 ? 2 : 0; break;
+        default: break;
+    }
+    const bool mono = src == 0 && (pMono->load() > 0.5f || numIn < 2);
 
     // Mode switch: fade out, change at the block edge once silent, fade back in
     if (isBedMode() != activeBed)
@@ -494,6 +509,12 @@ void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         // Read both inputs before any output is written to the same buffer
         const double inL = (double) ch[0][n];
         const double inR = mono || ch[1] == nullptr ? inL : (double) ch[1][n];
+        // a quad or 5.1 input: its own surrounds, centre and LFE (read before anything is written at n)
+        const double srcRearL = src == 1 ? (double) ch[2][n] : (src == 2 ? (double) ch[4][n] : 0.0);
+        const double srcRearR = src == 1 ? (double) ch[3][n] : (src == 2 ? (double) ch[5][n] : 0.0);
+        const double srcC     = src == 2 ? (double) ch[2][n] : 0.0;
+        const double srcLfe   = src == 2 ? (double) ch[3][n] : 0.0;
+        const bool ext = src != 0;
 
         const double centerAmt = (double) smCenter.getNextValue();
         const double sideAmt   = (double) smSide.getNextValue();
@@ -534,21 +555,22 @@ void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
             const double denom = std::sqrt (std::max (runLL * runRR, 0.0)) + 1.0e-9;
             const double corr  = juce::jlimit (0.0, 1.0, runLR / denom);
 
-            const double cGain = centerAmt * corr;
-            const double outC  = cGain * mid;
+            const double cGain = src == 2 ? 0.0 : centerAmt * corr;   // a 5.1 input has its own centre
+            const double outC  = src == 2 ? srcC : cGain * mid;
             const double outL  = inL * (1.0 - 0.5 * cGain) * frontAmt;
             const double outR  = inR * (1.0 - 0.5 * cGain) * frontAmt;
 
-            const double sGain = 1.0 - 0.5 * corr;
+            const double sGain = ext ? 1.0 : 1.0 - 0.5 * corr;
 
             // Four delayed taps of the side (ambience) signal, plus a decorrelated
             // copy of the matching front channel. The direct copy grows as the
             // material gets more mono, so the surrounds still get signal even
             // when there is no stereo / surround information at all.
-            sideBuf[(size_t) wp] = (float) side;
-            dirBufL[(size_t) wp] = (float) inL;
-            dirBufR[(size_t) wp] = (float) inR;
-            const double direct = 0.35 + 0.45 * corr;
+            // a quad or 5.1 input: the taps are fed from its own surrounds (and a little of the front's ambience)
+            sideBuf[(size_t) wp] = (float) (ext ? 0.35 * side : side);
+            dirBufL[(size_t) wp] = (float) (ext ? srcRearL : inL);
+            dirBufR[(size_t) wp] = (float) (ext ? srcRearR : inR);
+            const double direct = ext ? 0.9 : 0.35 + 0.45 * corr;
             auto dirTap = [&] (const std::vector<float>& b, int d, int k)
             {
                 float x = b[(size_t) ((wp - d) & delayMask)];
@@ -568,13 +590,14 @@ void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
             lbLp = surrCoeff * lbLp + (1.0 - surrCoeff) * lbRaw;
             rbLp = surrCoeff * rbLp + (1.0 - surrCoeff) * rbRaw;
 
-            const double outLs = sideAmt * sGain * hpLs.process (lsLp);
-            const double outRs = sideAmt * sGain * hpRs.process (rsLp);
+            // a quad or 5.1 input: its surrounds play on the side speakers as they are; Side Surround adds ambience on top
+            const double outLs = (ext ? srcRearL : 0.0) + sideAmt * sGain * hpLs.process (lsLp);
+            const double outRs = (ext ? srcRearR : 0.0) + sideAmt * sGain * hpRs.process (rsLp);
             const double outLb = rearAmt * sGain * hpLb.process (lbLp);
             const double outRb = rearAmt * sGain * hpRb.process (rbLp);
 
             // LFE: 4th-order Linkwitz-Riley low-pass of the mid signal
-            const double outLfe = lfeAmt * lfeB.process (lfeA.process (mid));
+            const double outLfe = srcLfe + lfeAmt * lfeB.process (lfeA.process (mid));
 
             const double o8[numOut] = { outL, outR, outC, outLfe, outLb, outRb, outLs, outRs };
             for (int i = 0; i < numOut; ++i) out[i] = o8[i];

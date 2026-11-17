@@ -61,6 +61,7 @@ private:
     void applyModeLayout();
     FabSwitch sMono, sPreview;
     FabTextButton licenseButton { "UNLICENSED - ENTER KEY" };
+    FabTextButton sourceButton { "SOURCE: AUTO" };   // cycles Auto, Stereo, Quad, 5.1
     sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
     sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
     sk::extra::StoreLink storeLink { [] { return grimoire::on() ? grimoire::col::ember : fab::blue; } };

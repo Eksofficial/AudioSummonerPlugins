@@ -95,6 +95,7 @@ public:
     }
     void recheckLicense() { licensed.store (sk::lic::isLicensed (sk::lic::upmix)); }
     int outputChannels() const { return outChannels.load(); }
+    int sourceChoice() const { return pSource != nullptr ? (int) (pSource->load() + 0.5f) : 0; }   // 0 Auto, 1 Stereo, 2 Quad, 3 5.1
     bool isBedMode() const { return pMode != nullptr && pMode->load() > 0.5f; }   // Ambience Bed mode selected
 
 private:
@@ -116,6 +117,7 @@ private:
     std::atomic<float>* pCeiling = nullptr;
     std::atomic<float>* pMaster  = nullptr;
     std::atomic<float>* pMono    = nullptr;
+    std::atomic<float>* pSource       = nullptr;   // 0 Auto, 1 Stereo, 2 Quad, 3 5.1
     std::atomic<float>* pMode         = nullptr;   // 0 = Upmix, 1 = Ambience Bed
     std::atomic<float>* pBedSideLevel = nullptr;
     std::atomic<float>* pBedSideWidth = nullptr;

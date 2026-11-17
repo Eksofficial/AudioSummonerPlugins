@@ -25,8 +25,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.3.2 | Gauntlet | 1.12.0 |
-| Upmix71 | 1.5.0 | Castbound | 1.11.0 |
+| QuickSolo71 | 1.4.0 | Gauntlet | 1.12.0 |
+| Upmix71 | 1.6.0 | Castbound | 1.11.0 |
 | Matterize | 1.4.0 | Leviathan | 1.10.1 |
 | Warband | 1.7.0 | Loot | 1.10.0 |
 | Beastiary | 1.12.0 | Lich | 1.16.0 |
@@ -72,7 +72,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | RingSong | 2.0.1 |
 | | | ForgeFire | 1.4.1 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.3.0 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.0 | | |
 | Apothecary | 1.2.0 | | |
 | Masonry | 1.9.0 | | |
@@ -81,6 +81,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Upmix71 1.6.0, QuickSolo71 1.4.0, DownmixCheck 1.4.0: quad and 5.1 (2026-11-17; JUCE code not compiled (no JUCE here), nothing tested offline: all three are processor code)
+- **Upmix71 1.6.0**: a **Source** button (Auto, Stereo, Quad, 5.1; Upmix mode) beside the mode switch. Auto reads the input bus: 2 channels or fewer is the old upmix, 4 is quad (L R Ls Rs), 6 is 5.1; on an 8-channel track choose Quad (rears on channels 3 and 4) or 5.1 yourself. A quad or 5.1 input keeps what it has: its surrounds play on the side speakers as they are, **Rear Surround** builds the back pair from them (5.1 becomes 7.1, quad becomes 7.1), **Side Surround** adds extra ambience on top (0 by default, so nothing is added until you ask). Quad gets its centre from **Center** as a stereo input does; 5.1 keeps its own centre and LFE (**LFE** adds bass from the front pair). Stereo input behaves exactly as before; sessions load with Auto.
+- **QuickSolo71 1.4.0**: 5.1 tracks (6 channels) work as well as 7.1. Buttons 5 and 6 are named Ls and Rs on a 5.1 track, 7 and 8 are greyed and ignore clicks, and a solo left on a channel the track does not have no longer silences the rest.
+- **DownmixCheck 1.4.0**: 5.1 tracks work: Ls Rs are the engine's side pair and the rear pair reads silence (and writes to a scratch buffer), so the 5.1 listen mode and the analysis are right; the 7.1 listen mode on a 5.1 track plays the 5.1.
+- To do: a first build (send compile errors in one batch), then try a quad file, a 5.1 file and a stereo file in Upmix71.
 
 ### Canopy 1.0.0: a live stereo / quad to 5.1 / 7.1 upmixer for film and games (2026-11-17; group `alternative`, a Rite; engine tested offline, editor not compiled (no JUCE here))
 New plugin, free (no licence key), docs in `docs/CANOPY.md`. Put it on a 5.1 or 7.1 track with a stereo or quad file on it.
