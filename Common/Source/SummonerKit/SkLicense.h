@@ -27,6 +27,7 @@ namespace sk::lic
         warband = 1, beastiary = 2, siegecraft = 3, haunt = 4, incant = 5, weathercaller = 6, hearth = 7, upmix = 8,
         aether = 9, apothecary = 10, castbound = 11, changeling = 12, conflux = 13, coven = 14, exorcist = 15, farcall = 16, forgefire = 17, goblingate = 18, grindstone = 19, hollow = 20, leyline = 21, lich = 22, liturgy = 23, loot = 24, masonry = 25, masquerade = 26, matterize = 27, mimic = 28, ono = 29, ouroboros = 30, pan71 = 31, penrose = 32, reaver = 33, revenant = 34, ringsong = 35, sieve = 36, sirlongbody = 37, slumber = 38, tongues = 39, undercroft = 40, vessel = 41, leviathan = 42,
         bundleSix = 200,   // the six new plugins
+        bundleVoice = 201, bundleSpace = 202, bundleCreatures = 203, bundleDesign = 204,   // the themed bundles (2026-11-17)
         everything = 255
     };
 
@@ -279,7 +280,15 @@ namespace sk::lic
     {
         if (keyProd < 0) return false;
         if (keyProd == everything || keyProd == (int) mine) return true;
-        return keyProd == bundleSix && mine >= beastiary && mine <= hearth;
+        if (keyProd == bundleSix) return mine >= beastiary && mine <= hearth;
+        switch (keyProd)
+        {
+            case bundleVoice:     return mine == aether || mine == exorcist || mine == masquerade || mine == leyline || mine == changeling;
+            case bundleSpace:     return mine == hollow || mine == masonry || mine == pan71 || mine == farcall || mine == revenant;
+            case bundleCreatures: return mine == beastiary || mine == lich || mine == leviathan || mine == ringsong || mine == reaver;
+            case bundleDesign:    return mine == forgefire || mine == grindstone || mine == slumber || mine == vessel || mine == sieve || mine == conflux;
+            default:              return false;
+        }
     }
 
     inline juce::File keyFile()

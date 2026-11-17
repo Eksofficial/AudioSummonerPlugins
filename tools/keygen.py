@@ -7,7 +7,8 @@ Makes a list of license keys to upload to Payhip (Product > License keys >
     python keygen.py <product> <how many> <private key file> [first serial]
 
 Products: warband, beastiary, siegecraft, haunt, incant, weathercaller, hearth, upmix,
-          bundle (the six new plugins), everything (all eight paid plugins)
+          bundle (the six new plugins), everything (every paid plugin),
+          voice, space, creatures, sounddesign (the themed bundles, see VERSIONS.md)
 
 Example:  python keygen.py haunt 2000 audio_summoner_PRIVATE_signing_key.txt
           -> keys_haunt_1-2000.txt
@@ -58,7 +59,8 @@ PRODUCTS = { 'warband': 1, 'beastiary': 2, 'siegecraft': 3, 'haunt': 4, 'incant'
              'undercroft': 40,
              'vessel': 41,
              'leviathan': 42,
-             'bundle': 200, 'everything': 255 }
+             'bundle': 200, 'everything': 255,
+             'voice': 201, 'space': 202, 'creatures': 203, 'sounddesign': 204 }
 
 def make_key (priv, product, serial):
     body = bytes ([product]) + serial.to_bytes (3, 'big')
