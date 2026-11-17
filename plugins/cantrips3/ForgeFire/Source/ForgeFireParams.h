@@ -29,7 +29,7 @@ namespace ffr
 
     inline constexpr int slotParam (int slot, int field) { return slot * kFields + field; }
 
-    enum Global { pSense = kSlots * kFields, pAtkLen, pPumpLen, pXLow, pXHigh, pStems, pOutput, pCeiling, kNumParams };
+    enum Global { pSense = kSlots * kFields, pAtkLen, pPumpLen, pXLow, pXHigh, pStems, pWet, pOutput, pCeiling, kNumParams };
     enum Stems { stBands = 0, stLayers };
 
     inline const char* const kSlotNames[kSlots] = { "Attack", "Pump", "Sustain", "Low", "Mid", "High" };
@@ -111,28 +111,30 @@ namespace ffr
 
 #define FF_SLOT(P, N, FX, MIX, A, B, C, TYPE) \
         sk::choice (P "Fx", N " Effect", kFxNames, FX), \
-        sk::cont   (P "Mix", N " Mix", 0.0f, 100.0f, 1.0f, MIX, 0, "%"), \
+        sk::cont   (P "Mix", N " Mix", 0.0f, 300.0f, 1.0f, MIX, 0, "%"), \
         sk::cont   (P "Level", N " Level", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"), \
         sk::cont   (P "A", N " Knob A", 0.0f, 100.0f, 1.0f, A, 0, "%"), \
         sk::cont   (P "B", N " Knob B", 0.0f, 100.0f, 1.0f, B, 0, "%"), \
         sk::cont   (P "C", N " Knob C", 0.0f, 100.0f, 1.0f, C, 0, "%"), \
         sk::cont   (P "Type", N " Type", 0.0f, 7.0f, 1.0f, TYPE, 0, "")
 
-    // defaults: Attack rings an anvil (220 Hz, 0.5 s), High rings a blade (2.6 kHz, 0.25 s); the rest are Off with middling knobs
+    // defaults: every Mix is 100 and every effect is gentle. Attack gets a quiet anvil ring, Low a warm saturation, High a faint
+    // blade shimmer; the rest are Off with gentle knobs (so switching one on is never a shock).
     inline const sk::ParamInfo kParams[kNumParams] =
     {
-        FF_SLOT ("atk", "Attack",  xModal, 60.0f, 37.0f, 58.0f, 50.0f, 0.0f),
-        FF_SLOT ("pmp", "Pump",    xOff,   50.0f, 40.0f, 50.0f, 50.0f, 0.0f),
-        FF_SLOT ("sus", "Sustain", xOff,   50.0f, 40.0f, 50.0f, 50.0f, 0.0f),
-        FF_SLOT ("low", "Low",     xOff,   50.0f, 40.0f, 50.0f, 50.0f, 0.0f),
-        FF_SLOT ("mid", "Mid",     xOff,   50.0f, 40.0f, 50.0f, 50.0f, 0.0f),
-        FF_SLOT ("hi",  "High",    xModal, 40.0f, 90.0f, 44.0f, 50.0f, 1.0f),
+        FF_SLOT ("atk", "Attack",  xModal,    100.0f, 37.0f, 50.0f, 40.0f, 0.0f),
+        FF_SLOT ("pmp", "Pump",    xOff,      100.0f, 25.0f, 50.0f, 40.0f, 0.0f),
+        FF_SLOT ("sus", "Sustain", xOff,      100.0f, 25.0f, 50.0f, 40.0f, 0.0f),
+        FF_SLOT ("low", "Low",     xSaturate, 100.0f, 14.0f, 50.0f, 25.0f, 0.0f),
+        FF_SLOT ("mid", "Mid",     xOff,      100.0f, 25.0f, 50.0f, 40.0f, 0.0f),
+        FF_SLOT ("hi",  "High",    xModal,    100.0f, 90.0f, 40.0f, 40.0f, 1.0f),
         sk::cont   ("sense",   "Sense",          0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::cont   ("atkLen",  "Attack Length",  1.0f, 40.0f, 0.1f, 8.0f, 1, "ms", 8.0f),
         sk::cont   ("pumpLen", "Pump Length",    10.0f, 250.0f, 1.0f, 60.0f, 0, "ms", 60.0f),
         sk::cont   ("xLow",    "Low Crossover",  60.0f, 600.0f, 1.0f, 200.0f, 0, "Hz", 200.0f),
         sk::cont   ("xHigh",   "High Crossover", 1000.0f, 8000.0f, 1.0f, 2500.0f, 0, "Hz", 2500.0f),
         sk::choice ("stems",   "Export Stems",   kStemNames, stBands),
+        sk::cont   ("wet",     "Wet",            0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",  "Output",         -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling", "Ceiling",        -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
     };
@@ -157,45 +159,51 @@ namespace ffr
     { setSlot (v, slot, xPitch, mix, level, semis / 0.36f, bFromDropS (secs), wobble, curve); }
     inline void off (Vals& v, int slot) { v.push_back ({ slotParam (slot, fFx), (float) xOff }); }
 
+    // Presets are gentle by default (Mix 100 is the calibrated amount; the modal bank can go to 300). The last few are loud on purpose.
     inline std::vector<sk::Preset> makePresets()
     {
         std::vector<sk::Preset> ps;
         auto add = [&] (const char* name, auto build) { Vals v; build (v); ps.push_back ({ name, v }); };
 
         add ("Forge-fire", [] (Vals&) {});
-        add ("Anvil Strike", [] (Vals& v) { modal (v, sAttack, 80, 0, 180, 0.55f, 40, mAnvil); off (v, sHigh); });
-        add ("Sword Clash", [] (Vals& v) { modal (v, sAttack, 70, 0, 900, 1.1f, 60, mBlade); modal (v, sHigh, 55, 0, 3200, 0.6f, 70, mBlade); });
-        add ("Tolling Hit", [] (Vals& v) { modal (v, sAttack, 55, 0, 330, 2.0f, 45, mBell); off (v, sHigh); });
-        add ("Shield Wall", [] (Vals& v) { modal (v, sAttack, 65, 0, 500, 0.5f, 55, mPlate); modal (v, sPump, 40, 0, 300, 0.35f, 40, mPlate); v.push_back ({ slotParam (sSustain, fLevel), -6.0f }); off (v, sHigh); });
-        add ("Coin Hoard", [] (Vals& v) { off (v, sAttack); modal (v, sMid, 50, 0, 1800, 0.2f, 60, mCoins); modal (v, sHigh, 80, 0, 3500, 0.25f, 75, mCoins); });
-        add ("Organ Pipe Hit", [] (Vals& v) { off (v, sAttack); modal (v, sPump, 70, 0, 150, 1.2f, 35, mPipe); off (v, sHigh); });
-        add ("Gong Foot", [] (Vals& v) { off (v, sAttack); modal (v, sLow, 60, 0, 70, 2.2f, 25, mBell); off (v, sHigh); });
-        add ("Dry Punch", [] (Vals& v) { off (v, sAttack); off (v, sHigh); v.push_back ({ slotParam (sAttack, fLevel), 6.0f }); v.push_back ({ slotParam (sSustain, fLevel), -6.0f }); v.push_back ({ slotParam (sLow, fLevel), 2.0f }); });
-        add ("Soften", [] (Vals& v) { off (v, sAttack); off (v, sHigh); v.push_back ({ slotParam (sAttack, fLevel), -9.0f }); v.push_back ({ slotParam (sSustain, fLevel), 3.0f }); });
-        add ("Armoury", [] (Vals& v) { modal (v, sAttack, 60, 0, 420, 0.7f, 55, mPlate); modal (v, sLow, 45, 0, 110, 0.9f, 30, mAnvil); modal (v, sMid, 40, 0, 1400, 0.4f, 60, mCoins); modal (v, sHigh, 50, 0, 3800, 0.35f, 70, mBlade); });
-        add ("Dwarven Hall", [] (Vals& v) { modal (v, sAttack, 70, 0, 130, 1.4f, 30, mAnvil); modal (v, sPump, 50, 0, 65, 1.8f, 25, mBell); modal (v, sSustain, 30, -3, 98, 2.5f, 20, mPipe); off (v, sHigh); });
-        // saturation
-        add ("Ember Anvil", [] (Vals& v) { saturate (v, sAttack, 70, -2, 14, 50, 45, vEmber); off (v, sHigh); modal (v, sPump, 40, 0, 180, 0.5f, 40, mAnvil); });
-        add ("Slag Slam", [] (Vals& v) { saturate (v, sPump, 80, -3, 20, 60, 55, vSlag); off (v, sAttack); off (v, sHigh); });
-        add ("Cinder Floor", [] (Vals& v) { saturate (v, sLow, 60, -3, 24, 35, 70, vCinder); off (v, sAttack); off (v, sHigh); });
-        add ("Quench the Mix", [] (Vals& v) { saturate (v, sSustain, 70, -2, 18, 45, 60, vQuench); off (v, sAttack); off (v, sHigh); });
-        add ("Rust Choir", [] (Vals& v) { saturate (v, sMid, 55, -3, 16, 60, 80, vRust); off (v, sAttack); off (v, sHigh); });
-        add ("Hammerhead", [] (Vals& v) { saturate (v, sAttack, 100, -4, 28, 55, 40, vHammerhead); off (v, sHigh); });
-        add ("Molten Glass", [] (Vals& v) { saturate (v, sHigh, 70, -3, 20, 70, 65, vMolten); off (v, sAttack); });
-        // squash
-        add ("Brickwall Hammer", [] (Vals& v) { squash (v, sPump, 100, 0, 90, 0.3f, 80, qBrickwall); off (v, sAttack); off (v, sHigh); });
-        add ("Pumping Forge", [] (Vals& v) { squash (v, sSustain, 100, 0, 75, 3, 250, qPump); off (v, sAttack); off (v, sHigh); });
-        add ("Upward Hall", [] (Vals& v) { squash (v, sSustain, 70, 0, 70, 8, 600, qUpward); off (v, sAttack); off (v, sHigh); });
-        add ("Crush Everything", [] (Vals& v) { squash (v, sPump, 100, -2, 100, 0.02f, 40, qCrush); squash (v, sMid, 60, -3, 85, 0.1f, 60, qCrush); off (v, sAttack); off (v, sHigh); });
-        // pitch drop
-        add ("Boom Drop", [] (Vals& v) { drop (v, sAttack, 70, 0, 24, 0.35f, 10, dDrop); modal (v, sLow, 50, 0, 60, 1.2f, 20, mAnvil); off (v, sHigh); });
-        add ("Falling Blade", [] (Vals& v) { drop (v, sHigh, 80, 0, 16, 0.6f, 0, dDive); modal (v, sAttack, 50, 0, 800, 0.8f, 50, mBlade); });
-        add ("Burp", [] (Vals& v) { drop (v, sPump, 100, 0, 9, 0.18f, 0, dSnap); off (v, sAttack); off (v, sHigh); });
-        add ("Tumbling Down", [] (Vals& v) { drop (v, sSustain, 80, 0, 30, 1.4f, 45, dTumble); off (v, sAttack); off (v, sHigh); });
+        // sound candy
+        add ("Warm Hits", [] (Vals& v) { saturate (v, sAttack, 100, 0, 6, 45, 30, vEmber); saturate (v, sLow, 100, 0, 5, 50, 25, vEmber); off (v, sHigh); });
+        add ("Glint on Top", [] (Vals& v) { off (v, sAttack); off (v, sLow); modal (v, sHigh, 100, 0, 3800, 0.3f, 70, mCoins); });
+        add ("Weight and Snap", [] (Vals& v) { v.push_back ({ slotParam (sAttack, fLevel), 2.0f }); v.push_back ({ slotParam (sSustain, fLevel), -1.5f }); v.push_back ({ slotParam (sLow, fLevel), 1.5f }); off (v, sAttack); off (v, sLow); off (v, sHigh); });
+        add ("Glue the Body", [] (Vals& v) { squash (v, sPump, 100, 0, 30, 6, 160, qBrickwall); off (v, sAttack); off (v, sLow); off (v, sHigh); });
+        add ("Tighten the Tail", [] (Vals& v) { squash (v, sSustain, 100, 0, 35, 10, 120, qBrickwall); off (v, sAttack); off (v, sLow); off (v, sHigh); });
+        add ("Open the Room", [] (Vals& v) { squash (v, sSustain, 80, 0, 40, 15, 500, qUpward); off (v, sAttack); off (v, sLow); off (v, sHigh); });
+        add ("Soften", [] (Vals& v) { off (v, sAttack); off (v, sLow); off (v, sHigh); v.push_back ({ slotParam (sAttack, fLevel), -4.0f }); v.push_back ({ slotParam (sSustain, fLevel), 1.5f }); });
+        add ("Dry Punch", [] (Vals& v) { off (v, sAttack); off (v, sLow); off (v, sHigh); v.push_back ({ slotParam (sAttack, fLevel), 4.0f }); v.push_back ({ slotParam (sSustain, fLevel), -3.0f }); v.push_back ({ slotParam (sLow, fLevel), 1.5f }); });
+        add ("Rust Air", [] (Vals& v) { saturate (v, sHigh, 100, 0, 5, 62, 55, vRust); off (v, sAttack); off (v, sLow); });
+        add ("Molten Highs", [] (Vals& v) { saturate (v, sHigh, 100, 0, 6, 58, 40, vMolten); off (v, sAttack); off (v, sLow); });
+        add ("Slag Bite", [] (Vals& v) { saturate (v, sPump, 100, 0, 6, 52, 30, vSlag); off (v, sAttack); off (v, sLow); off (v, sHigh); });
+        add ("Cinder Floor", [] (Vals& v) { saturate (v, sLow, 100, 0, 8, 40, 35, vCinder); off (v, sAttack); off (v, sHigh); });
+        add ("Quench the Mix", [] (Vals& v) { saturate (v, sSustain, 100, 0, 7, 48, 45, vQuench); off (v, sAttack); off (v, sLow); off (v, sHigh); });
+        add ("Hammerhead Light", [] (Vals& v) { saturate (v, sAttack, 100, 0, 8, 50, 25, vHammerhead); off (v, sLow); off (v, sHigh); });
+        // metal
+        add ("Anvil Strike", [] (Vals& v) { modal (v, sAttack, 242, 0, 180, 0.5f, 40, mAnvil); off (v, sLow); off (v, sHigh); });
+        add ("Sword Clash", [] (Vals& v) { modal (v, sAttack, 220, 0, 900, 1.0f, 60, mBlade); modal (v, sHigh, 100, 0, 3200, 0.5f, 65, mBlade); off (v, sLow); });
+        add ("Tolling Hit", [] (Vals& v) { modal (v, sAttack, 220, 0, 330, 1.8f, 45, mBell); off (v, sLow); off (v, sHigh); });
+        add ("Shield Wall", [] (Vals& v) { modal (v, sAttack, 220, 0, 500, 0.45f, 55, mPlate); modal (v, sPump, 198, 0, 300, 0.3f, 40, mPlate); off (v, sLow); off (v, sHigh); });
+        add ("Coin Hoard", [] (Vals& v) { off (v, sAttack); off (v, sLow); modal (v, sMid, 90, 0, 1800, 0.2f, 60, mCoins); modal (v, sHigh, 110, 0, 3500, 0.25f, 75, mCoins); });
+        add ("Organ Pipe Hit", [] (Vals& v) { off (v, sAttack); off (v, sLow); off (v, sHigh); modal (v, sPump, 242, 0, 150, 1.0f, 35, mPipe); });
+        add ("Gong Foot", [] (Vals& v) { off (v, sAttack); off (v, sHigh); modal (v, sLow, 120, 0, 70, 2.0f, 25, mBell); });
+        add ("Armoury", [] (Vals& v) { modal (v, sAttack, 220, 0, 420, 0.6f, 55, mPlate); modal (v, sLow, 80, 0, 110, 0.8f, 30, mAnvil); modal (v, sMid, 70, 0, 1400, 0.35f, 60, mCoins); modal (v, sHigh, 90, 0, 3800, 0.3f, 70, mBlade); });
+        add ("Dwarven Hall", [] (Vals& v) { modal (v, sAttack, 242, 0, 130, 1.2f, 30, mAnvil); modal (v, sPump, 220, 0, 65, 1.6f, 25, mBell); modal (v, sSustain, 60, 0, 98, 2.0f, 20, mPipe); off (v, sLow); off (v, sHigh); });
+        // drops
+        add ("Boom Drop", [] (Vals& v) { drop (v, sAttack, 60, 0, 18, 0.3f, 10, dDrop); modal (v, sLow, 100, 0, 60, 1.0f, 20, mAnvil); off (v, sHigh); });
+        add ("Falling Blade", [] (Vals& v) { drop (v, sHigh, 70, 0, 12, 0.5f, 0, dDive); modal (v, sAttack, 176, 0, 800, 0.7f, 50, mBlade); off (v, sLow); });
+        add ("Burp", [] (Vals& v) { drop (v, sPump, 100, 0, 7, 0.15f, 0, dSnap); off (v, sAttack); off (v, sLow); off (v, sHigh); });
+        add ("Tumbling Down", [] (Vals& v) { drop (v, sSustain, 70, 0, 20, 1.2f, 40, dTumble); off (v, sAttack); off (v, sLow); off (v, sHigh); });
+        // loud on purpose
+        add ("Brickwall Hammer", [] (Vals& v) { squash (v, sPump, 100, 0, 90, 0.3f, 80, qBrickwall); off (v, sAttack); off (v, sLow); off (v, sHigh); });
+        add ("Pumping Forge", [] (Vals& v) { squash (v, sSustain, 100, 0, 75, 3, 250, qPump); off (v, sAttack); off (v, sLow); off (v, sHigh); });
+        add ("Crush Everything", [] (Vals& v) { squash (v, sPump, 100, -2, 100, 0.02f, 40, qCrush); squash (v, sMid, 60, -3, 85, 0.1f, 60, qCrush); off (v, sAttack); off (v, sLow); off (v, sHigh); });
         add ("Everything Is Metal", [] (Vals& v) {
-            modal (v, sAttack, 55, 0, 300, 0.8f, 50, mAnvil); saturate (v, sPump, 60, -3, 16, 55, 50, vSlag);
-            squash (v, sSustain, 60, 0, 70, 5, 300, qPump); modal (v, sLow, 40, 0, 80, 1.5f, 30, mBell);
-            modal (v, sMid, 40, 0, 1500, 0.4f, 60, mPlate); saturate (v, sHigh, 50, -3, 14, 65, 60, vMolten); });
+            modal (v, sAttack, 264, 0, 300, 0.8f, 50, mAnvil); saturate (v, sPump, 100, -3, 14, 55, 50, vSlag);
+            squash (v, sSustain, 100, 0, 60, 5, 300, qPump); modal (v, sLow, 110, 0, 80, 1.5f, 30, mBell);
+            modal (v, sMid, 100, 0, 1500, 0.4f, 60, mPlate); saturate (v, sHigh, 100, -3, 12, 65, 60, vMolten); });
         return ps;
     }
 
@@ -210,7 +218,7 @@ namespace ffr
             switch (p % kFields)
             {
                 case fFx: s = std::string ("The effect on the ") + who + " part: Modal Bank (struck metal), Saturate (seven flavors of distortion), Squash (an over-the-top compressor) or Pitch Drop. Off leaves the part as it is."; break;
-                case fMix: s = std::string ("How much of the ") + who + " part is the effect and how much is the part itself."; break;
+                case fMix: s = std::string ("How much of the effect the ") + who + " part gets. 100 % is the calibrated amount. Modal Bank adds its ring to the part (up to 300 % for more); Saturate, Squash and Pitch Drop cross from the part to the effect."; break;
                 case fLevel: s = std::string ("Level of the ") + who + " part after its effect: with no effect it is a transient shaper or a band gain."; break;
                 case fA: s = "First knob. Modal Bank: Tune (the root pitch). Saturate: Drive. Squash: how hard it squashes (threshold and ratio together). Pitch Drop: Depth (how far the pitch falls)."; break;
                 case fB: s = "Second knob. Modal Bank: Ring (how long it rings). Saturate: Tone (dark to bright). Squash: Attack. Pitch Drop: Time (how long the fall takes)."; break;
@@ -226,6 +234,7 @@ namespace ffr
             case pPumpLen: return "How long the Pump part is, the body after the attack, before the sound settles into Sustain.";
             case pXLow: return "Where Low ends and Mid begins.";
             case pXHigh: return "Where Mid ends and High begins.";
+            case pWet: return "A parallel path for the whole plugin: 100 % is everything processed, lower brings in the original sound (time-aligned). The stems are not affected.";
             case pStems: return "What the stem export (the chip at the bottom) writes: the three Bands (Low, Mid, High: the whole chain, so they add up to the plugin's output) or the three Layers of a hit (Attack, Pump, Sustain: after their effects, before the bands). Each is a mono file.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";

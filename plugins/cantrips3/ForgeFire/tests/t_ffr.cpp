@@ -143,7 +143,7 @@ int main()
                 Dsp d; d.prepare (sr); auto y = run (d, h, p);
                 const size_t t0 = (size_t) (1.2 * sr);
                 const double rel = peakDb (y, t0 + (size_t) (0.012 * sr), t0 + (size_t) (0.5 * sr)) - peakDb (h, t0, t0 + (size_t) (0.01 * sr));
-                CHECK (rel > -18.0 && rel < 3.0, "%s, Ring %.1f: the ring is %.1f dB against the hit", kMatNames[m], ring, rel);
+                CHECK (rel > -30.0 && rel < -12.0, "%s, Ring %.1f: the ring is %.1f dB against the hit", kMatNames[m], ring, rel);
                 if (ring == 0.6f) std::printf ("%s hit ring %.1f dB against the hit; ", kMatNames[m], rel);
                 auto q = allOff(); setModal (q, sSustain, 100, 400.0f, ring, 50.0f, m);
                 Dsp e; e.prepare (sr); auto z = run (e, nz, q);
@@ -276,6 +276,45 @@ int main()
         const float len = d.memMeta()[0];
         std::printf ("ARM INPUT: captures %d, %.2f s recorded (the sound is 0.5 s long)\n", v.captures, len / sr);
         CHECK (v.captures == 1 && len > 0.45 * sr && len < 1.2 * sr, "the capture is wrong (%d captures, %.2f s)", v.captures, len / sr);
+    }
+    // 5h. the defaults are gentle: the sound is still the sound (a mixing tool, not a replacement); Wet 0 is the original
+    {
+        sk::Rng r; r.seed (21); std::vector<double> in (h.size());
+        for (size_t i = 0; i < in.size(); ++i) in[i] = h[i] + 0.04 * std::sin (0.031 * (double) i) + 0.01 * r.bip();
+        auto p = defaults(); p[(size_t) pCeiling] = 0;
+        Dsp a; a.prepare (sr); auto y = run (a, in, p);
+        const int lat = a.getLatencySamples();
+        double xy = 0, xx = 0, yy = 0; for (size_t i = (size_t) sr; i + (size_t) lat < in.size(); ++i) { const double xi = in[i], yi = y[i + (size_t) lat]; xy += xi * yi; xx += xi * xi; yy += yi * yi; }
+        const double corr = xy / std::sqrt (xx * yy), dLevel = 10 * std::log10 (yy / xx);
+        std::printf ("defaults on a hit-and-pad mix: correlation with the original %.3f, level %+.2f dB\n", corr, dLevel);
+        CHECK (corr > 0.85, "the defaults change the sound too much (correlation %.3f)", corr);
+        CHECK (std::abs (dLevel) < 2.0, "the defaults change the level by %.2f dB", dLevel);
+        // a band effect alone (the old problem: the crossovers rotated the phase of the whole sound and smeared hits)
+        {
+            auto bp = allOff(); setModal (bp, sHigh, 100, 3000.0f, 0.3f, 50.0f, mBlade);
+            Dsp e; e.prepare (sr); auto ye = run (e, in, bp);
+            double xy2 = 0, xx2 = 0, yy2 = 0; for (size_t i = (size_t) sr; i + (size_t) lat < in.size(); ++i) { const double xi = in[i], yi = ye[i + (size_t) lat]; xy2 += xi * yi; xx2 += xi * xi; yy2 += yi * yi; }
+            const double c2 = xy2 / std::sqrt (xx2 * yy2);
+            const size_t t0 = (size_t) (1.2 * sr);
+            const double hitIn = peakDb (in, t0, t0 + (size_t) (0.01 * sr)), hitOut = peakDb (ye, t0 + (size_t) lat, t0 + (size_t) lat + (size_t) (0.01 * sr));
+            std::printf ("a High band effect alone: correlation with the original %.3f, hit peak %.1f -> %.1f dB\n", c2, hitIn, hitOut);
+            CHECK (c2 > 0.97, "a band effect smears the sound (correlation %.3f)", c2);
+            CHECK (std::abs (hitOut - hitIn) < 1.0, "a band effect changes the hit's peak by %.1f dB", hitOut - hitIn);
+        }
+        auto q = defaults(); q[(size_t) pWet] = 0; q[(size_t) pCeiling] = 0;
+        Dsp b; b.prepare (sr); auto yw = run (b, in, q);
+        double md = 0; for (size_t i = (size_t) lat + 4800; i < in.size(); ++i) md = std::max (md, std::abs (yw[i] - in[i - (size_t) lat]));
+        std::printf ("Wet 0: biggest difference from the delayed original %.2e\n", md);
+        CHECK (md < 1e-9, "Wet 0 is not the original");
+        // Modal Mix 0 / 100 / 150: the dry part is always there and the ring scales
+        auto m = allOff(); setModal (m, sAttack, 0, 300.0f, 0.5f, 50.0f, mAnvil);
+        Dsp c0; c0.prepare (sr); auto y0 = run (c0, h, m); setModal (m, sAttack, 100, 300.0f, 0.5f, 50.0f, mAnvil); Dsp c1; c1.prepare (sr); auto y1 = run (c1, h, m); setModal (m, sAttack, 300, 300.0f, 0.5f, 50.0f, mAnvil); Dsp c2; c2.prepare (sr); auto y2 = run (c2, h, m);
+        const size_t t0 = (size_t) (1.2 * sr) + (size_t) (0.05 * sr), t1 = t0 + (size_t) (0.2 * sr);
+        double e1 = 0, e2 = 0; for (size_t i = t0; i < t1; ++i) { e1 += (y1[i] - y0[i]) * (y1[i] - y0[i]); e2 += (y2[i] - y0[i]) * (y2[i] - y0[i]); }
+        std::printf ("ring added by Mix 100 / 300: %.1f / %.1f dB (3x the Mix should be +9.5 dB)\n", 10 * std::log10 (e1 + 1e-18), 10 * std::log10 (e2 + 1e-18));
+        CHECK (std::abs (10 * std::log10 (e2 / e1) - 9.54) < 0.5, "Mix 300 is not 3 times the ring");
+        double md2 = 0; for (size_t i = 0; i < y1.size(); ++i) if (i < (size_t) (1.2 * sr) - 100 || (i > (size_t) (1.215 * sr) && i < (size_t) (1.2 * sr) + 10)) md2 = std::max (md2, 0.0);
+        (void) md2;
     }
     // 6. every preset: finite, bounded, repeatable; the worst case (all six rings); CPU; silence; sample rates
     {

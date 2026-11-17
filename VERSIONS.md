@@ -67,7 +67,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Leyline | 1.0.0 |
 | | | BellOfSilence | 1.0.1 |
 | | | RingSong | 1.0.1 |
-| | | ForgeFire | 1.1.0 |
+| | | ForgeFire | 1.2.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.9.2 |
 | Loudmark | 1.4.0 | | |
@@ -78,6 +78,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Forge-fire 1.2.0: a mixing tool, not a replacement (2026-11-17; engine tested offline, editor not compiled, not heard)
+- Why: "it sounds worse" and "effects should be fully wet by default but a bit more subtle, more of a mixing tool and sound candy". Two causes found in the code: (1) the Modal Bank replaced part of the sound with its narrow resonators (the old default was Attack at Mix 60 and High at Mix 40, so 60 % of every hit and 40 % of everything above 2.5 kHz was swapped for ringing); (2) as soon as any band slot was on, the whole sound went through the band crossovers' phase shift, which smears hits, and no Mix could undo it.
+- **Modal Bank is additive**: the part stays and **Mix scales the ring added to it** (100 % is the calibrated amount, 22 dB under a hit and 9 dB under steady sound; up to 300 %). Saturate, Squash and Pitch Drop remain inserts (Mix crosses from the part to the effect).
+- **The band stage no longer filters the sound**: with every band Level at 0 dB only what the effects add (each slot's output minus its own dry band) is summed into the untouched sound, so hits keep their punch (correlation with the original 0.998 and the hit peak unchanged with a High band effect on, where it was -0.6 before); when a band Level is moved, the processed bands are summed instead (a gain needs that), crossfaded over 20 ms.
+- **Every Mix defaults to 100 % and every default is gentle**: Attack a quiet anvil ring, Low a warm Ember saturation (5 dB drive), High a faint blade shimmer, the rest Off with gentle knobs (Saturate 9 dB, Squash 25 %). The defaults on a hit-and-pad test mix change its level by +1 dB.
+- **New global Wet** (0 to 100 %, 100): a parallel path of the original sound at the plugin's own latency; the stems are not affected.
+- 32 presets, gentle first: Warm Hits, Glint on Top, Weight and Snap, Glue the Body, Tighten the Tail, Open the Room, Soften, Dry Punch, Rust Air, Molten Highs, Slag Bite, Cinder Floor, Quench the Mix, Hammerhead Light; the metal ones; the drops; and four loud on purpose (Brickwall Hammer, Pumping Forge, Crush Everything, Everything Is Metal). 51 parameters; 1.1.0 sessions do not carry over (Mix has a new range and meaning, Wet is new; nothing had shipped).
+- Offline (`tests/t_ffr.cpp`, synthetic only): a High band effect alone leaves the sound 0.998 correlated with the original; Wet 0 is the delayed original exactly; Modal Mix 300 is 3x the ring of Mix 100; the hit ring at Mix 100 is 20 to 23 dB under the hit for every material and Ring; steady noise through a Sustain metal slot is +0.6 dB; everything off is still the input delayed bit for bit; all the earlier tests pass. This cannot show how it sounds: whether the defaults now read as candy and not as a replacement is for your ears.
 
 ### Forge-fire 1.1.0: Saturate, Squash and Pitch Drop, and a stem export (2026-11-17; engine tested offline, editor not compiled, not built or auditioned)
 - **Three new effects** for any of the six slots (the old Tune, Ring, Bright and Material are now generic knobs A, B, C and Type, named by the slot's effect; the parameter table changed, so 1.0.0 sessions do not carry over (nothing had shipped)):

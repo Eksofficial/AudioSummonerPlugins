@@ -11,8 +11,11 @@
 //   Slots   - each of the three layers: out = Level x ((1 - Mix) x part + Mix x effect (part)).
 //   Bands   - the sum goes through a 3-way Linkwitz-Riley split (the low band is run through
 //             the high crossover's all-pass so the three add back flat), and each band has a
-//             slot of its own. While every band slot is neutral (no effect, 0 dB) the split is
-//             skipped (a 20 ms crossfade), so the sound is untouched, bit for bit.
+//             slot of its own. Two ways back: with every band Level at 0 dB the sound itself is
+//             never filtered and only what each effect ADDS (its output minus its own dry band)
+//             is summed in (no crossover phase shift, hits keep their punch; with no effect on, the
+//             sound is untouched, bit for bit); when a band Level moves, the three processed bands
+//             are summed instead (a band gain needs that), crossfaded over 20 ms.
 //   Effects - Off, and:
 //     Modal Bank  ten resonators per channel at the partials of a metal (Anvil, Blade, Bell, Plate,
 //                 Pipe, Coins), driven by the part, so a hit rings like struck metal. Gain laws:
@@ -36,6 +39,9 @@
 //                 new reads cross over in 4 ms. Curves: Drop, Dive, Snap, Tumble. Wobble adds a
 //                 6.5 Hz waver. It reads from the slot's own delay line, so Mix 0 and a drop that
 //                 has not started are the dry part, exactly.
+//   Mix     - every slot: out = Level x (...). Modal Bank is additive (the part stays and Mix scales the ring that is
+//             added to it, up to 300 %); Saturate, Squash and Pitch Drop are inserts (Mix crosses from the part to the effect).
+//   Wet     - a global parallel path: the plugin's output against the dry sound at the same latency.
 //   Output  - Output, then a look-ahead limiter at the Ceiling.
 // With every Mix at 0 and every Level at 0 dB the output is the input delayed, exactly.
 // Latency = 2.5 ms + 2 x 15 samples (every slot is aligned) + the limiter's 1.5 ms.
@@ -58,7 +64,7 @@ namespace ffr
 {
     constexpr int kPartials = 10;
     constexpr int kFixLat = 15;                              // the oversampler's latency, in samples: every slot has it
-    constexpr double kModalHit = 1.8, kModalSteady = 0.8;    // set from tests/t_ffr.cpp: hit law (Attack, Pump) and steady law (Sustain, bands)
+    constexpr double kModalHit = 0.5, kModalSteady = 0.28;    // set from tests/t_ffr.cpp: hit law (Attack, Pump) and steady law (Sustain, bands)
 
     inline int clampi (int v, int lo, int hi) { return std::max (lo, std::min (hi, v)); }
 
@@ -429,7 +435,7 @@ namespace ffr
             for (auto& m : sq) m.reset();
             for (auto& m : pit) m.reset();
             for (auto& m : dly) m.reset();
-            bypassDly.reset();
+            bypassDly.reset(); dryDly1.reset(); dryDly2.reset();
             for (auto& x : xo) for (auto& c : x) for (auto& b : c) b.reset();
             bw = 0.0;
             tSince = 1000000000LL; strength = 0.0; wA = wP = 0.0; wS = 1.0;
@@ -483,6 +489,7 @@ namespace ffr
             sense = v[pSense] * 0.01;
             aLen = std::max (1.0, v[pAtkLen] * 0.001 * sr);
             pLen = std::max (1.0, v[pPumpLen] * 0.001 * sr);
+            wet = v[pWet] * 0.01;
             tOut = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
@@ -512,9 +519,12 @@ namespace ffr
                     default: break;
                 }
             }
-            bandsActive = false;
+            gainMode = fxActive = false;
             for (int s = 3; s < kSlots; ++s)
-                if ((fx[(size_t) s] != xOff && mix[(size_t) s] > 0.0) || std::abs (lev[(size_t) s] - 1.0) > 1.0e-6) bandsActive = true;
+            {
+                if (fx[(size_t) s] != xOff && mix[(size_t) s] > 0.0) fxActive = true;
+                if (std::abs (lev[(size_t) s] - 1.0) > 1.0e-6) gainMode = true;
+            }
             dirty = false;
         }
 
@@ -567,28 +577,34 @@ namespace ffr
                 yl += ol; yr += orr;
             }
 
-            // bands, each through its slot (while they are all neutral the split is skipped)
-            const bool doBands = bandsActive || stemMode;
-            bw += ((doBands ? 1.0 : 0.0) - bw) * (1.0 - cBw);
-            if (! doBands && bw < 1.0e-9) bw = 0.0;
-            if (stemMode) bw = 1.0;
-            double zl = yl, zr = yr;
+            // bands, each through its slot. Two ways to put them back together:
+            //  - effects only (every Level 0 dB): the sound itself is untouched and only what the effects ADD is summed in
+            //    (each slot's output minus its own dry band), so there is no crossover phase shift on the sound and hits keep their punch;
+            //  - a band Level moved: the three processed bands are summed (the low band all-passed, so they add back flat), which
+            //    is what a band gain needs; the two are crossfaded over 20 ms when you cross between them.
+            const bool doBands = fxActive || gainMode || stemMode || bw > 0.0;
+            bw += ((gainMode ? 1.0 : 0.0) - bw) * (1.0 - cBw);
+            if (! gainMode && bw < 1.0e-9) bw = 0.0;
             double byl, byr; bypassDly.process (yl, yr, byl, byr);
-            if (bw > 0.0 || doBands)
+            double zl = byl, zr = byr;
+            if (doBands)
             {
                 double bl[3], br[3];
                 split (0, yl, bl); split (1, yr, br);
-                double sl2 = 0.0, sr2 = 0.0;
+                double sumL = 0.0, sumR = 0.0, addL = 0.0, addR = 0.0;
                 for (int b = 0; b < 3; ++b)
                 {
-                    double ol, orr; slotProcess (sLow + b, bl[b], br[b], ol, orr);
+                    double ol, orr, dry[2]; slotProcess (sLow + b, bl[b], br[b], ol, orr, dry);
                     stemV[(size_t) (3 + b)] = { ol, orr };
-                    sl2 += ol; sr2 += orr;
+                    sumL += ol; sumR += orr; addL += ol - dry[0]; addR += orr - dry[1];
                 }
-                zl = (1.0 - bw) * byl + bw * sl2; zr = (1.0 - bw) * byr + bw * sr2;
+                zl = (1.0 - bw) * (byl + addL) + bw * sumL; zr = (1.0 - bw) * (byr + addR) + bw * sumR;
             }
-            else { zl = byl; zr = byr; }
 
+            {   // Wet: the dry sound at the plugin's own latency (the sound delayed, then through two slot-sized delays), for parallel use
+                double a, b, c, e; dryDly1.process (xl, xr, a, b); dryDly2.process (a, b, c, e);
+                zl = (1.0 - wet) * c + wet * zl; zr = (1.0 - wet) * e + wet * zr;
+            }
             outG += (tOut - outG) * (1.0 - cOut);
             double io[2] = { zl * outG, zr * outG };
             limiter.process (io, 2);
@@ -623,10 +639,11 @@ namespace ffr
         }
 
         // out = Level x ((1 - Mix) x part + Mix x effect (part)); every slot's output is kFixLat late
-        inline void slotProcess (int s, double l, double r, double& ol, double& orr)
+        inline void slotProcess (int s, double l, double r, double& ol, double& orr, double* dryOut = nullptr)
         {
             const int f = fx[(size_t) s];
-            const double m = f == xOff ? 0.0 : mix[(size_t) s];
+            const double m = f == xOff ? 0.0 : mix[(size_t) s];   // 0..3 (above 1 only means more ring, for the additive Modal Bank)
+            const double mi = std::min (1.0, m);
             double dlv, drv, wl = 0.0, wr = 0.0;
             if (m > 0.0 && f == xPitch) pit[(size_t) s].process (l, r, dlv, drv, wl, wr);
             else
@@ -641,10 +658,19 @@ namespace ffr
                         default: break;
                     }
             }
+            if (dryOut) { dryOut[0] = dlv; dryOut[1] = drv; }
             if (m > 0.0) slotView[(size_t) s] += (std::min (1.0, std::sqrt (0.5 * (wl * wl + wr * wr)) * 4.0) - slotView[(size_t) s]) * 0.0007;
             else slotView[(size_t) s] *= 0.999;
-            ol = lev[(size_t) s] * ((1.0 - m) * dlv + m * wl);
-            orr = lev[(size_t) s] * ((1.0 - m) * drv + m * wr);
+            if (f == xModal)   // additive: the part stays, the ring is added to it (Mix = how much ring)
+            {
+                ol = lev[(size_t) s] * (dlv + m * wl);
+                orr = lev[(size_t) s] * (drv + m * wr);
+            }
+            else               // an insert: Mix crosses from the part to the effect
+            {
+                ol = lev[(size_t) s] * ((1.0 - mi) * dlv + mi * wl);
+                orr = lev[(size_t) s] * ((1.0 - mi) * drv + mi * wr);
+            }
         }
 
         double sr = 48000.0;
@@ -655,13 +681,14 @@ namespace ffr
         double strength = 0.0, thLo = 2.05, sense = 0.7, aLen = 384.0, pLen = 2880.0, wA = 0.0, wP = 0.0, wS = 1.0, cW = 0.99;
         int hitCount = 0, seenHits = 0; double hitStr = 0.0, levelV = 0.0;
         std::array<std::array<std::array<sk::Biquad, 2>, 2>, 6> xo;   // [filter][channel][stage]: LR4 low and high at the low crossover, then at the high crossover, then the low band's all-pass pair
-        bool bandsActive = false, stemMode = false; double bw = 0.0, cBw = 0.999;
+        bool gainMode = false, fxActive = false, stemMode = false; double bw = 0.0, cBw = 0.999;
         std::array<Modal, kSlots> modal;
         std::array<Sat, kSlots> sat;
         std::array<Squash, kSlots> sq;
         std::array<Pitch, kSlots> pit;
         std::array<Dly, kSlots> dly;
-        Dly bypassDly;
+        Dly bypassDly, dryDly1, dryDly2;
+        double wet = 1.0;
         std::array<std::array<double, 2>, 6> stemV {};
         std::array<int, kSlots> fx {};
         std::array<double, kSlots> mix {}, lev {}, slotView {};
