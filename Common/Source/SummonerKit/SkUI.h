@@ -2630,6 +2630,7 @@ namespace sk::ui
         TextButton bypassButton { "BYPASS" };
         ArrowButton undoButton { false }, redoButton { true };
         TextButton licenseButton { "UNLICENSED - ENTER KEY" };
+    public:
         // opt-in: one more button in the header, left of undo (Coven's FIX ALL)
         void setExtraButton (const juce::String& text, const juce::String& tip, std::function<void()> fn)
         {
@@ -2642,6 +2643,7 @@ namespace sk::ui
         }
         TextButton extraButton { "" };
         bool hasExtraButton = false;
+    private:
         sk::help::Button helpButton;
         sk::help::TooltipWindow tooltips { this, 650 };
         brand::Hook brandHook { *this };
