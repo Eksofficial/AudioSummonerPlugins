@@ -310,7 +310,7 @@ void PanAudioProcessor::prepareToPlay (double sampleRate, int)
     outStage.prepare (fs, raw (pp::Mix), raw (pp::TrimDb));
 }
 
-void PanAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void PanAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
 

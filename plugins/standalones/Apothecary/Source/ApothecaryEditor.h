@@ -3,6 +3,7 @@
 #include "ApothecaryProcessor.h"
 #include "../../Upmix71/Source/FabUI.h"   // look and feel shared with the other standalones
 #include "SummonerKit/SkHelp.h"
+#include "SummonerKit/SkLicenseUI.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -318,6 +319,7 @@ private:
 
     sk::extra::ArrowButton undoButton { false, [] { return apui::accent(); }, [] { return fab::pillOff; } };
     sk::extra::ArrowButton redoButton { true,  [] { return apui::accent(); }, [] { return fab::pillOff; } };
+    juce::TextButton licenseButton { "ENTER LICENSE KEY" };   // shown only while unlicensed
     sk::extra::UndoTracker undo;
     sk::help::Button helpButton;
     sk::help::TooltipWindow tooltips { this, 650 };

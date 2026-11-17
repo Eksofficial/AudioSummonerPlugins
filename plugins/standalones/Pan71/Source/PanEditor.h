@@ -3,6 +3,7 @@
 #include "PanProcessor.h"
 #include "../../Upmix71/Source/FabUI.h"   // look and feel shared with the other standalones
 #include "SummonerKit/SkHelp.h"
+#include "SummonerKit/SkLicenseUI.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -245,6 +246,7 @@ private:
 
     sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
     sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
+    juce::TextButton licenseButton { "ENTER LICENSE KEY" };   // shown only while unlicensed
     sk::extra::StoreLink storeLink { [] { return grimoire::on() ? grimoire::col::ember : fab::blue; } };
     sk::extra::UndoTracker undo;
     sk::help::Button helpButton;

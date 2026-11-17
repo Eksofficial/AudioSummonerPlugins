@@ -8,6 +8,7 @@ struct PenroseTraits
     using Dsp  = pen::Dsp;
     using View = pen::Dsp::View;
     static constexpr int kNumParams = pen::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::penrose;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = pen::pCeiling;
     static const sk::ParamInfo* params() { return pen::kParams; }

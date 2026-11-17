@@ -8,6 +8,7 @@ struct RevenantTraits
     using Dsp  = rev::Dsp;
     using View = rev::Dsp::View;
     static constexpr int kNumParams = rev::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::revenant;
     static constexpr bool hasMemory = true;   // the sound you render is saved with the session
     static constexpr int kCeilingParam = -1;
     static const sk::ParamInfo* params() { return rev::kParams; }

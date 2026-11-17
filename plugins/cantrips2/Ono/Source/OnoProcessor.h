@@ -8,6 +8,7 @@ struct OnoTraits
     using Dsp  = ono::Dsp;
     using View = ono::Dsp::View;
     static constexpr int kNumParams = ono::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::ono;
     static constexpr bool hasMemory = true;   // your performance and the takes are saved with the session
     static constexpr int kCeilingParam = ono::pCeiling;
     static constexpr int kKeepParam = ono::pSource;   // presets keep Auto Voice / Your Performance as it is

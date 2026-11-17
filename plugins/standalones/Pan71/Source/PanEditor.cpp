@@ -478,6 +478,15 @@ PanAudioProcessorEditor::PanAudioProcessorEditor (PanAudioProcessor& p)
     undo.ignore (&undoButton); undo.ignore (&redoButton); undo.ignore (&restartButton);
     addAndMakeVisible (undoButton);
     addAndMakeVisible (redoButton);
+    licenseButton.onClick = [this]
+    {
+        sk::lic::showDialog (*this, "Pan71", [this] (const juce::String& k) { return proc.gate.activateKey (k); },
+                             [this] { licenseButton.setVisible (false); });
+    };
+    licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
+    proc.gate.recheck();
+    licenseButton.setVisible (! proc.gate.isOk());
+    addChildComponent (licenseButton);
     addChildComponent (storeLink);
     setWantsKeyboardFocus (true);
     fab::applyStyle();
@@ -629,6 +638,7 @@ void PanAudioProcessorEditor::resized()
     helpButton.setBounds (408, 8, 24, 24);
     undoButton.setBounds (438, 7, 28, 26);
     redoButton.setBounds (470, 7, 28, 26);
+    licenseButton.setBounds (506, 8, 130, 24);
     styleSwitch.setBounds (kW - 14 - 140, 8, 140, 24);
 
     field.setBounds (fieldRect);

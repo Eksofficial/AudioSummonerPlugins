@@ -25,6 +25,7 @@ namespace sk::lic
     enum Product : uint8_t
     {
         warband = 1, beastiary = 2, siegecraft = 3, haunt = 4, incant = 5, weathercaller = 6, hearth = 7, upmix = 8,
+        aether = 9, apothecary = 10, castbound = 11, changeling = 12, conflux = 13, coven = 14, exorcist = 15, farcall = 16, forgefire = 17, goblingate = 18, grindstone = 19, hollow = 20, leyline = 21, lich = 22, liturgy = 23, loot = 24, masonry = 25, masquerade = 26, matterize = 27, mimic = 28, ono = 29, ouroboros = 30, pan71 = 31, penrose = 32, reaver = 33, revenant = 34, ringsong = 35, sieve = 36, sirlongbody = 37, slumber = 38, tongues = 39, undercroft = 40, vessel = 41,
         bundleSix = 200,   // the six new plugins
         everything = 255
     };
@@ -278,7 +279,7 @@ namespace sk::lic
     {
         if (keyProd < 0) return false;
         if (keyProd == everything || keyProd == (int) mine) return true;
-        return keyProd == bundleSix && mine != warband && mine != upmix;
+        return keyProd == bundleSix && mine >= beastiary && mine <= hearth;
     }
 
     inline juce::File keyFile()
@@ -340,5 +341,36 @@ namespace sk::lic
     private:
         double sr = 48000.0;
         int64_t pos = 0;
+    };
+
+    //==========================================================================
+    // Drop-in licence check for plugins that do not use the kit's processor:
+    // a member `sk::lic::Gate gate { sk::lic::xxx };`, then call
+    // `gate.apply (buffer, getSampleRate())` at the end of processBlock.
+    struct Gate
+    {
+        explicit Gate (Product p) : prod (p) { licensed.store (isLicensed (p)); }
+        template <class Buf> void apply (Buf& b, double sampleRate)
+        {
+            if (licensed.load (std::memory_order_relaxed)) return;
+            if (sampleRate != sr) { sr = sampleRate; nag.prepare (sr); }
+            const int n = b.getNumSamples(), ch = b.getNumChannels();
+            for (int i = 0; i < n; ++i)
+            {
+                const float g = nag.next (false);
+                if (g < 1.0f) for (int c = 0; c < ch; ++c) b.getWritePointer (c)[i] *= g;
+            }
+        }
+        juce::String activateKey (const juce::String& key)
+        {
+            auto err = activate (key, prod);
+            if (err.isEmpty()) licensed.store (true);
+            return err;
+        }
+        void recheck() { licensed.store (isLicensed (prod)); }
+        bool isOk() const { return licensed.load(); }
+        std::atomic<bool> licensed { false };
+    private:
+        Product prod; Nag nag; double sr = 0.0;
     };
 }

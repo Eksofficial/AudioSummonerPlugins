@@ -212,6 +212,15 @@ ApothecaryAudioProcessorEditor::ApothecaryAudioProcessorEditor (ApothecaryAudioP
     undo.ignore (&undoButton); undo.ignore (&redoButton);
     addAndMakeVisible (undoButton);
     addAndMakeVisible (redoButton);
+    licenseButton.onClick = [this]
+    {
+        sk::lic::showDialog (*this, "Apothecary", [this] (const juce::String& k) { return proc.gate.activateKey (k); },
+                             [this] { licenseButton.setVisible (false); });
+    };
+    licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
+    proc.gate.recheck();
+    licenseButton.setVisible (! proc.gate.isOk());
+    addChildComponent (licenseButton);
     addAndMakeVisible (styleSwitch);
     addAndMakeVisible (presetBar);
     helpButton.accent = [] { return fab::blue; };
@@ -417,6 +426,7 @@ void ApothecaryAudioProcessorEditor::resized()
     helpButton.setBounds (462, 8, 24, 24);
     undoButton.setBounds (494, 7, 28, 26);
     redoButton.setBounds (526, 7, 28, 26);
+    licenseButton.setBounds (562, 8, 130, 24);
     sBypass.setBounds (kW - 14 - 140 - 18 - 150, 8, 150, 24);
     styleSwitch.setBounds (kW - 14 - 140, 8, 140, 24);
 

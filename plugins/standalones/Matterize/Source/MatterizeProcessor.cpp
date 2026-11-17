@@ -79,7 +79,7 @@ void MatterizeAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
 }
 
-void MatterizeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
 
@@ -97,7 +97,7 @@ void MatterizeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
             const int len = juce::jmin (work.getNumSamples(), n - done);
             juce::AudioBuffer<float> part (buffer.getArrayOfWritePointers(), numCh, done, len);
             juce::MidiBuffer none;
-            processBlock (part, none);
+            processInner (part, none);
             done += len;
         }
         return;

@@ -387,7 +387,7 @@ void HollowAudioProcessor::prepareToPlay (double sampleRate, int)
     outStage.prepare (fs, raw (hp::Mix), raw (hp::Trim));
 }
 
-void HollowAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void HollowAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
 

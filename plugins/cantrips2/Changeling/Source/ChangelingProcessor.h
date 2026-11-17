@@ -8,6 +8,7 @@ struct ChangelingTraits
     using Dsp  = chn::Dsp;
     using View = chn::Dsp::View;
     static constexpr int kNumParams = chn::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::changeling;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;
     static constexpr int kKeepParam = chn::pDelta;   // presets leave Delta Solo alone

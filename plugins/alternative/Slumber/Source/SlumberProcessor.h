@@ -8,6 +8,7 @@ struct SlumberTraits
     using Dsp  = slm::Dsp;
     using View = slm::Dsp::View;
     static constexpr int kNumParams = slm::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::slumber;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;
     static const sk::ParamInfo* params() { return slm::kParams; }

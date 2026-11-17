@@ -1,4 +1,5 @@
 #pragma once
+#include "SummonerKit/SkLicense.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <array>
@@ -47,7 +48,9 @@ public:
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { processInner (b, m); gate.apply (b, getSampleRate()); }
+    void processInner (juce::AudioBuffer<float>&, juce::MidiBuffer&);
+    sk::lic::Gate gate { sk::lic::pan71 };   // offline licence key; unlicensed copies go silent 5 s in every 50
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }

@@ -368,6 +368,15 @@ MatterizeAudioProcessorEditor::MatterizeAudioProcessorEditor (MatterizeAudioProc
     undo.ignore (&undoButton); undo.ignore (&redoButton);
     addAndMakeVisible (undoButton);
     addAndMakeVisible (redoButton);
+    licenseButton.onClick = [this]
+    {
+        sk::lic::showDialog (*this, "Matterize", [this] (const juce::String& k) { return proc.gate.activateKey (k); },
+                             [this] { licenseButton.setVisible (false); });
+    };
+    licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
+    proc.gate.recheck();
+    licenseButton.setVisible (! proc.gate.isOk());
+    addChildComponent (licenseButton);
     addChildComponent (storeLink);
     storeLink.setVisible (juce::String (sk::extra::storeUrl()).isNotEmpty());
     setWantsKeyboardFocus (true);
@@ -504,6 +513,7 @@ void MatterizeAudioProcessorEditor::resized()
     helpButton.setBounds (presetBar.getX() - 4 - 26, 27, 26, 26);
     redoButton.setBounds (helpButton.getX() - 6 - 28, 26, 28, 28);
     undoButton.setBounds (redoButton.getX() - 4 - 28, 26, 28, 28);
+    licenseButton.setBounds (undoButton.getX() - 8 - 130, 28, 130, 24);
     storeLink.setBounds (kW - 16 - 240, kH - 26, 240, 18);
     styleSwitch.setBounds (contentX + 118, 28, 140, 24);
 

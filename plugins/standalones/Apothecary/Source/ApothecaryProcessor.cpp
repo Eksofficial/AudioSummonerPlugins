@@ -130,7 +130,7 @@ void ApothecaryAudioProcessor::currentValues (float* out) const
     for (int p = 0; p < kNumParams; ++p) out[p] = raw[(size_t) p]->load();
 }
 
-void ApothecaryAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void ApothecaryAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();

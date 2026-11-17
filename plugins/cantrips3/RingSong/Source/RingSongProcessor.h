@@ -8,6 +8,7 @@ struct RingSongTraits
     using Dsp  = rsg::Dsp;
     using View = rsg::Dsp::View;
     static constexpr int kNumParams = rsg::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::ringsong;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = rsg::pCeiling;
     static const sk::ParamInfo* params() { return rsg::kParams; }

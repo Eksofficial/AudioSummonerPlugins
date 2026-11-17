@@ -26,60 +26,64 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.3.2 | Gauntlet | 1.12.0 |
-| Upmix71 | 1.4.3 | Castbound | 1.10.0 |
-| Matterize | 1.3.3 | Leviathan | 1.9.3 |
-| Warband | 1.7.0 | Loot | 1.9.0 |
-| Beastiary | 1.11.0 | Lich | 1.15.0 |
+| Upmix71 | 1.5.0 | Castbound | 1.11.0 |
+| Matterize | 1.4.0 | Leviathan | 1.9.3 |
+| Warband | 1.7.0 | Loot | 1.10.0 |
+| Beastiary | 1.12.0 | Lich | 1.16.0 |
 | Siegecraft | 1.16.0 | | |
 | Haunt | 1.4.1 | Portal | 1.13.0 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
-| Hearth | 1.5.1 | Mimic | 1.9.0 |
+| Hearth | 1.5.1 | Mimic | 1.10.0 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.0 |
 | | | ItsComing | 1.4.1 |
-| | | GoblinGate | 1.6.0 |
+| | | GoblinGate | 1.7.0 |
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
-| | | SirLongbody | 1.7.0 |
+| | | SirLongbody | 1.8.0 |
 | Legion | 2.10.0 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.7.0 | Ono | 1.6.0 |
-| Harbinger | 1.14.0 | Grindstone | 1.6.0 |
-| | | Tongues | 1.6.0 |
-| | | Ouroboros | 1.8.0 |
-| | | Farcall | 2.1.0 |
-| | | Penrose | 1.5.0 |
-| | | Changeling | 1.6.0 |
+| Liturgy | 1.8.0 | Ono | 1.7.0 |
+| Harbinger | 1.14.0 | Grindstone | 1.7.0 |
+| | | Tongues | 1.7.0 |
+| | | Ouroboros | 1.9.0 |
+| | | Farcall | 2.2.0 |
+| | | Penrose | 1.6.0 |
+| | | Changeling | 1.7.0 |
 | | | Wayfarer | 1.5.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.8.0 |
 | | | Plate | 1.6.0 |
-| | | Undercroft | 1.6.0 |
-| | | Conflux | 1.14.0 |
-| | | Vessel | 1.6.0 |
-| | | Exorcist | 1.1.0 |
+| | | Undercroft | 1.7.0 |
+| | | Conflux | 1.15.0 |
+| | | Vessel | 1.7.0 |
+| | | Exorcist | 1.2.0 |
 | | | Herald | 1.1.0 |
-| | | Coven | 1.2.0 |
-| | | Masquerade | 1.3.0 |
-| | | Aether | 1.3.0 |
-| | | Reaver | 1.2.0 |
-| | | Revenant | 1.4.0 |
-| | | Slumber | 0.3.0 |
-| | | Leyline | 1.1.0 |
+| | | Coven | 1.3.0 |
+| | | Masquerade | 1.4.0 |
+| | | Aether | 1.4.0 |
+| | | Reaver | 1.3.0 |
+| | | Revenant | 1.5.0 |
+| | | Slumber | 0.4.0 |
+| | | Leyline | 1.2.0 |
 | | | Hallmark | 1.0.1 |
 | | | BellOfSilence | 1.1.0 |
-| | | RingSong | 1.1.0 |
-| | | ForgeFire | 1.2.0 |
+| | | RingSong | 1.2.0 |
+| | | ForgeFire | 1.3.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.10.0 |
 | Loudmark | 1.5.0 | | |
-| Apothecary | 1.1.0 | | |
-| Masonry | 1.8.0 | | |
-| Hollow | 1.5.0 | | |
-| Pan71 | 1.3.0 | Sieve | 1.7.0 |
+| Apothecary | 1.2.0 | | |
+| Masonry | 1.9.0 | | |
+| Hollow | 1.6.0 | | |
+| Pan71 | 1.4.0 | Sieve | 1.8.0 |
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Licensing: 35 plugins become paid products (2026-11-17; offline keys, not built or tested with JUCE)
+Every plugin below bumps MINOR and gets its own licence product id (`SkLicense.h`; `tools/keygen.py` knows the names), so a key for one plugin unlocks only that plugin (an `everything` key unlocks all; the `bundle` key still covers Beastiary..Hearth). Unlicensed copies work fully but go silent for 5 s in every 50 s, with an "enter key" button. Kit plugins: `Traits::product`. Non-kit plugins (Apothecary, Hollow, Masonry, Matterize, Pan71) use the new `sk::lic::Gate` in `SkLicense.h` (`processBlock` now calls `processInner`, then the gate) and an ENTER LICENSE KEY button beside undo/redo (position not seen). Prices (CAD): Aether 25, Apothecary 30, Beastiary 35, Castbound 20, Changeling 5, Conflux 40, Coven 40, Exorcist 25, Farcall 10, Forge-fire 15, Goblin Gate 5, Grindstone 10, Hollow 40, Leyline 10, Lich 40, Liturgy 20, Loot 10, Masonry 35, Masquerade 30, Matterize 20, Mimic 5, ONO 5, Ouroboros 10, Pan71 20, Penrose 5, Reaver 10, Revenant 10, Ring-song 10, Sieve 10, Sir Longbody 5, Slumber 15, Tongues 5, Undercroft 5, Upmix 15, Vessel 10. Free: Behemoth, Bell of Silence, Bonecrawl, Bramble, Congregation, Corruption, DownmixCheck, Gauntlet, Gnomicide, Loudmark. Leviathan (10) is retired, so it has no key.
+- Plugins: Aether 1.4.0, Apothecary 1.2.0, Beastiary 1.12.0, Castbound 1.11.0, Changeling 1.7.0, Conflux 1.15.0, Coven 1.3.0, Exorcist 1.2.0, Farcall 2.2.0, ForgeFire 1.3.0, GoblinGate 1.7.0, Grindstone 1.7.0, Hollow 1.6.0, Leyline 1.2.0, Lich 1.16.0, Liturgy 1.8.0, Loot 1.10.0, Masonry 1.9.0, Masquerade 1.4.0, Matterize 1.4.0, Mimic 1.10.0, Ono 1.7.0, Ouroboros 1.9.0, Pan71 1.4.0, Penrose 1.6.0, Reaver 1.3.0, Revenant 1.5.0, RingSong 1.2.0, Sieve 1.8.0, SirLongbody 1.8.0, Slumber 0.4.0, Tongues 1.7.0, Undercroft 1.7.0, Upmix71 1.5.0, Vessel 1.7.0
 
 ### Channel layouts: quad, 5.0 and LFE-only, in every plugin that takes a bus (2026-11-17; engines tested offline, JUCE code not compiled (no JUCE here))
 A 4-channel track is usually quad (L R Ls Rs), but the kit refused it, so a host routed it into a 5.1 plugin and it was read as L R C LFE (the 4th channel dropped as an LFE, a centre invented). Layouts are now placed by channel type. Supported: LFE only, mono, stereo, quad, 5.0, 5.1, 7.1. Every plugin below bumps MINOR; mono, stereo, 5.1 and 7.1 behave as before.

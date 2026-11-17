@@ -8,6 +8,7 @@ struct LootTraits
     using Dsp  = lot::Dsp;
     using View = lot::Dsp::View;
     static constexpr int kNumParams = lot::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::loot;
     static constexpr bool hasMemory = true;   // your sound is saved with the session
     static constexpr int kCeilingParam = lot::pCeiling;
     static const sk::ParamInfo* params() { return lot::kParams; }
