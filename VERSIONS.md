@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.3.2 | Gauntlet | 1.12.0 |
 | Upmix71 | 1.5.0 | Castbound | 1.11.0 |
-| Matterize | 1.4.0 | Leviathan | 1.9.3 |
+| Matterize | 1.4.0 | Leviathan | 1.10.0 |
 | Warband | 1.7.0 | Loot | 1.10.0 |
 | Beastiary | 1.12.0 | Lich | 1.16.0 |
 | Siegecraft | 1.16.0 | | |
@@ -68,10 +68,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Leyline | 1.2.0 |
 | | | Hallmark | 1.1.0 |
 | | | BellOfSilence | 1.2.0 |
-| | | RingSong | 1.2.0 |
+| | | RingSong | 2.0.0 |
 | | | ForgeFire | 1.4.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.3.0 | Behemoth | 1.10.1 |
+| DownmixCheck | 1.3.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.0 | | |
 | Apothecary | 1.2.0 | | |
 | Masonry | 1.9.0 | | |
@@ -80,6 +80,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Ring-song 2.0.0 (Murmur), Leviathan 1.10.0 (back), Behemoth 1.11.0 (after Lowender) (2026-11-17; engines tested offline on synthetic sounds, editors not compiled (no JUCE here), not auditioned)
+- **Ring-song 2.0.0:** the choir is gone; Ring-song now murmurs your phrases back. When you stay quiet for Pause after a phrase (at most 8 s), up to eight whispered echoes of it come back behind you: whispered as they come in (14 bands, each band's envelope driving band-limited noise, no pitch), stretched (grain overlap-add, so the pitch of the breath does not move), some played backwards, each in its own place, in a 4-line stone room. New parameters: Echoes, Stretch, Reverse, Whisper, Room, Tone, Murmur, Pause (Spread, Dry, Output, Ceiling stay); 11 presets; NEW MURMUR re-rolls. **MAJOR: old sessions of Ring-song do not load the same.** `t_rsg.cpp`: murmur silent before the pause ends, at -7.3 dB of the phrase with Murmur -4 dB, a click starts nothing, seeds repeat, every preset finite, worst 256-sample block about 2 ms (the copy of the phrase).
+- **Leviathan 1.10.0:** back from `retired/` as `plugins/alternative/Leviathan` (CMake, workflows, Build All, descriptions, DAW tags), licence product 42 (10 CAD), the engine unchanged (`t_lvt.cpp` passes, 39 presets). The editor is now a Rite like Slumber: a card with a cold silver border, light wavering overhead, bubbles, a sonar ring, whale arcs and the creature as a great eye; eight dials (Submerge, Depth, Whale Song, Creature, Level, Distance, Tail, Sonar), CALL IT / CALL A WHALE / PING, and the rest in two gear pages.
+- **Behemoth 1.11.0:** after Lowender (dual-band subharmonic, gate, drive, output filter, three ranges): the front is now Sub, Deep (the two subharmonics), Drive and a new Low-pass on the added notes only, with a Band choice (Low = half the Range, Mid, High = twice the Range) under the button; Gate, Range, Weight, Octave Up, Grit and Slam moved to the gear. Five new presets (Smooth Bass Reinforcement, Kick Support, Growling Bass, Voice of the Deep, Clean Sub Only). All the old controls and the old sound are unchanged at Low-pass 800 Hz and Band Mid.
 
 ### Hallmark 1.1.0: Auto Export (no MEASURE) and the card look of Bell of Silence (2026-11-17; engine tested offline on synthetic assets, editor not compiled (no JUCE here), not auditioned)
 - **Auto Export** (new parameter, default 6 s; Off, 3, 6, 12 s): the sound is held back for the look-ahead (reported as latency, so a render compensates it) while a running measurement of what has been heard so far sets the gain; a shadow limiter and meter at the input find what the limiter will take from the loudness and raise the gain to close the gap (only up, at most 12 dB). A sound shorter than the look-ahead is known whole before its first sample leaves, so each file of a render sets itself; longer sounds settle as they play. It starts afresh when the transport starts (or jumps back), and after the sound has left the delay plus two seconds of silence. Off keeps the manual MEASURE passes with no delay. New `maxLatencySamples`. `t_hlm.cpp`: four synthetic assets land at the aim (-9.07 against -9.0, -8.29, -6.46 against -6.0) or, when peak-limited, at the Peak; the old manual tests set Auto Off.

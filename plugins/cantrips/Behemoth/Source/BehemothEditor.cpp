@@ -147,22 +147,24 @@ BehemothEditor::BehemothEditor (BehemothProcessor& p)
                    "Weight for any sound, made from the sound itself. Behemoth follows the pitch of what you play and adds notes an octave and two octaves below it "
                    "(and an octave above, for small speakers), locked to the original in pitch, volume and shape. Nothing is synthesized: a boom that falls in pitch "
                    "drags its sub down with it, a voice with vibrato keeps its vibrato. Level Lock holds the added weight back whenever it would push your peaks higher, so "
-                   "things get heavier, not louder. Set Range to the highest pitch you want it to follow (booms 100, bass 150, voices 300) and use Weight Only to hear what "
+                   "things get heavier, not louder. Sub and Deep are the two subharmonics (one and two octaves down), Gate cleans the rumble between hits, Drive and Low-pass shape them, and Band picks the range it follows (Low for booms, Mid, High for voices; the gear holds the Range it scales). Use Weight Only to hear what "
                    "it adds. One note at a time works best: chords and full mixes give a rumble, not a sub." }),
       typed (p), scene (p)
 {
     setScene (scene);
-    bar (pWeight);
     bar (pSub);
     bar (pDeep);
-    bar (pSlam);   // 1.9: one control for intensity (Squash, Punch and Crunch together, pushed into the ceiling)
+    bar (pDrive);
+    bar (pOutLp);   // 1.11 (after Lowender): two subharmonics, a drive, an output low-pass; the gate and the Band are below
     button ("HEAR THE WEIGHT", [this] { typed.setParamFromUi (pSubOnly, typed.getParam (pSubOnly) > 0.5f ? 0.0f : 1.0f); });
-    underButton (pRange);
-    // (simplified in 1.5: Bite, Shape, Sustain, Wobble, Drive, Floor, Low Fold, Gate and Phase are set by the presets and no longer shown)
+    underButton (pBand);
     settingPage ("Tone");
+    setting (pGate);
+    setting (pRange);
+    setting (pWeight);
     setting (pUp);
     setting (pGrit);
-    setting (pRange);
+    setting (pSlam);
     settingPage ("Slam");   // 1.9: the three it drives, by hand
     setting (pSquash);
     setting (pPunch);

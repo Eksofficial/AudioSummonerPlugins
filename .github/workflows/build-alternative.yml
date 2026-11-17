@@ -44,6 +44,10 @@ on:
         description: 'Slumber'
         type: boolean
         default: false
+      leviathan:
+        description: 'Leviathan'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -123,6 +127,14 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Slumber
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  leviathan:
+    if: ${{ inputs.leviathan }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Leviathan
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

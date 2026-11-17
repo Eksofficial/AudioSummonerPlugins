@@ -25,7 +25,7 @@ namespace sk::lic
     enum Product : uint8_t
     {
         warband = 1, beastiary = 2, siegecraft = 3, haunt = 4, incant = 5, weathercaller = 6, hearth = 7, upmix = 8,
-        aether = 9, apothecary = 10, castbound = 11, changeling = 12, conflux = 13, coven = 14, exorcist = 15, farcall = 16, forgefire = 17, goblingate = 18, grindstone = 19, hollow = 20, leyline = 21, lich = 22, liturgy = 23, loot = 24, masonry = 25, masquerade = 26, matterize = 27, mimic = 28, ono = 29, ouroboros = 30, pan71 = 31, penrose = 32, reaver = 33, revenant = 34, ringsong = 35, sieve = 36, sirlongbody = 37, slumber = 38, tongues = 39, undercroft = 40, vessel = 41,
+        aether = 9, apothecary = 10, castbound = 11, changeling = 12, conflux = 13, coven = 14, exorcist = 15, farcall = 16, forgefire = 17, goblingate = 18, grindstone = 19, hollow = 20, leyline = 21, lich = 22, liturgy = 23, loot = 24, masonry = 25, masquerade = 26, matterize = 27, mimic = 28, ono = 29, ouroboros = 30, pan71 = 31, penrose = 32, reaver = 33, revenant = 34, ringsong = 35, sieve = 36, sirlongbody = 37, slumber = 38, tongues = 39, undercroft = 40, vessel = 41, leviathan = 42,
         bundleSix = 200,   // the six new plugins
         everything = 255
     };

@@ -57,6 +57,7 @@ PRODUCTS = { 'warband': 1, 'beastiary': 2, 'siegecraft': 3, 'haunt': 4, 'incant'
              'tongues': 39,
              'undercroft': 40,
              'vessel': 41,
+             'leviathan': 42,
              'bundle': 200, 'everything': 255 }
 
 def make_key (priv, product, serial):

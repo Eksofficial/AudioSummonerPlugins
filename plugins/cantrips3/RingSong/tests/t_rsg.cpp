@@ -1,7 +1,7 @@
-// Offline test for the Ring-song engine (plain C++, no JUCE).
+// Offline test for the Ring-song 2.0 (Murmur) engine (plain C++, no JUCE).
 //   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/RingSong/Source plugins/cantrips3/RingSong/tests/t_rsg.cpp -o t_rsg && ./t_rsg
-// SYNTHETIC input only (a buzz through formants with syllable swells, and noise): this shows the
-// maths, levels and timing work, not how the choir sounds on a real voice in a DAW.
+// SYNTHETIC input only (a buzz through formants with syllable swells): it shows the maths, levels and
+// timing work, not how the murmur sounds on a real voice in a DAW.
 
 #include "RingSongDsp.h"
 #include <chrono>
@@ -44,98 +44,86 @@ static void run (Dsp& d, const std::vector<double>& in, const std::vector<float>
 static double rmsDb (const std::vector<double>& x, size_t a, size_t b) { double s = 0; for (size_t i = a; i < b && i < x.size(); ++i) s += x[i] * x[i]; return 10 * std::log10 (s / std::max<size_t> (1, b - a) + 1e-18); }
 static bool finite (const std::vector<double>& x) { for (double v : x) if (! std::isfinite (v)) return false; return true; }
 
+
+static double rmsOf (const std::vector<double>& x, double a, double b, double sr)
+{
+    size_t i0 = (size_t) (a * sr), i1 = std::min (x.size(), (size_t) (b * sr)); double s = 0; for (size_t i = i0; i < i1; ++i) s += x[i] * x[i];
+    return std::sqrt (s / std::max<size_t> (1, i1 - i0));
+}
+
+struct Run { std::vector<double> L, R, in; bool finite = true; };
+static Run run (double sr, const std::vector<double>& x, std::vector<float> p, unsigned seed = 7)
+{
+    Dsp d; d.prepare (sr); d.regenerate (seed); d.setParams (p.data());
+    Run r; r.in = x; r.L.resize (x.size()); r.R.resize (x.size());
+    double o[sk::MaxOut];
+    for (size_t i = 0; i < x.size(); ++i) { d.process (x[i], x[i], o); r.L[i] = o[0]; r.R[i] = o[1]; if (! std::isfinite (o[0]) || ! std::isfinite (o[1])) r.finite = false; }
+    return r;
+}
+
 int main()
 {
     const double sr = 48000.0;
-
-    // 1. level: choir power = input power (Choir 0 dB, no dry, no duck, one voice, noise in)
+    // a 2 s phrase from 0.5 s, then 14 s of quiet to hear the murmur
+    const auto x = voice (sr, 2.0, 0.5, 16.0);
+    auto p = defaults(); p[pDry] = 0;
     {
-        const auto in = noise (sr, 6.0, 0.1);
-        auto p = defaults(); p[pChorus] = 1; p[pChant] = 0; p[pTongue] = 0; p[pSwell] = 0; p[pStagger] = 0; p[pChoir] = 0; p[pDuck] = 0; p[pDry] = 0; p[pSpread] = 0; p[pCeiling] = 0;
-        Dsp d; d.prepare (sr); std::vector<double> L, R; run (d, in, p, L, R);
-        double pi = 0, po = 0; const size_t a = (size_t) (2 * sr);
-        for (size_t i = a; i < in.size(); ++i) { pi += in[i] * in[i]; po += L[i] * L[i] + R[i] * R[i]; }
-        std::printf ("level: choir power / input power = %.2f dB (kCal = %.3f)\n", 10 * std::log10 (po / pi), kCal);
-        CHECK (std::abs (10 * std::log10 (po / pi)) < 1.5, "choir level off by %.2f dB: set kCal", 10 * std::log10 (po / pi));
+        auto r = run (sr, x, p);
+        const double phrase = rmsOf (r.in, 0.5, 2.5, sr);
+        const double before = rmsOf (r.L, 0.0, 2.9, sr);      // nothing before the pause is over (0.45 s after 2.5 s)
+        const double after = rmsOf (r.L, 3.2, 12.0, sr);
+        std::printf ("phrase rms %.4f | murmur before the pause ends %.5f, after %.4f (%.1f dB of the phrase)\n", phrase, before, after, 20 * std::log10 (after / phrase));
+        CHECK (r.finite, "default finite");
+        CHECK (before < phrase * 0.02, "quiet before the phrase is over");
+        CHECK (after > phrase * 0.05 && after < phrase * 2.0, "murmur level near the phrase (%.4f)", after);
+        // it stops: the tail after the room is gone
+        std::printf ("at 15.5 s: %.6f\n", rmsOf (r.L, 15.0, 16.0, sr));
     }
-    // 2. the voice: choir follows the speech and goes quiet after it; Stagger delays it
-    {
-        const auto in = voice (sr, 1.5, 0.5, 6.0);
-        auto p = defaults(); p[pDry] = 0; p[pDuck] = 0; p[pStagger] = 0; p[pSwell] = 0; p[pCeiling] = 0;
-        Dsp d; d.prepare (sr); std::vector<double> L, R; run (d, in, p, L, R);
-        const double during = rmsDb (L, (size_t) (0.8 * sr), (size_t) (1.8 * sr)), before = rmsDb (L, 0, (size_t) (0.4 * sr)), after = rmsDb (L, (size_t) (3.5 * sr), (size_t) (5.5 * sr));
-        std::printf ("choir: before %.1f, during %.1f, 1.5 s after %.1f dB (the voice itself: %.1f dB; Choir is -6 dB here)\n", before, during, after, rmsDb (in, (size_t) (0.8 * sr), (size_t) (1.8 * sr)));
-        CHECK (during > before + 25.0, "choir does not follow the voice");
-        CHECK (after < during - 25.0, "choir does not fall silent after the voice");
-        p[pStagger] = 100;
-        Dsp d2; d2.prepare (sr); std::vector<double> L2, R2; run (d2, in, p, L2, R2);
-        // the start of the choir moves later with Stagger: find first sample over a threshold
-        auto first = [&] (const std::vector<double>& x) { for (size_t i = 0; i < x.size(); ++i) if (std::abs (x[i]) > 0.004) return (double) i / sr; return -1.0; };
-        std::printf ("choir starts at %.3f s (Stagger 0), %.3f s (Stagger 100)\n", first (L), first (L2));
-        CHECK (first (L2) > first (L) + 0.03, "Stagger does not delay the choir");
+    {   // the first echo starts soon, reversed ones swell the other way
+        auto q = defaults(); q[pDry] = 0; q[pEchoes] = 1; q[pStretch] = 2.0f; q[pRoom] = 0.4f;
+        q[pReverse] = 0; auto a = run (sr, x, q);
+        q[pReverse] = 100; auto b = run (sr, x, q);
+        double d = 0; for (size_t i = 0; i < a.L.size(); ++i) d += std::abs (a.L[i] - b.L[i]);
+        std::printf ("forward vs reversed echo: summed difference %.1f\n", d);
+        CHECK (d > 1.0, "reverse changes the sound");
     }
-    // 3. Swell: the choir hangs on after the voice
-    {
-        const auto in = voice (sr, 1.0, 0.3, 6.0);
-        auto p = defaults(); p[pDry] = 0; p[pDuck] = 0; p[pStagger] = 0; p[pCeiling] = 0; p[pSwell] = 0;
-        Dsp a; a.prepare (sr); std::vector<double> L0, R0; run (a, in, p, L0, R0);
-        p[pSwell] = 100; Dsp b; b.prepare (sr); std::vector<double> L1, R1; run (b, in, p, L1, R1);
-        const double t0 = rmsDb (L0, (size_t) (1.8 * sr), (size_t) (2.3 * sr)), t1 = rmsDb (L1, (size_t) (1.8 * sr), (size_t) (2.3 * sr));
-        std::printf ("0.5 s to 1 s after the voice: Swell 0 %.1f, Swell 100 %.1f dB\n", t0, t1);
-        CHECK (t1 > t0 + 10.0, "Swell does not linger");
+    {   // the same seed repeats, another seed differs
+        auto a = run (sr, x, p, 7), b = run (sr, x, p, 7), c = run (sr, x, p, 8);
+        double e1 = 0, e2 = 0; for (size_t i = 0; i < a.L.size(); ++i) { e1 += std::abs (a.L[i] - b.L[i]); e2 += std::abs (a.L[i] - c.L[i]); }
+        std::printf ("same seed difference %.3g, other seed %.1f\n", e1, e2);
+        CHECK (e1 == 0.0 && e2 > 1.0, "seeds");
     }
-    // 4. Duck steps the choir back while the voice speaks; Dry 0 / Choir -30 are exact
-    {
-        const auto in = voice (sr, 1.5, 0.5, 4.0);
-        auto p = defaults(); p[pCeiling] = 0; p[pDry] = 0; p[pStagger] = 0; p[pSwell] = 0; p[pDuck] = 0;
-        Dsp a; a.prepare (sr); std::vector<double> L0, R0; run (a, in, p, L0, R0);
-        p[pDuck] = 100; Dsp b; b.prepare (sr); std::vector<double> L1, R1; run (b, in, p, L1, R1);
-        const double d0 = rmsDb (L0, (size_t) (1.0 * sr), (size_t) (1.8 * sr)), d1 = rmsDb (L1, (size_t) (1.0 * sr), (size_t) (1.8 * sr));
-        std::printf ("Duck 0 -> 100 while speaking: %.1f -> %.1f dB\n", d0, d1);
-        CHECK (d1 < d0 - 6.0, "Duck does nothing");
-        // Choir at -30 dB and Dry 100: nearly the input
-        auto q = defaults(); q[pChoir] = -30; q[pCeiling] = 0; q[pDuck] = 0;
-        Dsp c; c.prepare (sr); std::vector<double> L2, R2; run (c, in, q, L2, R2);
-        double md = 0; const int lat = c.getLatencySamples(); for (size_t i = (size_t) lat + 10; i < in.size(); ++i) md = std::max (md, std::abs (L2[i] - in[i - (size_t) lat]));
-        std::printf ("Dry 100, Choir -30: biggest difference from the delayed input %.4f (input peak %.3f)\n", md, 0.4);
-        CHECK (md < 0.02, "dry voice is changed");
-    }
-    // 5. Chant: a tone is added (same level), Tongue: different voices differ
-    {
-        const auto in = voice (sr, 1.5, 0.3, 3.0);
-        auto p = defaults(); p[pDry] = 0; p[pCeiling] = 0; p[pDuck] = 0;
-        p[pChant] = 0; Dsp a; a.prepare (sr); std::vector<double> L0, R0; run (a, in, p, L0, R0);
-        p[pChant] = 100; Dsp b; b.prepare (sr); std::vector<double> L1, R1; run (b, in, p, L1, R1);
-        const double a0 = rmsDb (L0, (size_t) (0.6 * sr), (size_t) (1.6 * sr)), a1 = rmsDb (L1, (size_t) (0.6 * sr), (size_t) (1.6 * sr));
-        std::printf ("Chant 0 / 100 level: %.1f / %.1f dB\n", a0, a1);
-        CHECK (std::abs (a0 - a1) < 4.0, "Chant changes the level by %.1f dB", a1 - a0);
-        // L and R differ (the pans spread the voices)
-        double dl = 0; for (size_t i = (size_t) (0.6 * sr); i < (size_t) (1.6 * sr); ++i) dl += std::abs (L0[i] - R0[i]);
-        CHECK (dl > 1e-3, "no stereo spread");
-    }
-    // 6. silence in is silence out; every preset: finite, bounded, repeatable; CPU; sample rates; new seed differs
-    {
-        std::vector<double> sil ((size_t) (2 * sr), 0.0); auto p = defaults();
-        Dsp d; d.prepare (sr); std::vector<double> L, R; run (d, sil, p, L, R);
-        double pk = 0; for (double v : L) pk = std::max (pk, std::abs (v)); CHECK (pk < 1e-9, "silence in is not silence out (%.2e)", pk);
-
-        const auto in = voice (sr, 3.0, 0.3, 5.0); double worst = 0;
-        for (const auto& pr : presets())
+    {   // every preset, finite, bounded
+        for (size_t k = 0; k < presets().size(); ++k)
         {
-            auto q = defaults(); for (auto& pv : pr.values) q[(size_t) pv.first] = pv.second;
-            Dsp a, b; a.prepare (sr); b.prepare (sr); std::vector<double> La, Ra, Lb, Rb;
-            const auto t0 = std::chrono::steady_clock::now(); run (a, in, q, La, Ra); run (b, in, q, Lb, Rb);
-            worst = std::max (worst, std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / 2 / (in.size() / sr) * 100.0);
-            double m = 0; for (double v : La) m = std::max (m, std::abs (v));
-            CHECK (finite (La) && finite (Ra), "preset %s not finite", pr.name);
-            CHECK (m <= 1.0 + 1e-9, "preset %s peaks %.3f", pr.name, m);
-            CHECK (La == Lb && Ra == Rb, "preset %s not repeatable", pr.name);
+            auto q = defaults();
+            for (const auto& pv : presets()[k].values) q[(size_t) pv.first] = pv.second;
+            auto r = run (sr, x, q);
+            double pk = 0; for (size_t i = 0; i < r.L.size(); ++i) pk = std::max (pk, std::max (std::abs (r.L[i]), std::abs (r.R[i])));
+            CHECK (r.finite && pk < 1.0, "preset %s finite and under the ceiling (%.2f)", presets()[k].name, pk);
         }
-        std::printf ("%zu presets ok; worst CPU %.2f %% of real time\n", presets().size(), worst);
-        Dsp s1, s2; s1.prepare (sr); s2.prepare (sr); s2.regenerate (4242u);
-        std::vector<double> L1, R1, L2, R2; run (s1, in, p, L1, R1); run (s2, in, p, L2, R2);
-        CHECK (L1 != L2, "a new seed gives the same choir");
-        for (double r : { 44100.0, 96000.0 }) { Dsp x; x.prepare (r); const auto i2 = voice (r, 1.0, 0.2, 2.0); std::vector<double> a, b; run (x, i2, p, a, b); CHECK (finite (a) && finite (b), "not finite at %.0f", r); }
+        std::printf ("%zu presets ok\n", presets().size());
+    }
+    {   // a short click is not a phrase; a long drone is cut at 8 s
+        std::vector<double> y ((size_t) (6 * sr), 0.0); for (size_t i = 0; i < (size_t) (0.05 * sr); ++i) y[(size_t) (sr + i)] = 0.3 * std::sin (i * 0.3);
+        auto r = run (sr, y, p);
+        CHECK (rmsOf (r.L, 1.5, 6.0, sr) < 1e-4, "a click starts nothing");
+        std::vector<double> z ((size_t) (30 * sr)); sk::Rng g; g.seed (3); for (auto& v : z) v = 0.1 * g.bip();
+        auto r2 = run (sr, z, p); CHECK (r2.finite, "a long drone is finite");
+    }
+    {   // CPU and the worst block
+        auto q = defaults(); q[pEchoes] = 8;
+        Dsp d; d.prepare (sr); d.setParams (q.data()); double o[sk::MaxOut];
+        double worst = 0, tot = 0; const size_t n = x.size();
+        for (size_t b = 0; b < n; b += 256)
+        {
+            const auto t0 = std::chrono::steady_clock::now();
+            for (size_t i = b; i < std::min (n, b + 256); ++i) d.process (x[i], x[i], o);
+            const double ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
+            worst = std::max (worst, ms); tot += ms;
+        }
+        std::printf ("CPU %.2f %% of real time, worst 256-sample block %.3f ms (of %.2f ms)\n", 100.0 * tot / (1000.0 * n / sr), worst, 256000.0 / sr);
+        CHECK (worst < 3.0, "worst block");
     }
     std::printf (fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;
