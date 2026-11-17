@@ -91,6 +91,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Grindstone 1.8.0:** drag left and right across the middle of the wheel to scrub the Position (300 px is the whole sound, Shift is ten times finer); the ring still turns the flame.
 - **Exorcist 1.3.0:** a CLEAR button under the voice list: forgets what it has heard (counts, take picture, verdict) and the dropped take with its render.
 - **Coven 1.4.0:** FIX ALL, a button beside undo that applies every layer's bounded fixes in every open Coven instance in the project (same process; a new opt-in `setExtraButton` in `SkUI.h` and a live-instance list in `SkProcessor.h`).
+- **Farcall 2.3.0:** the field now sits in front of a "bloom": the bell as a glowing orange flower of 160 fine curved strands around a hot core (after the picture you sent), smaller and dimmer as the Distance grows and darker behind a wall. Not seen: the plate colours are unchanged, so tell me if you want the whole window warmer.
 - **Conflux 1.16.0:** ZOOM IN / ZOOM OUT on the ritual ring (the ring fills the page at full size).
 
 ### Fixes and features after the first listening notes (2026-11-17; engines tested offline, JUCE code not compiled, not auditioned)
