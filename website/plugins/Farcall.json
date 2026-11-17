@@ -1,9 +1,29 @@
 {
  "name": "Farcall",
  "tagline": "Ring the bell across the field: put any sound far away, behind a wall, around a corner or under water, then send it past.",
- "stats": [["10", "dials on the ring"], ["6", "barriers"], ["29", "presets"], ["Free", "no key needed"]],
+ "stats": [
+  [
+   "10",
+   "dials on the ring"
+  ],
+  [
+   "6",
+   "barriers"
+  ],
+  [
+   "37",
+   "presets"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
  "caption": "Farcall with the Canyon Call preset",
- "cover": { "motif": "room", "seed": 21 },
+ "cover": {
+  "motif": "room",
+  "seed": 21
+ },
  "sections": [
   {
    "title": "What it is",
@@ -26,7 +46,16 @@
   },
   {
    "title": "How the sound flows",
-   "flow": ["Your track (or dropped sound)", "Doppler and Scatter", "Air + Ground", "Barrier", "Place (Room, Space)", "Haunted place", "Output", "Ceiling limiter"],
+   "flow": [
+    "Your track (or dropped sound)",
+    "Doppler and Scatter",
+    "Air + Ground",
+    "Barrier",
+    "Place (Room, Space)",
+    "Haunted place",
+    "Output",
+    "Ceiling limiter"
+   ],
    "paras": [
     "Your track is summed to one signal, so Farcall puts a single source in the field. If you have dropped a sound on the field, it plays together with the live track. While the sound is moving, a delay that follows the changing distance gives the Doppler pitch bend. **Scatter** adds an uneven flutter to the level.",
     "The direct sound then loses level and highs with distance (**Air**), and **Ground** adds the hollow comb of a sound travelling over open grass. The place (**Room** and **Space**) is added beside it, and grows in share as the direct sound falls. The **Barrier** sits over all of it and fades in and out, so the dials can be automated without clicks.",
@@ -39,55 +68,139 @@
     "**On the main window:** the field (the bell, you in the middle, rings marked in metres), ten dials on a ring around it, the **GO** button, a **DRAG THE SET** chip, a status line and a footer with the preset name and output layout. A preset chip with arrows, a gear button for the settings drawer and a **?** help button sit at the top. The gear drawer has three pages of settings and three buttons."
    ],
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
     "rows": [
-     ["The bell (field)", "drag", "Drag the bell, or the field, to set Distance. The mouse wheel over the field moves it too. Drop an audio file on the field to bind it."],
-     ["Distance", "0–100 % (30)", "How far away the sound is, as a share of the Range. 0 is right beside you."],
-     ["Range", "5–1000 m (150)", "How many metres Distance 100 % is. The same dial setting can mean 40 m or 800 m."],
-     ["Air", "0–100 % (50)", "How much the air eats the highs on the way. 0 is clear air. At the top, anything far away is a dull thud."],
-     ["Room", "0–100 % (35)", "How much of the place you hear. Near, the sound is dry; far, the place takes over."],
-     ["Space", "Open Field, Forest, Canyon, Hall, Cave (Open Field)", "What kind of place. Canyon adds slap-back echoes that grow with distance."],
-     ["Barrier", "Open, Wall, Corner, Water, Glass, Pipe (Open)", "What stands between you and the sound. Wall: dull, with the low body kept (see Barrier Body). Corner: only the bent sound arrives, dull, off to one side, with reflections. Water: very dark, with a slow wobble and a low resonance. Glass: a window, so the lows are lost and thin highs ring. Pipe: hollow and tinny, with a metallic ring."],
-     ["Amount", "0–100 % (70)", "How thick the wall or glass is, how tight the corner is, how deep the water is, how long and narrow the pipe is. It builds slowly and bites at the top."],
-     ["Motion", "Still, Approach, Recede, Pass By (Approach)", "What GO does. Approach goes from the Distance dial's spot to Closest. Recede goes back out. Pass By goes along a straight line that passes you at Closest, sweeping across the stereo field. Still does nothing."],
-     ["Speed", "1–400 m/s (14)", "How fast it travels. A walk is about 1.5, a car 20, a bullet 340."],
-     ["Haunted", "Off, Crypt, Cathedral, Cave, Flooded Tunnel, Catacombs, Abyss (Off)", "Adds a haunted place to the sound. Off leaves Farcall as it was."],
-     ["GO", "button", "Sends the sound along its path (Motion, Speed, Closest). The button text names the motion and reads MOVING... while it runs. It also plays your dropped sound. The same switch can be automated."],
-     ["DRAG THE SET", "chip", "Drag the rendered takes into your DAW or game project. Reads RINGING THE SET... while it renders. Right-click to save copies."],
-     ["Preset chip", "29 presets", "Arrows step through the presets; click the name for the list, to save your own or to delete one."],
-     ["Closest (settings, page 1)", "0.5–40 m (3)", "How close the sound gets: where Approach ends, and how near a Pass By goes."],
-     ["Doppler (settings, page 1)", "0–100 % (100)", "How much the pitch bends as the sound moves. 0 is none."],
-     ["Ground (settings, page 1)", "0–100 % (0)", "A ground reflection arrives a hair late and out of phase, so the highs get the swept comb of a sound heard across open ground. Stronger with distance."],
-     ["Scatter (settings, page 1)", "0–100 % (0)", "Wind and heat flutter the level unevenly. Grows with distance."],
-     ["Echoes (settings, page 2)", "0–100 % (35)", "Drifting echoes inside the haunted place."],
-     ["Whispers (settings, page 2)", "0–100 % (20)", "A soft, smeared, whispered copy that trails behind the sound."],
-     ["Presence (settings, page 2)", "0–100 % (30)", "Something that follows the sound an octave below, now and then coming closer."],
-     ["Weather (settings, page 2)", "0–100 % (0)", "A bed of wind, rain and far thunder under everything. Echoes, Whispers, Presence and Weather are only heard when Haunted is not Off."],
-     ["Barrier Body (settings, page 3)", "0–100 % (60)", "What a barrier keeps. Wall, Water and the rest muffle the highs but the low body still gets through: a low shelf lifts the lows (a ring in Glass and Pipe) and the level is made up, so every barrier stays within about 3 dB of Open at the same distance. 0 is the old thin, quiet barrier. Sessions saved before 1.9 sound a little fuller and louder behind a barrier."],
-     ["Match levels (settings, page 3)", "on / off (on)", "Renders only: brings every take to the loudness of the original so your game engine can do the fading with its own curve."],
-     ["Output (settings, page 3)", "−24 to +12 dB (0)", "Output level."],
-     ["Ceiling (settings, page 3)", "−12 to 0 dB (−1)", "The most the output can reach (look-ahead limiter)."],
-     ["Lock random (settings, page 3)", "on / off", "Makes the random parts of the haunted place repeat from the same start, so renders match."],
-     ["PLAY SOUND", "button", "Plays the bound sound through the field again."],
-     ["LOAD FILE", "button", "Opens a file chooser (wav, aif, aiff, flac, ogg, mp3, m4a) to bind a sound."],
-     ["FORGET SOUND", "button", "Clears the bound sound."]
+     [
+      "Distance",
+      "0–100 %",
+      "How far away it is, as a share of the Range. Drag the sound out on the stage, or the ring."
+     ],
+     [
+      "Range",
+      "5–1000 m",
+      "How many metres Distance 100% is. The same sound at 40 m or at 800 m."
+     ],
+     [
+      "Air",
+      "0–100 %",
+      "How much the air eats the highs on the way (more with distance). 0 is perfectly clear air; at the top, anything far away is a dull thud."
+     ],
+     [
+      "Room",
+      "0–100 %",
+      "How much of the place you hear. Near, the sound is dry; far, the place takes over."
+     ],
+     [
+      "Space",
+      "Open Field / Forest / Canyon / Hall / Cave",
+      "What kind of place: Open Field, Forest, Canyon (echoes), Hall, Cave."
+     ],
+     [
+      "Barrier",
+      "Open / Wall / Corner / Water / Glass / Pipe",
+      "What stands between: nothing, a Wall, a Corner (only the bent sound arrives), Water, Glass (a window: the lows are lost, the thin highs ring) or a Pipe (hollow, tinny, with a metallic ring)."
+     ],
+     [
+      "Amount",
+      "0–100 %",
+      "How thick the wall or glass is, how tight the corner is, how deep the water is or how long and narrow the pipe is. It builds slowly at first and bites at the top."
+     ],
+     [
+      "Match levels",
+      "on / off",
+      "Renders only: bring every take to the loudness of the clean sound, so your game engine does the fading with its own distance curve."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Motion",
+      "Still / Approach / Recede / Pass By",
+      "What the sound does when you press GO: Approach (from the Distance dial's spot to Closest), Recede (back out), or Pass By (along a straight line that passes you at Closest, sweeping across the stereo field). Still does nothing."
+     ],
+     [
+      "Speed",
+      "1–400 m/s",
+      "How fast it travels, in metres per second (a walk is 1.5, a car 20, a bullet 340)."
+     ],
+     [
+      "Closest",
+      "0.5–40 m",
+      "How close it gets to you: where Approach ends, and how near a Pass By goes."
+     ],
+     [
+      "Doppler",
+      "0–100 %",
+      "How much the pitch bends as it moves (true Doppler, from the changing distance). 0 is none."
+     ],
+     [
+      "Haunt",
+      "Off / Crypt / Cathedral / Cave / Flooded Tunnel / Catacombs / Abyss",
+      "Adds a haunted place to the sound: a crypt, a cathedral, a cave, a flooded tunnel, catacombs or an abyss, with drifting echoes, whispers and a presence. Off leaves Farcall as it was."
+     ],
+     [
+      "Haunt Echoes",
+      "0–100 %",
+      "Drifting echoes that answer the sound inside the haunted place."
+     ],
+     [
+      "Haunt Whispers",
+      "0–100 %",
+      "A soft, smeared, whispered copy of the sound that trails behind it."
+     ],
+     [
+      "Haunt Presence",
+      "0–100 %",
+      "Something else in the place that follows the sound, an octave below, now and then coming closer."
+     ],
+     [
+      "Haunt Weather",
+      "0–100 %",
+      "A bed of wind, rain and far thunder under everything, to hide the seams of the place. 0 is off."
+     ],
+     [
+      "Ground",
+      "0–100 %",
+      "The sound that bounces off the grass arrives a hair behind the direct sound and out of phase, so the highs get the hollow, swept comb of a sound heard across open ground. Stronger the farther away it is. 0 is off."
+     ],
+     [
+      "Scatter",
+      "0–100 %",
+      "Wind and heat bend the sound on its way: a slow, uneven flutter in the level that grows with the distance. It makes far sounds feel like they are crossing real air. 0 is off."
+     ],
+     [
+      "Barrier Body",
+      "0–100 %",
+      "What a barrier keeps. A wall, water or a window muffle the highs but the low body still gets through, so a sound behind a barrier should not just vanish. Barrier Body lifts the lows (a low shelf, a ring in the glass and the pipe) and makes up the level so every barrier stays within about 3 dB of Open at the same distance."
+     ],
+     [
+      "Material",
+      "Off / Stone / Iron / Oak / Flesh / Mist / Stained Glass",
+      "What the barrier is made of, with its own ring: Stone (deep, heavy), Iron (a metallic ring), Oak (warm, woody), Flesh (a damped thud), Mist (a soft veil that eats the highs), Stained Glass (a bright ring up high). Loud hits shake the ring harder. It works with Amount and, if you like, with the Barrier choice too."
+     ],
+     [
+      "Opening",
+      "0–100 %",
+      "A gap in the barrier: a door ajar, a crack, a keyhole. The highs leak through, and a narrow gap whistles. 0 is closed (and off)."
+     ],
+     [
+      "Jitter",
+      "0–100 %",
+      "Early reflections that arrive just ahead of the place, with each tap nudged in time by a different amount for every instance, so two copies on two tracks never phase together. 0 is off."
+     ]
     ]
    }
-  },
-  {
-   "title": "Presets and tips",
-   "paras": [
-    "There are **29 factory presets**. Across the Field is the plain starting point. Just Over There, Far Horn, Forest Edge, Canyon Call, Whisper of Distance and Right Beside You set distances and places. Next Room, Behind the Door, Around the Corner, Cave Passage, Under the Lake and Deep Water use barriers. Eight motion presets wait for GO (Car Approaching, Car Passing By, Footsteps Leaving, Train Passing, Bullet Whizz, Monster Closing In, Behind the Wall Moving and Car Passing Open Road). Five haunted presets (Crypt Across the Field, Cathedral Far Away, Something in the Cave, Voices in the Catacombs, The Abyss, in a Storm) and three field presets (Open Ground, Far; Heat Haze Horn; Wind on the Field) round it out."
-   ],
-   "bullets": [
-    "Set Range first for the size of the scene, then use Distance to place the sound inside it.",
-    "Raise **Air** for a sound that is really far away. Lower it for a clear, bright, distant sound.",
-    "Use **Room** and **Space** to make a place. Canyon gives echoes, Cave is the longest and darkest.",
-    "Try **Ground** and **Scatter** at 100 to 700 m for a sound that feels like it crosses real open air.",
-    "For a pass, set Motion to Pass By, set Speed and Closest, and press GO. Turn **Doppler** down if the pitch bend is too much.",
-    "Automate **Go** in your DAW to start a movement at an exact point.",
-    "Drop a sound on the field, wait for the chip to stop saying RINGING THE SET..., then drag the takes out."
-   ]
   },
   {
    "title": "Good to know",
@@ -98,7 +211,64 @@
     "**Bound sound:** up to 10 seconds, saved with the session. Files are summed to mono, with leading silence trimmed.",
     "**Rendered set:** seven wav files: Near, Mid, Far, Wall, Corner, Water, and the dial as it is now. Each render is up to 30 seconds.",
     "**Automation:** every dial and switch, including Go, can be automated. Barriers fade in and out rather than switching.",
-    "**Licence:** free, no key needed."
+    "**Licence:** one-time key, entered in the window (works offline)."
+   ]
+  },
+  {
+   "title": "New in 2.3.0",
+   "bullets": [
+    "A glowing orange \"bloom\" now sits behind the bell: it shrinks and dims as the Distance grows and darkens behind a wall."
+   ]
+  },
+  {
+   "title": "Presets and version 2.3.0",
+   "paras": [
+    "**37 presets** ship with Farcall 2.3.0."
+   ],
+   "bullets": [
+    "Across the Field",
+    "Just Over There",
+    "Far Horn",
+    "Forest Edge",
+    "Canyon Call",
+    "Next Room",
+    "Behind the Door",
+    "Around the Corner",
+    "Cave Passage",
+    "Under the Lake",
+    "Deep Water",
+    "Whisper of Distance",
+    "Right Beside You",
+    "Car Approaching",
+    "Car Passing By",
+    "Footsteps Leaving",
+    "Train Passing",
+    "Bullet Whizz",
+    "Monster Closing In",
+    "Behind the Wall, Moving",
+    "Crypt Across the Field",
+    "Cathedral Far Away",
+    "Something in the Cave",
+    "Voices in the Catacombs",
+    "The Abyss, in a Storm",
+    "Open Ground, Far",
+    "Heat Haze Horn",
+    "Wind on the Field",
+    "Car Passing, Open Road",
+    "Dungeon Wall",
+    "Iron Portcullis",
+    "Oak Door, Ajar",
+    "Through the Hide",
+    "Eldritch Veil",
+    "Cathedral Window",
+    "Keyhole Whistle",
+    "Crack in the Stone"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Farcall is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.3.0."
    ]
   }
  ],
@@ -117,7 +287,7 @@
    "Open the gear drawer for Closest, Doppler, Ground, Scatter, the haunted place and Output."
   ],
   "notes": [
-   "Free, no key needed. 29 factory presets.",
+   "One-time key, works offline. 29 factory presets.",
    "Ten dials on the ring, six barriers, five places and six haunted places.",
    "Reports a short latency (the look-ahead limiter) and asks for a 6 second tail.",
    "Turn on Lock random in the drawer before you bounce a haunted preset."

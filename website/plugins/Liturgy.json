@@ -2,13 +2,28 @@
  "name": "Liturgy",
  "tagline": "A cold machine voice, intoned on one note: speak into it and it answers like an ancient choir of gears.",
  "stats": [
-  ["3", "voices: Vocoder, Cant, Rite Choir"],
-  ["5", "voice types, Whisper to Child"],
-  ["21", "presets"],
-  ["Free", "no licence key needed"]
+  [
+   "3",
+   "voices: Vocoder, Cant, Rite Choir"
+  ],
+  [
+   "5",
+   "voice types, Whisper to Child"
+  ],
+  [
+   "21",
+   "presets"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
  ],
  "caption": "Liturgy with the Foundry Choir preset: the plate, the gears and the six cards",
- "cover": { "motif": "wave", "seed": 41 },
+ "cover": {
+  "motif": "wave",
+  "seed": 41
+ },
  "sections": [
   {
    "title": "What it is",
@@ -53,38 +68,134 @@
     "In the middle, the big gear shows the Awakening number and a word (human, stirring, awake or machine); four small gears turn with your voice, and the ring of bars is the 20 bands. Drag the gears up or down, or use the mouse wheel, to turn Awakening; double-click resets it. The footer shows LATENCY, INTONE and CEILING, the output format, and the KEY (root, octave and scale)."
    ],
    "table": {
-    "cols": ["Control", "Range", "What it does"],
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
     "rows": [
-     ["Scale", "5 (Fifth)", "What is sung on the root: Drone (the root alone), Fifth, Octaves, Minor Chord, Cluster."],
-     ["Glitch Sync", "5 (Free)", "Free, 1/4, 1/8, 1/16, 1/32. Locks the glitch chances to the host tempo; Free uses the Rate control instead."],
-     ["Carrier", "4 (Stacked Saws)", "What the vocoder sings with: Stacked Saws (hard), Choir Pulses (nasal, vocal), Square Drone (hollow), Comb Noise (pitched hiss)."],
-     ["Room", "2 (Chamber)", "Chamber is short and metallic; Cathedral is long and vast."],
-     ["Awakening", "0–100 % (70)", "0 is your own voice, barely touched; 100 is the full machine. At 0 the sound passes through unchanged."]
+     [
+      "Scale",
+      "5 (Fifth)",
+      "What is sung on the root: Drone (the root alone), Fifth, Octaves, Minor Chord, Cluster."
+     ],
+     [
+      "Glitch Sync",
+      "5 (Free)",
+      "Free, 1/4, 1/8, 1/16, 1/32. Locks the glitch chances to the host tempo; Free uses the Rate control instead."
+     ],
+     [
+      "Carrier",
+      "4 (Stacked Saws)",
+      "What the vocoder sings with: Stacked Saws (hard), Choir Pulses (nasal, vocal), Square Drone (hollow), Comb Noise (pitched hiss)."
+     ],
+     [
+      "Room",
+      "2 (Chamber)",
+      "Chamber is short and metallic; Cathedral is long and vast."
+     ],
+     [
+      "Awakening",
+      "0–100 % (70)",
+      "0 is your own voice, barely touched; 100 is the full machine. At 0 the sound passes through unchanged."
+     ]
     ]
    }
   },
   {
    "title": "The six cards",
    "table": {
-    "cols": ["Control", "Range", "What it does"],
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
     "rows": [
-     ["Intone (The Note)", "0–100 % (85)", "How hard the pitch is locked. 100 is dead on the note, flat as a machine; lower, the chant leans and wanders a few semitones with your rhythm."],
-     ["Root, Octave", "C to B (D), 1–4 (2)", "The note the voice is intoned on, and its octave (1 deepest, 4 high). The chant, cant, choir, sub and metal all follow it."],
-     ["Voice", "5 (Any)", "Who is speaking: Any, Low Voice, High Voice, Child / Falsetto, Whisper. It moves the 20 vocoder bands to suit the speaker; Whisper adds breath and lowers the gate."],
-     ["Vocoder (The Chant)", "0–100 % (80)", "Your speech shapes 20 bands of a chant stack tuned to the root, so it speaks your words on one note."],
-     ["Rite Choir", "0–100 % (35)", "A quiet sustained choir on the root chord. It swells with your voice and fades behind it."],
-     ["Detune, Unison", "0–100 ct (25), 1–7 (3)", "How far the stacked voices spread around the root, and how many are stacked on each note."],
-     ["Cant (The Cant)", "0–100 % (45)", "Made-up machine speech: vowel pairs and a nasal hum, fired by your rhythm and intoned on the root."],
-     ["Cadence, Gate", "0–100 % (50), -70 to -20 dB (-48)", "How fast the cant speaks, slow and deliberate to rapid chatter; how loud your voice must be before it speaks."],
-     ["REROLL", "button", "Draws new made-up syllables for the Cant."],
-     ["Metal (The Metal)", "0–100 % (25)", "A ring modulator and comb resonator tuned to the root: a hard, hollow colour."],
-     ["Depth, Crush", "0–100 % (35, 0)", "A sub-octave tone under the root that follows your voice; bit depth and sample rate reduction for a clinical digital edge."],
-     ["Might", "0–100 % (0)", "A stronger machine: three-band squash, punch and crunch plus more sub weight, on the machine voice only. The level stays matched to your input. 0 is off."],
-     ["Glitch (The Glitch)", "0–100 % (15)", "Data glitches: stutter, freeze, skip, a burst of bit-noise or a dropout. Seeded, so a seed repeats. 0 is off."],
-     ["Rate, Chance", "0.25–16 Hz (2), 0–100 % (50)", "How many glitch chances per second (when Glitch Sync is Free); how often each chance actually fires."],
-     ["Chamber (The Vault)", "0–100 % (30)", "How much of the room you hear around the machine voice."],
-     ["Mix", "0–100 % (100)", "Balance of your own voice and the machine. At 100, Awakening alone decides how much of you remains."],
-     ["Output, Ceiling", "-24 to 12 dB (0), -12 to 0 dB (-1)", "Output level, and the maximum output level (a look-ahead limiter)."]
+     [
+      "Intone (The Note)",
+      "0–100 % (85)",
+      "How hard the pitch is locked. 100 is dead on the note, flat as a machine; lower, the chant leans and wanders a few semitones with your rhythm."
+     ],
+     [
+      "Root, Octave",
+      "C to B (D), 1–4 (2)",
+      "The note the voice is intoned on, and its octave (1 deepest, 4 high). The chant, cant, choir, sub and metal all follow it."
+     ],
+     [
+      "Voice",
+      "5 (Any)",
+      "Who is speaking: Any, Low Voice, High Voice, Child / Falsetto, Whisper. It moves the 20 vocoder bands to suit the speaker; Whisper adds breath and lowers the gate."
+     ],
+     [
+      "Vocoder (The Chant)",
+      "0–100 % (80)",
+      "Your speech shapes 20 bands of a chant stack tuned to the root, so it speaks your words on one note."
+     ],
+     [
+      "Rite Choir",
+      "0–100 % (35)",
+      "A quiet sustained choir on the root chord. It swells with your voice and fades behind it."
+     ],
+     [
+      "Detune, Unison",
+      "0–100 ct (25), 1–7 (3)",
+      "How far the stacked voices spread around the root, and how many are stacked on each note."
+     ],
+     [
+      "Cant (The Cant)",
+      "0–100 % (45)",
+      "Made-up machine speech: vowel pairs and a nasal hum, fired by your rhythm and intoned on the root."
+     ],
+     [
+      "Cadence, Gate",
+      "0–100 % (50), -70 to -20 dB (-48)",
+      "How fast the cant speaks, slow and deliberate to rapid chatter; how loud your voice must be before it speaks."
+     ],
+     [
+      "REROLL",
+      "button",
+      "Draws new made-up syllables for the Cant."
+     ],
+     [
+      "Metal (The Metal)",
+      "0–100 % (25)",
+      "A ring modulator and comb resonator tuned to the root: a hard, hollow colour."
+     ],
+     [
+      "Depth, Crush",
+      "0–100 % (35, 0)",
+      "A sub-octave tone under the root that follows your voice; bit depth and sample rate reduction for a clinical digital edge."
+     ],
+     [
+      "Might",
+      "0–100 % (0)",
+      "A stronger machine: three-band squash, punch and crunch plus more sub weight, on the machine voice only. The level stays matched to your input. 0 is off."
+     ],
+     [
+      "Glitch (The Glitch)",
+      "0–100 % (15)",
+      "Data glitches: stutter, freeze, skip, a burst of bit-noise or a dropout. Seeded, so a seed repeats. 0 is off."
+     ],
+     [
+      "Rate, Chance",
+      "0.25–16 Hz (2), 0–100 % (50)",
+      "How many glitch chances per second (when Glitch Sync is Free); how often each chance actually fires."
+     ],
+     [
+      "Chamber (The Vault)",
+      "0–100 % (30)",
+      "How much of the room you hear around the machine voice."
+     ],
+     [
+      "Mix",
+      "0–100 % (100)",
+      "Balance of your own voice and the machine. At 100, Awakening alone decides how much of you remains."
+     ],
+     [
+      "Output, Ceiling",
+      "-24 to 12 dB (0), -12 to 0 dB (-1)",
+      "Output level, and the maximum output level (a look-ahead limiter)."
+     ]
     ]
    }
   },
@@ -94,12 +205,32 @@
     "The gear in the plate's top right corner opens a small panel called MORE with four controls. All are automatable."
    ],
    "table": {
-    "cols": ["Control", "Range", "What it does"],
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
     "rows": [
-     ["Delta Solo", "off / on", "Plays only what the plugin changes: the machine voice minus your original, lined up in time. Presets leave it alone."],
-     ["Headphones (Binaural)", "off / on", "Stereo output only; greyed out on 5.1 and 7.1."],
-     ["LFE Send", "0–100 %", "How much goes to the LFE channel. 5.1 and 7.1 outputs only."],
-     ["Lock Randomness (repeatable)", "off / on", "Makes the random parts (glitches, syllables) play the same every time, so a bounce repeats."]
+     [
+      "Delta Solo",
+      "off / on",
+      "Plays only what the plugin changes: the machine voice minus your original, lined up in time. Presets leave it alone."
+     ],
+     [
+      "Headphones (Binaural)",
+      "off / on",
+      "Stereo output only; greyed out on 5.1 and 7.1."
+     ],
+     [
+      "LFE Send",
+      "0–100 %",
+      "How much goes to the LFE channel. 5.1 and 7.1 outputs only."
+     ],
+     [
+      "Lock Randomness (repeatable)",
+      "off / on",
+      "Makes the random parts (glitches, syllables) play the same every time, so a bounce repeats."
+     ]
     ]
    }
   },
@@ -122,26 +253,61 @@
     "**Channels:** mono, stereo, 5.1 or 7.1 in; stereo, 5.1 or 7.1 out.",
     "**Automation, saving, licence:** every control is automatable; settings are saved with the project. Liturgy is free: no key needed."
    ]
+  },
+  {
+   "title": "Presets and version 1.8.0",
+   "paras": [
+    "**21 presets** ship with Liturgy 1.8.0."
+   ],
+   "bullets": [
+    "Ancient Core",
+    "Iron Cantor",
+    "Data Priest",
+    "Cold Oracle",
+    "Foundry Choir",
+    "Dead Satellite",
+    "Gearwork Hymn",
+    "Fault Reading",
+    "Slow Awakening",
+    "Corrupted Archive",
+    "Vault Intercom",
+    "Static Psalm",
+    "Bell Tower Mainframe",
+    "Furnace Litany",
+    "Choir of One",
+    "Last Transmission",
+    "Deep Cantor",
+    "Bright Acolyte",
+    "Small Voice Furnace",
+    "Breath Machine",
+    "Juggernaut Rite"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Liturgy is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.0."
+   ]
   }
  ],
  "readme": {
   "intro": "Liturgy turns a voice into a cold machine intoned on one note. It reads your voice's loudness and rhythm, ignores its pitch, and re-sings it with a vocoder, invented machine syllables and a choir.",
   "install": [
-    "Copy Liturgy.vst3 into C:\\Program Files\\Common Files\\VST3.",
-    "Rescan plugins in your DAW.",
-    "Insert it on a track with a spoken voice."
+   "Copy Liturgy.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Insert it on a track with a spoken voice."
   ],
   "quickstart": [
-    "Play a voice and watch the gears turn.",
-    "Set Root, Octave and Scale, and the Voice type that fits the speaker.",
-    "Move Awakening from human to machine.",
-    "Try the Foundry Choir or Cold Oracle preset."
+   "Play a voice and watch the gears turn.",
+   "Set Root, Octave and Scale, and the Voice type that fits the speaker.",
+   "Move Awakening from human to machine.",
+   "Try the Foundry Choir or Cold Oracle preset."
   ],
   "notes": [
-    "At Awakening 0 your own voice passes through untouched.",
-    "About 1.5 ms of latency, 8 s tail.",
-    "Free: no licence key needed.",
-    "Turn on Lock Randomness before you bounce."
+   "At Awakening 0 your own voice passes through untouched.",
+   "About 1.5 ms of latency, 8 s tail.",
+   "Licensed: paste your key in the window (works offline).",
+   "Turn on Lock Randomness before you bounce."
   ]
  }
 }

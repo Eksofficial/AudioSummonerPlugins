@@ -2,7 +2,7 @@
 
 *Ring the bell across the field: put any sound far away, behind a wall, around a corner or under water, then send it past.*
 
-**10** dials on the ring · **6** barriers · **29** presets · **Free** no key needed
+**10** dials on the ring · **6** barriers · **37** presets · **Key** one-time, works offline
 
 ## What it is
 
@@ -25,7 +25,7 @@ Farcall puts any sound far away, behind a wall, around a corner or under water, 
 
 ## Good to know
 
-- Free, no key needed. 29 factory presets.
+- One-time key, works offline. 29 factory presets.
 - Ten dials on the ring, six barriers, five places and six haunted places.
 - Reports a short latency (the look-ahead limiter) and asks for a 6 second tail.
 - Turn on Lock random in the drawer before you bounce a haunted preset.

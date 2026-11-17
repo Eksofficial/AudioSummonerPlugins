@@ -2,7 +2,7 @@
 
 *Nineteen occult effects on one ring: place them, tie them together and let living Sigils move them.*
 
-**19** Invocations · **8** Sigils · **50** presets · **Free** no key needed
+**19** Invocations · **8** Sigils · **50** presets · **Key** one-time, works offline
 
 ## What it is
 
@@ -25,7 +25,7 @@ Conflux is a modular effect for secret rites. Call up to eight of nineteen Invoc
 
 ## Good to know
 
-- Free, no key needed. 50 factory presets, four pages (RITUAL, SIGILS, PERFORM, MASTER).
+- One-time key, works offline. 50 factory presets, four pages (RITUAL, SIGILS, PERFORM, MASTER).
 - Sound travels clockwise round the ring, so order matters.
 - Many Invocations follow the host tempo (Echo, Orbit, Tremor, Stammer, Rend, Stillness and more).
 - Reports the limiter's look-ahead as latency (plus up to 2 ms with Gate) and asks for up to a 12 second tail.

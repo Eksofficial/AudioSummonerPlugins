@@ -1,9 +1,29 @@
 {
  "name": "Changeling",
  "tagline": "Every footstep, shot and click a little different, so repeated sounds stop sounding like a machine.",
- "stats": [["14", "presets"], ["3", "modes"], ["0–24 ms", "look-ahead"], ["Free", "no key needed"]],
+ "stats": [
+  [
+   "24",
+   "presets"
+  ],
+  [
+   "3",
+   "modes"
+  ],
+  [
+   "0–24 ms",
+   "look-ahead"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
  "caption": "Changeling with the Sword Hits preset",
- "cover": { "motif": "impact", "seed": 61 },
+ "cover": {
+  "motif": "impact",
+  "seed": 61
+ },
  "sections": [
   {
    "title": "What it is",
@@ -25,7 +45,15 @@
   },
   {
    "title": "How the sound flows",
-   "flow": ["Your track", "Look-ahead delay", "Hit detector", "A roll per hit", "Pitch, tone, level, tail, stereo, timing, attack", "Mix", "Output"],
+   "flow": [
+    "Your track",
+    "Look-ahead delay",
+    "Hit detector",
+    "A roll per hit",
+    "Pitch, tone, level, tail, stereo, timing, attack",
+    "Mix",
+    "Output"
+   ],
    "paras": [
     "The input runs through a short look-ahead delay. The detector hears each hit before it reaches the output, so the roll has time to land before the hit does. That delay is the plugin's **latency**, and it is reported to your host.",
     "Roll mode draws a fresh roll for every hit. Cycle mode goes round-robin through a few pre-rolled variants. Drift mode makes no per-hit jumps and instead wanders slowly in pitch, tone, level and stereo, which suits sustained sounds. A roll lasts only for the hit it belongs to, so sustained material between hits passes through.",
@@ -38,33 +66,112 @@
     "**On the main window:** the preset chip with its arrows, a gear button for the settings drawer and a **?** help button sit at the top. In the middle is a ring of eight dials around a disc. Under it are the **MODE** and **RESET ROLLS** buttons and a status line (hit count, latency, seed rule). The footer shows the preset name."
    ],
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
     "rows": [
-     ["Amount (the disc)", "0–100 % (80)", "Scales every range on the ring at once. Drag the disc up and down, or use the mouse wheel over it. 0 passes the sound through, only delayed."],
-     ["Pitch", "0–1200 ct (350)", "How far a roll may move the pitch, up or down. 100 ct is a semitone. Upward shifts need look-ahead: with little of it they fade back to the true pitch early."],
-     ["Tone", "0–12 dB (6)", "How far a roll may tilt the tone, brighter or duller."],
-     ["Level", "0–12 dB (4)", "How far a roll may raise or lower the level."],
-     ["Decay", "0–100 % (55)", "How much a roll may shorten or lengthen the hit's tail."],
-     ["Stereo", "0–100 % (35)", "How far a roll may move the hit left or right."],
-     ["Timing", "0–12 ms (4)", "How far a roll may shift the hit in time. The look-ahead gives it room to move earlier."],
-     ["Attack", "0–100 % (45)", "How much a roll may soften the hit's attack."],
-     ["Sensitivity", "0–100 % (50)", "How easily a hit is noticed. It listens for a jump above the sound's recent level, so quiet and loud hits both count. The dial lights when a hit is caught."],
-     ["MODE", "Roll / Cycle / Drift (Roll)", "Click to step through the three modes. Roll: a fresh roll per hit. Cycle: round-robin through pre-rolled variants. Drift: a slow wander, no jumps. Drift needs at least 8 ms of look-ahead and uses 8 ms if you set less."],
-     ["RESET ROLLS", "button", "Starts the hit count again from Seed + 0, as happens when playback starts."],
-     ["Preset chip", "14 presets", "Arrows step through the presets; click the name for the list. Each preset has its own small sigil."],
-     ["Status line", "display", "Hits counted, latency in ms, and a reminder that hit N uses Seed + N."],
-     ["Mode (drawer)", "Roll / Cycle / Drift", "The same setting as the MODE button."],
-     ["Amount (drawer)", "0–100 % (80)", "The same setting as the disc."],
-     ["No-repeat (drawer)", "0–100 % (70)", "A new roll must differ from the last two by at least this much, within the ranges you set."],
-     ["Cycle length (drawer)", "2–16 (4)", "Cycle mode: how many variants to go round."],
-     ["Drift speed (drawer)", "0–100 % (40)", "Drift mode: how fast the wander moves, slow to quick."],
-     ["Holdoff (drawer)", "20–500 ms (100)", "After a hit, how long to ignore more. This stops one hit counting twice, or a ring-out counting as a new hit."],
-     ["Floor (drawer)", "−70 to −20 dB (−55)", "Sounds quieter than this are never counted as hits."],
-     ["Look-ahead (drawer)", "Off, 4, 8, 12, 16, 24 ms (8 ms)", "How far ahead the plugin hears. It is reported to the host as latency. Off means no latency, but pitch-ups and early timing are then limited."],
-     ["Mix (drawer)", "0–100 % (100)", "The original (delayed to line up) against the changed sound."],
-     ["Output (drawer)", "−24 to +12 dB (0)", "Output level."],
-     ["Seed (drawer)", "1–9999 (1)", "The roll for hit N comes from Seed + N, so the same seed gives the same variations every render."],
-     ["Delta Solo (drawer)", "on / off", "Plays only what the plugin is changing: the changed sound minus the original, lined up in time. Presets leave it alone."]
+     [
+      "Mode",
+      "Roll / Cycle / Drift",
+      "Roll: every hit gets a fresh random roll. Cycle: round-robin through a few pre-rolled variants. Drift: no per-hit jumps, a slow wander of pitch, tone, level and stereo (for sustained sounds; needs at least 8 ms look-ahead)."
+     ],
+     [
+      "Amount",
+      "0–100 %",
+      "The macro: scales every range below at once. 0 passes the sound through unchanged, only delayed by the look-ahead. Drag the circle up and down."
+     ],
+     [
+      "Pitch",
+      "0–1200 ct",
+      "How far a roll may move the pitch, plus or minus, in cents (100 = a semitone). Upward shifts need look-ahead: with little of it they fade back to the true pitch early."
+     ],
+     [
+      "Tone",
+      "0–12 dB",
+      "How far a roll may tilt the tone, plus or minus: brighter or duller hits."
+     ],
+     [
+      "Level",
+      "0–12 dB",
+      "How far a roll may change the level, plus or minus."
+     ],
+     [
+      "Decay",
+      "0–100 %",
+      "How much a roll may shorten or lengthen the hit's tail."
+     ],
+     [
+      "Stereo",
+      "0–100 %",
+      "How far a roll may move the hit left or right."
+     ],
+     [
+      "Timing",
+      "0–12 ms",
+      "How far a roll may shift the hit in time, plus or minus (the look-ahead gives it room to move earlier)."
+     ],
+     [
+      "Attack",
+      "0–100 %",
+      "How much a roll may soften the hit's attack."
+     ],
+     [
+      "Sensitivity",
+      "0–100 %",
+      "How easily a hit is noticed: it listens for a jump above the sound's recent level, so quiet and loud hits both count."
+     ],
+     [
+      "Holdoff",
+      "20–500 ms",
+      "After a hit, how long to ignore more (stops one hit from counting twice, or a ring-out from counting as a new hit)."
+     ],
+     [
+      "Floor",
+      "-70–-20 dB",
+      "Sounds quieter than this are never counted as hits."
+     ],
+     [
+      "No-repeat",
+      "0–100 %",
+      "A new roll must differ from the last two by at least this much (in the ranges you have set), so neighbouring hits never sound alike."
+     ],
+     [
+      "Cycle Length",
+      "2–16",
+      "Cycle mode: how many variants to go round."
+     ],
+     [
+      "Drift Speed",
+      "0–100 %",
+      "Drift mode: how fast the wander moves, slow to quick."
+     ],
+     [
+      "Look-ahead",
+      "Off / 4 ms / 8 ms / 12 ms / 16 ms / 24 ms",
+      "How far ahead the plugin hears. It is reported to the host as latency, and gives the roll time to land before the hit does. Off = no latency (then pitch-ups and early timing are limited)."
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      "Dry (delayed to line up) against the changed sound."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Seed",
+      "1–9999",
+      "The roll for hit N comes from Seed + N, so the same seed gives the same variations every render. The count restarts when playback starts or when you press RESET."
+     ],
+     [
+      "Delta Solo",
+      "on / off",
+      "Plays only what the plugin is changing: the changed sound minus the original, lined up in time."
+     ]
     ]
    }
   },
@@ -77,20 +184,6 @@
    ]
   },
   {
-   "title": "Presets and tips",
-   "paras": [
-    "Changeling has **14 factory presets**: Footsteps (the defaults), Gunfire, UI Clicks, Impacts, Sword Hits, Voice Barks, Rapid Fire, Subtle, Wild, Cycle 4, Cycle 8, Drift Only, Slow Drift and Zero Latency."
-   ],
-   "bullets": [
-    "Start with the preset closest to your material, then trim **Amount**. **Subtle** is a gentle start for anything.",
-    "If the plugin misses hits, raise **Sensitivity** or lower **Floor**. If it fires twice on one hit, raise **Holdoff**.",
-    "Fast sounds such as automatic fire want a short **Holdoff**. **Rapid Fire** shows the idea: short holdoff, high sensitivity, strong No-repeat.",
-    "Use **Delta Solo** to hear exactly what Changeling is adding, and to check that nothing harsh is creeping in.",
-    "Turn **Look-ahead** to Off only when you need zero latency, for example while playing live. Pitch-ups are limited then, as the **Zero Latency** preset shows.",
-    "Keep the same **Seed** across a project if you want a bounce to match what you heard."
-   ]
-  },
-  {
    "title": "Good to know",
    "bullets": [
     "**Channels:** the main output can be stereo, 5.1 or 7.1, with a mono, stereo, 5.1 or 7.1 input. The engine itself hears the input folded to a left and right pair. Stereo in, stereo out is the intended setup.",
@@ -99,7 +192,51 @@
     "**CPU:** light. An offline test measured about 0.4 % of one core.",
     "**Automation:** every control on the ring and in the drawer can be automated.",
     "**Sample rates:** works at any rate your host runs.",
-    "**Licence:** free, no key needed."
+    "**Licence:** one-time key, entered in the window (works offline)."
+   ]
+  },
+  {
+   "title": "New in 1.8.0",
+   "bullets": [
+    "Ten more presets for creatures and vocals: Growl Variations, Monster Roars, Creature Snarls, Hiss and Screech, Zombie Moans, Pain Grunts, Efforts and Breaths, Crowd Shouts, Laugh and Giggle, Vocal Chops."
+   ]
+  },
+  {
+   "title": "Presets and version 1.8.0",
+   "paras": [
+    "**24 presets** ship with Changeling 1.8.0."
+   ],
+   "bullets": [
+    "Footsteps",
+    "Gunfire",
+    "UI Clicks",
+    "Impacts",
+    "Sword Hits",
+    "Voice Barks",
+    "Rapid Fire",
+    "Subtle",
+    "Wild",
+    "Cycle 4",
+    "Cycle 8",
+    "Drift Only",
+    "Slow Drift",
+    "Zero Latency",
+    "Growl Variations",
+    "Monster Roars",
+    "Creature Snarls",
+    "Hiss and Screech",
+    "Zombie Moans",
+    "Pain Grunts",
+    "Efforts and Breaths",
+    "Crowd Shouts",
+    "Laugh and Giggle",
+    "Vocal Chops"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Changeling is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.0."
    ]
   }
  ],
@@ -118,7 +255,7 @@
    "Use the gear button for Seed, Look-ahead, Mix and Delta Solo."
   ],
   "notes": [
-   "Free, no key needed. 14 factory presets.",
+   "One-time key, works offline. 14 factory presets.",
    "Hit N uses Seed + N, so renders repeat. RESET ROLLS restarts the count.",
    "Look-ahead (Off to 24 ms) is reported to the host as latency.",
    "Asks the host for a 0.8 second tail."

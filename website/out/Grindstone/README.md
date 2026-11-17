@@ -2,7 +2,7 @@
 
 *Walk through a sound with your hand: a tiny slice under a flame keeps playing, and moths can turn it into a drone.*
 
-**30 s** of stored sound · **18** presets · **12** moths · **Free** no key needed
+**30 s** of stored sound · **18** presets · **12** moths · **Key** one-time, works offline
 
 ## What it is
 
@@ -24,7 +24,7 @@ Grindstone lets you walk through a sound with your hand. A tiny slice under a fl
 
 ## Good to know
 
-- Free, no key needed. 18 presets. Stores up to 30 seconds of sound, saved with the project.
+- One-time key, works offline. 18 presets. Stores up to 30 seconds of sound, saved with the project.
 - It is silent until a sound is stored. Your track is heard only with Pass input on.
 - Turn on Lock random (gear button) before you bounce, so the moths repeat.
 - Reports 1.5 ms latency to the host and asks for a 3 second tail.

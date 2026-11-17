@@ -2,7 +2,7 @@
 
 *Tape-pitch any sound, then drag it back out: speed and pitch move together, three octaves either way.*
 
-**±36 st** tape speed range · **30 s** longest sound · **17** presets, Init included · **Free** no key needed
+**±36 st** tape speed range · **30 s** longest sound · **17** presets, Init included · **Key** one-time, works offline
 
 ## What it is
 
@@ -25,7 +25,7 @@ Goblin Gate pitches any sound down or up like tape, speed and pitch together, up
 ## Good to know
 
 - Sounds are up to 30 seconds. Output is a stereo 24-bit WAV.
-- 17 presets (Init plus 16). Free, no key needed.
+- 17 presets (Init plus 16). One-time key, works offline.
 - Wow and Stumbles are random; Lock random makes them repeat.
 - Your sound is saved with the project.
 

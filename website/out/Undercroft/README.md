@@ -2,7 +2,7 @@
 
 *Put your sound in a catacomb that goes on too long, then slip through the floor into somewhere worse.*
 
-**6** chambers · **8** dials · **17** presets · **Free** no key needed
+**6** chambers · **8** dials · **17** presets · **Key** one-time, works offline
 
 ## What it is
 
@@ -25,7 +25,7 @@ Undercroft puts your sound in a cult's catacomb stretched into something endless
 
 ## Good to know
 
-- Free, no key needed. 17 factory presets.
+- One-time key, works offline. 17 factory presets.
 - It makes no sounds of its own: only your sound, in a place.
 - Slip can be automated for scene cuts. Turn on Lock random before you bounce.
 - Reports about 1.5 ms of latency and asks for up to a 10 second tail.

@@ -2,7 +2,7 @@
 
 *The serpent that bites its own tail: any sound, joined end to head until you cannot hear where the loop turns.*
 
-**30 s** longest sound it can take · **6** dials on the ring · **17** presets, Whole, Joined included · **Free** no key needed
+**30 s** longest sound it can take · **6** dials on the ring · **17** presets · **Key** one-time, works offline
 
 ## What it is
 
@@ -27,7 +27,7 @@ Ouroboros turns any sound into a seamless loop. It finds the best place to join 
 - Steady sounds loop best. Hits and one-shots cannot really be looped.
 - Pass input is off by default: you hear only the loop.
 - Up to 30 seconds of sound. 1.5 ms latency, reported to the host.
-- 17 presets. Free, no key needed.
+- 17 presets. One-time key, works offline.
 
 ## More
 

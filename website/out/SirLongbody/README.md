@@ -2,7 +2,7 @@
 
 *Roll any sound out long or squeeze it short, and the pitch stays exactly where it was.*
 
-**0.25–8×** stretch range · **30 s** longest capture · **16** presets, Init included · **Free** no key needed
+**0.25–8×** stretch range · **30 s** longest capture · **16** presets, Init included · **Key** one-time, works offline
 
 ## What it is
 
@@ -24,7 +24,7 @@ Sir Longbody stretches or squeezes any sound, from a quarter to eight times its 
 
 ## Good to know
 
-- Free, no key needed.
+- One-time key, works offline.
 - Smear makes long stretches ghostly; Wag sways the speed; Keep Attacks protects hits.
 - 16 presets (Init plus 15). The recorded sound is saved with your project.
 - Dragged files are 24-bit stereo WAVs in %APPDATA%\Audio Summoner\Renders\Sir Longbody.

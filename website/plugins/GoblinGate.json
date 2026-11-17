@@ -15,8 +15,8 @@
    "presets, Init included"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Goblin Gate with the Half Speed (-12) preset",
@@ -177,7 +177,38 @@
     "**Latency:** the 1.5 ms limiter look-ahead is reported to the host. CPU is low.",
     "**Automation:** all knobs, Ramp, Loop and Lock random can be automated.",
     "**Saved with the project:** all settings and the sound in memory.",
-    "**Licence:** free, no key needed."
+    "**Licence:** one-time key, entered in the window (works offline)."
+   ]
+  },
+  {
+   "title": "Presets and version 1.7.0",
+   "paras": [
+    "**17 presets** ship with Goblin Gate 1.7.0."
+   ],
+   "bullets": [
+    "Init",
+    "Half Speed (-12)",
+    "Quarter Speed (-24)",
+    "Eighth Speed (-36)",
+    "Fifth Down (-7)",
+    "Fourth Down (-5)",
+    "Minor Third Down (-3)",
+    "Whole Tone Down (-2)",
+    "Double Speed (+12)",
+    "Goblin Chatter (+19)",
+    "Warped Cassette",
+    "Old Reel",
+    "Broken Walkman",
+    "Tape Stop",
+    "Tape Start",
+    "Power Cut",
+    "Spin Up, Spin Down"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Goblin Gate is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.7.0."
    ]
   }
  ],
@@ -196,7 +227,7 @@
   ],
   "notes": [
    "Sounds are up to 30 seconds. Output is a stereo 24-bit WAV.",
-   "17 presets (Init plus 16). Free, no key needed.",
+   "17 presets (Init plus 16). One-time key, works offline.",
    "Wow and Stumbles are random; Lock random makes them repeat.",
    "Your sound is saved with the project."
   ]

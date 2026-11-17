@@ -1,0 +1,33 @@
+# Slumber
+
+*An ambience bed from any sound*
+
+**12** presets · **28** controls · **0.4.0** current version · **Key** one-time, works offline
+
+## What it is
+
+An ambience bed from any sound: a soft drone, a 5 s looper, a filter and resonator, a Tape / BBD / Digital echo, a big soft fog, and Freeze to hold it all
+
+
+## Install
+
+1. Copy the .vst3 into C:\Program Files\Common Files\VST3 (Windows).
+2. Rescan plugins in your DAW.
+
+## First minute
+
+1. Put it on a track with sound.
+2. Try the preset Dream Sequence.
+3. Open the gear for more settings.
+
+## Good to know
+
+- Licence key: paste it with the button in the window (starts with AS-); it works offline.
+- Version 0.4.0.
+
+## More
+
+The full manual is in Slumber_Manual.pdf. Questions and updates: audiosummoner.com.
+
+
+Audio Summoner · audiosummoner.com

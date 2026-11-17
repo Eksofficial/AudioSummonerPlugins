@@ -2,7 +2,7 @@
 
 *Your voice, undead: speak into it and a ghoul, wraith, demon or dragon answers.*
 
-**12** creatures · **12** chain modules · **48** presets, Init included · **Free** no key needed
+**12** creatures · **12** chain modules · **48** presets, Init included · **Key** one-time, works offline
 
 ## What it is
 
@@ -24,7 +24,7 @@ Lich turns a voice into a creature: ghoul, wraith, demon, dragon and seven more.
 
 ## Good to know
 
-- Free, no key needed.
+- One-time key, works offline.
 - Latency is about 41 ms. Pre-whisper adds about 0.4 s while it is on, and your DAW compensates.
 - Output is stereo, 5.1 or 7.1. Headphones (Binaural) is in the gear popup.
 - 48 presets (Init plus 47).

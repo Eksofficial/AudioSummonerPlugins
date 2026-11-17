@@ -11,12 +11,12 @@
    "wall materials"
   ],
   [
-   "25",
+   "35",
    "presets"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Hollow, the late tail of a room",
@@ -292,19 +292,17 @@
    }
   },
   {
-   "title": "Presets, tips and notes",
-   "paras": [
-    "There are **25 factory presets**, for example Tavern, Cathedral, Crypt, Cave with Back Chamber, Door Ajar, Chapel Behind the Door, Window on the Canyon, Throne Room and Bathhouse. You can save your own from the preset bar. They keep the room and its features, plus Output, LFE send and Stereo input, but not Mix."
-   ],
+   "title": "New in 1.7.0",
    "bullets": [
-    "Build the room in Masonry, save it, then press **Use last room** in Hollow. Early reflections and tail match.",
-    "Automate **Openness** to open a door on screen. Open speed keeps it smooth.",
-    "For a film hall, raise **Decay** or **Endless** and pull **Brightness** down: the room still shapes the tail, but it rings as long as the scene needs.",
-    "If the tail has a ring or flutter you dislike, change the **Seed** first.",
-    "On a send set Mix to 100 %. As an insert, 30 to 40 % is a good start.",
-    "**Channels:** inputs of 1 to 8 channels are accepted; the first two are used. Outputs are 8, 6 (5.1) or 2 (headphone preview).",
-    "**Automation:** every control; the project keeps all controls and the preset.",
-    "**Latency:** zero. **Licence:** free, no key. Decay, Brightness and Endless are not stored in presets: they keep the value you set."
+    "Presets glide between rooms much faster.",
+    "Wood, Plaster and Water absorb more, mostly in the highs, so they no longer ring like metal.",
+    "Ten more rooms: Blacksmith Forge, Inn Common Room, Wizard's Study, Great Hall Feast, Wine Cellar, Armoury, Prison Corridor, Sunken Temple, Watchtower Top, Hay Barn."
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Hollow is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.7.0."
    ]
   }
  ],
@@ -326,7 +324,7 @@
   "notes": [
    "Tail only. Use Masonry for early reflections.",
    "Save and load .room files to share a room with Masonry.",
-   "Zero latency, free, no key.",
+   "Zero latency, licensed.",
    "On a stereo output you hear the headphone preview."
   ]
  }

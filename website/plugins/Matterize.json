@@ -1,9 +1,29 @@
 {
  "name": "Matterize",
  "tagline": "Punch, crunch and sub, summoned: makes every hit heavier and keeps it round and warm however hard you push.",
- "stats": [["4×", "oversampled"], ["3", "bands"], ["20", "presets, Init included"], ["Free", "no key needed"]],
+ "stats": [
+  [
+   "4×",
+   "oversampled"
+  ],
+  [
+   "3",
+   "bands"
+  ],
+  [
+   "20",
+   "presets, Init included"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
  "caption": "Matterize with the Heavy Punch preset",
- "cover": { "motif": "impact", "seed": 3 },
+ "cover": {
+  "motif": "impact",
+  "seed": 3
+ },
  "sections": [
   {
    "title": "What it is",
@@ -24,7 +44,17 @@
   },
   {
    "title": "How the sound flows",
-   "flow": ["Your hit", "3 bands", "Squash", "Crunch", "Drive", "Boom + Sub", "Punch / Tail", "Push + Clip", "Limiter + Tame"],
+   "flow": [
+    "Your hit",
+    "3 bands",
+    "Squash",
+    "Crunch",
+    "Drive",
+    "Boom + Sub",
+    "Punch / Tail",
+    "Push + Clip",
+    "Limiter + Tame"
+   ],
    "paras": [
     "Everything up to Push + Clip runs at 4× the sample rate, and every stage scales with Matter. Limiter, High Tame and the Dry / Wet blend run at the normal rate, against a copy of your original that is delayed to match.",
     "Knobs that have no effect right now are dimmed and say why, for example *MATTER is 0*, *SQUASH is 0* or *BODY is 0*."
@@ -33,26 +63,102 @@
   {
    "title": "The controls",
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
     "rows": [
-     ["Matter", "0–150 % (60)", "Master amount. Scales every stage inside: squash, transients, grit, boom and sub."],
-     ["Push", "0–30 dB (0)", "Gain into the final clip and limiter: louder and denser."],
-     ["Dry / Wet", "0–100 % (100)", "Blend with your original, timing matched (parallel crush)."],
-     ["Ceiling", "−12–0 dB (0)", "The most the output can ever reach (look-ahead limiter). Slider at the bottom of the left panel."],
-     ["Low, Mid, High Squash", "0–150 % each (100)", "How much each band is compressed, relative to the overall Squash."],
-     ["Low, Mid, High Level", "−12 to +12 dB each (0)", "Level of each band after its compression."],
-     ["Crossovers", "60–400 Hz (120) · 1–6 kHz (2.5 kHz)", "Drag the two round handles in the display to set where the bands split. Double-click a handle to reset it."],
-     ["Squash", "0–150 % (0)", "Overall compression across the three bands (Compress)."],
-     ["Attack · Release", "0.1–30 ms (1.5) · 10–800 ms (100)", "How fast the squash grabs and lets go."],
-     ["Punch", "0–150 % (0)", "Boosts the attack of each hit (Transients)."],
-     ["Tail", "0–150 % (0)", "Tightens the tail: shortens the ring after the hit."],
-     ["Crunch", "0–100 % (0)", "Bit and sample-rate crush on the mids and highs, smoothed afterwards (Grit)."],
-     ["Drive", "0–150 % (0)", "Warm, slightly asymmetric tube-style drive, harder on the lows and mids than the top."],
-     ["Body Boom", "0–150 % (0)", "A tuned sine boom that follows each hit (Low End)."],
-     ["Freq · Sweep", "30–200 Hz (55) · 0–3 oct (1.2)", "The boom's pitch, and how far it falls as the hit decays."],
-     ["Sub", "0–150 % (0)", "Weight an octave below, from the squashed low band."],
-     ["Clip", "0–150 % (0)", "A round soft clipper after Push (Output)."],
-     ["High Tame", "2000–20000 Hz (20000)", "Softens the top end above this frequency. Off at 20 kHz."]
+     [
+      "Matter",
+      "0–150 % (60)",
+      "Master amount. Scales every stage inside: squash, transients, grit, boom and sub."
+     ],
+     [
+      "Push",
+      "0–30 dB (0)",
+      "Gain into the final clip and limiter: louder and denser."
+     ],
+     [
+      "Dry / Wet",
+      "0–100 % (100)",
+      "Blend with your original, timing matched (parallel crush)."
+     ],
+     [
+      "Ceiling",
+      "−12–0 dB (0)",
+      "The most the output can ever reach (look-ahead limiter). Slider at the bottom of the left panel."
+     ],
+     [
+      "Low, Mid, High Squash",
+      "0–150 % each (100)",
+      "How much each band is compressed, relative to the overall Squash."
+     ],
+     [
+      "Low, Mid, High Level",
+      "−12 to +12 dB each (0)",
+      "Level of each band after its compression."
+     ],
+     [
+      "Crossovers",
+      "60–400 Hz (120) · 1–6 kHz (2.5 kHz)",
+      "Drag the two round handles in the display to set where the bands split. Double-click a handle to reset it."
+     ],
+     [
+      "Squash",
+      "0–150 % (0)",
+      "Overall compression across the three bands (Compress)."
+     ],
+     [
+      "Attack · Release",
+      "0.1–30 ms (1.5) · 10–800 ms (100)",
+      "How fast the squash grabs and lets go."
+     ],
+     [
+      "Punch",
+      "0–150 % (0)",
+      "Boosts the attack of each hit (Transients)."
+     ],
+     [
+      "Tail",
+      "0–150 % (0)",
+      "Tightens the tail: shortens the ring after the hit."
+     ],
+     [
+      "Crunch",
+      "0–100 % (0)",
+      "Bit and sample-rate crush on the mids and highs, smoothed afterwards (Grit)."
+     ],
+     [
+      "Drive",
+      "0–150 % (0)",
+      "Warm, slightly asymmetric tube-style drive, harder on the lows and mids than the top."
+     ],
+     [
+      "Body Boom",
+      "0–150 % (0)",
+      "A tuned sine boom that follows each hit (Low End)."
+     ],
+     [
+      "Freq · Sweep",
+      "30–200 Hz (55) · 0–3 oct (1.2)",
+      "The boom's pitch, and how far it falls as the hit decays."
+     ],
+     [
+      "Sub",
+      "0–150 % (0)",
+      "Weight an octave below, from the squashed low band."
+     ],
+     [
+      "Clip",
+      "0–150 % (0)",
+      "A round soft clipper after Push (Output)."
+     ],
+     [
+      "High Tame",
+      "2000–20000 Hz (20000)",
+      "Softens the top end above this frequency. Off at 20 kHz."
+     ]
     ]
    },
    "paras": [
@@ -83,7 +189,13 @@
     "**CPU:** moderate. The 4× oversampling is always on and is not a setting.",
     "**Automation:** every knob and the Ceiling slider can be automated, as can Bypass and Delta.",
     "**Saved with the project:** all settings, the current preset, Bypass, Delta, the Classic / Grimoire choice and the window size. The window is resizable from 70 % to 250 %.",
-    "**Licence:** free, no key needed."
+    "**Licence:** one-time key, entered in the window (works offline)."
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Matterize is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.4.0."
    ]
   }
  ],
@@ -101,7 +213,7 @@
    "Set Ceiling to -1 dB if the sound will be encoded."
   ],
   "notes": [
-   "Mono or stereo only. Free, no key needed.",
+   "Mono or stereo only. One-time key, works offline.",
    "Runs at 4x oversampling and reports its latency to the host.",
    "20 presets (Init plus 19). Your own presets live in %APPDATA%\\Audio Summoner\\Presets\\Matterize.",
    "Delta plays only what Matterize adds or removes."

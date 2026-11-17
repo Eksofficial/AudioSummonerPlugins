@@ -2,7 +2,7 @@
 
 *Move the pitch of anything, live, and keep it clean: no warble, no smeared hits, no thin low end.*
 
-**±24** semitones · **3** quality modes · **18** presets · **Free** no key needed
+**±24** semitones · **3** engine modes · **23** presets · **Key** one-time, works offline
 
 ## What it is
 
@@ -20,13 +20,14 @@ Aether is a live pitch and formant shifter for any sound. It keeps the length, k
 1. Pick a preset, or drag the dial up or down to set the pitch.
 2. Pick a Quality: Live (21 ms), Balanced (43 ms) or Ultra (85 ms).
 3. Switch Keep Formants on for voices.
-4. When pitching down, raise Weight and Punch for low end and impact.
+4. For a single voice try Mode Voice or PSOLA; raise Body when pitching up.
+5. When pitching down, raise Weight and Punch for low end and impact.
 
 ## Good to know
 
 - The delay of the Quality setting is reported to the host.
 - 0 st and 0 formant is the input, delayed.
-- Low, close chords are cleanest at Ultra.
+- Low, close chords are cleanest at Ultra or with Low Detail.
 
 ## More
 

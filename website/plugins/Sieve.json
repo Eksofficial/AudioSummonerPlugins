@@ -12,11 +12,11 @@
   ],
   [
    "11",
-   "presets, Sieve included"
+   "presets"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Sieve with the default Sieve preset",
@@ -68,34 +68,79 @@
    "table": {
     "cols": [
      "Control",
-     "Range (default)",
+     "Range",
      "What it does"
     ],
     "rows": [
      [
       "Clean",
-      "0–100 % (70)",
-      "How much mud and harshness is taken out. Only what stands out from its surroundings is moved."
+      "0–100 %",
+      "How much mud and harshness is taken out. It looks at 24 bands and thousands of narrow spots, and only moves what stands out from its surroundings."
      ],
      [
       "Punch",
-      "0–100 % (30)",
-      "Lifts a band when it suddenly gets louder and eases it as it dies away: sharper attacks, shorter tails."
+      "0–100 %",
+      "Sharper attacks: each band is lifted when it suddenly gets louder and eased as it dies away."
      ],
      [
       "Presence",
-      "0–100 % (35)",
-      "Lifts 1–4 kHz, more the more it has cleaned, so the sound comes forward without getting louder overall."
-     ],
-     [
-      "HEAR REMOVED",
-      "button (off)",
-      "Plays only what is being taken out. The best way to set Clean and Sensitivity."
+      "0–100 %",
+      "Lifts the 1-4 kHz region, more the more it has cleaned, so the sound comes forward without getting louder overall."
      ],
      [
       "Heat",
-      "0–100 % (0)",
-      "Takes what was removed (150 Hz–7 kHz), saturates it and adds it back. Past the point where cutting would turn dull, it gets thicker instead."
+      "0–100 %",
+      "Takes what was removed, saturates it and adds it back as clean harmonics (between 150 Hz and 7 kHz). Turn it up for a thick, aggressive version of the cleanup."
+     ],
+     [
+      "Mono Below",
+      "0–200 Hz",
+      "Everything below this pitch is made mono, which tightens the low end and leaves room at the sides. 0 is off."
+     ],
+     [
+      "Narrow",
+      "0–100 %",
+      "Narrows the stereo width of the muddy low-mids, so the sound takes less room in the mix."
+     ],
+     [
+      "Max Cut",
+      "3–24 dB",
+      "The most any one band or spot can be turned down. Low values stay natural; high values are for effect (try them with Heat)."
+     ],
+     [
+      "Sensitivity",
+      "0–100 %",
+      "How easily it decides something is a problem. Low values touch only obvious bumps and spikes."
+     ],
+     [
+      "Speed",
+      "0–100 %",
+      "How fast it reacts. Slow is smooth and transparent; fast follows every change."
+     ],
+     [
+      "Match Loudness",
+      "on / off",
+      "Keeps the loudness the same as the input (weighted like the ear), so a better sound is not just a louder one."
+     ],
+     [
+      "Hear Removed",
+      "on / off",
+      "Plays only what is being taken out. The best way to tune Clean and Sensitivity."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Delta Solo",
+      "on / off",
+      "Plays only what the plugin is changing: the processed sound minus the original, lined up in time. Whatever it leaves alone is silent. A way to hear exactly what it does."
      ]
     ]
    }
@@ -162,24 +207,43 @@
    "note": "The drawer also ends with a Lock random switch shared by the whole Cantrip family; Sieve has nothing random to lock."
   },
   {
-   "title": "Presets and tips",
-   "paras": [
-    "There are 11 presets: **Sieve** (the defaults), Light Polish, Unmuddy Bass, Tame Harshness, Vocal Forward, Drum Punch, Smaller Closer, Tight Mix Bus, Heat Wave, Extreme Debris and Show Me The Mud. Choosing a preset leaves **Ceiling** and **Delta Solo** where they are."
-   ],
-   "bullets": [
-    "Tune with **HEAR REMOVED** on. If you hear a voice or a note, not mud, lower Clean or Sensitivity.",
-    "For a bass or a kick, try **Unmuddy Bass**: more Mono Below and Narrow keep the low end centred and tight.",
-    "For a harsh vocal or cymbal, raise **Sensitivity** and keep **Max Cut** moderate. Slower Speed is more transparent.",
-    "For effect, raise **Heat** with **Max Cut** at 12 dB or more. Try **Heat Wave**, then **Extreme Debris**."
-   ]
-  },
-  {
    "title": "Good to know",
    "bullets": [
     "**Channels:** mono or stereo on a track is the tested use. Sieve processes stereo as mid and side. Use mono or stereo.",
     "**Latency:** about 2100 samples (44 ms at 48 kHz, 48 ms at 44.1 kHz), reported to the host. Not for monitoring while you record.",
     "**Saved with the project:** all settings and the current preset, and the window size. The window can be dragged larger, up to three times.",
-    "**Licence:** free, no key needed. **CPU:** moderate. Every control can be automated."
+    "**Licence:** one-time key, entered in the window (works offline). **CPU:** moderate. Every control can be automated."
+   ]
+  },
+  {
+   "title": "New in 1.8.1",
+   "bullets": [
+    "The Heat bar under the big button has its left border."
+   ]
+  },
+  {
+   "title": "Presets and version 1.8.1",
+   "paras": [
+    "**11 presets** ship with Sieve 1.8.1."
+   ],
+   "bullets": [
+    "Sieve",
+    "Light Polish",
+    "Unmuddy Bass",
+    "Tame Harshness",
+    "Vocal Forward",
+    "Drum Punch",
+    "Smaller, Closer",
+    "Tight Mix Bus",
+    "Heat Wave",
+    "Extreme Debris",
+    "Show Me The Mud"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Sieve is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.1."
    ]
   }
  ],
@@ -197,7 +261,7 @@
    "Raise Heat for a thicker, more aggressive version."
   ],
   "notes": [
-   "Free, no key needed. Mono or stereo.",
+   "One-time key, works offline. Mono or stereo.",
    "About 44 ms of delay at 48 kHz, reported to the host.",
    "11 presets. Presets leave Ceiling and Delta Solo alone.",
    "Delta Solo plays only what Sieve changes.",

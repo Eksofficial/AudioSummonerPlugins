@@ -2,7 +2,7 @@
 
 *Your own sound thrown past you: a melee swing designer that makes nothing of its own.*
 
-**5** swing types · **3** triggers · **14** presets · **Free** no key needed
+**5** swing types · **3** triggers · **14** presets · **Key** one-time, works offline
 
 ## What it is
 

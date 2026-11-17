@@ -15,8 +15,8 @@
    "presets"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Conflux with the Cathedral of Ash preset (Ritual page)",
@@ -286,19 +286,6 @@
    }
   },
   {
-   "title": "Presets and tips",
-   "paras": [
-    "Conflux has **50 factory presets** (called Manifestations), starting with **Init** (an empty ring), plus your own saved ones. A preset holds the whole Ritual: places, dials, Bindings, Sigils, Macros and pad. Examples to start from: The Drowned Hours, Cathedral of Ash, Tape Funeral, Bell Foundry, Glass Ascension, Soft Choir Hall, Still Water."
-   ],
-   "bullets": [
-    "Start with two or three Invocations. Echo, Void and Veil already make a big space.",
-    "Reorder to change the sound: drag an Invocation to another place and listen.",
-    "Press ROLL until something interesting appears, then change the dials. Note the seed to come back to it.",
-    "Bind a slow Sigil (Whisper, Tide or Eclipse) to a Mix or Depth dial to make a static sound breathe.",
-    "If a Binding is on but silent, its partner Invocation is missing from the ring: it waits."
-   ]
-  },
-  {
    "title": "Good to know",
    "bullets": [
     "**Channels:** stereo, 5.1 or 7.1 output with a mono, stereo, 5.1 or 7.1 input.",
@@ -307,7 +294,67 @@
     "**Automation:** most dials, switches and choices are automatable. Pattern steps, step sequences and Scribe curve points are saved but hidden from the host list. Lane Level (default 70 %), Neighbour Bleed (25 %) and Eclipse Gate (0 %) have no control in the window: they can only be set through the host's parameter list.",
     "**Saved with the project:** every parameter (ring and lane places, Sigils, Patterns, Macros, pad, seed). Seeded parts repeat from the same start, and the same Divination seed gives the same Ritual.",
     "**CPU:** only Invocations that stand in the Ritual run. Granular, shimmer and stretch cost the most.",
-    "**Sacraments** (fixed groups) exist in the code but are not reachable from the window. **Licence:** free, no key needed."
+    "**Sacraments** (fixed groups) exist in the code but are not reachable from the window. **Licence:** one-time key, entered in the window (works offline)."
+   ]
+  },
+  {
+   "title": "New in 1.16.0",
+   "bullets": [
+    "**ZOOM IN / ZOOM OUT** on the ritual ring: the ring fills the page at full size."
+   ]
+  },
+  {
+   "title": "Presets and version 1.16.0",
+   "paras": [
+    "**50 presets** ship with Conflux 1.16.0."
+   ],
+   "bullets": [
+    "Init",
+    "The Drowned Hours",
+    "Shattered Choir",
+    "Bent Hours",
+    "Cathedral of Ash",
+    "Whisper Court",
+    "Rot Garden",
+    "Hollow Pulse",
+    "The Undertow",
+    "Fragments of a Prayer",
+    "Eclipse",
+    "Quiet Haunt",
+    "Choir of Many",
+    "Starved Gods",
+    "Two Rooms",
+    "Eclipsed Choir",
+    "Open Covenant",
+    "Tape Funeral",
+    "Stuttering Saint",
+    "Rent Veil",
+    "Frozen Hours",
+    "Bell Foundry",
+    "Glass Ascension",
+    "Circling Gods",
+    "The Pulse Below",
+    "Choked Bells",
+    "Monastery Tape",
+    "Shimmer Hollow",
+    "Glitch Liturgy",
+    "Resonant Dark",
+    "Spinning Choir",
+    "Soft Choir Hall",
+    "Slow Tide",
+    "Glass Room",
+    "Distant Chapel",
+    "Breathing Walls",
+    "Night Garden",
+    "Still Water",
+    "Slow Orbit",
+    "Breath of Bells"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Conflux is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.16.0."
    ]
   }
  ],
@@ -326,7 +373,7 @@
    "Use the SIGILS, PERFORM and MASTER tabs for Patterns, Macros, the X/Y pad, EQ and tempo."
   ],
   "notes": [
-   "Free, no key needed. 50 factory presets, four pages (RITUAL, SIGILS, PERFORM, MASTER).",
+   "One-time key, works offline. 50 factory presets, four pages (RITUAL, SIGILS, PERFORM, MASTER).",
    "Sound travels clockwise round the ring, so order matters.",
    "Many Invocations follow the host tempo (Echo, Orbit, Tremor, Stammer, Rend, Stillness and more).",
    "Reports the limiter's look-ahead as latency (plus up to 2 ms with Gate) and asks for up to a 12 second tail."

@@ -2,7 +2,7 @@
 
 *Weight for any sound, made from the sound itself: notes an octave and two below, locked to its pitch, and no louder. Or, with Slam, a hit that lands like a wall.*
 
-**3** notes added: −2, −1 and +1 octave · **4 ms** look-ahead, plus the limiter · **16** presets, Behemoth included · **Free** no key needed
+**3** notes added: −2, −1 and +1 octave · **4 ms** look-ahead, plus the limiter · **21** presets · **Free** no key needed
 
 ## What it is
 

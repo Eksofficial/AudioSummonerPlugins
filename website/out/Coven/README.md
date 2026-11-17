@@ -2,7 +2,7 @@
 
 *A layer-stack coordinator for sound effects: every layer finds the others and gives way, so the stack is clean, in step and in phase.*
 
-**8** roles, Impact to Master · **24** bands carved, per layer · **22** presets · **Free** no licence key needed
+**8** roles, Impact to Master · **24** bands carved, per layer · **22** presets · **Key** one-time, works offline
 
 ## What it is
 
@@ -28,7 +28,7 @@ Coven is a layer-stack coordinator for sound-effect layering. One instance per l
 - Fixed latency 21.3 ms at 48 kHz.
 - Host blocks up to 2048 samples for exact, repeatable results.
 - The sidechain does not know the other layers' roles.
-- Free: no licence key needed.
+- Licensed: paste your key in the window (works offline).
 
 ## More
 

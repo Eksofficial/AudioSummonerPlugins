@@ -1,0 +1,163 @@
+{
+ "name": "Bell of Silence",
+ "tagline": "A hush for whoever wears it",
+ "stats": [
+  [
+   "16",
+   "presets"
+  ],
+  [
+   "11",
+   "controls"
+  ],
+  [
+   "1.2.0",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Bell of Silence 1.2.0",
+ "cover": {
+  "motif": "hollow",
+  "seed": 32
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Bell of Silence swallows the sound of whoever wears it. It is an effect for foley, game audio and anything where something should move without being heard.",
+    "The wearer: footsteps, buckles, cloth, steel: anything that comes in sharply is pulled down before it is heard (a 2 ms look-ahead), and held down for Absorb so its body goes too. Hush is how deep the silence is. Wearer is how readily a sound counts as sharp. Radius is how far down the spectrum it reaches: only the sharp highs, or the thuds under them too. Muffle leaves a dull felted remnant of what was taken, instead of dead air. Steady sound (pads, ambience, a held note) is not touched.",
+    "The bell: SILENCE (or double-click the card, or automate it) rings the bell and closes the silence over everything, not only the sharp sounds, over Close Time. Switch it off and it opens again with a softer toll. Bell is the toll's level, Toll its pitch. Click the bell to do the same as Silence.",
+    "On the card: rings of sound come in from the dark; the ones that are being swallowed are pulled into the bell and go dark."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **BellofSilence.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Soft Footfalls**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Hush",
+      "0–100 %",
+      "How deep the silence is. At 100 % what the Bell swallows is gone; lower leaves a trace of it."
+     ],
+     [
+      "Wearer",
+      "0–100 %",
+      "How readily the Bell notices the wearer's own noise: footsteps, clinks, cloth and anything else that comes in sharply. Low: only the hardest hits. High: even soft knocks."
+     ],
+     [
+      "Radius",
+      "0–100 %",
+      "How wide the silence reaches. Low: only the sharp highs go, above about 3 kHz (cloth, buckles, steel). High: the thuds under them too."
+     ],
+     [
+      "Muffle",
+      "0–100 %",
+      "What is left of the swallowed sound: 0 is dead air, higher leaves a dull, felted remnant of it, as if heard through a wall of wool."
+     ],
+     [
+      "Absorb",
+      "20–400 ms",
+      "How long the silence holds after a sharp sound, so its body and ring are swallowed with it."
+     ],
+     [
+      "Silence",
+      "on / off",
+      "Ring the Bell: the silence closes over everything, not only the sharp sounds, with a toll. Switch it off and it opens again, with a softer one. Automate it for a scene."
+     ],
+     [
+      "Close Time",
+      "0.05–6 s",
+      "How long the silence takes to close and to open."
+     ],
+     [
+      "Bell",
+      "0–100 %",
+      "How loud the muffled toll is when the silence closes and opens. 0 is a silent bell."
+     ],
+     [
+      "Toll",
+      "90–700 Hz",
+      "The pitch of the bell."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**16 presets** ship with Bell of Silence 1.2.0."
+   ],
+   "bullets": [
+    "Bell of Silence",
+    "Soft Footfalls",
+    "Thief in the Hall",
+    "Chain and Cloth",
+    "Armour Hushed",
+    "Held Breath",
+    "The Bell Is Rung",
+    "A Slow Hush",
+    "Gone Dead",
+    "Felt and Wool",
+    "Sleeping Cathedral",
+    "Midnight Sneak",
+    "Silent Rooftops",
+    "Monastery Vow",
+    "Snowfall",
+    "Struck Dumb"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.2.0."
+  }
+ ],
+ "readme": {
+  "intro": "A hush for whoever wears it: footsteps, cloth and steel are swallowed before they are heard, with a muffled bell that closes the silence over everything",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Soft Footfalls.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.2.0."
+  ]
+ }
+}

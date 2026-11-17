@@ -2,7 +2,7 @@
 
 *Punch, crunch and sub, summoned: makes every hit heavier and keeps it round and warm however hard you push.*
 
-**4×** oversampled · **3** bands · **20** presets, Init included · **Free** no key needed
+**4×** oversampled · **3** bands · **20** presets, Init included · **Key** one-time, works offline
 
 ## What it is
 
@@ -24,7 +24,7 @@ Matterize makes hits heavier: punches, stomps, gore, blades and booms. It squash
 
 ## Good to know
 
-- Mono or stereo only. Free, no key needed.
+- Mono or stereo only. One-time key, works offline.
 - Runs at 4x oversampling and reports its latency to the host.
 - 20 presets (Init plus 19). Your own presets live in %APPDATA%\Audio Summoner\Presets\Matterize.
 - Delta plays only what Matterize adds or removes.

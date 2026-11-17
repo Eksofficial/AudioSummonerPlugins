@@ -1,0 +1,131 @@
+{
+ "name": "Hallmark",
+ "tagline": "Export guard for the master bus",
+ "stats": [
+  [
+   "8",
+   "presets"
+  ],
+  [
+   "6",
+   "controls"
+  ],
+  [
+   "1.1.0",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Hallmark 1.1.0",
+ "cover": {
+  "motif": "meter",
+  "seed": 13
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Hallmark is the export guard: put it last on the master and every sound leaves at the same standard, a fixed peak and never quieter than its loudness floor.",
+    "AUTO EXPORT (the default): there is nothing to press. The sound is held back for the look-ahead (3, 6 or 12 s; your DAW compensates the latency, REAPER too), while Hallmark listens to it ahead of its own output and sets the gain from everything heard so far. A sound shorter than the look-ahead is known whole before its first sample leaves, so every file of a render is set by itself, one after the other. The floor is Mix Target + 3 LU, never quieter than -16 MM; the sound is first brought up to the Peak, and lifted further, through a limiter, only if that leaves it under the floor. Push adds loudness above that: stop where it starts to sound squashed.",
+    "AUTO OFF: the manual way. Press MEASURE, play the sound once, and the pass ends when the transport stops; play it once or twice more until it says SEALED. No delay.",
+    "It cannot set your render dialog: render at 96 kHz, 24 bit, no dither, and leave Normalize on at -1 dBFS peak (it then changes nothing). 1 to 8 channels (mono, stereo, 5.1, 7.1).",
+    "On the card: the outer ring is the loudness (gold is the floor, green where it is aiming), the inner ring the peak. When the sound is on standard the seal is stamped."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Hallmark.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Mix -9 (loud)**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Mix Target",
+      "-30–-6 MM",
+      "How loud this sound is meant to be in the game mix, as its Momentary Max (MM) from the loudness targets table. The render is never quieter than this +3 LU, and never quieter than -16 MM."
+     ],
+     [
+      "Push",
+      "0–9 LU",
+      "Extra loudness above that minimum, for sounds that can take it. Everything above the minimum is your call by ear: stop where it starts to sound squashed or distorted. The Squash Alarm tells you if the peak-to-loudness ratio gets too small."
+     ],
+     [
+      "Peak",
+      "-6–-0.1 dBFS",
+      "The peak the export must not pass (sample peak). The standard is -1 dBFS: it leaves headroom. A limiter holds it, and a sound that is already inside it is only turned up to it, never limited."
+     ],
+     [
+      "Squash Alarm",
+      "3–12 LU",
+      "Warns SQUASHED when the peak to Momentary Max ratio (PSR) falls under this. The standard asks for 8 LU, with 2 LU of give."
+     ],
+     [
+      "Hear Original",
+      "on / off",
+      "Plays the sound as it came in (same delay), to compare with the exported sound."
+     ],
+     [
+      "Auto Export",
+      "Off / 3 s / 6 s / 12 s",
+      "Auto Export: no measuring. The sound is held back for this long (reported as latency, which a render compensates) while the plugin listens to it ahead of its own output, and the gain is set from everything heard so far: a sound shorter than this is known whole before its first sample leaves, so every file in a render is set by itself. Longer sounds settle as they play."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**8 presets** ship with Hallmark 1.1.0."
+   ],
+   "bullets": [
+    "Hallmark",
+    "Mix -9 (loud)",
+    "Mix -12",
+    "Mix -15",
+    "Mix -18",
+    "Mix -21 (quiet)",
+    "Mix -12, Push 3",
+    "Mix -21, Push 6"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.1.0."
+  }
+ ],
+ "readme": {
+  "intro": "Export guard for the master bus: measures the sound, brings it to the studio standard (peak -1 dBFS, never under its loudness floor) and tells you if it is on standard",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Mix -9 (loud).",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.1.0."
+  ]
+ }
+}

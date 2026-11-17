@@ -1,0 +1,136 @@
+{
+ "name": "Leyline",
+ "tagline": "Voice leveler that listens ahead",
+ "stats": [
+  [
+   "7",
+   "presets"
+  ],
+  [
+   "8",
+   "controls"
+  ],
+  [
+   "1.2.0",
+   "current version"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Leyline 1.2.0",
+ "cover": {
+  "motif": "meter",
+  "seed": 3
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "A voice leveler that listens ahead. Set the loudness you want; it hears the next fraction of a second before it plays, so it has already moved the volume by the time a phrase starts, and every voice ends up the same loudness. Pauses and background noise are never lifted: it holds its level through them and moves in the gap before the next voice. In the picture, pale columns are what comes in, blue what goes out, and the gold line is your Level. Strength is how much of the way to Level it goes, Range how far it will turn anything up or down, Speed how closely it follows (slow: a whole phrase at a time, fast: word by word). HEAR ORIGINAL compares. It delays the sound by the Look-ahead (your DAW compensates)."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Leyline.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Game Dialogue -24**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Level",
+      "-40–-6 LUFS",
+      "The loudness every voice is brought to, in LUFS (how loud it reads on a loudness meter, speech only). Games and film dialogue sit around -24, streaming around -16."
+     ],
+     [
+      "Strength",
+      "0–100 %",
+      "How much of the way to Level it goes. 100% puts every voice exactly there; 50% closes half the gap and keeps some of the difference between takes."
+     ],
+     [
+      "Range",
+      "0–24 dB",
+      "The most it will turn anything up or down. Keeps a whisper or a shout from being dragged all the way, and stops a noise-only take being lifted."
+     ],
+     [
+      "Speed",
+      "0–100 %",
+      "How closely it follows the voice. Slow holds one level across a whole phrase and moves between phrases; fast also follows individual words."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level, after the leveling."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter), so a lifted take cannot clip."
+     ],
+     [
+      "Look-ahead",
+      "150 ms / 300 ms / 600 ms",
+      "How far ahead it listens. Longer is steadier and sets the level before a phrase starts; shorter delays the sound less. Your DAW compensates the delay."
+     ],
+     [
+      "Hear Original",
+      "on / off",
+      "Plays the voice as it came in (same delay), to compare with the leveled sound."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**7 presets** ship with Leyline 1.2.0."
+   ],
+   "bullets": [
+    "Leyline",
+    "Game Dialogue -24",
+    "Streaming -16",
+    "Broadcast -23",
+    "Gentle",
+    "Tight Lines",
+    "Rescue Quiet Take"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.2.0."
+  }
+ ],
+ "readme": {
+  "intro": "Voice leveler that listens ahead: set a loudness and every voice is brought to it before it plays; pauses and noise are never lifted",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Game Dialogue -24.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
+   "Version 1.2.0."
+  ]
+ }
+}

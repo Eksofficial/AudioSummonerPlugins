@@ -1,9 +1,29 @@
 {
  "name": "Loot",
  "tagline": "Any short sound becomes loot: a coin, a gem, a level-up or a menu blip, climbing a ladder of notes.",
- "stats": [["8", "kinds of loot"], ["5", "rarities"], ["33", "presets, Init included"], ["Free", "no key needed"]],
+ "stats": [
+  [
+   "8",
+   "kinds of loot"
+  ],
+  [
+   "5",
+   "rarities"
+  ],
+  [
+   "33",
+   "presets, Init included"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
  "caption": "Loot with the Legendary Drop preset",
- "cover": { "motif": "impact", "seed": 39 },
+ "cover": {
+  "motif": "impact",
+  "seed": 39
+ },
  "sections": [
   {
    "title": "What it is",
@@ -26,7 +46,16 @@
   },
   {
    "title": "How the sound flows",
-   "flow": ["Kind + Rarity", "Note ladder", "Your sound on each note", "Chime, Sparkle, Shine", "Thump + 8-Bit", "Width", "Dry Input", "Limiter"],
+   "flow": [
+    "Kind + Rarity",
+    "Note ladder",
+    "Your sound on each note",
+    "Chime, Sparkle, Shine",
+    "Thump + 8-Bit",
+    "Width",
+    "Dry Input",
+    "Limiter"
+   ],
    "paras": [
     "Kind and Rarity decide which notes play. Root transposes them and Step sets the time between them. Your sound is pitched to each note, folded into an octave so it keeps its character, and rings. The layers sit on top. The Shine tail and the Width spread are shared by everything. Your track's own sound is mixed in with **Dry Input**, and a look-ahead limiter holds the **Ceiling**.",
     "A Play starts the ladder. It plays when you press PLAY or click the loot card, or on every hit of the input if **Trigger** is set to *Input Hits*. **ARM INPUT** is off while **Lock Randomness** is on. In the gear popup, **LFE Send** is dimmed unless the output is 5.1 or 7.1, and **Headphones (Binaural)** is dimmed on a surround output."
@@ -38,48 +67,149 @@
     "**The plate (top).** The **Kind** list is on the left, with the loot card and the note ladder to its right. The ladder shows each note, a CHORD mark when the Rarity ends on a chord, and the count and step time. The sound card holds your sound: click it or press PLAY to hear the loot. Drop a file on it to load one, and click its small cross to forget the sound. **LOAD** opens a file picker. **TINK** goes back to the built-in tink. **ARM INPUT** and the three layer buttons record from the input. The right side holds the **Trigger** list, **PLAY**, **ARM INPUT**, the three layer buttons under OWN LAYERS, **RESET LAYERS** and the gear."
    ],
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
     "rows": [
-     ["Kind", "Coin, Gem, Level Up, Menu, Power-Up, Heal, Unlock, Error (Coin)", "The note pattern and the chime's tone. The window takes the Kind's colours."],
-     ["Trigger", "Play Button, Input Hits (Play Button)", "Play only with the button or card, or also on every hit of the input."],
-     ["PLAY", "button", "Plays the loot now."],
-     ["ARM INPUT", "button", "Arms the input. The next hit is recorded as your sound. Click again to cancel."],
-     ["LOAD · TINK", "buttons", "Load a sound file (or drop one on the plate) · forget your sound and use the built-in tink."],
-     ["Chime · Sparkle · Shine (layer buttons)", "buttons", "Arm the input to record that layer from your own hit. Right-click or shift-click puts the built-in sound back. A lit diamond below a button means the layer holds your sound."],
-     ["RESET LAYERS", "button", "Removes the sounds you recorded or loaded into Chime, Sparkle and Shine and goes back to their built-in sounds. Dimmed while no layer holds your own sound."],
-     ["Gear popup: Width", "0–150 % (100)", "How wide the notes spread."],
-     ["Gear popup: Headphones (Binaural)", "on / off", "Binaural mix for headphones. Dimmed on a surround output."],
-     ["Gear popup: LFE Send", "5.1 and 7.1 output only", "The LFE send, for a 5.1 or 7.1 output."],
-     ["Gear popup: Lock Randomness", "on / off", "Makes every play identical (the grains and flutter restart from the same state)."],
-     ["Gear popup: RESEED", "button", "Rolls another take: new random grains and flutter."]
+     [
+      "Kind",
+      "Coin, Gem, Level Up, Menu, Power-Up, Heal, Unlock, Error (Coin)",
+      "The note pattern and the chime's tone. The window takes the Kind's colours."
+     ],
+     [
+      "Trigger",
+      "Play Button, Input Hits (Play Button)",
+      "Play only with the button or card, or also on every hit of the input."
+     ],
+     [
+      "PLAY",
+      "button",
+      "Plays the loot now."
+     ],
+     [
+      "ARM INPUT",
+      "button",
+      "Arms the input. The next hit is recorded as your sound. Click again to cancel."
+     ],
+     [
+      "LOAD · TINK",
+      "buttons",
+      "Load a sound file (or drop one on the plate) · forget your sound and use the built-in tink."
+     ],
+     [
+      "Chime · Sparkle · Shine (layer buttons)",
+      "buttons",
+      "Arm the input to record that layer from your own hit. Right-click or shift-click puts the built-in sound back. A lit diamond below a button means the layer holds your sound."
+     ],
+     [
+      "RESET LAYERS",
+      "button",
+      "Removes the sounds you recorded or loaded into Chime, Sparkle and Shine and goes back to their built-in sounds. Dimmed while no layer holds your own sound."
+     ],
+     [
+      "Gear popup: Width",
+      "0–150 % (100)",
+      "How wide the notes spread."
+     ],
+     [
+      "Gear popup: Headphones (Binaural)",
+      "on / off",
+      "Binaural mix for headphones. Dimmed on a surround output."
+     ],
+     [
+      "Gear popup: LFE Send",
+      "5.1 and 7.1 output only",
+      "The LFE send, for a 5.1 or 7.1 output."
+     ],
+     [
+      "Gear popup: Lock Randomness",
+      "on / off",
+      "Makes every play identical (the grains and flutter restart from the same state)."
+     ],
+     [
+      "Gear popup: RESEED",
+      "button",
+      "Rolls another take: new random grains and flutter."
+     ]
     ]
    }
   },
   {
    "title": "The four cards",
    "paras": [
-    "Each card has a small picture that follows its settings. The first control in each card is a dial; the others are sliders."
+    "The picture of The Find shows the diamonds of the climb. The Body shows a wave that grows with your sound and turns square with 8-Bit. The Glint shows stars, ripples and glow. The Seal shows the level, dry and ceiling. The bar under the window shows the Kind, your sound and the Rarity."
    ],
    "table": {
-    "cols": ["Card · Control", "Range (default)", "What it does"],
+    "cols": [
+     "Card · Control",
+     "Range (default)",
+     "What it does"
+    ],
     "rows": [
-     ["The Find · Rarity", "Common, Uncommon, Rare, Epic, Legendary (Rare)", "More notes, higher climb, a chord at the end on Legendary, plus thump and shine."],
-     ["The Find · Root", "−12 to +12 st (0)", "Transposes the whole loot."],
-     ["The Find · Step", "20–220 ms (70)", "Time between notes. Slow steps spread the ladder out."],
-     ["The Body · Your Sound", "0–100 % (70)", "Level of your sound on each note."],
-     ["The Body · Thump", "0–100 % (35)", "A low thump under bigger loot. It grows with Rarity."],
-     ["The Body · 8-Bit", "0–100 % (0)", "Bit and sample-rate crush for a chip-tune sound."],
-     ["The Glint · Sparkle", "0–100 % (50)", "High glittering pings. More of them at higher Rarity."],
-     ["The Glint · Chime", "0–100 % (60)", "Level of the chime played on every note."],
-     ["The Glint · Shine", "0–100 % (40)", "A shimmering tail after the last note."],
-     ["The Seal · Loot Level", "−24 to +12 dB (0)", "Level of the loot."],
-     ["The Seal · Dry Input", "0–100 % (100)", "Level of the track's own sound under the loot."],
-     ["The Seal · Ceiling", "−12 to 0 dB (−1)", "The most the output can reach (look-ahead limiter)."]
+     [
+      "The Find · Rarity",
+      "Common, Uncommon, Rare, Epic, Legendary (Rare)",
+      "More notes, higher climb, a chord at the end on Legendary, plus thump and shine."
+     ],
+     [
+      "The Find · Root",
+      "−12 to +12 st (0)",
+      "Transposes the whole loot."
+     ],
+     [
+      "The Find · Step",
+      "20–220 ms (70)",
+      "Time between notes. Slow steps spread the ladder out."
+     ],
+     [
+      "The Body · Your Sound",
+      "0–100 % (70)",
+      "Level of your sound on each note."
+     ],
+     [
+      "The Body · Thump",
+      "0–100 % (35)",
+      "A low thump under bigger loot. It grows with Rarity."
+     ],
+     [
+      "The Body · 8-Bit",
+      "0–100 % (0)",
+      "Bit and sample-rate crush for a chip-tune sound."
+     ],
+     [
+      "The Glint · Sparkle",
+      "0–100 % (50)",
+      "High glittering pings. More of them at higher Rarity."
+     ],
+     [
+      "The Glint · Chime",
+      "0–100 % (60)",
+      "Level of the chime played on every note."
+     ],
+     [
+      "The Glint · Shine",
+      "0–100 % (40)",
+      "A shimmering tail after the last note."
+     ],
+     [
+      "The Seal · Loot Level",
+      "−24 to +12 dB (0)",
+      "Level of the loot."
+     ],
+     [
+      "The Seal · Dry Input",
+      "0–100 % (100)",
+      "Level of the track's own sound under the loot."
+     ],
+     [
+      "The Seal · Ceiling",
+      "−12 to 0 dB (−1)",
+      "The most the output can reach (look-ahead limiter)."
+     ]
     ]
-   },
-   "paras": [
-    "The picture of The Find shows the diamonds of the climb. The Body shows a wave that grows with your sound and turns square with 8-Bit. The Glint shows stars, ripples and glow. The Seal shows the level, dry and ceiling. The bar under the window shows the Kind, your sound and the Rarity."
-   ]
+   }
   },
   {
    "title": "Presets and tips",
@@ -104,7 +234,54 @@
     "**CPU:** light. Only a short burst of notes plays at a time.",
     "**Automation:** every control on the cards, plus Kind, Trigger, Width and Ceiling, can be automated.",
     "**Saved with the project:** the settings and the sounds you loaded or recorded, so the project reopens the same.",
-    "**Licence:** free, no key needed."
+    "**Licence:** one-time key, entered in the window (works offline)."
+   ]
+  },
+  {
+   "title": "Presets and version 1.10.0",
+   "paras": [
+    "**33 presets** ship with Loot 1.10.0."
+   ],
+   "bullets": [
+    "Init",
+    "Coin Pickup",
+    "Coin Purse",
+    "Rare Gem",
+    "Legendary Drop",
+    "Level Up",
+    "Menu Select",
+    "Menu Confirm",
+    "Power-Up",
+    "Healing Potion",
+    "Chest Unlock",
+    "Can't Do That",
+    "8-Bit Coin",
+    "8-Bit Level Up",
+    "Tiny Blip",
+    "Gold Hoard",
+    "Cursed Coin",
+    "Crystal Shard",
+    "Dragon Gem",
+    "Skill Unlocked",
+    "Boss Defeated",
+    "Menu Back",
+    "Toggle Click",
+    "Speed Boost",
+    "Shield Up",
+    "Mana Potion",
+    "Full Heal",
+    "Lockpick Success",
+    "Vault Door",
+    "Access Denied",
+    "Wrong Answer",
+    "8-Bit Chest",
+    "8-Bit Error"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Loot is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.10.0."
    ]
   }
  ],
@@ -122,7 +299,7 @@
    "Drag the DRAG LOOT TO DAW chip onto a track to get an audio file."
   ],
   "notes": [
-   "Free, no key needed.",
+   "One-time key, works offline.",
    "Latency is 1.5 ms. The tail is 10 seconds.",
    "33 presets (Init plus 32). Chime, Sparkle and Shine can each hold your own sound.",
    "Your sound is saved with the project."
