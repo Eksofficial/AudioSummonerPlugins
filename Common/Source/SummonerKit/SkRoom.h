@@ -47,7 +47,7 @@ struct MaterialInfo
 };
 
 // Order, names, reflectance and cutoff are identical to Masonry's table.
-// (Hollow 1.6: Wood, Plaster and Water absorb more, mostly in the highs, so they stop ringing like metal; Masonry does not use the alphas.)
+// (Hollow 1.7: Wood, Plaster and Water absorb more, mostly in the highs, so they stop ringing like metal; Masonry does not use the alphas.)
 // Never reorder: append new materials at the end (files store names anyway).
 inline const MaterialInfo& material (int i)
 {
