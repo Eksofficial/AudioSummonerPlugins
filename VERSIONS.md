@@ -66,6 +66,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Revenant | 1.3.0 |
 | | | Slumber | 0.2.0 |
 | | | Leyline | 1.0.0 |
+| | | Hallmark | 1.0.0 |
 | | | BellOfSilence | 1.0.1 |
 | | | RingSong | 1.0.1 |
 | | | ForgeFire | 1.1.0 |
@@ -79,6 +80,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Hallmark 1.0.0: new export guard for the master bus, a cantrip (2026-11-17; engine tested offline, editor not compiled (no JUCE here), not built or auditioned)
+- New, group `cantrips` (`plugins/cantrips/Hallmark`, VST3 categories Dynamics, Tools, code `Hlmk`; free; docs in `docs/CANTRIPS.md`): put it last on the master so every designer exports to the same standard. Mix Target (the sound's Momentary Max in the game mix), Push, Peak (-1 dBFS), Squash Alarm, Hear Original. MEASURE, play the asset once (the pass ends when the transport stops), then once or twice more: the gain brings the sound to the Peak and, through a look-ahead limiter, up to the floor `max (Mix + 3 LU, -16 MM)` if the Peak alone leaves it under; the verdict (SEALED / TOO QUIET / SQUASHED / PLAY AGAIN) is of the real output (BS.1770 Momentary Max, sample peak, PSR = peak - MM). Warns when the host is not at 96 kHz. 1, 2, 6 and 8 channels. The measurement is saved with the session. 5 parameters, 8 presets.
+- Offline (`plugins/cantrips/Hallmark/tests/t_hlm.cpp`, noise bursts and sines only): meter reads a -23 dBFS stereo sine at -23.0 LUFS and mono 3.01 dB under; LFE-only reads silence; a peaky explosion lands at peak -1.00, MM -9.2 (floor -9.0, PSR 8.3) at 44.1, 48 and 96 kHz in 4 passes; dense and quiet assets are only lifted to the Peak; a floor that cannot be reached without crushing is reported TOO QUIET; the plugin's own Momentary Max agrees with an independent meter within 0.15 dB; the output never passes the Peak (every preset and extremes at three sample rates, silence, DC and a full-scale square are finite); Hear Original is the input delayed bit for bit; a saved measurement restores to the same gain and verdict; repeats identical; 6.6 % of a core at 8 channels and 96 kHz (the kit limiter's window; stereo is about a quarter of that). This cannot show how it sounds on real assets (whether the limiter's work is audible at the floor), nor how REAPER feeds it a render: audition and send notes.
 
 ### Slumber 0.2.0: the editor and the build lines (2026-11-17; editor not compiled (no JUCE here), not built or auditioned)
 - A Rite window (`SlumberEditor.h/.cpp`, `SlumberArt.h`, `SlumberProcessor.h/.cpp`, `plugin.cmake`) on `SkRite.h` and the opt-in `SkCard.h`: an old black card with a worn red border; a curled sleeper in red stipple under 16 eyes that open from the head backward as the bed grows (Drone, Loop, Echo, Fog and the output level), pupils that widen with the level, a slow blink, Freeze opens them all; the title and line in a mono face, a four-point star that glows with Freeze. Eight dials clockwise from just right of the top (Drone, Pitch, Loop, Speed, Tone, Echo, Fog, Mix); buttons FREEZE, LOOP REC, CLEAR LOOP; double-click the card for Freeze, wheel for Mix; the gear has two pages (the echo and the filter, resonator, Drift, loop routing, Output). Eye count and sizes are guesses: send a screenshot.

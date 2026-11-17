@@ -39,6 +39,7 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | SirLongbody | Pitch Shift, Tools | Time stretch any sound without changing its pitch |
 | Sieve | EQ, Dynamics | Automatic many-band cleaner: unmuddies, tames harshness, adds punch and presence at the same loudness |
 | Leyline | Dynamics, Tools | Voice leveler that listens ahead: set a loudness and every voice is brought to it before it plays; pauses and noise are never lifted |
+| Hallmark | Dynamics, Tools | Export guard for the master bus: measures the sound, brings it to the studio standard (peak -1 dBFS, never under its loudness floor) and tells you if it is on standard |
 | Behemoth | Distortion, Filter | Sub and octave weight locked to the pitch of any sound, without getting louder |
 | Corruption | Distortion, Modulation | Take any sound from clean to cursed in five stages |
 | Congregation | Generator, Spatial | A chanting cult in your key, as seamless loops; or drop in a voice and have the cult sing it |

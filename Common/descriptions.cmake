@@ -27,6 +27,7 @@ set(SUMMONER_DESC_Mimic "Open chests: every item you find is an effect on your t
 set(SUMMONER_DESC_SirLongbody "Time stretch any sound without changing its pitch")
 set(SUMMONER_DESC_Sieve "Automatic many-band cleaner: unmuddies, tames harshness, adds punch and presence at the same loudness")
 set(SUMMONER_DESC_Leyline "Voice leveler that listens ahead: set a loudness and every voice is brought to it before it plays; pauses and noise are never lifted")
+set(SUMMONER_DESC_Hallmark "Export guard for the master bus: measures the sound, brings it to the studio standard (peak -1 dBFS, never under its loudness floor) and tells you if it is on standard")
 set(SUMMONER_DESC_Behemoth "Sub and octave weight locked to the pitch of any sound, without getting louder")
 set(SUMMONER_DESC_Corruption "Take any sound from clean to cursed in five stages")
 set(SUMMONER_DESC_Congregation "A chanting cult in your key, as seamless loops; or drop in a voice and have the cult sing it")

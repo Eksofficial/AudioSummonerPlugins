@@ -53,6 +53,7 @@ jobs:
           - Behemoth
           - Sieve
           - Leyline
+          - Hallmark
           - Corruption
           - Congregation
           - Ono
