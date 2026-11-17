@@ -64,6 +64,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Aether | 1.2.0 |
 | | | Reaver | 1.1.0 |
 | | | Revenant | 1.3.0 |
+| | | Slumber | 0.1.0 |
 | | | Leyline | 1.0.0 |
 | | | BellOfSilence | 1.0.1 |
 | | | RingSong | 1.0.1 |
@@ -78,6 +79,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Slumber 0.1.0: the engine, nothing else (2026-11-17; tested offline, no editor, not wired into CMake or the workflows, not built or auditioned)
+- New, group `alternative`, an effect only: an ambience bed from any sound (docs `docs/SLUMBER.md`, plan from the Oneiroi + Sealegs idea, written fresh). `Source/SlumberDsp.h` and `SlumberParams.h` (28 parameters, 12 presets): Drone (sine + two saws), a 5 s stereo looper (speed -2..2, record the input or the output), a filter (Sweep, LP, HP, BP, comb), a tuned-string resonator, an echo (Tape, BBD, Digital; Ping-Pong, Dual, Wide; six wobble shapes; drive, noise, HP, LP), Freeze (echo and fog held), Fog (kit `Fdn8`), Drift, Mix. Latency 0.
+- `tests/t_slumber.cpp` (synthetic buzz, noise and tones only): every preset on every model, and every spread x filter x wobble, is finite and under 1.0 (worst preset peak 0.85); Mix 0 is the input exactly; silence in gives silence out and a phrase's tail drains; the drone follows Pitch within 4 %; Freeze holds the tail within 3 dB over 16 s and releasing lets it drain; the loop repeats, plays backwards, stops at Speed 0 and has no clicks; seeds repeat; 30 random parameter sets at 44.1, 48 and 96 kHz are finite; automating Tone, Time and Pitch does not click; about 1.2 % of a core. This cannot show how the Tape, BBD and Digital models, the drone or the resonator sound: every level is a guess until you listen.
 
 ### Forge-fire 1.1.0: Saturate, Squash and Pitch Drop, and a stem export (2026-11-17; engine tested offline, editor not compiled, not built or auditioned)
 - **Three new effects** for any of the six slots (the old Tune, Ring, Bright and Material are now generic knobs A, B, C and Type, named by the slot's effect; the parameter table changed, so 1.0.0 sessions do not carry over (nothing had shipped)):

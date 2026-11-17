@@ -1,7 +1,7 @@
-# Dreamlegs (working name) - an ambience bed from any sound
+# Slumber - an ambience bed from any sound
 
-Status: PLAN, nothing built. Not compiled, not heard. Awaiting approval.
-Source idea: the `dreamlegs.zip` you sent (a drone voice + looper + filter +
+Status (2026-11-17): engine 0.1.0 built and tested offline (`plugins/alternative/Slumber/`: `SlumberDsp.h`, `SlumberParams.h`, `tests/t_slumber.cpp`). Effect only. No editor, no `plugin.cmake`, not in CMake or the workflows yet, not compiled with JUCE, not heard. Name chosen: Slumber.
+Source idea: the `dreamlegs.zip` (a first-draft engine) you sent (a drone voice + looper + filter +
 resonator, then a tape/BBD/digital delay with freeze and a fog reverb). Its
 engine is an idea source only; this one is rewritten on the kit and tested offline.
 No Eurorack brand or module names in the UI, manual or file names.
@@ -13,7 +13,7 @@ Use cases: room tone and ambience beds, "underworld" and dream sequences, stretc
 
 ## Group and shape
 - Group `alternative`, a Rite (SkRite.h): circle window, Nodes on the ring, preset chips, a drawer page for the rest.
-- Effect, stereo in, stereo out, latency 0, `tailSeconds` about 12 s.
+- Effect only (decided), stereo in, stereo out, latency 0, `tailSeconds` about 12 s (Freeze holds it until released).
 - Optional ARM INPUT (SkCapture) + DragSet (SkRiteExport): render the bed and drag it out as a file (as Revenant's Render mode does). Phase 2.
 - Offline-testable `DreamlegsDsp.h` (plain C++), kit blocks reused: `Fdn8` (fog), `Resonator`, `Biquad`, `Drift`, `Rng`, `Limiter`.
 
@@ -48,7 +48,24 @@ Freeze is one big button (RiteButton) beside the ring; Loop Rec is a second one 
 ## Presets (about 12, start small)
 Room Hold, Dream Sequence, Underworld Bed, Slow Tape Loop, Frozen Breath, Glass Pad, Radio Memory, Cave Drone, Dust, Long Ghost, Wide Fog, Clean Hold.
 
-## Build steps
+## As built (engine)
+- Kit blocks used: `Rng`, `Biquad`, `Lp1`, `Env`, `Ring`, `Drift`, `Fdn8`, `Pink`, `sin01`, `sat`. Everything else is in `SlumberDsp.h`.
+- Filter: Sweep is one dial (left of centre = low-pass 120 Hz to 20 kHz, right = high-pass 20 Hz to 3 kHz, centre open). The other modes use Tone as a plain cutoff (80 Hz to 16 kHz). Comb tunes from Tone (40 Hz to 2 kHz).
+- Resonator: a tuned feedback comb (a string) per channel with a second one an octave up, damped at 5.5 kHz. It answers a sound that has harmonics near its pitch; a tone off the pitch passes mostly untouched. This is a change from the zip, whose two-pole resonator barely answered a voice.
+- Echo: two lines. Ping-Pong feeds a mono sum to the left line and bounces; Dual runs both channels with the right line 25 % shorter; Wide feeds a mono sum to two lines, the right 19 % longer. Time changes slide (Tape 90 ms, BBD 130 ms, Digital 15 ms) so a turned dial bends the pitch of the repeats. Model: Tape = soft low-pass and extra drive; BBD = a two-stage low-pass that follows the echo time (a 3072-stage chip's clock), grit; Digital = clean.
+- Freeze closes the echo loop (feedback 1, input off, a tanh in the loop keeps it bounded) and sets the fog's reverb time to 400 s with its input off.
+- Loop speed 0 stops the loop (fades to silence); the loop seam is a 20 ms fade, not a crossfade.
+- Drift moves the drone pitch (up to +-14 cents), the filter cutoff and the echo time (+-2 %).
+
+## Look (from the picture you sent)
+A black card with a worn red border and corner marks, one red picture in stipple (a frog with a back covered in open eyes), a pixel title in red and two lines of small red text below ("Guardian's Instinct: watches your back and warns you of danger"), a red four-point star as an accent. For Slumber: the same card in red on black (`sk::card::makeCard` with a red border instead of gold, `SkCard.h`), a stipple picture of a sleeper under many closed eyes that open as Drone, Echo and Fog rise (the picture follows the settings, as the Hand cards do), title "Slumber" in the pixel face and the line "Holds the room while you sleep.", the Freeze button a red star. Not drawn yet.
+
+## Build steps (remaining)
+1. Editor (Rite), syntax-checked only; `SlumberProcessor.h/.cpp`, `plugin.cmake`, `CMakeLists.txt` line, `build-alternative.yml`, `build-all.yml`, `python3 tools/gen-build-sets.py`, VST3 categories, `descriptions.cmake`, the website file.
+2. First build, then audition on real material: field recordings, footsteps, voices, hits.
+3. Phase 2: ARM INPUT + drag-out render, MIDI pitch.
+
+## Original build steps
 1. Engine `DreamlegsDsp.h` + params/presets, written fresh (reading the zip only for ideas).
 2. Offline test `tests/t_dreamlegs.cpp`: every model and preset, NaN, levels, CPU, seeds repeat, Freeze holds a steady level, the loop is click-free, silence in gives silence out unless Drone is up.
 3. Editor (Rite), syntax-checked only. Docs, `plugin.cmake`, `CMakeLists.txt`, `build-alternative.yml`, `build-all.yml`, `python3 tools/gen-build-sets.py`, VERSIONS.md row, VST3 categories, `descriptions.cmake`.
@@ -57,6 +74,5 @@ Room Hold, Dream Sequence, Underworld Bed, Slow Tape Loop, Frozen Breath, Glass 
 ## Risks and open questions
 - Unauditioned: every level and the "feel" of Tape / BBD / Digital come from listening notes, not from tests.
 - Scope: if the drawer grows, it becomes a synth. Rule: anything not on the job line goes out.
-- Name: "Dreamlegs" is the working name. It is close enough to the two source modules to be avoided on release. An in-theme name (Lullaby, Slumber, Somnus) is better.
 - Overlap: Revenant (reverse swell), Farcall (delay-like). This one is a held, evolving bed, not a swell or a repeat.
-- Decide: Rite (effect-only) or also an instrument (MIDI-played drone, like Conjure)? Plan assumes effect.
+- Decided: effect only.
