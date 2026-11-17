@@ -44,6 +44,7 @@ private:
     AetherStage stage;
     sk::rite::RiteButton* lockButton = nullptr;
     sk::rite::RiteButton* linkButton = nullptr;
+    sk::rite::RiteButton* modeButton = nullptr;
     sk::rite::Node* nodeTrans = nullptr;
-    int lastLock = -1, lastLink = -1;
+    int lastLock = -1, lastLink = -1, lastMode = -1;
 };
