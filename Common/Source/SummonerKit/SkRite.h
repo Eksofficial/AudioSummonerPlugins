@@ -664,6 +664,16 @@ namespace sk::rite
             addAndMakeVisible (help);
             gear.setTooltip ("Output, ceiling and listening settings");
             help.setTooltip ("What this rite does");
+            licenseButton.onClick = [this]
+            {
+                sk::lic::showDialog (*this, juce::String (proc.getName()),
+                                     [this] (const juce::String& k) { return proc.activateLicense (k); },
+                                     [this] { licenseButton.setVisible (false); });
+            };
+            licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
+            proc.recheckLicense();
+            addChildComponent (licenseButton);
+            licenseButton.setVisible (! proc.licensed.load());
             gear.onClick = [this] { drawer.setVisible (! drawer.isVisible()); about.setVisible (false); if (drawer.isVisible()) drawer.toFront (false); };
             help.onClick = [this] { about.setVisible (! about.isVisible()); drawer.setVisible (false); if (about.isVisible()) about.toFront (false); };
             addChildComponent (drawer);
@@ -729,6 +739,8 @@ namespace sk::rite
             chip.setBounds (kW - 18 - 28 - 6 - 28 - 8 - 172, 14, 172, 28);
             gear.setBounds (kW - 18 - 28 - 6 - 28, 14, 28, 28);
             help.setBounds (kW - 18 - 28, 14, 28, 28);
+            licenseButton.setBounds (stageRect.getRight() - 128, stageRect.getY() + 6, 122, 20);   // over the card's top-right corner, only while unlicensed
+            licenseButton.toFront (false);
             if (stage != nullptr) stage->setBounds (stageRect);
             drawer.setBounds (stageRect);
             about.setBounds (stageRect);
@@ -934,6 +946,7 @@ namespace sk::rite
         Chip chip;
         brand::Hook brandHook { *this };
         Glyph gear { Glyph::gear }, help { Glyph::help };
+        juce::TextButton licenseButton { "ENTER KEY" };   // shown only while the plugin is unlicensed
         juce::TooltipWindow tips;
         Stage* stage = nullptr;
         DragSet* dragSet = nullptr;

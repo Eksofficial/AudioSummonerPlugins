@@ -27,59 +27,62 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.3.2 | Gauntlet | 1.12.0 |
 | Upmix71 | 1.5.0 | Castbound | 1.11.0 |
-| Matterize | 1.4.0 | Leviathan | 1.10.0 |
+| Matterize | 1.4.0 | Leviathan | 1.10.1 |
 | Warband | 1.7.0 | Loot | 1.10.0 |
 | Beastiary | 1.12.0 | Lich | 1.16.0 |
 | Siegecraft | 1.16.0 | | |
 | Haunt | 1.4.1 | Portal | 1.13.0 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
-| Hearth | 1.5.1 | Mimic | 1.10.0 |
+| Hearth | 1.5.1 | Mimic | 1.10.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.1 |
 | | | ItsComing | 1.4.1 |
-| | | GoblinGate | 1.7.0 |
+| | | GoblinGate | 1.7.1 |
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
-| | | SirLongbody | 1.8.0 |
+| | | SirLongbody | 1.8.1 |
 | Legion | 2.10.0 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.8.0 | Ono | 1.7.0 |
-| Harbinger | 1.14.0 | Grindstone | 1.8.0 |
-| | | Tongues | 1.7.0 |
-| | | Ouroboros | 1.9.0 |
+| Liturgy | 1.8.0 | Ono | 1.7.1 |
+| Harbinger | 1.14.0 | Grindstone | 1.8.1 |
+| | | Tongues | 1.7.1 |
+| | | Ouroboros | 1.9.1 |
 | | | Farcall | 2.3.0 |
-| | | Penrose | 1.6.0 |
-| | | Changeling | 1.8.0 |
+| | | Penrose | 1.6.1 |
+| | | Changeling | 1.8.1 |
 | | | Wayfarer | 1.5.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.8.0 |
 | | | Plate | 1.6.0 |
-| | | Undercroft | 1.7.0 |
-| | | Conflux | 1.16.0 |
-| | | Vessel | 1.8.0 |
+| | | Undercroft | 1.7.1 |
+| | | Conflux | 1.16.1 |
+| | | Vessel | 1.8.1 |
 | | | Exorcist | 1.3.0 |
 | | | Herald | 1.1.0 |
 | | | Coven | 1.4.0 |
 | | | Masquerade | 1.4.0 |
-| | | Aether | 1.4.1 |
-| | | Reaver | 1.3.0 |
-| | | Revenant | 1.5.1 |
-| | | Slumber | 0.4.0 |
-| | | Leyline | 1.2.0 |
+| | | Aether | 1.4.2 |
+| | | Reaver | 1.3.1 |
+| | | Revenant | 1.5.2 |
+| | | Slumber | 0.4.1 |
+| | | Leyline | 1.2.1 |
 | | | Hallmark | 1.1.0 |
 | | | BellOfSilence | 1.2.0 |
-| | | RingSong | 2.0.0 |
-| | | ForgeFire | 1.4.0 |
+| | | RingSong | 2.0.1 |
+| | | ForgeFire | 1.4.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.3.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.0 | | |
 | Apothecary | 1.2.0 | | |
 | Masonry | 1.9.0 | | |
 | Hollow | 1.7.0 | | |
-| Pan71 | 1.4.0 | Sieve | 1.8.1 |
+| Pan71 | 1.4.0 | Sieve | 1.8.2 |
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Licence button in the Cantrip and Rite windows (2026-11-17; not compiled)
+The two kit window frames `SkCantrip.h` and `SkRite.h` had no way to enter a licence key (only the wide-Hand frame and the standalones did). Both now show an ENTER KEY button over the top-right corner of the scene or card while the plugin is unlicensed; it opens the same key dialog and hides itself once the key is accepted. Every paid plugin in those two frames bumps PATCH: Aether Changeling Conflux ForgeFire GoblinGate Grindstone Leviathan Leyline Mimic Ono Ouroboros Penrose Reaver Revenant RingSong Sieve SirLongbody Slumber Tongues Undercroft Vessel.
 
 ### Bundles (2026-11-17; licence rules only, not compiled)
 New key types (`SkLicense.h`, `tools/keygen.py`): `voice` 201 (Aether, Exorcist, Masquerade, Leyline, Changeling; 69 CAD), `space` 202 (Hollow, Masonry, Pan71, Farcall, Revenant; 79), `creatures` 203 (Beastiary, Lich, Leviathan, Ring-song, Reaver; 75), `sounddesign` 204 (Forge-fire, Grindstone, Slumber, Vessel, Sieve, Conflux; 72), `gameaudio` 205 (Game Audio Extras: Coven, Castbound, Liturgy, Loot, Goblin Gate, Mimic, Sir Longbody, Undercroft; 79), and `everything` (349) means every paid plugin. Paid plugins in no bundle but Everything: Apothecary, Matterize, Upmix, ONO, Ouroboros, Penrose, Tongues. No plugin version changes (only which keys unlock what).
