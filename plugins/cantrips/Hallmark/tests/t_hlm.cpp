@@ -10,7 +10,8 @@ using namespace hlm;
 static int fails = 0;
 #define CHECK(c, ...) do { if (!(c)) { ++fails; std::printf ("FAIL %s:%d  ", __FILE__, __LINE__); std::printf (__VA_ARGS__); std::printf ("\n"); } } while (0)
 
-struct Asset { int ch; std::vector<std::vector<double>> d; int len() const { return (int) d[0].size(); } };
+struct Asset { int ch; std::vector<std::vector<double>> d; int mask = 0;   // mask: kit slots the channels sit in (0 = the first ch slots)
+    int len() const { return (int) d[0].size(); } };
 
 // a decaying noise burst of 'seconds', with 'tailDb' of steady noise under it (a bed)
 static Asset burst (int ch, double sr, double seconds, double decayS, double amp, double bedDb = -200, unsigned seed = 1)
@@ -38,7 +39,9 @@ struct Rig
     // one pass: arm, play the asset with the transport running, stop (the pass ends by itself)
     Asset pass (const Asset& a, bool arm = true, int tailBlocks = 20)
     {
-        Asset o; o.ch = a.ch; o.d.assign ((size_t) a.ch, std::vector<double> (a.d[0].size()));
+        int slots[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+        if (a.mask) { d.setLayoutMask (a.mask); int k2 = 0; for (int k = 0; k < 8; ++k) if (a.mask >> k & 1) slots[k2++] = k; }
+        Asset o; o.mask = a.mask; o.ch = a.ch; o.d.assign ((size_t) a.ch, std::vector<double> (a.d[0].size()));
         if (arm) d.command (0);
         const int n = a.len(), blk = 256;
         for (int s = 0; s < n + (int) (sr * 0.5); s += blk)
@@ -48,11 +51,11 @@ struct Rig
             for (int i = s; i < std::min (n + (int) (sr * 0.5), s + blk); ++i)
             {
                 double in[8] = {}, out[8] = {};
-                if (i < n) for (int c = 0; c < a.ch; ++c) in[c] = a.d[(size_t) c][(size_t) i];
+                if (i < n) for (int c = 0; c < a.ch; ++c) in[slots[c]] = a.d[(size_t) c][(size_t) i];
                 d.processMulti (in, a.ch, out);
                 // the engine's output shifted by the latency lands back in the file
                 const int j = i - d.getLatencySamples();
-                if (j >= 0 && j < n) for (int c = 0; c < a.ch; ++c) o.d[(size_t) c][(size_t) j] = out[c];
+                if (j >= 0 && j < n) for (int c = 0; c < a.ch; ++c) o.d[(size_t) c][(size_t) j] = out[slots[c]];
             }
         }
         (void) tailBlocks;
@@ -76,7 +79,10 @@ static bool finite (const Asset& a) { for (auto& c : a.d) for (double x : c) if 
 // Momentary max of a rendered asset, measured by a fresh meter (an independent check of the plugin's own number)
 static double mmOf (const Asset& a, double sr)
 {
-    Meter m; m.prepare (sr); m.setChannels (a.ch);
+    Meter m; m.prepare (sr);
+    double ww[8]; int k2 = 0; const int mask = a.mask ? a.mask : (a.ch == 1 ? 1 : a.ch == 2 ? 3 : a.ch == 6 ? 0x3F : 0xFF);
+    for (int k = 0; k < 8; ++k) if (mask >> k & 1) ww[k2++] = k == 3 ? (mask == 8 ? 1.0 : 0.0) : (k >= 4 ? 1.41 : 1.0);
+    m.setWeights (ww, k2);
     for (int i = 0; i < a.len(); ++i) { double x[8] = {}; for (int c = 0; c < a.ch; ++c) x[c] = a.d[(size_t) c][(size_t) i]; m.push (x, a.ch); }
     return m.maxMM;
 }
@@ -149,6 +155,37 @@ int main()
         std::printf ("%d ch: out pk %.2f MM %.2f verdict %d\n", ch, peakDb (o), mmOf (o, sr), v.verdict);
         CHECK (finite (o) && peakDb (o) <= -0.99, "%d ch peak", ch);
         CHECK (mmOf (o, sr) >= -9.0 - 0.6 || v.verdict == vQuiet, "%d ch loudness %.2f reaches the floor or says so", ch, mmOf (o, sr));
+    }
+
+    // 4b. the host's layouts, placed by type: quad is L R Ls Rs (never L R C LFE), 5.0 has no LFE, an LFE-only track is measured
+    {
+        const double sr = 96000;
+        struct L { const char* name; int mask; };
+        const L layouts[] = { { "LFE only", 0x08 }, { "mono", 0x04 }, { "stereo", 0x03 }, { "quad", 0x33 }, { "5.0", 0x37 }, { "5.1", 0x3F }, { "7.1", 0xFF } };
+        double dryOf[7]; int li = 0;
+        for (const auto& l : layouts)
+        {
+            int ch = 0; for (int k = 0; k < 8; ++k) ch += l.mask >> k & 1;
+            Asset a = burst (ch, sr, 2.0, 3.0, 0.5);   // steady-ish noise, the same level in every channel
+            a.mask = l.mask;
+            Rig r (sr);
+            const Asset o = settle (r, a);
+            const auto v = r.view();
+            std::printf ("%-8s mask %02X: %d ch, dry MM %.2f, out pk %.2f MM %.2f verdict %d\n", l.name, l.mask, v.channels, (double) v.dryMM, peakDb (o), mmOf (o, sr), v.verdict);
+            dryOf[li++] = v.dryMM;
+            CHECK (v.channels == ch, "%s channel count", l.name);
+            CHECK (finite (o) && peakDb (o) <= -0.99, "%s peak held", l.name);
+            CHECK (v.verdict != vNone && v.verdict != vAgain, "%s measured (a lone LFE is not silent)", l.name);
+            CHECK (std::abs (mmOf (o, sr) - (double) v.outMM) < 0.15, "%s own meter agrees", l.name);
+        }
+        // the same noise on four channels reads 10 log ((2 + 2 x 1.41) / 2) = 3.8 dB over stereo in quad; it would be 0 if the 4th channel were read as an LFE and dropped
+        CHECK (std::abs ((dryOf[3] - dryOf[2]) - 10.0 * std::log10 ((2.0 + 2.0 * 1.41) / 2.0)) < 0.7, "quad's Ls Rs count at x1.41 (not dropped as an LFE): %.2f", dryOf[3] - dryOf[2]);
+        // output lands only on the slots the layout has
+        Asset q = burst (4, sr, 1.0, 0.3, 0.5); q.mask = 0x33;
+        Dsp d; d.prepare (sr); float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; d.setParams (v); d.setLayoutMask (0x33);
+        double in[8] = {}, out[8];
+        for (int i = 0; i < 4000; ++i) { for (int c = 0; c < 8; ++c) in[c] = (c == 0 || c == 1 || c == 4 || c == 5) ? 0.3 * std::sin (i * 0.05 + c) : 0.0; d.processMulti (in, 4, out); }
+        CHECK (out[2] == 0.0 && out[3] == 0.0 && out[6] == 0.0 && out[7] == 0.0 && std::abs (out[4]) > 0.0, "quad writes L R Ls Rs only");
     }
 
     // 5. nothing measured: the guard only holds the peak; Hear Original is the input delayed bit for bit

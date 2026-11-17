@@ -9,6 +9,7 @@ struct HallmarkTraits
     using View = hlm::Dsp::View;
     static constexpr int kNumParams = hlm::kNumParams;
     static constexpr bool hasMemory = false;
+    static constexpr bool kAllLayouts = true;   // LFE only, mono, stereo, quad, 5.0, 5.1, 7.1 (channels placed by type)
     static constexpr int kCeilingParam = hlm::pCeiling;
     static constexpr int kKeepFirst = hlm::pCeiling, kKeepLast = hlm::pOriginal;   // presets leave Peak, Squash Alarm and Hear Original alone
     static const sk::ParamInfo* params() { return hlm::kParams; }

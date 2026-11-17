@@ -218,6 +218,16 @@ namespace sk
     template <class D>
     struct HasProcessMulti<D, std::void_t<decltype (std::declval<D&>().processMulti ((const double*) nullptr, 2, (double*) nullptr))>> : std::true_type {};
 
+    // Opt-in: a Traits type with `static constexpr bool kAllLayouts = true;` (and an engine with processMulti) takes the host's
+    // own layouts, input = output: LFE only, mono, stereo, quad (L R Ls Rs), 5.0, 5.1 and 7.1. Channels are placed by type, not by
+    // position, so a quad track is never read as L R C LFE. Every other plugin keeps the layouts it had.
+    template <class X, class = void> struct HasAllLayouts : std::false_type {};
+    template <class X> struct HasAllLayouts<X, std::void_t<decltype (X::kAllLayouts)>> : std::bool_constant<X::kAllLayouts> {};
+    // Optional Dsp::setLayoutMask (int mask): with kAllLayouts, which kit slots (L R C LFE Ls Rs Lsr Rsr = bits 0 to 7) the host has.
+    template <class D, class = void> struct HasLayoutMask : std::false_type {};
+    template <class D>
+    struct HasLayoutMask<D, std::void_t<decltype (std::declval<D&>().setLayoutMask (0))>> : std::true_type {};
+
     // Does the engine take a sidechain input? (optional Dsp::sidechain (sc, numSc)): the plugin
     // then has a second, optional input bus. Engines without it keep the single input bus.
     template <class D, class = void> struct HasSidechain : std::false_type {};
@@ -340,6 +350,15 @@ namespace sk
 
         bool isBusesLayoutSupported (const BusesLayout& layouts) const override
         {
+            if constexpr (HasAllLayouts<T>::value)
+            {
+                using CS = juce::AudioChannelSet;
+                CS lfe; lfe.addChannel (CS::LFE);
+                const auto& i = layouts.getMainInputChannelSet();
+                if (layouts.getMainOutputChannelSet() != i) return false;
+                return i == lfe || i == CS::mono() || i == CS::stereo() || i == CS::quadraphonic()
+                    || i == CS::create5point0() || i == CS::create5point1() || i == CS::create7point1();
+            }
             const auto& out = layouts.getMainOutputChannelSet();
             const auto& in  = layouts.getMainInputChannelSet();
             const bool outOk = out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::create5point1()
@@ -363,7 +382,7 @@ namespace sk
             juce::ScopedNoDenormals noDenormals;
             const int n = buffer.getNumSamples();
             const int inCh = mainInputChannels();
-            if (n < 1 || buffer.getNumChannels() < 2 || ! prepared)
+            if (n < 1 || buffer.getNumChannels() < (HasAllLayouts<T>::value ? 1 : 2) || ! prepared)
                 return;
 
             bool memLocked = false;
@@ -1083,6 +1102,35 @@ namespace sk
             layoutInCh  = mainInputChannels();
             for (auto& k : outInternal) k = -1;
             using CS = juce::AudioChannelSet;
+            if constexpr (HasAllLayouts<T>::value)
+            {
+                auto slotOf = [] (CS::ChannelType t)
+                {
+                    switch (t)
+                    {
+                        case CS::left: return 0;
+                        case CS::right: return 1;
+                        case CS::centre: return 2;
+                        case CS::LFE: return 3;
+                        case CS::leftSurround: case CS::leftSurroundSide: return 4;
+                        case CS::rightSurround: case CS::rightSurroundSide: return 5;
+                        case CS::leftSurroundRear: return 6;
+                        case CS::rightSurroundRear: return 7;
+                        default: return -1;
+                    }
+                };
+                int mask = 0;
+                for (auto& k : inKit) k = -1;
+                for (int c = 0; c < sk::MaxOut; ++c) inFoldL[c] = inFoldR[c] = 0.0;
+                for (int c = 0; c < outSet.size() && c < sk::MaxOut; ++c) outInternal[c] = slotOf (outSet.getTypeOfChannel (c));
+                for (int c = 0; c < inSet.size() && c < sk::MaxOut; ++c)
+                {
+                    inKit[c] = slotOf (inSet.getTypeOfChannel (c));
+                    if (inKit[c] >= 0) mask |= 1 << inKit[c];
+                }
+                if constexpr (HasLayoutMask<Dsp>::value) { dsp.setLayoutMask (mask); if (pristine != nullptr) pristine->setLayoutMask (mask); }
+                return;
+            }
             const CS::ChannelType types[sk::MaxOut] = { CS::left, CS::right, CS::centre, CS::LFE,
                                                        outSet.size() >= 8 ? CS::leftSurroundSide : CS::leftSurround,
                                                        outSet.size() >= 8 ? CS::rightSurroundSide : CS::rightSurround,

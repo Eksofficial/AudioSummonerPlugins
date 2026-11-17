@@ -66,7 +66,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Revenant | 1.3.0 |
 | | | Slumber | 0.2.0 |
 | | | Leyline | 1.0.0 |
-| | | Hallmark | 1.0.0 |
+| | | Hallmark | 1.0.1 |
 | | | BellOfSilence | 1.0.1 |
 | | | RingSong | 1.0.1 |
 | | | ForgeFire | 1.1.0 |
@@ -80,6 +80,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Hallmark 1.0.1: the host's real layouts (2026-11-17; engine tested offline, kit code not compiled (no JUCE here))
+- Channels are placed by type, not by position: **LFE only, mono, stereo, quad (L R Ls Rs), 5.0, 5.1 and 7.1** (input = output). A quad track was read as L R C LFE (its 4th channel dropped from the loudness and the centre invented); now Ls Rs count at x1.41, an LFE-only track is measured as it is, and with other channels the LFE is left out of the loudness. Output goes only to the slots the layout has.
+- Kit (opt-in, nothing else changes): a Traits `kAllLayouts = true` (with `processMulti`) switches `SkProcessor` to those layouts (`isBusesLayoutSupported` input = output, `updateLayout` maps channels by `AudioChannelSet` type, a one-channel buffer is processed) and calls the optional `Dsp::setLayoutMask (mask)` (kit slots L R C LFE Ls Rs Lsr Rsr = bits 0 to 7). Other plugins keep mono / stereo / 5.1 / 7.1 as before; they still read a 4-channel track as L R C LFE until each opts in (an engine with its own surround assumptions needs a look first).
+- `t_hlm.cpp`: every layout measures, holds the Peak and its own meter agrees with an independent one; quad's Ls Rs read 3.8 dB over stereo (not dropped as an LFE); a quad writes only L R Ls Rs.
 
 ### Hallmark 1.0.0: new export guard for the master bus, a cantrip (2026-11-17; engine tested offline, editor not compiled (no JUCE here), not built or auditioned)
 - New, group `cantrips` (`plugins/cantrips/Hallmark`, VST3 categories Dynamics, Tools, code `Hlmk`; free; docs in `docs/CANTRIPS.md`): put it last on the master so every designer exports to the same standard. Mix Target (the sound's Momentary Max in the game mix), Push, Peak (-1 dBFS), Squash Alarm, Hear Original. MEASURE, play the asset once (the pass ends when the transport stops), then once or twice more: the gain brings the sound to the Peak and, through a look-ahead limiter, up to the floor `max (Mix + 3 LU, -16 MM)` if the Peak alone leaves it under; the verdict (SEALED / TOO QUIET / SQUASHED / PLAY AGAIN) is of the real output (BS.1770 Momentary Max, sample peak, PSR = peak - MM). Warns when the host is not at 96 kHz. 1, 2, 6 and 8 channels. The measurement is saved with the session. 5 parameters, 8 presets.

@@ -73,23 +73,17 @@ namespace hlm
         std::array<KWeight, 8> kw;
         std::array<double, 8> w {};
         std::array<double, Blocks> ring {};
-        int n = 2, blockLen = 480, bp = 0, rp = 0;
+        int blockLen = 480, bp = 0, rp = 0;
         double acc = 0.0, mm = -120.0, maxMM = -120.0, peak = 0.0;
 
         void prepare (double sr)
         {
             blockLen = std::max (16, (int) std::lround (sr * 0.01));
             for (auto& k : kw) k.prepare (sr);
-            setChannels (n);
             reset();
         }
-        // kit order: L R C LFE Ls Rs Lsr Rsr
-        void setChannels (int num)
-        {
-            n = num;
-            for (int c = 0; c < 8; ++c) w[(size_t) c] = 1.0;
-            if (n >= 6) { w[3] = 0.0; for (int c = 4; c < 8; ++c) w[(size_t) c] = 1.41; }
-        }
+        // weights per channel of the engine's list (BS.1770: surrounds x1.41, LFE left out)
+        void setWeights (const double* ww, int num) { for (int c = 0; c < 8; ++c) w[(size_t) c] = c < num ? ww[c] : 0.0; }
         void reset()
         {
             for (auto& k : kw) k.reset();
@@ -172,6 +166,29 @@ namespace hlm
             gLin = gTarget;
         }
 
+        // Which kit slots (L R C LFE Ls Rs Lsr Rsr = bits 0 to 7) the host has: quad is L R Ls Rs (bits 0, 1, 4, 5), 5.0 is no LFE, and so on.
+        // A track with only the LFE is measured as it is; with other channels the LFE is left out of the loudness.
+        void setLayoutMask (int mask, bool fromHost = true)
+        {
+            mask &= 0xFF;
+            if (mask == 0) mask = 0x03;
+            if (fromHost) maskSet = true;
+            if (mask == layoutMask && curN > 0 && ! dirtyMask) return;
+            dirtyMask = false;
+            layoutMask = mask;
+            curN = 0;
+            double ww[8] = {};
+            for (int k = 0; k < 8; ++k)
+                if (mask & (1 << k))
+                {
+                    slot[curN] = k;
+                    ww[curN++] = k == 3 ? (mask == 0x08 ? 1.0 : 0.0) : (k >= 4 ? 1.41 : 1.0);
+                }
+            dryM.setWeights (ww, curN); outM.setWeights (ww, curN);
+            dryM.reset(); outM.reset(); lim.reset();
+            std::fill (dly.begin(), dly.end(), 0.0);
+        }
+
         int getLatencySamples() const { return lim.latency(); }
 
         void setOutput (sk::OutMode, double) {}
@@ -226,11 +243,11 @@ namespace hlm
         //======================================================================
         inline void processMulti (const double* in, int numIn, double* out)
         {
-            const int n = numIn <= 1 ? 1 : numIn <= 2 ? 2 : numIn <= 6 ? 6 : 8;
-            if (n != curN) { curN = n; dryM.setChannels (n); outM.setChannels (n); }
+            if (! maskSet) setLayoutMask (numIn <= 1 ? 0x01 : numIn == 2 ? 0x03 : numIn <= 6 ? 0x3F : 0xFF, false);
+            const int n = curN;
 
-            double x[8], y[8], xd[8];
-            for (int c = 0; c < n; ++c) x[c] = in[c];
+            double x[8] = {}, y[8] = {}, xd[8] = {};
+            for (int c = 0; c < n; ++c) x[c] = in[slot[c]];
             dryM.push (x, n);
 
             gLin += (gTarget - gLin) * gCoef;
@@ -247,9 +264,8 @@ namespace hlm
             outM.push (y, n);
 
             oMix += ((original ? 1.0 : 0.0) - oMix) * oCoef;
-            for (int c = 0; c < n; ++c) out[c] = y[c] + (xd[c] - y[c]) * oMix;
-            if (n == 1) out[1] = out[0];
-            for (int c = std::max (n, n == 1 ? 2 : 0); c < 8; ++c) out[c] = 0.0;
+            for (int c = 0; c < 8; ++c) out[c] = 0.0;
+            for (int c = 0; c < n; ++c) out[slot[c]] = y[c] + (xd[c] - y[c]) * oMix;
         }
 
         void fillView (View& vw) const
@@ -356,7 +372,8 @@ namespace hlm
         Meter dryM, outM;
         sk::Limiter lim;
         std::vector<double> dly;
-        int dp = 0, curN = 2;
+        int dp = 0, curN = 0, layoutMask = 0, slot[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+        bool maskSet = false, dirtyMask = false;
         double gLin = 1.0, gTarget = 1.0, gCoef = 0.001, oMix = 0.0, oCoef = 0.01;
         std::array<float, kNumParams> last { { 1e9f, 1e9f, 1e9f, 1e9f, 1e9f } };
         bool dirty = true;
