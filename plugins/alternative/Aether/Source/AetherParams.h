@@ -14,13 +14,15 @@ namespace aet
         pTonal, pTrans, pLink,           // artifact control
         pQuality,
         pMix, pOutput,
-        pWeight, pPunch,                 // low end when pitching down (last in the table)
+        pWeight, pPunch,                 // low end when pitching down
+        pMode, pBody, pFTrack, pLowDetail,   // 1.2.0: engine mode, valley fill, pitch-aware formants, long low FFT (last in the table)
         kNumParams
     };
 
     enum Command { cmdNone = 0 };
 
     inline const char* const kQualityNames[3] = { "Live", "Balanced", "Ultra" };
+    inline const char* const kModeNames[3] = { "Spectral", "Voice", "PSOLA" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -36,6 +38,10 @@ namespace aet
         sk::cont ("output",   "Output",          -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont ("weight",   "Weight",           0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont ("punch",    "Punch",            0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::choice ("mode",   "Mode",             kModeNames, 0),
+        sk::cont ("body",     "Body",             0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::toggle ("ftrack", "Formant Tracking", false),
+        sk::toggle ("lowdetail", "Low Detail",    false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -60,6 +66,11 @@ namespace aet
             { "Wide Detune",         { { pPitch, 0 }, { pFine, 14 }, { pMix, 50 } } },
             { "Whisper Safe",        { { pTonal, 4500 }, { pTrans, 85 } } },
             { "Chords (Ultra)",      { { pQuality, 2 } } },
+            { "Voice Up (Locked)",   { { pPitch, 4 }, { pLock, 1 }, { pMode, 1 }, { pFTrack, 1 }, { pBody, 40 } } },
+            { "Voice Down (Grains)", { { pPitch, -5 }, { pLock, 1 }, { pMode, 2 } } },
+            { "Singer Up (Grains)",  { { pPitch, 3 }, { pLock, 1 }, { pMode, 2 } } },
+            { "Bass Octave Down",    { { pPitch, -12 }, { pLowDetail, 1 }, { pWeight, 70 }, { pPunch, 60 } } },
+            { "Airy Fifth Up",       { { pPitch, 7 }, { pBody, 60 } } },
         };
         return p;
     }
@@ -75,11 +86,15 @@ namespace aet
             case pTonal:   return "Above this frequency the sound is left alone and only the part below it is shifted. Cymbals, hiss and air stay clean, and the shifted part is the part you hear as pitch.";
             case pTrans:   return "How readily a hit (a drum, a consonant, a pick) is kept sharp. Higher keeps hits crisp; lower lets them blend into the shifted sound.";
             case pLink:    return "On: both channels move together, so the stereo image and the phase between them survive the shift. Off: each channel is shifted on its own.";
-            case pQuality: return "Live: 21 ms of delay, for playing through it. Balanced: 43 ms. Ultra: 85 ms and the cleanest, and the only one that keeps chords of low, close notes apart. The delay is reported to your host, which lines the tracks up.";
+            case pQuality: return "Live: 21 ms of delay, for playing through it. Balanced: 43 ms. Ultra: 85 ms and the cleanest, and the only one that keeps chords of low, close notes apart (or turn on Low Detail). The delay is reported to your host, which lines the tracks up. PSOLA mode ignores it (33 ms).";
             case pMix:     return "Dry against shifted (the dry sound is delayed to line up, so a half mix is a true harmony, not a comb filter).";
             case pOutput:  return "Output level.";
             case pWeight:  return "Pitching down makes a sound thinner. This adds the low end back (a shelf below about 200 Hz, up to +9 dB for an octave down), more the further you go down. Does nothing when pitching up.";
             case pPunch:   return "Pitching down also softens hits. This lifts the lows of every hit by up to 6 dB so kicks, thumps and impacts keep their punch. Does nothing when pitching up.";
+            case pMode:    return "Spectral: anything (music, chords, effects). Voice: as Spectral, but while it hears one sung or spoken note its harmonics are moved as one locked set (steadier for a single voice or instrument); anything else is handled as Spectral. PSOLA: cuts a single voice into grains at each period and lays them closer or further apart; the most natural for speech with Keep Formants on, 33 ms of delay at any Quality; not for chords or music.";
+            case pBody:    return "Pitching up spreads the harmonics apart and leaves silent gaps between them. Body fills the gaps with the sound's own breath and noise, moved with the pitch, so a voice keeps its air. 0 is off.";
+            case pFTrack:  return "With Keep Formants or Formant: the voice's character is measured with a detail that follows its pitch, so a high voice keeps an even tone instead of a comb-like one, and the formants can move further (+-30 dB, smoothed).";
+            case pLowDetail: return "A second analysis twice as long for everything below 1 kHz: bass notes and low, close chords stay apart and clean. Doubles the delay (Live 43 ms, Balanced 85 ms, Ultra 171 ms) and the work.";
             default:       return "";
         }
     }

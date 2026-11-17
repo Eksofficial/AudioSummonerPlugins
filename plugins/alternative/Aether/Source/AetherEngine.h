@@ -2,25 +2,49 @@
 
 // Aether engine: a live, formant-aware pitch shifter (plain C++, no JUCE).
 //
-// Method (Laroche-Dolson peak shifting, extended with ideas from Signalsmith Stretch):
-//  * STFT, Hann analysis and synthesis, 4x overlap (8x at Ultra). Latency = one frame.
-//  * Spectral peaks are found in the mid (L+R) spectrum when Stereo Link is on, else per channel.
-//  * Each peak's true frequency comes from the phase advance between frames. The peak and its
-//    region of influence move by whole bins to the shifted frequency; the region is rotated by
-//    the phase the peak must have there (its previous output phase plus hop * shifted frequency).
-//    Tracked peaks therefore keep vertical (between-bin) and horizontal (frame to frame) phase
-//    coherence: no phasiness, no beating.
+// Three modes (Params::mode):
+//  0 Spectral (the default; Laroche-Dolson peak shifting, extended with ideas from Signalsmith Stretch)
+//  * STFT, Hann analysis and synthesis, 4x overlap (8x at Ultra). Latency = one frame. The frame is
+//    analysed zero-phase (rotated by N/2), so a partial's main lobe has one phase across its bins.
+//  * Spectral peaks are found in the mid spectrum (L + R, or L - R when the channels are out of phase)
+//    when Stereo Link is on, else per channel; a peak is a window sidelobe only if a peak more than
+//    two bins away is 28 dB louder, so weak harmonics next to loud ones are kept.
+//  * Each peak's true frequency comes from the phase advance between frames. The peak and its region
+//    of influence move by the exact (fractional) number of bins to the shifted frequency: every output
+//    bin reads the input at its fractional position (6-point interpolation, with the level loss of the
+//    interpolator undone), so there is no hop-rate wobble from rounding. The region is rotated by the
+//    phase the peak must have there (its previous output phase plus hop * shifted frequency). Regions
+//    that land on each other add.
 //  * The same rotation is applied to L and R, so inter-channel phase differences survive.
-//  * Transients: when spectral flux jumps, peak phases are reset to the input's own, so the hit
-//    keeps its shape (Transient Focus sets how readily).
+//  * Transients: when spectral flux jumps, peak phases are reset to the input's own and every region is
+//    turned by the phase slope that keeps the hit at its own time (the hit's delay is measured from the
+//    phase slope across bins), so a hit stays sharp although each region moves by a different amount.
+//  * Body (opt-in): between the partials (outside two bins round each shifted peak) the input's noise
+//    floor read at the stretched position (bin / ratio), energy matched, with a neutral phase, so breath
+//    and noise follow the shift and fill the gaps that pitching up leaves.
 //  * Tonality Limit: above a corner frequency the spectrum passes 1:1 (cymbals, air, sibilance).
-//  * Formants: a true-envelope (iterated cepstral) envelope of the input; the shifted spectrum
-//    gets the gain that puts the formants where Formant Lock / Formant says.
-//  * Two real channels are transformed with one complex FFT.
-// No allocation after prepare(). Dry/wet is time aligned (the dry path has the same latency).
+//  * Formants: a true-envelope (iterated cepstral) envelope of the input; the shifted spectrum gets the
+//    gain that puts the formants where Formant Lock / Formant says. Formant Tracking (opt-in) sets the
+//    envelope's detail from the voice's pitch (so it cannot follow single harmonics of a high voice) and
+//    allows +-30 dB of smoothed formant gain (+-20 dB, unsmoothed, without it).
+//  * Low Detail (opt-in): a second STFT twice as long handles the partials below 1 kHz (each partial is
+//    shifted by one of the two, by its input frequency); latency doubles.
+//  1 Voice: as Spectral, but while a pitch tracker (YIN on the low-passed mid, with a confidence gate and
+//    octave-error protection) hears one voiced note, the regions are the harmonics n f0 +- f0 / 2 and
+//    each moves to exactly n f0 ratio with its own continuous phase (harmonics stay locked). Unvoiced,
+//    polyphonic or very low notes fall back to Spectral, frame by frame.
+//  2 PSOLA: time-domain pitch-synchronous overlap-add for one voice. Grains two periods long (Hann) are
+//    cut at pitch marks one tracked period apart and laid down period / ratio apart; formants stay where
+//    they were by nature (Keep Formants off resamples the grains so they follow the pitch). Unvoiced
+//    sound passes through. Latency 2.5 longest periods (75 Hz): 33 ms at any rate. Tonality Limit,
+//    Stereo Link, Quality, Body, Weight and Punch do not apply.
+// Two real channels are transformed with one complex FFT. No allocation after prepare().
+// Dry/wet is time aligned (the dry path has the same latency), and while nothing is shifted the output
+// is the input delayed, bit for bit.
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <vector>
 
@@ -39,83 +63,314 @@ namespace aether
         bool link = true;           // keep the stereo image
         float mix = 1.0f;           // 0..1
         int quality = 1;            // 0 Live, 1 Balanced, 2 Ultra
+        // 1.2.0
+        int mode = 0;               // 0 Spectral, 1 Voice (harmonic-locked), 2 PSOLA (pitch-synchronous grains)
+        float body = 0.0f;          // 0..1: breath and noise between the partials follow the shift (Spectral, Voice)
+        bool formantTrack = false;  // the formant envelope's detail follows the voice's pitch; +-30 dB of formant gain
+        bool lowDetail = false;     // a second STFT twice as long below 1 kHz (Spectral, Voice); latency doubles
     };
+
+    namespace detail
+    {
+        struct Cx { float re = 0.0f, im = 0.0f; };
+        static constexpr float kPi = 3.14159265358979f;
+        inline float wrap (float x) { return x - 2.0f * kPi * std::floor ((x + kPi) / (2.0f * kPi)); }
+
+        // radix-2 complex FFT; buffers sized once (allocate), tables filled per size (init, no allocation)
+        class Fft
+        {
+        public:
+            void allocate (int maxN) { tw.assign ((size_t) maxN / 2, Cx()); rev.assign ((size_t) maxN, 0); }
+            void init (int n)
+            {
+                N = n;
+                for (int i = 0; i < N / 2; ++i) { const float a = -2.0f * kPi * (float) i / (float) N; tw[(size_t) i] = { std::cos (a), std::sin (a) }; }
+                int lg = 0; while ((1 << lg) < N) ++lg;
+                for (int i = 0; i < N; ++i) { int r = 0; for (int b = 0; b < lg; ++b) if (i & (1 << b)) r |= 1 << (lg - 1 - b); rev[(size_t) i] = r; }
+            }
+            // in place (inverse = conjugate trick, unscaled)
+            void run (Cx* d, bool inverse) const
+            {
+                if (inverse) for (int i = 0; i < N; ++i) d[i].im = -d[i].im;
+                for (int i = 0; i < N; ++i) { const int j = rev[(size_t) i]; if (j > i) std::swap (d[i], d[j]); }
+                for (int len = 2; len <= N; len <<= 1)
+                {
+                    const int half = len >> 1, step = N / len;
+                    for (int i = 0; i < N; i += len)
+                        for (int j = 0, t = 0; j < half; ++j, t += step)
+                        {
+                            const Cx w = tw[(size_t) t];
+                            Cx& u = d[i + j]; Cx& v = d[i + j + half];
+                            const float vr = v.re * w.re - v.im * w.im, vi = v.re * w.im + v.im * w.re;
+                            v.re = u.re - vr; v.im = u.im - vi;
+                            u.re += vr; u.im += vi;
+                        }
+                }
+                if (inverse) for (int i = 0; i < N; ++i) d[i].im = -d[i].im;
+            }
+            int N = 0;
+        private:
+            std::vector<Cx> tw;
+            std::vector<int> rev;
+        };
+
+        // Pitch tracker for one voice: YIN (cumulative mean normalised difference) on the mid signal,
+        // low-passed at 1.1 kHz and decimated to about 8 kHz, refined at the full rate. Every 16 decimated
+        // samples it writes an estimate for the time lag() samples back (the middle of what it looked at).
+        // Confidence gate: voiced only when the normalised dip is below 0.25 and the level above -66 dBFS.
+        // Octave protection: a jump of an octave against the last voiced estimate is taken only when the
+        // dip at the old period is clearly worse.
+        class Tracker
+        {
+        public:
+            static constexpr double kFmin = 75.0, kFmax = 1000.0;
+
+            void prepare (double sampleRate)
+            {
+                sr = sampleRate;
+                dec = std::max (1, (int) (sr / 8000.0));
+                const double srd = sr / dec;
+                pMax = (int) std::ceil (sr / kFmin);
+                tauMaxD = (int) std::ceil (srd / kFmin) + 2;
+                tauMinD = std::max (2, (int) std::floor (srd / kFmax));
+                winD = tauMaxD;
+                hopIn = dec * 16;
+                int fr = 1; while (fr < 4 * pMax + 4 * dec + 64) fr <<= 1;
+                fring.assign ((size_t) fr, 0.0f);
+                dring.assign (1024, 0.0f);
+                while ((int) dring.size() < 2 * (winD + tauMaxD) + 8) dring.assign (dring.size() * 2, 0.0f);
+                d.assign ((size_t) tauMaxD + 2, 0.0f); dn = d;
+                fine.assign ((size_t) (4 * dec + 8), 0.0f);
+                hist.assign (kHist, Est());
+                // two second-order Butterworth low-passes at 1.1 kHz
+                const double w = 2.0 * 3.14159265358979 * 1100.0 / sr, cw = std::cos (w), al = std::sin (w) / (2.0 * 0.70710678);
+                const double a0 = 1.0 + al;
+                b0 = (float) ((1.0 - cw) * 0.5 / a0); b1 = (float) ((1.0 - cw) / a0); b2 = b0;
+                a1 = (float) (-2.0 * cw / a0); a2 = (float) ((1.0 - al) / a0);
+                reset();
+            }
+
+            void reset()
+            {
+                std::fill (fring.begin(), fring.end(), 0.0f);
+                std::fill (dring.begin(), dring.end(), 0.0f);
+                std::fill (hist.begin(), hist.end(), Est());
+                for (auto& s : st) s[0] = s[1] = 0.0f;
+                nd = 0; dcount = 0; hcount = 0; nHist = 0; prevTau = 0.0f;
+            }
+
+            int lag() const { return pMax; }
+            float lowpassed (int64_t t) const { return fring[(size_t) t & (fring.size() - 1)]; }   // the last 4 longest periods
+            int maxPeriod() const { return pMax; }
+
+            inline void push (float x, int64_t t)
+            {
+                float y = x;
+                for (auto& s : st) { const float o = b0 * y + s[0]; s[0] = b1 * y - a1 * o + s[1]; s[1] = b2 * y - a2 * o; y = o; }
+                if (! std::isfinite (y)) { for (auto& s : st) s[0] = s[1] = 0.0f; y = 0.0f; }
+                fring[(size_t) t & (fring.size() - 1)] = y;
+                if (++dcount >= dec) { dcount = 0; dring[(size_t) (nd & (int64_t) (dring.size() - 1))] = y; ++nd; }
+                if (++hcount >= hopIn) { hcount = 0; analyse (t); }
+            }
+
+            // the estimate at time t (in input samples): period (input samples) and whether it is voiced
+            void at (double t, float& period, bool& voiced) const
+            {
+                period = 0.0f; voiced = false;
+                if (nHist == 0) return;
+                const Est& L = hist[(size_t) ((nHist - 1) % kHist)];
+                double back = ((double) L.t - t) / (double) hopIn;
+                if (back <= 0.0) { period = L.period; voiced = L.voiced; return; }
+                const int64_t maxBack = std::min<int64_t> (nHist - 1, kHist - 1);
+                if (back >= (double) maxBack) back = (double) maxBack;
+                const int64_t i0 = (int64_t) std::floor (back);
+                const float f = (float) (back - (double) i0);
+                const Est& A = hist[(size_t) ((nHist - 1 - i0) % kHist)];
+                const Est& B = hist[(size_t) ((nHist - 1 - std::min (i0 + 1, maxBack)) % kHist)];
+                if (A.voiced && B.voiced) { voiced = true; period = A.period + f * (B.period - A.period); }
+                else { const Est& n = f < 0.5f ? A : B; voiced = n.voiced; period = n.period; }
+            }
+
+        private:
+            struct Est { int64_t t = 0; float period = 0.0f; bool voiced = false; };
+            static constexpr int kHist = 256;
+
+            float dsample (int64_t i) const { return dring[(size_t) (i & (int64_t) (dring.size() - 1))]; }
+
+            float localMin (int lo, int hi) const
+            {
+                lo = std::max (lo, tauMinD); hi = std::min (hi, tauMaxD - 1);
+                int b = lo; for (int t = lo; t <= hi; ++t) if (dn[(size_t) t] < dn[(size_t) b]) b = t;
+                return (float) b;
+            }
+
+            void analyse (int64_t t)
+            {
+                Est e; e.t = t - pMax;
+                const int64_t base = nd - (int64_t) (winD + tauMaxD);
+                if (base < 0) { record (e); return; }
+                double energy = 0.0;
+                for (int j = 0; j < winD + tauMaxD; ++j) { const float v = dsample (base + j); energy += (double) v * v; }
+                if (energy / (double) (winD + tauMaxD) < 2.5e-7) { record (e); return; }
+                for (int tau = 1; tau <= tauMaxD; ++tau)
+                {
+                    float s = 0.0f;
+                    for (int j = 0; j < winD; ++j) { const float df = dsample (base + j) - dsample (base + j + tau); s += df * df; }
+                    d[(size_t) tau] = s;
+                }
+                dn[0] = 1.0f;
+                double run = 0.0;
+                for (int tau = 1; tau <= tauMaxD; ++tau) { run += d[(size_t) tau]; dn[(size_t) tau] = run > 0.0 ? (float) (d[(size_t) tau] * tau / run) : 1.0f; }
+                int best = -1;
+                for (int tau = tauMinD; tau < tauMaxD; ++tau)
+                    if (dn[(size_t) tau] < 0.15f) { while (tau + 1 < tauMaxD && dn[(size_t) tau + 1] < dn[(size_t) tau]) ++tau; best = tau; break; }
+                if (best < 0) best = (int) localMin (tauMinD, tauMaxD - 1);
+                // octave protection against the last voiced estimate
+                if (prevTau > 0.0f)
+                {
+                    const float r = (float) best / prevTau;
+                    if (std::fabs (r - 0.5f) < 0.06f || std::fabs (r - 2.0f) < 0.2f)
+                    {
+                        const int c = (int) localMin ((int) (prevTau * 0.94f), (int) (prevTau * 1.06f + 1.0f));
+                        if (dn[(size_t) c] < dn[(size_t) best] + 0.12f && dn[(size_t) c] < 0.3f) best = c;
+                    }
+                }
+                const float dmin = dn[(size_t) best];
+                if (dmin > 0.25f) { prevTau = 0.0f; record (e); return; }
+                // parabolic refinement on the decimated curve, then on the full-rate difference function
+                float tauD = (float) best;
+                if (best > 1 && best < tauMaxD)
+                {
+                    const float y0 = dn[(size_t) best - 1], y1 = dn[(size_t) best], y2 = dn[(size_t) best + 1], den = y0 - 2.0f * y1 + y2;
+                    if (den > 1.0e-9f) tauD += std::clamp (0.5f * (y0 - y2) / den, -0.5f, 0.5f);
+                }
+                const float tf = tauD * (float) dec;
+                const int wf = std::clamp ((int) (2.0f * tf), 64, pMax);
+                const int lo = std::max (2, (int) std::floor (tf) - dec - 1), hi = std::min (2 * pMax, (int) std::ceil (tf) + dec + 1);
+                const size_t fm = fring.size() - 1;
+                const int nv = std::min (hi - lo + 1, (int) fine.size());
+                int bt = 0;
+                for (int q = 0; q < nv; ++q)
+                {
+                    const int tau = lo + q;
+                    float s = 0.0f;
+                    for (int j = 0; j < wf; ++j) { const float df = fring[(size_t) (t - j) & fm] - fring[(size_t) (t - j - tau) & fm]; s += df * df; }
+                    fine[(size_t) q] = s;
+                    if (s < fine[(size_t) bt]) bt = q;
+                }
+                float period = tf;
+                if (bt > 0 && bt < nv - 1)
+                {
+                    const float y0 = fine[(size_t) bt - 1], y1 = fine[(size_t) bt], y2 = fine[(size_t) bt + 1], den = y0 - 2.0f * y1 + y2;
+                    period = (float) (lo + bt) + (den > 1.0e-12f ? std::clamp (0.5f * (y0 - y2) / den, -0.5f, 0.5f) : 0.0f);
+                }
+                if (std::fabs (period - tf) > (float) dec * 1.5f) period = tf;
+                e.period = period; e.voiced = true;
+                prevTau = tauD;
+                record (e);
+            }
+
+            void record (const Est& e) { hist[(size_t) (nHist % kHist)] = e; ++nHist; }
+
+            double sr = 48000.0;
+            int dec = 6, pMax = 640, tauMaxD = 108, tauMinD = 8, winD = 108, hopIn = 96;
+            float b0 = 0, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+            float st[2][2] {};
+            std::vector<float> fring, dring, d, dn, fine;
+            std::vector<Est> hist;
+            int64_t nd = 0, nHist = 0;
+            int dcount = 0, hcount = 0;
+            float prevTau = 0.0f;
+        };
+    }
 
     class Engine
     {
     public:
-        static constexpr int kMaxN = 8192;
+        static constexpr int kMaxN = 16384;   // the longest frame (Ultra with Low Detail at 96 kHz) and the most latency
+        static constexpr float kCrossHz = 1000.0f;   // Low Detail: partials below this go to the long STFT
 
         void prepare (double sampleRate)
         {
             sr = sampleRate > 8000.0 ? sampleRate : 48000.0;
             if (ring[0].empty())
             {
-                for (auto& r : ring) r.assign ((size_t) kMaxN * 4, 0.0f);
-                for (auto& r : dry) r.assign ((size_t) kMaxN * 4, 0.0f);
-                for (auto& r : acc) r.assign ((size_t) kMaxN * 4, 0.0f);
-                z.assign ((size_t) kMaxN, Cx());
-                xl.assign ((size_t) kMaxN / 2 + 2, Cx()); xr = xl; yl = xl; yr = xl;
-                for (auto& g : grp)
-                {
-                    g.a.assign ((size_t) kMaxN / 2 + 2, Cx());
-                    g.prevAng.assign ((size_t) kMaxN / 2 + 2, 0.0f);
-                    g.prevMag = g.prevAng; g.mag = g.prevAng; g.ang = g.prevAng; g.outMag = g.prevAng;
-                    g.env = g.prevAng; g.gain = g.prevAng; g.logm = g.prevAng;
-                    g.peaks.assign ((size_t) kMaxN / 4 + 2, Peak());
-                    g.prevPeaks = g.peaks;
-                }
+                for (auto& r : ring) r.assign ((size_t) kRing, 0.0f);
+                for (auto& r : pacc) r.assign ((size_t) kRing, 0.0f);
+                for (auto& c : core) c.allocate (this, kMaxN);
                 cep.assign ((size_t) kMaxN, Cx());
                 cepT.assign ((size_t) kMaxN / 2 + 2, 0.0f);
+                marks.assign (kMarks, Mark());
+                buildScallop();
             }
-            configure (cur.quality, true);
+            trk.prepare (sr);
+            configure();
             reset();
         }
 
         void reset()
         {
             for (auto& r : ring) std::fill (r.begin(), r.end(), 0.0f);
-            for (auto& r : dry) std::fill (r.begin(), r.end(), 0.0f);
-            for (auto& r : acc) std::fill (r.begin(), r.end(), 0.0f);
-            for (auto& g : grp)
-            {
-                std::fill (g.prevAng.begin(), g.prevAng.end(), 0.0f);
-                std::fill (g.prevMag.begin(), g.prevMag.end(), 0.0f);
-                g.nPrev = 0; g.fluxAvg = 0.0f;
-            }
-            wp = 0; counter = 0;
+            for (auto& r : pacc) std::fill (r.begin(), r.end(), 0.0f);
+            for (auto& c : core) c.reset();
+            trk.reset();
+            wp = 0; shiftUntil = 0; psCounter = 0;
             ratioSm = formantSm = 1.0f; mixSm = cur.mix;
+            nMarks = 0; markScan = 0;
+            markNext = 0.0; synNext = 0.0; chainOn = false;
         }
 
         void set (const Params& p)
         {
-            const int q = std::clamp (p.quality, 0, 2);
-            if (q != cur.quality) { cur.quality = q; configure (q, false); reset(); }
-            cur = p; cur.quality = q;
+            const int q = std::clamp (p.quality, 0, 2), md = std::clamp (p.mode, 0, 2);
+            const bool restructure = q != cur.quality || p.lowDetail != cur.lowDetail || (md == 2) != (cur.mode == 2);
+            const bool trackWas = tracking();
+            cur = p; cur.quality = q; cur.mode = md;
             cur.semitones = std::clamp (cur.semitones, -24.0f, 24.0f);
             cur.cents = std::clamp (cur.cents, -100.0f, 100.0f);
             cur.formant = std::clamp (cur.formant, -12.0f, 12.0f);
             cur.mix = std::clamp (cur.mix, 0.0f, 1.0f);
+            cur.body = std::clamp (cur.body, 0.0f, 1.0f);
             ratioT = std::pow (2.0f, (cur.semitones + cur.cents * 0.01f) / 12.0f);
             formantT = std::pow (2.0f, cur.formant / 12.0f);
+            if (restructure) { configure(); reset(); }
+            else if (tracking() && ! trackWas) trk.reset();
         }
 
-        int latency() const { return N; }
+        int latency() const { return L; }
 
         inline void process (float inL, float inR, float& outL, float& outR)
         {
             if (! std::isfinite (inL)) inL = 0.0f;
             if (! std::isfinite (inR)) inR = 0.0f;
-            const size_t m = (size_t) kMaxN * 4 - 1;
+            const size_t m = (size_t) kRing - 1;
             ring[0][wp & m] = inL; ring[1][wp & m] = inR;
-            dry[0][wp & m] = inL;  dry[1][wp & m] = inR;
+            if (tracking()) trk.push (0.5f * (inL + inR), (int64_t) wp);
             ++wp;
-            if (++counter >= hop) { counter = 0; frame(); }
-            const size_t rp = (wp - 1 - (size_t) N) & m;   // the sample that is final now: exactly N samples late
-            const float wl = acc[0][rp], wr = acc[1][rp];
-            acc[0][rp] = 0.0f; acc[1][rp] = 0.0f;
+            const int64_t rpa = (int64_t) wp - 1 - (int64_t) L;   // the sample that is final now: exactly L samples late
+            const size_t rp = (size_t) rpa & m;
+            float wl, wr;
+            if (cur.mode == 2)
+            {
+                if (++psCounter >= 512) { psCounter = 0; smoothStep(); }
+                psola();
+                wl = pacc[0][rp]; wr = pacc[1][rp];
+                pacc[0][rp] = 0.0f; pacc[1][rp] = 0.0f;
+            }
+            else
+            {
+                wl = wr = 0.0f;
+                for (int c = 0; c < nCores; ++c)
+                {
+                    Core& k = core[c];
+                    if (++k.counter >= k.hop) { k.counter = 0; if (c == 0) smoothStep(); k.frame(); }
+                    wl += k.acc[0][rp]; wr += k.acc[1][rp];
+                    k.acc[0][rp] = 0.0f; k.acc[1][rp] = 0.0f;
+                }
+            }
+            if (rpa >= shiftUntil) { wl = ring[0][rp]; wr = ring[1][rp]; }   // nothing shifted reaches this sample: the input, bit for bit
             mixSm += (cur.mix - mixSm) * 0.002f;
-            const float dl = dry[0][rp], dr = dry[1][rp];
+            const float dl = ring[0][rp], dr = ring[1][rp];
             outL = dl + mixSm * (wl - dl);
             outR = dr + mixSm * (wr - dr);
         }
@@ -123,304 +378,710 @@ namespace aether
         // for the editor: what the engine is doing now
         float ratio() const { return ratioSm; }
         float transientAmount() const { return transientView; }
+        // the tracked voice pitch now (Hz; 0 when unvoiced or not tracking)
+        float voiceHz() const { if (! tracking()) return 0.0f; float P = 0.0f; bool v = false; trk.at (1.0e300, P, v); return v && P > 1.0f ? (float) (sr / P) : 0.0f; }
+        int lifterNow() const { return core[0].lifterQ; }
 
     private:
-        struct Cx { float re = 0.0f, im = 0.0f; };
-        struct Peak { int k = 0; float syn = 0.0f; };
-        struct Group
+        using Cx = detail::Cx;
+        static constexpr float kPi = detail::kPi;
+        static constexpr int kRing = kMaxN * 4;
+        static constexpr int kMarks = 512;
+        static float wrap (float x) { return detail::wrap (x); }
+
+        bool tracking() const { return cur.mode >= 1 || cur.formantTrack; }
+
+        void smoothStep()
         {
-            std::vector<Cx> a;
-            std::vector<float> prevAng, prevMag, mag, ang, outMag, env, gain, logm;
-            std::vector<Peak> peaks, prevPeaks;
-            int nPeaks = 0, nPrev = 0;
-            float fluxAvg = 0.0f;
-        };
-
-        static constexpr float kPi = 3.14159265358979f;
-
-        void configure (int q, bool first)
-        {
-            (void) first;
-            const int scale = sr >= 88200.0 ? 2 : 1;
-            N = (q == 0 ? 1024 : q == 1 ? 2048 : 4096) * scale;
-            ov = q == 2 ? 8 : 4;
-            hop = N / ov;
-            K = N / 2;
-            win.assign ((size_t) N, 0.0f);
-            for (int i = 0; i < N; ++i) win[(size_t) i] = 0.5f - 0.5f * std::cos (2.0f * kPi * (float) i / (float) N);
-            norm = 1.0f / ((float) N * (float) ov * 0.375f);
-            // twiddles
-            tw.assign ((size_t) N / 2, Cx());
-            for (int i = 0; i < N / 2; ++i) { const float a = -2.0f * kPi * (float) i / (float) N; tw[(size_t) i] = { std::cos (a), std::sin (a) }; }
-            rev.assign ((size_t) N, 0);
-            int lg = 0; while ((1 << lg) < N) ++lg;
-            for (int i = 0; i < N; ++i) { int r = 0; for (int b = 0; b < lg; ++b) if (i & (1 << b)) r |= 1 << (lg - 1 - b); rev[(size_t) i] = r; }
-            lifterQ = std::clamp ((int) (sr / 220.0), 8, N / 4);
-        }
-
-        // in-place complex FFT of size N (inverse = conjugate trick)
-        void fft (Cx* d, bool inverse)
-        {
-            if (inverse) for (int i = 0; i < N; ++i) d[i].im = -d[i].im;
-            for (int i = 0; i < N; ++i) { const int j = rev[(size_t) i]; if (j > i) std::swap (d[i], d[j]); }
-            for (int len = 2; len <= N; len <<= 1)
-            {
-                const int half = len >> 1, step = N / len;
-                for (int i = 0; i < N; i += len)
-                    for (int j = 0, t = 0; j < half; ++j, t += step)
-                    {
-                        const Cx w = tw[(size_t) t];
-                        Cx& u = d[i + j]; Cx& v = d[i + j + half];
-                        const float vr = v.re * w.re - v.im * w.im, vi = v.re * w.im + v.im * w.re;
-                        v.re = u.re - vr; v.im = u.im - vi;
-                        u.re += vr; u.im += vi;
-                    }
-            }
-            if (inverse) for (int i = 0; i < N; ++i) d[i].im = -d[i].im;
-        }
-
-        static float wrap (float x) { return x - 2.0f * kPi * std::floor ((x + kPi) / (2.0f * kPi)); }
-
-        // smooth log-magnitudes (k = 0..K) with an iterated cepstral "true envelope"
-        void trueEnvelope (Group& g)
-        {
-            const int iters = 3;
-            for (int k = 0; k <= K; ++k) g.env[(size_t) k] = g.logm[(size_t) k];
-            for (int it = 0; it <= iters; ++it)
-            {
-                if (it > 0) for (int k = 0; k <= K; ++k) g.env[(size_t) k] = std::max (g.logm[(size_t) k], cepT[(size_t) k]);
-                for (int k = 0; k <= K; ++k) { cep[(size_t) k] = { g.env[(size_t) k], 0.0f }; if (k > 0 && k < K) cep[(size_t) (N - k)] = { g.env[(size_t) k], 0.0f }; }
-                fft (cep.data(), true);                       // cepstrum (scaled by N)
-                const float s = 1.0f / (float) N;
-                for (int n = 0; n < N; ++n)
-                {
-                    const int q = n <= N / 2 ? n : N - n;
-                    float l = 0.0f;
-                    if (q < lifterQ) l = 1.0f; else if (q < lifterQ * 3 / 2) l = 0.5f + 0.5f * std::cos (kPi * (float) (q - lifterQ) / (float) (lifterQ / 2));
-                    cep[(size_t) n].re *= s * l; cep[(size_t) n].im = 0.0f;
-                }
-                fft (cep.data(), false);
-                for (int k = 0; k <= K; ++k) cepT[(size_t) k] = cep[(size_t) k].re;
-            }
-            for (int k = 0; k <= K; ++k) g.env[(size_t) k] = cepT[(size_t) k];
-        }
-
-        void frame()
-        {
-            const size_t m = (size_t) kMaxN * 4 - 1;
-            // smooth the pitch and formant ratios per frame (a glide of a few frames)
+            // smooth the pitch and formant ratios (a glide of a few frames)
             ratioSm += (ratioT - ratioSm) * 0.35f;
             formantSm += (formantT - formantSm) * 0.35f;
             if (std::fabs (ratioSm - ratioT) < 1.0e-5f) ratioSm = ratioT;
             if (std::fabs (formantSm - formantT) < 1.0e-5f) formantSm = formantT;
+        }
 
-            // two real channels, one FFT
-            for (int n = 0; n < N; ++n)
+        void configure()
+        {
+            const int scale = sr >= 88200.0 ? 2 : 1;
+            const int n = (cur.quality == 0 ? 1024 : cur.quality == 1 ? 2048 : 4096) * scale;
+            const int ov = cur.quality == 2 ? 8 : 4;
+            if (cur.mode == 2)
             {
-                const size_t i = (wp - (size_t) N + (size_t) n) & m;
-                z[(size_t) n] = { ring[0][i] * win[(size_t) n], ring[1][i] * win[(size_t) n] };
+                nCores = 0;
+                L = (5 * trk.maxPeriod()) / 2 + 8;
             }
-            fft (z.data(), false);
-            for (int k = 0; k <= K; ++k)
+            else if (cur.lowDetail)
             {
-                const Cx a = z[(size_t) k], b = z[(size_t) ((N - k) % N)];
-                xl[(size_t) k] = { 0.5f * (a.re + b.re), 0.5f * (a.im - b.im) };
-                xr[(size_t) k] = { 0.5f * (a.im + b.im), -0.5f * (a.re - b.re) };
-            }
-
-            const bool ident = std::fabs (ratioSm - 1.0f) < 1.0e-4f && std::fabs (formantSm - 1.0f) < 1.0e-4f;
-            if (ident)
-            {
-                yl = xl; yr = xr;
-                // keep the phase and level history current so a later shift starts clean
-                for (int c = 0; c < (cur.link ? 1 : 2); ++c)
-                {
-                    Group& g = grp[(size_t) c];
-                    for (int k = 0; k <= K; ++k)
-                    {
-                        const Cx a = cur.link ? Cx { xl[(size_t) k].re + xr[(size_t) k].re, xl[(size_t) k].im + xr[(size_t) k].im } : (c == 0 ? xl[(size_t) k] : xr[(size_t) k]);
-                        g.prevAng[(size_t) k] = std::atan2 (a.im, a.re);
-                        g.prevMag[(size_t) k] = std::sqrt (a.re * a.re + a.im * a.im);
-                    }
-                    g.nPrev = 0;
-                }
+                nCores = 2;
+                core[0].configure (n, ov, n, kCrossHz, 1.0e9f, true);
+                core[1].configure (2 * n, ov, 0, 0.0f, kCrossHz, false);
+                L = 2 * n;
             }
             else
             {
-                const int groups = cur.link ? 1 : 2;
-                for (int c = 0; c < groups; ++c)
-                {
-                    Group& g = grp[(size_t) c];
-                    for (int k = 0; k <= K; ++k)
-                    {
-                        if (cur.link) g.a[(size_t) k] = { xl[(size_t) k].re + xr[(size_t) k].re, xl[(size_t) k].im + xr[(size_t) k].im };
-                        else g.a[(size_t) k] = c == 0 ? xl[(size_t) k] : xr[(size_t) k];
-                    }
-                    shiftGroup (g, c, groups);
-                }
-            }
-
-            // back to time: Z = YL + j YR with Hermitian halves
-            for (int k = 0; k <= K; ++k)
-            {
-                Cx a = yl[(size_t) k], b = yr[(size_t) k];
-                if (k == 0 || k == K) { a.im = 0.0f; b.im = 0.0f; }
-                z[(size_t) k] = { a.re - b.im, a.im + b.re };
-                if (k > 0 && k < K) z[(size_t) (N - k)] = { a.re + b.im, -a.im + b.re };
-            }
-            fft (z.data(), true);
-            for (int n = 0; n < N; ++n)
-            {
-                const size_t i = (wp - (size_t) N + (size_t) n) & m;
-                const float w = win[(size_t) n] * norm;
-                acc[0][i] += z[(size_t) n].re * w;
-                acc[1][i] += z[(size_t) n].im * w;
+                nCores = 1;
+                core[0].configure (n, ov, 0, 0.0f, 1.0e9f, true);
+                L = n;
             }
         }
 
-        // Moves one group's peaks and regions; writes yl / yr (group 0 owns L, in unlinked mode group 1 owns R).
-        void shiftGroup (Group& g, int index, int groups)
+        // the level loss of reading a Hann main lobe with the 6-point interpolator at fraction f, undone
+        void buildScallop()
         {
-            const float binHz = (float) (sr / N);
-            const float omegaBin = 2.0f * kPi / (float) N;
-            float maxMag = 0.0f, sumMag = 0.0f, flux = 0.0f;
-            for (int k = 0; k <= K; ++k)
+            auto sinc = [] (double x) { return std::fabs (x) < 1.0e-9 ? 1.0 : std::sin (3.14159265358979 * x) / (3.14159265358979 * x); };
+            auto lobe = [&] (double x) { return 0.5 * sinc (x) + 0.25 * sinc (x - 1.0) + 0.25 * sinc (x + 1.0); };
+            for (int i = 0; i <= kScal; ++i)
             {
-                const float mg = std::sqrt (g.a[(size_t) k].re * g.a[(size_t) k].re + g.a[(size_t) k].im * g.a[(size_t) k].im);
-                g.mag[(size_t) k] = mg;
-                g.ang[(size_t) k] = std::atan2 (g.a[(size_t) k].im, g.a[(size_t) k].re);
-                maxMag = std::max (maxMag, mg); sumMag += mg;
-                flux += std::max (0.0f, std::sqrt (mg) - std::sqrt (g.prevMag[(size_t) k]));
-            }
-            float fl = 0.0f;
-            { float base = 0.0f; for (int k = 0; k <= K; ++k) base += std::sqrt (g.mag[(size_t) k]); fl = flux / (base + 1.0e-9f); }
-            bool transient = false;
-            if (cur.transient > 0.0f && fl > 0.18f && fl > g.fluxAvg * (4.5f - 3.0f * cur.transient)) transient = true;
-            g.fluxAvg += 0.15f * (fl - g.fluxAvg);
-            transientView = std::max (transientView * 0.9f, transient ? 1.0f : 0.0f);
-
-            // peaks
-            const float thr = std::max (maxMag * 1.0e-3f, 1.0e-7f * (float) N);
-            g.nPeaks = 0;
-            for (int k = 2; k < K - 1 && g.nPeaks < (int) g.peaks.size(); ++k)
-            {
-                const float v = g.mag[(size_t) k];
-                if (v > thr && v > g.mag[(size_t) k - 1] && v >= g.mag[(size_t) k + 1])
+                const double f = (double) i / kScal;
+                float w[6]; weights6 ((float) f, w);
+                double ey = 0.0, et = 0.0;
+                for (int mm = -12; mm <= 12; ++mm)
                 {
-                    // a real partial, not a window sidelobe: not far below its louder neighbours (four bins either side)
-                    float near = v;
-                    for (int d = -4; d <= 4; ++d) { const int j = k + d; if (j >= 0 && j <= K) near = std::max (near, g.mag[(size_t) j]); }
-                    if (v > 0.1f * near) g.peaks[(size_t) g.nPeaks++].k = k;
+                    double y = 0.0;
+                    for (int t = 0; t < 6; ++t) y += w[t] * lobe ((double) (mm + t - 2));
+                    ey += y * y; const double tv = lobe ((double) mm + f); et += tv * tv;
+                }
+                scal[i] = (float) std::sqrt (et / std::max (ey, 1.0e-12));
+            }
+            for (int i = 0; i <= kLobeN; ++i) lobeT[i] = (float) (lobe ((double) i / kLobeRes) / 0.5);
+        }
+        // the zero-phase Hann main lobe and sidelobes, 1 at 0 (x in bins)
+        float lobe (float x) const { const float p = std::fabs (x) * kLobeRes; const int i = (int) p; if (i >= kLobeN) return 0.0f; return lobeT[i] + (p - (float) i) * (lobeT[i + 1] - lobeT[i]); }
+        float scallop (float f) const { const float p = std::clamp (f, 0.0f, 1.0f) * kScal; const int i = std::min ((int) p, kScal - 1); return scal[i] + (p - (float) i) * (scal[i + 1] - scal[i]); }
+        // 6-point Lagrange weights for nodes -2..3 at fraction f (the region reads)
+        static void weights6 (float f, float* w)
+        {
+            for (int a = 0; a < 6; ++a)
+            {
+                float c = 1.0f;
+                for (int b = 0; b < 6; ++b) if (b != a) c *= (f - (float) (b - 2)) / (float) (a - b);
+                w[a] = c;
+            }
+        }
+        static void weights (float f, float* w)
+        {
+            w[0] = -f * (f - 1.0f) * (f - 2.0f) / 6.0f;
+            w[1] = (f + 1.0f) * (f - 1.0f) * (f - 2.0f) * 0.5f;
+            w[2] = -(f + 1.0f) * f * (f - 2.0f) * 0.5f;
+            w[3] = (f + 1.0f) * f * (f - 1.0f) / 6.0f;
+        }
+
+        //==============================================================================
+        // One STFT pipeline. It reads the input ring 'pre' samples back and writes its own accumulator at the
+        // same positions; it shifts the partials whose input frequency is in [ownLo, ownHi).
+        struct Peak { int k = 0; float syn = 0.0f; };
+        struct Group
+        {
+            std::vector<Cx> a;
+            std::vector<float> prevAng, prevMag, mag, ang, env, logm, glSm, synH;
+            std::vector<unsigned char> hasH;
+            std::vector<Peak> peaks, prevPeaks;
+            int nPeaks = 0, nPrev = 0;
+            float fluxAvg = 0.0f, hPrev = 0.0f;
+            bool voicePrev = false, glValid = false;
+        };
+
+        struct Core
+        {
+            Engine* E = nullptr;
+            detail::Fft fft;
+            int N = 2048, ov = 4, hop = 512, K = 1024, pre = 0, counter = 0, lifterQ = 218;
+            float norm = 1.0f, ownLo = 0.0f, ownHi = 1.0e9f, f0Sm = 0.0f, linkSign = 1.0f;
+            bool full = true;   // owns the whole band when nothing is shifted, and the band above the Tonality Limit
+            std::vector<float> win, acc[2];
+            std::vector<Cx> z, xl, xr, yl, yr;
+            std::vector<unsigned char> tonal;
+            std::vector<Cx> resA, resB;
+            std::vector<float> sinK;   // this frame's partials (input bins), for Body's residual
+            int nSin = 0;
+            Group grp[2];
+
+            void allocate (Engine* e, int maxN)
+            {
+                E = e;
+                fft.allocate (maxN);
+                win.assign ((size_t) maxN, 0.0f);
+                for (auto& r : acc) r.assign ((size_t) kRing, 0.0f);
+                z.assign ((size_t) maxN, Cx());
+                xl.assign ((size_t) maxN / 2 + 2, Cx()); xr = xl; yl = xl; yr = xl;
+                tonal.assign ((size_t) maxN / 2 + 2, 0);
+                resA.assign ((size_t) maxN / 2 + 2, Cx()); resB = resA;
+                sinK.assign ((size_t) maxN / 4 + 2, 0.0f);
+                for (auto& g : grp)
+                {
+                    g.a.assign ((size_t) maxN / 2 + 2, Cx());
+                    g.prevAng.assign ((size_t) maxN / 2 + 2, 0.0f);
+                    g.prevMag = g.prevAng; g.mag = g.prevAng; g.ang = g.prevAng;
+                    g.env = g.prevAng; g.logm = g.prevAng; g.glSm = g.prevAng;
+                    g.synH.assign ((size_t) maxN / 6 + 4, 0.0f);
+                    g.hasH.assign ((size_t) maxN / 6 + 4, 0);
+                    g.peaks.assign ((size_t) maxN / 4 + 2, Peak());
+                    g.prevPeaks = g.peaks;
                 }
             }
 
-            const float ratio = ratioSm;
-            const float target = cur.formantLock ? formantSm : ratio * formantSm;
-            const bool doFormant = std::fabs (std::log (target / ratio)) > 1.0e-3f;
-            const int kLim = std::clamp ((int) (cur.tonalityHz / binHz), 4, K);
-            const int fade = std::min (16, std::max (2, kLim / 2));
-
-            auto outSpec = [&] (int ch, std::vector<Cx>& dst) { dst = ch == 0 ? xl : xr; };
-            // start with the untouched spectrum (above the tonality limit it is the output)
-            const bool both = groups == 1;
-            for (int k = 0; k <= K; ++k) { g.outMag[(size_t) k] = -1.0f; }
-            std::vector<Cx>& oa = index == 0 ? yl : yr;
-            std::vector<Cx>& ob = yr;
-            // shifted spectrum goes in the target arrays; fill below
-            std::fill (oa.begin(), oa.begin() + K + 1, Cx());
-            if (both) std::fill (ob.begin(), ob.begin() + K + 1, Cx());
-            const std::vector<Cx>& sa = index == 0 ? xl : xr;
-            const std::vector<Cx>& sb = xr;
-
-            int jPrev = 0;
-            for (int pi = 0; pi < g.nPeaks; ++pi)
+            void configure (int n, int ovl, int preOff, float lo, float hi, bool isFull)
             {
-                const int kp = g.peaks[(size_t) pi].k;
-                const float wk = omegaBin * (float) kp;
-                const float dphi = wrap (g.ang[(size_t) kp] - g.prevAng[(size_t) kp] - wk * (float) hop);
-                const float omega = wk + dphi / (float) hop;                   // true frequency, rad per sample
-                int kt = (int) std::lround (omega * ratio / omegaBin);
-                kt = std::clamp (kt, -4 * K, 4 * K);
-                // match with a peak of the last frame
-                bool matched = false; float syn = 0.0f;
-                while (jPrev + 1 < g.nPrev && std::abs (g.prevPeaks[(size_t) jPrev + 1].k - kp) <= std::abs (g.prevPeaks[(size_t) jPrev].k - kp)) ++jPrev;
-                if (g.nPrev > 0 && std::abs (g.prevPeaks[(size_t) jPrev].k - kp) <= 2) { matched = true; syn = g.prevPeaks[(size_t) jPrev].syn; }
-                float theta;
-                if (! matched || transient) theta = g.ang[(size_t) kp];
-                else theta = wrap (syn + omega * ratio * (float) hop);
-                g.peaks[(size_t) pi].syn = theta;
-                const float rot = theta - g.ang[(size_t) kp];
-                const float cr = std::cos (rot), sr_ = std::sin (rot);
-                const int lo = pi == 0 ? 0 : (g.peaks[(size_t) pi - 1].k + kp + 1) / 2;
-                const int hi = pi == g.nPeaks - 1 ? K : (kp + g.peaks[(size_t) pi + 1].k) / 2;
-                for (int s = lo; s <= hi; ++s)
-                {
-                    const int d = kt + (s - kp);
-                    if (d < 0 || d > K) continue;
-                    if (g.mag[(size_t) s] < g.outMag[(size_t) d]) continue;
-                    g.outMag[(size_t) d] = g.mag[(size_t) s];
-                    const Cx a = sa[(size_t) s];
-                    oa[(size_t) d] = { a.re * cr - a.im * sr_, a.re * sr_ + a.im * cr };
-                    if (both) { const Cx b = sb[(size_t) s]; ob[(size_t) d] = { b.re * cr - b.im * sr_, b.re * sr_ + b.im * cr }; }
-                }
+                N = n; ov = ovl; hop = N / ov; K = N / 2; pre = preOff; ownLo = lo; ownHi = hi; full = isFull;
+                fft.init (N);
+                for (int i = 0; i < N; ++i) win[(size_t) i] = 0.5f - 0.5f * std::cos (2.0f * kPi * (float) i / (float) N);
+                norm = 1.0f / ((float) N * (float) ov * 0.375f);
+                lifterQ = std::clamp ((int) (E->sr / 220.0), 8, N / 4);
             }
-            // remember for the next frame
-            for (int k = 0; k <= K; ++k) { g.prevAng[(size_t) k] = g.ang[(size_t) k]; g.prevMag[(size_t) k] = g.mag[(size_t) k]; }
-            std::swap (g.peaks, g.prevPeaks); g.nPrev = g.nPeaks;
 
-            // formants
-            if (doFormant)
+            void reset()
             {
-                for (int k = 0; k <= K; ++k) g.logm[(size_t) k] = std::log (g.mag[(size_t) k] + 1.0e-6f * (float) N * 0.01f + 1.0e-9f);
-                trueEnvelope (g);
-                auto env = [&] (float pos) { pos = std::clamp (pos, 0.0f, (float) K - 1.001f); const int i = (int) pos; const float f = pos - (float) i; return g.env[(size_t) i] + f * (g.env[(size_t) i + 1] - g.env[(size_t) i]); };
+                for (auto& r : acc) std::fill (r.begin(), r.end(), 0.0f);
+                for (auto& g : grp)
+                {
+                    std::fill (g.prevAng.begin(), g.prevAng.end(), 0.0f);
+                    std::fill (g.prevMag.begin(), g.prevMag.end(), 0.0f);
+                    std::fill (g.hasH.begin(), g.hasH.end(), 0);
+                    g.nPrev = 0; g.fluxAvg = 0.0f; g.voicePrev = false; g.glValid = false; g.hPrev = 0.0f;
+                }
+                counter = 0; f0Sm = 0.0f; linkSign = 1.0f;
+                lifterQ = std::clamp ((int) (E->sr / 220.0), 8, N / 4);
+            }
+
+            // smooth log-magnitudes (k = 0..K) with an iterated cepstral "true envelope"
+            void trueEnvelope (Group& g)
+            {
+                std::vector<Cx>& cep = E->cep; std::vector<float>& cepT = E->cepT;
+                const int iters = 3;
+                for (int k = 0; k <= K; ++k) g.env[(size_t) k] = g.logm[(size_t) k];
+                for (int it = 0; it <= iters; ++it)
+                {
+                    if (it > 0) for (int k = 0; k <= K; ++k) g.env[(size_t) k] = std::max (g.logm[(size_t) k], cepT[(size_t) k]);
+                    for (int k = 0; k <= K; ++k) { cep[(size_t) k] = { g.env[(size_t) k], 0.0f }; if (k > 0 && k < K) cep[(size_t) (N - k)] = { g.env[(size_t) k], 0.0f }; }
+                    fft.run (cep.data(), true);                       // cepstrum (scaled by N)
+                    const float s = 1.0f / (float) N;
+                    for (int n = 0; n < N; ++n)
+                    {
+                        const int q = n <= N / 2 ? n : N - n;
+                        float l = 0.0f;
+                        if (q < lifterQ) l = 1.0f; else if (q < lifterQ * 3 / 2) l = 0.5f + 0.5f * std::cos (kPi * (float) (q - lifterQ) / (float) (lifterQ / 2));
+                        cep[(size_t) n].re *= s * l; cep[(size_t) n].im = 0.0f;
+                    }
+                    fft.run (cep.data(), false);
+                    for (int k = 0; k <= K; ++k) cepT[(size_t) k] = cep[(size_t) k].re;
+                }
+                for (int k = 0; k <= K; ++k) g.env[(size_t) k] = cepT[(size_t) k];
+            }
+
+            Cx mixed (int k) const { return { xl[(size_t) k].re + linkSign * xr[(size_t) k].re, xl[(size_t) k].im + linkSign * xr[(size_t) k].im }; }
+
+            void frame()
+            {
+                const size_t m = (size_t) kRing - 1;
+                const uint64_t end = (uint64_t) E->wp - (uint64_t) pre;   // this frame covers [end - N, end)
+                const float* r0 = E->ring[0].data(); const float* r1 = E->ring[1].data();
+                for (int n = 0; n < N; ++n)
+                {
+                    const size_t i = (size_t) (end - (uint64_t) N + (uint64_t) n) & m;
+                    z[(size_t) n] = { r0[i] * win[(size_t) n], r1[i] * win[(size_t) n] };
+                }
+                fft.run (z.data(), false);
                 for (int k = 0; k <= K; ++k)
                 {
-                    float gl = env ((float) k / target) - env ((float) k / ratio);
-                    gl = std::clamp (gl, -2.3f, 2.3f);              // +-20 dB
-                    const float gn = std::exp (gl);
-                    oa[(size_t) k].re *= gn; oa[(size_t) k].im *= gn;
-                    if (both) { ob[(size_t) k].re *= gn; ob[(size_t) k].im *= gn; }
+                    const Cx a = z[(size_t) k], b = z[(size_t) ((N - k) % N)];
+                    const float sg = (k & 1) ? -1.0f : 1.0f;   // zero-phase: as if the frame were rotated by N / 2
+                    xl[(size_t) k] = { sg * 0.5f * (a.re + b.re), sg * 0.5f * (a.im - b.im) };
+                    xr[(size_t) k] = { sg * 0.5f * (a.im + b.im), -sg * 0.5f * (a.re - b.re) };
                 }
-            }
-            // pitching down thins the low end and softens hits: Weight adds a low shelf (up to +9 dB at -12 st or more, below
-            // about 200 Hz), Punch lifts the lows of a frame that holds a hit (up to +6 dB)
-            if (ratio < 0.999f && (cur.weight > 0.0f || cur.punch > 0.0f))
-            {
-                const float drop = std::clamp (-12.0f * std::log2 (ratio) / 12.0f, 0.0f, 2.0f);
-                const float shelfDb = cur.weight * 9.0f * std::min (1.0f, drop);
-                const float punchDb = transient ? cur.punch * 6.0f * std::min (1.0f, drop * 2.0f) : 0.0f;
-                const int kHi = std::min (K, (int) (800.0f / binHz));
-                for (int k = 1; k <= kHi; ++k)
+
+                const bool ident = std::fabs (E->ratioSm - 1.0f) < 1.0e-4f && std::fabs (E->formantSm - 1.0f) < 1.0e-4f;
+                const int groups = E->cur.link ? 1 : 2;
+                if (E->cur.link) updateLinkSign();
+                if (ident)
                 {
-                    const float f = (float) k * binHz;
-                    const float sh = std::clamp (std::log2 (400.0f / f) * 0.5f, 0.0f, 1.0f);          // 1 below 100 Hz, 0 at 400 Hz and up
-                    const float pu = std::clamp (std::log2 (800.0f / f) * 0.5f, 0.0f, 1.0f);          // 1 below 200 Hz, 0 at 800 Hz
-                    const float gn = std::pow (10.0f, (shelfDb * sh + punchDb * pu) / 20.0f);
-                    oa[(size_t) k].re *= gn; oa[(size_t) k].im *= gn;
-                    if (both) { ob[(size_t) k].re *= gn; ob[(size_t) k].im *= gn; }
+                    if (full) { for (int k = 0; k <= K; ++k) { yl[(size_t) k] = xl[(size_t) k]; yr[(size_t) k] = xr[(size_t) k]; } }
+                    else { std::fill (yl.begin(), yl.begin() + K + 1, Cx()); std::fill (yr.begin(), yr.begin() + K + 1, Cx()); }
+                    // keep the phase and level history current so a later shift starts clean
+                    for (int c = 0; c < groups; ++c)
+                    {
+                        Group& g = grp[(size_t) c];
+                        for (int k = 0; k <= K; ++k)
+                        {
+                            const Cx a = E->cur.link ? mixed (k) : (c == 0 ? xl[(size_t) k] : xr[(size_t) k]);
+                            g.prevAng[(size_t) k] = std::atan2 (a.im, a.re);
+                            g.prevMag[(size_t) k] = std::sqrt (a.re * a.re + a.im * a.im);
+                        }
+                        g.nPrev = 0; g.voicePrev = false; g.glValid = false;
+                    }
+                }
+                else
+                {
+                    for (int c = 0; c < groups; ++c)
+                    {
+                        Group& g = grp[(size_t) c];
+                        for (int k = 0; k <= K; ++k) g.a[(size_t) k] = E->cur.link ? mixed (k) : (c == 0 ? xl[(size_t) k] : xr[(size_t) k]);
+                        shiftGroup (g, c, groups, (double) end - 0.5 * N);
+                    }
+                    E->shiftUntil = std::max (E->shiftUntil, (int64_t) end);
+                }
+
+                // back to time: undo the zero-phase rotation, Z = YL + j YR with Hermitian halves
+                for (int k = 0; k <= K; ++k)
+                {
+                    const float sg = (k & 1) ? -1.0f : 1.0f;
+                    Cx a = { sg * yl[(size_t) k].re, sg * yl[(size_t) k].im }, b = { sg * yr[(size_t) k].re, sg * yr[(size_t) k].im };
+                    if (k == 0 || k == K) { a.im = 0.0f; b.im = 0.0f; }
+                    z[(size_t) k] = { a.re - b.im, a.im + b.re };
+                    if (k > 0 && k < K) z[(size_t) (N - k)] = { a.re + b.im, -a.im + b.re };
+                }
+                fft.run (z.data(), true);
+                for (int n = 0; n < N; ++n)
+                {
+                    const size_t i = (size_t) (end - (uint64_t) N + (uint64_t) n) & m;
+                    const float w = win[(size_t) n] * norm;
+                    acc[0][i] += z[(size_t) n].re * w;
+                    acc[1][i] += z[(size_t) n].im * w;
                 }
             }
-            // above the tonality limit: the original spectrum
-            for (int k = 0; k <= K; ++k)
+
+            // Stereo Link: the mid is L + R, or L - R while the channels are mostly out of phase (with hysteresis)
+            void updateLinkSign()
             {
-                const float w = k >= kLim ? 0.0f : k <= kLim - fade ? 1.0f : (float) (kLim - k) / (float) fade;
-                if (w >= 1.0f) continue;
-                oa[(size_t) k] = { oa[(size_t) k].re * w + sa[(size_t) k].re * (1.0f - w), oa[(size_t) k].im * w + sa[(size_t) k].im * (1.0f - w) };
-                if (both) ob[(size_t) k] = { ob[(size_t) k].re * w + sb[(size_t) k].re * (1.0f - w), ob[(size_t) k].im * w + sb[(size_t) k].im * (1.0f - w) };
+                double c = 0.0, e = 0.0;
+                const int kl = std::min (K, (int) (E->cur.tonalityHz * (float) N / (float) E->sr));
+                for (int k = 1; k <= kl; ++k)
+                {
+                    const Cx a = xl[(size_t) k], b = xr[(size_t) k];
+                    c += (double) a.re * b.re + (double) a.im * b.im;
+                    e += std::sqrt (((double) a.re * a.re + (double) a.im * a.im) * ((double) b.re * b.re + (double) b.im * b.im));
+                }
+                if (e > 1.0e-12 && c * linkSign < -0.3 * e) linkSign = -linkSign;
             }
-            (void) outSpec;
+
+            // complex spectrum value at fractional bin s (cubic), mirrored at 0 and K
+            Cx readAt (const std::vector<Cx>& x, float s) const
+            {
+                const int i = (int) std::floor (s); float w[4]; Engine::weights (s - (float) i, w);
+                Cx o;
+                for (int t = 0; t < 4; ++t)
+                {
+                    int j = i - 1 + t; bool cj = false;
+                    if (j < 0) { j = -j; cj = true; }
+                    if (j > K) { j = 2 * K - j; cj = true; if (j < 0) continue; }
+                    const Cx v = x[(size_t) j];
+                    o.re += w[t] * v.re; o.im += w[t] * (cj ? -v.im : v.im);
+                }
+                return o;
+            }
+
+            // Moves one group's peaks and regions; writes yl / yr (group 0 owns L, in unlinked mode group 1 owns R).
+            void shiftGroup (Group& g, int index, int groups, double centreTime)
+            {
+                const Params& cur = E->cur;
+                const double sr = E->sr;
+                const float binHz = (float) (sr / N);
+                const float omegaBin = 2.0f * kPi / (float) N;
+                float maxMag = 0.0f, flux = 0.0f;
+                for (int k = 0; k <= K; ++k)
+                {
+                    const float mg = std::sqrt (g.a[(size_t) k].re * g.a[(size_t) k].re + g.a[(size_t) k].im * g.a[(size_t) k].im);
+                    g.mag[(size_t) k] = mg;
+                    g.ang[(size_t) k] = std::atan2 (g.a[(size_t) k].im, g.a[(size_t) k].re);
+                    maxMag = std::max (maxMag, mg);
+                    flux += std::max (0.0f, std::sqrt (mg) - std::sqrt (g.prevMag[(size_t) k]));
+                }
+                float fl = 0.0f;
+                { float base = 0.0f; for (int k = 0; k <= K; ++k) base += std::sqrt (g.mag[(size_t) k]); fl = flux / (base + 1.0e-9f); }
+                bool transient = false;
+                if (cur.transient > 0.0f && fl > 0.18f && fl > g.fluxAvg * (4.5f - 3.0f * cur.transient)) transient = true;
+                g.fluxAvg += 0.15f * (fl - g.fluxAvg);
+                E->transientView = std::max (E->transientView * 0.9f, transient ? 1.0f : 0.0f);
+
+                const float ratio = E->ratioSm;
+                const float target = cur.formantLock ? E->formantSm : ratio * E->formantSm;
+                const bool doFormant = std::fabs (std::log (target / ratio)) > 1.0e-3f;
+                const int kLim = std::clamp ((int) (cur.tonalityHz / binHz), 4, K);
+                const int fade = std::min (16, std::max (2, kLim / 2));
+                const int kSearch = std::min (K - 1, kLim + 4);   // no peaks are needed where nothing is shifted
+
+                // peaks: a local maximum that is not a sidelobe (nothing more than two bins away is 28 dB louder)
+                const float thr = std::max (maxMag * 1.0e-3f, 1.0e-7f * (float) N);
+                g.nPeaks = 0;
+                for (int k = 2; k < kSearch && g.nPeaks < (int) g.peaks.size(); ++k)
+                {
+                    const float v = g.mag[(size_t) k];
+                    if (v > thr && v > g.mag[(size_t) k - 1] && v >= g.mag[(size_t) k + 1])
+                    {
+                        float near = 0.0f;
+                        for (int d = 2; d <= 4; ++d)
+                        {
+                            if (k - d >= 0) near = std::max (near, g.mag[(size_t) (k - d)]);
+                            if (k + d <= K) near = std::max (near, g.mag[(size_t) (k + d)]);
+                        }
+                        if (v > 0.04f * near) g.peaks[(size_t) g.nPeaks++].k = k;
+                    }
+                }
+
+                // the voice's pitch at the middle of this frame
+                float f0 = 0.0f;
+                if (E->tracking()) { float P = 0.0f; bool v = false; E->trk.at (centreTime, P, v); if (v && P > 1.0f) f0 = (float) (sr / P); }
+
+                // a hit: its delay from the frame's middle, from the phase slope across bins
+                float tau = 0.0f;
+                if (transient)
+                {
+                    double re = 0.0, im = 0.0;
+                    for (int k = 1; k < kLim; ++k)
+                    {
+                        const Cx a = g.a[(size_t) k + 1], b = g.a[(size_t) k];
+                        re += (double) a.re * b.re + (double) a.im * b.im; im += (double) a.im * b.re - (double) a.re * b.im;
+                    }
+                    tau = -(float) std::atan2 (im, re) * (float) N / (2.0f * kPi);
+                }
+
+                const bool both = groups == 1;
+                std::vector<Cx>& oa = index == 0 ? yl : yr;
+                std::vector<Cx>& ob = yr;
+                std::fill (oa.begin(), oa.begin() + K + 1, Cx());
+                if (both) std::fill (ob.begin(), ob.begin() + K + 1, Cx());
+                std::fill (tonal.begin(), tonal.begin() + K + 1, 0);
+                nSin = 0;
+                const std::vector<Cx>& sa = index == 0 ? xl : xr;
+                const std::vector<Cx>& sb = xr;
+                const float kOwnLo = ownLo / binHz, kOwnHi = ownHi / binHz;
+
+                // a region [lo, hi] moved by delta bins (fractional) and turned by rot; kc = its partial (input bin)
+                auto place = [&] (int lo, int hi, float delta, float rot, float kc)
+                {
+                    if (nSin < (int) sinK.size()) sinK[(size_t) nSin++] = kc;
+                    if (kc < kOwnLo || kc >= kOwnHi || hi < lo) return;
+                    const float cr = std::cos (rot), ci = std::sin (rot);
+                    const float fl0 = std::floor (-delta);
+                    const int off = (int) fl0;                 // s = d - delta = (d + off) + f
+                    const float f = -delta - fl0;
+                    float w[6]; Engine::weights6 (f, w);
+                    const float sc = E->scallop (f);
+                    const int d0 = std::max (0, (int) std::ceil ((float) lo + delta - 0.5f));
+                    const int d1 = std::min (K, (int) std::ceil ((float) hi + delta + 0.5f) - 1);
+                    for (int d = d0; d <= d1; ++d)
+                    {
+                        const int i = d + off;
+                        float ar = 0.0f, ai = 0.0f, br = 0.0f, bi = 0.0f;
+                        for (int t = 0; t < 6; ++t)
+                        {
+                            const int j = std::clamp (i - 2 + t, lo, hi);
+                            const Cx va = sa[(size_t) j];
+                            ar += w[t] * va.re; ai += w[t] * va.im;
+                            if (both) { const Cx vb = sb[(size_t) j]; br += w[t] * vb.re; bi += w[t] * vb.im; }
+                        }
+                        ar *= sc; ai *= sc;
+                        oa[(size_t) d].re += ar * cr - ai * ci; oa[(size_t) d].im += ar * ci + ai * cr;
+                        if (both) { br *= sc; bi *= sc; ob[(size_t) d].re += br * cr - bi * ci; ob[(size_t) d].im += br * ci + bi * cr; }
+                    }
+                    const int kt = (int) std::lround (kc + delta);
+                    for (int d = std::max (0, kt - 2); d <= std::min (K, kt + 2); ++d) tonal[(size_t) d] = 1;
+                };
+
+                bool voiced = cur.mode == 1 && f0 > 0.0f && f0 >= 3.0f * binHz;
+                if (voiced)
+                {
+                    // harmonic-locked: refine the spacing from the strong harmonics' true frequencies
+                    float h = f0 / binHz;
+                    double num = 0.0, den = 0.0;
+                    for (int n = 1; (float) n * h < (float) kSearch - 1.0f && n < 64; ++n)
+                    {
+                        const float c = (float) n * h;
+                        const int a0 = std::max (1, (int) std::lround (c - 0.25f * h)), a1 = std::min (K - 1, (int) std::lround (c + 0.25f * h));
+                        int kb = a0; for (int k = a0; k <= a1; ++k) if (g.mag[(size_t) k] > g.mag[(size_t) kb]) kb = k;
+                        const float mb = g.mag[(size_t) kb];
+                        if (mb < thr * 4.0f || g.prevMag[(size_t) kb] <= 0.0f) continue;
+                        const float wk = omegaBin * (float) kb;
+                        const float kT = (wk + wrap (g.ang[(size_t) kb] - g.prevAng[(size_t) kb] - wk * (float) hop) / (float) hop) / omegaBin;
+                        if (std::fabs (kT - c) > 0.25f * h) continue;
+                        const double wt = (double) mb * mb;
+                        num += wt * kT * n; den += wt * (double) n * n;
+                    }
+                    if (den > 0.0) { const float hr = (float) (num / den); if (std::fabs (hr - h) < 0.05f * h) h = hr; }
+                    const bool cont = g.voicePrev && g.hPrev > 0.0f && std::fabs (g.hPrev - h) < 0.1f * h;   // the same note goes on
+                    const float hBar = cont ? 0.5f * (h + g.hPrev) : h;
+                    const int nMax = std::min ((int) g.synH.size() - 1, (int) ((float) (kSearch - 1) / h));
+                    if (nMax < 1) voiced = false;
+                    else
+                    {
+                        int jPrev = 0, np = 0;
+                        for (int n = 1; n <= nMax; ++n)
+                        {
+                            const float c = (float) n * h;
+                            const int lo = n == 1 ? 0 : (int) std::lround (((float) n - 0.5f) * h);
+                            const int hi = n == nMax ? K : (int) std::lround (((float) n + 0.5f) * h) - 1;
+                            const float delta = std::clamp (c * (ratio - 1.0f), -2.0f * (float) K, 2.0f * (float) K);
+                            const Cx pc = readAt (g.a, c);
+                            const float phIn = std::atan2 (pc.im, pc.re);
+                            const float adv = 2.0f * kPi * (float) n * hBar * ratio * (float) hop / (float) N;
+                            float theta;
+                            if (transient) theta = phIn - 2.0f * kPi * delta * tau / (float) N;
+                            else if (cont && g.hasH[(size_t) n]) theta = wrap (g.synH[(size_t) n] + adv);
+                            else
+                            {
+                                const int kc = (int) std::lround (c);
+                                while (jPrev + 1 < g.nPrev && std::abs (g.prevPeaks[(size_t) jPrev + 1].k - kc) <= std::abs (g.prevPeaks[(size_t) jPrev].k - kc)) ++jPrev;
+                                if (g.nPrev > 0 && std::abs (g.prevPeaks[(size_t) jPrev].k - kc) <= 2) theta = wrap (g.prevPeaks[(size_t) jPrev].syn + 2.0f * kPi * c * ratio * (float) hop / (float) N);
+                                else theta = phIn;
+                            }
+                            g.synH[(size_t) n] = theta; g.hasH[(size_t) n] = 1;
+                            place (lo, hi, delta, theta - phIn, c);
+                            if (np < (int) g.peaks.size()) { g.peaks[(size_t) np].k = (int) std::lround (c); g.peaks[(size_t) np].syn = theta; ++np; }
+                        }
+                        for (int n = nMax + 1; n < (int) g.hasH.size() && g.hasH[(size_t) n]; ++n) g.hasH[(size_t) n] = 0;
+                        g.nPeaks = np; g.hPrev = h; g.voicePrev = true;
+                    }
+                }
+                if (! voiced)
+                {
+                    int jPrev = 0;
+                    for (int pi = 0; pi < g.nPeaks; ++pi)
+                    {
+                        const int kp = g.peaks[(size_t) pi].k;
+                        const float wk = omegaBin * (float) kp;
+                        const float dphi = wrap (g.ang[(size_t) kp] - g.prevAng[(size_t) kp] - wk * (float) hop);
+                        const float kTrue = (wk + dphi / (float) hop) / omegaBin;            // true frequency, in bins
+                        const float delta = std::clamp (kTrue * (ratio - 1.0f), -2.0f * (float) K, 2.0f * (float) K);
+                        // match with a peak of the last frame
+                        bool matched = false; float syn = 0.0f;
+                        while (jPrev + 1 < g.nPrev && std::abs (g.prevPeaks[(size_t) jPrev + 1].k - kp) <= std::abs (g.prevPeaks[(size_t) jPrev].k - kp)) ++jPrev;
+                        if (g.nPrev > 0 && std::abs (g.prevPeaks[(size_t) jPrev].k - kp) <= 2) { matched = true; syn = g.prevPeaks[(size_t) jPrev].syn; }
+                        float theta;
+                        if (transient) theta = g.ang[(size_t) kp] - 2.0f * kPi * delta * tau / (float) N;
+                        else if (! matched) theta = g.ang[(size_t) kp];
+                        else theta = wrap (syn + kTrue * omegaBin * ratio * (float) hop);
+                        g.peaks[(size_t) pi].syn = theta;
+                        const int lo = pi == 0 ? 0 : (g.peaks[(size_t) pi - 1].k + kp + 1) / 2;
+                        const int hi = pi == g.nPeaks - 1 ? K : (kp + g.peaks[(size_t) pi + 1].k) / 2;
+                        place (lo, hi, delta, theta - g.ang[(size_t) kp], kTrue);
+                    }
+                    g.voicePrev = false;
+                }
+
+                // Body: between the partials (outside two bins round each shifted peak) the residual (the input with every
+                // partial's modelled main lobe and first sidelobes taken out) read at the stretched position, so breath and
+                // noise follow the shift; equal-power blend with what the regions left there. Hits are left alone.
+                if (cur.body > 0.0f && ! transient)
+                {
+                    const float cb = std::cos (cur.body * 0.5f * kPi), sbd = std::sin (cur.body * 0.5f * kPi);
+                    const int dEnd = std::min (K, kLim);
+                    const int sEnd = std::min (K, (int) std::ceil ((float) dEnd / ratio) + 6);
+                    for (int k = 0; k <= sEnd; ++k) { resA[(size_t) k] = sa[(size_t) k]; if (both) resB[(size_t) k] = sb[(size_t) k]; }
+                    for (int p = 0; p < nSin; ++p)
+                    {
+                        const float kt = sinK[(size_t) p];
+                        const int kp = std::clamp ((int) std::lround (kt), 0, K);
+                        const float w0 = E->lobe ((float) kp - kt);
+                        if (w0 < 0.2f) continue;
+                        const Cx a = { sa[(size_t) kp].re / w0, sa[(size_t) kp].im / w0 };
+                        const Cx b = both ? Cx { sb[(size_t) kp].re / w0, sb[(size_t) kp].im / w0 } : Cx();
+                        for (int k = std::max (0, kp - 4); k <= std::min (sEnd, kp + 4); ++k)
+                        {
+                            const float w = E->lobe ((float) k - kt);
+                            resA[(size_t) k].re -= a.re * w; resA[(size_t) k].im -= a.im * w;
+                            if (both) { resB[(size_t) k].re -= b.re * w; resB[(size_t) k].im -= b.im * w; }
+                        }
+                    }
+                    const float fg = kBodyGain;
+                    for (int d = 1; d <= dEnd; ++d)
+                    {
+                        if (tonal[(size_t) d]) continue;
+                        oa[(size_t) d].re *= cb; oa[(size_t) d].im *= cb;
+                        if (both) { ob[(size_t) d].re *= cb; ob[(size_t) d].im *= cb; }
+                        const float s = (float) d / ratio;
+                        if (s < kOwnLo || s >= kOwnHi || s > (float) sEnd - 2.0f) continue;
+                        const Cx va = readAt (resA, s);
+                        oa[(size_t) d].re += sbd * fg * va.re; oa[(size_t) d].im += sbd * fg * va.im;
+                        if (both) { const Cx vb = readAt (resB, s); ob[(size_t) d].re += sbd * fg * vb.re; ob[(size_t) d].im += sbd * fg * vb.im; }
+                    }
+                }
+
+                // remember for the next frame
+                for (int k = 0; k <= K; ++k) { g.prevAng[(size_t) k] = g.ang[(size_t) k]; g.prevMag[(size_t) k] = g.mag[(size_t) k]; }
+                std::swap (g.peaks, g.prevPeaks); g.nPrev = g.nPeaks;
+
+                // formants
+                if (cur.formantTrack && f0 > 0.0f)
+                {
+                    f0Sm = f0Sm > 0.0f ? f0Sm + 0.3f * (f0 - f0Sm) : f0;
+                    lifterQ = std::clamp ((int) std::lround (0.5 * sr / f0Sm), std::max (8, (int) (sr / 1200.0)), std::min (N / 4, (int) (sr / 160.0)));
+                }
+                else if (! cur.formantTrack) lifterQ = std::clamp ((int) (sr / 220.0), 8, N / 4);
+                if (doFormant)
+                {
+                    for (int k = 0; k <= K; ++k) g.logm[(size_t) k] = std::log (g.mag[(size_t) k] + 1.0e-6f * (float) N * 0.01f + 1.0e-9f);
+                    if (cur.formantTrack && f0Sm > 0.0f)
+                    {
+                        // the envelope rests on the harmonic peaks: a running maximum one harmonic spacing wide
+                        const int hw = std::clamp ((int) std::lround (0.5f * f0Sm / binHz), 1, 64);
+                        for (int k = 0; k <= K; ++k)
+                        {
+                            float mx = g.logm[(size_t) k];
+                            for (int j = std::max (0, k - hw); j <= std::min (K, k + hw); ++j) mx = std::max (mx, g.logm[(size_t) j]);
+                            g.env[(size_t) k] = mx;
+                        }
+                        for (int k = 0; k <= K; ++k) g.logm[(size_t) k] = g.env[(size_t) k];
+                    }
+                    trueEnvelope (g);
+                    auto env = [&] (float pos) { pos = std::clamp (pos, 0.0f, (float) K - 1.001f); const int i = (int) pos; const float f = pos - (float) i; return g.env[(size_t) i] + f * (g.env[(size_t) i + 1] - g.env[(size_t) i]); };
+                    const float lim = cur.formantTrack ? 3.45f : 2.3f;   // +-30 dB with tracking, else +-20 dB
+                    for (int k = 0; k <= K; ++k)
+                    {
+                        float gl = env ((float) k / target) - env ((float) k / ratio);
+                        gl = std::clamp (gl, -lim, lim);
+                        if (cur.formantTrack)
+                        {
+                            float& s = g.glSm[(size_t) k];
+                            s = g.glValid ? s + 0.5f * (gl - s) : gl;
+                            gl = s;
+                        }
+                        const float gn = std::exp (gl);
+                        oa[(size_t) k].re *= gn; oa[(size_t) k].im *= gn;
+                        if (both) { ob[(size_t) k].re *= gn; ob[(size_t) k].im *= gn; }
+                    }
+                    g.glValid = true;
+                }
+                else g.glValid = false;
+                // pitching down thins the low end and softens hits: Weight adds a low shelf (up to +9 dB at -12 st or more, below
+                // about 200 Hz), Punch lifts the lows of a frame that holds a hit (up to +6 dB)
+                if (ratio < 0.999f && (cur.weight > 0.0f || cur.punch > 0.0f))
+                {
+                    const float drop = std::clamp (-12.0f * std::log2 (ratio) / 12.0f, 0.0f, 2.0f);
+                    const float shelfDb = cur.weight * 9.0f * std::min (1.0f, drop);
+                    const float punchDb = transient ? cur.punch * 6.0f * std::min (1.0f, drop * 2.0f) : 0.0f;
+                    const int kHi = std::min (K, (int) (800.0f / binHz));
+                    for (int k = 1; k <= kHi; ++k)
+                    {
+                        const float f = (float) k * binHz;
+                        const float sh = std::clamp (std::log2 (400.0f / f) * 0.5f, 0.0f, 1.0f);          // 1 below 100 Hz, 0 at 400 Hz and up
+                        const float pu = std::clamp (std::log2 (800.0f / f) * 0.5f, 0.0f, 1.0f);          // 1 below 200 Hz, 0 at 800 Hz
+                        const float gn = std::pow (10.0f, (shelfDb * sh + punchDb * pu) / 20.0f);
+                        oa[(size_t) k].re *= gn; oa[(size_t) k].im *= gn;
+                        if (both) { ob[(size_t) k].re *= gn; ob[(size_t) k].im *= gn; }
+                    }
+                }
+                // above the tonality limit: the original spectrum (only the full-band STFT carries it)
+                if (full)
+                    for (int k = 0; k <= K; ++k)
+                    {
+                        const float w = k >= kLim ? 0.0f : k <= kLim - fade ? 1.0f : (float) (kLim - k) / (float) fade;
+                        if (w >= 1.0f) continue;
+                        oa[(size_t) k] = { oa[(size_t) k].re * w + sa[(size_t) k].re * (1.0f - w), oa[(size_t) k].im * w + sa[(size_t) k].im * (1.0f - w) };
+                        if (both) ob[(size_t) k] = { ob[(size_t) k].re * w + sb[(size_t) k].re * (1.0f - w), ob[(size_t) k].im * w + sb[(size_t) k].im * (1.0f - w) };
+                    }
+                else
+                    for (int k = kLim; k <= K; ++k) { oa[(size_t) k] = Cx(); if (both) ob[(size_t) k] = Cx(); }
+            }
+        };
+
+        //==============================================================================
+        // PSOLA: analysis marks one tracked period apart (while voiced); a grain for every synthesis mark,
+        // period / ratio apart, cut at the nearest analysis mark. Unvoiced: grains at their own place (the input).
+        struct Mark { double t = 0.0; float P = 0.0f; };
+
+        void psola()
+        {
+            const double now = (double) wp - 1.0;
+            const int pMax = trk.maxPeriod();
+            const int pu = std::max (64, pMax / 2);
+            // analysis marks up to where the tracker has spoken
+            const double ready = now - (double) trk.lag();
+            while (markNext <= ready)
+            {
+                float P = 0.0f; bool v = false; trk.at (markNext, P, v);
+                if (v && P > 8.0f)
+                {
+                    // pitch-synchronous: the mark sits on the low-passed waveform's peak (within a sixth of a period of
+                    // one period on from the last mark; anywhere in the period for the first mark of a voiced stretch)
+                    const double span = chainOn ? P / 6.0 : P / 2.0;
+                    const int64_t a = (int64_t) std::ceil (markNext - span), b = (int64_t) std::floor (markNext + span);
+                    int64_t bt = (int64_t) std::lround (markNext); float bv = -1.0e30f;
+                    for (int64_t t = a; t <= b; ++t) { const float x = trk.lowpassed (t); if (x > bv) { bv = x; bt = t; } }
+                    marks[(size_t) (nMarks % kMarks)] = { (double) bt, P }; ++nMarks;
+                    markNext = (double) bt + P; chainOn = true;
+                }
+                else { markNext += 32.0; chainOn = false; }
+            }
+            const double tOut = (double) ((int64_t) wp - 1 - (int64_t) L);
+            if (synNext < tOut) synNext = tOut + pMax;   // after a reset
+            const bool ident = std::fabs (ratioSm - 1.0f) < 1.0e-4f && std::fabs (formantSm - 1.0f) < 1.0e-4f;
+            while (synNext <= tOut + (double) pMax)
+            {
+                const double ts = synNext;
+                float P = 0.0f; bool v = false; trk.at (ts, P, v);
+                const Mark* best = nullptr;
+                if (v && ! ident && nMarks > 0)
+                {
+                    if (markScan < nMarks - kMarks + 1) markScan = std::max<int64_t> (0, nMarks - kMarks + 1);
+                    while (markScan + 1 < nMarks && marks[(size_t) ((markScan + 1) % kMarks)].t <= ts) ++markScan;
+                    const Mark& a = marks[(size_t) (markScan % kMarks)];
+                    best = &a;
+                    if (markScan + 1 < nMarks) { const Mark& b = marks[(size_t) ((markScan + 1) % kMarks)]; if (std::fabs (b.t - ts) < std::fabs (a.t - ts)) best = &b; }
+                    if (std::fabs (best->t - ts) > best->P) best = nullptr;
+                }
+                if (best != nullptr)
+                {
+                    const float ratio = ratioSm;
+                    const float r = std::clamp (cur.formantLock ? formantSm : ratio * formantSm, 0.25f, 4.0f);
+                    const float Pa = std::min (best->P, (float) pMax);
+                    const float lh = Pa / std::max (r, 1.0f);
+                    const float gain = 1.0f / std::sqrt (ratio / std::max (r, 1.0f));
+                    grain (ts, best->t, lh, r, gain);
+                    synNext += std::max (8.0f, Pa / ratio);
+                    shiftUntil = std::max (shiftUntil, (int64_t) std::ceil (ts + lh) + 2);
+                }
+                else
+                {
+                    grain (ts, ts, (float) pu, 1.0f, 1.0f);
+                    synNext += pu;
+                    if (! ident) shiftUntil = std::max (shiftUntil, (int64_t) std::ceil (ts + pu) + 2);
+                }
+            }
+        }
+
+        // a Hann grain of half-length lh centred at output time ts, read from input time ta at rate r
+        void grain (double ts, double ta, float lh, float r, float gain)
+        {
+            const size_t m = (size_t) kRing - 1;
+            const int64_t j0 = (int64_t) std::ceil (ts - lh), j1 = (int64_t) std::floor (ts + lh);
+            const float* r0 = ring[0].data(); const float* r1 = ring[1].data();
+            for (int64_t j = j0; j <= j1; ++j)
+            {
+                const double u = ((double) j - ts) / lh;
+                if (u <= -1.0 || u >= 1.0) continue;
+                const float w = gain * (0.5f + 0.5f * std::cos (kPi * (float) u));
+                const double pos = ta + r * ((double) j - ts);
+                const double fp = std::floor (pos);
+                const int64_t i = (int64_t) fp;
+                const float f = (float) (pos - fp);
+                float a, b;
+                if (f < 1.0e-6f) { a = r0[(size_t) i & m]; b = r1[(size_t) i & m]; }
+                else
+                {
+                    float wt[4]; weights (f, wt);
+                    a = b = 0.0f;
+                    for (int t = 0; t < 4; ++t) { const size_t q = (size_t) (i - 1 + t) & m; a += wt[t] * r0[q]; b += wt[t] * r1[q]; }
+                }
+                pacc[0][(size_t) j & m] += w * a;
+                pacc[1][(size_t) j & m] += w * b;
+            }
         }
 
         double sr = 48000.0;
-        int N = 2048, ov = 4, hop = 512, K = 1024, lifterQ = 218;
-        float norm = 1.0f;
+        int L = 2048, nCores = 1, psCounter = 0;
         Params cur;
         float ratioT = 1.0f, ratioSm = 1.0f, formantT = 1.0f, formantSm = 1.0f, mixSm = 1.0f, transientView = 0.0f;
-        size_t wp = 0; int counter = 0;
-        std::vector<float> ring[2], dry[2], acc[2], win, cepT;
-        std::vector<Cx> z, xl, xr, yl, yr, cep, tw;
-        std::vector<int> rev;
-        Group grp[2];
+        uint64_t wp = 0;
+        int64_t shiftUntil = 0;
+        std::vector<float> ring[2], pacc[2], cepT;
+        std::vector<Cx> cep;
+        Core core[2];
+        detail::Tracker trk;
+        std::vector<Mark> marks;
+        int64_t nMarks = 0, markScan = 0;
+        double markNext = 0.0, synNext = 0.0;
+        bool chainOn = false;
+        static constexpr int kScal = 64, kLobeRes = 64, kLobeN = 6 * 64;
+        static constexpr float kBodyGain = 1.5f;   // set on a synthetic voice with noise at -30 dB (valleys within 2.5 dB of the input)
+        float scal[kScal + 1] {}, lobeT[kLobeN + 1] {};
     };
 }

@@ -20,7 +20,8 @@ namespace aet
             float in = 0, out = 0;           // levels, 0..1
             float ratio = 1;                 // pitch ratio now (smoothed)
             float transient = 0;
-            int latencyMs10 = 0, quality = 1;
+            int latencyMs10 = 0, quality = 1, mode = 0;
+            float voiceHz = 0;               // the tracked pitch (Voice, PSOLA, Formant Tracking), 0 when unvoiced
         };
 
         void prepare (double sampleRate)
@@ -69,6 +70,8 @@ namespace aet
             v.transient = eng.transientAmount();
             v.latencyMs10 = (int) std::lround (1.0e4 * eng.latency() / sr);
             v.quality = (int) std::lround (prm[pQuality]);
+            v.mode = (int) std::lround (prm[pMode]);
+            v.voiceHz = eng.voiceHz();
         }
 
     private:
@@ -79,6 +82,9 @@ namespace aet
             p.formantLock = prm[pLock] > 0.5f; p.tonalityHz = prm[pTonal];
             p.transient = prm[pTrans] * 0.01f; p.link = prm[pLink] > 0.5f;
             p.mix = prm[pMix] * 0.01f; p.quality = (int) std::lround (prm[pQuality]);
+            p.weight = prm[pWeight] * 0.01f; p.punch = prm[pPunch] * 0.01f;      // (1.1.0 never passed these on)
+            p.mode = (int) std::lround (prm[pMode]); p.body = prm[pBody] * 0.01f;
+            p.formantTrack = prm[pFTrack] > 0.5f; p.lowDetail = prm[pLowDetail] > 0.5f;
             eng.set (p);
             outGainT = sk::dbToLin (prm[pOutput]);
         }

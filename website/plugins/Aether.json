@@ -8,10 +8,10 @@
   ],
   [
    "3",
-   "quality modes"
+   "engine modes"
   ],
   [
-   "18",
+   "23",
    "presets"
   ],
   [
@@ -115,6 +115,26 @@
       "Delay of 21 / 43 / 85 ms. Ultra also keeps low, close chords apart."
      ],
      [
+      "Mode",
+      "Spectral / Voice / PSOLA",
+      "Spectral for anything. Voice locks the harmonics of a single voice together (anything else is handled as Spectral). PSOLA cuts a single voice into grains at each period: the most natural for speech with Keep Formants, 33 ms at any Quality."
+     ],
+     [
+      "Body",
+      "0–100 %",
+      "Fills the gaps that pitching up leaves between the harmonics with the sound's own breath and noise. 0 is off."
+     ],
+     [
+      "Formant Tracking",
+      "off / on",
+      "The formant measurement follows the voice's pitch, so a high voice keeps an even tone with Keep Formants, and the formants can move further."
+     ],
+     [
+      "Low Detail",
+      "off / on",
+      "A second, longer analysis below 1 kHz: bass notes and low, close chords stay apart. Doubles the delay."
+     ],
+     [
       "Mix, Output",
       "",
       "Dry (delayed to line up) against shifted; output level."
@@ -128,8 +148,9 @@
     "**Voice Up / Down (Natural)**, **Gender Up / Down**: Keep Formants on, Live quality, for a voice that stays human.",
     "**Ogre**, **Imp**: big formant moves for creatures.",
     "**Octave Down**, **Giant**: Weight and Punch set higher.",
+    "**Voice Up (Locked)**, **Voice Down (Grains)**, **Singer Up (Grains)**: the Voice and PSOLA modes for a single voice. **Bass Octave Down**: Low Detail for bass. **Airy Fifth Up**: Body keeps the breath.",
     "**Fifth Harmony**, **Wide Detune**: Mix at about half, for a harmony or a thick double.",
-    "For low, close chords choose **Ultra**: partials closer than about two bins merge at the shorter settings.",
+    "For low, close chords choose **Ultra** or turn on **Low Detail**: partials closer than about two bins merge at the shorter settings.",
     "Keep Formants is for voices. On music or a pure tone it can thin the sound, so leave it off."
    ],
    "note": "Aether reports its delay to your host, which lines the tracks up."
@@ -154,12 +175,13 @@
    "Pick a preset, or drag the dial up or down to set the pitch.",
    "Pick a Quality: Live (21 ms), Balanced (43 ms) or Ultra (85 ms).",
    "Switch Keep Formants on for voices.",
+   "For a single voice try Mode Voice or PSOLA; raise Body when pitching up.",
    "When pitching down, raise Weight and Punch for low end and impact."
   ],
   "notes": [
    "The delay of the Quality setting is reported to the host.",
    "0 st and 0 formant is the input, delayed.",
-   "Low, close chords are cleanest at Ultra."
+   "Low, close chords are cleanest at Ultra or with Low Detail."
   ]
  }
 }
