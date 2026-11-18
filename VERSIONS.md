@@ -61,10 +61,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.1.2 |
 | | | Coven | 1.4.2 |
 | | | Masquerade | 1.4.3 |
-| | | Aether | 1.4.2 |
+| | | Aether | 1.5.0 |
 | | | Reaver | 1.5.0 |
 | | | Revenant | 1.5.2 |
-| | | Slumber | 0.7.1 |
+| | | Slumber | 0.8.0 |
 | | | Canopy | 1.1.0 |
 | | | Leyline | 1.2.1 |
 | | | Hallmark | 1.1.0 |
@@ -74,6 +74,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Shroom | 1.1.0 |
 | | | Visage | 1.0.0 |
 | | | Augur | 1.0.0 |
+| | | Puppeteer | 1.0.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.0 | | |
@@ -84,6 +85,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
+
+### Puppeteer 1.0.0 and the Summoner Link; Slumber 0.8.0 and Aether 1.5.0 linked (2026-11-18; engines and the link tested offline on synthetic input, editors not compiled (no JUCE here), not auditioned)
+- **Puppeteer 1.0.0** (new, group `alternative`, free, Grand Hand; docs in `docs/PUPPETEER.md`): modulates the parameters of the other linked plugins on any track. 25 sources: 8 macros, 4 LFOs (8 shapes, sync with triplets, dotted, quintuplets and septuplets, phase, polarity), 2 step sequencers (16 steps, length, glide, sync), a follower and a hit envelope on its own input, 2 randoms (Sample & Hold, Smooth Drift, New Each Hit, New Each Play; seeded), chaos (Lorenz, Rossler, Logistic), 2 math sources (12 operations) and 4 Listen sources (a linked plugin's levels or its own signals). Threads (source, plugin, parameter, amount, phase per thread) are made with LINK (click, then move a control in any linked plugin) or ADD..., and saved with the project. Its audio passes through untouched.
+- **Kit: the Summoner Link** (opt-in, Traits `kLink = true`; `SkLink.h` plain C++, `SkLinkHost.h` JUCE): a memory-mapped file shared by every plugin binary (and plugins a host runs in other processes). A linked plugin's engine gets the host's values plus Puppeteer's offsets every 32 samples while a thread moves it; host automation is never changed. Synced LFOs and steps are worked out in each plugin from its own transport (no lag); the other sources follow within a block. Rite dials (`Node`) and rows (`Row`) of a linked plugin show the offset (a ring, a line); other plugins draw and sound as before (no other bumps).
+- **Slumber 0.8.0, Aether 1.5.0:** linked (any parameter can be threaded); they publish two signals for Listen (Slumber: Echo Level, Fog Level; Aether: Voice Pitch, Transient). Sound unchanged without Puppeteer.
+- `t_puppeteer.cpp` (Puppeteer and the real Slumber and Aether engines on one bus): a synced LFO in the target matches the transport within 1e-5, a free LFO follows the Puppeteer's phase with its per-thread offset, macros scale by amount, choices step, values stay in range, no NaN, every source moves in -1..1, seeds repeat, a Lock restart repeats, a stale Puppeteer is ignored, modulation costs about 5-10 % CPU in Slumber and Aether. Synthetic only: it cannot show timing between real DAW threads.
 
 ### Gear windows open in the right place (all wide Hand plugins, patch bumps); Farcall 2.6.0 loses its sound section (2026-11-18; editors not compiled (no JUCE here))
 - Since the plate's widgets became children of the map, the call-out windows (the gear, SOUNDS) were given the gear's map-local rectangle but placed against the editor, so they opened at the wrong spot, needed several clicks and overlapped the cards. They now use `getLocalArea (button, button->getLocalBounds())`. Slumber, Coven, Exorcist, Masquerade, Vessel, Herald, Siegecraft, Beastiary, Legion, Harbinger, Liturgy, Castbound, Portal, Gauntlet and Lich +0.0.1.

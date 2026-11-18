@@ -83,6 +83,7 @@ jobs:
           - Canopy
           - Augur
           - Leviathan
+          - Puppeteer
           - Conjure
     uses: ./.github/workflows/build-plugin.yml
     with:

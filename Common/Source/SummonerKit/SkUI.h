@@ -804,8 +804,9 @@ namespace sk::ui
     {
     public:
         Row (SkProcessorBase& p, int paramIndex, const juce::String& labelText)
-            : info (p.info (paramIndex)), label (labelText.isEmpty() ? juce::String (info.name) : labelText)
+            : info (p.info (paramIndex)), label (labelText.isEmpty() ? juce::String (info.name) : labelText), linkProc (p), linkIndex (paramIndex)
         {
+            if (p.linkOn()) linkRing.start (*this);   // Summoner Link: a line under the slider shows how far Puppeteer moves it
             setTooltip (p.paramHelp (paramIndex));
             slider.setTooltip (getTooltip());
             slider.setSliderStyle (juce::Slider::LinearHorizontal);
@@ -885,14 +886,43 @@ namespace sk::ui
             }
         }
 
+        // Summoner Link (only on a linked plugin): Puppeteer's offset as a bright line along the foot of the slider
+        void paintOverChildren (juce::Graphics& g) override
+        {
+            if (linkOff == 0.0f) return;
+            const auto sb = slider.getBounds();
+            const double p0 = slider.valueToProportionOfLength (slider.getValue());
+            const double p1 = juce::jlimit (0.0, 1.0, p0 + (double) linkOff);
+            const float x0 = (float) sb.getX() + (float) slider.getPositionOfValue (slider.proportionOfLengthToValue (p0));
+            const float x1 = (float) sb.getX() + (float) slider.getPositionOfValue (slider.proportionOfLengthToValue (p1));
+            const float y = (float) sb.getBottom() - 2.0f;
+            g.setColour (skc::brass.brighter (0.4f).withAlpha (0.9f));
+            g.drawLine (juce::jmin (x0, x1), y, juce::jmax (x0, x1), y, 2.0f);
+            g.fillEllipse (x1 - 2.0f, y - 2.0f, 4.0f, 4.0f);
+        }
+
         juce::Slider slider;
 
     private:
+        struct LinkRing : juce::Timer
+        {
+            Row* r = nullptr;
+            void start (Row& row) { r = &row; startTimerHz (30); }
+            void timerCallback() override
+            {
+                const float o = r->linkProc.linkOffset (r->linkIndex);
+                if (std::abs (o - r->linkOff) > 0.002f || (o == 0.0f) != (r->linkOff == 0.0f)) { r->linkOff = o; r->repaint(); }
+            }
+        };
         static constexpr int labelW = 100, valueW = 58;
         const ParamInfo& info;
         juce::String label, note;
         bool dimmed = false, stacked = false;
         std::unique_ptr<juce::SliderParameterAttachment> attachment;
+        SkProcessorBase& linkProc;
+        int linkIndex = 0;
+        float linkOff = 0.0f;
+        LinkRing linkRing;
     };
 
     //==========================================================================

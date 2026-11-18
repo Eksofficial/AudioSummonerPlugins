@@ -76,3 +76,6 @@ A black card with a worn red border and corner marks, one red picture in stipple
 - Scope: if the drawer grows, it becomes a synth. Rule: anything not on the job line goes out.
 - Overlap: Revenant (reverse swell), Farcall (delay-like). This one is a held, evolving bed, not a swell or a repeat.
 - Decided: effect only.
+
+## Summoner Link (2026-11-18)
+Linked to Puppeteer (`docs/PUPPETEER.md`): any parameter can be threaded to its sources; the knobs show the offset. It publishes two signals for Puppeteer's Listen (Echo Level, Fog Level), beside its input and output levels. Without a Puppeteer it sounds and looks as before.

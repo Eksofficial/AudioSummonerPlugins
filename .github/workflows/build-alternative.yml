@@ -52,6 +52,10 @@ on:
         description: 'Augur'
         type: boolean
         default: false
+      puppeteer:
+        description: 'Puppeteer'
+        type: boolean
+        default: false
       leviathan:
         description: 'Leviathan'
         type: boolean
@@ -151,6 +155,14 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Augur
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  puppeteer:
+    if: ${{ inputs.puppeteer }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Puppeteer
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

@@ -10,6 +10,7 @@ struct SlumberTraits
     static constexpr int kNumParams = slm::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::slumber;
     static constexpr bool hasMemory = false;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = -1;
     static const sk::ParamInfo* params() { return slm::kParams; }
     static const std::vector<sk::Preset>& presets() { return slm::presets(); }

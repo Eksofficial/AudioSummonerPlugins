@@ -48,6 +48,11 @@
 // it and holds it for the block; UI events wait while it is held). loadExtra()
 // stages the state (false: an earlier one is still staged, retried shortly) and
 // the engine takes it in at its next setParams().
+// Optional: Traits `static constexpr bool kLink = true;` joins the Summoner Link (SkLink.h): Puppeteer can
+// modulate the plugin's parameters (the engine gets the modulated values, every 32 samples while a route
+// moves it; the host's values are never changed). Optional Dsp `static const char* linkSignalName (int k)`
+// and `float linkSignal (int k) const` (k = 0, 1; null name = none) publish two signals of the engine's own
+// beside the input and output levels.
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
@@ -58,6 +63,7 @@
 #include <vector>
 #include "SkParams.h"
 #include "SkText.h"
+#include "SkLinkHost.h"
 #include "SkSpatial.h"
 #include "SkLicense.h"
 #include <algorithm>
@@ -151,6 +157,11 @@ namespace sk
             return false;
         }
 
+        // Summoner Link: how far Puppeteer moves a parameter now (normalised, signed; 0 when not linked) for the
+        // knobs' rings, and whether this plugin is linked at all (opt-in, Traits kLink)
+        virtual float linkOffset (int index) const { juce::ignoreUnused (index); return 0.0f; }
+        virtual bool linkOn() const { return false; }
+
         int   getEnvFrameCount() const { return envCount.load (std::memory_order_acquire); }
         float getInputEnv (int frame) const  { return inEnv[(size_t) (frame & (envFrames - 1))].load (std::memory_order_relaxed); }
         float getOutputEnv (int frame) const { return outEnv[(size_t) (frame & (envFrames - 1))].load (std::memory_order_relaxed); }
@@ -242,6 +253,13 @@ namespace sk
     template <class D>
     struct HasSidechain<D, std::void_t<decltype (std::declval<D&>().sidechain ((const double*) nullptr, 0))>> : std::true_type {};
 
+    // Summoner Link (opt-in: Traits kLink = true; see SkLink.h)
+    template <class X, class = void> struct HasLink : std::false_type {};
+    template <class X> struct HasLink<X, std::void_t<decltype (X::kLink)>> : std::bool_constant<X::kLink> {};
+    template <class D, class = void> struct HasLinkSignals : std::false_type {};
+    template <class D>
+    struct HasLinkSignals<D, std::void_t<decltype (D::linkSignalName (0)), decltype (float (std::declval<const D&>().linkSignal (0)))>> : std::true_type {};
+
     template <class X> bool licensedFor()
     {
         if constexpr (HasProduct<X>::value) return sk::lic::isLicensed (X::product);
@@ -272,6 +290,15 @@ namespace sk
             for (auto& e : inEnv)  e.store (0.0f);
             for (auto& e : outEnv) e.store (0.0f);
             seed = (unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u;
+            if constexpr (HasLink<T>::value)
+            {
+                static const char* sigNames[2] = { nullptr, nullptr };
+                int nSig = 0;
+                if constexpr (HasLinkSignals<Dsp>::value)
+                    for (int k = 0; k < 2; ++k)
+                        if (const char* nm = Dsp::linkSignalName (k)) sigNames[nSig++] = nm;
+                linkSide = std::make_unique<sk::link::LinkSide> (*this, apvts, T::name(), T::params(), N, sigNames, nSig);
+            }
         }
 
         ~SkProcessor() override
@@ -476,7 +503,16 @@ namespace sk
 
             float v[N];
             for (int i = 0; i < N; ++i) v[i] = raw[(size_t) i]->load();
-            dsp.setParams (v);
+            // Summoner Link: a modulated plugin's engine gets the host's values plus Puppeteer's offsets
+            [[maybe_unused]] float vMod[N > 0 ? N : 1];
+            [[maybe_unused]] bool linked = false;
+            if constexpr (HasLink<T>::value)
+                if (linkSide != nullptr)
+                {
+                    linked = linkSide->target.beginBlock (currentSr, playing, bpm, ppq);
+                    if (linked) linkSide->target.modulate (v, vMod, 0);
+                }
+            dsp.setParams (linked ? vMod : v);
             if constexpr (HasExtra<Dsp>::value)
             {
                 // setParams() takes in a state staged by loadExtra(): from now on saveExtra() says it
@@ -532,8 +568,15 @@ namespace sk
             [[maybe_unused]] auto midiIt = midi.begin();
             [[maybe_unused]] const auto midiEnd = midi.end();
 
+            [[maybe_unused]] float linkPkIn = 0.0f, linkPkOut = 0.0f;
             for (int i = 0; i < n; ++i)
             {
+                if constexpr (HasLink<T>::value)
+                    if (linked && i > 0 && (i % sk::link::kSub) == 0)
+                    {
+                        linkSide->target.modulate (v, vMod, i);
+                        dsp.setParams (vMod);
+                    }
                 if constexpr (IsInstrument<T>::value && HasMidi<Dsp>::value)
                 {
                     // MIDI reaches the engine at the sample it falls on
@@ -597,6 +640,7 @@ namespace sk
 
                 hopIn  = juce::jmax (hopIn, pkIn);
                 hopOut = juce::jmax (hopOut, pkOut);
+                if constexpr (HasLink<T>::value) { linkPkIn = juce::jmax (linkPkIn, pkIn); linkPkOut = juce::jmax (linkPkOut, pkOut); }
                 if (++hopPos >= hop)
                 {
                     const int f = envCount.load (std::memory_order_relaxed);
@@ -607,6 +651,20 @@ namespace sk
                     hopIn = hopOut = 0.0f;
                 }
             }
+
+            if constexpr (HasLink<T>::value)
+                if (linkSide != nullptr)
+                {
+                    if (linked) linkSide->target.endBlock (n);
+                    // levels for Puppeteer's Listen: -60 dBFS = 0, 0 dBFS = 1, falling 60 dB a second
+                    const float fall = (float) n / (float) currentSr;
+                    auto lvl = [] (float pk) { return juce::jlimit (0.0f, 1.0f, (juce::Decibels::gainToDecibels (pk, -100.0f) + 60.0f) / 60.0f); };
+                    linkLvlIn = juce::jmax (lvl (linkPkIn), linkLvlIn - fall);
+                    linkLvlOut = juce::jmax (lvl (linkPkOut), linkLvlOut - fall);
+                    float sig[2] = { 0.0f, 0.0f };
+                    if constexpr (HasLinkSignals<Dsp>::value) { sig[0] = dsp.linkSignal (0); sig[1] = dsp.linkSignal (1); }
+                    linkSide->target.publish (linkLvlIn, linkLvlOut, sig);
+                }
 
             if (memLocked) memoryLock.exit();
 
@@ -632,6 +690,19 @@ namespace sk
         // Opt-in, read only: the engine itself, for an editor that reads something the engine hands over on
         // the message thread (Coven's captured bounce). Only call members that are safe against the audio thread.
         const Dsp& engineForUi() const { return dsp; }
+
+        // Summoner Link
+        float linkOffset (int index) const override
+        {
+            if constexpr (HasLink<T>::value) return linkSide != nullptr ? linkSide->target.offsetOf (index) : 0.0f;
+            else { juce::ignoreUnused (index); return 0.0f; }
+        }
+        bool linkOn() const override { return HasLink<T>::value && linkSide != nullptr; }
+        void updateTrackProperties (const TrackProperties& props) override
+        {
+            if constexpr (HasLink<T>::value) { if (linkSide != nullptr) linkSide->setTrack (props); }
+            else juce::ignoreUnused (props);
+        }
 
         //======================================================================
         juce::AudioProcessorEditor* createEditor() override { return T::createEditor (*this); }
@@ -983,6 +1054,9 @@ namespace sk
 
     private:
         sk::lic::Nag nag;
+        // Summoner Link (only made with Traits kLink; declared after apvts, so it goes first)
+        std::unique_ptr<sk::link::LinkSide> linkSide;
+        float linkLvlIn = 0.0f, linkLvlOut = 0.0f;
         static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         {
             juce::AudioProcessorValueTreeState::ParameterLayout layout;

@@ -141,6 +141,10 @@ namespace slm
             derive();
         }
 
+        // Summoner Link (Puppeteer can listen to these): 0 = the echo's level, 1 = the fog's
+        static const char* linkSignalName (int k) { return k == 0 ? "Echo Level" : (k == 1 ? "Fog Level" : nullptr); }
+        float linkSignal (int k) const { return (float) std::min (1.0, k == 0 ? viewEcho : viewFog); }
+
         void fillView (View& v) const
         {
             v.inLevel = (float) std::min (1.0, viewIn);  v.outLevel = (float) std::min (1.0, viewOut);

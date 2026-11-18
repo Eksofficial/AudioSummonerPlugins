@@ -62,6 +62,18 @@ namespace aet
             outLvl = std::max (outLvl * 0.9997, std::abs (yl) + std::abs (yr));
         }
 
+        // Summoner Link (Puppeteer can listen to these): 0 = the tracked pitch (50 Hz .. 1 kHz, 0 when unvoiced), 1 = the transient
+        static const char* linkSignalName (int k) { return k == 0 ? "Voice Pitch" : (k == 1 ? "Transient" : nullptr); }
+        float linkSignal (int k) const
+        {
+            if (k == 0)
+            {
+                const double hz = eng.voiceHz();
+                return hz > 50.0 ? (float) std::min (1.0, std::log2 (hz / 50.0) / std::log2 (20.0)) : 0.0f;
+            }
+            return (float) std::min (1.0, std::max (0.0, (double) eng.transientAmount()));
+        }
+
         void fillView (View& v) const
         {
             v.in = (float) std::min (1.0, inLvl * 1.5);

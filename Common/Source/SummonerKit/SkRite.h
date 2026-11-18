@@ -103,8 +103,9 @@ namespace sk::rite
     {
     public:
         Node (SkProcessorBase& p, int param, juce::String label)
-            : info (p.info (param)), name (label.isEmpty() ? juce::String (p.info (param).name) : std::move (label))
+            : info (p.info (param)), name (label.isEmpty() ? juce::String (p.info (param).name) : std::move (label)), proc (p), index (param)
         {
+            if (p.linkOn()) ring.start (*this);   // Summoner Link: a ring shows how far Puppeteer moves the dial
             setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
             setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
             setMouseDragSensitivity (190);
@@ -162,6 +163,17 @@ namespace sk::rite
                 g.fillEllipse (tip.x - 2.6f, tip.y - 2.6f, 5.2f, 5.2f);
             }
 
+            // Summoner Link (only on a linked plugin): Puppeteer's offset as a thin outer arc from the setting
+            if (ringOff != 0.0f)
+            {
+                const float a0 = from + (to - from) * norm;
+                const float a1 = from + (to - from) * juce::jlimit (0.0f, 1.0f, norm + ringOff);
+                arc (g, c, R + 4.0f, juce::jmin (a0, a1), juce::jmax (a0, a1), P.accent2.withAlpha (0.85f), 2.0f);
+                const auto mt = onCircle (c, R + 4.0f, a1);
+                g.setColour (P.ink);
+                g.fillEllipse (mt.x - 2.0f, mt.y - 2.0f, 4.0f, 4.0f);
+            }
+
             // the value, in the middle
             g.setColour (hot ? P.ink : P.accent2.withAlpha (0.9f));
             const auto txt = valueFn ? valueFn (getValue()) : skc::formatValue (info, getValue());
@@ -182,9 +194,23 @@ namespace sk::rite
         }
 
     private:
+        struct Ring : juce::Timer
+        {
+            Node* n = nullptr;
+            void start (Node& node) { n = &node; startTimerHz (30); }
+            void timerCallback() override
+            {
+                const float o = n->proc.linkOffset (n->index);
+                if (std::abs (o - n->ringOff) > 0.002f || (o == 0.0f) != (n->ringOff == 0.0f)) { n->ringOff = o; n->repaint(); }
+            }
+        };
         const ParamInfo& info;
         juce::String name;
         std::unique_ptr<juce::SliderParameterAttachment> attachment;
+        SkProcessorBase& proc;
+        int index = 0;
+        float ringOff = 0.0f;
+        Ring ring;
     };
 
     //==========================================================================

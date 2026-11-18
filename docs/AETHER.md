@@ -37,3 +37,6 @@ Samples at 48 kHz; 88.2 kHz and up double the frame sizes (same milliseconds); P
 - Keep Formants on a pure tone or a chord attenuates it (the input envelope there is low): use it for voices; leave it off for music.
 - Fixed in 1.2.0: the kit wrapper never passed Weight and Punch to the engine (1.1.0 pitched down without them).
 - Tests: `plugins/alternative/Aether/tests/` (`t_aether.cpp` checks, `t_quality.cpp` metrics and before/after, `-DOLD_API` against a 1.1.0 engine copy, `t_presets.cpp`). All synthetic: none of them can say a real voice sounds better.
+
+## Summoner Link (2026-11-18)
+Linked to Puppeteer (`docs/PUPPETEER.md`): any parameter can be threaded to its sources; the knobs show the offset. It publishes two signals for Puppeteer's Listen (Voice Pitch, Transient), beside its input and output levels. Without a Puppeteer it sounds and looks as before.
