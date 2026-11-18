@@ -74,7 +74,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Shroom | 1.1.0 |
 | | | Visage | 1.0.0 |
 | | | Augur | 1.0.0 |
-| | | Puppeteer | 1.0.0 |
+| | | Puppeteer | 1.0.1 |
 | | | Whorl | 1.0.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
@@ -86,6 +86,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
+
+### Puppeteer 1.0.1 (2026-11-18; editor not compiled)
+- The threads on the plate start at the source grid's right edge, in a 68 px gap before the plugin rows (the grid is 300 wide, the list moved right); before, they began under the last column of chips. Found on a mockup, not a build.
 
 ### Puppeteer 1.0.0 and the Summoner Link; Slumber 0.8.0 and Aether 1.5.0 linked (2026-11-18; engines and the link tested offline on synthetic input, editors not compiled (no JUCE here), not auditioned)
 - **Puppeteer 1.0.0** (new, group `alternative`, free, Grand Hand; docs in `docs/PUPPETEER.md`): modulates the parameters of the other linked plugins on any track. 25 sources: 8 macros, 4 LFOs (8 shapes, sync with triplets, dotted, quintuplets and septuplets, phase, polarity), 2 step sequencers (16 steps, length, glide, sync), a follower and a hit envelope on its own input, 2 randoms (Sample & Hold, Smooth Drift, New Each Hit, New Each Play; seeded), chaos (Lorenz, Rossler, Logistic), 2 math sources (12 operations) and 4 Listen sources (a linked plugin's levels or its own signals). Threads (source, plugin, parameter, amount, phase per thread) are made with LINK (click, then move a control in any linked plugin) or ADD..., and saved with the project. Its audio passes through untouched.

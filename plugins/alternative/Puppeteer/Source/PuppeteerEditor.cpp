@@ -259,7 +259,7 @@ namespace pptui
     public:
         explicit LinkedPanel (PuppeteerProcessor& p) : proc (p) {}
         static constexpr int kHead = 24, kRowH = 28;
-        float sourceY = 96.0f;   // where the chosen chip stands (this panel's coordinates): the threads start there
+        float sourceX = 0.0f, sourceY = 96.0f;   // the grid's right edge and the chosen chip's height (this panel's coordinates): the threads start there
 
         void paint (juce::Graphics& g) override
         {
@@ -309,7 +309,7 @@ namespace pptui
                 {
                     // a gold thread from the chosen source, a bead running along it with the source's value
                     juce::Path p;
-                    const juce::Point<float> a (0.0f, sourceY), b (r.getX(), r.getCentreY());
+                    const juce::Point<float> a (sourceX, sourceY), b (r.getX(), r.getCentreY());
                     p.startNewSubPath (a);
                     p.cubicTo (a.x + 30.0f, a.y, b.x - 30.0f, b.y, b.x, b.y);
                     g.setColour (gold().withAlpha (0.35f + 0.5f * amt));
@@ -938,8 +938,8 @@ PuppeteerEditor::PuppeteerEditor (PuppeteerProcessor& p)
     shared->select = [this] (int s) { select (s); };
 
     setMap (map);
-    grid  = plate (std::make_unique<pptui::SourceGrid> (typed), { 12, 10, 330, 192 });
-    panel = plate (std::make_unique<pptui::LinkedPanel> (typed), { 290, 10, 528, 192 });
+    grid  = plate (std::make_unique<pptui::SourceGrid> (typed), { 12, 10, 300, 192 });
+    panel = plate (std::make_unique<pptui::LinkedPanel> (typed), { 312, 10, 506, 192 });   // its rows start 68 px in: the threads run in the gap
     grid->toFront (false);
     {
         auto* gr = plate (std::make_unique<Gear>(), { 826, 14, 22, 22 });
@@ -1034,6 +1034,7 @@ void PuppeteerEditor::select (int s)
     if (panel != nullptr && grid != nullptr)
     {
         const auto r = grid->chip (sel);
+        panel->sourceX = (float) (grid->getRight() - panel->getX());   // the grid's right edge, at the chosen chip's row
         panel->sourceY = (float) (grid->getY() - panel->getY()) + r.getCentreY();
         panel->repaint();
     }
