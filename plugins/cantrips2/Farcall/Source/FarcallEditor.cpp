@@ -1,4 +1,5 @@
 #include "FarcallEditor.h"
+#include "SkCard.h"
 #include <algorithm>
 #include <cmath>
 
@@ -358,10 +359,11 @@ FarcallMap::FarcallMap (FarcallProcessor& p)
 void FarcallMap::resized()
 {
     MapBase::resized();
-    playButton.setBounds (332, 90, 90, 24);
-    loadButton.setBounds (427, 90, 90, 24);
-    forgetButton.setBounds (522, 90, 94, 24);
-    chip.setBounds (332, 120, 284, 26);
+    // the middle of the plate: x 356 to 608, clear of the option lists either side (they are wider than they look at the larger text size)
+    playButton.setBounds (356, 90, 80, 24);
+    loadButton.setBounds (440, 90, 80, 24);
+    forgetButton.setBounds (524, 90, 84, 24);
+    chip.setBounds (356, 120, 252, 26);
 }
 
 void FarcallMap::browse()
@@ -456,6 +458,11 @@ void FarcallMap::drawBloom (juce::Graphics& g, juce::Point<float> c, float R, fl
 void FarcallMap::paint (juce::Graphics& g)
 {
     beginClip (g);
+    // the plate is an old card: a worn border inside the gilt corners (the rites' card, in Book II's blue)
+    {
+        if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff080c12), juce::Colour (0xff4a86a8), 2311u);
+        g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
+    }
     grid (g, 30.0f, 0.03f);
 
     // ---- the bloom: the bell as a glowing orange flower of fine strands, small and dim when far, dark behind a wall
@@ -464,7 +471,7 @@ void FarcallMap::paint (juce::Graphics& g)
         const int bar0 = juce::jlimit (0, 5, juce::roundToInt (param (pBarrier))), mat0 = juce::jlimit (0, 6, juce::roundToInt (param (pMaterial)));
         const float block = (bar0 > 0 || mat0 > 0) ? 0.35f : 0.0f;
         g.saveState();
-        g.reduceClipRegion (juce::Rectangle<int> (332, 4, 284, 202));
+        g.reduceClipRegion (juce::Rectangle<int> (356, 4, 252, 202));
         drawBloom (g, { fieldX (param (pDistance)), 104.0f }, 74.0f * (1.0f - 0.5f * d), levelSm, (1.0f - 0.55f * d) * (1.0f - block));
         g.restoreState();
     }
@@ -594,19 +601,20 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
         plate (std::move (cg), r);
     };
     const int rowH = 24;
-    plate (std::make_unique<Caption> ("SPACE"),    { 18, 6, 96, 18 });     list (pSpace,    { 14, 24, 98, rowH * 5 });
-    plate (std::make_unique<Caption> ("MOTION"),   { 118, 6, 96, 18 });    list (pMotion,   { 114, 24, 98, rowH * 4 });
-    plate (std::make_unique<Caption> ("HAUNTED"),  { 218, 6, 100, 18 });   list (pHaunt,    { 214, 24, 108, rowH * 7 });
-    plate (std::make_unique<Caption> ("BARRIER"),  { 634, 6, 100, 18 });   list (pBarrier,  { 630, 24, 104, rowH * 6 });
-    plate (std::make_unique<Caption> ("MATERIAL"), { 746, 6, 100, 18 });   list (pMaterial, { 738, 24, 112, rowH * 7 });
-    goButton = plate (std::make_unique<sk::ui::TextButton> ("GO"), { 114, 126, 98, 26 });
+    plate (std::make_unique<Caption> ("SPACE"),    { 16, 6, 92, 18 });     list (pSpace,    { 12, 24, 96, rowH * 5 });
+    plate (std::make_unique<Caption> ("MOTION"),   { 116, 6, 92, 18 });    list (pMotion,   { 112, 24, 96, rowH * 4 });
+    plate (std::make_unique<Caption> ("HAUNTED"),  { 216, 6, 120, 18 });   list (pHaunt,    { 212, 24, 132, rowH * 7 });
+    plate (std::make_unique<Caption> ("BARRIER"),  { 624, 6, 92, 18 });    list (pBarrier,  { 620, 24, 96, rowH * 6 });
+    plate (std::make_unique<Caption> ("MATERIAL"), { 724, 6, 116, 18 });   list (pMaterial, { 720, 24, 124, rowH * 7 });
+    goButton = plate (std::make_unique<sk::ui::TextButton> ("GO"), { 112, 126, 96, 26 });
+    plate (std::make_unique<sk::ui::Row> (proc, pSpeed, "Speed"), { 12, 160, 196, 22 });   // under Space and Motion, by GO
     goButton->onClick = [this] { typed.sendCommand (cmdGo); };
     goButton->setTooltip ("Send the sound on its way: Approach, Recede or Pass By (the Motion list), starting from where the bell is, at the Speed you set, with the pitch bending as it moves. Plays your bound sound too.");
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("More: Closest, Doppler, Ground, Scatter, Match levels, Output, Ceiling, headphones (binaural), LFE send and lock randomness.");
         gear->onClick = [this] { openExtras(); };
-        gearButton = plate (std::move (gear), { 830, 3, 22, 22 });
+        gearButton = plate (std::move (gear), { 668, 178, 24, 24 });   // under the Barrier list (the top right was crowded)
     }
 
     // ---- the three cards (a wide Hand of three: each 280 px, 78 px of picture, dial = diameter + 40, rows 26)
@@ -626,7 +634,7 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
     dial (0, pDistance, "Distance", 46);
     row (0, pRange, "Range");
     row (0, pAir, "Air");
-    row (0, pSpeed, "Speed");
+    row (0, pMakeup, "Make-up");
 
     wideCard (0, "II WHAT'S BETWEEN", "the wall, the gap", art (1));
     dial (0, pAmount, "Amount", 46);
@@ -654,7 +662,7 @@ void FarcallEditor::openExtras()
 void FarcallEditor::tick()
 {
     if (goButton == nullptr || ! map.hasView()) return;
-    static const char* const kMotionWord[] = { "GO", "GO: APPROACH", "GO: RECEDE", "GO: PASS BY" };
+    static const char* const kMotionWord[] = { "GO", "APPROACH >", "RECEDE >", "PASS BY >" };
     const int mo = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMotion)));
     const bool moving = map.currentView().moving;
     goButton->setToggleState (moving, juce::dontSendNotification);

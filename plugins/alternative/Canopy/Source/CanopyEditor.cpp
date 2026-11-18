@@ -40,9 +40,9 @@ namespace
         "Canopy turns a stereo or quad file into a 5.1 or 7.1 mix, live, for film and games. Put it on a 5.1 or 7.1 track with the file on it.\n\n"
         "It listens to the sound band by band. What both front speakers share (a voice, a centred lead) goes to the centre. What is wide and not in one place (a room, a pad, reverb) goes behind you, later, darker and different from the front. "
         "A hard-panned instrument is neither, so it stays where it was. Hits and steps stay in the front: Punch ducks the send for a moment on every attack. A room is built for the surrounds so there is always air behind you. The LFE is the low end of the front pair.\n\n"
-        "The dials: Centre, Front, Surround (how much goes behind), Depth (how far back, and how dark), Room, Punch, Bass (the LFE) and Level. In the gear: the source (Auto notices a quad file), the bass crossover, a low-cut for the surrounds, how dark the rears are, the room's size and decay, Decorrelation and a slow Movement.\n\n"
+        "The dials: Centre, Front, Surround (how much goes behind), Depth (how far back, and how dark), Room, Punch, Bass (the LFE) and Level. In the gear: the source (Auto notices a quad file), the bass crossover, a low-cut for the surrounds, how dark the rears are, the room's size and decay, Decorrelation, a slow Movement and Take From Front. The front left and right are the input exactly (no change in level or tone) unless you raise Take From Front, which also removes the centre and the ambience from them.\n\n"
         "The card is a tree with eight lights round it where the speakers are. Each brightens with what its channel plays. Leaves come loose when the surround send is busy.\n\n"
-        "It reads the layout of the track: 7.1 has side and rear surrounds, 5.1 folds them into one pair, and a stereo track passes through untouched. Any mix folds back down to stereo close to the original.";
+        "It reads the layout of the track: 7.1 has side and rear surrounds, 5.1 folds them into one pair, and a stereo track passes through untouched. With Take From Front at 0 the centre and surrounds are only added, so a fold-down is louder than the input; raise Take From Front (100 keeps the fold-down near the original).";
 
     constexpr float kCardW = 520.0f, kCardH = 420.0f;
     constexpr float kArtX = 175.0f, kArtY = 56.0f;   // the tree on the card (stage coordinates), 170 x 170 units
@@ -202,6 +202,7 @@ CanopyEditor::CanopyEditor (CanopyProcessor& p)
     setting (pRoomDecay, "Room decay");
     setting (pDecorr, "Decorrelation");
     setting (pMovement, "Movement");
+    setting (pFrontTake, "Take from front");
     outputSettings();
 }
 

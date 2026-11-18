@@ -77,6 +77,21 @@ namespace slm
             { "Long Ghost",      { { pTime, 900 }, { pEcho, 72 }, { pSpread, sPong }, { pFog, 60 }, { pTone, 40 }, { pMix, 55 } } },
             { "Wide Fog",        { { pSpread, sWide }, { pFog, 90 }, { pEcho, 30 }, { pMix, 60 } } },
             { "Clean Hold",      { { pModel, mDigital }, { pWobbleDepth, 0 }, { pDrive, 0 }, { pEcho, 55 }, { pFog, 40 }, { pDrift, 10 }, { pMix, 55 } } },
+            { "Forest Floor",    { { pDrone, 15 }, { pPitch, -7 }, { pFog, 70 }, { pEcho, 35 }, { pTone, 55 }, { pSpread, sWide }, { pDrift, 45 }, { pMix, 60 } } },
+            { "Ship's Hold",     { { pDrone, 35 }, { pPitch, -17 }, { pFog, 55 }, { pEcho, 25 }, { pTone, 32 }, { pWobbleDepth, 45 }, { pWobbleRate, 0.3f }, { pDrift, 60 }, { pMix, 65 } } },
+            { "Cold Room Tone",  { { pDrone, 12 }, { pPitch, 5 }, { pFog, 35 }, { pEcho, 15 }, { pTone, 66 }, { pFilter, fHigh }, { pResMix, 10 }, { pResDecay, 2.0f }, { pMix, 45 } } },
+            { "Distant City",    { { pModel, mBbd }, { pEcho, 50 }, { pTime, 650 }, { pEchoLp, 2800 }, { pFog, 60 }, { pTone, 35 }, { pNoise, 15 }, { pSpread, sWide }, { pMix, 55 } } },
+            { "Rewind Dream",    { { pLoop, 85 }, { pSpeed, -1.0f }, { pEcho, 55 }, { pFog, 50 }, { pModel, mTape }, { pWobbleDepth, 50 }, { pTone, 42 }, { pMix, 70 } } },
+            { "Haunted Radio",   { { pModel, mBbd }, { pEcho, 65 }, { pNoise, 35 }, { pDrive, 45 }, { pFilter, fBand }, { pTone, 55 }, { pReso, 45 }, { pEchoLp, 2500 }, { pMix, 60 } } },
+            { "Glass Cathedral", { { pDrone, 30 }, { pPitch, 7 }, { pResMix, 55 }, { pResDecay, 4.5f }, { pFog, 85 }, { pEcho, 40 }, { pTone, 70 }, { pMix, 70 } } },
+            { "Sleeping Machine",{ { pDrone, 60 }, { pPitch, -24 }, { pTone, 22 }, { pFog, 40 }, { pDrive, 40 }, { pDrift, 30 }, { pMix, 55 } } },
+            { "Rain on Tin",     { { pNoise, 45 }, { pDrive, 35 }, { pFilter, fHigh }, { pTone, 70 }, { pEcho, 20 }, { pFog, 45 }, { pSpread, sWide }, { pMix, 60 } } },
+            { "Slow Motion",     { { pLoop, 90 }, { pSpeed, 0.25f }, { pEcho, 35 }, { pFog, 45 }, { pTone, 38 }, { pDrift, 40 }, { pMix, 75 } } },
+            { "Sub Bed",         { { pDrone, 70 }, { pPitch, -24 }, { pTone, 18 }, { pFog, 20 }, { pEcho, 10 }, { pMix, 40 } } },
+            { "Underwater",      { { pFilter, fLow }, { pTone, 18 }, { pReso, 30 }, { pFog, 75 }, { pEcho, 45 }, { pWobble, 0 }, { pWobbleRate, 0.4f }, { pWobbleDepth, 55 }, { pMix, 70 } } },
+            { "Comb Hum",        { { pFilter, fComb }, { pTone, 50 }, { pReso, 65 }, { pResMix, 45 }, { pResDecay, 2.2f }, { pPitch, -5 }, { pFog, 30 }, { pMix, 55 } } },
+            { "Echo Chamber",    { { pModel, mDigital }, { pTime, 1100 }, { pEcho, 78 }, { pSpread, sDual }, { pFog, 35 }, { pWobbleDepth, 0 }, { pDrive, 0 }, { pTone, 55 }, { pMix, 50 } } },
+            { "Frozen Choir",    { { pFreeze, 1 }, { pDrone, 35 }, { pPitch, 12 }, { pResMix, 35 }, { pResDecay, 3.0f }, { pFog, 80 }, { pEcho, 60 }, { pTone, 58 }, { pMix, 75 } } },
         };
         return p;
     }

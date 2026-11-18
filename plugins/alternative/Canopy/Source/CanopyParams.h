@@ -10,7 +10,7 @@ namespace cny
     enum ParamIndex
     {
         pCentre, pFront, pSurround, pDepth, pRoom, pPunch, pBass, pLevel,   // the eight dials on the ring
-        pSource, pCross, pSurHp, pRearDark, pRoomSize, pRoomDecay, pDecorr, pMovement,
+        pSource, pCross, pSurHp, pRearDark, pRoomSize, pRoomDecay, pDecorr, pMovement, pFrontTake,
         kNumParams
     };
 
@@ -35,6 +35,7 @@ namespace cny
         sk::cont ("roomdecay","Room Decay",   0.3f, 4.0f, 0.01f, 1.4f, 2, "s", 1.2f),
         sk::cont ("decorr",   "Decorrelation", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
         sk::cont ("movement", "Movement",     0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
+        sk::cont ("fronttake","Take From Front", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -77,6 +78,7 @@ namespace cny
             case pRoomDecay: return "How long the room rings.";
             case pDecorr:   return "How different the surround channels are from each other and from the front. More is wider and less like a copy; less is safer when folded to stereo.";
             case pMovement: return "A very slow drift in the level of each surround speaker, so the ambience breathes and never sits still.";
+            case pFrontTake: return "How much of what goes to the centre and behind you is also taken out of the front left and right. At 0 (the default) the front pair is exactly the input, with no change in level or tone: the centre and the surrounds are only added. Raise it to clear the middle and the ambience out of the front; the stereo fold-down then stays near the input.";
             default:        return "";
         }
     }

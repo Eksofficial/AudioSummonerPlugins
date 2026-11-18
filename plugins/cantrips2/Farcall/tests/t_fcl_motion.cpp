@@ -32,6 +32,7 @@ int main()
 {
     std::vector<float> p ((size_t) fcl::kNumParams);
     for (int i = 0; i < fcl::kNumParams; ++i) p[(size_t) i] = fcl::kParams[i].def;
+    p[fcl::pMakeup] = 0;   // these tests are about the barrier and the motion themselves: no make-up
     p[fcl::pDistance] = 60; p[fcl::pRange] = 300; p[fcl::pSpeed] = 30; p[fcl::pClosest] = 3; p[fcl::pRoom] = 0; p[fcl::pAir] = 0;
     // approach: 180 m at 30 m/s = about 6 s. Gets louder, pitch is above 1 kHz on the way in
     auto a = render (p, 1, 7.0);
@@ -39,6 +40,14 @@ int main()
     const double fIn = freqOf (a.L, (int) (2.0 * sr), (int) (4.0 * sr));
     printf ("approach: level %.4f -> %.4f, pitch on the way in %.1f Hz (1000 sent)\n", r0, r1, fIn);
     CHECK (r1 > r0 * 3.0, "approach does not get louder");
+    {   // Make-up: a far sound is louder with it, and an approach still gets louder
+        auto pm = p; pm[fcl::pMakeup] = 60;
+        auto a2 = render (pm, 1, 7.0);
+        const double m0 = rms (a2.L, (int) (0.5 * sr), (int) (1.0 * sr)), m1 = rms (a2.L, (int) (5.5 * sr), (int) (6.0 * sr));
+        printf ("make-up 60: level %.4f -> %.4f (without: %.4f -> %.4f)\n", m0, m1, r0, r1);
+        CHECK (m0 > r0 * 1.5, "make-up does not lift the far sound");
+        CHECK (m1 > m0 * 1.3, "an approach with make-up no longer gets louder");
+    }
     CHECK (fIn > 1030.0 && fIn < 1150.0, "doppler pitch off (%.1f)", fIn);
     // doppler off
     auto pn = p; pn[fcl::pDoppler] = 0;

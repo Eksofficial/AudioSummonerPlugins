@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.4.0 | Leviathan | 1.10.1 |
 | Warband | 1.7.0 | Loot | 1.10.0 |
 | Beastiary | 1.12.0 | Lich | 1.16.0 |
-| Siegecraft | 1.18.0 | | |
+| Siegecraft | 1.18.1 | | |
 | Haunt | 1.4.1 | Portal | 1.13.0 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.14.0 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
-| | | Farcall | 2.3.0 |
+| | | Farcall | 2.4.0 |
 | | | Penrose | 1.6.1 |
 | | | Changeling | 1.8.1 |
 | | | Wayfarer | 1.5.0 |
@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.6.0 |
 | | | Undercroft | 1.7.1 |
 | | | Conflux | 1.16.1 |
-| | | Vessel | 1.8.1 |
+| | | Vessel | 1.9.0 |
 | | | Exorcist | 1.3.0 |
 | | | Herald | 1.1.0 |
 | | | Coven | 1.4.0 |
@@ -64,14 +64,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Aether | 1.4.2 |
 | | | Reaver | 1.3.1 |
 | | | Revenant | 1.5.2 |
-| | | Slumber | 0.4.1 |
-| | | Canopy | 1.0.0 |
+| | | Slumber | 0.5.0 |
+| | | Canopy | 1.1.0 |
 | | | Leyline | 1.2.1 |
 | | | Hallmark | 1.1.0 |
 | | | BellOfSilence | 1.2.0 |
 | | | RingSong | 2.0.1 |
-| | | ForgeFire | 1.5.0 |
-| | | Shroom | 1.0.0 |
+| | | ForgeFire | 1.6.0 |
+| | | Shroom | 1.1.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.0 | | |
@@ -82,6 +82,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Retired Behemoth and Ring-song; Canopy 1.1.0, Forge-fire 1.6.0, Siegecraft 1.18.1, Shroom 1.1.0, Slumber 0.5.0, Farcall 2.4.0, Vessel 1.9.0 (2026-11-18; engines tested offline, editors not compiled (no JUCE here))
+- **Retired**: Behemoth and Ring-song move to `retired/` (out of CMake, every workflow, Build All, the build sets, the descriptions and names, and the Creatures bundle list). Behemoth's engine (`BehemothDsp.h`) is still included by Conjure's rack, so Conjure keeps it.
+- **Canopy 1.1.0**: the front left and right are now the input exactly by default (no change in level or tone; the test shows 0.0 difference). The centre and the surrounds are only *added*. New gear setting **Take From Front** (0 by default) removes the centre and the ambience from the front pair as before (100 = the old behaviour: the stereo fold-down stays near the input). With it at 0 the fold-down is louder than the input (the centre is added on top).
+- **Forge-fire 1.6.0**: no dry path at all. The old **Wet** parameter is ignored (kept only so old projects load) and its gear row is gone, so the original sound is never blended back in parallel (the test checks Wet 0 = Wet 100 exactly). *Not changed (tell me if this is what you hear):* a slot whose effect is Off, or at Mix 0, still plays its part unprocessed; and the Modal Bank is additive (the part stays, the ring is added).
+- **Siegecraft 1.18.1**: the gear button moves next to YOUR SOUNDS (bottom right of the plate) so it no longer sits under the map's expand button.
+- **Shroom 1.1.0**: 20 new presets (Bass Body, Vocal Air, De-Mud, Boxy Cut, Hi-Hat Sparkle, Tight Room, Crunchy Foley, Impact Weight, Sword Ring, Door Slam, Gunshot Crack, Warm Tape, Radio Voice, Telephone, More Attack, Less Attack, Sustain Up, Gate the Tail, Bright Hit Dark Tail, Dark Hit Bright Tail); 40 settings render with no NaN.
+- **Slumber 0.5.0**: 15 new presets (Forest Floor, Ship's Hold, Cold Room Tone, Distant City, Rewind Dream, Haunted Radio, Glass Cathedral, Sleeping Machine, Rain on Tin, Slow Motion, Sub Bed, Underwater, Comb Hum, Echo Chamber, Frozen Choir); its test passes.
+- **Farcall 2.4.0**: new **Make-up** (0 to 100 %, default 60): puts back that fraction of the level the distance takes off (in dB), so a far sound is not too quiet; the Output and Ceiling stay in the gear. Layout fixes: the option lists were wider than they looked at the larger text size and ran into the middle (Haunted over the sound box, GO over Motion, the gear under the Material caption); the lists are re-spaced, the middle is narrower (x 356 to 608), GO says APPROACH > / RECEDE > / PASS BY >, **Speed** moves to a row under Space and Motion, Make-up takes its place on card I, and the gear sits under the Barrier list. The plate is now a card (SkCard.h worn border in Book II's blue). Farcall's old tests that measure the barrier and the motion run with Make-up 0. **Existing sessions load with Make-up 60, so far sounds are louder than before.** Unseen: send a screenshot.
+- **Vessel 1.9.0**: now a wide Hand (frame 3) on a card (black and gold): the plate has the Liquid list, the vessel (pour, scoop and stir work as before), the Heat style list, HEAR CHANGE, LEVEL IT and the gear; four cards under it: **I TONE** (Tame / Emphasize dial, Focus, Speed, Threshold), **II ZONES** (the two crossovers, the three pushes, Extra wall), **III DYNAMICS** (Squash, its threshold, Loudness, Splash, Pool, Hush), **IV FINISH** (Remove / Add, Heat, Sizzle, Storm, Mix, Output). The gear keeps only Range, Bands, Lift Cool Bands, the walls, the ceiling and lock. Same parameters, same sound. Unseen and uncompiled: send compile errors and a screenshot.
 
 ### Siegecraft 1.18.0, Legion 2.12.0: the folder pick reads UCS names first; Pan71 1.4.1 takes 6 and 8 channel tracks (2026-11-18; not compiled (no JUCE here))
 - **UCS first (Siegecraft, Legion)**: a file named in the Universal Category System style (`CRWDWalla_Busy Tavern_ABC_Lib.wav`, `DSGNStngr_Brass Hit_...`, `AMBForst_...`, also `CatID-UserCategory_FXName`) is placed by its **CatID** (category + sub-category short codes). Each bank has a list of CatID prefixes (Siegecraft: Steel WEAP / FGHT / METLImpt..., Flight WHSH / SWSH..., Impacts IMPT / DSGNImp / DSGNStngr..., Hooves ANMLHors..., Siege GUN / EXPL / BOOM..., Voices VOX / HUMNScr..., Drums MUSCDrum / MUSCTaik..., Horns HORN / MUSCBras..., Crowd CRWD; Legion likewise, with its beds: FIRE, CRWDWalla / CRWDMurm, ANML / BIRD, WIND / AMB...). A CatID match scores 0.7 to 1.0 (the features only order the picks) and wins a tie against a lookalike. A UCS file with another CatID stays out (a `VEHCHorn_Car Horn` does not land in Horns), except a generic CatID (DSGN, MISC, FOLY), whose FXName words may still place it. A name is read as UCS only with 3 to 4 capitals then a capitalised sub-category and an underscore (`SWORD_clash_01` and `Sword_Clash_01` are not). Files that are not UCS are judged as before (names, folders, how the sound behaves).

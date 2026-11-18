@@ -301,11 +301,13 @@ int main()
             CHECK (c2 > 0.97, "a band effect smears the sound (correlation %.3f)", c2);
             CHECK (std::abs (hitOut - hitIn) < 1.0, "a band effect changes the hit's peak by %.1f dB", hitOut - hitIn);
         }
-        auto q = defaults(); q[(size_t) pWet] = 0; q[(size_t) pCeiling] = 0;
-        Dsp b; b.prepare (sr); auto yw = run (b, in, q);
-        double md = 0; for (size_t i = (size_t) lat + 4800; i < in.size(); ++i) md = std::max (md, std::abs (yw[i] - in[i - (size_t) lat]));
-        std::printf ("Wet 0: biggest difference from the delayed original %.2e\n", md);
-        CHECK (md < 1e-9, "Wet 0 is not the original");
+        // there is no dry path: the old Wet parameter is ignored (0 and 100 give the same sound)
+        auto q = defaults(); q[(size_t) pCeiling] = 0; auto q0 = q; q0[(size_t) pWet] = 0;
+        Dsp b; b.prepare (sr); auto yw = run (b, in, q0);
+        Dsp b1; b1.prepare (sr); auto yw1 = run (b1, in, q);
+        double md = 0; for (size_t i = 0; i < in.size(); ++i) md = std::max (md, std::abs (yw[i] - yw1[i]));
+        std::printf ("Wet 0 against Wet 100: biggest difference %.2e\n", md);
+        CHECK (md < 1e-12, "Wet must be ignored (difference %.2e)", md);
         // Modal Mix 0 / 100 / 150: the dry part is always there and the ring scales
         auto m = allOff(); setModal (m, sAttack, 0, 300.0f, 0.5f, 50.0f, mAnvil);
         Dsp c0; c0.prepare (sr); auto y0 = run (c0, h, m); setModal (m, sAttack, 100, 300.0f, 0.5f, 50.0f, mAnvil); Dsp c1; c1.prepare (sr); auto y1 = run (c1, h, m); setModal (m, sAttack, 300, 300.0f, 0.5f, 50.0f, mAnvil); Dsp c2; c2.prepare (sr); auto y2 = run (c2, h, m);

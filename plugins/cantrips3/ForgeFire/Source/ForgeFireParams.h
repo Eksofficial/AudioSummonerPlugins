@@ -135,7 +135,7 @@ namespace ffr
         sk::cont   ("xLow",    "Low Crossover",  60.0f, 600.0f, 1.0f, 200.0f, 0, "Hz", 200.0f),
         sk::cont   ("xHigh",   "High Crossover", 1000.0f, 8000.0f, 1.0f, 2500.0f, 0, "Hz", 2500.0f),
         sk::choice ("stems",   "Export Stems",   kStemNames, stBands),
-        sk::cont   ("wet",     "Wet",            0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("wet",     "Wet (unused)",   0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",  "Output",         -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling", "Ceiling",        -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::choice ("solo",    "Solo Part",      kSoloNames, 0),
@@ -258,7 +258,7 @@ namespace ffr
             case pPumpLen: return "How long the Pump part is, the body after the attack, before the sound settles into Sustain.";
             case pXLow: return "Where Low ends and Mid begins.";
             case pXHigh: return "Where Mid ends and High begins.";
-            case pWet: return "A parallel path for the whole plugin: 100 % is everything processed, lower brings in the original sound (time-aligned). The stems are not affected.";
+            case pWet: return "No longer used: the plugin never blends the original sound back in. Kept so older projects load.";
             case pStems: return "What the stem export (the chip at the bottom) writes: the three Bands (Low, Mid, High: the whole chain, so they add up to the plugin's output) or the three Layers of a hit (Attack, Pump, Sustain: after their effects, before the bands). Each is a mono file.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";

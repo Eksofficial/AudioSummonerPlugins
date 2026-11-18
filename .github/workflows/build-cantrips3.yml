@@ -28,10 +28,6 @@ on:
         description: 'Bell of Silence'
         type: boolean
         default: false
-      ringsong:
-        description: 'Ring-song'
-        type: boolean
-        default: false
       forgefire:
         description: 'Forge-fire'
         type: boolean
@@ -87,14 +83,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: BellOfSilence
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  ringsong:
-    if: ${{ inputs.ringsong }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: RingSong
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

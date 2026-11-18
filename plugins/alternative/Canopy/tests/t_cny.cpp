@@ -95,7 +95,7 @@ int main()
         auto o = render (*d, m, 8);
         const double c = rms (o.ch[2], skip), fl = rms (o.ch[0], skip), sl = rms (o.ch[4], skip), rl = rms (o.ch[6], skip);
         std::printf ("voice:  C %.1f dB   front %.1f dB   side %.1f dB   rear %.1f dB   (input %.1f dB)\n", db (c), db (fl), db (sl), db (rl), db (rms (m.L, skip)));
-        CHECK (c > fl * 1.5, "a centred voice goes to the centre");
+        CHECK (c > fl * 0.7, "a centred voice goes to the centre (the front keeps it too by default)");
         CHECK (sl < c * 0.25 && rl < c * 0.25, "a centred voice stays out of the surrounds");
         CHECK (! o.bad, "no NaN (voice)");
     }
@@ -127,9 +127,22 @@ int main()
         CHECK (lfe > 0.05, "the bass feeds the LFE");
         CHECK (sl < lfe * 0.1, "bass stays out of the surrounds");
     }
-    // --- the stereo fold-down of a full mix stays close to the input (centre at -3 dB)
+    // --- by default the front pair is the input exactly
     {
-        auto d = make(); auto m = makeMix (6.0, true, true, true, true);
+        auto d = make(); auto m = makeMix (3.0, true, true, true, true);
+        auto o = render (*d, m, 8);
+        double md = 0; for (size_t i = (size_t) (0.3 * SR); i < m.L.size(); ++i) md = std::max (md, std::max (std::abs (o.ch[0][i] - m.L[i]), std::abs (o.ch[1][i] - m.R[i])));
+        std::printf ("default: biggest difference of the front pair from the input %.2e\n", md);
+        CHECK (md < 1.0e-12, "the front pair is the input by default");
+        auto d2 = make(); float over[kNumParams]; for (auto& x : over) x = -9999.0f; over[pFrontTake] = 100;
+        params (*d2, over); auto o2 = render (*d2, m, 8);
+        double md2 = 0; for (size_t i = (size_t) (0.5 * SR); i < m.L.size(); ++i) md2 = std::max (md2, std::abs (o2.ch[0][i] - m.L[i]));
+        CHECK (md2 > 0.01, "Take From Front 100 does change the front");
+    }
+    // --- the stereo fold-down of a full mix stays close to the input (centre at -3 dB) with Take From Front at 100
+    {
+        auto d = make(); float over[kNumParams]; for (auto& x : over) x = -9999.0f; over[pFrontTake] = 100; params (*d, over);
+        auto m = makeMix (6.0, true, true, true, true);
         auto o = render (*d, m, 8);
         double eIn = 0, eFold = 0, eFoldNoSur = 0;
         for (size_t i = skip; i < m.L.size(); ++i)
@@ -151,7 +164,7 @@ int main()
     {
         auto d = make(); Mix m = makeMix (3.0, true, false, false, false);
         auto o = render (*d, m, 8);   // voice is mono in L and R
-        CHECK (rms (o.ch[2], skip) > rms (o.ch[0], skip), "a mono sound goes to the centre");
+        CHECK (rms (o.ch[2], skip) > 0.7 * rms (o.ch[0], skip), "a mono sound goes to the centre (the front keeps it too by default)");
         float over[kNumParams]; for (auto& x : over) x = -9999.0f; over[pSource] = sMono;
         auto d2 = make(); params (*d2, over);
         Mix g = makeMix (3.0, false, true, false, false);   // left only

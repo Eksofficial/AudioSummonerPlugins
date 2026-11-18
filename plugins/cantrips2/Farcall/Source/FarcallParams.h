@@ -28,6 +28,8 @@ namespace fcl
         pBody,
         // 2.0.0 (plugin version): Crypt folded in. A material for the barrier, an opening in it, jittered early reflections
         pMaterial, pOpening, pJitter,
+        // 2.4: make-up gain: how much of the level the distance takes off is put back
+        pMakeup,
         kNumParams
     };
 
@@ -70,6 +72,7 @@ namespace fcl
         sk::choice ("material",  "Material",       kMaterials, 0),
         sk::cont ("opening",     "Opening",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("jitter",      "Jitter",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("makeup",      "Make-up",        0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -126,6 +129,7 @@ namespace fcl
             case pBody: return "What a barrier keeps. A wall, water or a window muffle the highs but the low body still gets through, so a sound behind a barrier should not just vanish. Barrier Body lifts the lows (a low shelf, a ring in the glass and the pipe) and makes up the level so every barrier stays within about 3 dB of Open at the same distance. 0 is the old, thin, quiet barrier.";
             case pMaterial: return "What the barrier is made of, with its own ring: Stone (deep, heavy), Iron (a metallic ring), Oak (warm, woody), Flesh (a damped thud), Mist (a soft veil that eats the highs), Stained Glass (a bright ring up high). Loud hits shake the ring harder. It works with Amount and, if you like, with the Barrier choice too. Off leaves the barrier as it was.";
             case pOpening: return "A gap in the barrier: a door ajar, a crack, a keyhole. The highs leak through, and a narrow gap whistles. 0 is closed (and off). Works with every Material, and with Off.";
+            case pMakeup: return "Puts back some of the level the distance takes off, so a far sound is not too quiet: 0 is the natural fall (a far sound is very quiet), 100 keeps it about as loud as it was. The ceiling still holds.";
             case pJitter: return "Early reflections that arrive just ahead of the place, with each tap nudged in time by a different amount for every instance, so two copies on two tracks never phase together. 0 is off.";
             case pGround: return "The sound that bounces off the grass arrives a hair behind the direct sound and out of phase, so the highs get the hollow, swept comb of a sound heard across open ground. Stronger the farther away it is. 0 is off.";
             case pScatter: return "Wind and heat bend the sound on its way: a slow, uneven flutter in the level that grows with the distance. It makes far sounds feel like they are crossing real air. 0 is off.";

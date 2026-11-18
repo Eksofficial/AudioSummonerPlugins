@@ -40,7 +40,7 @@ namespace
         "Forge-fire takes a sound apart two ways and puts an effect on every part.\n\n"
         "The hit: a hit is split into Attack (its first few milliseconds), Pump (its body, as it settles) and Sustain (everything steady, and what is left). Sense is how readily a sound counts as a hit; Attack Length and Pump Length (in the gear) set where one part ends and the next begins. "
         "The three always add back to the original, so with no effects they are a transient shaper: each part's Level moves it.\n\n"
-        "The bands: the result is then split into Low, Mid and High (the crossovers are in the gear), each with its own effect and Level. While every band Level is 0 dB the sound itself is never filtered: only what the effects add is mixed in, so hits keep their punch. Wet (in the gear) is a parallel dry path for the whole plugin.\n\n"
+        "The bands: the result is then split into Low, Mid and High (the crossovers are in the gear), each with its own effect and Level. While every band Level is 0 dB the sound itself is never filtered: only what the effects add is mixed in, so hits keep their punch.\n\n"
         "Pick a part with the tabs along the bottom. The dials on the ring are that part's: Effect, Mix (how much of the effect the part gets: 100 % is the calibrated, gentle amount; the metal adds its ring to the part and can go to 300 %), Level, then three knobs and a Type that mean what the effect says:\n"
         "  Modal Bank: Tune, Ring, Bright, Material (Anvil, Blade, Bell, Plate, Pipe, Coins). Hits ring like struck metal.\n"
         "  Saturate: Drive, Tone, Edge, Flavor (Ember, Slag, Cinder, Quench, Rust, Hammerhead, Molten). Seven different kinds of distortion, 2x oversampled, nothing noisy added.\n"
@@ -294,7 +294,6 @@ ForgeFireEditor::ForgeFireEditor (ForgeFireProcessor& p)
     setting (pXLow, "Low crossover");
     setting (pXHigh, "High crossover");
     setting (pStems, "Export stems");
-    setting (pWet, "Wet");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();

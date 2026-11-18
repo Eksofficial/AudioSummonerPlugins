@@ -31,10 +31,6 @@ on:
         description: 'Sir Longbody'
         type: boolean
         default: false
-      behemoth:
-        description: 'Behemoth'
-        type: boolean
-        default: false
       sieve:
         description: 'Sieve'
         type: boolean
@@ -102,14 +98,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: SirLongbody
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  behemoth:
-    if: ${{ inputs.behemoth }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Behemoth
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

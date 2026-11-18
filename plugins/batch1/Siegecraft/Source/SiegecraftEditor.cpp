@@ -943,13 +943,13 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
         auto b = std::make_unique<sk::ui::TextButton> ("YOUR SOUNDS...");
         b->setTooltip ("Load your own sounds into the nine banks, and Build From Input (the old SOUNDS tab). Siegecraft makes no sounds of its own.");
         b->onClick = [this] { openSounds(); };
-        soundsButton = plate (std::move (b), { 672, 172, 172, 28 });
+        soundsButton = plate (std::move (b), { 672, 172, 142, 28 });
     }
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("More: each regiment's exact distance and bearing, route length, Drums on Tempo, headphones (binaural), LFE send, lock randomness and RESEED.");
         gear->onClick = [this] { openExtras(); };
-        gearButton = plate (std::move (gear), { 822, 4, 24, 24 });
+        gearButton = plate (std::move (gear), { 820, 174, 24, 24 });   // beside YOUR SOUNDS: the top right corner is the map's expand button
     }
 
     // ---- the row of six cards

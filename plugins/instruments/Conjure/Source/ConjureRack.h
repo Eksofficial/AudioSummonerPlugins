@@ -24,7 +24,7 @@
 #include "../../../cantrips/Mimic/Source/MimicDsp.h"
 #include "../../../cantrips/Bonecrawl/Source/BonecrawlDsp.h"
 #include "../../../cantrips/Sieve/Source/SieveDsp.h"
-#include "../../../cantrips/Behemoth/Source/BehemothDsp.h"
+#include "../../../retired/Behemoth/Source/BehemothDsp.h"
 #include "../../../retired/Polymorph/Source/PolymorphDsp.h"
 #include "../../../retired/ItsComing/Source/ItsComingDsp.h"
 

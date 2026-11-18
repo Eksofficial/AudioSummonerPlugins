@@ -41,7 +41,7 @@
 //                 has not started are the dry part, exactly.
 //   Mix     - every slot: out = Level x (...). Modal Bank is additive (the part stays and Mix scales the ring that is
 //             added to it, up to 300 %); Saturate, Squash and Pitch Drop are inserts (Mix crosses from the part to the effect).
-//   Wet     - a global parallel path: the plugin's output against the dry sound at the same latency.
+//   (There is no dry path: the old Wet parameter is ignored and the output is always the processed sound.)
 //   Output  - Output, then a look-ahead limiter at the Ceiling.
 // With every Mix at 0 and every Level at 0 dB the output is the input delayed, exactly.
 // Latency = 2.5 ms + 2 x 15 samples (every slot is aligned) + the limiter's 1.5 ms.
@@ -489,7 +489,7 @@ namespace ffr
             sense = v[pSense] * 0.01;
             aLen = std::max (1.0, v[pAtkLen] * 0.001 * sr);
             pLen = std::max (1.0, v[pPumpLen] * 0.001 * sr);
-            wet = v[pWet] * 0.01;
+            // Wet is gone: nothing of the original is ever blended back in parallel (the parameter stays only so older projects load)
             tOut = sk::dbToLin (v[pOutput]);
             solo = clampi ((int) std::lround (v[pSolo]), 0, 6);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));

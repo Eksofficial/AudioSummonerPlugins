@@ -124,6 +124,7 @@ namespace cny
             source = (int) (v[pSource] + 0.5f);
             decorr = v[pDecorr] * 0.01;
             movement = v[pMovement] * 0.01;
+            takeT = v[pFrontTake] * 0.01;
             const double rd = v[pRearDark] * 0.01;
 
             for (int i = 0; i < 2; ++i) lfeLp[i].lowpass (sr, v[pCross], 0.7071);
@@ -147,7 +148,7 @@ namespace cny
             fdn.setDiffusion (0.6);
             if (! snapped)
             {
-                kC = centreT; sgS = surroundT; fG = frontT; bG = bassT; oG = outT; rmG = roomT;
+                kC = centreT; sgS = surroundT; fG = frontT; bG = bassT; oG = outT; rmG = roomT; tkG = takeT;
                 snapped = true;
             }
         }
@@ -249,10 +250,12 @@ namespace cny
                 const double m = 0.5 * (bl[b] + br[b]);
                 const double cm = kC * gC[b] * m;
                 cSum += 1.41421356 * cm;
-                const double lr = bl[b] - cm, rr = br[b] - cm;
+                // Take From Front: how much of the centre and of the ambience is also taken out of the front pair (0 = none: the
+                // front is the input, and the centre and surrounds are only added)
+                const double lr = bl[b] - tkG * cm, rr = br[b] - tkG * cm;
                 const double aL = gA[b] * lr, aR = gA[b] * rr;
-                fL += lr - move * gate * aL;
-                fR += rr - move * gate * aR;
+                fL += lr - tkG * move * gate * aL;
+                fR += rr - tkG * move * gate * aR;
                 sL += sgS * gate * quadAmb * aL;
                 sR += sgS * gate * quadAmb * aR;
                 gcAvg += gC[b] * 0.25; gaAvg += gA[b] * 0.25;
@@ -306,6 +309,7 @@ namespace cny
             const double rearL = sc[2] + 0.55 * qL;
             const double rearR = sc[3] + 0.55 * qR;
             const double og = oG;
+            if (tkG < 1.0e-6) { fL = inL; fR = inR; }   // Take From Front 0: the front pair is the input exactly (the bands add back to it only to rounding)
             out[0] = fL * fG * og;
             out[1] = fR * fG * og;
             out[2] = c * og;
@@ -341,6 +345,7 @@ namespace cny
             bG += (bassT - bG) * (1.0 - smC);
             oG += (outT - oG) * (1.0 - smC);
             rmG += (roomT - rmG) * (1.0 - smC);
+            tkG += (takeT - tkG) * (1.0 - smC);
         }
 
         void trackLevels (double inPeak, const double* out, int n)
@@ -365,6 +370,7 @@ namespace cny
         double centreT = 0.65, frontT = 1.0, surroundT = 1.0, depth = 0.5, roomT = 0.35, punchAmt = 0.5, bassT = 0.7, outT = 1.0;
         double decorr = 0.6, movement = 0.25;
         double fdnNorm = 1.0;
+        double takeT = 0.0, tkG = 0.0;
         double kC = 0.65, sgS = 1.0, fG = 1.0, bG = 0.7, oG = 1.0, rmG = 0.35;
         double smC = 0.99, gainC = 0.99, peakDecay = 0.9999, srcC = 0.9999, trAtk = 0.9, trRel = 0.99;
         double tSide = 480.0, tRear = 1200.0;

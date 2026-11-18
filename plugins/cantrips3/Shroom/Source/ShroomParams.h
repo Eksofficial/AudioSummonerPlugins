@@ -79,6 +79,26 @@ namespace shr
         add ("Soften Everything", [] (Vals& v) { for (int b = 3; b < kBands; ++b) cell (v, phAttack, b, -3, 35); cell (v, phBody, 6, -1.5f); cell (v, phBody, 7, -2); });
         add ("Wide Open", [] (Vals& v) { for (int b = 0; b < kBands; ++b) { cell (v, phAttack, b, 2, -20); cell (v, phTail, b, 0, -25); } });
         add ("Hard Squeeze", [] (Vals& v) { for (int p = 0; p < kPhases; ++p) for (int b = 0; b < kBands; ++b) cell (v, p, b, 0, 80); });
+        add ("Bass Body", [] (Vals& v) { cell (v, phBody, 0, 2); cell (v, phBody, 1, 2.5f); cell (v, phAttack, 3, 2); cell (v, phTail, 2, -2, 30); });
+        add ("Vocal Air", [] (Vals& v) { cell (v, phBody, 7, 3); cell (v, phBody, 6, 1.5f); cell (v, phAttack, 6, -1.5f, 30); cell (v, phTail, 7, 2); });
+        add ("De-Mud", [] (Vals& v) { for (int p = 0; p < kPhases; ++p) cell (v, p, 2, p == phTail ? -4.0f : -3.0f, p == phTail ? 30.0f : 0.0f); });
+        add ("Boxy Cut", [] (Vals& v) { for (int p = 0; p < kPhases; ++p) cell (v, p, 3, -3); });
+        add ("Hi-Hat Sparkle", [] (Vals& v) { cell (v, phAttack, 6, 3); cell (v, phAttack, 7, 4); cell (v, phTail, 7, -2, 30); });
+        add ("Tight Room", [] (Vals& v) { for (int b = 0; b < kBands; ++b) cell (v, phTail, b, -1.5f, 40); });
+        add ("Crunchy Foley", [] (Vals& v) { cell (v, phAttack, 4, 3); cell (v, phAttack, 5, 4); cell (v, phBody, 2, -2); cell (v, phTail, 5, -3, 40); });
+        add ("Impact Weight", [] (Vals& v) { cell (v, phAttack, 0, 2); cell (v, phAttack, 1, 3); cell (v, phBody, 0, 4); cell (v, phBody, 1, 3); cell (v, phTail, 0, -2, 50); });
+        add ("Sword Ring", [] (Vals& v) { cell (v, phAttack, 6, 3); cell (v, phAttack, 7, 3); cell (v, phTail, 6, 2); cell (v, phTail, 7, 2); cell (v, phBody, 3, -1.5f); });
+        add ("Door Slam", [] (Vals& v) { cell (v, phAttack, 1, 3); cell (v, phAttack, 5, 3); cell (v, phBody, 0, 3); cell (v, phTail, 3, -3, 30); });
+        add ("Gunshot Crack", [] (Vals& v) { cell (v, phAttack, 5, 5); cell (v, phAttack, 6, 4); cell (v, phBody, 3, -2); cell (v, phTail, 1, 2); cell (v, phTail, 6, -2, 40); });
+        add ("Warm Tape", [] (Vals& v) { cell (v, phAttack, 7, -2, 20); cell (v, phBody, 1, 1.5f); cell (v, phTail, 7, -3); });
+        add ("Radio Voice", [] (Vals& v) { for (int p = 0; p < kPhases; ++p) { cell (v, p, 0, -12); cell (v, p, 1, -8); cell (v, p, 4, 3); cell (v, p, 5, 3); cell (v, p, 6, -6); cell (v, p, 7, -12); } });
+        add ("Telephone", [] (Vals& v) { for (int p = 0; p < kPhases; ++p) { cell (v, p, 0, -18); cell (v, p, 1, -12); cell (v, p, 2, -4); cell (v, p, 5, 2); cell (v, p, 6, -10); cell (v, p, 7, -18); } });
+        add ("More Attack", [] (Vals& v) { for (int b = 0; b < kBands; ++b) cell (v, phAttack, b, 3, -20); });
+        add ("Less Attack", [] (Vals& v) { for (int b = 0; b < kBands; ++b) cell (v, phAttack, b, -3, 40); });
+        add ("Sustain Up", [] (Vals& v) { for (int b = 0; b < kBands; ++b) cell (v, phTail, b, 3, 50); });
+        add ("Gate the Tail", [] (Vals& v) { for (int b = 0; b < kBands; ++b) cell (v, phTail, b, 0, -80); });
+        add ("Bright Hit, Dark Tail", [] (Vals& v) { for (int b = 5; b < kBands; ++b) { cell (v, phAttack, b, 3); cell (v, phTail, b, -4); } });
+        add ("Dark Hit, Bright Tail", [] (Vals& v) { for (int b = 5; b < kBands; ++b) { cell (v, phAttack, b, -4); cell (v, phTail, b, 3); } });
         return ps;
     }
 

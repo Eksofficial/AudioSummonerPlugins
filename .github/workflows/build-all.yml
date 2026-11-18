@@ -50,7 +50,6 @@ jobs:
           - GoblinGate
           - Bramble
           - SirLongbody
-          - Behemoth
           - Sieve
           - Leyline
           - Hallmark
@@ -68,7 +67,6 @@ jobs:
           - Plate
           - Undercroft
           - BellOfSilence
-          - RingSong
           - ForgeFire
           - Shroom
           - Reaver

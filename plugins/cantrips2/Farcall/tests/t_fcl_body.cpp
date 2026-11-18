@@ -45,7 +45,7 @@ int main()
     {
         auto mk = [&] (int bar, float body)
         {
-            std::vector<float> p (fcl::kNumParams); for (int i = 0; i < fcl::kNumParams; ++i) p[(size_t) i] = fcl::kParams[i].def;
+            std::vector<float> p (fcl::kNumParams); for (int i = 0; i < fcl::kNumParams; ++i) p[(size_t) i] = fcl::kParams[i].def; p[fcl::pMakeup] = 0;
             p[fcl::pDistance] = (float) c.dist; p[fcl::pRange] = (float) c.range; p[fcl::pSpace] = (float) c.space; p[fcl::pRoom] = (float) c.room; p[fcl::pAir] = (float) c.air;
             p[fcl::pAmount] = (float) c.amount; p[fcl::pBarrier] = (float) bar; p[fcl::pBody] = body; return p;
         };
@@ -67,7 +67,7 @@ int main()
     int pn = 0; double pMin = 99, pMax = -99, pLo = 99;
     for (const auto& pr : fcl::presets())
     {
-        std::vector<float> p (fcl::kNumParams); for (int i = 0; i < fcl::kNumParams; ++i) p[(size_t) i] = fcl::kParams[i].def;
+        std::vector<float> p (fcl::kNumParams); for (int i = 0; i < fcl::kNumParams; ++i) p[(size_t) i] = fcl::kParams[i].def; p[fcl::pMakeup] = 0;
         for (auto& kv : pr.values) p[(size_t) kv.first] = kv.second;
         if (p[fcl::pBarrier] < 0.5f || p[fcl::pHaunt] > 0.5f) continue;   // haunted presets add the haunt engine: covered by t_fcl_haunt
         auto q = p; q[fcl::pBarrier] = 0;

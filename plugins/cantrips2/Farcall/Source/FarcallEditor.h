@@ -61,6 +61,7 @@ private:
     juce::String msg;
     std::vector<float> waves;        // rings travelling from the bell to you, 0..1
     float waveT = 0.0f, levelSm = 0.0f;
+    juce::Image card;   // the plate's backdrop (SkCard.h), made on the first paint
 };
 
 //==============================================================================

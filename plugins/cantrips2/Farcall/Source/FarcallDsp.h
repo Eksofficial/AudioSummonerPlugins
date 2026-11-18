@@ -356,7 +356,8 @@ namespace fcl
             const double airCut = sk::clampd (18000.0 * std::exp (-metres * (0.05 + 4.8 * air) / 70.0), 350.0, 20000.0);
             airLp[0].lowpass (sr, airCut, 0.7071);
             airLp[1].lowpass (sr, airCut * 1.15, 0.7071);
-            const double dg = sk::distanceGain (metres, 8.0, 0.9);
+            // Make-up: that fraction of the level the distance takes off (in dB) is put back, so a far sound is not too quiet
+            const double dg = std::pow (sk::distanceGain (metres, 8.0, 0.9), 1.0 - 0.01 * P (pMakeup));
             {
                 const double gr = P (pGround) * 0.01, sc = P (pScatter) * 0.01;
                 const double far = metres / (metres + 6.0);

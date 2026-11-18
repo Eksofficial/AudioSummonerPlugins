@@ -1,5 +1,5 @@
 // Offline test for sk::Delta and its use in Sieve, Behemoth and Corruption.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips/Sieve/Source -I plugins/cantrips/Behemoth/Source \
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips/Sieve/Source -I retired/Behemoth/Source \
 //     -I plugins/cantrips2/Corruption/Source Common/Source/SummonerKit/tests/delta_test.cpp -o delta_test
 // (the three engines share names, so each is included inside its own translation unit via -DWHICH=1|2|3)
 #include "SkDelta.h"
