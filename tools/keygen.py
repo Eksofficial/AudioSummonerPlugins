@@ -8,7 +8,8 @@ Makes a list of license keys to upload to Payhip (Product > License keys >
 
 Products: warband, beastiary, siegecraft, haunt, incant, weathercaller, hearth, upmix,
           bundle (the six new plugins), everything (every paid plugin),
-          voice, space, creatures, sounddesign, gameaudio (the themed bundles, see VERSIONS.md)
+          voice, space, creatures, sounddesign, gameaudio (the themed bundles, see VERSIONS.md),
+          visage, augur (and every other single plugin: see PRODUCTS below)
 
 Example:  python keygen.py haunt 2000 audio_summoner_PRIVATE_signing_key.txt
           -> keys_haunt_1-2000.txt
@@ -59,6 +60,8 @@ PRODUCTS = { 'warband': 1, 'beastiary': 2, 'siegecraft': 3, 'haunt': 4, 'incant'
              'undercroft': 40,
              'vessel': 41,
              'leviathan': 42,
+             'visage': 43,
+             'augur': 44,
              'bundle': 200, 'everything': 255,
              'voice': 201, 'space': 202, 'creatures': 203, 'sounddesign': 204,
              'gameaudio': 205 }
