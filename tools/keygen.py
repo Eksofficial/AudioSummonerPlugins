@@ -59,6 +59,8 @@ PRODUCTS = { 'warband': 1, 'beastiary': 2, 'siegecraft': 3, 'haunt': 4, 'incant'
              'undercroft': 40,
              'vessel': 41,
              'leviathan': 42,
+             'visage': 43,
+             'augur': 44,
              'bundle': 200, 'everything': 255,
              'voice': 201, 'space': 202, 'creatures': 203, 'sounddesign': 204,
              'gameaudio': 205 }

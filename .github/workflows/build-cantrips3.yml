@@ -36,6 +36,10 @@ on:
         description: 'Shroom'
         type: boolean
         default: false
+      visage:
+        description: 'Visage'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -99,5 +103,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Shroom
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  visage:
+    if: ${{ inputs.visage }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Visage
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
