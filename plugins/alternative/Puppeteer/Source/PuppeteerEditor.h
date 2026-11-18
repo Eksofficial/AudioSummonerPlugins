@@ -43,6 +43,6 @@ private:
     pptui::SourceCard* card = nullptr;
     pptui::MacroPad* macros = nullptr;
     juce::Component* gear = nullptr;
-    int sel = 0, lastThreads = -1;
+    int sel = 0, lastThreads = -1, artTick = 0;
     bool wasLearning = false;
 };

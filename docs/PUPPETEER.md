@@ -37,6 +37,9 @@ Linked now: **Slumber** and **Aether** (Traits `kLink = true`). Adding a plugin 
 - **III THE EARS**: the follower and hit settings.
 - **THE SOURCE** (big card): a 4 s trace of the chosen source and its settings (the step bars for Steps).
 
+## The living pictures (1.1.0)
+Same layout as 1.0. Every source tile draws itself over its sigil (one cycle with a running head for LFOs and steps, the loop for Chaos, a scrolling trace for the rest); threads carry flowing sparks and end in a red knot; rows have pull meters; THE SOURCE is a synth-style screen with an afterglow, red phase marks per thread and sixteen candles on the beat; the plate has a slow summoning circle, embers and a crimson "hunger" glow that pulses on the beat. The window repaints at 30 frames a second (the card pictures at 15).
+
 ## How the link works (`SkLink.h`, `SkLinkHost.h`)
 - One memory-mapped file, `Audio Summoner/Link/bus-1.bin` in the user's application data (`~/Library/Application
   Support` on macOS, `%APPDATA%` on Windows), about 670 KB, mapped by every plugin binary, so it reaches across

@@ -74,7 +74,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Shroom | 1.1.0 |
 | | | Visage | 1.0.0 |
 | | | Augur | 1.0.0 |
-| | | Puppeteer | 1.0.1 |
+| | | Puppeteer | 1.1.0 |
 | | | Whorl | 1.0.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
@@ -86,6 +86,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
+
+### Puppeteer 1.1.0: the window comes alive (2026-11-18; editor not compiled here, the CI build is its first compile; not seen or heard)
+- Same layout, living pictures with a cult flair: every source tile shows itself (LFOs and steps as one cycle with a glowing head, Chaos as its loop, the others as a scrolling trace) over its own sigil; the chosen tile breathes. Threads carry flowing sparks (faster and brighter with the source) and end in a blood-red knot; each linked plugin's row has a live pull meter. The macros' arcs glow at the tip; each thread on THE THREADS has a needle riding its amount bar. THE SOURCE is a synth-style screen: grid, the shape with light under it, a head with an afterglow, a red mark for each thread at its own phase, the source's sigil, and sixteen votive candles burning along the bar. The step bars keep an afterglow and the playing step carries a candle. The plate has a slowly turning summoning circle (two rings, a seven-point star, the sources' sigils) behind the plugins, embers rising, and a crimson glow at its foot that grows with how hard the threads pull and pulses on the beat. The four card pictures move: the control bar tilts with Macro 1, the cords tremble, the ears scroll, the chosen sigil breathes between two candles.
+- The engine's view carries the LFO and step definitions and phases, the attractor's position and the beat for these pictures (sound unchanged; `t_puppeteer.cpp` passes).
 
 ### Puppeteer 1.0.1 (2026-11-18; editor not compiled)
 - The threads on the plate start at the source grid's right edge, in a 68 px gap before the plugin rows (the grid is 300 wide, the list moved right); before, they began under the last column of chips. Found on a mockup, not a build.

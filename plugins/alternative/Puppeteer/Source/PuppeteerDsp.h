@@ -30,6 +30,12 @@ namespace ppt
             int hits = 0;
             int slot = -1;
             float stepPos[2] {};   // 0..1 of the cycle
+            // 1.1.0, for the window's pictures: the LFOs and steps as defined and where they are (cycles, phase included)
+            sk::link::Periodic defs[sk::link::kPeriodic] {};
+            double cyc[sk::link::kPeriodic] {};
+            float chaosX = 0.0f, chaosY = 0.0f;   // the attractor's position, about -1..1
+            double ppq = 0.0;                      // the host's beat position (or a free count while stopped)
+            bool playing = false;
         };
 
         Dsp() { prm.fill (0.0f); for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def; listen.fill ({ -1, 0 }); }
@@ -121,6 +127,13 @@ namespace ppt
                 const double c = ph[4 + k] + defs[4 + k].phase0;
                 v.stepPos[k] = (float) (c - std::floor (c));
             }
+            for (int k = 0; k < sk::link::kPeriodic; ++k) { v.defs[k] = defs[k]; v.cyc[k] = ph[k] + defs[k].phase0; }
+            const int type = (int) std::lround (P (pChType));
+            if (type == 0)      { v.chaosX = (float) (lx / 22.0); v.chaosY = (float) ((lz - 25.0) / 25.0); }
+            else if (type == 1) { v.chaosX = (float) (rx / 12.0); v.chaosY = (float) (ry / 12.0); }
+            else                { v.chaosX = (float) (2.0 * logi - 1.0); v.chaosY = (float) chaosSm; }
+            v.ppq = ppqBlock + (double) blockSamples / sr * bpm / 60.0;
+            v.playing = isPlaying;
         }
 
         // tests and the editor

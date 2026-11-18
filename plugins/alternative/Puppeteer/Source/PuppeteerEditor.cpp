@@ -27,6 +27,12 @@ namespace
         int pos = 0;
         int sel = 0;
         std::function<void (int)> select;
+        // 1.1.0: the attractor's trail, the steps' afterglow, the beat (host's, or a free count while stopped)
+        static constexpr int kTrail = 90;
+        float chaosX[kTrail] {}, chaosY[kTrail] {};
+        int cpos = 0, cfill = 0;
+        float stepGlow[2][16] {};
+        double beat = 0.0;
     };
     Shared* shared = nullptr;   // one editor at a time owns it (set in the constructor)
 
@@ -59,6 +65,128 @@ namespace
             g.setColour (c);
             g.fillRect (r.withWidth (r.getWidth() * juce::jlimit (0.0f, 1.0f, v)));
         }
+    }
+
+    //==========================================================================
+    // 1.1.0: the living pictures. Synth-style displays (a line with a soft glow, the area under it fading to the floor,
+    // a bright head running it, an afterglow), with a little of the cult in them: sigils, candles, embers, a blood-red pulse.
+    double nowSec() { return juce::Time::getMillisecondCounterHiRes() * 0.001; }
+    juce::Colour flameCol() { return juce::Colour (0xffff9a3c); }
+
+    bool srcBipolar (const sk::SkProcessorBase& p, int s)
+    {
+        std::array<float, kNumParams> a {};
+        for (int i = 0; i < kNumParams; ++i) a[(size_t) i] = p.getParam (i);
+        return sourceBipolar (s, a.data());
+    }
+
+    void glowStroke (juce::Graphics& g, const juce::Path& p, juce::Colour c, float w, float glow = 1.0f)
+    {
+        if (glow > 0.0f)
+        {
+            g.setColour (c.withMultipliedAlpha (0.10f * glow));
+            g.strokePath (p, juce::PathStrokeType (w * 5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour (c.withMultipliedAlpha (0.24f * glow));
+            g.strokePath (p, juce::PathStrokeType (w * 2.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        g.setColour (c);
+        g.strokePath (p, juce::PathStrokeType (w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+
+    void glowDot (juce::Graphics& g, juce::Point<float> p, float r, juce::Colour c, float alpha = 1.0f)
+    {
+        g.setColour (c.withAlpha (0.14f * alpha));
+        g.fillEllipse (p.x - r * 3.0f, p.y - r * 3.0f, r * 6.0f, r * 6.0f);
+        g.setColour (c.withAlpha (0.35f * alpha));
+        g.fillEllipse (p.x - r * 1.8f, p.y - r * 1.8f, r * 3.6f, r * 3.6f);
+        g.setColour (skc::spark.withAlpha (alpha));
+        g.fillEllipse (p.x - r, p.y - r, r * 2.0f, r * 2.0f);
+    }
+
+    // a votive candle: wax, and a flame that flickers; lit = 0..1
+    void candle (juce::Graphics& g, float x, float baseY, float h, float lit, float seed)
+    {
+        const float t = (float) nowSec();
+        const float flick = 0.85f + 0.15f * std::sin (t * 13.0f + seed * 7.0f) * std::sin (t * 7.3f + seed);
+        const float fh = h * (0.4f + 0.6f * lit) * flick, w = h * 0.30f;
+        g.setColour (skc::text.withAlpha (0.18f + 0.2f * lit));
+        g.fillRect (x - w * 0.55f, baseY, w * 1.1f, h * 0.45f);
+        if (lit > 0.05f)
+        {
+            g.setColour (flameCol().withAlpha (0.16f * lit));
+            g.fillEllipse (x - h, baseY - fh - h * 0.35f, h * 2.0f, h * 1.7f);
+        }
+        juce::Path p;
+        p.startNewSubPath (x, baseY - fh);
+        p.cubicTo (x + w, baseY - fh * 0.45f, x + w * 0.8f, baseY, x, baseY);
+        p.cubicTo (x - w * 0.8f, baseY, x - w, baseY - fh * 0.45f, x, baseY - fh);
+        g.setColour (crimson().interpolatedWith (flameCol(), 0.4f * lit).withAlpha (0.30f + 0.65f * lit));
+        g.fillPath (p);
+        g.setColour (skc::spark.withAlpha (0.15f + 0.85f * lit));
+        g.fillPath (p, juce::AffineTransform::scale (0.45f, 0.5f, x, baseY));
+    }
+
+    // a source's picture in a box: the line, the area under it down to its floor, and where it is now
+    struct Picture { juce::Path line, fill; juce::Point<float> head; bool ok = false; };
+    Picture picture (int s, juce::Rectangle<float> r, bool bipolar, int histN)
+    {
+        Picture P;
+        if (shared == nullptr || ! shared->have) return P;
+        const float mid = r.getCentreY(), amp = r.getHeight() * 0.5f, floorY = bipolar ? mid : r.getBottom();
+        auto Y = [&] (float v) { return bipolar ? mid - juce::jlimit (-1.0f, 1.0f, v) * amp : r.getBottom() - juce::jlimit (0.0f, 1.0f, v) * r.getHeight(); };
+        if (isPeriodic (s))
+        {
+            const int k = s - srcLfo;
+            const auto& d = shared->v.defs[k];
+            const double cyc = shared->v.cyc[k], n = std::floor (cyc);
+            const int N = d.kind == 2 ? 128 : 72;
+            for (int i = 0; i <= N; ++i)
+            {
+                const double u = (double) i / (double) N;
+                const juce::Point<float> pt (r.getX() + (float) u * r.getWidth(), Y (sk::link::evalPeriodic (d, n + u * 0.9999)));
+                if (i == 0) P.line.startNewSubPath (pt); else P.line.lineTo (pt);
+            }
+            P.head = { r.getX() + (float) (cyc - n) * r.getWidth(), Y (sk::link::evalPeriodic (d, cyc)) };
+        }
+        else if (s == srcChaos)
+        {
+            const int n = shared->cfill;
+            if (n < 2) return P;
+            for (int i = 0; i < n; ++i)
+            {
+                const int j = (shared->cpos - n + i + Shared::kTrail) % Shared::kTrail;
+                const juce::Point<float> pt (r.getCentreX() + juce::jlimit (-1.0f, 1.0f, shared->chaosX[j]) * r.getWidth() * 0.45f,
+                                             r.getCentreY() - juce::jlimit (-1.0f, 1.0f, shared->chaosY[j]) * r.getHeight() * 0.45f);
+                if (i == 0) P.line.startNewSubPath (pt); else P.line.lineTo (pt);
+                P.head = pt;
+            }
+            P.ok = true;
+            return P;   // no fill under a loop
+        }
+        else
+        {
+            histN = juce::jlimit (2, Shared::kHist, histN);
+            for (int i = 0; i < histN; ++i)
+            {
+                const float v = shared->hist[s][(shared->pos - histN + i + 2 * Shared::kHist) % Shared::kHist];
+                const juce::Point<float> pt (r.getX() + r.getWidth() * (float) i / (float) (histN - 1), Y (v));
+                if (i == 0) P.line.startNewSubPath (pt); else P.line.lineTo (pt);
+                P.head = pt;
+            }
+        }
+        P.fill = P.line;
+        P.fill.lineTo (r.getRight(), floorY);
+        P.fill.lineTo (r.getX(), floorY);
+        P.fill.closeSubPath();
+        P.ok = true;
+        return P;
+    }
+
+    void fillUnder (juce::Graphics& g, const Picture& P, juce::Rectangle<float> r, juce::Colour c, float a)
+    {
+        if (P.fill.isEmpty()) return;
+        g.setGradientFill (juce::ColourGradient (c.withAlpha (a), 0.0f, r.getY(), c.withAlpha (0.0f), 0.0f, r.getBottom(), false));
+        g.fillPath (P.fill);
     }
 
     //==========================================================================
@@ -212,8 +340,15 @@ namespace pptui
                 const bool on = shared != nullptr && shared->sel == s;
                 const bool learning = proc.isLearning() && proc.learnSource() == s;
                 const int n = threadCount (proc, s);
-                g.setColour ((on ? gold().withAlpha (0.18f) : skc::panel.withAlpha (0.85f)));
+                g.setColour ((on ? gold().withAlpha (0.16f) : (s == hover ? skc::panel.brighter (0.12f) : skc::panel.withAlpha (0.88f))));
                 g.fillRoundedRectangle (r, 3.0f);
+                if (on)
+                {
+                    // the chosen tile glows from within, slowly breathing
+                    const float br = 0.5f + 0.5f * std::sin ((float) nowSec() * 2.2f);
+                    g.setColour (gold().withAlpha (0.10f + 0.10f * br));
+                    g.drawRoundedRectangle (r.expanded (1.5f), 4.0f, 3.0f);
+                }
                 g.setColour (learning ? crimson().withAlpha (0.5f + 0.5f * pulse) : (on ? gold() : (s == hover ? skc::dim : skc::border)));
                 g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, on || learning ? 1.6f : 1.0f);
                 g.setColour (on ? skc::text : (n > 0 ? skc::text.withAlpha (0.85f) : skc::dim));
@@ -225,9 +360,25 @@ namespace pptui
                     g.setColour (gold());
                     g.fillEllipse (r.getRight() - 7.0f - (float) k * 5.0f, r.getY() + 5.0f, 3.5f, 3.5f);
                 }
-                const float v = valueOf (s);
-                drawBar (g, juce::Rectangle<float> (r.getX() + 4.0f, r.getBottom() - 9.0f, r.getWidth() - 8.0f, 4.0f), v,
-                         sourceBipolar (s, paramsNow().data()), on ? gold() : gold().withAlpha (0.55f));
+                // the source's sigil, branded faintly on its tile
+                sk::sigilui::draw (g, kSourceNames[s], juce::Rectangle<float> (r.getRight() - 24.0f, r.getY() + 1.0f, 22.0f, 22.0f),
+                                   (on ? crimson() : gold()).withAlpha (on ? 0.45f : 0.12f), 0.8f);
+                // its living picture: the line, the light under it, the head running it
+                const bool live = on || n > 0;
+                const auto box = juce::Rectangle<float> (r.getX() + 4.0f, r.getBottom() - 17.0f, r.getWidth() - 8.0f, 13.0f);
+                const auto pic = picture (s, box, sourceBipolar (s, paramsNow().data()), 48);
+                if (pic.ok)
+                {
+                    const auto c = on ? juce::Colour (0xffffd27a) : (live ? gold() : skc::dim.withAlpha (0.6f));
+                    fillUnder (g, pic, box, c, on ? 0.35f : (live ? 0.18f : 0.08f));
+                    glowStroke (g, pic.line, c, on ? 1.2f : 1.0f, on ? 1.0f : (live ? 0.5f : 0.0f));
+                    if (isPeriodic (s))
+                    {
+                        g.setColour (c.withAlpha (on ? 0.5f : 0.2f));
+                        g.drawVerticalLine ((int) pic.head.x, box.getY(), box.getBottom());
+                    }
+                    glowDot (g, pic.head, on ? 1.5f : 1.1f, c, live ? 1.0f : 0.5f);
+                }
             }
         }
         void mouseDown (const juce::MouseEvent& e) override
@@ -265,7 +416,7 @@ namespace pptui
         {
             const auto& L = proc.linked();
             const int sel = shared != nullptr ? shared->sel : 0;
-            g.setColour (skc::panel.withAlpha (0.6f));
+            g.setColour (skc::panel.withAlpha (0.42f));
             g.fillRoundedRectangle (getLocalBounds().toFloat().withTrimmedLeft (60.0f), 4.0f);
 
             // the header: what LINK waits for, or how many plugins are linked
@@ -283,7 +434,6 @@ namespace pptui
             const int visible = (getHeight() - kHead) / kRowH;
             first = juce::jlimit (0, juce::jmax (0, (int) L.size() - visible), first);
             const float v = valueOf (sel);
-            const float t = (float) (juce::Time::getMillisecondCounter() % 2000) / 2000.0f;
             for (int i = 0; i < visible && first + i < (int) L.size(); ++i)
             {
                 const auto& l = L[(size_t) (first + i)];
@@ -300,24 +450,50 @@ namespace pptui
                 g.fillRect (r.getX() + 3.0f, r.getY() + 5.0f, 4.0f, r.getHeight() - 10.0f);
                 g.setColour (skc::text);
                 g.setFont (skc::sans (11.5f, true));
-                g.drawFittedText (l.title(), r.withTrimmedLeft (14.0f).withTrimmedRight (110.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+                g.drawFittedText (l.title(), r.withTrimmedLeft (14.0f).withTrimmedRight (180.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
                 g.setColour (skc::dim);
                 g.setFont (skc::sans (10.5f));
                 g.drawText (juce::String (nAll) + (nAll == 1 ? " thread" : " threads") + (nSel > 0 ? "  (" + juce::String (nSel) + " here)" : juce::String()),
-                            r.withTrimmedRight (8.0f).toNearestInt(), juce::Justification::centredRight, false);
+                            r.withTrimmedRight (86.0f).toNearestInt(), juce::Justification::centredRight, false);
+
+                // how hard it is pulled now: a meter from the middle, a glowing tip
+                float pull = 0.0f;
+                for (auto& th : proc.threads()) if (th.target == l.id) pull += th.amount * valueOf (th.src);
+                pull = juce::jlimit (-1.0f, 1.0f, pull);
+                const auto mb = juce::Rectangle<float> (r.getRight() - 78.0f, r.getCentreY() - 1.5f, 68.0f, 3.0f);
+                g.setColour (skc::bg.withAlpha (0.8f));
+                g.fillRect (mb);
+                const float mx = mb.getCentreX(), tip = mx + pull * mb.getWidth() * 0.5f;
+                g.setColour (gold().withAlpha (0.75f));
+                g.fillRect (juce::Rectangle<float>::leftTopRightBottom (juce::jmin (mx, tip), mb.getY(), juce::jmax (mx, tip), mb.getBottom()));
+                g.setColour (skc::line);
+                g.drawVerticalLine ((int) mx, mb.getY() - 3.0f, mb.getBottom() + 3.0f);
+                if (std::abs (pull) > 0.01f) glowDot (g, { tip, mb.getCentreY() }, 1.4f, gold());
+
                 if (nSel > 0)
                 {
-                    // a gold thread from the chosen source, a bead running along it with the source's value
+                    // the thread: a faint cord with a glow, sparks flowing down it toward the plugin (faster and brighter
+                    // as the source moves), and a blood-red knot where it binds
                     juce::Path p;
                     const juce::Point<float> a (sourceX, sourceY), b (r.getX(), r.getCentreY());
                     p.startNewSubPath (a);
                     p.cubicTo (a.x + 30.0f, a.y, b.x - 30.0f, b.y, b.x, b.y);
-                    g.setColour (gold().withAlpha (0.35f + 0.5f * amt));
-                    g.strokePath (p, juce::PathStrokeType (0.8f + 1.6f * amt));
-                    const float along = std::fmod (t + 0.5f * (v + 1.0f) * 0.3f, 1.0f);
-                    const auto bead = p.getPointAlongPath (p.getLength() * along);
-                    g.setColour (skc::spark);
-                    g.fillEllipse (bead.x - 2.0f, bead.y - 2.0f, 4.0f, 4.0f);
+                    glowStroke (g, p, gold().withAlpha (0.30f + 0.35f * amt), 0.7f + 1.2f * amt, 0.7f);
+                    const float len = p.getLength(), act = std::abs (v);
+                    const float tt = (float) nowSec();
+                    for (int k = 0; k < 5; ++k)
+                    {
+                        const float u = std::fmod ((float) k / 5.0f + tt * (0.25f + 0.55f * act), 1.0f);
+                        glowDot (g, p.getPointAlongPath (len * u), 0.9f + 0.6f * act, gold(), 0.35f + 0.6f * act * (0.4f + 0.6f * u));
+                    }
+                    const float knot = 2.6f + 2.0f * act * amt;
+                    juce::Path d;
+                    d.addTriangle (b.x - knot, b.y, b.x, b.y - knot, b.x + knot, b.y);
+                    d.addTriangle (b.x - knot, b.y, b.x, b.y + knot, b.x + knot, b.y);
+                    g.setColour (crimson().withAlpha (0.20f));
+                    g.fillEllipse (b.x - knot * 2.5f, b.y - knot * 2.5f, knot * 5.0f, knot * 5.0f);
+                    g.setColour (crimson().brighter (0.3f));
+                    g.fillPath (d);
                 }
             }
         }
@@ -385,8 +561,12 @@ namespace pptui
                 g.setColour (skc::line);
                 g.strokePath (bgp, juce::PathStrokeType (2.0f));
                 juce::Path vp; vp.addCentredArc (c.x, c.y, R, R, 0.0f, a0, a0 + (a1 - a0) * v, true);
-                g.setColour (on ? gold() : gold().withAlpha (0.7f));
-                g.strokePath (vp, juce::PathStrokeType (3.0f));
+                glowStroke (g, vp, on ? juce::Colour (0xffffd27a) : gold().withAlpha (0.8f), 3.0f, v > 0.002f ? (on ? 0.9f : 0.5f) : 0.0f);
+                if (v > 0.002f)
+                {
+                    const float at = a0 + (a1 - a0) * v;
+                    glowDot (g, { c.x + R * std::sin (at), c.y - R * std::cos (at) }, 1.6f, gold());
+                }
                 g.setColour (on ? skc::text : skc::dim);
                 g.setFont (skc::sans (10.5f, true));
                 g.drawText (juce::String (m + 1), juce::Rectangle<float> (c.x - 10.0f, c.y - 7.0f, 20.0f, 14.0f), juce::Justification::centred, false);
@@ -482,7 +662,13 @@ namespace pptui
                 g.setColour (skc::dim);
                 g.drawFittedText (proc.threadPlace (t), juce::Rectangle<int> (4, (int) r.getY() + 13, getWidth() - 20, 10), juce::Justification::centredLeft, 1, 0.7f);
                 // the amount: a bar from the middle; the phase for LFOs and steps
-                drawBar (g, juce::Rectangle<float> (4.0f, r.getBottom() - 7.0f, (float) getWidth() - 24.0f, 4.0f), t.amount, true, gold());
+                const auto ab = juce::Rectangle<float> (4.0f, r.getBottom() - 7.0f, (float) getWidth() - 24.0f, 4.0f);
+                drawBar (g, ab, t.amount, true, gold().withAlpha (0.45f));
+                {
+                    // what it sends now: a needle riding the bar
+                    const float now = juce::jlimit (-1.0f, 1.0f, t.amount * valueOf (t.src));
+                    glowDot (g, { ab.getCentreX() + now * ab.getWidth() * 0.5f, ab.getCentreY() }, 1.5f, gold());
+                }
                 g.setColour (gold());
                 g.setFont (skc::sans (9.5f, true));
                 juce::String txt = juce::String ((int) std::lround (t.amount * 100.0f)) + "%";
@@ -605,10 +791,17 @@ namespace pptui
             for (int s = 0; s < 16; ++s)
             {
                 const float v = proc.getParam (stepP (k, s)) / 100.0f;
-                const auto col = s >= len ? skc::line : (s == playing ? skc::spark : gold());
-                const float y0 = mid, y1 = mid - v * (mid - 3.0f);
-                g.setColour (col.withAlpha (s >= len ? 0.5f : 0.9f));
-                g.fillRect (juce::Rectangle<float>::leftTopRightBottom ((float) s * w + 2.0f, juce::jmin (y0, y1), (float) (s + 1) * w - 2.0f, juce::jmax (y0, y1) + 1.0f));
+                const float glow = shared != nullptr ? shared->stepGlow[k][s] : 0.0f;
+                const float y0 = mid, y1 = mid - v * (mid - 10.0f);
+                const auto bar = juce::Rectangle<float>::leftTopRightBottom ((float) s * w + 2.0f, juce::jmin (y0, y1), (float) (s + 1) * w - 2.0f, juce::jmax (y0, y1) + 1.0f);
+                if (s >= len) { g.setColour (skc::line.withAlpha (0.5f)); g.fillRect (bar); continue; }
+                g.setGradientFill (juce::ColourGradient (gold().interpolatedWith (skc::spark, glow).withAlpha (0.35f + 0.55f * glow), 0.0f, y1,
+                                                         gold().withAlpha (0.12f), 0.0f, y0, false));
+                g.fillRect (bar);
+                g.setColour (gold().interpolatedWith (skc::spark, glow));
+                g.fillRect (bar.getX(), y1 - 1.0f, bar.getWidth(), 2.0f);
+                if (glow > 0.05f) { g.setColour (flameCol().withAlpha (0.12f * glow)); g.fillRect (bar.expanded (2.0f, 0.0f)); }
+                if (s == playing) candle (g, bar.getCentreX(), juce::jmin (y0, y1) - 1.0f, 9.0f, 1.0f, (float) s);
             }
         }
         void mouseDown (const juce::MouseEvent& e) override { last = -1; draw (e); }
@@ -644,7 +837,8 @@ namespace pptui
         std::array<bool, 16> open {};
     };
 
-    // a short trace of the chosen source
+    // the chosen source's screen, synth style: a grid, the shape with light under it, a head with an afterglow, a red mark
+    // for each thread that runs at its own phase, the source's sigil, and sixteen candles that burn along the bar
     class Scope : public juce::Component
     {
     public:
@@ -652,33 +846,86 @@ namespace pptui
         void paint (juce::Graphics& g) override
         {
             const auto b = getLocalBounds().toFloat();
-            g.setColour (skc::bg.withAlpha (0.6f));
+            g.setColour (juce::Colour (0xff0b0708));
             g.fillRoundedRectangle (b, 3.0f);
+            g.setColour (skc::line.withAlpha (0.6f));
+            g.drawRoundedRectangle (b.reduced (0.5f), 3.0f, 1.0f);
             if (shared == nullptr) return;
             const int s = shared->sel;
-            std::array<float, kNumParams> prm {};
-            for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = proc.getParam (i);
-            const bool bi = sourceBipolar (s, prm.data());
-            const float mid = bi ? b.getCentreY() : b.getBottom() - 3.0f, amp = bi ? b.getHeight() * 0.5f - 3.0f : b.getHeight() - 6.0f;
-            g.setColour (skc::line);
-            g.drawHorizontalLine ((int) mid, b.getX(), b.getRight());
-            juce::Path p;
-            for (int i = 0; i < Shared::kHist; ++i)
+            const bool bi = srcBipolar (proc, s);
+            const auto scr = b.reduced (4.0f, 4.0f).withTrimmedTop (12.0f).withTrimmedBottom (12.0f);
+            // the grid: quarters of the cycle (or of the trace), the centre line
+            for (int i = 1; i < 8; ++i)
             {
-                const float v = shared->hist[s][(shared->pos + i) % Shared::kHist];
-                const float x = b.getX() + b.getWidth() * (float) i / (float) (Shared::kHist - 1), y = mid - juce::jlimit (-1.0f, 1.0f, v) * amp;
-                if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
+                g.setColour ((i % 2 == 0 ? skc::line : skc::line.withAlpha (0.4f)));
+                g.drawVerticalLine ((int) (scr.getX() + scr.getWidth() * (float) i / 8.0f), scr.getY(), scr.getBottom());
             }
-            g.setColour (gold());
-            g.strokePath (p, juce::PathStrokeType (1.4f));
+            g.setColour (skc::line);
+            g.drawHorizontalLine ((int) (bi ? scr.getCentreY() : scr.getBottom()), scr.getX(), scr.getRight());
+
+            const auto pic = picture (s, scr, bi, Shared::kHist);
+            if (pic.ok)
+            {
+                fillUnder (g, pic, scr, gold(), 0.32f);
+                glowStroke (g, pic.line, juce::Colour (0xffffd27a), 1.6f, 1.0f);
+                // the afterglow: where the head was a moment ago
+                trail[(size_t) tpos] = pic.head; tpos = (tpos + 1) % (int) trail.size(); tfill = juce::jmin ((int) trail.size(), tfill + 1);
+                for (int i = 0; i < tfill; ++i)
+                {
+                    const auto& q = trail[(size_t) ((tpos - tfill + i + (int) trail.size()) % (int) trail.size())];
+                    if (isPeriodic (s) && q.x > pic.head.x + 0.5f) continue;   // the cycle wrapped
+                    const float k = (float) (i + 1) / (float) tfill;
+                    g.setColour (juce::Colour (0xffffd27a).withAlpha (0.06f + 0.4f * k));
+                    g.fillEllipse (q.x - 1.0f - 1.6f * k, q.y - 1.0f - 1.6f * k, 2.0f + 3.2f * k, 2.0f + 3.2f * k);
+                }
+                if (isPeriodic (s))
+                {
+                    g.setColour (juce::Colour (0xffffd27a).withAlpha (0.4f));
+                    g.drawVerticalLine ((int) pic.head.x, scr.getY(), scr.getBottom());
+                    // the threads that run at their own phase: a red mark where each of them is
+                    const int k = s - srcLfo;
+                    const double cyc = shared->v.cyc[k];
+                    for (auto& t : proc.threads())
+                    {
+                        if (t.src != s || std::abs (t.phase) < 0.001f) continue;
+                        const double c = cyc + (double) t.phase, f = c - std::floor (c);
+                        const float x = scr.getX() + (float) f * scr.getWidth();
+                        const float val = sk::link::evalPeriodic (shared->v.defs[k], c);
+                        const float y = bi ? scr.getCentreY() - val * scr.getHeight() * 0.5f : scr.getBottom() - val * scr.getHeight();
+                        g.setColour (crimson().withAlpha (0.35f));
+                        g.drawVerticalLine ((int) x, scr.getY(), scr.getBottom());
+                        g.setColour (crimson().brighter (0.3f));
+                        g.fillEllipse (x - 2.6f, y - 2.6f, 5.2f, 5.2f);
+                    }
+                }
+                glowDot (g, pic.head, 2.2f, juce::Colour (0xffffd27a));
+            }
+
+            // the header: the source's sigil, its name and range, its value now
+            sk::sigilui::draw (g, kSourceNames[s], juce::Rectangle<float> (b.getX() + 4.0f, b.getY() + 1.0f, 12.0f, 12.0f), crimson().brighter (0.2f), 0.9f);
             g.setColour (skc::text);
-            g.setFont (skc::sans (10.5f, true));
-            g.drawText (juce::String (kSourceNames[s]).toUpperCase() + (bi ? "  -1..1" : "  0..1"), b.reduced (6.0f, 2.0f).toNearestInt(), juce::Justification::topLeft, false);
-            g.setColour (gold());
-            g.drawText (juce::String (valueOf (s), 2), b.reduced (6.0f, 2.0f).toNearestInt(), juce::Justification::topRight, false);
+            g.setFont (skc::sans (10.0f, true));
+            g.drawText (juce::String (kSourceNames[s]).toUpperCase() + (bi ? "   -1..1" : "   0..1"), juce::Rectangle<float> (b.getX() + 19.0f, b.getY() + 1.0f, 200.0f, 12.0f), juce::Justification::centredLeft, false);
+            g.setColour (juce::Colour (0xffffd27a));
+            const float v = valueOf (s);
+            g.drawText ((bi && v >= 0.0f ? "+" : "") + juce::String (v, 2), juce::Rectangle<float> (b.getRight() - 64.0f, b.getY() + 1.0f, 58.0f, 12.0f), juce::Justification::centredRight, false);
+
+            // sixteen candles along the bar: the sixteenth that plays burns bright, the rest smoulder
+            const double beat = shared->beat;
+            const int six = (int) std::floor (beat * 4.0) % 16;
+            const float frac = (float) (beat * 4.0 - std::floor (beat * 4.0));
+            for (int i = 0; i < 16; ++i)
+            {
+                const float x = b.getX() + 10.0f + (b.getWidth() - 20.0f) * ((float) i + 0.5f) / 16.0f;
+                const float lit = i == ((six + 16) % 16) ? 1.0f - 0.5f * frac : (i % 4 == 0 ? 0.22f : 0.08f);
+                candle (g, x, b.getBottom() - 5.0f, 7.0f, lit, (float) i);
+            }
         }
+        void reset() { tfill = 0; }
     private:
         PuppeteerProcessor& proc;
+        std::array<juce::Point<float>, 12> trail {};
+        int tpos = 0, tfill = 0;
     };
 
     // ---- the big card: the chosen source's settings
@@ -698,14 +945,15 @@ namespace pptui
             for (int i = 0; i < (int) panes.size(); ++i) panes[(size_t) i]->setVisible (i == cur);
             const bool steps = cur >= srcSteps && cur < srcSteps + 2;
             scope.setVisible (! steps);
+            scope.reset();
             resized();
             repaint();
         }
         void resized() override
         {
             const bool steps = cur >= srcSteps && cur < srcSteps + 2;
-            scope.setBounds (0, 0, getWidth(), 40);
-            for (auto& pn : panes) pn->setBounds (0, steps ? 0 : 46, getWidth(), getHeight() - (steps ? 0 : 46));
+            scope.setBounds (0, 0, getWidth(), 60);
+            for (auto& pn : panes) pn->setBounds (0, steps ? 0 : 64, getWidth(), getHeight() - (steps ? 0 : 64));
         }
         void repaintScope() { if (scope.isVisible()) scope.repaint(); for (auto* sb : bars) if (sb->isShowing()) sb->repaint(); }
 
@@ -734,7 +982,7 @@ namespace pptui
             if (s < srcLfo)
             {
                 auto k = std::make_unique<sk::ui::Knob> (proc, pMacro1 + (s - srcMacro), kSourceNames[s]);
-                p->setTop (std::move (k), 88);
+                p->setTop (std::move (k), 70);
                 p->left.note ("Turn it here, on THE HANDS, or automate it in the host: every thread moves with it.");
             }
             else if (s < srcSteps)
@@ -907,21 +1155,82 @@ void PuppeteerMap::tick()
     shared->have = typed.copyView (shared->v) || shared->have;
     for (int s = 0; s < kNumSources; ++s) shared->hist[s][shared->pos] = shared->v.value[s];
     shared->pos = (shared->pos + 1) % Shared::kHist;
+    if (shared->have)
+    {
+        shared->chaosX[shared->cpos] = shared->v.chaosX;
+        shared->chaosY[shared->cpos] = shared->v.chaosY;
+        shared->cpos = (shared->cpos + 1) % Shared::kTrail;
+        shared->cfill = juce::jmin (Shared::kTrail, shared->cfill + 1);
+        for (int k = 0; k < 2; ++k)
+        {
+            const int len = juce::jlimit (1, 16, shared->v.defs[4 + k].len);
+            const int cur = juce::jlimit (0, len - 1, (int) (shared->v.stepPos[k] * (float) len));
+            for (auto& gl : shared->stepGlow[k]) gl *= 0.86f;
+            shared->stepGlow[k][cur] = 1.0f;
+        }
+        shared->beat = shared->v.playing ? shared->v.ppq : nowSec() * 2.0;
+    }
     if (onTick) onTick();
 }
 
 void PuppeteerMap::paint (juce::Graphics& g)
 {
     const auto b = getLocalBounds().toFloat();
-    // a velvet stage: dark, a little crimson at the foot, faint strings hanging from the top
+    const float t = (float) time;
+    // a velvet stage: dark, a little crimson at the foot
     juce::ColourGradient grad (skc::mapBg.brighter (0.05f), b.getCentreX(), b.getY(), skc::mapBg.interpolatedWith (crimson(), 0.12f), b.getCentreX(), b.getBottom(), false);
     g.setGradientFill (grad);
     g.fillRoundedRectangle (b, 3.0f);
-    g.setColour (gold().withAlpha (0.06f));
-    for (int i = 0; i < 14; ++i)
+
+    // a summoning circle behind the plugins, turning very slowly: two rings, a seven-point star, the sources' sigils
     {
-        const float x = 360.0f + (float) i * 36.0f + 6.0f * std::sin ((float) i * 1.7f);
-        g.drawLine (x, 0.0f, x + 3.0f * std::sin ((float) time * 0.6f + (float) i), b.getBottom(), 0.6f);
+        const juce::Point<float> c (602.0f, 106.0f);
+        const float R = 92.0f, a0 = t * 0.03f;
+        g.setColour (gold().withAlpha (0.07f));
+        g.drawEllipse (c.x - R, c.y - R, 2.0f * R, 2.0f * R, 1.0f);
+        g.drawEllipse (c.x - R + 16.0f, c.y - R + 16.0f, 2.0f * R - 32.0f, 2.0f * R - 32.0f, 0.8f);
+        juce::Path star;
+        for (int i = 0; i <= 7; ++i)
+        {
+            const float a = -a0 * 1.5f + (float) ((i * 3) % 7) / 7.0f * juce::MathConstants<float>::twoPi;
+            const juce::Point<float> q (c.x + (R - 16.0f) * std::sin (a), c.y - (R - 16.0f) * std::cos (a));
+            if (i == 0) star.startNewSubPath (q); else star.lineTo (q);
+        }
+        g.setColour (crimson().withAlpha (0.07f));
+        g.strokePath (star, juce::PathStrokeType (0.8f));
+        for (int i = 0; i < 12; ++i)
+        {
+            const float a = a0 + (float) i / 12.0f * juce::MathConstants<float>::twoPi;
+            const juce::Point<float> q (c.x + (R - 8.0f) * std::sin (a), c.y - (R - 8.0f) * std::cos (a));
+            sk::sigilui::draw (g, kSourceNames[(i * 2) % kNumSources], juce::Rectangle<float> (q.x - 6.0f, q.y - 6.0f, 12.0f, 12.0f), gold().withAlpha (0.10f), 0.7f);
+        }
+    }
+
+    // the hunger: the more the threads pull, the redder the foot of the stage, pulsing on the beat
+    float pull = 0.0f;
+    for (auto& th : typed.threads()) pull += std::abs (th.amount * valueOf (th.src));
+    const float hunger = juce::jlimit (0.0f, 1.0f, pull / 2.5f);
+    const double beat = shared != nullptr ? shared->beat : 0.0;
+    const float pulse = std::pow (1.0f - (float) (beat - std::floor (beat)), 3.0f);
+    if (hunger > 0.01f)
+    {
+        g.setGradientFill (juce::ColourGradient (crimson().withAlpha (0.0f), 0.0f, b.getBottom() - 90.0f,
+                                                 crimson().withAlpha ((0.10f + 0.22f * hunger) * (0.6f + 0.4f * pulse)), 0.0f, b.getBottom(), false));
+        g.fillRoundedRectangle (b, 3.0f);
+    }
+
+    // embers rising from the foot, more of them as the hunger grows
+    const int embers = 14 + (int) (26.0f * hunger);
+    for (int i = 0; i < embers; ++i)
+    {
+        const float h1 = std::fmod ((float) i * 0.6180339f, 1.0f), h2 = std::fmod ((float) i * 0.4142135f + 0.3f, 1.0f), h3 = std::fmod ((float) i * 0.7320508f + 0.1f, 1.0f);
+        const float speed = 6.0f + 14.0f * h2;
+        const float y = b.getBottom() - std::fmod (t * speed + h3 * (b.getHeight() + 20.0f), b.getHeight() + 20.0f);
+        const float x = 330.0f + h1 * 520.0f + 5.0f * std::sin (t * (0.6f + h2) + (float) i);
+        const float life = juce::jlimit (0.0f, 1.0f, (y - b.getY()) / b.getHeight());
+        g.setColour ((h2 > 0.5f ? flameCol() : crimson()).withAlpha (life * (0.25f + 0.35f * h3)));
+        const float r = 0.6f + 1.0f * h3;
+        g.fillEllipse (x - r, y - r, 2.0f * r, 2.0f * r);
     }
 }
 
@@ -955,40 +1264,77 @@ PuppeteerEditor::PuppeteerEditor (PuppeteerProcessor& p)
         if (macros != nullptr) macros->repaint();
         if (threads != nullptr && typed.isLearning() != wasLearning) { wasLearning = typed.isLearning(); threads->repaint(); }
         if (threads != nullptr && (int) typed.threads().size() != lastThreads) { lastThreads = (int) typed.threads().size(); threads->repaint(); }
+        if (threads != nullptr) threads->repaint();   // the needles ride the bars
+        if ((++artTick & 1) == 0) repaint (20, kPosterY - 4, 860, 84);   // the cards' living pictures, at 15 frames a second
     };
 
     // ---- the cards: three small, one big
-    auto art = [] (int which)
+    auto art = [this] (int which)
     {
-        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([which] (juce::Graphics& g, juce::Rectangle<float> box)
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, which] (juce::Graphics& g, juce::Rectangle<float> box)
         {
             const auto c = box.getCentre();
-            g.setColour (gold().withAlpha (0.8f));
+            const float t = (float) nowSec();
             if (which == 0)
             {
-                // a hand on the control bar
-                g.drawLine (c.x - 26, c.y - 6, c.x + 26, c.y - 6, 2.0f);
-                g.drawLine (c.x, c.y - 16, c.x, c.y + 12, 2.0f);
-                for (int i = 0; i < 4; ++i) g.drawLine (c.x - 18 + i * 12.0f, c.y - 6, c.x - 18 + i * 12.0f, c.y + 14, 0.8f);
+                // the control bar, tilting with Macro 1; eight strings hang from it, bright as their macros
+                const float tilt = (typed.getParam (pMacro1) / 100.0f - 0.5f) * 0.25f + 0.03f * std::sin (t * 0.9f);
+                const float ca = std::cos (tilt), sa = std::sin (tilt);
+                auto rot = [&] (float x, float y) { return juce::Point<float> (c.x + x * ca - y * sa, c.y - 8.0f + x * sa + y * ca); };
+                for (int m = 0; m < 8; ++m)
+                {
+                    const float v = typed.getParam (pMacro1 + m) / 100.0f;
+                    const auto top = rot (-28.0f + (float) m * 8.0f, 0.0f);
+                    juce::Path sp;
+                    sp.startNewSubPath (top);
+                    const float sway = 2.0f * std::sin (t * 1.7f + (float) m);
+                    sp.quadraticTo (top.x + sway, top.y + 10.0f, top.x + sway * 0.5f, box.getBottom() - 2.0f);
+                    glowStroke (g, sp, gold().withAlpha (0.2f + 0.75f * v), 0.8f, v);
+                }
+                juce::Path bar;
+                bar.startNewSubPath (rot (-32.0f, 0.0f)); bar.lineTo (rot (32.0f, 0.0f));
+                bar.startNewSubPath (rot (0.0f, -10.0f)); bar.lineTo (rot (0.0f, 8.0f));
+                glowStroke (g, bar, gold(), 2.2f, 0.6f);
             }
             else if (which == 1)
             {
+                // four cords from a knot, trembling with the chosen source, sparks running out along them
+                const int sel = shared != nullptr ? shared->sel : 0;
+                const float act = std::abs (valueOf (sel));
+                const juce::Point<float> a (c.x - 34.0f, c.y);
                 for (int i = 0; i < 4; ++i)
                 {
-                    juce::Path p; p.startNewSubPath (c.x - 30, c.y);
-                    p.cubicTo (c.x - 10, c.y, c.x + 5, c.y - 14 + i * 9.0f, c.x + 30, c.y - 14 + i * 9.0f);
-                    g.strokePath (p, juce::PathStrokeType (1.0f));
+                    const float ey = c.y - 13.0f + (float) i * 8.7f, wob = 2.2f * act * std::sin (t * 9.0f + (float) i * 1.3f);
+                    juce::Path p;
+                    p.startNewSubPath (a);
+                    p.cubicTo (a.x + 20.0f, a.y, c.x + 6.0f, ey + wob, c.x + 34.0f, ey);
+                    glowStroke (g, p, gold().withAlpha (0.55f + 0.4f * act), 1.0f, 0.4f + 0.6f * act);
+                    glowDot (g, p.getPointAlongPath (p.getLength() * std::fmod (t * (0.3f + 0.6f * act) + (float) i * 0.27f, 1.0f)), 1.0f, gold(), 0.4f + 0.6f * act);
                 }
+                g.setColour (crimson().brighter (0.3f));
+                g.fillEllipse (a.x - 3.0f, a.y - 3.0f, 6.0f, 6.0f);
             }
             else if (which == 2)
             {
-                for (int i = 0; i < 3; ++i) g.drawEllipse (c.x - 6 - i * 8.0f, c.y - 6 - i * 4.0f, 12 + i * 16.0f, 12 + i * 8.0f, 1.0f);
+                // what Puppeteer hears: the follower in gold, the hits in red, scrolling
+                const auto r = juce::Rectangle<float> (c.x - 56.0f, c.y - 14.0f, 112.0f, 28.0f);
+                const auto fol = picture (srcFollower, r, false, 64), hit = picture (srcTransient, r, false, 64);
+                if (fol.ok) { fillUnder (g, fol, r, gold(), 0.25f); glowStroke (g, fol.line, gold(), 1.1f, 0.8f); glowDot (g, fol.head, 1.3f, gold()); }
+                if (hit.ok) glowStroke (g, hit.line, crimson().brighter (0.3f), 0.9f, 0.7f);
             }
             else
             {
-                juce::Path p;
-                for (int i = 0; i <= 60; ++i) { const float x = c.x - 60 + i * 2.0f, y = c.y + 10.0f * std::sin ((float) i * 0.3f) * std::sin ((float) i * 0.07f); if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y); }
-                g.strokePath (p, juce::PathStrokeType (1.2f));
+                // the chosen source's sigil, breathing with it between two candles
+                const int sel = shared != nullptr ? shared->sel : 0;
+                const float v = std::abs (valueOf (sel));
+                const float sz = juce::jmin (box.getHeight() - 6.0f, 34.0f) * (0.92f + 0.12f * v);
+                g.setColour (crimson().withAlpha (0.10f + 0.18f * v));
+                g.fillEllipse (c.x - sz * 0.8f, c.y - sz * 0.8f, sz * 1.6f, sz * 1.6f);
+                g.setColour (gold().withAlpha (0.35f));
+                g.drawEllipse (c.x - sz * 0.62f, c.y - sz * 0.62f, sz * 1.24f, sz * 1.24f, 0.8f);
+                sk::sigilui::draw (g, kSourceNames[sel], juce::Rectangle<float> (c.x - sz * 0.5f, c.y - sz * 0.5f, sz, sz), juce::Colour (0xffffd27a).interpolatedWith (crimson(), 0.3f * v), 1.3f);
+                candle (g, c.x - sz - 14.0f, c.y + 8.0f, 11.0f, 0.75f + 0.25f * v, 1.0f);
+                candle (g, c.x + sz + 14.0f, c.y + 8.0f, 11.0f, 0.75f + 0.25f * v, 2.0f);
             }
         });
     };
