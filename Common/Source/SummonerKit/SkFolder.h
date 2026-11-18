@@ -21,6 +21,7 @@
 // from how such sounds usually look, not tuned on a real library.
 
 #include <algorithm>
+#include "SkUcs.h"
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -193,29 +194,18 @@ namespace sk::folder
 
     // UCS (Universal Category System) file names: CatID_FXName_CreatorID_SourceID_..., where the CatID is a category
     // short code and a sub-category short code run together (CRWDWalla_Busy Tavern_ABC_Lib.wav, DSGNStngr_Brass Hit_...),
-    // optionally followed by "-UserCategory" before the first underscore. `stem` is the file name without its extension,
-    // in its own case. A CatID is 3 or 4 capitals followed by a capitalised sub-category with at least one lower-case
-    // letter, letters only, and there must be an underscore after it, so SWORD_clash_01 and Sword_Clash_01 are not UCS.
+    // optionally followed by "-UserCategory" before the first underscore. `stem` is the file name without its extension.
+    // It is UCS only if the text before the first underscore or hyphen is a CatID of the official list (SkUcs.h, v8.2.1,
+    // ignoring case) and there is an underscore after it, so SWORD_clash_01 and Sword_Clash_01 are not UCS but WIND_Gentle is.
     // On success catId is the CatID in lower case and rest is everything after it.
     inline bool parseUcs (const std::string& stem, std::string& catId, std::string& rest)
     {
         const size_t e = stem.find_first_of ("_-");
-        if (e == std::string::npos || e < 5 || e > 14 || stem.find ('_') == std::string::npos) return false;
-        int caps = 0;
-        while (caps < (int) e && stem[(size_t) caps] >= 'A' && stem[(size_t) caps] <= 'Z') ++caps;
-        bool lowerSeen = false;
-        for (size_t i = 0; i < e; ++i)
-        {
-            const char c = stem[i];
-            const bool up = c >= 'A' && c <= 'Z', lo = c >= 'a' && c <= 'z';
-            if (! up && ! lo) return false;
-            if (lo) lowerSeen = true;
-        }
-        if (caps < 3 || ! lowerSeen) return false;
-        // "CRWDWalla": 4 capitals then a capital (the sub-category) is 5 capitals in a row; "AMBForst": AMB + F
-        std::string id = stem.substr (0, e);
-        for (auto& ch : id) if (ch >= 'A' && ch <= 'Z') ch = (char) (ch - 'A' + 'a');
+        if (e == std::string::npos || e < 2 || stem.find ('_') == std::string::npos) return false;
+        const std::string id = stem.substr (0, e);
+        if (sk::ucs::find (id) < 0) return false;
         catId = id;
+        for (auto& ch : catId) if (ch >= 'A' && ch <= 'Z') ch = (char) (ch - 'A' + 'a');
         rest = stem.substr (e + 1);
         return true;
     }
@@ -315,7 +305,8 @@ namespace sk::folder
     // a CatID that says little (a design sound, a miscellany, general foley): the words of the FXName may still place it
     inline bool genericUcs (const Candidate& c)
     {
-        return c.catId.compare (0, 4, "dsgn") == 0 || c.catId.compare (0, 4, "misc") == 0 || c.catId.compare (0, 4, "foly") == 0;
+        const auto& id = c.catId;
+        return id.compare (0, 4, "dsgn") == 0 || id.compare (0, 4, "foly") == 0 || (id.size() >= 4 && id.compare (id.size() - 4, 4, "misc") == 0);
     }
 
     // UCS names first: a file named in the UCS style is placed by its CatID (0.7 to 1.0, the features only order them),

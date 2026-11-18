@@ -1,52 +1,103 @@
 #include "ReaverEditor.h"
+#include "SkCard.h"
 #include <algorithm>
 #include <cmath>
 
 using namespace rvr;
-using sk::rite::kPi;
+
+// Reaver 1.4: the wide Hand (frame 3) on a card: the arena and the option lists on the plate, three cards under it
+// (TIMING, THE SOUND, THE HIT). Every control the old window had is here, nothing is in a gear: the path nodes are dragged on the
+// arena as before. Syntax-checked only (no JUCE here); not seen in a build yet.
 
 namespace
 {
     void reaverPalette()
     {
-        auto& P = sk::rite::pal();
-        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
-        P.panel = juce::Colour (0xff1c1416);
-        P.line = juce::Colour (0xff43292f);
-        P.ink = juce::Colour (0xfff3e7e3);
-        P.dim = juce::Colour (0xffb08c8c);
-        P.accent = juce::Colour (0xffe0566a);
-        P.accent2 = juce::Colour (0xfff7d9a8);
-        P.glow = juce::Colour (0xffff7a8c);
+        skc::grimoireAccent() = { juce::Colour (0xffe0566a), juce::Colour (0xfff7d9a8), juce::Colour (0xffb08c8c), juce::Colour (0xff1c1416) };
     }
 
-    // the mark beside the title: a blade's arc
-    void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+    juce::Font captionFont() { return (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.1f); }
+
+    using PV = std::function<float (int)>;
+
+    class Caption : public juce::Component
     {
-        g.setColour (c);
-        juce::Path p;
-        p.startNewSubPath (r.getX(), r.getBottom());
-        p.quadraticTo (r.getCentreX(), r.getY() - r.getHeight() * 0.3f, r.getRight(), r.getBottom());
-        g.strokePath (p, juce::PathStrokeType (1.6f));
+    public:
+        explicit Caption (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (skc::brass);
+            g.setFont (captionFont());
+            g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
+        }
+    private:
+        juce::String text;
+    };
+
+    //==========================================================================
+    // card I, TIMING: one swing's length, and the rest after it
+    void artTiming (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
+    {
+        const float swing = juce::jlimit (0.05f, 1.0f, pv (pTime) / 4000.0f), rest = juce::jlimit (0.0f, 1.0f, pv (pRest) / 3000.0f);
+        const float x0 = r.getX() + 10.0f, w = r.getWidth() - 20.0f, y = r.getCentreY();
+        const float total = swing + rest * 0.8f + 0.05f, sw = w * swing / total;
+        g.setColour (skc::brass.withAlpha (0.5f + (v != nullptr && v->active != 0 ? 0.4f : 0.0f)));
+        g.fillRoundedRectangle (x0, y - 8.0f, sw, 16.0f, 3.0f);
+        g.setColour (skc::border);
+        g.drawLine (x0 + sw, y, x0 + w, y, 1.5f);
     }
 
-    const char* const kAbout =
-        "Reaver throws your own sound past you. It makes no sound of its own: put it on a scrape, a cloth, a fire, a gust, a foley layer, and the sound flies a path round your head.\n\n"
-        "The circle is the arena seen from above; you are the mark in the middle and up is ahead. Drag the four nodes to bend the path. The bright dot is where your sound is: it pans, gets louder as it comes close, bends in pitch like a real pass-by (Doppler), gains weight in the lows when it is near and opens its highs when it moves fast.\n\n"
-        "Swing sets how it moves (a slow wind-up and a snap, a whip, a double pass, a spin, a rush toward the hit). Trigger chooses what starts it: Loop (with a rest, tempo sync optional), On Hit (your sound starts one swing when it gets loud), or Scrub (hold it at one place). Suction swells the last stretch before the swing ends, and Gap cuts a short hole there so a hit on another track lands clean.\n\n"
-        "At 100 % Mix you hear only the swing, so between swings it is silent.";
+    // card II, THE SOUND: a speed curve (kinetic) with the weight below and the edge above
+    void artSound (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
+    {
+        const float kin = juce::jlimit (0.0f, 1.0f, pv (pKinetic) * 0.01f);
+        const float x0 = r.getX() + 8.0f, w = r.getWidth() - 16.0f, base = r.getBottom() - 8.0f, hgt = r.getHeight() - 20.0f;
+        juce::Path p;
+        for (int i = 0; i <= 40; ++i)
+        {
+            const float t = (float) i / 40.0f, bell = std::sin (t * 3.14159f);
+            const float y = base - hgt * ((1.0f - kin) * 0.5f + kin * bell * bell);
+            if (i == 0) p.startNewSubPath (x0 + t * w, y); else p.lineTo (x0 + t * w, y);
+        }
+        g.setColour (skc::brass);
+        g.strokePath (p, juce::PathStrokeType (1.8f));
+        if (v != nullptr && v->active != 0)
+        {
+            g.setColour (skc::text);
+            const float s = juce::jlimit (0.0f, 1.0f, v->speed);
+            g.fillEllipse (x0 + w * 0.5f - 3.0f, base - hgt * (0.1f + 0.8f * s) - 3.0f, 6.0f, 6.0f);
+        }
+    }
+
+    // card III, THE HIT: the sound swelling in (suction), the gap, then the hit
+    void artHit (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View*)
+    {
+        const float suck = juce::jlimit (0.0f, 1.0f, pv (pSuck) / 1500.0f), gap = juce::jlimit (0.0f, 1.0f, pv (pGap) / 60.0f), depth = pv (pDepth) * 0.01f;
+        const float x0 = r.getX() + 10.0f, w = r.getWidth() - 20.0f, base = r.getBottom() - 8.0f, hgt = r.getHeight() - 20.0f;
+        juce::Path p;
+        const float gx = x0 + w * 0.78f, gw = w * (0.03f + 0.12f * gap);
+        p.startNewSubPath (x0, base);
+        p.lineTo (x0 + w * (0.78f - 0.5f * suck), base - hgt * 0.2f);
+        p.lineTo (gx, base - hgt * (0.2f + 0.5f * suck));
+        p.lineTo (gx, base - hgt * 0.2f * (1.0f - depth * gap));
+        p.lineTo (gx + gw, base - hgt * 0.2f * (1.0f - depth * gap));
+        p.lineTo (gx + gw, base - hgt);
+        p.lineTo (x0 + w, base);
+        g.setColour (skc::brass);
+        g.strokePath (p, juce::PathStrokeType (1.8f));
+    }
 }
 
 juce::AudioProcessorEditor* ReaverTraits::createEditor (sk::SkProcessorBase& p)
 {
     reaverPalette();
-    return sk::rite::makeEditor<ReaverEditor> (static_cast<ReaverProcessor&> (p));
+    return sk::ui::makeEditor<ReaverEditor> (static_cast<ReaverProcessor&> (p));
 }
 
 //==============================================================================
-ReaverStage::ReaverStage (ReaverProcessor& p) : Stage (p), typed (p) {}
+ReaverMap::ReaverMap (ReaverProcessor& p) : MapBase (p), typed (p) {}
 
-void ReaverStage::update (float)
+void ReaverMap::tick()
 {
     if (typed.copyView (view)) haveView = true;
     levelSm += (view.level - levelSm) * 0.3f;
@@ -60,25 +111,33 @@ void ReaverStage::update (float)
         --trailN;
         if (view.active != 0 && trailN < (int) trail.size()) trail[(size_t) trailN++] = toPx (view.x, view.y);
     }
+    repaint();
 }
 
-void ReaverStage::draw (juce::Graphics& g)
+void ReaverMap::paint (juce::Graphics& g)
 {
-    using namespace sk::rite;
-    const auto& P = pal();
-    const auto c = centre();
+    beginClip (g);
+    if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff0c0809), juce::Colour (0xffa83a4a), 4409u);
+    g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
 
-    glow (g, c, 140.0f, P.glow, 0.04f + 0.2f * levelSm + 0.15f * hitSm);
-    g.setColour (P.panel.withAlpha (0.8f));
-    g.fillEllipse (c.x - 126.0f, c.y - 126.0f, 252.0f, 252.0f);
+    const juce::Point<float> c (kCx, kCy);
+    const auto accent = skc::brass, light = skc::text, dim = skc::dim;
+
+    {
+        juce::ColourGradient grad (accent.withAlpha (0.04f + 0.2f * levelSm + 0.15f * hitSm), c.x, c.y, accent.withAlpha (0.0f), c.x + 130.0f, c.y, true);
+        g.setGradientFill (grad);
+        g.fillEllipse (c.x - 130.0f, c.y - 130.0f, 260.0f, 260.0f);
+    }
+    g.setColour (skc::panel.withAlpha (0.8f));
+    g.fillEllipse (c.x - 4.0f * kMetre - 6.0f, c.y - 4.0f * kMetre - 6.0f, 8.0f * kMetre + 12.0f, 8.0f * kMetre + 12.0f);
     for (float m : { 1.0f, 2.0f, 3.0f, 4.0f })
     {
-        g.setColour (P.line.withAlpha (m == 4.0f ? 0.7f : 0.4f));
+        g.setColour (skc::border.withAlpha (m == 4.0f ? 0.9f : 0.5f));
         g.drawEllipse (c.x - m * kMetre, c.y - m * kMetre, m * kMetre * 2.0f, m * kMetre * 2.0f, 1.0f);
     }
-    g.setColour (P.line.withAlpha (0.5f));
-    g.drawLine (c.x - 126.0f, c.y, c.x + 126.0f, c.y, 1.0f);
-    g.drawLine (c.x, c.y - 126.0f, c.x, c.y + 126.0f, 1.0f);
+    g.setColour (skc::border.withAlpha (0.6f));
+    g.drawLine (c.x - 4.0f * kMetre - 6.0f, c.y, c.x + 4.0f * kMetre + 6.0f, c.y, 1.0f);
+    g.drawLine (c.x, c.y - 4.0f * kMetre - 6.0f, c.x, c.y + 4.0f * kMetre + 6.0f, 1.0f);
 
     // the path
     const int swing = juce::roundToInt (param (pSwing));
@@ -99,13 +158,13 @@ void ReaverStage::draw (juce::Graphics& g)
             if (i == 0) path.startNewSubPath (q); else path.lineTo (q);
         }
     }
-    g.setColour (P.accent.withAlpha (0.55f));
+    g.setColour (accent.withAlpha (0.65f));
     g.strokePath (path, juce::PathStrokeType (2.0f));
 
     // the control polygon and the nodes
     if (swing != sFlail)
     {
-        g.setColour (P.dim.withAlpha (0.35f));
+        g.setColour (dim.withAlpha (0.35f));
         for (int i = 0; i < 3; ++i)
             g.drawLine (juce::Line<float> (toPx (param (pN0x + 2 * i), param (pN0y + 2 * i)), toPx (param (pN0x + 2 * i + 2), param (pN0y + 2 * i + 2))), 1.0f);
         const char* const names[4] = { "START", "", "", "HIT" };
@@ -113,21 +172,25 @@ void ReaverStage::draw (juce::Graphics& g)
         {
             const auto q = toPx (param (pN0x + 2 * i), param (pN0y + 2 * i));
             const bool end = i == 0 || i == 3, hot = i == dragNode || i == hoverNode;
-            glow (g, q, hot ? 16.0f : 9.0f, P.glow, (hot ? 0.5f : 0.2f) + (i == 0 ? 0.5f * hitSm : 0.0f));
-            g.setColour (end ? P.accent2 : P.dim);
+            const float ga = (hot ? 0.5f : 0.2f) + (i == 0 ? 0.5f * hitSm : 0.0f);
+            const float gr = hot ? 16.0f : 9.0f;
+            juce::ColourGradient grad (accent.withAlpha (ga), q.x, q.y, accent.withAlpha (0.0f), q.x + gr, q.y, true);
+            g.setGradientFill (grad);
+            g.fillEllipse (q.x - gr, q.y - gr, gr * 2.0f, gr * 2.0f);
+            g.setColour (end ? light : dim);
             g.drawEllipse (q.x - 5.5f, q.y - 5.5f, 11.0f, 11.0f, hot ? 2.2f : 1.5f);
             if (end) g.fillEllipse (q.x - 2.0f, q.y - 2.0f, 4.0f, 4.0f);
             if (*names[i])
             {
-                g.setFont (cinzel (8.5f).withExtraKerningFactor (0.2f));
-                g.setColour (P.dim.withAlpha (0.9f));
+                g.setFont (skc::sans (8.5f));
+                g.setColour (dim.withAlpha (0.9f));
                 g.drawText (names[i], juce::Rectangle<float> (q.x - 24.0f, q.y + 8.0f, 48.0f, 11.0f), juce::Justification::centred, false);
             }
         }
     }
 
     // you
-    g.setColour (P.ink);
+    g.setColour (light);
     juce::Path tri; tri.addTriangle (c.x, c.y - 7.0f, c.x - 5.0f, c.y + 5.0f, c.x + 5.0f, c.y + 5.0f);
     g.fillPath (tri);
 
@@ -135,20 +198,35 @@ void ReaverStage::draw (juce::Graphics& g)
     for (int i = 0; i < trailN; ++i)
     {
         const float a = (float) (i + 1) / (float) juce::jmax (1, trailN);
-        g.setColour (P.accent2.withAlpha (0.45f * a * a));
+        g.setColour (light.withAlpha (0.45f * a * a));
         const float r = 1.5f + 2.0f * a;
         g.fillEllipse (trail[(size_t) i].x - r, trail[(size_t) i].y - r, r * 2.0f, r * 2.0f);
     }
     if (view.active != 0)
     {
         const auto q = toPx (view.x, view.y);
-        glow (g, q, 14.0f + 8.0f * view.speed, P.glow, 0.5f + 0.4f * levelSm);
-        g.setColour (P.accent2);
+        const float gr = 14.0f + 8.0f * view.speed;
+        juce::ColourGradient grad (accent.withAlpha (0.5f + 0.4f * levelSm), q.x, q.y, accent.withAlpha (0.0f), q.x + gr, q.y, true);
+        g.setGradientFill (grad);
+        g.fillEllipse (q.x - gr, q.y - gr, gr * 2.0f, gr * 2.0f);
+        g.setColour (light);
         g.fillEllipse (q.x - 4.0f, q.y - 4.0f, 8.0f, 8.0f);
     }
 }
 
-void ReaverStage::gesture (int n, bool begin)
+int ReaverMap::nodeAt (juce::Point<float> p) const
+{
+    int n = -1;
+    float best = 14.0f;
+    for (int i = 0; i < 4; ++i)
+    {
+        const float d = p.getDistanceFrom (toPx (param (pN0x + 2 * i), param (pN0y + 2 * i)));
+        if (d < best) { best = d; n = i; }
+    }
+    return n;
+}
+
+void ReaverMap::gesture (int n, bool begin)
 {
     for (int k = 0; k < 2; ++k)
         if (auto* p = typed.state->getParameter (typed.info (pN0x + 2 * n + k).id))
@@ -157,116 +235,131 @@ void ReaverStage::gesture (int n, bool begin)
         }
 }
 
-void ReaverStage::setNode (int n, juce::Point<float> px)
+void ReaverMap::setNode (int n, juce::Point<float> px)
 {
-    const float x = juce::jlimit (-4.0f, 4.0f, (px.x - centre().x) / kMetre), y = juce::jlimit (-4.0f, 4.0f, (centre().y - px.y) / kMetre);
+    const float x = juce::jlimit (-4.0f, 4.0f, (px.x - kCx) / kMetre), y = juce::jlimit (-4.0f, 4.0f, (kCy - px.y) / kMetre);
     for (int k = 0; k < 2; ++k)
         if (auto* p = typed.state->getParameter (typed.info (pN0x + 2 * n + k).id))
             p->setValueNotifyingHost (p->convertTo0to1 (k == 0 ? x : y));
 }
 
-void ReaverStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
+void ReaverMap::mouseDown (const juce::MouseEvent& e)
 {
-    dragNode = -1;
-    float best = 14.0f;
-    for (int i = 0; i < 4; ++i)
-    {
-        const float d = p.getDistanceFrom (toPx (param (pN0x + 2 * i), param (pN0y + 2 * i)));
-        if (d < best) { best = d; dragNode = i; }
-    }
+    dragNode = nodeAt (e.position);
     if (dragNode >= 0) gesture (dragNode, true);
 }
 
-void ReaverStage::stageDrag (juce::Point<float> p, const juce::MouseEvent&)
+void ReaverMap::mouseDrag (const juce::MouseEvent& e)
 {
-    if (dragNode >= 0) setNode (dragNode, p);
+    if (dragNode >= 0) setNode (dragNode, e.position);
 }
 
-void ReaverStage::stageUp (juce::Point<float>, const juce::MouseEvent&)
+void ReaverMap::mouseUp (const juce::MouseEvent&)
 {
     if (dragNode >= 0) gesture (dragNode, false);
     dragNode = -1;
 }
 
-void ReaverStage::stageDouble (juce::Point<float> p)
+void ReaverMap::mouseMove (const juce::MouseEvent& e)
 {
-    for (int i = 0; i < 4; ++i)
-        if (p.getDistanceFrom (toPx (param (pN0x + 2 * i), param (pN0y + 2 * i))) < 14.0f)
-        {
-            resetParam (pN0x + 2 * i); resetParam (pN0y + 2 * i);
-            return;
-        }
+    const int h = nodeAt (e.position);
+    if (h != hoverNode) { hoverNode = h; setMouseCursor (h >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); }
+}
+
+void ReaverMap::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    const int n = nodeAt (e.position);
+    if (n >= 0) resetParams ({ pN0x + 2 * n, pN0y + 2 * n });
 }
 
 //==============================================================================
 ReaverEditor::ReaverEditor (ReaverProcessor& p)
-    : Editor (p, { "Reaver", kAbout, drawMark }), typed (p), stage (p)
+    : Editor (p, { "Rea", "ver", "throws your sound past you",
+                   "REAVER", "MELEE SWING DESIGNER", { "SWING" }, sk::ui::Emblem::sword, 3, "BOOK III", 3, 3 }),
+      typed (p), map (p)
 {
-    setStage (stage);
+    setMap (map);
 
-    node (pTime,    "Time",     0.0f);
-    node (pDoppler, "Doppler",  45.0f);
-    nodeKin = node (pKinetic, "Kinetic", 90.0f);
-    node (pWeight,  "Weight",   135.0f);
-    node (pEdge,    "Edge",     180.0f);
-    node (pWhip,    "Whip",     225.0f);
-    node (pSweep,   "Sweep",    270.0f);
-    node (pSuck,    "Suction",  315.0f);
+    // ---- the plate (860 x 212): Swing and Trigger on the left, the arena in the middle, Note Length on the right
+    auto list = [this] (int param, juce::Rectangle<int> r)
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, 1);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    const int rowH = 24;
+    plate (std::make_unique<Caption> ("SWING"),       { 16, 6, 120, 18 });    list (pSwing,   { 12, 24, 130, rowH * 5 });
+    plate (std::make_unique<Caption> ("TRIGGER"),     { 156, 6, 100, 18 });   list (pTrigger, { 152, 24, 110, rowH * 3 });
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("TEMPO SYNC");
+        b->setTooltip (proc.paramHelp (pSync));
+        b->onClick = [this]
+        {
+            if (auto* prm = typed.state->getParameter (typed.info (pSync).id))
+            {
+                prm->beginChangeGesture();
+                prm->setValueNotifyingHost (typed.getParam (pSync) > 0.5f ? 0.0f : 1.0f);
+                prm->endChangeGesture();
+            }
+        };
+        syncButton = plate (std::move (b), { 152, 108, 110, 28 });
+    }
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("SWING NOW");
+        b->setTooltip ("Start one swing now (in On Hit mode).");
+        b->onClick = [this] { typed.sendCommand (cmdFire); };
+        plate (std::move (b), { 152, 142, 110, 28 });
+    }
+    plate (std::make_unique<Caption> ("NOTE LENGTH"), { 712, 6, 130, 18 });   list (pDiv, { 708, 24, 140, rowH * 6 });
 
-    swingButton = button ("SWING: CLEAVER", [this] { cycle (pSwing, 5); });
-    swingButton->setTooltip ("Cleaver, Rapier, Polearm, Flail, Riser: how the swing moves along its path.");
-    trigButton = button ("TRIGGER: LOOP", [this] { cycle (pTrigger, 3); });
-    trigButton->setTooltip ("Loop, On Hit (your sound starts a swing) or Scrub (hold at Position).");
-    button ("SWING NOW", [this] { typed.sendCommand (cmdFire); })->setTooltip ("Start one swing now (in On Hit mode).");
+    // ---- the three cards
+    const PV pv = [this] (int i) { return typed.getParam (i); };
+    auto art = [this, pv] (int which)
+    {
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, pv, which] (juce::Graphics& g, juce::Rectangle<float> box)
+        {
+            const Dsp::View* v = map.hasView() ? &map.currentView() : nullptr;
+            if (which == 0) artTiming (g, box, pv, v);
+            else if (which == 1) artSound (g, box, pv, v);
+            else artHit (g, box, pv, v);
+        });
+    };
 
-    setting (pSwing, "Swing");
-    setting (pTrigger, "Trigger");
-    setting (pPos, "Position (Scrub)");
-    setting (pSync, "Tempo sync");
-    setting (pDiv, "Note length");
-    setting (pRest, "Rest");
-    setting (pSens, "Sensitivity");
-    setting (pHold, "Holdoff");
-    setting (pGap, "Gap");
-    setting (pDepth, "Gap depth");
-    setting (pMix, "Mix");
-    setting (pOutput, "Output");
-}
+    wideCard (0, "I TIMING", "when and how long", art (0));
+    row (0, pTime, "Swing time");
+    row (0, pRest, "Rest");
+    row (0, pPos, "Position (Scrub)");
+    row (0, pSens, "Sensitivity");
+    row (0, pHold, "Holdoff");
 
-void ReaverEditor::cycle (int index, int count)
-{
-    auto* prm = proc.state->getParameter (proc.info (index).id);
-    if (prm == nullptr) return;
-    const int next = (juce::roundToInt (proc.getParam (index)) + 1) % count;
-    prm->beginChangeGesture();
-    prm->setValueNotifyingHost (prm->convertTo0to1 ((float) next));
-    prm->endChangeGesture();
+    wideCard (0, "II THE SOUND", "what the swing does to it", art (1));
+    row (0, pDoppler, "Doppler");
+    row (0, pKinetic, "Kinetic");
+    row (0, pWeight, "Weight");
+    row (0, pEdge, "Edge");
+    row (0, pWhip, "Whip");
+    row (0, pSweep, "Sweep");
+
+    wideCard (0, "III THE HIT", "suction, gap and level", art (2));
+    row (0, pSuck, "Suction");
+    row (0, pGap, "Gap");
+    row (0, pDepth, "Gap depth");
+    row (0, pMix, "Mix");
+    row (0, pOutput, "Output");
+
+    finish();
 }
 
 void ReaverEditor::tick()
 {
-    const int s = juce::roundToInt (proc.getParam (pSwing)), t = juce::roundToInt (proc.getParam (pTrigger));
-    if (s != lastSwing && swingButton != nullptr)
-    {
-        lastSwing = s;
-        swingButton->setButtonText (juce::String ("SWING: ") + juce::String (kSwingNames[juce::jlimit (0, 4, s)]).toUpperCase());
-        swingButton->repaint();
-    }
-    if (t != lastTrig && trigButton != nullptr)
-    {
-        lastTrig = t;
-        trigButton->setButtonText (juce::String ("TRIGGER: ") + juce::String (kTriggerNames[juce::jlimit (0, 2, t)]).toUpperCase());
-        trigButton->repaint();
-    }
-    if (stage.haveView && nodeKin != nullptr)
-    {
-        nodeKin->lit = juce::jlimit (0.0f, 1.0f, stage.view.speed);
-        nodeKin->repaint();
-    }
+    if (syncButton != nullptr) syncButton->setToggleState (typed.getParam (pSync) > 0.5f, juce::dontSendNotification);
 }
 
-void ReaverEditor::status (juce::String& s)
+void ReaverEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
-    const auto& v = stage.view;
-    s = juce::String (v.seq) + " swings   .   " + (v.active != 0 ? "swinging" : "waiting") + "   .   drag the nodes to bend the path";
+    const auto& v = map.currentView();
+    labels.add ("SWINGS");  values.add (juce::String (v.seq));
+    labels.add ("STATE");   values.add (v.active != 0 ? "swinging" : "waiting");
+    rightLabel = "SWING";
+    rightValue = fmt (pSwing) + ", " + fmt (pTrigger);
 }

@@ -1,85 +1,192 @@
 #include "SlumberEditor.h"
+#include "SkCard.h"
 #include <algorithm>
 #include <cmath>
 
 using namespace slm;
-using sk::rite::kPi;
-using sk::rite::kTwoPi;
+
+// Slumber 0.5: the wide Hand (frame 3) on its black-and-red card: a plate (the sleeper under 16 eyes, the echo Model
+// and Spread, the Filter, FREEZE / LOOP REC / CLEAR LOOP) over four cards: DRONE AND LOOP, FILTER, ECHO, FOG.
+// Every control of the old two-page gear is on the window now except three rarely used choices (Wobble Shape, Loop Source,
+// Loop Position), which are in the gear. Syntax-checked only (no JUCE here); not seen in a build yet.
 
 namespace
 {
-    // an old black card: pale ash for text, blood red for what is live and for the border
     const juce::Colour kRed (0xffc4241c);
 
     void slumberPalette()
     {
-        auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff070404);
-        P.panel = juce::Colour (0xff140a0a);
-        P.line = juce::Colour (0xff561816);
-        P.ink = juce::Colour (0xfff0d8d2);
-        P.dim = juce::Colour (0xffa0716a);
-        P.accent = juce::Colour (0xffdc2b21);
-        P.accent2 = juce::Colour (0xfff0d8d2);
-        P.glow = juce::Colour (0xffff4b3b);
+        skc::grimoireAccent() = { juce::Colour (0xffdc2b21), juce::Colour (0xfff0d8d2), juce::Colour (0xffa0716a), juce::Colour (0xff140a0a) };
     }
 
-    // the little mark beside the title: a closed eye
-    void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+    juce::Font captionFont() { return (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.1f); }
+
+    using PV = std::function<float (int)>;
+
+    class Caption : public juce::Component
     {
-        g.setColour (c);
-        juce::Path p;
-        const float cx = r.getCentreX(), cy = r.getCentreY() - 1.0f;
-        p.startNewSubPath (r.getX() + 1.0f, cy);
-        p.quadraticTo (cx, cy + r.getHeight() * 0.55f, r.getRight() - 1.0f, cy);
-        g.strokePath (p, juce::PathStrokeType (1.6f));
-        for (int i = -1; i <= 1; ++i)
-            g.drawLine (cx + (float) i * 4.0f, cy + 3.2f - (float) (i * i) * 0.8f, cx + (float) i * 5.0f, cy + 6.0f, 1.0f);
+    public:
+        explicit Caption (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (skc::brass);
+            g.setFont (captionFont());
+            g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
+        }
+    private:
+        juce::String text;
+    };
+
+    class GearButton : public juce::Button
+    {
+    public:
+        GearButton() : juce::Button ("extras") {}
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto b = getLocalBounds().toFloat().reduced (3.0f);
+            const auto c = b.getCentre();
+            const float r = b.getWidth() * 0.5f;
+            g.setColour (down || over ? skc::text : skc::brass);
+            for (int i = 0; i < 8; ++i)
+            {
+                const float a = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
+                g.drawLine (c.x + std::cos (a) * r * 0.7f, c.y + std::sin (a) * r * 0.7f, c.x + std::cos (a) * r, c.y + std::sin (a) * r, 2.2f);
+            }
+            g.drawEllipse (c.x - r * 0.68f, c.y - r * 0.68f, r * 1.36f, r * 1.36f, 1.4f);
+            g.drawEllipse (c.x - r * 0.26f, c.y - r * 0.26f, r * 0.52f, r * 0.52f, 1.2f);
+        }
+    };
+
+    // the three rarely used choices
+    class ExtrasPanel : public juce::Component
+    {
+    public:
+        explicit ExtrasPanel (SlumberProcessor& p)
+            : wobble (p, pWobble, 2), loopSrc (p, pLoopSrc, 2), loopPost (p, pLoopPost, 2)
+        {
+            for (juce::Component* c : { (juce::Component*) &wobble, (juce::Component*) &loopSrc, (juce::Component*) &loopPost }) addAndMakeVisible (c);
+            setSize (360, 10 + 3 * 66 + 10);
+        }
+        void resized() override
+        {
+            int y = 26;
+            for (juce::Component* c : { (juce::Component*) &wobble, (juce::Component*) &loopSrc, (juce::Component*) &loopPost })
+            {
+                c->setBounds (10, y, getWidth() - 20, 40);
+                y += 66;
+            }
+        }
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (skc::bg);
+            g.setColour (skc::brass);
+            g.setFont (captionFont());
+            const char* names[3] = { "WOBBLE SHAPE", "THE LOOP RECORDS", "THE LOOP PLAYS" };
+            for (int i = 0; i < 3; ++i) g.drawText (names[i], 10, 8 + i * 66, getWidth() - 20, 16, juce::Justification::centredLeft, false);
+        }
+
+    private:
+        sk::ui::ChoiceGrid wobble, loopSrc, loopPost;
+    };
+
+    //==========================================================================
+    // small pictures for the cards
+    void artDrone (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
+    {
+        const float amt = juce::jlimit (0.0f, 1.0f, pv (pDrone) * 0.01f);
+        const float mid = r.getCentreY();
+        juce::Path w;
+        for (int i = 0; i <= 60; ++i)
+        {
+            const float x = r.getX() + 8.0f + (float) i / 60.0f * (r.getWidth() - 16.0f);
+            const float y = mid + std::sin ((float) i * 0.5f) * (4.0f + 18.0f * amt) * std::sin ((float) i / 60.0f * 3.14159f);
+            if (i == 0) w.startNewSubPath (x, y); else w.lineTo (x, y);
+        }
+        g.setColour (skc::brass.withAlpha (0.5f + 0.4f * amt));
+        g.strokePath (w, juce::PathStrokeType (1.6f));
+        if (v != nullptr && v->hasLoop)
+        {
+            const float x = r.getX() + 8.0f + juce::jlimit (0.0f, 1.0f, v->loopPos) * (r.getWidth() - 16.0f);
+            g.setColour (skc::text);
+            g.drawLine (x, r.getY() + 6.0f, x, r.getBottom() - 6.0f, 1.4f);
+        }
     }
 
-    const char* const kAbout =
-        "Slumber makes a long, slow bed out of any sound: a field recording, a footstep, a voice, a hit. It is an effect for ambience, dream sequences and anything that should hang in the air.\n\n"
-        "The eight dials. Drone is a soft oscillator under your sound; Pitch sets its note (and the resonator's). Loop mixes in the loop: switch LOOP REC on, play, switch it off, and the last stretch (up to 5 s) repeats at Speed (negative is backwards, 0 stops it). "
-        "Tone closes or opens the filter in one dial. Echo is the repeats, Fog is a big soft reverb, Mix is dry and wet.\n\n"
-        "FREEZE holds the echo and the fog where they are and lets no new sound in; turn it off to let go. In the gear: the echo's Model (Tape, BBD, Digital), time, spread, wobble, drive, noise and filters; the filter mode, the resonator; Drift, which moves the drone, filter and echo time very slowly; where the loop plays and what it records.\n\n"
-        "On the card: a sleeper under a crowd of eyes. The eyes open from the head backward as the bed grows, the pupils widen with the level, and Freeze opens them all.";
+    void artFilter (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
+    {
+        const float tone = juce::jlimit (0.0f, 1.0f, pv (pTone) * 0.01f);
+        const float x0 = r.getX() + 8.0f, w = r.getWidth() - 16.0f, base = r.getBottom() - 8.0f;
+        const float reso = juce::jlimit (0.0f, 1.0f, pv (pReso) * 0.01f);
+        juce::Path p;
+        p.startNewSubPath (x0, base - 24.0f);
+        const float cx = x0 + (v != nullptr && v->cutoffHz > 0.0f ? juce::jlimit (0.05f, 0.95f, std::log (v->cutoffHz / 30.0f) / std::log (600.0f)) : tone) * w;
+        p.lineTo (cx - 14.0f, base - 24.0f);
+        p.quadraticTo (cx, base - 24.0f - 22.0f * reso, cx + 14.0f, base - 6.0f);
+        p.lineTo (x0 + w, base - 4.0f);
+        g.setColour (skc::brass);
+        g.strokePath (p, juce::PathStrokeType (1.8f));
+    }
 
-    constexpr float kCardW = 520.0f, kCardH = 420.0f;
-    constexpr float kArtX = 175.0f, kArtY = 56.0f;   // the sleeper on the card (stage coordinates), 170 x 170 units
+    void artEcho (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
+    {
+        const float fb = juce::jlimit (0.0f, 1.0f, pv (pEcho) * 0.01f);
+        const float lvl = v != nullptr ? juce::jlimit (0.0f, 1.0f, v->echoLevel * 2.0f) : 0.0f;
+        float h = 34.0f;
+        for (int i = 0; i < 6; ++i)
+        {
+            const float x = r.getX() + 14.0f + (float) i * (r.getWidth() - 40.0f) / 5.0f;
+            g.setColour (skc::brass.withAlpha (0.25f + 0.65f * (1.0f - (float) i / 6.0f) * (0.4f + 0.6f * lvl)));
+            g.fillRect (x, r.getBottom() - 10.0f - h, 6.0f, h);
+            h *= 0.55f + 0.4f * fb;
+        }
+    }
+
+    void artFog (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
+    {
+        const float fog = juce::jlimit (0.0f, 1.0f, pv (pFog) * 0.01f), lvl = v != nullptr ? juce::jlimit (0.0f, 1.0f, v->fogLevel * 2.0f) : 0.0f;
+        for (int i = 0; i < 4; ++i)
+        {
+            const auto c = r.getCentre().translated ((float) (i - 2) * 22.0f, (float) ((i % 2) * 10 - 5));
+            juce::ColourGradient grad (skc::brass.withAlpha ((0.05f + 0.35f * fog) * (0.5f + 0.5f * lvl)), c.x, c.y, skc::brass.withAlpha (0.0f), c.x + 40.0f, c.y, true);
+            g.setGradientFill (grad);
+            g.fillEllipse (c.x - 40.0f, c.y - 28.0f, 80.0f, 56.0f);
+        }
+    }
 }
 
 juce::AudioProcessorEditor* SlumberTraits::createEditor (sk::SkProcessorBase& p)
 {
     slumberPalette();
-    return sk::rite::makeEditor<SlumberEditor> (static_cast<SlumberProcessor&> (p));
+    return sk::ui::makeEditor<SlumberEditor> (static_cast<SlumberProcessor&> (p));
 }
 
 //==============================================================================
-SlumberStage::SlumberStage (SlumberProcessor& p) : Stage (p), typed (p) {}
+SlumberMap::SlumberMap (SlumberProcessor& p) : MapBase (p), typed (p) {}
 
-void SlumberStage::build()
+void SlumberMap::build()
 {
     built = true;
-    const auto& P = sk::rite::pal();
-    card = sk::card::makeCard ((int) kCardW, (int) kCardH, P.bg, kRed, 7331u);
+    card = sk::card::makeCard (860, 212, juce::Colour (0xff070404), kRed, 7331u);
     body = sk::card::stipple ((int) art::W, (int) art::H, art::makeDots(), juce::Colour (0xff4d0d0c), juce::Colour (0xffe8362c));
     eyes = art::makeEyes (kEyes);
     open.fill (0.0f); blink.fill (0.0f);
 }
 
-void SlumberStage::stageDouble (juce::Point<float>)
+void SlumberMap::mouseDoubleClick (const juce::MouseEvent&)
 {
-    setParam (pFreeze, param (pFreeze) < 0.5f ? 1.0f : 0.0f);
+    proc.setParamFromUi (pFreeze, param (pFreeze) < 0.5f ? 1.0f : 0.0f);
 }
 
-void SlumberStage::stageWheel (juce::Point<float>, const juce::MouseWheelDetails& w)
+void SlumberMap::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
 {
-    setParam (pMix, param (pMix) + w.deltaY * 20.0f);
+    proc.setParamFromUi (pMix, juce::jlimit (0.0f, 100.0f, param (pMix) + w.deltaY * 20.0f));
 }
 
-void SlumberStage::update (float dt)
+void SlumberMap::tick()
 {
     if (! built) build();
+    const float dt = 1.0f / 30.0f;
+    time += dt;
     if (typed.copyView (view)) haveView = true;
 
     // how big the bed is: the dials that make it, and what is coming out
@@ -104,23 +211,29 @@ void SlumberStage::update (float dt)
         blink[(size_t) blinkEye] = 1.0f;
         nextBlink = 2.5f + 3.0f * (float) std::fmod (time * 1.618, 1.0);
     }
+    repaint();
 }
 
-void SlumberStage::draw (juce::Graphics& g)
+void SlumberMap::paint (juce::Graphics& g)
 {
-    using namespace sk::rite;
     if (! built) build();
-    const auto& P = pal();
-    const juce::Point<float> mid (kArtX + 85.0f, kArtY + 100.0f);
-
+    beginClip (g);
     g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
 
+    constexpr float artX = 345.0f, artY = 4.0f;   // the sleeper on the plate (170 x 170 units), between the lists
+    const juce::Point<float> mid (artX + 85.0f, artY + 100.0f);
+
     // a red breath behind the sleeper: it rises with the bed
-    glow (g, mid, 150.0f, P.glow, 0.05f + 0.20f * bedSm + 0.10f * freezeSm);
+    {
+        const float a = 0.05f + 0.20f * bedSm + 0.10f * freezeSm;
+        juce::ColourGradient grad (juce::Colour (0xffff4b3b).withAlpha (a), mid.x, mid.y, juce::Colour (0xffff4b3b).withAlpha (0.0f), mid.x + 150.0f, mid.y, true);
+        g.setGradientFill (grad);
+        g.fillEllipse (mid.x - 150.0f, mid.y - 150.0f, 300.0f, 300.0f);
+    }
 
     // the sleeper breathes
-    const float breath = 1.0f + 0.012f * std::sin ((float) time * 0.7f);
-    const auto xf = juce::AffineTransform::scale (breath, breath, 85.0f, 140.0f).translated (kArtX, kArtY);
+    const float breath = 1.0f + 0.012f * std::sin (time * 0.7f);
+    const auto xf = juce::AffineTransform::scale (breath, breath, 85.0f, 140.0f).translated (artX, artY);
     g.drawImageTransformed (body, juce::AffineTransform::scale (0.5f).followedBy (xf));
 
     // the eyes
@@ -132,7 +245,6 @@ void SlumberStage::draw (juce::Graphics& g)
         const float rr = e.r * breath;
         if (o < 0.08f)
         {
-            // closed: a lid, a line with lashes
             juce::Path lid;
             lid.startNewSubPath (c.x - rr, c.y);
             lid.quadraticTo (c.x, c.y + rr * 0.5f, c.x + rr, c.y);
@@ -140,10 +252,14 @@ void SlumberStage::draw (juce::Graphics& g)
             g.strokePath (lid, juce::PathStrokeType (1.1f));
             continue;
         }
-        // open: a rounded red eye, a dark iris, a pupil that widens with the level
         const float h = rr * (0.25f + 0.75f * o);
         const juce::Colour red = juce::Colour (0xffc9231c).interpolatedWith (juce::Colour (0xffff5646), 0.35f * freezeSm);
-        if (o > 0.3f) glow (g, c, rr * 2.2f, P.glow, 0.10f * o + 0.18f * freezeSm);
+        if (o > 0.3f)
+        {
+            juce::ColourGradient grad (juce::Colour (0xffff4b3b).withAlpha (0.10f * o + 0.18f * freezeSm), c.x, c.y, juce::Colour (0xffff4b3b).withAlpha (0.0f), c.x + rr * 2.2f, c.y, true);
+            g.setGradientFill (grad);
+            g.fillEllipse (c.x - rr * 2.2f, c.y - rr * 2.2f, rr * 4.4f, rr * 4.4f);
+        }
         juce::Path eye;
         eye.addRoundedRectangle (c.x - rr, c.y - h, rr * 2.0f, h * 2.0f, rr * 0.8f);
         g.setColour (red);
@@ -156,69 +272,101 @@ void SlumberStage::draw (juce::Graphics& g)
         g.setColour (juce::Colour (0xffffb3a8).withAlpha (0.8f * o));
         g.fillEllipse (c.x - pr * 0.55f, c.y - pr * 0.75f, pr * 0.45f, pr * 0.45f);
     }
-
-    // the title and the line, in a pixel-ish mono face, as on the picture
-    g.setColour (juce::Colour (0xffdc2b21));
-    g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 24.0f * sk::kTextScale, juce::Font::bold)));
-    g.drawText ("Slumber", juce::Rectangle<float> (kCardW * 0.5f - 90.0f, 238.0f, 180.0f, 30.0f), juce::Justification::centred);
-    g.setColour (juce::Colour (0xffb12019));
-    g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.0f * sk::kTextScale, juce::Font::plain)));
-    g.drawText ("Holds the room", juce::Rectangle<float> (kCardW * 0.5f - 90.0f, 270.0f, 180.0f, 14.0f), juce::Justification::centred);
-    g.drawText ("while you sleep.", juce::Rectangle<float> (kCardW * 0.5f - 90.0f, 285.0f, 180.0f, 14.0f), juce::Justification::centred);
-
-    // a four-point star: the Freeze mark, brighter when it is on
-    {
-        const juce::Point<float> sc (kCardW * 0.5f, 322.0f);
-        const float s = 8.0f + 3.0f * freezeSm, t = 1.6f;
-        juce::Path st;
-        st.startNewSubPath (sc.x, sc.y - s); st.quadraticTo (sc.x + t, sc.y - t, sc.x + s, sc.y);
-        st.quadraticTo (sc.x + t, sc.y + t, sc.x, sc.y + s); st.quadraticTo (sc.x - t, sc.y + t, sc.x - s, sc.y);
-        st.quadraticTo (sc.x - t, sc.y - t, sc.x, sc.y - s); st.closeSubPath();
-        glow (g, sc, 22.0f, P.glow, 0.10f + 0.45f * freezeSm);
-        g.setColour (juce::Colour (0xffdc2b21).withAlpha (0.65f + 0.35f * freezeSm));
-        g.fillPath (st);
-    }
 }
 
 //==============================================================================
 SlumberEditor::SlumberEditor (SlumberProcessor& p)
-    : Editor (p, { "Slumber", kAbout, drawMark }), typed (p), stage (p)
+    : Editor (p, { "Slum", "ber", "holds the room while you sleep",
+                   "SLUMBER", "AMBIENCE BED", { "BED" }, sk::ui::Emblem::eye, 3, "BOOK III", 3, 4 }),
+      typed (p), map (p)
 {
-    setStage (stage);
+    setMap (map);
 
-    static const struct { int param; const char* label; } dials[8] = {
-        { pDrone, "Drone" }, { pPitch, "Pitch" }, { pLoop, "Loop" }, { pSpeed, "Speed" },
-        { pTone, "Tone" }, { pEcho, "Echo" }, { pFog, "Fog" }, { pMix, "Mix" } };
-    // clockwise from just right of the top, so the title and the sleeper keep the middle
-    for (int i = 0; i < 8; ++i) node (dials[i].param, dials[i].label, 22.5f + 45.0f * (float) i);
+    // ---- the plate (860 x 212): the echo Model and Spread on the left, the sleeper in the middle, the Filter on the right
+    auto list = [this] (int param, juce::Rectangle<int> r)
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, 1);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    const int rowH = 24;
+    plate (std::make_unique<Caption> ("ECHO MODEL"), { 16, 6, 130, 18 });    list (pModel,  { 12, 24, 140, rowH * 3 });
+    plate (std::make_unique<Caption> ("ECHO SPREAD"), { 16, 104, 130, 18 }); list (pSpread, { 12, 122, 140, rowH * 3 });
+    plate (std::make_unique<Caption> ("FILTER"),     { 712, 6, 130, 18 });   list (pFilter, { 708, 24, 140, rowH * 5 });
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("FREEZE");
+        b->setTooltip ("Hold the echo and the fog where they are and let no new sound in. Press again to let go (double-click the card too).");
+        b->onClick = [this] { flip (pFreeze); };
+        freezeButton = plate (std::move (b), { 708, 150, 140, 26 });
+    }
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("LOOP REC");
+        b->setTooltip ("On: record into the loop (up to 5 s). Off: the recorded sound starts looping.");
+        b->onClick = [this] { flip (pLoopRec); };
+        recButton = plate (std::move (b), { 708, 180, 98, 26 });
+    }
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("CLEAR");
+        b->setTooltip ("Forget the recorded loop.");
+        b->onClick = [this] { typed.sendCommand (Dsp::cmdClearLoop); };
+        plate (std::move (b), { 810, 180, 38, 26 });
+    }
+    {
+        auto gear = std::make_unique<GearButton>();
+        gear->setTooltip ("More: Wobble Shape, what the loop records and where it plays, lock randomness.");
+        gear->onClick = [this] { openExtras(); };
+        gearButton = plate (std::move (gear), { 124, 182, 24, 24 });
+    }
 
-    freezeButton = button ("FREEZE", [this] { flip (pFreeze); });
-    freezeButton->setTooltip ("Hold the echo and the fog where they are and let no new sound in. Press again to let go (double-click the card too).");
-    recButton = button ("LOOP REC", [this] { flip (pLoopRec); });
-    recButton->setTooltip ("On: record into the loop (up to 5 s). Off: the recorded sound starts looping.");
-    button ("CLEAR LOOP", [this] { typed.sendCommand (Dsp::cmdClearLoop); })->setTooltip ("Forget the recorded loop.");
+    // ---- the four cards
+    const PV pv = [this] (int i) { return typed.getParam (i); };
+    auto art = [this, pv] (int which)
+    {
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, pv, which] (juce::Graphics& g, juce::Rectangle<float> box)
+        {
+            const Dsp::View* v = map.hasView() ? &map.currentView() : nullptr;
+            if (which == 0) artDrone (g, box, pv, v);
+            else if (which == 1) artFilter (g, box, pv, v);
+            else if (which == 2) artEcho (g, box, pv, v);
+            else artFog (g, box, pv, v);
+        });
+    };
 
-    // the gear: two pages
-    setting (pModel, "Echo model");
-    setting (pTime, "Echo time");
-    setting (pSpread, "Spread");
-    setting (pWobble, "Wobble shape");
-    setting (pWobbleRate, "Wobble rate");
-    setting (pWobbleDepth, "Wobble depth");
-    setting (pDrive, "Drive");
-    setting (pNoise, "Noise");
-    setting (pEchoHp, "Echo high-pass");
-    setting (pEchoLp, "Echo low-pass");
-    settingsPage();
-    setting (pFilter, "Filter");
-    setting (pReso, "Resonance");
-    setting (pResMix, "Resonator");
-    setting (pResDecay, "Resonator decay");
-    setting (pDrift, "Drift");
-    setting (pLoopSrc, "Loop records");
-    setting (pLoopPost, "Loop plays");
-    setting (pOutput, "Output");
-    outputSettings();
+    wideCard (0, "I DRONE AND LOOP", "what is under the sound", art (0));
+    row (0, pDrone, "Drone");
+    row (0, pPitch, "Pitch");
+    row (0, pDrift, "Drift");
+    row (0, pLoop, "Loop");
+    row (0, pSpeed, "Speed");
+
+    wideCard (0, "II FILTER", "shape and ring", art (1));
+    row (0, pTone, "Tone");
+    row (0, pReso, "Resonance");
+    row (0, pResMix, "Resonator");
+    row (0, pResDecay, "Ring decay");
+
+    wideCard (0, "III ECHO", "what comes back", art (2));
+    row (0, pEcho, "Echo");
+    row (0, pTime, "Time");
+    row (0, pWobbleDepth, "Wobble depth");
+    row (0, pWobbleRate, "Wobble rate");
+    row (0, pDrive, "Drive");
+    row (0, pNoise, "Noise");
+
+    wideCard (0, "IV FOG", "the room and the level", art (3));
+    row (0, pFog, "Fog");
+    row (0, pEchoHp, "Echo high-pass");
+    row (0, pEchoLp, "Echo low-pass");
+    row (0, pMix, "Mix");
+    row (0, pOutput, "Output");
+
+    finish();
+}
+
+void SlumberEditor::openExtras()
+{
+    if (gearButton == nullptr) return;
+    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), gearButton->getBounds(), this);
 }
 
 void SlumberEditor::flip (int param)
@@ -237,12 +385,18 @@ void SlumberEditor::tick()
     if (recButton != nullptr) recButton->setToggleState (typed.getParam (pLoopRec) > 0.5f, juce::dontSendNotification);
 }
 
-void SlumberEditor::status (juce::String& s)
+void SlumberEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
-    if (! stage.haveView) { s = "Put it on a track and play something, or just listen"; return; }
-    const auto& v = stage.view;
-    if (v.recording) { s = "Recording the loop: " + juce::String (v.recSec, 1) + " s"; return; }
-    if (v.freeze > 0.5f) { s = "Frozen"; return; }
-    if (v.hasLoop) { s = "Loop " + juce::String (v.loopSec, 1) + " s"; return; }
-    s = "Listening";
+    labels.add ("STATE");
+    if (! map.hasView()) values.add ("Listening");
+    else
+    {
+        const auto& v = map.currentView();
+        if (v.recording) values.add ("Recording the loop: " + juce::String (v.recSec, 1) + " s");
+        else if (v.freeze > 0.5f) values.add ("Frozen");
+        else if (v.hasLoop) values.add ("Loop " + juce::String (v.loopSec, 1) + " s");
+        else values.add ("Listening");
+    }
+    rightLabel = "ECHO";
+    rightValue = fmt (pModel);
 }

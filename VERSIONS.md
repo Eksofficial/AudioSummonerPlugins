@@ -28,9 +28,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.4.0 | Gauntlet | 1.12.0 |
 | Upmix71 | 1.6.0 | Castbound | 1.11.0 |
 | Matterize | 1.4.0 | Leviathan | 1.10.1 |
-| Warband | 1.7.0 | Loot | 1.10.0 |
+| Warband | 1.7.0 | Loot | 2.0.0 |
 | Beastiary | 1.12.0 | Lich | 1.16.0 |
-| Siegecraft | 1.18.1 | | |
+| Siegecraft | 1.19.0 | | |
 | Haunt | 1.4.1 | Portal | 1.13.0 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.8.1 |
-| Legion | 2.12.0 | Corruption | 1.7.0 |
+| Legion | 2.13.0 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
 | Liturgy | 1.8.0 | Ono | 1.7.1 |
 | Harbinger | 1.14.0 | Grindstone | 1.8.1 |
@@ -62,9 +62,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Coven | 1.4.0 |
 | | | Masquerade | 1.4.0 |
 | | | Aether | 1.4.2 |
-| | | Reaver | 1.3.1 |
+| | | Reaver | 1.4.0 |
 | | | Revenant | 1.5.2 |
-| | | Slumber | 0.5.0 |
+| | | Slumber | 0.6.0 |
 | | | Canopy | 1.1.0 |
 | | | Leyline | 1.2.1 |
 | | | Hallmark | 1.1.0 |
@@ -82,6 +82,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Siegecraft 1.19.0, Legion 2.13.0: the official UCS list; Slumber 0.6.0 and Reaver 1.4.0: wide Hand cards; Loot 2.0.0: a Rite (2026-11-18; engines untouched, tests pass, editors not compiled (no JUCE here))
+- **The official UCS v8.2.1 list** (`SkUcs.h`, 753 CatIDs with category and sub-category, from your xlsx) replaces the guessed prefixes. A file is read as UCS only if the text before its first underscore (or hyphen) is a real CatID (so `WIND_Gentle Breeze` is UCS, `SWORD_clash` is not, `CRWDWallx_` is not), and every bank's CatID list is real ones (the test checks each prefix against the official list): Steel WEAPSwrd / WEAPAxe / FGHTImpt / METLImpt..., Flight WHSH / SWSH / WEAPArro / BLLTBy, Impacts DSGNImpt / DSGNStngr / FGHTBf / ROCKImpt..., Hooves FEETHors / ANMLHors, Siege GUNCano / GUNArtl / EXPLReal / WEAPSiege / DSGNBoom, Voices VOXEfrt / VOXScrm / VOXMale..., Drums MUSCPerc / MUSCTnprc, Horns HORNTrad / HORNAir / MUSCBrass / DSGNBram, Crowd CRWD* / AMBWar; Legion adds Footsteps FEETHmn / FOLYFeet, Gear WEAPArmr / CLOTHMvmt / LETHRMvmt / CHAINMvmt..., Camp TOOLHand / WOODImpt / FOODCook..., and the beds (fire FIRECrkl, talk CRWDWalla / CRWDConv / AMBTown, beasts ANML* / BIRD* / AMBBird, air WIND* / AMBForst / AMBSea...). A generic CatID (DSGN, FOLY, any ...Misc) may still be placed by the words of its FXName. Tests: `folder_test.cpp` (`-DSGC`, `-DLGN`) pass.
+- **Slumber 0.6.0**: now a wide Hand (frame 3) on its black-and-red card: the plate is the sleeper under 16 eyes (as before) with the echo Model and Spread lists, the Filter list, FREEZE, LOOP REC and CLEAR; four cards: I DRONE AND LOOP (Drone, Pitch, Drift, Loop, Speed), II FILTER (Tone, Resonance, Resonator, Ring decay), III ECHO (Echo, Time, Wobble depth and rate, Drive, Noise), IV FOG (Fog, Echo high-pass and low-pass, Mix, Output). The gear keeps Wobble Shape, Loop Source, Loop Position and the lock. Every old setting is on the window or in that small gear.
+- **Reaver 1.4.0**: now a wide Hand on a card: the plate is the arena (drag the four nodes as before) with the Swing and Trigger lists, TEMPO SYNC, SWING NOW and the Note Length list; three cards: I TIMING (Swing time, Rest, Position, Sensitivity, Holdoff), II THE SOUND (Doppler, Kinetic, Weight, Edge, Whip, Sweep), III THE HIT (Suction, Gap, Gap depth, Mix, Output). Nothing is in a gear.
+- **Loot 2.0.0**: now a Rite (it was a wide Hand). The loot card stands in the ring (click it to play; drop a sound on it), the notes it climbs are a compact row under it, 11 dials on the ring (Kind, Rarity, Root, Step, Your Sound, Thump, 8-Bit, Chime, Sparkle, Shine, Loot Level), the window takes the Kind's colours as before. Buttons: PLAY, ARM INPUT, **SOUND** (load a file, or back to the built-in tink; shows the name), **LAYERS** (a call-out with ARM, LOAD... and BUILT-IN for the chime, sparkle and shine layers, and RESET ALL LAYERS), then the scroll to drag the loot out (a Rite DragSet now; `OneShot` gained `latestRender`, `renderBusy`, `keepRender`). The gear holds Trigger, Dry Input, Width, Ceiling, RESEED and the lock. What is not carried over: the sound card's waveform thumbnail (the name is in the status line) and the plate's staff lines and note names. No setting, button or behaviour is lost. Unseen and uncompiled: send compile errors and a screenshot.
 
 ### Retired Behemoth and Ring-song; Canopy 1.1.0, Forge-fire 1.6.0, Siegecraft 1.18.1, Shroom 1.1.0, Slumber 0.5.0, Farcall 2.4.0, Vessel 1.9.0 (2026-11-18; engines tested offline, editors not compiled (no JUCE here))
 - **Retired**: Behemoth and Ring-song move to `retired/` (out of CMake, every workflow, Build All, the build sets, the descriptions and names, and the Creatures bundle list). Behemoth's engine (`BehemothDsp.h`) is still included by Conjure's rack, so Conjure keeps it.

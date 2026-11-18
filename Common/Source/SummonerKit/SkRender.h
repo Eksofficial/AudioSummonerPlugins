@@ -549,6 +549,10 @@ namespace sk::render
         }
         double soundSeconds() const { return seconds; }
         const std::vector<float>& wave() const { return peaks; }
+        // for a drag handle other than `chip` (a Rite's DragSet): the latest render, whether it is still being made, and "it went to the DAW"
+        juce::File latestRender() const { return renderer.latest(); }
+        bool renderBusy() const { return renderer.busy() || dirty; }
+        void keepRender (const juce::File& f) { const juce::ScopedLock sl (session->lock); session->kept.addIfNotAlreadyThere (f.getFullPathName()); }
 
         // The engine recorded a new sound from the input (ARM INPUT): name it.
         // captures: the engine's capture counter (the first value seen is only noted).

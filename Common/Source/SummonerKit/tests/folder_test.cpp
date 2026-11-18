@@ -135,12 +135,37 @@ int main()
         CHECK (parseUcs ("CRWDWalla_Busy Tavern_ABC_Lib", id, rest) && id == "crwdwalla" && rest == "Busy Tavern_ABC_Lib", "CRWDWalla_ is UCS");
         CHECK (parseUcs ("DSGNStngr_Brass Hit_ABC", id, rest) && id == "dsgnstngr", "DSGNStngr_ is UCS");
         CHECK (parseUcs ("DSGNStngr-Brass_Big Hit_ABC", id, rest) && id == "dsgnstngr" && rest == "Brass_Big Hit_ABC", "a user category after a hyphen");
-        CHECK (parseUcs ("AMBForst_Birds Morning_X", id, rest) && id == "ambforst", "a three-letter category");
+        CHECK (parseUcs ("AMBForst_Birds Morning_X", id, rest) && id == "ambforst", "a CatID with a short category");
+        CHECK (parseUcs ("WIND_Gentle Breeze_X", id, rest) && id == "wind", "an all-capitals CatID that is in the list (WIND)");
+        CHECK (parseUcs ("ambforst_birds_x", id, rest), "case is ignored");
         CHECK (! parseUcs ("Sword_Clash_01", id, rest), "Sword_Clash is not UCS");
-        CHECK (! parseUcs ("SWORD_clash_01", id, rest), "all capitals is not UCS");
+        CHECK (! parseUcs ("SWORD_clash_01", id, rest), "SWORD is not a CatID");
         CHECK (! parseUcs ("CRWDWalla", id, rest), "no underscore, no FXName");
         CHECK (! parseUcs ("Recording_003", id, rest), "Recording_003 is not UCS");
-        CHECK (! parseUcs ("CRWD1_x", id, rest), "digits in the CatID");
+        CHECK (! parseUcs ("CRWDWallx_x", id, rest), "a CatID that is not in the list");
+        CHECK (sk::ucs::kCount == 753, "the official list has 753 CatIDs");
+    }
+
+    // every CatID prefix in the plugin's tables is real: it starts at least one CatID of the official list
+    {
+        for (auto& t : plug::folderTargets())
+        {
+            std::string w; const std::string all = std::string (t.cat.ucs) + ",";
+            for (char ch : all)
+            {
+                if (ch != ',') { w += ch; continue; }
+                bool real = false;
+                for (int i = 0; i < sk::ucs::kCount; ++i)
+                {
+                    std::string id = sk::ucs::kList[i].id, lw = w;
+                    for (auto& c : id) c = (char) std::tolower ((unsigned char) c);
+                    for (auto& c : lw) c = (char) std::tolower ((unsigned char) c);
+                    if (! w.empty() && id.compare (0, lw.size(), lw) == 0) { real = true; break; }
+                }
+                if (! w.empty() && ! real) { std::printf ("not a UCS CatID: %s (%s)\n", w.c_str(), t.cat.name); CHECK (false, "a CatID prefix that is not in the official list"); }
+                w.clear();
+            }
+        }
     }
 
     // a folder
@@ -181,17 +206,17 @@ int main()
         u.push_back (make ("u/a", "CRWDWalla_Busy Tavern_ABC_Lib", "Crowds", wind (3.0), 30.0f));
         u.push_back (make ("u/b", "WEAPSwrd_Metal Clash_ABC_Lib", "Weapons", clash (0.4)));
         u.push_back (make ("u/c", "DSGNStngr_Brass Hit_ABC_Lib", "Design", horn (2.0)));
-        u.push_back (make ("u/d", "VEHCHorn_Car Horn_ABC_Lib", "Vehicles", horn (1.0)));        // another CatID: not a horn bank sound
+        u.push_back (make ("u/d", "VEHHorn_Car Horn_ABC_Lib", "Vehicles", horn (1.0)));        // a real vehicle CatID: not a horn bank sound
         u.push_back (make ("u/e", "FOLYFstp_Gravel Walk_ABC_Lib", "Foley", hooves (2.0)));
-        u.push_back (make ("u/f", "MISCUnkn_Horn Blast_ABC_Lib", "Misc", horn (2.0)));          // a generic CatID: the FXName words may still place it
+        u.push_back (make ("u/f", "DSGNMisc_Horn Blast_ABC_Lib", "Design", horn (2.0)));          // a generic CatID: the FXName words may still place it
         auto t2 = plug::folderTargets();
         std::vector<bool> fr ((size_t) SLOTS, true);
         auto pk = assign (u, t2, fr, 0);
         auto where = [&] (const char* path) { for (auto& p : pk) if (u[(size_t) p.cand].path == path) { for (auto& t : t2) if (p.slot >= t.first && p.slot < t.first + t.count) return std::string (t.cat.name); } return std::string ("-"); };
         for (auto& p : pk) std::printf ("ucs: %-6s -> %s (%.2f)\n", u[(size_t) p.cand].path.c_str(), where (u[(size_t) p.cand].path.c_str()).c_str(), p.score);
         CHECK (where ("u/b").find ("Steel") != std::string::npos || where ("u/b").find ("Fight") != std::string::npos, "WEAPSwrd goes to the clash bank");
-        CHECK (where ("u/d") == "-", "a vehicle horn (VEHCHorn) stays out of Horns");
-        CHECK (where ("u/f").find ("Horn") != std::string::npos, "a MISC CatID with 'Horn' in its FXName goes to Horns");
+        CHECK (where ("u/d") == "-", "a vehicle horn (VEHHorn) stays out of Horns");
+        CHECK (where ("u/f").find ("Horn") != std::string::npos, "a generic CatID (DSGNMisc) with Horn in its FXName goes to Horns");
         CHECK (where ("u/a") != "-", "CRWDWalla is placed");
         for (auto& p : pk) CHECK (p.score >= 0.4f, "picks are above the minimum");
         // UCS beats an unnamed lookalike for the same slot

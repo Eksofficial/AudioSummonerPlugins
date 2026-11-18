@@ -2,56 +2,58 @@
 
 #include "SlumberProcessor.h"
 #include "SlumberArt.h"
-#include "SkRite.h"
-#include "SkCard.h"
+#include "SkUI.h"
 #include <array>
 #include <vector>
 
 //==============================================================================
-// An old black card with a worn red border (red on black, from a picture you sent). A sleeper lies
-// curled in stipple under a crowd of eyes. The eyes open from the head backward as the bed grows
-// (Drone, Loop, Echo, Fog), their pupils widen with the level, and Freeze opens them all. Double-click
-// the card for Freeze.
-class SlumberStage : public sk::rite::Stage
+// The plate of the wide Hand (860 x 212), an old black card with a worn red border (from a picture you sent): a
+// sleeper lies curled in stipple under a crowd of eyes. The eyes open from the head backward as the bed grows (Drone,
+// Loop, Echo, Fog), their pupils widen with the level, and Freeze opens them all. Left: the echo Model and Spread.
+// Right: the Filter. Under the sleeper: FREEZE, LOOP REC and CLEAR LOOP. Double-click the card for Freeze. Under the
+// plate four cards: DRONE AND LOOP, FILTER, ECHO, FOG.
+class SlumberMap : public sk::ui::MapBase
 {
 public:
-    explicit SlumberStage (SlumberProcessor& p);
+    explicit SlumberMap (SlumberProcessor& p);
 
-    slm::Dsp::View view {};
-    bool haveView = false;
+    void paint (juce::Graphics& g) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
 
-    void paint (juce::Graphics& g) override { draw (g); }   // no ritual circle: the card is the picture
+    const slm::Dsp::View& currentView() const { return view; }
+    bool hasView() const { return haveView; }
 
 private:
-    void update (float dt) override;
-    void draw (juce::Graphics& g) override;
-    void stageDouble (juce::Point<float>) override;
-    void stageWheel (juce::Point<float>, const juce::MouseWheelDetails& w) override;
+    void tick() override;
     void build();
 
     static constexpr int kEyes = 16;
     SlumberProcessor& typed;
+    slm::Dsp::View view {};
+    bool haveView = false, built = false;
     juce::Image card, body;
     std::vector<slm::art::Eye> eyes;
     std::array<float, kEyes> open {};
     std::array<float, kEyes> blink {};
-    bool built = false;
-    float bedSm = 0.0f, levelSm = 0.0f, freezeSm = 0.0f, nextBlink = 3.0f;
+    float bedSm = 0.0f, levelSm = 0.0f, freezeSm = 0.0f, nextBlink = 3.0f, time = 0.0f;
     int blinkEye = 0;
 };
 
 //==============================================================================
-class SlumberEditor : public sk::rite::Editor
+class SlumberEditor : public sk::ui::Editor
 {
 public:
     explicit SlumberEditor (SlumberProcessor& p);
 
 private:
     void tick() override;
-    void status (juce::String& s) override;
+    void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+    void openExtras();
     void flip (int param);
 
     SlumberProcessor& typed;
-    SlumberStage stage;
-    sk::rite::RiteButton *freezeButton = nullptr, *recButton = nullptr;
+    SlumberMap map;
+    juce::Component* gearButton = nullptr;
+    sk::ui::TextButton *freezeButton = nullptr, *recButton = nullptr;
 };
