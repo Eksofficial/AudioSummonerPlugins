@@ -1,0 +1,170 @@
+{
+ "name": "Augur",
+ "tagline": "One recording of an ambience becomes an ambience that never loops: it finds the one-off events in it (a bird call, a knock, a drip), takes them out to leave a quiet bed that plays without end, and places the events back by rules (rate, regularity, rarity, spread, distance)",
+ "stats": [
+  [
+   "12",
+   "presets"
+  ],
+  [
+   "13",
+   "controls"
+  ],
+  [
+   "1.0.0",
+   "current version"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Augur 1.0.0",
+ "cover": {
+  "motif": "wave",
+  "seed": 37
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Augur listens to a long ambience once (forest, city, wind, a room, the sea) and then makes a version that never loops. It finds the one-off events in it (a bird call, a knock, a drip, a distant shout), takes them out to leave the quiet bed, plays the bed without end, and places the events back by rules.",
+    "Drop a sound on the card, or press ARM INPUT and play the ambience on the track (up to 45 seconds).",
+    "Rate is how many events a minute. Regularity is how steady the timing is (0 random, 100 like a clock). Rarity favours the unusual events, so the rare one comes back more often than it did. Spread varies each event (pitch up to about two semitones, level, place). Distance makes them sound further away (duller and quieter). Sensitivity is how far above the bed a sound must rise to count as an event: lower finds more. Events and Bed are the two levels. In the gear: Width, Shuffle (how long the bed plays one stretch before moving to another), Dry.",
+    "OMEN NOW places one event right away. NEW ORDER picks a different order and timing; Lock Randomness keeps it.",
+    "On the card: your recording is the ring, read clockwise from the top. Each event found is a mark on it (further out when longer, paler when brighter, bigger and haloed when rare). When one is placed, a bird flies to its mark."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Augur.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Sparse Omens**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Rate",
+      "0–30 /min",
+      "How many of the sound's one-off events (a bird call, a knock, a drip) are placed each minute. 0 is only the bed."
+     ],
+     [
+      "Regularity",
+      "0–100 %",
+      "How steady the timing is. 0 is random, like real life. 100 is like a clock."
+     ],
+     [
+      "Rarity",
+      "0–100 %",
+      "0 plays the events as often as they were in your recording. 100 favours the unusual ones, so the rare event comes back more often than it did."
+     ],
+     [
+      "Spread",
+      "0–100 %",
+      "How much each placed event is varied: pitch up to about two semitones, level, and where it stands."
+     ],
+     [
+      "Distance",
+      "0–100 %",
+      "How far away the events can sound: duller and quieter. Each one gets its own distance up to this much."
+     ],
+     [
+      "Sensitivity",
+      "3–20 dB",
+      "How far above the quiet bed a sound has to rise to count as an event. Lower finds more events (and small ones), higher only the clear ones."
+     ],
+     [
+      "Events",
+      "-24–6 dB",
+      "Level of the placed events."
+     ],
+     [
+      "Bed",
+      "-24–6 dB",
+      "Level of the bed: your recording with the events taken out, played without end."
+     ],
+     [
+      "Width",
+      "0–100 %",
+      "How wide the bed is. 0 is the same on both sides."
+     ],
+     [
+      "Shuffle",
+      "2–20 s",
+      "How long the bed plays one stretch of your recording before it crossfades to another place in it."
+     ],
+     [
+      "Dry",
+      "0–100 %",
+      "Level of the sound on the track, as it comes in."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**12 presets** ship with Augur 1.0.0."
+   ],
+   "bullets": [
+    "Augur",
+    "Sparse Omens",
+    "Restless Night",
+    "Clockwork",
+    "Far Off",
+    "Close and Strange",
+    "Slow Tide",
+    "Dense Weather",
+    "Only the Omens",
+    "Only the Bed",
+    "Picky Eye",
+    "Wide Open"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.0.0."
+  }
+ ],
+ "readme": {
+  "intro": "One recording of an ambience becomes an ambience that never loops: it finds the one-off events in it (a bird call, a knock, a drip), takes them out to leave a quiet bed that plays without end, and places the events back by rules (rate, regularity, rarity, spread, distance)",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Sparse Omens.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.0.0."
+  ]
+ }
+}

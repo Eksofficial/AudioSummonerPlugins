@@ -1,0 +1,159 @@
+{
+ "name": "Visage",
+ "tagline": "A voice spoken through a worn object",
+ "stats": [
+  [
+   "12",
+   "presets"
+  ],
+  [
+   "11",
+   "controls"
+  ],
+  [
+   "1.0.0",
+   "current version"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Visage 1.0.0",
+ "cover": {
+  "motif": "hollow",
+  "seed": 8
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Visage speaks your voice through a worn object: a helmet, a porcelain mask, an iron cage, a hollow statue, a rusted pipe, a barrel or a skull. The object muffles it, rings and booms with it, leaks breath through its gaps, and its loose parts rattle when you speak.",
+    "Object chooses what you speak through. Size is how big it is (small is tinny, big is deep). Closed is how shut it is (open lets the voice through, closed is boxed in). Body is how much it rings and booms with your voice. Rattle is how much its loose parts rattle at the start of words and hard sounds. Rust is how old it is: detuned, uneven, scraping. Breath is how much air and hard consonants leak through the gap. Tone is its colour. Dry is your own voice.",
+    "NEW WEAR picks a different set of rattles and a different drift of rust; Lock Randomness keeps them.",
+    "On the card: the object is drawn where the face should be. It glows with its ringing, breath leaks through its gap, and sparks fly when its parts rattle."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Visage.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Knight Behind the Visor**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Object",
+      "Helmet / Mask / Cage / Statue / Pipe / Barrel / Skull",
+      "What your voice is spoken through: a helmet, a porcelain mask, an iron cage, a hollow statue, a rusted pipe, a barrel or a skull."
+     ],
+     [
+      "Size",
+      "0–100 %",
+      "How big the object is. Small is high and tinny, big is low and booming."
+     ],
+     [
+      "Closed",
+      "0–100 %",
+      "How shut the object is. Closed is muffled and boxed in, open lets the voice through."
+     ],
+     [
+      "Body",
+      "0–100 %",
+      "How much the object itself rings and booms with your voice."
+     ],
+     [
+      "Rattle",
+      "0–100 %",
+      "How much the loose parts of the object (rivets, bars, hoops, bone) rattle when you speak."
+     ],
+     [
+      "Rust",
+      "0–100 %",
+      "How old and rusted it is: detuned, uneven, scraping and crackling."
+     ],
+     [
+      "Breath",
+      "0–100 %",
+      "How much breath and hard consonants leak through the gaps (the visor slit, the mouth hole)."
+     ],
+     [
+      "Tone",
+      "0–100 %",
+      "Dark to bright: the colour of the object."
+     ],
+     [
+      "Dry",
+      "0–100 %",
+      "Level of your own voice, unchanged."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**12 presets** ship with Visage 1.0.0."
+   ],
+   "bullets": [
+    "Visage",
+    "Knight Behind the Visor",
+    "Porcelain Smile",
+    "The Cage Speaks",
+    "Statue Awakens",
+    "Down the Pipe",
+    "Voice in a Barrel",
+    "Skull Whisper",
+    "Rusted Armor",
+    "Too Big a Head",
+    "Tin Can",
+    "Half Stone"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.0.0."
+  }
+ ],
+ "readme": {
+  "intro": "A voice spoken through a worn object: a helmet, a porcelain mask, an iron cage, a hollow statue, a rusted pipe, a barrel or a skull; the object muffles it, rings and booms with it, leaks breath through its gaps and rattles its loose parts when you speak",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Knight Behind the Visor.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.0.0."
+  ]
+ }
+}

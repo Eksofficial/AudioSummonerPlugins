@@ -48,6 +48,10 @@ on:
         description: 'Canopy'
         type: boolean
         default: false
+      augur:
+        description: 'Augur'
+        type: boolean
+        default: false
       leviathan:
         description: 'Leviathan'
         type: boolean
@@ -139,6 +143,14 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Canopy
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  augur:
+    if: ${{ inputs.augur }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Augur
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

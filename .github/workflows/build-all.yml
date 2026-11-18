@@ -81,6 +81,7 @@ jobs:
           - Revenant
           - Slumber
           - Canopy
+          - Augur
           - Leviathan
           - Conjure
     uses: ./.github/workflows/build-plugin.yml
