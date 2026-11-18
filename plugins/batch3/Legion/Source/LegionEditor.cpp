@@ -1435,7 +1435,7 @@ void LegionEditor::openSounds()
     if (soundsButton == nullptr || sounds != nullptr) return;
     auto panel = std::make_unique<LegionSounds> (typed);
     sounds = panel.get();
-    juce::CallOutBox::launchAsynchronously (std::move (panel), soundsButton->getBounds(), this);
+    juce::CallOutBox::launchAsynchronously (std::move (panel), getLocalArea (soundsButton, soundsButton->getLocalBounds()), this);
 }
 
 bool LegionEditor::isInterestedInFileDrag (const juce::StringArray& files)

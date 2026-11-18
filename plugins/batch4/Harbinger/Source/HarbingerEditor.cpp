@@ -2158,7 +2158,7 @@ void HarbingerEditor::openSettings()
         [safe] { if (safe != nullptr) safe->sound.browse ([safe] (const juce::String& e) { if (safe != nullptr && e.isNotEmpty()) { safe->msg = e; safe->msgTicks = 30; } }); },
         [safe] { if (safe != nullptr) safe->sound.forget(); },
         [safe] { return safe != nullptr ? safe->sound.soundName() : juce::String(); }),
-        gear->getBounds(), this);
+        getLocalArea (gear, gear->getLocalBounds()), this);
 }
 
 bool HarbingerEditor::isInterestedInFileDrag (const juce::StringArray& files)

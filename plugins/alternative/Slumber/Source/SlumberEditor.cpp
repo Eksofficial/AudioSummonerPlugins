@@ -368,7 +368,7 @@ SlumberEditor::SlumberEditor (SlumberProcessor& p)
 void SlumberEditor::openExtras()
 {
     if (gearButton == nullptr) return;
-    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), gearButton->getBounds(), this);
+    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), getLocalArea (gearButton, gearButton->getLocalBounds()), this);
 }
 
 void SlumberEditor::flip (int param)

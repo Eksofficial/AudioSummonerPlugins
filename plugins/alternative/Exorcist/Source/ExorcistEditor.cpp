@@ -739,7 +739,7 @@ ExorcistEditor::ExorcistEditor (ExorcistProcessor& p)
 void ExorcistEditor::openSettings()
 {
     if (gear != nullptr)
-        juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (proc, [this] { map.forgetTake(); }, map.hasTake()), gear->getBounds(), this);
+        juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (proc, [this] { map.forgetTake(); }, map.hasTake()), getLocalArea (gear, gear->getLocalBounds()), this);
 }
 
 void ExorcistEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

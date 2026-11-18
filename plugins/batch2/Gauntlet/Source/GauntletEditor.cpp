@@ -1530,7 +1530,7 @@ void GauntletEditor::openExtras()
         { S::rowK, pDrift, "Drift", 0 },
         { S::head, 0, "LEVEL", 0 },
         { S::rowK, pLevelMatch, "Level Match", 0 } };
-    juce::CallOutBox::launchAsynchronously (std::make_unique<Sheet> (typed, items, true), gearButton->getBounds(), this);
+    juce::CallOutBox::launchAsynchronously (std::make_unique<Sheet> (typed, items, true), getLocalArea (gearButton, gearButton->getLocalBounds()), this);
 }
 
 void GauntletEditor::openChart (juce::Component* anchor)

@@ -575,7 +575,7 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
 void LiturgyEditor::openSettings()
 {
     if (gear != nullptr)
-        juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (proc), gear->getBounds(), this);
+        juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (proc), getLocalArea (gear, gear->getLocalBounds()), this);
 }
 
 void LiturgyEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

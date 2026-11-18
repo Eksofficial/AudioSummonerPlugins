@@ -912,8 +912,8 @@ void PortalEditor::openExtras (bool transition)
 {
     auto* g = transition ? gearB : gearA;
     if (g == nullptr) return;
-    if (transition) juce::CallOutBox::launchAsynchronously (std::make_unique<TransitionPanel> (typed), g->getBounds(), this);
-    else            juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), g->getBounds(), this);
+    if (transition) juce::CallOutBox::launchAsynchronously (std::make_unique<TransitionPanel> (typed), getLocalArea (g, g->getLocalBounds()), this);
+    else            juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), getLocalArea (g, g->getLocalBounds()), this);
 }
 
 void PortalEditor::tick()

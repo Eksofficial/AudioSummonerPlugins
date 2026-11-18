@@ -1389,7 +1389,7 @@ void MasqueradeEditor::openSettings()
         juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> ([this] { map.stop(); }, [this] { map.resetLive(); },
                                                                                 [this] { map.clearTakes(); }, [this] { map.forgetLine(); },
                                                                                 [this] { map.browse(); }),
-                                                gear->getBounds(), this);
+                                                getLocalArea (gear, gear->getLocalBounds()), this);
 }
 
 void MasqueradeEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

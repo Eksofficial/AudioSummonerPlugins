@@ -1002,13 +1002,13 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
 void SiegecraftEditor::openExtras()
 {
     if (gearButton == nullptr) return;
-    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), gearButton->getBounds(), this);
+    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), getLocalArea (gearButton, gearButton->getLocalBounds()), this);
 }
 
 void SiegecraftEditor::openSounds()
 {
     if (soundsButton == nullptr || soundsBox != nullptr) return;
-    soundsBox = &juce::CallOutBox::launchAsynchronously (std::make_unique<SoundsPanel> (typed), soundsButton->getBounds(), this);
+    soundsBox = &juce::CallOutBox::launchAsynchronously (std::make_unique<SoundsPanel> (typed), getLocalArea (soundsButton, soundsButton->getLocalBounds()), this);
 }
 
 bool SiegecraftEditor::isInterestedInFileDrag (const juce::StringArray& files)

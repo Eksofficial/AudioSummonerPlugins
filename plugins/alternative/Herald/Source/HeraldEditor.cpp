@@ -1257,7 +1257,7 @@ void HeraldEditor::openSettings()
         juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> ([this] { map.clearMap(); }, [this] { map.clearNudges(); },
                                                                                 [this] { map.resetAnalysis(); }, [this] { map.forgetTake(); },
                                                                                 map.hasTake()),
-                                                gear->getBounds(), this);
+                                                getLocalArea (gear, gear->getLocalBounds()), this);
 }
 
 void HeraldEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

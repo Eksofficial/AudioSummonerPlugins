@@ -299,95 +299,8 @@ juce::AudioProcessorEditor* FarcallTraits::createEditor (sk::SkProcessorBase& p)
 
 //==============================================================================
 FarcallMap::FarcallMap (FarcallProcessor& p)
-    : MapBase (p), typed (p), sound (p, Dsp::kMaxSeconds),
-      set (p, "Farcall", [] (const sk::rite::TakeSet<FarcallProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<FarcallProcessor>::Out& out)
-      {
-          // the sound as it is (only used to level-match the takes)
-          const double ratio = s.meta[0] > 1000.0f ? s.meta[0] / s.rate : 1.0;
-          const size_t inLen = (size_t) std::max (1.0, s.meta[2] / ratio);
-          double inRms = 0.0;
-          {
-              const size_t n = std::min<size_t> ((size_t) s.meta[2], s.audio.size());
-              double acc = 0.0;
-              for (size_t i = 0; i < n; ++i) acc += (double) s.audio[i] * s.audio[i];
-              inRms = std::sqrt (acc / (double) std::max<size_t> (1, n));
-          }
-          const bool match = s.params[(size_t) pMatch] > 0.5f;
-          const float range = juce::jmax (5.0f, s.params[(size_t) pRange]);
-          const float pct[kTakes] = { juce::jmin (100.0f, 200.0f / range), 25.0f, 100.0f, 25.0f, 25.0f, 12.0f };
-          const int barr[kTakes] = { 0, 0, 0, 1, 2, 3 };
-          for (int k = 0; k <= kTakes; ++k)
-          {
-              auto p2 = s.params;
-              if (k < kTakes) { p2[(size_t) pDistance] = pct[k]; p2[(size_t) pBarrier] = (float) barr[k]; }
-              std::vector<float> L, R;
-              if (! sk::render::renderOneShot<Dsp> (p2, s.seed, s.rate, s.audio, s.meta, cmdPlay, 30.0, cancel, L, R)) return false;
-              if (match && k < kTakes)
-              {
-                  const double r = rmsOf (L, R, inLen);
-                  double gain = r > 1.0e-9 ? inRms / r : 1.0;
-                  gain = juce::jlimit (0.25, 60.0, gain);
-                  float pk = 1.0e-6f;
-                  for (size_t i = 0; i < L.size(); ++i) pk = juce::jmax (pk, std::abs (L[i]), std::abs (R[i]));
-                  gain = juce::jmin (gain, 0.97 / (double) pk);
-                  for (auto& v : L) v = (float) (v * gain);
-                  for (auto& v : R) v = (float) (v * gain);
-              }
-              out.labels.push_back (k < kTakes ? juce::String (kTakeNames[k]) : "Dial " + juce::String (juce::roundToInt (s.params[(size_t) pDistance])) + "pct");
-              out.L.push_back (std::move (L)); out.R.push_back (std::move (R));
-          }
-          return true;
-      })
+    : MapBase (p), typed (p)
 {
-    playButton.onClick = [this] { typed.sendCommand (cmdPlay); };
-    playButton.setTooltip ("Play the bound sound through the field again.");
-    loadButton.onClick = [this] { browse(); };
-    loadButton.setTooltip ("Load a sound file (or drop one on the plate).");
-    forgetButton.onClick = [this] { forget(); };
-    forgetButton.setTooltip ("Forget the bound sound: Farcall carries only the track, live.");
-    for (juce::Component* c : { (juce::Component*) &playButton, (juce::Component*) &loadButton, (juce::Component*) &forgetButton }) addAndMakeVisible (c);
-
-    chip.readyText = "DRAG THE SET";
-    chip.busyText = "RINGING THE SET...";
-    chip.files = [this] { return set.files(); };
-    chip.busy = [this] { return set.busy(); };
-    chip.onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
-    chip.setTooltip ("Drag the sound Near, Mid, Far, through a Wall, around a Corner, under Water, and as the dial is now, into your DAW or game project. Right-click to save copies.");
-    addAndMakeVisible (chip);
-}
-
-void FarcallMap::resized()
-{
-    MapBase::resized();
-    // the middle of the plate: x 332 to 636, clear of the option lists either side
-    playButton.setBounds (332, 70, 96, 24);
-    loadButton.setBounds (436, 70, 96, 24);
-    forgetButton.setBounds (540, 70, 96, 24);
-    chip.setBounds (332, 100, 304, 26);
-}
-
-void FarcallMap::browse()
-{
-    sound.browse ([safe = juce::Component::SafePointer<FarcallMap> (this)] (const juce::String& err)
-    {
-        if (safe != nullptr && err.isNotEmpty()) safe->say (err);
-    });
-}
-
-void FarcallMap::forget() { sound.forget(); repaint(); }
-
-void FarcallMap::filesDropped (const juce::StringArray& files, int, int)
-{
-    dropping = false;
-    for (auto& f : files)
-        if (sk::render::isAudioFile (f))
-        {
-            juce::String err;
-            if (sound.load (juce::File (f), err)) { say ("Bound: " + juce::File (f).getFileNameWithoutExtension()); typed.sendCommand (cmdPlay); }
-            else say (err);
-            break;
-        }
-    repaint();
 }
 
 float FarcallMap::fieldX (float distPct) const
@@ -399,14 +312,6 @@ float FarcallMap::fieldX (float distPct) const
 void FarcallMap::tick()
 {
     haveView = typed.copyView (view) || haveView;
-    if (haveView)
-    {
-        const bool changed = sound.poll (view.memVersion);
-        if (lastCaptures >= 0 && view.captures != lastCaptures) sound.captured();
-        lastCaptures = view.captures;
-        set.poll (changed, sound.hasSound());
-    }
-    if (msgTicks > 0) --msgTicks;
     levelSm += (view.level - levelSm) * 0.3f;
     // rings crossing the field from the bell to you
     waveT += 1.0f / 30.0f;
@@ -475,35 +380,8 @@ void FarcallMap::paint (juce::Graphics& g)
         const float block = (bar0 > 0 || mat0 > 0) ? 0.35f : 0.0f;
         g.saveState();
         g.reduceClipRegion (juce::Rectangle<int> (326, 4, 316, 204));
-        drawBloom (g, { fieldX (param (pDistance)), 104.0f }, 74.0f * (1.0f - 0.5f * d), levelSm, (1.0f - 0.55f * d) * (1.0f - block));
+        drawBloom (g, { fieldX (param (pDistance)), 92.0f }, 74.0f * (1.0f - 0.5f * d), levelSm, (1.0f - 0.55f * d) * (1.0f - block));
         g.restoreState();
-    }
-
-    // ---- your sound: a card with its waveform
-    const auto cr = cardRect();
-    g.setColour (skc::panel.withAlpha (0.9f)); g.fillRoundedRectangle (cr, 3.0f);
-    g.setColour (dropping ? skc::alert : (cardHover ? skc::brass : skc::border)); g.drawRoundedRectangle (cr, 3.0f, 1.2f);
-    g.setFont (captionFont());
-    g.setColour (skc::brass);
-    g.drawText ("YOUR SOUND", juce::Rectangle<float> (cr.getX() + 8.0f, cr.getY() + 2.0f, 130.0f, 16.0f), juce::Justification::centredLeft, false);
-    if (sound.hasSound())
-    {
-        const auto& w = sound.wave();
-        const auto wr = cr.reduced (8.0f, 4.0f).withTrimmedTop (16.0f);
-        g.setColour (skc::spark.withAlpha (0.85f));
-        if (! w.empty())
-            for (size_t i = 0; i < w.size(); ++i)
-            {
-                const float x = wr.getX() + wr.getWidth() * (float) i / (float) w.size(), h = juce::jmax (1.0f, wr.getHeight() * juce::jlimit (0.0f, 1.0f, w[i]));
-                g.fillRect (x, wr.getCentreY() - h * 0.5f, 1.6f, h);
-            }
-        g.setColour (skc::dim); g.setFont (skc::sans (9.5f, true));
-        g.drawText (sound.soundName().substring (0, 22) + "  " + juce::String (sound.seconds(), 1) + " s", cr.reduced (8.0f, 3.0f), juce::Justification::topRight, false);
-    }
-    else
-    {
-        g.setColour (skc::dim); g.setFont (skc::sans (11.0f, false));
-        g.drawText (dropping ? "DROP TO BIND" : "Drop a sound here, or click to load.  Live, it carries the track.", cr.reduced (10.0f, 8.0f).withTrimmedTop (12.0f), juce::Justification::centred, true);
     }
 
     // ---- the field: you, the bell, what stands between
@@ -547,17 +425,12 @@ void FarcallMap::paint (juce::Graphics& g)
     g.setColour (skc::dim);
     g.drawText ("drag the bell", juce::Rectangle<float> (f.getX() + 6.0f, f.getY() + 2.0f, 100.0f, 14.0f), juce::Justification::centredLeft, false);
 
-    const auto m = takeMessage();
-    if (m.isNotEmpty())
-    {
-        g.setColour (skc::alert); g.setFont (skc::sans (10.5f, true));
-        g.drawText (m, juce::Rectangle<float> (cr.getX(), 126.0f, cr.getWidth(), 13.0f), juce::Justification::centredLeft, false);
-    }
 }
+
+void FarcallMap::mouseDown}
 
 void FarcallMap::mouseDown (const juce::MouseEvent& e)
 {
-    if (cardRect().contains (e.position)) { browse(); return; }
     if (fieldRect().expanded (0.0f, 6.0f).contains (e.position))
     {
         draggingBell = true;
@@ -578,9 +451,7 @@ void FarcallMap::mouseUp (const juce::MouseEvent&) { if (draggingBell) dragEnd()
 
 void FarcallMap::mouseMove (const juce::MouseEvent& e)
 {
-    const bool h = cardRect().contains (e.position);
-    if (h != cardHover) { cardHover = h; repaint(); }
-    setMouseCursor (h ? juce::MouseCursor::PointingHandCursor : (fieldRect().contains (e.position) ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor));
+    setMouseCursor (fieldRect().contains (e.position) ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
 }
 
 void FarcallMap::mouseDoubleClick (const juce::MouseEvent& e)
@@ -659,7 +530,7 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
 void FarcallEditor::openExtras()
 {
     if (gearButton == nullptr) return;
-    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), gearButton->getBounds(), this);
+    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), getLocalArea (gearButton, gearButton->getLocalBounds()), this);
 }
 
 void FarcallEditor::tick()
@@ -674,8 +545,6 @@ void FarcallEditor::tick()
 
 void FarcallEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
-    labels.add ("SOUND");   values.add (map.soundLabel().substring (0, 22));
-    labels.add ("SET");     values.add (! map.hasSound() ? juce::String ("-") : (map.setBusy() ? juce::String ("ringing...") : juce::String ("ready")));
     labels.add ("LATENCY"); values.add (juce::String (proc.getSampleRate() > 0.0 ? 1000.0 * proc.getLatencySamples() / proc.getSampleRate() : 0.0, 1) + " ms");
     rightLabel = "PLACE";
     rightValue = fmt (pSpace) + (juce::roundToInt (proc.getParam (pMaterial)) > 0 ? ", " + fmt (pMaterial) : juce::String());

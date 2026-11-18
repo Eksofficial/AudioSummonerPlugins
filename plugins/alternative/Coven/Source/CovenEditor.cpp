@@ -999,7 +999,7 @@ void CovenEditor::tick()
 void CovenEditor::openSettings()
 {
     if (gear != nullptr)
-        juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (map, juce::roundToInt (proc.getParam (pRole)) == rMaster), gear->getBounds(), this);
+        juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (map, juce::roundToInt (proc.getParam (pRole)) == rMaster), getLocalArea (gear, gear->getLocalBounds()), this);
 }
 
 void CovenEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

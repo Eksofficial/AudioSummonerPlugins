@@ -2932,7 +2932,7 @@ namespace
         void openExtras()
         {
             if (gear == nullptr) return;
-            juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (proc, [this] { proc.reroll(); }), gear->getBounds(), this);
+            juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (proc, [this] { proc.reroll(); }), getLocalArea (gear, gear->getLocalBounds()), this);
         }
 
         ConjureProcessor& typed;

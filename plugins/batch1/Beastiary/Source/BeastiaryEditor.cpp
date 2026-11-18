@@ -624,7 +624,7 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
 
 void BeastiaryEditor::openSettings()
 {
-    juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (proc), gear->getBounds(), this);
+    juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (proc), getLocalArea (gear, gear->getLocalBounds()), this);
 }
 
 void BeastiaryEditor::tick()

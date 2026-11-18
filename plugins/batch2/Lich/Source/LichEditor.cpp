@@ -1312,7 +1312,7 @@ void LichEditor::selectStage (int s)
 void LichEditor::openExtras()
 {
     if (gear == nullptr) return;
-    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (proc), gear->getBounds(), this);
+    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (proc), getLocalArea (gear, gear->getLocalBounds()), this);
 }
 
 void LichEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
