@@ -410,7 +410,7 @@ void SiegeMap::paint (juce::Graphics& g)
         int have = 0, built = 0;
         const float x0 = strip.getX() + 84.0f;
         const float tw = (strip.getWidth() - 84.0f - 6.0f) / (float) Dsp::SLOTS;
-        const juce::Colour bankColour[kBanks] = { skc::spark, skc::text, skc::steel, skc::brass, skc::rust, skc::alert, skc::rust, skc::brass, skc::steel };
+        const juce::Colour bankColour[kBanks] = { skc::spark, skc::text, skc::steel, skc::brass, skc::rust, skc::rust, skc::brass, skc::steel };
         for (int bk = 0; bk < kBanks; ++bk)
             for (int k = 0; k < kBankCount[bk]; ++k)
             {
