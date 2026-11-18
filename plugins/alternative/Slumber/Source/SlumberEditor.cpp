@@ -281,6 +281,7 @@ SlumberEditor::SlumberEditor (SlumberProcessor& p)
       typed (p), map (p)
 {
     setMap (map);
+    setTightRows();   // six rows fit a card only at 30 px apart
 
     // ---- the plate (860 x 212): the echo Model and Spread on the left, the sleeper in the middle, the Filter on the right
     auto list = [this] (int param, juce::Rectangle<int> r)
@@ -334,6 +335,7 @@ SlumberEditor::SlumberEditor (SlumberProcessor& p)
 
     wideCard (0, "I DRONE AND LOOP", "what is under the sound", art (0));
     row (0, pDrone, "Drone");
+    row (0, pFollow, "Follow");
     row (0, pPitch, "Pitch");
     row (0, pDrift, "Drift");
     row (0, pLoop, "Loop");

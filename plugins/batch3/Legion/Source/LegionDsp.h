@@ -3,17 +3,17 @@
 // Legion DSP: an army on the march, and you are in the middle of it.
 //
 // Legion makes no sounds of its own. You bring them, in banks (LegionParams.h,
-// kBank*): Footsteps, Gear, Fighting, Voices, Drums and Horns. The engine is the
+// kBank*): Footsteps, Gear, Fighting, Drums and Horns (no voices: it is for foley and ambience). The engine is the
 // simulation: up to 32 "bodies" stand around you, each standing for a share of
 // the army (Band Size, up to 500 soldiers: a body is several soldiers), and each
 // plays your sounds on its own gait.
 //   Band Size  - how many soldiers; more soldiers means denser, louder tramp.
 //   Speed      - steps a minute (or one a beat of the host); every body steps on
 //                it, together or not (Ragged, Mood).
-//   Fighting   - walking or fighting: steps give way to clashes, grunts and gear.
+//   Fighting   - walking or fighting: steps give way to clashes and gear.
 //   Mood       - Calm, Weary, Grim, Eager, Fierce, Triumphant, Panicked: how tight
-//                the step is, how heavy (pitch, tone), how often they shout,
-//                whether they chant together, how fast they really go.
+//                the step is, how heavy (pitch, tone), how often they
+//                sound a horn, how fast they really go.
 //   Environment- the ground (colour and a reflection off it), the room, the
 //                echo off cliffs behind you, the air.
 //   Formation  - where the bodies stand (eight formations, up to three banners,
@@ -47,7 +47,7 @@
 // until the next leg.
 //
 // Your input (2.3): with Build From Input on, the kit's Forge (SkForge.h) listens
-// to the track and builds the banks from what it hears (hits, voices, textures,
+// to the track and builds the banks from what it hears (hits, textures,
 // each bent toward what the bank is for), filling the slots you left empty and
 // renewing them as you play. Loaded sounds always come first.
 // The engine is plain C++ (no JUCE) and doesn't allocate in process().
@@ -127,7 +127,6 @@ namespace lgn
                     { kBankFirst[bSteps],  kBankCount[bSteps],  F::rStep,   H | T, H, false },
                     { kBankFirst[bGear],   kBankCount[bGear],   F::rJingle, H | T, H, false },
                     { kBankFirst[bFight],  kBankCount[bFight],  F::rSteel,  H,     H, false },
-                    { kBankFirst[bVoices], kBankCount[bVoices], F::rVoice,  V | T, V, false },
                     { kBankFirst[bDrums],  kBankCount[bDrums],  F::rThump,  H,     H, false },
                     { kBankFirst[bHorns],  kBankCount[bHorns],  F::rHorn,   V | T, V, false },
                     { kBankFirst[bCamp],   kBankCount[bCamp],   F::rClank,  H | T, H, false },
@@ -302,7 +301,6 @@ namespace lgn
             milling   = v[pMilling] / 100.0;
             stepsAmt  = v[pSteps] / 100.0;
             armour    = v[pArmour] / 100.0;
-            voicesAmt = v[pVoices] / 100.0;
             drumsAmt  = v[pDrums] / 100.0;
             hornsAmt  = v[pHorns] / 100.0;
             weight    = v[pWeight];
@@ -797,9 +795,9 @@ namespace lgn
                 if (! v.on) { best = &v; break; }
                 if (v.pos - v.start > best->pos - best->start) best = &v;
             }
-            static constexpr double spreadSt[kBanks] = { 1.2, 1.5, 2.5, 1.2, 1.0, 0.8, 1.0, 0.0 };
+            static constexpr double spreadSt[kBanks] = { 1.2, 1.5, 2.5, 1.0, 0.8, 1.0, 0.0 };
             const int bank = bankOfSlot (slot);
-            const auto vy = sk::Vary::roll (e.rng, bank == bVoices || bank == bHorns ? sk::Vary::Sustain : sk::Vary::Strike, varAmt,
+            const auto vy = sk::Vary::roll (e.rng, bank == bHorns ? sk::Vary::Sustain : sk::Vary::Strike, varAmt,
                                             spreadSt[bank] * pitchMul, sk::Vary::nextSeq (seqPh[(size_t) bank]));
             rate *= std::pow (2.0, vy.pitchSt / 12.0);
             const double len = meta (slot, 0);
@@ -860,15 +858,6 @@ namespace lgn
                       0.25 + 1.0 * e.rng.uni(), 0.0);
             if (armour > 0.0 && e.rng.uni() < armour * 0.6)
                 startVox (e, pickFrom (e, bGear), pitchRate (e, e.rng.bip()), armour * 0.55 * (0.6 + 0.4 * e.rng.uni()), 1.0, 0.01 + 0.04 * e.rng.uni());
-            if (voicesAmt > 0.0 && e.rng.uni() < voicesAmt * mo.voice * 0.35)
-                startVox (e, pickFrom (e, bVoices), pitchRate (e, 2.0 * e.rng.uni()), voicesAmt * 0.7, 0.5, 0.0);
-        }
-
-        // someone shouts
-        void shoutEvent (Entity& e)
-        {
-            const double hush = e.foe ? 1.0 : 1.0 - 0.5 * campNow;   // round the fire they talk, they don't shout
-            startVox (e, pickFrom (e, bVoices), pitchRate (e, 1.5 * e.rng.bip()), hush * voicesAmt * (0.4 + 0.4 * e.rng.uni()), 0.5 + 1.3 * e.rng.uni(), 0.0, 0.03);
         }
 
         // camp life: a tent, a hammer, a pot, a horse
@@ -877,29 +866,13 @@ namespace lgn
             startVox (e, pickFrom (e, bCamp), pitchRate (e, 0.4 * e.rng.bip()), campAmt * (0.45 + 0.45 * e.rng.uni()), 2.8, 0.0, 0.02);
         }
 
-        // everyone (of one side), on one sound, a little apart
-        void chant (bool foe = false)
-        {
-            const int first = foe ? NF : 0, n = foe ? nFoe : nActive;
-            if (n <= 0) return;
-            const int slot = pickFrom (ents[(size_t) first], bVoices);
-            if (slot < 0 || voicesAmt <= 0.0) return;
-            const auto& mo = foe ? foMo : frMo;
-            if (! foe) cryPulse = 1.0;
-            for (int i = first; i < first + n; ++i)
-            {
-                auto& e = ents[(size_t) i];
-                const double apart = ragged * 0.35 * e.rTime + (1.0 - mo.tight) * 0.12 * e.rTime;
-                startVox (e, slot, pitchRate (e, 0.5 * e.rng.bip()), voicesAmt * 0.8, 2.8, apart, 0.15);
-            }
-        }
-
         void horn (bool foe = false)
         {
             const int first = foe ? NF : 0, n = foe ? nFoe : nActive;
             if (hornsAmt <= 0.0 || n <= 0) return;
             auto& e = ents[(size_t) (first + std::min (n - 1, gRng.below (n)))];
             startVox (e, pickFrom (e, bHorns), pitchRate (e, 0.5 * e.rng.bip()), hornsAmt, 3.2, 0.0, 0.2);
+            if (! foe) cryPulse = 1.0;
         }
 
         void drumBeat (long long stepNo, bool foe = false)
@@ -1165,7 +1138,7 @@ namespace lgn
                     const double side = gRng.uni() < 0.5 ? -1.0 : 1.0;
                     ambushAz = side * sk::pi * (0.45 + 0.35 * gRng.uni());
                     foeAz = ambushAz; foeD = 30.0 + 12.0 * gRng.uni(); foeStartD = foeD;
-                    if (! first) { horn (true); chant (true); hornDue = 1.5; }
+                    if (! first) { horn (true); hornDue = 1.5; }
                     break;
                 }
                 case sBattle:
@@ -1218,8 +1191,8 @@ namespace lgn
 
             if (running && ! foeRunning && foeVis > 0.5)
             {
-                chant (true); horn (true);                  // the foe's charge
-                if (gRng.uni() < 0.5 + frMo.chant) chant(); // and your answer
+                horn (true);                                // the foe's charge
+                if (gRng.uni() < 0.5 + frMo.chant) horn();  // and your answer
             }
             foeRunning = running;
 
@@ -1527,7 +1500,6 @@ namespace lgn
                     const double pb = e.foe ? foePerBody : perBody;
                     const double vis = e.foe ? foeVis : 1.0;
                     if (e.fightNow > 0.0 && e.rng.uni() < e.fightNow * (0.5 + 0.9 * std::sqrt (pb)) * dt) fightEvent (e);
-                    if (voicesAmt > 0.0 && e.rng.uni() < vis * voicesAmt * emo.voice * 0.18 * std::sqrt (pb) * (1.0 - 0.5 * e.fightNow) * dt) shoutEvent (e);
                     if (! e.foe && campNow > 0.05 && campAmt > 0.0 && e.rng.uni() < campNow * 0.045 * std::sqrt (pb) * dt) campEvent (e);
                 }
                 if (active) e.fresh = false;
@@ -1540,15 +1512,13 @@ namespace lgn
             {
                 excite = 1.0;
                 drumBeat (lastGlobal);
-                if (lastGlobal % 8 == 0 && gRng.uni() < voicesAmt * mo.chant) chant();
             }
             if (foeGlobalStep && foeVis > 0.3)
             {
                 foeExcite = 1.0;
                 drumBeat (fLastGlobal, true);
-                if (fLastGlobal % 8 == 0 && gRng.uni() < voicesAmt * foMo.chant * 0.6) chant (true);
             }
-            if (chargeEdge) { horn(); chant(); }
+            if (chargeEdge) horn();
             if (fightEdge) { horn(); if (foeVis > 0.5) horn (true); }
             if (hornDue >= 0.0) { hornDue -= dt; if (hornDue < 0.0) horn(); }
             hornTimer -= dt;
@@ -1617,7 +1587,7 @@ namespace lgn
         double bearing[NBan] { 0.0, -sk::pi * 0.5, sk::pi * 0.5 };
         double wheel = 0.0, chargeS = 6.0, haltM = 3.0, pace = 0.4, weight = 0.0;
         bool chargeOn = false, syncOn = false;
-        double stepsAmt = 1.0, armour = 0.5, voicesAmt = 0.4, drumsAmt = 0.0, hornsAmt = 0.0;
+        double stepsAmt = 1.0, armour = 0.5, drumsAmt = 0.0, hornsAmt = 0.0;
         double room = 0.5, bounce = 0.4, groundRefl = 0.45, air = 0.5, wind = 0.0, revAmt = 0.1, cliffs = 0.0, cliffM = 120.0;
         double levelLin = 1.0, lfeSend = 0.0, xover = 0.0, bpmNow = 120.0;
         double journeyP = 0.0, reach = 40.0, walkS = 0.0, tide = 0.0, ebb = 0.25, milling = 0.3;

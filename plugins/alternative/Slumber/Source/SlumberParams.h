@@ -15,6 +15,7 @@ namespace slm
         pFilter, pReso, pResMix, pResDecay,
         pDrift, pLoopSrc, pLoopPost,
         pOutput,
+        pFollow,                                                   // how much the drone follows the input's level (added last)
         kNumParams
     };
 
@@ -59,6 +60,7 @@ namespace slm
         sk::choice ("loopsrc", "Loop Source",  kLoopSrcNames, 0),
         sk::choice ("looppost","Loop Position", kLoopPostNames, 0),
         sk::cont ("output",    "Output",      -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont ("follow",    "Drone Follow", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -128,6 +130,7 @@ namespace slm
             case pLoopSrc: return "What the loop records: the input, or the whole output (to build layers).";
             case pLoopPost: return "Where the loop plays: before the filter (it is shaped by it) or after the resonator.";
             case pOutput:  return "Output level.";
+            case pFollow:  return "How much the drone's level follows the level of what goes in, slowly (about a second to rise, three to fall). 0 is a steady drone; 100 fades it away in silence and brings it up with the sound.";
             default:       return "";
         }
     }

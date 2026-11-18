@@ -13,7 +13,7 @@ Descent (a roguelite where your effect chain was the deck) was dropped on 2026-1
 
 Legion makes **no sounds of its own**. With **Build From Input** (on by default) it
 builds them from whatever plays into its track; or you load your own (footsteps,
-gear, fighting, voices, drums, horns, camp). Sounds you load always come first; a
+gear, fighting, drums, horns, camp). Sounds you load always come first; a
 bank with nothing in it and no input to build from is silent. It is the
 simulation: how big the band is, how fast it moves, what mood it is in, whether
 it is fighting or walking, where it stands and where you stand in it, and what
@@ -37,7 +37,7 @@ after its time of flight and bends with the body's real movement (doppler).
 - **Six cards** under the plate, each with a picture that follows its settings:
   **Host** (Soldiers, Ragged, Spread, Milling), **March** (Speed, Fighting, Wheel,
   Move Time), **Ranks** (Distance, Depth, Frontage, Banners), **Foe** (Soldiers,
-  Distance, Bearing, Approach), **Din** (Footsteps, Armour, Voices, War Drums),
+  Distance, Bearing, Approach), **Din** (Footsteps, Armour, War Drums, War Horns),
   **Seal** (Army Level, Ceiling, Stereo Width, Environment Amount).
 - **Less writing (2.9)**: small, the map shows only the scene name, the listening
   note and "no sounds yet". The **expand button** in its top right corner blows
@@ -74,7 +74,7 @@ after its time of flight and bends with the body's real movement (doppler).
   30), **Distance** (10 to 300 m, 120), **Approach** (3 to 120 s, 20), **Foe
   Mood** (Fierce), **Foe Voice** (-6 to 6 st, -1). The foe plays your own banks,
   transposed and a little harsher; Ambush and Rout pick their own side.
-- **Mix**: **Footsteps** (100 %), **Armour and Gear** (50), **Voices** (40),
+- **Mix**: **Footsteps** (100 %), **Armour and Gear** (50), 
   **War Drums** (0), **War Horns** (0), **Camp Sounds** (60), **Camp Beds** (70),
   **Ambience** (40), **Wind** (0). **Army Level** (-24 to 12 dB), **Ceiling**
   (-12 to 0 dB, -1), **Stereo Width** (0 to 100 %, stereo only), **LFE
@@ -107,7 +107,7 @@ air everywhere; each bed is two crossfaded takes so it never audibly loops).
 
 ### Sounds and Build From Input
 Twenty-eight slots in eight banks: **Footsteps** (5), **Gear** (3), **Fighting**
-(4), **Voices** (4), **Drums** (2), **Horns** (2), **Camp** (4), **Beds** (4
+(4), **Drums** (2), **Horns** (2), **Camp** (5), **Beds** (4
 loops: fire, talk, beasts, air). Click a tile or drop files on a row or tile
 (WAV, AIFF, FLAC, OGG, MP3, M4A; up to 3 s, mono); click a loaded tile to replace
 or clear it. The popup opens by itself while nothing is loaded, and also holds
@@ -228,3 +228,7 @@ The text table is `kItalian` in `InfernoParams.h`; DAW automation names stay Eng
 - Offline test: `Inferno/tests/t_inf.cpp` (every preset, each circle alone in each mode, a depth
   sweep at 44.1 and 96 kHz, tempo sync, the oversampling, Output smoothing, Spell equal to Descent with the default
   wiring, an all-to-all loop, every modulation source into every target; NaN, level, CPU, seeds repeat).
+
+## Legion 3.0.0: no voices, and a second Hand
+
+Legion is for foley and ambience, so the Voices bank, the Voices dial and the shouts and chants are gone (Foe Voice is now Foe Pitch; the camp's talk bed is a far-off murmur). Banks: Footsteps 5, Gear 4, Fighting 4, Drums 2, Horns 2, Camp 5, Beds 4 (26 slots). Everything that was in the gear's window is on a second Hand, switched with the ARMY / CAMPAIGN buttons on the plate: THE WALK (Route, Journey, Route Length, Walk Time), THE SURGE (Tide, Ebb, Step to Tempo, Charge, Charge Time, Halt At), THE CAMPAIGN (Campaign, Length, Clock, Travel, Change Time), FOE, BANNERS (Foe Mood, Foe Pitch, the three banner bearings), THE AIR (Camp Sounds, Camp Beds, Ambience, Wind) and THE LISTENING (LFE Crossover, Headphones, LFE Send, Lock Randomness, LISTEN FOLDED). War Horns joined THE DIN. **MAJOR: old sessions do not load the same.**

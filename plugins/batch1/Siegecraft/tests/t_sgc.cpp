@@ -20,8 +20,8 @@ static void loadSounds (Dsp& d, bool all = true)
     auto& m = d.memMeta();
     const int cap = d.memSlotCap();
     sk::Rng r; r.seed (1234u);
-    static const double lenS[kBanks] = { 0.5, 0.9, 0.3, 0.2, 1.6, 0.8, 0.7, 2.0, 2.5 };
-    static const double tone[kBanks] = { 1800, 3200, 400, 120, 70, 300, 90, 140, 250 };
+    static const double lenS[kBanks] = { 0.5, 0.9, 0.3, 0.2, 1.6, 0.7, 2.0, 2.5 };
+    static const double tone[kBanks] = { 1800, 3200, 400, 120, 70, 90, 140, 250 };
     for (int bk = 0; bk < kBanks; ++bk)
         for (int k = 0; k < kBankCount[bk]; ++k)
         {
@@ -32,7 +32,7 @@ static void loadSounds (Dsp& d, bool all = true)
             for (int i = 0; i < len; ++i)
             {
                 const double t = i / SR, f = tone[bk] * (1.0 + 0.3 * k);
-                const double env = bk >= 5 && bk != 6 ? std::min (1.0, t / 0.08) * std::min (1.0, (len - i) / (0.1 * SR)) : std::exp (-t / (lenS[bk] * 0.25));
+                const double env = bk >= 6 ? std::min (1.0, t / 0.08) * std::min (1.0, (len - i) / (0.1 * SR)) : std::exp (-t / (lenS[bk] * 0.25));
                 const double x = (0.6 * r.bip() + std::sin (6.2831853 * f * t)) * env;
                 a[(size_t) s * (size_t) cap + (size_t) i] = (float) x;
                 pk = std::max (pk, (float) std::abs (x));
@@ -41,7 +41,7 @@ static void loadSounds (Dsp& d, bool all = true)
         }
 }
 
-struct Stats { double peak = 0, rms = 0, cpu = 0; bool bad = false; double hash = 0; std::vector<double> sec; };
+struct Stats { double bright = 0; double peak = 0, rms = 0, cpu = 0; bool bad = false; double hash = 0; std::vector<double> sec; };
 
 // A stand-in performance for Build From Input: thuds, bright clashes, a pitched voice, noise, in a 12 s loop
 // (noise from the sample index, so it is the same every time).
@@ -66,7 +66,7 @@ static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, b
     d->setTransport (120.0, 0.0, true);
     Stats st;
     const long n = (long) (seconds * SR);
-    double out[8], acc = 0, secAcc = 0;
+    double out[8], acc = 0, secAcc = 0, dAcc = 0, prev = 0;
     auto t0 = std::chrono::steady_clock::now();
     for (long i = 0; i < n; ++i)
     {
@@ -75,6 +75,7 @@ static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, b
         if (input && (i % 24000) < 400) x = std::sin (i * 0.3) * (1.0 - (i % 24000) / 400.0) * 0.8;
         if (perform) x = performance (i);
         d->process (x, x, out);
+        dAcc += (out[0] - prev) * (out[0] - prev); prev = out[0];
         for (int c = 0; c < 2; ++c)
         {
             if (! std::isfinite (out[c])) st.bad = true;
@@ -87,6 +88,7 @@ static Stats render (std::vector<float> v, double seconds, unsigned seed = 7u, b
     }
     st.cpu = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / seconds;
     st.rms = 10.0 * std::log10 (acc / (2.0 * n) + 1e-20);
+    st.bright = 10.0 * std::log10 (dAcc / (acc / 2.0 + 1e-20) + 1e-20);   // the share of the high end (first difference over level)
     if (keep != nullptr) *keep = d.release();
     return st;
 }
@@ -103,16 +105,15 @@ int main()
 {
     // each element alone (Endless, Fury 70), against the forged steel of the Shield Wall
     struct Solo { const char* name; std::vector<std::pair<int, float>> set; };
-    const std::vector<std::pair<int, float>> none = { { pWall, 0 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pCries, 0 }, { pRoar, 0 }, { pDrums, 0 }, { pHorns, 0 },
+    const std::vector<std::pair<int, float>> none = { { pWall, 0 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pMurmur, 0 }, { pRoar, 0 }, { pDrums, 0 }, { pHorns, 0 },
                                                       { pFlow, 0 }, { pFury, 70 }, { pReverb, 0 } };
     const std::vector<Solo> solos = {
         { "wall (steel)",    { { pWall, 100 } } },
-        { "wall + cries",    { { pWall, 100 }, { pCries, 100 } } },
+        { "murmur",          { { pMurmur, 100 } } },
         { "roar",            { { pRoar, 100 } } },
         { "drums",           { { pDrums, 100 } } },
         { "horns",           { { pHorns, 100 } } },
         { "archers",         { { pArchers, 100 } } },
-        { "archers + cries", { { pArchers, 100 }, { pCries, 100 } } },
         { "cavalry",         { { pCavalry, 100 } } },
         { "siege",           { { pSiege, 100 } } },
     };
@@ -175,6 +176,19 @@ int main()
         lo[pVariation] = 0; hi[pVariation] = 100; lo[pPitchSpread] = 0;
         const auto a = render (lo, 15.0, 9u), b = render (hi, 15.0, 9u);
         std::printf ("\nvariation 0: rms %.1f dB, variation 100: rms %.1f dB, differ: %s\n", a.rms, b.rms, a.hash != b.hash ? "yes" : "NO");
+    }
+    {   // Distance Haze: the same battle, duller and further back as it goes up
+        auto v0 = defaults(); v0[pWall] = 100; v0[pWallDist] = 25; v0[pArchers] = 0; v0[pCavalry] = 0; v0[pSiege] = 0; v0[pRoar] = 0; v0[pMurmur] = 0; v0[pDrums] = 0; v0[pHorns] = 0; v0[pReverb] = 0;
+        double br[3]; int k = 0;
+        for (float hz : { 0.0f, 80.0f, 100.0f }) { auto v1 = v0; v1[pHaze] = hz; const auto r = render (v1, 30.0, 4u); br[k++] = r.bright; std::printf ("haze %3.0f: wall at 25 m, brightness %.1f dB, rms %.1f dB\n", (double) hz, r.bright, r.rms); }
+        std::printf ("haze darkens: %s\n", (br[0] > br[1] + 2.0 && br[1] > br[2]) ? "yes" : "NO");
+    }
+    {   // Murmur: a steady dark bed with every regiment off
+        auto v0 = defaults(); v0[pWall] = 0; v0[pArchers] = 0; v0[pCavalry] = 0; v0[pSiege] = 0; v0[pRoar] = 0; v0[pDrums] = 0; v0[pHorns] = 0; v0[pReverb] = 0;
+        auto v1 = v0; v1[pMurmur] = 0; auto v2 = v0; v2[pMurmur] = 100;
+        const auto a = render (v1, 20.0, 4u), b = render (v2, 20.0, 4u);
+        double mn = 1e9; for (size_t q = 5; q < b.sec.size(); ++q) mn = std::min (mn, b.sec[q]);
+        std::printf ("murmur 0: %.1f dB, murmur 100: %.1f dB (quietest second after 5 s: %.1f dB: steady)\n", a.rms, b.rms, mn);
     }
     auto v = defaults();
     const auto a = render (v, 20.0, 11u), b = render (v, 20.0, 11u), c = render (v, 20.0, 12u);

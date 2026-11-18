@@ -145,7 +145,7 @@ juce::String PanAudioProcessor::paramHelp (const juce::String& id) const
 {
     if (id == "angle")        return "Where the sound sits round you: 0 is straight ahead, +90 is your right, -90 your left, and +-180 is behind. Drag the dot on the field, or automate this. With motion on, the movement is added to this angle.";
     if (id == "dist")         return "How far away the sound is, from 0 (right at you) to 1 (as far as the Max distance). Further means quieter and duller, and with Delay on, later. With motion on, the movement is added to this.";
-    if (id == "distMaxM")     return "How many metres the Distance knob's 1 stands for. The rings on the field are marked in metres up to this.";
+    if (id == "distMaxM")     return "How many metres the Distance knob's 1 stands for. The knob is a log curve: the first part of it stays close and the metres pile up toward 1, so the level falls gently at first. The rings on the field are marked in metres.";
     if (id == "spread")       return "How wide the source is. 0 is a point that sits between two speakers; more makes it a wider arc of the ring; 1 is the whole ring evenly. Spread blurs where the sound is. Focus keeps it on a speaker; Width (stereo) separates left from right.";
     if (id == "focus")        return "Snaps the sound to the nearest speaker instead of sharing it between two. 0 is a smooth blend, 1 is one speaker at a time (a hard jump when the sound passes the midpoint). Unlike Spread, Focus never makes it wider.";
     if (id == "width")        return "Stereo input only. Places the left and right channels as two sources this many degrees apart, centred on the Angle. 0 stacks both on one point. Unlike Spread, each channel stays a point (unless you also widen Spread).";

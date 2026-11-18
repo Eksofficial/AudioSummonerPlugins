@@ -25,8 +25,8 @@ static void loadSounds (Dsp& d, bool all = true)
     auto& m = d.memMeta();
     const int cap = d.memSlotCap();
     sk::Rng r; r.seed (4321u);
-    static const double lenS[kBanks] = { 0.25, 0.9, 0.4, 1.2, 0.6, 2.2, 1.0, 2.9 };
-    static const double tone[kBanks] = { 90, 2800, 1500, 220, 70, 150, 600, 300 };
+    static const double lenS[kBanks] = { 0.25, 0.9, 0.4, 0.6, 2.2, 1.0, 2.9 };
+    static const double tone[kBanks] = { 90, 2800, 1500, 70, 150, 600, 300 };
     for (int bk = 0; bk < kBanks; ++bk)
         for (int k = 0; k < kBankCount[bk]; ++k)
         {
@@ -37,7 +37,7 @@ static void loadSounds (Dsp& d, bool all = true)
             for (int i = 0; i < len; ++i)
             {
                 const double t = i / SR, f = tone[bk] * (1.0 + 0.25 * k);
- const double env = bk == 3 || bk == 5 || bk == bBeds ? std::min (1.0, t / 0.05) * std::min (1.0, (len - i) / (0.1 * SR)) : std::exp (-t / (lenS[bk] * 0.25));
+ const double env = bk == 4 || bk == bBeds ? std::min (1.0, t / 0.05) * std::min (1.0, (len - i) / (0.1 * SR)) : std::exp (-t / (lenS[bk] * 0.25));
                 const double x = (0.6 * r.bip() + std::sin (6.2831853 * f * t)) * env;
                 a[(size_t) s * (size_t) cap + (size_t) i] = (float) x;
                 pk = std::max (pk, (float) std::abs (x));
@@ -134,7 +134,7 @@ int main (int argc, char** argv)
         { "fighting 50%, fierce",        { { pFight, 50 }, { pMood, mFierce } } },
         { "drums 100%",                  { { pDrums, 100 } } },
         { "horns 100% + charge",         { { pHorns, 100 }, { pCharge, 1 } } },
-        { "voices 100%, triumphant",     { { pVoices, 100 }, { pMood, mTriumphant } } },
+        { "horns 100%, triumphant",      { { pHorns, 100 }, { pMood, mTriumphant } } },
         { "step to tempo",               { { pSync, 1 } } },
         { "ragged 100%",                 { { pRagged, 100 } } },
         { "ragged 0%",                   { { pRagged, 0 } } },
@@ -148,8 +148,8 @@ int main (int argc, char** argv)
         { "scene rout",                  { { pScene, sRout } } },
         { "scene camp",                  { { pScene, sCamp } } },
         { "camp, no beds",               { { pScene, sCamp }, { pBeds, 0 }, { pAmbience, 0 } } },
-        { "camp, beds only",             { { pScene, sCamp }, { pCampSounds, 0 }, { pVoices, 0 }, { pAmbience, 0 } } },
-        { "march, ambience only",        { { pSteps, 0 }, { pArmour, 0 }, { pVoices, 0 }, { pAmbience, 100 } } },
+        { "camp, beds only",             { { pScene, sCamp }, { pCampSounds, 0 }, { pHorns, 0 }, { pAmbience, 0 } } },
+        { "march, ambience only",        { { pSteps, 0 }, { pArmour, 0 }, { pHorns, 0 }, { pAmbience, 100 } } },
         { "camp, 500 soldiers, all 100", { { pScene, sCamp }, { pSize, 500 }, { pCampSounds, 100 }, { pBeds, 100 }, { pAmbience, 100 } } },
         { "battle, no foe",              { { pScene, sBattle }, { pFoeSize, 0 } } },
         { "battle, 500 foes, ring",      { { pScene, sBattle }, { pFoeSize, 500 }, { pFormation, 4 }, { pFoeApproach, 5 } } },
@@ -252,7 +252,7 @@ int main (int argc, char** argv)
         std::printf ("\nvariation 0: rms %.1f dB, variation 100: rms %.1f dB, differ: %s\n", a.rms, b.rms, a.hash != b.hash ? "yes" : "NO");
     }
     auto v = defaults();
-    v[pVoices] = 80; v[pMood] = mTriumphant; v[pRagged] = 60;
+    v[pHorns] = 80; v[pMood] = mTriumphant; v[pRagged] = 60;
     const auto a = render (v, 8.0, 11u), b = render (v, 8.0, 11u), c = render (v, 8.0, 12u);
     std::printf ("seed repeats: %s, new seed differs: %s\n", a.hash == b.hash ? "yes" : "NO", a.hash != c.hash ? "yes" : "NO");
     for (int m = 1; m <= 3; ++m)

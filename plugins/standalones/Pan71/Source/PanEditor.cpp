@@ -192,7 +192,7 @@ void PanFieldView::paint (juce::Graphics& g)
     g.setFont (fab::sans (8.5f));
     for (int k = 1; k <= 4; ++k)
     {
-        const float f = 0.25f * (float) k, m = f * maxM;
+        const float f = 0.25f * (float) k, m = pan71::Engine::metresAt (f, maxM);
         const auto p = toPx (62.0f, f);
         const juce::String t = juce::String (m, m < 10.0f ? 1 : 0) + " m";
         const juce::Rectangle<float> tr (p.x - 18.0f, p.y - 6.0f, 36.0f, 12.0f);

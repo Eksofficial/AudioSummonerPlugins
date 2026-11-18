@@ -14,25 +14,24 @@ namespace sgc
         pArchers, pArchDist, pArchBear,
         pCavalry, pCavDist, pCavBear,
         pSiege, pSiegeDist, pSiegeBear,
-        pCries, pRoar, pDrums, pHorns, pDrumSync,
+        pMurmur, pRoar, pDrums, pHorns, pDrumSync,
         pPitchSpread, pVariation,
         pReverb, pDecay, pLevel, pDry, pCeiling,
         pFromInput,
+        pHaze,
         kNumParams
     };
 
 
     // Your sounds: the engine's memory slots are grouped into banks. Nothing is generated:
     // a bank with no sounds in it is silent.
-    enum Bank { bSteel = 0, bFlight, bImpact, bHoof, bSiege, bVoice, bDrum, bHorn, bCrowd, kBanks };
-    inline constexpr int kBankFirst[kBanks] = { 0, 4, 6, 8, 10, 12, 16, 19, 21 };
-    inline constexpr int kBankCount[kBanks] = { 4, 2, 2, 2, 2, 4, 3, 2, 3 };
-    inline const char* const kBankNames[kBanks] = { "Steel", "Flight", "Impacts", "Hooves", "Siege", "Voices", "Drums", "Horns", "Crowd" };
-    inline constexpr int kSlots = 24;
+    // (No voices: Siegecraft is for foley and ambience. The last bank is the ambience: wind, field tone, distant crowd walla.)
+    enum Bank { bSteel = 0, bFlight, bImpact, bHoof, bSiege, bDrum, bHorn, bCrowd, kBanks };
+    inline constexpr int kBankFirst[kBanks] = { 0, 4, 6, 8, 10, 12, 15, 17 };
+    inline constexpr int kBankCount[kBanks] = { 4, 2, 2, 2, 2, 3, 2, 5 };
+    inline const char* const kBankNames[kBanks] = { "Steel", "Flight", "Impacts", "Hooves", "Siege", "Drums", "Horns", "Ambience" };
+    inline constexpr int kSlots = 22;
     inline constexpr double kSlotSeconds = 3.0;
-
-    // what a voice is (the Voices bank is pitched and cut for each)
-    enum VoiceKind { kvRoar = 0, kvGrunt = 1, kvScream = 2, kvChant = 3, kvMoan = 4, kvCommand = 5, kvHowl = 6 };
 
     // Journey: you walk a route through the battlefield. Advance: straight ahead
     // through the lines. Flank: an arc round the side, looking at the fight.
@@ -75,7 +74,7 @@ namespace sgc
         sk::cont ("siege",       "Siege Engines",    0.0f, 100.0f, 1.0f,  20.0f, 0, "%"),
         sk::cont ("siegeDist",   "Siege Distance",   5.0f, 300.0f, 1.0f, 200.0f, 0, "m", 60.0f),
         sk::cont ("siegeBear",   "Siege Bearing",  -180.0f, 180.0f, 1.0f, 30.0f, 0, "deg"),
-        sk::cont ("cries",       "Battle Cries",     0.0f, 100.0f, 1.0f,  60.0f, 0, "%"),
+        sk::cont ("murmur",      "Murmur",           0.0f, 100.0f, 1.0f,  30.0f, 0, "%"),
         sk::cont ("roar",        "Army Roar",        0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
         sk::cont ("drums",       "War Drums",        0.0f, 100.0f, 1.0f,  45.0f, 0, "%"),
         sk::cont ("horns",       "War Horns",        0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
@@ -88,6 +87,7 @@ namespace sgc
         sk::cont ("dry",         "Dry",              0.0f, 100.0f, 1.0f,   0.0f, 0, "%"),
         sk::cont ("ceiling",     "Ceiling",        -12.0f,   0.0f, 0.1f,  -1.0f, 1, "dB"),
         sk::toggle ("fromInput", "Build From Input", true),
+        sk::cont ("haze",        "Distance Haze",    0.0f, 100.0f, 1.0f,  80.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -95,32 +95,32 @@ namespace sgc
         static const std::vector<sk::Preset> p =
         {
             { "Init", {} },
-            { "Shield Wall Clash",  { { pFury, 70 }, { pSpread, 30 }, { pWall, 100 }, { pWallDist, 25 }, { pArchers, 15 }, { pArchDist, 90 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 20 } } },
-            { "Distant Siege",      { { pFury, 45 }, { pSpread, 60 }, { pWall, 55 }, { pWallDist, 190 }, { pArchers, 25 }, { pArchDist, 230 }, { pCavalry, 0 },
+            { "Shield Wall Clash",  {  { pHaze, 45 },{ pFury, 70 }, { pSpread, 30 }, { pWall, 100 }, { pWallDist, 25 }, { pArchers, 15 }, { pArchDist, 90 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 20 } } },
+            { "Distant Siege",      {  { pHaze, 90 }, { pMurmur, 40 },{ pFury, 45 }, { pSpread, 60 }, { pWall, 55 }, { pWallDist, 190 }, { pArchers, 25 }, { pArchDist, 230 }, { pCavalry, 0 },
                                       { pSiege, 75 }, { pSiegeDist, 240 }, { pReverb, 45 }, { pDecay, 3.6f }, { pLevel, 6.0f } } },
             { "Arrow Storm",        { { pFury, 75 }, { pSpread, 50 }, { pWall, 25 }, { pWallDist, 70 }, { pArchers, 100 }, { pArchDist, 110 }, { pCavalry, 0 }, { pSiege, 5 } } },
             { "Castle Breach",      { { pFury, 90 }, { pSpread, 45 }, { pWall, 85 }, { pWallDist, 45 }, { pArchers, 45 }, { pArchDist, 120 }, { pCavalry, 10 },
                                       { pSiege, 65 }, { pSiegeDist, 150 }, { pSiegeBear, -20 }, { pReverb, 35 }, { pDecay, 2.8f } } },
             { "Cavalry Charge",     { { pFury, 85 }, { pSpread, 70 }, { pWall, 40 }, { pWallDist, 30 }, { pArchers, 10 }, { pCavalry, 100 }, { pCavDist, 70 }, { pCavBear, 0 }, { pSiege, 0 } } },
-            { "Duel",               { { pFlow, 0 }, { pRoar, 0 }, { pDrums, 0 }, { pHorns, 0 }, { pCries, 70 }, { pFury, 55 }, { pSpread, 10 }, { pWall, 40 }, { pWallDist, 6 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 15 } } },
-            { "Aftermath",          { { pFlow, 0 }, { pCries, 80 }, { pRoar, 15 }, { pDrums, 0 }, { pHorns, 15 }, { pFury, 15 }, { pSpread, 80 }, { pWall, 25 }, { pWallDist, 140 }, { pArchers, 5 }, { pCavalry, 0 }, { pSiege, 10 },
+            { "Duel",               {  { pHaze, 30 }, { pMurmur, 10 },{ pFlow, 0 }, { pRoar, 0 }, { pDrums, 0 }, { pHorns, 0 }, { pFury, 55 }, { pSpread, 10 }, { pWall, 40 }, { pWallDist, 6 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 15 } } },
+            { "Aftermath",          {  { pMurmur, 55 }, { pHaze, 85 },{ pFlow, 0 }, { pRoar, 15 }, { pDrums, 0 }, { pHorns, 15 }, { pFury, 15 }, { pSpread, 80 }, { pWall, 25 }, { pWallDist, 140 }, { pArchers, 5 }, { pCavalry, 0 }, { pSiege, 10 },
                                       { pSiegeDist, 260 }, { pReverb, 45 }, { pDecay, 4.0f }, { pLevel, 4.0f } } },
             { "Night Raid",         { { pDrums, 0 }, { pHorns, 25 }, { pRoar, 30 }, { pFury, 50 }, { pSwell, 80 }, { pSpread, 60 }, { pWall, 60 }, { pWallDist, 35 }, { pArchers, 50 }, { pArchDist, 100 }, { pCavalry, 15 },
                                       { pCavBear, 80 }, { pSiege, 10 }, { pReverb, 30 } } },
             { "Endless War",        { { pFlow, 0 }, { pRoar, 70 }, { pDrums, 60 }, { pFury, 100 }, { pSpread, 90 }, { pWall, 100 }, { pWallDist, 80 }, { pArchers, 70 }, { pArchDist, 160 }, { pCavalry, 55 },
                                       { pCavDist, 120 }, { pSiege, 55 }, { pReverb, 35 }, { pDecay, 3.0f } } },
-            { "Siege Engines Only", { { pCries, 25 }, { pRoar, 20 }, { pDrums, 20 }, { pFury, 65 }, { pSpread, 60 }, { pWall, 0 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 100 }, { pSiegeDist, 160 }, { pReverb, 50 }, { pDecay, 4.5f } } },
+            { "Siege Engines Only", { { pRoar, 20 }, { pDrums, 20 }, { pFury, 65 }, { pSpread, 60 }, { pWall, 0 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 100 }, { pSiegeDist, 160 }, { pReverb, 50 }, { pDecay, 4.5f } } },
             { "Skirmish at Dawn",   { { pFury, 40 }, { pSpread, 50 }, { pWall, 70 }, { pWallDist, 70 }, { pArchers, 30 }, { pCavalry, 15 }, { pSiege, 0 }, { pReverb, 30 }, { pDecay, 2.6f } } },
             { "Gate Battering",     { { pFury, 80 }, { pSpread, 30 }, { pWall, 60 }, { pWallDist, 30 }, { pArchers, 55 }, { pArchDist, 80 }, { pCavalry, 0 },
                                       { pSiege, 45 }, { pSiegeDist, 90 }, { pReverb, 40 }, { pDecay, 3 } } },
             { "Trebuchet Barrage",  { { pFury, 70 }, { pSpread, 45 }, { pWall, 0 }, { pArchers, 10 }, { pCavalry, 0 }, { pSiege, 100 }, { pSiegeDist, 250 },
                                       { pReverb, 50 }, { pDecay, 4 }, { pLevel, 5 } } },
-            { "Tournament Melee",   { { pFlow, 0 }, { pRoar, 75 }, { pDrums, 30 }, { pHorns, 60 }, { pCries, 50 }, { pFury, 55 }, { pSpread, 35 }, { pWall, 100 }, { pWallDist, 12 }, { pArchers, 0 }, { pCavalry, 20 }, { pCavDist, 25 }, { pSiege, 0 }, { pReverb, 18 } } },
-            { "Ambush in the Forest", { { pFlow, 0 }, { pDrums, 0 }, { pHorns, 70 }, { pRoar, 35 }, { pCries, 80 }, { pFury, 65 }, { pSwell, 75 }, { pSpread, 100 }, { pWall, 80 }, { pWallDist, 20 }, { pWallBear, -40 }, { pArchers, 60 }, { pArchDist, 60 },
+            { "Tournament Melee",   { { pFlow, 0 }, { pRoar, 75 }, { pDrums, 30 }, { pHorns, 60 }, { pFury, 55 }, { pSpread, 35 }, { pWall, 100 }, { pWallDist, 12 }, { pArchers, 0 }, { pCavalry, 20 }, { pCavDist, 25 }, { pSiege, 0 }, { pReverb, 18 } } },
+            { "Ambush in the Forest", {  { pMurmur, 45 }, { pHaze, 60 },{ pFlow, 0 }, { pDrums, 0 }, { pHorns, 70 }, { pRoar, 35 }, { pFury, 65 }, { pSwell, 75 }, { pSpread, 100 }, { pWall, 80 }, { pWallDist, 20 }, { pWallBear, -40 }, { pArchers, 60 }, { pArchDist, 60 },
                                       { pArchBear, 50 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 25 } } },
             { "Last Stand",         { { pFury, 100 }, { pSwell, 25 }, { pSpread, 80 }, { pWall, 100 }, { pWallDist, 10 }, { pArchers, 50 }, { pArchDist, 70 },
                                       { pCavalry, 30 }, { pCavDist, 40 }, { pSiege, 25 }, { pReverb, 30 } } },
-            { "Boarding the Ship",  { { pDrums, 55 }, { pDrumSync, 0 }, { pHorns, 30 }, { pCries, 80 }, { pFury, 75 }, { pSpread, 40 }, { pWall, 90 }, { pWallDist, 8 }, { pArchers, 35 }, { pArchDist, 50 }, { pCavalry, 0 }, { pSiege, 15 },
+            { "Boarding the Ship",  { { pDrums, 55 }, { pDrumSync, 0 }, { pHorns, 30 }, { pFury, 75 }, { pSpread, 40 }, { pWall, 90 }, { pWallDist, 8 }, { pArchers, 35 }, { pArchDist, 50 }, { pCavalry, 0 }, { pSiege, 15 },
                                       { pSiegeDist, 120 }, { pReverb, 12 }, { pDecay, 1 } } },
             { "Raid on the Village", { { pFury, 60 }, { pSwell, 85 }, { pSpread, 90 }, { pWall, 55 }, { pWallDist, 40 }, { pArchers, 40 }, { pCavalry, 40 }, { pCavDist, 60 },
                                       { pSiege, 30 }, { pReverb, 25 } } },
@@ -133,21 +133,21 @@ namespace sgc
             { "The Tide Turns",     { { pFury, 75 }, { pSwell, 70 }, { pSpread, 60 }, { pEbb, 90 }, { pWall, 90 }, { pWallDist, 70 }, { pArchers, 45 }, { pCavalry, 25 }, { pSiege, 35 }, { pReverb, 30 } } },
             { "Besieged",           { { pFury, 80 }, { pTide, 45 }, { pEbb, 20 }, { pSpread, 40 }, { pWall, 60 }, { pWallDist, 40 }, { pArchers, 65 }, { pArchDist, 110 },
                                       { pCavalry, 0 }, { pSiege, 90 }, { pSiegeDist, 190 }, { pReverb, 40 }, { pDecay, 3.2f } } },
-            { "The Battle Unfolds",  { { pFlow, 1 }, { pWaveLen, 90 }, { pFury, 75 }, { pCries, 75 }, { pRoar, 65 }, { pDrums, 60 }, { pHorns, 65 }, { pWall, 90 }, { pWallDist, 55 },
+            { "The Battle Unfolds",  { { pFlow, 1 }, { pWaveLen, 90 }, { pFury, 75 }, { pRoar, 65 }, { pDrums, 60 }, { pHorns, 65 }, { pWall, 90 }, { pWallDist, 55 },
                                       { pArchers, 50 }, { pArchDist, 130 }, { pCavalry, 45 }, { pCavDist, 90 }, { pSiege, 30 }, { pSiegeDist, 220 }, { pReverb, 30 }, { pDecay, 2.6f } } },
-            { "War Drums at Dawn",   { { pFlow, 1 }, { pWaveLen, 120 }, { pFury, 50 }, { pDrums, 100 }, { pHorns, 75 }, { pRoar, 45 }, { pCries, 45 }, { pWall, 60 }, { pWallDist, 150 },
+            { "War Drums at Dawn",   { { pFlow, 1 }, { pWaveLen, 120 }, { pFury, 50 }, { pDrums, 100 }, { pHorns, 75 }, { pRoar, 45 }, { pWall, 60 }, { pWallDist, 150 },
                                       { pArchers, 20 }, { pArchDist, 200 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 45 }, { pDecay, 3.8f } } },
             { "Horns of the Host",   { { pFlow, 1 }, { pWaveLen, 60 }, { pFury, 65 }, { pHorns, 100 }, { pDrums, 55 }, { pRoar, 60 }, { pWall, 70 }, { pWallDist, 100 },
                                       { pCavalry, 50 }, { pCavDist, 120 }, { pReverb, 40 }, { pDecay, 3.5f } } },
-            { "Roar of Ten Thousand", { { pFlow, 0 }, { pFury, 85 }, { pRoar, 100 }, { pCries, 85 }, { pDrums, 40 }, { pSpread, 80 }, { pWall, 100 }, { pWallDist, 90 },
+            { "Roar of Ten Thousand", { { pFlow, 0 }, { pFury, 85 }, { pRoar, 100 }, { pDrums, 40 }, { pSpread, 80 }, { pWall, 100 }, { pWallDist, 90 },
                                       { pArchers, 30 }, { pCavalry, 30 }, { pSiege, 0 }, { pReverb, 35 }, { pDecay, 3.0f } } },
-            { "Field of the Wounded", { { pFlow, 0 }, { pFury, 8 }, { pSwell, 20 }, { pCries, 100 }, { pRoar, 10 }, { pDrums, 0 }, { pHorns, 15 }, { pWall, 30 }, { pWallDist, 120 },
+            { "Field of the Wounded", {  { pMurmur, 60 }, { pHaze, 80 },{ pFlow, 0 }, { pFury, 8 }, { pSwell, 20 }, { pRoar, 10 }, { pDrums, 0 }, { pHorns, 15 }, { pWall, 30 }, { pWallDist, 120 },
                                       { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 5 }, { pSiegeDist, 280 }, { pReverb, 45 }, { pDecay, 4.2f }, { pLevel, 5 } } },
             { "Drummers' Duel",      { { pFlow, 1 }, { pWaveLen, 80 }, { pDrums, 100 }, { pDrumSync, 1 }, { pHorns, 35 }, { pRoar, 40 }, { pFury, 60 }, { pWall, 45 },
                                       { pArchers, 15 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 35 } } },
             { "Rout",               { { pFury, 70 }, { pTide, -55 }, { pEbb, 30 }, { pSpread, 70 }, { pWall, 40 }, { pWallDist, 60 }, { pArchers, 20 }, { pCavalry, 85 },
                                       { pCavDist, 80 }, { pCavBear, 0 }, { pSiege, 10 }, { pReverb, 30 } } },
-            { "Arena Gladiators",   { { pFlow, 0 }, { pRoar, 90 }, { pDrums, 25 }, { pHorns, 45 }, { pCries, 70 }, { pFury, 70 }, { pSpread, 15 }, { pWall, 100 }, { pWallDist, 18 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 45 }, { pDecay, 2.8f } } },
+            { "Arena Gladiators",   {  { pHaze, 35 }, { pMurmur, 20 },{ pFlow, 0 }, { pRoar, 90 }, { pDrums, 25 }, { pHorns, 45 }, { pFury, 70 }, { pSpread, 15 }, { pWall, 100 }, { pWallDist, 18 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 45 }, { pDecay, 2.8f } } },
         };
         return p;
     }
@@ -162,8 +162,9 @@ namespace sgc
             case pSpread: return "How far each regiment spreads out around its place on the map.";
             case pFlow: return "Endless: the battle rages on, rising and falling with Swell. Waves: it has an arc that repeats every Wave Length: the muster (drums and horns), the clash (a roar, everyone at once), the melee, the falter and a lull with the wounded.";
             case pWaveLen: return "How long one wave of the battle takes, from muster to lull (Battle Flow: Waves).";
-            case pCries: return "Soldiers' voices, from your Voices sounds: grunts in the clashes, war cries, screams, the archers' order, riders roaring into a charge, the wounded moaning in the lull. 0 = none.";
-            case pRoar: return "The roar of the whole army: overlapping slices of your Crowd sounds from where the fighting is. It swells with Fury and bursts at the clash.";
+            case pMurmur: return "A low, dark, steady bed of your Ambience sounds under everything, whatever the fight is doing (Warband's Murmur): far-off wind, a field, a camp. It is there when the Army Roar is off, so a quiet scene is never empty. 0 = none.";
+            case pHaze: return "How far away everything sounds. Even the near sounds lose their top end and sit back, and the far ones are mostly low end. Low is a clear, close battle; high is a battle heard across a valley.";
+            case pRoar: return "The swell of the whole field: overlapping slices of your Ambience sounds from where the fighting is. It rises with Fury and bursts at the clash.";
             case pDrums: return "War drums, from your Drums sounds: the enemy's drummers by their lines, yours behind you at the muster. They beat faster and harder as Fury rises, and stop in the lull.";
             case pHorns: return "War horns, from your Horns sounds: the call to arms, the advance, the charge, and the recall when the enemy falls back.";
             case pDrumSync: return "The drums keep the host tempo (8th notes) instead of following Fury.";
@@ -192,7 +193,7 @@ namespace sgc
             case pLevel: return "Level of the battle.";
             case pDry: return "Your original sound mixed in.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
-            case pFromInput: return "Siegecraft listens to its track and builds its banks from what it hears: hits become steel, impacts, hooves, drums and siege booms, voices become soldiers, horns and the crowd's roar, noise becomes arrows in flight; renewed as you play. Sounds you load always come first; an empty slot fills from your input. Off: only your loaded sounds.";
+            case pFromInput: return "Siegecraft listens to its track and builds its banks from what it hears: hits become steel, impacts, hooves, drums and siege booms, pads and tones become horns and the ambience, noise becomes arrows in flight; renewed as you play. Sounds you load always come first; an empty slot fills from your input. Off: only your loaded sounds.";
             default: return "";
         }
     }

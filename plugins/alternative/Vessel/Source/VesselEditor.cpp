@@ -340,6 +340,7 @@ VesselEditor::VesselEditor (VesselProcessor& p)
       typed (p), map (p)
 {
     setMap (map);
+    setTightRows();   // six rows (or a dial and three) fit a card only at 30 px apart
 
     // ---- the plate (860 x 212): Liquid on the left, the vessel in the middle, Heat style and the buttons on the right
     auto list = [this] (int param, juce::Rectangle<int> r)
@@ -349,8 +350,8 @@ VesselEditor::VesselEditor (VesselProcessor& p)
         plate (std::move (cg), r);
     };
     const int rowH = 24;
-    plate (std::make_unique<Caption> ("LIQUID"),     { 16, 6, 130, 18 });    list (pLiquid,    { 12, 24, 140, rowH * 7 });
-    plate (std::make_unique<Caption> ("HEAT STYLE"), { 708, 6, 136, 18 });   list (pHeatStyle, { 704, 24, 140, rowH * 3 });
+    plate (std::make_unique<Caption> ("LIQUID"),     { 16, 8, 130, 18 });    list (pLiquid,    { 12, 28, 150, rowH * 7 });
+    plate (std::make_unique<Caption> ("HEAT STYLE"), { 708, 8, 110, 18 });   list (pHeatStyle, { 704, 28, 118, rowH * 3 });
     {
         auto b = std::make_unique<sk::ui::TextButton> ("HEAR CHANGE");
         b->setTooltip ("Play only what Vessel adds or removes (processed minus original).");

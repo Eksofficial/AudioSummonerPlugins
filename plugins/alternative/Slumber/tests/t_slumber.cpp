@@ -131,6 +131,19 @@ int main()
         auto o = render (d, SR, 3.0, 0);
         std::printf ("   drone at 100 %%: peak %.3f, rms %.1f dB\n", o.peak, db (rms (o.l, 1, 3, SR)));
     }
+    // 5b. the drone follows the input's level, slowly
+    {
+        Dsp d1; d1.prepare (SR); setAll (d1, { { pDrone, 100 }, { pFollow, 100 }, { pMix, 100 }, { pEcho, 0 }, { pFog, 0 } });
+        auto o1 = render (d1, SR, 16.0, 1);
+        Dsp d0; d0.prepare (SR); setAll (d0, { { pDrone, 100 }, { pFollow, 0 }, { pMix, 100 }, { pEcho, 0 }, { pFog, 0 } });
+        auto o0 = render (d0, SR, 16.0, 1);
+        const double fall1 = db (rms (o1.l, 2, 3, SR)) - db (rms (o1.l, 14, 15, SR)), fall0 = db (rms (o0.l, 2, 3, SR)) - db (rms (o0.l, 14, 15, SR));
+        std::printf ("   drone after a phrase, 2.5 s vs 14.5 s: Follow 100 falls %.1f dB, Follow 0 falls %.1f dB\n", fall1, fall0);
+        check (fall1 > 6.0 && std::abs (fall0) < 0.5, "Drone Follow: the drone fades slowly after the sound and 0 keeps it steady");
+        // it rises with the sound but not within one cycle of a note (slow)
+        const double rise = db (rms (o1.l, 0.9, 1.0, SR)) - db (rms (o1.l, 0.0, 0.1, SR));
+        std::printf ("   rise over the phrase (0.95 s vs 0.05 s): %.1f dB\n", rise);
+    }
     // 6. Freeze holds the tail steady, and without Freeze the same tail decays
     {
         auto run = [&] (bool frz, double& r1, double& r2, double& r3)

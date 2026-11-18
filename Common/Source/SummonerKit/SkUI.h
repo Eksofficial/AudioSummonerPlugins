@@ -1978,6 +1978,11 @@ namespace sk::ui
         }
 
         // ---- the wide Hand (frame 3) ----
+        // Opt-in (call before the first card): rows stand 30 px apart instead of 33, so a card holds a dial and three rows, or six rows (at 33 the sixth overlaps the card's name).
+        void setTightRows (bool on = true) { tightRows = on; }
+        // Opt-in (call before the first card): with several pages the strip of page tabs under the plate is not drawn and the cards keep the
+        // full height; the plugin puts its own switch on the plate and calls selectTab(). (A second set of cards: Legion's two Hands.)
+        void hideTabStrip (bool on = true) { tabsHidden = on; }
         // A card of the row: its name and subtitle along the foot, an optional small picture at the top (draw into the rectangle).
         // The rows, choices, toggles, notes and buttons added next stand in this card, stacked; dial() puts a dial in it.
         void wideCard (int page, const juce::String& name, const juce::String& subtitle,
@@ -2012,9 +2017,20 @@ namespace sk::ui
         template <class C>
         C* plate (std::unique_ptr<C> c, juce::Rectangle<int> r)
         {
-            c->setBounds (r.translated (plateRect.getX(), plateRect.getY()));
-            addAndMakeVisible (*c);
+            // The widgets are children of the map (which sits on the plate), so `r` is simply the map's own coordinates.
+            // (A blown-up map hides them: see resized().)
             auto* raw = c.get();
+            if (map != nullptr)
+            {
+                c->setBounds (r);
+                map->addAndMakeVisible (*c);
+                plateKids.push_back (raw);
+            }
+            else
+            {
+                c->setBounds (r.translated (plateRect.getX(), plateRect.getY()));
+                addAndMakeVisible (*c);
+            }
             owned.push_back (std::unique_ptr<juce::Component> (c.release()));
             return raw;
         }
@@ -2139,7 +2155,7 @@ namespace sk::ui
             {
                 auto& cu = posterCur[(size_t) page];
                 int hh = h, adv = advance;
-                if (auto* r = dynamic_cast<Row*> (c.get())) { r->setStacked (true); hh = 30; adv = 33; }
+                if (auto* r = dynamic_cast<Row*> (c.get())) { r->setStacked (true); hh = tightRows ? 27 : 30; adv = tightRows ? 30 : 33; }
                 else if (auto* n = dynamic_cast<Note*> (c.get())) { hh = n->heightFor (cu.w - 20); adv = hh + 4; }
                 c->setBounds (cu.x + 10, cu.y, cu.w - 20, hh);
                 pg.addAndMakeVisible (*c);
@@ -2339,11 +2355,15 @@ namespace sk::ui
             if (skc::wideHand)
             {
                 if (map != nullptr) map->setBounds (mapBoundsFor (plateRect));
+                {
+                    const bool blown = map != nullptr && (bool) map->getProperties().getWithDefault ("skExpanded", false);
+                    for (auto* k : plateKids) if (k != nullptr) k->setVisible (! blown);
+                }
                 const int th = posterTabsH();
                 const int tabW = juce::jmin (110, plateRect.getWidth() / juce::jmax (1, numTabs));
                 for (int i = 0; i < numTabs; ++i)
                 {
-                    tabs[(size_t) i]->setVisible (numTabs > 1);
+                    tabs[(size_t) i]->setVisible (numTabs > 1 && ! tabsHidden);
                     tabs[(size_t) i]->setBounds (plateRect.getX() + i * tabW, kPosterY - 2, tabW, 22);
                 }
                 for (auto& page : pages)
@@ -2665,10 +2685,12 @@ namespace sk::ui
         struct PosterCur { int x = 0, w = 0, y = 0, count = 0; };
         std::array<PosterCur, maxTabs> posterCur;
         std::vector<std::unique_ptr<juce::Component>> posterOwned;
-        int posterTabsH() const { return numTabs > 1 ? 24 : 0; }
+        int posterTabsH() const { return numTabs > 1 && ! tabsHidden ? 24 : 0; }
         int posterPageH() const { return kPosterH - posterTabsH(); }
         std::vector<std::unique_ptr<Knob>> knobs;
         std::vector<std::unique_ptr<juce::Component>> owned;
+        bool tightRows = false, tabsHidden = false;
+        std::vector<juce::Component*> plateKids;   // plate() widgets (children of the map)
         std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;
         Row* lfeRow = nullptr;
         ToggleRow* headphonesRow = nullptr;

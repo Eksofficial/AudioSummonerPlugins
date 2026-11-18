@@ -1,8 +1,8 @@
 #pragma once
 
 // Legion parameter table and presets.
-// Legion makes no sounds of its own: you bring them (footsteps, gear, clashes, voices,
-// drums, horns) and it simulates an army marching around you.
+// Legion makes no sounds of its own: you bring them (footsteps, gear, clashes,
+// drums, horns, camp life and ambience) and it simulates an army marching around you.
 
 #include "SkParams.h"
 
@@ -21,7 +21,7 @@ namespace lgn
         // walk: you move through the army, the army surges, everyone walks about
         pJourney, pRoute, pReach, pWalk, pTide, pEbb, pMilling,
         // what you hear
-        pSteps, pArmour, pVoices, pDrums, pHorns, pWeight, pPitchSpread, pVariation,
+        pSteps, pArmour, pDrums, pHorns, pWeight, pPitchSpread, pVariation,
         // field
         pRoom, pWind,
         // output
@@ -61,13 +61,14 @@ namespace lgn
     // Camp: one-shots of camp life (tents, hammering, cooking, a horse). Beds: endless
     // loops, one sound each: the fire, the camp's talk, the animals, the air (the air
     // plays in every scene, under everything).
-    enum Bank { bSteps = 0, bGear, bFight, bVoices, bDrums, bHorns, bCamp, bBeds, kBanks };
-    inline constexpr int kBankFirst[kBanks] = { 0, 5, 8, 12, 16, 18, 20, 24 };
-    inline constexpr int kBankCount[kBanks] = { 5, 3, 4, 4, 2, 2, 4, 4 };
-    inline const char* const kBankNames[kBanks] = { "Footsteps", "Gear", "Fighting", "Voices", "Drums", "Horns", "Camp", "Beds" };
+    // (No voices: Legion is for foley and ambience. The camp's "talk" bed is a far-off murmur, not speech.)
+    enum Bank { bSteps = 0, bGear, bFight, bDrums, bHorns, bCamp, bBeds, kBanks };
+    inline constexpr int kBankFirst[kBanks] = { 0, 5, 9, 13, 15, 17, 22 };
+    inline constexpr int kBankCount[kBanks] = { 5, 4, 4, 2, 2, 5, 4 };
+    inline const char* const kBankNames[kBanks] = { "Footsteps", "Gear", "Fighting", "Drums", "Horns", "Camp", "Beds" };
     enum BedSlot { bedFire = 0, bedTalk, bedBeasts, bedAir, kBeds };
-    inline const char* const kBedNames[kBeds] = { "fire", "talk", "beasts", "air" };
-    inline constexpr int kSlots = 28;
+    inline const char* const kBedNames[kBeds] = { "fire", "murmur", "beasts", "air" };
+    inline constexpr int kSlots = 26;
     inline constexpr double kSlotSeconds = 3.0;
 
     inline const sk::ParamInfo kParams[kNumParams] =
@@ -103,7 +104,6 @@ namespace lgn
         sk::cont (  "milling",    "Milling",          0.0f,  100.0f, 1.0f,   30.0f, 0, "%"),
         sk::cont (  "steps",      "Footsteps",        0.0f,  100.0f, 1.0f,  100.0f, 0, "%"),
         sk::cont (  "armour",     "Armour and Gear",  0.0f,  100.0f, 1.0f,   50.0f, 0, "%"),
-        sk::cont (  "voices",     "Voices",           0.0f,  100.0f, 1.0f,   40.0f, 0, "%"),
         sk::cont (  "drums",      "War Drums",        0.0f,  100.0f, 1.0f,    0.0f, 0, "%"),
         sk::cont (  "horns",      "War Horns",        0.0f,  100.0f, 1.0f,    0.0f, 0, "%"),
         sk::cont (  "weight",     "Weight",         -12.0f,   12.0f, 0.1f,    0.0f, 1, "st"),
@@ -121,7 +121,7 @@ namespace lgn
         sk::cont (  "foeDist",    "Foe Distance",    10.0f,  300.0f, 1.0f,  120.0f, 0, "m", 80.0f),
         sk::cont (  "foeApproach","Approach Time",    3.0f,  120.0f, 0.5f,   20.0f, 1, "s", 20.0f),
         sk::choice ("foeMood",    "Foe Mood",         kMoods, 4),
-        sk::cont (  "foePitch",   "Foe Voice",       -6.0f,    6.0f, 0.1f,   -1.0f, 1, "st"),
+        sk::cont (  "foePitch",   "Foe Pitch",       -6.0f,    6.0f, 0.1f,   -1.0f, 1, "st"),
         sk::cont (  "campSounds", "Camp Sounds",      0.0f,  100.0f, 1.0f,   60.0f, 0, "%"),
         sk::cont (  "beds",       "Camp Beds",        0.0f,  100.0f, 1.0f,   70.0f, 0, "%"),
         sk::cont (  "ambience",   "Ambience",         0.0f,  100.0f, 1.0f,   40.0f, 0, "%"),
@@ -138,81 +138,81 @@ namespace lgn
         {
             { "Init", {} },
             { "Column on the Road",   { { pSize, 80 }, { pSpeed, 100 }, { pMood, mGrim }, { pEnvironment, eField }, { pFormation, 5 }, { pDistance, 6 }, { pDepth, 50 },
-                                        { pArmour, 55 }, { pVoices, 15 }, { pDrums, 40 }, { pRagged, 25 } } },
+                                        { pArmour, 55 }, { pDrums, 40 }, { pRagged, 25 } } },
             { "Weary Retreat",        { { pSize, 120 }, { pSpeed, 78 }, { pMood, mWeary }, { pEnvironment, eSwamp }, { pFormation, 5 }, { pDistance, 7 }, { pDepth, 60 },
-                                        { pArmour, 70 }, { pVoices, 25 }, { pRagged, 70 }, { pWeight, -1 }, { pRoom, 45 } } },
+                                        { pArmour, 70 }, { pRagged, 70 }, { pWeight, -1 }, { pRoom, 45 } } },
             { "Parade Ground",        { { pSize, 48 }, { pSpeed, 112 }, { pMood, mTriumphant }, { pEnvironment, eCourtyard }, { pFormation, 0 }, { pDistance, 14 }, { pDepth, 16 },
-                                        { pArmour, 45 }, { pVoices, 45 }, { pDrums, 85 }, { pHorns, 30 }, { pRagged, 8 }, { pSync, 1 } } },
+                                        { pArmour, 45 }, { pDrums, 85 }, { pHorns, 30 }, { pRagged, 8 }, { pSync, 1 } } },
             { "Forest Patrol",        { { pSize, 14 }, { pSpeed, 70 }, { pMood, mCalm }, { pEnvironment, eForest }, { pFormation, 6 }, { pDistance, 14 }, { pDepth, 25 },
-                                        { pArmour, 35 }, { pVoices, 5 }, { pRagged, 55 }, { pWind, 30 }, { pRoom, 60 } } },
+                                        { pArmour, 35 }, { pRagged, 55 }, { pWind, 30 }, { pRoom, 60 } } },
             { "Mountain Pass March",  { { pSize, 90 }, { pSpeed, 96 }, { pMood, mGrim }, { pEnvironment, ePass }, { pFormation, 5 }, { pDistance, 18 }, { pDepth, 70 },
-                                        { pArmour, 50 }, { pVoices, 10 }, { pDrums, 35 }, { pHorns, 20 }, { pRoom, 75 }, { pWind, 25 } } },
+                                        { pArmour, 50 }, { pDrums, 35 }, { pHorns, 20 }, { pRoom, 75 }, { pWind, 25 } } },
             { "Through the Streets",  { { pSize, 40 }, { pSpeed, 104 }, { pMood, mEager }, { pEnvironment, eStreets }, { pFormation, 5 }, { pDistance, 5 }, { pDepth, 30 },
-                                        { pArmour, 55 }, { pVoices, 30 }, { pDrums, 30 }, { pRoom, 70 } } },
+                                        { pArmour, 55 }, { pDrums, 30 }, { pRoom, 70 } } },
             { "Muster in the Hall",   { { pSize, 36 }, { pSpeed, 60 }, { pMood, mCalm }, { pEnvironment, eHall }, { pFormation, 0 }, { pDistance, 10 }, { pDepth, 12 },
-                                        { pArmour, 60 }, { pVoices, 15 }, { pHorns, 25 }, { pRoom, 70 }, { pRagged, 40 } } },
+                                        { pArmour, 60 }, { pHorns, 25 }, { pRoom, 70 }, { pRagged, 40 } } },
             { "Snowbound Column",     { { pSize, 55 }, { pSpeed, 74 }, { pMood, mWeary }, { pEnvironment, eSnow }, { pFormation, 5 }, { pDistance, 8 }, { pDepth, 50 },
-                                        { pArmour, 40 }, { pVoices, 5 }, { pWind, 55 }, { pRagged, 50 }, { pWeight, -1 } } },
+                                        { pArmour, 40 }, { pWind, 55 }, { pRagged, 50 }, { pWeight, -1 } } },
             { "Desert Host",          { { pSize, 300 }, { pSpeed, 92 }, { pMood, mGrim }, { pEnvironment, eDesert }, { pFormation, 0 }, { pDistance, 60 }, { pDepth, 70 }, { pFrontage, 140 },
-                                        { pSpread, 120 }, { pArmour, 45 }, { pVoices, 10 }, { pDrums, 50 }, { pHorns, 40 }, { pWind, 35 }, { pLevel, 4 } } },
+                                        { pSpread, 120 }, { pArmour, 45 }, { pDrums, 50 }, { pHorns, 40 }, { pWind, 35 }, { pLevel, 4 } } },
             { "Crossing the Bridge",  { { pSize, 30 }, { pSpeed, 100 }, { pMood, mGrim }, { pEnvironment, eBridge }, { pFormation, 5 }, { pDistance, 4 }, { pDepth, 35 },
-                                        { pArmour, 60 }, { pVoices, 10 }, { pRagged, 20 } } },
+                                        { pArmour, 60 }, { pRagged, 20 } } },
             { "Charge Across the Plain", { { pSize, 150 }, { pSpeed, 160 }, { pMood, mFierce }, { pEnvironment, eField }, { pFormation, 1 }, { pDistance, 90 }, { pDepth, 40 },
-                                        { pCharge, 1 }, { pChargeTime, 12 }, { pHalt, 5 }, { pFight, 20 }, { pArmour, 70 }, { pVoices, 85 }, { pHorns, 60 }, { pDrums, 30 } } },
+                                        { pCharge, 1 }, { pChargeTime, 12 }, { pHalt, 5 }, { pFight, 20 }, { pArmour, 70 }, { pHorns, 60 }, { pDrums, 30 } } },
             { "Shield Wall Melee",    { { pSize, 70 }, { pSpeed, 40 }, { pMood, mFierce }, { pEnvironment, eField }, { pFormation, 7 }, { pDistance, 7 }, { pDepth, 6 }, { pFight, 90 },
-                                        { pArmour, 70 }, { pVoices, 65 }, { pDrums, 25 }, { pRagged, 50 } } },
+                                        { pArmour, 70 }, { pDrums, 25 }, { pRagged, 50 } } },
             { "Surrounded",           { { pSize, 200 }, { pSpeed, 50 }, { pMood, mFierce }, { pEnvironment, eField }, { pFormation, 4 }, { pDistance, 10 }, { pDepth, 15 }, { pSpread, 120 },
-                                        { pFight, 85 }, { pArmour, 55 }, { pVoices, 80 }, { pRagged, 65 }, { pWheel, 5 } } },
+                                        { pFight, 85 }, { pArmour, 55 }, { pRagged, 65 }, { pWheel, 5 } } },
             { "Panic in the Camp",    { { pSize, 60 }, { pSpeed, 170 }, { pMood, mPanicked }, { pEnvironment, eField }, { pFormation, 6 }, { pDistance, 12 }, { pDepth, 25 },
-                                        { pFight, 35 }, { pArmour, 70 }, { pVoices, 90 }, { pRagged, 95 }, { pMilling, 80 } } },
+                                        { pFight, 35 }, { pArmour, 70 }, { pRagged, 95 }, { pMilling, 80 } } },
             { "Siege of the Gate",    { { pSize, 120 }, { pSpeed, 30 }, { pMood, mFierce }, { pEnvironment, eCourtyard }, { pFormation, 0 }, { pDistance, 14 }, { pDepth, 12 }, { pFight, 80 },
-                                        { pArmour, 60 }, { pVoices, 70 }, { pDrums, 55 }, { pHorns, 35 }, { pRoom, 75 } } },
+                                        { pArmour, 60 }, { pDrums, 55 }, { pHorns, 35 }, { pRoom, 75 } } },
             { "Victory March",        { { pSize, 100 }, { pSpeed, 108 }, { pMood, mTriumphant }, { pEnvironment, eStreets }, { pFormation, 5 }, { pDistance, 6 }, { pDepth, 60 },
-                                        { pArmour, 55 }, { pVoices, 85 }, { pDrums, 80 }, { pHorns, 70 }, { pRoom, 75 }, { pSync, 1 } } },
+                                        { pArmour, 55 }, { pDrums, 80 }, { pHorns, 70 }, { pRoom, 75 }, { pSync, 1 } } },
             { "Marching in the Dark", { { pSize, 25 }, { pSpeed, 85 }, { pMood, mGrim }, { pEnvironment, ePass }, { pFormation, 5 }, { pDistance, 5 }, { pDepth, 25 },
-                                        { pArmour, 80 }, { pVoices, 0 }, { pRagged, 25 }, { pRoom, 80 }, { pLevel, 3 } } },
+                                        { pArmour, 80 }, { pRagged, 25 }, { pRoom, 80 }, { pLevel, 3 } } },
             { "Walk Among Them",      { { pSize, 70 }, { pSpeed, 90 }, { pMood, mGrim }, { pEnvironment, eField }, { pFormation, 5 }, { pDistance, 10 }, { pDepth, 60 },
-                                        { pWalk, 40 }, { pReach, 45 }, { pMilling, 40 }, { pArmour, 50 }, { pVoices, 20 }, { pDrums, 30 } } },
+                                        { pWalk, 40 }, { pReach, 45 }, { pMilling, 40 }, { pArmour, 50 }, { pDrums, 30 } } },
             { "Flanking the Host",    { { pSize, 180 }, { pSpeed, 100 }, { pMood, mEager }, { pEnvironment, eField }, { pFormation, 0 }, { pDistance, 40 }, { pDepth, 40 }, { pRoute, 1 },
-                                        { pWalk, 50 }, { pReach, 60 }, { pArmour, 50 }, { pVoices, 25 }, { pDrums, 40 }, { pHorns, 25 } } },
+                                        { pWalk, 50 }, { pReach, 60 }, { pArmour, 50 }, { pDrums, 40 }, { pHorns, 25 } } },
             { "Closing In",           { { pSize, 110 }, { pSpeed, 100 }, { pMood, mFierce }, { pEnvironment, eForest }, { pFormation, 3 }, { pDistance, 60 }, { pDepth, 30 }, { pTide, 70 },
-                                        { pEbb, 20 }, { pArmour, 55 }, { pVoices, 40 }, { pDrums, 45 } } },
+                                        { pEbb, 20 }, { pArmour, 55 }, { pDrums, 45 } } },
             { "Raiders at the Ford",  { { pSize, 22 }, { pSpeed, 140 }, { pMood, mEager }, { pEnvironment, eSwamp }, { pFormation, 6 }, { pDistance, 14 }, { pDepth, 18 }, { pFight, 45 },
-                                        { pArmour, 45 }, { pVoices, 75 }, { pRagged, 75 } } },
+                                        { pArmour, 45 }, { pRagged, 75 } } },
             { "Two Armies Meet",      { { pSize, 400 }, { pSpeed, 60 }, { pMood, mFierce }, { pEnvironment, eField }, { pFormation, 0 }, { pDistance, 55 }, { pDepth, 60 }, { pFrontage, 150 },
-                                        { pBanners, 2 }, { pBearing1, -35 }, { pBearing2, 35 }, { pSpread, 140 }, { pFight, 55 }, { pArmour, 55 }, { pVoices, 70 }, { pDrums, 70 },
+                                        { pBanners, 2 }, { pBearing1, -35 }, { pBearing2, 35 }, { pSpread, 140 }, { pFight, 55 }, { pArmour, 55 }, { pDrums, 70 },
                                         { pHorns, 55 }, { pLevel, 5 } } },
             { "Foe on the Ridge",     { { pSize, 90 }, { pSpeed, 90 }, { pMood, mGrim }, { pEnvironment, eField }, { pFormation, 0 }, { pDistance, 8 }, { pDepth, 20 },
                                         { pScene, sAlert }, { pFoeSize, 150 }, { pFoeBearing, 25 }, { pFoeDist, 140 }, { pFoeMood, mFierce },
-                                        { pArmour, 55 }, { pVoices, 30 }, { pDrums, 30 }, { pHorns, 40 } } },
+                                        { pArmour, 55 }, { pDrums, 30 }, { pHorns, 40 } } },
             { "Battle Line",          { { pSize, 160 }, { pSpeed, 90 }, { pMood, mGrim }, { pEnvironment, eField }, { pFormation, 0 }, { pDistance, 10 }, { pDepth, 25 }, { pFrontage, 110 },
                                         { pScene, sBattle }, { pFoeSize, 200 }, { pFoeBearing, 0 }, { pFoeDist, 110 }, { pFoeApproach, 25 }, { pFoeMood, mFierce },
-                                        { pArmour, 65 }, { pVoices, 70 }, { pDrums, 50 }, { pHorns, 50 }, { pSpread, 80 } } },
+                                        { pArmour, 65 }, { pDrums, 50 }, { pHorns, 50 }, { pSpread, 80 } } },
             { "Ambushed in the Forest", { { pSize, 40 }, { pSpeed, 90 }, { pMood, mCalm }, { pEnvironment, eForest }, { pFormation, 5 }, { pDistance, 6 }, { pDepth, 35 },
                                         { pScene, sAmbush }, { pFoeSize, 50 }, { pFoeApproach, 14 }, { pFoeMood, mFierce }, { pFoePitch, -2 },
-                                        { pArmour, 55 }, { pVoices, 70 }, { pHorns, 40 }, { pRagged, 45 }, { pRoom, 60 } } },
+                                        { pArmour, 55 }, { pHorns, 40 }, { pRagged, 45 }, { pRoom, 60 } } },
             { "Rout",                 { { pSize, 90 }, { pSpeed, 110 }, { pMood, mPanicked }, { pEnvironment, eField }, { pFormation, 6 }, { pDistance, 10 }, { pDepth, 30 },
-                                        { pScene, sRout }, { pFoeSize, 160 }, { pFoeMood, mTriumphant }, { pArmour, 70 }, { pVoices, 80 }, { pHorns, 40 }, { pRagged, 85 } } },
+                                        { pScene, sRout }, { pFoeSize, 160 }, { pFoeMood, mTriumphant }, { pArmour, 70 }, { pHorns, 40 }, { pRagged, 85 } } },
             { "After the Battle",     { { pSize, 70 }, { pSpeed, 60 }, { pMood, mWeary }, { pEnvironment, eField }, { pFormation, 6 }, { pDistance, 12 }, { pDepth, 30 },
-                                        { pScene, sAftermath }, { pFoeSize, 120 }, { pFoeDist, 60 }, { pArmour, 60 }, { pVoices, 45 }, { pRagged, 70 }, { pMilling, 60 } } },
+                                        { pScene, sAftermath }, { pFoeSize, 120 }, { pFoeDist, 60 }, { pArmour, 60 }, { pRagged, 70 }, { pMilling, 60 } } },
             { "Night Camp",           { { pSize, 80 }, { pMood, mCalm }, { pEnvironment, eField }, { pFormation, 6 }, { pDistance, 8 }, { pDepth, 20 },
-                                        { pScene, sCamp }, { pVoices, 35 }, { pArmour, 30 }, { pCampSounds, 70 }, { pBeds, 80 }, { pAmbience, 50 }, { pRoom, 55 } } },
+                                        { pScene, sCamp }, { pArmour, 30 }, { pCampSounds, 70 }, { pBeds, 80 }, { pAmbience, 50 }, { pRoom, 55 } } },
             { "Camp in the Pass",     { { pSize, 50 }, { pMood, mWeary }, { pEnvironment, ePass }, { pFormation, 6 }, { pDistance, 8 }, { pDepth, 20 },
-                                        { pScene, sCamp }, { pVoices, 25 }, { pCampSounds, 60 }, { pBeds, 75 }, { pAmbience, 60 }, { pRoom, 75 }, { pWind, 40 } } },
+                                        { pScene, sCamp }, { pCampSounds, 60 }, { pBeds, 75 }, { pAmbience, 60 }, { pRoom, 75 }, { pWind, 40 } } },
             { "Campaign: Patrol",     { { pSize, 40 }, { pSpeed, 92 }, { pMood, mCalm }, { pEnvironment, eField }, { pFormation, 5 }, { pDistance, 6 }, { pDepth, 30 },
                                         { pArc, aPatrol }, { pLength, 10 }, { pFoeSize, 30 }, { pFoeMood, mEager }, { pFoeApproach, 15 },
-                                        { pArmour, 50 }, { pVoices, 30 }, { pHorns, 30 }, { pCampSounds, 60 }, { pBeds, 70 }, { pAmbience, 40 } } },
+                                        { pArmour, 50 }, { pHorns, 30 }, { pCampSounds, 60 }, { pBeds, 70 }, { pAmbience, 40 } } },
             { "Campaign: Pursuit",    { { pSize, 60 }, { pSpeed, 104 }, { pMood, mEager }, { pEnvironment, eForest }, { pFormation, 6 }, { pDistance, 8 }, { pDepth, 25 },
                                         { pArc, aPursuit }, { pLength, 8 }, { pFoeSize, 90 }, { pFoeMood, mFierce }, { pFoeApproach, 12 },
-                                        { pArmour, 55 }, { pVoices, 55 }, { pHorns, 40 }, { pRagged, 50 }, { pCampSounds, 50 }, { pBeds, 60 }, { pAmbience, 40 } } },
+                                        { pArmour, 55 }, { pHorns, 40 }, { pRagged, 50 }, { pCampSounds, 50 }, { pBeds, 60 }, { pAmbience, 40 } } },
             { "Campaign: Siege",      { { pSize, 200 }, { pSpeed, 90 }, { pMood, mGrim }, { pEnvironment, eField }, { pFormation, 0 }, { pDistance, 12 }, { pDepth, 30 }, { pFrontage, 120 },
                                         { pArc, aSiege }, { pLength, 15 }, { pTravel, 0 }, { pFoeSize, 250 }, { pFoeDist, 150 }, { pFoeApproach, 30 }, { pFoeMood, mFierce },
-                                        { pArmour, 60 }, { pVoices, 60 }, { pDrums, 50 }, { pHorns, 50 }, { pSpread, 90 }, { pCampSounds, 60 }, { pBeds, 70 }, { pAmbience, 40 } } },
+                                        { pArmour, 60 }, { pDrums, 50 }, { pHorns, 50 }, { pSpread, 90 }, { pCampSounds, 60 }, { pBeds, 70 }, { pAmbience, 40 } } },
             { "Campaign: Invasion",   { { pSize, 300 }, { pSpeed, 100 }, { pMood, mEager }, { pEnvironment, eField }, { pFormation, 5 }, { pDistance, 8 }, { pDepth, 60 },
                                         { pArc, aInvasion }, { pLength, 20 }, { pFoeSize, 200 }, { pFoeDist, 130 }, { pFoeApproach, 25 }, { pFoeMood, mGrim },
-                                        { pArmour, 60 }, { pVoices, 60 }, { pDrums, 60 }, { pHorns, 55 }, { pSpread, 80 }, { pCampSounds, 60 }, { pBeds, 70 }, { pAmbience, 40 } } },
+                                        { pArmour, 60 }, { pDrums, 60 }, { pHorns, 55 }, { pSpread, 80 }, { pCampSounds, 60 }, { pBeds, 70 }, { pAmbience, 40 } } },
             { "One Giant",            { { pSize, 3 }, { pSpeed, 60 }, { pMood, mGrim }, { pEnvironment, eField }, { pFormation, 7 }, { pDistance, 14 }, { pDepth, 1 }, { pWeight, -9 },
-                                        { pArmour, 30 }, { pVoices, 0 }, { pRagged, 10 }, { pRoom, 60 } } },
+                                        { pArmour, 30 }, { pRagged, 10 }, { pRoom, 60 } } },
         };
         return p;
     }
@@ -253,7 +253,6 @@ namespace lgn
             case pMilling: return "Every soldier walks about their own patch, so nothing stands still: gentle doppler and a slow drift in the panning.";
             case pSteps: return "The level of the tramp: your Footsteps sounds, one per soldier per step.";
             case pArmour: return "How much gear rattles with each step and each blow: your Gear sounds. 0 = silent armour.";
-            case pVoices: return "How much the army shouts: grunts, calls, and, if the mood is for it, a chant in unison. Your Voices sounds.";
             case pDrums: return "Drummers marching with the army, on every step. Your Drums sounds. 0 = none.";
             case pHorns: return "Horn calls from the ranks: at the charge, when the fighting starts, and now and then on the march. Your Horns sounds.";
             case pWeight: return "Transposes every sound: down for giants and heavy armour, up for small and light.";
@@ -278,7 +277,7 @@ namespace lgn
             case pLength: return "How long the whole campaign is. After its last leg it stays there.";
             case pClock: return "Host Timeline: the campaign follows the song position, so the same bar is always the same moment of the campaign and bounces match (move the cursor to hear a moment). Free Run: it runs on its own from when the plugin starts.";
             case pTravel: return "The campaign goes somewhere: on the march it moves on to new places (forest, a pass, a bridge, streets...), starting from Environment. Off: it stays in Environment.";
-            case pFromInput: return "Legion listens to its track and builds its banks from what it hears: every hit, voice and texture is bent into footsteps, mail, steel, drums, voices, horns, camp life and the beds (fire, talk, beasts, air), and keeps being renewed as you play. Sounds you load always come first; an empty slot fills from your input. Off: only your loaded sounds.";
+            case pFromInput: return "Legion listens to its track and builds its banks from what it hears: every hit and texture is bent into footsteps, mail, steel, drums, horns, camp life and the beds (fire, murmur, beasts, air), and keeps being renewed as you play. Sounds you load always come first; an empty slot fills from your input. Off: only your loaded sounds.";
             case pCrossover: return "The low-pass of the army that feeds the LFE channel (5.1 / 7.1): the low end arrives once, tight, not smeared by the copies.";
             default: return "";
         }

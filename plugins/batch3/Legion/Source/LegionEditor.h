@@ -115,13 +115,14 @@ public:
 private:
     void tick() override;
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
-    void openMore();
+    void switchHand (int h);
     void openSounds();
 
     LegionProcessor& typed;
     LegionMap map;
     sk::ui::TextButton* listenButton = nullptr;
-    juce::Component* gearButton = nullptr;
+    sk::ui::TextButton* handButton[2] = { nullptr, nullptr };
+    sk::ui::Row* journeyRow = nullptr;
     juce::Component* soundsButton = nullptr;
     juce::Component::SafePointer<LegionSounds> sounds;
     bool wantFold = false, askedSounds = false;

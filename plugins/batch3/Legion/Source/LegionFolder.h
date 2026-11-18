@@ -28,9 +28,6 @@ namespace lgn
         add (bFight,  "fight,clash,sword,steel,melee,blade,shield,parry,clang,swing,hit,combat,punch,weapon",
                       "",
                       Prof().sec (0.1f, 3).attack (0, 0.04f).bright (0.15f, 1).hits (1, 6), "FGHTImpt,FGHTMisc,FGHTBf,FGHTGrab,WEAPSwrd,WEAPAxe,WEAPKnif,WEAPPole,WEAPBlnt,WEAPWhip,WEAPMisc,METLImpt");
-        add (bVoices, "voice,shout,scream,yell,grunt,groan,cry,charge,soldier,male,warcry,battlecry",
-                      "crowd,horn,choir,walla",
-                      Prof().sec (0.25f, 3).tonal (0.3f, 1).steady (0.1f, 0.8f).hits (1, 4), "VOXEfrt,VOXScrm,VOXMale,VOXFem,VOXCry,VOXReac,VOXHist,VOXMisc");
         add (bDrums,  "drum,tom,taiko,timpani,bodhran,tabor,snare",
                       "",
                       Prof().sec (0.15f, 3).attack (0, 0.03f).tonal (0.25f, 1).low (0.3f, 1), "MUSCPerc,MUSCTnprc");
@@ -44,7 +41,7 @@ namespace lgn
         const int b = kBankFirst[bBeds];
         t.push_back ({ b + bedFire, 1, { "Beds: fire", "fire,campfire,crackle,flame,burn,bonfire,embers", "",
                                          Prof().sec (2).tonal (0, 0.4f).bright (0.3f, 1), "FIREBurn,FIRECrkl,FIREMisc,FIRETurb" } });
-        t.push_back ({ b + bedTalk, 1, { "Beds: talk", "talk,murmur,chatter,walla,conversation,crowd,voices,people", "shout,scream,roar",
+        t.push_back ({ b + bedTalk, 1, { "Beds: murmur", "murmur,distant,walla,crowd,ambience,ambient,people,market,tavern", "shout,scream,roar,speech,dialogue",
                                          Prof().sec (2).steady (0.4f, 1).tonal (0, 0.6f), "CRWDWalla,CRWDConv,CRWDQuiet,CRWDLoop,CRWDMisc,AMBTown,AMBMrkt,AMBRest,AMBPubl,AMBHist" } });
         t.push_back ({ b + bedBeasts, 1, { "Beds: beasts", "animal,beast,dog,wolf,bird,cattle,howl,cow,sheep,insect,frog,night,creature", "",
                                            Prof().sec (2), "ANMLMisc,ANMLWild,ANMLFarm,ANMLInsc,ANMLDog,ANMLWdog,ANMLCat,ANMLRept,ANMLRdnt,ANMLBat,BIRDSong,BIRDMisc,BIRDCrow,BIRDFowl,AMBBird,AMBInsc,AMBFarm,AMBSwmp" } });

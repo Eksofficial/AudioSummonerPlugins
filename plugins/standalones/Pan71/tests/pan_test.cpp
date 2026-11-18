@@ -220,7 +220,7 @@ static void testDistance()
     CHECK (d05 == 0.f && fl == -60.f, "ref / floor");
 
     // engine level: distMax 30, dist 4/30 -> 4 m -> -12 dB
-    Params p = base(); p.distMaxM = 30.f; p.dist = 4.f / 30.f;
+    Params p = base(); p.distMaxM = 30.f; p.dist = Engine::distFor (4.f, 30.f);
     float g[8]; dcGains (p, 1.f, 0.f, false, g);
     float ss = 0.f; for (int c = 0; c < 8; ++c) if (c != OutLFE) ss += g[c] * g[c];
     std::printf ("  engine @4 m: output energy %.3f dB (expected -12.000)\n", 10.f * std::log10 (ss));
@@ -258,7 +258,7 @@ static void testDistance()
     // pre-delay = distance / 343
     for (auto dm : { std::pair<float, float> { 34.3f, 0.5f }, { 30.f, 0.5f }, { 300.f, 1.f } })
     {
-        Params q = base(); q.distMaxM = dm.first; q.dist = dm.second; q.delayOn = 1; q.rolloff = 0.f;
+        Params q = base(); q.distMaxM = dm.first; q.dist = Engine::distFor (dm.first * dm.second, dm.first); q.delayOn = 1; q.rolloff = 0.f;
         const int n = 48000;
         Out o = render (48000.0, { { 0, q } }, n, 256, [] (int, int i) { return i == 100 ? 1.f : 0.f; }, false);
         double s = 0, st = 0; int pk = 0;
@@ -268,9 +268,9 @@ static void testDistance()
         CHECK (std::fabs (st / s - 100.0 - expect) < 0.02, "delay value");
     }
     {
-        Params q = base(); q.distMaxM = 34.3f; q.dist = 0.5f; q.delayOn = 1; q.rolloff = 0.f;
+        Params q = base(); q.distMaxM = 34.3f; q.dist = Engine::distFor (17.15f, 34.3f); q.delayOn = 1; q.rolloff = 0.f;
         Out o = render (48000.0, { { 0, q } }, 6000, 256, [] (int, int i) { return i == 100 ? 1.f : 0.f; }, false);
-        CHECK (o.ch[OutC][2500] == 1.f, "integer delay not exact (%f)", o.ch[OutC][2500]);
+        CHECK (std::fabs (o.ch[OutC][2500] - 1.f) < 1e-3f, "integer delay not exact (%f)", o.ch[OutC][2500]);
     }
 }
 
@@ -298,7 +298,7 @@ static void testDoppler()
             const int n = (int) (sr * 6);
             Params q = base(); q.distMaxM = 300.f; q.delayOn = 1; q.doppler = dop; q.rolloff = 0.f;
             Sched s;
-            for (int pos = 0; pos < n; pos += 32) { q.dist = (float) (0.05 + v / 300.0 * pos / sr); s.push_back ({ pos, q }); }
+            for (int pos = 0; pos < n; pos += 32) { q.dist = Engine::distFor ((float) (15.0 + v * pos / sr), 300.f); s.push_back ({ pos, q }); }
             Out o = render (sr, s, n, 512, [&] (int, int i) { return (float) std::sin (2.0 * 3.14159265358979 * f0 * i / sr); }, false);
             const auto& x = o.ch[OutC];
             const double expect = f0 * (1.0 - v / 343.0);

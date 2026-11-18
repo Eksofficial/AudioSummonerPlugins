@@ -315,13 +315,6 @@ void SiegeMap::paint (juce::Graphics& g)
                 case Dsp::tBlast:
                     glow (g, p, 20.0f + 30.0f * en, skc::rust, 0.2f + 0.5f * en);
                     break;
-                case Dsp::tVoice:   // a soldier's voice: a small ring opening out as it shouts
-                {
-                    const float r = 3.0f + 5.0f * juce::jmax (en, fl);
-                    g.setColour (skc::text.withAlpha (0.25f + 0.6f * juce::jmax (en, fl)));
-                    g.drawEllipse (p.x - r, p.y - r, r * 2.0f, r * 2.0f, 1.1f);
-                    break;
-                }
                 case Dsp::tDrum:    // a drum: a square skin that thumps
                 {
                     const float s = 3.0f + 4.0f * fl;
@@ -627,14 +620,21 @@ namespace
                 g.strokePath (w, juce::PathStrokeType (1.6f));
                 break;
             }
-            case 2:   // THE HOST: a voice, a roar, a drum and a horn, each louder with its own level
+            case 2:   // THE HOST: a murmur, a roar, a drum and a horn, each louder with its own level
             {
-                const float cries = pv (pCries) / 100.0f, roar = pv (pRoar) / 100.0f, drums = pv (pDrums) / 100.0f, horns = pv (pHorns) / 100.0f;
-                // cries: a ring opening out
-                g.setColour (skc::text.withAlpha (0.3f + 0.7f * cries));
-                const float rc = 3.0f + 8.0f * cries;
-                g.drawEllipse (28.0f - rc, 24.0f - rc, rc * 2.0f, rc * 2.0f, 1.3f);
-                g.fillEllipse (26.0f, 22.0f, 4.0f, 4.0f);
+                const float murmur = pv (pMurmur) / 100.0f, roar = pv (pRoar) / 100.0f, drums = pv (pDrums) / 100.0f, horns = pv (pHorns) / 100.0f;
+                // murmur: a low wavering line, two of them when it is loud
+                for (int k = 0; k < 2; ++k)
+                {
+                    juce::Path m;
+                    for (int i = 0; i <= 12; ++i)
+                    {
+                        const float x = 14.0f + 28.0f * (float) i / 12.0f, y = 26.0f + 9.0f * (float) k + (2.0f + 3.0f * murmur) * std::sin ((float) i * 1.1f + (float) k * 2.0f);
+                        if (i == 0) m.startNewSubPath (x, y); else m.lineTo (x, y);
+                    }
+                    g.setColour (skc::text.withAlpha (0.25f + 0.75f * juce::jlimit (0.0f, 1.0f, murmur * 2.0f - 0.5f * (float) k)));
+                    g.strokePath (m, juce::PathStrokeType (1.3f));
+                }
                 // roar: arcs rolling out
                 for (int k = 0; k < 3; ++k)
                 {
@@ -867,7 +867,7 @@ namespace
         return defs;
     }
 
-    // What the old SOUNDS page held: Build From Input and the nine banks of your own sounds.
+    // What the old SOUNDS page held: Build From Input and the eight banks of your own sounds.
     class SoundsPanel : public juce::Component, private juce::Timer
     {
     public:
@@ -941,7 +941,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     list (pRoute, 1, { 672, 28, 172, 75 });
     {
         auto b = std::make_unique<sk::ui::TextButton> ("YOUR SOUNDS...");
-        b->setTooltip ("Load your own sounds into the nine banks, and Build From Input (the old SOUNDS tab). Siegecraft makes no sounds of its own.");
+        b->setTooltip ("Load your own sounds into the eight banks, and Build From Input (the old SOUNDS tab). Siegecraft makes no sounds of its own.");
         b->onClick = [this] { openSounds(); };
         soundsButton = plate (std::move (b), { 672, 172, 142, 28 });
     }
@@ -972,9 +972,9 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     row (0, pSpread, "Spread");
     waveRow = row (0, pWaveLen, "Wave Length");
 
-    wideCard (0, "THE HOST", "voice, drum and horn", art (2));
+    wideCard (0, "THE HOST", "roar, drum and horn", art (2));
     dial (0, pRoar, "Army Roar", d);
-    row (0, pCries, "Cries");
+    row (0, pMurmur, "Murmur");
     row (0, pDrums, "Drums");
     row (0, pHorns, "Horns");
 
@@ -984,8 +984,9 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     row (0, pTide, "Tide");
     row (0, pEbb, "Ebb");
 
-    wideCard (0, "THE FIELD", "echo and variety", art (4));
-    dial (0, pReverb, "Reverb", d);
+    wideCard (0, "THE FIELD", "distance and variety", art (4));
+    row (0, pHaze, "Distance Haze");
+    row (0, pReverb, "Reverb");
     row (0, pDecay, "Decay");
     row (0, pPitchSpread, "Pitch Spread");
     row (0, pVariation, "Variation");

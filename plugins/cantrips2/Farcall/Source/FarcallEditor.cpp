@@ -359,11 +359,11 @@ FarcallMap::FarcallMap (FarcallProcessor& p)
 void FarcallMap::resized()
 {
     MapBase::resized();
-    // the middle of the plate: x 356 to 608, clear of the option lists either side (they are wider than they look at the larger text size)
-    playButton.setBounds (356, 90, 80, 24);
-    loadButton.setBounds (440, 90, 80, 24);
-    forgetButton.setBounds (524, 90, 84, 24);
-    chip.setBounds (356, 120, 252, 26);
+    // the middle of the plate: x 332 to 636, clear of the option lists either side
+    playButton.setBounds (332, 70, 96, 24);
+    loadButton.setBounds (436, 70, 96, 24);
+    forgetButton.setBounds (540, 70, 96, 24);
+    chip.setBounds (332, 100, 304, 26);
 }
 
 void FarcallMap::browse()
@@ -464,6 +464,9 @@ void FarcallMap::paint (juce::Graphics& g)
         g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
     }
     grid (g, 30.0f, 0.03f);
+    // two dotted rules set the middle (the sound and the field) apart from the option lists either side
+    g.setColour (skc::border.withAlpha (0.7f));
+    for (float y = 16.0f; y < 198.0f; y += 4.0f) { g.fillRect (322.0f, y, 1.0f, 1.5f); g.fillRect (646.0f, y, 1.0f, 1.5f); }
 
     // ---- the bloom: the bell as a glowing orange flower of fine strands, small and dim when far, dark behind a wall
     {
@@ -471,7 +474,7 @@ void FarcallMap::paint (juce::Graphics& g)
         const int bar0 = juce::jlimit (0, 5, juce::roundToInt (param (pBarrier))), mat0 = juce::jlimit (0, 6, juce::roundToInt (param (pMaterial)));
         const float block = (bar0 > 0 || mat0 > 0) ? 0.35f : 0.0f;
         g.saveState();
-        g.reduceClipRegion (juce::Rectangle<int> (356, 4, 252, 202));
+        g.reduceClipRegion (juce::Rectangle<int> (326, 4, 316, 204));
         drawBloom (g, { fieldX (param (pDistance)), 104.0f }, 74.0f * (1.0f - 0.5f * d), levelSm, (1.0f - 0.55f * d) * (1.0f - block));
         g.restoreState();
     }
@@ -548,7 +551,7 @@ void FarcallMap::paint (juce::Graphics& g)
     if (m.isNotEmpty())
     {
         g.setColour (skc::alert); g.setFont (skc::sans (10.5f, true));
-        g.drawText (m, juce::Rectangle<float> (cr.getX(), cr.getBottom() + 0.0f, cr.getWidth(), 14.0f), juce::Justification::centredLeft, false);
+        g.drawText (m, juce::Rectangle<float> (cr.getX(), 126.0f, cr.getWidth(), 13.0f), juce::Justification::centredLeft, false);
     }
 }
 
@@ -592,6 +595,7 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
       typed (p), map (p)
 {
     setMap (map);
+    setTightRows();   // six rows (or a dial and three) fit a card only at 30 px apart
 
     // ---- the plate: the option lists and captions (plate coordinates, 860 x 212)
     auto list = [this] (int param, juce::Rectangle<int> r)
@@ -601,20 +605,20 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
         plate (std::move (cg), r);
     };
     const int rowH = 24;
-    plate (std::make_unique<Caption> ("SPACE"),    { 16, 6, 92, 18 });     list (pSpace,    { 12, 24, 96, rowH * 5 });
-    plate (std::make_unique<Caption> ("MOTION"),   { 116, 6, 92, 18 });    list (pMotion,   { 112, 24, 96, rowH * 4 });
-    plate (std::make_unique<Caption> ("HAUNTED"),  { 216, 6, 120, 18 });   list (pHaunt,    { 212, 24, 132, rowH * 7 });
-    plate (std::make_unique<Caption> ("BARRIER"),  { 624, 6, 92, 18 });    list (pBarrier,  { 620, 24, 96, rowH * 6 });
-    plate (std::make_unique<Caption> ("MATERIAL"), { 724, 6, 116, 18 });   list (pMaterial, { 720, 24, 124, rowH * 7 });
-    goButton = plate (std::make_unique<sk::ui::TextButton> ("GO"), { 112, 126, 96, 26 });
-    plate (std::make_unique<sk::ui::Row> (proc, pSpeed, "Speed"), { 12, 160, 196, 22 });   // under Space and Motion, by GO
+    plate (std::make_unique<Caption> ("SPACE"),    { 16, 8, 88, 18 });     list (pSpace,    { 12, 28, 92, rowH * 5 });
+    plate (std::make_unique<Caption> ("MOTION"),   { 112, 8, 80, 18 });    list (pMotion,   { 108, 28, 84, rowH * 4 });
+    plate (std::make_unique<Caption> ("HAUNTED"),  { 200, 8, 118, 18 });   list (pHaunt,    { 196, 28, 122, rowH * 7 });
+    plate (std::make_unique<Caption> ("BARRIER"),  { 656, 8, 80, 18 });    list (pBarrier,  { 652, 28, 84, rowH * 6 });
+    plate (std::make_unique<Caption> ("MATERIAL"), { 746, 8, 100, 18 });   list (pMaterial, { 742, 28, 108, rowH * 7 });
+    goButton = plate (std::make_unique<sk::ui::TextButton> ("GO"), { 108, 132, 84, 26 });
+    plate (std::make_unique<sk::ui::Row> (proc, pSpeed, "Speed"), { 12, 170, 176, 22 });   // under Space and Motion, by GO
     goButton->onClick = [this] { typed.sendCommand (cmdGo); };
     goButton->setTooltip ("Send the sound on its way: Approach, Recede or Pass By (the Motion list), starting from where the bell is, at the Speed you set, with the pitch bending as it moves. Plays your bound sound too.");
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("More: Closest, Doppler, Ground, Scatter, Match levels, Output, Ceiling, headphones (binaural), LFE send and lock randomness.");
         gear->onClick = [this] { openExtras(); };
-        gearButton = plate (std::move (gear), { 668, 178, 24, 24 });   // under the Barrier list (the top right was crowded)
+        gearButton = plate (std::move (gear), { 654, 178, 24, 24 });   // under the Barrier list
     }
 
     // ---- the three cards (a wide Hand of three: each 280 px, 78 px of picture, dial = diameter + 40, rows 26)
@@ -640,7 +644,6 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
     dial (0, pAmount, "Amount", 46);
     row (0, pOpening, "Opening");
     row (0, pBody, "Barrier Body");
-    note (0, "Material rings (loud hits shake it harder); Opening lets the highs leak and whistle.", 2);
 
     wideCard (0, "III WHAT HEARS IT", "the place, the haunting", art (2));
     row (0, pRoom, "Room");

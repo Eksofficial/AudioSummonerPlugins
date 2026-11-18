@@ -91,6 +91,7 @@ namespace slm
             sPitch.set (sr, 30.0); sSpeed.set (sr, 120.0); sTone.set (sr, 25.0); sReso.set (sr, 25.0);
             sFreeze.set (sr, 60.0); sWobDepth.set (sr, 40.0);
             envIn.set (sr, 0.005, 0.15);
+            followAtk = 1.0 - sk::timeCoef (0.9, sr); followRel = 1.0 - sk::timeCoef (3.0, sr);   // the drone follows the sound slowly
             wobSlew.c = sk::lpCoef (300.0, sr);
             dRnd.set (sr, 1.0);
             prm.fill (0.0f);
@@ -120,7 +121,7 @@ namespace slm
             droneSine = droneP1 = droneP2 = 0.0;
             loopLen = 0; recPos = 0; recording = false; hasLoop = false; loopPhase = 0.0; recWasOn = false;
             outPrev = { 0.0, 0.0 };
-            lfoPh = lfoPh2 = 0.0; shHeld = 0.0; wobV = 0.0; envIn.v = 0.0;
+            lfoPh = lfoPh2 = 0.0; shHeld = 0.0; wobV = 0.0; envIn.v = 0.0; followEnv = 0.0; followGain = 1.0;
             ctlCount = 0; viewIn = viewOut = viewEcho = viewFog = 0.0;
             tNow = tNow2 = prm[pTime] * 0.001 * sr;
             applyControl();
@@ -166,7 +167,17 @@ namespace slm
             const double noiseAmt = sNoise.next (noiseT), driveAmt = sDrive.next (driveT);
             const double semis = sPitch.next (pitchT), toneS = sTone.next (toneT), resoS = sReso.next (resoT);
             const double wobD = sWobDepth.next (wobDepthT);
-            if (++ctlCount >= kCtl) { ctlCount = 0; ctlTone = toneS; ctlReso = resoS; ctlSemis = semis; applyControl(); }
+            // the drone's level follows the input's: a slow peak follower (about 1 s up, 3 s down), mapped -60 dBFS to 0 and -20 dBFS to 1
+            {
+                const double a = std::max (std::abs (dryL), std::abs (dryR));
+                followEnv += (a - followEnv) * (a > followEnv ? followAtk : followRel);
+            }
+            if (++ctlCount >= kCtl)
+            {
+                ctlCount = 0; ctlTone = toneS; ctlReso = resoS; ctlSemis = semis; applyControl();
+                const double lv = followEnv > 1.0e-5 ? std::clamp ((20.0 * std::log10 (followEnv) + 60.0) / 40.0, 0.0, 1.4) : 0.0;
+                followGain = (1.0 - followAmt) + followAmt * lv;
+            }
 
             // slow drift (-1..1 each, scaled by the Drift amount)
             const double dA = (driftA.process (rng) * 2.0 - 1.0) * driftAmt;
@@ -216,7 +227,7 @@ namespace slm
                 const double s = sk::sin01 (droneSine);
                 const double w1 = sawLp[0].process (2.0 * droneP1 - 1.0 - detail::polyBlep (droneP1, inc * 1.0071));
                 const double w2 = sawLp[1].process (2.0 * droneP2 - 1.0 - detail::polyBlep (droneP2, inc * 0.9932));
-                const double g = drone * drone * 0.30;
+                const double g = drone * drone * 0.30 * followGain;
                 dl = (s * 0.55 + w1 * 0.30 + w2 * 0.12) * g;
                 dr = (s * 0.55 + w2 * 0.30 + w1 * 0.12) * g;
             }
@@ -395,7 +406,7 @@ namespace slm
             resMixT = P (pResMix) * 0.01; noiseT = P (pNoise) * 0.01; driveT = P (pDrive) * 0.01;
             resoT = P (pReso) * 0.01; freezeT = prm[pFreeze] > 0.5f ? 1.0 : 0.0;
             wobDepthT = P (pWobbleDepth) * 0.01; wobScale = 1.0;
-            driftAmt = P (pDrift) * 0.01;
+            driftAmt = P (pDrift) * 0.01; followAmt = P (pFollow) * 0.01;
             model = std::clamp ((int) std::lround (P (pModel)), 0, 2);
             spread = std::clamp ((int) std::lround (P (pSpread)), 0, 2);
             filterMode = std::clamp ((int) std::lround (P (pFilter)), 0, 4);
@@ -465,6 +476,7 @@ namespace slm
 
         // drone
         double droneSine = 0, droneP1 = 0, droneP2 = 0, droneHz = 0;
+        double followEnv = 0, followGain = 1, followAmt = 0, followAtk = 0, followRel = 0;   // the drone follows the input's level
         std::array<sk::Lp1, 2> sawLp {};
 
         // loop

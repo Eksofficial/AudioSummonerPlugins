@@ -567,7 +567,7 @@ void LegionMap::drawStatus (juce::Graphics& g)
                  + juce::String (kEnvironments[env]).toUpperCase();
             if (haveView && view.fight > 0.05f) rest += "   FIGHTING " + juce::String (juce::roundToInt (view.fight * 100.0f)) + "%";
             else if (haveView && view.contact > 0.3f) rest += "   THE LINES HAVE MET";
-            if (haveView && view.cry > 0.3f) rest += "   CHANTING";
+            if (haveView && view.cry > 0.3f) rest += "   HORNS";
             if (haveView && scene == sCamp && view.camp < 0.95f) rest += "   MAKING CAMP";
             else if (haveView && scene != sCamp && view.camp > 0.05f) rest += "   STRIKING CAMP";
         }
@@ -853,7 +853,7 @@ void LegionMap::paint (juce::Graphics& g)
             infoBox (g, { 8.0f, 40.0f, fW() - 16.0f, 46.0f },
                      view.fromInput
                         ? juce::String ("LISTENING. Play sound into Legion's track and it builds its army from what it hears "
-                                        "(hits become steps, steel and drums; voices become soldiers and horns). Or load your own with SOUNDS.")
+                                        "(hits become steps, steel and drums; sustained sounds become horns and beds). Or load your own with SOUNDS.")
                         : juce::String ("BRING YOUR OWN SOUNDS (the SOUNDS button), or turn Build From Input on there. An empty bank stays silent."),
                      false);
 
@@ -1130,12 +1130,12 @@ namespace
         g.restoreState();
     }
 
-    // THE DIN (Footsteps, Armour, Voices, War Drums): four small marks, each strengthened by its own knob: bootprints, plates
-    // on a shield, voices rising, drum with rings
+    // THE DIN (Footsteps, Armour, War Drums, War Horns): four small marks, each strengthened by its own knob: bootprints, plates
+    // on a shield, a horn and its call, drum with rings
     void artDin (juce::Graphics& g, juce::Rectangle<float> box, const PV& pv)
     {
         const Art a (box);
-        const float st = pv (pSteps) / 100.0f, ar = pv (pArmour) / 100.0f, vo = pv (pVoices) / 100.0f, dr = pv (pDrums) / 100.0f;
+        const float st = pv (pSteps) / 100.0f, ar = pv (pArmour) / 100.0f, ho = pv (pHorns) / 100.0f, dr = pv (pDrums) / 100.0f;
         // footprints
         const int nsteps = 1 + (int) std::lround (st * 5.0f);
         for (int i = 0; i < nsteps; ++i)
@@ -1156,12 +1156,20 @@ namespace
             const int plates = (int) std::lround (ar * 4.0f);
             for (int i = 1; i <= plates; ++i) a.line (g, 46.0f, 8.0f + 6.5f * (float) i, 62.0f, 8.0f + 6.5f * (float) i, 1.0f);
         }
-        // voices
-        for (int i = 0; i < 3; ++i)
+        // a horn and its call
         {
-            const float h = 3.0f + 14.0f * vo * (0.55f + 0.2f * (float) i);
-            g.setColour (skc::text.withAlpha ((0.2f + 0.7f * vo) * (1.0f - 0.2f * (float) i)));
-            a.line (g, 82.0f + 5.5f * (float) i, 38.0f - h, 82.0f + 5.5f * (float) i, 38.0f, 1.0f + 0.6f * vo);
+            juce::Path hn;
+            hn.startNewSubPath (a.at (76.0f, 36.0f)); hn.lineTo (a.at (88.0f, 34.0f)); hn.lineTo (a.at (97.0f, 26.0f));
+            hn.lineTo (a.at (97.0f, 44.0f)); hn.lineTo (a.at (88.0f, 38.0f)); hn.closeSubPath();
+            g.setColour (skc::brass.withAlpha (0.1f + 0.3f * ho));
+            g.fillPath (hn);
+            g.setColour (skc::brass.withAlpha (0.4f + 0.6f * ho));
+            g.strokePath (hn, juce::PathStrokeType (1.0f + 0.6f * ho));
+            for (int i = 0; i < 2; ++i)
+            {
+                g.setColour (skc::text.withAlpha ((0.15f + 0.7f * ho) * (1.0f - 0.3f * (float) i)));
+                a.line (g, 101.0f + 4.5f * (float) i, 35.0f - (3.0f + 5.0f * ho) * (1.0f + 0.4f * (float) i), 101.0f + 4.5f * (float) i, 35.0f + (3.0f + 5.0f * ho) * (1.0f + 0.4f * (float) i), 1.0f);
+            }
         }
         // a drum and its rings
         g.setColour (skc::rust.withAlpha (0.4f + 0.6f * dr));
@@ -1225,147 +1233,6 @@ namespace
         juce::String text;
     };
 
-    // the small gear in the plate's corner: opens the extras
-    class GearButton : public juce::Button
-    {
-    public:
-        GearButton() : juce::Button ("extras") {}
-        void paintButton (juce::Graphics& g, bool over, bool down) override
-        {
-            const auto b = getLocalBounds().toFloat().reduced (3.0f);
-            const auto c = b.getCentre();
-            const float r = b.getWidth() * 0.5f;
-            g.setColour (down || over ? skc::text : skc::brass);
-            for (int i = 0; i < 8; ++i)
-            {
-                const float a = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
-                g.drawLine (c.x + std::cos (a) * r * 0.7f, c.y + std::sin (a) * r * 0.7f, c.x + std::cos (a) * r, c.y + std::sin (a) * r, 2.2f);
-            }
-            g.drawEllipse (c.x - r * 0.68f, c.y - r * 0.68f, r * 1.36f, r * 1.36f, 1.4f);
-            g.drawEllipse (c.x - r * 0.26f, c.y - r * 0.26f, r * 0.52f, r * 0.52f, 1.2f);
-        }
-    };
-
-    // what the old window held on its other pages and the cards do not show: banner bearings, the walk, the charge, the
-    // campaign, the foe's mood and voice, horns, camp sounds, beds, ambience, wind, and the output (LFE crossover,
-    // headphones, LFE send, lock randomness)
-    class MorePanel : public juce::Component, private juce::Timer
-    {
-    public:
-        explicit MorePanel (LegionProcessor& p) : proc (p)
-        {
-            constexpr int colW = 256, gap = 14, m = 12;
-            const int col[3] = { m, m + colW + gap, m + 2 * (colW + gap) };
-            int y[3] = { 10, 10, 10 };
-            auto head = [&] (int c, const char* t) { heads.push_back ({ t, col[c], y[c] }); y[c] += 22; };
-            auto space = [&] (int c) { y[c] += 8; };
-            auto add = [&] (int c, std::unique_ptr<juce::Component> comp, int h, int adv)
-            {
-                comp->setBounds (col[c], y[c], colW, h);
-                addAndMakeVisible (*comp);
-                y[c] += adv;
-                comps.push_back (std::move (comp));
-                return comps.back().get();
-            };
-            auto row = [&] (int c, int idx, const juce::String& label = {})
-            {
-                return static_cast<sk::ui::Row*> (add (c, std::make_unique<sk::ui::Row> (p, idx, label), 22, 26));
-            };
-            auto tog = [&] (int c, int idx, const juce::String& label = {})
-            {
-                return static_cast<sk::ui::ToggleRow*> (add (c, std::make_unique<sk::ui::ToggleRow> (p, idx, label), 22, 26));
-            };
-            auto pick = [&] (int c, int idx, int cols)
-            {
-                const int h = 25 * ((p.info (idx).numChoices + cols - 1) / cols);
-                add (c, std::make_unique<sk::ui::ChoiceGrid> (p, idx, cols), h, h + 4);
-            };
-
-            // column 1: the walk, the charge, the banners
-            head (0, "THE WALK");
-            pick (0, pRoute, 3);
-            row (0, pReach);
-            row (0, pWalk);
-            journeyRow = row (0, pJourney);
-            row (0, pTide);
-            row (0, pEbb);
-            space (0);
-            head (0, "THE CHARGE");
-            tog (0, pSync);
-            tog (0, pCharge);
-            row (0, pChargeTime);
-            row (0, pHalt);
-
-            // column 2: the campaign, the foe, the banners
-            head (1, "THE CAMPAIGN");
-            pick (1, pArc, 3);
-            row (1, pLength);
-            pick (1, pClock, 2);
-            tog (1, pTravel);
-            row (1, pSceneTime);
-            space (1);
-            head (1, "THE FOE");
-            pick (1, pFoeMood, 4);
-            row (1, pFoePitch);
-            space (1);
-            head (1, "THE BANNERS");
-            row (1, pBearing1);
-            row (1, pBearing2);
-            row (1, pBearing3);
-
-            // column 3: the air, the listening
-            head (2, "THE AIR");
-            row (2, pHorns);
-            row (2, pCampSounds);
-            row (2, pBeds);
-            row (2, pAmbience);
-            row (2, pWind);
-            space (2);
-            head (2, "THE LISTENING");
-            pick (2, pCrossover, 2);
-            phones = tog (2, p.headphonesParam(), "Headphones (Binaural)");
-            lfe = row (2, p.lfeParam(), "LFE Send");
-            tog (2, p.lockParam(), "Lock Randomness (repeatable)");
-
-            setSize (3 * colW + 2 * gap + 2 * m, juce::jmax (y[0], juce::jmax (y[1], y[2])) + 6);
-            sk::motion::decorateSliders (*this);
-            timerCallback();
-            startTimerHz (5);
-        }
-        ~MorePanel() override { stopTimer(); }
-
-        void paint (juce::Graphics& g) override
-        {
-            g.fillAll (skc::bg);
-            g.setFont (grimoire::on() ? grimoire::display (13.0f).withExtraKerningFactor (0.1f) : skc::title (10.5f));
-            for (auto& h : heads)
-            {
-                g.setColour (skc::brass);
-                g.drawText (h.text, h.x, h.y, 256, 18, juce::Justification::centredLeft, false);
-                g.setColour (skc::border);
-                g.fillRect (h.x, h.y + 19, 256, 1);
-            }
-        }
-
-    private:
-        void timerCallback() override
-        {
-            journeyRow->setDimmed (proc.getParam (pWalk) >= 0.5f, "walking by itself");
-            const bool surround = proc.getOutputMode() >= 2;
-            lfe->setDimmed (! surround, "5.1 / 7.1 only");
-            phones->setAlpha (surround ? 0.4f : 1.0f);
-            phones->setInterceptsMouseClicks (! surround, ! surround);
-        }
-
-        struct Head { juce::String text; int x, y; };
-        LegionProcessor& proc;
-        std::vector<Head> heads;
-        std::vector<std::unique_ptr<juce::Component>> comps;
-        sk::ui::Row* journeyRow = nullptr;
-        sk::ui::Row* lfe = nullptr;
-        sk::ui::ToggleRow* phones = nullptr;
-    };
-
     std::vector<sk::ui::BankDef> bankDefs()
     {
         std::vector<sk::ui::BankDef> defs;
@@ -1414,10 +1281,12 @@ void LegionSounds::resized()
 //==============================================================================
 LegionEditor::LegionEditor (LegionProcessor& p)
     : Editor (p, { "Leg", "ion", "an army on the march, and you in the middle of it",
-                   "LEGION", "ARMY MARCH SIMULATOR", { "ARMY" }, sk::ui::Emblem::banner, 3, "BOOK III", 3, 6 }),
+                   "LEGION", "ARMY MARCH SIMULATOR", { "ARMY", "CAMPAIGN" }, sk::ui::Emblem::banner, 3, "BOOK III", 3, 6 }),
       typed (p), map (p)
 {
     setMap (map);
+    hideTabStrip();   // the two Hands are switched from the plate (ARMY / CAMPAIGN), so both keep the full card height
+    setTightRows();
 
     // ---- the plate (860 x 212): Formation and Mood on the left, the field in the middle with the scene under it,
     // Environment and the army's buttons on the right (plate coordinates)
@@ -1451,24 +1320,17 @@ LegionEditor::LegionEditor (LegionProcessor& p)
         b->onClick = [this] { proc.reroll(); };
         plate (std::move (b), { 748, 140, 102, 26 });
     }
+    // the two Hands: the army (the first row of cards) and the campaign (a second row: the walk, the charge, the campaign, the foe,
+    // the air and the listening, which used to be in the gear's window)
+    for (int h = 0; h < 2; ++h)
     {
-        auto b = std::make_unique<sk::ui::TextButton> ("LISTEN FOLDED");
-        b->setTooltip ("Hear the surround mix folded down to stereo, to check nothing cancels.");
-        b->onClick = [this]
-        {
-            wantFold = ! wantFold;
-            listenButton->setToggleState (wantFold, juce::dontSendNotification);
-            proc.sendCommand (wantFold ? cmdFoldOn : cmdFoldOff);
-        };
-        listenButton = plate (std::move (b), { 640, 172, 210, 26 });
+        auto b = std::make_unique<sk::ui::TextButton> (h == 0 ? "ARMY" : "CAMPAIGN");
+        b->setTooltip (h == 0 ? "The first Hand: the host, the march, the ranks, the foe, the din and the seal."
+                              : "The second Hand: the walk, the tide and charge, the campaign, the foe's mood and the banners, the air and the listening.");
+        b->onClick = [this, h] { switchHand (h); };
+        handButton[h] = plate (std::move (b), { 640 + 108 * h, 172, 102, 26 });
     }
-    {
-        auto gear = std::make_unique<GearButton>();
-        gear->setTooltip ("More: the walk, the charge, the campaign, the foe's mood and voice, banner bearings, horns, camp sounds, beds, ambience, wind, "
-                          "LFE crossover, headphones (binaural), LFE send and lock randomness.");
-        gear->onClick = [this] { openMore(); };
-        gearButton = plate (std::move (gear), { 830, 4, 22, 22 });
-    }
+    handButton[0]->setToggleState (true, juce::dontSendNotification);
 
     // ---- the row of six cards (dial = diameter + 46 from the 74 px header and picture; rows 33; the card's foot starts at 262)
     constexpr int d = 42;
@@ -1502,11 +1364,11 @@ LegionEditor::LegionEditor (LegionProcessor& p)
     row (0, pFoeBearing, "Bearing");
     row (0, pFoeApproach, "Approach");
 
-    wideCard (0, "THE DIN", "what you hear", art (artDin));
+    wideCard (0, "THE DIN", "steps, gear, drums, horns", art (artDin));
     dial (0, pSteps, "Footsteps", d);
     row (0, pArmour, "Armour");
-    row (0, pVoices);
     row (0, pDrums);
+    row (0, pHorns);
 
     wideCard (0, "THE SEAL", "what leaves", art (artSeal));
     dial (0, pLevel, "Level", d);
@@ -1514,13 +1376,58 @@ LegionEditor::LegionEditor (LegionProcessor& p)
     row (0, pWidth, "Width");
     row (0, pRoom, "Room");
 
+    // ---- the second Hand: the campaign (no pictures, so each card holds seven rows)
+    wideCard (1, "THE WALK", "you move through them");
+    choices (1, pRoute, 1);
+    journeyRow = row (1, pJourney);
+    row (1, pReach);
+    row (1, pWalk);
+
+    wideCard (1, "THE SURGE", "tide, charge, halt");
+    row (1, pTide);
+    row (1, pEbb);
+    toggle (1, pSync);
+    toggle (1, pCharge);
+    row (1, pChargeTime);
+    row (1, pHalt);
+
+    wideCard (1, "THE CAMPAIGN", "the long march");
+    choices (1, pArc, 2);
+    row (1, pLength);
+    choices (1, pClock, 1);
+    toggle (1, pTravel);
+    row (1, pSceneTime);
+
+    wideCard (1, "FOE, BANNERS", "mood and bearings");
+    choices (1, pFoeMood, 2);
+    row (1, pFoePitch);
+    row (1, pBearing1);
+    row (1, pBearing2);
+    row (1, pBearing3);
+
+    wideCard (1, "THE AIR", "camp, beds, wind");
+    row (1, pCampSounds);
+    row (1, pBeds);
+    row (1, pAmbience);
+    row (1, pWind);
+
+    outputSection (1);   // the listening: headphones, LFE send, lock randomness (its own card)
+    choices (1, pCrossover, 1);
+    listenButton = button (1, "LISTEN FOLDED", [this]
+    {
+        wantFold = ! wantFold;
+        listenButton->setToggleState (wantFold, juce::dontSendNotification);
+        proc.sendCommand (wantFold ? cmdFoldOn : cmdFoldOff);
+    });
+    listenButton->setTooltip ("Hear the surround mix folded down to stereo, to check nothing cancels.");
+
     finish();
 }
 
-void LegionEditor::openMore()
+void LegionEditor::switchHand (int h)
 {
-    if (gearButton == nullptr) return;
-    juce::CallOutBox::launchAsynchronously (std::make_unique<MorePanel> (typed), gearButton->getBounds(), this);
+    for (int i = 0; i < 2; ++i) if (handButton[i] != nullptr) handButton[i]->setToggleState (i == h, juce::dontSendNotification);
+    selectTab (h);
 }
 
 void LegionEditor::openSounds()
@@ -1540,6 +1447,7 @@ void LegionEditor::fileDragEnter (const juce::StringArray&, int, int) { openSoun
 
 void LegionEditor::tick()
 {
+    if (journeyRow != nullptr) journeyRow->setDimmed (proc.getParam (pWalk) >= 0.5f, "walking by itself");
     // nothing loaded yet: open the sounds first
     if (! askedSounds)
     {

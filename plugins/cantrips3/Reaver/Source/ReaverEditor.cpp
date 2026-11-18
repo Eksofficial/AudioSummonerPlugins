@@ -279,6 +279,7 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
       typed (p), map (p)
 {
     setMap (map);
+    setTightRows();   // six rows (or a dial and three) fit a card only at 30 px apart
 
     // ---- the plate (860 x 212): Swing and Trigger on the left, the arena in the middle, Note Length on the right
     auto list = [this] (int param, juce::Rectangle<int> r)
@@ -288,8 +289,8 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
         plate (std::move (cg), r);
     };
     const int rowH = 24;
-    plate (std::make_unique<Caption> ("SWING"),       { 16, 6, 120, 18 });    list (pSwing,   { 12, 24, 130, rowH * 5 });
-    plate (std::make_unique<Caption> ("TRIGGER"),     { 156, 6, 100, 18 });   list (pTrigger, { 152, 24, 110, rowH * 3 });
+    plate (std::make_unique<Caption> ("SWING"),       { 16, 8, 120, 18 });    list (pSwing,   { 12, 28, 130, rowH * 5 });
+    plate (std::make_unique<Caption> ("TRIGGER"),     { 156, 8, 100, 18 });   list (pTrigger, { 152, 28, 110, rowH * 3 });
     {
         auto b = std::make_unique<sk::ui::TextButton> ("TEMPO SYNC");
         b->setTooltip (proc.paramHelp (pSync));
@@ -310,7 +311,7 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
         b->onClick = [this] { typed.sendCommand (cmdFire); };
         plate (std::move (b), { 152, 142, 110, 28 });
     }
-    plate (std::make_unique<Caption> ("NOTE LENGTH"), { 712, 6, 130, 18 });   list (pDiv, { 708, 24, 140, rowH * 6 });
+    plate (std::make_unique<Caption> ("NOTE LENGTH"), { 712, 8, 110, 18 });   list (pDiv, { 708, 28, 116, rowH * 6 });
 
     // ---- the three cards
     const PV pv = [this] (int i) { return typed.getParam (i); };

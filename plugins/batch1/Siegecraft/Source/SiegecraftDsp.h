@@ -3,19 +3,18 @@
 // Siegecraft DSP: a battle made of YOUR sounds (nothing is generated).
 //
 // You bring the sounds, in banks: Steel, Flight (arrows and shells), Impacts,
-// Hooves, Siege, Voices, Drums, Horns and Crowd (SiegecraftParams.h, kBank*).
+// Hooves, Siege, Drums, Horns and Ambience (SiegecraftParams.h, kBank*; no voices: it is a tool for foley and ambience).
 // Hits fed into the input can also be captured into the Steel bank. A bank with
 // no sounds is silent. Four regiments, each placed on the map (distance +
 // bearing) with its own level, then act on their own, without ever repeating:
 //   Shield Wall - flurries of 1-4 exchanges (Steel), re-pitched and cut short;
-//                 grunts and screams (Voices) in the clashes
-//   Archers     - the order (Voices), volleys of Flight sounds stretched over
+//   Archers     - volleys of Flight sounds stretched over
 //                 a real arc with doppler, landing as Impacts
 //   Cavalry     - a charge: Hooves (and the odd Steel clink) sweeping across
-//                 the field and closing in, riders roaring (Voices), a horn
+//                 the field and closing in, a horn
 //   Siege       - siege fire (Siege) heard after its time of flight, a shell
 //                 (a Flight sound slowed right down) and a landing (Siege, Impacts)
-// The host: Voices (cries, screams, commands, the wounded), War Drums (Drums,
+// The host: War Drums (Drums,
 // on Fury or on the host tempo), War Horns (Horns: the call to arms, advance,
 // charge, clash, recall) and the Crowd (a bed of overlapping Crowd sounds that
 // swells with Fury and bursts at the clash). Battle Flow "Waves" gives the
@@ -39,7 +38,7 @@ namespace sgc
     {
     public:
         static constexpr int SLOTS = kSlots, MAXE = 80, MAXQ = 256, NWASH = 5, NFLASH = 8;
-        enum Type { tSteel = 0, tArrow = 1, tImpact = 2, tBlast = 3, tWash = 4, tHoof = 5, tShell = 6, tVoice = 8, tDrum = 9, tHorn = 10 };
+        enum Type { tSteel = 0, tArrow = 1, tImpact = 2, tBlast = 3, tWash = 4, tHoof = 5, tShell = 6, tDrum = 9, tHorn = 10 };
 
         struct EventView { float x = 0, y = 0, energy = 0; int type = -1; };
         struct FlashView { float x = 0, y = 0, age = 99.0f; };
@@ -82,7 +81,6 @@ namespace sgc
                     { kBankFirst[bImpact], kBankCount[bImpact], F::rThump,  H,     H, false },
                     { kBankFirst[bHoof],   kBankCount[bHoof],   F::rHoof,   H,     H, false },
                     { kBankFirst[bSiege],  kBankCount[bSiege],  F::rBoom,   H,     H, false },
-                    { kBankFirst[bVoice],  kBankCount[bVoice],  F::rVoice,  V | T, V, false },
                     { kBankFirst[bDrum],   kBankCount[bDrum],   F::rThump,  H,     H, false },
                     { kBankFirst[bHorn],   kBankCount[bHorn],   F::rHorn,   V | T, V, false },
                     { kBankFirst[bCrowd],  kBankCount[bCrowd],  F::rCrowd,  V | T, V, false },
@@ -157,8 +155,10 @@ namespace sgc
             ebb      = v[pEbb] / 100.0;
             waves    = v[pFlow] > 0.5f;
             waveLen  = std::max (10.0, (double) v[pWaveLen]);
-            cries    = v[pCries] / 100.0;
             roarAmt  = v[pRoar] / 100.0;
+            murmurAmt = v[pMurmur] / 100.0;
+            haze     = v[pHaze] / 100.0;
+            air      = 0.3 + 0.9 * haze;
             drums    = v[pDrums] / 100.0;
             horns    = v[pHorns] / 100.0;
             drumSync = v[pDrumSync] > 0.5f;
@@ -187,7 +187,7 @@ namespace sgc
             forge.setOn (fromInput);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             reverb.set (1.8, v[pDecay], 7500.0 - 4500.0 * air, 1.0);
-            const double occAmt = std::min (1.0, meanDist / 300.0) * 0.8;
+            const double occAmt = std::min (1.0, meanDist / 300.0) * 0.8 + 0.4 * haze;   // Warband's occlusion: a far army is dull and set back
             for (auto& o : occ) o.set (sr, occAmt);
             for (auto& o : occE) o.set (sr, occAmt);
             dirty = false;
@@ -347,7 +347,7 @@ namespace sgc
             hostControl (dt);
 
             // keep the distant wash going
-            if (crowdLvl > 0.02)
+            if (std::max (crowdLvl, murmurLvl) > 0.02)
             {
                 int washing = 0;
                 for (auto& e : ev) if (e.on && e.type == tWash) ++washing;
@@ -433,12 +433,6 @@ namespace sgc
             return nullptr;
         }
 
-        // a soldier's voice, heard after its time of flight
-        void voiceAt (int kind, double delayS, double x, double y, double gain, double vx = 0.0, double vy = 0.0)
-        {
-            if (cries <= 0.0) return;
-            if (auto* q = enqueue (tVoice, delayS, x, y, 1.0, gain * cries, vx, vy)) q->kind = kind;
-        }
 
         // a point around a regiment's place (in the world), pushed by the tide:
         // spread widens the angle and the depth
@@ -478,22 +472,13 @@ namespace sgc
             for (int k = 0; k < n; ++k)
             {
                 enqueue (tSteel, t, x + rng.bip() * 1.5, y + rng.bip() * 1.5, 1.0, k == 0 ? 1.0 : 0.6 + 0.4 * rng.uni());
-                if (rng.chance (0.45)) voiceAt (kvGrunt, t + 0.01 + 0.03 * rng.uni(), x + rng.bip() * 1.5, y + rng.bip() * 1.5, 0.55 + 0.45 * rng.uni());
                 t += 0.09 + 0.26 * rng.uni() * (0.5 + varAmt);
             }
-            if (rng.chance (0.14 * iNow)) voiceAt (kvScream, t + 0.1 + 0.4 * rng.uni(), x, y, 0.75 + 0.25 * rng.uni());   // someone falls
         }
 
         void scheduleVolley()
         {
             double lead = 0.0;
-            if (cries > 0.0)   // the order to loose, then the volley
-            {
-                double x, y;
-                unitPoint (uArchers, x, y);
-                voiceAt (kvCommand, 0.0, x, y, 1.0);
-                lead = 0.8;
-            }
             const int n = 2 + rng.below (4 + (int) (24.0 * iNow * lvl[uArchers]));
             for (int k = 0; k < n; ++k) scheduleArrow (lead + 0.15 + rng.uni() * (0.2 + 0.9 * varAmt));
         }
@@ -540,9 +525,6 @@ namespace sgc
                              0.55 + 0.25 * rng.uni(), lead * (0.5 + 0.5 * rng.uni()) * (0.7 + 0.5 * u), vx, vy);
                 if (k % 3 == 2 && rng.chance (0.6))
                     enqueue (tSteel, pt[(size_t) k] + 0.05, px[(size_t) k], py[(size_t) k], 1.0, 0.25 + 0.2 * rng.uni(), vx, vy);
-                if (k > 1 && k % 4 == 1 && rng.chance (0.75))   // the riders roar as they come
-                    voiceAt (rng.chance (0.8) ? kvRoar : kvHowl, pt[(size_t) k], px[(size_t) k] + rng.bip() * 4.0, py[(size_t) k] + rng.bip() * 4.0,
-                             0.6 + 0.4 * rng.uni(), vx, vy);
             }
             {
                 const double d[1] = { 1.5 + 0.6 * rng.uni() };
@@ -599,7 +581,9 @@ namespace sgc
                 o.set (std::atan2 (x * (0.3 + 0.7 * width), y), el, r);
             }
             e.dg = sk::distanceGain (r, 10.0, 0.75) * (1.0 - 0.2 * rear);
-            const double lp = sk::airCutoff (r, 0.5 + 0.9 * air) * (1.0 - 0.4 * rear);
+            // Haze: everything is heard from further away than it is (a battle in the open air is mostly dull and far), so the
+            // air takes the top off even the near sounds and a far one is nearly all low end
+            const double lp = sk::airCutoff (r + 60.0 * haze, 0.5 + 0.9 * air) * (1.0 - 0.4 * rear);
             e.lpA.c = e.lpB.c = sk::lpCoef (std::max (lp, 300.0), sr);
             e.send = 0.15 + 0.85 * std::min (r / 160.0, 1.0);
             if (! e.placed) { e.placed = true; e.panNow = e.pan; e.prevR = r; e.dgS = e.dg; }
@@ -653,7 +637,7 @@ namespace sgc
             {
                 case tSteel: return bSteel;   case tArrow: case tShell: return bFlight;   case tImpact: return bImpact;
                 case tBlast: return bSiege;   case tWash: return bCrowd;   case tHoof: return bHoof;
-                case tVoice: return bVoice;   case tDrum: return bDrum;    default: return bHorn;
+                case tDrum: return bDrum;     default: return bHorn;
             }
         }
 
@@ -702,25 +686,6 @@ namespace sgc
                     startSlot (*e, slot, 0.85 + 0.25 * rng.uni(), 3.0, &vy);
                     e->gain *= 1.2;
                     e->send = std::max (e->send, 0.7);
-                    break;
-                }
-                case tVoice:
-                {
-                    double lo = 1.0, hi = 1.0, maxS = 1.5;
-                    switch (q.kind)
-                    {
-                        case kvGrunt:   lo = 0.9;  hi = 1.2;  maxS = 0.45; break;
-                        case kvScream:  lo = 1.15; hi = 1.45; maxS = 1.6;  break;
-                        case kvMoan:    lo = 0.65; hi = 0.85; maxS = 2.8;  break;
-                        case kvCommand: lo = 0.95; hi = 1.1;  maxS = 1.4;  break;
-                        case kvHowl:    lo = 0.95; hi = 1.3;  maxS = 2.2;  break;
-                        default:        lo = 0.8;  hi = 1.0;  maxS = 2.2;  break;   // roar, chant
-                    }
-                    const auto vy = rollVary (bVoice, sk::Vary::Sustain, 1.2);
-                    startSlot (*e, slot, lo + (hi - lo) * rng.uni(), maxS, &vy);
-                    e->gain *= q.gainMul * kVoiceGain;
-                    if (q.kind == kvMoan) e->lpB.c = std::max (e->lpB.c, sk::lpCoef (1500.0, sr));
-                    e->send = std::max (e->send, 0.3);
                     break;
                 }
                 case tDrum:
@@ -815,12 +780,6 @@ namespace sgc
             ourPoint (x, y, 28.0);
             const double d[2] = { 1.0, 2.2 };
             hornCall (x, y, 98.0 + 10.0 * rng.uni(), d, 2, 0.0, 1.0);
-            const int n = 3 + rng.below (4);
-            for (int k = 0; k < n; ++k)   // your side shouts back
-            {
-                ourPoint (x, y, 6.0 + 20.0 * rng.uni());
-                voiceAt (kvRoar, 3.6 + 1.4 * rng.uni(), x, y, 0.6 + 0.3 * rng.uni());
-            }
         }
 
         void clash()
@@ -833,18 +792,6 @@ namespace sgc
             hornCall (x, y, 100.0 + 10.0 * rng.uni(), d, 1, 0.15, 1.0);
             roarBoost = 1.0;
             for (int k = 0; k < 2; ++k) spawnWash (1.0);
-            const int nThem = 5 + (int) (7.0 * cries);
-            for (int k = 0; k < nThem; ++k)
-            {
-                if (lvl[uWall] > 0.0) unitPoint (uWall, x, y); else { enemyPoint (x, y); x += rng.bip() * 20.0; y += rng.bip() * 10.0; }
-                voiceAt (rng.chance (0.85) ? kvRoar : kvHowl, 0.3 + 1.2 * rng.uni(), x, y, 0.8 + 0.4 * rng.uni());
-            }
-            const int nUs = 3 + (int) (4.0 * cries);
-            for (int k = 0; k < nUs; ++k)   // and all around you, your side charges
-            {
-                nearYou (6.0 + 18.0 * rng.uni(), rng.bip() * 2.6, x, y);
-                voiceAt (kvRoar, 0.1 + 0.8 * rng.uni(), x, y, 0.7 + 0.3 * rng.uni());
-            }
             if (lvl[uWall] > 0.0) for (int k = 0; k < 3; ++k) scheduleFlurry();
             if (lvl[uCavalry] > 0.0 && cavBusy <= 0.0) { scheduleCharge(); pulse[uCavalry] = 1.0; }
             if (lvl[uArchers] > 0.0) { scheduleVolley(); pulse[uArchers] = 1.0; }
@@ -861,32 +808,13 @@ namespace sgc
         }
 
         //======================================================================
-        // The host: voices in the fray, the wounded, horns, drums, the roar
+        // The host: horns, drums, the roar
         void hostControl (double dt)
         {
             drumPulse *= std::exp (-dt * 6.0);
             hornPulse *= std::exp (-dt * 1.2);
             roarBoost *= std::exp (-dt / 2.5);
             const bool lull = waves && phaseNow == phLull;
-
-            if (cries > 0.0)
-            {
-                const double fray = std::max (0.0, iNow - 0.3);
-                if (lvl[uWall] > 0.0 && rng.chance (cries * 0.9 * fray * lvl[uWall] * dt))
-                {
-                    double x, y;
-                    frontPoint (x, y, false);
-                    voiceAt (rng.chance (0.25) ? kvScream : kvRoar, 0.0, x, y, 0.6 + 0.4 * rng.uni());
-                }
-                const double hurt = waves ? (phaseNow >= phFalter ? 1.0 : 0.0) : std::max (0.0, 0.6 - iNow);
-                if (rng.chance (cries * 1.2 * hurt * dt))   // the wounded, out on the field between you and the fighting
-                {
-                    double wx = centX, wy = centY;
-                    tidePoint (wx, wy);
-                    const double f = 0.15 + 0.75 * rng.uni();
-                    voiceAt (kvMoan, 0.0, lx + (wx - lx) * f + rng.bip() * 18.0, ly + (wy - ly) * f + rng.bip() * 10.0, 0.45 + 0.4 * rng.uni());
-                }
-            }
 
             if (! waves && horns > 0.0)   // in an endless battle, now and then a call
             {
@@ -945,6 +873,7 @@ namespace sgc
         {
             const double fury = std::pow (sk::clampd (iNow, 0.0, 1.4), 1.4);
             crowdLvl = roarAmt * (0.2 + 0.8 * fury + 0.9 * roarBoost);
+            murmurLvl = murmurAmt * 0.45;   // Warband's Murmur: a low, steady bed under it all, whatever the fight is doing
         }
 
         // a grain of your crowd: overlapping slices of your Crowd sounds from where the fighting is
@@ -967,7 +896,10 @@ namespace sgc
             startSlot (*e, slot, 0.9 + 0.2 * rng.uni(), 1.0 + 1.6 * rng.uni(), &vy);
             const double len = e->end - e->pos;
             e->pos += len * 0.35 * rng.uni();   // start somewhere inside the sound
-            e->gain *= std::max (crowdLvl, roarAmt * boost) * (0.5 + 0.5 * surge) * kCrowdGain;
+            const double lvlW = std::max (crowdLvl, roarAmt * boost);
+            const bool murmur = murmurLvl > lvlW;   // only the bed is playing: keep it dark and low
+            e->gain *= std::max (lvlW, murmurLvl) * (murmur ? 1.0 : 0.5 + 0.5 * surge) * kCrowdGain;
+            if (murmur) e->lpB.c = std::max (e->lpB.c, sk::lpCoef (1400.0, sr));
             e->fade = std::min ((e->end - e->pos) * 0.45, 0.3 * sr);
             e->send = std::max (e->send, 0.4);
         }
@@ -1133,9 +1065,9 @@ namespace sgc
         double revAmt = 0.25;
         std::array<int, kBanks> lastPick {};
         // the host
-        static constexpr double kVoiceGain = 0.6, kDrumGain = 1.3, kHornGain = 1.0, kCrowdGain = 0.8;
+        static constexpr double kDrumGain = 1.3, kHornGain = 1.0, kCrowdGain = 0.8;
         bool waves = true, drumSync = false;
-        double waveLen = 75.0, cries = 0.6, roarAmt = 0.5, drums = 0.45, horns = 0.5, hostBpm = 120.0, crowdLvl = 0.0;
+        double waveLen = 75.0, roarAmt = 0.5, murmurAmt = 0.25, murmurLvl = 0.0, haze = 0.8, drums = 0.45, horns = 0.5, hostBpm = 120.0, crowdLvl = 0.0;
         double phaseU = kWaveStart, phaseFury = 1.0;
         int phaseNow = phMelee, prevPhase = phMelee, drumStep = 0;
         double drumT = 0.0, drumPulse = 0.0, hornPulse = 0.0, hornTimer = 8.0, roarBoost = 0.0;

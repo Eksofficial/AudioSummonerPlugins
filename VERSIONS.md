@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.4.0 | Gauntlet | 1.12.0 |
-| Upmix71 | 1.6.0 | Castbound | 1.11.0 |
+| QuickSolo71 | 1.4.0 | Gauntlet | 1.12.1 |
+| Upmix71 | 1.6.0 | Castbound | 1.11.1 |
 | Matterize | 1.4.0 | Leviathan | 1.10.1 |
 | Warband | 1.7.0 | Loot | 2.0.0 |
-| Beastiary | 1.12.0 | Lich | 1.16.0 |
-| Siegecraft | 1.19.0 | | |
-| Haunt | 1.4.1 | Portal | 1.13.0 |
+| Beastiary | 1.12.1 | Lich | 1.16.1 |
+| Siegecraft | 2.0.0 | | |
+| Haunt | 1.4.1 | Portal | 1.13.1 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.1 |
@@ -40,13 +40,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.8.1 |
-| Legion | 2.13.0 | Corruption | 1.7.0 |
+| Legion | 3.0.0 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.8.0 | Ono | 1.7.1 |
-| Harbinger | 1.15.0 | Grindstone | 1.8.1 |
+| Liturgy | 1.8.1 | Ono | 1.7.1 |
+| Harbinger | 1.15.1 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
-| | | Farcall | 2.4.0 |
+| | | Farcall | 2.5.0 |
 | | | Penrose | 1.6.1 |
 | | | Changeling | 1.8.1 |
 | | | Wayfarer | 1.5.0 |
@@ -56,15 +56,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.6.0 |
 | | | Undercroft | 1.7.1 |
 | | | Conflux | 1.16.1 |
-| | | Vessel | 1.10.0 |
-| | | Exorcist | 1.3.0 |
-| | | Herald | 1.1.0 |
-| | | Coven | 1.4.0 |
-| | | Masquerade | 1.4.1 |
+| | | Vessel | 1.11.0 |
+| | | Exorcist | 1.3.1 |
+| | | Herald | 1.1.1 |
+| | | Coven | 1.4.1 |
+| | | Masquerade | 1.4.2 |
 | | | Aether | 1.4.2 |
-| | | Reaver | 1.4.0 |
+| | | Reaver | 1.5.0 |
 | | | Revenant | 1.5.2 |
-| | | Slumber | 0.6.0 |
+| | | Slumber | 0.7.0 |
 | | | Canopy | 1.1.0 |
 | | | Leyline | 1.2.1 |
 | | | Hallmark | 1.1.0 |
@@ -78,10 +78,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Apothecary | 1.2.0 | | |
 | Masonry | 1.9.0 | | |
 | Hollow | 1.7.0 | | |
-| Pan71 | 1.4.1 | Sieve | 1.8.2 |
+| Pan71 | 1.5.0 | Sieve | 1.8.2 |
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Window fixes (plate widgets, card overflow), Farcall 2.5.0 redesign, Pan71 1.5.0 log distance, Slumber 0.7.0 Drone Follow, Siegecraft 2.0.0 and Legion 3.0.0 without voices (2026-11-18; engines tested offline, editors not compiled (no JUCE here), not auditioned)
+- **Kit (SkUI.h):** `plate()` widgets are now children of the map (their rectangles are in the map's own coordinates). In the Farcall, Vessel and Reaver screenshots the lists, captions and buttons on the plate stood about 20 px right and 62 px low (a second copy of the plate's origin), so the lists ran under the cards; the map's own widgets (Farcall's PLAY) were right, so the plate's now sit in the map too. A blown-up map hides them. New opt-in `setTightRows()` (rows 30 px apart: six rows fit a card; at 33 the sixth ran into the card's name, in Vessel, Reaver, Farcall) and `hideTabStrip()` (pages switched from the plate). **PATCH bumps for the other wide Hand plugins** (Liturgy 1.8.1, Portal 1.13.1, Herald 1.1.1, Castbound 1.11.1, Coven 1.4.1, Lich 1.16.1, Beastiary 1.12.1, Exorcist 1.3.1, Masquerade 1.4.2, Harbinger 1.15.1, Gauntlet 1.12.1): their plates use `plate()`. Unseen: if it was only the three new windows that were off, nothing changes for these.
+- **Farcall 2.5.0:** a new plate: the five option lists narrower and tidy (Space, Motion, Haunted | Barrier, Material), the sound card, PLAY / LOAD / FORGET, the DRAG THE SET chip and the field in a clear middle column set off by dotted rules; Speed and GO under Space and Motion; message line between the chip and the field; the Between card's note is gone (its help is on the rows); tight rows.
+- **Vessel 1.11.0, Reaver 1.5.0:** the lists and buttons are inside the plate (see the kit), lists at 28 px and narrower so they clear the corner; tight rows so the sixth row no longer runs into the card's name.
+- **Pan71 1.5.0:** Distance is a log curve over the metres: metres = Max Distance x (e^(4 d) - 1) / (e^4 - 1). Linear metres took 20 dB off by mid-control (30 m max: 0.5 was 15 m = -23 dB); now 0.5 is 3.6 m (-10 dB), 0.75 is 10.7 m (-21 dB) and 1 is still 30 m (-29 dB). The ring labels, the delay and the readout follow the curve; air and spread still follow the control. `pan_test.cpp`: all pass (the tests now place the distance with `distFor()`). Old sessions: the same Distance setting is nearer and louder.
+- **Slumber 0.7.0:** new **Drone Follow** (default 60 %): the drone's level follows the input's, slowly (peak follower, about 0.9 s up and 3 s down, -60 dBFS = nothing, -20 dBFS = full; 0 % is the steady drone as before). `t_slumber.cpp`: 100 % fades after a phrase and 0 % does not; the rise and fall are slow by construction. Card I holds six rows (tight rows).
+- **Siegecraft 2.0.0:** no voices (a tool for foley and ambience). The Voices bank, Battle Cries and every shout, scream, order, groan and roaring rider are gone; the Crowd bank is now **Ambience** (5 slots); 22 slots. New **Distance Haze** (default 80 %): the air cutoff is computed from the distance plus 60 m x Haze and a heavier damping, and Warband's occlusion deepens, so near things are already dull and far things mostly low end (a wall at 25 m: brightness -7.1 dB at 0 %, -9.5 dB at 70 %, -10.7 dB at 100 %, rms -12.3 / -14.9 / -18.3 dB; synthetic 1.8 kHz sounds, a real library will show more). New **Murmur** (replaces Cries, 30 %): Warband's murmur, a steady dark bed of Ambience sounds under everything (steady within 2 dB). THE FIELD card is rows only (Distance Haze, Reverb, Decay, Pitch Spread, Variation). Folder pick: no Voices target; Ambience takes wind, field and room tones, walla and fire UCS CatIDs. **MAJOR: banks moved.** `t_sgc.cpp` and `folder_test.cpp` pass.
+- **Legion 3.0.0:** no voices: the Voices bank and dial, shouts and chants gone (a horn now answers the charge); Foe Voice is Foe Pitch; the talk bed is "murmur". Banks 5, 4, 4, 2, 2, 5, 4 (26 slots). **A second Hand** replaces the gear's window: ARMY / CAMPAIGN buttons on the plate switch two rows of cards (THE WALK, THE SURGE, THE CAMPAIGN, FOE AND BANNERS, THE AIR, THE LISTENING); War Horns joined THE DIN; Weight, Pitch Spread and Variation stay in SOUNDS. **MAJOR.** `t_lgn.cpp` passes.
+
 
 ### Merged the old branch `ccr-0e01a8e8-154qyf`: Vessel 1.10.0, Harbinger 1.15.0, Masquerade 1.4.1 (2026-11-18)
 Three commits from 2026-11-16 had never reached `main`; merged by hand (all version numbers from `main` kept, then bumped).

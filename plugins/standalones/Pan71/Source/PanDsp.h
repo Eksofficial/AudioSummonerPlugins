@@ -47,7 +47,7 @@ struct Params
 {
     // ---------- placement ----------
     float angle      = 0.0f;    // -180..180 deg, base azimuth (0 front, +90 right). Motion is added to it.
-    float dist       = 0.0f;    // 0..1, base distance (x distMaxM metres). Motion is added to it.
+    float dist       = 0.0f;    // 0..1, base distance (a log curve up to distMaxM metres, see metresAt). Motion is added to it.
     float distMaxM   = 30.0f;   // 1..300 m, metres at dist = 1
     float spread     = 0.0f;    // 0..1: 0 = point source on a speaker pair, 1 = even over the whole ring
     float focus      = 0.0f;    // 0..1: 1 = each (virtual) source snaps to its nearest speaker
@@ -472,6 +472,19 @@ public:
         const float r = std::max (distM, refDistM);
         return std::max (floorDb, -rolloffDb * std::log2 (r / refDistM));
     }
+    // The Distance control is a log curve over the metres: metres = max * (e^(4 d) - 1) / (e^4 - 1). The first part of the
+    // control stays close (the level falls gently there) and the metres pile up toward 1. (Linear in metres made the
+    // level drop 20 dB by mid-control.) distFor() is the inverse.
+    static float metresAt (float dist01, float maxM)
+    {
+        const float d = std::min (1.f, std::max (0.f, dist01));
+        return maxM * (std::exp (4.f * d) - 1.f) / (std::exp (4.f) - 1.f);
+    }
+    static float distFor (float metres, float maxM)
+    {
+        const float u = std::min (1.f, std::max (0.f, metres / std::max (1e-6f, maxM)));
+        return std::log (1.f + u * (std::exp (4.f) - 1.f)) * 0.25f;
+    }
     static float airCutoffHz (float dist01, float air) { return 20000.f * std::pow (8.f, -air * dist01); }
 
     // Effective spread after the distance-spread option (dist01 = 0..1).
@@ -602,7 +615,7 @@ private:
         if (snap) { d1_ = d2_ = posDist_; }
         else sm2 (d1_, d2_, posDist_, 1.f - aD_);
         const float dsm = d2_;
-        const float distM = dsm * p.distMaxM;
+        const float distM = metresAt (dsm, p.distMaxM);
         levelDb_ = distanceGainDb (distM, p.refDistM, p.rolloff, p.floorDb);
         const float level = std::pow (10.f, levelDb_ * 0.05f);
 
@@ -725,7 +738,7 @@ private:
         View v {};
         v.angleDeg = posAngle_;
         v.distance = posDist_;
-        v.distM = posDist_ * p_.distMaxM;
+        v.distM = metresAt (posDist_, p_.distMaxM);
         for (int c = 0; c < 8; ++c) v.gain[c] = 0.f;
         for (int k = 0; k < 7; ++k)
         {
