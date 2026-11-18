@@ -36,6 +36,10 @@ on:
         description: 'Forge-fire'
         type: boolean
         default: false
+      loom:
+        description: 'Loom'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -99,5 +103,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: ForgeFire
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  loom:
+    if: ${{ inputs.loom }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Loom
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
