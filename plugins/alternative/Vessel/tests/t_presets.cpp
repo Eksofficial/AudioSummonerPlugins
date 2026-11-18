@@ -13,7 +13,7 @@ static int fails = 0;
 int main()
 {
     const auto& P = presets();
-    const std::set<std::string> cats = { "Mix Bus", "Drums", "Bass", "Vocals", "Guitars", "Keys", "Master", "Sound Design", "Problem", "Font", "Chrism", "Mead", "Quicksilver", "Elixir", "Ichor", "Pitch", "Storm", "Remove", "Add" };
+    const std::set<std::string> cats = { "Mix Bus", "Drums", "Bass", "Vocals", "Guitars", "Keys", "Master", "Sound Design", "Problem", "Font", "Chrism", "Mead", "Quicksilver", "Elixir", "Ichor", "Pitch", "Storm", "Remove", "Add", "Strings", "Synth", "Podcast", "Lo-fi", "Cinematic" };
     std::map<std::string, int> count; std::set<std::string> seen;
     CHECK (P.size() >= 50, "only %zu presets", P.size());
     CHECK (std::string (P[0].name) == "Vessel" && P[0].values.empty(), "first preset must be the default state");

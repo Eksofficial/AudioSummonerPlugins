@@ -683,7 +683,7 @@ namespace mum
                     for (int k = 0; k <= std::min (half, w); ++k) { acc += pw[(size_t) k]; ++cnt; }
                     for (int k = 0; k <= half; ++k)
                     {
-                        es[(size_t) k] = std::log (acc / cnt + 1e-24);
+                        es[(size_t) k] = std::log (std::max (0.0, acc) / std::max (1, cnt) + 1e-24);   // (the running sum can drift a hair below 0)
                         if (k + w + 1 <= half) { acc += pw[(size_t) (k + w + 1)]; ++cnt; }
                         if (k - w >= 0) { acc -= pw[(size_t) (k - w)]; --cnt; }
                     }

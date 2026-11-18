@@ -1,5 +1,7 @@
 # Herald - Voice
 
+> **1.1.0**: Mode has a third choice, **Auto** (the default): the first pass levels each line live and remembers it, the next pass (and a bounce) plays the remembered lines exactly. Live remembers nothing; Scanned is as below. The editor shows a HOW TO USE line.
+
 A dialogue rider for game and film voice-over. It levels the RECORDING (mic
 distance, preamp gain, takes from different days) line by line, the way a
 dialogue editor sets clip gain, and leaves the ACTING alone: a shout stays

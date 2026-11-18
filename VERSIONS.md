@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 2.13.0 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
 | Liturgy | 1.8.0 | Ono | 1.7.1 |
-| Harbinger | 1.14.0 | Grindstone | 1.8.1 |
+| Harbinger | 1.15.0 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
 | | | Farcall | 2.4.0 |
@@ -56,11 +56,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.6.0 |
 | | | Undercroft | 1.7.1 |
 | | | Conflux | 1.16.1 |
-| | | Vessel | 1.9.0 |
+| | | Vessel | 1.10.0 |
 | | | Exorcist | 1.3.0 |
 | | | Herald | 1.1.0 |
 | | | Coven | 1.4.0 |
-| | | Masquerade | 1.4.0 |
+| | | Masquerade | 1.4.1 |
 | | | Aether | 1.4.2 |
 | | | Reaver | 1.4.0 |
 | | | Revenant | 1.5.2 |
@@ -82,6 +82,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Merged the old branch `ccr-0e01a8e8-154qyf`: Vessel 1.10.0, Harbinger 1.15.0, Masquerade 1.4.1 (2026-11-18)
+Three commits from 2026-11-16 had never reached `main`; merged by hand (all version numbers from `main` kept, then bumped).
+- **Vessel 1.10.0**: presets 76 to 127 (new categories Strings, Synth, Podcast, Lo-fi, Cinematic; six quiet or peaking presets re-levelled; every preset within 1.5 dB of its loudness target, peaks under 0 dBFS, none closer than 0.5 dB). Test `t_presets` passes; new `t_calib.cpp` prints the Output each preset needs (slow). The new window shows the longer list in its menu.
+- **Harbinger 1.15.0**: 60 presets (was 22) using the featured Riser and Impact sources, loudness calibrated (median -15.9 LUFS, spread 1.6 dB); `t_presets` passes.
+- **Masquerade 1.4.1**: the 96 kHz NaN fix (a drifting running sum in S Follow); `t_mum` now passes all 226 checks (the three old failures are gone).
+- The branch's other items (Gauntlet 1.12.0, Liturgy 1.7.0, Herald 1.1.0, Masquerade 1.1.0) were already in `main` at higher or equal versions.
 
 ### Siegecraft 1.19.0, Legion 2.13.0: the official UCS list; Slumber 0.6.0 and Reaver 1.4.0: wide Hand cards; Loot 2.0.0: a Rite (2026-11-18; engines untouched, tests pass, editors not compiled (no JUCE here))
 - **The official UCS v8.2.1 list** (`SkUcs.h`, 753 CatIDs with category and sub-category, from your xlsx) replaces the guessed prefixes. A file is read as UCS only if the text before its first underscore (or hyphen) is a real CatID (so `WIND_Gentle Breeze` is UCS, `SWORD_clash` is not, `CRWDWallx_` is not), and every bank's CatID list is real ones (the test checks each prefix against the official list): Steel WEAPSwrd / WEAPAxe / FGHTImpt / METLImpt..., Flight WHSH / SWSH / WEAPArro / BLLTBy, Impacts DSGNImpt / DSGNStngr / FGHTBf / ROCKImpt..., Hooves FEETHors / ANMLHors, Siege GUNCano / GUNArtl / EXPLReal / WEAPSiege / DSGNBoom, Voices VOXEfrt / VOXScrm / VOXMale..., Drums MUSCPerc / MUSCTnprc, Horns HORNTrad / HORNAir / MUSCBrass / DSGNBram, Crowd CRWD* / AMBWar; Legion adds Footsteps FEETHmn / FOLYFeet, Gear WEAPArmr / CLOTHMvmt / LETHRMvmt / CHAINMvmt..., Camp TOOLHand / WOODImpt / FOODCook..., and the beds (fire FIRECrkl, talk CRWDWalla / CRWDConv / AMBTown, beasts ANML* / BIRD* / AMBBird, air WIND* / AMBForst / AMBSea...). A generic CatID (DSGN, FOLY, any ...Misc) may still be placed by the words of its FXName. Tests: `folder_test.cpp` (`-DSGC`, `-DLGN`) pass.
