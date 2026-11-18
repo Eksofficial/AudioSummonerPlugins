@@ -9,7 +9,8 @@
 // - A sound you loaded by hand is never replaced (a slot with a name that did not come from a folder);
 //   sounds from an earlier folder pick are replaced or cleared by the next one.
 // - RESHUFFLE picks other files that fit nearly as well (seed 1, 2, 3 ...); the same seed gives the same picks.
-// - Folder names below the one you choose are read as well as file names ("Footsteps/gravel_03.wav").
+// - UCS file names (CRWDWalla_Busy Tavern_..., DSGNStngr_...) are read first: the CatID decides the bank. Other names are
+//   judged by their words and by how the sound behaves. Folder names below the one you choose are read as well.
 // - The sounds are copied into the session, so a project does not need the folder afterwards.
 // - The folder path is saved in the state tree ("sampleFolder") so RESHUFFLE works after a reload.
 // Include after SkUI.h and SkRender.h. Siegecraft, Legion.
@@ -30,7 +31,7 @@ namespace sk::ui
         {
             addAndMakeVisible (folderBtn);
             addAndMakeVisible (shuffleBtn);
-            folderBtn.setTooltip ("Choose a folder of sounds: every bank takes what fits it from the file names, the folder names and how the sound behaves (a sharp hit, a held tone, a steady bed). Sounds you loaded by hand stay. You can also drop a folder here.");
+            folderBtn.setTooltip ("Choose a folder of sounds: every bank takes what fits it. Names in the UCS style (CRWDWalla_..., DSGNStngr_...) are read first; other names, the folder names and how the sound behaves (a sharp hit, a held tone, a steady bed) come after. Sounds you loaded by hand stay. You can also drop a folder here.");
             shuffleBtn.setTooltip ("Pick other files from the same folder that fit about as well. The same click count gives the same picks.");
             folderBtn.onClick = [this] { choose(); };
             shuffleBtn.onClick = [this] { reshuffle(); };
@@ -175,7 +176,13 @@ namespace sk::ui
                     if (! readForAnalysis (fm, f, maxSec, mono, rate, fileSec) || fileSec < 0.03f) continue;
                     sk::folder::Candidate cd;
                     cd.path = f.getFullPathName().toStdString();
-                    cd.name = sk::folder::normalizeName (f.getFileNameWithoutExtension().toStdString());
+                    {
+                        // a UCS name (CRWDWalla_Busy Tavern_...): the CatID is kept apart and the rest, with the CatID's own letters, are the words
+                        const std::string stem = f.getFileNameWithoutExtension().toStdString();
+                        std::string rest;
+                        cd.ucs = sk::folder::parseUcs (stem, cd.catId, rest);
+                        cd.name = sk::folder::normalizeName (cd.ucs ? stem.substr (0, cd.catId.size()) + "_" + rest : stem);
+                    }
                     // the folders between the chosen one and the file (deepest first, three at most)
                     auto d = f.getParentDirectory();
                     for (int k = 0; k < 3 && d != dir && d.getFullPathName().length() > dir.getFullPathName().length(); ++k, d = d.getParentDirectory())

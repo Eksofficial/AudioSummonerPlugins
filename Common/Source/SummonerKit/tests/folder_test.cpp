@@ -86,7 +86,10 @@ static std::vector<float> thump (double len = 1.5)
 
 static Candidate make (const char* path, const char* name, const char* folder, const std::vector<float>& x, float fileSeconds = 0)
 {
-    Candidate c; c.path = path; c.name = normalizeName (name); c.folders = normalizeName (folder);
+    Candidate c; c.path = path; c.folders = normalizeName (folder);
+    std::string rest;
+    c.ucs = parseUcs (name, c.catId, rest);
+    c.name = normalizeName (c.ucs ? std::string (name).substr (0, c.catId.size()) + "_" + rest : std::string (name));
     c.f = analyze (x.data(), (int) x.size(), SR, fileSeconds > 0 ? fileSeconds : (float) x.size() / (float) SR);
     return c;
 }
@@ -126,6 +129,20 @@ int main()
     auto fs = analyze (silent.data(), (int) silent.size(), SR, 0.1f); (void) fs;
     auto ft = analyze (tiny.data(), (int) tiny.size(), SR, 0.1f); (void) ft;
 
+    // UCS names
+    {
+        std::string id, rest;
+        CHECK (parseUcs ("CRWDWalla_Busy Tavern_ABC_Lib", id, rest) && id == "crwdwalla" && rest == "Busy Tavern_ABC_Lib", "CRWDWalla_ is UCS");
+        CHECK (parseUcs ("DSGNStngr_Brass Hit_ABC", id, rest) && id == "dsgnstngr", "DSGNStngr_ is UCS");
+        CHECK (parseUcs ("DSGNStngr-Brass_Big Hit_ABC", id, rest) && id == "dsgnstngr" && rest == "Brass_Big Hit_ABC", "a user category after a hyphen");
+        CHECK (parseUcs ("AMBForst_Birds Morning_X", id, rest) && id == "ambforst", "a three-letter category");
+        CHECK (! parseUcs ("Sword_Clash_01", id, rest), "Sword_Clash is not UCS");
+        CHECK (! parseUcs ("SWORD_clash_01", id, rest), "all capitals is not UCS");
+        CHECK (! parseUcs ("CRWDWalla", id, rest), "no underscore, no FXName");
+        CHECK (! parseUcs ("Recording_003", id, rest), "Recording_003 is not UCS");
+        CHECK (! parseUcs ("CRWD1_x", id, rest), "digits in the CatID");
+    }
+
     // a folder
     std::vector<Candidate> cs;
     cs.push_back (make ("a/sword_clash_01.wav", "sword_clash_01", "Steel", clash (0.5)));
@@ -157,6 +174,35 @@ int main()
     CHECK (slotOf ("a/sword_clash_01.wav") >= 0 && slotOf ("a/sword_clash_02.wav") >= 0, "both clashes placed");
     { std::vector<int> seen; for (auto& p : picks) { CHECK (std::find (seen.begin(), seen.end(), p.slot) == seen.end(), "no slot twice"); seen.push_back (p.slot); } }
     { std::vector<int> seen; for (auto& p : picks) { CHECK (std::find (seen.begin(), seen.end(), p.cand) == seen.end(), "no file twice"); seen.push_back (p.cand); } }
+
+    // UCS in a folder: the CatID decides the bank, words and features only order them
+    {
+        std::vector<Candidate> u;
+        u.push_back (make ("u/a", "CRWDWalla_Busy Tavern_ABC_Lib", "Crowds", wind (3.0), 30.0f));
+        u.push_back (make ("u/b", "WEAPSwrd_Metal Clash_ABC_Lib", "Weapons", clash (0.4)));
+        u.push_back (make ("u/c", "DSGNStngr_Brass Hit_ABC_Lib", "Design", horn (2.0)));
+        u.push_back (make ("u/d", "VEHCHorn_Car Horn_ABC_Lib", "Vehicles", horn (1.0)));        // another CatID: not a horn bank sound
+        u.push_back (make ("u/e", "FOLYFstp_Gravel Walk_ABC_Lib", "Foley", hooves (2.0)));
+        u.push_back (make ("u/f", "MISCUnkn_Horn Blast_ABC_Lib", "Misc", horn (2.0)));          // a generic CatID: the FXName words may still place it
+        auto t2 = plug::folderTargets();
+        std::vector<bool> fr ((size_t) SLOTS, true);
+        auto pk = assign (u, t2, fr, 0);
+        auto where = [&] (const char* path) { for (auto& p : pk) if (u[(size_t) p.cand].path == path) { for (auto& t : t2) if (p.slot >= t.first && p.slot < t.first + t.count) return std::string (t.cat.name); } return std::string ("-"); };
+        for (auto& p : pk) std::printf ("ucs: %-6s -> %s (%.2f)\n", u[(size_t) p.cand].path.c_str(), where (u[(size_t) p.cand].path.c_str()).c_str(), p.score);
+        CHECK (where ("u/b").find ("Steel") != std::string::npos || where ("u/b").find ("Fight") != std::string::npos, "WEAPSwrd goes to the clash bank");
+        CHECK (where ("u/d") == "-", "a vehicle horn (VEHCHorn) stays out of Horns");
+        CHECK (where ("u/f").find ("Horn") != std::string::npos, "a MISC CatID with 'Horn' in its FXName goes to Horns");
+        CHECK (where ("u/a") != "-", "CRWDWalla is placed");
+        for (auto& p : pk) CHECK (p.score >= 0.4f, "picks are above the minimum");
+        // UCS beats an unnamed lookalike for the same slot
+        std::vector<Candidate> v;
+        v.push_back (make ("v/plain", "sword_clash_01", "", clash (0.4)));
+        v.push_back (make ("v/ucs", "WEAPSwrd_Clash_ABC", "", clash (0.4)));
+        auto one = t2; for (auto& t : one) t.count = std::min (t.count, 1);
+        auto pv = assign (v, one, fr, 0);
+        bool ucsFirst = false; for (auto& p : pv) if (v[(size_t) p.cand].path == "v/ucs") ucsFirst = true;
+        CHECK (ucsFirst, "a UCS-named file wins a tie against a plain lookalike");
+    }
 
     // seeds repeat and shuffle
     auto a1 = assign (cs, targets, freeSlot, 5), a2 = assign (cs, targets, freeSlot, 5), a3 = assign (cs, targets, freeSlot, 6);

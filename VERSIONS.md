@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.4.0 | Leviathan | 1.10.1 |
 | Warband | 1.7.0 | Loot | 1.10.0 |
 | Beastiary | 1.12.0 | Lich | 1.16.0 |
-| Siegecraft | 1.17.0 | | |
+| Siegecraft | 1.18.0 | | |
 | Haunt | 1.4.1 | Portal | 1.13.0 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.8.1 |
-| Legion | 2.11.0 | Corruption | 1.7.0 |
+| Legion | 2.12.0 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
 | Liturgy | 1.8.0 | Ono | 1.7.1 |
 | Harbinger | 1.14.0 | Grindstone | 1.8.1 |
@@ -78,10 +78,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Apothecary | 1.2.0 | | |
 | Masonry | 1.9.0 | | |
 | Hollow | 1.7.0 | | |
-| Pan71 | 1.4.0 | Sieve | 1.8.2 |
+| Pan71 | 1.4.1 | Sieve | 1.8.2 |
 | Conjure | 1.12.2 | | |
 
 ## Changelog
+
+### Siegecraft 1.18.0, Legion 2.12.0: the folder pick reads UCS names first; Pan71 1.4.1 takes 6 and 8 channel tracks (2026-11-18; not compiled (no JUCE here))
+- **UCS first (Siegecraft, Legion)**: a file named in the Universal Category System style (`CRWDWalla_Busy Tavern_ABC_Lib.wav`, `DSGNStngr_Brass Hit_...`, `AMBForst_...`, also `CatID-UserCategory_FXName`) is placed by its **CatID** (category + sub-category short codes). Each bank has a list of CatID prefixes (Siegecraft: Steel WEAP / FGHT / METLImpt..., Flight WHSH / SWSH..., Impacts IMPT / DSGNImp / DSGNStngr..., Hooves ANMLHors..., Siege GUN / EXPL / BOOM..., Voices VOX / HUMNScr..., Drums MUSCDrum / MUSCTaik..., Horns HORN / MUSCBras..., Crowd CRWD; Legion likewise, with its beds: FIRE, CRWDWalla / CRWDMurm, ANML / BIRD, WIND / AMB...). A CatID match scores 0.7 to 1.0 (the features only order the picks) and wins a tie against a lookalike. A UCS file with another CatID stays out (a `VEHCHorn_Car Horn` does not land in Horns), except a generic CatID (DSGN, MISC, FOLY), whose FXName words may still place it. A name is read as UCS only with 3 to 4 capitals then a capitalised sub-category and an underscore (`SWORD_clash_01` and `Sword_Clash_01` are not). Files that are not UCS are judged as before (names, folders, how the sound behaves).
+- **The CatID lists are from memory of the UCS list, not checked against it**: send a few CatIDs (or the list of the ones you own) and I will fix them. Test `folder_test.cpp` now has the UCS cases; both builds (`-DSGC`, `-DLGN`) pass.
+- **Pan71 1.4.1**: it accepted at most 2 input channels, so a host that wants a 6 or 8 channel track to have the same input and output width fell back to stereo and you got the stereo preview while the readout showed every speaker. It now takes 1 to 8 inputs (as Hollow and Masonry do) with 8, 6, 4 or 2 outputs; only the first two inputs are read. If the track is 2 channels wide the output is still the binaural stereo preview, by design. JUCE side not compiled.
 
 ### Shroom 1.0.0: new, an EQ, compressor and transient shaper in one grid, with a mushroom (2026-11-18; engine tested offline, editor not compiled, not built or heard; written as Loom with a loom picture, renamed before any build)
 - **Shroom** (`plugins/cantrips3/Shroom`, free, Cantrips III, docs in `CANTRIPS.md`): a grid of **eight bands** (a 100 Hz low shelf, six bells an octave apart from 200 Hz to 6.4 kHz, a 10 kHz high shelf) by **three phases of a hit** (**Attack**, **Body**, **Tail**: a fast follower over a slow one finds hits, Sense = how readily; Attack Length, Body Length; steady sound is all Tail). Every cell has a **Gain** (-18 to +18 dB) and a **Squeeze** (-100 to +100 %). A band's gain at any moment is the sum over the phases of weight x (Gain - Squeeze x d), where d is how far the band's level is above its own recent level (0.8 s, in dB, +-12 dB): squeeze is a compressor above 0 (100 % holds the band to its average) and an expander below, with no threshold, per phase.

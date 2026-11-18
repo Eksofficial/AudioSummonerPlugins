@@ -271,7 +271,7 @@ bool PanAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) cons
 {
     // 7.1 (8 outputs), 5.1 (6 outputs: sides and rears share the surrounds), or stereo
     // (2 outputs: always the headphone preview)
-    return sk::sa::layoutOk (layouts, 1, 2);
+    return sk::sa::layoutOk (layouts, 1, numOut);
 }
 
 pan71::Params PanAudioProcessor::readParams() const

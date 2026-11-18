@@ -175,6 +175,7 @@ namespace sk::folder
         const char* keywords;   // comma separated, matched at the start of a word in the file and folder names
         const char* avoid;      // same; a match makes the category unlikely (may be "")
         Profile profile;
+        const char* ucs = "";   // UCS CatID prefixes ("CRWDWalla" = category CRWD + sub-category Walla), comma separated, matched case-insensitively at the start of a CatID
     };
 
     // `count` slots from `first` belong to this category
@@ -186,7 +187,38 @@ namespace sk::folder
         std::string name;      // normalizeName() of the file name without its extension
         std::string folders;   // normalizeName() of the folders above it (nearest first, up to 3, joined by a space)
         Features f;
+        bool ucs = false;      // the file name starts with a UCS CatID (see parseUcs)
+        std::string catId;     // that CatID, lower case ("crwdwalla")
     };
+
+    // UCS (Universal Category System) file names: CatID_FXName_CreatorID_SourceID_..., where the CatID is a category
+    // short code and a sub-category short code run together (CRWDWalla_Busy Tavern_ABC_Lib.wav, DSGNStngr_Brass Hit_...),
+    // optionally followed by "-UserCategory" before the first underscore. `stem` is the file name without its extension,
+    // in its own case. A CatID is 3 or 4 capitals followed by a capitalised sub-category with at least one lower-case
+    // letter, letters only, and there must be an underscore after it, so SWORD_clash_01 and Sword_Clash_01 are not UCS.
+    // On success catId is the CatID in lower case and rest is everything after it.
+    inline bool parseUcs (const std::string& stem, std::string& catId, std::string& rest)
+    {
+        const size_t e = stem.find_first_of ("_-");
+        if (e == std::string::npos || e < 5 || e > 14 || stem.find ('_') == std::string::npos) return false;
+        int caps = 0;
+        while (caps < (int) e && stem[(size_t) caps] >= 'A' && stem[(size_t) caps] <= 'Z') ++caps;
+        bool lowerSeen = false;
+        for (size_t i = 0; i < e; ++i)
+        {
+            const char c = stem[i];
+            const bool up = c >= 'A' && c <= 'Z', lo = c >= 'a' && c <= 'z';
+            if (! up && ! lo) return false;
+            if (lo) lowerSeen = true;
+        }
+        if (caps < 3 || ! lowerSeen) return false;
+        // "CRWDWalla": 4 capitals then a capital (the sub-category) is 5 capitals in a row; "AMBForst": AMB + F
+        std::string id = stem.substr (0, e);
+        for (auto& ch : id) if (ch >= 'A' && ch <= 'Z') ch = (char) (ch - 'A' + 'a');
+        catId = id;
+        rest = stem.substr (e + 1);
+        return true;
+    }
 
     // "Sword_Clash-03.wav" and "SwordClash03" -> "sword clash 03": words split at punctuation and at
     // capitals, lower case. Keywords match at the start of such a word ("hit" finds "hits", not "white").
@@ -261,10 +293,44 @@ namespace sk::folder
         return anyWord (c.folders, cat.keywords) ? 0.7f : 0.0f;
     }
 
+    // does a UCS CatID (lower case) start with one of the category's CatID prefixes?
+    inline bool ucsHit (const Candidate& c, const Category& cat)
+    {
+        if (! c.ucs || cat.ucs == nullptr) return false;
+        std::string w;
+        for (const char* p = cat.ucs;; ++p)
+        {
+            if (*p == ',' || *p == 0)
+            {
+                while (! w.empty() && w.back() == ' ') w.pop_back();
+                if (w.size() >= 3 && c.catId.compare (0, w.size(), w) == 0) return true;
+                w.clear();
+                if (*p == 0) break;
+            }
+            else if (! (w.empty() && *p == ' ')) w += (*p >= 'A' && *p <= 'Z') ? (char) (*p - 'A' + 'a') : *p;
+        }
+        return false;
+    }
+
+    // a CatID that says little (a design sound, a miscellany, general foley): the words of the FXName may still place it
+    inline bool genericUcs (const Candidate& c)
+    {
+        return c.catId.compare (0, 4, "dsgn") == 0 || c.catId.compare (0, 4, "misc") == 0 || c.catId.compare (0, 4, "foly") == 0;
+    }
+
+    // UCS names first: a file named in the UCS style is placed by its CatID (0.7 to 1.0, the features only order them),
+    // and a UCS file with another CatID stays out unless its CatID is generic (DSGN, MISC, FOLY) and the words of its
+    // FXName fit. Any other file is judged as before: half from the words in its names, half from the features.
     inline float score (const Candidate& c, const Category& cat)
     {
-        const float kw = wordsOf (c, cat);
-        float s = 0.5f * kw + 0.5f * profileFit (c.f, cat.profile);
+        const float p = profileFit (c.f, cat.profile);
+        float s;
+        if (c.ucs)
+        {
+            if (ucsHit (c, cat)) s = 0.7f + 0.3f * p;
+            else s = genericUcs (c) ? 0.5f * wordsOf (c, cat) + 0.1f * p : 0.1f * p;
+        }
+        else s = 0.5f * wordsOf (c, cat) + 0.5f * p;
         if (anyWord (c.name, cat.avoid) || anyWord (c.folders, cat.avoid)) s *= 0.2f;
         return s;
     }
@@ -301,8 +367,9 @@ namespace sk::folder
                 if (s < minScore) continue;
                 // no word of the names backs it: the sound has to look like
                 // this kind and clearly more than any other, or it stays out
-                if (wordsOf (cands[(size_t) c], targets[(size_t) t].cat) == 0.0f && (s < minScore + 0.06f || s < best || s - second < 0.15f)) continue;
-                opts.push_back ({ s + (seed == 0 ? 0.0f : 0.25f * (jitterOf (seed, c, t) - 0.5f) * 2.0f), s, c, t });
+                if (wordsOf (cands[(size_t) c], targets[(size_t) t].cat) == 0.0f && ! ucsHit (cands[(size_t) c], targets[(size_t) t].cat) && (s < minScore + 0.06f || s < best || s - second < 0.15f)) continue;
+                // a UCS CatID match wins a tie against a lookalike that is only judged by its words and sound
+                opts.push_back ({ s + (ucsHit (cands[(size_t) c], targets[(size_t) t].cat) ? 0.02f : 0.0f) + (seed == 0 ? 0.0f : 0.25f * (jitterOf (seed, c, t) - 0.5f) * 2.0f), s, c, t });
             }
         }
         std::stable_sort (opts.begin(), opts.end(), [] (const Opt& a, const Opt& b) { return a.key > b.key; });
