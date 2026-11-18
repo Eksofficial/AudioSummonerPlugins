@@ -86,7 +86,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ## Changelog
 
 ### Gear windows open in the right place (all wide Hand plugins, patch bumps); Farcall 2.6.0 loses its sound section (2026-11-18; editors not compiled (no JUCE here))
-- Since the plate's widgets became children of the map, the call-out windows (the gear, SOUNDS) were given the gear's map-local rectangle but placed against the editor, so they opened at the wrong spot, needed several clicks and overlapped the cards. They now use `getLocalArea (button, button->getLocalBounds())`. Slumber, Coven, Exorcist, Masquerade, Vessel, Herald, Siegecraft, Beastiary, Legion, Harbinger, Liturgy, Conjure, Castbound, Portal, Gauntlet and Lich +0.0.1.
+- Since the plate's widgets became children of the map, the call-out windows (the gear, SOUNDS) were given the gear's map-local rectangle but placed against the editor, so they opened at the wrong spot, needed several clicks and overlapped the cards. They now use `getLocalArea (button, button->getLocalBounds())`. Slumber, Coven, Exorcist, Masquerade, Vessel, Herald, Siegecraft, Beastiary, Legion, Harbinger, Liturgy, Castbound, Portal, Gauntlet and Lich +0.0.1.
 - **Farcall 2.6.1:** build fix (the stray `mouseDown` and the sound chip's palette). **2.6.0:** YOUR SOUND, PLAY, LOAD, FORGET and DRAG THE SET are gone (Farcall works on the track, live); the field takes the middle of the plate and the bloom sits behind it.
 
 ### Window fixes (plate widgets, card overflow), Farcall 2.5.0 redesign, Pan71 1.5.0 log distance, Slumber 0.7.0 Drone Follow, Siegecraft 2.0.0 and Legion 3.0.0 without voices (2026-11-18; engines tested offline, editors not compiled (no JUCE here), not auditioned)
