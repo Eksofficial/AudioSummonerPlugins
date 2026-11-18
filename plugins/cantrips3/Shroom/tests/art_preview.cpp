@@ -1,12 +1,12 @@
 // Writes the stipple art as a PPM (for a quick look; convert with PIL).
-//   g++ -std=c++17 -O2 -I plugins/cantrips3/Loom/Source plugins/cantrips3/Loom/tests/art_preview.cpp -o art && ./art out.ppm
-#include "LoomArt.h"
+//   g++ -std=c++17 -O2 -I plugins/cantrips3/Shroom/Source plugins/cantrips3/Shroom/tests/art_preview.cpp -o art && ./art out.ppm
+#include "ShroomArt.h"
 #include <cstdio>
 int main (int argc, char** argv)
 {
-    const int S = 2, w = (int) lom::art::W * S, h = (int) lom::art::H * S;
+    const int S = 2, w = (int) shr::art::W * S, h = (int) shr::art::H * S;
     std::vector<float> img ((size_t) w * h * 3, 0.0f);
-    const auto dots = lom::art::makeDots();
+    const auto dots = shr::art::makeDots();
     std::printf ("%zu dots\n", dots.size());
     for (const auto& d : dots)
     {

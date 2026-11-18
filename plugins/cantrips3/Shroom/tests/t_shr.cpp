@@ -1,13 +1,13 @@
-// Offline test for the Loom engine (plain C++, no JUCE).
-//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Loom/Source plugins/cantrips3/Loom/tests/t_lom.cpp -o t_lom && ./t_lom
+// Offline test for the Shroom engine (plain C++, no JUCE).
+//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Shroom/Source plugins/cantrips3/Shroom/tests/t_shr.cpp -o t_shr && ./t_shr
 // SYNTHETIC sounds only (noise-burst hits, sines, a tremolo): this shows the maths and timing work, not how it sounds
 // on real drums, voices or a mix in a DAW.
 
-#include "LoomDsp.h"
+#include "ShroomDsp.h"
 #include <chrono>
 #include <cstdio>
 
-using namespace lom;
+using namespace shr;
 static int fails = 0;
 #define CHECK(c, ...) do { if (!(c)) { ++fails; std::printf ("FAIL: "); std::printf (__VA_ARGS__); std::printf ("\n"); } } while (0)
 

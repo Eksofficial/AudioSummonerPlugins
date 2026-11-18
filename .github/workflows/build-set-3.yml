@@ -84,8 +84,8 @@ on:
         description: '59. Canopy'
         type: boolean
         default: false
-      loom:
-        description: '60. Loom'
+      shroom:
+        description: '60. Shroom'
         type: boolean
         default: false
       mac:
@@ -250,10 +250,10 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  loom:
-    if: ${{ inputs.loom }}
+  shroom:
+    if: ${{ inputs.shroom }}
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: Loom
+      plugin: Shroom
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

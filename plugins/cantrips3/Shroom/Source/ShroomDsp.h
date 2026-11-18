@@ -1,6 +1,6 @@
 #pragma once
 
-// Loom DSP: an EQ, a compressor and a transient shaper as one grid.
+// Shroom DSP: an EQ, a compressor and a transient shaper as one grid.
 //
 //   Bands   - eight: a low shelf (100 Hz), six bells an octave apart (200 Hz to 6.4 kHz) and a high shelf (10 kHz). The sound
 //             goes through the eight filters in series (RBJ shapes), so a band's gain in dB adds to its neighbours' and a band
@@ -24,14 +24,14 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
-#include "LoomParams.h"
+#include "ShroomParams.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <complex>
 #include <vector>
 
-namespace lom
+namespace shr
 {
     constexpr int kCtl = 16;   // samples between control updates
 

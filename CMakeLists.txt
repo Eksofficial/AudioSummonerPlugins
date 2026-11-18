@@ -82,7 +82,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Undercroft/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/BellOfSilence/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/RingSong/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/ForgeFire/plugin.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Loom/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Shroom/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Reaver/plugin.cmake)
 
 # Alternative (Conflux, Vessel, Exorcist, Herald, Masquerade, Coven, Aether, Revenant, Slumber, Canopy, Leviathan)

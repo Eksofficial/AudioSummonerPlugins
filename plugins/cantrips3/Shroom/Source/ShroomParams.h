@@ -1,6 +1,6 @@
 #pragma once
 
-// Loom parameter table and presets.
+// Shroom parameter table and presets.
 //
 // A grid of eight bands by three phases of a hit (Attack, Body, Tail). Every cell has a Gain (dB) and a Squeeze (%).
 // Parameter index = (phase * 8 + band) * 2 + (0 gain, 1 squeeze), then the globals.
@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace lom
+namespace shr
 {
     constexpr int kBands = 8, kPhases = 3, kCells = kBands * kPhases;
     enum Phase { phAttack = 0, phBody, phTail };
@@ -26,18 +26,18 @@ namespace lom
     // where a cell's gain is the response: the bell centres, and well inside each shelf (a shelf is half its gain at its corner)
     inline constexpr float kTargetHz[kBands] = { 60.0f, 200.0f, 400.0f, 800.0f, 1600.0f, 3200.0f, 6400.0f, 14000.0f };
 
-#define LOOM_CELL(P, N, B, F) \
+#define SHROOM_CELL(P, N, B, F) \
         sk::cont (P #B "g", N " " F " Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"), \
         sk::cont (P #B "s", N " " F " Squeeze", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%")
-#define LOOM_PHASE(P, N) \
-        LOOM_CELL (P, N, 0, "100"), LOOM_CELL (P, N, 1, "200"), LOOM_CELL (P, N, 2, "400"), LOOM_CELL (P, N, 3, "800"), \
-        LOOM_CELL (P, N, 4, "1.6k"), LOOM_CELL (P, N, 5, "3.2k"), LOOM_CELL (P, N, 6, "6.4k"), LOOM_CELL (P, N, 7, "10k")
+#define SHROOM_PHASE(P, N) \
+        SHROOM_CELL (P, N, 0, "100"), SHROOM_CELL (P, N, 1, "200"), SHROOM_CELL (P, N, 2, "400"), SHROOM_CELL (P, N, 3, "800"), \
+        SHROOM_CELL (P, N, 4, "1.6k"), SHROOM_CELL (P, N, 5, "3.2k"), SHROOM_CELL (P, N, 6, "6.4k"), SHROOM_CELL (P, N, 7, "10k")
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
-        LOOM_PHASE ("at", "Attack"),
-        LOOM_PHASE ("bd", "Body"),
-        LOOM_PHASE ("tl", "Tail"),
+        SHROOM_PHASE ("at", "Attack"),
+        SHROOM_PHASE ("bd", "Body"),
+        SHROOM_PHASE ("tl", "Tail"),
         sk::cont   ("sense",   "Sense",         0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::cont   ("atkLen",  "Attack Length", 1.0f, 40.0f, 0.1f, 8.0f, 1, "ms", 8.0f),
         sk::cont   ("bodyLen", "Body Length",   10.0f, 400.0f, 1.0f, 80.0f, 0, "ms", 80.0f),
@@ -46,8 +46,8 @@ namespace lom
         sk::cont   ("output",  "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling", "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
     };
-#undef LOOM_PHASE
-#undef LOOM_CELL
+#undef SHROOM_PHASE
+#undef SHROOM_CELL
 
     using Vals = std::vector<std::pair<int, float>>;
     inline void cell (Vals& v, int phase, int band, float gainDb, float squeeze = 0.0f)
@@ -61,7 +61,7 @@ namespace lom
         std::vector<sk::Preset> ps;
         auto add = [&] (const char* name, auto build) { Vals v; build (v); ps.push_back ({ name, v }); };
 
-        add ("Loom", [] (Vals&) {});
+        add ("Shroom", [] (Vals&) {});
         add ("Punch", [] (Vals& v) { cell (v, phAttack, 3, 3); cell (v, phAttack, 4, 4); cell (v, phAttack, 5, 3); cell (v, phTail, 1, -1.5f); cell (v, phTail, 2, -1.5f); });
         add ("Snap", [] (Vals& v) { cell (v, phAttack, 5, 5, -30); cell (v, phAttack, 6, 4, -30); cell (v, phBody, 4, -1.5f); });
         add ("Weight", [] (Vals& v) { cell (v, phBody, 0, 3); cell (v, phBody, 1, 3); cell (v, phTail, 0, -2); cell (v, phAttack, 1, 1.5f); });
