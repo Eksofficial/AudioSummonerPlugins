@@ -16,16 +16,6 @@ namespace
     {
         // Grimoire only (kit plugins have no Classic): pale glacier blue on a cold slate ground, old gold for the second colour
         skc::grimoireAccent() = { juce::Colour (0xff6fc0d8), juce::Colour (0xffd9f1f7), juce::Colour (0xffd9b26a), juce::Colour (0xff112029) };
-        // the rite chip (DRAG THE SET) reads this palette
-        auto& P = sk::rite::pal();
-        P.bg = grimoire::col::bg;
-        P.panel = juce::Colour (0xff111a20);
-        P.line = juce::Colour (0xff2c3e49);
-        P.ink = juce::Colour (0xffe8eef0);
-        P.dim = juce::Colour (0xff8a9ea8);
-        P.accent = juce::Colour (0xff6fc0d8);
-        P.accent2 = juce::Colour (0xffd9f1f7);
-        P.glow = juce::Colour (0xff7ad0ea);
     }
 
     juce::Font captionFont() { return (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.1f); }
@@ -426,8 +416,6 @@ void FarcallMap::paint (juce::Graphics& g)
     g.drawText ("drag the bell", juce::Rectangle<float> (f.getX() + 6.0f, f.getY() + 2.0f, 100.0f, 14.0f), juce::Justification::centredLeft, false);
 
 }
-
-void FarcallMap::mouseDown}
 
 void FarcallMap::mouseDown (const juce::MouseEvent& e)
 {

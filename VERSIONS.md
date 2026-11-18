@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.15.2 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
-| | | Farcall | 2.6.0 |
+| | | Farcall | 2.6.1 |
 | | | Penrose | 1.6.1 |
 | | | Changeling | 1.8.1 |
 | | | Wayfarer | 1.5.0 |
@@ -85,7 +85,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Gear windows open in the right place (all wide Hand plugins, patch bumps); Farcall 2.6.0 loses its sound section (2026-11-18; editors not compiled (no JUCE here))
 - Since the plate's widgets became children of the map, the call-out windows (the gear, SOUNDS) were given the gear's map-local rectangle but placed against the editor, so they opened at the wrong spot, needed several clicks and overlapped the cards. They now use `getLocalArea (button, button->getLocalBounds())`. Slumber, Coven, Exorcist, Masquerade, Vessel, Herald, Siegecraft, Beastiary, Legion, Harbinger, Liturgy, Conjure, Castbound, Portal, Gauntlet and Lich +0.0.1.
-- **Farcall 2.6.0:** YOUR SOUND, PLAY, LOAD, FORGET and DRAG THE SET are gone (Farcall works on the track, live); the field takes the middle of the plate and the bloom sits behind it.
+- **Farcall 2.6.1:** build fix (the stray `mouseDown` and the sound chip's palette). **2.6.0:** YOUR SOUND, PLAY, LOAD, FORGET and DRAG THE SET are gone (Farcall works on the track, live); the field takes the middle of the plate and the bloom sits behind it.
 
 ### Window fixes (plate widgets, card overflow), Farcall 2.5.0 redesign, Pan71 1.5.0 log distance, Slumber 0.7.0 Drone Follow, Siegecraft 2.0.0 and Legion 3.0.0 without voices (2026-11-18; engines tested offline, editors not compiled (no JUCE here), not auditioned)
 - **Kit (SkUI.h):** `plate()` widgets are now children of the map (their rectangles are in the map's own coordinates). In the Farcall, Vessel and Reaver screenshots the lists, captions and buttons on the plate stood about 20 px right and 62 px low (a second copy of the plate's origin), so the lists ran under the cards; the map's own widgets (Farcall's PLAY) were right, so the plate's now sit in the map too. A blown-up map hides them. New opt-in `setTightRows()` (rows 30 px apart: six rows fit a card; at 33 the sixth ran into the card's name, in Vessel, Reaver, Farcall) and `hideTabStrip()` (pages switched from the plate). **PATCH bumps for the other wide Hand plugins** (Liturgy 1.8.1, Portal 1.13.1, Herald 1.1.1, Castbound 1.11.1, Coven 1.4.1, Lich 1.16.1, Beastiary 1.12.1, Exorcist 1.3.1, Masquerade 1.4.2, Harbinger 1.15.1, Gauntlet 1.12.1): their plates use `plate()`. Unseen: if it was only the three new windows that were off, nothing changes for these.
