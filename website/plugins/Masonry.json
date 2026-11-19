@@ -246,7 +246,7 @@
       "Centre speaker on/off (on); Stereo sources (off); bounces up to 1, 2 or 3 (3); LFE send 0, 25, 50 or 100 % (0)."
      ],
      [
-      "SAVE ROOM, LOAD ROOM, USE LAST ROOM",
+      "LINKED / UNLINKED",
       "*.room file",
       "Share the room with Hollow. See below."
      ],
@@ -269,7 +269,7 @@
     "Set Diffuse to 0 and Seed to 0 to hear the exact geometry. Raise Diffuse for a less metallic, more natural room.",
     "Use **Giant** for an impossible space: 3–5 x turns the Cellar into a hall. Add a little **Exaggerate** when a small, soft room needs to read as a space, and **Brightness** to darken or open the reflections.",
     "Use **Moving Footsteps** on footsteps and **Flyby** on passes. Turn Doppler on only for the pitch shift.",
-    "For a tail, send the same room to Hollow: SAVE ROOM here, then USE LAST ROOM in Hollow."
+    "For a tail, open Hollow: the room is shared live while both say LINKED."
    ],
    "note": "Saved user presets keep the room, Output and the extras, but not Mix, Exaggerate, Brightness, Giant or the headphone preview."
   },
@@ -302,7 +302,7 @@
    "Drag the source and listener dots, and click a wall to change its material.",
    "Try Giant, Exaggerate and Brightness to make the room bigger, clearer or darker.",
    "Switch Mode to Slapback for a single echo off a distant wall.",
-   "SAVE ROOM to share the room with Hollow."
+   "LINKED shares the room with Hollow and Atlas."
   ],
   "notes": [
    "Licensed, one key (works offline).",

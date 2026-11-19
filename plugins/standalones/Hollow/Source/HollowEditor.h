@@ -208,9 +208,6 @@ private:
     void setParamGesture (int idx, float v);
 
     // room link
-    void saveRoom();
-    void loadRoom();
-    void useLastRoom();
     void setStatus (const juce::String& text, bool ok);
 
     HollowAudioProcessor& proc;
@@ -230,7 +227,7 @@ private:
     FabSwitch sChamber, sSource, sPreview;
     std::unique_ptr<HlChoice> mats[6];
     HlChoice chamberMat, outsideType;
-    HlTextButton saveButton { "SAVE ROOM" }, loadButton { "LOAD ROOM" }, lastButton { "USE LAST ROOM" };
+    HlTextButton linkButton { "LINKED" };
     HlTextButton optionsButton { "OPTIONS" }, allWallsButton { "ALL WALLS..." };
     void pickAllWalls();
 

@@ -76,17 +76,23 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 1.1.1 |
 | | | Puppeteer | 1.4.3 |
 | | | Whorl | 1.1.1 |
-| | | Atlas | 1.0.0 |
+| | | Atlas | 1.1.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.1 | | |
 | Apothecary | 1.3.0 | | |
-| Masonry | 1.10.0 | | |
-| Hollow | 1.8.0 | | |
+| Masonry | 1.11.0 | | |
+| Hollow | 1.9.0 | | |
 | Pan71 | 1.5.2 | Sieve | 1.8.4 |
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Masonry 1.11.0, Hollow 1.9.0, Atlas 1.1.0: the three room plugins are linked live (2026-11-19; the sync logic is plain and unit-checkable by hand, the JUCE side (file mapping, timer, buttons) not compiled (no JUCE here), not built or heard)
+- **A live room link replaces SAVE ROOM, LOAD ROOM and USE LAST ROOM** (the three buttons and the `LastRoom.room` hand-off are gone from Masonry and Hollow; `.room` files still exist in `docs/rooms/` as text and in `SkRoom.h`). Every linked instance of Masonry, Hollow and Atlas on the computer shares one room (size, positions, materials, seed, occupancy and openings): change it in one and the others follow within a tenth of a second. A **LINKED / UNLINK** button in each window turns it off for that instance (saved with the session). New instances start linked and join the room the others are in; a lone instance publishes its own.
+- How (`SkRoomLink.h`, new kit file, opt-in): a memory-mapped file (`Audio Summoner/Link/room-1.bin`) with one sequence-locked record (version, writer, heartbeat, the room as 20 floats) that every plugin binary maps, so it works across binaries and across the processes of a host. An instance publishes when its own room has changed since it last synced and applies when the version is newer and another instance wrote it; last writer wins. Each plugin owns only its fields: Masonry leaves occupancy and openings as the others have them.
+- **Atlas** shares Room 1: its size, its floor and ceiling and its wall material, where Source 1 stands and where you stand, all relative to the room's west-north corner (and scaled by Size). A Masonry with six different surfaces keeps its other three walls until Atlas changes its own wall. Kit: `SkProcessor` gains an opt-in Traits `kRoomLink` (with `roomRead` / `roomApply`) and `SkProcessorBase::roomLink()`; no other plugin changes.
+- Not covered by a test (it needs JUCE): two linked instances converge; a change in one reaches the others; unlinking stops both ways. Expect a compile error or two on the first build.
 
 ### Atlas 1.0.0: new, a scene of rooms, doors and sources with a walking listener (2026-11-19; engine tested offline on synthetic sounds, window not compiled (no JUCE here), not built or heard)
 - New plugin (`plugins/alternative/Atlas`, free, wide Hand, Summoner Link on, docs in `docs/ATLAS.md`): four rooms, six doors with an Open amount, eight sources (the track's input channels) and a listener with a path of up to six timed waypoints (once, loop, ping-pong; free-running or following the host). The routing is a game engine's: the way through the doors (bent, quietened and darkened at each frame, scaled by how open each is), the straight line through the walls (the material's transmission loss), the first echoes of the room you are in, outdoor echoes from three distant surfaces, each room's Hollow tail at its physical level (it does not fall with distance), distance rolloff with air absorption, and Doppler (or no pitch shift and no travel time). Mono to 7.1 and binaural. 152 parameters, 9 scenes.

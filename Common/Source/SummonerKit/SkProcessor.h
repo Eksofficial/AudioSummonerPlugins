@@ -64,6 +64,7 @@
 #include "SkParams.h"
 #include "SkText.h"
 #include "SkLinkHost.h"
+#include "SkRoomLink.h"
 #include "SkSpatial.h"
 #include "SkLicense.h"
 #include <algorithm>
@@ -161,6 +162,8 @@ namespace sk
         // knobs' rings, and whether this plugin is linked at all (opt-in, Traits kLink)
         virtual float linkOffset (int index) const { juce::ignoreUnused (index); return 0.0f; }
         virtual bool linkOn() const { return false; }
+        // the live room link (opt-in: Traits kRoomLink = true with static roomRead / roomApply; Atlas): null when the plugin has none
+        virtual sk::roomlink::Side* roomLink() { return nullptr; }
 
         int   getEnvFrameCount() const { return envCount.load (std::memory_order_acquire); }
         float getInputEnv (int frame) const  { return inEnv[(size_t) (frame & (envFrames - 1))].load (std::memory_order_relaxed); }
@@ -253,6 +256,9 @@ namespace sk
     template <class D>
     struct HasSidechain<D, std::void_t<decltype (std::declval<D&>().sidechain ((const double*) nullptr, 0))>> : std::true_type {};
 
+    // the live room link (opt-in: Traits kRoomLink = true, static void roomRead (SkProcessorBase&, sk::room::RoomData&), static void roomApply (SkProcessorBase&, const sk::room::RoomData&); see SkRoomLink.h)
+    template <class X, class = void> struct HasRoomLink : std::false_type {};
+    template <class X> struct HasRoomLink<X, std::void_t<decltype (X::kRoomLink)>> : std::bool_constant<X::kRoomLink> {};
     // Summoner Link (opt-in: Traits kLink = true; see SkLink.h)
     template <class X, class = void> struct HasLink : std::false_type {};
     template <class X> struct HasLink<X, std::void_t<decltype (X::kLink)>> : std::bool_constant<X::kLink> {};
@@ -299,6 +305,9 @@ namespace sk
                         if (const char* nm = Dsp::linkSignalName (k)) sigNames[nSig++] = nm;
                 linkSide = std::make_unique<sk::link::LinkSide> (*this, apvts, T::name(), T::params(), N, sigNames, nSig);
             }
+            if constexpr (HasRoomLink<T>::value)
+                roomSide = std::make_unique<sk::roomlink::Side> (apvts.state, [this] (sk::room::RoomData& r) { T::roomRead (*this, r); },
+                                                                 [this] (const sk::room::RoomData& r) { T::roomApply (*this, r); });
         }
 
         ~SkProcessor() override
@@ -698,6 +707,7 @@ namespace sk
             else { juce::ignoreUnused (index); return 0.0f; }
         }
         bool linkOn() const override { return HasLink<T>::value && linkSide != nullptr; }
+        sk::roomlink::Side* roomLink() override { return roomSide.get(); }
         void updateTrackProperties (const TrackProperties& props) override
         {
             if constexpr (HasLink<T>::value) { if (linkSide != nullptr) linkSide->setTrack (props); }
@@ -1056,6 +1066,7 @@ namespace sk
         sk::lic::Nag nag;
         // Summoner Link (only made with Traits kLink; declared after apvts, so it goes first)
         std::unique_ptr<sk::link::LinkSide> linkSide;
+        std::unique_ptr<sk::roomlink::Side> roomSide;   // (only made with Traits kRoomLink)
         float linkLvlIn = 0.0f, linkLvlOut = 0.0f;
         static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         {

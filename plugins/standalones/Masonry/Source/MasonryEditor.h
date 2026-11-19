@@ -322,9 +322,6 @@ private:
     void setParamGesture (int idx, float v);
 
     // room link (SAVE ROOM / LOAD ROOM / USE LAST ROOM, shared with Hollow)
-    void saveRoom();
-    void loadRoom();
-    void useLastRoom();
     void setStatus (const juce::String& text, bool ok);
 
     MasonryAudioProcessor& proc;
@@ -345,7 +342,7 @@ private:
     MsTextButton optionsButton { "OPTIONS" };
     MsTextButton allWallsButton { "ALL WALLS..." };
     void pickAllWalls();
-    MsTextButton saveRoomButton { "SAVE ROOM" }, loadRoomButton { "LOAD ROOM" }, lastRoomButton { "USE LAST ROOM" };
+    MsTextButton linkButton { "LINKED" };
     std::unique_ptr<juce::FileChooser> chooser;
     juce::File lastFolder = roomfiles::defaultFolder();
     juce::String statusText;

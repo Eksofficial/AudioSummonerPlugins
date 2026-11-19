@@ -40,7 +40,7 @@ private:
     atl::Dsp::View view {};
     bool haveView = false;
     atl::geo::World world;
-    sk::ui::TextButton roomButton { "+ ROOM" }, doorButton { "+ DOOR" }, restartButton { "PATH FROM 0" };
+    sk::ui::TextButton roomButton { "+ ROOM" }, doorButton { "+ DOOR" }, restartButton { "PATH FROM 0" }, linkButton { "LINKED" };
     juce::Rectangle<float> viewR;
     double cx = 0, cy = 0, sc = 10.0;
     Hit hover, active;

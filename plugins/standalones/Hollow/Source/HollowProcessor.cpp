@@ -372,6 +372,11 @@ HollowAudioProcessor::HollowAudioProcessor()
     // a valid View for an editor opened before the first prepareToPlay (like Masonry)
     engine->setParams (readParams());
     engine->prepare (44100.0, chunk);
+
+    // the live room link: Hollow owns everything in the room, occupancy and openings included
+    roomSide = std::make_unique<sk::roomlink::Side> (apvts.state,
+        [this] (sk::room::RoomData& rd) { readParams().toRoom (rd); },
+        [this] (const sk::room::RoomData& rd) { applyRoomText (juce::String (sk::room::toText (rd))); });
 }
 
 bool HollowAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const

@@ -348,6 +348,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout MasonryAudioProcessor::creat
 }
 
 //==============================================================================
+namespace { void currentRoom (const std::array<std::atomic<float>*, mp::Count>& pv, sk::room::RoomData& rd); }
+
 MasonryAudioProcessor::MasonryAudioProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
@@ -361,6 +363,11 @@ MasonryAudioProcessor::MasonryAudioProcessor()
     // a valid View for an editor opened before the first prepareToPlay
     engine->setParams (readParams());
     engine->prepare (44100.0, 512);
+
+    // the live room link: Masonry owns the size, positions, materials and seed; occupancy and openness stay as the others have them
+    roomSide = std::make_unique<sk::roomlink::Side> (apvts.state,
+        [this] (sk::room::RoomData& rd) { const float o = rd.occupancy, p = rd.openness; currentRoom (pv, rd); rd.occupancy = o; rd.openness = p; },
+        [this] (const sk::room::RoomData& rd) { applyRoomText (juce::String (sk::room::toText (rd))); });
 }
 
 bool MasonryAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const

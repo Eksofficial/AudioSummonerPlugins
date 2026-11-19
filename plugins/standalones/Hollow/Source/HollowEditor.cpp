@@ -480,17 +480,16 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
         addAndMakeVisible (*k);
     for (auto* c : std::initializer_list<juce::Component*> { &mW, &mD, &mH, &mSize, &mCSize, &mCDecay, &mDoorway, &mCLevel, &mOpenSpeed, &mOutLevel,
                                                             &sChamber, &sSource, &sPreview, &chamberMat, &outsideType,
-                                                            &saveButton, &loadButton, &lastButton, &optionsButton, &allWallsButton })
+                                                            &linkButton, &optionsButton, &allWallsButton })
         addAndMakeVisible (*c);
 
     allWallsButton.onClick = [this] { pickAllWalls(); };
     allWallsButton.setTooltip ("Sets all six surfaces (four walls, floor and ceiling) to one material in one go. You can still change any of them after.");
-    saveButton.onClick = [this] { saveRoom(); };
-    loadButton.onClick = [this] { loadRoom(); };
-    lastButton.onClick = [this] { useLastRoom(); };
-    saveButton.setTooltip ("Saves this room (size, walls, positions, seed, occupancy, openings) as a .room file that Masonry and Hollow can load. It also becomes the last room.");
-    loadButton.setTooltip ("Loads a .room file made by Masonry or Hollow. Only the room changes; the tail settings stay as they are.");
-    lastButton.setTooltip ("Loads the room most recently saved from Masonry or Hollow on this computer. Save a room in Masonry, then press this to give Hollow the same room.");
+    linkButton.onClick = [this]
+    {
+        if (auto* l = proc.roomLink()) { l->setLinked (! l->linked()); linkButton.setButtonText (l->linked() ? "LINKED" : "UNLINKED"); }
+    };
+    linkButton.setTooltip ("Linked: the room (size, walls, positions, seed, occupancy, openings) is shared live with every other linked Masonry, Hollow and Atlas on this computer: change it in one and the others follow. Click to unlink this one.");
     optionsButton.onClick = [this] { showOptions(); };
     optionsButton.setTooltip ("Extra settings: stereo input, LFE send, seed.");
 
@@ -586,55 +585,6 @@ void HollowAudioProcessorEditor::setStatus (const juce::String& text, bool ok)
     repaint (roomPanel.toNearestInt());
 }
 
-void HollowAudioProcessorEditor::saveRoom()
-{
-    const juce::String text = proc.roomToText();
-    chooser = std::make_unique<juce::FileChooser> ("Save room", lastFolder.getChildFile ("Room.room"), "*.room");
-    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
-                              | juce::FileBrowserComponent::warnAboutOverwriting,
-                          [safe = juce::Component::SafePointer<HollowAudioProcessorEditor> (this), text] (const juce::FileChooser& fc)
-                          {
-                              if (safe == nullptr) return;
-                              auto f = fc.getResult();
-                              if (f == juce::File()) return;   // cancelled
-                              f = roomfiles::withRoomExtension (f);
-                              if (! roomfiles::writeText (f, text))
-                              {
-                                  safe->setStatus ("Could not save the room file", false);
-                                  return;
-                              }
-                              safe->lastFolder = f.getParentDirectory();
-                              const bool shared = roomfiles::writeLastRoom (text);
-                              safe->setStatus (shared ? "Room saved" : "Room saved (could not update the last room)", shared);
-                          });
-}
-
-void HollowAudioProcessorEditor::loadRoom()
-{
-    chooser = std::make_unique<juce::FileChooser> ("Load room", lastFolder, "*.room");
-    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                          [safe = juce::Component::SafePointer<HollowAudioProcessorEditor> (this)] (const juce::FileChooser& fc)
-                          {
-                              if (safe == nullptr) return;
-                              const auto f = fc.getResult();
-                              if (f == juce::File()) return;   // cancelled
-                              safe->lastFolder = f.getParentDirectory();
-                              juce::String text;
-                              if (! roomfiles::readText (f, text))      safe->setStatus ("Could not read the file", false);
-                              else if (! safe->proc.applyRoomText (text)) safe->setStatus ("Not a room file", false);
-                              else                                       safe->setStatus ("Room loaded", true);
-                          });
-}
-
-void HollowAudioProcessorEditor::useLastRoom()
-{
-    if (! roomfiles::lastRoomExists()) { setStatus ("No saved room yet", false); return; }
-    juce::String text;
-    if (! roomfiles::readLastRoom (text))   setStatus ("Could not read the last room", false);
-    else if (! proc.applyRoomText (text))   setStatus ("Not a room file", false);
-    else                                    setStatus ("Last room loaded", true);
-}
-
 //==============================================================================
 void HollowAudioProcessorEditor::timerCallback()
 {
@@ -642,6 +592,7 @@ void HollowAudioProcessorEditor::timerCallback()
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     if (presetBar.overrideName != proc.editorState.userPreset) { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); }
     undo.tick();
+    if (auto* l = proc.roomLink()) { const juce::String t = l->linked() ? "LINKED" : "UNLINKED"; if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
     undoButton.setEnabled (undo.canUndo());
     redoButton.setEnabled (undo.canRedo());
     const bool stereoOut = proc.outputChannels() == 2;
@@ -729,9 +680,7 @@ void HollowAudioProcessorEditor::resized()
         for (int i = 0; i < 6; ++i)
             mats[i]->setBounds (x + (i % 3) * 92, y + 108 + (i / 3) * 38, 88, 34);
         allWallsButton.setBounds (x + 92, y + 88, 176, 18);
-        saveButton.setBounds (x, y + 194, 80, 20);
-        loadButton.setBounds (x + 86, y + 194, 80, 20);
-        lastButton.setBounds (x + 172, y + 194, 96, 20);
+        linkButton.setBounds (x, y + 194, 268, 20);
     }
 
     // coupled room

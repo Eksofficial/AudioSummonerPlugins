@@ -1,5 +1,6 @@
 #pragma once
 #include "SummonerKit/SkLicense.h"
+#include "SummonerKit/SkRoomLink.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <array>
@@ -118,5 +119,11 @@ private:
     double fs = 44100.0;
     sk::sa::OutputStage outStage;   // Mix, Output trim, 7.1 / 5.1 / headphone-preview output (SkOutStage.h)
 
+    std::unique_ptr<sk::roomlink::Side> roomSide;   // the live room link with Masonry and Atlas (made last, so it goes first)
+
+public:
+    sk::roomlink::Side* roomLink() { return roomSide.get(); }
+
+private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HollowAudioProcessor)
 };

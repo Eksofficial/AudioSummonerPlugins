@@ -99,18 +99,24 @@ AtlasMap::AtlasMap (AtlasProcessor& p) : MapBase (p), typed (p)
     roomButton.onClick = [this] { addRoom(); };
     doorButton.onClick = [this] { addDoor(); };
     restartButton.onClick = [this] { typed.sendCommand (0); };
-    addAndMakeVisible (roomButton); addAndMakeVisible (doorButton); addAndMakeVisible (restartButton);
+    linkButton.setTooltip ("Linked: Room 1, Source 1 and you follow the room in Masonry and Hollow (change one, the others follow), and they follow you. Click to unlink this Atlas.");
+    linkButton.onClick = [this]
+    {
+        if (auto* l = typed.roomLink()) { l->setLinked (! l->linked()); linkButton.setButtonText (l->linked() ? "LINKED" : "UNLINKED"); }
+    };
+    addAndMakeVisible (roomButton); addAndMakeVisible (doorButton); addAndMakeVisible (restartButton); addAndMakeVisible (linkButton);
 }
 
 void AtlasMap::resized()
 {
     MapBase::resized();
-    roomButton.setBounds (8, 6, 70, 22); doorButton.setBounds (82, 6, 70, 22); restartButton.setBounds (156, 6, 100, 22);
+    roomButton.setBounds (8, 6, 70, 22); doorButton.setBounds (82, 6, 70, 22); restartButton.setBounds (156, 6, 100, 22); linkButton.setBounds (260, 6, 86, 22);
 }
 
 void AtlasMap::tick()
 {
     haveView = typed.copyView (view) || haveView;
+    if (auto* l = typed.roomLink()) { const juce::String t = l->linked() ? "LINKED" : "UNLINKED"; if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
     float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = typed.getParam (i);
     world.read (v);
 }
@@ -257,7 +263,7 @@ void AtlasMap::paint (juce::Graphics& g)
         if (haveView && view.walking) { g.setColour (skc::dim); g.setFont (skc::sans (9.0f, false)); g.drawText (juce::String (view.speed, 1) + " m/s", juce::Rectangle<float> (p.x + 10.0f, p.y + 4.0f, 60.0f, 12.0f), juce::Justification::centredLeft, false); }
     }
     g.setColour (skc::dim); g.setFont (skc::sans (10.0f, false));
-    g.drawText (status(), juce::Rectangle<float> (270.0f, 8.0f, std::max (60.0f, viewR.getWidth() - 310.0f), 14.0f), juce::Justification::centredLeft, true);
+    g.drawText (status(), juce::Rectangle<float> (356.0f, 8.0f, std::max (60.0f, viewR.getWidth() - 396.0f), 14.0f), juce::Justification::centredLeft, true);
     endClip (g);
 }
 
