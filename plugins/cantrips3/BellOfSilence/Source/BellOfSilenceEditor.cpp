@@ -56,7 +56,7 @@ juce::AudioProcessorEditor* BellOfSilenceTraits::createEditor (sk::SkProcessorBa
 }
 
 //==============================================================================
-static constexpr float kArtX = 175.0f, kArtY = 76.0f;   // the hand and bell on the card (stage coordinates)
+static constexpr float kArtX = 175.0f, kArtY = 82.0f;   // the hand and bell on the card (stage coordinates)
 static constexpr float kCardW = 520.0f, kCardH = 420.0f;
 
 BellOfSilenceStage::BellOfSilenceStage (BellOfSilenceProcessor& p) : Stage (p), typed (p) {}
@@ -277,7 +277,7 @@ BellOfSilenceEditor::BellOfSilenceEditor (BellOfSilenceProcessor& p)
     static const struct { int param; const char* label; } dials[8] = {
         { pHush, "Hush" }, { pWearer, "Wearer" }, { pRadius, "Radius" }, { pMuffle, "Muffle" },
         { pAbsorb, "Absorb" }, { pClose, "Close Time" }, { pBell, "Bell" }, { pToll, "Toll" } };
-    for (int i = 0; i < 8; ++i) nodes8[(size_t) i] = node (dials[i].param, dials[i].label, 45.0f * (float) i);
+    for (int i = 0; i < 8; ++i) nodes8[(size_t) i] = node (dials[i].param, dials[i].label, 45.0f * (float) i, i == 4 ? 152.0f : 164.0f);   // the bottom label stays off the frame
 
     silenceButton = button ("SILENCE", [this] { toggleSilence(); });
     silenceButton->setTooltip ("Ring the bell: the silence closes over everything, and press again to open it (click the bell or double-click the card too).");
