@@ -143,9 +143,10 @@ void CorruptionStage::draw (juce::Graphics& g)
     const float dx = -Re * 2.35f * (1.0f - ease) + (cn > 0.84f ? 2.0f * std::sin (t * 2.0f) * (cn - 0.84f) * 6.0f : 0.0f);
     const float dy = -Re * 0.35f * (1.0f - ease);
     const juce::Point<float> dc (c.x + dx, c.y + dy);
-    g.setColour (juce::Colour (0xff050307));
+    const float discA = juce::jlimit (0.0f, 1.0f, ease * 3.0f);   // it fades in as it comes: waiting beside the nodes it would read as a stray black circle
+    g.setColour (juce::Colour (0xff050307).withAlpha (discA));
     g.fillEllipse (dc.x - Re * 1.03f, dc.y - Re * 1.03f, Re * 2.06f, Re * 2.06f);
-    g.setColour (P.accent.withAlpha (0.35f + 0.5f * ease));
+    g.setColour (P.accent.withAlpha ((0.35f + 0.5f * ease) * discA));
     g.drawEllipse (dc.x - Re * 1.03f, dc.y - Re * 1.03f, Re * 2.06f, Re * 2.06f, 1.2f);
 
     // the corona: the logo's wavy ring, turned into a thing that breathes with the sound

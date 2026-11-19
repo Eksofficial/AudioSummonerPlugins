@@ -363,6 +363,21 @@ namespace sk::cantrip
             if (name.isEmpty()) name = proc.info (index).name;
         }
 
+        // the width kept for the value at the bar's right end: 52 px (four characters) at least, more when the widest value this
+        // control can show (its lowest, highest and default, like "-12.0ST" or "2.00X") needs it, so a value never runs over the bar
+        int valueW() const
+        {
+            const auto& in = proc.info (index);
+            int w = 52;
+            for (double x : { (double) in.lo, (double) in.hi, (double) in.def })
+            {
+                auto t = skc::formatValue (in, x).toUpperCase().removeCharacters (" ");
+                if (t.length() > 7) t = t.substring (0, 7);
+                w = juce::jmax (w, textWidth (t, 2) + 6);
+            }
+            return w;
+        }
+
         void paint (juce::Graphics& g) override
         {
             const auto& P = pal();
@@ -383,7 +398,7 @@ namespace sk::cantrip
             }
             else
             {
-                const int barW = bw - 52;
+                const int barW = bw - valueW();
                 auto* prm = proc.state->getParameter (in.id);
                 const float n = prm != nullptr ? prm->getValue() : 0.0f;
                 g.setColour (P.well); g.fillRect (bx, 6, barW, 10);
@@ -426,7 +441,7 @@ namespace sk::cantrip
         {
             if (! dragging) return;
             auto* prm = proc.state->getParameter (proc.info (index).id);
-            const int barW = getWidth() - juce::jmax (labelW, 2) - 52;
+            const int barW = getWidth() - juce::jmax (labelW, 2) - valueW();
             prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (float) (e.x - juce::jmax (labelW, 2)) / (float) juce::jmax (1, barW)));
             repaint();
         }
@@ -455,7 +470,7 @@ namespace sk::cantrip
             }
         }
 
-        int labelW = 96;
+        int labelW = 104;   // (was 96: too tight for eight-letter labels like STRENGTH, PRESENCE, FOOTWEAR)
 
     private:
         SkProcessorBase& proc;

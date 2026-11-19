@@ -11,9 +11,9 @@ namespace
 
     // Room geometry inside the display
     constexpr float roomCx = (float) kW * 0.5f;
-    constexpr float roomCy = 178.0f;
+    constexpr float roomCy = 190.0f;
     constexpr float roomRx = 300.0f;
-    constexpr float roomRy = 88.0f;
+    constexpr float roomRy = 86.0f;
 
     constexpr float kStart = juce::MathConstants<float>::pi * 1.2f;
     constexpr float kEnd   = juce::MathConstants<float>::pi * 2.8f;

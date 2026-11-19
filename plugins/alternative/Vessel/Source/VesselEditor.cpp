@@ -394,7 +394,7 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     };
 
     wideCard (0, "I TONE", "the water decides", art (0));
-    dial (0, pAmount, "Tame / Emphasize", 46);
+    dial (0, pAmount, "Tame/Emphasize", 46);
     row (0, pFocus, "Focus");
     row (0, pSpeed, "Speed");
     row (0, pThreshold, "Threshold");

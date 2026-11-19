@@ -1228,11 +1228,11 @@ HeraldEditor::HeraldEditor (HeraldProcessor& p)
     note (0, "The Anchor and the Character on the plate move it.", 2);
 
     wideCard (0, "THE ACTING", "the acting stays", art (1));
-    dial (0, pKeep, "Keep performance", 46);
+    dial (0, pKeep, "Keep performance", 62);
     row (0, pLevel);
 
     wideCard (0, "THE RIDE", "inside a line", art (2));
-    dial (0, pRide, "Ride", 46);
+    dial (0, pRide, "Ride", 62);
     row (0, pRideRange, "Range");
 
     wideCard (0, "THE LIMITS", "the most it may move", art (3));
@@ -1245,7 +1245,7 @@ HeraldEditor::HeraldEditor (HeraldProcessor& p)
     note (0, "A pause this long, with no speech, ends a line.", 2);
 
     wideCard (0, "THE VOICE OUT", "level, and the ceiling", art (5));
-    dial (0, pOutput, "Output", 46);
+    dial (0, pOutput, "Output", 62);
     row (0, pCeiling);
 
     finish();

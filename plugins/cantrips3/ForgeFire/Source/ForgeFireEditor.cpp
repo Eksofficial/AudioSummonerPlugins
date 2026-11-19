@@ -170,7 +170,7 @@ void ForgeFireStage::draw (juce::Graphics& g)
         const float m = std::min (1.0f, slotSm[(size_t) i]);
         g.setColour (kEmber.withAlpha (0.85f)); g.fillRect (r.getX() + 5.0f, r.getBottom() - 6.0f, (r.getWidth() - 10.0f) * m, 2.0f);
         g.setColour (P.line); g.drawLine (r.getX() + 5.0f, r.getBottom() - 5.0f, r.getRight() - 5.0f, r.getBottom() - 5.0f, 0.6f);
-        if (fxOn) { g.setColour (kEmber); g.fillEllipse (r.getRight() - 9.0f, r.getY() + 4.0f, 3.5f, 3.5f); }
+        if (fxOn) { g.setColour (kEmber); g.fillEllipse (r.getRight() - 8.0f, r.getY() + 1.5f, 3.5f, 3.5f); }
     }
     // the stems switch
     {

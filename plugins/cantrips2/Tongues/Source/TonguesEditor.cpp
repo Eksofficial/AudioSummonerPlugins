@@ -490,6 +490,8 @@ void TonguesStage::draw (juce::Graphics& g)
     }
 
     // readout
+    g.setColour (P.bg.withAlpha (0.88f));
+    g.fillRoundedRectangle (c.x - 125.0f, c.y + 83.0f, 250.0f, 16.0f, 3.0f);
     g.setColour (P.accent);
     g.setFont (cinzel (10.0f).withExtraKerningFactor (0.3f));
     g.drawText (juce::String (kLanguageBlurb[lang]).toUpperCase(), juce::Rectangle<float> (c.x - 150.0f, c.y + 84.0f, 300.0f, 14.0f), juce::Justification::centred, false);

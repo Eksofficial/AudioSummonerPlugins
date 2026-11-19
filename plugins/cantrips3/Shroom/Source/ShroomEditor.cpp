@@ -273,6 +273,7 @@ void ShroomStage::draw (juce::Graphics& g)
     for (int b = 0; b < kBands; ++b)
     {
         const bool on = (hover.colLabel && hover.band == b);
+        { const float bx = kGx0 + ((float) b + 0.5f) * kCw; g.setColour (P.bg.withAlpha (0.85f)); g.fillRoundedRectangle (bx - 18.0f, kGy0 + kCh * kPhases + 4.0f, 36.0f, 12.0f, 3.0f); }
         g.setColour (on ? P.ink : P.dim);
         g.drawText (kBandNames[b], juce::Rectangle<float> (kGx0 + (float) b * kCw, kGy0 + kCh * kPhases + 3.0f, kCw, 14.0f), juce::Justification::centred, false);
     }

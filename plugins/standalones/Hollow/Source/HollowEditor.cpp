@@ -715,7 +715,7 @@ void HollowAudioProcessorEditor::resized()
     helpButton.setBounds (408, 8, 24, 24);
     undoButton.setBounds (438, 7, 28, 26);
     redoButton.setBounds (470, 7, 28, 26);
-    licenseButton.setBounds (506, 8, 130, 24);
+    licenseButton.setBounds (606, 8, 84, 24);   // (was on top of OPTIONS)
     optionsButton.setBounds (514, 8, 84, 24);
     styleSwitch.setBounds (kW - 14 - 140, 8, 140, 24);
 

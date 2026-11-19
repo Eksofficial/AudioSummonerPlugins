@@ -1348,10 +1348,10 @@ LegionEditor::LegionEditor (LegionProcessor& p)
         cg->setListStyle (true);
         plate (std::move (cg), r);
     };
-    plate (std::make_unique<Caption> ("FORMATION"), { 18, 3, 180, 17 });
-    list (pFormation, 2, { 14, 20, 206, 80 });
-    plate (std::make_unique<Caption> ("MOOD"), { 18, 104, 180, 17 });
-    list (pMood, 2, { 14, 121, 206, 80 });
+    plate (std::make_unique<Caption> ("FORMATION"), { 18, 6, 180, 17 });
+    list (pFormation, 2, { 14, 23, 206, 80 });
+    plate (std::make_unique<Caption> ("MOOD"), { 18, 106, 180, 17 });
+    list (pMood, 2, { 14, 124, 206, 80 });
 
     {
         auto sc = std::make_unique<sk::ui::ChoiceGrid> (proc, pScene, 7);

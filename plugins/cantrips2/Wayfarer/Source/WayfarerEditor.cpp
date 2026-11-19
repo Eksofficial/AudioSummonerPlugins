@@ -423,7 +423,9 @@ void ChoiceRow::paint (juce::Graphics& g)
     sk::cantrip::drawText (g, "<", labelW, 4, 2, P.dim);
     sk::cantrip::drawText (g, ">", getWidth() - 10, 4, 2, P.dim);
     const int mid = (labelW + 12 + getWidth() - 12) / 2;
-    sk::cantrip::drawText (g, v, mid - sk::cantrip::textWidth (v, 2) / 2, 4, 2, P.ink);
+    const int room = getWidth() - 12 - (labelW + 12) - 6;   // a long name ("LEATHER BOOT") would touch both arrows: draw it smaller
+    const int sc = sk::cantrip::textWidth (v, 2) > room ? 1 : 2;
+    sk::cantrip::drawText (g, v, mid - sk::cantrip::textWidth (v, sc) / 2, sc == 2 ? 4 : 7, sc, P.ink);
 }
 
 void ChoiceRow::mouseDown (const juce::MouseEvent& e)

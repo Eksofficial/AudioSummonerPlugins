@@ -346,13 +346,13 @@ SlumberEditor::SlumberEditor (SlumberProcessor& p)
     row (0, pReso, "Resonance");
     row (0, pResMix, "Resonator");
     row (0, pResDecay, "Ring decay");
+    row (0, pDrive, "Drive");
 
     wideCard (0, "III ECHO", "what comes back", art (2));
     row (0, pEcho, "Echo");
     row (0, pTime, "Time");
     row (0, pWobbleDepth, "Wobble depth");
     row (0, pWobbleRate, "Wobble rate");
-    row (0, pDrive, "Drive");
     row (0, pNoise, "Noise");
 
     wideCard (0, "IV FOG", "the room and the level", art (3));

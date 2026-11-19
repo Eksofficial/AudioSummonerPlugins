@@ -266,9 +266,9 @@ namespace
 {
     // the ten creatures stand on 300 degrees of the ring, leaving the bottom clear for the takes and the name
     juce::Point<float> sigilPos (int i) { return sk::rite::onCircle (sk::rite::Stage::centre(), 164.0f, kTwoPi * (210.0f + 300.0f * (float) i / (float) (kCreatures - 1)) / 360.0f); }
-    juce::Rectangle<float> chipRect (int i) { return { 11.0f + 84.0f * (float) i, 394.0f, 78.0f, 24.0f }; }
+    juce::Rectangle<float> chipRect (int i) { return { 10.0f + 84.0f * (float) i, 394.0f, 80.0f, 24.0f }; }
     juce::Rectangle<float> cardRect (int i) { return { 196.0f + 32.0f * (float) (i % 4), 262.0f + 42.0f * (float) (i / 4), 28.0f, 28.0f }; }
-    juce::Rectangle<float> pillRect (int i) { return { 12.0f + 70.0f * (float) i, 8.0f, 70.0f, 20.0f }; }
+    juce::Rectangle<float> pillRect (int i) { return { 12.0f + 80.0f * (float) i, 8.0f, 76.0f, 20.0f }; }
 }
 
 OnoStage::OnoStage (OnoProcessor& p, TakeSet& s) : Stage (p), typed (p), set (s)
@@ -467,6 +467,8 @@ void OnoStage::draw (juce::Graphics& g)
     g.setFont (cinzel (19.0f).withExtraKerningFactor (0.14f));
     const int shown = (hover >= 0 && hover < 100) ? hover : cr;
     g.drawText (juce::String (kCreatureNames[shown]).toUpperCase(), juce::Rectangle<float> (c.x - 120.0f, 348.0f, 240.0f, 22.0f), juce::Justification::centred, false);
+    g.setColour (P.bg.withAlpha (0.9f));
+    g.fillRoundedRectangle (c.x - 128.0f, 370.0f, 256.0f, 14.0f, 3.0f);
     g.setColour (P.dim);
     g.setFont (mono (9.5f));
     g.drawText ((juce::String (kSoundNames[snd]) + "  -  " + kSoundBlurb[snd]).toUpperCase(), juce::Rectangle<float> (c.x - 130.0f, 370.0f, 260.0f, 14.0f), juce::Justification::centred, false);
@@ -524,7 +526,7 @@ void OnoStage::draw (juce::Graphics& g)
         g.setColour (sel ? P.accent : (hov ? P.accent2.withAlpha (0.7f) : P.line));
         g.drawRoundedRectangle (r, 4.0f, sel ? 1.6f : 1.0f);
         g.setColour (sel ? P.ink : (hov ? P.accent2 : P.dim));
-        g.setFont (cinzel (9.0f).withExtraKerningFactor (0.05f));
+        g.setFont (cinzel (8.5f));
         g.drawFittedText (juce::String (kSoundNames[i]).toUpperCase(), r.reduced (3.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.75f);
     }
 

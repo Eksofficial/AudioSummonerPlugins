@@ -187,12 +187,12 @@ LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
     setStage (stage);
 
     static const struct { int param; const char* label; } dials[8] = {
-        { pSubmerge, "Submerge" }, { pDepth, "Depth" }, { pWhale, "Whale Song" }, { pCreature, "Creature" },
-        { pCreatureLevel, "Level" }, { pCreatureDist, "Distance" }, { pTail, "Tail" }, { pSonar, "Sonar" } };
+        { pSubmerge, "Submerge" }, { pDepth, "Depth" }, { pTail, "Tail" }, { pSonar, "Sonar" },
+        { pWhale, "Whale Song" }, { pCreature, "Creature" }, { pCreatureLevel, "Level" }, { pCreatureDist, "Distance" } };
     for (int i = 0; i < 8; ++i)
     {
-        auto* n = node (dials[i].param, dials[i].label, 22.5f + 45.0f * (float) i);
-        if (dials[i].param == pCreature) { n->choiceFont = 8.0f; n->choiceBoxW = 56.0f; }
+        auto* n = node (dials[i].param, dials[i].label, 45.0f * (float) i);
+        if (dials[i].param == pCreature) { n->choiceFont = 7.5f; n->choiceBoxW = 46.0f; }
     }
 
     button ("CALL IT", [this] { typed.sendCommand (cmdCall); })->setTooltip ("The creature answers your last phrase now (double-click the card too).");
