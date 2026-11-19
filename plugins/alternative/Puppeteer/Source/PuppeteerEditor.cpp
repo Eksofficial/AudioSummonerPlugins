@@ -428,7 +428,7 @@ namespace pptui
             if (! proc.linkWorks()) { head = "THE LINK COULD NOT OPEN (no shared file)"; hc = crimson(); }
             else if (proc.slot() < 0) { head = "FOUR PUPPETEERS ARE ALREADY LINKED"; hc = crimson(); }
             else if (proc.isLearning()) { head = "LINK " + juce::String (kSourceNames[proc.learnSource()]).toUpperCase() + ": MOVE A CONTROL IN ANY LINKED PLUGIN  (click to cancel)"; hc = crimson(); }
-            else if (L.empty()) head = "NO PLUGINS LINKED: LOAD SLUMBER OR AETHER ON ANY TRACK";
+            else if (L.empty()) head = "NO PLUGINS LINKED: LOAD ANY BOOK PLUGIN, SLUMBER OR AETHER ON A TRACK";
             else head = "LINKED PLUGINS (" + juce::String ((int) L.size()) + ")  -  click one to add a thread from " + juce::String (kSourceNames[sel]);
             g.setColour (hc);
             g.drawFittedText (head, juce::Rectangle<int> (68, 2, getWidth() - 74, kHead - 4), juce::Justification::centredLeft, 1, 0.7f);
@@ -1168,7 +1168,7 @@ namespace pptui
             {
                 g.setColour (skc::dim.withAlpha (a));
                 g.setFont (skc::sans (11.5f));
-                g.drawFittedText ("No plugins linked yet. Load Slumber or Aether on any track.", juce::Rectangle<float> (P.getX() + 20.0f, P.getY() + 84.0f, 160.0f, 60.0f).toNearestInt(), juce::Justification::topLeft, 4, 0.9f);
+                g.drawFittedText ("No plugins linked yet. Load any Book plugin (Lich, Harbinger, Gauntlet...), Slumber or Aether on a track.", juce::Rectangle<float> (P.getX() + 20.0f, P.getY() + 84.0f, 160.0f, 60.0f).toNearestInt(), juce::Justification::topLeft, 4, 0.9f);
             }
             for (int i = 0; i < (int) L.size() && i < 9; ++i)
             {

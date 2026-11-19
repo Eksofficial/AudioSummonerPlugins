@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.4.0 | Gauntlet | 1.12.2 |
-| Upmix71 | 1.6.0 | Castbound | 1.11.2 |
+| QuickSolo71 | 1.4.0 | Gauntlet | 1.13.0 |
+| Upmix71 | 1.6.0 | Castbound | 1.12.0 |
 | Matterize | 1.4.0 | Leviathan | 1.10.1 |
 | Warband | 1.7.0 | Loot | 2.0.0 |
-| Beastiary | 1.12.2 | Lich | 1.16.2 |
-| Siegecraft | 2.0.2 | | |
-| Haunt | 1.4.1 | Portal | 1.13.2 |
+| Beastiary | 1.13.0 | Lich | 1.17.0 |
+| Siegecraft | 2.1.0 | | |
+| Haunt | 1.4.1 | Portal | 1.14.0 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.1 |
@@ -40,13 +40,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.8.1 |
-| Legion | 3.0.1 | Corruption | 1.7.0 |
+| Legion | 3.1.0 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.10.1 | Ono | 1.7.1 |
-| Harbinger | 1.15.2 | Grindstone | 1.8.1 |
+| Liturgy | 1.11.0 | Ono | 1.7.1 |
+| Harbinger | 1.16.0 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
-| | | Farcall | 2.6.1 |
+| | | Farcall | 2.7.0 |
 | | | Penrose | 1.6.1 |
 | | | Changeling | 1.8.1 |
 | | | Wayfarer | 1.5.0 |
@@ -56,15 +56,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.6.0 |
 | | | Undercroft | 1.7.1 |
 | | | Conflux | 1.16.1 |
-| | | Vessel | 1.11.1 |
-| | | Exorcist | 1.3.2 |
-| | | Herald | 1.1.2 |
-| | | Coven | 1.4.2 |
-| | | Masquerade | 1.4.3 |
-| | | Aether | 1.5.0 |
-| | | Reaver | 1.5.0 |
+| | | Vessel | 1.12.0 |
+| | | Exorcist | 1.4.0 |
+| | | Herald | 1.2.0 |
+| | | Coven | 1.5.0 |
+| | | Masquerade | 1.5.0 |
+| | | Aether | 1.5.1 |
+| | | Reaver | 1.6.0 |
 | | | Revenant | 1.5.2 |
-| | | Slumber | 0.8.0 |
+| | | Slumber | 0.8.1 |
 | | | Canopy | 1.1.0 |
 | | | Leyline | 1.2.1 |
 | | | Hallmark | 1.1.0 |
@@ -74,8 +74,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Shroom | 1.1.0 |
 | | | Visage | 1.0.0 |
 | | | Augur | 1.0.0 |
-| | | Puppeteer | 1.3.0 |
-| | | Whorl | 1.0.0 |
+| | | Puppeteer | 1.4.0 |
+| | | Whorl | 1.1.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.0 | | |
@@ -83,9 +83,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.9.0 | | |
 | Hollow | 1.7.0 | | |
 | Pan71 | 1.5.0 | Sieve | 1.8.2 |
-| Conjure | 1.12.3 | | |
+| Conjure | 1.13.0 | | |
 
 ## Changelog
+
+### The Books join Puppeteer: 18 plugins linked; Puppeteer 1.4.0 (2026-11-19; engines unchanged, the JUCE side compiled only by the CI build; not seen)
+- Every plugin whose window carries a Book (I to IV) is now linked (Traits `kLink`): Coven 1.5.0, Exorcist 1.4.0, Herald 1.2.0, Masquerade 1.5.0, Vessel 1.12.0, Whorl 1.1.0, Beastiary 1.13.0, Siegecraft 2.1.0, Castbound 1.12.0, Gauntlet 1.13.0, Lich 1.17.0, Portal 1.14.0, Legion 3.1.0, Harbinger 1.16.0, Liturgy 1.11.0, Farcall 2.7.0, Reaver 1.6.0, Conjure 1.13.0. Any of their parameters can be threaded from Puppeteer; their dials and rows show the offset. They publish their input and output levels for Listen. Sound and look are unchanged without a Puppeteer.
+- Kit: the link holds up to 256 parameters per plugin (Harbinger has 245, Conjure 190; was 128), so the shared file's layout is 2 (`bus-2.bin`); kit dials (`Knob`) draw the offset as an outer arc on linked plugins. Slumber 0.8.1 and Aether 1.5.1 are rebuilt on the new layout (a plugin on the old layout and one on the new do not see each other). Loot (now a Rite, no Book) is not linked.
+- Puppeteer 1.4.0: its empty-state words name the linked plugins in general. `t_puppeteer.cpp` passes.
 
 ### Puppeteer 1.3.0: the thread menu in the picker's dress (2026-11-19; editor compiled only by the CI build; not seen)
 - Right-clicking a thread on THE THREADS opens a small page where you clicked instead of a system menu: the source's sigil and the thread's name and destination at its head, then Full strength (100 %), Full turned over (-100 %), Invert, Back to a quarter (25 %), Phase to zero (LFOs and steps, with the phase now) and Cut this thread (in blood red), each with its own mark; the hovered row lights with a spark running along it. Gold edge, corner diamonds, a fade in; Esc or a click outside closes.

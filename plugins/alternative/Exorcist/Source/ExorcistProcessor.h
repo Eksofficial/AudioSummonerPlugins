@@ -10,6 +10,7 @@ struct ExorcistTraits
     static constexpr int kNumParams = exo::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::exorcist;
     static constexpr bool hasMemory = false;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = exo::pCeiling;
     static constexpr int kKeepParam = exo::pListen;   // presets leave Listen alone
     static const sk::ParamInfo* params() { return exo::kParams; }
