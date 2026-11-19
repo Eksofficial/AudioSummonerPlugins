@@ -1,6 +1,6 @@
 #pragma once
 
-// Forge-fire art: an anvil on a stump, as a seeded stipple (plain C++, no JUCE).
+// Temper art: an anvil on a stump, as a seeded stipple (plain C++, no JUCE).
 // Drawn in "art units" (170 x 256). The face of the anvil is the place a hit lands (sparks fly from
 // (faceX, faceY)); the editor turns the dots into an image. Preview: tests/art_preview.cpp.
 
@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace ffr::art
+namespace tpr::art
 {
     constexpr float W = 170.0f, H = 256.0f;
     constexpr float faceX = 86.0f, faceY = 62.0f;   // where a hit lands

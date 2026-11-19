@@ -1,0 +1,299 @@
+#include "AeolusEditor.h"
+#include <algorithm>
+#include <cmath>
+
+using namespace aeo;
+using sk::rite::kPi;
+using sk::rite::kTwoPi;
+
+namespace
+{
+    const juce::Colour kGold (0xffb9a56b), kBright (0xfff1d589);
+
+    void aeolusPalette()
+    {
+        auto& P = sk::rite::pal();
+        P.bg = juce::Colour (0xff0b0b09);
+        P.panel = juce::Colour (0xff15160f);
+        P.line = juce::Colour (0xff4b4730);
+        P.ink = juce::Colour (0xfff0e3c4);
+        P.dim = juce::Colour (0xffa39a7c);
+        P.accent = juce::Colour (0xff77ad88);
+        P.accent2 = juce::Colour (0xfff0e3c4);
+        P.glow = juce::Colour (0xff8fd0a4);
+    }
+
+    // the little mark beside the title: a harp
+    void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+    {
+        g.setColour (c);
+        juce::Path f; f.startNewSubPath (r.getX() + 1.0f, r.getBottom()); f.lineTo (r.getX() + 1.0f, r.getY()); f.quadraticTo (r.getCentreX(), r.getY() - 2.0f, r.getRight(), r.getY() + 5.0f);
+        g.strokePath (f, juce::PathStrokeType (1.4f));
+        for (int i = 1; i <= 3; ++i) { const float x = r.getX() + r.getWidth() * (float) i / 4.0f; g.drawLine (x, r.getY() + 2.0f + (float) i, x, r.getBottom(), 1.0f); }
+        g.drawLine (r.getX(), r.getBottom(), r.getRight(), r.getBottom(), 1.4f);
+    }
+
+    const char* const kAbout =
+        "Aeolus is a ten-band frequency shaper that changes its curve with how loud the sound is. Like a wind harp, it sounds different in a breeze and in a gale.\n\n"
+        "You draw two curves: a Calm curve (the gain at each frequency when the sound is quiet) and a Gale curve (when it is loud). Each string on the harp is a band (80 Hz to 12 kHz); drag its verdigris point for Calm and its gold point for Gale. "
+        "Between Calm Level and Gale Level (the two dials on the left) the EQ morphs smoothly from one curve to the other, so a quiet passage and a loud one get different tone from the same plugin: a loudness contour, a mix that opens up when it swells, a harshness that is only tamed when it is loud.\n\n"
+        "Follow: Whole sound lets one loudness decide the morph for every band; Each band lets every band follow its own level (a loud bass can leave the highs on their Calm curve). Gust is how fast the curve follows: short is a dynamic EQ, long is a slow tilt that follows the passage. Width is how wide each bell is, Tilt adds a slope to both curves. "
+        "Process picks both channels, only the middle or only the sides. Match keeps the output as loud as the input; Mix is parallel. Shift-drag a point to move its string's Calm and Gale together; double-click a point to reset it; the wheel nudges the point under the pointer. SWAP exchanges the two curves.\n\n"
+        "The response at each string's frequency is the gain you see, to a fraction of a dB (the two end strings are shelves). The filters are ordinary EQ bells in series, so there is no crossover and no phase smear, and with every point flat the sound passes untouched. "
+        "On the card: the cream ribbon is the gain being applied now, and the wind blowing across the strings is the morph, stronger the closer the sound is to Gale.";
+}
+
+juce::AudioProcessorEditor* AeolusTraits::createEditor (sk::SkProcessorBase& p)
+{
+    aeolusPalette();
+    return sk::rite::makeEditor<AeolusEditor> (static_cast<AeolusProcessor&> (p));
+}
+
+//==============================================================================
+static constexpr float kCardW = 520.0f, kCardH = 420.0f;
+
+AeolusStage::AeolusStage (AeolusProcessor& p) : Stage (p), typed (p) {}
+
+AeolusStage::Pt AeolusStage::pointAt (juce::Point<float> p) const
+{
+    Pt best; float bd = 12.0f;
+    for (int b = 0; b < kBands; ++b)
+        for (int gl = 0; gl < 2; ++gl)
+        {
+            const float x = stringX (b) + (gl ? 8.0f : -8.0f), y = yOf (param (gl ? galeParam (b) : calmParam (b)));
+            const float d = std::hypot (p.x - x, p.y - y);
+            if (d < bd) { bd = d; best.band = b; best.gale = gl != 0; }
+        }
+    return best;
+}
+
+void AeolusStage::stageMove (juce::Point<float> p)
+{
+    hover = pointAt (p);
+    if (hover.band >= 0)
+    {
+        const float g = param (paramOf (hover));
+        hoverText = juce::String (hover.gale ? "Gale " : "Calm ") + kBandNames[hover.band] + " Hz: " + (g >= 0 ? "+" : "") + juce::String (g, 1) + " dB";
+    }
+    else hoverText = {};
+}
+
+void AeolusStage::stageDown (juce::Point<float> p, const juce::MouseEvent& e)
+{
+    auto flip = [this] (int i, int n) { setParam (i, (float) ((juce::roundToInt (param (i)) + 1) % n)); };
+    if (followRect().contains (p)) { flip (pFollow, 2); return; }
+    if (processRect().contains (p)) { flip (pProcess, 3); return; }
+    if (matchRect().contains (p)) { setParam (pMatch, param (pMatch) > 0.5f ? 0.0f : 1.0f); return; }
+    active = pointAt (p); dragging = false;
+    if (active.band >= 0)
+    {
+        dragBegin (paramOf (active));
+        dragY0 = p.y; dragBoth = e.mods.isShiftDown(); dragging = true;
+        if (dragBoth)
+        {
+            Pt o = active; o.gale = ! o.gale;
+            otherStart = param (paramOf (o));
+            if (auto* pr = proc.state->getParameter (proc.info (paramOf (o)).id)) pr->beginChangeGesture();
+        }
+    }
+}
+
+void AeolusStage::stageDrag (juce::Point<float> p, const juce::MouseEvent&)
+{
+    if (! dragging) return;
+    const float delta = (dragY0 - p.y) / 5.0f;
+    dragSet (dragStartValue + delta);
+    if (dragBoth)
+    {
+        Pt o = active; o.gale = ! o.gale;
+        const auto& in = proc.info (paramOf (o));
+        if (auto* pr = proc.state->getParameter (in.id)) pr->setValueNotifyingHost (pr->convertTo0to1 (juce::jlimit (in.lo, in.hi, otherStart + delta)));
+    }
+}
+
+void AeolusStage::stageUp (juce::Point<float>, const juce::MouseEvent&)
+{
+    if (! dragging) return;
+    dragEnd(); dragging = false;
+    if (dragBoth) { Pt o = active; o.gale = ! o.gale; if (auto* pr = proc.state->getParameter (proc.info (paramOf (o)).id)) pr->endChangeGesture(); }
+}
+
+void AeolusStage::stageWheel (juce::Point<float> p, const juce::MouseWheelDetails& w)
+{
+    const Pt pt = pointAt (p);
+    if (pt.band < 0) return;
+    setParam (paramOf (pt), param (paramOf (pt)) + w.deltaY * 6.0f);
+}
+
+void AeolusStage::stageDouble (juce::Point<float> p)
+{
+    const Pt pt = pointAt (p);
+    if (pt.band >= 0) resetParam (paramOf (pt));
+}
+
+void AeolusStage::update (float dt)
+{
+    if (typed.copyView (view)) haveView = true;
+    if (! haveView) return;
+    morphSm += (view.morph - morphSm) * 0.25f;
+    for (int b = 0; b < kBands; ++b) { gainSm[(size_t) b] += (view.gain[(size_t) b] - gainSm[(size_t) b]) * 0.4f; bandSm[(size_t) b] += (view.bandMorph[(size_t) b] - bandSm[(size_t) b]) * 0.3f; }
+
+    // the wind: streaks that cross the strings left to right, more and faster the nearer Gale
+    const float lvl = juce::jlimit (0.0f, 1.0f, (view.levelDb + 70.0f) / 60.0f);
+    if (rnd() < 0.15f + 0.8f * morphSm * lvl)
+    {
+        auto& w = wind[(size_t) nextWind]; nextWind = (nextWind + 1) % (int) wind.size();
+        w.x = 58.0f; w.y = 74.0f + 220.0f * rnd(); w.vx = 90.0f + 260.0f * morphSm * (0.4f + rnd()); w.max = w.life = 0.8f + 1.4f * rnd();
+    }
+    for (auto& w : wind) if (w.life > 0.0f) { w.life -= dt; w.x += w.vx * dt; w.y += 6.0f * std::sin (w.x * 0.05f) * dt; }
+}
+
+void AeolusStage::draw (juce::Graphics& g)
+{
+    using namespace sk::rite;
+    if (! built)
+    {
+        built = true;
+        card = sk::card::makeCard ((int) kCardW, (int) kCardH, pal().bg, kGold);
+        harp = sk::card::stipple ((int) art::W, (int) art::H, art::makeDots());
+    }
+    const auto& P = pal();
+    const float t = (float) time;
+
+    g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
+    g.drawImageTransformed (harp, juce::AffineTransform::scale (0.5f));
+
+    // the wind
+    for (const auto& w : wind)
+    {
+        if (w.life <= 0.0f) continue;
+        const float u = w.life / w.max;
+        g.setColour (P.accent2.withAlpha (0.35f * std::min (1.0f, u * 2.0f) * (0.4f + morphSm)));
+        g.drawLine (w.x, w.y, w.x - 10.0f - 18.0f * morphSm, w.y, 0.9f);
+    }
+
+    // 0 dB
+    g.setColour (P.line.withAlpha (0.8f)); g.drawLine (art::stringX0 - 16.0f, yOf (0.0f), stringX (kBands - 1) + 16.0f, yOf (0.0f), 0.8f);
+    g.setColour (P.dim.withAlpha (0.7f)); g.setFont (mono (8.0f));
+    for (float db : { -12.0f, 12.0f }) g.drawText ((db > 0 ? "+" : "") + juce::String ((int) db), juce::Rectangle<float> (60.0f, yOf (db) - 6.0f, 18.0f, 11.0f), juce::Justification::centredRight, false);
+
+    // the strings
+    for (int b = 0; b < kBands; ++b)
+    {
+        const float x = stringX (b), top = art::topY (x), amp = 0.3f + 2.2f * (haveView ? bandSm[(size_t) b] * 0.6f + morphSm * 0.4f : 0.0f);
+        juce::Path s; s.startNewSubPath (x, top);
+        for (float y = top; y <= art::botY; y += 5.0f) s.lineTo (x + amp * std::sin (y * 0.09f + t * (5.0f + (float) b * 0.6f)) * std::sin (3.14159f * (y - top) / (art::botY - top)), y);
+        g.setColour (P.accent.withAlpha (0.32f + 0.35f * (haveView ? morphSm : 0.0f))); g.strokePath (s, juce::PathStrokeType (0.9f));
+    }
+
+    // the two curves, the points, and the gain being applied now
+    juce::Path calmP, galeP, nowP; bool first = true;
+    for (int b = 0; b < kBands; ++b)
+    {
+        const float xc = stringX (b) - 8.0f, xg = stringX (b) + 8.0f, x = stringX (b);
+        const float yc = yOf (param (calmParam (b))), yg = yOf (param (galeParam (b))), yn = yOf (haveView ? gainSm[(size_t) b] : 0.0f);
+        if (first) { calmP.startNewSubPath (xc, yc); galeP.startNewSubPath (xg, yg); nowP.startNewSubPath (x, yn); first = false; }
+        else { calmP.lineTo (xc, yc); galeP.lineTo (xg, yg); nowP.lineTo (x, yn); }
+    }
+    g.setColour (P.accent.withAlpha (0.65f)); g.strokePath (calmP, juce::PathStrokeType (1.2f, juce::PathStrokeType::curved));
+    g.setColour (kBright.withAlpha (0.65f)); g.strokePath (galeP, juce::PathStrokeType (1.2f, juce::PathStrokeType::curved));
+    g.setColour (P.accent2.withAlpha (0.9f)); g.strokePath (nowP, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved));
+    for (int b = 0; b < kBands; ++b)
+        for (int gl = 0; gl < 2; ++gl)
+        {
+            const float x = stringX (b) + (gl ? 8.0f : -8.0f), y = yOf (param (gl ? galeParam (b) : calmParam (b)));
+            const bool on = (hover.band == b && hover.gale == (gl != 0)) || (dragging && active.band == b && active.gale == (gl != 0));
+            if (on) glow (g, { x, y }, 12.0f, gl ? kBright : P.glow, 0.5f);
+            g.setColour (gl ? kBright : P.accent); g.fillEllipse (x - 4.2f, y - 4.2f, 8.4f, 8.4f);
+            g.setColour (P.bg); g.fillEllipse (x - 1.6f, y - 1.6f, 3.2f, 3.2f);
+        }
+    for (int b = 0; b < kBands; ++b)
+    {
+        const float x = stringX (b), yn = yOf (haveView ? gainSm[(size_t) b] : 0.0f);
+        glow (g, { x, yn }, 7.0f, P.glow, 0.5f); g.setColour (P.accent2); g.fillEllipse (x - 2.2f, yn - 2.2f, 4.4f, 4.4f);
+    }
+
+    // the band names, on the sound box
+    g.setFont (cinzel (8.5f).withExtraKerningFactor (0.1f));
+    for (int b = 0; b < kBands; ++b)
+    {
+        const juce::Rectangle<float> r (stringX (b) - 17.0f, art::botY + 5.0f, 34.0f, 13.0f);
+        g.setColour (P.bg.withAlpha (0.85f)); g.fillRoundedRectangle (r, 2.0f);
+        g.setColour (P.ink); g.drawText (kBandNames[b], r, juce::Justification::centred, false);
+    }
+
+    // the switches, and the wind meter
+    auto pill = [&] (juce::Rectangle<float> r, const juce::String& text, bool on)
+    {
+        g.setColour (P.bg.withAlpha (0.9f)); g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (on ? P.accent : kGold.withAlpha (0.55f)); g.drawRoundedRectangle (r, 3.0f, on ? 1.6f : 1.0f);
+        g.setColour (on ? P.ink : P.dim); g.setFont (cinzel (8.5f).withExtraKerningFactor (0.1f));
+        g.drawText (text.toUpperCase(), r, juce::Justification::centred, false);
+    };
+    pill (followRect(), juce::String ("Follow: ") + kFollowNames[juce::jlimit (0, 1, juce::roundToInt (param (pFollow)))], false);
+    pill (processRect(), juce::String ("Process: ") + kProcessNames[juce::jlimit (0, 2, juce::roundToInt (param (pProcess)))], false);
+    pill (matchRect(), "Match level", param (pMatch) > 0.5f);
+    {
+        const juce::Rectangle<float> r (404.0f, 24.0f, 84.0f, 8.0f);
+        g.setColour (P.line.withAlpha (0.8f)); g.fillRect (r);
+        g.setColour (P.accent.withAlpha (0.9f)); g.fillRect (r.getX(), r.getY(), r.getWidth() * (1.0f - morphSm), r.getHeight());
+        g.setColour (kBright.withAlpha (0.9f)); g.fillRect (r.getX() + r.getWidth() * (1.0f - morphSm), r.getY(), r.getWidth() * morphSm, r.getHeight());
+        g.setColour (P.dim); g.setFont (cinzel (7.5f).withExtraKerningFactor (0.15f));
+        g.drawText ("CALM", juce::Rectangle<float> (r.getX(), r.getBottom() + 1.0f, 40.0f, 10.0f), juce::Justification::centredLeft, false);
+        g.drawText ("GALE", juce::Rectangle<float> (r.getRight() - 40.0f, r.getBottom() + 1.0f, 40.0f, 10.0f), juce::Justification::centredRight, false);
+    }
+}
+
+//==============================================================================
+AeolusEditor::AeolusEditor (AeolusProcessor& p)
+    : Editor (p, { "Aeolus", kAbout, drawMark }), typed (p), stage (p)
+{
+    setStage (stage);
+
+    // the five dials along the bottom of the card
+    static const struct { int param; const char* label; float x; } dl[5] = {
+        { pCalmAt, "Calm Level", 78.0f }, { pGaleAt, "Gale Level", 169.0f }, { pGust, "Gust", 260.0f }, { pTilt, "Tilt", 351.0f }, { pWidth, "Width", 442.0f } };
+    for (auto& d : dl)
+    {
+        auto* n = node (d.param, d.label, 0.0f);
+        n->setBounds ((int) (20.0f + d.x - 42.0f), (int) (70.0f + 332.0f), 84, 84);
+    }
+
+    button ("RESET", [this] { flatten(); })->setTooltip ("Flatten both curves: every point back to 0 dB.");
+    button ("SWAP", [this] { swapCurves(); })->setTooltip ("Exchange the Calm and Gale curves.");
+
+    setting (pFollow, "Follow");
+    setting (pProcess, "Process");
+    setting (pMix, "Mix");
+    setting (pMatch, "Match level");
+    setting (pOutput, "Output");
+    setting (pCeiling, "Ceiling");
+    outputSettings();
+}
+
+void AeolusEditor::flatten()
+{
+    for (int i = 0; i < kBands * 2; ++i)
+        if (auto* prm = typed.state->getParameter (typed.info (i).id)) { prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->getDefaultValue()); prm->endChangeGesture(); }
+}
+
+void AeolusEditor::swapCurves()
+{
+    for (int b = 0; b < kBands; ++b)
+    {
+        auto* pc = typed.state->getParameter (typed.info (calmParam (b)).id);
+        auto* pg = typed.state->getParameter (typed.info (galeParam (b)).id);
+        if (pc == nullptr || pg == nullptr) continue;
+        const float c = pc->getValue(), gv = pg->getValue();
+        pc->beginChangeGesture(); pg->beginChangeGesture();
+        pc->setValueNotifyingHost (gv); pg->setValueNotifyingHost (c);
+        pc->endChangeGesture(); pg->endChangeGesture();
+    }
+}
+
+void AeolusEditor::status (juce::String& s)
+{
+    if (stage.hoverText.isNotEmpty()) { s = stage.hoverText; return; }
+    if (! stage.haveView) { s = "Drag the points: verdigris for when it is quiet, gold for when it is loud"; return; }
+    s = "Wind " + juce::String (juce::roundToInt (stage.view.morph * 100.0f)) + " % toward Gale   .   level " + juce::String (stage.view.levelDb, 0) + " dB";
+}

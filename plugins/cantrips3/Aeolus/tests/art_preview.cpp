@@ -1,12 +1,12 @@
 // Writes the stipple art as a PPM (for a quick look; convert with PIL).
-//   g++ -std=c++17 -O2 -I plugins/cantrips3/RingSong/Source plugins/cantrips3/RingSong/tests/art_preview.cpp -o art && ./art out.ppm
-#include "RingSongArt.h"
+//   g++ -std=c++17 -O2 -I plugins/cantrips3/Aeolus/Source plugins/cantrips3/Aeolus/tests/art_preview.cpp -o art && ./art out.ppm
+#include "AeolusArt.h"
 #include <cstdio>
 int main (int argc, char** argv)
 {
-    const int S = 3, w = (int) rsg::art::W * S, h = (int) rsg::art::H * S;
+    const int S = 2, w = (int) aeo::art::W * S, h = (int) aeo::art::H * S;
     std::vector<float> img ((size_t) w * h * 3, 0.0f);
-    const auto dots = rsg::art::makeDots();
+    const auto dots = aeo::art::makeDots();
     std::printf ("%zu dots\n", dots.size());
     for (const auto& d : dots)
     {

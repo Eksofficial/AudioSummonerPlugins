@@ -28,8 +28,12 @@ on:
         description: 'Bell of Silence'
         type: boolean
         default: false
-      forgefire:
-        description: 'Forge-fire'
+      temper:
+        description: 'Temper'
+        type: boolean
+        default: false
+      aeolus:
+        description: 'Aeolus'
         type: boolean
         default: false
       shroom:
@@ -90,11 +94,19 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  forgefire:
-    if: ${{ inputs.forgefire }}
+  temper:
+    if: ${{ inputs.temper }}
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: ForgeFire
+      plugin: Temper
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  aeolus:
+    if: ${{ inputs.aeolus }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Aeolus
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

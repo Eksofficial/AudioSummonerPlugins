@@ -1,12 +1,12 @@
 // Writes the stipple art as a PPM (for a quick look; convert with PIL).
-//   g++ -std=c++17 -O2 -I plugins/cantrips3/ForgeFire/Source plugins/cantrips3/ForgeFire/tests/art_preview.cpp -o art && ./art out.ppm
-#include "ForgeFireArt.h"
+//   g++ -std=c++17 -O2 -I plugins/cantrips3/Temper/Source plugins/cantrips3/Temper/tests/art_preview.cpp -o art && ./art out.ppm
+#include "TemperArt.h"
 #include <cstdio>
 int main (int argc, char** argv)
 {
-    const int S = 3, w = (int) ffr::art::W * S, h = (int) ffr::art::H * S;
+    const int S = 3, w = (int) tpr::art::W * S, h = (int) tpr::art::H * S;
     std::vector<float> img ((size_t) w * h * 3, 0.0f);
-    const auto dots = ffr::art::makeDots();
+    const auto dots = tpr::art::makeDots();
     std::printf ("%zu dots\n", dots.size());
     for (const auto& d : dots)
     {

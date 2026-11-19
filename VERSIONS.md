@@ -69,8 +69,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Leyline | 1.2.1 |
 | | | Hallmark | 1.1.0 |
 | | | BellOfSilence | 1.3.0 |
-| | | RingSong | 2.0.1 |
-| | | ForgeFire | 1.7.0 |
+| | | Aeolus | 1.0.0 |
+| | | Temper | 1.0.0 |
 | | | Shroom | 1.2.0 |
 | | | Visage | 1.1.0 |
 | | | Augur | 1.1.0 |
@@ -86,6 +86,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Temper 1.0.0 (a three-band transient shaper, replaces Forge-fire) and Aeolus 1.0.0 (a ten-band Calm/Gale frequency shaper, replaces Ring-song) (2026-11-19; engines tested offline on synthetic sounds, editors not compiled (no JUCE here), not built or heard)
+- Why: Forge-fire and Ring-song "sound very bad": both rebuilt the sound from an analysis (resonator banks, a noise vocoder) and had only ever been tested on synthetic hits. Both are now ordinary, proven DSP that keeps the real signal: **Forge-fire is gone and Temper takes its place** (`plugins/cantrips3/Temper`, folder moved with `git mv`, everything rewritten; the licence product `forgefire` is kept, so keys and bundles are unchanged); **Ring-song is out of `retired/` as Aeolus** (`plugins/cantrips3/Aeolus`, rewritten; licence product `ringsong` kept). Both free of Forge-fire's six slots, stems grid, effects and of Ring-song's vocoder. CMake, workflows (Build All, Cantrips III, Build Sets), descriptions, DAW tags, the manual tools and the bundle list are renamed.
+- **Temper** is a classic three-band transient shaper done properly: Low / Mid / High (LR4, adjustable crossovers), **Attack** and **Sustain** per band on a **differential envelope** (each band's envelope against a slow follower of itself, so a steady sound is D = 0 exactly and there is no threshold: a quiet hit and a loud one are shaped alike), Attack Time, Sustain Time, Floor, Level and Solo per band, **Delta Listen**, Stereo (Linked, Dual, Mid-Side), Match Level, Mix, and the **stem export** kept from Forge-fire (the shaped bands, or the Transient, Body and Sustain of the sound). 19 presets, 24 parameters.
+- **Aeolus** is a ten-band frequency shaper with **two curves, Calm and Gale**: the EQ morphs between them with how loud the sound is (Calm Level, Gale Level), Follow (the whole sound or each band), Gust (speed), Width, Tilt, Process (Both, Mid, Side), Match, Mix. Ordinary RBJ filters in series (no crossovers) with the filter gains solved so each band's response is the gain you set. 18 presets, 31 parameters. A harp: a Calm point and a Gale point on every string.
+- Both use Bell of Silence's card, are linked to Puppeteer (`kLink`), and have the same engine rules as Shroom (flat is the input exactly).
+- Offline (`plugins/cantrips3/Temper/tests/t_tpr.cpp`, `Aeolus/tests/t_aeo.cpp`; synthetic bursts, sines, noise): see each plugin's section in `docs/CANTRIPS.md`. This cannot show how either sounds on real drums, foley, voices or a mix: audition both and send notes.
 
 ### Cantrips II and III, Loot and Matterize join Puppeteer (2026-11-19; engines unchanged, the JUCE side compiled only by CI; not seen)
 - Linked (Traits `kLink`): Changeling 1.9.0, Congregation 1.9.0, Corruption 1.8.0, Grindstone 1.9.0, Ono 1.8.0, Ouroboros 1.10.0, Penrose 1.7.0, Tongues 1.8.0, Wayfarer 1.6.0, BellOfSilence 1.3.0, ForgeFire 1.7.0, Plate 1.7.0, Quarrel 1.9.0, Shroom 1.2.0, Undercroft 1.8.0, Visage 1.1.0, Loot 2.1.0. Their Rite dials show the offset as a ring. Bus layout stays 3: nothing else needs rebuilding.

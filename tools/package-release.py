@@ -14,7 +14,7 @@ BUNDLES = {
  'Voice': ['Aether', 'Exorcist', 'Masquerade', 'Leyline', 'Changeling'],
  'Space': ['Hollow', 'Masonry', 'Pan71', 'Farcall', 'Revenant'],
  'Creatures': ['Beastiary', 'Lich', 'Leviathan', 'Reaver'],
- 'SoundDesign': ['ForgeFire', 'Grindstone', 'Slumber', 'Vessel', 'Sieve', 'Conflux'],
+ 'SoundDesign': ['Temper', 'Grindstone', 'Slumber', 'Vessel', 'Sieve', 'Conflux'],
  'GameAudioExtras': ['Coven', 'Castbound', 'Liturgy', 'Loot', 'GoblinGate', 'Mimic', 'SirLongbody', 'Undercroft'],
 }
 import os, sys, re, json, glob, zipfile
