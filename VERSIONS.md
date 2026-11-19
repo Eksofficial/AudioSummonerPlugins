@@ -27,8 +27,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.4.0 | Gauntlet | 1.13.1 |
 | Upmix71 | 1.6.0 | Castbound | 1.12.1 |
-| Matterize | 1.4.0 | Leviathan | 1.11.0 |
-| Warband | 1.7.0 | Loot | 2.0.0 |
+| Matterize | 1.5.0 | Leviathan | 1.11.0 |
+| Warband | 1.7.0 | Loot | 2.1.0 |
 | Beastiary | 1.13.1 | Lich | 1.17.1 |
 | Siegecraft | 2.1.2 | | |
 | Haunt | 1.4.1 | Portal | 1.14.1 |
@@ -40,21 +40,21 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.8.1 |
-| Legion | 3.1.2 | Corruption | 1.7.0 |
-| Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.11.1 | Ono | 1.7.1 |
-| Harbinger | 1.16.1 | Grindstone | 1.8.1 |
-| | | Tongues | 1.7.1 |
-| | | Ouroboros | 1.9.1 |
+| Legion | 3.1.2 | Corruption | 1.8.0 |
+| Inferno | 1.6.0 | Congregation | 1.9.0 |
+| Liturgy | 1.11.1 | Ono | 1.8.0 |
+| Harbinger | 1.16.1 | Grindstone | 1.9.0 |
+| | | Tongues | 1.8.0 |
+| | | Ouroboros | 1.10.0 |
 | | | Farcall | 2.7.1 |
-| | | Penrose | 1.6.1 |
-| | | Changeling | 1.8.1 |
-| | | Wayfarer | 1.5.0 |
+| | | Penrose | 1.7.0 |
+| | | Changeling | 1.9.0 |
+| | | Wayfarer | 1.6.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.8.0 |
-| | | Plate | 1.6.0 |
-| | | Undercroft | 1.7.1 |
+| | | Quarrel | 1.9.0 |
+| | | Plate | 1.7.0 |
+| | | Undercroft | 1.8.0 |
 | | | Conflux | 1.17.0 |
 | | | Vessel | 1.12.1 |
 | | | Exorcist | 1.4.1 |
@@ -68,11 +68,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Canopy | 1.2.0 |
 | | | Leyline | 1.2.1 |
 | | | Hallmark | 1.1.0 |
-| | | BellOfSilence | 1.2.0 |
+| | | BellOfSilence | 1.3.0 |
 | | | RingSong | 2.0.1 |
-| | | ForgeFire | 1.6.0 |
-| | | Shroom | 1.1.0 |
-| | | Visage | 1.0.0 |
+| | | ForgeFire | 1.7.0 |
+| | | Shroom | 1.2.0 |
+| | | Visage | 1.1.0 |
 | | | Augur | 1.1.0 |
 | | | Puppeteer | 1.4.1 |
 | | | Whorl | 1.1.1 |
@@ -86,6 +86,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Cantrips II and III, Loot and Matterize join Puppeteer (2026-11-19; engines unchanged, the JUCE side compiled only by CI; not seen)
+- Linked (Traits `kLink`): Changeling 1.9.0, Congregation 1.9.0, Corruption 1.8.0, Grindstone 1.9.0, Ono 1.8.0, Ouroboros 1.10.0, Penrose 1.7.0, Tongues 1.8.0, Wayfarer 1.6.0, BellOfSilence 1.3.0, ForgeFire 1.7.0, Plate 1.7.0, Quarrel 1.9.0, Shroom 1.2.0, Undercroft 1.8.0, Visage 1.1.0, Loot 2.1.0. Their Rite dials show the offset as a ring. Bus layout stays 3: nothing else needs rebuilding.
+- **Matterize 1.5.0** (own code, not the kit): linked by hand. A `sk::link::LinkSide` in the processor (saved link id, track name, LINK touch); `processLinked` reads the threads once a block and, while one moves it, runs `processInner` in 32-sample pieces with the host values plus Puppeteer's offsets (all 25 parameters; host automation untouched); it publishes its input and output levels for Listen. Its knobs show no ring yet. Sound unchanged without Puppeteer.
 
 ### The rest of `alternative` joins Puppeteer: Augur, Canopy, Conflux, Leviathan, Revenant linked; bus layout 3 (2026-11-19; engines unchanged, JUCE side compiled only by CI; not seen)
 - Linked (Traits `kLink`): Augur 1.1.0, Canopy 1.2.0, Conflux 1.17.0, Leviathan 1.11.0, Revenant 1.6.0. Every kit plugin in `alternative` is now linked (Puppeteer itself is not: it does not modulate itself).

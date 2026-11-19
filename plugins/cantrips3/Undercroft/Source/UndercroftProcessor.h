@@ -10,6 +10,7 @@ struct UndercroftTraits
     static constexpr int kNumParams = ucr::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::undercroft;
     static constexpr bool hasMemory = false;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = ucr::pCeiling;
     static const sk::ParamInfo* params() { return ucr::kParams; }
     static const std::vector<sk::Preset>& presets() { return ucr::presets(); }

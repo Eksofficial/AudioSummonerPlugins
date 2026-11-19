@@ -9,6 +9,7 @@ struct PlateTraits
     using View = plt::Dsp::View;
     static constexpr int kNumParams = plt::kNumParams;
     static constexpr bool hasMemory = true;   // your own sounds (contacts, rustle, creaks)
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = plt::pCeiling;
     static const sk::ParamInfo* params() { return plt::kParams; }
     static const std::vector<sk::Preset>& presets() { return plt::presets(); }

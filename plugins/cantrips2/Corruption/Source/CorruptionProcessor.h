@@ -9,6 +9,7 @@ struct CorruptionTraits
     using View = cor::Dsp::View;
     static constexpr int kNumParams = cor::kNumParams;
     static constexpr bool hasMemory = true;   // your sound is saved with the session
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = cor::pCeiling;
     static constexpr int kKeepParam = cor::pDelta;   // presets leave Delta Solo alone
     static const sk::ParamInfo* params() { return cor::kParams; }

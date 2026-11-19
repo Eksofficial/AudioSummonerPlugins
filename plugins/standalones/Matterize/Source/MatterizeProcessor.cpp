@@ -38,6 +38,8 @@ MatterizeAudioProcessor::MatterizeAudioProcessor()
         raw[(size_t) i] = apvts.getRawParameterValue (mz::kParams[i].id);
 
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("bypass"));
+    static const char* noSignals[1] = { nullptr };
+    link = std::make_unique<sk::link::LinkSide> (*this, apvts, "Matterize", linkParams(), mz::kNumParams, noSignals, 0);
     deltaParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("delta"));
 
     for (auto& g : bandGain)
@@ -106,6 +108,14 @@ void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, ju
     float v[mz::kNumParams];
     for (int i = 0; i < mz::kNumParams; ++i)
         v[i] = raw[(size_t) i]->load();
+    if (linkActive && link != nullptr)
+    {
+        // Summoner Link: the engine gets the host's values plus Puppeteer's offsets (processLinked cuts the block in 32s)
+        float vm[mz::kNumParams];
+        link->target.modulate (v, vm, linkPos);
+        for (int i = 0; i < mz::kNumParams; ++i) v[i] = vm[i];
+        linkPos += n;
+    }
 
     core.setParams (v);
     output.setParams (v);
@@ -173,6 +183,66 @@ void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, ju
     bandGain[3].store ((float) output.minGain);
     core.resetMeters();
     output.minGain = 1.0;
+}
+
+const sk::ParamInfo* MatterizeAudioProcessor::linkParams()
+{
+    static sk::ParamInfo t[mz::kNumParams];
+    static bool done = false;
+    if (! done)
+    {
+        for (int i = 0; i < mz::kNumParams; ++i)
+        {
+            const auto& p = mz::kParams[i];
+            t[i] = sk::cont (p.id, p.name, p.lo, p.hi, 0.01f, p.def, p.decimals, p.unit, p.centre > p.lo && p.centre < p.hi ? p.centre : 0.0f);
+        }
+        done = true;
+    }
+    return t;
+}
+
+void MatterizeAudioProcessor::processLinked (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    const int n = buffer.getNumSamples();
+    linkActive = false;
+    if (link != nullptr && n > 0)
+    {
+        bool playing = false; double bpm = 120.0, ppq = 0.0;
+        if (auto* ph = getPlayHead())
+            if (const auto pos = ph->getPosition())
+            {
+                playing = pos->getIsPlaying();
+                if (const auto b = pos->getBpm()) bpm = *b;
+                if (const auto q = pos->getPpqPosition()) ppq = *q;
+            }
+        linkActive = link->target.beginBlock (getSampleRate(), playing, bpm, ppq);
+    }
+    const float inPk = n > 0 ? buffer.getMagnitude (0, n) : 0.0f;
+    if (! linkActive)
+        processInner (buffer, midi);
+    else
+    {
+        // new values every 32 samples while a thread moves it
+        linkPos = 0;
+        const int numCh = buffer.getNumChannels();
+        for (int done = 0; done < n; )
+        {
+            const int len = juce::jmin (sk::link::kSub, n - done);
+            juce::AudioBuffer<float> part (buffer.getArrayOfWritePointers(), numCh, done, len);
+            juce::MidiBuffer none;
+            processInner (part, none);
+            done += len;
+        }
+        link->target.endBlock (n);
+    }
+    if (link != nullptr && n > 0)
+    {
+        const float fall = (float) n / (float) juce::jmax (1.0, getSampleRate());
+        auto lvl = [] (float pk) { return juce::jlimit (0.0f, 1.0f, (juce::Decibels::gainToDecibels (pk, -100.0f) + 60.0f) / 60.0f); };
+        linkLvlIn = juce::jmax (lvl (inPk), linkLvlIn - fall);
+        linkLvlOut = juce::jmax (lvl (buffer.getMagnitude (0, n)), linkLvlOut - fall);
+        link->target.publish (linkLvlIn, linkLvlOut, nullptr);
+    }
 }
 
 void MatterizeAudioProcessor::copyRecent (bool output, float* dest, int count) const

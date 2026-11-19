@@ -9,7 +9,7 @@ Put Puppeteer on any track. Every linked kit plugin in the project (on any track
 of the parameter's range) and, for LFOs and steps, a phase offset of its own. Many threads can come from one
 source, so one LFO or macro moves several plugins at once. Puppeteer's own audio passes through untouched.
 
-Linked now (Traits `kLink = true`): **Slumber**, **Aether**, and every plugin whose window carries a Book (2026-11-19): Coven, Exorcist, Herald, Masquerade, Vessel, Whorl, Beastiary, Siegecraft, Castbound, Gauntlet, Lich, Portal, Legion, Harbinger, Liturgy, Farcall, Reaver, Conjure; and (2026-11-19) the rest of `alternative`: Augur, Canopy, Conflux, Leviathan, Revenant. Up to 384 parameters per plugin (bus layout 3; Conflux has 354). Adding a plugin is one line in its Traits
+Linked now (Traits `kLink = true`): **Slumber**, **Aether**, and every plugin whose window carries a Book (2026-11-19): Coven, Exorcist, Herald, Masquerade, Vessel, Whorl, Beastiary, Siegecraft, Castbound, Gauntlet, Lich, Portal, Legion, Harbinger, Liturgy, Farcall, Reaver, Conjure; and (2026-11-19) the rest of `alternative`: Augur, Canopy, Conflux, Leviathan, Revenant; then Cantrips II and III (Changeling, Congregation, Corruption, Grindstone, ONO, Ouroboros, Penrose, Tongues, Wayfarer, Bell of Silence, Forge-fire, Plate, Quarrel, Shroom, Undercroft, Visage), Loot, and Matterize (own code, linked by hand in its processor; no knob ring yet). Up to 384 parameters per plugin (bus layout 3; Conflux has 354). Adding a plugin is one line in its Traits
 (plus, optionally, two signals in its Dsp).
 
 ## Sources
