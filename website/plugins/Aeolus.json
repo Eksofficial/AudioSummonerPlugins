@@ -1,0 +1,165 @@
+{
+ "name": "Aeolus",
+ "tagline": "A ten-band frequency shaper with two curves, Calm and Gale",
+ "stats": [
+  [
+   "18",
+   "presets"
+  ],
+  [
+   "11",
+   "controls"
+  ],
+  [
+   "1.0.0",
+   "current version"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Aeolus 1.0.0",
+ "cover": {
+  "motif": "hollow",
+  "seed": 18
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Aeolus is a ten-band frequency shaper that changes its curve with how loud the sound is. Like a wind harp, it sounds different in a breeze and in a gale.",
+    "You draw two curves: a Calm curve (the gain at each frequency when the sound is quiet) and a Gale curve (when it is loud). Each string on the harp is a band (80 Hz to 12 kHz); drag its verdigris point for Calm and its gold point for Gale. Between Calm Level and Gale Level (the two dials on the left) the EQ morphs smoothly from one curve to the other, so a quiet passage and a loud one get different tone from the same plugin: a loudness contour, a mix that opens up when it swells, a harshness that is only tamed when it is loud.",
+    "Follow: Whole sound lets one loudness decide the morph for every band; Each band lets every band follow its own level (a loud bass can leave the highs on their Calm curve). Gust is how fast the curve follows: short is a dynamic EQ, long is a slow tilt that follows the passage. Width is how wide each bell is, Tilt adds a slope to both curves. Process picks both channels, only the middle or only the sides. Match keeps the output as loud as the input; Mix is parallel. Shift-drag a point to move its string's Calm and Gale together; double-click a point to reset it; the wheel nudges the point under the pointer. SWAP exchanges the two curves.",
+    "The response at each string's frequency is the gain you see, to a fraction of a dB (the two end strings are shelves). The filters are ordinary EQ bells in series, so there is no crossover and no phase smear, and with every point flat the sound passes untouched. On the card: the cream ribbon is the gain being applied now, and the wind blowing across the strings is the morph, stronger the closer the sound is to Gale."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Aeolus.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Loudness Contour**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Calm Level",
+      "-80–-30 dB",
+      ""
+     ],
+     [
+      "Gale Level",
+      "-40–0 dB",
+      ""
+     ],
+     [
+      "Follow",
+      "Whole sound / Each band",
+      ""
+     ],
+     [
+      "Gust",
+      "10–4000 ms",
+      ""
+     ],
+     [
+      "Width",
+      "50–200 %",
+      ""
+     ],
+     [
+      "Tilt",
+      "-6–6 dB/oct",
+      ""
+     ],
+     [
+      "Process",
+      "Both / Mid / Side",
+      ""
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Match Level",
+      "on / off",
+      ""
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      ""
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**18 presets** ship with Aeolus 1.0.0."
+   ],
+   "bullets": [
+    "Aeolus",
+    "Loudness Contour",
+    "Open When Loud",
+    "Tame the Shout",
+    "Warm When Soft",
+    "Bass Opens Up",
+    "Vocal Rider",
+    "Drum Bus Breathes",
+    "Telephone When Quiet",
+    "Mix Bus Gentle",
+    "Mid Scoop on Peaks",
+    "Air on Whisper",
+    "Dark Quiet Bright Loud",
+    "Thin When Loud",
+    "Dialogue Presence",
+    "Smooth Peaks",
+    "Loud Gets Boom",
+    "Side Opens Up"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.0.0."
+  }
+ ],
+ "readme": {
+  "intro": "A ten-band frequency shaper with two curves, Calm and Gale: the EQ morphs between them with how loud the sound is, so a quiet passage and a loud one get different tone",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Loudness Contour.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
+   "Version 1.0.0."
+  ]
+ }
+}

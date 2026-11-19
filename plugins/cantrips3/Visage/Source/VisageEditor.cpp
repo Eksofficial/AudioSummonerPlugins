@@ -8,7 +8,7 @@ using sk::rite::kTwoPi;
 
 namespace
 {
-    // Ring-song's palette: an old black card, cream text, verdigris for what is live, worn gold for the border
+    // The palette: an old black card, cream text, verdigris for what is live, worn gold for the border
     const juce::Colour kGold (0xffb9a56b);
 
     void visagePalette()

@@ -115,7 +115,7 @@ namespace sk::rite
         }
 
         float lit = 0.0f;   // 0..1: set by the plugin to make the dial glow with what the stage is doing
-        // opt-in (Forge-fire): a dial whose meaning changes with another setting. labelFn gives the name now,
+        // opt-in: a dial whose meaning changes with another setting. labelFn gives the name now,
         // valueFn the text for a value (set both before the dial is shown; null = the parameter's own name and format)
         std::function<juce::String()> labelFn;
         std::function<juce::String (double)> valueFn;
