@@ -3,9 +3,10 @@
 // Liturgy's "Acolyte" window: the Figma Make design, drawn natively with JUCE (no web view, no React).
 // Design size 1320 x 720 (the export's own pixel sizes); the window scales it smoothly, like the Rites.
 //
-// Step 1 (this file): the whole layout is drawn, and ONE control is live: the large AWAKENING knob
-// (ltg::pAwakening, through a SliderParameterAttachment, so automation, undo and presets work as before).
-// Every other control is drawn only; it is listed in "what is still static" in VERSIONS.md.
+// Every control is wired (1.10.0): the seven knobs (SliderParameterAttachment, so automation, undo and presets work as
+// before), the preset bar (arrows step, the name opens the list), BOUND / DORMANT (the bypass parameter), CAST ANEW
+// (proc.reroll()) and the gear, whose panel holds every parameter the window does not show. The three rows are level
+// indicators only (Vocoder, Cant, Rite Choir are set in the gear panel).
 // 1.9.1: the three rows are level indicators; the waveform and the ACTIVITY meter follow the plugin's OUTPUT level.
 //
 // Animations are timers on the message thread (30 Hz) and read the clock, so their durations are the CSS ones:
@@ -433,19 +434,294 @@ namespace ltg::acolyte
     };
 
     //==========================================================================
+    // A small flat button in the export's style (CAST ANEW): gold text, a hairline border, brighter on hover.
+    class FlatButton : public juce::Button
+    {
+    public:
+        FlatButton (const juce::String& t, juce::String tip) : juce::Button (t), text (t) { setTooltip (tip); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto b = getLocalBounds().toFloat();
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff191710), 0.0f, 0.0f, juce::Colour (0xff0d0d0a), 0.0f, b.getBottom(), false));
+            g.fillRect (b);
+            g.setColour (over || down ? juce::Colour (0xff806637) : juce::Colour (0xff4a3d26)); g.drawRect (b, 1.0f);
+            g.setColour (over || down ? juce::Colour (0xffe0c47c) : juce::Colour (0xffa58f5f)); g.setFont (cinzel (8.0f, 0.15f));
+            g.drawText (text, b, juce::Justification::centred, false);
+        }
+    private:
+        juce::String text;
+    };
+
+    // The gear in the top bar: it opens the panel with every control the window does not show.
+    class GearButton : public juce::Button
+    {
+    public:
+        GearButton() : juce::Button ("More")
+        {
+            setTooltip ("Every other control: Root, Octave, Scale, the three voices, the chant stack, the cant, the metal, the glitch, "
+                        "the room, Output, Ceiling, Shift, Formant, Delta Solo, headphones, LFE send and Lock Randomness.");
+            setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        }
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto c = getLocalBounds().toFloat().getCentre();
+            juce::Path p;
+            const int teeth = 8;
+            for (int k = 0; k < teeth; ++k)
+            {
+                const float w = 2.0f * kPi / (float) teeth, a = (float) k * w;
+                const auto q = { polar (c, 7.0f, a), polar (c, 10.0f, a + 0.15f * w), polar (c, 10.0f, a + 0.5f * w), polar (c, 7.0f, a + 0.65f * w) };
+                bool first = true;
+                for (auto pt : q) { if (k == 0 && first) p.startNewSubPath (pt); else p.lineTo (pt); first = false; }
+            }
+            p.closeSubPath();
+            g.setColour (over || down ? juce::Colour (0xffefd584) : juce::Colour (0xff7b6946));
+            g.strokePath (p, juce::PathStrokeType (1.2f));
+            g.drawEllipse (c.x - 3.0f, c.y - 3.0f, 6.0f, 6.0f, 1.2f);
+        }
+    };
+
+    // The gear's panel: every parameter that has no control in the window, in two columns, with the kit's own rows.
+    class GearPanel : public juce::Component
+    {
+    public:
+        explicit GearPanel (sk::SkProcessorBase& p)
+        {
+            struct Item { int kind; int param; const char* label; };   // kind 0 = heading, 1 = slider / choice row, 2 = switch
+            const std::vector<Item> left =
+            {
+                { 0, 0, "THE NOTE" },      { 1, pRoot, "" }, { 1, pOctave, "" }, { 1, pScale, "" }, { 1, pVoice, "Voice Type" },
+                { 0, 0, "YOUR VOICE" },    { 1, pShift, "" }, { 1, pFormant, "" },
+                { 0, 0, "THE VOICES" },    { 1, pVocoder, "" }, { 1, pCant, "" }, { 1, pChoir, "Rite Choir" },
+                { 0, 0, "THE CHANT" },     { 1, pCarrier, "" }, { 1, pDetune, "" }, { 1, pUnison, "" },
+                { 0, 0, "THE CANT" },      { 1, pCadence, "" }, { 1, pGate, "" },
+            };
+            const std::vector<Item> right =
+            {
+                { 0, 0, "THE METAL" },     { 1, pDepth, "" }, { 1, pMetal, "" }, { 1, pCrush, "" }, { 1, pMight, "" },
+                { 0, 0, "THE GLITCH" },    { 1, pGlitch, "" }, { 1, pGlitchRate, "Rate" }, { 1, pGlitchChance, "Chance" }, { 1, pGlitchSync, "Rate Sync" },
+                { 0, 0, "THE VAULT" },     { 1, pRoom, "" }, { 1, pOutput, "" }, { 1, pCeiling, "" },
+                { 0, 0, "OUTPUT" },        { 2, pDelta, "Delta Solo" }, { 2, p.headphonesParam(), "Headphones (Binaural)" },
+                                           { 1, p.lfeParam(), "LFE Send" }, { 2, p.lockParam(), "Lock Randomness (repeatable)" },
+            };
+            int hMax = 0;
+            auto build = [&] (const std::vector<Item>& items, int x)
+            {
+                int y = 12;
+                for (const auto& it : items)
+                {
+                    if (it.kind == 0) { y += 4; headings.push_back ({ juce::String (it.label), x, y }); y += 20; continue; }
+                    std::unique_ptr<juce::Component> c;
+                    if (it.kind == 2) c = std::make_unique<sk::ui::ToggleRow> (p, it.param, it.label);
+                    else
+                    {
+                        auto r = std::make_unique<sk::ui::Row> (p, it.param, it.label);
+                        if (it.param == p.lfeParam()) lfe = r.get();
+                        c = std::move (r);
+                    }
+                    c->setBounds (x, y, kColW, 22);
+                    addAndMakeVisible (*c);
+                    if (it.param == p.headphonesParam()) headphones = c.get();
+                    rows.push_back (std::move (c));
+                    y += 26;
+                }
+                hMax = juce::jmax (hMax, y);
+            };
+            build (left, 14);
+            build (right, 14 + kColW + 16);
+            setSize (14 + kColW * 2 + 16 + 14, hMax + 10);
+            procRef = &p;
+            update();
+            sk::motion::decorateSliders (*this);
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (skc::panel);
+            g.setColour (skc::brass);
+            g.setFont ((grimoire::on() ? grimoire::display (12.0f) : skc::title (10.0f)).withExtraKerningFactor (0.15f));
+            for (const auto& h : headings)
+                g.drawText (h.text, h.x, h.y, kColW, 16, juce::Justification::centredLeft, false);
+        }
+
+        // LFE send and headphones only matter for stereo / surround output (as in the old drawer)
+        void update()
+        {
+            if (procRef == nullptr || lfe == nullptr || headphones == nullptr) return;
+            const bool surround = procRef->getOutputMode() >= 2;
+            static_cast<sk::ui::Row*> (lfe)->setDimmed (! surround, "5.1 / 7.1 only");
+            headphones->setAlpha (surround ? 0.4f : 1.0f);
+            headphones->setInterceptsMouseClicks (! surround, ! surround);
+        }
+
+    private:
+        static constexpr int kColW = 280;
+        struct Heading { juce::String text; int x, y; };
+        std::vector<Heading> headings;
+        std::vector<std::unique_ptr<juce::Component>> rows;
+        juce::Component* lfe = nullptr;
+        juce::Component* headphones = nullptr;
+        sk::SkProcessorBase* procRef = nullptr;
+    };
+
+    // The preset section: the eyebrow, the two arrows and the name between two hairlines.
+    // Arrows step through the presets (factory first, then yours); the name opens the full list.
+    class PresetBar : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit PresetBar (sk::SkProcessorBase& p) : proc (p) { setMouseCursor (juce::MouseCursor::PointingHandCursor); startTimerHz (10); }
+        ~PresetBar() override { stopTimer(); }
+
+        void paint (juce::Graphics& g) override
+        {
+            const float W = (float) getWidth();
+            g.setColour (col::muted); g.setFont (cinzel (8.0f, 0.21f));
+            g.drawText ("INCANTATION", 0, 0, (int) W, 12, juce::Justification::centred, false);
+            g.setColour (juce::Colour (0xff3b3323)); g.fillRect (0.0f, 17.0f, W, 1.0f); g.fillRect (0.0f, 51.0f, W, 1.0f);
+            g.setColour (juce::Colour (0xff826230).withAlpha (0.08f)); g.fillRect (28.0f, 18.0f, W - 56.0f, 33.0f);
+            const auto hot = juce::Colour (0xffefd584), dim = juce::Colour (0xff7b6946);
+            g.setFont (cinzel (21.0f));
+            g.setColour (hover == 1 ? hot : dim); g.drawText (juce::String::charToString (0x2039), 0, 17, 28, 35, juce::Justification::centred, false);
+            g.setColour (hover == 3 ? hot : dim); g.drawText (juce::String::charToString (0x203a), (int) W - 28, 17, 28, 35, juce::Justification::centred, false);
+            const int idx = juce::jmax (0, proc.getPresetIndex());
+            g.setColour (juce::Colour (0xff685a3e)); g.setFont (sans (9.0f));
+            g.drawText (juce::String (idx + 1).paddedLeft ('0', 2), 36, 17, 60, 35, juce::Justification::centredLeft, false);
+            g.setColour (hover == 2 ? hot : juce::Colour (0xffd4c294)); g.setFont (cinzel (13.0f, 0.07f));
+            const auto name = proc.getPresetIndex() < 0 ? juce::String ("Custom") : proc.presetName (idx);
+            g.drawText (name + (proc.presetIsEdited() ? " *" : ""), 28, 17, (int) W - 56, 35, juce::Justification::centred, false);
+        }
+
+        void mouseMove (const juce::MouseEvent& e) override { setHover (zone (e.position)); }
+        void mouseExit (const juce::MouseEvent&) override { setHover (0); }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            if (! getLocalBounds().contains (e.getPosition())) return;
+            const int n = proc.numPresets(), z = zone (e.position);
+            if (n <= 0) return;
+            const int cur = juce::jmax (0, proc.getPresetIndex());
+            if (z == 1) proc.applyPreset ((cur + n - 1) % n);
+            else if (z == 3) proc.applyPreset ((cur + 1) % n);
+            else if (z == 2) openMenu();
+            repaint();
+        }
+
+    private:
+        int zone (juce::Point<float> p) const { return p.y < 17.0f ? 0 : (p.x < 28.0f ? 1 : (p.x > (float) getWidth() - 28.0f ? 3 : 2)); }
+        void setHover (int z) { if (z != hover) { hover = z; repaint(); } }
+        void timerCallback() override { const int i = proc.getPresetIndex(); const bool ed = proc.presetIsEdited(); if (i != lastIdx || ed != lastEdited) { lastIdx = i; lastEdited = ed; repaint(); } }
+
+        void openMenu()
+        {
+            juce::PopupMenu m;
+            const int nf = proc.numFactoryPresets(), cur = proc.getPresetIndex();
+            for (int i = 0; i < proc.numPresets(); ++i)
+            {
+                if (i == nf && i < proc.numPresets()) m.addSeparator();
+                m.addItem (i + 1, proc.presetName (i), true, i == cur);
+            }
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()),
+                             [this] (int r) { if (r > 0) { proc.applyPreset (r - 1); repaint(); } });
+        }
+
+        sk::SkProcessorBase& proc;
+        int hover = 0, lastIdx = -2;
+        bool lastEdited = false;
+    };
+
+    // BOUND / DORMANT: the plugin's bypass (on = not bypassed), through a ParameterAttachment so host automation of
+    // Bypass moves it too. `onChange (bound)` lets the window dim itself.
+    class PowerButton : public juce::Component
+    {
+    public:
+        explicit PowerButton (sk::SkProcessorBase& p)
+        {
+            setMouseCursor (juce::MouseCursor::PointingHandCursor);
+            setTooltip ("Bypass. BOUND is the effect on; DORMANT passes your voice through untouched.");
+            if (auto* prm = p.state->getParameter ("bypass"))
+            {
+                attachment = std::make_unique<juce::ParameterAttachment> (*prm, [this] (float v) { bound = v < 0.5f; repaint(); if (onChange) onChange (bound); }, nullptr);
+                attachment->sendInitialUpdate();
+            }
+        }
+        std::function<void (bool)> onChange;
+        bool isBound() const { return bound; }
+
+        void paint (juce::Graphics& g) override
+        {
+            const juce::Point<float> c (16.0f, (float) getHeight() * 0.5f);
+            if (bound) glowDot (g, c, 14.0f, juce::Colour (0xffd89336), 0.35f);
+            g.setColour (juce::Colour (0xff14130f)); g.fillEllipse (c.x - 9.0f, c.y - 9.0f, 18.0f, 18.0f);
+            g.setColour (bound ? juce::Colour (0xff5e4b27) : juce::Colour (0xff332d20)); g.drawEllipse (c.x - 9.5f, c.y - 9.5f, 19.0f, 19.0f, 1.0f);
+            g.setColour (bound ? juce::Colour (0xffe3b356) : juce::Colour (0xff342f25)); g.fillEllipse (c.x - 4.5f, c.y - 4.5f, 9.0f, 9.0f);
+            g.setColour (bound ? juce::Colour (0xffa69261) : juce::Colour (0xff655b48)); g.setFont (cinzel (8.0f, 0.15f));
+            g.drawText (bound ? "BOUND" : "DORMANT", 34, 0, 80, getHeight(), juce::Justification::centredLeft, false);
+        }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            if (attachment != nullptr && getLocalBounds().contains (e.getPosition()))
+                attachment->setValueAsCompleteGesture (bound ? 1.0f : 0.0f);   // bound -> bypassed, and back
+        }
+
+    private:
+        bool bound = true;
+        std::unique_ptr<juce::ParameterAttachment> attachment;
+    };
+
+    // Over the body and the footer: when the plugin is bypassed everything there fades back (the export: saturate .25,
+    // brightness .52, 0.5 s). A flat dark veil stands in for the filter. It takes no clicks.
+    class Veil : public juce::Component, private juce::Timer
+    {
+    public:
+        Veil() { setInterceptsMouseClicks (false, false); }
+        void setAsleep (bool a) { target = a ? 0.52f : 0.0f; startTimerHz (30); }
+        void paint (juce::Graphics& g) override { if (alpha > 0.002f) { g.setColour (juce::Colour (0xff0b0b09).withAlpha (alpha)); g.fillAll(); } }
+    private:
+        void timerCallback() override
+        {
+            const float step = 0.52f / 15.0f;   // 0.5 s at 30 Hz
+            alpha = alpha < target ? juce::jmin (target, alpha + step) : juce::jmax (target, alpha - step);
+            repaint();
+            if (alpha == target) stopTimer();
+        }
+        float alpha = 0.0f, target = 0.0f;
+    };
+
+    // OUTPUT in the footer: the Output setting (changes from the gear panel or automation show at once).
+    class OutputBox : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit OutputBox (sk::SkProcessorBase& p) : proc (p) { setInterceptsMouseClicks (false, false); startTimerHz (10); }
+        ~OutputBox() override { stopTimer(); }
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (juce::Colour (0xff332c20)); g.fillRect (0.0f, 26.0f, 1.0f, 34.0f);
+            g.setColour (col::muted); g.setFont (cinzel (8.0f, 0.21f));
+            g.drawText ("OUTPUT", 24, 27, 100, 11, juce::Justification::centredLeft, false);
+            g.setColour (juce::Colour (0xffaf9e79)); g.setFont (cinzel (14.0f));
+            g.drawText (skc::formatValue (proc.info (pOutput), proc.getParam (pOutput)), 24, 42, 130, 18, juce::Justification::centredLeft, false);
+        }
+    private:
+        void timerCallback() override { const float v = proc.getParam (pOutput); if (v != last) { last = v; repaint(); } }
+        sk::SkProcessorBase& proc;
+        float last = -999.0f;
+    };
+
+    //==========================================================================
     // The window content, 1320 x 720. Layout numbers come from the export's CSS.
     class Content : public juce::Component
     {
     public:
         explicit Content (LiturgyProcessor& p)
             : proc (p),
-              offering ("Intone",       false, false, nullptr, -1, "100 %", 85),
-              veil     ("Tuned Voice",  false, false, nullptr, -1, "70 %", 70),
-              omen     ("Generated",    true,  false, nullptr, -1, "25 %", 25),
-              age      ("Robot",        false, false, nullptr, -1, "20 %", 20),
-              awakening ("Awakening",   false, true,  &p, pAwakening),   // the one live control
-              mix      ("Mix",          true,  true,  nullptr, -1, "100 %", 100),
-              chamber  ("Chamber",      false, false, nullptr, -1, "30 %", 30),
+              offering  ("Intone",      false, false, &p, pIntone),
+              veil      ("Tuned Voice", false, false, &p, pLead),
+              omen      ("Generated",   true,  false, &p, pSource),
+              age       ("Robot",       false, false, &p, pRobot),
+              awakening ("Awakening",   false, true,  &p, pAwakening),
+              mix       ("Mix",         true,  true,  &p, pMix),
+              chamber   ("Chamber",     false, false, &p, pChamber),
+              presets (p), power (p), output (p),
+              castAnew (juce::String::fromUTF8 ("\xe2\x9c\xa6  CAST ANEW"), "Draw new seeds for the made-up syllables of the Cant and the glitch."),
               rows (p), meter (p), wave (p)
         {
             addAndMakeVisible (altar);
@@ -453,6 +729,16 @@ namespace ltg::acolyte
             addAndMakeVisible (meter);
             for (auto* k : { &offering, &veil, &omen, &age, &awakening, &mix, &chamber }) addAndMakeVisible (*k);
             addAndMakeVisible (wave);
+            addAndMakeVisible (presets);
+            addAndMakeVisible (power);
+            addAndMakeVisible (gear);
+            addAndMakeVisible (castAnew);
+            addAndMakeVisible (output);
+            addAndMakeVisible (veil2);   // last: it lies over everything below the top bar
+            power.onChange = [this] (bool bound) { veil2.setAsleep (! bound); };
+            gear.onClick = [this] { openGear(); };
+            castAnew.onClick = [this] { proc.reroll(); };
+            veil2.setAsleep (! power.isBound());
             setSize ((int) kW, (int) kH);
             setOpaque (true);
         }
@@ -480,6 +766,12 @@ namespace ltg::acolyte
 
             rows.setBounds ((int) (rightX + 34.0f), (int) (top + 36.0f + 28.0f + 18.0f + 18.0f), (int) (leftW - 68.0f), 3 * 62);
             meter.setBounds ((int) (rightX + 34.0f + 200.0f), (int) (ry + 52.0f), 120, 44);
+            presets.setBounds ((int) (kW * 0.5f - 198.0f), 22, 396, 52);
+            power.setBounds (1190, 30, 120, 32);
+            gear.setBounds (1140, 34, 24, 24);
+            veil2.setBounds (0, 92, (int) kW, (int) kH - 92);
+            castAnew.setBounds (1003, (int) kH - 86 + 26, 125, 34);
+            output.setBounds (1152, (int) kH - 86, 168, 86);
             wave.setBounds (38, (int) (kH - 86.0f + 16.0f), 550, 54);
         }
 
@@ -541,30 +833,6 @@ namespace ltg::acolyte
             g.setColour (col::muted); g.setFont (cinzel (8.0f, 0.21f));
             g.drawText ("A COLD MACHINE VOICE", 95, 55, 260, 12, juce::Justification::centredLeft, false);
 
-            // preset section: eyebrow, arrows and the name between two hairlines (the centre of the window)
-            const float px = kW * 0.5f - 198.0f;
-            g.setColour (col::muted); g.setFont (cinzel (8.0f, 0.21f));
-            g.drawText ("INCANTATION", (int) px, 22, 396, 12, juce::Justification::centred, false);
-            g.setColour (juce::Colour (0xff3b3323));
-            g.fillRect (px, 39.0f, 396.0f, 1.0f); g.fillRect (px, 73.0f, 396.0f, 1.0f);
-            g.setColour (juce::Colour (0xff826230).withAlpha (0.08f)); g.fillRect (px + 28.0f, 40.0f, 340.0f, 33.0f);
-            g.setColour (juce::Colour (0xff7b6946)); g.setFont (cinzel (21.0f));
-            g.drawText (juce::String::charToString (0x2039), (int) px, 39, 28, 35, juce::Justification::centred, false);
-            g.drawText (juce::String::charToString (0x203a), (int) (px + 368.0f), 39, 28, 35, juce::Justification::centred, false);
-            const int idx = juce::jmax (0, proc.getPresetIndex());
-            g.setColour (juce::Colour (0xff685a3e)); g.setFont (sans (9.0f));
-            g.drawText (juce::String (idx + 1).paddedLeft ('0', 2), (int) px + 28, 39, 150, 35, juce::Justification::centredLeft, false);
-            g.setColour (juce::Colour (0xffd4c294)); g.setFont (cinzel (13.0f, 0.07f));
-            g.drawText (proc.presetName (idx), (int) px + 28, 39, 340, 35, juce::Justification::centred, false);
-
-            // power: BOUND with a lit dot (drawn on; the bypass button comes later)
-            const float dx = kW - 38.0f - 10.0f - 66.0f;
-            glowDot (g, { dx, 46.0f }, 14.0f, juce::Colour (0xffd89336), 0.35f);
-            g.setColour (juce::Colour (0xff14130f)); g.fillEllipse (dx - 9.0f, 37.0f, 18.0f, 18.0f);
-            g.setColour (juce::Colour (0xff5e4b27)); g.drawEllipse (dx - 9.5f, 36.5f, 19.0f, 19.0f, 1.0f);
-            g.setColour (juce::Colour (0xffe3b356)); g.fillEllipse (dx - 4.5f, 41.5f, 9.0f, 9.0f);
-            g.setColour (juce::Colour (0xffa69261)); g.setFont (cinzel (8.0f, 0.15f));
-            g.drawText ("BOUND", (int) dx + 18, 38, 70, 16, juce::Justification::centredLeft, false);
         }
 
         // a numbered diamond and two lines of text, with a hairline under
@@ -591,26 +859,25 @@ namespace ltg::acolyte
             g.setColour (juce::Colour (0xff625945)); g.setFont (cinzel (10.0f));
             g.drawText (juce::String::fromUTF8 ("\xe2\x80\x9c" "What is given returns transformed." "\xe2\x80\x9d"), 612, (int) y, 367, 86, juce::Justification::centred, false);
 
-            const juce::Rectangle<float> b (1003.0f, y + 43.0f - 17.0f, 125.0f, 34.0f);
-            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff191710), 0.0f, b.getY(), juce::Colour (0xff0d0d0a), 0.0f, b.getBottom(), false));
-            g.fillRect (b);
-            g.setColour (juce::Colour (0xff4a3d26)); g.drawRect (b, 1.0f);
-            g.setColour (juce::Colour (0xffa58f5f)); g.setFont (cinzel (8.0f, 0.15f));
-            g.drawText (juce::String::fromUTF8 ("\xe2\x9c\xa6  CAST ANEW"), b, juce::Justification::centred, false);
+        }
 
-            g.setColour (juce::Colour (0xff332c20)); g.fillRect (1152.0f, y + 26.0f, 1.0f, 34.0f);
-            g.setColour (col::muted); g.setFont (cinzel (8.0f, 0.21f));
-            g.drawText ("OUTPUT", 1176, (int) y + 27, 100, 11, juce::Justification::centredLeft, false);
-            g.setColour (juce::Colour (0xffaf9e79)); g.setFont (cinzel (14.0f));
-            g.drawText (skc::formatValue (proc.info (pOutput), proc.getParam (pOutput)), 1176, (int) y + 42, 106, 18, juce::Justification::centredLeft, false);
+        void openGear()
+        {
+            juce::CallOutBox::launchAsynchronously (std::make_unique<GearPanel> (proc), gear.getBounds(), this);
         }
 
         LiturgyProcessor& proc;
         Altar altar;
         Knob offering, veil, omen, age, awakening, mix, chamber;
+        PresetBar presets;
+        PowerButton power;
+        GearButton gear;
+        OutputBox output;
+        FlatButton castAnew;
         Rows rows;
         Meter meter;
         WaveBox wave;
+        Veil veil2;
     };
 
     //==========================================================================

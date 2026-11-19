@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.8.1 |
 | Legion | 3.0.1 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.9.1 | Ono | 1.7.1 |
+| Liturgy | 1.10.0 | Ono | 1.7.1 |
 | Harbinger | 1.15.2 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
@@ -86,6 +86,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
+
+### Liturgy 1.10.0: Acolyte window fully wired, with a gear panel (2026-11-19; editor not compiled (no JUCE here), not seen)
+Live now: Intone, Tuned Voice, Generated, Robot, Mix and Chamber knobs (with Awakening); the preset bar (arrows step through factory then user presets, the name opens the full list, `*` when edited); BOUND / DORMANT is the `bypass` parameter (fades the body and footer back when dormant); CAST ANEW is `reroll()`. New gear button in the top bar opens a panel with every parameter the window does not show (Root, Octave, Scale, Voice Type, Shift, Formant, Vocoder, Cant, Rite Choir, Carrier, Detune, Unison, Cadence, Gate, Depth, Metal, Crush, Might, the four Glitch controls, Room, Output, Ceiling, Delta Solo, Headphones, LFE Send, Lock Randomness), with the kit's own rows. The Output readout in the footer follows the setting. DSP, parameter ids and presets are untouched.
 
 ### Liturgy 1.9.1: Acolyte rows are level indicators; waveform and meter follow the output (2026-11-19; editor not compiled (no JUCE here), not seen)
 The Vocoder / Cant / Rite Choir rows show the voice's level as a bar and a percentage (no switch; they take no clicks). The footer waveform draws the last 1.9 s of the plugin's output level (the kit's 10 ms output envelope, mirrored trace) and ACTIVITY lights eight segments from the output peak (-48 to 0 dB, fast rise, about 0.2 s fall). No new audio path: the window only reads `envAgo (ms, true)` on the message thread.
