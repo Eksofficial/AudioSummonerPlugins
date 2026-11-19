@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.8.1 |
 | Legion | 3.0.1 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.10.1 | Ono | 1.7.1 |
+| Liturgy | 1.11.0 | Ono | 1.7.1 |
 | Harbinger | 1.15.2 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
@@ -86,6 +86,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
+
+### Liturgy 1.11.0: the Acolyte look on the plate, step 2 of the reskin (2026-11-19; rendered headless here with JUCE 8.0.6, not seen in a DAW)
+Layout unchanged (the wide Hand). Behind the gears of the plate (`LiturgyArt.h`, from the Figma Make export): two orbits with travelling diamond markers (outer 42 s, inner dashed 29 s the other way), the breathing sigil (4.8 s) and a pulse (3 s), all in the plugin's teal, old gold and ember. Clock-driven on the UI thread; it does not read audio and the gears, bands and tears are as before. The knobs, cards, header and preset bar are still the kit's (step 3, opt-in, after review). DSP, parameter ids and presets untouched.
 
 ### Liturgy 1.10.1: back to the wide Hand (2026-11-19)
 The Acolyte full-window redesign (1.9.0 to 1.10.0) changed the layout, which was not asked for: the request was the Figma Make visuals on the existing layout. `createEditor` returns the wide Hand again (the same window as 1.8.2). `LiturgyAcolyte.h` stays in the folder, unused and not compiled into the plugin, as a source for the reskin (knob drawing, orbit / sigil / glow animation). DSP, parameter ids and presets untouched.
