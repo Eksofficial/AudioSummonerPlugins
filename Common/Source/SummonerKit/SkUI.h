@@ -28,6 +28,7 @@
 #else
  #define SK_HAS_CINZEL 0
 #endif
+#include "SkAcolyte.h"   // opt-in look (skc::acolyte), see below
 
 //==============================================================================
 // Palette. Classic is chosen per plugin; Grimoire is the shared soot / bone /
@@ -51,6 +52,9 @@ namespace skc
     // a row under it, each with a numeral, a small picture, its controls and its name along the foot.
     inline bool wideHand = false;
     inline int bookNo = 2;
+    // Opt-in (SkAcolyte.h): the Figma "Acolyte" look: dark engraved knobs, near-black square cards with a gold hairline, Cinzel on the
+    // card names. Off unless a plugin's createEditor sets it (Liturgy); every other plugin is untouched.
+    inline bool acolyte = false;
 
     inline Palette& classic()
     {
@@ -579,6 +583,7 @@ namespace sk::ui
     //   Book IV  violet soot, bone wax, diamond corners, leaf pips, leaf-cornered cards, deep notch ribbon
     inline juce::Colour bookTint()
     {
+        if (skc::acolyte) return juce::Colour (0xff181610);
         switch (skc::bookNo)
         {
             case 1:  return juce::Colour (0xff3a1a14);
@@ -765,6 +770,12 @@ namespace sk::ui
                 const auto mo = sk::motion::animate (s, pos, 0.002f);
                 pos = mo.v;
                 sk::motion::drawHalo (g, c, r + 4.0f, skc::brass, mo.hot, mo.flash);
+            }
+
+            if (skc::acolyte)
+            {
+                sk::acolyte::knob (g, c, r + 8.0f, pos, hot, skc::brass);
+                return;
             }
 
             if (skc::codex)
@@ -1447,7 +1458,8 @@ namespace sk::ui
             const bool gr = grimoire::on();
             const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (1.0f);
             juce::Path p;
-            switch (skc::bookNo)
+            if (skc::acolyte) p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 2.0f);   // the export: nearly square
+            else switch (skc::bookNo)
             {
                 case 1:  p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 6.0f); break;
                 case 3:  p.addRectangle (r); break;
@@ -1455,11 +1467,12 @@ namespace sk::ui
                 default: p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 40.0f, 40.0f, true, true, false, false); break;
             }
             const auto top = gr ? skc::panel.interpolatedWith (bookTint(), 0.5f) : skc::panel.brighter (0.04f);
-            g.setGradientFill (juce::ColourGradient (top, 0.0f, r.getY(), skc::panel.darker (0.3f), 0.0f, r.getBottom(), false));
+            if (skc::acolyte) g.setGradientFill (juce::ColourGradient (sk::acolyte::cardTop(), 0.0f, r.getY(), sk::acolyte::cardBottom(), 0.0f, r.getBottom(), false));
+            else g.setGradientFill (juce::ColourGradient (top, 0.0f, r.getY(), skc::panel.darker (0.3f), 0.0f, r.getBottom(), false));
             g.fillPath (p);
-            g.setColour (skc::border);
+            g.setColour (skc::acolyte ? sk::acolyte::edge() : skc::border);
             g.strokePath (p, juce::PathStrokeType (1.0f));
-            if (skc::bookNo == 3) { g.setColour (skc::border.withAlpha (0.6f)); g.drawRect (r.reduced (3.0f), 1.0f); }
+            if (skc::bookNo == 3 && ! skc::acolyte) { g.setColour (skc::border.withAlpha (0.6f)); g.drawRect (r.reduced (3.0f), 1.0f); }
             // pip, numeral, pip
             const float cx = r.getCentreX(), ny = r.getY() + (skc::bookNo == 2 ? 15.0f : 13.0f);
             const auto num = romanNumeral (number);
@@ -1495,7 +1508,7 @@ namespace sk::ui
                 g.setColour (skc::border);
                 g.fillRect (foot.getX(), foot.getY(), foot.getWidth(), 1.0f);
                 g.setColour (skc::text);
-                g.setFont (gr ? grimoire::display (15.0f) : skc::title (11.5f).withExtraKerningFactor (0.1f));
+                g.setFont (skc::acolyte ? sk::acolyte::cinzel (13.0f, 0.1f) : gr ? grimoire::display (15.0f) : skc::title (11.5f).withExtraKerningFactor (0.1f));
                 g.drawFittedText (skc::tr (c.name).toUpperCase(), foot.withTrimmedTop (4.0f).withHeight (22.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
                 g.setColour (skc::dim);
                 g.setFont (gr ? grimoire::italic (12.0f) : skc::sans (9.5f));

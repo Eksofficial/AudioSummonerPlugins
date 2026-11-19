@@ -55,6 +55,7 @@ juce::AudioProcessorEditor* LiturgyTraits::createEditor (sk::SkProcessorBase& p)
 {
     // 1.10.1: back to the wide Hand (the layout is yours). LiturgyAcolyte.h, the full-window redesign, is kept unused.
     liturgyPalette();
+    skc::acolyte = true;   // 1.12.0: the Acolyte knobs and cards (SkAcolyte.h, opt-in)
     return sk::ui::makeEditor<LiturgyEditor> (static_cast<LiturgyProcessor&> (p));
 }
 

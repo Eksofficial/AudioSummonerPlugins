@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.8.1 |
 | Legion | 3.0.1 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.11.0 | Ono | 1.7.1 |
+| Liturgy | 1.12.0 | Ono | 1.7.1 |
 | Harbinger | 1.15.2 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
@@ -86,6 +86,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
+
+### Liturgy 1.12.0: the Acolyte knobs and cards, step 3a of the reskin (2026-11-19; rendered headless here with JUCE 8.0.6, not seen in a DAW)
+Layout unchanged. The six cards are near-black with a gold hairline and nearly square corners, their names in Cinzel, and the dials are the export's engraved knob (tick ring, dark body, a bar in the plugin's teal). **Kit change, opt-in:** new `SkAcolyte.h` and a flag `skc::acolyte` (default false; SkUI.h branches in `drawRotarySlider`, the two card painters, `bookTint`); only Liturgy's `createEditor` sets it, so no other plugin changes and none is bumped. Still the kit's old look: the header (seal, title, buttons, preset bar), the tabs and the sliders. DSP, parameter ids and presets untouched.
 
 ### Liturgy 1.11.0: the Acolyte look on the plate, step 2 of the reskin (2026-11-19; rendered headless here with JUCE 8.0.6, not seen in a DAW)
 Layout unchanged (the wide Hand). Behind the gears of the plate (`LiturgyArt.h`, from the Figma Make export): two orbits with travelling diamond markers (outer 42 s, inner dashed 29 s the other way), the breathing sigil (4.8 s) and a pulse (3 s), all in the plugin's teal, old gold and ember. Clock-driven on the UI thread; it does not read audio and the gears, bands and tears are as before. The knobs, cards, header and preset bar are still the kit's (step 3, opt-in, after review). DSP, parameter ids and presets untouched.
