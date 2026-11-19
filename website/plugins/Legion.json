@@ -311,7 +311,8 @@
    "bullets": [
     "**Latency:** about 1.5 ms (limiter look-ahead). **Tail:** 8 seconds, reported to the host.",
     "**Channels:** mono, stereo, 5.1 or 7.1 in; stereo, 5.1 or 7.1 out (stereo can be binaural).",
-    "**Automation, saving, licence:** every control is automatable; settings and sounds are saved with the project. Legion is free: no key needed. Turn on Lock Randomness before you bounce."
+    "**Automation, saving, licence:** every control is automatable; settings and sounds are saved with the project. Legion is free: no key needed. Turn on Lock Randomness before you bounce.",
+    "**Every soldier is someone** (3.2): each soldier has its own pitch, brightness and level, and two favourite sounds in each bank that it plays most of the time (the same boots every step). The army's strength swells and ebbs over ten to twenty-five seconds, how well it keeps step drifts, and now and then everyone stops for a moment and sets off again together. The army is heard wider than it stands. On the map, every play flashes where it comes from, in the look of its kind (a ripple for a step, a glint for gear, a spark for a clash, a ring for a drum, arcs for a horn), and the status line says HALT while the army stands."
    ]
   }
  ],

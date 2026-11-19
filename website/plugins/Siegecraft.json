@@ -297,7 +297,8 @@
     "**Tail:** up to 10 seconds of reverb is reported to the host.",
     "**Automation:** every control is automatable, including Bypass. Bypass passes the input through, delay-matched.",
     "**Saved with the project:** all settings and the sounds you loaded or built, with the window size.",
-    "**Licence:** needs a licence key. Without one it works fully, but the sound goes silent for 5 seconds every 50 seconds. Enter the key with the button in the window. One key unlocks Siegecraft, and a bundle or all-plugins key does too."
+    "**Licence:** needs a licence key. Without one it works fully, but the sound goes silent for 5 seconds every 50 seconds. Enter the key with the button in the window. One key unlocks Siegecraft, and a bundle or all-plugins key does too.",
+    "**Your sounds are checked and matched** (2.2): each sound you give is cleaned (a DC offset taken off, the head and tail faded so there is no click, the silence at the start and end trimmed), and every sound in a bank is brought to the bank's median loudness, so no file stands out. The files on disk are never changed."
    ]
   }
  ],
