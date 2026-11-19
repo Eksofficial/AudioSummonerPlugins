@@ -71,6 +71,7 @@ namespace sgc
             surgeDrift.set (sr, 7.0);
             ebbDrift.set (sr, 13.0);
             revHp.c = sk::lpCoef (120.0, sr);
+            echoRing.init ((int) (0.8 * sr)); echoLp1.c = echoLp2.c = sk::lpCoef (1250.0, sr);
             forge.prepare (sr, cap);
             {
                 using F = sk::Forge;
@@ -93,6 +94,7 @@ namespace sgc
         void reset()
         {
             reverb.reset();
+            echoRing.clear(); echoLp1.s = echoLp2.s = 0.0;
             limiter.reset();
             for (auto& e : ev) e.on = false;
             for (auto& q : queue) q.on = false;
@@ -158,6 +160,7 @@ namespace sgc
             roarAmt  = v[pRoar] / 100.0;
             murmurAmt = v[pMurmur] / 100.0;
             haze     = v[pHaze] / 100.0;
+            echoAmt  = v[pEcho] / 100.0;
             air      = 0.3 + 0.9 * haze;
             drums    = v[pDrums] / 100.0;
             horns    = v[pHorns] / 100.0;
@@ -187,9 +190,9 @@ namespace sgc
             forge.setOn (fromInput);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             reverb.set (1.8, v[pDecay], 7500.0 - 4500.0 * air, 1.0);
-            const double occAmt = std::min (1.0, meanDist / 300.0) * 0.8 + 0.4 * haze;   // Warband's occlusion: a far army is dull and set back
-            for (auto& o : occ) o.set (sr, occAmt);
-            for (auto& o : occE) o.set (sr, occAmt);
+            const double occAmt = std::min (1.5, std::min (1.0, meanDist / 300.0) * 0.8 + 0.75 * haze);   // Warband's occlusion: a far army is dull and set back
+            for (auto& o : occ) o.set (sr, occAmt, 2400.0);
+            for (auto& o : occE) o.set (sr, occAmt, 2400.0);
             dirty = false;
         }
 
@@ -228,7 +231,16 @@ namespace sgc
                 bus.earL = occE[0].process (bus.earL) * levelLin * kMakeup;
                 bus.earR = occE[1].process (bus.earR) * levelLin * kMakeup;
             }
-            rev *= levelLin * kMakeup * revAmt;
+            // the echo of a far army: the whole scene (what each sound sends grows with its distance) comes back dark, late and
+            // spread round you by the reverb's lines, whatever the Reverb dial says
+            {
+                const double src = rev * levelLin * kMakeup;
+                double e = echoRing.read (0.337 * sr) * 0.62 + echoRing.read (0.571 * sr) * 0.38;
+                e = echoLp2.process (echoLp1.process (e));
+                echoRing.push (src * 0.8 + e * 0.42);
+                rev *= levelLin * kMakeup * revAmt;
+                rev += e * echoAmt * 18.0;
+            }
 
             double rl = 0.0, rr = 0.0, lines[8];
             reverb.processMulti (rev - revHp.process (rev), lines, rl, rr);
@@ -583,8 +595,8 @@ namespace sgc
             e.dg = sk::distanceGain (r, 10.0, 0.75) * (1.0 - 0.2 * rear);
             // Haze: everything is heard from further away than it is (a battle in the open air is mostly dull and far), so the
             // air takes the top off even the near sounds and a far one is nearly all low end
-            const double lp = sk::airCutoff (r + 60.0 * haze, 0.5 + 0.9 * air) * (1.0 - 0.4 * rear);
-            e.lpA.c = e.lpB.c = sk::lpCoef (std::max (lp, 300.0), sr);
+            const double lp = sk::airCutoff (r + 90.0 * haze, 0.6 + 1.2 * air) * (1.0 - 0.4 * rear);
+            e.lpA.c = e.lpB.c = sk::lpCoef (std::max (lp, 230.0), sr);
             e.send = 0.15 + 0.85 * std::min (r / 160.0, 1.0);
             if (! e.placed) { e.placed = true; e.panNow = e.pan; e.prevR = r; e.dgS = e.dg; }
         }
@@ -1036,7 +1048,9 @@ namespace sgc
         sk::Fdn8 reverb;
         sk::Limiter limiter;
         sk::Drift surgeDrift;
-        sk::Lp1 revHp;
+        sk::Lp1 revHp, echoLp1, echoLp2;
+        sk::Ring echoRing;
+        double echoAmt = 0.5;
         std::array<sk::Occluder, sk::MaxV> occ;
         std::array<sk::Occluder, 2> occE;
         std::array<sk::BinObj, MAXE> objs;

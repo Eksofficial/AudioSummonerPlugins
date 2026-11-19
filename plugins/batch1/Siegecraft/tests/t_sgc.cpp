@@ -190,6 +190,16 @@ int main()
         double mn = 1e9; for (size_t q = 5; q < b.sec.size(); ++q) mn = std::min (mn, b.sec[q]);
         std::printf ("murmur 0: %.1f dB, murmur 100: %.1f dB (quietest second after 5 s: %.1f dB: steady)\n", a.rms, b.rms, mn);
     }
+    {   // Distant Echo: the scene comes back dark and late; a Haze of 0 and an Echo of 0 is the near, clear battle
+        auto v0 = defaults(); v0[pWall] = 100; v0[pWallDist] = 90; v0[pArchers] = 0; v0[pCavalry] = 0; v0[pSiege] = 0; v0[pRoar] = 0; v0[pMurmur] = 0; v0[pDrums] = 0; v0[pHorns] = 0; v0[pReverb] = 0;
+        auto e0 = v0, e1 = v0; e0[pEcho] = 0; e1[pEcho] = 100;
+        const auto a0 = render (e0, 30.0, 4u), a1 = render (e1, 30.0, 4u);
+        std::printf ("echo 0: rms %.1f dB, brightness %.1f dB; echo 100: rms %.1f dB, brightness %.1f dB\n", a0.rms, a0.bright, a1.rms, a1.bright);
+        std::printf ("echo adds level and darkens: %s\n", (a1.rms > a0.rms + 0.5 && a1.bright < a0.bright && ! a1.bad) ? "yes" : "NO");
+        auto close = v0, far = v0; close[pHaze] = 0; close[pEcho] = 0; far[pHaze] = 100; far[pEcho] = 100;
+        const auto c = render (close, 30.0, 4u), f = render (far, 30.0, 4u);
+        std::printf ("a wall at 90 m, Haze 0 / Echo 0: brightness %.1f dB;  Haze 100 / Echo 100: %.1f dB (%.1f dB darker)\n", c.bright, f.bright, c.bright - f.bright);
+    }
     auto v = defaults();
     const auto a = render (v, 20.0, 11u), b = render (v, 20.0, 11u), c = render (v, 20.0, 12u);
     std::printf ("\nseed repeats: %s, new seed differs: %s\n", a.hash == b.hash ? "yes" : "NO", a.hash != c.hash ? "yes" : "NO");
