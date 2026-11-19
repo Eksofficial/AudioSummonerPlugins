@@ -37,12 +37,12 @@ private:
     void stageWheel (juce::Point<float> p, const juce::MouseWheelDetails& w) override;
     void stageDouble (juce::Point<float> p) override;
 
-    static juce::Rectangle<float> followRect()  { return { 56.0f, 20.0f, 122.0f, 18.0f }; }
-    static juce::Rectangle<float> processRect() { return { 186.0f, 20.0f, 104.0f, 18.0f }; }
-    static juce::Rectangle<float> matchRect()   { return { 298.0f, 20.0f, 92.0f, 18.0f }; }
+    static juce::Rectangle<float> followRect()  { return { 56.0f, 20.0f, 148.0f, 18.0f }; }
+    static juce::Rectangle<float> processRect() { return { 210.0f, 20.0f, 96.0f, 18.0f }; }
+    static juce::Rectangle<float> matchRect()   { return { 298.0f, 42.0f, 92.0f, 18.0f }; }
     static juce::Rectangle<float> deltaRect()   { return { 56.0f, 42.0f, 92.0f, 18.0f }; }
     static juce::Rectangle<float> speakerRect() { return { 156.0f, 42.0f, 134.0f, 18.0f }; }
-    static juce::Rectangle<float> abRect (int slot) { return { 298.0f + 48.0f * (float) slot, 42.0f, 44.0f, 18.0f }; }
+    static juce::Rectangle<float> abRect (int slot) { return { 398.0f + 48.0f * (float) slot, 42.0f, 44.0f, 18.0f }; }
 
     struct Pt { int band = -1; bool gale = false; };
     Pt pointAt (juce::Point<float> p) const;

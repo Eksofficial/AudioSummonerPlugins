@@ -69,8 +69,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Leyline | 1.2.2 |
 | | | Hallmark | 1.1.0 |
 | | | BellOfSilence | 1.3.1 |
-| | | Aeolus | 1.1.0 |
-| | | Temper | 1.1.0 |
+| | | Aeolus | 1.1.1 |
+| | | Temper | 1.1.1 |
 | | | Shroom | 1.2.1 |
 | | | Visage | 1.1.1 |
 | | | Augur | 1.1.1 |
@@ -86,6 +86,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Aeolus 1.1.1 and Temper 1.1.1 (UI bug check from fresh screenshots) (2026-11-19)
+- Aeolus: the licence button (ENTER KEY) no longer covers Match level and the Calm/Gale wind meter; the Follow pill is wide enough for "Whole sound"; Match level and A / B moved to the second row, the wind meter is shorter. Temper: the left switches are wider ("Export: Stem bands" was cut off) and the stems chip says DRAG BAND STEMS when idle (it showed RENDERING STEMS... with no sound). Editors only; no sound changes. Compiled and drawn with `tools/screenshots`.
 
 ### Second UI review, round 3: the recommendations, and group D's fixes (2026-11-19; every change redrawn by the screenshot harness and looked at; no sound change in any plugin)
 - **Kit (shared frames):** Rite frame (SkRite.h): the ENTER KEY button sits inside the card clear of the corner scroll; the preset chip is 182 wide (172 before) and still clears the "RITE" tag; with no drag chip the bottom buttons fill more of the row (up to 200 each), so Grindstone, Hallmark, Penrose, Undercroft, Leviathan and Visage no longer end in an empty slot. Cantrip frame (SkCantrip.h): a bar reserves as much room for its value as the widest value it can show (GoblinGate SPEED, SirLongbody STRETCH, Leyline LEVEL and RANGE no longer run over the bar end); the default bar label width is 104 (was 96); preset names of 7 or more characters drop to half size sooner (CUSTOM* no longer touches the icon). Wide Hand header (SkUI.h): beside an extra button the UNLICENSED button is 100 wide so it clears the title block (Coven).
