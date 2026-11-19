@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.8.1 |
 | Legion | 3.0.1 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.12.0 | Ono | 1.7.1 |
+| Liturgy | 1.8.2 | Ono | 1.7.1 |
 | Harbinger | 1.15.2 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
@@ -86,24 +86,6 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
-
-### Liturgy 1.12.0: the Acolyte knobs and cards, step 3a of the reskin (2026-11-19; rendered headless here with JUCE 8.0.6, not seen in a DAW)
-Layout unchanged. The six cards are near-black with a gold hairline and nearly square corners, their names in Cinzel, and the dials are the export's engraved knob (tick ring, dark body, a bar in the plugin's teal). **Kit change, opt-in:** new `SkAcolyte.h` and a flag `skc::acolyte` (default false; SkUI.h branches in `drawRotarySlider`, the two card painters, `bookTint`); only Liturgy's `createEditor` sets it, so no other plugin changes and none is bumped. Still the kit's old look: the header (seal, title, buttons, preset bar), the tabs and the sliders. DSP, parameter ids and presets untouched.
-
-### Liturgy 1.11.0: the Acolyte look on the plate, step 2 of the reskin (2026-11-19; rendered headless here with JUCE 8.0.6, not seen in a DAW)
-Layout unchanged (the wide Hand). Behind the gears of the plate (`LiturgyArt.h`, from the Figma Make export): two orbits with travelling diamond markers (outer 42 s, inner dashed 29 s the other way), the breathing sigil (4.8 s) and a pulse (3 s), all in the plugin's teal, old gold and ember. Clock-driven on the UI thread; it does not read audio and the gears, bands and tears are as before. The knobs, cards, header and preset bar are still the kit's (step 3, opt-in, after review). DSP, parameter ids and presets untouched.
-
-### Liturgy 1.10.1: back to the wide Hand (2026-11-19)
-The Acolyte full-window redesign (1.9.0 to 1.10.0) changed the layout, which was not asked for: the request was the Figma Make visuals on the existing layout. `createEditor` returns the wide Hand again (the same window as 1.8.2). `LiturgyAcolyte.h` stays in the folder, unused and not compiled into the plugin, as a source for the reskin (knob drawing, orbit / sigil / glow animation). DSP, parameter ids and presets untouched.
-
-### Liturgy 1.10.0: Acolyte window fully wired, with a gear panel (2026-11-19; editor not compiled (no JUCE here), not seen)
-Live now: Intone, Tuned Voice, Generated, Robot, Mix and Chamber knobs (with Awakening); the preset bar (arrows step through factory then user presets, the name opens the full list, `*` when edited); BOUND / DORMANT is the `bypass` parameter (fades the body and footer back when dormant); CAST ANEW is `reroll()`. New gear button in the top bar opens a panel with every parameter the window does not show (Root, Octave, Scale, Voice Type, Shift, Formant, Vocoder, Cant, Rite Choir, Carrier, Detune, Unison, Cadence, Gate, Depth, Metal, Crush, Might, the four Glitch controls, Room, Output, Ceiling, Delta Solo, Headphones, LFE Send, Lock Randomness), with the kit's own rows. The Output readout in the footer follows the setting. DSP, parameter ids and presets are untouched.
-
-### Liturgy 1.9.1: Acolyte rows are level indicators; waveform and meter follow the output (2026-11-19; editor not compiled (no JUCE here), not seen)
-The Vocoder / Cant / Rite Choir rows show the voice's level as a bar and a percentage (no switch; they take no clicks). The footer waveform draws the last 1.9 s of the plugin's output level (the kit's 10 ms output envelope, mirrored trace) and ACTIVITY lights eight segments from the output peak (-48 to 0 dB, fast rise, about 0.2 s fall). No new audio path: the window only reads `envAgo (ms, true)` on the message thread.
-
-### Liturgy 1.9.0: the Acolyte window, step 1 (2026-11-19; editor not compiled (no JUCE here), not seen)
-The Figma Make design "Acolyte" drawn natively in JUCE (`LiturgyAcolyte.h`; no React, no web view). Window 1320 x 720 scaled to the wide Hand's footprint (900 x scale, aspect fixed). Drawn: top bar, three columns, altar with two turning orbits, breathing sigil, ember glow and four runes, three rows, activity meter, footer with the waveform. **Live: the AWAKENING knob only** (`pAwakening`, `SliderParameterAttachment`: automation, undo and presets as before). Static (drawn, not wired): the other knobs, the preset arrows, the BOUND/bypass button, the three row switches, CAST ANEW. The old wide Hand editor is kept in `LiturgyEditor.cpp`, unused. Animations are 30 Hz timers on the message thread with the export's durations (orbits 42 s and 29 s, sigil 4.8 s, glow 3 s, waveform 2.7 s). The waveform and the meter are decoration, not audio. DSP, parameter ids and presets are untouched.
 
 ### Puppeteer 1.1.0: the window comes alive (2026-11-18; editor not compiled here, the CI build is its first compile; not seen or heard)
 - Same layout, living pictures with a cult flair: every source tile shows itself (LFOs and steps as one cycle with a glowing head, Chaos as its loop, the others as a scrolling trace) over its own sigil; the chosen tile breathes. Threads carry flowing sparks (faster and brighter with the source) and end in a blood-red knot; each linked plugin's row has a live pull meter. The macros' arcs glow at the tip; each thread on THE THREADS has a needle riding its amount bar. THE SOURCE is a synth-style screen: grid, the shape with light under it, a head with an afterglow, a red mark for each thread at its own phase, the source's sigil, and sixteen votive candles burning along the bar. The step bars keep an afterglow and the playing step carries a candle. The plate has a slowly turning summoning circle (two rings, a seven-point star, the sources' sigils) behind the plugins, embers rising, and a crimson glow at its foot that grows with how hard the threads pull and pulses on the beat. The four card pictures move: the control bar tilts with Macro 1, the cords tremble, the ears scroll, the chosen sigil breathes between two candles.

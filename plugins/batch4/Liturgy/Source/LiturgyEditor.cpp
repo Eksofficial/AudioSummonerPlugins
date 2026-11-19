@@ -1,5 +1,4 @@
 #include "LiturgyEditor.h"
-#include "LiturgyArt.h"
 #include <algorithm>
 #include <cmath>
 
@@ -53,9 +52,7 @@ namespace
 
 juce::AudioProcessorEditor* LiturgyTraits::createEditor (sk::SkProcessorBase& p)
 {
-    // 1.10.1: back to the wide Hand (the layout is yours). LiturgyAcolyte.h, the full-window redesign, is kept unused.
     liturgyPalette();
-    skc::acolyte = true;   // 1.12.0: the Acolyte knobs and cards (SkAcolyte.h, opt-in)
     return sk::ui::makeEditor<LiturgyEditor> (static_cast<LiturgyProcessor&> (p));
 }
 
@@ -108,9 +105,6 @@ void LiturgyMap::paint (juce::Graphics& g)
     const auto gld = gold();
     const auto emb = ember();
     auto E = [&] (float f, float a) { return juce::Point<float> (c.x + f * rx * std::sin (a), c.y - f * ry * std::cos (a)); };
-
-    // the Acolyte backdrop (Figma Make): two slow orbits, a breathing sigil and a pulse, behind everything
-    art::backdrop (g, c, time, accent, skc::brass, gld, emb, skc::bg);
 
     // the choir: a quiet halo behind everything
     glow (g, c, ry * 1.5f, accent, 0.05f + 0.22f * choirSm + 0.06f * inSm);
