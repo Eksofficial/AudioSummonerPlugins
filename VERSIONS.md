@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.8.1 |
 | Legion | 3.0.1 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.10.0 | Ono | 1.7.1 |
+| Liturgy | 1.10.1 | Ono | 1.7.1 |
 | Harbinger | 1.15.2 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
@@ -86,6 +86,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
+
+### Liturgy 1.10.1: link fix (2026-11-19)
+- 1.10.0 compiled but did not link: the `LiturgyChip` definition (the glitch-type cells of page 2) was deleted by mistake while the gear's code was removed, so `LiturgyChip::LiturgyChip` was an unresolved external. Restored; a check of every method the editor header declares against the .cpp finds none missing. First build to compile and link the page 2 editor is the CI run of this version; not seen.
 
 ### Liturgy 1.10.0: one home per control, bigger plate sliders, 21 more presets (2026-11-19; engine and presets tested offline on synthetic sounds, editor not compiled (no JUCE here), not auditioned)
 - **A control lives in one place.** The gear popup is gone: its six controls each have exactly one home on page 2. **Shift** and **Formant** are rows in THE FINISHING (with Choir Spread, Vault Pre-delay, Machine Tone); **Delta Solo, Headphones, LFE Send and Lock Randomness** are in THE RITES; the five **glitch-type switches** are the cells of THE TEARS (each cell is the switch and the counter of that type, and shows "off" when muted). The Sigil's beads are now a display only (no dragging; every bead's parameter is controlled on page 1 or in a panel), and the middle gear no longer takes drags on page 2. The corner button that opened page 2 takes the gear's place.

@@ -660,6 +660,31 @@ void LiturgyCaption::paint (juce::Graphics& g)
     g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
 }
 
+LiturgyChip::LiturgyChip (sk::SkProcessorBase& p, int param, const juce::String& label, const int* count, const float* hot)
+    : juce::Button (label), counter (count), heat (hot)
+{
+    setClickingTogglesState (true);
+    setTooltip (p.paramHelp (param));
+    attachment = std::make_unique<juce::ButtonParameterAttachment> (*p.state->getParameter (p.info (param).id), *this, nullptr);
+}
+
+void LiturgyChip::paintButton (juce::Graphics& g, bool over, bool)
+{
+    const auto r = getLocalBounds().toFloat().reduced (0.5f);
+    const bool on = getToggleState();
+    const float hot = on ? juce::jlimit (0.0f, 1.0f, *heat) : 0.0f;
+    g.setColour (juce::Colour (skc::bg).interpolatedWith (ember(), 0.18f * hot));
+    g.fillRect (r);
+    g.setColour (on ? juce::Colour (skc::line).interpolatedWith (ember(), hot) : juce::Colour (skc::border));
+    g.drawRect (r, over ? 1.6f : 1.0f);
+    g.setColour (juce::Colour (on ? skc::dim : skc::border).interpolatedWith (skc::text, hot));
+    g.setFont (skc::sans (8.5f, true).withExtraKerningFactor (0.05f));
+    g.drawText (getButtonText(), r.withHeight (16.0f).translated (0.0f, 3.0f), juce::Justification::centred, false);
+    g.setColour (on ? juce::Colour (skc::text).interpolatedWith (ember(), hot) : juce::Colour (skc::border));
+    g.setFont (grimoire::on() ? grimoire::display (16.0f) : skc::title (13.0f));
+    g.drawText (on ? juce::String (*counter) : juce::String ("off"), r.withTrimmedTop (16.0f), juce::Justification::centred, false);
+}
+
 //==============================================================================
 namespace
 {
