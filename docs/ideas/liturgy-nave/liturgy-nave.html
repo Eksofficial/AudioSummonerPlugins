@@ -1,0 +1,148 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Liturgy - The Nave</title>
+<style>
+@font-face{font-family:Fell;src:url("../../../Common/Fonts/IMFellEnglishSC.ttf")}
+@font-face{font-family:FellI;src:url("../../../Common/Fonts/IMFellEnglishItalic.ttf")}
+@font-face{font-family:Cin;src:url("../../../Common/Fonts/CinzelBold.ttf")}
+@font-face{font-family:Spec;src:url("../../../Common/Fonts/SpectralRegular.ttf")}
+:root{--bg:#0b1013;--plate:#0e1519;--line:#263640;--teal:#4fa99a;--teal2:#7fd1bf;--gold:#c9a46a;--ember:#d9622e;--text:#dcd3c2;--dim:#86a0ad}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);width:900px;height:624px;position:relative;overflow:hidden;font-family:Spec,serif;color:var(--text)}
+.abs{position:absolute}
+.hb{position:absolute;top:18px;height:32px;border:1px solid #2c4650;text-align:center;line-height:30px;font-family:Fell;font-size:13px}
+.bay{position:absolute;top:196px;height:394px;border:1px solid #2b2236;background:linear-gradient(#1d1326,#130d19);border-radius:70px 70px 8px 8px/46px 46px 8px 8px}
+.bay .num{position:absolute;top:8px;left:0;right:0;text-align:center;font-family:Fell;color:var(--teal);font-size:12px;letter-spacing:.2em}
+.bay .nm{position:absolute;top:22px;left:0;right:0;text-align:center;font-family:Fell;font-size:17px;letter-spacing:.06em}
+.bay .sb{position:absolute;top:43px;left:0;right:0;text-align:center;font-family:FellI;font-size:11px;color:var(--dim)}
+.bay .rule{position:absolute;top:62px;left:14px;right:14px;height:1px;background:linear-gradient(90deg,transparent,#c9a46a88,transparent)}
+.s{position:absolute;left:12px;right:12px;height:28px;font-size:11.5px;color:var(--dim)}
+.s .l{position:absolute;left:0;top:0}.s .v{position:absolute;right:0;top:0;color:var(--text)}
+.t{position:absolute;left:6px;right:6px;top:19px;height:2px;background:var(--line)}
+.t i{position:absolute;left:0;top:0;height:2px;background:var(--teal)}
+.t b{position:absolute;top:-4px;width:9px;height:9px;background:var(--teal2);transform:rotate(45deg);margin-left:-4px}
+.cap{position:absolute;font-family:Fell;font-size:11px;letter-spacing:.2em;color:var(--teal)}
+.chip{position:absolute;height:20px;border:1px solid var(--line);background:#101a1f;color:var(--dim);font-size:10px;text-align:center;line-height:18px;border-radius:3px}
+.chip.on{background:var(--gold);color:var(--bg);border-color:var(--gold)}
+.li{position:absolute;font-family:Fell;font-size:13px;color:var(--dim);height:20px;line-height:20px;padding-left:16px}
+.li.on{color:var(--text)}
+.li:before{content:"";position:absolute;left:3px;top:7px;width:6px;height:6px;transform:rotate(45deg);border:1px solid var(--line)}
+.li.on:before{background:var(--teal);border-color:var(--teal)}
+.mt{position:absolute;height:5px;background:#1a262d}
+.mt i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--teal),var(--teal2))}
+.lane{position:absolute;left:10px;right:10px;border:1px solid #2b2236;background:#150e1c;border-radius:4px}
+.live{position:absolute;font-family:FellI;font-size:9.5px;color:var(--dim)}
+</style></head><body><div id="r"></div>
+<script>
+const R=document.getElementById('r'),add=h=>R.insertAdjacentHTML('beforeend',h);
+// frame and header
+add(`<div class="abs" style="left:6px;top:6px;right:6px;bottom:6px;border:1px solid #1c2c33"></div>`);
+add(`<div class="abs" style="left:20px;top:10px;width:44px;height:44px;border:1px solid var(--line);border-radius:50%"><div style="margin:19px 0 0 11px;width:22px;height:5px;border-left:5px solid var(--teal2);border-right:5px solid var(--teal2);border-radius:2px"></div></div>`);
+add(`<div class="abs" style="left:74px;top:8px;font-family:Cin;font-size:23px">Litur<span style="color:var(--teal)">gy</span></div>`);
+add(`<div class="abs" style="left:200px;top:13px;border:1px solid var(--dim);color:var(--dim);font-family:Fell;font-size:10px;letter-spacing:.2em;padding:2px 9px;background:#121a1f">BOOK IV</div>`);
+add(`<div class="abs" style="left:74px;top:40px;font-family:FellI;font-size:12px;color:var(--dim)">a cold machine voice, intoned on one note</div>`);
+[[484,26,'↶'],[514,26,'↷'],[546,56,'BYPASS'],[607,26,'?'],[637,26,'◀'],[667,170,'Foundry Choir'],[842,34,'▶']].forEach(([x,w,t])=>add(`<div class="hb" style="left:${x}px;width:${w}px;${t=='BYPASS'?'border-color:#4fa99a':''}">${t}</div>`));
+
+// ---------- THE THRESHOLD: Awakening, the one big control ----------
+add(`<div class="abs" style="left:20px;top:64px;width:860px;height:122px;background:var(--plate);border:1px solid #1c2c33;background-image:linear-gradient(#121b20 1px,transparent 1px),linear-gradient(90deg,#121b20 1px,transparent 1px);background-size:24px 24px"></div>`);
+function gear(cx,cy,ri,ro,t,ang,fill,stroke,w){let d='';const k2=2*Math.PI/t,pt=(r,a)=>[cx+Math.sin(a)*r,cy-Math.cos(a)*r];for(let k=0;k<t;k++){const a0=ang+k*k2;[pt(ri,a0),pt(ro,a0+.18*k2),pt(ro,a0+.5*k2),pt(ri,a0+.68*k2)].forEach((q,j)=>{d+=(k==0&&j==0?'M':'L')+q[0].toFixed(1)+' '+q[1].toFixed(1)+' '})}return `<path d="${d}Z" fill="${fill}" stroke="${stroke}" stroke-width="${w||1.4}"/>`}
+let s=`<svg class="abs" style="left:0;top:0" width="900" height="624">`;
+// the great gear at the left, readout in it
+s+=gear(88,125,34,40,18,.2,'#0b1013','#c9a46a',1.6);
+s+=`<path d="M64 142 A28 28 0 1 1 112 142" fill="none" stroke="#263640" stroke-width="2.5"/><path d="M64 142 A28 28 0 0 1 61 117" fill="none" stroke="#d9a46a" stroke-width="2.5"/>`;
+s+=`<text x="88" y="113" fill="#86a0ad" font-family="Fell" font-size="8" text-anchor="middle" letter-spacing="1.6">AWAKE</text><text x="88" y="134" fill="#e8fbff" font-family="Fell" font-size="26" text-anchor="middle">70</text><text x="88" y="148" fill="#c9a46a" font-family="FellI" font-size="11" text-anchor="middle">awake</text>`;
+// four stage marks along the track: the same words the gear shows (human, stirring, awake, machine)
+const X0=150,X1=690,Y=104; const x=p=>X0+(X1-X0)*p/100;
+const zones=[[0,20,'human','#86a0ad'],[20,60,'stirring','#7fd1bf'],[60,90,'awake','#c9a46a'],[90,100,'machine','#d9622e']];
+zones.forEach(([a,b,n,c])=>{s+=`<rect x="${x(a)+1}" y="${Y-3}" width="${x(b)-x(a)-2}" height="6" fill="${c}" fill-opacity="${n=='awake'?.75:.28}"/>`;s+=`<text x="${(x(a)+x(b))/2}" y="${Y+22}" fill="${c}" font-family="FellI" font-size="11" text-anchor="middle">${n}</text>`;});
+for(let p=0;p<=100;p+=10){s+=`<line x1="${x(p)}" y1="${Y+7}" x2="${x(p)}" y2="${Y+10}" stroke="#4fa99a" stroke-opacity=".5"/>`}
+s+=`<path d="M${x(70)} ${Y-10} L${x(70)+7} ${Y} L${x(70)} ${Y+10} L${x(70)-7} ${Y}Z" fill="#7fd1bf" stroke="#0b1013"/>`;
+s+=`<text x="${X0}" y="${Y-18}" fill="#4fa99a" font-family="Fell" font-size="12" letter-spacing="2.4">AWAKENING</text><text x="${X1}" y="${Y-18}" fill="#e8fbff" font-family="Fell" font-size="14" text-anchor="end">70 %</text>`;
+s+=`</svg>`;add(s);
+add(`<div class="abs" style="left:${X0}px;top:${64+62}px;font-family:FellI;font-size:10px;color:var(--dim);width:540px;text-align:center;display:none"></div>`);
+// the blend trio under the track
+function ts(l,v,f,x,y,w){add(`<div class="abs" style="left:${x}px;top:${y}px;width:${w}px;height:24px;font-size:11.5px;color:var(--dim)"><span style="position:absolute;left:0;top:2px">${l}</span><span style="position:absolute;right:0;top:2px;color:var(--text)">${v}</span><div style="position:absolute;left:${l.length*6.4+10}px;right:${v.length*6.4+12}px;top:11px;height:2px;background:var(--line)"><i style="position:absolute;left:0;top:0;height:2px;width:${f*100}%;background:var(--teal)"></i><b style="position:absolute;top:-4px;left:${f*100}%;width:9px;height:9px;background:var(--teal2);transform:rotate(45deg);margin-left:-4px"></b></div></div>`)}
+ts('Generated','30 %',.3,150,64+88,172);ts('Tuned Voice','70 %',.7,336,64+88,178);ts('Mix','100 %',1,528,64+88,162);
+add(`<div class="cap" style="left:150px;top:${64+75}px;display:none"></div>`);
+// right of the threshold: Delta and gear icons, live in/out
+add(`<svg class="abs" style="left:826px;top:70px" width="22" height="22" viewBox="0 0 22 22"><path d="M11 3 L19.5 17 L2.5 17Z" fill="none" stroke="#c9a46a" stroke-width="1.6"/></svg>`);
+add(`<svg class="abs" style="left:852px;top:70px" width="22" height="22" viewBox="0 0 22 22"><g stroke="#c9a46a" stroke-width="2.4" fill="none">${[...Array(8)].map((_,i)=>{const a=i/8*Math.PI*2;return `<line x1="${11+6*Math.sin(a)}" y1="${11-6*Math.cos(a)}" x2="${11+9*Math.sin(a)}" y2="${11-9*Math.cos(a)}"/>`}).join('')}<circle cx="11" cy="11" r="6" stroke-width="1.6"/><circle cx="11" cy="11" r="2.5" stroke-width="1.2"/></g></svg>`);
+add(`<div class="cap" style="left:722px;top:104px">IN</div><div class="mt" style="left:742px;top:109px;width:128px"><i style="width:58%"></i></div>`);
+add(`<div class="cap" style="left:714px;top:128px">OUT</div><div class="mt" style="left:742px;top:133px;width:128px"><i style="width:66%"></i></div>`);
+add(`<div class="live" style="left:722px;top:146px">your voice, and what leaves</div>`);
+
+// ---------- the five bays, in the order the sound travels (all y are relative to the bay top, 196) ----------
+const BAYS=[[20,148],[176,168],[352,240],[600,150],[758,122]];
+let cur=R; const put=h=>cur.insertAdjacentHTML('beforeend',h);
+function bay(i,num,name,sub){const[x,w]=BAYS[i];add(`<div class="bay" style="left:${x}px;width:${w}px"><div class="num">${num}</div><div class="nm">${name}</div><div class="sb">${sub}</div><div class="rule"></div></div>`);
+ add(`<div class="abs" id="c${i}" style="left:0;top:196px;width:900px;height:0"></div>`);cur=document.getElementById('c'+i);return{x,w}}
+function sl(b,y,l,v,f,x0,w0){const x=x0??b.x+12,w=w0??b.w-24;put(`<div class="s" style="left:${x}px;width:${w}px;top:${y}px"><span class="l">${l}</span><span class="v">${v}</span><div class="t"><i style="width:${f*100}%"></i><b style="left:${f*100}%"></b></div></div>`)}
+function cap(x,y,t){put(`<div class="cap" style="left:${x}px;top:${y}px">${t}</div>`)}
+function live(x,y,w,t,al){put(`<div class="live" style="left:${x}px;top:${y}px;width:${w}px;text-align:${al||'left'};line-height:1.25">${t}</div>`)}
+function chip(x,y,w,t,on){put(`<div class="chip ${on?'on':''}" style="left:${x}px;top:${y}px;width:${w}px">${t}</div>`)}
+function li(x,y,w,t,on){put(`<div class="li ${on?'on':''}" style="left:${x}px;top:${y}px;width:${w}px">${t}</div>`)}
+
+// I THE VOICE
+let b=bay(0,'I','THE VOICE','what you bring');
+cap(b.x+14,72,'WHO SPEAKS');
+['Any','Low Voice','High Voice','Child / Falsetto','Whisper'].forEach((n,i)=>li(b.x+12,88+i*20,b.w-24,n,i==0));
+cap(b.x+14,200,'BENT');
+sl(b,218,'Tuned Voice','70 %',.7);
+sl(b,248,'Robot','20 %',.2);sl(b,278,'Shift','0 Hz',.5);sl(b,308,'Formant','-40 %',.3);sl(b,338,'Depth','60 %',.6);
+put(`<svg class="abs" style="left:${b.x+14}px;top:368px" width="${b.w-28}" height="22" viewBox="0 0 120 22"><g stroke="#4fa99a" stroke-opacity=".6">${[...Array(20)].map((_,i)=>{const h=3+16*Math.abs(Math.sin(i*1.3+2));return `<line x1="${4+i*5.8}" y1="${11-h/2}" x2="${4+i*5.8}" y2="${11+h/2}" stroke-width="3"/>`}).join('')}</g></svg>`);
+
+// II THE KEY : a pitch ring
+b=bay(1,'II','THE KEY','where it sings');
+const cx=b.x+b.w/2,cy=124,rr=40;
+const names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const pos=i=>[cx+rr*Math.sin(i*Math.PI/6),cy-rr*Math.cos(i*Math.PI/6)];
+const lit=[7,10,2];
+const P=i=>pos(i).map(v=>v.toFixed(1)).join(' ');
+let sv=`<svg class="abs" style="left:0;top:0" width="900" height="400"><circle cx="${cx}" cy="${cy}" r="${rr}" fill="none" stroke="#263640"/>`;
+sv+=`<path d="M${P(7)} L${P(10)} L${P(2)}Z" fill="#c9a46a" fill-opacity=".14" stroke="#c9a46a" stroke-opacity=".7"/>`;
+names.forEach((n,i)=>{const[px,py]=pos(i);const on=lit.includes(i),root=i==7;sv+=`<circle cx="${px}" cy="${py}" r="${root?9:on?7.5:6.5}" fill="${root?'#c9a46a':on?'#2a2f2c':'#101a1f'}" stroke="${on?'#c9a46a':'#263640'}"/><text x="${px}" y="${py+3}" font-size="${root?9:8}" fill="${root?'#0b1013':on?'#dcd3c2':'#86a0ad'}" text-anchor="middle" font-family="Spectral">${n}</text>`});
+sv+=`<text x="${cx}" y="${cy+5}" fill="#e8fbff" font-family="Fell" font-size="17" text-anchor="middle">G2</text></svg>`;put(sv);
+live(b.x+14,176,b.w-28,'the root, and the notes the scale sings','center');
+cap(b.x+14,200,'SCALE');
+['Drone','Fifth','Octaves','Minor Chord','Cluster'].forEach((n,i)=>li(b.x+10+(i%2)*84,216+Math.floor(i/2)*21,84,n,i==3));
+sl(b,290,'Octave','2',.33);sl(b,320,'Intone','80 %',.8);
+cap(b.x+14,356,'LOCKED TO');
+put(`<div class="abs" style="left:${b.x+14}px;top:370px;width:${b.w-28}px;font-family:Fell;font-size:15px;text-align:center;color:var(--teal2)">G2 Minor Chord</div>`);
+
+// III THE CHOIR
+b=bay(2,'III','THE CHOIR','three voices, one note');
+const lane=(y,h,title,v,act,sub,extra)=>{const lvl=parseFloat(v)/100;
+ put(`<div class="lane" style="left:${b.x+10}px;width:${b.w-20}px;top:${y}px;height:${h}px"></div>`);
+ cap(b.x+20,y+7,title);
+ put(`<div class="abs" style="left:${b.x+b.w-84}px;top:${y+6}px;width:64px;text-align:right;font-size:11.5px;color:var(--text)">${v}</div>`);
+ put(`<div class="abs" style="left:${b.x+20}px;top:${y+24}px;width:${b.w-40}px;height:14px;background:#0e1419;border:1px solid #1d2a31"><i style="position:absolute;left:0;top:0;bottom:0;width:${act*100}%;background:linear-gradient(90deg,#4fa99a22,#7fd1bf88)"></i><i style="position:absolute;top:-3px;bottom:-3px;left:${lvl*100}%;width:3px;background:#c9a46a"></i></div>`);
+ live(b.x+20,y+40,b.w-40,sub);extra&&extra(y)};
+lane(68,104,'VOCODER','50 %',.72,'the glow is what it is singing now',y=>{
+  ['Stacked Saws','Choir Pulses','Square Drone','Comb Noise'].forEach((n,i)=>chip(b.x+20+(i%2)*104,y+58+Math.floor(i/2)*21,100,n,i==1))});
+lane(178,102,'THE CANT','20 %',.35,'flashes with each syllable',y=>{
+  sl(b,y+54,'Cadence','50 %',.5,b.x+14,104);sl(b,y+54,'Gate','-48 dB',.44,b.x+134,94);
+  put(`<div class="abs" style="left:${b.x+20}px;top:${y+78}px;width:${b.w-40}px;height:20px;border:1px solid var(--teal);text-align:center;line-height:18px;font-family:Fell;font-size:13px">REROLL</div>`)});
+lane(286,88,'RITE CHOIR','90 %',.9,'swells with your voice',y=>{
+  sl(b,y+54,'Detune','40 ct',.4,b.x+14,104);sl(b,y+54,'Unison','6',.83,b.x+134,94)});
+
+// IV THE RUIN
+b=bay(3,'IV','THE RUIN','weight, grit, tearing');
+sl(b,76,'Metal','45 %',.45);sl(b,106,'Crush','0 %',0);sl(b,136,'Might','0 %',0);
+cap(b.x+14,184,'GLITCH');
+sl(b,200,'Glitch','5 %',.05);sl(b,230,'Rate','2.00 Hz',.45);sl(b,260,'Chance','50 %',.5);
+cap(b.x+14,298,'SYNC');
+['Free','1/4','1/8','1/16','1/32'].forEach((n,i)=>chip(b.x+12+(i%3)*42,314+Math.floor(i/3)*24,40,n,i==0));
+const T=[0,0,1,0,0,1,1,0,0,0,1,0,0,0,1,0];
+put(`<svg class="abs" style="left:${b.x+14}px;top:362px" width="${b.w-28}" height="26">${T.map((on,i)=>`<rect x="${i*8}" y="${on?2:20}" width="5" height="${on?22:4}" fill="${on?'#d9622e':'#263640'}"/>`).join('')}</svg>`);
+
+// V THE VAULT
+b=bay(4,'V','THE VAULT','room, and out');
+sl(b,76,'Chamber','55 %',.55);
+cap(b.x+14,112,'ROOM');
+['Chamber','Cathedral'].forEach((n,i)=>chip(b.x+12,128+i*24,b.w-24,n,i==1));
+sl(b,190,'Output','0.0 dB',.67);sl(b,220,'Ceiling','-1.0 dB',.92);
+cap(b.x+14,262,'LEVEL');
+put(`<div class="abs" style="left:${b.x+14}px;top:278px;width:${b.w-28}px;height:100px;border:1px solid #1d2a31;background:#0c1317"><i style="position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(0deg,#4fa99a55,#7fd1bf99)"></i><i style="position:absolute;left:0;right:0;top:8%;height:1px;background:#d9622e"></i><span class="live" style="left:6px;top:-1px;color:#d9622e;">ceiling</span></div>`);
+cur=R;
+// footer
+add(`<div class="abs" style="left:20px;top:603px;font-family:Fell;font-size:12px;color:var(--dim);letter-spacing:.06em">LATENCY <span style="color:var(--teal2)">0.0 ms</span></div>`);
+add(`<div class="abs" style="right:22px;top:603px;font-family:Fell;font-size:12px;color:var(--dim)">KEY &nbsp;<span style="color:var(--teal2)">G2 Minor Chord</span></div>`);
+</script></body></html>
