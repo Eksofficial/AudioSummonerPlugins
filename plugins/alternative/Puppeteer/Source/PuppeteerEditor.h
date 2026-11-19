@@ -3,7 +3,7 @@
 #include "PuppeteerProcessor.h"
 #include "SkUI.h"
 
-namespace pptui { class SourceGrid; class LinkedPanel; class ThreadList; class SourceCard; class MacroPad; }
+namespace pptui { class SourceGrid; class LinkedPanel; class ThreadList; class SourceCard; class MacroPad; class Picker; class ThreadMenu; }
 
 //==============================================================================
 // The plate (860 x 212): a dark puppet stage. The 25 sources stand on the left, the linked plugins on the right,
@@ -29,6 +29,12 @@ public:
     ~PuppeteerEditor() override;
 
     void select (int source);
+    // the binding picker over the window: a source to a parameter (ear < 0) or a Listen slot to a signal (ear 0..3)
+    void openPicker (int source, uint64_t target, int ear);
+    void closePicker();
+    // a thread's own menu (remove, full, inverted, reset), laid over the window where you right-clicked
+    void openThreadMenu (int thread, juce::Component* from, juce::Point<float> at);
+    void closeThreadMenu();
     int selected() const { return sel; }
 
 private:
@@ -45,4 +51,6 @@ private:
     juce::Component* gear = nullptr;
     int sel = 0, lastThreads = -1, artTick = 0;
     bool wasLearning = false;
+    std::unique_ptr<pptui::Picker> picker;
+    std::unique_ptr<pptui::ThreadMenu> menu;
 };

@@ -27,6 +27,8 @@ namespace
         int pos = 0;
         int sel = 0;
         std::function<void (int)> select;
+        std::function<void (int, uint64_t, int)> openPicker;   // source, target (0 = choose), ear (-1 = a parameter)
+        std::function<void (int, juce::Component*, juce::Point<float>)> openThreadMenu;   // thread, where it was clicked
         // 1.1.0: the attractor's trail, the steps' afterglow, the beat (host's, or a free count while stopped)
         static constexpr int kTrail = 90;
         float chaosX[kTrail] {}, chaosY[kTrail] {};
@@ -504,18 +506,7 @@ namespace pptui
             if (i < 0) return;
             const auto& l = proc.linked()[(size_t) i];
             const int sel = shared != nullptr ? shared->sel : 0;
-            juce::PopupMenu m;
-            m.addSectionHeader ("Thread " + juce::String (kSourceNames[sel]) + " to " + l.title());
-            for (int k = 0; k < (int) l.params.size(); ++k) m.addItem (k + 1, l.params[(size_t) k].second);
-            const uint64_t id = l.id;
-            juce::Component::SafePointer<LinkedPanel> safe (this);
-            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [safe, id, sel] (int r)
-            {
-                if (safe == nullptr || r <= 0) return;
-                if (auto* lk = safe->proc.findLinked (id))
-                    if (r - 1 < (int) lk->params.size()) safe->proc.addThread (sel, id, lk->params[(size_t) (r - 1)].first);
-                safe->repaint();
-            });
+            if (shared != nullptr && shared->openPicker) shared->openPicker (sel, l.id, -1);
         }
         void mouseMove (const juce::MouseEvent& e) override { const int h = rowAt (e.position); if (h != hover) { hover = h; repaint(); } }
         void mouseExit (const juce::MouseEvent&) override { hover = -1; repaint(); }
@@ -691,22 +682,7 @@ namespace pptui
             if (closeRect (i).contains (e.position)) { proc.removeThread (ti); repaint(); return; }
             if (e.mods.isPopupMenu())
             {
-                juce::PopupMenu m;
-                m.addItem (1, "Remove this thread");
-                m.addItem (2, "Amount 100 %");
-                m.addItem (3, "Amount -100 %");
-                m.addItem (4, "Invert");
-                juce::Component::SafePointer<ThreadList> safe (this);
-                m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [safe, ti] (int r)
-                {
-                    if (safe == nullptr) return;
-                    auto& P = safe->proc;
-                    if (r == 1) P.removeThread (ti);
-                    else if (r == 2) P.setAmount (ti, 1.0f);
-                    else if (r == 3) P.setAmount (ti, -1.0f);
-                    else if (r == 4 && ti < (int) P.threads().size()) P.setAmount (ti, -P.threads()[(size_t) ti].amount);
-                    safe->repaint();
-                });
+                if (shared != nullptr && shared->openThreadMenu) shared->openThreadMenu (ti, this, e.position);
                 return;
             }
             dragRow = ti;
@@ -743,24 +719,7 @@ namespace pptui
         juce::Rectangle<float> closeRect (int i) const { return { (float) getWidth() - 15.0f, (float) (i * kRowH) + 2.0f, 13.0f, 13.0f }; }
         void addMenu()
         {
-            const auto& L = proc.linked();
-            juce::PopupMenu m;
-            if (L.empty()) m.addItem (-1, "No linked plugins (load Slumber or Aether)", false);
-            std::vector<std::pair<uint64_t, juce::String>> items;
-            for (auto& l : L)
-            {
-                juce::PopupMenu sub;
-                for (auto& p : l.params) { items.push_back ({ l.id, p.first }); sub.addItem ((int) items.size(), p.second); }
-                m.addSubMenu (l.title(), sub);
-            }
-            const int src = sel();
-            juce::Component::SafePointer<ThreadList> safe (this);
-            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&add), [safe, items, src] (int r)
-            {
-                if (safe == nullptr || r <= 0 || r > (int) items.size()) return;
-                safe->proc.addThread (src, items[(size_t) (r - 1)].first, items[(size_t) (r - 1)].second);
-                safe->repaint();
-            });
+            if (shared != nullptr && shared->openPicker) shared->openPicker (sel(), 0, -1);
         }
         PuppeteerProcessor& proc;
         sk::ui::TextButton link, add;
@@ -1058,23 +1017,7 @@ namespace pptui
 
         void chooseEar (int k)
         {
-            juce::PopupMenu m;
-            std::vector<std::pair<uint64_t, juce::String>> items;
-            m.addItem (1000, "None");
-            for (auto& l : proc.linked())
-            {
-                juce::PopupMenu sub;
-                for (auto& sname : l.signals) { items.push_back ({ l.id, sname }); sub.addItem ((int) items.size(), sname); }
-                m.addSubMenu (l.title(), sub);
-            }
-            juce::Component::SafePointer<SourceCard> safe (this);
-            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (earButtons[(size_t) k]), [safe, items, k] (int r)
-            {
-                if (safe == nullptr || r <= 0) return;
-                if (r == 1000) safe->proc.setEar (k, 0, {});
-                else if (r <= (int) items.size()) safe->proc.setEar (k, items[(size_t) (r - 1)].first, items[(size_t) (r - 1)].second);
-                safe->timerCallback();
-            });
+            if (shared != nullptr && shared->openPicker) shared->openPicker (srcListen + k, 0, k);
         }
 
         void timerCallback() override
@@ -1102,6 +1045,543 @@ namespace pptui
         std::vector<StepBars*> bars;
         std::array<sk::ui::TextButton*, 4> earButtons {};
         int cur = 0;
+    };
+
+    //==========================================================================
+    // The binding picker: a page laid over the window. The linked plugins down the left (track colour, plugin, track),
+    // a search line, and the chosen plugin's parameters as tiles (each with a small mark for a dial, a switch or a list,
+    // and its range); tiles already bound to this source are gold with their amount. Hover a tile and a thread runs to it
+    // from the source's sigil. Click binds and closes; Shift-click binds and keeps it open; Esc or a click outside closes.
+    // For a Listen source the tiles are the plugin's signals.
+    class Picker : public juce::Component, private juce::Timer
+    {
+    public:
+        Picker (PuppeteerProcessor& p, int source, uint64_t target, int earSlot, std::function<void()> onClose)
+            : proc (p), src (source), ear (earSlot), close (std::move (onClose))
+        {
+            const auto& L = proc.linked();
+            chosen = target;
+            if (chosen == 0 && ! L.empty())
+            {
+                chosen = L.front().id;
+                if (ear >= 0 && proc.ear (ear).target != 0 && proc.findLinked (proc.ear (ear).target) != nullptr) chosen = proc.ear (ear).target;
+            }
+            search.setTextToShowWhenEmpty (ear >= 0 ? "Search signals" : "Search parameters", skc::dim);
+            search.setFont (skc::sans (12.5f));
+            search.setColour (juce::TextEditor::backgroundColourId, skc::bg.withAlpha (0.9f));
+            search.setColour (juce::TextEditor::textColourId, skc::text);
+            search.setColour (juce::TextEditor::outlineColourId, skc::line);
+            search.setColour (juce::TextEditor::focusedOutlineColourId, gold());
+            search.setColour (juce::TextEditor::highlightColourId, gold().withAlpha (0.3f));
+            search.setColour (juce::CaretComponent::caretColourId, gold());
+            search.onTextChange = [this] { scroll = 0; hover = -1; repaint(); };
+            search.onEscapeKey = [this] { dismiss(); };
+            search.onReturnKey = [this] { const auto t = tiles(); if (t.size() == 1) bind (t.front(), false); };
+            addAndMakeVisible (search);
+            setWantsKeyboardFocus (true);
+            startTimerHz (30);
+        }
+
+        void resized() override
+        {
+            panel = juce::Rectangle<float> (0.0f, 0.0f, 600.0f, 392.0f).withCentre (getLocalBounds().toFloat().getCentre());
+            search.setBounds (juce::Rectangle<float> (panel.getX() + 196.0f, panel.getY() + 58.0f, panel.getWidth() - 214.0f, 26.0f).toNearestInt());
+        }
+        void visibilityChanged() override { if (isShowing()) search.grabKeyboardFocus(); }
+
+        void paint (juce::Graphics& g) override
+        {
+            const float a = juce::jmin (1.0f, appear);
+            const float tt = (float) nowSec();
+            g.setColour (juce::Colours::black.withAlpha (0.55f * a));
+            g.fillAll();
+            g.setColour (crimson().withAlpha (0.06f * a));
+            g.fillAll();
+
+            // the page: soot, a gold edge, a summoning circle watermark, embers
+            const auto P = panel.translated (0.0f, (1.0f - a) * 10.0f);
+            g.setGradientFill (juce::ColourGradient (skc::panel.brighter (0.06f), P.getX(), P.getY(), skc::bg, P.getX(), P.getBottom(), false));
+            g.fillRoundedRectangle (P, 6.0f);
+            g.setColour (gold().withAlpha (0.55f * a));
+            g.drawRoundedRectangle (P.reduced (0.5f), 6.0f, 1.2f);
+            g.setColour (gold().withAlpha (0.18f * a));
+            g.drawRoundedRectangle (P.reduced (4.0f), 4.0f, 0.8f);
+            for (int c = 0; c < 4; ++c)
+            {
+                // a diamond in each corner
+                const float x = c % 2 == 0 ? P.getX() + 10.0f : P.getRight() - 10.0f, y = c < 2 ? P.getY() + 10.0f : P.getBottom() - 10.0f;
+                juce::Path dm; dm.addTriangle (x - 4, y, x, y - 4, x + 4, y); dm.addTriangle (x - 4, y, x, y + 4, x + 4, y);
+                g.setColour (gold().withAlpha (0.7f * a)); g.fillPath (dm);
+            }
+            {
+                const juce::Point<float> c (P.getRight() - 120.0f, P.getBottom() - 110.0f);
+                const float R = 150.0f;
+                g.setColour (gold().withAlpha (0.045f * a));
+                g.drawEllipse (c.x - R, c.y - R, 2 * R, 2 * R, 1.0f);
+                g.drawEllipse (c.x - R + 18, c.y - R + 18, 2 * R - 36, 2 * R - 36, 0.8f);
+                juce::Path star;
+                for (int i = 0; i <= 7; ++i)
+                {
+                    const float an = tt * 0.04f + (float) ((i * 3) % 7) / 7.0f * juce::MathConstants<float>::twoPi;
+                    const juce::Point<float> q (c.x + (R - 18) * std::sin (an), c.y - (R - 18) * std::cos (an));
+                    if (i == 0) star.startNewSubPath (q); else star.lineTo (q);
+                }
+                g.setColour (crimson().withAlpha (0.06f * a));
+                g.strokePath (star, juce::PathStrokeType (0.8f));
+            }
+            for (int i = 0; i < 16; ++i)
+            {
+                const float h1 = std::fmod ((float) i * 0.618f, 1.0f), h2 = std::fmod ((float) i * 0.414f + 0.3f, 1.0f);
+                const float y = P.getBottom() - std::fmod (tt * (5.0f + 9.0f * h2) + h1 * P.getHeight(), P.getHeight());
+                const float x = P.getX() + 20.0f + h1 * (P.getWidth() - 40.0f) + 4.0f * std::sin (tt + (float) i);
+                const float life = (y - P.getY()) / P.getHeight();
+                g.setColour ((h2 > 0.5f ? flameCol() : crimson()).withAlpha (0.25f * life * a));
+                g.fillEllipse (x - 1.0f, y - 1.0f, 2.0f, 2.0f);
+            }
+
+            // the header: the source's sigil between two candles, what is being bound, a close mark
+            sig = juce::Rectangle<float> (P.getX() + 30.0f, P.getY() + 12.0f, 34.0f, 34.0f);
+            const float v = std::abs (valueOf (src));
+            g.setColour (crimson().withAlpha ((0.12f + 0.2f * v) * a));
+            g.fillEllipse (sig.expanded (6.0f));
+            sk::sigilui::draw (g, kSourceNames[src], sig, juce::Colour (0xffffd27a).withAlpha (a), 1.3f);
+            candle (g, sig.getX() - 12.0f, sig.getBottom() - 4.0f, 10.0f, 0.8f, 1.0f);
+            candle (g, sig.getRight() + 12.0f, sig.getBottom() - 4.0f, 10.0f, 0.8f, 2.0f);
+            g.setColour (gold().withAlpha (a));
+            g.setFont ((grimoire::on() ? grimoire::display (19.0f) : skc::title (15.0f)).withExtraKerningFactor (0.08f));
+            const juce::String what = ear >= 0 ? "LISTEN " + juce::String (ear + 1) : "BIND " + juce::String (kSourceNames[src]).toUpperCase();
+            g.drawText (what, juce::Rectangle<float> (P.getX() + 92.0f, P.getY() + 12.0f, 360.0f, 22.0f), juce::Justification::centredLeft, false);
+            g.setColour (skc::dim.withAlpha (a));
+            g.setFont (grimoire::on() ? grimoire::italic (13.0f) : skc::sans (11.0f));
+            g.drawText (ear >= 0 ? "choose a signal a linked plugin gives" : "choose what it moves", juce::Rectangle<float> (P.getX() + 92.0f, P.getY() + 32.0f, 360.0f, 16.0f), juce::Justification::centredLeft, false);
+            closeRect = juce::Rectangle<float> (P.getRight() - 34.0f, P.getY() + 12.0f, 20.0f, 20.0f);
+            g.setColour ((hoverClose ? skc::text : skc::dim).withAlpha (a));
+            g.drawLine (closeRect.getX() + 5, closeRect.getY() + 5, closeRect.getRight() - 5, closeRect.getBottom() - 5, 1.4f);
+            g.drawLine (closeRect.getRight() - 5, closeRect.getY() + 5, closeRect.getX() + 5, closeRect.getBottom() - 5, 1.4f);
+
+            // the linked plugins
+            const auto& L = proc.linked();
+            g.setColour (gold().withAlpha (0.8f * a));
+            g.setFont ((grimoire::on() ? grimoire::display (12.5f) : skc::title (10.0f)).withExtraKerningFactor (0.14f));
+            g.drawText ("LINKED", juce::Rectangle<float> (P.getX() + 20.0f, P.getY() + 62.0f, 160.0f, 16.0f), juce::Justification::centredLeft, false);
+            if (L.empty())
+            {
+                g.setColour (skc::dim.withAlpha (a));
+                g.setFont (skc::sans (11.5f));
+                g.drawFittedText ("No plugins linked yet. Load Slumber or Aether on any track.", juce::Rectangle<float> (P.getX() + 20.0f, P.getY() + 84.0f, 160.0f, 60.0f).toNearestInt(), juce::Justification::topLeft, 4, 0.9f);
+            }
+            for (int i = 0; i < (int) L.size() && i < 9; ++i)
+            {
+                const auto r = plugRect (i);
+                const bool on = L[(size_t) i].id == chosen, hov = i == hoverPlug;
+                g.setColour ((on ? gold().withAlpha (0.16f) : (hov ? skc::panel.brighter (0.15f) : skc::panel)).withMultipliedAlpha (a));
+                g.fillRoundedRectangle (r, 3.0f);
+                g.setColour ((on ? gold() : skc::border).withAlpha (a));
+                g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, on ? 1.4f : 1.0f);
+                g.setColour ((L[(size_t) i].colour.getAlpha() > 0 ? L[(size_t) i].colour : skc::dim).withAlpha (a));
+                g.fillRect (r.getX() + 4.0f, r.getY() + 6.0f, 3.0f, r.getHeight() - 12.0f);
+                g.setColour (skc::text.withAlpha (a));
+                g.setFont (skc::sans (11.5f, true));
+                g.drawFittedText (L[(size_t) i].plugin, r.withTrimmedLeft (13.0f).withHeight (18.0f).translated (0, 3).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+                g.setColour (skc::dim.withAlpha (a));
+                g.setFont (skc::sans (10.0f));
+                const auto tr = L[(size_t) i].track.isNotEmpty() ? L[(size_t) i].track : juce::String ("slot ") + juce::String (L[(size_t) i].slot + 1);
+                g.drawFittedText (tr, r.withTrimmedLeft (13.0f).withTrimmedTop (18.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+                int bound = 0;
+                for (auto& t : proc.threads()) if (t.target == L[(size_t) i].id && t.src == src) ++bound;
+                for (int k = 0; k < juce::jmin (4, bound); ++k) { g.setColour (gold().withAlpha (a)); g.fillEllipse (r.getRight() - 9.0f - (float) k * 5.0f, r.getY() + 6.0f, 3.5f, 3.5f); }
+            }
+
+            // the tiles
+            const auto T = tiles();
+            const auto area = tileArea();
+            g.saveState();
+            g.reduceClipRegion (area.toNearestInt());
+            for (int i = 0; i < (int) T.size(); ++i)
+            {
+                const auto r = tileRect (i);
+                if (! r.intersects (area)) continue;
+                drawTile (g, T[(size_t) i], r, i == hover, a);
+            }
+            g.restoreState();
+            if (T.empty() && ! L.empty())
+            {
+                g.setColour (skc::dim.withAlpha (a));
+                g.setFont (grimoire::on() ? grimoire::italic (13.0f) : skc::sans (11.0f));
+                g.drawText ("Nothing here by that name.", area, juce::Justification::centred, false);
+            }
+
+            // hover: a thread runs from the sigil to the tile, sparks flowing down it
+            if (juce::isPositiveAndBelow (hover, (int) T.size()))
+            {
+                const auto r = tileRect (hover);
+                if (r.intersects (area))
+                {
+                    juce::Path p;
+                    const juce::Point<float> s0 (sig.getCentreX(), sig.getBottom() + 4.0f), e (r.getX() + 6.0f, r.getCentreY());
+                    p.startNewSubPath (s0);
+                    p.cubicTo (s0.x, s0.y + 80.0f, e.x - 70.0f, e.y, e.x, e.y);
+                    glowStroke (g, p, gold().withAlpha (0.55f * a), 1.2f, 0.8f);
+                    const float len = p.getLength();
+                    for (int k = 0; k < 6; ++k) glowDot (g, p.getPointAlongPath (len * std::fmod ((float) k / 6.0f + tt * 0.6f, 1.0f)), 1.1f, gold(), 0.8f * a);
+                    g.setColour (crimson().brighter (0.3f).withAlpha (a));
+                    g.fillEllipse (e.x - 3.0f, e.y - 3.0f, 6.0f, 6.0f);
+                }
+            }
+
+            // the foot
+            g.setColour (skc::dim.withAlpha (a));
+            g.setFont (grimoire::on() ? grimoire::italic (12.5f) : skc::sans (10.5f));
+            g.drawText (juce::String::fromUTF8 (ear >= 0 ? "Click to listen  \xc2\xb7  Esc to close" : "Click to bind  \xc2\xb7  Shift-click to bind several  \xc2\xb7  Esc to close"),
+                        juce::Rectangle<float> (P.getX() + 196.0f, P.getBottom() - 26.0f, P.getWidth() - 214.0f, 16.0f), juce::Justification::centredLeft, false);
+        }
+
+        void mouseMove (const juce::MouseEvent& e) override
+        {
+            const int h = tileAt (e.position), hp = plugAt (e.position);
+            const bool hc = closeRect.contains (e.position);
+            if (h != hover || hp != hoverPlug || hc != hoverClose) { hover = h; hoverPlug = hp; hoverClose = hc; repaint(); }
+            setMouseCursor (h >= 0 || hp >= 0 || hc ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+        }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (! panel.contains (e.position) || closeRect.contains (e.position)) { dismiss(); return; }
+            if (const int hp = plugAt (e.position); hp >= 0)
+            {
+                chosen = proc.linked()[(size_t) hp].id; scroll = 0; hover = -1; repaint(); return;
+            }
+            const auto T = tiles();
+            if (const int h = tileAt (e.position); juce::isPositiveAndBelow (h, (int) T.size())) bind (T[(size_t) h], e.mods.isShiftDown());
+        }
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override
+        {
+            const int rows = ((int) tiles().size() + kCols - 1) / kCols;
+            const int vis = (int) (tileArea().getHeight() / kRowH);
+            scroll = juce::jlimit (0, juce::jmax (0, rows - vis), scroll + (w.deltaY < 0 ? 1 : -1));
+            repaint();
+        }
+        bool keyPressed (const juce::KeyPress& k) override { if (k == juce::KeyPress::escapeKey) { dismiss(); return true; } return false; }
+
+    private:
+        static constexpr int kCols = 3;
+        static constexpr float kRowH = 46.0f;
+        struct Tile { juce::String id, name, info; int kind = 0; bool bound = false; float amount = 0.0f; };
+
+        std::vector<Tile> tiles() const
+        {
+            std::vector<Tile> t;
+            const auto* l = proc.findLinked (chosen);
+            if (l == nullptr) return t;
+            const auto q = search.getText().trim();
+            if (ear >= 0)
+            {
+                for (auto& sname : l->signals)
+                {
+                    if (q.isNotEmpty() && ! sname.containsIgnoreCase (q)) continue;
+                    const bool b = proc.ear (ear).target == l->id && proc.ear (ear).signal == sname;
+                    t.push_back ({ sname, sname, "0..1", 3, b, 0.0f });
+                }
+                return t;
+            }
+            for (int i = 0; i < (int) l->params.size(); ++i)
+            {
+                const auto& pr = l->params[(size_t) i];
+                if (q.isNotEmpty() && ! pr.second.containsIgnoreCase (q)) continue;
+                Tile tl { pr.first, pr.second, {}, 0, false, 0.0f };
+                if (i < (int) l->ranges.size())
+                {
+                    const auto& rg = l->ranges[(size_t) i];
+                    tl.kind = rg.kind;
+                    if (rg.kind == 1) tl.info = "switch";
+                    else if (rg.kind == 2) tl.info = juce::String (rg.choices) + " choices";
+                    else tl.info = juce::String (rg.lo, std::abs (rg.hi - rg.lo) < 10.0f ? 2 : 0) + " .. " + juce::String (rg.hi, std::abs (rg.hi - rg.lo) < 10.0f ? 2 : 0);
+                }
+                for (auto& th : proc.threads())
+                    if (th.target == l->id && th.param == pr.first && th.src == src) { tl.bound = true; tl.amount = th.amount; }
+                t.push_back (tl);
+            }
+            return t;
+        }
+
+        void drawTile (juce::Graphics& g, const Tile& t, juce::Rectangle<float> r, bool hov, float a)
+        {
+            g.setColour ((t.bound ? gold().withAlpha (0.15f) : (hov ? skc::panel.brighter (0.18f) : skc::panel.withAlpha (0.92f))).withMultipliedAlpha (a));
+            g.fillRoundedRectangle (r, 3.0f);
+            if (hov) { g.setColour (gold().withAlpha (0.18f * a)); g.drawRoundedRectangle (r.expanded (1.5f), 4.0f, 3.0f); }
+            g.setColour ((t.bound || hov ? gold() : skc::border).withAlpha (a));
+            g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, t.bound || hov ? 1.3f : 1.0f);
+            // a small mark for what it is: a dial, a switch, a list, a signal
+            const auto m = juce::Rectangle<float> (r.getX() + 8.0f, r.getCentreY() - 8.0f, 16.0f, 16.0f);
+            const auto mc = (t.bound || hov ? juce::Colour (0xffffd27a) : gold().withAlpha (0.7f)).withMultipliedAlpha (a);
+            g.setColour (mc);
+            if (t.kind == 0)
+            {
+                juce::Path arc; arc.addCentredArc (m.getCentreX(), m.getCentreY(), 6.5f, 6.5f, 0.0f, -2.4f, 2.4f, true);
+                g.strokePath (arc, juce::PathStrokeType (1.4f));
+                g.drawLine (m.getCentreX(), m.getCentreY(), m.getCentreX() + 4.5f, m.getCentreY() - 4.5f, 1.4f);
+            }
+            else if (t.kind == 1)
+            {
+                g.drawRoundedRectangle (m.reduced (1.0f, 4.5f), 3.5f, 1.2f);
+                g.fillEllipse (m.getRight() - 8.0f, m.getCentreY() - 2.5f, 5.0f, 5.0f);
+            }
+            else if (t.kind == 2)
+            {
+                for (int k = 0; k < 3; ++k) { g.fillEllipse (m.getX() + 1.0f, m.getY() + 3.0f + (float) k * 4.5f, 2.2f, 2.2f); g.drawLine (m.getX() + 5.0f, m.getY() + 4.1f + (float) k * 4.5f, m.getRight() - 1.0f, m.getY() + 4.1f + (float) k * 4.5f, 1.0f); }
+            }
+            else
+            {
+                juce::Path w;
+                for (int k = 0; k <= 16; ++k) { const float x = m.getX() + (float) k, y = m.getCentreY() - 5.0f * std::sin ((float) k * 0.6f + (float) nowSec() * 3.0f) * std::exp (-0.08f * (float) k); if (k == 0) w.startNewSubPath (x, y); else w.lineTo (x, y); }
+                g.strokePath (w, juce::PathStrokeType (1.2f));
+            }
+            g.setColour (skc::text.withAlpha (a));
+            g.setFont (skc::sans (11.5f, true));
+            g.drawFittedText (t.name, juce::Rectangle<float> (r.getX() + 30.0f, r.getY() + 5.0f, r.getWidth() - 36.0f, 16.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+            g.setColour ((t.bound ? gold() : skc::dim).withAlpha (a));
+            g.setFont (skc::sans (10.0f, t.bound));
+            const juce::String sub = t.bound ? (ear >= 0 ? juce::String ("listening") : "bound  " + juce::String ((int) std::lround (t.amount * 100.0f)) + " %") : t.info;
+            g.drawFittedText (sub, juce::Rectangle<float> (r.getX() + 30.0f, r.getY() + 21.0f, r.getWidth() - 36.0f, 14.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+        }
+
+        void bind (const Tile& t, bool keepOpen)
+        {
+            if (ear >= 0) proc.setEar (ear, chosen, t.id);
+            else proc.addThread (src, chosen, t.id);
+            if (keepOpen) repaint(); else dismiss();
+        }
+        void dismiss() { stopTimer(); if (close) { auto c = close; close = nullptr; c(); } }
+
+        void timerCallback() override
+        {
+            if (appear < 1.0f) appear = juce::jmin (1.0f, appear + 0.2f);
+            repaint();
+        }
+
+        juce::Rectangle<float> plugRect (int i) const { return { panel.getX() + 16.0f, panel.getY() + 84.0f + (float) i * 34.0f, 164.0f, 30.0f }; }
+        int plugAt (juce::Point<float> p) const
+        {
+            for (int i = 0; i < (int) proc.linked().size() && i < 9; ++i) if (plugRect (i).contains (p)) return i;
+            return -1;
+        }
+        juce::Rectangle<float> tileArea() const { return { panel.getX() + 196.0f, panel.getY() + 94.0f, panel.getWidth() - 214.0f, panel.getHeight() - 128.0f }; }
+        juce::Rectangle<float> tileRect (int i) const
+        {
+            const auto A = tileArea();
+            const float w = (A.getWidth() - 8.0f * (kCols - 1)) / kCols;
+            const int row = i / kCols - scroll, col = i % kCols;
+            return { A.getX() + (float) col * (w + 8.0f), A.getY() + (float) row * kRowH, w, kRowH - 8.0f };
+        }
+        int tileAt (juce::Point<float> p) const
+        {
+            if (! tileArea().contains (p)) return -1;
+            const int n = (int) tiles().size();
+            for (int i = 0; i < n; ++i) if (tileRect (i).contains (p)) return i;
+            return -1;
+        }
+
+        PuppeteerProcessor& proc;
+        int src, ear;
+        std::function<void()> close;
+        uint64_t chosen = 0;
+        juce::TextEditor search;
+        juce::Rectangle<float> panel, sig, closeRect;
+        int hover = -1, hoverPlug = -1, scroll = 0;
+        bool hoverClose = false;
+        float appear = 0.0f;
+    };
+
+    //==========================================================================
+    // A thread's menu, in the picker's dress: a small page where you right-clicked, the source's sigil and the thread's
+    // name at its head, then the deeds, each with its mark; hovering lights a row and runs a spark along it. Removing
+    // is in blood red. Esc or a click outside closes.
+    class ThreadMenu : public juce::Component, private juce::Timer
+    {
+    public:
+        ThreadMenu (PuppeteerProcessor& p, int threadIndex, juce::Point<float> at, std::function<void()> onClose)
+            : proc (p), ti (threadIndex), anchor (at), close (std::move (onClose))
+        {
+            if (juce::isPositiveAndBelow (ti, (int) proc.threads().size()))
+            {
+                const auto& t = proc.threads()[(size_t) ti];
+                title = proc.threadTitle (t);
+                place = proc.threadPlace (t);
+                src = t.src;
+                items.push_back ({ 1, "Full strength", "100 %", 0 });
+                items.push_back ({ 2, "Full, turned over", "-100 %", 1 });
+                items.push_back ({ 3, "Invert", "flip the sign", 2 });
+                items.push_back ({ 4, "Back to a quarter", "25 %", 3 });
+                if (isPeriodic (t.src)) items.push_back ({ 5, "Phase to zero", juce::String ((int) std::lround (t.phase * 360.0f)) + juce::String::fromUTF8 ("\xc2\xb0 now"), 4 });
+                items.push_back ({ 6, "Cut this thread", "remove it", 5 });
+            }
+            setWantsKeyboardFocus (true);
+            startTimerHz (30);
+        }
+
+        void resized() override
+        {
+            const float w = 210.0f, h = 52.0f + (float) items.size() * kRowH + 10.0f;
+            auto b = juce::Rectangle<float> (anchor.x + 4.0f, anchor.y + 4.0f, w, h);
+            const auto area = getLocalBounds().toFloat().reduced (8.0f);
+            if (b.getRight() > area.getRight()) b.setX (anchor.x - w - 4.0f);
+            if (b.getBottom() > area.getBottom()) b.setY (area.getBottom() - h);
+            box = b.constrainedWithin (area);
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            const float a = juce::jmin (1.0f, appear), tt = (float) nowSec();
+            g.setColour (juce::Colours::black.withAlpha (0.22f * a));
+            g.fillAll();
+            const auto B = box.translated (0.0f, (1.0f - a) * 6.0f);
+            g.setColour (juce::Colours::black.withAlpha (0.45f * a));
+            g.fillRoundedRectangle (B.translated (3.0f, 5.0f), 6.0f);
+            g.setGradientFill (juce::ColourGradient (skc::panel.brighter (0.07f), B.getX(), B.getY(), skc::bg, B.getX(), B.getBottom(), false));
+            g.fillRoundedRectangle (B, 5.0f);
+            g.setColour (gold().withAlpha (0.55f * a));
+            g.drawRoundedRectangle (B.reduced (0.5f), 5.0f, 1.2f);
+            g.setColour (gold().withAlpha (0.16f * a));
+            g.drawRoundedRectangle (B.reduced (3.5f), 3.5f, 0.8f);
+            for (int c = 0; c < 4; ++c)
+            {
+                const float x = c % 2 == 0 ? B.getX() + 8.0f : B.getRight() - 8.0f, y = c < 2 ? B.getY() + 8.0f : B.getBottom() - 8.0f;
+                juce::Path dm; dm.addTriangle (x - 3, y, x, y - 3, x + 3, y); dm.addTriangle (x - 3, y, x, y + 3, x + 3, y);
+                g.setColour (gold().withAlpha (0.7f * a)); g.fillPath (dm);
+            }
+
+            // the head: the source's sigil, the thread's name and where it goes
+            const auto sg = juce::Rectangle<float> (B.getX() + 14.0f, B.getY() + 12.0f, 24.0f, 24.0f);
+            g.setColour (crimson().withAlpha ((0.12f + 0.18f * std::abs (valueOf (src))) * a));
+            g.fillEllipse (sg.expanded (4.0f));
+            sk::sigilui::draw (g, kSourceNames[src], sg, juce::Colour (0xffffd27a).withAlpha (a), 1.1f);
+            g.setColour (skc::text.withAlpha (a));
+            g.setFont (skc::sans (12.5f, true));
+            g.drawFittedText (title, juce::Rectangle<float> (B.getX() + 46.0f, B.getY() + 10.0f, B.getWidth() - 56.0f, 16.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+            g.setColour (skc::dim.withAlpha (a));
+            g.setFont (skc::sans (10.0f));
+            g.drawFittedText (juce::String (kSourceNames[src]) + juce::String::fromUTF8 ("  \xe2\x86\x92  ") + place,
+                              juce::Rectangle<float> (B.getX() + 46.0f, B.getY() + 26.0f, B.getWidth() - 56.0f, 13.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+            g.setColour (gold().withAlpha (0.3f * a));
+            g.drawHorizontalLine ((int) (B.getY() + 46.0f), B.getX() + 12.0f, B.getRight() - 12.0f);
+
+            // the deeds
+            for (int i = 0; i < (int) items.size(); ++i)
+            {
+                const auto r = rowRect (i).translated (0.0f, (1.0f - a) * 6.0f);
+                const auto& it = items[(size_t) i];
+                const bool hov = i == hover, cut = it.id == 6;
+                const auto ink = cut ? crimson().brighter (0.35f) : juce::Colour (0xffffd27a);
+                if (hov)
+                {
+                    g.setColour ((cut ? crimson() : gold()).withAlpha (0.16f * a));
+                    g.fillRoundedRectangle (r, 3.0f);
+                    g.setColour ((cut ? crimson() : gold()).withAlpha (0.45f * a));
+                    g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
+                    const float u = std::fmod (tt * 0.9f, 1.0f);
+                    glowDot (g, { r.getX() + 30.0f + u * (r.getWidth() - 40.0f), r.getBottom() - 2.0f }, 0.9f, cut ? crimson() : gold(), 0.8f * a);
+                }
+                drawMark (g, it.mark, juce::Rectangle<float> (r.getX() + 6.0f, r.getCentreY() - 7.0f, 14.0f, 14.0f), (hov ? ink : ink.withAlpha (0.7f)).withMultipliedAlpha (a));
+                g.setColour ((cut ? ink : skc::text).withAlpha (a));
+                g.setFont (skc::sans (11.5f, hov));
+                g.drawText (it.label, juce::Rectangle<float> (r.getX() + 28.0f, r.getY(), r.getWidth() - 90.0f, r.getHeight()), juce::Justification::centredLeft, false);
+                g.setColour ((hov ? ink : skc::dim).withAlpha (a));
+                g.setFont (skc::sans (10.0f));
+                g.drawText (it.note, juce::Rectangle<float> (r.getRight() - 84.0f, r.getY(), 78.0f, r.getHeight()), juce::Justification::centredRight, false);
+            }
+        }
+
+        void mouseMove (const juce::MouseEvent& e) override
+        {
+            int h = -1;
+            for (int i = 0; i < (int) items.size(); ++i) if (rowRect (i).contains (e.position)) h = i;
+            if (h != hover) { hover = h; repaint(); }
+            setMouseCursor (h >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+        }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (! box.contains (e.position)) { dismiss(); return; }
+            for (int i = 0; i < (int) items.size(); ++i)
+                if (rowRect (i).contains (e.position)) { act (items[(size_t) i].id); dismiss(); return; }
+        }
+        bool keyPressed (const juce::KeyPress& k) override { if (k == juce::KeyPress::escapeKey) { dismiss(); return true; } return false; }
+        void visibilityChanged() override { if (isShowing()) grabKeyboardFocus(); }
+
+    private:
+        static constexpr float kRowH = 26.0f;
+        struct Item { int id; juce::String label, note; int mark; };
+
+        juce::Rectangle<float> rowRect (int i) const { return { box.getX() + 8.0f, box.getY() + 52.0f + (float) i * kRowH, box.getWidth() - 16.0f, kRowH - 2.0f }; }
+
+        void drawMark (juce::Graphics& g, int mark, juce::Rectangle<float> m, juce::Colour c)
+        {
+            g.setColour (c);
+            const auto ct = m.getCentre();
+            if (mark == 0 || mark == 1)
+            {
+                // a full arc, up or down
+                juce::Path arc; arc.addCentredArc (ct.x, ct.y, 6.0f, 6.0f, 0.0f, -2.4f, 2.4f, true);
+                g.strokePath (arc, juce::PathStrokeType (1.4f));
+                const float d = mark == 0 ? -1.0f : 1.0f;
+                g.drawLine (ct.x, ct.y + 3.0f * d, ct.x, ct.y - 3.0f * d, 1.4f);
+                juce::Path hd; hd.addTriangle (ct.x - 2.5f, ct.y - 1.0f * d, ct.x + 2.5f, ct.y - 1.0f * d, ct.x, ct.y - 4.5f * d);
+                g.fillPath (hd);
+            }
+            else if (mark == 2)
+            {
+                // two arrows passing
+                g.drawLine (m.getX() + 1.0f, ct.y - 3.0f, m.getRight() - 2.0f, ct.y - 3.0f, 1.3f);
+                g.drawLine (m.getRight() - 1.0f, ct.y + 3.0f, m.getX() + 2.0f, ct.y + 3.0f, 1.3f);
+                juce::Path a; a.addTriangle (m.getRight(), ct.y - 3.0f, m.getRight() - 4.0f, ct.y - 6.0f, m.getRight() - 4.0f, ct.y); a.addTriangle (m.getX(), ct.y + 3.0f, m.getX() + 4.0f, ct.y, m.getX() + 4.0f, ct.y + 6.0f);
+                g.fillPath (a);
+            }
+            else if (mark == 3)
+            {
+                // a quarter arc
+                juce::Path arc; arc.addCentredArc (ct.x, ct.y, 6.0f, 6.0f, 0.0f, -2.4f, 2.4f, true);
+                g.setColour (c.withMultipliedAlpha (0.35f)); g.strokePath (arc, juce::PathStrokeType (1.2f));
+                juce::Path q; q.addCentredArc (ct.x, ct.y, 6.0f, 6.0f, 0.0f, -2.4f, -1.2f, true);
+                g.setColour (c); g.strokePath (q, juce::PathStrokeType (1.8f));
+            }
+            else if (mark == 4)
+            {
+                // a wave with its start marked
+                juce::Path w;
+                for (int k = 0; k <= 14; ++k) { const float x = m.getX() + (float) k, y = ct.y - 4.5f * std::sin ((float) k / 14.0f * juce::MathConstants<float>::twoPi); if (k == 0) w.startNewSubPath (x, y); else w.lineTo (x, y); }
+                g.strokePath (w, juce::PathStrokeType (1.2f));
+                g.fillEllipse (m.getX() - 1.5f, ct.y - 1.5f, 3.0f, 3.0f);
+            }
+            else
+            {
+                // shears across a cord
+                g.drawLine (m.getX(), ct.y, m.getRight(), ct.y, 1.0f);
+                g.drawLine (m.getX() + 3.0f, m.getY() + 1.0f, m.getRight() - 3.0f, m.getBottom() - 1.0f, 1.5f);
+                g.drawLine (m.getRight() - 3.0f, m.getY() + 1.0f, m.getX() + 3.0f, m.getBottom() - 1.0f, 1.5f);
+            }
+        }
+
+        void act (int id)
+        {
+            if (! juce::isPositiveAndBelow (ti, (int) proc.threads().size())) return;
+            const auto t = proc.threads()[(size_t) ti];
+            if (id == 1) proc.setAmount (ti, 1.0f);
+            else if (id == 2) proc.setAmount (ti, -1.0f);
+            else if (id == 3) proc.setAmount (ti, -t.amount);
+            else if (id == 4) proc.setAmount (ti, 0.25f);
+            else if (id == 5) proc.setPhase (ti, 0.0f);
+            else if (id == 6) proc.removeThread (ti);
+        }
+        void dismiss() { stopTimer(); if (close) { auto c = close; close = nullptr; c(); } }
+        void timerCallback() override { if (appear < 1.0f) appear = juce::jmin (1.0f, appear + 0.25f); repaint(); }
+
+        PuppeteerProcessor& proc;
+        int ti, src = 0;
+        juce::Point<float> anchor;
+        std::function<void()> close;
+        juce::String title, place;
+        std::vector<Item> items;
+        juce::Rectangle<float> box;
+        int hover = -1;
+        float appear = 0.0f;
     };
 
     // the gear's pop-up
@@ -1245,6 +1725,8 @@ PuppeteerEditor::PuppeteerEditor (PuppeteerProcessor& p)
     sel = juce::jlimit (0, kNumSources - 1, (int) p.apvts.state.getProperty ("selSource", 0));
     shared->sel = sel;
     shared->select = [this] (int s) { select (s); };
+    shared->openPicker = [this] (int s, uint64_t target, int ear) { openPicker (s, target, ear); };
+    shared->openThreadMenu = [this] (int t, juce::Component* from, juce::Point<float> at) { openThreadMenu (t, from, at); };
 
     setMap (map);
     grid  = plate (std::make_unique<pptui::SourceGrid> (typed), { 12, 10, 300, 192 });
@@ -1366,6 +1848,8 @@ PuppeteerEditor::PuppeteerEditor (PuppeteerProcessor& p)
 
 PuppeteerEditor::~PuppeteerEditor()
 {
+    menu.reset();
+    picker.reset();
     map.onTick = nullptr;
     shared = nullptr;
     sharedStore.reset();
@@ -1388,6 +1872,41 @@ void PuppeteerEditor::select (int s)
     if (threads != nullptr) threads->repaint();
     if (macros != nullptr) macros->repaint();
     repaint (20, kPosterY + 26, 860, 46);
+}
+
+void PuppeteerEditor::openPicker (int source, uint64_t target, int ear)
+{
+    if (typed.isLearning()) typed.cancelLearn();
+    juce::Component::SafePointer<PuppeteerEditor> safe (this);
+    picker = std::make_unique<pptui::Picker> (typed, juce::jlimit (0, kNumSources - 1, source), target, ear,
+                                              [safe] { if (safe != nullptr) juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePicker(); }); });
+    addAndMakeVisible (*picker);
+    picker->setBounds (getLocalBounds());
+    picker->toFront (true);
+}
+
+void PuppeteerEditor::closePicker()
+{
+    picker.reset();
+    if (threads != nullptr) threads->repaint();
+    if (panel != nullptr) panel->repaint();
+}
+
+void PuppeteerEditor::openThreadMenu (int thread, juce::Component* from, juce::Point<float> at)
+{
+    juce::Component::SafePointer<PuppeteerEditor> safe (this);
+    const auto here = from != nullptr ? getLocalPoint (from, at) : at;
+    menu = std::make_unique<pptui::ThreadMenu> (typed, thread, here,
+                                                [safe] { if (safe != nullptr) juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closeThreadMenu(); }); });
+    addAndMakeVisible (*menu);
+    menu->setBounds (getLocalBounds());
+    menu->toFront (true);
+}
+
+void PuppeteerEditor::closeThreadMenu()
+{
+    menu.reset();
+    if (threads != nullptr) threads->repaint();
 }
 
 void PuppeteerEditor::openExtras()
