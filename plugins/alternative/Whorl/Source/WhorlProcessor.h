@@ -9,6 +9,7 @@ struct WhorlTraits
     using View = whl::Dsp::View;
     static constexpr int kNumParams = whl::kNumParams;
     static constexpr bool hasMemory = false;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = -1;
     static const sk::ParamInfo* params() { return whl::kParams; }
     static const std::vector<sk::Preset>& presets() { return whl::presets(); }

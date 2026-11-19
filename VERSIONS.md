@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.4.0 | Gauntlet | 1.12.2 |
-| Upmix71 | 1.6.0 | Castbound | 1.11.2 |
+| QuickSolo71 | 1.4.0 | Gauntlet | 1.13.0 |
+| Upmix71 | 1.6.0 | Castbound | 1.12.0 |
 | Matterize | 1.4.0 | Leviathan | 1.10.1 |
 | Warband | 1.7.0 | Loot | 2.0.0 |
-| Beastiary | 1.12.2 | Lich | 1.16.2 |
-| Siegecraft | 2.0.2 | | |
-| Haunt | 1.4.1 | Portal | 1.13.2 |
+| Beastiary | 1.13.0 | Lich | 1.17.0 |
+| Siegecraft | 2.1.0 | | |
+| Haunt | 1.4.1 | Portal | 1.14.0 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.1 |
@@ -40,13 +40,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.8.1 |
-| Legion | 3.0.1 | Corruption | 1.7.0 |
+| Legion | 3.1.0 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.10.1 | Ono | 1.7.1 |
-| Harbinger | 1.15.2 | Grindstone | 1.8.1 |
+| Liturgy | 1.11.0 | Ono | 1.7.1 |
+| Harbinger | 1.16.0 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
-| | | Farcall | 2.6.1 |
+| | | Farcall | 2.7.0 |
 | | | Penrose | 1.6.1 |
 | | | Changeling | 1.8.1 |
 | | | Wayfarer | 1.5.0 |
@@ -56,15 +56,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.6.0 |
 | | | Undercroft | 1.7.1 |
 | | | Conflux | 1.16.1 |
-| | | Vessel | 1.11.1 |
-| | | Exorcist | 1.3.2 |
-| | | Herald | 1.1.2 |
-| | | Coven | 1.4.2 |
-| | | Masquerade | 1.4.3 |
-| | | Aether | 1.5.0 |
-| | | Reaver | 1.5.0 |
+| | | Vessel | 1.12.0 |
+| | | Exorcist | 1.4.0 |
+| | | Herald | 1.2.0 |
+| | | Coven | 1.5.0 |
+| | | Masquerade | 1.5.0 |
+| | | Aether | 1.5.1 |
+| | | Reaver | 1.6.0 |
 | | | Revenant | 1.5.2 |
-| | | Slumber | 0.8.0 |
+| | | Slumber | 0.8.1 |
 | | | Canopy | 1.1.0 |
 | | | Leyline | 1.2.1 |
 | | | Hallmark | 1.1.0 |
@@ -74,8 +74,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Shroom | 1.1.0 |
 | | | Visage | 1.0.0 |
 | | | Augur | 1.0.0 |
-| | | Puppeteer | 1.3.0 |
-| | | Whorl | 1.0.0 |
+| | | Puppeteer | 1.4.0 |
+| | | Whorl | 1.1.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.0 | | |
@@ -83,13 +83,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.9.0 | | |
 | Hollow | 1.7.0 | | |
 | Pan71 | 1.5.0 | Sieve | 1.8.2 |
-| Conjure | 1.12.3 | | |
+| Conjure | 1.13.0 | | |
 
 ## Changelog
 
 ### Siegecraft 2.1.0: a far army (more filtering, occlusion and a Distant Echo); Legion 3.1.0: much more random per play (2026-11-19; engines tested offline, editors not compiled (no JUCE here), not auditioned)
 - **Siegecraft 2.1.0:** (from a note that it still did not feel far enough) the air takes more off every sound (the distance is read as 90 m x Haze further and the damping is heavier; the floor is 230 Hz) and Warband's occlusion is stronger and starts lower (shelf at 2.4 kHz, amount up to 1.5): a wall at 25 m at Haze 80 is now -12.8 dB in brightness (was -9.5) and 9 dB lower in level; at Haze 100 and Echo 100 a wall at 90 m is 11.6 dB darker than at 0 / 0. New **Distant Echo** (default 50 %): everything that goes on comes back dark (two low-passes at 1.25 kHz) at 0.34 s and 0.57 s, rising with the distance, spread round you by the reverb lines and independent of the Reverb dial (+3.4 dB and darker at 100 % in the test). Battle Level now defaults to +4 dB to make up for the lost level. The FIELD card holds six rows (tight rows). The levels and brightness come from synthetic sounds at 1.8 kHz: a real library shows more.
 - **Legion 3.1.0:** each play rolls much more on top of the kit's roll: a further pitch swing of up to 2 semitones, up to 6 dB of level, a random low-pass (often) and high-pass, a different start and a shorter end, and up to 14 ms of timing jitter; the per-bank pitch spreads are about twice as wide; and a bank never plays either of its last two sounds again when it has more than two (it used to avoid only the last). Variation now defaults to 80 % and Pitch Spread to 65 %. `t_lgn.cpp` passes. Whether it is enough is a matter of listening.
+
+### The Books join Puppeteer: 18 plugins linked; Puppeteer 1.4.0 (2026-11-19; engines unchanged, the JUCE side compiled only by the CI build; not seen)
+- Every plugin whose window carries a Book (I to IV) is now linked (Traits `kLink`): Coven 1.5.0, Exorcist 1.4.0, Herald 1.2.0, Masquerade 1.5.0, Vessel 1.12.0, Whorl 1.1.0, Beastiary 1.13.0, Siegecraft 2.1.0, Castbound 1.12.0, Gauntlet 1.13.0, Lich 1.17.0, Portal 1.14.0, Legion 3.1.0, Harbinger 1.16.0, Liturgy 1.11.0, Farcall 2.7.0, Reaver 1.6.0, Conjure 1.13.0. Any of their parameters can be threaded from Puppeteer; their dials and rows show the offset. They publish their input and output levels for Listen. Sound and look are unchanged without a Puppeteer.
+- Kit: the link holds up to 256 parameters per plugin (Harbinger has 245, Conjure 190; was 128), so the shared file's layout is 2 (`bus-2.bin`); kit dials (`Knob`) draw the offset as an outer arc on linked plugins. Slumber 0.8.1 and Aether 1.5.1 are rebuilt on the new layout (a plugin on the old layout and one on the new do not see each other). Loot (now a Rite, no Book) is not linked.
+- Puppeteer 1.4.0: its empty-state words name the linked plugins in general. `t_puppeteer.cpp` passes.
 
 ### Puppeteer 1.3.0: the thread menu in the picker's dress (2026-11-19; editor compiled only by the CI build; not seen)
 - Right-clicking a thread on THE THREADS opens a small page where you clicked instead of a system menu: the source's sigil and the thread's name and destination at its head, then Full strength (100 %), Full turned over (-100 %), Invert, Back to a quarter (25 %), Phase to zero (LFOs and steps, with the phase now) and Cut this thread (in blood red), each with its own mark; the hovered row lights with a spark running along it. Gold edge, corner diamonds, a fade in; Esc or a click outside closes.

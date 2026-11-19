@@ -12,6 +12,7 @@ struct CovenTraits
     static constexpr int kNumParams = cov::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::coven;
     static constexpr bool hasMemory = false;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = -1;
     static constexpr int kKeepFirst = cov::pGroup, kKeepLast = cov::pScHolds;   // presets leave Group, Link, Sidechain Holds alone
     static const sk::ParamInfo* params() { return cov::kParams; }
