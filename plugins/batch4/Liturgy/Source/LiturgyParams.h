@@ -21,6 +21,8 @@ namespace ltg
         pDelta,                                       // hear only what the plugin changes
         pVoice, pMight,                               // 1.6: voice type, and a Slam-style push for a stronger sound
         pSource, pLead, pRobot, pShift, pFormant,     // 1.7: generated vs your voice, and what is done to your voice
+        pSpread, pPreDelay, pTone,                    // 1.9 (page 2): choir width, the room's pre-delay, a tilt on the machine voice
+        pGtStutter, pGtFreeze, pGtSkip, pGtBit, pGtDrop,   // 1.9: which glitch types are allowed (all on = the old behaviour)
         kNumParams
     };
 
@@ -71,6 +73,15 @@ namespace ltg
         sk::cont   ("robot",    "Robot",       0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
         sk::cont   ("shift",    "Shift",       -400.0f, 400.0f, 1.0f, 0.0f, 0, "Hz"),
         sk::cont   ("formant",  "Formant",     -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        // 1.9: appended, so every older id and session stays as it was; the defaults are the old sound
+        sk::cont   ("spread",   "Choir Spread", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("preDelay", "Vault Pre-delay", 0.0f, 80.0f, 1.0f, 0.0f, 0, "ms"),
+        sk::cont   ("tone",     "Machine Tone", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::toggle ("gtStutter","Stutter",     true),
+        sk::toggle ("gtFreeze", "Freeze",      true),
+        sk::toggle ("gtSkip",   "Skip",        true),
+        sk::toggle ("gtBit",    "Bit Burst",   true),
+        sk::toggle ("gtDrop",   "Dropout",     true),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -160,6 +171,14 @@ namespace ltg
             case pRobot:       return "A robot voice: your tuned voice ring-modulated by the root note (the Octave sets how low). 0 is off, 100 is the full ring.";
             case pShift:       return "A frequency shifter on your tuned voice: every partial moves by the same Hz, so it turns inharmonic, metallic and cold. 0 is off.";
             case pFormant:     return "Moves the formants of your tuned voice, its octave and its choir without changing the pitch: down is a bigger, deeper throat, up a smaller one. 0 keeps your own.";
+            case pSpread:      return "How wide the choir stands: 0 puts every copy in the middle, 50 is the original width, 100 pushes them out to the sides. Applies to the copies of your voice and to the synth choir.";
+            case pPreDelay:    return "A gap before the Chamber or Cathedral starts, in milliseconds, so the room does not smear the words. 0 is the original.";
+            case pTone:        return "Tilts the machine voice: up makes it brighter and thinner, down darker and heavier. It only touches the machine; your own dry voice is left alone. 0 is off.";
+            case pGtStutter:   return "Allow the stutter glitch (a slice that repeats and speeds up). Turn it off and Glitch never stutters.";
+            case pGtFreeze:    return "Allow the freeze glitch (a held slice of sound).";
+            case pGtSkip:      return "Allow the skip glitch (an earlier moment plays again).";
+            case pGtBit:       return "Allow the bit burst (a short pattern of digital noise at the level of the sound).";
+            case pGtDrop:      return "Allow the dropout (the sound cuts out for a moment). With every type off, Glitch does nothing.";
             default:           return "";
         }
     }

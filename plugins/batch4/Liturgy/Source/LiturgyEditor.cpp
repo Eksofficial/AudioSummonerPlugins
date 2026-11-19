@@ -44,6 +44,24 @@ namespace
         return p;
     }
 
+    // 1.9 page 2: the sigil's geometry (map coordinates when blown up)
+    constexpr float kR0 = 44.0f, kR1 = 156.0f, kGapDeg = 3.2f;
+
+    struct SectorDef { const char* name; std::vector<int> params; };
+    const std::vector<SectorDef>& sectorDefs()
+    {
+        static const std::vector<SectorDef> s =
+        {
+            { "THE VOICE", { pSource, pLead, pRobot, pShift, pFormant, pDepth } },
+            { "THE KEY",   { pIntone, pOctave } },
+            { "THE CHOIR", { pVocoder, pCant, pCadence, pGate, pChoir, pDetune, pUnison, pSpread } },
+            { "THE RUIN",  { pMetal, pCrush, pMight, pTone, pGlitch, pGlitchRate, pGlitchChance } },
+            { "THE VAULT", { pChamber, pPreDelay, pMix, pOutput, pCeiling } },
+        };
+        return s;
+    }
+    const char* const kGlitchNames[5] = { "STUTTER", "FREEZE", "SKIP", "BIT BURST", "DROPOUT" };
+
     const char* stateWord (float a)
     {
         return a < 0.2f ? "human" : (a < 0.6f ? "stirring" : (a < 0.9f ? "awake" : "machine"));
@@ -60,6 +78,45 @@ juce::AudioProcessorEditor* LiturgyTraits::createEditor (sk::SkProcessorBase& p)
 LiturgyMap::LiturgyMap (LiturgyProcessor& p) : MapBase (p), typed (p)
 {
     setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+    enableExpand();   // 1.9: the button in the corner opens page 2 (THE SIGIL)
+
+    // the beads: every continuous parameter, grouped in five sectors round the circle
+    int n = 0;
+    for (const auto& sd : sectorDefs()) n += (int) sd.params.size();
+    beadStep = (360.0f - kGapDeg * (float) sectorDefs().size()) / (float) n;
+    float a = kGapDeg * 0.5f;
+    int si = 0;
+    for (const auto& sd : sectorDefs())
+    {
+        for (int prm : sd.params) { beads.push_back ({ prm, a + beadStep * 0.5f, si }); a += beadStep; }
+        a += kGapDeg;
+        ++si;
+    }
+
+    tgDelta   = std::make_unique<sk::ui::ToggleRow> (p, pDelta, "Delta Solo: hear only what is changed");
+    tgPhones  = std::make_unique<sk::ui::ToggleRow> (p, p.headphonesParam(), "Headphones (binaural)");
+    rowLfe    = std::make_unique<sk::ui::Row> (p, p.lfeParam(), "LFE Send");
+    tgLock    = std::make_unique<sk::ui::ToggleRow> (p, p.lockParam(), "Lock Randomness (a bounce repeats)");
+    rowSpread = std::make_unique<sk::ui::Row> (p, pSpread, "Choir Spread");
+    rowPre    = std::make_unique<sk::ui::Row> (p, pPreDelay, "Vault Pre-delay");
+    rowTone   = std::make_unique<sk::ui::Row> (p, pTone, "Machine Tone");
+    for (int t = 0; t < 5; ++t) typeChips[(size_t) t] = std::make_unique<LiturgyChip> (p, pGtStutter + t, kGlitchNames[t]);
+    for (juce::Component* c : { (juce::Component*) tgDelta.get(), (juce::Component*) tgPhones.get(), (juce::Component*) rowLfe.get(), (juce::Component*) tgLock.get(),
+                                (juce::Component*) rowSpread.get(), (juce::Component*) rowPre.get(), (juce::Component*) rowTone.get() })
+        addChildComponent (*c);
+    for (auto& c : typeChips) addChildComponent (*c);
+}
+
+juce::Rectangle<int> LiturgyMap::expandSpot() const
+{
+    // the plate has the gear in its right corner, so the button stands left of it; blown up it takes the corner
+    return expanded ? juce::Rectangle<int> (getWidth() - 30, 6, 22, 22) : juce::Rectangle<int> (getWidth() - 58, 6, 22, 22);
+}
+
+void LiturgyMap::resized()
+{
+    MapBase::resized();
+    layoutPage2();
 }
 
 juce::Point<float> LiturgyMap::centre() const { return { getWidth() * 0.5f, getHeight() * 0.5f }; }
@@ -86,12 +143,32 @@ void LiturgyMap::tick()
 
     if (view.syllables != lastSyl) { lastSyl = view.syllables; pulse = 1.0f; }
     pulse *= 0.82f;
-    if (view.glitchCount != lastGlitch) { lastGlitch = view.glitchCount; tear = 1.0f; }
+    if (view.glitchCount != lastGlitch)
+    {
+        if (view.glitchCount < lastGlitch) { typeCount.fill (0); typeHot.fill (0.0f); }   // the engine was reset
+        else if (juce::isPositiveAndBelow (view.glitchType, 5)) { ++typeCount[(size_t) view.glitchType]; typeHot[(size_t) view.glitchType] = 1.0f; }
+        lastGlitch = view.glitchCount;
+        tear = 1.0f;
+    }
     tear *= 0.9f;
+    for (auto& h : typeHot) h *= 0.93f;
+
+    if (expanded)
+    {
+        const int surround = proc.getOutputMode() >= 2 ? 1 : 0;   // LFE Send needs 5.1 / 7.1, headphones need stereo
+        if (surround != lastSurround)
+        {
+            lastSurround = surround;
+            rowLfe->setDimmed (surround == 0, "5.1 / 7.1 only");
+            tgPhones->setAlpha (surround != 0 ? 0.4f : 1.0f);
+            tgPhones->setInterceptsMouseClicks (surround == 0, surround == 0);
+        }
+    }
 }
 
 void LiturgyMap::paint (juce::Graphics& g)
 {
+    if (expanded) { paintPage2 (g); return; }
     beginClip (g);
     grid (g);
 
@@ -219,22 +296,405 @@ void LiturgyMap::paint (juce::Graphics& g)
 void LiturgyMap::mouseDown (const juce::MouseEvent& e)
 {
     dragStart = e.position;
+    if (expanded)
+    {
+        const float r = e.position.getDistanceFrom (sigilCentre());
+        if (r < kR0) { dragBead = -2; dragBegin (pAwakening, -1); return; }   // the middle gear: Awakening, by dragging up and down
+        const int b = beadAt (e.position);
+        if (b < 0) return;
+        dragBead = b;
+        dragBegin (beads[(size_t) b].param, -1);
+        setBeadFromRadius (b, r);
+        return;
+    }
     dragBegin (pAwakening, -1);
 }
 
 void LiturgyMap::mouseDrag (const juce::MouseEvent& e)
 {
+    if (expanded)
+    {
+        if (dragBead == -2) dragSet (pAwakening, dragV0 + (dragStart.y - e.position.y) / 2.2f);
+        else if (dragBead >= 0) setBeadFromRadius (dragBead, e.position.getDistanceFrom (sigilCentre()));
+        return;
+    }
     dragSet (pAwakening, dragV0 + (dragStart.y - e.position.y) / 2.2f);
 }
 
-void LiturgyMap::mouseUp (const juce::MouseEvent&) { dragEnd(); }
-void LiturgyMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pAwakening }); }
-
-void LiturgyMap::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
+void LiturgyMap::mouseUp (const juce::MouseEvent&)
 {
+    if (expanded && dragBead == -1) return;
+    dragEnd();
+    dragBead = -1;
+}
+
+void LiturgyMap::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (expanded)
+    {
+        if (e.position.getDistanceFrom (sigilCentre()) < kR0) { resetParams ({ pAwakening }); return; }
+        const int b = beadAt (e.position);
+        if (b >= 0) resetParams ({ beads[(size_t) b].param });
+        return;
+    }
+    resetParams ({ pAwakening });
+}
+
+void LiturgyMap::mouseMove (const juce::MouseEvent& e)
+{
+    if (! expanded) return;
+    const int b = beadAt (e.position);
+    if (b != hoverBead) { hoverBead = b; repaint(); }
+}
+
+void LiturgyMap::mouseExit (const juce::MouseEvent&) { if (hoverBead != -1) { hoverBead = -1; repaint(); } }
+
+void LiturgyMap::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (expanded && e.position.getDistanceFrom (sigilCentre()) >= kR0) return;   // on page 2 only the middle gear takes the wheel
     dragBegin (pAwakening, -1);
     dragSet (pAwakening, param (pAwakening) + w.deltaY * 25.0f);
     dragEnd();
+}
+
+//==============================================================================
+// 1.9 page 2: THE SIGIL
+juce::Point<float> LiturgyMap::sigilCentre() const
+{
+    return { 272.0f, 28.0f + ((float) getHeight() - 28.0f - 62.0f) * 0.5f };
+}
+
+float LiturgyMap::beadNorm (int param) const
+{
+    if (auto* p = proc.state->getParameter (proc.info (param).id)) return p->getValue();
+    return 0.0f;
+}
+
+int LiturgyMap::beadAt (juce::Point<float> p) const
+{
+    const auto d = p - sigilCentre();
+    const float r = d.getDistanceFromOrigin();
+    if (r < kR0 - 2.0f || r > kR1 + 16.0f) return -1;
+    float a = std::atan2 (d.x, -d.y) * 180.0f / kPi;
+    if (a < 0.0f) a += 360.0f;
+    int best = -1;
+    float bd = 1.0e9f;
+    for (size_t i = 0; i < beads.size(); ++i)
+    {
+        const float da = std::abs (std::fmod (a - beads[i].angle + 540.0f, 360.0f) - 180.0f);
+        if (da < bd) { bd = da; best = (int) i; }
+    }
+    return bd <= beadStep * 0.6f ? best : -1;
+}
+
+void LiturgyMap::setBeadFromRadius (int bead, float radius)
+{
+    const float norm = juce::jlimit (0.0f, 1.0f, (radius - kR0) / (kR1 - kR0));
+    const int idx = beads[(size_t) bead].param;
+    if (auto* p = proc.state->getParameter (proc.info (idx).id))
+        dragSet (idx, p->convertFrom0to1 (norm));   // (convertFrom0to1 keeps a skewed range right)
+}
+
+void LiturgyMap::layoutPage2()
+{
+    const int px = 540, pw = juce::jmax (100, getWidth() - px - 10), H = getHeight();
+    rFlow   = { px, 30, pw, 160 };
+    rTears  = { px, 194, pw, 70 };
+    rRites  = { px, 268, pw, 126 };
+    rFinish = { px, 400, pw, juce::jmax (100, H - 400 - 8) };
+    const bool on = expanded;
+    auto place = [on] (juce::Component& c, juce::Rectangle<int> r) { c.setBounds (r); c.setVisible (on); };
+    {
+        const int x = rRites.getX() + 12, w = rRites.getWidth() - 24, y = rRites.getY() + 26;
+        place (*tgDelta, { x, y, w, 22 });
+        place (*tgPhones, { x, y + 24, w, 22 });
+        place (*rowLfe, { x, y + 48, w, 22 });
+        place (*tgLock, { x, y + 72, w, 22 });
+    }
+    {
+        const int x = rFinish.getX() + 12, w = rFinish.getWidth() - 24, y = rFinish.getY() + 26;
+        place (*rowSpread, { x, y, w, 22 });
+        place (*rowPre, { x, y + 24, w, 22 });
+        place (*rowTone, { x, y + 48, w, 22 });
+        const int cw = (w - 4 * 4) / 5;
+        for (int t = 0; t < 5; ++t) place (*typeChips[(size_t) t], { x + t * (cw + 4), y + 86, cw, 22 });
+    }
+}
+
+void LiturgyMap::paintPage2 (juce::Graphics& g)
+{
+    beginClip (g);
+    grid (g);
+
+    const auto c = sigilCentre();
+    const auto accent = skc::brass, hi = skc::spark, gld = gold(), emb = ember();
+    const auto capFont = (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.18f);
+
+    g.setColour (accent);
+    g.setFont (capFont);
+    g.drawText ("THE SIGIL", 18, 6, 120, 18, juce::Justification::centredLeft, false);
+    g.setColour (skc::dim);
+    g.setFont (grimoire::on() ? grimoire::italic (11.0f) : skc::sans (9.5f));
+    g.drawText ("drag a bead along its spoke, double-click resets, glow is live", 120, 6, 400, 18, juce::Justification::centredLeft, false);
+
+    // the guide rings (quarters) and the ticks on the rim
+    for (int k = 1; k <= 4; ++k)
+    {
+        const float r = kR0 + (kR1 - kR0) * (float) k * 0.25f;
+        juce::Path e;
+        e.addEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f);
+        if (k == 4) { g.setColour (skc::line); g.strokePath (e, juce::PathStrokeType (1.2f)); }
+        else
+        {
+            juce::Path dashed;
+            const float dashes[] = { 2.0f, 5.0f };
+            juce::PathStrokeType (1.0f).createDashedStroke (dashed, e, dashes, 2);
+            g.setColour (skc::line.withAlpha (0.8f));
+            g.fillPath (dashed);
+        }
+    }
+    for (int i = 0; i < 72; ++i)
+    {
+        const float a = (float) i * kTwoPi / 72.0f;
+        const auto p0 = polar (c, kR1 + 10.0f, a), p1 = polar (c, kR1 + ((i % 6) ? 13.0f : 17.0f), a);
+        g.setColour (accent.withAlpha ((i % 6) ? 0.2f : 0.5f));
+        g.drawLine (p0.x, p0.y, p1.x, p1.y, 1.0f);
+    }
+
+    // spokes, the sigil (the shape the beads make), the beads
+    auto liveOf = [this] (int prm) -> float
+    {
+        switch (prm)
+        {
+            case pVocoder: return view.vocoder;
+            case pCant:    return cantSm;
+            case pChoir:   return choirSm;
+            case pGlitch:  return glitchSm;
+            default:       return 0.0f;
+        }
+    };
+    juce::Path poly;
+    std::vector<juce::Point<float>> pts;
+    for (size_t i = 0; i < beads.size(); ++i)
+    {
+        const float a = beads[i].angle * kPi / 180.0f;
+        const float nrm = beadNorm (beads[i].param);
+        pts.push_back (polar (c, kR0 + (kR1 - kR0) * nrm, a));
+        if (i == 0) poly.startNewSubPath (pts.back()); else poly.lineTo (pts.back());
+    }
+    poly.closeSubPath();
+    g.setColour (gld.withAlpha (0.13f));
+    g.fillPath (poly);
+    for (size_t i = 0; i < beads.size(); ++i)
+    {
+        const float a = beads[i].angle * kPi / 180.0f;
+        const auto s0 = polar (c, kR0 + 4.0f, a), s1 = polar (c, kR1, a);
+        g.setColour (skc::line);
+        g.drawLine (s0.x, s0.y, s1.x, s1.y, 1.0f);
+        g.setColour (hi.withAlpha (0.55f));
+        g.drawLine (s0.x, s0.y, pts[i].x, pts[i].y, 1.4f);
+    }
+    g.setColour (gld.withAlpha (0.75f));
+    g.strokePath (poly, juce::PathStrokeType (1.2f));
+    for (size_t i = 0; i < beads.size(); ++i)
+    {
+        const auto p = pts[i];
+        const float act = liveOf (beads[i].param);
+        if (act > 0.02f) glow (g, p, 14.0f, hi, 0.4f * juce::jlimit (0.0f, 1.0f, act));
+        const bool full = beadNorm (beads[i].param) > 0.995f;
+        const bool on = (int) i == hoverBead || (int) i == dragBead;
+        juce::Path d;
+        d.addQuadrilateral (p.x, p.y - 6.0f, p.x + 5.0f, p.y, p.x, p.y + 6.0f, p.x - 5.0f, p.y);
+        g.setColour (full ? gld : hi);
+        g.fillPath (d);
+        g.setColour (on ? skc::text : skc::bg);
+        g.strokePath (d, juce::PathStrokeType (on ? 1.4f : 1.0f));
+    }
+
+    // the names round the rim
+    g.setFont (skc::sans (9.0f));
+    for (size_t i = 0; i < beads.size(); ++i)
+    {
+        const float a = beads[i].angle * kPi / 180.0f;
+        const auto q = polar (c, kR1 + 22.0f, a);
+        const float sx = std::sin (a), cy = std::cos (a);
+        const bool lit = (int) i == hoverBead || (int) i == dragBead;
+        g.setColour (lit ? skc::text : skc::dim);
+        const juce::String name = proc.info (beads[i].param).name;
+        if (sx > 0.12f)       g.drawText (name, juce::Rectangle<float> (q.x, q.y - 6.0f, 90.0f, 12.0f), juce::Justification::centredLeft, false);
+        else if (sx < -0.12f) g.drawText (name, juce::Rectangle<float> (q.x - 90.0f, q.y - 6.0f, 90.0f, 12.0f), juce::Justification::centredRight, false);
+        else                  g.drawText (name, juce::Rectangle<float> (q.x - 45.0f, q.y - (cy > 0.0f ? 12.0f : 0.0f), 90.0f, 12.0f), juce::Justification::centred, false);
+    }
+
+    // the five sectors: an arc and a name outside the rim
+    {
+        float a = kGapDeg * 0.5f;
+        for (const auto& sd : sectorDefs())
+        {
+            const float span = beadStep * (float) sd.params.size();
+            juce::Path arc;
+            arc.addCentredArc (c.x, c.y, kR1 + 34.0f, kR1 + 34.0f, 0.0f, (a + 1.0f) * kPi / 180.0f, (a + span - 1.0f) * kPi / 180.0f, true);
+            g.setColour (gld.withAlpha (0.5f));
+            g.strokePath (arc, juce::PathStrokeType (1.0f));
+            const auto q = polar (c, kR1 + 50.0f, (a + span * 0.5f) * kPi / 180.0f);
+            g.setFont (capFont.withHeight (grimoire::on() ? 12.0f : 9.5f));
+            const float tw = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), sd.name) + 10.0f;
+            g.setColour (skc::mapBg);
+            g.fillRect (juce::Rectangle<float> (q.x - tw * 0.5f, q.y - 8.0f, tw, 16.0f));
+            g.setColour (accent);
+            g.drawText (sd.name, juce::Rectangle<float> (q.x - tw * 0.5f, q.y - 8.0f, tw, 16.0f), juce::Justification::centred, false);
+            a += span + kGapDeg;
+        }
+    }
+
+    // the middle gear: Awakening
+    {
+        g.setColour (skc::mapBg);
+        g.fillEllipse (c.x - kR0 - 4.0f, c.y - kR0 - 4.0f, (kR0 + 4.0f) * 2.0f, (kR0 + 4.0f) * 2.0f);
+        glow (g, c, 72.0f, accent, 0.06f + 0.3f * inSm + 0.2f * pulse * cantSm);
+        const auto gp = gearPath (c, 34.0f, 40.0f, 18, angle[0]);
+        g.setColour (skc::bg);
+        g.fillPath (gp);
+        g.setColour (gld);
+        g.strokePath (gp, juce::PathStrokeType (1.6f));
+        juce::Path track, fill;
+        const float r0 = 28.0f, a0 = -kPi * 0.75f, a1 = kPi * 0.75f;
+        track.addCentredArc (c.x, c.y, r0, r0, 0.0f, a0, a1, true);
+        g.setColour (skc::line);
+        g.strokePath (track, juce::PathStrokeType (2.5f));
+        fill.addCentredArc (c.x, c.y, r0, r0, 0.0f, a0, a0 + (a1 - a0) * juce::jlimit (0.0f, 1.0f, awakeSm), true);
+        g.setColour (gld.interpolatedWith (emb, awakeSm));
+        g.strokePath (fill, juce::PathStrokeType (2.5f));
+        g.setColour (skc::dim);
+        g.setFont (skc::sans (8.0f, true).withExtraKerningFactor (0.2f));
+        g.drawText ("AWAKE", juce::Rectangle<float> (c.x - 30.0f, c.y - 21.0f, 60.0f, 10.0f), juce::Justification::centred, false);
+        g.setColour (skc::spark);
+        g.setFont (grimoire::on() ? grimoire::display (26.0f) : skc::title (22.0f));
+        g.drawText (juce::String (juce::roundToInt (param (pAwakening))), juce::Rectangle<float> (c.x - 30.0f, c.y - 12.0f, 60.0f, 26.0f), juce::Justification::centred, false);
+        g.setColour (gld);
+        g.setFont (grimoire::on() ? grimoire::italic (11.0f) : skc::sans (9.0f));
+        g.drawText (stateWord (param (pAwakening) * 0.01f), juce::Rectangle<float> (c.x - 30.0f, c.y + 14.0f, 60.0f, 12.0f), juce::Justification::centred, false);
+    }
+
+    // what the pointer is on: its name, value and help
+    {
+        const int hb = dragBead >= 0 ? dragBead : hoverBead;
+        juce::Rectangle<int> info (18, getHeight() - 52, 500, 46);
+        if (hb >= 0)
+        {
+            const int prm = beads[(size_t) hb].param;
+            g.setColour (skc::text);
+            g.setFont (grimoire::on() ? grimoire::display (15.0f) : skc::title (12.0f));
+            g.drawText (juce::String (proc.info (prm).name) + "   " + skc::formatValue (proc.info (prm), proc.getParam (prm)), info.removeFromTop (20), juce::Justification::centredLeft, false);
+            g.setColour (skc::dim);
+            g.setFont (grimoire::on() ? grimoire::italic (11.0f) : skc::sans (9.5f));
+            g.drawFittedText (proc.paramHelp (prm), info, juce::Justification::topLeft, 2, 0.9f);
+        }
+        else
+        {
+            g.setColour (skc::dim);
+            g.setFont (grimoire::on() ? grimoire::italic (11.0f) : skc::sans (9.5f));
+            g.drawFittedText ("Point at a bead for its value and what it does. Drag the middle gear up and down to turn Awakening.", info, juce::Justification::topLeft, 2, 0.9f);
+        }
+    }
+
+    // the panels on the right
+    auto panel = [&] (juce::Rectangle<int> r, const juce::String& title)
+    {
+        g.setColour (skc::panel.withAlpha (0.92f));
+        g.fillRect (r);
+        g.setColour (skc::border);
+        g.drawRect (r, 1);
+        g.setColour (accent);
+        g.setFont (capFont);
+        g.drawText (title, r.getX() + 12, r.getY() + 4, r.getWidth() - 24, 18, juce::Justification::centredLeft, false);
+    };
+
+    // THE FLOW: how much of each path is in the mix right now (the engine's own weights and your settings)
+    panel (rFlow, "THE FLOW");
+    {
+        struct Box { const char* name; float v; float act; juce::Colour col; };
+        const float cw = ((float) rFlow.getWidth() - 24.0f - 40.0f) / 3.0f;
+        auto rectOf = [&] (int col, int row)
+        {
+            return juce::Rectangle<float> ((float) rFlow.getX() + 12.0f + (float) col * (cw + 20.0f), (float) rFlow.getY() + 26.0f + (float) row * 40.0f, cw, 34.0f);
+        };
+        auto box = [&] (int col, int row, const Box& b)
+        {
+            const auto r = rectOf (col, row);
+            const float v = juce::jlimit (0.0f, 1.0f, b.v);
+            g.setColour (skc::bg);
+            g.fillRoundedRectangle (r, 3.0f);
+            g.setColour (skc::line);
+            g.drawRoundedRectangle (r, 3.0f, 1.0f);
+            g.setColour (skc::text);
+            g.setFont (skc::sans (9.5f, true).withExtraKerningFactor (0.08f));
+            g.drawText (b.name, r.withTrimmedLeft (6.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
+            g.setColour (skc::dim);
+            g.setFont (skc::sans (10.0f));
+            g.drawText (juce::String (juce::roundToInt (v * 100.0f)) + " %", r.withTrimmedRight (6.0f).withHeight (18.0f), juce::Justification::centredRight, false);
+            const juce::Rectangle<float> bar (r.getX() + 6.0f, r.getBottom() - 11.0f, r.getWidth() - 12.0f, 4.0f);
+            g.setColour (skc::line);
+            g.fillRect (bar);
+            g.setColour (b.col.interpolatedWith (skc::text, 0.5f * juce::jlimit (0.0f, 1.0f, b.act)));
+            g.fillRect (bar.withWidth (bar.getWidth() * v));
+        };
+        box (0, 0, { "YOUR VOICE", view.wOwn, 0.0f, hi });
+        box (0, 1, { "GENERATED", view.wGen, 0.0f, gld });
+        box (0, 2, { "TUNED LEAD", view.wLead, 0.0f, hi });
+        box (1, 0, { "VOCODER", param (pVocoder) * 0.01f, view.vocoder, hi });
+        box (1, 1, { "CANT", param (pCant) * 0.01f, cantSm, hi });
+        box (1, 2, { "RITE CHOIR", view.wChoirIn, choirSm, hi });
+        box (2, 0, { "METAL", param (pMetal) * 0.01f, 0.0f, hi });
+        box (2, 1, { "GLITCH", param (pGlitch) * 0.01f, glitchSm, emb });
+        box (2, 2, { "VAULT", param (pChamber) * 0.01f, 0.0f, hi });
+        g.setColour (accent.withAlpha (0.6f));
+        for (int row = 0; row < 3; ++row)
+            for (int col = 0; col < 2; ++col)
+            {
+                const auto a = rectOf (col, row), b = rectOf (col + 1, row);
+                g.drawLine (a.getRight(), a.getCentreY(), b.getX(), b.getCentreY(), 1.0f);
+            }
+        g.setColour (skc::dim);
+        g.setFont (grimoire::on() ? grimoire::italic (10.5f) : skc::sans (9.0f));
+        g.drawFittedText ("Awakening " + juce::String (juce::roundToInt (param (pAwakening))) + " % (" + stateWord (param (pAwakening) * 0.01f) + "): the tuned lead is "
+                              + juce::String (juce::roundToInt (view.wLead * 100.0f)) + " % in, the choir copies " + juce::String (juce::roundToInt (view.wChoirIn * 100.0f)) + " %",
+                          rFlow.getX() + 12, rFlow.getBottom() - 20, rFlow.getWidth() - 24, 14, juce::Justification::centredLeft, 1, 0.8f);
+    }
+
+    // THE TEARS: the glitches the window has seen, by type
+    panel (rTears, "THE TEARS");
+    {
+        const int cw = (rTears.getWidth() - 24 - 4 * 4) / 5;
+        for (int t = 0; t < 5; ++t)
+        {
+            const juce::Rectangle<float> r ((float) (rTears.getX() + 12 + t * (cw + 4)), (float) rTears.getY() + 24.0f, (float) cw, 40.0f);
+            const float hot = typeHot[(size_t) t];
+            g.setColour (skc::bg.interpolatedWith (emb, 0.18f * hot));
+            g.fillRect (r);
+            g.setColour (skc::line.interpolatedWith (emb, hot));
+            g.drawRect (r, 1.0f);
+            g.setColour (skc::dim.interpolatedWith (skc::text, hot));
+            g.setFont (skc::sans (8.5f, true).withExtraKerningFactor (0.05f));
+            g.drawText (kGlitchNames[t], r.withHeight (16.0f).translated (0.0f, 3.0f), juce::Justification::centred, false);
+            g.setColour (juce::Colour (skc::text).interpolatedWith (emb, hot));
+            g.setFont (grimoire::on() ? grimoire::display (16.0f) : skc::title (13.0f));
+            g.drawText (juce::String (typeCount[(size_t) t]), r.withTrimmedTop (16.0f), juce::Justification::centred, false);
+            if (param (pGtStutter + t) < 0.5f)
+            {
+                g.setColour (skc::panel.withAlpha (0.6f));
+                g.fillRect (r);
+            }
+        }
+    }
+
+    panel (rRites, "THE RITES");
+    panel (rFinish, "THE FINISHING");
+    g.setColour (skc::dim);
+    g.setFont (skc::sans (11.5f));
+    g.drawText ("Glitch types", rFinish.getX() + 12, rFinish.getY() + 26 + 70, 200, 14, juce::Justification::centredLeft, false);
+
+    endClip (g);
 }
 
 //==============================================================================
@@ -256,6 +716,26 @@ void LiturgyGear::paintButton (juce::Graphics& g, bool over, bool down)
     }
     g.drawEllipse (c.x - 6.0f, c.y - 6.0f, 12.0f, 12.0f, 1.6f);
     g.drawEllipse (c.x - 2.5f, c.y - 2.5f, 5.0f, 5.0f, 1.2f);
+}
+
+LiturgyChip::LiturgyChip (sk::SkProcessorBase& p, int param, const juce::String& label) : juce::Button (label)
+{
+    setClickingTogglesState (true);
+    setTooltip (p.paramHelp (param));
+    attachment = std::make_unique<juce::ButtonParameterAttachment> (*p.state->getParameter (p.info (param).id), *this, nullptr);
+}
+
+void LiturgyChip::paintButton (juce::Graphics& g, bool over, bool)
+{
+    const auto b = getLocalBounds().toFloat().reduced (0.5f);
+    const bool on = getToggleState();
+    g.setColour (on ? gold().withAlpha (0.22f) : skc::panel);
+    g.fillRoundedRectangle (b, 3.0f);
+    g.setColour (on ? gold() : (over ? skc::dim : skc::border));
+    g.drawRoundedRectangle (b, 3.0f, 1.0f);
+    g.setColour (on ? skc::text : skc::dim);
+    g.setFont (skc::sans (9.5f, on));
+    g.drawFittedText (getButtonText(), getLocalBounds().reduced (2, 0), juce::Justification::centred, 1, 0.7f);
 }
 
 //==============================================================================

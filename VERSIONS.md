@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.8.1 |
 | Legion | 3.0.1 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.8.2 | Ono | 1.7.1 |
+| Liturgy | 1.9.0 | Ono | 1.7.1 |
 | Harbinger | 1.15.2 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
@@ -86,6 +86,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
+
+### Liturgy 1.9.0: page 2, "The Sigil", and eight new parameters (2026-11-19; engine tested offline, editor not compiled (no JUCE here), not built or seen)
+- **Page 1 is unchanged** (the wide Hand as in 1.8.2). The button in the plate's corner (left of the gear) opens **page 2**: the map blown up to fill the window (the kit's `enableExpand`, as in Legion and Siegecraft).
+- **Page 2, left, THE SIGIL:** every continuous parameter (28) is a diamond bead on its own spoke, grouped into The Voice, The Key, The Choir, The Ruin and The Vault; distance from the centre is the value (a skewed range stays right). Drag a bead along its spoke, double-click resets, the middle gear is Awakening (drag up and down). The beads join into a gold shape. The Vocoder, Cant, Choir and Glitch beads glow with live activity. Pointing at a bead shows its name, value and help line.
+- **Page 2, right:** **THE FLOW** (how much of each path is in the mix: your voice, generated, tuned lead, vocoder, cant, choir copies, metal, glitch, vault; the weights come from the engine through new `Dsp::View` fields `wOwn, wGen, wLead, wChoirIn, wDepth, wRobot`), **THE TEARS** (a counter per glitch type, counted from `View::glitchType` as the window sees them), **THE RITES** (Delta Solo, Headphones, LFE Send, Lock Randomness; the gear popup keeps them too) and **THE FINISHING** (the new controls below).
+- **New parameters** (appended after Formant, so every older id and session is unchanged; defaults are the old sound): **Choir Spread** 0 to 100 % (50 = the old width; scales the pan of the choir copies and of the synth choir), **Vault Pre-delay** 0 to 80 ms (0), **Machine Tone** -100 to 100 % (a tilt around 1.2 kHz on the machine voice only, 0 = exactly off), and five glitch-type switches **Stutter, Freeze, Skip, Bit Burst, Dropout** (all on; with some off, the same 30 / 18 / 20 / 14 / 18 % weights are renormalised among the allowed types; none on = no glitches).
+- **Tests** (`tests/t_page2.cpp`): the new engine at defaults is **bit-identical** to 1.8.2 (hashes of 22 renders, defaults and all 21 presets, on a voice, noise and clicks); Spread 0 is mono, wider with the value; Pre-delay moves the room by 60.0 ms at 60; Tone brightens and darkens; one allowed glitch type gives only that type; every extreme is finite with a peak under 1.0. The older tests (`t_liturgy`, `t_source`, `t_voice_might`) pass; CPU about 4 %.
+- Not seen or built: the editor (a new `paintPage2`, `LiturgyChip`, layout of page 2's rows). Please send compile errors in one batch and a screenshot of both pages. Known limits: the Tears counters only count what the window saw (a window opened late starts at 0); the expand button's icon is the kit's generic one; the manual, readme and website screenshot do not mention page 2 or the new parameters yet.
 
 ### Puppeteer 1.1.0: the window comes alive (2026-11-18; editor not compiled here, the CI build is its first compile; not seen or heard)
 - Same layout, living pictures with a cult flair: every source tile shows itself (LFOs and steps as one cycle with a glowing head, Chaos as its loop, the others as a scrolling trace) over its own sigil; the chosen tile breathes. Threads carry flowing sparks (faster and brighter with the source) and end in a blood-red knot; each linked plugin's row has a live pull meter. The macros' arcs glow at the tip; each thread on THE THREADS has a needle riding its amount bar. THE SOURCE is a synth-style screen: grid, the shape with light under it, a head with an afterglow, a red mark for each thread at its own phase, the source's sigil, and sixteen votive candles burning along the bar. The step bars keep an afterglow and the playing step carries a candle. The plate has a slowly turning summoning circle (two rings, a seven-point star, the sources' sigils) behind the plugins, embers rising, and a crimson glow at its foot that grows with how hard the threads pull and pulses on the beat. The four card pictures move: the control bar tilts with Macro 1, the cords tremble, the ears scroll, the chosen sigil breathes between two candles.

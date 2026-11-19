@@ -52,6 +52,7 @@
 #include <vector>
 
 #define LTG_HAS_SOURCE 1
+#define LTG_HAS_PAGE2 1   // 1.9: Choir Spread, Vault Pre-delay, Machine Tone, Glitch types (every default is the old sound)
 
 namespace ltg
 {
@@ -159,6 +160,8 @@ namespace ltg
         {
             float level = 0.0f, in = 0.0f, awaken = 0.0f, cant = 0.0f, choir = 0.0f, vocoder = 0.0f, glitch = 0.0f, rootHz = 0.0f;
             int syllables = 0, glitchType = 0, glitchCount = 0;
+            // 1.9: how much of each path is in the mix right now (the engine's own smoothed weights), for page 2's flow
+            float wOwn = 1.0f, wGen = 0.0f, wLead = 0.0f, wChoirIn = 0.0f, wDepth = 0.0f, wRobot = 0.0f;
             std::array<float, kCogs> band {};
         };
 
@@ -188,6 +191,8 @@ namespace ltg
             dcC = sk::lpCoef (22.0, sr);
             for (auto& r : combRing) r.init ((int) (sr * 0.06));
             for (auto& r : voiceComb) r.init ((int) (sr * 0.06));
+            preRing.init ((int) (sr * 0.1));
+            aTone = 1.0 - std::exp (-sk::twoPi * 1200.0 / sr);
             gN = sk::nextPow2 ((int) (sr * 1.3));
             gMask = gN - 1;
             for (auto& g : gBuf) g.assign ((size_t) gN, 0.0f);
@@ -238,6 +243,7 @@ namespace ltg
             envFast.v = envSlow.v = 0.0; peak = 0.0;
             for (auto& r : combRing) r.clear();
             for (auto& r : voiceComb) r.clear();
+            preRing.clear(); tlL = tlR = 0.0;
             for (auto& g : gBuf) std::fill (g.begin(), g.end(), 0.0f);
             for (auto& s : cf) for (auto& x : s) x.reset();
             for (auto& s : hf) for (auto& x : s) x.reset();
@@ -266,6 +272,7 @@ namespace ltg
             for (auto& a : hA) a.reset();
             for (auto& a : hB) a.reset();
             hBz = 0.0; shPh = 0.0; robPh = 0.0; leadPow = 0.0; shX = 0.0;
+            spreadApplied = 1.0;   // (the gains just drawn are the original width)
             seedStreams();
             snap = true; ctl = 0;
         }
@@ -336,7 +343,7 @@ namespace ltg
                 hph[(size_t) i] = hPh0[(size_t) i];
                 const double pan = (i & 1 ? 1.0 : -1.0) * r.range (0.3, 0.9);
                 double a, b; sk::panGains (pan, a, b);
-                hGl[(size_t) i] = a; hGr[(size_t) i] = b;
+                hGl[(size_t) i] = a; hGr[(size_t) i] = b; hPan[(size_t) i] = pan;
             }
             vowelPh0 = r.uni();
             vowelPh = vowelPh0;
@@ -348,7 +355,7 @@ namespace ltg
                 chOff[(size_t) i] = r.range (0.002, 0.016);
                 const double pan = (i & 1 ? 1.0 : -1.0) * r.range (0.35, 0.95);
                 double a, b; sk::panGains (pan, a, b);
-                chGl[(size_t) i] = a; chGr[(size_t) i] = b;
+                chGl[(size_t) i] = a; chGr[(size_t) i] = b; chPan[(size_t) i] = pan;
             }
             seedStreams();
             snap = true;
@@ -587,12 +594,23 @@ namespace ltg
             if (testAgc > 0.0) agc = testAgc;
             bL *= agc; bR *= agc;
 
+            //---------------- 1.9 machine tone: a tilt around 1.2 kHz on the machine voice (exactly off at 0) ----------------
+            tlL += (bL - tlL) * aTone; tlR += (bR - tlR) * aTone;
+            if (std::abs (sTone) > 1.0e-4)
+            {
+                const double g = 0.6 * sTone;
+                bL = tlL * (1.0 - g) + (bL - tlL) * (1.0 + g);
+                bR = tlR * (1.0 - g) + (bR - tlR) * (1.0 + g);
+            }
+
             //---------------- glitch ----------------
             glitchStep (bL, bR);
 
             //---------------- chamber ----------------
             {
-                const double ri = 0.5 * (bL + bR) * kRevIn + dn;
+                double ri = 0.5 * (bL + bR) * kRevIn + dn;
+                preRing.push (ri);                                                  // 1.9: pre-delay (the ring always follows, so a change never plays old sound)
+                if (sPre > 0.01) ri = preRing.read (sPre * 0.001 * sr);
                 double aL, aR, bL2, bR2;
                 rvA.process (ri * rA, aL, aR);
                 rvB.process (ri * rB, bL2, bR2);
@@ -634,6 +652,8 @@ namespace ltg
             v.glitchCount = gCountTotal;
             v.rootHz = (float) rootHz;
             v.syllables = sylCount;
+            v.wOwn = (float) (1.0 - sSource); v.wGen = (float) sSource; v.wLead = (float) (ss (0.0, 0.5, sA) * sLead);
+            v.wChoirIn = (float) (ss (0.25, 0.9, sA) * sChoir); v.wDepth = (float) std::min (1.0, sDepth); v.wRobot = (float) sRobot;
             const double ref = peak * 0.35 + 1.0e-5;
             for (int j = 0; j < kCogs; ++j)
                 v.band[(size_t) j] = (float) std::min (1.0, bandEnv[(size_t) (1 + (int) (j * 1.6))].v / ref);
@@ -887,7 +907,18 @@ namespace ltg
         void startGlitch()
         {
             const double u = grng.uni();
-            gType = u < 0.30 ? 0 : (u < 0.48 ? 1 : (u < 0.68 ? 2 : (u < 0.82 ? 3 : 4)));
+            if (gtMask == 31) gType = u < 0.30 ? 0 : (u < 0.48 ? 1 : (u < 0.68 ? 2 : (u < 0.82 ? 3 : 4)));
+            else
+            {
+                // 1.9: the same weights (30, 18, 20, 14, 18 %), among the allowed types only; none allowed means no glitch
+                static constexpr double w[5] = { 0.30, 0.18, 0.20, 0.14, 0.18 };
+                double tot = 0.0;
+                for (int t = 0; t < 5; ++t) if (gtMask & (1 << t)) tot += w[t];
+                if (tot <= 0.0) return;
+                double acc = 0.0; gType = -1;
+                for (int t = 0; t < 5 && gType < 0; ++t) if (gtMask & (1 << t)) { acc += w[t]; if (u * tot < acc) gType = t; }
+                for (int t = 4; t >= 0 && gType < 0; --t) if (gtMask & (1 << t)) gType = t;
+            }
             const double dm = 0.4 + 0.8 * gI;
             gAmt = 0.55 + 0.45 * gI;
             gPos = 0;
@@ -923,6 +954,16 @@ namespace ltg
             sm (sCrush, P (pCrush) * 0.01);
             sm (sGlitch, P (pGlitch) * 0.01);
             sm (sChamber, P (pChamber) * 0.01);
+            sm (sSpread, P (pSpread) * 0.02);   // 1.9: 1 is the original choir width
+            sm (sPre, P (pPreDelay));
+            sm (sTone, P (pTone) * 0.01);
+            gtMask = (P (pGtStutter) > 0.5 ? 1 : 0) | (P (pGtFreeze) > 0.5 ? 2 : 0) | (P (pGtSkip) > 0.5 ? 4 : 0) | (P (pGtBit) > 0.5 ? 8 : 0) | (P (pGtDrop) > 0.5 ? 16 : 0);
+            if (std::abs (sSpread - spreadApplied) > 1.0e-6)
+            {
+                spreadApplied = sSpread;
+                for (int i = 0; i < kChoirV; ++i) sk::panGains (chPan[(size_t) i] * sSpread, chGl[(size_t) i], chGr[(size_t) i]);
+                for (int i = 0; i < 8; ++i) sk::panGains (hPan[(size_t) i] * sSpread, hGl[(size_t) i], hGr[(size_t) i]);
+            }
             sm (sMix, P (pMix) * 0.01);
             sm (sOut, sk::dbToLin (P (pOutput)));
             sm (sDetune, P (pDetune));
@@ -1257,6 +1298,12 @@ namespace ltg
         std::array<Ap2, 4> hA, hB;
         double hBz = 0.0, shPh = 0.0, shInc = 0.0, shX = 0.0, aShX = 0.001, robPh = 0.0, robInc = 0.001, leadPow = 0.0, aPow = 0.001;
         bool shOn = false, freeRun = false;
+        // 1.9
+        std::array<double, kChoirV> chPan {};
+        std::array<double, 8> hPan {};
+        double sSpread = 1.0, spreadApplied = 1.0, sPre = 0.0, sTone = 0.0, aTone = 0.1, tlL = 0.0, tlR = 0.0;
+        sk::Ring preRing;
+        int gtMask = 31;
         double sSource = 0.25, sLead = 0.7, sRobot = 0.0, sShift = 0.0, sForm = 0.0, gForm = 1.0, follow = 1.0, sMightPrev = 0.0;
         Ramp rGen, rIn, rLead, rChIn, rDepIn, rRobot;
         static constexpr double kTrimChIn = 0.9, kTrimDin = 0.8;
