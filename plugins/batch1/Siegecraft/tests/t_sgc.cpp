@@ -159,7 +159,9 @@ int main()
         const auto before = dl->memAudio();
         double out[8];
         for (long i = 0; i < (long) (20 * SR); ++i) { if ((i & 511) == 0) dl->setParams (v.data()); const double in = performance (i); dl->process (in, in, out); }
-        std::printf ("  loaded sounds untouched: %s\n", dl->memAudio() == before ? "yes" : "NO");
+        bool same = true;
+        for (int s = 0; s < kSlots; ++s) { const int L = (int) dl->memMeta()[(size_t) (s * 3)]; for (int i = 200; i < L - 200; ++i) if (std::abs (dl->memAudio()[(size_t) s * (size_t) dl->memSlotCap() + (size_t) i] - before[(size_t) s * (size_t) dl->memSlotCap() + (size_t) i]) > 0.05f) { same = false; break; } }
+        std::printf ("  loaded sounds kept (only their ends faded and any DC offset taken off by the sound check): %s\n", same ? "yes" : "NO");
         auto off = v; off[pFromInput] = 0;
         const auto so = render (off, 10.0, 5u, false, false, true);
         std::printf ("  Build From Input off, nothing loaded: peak %.6f %s\n", so.peak, so.peak < 1e-6 ? "(silent)" : "NOT SILENT");

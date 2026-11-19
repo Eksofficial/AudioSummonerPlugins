@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.5.1 | Leviathan | 1.11.0 |
 | Warband | 1.7.0 | Loot | 2.1.0 |
 | Beastiary | 1.13.1 | Lich | 1.17.1 |
-| Siegecraft | 2.1.2 | | |
+| Siegecraft | 2.2.0 | | |
 | Haunt | 1.4.1 | Portal | 1.14.1 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.8.1 |
-| Legion | 3.1.2 | Corruption | 1.8.0 |
+| Legion | 3.2.0 | Corruption | 1.8.0 |
 | Inferno | 1.6.0 | Congregation | 1.9.0 |
 | Liturgy | 1.11.2 | Ono | 1.8.0 |
 | Harbinger | 1.16.1 | Grindstone | 1.9.0 |
@@ -86,6 +86,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Legion 3.2.0, Siegecraft 2.2.0: every soldier is someone, sounds are checked and matched, the army has a story, a wider field, a map that shows what plays (2026-11-19; engines tested offline, editor not compiled (no JUCE here), not auditioned)
+- **New kit header `SkSlotPrep.h` (opt-in):** looks after the sounds you gave, one slot at a time, only when one changed: takes off a DC offset, fades the head and tail 1.5 ms (no click), finds the silent head and tail (below -50 dB of the peak) so the sound starts where it really starts, measures its loudness (loudest 0.35 s over the peak) and flags clipping, DC and very quiet sounds; per bank it brings every sound to the bank's median loudness (0.5 to 2 x), so no file stands out. `tests/slotprep_test.cpp` passes. Both plugins use it (the data in a slot is edited in place: only its ends and its DC offset change).
+- **Legion 3.2.0:** *Per-soldier identity:* each soldier has its own pitch (about -1.2 to +1.2 st, spread so neighbours differ), brightness (a low-pass at 4 to 15 kHz), level, and two favourite sounds of each bank that it plays 65 % of the time (the same boots every step), on top of the per-play randomness. *The story:* the army's strength swells and ebbs over 10 to 25 s (15 dB between its quietest and loudest half second in the test), how well it keeps step drifts (a column in step, then a straggling crowd), and on the march or on alert, every 30 to 75 s, everyone stops for 1.6 to 4 s and starts again together in tight step. *Panning:* the army is heard wider than it stands (sideways distances count 1.7 x for the angle), the stereo pan is 1.4 x as strong, and soldiers spill less into neighbouring speakers: |L-R| / (|L|+|R|) is 0.59 on a column. *The map shows what plays:* every play flashes where it comes from, in the look of its kind (a ripple for a step, a glint for gear, a spark star for a clash, a ring for a drum, arcs for a horn, a glow for camp life), HALT in the status while the army stands, and the View carries each soldier's pitch and each slot's warnings.
+- **Siegecraft 2.2.0:** the sound check and loudness matching (above) for its banks; its Waves flow, Swell, Ebb and regiments already give it a story and lulls. The warnings are in the View for a window to show.
+- Not done: a shared room tone under everything (both plugins already put every sound through one room and one reverb; the Murmur and the air bed are the floor); a window for the warnings (the Views carry them). Synthetic tests only: whether it sounds believable is for listening.
 
 ### Website: manuals rewritten for Liturgy, Siegecraft, Legion, Loot, Farcall, Slumber and Vessel (2026-11-19; text only, no plugin change)
 - Only the manuals whose plugin had a major change since the text was written (controls added or removed, the window redone, features taken out). Liturgy: page 2, eight new parameters, 42 presets, no gear popup, a tuned voice instead of "ignores your pitch", latency about 33 ms (it said 1.5), licence wording. Siegecraft 2.x and Legion 3.x: no voices, Ambience and Murmur, Distance Haze and Distant Echo (Siegecraft), the second row of cards (Legion), FOLDER... and RESHUFFLE, the new banks. Loot 2.x: a Rite (the ring of eleven dials, SOUND and LAYERS). Farcall 2.7: the plate and three cards, Make-up, no dropped sound or rendered set. Slumber 0.8: wide-Hand cards, Drone Follow, 27 presets. Vessel 1.12: the plate and four cards, 127 presets.
