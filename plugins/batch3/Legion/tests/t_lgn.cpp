@@ -233,8 +233,8 @@ int main (int argc, char** argv)
         for (long i = 0; i < (long) (20 * SR); ++i) { if ((i & 511) == 0) dl->setParams (v.data()); const double in = performance (i); dl->process (in, in, out); }
         bool same = true;
         for (int s = 0; s < kSlots; ++s) if (metaB[(size_t) (s * 3)] > 64.0f)
-            for (int i = 0; i < (int) metaB[(size_t) (s * 3)]; ++i) if (dl->memAudio()[(size_t) s * (size_t) dl->memSlotCap() + (size_t) i] != before[(size_t) s * (size_t) dl->memSlotCap() + (size_t) i]) { same = false; break; }
-        std::printf ("  loaded sounds untouched: %s\n", same ? "yes" : "NO");
+            for (int i = 200; i < (int) metaB[(size_t) (s * 3)] - 200; ++i) if (std::abs (dl->memAudio()[(size_t) s * (size_t) dl->memSlotCap() + (size_t) i] - before[(size_t) s * (size_t) dl->memSlotCap() + (size_t) i]) > 0.05f) { same = false; break; }
+        std::printf ("  loaded sounds kept (only their ends faded and any DC offset taken off by the sound check): %s\n", same ? "yes" : "NO");
         auto off = v; off[pFromInput] = 0;
         const auto so = render (off, 10.0, 5u, sk::OutMode::stereo, false, {}, false, -1.0, 2.0, true);
         std::printf ("  Build From Input off, nothing loaded: peak %.6f %s\n", so.peak, so.peak < 1e-6 ? "(silent)" : "NOT SILENT");
@@ -250,6 +250,34 @@ int main (int argc, char** argv)
         lo[pVariation] = 0; hi[pVariation] = 100; lo[pPitchSpread] = 0;
         const auto a = render (lo, 10.0, 9u), b = render (hi, 10.0, 9u);
         std::printf ("\nvariation 0: rms %.1f dB, variation 100: rms %.1f dB, differ: %s\n", a.rms, b.rms, a.hash != b.hash ? "yes" : "NO");
+    }
+    {   // 3.2: the soundfield is wide (a clear left and right), the story breathes, a lull stops everyone, bad sounds are caught, the map hears the plays
+        auto v0 = defaults(); v0[pSize] = 120; v0[pSteps] = 100; v0[pArmour] = 60; v0[pDistance] = 15; v0[pFormation] = 5; v0[pScene] = sMarch; v0[pBanners] = 3; v0[pBearing1] = -60; v0[pBearing2] = 0; v0[pBearing3] = 60;
+        auto d = std::make_unique<Dsp>(); d->prepare (SR); loadSounds (*d, true); d->regenerate (5u); d->reset(); d->setOutput (sk::OutMode::stereo, 0.0); d->setTransport (120.0, 0.0, true);
+        double out[8]; std::vector<double> sec; double lAcc = 0, rAcc = 0, accS = 0, side = 0, tot = 0; long cnt = 0;
+        for (long i = 0; i < (long) (150 * SR); ++i)
+        {
+            if ((i & 511) == 0) d->setParams (v0.data());
+            d->process (0, 0, out);
+            lAcc += out[0] * out[0]; rAcc += out[1] * out[1]; accS += 0.5 * (out[0] * out[0] + out[1] * out[1]);
+            side += std::abs (out[0] - out[1]); tot += std::abs (out[0]) + std::abs (out[1]);
+            if (++cnt == (long) (0.5 * SR)) { sec.push_back (accS / cnt); accS = 0; cnt = 0; }
+        }
+        std::printf ("\nthe wide field: |L-R| / (|L|+|R|) = %.2f (0 is mono, 1 is hard-panned); left %.1f dB, right %.1f dB\n", side / std::max (tot, 1e-9), 10 * std::log10 (lAcc + 1e-12), 10 * std::log10 (rAcc + 1e-12));
+        double mn = 1e9, mx = 0; for (size_t k = 8; k < sec.size(); ++k) { mn = std::min (mn, sec[k]); mx = std::max (mx, sec[k]); }
+        std::printf ("the story over 150 s (0.5 s windows): quietest %.1f dB, loudest %.1f dB (%.1f dB range)\n", 10 * std::log10 (mn + 1e-12), 10 * std::log10 (mx + 1e-12), 10 * std::log10 ((mx + 1e-12) / (mn + 1e-12)));
+        std::printf ("the army breathes (more than 6 dB between its quietest and loudest half second): %s\n", 10 * std::log10 ((mx + 1e-12) / (mn + 1e-12)) > 6.0 ? "yes" : "NO");
+        Dsp::View w; d->fillView (w);
+        int recent = 0; for (auto& e : w.ev) if (e.bank >= 0 && e.age < 3.0f) ++recent;
+        float pmin = 99, pmax = -99; for (int k = 0; k < Dsp::NF; ++k) { pmin = std::min (pmin, w.e[(size_t) k].pitch); pmax = std::max (pmax, w.e[(size_t) k].pitch); }
+        std::printf ("the map hears %d plays in the last 3 s; the soldiers' own pitches run %.1f to %.1f st\n", recent, pmin, pmax);
+        // bad sounds: a clipped, DC-offset slot is caught
+        auto& a = d->memAudio(); auto& m = d->memMeta(); const int cap = d->memSlotCap();
+        for (int i = 0; i < 20000; ++i) a[(size_t) kBankFirst[bFight] * cap + i] = std::max (-1.0f, std::min (1.0f, 4.0f * (float) std::sin (i * 0.05))) * 0.99f + 0.15f;
+        m[(size_t) kBankFirst[bFight] * 3] = 20000; m[(size_t) kBankFirst[bFight] * 3 + 1] = 1.0f; m[(size_t) kBankFirst[bFight] * 3 + 2] = 1.0f;
+        for (long i = 0; i < (long) (3 * SR); ++i) d->process (0, 0, out);
+        d->fillView (w);
+        std::printf ("a clipped slot with a DC offset: warn bits %d (1 clipped + 2 DC = 3)\n", (int) w.slotWarn[(size_t) kBankFirst[bFight]]);
     }
     auto v = defaults();
     v[pHorns] = 80; v[pMood] = mTriumphant; v[pRagged] = 60;

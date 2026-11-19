@@ -27,22 +27,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.4.0 | Gauntlet | 1.13.1 |
 | Upmix71 | 1.6.0 | Castbound | 1.12.1 |
-| Matterize | 1.5.0 | Leviathan | 1.11.0 |
+| Matterize | 1.5.1 | Leviathan | 1.11.0 |
 | Warband | 1.7.0 | Loot | 2.1.0 |
 | Beastiary | 1.13.1 | Lich | 1.17.1 |
-| Siegecraft | 2.1.2 | | |
+| Siegecraft | 2.2.0 | | |
 | Haunt | 1.4.1 | Portal | 1.14.1 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.1 |
 | | | ItsComing | 1.4.1 |
-| | | GoblinGate | 1.7.1 |
+| | | GoblinGate | 1.7.2 |
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.8.1 |
-| Legion | 3.1.2 | Corruption | 1.8.0 |
+| Legion | 3.2.0 | Corruption | 1.8.0 |
 | Inferno | 1.6.0 | Congregation | 1.9.0 |
-| Liturgy | 1.11.1 | Ono | 1.8.0 |
+| Liturgy | 1.11.2 | Ono | 1.8.0 |
 | Harbinger | 1.16.1 | Grindstone | 1.9.0 |
 | | | Tongues | 1.8.0 |
 | | | Ouroboros | 1.10.0 |
@@ -79,8 +79,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.0 | | |
-| Apothecary | 1.2.0 | | |
-| Masonry | 1.9.0 | | |
+| Apothecary | 1.2.1 | | |
+| Masonry | 1.9.1 | | |
 | Hollow | 1.7.0 | | |
 | Pan71 | 1.5.0 | Sieve | 1.8.2 |
 | Conjure | 1.13.1 | | |
@@ -93,6 +93,24 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Aeolus** is a ten-band frequency shaper with **two curves, Calm and Gale**: the EQ morphs between them with how loud the sound is (Calm Level, Gale Level), Follow (the whole sound or each band), Gust (speed), Width, Tilt, Process (Both, Mid, Side), Match, Mix. Ordinary RBJ filters in series (no crossovers) with the filter gains solved so each band's response is the gain you set. 18 presets, 31 parameters. A harp: a Calm point and a Gale point on every string.
 - Both use Bell of Silence's card, are linked to Puppeteer (`kLink`), and have the same engine rules as Shroom (flat is the input exactly).
 - Offline (`plugins/cantrips3/Temper/tests/t_tpr.cpp`, `Aeolus/tests/t_aeo.cpp`; synthetic bursts, sines, noise): see each plugin's section in `docs/CANTRIPS.md`. This cannot show how either sounds on real drums, foley, voices or a mix: audition both and send notes.
+
+### Legion 3.2.0, Siegecraft 2.2.0: every soldier is someone, sounds are checked and matched, the army has a story, a wider field, a map that shows what plays (2026-11-19; engines tested offline, editor not compiled (no JUCE here), not auditioned)
+- **New kit header `SkSlotPrep.h` (opt-in):** looks after the sounds you gave, one slot at a time, only when one changed: takes off a DC offset, fades the head and tail 1.5 ms (no click), finds the silent head and tail (below -50 dB of the peak) so the sound starts where it really starts, measures its loudness (loudest 0.35 s over the peak) and flags clipping, DC and very quiet sounds; per bank it brings every sound to the bank's median loudness (0.5 to 2 x), so no file stands out. `tests/slotprep_test.cpp` passes. Both plugins use it (the data in a slot is edited in place: only its ends and its DC offset change).
+- **Legion 3.2.0:** *Per-soldier identity:* each soldier has its own pitch (about -1.2 to +1.2 st, spread so neighbours differ), brightness (a low-pass at 4 to 15 kHz), level, and two favourite sounds of each bank that it plays 65 % of the time (the same boots every step), on top of the per-play randomness. *The story:* the army's strength swells and ebbs over 10 to 25 s (15 dB between its quietest and loudest half second in the test), how well it keeps step drifts (a column in step, then a straggling crowd), and on the march or on alert, every 30 to 75 s, everyone stops for 1.6 to 4 s and starts again together in tight step. *Panning:* the army is heard wider than it stands (sideways distances count 1.7 x for the angle), the stereo pan is 1.4 x as strong, and soldiers spill less into neighbouring speakers: |L-R| / (|L|+|R|) is 0.59 on a column. *The map shows what plays:* every play flashes where it comes from, in the look of its kind (a ripple for a step, a glint for gear, a spark star for a clash, a ring for a drum, arcs for a horn, a glow for camp life), HALT in the status while the army stands, and the View carries each soldier's pitch and each slot's warnings.
+- **Siegecraft 2.2.0:** the sound check and loudness matching (above) for its banks; its Waves flow, Swell, Ebb and regiments already give it a story and lulls. The warnings are in the View for a window to show.
+- Not done: a shared room tone under everything (both plugins already put every sound through one room and one reverb; the Murmur and the air bed are the floor); a window for the warnings (the Views carry them). Synthetic tests only: whether it sounds believable is for listening.
+
+### Website: manuals rewritten for Liturgy, Siegecraft, Legion, Loot, Farcall, Slumber and Vessel (2026-11-19; text only, no plugin change)
+- Only the manuals whose plugin had a major change since the text was written (controls added or removed, the window redone, features taken out). Liturgy: page 2, eight new parameters, 42 presets, no gear popup, a tuned voice instead of "ignores your pitch", latency about 33 ms (it said 1.5), licence wording. Siegecraft 2.x and Legion 3.x: no voices, Ambience and Murmur, Distance Haze and Distant Echo (Siegecraft), the second row of cards (Legion), FOLDER... and RESHUFFLE, the new banks. Loot 2.x: a Rite (the ring of eleven dials, SOUND and LAYERS). Farcall 2.7: the plate and three cards, Make-up, no dropped sound or rendered set. Slumber 0.8: wide-Hand cards, Drone Follow, 27 presets. Vessel 1.12: the plate and four cards, 127 presets.
+- Left as they were (the text still matches the window): the rest, including Forge-fire and Reaver (their manuals only say 49 and 14 presets and an older version in the caption). Still missing a website file: Canopy, Puppeteer, Shroom, Whorl. Each rebuilt manual was checked for the old claims.
+
+### Window screenshots of every plugin, and the layout faults they showed (2026-11-19)
+- A throwaway harness (outside the repo: JUCE compiled once, one small program per plugin, a virtual display) draws every plugin's real editor to a PNG and walks its component tree for children that stick out of their parent or partly overlap a sibling. First time the whole set was compiled and rendered on Linux; all 62 plugins in the build compile, open and draw. Fixed, each a small UI patch (no sound change):
+- **Forge-fire 1.7.1**: a compile error in the editor's status line (`juce::String (...) << ...` on a temporary); it had never been compiled before.
+- **Goblin Gate 1.7.2**: the CANTRIP ribbon ran under the preset bar (long title); it now uses the Cantrip frame's `ribbonUp` option, beside "AUDIO SUMMONER".
+- **Masonry 1.9.1, Apothecary 1.2.1, Matterize 1.5.1**: the "ENTER LICENSE KEY" button (shown only while unlicensed) was printed over a neighbouring header switch (the mode switch, BYPASS, the style switch). It is now "ENTER KEY" with a place of its own (Masonry's and Matterize's preset bars are narrower to make room).
+- **Liturgy 1.11.2**: page 2: the flow boxes' names no longer run into their percentages, the sector names stand outside the rim labels, and the flow shows the settings' own weights until the engine has reported (it read 0 % before any sound).
+- Left alone (harmless, 1 to 4 px): the wide Hand's list boxes touching the gear's corner (Castbound, Portal, Masquerade, Herald, Coven, Slumber), Exorcist's CLEAR button against its chip, hairline overlaps in Loudmark and Hollow; Revenant's centre prompt runs under a ring node; Leviathan's centre label is crowded. Several windows have a layout note that is by design (the Rites' ring nodes overlap their stage).
 
 ### Cantrips II and III, Loot and Matterize join Puppeteer (2026-11-19; engines unchanged, the JUCE side compiled only by CI; not seen)
 - Linked (Traits `kLink`): Changeling 1.9.0, Congregation 1.9.0, Corruption 1.8.0, Grindstone 1.9.0, Ono 1.8.0, Ouroboros 1.10.0, Penrose 1.7.0, Tongues 1.8.0, Wayfarer 1.6.0, BellOfSilence 1.3.0, ForgeFire 1.7.0, Plate 1.7.0, Quarrel 1.9.0, Shroom 1.2.0, Undercroft 1.8.0, Visage 1.1.0, Loot 2.1.0. Their Rite dials show the offset as a ring. Bus layout stays 3: nothing else needs rebuilding.

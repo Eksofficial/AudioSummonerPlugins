@@ -3,8 +3,8 @@
  "tagline": "Ring the bell across the field: put any sound far away, behind a wall, around a corner or under water, then send it past.",
  "stats": [
   [
-   "10",
-   "dials on the ring"
+   "3",
+   "cards: where, what's between, what hears it"
   ],
   [
    "6",
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Farcall with the Canyon Call preset",
+ "caption": "Farcall with the Across the Field preset: the plate with its five lists and the field, and the three cards",
  "cover": {
   "motif": "room",
   "seed": 21
@@ -29,7 +29,7 @@
    "title": "What it is",
    "paras": [
     "Farcall moves a sound somewhere else. It can sit far off across a field, in the next room, round a corner or under a lake. You drag a little bell out across a dark field to set how far away the sound is. The sound gets quieter, the air eats its highs, and the place takes over from the direct sound.",
-    "It works live on your track. You can also drop a sound file on the field to hear it through the same place. In the background it renders that sound as a set of takes (near, mid, far, through a wall, round a corner, under water), which you can drag out as files for a game or a project.",
+    "It works live on your track: put it on a track or bus that has sound running through it, and bounce what you need. (Farcall 2.6 took out the dropped sound, the PLAY, LOAD and FORGET buttons and the DRAG THE SET chip: it only works on the track now.)",
     "**GO** sends the sound along a path: approaching, receding or passing by, with true Doppler pitch bend. An optional **haunted place** (crypt, cathedral, cave and more) adds echoes, whispers and a presence on top."
    ]
   },
@@ -40,7 +40,7 @@
     "Rescan plugins in your DAW.",
     "Put Farcall as an insert on a track or bus that has sound running through it. Stereo in and stereo out is the normal setup; mono, 5.1 and 7.1 inputs also work.",
     "Start playback and drag the bell on the field, or turn the **Distance** dial. Listen to the sound move away.",
-    "Try the **Barrier** dial: Wall, Corner, Water, Glass or Pipe. **Amount** sets how thick or tight it is.",
+    "Try the **Barrier** list: Wall, Corner, Water, Glass or Pipe. The **Amount** dial sets how thick or tight it is, and **Material** colours the barrier.",
     "Set **Motion** to Approach, Recede or Pass By and press **GO** to send the sound on its way."
    ]
   },
@@ -57,7 +57,7 @@
     "Ceiling limiter"
    ],
    "paras": [
-    "Your track is summed to one signal, so Farcall puts a single source in the field. If you have dropped a sound on the field, it plays together with the live track. While the sound is moving, a delay that follows the changing distance gives the Doppler pitch bend. **Scatter** adds an uneven flutter to the level.",
+    "Your track is summed to one signal, so Farcall puts a single source in the field. While the sound is moving, a delay that follows the changing distance gives the Doppler pitch bend. **Scatter** adds an uneven flutter to the level.",
     "The direct sound then loses level and highs with distance (**Air**), and **Ground** adds the hollow comb of a sound travelling over open grass. The place (**Room** and **Space**) is added beside it, and grows in share as the direct sound falls. The **Barrier** sits over all of it and fades in and out, so the dials can be automated without clicks.",
     "If **Haunted** is not Off, a haunted place hears the result and adds its own echoes, whispers and presence. Everything goes through **Output** and a look-ahead limiter at the **Ceiling**."
    ]
@@ -65,7 +65,8 @@
   {
    "title": "The controls",
    "paras": [
-    "**On the main window:** the field (the bell, you in the middle, rings marked in metres), ten dials on a ring around it, the **GO** button, a **DRAG THE SET** chip, a status line and a footer with the preset name and output layout. A preset chip with arrows, a gear button for the settings drawer and a **?** help button sit at the top. The gear drawer has three pages of settings and three buttons."
+    "**The plate (top):** five lists, the field and the gear. On the left **Space** (Open Field, Forest, Canyon, Hall, Cave), **Motion** (Still, Approach, Recede, Pass By) with the **GO** button and **Speed** under it, and **Haunted** (Off, Crypt, Cathedral, Cave, Flooded Tunnel, Catacombs, Abyss). In the middle the **field**: the bell, you, rings marked in metres and the glowing bloom behind the bell; drag the bell to set how far away the sound is. On the right **Barrier** (Open, Wall, Corner, Water, Glass, Pipe) and **Material** (Off, Stone, Iron, Oak, Flesh, Mist, Stained Glass), and the gear for the settings drawer.",
+    "**The three cards (below):** **I Where** (the Distance dial, Range, Air, Make-up), **II What's between** (the Amount dial, Opening, Barrier Body) and **III What hears it** (Room, Echoes, Whispers, Presence, Weather, Jitter). A preset chip with arrows, undo and redo, Bypass and **?** help sit at the top; the footer shows the latency and the place."
    ],
    "table": {
     "cols": [
@@ -88,6 +89,11 @@
       "Air",
       "0–100 %",
       "How much the air eats the highs on the way (more with distance). 0 is perfectly clear air; at the top, anything far away is a dull thud."
+     ],
+     [
+      "Make-up",
+      "0–100 % (60)",
+      "Puts back some of the level the distance takes off, so a far sound is not too quiet: 0 is the natural fall (a far sound is very quiet), 100 keeps it about as loud as it was. The ceiling still holds. Sessions saved before 2.4 load with 60 %, so far sounds are a little louder than they were."
      ],
      [
       "Room",
@@ -208,22 +214,22 @@
     "**Channels:** the main output can be stereo, 5.1 or 7.1, with a mono, stereo, 5.1 or 7.1 input. The input is summed to one source.",
     "**Latency:** reported to the host. It is the look-ahead limiter only, about 1.5 ms.",
     "**Tail:** the plugin tells the host to expect a tail of 6 seconds.",
-    "**Bound sound:** up to 10 seconds, saved with the session. Files are summed to mono, with leading silence trimmed.",
-    "**Rendered set:** seven wav files: Near, Mid, Far, Wall, Corner, Water, and the dial as it is now. Each render is up to 30 seconds.",
-    "**Automation:** every dial and switch, including Go, can be automated. Barriers fade in and out rather than switching.",
+    "**Automation:** every dial, list and switch, including Go, can be automated. Barriers fade in and out rather than switching.",
     "**Licence:** one-time key, entered in the window (works offline)."
    ]
   },
   {
-   "title": "New in 2.3.0",
+   "title": "New since 2.3.0",
    "bullets": [
-    "A glowing orange \"bloom\" now sits behind the bell: it shrinks and dims as the Distance grows and darkens behind a wall."
+    "**2.4:** a new **Make-up** control puts back part of the level the distance takes off, so a far sound is not too quiet. The plate became a card, and the lists were re-spaced.",
+    "**2.5:** a new plate: the five lists narrower and tidy, the field in a clear middle column, **Speed** and **GO** under Space and Motion.",
+    "**2.6:** Farcall works on the track, live: the sound card, **PLAY**, **LOAD**, **FORGET** and the **DRAG THE SET** chip are gone, so there is no dropped sound and no rendered set of takes."
    ]
   },
   {
-   "title": "Presets and version 2.3.0",
+   "title": "Presets and version 2.7.1",
    "paras": [
-    "**37 presets** ship with Farcall 2.3.0."
+    "**37 presets** ship with Farcall 2.7.1."
    ],
    "bullets": [
     "Across the Field",
@@ -268,7 +274,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Farcall is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.3.0."
+    "Farcall is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.7.1."
    ]
   }
  ],
@@ -281,14 +287,13 @@
   ],
   "quickstart": [
    "Start playback and drag the bell out across the field.",
-   "Pick a Barrier and set Amount, or choose a Space and a Room amount.",
+   "Pick a Barrier and set Amount, or choose a Space and raise Room.",
    "Set Motion and press GO to send the sound along a path.",
-   "Drop a file on the field to hear it through the place, and drag the set out of the chip.",
-   "Open the gear drawer for Closest, Doppler, Ground, Scatter, the haunted place and Output."
+   "Open the gear for Closest, Doppler, Ground, Scatter and Output."
   ],
   "notes": [
-   "One-time key, works offline. 29 factory presets.",
-   "Ten dials on the ring, six barriers, five places and six haunted places.",
+   "One-time key, works offline. 37 factory presets.",
+   "Three cards, six barriers, five places and six haunted places.",
    "Reports a short latency (the look-ahead limiter) and asks for a 6 second tail.",
    "Turn on Lock random in the drawer before you bounce a haunted preset."
   ]

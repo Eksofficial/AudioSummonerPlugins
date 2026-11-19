@@ -568,6 +568,7 @@ void LegionMap::drawStatus (juce::Graphics& g)
             if (haveView && view.fight > 0.05f) rest += "   FIGHTING " + juce::String (juce::roundToInt (view.fight * 100.0f)) + "%";
             else if (haveView && view.contact > 0.3f) rest += "   THE LINES HAVE MET";
             if (haveView && view.cry > 0.3f) rest += "   HORNS";
+            if (haveView && view.lull > 0.5f) rest += "   HALT";
             if (haveView && scene == sCamp && view.camp < 0.95f) rest += "   MAKING CAMP";
             else if (haveView && scene != sCamp && view.camp > 0.05f) rest += "   STRIKING CAMP";
         }
@@ -789,6 +790,57 @@ void LegionMap::paint (juce::Graphics& g)
             }
             if (a > 0.08f) glow (g, p, s * (3.0f + 4.0f * a), col, 0.25f * a * e.gain);
             drawShield (g, p, facing, s, a, alpha, col);
+        }
+
+        // what is actually sounding: every play that has just started flashes where it comes from, in the look of its kind
+        // (a step ripples on the ground, gear glints, a clash sparks, a drum thumps a ring, a horn calls in arcs, camp life glows)
+        if (haveView)
+        {
+            for (const auto& ev : view.ev)
+            {
+                if (ev.bank < 0 || ev.age > 0.8f) continue;
+                const auto p = toScreen (ev.x, ev.y);
+                const float u = ev.age / 0.8f, fade = (1.0f - u) * (0.35f + 0.65f * ev.lvl);
+                switch (ev.bank)
+                {
+                    case bSteps:   // a ripple on the ground
+                        g.setColour (skc::text.withAlpha (0.55f * fade));
+                        g.drawEllipse (p.x - (1.5f + 6.0f * u), p.y - (1.0f + 4.0f * u), (1.5f + 6.0f * u) * 2.0f, (1.0f + 4.0f * u) * 2.0f, 0.9f);
+                        break;
+                    case bGear:    // a glint
+                        g.setColour (skc::steel.withAlpha (0.9f * fade));
+                        g.drawLine (p.x - 3.0f * (1.0f - u), p.y, p.x + 3.0f * (1.0f - u), p.y, 1.0f);
+                        g.drawLine (p.x, p.y - 3.0f * (1.0f - u), p.x, p.y + 3.0f * (1.0f - u), 1.0f);
+                        break;
+                    case bFight:   // a clash
+                    {
+                        glow (g, p, 5.0f + 8.0f * (1.0f - u), skc::spark, 0.6f * fade);
+                        g.setColour (skc::spark.withAlpha (fade));
+                        for (int q = 0; q < 5; ++q)
+                        {
+                            const float t = (float) q * 1.2566f + ev.x * 3.1f + ev.y * 1.7f, r0 = 2.0f + 2.0f * u, r1 = r0 + 5.0f + 4.0f * ev.lvl;
+                            g.drawLine (p.x + std::cos (t) * r0, p.y + std::sin (t) * r0, p.x + std::cos (t) * r1, p.y + std::sin (t) * r1, 1.0f);
+                        }
+                        break;
+                    }
+                    case bDrums:   // a thump
+                        g.setColour (skc::rust.withAlpha (0.8f * fade));
+                        g.drawEllipse (p.x - (4.0f + 20.0f * u), p.y - (4.0f + 20.0f * u), (4.0f + 20.0f * u) * 2.0f, (4.0f + 20.0f * u) * 2.0f, 2.2f * (1.0f - u) + 0.6f);
+                        break;
+                    case bHorns:   // a call
+                        g.setColour (skc::brass.withAlpha (0.8f * fade));
+                        for (int q = 0; q < 3; ++q)
+                        {
+                            juce::Path a; const float r = 6.0f + 9.0f * (float) q + 8.0f * u;
+                            a.addCentredArc (p.x, p.y, r, r, 0.0f, -0.9f, 0.9f, true);
+                            g.strokePath (a, juce::PathStrokeType (1.3f));
+                        }
+                        break;
+                    default:       // camp life
+                        glow (g, p, 7.0f, skc::brass, 0.4f * fade);
+                        break;
+                }
+            }
         }
 
         // where the lines have met: sparks between each foe and the nearest of yours

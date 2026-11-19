@@ -1,0 +1,25 @@
+# Screenshots of every plugin's window
+
+`run.sh` draws each plugin's real editor to a PNG on Linux, with no DAW and no audio: one small program per plugin
+(`shot_<Name>`), a virtual display (Xvfb) and JUCE's own snapshot. The images are the same size as a Windows screenshot
+(2x of the window at its default scale) and have the real fonts and the plugin's current version in the footer.
+
+```
+tools/screenshots/run.sh                 all plugins  -> build-shots/png/<Name>.png
+tools/screenshots/run.sh Liturgy Farcall only these
+tools/screenshots/run.sh --install       also copy them to website/screens/, then:
+NODE_PATH=$(npm root -g) node website/build.mjs      # covers and manuals use the new screenshots
+```
+
+- **On request only** (your rule: no local JUCE builds or screenshots unless asked). The first run compiles JUCE once and every
+  plugin (about 15 minutes on 4 cores); later runs only what changed.
+- It also walks each editor's component tree and writes `<Name>.faults.txt`: a child that sticks out of its parent (`OUTSIDE`) or two
+  siblings that partly overlap (`OVERLAP`). Many are by design (the Rites' ring nodes over their stage); the list of known harmless
+  ones is in VERSIONS.md ("Window screenshots of every plugin"). It cannot see text drawn over text: look at the images too.
+- Only the default window is drawn (default preset, no sound). `--page2 Name` also draws the second page of a plugin whose corner
+  button opens one (Liturgy, by default; it finds the button by its tooltip starting with "Page 2").
+- Because each plugin is its own program, the kit's inline functions are not shared between plugins (one program for all 62 made the
+  standalones' Classic style win over the kit's Grimoire one, and put another plugin's version in the footer).
+- Needs cmake, ninja, g++, Xvfb and JUCE's Linux libraries (see the top of `run.sh`). `FETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE`
+  uses a JUCE checkout you already have.
+- Nothing here is part of the plugin build or the workflows.
