@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.4.0 | Gauntlet | 1.13.1 |
 | Upmix71 | 1.6.0 | Castbound | 1.12.1 |
-| Matterize | 1.5.0 | Leviathan | 1.11.0 |
+| Matterize | 1.5.1 | Leviathan | 1.11.0 |
 | Warband | 1.7.0 | Loot | 2.1.0 |
 | Beastiary | 1.13.1 | Lich | 1.17.1 |
 | Siegecraft | 2.2.0 | | |
@@ -36,13 +36,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.1 |
 | | | ItsComing | 1.4.1 |
-| | | GoblinGate | 1.7.1 |
+| | | GoblinGate | 1.7.2 |
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.8.1 |
 | Legion | 3.2.0 | Corruption | 1.8.0 |
 | Inferno | 1.6.0 | Congregation | 1.9.0 |
-| Liturgy | 1.11.1 | Ono | 1.8.0 |
+| Liturgy | 1.11.2 | Ono | 1.8.0 |
 | Harbinger | 1.16.1 | Grindstone | 1.9.0 |
 | | | Tongues | 1.8.0 |
 | | | Ouroboros | 1.10.0 |
@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.1.0 |
 | | | BellOfSilence | 1.3.0 |
 | | | RingSong | 2.0.1 |
-| | | ForgeFire | 1.7.0 |
+| | | ForgeFire | 1.7.1 |
 | | | Shroom | 1.2.0 |
 | | | Visage | 1.1.0 |
 | | | Augur | 1.1.0 |
@@ -79,8 +79,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.0 | | |
-| Apothecary | 1.2.0 | | |
-| Masonry | 1.9.0 | | |
+| Apothecary | 1.2.1 | | |
+| Masonry | 1.9.1 | | |
 | Hollow | 1.7.0 | | |
 | Pan71 | 1.5.0 | Sieve | 1.8.2 |
 | Conjure | 1.13.1 | | |
@@ -92,6 +92,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Legion 3.2.0:** *Per-soldier identity:* each soldier has its own pitch (about -1.2 to +1.2 st, spread so neighbours differ), brightness (a low-pass at 4 to 15 kHz), level, and two favourite sounds of each bank that it plays 65 % of the time (the same boots every step), on top of the per-play randomness. *The story:* the army's strength swells and ebbs over 10 to 25 s (15 dB between its quietest and loudest half second in the test), how well it keeps step drifts (a column in step, then a straggling crowd), and on the march or on alert, every 30 to 75 s, everyone stops for 1.6 to 4 s and starts again together in tight step. *Panning:* the army is heard wider than it stands (sideways distances count 1.7 x for the angle), the stereo pan is 1.4 x as strong, and soldiers spill less into neighbouring speakers: |L-R| / (|L|+|R|) is 0.59 on a column. *The map shows what plays:* every play flashes where it comes from, in the look of its kind (a ripple for a step, a glint for gear, a spark star for a clash, a ring for a drum, arcs for a horn, a glow for camp life), HALT in the status while the army stands, and the View carries each soldier's pitch and each slot's warnings.
 - **Siegecraft 2.2.0:** the sound check and loudness matching (above) for its banks; its Waves flow, Swell, Ebb and regiments already give it a story and lulls. The warnings are in the View for a window to show.
 - Not done: a shared room tone under everything (both plugins already put every sound through one room and one reverb; the Murmur and the air bed are the floor); a window for the warnings (the Views carry them). Synthetic tests only: whether it sounds believable is for listening.
+
+### Window screenshots of every plugin, and the layout faults they showed (2026-11-19)
+- A throwaway harness (outside the repo: JUCE compiled once, one small program per plugin, a virtual display) draws every plugin's real editor to a PNG and walks its component tree for children that stick out of their parent or partly overlap a sibling. First time the whole set was compiled and rendered on Linux; all 62 plugins in the build compile, open and draw. Fixed, each a small UI patch (no sound change):
+- **Forge-fire 1.7.1**: a compile error in the editor's status line (`juce::String (...) << ...` on a temporary); it had never been compiled before.
+- **Goblin Gate 1.7.2**: the CANTRIP ribbon ran under the preset bar (long title); it now uses the Cantrip frame's `ribbonUp` option, beside "AUDIO SUMMONER".
+- **Masonry 1.9.1, Apothecary 1.2.1, Matterize 1.5.1**: the "ENTER LICENSE KEY" button (shown only while unlicensed) was printed over a neighbouring header switch (the mode switch, BYPASS, the style switch). It is now "ENTER KEY" with a place of its own (Masonry's and Matterize's preset bars are narrower to make room).
+- **Liturgy 1.11.2**: page 2: the flow boxes' names no longer run into their percentages, the sector names stand outside the rim labels, and the flow shows the settings' own weights until the engine has reported (it read 0 % before any sound).
+- Left alone (harmless, 1 to 4 px): the wide Hand's list boxes touching the gear's corner (Castbound, Portal, Masquerade, Herald, Coven, Slumber), Exorcist's CLEAR button against its chip, hairline overlaps in Loudmark and Hollow; Revenant's centre prompt runs under a ring node; Leviathan's centre label is crowded. Several windows have a layout note that is by design (the Rites' ring nodes overlap their stage).
 
 ### Cantrips II and III, Loot and Matterize join Puppeteer (2026-11-19; engines unchanged, the JUCE side compiled only by CI; not seen)
 - Linked (Traits `kLink`): Changeling 1.9.0, Congregation 1.9.0, Corruption 1.8.0, Grindstone 1.9.0, Ono 1.8.0, Ouroboros 1.10.0, Penrose 1.7.0, Tongues 1.8.0, Wayfarer 1.6.0, BellOfSilence 1.3.0, ForgeFire 1.7.0, Plate 1.7.0, Quarrel 1.9.0, Shroom 1.2.0, Undercroft 1.8.0, Visage 1.1.0, Loot 2.1.0. Their Rite dials show the offset as a ring. Bus layout stays 3: nothing else needs rebuilding.

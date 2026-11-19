@@ -372,7 +372,7 @@ GoblinGateEditor::GoblinGateEditor (GoblinGateProcessor& p)
                    "Tape-pitch any sound. Press ARM INPUT and play your track: the next sound is recorded (stereo, up to 30 s; it stops after a "
                    "silence or when you press it again). Or drop a file on the gate. Crank the wheel to set the tape speed: pitch and time move "
                    "together, like a tape or record, up to three octaves either way (Shift: fine). Click the gate to listen, then drag the scroll "
-                   "into your DAW. Click a goblin to trip it (the tape stumbles), right-click one to steady it." }),
+                   "into your DAW. Click a goblin to trip it (the tape stumbles), right-click one to steady it.", true }),   // (ribbonUp: the long title would run the CANTRIP ribbon under the preset bar)
       typed (p), gate (p)
 {
     setScene (gate);

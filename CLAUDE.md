@@ -77,3 +77,4 @@ before opening its headers; open only the parts a task needs.
   own code (Warband's `WarbandUI.h`, `WarbandDsp.h`).
 - Website (`website/`): a manual (PDF), a readme and a cover per plugin from `website/plugins/<Name>.json` (`website/README.md`; `NODE_PATH=$(npm root -g) node website/build.mjs <Name>`, one name at a time).
 - `tools/keygen.py`: license key generator (never run it with real secrets here).
+- `tools/screenshots/`: draws every plugin's real window to a PNG on Linux (no DAW; `run.sh`, on request only, about 15 minutes the first time) and lists layout faults; `--install` copies the images to `website/screens/` (then `node website/build.mjs`). See its README.

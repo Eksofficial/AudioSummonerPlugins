@@ -426,7 +426,7 @@ void ApothecaryAudioProcessorEditor::resized()
     helpButton.setBounds (462, 8, 24, 24);
     undoButton.setBounds (494, 7, 28, 26);
     redoButton.setBounds (526, 7, 28, 26);
-    licenseButton.setBounds (562, 8, 130, 24);
+    licenseButton.setBounds (562, 8, 112, 24);   // (was 130 wide and ran 14 px under the BYPASS switch)
     sBypass.setBounds (kW - 14 - 140 - 18 - 150, 8, 150, 24);
     styleSwitch.setBounds (kW - 14 - 140, 8, 140, 24);
 
