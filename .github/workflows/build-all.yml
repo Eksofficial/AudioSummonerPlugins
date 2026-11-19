@@ -84,6 +84,7 @@ jobs:
           - Canopy
           - Augur
           - Whorl
+          - Atlas
           - Leviathan
           - Puppeteer
           - Conjure

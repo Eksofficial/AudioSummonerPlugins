@@ -76,6 +76,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 1.1.0 |
 | | | Puppeteer | 1.4.1 |
 | | | Whorl | 1.1.1 |
+| | | Atlas | 1.0.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.0 | | |
@@ -86,6 +87,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Atlas 1.0.0: new, a scene of rooms, doors and sources with a walking listener (2026-11-19; engine tested offline on synthetic sounds, window not compiled (no JUCE here), not built or heard)
+- New plugin (`plugins/alternative/Atlas`, free, wide Hand, Summoner Link on, docs in `docs/ATLAS.md`): four rooms, six doors with an Open amount, eight sources (the track's input channels) and a listener with a path of up to six timed waypoints (once, loop, ping-pong; free-running or following the host). The routing is a game engine's: the way through the doors (bent, quietened and darkened at each frame, scaled by how open each is), the straight line through the walls (the material's transmission loss), the first echoes of the room you are in, outdoor echoes from three distant surfaces, each room's Hollow tail at its physical level (it does not fall with distance), distance rolloff with air absorption, and Doppler (or no pitch shift and no travel time). Mono to 7.1 and binaural. 152 parameters, 9 scenes.
+- Built on the room audit's fixes: the shared material table, Hollow's Natural Level and Masonry's physical surfaces. `Atlas` includes `HollowDsp.h` (one Hollow per room).
+- Offline: `tests/atlas_test.cpp` (see `docs/ATLAS.md`). The map, popups and cards are written but never compiled: expect compile errors on the first build, send them in one batch.
 
 ### Hollow 1.8.0 and Masonry 1.10.0: the room audit's fixes (2026-11-19; engines tested offline on synthetic impulse responses, editor menus not compiled (no JUCE here), not heard)
 - **One material table.** `SkRoom.h` now holds the absorption of every material in seven octave bands (125 Hz to 8 kHz, `alpha7`); Hollow, Masonry and Atlas all read it. Hollow's three decay bands are the means of it (low below 350 Hz: 125 and 250; mid to 2.8 kHz: 500, 1k, 2k; high: 4k and 8k), the crossovers moved from 250 Hz / 4 kHz to 350 Hz / 2.8 kHz so the 2 kHz octave decays with the mids, and the air absorption has a value per band (the mids 0.0018, the highs 0.010 per metre). Decays move a few per cent; the high band is shorter. The click tests allow a slightly larger step at the new crossover.

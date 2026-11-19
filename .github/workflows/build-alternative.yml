@@ -60,6 +60,10 @@ on:
         description: 'Whorl'
         type: boolean
         default: false
+      atlas:
+        description: 'Atlas'
+        type: boolean
+        default: false
       leviathan:
         description: 'Leviathan'
         type: boolean
@@ -175,6 +179,14 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Whorl
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  atlas:
+    if: ${{ inputs.atlas }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Atlas
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

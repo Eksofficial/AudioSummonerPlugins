@@ -1,0 +1,277 @@
+#pragma once
+
+// Atlas parameter table and scenes (plain C++, no JUCE).
+// A scene of up to four rooms (boxes you place on a plan), six portals (doors and windows in their walls, each with an Open amount),
+// eight sources (one per input channel of the track) and a listener who stands or walks a path of up to six timed waypoints.
+// World plan: x grows east (right), y grows south (down); the listener faces north (up) at heading 0. Metres. z is height.
+//
+// Parameter index: rooms 0..35 (9 each), portals 36..65 (5 each), sources 66..105 (5 each), then the listener, the path and the space.
+
+#include "SkParams.h"
+#include "SkRoom.h"
+#include <deque>
+#include <string>
+#include <vector>
+
+namespace atl
+{
+    constexpr int kRooms = 4, kPortals = 6, kSources = 8, kWay = 6;
+    constexpr int kOutside = kRooms;     // the node "outside" in the room graph
+
+    enum RoomField   { rfOn = 0, rfX, rfY, rfW, rfD, rfH, rfWall, rfFloor, rfCeil, kRF };
+    enum PortalField { qfOn = 0, qfX, qfY, qfWidth, qfOpen, kQF };
+    enum SourceField { sfOn = 0, sfX, sfY, sfZ, sfLevel, kSF };
+
+    constexpr int pRoomBase = 0;
+    constexpr int pPortalBase = pRoomBase + kRooms * kRF;         // 36
+    constexpr int pSourceBase = pPortalBase + kPortals * kQF;     // 66
+    constexpr int pListenerBase = pSourceBase + kSources * kSF;   // 106
+
+    inline constexpr int pRoom (int r, int f)   { return pRoomBase + r * kRF + f; }
+    inline constexpr int pPortal (int q, int f) { return pPortalBase + q * kQF + f; }
+    inline constexpr int pSource (int s, int f) { return pSourceBase + s * kSF + f; }
+
+    enum Global
+    {
+        pLisX = pListenerBase, pLisY, pLisZ, pFace, pFaceMode,
+        pPathOn, pPathLoop, pPathCount, pPathSync, pPathSpeed,
+        pWayBase,                                                  // 3 each: x, y, time (s)
+        pRolloff = pWayBase + kWay * 3, pRefDist, pMaxDist, pDoppler, pAir, pEarly, pReverb, pWallLoss,
+        pEchoOn, pEchoAng, pEchoDist = pEchoAng + 3, pEchoRefl = pEchoDist + 3,
+        pOutput, pCeiling, kNumParams
+    };
+    inline constexpr int pWay (int w, int f) { return pWayBase + w * 3 + f; }
+
+    enum FaceMode { faceFixed = 0, faceWalk, faceSource };
+    enum LoopMode { loopOnce = 0, loopLoop, loopPingPong };
+
+    inline const char* const kMatNames[sk::room::kNumMaterials] = { "Stone", "Wood", "Plaster", "Tapestry", "Glass", "Flagstone", "Vaulted stone", "Open air", "Carpet", "Metal", "Earth", "Water" };
+    inline const char* const kFaceNames[] = { "Fixed", "Walking direction", "Source 1" };
+    inline const char* const kLoopNames[] = { "Once", "Loop", "Ping-pong" };
+    inline const char* const kSourceNames[kSources] = { "L", "R", "C", "LFE", "Ls", "Rs", "Lsr", "Rsr" };
+
+    // wall transmission loss at the mid frequencies (dB, one layer), for the material of a room's walls: a first guess from typical constructions
+    inline constexpr float kTransmissionLossDb[sk::room::kNumMaterials] = { 45.f, 22.f, 32.f, 6.f, 26.f, 45.f, 50.f, 0.f, 6.f, 35.f, 40.f, 40.f };
+
+    namespace detail
+    {
+        struct Table
+        {
+            std::deque<std::string> strings;
+            std::vector<sk::ParamInfo> v;
+            const char* keep (const std::string& s) { strings.push_back (s); return strings.back().c_str(); }
+            void cont (const std::string& id, const std::string& nm, float lo, float hi, float step, float def, int dec, const char* unit, float ctr = 0.0f)
+            { v.push_back (sk::cont (keep (id), keep (nm), lo, hi, step, def, dec, unit, ctr)); }
+            void toggle (const std::string& id, const std::string& nm, bool def) { v.push_back (sk::toggle (keep (id), keep (nm), def)); }
+            template <int N> void choice (const std::string& id, const std::string& nm, const char* const (&names)[N], int def) { v.push_back (sk::choice (keep (id), keep (nm), names, def)); }
+
+            Table()
+            {
+                for (int r = 0; r < kRooms; ++r)
+                {
+                    const std::string n = std::to_string (r + 1), id = "room" + n, nm = "Room " + n;
+                    toggle (id + "On", nm, r == 0);
+                    cont (id + "X", nm + " X", -200.f, 400.f, 0.1f, 10.f + 16.f * (float) r, 1, "m");
+                    cont (id + "Y", nm + " Y", -200.f, 400.f, 0.1f, 10.f + 10.f * (float) (r % 2), 1, "m");
+                    cont (id + "W", nm + " Width", 2.f, 60.f, 0.1f, 12.f, 1, "m", 12.f);
+                    cont (id + "D", nm + " Depth", 2.f, 60.f, 0.1f, 9.f, 1, "m", 12.f);
+                    cont (id + "H", nm + " Height", 2.f, 30.f, 0.1f, 4.f, 1, "m", 6.f);
+                    v.push_back (sk::choice (keep (id + "Wall"), keep (nm + " Walls"), kMatNames, sk::room::MatPlaster));
+                    v.push_back (sk::choice (keep (id + "Floor"), keep (nm + " Floor"), kMatNames, sk::room::MatFlagstone));
+                    v.push_back (sk::choice (keep (id + "Ceil"), keep (nm + " Ceiling"), kMatNames, sk::room::MatWood));
+                }
+                for (int q = 0; q < kPortals; ++q)
+                {
+                    const std::string n = std::to_string (q + 1), id = "portal" + n, nm = "Door " + n;
+                    toggle (id + "On", nm, false);
+                    cont (id + "X", nm + " X", -200.f, 400.f, 0.1f, 22.f, 1, "m");
+                    cont (id + "Y", nm + " Y", -200.f, 400.f, 0.1f, 14.f, 1, "m");
+                    cont (id + "Width", nm + " Width", 0.3f, 12.f, 0.05f, 1.0f, 2, "m", 1.5f);
+                    cont (id + "Open", nm + " Open", 0.f, 100.f, 1.f, 100.f, 0, "%");
+                }
+                static const float defX[kSources] = { 15.5f, 16.5f, 16.f, 16.f, 13.5f, 18.5f, 14.f, 18.f }, defY[kSources] = { 13.f, 13.f, 12.f, 12.f, 16.f, 16.f, 17.5f, 17.5f };
+                for (int s = 0; s < kSources; ++s)
+                {
+                    const std::string n = std::to_string (s + 1), id = "src" + n, nm = std::string ("Source ") + n + " (" + kSourceNames[s] + ")";
+                    toggle (id + "On", nm, s != 3);
+                    cont (id + "X", nm + " X", -200.f, 400.f, 0.1f, defX[s], 1, "m");
+                    cont (id + "Y", nm + " Y", -200.f, 400.f, 0.1f, defY[s], 1, "m");
+                    cont (id + "Z", nm + " Height", 0.f, 30.f, 0.1f, 1.5f, 1, "m", 2.f);
+                    cont (id + "Level", nm + " Level", -36.f, 12.f, 0.1f, 0.f, 1, "dB");
+                }
+                cont ("lisX", "Listener X", -200.f, 400.f, 0.1f, 16.f, 1, "m");
+                cont ("lisY", "Listener Y", -200.f, 400.f, 0.1f, 15.f, 1, "m");
+                cont ("lisZ", "Listener Height", 0.f, 30.f, 0.1f, 1.7f, 1, "m", 2.f);
+                cont ("face", "Facing", -180.f, 180.f, 1.f, 0.f, 0, "deg");
+                choice ("faceMode", "Face", kFaceNames, faceFixed);
+                toggle ("pathOn", "Walk the Path", false);
+                choice ("pathLoop", "Path End", kLoopNames, loopLoop);
+                cont ("pathCount", "Waypoints", 2.f, (float) kWay, 1.f, 3.f, 0, "");
+                toggle ("pathSync", "Follow the Host", false);
+                cont ("pathSpeed", "Path Speed", 0.25f, 4.f, 0.01f, 1.f, 2, "x", 1.f);
+                static const float wx[kWay] = { 16.f, 16.f, 28.f, 30.f, 30.f, 30.f }, wy[kWay] = { 15.f, 10.f, 14.5f, 14.5f, 20.f, 25.f }, wt[kWay] = { 0.f, 4.f, 9.f, 12.f, 18.f, 24.f };
+                for (int w = 0; w < kWay; ++w)
+                {
+                    const std::string n = std::to_string (w + 1), nm = "Waypoint " + n;
+                    cont ("way" + n + "X", nm + " X", -200.f, 400.f, 0.1f, wx[w], 1, "m");
+                    cont ("way" + n + "Y", nm + " Y", -200.f, 400.f, 0.1f, wy[w], 1, "m");
+                    cont ("way" + n + "T", nm + " Time", 0.f, 600.f, 0.1f, wt[w], 1, "s", 20.f);
+                }
+                cont ("rolloff", "Rolloff", 0.f, 2.f, 0.01f, 1.f, 2, "x", 1.f);
+                cont ("refDist", "Reference Distance", 0.5f, 10.f, 0.1f, 1.f, 1, "m", 2.f);
+                cont ("maxDist", "Maximum Distance", 10.f, 500.f, 1.f, 150.f, 0, "m", 100.f);
+                toggle ("doppler", "Doppler", true);
+                toggle ("air", "Air Absorption", true);
+                cont ("early", "Early Reflections", -36.f, 6.f, 0.1f, 0.f, 1, "dB");
+                cont ("reverb", "Reverb", -36.f, 12.f, 0.1f, 0.f, 1, "dB");
+                cont ("wallLoss", "Wall Loss", 0.f, 2.f, 0.01f, 1.f, 2, "x", 1.f);
+                toggle ("echoOn", "Outdoor Echoes", false);
+                static const float ea[3] = { 90.f, 200.f, 310.f }, ed[3] = { 60.f, 120.f, 0.f };
+                for (int e = 0; e < 3; ++e) cont ("echoAng" + std::to_string (e + 1), "Echo " + std::to_string (e + 1) + " Direction", 0.f, 360.f, 1.f, ea[e], 0, "deg");
+                for (int e = 0; e < 3; ++e) cont ("echoDist" + std::to_string (e + 1), "Echo " + std::to_string (e + 1) + " Distance", 0.f, 400.f, 1.f, ed[e], 0, "m", 80.f);
+                cont ("echoRefl", "Echo Level", -24.f, 0.f, 0.1f, -6.f, 1, "dB");
+                cont ("output", "Output", -24.f, 12.f, 0.1f, 0.f, 1, "dB");
+                cont ("ceiling", "Ceiling", -12.f, 0.f, 0.1f, -1.f, 1, "dB");
+            }
+        };
+    }
+
+    inline const sk::ParamInfo* params() { static const detail::Table t; return t.v.data(); }
+    inline int numParams() { static const detail::Table t; return (int) t.v.size(); }
+
+    // ---- scenes (presets): only what they change --------------------------------------------------------------------------------------
+    using Vals = std::vector<std::pair<int, float>>;
+    inline void room (Vals& v, int r, float x, float y, float w, float d, float h, int wall, int floor, int ceil)
+    { v.push_back ({ pRoom (r, rfOn), 1.f }); v.push_back ({ pRoom (r, rfX), x }); v.push_back ({ pRoom (r, rfY), y }); v.push_back ({ pRoom (r, rfW), w }); v.push_back ({ pRoom (r, rfD), d });
+      v.push_back ({ pRoom (r, rfH), h }); v.push_back ({ pRoom (r, rfWall), (float) wall }); v.push_back ({ pRoom (r, rfFloor), (float) floor }); v.push_back ({ pRoom (r, rfCeil), (float) ceil }); }
+    inline void roomsOff (Vals& v, int from) { for (int r = from; r < kRooms; ++r) v.push_back ({ pRoom (r, rfOn), 0.f }); }
+    inline void door (Vals& v, int q, float x, float y, float w, float open) { v.push_back ({ pPortal (q, qfOn), 1.f }); v.push_back ({ pPortal (q, qfX), x }); v.push_back ({ pPortal (q, qfY), y });
+      v.push_back ({ pPortal (q, qfWidth), w }); v.push_back ({ pPortal (q, qfOpen), open }); }
+    inline void source (Vals& v, int s, float x, float y, float z, float level = 0.f) { v.push_back ({ pSource (s, sfOn), 1.f }); v.push_back ({ pSource (s, sfX), x }); v.push_back ({ pSource (s, sfY), y });
+      v.push_back ({ pSource (s, sfZ), z }); v.push_back ({ pSource (s, sfLevel), level }); }
+    inline void listener (Vals& v, float x, float y) { v.push_back ({ pLisX, x }); v.push_back ({ pLisY, y }); }
+    inline void way (Vals& v, int w, float x, float y, float t) { v.push_back ({ pWay (w, 0), x }); v.push_back ({ pWay (w, 1), y }); v.push_back ({ pWay (w, 2), t }); }
+    inline void walk (Vals& v, int count, int loop = loopLoop) { v.push_back ({ pPathOn, 1.f }); v.push_back ({ pPathCount, (float) count }); v.push_back ({ pPathLoop, (float) loop }); v.push_back ({ pFaceMode, (float) faceWalk }); }
+
+    inline std::vector<sk::Preset> makePresets()
+    {
+        using namespace sk::room;
+        std::vector<sk::Preset> ps;
+        auto add = [&] (const char* name, auto build) { Vals v; build (v); ps.push_back ({ name, v }); };
+        add ("Atlas (one hall)", [] (Vals&) {});
+        add ("Cottage and Yard", [] (Vals& v)
+        {   // a small stone-and-wood room with a door to the yard; the source in the room, you outside, walking in
+            room (v, 0, 10, 10, 6, 5, 2.6f, MatPlaster, MatWood, MatWood); roomsOff (v, 1);
+            door (v, 0, 16.f, 12.5f, 0.95f, 100.f); source (v, 0, 12.5f, 12.f, 1.2f); source (v, 1, 13.5f, 12.f, 1.2f);
+            for (int s = 2; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
+            listener (v, 24.f, 12.5f); way (v, 0, 24.f, 12.5f, 0.f); way (v, 1, 17.5f, 12.5f, 6.f); way (v, 2, 13.f, 13.5f, 11.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pEchoOn, 0.f });
+        });
+        add ("Two Rooms and a Door", [] (Vals& v)
+        {   // a hall and a stone side room; the door between them is Open: automate it (or Puppeteer) to hear it close
+            room (v, 0, 10, 10, 12, 9, 4, MatPlaster, MatFlagstone, MatWood);
+            room (v, 1, 22, 12, 7, 5, 3.2f, MatStone, MatFlagstone, MatVaultedStone); roomsOff (v, 2);
+            door (v, 0, 22.f, 14.5f, 1.1f, 100.f);
+            source (v, 0, 25.5f, 14.5f, 1.4f); for (int s = 1; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
+            listener (v, 14.f, 14.5f); way (v, 0, 12.f, 14.5f, 0.f); way (v, 1, 20.f, 14.5f, 6.f); way (v, 2, 25.f, 15.5f, 11.f); walk (v, 3, loopPingPong);
+        });
+        add ("Corridor Walk", [] (Vals& v)
+        {   // a long narrow room; a source at the far end; you walk toward it
+            room (v, 0, 10, 12, 40, 3, 3, MatPlaster, MatFlagstone, MatPlaster); roomsOff (v, 1);
+            source (v, 0, 47.f, 13.4f, 1.5f); source (v, 1, 47.f, 13.6f, 1.5f); for (int s = 2; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
+            listener (v, 12.f, 13.5f); way (v, 0, 12.f, 13.5f, 0.f); way (v, 1, 46.f, 13.5f, 20.f); walk (v, 2, loopPingPong);
+        });
+        add ("Cathedral Nave", [] (Vals& v)
+        {
+            room (v, 0, 10, 8, 40, 16, 20, MatVaultedStone, MatFlagstone, MatVaultedStone); roomsOff (v, 1);
+            source (v, 0, 44.f, 15.f, 1.8f); source (v, 1, 44.f, 17.f, 1.8f); for (int s = 2; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
+            listener (v, 20.f, 16.f); v.push_back ({ pReverb, 0.f });
+        });
+        add ("Courtyard Echoes", [] (Vals& v)
+        {   // no rooms: a yard with three distant walls
+            for (int r = 0; r < kRooms; ++r) v.push_back ({ pRoom (r, rfOn), 0.f });
+            source (v, 0, 0.f, -4.f, 1.5f); source (v, 1, 1.f, -4.f, 1.5f); for (int s = 2; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
+            listener (v, 0.f, 0.f); v.push_back ({ pEchoOn, 1.f }); v.push_back ({ pEchoDist, 55.f }); v.push_back ({ pEchoDist + 1, 110.f }); v.push_back ({ pEchoDist + 2, 0.f });
+        });
+        add ("Cave Mouth", [] (Vals& v)
+        {   // a stone cave with the mouth open to the outside; you walk in from the daylight
+            room (v, 0, 10, 10, 22, 10, 7, MatStone, MatEarth, MatStone); roomsOff (v, 1);
+            door (v, 0, 10.f, 15.f, 6.f, 100.f);
+            source (v, 0, 28.f, 14.f, 1.2f); source (v, 1, 28.f, 16.f, 1.2f); for (int s = 2; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
+            listener (v, 0.f, 15.f); way (v, 0, 0.f, 15.f, 0.f); way (v, 1, 8.f, 15.f, 5.f); way (v, 2, 20.f, 15.f, 14.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pEchoOn, 1.f }); v.push_back ({ pEchoDist, 40.f }); v.push_back ({ pEchoDist + 1, 0.f }); v.push_back ({ pEchoDist + 2, 0.f }); v.push_back ({ pEchoAng, 270.f });
+        });
+        add ("Behind the Wall", [] (Vals& v)
+        {   // two rooms with a wall and no door: the sound goes through it
+            room (v, 0, 10, 10, 8, 6, 3, MatPlaster, MatCarpet, MatPlaster); room (v, 1, 18, 10, 8, 6, 3, MatStone, MatFlagstone, MatStone); roomsOff (v, 2);
+            source (v, 0, 22.f, 13.f, 1.5f); source (v, 1, 22.f, 13.5f, 1.5f); for (int s = 2; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
+            listener (v, 14.f, 13.f);
+        });
+        add ("Dry Studio (no rooms)", [] (Vals& v)
+        {
+            for (int r = 0; r < kRooms; ++r) v.push_back ({ pRoom (r, rfOn), 0.f });
+            v.push_back ({ pDoppler, 1.f });
+        });
+        return ps;
+    }
+    inline const std::vector<sk::Preset>& presets() { static const std::vector<sk::Preset> p = makePresets(); return p; }
+
+    inline const char* help (int p)
+    {
+        static thread_local std::string s;
+        if (p >= pRoomBase && p < pPortalBase)
+        {
+            static const char* const t[kRF] = { "Puts this room in the scene.", "Where the room's west wall is (metres).", "Where the room's north wall is (metres).", "Width, west to east.", "Depth, north to south.", "Ceiling height.",
+                                                "The material of the four walls. Its absorption (shared with Hollow and Masonry) sets the room's decay and what its reflections lose; it also decides how much of a sound gets through the wall to the next room.",
+                                                "The floor's material.", "The ceiling's material." };
+            return t[(p - pRoomBase) % kRF];
+        }
+        if (p >= pPortalBase && p < pSourceBase)
+        {
+            static const char* const t[kQF] = { "Puts this door or window in the scene. It must sit on a wall of a room (or between two rooms) to count.", "Where it is, east-west.", "Where it is, north-south.",
+                                                "How wide the opening is. Sound reaches you through it from its direction, bent around it (darker the sharper the turn), and the room's reverb leaks out in proportion to its area.",
+                                                "How open it is: 100 is open, 0 is a closed door (most of the sound is stopped, some leaks through the wood). Automate it, or drive it from Puppeteer, to open and close a door." };
+            return t[(p - pPortalBase) % kQF];
+        }
+        if (p >= pSourceBase && p < pListenerBase)
+        {
+            static const char* const t[kSF] = { "Plays this input channel as a sound in the scene. The channels are the track's own: mono is one source, stereo two, 5.1 six, 7.1 eight.", "Where it stands, east-west.", "Where it stands, north-south.", "How high it is (the distance counts it).", "Its level at the reference distance." };
+            return t[(p - pSourceBase) % kSF];
+        }
+        switch (p)
+        {
+            case pLisX: return "Where you stand, east-west (while the Path is off).";
+            case pLisY: return "Where you stand, north-south.";
+            case pLisZ: return "Ear height.";
+            case pFace: return "Which way you face: 0 is north (up the plan), 90 east.";
+            case pFaceMode: return "Fixed: the Facing dial. Walking direction: you look where the path goes. Source 1: you keep looking at the first source.";
+            case pPathOn: return "Walks you along the waypoints (the listener moves, the sounds keep their places).";
+            case pPathLoop: return "What happens at the last waypoint: stop, start again, or walk back.";
+            case pPathCount: return "How many waypoints the path uses (2 to 6).";
+            case pPathSync: return "On: the path time is the host's timeline position, so a render gives the same walk every time and scrubbing moves you. Off: it runs by itself when you play.";
+            case pPathSpeed: return "Plays the path faster or slower (the timings scale).";
+            case pRolloff: return "How fast sounds fade with distance: 1 is real (6 dB per doubling), 0 does not fade, 2 fades twice as fast.";
+            case pRefDist: return "The distance at which a source is at its own Level: closer than this it stops getting louder.";
+            case pMaxDist: return "Beyond this distance a source fades out completely.";
+            case pDoppler: return "On: moving sources and a moving listener shift the pitch as in life (every delay is real). Off: no pitch shifts, and the travel time is left out, so everything stays in time with the track.";
+            case pAir: return "The highs fade with distance.";
+            case pEarly: return "The first echoes from the walls of the room you are in.";
+            case pReverb: return "The reverb of every room; its level in the room you stand in is physical (it does not fall with distance, the direct sound does).";
+            case pWallLoss: return "How much sound goes through walls: 1 is the material's number, 0 lets everything through, 2 doubles the loss.";
+            case pEchoOn: return "Echoes from distant surfaces when the sound and you are outdoors: three cliffs, walls or tree lines at the directions and distances below.";
+            case pEchoRefl: return "How much of the sound each distant surface returns.";
+            case pOutput: return "Output level.";
+            case pCeiling: return "Maximum output level (look-ahead limiter).";
+            default:
+                if (p >= pWayBase && p < pRolloff)
+                {
+                    static const char* const t[3] = { "A waypoint of the path: east-west.", "A waypoint of the path: north-south.", "When the listener is there, in seconds from the start of the path." };
+                    return t[(p - pWayBase) % 3];
+                }
+                if (p >= pEchoAng && p < pEchoAng + 3) return "Which way this distant surface lies, as a compass direction from the middle of the scene (0 north, 90 east).";
+                if (p >= pEchoDist && p < pEchoDist + 3) return "How far away it is; 0 leaves it out.";
+                return "";
+        }
+        (void) s;
+    }
+}

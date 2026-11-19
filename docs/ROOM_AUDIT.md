@@ -16,7 +16,10 @@ Measured with `plugins/standalones/Hollow/tests/room_audit.cpp` (impulse respons
 5. **Openings are an area, not a place.** Openness opens 30 % of every wall at once; the exterior tail comes from everywhere and the opening has no wall, no size and no direction, no obstruction of a source outside, no diffraction around a door frame. A game engine (Wwise or FMOD style) models a room, a portal between rooms with its own aperture, and sends each source to the rooms it can reach through portals, with occlusion and diffraction on the path.
 6. **Echoes** are Masonry's Slapback (one wall, one delay) and the Open-air material (a faint dull far wall, level 0.55, while Hollow calls the same surface fully absorbing): no real outdoor echo field from several distant surfaces at their own distances.
 
-## What this means for Atlas
+## Status (2026-11-19)
+Fixed: one material table, physical Masonry surfaces, bounces to 4, a seven-band-derived decay with new crossovers, Natural Level (the tail follows distance). Done in Atlas 1.0.0: portals with a place, a size and an Open amount, sound through walls, outdoor echoes. Still open: a seven-band decay inside Hollow, scattering on surfaces, a denser early field than order 4.
+
+## What this meant for Atlas
 Atlas (a scene of rooms, a moving player with a path and timings, sounds placed around the rooms) would sit on Hollow and Masonry and would first need:
 - one set of materials for both engines (the absorption per band as the single source: Masonry's reflectance = sqrt (1 - alpha) per band, no extra low-pass), with six or seven bands instead of three;
 - distance in the tail: dry falls with distance, the tail's level follows the room's critical distance, the early field follows each source's position;
