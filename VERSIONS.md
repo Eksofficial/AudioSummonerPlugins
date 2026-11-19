@@ -74,7 +74,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Shroom | 1.1.0 |
 | | | Visage | 1.0.0 |
 | | | Augur | 1.0.0 |
-| | | Puppeteer | 1.1.0 |
+| | | Puppeteer | 1.2.0 |
 | | | Whorl | 1.0.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
@@ -86,6 +86,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
+
+### Puppeteer 1.2.0: a binding picker instead of the plain menu (2026-11-19; editor compiled only by the CI build; not seen)
+- Clicking a linked plugin, ADD... and Listen's CHOOSE... now open a picker laid over the window instead of a system menu: the source's sigil between two candles, the linked plugins down the left (track colour, plugin, track, a bead per thread already bound), a search line, and the parameters as tiles (a mark for a dial, a switch, a list or a signal; the range, or "bound 40 %" in gold). Hovering a tile runs a gold thread to it from the sigil, sparks flowing; the page has a gold edge, corner diamonds, a faint summoning circle and embers, and fades in. Click binds and closes, Shift-click binds several, Enter binds the only match, Esc or a click outside closes. The processor now keeps each linked parameter's kind and range for it.
 
 ### Puppeteer 1.1.0: the window comes alive (2026-11-18; editor not compiled here, the CI build is its first compile; not seen or heard)
 - Same layout, living pictures with a cult flair: every source tile shows itself (LFOs and steps as one cycle with a glowing head, Chaos as its loop, the others as a scrolling trace) over its own sigil; the chosen tile breathes. Threads carry flowing sparks (faster and brighter with the source) and end in a blood-red knot; each linked plugin's row has a live pull meter. The macros' arcs glow at the tip; each thread on THE THREADS has a needle riding its amount bar. THE SOURCE is a synth-style screen: grid, the shape with light under it, a head with an afterglow, a red mark for each thread at its own phase, the source's sigil, and sixteen votive candles burning along the bar. The step bars keep an afterglow and the playing step carries a candle. The plate has a slowly turning summoning circle (two rings, a seven-point star, the sources' sigils) behind the plugins, embers rising, and a crimson glow at its foot that grows with how hard the threads pull and pulses on the beat. The four card pictures move: the control bar tilts with Macro 1, the cords tremble, the ears scroll, the chosen sigil breathes between two candles.

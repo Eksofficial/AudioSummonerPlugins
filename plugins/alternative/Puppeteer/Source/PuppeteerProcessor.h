@@ -48,6 +48,8 @@ public:
         juce::String plugin, track;
         juce::Colour colour;
         std::vector<std::pair<juce::String, juce::String>> params;   // (id, name)
+        struct Range { int kind = 0, choices = 0; float lo = 0.0f, hi = 1.0f; };
+        std::vector<Range> ranges;                                     // the same order as params
         juce::StringArray signals;
         juce::String title() const { return track.isNotEmpty() ? track + " - " + plugin : plugin; }
     };

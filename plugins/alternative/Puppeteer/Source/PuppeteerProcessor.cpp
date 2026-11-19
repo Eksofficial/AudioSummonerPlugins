@@ -234,7 +234,10 @@ void PuppeteerProcessor::refreshLive()
         l.track = juce::String::fromUTF8 (info.track);
         l.colour = juce::Colour (info.trackColour);
         for (int i = 0; i < info.numParams; ++i)
+        {
             l.params.push_back ({ juce::String::fromUTF8 (info.params[i].id), juce::String::fromUTF8 (info.params[i].name) });
+            l.ranges.push_back ({ info.params[i].kind, info.params[i].numChoices, info.params[i].lo, info.params[i].hi });
+        }
         for (int s = 0; s < info.numSignals; ++s) l.signals.add (juce::String::fromUTF8 (info.signalName[s]));
         live.push_back (std::move (l));
     }
