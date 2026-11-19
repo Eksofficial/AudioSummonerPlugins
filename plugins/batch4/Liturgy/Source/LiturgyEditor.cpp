@@ -258,6 +258,25 @@ void LiturgyGear::paintButton (juce::Graphics& g, bool over, bool down)
     g.drawEllipse (c.x - 2.5f, c.y - 2.5f, 5.0f, 5.0f, 1.2f);
 }
 
+LiturgyDelta::LiturgyDelta (sk::SkProcessorBase& p) : juce::Button ("Delta")
+{
+    setClickingTogglesState (true);
+    setTooltip (juce::String ("Delta Solo (lit = on): ") + p.paramHelp (pDelta));
+    attachment = std::make_unique<juce::ButtonParameterAttachment> (*p.state->getParameter (p.info (pDelta).id), *this, nullptr);
+}
+
+void LiturgyDelta::paintButton (juce::Graphics& g, bool over, bool down)
+{
+    const auto c = getLocalBounds().toFloat().getCentre();
+    const bool on = getToggleState();
+    juce::Path t;
+    t.addTriangle (c.x, c.y - 8.0f, c.x + 8.5f, c.y + 6.0f, c.x - 8.5f, c.y + 6.0f);
+    if (on) { g.setColour (ember().withAlpha (0.28f)); g.fillPath (t); }
+    g.setColour (on ? ember() : (down ? skc::text : (over ? skc::text.withAlpha (0.9f) : skc::brass)));
+    g.strokePath (t, juce::PathStrokeType (1.6f));
+    if (on) g.fillEllipse (c.x - 2.0f, c.y - 0.7f, 4.0f, 4.0f);
+}
+
 //==============================================================================
 namespace
 {
@@ -448,15 +467,12 @@ namespace
     public:
         explicit SettingsPanel (sk::SkProcessorBase& p) : proc (p)
         {
-            delta = std::make_unique<sk::ui::ToggleRow> (p, pDelta, "Delta Solo");
+            // 1.9: Shift and Formant stand on the YOUR VOICE card, Delta Solo is the icon on the plate
             headphones = std::make_unique<sk::ui::ToggleRow> (p, p.headphonesParam(), "Headphones (Binaural)");
             lfe = std::make_unique<sk::ui::Row> (p, p.lfeParam(), "LFE Send");
             lock = std::make_unique<sk::ui::ToggleRow> (p, p.lockParam(), "Lock Randomness (repeatable)");
-            shift = std::make_unique<sk::ui::Row> (p, pShift, "Shift");
-            formant = std::make_unique<sk::ui::Row> (p, pFormant, "Formant");
             int y = 30;
-            for (juce::Component* c : { (juce::Component*) shift.get(), (juce::Component*) formant.get(), (juce::Component*) delta.get(),
-                                        (juce::Component*) headphones.get(), (juce::Component*) lfe.get(), (juce::Component*) lock.get() })
+            for (juce::Component* c : { (juce::Component*) headphones.get(), (juce::Component*) lfe.get(), (juce::Component*) lock.get() })
             {
                 c->setBounds (14, y, 272, 22);
                 addAndMakeVisible (*c);
@@ -488,8 +504,8 @@ namespace
         }
 
         sk::SkProcessorBase& proc;
-        std::unique_ptr<sk::ui::ToggleRow> delta, headphones, lock;
-        std::unique_ptr<sk::ui::Row> lfe, shift, formant;
+        std::unique_ptr<sk::ui::ToggleRow> headphones, lock;
+        std::unique_ptr<sk::ui::Row> lfe;
     };
 }
 
@@ -501,26 +517,30 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
 {
     setMap (map);
 
-    // ---- the plate (860 x 212): option lists left and right, Awakening under the gears, the gear in the corner
+    // ---- the plate (860 x 212), 1.9: KEY on the left (what you set once per file), the gears and Awakening in the
+    // middle, BLEND on the right (what you play with), Delta Solo and the gear in the corner.
     auto list = [this] (int param, int cols, juce::Rectangle<int> r)
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols);
         cg->setListStyle (true);
         plate (std::move (cg), r);
     };
-    plate (std::make_unique<LiturgyCaption> ("SCALE"), { 18, 6, 200, 18 });
-    list (pScale, 2, { 14, 24, 208, 75 });
-    plate (std::make_unique<LiturgyCaption> ("GLITCH SYNC"), { 18, 106, 200, 18 });
-    list (pGlitchSync, 3, { 14, 124, 208, 50 });
-    plate (std::make_unique<LiturgyCaption> ("CARRIER"), { 654, 6, 150, 18 });
-    list (pCarrier, 1, { 650, 24, 176, 100 });
-    plate (std::make_unique<LiturgyCaption> ("ROOM"), { 654, 130, 150, 18 });
-    list (pRoom, 2, { 650, 148, 176, 25 });
-    // 1.7: the bottom line of the plate: Robot, Awakening, Generated (your voice against the synth stack), Tuned Voice
-    plate (std::make_unique<sk::ui::Row> (proc, pRobot, "Robot"), { 14, 184, 208, 22 });
-    plate (std::make_unique<sk::ui::Row> (proc, pAwakening, "Awakening"), { 232, 184, 200, 22 });
-    plate (std::make_unique<sk::ui::Row> (proc, pSource, "Generated"), { 440, 184, 202, 22 });
-    plate (std::make_unique<sk::ui::Row> (proc, pLead, "Tuned Voice"), { 650, 184, 176, 22 });
+    plate (std::make_unique<LiturgyCaption> ("KEY"), { 18, 6, 200, 18 });
+    plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pRoot, 6), { 14, 24, 208, 46 });   // the twelve notes as chips
+    list (pScale, 2, { 14, 74, 208, 75 });
+    plate (std::make_unique<sk::ui::Row> (proc, pOctave, "Octave"), { 14, 152, 208, 22 });
+    plate (std::make_unique<sk::ui::Row> (proc, pVoice, "Voice"), { 14, 178, 208, 22 });
+
+    plate (std::make_unique<LiturgyCaption> ("BLEND"), { 654, 6, 140, 18 });
+    plate (std::make_unique<sk::ui::Row> (proc, pSource, "Generated"), { 650, 26, 176, 22 });
+    plate (std::make_unique<sk::ui::Row> (proc, pLead, "Tuned Voice"), { 650, 52, 176, 22 });
+    plate (std::make_unique<sk::ui::Row> (proc, pIntone, "Intone"), { 650, 78, 176, 22 });
+    plate (std::make_unique<sk::ui::Row> (proc, pMix, "Mix"), { 650, 104, 176, 22 });
+
+    // Awakening is the main control: its own wide slider under the gears (dragging the gears does the same)
+    plate (std::make_unique<sk::ui::Row> (proc, pAwakening, "Awakening"), { 260, 184, 360, 22 });
+
+    plate (std::make_unique<LiturgyDelta> (proc), { 802, 5, 22, 22 });
     {
         auto gb = std::make_unique<LiturgyGear>();
         gb->onClick = [this] { openSettings(); };
@@ -534,14 +554,16 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     };
 
     // ---- the row of six cards (74 px header and picture, dial = diameter + 46, rows 33, last row ends by 262)
-    wideCard (0, "THE NOTE", "where it sings", art (0));
-    dial (0, pIntone, "Intone", 46);
-    row (0, pRoot);
-    row (0, pOctave);
-    row (0, pVoice, "Voice");
+    // 1.9: card I holds what is done to your own voice (no picture: its old one drew Root, Octave and Intone, now on the plate)
+    wideCard (0, "YOUR VOICE", "bent, not replaced");
+    dial (0, pRobot, "Robot", 46);
+    row (0, pShift);
+    row (0, pFormant);
 
+    // five rows, no dial: Carrier joins the chant card (it was a list on the plate)
     wideCard (0, "THE CHANT", "your voice, many", art (1));
-    dial (0, pVocoder, "Vocoder", 46);
+    row (0, pVocoder);
+    row (0, pCarrier);
     row (0, pChoir, "Rite Choir");
     row (0, pDetune);
     row (0, pUnison);
@@ -559,13 +581,14 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     row (0, pMight);
 
     wideCard (0, "THE GLITCH", "the data tears", art (4));
-    dial (0, pGlitch, "Glitch", 62);
+    dial (0, pGlitch, "Glitch", 46);
     row (0, pGlitchRate, "Rate");
     row (0, pGlitchChance, "Chance");
+    row (0, pGlitchSync, "Sync");
 
     wideCard (0, "THE VAULT", "room, and out", art (5));
     dial (0, pChamber, "Chamber", 46);
-    row (0, pMix);
+    row (0, pRoom);
     row (0, pOutput);
     row (0, pCeiling);
 
