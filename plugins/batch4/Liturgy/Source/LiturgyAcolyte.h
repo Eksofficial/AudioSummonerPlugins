@@ -630,7 +630,7 @@ namespace ltg::acolyte
 
     // BOUND / DORMANT: the plugin's bypass (on = not bypassed), through a ParameterAttachment so host automation of
     // Bypass moves it too. `onChange (bound)` lets the window dim itself.
-    class PowerButton : public juce::Component
+    class PowerButton : public juce::Component, public juce::SettableTooltipClient
     {
     public:
         explicit PowerButton (sk::SkProcessorBase& p)
