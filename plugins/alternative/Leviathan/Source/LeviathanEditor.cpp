@@ -172,7 +172,7 @@ void LeviathanStage::draw (juce::Graphics& g)
     // the depth, in the corner
     g.setColour (P.dim);
     g.setFont (mono (10.0f));
-    g.drawText (juce::String (haveView ? view.depth : 0.0f, 0) + " M", juce::Rectangle<float> (26.0f, kCardH - 40.0f, 90.0f, 14.0f), juce::Justification::centredLeft, false);
+    g.drawText (juce::String (haveView ? view.depth : 0.0f, 0) + " M", juce::Rectangle<float> (80.0f, kCardH - 33.0f, 90.0f, 14.0f), juce::Justification::centredLeft, false);
     if (haveView && view.encMode == 2)
     {
         g.setColour (P.accent);

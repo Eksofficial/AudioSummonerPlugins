@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.4.0 | Gauntlet | 1.13.1 |
 | Upmix71 | 1.6.0 | Castbound | 1.12.1 |
-| Matterize | 1.5.1 | Leviathan | 1.11.0 |
+| Matterize | 1.5.1 | Leviathan | 1.11.1 |
 | Warband | 1.7.0 | Loot | 2.1.0 |
 | Beastiary | 1.13.1 | Lich | 1.17.1 |
 | Siegecraft | 2.2.0 | | |
@@ -63,7 +63,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Masquerade | 1.5.1 |
 | | | Aether | 1.5.2 |
 | | | Reaver | 1.6.1 |
-| | | Revenant | 1.6.0 |
+| | | Revenant | 1.6.1 |
 | | | Slumber | 0.8.2 |
 | | | Canopy | 1.2.0 |
 | | | Leyline | 1.2.1 |
@@ -86,6 +86,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Second UI review, first results: Revenant 1.6.1, Leviathan 1.11.1 (2026-11-19; found on the rendered windows; editors compiled and redrawn by the screenshot harness)
+- **Revenant 1.6.1:** the centre prompt "ARM INPUT OR DROP A SOUND" ran under the TONE and PITCH nodes (it is now higher and narrower); the LOOK-AHEAD label moved inside the disc (it collided with the TAIL, GAP and PHRASE labels); the cyan "now" line is shorter (it cut through the PHRASE label).
+- **Leviathan 1.11.1:** the depth readout ("0 M") no longer sits on the bottom-left corner flourish.
 
 ### Legion 3.2.0, Siegecraft 2.2.0: every soldier is someone, sounds are checked and matched, the army has a story, a wider field, a map that shows what plays (2026-11-19; engines tested offline, editor not compiled (no JUCE here), not auditioned)
 - **New kit header `SkSlotPrep.h` (opt-in):** looks after the sounds you gave, one slot at a time, only when one changed: takes off a DC offset, fades the head and tail 1.5 ms (no click), finds the silent head and tail (below -50 dB of the peak) so the sound starts where it really starts, measures its loudness (loudest 0.35 s over the peak) and flags clipping, DC and very quiet sounds; per bank it brings every sound to the bank's median loudness (0.5 to 2 x), so no file stands out. `tests/slotprep_test.cpp` passes. Both plugins use it (the data in a slot is edited in place: only its ends and its DC offset change).
