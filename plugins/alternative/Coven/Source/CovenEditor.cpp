@@ -846,7 +846,7 @@ namespace
                 g.drawLine (10.0f, 44.5f, 140.0f, 44.5f, 1.0f);
                 g.setColour (dimC);
                 g.setFont (skc::sans (8.0f, true));
-                g.drawText ("WEIGHT " + juce::String (juce::roundToInt (p.getParam (pWeight))) + " %", juce::Rectangle<float> (10.0f, 0.0f, 60.0f, 10.0f), juce::Justification::centredLeft, false);
+                g.drawText ("WEIGHT " + juce::String (juce::roundToInt (p.getParam (pWeight))) + " %", juce::Rectangle<float> (12.0f, 0.0f, 90.0f, 10.0f), juce::Justification::centredLeft, false);
                 if (has && v != nullptr && v->shapeGrDb >= 0.1f)
                     g.drawText ("COMP -" + juce::String (v->shapeGrDb, 1), juce::Rectangle<float> (10.0f, 34.0f, 60.0f, 10.0f), juce::Justification::centredLeft, false);
                 label (! roleHasShape (role) ? "NO SHAPE" : (has ? "SHAPE " + juce::String (juce::roundToInt (a * 100.0f)) + " %" : "OFF"), has ? skc::text : skc::dim);
@@ -929,7 +929,7 @@ namespace
 
 //==============================================================================
 CovenEditor::CovenEditor (CovenProcessor& p)
-    : Editor (p, { "Co", "ven", "layers of one sound, kept apart and in step",
+    : Editor (p, { "Co", "ven", "one sound, kept apart and in step",
                    "COVEN", "SFX LAYERS", { "STACK" }, sk::ui::Emblem::circles, 3, "BOOK IV", 4, 6 }),
       map (p)
 {
@@ -981,7 +981,7 @@ CovenEditor::CovenEditor (CovenProcessor& p)
     wideCard (0, "VI THE OUT", "what it lost, what came back", art (5));
     dial (0, pOutput, "Output", 46);
     row (0, pMakeup, "Make-up");
-    toggle (0, pKeepLoud, "Keep loudness");
+    toggle (0, pKeepLoud, "Keep loud");
     note (0, "The Master never changes the audio.", 2);
 
     finish();

@@ -986,7 +986,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     row (0, pEbb, "Ebb");
 
     wideCard (0, "THE FIELD", "distance and variety", art (4));
-    row (0, pHaze, "Distance Haze");
+    row (0, pHaze, "Haze");
     row (0, pEcho, "Distant Echo");
     row (0, pReverb, "Reverb");
     row (0, pDecay, "Decay");

@@ -1227,7 +1227,7 @@ HeraldEditor::HeraldEditor (HeraldProcessor& p)
     dial (0, pTarget, "Target", 46);
     note (0, "The Anchor and the Character on the plate move it.", 2);
 
-    wideCard (0, "THE PERFORMANCE", "the acting stays", art (1));
+    wideCard (0, "THE ACTING", "the acting stays", art (1));
     dial (0, pKeep, "Keep performance", 46);
     row (0, pLevel);
 

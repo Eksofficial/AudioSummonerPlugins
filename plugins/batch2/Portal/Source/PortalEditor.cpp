@@ -879,7 +879,7 @@ PortalEditor::PortalEditor (PortalProcessor& p)
     body (pDist, "Distance", { { pDir, "Direction", K::slider, {} }, { pHeight, "Height", K::slider, {} }, { pRoom, "Our World", K::slider, {} } });
 
     wideCard (0, "THE GATE", "what it opens", [pv, realm] (juce::Graphics& g, juce::Rectangle<float> r) { artGate (g, r, realm(), pv); });
-    body (pCrossing, "Crossing", { { pGateDir, "Gate Direction", K::slider, {} }, { pGateDist, "Gate Distance", K::slider, {} }, { pWarp, "Warp", K::slider, {} } });
+    body (pCrossing, "Crossing", { { pGateDir, "Gate Angle", K::slider, {} }, { pGateDist, "Gate Dist.", K::slider, {} }, { pWarp, "Warp", K::slider, {} } });
 
     wideCard (0, "THE ORBIT", "round about you", [pv] (juce::Graphics& g, juce::Rectangle<float> r) { artOrbit (g, r, pv); });
     {
@@ -889,7 +889,7 @@ PortalEditor::PortalEditor (PortalProcessor& p)
 
     wideCard (0, "THE PASSAGE", "the crossing's voice", [pv, realm] (juce::Graphics& g, juce::Rectangle<float> r) { artPassage (g, r, realm(), pv); });
     {
-        auto* b = body (pWorm, "Wormhole", { { pRise, "Generated Layer", K::slider, {} }, { pPull, "Pull Time", K::slider, {} }, { pHold, "Time Inside", K::slider, {} } });
+        auto* b = body (pWorm, "Wormhole", { { pRise, "Layer", K::slider, {} }, { pPull, "Pull Time", K::slider, {} }, { pHold, "Time Inside", K::slider, {} } });
         holdRow = b->rowOf (pHold);
     }
 

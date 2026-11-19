@@ -30,8 +30,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.5.1 | Leviathan | 1.11.1 |
 | Warband | 1.7.0 | Loot | 2.1.0 |
 | Beastiary | 1.13.1 | Lich | 1.17.1 |
-| Siegecraft | 2.2.0 | | |
-| Haunt | 1.4.1 | Portal | 1.14.1 |
+| Siegecraft | 2.2.1 | | |
+| Haunt | 1.4.1 | Portal | 1.14.2 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.1 |
@@ -43,10 +43,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 3.2.0 | Corruption | 1.8.0 |
 | Inferno | 1.6.0 | Congregation | 1.9.0 |
 | Liturgy | 1.11.2 | Ono | 1.8.0 |
-| Harbinger | 1.16.1 | Grindstone | 1.9.0 |
+| Harbinger | 1.16.2 | Grindstone | 1.9.0 |
 | | | Tongues | 1.8.0 |
 | | | Ouroboros | 1.10.0 |
-| | | Farcall | 2.7.1 |
+| | | Farcall | 2.7.2 |
 | | | Penrose | 1.7.0 |
 | | | Changeling | 1.9.1 |
 | | | Wayfarer | 1.6.0 |
@@ -56,10 +56,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.7.0 |
 | | | Undercroft | 1.8.0 |
 | | | Conflux | 1.17.0 |
-| | | Vessel | 1.12.1 |
-| | | Exorcist | 1.4.1 |
-| | | Herald | 1.2.1 |
-| | | Coven | 1.5.1 |
+| | | Vessel | 1.12.2 |
+| | | Exorcist | 1.4.2 |
+| | | Herald | 1.2.2 |
+| | | Coven | 1.5.2 |
 | | | Masquerade | 1.5.1 |
 | | | Aether | 1.5.3 |
 | | | Reaver | 1.6.1 |
@@ -86,6 +86,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Second UI review, group A: Siegecraft 2.2.1, Portal 1.14.2, Harbinger 1.16.2, Farcall 2.7.2, Vessel 1.12.2, Coven 1.5.2, Exorcist 1.4.2, Herald 1.2.2 (2026-11-19; each redrawn by the screenshot harness and checked)
+- Truncated labels: Siegecraft's "Distance Haze" row is "Haze"; Portal's "Gate Direct...", "Gate Dista...", "Generated ..." are "Gate Angle", "Gate Dist.", "Layer"; Harbinger's Format choice "Auto (track)" is "Auto"; Coven's "Keep loudness" is "Keep loud" and its Weight text box is wider; Herald's card title "THE PERFORMANCE" is "THE ACTING" (it touched the card borders).
+- Taglines that ran under the UNLICENSED button are shorter in Farcall, Vessel and Coven. Exorcist's CLEAR button no longer overlaps the DROP A TAKE chip.
 
 ### Second UI review, group B: Puppeteer 1.4.2, Slumber 0.8.3, Aether 1.5.3, Canopy 1.2.1, Changeling 1.9.1 (2026-11-19; each redrawn by the screenshot harness and checked)
 - **Puppeteer 1.4.2:** the source tiles' labels (FOLLOW, CHAOS, MATH2, STEP1) are in a smaller font and no longer run into the sigils. **Slumber 0.8.3:** the CLEAR button is wider (LOOP REC narrower) so its text no longer touches the borders. **Aether 1.5.3:** the centre text "FORMANTS FOLLOW" is no longer cut off (its box is wider). **Canopy 1.2.1:** the tree stands lower so the CENTRE label is readable. **Changeling 1.9.1:** the LOWER and HIGHER hints are no longer hidden under the TIMING and DECAY knobs.

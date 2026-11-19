@@ -449,7 +449,7 @@ void FarcallMap::mouseDoubleClick (const juce::MouseEvent& e)
 
 //==============================================================================
 FarcallEditor::FarcallEditor (FarcallProcessor& p)
-    : Editor (p, { "Far", "call", "a sound at a distance, behind a wall, around a corner",
+    : Editor (p, { "Far", "call", "far away, behind a wall, around a corner",
                    "FARCALL", "DISTANCE DESIGNER", { "FIELD" }, sk::ui::Emblem::bell, 3, "BOOK II", 2, 3 }),
       typed (p), map (p)
 {

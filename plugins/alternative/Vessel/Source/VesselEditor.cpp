@@ -335,7 +335,7 @@ void VesselMap::paint (juce::Graphics& g)
 
 //==============================================================================
 VesselEditor::VesselEditor (VesselProcessor& p)
-    : Editor (p, { "Ves", "sel", "an EQ, a compressor and a transient shaper in one liquid",
+    : Editor (p, { "Ves", "sel", "EQ, compressor and transient shaper in one liquid",
                    "VESSEL", "TONE AND DYNAMICS", { "VESSEL" }, sk::ui::Emblem::gem, 3, "BOOK IV", 4, 4 }),
       typed (p), map (p)
 {
