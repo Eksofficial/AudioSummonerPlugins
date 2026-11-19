@@ -3,7 +3,7 @@
  "tagline": "An EQ, a compressor and a transient shaper sharing one vessel of liquid you can watch, and pour by hand.",
  "stats": [
   [
-   "76",
+   "127",
    "presets"
   ],
   [
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Vessel with the Just Comp: Glue preset (Mead)",
+ "caption": "Vessel with the Vessel preset: the plate with the liquid and heat lists and the vessel, and the four cards",
  "cover": {
   "motif": "wave",
   "seed": 29
@@ -62,7 +62,7 @@
   {
    "title": "The controls",
    "paras": [
-    "**On the main window:** eleven dials around a ring, the vessel with its strip in the middle, two buttons (**HEAR CHANGE** and **LEVEL IT**) and a status line. Along the top are the preset chip with arrows, a gear button for the settings drawer and a **?** help button. The footer shows the preset name and the output format (STEREO). Drag a dial up or down, or left and right, and double-click it for its default. The Liquid dial steps through its seven choices.",
+    "**On the main window:** a plate over a row of four cards. The plate has the **Liquid** list, the vessel (pour, scoop and stir with the mouse), the **Heat Style** list, the **HEAR CHANGE** and **LEVEL IT** buttons and the gear. The four cards are **I Tone** (the Tame / Emphasize dial, Focus, Speed, Threshold), **II Zones** (the two crossovers, the three pushes, Extra wall), **III Dynamics** (Squash, its threshold, Loudness, Splash, Pool, Hush) and **IV Finish** (Remove / Add, Heat, Sizzle, Storm, Mix, Output). The gear keeps only Range, Bands, Lift Cool Bands, the walls, the ceiling and the lock. Along the top are the preset chip with arrows, undo and redo, Bypass and a **?** help button. The footer shows the preset name and the output format (STEREO). Drag a dial up or down, or left and right, and double-click it for its default.",
     "**In the vessel:** drag in the liquid to pour. Hold **Shift** to scoop, hold **Alt** (or right-drag) to stir. Double-click to level it. The three numbers above the vessel show the gain of each zone in dB, and brighten when a zone is moving by more than half a decibel. When a band stands out, the status line names the hottest one (for example, Hottest 3.2 kHz +6 dB)."
    ],
    "table": {
@@ -248,15 +248,17 @@
    ]
   },
   {
-   "title": "New in 1.8.0",
+   "title": "New since 1.8.0",
    "bullets": [
-    "**Storm** now adds as well as removes: a rising tide everywhere and a pour into whatever stands out."
+    "**Storm** now adds as well as removes: a rising tide everywhere and a pour into whatever stands out.",
+    "**1.9:** a new window: a plate over four cards (Tone, Zones, Dynamics, Finish) in place of the ring of eleven dials. The same controls and the same sound.",
+    "**1.10:** 127 presets (was 76), with new categories (Strings, Synth, Podcast, Lo-fi, Cinematic); every preset sits within 1.5 dB of its loudness target with peaks under 0 dBFS."
    ]
   },
   {
-   "title": "Presets and version 1.8.0",
+   "title": "Presets and version 1.12.1",
    "paras": [
-    "**76 presets** ship with Vessel 1.8.0."
+    "**127 presets** ship with Vessel 1.12.1."
    ],
    "bullets": [
     "Vessel",
@@ -298,13 +300,100 @@
     "Keys: Sit Back",
     "Keys: Living Pad",
     "Master: Gentle Lift",
-    "Master: Loud Safe"
+    "Master: Loud Safe",
+    "Master: Warm",
+    "Master: Transparent Glue",
+    "Sound Design: Underwater",
+    "Sound Design: Telephone",
+    "Sound Design: Lo-fi Cup",
+    "Sound Design: Huge",
+    "Sound Design: Squashed Sea",
+    "Sound Design: Radio",
+    "Sound Design: Megaphone",
+    "Sound Design: Gate Garden",
+    "Sound Design: Glass",
+    "Problem: Harsh Fix",
+    "Problem: Muddy Fix",
+    "Problem: Thin Fix",
+    "Problem: Boxy Fix",
+    "Problem: Sibilance Fix",
+    "Problem: Boom Fix",
+    "Problem: Noise Fix",
+    "Problem: Dull Fix",
+    "Font: Clean Water",
+    "Chrism: Silk",
+    "Mead: Mead Bus",
+    "Quicksilver: Slam",
+    "Elixir: Air",
+    "Ichor: Spike Hunter",
+    "Pitch: The Pitch",
+    "Storm: Drizzle",
+    "Storm: Front",
+    "Storm: Rolling",
+    "Storm: Whiplash",
+    "Storm: Overflow",
+    "Remove: Take Away",
+    "Remove: Deep Clean",
+    "Add: Give Life",
+    "Add: Body",
+    "Add: Maximum",
+    "Mix Bus: Wide Open",
+    "Mix Bus: Vintage Console",
+    "Mix Bus: Loud Pop",
+    "Mix Bus: Rock Glue",
+    "Mix Bus: Dance Pump",
+    "Drums: Gated Room",
+    "Drums: Crisp Hats",
+    "Drums: Vintage Kit",
+    "Drums: Snare Crack",
+    "Drums: Big Toms",
+    "Drums: Lo-fi Loop",
+    "Bass: Synth Weight",
+    "Bass: Finger Pop",
+    "Bass: Dirty Grit",
+    "Vocals: Rap Forward",
+    "Vocals: Soft Whisper",
+    "Vocals: Backing Pad",
+    "Vocals: Choir Blend",
+    "Vocals: Radio Pop",
+    "Guitars: Acoustic Sparkle",
+    "Guitars: Wall of Rhythm",
+    "Guitars: Clean Chime",
+    "Keys: Electric Piano",
+    "Keys: Organ Glue",
+    "Master: Streaming Ready",
+    "Master: Wide Air",
+    "Master: Low End Control",
+    "Strings: Smooth Section",
+    "Strings: Attack Bite",
+    "Strings: Wide Pad",
+    "Synth: Tame Lead",
+    "Synth: Pluck Snap",
+    "Synth: Fat Pad",
+    "Synth: Saw Tamer",
+    "Podcast: Warm Voice",
+    "Podcast: Clear Talk",
+    "Podcast: Fix Bad Room",
+    "Podcast: Voice Over",
+    "Lo-fi: Dusty Tape",
+    "Lo-fi: Crushed Radio",
+    "Lo-fi: Vinyl Warmth",
+    "Cinematic: Big Trailer",
+    "Cinematic: Tension Bed",
+    "Cinematic: Impact Tail",
+    "Cinematic: Dialogue Lift",
+    "Sound Design: Alien Shimmer",
+    "Sound Design: Pumping Cave",
+    "Sound Design: Broken Speaker",
+    "Problem: Harsh Vocal Sibilance",
+    "Problem: Flat Mix",
+    "Problem: Honky Fix"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Vessel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.0."
+    "Vessel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.12.1."
    ]
   }
  ],
@@ -323,7 +412,7 @@
    "Drag in the liquid to pour, hold Shift to scoop, hold Alt to stir, and double-click to level it."
   ],
   "notes": [
-   "One-time key, works offline. 19 factory presets and seven liquids.",
+   "One-time key, works offline. 127 factory presets and seven liquids.",
    "Zero latency, so it is safe to use while tracking. Reports a 0.1 second tail.",
    "Each job (EQ, compressor, transient shaper) works alone when you set the others to zero.",
    "Not auditioned in a DAW yet."

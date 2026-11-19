@@ -1,8 +1,8 @@
 # Legion
 
-*An army on the march, and you in the middle of it: footsteps, gear, voices and drums from your own sounds, placed all around you.*
+*An army on the march, and you in the middle of it: footsteps, gear, drums and horns from your own sounds, placed all around you.*
 
-**28** sound slots in 8 banks · **10** environments · **35** presets · **Free** no licence key needed
+**26** sound slots in 7 banks · **10** environments · **35** presets · **Free** no licence key needed
 
 ## What it is
 
@@ -17,7 +17,7 @@ Legion simulates an army marching around you, and you in the middle of it. It ma
 
 ## First minute
 
-1. Press SOUNDS and drop sound files on the Footsteps, Gear and Voices rows.
+1. Press SOUNDS and drop sound files on the Footsteps, Gear and Fighting rows, or press FOLDER... and pick a folder of your own sounds.
 2. Press play and raise Soldiers.
 3. Pick a Mood, a Formation and an Environment.
 4. Try a Scene (Alert, Battle, Camp) or the Forest Patrol preset.

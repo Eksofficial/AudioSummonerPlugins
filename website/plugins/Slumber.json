@@ -3,15 +3,15 @@
  "tagline": "An ambience bed from any sound",
  "stats": [
   [
-   "12",
+   "27",
    "presets"
   ],
   [
-   "28",
+   "29",
    "controls"
   ],
   [
-   "0.4.0",
+   "0.8.2",
    "current version"
   ],
   [
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Slumber 0.4.0",
+ "caption": "Slumber with the Room Hold preset: the sleeper under sixteen eyes, the lists, and the four cards",
  "cover": {
   "motif": "room",
   "seed": 11
@@ -29,9 +29,9 @@
    "title": "What it is",
    "paras": [
     "Slumber makes a long, slow bed out of any sound: a field recording, a footstep, a voice, a hit. It is an effect for ambience, dream sequences and anything that should hang in the air.",
-    "The eight dials. Drone is a soft oscillator under your sound; Pitch sets its note (and the resonator's). Loop mixes in the loop: switch LOOP REC on, play, switch it off, and the last stretch (up to 5 s) repeats at Speed (negative is backwards, 0 stops it). Tone closes or opens the filter in one dial. Echo is the repeats, Fog is a big soft reverb, Mix is dry and wet.",
-    "FREEZE holds the echo and the fog where they are and lets no new sound in; turn it off to let go. In the gear: the echo's Model (Tape, BBD, Digital), time, spread, wobble, drive, noise and filters; the filter mode, the resonator; Drift, which moves the drone, filter and echo time very slowly; where the loop plays and what it records.",
-    "On the card: a sleeper under a crowd of eyes. The eyes open from the head backward as the bed grows, the pupils widen with the level, and Freeze opens them all."
+    "The dials. **Drone** is a soft oscillator under your sound; **Pitch** sets its note (and the resonator's); **Drone Follow** makes the drone's level follow the input's, slowly (0 is the steady drone, 100 fades after each phrase). **Loop** mixes in the loop: switch LOOP REC on, play, switch it off, and the last stretch (up to 5 s) repeats at **Speed** (negative is backwards, 0 stops it). **Tone** closes or opens the filter in one dial. **Echo** is the repeats, **Fog** is a big soft reverb, **Mix** is dry and wet.",
+    "**FREEZE** holds the echo and the fog where they are and lets no new sound in; turn it off to let go. **CLEAR** empties the loop. **Drift** moves the drone, filter and echo time very slowly.",
+    "**The window.** The plate is the sleeper under sixteen eyes (they open from the head backward as the bed grows, the pupils widen with the level, and Freeze opens them all), with the echo **Model** and **Spread** lists, the **Filter** list, FREEZE, LOOP REC and CLEAR. Under it are four cards: **I Drone and Loop** (Drone, Drone Follow, Pitch, Drift, Loop, Speed), **II Filter** (Tone, Resonance, Resonator, Ring decay), **III Echo** (Echo, Time, Wobble depth and rate, Drive, Noise) and **IV Fog** (Fog, the echo's high-pass and low-pass, Mix, Output). The gear keeps Wobble Shape, Loop Source, Loop Position and the lock."
    ]
   },
   {
@@ -41,7 +41,7 @@
     "Rescan plugins in your DAW.",
     "Put it on a track that has sound playing: it is an effect and needs audio.",
     "Open the preset menu and try **Dream Sequence**, then move the dials.",
-    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+    "The gear opens the last few settings (Wobble Shape, Loop Source, Loop Position), and **?** shows this plugin's help."
    ]
   },
   {
@@ -57,6 +57,11 @@
       "Drone",
       "0–100 %",
       "A soft oscillator bed (a sine and slightly detuned saws) under your sound. 0 is none."
+     ],
+     [
+      "Drone Follow",
+      "0–100 % (60)",
+      "How much the drone's level follows the level of what goes in, slowly (about a second to rise, three to fall). 0 is a steady drone; 100 fades it away in silence and brings it up with the sound."
      ],
      [
       "Pitch",
@@ -199,7 +204,7 @@
   {
    "title": "Presets",
    "paras": [
-    "**12 presets** ship with Slumber 0.4.0."
+    "**27 presets** ship with Slumber 0.8.2."
    ],
    "bullets": [
     "Room Hold",
@@ -213,7 +218,22 @@
     "Dust",
     "Long Ghost",
     "Wide Fog",
-    "Clean Hold"
+    "Clean Hold",
+    "Forest Floor",
+    "Ship's Hold",
+    "Cold Room Tone",
+    "Distant City",
+    "Rewind Dream",
+    "Haunted Radio",
+    "Glass Cathedral",
+    "Sleeping Machine",
+    "Rain on Tin",
+    "Slow Motion",
+    "Sub Bed",
+    "Underwater",
+    "Comb Hum",
+    "Echo Chamber",
+    "Frozen Choir"
    ]
   },
   {
@@ -222,7 +242,7 @@
     "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
-   "note": "Version 0.4.0."
+   "note": "Version 0.8.2."
   }
  ],
  "readme": {
@@ -234,11 +254,12 @@
   "quickstart": [
    "Put it on a track with sound.",
    "Try the preset Dream Sequence.",
-   "Open the gear for more settings."
+   "Turn Drone Follow up to let the drone breathe with your sound.",
+   "Open the gear for the last few settings."
   ],
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
-   "Version 0.4.0."
+   "Version 0.8.2."
   ]
  }
 }

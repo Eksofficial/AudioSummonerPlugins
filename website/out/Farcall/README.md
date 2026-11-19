@@ -2,7 +2,7 @@
 
 *Ring the bell across the field: put any sound far away, behind a wall, around a corner or under water, then send it past.*
 
-**10** dials on the ring · **6** barriers · **37** presets · **Key** one-time, works offline
+**3** cards: where, what's between, what hears it · **6** barriers · **37** presets · **Key** one-time, works offline
 
 ## What it is
 
@@ -18,15 +18,14 @@ Farcall puts any sound far away, behind a wall, around a corner or under water, 
 ## First minute
 
 1. Start playback and drag the bell out across the field.
-2. Pick a Barrier and set Amount, or choose a Space and a Room amount.
+2. Pick a Barrier and set Amount, or choose a Space and raise Room.
 3. Set Motion and press GO to send the sound along a path.
-4. Drop a file on the field to hear it through the place, and drag the set out of the chip.
-5. Open the gear drawer for Closest, Doppler, Ground, Scatter, the haunted place and Output.
+4. Open the gear for Closest, Doppler, Ground, Scatter and Output.
 
 ## Good to know
 
-- One-time key, works offline. 29 factory presets.
-- Ten dials on the ring, six barriers, five places and six haunted places.
+- One-time key, works offline. 37 factory presets.
+- Three cards, six barriers, five places and six haunted places.
 - Reports a short latency (the look-ahead limiter) and asks for a 6 second tail.
 - Turn on Lock random in the drawer before you bounce a haunted preset.
 

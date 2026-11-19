@@ -11,7 +11,7 @@
    "voice types, Whisper to Child"
   ],
   [
-   "21",
+   "42",
    "presets"
   ],
   [
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Liturgy with the Foundry Choir preset: the plate, the gears and the six cards",
+ "caption": "Liturgy with the Ancient Core preset: the plate, the gears, the sliders under them and the six cards",
  "cover": {
   "motif": "wave",
   "seed": 41
@@ -28,8 +28,8 @@
   {
    "title": "What it is",
    "paras": [
-    "Liturgy turns a voice into a deep, cold machine: an ancient intelligence, an intoned digital priest, a whole synthetic choir that is really just one person. It listens to how loud you are, which bands of the voice are active and the rhythm of your speech. It **ignores your pitch** and sings your words again on a note and scale you choose, so everything is held on one chant.",
-    "Three voices do the singing. The **Vocoder** speaks in your words through a stack of tuned voices. The **Cant** fires made-up machine syllables from your rhythm: speech without words. The **Rite Choir** is a quiet sustained choir that swells with you. Around them sit a sub-octave, tuned metal, bit crush, data glitches, a small metallic room or a cathedral, and a stronger **Might** push.",
+    "Liturgy turns a voice into a deep, cold machine: an ancient intelligence, an intoned digital priest, a whole synthetic choir that is really just one person. It listens to how loud you are, which bands of the voice are active and the rhythm of your speech. It hard-tunes your own voice onto a note and scale you choose (**Intone** is how hard), so everything is held on one chant.",
+    "Three voices do the singing. The **Vocoder** speaks in your words through a stack of tuned voices. The **Cant** fires made-up machine syllables from your rhythm: speech without words. The **Rite Choir** is a quiet sustained choir that swells with you. Around them sit a sub-octave, tuned metal, bit crush, data glitches, a small metallic room or a cathedral, and a stronger **Might** push. **Generated** sets how much is your own voice, processed, and how much is a pure synth machine built on the same chant.",
     "**Awakening** is the master blend: at 0 your own voice passes through untouched (just delayed), at 100 it is all machine. It is for games and film dialogue, not a creature voice maker."
    ]
   },
@@ -48,23 +48,23 @@
    "title": "How the sound flows",
    "flow": [
     "Your voice",
-    "Level, bands, rhythm",
-    "Vocoder, Cant, Rite Choir",
-    "Sub, Metal, Might, Crush",
+    "Tuned to Root and Scale, Robot, Shift",
+    "Vocoder, Cant, Rite Choir (and the synth stack)",
+    "Sub, Metal, Might, Crush, Tone",
     "Glitch",
     "Chamber or Cathedral",
     "Awakening, Mix",
     "Output, Ceiling"
    ],
    "paras": [
-    "Your voice is only measured: its loudness, its 20 bands and its rhythm drive the three machine voices, all tuned to the Root and Scale. Depth, Metal, Might and Crush add weight and colour; Glitch tears the result in seeded bursts; the room goes around it. Awakening and Mix then blend the machine back against your own voice, and a look-ahead limiter sits at the Ceiling.",
-    "**Glitch Sync** locks the glitch chances to the host tempo. **LFE Send** acts only on 5.1 and 7.1 outputs, **Headphones** only on stereo."
+    "Your voice is analysed (its loudness, its 20 bands and its rhythm) and is also re-pitched: a pitch-following shifter hard-tunes it to the Root and Scale and keeps its formants (**Intone** is how hard, **Tuned Voice** how much of it you hear), with **Robot**, **Shift** and **Formant** to bend it. The three machine voices are built from that tuned voice; **Generated** blends in a pure synth version of the same stack instead (0 is only your voice, processed; 100 is the full synth machine). Depth, Metal, Might, Crush and Machine Tone add weight and colour; Glitch tears the result in seeded bursts; the room, with its Pre-delay, goes around it. Awakening and Mix then blend the machine back against your own voice, and a look-ahead limiter sits at the Ceiling.",
+    "**Glitch Sync** locks the glitch chances to the host tempo. On page 2, **LFE Send** acts only on 5.1 and 7.1 outputs and **Headphones** only on stereo."
    ]
   },
   {
    "title": "The window and the plate",
    "paras": [
-    "The top bar holds undo and redo, **Bypass**, **?** help, and the preset name with arrows. The plate has the **Scale** and **Glitch Sync** lists on the left, the gears and the **Awakening** slider in the middle, and the **Carrier** and **Room** lists on the right, with the gear button in the corner. Under it are six cards whose pictures follow their settings.",
+    "The top bar holds undo and redo, **Bypass**, **?** help, and the preset name with arrows. The plate has the **Scale** and **Glitch Sync** lists on the left, the gears in the middle and the **Carrier** and **Room** lists on the right. Under the gears runs a row of four sliders: **Robot**, **Awakening** (the main control, the widest), **Generated** and **Tuned Voice**. The small button in the plate's top right corner opens **page 2**. Under the plate are six cards whose pictures follow their settings.",
     "In the middle, the big gear shows the Awakening number and a word (human, stirring, awake or machine); four small gears turn with your voice, and the ring of bars is the 20 bands. Drag the gears up or down, or use the mouse wheel, to turn Awakening; double-click resets it. The footer shows LATENCY, INTONE and CEILING, the output format, and the KEY (root, octave and scale)."
    ],
    "table": {
@@ -98,6 +98,21 @@
       "Awakening",
       "0–100 % (70)",
       "0 is your own voice, barely touched; 100 is the full machine. At 0 the sound passes through unchanged."
+     ],
+     [
+      "Robot",
+      "0–100 % (20)",
+      "A robot voice: your tuned voice ring-modulated by the root note (the Octave sets how low). 0 is off, 100 is the full ring."
+     ],
+     [
+      "Generated",
+      "0–100 % (25)",
+      "Generated against your voice. 0 is only your own voice, processed (tuned, robot, choir of copies, vocoder on your own buzz). 100 is the 1.6 synth machine stack. 25 is the default: mainly an effect. Nothing sounds without input at any setting."
+     ],
+     [
+      "Tuned Voice",
+      "0–100 % (70)",
+      "How loud your own voice is, hard-tuned to Root + Scale with its formants kept (the lead of the machine)."
      ]
     ]
    }
@@ -200,9 +215,21 @@
    }
   },
   {
-   "title": "The gear popup",
+   "title": "Page 2: the Sigil",
    "paras": [
-    "The gear in the plate's top right corner opens a small panel called MORE with four controls. All are automatable."
+    "The button in the plate's top right corner blows the window up into **page 2**; press it again (it stays in the same corner) to come back. Each control lives in one place only, so page 2 holds the controls that are not on page 1, and shows the rest.",
+    "On the left is **The Sigil**: every continuous setting is a diamond bead on its own spoke, in five groups (The Voice, The Key, The Choir, The Ruin, The Vault). The farther from the middle, the more it is turned up; the beads join into a shape, so you see the character of a preset at a glance. The Vocoder, Cant, Choir and Glitch beads glow with live activity. Point at a bead for its name, value and what it does. The sigil is a display: you turn each control on page 1 or in the panels beside it.",
+    "On the right, **The Flow** shows how much of each path is in the mix right now: your voice and the generated stack, the tuned lead, the vocoder, the cant, the choir copies, the metal, the glitch and the vault (with the live level of each voice behind its bar). **The Tears** counts the glitches that fired, by type, and each cell is also the switch that allows or mutes that type."
+   ],
+   "bullets": [
+    "The glitch types are Stutter, Freeze, Skip, Bit Burst and Dropout. All are on by default. With some off, the others share the chances; with all off, Glitch does nothing.",
+    "**The Rites** and **The Finishing** hold the controls below."
+   ]
+  },
+  {
+   "title": "Page 2: the listening options",
+   "paras": [
+    "**The Rites** panel holds the options that are about listening and rendering, not about the sound. All are automatable."
    ],
    "table": {
     "cols": [
@@ -235,29 +262,70 @@
    }
   },
   {
+   "title": "Page 2: the finishing controls",
+   "paras": [
+    "**The Finishing** panel holds five more controls. The first three are new in 1.9 and their defaults are the old sound, so older projects and presets sound the same."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Choir Spread",
+      "0–100 % (50)",
+      "How wide the choir stands: 0 puts every copy in the middle, 50 is the original width, 100 pushes them out to the sides. Applies to the copies of your voice and to the synth choir."
+     ],
+     [
+      "Vault Pre-delay",
+      "0–80 ms (0)",
+      "A gap before the Chamber or Cathedral starts, in milliseconds, so the room does not smear the words. 0 is the original."
+     ],
+     [
+      "Machine Tone",
+      "-100–100 % (0)",
+      "Tilts the machine voice: up makes it brighter and thinner, down darker and heavier. It only touches the machine; your own dry voice is left alone. 0 is off."
+     ],
+     [
+      "Shift",
+      "-400–400 Hz (0)",
+      "A frequency shifter on your tuned voice: every partial moves by the same Hz, so it turns inharmonic, metallic and cold. 0 is off."
+     ],
+     [
+      "Formant",
+      "-100–100 % (0)",
+      "Moves the formants of your tuned voice, its octave and its choir without changing the pitch: down is a bigger, deeper throat, up a smaller one. 0 keeps your own."
+     ]
+    ]
+   }
+  },
+  {
    "title": "Presets and tips",
    "paras": [
-    "21 factory presets, plus your own (save, save over, delete in the preset menu). Examples: Ancient Core (the default), Iron Cantor, Data Priest, Cold Oracle, Foundry Choir, Dead Satellite, Slow Awakening, Choir of One, and five built for voice types: Deep Cantor, Bright Acolyte, Small Voice Furnace, Breath Machine and Juggernaut Rite."
+    "42 factory presets, plus your own (save, save over, delete in the preset menu). Examples: Ancient Core (the default), Iron Cantor, Data Priest, Cold Oracle, Foundry Choir, Dead Satellite, Slow Awakening, Choir of One, and five built for voice types: Deep Cantor, Bright Acolyte, Small Voice Furnace, Breath Machine and Juggernaut Rite. Twenty-one more in 1.10 are built to be different from each other and use the new controls, for example Cathedral Engine, Drowned Choir, Static Confessional, Titan Waking, Glass Prayer and Final Verdict."
    ],
    "bullets": [
     "For a clear, intelligible machine, favour Vocoder and Choir Pulses; for pure rhythm without words, raise Cant and lower Vocoder.",
     "Automate Awakening for a voice that wakes up or falls apart over a scene (see Slow Awakening).",
     "For a child, falsetto or whisper, set Voice to match first; for a small voice with weight, add Might.",
-    "Turn on Lock Randomness before you bounce so the glitches repeat."
+    "Turn on Lock Randomness before you bounce so the glitches repeat.",
+    "To keep the machine out of the words, lower Choir Spread and Pre-delay; for a vast hall, raise both and darken Machine Tone."
    ]
   },
   {
    "title": "Good to know",
    "bullets": [
-    "**Latency:** about 1.5 ms (72 samples at 48 kHz), reported to the host. **Tail:** 8 seconds, reported to the host.",
+    "**Latency:** about 33 ms (the pitch lock looks ahead), reported to the host. **Tail:** 8 seconds, reported to the host.",
     "**Channels:** mono, stereo, 5.1 or 7.1 in; stereo, 5.1 or 7.1 out.",
-    "**Automation, saving, licence:** every control is automatable; settings are saved with the project. Liturgy is free: no key needed."
+    "**Automation, saving, licence:** every control is automatable; settings are saved with the project. Liturgy needs a licence key (see the last page): without one it works fully but goes silent for 5 seconds in every 50."
    ]
   },
   {
-   "title": "Presets and version 1.8.0",
+   "title": "Presets and version 1.11.2",
    "paras": [
-    "**21 presets** ship with Liturgy 1.8.0."
+    "**42 presets** ship with Liturgy 1.11.2."
    ],
    "bullets": [
     "Ancient Core",
@@ -280,13 +348,34 @@
     "Bright Acolyte",
     "Small Voice Furnace",
     "Breath Machine",
-    "Juggernaut Rite"
+    "Juggernaut Rite",
+    "Monastery Server",
+    "Penitent Android",
+    "Cathedral Engine",
+    "Static Confessional",
+    "Tin Oracle",
+    "Drowned Choir",
+    "Shutdown Sequence",
+    "Whispering Relay",
+    "Ancient Intercom",
+    "Titan Waking",
+    "Glass Prayer",
+    "Broken Metronome",
+    "Hollow Saint",
+    "Cold Boot",
+    "Warden Protocol",
+    "Echo of Servitors",
+    "Rusted Hymn",
+    "Distant Signal",
+    "Iron Lullaby",
+    "Choir Compiler",
+    "Final Verdict"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Liturgy is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.0."
+    "Liturgy is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.11.2."
    ]
   }
  ],
@@ -300,14 +389,15 @@
   "quickstart": [
    "Play a voice and watch the gears turn.",
    "Set Root, Octave and Scale, and the Voice type that fits the speaker.",
-   "Move Awakening from human to machine.",
-   "Try the Foundry Choir or Cold Oracle preset."
+   "Move Awakening from human to machine, and set Generated and Tuned Voice for how much is you.",
+   "Try the Foundry Choir, Cold Oracle or Cathedral Engine preset.",
+   "Press the corner button for page 2: the shape of the patch, what is in the mix, and the finishing controls."
   ],
   "notes": [
    "At Awakening 0 your own voice passes through untouched.",
-   "About 1.5 ms of latency, 8 s tail.",
-   "Licensed: paste your key in the window (works offline).",
-   "Turn on Lock Randomness before you bounce."
+   "About 33 ms of latency (the pitch lock looks ahead), 8 s tail.",
+   "Licence key: paste it in the window (works offline); without one it goes silent for 5 s in every 50 s.",
+   "Turn on Lock Randomness (page 2) before you bounce."
   ]
  }
 }
