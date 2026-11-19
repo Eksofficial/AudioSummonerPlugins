@@ -225,7 +225,8 @@ juce::String MasonryAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "matS")        return "Material of the south wall (bottom of the plan, behind you). " + materials;
     if (id == "matFloor")    return "Material of the floor. " + materials;
     if (id == "matCeil")     return "Material of the ceiling. " + materials;
-    if (id == "maxOrder")    return "How many bounces are followed: 1 is the walls only, 2 and 3 add reflections that bounce off two and three surfaces.";
+    if (id == "physical")    return "On: every surface comes from the same absorption table as Hollow and Atlas (stone and metal bounce nearly all of the sound back, carpet and tapestry absorb the highs). Off: the older, deader classic surfaces.";
+    if (id == "maxOrder")    return "How many bounces are followed: 1 is the walls only, 2 to 4 add reflections that bounce off two to four surfaces (4 fills the early field more, and costs more).";
     if (id == "stereoSources") return "Off: the left and right inputs are mixed into one source. On: left and right are two sources one metre apart.";
     if (id == "moveMode")    return "Moves the source while the audio plays. Still: it stays put. Line: back and forth between A and B (drag A and B on the plan). Orbit: a circle round the source dot. Fig-8: a figure of eight round it. Path: a fixed looping curve through the room.";
     if (id == "moveSpeed")   return "How fast the source moves, in metres per second.";
@@ -314,7 +315,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout MasonryAudioProcessor::creat
     addC (mp::MatS,     "Material South",   mats, d.material[3]);
     addC (mp::MatFloor, "Material Floor",   mats, d.material[4]);
     addC (mp::MatCeil,  "Material Ceiling", mats, d.material[5]);
-    addI (mp::MaxOrder, "Max Order", 1, 3, d.maxOrder);
+    addI (mp::MaxOrder, "Max Order", 1, 4, d.maxOrder);
+    addB (mp::Physical, "Physical Surfaces", true);
     addB (mp::Stereo,   "Stereo Sources", false);
 
     addC (mp::Move,   "Move Mode", { "Still", "Line", "Orbit", "Figure-8", "Path" }, 0);
@@ -389,6 +391,7 @@ masonry::Params MasonryAudioProcessor::readParams() const
     p.material[0] = n (mp::MatW); p.material[1] = n (mp::MatE); p.material[2] = n (mp::MatN);
     p.material[3] = n (mp::MatS); p.material[4] = n (mp::MatFloor); p.material[5] = n (mp::MatCeil);
     p.maxOrder = n (mp::MaxOrder);
+    p.physical = n (mp::Physical);
     p.stereoSources = n (mp::Stereo);
     p.moveMode = n (mp::Move); p.moveSpeed = f (mp::Speed); p.moveLoop = n (mp::Loop);
     p.lineAx = f (mp::LineAx); p.lineAy = f (mp::LineAy); p.lineBx = f (mp::LineBx); p.lineBy = f (mp::LineBy);

@@ -28,8 +28,11 @@ int main()
     for (int i = 0; i < numMaterials(); ++i)
     {
         CHECK (std::strcmp (materialName (i), masonry::Engine::materialName (i)) == 0, "name %d", i);
-        CHECK (materialReflectance (i) == masonry::Engine::materialReflectance (i), "reflectance %d", i);
-        CHECK (materialCutoffHz (i) == masonry::Engine::materialCutoffHz (i), "cutoff %d", i);
+        // (the classic reflectance and cutoff in SkRoom are reference only since Masonry has its own classic table; the shared table is alpha7)
+        CHECK (materialAlpha (i, 0) == 0.5f * (materialAlpha7 (i, 0) + materialAlpha7 (i, 1)), "low band alpha %d", i);
+        CHECK (materialAlpha (i, 1) == (materialAlpha7 (i, 2) + materialAlpha7 (i, 3) + materialAlpha7 (i, 4)) / 3.0f, "mid band alpha %d", i);
+        { const auto ps = physicalSurface (i); CHECK (ps.reflectance >= 0.0f && ps.reflectance <= 1.0f && ps.cutoffHz >= 700.0f && ps.hpHz >= 0.0f, "physical surface %d", i); }
+        for (int b = 0; b < kAlphaBands; ++b) CHECK (materialAlpha7 (i, b) > 0.0f && materialAlpha7 (i, b) <= 1.0f, "alpha7 %d %d", i, b);
         for (int b = 0; b < 3; ++b)
             CHECK (materialAlpha (i, b) > 0.f && materialAlpha (i, b) <= 1.f, "alpha range %d %d", i, b);
         CHECK (materialIndex (materialName (i)) == i, "index of name %d", i);

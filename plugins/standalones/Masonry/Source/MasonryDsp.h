@@ -29,6 +29,7 @@
 
 #pragma once
 
+#include "SkRoom.h"
 #include <algorithm>
 #include <atomic>
 #include <climits>
@@ -40,7 +41,7 @@
 namespace masonry
 {
 
-constexpr int   kMaxTaps       = 64;      // max room taps rendered (strongest kept) and in View
+constexpr int   kMaxTaps       = 96;      // max room taps rendered (strongest kept) and in View
 constexpr int   kNumOut        = 8;
 constexpr float kSpeedOfSound  = 343.0f;  // m/s
 
@@ -80,7 +81,8 @@ struct Params
     float diffuse       = 0.3f;   // 0..1: seeded per-tap delay/level jitter + sparse micro-taps on order 1-2 taps
     int   seed          = 1;      // any int. 0 = exact geometry (no wall jitter); != 0 = walls jittered up to +-1.5 % each (dims up to ~3 %)
     int   material[6]   = { MatPlaster, MatPlaster, MatPlaster, MatPlaster, MatFlagstone, MatWood }; // W E N S Floor Ceiling, 0..numMaterials()-1
-    int   maxOrder      = 3;      // 1..3 image-source order
+    int   maxOrder      = 3;      // 1..4 image-source order (4: 2026-11-19, a denser early field; more CPU)
+    int   physical      = 1;      // 1: the surfaces come from the shared absorption table (SkRoom.h), as Hollow and Atlas use; 0: the classic, deader surfaces
     int   stereoSources = 0;      // 0: (L+R)/2 one source. 1: L and R are two sources 1 m apart along x (L at x-0.5, R at x+0.5)
 
     // Moving source (Room mode)
@@ -171,7 +173,7 @@ namespace detail
     }
 
     struct Img { int n[3]; int order; int hits[6]; int surface; };
-    constexpr int kNumImg = 62;       // all images with |nx|+|ny|+|nz| in 1..3
+    constexpr int kNumImg = 128;      // all images with |nx|+|ny|+|nz| in 1..4 (62 in orders 1..3, 66 in order 4)
     constexpr int kNumImgLow = 24;    // orders 1..2 (first in the table)
 
     struct ImgTable
@@ -180,10 +182,10 @@ namespace detail
         ImgTable()
         {
             int c = 0;
-            for (int ord = 1; ord <= 3; ++ord)
-                for (int nx = -3; nx <= 3; ++nx)
-                    for (int ny = -3; ny <= 3; ++ny)
-                        for (int nz = -3; nz <= 3; ++nz)
+            for (int ord = 1; ord <= 4; ++ord)
+                for (int nx = -4; nx <= 4; ++nx)
+                    for (int ny = -4; ny <= 4; ++ny)
+                        for (int nz = -4; nz <= 4; ++nz)
                         {
                             if (std::abs (nx) + std::abs (ny) + std::abs (nz) != ord) continue;
                             Img& m = img[c++];
@@ -380,7 +382,8 @@ public:
         q.giant = fin (q.giant, 1.f, 1.f, 10.f);
         q.diffuse    = fin (q.diffuse, 0.f, 0.f, 1.f);
         for (int& m : q.material) m = std::clamp (m, 0, kNumMaterials - 1);
-        q.maxOrder      = std::clamp (q.maxOrder, 1, 3);
+        q.maxOrder      = std::clamp (q.maxOrder, 1, 4);
+        q.physical      = q.physical ? 1 : 0;
         q.stereoSources = q.stereoSources ? 1 : 0;
         q.moveMode    = std::clamp (q.moveMode, 0, 4);
         q.moveSpeed   = fin (q.moveSpeed, 2.f, 0.1f, 40.f);
@@ -682,6 +685,11 @@ private:
             ifc[w] = 1.f / (m.cutoffHz * m.cutoffHz);
             ihp[w] = m.hpHz * m.hpHz;
             scat[w] = m.scatter;
+            if (p_.physical && p_.material[w] != MatOpenAir)   // the shared table: reflectance and tone follow the absorption per band (Open air keeps its far-wall echo)
+            {
+                const auto ps = sk::room::physicalSurface (p_.material[w]);
+                refl[w] = ps.reflectance; ifc[w] = 1.f / (ps.cutoffHz * ps.cutoffHz); ihp[w] = ps.hpHz * ps.hpHz;
+            }
         }
         const auto& tab = detail::images();
         for (int j = 0; j < detail::kNumImg; ++j)
@@ -797,12 +805,13 @@ private:
 
         // keep the strongest kMaxTaps (hysteresis for those already playing)
         bool sel[kRoomMain] = {};
-        if (nCand > kMaxTaps)
+        const int tapCap = p_.stereoSources ? 64 : kMaxTaps;   // (a stereo pair costs two banks, so it keeps the older 64)
+        if (nCand > tapCap)
         {
             for (int c = 0; c < nCand; ++c) score_[cand_[c]] = lvl_[cand_[c]] * (selected_[cand_[c]] ? 1.12f : 1.f);
-            std::nth_element (cand_, cand_ + kMaxTaps, cand_ + nCand,
+            std::nth_element (cand_, cand_ + tapCap, cand_ + nCand,
                               [this] (int a, int b) { return score_[a] > score_[b] || (score_[a] == score_[b] && a < b); });
-            nCand = kMaxTaps;
+            nCand = tapCap;
         }
         for (int c = 0; c < nCand; ++c) sel[cand_[c]] = true;
         std::memcpy (selected_, sel, sizeof sel);

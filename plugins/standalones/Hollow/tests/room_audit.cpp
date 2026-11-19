@@ -66,7 +66,7 @@ static double eyring (double W, double D, double H, const int mat[6], int band, 
     const double V = W * D * H, S = 2 * (W * D + W * H + D * H);
     const double Sx = D * H, Sy = W * H, Sz = W * D, area[6] = { Sx, Sx, Sy, Sy, Sz, Sz };
     double A = 0; for (int i = 0; i < 6; ++i) A += area[i] * sk::room::materialAlpha (mat[i], band);
-    (void) occ; const double air[3] = { 0.00023, 0.00115, 0.0058 };
+    (void) occ; const double air[3] = { hollow::detail::kAirM[0], hollow::detail::kAirM[1], hollow::detail::kAirM[2] };
     const double a = A / S; return 0.161 * V / (-S * std::log (1 - a) + 4 * air[band] * V);
 }
 
@@ -152,8 +152,12 @@ int main()
     {
         masonry::Engine dummy;
         for (int m = 0; m < kNumMaterials; ++m)
-            std::printf ("%-14s %5.0f %% (refl %.2f, LP %5.0f Hz)         %.3f / %.3f / %.3f\n", materialName (m), 100 * (1 - masonry::Engine::materialReflectance (m) * masonry::Engine::materialReflectance (m)),
-                         masonry::Engine::materialReflectance (m), masonry::Engine::materialCutoffHz (m), materialAlpha (m, 0), materialAlpha (m, 1), materialAlpha (m, 2));
+        {
+            const auto ps = physicalSurface (m);
+            std::printf ("%-14s classic %3.0f %%  physical %3.0f %% (LP %5.0f Hz, HP %3.0f Hz)   Hollow alpha low / mid / high %.3f / %.3f / %.3f\n", materialName (m),
+                         100 * (1 - masonry::Engine::materialReflectance (m) * masonry::Engine::materialReflectance (m)), 100 * (1 - ps.reflectance * ps.reflectance), ps.cutoffHz, ps.hpHz,
+                         materialAlpha (m, 0), materialAlpha (m, 1), materialAlpha (m, 2));
+        }
     }
 
     std::printf ("\n=== 7. Early + late together: energy per 10 ms from the first reflection (room 12x9x4, default settings of both engines, tail at its natural level r=3 m)\n");
@@ -169,5 +173,48 @@ int main()
         int nTaps = 0; masonry::View v; m.fillView (v); nTaps = v.numTaps;
         std::printf ("  Masonry renders %d discrete reflections (room mode order<=3, cap 64); the real count to 100 ms in this room is about %d.\n", nTaps, (int) (4 * M_PI * 343.0 * 343.0 * 343.0 * 0.1 * 0.1 * 0.1 / (3 * 432.0)));
     }
-    return 0;
+
+    // 8. the fixes: checks
+    int fails = 0;
+    auto CHECK = [&fails] (bool c, const char* what) { if (! c) { ++fails; std::printf ("FAIL: %s\n", what); } };
+    std::printf ("\n=== 8. the fixes\n");
+    {   // Masonry physical surfaces: a stone room's first order floor reflection vs a carpet floor, against the ideal image source
+        auto floorDb = [&] (int mat, int physical)
+        {
+            masonry::Engine e; e.prepare (SR, 512); masonry::Params p; p.diffuse = 0; p.maxOrder = 1; p.fadeOutMs = 3000; p.physical = physical;
+            for (int i = 0; i < 6; ++i) p.material[i] = masonry::MatStone; p.material[4] = mat; e.setParams (p); renderM (e, (int) SR);
+            masonry::View v; e.fillView (v); for (int k = 0; k < v.numTaps; ++k) if (v.taps[k].surface == 4 && v.taps[k].order == 1) return (double) v.taps[k].levelDb; return -999.0;
+        };
+        const double ideal = 20 * std::log10 (3.0 / std::sqrt (3.0 * 3.0 + 2 * 1.6 * 2 * 1.6));   // source and listener 3 m apart at 1.6 m height
+        const double stonePhys = floorDb (masonry::MatFlagstone, 1), carpetPhys = floorDb (masonry::MatCarpet, 1), carpetClassic = floorDb (masonry::MatCarpet, 0);
+        std::printf ("  floor reflection: ideal %.1f dB, flagstone physical %.1f dB, carpet physical %.1f dB (classic %.1f dB; real carpet loses about %.1f dB more than a hard floor in the mids)\n",
+                     ideal, stonePhys, carpetPhys, carpetClassic, -20 * std::log10 (std::sqrt (1 - 0.45f)) + 20 * std::log10 (std::sqrt (1 - 0.03f)) * -1 - 0);
+        CHECK (stonePhys > ideal - 1.0, "a stone floor returns almost all of the sound");
+        CHECK (carpetPhys < stonePhys - 1.5 && carpetPhys > carpetClassic + 5.0, "carpet is much less dead than the classic table said, and still softer than stone");
+    }
+    {   // Hollow natural level: the tail follows r^2 and sits at the textbook ratio
+        for (const auto& R : rooms)
+        {
+            double dbAt[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                hollow::Engine e; e.prepare (SR, 512); hollow::Params p; p.roomW = (float) R.W; p.roomD = (float) R.D; p.roomH = (float) R.H; for (int i = 0; i < 6; ++i) p.material[i] = R.mat[i];
+                p.natural = 1; p.srcX = 0.5f; p.srcY = 1; p.srcZ = 1.5f; p.lisX = 0.5f + (k == 0 ? 1.5f : 3.f); p.lisY = 1; p.lisZ = 1.5f; e.setParams (p);
+                const auto o = renderH (e, (int) (SR * 12)); dbAt[k] = 10 * std::log10 (totalE (power (o)) + 1e-30);
+                hollow::View v; e.fillView (v);
+                if (k == 1)
+                {
+                    const double S = 2 * (R.W * R.D + R.W * R.H + R.D * R.H); double A = 0; const double Sx = R.D * R.H, Sy = R.W * R.H, Sz = R.W * R.D, ar[6] = { Sx, Sx, Sy, Sy, Sz, Sz };
+                    for (int i = 0; i < 6; ++i) A += ar[i] * sk::room::materialAlpha (R.mat[i], 1);
+                    const double a = A / S, ratio = 16 * M_PI * 9.0 * (1 - a) / (S * a), th = 10 * std::log10 (ratio), crit = std::sqrt (S * a / (16 * M_PI * (1 - a)));
+                    std::printf ("  %-60s r = 3 m: tail/dry %+5.1f dB, theory %+5.1f dB; critical distance %.2f m (View %.2f m)\n", R.name, dbAt[1], th, crit, v.criticalDistance);
+                    CHECK (std::abs (dbAt[1] - th) < 2.6, "natural tail within 2.5 dB of theory");
+                    CHECK (std::abs (v.criticalDistance - crit) < 0.15 * crit, "critical distance");
+                }
+            }
+            CHECK (std::abs ((dbAt[1] - dbAt[0]) - 6.0) < 1.0, "doubling the distance (1.5 m to 3 m) raises the tail by 6 dB");
+        }
+    }
+    std::printf (fails ? "%d FAILED\n" : "all ok\n", fails);
+    return fails ? 1 : 0;
 }

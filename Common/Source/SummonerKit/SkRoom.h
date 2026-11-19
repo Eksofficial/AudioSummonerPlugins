@@ -38,12 +38,16 @@ enum Material { MatStone = 0, MatWood, MatPlaster, MatTapestry, MatGlass, MatFla
 enum Surface { West = 0, East = 1, North = 2, South = 3, Floor = 4, Ceiling = 5 };
 enum Band { BandLow = 0, BandMid = 1, BandHigh = 2 };   // ~250 Hz, ~1 kHz, ~4 kHz
 
+constexpr int kAlphaBands = 7;   // 125, 250, 500, 1k, 2k, 4k, 8k Hz
+inline constexpr float kAlphaHz[kAlphaBands] = { 125.f, 250.f, 500.f, 1000.f, 2000.f, 4000.f, 8000.f };
+
 struct MaterialInfo
 {
     const char* name;
-    float reflectance;  // broadband pressure reflectance used by Masonry (0..1)
-    float cutoffHz;     // Masonry's per-bounce low-pass cutoff
-    float alpha[3];     // Sabine absorption coefficient at ~250 Hz, ~1 kHz, ~4 kHz (used by Hollow)
+    float reflectance;  // broadband pressure reflectance of Masonry's CLASSIC surfaces (0..1)
+    float cutoffHz;     // Masonry's CLASSIC per-bounce low-pass cutoff
+    float alpha[3];     // the absorption at ~250 Hz, ~1 kHz, ~4 kHz (kept for reference; the engines use alpha7)
+    float alpha7[kAlphaBands];   // absorption coefficient per octave band: THE table both engines and Atlas use (2026-11-19)
 };
 
 // Order, names, reflectance and cutoff are identical to Masonry's table.
@@ -52,19 +56,19 @@ struct MaterialInfo
 inline const MaterialInfo& material (int i)
 {
     static const MaterialInfo t[kNumMaterials] = {
-        //  name            refl    cutoff     a250   a1k    a4k
-        { "Stone",          0.92f,  9000.f, { 0.02f, 0.03f, 0.05f } },  // dressed stone / brick
-        { "Wood",           0.82f,  5000.f, { 0.25f, 0.18f, 0.20f } },  // panelling on battens
-        { "Plaster",        0.88f,  7000.f, { 0.12f, 0.12f, 0.18f } },  // plaster on masonry / lath
-        { "Tapestry",       0.45f,  1600.f, { 0.30f, 0.55f, 0.65f } },  // heavy hanging cloth
-        { "Glass",          0.92f, 12000.f, { 0.25f, 0.12f, 0.04f } },  // window glass (panel resonance at low)
-        { "Flagstone",      0.90f,  8000.f, { 0.02f, 0.03f, 0.04f } },  // stone floor
-        { "Vaulted stone",  0.95f,  6500.f, { 0.015f,0.02f, 0.04f } },  // smooth sealed masonry vault
-        { "Open air",       0.00f, 20000.f, { 1.00f, 1.00f, 1.00f } },  // opening: nothing comes back
-        { "Carpet",         0.35f,  1400.f, { 0.15f, 0.45f, 0.65f } },  // thick carpet on underlay
-        { "Metal",          0.97f, 16000.f, { 0.03f, 0.02f, 0.03f } },  // sheet / plate metal
-        { "Earth",          0.60f,  2500.f, { 0.15f, 0.35f, 0.55f } },  // packed soil
-        { "Water",          0.95f, 11000.f, { 0.05f, 0.07f, 0.12f } },  // still water surface
+        //  name            refl    cutoff     a250   a1k    a4k     alpha7 (125 .. 8k)
+        { "Stone",          0.92f,  9000.f, { 0.02f, 0.03f, 0.05f }, { 0.02f, 0.02f, 0.03f, 0.03f, 0.04f, 0.05f, 0.07f } },  // dressed stone / brick
+        { "Wood",           0.82f,  5000.f, { 0.25f, 0.18f, 0.20f }, { 0.28f, 0.25f, 0.20f, 0.18f, 0.17f, 0.20f, 0.22f } },  // panelling on battens
+        { "Plaster",        0.88f,  7000.f, { 0.12f, 0.12f, 0.18f }, { 0.13f, 0.12f, 0.10f, 0.12f, 0.15f, 0.18f, 0.20f } },  // plaster on masonry / lath
+        { "Tapestry",       0.45f,  1600.f, { 0.30f, 0.55f, 0.65f }, { 0.14f, 0.30f, 0.45f, 0.55f, 0.60f, 0.65f, 0.65f } },  // heavy hanging cloth
+        { "Glass",          0.92f, 12000.f, { 0.25f, 0.12f, 0.04f }, { 0.35f, 0.25f, 0.18f, 0.12f, 0.07f, 0.04f, 0.03f } },  // window glass (panel resonance at low)
+        { "Flagstone",      0.90f,  8000.f, { 0.02f, 0.03f, 0.04f }, { 0.01f, 0.02f, 0.02f, 0.03f, 0.03f, 0.04f, 0.05f } },  // stone floor
+        { "Vaulted stone",  0.95f,  6500.f, { 0.015f,0.02f, 0.04f }, { 0.01f, 0.015f, 0.015f, 0.02f, 0.03f, 0.04f, 0.06f } },  // smooth sealed masonry vault
+        { "Open air",       0.00f, 20000.f, { 1.00f, 1.00f, 1.00f }, { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f } },  // opening: nothing comes back
+        { "Carpet",         0.35f,  1400.f, { 0.15f, 0.45f, 0.65f }, { 0.05f, 0.15f, 0.30f, 0.45f, 0.55f, 0.65f, 0.70f } },  // thick carpet on underlay
+        { "Metal",          0.97f, 16000.f, { 0.03f, 0.02f, 0.03f }, { 0.04f, 0.03f, 0.03f, 0.02f, 0.03f, 0.03f, 0.04f } },  // sheet / plate metal
+        { "Earth",          0.60f,  2500.f, { 0.15f, 0.35f, 0.55f }, { 0.10f, 0.15f, 0.25f, 0.35f, 0.45f, 0.55f, 0.60f } },  // packed soil
+        { "Water",          0.95f, 11000.f, { 0.05f, 0.07f, 0.12f }, { 0.02f, 0.05f, 0.06f, 0.07f, 0.09f, 0.12f, 0.15f } },  // still water surface
     };
     return t[std::clamp (i, 0, (int) kNumMaterials - 1)];
 }
@@ -73,7 +77,32 @@ inline int         numMaterials()                    { return kNumMaterials; }
 inline const char* materialName (int i)              { return material (i).name; }
 inline float       materialReflectance (int i)       { return material (i).reflectance; }
 inline float       materialCutoffHz (int i)          { return material (i).cutoffHz; }
-inline float       materialAlpha (int i, int band)   { return material (i).alpha[std::clamp (band, 0, 2)]; }
+inline float       materialAlpha7 (int i, int b)     { return material (i).alpha7[std::clamp (b, 0, kAlphaBands - 1)]; }
+// Hollow's three decay bands from the seven: low (below ~350 Hz: 125 and 250), mid (350 Hz to ~2.8 kHz: 500, 1k, 2k), high (above: 4k and 8k)
+inline float       materialAlpha (int i, int band)
+{
+    const auto& a = material (i).alpha7;
+    switch (std::clamp (band, 0, 2)) { case 0: return 0.5f * (a[0] + a[1]); case 1: return (a[2] + a[3] + a[4]) / 3.0f; default: return 0.5f * (a[5] + a[6]); }
+}
+
+// Masonry's PHYSICAL surface for a material: the pressure reflectance sqrt (1 - alpha) averaged over 500 Hz to 2 kHz, a one-pole low-pass that
+// matches how much the 4 and 8 kHz reflection falls short of it, and a one-pole high-pass for what 125 and 250 Hz lose. One source of truth with Hollow.
+struct PhysSurface { float reflectance, cutoffHz, hpHz; };
+inline PhysSurface physicalSurface (int i)
+{
+    const auto& a = material (i).alpha7;
+    auto r = [] (float al) { return std::sqrt (std::max (0.0f, 1.0f - al)); };
+    const float mid = (r (a[2]) + r (a[3]) + r (a[4])) / 3.0f;
+    const float hi = 0.5f * (r (a[5]) + r (a[6])), lo = 0.5f * (r (a[0]) + r (a[1]));
+    PhysSurface s { mid, 20000.0f, 0.0f };
+    if (mid > 1.0e-4f)
+    {
+        const float hr = std::clamp (hi / mid, 0.02f, 1.0f), lr = std::clamp (lo / mid, 0.02f, 1.0f);
+        if (hr < 0.985f) s.cutoffHz = std::clamp (5000.0f / std::sqrt (1.0f / (hr * hr) - 1.0f), 700.0f, 20000.0f);
+        if (lr < 0.985f) s.hpHz = std::clamp (180.0f * std::sqrt (1.0f / (lr * lr) - 1.0f), 0.0f, 400.0f);
+    }
+    return s;
+}
 
 namespace detail
 {

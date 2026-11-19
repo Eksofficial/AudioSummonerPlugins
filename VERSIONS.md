@@ -80,12 +80,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.0 | | |
 | Apothecary | 1.3.0 | | |
-| Masonry | 1.9.1 | | |
-| Hollow | 1.7.0 | | |
+| Masonry | 1.10.0 | | |
+| Hollow | 1.8.0 | | |
 | Pan71 | 1.5.0 | Sieve | 1.8.2 |
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Hollow 1.8.0 and Masonry 1.10.0: the room audit's fixes (2026-11-19; engines tested offline on synthetic impulse responses, editor menus not compiled (no JUCE here), not heard)
+- **One material table.** `SkRoom.h` now holds the absorption of every material in seven octave bands (125 Hz to 8 kHz, `alpha7`); Hollow, Masonry and Atlas all read it. Hollow's three decay bands are the means of it (low below 350 Hz: 125 and 250; mid to 2.8 kHz: 500, 1k, 2k; high: 4k and 8k), the crossovers moved from 250 Hz / 4 kHz to 350 Hz / 2.8 kHz so the 2 kHz octave decays with the mids, and the air absorption has a value per band (the mids 0.0018, the highs 0.010 per metre). Decays move a few per cent; the high band is shorter. The click tests allow a slightly larger step at the new crossover.
+- **Masonry: Physical surfaces** (new toggle, in the gear menu, on by default; off is the old, deader table). A surface's reflectance is sqrt (1 - alpha) averaged over 500 Hz to 2 kHz, its low-pass follows how much the 4 and 8 kHz reflection falls short of that, and its high-pass what 125 and 250 Hz lose. Energy lost per bounce: stone 15 % to 3 %, wood 56 % to 18 %, tapestry 95 % to 54 %, carpet 97 % to 44 %; a carpet floor's first reflection goes from -19.8 dB to -6.4 dB (a stone floor -4.0 dB; the ideal image source -3.3 dB). Open air keeps its far-wall echo.
+- **Masonry: bounces up to 4** (the early field was thin: 62 images to order 3, now 128 to order 4; the cap of rendered taps is 96 for a mono source and stays 64 for a stereo pair; CPU 3.9 % in the worst case).
+- **Hollow: Natural Level** (new toggle, in the gear menu, off by default): the tail sits where a room of this size and absorption puts it for the distance between Source and Listener (reverberant / direct energy = 16 pi r^2 (1 - a) / (S a)); 6 dB per doubling of the distance; the View carries the critical distance and the gain added. At 3 m: living room +13.1 dB measured against +13.3 dB theory, hall +9.8 / +9.7, tapestry chamber +9.4 / +9.1, cathedral +5.1 / +7.5 (the engine's tail energy is modelled as 0.55 x RT, about 2 dB off at the extremes).
+- `tests/room_audit.cpp` is now a check as well as a report (section 8). Still open from the audit: portals and openings with a place (Atlas), outdoor echoes from named distant surfaces (Atlas), a seven-band decay inside Hollow.
 
 ### Apothecary 1.3.0: Track mode (2026-11-19; engine and Doctor tested offline on synthetic voices, the JUCE side (window, processor, mode picker) not compiled (no JUCE here), not built or heard)
 - **Two modes in one plugin.** The first time an instance opens, it asks: **Bus** (the existing mix doctor, unchanged) or **Track** (new). The choice is saved with the session; a MODE button in each header comes back to the picker. A session saved before this has no mode and opens as Bus. New parameters (`trk_*`, 18) are always in the plugin; the mode decides which are used. Latency follows the mode.

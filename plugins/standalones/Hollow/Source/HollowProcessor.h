@@ -23,6 +23,7 @@ namespace hp
         Mix, Preview,
         SourceRoom,
         Decay, Bright, Endless,   // 1.4: cinematic overrides
+        Natural,                  // 1.9: the tail at its physical level for the source-listener distance
         Count
     };
 
@@ -35,7 +36,8 @@ namespace hp
         "tailLevelDb", "lfeSend", "trimDb",
         "mix", "preview",
         "sourceRoom",
-        "decayMult", "brightness", "endless"
+        "decayMult", "brightness", "endless",
+        "natural"
     };
 }
 

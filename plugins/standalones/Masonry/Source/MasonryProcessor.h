@@ -22,6 +22,7 @@ namespace mp
         SlapDist, SlapSync, SlapNote, SlapLevel, SlapRepeats, SlapTone, SlapWidth, Slap2On, Slap2Dist, Slap2Level,
         Mix, Preview,
         Exaggerate, Bright, Giant,   // 1.7: artistic controls
+        Physical,                    // 1.10: the shared surface table
         Count
     };
 
@@ -33,7 +34,8 @@ namespace mp
         "moveMode", "moveSpeed", "moveLoop", "lineAx", "lineAy", "lineBx", "lineBy", "orbitRadius", "pathScale", "doppler",
         "slapDistM", "slapSync", "slapNote", "slapLevelDb", "slapRepeats", "slapToneHz", "slapWidth", "slap2On", "slap2DistM", "slap2LevelDb",
         "mix", "preview",
-        "exaggerate", "brightness", "giant"
+        "exaggerate", "brightness", "giant",
+        "physical"
     };
 }
 

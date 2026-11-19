@@ -1010,9 +1010,10 @@ void MasonryAudioProcessorEditor::showOptions()
     juce::PopupMenu m;
     m.addItem (1, "Centre speaker", true, proc.raw (mp::UseCentre) > 0.5f);
     m.addItem (2, "Stereo sources (L and R one metre apart)", true, proc.raw (mp::Stereo) > 0.5f);
+    m.addItem (3, "Physical surfaces (shared absorption table)", true, proc.raw (mp::Physical) > 0.5f);
     m.addSeparator();
     m.addSectionHeader ("BOUNCES");
-    for (int i = 1; i <= 3; ++i) m.addItem (10 + i, "Up to " + juce::String (i), true, (int) std::lround (proc.raw (mp::MaxOrder)) == i);
+    for (int i = 1; i <= 4; ++i) m.addItem (10 + i, "Up to " + juce::String (i), true, (int) std::lround (proc.raw (mp::MaxOrder)) == i);
     m.addSeparator();
     m.addSectionHeader ("LFE SEND");
     const float lfe[4] = { 0.0f, 0.25f, 0.5f, 1.0f };
@@ -1024,7 +1025,8 @@ void MasonryAudioProcessorEditor::showOptions()
                          auto& e = *safe;
                          if (r == 1) e.setParamGesture (mp::UseCentre, e.proc.raw (mp::UseCentre) > 0.5f ? 0.0f : 1.0f);
                          else if (r == 2) e.setParamGesture (mp::Stereo, e.proc.raw (mp::Stereo) > 0.5f ? 0.0f : 1.0f);
-                         else if (r >= 11 && r <= 13) e.setParamGesture (mp::MaxOrder, (float) (r - 10));
+                         else if (r == 3) e.setParamGesture (mp::Physical, e.proc.raw (mp::Physical) > 0.5f ? 0.0f : 1.0f);
+                         else if (r >= 11 && r <= 14) e.setParamGesture (mp::MaxOrder, (float) (r - 10));
                          else if (r >= 20 && r <= 23) e.setParamGesture (mp::LfeSend, lfe[r - 20]);
                      });
 }
