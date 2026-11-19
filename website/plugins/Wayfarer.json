@@ -1,9 +1,29 @@
 {
  "name": "Wayfarer",
  "tagline": "Footsteps for games and film: pick the ground, the boots and the way of walking, and it walks.",
- "stats": [["12", "surfaces"], ["7", "gaits"], ["14", "presets"], ["Free", "no key needed"]],
+ "stats": [
+  [
+   "12",
+   "surfaces"
+  ],
+  [
+   "7",
+   "gaits"
+  ],
+  [
+   "14",
+   "presets"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
  "caption": "Wayfarer with the Snow Crunch preset",
- "cover": { "motif": "impact", "seed": 63 },
+ "cover": {
+  "motif": "impact",
+  "seed": 63
+ },
  "sections": [
   {
    "title": "What it is",
@@ -25,7 +45,15 @@
   },
   {
    "title": "How the sound flows",
-   "flow": ["Trigger", "Heel and toe contacts", "Ground and shoe layers", "Distance and room", "Stereo feet", "Dry + Output", "Ceiling limiter"],
+   "flow": [
+    "Trigger",
+    "Heel and toe contacts",
+    "Ground and shoe layers",
+    "Distance and room",
+    "Stereo feet",
+    "Dry + Output",
+    "Ceiling limiter"
+   ],
    "paras": [
     "A step starts from the transport, the **Walk** switch, the **STEP** button, the **Step** parameter or a hit on your track. Each step plays a heel and a toe contact with the chosen **Gait**, **Footwear** and **Surface**. Three layers are mixed: the body thump, the shoe (click, creak, clank) and the ground (grains, rings, squelch). **Body**, **Shoe** and **Texture** trim them one by one.",
     "**Distance** makes the walker duller and quieter, adds a soft room tail and draws the two feet closer together. **Wetness** adds splashes and drips. **Width** and **Left-Right** place and differ the feet. Your own track is added at the **Dry** level (0 by default, so you hear only the steps). Everything goes through **Output** and a look-ahead limiter at the **Ceiling**.",
@@ -35,46 +63,186 @@
   {
    "title": "The controls",
    "paras": [
-    "**On the main window:** the road scene (click it to take a step), three rows to the left of the picture (**SURFACE**, **FOOTWEAR**, **GAIT** with the Walk switch), the **STEP** button and the export chip. Each row has arrows to step through the choices, or click the name for a menu. A preset chip, a gear button for the settings drawer and a **?** help button sit at the top. The footer shows the Seed and the export size on the left, and the surface (or the name of your loaded recording) on the right.",
+    "**On the main window:** the road scene (click it to take a step), four rows to the left of the picture (**SURFACE**, **FOOTWEAR**, **GAIT** and the **WALK** switch), the **STEP** button and the export chip. Each row has arrows to step through the choices, or click the name for a menu. A preset chip, a gear button for the settings drawer and a **?** help button sit at the top. The footer shows the Seed and the export size on the left, and the surface (or the name of your loaded recording) on the right.",
     "**The gear drawer** has four pages: Walk, Ground, Export and Output."
    ],
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
     "rows": [
-     ["SURFACE", "12 choices (Dirt)", "What is underfoot: Gravel, Dirt, Sand, Grass, Snow, Mud, Stone, Wood Planks, Metal Grate, Metal Plate, Cobbles, Tile."],
-     ["FOOTWEAR", "6 choices (Leather Boot)", "Barefoot, Soft Boot, Leather Boot, Hobnail, Sandal, Plate Armour (with clank and jingle). Each sounds clearly different."],
-     ["GAIT", "7 choices (Walk)", "Walk, Sneak, Jog, Run, Limp, Drag, Tiptoe. Each changes the contact shape and scales Pace: Run is about 1.65 times faster than Walk, Sneak about 0.7 times."],
-     ["WALK ON/OFF (beside GAIT)", "on / off (off)", "Click to start or stop walking by hand. It also walks whenever the host plays. Automate it to start a walk at a set point."],
-     ["STEP", "button", "Takes one step now."],
-     ["Export chip", "button area", "Shows RENDERING while the walks are made, then DRAG 5 WALKS (the number follows Variations). Drag it onto a DAW track to drop all the files at once. Right-click: Save all into a folder, Show the renders folder, Render again."],
-     ["Weight (Walk page)", "0–100 % (50)", "Light to heavy. A heavier body is louder, lower and presses longer into soft ground."],
-     ["Pace (Walk page)", "40–200 spm (105)", "Steps per minute for a walk. The gait scales it."],
-     ["Sync (Walk page)", "Free, 1/2, 1/4, 1/4 T, 1/8 (Free)", "Locks the steps to the host tempo while the host plays (1/4 is one step per beat). Free uses Pace."],
-     ["Stagger (Walk page)", "0–100 % (35)", "Human looseness: timing, force and pitch drift from step to step."],
-     ["Left-Right (Walk page)", "0–100 % (40)", "How different the left and right foot are in weight, pitch and timing. The feet always alternate."],
-     ["Trigger (Walk page)", "Walk, Input Hits (Walk)", "Walk: it walks by itself while the host plays or the Walk switch is on. Input Hits: every hit on your track is one step, at the pace of your hits."],
-     ["Sensitivity (Walk page)", "0–100 % (50)", "Input Hits: how quiet a hit can be and still trigger a step."],
-     ["Walk (Walk page)", "on / off (off)", "The same switch as WALK on the main window."],
-     ["Step (Walk page)", "on / off (off)", "Automate this to take one step at a set point in the song (it goes when it turns on)."],
-     ["Wetness (Ground page)", "0–100 % (0)", "A wet ground: puddle splashes and drips on every step, with less ring on hard surfaces."],
-     ["Distance (Ground page)", "0–100 % (10)", "Right at your feet, or walking away across the room: duller, quieter, with a soft tail. The feet draw together as it grows."],
-     ["Body (Ground page)", "−100 to +100 % (0)", "The thump of the body on the ground, compared with this surface's own level."],
-     ["Shoe (Ground page)", "−100 to +100 % (0)", "The footwear itself (click, creak, clank), compared with its own level."],
-     ["Texture (Ground page)", "−100 to +100 % (0)", "The ground layer (grains, rings, squelch), compared with this surface's own level."],
-     ["Width (Ground page)", "0–100 % (60)", "How far apart the left and right foot sound."],
-     ["Recording (Ground page)", "0–100 % (100)", "With a footstep recording loaded: how much of each heel and toe contact (and of the loose-ground grains) comes from your recording."],
-     ["LOAD STEPS (Ground page)", "button", "Pick a short recording of one footstep (wav, aif, flac, ogg, mp3 or m4a, up to 12 s). It replaces the heel and toe contact. You can also drop a file on the window."],
-     ["BUILT-IN (Ground page)", "button", "Forget your recording and go back to the built-in sounds."],
-     ["Seed (Export page)", "1–9999 (1)", "The random seed. Click the arrows to step (Shift: by 100), or click the number to type one."],
-     ["Variations (Export page)", "1–10 (5)", "How many variations the export renders, each with its own seed."],
-     ["Length (Export page)", "2–30 s (8)", "The length of each exported walk. The tail rings on after the last step."],
-     ["NEW SEED (Export page)", "button", "Picks a random Seed from 1 to 9999."],
-     ["RENDER AGAIN (Export page)", "button", "Renders the walks again."],
-     ["SAVE ALL... (Export page)", "button", "Saves every finished variation into a folder you choose."],
-     ["Dry (Output page)", "0–100 % (0)", "Level of your own track. With Input Hits, turn it up to hear the track as well as the steps."],
-     ["Output (Output page)", "−24 to +12 dB (0)", "Output level."],
-     ["Ceiling (Output page)", "−12 to 0 dB (−1)", "The most the output can reach (look-ahead limiter)."],
-     ["Lock random (Output page)", "on / off", "A shared switch from the plugin family. Wayfarer's randomness already comes from the Seed, so the Seed is what makes a walk repeat."]
+     [
+      "SURFACE",
+      "12 choices (Dirt)",
+      "What is underfoot: Gravel, Dirt, Sand, Grass, Snow, Mud, Stone, Wood Planks, Metal Grate, Metal Plate, Cobbles, Tile."
+     ],
+     [
+      "FOOTWEAR",
+      "6 choices (Leather Boot)",
+      "Barefoot, Soft Boot, Leather Boot, Hobnail, Sandal, Plate Armour (with clank and jingle). Each sounds clearly different."
+     ],
+     [
+      "GAIT",
+      "7 choices (Walk)",
+      "Walk, Sneak, Jog, Run, Limp, Drag, Tiptoe. Each changes the contact shape and scales Pace: Run is about 1.65 times faster than Walk, Sneak about 0.7 times."
+     ],
+     [
+      "WALK (its own row under GAIT)",
+      "on / off (off)",
+      "Click to start or stop walking by hand. It also walks whenever the host plays. Automate it to start a walk at a set point."
+     ],
+     [
+      "STEP",
+      "button",
+      "Takes one step now."
+     ],
+     [
+      "Export chip",
+      "button area",
+      "Shows RENDERING while the walks are made, then DRAG 5 WALKS (the number follows Variations). Drag it onto a DAW track to drop all the files at once. Right-click: Save all into a folder, Show the renders folder, Render again."
+     ],
+     [
+      "Weight (Walk page)",
+      "0–100 % (50)",
+      "Light to heavy. A heavier body is louder, lower and presses longer into soft ground."
+     ],
+     [
+      "Pace (Walk page)",
+      "40–200 spm (105)",
+      "Steps per minute for a walk. The gait scales it."
+     ],
+     [
+      "Sync (Walk page)",
+      "Free, 1/2, 1/4, 1/4 T, 1/8 (Free)",
+      "Locks the steps to the host tempo while the host plays (1/4 is one step per beat). Free uses Pace."
+     ],
+     [
+      "Stagger (Walk page)",
+      "0–100 % (35)",
+      "Human looseness: timing, force and pitch drift from step to step."
+     ],
+     [
+      "Left-Right (Walk page)",
+      "0–100 % (40)",
+      "How different the left and right foot are in weight, pitch and timing. The feet always alternate."
+     ],
+     [
+      "Trigger (Walk page)",
+      "Walk, Input Hits (Walk)",
+      "Walk: it walks by itself while the host plays or the Walk switch is on. Input Hits: every hit on your track is one step, at the pace of your hits."
+     ],
+     [
+      "Sensitivity (Walk page)",
+      "0–100 % (50)",
+      "Input Hits: how quiet a hit can be and still trigger a step."
+     ],
+     [
+      "Walk (Walk page)",
+      "on / off (off)",
+      "The same switch as WALK on the main window."
+     ],
+     [
+      "Step (Walk page)",
+      "on / off (off)",
+      "Automate this to take one step at a set point in the song (it goes when it turns on)."
+     ],
+     [
+      "Wetness (Ground page)",
+      "0–100 % (0)",
+      "A wet ground: puddle splashes and drips on every step, with less ring on hard surfaces."
+     ],
+     [
+      "Distance (Ground page)",
+      "0–100 % (10)",
+      "Right at your feet, or walking away across the room: duller, quieter, with a soft tail. The feet draw together as it grows."
+     ],
+     [
+      "Body (Ground page)",
+      "−100 to +100 % (0)",
+      "The thump of the body on the ground, compared with this surface's own level."
+     ],
+     [
+      "Shoe (Ground page)",
+      "−100 to +100 % (0)",
+      "The footwear itself (click, creak, clank), compared with its own level."
+     ],
+     [
+      "Texture (Ground page)",
+      "−100 to +100 % (0)",
+      "The ground layer (grains, rings, squelch), compared with this surface's own level."
+     ],
+     [
+      "Width (Ground page)",
+      "0–100 % (60)",
+      "How far apart the left and right foot sound."
+     ],
+     [
+      "Recording (Ground page)",
+      "0–100 % (100)",
+      "With a footstep recording loaded: how much of each heel and toe contact (and of the loose-ground grains) comes from your recording."
+     ],
+     [
+      "LOAD STEPS (Ground page)",
+      "button",
+      "Pick a short recording of one footstep (wav, aif, flac, ogg, mp3 or m4a, up to 12 s). It replaces the heel and toe contact. You can also drop a file on the window."
+     ],
+     [
+      "BUILT-IN (Ground page)",
+      "button",
+      "Forget your recording and go back to the built-in sounds."
+     ],
+     [
+      "Seed (Export page)",
+      "1–9999 (1)",
+      "The random seed. Click the arrows to step (Shift: by 100), or click the number to type one."
+     ],
+     [
+      "Variations (Export page)",
+      "1–10 (5)",
+      "How many variations the export renders, each with its own seed."
+     ],
+     [
+      "Length (Export page)",
+      "2–30 s (8)",
+      "The length of each exported walk. The tail rings on after the last step."
+     ],
+     [
+      "NEW SEED (Export page)",
+      "button",
+      "Picks a random Seed from 1 to 9999."
+     ],
+     [
+      "RENDER AGAIN (Export page)",
+      "button",
+      "Renders the walks again."
+     ],
+     [
+      "SAVE ALL... (Export page)",
+      "button",
+      "Saves every finished variation into a folder you choose."
+     ],
+     [
+      "Dry (Output page)",
+      "0–100 % (0)",
+      "Level of your own track. With Input Hits, turn it up to hear the track as well as the steps."
+     ],
+     [
+      "Output (Output page)",
+      "−24 to +12 dB (0)",
+      "Output level."
+     ],
+     [
+      "Ceiling (Output page)",
+      "−12 to 0 dB (−1)",
+      "The most the output can reach (look-ahead limiter)."
+     ],
+     [
+      "Lock random (Output page)",
+      "on / off",
+      "A shared switch from the plugin family. Wayfarer's randomness already comes from the Seed, so the Seed is what makes a walk repeat."
+     ]
     ]
    }
   },
