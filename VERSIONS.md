@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.4.0 | Leviathan | 1.10.1 |
 | Warband | 1.7.0 | Loot | 2.0.0 |
 | Beastiary | 1.13.0 | Lich | 1.17.0 |
-| Siegecraft | 2.1.0 | | |
+| Siegecraft | 2.1.1 | | |
 | Haunt | 1.4.1 | Portal | 1.14.0 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.8.1 |
-| Legion | 3.1.0 | Corruption | 1.7.0 |
+| Legion | 3.1.1 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
 | Liturgy | 1.11.0 | Ono | 1.7.1 |
 | Harbinger | 1.16.0 | Grindstone | 1.8.1 |
@@ -86,6 +86,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.0 | | |
 
 ## Changelog
+
+### Siegecraft 2.1.1, Legion 3.1.1: RESHUFFLE and a new scan never take a file picked before (2026-11-19; the picker is JUCE code, not compiled here; the picking is tested offline)
+- The folder picker remembers every file it has picked from the chosen folder (until you choose another folder) and the next pick takes new files first; a file already used comes last, so it is only used again when no unused file fits the slot (a folder that has run out). `sk::folder::assign` takes an optional list of files to avoid; `folder_test.cpp`: three rounds over 12 files pick all 12, none twice.
 
 ### Siegecraft 2.1.0: a far army (more filtering, occlusion and a Distant Echo); Legion 3.1.0: much more random per play (2026-11-19; engines tested offline, editors not compiled (no JUCE here), not auditioned)
 - **Siegecraft 2.1.0:** (from a note that it still did not feel far enough) the air takes more off every sound (the distance is read as 90 m x Haze further and the damping is heavier; the floor is 230 Hz) and Warband's occlusion is stronger and starts lower (shelf at 2.4 kHz, amount up to 1.5): a wall at 25 m at Haze 80 is now -12.8 dB in brightness (was -9.5) and 9 dB lower in level; at Haze 100 and Echo 100 a wall at 90 m is 11.6 dB darker than at 0 / 0. New **Distant Echo** (default 50 %): everything that goes on comes back dark (two low-passes at 1.25 kHz) at 0.34 s and 0.57 s, rising with the distance, spread round you by the reverb lines and independent of the Reverb dial (+3.4 dB and darker at 100 % in the test). Battle Level now defaults to +4 dB to make up for the lost level. The FIELD card holds six rows (tight rows). The levels and brightness come from synthetic sounds at 1.8 kHz: a real library shows more.

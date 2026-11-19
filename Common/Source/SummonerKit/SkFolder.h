@@ -338,7 +338,8 @@ namespace sk::folder
     // freeSlot[s] says slot s may be filled (a sound the user loaded by hand is not). Seed 0: the best fits;
     // another seed shuffles among the near-best. minScore keeps out files that do not belong anywhere.
     inline std::vector<Pick> assign (const std::vector<Candidate>& cands, const std::vector<Target>& targets,
-                                     const std::vector<bool>& freeSlot, uint32_t seed, float minScore = 0.4f)
+                                     const std::vector<bool>& freeSlot, uint32_t seed, float minScore = 0.4f,
+                                     const std::vector<bool>* avoid = nullptr)
     {
         struct Opt { float key, score; int cand, target; };
         std::vector<Opt> opts;
@@ -360,7 +361,8 @@ namespace sk::folder
                 // this kind and clearly more than any other, or it stays out
                 if (wordsOf (cands[(size_t) c], targets[(size_t) t].cat) == 0.0f && ! ucsHit (cands[(size_t) c], targets[(size_t) t].cat) && (s < minScore + 0.06f || s < best || s - second < 0.15f)) continue;
                 // a UCS CatID match wins a tie against a lookalike that is only judged by its words and sound
-                opts.push_back ({ s + (ucsHit (cands[(size_t) c], targets[(size_t) t].cat) ? 0.02f : 0.0f) + (seed == 0 ? 0.0f : 0.25f * (jitterOf (seed, c, t) - 0.5f) * 2.0f), s, c, t });
+                opts.push_back ({ s + (ucsHit (cands[(size_t) c], targets[(size_t) t].cat) ? 0.02f : 0.0f) + (seed == 0 ? 0.0f : 0.25f * (jitterOf (seed, c, t) - 0.5f) * 2.0f)
+                                 - (avoid != nullptr && (size_t) c < avoid->size() && (*avoid)[(size_t) c] ? 2.0f : 0.0f), s, c, t });   // (a file picked before comes last: it is only used again when nothing new fits)
             }
         }
         std::stable_sort (opts.begin(), opts.end(), [] (const Opt& a, const Opt& b) { return a.key > b.key; });

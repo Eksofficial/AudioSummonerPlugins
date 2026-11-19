@@ -229,6 +229,23 @@ int main()
         CHECK (ucsFirst, "a UCS-named file wins a tie against a plain lookalike");
     }
 
+    // a reshuffle never takes a file again while others fit: round after round, the picks are new files until the folder runs out
+    {
+        std::vector<Candidate> many;
+        for (int i = 0; i < 12; ++i) many.push_back (make (("m/" + std::to_string (i)).c_str(), ("sword_clash_" + std::to_string (10 + i)).c_str(), "Steel", clash (0.3 + 0.01 * i)));
+        auto tg2 = plug::folderTargets();
+        std::vector<bool> fr2 ((size_t) SLOTS, true);
+        std::vector<bool> avoid (many.size(), false);
+        bool repeat = false; size_t total = 0;
+        for (int round = 0; round < 3; ++round)
+        {
+            auto pk = assign (many, tg2, fr2, (uint32_t) (round + 1), 0.4f, &avoid);
+            for (auto& p : pk) { if (avoid[(size_t) p.cand]) repeat = true; avoid[(size_t) p.cand] = true; ++total; }
+        }
+        std::printf ("three rounds picked %zu files, a repeat: %s\n", total, repeat ? "yes" : "no");
+        CHECK (! repeat || total > many.size(), "reshuffle rounds take new files first");
+    }
+
     // seeds repeat and shuffle
     auto a1 = assign (cs, targets, freeSlot, 5), a2 = assign (cs, targets, freeSlot, 5), a3 = assign (cs, targets, freeSlot, 6);
     bool same = a1.size() == a2.size(), diff = a1.size() != a3.size();

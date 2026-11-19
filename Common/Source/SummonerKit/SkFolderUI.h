@@ -17,6 +17,8 @@
 
 #include "SkFolder.h"
 #include "SkRender.h"
+#include <set>
+#include <string>
 
 namespace sk::ui
 {
@@ -136,6 +138,7 @@ namespace sk::ui
             proc.state->state.setProperty ("sampleFolder", dir.getFullPathName(), nullptr);
             shuffleBtn.setEnabled (true);
             seed = useSeed;
+            if (dir.getFullPathName().toStdString() != usedRoot) { usedPaths.clear(); usedRoot = dir.getFullPathName().toStdString(); }   // a new folder starts again
             busy = true; progress = 0; total = 0;
             folderBtn.setEnabled (false); shuffleBtn.setEnabled (false);
             status = "Reading " + dir.getFullPathName() + "...";
@@ -148,7 +151,7 @@ namespace sk::ui
             const double maxSec = maxSeconds;
             const uint32_t sd = seed;
             worker.reset();
-            worker = std::make_unique<Worker> ([this, dir, tg, freeSlot, fromFolder, maxSec, sd,
+            worker = std::make_unique<Worker> ([this, dir, tg, freeSlot, fromFolder, maxSec, sd, avoid = usedPaths,
                                                 safe = juce::Component::SafePointer<FolderPicker> (this)] (Worker& w)
             {
                 juce::AudioFormatManager fm;
@@ -191,7 +194,7 @@ namespace sk::ui
                     c->cands.push_back (std::move (cd));
                 }
                 if (w.threadShouldExit()) return;
-                pickAndDeliver (w, c, tg, freeSlot, fromFolder, maxSec, sd, safe);
+                pickAndDeliver (w, c, tg, freeSlot, fromFolder, maxSec, sd, avoid, safe);
             });
             worker->startThread();
         }
@@ -209,10 +212,10 @@ namespace sk::ui
             auto tg = targets;
             const double maxSec = maxSeconds;
             worker.reset();
-            worker = std::make_unique<Worker> ([c, tg, freeSlot, fromFolder, maxSec, useSeed,
+            worker = std::make_unique<Worker> ([c, tg, freeSlot, fromFolder, maxSec, useSeed, avoid = usedPaths,
                                                 safe = juce::Component::SafePointer<FolderPicker> (this)] (Worker& w)
             {
-                pickAndDeliver (w, c, tg, freeSlot, fromFolder, maxSec, useSeed, safe);
+                pickAndDeliver (w, c, tg, freeSlot, fromFolder, maxSec, useSeed, avoid, safe);
             });
             worker->startThread();
         }
@@ -220,11 +223,15 @@ namespace sk::ui
         // worker thread: choose, decode the picks, hand them to the message thread
         static void pickAndDeliver (Worker& w, std::shared_ptr<Cache> c, const std::vector<sk::folder::Target>& tg,
                                     const std::vector<bool>& freeSlot, const std::vector<bool>& fromFolder,
-                                    double maxSec, uint32_t sd, juce::Component::SafePointer<FolderPicker> safe)
+                                    double maxSec, uint32_t sd, const std::set<std::string>& avoidPaths, juce::Component::SafePointer<FolderPicker> safe)
         {
-            const auto picks = sk::folder::assign (c->cands, tg, freeSlot, sd);
+            // files picked in earlier rounds of this folder are only taken again when nothing new fits
+            std::vector<bool> avoid (c->cands.size(), false);
+            for (size_t i = 0; i < c->cands.size(); ++i) avoid[i] = avoidPaths.count (c->cands[i].path) > 0;
+            const auto picks = sk::folder::assign (c->cands, tg, freeSlot, sd, 0.4f, &avoid);
             std::vector<Loaded> loads;
             std::vector<bool> got (freeSlot.size(), false);
+            std::vector<std::string> usedNow;
             for (auto& p : picks)
             {
                 if (w.threadShouldExit()) return;
@@ -234,13 +241,14 @@ namespace sk::ui
                 if (! sk::render::loadPacked (f, maxSec, audio, meta, err)) continue;
                 loads.push_back ({ p.slot, std::move (audio), meta.size() >= 4 ? (double) meta[0] : 48000.0, meta.size() >= 4 ? meta[3] : 1.0f, f.getFileNameWithoutExtension() });
                 got[(size_t) p.slot] = true;
+                usedNow.push_back (c->cands[(size_t) p.cand].path);
             }
             for (int s = 0; s < (int) fromFolder.size(); ++s)   // an earlier pick nothing replaced goes away
                 if (fromFolder[(size_t) s] && ! got[(size_t) s]) loads.push_back ({ s, {}, 48000.0, 0.0f, {} });
             const juce::String text = juce::String (sk::folder::summary (picks, tg, freeSlot, (int) c->cands.size()));
-            juce::MessageManager::callAsync ([safe, loads, text, c, sd]() mutable
+            juce::MessageManager::callAsync ([safe, loads, text, c, sd, usedNow]() mutable
             {
-                if (safe != nullptr) safe->apply (loads, text, c, sd);
+                if (safe != nullptr) { for (auto& u : usedNow) safe->usedPaths.insert (u); safe->apply (loads, text, c, sd); }
             });
         }
 
@@ -310,6 +318,8 @@ namespace sk::ui
         juce::String status;
         bool dropHover = false, busy = false;
         uint32_t seed = 0;
+        std::set<std::string> usedPaths;   // every file picked from this folder so far (RESHUFFLE and a new scan avoid them)
+        std::string usedRoot;
         std::atomic<int> progress { 0 }, total { 0 };
         std::shared_ptr<Cache> cache;
         std::unique_ptr<juce::FileChooser> chooser;
