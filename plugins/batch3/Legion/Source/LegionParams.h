@@ -70,6 +70,8 @@ namespace lgn
     inline const char* const kBedNames[kBeds] = { "fire", "murmur", "beasts", "air" };
     inline constexpr int kSlots = 26;
     inline constexpr double kSlotSeconds = 3.0;
+    // the premix: how loud each bank's sounds play (K-weighted dB at unit peak, see SkSlotPrep.h): constant sounds, the beds, sit well under a hit
+    inline constexpr float kBankTargetDb[kBanks] = { -9.0f, -11.0f, -8.0f, -7.0f, -9.0f, -10.0f, -20.0f };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {

@@ -25,67 +25,78 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.4.0 | Gauntlet | 1.13.1 |
-| Upmix71 | 1.6.0 | Castbound | 1.12.1 |
-| Matterize | 1.5.1 | Leviathan | 1.11.1 |
-| Warband | 1.7.0 | Loot | 2.1.1 |
+| QuickSolo71 | 1.4.1 | Gauntlet | 1.13.2 |
+| Upmix71 | 1.6.1 | Castbound | 1.12.1 |
+| Matterize | 1.5.2 | Leviathan | 1.11.2 |
+| Warband | 1.7.1 | Loot | 2.1.1 |
 | Beastiary | 1.13.1 | Lich | 1.17.1 |
-| Siegecraft | 2.2.1 | | |
+| Siegecraft | 2.3.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.14.2 |
-| Incant | 1.3.1 | Gnomicide | 1.7.0 |
+| Incant | 1.3.1 | Gnomicide | 1.7.1 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.1 |
-| | | ItsComing | 1.4.1 |
-| | | GoblinGate | 1.7.2 |
-| | | Bramble | 1.4.0 |
-| | | Polymorph | 1.10.1 |
-| | | SirLongbody | 1.8.1 |
-| Legion | 3.2.0 | Corruption | 1.8.0 |
+|  |  | ItsComing | 1.4.1 |
+|  |  | GoblinGate | 1.7.3 |
+|  |  | Bramble | 1.4.0 |
+|  |  | Polymorph | 1.10.1 |
+|  |  | SirLongbody | 1.8.1 |
+| Legion | 3.3.1 | Corruption | 1.8.1 |
 | Inferno | 1.6.0 | Congregation | 1.9.0 |
-| Liturgy | 1.11.2 | Ono | 1.8.0 |
+| Liturgy | 1.11.2 | Ono | 1.8.1 |
 | Harbinger | 1.16.2 | Grindstone | 1.9.0 |
-| | | Tongues | 1.8.0 |
-| | | Ouroboros | 1.10.0 |
-| | | Farcall | 2.7.3 |
-| | | Penrose | 1.7.0 |
-| | | Changeling | 1.9.1 |
-| | | Wayfarer | 1.6.0 |
-| | | Alembic | 1.3.1 |
-| | | Distance | 1.3.0 |
-| | | Quarrel | 1.9.0 |
-| | | Plate | 1.7.0 |
-| | | Undercroft | 1.8.0 |
-| | | Conflux | 1.17.0 |
-| | | Vessel | 1.12.2 |
-| | | Exorcist | 1.4.2 |
-| | | Herald | 1.2.2 |
-| | | Coven | 1.5.2 |
-| | | Masquerade | 1.5.1 |
-| | | Aether | 1.5.3 |
-| | | Reaver | 1.6.1 |
-| | | Revenant | 1.6.1 |
-| | | Slumber | 0.8.3 |
-| | | Canopy | 1.2.1 |
-| | | Leyline | 1.2.1 |
-| | | Hallmark | 1.1.0 |
-| | | BellOfSilence | 1.3.0 |
-| | | RingSong | 2.0.1 |
-| | | ForgeFire | 1.7.1 |
-| | | Shroom | 1.2.0 |
-| | | Visage | 1.1.0 |
-| | | Augur | 1.1.0 |
-| | | Puppeteer | 1.4.2 |
-| | | Whorl | 1.1.1 |
-| | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
-| Loudmark | 1.5.0 | | |
-| Apothecary | 1.2.1 | | |
-| Masonry | 1.9.1 | | |
-| Hollow | 1.7.0 | | |
-| Pan71 | 1.5.0 | Sieve | 1.8.2 |
-| Conjure | 1.13.1 | | |
+|  |  | Tongues | 1.8.1 |
+|  |  | Ouroboros | 1.10.0 |
+|  |  | Farcall | 2.7.3 |
+|  |  | Penrose | 1.7.0 |
+|  |  | Changeling | 1.9.1 |
+|  |  | Wayfarer | 1.6.2 |
+|  |  | Alembic | 1.3.1 |
+|  |  | Distance | 1.3.0 |
+|  |  | Quarrel | 1.9.1 |
+|  |  | Plate | 1.7.0 |
+|  |  | Undercroft | 1.8.0 |
+|  |  | Conflux | 1.17.1 |
+|  |  | Vessel | 1.12.3 |
+|  |  | Exorcist | 1.4.2 |
+|  |  | Herald | 1.2.3 |
+|  |  | Coven | 1.5.4 |
+|  |  | Masquerade | 1.5.2 |
+|  |  | Aether | 1.5.4 |
+|  |  | Reaver | 1.6.1 |
+|  |  | Revenant | 1.6.1 |
+|  |  | Slumber | 0.8.4 |
+|  |  | Canopy | 1.2.1 |
+|  |  | Leyline | 1.2.2 |
+|  |  | Hallmark | 1.1.0 |
+|  |  | BellOfSilence | 1.3.1 |
+|  |  | RingSong | 2.0.1 |
+|  |  | ForgeFire | 1.7.2 |
+|  |  | Shroom | 1.2.1 |
+|  |  | Visage | 1.1.1 |
+|  |  | Augur | 1.1.1 |
+|  |  | Puppeteer | 1.4.3 |
+|  |  | Whorl | 1.1.1 |
+|  |  | Thalassa | 1.1.0 |
+| DownmixCheck | 1.4.1 | Behemoth | 1.11.0 |
+| Loudmark | 1.5.1 |  |  |
+| Apothecary | 1.2.2 |  |  |
+| Masonry | 1.9.3 |  |  |
+| Hollow | 1.7.2 |  |  |
+| Pan71 | 1.5.2 | Sieve | 1.8.4 |
+| Conjure | 1.13.1 |  |  |
 
 ## Changelog
+
+### Second UI review, round 3: the recommendations, and group D's fixes (2026-11-19; every change redrawn by the screenshot harness and looked at; no sound change in any plugin)
+- **Kit (shared frames):** Rite frame (SkRite.h): the ENTER KEY button sits inside the card clear of the corner scroll; the preset chip is 182 wide (172 before) and still clears the "RITE" tag; with no drag chip the bottom buttons fill more of the row (up to 200 each), so Grindstone, Hallmark, Penrose, Undercroft, Leviathan and Visage no longer end in an empty slot. Cantrip frame (SkCantrip.h): a bar reserves as much room for its value as the widest value it can show (GoblinGate SPEED, SirLongbody STRETCH, Leyline LEVEL and RANGE no longer run over the bar end); the default bar label width is 104 (was 96); preset names of 7 or more characters drop to half size sooner (CUSTOM* no longer touches the icon). Wide Hand header (SkUI.h): beside an extra button the UNLICENSED button is 100 wide so it clears the title block (Coven).
+- **Moved or renamed controls** (the manuals were updated): Masquerade 1.5.2: Live Take is a slider on the plate beside Mode (THE OUT keeps Output, Ceiling, Match). Slumber 0.8.4: Drive moved from III ECHO to II FILTER. Leviathan 1.11.2: the eight dials stand on a true ring (clockwise from the top: Submerge, Depth, Tail, Sonar, Whale Song, Creature, Level, Distance). Quarrel 1.9.1: NEXT PROJECTILE is NEXT SHOT. Loot 2.1.1: ARM INPUT is ARM. Vessel 1.12.3: "Tame/Emphasize". Wayfarer 1.6.2: the Walk switch has its own WALK row. Sieve 1.8.4: the Heat bar is labelled. Hollow 1.7.2 and Pan71 1.5.2: the licence button reads ENTER KEY. Apothecary 1.2.2: the hint beside FRONT is a titled card ("STEREO BUS"). Warband 1.7.1: "2+ bands" beside the disabled Band Spread.
+- **Other fixes:** Siegecraft 2.3.1 (the YOUR SOUNDS hint clear of "0 of 22"), Legion 3.3.1 (the FORMATION and MOOD captions aligned with ENVIRONMENT), Gauntlet 1.13.2 (the Well hint), Herald 1.2.3 (bigger dials in the one-row cards), Coven 1.5.4 (the Weight art text; the header buttons), Conflux 1.17.1 (the RITUAL title and the card slider fonts), Aether 1.5.4 (the -24 and +24 end labels inside the ring), Corruption 1.8.1 (the eclipse disc fades in), Bell of Silence 1.3.1 and Augur 1.1.1 (labels off the frame), Puppeteer 1.4.3 (the empty-state circle and the source sigils), Forge-fire 1.7.2 (the tab pip), Ono 1.8.1 (subtitle backing, wider tabs), Tongues 1.8.1 and Shroom 1.2.1 (readout and label backings), Visage 1.1.1 (ring inward), Loudmark 1.5.1 (footer), Masonry 1.9.3, Matterize 1.5.2, QuickSolo71 1.4.1, Upmix71 1.6.1, Gnomicide 1.7.1, Leyline 1.2.2, Sieve, GoblinGate 1.7.3, DownmixCheck 1.4.1 and Hollow (number formatting: a float with 0 decimals printed every digit, "10.6826").
+- **Judged and left alone, with the reason:** Whorl's half-empty cards (each card is one function), Ouroboros' node sizes (identical; the long value arc only looks bigger), Tongues' ring spacing (seven nodes are evenly spaced), Ono's take slots over the cloak (needs a redesign of the lower card), Liturgy's larger Glitch dial and Beastiary's plate headings (both deliberate), the idle "RENDERING..." chips (the harness catches the plugin really rendering at start-up), Canopy's empty band (the Rite layout's reserved button row; a kit matter).
+
+### Siegecraft 2.3.0, Legion 3.3.0: a loudness check on every sound, constant sounds premixed under the hits (2026-11-19; engines tested offline on synthetic sounds, editor not compiled (no JUCE here), not auditioned)
+- `SkSlotPrep.h` now measures K-weighted loudness (80 Hz high-pass and a +4 dB shelf at 2 kHz, close to LUFS) of each sound where it really is: the loudest 0.35 s for a hit, the gated whole for a constant sound (steady = no 0.4 s block more than 3 dB above the median block). Each bank has a target (Traits `kBankTargetDb`, dB at unit peak) and each sound is brought to it (-20 to +12 dB), so the ambience beds sit about 11 dB under the hits and no sound in a bank is louder than its neighbours. A sound more than 6 dB from its target carries the new warning bit 16 in the View. `slotprep_test.cpp`: a bed and hits of very different levels all land within 1.5 dB of their targets, the bed 8 dB under the hit; the bed is found steady, the hit is not.
+- Legion: its endless beds (fire, murmur, beasts, air) now play through it too (no silent head or tail in the loop, the premix gain); in the test the beds-only scene is 14.6 dB lower (-22.7 to -37.3 dB) and the events are unchanged (-30.5 to -30.9 dB); the bed targets are 11 dB under the hit targets. Siegecraft: the Ambience bank sits 8 to 10 dB under its other banks.
+- The targets are first guesses from synthetic sounds; a real library will show whether the beds want to be nearer or further. Raise or lower a bank's number in the Params file.
 
 ### Rite frame: ENTER KEY inside the card, wider preset chip; Loot 2.1.1; Farcall 2.7.3 (2026-11-19; from the second UI review; redrawn by the screenshot harness)
 - **Kit (SkRite.h, all Rites):** the ENTER KEY button (shown only while unlicensed) moved 12 px in from the card's top-right corner flourish and is a little narrower (112); the preset chip is 24 px wider (196) so long preset names are less often cut off (a long title already shrinks to clear it). Opt-in nothing: it changes where two things stand in every Rite, so every Rite's screenshot was redrawn.
