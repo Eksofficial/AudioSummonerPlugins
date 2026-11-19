@@ -509,13 +509,13 @@ void MatterizeAudioProcessorEditor::resized()
     // Right panel header
     bypassButton.setBounds (contentX, 24, 112, 32);
     deltaButton.setBounds (contentX, kH - 32, 96, 22);
-    presetBar.setBounds (contentX + contentW - 262, 24, 262, 32);
+    presetBar.setBounds (contentX + contentW - 196, 24, 196, 32);   // (66 px narrower: the licence button needs a place of its own in this header)
     helpButton.setBounds (presetBar.getX() - 4 - 26, 27, 26, 26);
     redoButton.setBounds (helpButton.getX() - 6 - 28, 26, 28, 28);
     undoButton.setBounds (redoButton.getX() - 4 - 28, 26, 28, 28);
-    licenseButton.setBounds (undoButton.getX() - 8 - 130, 28, 130, 24);
+    licenseButton.setBounds (undoButton.getX() - 6 - 80, 28, 80, 24);   // (was 130 wide and ran 64 px under the style switch)
     storeLink.setBounds (kW - 16 - 240, kH - 26, 240, 18);
-    styleSwitch.setBounds (contentX + 118, 28, 140, 24);
+    styleSwitch.setBounds (contentX + 118, 28, 116, 24);
 
     display.setBounds (contentX, 66, contentW, 196);
 

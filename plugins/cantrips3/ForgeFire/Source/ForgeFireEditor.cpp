@@ -345,7 +345,7 @@ void ForgeFireEditor::status (juce::String& s)
     if (msgTicks > 0 && msg.isNotEmpty()) { s = msg; return; }
     const int sl = stage.sel;
     const int fx = fxOf (sl);
-    s = juce::String (kSlotNames[sl]) << ": " << kFxNames[fx];
+    s = juce::String (kSlotNames[sl]) + ": " + kFxNames[fx];   // (a temporary String cannot take <<)
     if (fx != xOff) s << " (" << typeName (fx, juce::roundToInt (typed.getParam (slotParam (sl, fType)))) << ")";
     s << "   .   ";
     if (! sound.hasSound()) s << (stage.view.recording ? "recording..." : (stage.view.armed ? "armed: play something on the track" : "ARM INPUT or drop a sound for stems"));

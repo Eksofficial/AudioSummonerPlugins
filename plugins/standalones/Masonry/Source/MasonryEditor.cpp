@@ -1195,12 +1195,13 @@ void MasonryAudioProcessorEditor::resized()
     plan.setBounds (planRect);
 
     // header
-    presetBar.setBounds (160, 7, 244, 26);
-    helpButton.setBounds (408, 8, 24, 24);
-    undoButton.setBounds (438, 7, 28, 26);
-    redoButton.setBounds (470, 7, 28, 26);
-    licenseButton.setBounds (506, 8, 130, 24);
-    modeSwitch.setBounds (514, 8, 170, 24);
+    // (the preset bar is 54 px narrower so the licence button has a place of its own; it used to stand under the mode switch)
+    presetBar.setBounds (160, 7, 190, 26);
+    helpButton.setBounds (354, 8, 24, 24);
+    undoButton.setBounds (384, 7, 28, 26);
+    redoButton.setBounds (416, 7, 28, 26);
+    licenseButton.setBounds (452, 8, 84, 24);
+    modeSwitch.setBounds (544, 8, 160, 24);
     styleSwitch.setBounds (kW - 14 - 140, 8, 140, 24);
 
     // panel A / B (Room: surfaces + moving source; Slapback: echo timing + second wall)

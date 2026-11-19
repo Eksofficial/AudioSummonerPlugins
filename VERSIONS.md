@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.4.0 | Gauntlet | 1.12.2 |
 | Upmix71 | 1.6.0 | Castbound | 1.11.2 |
-| Matterize | 1.4.0 | Leviathan | 1.10.1 |
+| Matterize | 1.4.1 | Leviathan | 1.10.1 |
 | Warband | 1.7.0 | Loot | 2.0.0 |
 | Beastiary | 1.12.2 | Lich | 1.16.2 |
 | Siegecraft | 2.0.2 | | |
@@ -36,13 +36,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.1 |
 | | | ItsComing | 1.4.1 |
-| | | GoblinGate | 1.7.1 |
+| | | GoblinGate | 1.7.2 |
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.8.1 |
 | Legion | 3.0.1 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.10.1 | Ono | 1.7.1 |
+| Liturgy | 1.10.2 | Ono | 1.7.1 |
 | Harbinger | 1.15.2 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.1.0 |
 | | | BellOfSilence | 1.2.0 |
 | | | RingSong | 2.0.1 |
-| | | ForgeFire | 1.6.0 |
+| | | ForgeFire | 1.6.1 |
 | | | Shroom | 1.1.0 |
 | | | Visage | 1.0.0 |
 | | | Augur | 1.0.0 |
@@ -79,13 +79,21 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.0 | | |
-| Apothecary | 1.2.0 | | |
-| Masonry | 1.9.0 | | |
+| Apothecary | 1.2.1 | | |
+| Masonry | 1.9.1 | | |
 | Hollow | 1.7.0 | | |
 | Pan71 | 1.5.0 | Sieve | 1.8.2 |
 | Conjure | 1.12.3 | | |
 
 ## Changelog
+
+### Window screenshots of every plugin, and the layout faults they showed (2026-11-19)
+- A throwaway harness (outside the repo: JUCE compiled once, one small program per plugin, a virtual display) draws every plugin's real editor to a PNG and walks its component tree for children that stick out of their parent or partly overlap a sibling. First time the whole set was compiled and rendered on Linux; all 62 plugins in the build compile, open and draw. Fixed, each a small UI patch (no sound change):
+- **Forge-fire 1.6.1**: a compile error in the editor's status line (`juce::String (...) << ...` on a temporary); it had never been compiled before.
+- **Goblin Gate 1.7.2**: the CANTRIP ribbon ran under the preset bar (long title); it now uses the Cantrip frame's `ribbonUp` option, beside "AUDIO SUMMONER".
+- **Masonry 1.9.1, Apothecary 1.2.1, Matterize 1.4.1**: the "ENTER LICENSE KEY" button (shown only while unlicensed) was printed over a neighbouring header switch (the mode switch, BYPASS, the style switch). It is now "ENTER KEY" with a place of its own (Masonry's and Matterize's preset bars are narrower to make room).
+- **Liturgy 1.10.2**: page 2: the flow boxes' names no longer run into their percentages, the sector names stand outside the rim labels, and the flow shows the settings' own weights until the engine has reported (it read 0 % before any sound).
+- Left alone (harmless, 1 to 4 px): the wide Hand's list boxes touching the gear's corner (Castbound, Portal, Masquerade, Herald, Coven, Slumber), Exorcist's CLEAR button against its chip, hairline overlaps in Loudmark and Hollow; Revenant's centre prompt runs under a ring node; Leviathan's centre label is crowded. Several windows have a layout note that is by design (the Rites' ring nodes overlap their stage).
 
 ### Puppeteer 1.3.0: the thread menu in the picker's dress (2026-11-19; editor compiled only by the CI build; not seen)
 - Right-clicking a thread on THE THREADS opens a small page where you clicked instead of a system menu: the source's sigil and the thread's name and destination at its head, then Full strength (100 %), Full turned over (-100 %), Invert, Back to a quarter (25 %), Phase to zero (LFOs and steps, with the phase now) and Cut this thread (in blood red), each with its own mark; the hovered row lights with a spark running along it. Gold edge, corner diamonds, a fade in; Esc or a click outside closes.
