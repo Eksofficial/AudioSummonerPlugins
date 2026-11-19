@@ -56,6 +56,7 @@
 #include "SkSpatial.h"
 #include "SkVary.h"
 #include "SkForge.h"
+#include "SkSlotPrep.h"
 #include "LegionParams.h"
 #include <algorithm>
 #include <array>
@@ -72,10 +73,15 @@ namespace lgn
         static constexpr int MaxLegs = 48; // a campaign's legs
         static constexpr int SLOTS = kSlots;
 
-        struct EntityView { float x = 0, y = 0, act = 0, gain = 0; int banner = 0; };
+        struct EntityView { float x = 0, y = 0, act = 0, gain = 0; int banner = 0; float pitch = 0; };   // pitch: this soldier's own, in semitones
+        static constexpr int NEV = 48;
+        struct EventView { float x = 0, y = 0, age = 9.0f, lvl = 0; int bank = -1; };   // a sound that has just started: where, how loud, of which bank
         struct View
         {
             std::array<EntityView, NE> e {};
+            std::array<EventView, NEV> ev {};
+            std::array<unsigned char, SLOTS> slotWarn {};   // SlotPrep: 1 clipped, 2 DC offset, 4 very quiet, 8 silent head trimmed
+            float lull = 0.0f, energy = 1.0f;               // everyone stopping a moment; how strongly the army is playing now
             float bannerAz[NBan] {};     // radians, including Wheel
             float dist = 15.0f, depth = 10.0f, charge = 0.0f, spread = 0.0f, wind = 0.0f, cliffs = 0.0f, onset = 0.0f, cliffDist = 120.0f;
             float foldDb = 0.0f;
@@ -119,6 +125,7 @@ namespace lgn
             spatial.prepare (sr);
             spatial.setLfe (0.0);      // Legion feeds the LFE itself (from the army)
             forge.prepare (sr, cap);
+            prep.prepare (SLOTS, cap, sr);
             {
                 using F = sk::Forge;
                 const int H = F::kHit, V = F::kVoice, T = F::kTexture;
@@ -232,6 +239,14 @@ namespace lgn
                 e.gPh1 = r.uni() * sk::twoPi; e.gPh2 = r.uni() * sk::twoPi;
                 e.lastStep = -1;
                 e.foe = i >= NF;
+                // who this soldier is: always the same boots, build and ears (a golden-ratio walk keeps neighbours apart)
+                {
+                    double ph = std::fmod ((double) (i % NF) * 0.6180339887 + (i >= NF ? 0.3 : 0.0), 1.0);
+                    e.idPitch = (ph - 0.5) * 2.4 + r.bip() * 0.25;
+                    e.idBright = 4200.0 + 11500.0 * std::pow (r.uni(), 0.75);
+                    e.idGain = sk::dbToLin (r.bip() * 2.5);
+                    for (int b = 0; b < kBanks; ++b) for (int k = 0; k < 2; ++k) e.fav[(size_t) b][(size_t) k] = (int) (r.uni() * 8.0);
+                }
             }
             for (int k = 0; k < kBeds; ++k) beds[(size_t) k].rng.seed (seed * 13u + (uint32_t) k * 101u + 9u);
             forge.seed (seed);
@@ -259,6 +274,7 @@ namespace lgn
                 for (int s = 0; s < SLOTS; ++s) if ((int) mMeta.size() >= (s + 1) * 3) setMeta (s, 0.0f, 0.0f, 0.0f);
             for (auto& e : ents) for (auto& v : e.vox) v.on = false;
             forge.abort();
+            prep.reset();
         }
 
         void setParams (const float* v)
@@ -539,7 +555,16 @@ namespace lgn
                 o.gain = (float) e.gain;
                 o.act = (float) std::min (1.0, e.env.v / std::max (refPeak * 0.6, 1.0e-4));
                 o.banner = i >= NF ? -1 : e.banner;   // -1: the foe
+                o.pitch = (float) e.idPitch;
             }
+            for (int k = 0; k < NEV; ++k)
+            {
+                const auto& r = evRing[(size_t) k];
+                auto& o = vw.ev[(size_t) k];
+                o.x = r.x; o.y = r.y; o.lvl = r.lvl; o.bank = r.bank; o.age = (float) std::min (9.0, simT - r.t);
+            }
+            for (int s = 0; s < SLOTS; ++s) vw.slotWarn[(size_t) s] = prep.get (s).warn;
+            vw.lull = (float) lullG; vw.energy = (float) storyE;
             for (int b = 0; b < NBan; ++b) { vw.bannerAz[b] = (float) bRelAz[b]; vw.bannerDist[b] = (float) bRelD[b]; }
             vw.lx = (float) lx; vw.ly = (float) ly; vw.heading = (float) lh; vw.tide = (float) tideNow;
             vw.dist = (float) distEff;
@@ -581,7 +606,7 @@ namespace lgn
         static constexpr int kCtl = 32;
         static constexpr int kTaps = 18;
         static constexpr int kVox = 10;
-        static constexpr double kMakeup = 1.4;
+        static constexpr double kMakeup = 1.4, kLateral = 1.7;
 
         // ---- moods and environments -------------------------------------------------
         struct MoodP { double tight, pitch, tone, gain, tempo, voice, gear, chant, ragged, fight; };
@@ -677,6 +702,8 @@ namespace lgn
         {
             // traits
             double rJx = 0, rJy = 0, rTime = 0, rTone = 0, rLvl = 0, rSize = 0, rBodyF = 0, rBodyG = 0, rSkA = 0, rSkR = 0;
+            double idPitch = 0, idBright = 12000, idGain = 1;   // this soldier's own pitch, brightness and level
+            std::array<std::array<int, 2>, kBanks> fav {};      // and the two sounds of each bank it uses most
             // place
             double x = 0, y = 10, tx = 0, ty = 10, az = 0, r = 10, rPrev = -1, dop = 1;
             double keyFb = 0, keyLr = 0, keyRip = 0;
@@ -771,6 +798,13 @@ namespace lgn
             for (int k = 0; k < kBankCount[bank]; ++k)
                 if (slotValid (kBankFirst[bank] + k)) valid[n++] = kBankFirst[bank] + k;
             if (n == 0) return -1;
+            // a soldier mostly uses its own two sounds of a bank (the same boots every step); now and then another
+            if (n > 1 && bank != bDrums && e.rng.uni() < 0.65)
+            {
+                const int f = valid[e.fav[(size_t) bank][(size_t) e.rng.below (2)] % n];
+                lastPick2[(size_t) bank] = lastPick[(size_t) bank]; lastPick[(size_t) bank] = f;
+                return f;
+            }
             // never one of the last two sounds of the bank when it has more than two (so a bank of five does not cycle through the same few)
             int s = valid[e.rng.below (n)];
             for (int tries = 0; tries < 6 && n > 2 && (s == lastPick[(size_t) bank] || s == lastPick2[(size_t) bank]); ++tries) s = valid[e.rng.below (n)];
@@ -813,9 +847,17 @@ namespace lgn
                 vy.keep *= 1.0 - 0.4 * vv * e.rng.uni();
                 vy.release = std::max (vy.release, 0.006 + 0.09 * vv * e.rng.uni());
             }
+            // and who is playing it
+            if (bank != bDrums)
+            {
+                vy.pitchSt += e.idPitch * (bank == bHorns ? 0.4 : 1.0);
+                vy.brightHz = vy.brightHz > 0.0 ? std::min (vy.brightHz, e.idBright) : (e.idBright < 14000.0 ? e.idBright : 0.0);
+                vy.gain *= e.idGain;
+            }
             rate *= std::pow (2.0, vy.pitchSt / 12.0);
-            const double len = meta (slot, 0);
-            const double skip = vy.skip * len;
+            const double head = prep.headOf (slot);
+            const double len = head + prep.lenOf (slot, (float) (meta (slot, 0) - head));
+            const double skip = head + vy.skip * (len - head);
             double playLen = std::min (len - skip, maxLenS * sr * rate);
             playLen = std::max (playLen * vy.keep, std::min (len - skip, 0.02 * sr * rate));
             best->on = true;
@@ -826,12 +868,17 @@ namespace lgn
             best->end = best->pos + playLen;
             best->fade = std::min (playLen * 0.5, std::max (fadeS, vy.release) * sr * rate);
             best->fadeIn = std::max (1.0, vy.attack * sr * rate);
-            best->gain = gain * vy.gain / std::max ((double) meta (slot, 1), 0.05);
+            best->gain = gain * vy.gain * prep.gainOf (slot) / std::max ((double) meta (slot, 1), 0.05);
             best->tl.s = best->hp.s = 0.0;
             best->tl.c = vy.brightHz > 0.0 ? sk::lpCoef (vy.brightHz, sr) : 0.0;
             best->hp.c = vy.thinHz > 0.0 ? sk::lpCoef (vy.thinHz, sr) : 0.0;
             best->wobSt = vy.wobSt; best->wobInc = vy.wobHz / sr; best->wobPh = vy.wobPh;
             best->wait = (int) ((std::min (1.6, e.r / 343.0) + delayS + e.rng.uni() * 0.014 * (0.3 + varAmt)) * sr);
+            // for the map: this sound, where it is, how loud
+            {
+                auto& r = evRing[(size_t) evPos]; evPos = (evPos + 1) % NEV;
+                r.x = (float) e.x; r.y = (float) e.y; r.t = simT; r.lvl = (float) std::min (1.0, gain * vy.gain); r.bank = bank;
+            }
         }
 
         double pitchRate (Entity& e, double extraSemi = 0.0) const
@@ -1254,12 +1301,41 @@ namespace lgn
         }
 
         // Control rate: the scene, positions, distances, gait, pans.
+        // The story: how strongly the army plays swells and ebbs slowly; how well it keeps step drifts (now a column in step,
+        // now a straggling crowd); and now and then, on the march, everyone stops for a moment and starts again together.
+        void storyControl (double dt)
+        {
+            const bool calm = sceneNow == sMarch || sceneNow == sAlert;
+            storyTimer -= dt;
+            if (storyTimer <= 0.0) { storyTimer = 9.0 + 16.0 * gRng.uni(); storyET = 0.72 + 0.5 * gRng.uni(); }
+            storyE += (storyET - storyE) * std::min (1.0, dt / 5.0);
+            cohereTimer -= dt;
+            if (cohereTimer <= 0.0) { cohereTimer = 10.0 + 22.0 * gRng.uni(); cohereT = 0.5 + 1.2 * gRng.uni(); }
+            double cT = cohereT;
+            if (restart > 0.0) { cT = 0.3; restart -= dt; }
+            cohere += (cT - cohere) * std::min (1.0, dt / (restart > 0.0 ? 0.6 : 4.0));
+            if (lullLeft > 0.0)
+            {
+                lullLeft -= dt;
+                if (lullLeft <= 0.0) { restart = 5.0; excite = 1.0; }   // and off they go, together
+            }
+            else
+            {
+                lullTimer -= dt;
+                if (lullTimer <= 0.0) { lullTimer = 28.0 + 45.0 * gRng.uni(); if (calm && nActive > 3) lullLeft = 1.6 + 2.6 * gRng.uni(); }
+            }
+            lullG += ((lullLeft > 0.0 ? 1.0 : 0.0) - lullG) * std::min (1.0, dt / (lullLeft > 0.0 ? 0.35 : 0.5));
+        }
+
         void control()
         {
             const double dt = kCtl / sr;
             excite *= std::exp (-dt * 8.0);
             foeExcite *= std::exp (-dt * 8.0);
             cryPulse *= std::exp (-dt * 3.0);
+            simT += dt;
+            if (++prepTick >= 6) { prepTick = 0; prep.step (mAudio, mMeta, kBankFirst, kBankCount, kBanks); }   // the sounds you gave: DC, clicks, silence, loudness
+            storyControl (dt);
 
             // the scene: the campaign's leg (a Scene chosen by hand holds until the next leg), or the Scene
             int target = sceneP, legMood = -1;
@@ -1367,8 +1443,8 @@ namespace lgn
             bool foeGlobalStep = false;
             if (fLastGlobal < 0) fLastGlobal = fStep;
             else if (fStep > fLastGlobal) { fLastGlobal = fStep; foeGlobalStep = true; }
-            const double phSpread = sk::clampd (1.0 - mo.tight + ragged * 0.6, 0.015, 1.0);
-            const double fPhSpread = sk::clampd (1.0 - foMo.tight + ragged * 0.6, 0.015, 1.0);
+            const double phSpread = sk::clampd ((1.0 - mo.tight + ragged * 0.6) * cohere, 0.015, 1.0);
+            const double fPhSpread = sk::clampd ((1.0 - foMo.tight + ragged * 0.6) * cohere, 0.015, 1.0);
             const double baseFight = sk::clampd (fightP * mo.fight, 0.0, 1.0);
             const double fightEff = std::max (baseFight, contact * 0.9);
 
@@ -1396,7 +1472,7 @@ namespace lgn
 
             const double s1 = std::min (spread, 1.0), s2 = sk::clampd (spread - 1.0, 0.0, 1.0);
             const double pointAmt = std::cos (s2 * sk::pi * 0.5), diffAmt = std::sin (s2 * sk::pi * 0.5);
-            const double spill = s1 * 0.9;
+            const double spill = s1 * 0.55;   // (less smearing into the neighbouring speakers: a soldier stays where it is)
 
             const bool chargeEdge = chargeOn && ! lastCharge;
             const bool fightHigh = fightEff > 0.5;
@@ -1463,7 +1539,7 @@ namespace lgn
                 if (snap) { e.x = X; e.y = Y; }
                 else { e.x += (X - e.x) * kMove; e.y += (Y - e.y) * kMove; }
                 e.r = sk::clampd (std::hypot (e.x, e.y), 0.3, 400.0);
-                e.az = std::atan2 (e.x, e.y);
+                e.az = std::atan2 (e.x * kLateral, e.y);   // (the army is heard wider than it stands: a clear left and right)
                 const double rear = bin ? 0.0 : std::max (0.0, -std::cos (e.az));   // behind you: duller and a little quieter (the head and ears shade it)
 
                 // true doppler: how fast this body is closing on you or leaving
@@ -1481,7 +1557,7 @@ namespace lgn
                 e.gust += (e.gustT - e.gust) * (dt / 0.6);
                 const double farW = sk::clampd (e.r / 30.0, 0.2, 1.0) * wind;
                 const double dg = 8.0 / std::max (e.r, 1.0);
-                e.lvlT = dg * sk::dbToLin (ragged * 4.0 * e.rLvl) * (1.0 + 0.45 * farW * e.gust) * edge * (1.0 - 0.15 * rear);
+                e.lvlT = dg * sk::dbToLin (ragged * 4.0 * e.rLvl) * (1.0 + 0.45 * farW * e.gust) * edge * (1.0 - 0.15 * rear) * (0.82 + 0.30 * storyE) * (1.0 - 0.72 * lullG);
                 e.gTgt = active ? (e.foe ? foeVis : 1.0) : 0.0;
                 if (snap) e.lvl = e.lvlT;
 
@@ -1552,13 +1628,13 @@ namespace lgn
         void makePoint (sk::Pan& p, double az, double w, double s1, double amount, bool bin) const
         {
             sk::Pan a, b, c;
-            const double sp = std::sin (az) * width;
+            const double sp = sk::clampd (std::sin (az) * width * 1.4, -1.0, 1.0);
             spatial.placePan (a, az, 0.0, sp);
             for (int i = 0; i < sk::MaxV; ++i) p.g[i] = a.g[i];
             if (s1 > 0.001 && w > 0.001)
             {
-                spatial.placePan (b, az - w, 0.0, std::sin (az - w) * width);
-                spatial.placePan (c, az + w, 0.0, std::sin (az + w) * width);
+                spatial.placePan (b, az - w, 0.0, sk::clampd (std::sin (az - w) * width * 1.4, -1.0, 1.0));
+                spatial.placePan (c, az + w, 0.0, sk::clampd (std::sin (az + w) * width * 1.4, -1.0, 1.0));
                 if (bin) for (int i = 0; i < sk::MaxV; ++i) p.g[i] = b.g[i] + c.g[i];   // binaural: the object is the centre
                 else for (int i = 0; i < sk::MaxV; ++i) p.g[i] += 0.7 * s1 * (b.g[i] + c.g[i]);
             }
@@ -1592,6 +1668,13 @@ namespace lgn
         std::array<float, kNumParams> last {};
         std::vector<float> mAudio, mMeta;
         std::array<int, kBanks> lastPick {}, lastPick2 {};
+        sk::SlotPrep prep;
+        int prepTick = 0, evPos = 0;
+        double simT = 0.0;
+        struct EvRec { float x = 0, y = 0, lvl = 0; double t = -99.0; int bank = -1; };
+        std::array<EvRec, NEV> evRing {};
+        // the story: a slow swell and ebb of how strongly the army plays, how well it keeps step, and now and then a moment when everyone stops
+        double storyE = 1.0, storyET = 1.0, storyTimer = 8.0, cohere = 1.0, cohereT = 1.0, cohereTimer = 14.0, lullG = 0.0, lullTimer = 30.0, lullLeft = 0.0, restart = 0.0;
         double varAmt = 0.5, pitchMul = 1.0;
         std::array<double, kBanks> seqPh {};
 

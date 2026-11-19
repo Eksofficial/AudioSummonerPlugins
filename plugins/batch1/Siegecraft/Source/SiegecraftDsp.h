@@ -29,6 +29,7 @@
 #include "SkSpatial.h"
 #include "SkVary.h"
 #include "SkForge.h"
+#include "SkSlotPrep.h"
 #include "SiegecraftParams.h"
 #include <array>
 
@@ -48,6 +49,7 @@ namespace sgc
             std::array<FlashView, NFLASH> flash {};
             std::array<float, SLOTS> slotLen {}, slotPeak {};
             std::array<unsigned char, SLOTS> slotFlag {};   // 0 empty, 1 loaded, 2 built from your input
+            std::array<unsigned char, SLOTS> slotWarn {};   // SlotPrep: 1 clipped, 2 DC offset, 4 very quiet, 8 silent head trimmed
             bool fromInput = false;
             float inputDb = -90.0f;
             float surge = 0, intensityNow = 0;
@@ -73,6 +75,7 @@ namespace sgc
             revHp.c = sk::lpCoef (120.0, sr);
             echoRing.init ((int) (0.8 * sr)); echoLp1.c = echoLp2.c = sk::lpCoef (1250.0, sr);
             forge.prepare (sr, cap);
+            prep.prepare (SLOTS, cap, sr);
             {
                 using F = sk::Forge;
                 const int H = F::kHit, V = F::kVoice, T = F::kTexture;
@@ -136,6 +139,7 @@ namespace sgc
             }
             for (auto& e : ev) e.on = false;
             forge.abort();
+            prep.reset();
         }
 
         //======================================================================
@@ -269,6 +273,7 @@ namespace sgc
                 vw.slotPeak[(size_t) s] = meta (s, 1);
                 vw.slotFlag[(size_t) s] = meta (s, 0) > 64.0f ? (unsigned char) std::lround (std::min (2.0f, std::max (0.0f, meta (s, 2)))) : 0;
             }
+            for (int s = 0; s < SLOTS; ++s) vw.slotWarn[(size_t) s] = prep.get (s).warn;
             vw.surge = (float) surge;
             vw.intensityNow = (float) iNow;
             for (int u = 0; u < kUnits; ++u) vw.pulse[(size_t) u] = (float) pulse[(size_t) u];
@@ -335,6 +340,7 @@ namespace sgc
         void control()
         {
             const double dt = kCtl / sr;
+            if (++prepTick >= 6) { prepTick = 0; prep.step (mAudio, mMeta, kBankFirst, kBankCount, kBanks); }   // the sounds you gave: DC, clicks, silence, loudness
             surge = surgeDrift.process (rng, kCtl);
             battleArc (dt);
             const double sw = waves ? 0.5 * surgeAmt : surgeAmt;   // in Waves the arc does most of the rising and falling
@@ -624,8 +630,9 @@ namespace sgc
             if (v != nullptr) rate *= std::pow (2.0, v->pitchSt / 12.0);
             e.slot = slot;
             e.pos = (double) slot * cap;
-            const double len = meta (slot, 0);
-            const double skip = v != nullptr ? v->skip * len : 0.0;
+            const double head = prep.headOf (slot);
+            const double len = head + prep.lenOf (slot, (float) (meta (slot, 0) - head));   // (the real sound: its silent head and tail left out)
+            const double skip = head + (v != nullptr ? v->skip * (len - head) : 0.0);
             e.pos += skip;
             double playLen = std::min (len - skip, maxLenS * sr * rate);
             if (v != nullptr) playLen = std::max (playLen * v->keep, std::min (len - skip, 0.02 * sr * rate));
@@ -634,7 +641,7 @@ namespace sgc
             e.fade = std::min (playLen * (v != nullptr ? 0.5 : 0.3), (v != nullptr ? v->release : 0.012) * sr * rate);
             e.fadeIn = std::max (1.0, (v != nullptr ? v->attack : 0.0008) * sr * rate);
             e.rate = e.baseRate = rate;
-            e.gain = (v != nullptr ? v->gain : 1.0) / std::max ((double) meta (slot, 1), 0.05);   // (distance is applied as it plays, so a moving sound gets louder and quieter)
+            e.gain = (v != nullptr ? v->gain : 1.0) * prep.gainOf (slot) / std::max ((double) meta (slot, 1), 0.05);   // (distance is applied as it plays, so a moving sound gets louder and quieter)
             e.hp.s = 0.0; e.hp.c = v != nullptr && v->thinHz > 0.0 ? sk::lpCoef (v->thinHz, sr) : 0.0;
             e.tl.s = 0.0; e.tl.c = v != nullptr && v->brightHz > 0.0 ? sk::lpCoef (v->brightHz, sr) : 0.0;
             e.wobSt = v != nullptr ? v->wobSt : 0.0;
@@ -1049,6 +1056,8 @@ namespace sgc
         sk::Limiter limiter;
         sk::Drift surgeDrift;
         sk::Lp1 revHp, echoLp1, echoLp2;
+        sk::SlotPrep prep;
+        int prepTick = 0;
         sk::Ring echoRing;
         double echoAmt = 0.5;
         std::array<sk::Occluder, sk::MaxV> occ;
