@@ -2,7 +2,7 @@
 
 *An ambience bed from any sound*
 
-**12** presets · **28** controls · **0.4.0** current version · **Key** one-time, works offline
+**27** presets · **29** controls · **0.8.2** current version · **Key** one-time, works offline
 
 ## What it is
 
@@ -18,12 +18,13 @@ An ambience bed from any sound: a soft drone, a 5 s looper, a filter and resonat
 
 1. Put it on a track with sound.
 2. Try the preset Dream Sequence.
-3. Open the gear for more settings.
+3. Turn Drone Follow up to let the drone breathe with your sound.
+4. Open the gear for the last few settings.
 
 ## Good to know
 
 - Licence key: paste it with the button in the window (starts with AS-); it works offline.
-- Version 0.4.0.
+- Version 0.8.2.
 
 ## More
 

@@ -2,11 +2,11 @@
 
 *A battle you walk through, built from your own sounds: shield walls, arrows, cavalry and siege fire around you.*
 
-**9** banks of your sounds · **4** regiments on the map · **32** presets · **Licence key** unlicensed copies mute 5 s in 50
+**8** banks of your sounds · **4** regiments on the map · **32** presets · **Licence key** unlicensed copies mute 5 s in 50
 
 ## What it is
 
-Siegecraft builds a battle that never repeats from your own sounds and lets you walk through it. Four regiments, drums, horns and a roaring crowd act on their own around you.
+Siegecraft builds a battle that never repeats from your own sounds and lets you walk through it. Four regiments, drums, horns and a roaring ambience act on their own around you. It is a tool for foley and ambience: it makes no voices.
 
 
 ## Install
@@ -18,7 +18,7 @@ Siegecraft builds a battle that never repeats from your own sounds and lets you 
 ## First minute
 
 1. Choose the preset The Battle Unfolds.
-2. Press YOUR SOUNDS... and drop sound files on the Steel, Voices and Crowd rows.
+2. Press YOUR SOUNDS... and drop sound files on the Steel, Drums and Ambience rows, or press FOLDER... and pick a folder of your own sounds.
 3. Press play and raise Fury.
 4. Drag a regiment on the map, or set Walk Time to walk the route.
 5. Press the expand button in the map's corner for the full map.

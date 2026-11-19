@@ -1,10 +1,10 @@
 {
  "name": "Legion",
- "tagline": "An army on the march, and you in the middle of it: footsteps, gear, voices and drums from your own sounds, placed all around you.",
+ "tagline": "An army on the march, and you in the middle of it: footsteps, gear, drums and horns from your own sounds, placed all around you.",
  "stats": [
   [
-   "28",
-   "sound slots in 8 banks"
+   "26",
+   "sound slots in 7 banks"
   ],
   [
    "10",
@@ -28,8 +28,8 @@
   {
    "title": "What it is",
    "paras": [
-    "Legion simulates a body of soldiers marching around you. You choose how many, how fast they step, what mood they are in, where they stand and where you stand among them. Every soldier plays a slightly different footstep, rattle, shout or drum beat, heard after its real time of flight and bent by doppler as it moves.",
-    "**Legion makes no sounds of its own.** With **Build From Input** on (the default) it builds its sounds from whatever plays into the track: hits, voices and textures are bent into footsteps, mail, steel, drums, voices, horns and camp noises. Or you load your own recordings into its banks with the **SOUNDS** button. Sounds you load always come first. A bank with nothing in it, and no input to build from, is silent.",
+    "Legion simulates a body of soldiers marching around you. You choose how many, how fast they step, what mood they are in, where they stand and where you stand among them. Every soldier plays a slightly different footstep, rattle, clash or drum beat, heard after its real time of flight and bent by doppler as it moves.",
+    "**Legion makes no sounds of its own, and it has no voices: it is a tool for foley and ambience.** With **Build From Input** on (the default) it builds its sounds from whatever plays into the track: hits and textures are bent into footsteps, mail, steel, drums, horns and camp noises. Or you load your own recordings into its banks with the **SOUNDS** button, or press **FOLDER...** and point the banks at a folder of your own sounds: Legion sorts them by their names and by how they sound. Sounds you load always come first. A bank with nothing in it, and no input to build from, is silent.",
     "It can also tell a story: a foe ambushes, attacks, falls back or chases you, and a Campaign can plan marches, camps and fights by itself."
    ]
   },
@@ -38,10 +38,10 @@
    "steps": [
     "Windows: copy **Legion.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
     "Put Legion on a stereo track as an insert. Mono, stereo, 5.1 and 7.1 inputs are accepted; the output may be stereo, 5.1 or 7.1.",
-    "While nothing is loaded the window opens the **SOUNDS** popup. Drop a few recordings on the Footsteps, Gear and Voices rows, then click away to close it.",
+    "While nothing is loaded the window opens the **SOUNDS** popup. Drop a few recordings on the Footsteps, Gear and Fighting rows, or press **FOLDER...** and pick a folder of your own sounds, then click away to close it.",
     "Press play. With sounds loaded the army marches by itself, even on a silent track. Raise **Soldiers** for a bigger band, change **Speed**, and pick a **Mood** and an **Environment**.",
-    "Or leave **Build From Input** on and play hits, voices and noises into the track. The footer's INPUT shows the level and how many slots are built.",
-    "Pick a **Scene** under the field, or turn on a Campaign in the gear popup."
+    "Or leave **Build From Input** on and play hits and noises into the track. The footer's INPUT shows the level and how many slots are built.",
+    "Pick a **Scene** under the field, or press **CAMPAIGN** (on the right of the plate) to open the second row of cards and turn on a Campaign."
    ]
   },
   {
@@ -63,7 +63,7 @@
   {
    "title": "The window and the plate",
    "paras": [
-    "The top bar holds undo and redo, **Bypass**, **?** help, and the preset name with arrows. The plate has the **Formation** and **Mood** lists on the left, the field in the middle (seen from above, army marching up, you standing low at YOU) with the **Scene** pills under it, and the **Environment** list and buttons on the right. Under it are six cards whose pictures follow their settings.",
+    "The top bar holds undo and redo, **Bypass**, **?** help, and the preset name with arrows. The plate has the **Formation** and **Mood** lists on the left, the field in the middle (seen from above, army marching up, you standing low at YOU) with the **Scene** pills under it, and the **Environment** list and buttons on the right. Under it is a row of six cards whose pictures follow their settings. The **ARMY** and **CAMPAIGN** buttons switch that row between two pages: ARMY (The Host, The March, The Ranks, The Foe, The Din, The Seal) and CAMPAIGN (The Walk, The Surge, The Campaign, Foe and Banners, The Air, The Listening). There is no gear popup.",
     "On the field, drag a banner to aim it, drag the foe's banner to place the foe, and drag the field for distance and wheel; double-click resets. The **expand** button in the field's top right corner blows the map up to fill the window with all its labels (distances, the foe's size and state, the campaign strip); press it again to shrink it. The footer shows the current SCENE, MOOD, FOE and INPUT, the output format, and the FOLD-DOWN reading."
    ],
    "table": {
@@ -81,7 +81,7 @@
      [
       "Mood",
       "7 (Grim)",
-      "Calm, Weary, Grim, Eager, Fierce, Triumphant (chants together), Panicked."
+      "Calm, Weary, Grim, Eager, Fierce, Triumphant, Panicked."
      ],
      [
       "Scene pills",
@@ -99,15 +99,15 @@
       "The sound banks; roll a new army (and another campaign)."
      ],
      [
-      "LISTEN FOLDED / gear",
+      "ARMY / CAMPAIGN",
       "buttons",
-      "Hear the surround mix folded to stereo; open the extras."
+      "Switch the six cards under the plate between the army page and the campaign page (the extras that used to be in the gear)."
      ]
     ]
    }
   },
   {
-   "title": "The six cards",
+   "title": "The ARMY cards",
    "table": {
     "cols": [
      "Control",
@@ -143,7 +143,7 @@
      [
       "Fighting",
       "0–100 % (0)",
-      "March or melee. More fighting means fewer steps and more clashes, cries and gear."
+      "March or melee. More fighting means fewer steps and more clashes and gear."
      ],
      [
       "Wheel, Move Time",
@@ -186,9 +186,9 @@
       "How much gear rattles with each step and blow, from your Gear sounds."
      ],
      [
-      "Voices, War Drums",
-      "0–100 % (40, 0)",
-      "Shouts, grunts, calls and chants (Voices sounds); drummers marching with the army (Drums sounds)."
+      "War Drums, War Horns",
+      "0–100 % (0, 0)",
+      "Drummers marching with the army (Drums sounds); horn calls at the charge, at the start of fighting and now and then on the march (Horns sounds)."
      ],
      [
       "Level, Ceiling (Seal)",
@@ -204,10 +204,10 @@
    }
   },
   {
-   "title": "The gear popup and your sounds",
+   "title": "The CAMPAIGN page and your sounds",
    "paras": [
-    "The gear opens a panel in three columns (The Walk, Charge, Campaign, Foe, Banners, Air, Listening). All automatable.",
-    "28 slots of up to 3 seconds in eight banks: Footsteps 5, Gear 3, Fighting 4, Voices 4, Drums 2, Horns 2, Camp 4, Beds 4 (loops: fire, talk, beasts, air). Click an empty tile or drop files on a row or tile; click a loaded tile to replace or clear it. Build From Input fills empty slots from your track and keeps renewing them; loaded sounds are never touched. Off: only loaded sounds play."
+    "The **CAMPAIGN** button shows a second row of six cards (The Walk, The Surge, The Campaign, Foe and Banners, The Air, The Listening). It holds the controls below. All automatable.",
+    "26 slots of up to 3 seconds in seven banks: Footsteps 5, Gear 4, Fighting 4, Drums 2, Horns 2, Camp 5, Beds 4 (loops: fire, murmur, beasts, air). Click an empty tile or drop files on a row or tile; click a loaded tile to replace or clear it. Build From Input fills empty slots from your track and keeps renewing them; loaded sounds are never touched. Off: only loaded sounds play."
    ],
    "table": {
     "cols": [
@@ -257,19 +257,14 @@
       "Host Timeline follows the song position, so bounces match; Free Run starts with the plugin. Travel moves the march to new places. Change Time: how long a scene change takes."
      ],
      [
-      "Foe Mood, Foe Voice",
+      "Foe Mood, Foe Pitch",
       "7 choices (Fierce), -6–6 st (-1)",
-      "How the foe steps, shouts and chants; the foe plays your sounds transposed by Foe Voice and a little harsher."
+      "How the foe steps and clashes; the foe plays your sounds transposed by Foe Pitch and a little harsher, so you can tell the two sides apart."
      ],
      [
       "Banner I, II, III",
       "-180–180 deg (0, -90, 90)",
       "Where each banner stands around you. II and III count when Banners is 2 or 3."
-     ],
-     [
-      "War Horns",
-      "0–100 % (0)",
-      "Horn calls at the charge, at the start of fighting, now and then on the march."
      ],
      [
       "Camp Sounds, Camp Beds",
@@ -290,6 +285,11 @@
       "Headphones (Binaural), Lock Randomness",
       "off / on",
       "Headphones: stereo output only. Lock Randomness: every playback from the same point is the same army."
+     ],
+     [
+      "FOLDER... / RESHUFFLE",
+      "buttons",
+      "On the SOUNDS page: fill the banks from a folder of your own sounds (or drop a folder on the sounds bar). Legion reads the audio files under it (up to 1500), looks at the file and folder names and at how each sound behaves, and gives each bank the files that fit best. RESHUFFLE picks other files that fit nearly as well. Sounds you loaded by hand are never replaced. The sorting is a first version: check what it filled."
      ]
     ]
    },
@@ -302,7 +302,8 @@
    ],
    "bullets": [
     "For a huge host, raise Soldiers, Spread and Distance (try Desert Host). For one giant, Soldiers 3 and Weight down.",
-    "For a story, set a Campaign and a Length to match your cue, with the Clock on Host Timeline."
+    "For a story, set a Campaign and a Length to match your cue, with the Clock on Host Timeline.",
+    "Every play of a sound varies a lot (pitch, level, filtering, timing), and a bank never plays either of its last two sounds again, so even a few recordings do not repeat."
    ]
   },
   {
@@ -310,7 +311,8 @@
    "bullets": [
     "**Latency:** about 1.5 ms (limiter look-ahead). **Tail:** 8 seconds, reported to the host.",
     "**Channels:** mono, stereo, 5.1 or 7.1 in; stereo, 5.1 or 7.1 out (stereo can be binaural).",
-    "**Automation, saving, licence:** every control is automatable; settings and sounds are saved with the project. Legion is free: no key needed. Turn on Lock Randomness before you bounce."
+    "**Automation, saving, licence:** every control is automatable; settings and sounds are saved with the project. Legion is free: no key needed. Turn on Lock Randomness before you bounce.",
+    "**Every soldier is someone** (3.2): each soldier has its own pitch, brightness and level, and two favourite sounds in each bank that it plays most of the time (the same boots every step). The army's strength swells and ebbs over ten to twenty-five seconds, how well it keeps step drifts, and now and then everyone stops for a moment and sets off again together. The army is heard wider than it stands. On the map, every play flashes where it comes from, in the look of its kind (a ripple for a step, a glint for gear, a spark for a clash, a ring for a drum, arcs for a horn), and the status line says HALT while the army stands."
    ]
   }
  ],
@@ -322,7 +324,7 @@
    "Insert it on a stereo track (5.1 and 7.1 outputs work too)."
   ],
   "quickstart": [
-   "Press SOUNDS and drop sound files on the Footsteps, Gear and Voices rows.",
+   "Press SOUNDS and drop sound files on the Footsteps, Gear and Fighting rows, or press FOLDER... and pick a folder of your own sounds.",
    "Press play and raise Soldiers.",
    "Pick a Mood, a Formation and an Environment.",
    "Try a Scene (Alert, Battle, Camp) or the Forest Patrol preset."
