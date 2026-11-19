@@ -771,8 +771,11 @@ namespace lgn
             for (int k = 0; k < kBankCount[bank]; ++k)
                 if (slotValid (kBankFirst[bank] + k)) valid[n++] = kBankFirst[bank] + k;
             if (n == 0) return -1;
+            // never one of the last two sounds of the bank when it has more than two (so a bank of five does not cycle through the same few)
             int s = valid[e.rng.below (n)];
+            for (int tries = 0; tries < 6 && n > 2 && (s == lastPick[(size_t) bank] || s == lastPick2[(size_t) bank]); ++tries) s = valid[e.rng.below (n)];
             if (n > 1 && s == lastPick[(size_t) bank]) s = valid[(int) ((std::find (valid, valid + n, s) - valid) + 1) % n];
+            lastPick2[(size_t) bank] = lastPick[(size_t) bank];
             lastPick[(size_t) bank] = s;
             return s;
         }
@@ -795,10 +798,21 @@ namespace lgn
                 if (! v.on) { best = &v; break; }
                 if (v.pos - v.start > best->pos - best->start) best = &v;
             }
-            static constexpr double spreadSt[kBanks] = { 1.2, 1.5, 2.5, 1.0, 0.8, 1.0, 0.0 };
+            static constexpr double spreadSt[kBanks] = { 2.2, 2.6, 3.6, 1.8, 1.4, 2.0, 0.0 };   // (wider than the kit's usual: an army should not repeat itself)
             const int bank = bankOfSlot (slot);
-            const auto vy = sk::Vary::roll (e.rng, bank == bHorns ? sk::Vary::Sustain : sk::Vary::Strike, varAmt,
+            auto vy = sk::Vary::roll (e.rng, bank == bHorns ? sk::Vary::Sustain : sk::Vary::Strike, varAmt,
                                             spreadSt[bank] * pitchMul, sk::Vary::nextSeq (seqPh[(size_t) bank]));
+            // Legion rolls more on top of the kit's roll: a further pitch, level, tone, start and length, so no two plays alike
+            {
+                const double vv = 0.25 + 0.75 * varAmt;
+                vy.pitchSt += e.rng.bip() * (0.35 + 1.5 * vv) * (spreadSt[bank] > 0.0 ? 1.0 : 0.0);
+                vy.gain *= sk::dbToLin (e.rng.bip() * 6.0 * vv);
+                if (e.rng.uni() < 0.25 + 0.6 * vv) { const double b = 2200.0 + 14000.0 * std::pow (e.rng.uni(), 0.7); vy.brightHz = vy.brightHz > 0.0 ? std::min (vy.brightHz, b) : b; }
+                if (e.rng.uni() < 0.15 + 0.45 * vv) vy.thinHz = std::max (vy.thinHz, 70.0 + 520.0 * e.rng.uni());
+                vy.skip = std::min (0.5, vy.skip + 0.10 * vv * e.rng.uni());
+                vy.keep *= 1.0 - 0.4 * vv * e.rng.uni();
+                vy.release = std::max (vy.release, 0.006 + 0.09 * vv * e.rng.uni());
+            }
             rate *= std::pow (2.0, vy.pitchSt / 12.0);
             const double len = meta (slot, 0);
             const double skip = vy.skip * len;
@@ -817,7 +831,7 @@ namespace lgn
             best->tl.c = vy.brightHz > 0.0 ? sk::lpCoef (vy.brightHz, sr) : 0.0;
             best->hp.c = vy.thinHz > 0.0 ? sk::lpCoef (vy.thinHz, sr) : 0.0;
             best->wobSt = vy.wobSt; best->wobInc = vy.wobHz / sr; best->wobPh = vy.wobPh;
-            best->wait = (int) ((std::min (1.6, e.r / 343.0) + delayS) * sr);
+            best->wait = (int) ((std::min (1.6, e.r / 343.0) + delayS + e.rng.uni() * 0.014 * (0.3 + varAmt)) * sr);
         }
 
         double pitchRate (Entity& e, double extraSemi = 0.0) const
@@ -1577,7 +1591,7 @@ namespace lgn
         bool traitsMade = false, dirty = true, snapAll = true, snapPans = true;
         std::array<float, kNumParams> last {};
         std::vector<float> mAudio, mMeta;
-        std::array<int, kBanks> lastPick {};
+        std::array<int, kBanks> lastPick {}, lastPick2 {};
         double varAmt = 0.5, pitchMul = 1.0;
         std::array<double, kBanks> seqPh {};
 

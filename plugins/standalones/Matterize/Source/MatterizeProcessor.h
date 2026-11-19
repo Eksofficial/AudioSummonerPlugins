@@ -2,6 +2,7 @@
 #include "SummonerKit/SkLicense.h"
 
 #include "SummonerKit/SkExtras.h"
+#include "SummonerKit/SkLinkHost.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include <array>
@@ -20,7 +21,9 @@ public:
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
-    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { processInner (b, m); gate.apply (b, getSampleRate()); }
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { processLinked (b, m); gate.apply (b, getSampleRate()); }
+    void processLinked (juce::AudioBuffer<float>&, juce::MidiBuffer&);   // the Summoner Link around processInner
+    void updateTrackProperties (const TrackProperties& props) override { if (link != nullptr) link->setTrack (props); }
     void processInner (juce::AudioBuffer<float>&, juce::MidiBuffer&);
     sk::lic::Gate gate { sk::lic::matterize };   // offline licence key; unlicensed copies go silent 5 s in every 50
 
@@ -116,6 +119,13 @@ private:
     std::array<float, ringSize> inRing {}, outRing {};
     std::atomic<int> ringPos { 0 };
     std::array<std::atomic<float>, 4> bandGain {};
+
+    // Summoner Link (Puppeteer can modulate any of the 25 parameters; host values are never changed)
+    static const sk::ParamInfo* linkParams();
+    std::unique_ptr<sk::link::LinkSide> link;   // made in the constructor, after apvts
+    bool linkActive = false;
+    int linkPos = 0;
+    float linkLvlIn = 0.0f, linkLvlOut = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MatterizeAudioProcessor)
 };

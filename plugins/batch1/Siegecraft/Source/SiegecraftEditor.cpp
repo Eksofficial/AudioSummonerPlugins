@@ -928,6 +928,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
       typed (p), map (p)
 {
     setMap (map);
+    setTightRows();   // the FIELD card now holds six rows
     map.onSounds = [this] { openSounds(); };
 
     // ---- the plate (860 x 212): Battle Flow on the left, Route on the right, the sounds button and the gear (plate coordinates)
@@ -986,6 +987,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
 
     wideCard (0, "THE FIELD", "distance and variety", art (4));
     row (0, pHaze, "Distance Haze");
+    row (0, pEcho, "Distant Echo");
     row (0, pReverb, "Reverb");
     row (0, pDecay, "Decay");
     row (0, pPitchSpread, "Pitch Spread");

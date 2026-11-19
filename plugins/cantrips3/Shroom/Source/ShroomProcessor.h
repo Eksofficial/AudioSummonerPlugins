@@ -9,6 +9,7 @@ struct ShroomTraits
     using View = shr::Dsp::View;
     static constexpr int kNumParams = shr::kNumParams;
     static constexpr bool hasMemory = false;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = shr::pCeiling;
     static const sk::ParamInfo* params() { return shr::kParams; }
     static const std::vector<sk::Preset>& presets() { return shr::presets(); }

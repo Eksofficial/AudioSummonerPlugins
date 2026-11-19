@@ -9,6 +9,7 @@ struct HarbingerTraits
     using View = hrb::Dsp::View;
     static constexpr int kNumParams = hrb::kNumParams;
     static constexpr bool hasMemory = true;   // your own sound is saved with the session
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = hrb::pCeiling;
     static constexpr int kKeepFirst = hrb::pMixFirst, kKeepLast = hrb::pMixKeepLast;   // presets leave Mute and Solo alone (Level goes back to 0 dB)
     static const sk::ParamInfo* params() { return hrb::kParams; }

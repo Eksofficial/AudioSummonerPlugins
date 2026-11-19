@@ -18,7 +18,7 @@ namespace sgc
         pPitchSpread, pVariation,
         pReverb, pDecay, pLevel, pDry, pCeiling,
         pFromInput,
-        pHaze,
+        pHaze, pEcho,
         kNumParams
     };
 
@@ -83,11 +83,12 @@ namespace sgc
         sk::cont ("variation",   "Variation",        0.0f, 100.0f, 1.0f,  60.0f, 0, "%"),
         sk::cont ("reverb",      "Reverb",           0.0f, 100.0f, 1.0f,  25.0f, 0, "%"),
         sk::cont ("decay",       "Reverb Decay",     0.3f,   6.0f, 0.1f,   2.2f, 1, "s", 1.6f),
-        sk::cont ("level",       "Battle Level",   -24.0f,  12.0f, 0.1f,   0.0f, 1, "dB"),
+        sk::cont ("level",       "Battle Level",   -24.0f,  12.0f, 0.1f,   4.0f, 1, "dB"),
         sk::cont ("dry",         "Dry",              0.0f, 100.0f, 1.0f,   0.0f, 0, "%"),
         sk::cont ("ceiling",     "Ceiling",        -12.0f,   0.0f, 0.1f,  -1.0f, 1, "dB"),
         sk::toggle ("fromInput", "Build From Input", true),
         sk::cont ("haze",        "Distance Haze",    0.0f, 100.0f, 1.0f,  80.0f, 0, "%"),
+        sk::cont ("echo",        "Distant Echo",     0.0f, 100.0f, 1.0f,  50.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -163,6 +164,7 @@ namespace sgc
             case pFlow: return "Endless: the battle rages on, rising and falling with Swell. Waves: it has an arc that repeats every Wave Length: the muster (drums and horns), the clash (a roar, everyone at once), the melee, the falter and a lull with the wounded.";
             case pWaveLen: return "How long one wave of the battle takes, from muster to lull (Battle Flow: Waves).";
             case pMurmur: return "A low, dark, steady bed of your Ambience sounds under everything, whatever the fight is doing (Warband's Murmur): far-off wind, a field, a camp. It is there when the Army Roar is off, so a quiet scene is never empty. 0 = none.";
+            case pEcho: return "The echo of a far army: everything that is going on comes back dark and late (a third of a second, then a little over half a second) from the hills and the walls, and it rises with the distance. 0 = none.";
             case pHaze: return "How far away everything sounds. Even the near sounds lose their top end and sit back, and the far ones are mostly low end. Low is a clear, close battle; high is a battle heard across a valley.";
             case pRoar: return "The swell of the whole field: overlapping slices of your Ambience sounds from where the fighting is. It rises with Fury and bursts at the clash.";
             case pDrums: return "War drums, from your Drums sounds: the enemy's drummers by their lines, yours behind you at the muster. They beat faster and harder as Fury rises, and stop in the lull.";

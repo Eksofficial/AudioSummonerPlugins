@@ -10,6 +10,7 @@ struct LiturgyTraits
     static constexpr int kNumParams = ltg::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::liturgy;
     static constexpr bool hasMemory = false;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = ltg::pCeiling;
     static constexpr int kKeepParam = ltg::pDelta;   // presets leave Delta Solo alone
     static const sk::ParamInfo* params() { return ltg::kParams; }

@@ -10,6 +10,7 @@ struct ChangelingTraits
     static constexpr int kNumParams = chn::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::changeling;
     static constexpr bool hasMemory = false;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = -1;
     static constexpr int kKeepParam = chn::pDelta;   // presets leave Delta Solo alone
     static const sk::ParamInfo* params() { return chn::kParams; }

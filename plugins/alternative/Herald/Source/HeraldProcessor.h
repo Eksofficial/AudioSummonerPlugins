@@ -9,6 +9,7 @@ struct HeraldTraits
     using View = hrl::Dsp::View;
     static constexpr int kNumParams = hrl::kNumParams;
     static constexpr bool hasMemory = false;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = hrl::pCeiling;
     static constexpr int kKeepFirst = hrl::pMode, kKeepLast = hrl::pLatency;   // presets leave Mode, Scan and Look-ahead alone
     static const sk::ParamInfo* params() { return hrl::kParams; }

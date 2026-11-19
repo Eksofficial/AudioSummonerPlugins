@@ -10,6 +10,7 @@ struct LichTraits
     static constexpr int kNumParams = lch::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::lich;
     static constexpr bool hasMemory = false;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = lch::pCeiling;
     static const sk::ParamInfo* params() { return lch::kParams; }
     static const std::vector<sk::Preset>& presets() { return lch::presets(); }

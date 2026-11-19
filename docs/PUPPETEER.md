@@ -9,7 +9,7 @@ Put Puppeteer on any track. Every linked kit plugin in the project (on any track
 of the parameter's range) and, for LFOs and steps, a phase offset of its own. Many threads can come from one
 source, so one LFO or macro moves several plugins at once. Puppeteer's own audio passes through untouched.
 
-Linked now: **Slumber** and **Aether** (Traits `kLink = true`). Adding a plugin is one line in its Traits
+Linked now (Traits `kLink = true`): **Slumber**, **Aether**, and every plugin whose window carries a Book (2026-11-19): Coven, Exorcist, Herald, Masquerade, Vessel, Whorl, Beastiary, Siegecraft, Castbound, Gauntlet, Lich, Portal, Legion, Harbinger, Liturgy, Farcall, Reaver, Conjure; and (2026-11-19) the rest of `alternative`: Augur, Canopy, Conflux, Leviathan, Revenant; then Cantrips II and III (Changeling, Congregation, Corruption, Grindstone, ONO, Ouroboros, Penrose, Tongues, Wayfarer, Bell of Silence, Forge-fire, Plate, Quarrel, Shroom, Undercroft, Visage), Loot, and Matterize (own code, linked by hand in its processor; no knob ring yet). Up to 384 parameters per plugin (bus layout 3; Conflux has 354). Adding a plugin is one line in its Traits
 (plus, optionally, two signals in its Dsp).
 
 ## Sources
@@ -49,7 +49,7 @@ Clicking a linked plugin on the plate, ADD... or Listen's CHOOSE... opens a page
   tracks, across plugin binaries and into plugins a host runs in separate processes. It cannot reach into a
   sandboxed host that has its own container.
 - Up to 4 Puppeteers and 64 linked plugins at once; up to 24 threads from one Puppeteer into one plugin; the first
-  128 parameters of a plugin can be threaded.
+  384 parameters of a plugin can be threaded (layout 3; it was 128, then 256).
 - Every slot has one writer and a heartbeat; a slot whose heartbeat is 3 s old is free again (a crash leaves
   nothing stuck). A linked plugin's saved `linkId` finds its threads again when the project reopens; a copy of a
   plugin (same saved id while the first is alive) gets a new id and no threads.

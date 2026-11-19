@@ -10,6 +10,7 @@ struct MasqueradeTraits
     static constexpr int kNumParams = mum::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::masquerade;
     static constexpr bool hasMemory = true;   // your line (slot 0) and the takes (1..16) are saved with the session
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = mum::pCeiling;
     static constexpr int kKeepFirst = mum::pLiveTake, kKeepLast = mum::pPlosive;   // presets leave Live Take, Mode, Pitch Steadiness, Glide, Pitch Tracking, Sibilance and Plosives alone
     static const sk::ParamInfo* params() { return mum::kParams; }

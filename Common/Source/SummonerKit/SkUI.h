@@ -1299,8 +1299,9 @@ namespace sk::ui
     {
     public:
         Knob (SkProcessorBase& p, int paramIndex, const juce::String& labelText)
-            : info (p.info (paramIndex)), label (labelText.isEmpty() ? juce::String (info.name) : labelText)
+            : info (p.info (paramIndex)), label (labelText.isEmpty() ? juce::String (info.name) : labelText), linkProc (p), linkIndex (paramIndex)
         {
+            if (p.linkOn()) linkRing.start (*this);   // Summoner Link: an outer arc shows how far Puppeteer moves the dial
             setTooltip (p.paramHelp (paramIndex));
             slider.setTooltip (getTooltip());
             slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
@@ -1338,12 +1339,47 @@ namespace sk::ui
                         juce::Justification::centred, false);
         }
 
+        // Summoner Link (only on a linked plugin): Puppeteer's offset as a bright outer arc from the setting
+        void paintOverChildren (juce::Graphics& g) override
+        {
+            if (linkOff == 0.0f) return;
+            const auto sb = slider.getBounds().toFloat();
+            const auto rp = slider.getRotaryParameters();
+            const float p0 = (float) slider.valueToProportionOfLength (slider.getValue());
+            const float p1 = juce::jlimit (0.0f, 1.0f, p0 + linkOff);
+            const float a0 = rp.startAngleRadians + p0 * (rp.endAngleRadians - rp.startAngleRadians);
+            const float a1 = rp.startAngleRadians + p1 * (rp.endAngleRadians - rp.startAngleRadians);
+            const float r = juce::jmin (sb.getWidth(), sb.getHeight()) * 0.5f - 1.0f;
+            const auto c = sb.getCentre();
+            juce::Path arc;
+            arc.addCentredArc (c.x, c.y, r, r, 0.0f, juce::jmin (a0, a1), juce::jmax (a0, a1), true);
+            g.setColour (skc::brass.brighter (0.4f).withAlpha (0.25f));
+            g.strokePath (arc, juce::PathStrokeType (4.0f));
+            g.setColour (skc::brass.brighter (0.4f));
+            g.strokePath (arc, juce::PathStrokeType (1.6f));
+            g.fillEllipse (c.x + r * std::sin (a1) - 2.0f, c.y - r * std::cos (a1) - 2.0f, 4.0f, 4.0f);
+        }
+
         juce::Slider slider;
 
     private:
+        struct LinkRing : juce::Timer
+        {
+            Knob* k = nullptr;
+            void start (Knob& knob) { k = &knob; startTimerHz (30); }
+            void timerCallback() override
+            {
+                const float o = k->linkProc.linkOffset (k->linkIndex);
+                if (std::abs (o - k->linkOff) > 0.002f || (o == 0.0f) != (k->linkOff == 0.0f)) { k->linkOff = o; k->repaint(); }
+            }
+        };
         const ParamInfo& info;
         juce::String label;
         std::unique_ptr<juce::SliderParameterAttachment> attachment;
+        SkProcessorBase& linkProc;
+        int linkIndex = 0;
+        float linkOff = 0.0f;
+        LinkRing linkRing;
     };
 
     //==========================================================================

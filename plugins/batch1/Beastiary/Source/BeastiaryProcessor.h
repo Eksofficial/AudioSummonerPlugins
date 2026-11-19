@@ -10,6 +10,7 @@ struct BeastiaryTraits
     static constexpr int kNumParams = bst::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::beastiary;
     static constexpr bool hasMemory = false;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = bst::pCeiling;
     static const sk::ParamInfo* params() { return bst::kParams; }
     static const std::vector<sk::Preset>& presets() { return bst::presets(); }

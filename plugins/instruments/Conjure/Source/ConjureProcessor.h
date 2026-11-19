@@ -9,6 +9,7 @@ struct ConjureTraits
     using View = conjure::Dsp::View;
     static constexpr int kNumParams = conjure::kNumParams;
     static constexpr bool hasMemory = true;      // one slot: the Feed sample
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr bool isInstrument = true;
     static constexpr int kCeilingParam = conjure::pCeiling;
     static const sk::ParamInfo* params() { return conjure::params(); }

@@ -10,6 +10,7 @@ struct OnoTraits
     static constexpr int kNumParams = ono::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::ono;
     static constexpr bool hasMemory = true;   // your performance and the takes are saved with the session
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = ono::pCeiling;
     static constexpr int kKeepParam = ono::pSource;   // presets keep Auto Voice / Your Performance as it is
     static const sk::ParamInfo* params() { return ono::kParams; }
