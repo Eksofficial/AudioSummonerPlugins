@@ -126,6 +126,7 @@ namespace lgn
             spatial.setLfe (0.0);      // Legion feeds the LFE itself (from the army)
             forge.prepare (sr, cap);
             prep.prepare (SLOTS, cap, sr);
+            prep.setTargets (kBankTargetDb, kBanks);
             {
                 using F = sk::Forge;
                 const int H = F::kHit, V = F::kVoice, T = F::kTexture;
@@ -665,7 +666,8 @@ namespace lgn
 
         double bedSample (Bed& b, int slot, const float* a)
         {
-            const double len = meta (slot, 0);
+            const double head = prep.headOf (slot);
+            const double len = prep.lenOf (slot, (float) (meta (slot, 0) - head));   // (the real sound: no silent head or tail)
             if (len < 0.05 * sr || ! slotValid (slot)) { b.g[0].on = b.g[1].on = false; return 0.0; }
             double y = 0.0;
             bool need = true;
@@ -687,7 +689,7 @@ namespace lgn
                     {
                         const double usable = len - 2.0;
                         const double L = std::min (usable, std::max (0.3 * sr, std::min (2.5 * sr, 0.6 * len)));
-                        gr.start = (double) slot * cap + b.rng.uni() * std::max (0.0, usable - L);
+                        gr.start = (double) slot * cap + head + b.rng.uni() * std::max (0.0, usable - L);
                         gr.pos = gr.start;
                         gr.end = gr.start + L;
                         gr.fade = std::max (64.0, 0.35 * L);
@@ -695,7 +697,7 @@ namespace lgn
                         gr.on = true;
                         break;
                     }
-            return y * 0.5 / std::max ((double) meta (slot, 1), 0.05);
+            return y * 0.5 * prep.gainOf (slot) / std::max ((double) meta (slot, 1), 0.05);   // (the premix: a bed to its target loudness)
         }
 
         struct Entity

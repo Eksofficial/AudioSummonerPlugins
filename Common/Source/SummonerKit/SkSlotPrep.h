@@ -7,10 +7,15 @@
 //                - removes a DC offset, and puts a 1.5 ms fade on both ends (no click at the head or the tail)
 //                - finds the silent head and tail (below -50 dB of the peak): `head` and `len` are where the sound really is
 //                - measures its loudness (RMS of its loudest 0.35 s over its peak) and whether it clips or is very quiet
-//   match()      per bank: the gain that brings each sound's loudness to the bank's median (limited to 0.5 .. 2), so no
-//                sound in a bank stands out as louder or softer than its neighbours
+//                loudness is K-weighted (a 80 Hz high-pass and a +4 dB shelf at 2 kHz, close to LUFS): the loudest 0.35 s for a
+//                hit, the gated whole for a constant sound (an ambience bed: steady = loudest 0.4 s block within 3 dB of the median block)
+//   match()      per bank: the gain that brings each sound to the bank's target loudness (setTargets(): dB of the K-weighted
+//                loudness of the sound played at unit peak; a bed sits lower than a hit, so an ambience bed is never too loud
+//                for the events on top of it), or to the bank's median where there is no target; limited to -20 .. +12 dB, so no
+//                sound stands out as louder or softer than its neighbours and the whole set is premixed
 //   warn bits    kClipped, kDc, kQuiet, kHeadTrimmed (for a window to show)
 
+#include "SkDsp.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -21,13 +26,15 @@ namespace sk
     class SlotPrep
     {
     public:
-        enum Warn { kClipped = 1, kDc = 2, kQuiet = 4, kHeadTrimmed = 8 };
+        enum Warn { kClipped = 1, kDc = 2, kQuiet = 4, kHeadTrimmed = 8, kOffMix = 16 };   // kOffMix: it was more than 6 dB from its bank's target
 
         struct Info
         {
             float head = 0.0f, len = 0.0f;   // samples: where the sound starts and how long it really is
             float rmsN = 0.0f, gain = 1.0f;  // loudness over peak, and the matching gain
             float peakAfter = 1.0f;          // the peak once the DC offset is gone
+            bool steady = false;             // a constant sound (a bed)
+            float loudDb = -99.0f;           // K-weighted loudness at unit peak, dB
             unsigned char warn = 0;
             uint32_t key = 0;
             bool valid = false;
@@ -40,6 +47,9 @@ namespace sk
             next = 0;
         }
         void reset() { for (auto& i : info) i = Info {}; next = 0; }
+
+        // loudness targets per bank in dB (NaN = no target: match the bank's median); call before step()
+        void setTargets (const float* dbPerBank, int banks) { targets.assign (dbPerBank, dbPerBank + banks); }
 
         const Info& get (int s) const { return info[(size_t) s]; }
         float gainOf (int s) const { return info[(size_t) s].valid ? info[(size_t) s].gain : 1.0f; }
@@ -106,18 +116,42 @@ namespace sk
             while (t > h && std::abs (a[t]) < thr) --t;
             h = std::min (h, (int) (0.5 * sr));
             if (h > (int) (0.01 * sr)) warn |= kHeadTrimmed;
-            // loudness: the loudest 0.35 s
-            const int win = std::max (64, std::min (len, (int) (0.35 * sr))), hop = std::max (32, win / 8);
             double best = 0.0;
-            for (int s0 = 0; s0 + win <= len; s0 += hop)
+            // loudness: K-weighted, over where the sound really is
             {
-                double e = 0.0;
-                for (int i = s0; i < s0 + win; i += 2) e += (double) a[i] * a[i];
-                best = std::max (best, e / (win / 2));
+                sk::Biquad hp, sh;
+                hp.highpass (sr, 80.0, 0.7071); sh.highShelf (sr, 2000.0, 4.0);
+                const int L = std::max (64, t - h + 1);
+                std::vector<float> y ((size_t) L);
+                for (int i = 0; i < L; ++i) y[(size_t) i] = (float) sh.process (hp.process (a[h + i]));
+                const int blk = std::max (64, (int) (0.4 * sr)), hop = std::max (32, blk / 4);
+                std::vector<double> be;
+                for (int s0 = 0; s0 + std::min (blk, L) <= L; s0 += hop)
+                {
+                    const int bl = std::min (blk, L);
+                    double e = 0.0; for (int i = s0; i < s0 + bl; i += 2) e += (double) y[(size_t) i] * y[(size_t) i];
+                    be.push_back (e / std::max (1, bl / 2));
+                    if (L <= blk) break;
+                }
+                double loud = 0.0;
+                if (! be.empty())
+                {
+                    auto sorted = be; std::sort (sorted.begin(), sorted.end());
+                    const double mx = sorted.back(), med = sorted[sorted.size() / 2];
+                    out.steady = L >= (int) (1.0 * sr) && mx < 2.0 * std::max (med, 1.0e-12);
+                    if (out.steady) { double sum = 0; int c = 0; for (double e : be) if (e > mx * 0.01) { sum += e; ++c; } loud = c ? sum / c : mx; }
+                    else
+                    {
+                        const int win = std::max (64, std::min (L, (int) (0.35 * sr))), hp2 = std::max (32, win / 8);
+                        for (int s0 = 0; s0 + win <= L; s0 += hp2) { double e = 0.0; for (int i = s0; i < s0 + win; i += 2) e += (double) y[(size_t) i] * y[(size_t) i]; loud = std::max (loud, e / (win / 2)); }
+                        if (loud <= 0.0) loud = mx;
+                    }
+                }
+                best = loud;
             }
-            if (best <= 0.0) { double e = 0.0; for (int i = 0; i < len; i += 2) e += (double) a[i] * a[i]; best = e / std::max (1, len / 2); }
             out.head = (float) h; out.len = (float) std::max (64, t - h + 1);
             out.rmsN = pk > 1.0e-6f ? (float) std::sqrt (best) / pk : 0.0f;
+            out.loudDb = out.rmsN > 1.0e-6f ? 20.0f * std::log10 (out.rmsN) : -99.0f;
             out.warn = warn;
             out.gain = 1.0f;
             out.peakAfter = pk;
@@ -129,13 +163,19 @@ namespace sk
             {
                 std::vector<float> v;
                 for (int k = 0; k < bankCount[b]; ++k) { const auto& i = info[(size_t) (bankFirst[b] + k)]; if (i.valid && i.rmsN > 1.0e-5f) v.push_back (i.rmsN); }
-                if (v.size() < 2) { for (int k = 0; k < bankCount[b]; ++k) info[(size_t) (bankFirst[b] + k)].gain = 1.0f; continue; }
-                std::sort (v.begin(), v.end());
-                const float ref = v[v.size() / 2];
+                const bool hasTarget = b < (int) targets.size() && std::isfinite (targets[(size_t) b]);
+                float ref = 0.0f;
+                if (v.size() >= 2) { std::sort (v.begin(), v.end()); ref = v[v.size() / 2]; }
                 for (int k = 0; k < bankCount[b]; ++k)
                 {
                     auto& i = info[(size_t) (bankFirst[b] + k)];
-                    i.gain = i.valid && i.rmsN > 1.0e-5f ? std::min (2.0f, std::max (0.5f, ref / i.rmsN)) : 1.0f;
+                    i.gain = 1.0f;
+                    if (! i.valid || i.rmsN <= 1.0e-5f) continue;
+                    float want = 1.0f;
+                    if (hasTarget) want = std::pow (10.0f, (targets[(size_t) b] - i.loudDb) / 20.0f);
+                    else if (ref > 0.0f) want = ref / i.rmsN;
+                    i.gain = std::min (4.0f, std::max (0.1f, want));
+                    if (hasTarget && std::abs (20.0f * std::log10 (want)) > 6.0f) i.warn |= kOffMix; else i.warn &= (unsigned char) ~kOffMix;
                 }
             }
         }
@@ -143,5 +183,6 @@ namespace sk
         int n = 0, cap = 0, next = 0;
         double sr = 48000.0;
         std::vector<Info> info;
+        std::vector<float> targets;
     };
 }

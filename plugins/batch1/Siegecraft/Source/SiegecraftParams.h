@@ -32,6 +32,8 @@ namespace sgc
     inline const char* const kBankNames[kBanks] = { "Steel", "Flight", "Impacts", "Hooves", "Siege", "Drums", "Horns", "Ambience" };
     inline constexpr int kSlots = 22;
     inline constexpr double kSlotSeconds = 3.0;
+    // the premix: how loud each bank's sounds play (K-weighted dB at unit peak, see SkSlotPrep.h): the ambience sits well under a hit
+    inline constexpr float kBankTargetDb[kBanks] = { -18.0f, -20.0f, -16.0f, -19.0f, -15.0f, -16.0f, -18.0f, -26.0f };
 
     // Journey: you walk a route through the battlefield. Advance: straight ahead
     // through the lines. Flank: an arc round the side, looking at the fight.
