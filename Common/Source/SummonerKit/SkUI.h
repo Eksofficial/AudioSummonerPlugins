@@ -2414,7 +2414,7 @@ namespace sk::ui
             undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
             if (hasExtraButton) extraButton.setBounds (undoButton.getX() - 6 - 100, 22, 100, 22);   // opt-in (setExtraButton): left of undo
             const int licRight = hasExtraButton ? extraButton.getX() : undoButton.getX();
-            if (skc::wideHand) licenseButton.setBounds (licRight - 4 - 140, 22, 140, 22);   // the wide Hand's footer is full: the licence button sits in the header
+            if (skc::wideHand) licenseButton.setBounds (licRight - 4 - (hasExtraButton ? 100 : 140), 22, hasExtraButton ? 100 : 140, 22);   // the wide Hand's footer is full: the licence button sits in the header (100 wide beside an extra button, so it clears the title block)
             else licenseButton.setBounds (20, kH - 33, 200, 22);
             styleSwitch.setBounds (430, footY + 9, 140, 24);
 

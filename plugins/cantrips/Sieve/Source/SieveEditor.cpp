@@ -69,9 +69,9 @@ void SieveScene::render (sk::cantrip::Pix& px)
 
     px.text ("20", 4, 4, rgb (0x6f8790));
     px.text ("HZ", 16, 4, rgb (0x6f8790));
-    px.text ("20K", W - 22, 4, rgb (0x6f8790));
-    if (param (pDelta) > 0.5f) px.text ("DELTA: ONLY WHAT CHANGES", 40, 4, rgb (0xffb070));
-    else if (param (pListen) > 0.5f) px.text ("HEARING WHAT IS REMOVED", 40, 4, rgb (0xffb070));
+    px.text ("20K", W - 22, 14, rgb (0x6f8790));
+    if (param (pDelta) > 0.5f) px.text ("DELTA: ONLY WHAT CHANGES", 4, 14, rgb (0xffb070));
+    else if (param (pListen) > 0.5f) px.text ("HEARING WHAT IS REMOVED", 4, 14, rgb (0xffb070));
 }
 
 //==============================================================================
@@ -82,14 +82,13 @@ SieveEditor::SieveEditor (SieveProcessor& p)
                    "loudness the same so a better sound is not just a louder one. In the picture, what hangs below the line is being taken out. "
                    "HEAR REMOVED plays only what it takes out: use it to tune Clean and Sensitivity. Heat turns what was removed into thick, clean harmonics, "
                    "so pushing it hard sounds bigger instead of dull. Best on a single source or a small group; it adds about 43 ms of delay (your DAW compensates)." }),
-      typed (p), scene (p)
+      typed (p), scene (p), heatBar (p, pHeat, "Heat")
 {
     setScene (scene);
-    bar (pClean);
-    bar (pPunch);
-    bar (pPresence);
+    for (auto* b : { bar (pClean), bar (pPunch), bar (pPresence) }) b->labelW = 104;   // "PRESENCE" touched the bar at the default 96
     button ("HEAR REMOVED", [this] { typed.setParamFromUi (pListen, typed.getParam (pListen) > 0.5f ? 0.0f : 1.0f); });
-    underButton (pHeat);
+    heatBar.labelW = 58;
+    placeUnder (heatBar);
     settingPage ("Tone");
     setting (pMonoBelow);
     setting (pNarrow);

@@ -93,3 +93,24 @@ jobs:
       plugin: ${{ matrix.plugin }}
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
+
+  # One download for the whole run: every plugin's zip from the jobs above, merged into a single artifact
+  # (Plugin-vX-VST3-Windows/..., one folder per plugin). Runs even if one plugin failed, with whatever was built.
+  all-in-one:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download every artifact of this run
+        uses: actions/download-artifact@v4
+        with:
+          path: all
+      - name: Zip them
+        run: cd all && zip -qr ../All-Plugins-VST3.zip . && ls -l ../All-Plugins-VST3.zip
+      - name: Upload the one download
+        uses: actions/upload-artifact@v4
+        with:
+          name: All-Plugins-VST3
+          path: All-Plugins-VST3.zip
+          retention-days: 7
+          compression-level: 0   # the zip is already compressed

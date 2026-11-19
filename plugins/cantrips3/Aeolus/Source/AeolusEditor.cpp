@@ -241,13 +241,13 @@ void AeolusStage::draw (juce::Graphics& g)
     pill (speakerRect(), juce::String ("Speaker: ") + kSpeakerNames[juce::jlimit (0, (int) kNumSpeakers - 1, juce::roundToInt (param (pSpeaker)))], param (pSpeaker) > 0.5f);
     for (int s = 0; s < 2; ++s) pill (abRect (s), juce::String (s == 0 ? "A" : "B") + (ab.filled (s) && ab.active() != s ? " ." : ""), ab.active() == s);
     {
-        const juce::Rectangle<float> r (404.0f, 24.0f, 84.0f, 8.0f);
+        const juce::Rectangle<float> r (314.0f, 24.0f, 52.0f, 6.0f);
         g.setColour (P.line.withAlpha (0.8f)); g.fillRect (r);
         g.setColour (P.accent.withAlpha (0.9f)); g.fillRect (r.getX(), r.getY(), r.getWidth() * (1.0f - morphSm), r.getHeight());
         g.setColour (kBright.withAlpha (0.9f)); g.fillRect (r.getX() + r.getWidth() * (1.0f - morphSm), r.getY(), r.getWidth() * morphSm, r.getHeight());
-        g.setColour (P.dim); g.setFont (cinzel (7.5f).withExtraKerningFactor (0.15f));
-        g.drawText ("CALM", juce::Rectangle<float> (r.getX(), r.getBottom() + 1.0f, 40.0f, 10.0f), juce::Justification::centredLeft, false);
-        g.drawText ("GALE", juce::Rectangle<float> (r.getRight() - 40.0f, r.getBottom() + 1.0f, 40.0f, 10.0f), juce::Justification::centredRight, false);
+        g.setColour (P.dim); g.setFont (cinzel (7.0f).withExtraKerningFactor (0.08f));
+        g.drawText ("CALM", juce::Rectangle<float> (r.getX(), r.getBottom() + 1.0f, 32.0f, 10.0f), juce::Justification::centredLeft, false);
+        g.drawText ("GALE", juce::Rectangle<float> (r.getRight() - 32.0f, r.getBottom() + 1.0f, 32.0f, 10.0f), juce::Justification::centredRight, false);
     }
 }
 

@@ -32,7 +32,7 @@ namespace
 
     juce::String msText (float ms)
     {
-        return ms >= 1000.0f ? juce::String (ms / 1000.0f, 2) + " s" : juce::String (ms, ms < 10.0f ? 1 : 0) + " ms";
+        return ms >= 1000.0f ? juce::String (ms / 1000.0f, 2) + " s" : (ms < 10.0f ? juce::String (ms, 1) : juce::String (juce::roundToInt (ms))) + " ms";
     }
 
     juce::String angleText (float a)
@@ -1185,12 +1185,13 @@ void MasonryAudioProcessorEditor::resized()
     if (shownSlap)
     {
         FabKnob* knobs[8] = { &kSDist, &kSLevel, &kSRep, &kSTone, &kSWidth, &kPre, &kMix, &kOut };
-        for (int i = 0; i < 8; ++i) knobs[i]->setBounds (14 + 104 * i, y, 104, h);
+        for (int i = 0; i < 8; ++i) { knobs[i]->setScale (1.0f); knobs[i]->setBounds (14 + 104 * i, y, 104, h); }
     }
     else
     {
         FabKnob* knobs[12] = { &kSize, &kDist, &kPre, &kFade, &kReflect, &kExag, &kBright, &kGiant, &kDiffuse, &kSeed, &kMix, &kOut };
-        for (int i = 0; i < 12; ++i) { knobs[i]->labelMinScale = 0.6f; knobs[i]->setBounds (16 + 69 * i, y, 69, h); }   // (1.7: twelve knobs in the strip)
+        for (int i = 0; i < 12; ++i) { knobs[i]->labelMinScale = 0.6f; knobs[i]->setScale (0.9f); knobs[i]->setBounds (16 + 69 * i, y, 69, h); }   // (0.9: a knob is 76 px wide, its cell 69: the arcs were cut flat at the left)
+   // (1.7: twelve knobs in the strip)
     }
 
     echo.setBounds (echoRect);

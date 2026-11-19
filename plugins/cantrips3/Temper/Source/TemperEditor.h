@@ -45,10 +45,10 @@ private:
     void draw (juce::Graphics& g) override;
     void stageDown (juce::Point<float> p, const juce::MouseEvent&) override;
     static juce::Rectangle<float> soloRect (int band) { return { columnX (band) - 24.0f, 372.0f, 48.0f, 18.0f }; }
-    static juce::Rectangle<float> deltaRect()  { return { 26.0f, 36.0f, 92.0f, 18.0f }; }
-    static juce::Rectangle<float> stereoRect() { return { 26.0f, 58.0f, 92.0f, 18.0f }; }
-    static juce::Rectangle<float> stemsRect()  { return { 26.0f, 80.0f, 92.0f, 18.0f }; }
-    static juce::Rectangle<float> reportRect() { return { 26.0f, 102.0f, 92.0f, 18.0f }; }
+    static juce::Rectangle<float> deltaRect()  { return { 26.0f, 36.0f, 124.0f, 18.0f }; }
+    static juce::Rectangle<float> stereoRect() { return { 26.0f, 58.0f, 124.0f, 18.0f }; }
+    static juce::Rectangle<float> stemsRect()  { return { 26.0f, 80.0f, 124.0f, 18.0f }; }
+    static juce::Rectangle<float> reportRect() { return { 26.0f, 102.0f, 124.0f, 18.0f }; }
     static juce::Rectangle<float> matchRect()  { return { 402.0f, 36.0f, 92.0f, 18.0f }; }
     static juce::Rectangle<float> abRect (int slot) { return { 402.0f + 48.0f * (float) slot, 58.0f, 44.0f, 18.0f }; }
     static juce::Rectangle<float> panelRect()  { return { 50.0f, 40.0f, 420.0f, 342.0f }; }

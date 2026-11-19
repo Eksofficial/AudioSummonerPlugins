@@ -113,8 +113,8 @@ void ChangelingStage::draw (juce::Graphics& g)
     }
     g.setColour (P.dim.withAlpha (0.8f));
     g.setFont (cinzel (9.0f).withExtraKerningFactor (0.2f));
-    g.drawText ("LOWER", juce::Rectangle<float> (c.x - 126.0f, c.y + 100.0f, 70.0f, 12.0f), juce::Justification::centredLeft, false);
-    g.drawText ("HIGHER", juce::Rectangle<float> (c.x + 56.0f, c.y + 100.0f, 70.0f, 12.0f), juce::Justification::centredRight, false);
+    g.drawText ("LOWER", juce::Rectangle<float> (c.x - 80.0f, c.y + 100.0f, 62.0f, 12.0f), juce::Justification::centredLeft, false);
+    g.drawText ("HIGHER", juce::Rectangle<float> (c.x + 18.0f, c.y + 100.0f, 62.0f, 12.0f), juce::Justification::centredRight, false);
 
     // the sigils, one per hit
     for (const auto& d : dots)

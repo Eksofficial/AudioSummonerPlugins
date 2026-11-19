@@ -86,9 +86,10 @@ void LeylineScene::render (sk::cantrip::Pix& px)
         px.rect (W - 6, std::min (ay, ly), 1, std::abs (ay - ly) + 1, rgb (0xffe08a));
     }
 
-    px.text (juce::String ((int) std::lround (level)), 6, std::max (4, ly - 9), rgb (0xffe08a));
-    px.text ("LUFS", 20, std::max (4, ly - 9), rgb (0x8c97a8));
-    if (param (pOriginal) > 0.5f) px.text ("HEARING THE ORIGINAL", 60, 4, rgb (0xff8a50));
+    const juce::String lvl ((int) std::lround (level));
+    px.text (lvl, 6, std::max (4, ly - 9), rgb (0xffe08a));
+    px.text ("LUFS", 6 + lvl.length() * 6 + 4, std::max (4, ly - 9), rgb (0x8c97a8));
+    if (param (pOriginal) > 0.5f) px.text ("HEARING THE ORIGINAL", 40, 4, rgb (0xff8a50));
 }
 
 //==============================================================================
@@ -104,9 +105,7 @@ LeylineEditor::LeylineEditor (LeylineProcessor& p)
       typed (p), scene (p)
 {
     setScene (scene);
-    bar (pLevel);
-    bar (pStrength);
-    bar (pRange);
+    for (auto* b : { bar (pLevel), bar (pStrength), bar (pRange) }) b->labelW = 104;   // "STRENGTH" touched the bar at the default 96
     button ("HEAR ORIGINAL", [this] { typed.setParamFromUi (pOriginal, typed.getParam (pOriginal) > 0.5f ? 0.0f : 1.0f); });
     underButton (pLook);
     settingPage ("Rider");

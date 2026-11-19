@@ -19,7 +19,7 @@
     "Copy **Quarrel.vst3** into C:\\Program Files\\Common Files\\VST3.",
     "Rescan plugins in your DAW.",
     "Put Quarrel on a stereo track (or a 5.1 or 7.1 one). It makes its own sound, so the track can be empty. Add it as an insert, then press **FIRE** with playback stopped or running.",
-    "Press **FIRE**, or click the map. Press **NEXT PROJECTILE** to change what flies. Pick one of the 14 presets with the arrows beside the preset name.",
+    "Press **FIRE**, or click the map. Press **NEXT SHOT** to change what flies. Pick one of the 14 presets with the arrows beside the preset name.",
     "Set **Speed**, **Range** and **Closest** until the pass feels right. Open the gear button to choose the **Path** and the **Impact**.",
     "To use it on a song, set **Trigger** (in the gear drawer) to Repeat or Input Hits, or automate **Fire** to a point in your project."
    ]
@@ -35,7 +35,7 @@
   {
    "title": "The controls",
    "paras": [
-    "**On the main window:** nine dials around the map, the FIRE and NEXT PROJECTILE buttons and the DRAG VARIATIONS chip. A preset chip, a gear button for the settings drawer and a **?** help button sit at the top. The map shows the projectile name and its speed (with SUPERSONIC above 343 m/s). A line under the buttons shows what Quarrel is doing, and the footer shows the preset and the output format. Scroll the mouse wheel over the map to change Speed.",
+    "**On the main window:** nine dials around the map, the FIRE and NEXT SHOT buttons and the DRAG VARIATIONS chip. A preset chip, a gear button for the settings drawer and a **?** help button sit at the top. The map shows the projectile name and its speed (with SUPERSONIC above 343 m/s). A line under the buttons shows what Quarrel is doing, and the footer shows the preset and the output format. Scroll the mouse wheel over the map to change Speed.",
     "**In the gear drawer:** two pages of rows. The first page has Projectile, Path, Impact, Trigger, Repeat every, Sensitivity, Seed, Variations, Length, Output and Ceiling. The second page has Height, Doppler, Dry and Lock random."
    ],
    "table": {
@@ -51,7 +51,7 @@
      ["Ring (dial)", "0–100 % (40)", "How long the impact rings or splashes afterward."],
      ["Variation (dial)", "0–100 % (35)", "How much each shot differs: speed, tone, size, spin and path. The same seed and settings always give the same shots."],
      ["FIRE", "button", "Fires one shot. Clicking the map does the same."],
-     ["NEXT PROJECTILE", "button", "Steps to the next projectile in the list and wraps around after the last one."],
+     ["NEXT SHOT", "button", "Steps to the next projectile in the list and wraps around after the last one."],
      ["DRAG VARIATIONS", "chip", "Shows RENDERING... while it works in the background. When ready, drag it into your DAW or a folder to drop one WAV file per variation. Right-click to save copies."],
      ["Projectile (drawer)", "8 choices (Arrow)", "Arrow, Crossbow Bolt, Bullet, Thrown Axe, Spear, Spell Bolt, Fireball or Throwing Star."],
      ["Path (drawer)", "4 choices (Left to Right)", "Left to Right, Right to Left, Toward You or Away From You. The impact is where the path ends."],
@@ -116,7 +116,7 @@
   ],
   "quickstart": [
    "Press FIRE, or click the map.",
-   "Press NEXT PROJECTILE, or pick one of the 14 presets.",
+   "Press NEXT SHOT, or pick one of the 14 presets.",
    "Set Speed, Range and Closest. Open the gear drawer for Path and Impact.",
    "Set Trigger to Repeat or Input Hits to use it with a song.",
    "Drag the DRAG VARIATIONS chip into your DAW or game project to get WAV files."

@@ -100,18 +100,18 @@ void RevenantStage::draw (juce::Graphics& g)
     }
     g.restoreState();
     g.setColour (P.glow.withAlpha (0.7f));
-    g.drawLine (c.x + 110.0f, c.y - 100.0f, c.x + 110.0f, c.y + 86.0f, 1.2f);
+    g.drawLine (c.x + 110.0f, c.y - 66.0f, c.x + 110.0f, c.y + 30.0f, 1.2f);
 
-    g.setFont (cinzel (10.0f).withExtraKerningFactor (0.3f));
+    g.setFont (cinzel (10.0f).withExtraKerningFactor (0.15f));
     g.setColour (P.accent);
     const char* const names[3] = { "LISTENING", "GATHERING", "BUILDING THE SWELL" };
     const bool live = param (pMode) > 0.5f;
     juce::String label = live ? juce::String (names[juce::jlimit (0, 2, view.state)])
         : (view.recording ? juce::String ("RECORDING") : view.armed ? juce::String ("ARMED: PLAY SOMETHING") : view.playing ? juce::String ("AUDITIONING") : view.hasSound ? juce::String ("RENDER READY") : juce::String ("ARM INPUT OR DROP A SOUND"));
-    g.drawText (label, juce::Rectangle<float> (c.x - 150.0f, c.y + 96.0f, 300.0f, 14.0f), juce::Justification::centred, false);
+    g.drawText (label, juce::Rectangle<float> (c.x - 115.0f, c.y + 54.0f, 230.0f, 14.0f), juce::Justification::centred, false);
     g.setColour (P.dim);
     g.setFont (cinzel (9.0f).withExtraKerningFactor (0.2f));
-    g.drawText ("LOOK-AHEAD " + juce::String (view.lookSec, 1) + " S", juce::Rectangle<float> (c.x - 100.0f, c.y - 114.0f, 200.0f, 12.0f), juce::Justification::centred, false);
+    g.drawText ("LOOK-AHEAD " + juce::String (view.lookSec, 1) + " S", juce::Rectangle<float> (c.x - 100.0f, c.y - 84.0f, 200.0f, 12.0f), juce::Justification::centred, false);
     if (dropping)
     {
         g.setColour (P.ink);

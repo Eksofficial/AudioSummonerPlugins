@@ -1333,6 +1333,7 @@ MasqueradeEditor::MasqueradeEditor (MasqueradeProcessor& p)
     // ---- the plate: the character list, mode and the gear (the rest is the map's own painting and buttons)
     plate (std::make_unique<MasqueradeCharacterList> (proc), { 14, 24, 214, 168 });
     plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pMode, 2), { 662, 24, 188, 24 });
+    plate (std::make_unique<sk::ui::Row> (proc, pLiveTake, "Live Take"), { 244, 128, 250, 24 });   // with Mode: which take Live mode plays
     {
         auto gb = std::make_unique<MasqueradeGear>();
         gb->setTooltip ("Stop, reset the live trackers, clear the takes, forget the line, open a file, and what Masquerade is for.");
@@ -1378,7 +1379,6 @@ MasqueradeEditor::MasqueradeEditor (MasqueradeProcessor& p)
     dial (0, pOutput, "Output", 46);
     row (0, pCeiling);
     toggle (0, pMatch, "Match");
-    row (0, pLiveTake, "Live Take");
 
     finish();
 }

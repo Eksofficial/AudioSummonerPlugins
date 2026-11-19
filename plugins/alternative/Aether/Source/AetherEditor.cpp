@@ -85,7 +85,7 @@ void AetherStage::draw (juce::Graphics& g)
     g.setColour (P.dim.withAlpha (0.9f));
     for (int s : { -24, -12, 0, 12, 24 })
     {
-        const auto p = onCircle (c, 132.0f, angleOf ((float) s));
+        const auto p = onCircle (c, std::abs (s) == 24 ? 84.0f : 132.0f, angleOf ((float) s));   // the range ends sit inside: outside they are under the knobs
         g.drawText (s > 0 ? "+" + juce::String (s) : juce::String (s), juce::Rectangle<float> (p.x - 14.0f, p.y - 6.0f, 28.0f, 12.0f), juce::Justification::centred, false);
     }
 
@@ -116,7 +116,7 @@ void AetherStage::draw (juce::Graphics& g)
     g.setFont (cinzel (10.0f).withExtraKerningFactor (0.3f));
     g.drawText ("SEMITONES", juce::Rectangle<float> (c.x - 56.0f, c.y + 4.0f, 112.0f, 14.0f), juce::Justification::centred, false);
     g.setColour (P.dim);
-    g.drawText (lock ? "FORMANTS KEPT" : "FORMANTS FOLLOW", juce::Rectangle<float> (c.x - 70.0f, c.y + 20.0f, 140.0f, 14.0f), juce::Justification::centred, false);
+    g.drawText (lock ? "FORMANTS KEPT" : "FORMANTS FOLLOW", juce::Rectangle<float> (c.x - 100.0f, c.y + 20.0f, 200.0f, 14.0f), juce::Justification::centred, false);
 }
 
 void AetherStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)

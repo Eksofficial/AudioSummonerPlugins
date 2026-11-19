@@ -236,7 +236,7 @@ private:
 
     sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
     sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
-    juce::TextButton licenseButton { "ENTER LICENSE KEY" };   // shown only while unlicensed
+    juce::TextButton licenseButton { "ENTER KEY" };   // shown only while unlicensed
     sk::extra::StoreLink storeLink { [] { return grimoire::on() ? grimoire::col::ember : fab::blue; } };
     sk::extra::UndoTracker undo;
     sk::help::Button helpButton;

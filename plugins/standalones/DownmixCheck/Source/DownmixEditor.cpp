@@ -330,9 +330,9 @@ namespace
         {
             case dmx::issueClip:    return "Clip risk: this fold-down peaks at " + juce::String (i.amount, 1) + " dBFS and will clip.";
             case dmx::issuePhase:   return "Phase collapse (" + juce::String (i.amount, 2) + "): left and right cancel when summed." + (i.channels ? " Cancelling: " + channelList (i.channels) + "." : juce::String());
-            case dmx::issueMono:    return "Mono loss: sums " + juce::String (-i.amount, 0) + " dB quieter; wide or out-of-phase parts cancel.";
+            case dmx::issueMono:    return "Mono loss: sums " + juce::String (juce::roundToInt (-i.amount)) + " dB quieter; wide or out-of-phase parts cancel.";
             case dmx::issueLfeLost: return "LFE lost: the LFE has signal, but this fold-down leaves it out.";
-            case dmx::issueLoss:    return "Quiet fold-down: " + juce::String (-i.amount, 0) + " dB under the input.";
+            case dmx::issueLoss:    return "Quiet fold-down: " + juce::String (juce::roundToInt (-i.amount)) + " dB under the input.";
             default:                return "Cancelling: " + channelList (i.channels) + ". Check their polarity in your mix.";
         }
     }
@@ -342,12 +342,12 @@ namespace
         switch (f.action)
         {
             case dmx::fixNormalise:     return "NORMALISE";
-            case dmx::fixTrimDown:      return "TRIM -" + juce::String (f.value, 0) + " dB";
-            case dmx::fixTrimUp:        return "TRIM +" + juce::String (f.value, 0) + " dB";
+            case dmx::fixTrimDown:      return "TRIM -" + juce::String (juce::roundToInt (f.value)) + " dB";
+            case dmx::fixTrimUp:        return "TRIM +" + juce::String (juce::roundToInt (f.value)) + " dB";
             case dmx::fixFoldLfe:       return "FOLD LFE IN";
             case dmx::fixLfePolarity:   return "FLIP LFE";
             case dmx::fixCoefDolby:     return "DOLBY STYLE";
-            case dmx::fixSurroundsDown: return "SURROUNDS " + juce::String (f.value, 0) + " dB";
+            case dmx::fixSurroundsDown: return "SURROUNDS " + juce::String (juce::roundToInt (f.value)) + " dB";
             default:                    return {};
         }
     }

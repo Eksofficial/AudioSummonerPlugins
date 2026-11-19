@@ -354,8 +354,8 @@ namespace pptui
                 g.setColour (learning ? crimson().withAlpha (0.5f + 0.5f * pulse) : (on ? gold() : (s == hover ? skc::dim : skc::border)));
                 g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, on || learning ? 1.6f : 1.0f);
                 g.setColour (on ? skc::text : (n > 0 ? skc::text.withAlpha (0.85f) : skc::dim));
-                g.setFont (skc::sans (10.0f, true));
-                g.drawFittedText (kSourceShort[s], r.reduced (4.0f, 2.0f).withHeight (14.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+                g.setFont (skc::sans (strlen (kSourceShort[s]) > 4 ? 8.5f : 10.0f, true));
+                g.drawFittedText (kSourceShort[s], r.reduced (4.0f, 2.0f).withHeight (14.0f).withTrimmedRight (10.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
                 // threads: a gold bead per thread (up to 4)
                 for (int k = 0; k < juce::jmin (4, n); ++k)
                 {
@@ -363,7 +363,7 @@ namespace pptui
                     g.fillEllipse (r.getRight() - 7.0f - (float) k * 5.0f, r.getY() + 5.0f, 3.5f, 3.5f);
                 }
                 // the source's sigil, branded faintly on its tile
-                sk::sigilui::draw (g, kSourceNames[s], juce::Rectangle<float> (r.getRight() - 24.0f, r.getY() + 1.0f, 22.0f, 22.0f),
+                sk::sigilui::draw (g, kSourceNames[s], juce::Rectangle<float> (r.getRight() - 20.0f, r.getY() + 3.0f, 17.0f, 17.0f),
                                    (on ? crimson() : gold()).withAlpha (on ? 0.45f : 0.12f), 0.8f);
                 // its living picture: the line, the light under it, the head running it
                 const bool live = on || n > 0;
@@ -1664,8 +1664,8 @@ void PuppeteerMap::paint (juce::Graphics& g)
 
     // a summoning circle behind the plugins, turning very slowly: two rings, a seven-point star, the sources' sigils
     {
-        const juce::Point<float> c (602.0f, 106.0f);
-        const float R = 92.0f, a0 = t * 0.03f;
+        const juce::Point<float> c (602.0f, 108.0f);
+        const float R = 76.0f, a0 = t * 0.03f;
         g.setColour (gold().withAlpha (0.07f));
         g.drawEllipse (c.x - R, c.y - R, 2.0f * R, 2.0f * R, 1.0f);
         g.drawEllipse (c.x - R + 16.0f, c.y - R + 16.0f, 2.0f * R - 32.0f, 2.0f * R - 32.0f, 0.8f);

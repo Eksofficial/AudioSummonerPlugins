@@ -18,7 +18,7 @@ Loot turns any short sound into a pickup, a gem, a level-up or a menu sound. Cho
 ## First minute
 
 1. Load the preset Rare Gem and press PLAY.
-2. Press ARM INPUT and hit the input once: that hit becomes your sound.
+2. Press ARM and hit the input once: that hit becomes your sound.
 3. Turn the Kind and Rarity dials.
 4. Drag the scroll (DRAG LOOT TO DAW) onto a track to get an audio file.
 

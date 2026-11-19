@@ -39,7 +39,7 @@
     "Windows: copy **Loot.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
     "Put Loot as an insert on a track. Mono, stereo, 5.1 and 7.1 inputs work. The output can be stereo, 5.1 or 7.1. A surround input is folded to one signal for the engine.",
     "Load the preset **Rare Gem**. Click the loot card, or press **PLAY**. You hear the notes with the built-in tink.",
-    "Press **ARM INPUT**, then hit the input: a clap, a click, a short note. That hit is now your sound. Press PLAY again.",
+    "Press **ARM**, then hit the input: a clap, a click, a short note. That hit is now your sound. Press PLAY again.",
     "Turn the **Kind** dial (Coin, Gem, Level Up, Menu, Power-Up, Heal, Unlock, Error), then the **Rarity** dial. Watch the note ladder grow and the window change colour with the Kind.",
     "To get an audio file, drag the scroll (**DRAG LOOT TO DAW**) onto a track."
    ]
@@ -58,7 +58,7 @@
    ],
    "paras": [
     "Kind and Rarity decide which notes play. Root transposes them and Step sets the time between them. Your sound is pitched to each note, folded into an octave so it keeps its character, and rings. The layers sit on top. The Shine tail and the Width spread are shared by everything. Your track's own sound is mixed in with **Dry Input**, and a look-ahead limiter holds the **Ceiling**.",
-    "A Play starts the ladder. It plays when you press PLAY or click the loot card, or on every hit of the input if **Trigger** is set to *Input Hits*. **ARM INPUT** is off while **Lock Randomness** is on. In the gear popup, **LFE Send** is dimmed unless the output is 5.1 or 7.1, and **Headphones (Binaural)** is dimmed on a surround output."
+    "A Play starts the ladder. It plays when you press PLAY or click the loot card, or on every hit of the input if **Trigger** is set to *Input Hits*. **ARM** is off while **Lock Randomness** is on. In the gear popup, **LFE Send** is dimmed unless the output is 5.1 or 7.1, and **Headphones (Binaural)** is dimmed on a surround output."
    ]
   },
   {
@@ -79,7 +79,7 @@
       "Plays the loot now (or click the loot card)."
      ],
      [
-      "ARM INPUT",
+      "ARM",
       "button",
       "Arms the input. The next hit is recorded as your sound. Click again to cancel. Dimmed while Lock Randomness is on."
      ],
@@ -284,7 +284,7 @@
   ],
   "quickstart": [
    "Load the preset Rare Gem and press PLAY.",
-   "Press ARM INPUT and hit the input once: that hit becomes your sound.",
+   "Press ARM and hit the input once: that hit becomes your sound.",
    "Turn the Kind and Rarity dials.",
    "Drag the scroll (DRAG LOOT TO DAW) onto a track to get an audio file."
   ],

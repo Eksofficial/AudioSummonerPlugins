@@ -335,10 +335,10 @@ void Bar::paint (juce::Graphics& g)
     const auto b = getLocalBounds().toFloat();
     const bool hot = isMouseOverOrDragging();
     g.setColour (hot ? P.ink : P.dim);
-    g.setFont (body (11.5f));
+    g.setFont (body (9.0f));
     g.drawText (name, juce::Rectangle<float> (0.0f, 0.0f, b.getWidth() * 0.55f, 14.0f), juce::Justification::centredLeft, true);
     g.setColour (hot ? P.ink : P.accent2);
-    g.setFont (sk::rite::mono (10.0f, 0.0f));
+    g.setFont (sk::rite::mono (11.5f, 0.0f));
     g.drawText (skc::formatValue (info, (float) getValue()), juce::Rectangle<float> (b.getWidth() * 0.4f, 0.0f, b.getWidth() * 0.6f, 14.0f), juce::Justification::centredRight, false);
     const float x0 = 4.0f, x1 = b.getWidth() - 4.0f, y = 22.0f;
     const float n = juce::jlimit (0.0f, 1.0f, (float) valueToProportionOfLength (getValue()));
@@ -1284,7 +1284,7 @@ void Ring::drawMiddle (juce::Graphics& g)
     if (base > 0.01f)
     {
         text ("SEED " + juce::String (panel.seed()), c.x, c.y - 66.0f, 160.0f, 14.0f, sk::rite::mono (12.0f), look::kDim.withAlpha (0.75f * base));
-        text ("RITUAL", c.x, c.y - 46.0f, 190.0f, 24.0f, sk::rite::cinzel (19.0f).withExtraKerningFactor (0.3f), look::kInk.withAlpha (0.92f * base));
+        text ("RITUAL", c.x, c.y - 46.0f, 190.0f, 24.0f, sk::rite::cinzel (16.0f).withExtraKerningFactor (0.22f), look::kInk.withAlpha (0.92f * base));
         text (juce::String (L.nRing) + " OF " + juce::String (kSlots) + " PLACES", c.x, c.y - 27.0f, 190.0f, 14.0f, sk::rite::mono (12.0f), look::kDim.withAlpha (base));
         text (juce::String (L.nLane) + " OF 3 IN THE LANE", c.x, c.y - 13.0f, 190.0f, 14.0f, sk::rite::mono (12.0f), look::kDim.withAlpha (base));
     }

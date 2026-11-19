@@ -308,7 +308,7 @@ VisageEditor::VisageEditor (VisageProcessor& p)
     static const struct { int param; const char* label; } dials[8] = {
         { pObject, "Object" }, { pSize, "Size" }, { pClosed, "Closed" }, { pBody, "Body" },
         { pRattle, "Rattle" }, { pRust, "Rust" }, { pBreath, "Breath" }, { pTone, "Tone" } };
-    for (int i = 0; i < 8; ++i) nodes8[(size_t) i] = node (dials[i].param, dials[i].label, 45.0f * (float) i);
+    for (int i = 0; i < 8; ++i) nodes8[(size_t) i] = node (dials[i].param, dials[i].label, 45.0f * (float) i, 158.0f);
     nodes8[0]->choiceBoxW = 58.0f;   // "HELMET", "STATUE" are wider than the default value box
 
     button ("NEW WEAR", [this] { typed.reroll(); })->setTooltip ("A different set of rattles and a different drift of rust. Lock Randomness keeps the ones you have.");

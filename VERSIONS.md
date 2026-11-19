@@ -25,65 +25,65 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.4.0 | Gauntlet | 1.13.1 |
-| Upmix71 | 1.6.0 | Castbound | 1.12.1 |
-| Matterize | 1.5.1 | Leviathan | 1.11.0 |
-| Warband | 1.7.0 | Loot | 2.1.0 |
+| QuickSolo71 | 1.4.1 | Gauntlet | 1.13.2 |
+| Upmix71 | 1.6.1 | Castbound | 1.12.1 |
+| Matterize | 1.5.2 | Leviathan | 1.11.2 |
+| Warband | 1.7.1 | Loot | 2.1.1 |
 | Beastiary | 1.13.1 | Lich | 1.17.1 |
-| Siegecraft | 2.3.0 | | |
-| Haunt | 1.4.1 | Portal | 1.14.1 |
-| Incant | 1.3.1 | Gnomicide | 1.7.0 |
+| Siegecraft | 2.3.1 |  |  |
+| Haunt | 1.4.1 | Portal | 1.14.2 |
+| Incant | 1.3.1 | Gnomicide | 1.7.1 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.1 |
-| | | ItsComing | 1.4.1 |
-| | | GoblinGate | 1.7.2 |
-| | | Bramble | 1.4.0 |
-| | | Polymorph | 1.10.1 |
-| | | SirLongbody | 1.8.1 |
-| Legion | 3.3.0 | Corruption | 1.8.0 |
+|  |  | ItsComing | 1.4.1 |
+|  |  | GoblinGate | 1.7.3 |
+|  |  | Bramble | 1.4.0 |
+|  |  | Polymorph | 1.10.1 |
+|  |  | SirLongbody | 1.8.1 |
+| Legion | 3.3.1 | Corruption | 1.8.1 |
 | Inferno | 1.6.0 | Congregation | 1.9.0 |
-| Liturgy | 1.11.2 | Ono | 1.8.0 |
-| Harbinger | 1.16.1 | Grindstone | 1.9.0 |
-| | | Tongues | 1.8.0 |
+| Liturgy | 1.11.2 | Ono | 1.8.1 |
+| Harbinger | 1.16.2 | Grindstone | 1.9.0 |
+| | | Tongues | 1.8.1 |
 | | | Ouroboros | 1.10.0 |
-| | | Farcall | 2.7.1 |
+| | | Farcall | 2.7.3 |
 | | | Penrose | 1.7.0 |
-| | | Changeling | 1.9.0 |
-| | | Wayfarer | 1.6.0 |
+| | | Changeling | 1.9.1 |
+| | | Wayfarer | 1.6.2 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.9.0 |
+| | | Quarrel | 1.9.1 |
 | | | Plate | 1.7.0 |
 | | | Undercroft | 1.8.0 |
-| | | Conflux | 1.17.0 |
-| | | Vessel | 1.12.1 |
-| | | Exorcist | 1.4.1 |
-| | | Herald | 1.2.1 |
-| | | Coven | 1.5.1 |
-| | | Masquerade | 1.5.1 |
-| | | Aether | 1.5.2 |
+| | | Conflux | 1.17.1 |
+| | | Vessel | 1.12.3 |
+| | | Exorcist | 1.4.2 |
+| | | Herald | 1.2.3 |
+| | | Coven | 1.5.4 |
+| | | Masquerade | 1.5.2 |
+| | | Aether | 1.5.4 |
 | | | Reaver | 1.6.1 |
-| | | Revenant | 1.6.0 |
-| | | Slumber | 0.8.2 |
-| | | Canopy | 1.2.0 |
-| | | Leyline | 1.2.1 |
+| | | Revenant | 1.6.1 |
+| | | Slumber | 0.8.4 |
+| | | Canopy | 1.2.1 |
+| | | Leyline | 1.2.2 |
 | | | Hallmark | 1.1.0 |
-| | | BellOfSilence | 1.3.0 |
-| | | Aeolus | 1.1.0 |
-| | | Temper | 1.1.0 |
-| | | Shroom | 1.2.0 |
-| | | Visage | 1.1.0 |
-| | | Augur | 1.1.0 |
-| | | Puppeteer | 1.4.1 |
+| | | BellOfSilence | 1.3.1 |
+| | | Aeolus | 1.1.1 |
+| | | Temper | 1.1.1 |
+| | | Shroom | 1.2.1 |
+| | | Visage | 1.1.1 |
+| | | Augur | 1.1.1 |
+| | | Puppeteer | 1.4.3 |
 | | | Whorl | 1.1.1 |
 | | | Atlas | 1.0.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
-| Loudmark | 1.5.0 | | |
+| DownmixCheck | 1.4.1 | Behemoth | 1.11.0 |
+| Loudmark | 1.5.1 | | |
 | Apothecary | 1.3.0 | | |
 | Masonry | 1.10.0 | | |
 | Hollow | 1.8.0 | | |
-| Pan71 | 1.5.0 | Sieve | 1.8.2 |
+| Pan71 | 1.5.2 | Sieve | 1.8.4 |
 | Conjure | 1.13.1 | | |
 
 ## Changelog
@@ -107,6 +107,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Offline (`tests/track_test.cpp`; synthetic harmonic voices with sibilant noise, rumble, boom and tilt): neutral = the input delayed exactly; EQ lands within 1 dB; the de-esser takes 4.8 dB off the 6.5 kHz band and 0.3 dB off the 500 Hz band; the leveler narrows a 20 dB gap to 11 dB; Punch moves crest 16.8 to 20.1 dB; Hold Loudness lands -23.0 LUFS from -32.3; the limiter holds -6.0 dBFS; the Doctor raises the rumble filter for a rumbly voice, cuts Warmth and Weight for a boomy one, lifts Presence for a dull one, de-esses more as sibilance grows, adds Level for wilder dynamics, and every case ends within 0.5 LU of -23. CPU 1.2 % stereo. This cannot show how the Doctor's guesses sound on a real voice, hit or ambience.
 - The bus editor's header gives up 40 px of the ENTER KEY button for a MODE button. Bus mode is otherwise untouched (its 20 presets, tests and engine pass as before).
 
+### Aeolus 1.1.1 and Temper 1.1.1 (UI bug check from fresh screenshots) (2026-11-19)
+- Aeolus: the licence button (ENTER KEY) no longer covers Match level and the Calm/Gale wind meter; the Follow pill is wide enough for "Whole sound"; Match level and A / B moved to the second row, the wind meter is shorter. Temper: the left switches are wider ("Export: Stem bands" was cut off) and the stems chip says DRAG BAND STEMS when idle (it showed RENDERING STEMS... with no sound). Editors only; no sound changes. Compiled and drawn with `tools/screenshots`.
+
+### Second UI review, round 3: the recommendations, and group D's fixes (2026-11-19; every change redrawn by the screenshot harness and looked at; no sound change in any plugin)
+- **Kit (shared frames):** Rite frame (SkRite.h): the ENTER KEY button sits inside the card clear of the corner scroll; the preset chip is 182 wide (172 before) and still clears the "RITE" tag; with no drag chip the bottom buttons fill more of the row (up to 200 each), so Grindstone, Hallmark, Penrose, Undercroft, Leviathan and Visage no longer end in an empty slot. Cantrip frame (SkCantrip.h): a bar reserves as much room for its value as the widest value it can show (GoblinGate SPEED, SirLongbody STRETCH, Leyline LEVEL and RANGE no longer run over the bar end); the default bar label width is 104 (was 96); preset names of 7 or more characters drop to half size sooner (CUSTOM* no longer touches the icon). Wide Hand header (SkUI.h): beside an extra button the UNLICENSED button is 100 wide so it clears the title block (Coven).
+- **Moved or renamed controls** (the manuals were updated): Masquerade 1.5.2: Live Take is a slider on the plate beside Mode (THE OUT keeps Output, Ceiling, Match). Slumber 0.8.4: Drive moved from III ECHO to II FILTER. Leviathan 1.11.2: the eight dials stand on a true ring (clockwise from the top: Submerge, Depth, Tail, Sonar, Whale Song, Creature, Level, Distance). Quarrel 1.9.1: NEXT PROJECTILE is NEXT SHOT. Loot 2.1.1: ARM INPUT is ARM. Vessel 1.12.3: "Tame/Emphasize". Wayfarer 1.6.2: the Walk switch has its own WALK row. Sieve 1.8.4: the Heat bar is labelled. Hollow 1.7.2 and Pan71 1.5.2: the licence button reads ENTER KEY. Apothecary 1.2.2: the hint beside FRONT is a titled card ("STEREO BUS"). Warband 1.7.1: "2+ bands" beside the disabled Band Spread.
+- **Other fixes:** Siegecraft 2.3.1 (the YOUR SOUNDS hint clear of "0 of 22"), Legion 3.3.1 (the FORMATION and MOOD captions aligned with ENVIRONMENT), Gauntlet 1.13.2 (the Well hint), Herald 1.2.3 (bigger dials in the one-row cards), Coven 1.5.4 (the Weight art text; the header buttons), Conflux 1.17.1 (the RITUAL title and the card slider fonts), Aether 1.5.4 (the -24 and +24 end labels inside the ring), Corruption 1.8.1 (the eclipse disc fades in), Bell of Silence 1.3.1 and Augur 1.1.1 (labels off the frame), Puppeteer 1.4.3 (the empty-state circle and the source sigils), Forge-fire 1.7.2 (the tab pip), Ono 1.8.1 (subtitle backing, wider tabs), Tongues 1.8.1 and Shroom 1.2.1 (readout and label backings), Visage 1.1.1 (ring inward), Loudmark 1.5.1 (footer), Masonry 1.9.3, Matterize 1.5.2, QuickSolo71 1.4.1, Upmix71 1.6.1, Gnomicide 1.7.1, Leyline 1.2.2, Sieve, GoblinGate 1.7.3, DownmixCheck 1.4.1 and Hollow (number formatting: a float with 0 decimals printed every digit, "10.6826").
+- **Judged and left alone, with the reason:** Whorl's half-empty cards (each card is one function), Ouroboros' node sizes (identical; the long value arc only looks bigger), Tongues' ring spacing (seven nodes are evenly spaced), Ono's take slots over the cloak (needs a redesign of the lower card), Liturgy's larger Glitch dial and Beastiary's plate headings (both deliberate), the idle "RENDERING..." chips (the harness catches the plugin really rendering at start-up), Canopy's empty band (the Rite layout's reserved button row; a kit matter).
+
 ### Temper 1.1.0 and Aeolus 1.1.0 (game-asset features) (2026-11-19; engines and analysis tested offline on synthetic sounds, editors not compiled (no JUCE here), not built or heard)
 - **Both**: an **A / B** switch (two complete settings kept with the session, `SkAB.h`; the first time you go to an empty slot it starts as a copy), and a footer with **loudness (LUFS, BS.1770 K-weighted, momentary) and crest factor in and out** (`SkMeter.h`, new kit file; tested at 44.1, 48 and 96 kHz).
 - **Temper**: a **hit report** on the card (attack time, crest factor, tail length, and per band how sharp the attack is and how far the tail falls from the body), **SET AS TEMPLATE / MATCH** (sets the six Attack and Sustain dials so the loaded sound's attack and tail come closer to the template's; an offline search that renders the sound through the engine about a hundred times in a background thread; the template is saved with the session), and a **Variations** export (EXPORT now picks Stem bands, Stem parts or Variations; Variations is 2 to 8 files, Variance 0 to 100 % says how far each band's Attack, Sustain and Level stray, a fixed seed repeats exactly, NEW SEEDS gives a different set). The old STEMS switch becomes EXPORT (parameters 24 to 26).
@@ -124,6 +133,21 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - `SkSlotPrep.h` now measures K-weighted loudness (80 Hz high-pass and a +4 dB shelf at 2 kHz, close to LUFS) of each sound where it really is: the loudest 0.35 s for a hit, the gated whole for a constant sound (steady = no 0.4 s block more than 3 dB above the median block). Each bank has a target (Traits `kBankTargetDb`, dB at unit peak) and each sound is brought to it (-20 to +12 dB), so the ambience beds sit about 11 dB under the hits and no sound in a bank is louder than its neighbours. A sound more than 6 dB from its target carries the new warning bit 16 in the View. `slotprep_test.cpp`: a bed and hits of very different levels all land within 1.5 dB of their targets, the bed 8 dB under the hit; the bed is found steady, the hit is not.
 - Legion: its endless beds (fire, murmur, beasts, air) now play through it too (no silent head or tail in the loop, the premix gain); in the test the beds-only scene is 14.6 dB lower (-22.7 to -37.3 dB) and the events are unchanged (-30.5 to -30.9 dB); the bed targets are 11 dB under the hit targets. Siegecraft: the Ambience bank sits 8 to 10 dB under its other banks.
 - The targets are first guesses from synthetic sounds; a real library will show whether the beds want to be nearer or further. Raise or lower a bank's number in the Params file.
+
+### Rite frame: ENTER KEY inside the card, wider preset chip; Loot 2.1.1; Farcall 2.7.3 (2026-11-19; from the second UI review; redrawn by the screenshot harness)
+- **Kit (SkRite.h, all Rites):** the ENTER KEY button (shown only while unlicensed) moved 12 px in from the card's top-right corner flourish and is a little narrower (112); the preset chip is 24 px wider (196) so long preset names are less often cut off (a long title already shrinks to clear it). Opt-in nothing: it changes where two things stand in every Rite, so every Rite's screenshot was redrawn.
+- **Loot 2.1.1:** the bottom button "ARM INPUT" did not fit beside three others and the drag chip (it read "ARM IN..."); it is "ARM" (the help text says what it does). **Farcall 2.7.3:** the Speed slider under Motion is a stacked row (name and value on one line, the slider under them) so the track has the full width.
+
+### Second UI review, group A: Siegecraft 2.2.1, Portal 1.14.2, Harbinger 1.16.2, Farcall 2.7.2, Vessel 1.12.2, Coven 1.5.2, Exorcist 1.4.2, Herald 1.2.2 (2026-11-19; each redrawn by the screenshot harness and checked)
+- Truncated labels: Siegecraft's "Distance Haze" row is "Haze"; Portal's "Gate Direct...", "Gate Dista...", "Generated ..." are "Gate Angle", "Gate Dist.", "Layer"; Harbinger's Format choice "Auto (track)" is "Auto"; Coven's "Keep loudness" is "Keep loud" and its Weight text box is wider; Herald's card title "THE PERFORMANCE" is "THE ACTING" (it touched the card borders).
+- Taglines that ran under the UNLICENSED button are shorter in Farcall, Vessel and Coven. Exorcist's CLEAR button no longer overlaps the DROP A TAKE chip.
+
+### Second UI review, group B: Puppeteer 1.4.2, Slumber 0.8.3, Aether 1.5.3, Canopy 1.2.1, Changeling 1.9.1 (2026-11-19; each redrawn by the screenshot harness and checked)
+- **Puppeteer 1.4.2:** the source tiles' labels (FOLLOW, CHAOS, MATH2, STEP1) are in a smaller font and no longer run into the sigils. **Slumber 0.8.3:** the CLEAR button is wider (LOOP REC narrower) so its text no longer touches the borders. **Aether 1.5.3:** the centre text "FORMANTS FOLLOW" is no longer cut off (its box is wider). **Canopy 1.2.1:** the tree stands lower so the CENTRE label is readable. **Changeling 1.9.1:** the LOWER and HIGHER hints are no longer hidden under the TIMING and DECAY knobs.
+
+### Second UI review, first results: Revenant 1.6.1, Leviathan 1.11.1 (2026-11-19; found on the rendered windows; editors compiled and redrawn by the screenshot harness)
+- **Revenant 1.6.1:** the centre prompt "ARM INPUT OR DROP A SOUND" ran under the TONE and PITCH nodes (it is now higher and narrower); the LOOK-AHEAD label moved inside the disc (it collided with the TAIL, GAP and PHRASE labels); the cyan "now" line is shorter (it cut through the PHRASE label).
+- **Leviathan 1.11.1:** the depth readout ("0 M") no longer sits on the bottom-left corner flourish.
 
 ### Legion 3.2.0, Siegecraft 2.2.0: every soldier is someone, sounds are checked and matched, the army has a story, a wider field, a map that shows what plays (2026-11-19; engines tested offline, editor not compiled (no JUCE here), not auditioned)
 - **New kit header `SkSlotPrep.h` (opt-in):** looks after the sounds you gave, one slot at a time, only when one changed: takes off a DC offset, fades the head and tail 1.5 ms (no click), finds the silent head and tail (below -50 dB of the peak) so the sound starts where it really starts, measures its loudness (loudest 0.35 s over the peak) and flags clipping, DC and very quiet sounds; per bank it brings every sound to the bank's median loudness (0.5 to 2 x), so no file stands out. `tests/slotprep_test.cpp` passes. Both plugins use it (the data in a slot is edited in place: only its ends and its DC offset change).

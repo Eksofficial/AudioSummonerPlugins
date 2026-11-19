@@ -442,7 +442,7 @@ void SiegeMap::paint (juce::Graphics& g)
         // Siegecraft makes no sounds of its own: say so in the strip until it has some
         if (have == 0)
         {
-            const auto hint = strip.withTrimmedLeft (84.0f).reduced (3.0f, 3.0f);
+            const auto hint = strip.withTrimmedLeft (92.0f).reduced (3.0f, 3.0f);
             g.setColour (skc::bg.withAlpha (0.92f));
             g.fillRoundedRectangle (hint, 3.0f);
             g.setColour (skc::dim);
@@ -986,7 +986,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     row (0, pEbb, "Ebb");
 
     wideCard (0, "THE FIELD", "distance and variety", art (4));
-    row (0, pHaze, "Distance Haze");
+    row (0, pHaze, "Haze");
     row (0, pEcho, "Distant Echo");
     row (0, pReverb, "Reverb");
     row (0, pDecay, "Decay");

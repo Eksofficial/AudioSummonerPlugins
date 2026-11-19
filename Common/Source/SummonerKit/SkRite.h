@@ -762,10 +762,10 @@ namespace sk::rite
 
         void resized() override
         {
-            chip.setBounds (kW - 18 - 28 - 6 - 28 - 8 - 172, 14, 172, 28);
+            chip.setBounds (kW - 18 - 28 - 6 - 28 - 8 - 182, 14, 182, 28);   // 182 wide (was 172): a little more room for long preset names, still clear of the "RITE" tag (196 clipped it)
             gear.setBounds (kW - 18 - 28 - 6 - 28, 14, 28, 28);
             help.setBounds (kW - 18 - 28, 14, 28, 28);
-            licenseButton.setBounds (stageRect.getRight() - 128, stageRect.getY() + 6, 122, 20);   // over the card's top-right corner, only while unlicensed
+            licenseButton.setBounds (stageRect.getRight() - 150, stageRect.getY() + 16, 108, 20);   // inside the card's top-right corner (clear of the corner flourish), only while unlicensed
             licenseButton.toFront (false);
             if (stage != nullptr) stage->setBounds (stageRect);
             drawer.setBounds (stageRect);
@@ -773,7 +773,7 @@ namespace sk::rite
             // the buttons keep clear of the drag chip: narrower when there is not room for 150 each
             const int nb = (int) buttons.size();
             const int room = (dragSet != nullptr ? kW - 18 - 214 - 10 : kW - 18) - 18;
-            const int bw = nb > 0 ? juce::jlimit (60, 150, (room - 8 * (nb - 1)) / nb) : 150;
+            const int bw = nb > 0 ? juce::jlimit (60, dragSet != nullptr ? 150 : 200, (room - 8 * (nb - 1)) / nb) : 150;   // with no drag chip the buttons fill more of the row (up to 200 each)
             int x = 18;
             for (auto& b : buttons) { b->setBounds (x, 500, bw, 36); x += bw + 8; }
             if (dragSet != nullptr) dragSet->setBounds (kW - 18 - 214, 500, 214, 36);

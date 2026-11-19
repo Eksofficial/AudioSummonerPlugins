@@ -391,7 +391,7 @@ TemperEditor::TemperEditor (TemperProcessor& p)
     chip.readyText = "DRAG BAND STEMS";
     chip.busyText = "RENDERING STEMS...";
     chip.files = [this] { return set.files(); };
-    chip.busy = [this] { return set.busy(); };
+    chip.busy = [this] { return sound.seconds() > 0.0f && set.busy(); };
     chip.onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
     chip.setTooltip ("Drag the files into your DAW or game project: the three stems (Low, Mid, High or Transient, Body, Sustain) or the variations (EXPORT on the card). Mono files. Right-click to save a copy.");
     setDragSet (chip);

@@ -80,7 +80,7 @@ class LoudmarkAudioProcessorEditor : public juce::Component,
                                      private grimoire::Listener
 {
 public:
-    static constexpr int designW = 900, designH = 552;
+    static constexpr int designW = 900, designH = 568;
 
     explicit LoudmarkAudioProcessorEditor (LoudmarkAudioProcessor&);
     ~LoudmarkAudioProcessorEditor() override;

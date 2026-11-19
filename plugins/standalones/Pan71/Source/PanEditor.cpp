@@ -194,7 +194,7 @@ void PanFieldView::paint (juce::Graphics& g)
     {
         const float f = 0.25f * (float) k, m = pan71::Engine::metresAt (f, maxM);
         const auto p = toPx (62.0f, f);
-        const juce::String t = juce::String (m, m < 10.0f ? 1 : 0) + " m";
+        const juce::String t = (m < 10.0f ? juce::String (m, 1) : juce::String (juce::roundToInt (m))) + " m";   // (String (m, 0) prints every digit: "10.6826")
         const juce::Rectangle<float> tr (p.x - 18.0f, p.y - 6.0f, 36.0f, 12.0f);
         g.setColour (fab::displayBot.withAlpha (0.85f));
         g.fillRoundedRectangle (tr.reduced (4.0f, 0.0f), 3.0f);

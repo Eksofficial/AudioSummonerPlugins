@@ -298,7 +298,8 @@
     "**Automation:** every control is automatable, including Bypass. Bypass passes the input through, delay-matched.",
     "**Saved with the project:** all settings and the sounds you loaded or built, with the window size.",
     "**Licence:** needs a licence key. Without one it works fully, but the sound goes silent for 5 seconds every 50 seconds. Enter the key with the button in the window. One key unlocks Siegecraft, and a bundle or all-plugins key does too.",
-    "**Your sounds are checked and matched** (2.2): each sound you give is cleaned (a DC offset taken off, the head and tail faded so there is no click, the silence at the start and end trimmed), and every sound in a bank is brought to the bank's median loudness, so no file stands out. The files on disk are never changed."
+    "**Your sounds are checked and matched** (2.2): each sound you give is cleaned (a DC offset taken off, the head and tail faded so there is no click, the silence at the start and end trimmed), and every sound in a bank is brought to the bank's median loudness, so no file stands out. The files on disk are never changed.",
+    "**Loudness** (2.3): each bank is also matched by a loudness check close to LUFS (a K-weighted measure that counts the lows less and the highs a little more), so the files in a bank sit at about the same loudness whatever their peak level. The sounds that run all the time under the hits are premixed per bank."
    ]
   }
  ],

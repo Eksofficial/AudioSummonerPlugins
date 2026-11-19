@@ -465,7 +465,7 @@ GnomicideEditor::GnomicideEditor (GnomicideProcessor& p)
                    "A horde of tiny gnomes made of your sound. They chatter along with your track and say your words back, tiny and very high "
                    "(Mimic; Babble turns drums and music into gnome talk). Only peaks scare them: they scatter screaming, then go quiet. Their mood "
                    "follows what happens autonomously in real time. Click a gnome to make it happy. Press SMASH, or right-click a gnome, to drop something on one: "
-                   "the squeak, the hit, the shards, the gasps, and the hat landing last. Automate the Smash switch to smash at the same spot every time." }),
+                   "the squeak, the hit, the shards, the gasps, and the hat landing last. Automate the Smash switch to smash at the same spot every time.", true }),   // (ribbonUp: the CANTRIP ribbon ran under the preset bar)
       typed (p), garden (p)
 {
     setScene (garden);

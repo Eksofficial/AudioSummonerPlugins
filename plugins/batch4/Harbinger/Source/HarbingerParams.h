@@ -113,7 +113,7 @@ namespace hrb
     inline const char* const kColours[]     = { "Clean", "Warm tape", "Crushed", "Alien ring", "Industrial grind", "Radio", "Haunted wobble", "Muffled", "Bright air" };
     inline const char* const kRiseGates[]   = { "Smooth", "Stutter", "Tremolo", "Chop (speeding up)" };
     constexpr int kNumRiseSources = 16, kNumHitSources = 17, kNumTailKinds = 9, kNumColours = 9, kNumRiseGates = 4;
-    inline const char* const kFormats[]    = { "Auto (track)", "Stereo", "Binaural", "5.1", "7.1" };
+    inline const char* const kFormats[]    = { "Auto", "Stereo", "Binaural", "5.1", "7.1" };
     inline const char* const kMotions[]    = { "Auto", "Static", "Orbit cw", "Orbit ccw", "Converge", "Diverge", "Front-to-back", "Back-to-front" };
     inline const char* const kRouteNames[kRoutes] = { "Noise sweep", "Shepard rise", "Pulses", "Reverse swell", "Scrape", "Crack", "Body", "Tail" };
 
