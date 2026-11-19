@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.4.0 | Gauntlet | 1.13.1 |
 | Upmix71 | 1.6.0 | Castbound | 1.12.1 |
 | Matterize | 1.5.1 | Leviathan | 1.11.1 |
-| Warband | 1.7.0 | Loot | 2.1.0 |
+| Warband | 1.7.0 | Loot | 2.1.1 |
 | Beastiary | 1.13.1 | Lich | 1.17.1 |
 | Siegecraft | 2.2.1 | | |
 | Haunt | 1.4.1 | Portal | 1.14.2 |
@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.16.2 | Grindstone | 1.9.0 |
 | | | Tongues | 1.8.0 |
 | | | Ouroboros | 1.10.0 |
-| | | Farcall | 2.7.2 |
+| | | Farcall | 2.7.3 |
 | | | Penrose | 1.7.0 |
 | | | Changeling | 1.9.1 |
 | | | Wayfarer | 1.6.0 |
@@ -86,6 +86,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Rite frame: ENTER KEY inside the card, wider preset chip; Loot 2.1.1; Farcall 2.7.3 (2026-11-19; from the second UI review; redrawn by the screenshot harness)
+- **Kit (SkRite.h, all Rites):** the ENTER KEY button (shown only while unlicensed) moved 12 px in from the card's top-right corner flourish and is a little narrower (112); the preset chip is 24 px wider (196) so long preset names are less often cut off (a long title already shrinks to clear it). Opt-in nothing: it changes where two things stand in every Rite, so every Rite's screenshot was redrawn.
+- **Loot 2.1.1:** the bottom button "ARM INPUT" did not fit beside three others and the drag chip (it read "ARM IN..."); it is "ARM" (the help text says what it does). **Farcall 2.7.3:** the Speed slider under Motion is a stacked row (name and value on one line, the slider under them) so the track has the full width.
 
 ### Second UI review, group A: Siegecraft 2.2.1, Portal 1.14.2, Harbinger 1.16.2, Farcall 2.7.2, Vessel 1.12.2, Coven 1.5.2, Exorcist 1.4.2, Herald 1.2.2 (2026-11-19; each redrawn by the screenshot harness and checked)
 - Truncated labels: Siegecraft's "Distance Haze" row is "Haze"; Portal's "Gate Direct...", "Gate Dista...", "Generated ..." are "Gate Angle", "Gate Dist.", "Layer"; Harbinger's Format choice "Auto (track)" is "Auto"; Coven's "Keep loudness" is "Keep loud" and its Weight text box is wider; Herald's card title "THE PERFORMANCE" is "THE ACTING" (it touched the card borders).

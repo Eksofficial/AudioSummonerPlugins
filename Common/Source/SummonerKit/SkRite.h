@@ -762,10 +762,10 @@ namespace sk::rite
 
         void resized() override
         {
-            chip.setBounds (kW - 18 - 28 - 6 - 28 - 8 - 172, 14, 172, 28);
+            chip.setBounds (kW - 18 - 28 - 6 - 28 - 8 - 196, 14, 196, 28);   // 196 wide (was 172) so long preset names are not cut off; a long title shrinks to clear it
             gear.setBounds (kW - 18 - 28 - 6 - 28, 14, 28, 28);
             help.setBounds (kW - 18 - 28, 14, 28, 28);
-            licenseButton.setBounds (stageRect.getRight() - 128, stageRect.getY() + 6, 122, 20);   // over the card's top-right corner, only while unlicensed
+            licenseButton.setBounds (stageRect.getRight() - 142, stageRect.getY() + 12, 112, 20);   // inside the card's top-right corner (clear of the corner flourish), only while unlicensed
             licenseButton.toFront (false);
             if (stage != nullptr) stage->setBounds (stageRect);
             drawer.setBounds (stageRect);

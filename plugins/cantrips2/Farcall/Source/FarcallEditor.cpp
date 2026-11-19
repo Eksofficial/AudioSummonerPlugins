@@ -470,7 +470,11 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
     plate (std::make_unique<Caption> ("BARRIER"),  { 656, 8, 80, 18 });    list (pBarrier,  { 652, 28, 84, rowH * 6 });
     plate (std::make_unique<Caption> ("MATERIAL"), { 746, 8, 100, 18 });   list (pMaterial, { 742, 28, 108, rowH * 7 });
     goButton = plate (std::make_unique<sk::ui::TextButton> ("GO"), { 108, 132, 84, 26 });
-    plate (std::make_unique<sk::ui::Row> (proc, pSpeed, "Speed"), { 12, 170, 176, 22 });   // under Space and Motion, by GO
+    {
+        // under Space and Motion, by GO: stacked (name and value on one line, the slider under them) so the track has the full width
+        auto* speedRow = plate (std::make_unique<sk::ui::Row> (proc, pSpeed, "Speed"), { 12, 174, 176, 32 });
+        speedRow->setStacked (true);
+    }
     goButton->onClick = [this] { typed.sendCommand (cmdGo); };
     goButton->setTooltip ("Send the sound on its way: Approach, Recede or Pass By (the Motion list), starting from where the bell is, at the Speed you set, with the pitch bending as it moves. Plays your bound sound too.");
     {
