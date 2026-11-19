@@ -304,13 +304,13 @@ SlumberEditor::SlumberEditor (SlumberProcessor& p)
         auto b = std::make_unique<sk::ui::TextButton> ("LOOP REC");
         b->setTooltip ("On: record into the loop (up to 5 s). Off: the recorded sound starts looping.");
         b->onClick = [this] { flip (pLoopRec); };
-        recButton = plate (std::move (b), { 708, 180, 98, 26 });
+        recButton = plate (std::move (b), { 708, 180, 86, 26 });
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("CLEAR");
         b->setTooltip ("Forget the recorded loop.");
         b->onClick = [this] { typed.sendCommand (Dsp::cmdClearLoop); };
-        plate (std::move (b), { 810, 180, 38, 26 });
+        plate (std::move (b), { 798, 180, 50, 26 });
     }
     {
         auto gear = std::make_unique<GearButton>();

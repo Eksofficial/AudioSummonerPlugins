@@ -48,7 +48,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ouroboros | 1.10.0 |
 | | | Farcall | 2.7.1 |
 | | | Penrose | 1.7.0 |
-| | | Changeling | 1.9.0 |
+| | | Changeling | 1.9.1 |
 | | | Wayfarer | 1.6.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -61,11 +61,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.2.1 |
 | | | Coven | 1.5.1 |
 | | | Masquerade | 1.5.1 |
-| | | Aether | 1.5.2 |
+| | | Aether | 1.5.3 |
 | | | Reaver | 1.6.1 |
 | | | Revenant | 1.6.1 |
-| | | Slumber | 0.8.2 |
-| | | Canopy | 1.2.0 |
+| | | Slumber | 0.8.3 |
+| | | Canopy | 1.2.1 |
 | | | Leyline | 1.2.1 |
 | | | Hallmark | 1.1.0 |
 | | | BellOfSilence | 1.3.0 |
@@ -74,7 +74,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Shroom | 1.2.0 |
 | | | Visage | 1.1.0 |
 | | | Augur | 1.1.0 |
-| | | Puppeteer | 1.4.1 |
+| | | Puppeteer | 1.4.2 |
 | | | Whorl | 1.1.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
@@ -86,6 +86,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Second UI review, group B: Puppeteer 1.4.2, Slumber 0.8.3, Aether 1.5.3, Canopy 1.2.1, Changeling 1.9.1 (2026-11-19; each redrawn by the screenshot harness and checked)
+- **Puppeteer 1.4.2:** the source tiles' labels (FOLLOW, CHAOS, MATH2, STEP1) are in a smaller font and no longer run into the sigils. **Slumber 0.8.3:** the CLEAR button is wider (LOOP REC narrower) so its text no longer touches the borders. **Aether 1.5.3:** the centre text "FORMANTS FOLLOW" is no longer cut off (its box is wider). **Canopy 1.2.1:** the tree stands lower so the CENTRE label is readable. **Changeling 1.9.1:** the LOWER and HIGHER hints are no longer hidden under the TIMING and DECAY knobs.
 
 ### Second UI review, first results: Revenant 1.6.1, Leviathan 1.11.1 (2026-11-19; found on the rendered windows; editors compiled and redrawn by the screenshot harness)
 - **Revenant 1.6.1:** the centre prompt "ARM INPUT OR DROP A SOUND" ran under the TONE and PITCH nodes (it is now higher and narrower); the LOOK-AHEAD label moved inside the disc (it collided with the TAIL, GAP and PHRASE labels); the cyan "now" line is shorter (it cut through the PHRASE label).
