@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.8.1 |
 | Legion | 3.0.1 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.8.2 | Ono | 1.7.1 |
+| Liturgy | 1.9.0 | Ono | 1.7.1 |
 | Harbinger | 1.15.2 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
@@ -86,6 +86,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
+
+### Liturgy 1.9.0: the Acolyte window, step 1 (2026-11-19; editor not compiled (no JUCE here), not seen)
+The Figma Make design "Acolyte" drawn natively in JUCE (`LiturgyAcolyte.h`; no React, no web view). Window 1320 x 720 scaled to the wide Hand's footprint (900 x scale, aspect fixed). Drawn: top bar, three columns, altar with two turning orbits, breathing sigil, ember glow and four runes, three rows, activity meter, footer with the waveform. **Live: the AWAKENING knob only** (`pAwakening`, `SliderParameterAttachment`: automation, undo and presets as before). Static (drawn, not wired): the other knobs, the preset arrows, the BOUND/bypass button, the three row switches, CAST ANEW. The old wide Hand editor is kept in `LiturgyEditor.cpp`, unused. Animations are 30 Hz timers on the message thread with the export's durations (orbits 42 s and 29 s, sigil 4.8 s, glow 3 s, waveform 2.7 s). The waveform and the meter are decoration, not audio. DSP, parameter ids and presets are untouched.
 
 ### Puppeteer 1.1.0: the window comes alive (2026-11-18; editor not compiled here, the CI build is its first compile; not seen or heard)
 - Same layout, living pictures with a cult flair: every source tile shows itself (LFOs and steps as one cycle with a glowing head, Chaos as its loop, the others as a scrolling trace) over its own sigil; the chosen tile breathes. Threads carry flowing sparks (faster and brighter with the source) and end in a blood-red knot; each linked plugin's row has a live pull meter. The macros' arcs glow at the tip; each thread on THE THREADS has a needle riding its amount bar. THE SOURCE is a synth-style screen: grid, the shape with light under it, a head with an afterglow, a red mark for each thread at its own phase, the source's sigil, and sixteen votive candles burning along the bar. The step bars keep an afterglow and the playing step carries a candle. The plate has a slowly turning summoning circle (two rings, a seven-point star, the sources' sigils) behind the plugins, embers rising, and a crimson glow at its foot that grows with how hard the threads pull and pulses on the beat. The four card pictures move: the control bar tilts with Macro 1, the cords tremble, the ears scroll, the chosen sigil breathes between two candles.

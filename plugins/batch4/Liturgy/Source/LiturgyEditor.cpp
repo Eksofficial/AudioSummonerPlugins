@@ -1,4 +1,5 @@
 #include "LiturgyEditor.h"
+#include "LiturgyAcolyte.h"
 #include <algorithm>
 #include <cmath>
 
@@ -9,7 +10,7 @@ namespace
     constexpr float kPi = juce::MathConstants<float>::pi;
     constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
 
-    void liturgyPalette()
+    [[maybe_unused]] void liturgyPalette()
     {
         // Classic: dark ink, cold steel, old gold gears and ember
         skc::classic() = { juce::Colour (0xff0b1013), juce::Colour (0xff121a1f), juce::Colour (0xff0e161b), juce::Colour (0xff263640),
@@ -52,8 +53,9 @@ namespace
 
 juce::AudioProcessorEditor* LiturgyTraits::createEditor (sk::SkProcessorBase& p)
 {
-    liturgyPalette();
-    return sk::ui::makeEditor<LiturgyEditor> (static_cast<LiturgyProcessor&> (p));
+    // 1.9.0: the Acolyte window (Figma Make design, drawn natively). The wide Hand (LiturgyEditor, the gear map) stays
+    // in this file, unused, until the new window has every control; switch back by returning makeEditor<LiturgyEditor>.
+    return new ltg::acolyte::Window (static_cast<LiturgyProcessor&> (p));
 }
 
 //==============================================================================
