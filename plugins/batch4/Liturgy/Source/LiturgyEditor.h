@@ -12,8 +12,7 @@
 // small gears in ember, and a glitch tears slices across the ring.
 // Drag up and down on it to turn Awakening; double-click resets it.
 // It is the plate of the wide Hand (860 x 212): the gears sit in the middle on an
-// ellipse (x 230 to 650). 1.9: KEY (what is set once: Root, Scale, Octave, Voice) stands left
-// and BLEND (what you play with: Generated, Tuned Voice, Intone, Mix) right; Awakening is the slider under the gears.
+// ellipse (x 230 to 650), the option lists stand left and right.
 class LiturgyMap : public sk::ui::MapBase
 {
 public:
@@ -55,18 +54,8 @@ private:
 class LiturgyGear : public juce::Button
 {
 public:
-    LiturgyGear() : juce::Button ("More") { setTooltip ("Headphones (binaural), LFE send and Lock Randomness."); }
+    LiturgyGear() : juce::Button ("More") { setTooltip ("Shift and Formant of your tuned voice, Delta Solo, headphones (binaural), LFE send and Lock Randomness."); }
     void paintButton (juce::Graphics& g, bool over, bool down) override;
-};
-
-// 1.9: Delta Solo as an icon beside the gear (it was in the gear's pop-up): a triangle, lit in ember while it is on.
-class LiturgyDelta : public juce::Button
-{
-public:
-    explicit LiturgyDelta (sk::SkProcessorBase& p);
-    void paintButton (juce::Graphics& g, bool over, bool down) override;
-private:
-    std::unique_ptr<juce::ButtonParameterAttachment> attachment;
 };
 
 //==============================================================================

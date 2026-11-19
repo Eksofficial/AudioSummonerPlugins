@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.8.1 |
 | Legion | 3.0.1 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.9.0 | Ono | 1.7.1 |
+| Liturgy | 1.8.2 | Ono | 1.7.1 |
 | Harbinger | 1.15.2 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
@@ -86,11 +86,6 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
-
-### Liturgy 1.9.0: the plate regrouped by how you work (2026-11-19; editor not compiled (no JUCE here), not built or seen; no DSP, parameter or preset change)
-- First step of a layout redesign (proposal A): the plate now has **KEY** on the left (what you set once: Root as twelve chips, Scale list, Octave, Voice), the gears and a wide **Awakening** slider in the middle, and **BLEND** on the right (Generated, Tuned Voice, Intone, Mix, all of which decide how much machine you hear). **Delta Solo** is an icon beside the gear (a triangle, ember while on); the gear popup keeps Headphones, LFE Send and Lock Randomness.
-- Everything that left the plate has a new home: card I is **YOUR VOICE** (Robot, Shift, Formant; no picture, since its old one drew Root, Octave and Intone), Carrier is a row on THE CHANT (five rows, no dial), Glitch Sync a row on THE GLITCH (its dial is 46 like the others now), Room a row on THE VAULT (Mix moved to BLEND).
-- Parameter IDs, ranges, automation and saved states are unchanged. Unseen: whether the Voice row's text ("Child / Falsetto") fits the plate row, the card-I gap (no picture) and the empty space under BLEND. The manual, the readme and the website screenshot still show the old window.
 
 ### Puppeteer 1.1.0: the window comes alive (2026-11-18; editor not compiled here, the CI build is its first compile; not seen or heard)
 - Same layout, living pictures with a cult flair: every source tile shows itself (LFOs and steps as one cycle with a glowing head, Chaos as its loop, the others as a scrolling trace) over its own sigil; the chosen tile breathes. Threads carry flowing sparks (faster and brighter with the source) and end in a blood-red knot; each linked plugin's row has a live pull meter. The macros' arcs glow at the tip; each thread on THE THREADS has a needle riding its amount bar. THE SOURCE is a synth-style screen: grid, the shape with light under it, a head with an afterglow, a red mark for each thread at its own phase, the source's sigil, and sixteen votive candles burning along the bar. The step bars keep an afterglow and the playing step carries a candle. The plate has a slowly turning summoning circle (two rings, a seven-point star, the sources' sigils) behind the plugins, embers rising, and a crimson glow at its foot that grows with how hard the threads pull and pulses on the beat. The four card pictures move: the control bar tilts with Macro 1, the cords tremble, the ears scroll, the chosen sigil breathes between two candles.
