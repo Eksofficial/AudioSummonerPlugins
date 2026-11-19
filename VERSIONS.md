@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.8.1 |
 | Legion | 3.0.1 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.9.0 | Ono | 1.7.1 |
+| Liturgy | 1.10.0 | Ono | 1.7.1 |
 | Harbinger | 1.15.2 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
@@ -86,6 +86,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
+
+### Liturgy 1.10.0: one home per control, bigger plate sliders, 21 more presets (2026-11-19; engine and presets tested offline on synthetic sounds, editor not compiled (no JUCE here), not auditioned)
+- **A control lives in one place.** The gear popup is gone: its six controls each have exactly one home on page 2. **Shift** and **Formant** are rows in THE FINISHING (with Choir Spread, Vault Pre-delay, Machine Tone); **Delta Solo, Headphones, LFE Send and Lock Randomness** are in THE RITES; the five **glitch-type switches** are the cells of THE TEARS (each cell is the switch and the counter of that type, and shows "off" when muted). The Sigil's beads are now a display only (no dragging; every bead's parameter is controlled on page 1 or in a panel), and the middle gear no longer takes drags on page 2. The corner button that opened page 2 takes the gear's place.
+- **The close button is where the open button was**: the blown-up map is 20 px wider than the plate, so the button sits 10 px further in from its right edge (`expandSpot`) and lands on the same screen spot.
+- **Plate sliders (page 1)**: the bottom row (Robot, Awakening, Generated, Tuned Voice) was four one-line rows with about 40 px of track each, so thumbs clipped. They are now stacked rows (name and value on one line, the slider under them, as in the cards): Awakening is the widest (280 px), the others 154 to 172 px.
+- **21 more presets** (42 in all; appended, the original 21 are unchanged and render bit-identical): Monastery Server, Penitent Android, Cathedral Engine, Static Confessional, Tin Oracle, Drowned Choir, Shutdown Sequence, Whispering Relay, Ancient Intercom, Titan Waking, Glass Prayer, Broken Metronome, Hollow Saint, Cold Boot, Warden Protocol, Echo of Servitors, Rusted Hymn, Distant Signal, Iron Lullaby, Choir Compiler, Final Verdict. They use the 1.9 controls (Spread, Pre-delay, Tone, glitch types) where they help, and cover the voice types. **Unauditioned**: set from numbers and synthetic tests; the project's own check (`t_source`: every preset at least 3 dB from its nearest neighbour in spectrum and level) passes for all 42 after re-voicing 11 of them that were too close to others, and `t_page2` checks every preset is finite, under 0.95 and within -14 to +8 dB of the input (the 42 sit between -4.6 and +0.9 dB).
+- Tests: `t_page2`, `t_liturgy`, `t_source`, `t_voice_might` pass; the first 22 hashes (defaults and the original presets) match 1.8.2. Not seen: the editor (page 2's panels, the stacked plate row, the corner button). Send compile errors in one batch and screenshots of both pages.
 
 ### Liturgy 1.9.0: page 2, "The Sigil", and eight new parameters (2026-11-19; engine tested offline, editor not compiled (no JUCE here), not built or seen)
 - **Page 1 is unchanged** (the wide Hand as in 1.8.2). The button in the plate's corner (left of the gear) opens **page 2**: the map blown up to fill the window (the kit's `enableExpand`, as in Legion and Siegecraft).

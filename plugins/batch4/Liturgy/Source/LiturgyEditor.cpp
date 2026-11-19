@@ -100,17 +100,22 @@ LiturgyMap::LiturgyMap (LiturgyProcessor& p) : MapBase (p), typed (p)
     rowSpread = std::make_unique<sk::ui::Row> (p, pSpread, "Choir Spread");
     rowPre    = std::make_unique<sk::ui::Row> (p, pPreDelay, "Vault Pre-delay");
     rowTone   = std::make_unique<sk::ui::Row> (p, pTone, "Machine Tone");
-    for (int t = 0; t < 5; ++t) typeChips[(size_t) t] = std::make_unique<LiturgyChip> (p, pGtStutter + t, kGlitchNames[t]);
+    rowShift  = std::make_unique<sk::ui::Row> (p, pShift, "Shift");        // (these two were in the gear's pop-up)
+    rowFormant = std::make_unique<sk::ui::Row> (p, pFormant, "Formant");
+    for (int t = 0; t < 5; ++t) typeChips[(size_t) t] = std::make_unique<LiturgyChip> (p, pGtStutter + t, kGlitchNames[t], &typeCount[(size_t) t], &typeHot[(size_t) t]);
     for (juce::Component* c : { (juce::Component*) tgDelta.get(), (juce::Component*) tgPhones.get(), (juce::Component*) rowLfe.get(), (juce::Component*) tgLock.get(),
-                                (juce::Component*) rowSpread.get(), (juce::Component*) rowPre.get(), (juce::Component*) rowTone.get() })
+                                (juce::Component*) rowSpread.get(), (juce::Component*) rowPre.get(), (juce::Component*) rowTone.get(),
+                                (juce::Component*) rowShift.get(), (juce::Component*) rowFormant.get() })
         addChildComponent (*c);
     for (auto& c : typeChips) addChildComponent (*c);
+    expandBtn.setTooltip ("Page 2: the shape of the patch, the listening options and the finishing controls. Press again to come back.");
 }
 
 juce::Rectangle<int> LiturgyMap::expandSpot() const
 {
-    // the plate has the gear in its right corner, so the button stands left of it; blown up it takes the corner
-    return expanded ? juce::Rectangle<int> (getWidth() - 30, 6, 22, 22) : juce::Rectangle<int> (getWidth() - 58, 6, 22, 22);
+    // the plate's right corner. Blown up, the map is 20 px wider (it starts 10 px left of the plate and ends 10 px right of it), so the
+    // button stands 10 px further in from the right edge and so sits at the same spot on the screen as when it opens the page.
+    return expanded ? juce::Rectangle<int> (getWidth() - 38, 6, 22, 22) : juce::Rectangle<int> (getWidth() - 28, 6, 22, 22);
 }
 
 void LiturgyMap::resized()
@@ -295,48 +300,26 @@ void LiturgyMap::paint (juce::Graphics& g)
 
 void LiturgyMap::mouseDown (const juce::MouseEvent& e)
 {
+    if (expanded) return;   // page 2 is a display: its parameters are controlled in one place each (page 1, or the panels)
     dragStart = e.position;
-    if (expanded)
-    {
-        const float r = e.position.getDistanceFrom (sigilCentre());
-        if (r < kR0) { dragBead = -2; dragBegin (pAwakening, -1); return; }   // the middle gear: Awakening, by dragging up and down
-        const int b = beadAt (e.position);
-        if (b < 0) return;
-        dragBead = b;
-        dragBegin (beads[(size_t) b].param, -1);
-        setBeadFromRadius (b, r);
-        return;
-    }
     dragBegin (pAwakening, -1);
 }
 
 void LiturgyMap::mouseDrag (const juce::MouseEvent& e)
 {
-    if (expanded)
-    {
-        if (dragBead == -2) dragSet (pAwakening, dragV0 + (dragStart.y - e.position.y) / 2.2f);
-        else if (dragBead >= 0) setBeadFromRadius (dragBead, e.position.getDistanceFrom (sigilCentre()));
-        return;
-    }
+    if (expanded) return;
     dragSet (pAwakening, dragV0 + (dragStart.y - e.position.y) / 2.2f);
 }
 
 void LiturgyMap::mouseUp (const juce::MouseEvent&)
 {
-    if (expanded && dragBead == -1) return;
+    if (expanded) return;
     dragEnd();
-    dragBead = -1;
 }
 
-void LiturgyMap::mouseDoubleClick (const juce::MouseEvent& e)
+void LiturgyMap::mouseDoubleClick (const juce::MouseEvent&)
 {
-    if (expanded)
-    {
-        if (e.position.getDistanceFrom (sigilCentre()) < kR0) { resetParams ({ pAwakening }); return; }
-        const int b = beadAt (e.position);
-        if (b >= 0) resetParams ({ beads[(size_t) b].param });
-        return;
-    }
+    if (expanded) return;
     resetParams ({ pAwakening });
 }
 
@@ -351,7 +334,7 @@ void LiturgyMap::mouseExit (const juce::MouseEvent&) { if (hoverBead != -1) { ho
 
 void LiturgyMap::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
-    if (expanded && e.position.getDistanceFrom (sigilCentre()) >= kR0) return;   // on page 2 only the middle gear takes the wheel
+    if (expanded) return;
     dragBegin (pAwakening, -1);
     dragSet (pAwakening, param (pAwakening) + w.deltaY * 25.0f);
     dragEnd();
@@ -387,21 +370,13 @@ int LiturgyMap::beadAt (juce::Point<float> p) const
     return bd <= beadStep * 0.6f ? best : -1;
 }
 
-void LiturgyMap::setBeadFromRadius (int bead, float radius)
-{
-    const float norm = juce::jlimit (0.0f, 1.0f, (radius - kR0) / (kR1 - kR0));
-    const int idx = beads[(size_t) bead].param;
-    if (auto* p = proc.state->getParameter (proc.info (idx).id))
-        dragSet (idx, p->convertFrom0to1 (norm));   // (convertFrom0to1 keeps a skewed range right)
-}
-
 void LiturgyMap::layoutPage2()
 {
     const int px = 540, pw = juce::jmax (100, getWidth() - px - 10), H = getHeight();
-    rFlow   = { px, 30, pw, 160 };
-    rTears  = { px, 194, pw, 70 };
-    rRites  = { px, 268, pw, 126 };
-    rFinish = { px, 400, pw, juce::jmax (100, H - 400 - 8) };
+    rFlow   = { px, 30, pw, 148 };
+    rTears  = { px, 184, pw, 72 };
+    rRites  = { px, 262, pw, 124 };
+    rFinish = { px, 392, pw, juce::jmax (100, H - 392 - 8) };
     const bool on = expanded;
     auto place = [on] (juce::Component& c, juce::Rectangle<int> r) { c.setBounds (r); c.setVisible (on); };
     {
@@ -412,12 +387,16 @@ void LiturgyMap::layoutPage2()
         place (*tgLock, { x, y + 72, w, 22 });
     }
     {
+        const int cw = (rTears.getWidth() - 24 - 4 * 4) / 5;
+        for (int t = 0; t < 5; ++t) place (*typeChips[(size_t) t], { rTears.getX() + 12 + t * (cw + 4), rTears.getY() + 26, cw, 40 });
+    }
+    {
         const int x = rFinish.getX() + 12, w = rFinish.getWidth() - 24, y = rFinish.getY() + 26;
         place (*rowSpread, { x, y, w, 22 });
         place (*rowPre, { x, y + 24, w, 22 });
         place (*rowTone, { x, y + 48, w, 22 });
-        const int cw = (w - 4 * 4) / 5;
-        for (int t = 0; t < 5; ++t) place (*typeChips[(size_t) t], { x + t * (cw + 4), y + 86, cw, 22 });
+        place (*rowShift, { x, y + 72, w, 22 });
+        place (*rowFormant, { x, y + 96, w, 22 });
     }
 }
 
@@ -435,7 +414,7 @@ void LiturgyMap::paintPage2 (juce::Graphics& g)
     g.drawText ("THE SIGIL", 18, 6, 120, 18, juce::Justification::centredLeft, false);
     g.setColour (skc::dim);
     g.setFont (grimoire::on() ? grimoire::italic (11.0f) : skc::sans (9.5f));
-    g.drawText ("drag a bead along its spoke, double-click resets, glow is live", 120, 6, 400, 18, juce::Justification::centredLeft, false);
+    g.drawText ("the shape of the patch, live: a bead is how far a setting is turned", 120, 6, 400, 18, juce::Justification::centredLeft, false);
 
     // the guide rings (quarters) and the ticks on the rim
     for (int k = 1; k <= 4; ++k)
@@ -502,7 +481,7 @@ void LiturgyMap::paintPage2 (juce::Graphics& g)
         const float act = liveOf (beads[i].param);
         if (act > 0.02f) glow (g, p, 14.0f, hi, 0.4f * juce::jlimit (0.0f, 1.0f, act));
         const bool full = beadNorm (beads[i].param) > 0.995f;
-        const bool on = (int) i == hoverBead || (int) i == dragBead;
+        const bool on = (int) i == hoverBead;
         juce::Path d;
         d.addQuadrilateral (p.x, p.y - 6.0f, p.x + 5.0f, p.y, p.x, p.y + 6.0f, p.x - 5.0f, p.y);
         g.setColour (full ? gld : hi);
@@ -518,7 +497,7 @@ void LiturgyMap::paintPage2 (juce::Graphics& g)
         const float a = beads[i].angle * kPi / 180.0f;
         const auto q = polar (c, kR1 + 22.0f, a);
         const float sx = std::sin (a), cy = std::cos (a);
-        const bool lit = (int) i == hoverBead || (int) i == dragBead;
+        const bool lit = (int) i == hoverBead;
         g.setColour (lit ? skc::text : skc::dim);
         const juce::String name = proc.info (beads[i].param).name;
         if (sx > 0.12f)       g.drawText (name, juce::Rectangle<float> (q.x, q.y - 6.0f, 90.0f, 12.0f), juce::Justification::centredLeft, false);
@@ -578,7 +557,7 @@ void LiturgyMap::paintPage2 (juce::Graphics& g)
 
     // what the pointer is on: its name, value and help
     {
-        const int hb = dragBead >= 0 ? dragBead : hoverBead;
+        const int hb = hoverBead;
         juce::Rectangle<int> info (18, getHeight() - 52, 500, 46);
         if (hb >= 0)
         {
@@ -594,7 +573,7 @@ void LiturgyMap::paintPage2 (juce::Graphics& g)
         {
             g.setColour (skc::dim);
             g.setFont (grimoire::on() ? grimoire::italic (11.0f) : skc::sans (9.5f));
-            g.drawFittedText ("Point at a bead for its value and what it does. Drag the middle gear up and down to turn Awakening.", info, juce::Justification::topLeft, 2, 0.9f);
+            g.drawFittedText ("Point at a bead for its value and what it does. This page shows the patch; each control is on page 1, or in the panels on the right.", info, juce::Justification::topLeft, 2, 0.9f);
         }
     }
 
@@ -662,38 +641,14 @@ void LiturgyMap::paintPage2 (juce::Graphics& g)
                           rFlow.getX() + 12, rFlow.getBottom() - 20, rFlow.getWidth() - 24, 14, juce::Justification::centredLeft, 1, 0.8f);
     }
 
-    // THE TEARS: the glitches the window has seen, by type
+    // THE TEARS: the glitches the window has seen, by type; each cell is also the switch that allows or mutes that type
     panel (rTears, "THE TEARS");
-    {
-        const int cw = (rTears.getWidth() - 24 - 4 * 4) / 5;
-        for (int t = 0; t < 5; ++t)
-        {
-            const juce::Rectangle<float> r ((float) (rTears.getX() + 12 + t * (cw + 4)), (float) rTears.getY() + 24.0f, (float) cw, 40.0f);
-            const float hot = typeHot[(size_t) t];
-            g.setColour (skc::bg.interpolatedWith (emb, 0.18f * hot));
-            g.fillRect (r);
-            g.setColour (skc::line.interpolatedWith (emb, hot));
-            g.drawRect (r, 1.0f);
-            g.setColour (skc::dim.interpolatedWith (skc::text, hot));
-            g.setFont (skc::sans (8.5f, true).withExtraKerningFactor (0.05f));
-            g.drawText (kGlitchNames[t], r.withHeight (16.0f).translated (0.0f, 3.0f), juce::Justification::centred, false);
-            g.setColour (juce::Colour (skc::text).interpolatedWith (emb, hot));
-            g.setFont (grimoire::on() ? grimoire::display (16.0f) : skc::title (13.0f));
-            g.drawText (juce::String (typeCount[(size_t) t]), r.withTrimmedTop (16.0f), juce::Justification::centred, false);
-            if (param (pGtStutter + t) < 0.5f)
-            {
-                g.setColour (skc::panel.withAlpha (0.6f));
-                g.fillRect (r);
-            }
-        }
-    }
+    g.setColour (skc::dim);
+    g.setFont (grimoire::on() ? grimoire::italic (10.5f) : skc::sans (9.0f));
+    g.drawText ("press a type to allow or mute it", rTears.getX() + 110, rTears.getY() + 4, rTears.getWidth() - 122, 18, juce::Justification::centredRight, false);
 
     panel (rRites, "THE RITES");
     panel (rFinish, "THE FINISHING");
-    g.setColour (skc::dim);
-    g.setFont (skc::sans (11.5f));
-    g.drawText ("Glitch types", rFinish.getX() + 12, rFinish.getY() + 26 + 70, 200, 14, juce::Justification::centredLeft, false);
-
     endClip (g);
 }
 
@@ -703,39 +658,6 @@ void LiturgyCaption::paint (juce::Graphics& g)
     g.setColour (skc::brass);
     g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.18f));
     g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
-}
-
-void LiturgyGear::paintButton (juce::Graphics& g, bool over, bool down)
-{
-    const auto c = getLocalBounds().toFloat().getCentre();
-    g.setColour (down ? skc::text : (over ? skc::text.withAlpha (0.9f) : skc::brass));
-    for (int i = 0; i < 8; ++i)
-    {
-        const float a = (float) i / 8.0f * kTwoPi;
-        g.drawLine (c.x + 6.0f * std::sin (a), c.y - 6.0f * std::cos (a), c.x + 9.0f * std::sin (a), c.y - 9.0f * std::cos (a), 2.4f);
-    }
-    g.drawEllipse (c.x - 6.0f, c.y - 6.0f, 12.0f, 12.0f, 1.6f);
-    g.drawEllipse (c.x - 2.5f, c.y - 2.5f, 5.0f, 5.0f, 1.2f);
-}
-
-LiturgyChip::LiturgyChip (sk::SkProcessorBase& p, int param, const juce::String& label) : juce::Button (label)
-{
-    setClickingTogglesState (true);
-    setTooltip (p.paramHelp (param));
-    attachment = std::make_unique<juce::ButtonParameterAttachment> (*p.state->getParameter (p.info (param).id), *this, nullptr);
-}
-
-void LiturgyChip::paintButton (juce::Graphics& g, bool over, bool)
-{
-    const auto b = getLocalBounds().toFloat().reduced (0.5f);
-    const bool on = getToggleState();
-    g.setColour (on ? gold().withAlpha (0.22f) : skc::panel);
-    g.fillRoundedRectangle (b, 3.0f);
-    g.setColour (on ? gold() : (over ? skc::dim : skc::border));
-    g.drawRoundedRectangle (b, 3.0f, 1.0f);
-    g.setColour (on ? skc::text : skc::dim);
-    g.setFont (skc::sans (9.5f, on));
-    g.drawFittedText (getButtonText(), getLocalBounds().reduced (2, 0), juce::Justification::centred, 1, 0.7f);
 }
 
 //==============================================================================
@@ -921,56 +843,6 @@ namespace
             }
         }
     }
-
-    // The gear's pop-up: the rarely used options.
-    class SettingsPanel : public juce::Component, private juce::Timer
-    {
-    public:
-        explicit SettingsPanel (sk::SkProcessorBase& p) : proc (p)
-        {
-            delta = std::make_unique<sk::ui::ToggleRow> (p, pDelta, "Delta Solo");
-            headphones = std::make_unique<sk::ui::ToggleRow> (p, p.headphonesParam(), "Headphones (Binaural)");
-            lfe = std::make_unique<sk::ui::Row> (p, p.lfeParam(), "LFE Send");
-            lock = std::make_unique<sk::ui::ToggleRow> (p, p.lockParam(), "Lock Randomness (repeatable)");
-            shift = std::make_unique<sk::ui::Row> (p, pShift, "Shift");
-            formant = std::make_unique<sk::ui::Row> (p, pFormant, "Formant");
-            int y = 30;
-            for (juce::Component* c : { (juce::Component*) shift.get(), (juce::Component*) formant.get(), (juce::Component*) delta.get(),
-                                        (juce::Component*) headphones.get(), (juce::Component*) lfe.get(), (juce::Component*) lock.get() })
-            {
-                c->setBounds (14, y, 272, 22);
-                addAndMakeVisible (*c);
-                y += 26;
-            }
-            setSize (300, y + 8);
-            update();
-            sk::motion::decorateSliders (*this);
-            startTimerHz (5);
-        }
-        ~SettingsPanel() override { stopTimer(); }
-
-        void paint (juce::Graphics& g) override
-        {
-            g.fillAll (skc::panel);
-            g.setColour (skc::brass);
-            g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
-            g.drawText ("MORE", 14, 8, 272, 16, juce::Justification::centredLeft, false);
-        }
-
-    private:
-        void timerCallback() override { update(); }
-        void update()
-        {
-            const bool surround = proc.getOutputMode() >= 2;
-            lfe->setDimmed (! surround, "5.1 / 7.1 only");
-            headphones->setAlpha (surround ? 0.4f : 1.0f);
-            headphones->setInterceptsMouseClicks (! surround, ! surround);
-        }
-
-        sk::SkProcessorBase& proc;
-        std::unique_ptr<sk::ui::ToggleRow> delta, headphones, lock;
-        std::unique_ptr<sk::ui::Row> lfe, shift, formant;
-    };
 }
 
 //==============================================================================
@@ -996,16 +868,17 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     list (pCarrier, 1, { 650, 24, 176, 100 });
     plate (std::make_unique<LiturgyCaption> ("ROOM"), { 654, 130, 150, 18 });
     list (pRoom, 2, { 650, 148, 176, 25 });
-    // 1.7: the bottom line of the plate: Robot, Awakening, Generated (your voice against the synth stack), Tuned Voice
-    plate (std::make_unique<sk::ui::Row> (proc, pRobot, "Robot"), { 14, 184, 208, 22 });
-    plate (std::make_unique<sk::ui::Row> (proc, pAwakening, "Awakening"), { 232, 184, 200, 22 });
-    plate (std::make_unique<sk::ui::Row> (proc, pSource, "Generated"), { 440, 184, 202, 22 });
-    plate (std::make_unique<sk::ui::Row> (proc, pLead, "Tuned Voice"), { 650, 184, 176, 22 });
+    // the bottom line of the plate: Robot, Awakening (the main control, widest), Generated, Tuned Voice. Stacked (the name and the value on one
+    // line, the slider under them) like the sliders in the cards, so the track has the whole width (in one line it was left with about 40 px).
+    auto strip = [this] (int param, const char* label, juce::Rectangle<int> r)
     {
-        auto gb = std::make_unique<LiturgyGear>();
-        gb->onClick = [this] { openSettings(); };
-        gear = plate (std::move (gb), { 830, 5, 22, 22 });
-    }
+        auto* row = plate (std::make_unique<sk::ui::Row> (proc, param, label), r);
+        row->setStacked (true);
+    };
+    strip (pRobot,     "Robot",       { 14, 176, 172, 32 });
+    strip (pAwakening, "Awakening",   { 204, 176, 280, 32 });
+    strip (pSource,    "Generated",   { 502, 176, 172, 32 });
+    strip (pLead,      "Tuned Voice", { 692, 176, 154, 32 });
 
     auto art = [this] (int which)
     {
@@ -1050,12 +923,6 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     row (0, pCeiling);
 
     finish();
-}
-
-void LiturgyEditor::openSettings()
-{
-    if (gear != nullptr)
-        juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (proc), getLocalArea (gear, gear->getLocalBounds()), this);
 }
 
 void LiturgyEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

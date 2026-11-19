@@ -141,6 +141,46 @@ int main (int argc, char** argv)
         const int n0 = countAndTypes (same, ty);
         check (n0 == 0, "Glitch types: none on gives no glitches");
     }
+
+    // all presets (the 21 older and the 21 added in 1.10): finite, under the ceiling, a sane level, and none the same as another
+    {
+        const auto& ps = presets();
+        check (ps.size() == 42, "42 presets");
+        std::vector<std::vector<double>> feat;
+        double lo = 1e9, hi = -1e9; int bad = 0;
+        const double rin = std::sqrt ([&] { double a = 0; for (float x : in1) a += (double) x * x; return a / in1.size(); }());
+        for (size_t k = 0; k < ps.size(); ++k)
+        {
+            const auto r = run (in1, withPreset (ps[k]), 11, 24000);
+            double pk = 0, e = 0, sd = 0, md = 0; double bandE[5] = { 0, 0, 0, 0, 0 }; double lp1 = 0, lp2 = 0, lp3 = 0, lp4 = 0;
+            for (size_t i = 0; i < r.L.size(); ++i)
+            {
+                const double a = r.L[i], b = r.R[i];
+                pk = std::max (pk, std::max (std::abs (a), std::abs (b))); e += 0.5 * (a * a + b * b); sd += (a - b) * (a - b); md += (a + b) * (a + b);
+                lp1 += (a - lp1) * 0.026; lp2 += (a - lp2) * 0.063; lp3 += (a - lp3) * 0.126; lp4 += (a - lp4) * 0.24;   // ~200 Hz, 500 Hz, 1 kHz, 2 kHz
+                bandE[0] += lp1 * lp1; bandE[1] += (lp2 - lp1) * (lp2 - lp1); bandE[2] += (lp3 - lp2) * (lp3 - lp2); bandE[3] += (lp4 - lp3) * (lp4 - lp3); bandE[4] += (a - lp4) * (a - lp4);
+            }
+            const double rms = std::sqrt (e / r.L.size()), db = 20.0 * std::log10 (rms / rin + 1e-9);
+            lo = std::min (lo, db); hi = std::max (hi, db);
+            if (r.nan || pk > 0.95 || db < -14.0 || db > 8.0) { ++bad; std::printf ("     check %s: peak %.3f, level %+.1f dB%s\n", ps[k].name, pk, db, r.nan ? ", NaN" : ""); }
+            std::vector<double> f; for (double b : bandE) f.push_back (10.0 * std::log10 (b / r.L.size() + 1e-12));
+            f.push_back (db); f.push_back (10.0 * std::log10 (sd / (md + 1e-12) + 1e-6));
+            feat.push_back (f);
+        }
+        std::printf ("     level out/in over all presets: %+.1f to %+.1f dB\n", lo, hi);
+        check (bad == 0, "every preset: finite, peak <= 0.95, level between -14 and +8 dB of the input");
+        double nearest = 1e9; size_t na = 0, nb = 0;
+        for (size_t a = 21; a < ps.size(); ++a)
+            for (size_t b = 0; b < ps.size(); ++b)
+            {
+                if (a == b) continue;
+                double d = 0; for (size_t i = 0; i < feat[a].size(); ++i) d += (feat[a][i] - feat[b][i]) * (feat[a][i] - feat[b][i]);
+                d = std::sqrt (d);
+                if (d < nearest) { nearest = d; na = a; nb = b; }
+            }
+        std::printf ("     closest pair involving a new preset: %s / %s (distance %.1f)\n", ps[na].name, ps[nb].name, nearest);
+        check (nearest > 1.0, "no new preset sounds the same as another (spectrum, level and width)");
+    }
     std::printf ("%s\n", fails ? "SOME CHECKS FAILED" : "all checks passed");
     return fails ? 1 : 0;
 #else
