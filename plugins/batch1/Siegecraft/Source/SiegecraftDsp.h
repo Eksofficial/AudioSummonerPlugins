@@ -76,6 +76,7 @@ namespace sgc
             echoRing.init ((int) (0.8 * sr)); echoLp1.c = echoLp2.c = sk::lpCoef (1250.0, sr);
             forge.prepare (sr, cap);
             prep.prepare (SLOTS, cap, sr);
+            prep.setTargets (kBankTargetDb, kBanks);
             {
                 using F = sk::Forge;
                 const int H = F::kHit, V = F::kVoice, T = F::kTexture;

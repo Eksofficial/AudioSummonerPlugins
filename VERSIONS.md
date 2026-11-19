@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.5.1 | Leviathan | 1.11.0 |
 | Warband | 1.7.0 | Loot | 2.1.0 |
 | Beastiary | 1.13.1 | Lich | 1.17.1 |
-| Siegecraft | 2.2.0 | | |
+| Siegecraft | 2.3.0 | | |
 | Haunt | 1.4.1 | Portal | 1.14.1 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.8.1 |
-| Legion | 3.2.0 | Corruption | 1.8.0 |
+| Legion | 3.3.0 | Corruption | 1.8.0 |
 | Inferno | 1.6.0 | Congregation | 1.9.0 |
 | Liturgy | 1.11.2 | Ono | 1.8.0 |
 | Harbinger | 1.16.1 | Grindstone | 1.9.0 |
@@ -86,6 +86,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Siegecraft 2.3.0, Legion 3.3.0: a loudness check on every sound, constant sounds premixed under the hits (2026-11-19; engines tested offline on synthetic sounds, editor not compiled (no JUCE here), not auditioned)
+- `SkSlotPrep.h` now measures K-weighted loudness (80 Hz high-pass and a +4 dB shelf at 2 kHz, close to LUFS) of each sound where it really is: the loudest 0.35 s for a hit, the gated whole for a constant sound (steady = no 0.4 s block more than 3 dB above the median block). Each bank has a target (Traits `kBankTargetDb`, dB at unit peak) and each sound is brought to it (-20 to +12 dB), so the ambience beds sit about 11 dB under the hits and no sound in a bank is louder than its neighbours. A sound more than 6 dB from its target carries the new warning bit 16 in the View. `slotprep_test.cpp`: a bed and hits of very different levels all land within 1.5 dB of their targets, the bed 8 dB under the hit; the bed is found steady, the hit is not.
+- Legion: its endless beds (fire, murmur, beasts, air) now play through it too (no silent head or tail in the loop, the premix gain); in the test the beds-only scene is 14.6 dB lower (-22.7 to -37.3 dB) and the events are unchanged (-30.5 to -30.9 dB); the bed targets are 11 dB under the hit targets. Siegecraft: the Ambience bank sits 8 to 10 dB under its other banks.
+- The targets are first guesses from synthetic sounds; a real library will show whether the beds want to be nearer or further. Raise or lower a bank's number in the Params file.
 
 ### Legion 3.2.0, Siegecraft 2.2.0: every soldier is someone, sounds are checked and matched, the army has a story, a wider field, a map that shows what plays (2026-11-19; engines tested offline, editor not compiled (no JUCE here), not auditioned)
 - **New kit header `SkSlotPrep.h` (opt-in):** looks after the sounds you gave, one slot at a time, only when one changed: takes off a DC offset, fades the head and tail 1.5 ms (no click), finds the silent head and tail (below -50 dB of the peak) so the sound starts where it really starts, measures its loudness (loudest 0.35 s over the peak) and flags clipping, DC and very quiet sounds; per bank it brings every sound to the bank's median loudness (0.5 to 2 x), so no file stands out. `tests/slotprep_test.cpp` passes. Both plugins use it (the data in a slot is edited in place: only its ends and its DC offset change).

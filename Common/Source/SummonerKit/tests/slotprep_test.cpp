@@ -37,6 +37,28 @@ int main()
     put (0, 20000, [&] (int i) { return 0.3f * std::sin (i * 0.2f); });
     int ch = 0; for (int k = 0; k < 12; ++k) if (sp.step (a, m, first, count, 1)) ++ch;
     CHECK (ch == 1, "a changed slot is analysed again");
+    // premix: a steady bed and some hits, each bank to its target loudness (a bed lower than a hit)
+    {
+        const int cap2 = 144000;
+        std::vector<float> b2 ((size_t) 4 * cap2, 0.0f), m2 ((size_t) 4 * 3, 0.0f);
+        auto put2 = [&] (int s, int len, auto f) { float pk = 0; for (int i = 0; i < len; ++i) { b2[(size_t) s * cap2 + i] = f (i); pk = std::max (pk, std::abs (b2[(size_t) s * cap2 + i])); } m2[(size_t) s * 3] = (float) len; m2[(size_t) s * 3 + 1] = pk; m2[(size_t) s * 3 + 2] = 1; };
+        unsigned r = 12345; auto noise = [&] { r = r * 1664525u + 1013904223u; return ((r >> 8) * (1.0f / 8388608.0f)) - 1.0f; };
+        float lp = 0;
+        put2 (0, 20000, [&] (int i) { return std::exp (-i / 1500.0f) * std::sin (i * 0.4f); });                  // a hit
+        put2 (1, 12000, [&] (int i) { return 0.7f * std::exp (-i / 900.0f) * std::sin (i * 0.25f); });           // another hit
+        put2 (2, 144000, [&] (int i) { lp += 0.2f * (noise() - lp); return lp * 3.0f; });                        // a steady bed (3 s of noise)
+        put2 (3, 144000, [&] (int i) { lp += 0.05f * (noise() - lp); return lp * 8.0f * (1.0f + 0.3f * std::sin (i * 0.0001f)); });   // another bed, a different level
+        const int first2[2] = { 0, 2 }, count2[2] = { 2, 2 };
+        const float tg[2] = { -18.0f, -26.0f };
+        sk::SlotPrep sp2; sp2.prepare (4, cap2, SR); sp2.setTargets (tg, 2);
+        for (int k = 0; k < 12; ++k) sp2.step (b2, m2, first2, count2, 2);
+        auto played = [&] (int s) { return sp2.get (s).loudDb + 20.0f * std::log10 (sp2.gainOf (s)); };
+        std::printf ("loudness (K-weighted, at unit peak): hits %.1f / %.1f dB, beds %.1f / %.1f dB; played at %.1f / %.1f / %.1f / %.1f dB\n", sp2.get (0).loudDb, sp2.get (1).loudDb, sp2.get (2).loudDb, sp2.get (3).loudDb, played (0), played (1), played (2), played (3));
+        CHECK (! sp2.get (0).steady && sp2.get (2).steady && sp2.get (3).steady, "the bed is found to be constant, the hit is not");
+        CHECK (std::abs (played (0) + 18.0f) < 1.5f && std::abs (played (1) + 18.0f) < 1.5f, "the hits are brought to the hit target");
+        CHECK (std::abs (played (2) + 26.0f) < 1.5f && std::abs (played (3) + 26.0f) < 1.5f, "both beds are brought to the bed target, whatever their level");
+        CHECK (played (2) < played (0) - 5.0f, "a bed plays well under a hit");
+    }
     std::printf (fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails ? 1 : 0;
 }
