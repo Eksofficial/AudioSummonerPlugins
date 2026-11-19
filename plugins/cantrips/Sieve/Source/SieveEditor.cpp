@@ -82,12 +82,13 @@ SieveEditor::SieveEditor (SieveProcessor& p)
                    "loudness the same so a better sound is not just a louder one. In the picture, what hangs below the line is being taken out. "
                    "HEAR REMOVED plays only what it takes out: use it to tune Clean and Sensitivity. Heat turns what was removed into thick, clean harmonics, "
                    "so pushing it hard sounds bigger instead of dull. Best on a single source or a small group; it adds about 43 ms of delay (your DAW compensates)." }),
-      typed (p), scene (p)
+      typed (p), scene (p), heatBar (p, pHeat, "Heat")
 {
     setScene (scene);
     for (auto* b : { bar (pClean), bar (pPunch), bar (pPresence) }) b->labelW = 104;   // "PRESENCE" touched the bar at the default 96
     button ("HEAR REMOVED", [this] { typed.setParamFromUi (pListen, typed.getParam (pListen) > 0.5f ? 0.0f : 1.0f); });
-    underButton (pHeat);
+    heatBar.labelW = 58;
+    placeUnder (heatBar);
     settingPage ("Tone");
     setting (pMonoBelow);
     setting (pNarrow);

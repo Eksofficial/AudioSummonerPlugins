@@ -191,7 +191,7 @@ LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
         { pWhale, "Whale Song" }, { pCreature, "Creature" }, { pCreatureLevel, "Level" }, { pCreatureDist, "Distance" } };
     for (int i = 0; i < 8; ++i)
     {
-        auto* n = node (dials[i].param, dials[i].label, 45.0f * (float) i);
+        auto* n = node (dials[i].param, dials[i].label, 45.0f * (float) i, 154.0f);
         if (dials[i].param == pCreature) { n->choiceFont = 7.5f; n->choiceBoxW = 46.0f; }
     }
 

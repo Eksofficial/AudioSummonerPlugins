@@ -32,7 +32,7 @@ namespace
 
     juce::String msText (float ms)
     {
-        return ms >= 1000.0f ? juce::String (ms / 1000.0f, 2) + " s" : juce::String (ms, ms < 10.0f ? 1 : 0) + " ms";
+        return ms >= 1000.0f ? juce::String (ms / 1000.0f, 2) + " s" : (ms < 10.0f ? juce::String (ms, 1) : juce::String (juce::roundToInt (ms))) + " ms";
     }
 
     juce::String angleText (float a)

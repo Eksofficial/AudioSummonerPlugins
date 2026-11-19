@@ -438,24 +438,23 @@ void ChoiceRow::mouseDown (const juce::MouseEvent& e)
 }
 
 //==============================================================================
-GaitRow::GaitRow (WayfarerProcessor& p) : proc (p), gait (p, pGait, 52)
+WalkRow::WalkRow (WayfarerProcessor& p) : proc (p)
 {
-    addAndMakeVisible (gait);
     setTooltip (juce::String (help (pWalk)));
 }
 
-void GaitRow::paint (juce::Graphics& g)
+void WalkRow::paint (juce::Graphics& g)
 {
     const auto& P = sk::cantrip::pal();
     const bool on = proc.getParam (pWalk) > 0.5f;
-    sk::cantrip::drawText (g, "WALK", 172, 4, 2, isMouseOver() ? P.ink : P.dim);
-    const juce::String t = on ? "ON" : "OFF";
-    sk::cantrip::drawText (g, t, getWidth() - sk::cantrip::textWidth (t, 2), 4, 2, on ? P.gold : P.dim);
+    sk::cantrip::drawText (g, "WALK", 0, 2, 2, isMouseOver() ? P.ink : P.dim);
+    g.setColour (P.well); g.fillRect (104, 1, 16, 16);
+    g.setColour (P.edge); g.drawRect (104, 1, 16, 16, 2);
+    if (on) { g.setColour (P.gold); g.fillRect (109, 6, 6, 6); }
 }
 
-void GaitRow::mouseDown (const juce::MouseEvent& e)
+void WalkRow::mouseDown (const juce::MouseEvent&)
 {
-    if (e.x < 168) return;
     proc.setParamFromUi (pWalk, proc.getParam (pWalk) > 0.5f ? 0.0f : 1.0f);
     repaint();
 }
@@ -468,12 +467,13 @@ WayfarerEditor::WayfarerEditor (WayfarerProcessor& p)
                    "Trigger Input Hits makes every hit on your track one step. Press the button, or click the road, to take a step. "
                    "Drop a short recording of one footstep on the window and it replaces the heel and toe contact. "
                    "The export renders every variation by itself: drag them all into your DAW. The same Seed always gives the same walk." }),
-      typed (p), scene (p), exporter (p), chip (p, exporter), surfaceRow (p, pSurface, 100), footwearRow (p, pFootwear, 100), gaitRow (p), seedRow (p)
+      typed (p), scene (p), exporter (p), chip (p, exporter), surfaceRow (p, pSurface, 100), footwearRow (p, pFootwear, 100), gaitRow (p, pGait, 100), walkRow (p), seedRow (p)
 {
     setScene (scene);
     row (surfaceRow);
     row (footwearRow);
     row (gaitRow);
+    row (walkRow);
     button ("STEP", [this] { typed.sendCommand (cmdStep); });
     placeUnder (chip);
 
@@ -560,7 +560,7 @@ void WayfarerEditor::forgetSteps()
 void WayfarerEditor::tick()
 {
     exporter.poll();
-    gaitRow.follow();
+    gaitRow.repaint(); walkRow.repaint();
     chip.repaint();
     surfaceRow.repaint();
     footwearRow.repaint();

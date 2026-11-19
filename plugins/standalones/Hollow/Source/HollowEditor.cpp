@@ -87,7 +87,7 @@ void EdcView::paint (juce::Graphics& g)
                 g.drawVerticalLine ((int) std::round (x), plot.getY(), plot.getBottom());
             }
             g.setColour (fab::dim);
-            g.drawText (juce::String (t, step < 1.0f ? 1 : 0) + " s", juce::Rectangle<float> (x - 22.0f, plot.getBottom() + 6.0f, 44.0f, 14.0f),
+            g.drawText ((step < 1.0f ? juce::String (t, 1) : juce::String (juce::roundToInt (t))) + " s", juce::Rectangle<float> (x - 22.0f, plot.getBottom() + 6.0f, 44.0f, 14.0f),
                         juce::Justification::centred, false);
         }
     }
@@ -340,7 +340,7 @@ void RtView::paint (juce::Graphics& g)
 
     g.setColour (fab::dim);
     g.setFont (fab::sans (9.0f));
-    g.drawText (juce::String (view.volume, 0) + " m3,  free path " + juce::String (view.meanFreePath, 1) + " m",
+    g.drawText (juce::String (juce::roundToInt (view.volume)) + " m3,  free path " + juce::String (view.meanFreePath, 1) + " m",
                 juce::Rectangle<float> (10.0f, b.getBottom() - 17.0f, b.getWidth() - 20.0f, 14.0f), juce::Justification::centredLeft, false);
 }
 

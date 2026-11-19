@@ -524,7 +524,7 @@ void GoblinGateEditor::requestRender()
     const unsigned int sd = typed.currentSeed();
     const double rate = typed.engineSampleRate() > 1000.0 ? typed.engineSampleRate() : 48000.0;
     const float st = params[(size_t) pSpeed];
-    const juce::String speed = (st >= 0.0f ? "+" : "") + juce::String (st, std::abs (st - std::round (st)) < 0.005f ? 0 : 2) + " st";
+    const juce::String speed = (st >= 0.0f ? "+" : "") + (std::abs (st - std::round (st)) < 0.005f ? juce::String (juce::roundToInt (st)) : juce::String (st, 2)) + " st";
     const auto folder = sk::render::renderFolder ("Goblin Gate");
     const auto name = juce::File::createLegalFileName ("Goblin Gate - " + soundName() + " - " + speed + " - "
                                                        + juce::Time::getCurrentTime().formatted ("%H%M%S") + "-" + juce::String (++renderCount));
