@@ -5,8 +5,9 @@ JUCE 8.0.6 VST3 effects (C++17), most built on the Summoner Kit in
 before opening its headers; open only the parts a task needs.
 
 ## Rules (always)
-- Push to `main` (a cloud session may be limited to its own `claude/...` branch: then push there and ask me before touching `main`). Never trigger GitHub builds: every workflow is
-  `workflow_dispatch` only, and new ones must stay that way.
+- Push to `main` (a cloud session may be limited to its own `claude/...` branch: then push there and ask me before touching `main`). Never trigger GitHub builds unless I ask for one in
+  that same request (an earlier "build it" does not carry over to later changes, and no scheduled check may start one).
+  Every workflow is `workflow_dispatch` only, and new ones must stay that way.
 - When I ask for ideas, give them before writing any code, and wait.
 - Commit messages end with the Claude co-author lines.
 - Never commit license keys or signing secrets (`tools/keygen.py` makes them;
