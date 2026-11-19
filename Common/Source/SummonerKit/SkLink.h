@@ -28,8 +28,8 @@
 namespace sk::link
 {
     constexpr uint32_t kMagic = 0x4b4e4c53u;   // "SLNK"
-    constexpr int kLayout = 2;                 // bump when the Bus layout changes (the file name carries it); 2: 256 parameters
-    constexpr int kTargets = 64, kParams = 256, kPups = 4, kRoutes = 24, kSignals = 4;
+    constexpr int kLayout = 3;                 // bump when the Bus layout changes (the file name carries it); 2: 256 parameters, 3: 384 (Conflux)
+    constexpr int kTargets = 64, kParams = 384, kPups = 4, kRoutes = 24, kSignals = 4;
     constexpr int kPeriodic = 6, kSources = 25, kSteps = 16;
     constexpr int kSub = 32;                   // a modulated engine gets new values every 32 samples
 

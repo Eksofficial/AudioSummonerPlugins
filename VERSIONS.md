@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.4.0 | Gauntlet | 1.13.0 |
-| Upmix71 | 1.6.0 | Castbound | 1.12.0 |
-| Matterize | 1.4.0 | Leviathan | 1.10.1 |
+| QuickSolo71 | 1.4.0 | Gauntlet | 1.13.1 |
+| Upmix71 | 1.6.0 | Castbound | 1.12.1 |
+| Matterize | 1.4.0 | Leviathan | 1.11.0 |
 | Warband | 1.7.0 | Loot | 2.0.0 |
-| Beastiary | 1.13.0 | Lich | 1.17.0 |
-| Siegecraft | 2.1.1 | | |
-| Haunt | 1.4.1 | Portal | 1.14.0 |
+| Beastiary | 1.13.1 | Lich | 1.17.1 |
+| Siegecraft | 2.1.2 | | |
+| Haunt | 1.4.1 | Portal | 1.14.1 |
 | Incant | 1.3.1 | Gnomicide | 1.7.0 |
 | Hearth | 1.5.1 | Mimic | 1.10.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.1 |
@@ -40,13 +40,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Bramble | 1.4.0 |
 | | | Polymorph | 1.10.1 |
 | | | SirLongbody | 1.8.1 |
-| Legion | 3.1.1 | Corruption | 1.7.0 |
+| Legion | 3.1.2 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.11.0 | Ono | 1.7.1 |
-| Harbinger | 1.16.0 | Grindstone | 1.8.1 |
+| Liturgy | 1.11.1 | Ono | 1.7.1 |
+| Harbinger | 1.16.1 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
-| | | Farcall | 2.7.0 |
+| | | Farcall | 2.7.1 |
 | | | Penrose | 1.6.1 |
 | | | Changeling | 1.8.1 |
 | | | Wayfarer | 1.5.0 |
@@ -55,17 +55,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.8.0 |
 | | | Plate | 1.6.0 |
 | | | Undercroft | 1.7.1 |
-| | | Conflux | 1.16.1 |
-| | | Vessel | 1.12.0 |
-| | | Exorcist | 1.4.0 |
-| | | Herald | 1.2.0 |
-| | | Coven | 1.5.0 |
-| | | Masquerade | 1.5.0 |
-| | | Aether | 1.5.1 |
-| | | Reaver | 1.6.0 |
-| | | Revenant | 1.5.2 |
-| | | Slumber | 0.8.1 |
-| | | Canopy | 1.1.0 |
+| | | Conflux | 1.17.0 |
+| | | Vessel | 1.12.1 |
+| | | Exorcist | 1.4.1 |
+| | | Herald | 1.2.1 |
+| | | Coven | 1.5.1 |
+| | | Masquerade | 1.5.1 |
+| | | Aether | 1.5.2 |
+| | | Reaver | 1.6.1 |
+| | | Revenant | 1.6.0 |
+| | | Slumber | 0.8.2 |
+| | | Canopy | 1.2.0 |
 | | | Leyline | 1.2.1 |
 | | | Hallmark | 1.1.0 |
 | | | BellOfSilence | 1.2.0 |
@@ -73,9 +73,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | ForgeFire | 1.6.0 |
 | | | Shroom | 1.1.0 |
 | | | Visage | 1.0.0 |
-| | | Augur | 1.0.0 |
-| | | Puppeteer | 1.4.0 |
-| | | Whorl | 1.1.0 |
+| | | Augur | 1.1.0 |
+| | | Puppeteer | 1.4.1 |
+| | | Whorl | 1.1.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.0 | | |
@@ -83,9 +83,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.9.0 | | |
 | Hollow | 1.7.0 | | |
 | Pan71 | 1.5.0 | Sieve | 1.8.2 |
-| Conjure | 1.13.0 | | |
+| Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### The rest of `alternative` joins Puppeteer: Augur, Canopy, Conflux, Leviathan, Revenant linked; bus layout 3 (2026-11-19; engines unchanged, JUCE side compiled only by CI; not seen)
+- Linked (Traits `kLink`): Augur 1.1.0, Canopy 1.2.0, Conflux 1.17.0, Leviathan 1.11.0, Revenant 1.6.0. Every kit plugin in `alternative` is now linked (Puppeteer itself is not: it does not modulate itself).
+- Kit: up to 384 parameters per plugin (Conflux has 354; was 256), so the shared file's layout is 3 (`bus-3.bin`). Every plugin already linked is rebuilt on it, patch bump, nothing else changed: Slumber 0.8.2, Aether 1.5.2, Coven 1.5.1, Exorcist 1.4.1, Herald 1.2.1, Masquerade 1.5.1, Vessel 1.12.1, Whorl 1.1.1, Beastiary 1.13.1, Siegecraft 2.1.2, Castbound 1.12.1, Gauntlet 1.13.1, Lich 1.17.1, Portal 1.14.1, Legion 3.1.2, Harbinger 1.16.1, Liturgy 1.11.1, Farcall 2.7.1, Reaver 1.6.1, Conjure 1.13.1, Puppeteer 1.4.1. A plugin on layout 2 and one on layout 3 do not see each other: install them together.
 
 ### Siegecraft 2.1.1, Legion 3.1.1: RESHUFFLE and a new scan never take a file picked before (2026-11-19; the picker is JUCE code, not compiled here; the picking is tested offline)
 - The folder picker remembers every file it has picked from the chosen folder (until you choose another folder) and the next pick takes new files first; a file already used comes last, so it is only used again when no unused file fits the slot (a folder that has run out). `sk::folder::assign` takes an optional list of files to avoid; `folder_test.cpp`: three rounds over 12 files pick all 12, none twice.

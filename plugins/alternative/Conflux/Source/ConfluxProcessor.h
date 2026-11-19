@@ -10,6 +10,7 @@ struct ConfluxTraits
     static constexpr int kNumParams = cfx::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::conflux;
     static constexpr bool hasMemory = false;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = cfx::pCeiling;
     static const sk::ParamInfo* params() { return cfx::kParams; }
     static const std::vector<sk::Preset>& presets() { return cfx::presets(); }
