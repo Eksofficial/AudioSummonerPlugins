@@ -897,7 +897,7 @@ void WarbandAudioProcessorEditor::timerCallback()
     if (shapeGrid != nullptr) shapeGrid->setNote (chant ? "Chant Timing sets the order (groups)" : juce::String());
     if (lockRow != nullptr)   lockRow->setDimmed (! chant, "needs Chant");
     if (groupsRow != nullptr) groupsRow->setDimmed (! chant, "needs Chant");
-    if (bandSpreadRow != nullptr) bandSpreadRow->setDimmed (proc.getParam (wb::pBands) < 1.5f, "needs 2+ bands");
+    if (bandSpreadRow != nullptr) bandSpreadRow->setDimmed (proc.getParam (wb::pBands) < 1.5f, "2+ bands");
 
     const int mode = proc.getOutputMode();
     if (lfeRow != nullptr)  lfeRow->setDimmed (mode < 2, "5.1 / 7.1 only");

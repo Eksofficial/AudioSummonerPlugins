@@ -535,7 +535,7 @@ namespace sk::cantrip
             name = name.toUpperCase();
             // A name that does not fit at full size is drawn at half size (not cut to "APPRENTIC."); only past that is it cut.
             int sc = 2;
-            if (name.length() > (getWidth() - 66) / 12) sc = 1;
+            if (name.length() > (getWidth() - 84) / 12) sc = 1;
             const int maxChars = (getWidth() - 66) / (6 * sc);
             if (name.length() > maxChars) name = name.substring (0, maxChars - 1) + ".";
             const int iw = getHeight() - 8;
