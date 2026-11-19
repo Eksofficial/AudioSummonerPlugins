@@ -55,6 +55,9 @@ juce::AudioProcessorEditor* LiturgyTraits::createEditor (sk::SkProcessorBase& p)
 {
     // 1.9.0: the Acolyte window (Figma Make design, drawn natively). The wide Hand (LiturgyEditor, the gear map) stays
     // in this file, unused, until the new window has every control; switch back by returning makeEditor<LiturgyEditor>.
+    // the kit's rows in the gear panel read their colours from skc::, which a kit Editor normally sets up: use the window's gold
+    skc::grimoireAccent() = { juce::Colour (0xffd09543), juce::Colour (0xffefd584), juce::Colour (0xffb89758), juce::Colour (0xff6b4a1e) };
+    skc::applyStyle();
     return new ltg::acolyte::Window (static_cast<LiturgyProcessor&> (p));
 }
 
