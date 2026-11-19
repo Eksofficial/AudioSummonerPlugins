@@ -1,5 +1,4 @@
 #include "LiturgyEditor.h"
-#include "LiturgyAcolyte.h"
 #include <algorithm>
 #include <cmath>
 
@@ -10,7 +9,7 @@ namespace
     constexpr float kPi = juce::MathConstants<float>::pi;
     constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
 
-    [[maybe_unused]] void liturgyPalette()
+    void liturgyPalette()
     {
         // Classic: dark ink, cold steel, old gold gears and ember
         skc::classic() = { juce::Colour (0xff0b1013), juce::Colour (0xff121a1f), juce::Colour (0xff0e161b), juce::Colour (0xff263640),
@@ -53,12 +52,9 @@ namespace
 
 juce::AudioProcessorEditor* LiturgyTraits::createEditor (sk::SkProcessorBase& p)
 {
-    // 1.9.0: the Acolyte window (Figma Make design, drawn natively). The wide Hand (LiturgyEditor, the gear map) stays
-    // in this file, unused, until the new window has every control; switch back by returning makeEditor<LiturgyEditor>.
-    // the kit's rows in the gear panel read their colours from skc::, which a kit Editor normally sets up: use the window's gold
-    skc::grimoireAccent() = { juce::Colour (0xffd09543), juce::Colour (0xffefd584), juce::Colour (0xffb89758), juce::Colour (0xff6b4a1e) };
-    skc::applyStyle();
-    return new ltg::acolyte::Window (static_cast<LiturgyProcessor&> (p));
+    // 1.10.1: back to the wide Hand (the layout is yours). LiturgyAcolyte.h, the full-window redesign, is kept unused.
+    liturgyPalette();
+    return sk::ui::makeEditor<LiturgyEditor> (static_cast<LiturgyProcessor&> (p));
 }
 
 //==============================================================================

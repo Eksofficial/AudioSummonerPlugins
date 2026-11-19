@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | SirLongbody | 1.8.1 |
 | Legion | 3.0.1 | Corruption | 1.7.0 |
 | Inferno | 1.6.0 | Congregation | 1.8.0 |
-| Liturgy | 1.10.0 | Ono | 1.7.1 |
+| Liturgy | 1.10.1 | Ono | 1.7.1 |
 | Harbinger | 1.15.2 | Grindstone | 1.8.1 |
 | | | Tongues | 1.7.1 |
 | | | Ouroboros | 1.9.1 |
@@ -86,6 +86,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
+
+### Liturgy 1.10.1: back to the wide Hand (2026-11-19)
+The Acolyte full-window redesign (1.9.0 to 1.10.0) changed the layout, which was not asked for: the request was the Figma Make visuals on the existing layout. `createEditor` returns the wide Hand again (the same window as 1.8.2). `LiturgyAcolyte.h` stays in the folder, unused and not compiled into the plugin, as a source for the reskin (knob drawing, orbit / sigil / glow animation). DSP, parameter ids and presets untouched.
 
 ### Liturgy 1.10.0: Acolyte window fully wired, with a gear panel (2026-11-19; editor not compiled (no JUCE here), not seen)
 Live now: Intone, Tuned Voice, Generated, Robot, Mix and Chamber knobs (with Awakening); the preset bar (arrows step through factory then user presets, the name opens the full list, `*` when edited); BOUND / DORMANT is the `bypass` parameter (fades the body and footer back when dormant); CAST ANEW is `reroll()`. New gear button in the top bar opens a panel with every parameter the window does not show (Root, Octave, Scale, Voice Type, Shift, Formant, Vocoder, Cant, Rite Choir, Carrier, Detune, Unison, Cadence, Gate, Depth, Metal, Crush, Might, the four Glitch controls, Room, Output, Ceiling, Delta Solo, Headphones, LFE Send, Lock Randomness), with the kit's own rows. The Output readout in the footer follows the setting. DSP, parameter ids and presets are untouched.
