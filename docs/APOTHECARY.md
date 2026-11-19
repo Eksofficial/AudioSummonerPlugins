@@ -2,6 +2,8 @@
 
 A mix-bus insert for game, film and music mixes: a **mix doctor** with four angles in one signal path, each usable on its own. Mono, stereo, 5.1 and 7.1, in = out. Free standalone (own code, no Summoner Kit DSP), browser name "Apothecary - Mix".
 
+**Track mode (1.3.0).** Apothecary has two modes, chosen the first time an instance opens (and again with the MODE button): Bus (everything below) and Track, a per-track doctor with a Role. Track mode: `ApothecaryTrackParams.h` (18 `trk_*` parameters, the seven Roles and what each stands for), `ApothecaryTrackDsp.h` (the engine: rumble filter, five tone dials, de-esser, Punch, Level, Hold Loudness, Width, limiter; and the Analyzer that listens, and `autoSet`, the Doctor), `ApothecaryTrackEditor.*` (the mode picker, the Track window, the window that swaps between them). LISTEN AND SET writes only the dials from the rumble filter to Hold Loudness's target, in one undo step, with a reason for each in the DOCTOR panel. Mono or stereo (channels 0 and 1; other channels pass). Tested offline on synthetic voices only (`tests/track_test.cpp`); every Role curve and threshold is a first guess to tune from listening notes.
+
 Status 1.0.0: engine, analysis, verdict, parameters and processor written; the engine is tested offline (`plugins/standalones/Apothecary/tests/apothecary_test.cpp`, all passing); the editor (`ApothecaryEditor.h/.cpp`) is written and seen in headless renders (tools/uishot), not yet in a VST3 build. In CMake and the standalones workflow. Nothing has been auditioned.
 
 | File | What |

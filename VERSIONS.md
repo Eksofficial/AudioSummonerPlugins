@@ -79,13 +79,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.0 | | |
-| Apothecary | 1.2.1 | | |
+| Apothecary | 1.3.0 | | |
 | Masonry | 1.9.1 | | |
 | Hollow | 1.7.0 | | |
 | Pan71 | 1.5.0 | Sieve | 1.8.2 |
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Apothecary 1.3.0: Track mode (2026-11-19; engine and Doctor tested offline on synthetic voices, the JUCE side (window, processor, mode picker) not compiled (no JUCE here), not built or heard)
+- **Two modes in one plugin.** The first time an instance opens, it asks: **Bus** (the existing mix doctor, unchanged) or **Track** (new). The choice is saved with the session; a MODE button in each header comes back to the picker. A session saved before this has no mode and opens as Bus. New parameters (`trk_*`, 18) are always in the plugin; the mode decides which are used. Latency follows the mode.
+- **Track mode** (`ApothecaryTrackParams.h`, `ApothecaryTrackDsp.h`, `ApothecaryTrackEditor.*`): mono or stereo, one track. A **Role** (Dialogue, Narration, Impact / SFX, Foley, Ambience, Music, General) says what the track is. The chain: Rumble Filter, five tone dials (Weight 100 Hz shelf, Warmth 250, Body 500, Presence 3.5 kHz, Air 9 kHz shelf), **De-ess** (a dip at the Ess Frequency that follows how far that band jumps above its own average), **Punch** (a transient shaper), **Level** (a soft-knee leveler), **Hold Loudness** (a slow rider on the 3 s K-weighted loudness, +-12 dB), Width, Output and a look-ahead limiter at the Ceiling.
+- **The Doctor for a track** (LISTEN AND SET): it listens to the input whatever the dials say (gated 50 ms frames: nine band powers, loudness percentiles, a sibilance measure, power below 40 Hz), then sets the rumble filter, the tone dials (against a typical balance for the Role, 80 % of the gap, at most 6 dB), the de-esser, the leveler (from how much the loudness varies against what the Role likes), Punch, and the loudness target, in one undo step with a written reason for each. FORGET clears what it heard. The role curves, loudness targets, the rumble threshold (-30 dB) and the sibilance centre are first guesses.
+- Offline (`tests/track_test.cpp`; synthetic harmonic voices with sibilant noise, rumble, boom and tilt): neutral = the input delayed exactly; EQ lands within 1 dB; the de-esser takes 4.8 dB off the 6.5 kHz band and 0.3 dB off the 500 Hz band; the leveler narrows a 20 dB gap to 11 dB; Punch moves crest 16.8 to 20.1 dB; Hold Loudness lands -23.0 LUFS from -32.3; the limiter holds -6.0 dBFS; the Doctor raises the rumble filter for a rumbly voice, cuts Warmth and Weight for a boomy one, lifts Presence for a dull one, de-esses more as sibilance grows, adds Level for wilder dynamics, and every case ends within 0.5 LU of -23. CPU 1.2 % stereo. This cannot show how the Doctor's guesses sound on a real voice, hit or ambience.
+- The bus editor's header gives up 40 px of the ENTER KEY button for a MODE button. Bus mode is otherwise untouched (its 20 presets, tests and engine pass as before).
 
 ### Temper 1.1.0 and Aeolus 1.1.0 (game-asset features) (2026-11-19; engines and analysis tested offline on synthetic sounds, editors not compiled (no JUCE here), not built or heard)
 - **Both**: an **A / B** switch (two complete settings kept with the session, `SkAB.h`; the first time you go to an empty slot it starts as a copy), and a footer with **loudness (LUFS, BS.1770 K-weighted, momentary) and crest factor in and out** (`SkMeter.h`, new kit file; tested at 44.1, 48 and 96 kHz).

@@ -62,7 +62,17 @@ class ApMini : public juce::Slider
 {
 public:
     ApMini (const juce::String& labelText, int paramIndex, const juce::Colour& accentColour)
-        : label (labelText), param (paramIndex), accentRef (&accentColour)
+        : label (labelText), info (&apo::kParams[paramIndex]), accentRef (&accentColour)
+    {
+        init();
+    }
+    // (Track mode's dials come from their own table)
+    ApMini (const juce::String& labelText, const apo::ParamInfo& paramInfo, const juce::Colour& accentColour)
+        : label (labelText), info (&paramInfo), accentRef (&accentColour)
+    {
+        init();
+    }
+    void init()
     {
         setSliderStyle (juce::Slider::LinearHorizontal);
         setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -75,7 +85,7 @@ public:
     {
         const double v = getValue();
         if (format) return format (v);
-        const auto& p = apo::kParams[param];
+        const auto& p = *info;
         if (std::abs ((float) v - offAt) < 1.0e-4f) return "off";
         juce::String unit (p.unit);
         if (unit == "Hz" && v >= 1000.0) return juce::String (v / 1000.0, 1) + " kHz";
@@ -116,7 +126,7 @@ public:
 
 private:
     juce::String label;
-    int param;
+    const apo::ParamInfo* info;
     const juce::Colour* accentRef;
 };
 
@@ -212,8 +222,10 @@ public:
                              safe->attach.setValueAsCompleteGesture ((float) (r - 1));
                              safe->index = r - 1;
                              safe->repaint();
+                             if (safe->onPick) safe->onPick (r - 1);
                          });
     }
+    std::function<void (int)> onPick;   // after the user picks an item from the list
 private:
     juce::StringArray names;
     int index = 0;
@@ -269,6 +281,7 @@ public:
     static constexpr int designW = 1000, designH = 770;
 
     explicit ApothecaryAudioProcessorEditor (ApothecaryAudioProcessor&);
+    std::function<void()> onMode;   // the MODE button (set by the window)
     ~ApothecaryAudioProcessorEditor() override;
     bool keyPressed (const juce::KeyPress& k) override { return undo.key (k); }
 
@@ -320,6 +333,7 @@ private:
     sk::extra::ArrowButton undoButton { false, [] { return apui::accent(); }, [] { return fab::pillOff; } };
     sk::extra::ArrowButton redoButton { true,  [] { return apui::accent(); }, [] { return fab::pillOff; } };
     juce::TextButton licenseButton { "ENTER KEY" };   // shown only while unlicensed
+    juce::TextButton modeButton { "MODE" };
     sk::extra::UndoTracker undo;
     sk::help::Button helpButton;
     sk::help::TooltipWindow tooltips { this, 650 };
