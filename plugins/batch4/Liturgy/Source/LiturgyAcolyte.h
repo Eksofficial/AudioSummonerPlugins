@@ -6,12 +6,12 @@
 // Step 1 (this file): the whole layout is drawn, and ONE control is live: the large AWAKENING knob
 // (ltg::pAwakening, through a SliderParameterAttachment, so automation, undo and presets work as before).
 // Every other control is drawn only; it is listed in "what is still static" in VERSIONS.md.
+// 1.9.1: the three rows are level indicators; the waveform and the ACTIVITY meter follow the plugin's OUTPUT level.
 //
 // Animations are timers on the message thread (30 Hz) and read the clock, so their durations are the CSS ones:
 //   orbit outer 42 s linear, orbit inner 29 s linear reversed, sigil breathe 4.8 s ease-in-out,
 //   sigil glow 3 s ease-in-out, waveform flicker 2.7 s ease-in-out.
-// Nothing here reads audio. The waveform and the meter are decoration for now (the export drives them
-// from the Mix knob, not from a signal); say which signal should drive them if you want them live.
+// The only audio the window reads is the kit's 10 ms output envelope (SkProcessorBase::envAgo), for the waveform and the meter.
 
 #include "LiturgyProcessor.h"
 #include "SkUI.h"
@@ -294,13 +294,13 @@ namespace ltg::acolyte
     };
 
     //==========================================================================
-    // The footer's waveform: 48 points of a fixed formula, flickering 2.7 s (opacity .55 -> .95).
-    // Decoration only: it does not read audio (the export draws it from the Mix knob).
+    // The footer's waveform: the plugin's OUTPUT level over the last 1.9 s (the kit's 10 ms output envelope,
+    // 48 points), drawn as a mirrored trace; silence is a flat dotted line. It flickers 2.7 s (opacity .55 -> .95).
     class WaveBox : public juce::Component, private juce::Timer
     {
     public:
-        explicit WaveBox (float intensityPct) : intensity (intensityPct) { setInterceptsMouseClicks (false, false); }
-        void visibilityChanged() override { if (isShowing()) startTimerHz (20); else stopTimer(); }
+        explicit WaveBox (sk::SkProcessorBase& p) : proc (p) { setInterceptsMouseClicks (false, false); }
+        void visibilityChanged() override { if (isShowing()) startTimerHz (30); else stopTimer(); }
 
         void paint (juce::Graphics& g) override
         {
@@ -312,27 +312,124 @@ namespace ltg::acolyte
             g.setColour (juce::Colour (0xff2f2a20));
             for (float x = area.getX(); x < area.getRight(); x += 7.0f) g.fillRect (x, cy, 2.0f, 1.0f);
 
-            juce::Path p;
+            juce::Path up, down;
             for (int i = 0; i < 48; ++i)
             {
-                const float env = std::sin ((float) i / 47.0f * kPi);
-                const float harm = std::sin ((float) i * 1.82f) * 24.0f + std::sin ((float) i * 0.68f) * 12.0f;
-                const float y = cy + harm * env * (0.35f + intensity / 150.0f) * (area.getHeight() / 100.0f);
+                const float lvl = std::sqrt (juce::jlimit (0.0f, 1.0f, proc.envAgo ((float) (47 - i) * 40.0f, true)));   // output, newest at the right
                 const float x = area.getX() + (float) i / 47.0f * area.getWidth();
-                if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
+                const float d = lvl * area.getHeight() * 0.5f;
+                if (i == 0) { up.startNewSubPath (x, cy - d); down.startNewSubPath (x, cy + d); }
+                else        { up.lineTo (x, cy - d);          down.lineTo (x, cy + d); }
             }
             const float flick = 0.55f + 0.40f * pingPong (now(), 2.7);
             juce::ColourGradient gr (juce::Colour (0xff806327), area.getX(), 0.0f, juce::Colour (0xff806327), area.getRight(), 0.0f, false);
             gr.addColour (0.5, juce::Colour (0xffe8c06b));
-            g.setGradientFill (gr); g.setOpacity (flick * 0.35f);
-            g.strokePath (p, juce::PathStrokeType (4.0f));
-            g.setGradientFill (gr); g.setOpacity (flick);
-            g.strokePath (p, juce::PathStrokeType (1.2f));
+            for (auto* p : { &up, &down })
+            {
+                g.setGradientFill (gr); g.setOpacity (flick * 0.35f); g.strokePath (*p, juce::PathStrokeType (4.0f));
+                g.setGradientFill (gr); g.setOpacity (flick);         g.strokePath (*p, juce::PathStrokeType (1.2f));
+            }
         }
 
     private:
         void timerCallback() override { repaint(); }
-        float intensity;
+        sk::SkProcessorBase& proc;
+    };
+
+    // ACTIVITY: eight segments lit by the plugin's output level (peak of the last 30 ms, -48 dB to 0 dB), falling smoothly.
+    class Meter : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit Meter (sk::SkProcessorBase& p) : proc (p) { setInterceptsMouseClicks (false, false); }
+        void visibilityChanged() override { if (isShowing()) startTimerHz (30); else stopTimer(); }
+
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (col::muted); g.setFont (cinzel (8.0f, 0.21f));
+            g.drawText ("ACTIVITY", 0, 0, 100, 12, juce::Justification::centredLeft, false);
+            const int lit = (int) std::ceil (shown * 8.0f - 0.0001f);
+            for (int i = 0; i < 8; ++i)
+            {
+                const juce::Rectangle<float> r ((float) i * 7.0f, 22.0f, 4.0f, 19.0f);
+                if (i < lit)
+                {
+                    g.setGradientFill (juce::ColourGradient (juce::Colour (0xffc39a4c), 0.0f, r.getY(), juce::Colour (0xff74481d), 0.0f, r.getBottom(), false));
+                    g.fillRoundedRectangle (r, 1.0f);
+                }
+                else { g.setColour (juce::Colour (0xff2b2922)); g.fillRoundedRectangle (r, 1.0f); }
+            }
+        }
+
+    private:
+        void timerCallback() override
+        {
+            const float pk = juce::jmax (proc.envAgo (0.0f, true), proc.envAgo (10.0f, true), proc.envAgo (20.0f, true));
+            const float db = juce::Decibels::gainToDecibels (pk, -48.0f);
+            const float target = juce::jlimit (0.0f, 1.0f, (db + 48.0f) / 48.0f);
+            shown = target > shown ? target : shown + (target - shown) * 0.18f;   // rises at once, falls in about 0.2 s
+            if (std::abs (shown - last) > 0.004f) { last = shown; repaint(); }
+        }
+        sk::SkProcessorBase& proc;
+        float shown = 0.0f, last = -1.0f;
+    };
+
+    // The three rows (Vocoder, Cant, Rite Choir) as LEVEL indicators: the voice's level (0 to 100 %) as a bar,
+    // the name and glyph lit above 0. They only show the settings; they take no clicks.
+    class Rows : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit Rows (sk::SkProcessorBase& p) : proc (p) { setInterceptsMouseClicks (false, false); }
+        void visibilityChanged() override { if (isShowing()) startTimerHz (15); else stopTimer(); }
+
+        void paint (juce::Graphics& g) override
+        {
+            struct Row { const char* name; const char* hint; int param; int glyph; };
+            const Row rows[] = { { "VOCODER", "Speak through the machine", pVocoder, 0 }, { "CANT", "Invented machine speech", pCant, 1 },
+                                 { "RITE CHOIR", "Copies on the scale", pChoir, 2 } };
+            const float w = (float) getWidth();
+            for (int i = 0; i < 3; ++i)
+            {
+                const float ry = (float) i * 62.0f;
+                const float lvl = juce::jlimit (0.0f, 1.0f, proc.getParam (rows[i].param) / 100.0f);
+                const bool on = lvl > 0.0f;
+                g.setColour (col::rowLine); g.fillRect (0.0f, ry + 61.0f, w, 1.0f);
+
+                const juce::Point<float> gc (11.0f, ry + 31.0f);
+                g.setColour (on ? juce::Colour (0xffb89758) : juce::Colour (0xff514a3a));
+                juce::Path gp;
+                if (rows[i].glyph == 0)      { gp.addRectangle (gc.x - 6.0f, gc.y - 6.0f, 12.0f, 12.0f); gp.startNewSubPath (gc.x, gc.y - 6.0f); gp.lineTo (gc.x, gc.y + 6.0f); }
+                else if (rows[i].glyph == 1) { gp.startNewSubPath (gc.x - 3.0f, gc.y - 7.0f); gp.lineTo (gc.x + 2.0f, gc.y - 1.0f); gp.lineTo (gc.x - 2.0f, gc.y + 1.0f); gp.lineTo (gc.x + 3.0f, gc.y + 7.0f); }
+                else                         { gp.startNewSubPath (gc.x, gc.y - 7.0f); gp.lineTo (gc.x + 6.0f, gc.y); gp.lineTo (gc.x, gc.y + 7.0f); gp.lineTo (gc.x - 6.0f, gc.y); gp.closeSubPath(); }
+                g.strokePath (gp, juce::PathStrokeType (1.2f));
+
+                g.setColour (on ? juce::Colour (0xffb89758) : juce::Colour (0xff69604d)); g.setFont (cinzel (9.0f, 0.16f));
+                g.drawText (rows[i].name, 36, (int) ry + 19, 200, 12, juce::Justification::centredLeft, false);
+                g.setColour (juce::Colour (0xff49443a)); g.setFont (sans (8.0f));
+                g.drawText (rows[i].hint, 36, (int) ry + 33, 200, 10, juce::Justification::centredLeft, false);
+
+                // the level: a 56 x 5 trough on the right, filled to the setting, with its percentage under it
+                const juce::Rectangle<float> tr (w - 56.0f, ry + 27.0f, 56.0f, 5.0f);
+                g.setColour (juce::Colour (0xff090a08)); g.fillRoundedRectangle (tr, 2.5f);
+                g.setColour (juce::Colour (0xff393328)); g.drawRoundedRectangle (tr.reduced (0.5f), 2.5f, 1.0f);
+                if (on)
+                {
+                    const auto fill = tr.withWidth (juce::jmax (5.0f, tr.getWidth() * lvl));
+                    glowDot (g, { fill.getRight() - 2.0f, tr.getCentreY() }, 8.0f, juce::Colour (0xffb27129), 0.45f);
+                    g.setColour (juce::Colour (0xffd09543)); g.fillRoundedRectangle (fill, 2.5f);
+                }
+                g.setColour (juce::Colour (0xff6a604a)); g.setFont (sans (8.0f));
+                g.drawText (juce::String (juce::roundToInt (lvl * 100.0f)) + " %", tr.withY (tr.getBottom() + 4.0f).withHeight (10.0f), juce::Justification::centredRight, false);
+            }
+        }
+
+    private:
+        void timerCallback() override
+        {
+            const float v = proc.getParam (pVocoder) + proc.getParam (pCant) * 1000.0f + proc.getParam (pChoir) * 1.0e6f;
+            if (v != last) { last = v; repaint(); }
+        }
+        sk::SkProcessorBase& proc;
+        float last = -1.0f;
     };
 
     //==========================================================================
@@ -349,9 +446,11 @@ namespace ltg::acolyte
               awakening ("Awakening",   false, true,  &p, pAwakening),   // the one live control
               mix      ("Mix",          true,  true,  nullptr, -1, "100 %", 100),
               chamber  ("Chamber",      false, false, nullptr, -1, "30 %", 30),
-              wave (p.getParam (pMix))
+              rows (p), meter (p), wave (p)
         {
             addAndMakeVisible (altar);
+            addAndMakeVisible (rows);
+            addAndMakeVisible (meter);
             for (auto* k : { &offering, &veil, &omen, &age, &awakening, &mix, &chamber }) addAndMakeVisible (*k);
             addAndMakeVisible (wave);
             setSize ((int) kW, (int) kH);
@@ -379,6 +478,8 @@ namespace ltg::acolyte
             const float ry = top + 36.0f + 28.0f + 18.0f + 18.0f + 3.0f * 62.0f + 27.0f;
             place (chamber, rightX + 34.0f + 50.0f, ry);
 
+            rows.setBounds ((int) (rightX + 34.0f), (int) (top + 36.0f + 28.0f + 18.0f + 18.0f), (int) (leftW - 68.0f), 3 * 62);
+            meter.setBounds ((int) (rightX + 34.0f + 200.0f), (int) (ry + 52.0f), 120, 44);
             wave.setBounds (38, (int) (kH - 86.0f + 16.0f), 550, 54);
         }
 
@@ -411,8 +512,6 @@ namespace ltg::acolyte
 
             paintHeading (g, 34.0f, top + 36.0f, leftW - 68.0f, "I", "THE OFFERING", "YOUR VOICE");
             paintHeading (g, rightX + 34.0f, top + 36.0f, leftW - 68.0f, "II", "THE LITANY", "THE THREE VOICES");
-            paintRows (g, rightX + 34.0f, top + 36.0f + 28.0f + 18.0f + 18.0f, leftW - 68.0f);
-            paintMeter (g, rightX + 34.0f + 200.0f, top + 36.0f + 28.0f + 18.0f + 18.0f + 3.0f * 62.0f + 27.0f);
             paintFooter (g);
         }
 
@@ -483,60 +582,6 @@ namespace ltg::acolyte
             g.setColour (juce::Colour (0xff322c20)); g.fillRect (x, y + 28.0f + 18.0f, w, 1.0f);
         }
 
-        // the three rows (Vocoder, Cant, Rite Choir). Drawn only: a switch is lit when the voice's level is above 0.
-        void paintRows (juce::Graphics& g, float x, float y, float w)
-        {
-            struct Row { const char* name; const char* hint; int param; int glyph; };
-            const Row rows[] = { { "VOCODER", "Speak through the machine", pVocoder, 0 }, { "CANT", "Invented machine speech", pCant, 1 },
-                                 { "RITE CHOIR", "Copies on the scale", pChoir, 2 } };
-            for (int i = 0; i < 3; ++i)
-            {
-                const float ry = y + (float) i * 62.0f;
-                const bool on = proc.getParam (rows[i].param) > 0.0f;
-                g.setColour (col::rowLine); g.fillRect (x, ry + 61.0f, w, 1.0f);
-
-                const auto gc = juce::Point<float> (x + 11.0f, ry + 31.0f);
-                g.setColour (on ? juce::Colour (0xffb89758) : juce::Colour (0xff514a3a));
-                juce::Path gp;
-                if (rows[i].glyph == 0)      { gp.addRectangle (gc.x - 6.0f, gc.y - 6.0f, 12.0f, 12.0f); gp.startNewSubPath (gc.x, gc.y - 6.0f); gp.lineTo (gc.x, gc.y + 6.0f); }
-                else if (rows[i].glyph == 1) { gp.startNewSubPath (gc.x - 3.0f, gc.y - 7.0f); gp.lineTo (gc.x + 2.0f, gc.y - 1.0f); gp.lineTo (gc.x - 2.0f, gc.y + 1.0f); gp.lineTo (gc.x + 3.0f, gc.y + 7.0f); }
-                else                         { gp.startNewSubPath (gc.x, gc.y - 7.0f); gp.lineTo (gc.x + 6.0f, gc.y); gp.lineTo (gc.x, gc.y + 7.0f); gp.lineTo (gc.x - 6.0f, gc.y); gp.closeSubPath(); }
-                g.strokePath (gp, juce::PathStrokeType (1.2f));
-
-                g.setColour (on ? juce::Colour (0xffb89758) : juce::Colour (0xff69604d)); g.setFont (cinzel (9.0f, 0.16f));
-                g.drawText (rows[i].name, (int) x + 36, (int) ry + 19, 200, 12, juce::Justification::centredLeft, false);
-                g.setColour (juce::Colour (0xff49443a)); g.setFont (sans (8.0f));
-                g.drawText (rows[i].hint, (int) x + 36, (int) ry + 33, 200, 10, juce::Justification::centredLeft, false);
-
-                // the switch: 28 x 13 pill, a 7 px knob that slides 14 px when on
-                const juce::Rectangle<float> sw (x + w - 28.0f, ry + 31.0f - 6.5f, 28.0f, 13.0f);
-                g.setColour (juce::Colour (0xff090a08)); g.fillRoundedRectangle (sw, 6.5f);
-                g.setColour (juce::Colour (0xff393328)); g.drawRoundedRectangle (sw.reduced (0.5f), 6.5f, 1.0f);
-                const juce::Point<float> kc (sw.getX() + 3.0f + 3.5f + (on ? 14.0f : 0.0f), sw.getCentreY());
-                if (on) glowDot (g, kc, 8.0f, juce::Colour (0xffb27129), 0.6f);
-                g.setColour (on ? juce::Colour (0xffd09543) : juce::Colour (0xff453e30));
-                g.fillEllipse (kc.x - 3.5f, kc.y - 3.5f, 7.0f, 7.0f);
-            }
-        }
-
-        // eight lit segments (4 x 19 px, 3 px apart); the export lights them from Mix, here from the Mix setting at open
-        void paintMeter (juce::Graphics& g, float x, float y)
-        {
-            g.setColour (col::muted); g.setFont (cinzel (8.0f, 0.21f));
-            g.drawText ("ACTIVITY", (int) x, (int) y + 52, 100, 12, juce::Justification::centredLeft, false);
-            const int lit = (int) std::ceil (proc.getParam (pMix) / 12.5f - 0.0001f);
-            for (int i = 0; i < 8; ++i)
-            {
-                const juce::Rectangle<float> r (x + (float) i * 7.0f, y + 74.0f, 4.0f, 19.0f);
-                if (i < lit)
-                {
-                    g.setGradientFill (juce::ColourGradient (juce::Colour (0xffc39a4c), 0.0f, r.getY(), juce::Colour (0xff74481d), 0.0f, r.getBottom(), false));
-                    g.fillRoundedRectangle (r, 1.0f);
-                }
-                else { g.setColour (juce::Colour (0xff2b2922)); g.fillRoundedRectangle (r, 1.0f); }
-            }
-        }
-
         void paintFooter (juce::Graphics& g)
         {
             const float y = kH - 86.0f;
@@ -563,6 +608,8 @@ namespace ltg::acolyte
         LiturgyProcessor& proc;
         Altar altar;
         Knob offering, veil, omen, age, awakening, mix, chamber;
+        Rows rows;
+        Meter meter;
         WaveBox wave;
     };
 
