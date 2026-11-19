@@ -16,7 +16,6 @@ Source kept, **not built**. Nothing in this folder is listed in `CMakeLists.txt`
 | Leviathan | Book II | 2026-11-16 retired, 2026-11-17 brought back as `plugins/alternative/Leviathan` (cantrip-style Rite window); its website file is `website.json` there |
 | Thalassa | alternative | 2026-11-16: retired before any build; its doc is `THALASSA.md` here |
 | Behemoth | cantrip | 2026-11-18: retired; its engine (`BehemothDsp.h`) is still used by Conjure's rack |
-| RingSong | cantrips3 | 2026-11-18 retired (never built or heard); 2026-11-19 taken out of retirement as `plugins/cantrips3/Aeolus`, rewritten from scratch (a ten-band Calm/Gale frequency shaper); only the card style and the licence product were kept |
 | Sporedom | cantrip | 2026-11-13: very boring, does almost nothing; its sim (`SporedomSim.h`) and art stay for reference |
 
 **Engines that live plugins still include** (do not delete them): `Haunt/Source/HauntDsp.h` and `Weathercaller/Source/WeathercallerDsp.h` (Farcall), `Polymorph/Source/PolymorphDsp.h`, `ItsComing/Source/ItsComingDsp.h` and `Behemoth/Source/BehemothDsp.h` (Conjure's rack).

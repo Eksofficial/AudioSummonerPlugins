@@ -1,6 +1,6 @@
 #pragma once
 
-// Opt-in: the "old black card" look (Bell of Silence, Ring-song and Forge-fire draw it themselves;
+// Opt-in: the "old black card" look (Bell of Silence and others draw it themselves;
 // new rites can use this). `makeCard` draws, once, a near-black ground with grain and smudges and a
 // hand-inked border in worn gold (two wobbling lines, beads between them, a curl in each corner,
 // a diamond at the middle of each side), at 2x for a crisp scale-down. `stipple` turns a plain-C++

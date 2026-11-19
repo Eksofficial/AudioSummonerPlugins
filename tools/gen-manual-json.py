@@ -112,7 +112,7 @@ def parse_presets(d):
     pm = re.search(r'(?:presets|makePresets)\s*\(\s*\)(.*?)return\s+p[s]?\s*;', t, re.S)
     if not pm: return []
     names = re.findall(r'^\s*(?:\{\s*|\w*[pP]reset\s*\(\s*)"((?:[^"\\]|\\.)*)"\s*,', pm.group(1), re.M)
-    names += re.findall(r'^\s*add\s*\(\s*"((?:[^"\\]|\\.)*)"', pm.group(1), re.M)   # (Forge-fire builds its presets with add ("name", ...))
+    names += re.findall(r'^\s*add\s*\(\s*"((?:[^"\\]|\\.)*)"', pm.group(1), re.M)   # (some plugins build their presets with add ("name", ...))
     return names
 
 def parse_about(d):

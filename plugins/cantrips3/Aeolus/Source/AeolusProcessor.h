@@ -8,7 +8,7 @@ struct AeolusTraits
     using Dsp  = aeo::Dsp;
     using View = aeo::Dsp::View;
     static constexpr int kNumParams = aeo::kNumParams;
-    static constexpr sk::lic::Product product = sk::lic::ringsong;   // (the licence product Aeolus inherited from Ring-song: same keys and bundles)
+    static constexpr sk::lic::Product product = sk::lic::aeolus;
     static constexpr bool hasMemory = false;
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = aeo::pCeiling;
